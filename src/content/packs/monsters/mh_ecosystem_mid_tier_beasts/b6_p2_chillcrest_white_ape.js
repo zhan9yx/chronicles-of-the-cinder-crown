@@ -89,7 +89,7 @@ export const EYE_SOCKETS = Object.freeze([
     "facing": [0, 0, 1],
     "voxelSize": 0.025,
     "pupilShape": "Round",
-    "irisHex": "#6ef0ff",
+    "irisHex": "#38c4e8",
     "eyelidHex": "#6c7c8e",
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
@@ -106,7 +106,7 @@ export const EYE_SOCKETS = Object.freeze([
     "facing": [0, 0, 1],
     "voxelSize": 0.025,
     "pupilShape": "Round",
-    "irisHex": "#6ef0ff",
+    "irisHex": "#38c4e8",
     "eyelidHex": "#6c7c8e",
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
@@ -551,7 +551,7 @@ function sculptorWithHeadMat(r) {
   });
 
   // 5. Head (towering cyan-ice chillcrest crown, slate face, glowing cyan eyes, roaring fangs)
-  part('head', 'neck_0', [0, 42, 16], [-11, 36, 4], [11, 61, 31], (draw) => {
+  part('head', 'neck_0', [0, 42, 16], [-12, 35, 4], [12, 61, 31], (draw) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.furSilverWhite, 0, 42, 15));
     const headSkin = (x, y, z, ny) => {
       if (z >= 21 && Math.abs(x) < 5.6 && y < 45.8) {
@@ -573,32 +573,37 @@ function sculptorWithHeadMat(r) {
     // Iconic towering crystalline chillcrest crown sweeping back from brow
     paintIceBlade(draw, [0, 49.0, 21.8], [0, 59.8, 12.2], 2.8);
     paintIceBlade(draw, [0, 48.2, 16.5], [0, 56.6, 7.2], 2.2);
-    for (const s of [-1, 1]) {
+    for (const [s, x0, x1] of [[-1, -4, -3], [1, 2, 3]]) {
       paintIceBlade(draw, [s * 3.0, 48.0, 20.5], [s * 7.2, 55.8, 11.4], 1.9);
       // Shaggy frost-blue & silver cheek ruffs
       fillEllipsoid(draw, s * 6.8, 42.6, 18.8, 2.8, 4.2, 3.6, PAL.furSilverWhite);
       fillEllipsoid(draw, s * 7.8, 44.4, 17.5, 1.4, 2.0, 1.4, PAL.faceRock);
-      // Front-face recessed eye sockets (z=26..27) cleared cleanly through the z=28..29 face plane
+      // Front-face recessed eye sockets aligned to single 2x2x2 LOD1 bins (L:[-4,-3], R:[2,3], y:[43,44], z:[26,27])
       for (let _ey = 43; _ey <= 44; _ey++) {
-        for (let _ex = 2; _ex <= 4; _ex++) {
-          for (let _ez = 26; _ez <= 30; _ez++) draw.clear(s * _ex, _ey, _ez);
-          draw.point(s * _ex, _ey, 25, 0x111014);
+        for (let _ex = x0; _ex <= x1; _ex++) {
+          for (let _ez = 28; _ez <= 30; _ez++) draw.clear(_ex, _ey, _ez);
+          draw.point(_ex, _ey, 25, 0x111014, 'eyelid_skin');
+        }
+        // Solid outer/inner cheek framing so only +Z cornea face is exposed (zero +/-X normal leak)
+        draw.point(s < 0 ? -5 : 4, _ey, 26, PAL.faceShadow, 'fur');
+        draw.point(s < 0 ? -5 : 4, _ey, 27, PAL.faceShadow, 'fur');
+        draw.point(s < 0 ? -2 : 1, _ey, 26, PAL.faceShadow, 'fur');
+        draw.point(s < 0 ? -2 : 1, _ey, 27, PAL.faceShadow, 'fur');
+      }
+      for (let z = 26; z <= 27; z++) {
+        for (let _ex = x0; _ex <= x1; _ex++) {
+          draw.point(_ex, 45, z, 0x6c7c8e, 'eyelid_skin');
+          draw.point(_ex, 42, z, PAL.faceShadow, 'eyelid_skin');
         }
       }
-      for (let z = 26; z <= 28; z++) {
-        for (let dx = 2; dx <= 4; dx++) {
-          draw.point(s * dx, 45, z, 0x6c7c8e, 'eyelid_skin');
-          draw.point(s * dx, 42, z, PAL.faceShadow, 'eyelid_skin');
-        }
-      }
-      for (let dx = 2; dx <= 4; dx++) {
+      for (let _ex = x0; _ex <= x1; _ex++) {
         for (let dy = 43; dy <= 44; dy++) {
-          draw.point(s * dx, dy, 26, PAL.eyeCyan, 'eye_cornea');
-          draw.point(s * dx, dy, 27, PAL.eyeCyan, 'eye_cornea');
+          draw.point(_ex, dy, 26, 0x38c4e8, 'eye_cornea');
+          draw.point(_ex, dy, 27, 0x38c4e8, 'eye_cornea');
         }
       }
-      draw.point(s * 3, 44, 27, PAL.eyePupil, 'eye_cornea');
-      draw.point(s * 3, 43, 27, PAL.eyeGlint, 'eye_cornea');
+      draw.point(s < 0 ? -3 : 2, 44, 27, PAL.eyePupil, 'eye_cornea');
+      draw.point(s < 0 ? -4 : 3, 44, 27, PAL.eyeGlint, 'eye_cornea');
       // Long curved upper ivory fangs
       fillCapsule(draw, [s * 2.6, 40.4, 27.6], [s * 2.8, 37.2, 28.6], 0.95, 0.5, PAL.fangIvory, 6);
     }

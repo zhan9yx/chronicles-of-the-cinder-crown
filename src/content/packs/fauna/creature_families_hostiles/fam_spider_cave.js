@@ -68,20 +68,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.045,
+        -0.06,
         0.045,
         0.135
       ],
       "max": [
-        -0.015,
-        0.06,
-        0.15
+        -0.03,
+        0.075,
+        0.165
       ]
     },
     "center": [
-      -0.03,
-      0.0525,
-      0.1425
+      -0.045,
+      0.06,
+      0.15
     ],
     "facing": [
       0,
@@ -89,7 +89,7 @@ export const EYE_SOCKETS = Object.freeze([
       1
     ],
     "voxelSize": 0.015,
-    "pupilShape": "VerticalSlit",
+    "pupilShape": "Compound",
     "irisHex": "#ff7c44",
     "eyelidHex": "#3a323e",
     "nocturnal": true,
@@ -113,14 +113,14 @@ export const EYE_SOCKETS = Object.freeze([
       ],
       "max": [
         0.06,
-        0.06,
-        0.15
+        0.075,
+        0.165
       ]
     },
     "center": [
       0.045,
-      0.0525,
-      0.1425
+      0.06,
+      0.15
     ],
     "facing": [
       0,
@@ -128,7 +128,7 @@ export const EYE_SOCKETS = Object.freeze([
       1
     ],
     "voxelSize": 0.015,
-    "pupilShape": "VerticalSlit",
+    "pupilShape": "Compound",
     "irisHex": "#ff7c44",
     "eyelidHex": "#3a323e",
     "nocturnal": true,
@@ -182,7 +182,7 @@ function _w7bWrapAssetEntry(entry) {
 const VOXEL_SIZE_METERS = 0.015;
 
 export const eyeProfile = Object.freeze({
-  pupilShape: 'VerticalSlit',
+  pupilShape: 'Compound',
   nocturnalDilate: true,
   nightGlow: 0.62,
   moodTint: Object.freeze([0.92, 0.18, 0.18]),
@@ -834,11 +834,11 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
     'torso',
     spec.headPivot,
     [
-      Math.floor(-hrx - 3),
+      Math.floor((-hrx - 3) / 2) * 2,
       Math.ceil(hrx + 3),
       Math.floor(jy - 5),
       Math.ceil(hcy + hry + 3),
-      Math.floor(hz - 5),
+      Math.floor((hz - 5) / 2) * 2,
       Math.ceil(spec.oralTip + 2),
     ],
     (wg) => {
@@ -921,11 +921,14 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
         const iy = Math.round(ey);
         const iz = Math.round(ez);
         if (large) {
-          wg.box(ix - 1, iy - 1, iz - 1, ix + 1, iy + 1, iz, pal.eyeRim, 'eyelid_skin');
-          wg.box(ix - 1, iy + 1, iz, ix + 1, iy + 1, iz + 1, pal.eyeRim, 'eyelid_skin');
-          const cx0 = ex < 0 ? ix : ix - 1;
-          wg.box(cx0, iy - 1, iz, cx0 + 1, iy, iz, 0x09080c, 'eye_cornea');
-          wg.set(ix, iy, iz, pal.eyeGlint, 'eye_cornea');
+          // 2x2x2 LOD1-bin-aligned primary anterior median eyes separated cleanly across x=0
+          const cx0 = ex < 0 ? -4 : 2;
+          const cy0 = iy;
+          const cz0 = iz;
+          wg.box(cx0 - 1, cy0 - 1, cz0 - 1, cx0 + 2, cy0 + 2, cz0, pal.eyeRim, 'eyelid_skin');
+          wg.box(cx0, cy0 + 2, cz0, cx0 + 1, cy0 + 2, cz0 + 1, pal.eyeRim, 'eyelid_skin');
+          wg.box(cx0, cy0, cz0, cx0 + 1, cy0 + 1, cz0 + 1, 0x09080c, 'eye_cornea');
+          wg.set(ex < 0 ? cx0 + 1 : cx0, cy0 + 1, cz0 + 1, pal.eyeGlint, 'eye_cornea');
         } else {
           wg.set(ix, iy, iz - 1, pal.eyeRim);
           wg.set(ix, iy + 1, iz + 1, pal.eyeRim);

@@ -491,6 +491,8 @@ export function buildVisual(ctx = {}) {
     [10, 64, 41],
     ({ point, loft }, setMat, clearMat) => {
       headPlug.draw(loft, PAL.whiteWarm);
+      // 6-connected occipital collar overlapping neck_2 across LOD0/LOD1 and hiss/graze bends (semantic feather)
+      fillEllipsoid((x, y, z, col) => setMat(x, y, z, col, 'feather'), 0, 51.8, 20.5, 4.4, 4.4, 3.6, PAL.whiteWarm);
       // Rounded pure snow-white cranium & nape (zero purple cap)
       fillEllipsoid(point, 0, 53.8, 22.8, 6.0, 6.2, 5.2, (x, y, z) =>
         hash3(x, y, z) > 0.35 ? PAL.whiteBright : PAL.whitePure

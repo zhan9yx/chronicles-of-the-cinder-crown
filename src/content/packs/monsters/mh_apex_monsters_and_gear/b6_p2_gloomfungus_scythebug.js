@@ -251,32 +251,32 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Insect tarsal claws: ankle pivots at y = 4 voxels, tarsal tips strictly flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'arachnid',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower', 'paw_L1']),
       at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower', 'paw_R1']),
       at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower', 'paw_L3']),
       at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower', 'paw_R3']),
       at: Object.freeze([0, -4 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
@@ -295,20 +295,20 @@ const SCYTHEBUG_JOINT_LIMITS = Object.freeze({
   claw_L: jointLimits('claw_L', false, { rx: [-0.85, 0.65], ry: [-0.35, 0.35], rz: [-0.35, 0.35], bend: 0.85 }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.72, 0.72], ry: [-0.55, 0.55], rz: [-0.45, 0.45], bend: 0.74 }),
   claw_R: jointLimits('claw_R', false, { rx: [-0.85, 0.65], ry: [-0.35, 0.35], rz: [-0.35, 0.35], bend: 0.85 }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.66, 0.40], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
-  paw_FL: jointLimits('paw_FL', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.66, 0.40], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
-  paw_FR: jointLimits('paw_FR', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.40, 0.66], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
-  paw_BL: jointLimits('paw_BL', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.40, 0.66], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
-  paw_BR: jointLimits('paw_BR', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
-  leg_ML: jointLimits('leg_ML', false, { rx: [-0.40, 0.40], ry: [-0.28, 0.28], rz: [-0.28, 0.28], bend: 0.42 }),
-  leg_MR: jointLimits('leg_MR', false, { rx: [-0.40, 0.40], ry: [-0.28, 0.28], rz: [-0.28, 0.28], bend: 0.42 }),
+  leg_L1_upper: jointLimits('leg_L1_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.66], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
+  paw_L1: jointLimits('paw_L1', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
+  leg_R1_upper: jointLimits('leg_R1_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.66], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
+  paw_R1: jointLimits('paw_R1', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
+  leg_L3_upper: jointLimits('leg_L3_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
+  leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.66], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
+  paw_L3: jointLimits('paw_L3', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
+  leg_R3_upper: jointLimits('leg_R3_upper', false, { rx: [-0.58, 0.58], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.60 }),
+  leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.66], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.66 }),
+  paw_R3: jointLimits('paw_R3', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
+  leg_L2_upper: jointLimits('leg_L2_upper', false, { rx: [-0.40, 0.40], ry: [-0.28, 0.28], rz: [-0.28, 0.28], bend: 0.42 }),
+  leg_R2_upper: jointLimits('leg_R2_upper', false, { rx: [-0.40, 0.40], ry: [-0.28, 0.28], rz: [-0.28, 0.28], bend: 0.42 }),
 });
 
 const PAL = Object.freeze({
@@ -518,20 +518,31 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const resolveMat = (matOrOpts, fallback = 'scale') => {
+      if (typeof matOrOpts === 'string') return matOrOpts;
+      if (typeof matOrOpts === 'number' && matOrOpts !== 1) return matOrOpts;
+      if (matOrOpts && typeof matOrOpts === 'object') {
+        const inner = matOrOpts.material ?? matOrOpts.mat;
+        if (typeof inner === 'string') return inner;
+        if (typeof inner === 'number' && inner !== 1) return inner;
+      }
+      return fallback;
+    };
     const clear = (x, y, z) => {
       if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
       else g.set(x - a, y - b, z - c, 0);
     };
-    const point = (x, y, z, color, mat = 1) => {
-      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    const point = (x, y, z, color, mat = 'scale') => {
+      if (color != null) g.set(x - a, y - b, z - c, color, resolveMat(mat, 'scale'));
     };
-    const rod = (nodes, color, mat = 1) => {
+    const rod = (nodes, color, mat = 'scale') => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 },
+        { color, material: resolveMat(mat, 'scale'), stepsPerSeg: 44 },
       );
     };
-    const loft = (profile, from, to, colorFn, mat = 1) => {
+    const loft = (profile, from, to, colorFn, matOrOpts = 'scale') => {
+      const mat = resolveMat(matOrOpts, 'scale');
       const z0 = Math.min(from, to);
       const z1 = Math.max(from, to);
       for (let z = z0; z <= z1; z++) {
@@ -546,7 +557,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
             if (d > 1) continue;
             const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
             if (res == null) continue;
-            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], resolveMat(res[1], mat));
             else g.set(x - a, y - b, z - c, res, mat);
           }
         }
@@ -721,10 +732,10 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     });
   }
 
-  // 11-16. FRONT SUPPORT WALKING LEGS (`FL` / `FR`)
+  // 11-16. FRONT ARTHROPOD WALKING LEGS (`L1` / `R1`)
   for (const [tag, s] of [
-    ['FL', -1],
-    ['FR', 1],
+    ['L1', -1],
+    ['R1', 1],
   ]) {
     const hx = s * 8;
     const kx = s * 17;
@@ -759,10 +770,10 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     });
   }
 
-  // 17-22. BACK SUPPORT WALKING LEGS (`BL` / `BR`)
+  // 17-22. REAR ARTHROPOD WALKING LEGS (`L3` / `R3`)
   for (const [tag, s] of [
-    ['BL', -1],
-    ['BR', 1],
+    ['L3', -1],
+    ['R3', 1],
   ]) {
     const hx = s * 8;
     const kx = s * 18;
@@ -797,10 +808,10 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     });
   }
 
-  // 23-24. MID-THORACIC WALKING LEGS (`leg_ML`, `leg_MR`) completing the 6-legged insect stance flush at y = 0
+  // 23-24. MID-THORACIC ARTHROPOD WALKING LEGS (`leg_L2_upper`, `leg_R2_upper`) completing the 6-legged stance flush at y = 0
   for (const [sideTag, s] of [
-    ['L', -1],
-    ['R', 1],
+    ['L2', -1],
+    ['R2', 1],
   ]) {
     const hx = s * 8;
     const kx = s * 19;
@@ -808,7 +819,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const minX = Math.min(hx, ax) - 4;
     const maxX = Math.max(hx, ax) + 4;
 
-    part(`leg_M${sideTag}`, 'pelvis', [hx, 15, -1], [minX, 0, -6], [maxX, 22, 5], (draw) => {
+    part(`leg_${sideTag}_upper`, 'pelvis', [hx, 15, -1], [minX, 0, -6], [maxX, 22, 5], (draw) => {
       draw.rod(
         [
           [hx, 15.4, -1.0, 2.2],

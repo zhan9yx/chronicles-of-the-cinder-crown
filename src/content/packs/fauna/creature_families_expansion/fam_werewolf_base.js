@@ -252,6 +252,7 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'fle
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
+  speciesId: 'humanoid_standard',
   bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: INTELLIGENCE_TIER,
@@ -410,6 +411,7 @@ function makeMotionFit() {
   return {
     version: 1,
     preset: 'humanoid',
+    bendSign: { L: 1, R: 1 },
     contacts: [
       { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -20 * vs, 7 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -20 * vs, 7 * vs], up: [0, 1, 0], forward: [0, 0, 1] },

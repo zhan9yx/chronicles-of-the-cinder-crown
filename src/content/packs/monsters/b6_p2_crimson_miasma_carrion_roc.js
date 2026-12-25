@@ -643,6 +643,13 @@ function sculptorWithEyeMat(r) {
   part('head', 'neck_1', [0, 84, 62], [-14, 70, 48], [14, 102, 98], ({ loft, rod, point, clear }) => {
     loftSocketPlug(rocProfile, 62, -1, 0.44).draw(loft, PALETTE.skinWrinkle);
     rod([[0, 84, 62, 7.6], [0, 83, 61, 6.8]], PALETTE.skinWrinkle);
+    for (let z = 57; z <= 63; z++) {
+      for (let dx = -7; dx <= 7; dx++) {
+        for (let dy = -7; dy <= 7; dy++) {
+          if (dx * dx + dy * dy <= 52) point(dx, 83 + dy, z, PALETTE.skinWrinkle, 'feather');
+        }
+      }
+    }
     const lipAt = (z) => Math.round(82.5 - Math.max(0, z - 69) * 0.22);
     loft(rocProfile, 62, 94, (x, y, z, v, u) => {
       if (z >= 75 && y < lipAt(z)) return null;

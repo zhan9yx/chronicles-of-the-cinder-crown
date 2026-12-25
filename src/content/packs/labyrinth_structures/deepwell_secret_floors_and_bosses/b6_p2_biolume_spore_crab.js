@@ -71,9 +71,9 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.266,
+        -0.228,
         0.2356,
-        0.19
+        0.152
       ],
       "max": [
         -0.152,
@@ -82,9 +82,9 @@ export const EYE_SOCKETS = Object.freeze([
       ]
     },
     "center": [
-      -0.209,
+      -0.19,
       0.2736,
-      0.209
+      0.19
     ],
     "facing": [
       0,
@@ -93,14 +93,14 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.038,
     "pupilShape": "Compound",
-    "irisHex": "#a3e635",
+    "irisHex": "#5cc828",
     "eyelidHex": "#334155",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#a3e635",
+      "ringHex": "#5cc828",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -110,9 +110,9 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.19,
+        0.228,
         0.2356,
-        0.19
+        0.152
       ],
       "max": [
         0.304,
@@ -121,9 +121,9 @@ export const EYE_SOCKETS = Object.freeze([
       ]
     },
     "center": [
-      0.247,
+      0.266,
       0.2736,
-      0.209
+      0.19
     ],
     "facing": [
       0,
@@ -132,14 +132,14 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.038,
     "pupilShape": "Compound",
-    "irisHex": "#a3e635",
+    "irisHex": "#5cc828",
     "eyelidHex": "#334155",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#a3e635",
+      "ringHex": "#5cc828",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -636,25 +636,33 @@ function _w8aOrig_buildVisual(ctx = {}) {
         ],
         PAL.SLATE_MID
       );
-      // Option B stalked bioluminescent compound crab eyes + slate upper hood
+      // Option B stalked bioluminescent compound crab eyes aligned to single 2x2x2 LOD1 bins (L:[-6,-5], R:[6,7], y:[18,19], z:[20,21])
+      const exLo = side < 0 ? -6 : 6;
+      const exHi = side < 0 ? -5 : 7;
       for (let ey = 18; ey <= 21; ey++) {
-        for (let ex = 5; ex <= 7; ex++) {
-          for (let ez = 21; ez <= 23; ez++) draw.clear(side * ex, ey, ez);
+        for (let ex = exLo - 1; ex <= exHi + 1; ex++) {
+          for (let ez = 20; ez <= 23; ez++) draw.clear(ex, ey, ez);
         }
       }
       for (let ey = 18; ey <= 19; ey++) {
-        for (let ex = 5; ex <= 7; ex++) {
-          draw.point(side * ex, ey, 20, PAL.SLATE_ABYSS);
-          const isGlint = ey === 19 && ex === 6;
-          const col = isGlint ? PAL.SPORE_WHITE : PAL.SPORE_LIME;
-          draw.point(side * ex, ey, 21, col, 'eye_cornea');
+        for (let ex = exLo; ex <= exHi; ex++) {
+          draw.point(ex, ey, 19, PAL.SLATE_ABYSS, 'eyelid_skin');
+          const isGlint = ey === 19 && ex === (side < 0 ? -5 : 6);
+          const col = isGlint ? PAL.SPORE_WHITE : 0x5cc828;
+          draw.point(ex, ey, 20, col, 'eye_cornea');
+          draw.point(ex, ey, 21, col, 'eye_cornea');
         }
+        // Dark slate side rims enclosing stalked eye so dominant cornea normal points strictly +Z
+        draw.point(exLo - 1, ey, 20, 0x334155, 'eyelid_skin');
+        draw.point(exLo - 1, ey, 21, 0x334155, 'eyelid_skin');
+        draw.point(exHi + 1, ey, 20, 0x334155, 'eyelid_skin');
+        draw.point(exHi + 1, ey, 21, 0x334155, 'eyelid_skin');
       }
-      for (let ex = 5; ex <= 7; ex++) {
-        draw.point(side * ex, 20, 21, 0x334155, 'eyelid_skin');
-        draw.point(side * ex, 20, 22, 0x334155, 'eyelid_skin');
-        draw.point(side * ex, 21, 21, 0x334155, 'eyelid_skin');
-        draw.point(side * ex, 21, 22, 0x334155, 'eyelid_skin');
+      for (let ex = exLo; ex <= exHi; ex++) {
+        draw.point(ex, 20, 20, 0x334155, 'eyelid_skin');
+        draw.point(ex, 20, 21, 0x334155, 'eyelid_skin');
+        draw.point(ex, 21, 20, 0x334155, 'eyelid_skin');
+        draw.point(ex, 21, 21, 0x334155, 'eyelid_skin');
       }
       draw.rod(
         [

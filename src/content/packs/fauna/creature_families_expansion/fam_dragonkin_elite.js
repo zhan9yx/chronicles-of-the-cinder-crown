@@ -280,6 +280,7 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.2,
   recovery: 0.5,
   anatomicalPreset: 'humanoid',
+  speciesId: 'humanoid_standard',
   bendSign: 1,
   attackStyle: 'tail_whip',
   intelligenceTier: 'High',

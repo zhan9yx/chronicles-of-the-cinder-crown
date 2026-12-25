@@ -369,7 +369,7 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Compact Alert Hare Skull, Golden Amber Eyes, Cleft Snout & Upper Oral Cavity
-  addEye('head', 'neck', [0, 38, 21], [-9, 31, 16], [9, 47, 35], ({ point, loft }, setMat) => {
+  addEye('head', 'neck', [0, 38, 21], [-10, 30, 16], [10, 47, 35], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 21, 33, (x, y, z, v, u, depth) => {
       if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
         const yRoof = Math.abs(x) <= 1 ? 37 : 35;
@@ -396,25 +396,22 @@ export function build(ctx = {}) {
     }
     headToNeckPlug.draw(loft, FUR_OCHRE);
 
-    // Wave-25E2 P0 fix: flush Option B lateral amber-hazel hare eyes seated cleanly inside skull plane (no proud +/-6 slab)
+    // Flush Option B lateral amber-hazel hare eyes (2x2x2 LOD1-safe: y=40..41, z=26..27, x=±4..±5)
     for (const sx of [-1, 1]) {
       const xEye = sx * 5;
-      for (let y = 39; y <= 41; y++) {
-        for (let z = 25; z <= 27; z++) {
-          const isPupil = y === 40 && z === 26;
-          const isIris = y === 40 && z === 27;
-          if (isPupil) {
-            setMat(xEye, y, z, EYE_PUPIL, 'eye_cornea');
-          } else if (isIris) {
-            setMat(xEye, y, z, EYE_AMBER, 'eye_cornea');
+      for (let y = 39; y <= 42; y++) {
+        for (let z = 25; z <= 28; z++) {
+          const isCore = y >= 40 && y <= 41 && z >= 26 && z <= 27;
+          if (isCore) {
+            const isPupil = y === 40 && z === 26;
+            const col = isPupil ? EYE_PUPIL : EYE_AMBER;
+            setMat(xEye, y, z, col, 'eye_cornea');
+            setMat(sx * 4, y, z, col, 'eye_cornea');
           } else {
-            setMat(xEye, y, z, y === 41 ? FUR_GUARD_DARK : FUR_CREAM, 'eyelid_skin');
+            setMat(xEye, y, z, y >= 42 ? FUR_GUARD_DARK : FUR_CREAM, 'eyelid_skin');
           }
         }
       }
-      // Subtle recessed backing cornea behind x = +/-5 for clean side-angle depth
-      setMat(sx * 4, 40, 26, EYE_PUPIL, 'eye_cornea');
-      setMat(sx * 4, 40, 27, EYE_AMBER, 'eye_cornea');
     }
 
     // Refined pink cleft hare nose recessed softly at snout tip
@@ -764,13 +761,13 @@ export const EYE_SOCKETS = Object.freeze([
       ],
       "max": [
         -0.032,
-        0.024,
+        0.032,
         0.056
       ]
     },
     "center": [
       -0.036,
-      0.02,
+      0.024,
       0.048
     ],
     "facing": [
@@ -780,8 +777,8 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.008,
     "pupilShape": "Round",
-    "irisHex": 14192680,
-    "eyelidHex": 10256996,
+    "irisHex": "#d89028",
+    "eyelidHex": "#9c8264",
     "nocturnal": false
   },
   {
@@ -795,13 +792,13 @@ export const EYE_SOCKETS = Object.freeze([
       ],
       "max": [
         0.048,
-        0.024,
+        0.032,
         0.056
       ]
     },
     "center": [
       0.044,
-      0.02,
+      0.024,
       0.048
     ],
     "facing": [
@@ -811,8 +808,8 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.008,
     "pupilShape": "Round",
-    "irisHex": 14192680,
-    "eyelidHex": 10256996,
+    "irisHex": "#d89028",
+    "eyelidHex": "#9c8264",
     "nocturnal": false
   }
 ]);

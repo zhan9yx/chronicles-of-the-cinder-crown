@@ -89,7 +89,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.017,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#2a1814",
     "nocturnal": false,
@@ -122,7 +122,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.017,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#2a1814",
     "nocturnal": false,
@@ -224,7 +224,7 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'nimble_stab',
   intelligenceTier: 'Medium',
   emergentActions: Object.freeze(['groom', 'doze', 'flee_panic']),
-  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
+  eyeProfile: Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);

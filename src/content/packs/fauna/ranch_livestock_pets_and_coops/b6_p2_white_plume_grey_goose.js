@@ -610,6 +610,10 @@ function _w8aOrig_build(ctx = {}) {
   sculptMatBone(builder, 'head', 'neck_2', [0, 59, 25], [-6, 54, 20], [6, 65, 39], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 25, 30, shadeGoosePlumage);
     headToNeck2Plug.draw(loft, FEATHER_SLATE);
+    // 6-connected solid occipital collar overlapping neck_2 top across LOD0/LOD1 (semantic feather)
+    fillTaperedTube((x, y, z, col) => point(x, y, z, col, 'feather'), 0, 55.5, 23.5, 0, 59.0, 25.5, 3.6, 3.8, (x, y, z) =>
+      z > 24 ? FEATHER_WHITE(x, y, z) : FEATHER_SLATE(x, y, z),
+    );
 
     // Clean broad flat-tapered orange farm goose upper bill (no pink snout block)
     for (let z = 30; z <= 38; z += 1) {

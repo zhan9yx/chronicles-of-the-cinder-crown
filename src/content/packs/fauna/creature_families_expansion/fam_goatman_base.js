@@ -388,9 +388,9 @@ function makeLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.48, 0.96], ry: [-0.50, 0.50], rz: [-0.36, 0.64] }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.40, 0.24], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.94, 0.82], ry: [-0.26, 0.26], rz: [-0.22, 0.22] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.24, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.94, 0.82], ry: [-0.26, 0.26], rz: [-0.22, 0.22] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.24, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   };
 }
 
@@ -399,6 +399,7 @@ function makeMotionFit() {
   return {
     version: 1,
     preset: 'humanoid',
+    bendSign: { L: 1, R: 1 },
     contacts: [
       { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -20 * vs, 6 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -20 * vs, 6 * vs], up: [0, 1, 0], forward: [0, 0, 1] },

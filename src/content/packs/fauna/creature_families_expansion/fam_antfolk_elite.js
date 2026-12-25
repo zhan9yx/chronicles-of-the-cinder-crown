@@ -71,18 +71,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.2,
+        -0.16,
         0.04,
         0.08
       ],
       "max": [
-        -0.16,
+        -0.12,
         0.12,
         0.16
       ]
     },
     "center": [
-      -0.18,
+      -0.14,
       0.08,
       0.12
     ],
@@ -92,7 +92,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.02,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#261410",
     "nocturnal": false,
@@ -104,18 +104,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.18,
+        0.12,
         0.04,
         0.08
       ],
       "max": [
-        0.22,
+        0.16,
         0.12,
         0.16
       ]
     },
     "center": [
-      0.2,
+      0.14,
       0.08,
       0.12
     ],
@@ -125,7 +125,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.02,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#261410",
     "nocturnal": false,
@@ -270,7 +270,7 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'shield_bash',
   intelligenceTier: 'Medium',
   emergentActions: Object.freeze(['groom', 'doze']),
-  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
+  eyeProfile: Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -623,28 +623,33 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
       drawChitinSpike(draw, 7, 102, 2, 4, 8, -3, 1.6);
     }
 
-    // Multifaceted glowing amber compound eyes & heavy direct-voxel upper soldier-ant mandibles
-    for (const s of [-1, 1]) {
-      // Compound eye dome on outer/forward brow (x = s * 7..9, y = 93..98, z = 10..15)
-      // Orbital rim written with 'eyelid_skin', compound eye cornea written with 'eye_cornea'
+    // Multifaceted glowing amber compound eyes seated flush into lateral head temples
+    // Aligned strictly to lodStep:2 bins (L: [-8,-7], R: [6,7], y: [94..97], z: [10..13])
+    for (const [s, x0, x1] of [[-1, -8, -7], [1, 6, 7]]) {
+      // Solid chitin backing + orbital collar framing all sides except outward lateral face
       for (let y = 93; y <= 98; y++) {
-        for (let z = 10; z <= 15; z++) {
-          const isRim = y === 93 || y === 98 || z === 10 || z === 15;
-          const isGlint = (y === 96 && (z === 13 || z === 14)) || (y === 95 && z === 13);
+        for (let z = 9; z <= 14; z++) {
+          draw.point(s < 0 ? -6 : 5, y, z, chitinObsidianPaint(s < 0 ? -6 : 5, y, z));
+          const isRim = y === 93 || y === 98 || z === 9 || z === 14;
           if (isRim) {
-            if (y === 98 && z >= 11 && z <= 14) {
-              draw.point(s * 7, y, z, PAL.eyeFacetDark, 'eyelid_skin');
-              draw.point(s * 8, y, z, PAL.eyeFacetDark, 'eyelid_skin');
-              draw.point(s * 9, y, z, PAL.eyeFacetDark, 'eyelid_skin');
+            for (let x = x0; x <= x1; x++) {
+              draw.point(x, y, z, PAL.eyeFacetDark, 'eyelid_skin');
             }
-          } else {
-            const col = isGlint ? PAL.amberCore : PAL.amberGlow;
-            draw.point(s * 7, y, z, col, 'eye_cornea');
-            draw.point(s * 8, y, z, col, 'eye_cornea');
-            draw.point(s * 9, y, z, PAL.amberDeep, 'eye_cornea');
           }
         }
       }
+      // Flush lateral compound eye cornea (2x4x4 = 4 clean 2x2x2 LOD1 bins per eye)
+      for (let y = 94; y <= 97; y++) {
+        for (let z = 10; z <= 13; z++) {
+          const isGlint = (y === 96 && (z === 12 || z === 13)) || (y === 95 && z === 12);
+          const col = isGlint ? PAL.amberCore : ((y + z) & 1) === 0 ? PAL.amberGlow : PAL.amberDeep;
+          for (let x = x0; x <= x1; x++) {
+            draw.point(x, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+    }
+    for (const s of [-1, 1]) {
 
       // Reinforced chitin mandible socket buttress on lower cheek
       draw.rod(

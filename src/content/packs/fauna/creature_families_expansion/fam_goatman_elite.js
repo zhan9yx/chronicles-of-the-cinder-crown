@@ -303,7 +303,7 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'fle
 
 export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'humanoid',
-  bendSign: -1,
+  bendSign: 1,
   attackStyle: 'horn_butt',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -390,10 +390,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.44, 0.44], rz: [-0.32, 0.54] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.34, 0.24], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.04], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.04], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -401,6 +401,7 @@ export const JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -904,26 +905,26 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const hipX = s * 8;
 
-    // Furred muscular caprine thigh angling forward-then-back into hock (socket-plugged into pelvis)
+    // Furred muscular caprine thigh angling forward into knee (socket-plugged into pelvis)
     partMat(`leg_${side}_upper`, 'pelvis', [hipX, 38, 0], [hipX - 6, 18, -8], [hipX + 6, 46, 9], ({ rod }) => {
       rod(
         [
           [hipX, 42.5, 0, 5.2],
           [hipX, 38, 0, 5.0],
-          [hipX, 30, 3, 4.4],
-          [hipX, 20.5, -2, 3.7],
+          [hipX, 30, 2.5, 4.4],
+          [hipX, 20.5, 1, 3.7],
         ],
         (x, y, z) => shadeGoatFur(x, y, z, 0)
       );
     });
 
-    // Reverse-angled lower hock shin armored in riveted iron greaves (`metallic_forged`)
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, -2], [hipX - 6, 3, -8], [hipX + 6, 27, 7], ({ point, rod }) => {
+    // Armored lower shin in riveted iron greaves (`metallic_forged`) aligned to forward knee pivot
+    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, 1], [hipX - 6, 3, -8], [hipX + 6, 27, 7], ({ point, rod }) => {
       rod(
         [
-          [hipX, 25, -2, 3.7],
-          [hipX, 22, -2, 3.6],
-          [hipX, 13, -3, 3.2],
+          [hipX, 25, 1, 3.7],
+          [hipX, 22, 1, 3.6],
+          [hipX, 13, -1, 3.2],
           [hipX, 4, 1, 3.2],
         ],
         (x, y, z) => (y >= 7 && y <= 18 ? paintIronGreave(x, y, z) : paintFurDark(x, y, z))

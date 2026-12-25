@@ -316,7 +316,8 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'fle
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
-  bendSign: -1,
+  speciesId: 'humanoid_standard',
+  bendSign: 1,
   attackStyle: 'bear_maul',
   intelligenceTier: INTELLIGENCE_TIER,
   eyeProfile: EYE_PROFILE,
@@ -400,10 +401,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.56, 1.0], ry: [-0.46, 0.46], rz: [-0.32, 0.58] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.06], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.06], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -411,6 +412,7 @@ export const JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -860,18 +862,18 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       rod(
         [
           [hipX, 38, 0, 5.2],
-          [hipX, 30, 3, 4.6],
-          [hipX, 22, -2, 3.8],
+          [hipX, 30, 2.5, 4.6],
+          [hipX, 22, 1, 3.8],
         ],
         (x, y, z) => shadeWolfFur(x, y, z, 0)
       );
     });
 
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, -2], [hipX - 6, 4, -8], [hipX + 6, 25, 7], ({ rod }) => {
+    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, 1], [hipX - 6, 4, -8], [hipX + 6, 25, 7], ({ rod }) => {
       rod(
         [
-          [hipX, 22, -2, 3.8],
-          [hipX, 13, -3, 3.4],
+          [hipX, 22, 1, 3.8],
+          [hipX, 13, -1, 3.4],
           [hipX, 5, 1, 3.3],
         ],
         (x, y, z) => (y <= 9 ? paintManeSilver(x, y, z) : shadeWolfFur(x, y, z, -0.1))
