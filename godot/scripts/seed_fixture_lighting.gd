@@ -6,8 +6,51 @@ const CELL_M := 24.0
 const RESELECT_DISTANCE_M := 1.5
 const SHADOW_HYSTERESIS_M := 2.5
 const SAME_PLACEMENT_SHADOW_DEDUP_M := 1.8
+const WORLD_SHADOW_DEDUP_M := 0.85
 const VOLUMETRIC_FOG_ENERGY_MIN := 0.65
 const VOLUMETRIC_FOG_ENERGY_MAX := 1.10
+
+const LIGHT_HIERARCHY_ROLES := [
+	"primary_street",
+	"corner_fill",
+	"shopfront_window",
+	"interior_spill",
+]
+
+const HIERARCHY_POLICY := {
+	"primary_street": {
+		"priority": 0,
+		"shadow_eligible": true,
+		"shadow_priority_bias_m": 0.0,
+		"energy_scale": 1.0,
+		"range_cap_m": 26.0,
+		"response_key": "lantern_01",
+	},
+	"corner_fill": {
+		"priority": 1,
+		"shadow_eligible": true,
+		"shadow_priority_bias_m": 1.2,
+		"energy_scale": 0.88,
+		"range_cap_m": 16.0,
+		"response_key": "lantern_01",
+	},
+	"shopfront_window": {
+		"priority": 2,
+		"shadow_eligible": false,
+		"shadow_priority_bias_m": 999.0,
+		"energy_scale": 0.78,
+		"range_cap_m": 11.0,
+		"response_key": "shopfront_01",
+	},
+	"interior_spill": {
+		"priority": 3,
+		"shadow_eligible": false,
+		"shadow_priority_bias_m": 999.0,
+		"energy_scale": 0.72,
+		"range_cap_m": 9.5,
+		"response_key": "window_01",
+	},
+}
 
 const TIER_POLICY := {
 	"Low": {
@@ -49,7 +92,13 @@ const SHADOW_ELIGIBLE_KINDS := [
 	"street_lamp",
 	"brazier",
 	"road_lantern",
+	"lamppost",
+	"plaza_lamp",
+	"harbor_beacon",
 	"wall_sconce",
+	"corner_lamp",
+	"corner_fill",
+	"entrance_lantern",
 	"lantern",
 	"chandelier",
 	"fixture",
@@ -190,6 +239,25 @@ var _dirty := true
 var _deferred_refresh := false
 var _selection_updates := 0
 var _shadow_swaps := 0
+var _rejected_registrations := 0
+
+
+static func classify_hierarchy_role(kind: String, explicit_role: String = "") -> String:
+	var role_clean := explicit_role.strip_edges().to_lower()
+	if role_clean in LIGHT_HIERARCHY_ROLES:
+		return role_clean
+	var k := kind.strip_edges().to_lower()
+	match k:
+		"street_lamp", "brazier", "road_lantern", "lamppost", "plaza_lamp", "harbor_beacon", "fixture":
+			return "primary_street"
+		"wall_sconce", "corner_lamp", "corner_fill", "entrance_lantern", "alley_lamp", "archway_lamp", "lantern", "chandelier", "paper_lantern":
+			return "corner_fill"
+		"shopfront", "shopfront_window", "storefront", "shop_window", "tavern_window", "window_spill", "window":
+			return "shopfront_window"
+		"interior_spill", "entrance_spill", "doorway_spill", "doorway", "entrance", "interior_warm", "hearth_spill", "tavern_door":
+			return "interior_spill"
+		_:
+			return "primary_street"
 
 
 func _ready() -> void:
@@ -203,6 +271,12 @@ func _exit_tree() -> void:
 func register_fixture(owner: Node3D, entry_id: String, placement_id: String, placement: Transform3D,
 		sockets: Array[Dictionary], area: String) -> int:
 	if sockets.is_empty() or not is_instance_valid(owner) or not owner.is_inside_tree() or not placement.is_finite():
+		_rejected_registrations += 1
+		return 0
+	var clean_entry := entry_id.strip_edges()
+	var clean_placement := placement_id.strip_edges()
+	if clean_entry.is_empty() or clean_placement.is_empty():
+		_rejected_registrations += 1
 		return 0
 	var owner_id := owner.get_instance_id()
 	if not _owners.has(owner_id):
@@ -213,17 +287,50 @@ func register_fixture(owner: Node3D, entry_id: String, placement_id: String, pla
 	var owner_sockets: Array = _owners[owner_id]
 	var added := 0
 	for socket: Dictionary in sockets:
-		var key := "%d/%s/%s" % [owner_id, placement_id, socket["id"]]
+		var socket_id := str(socket.get("id", "")).strip_edges()
+		if socket_id.is_empty():
+			_rejected_registrations += 1
+			continue
+		var raw_pos: Variant = socket.get("position", Vector3.INF)
+		var raw_halo: Variant = socket.get("halo_position", raw_pos)
+		var radius_f: float = float(socket.get("radius", 0.0))
+		var energy_f: float = float(socket.get("energy", -1.0))
+		if not (raw_pos is Vector3) or not (raw_pos as Vector3).is_finite() or not (raw_halo is Vector3) or not (raw_halo as Vector3).is_finite():
+			_rejected_registrations += 1
+			continue
+		if not is_finite(radius_f) or radius_f <= 0.0 or not is_finite(energy_f) or energy_f < 0.0:
+			_rejected_registrations += 1
+			continue
+		var key := "%d/%s/%s" % [owner_id, clean_placement, socket_id]
 		if _sockets.has(key):
 			continue
 		var rec := socket.duplicate()
+		var kind_str := str(rec.get("kind", "fixture")).strip_edges().to_lower()
+		var role_str := classify_hierarchy_role(kind_str, str(rec.get("hierarchy_role", rec.get("role", ""))))
+		rec["id"] = socket_id
+		rec["kind"] = kind_str
+		rec["hierarchy_role"] = role_str
+		rec["bound_to_fixture"] = true
+		rec["owner_instance_id"] = owner_id
 		rec["key"] = key
-		rec["order_key"] = "%s/%s/%s/%s" % [owner.get_path(), entry_id, placement_id, socket["id"]]
-		rec["entry_id"] = entry_id
-		rec["placement_id"] = placement_id
+		rec["order_key"] = "%s/%s/%s/%s" % [owner.get_path(), clean_entry, clean_placement, socket_id]
+		rec["entry_id"] = clean_entry
+		rec["placement_id"] = clean_placement
 		rec["area"] = area
 		rec["placement"] = placement
 		rec["owner"] = owner
+		if not rec.has("halo_position"):
+			rec["halo_position"] = raw_halo
+		if not rec.has("lens_size") or not (rec["lens_size"] is Vector3):
+			rec["lens_size"] = Vector3(0.12, 0.16, 0.12)
+		if not rec.has("halo_radius"):
+			rec["halo_radius"] = 0.34
+		if not rec.has("color") or not (rec["color"] is Color):
+			rec["color"] = Color(1.0, 0.78, 0.48, 1.0)
+		if not rec.has("source"):
+			rec["source"] = "fixture"
+		if not rec.has("vfx_anchor_id"):
+			rec["vfx_anchor_id"] = ""
 		_sockets[key] = rec
 		owner_sockets.append(key)
 		_index_socket(rec, owner.global_transform)
@@ -231,6 +338,56 @@ func register_fixture(owner: Node3D, entry_id: String, placement_id: String, pla
 	if added > 0:
 		_queue_refresh()
 	return added
+
+
+## Binds building entrance, shopfront window, and interior warm spill lights strictly
+## to an in-tree building owner Node3D (never spawns unowned floating district lights).
+func register_building_entrance_lights(
+	owner: Node3D,
+	entry_id: String,
+	placement_id: String,
+	placement: Transform3D,
+	entrances: Array[Dictionary],
+	area: String = "city"
+) -> int:
+	if entrances.is_empty() or not is_instance_valid(owner) or not owner.is_inside_tree() or not placement.is_finite():
+		_rejected_registrations += 1
+		return 0
+	var normalized: Array[Dictionary] = []
+	for idx in range(entrances.size()):
+		var raw: Dictionary = entrances[idx]
+		var pos_v: Variant = raw.get("position", Vector3.INF)
+		if not (pos_v is Vector3) or not (pos_v as Vector3).is_finite():
+			_rejected_registrations += 1
+			continue
+		var kind_in := str(raw.get("kind", "interior_spill")).strip_edges().to_lower()
+		var role_in := classify_hierarchy_role(kind_in, str(raw.get("hierarchy_role", raw.get("role", ""))))
+		var role_cfg: Dictionary = HIERARCHY_POLICY[role_in]
+		var default_energy := 1.35 if role_in == "shopfront_window" else (1.15 if role_in == "interior_spill" else 1.65)
+		var default_radius := 8.5 if role_in == "shopfront_window" else (7.0 if role_in == "interior_spill" else 11.0)
+		var default_color := Color(1.0, 0.76, 0.44, 1.0) if role_in == "shopfront_window" else Color(1.0, 0.72, 0.40, 1.0)
+		var sock_id := str(raw.get("id", "%s_%02d" % [role_in, idx])).strip_edges()
+		if sock_id.is_empty():
+			_rejected_registrations += 1
+			continue
+		normalized.append({
+			"id": sock_id,
+			"position": pos_v as Vector3,
+			"halo_position": raw.get("halo_position", pos_v as Vector3),
+			"color": raw.get("color", default_color),
+			"radius": clampf(float(raw.get("radius", default_radius)), 0.5, float(role_cfg["range_cap_m"])),
+			"energy": clampf(float(raw.get("energy", default_energy)), 0.05, 6.0),
+			"lens_size": raw.get("lens_size", Vector3(0.24, 0.18, 0.08)),
+			"halo_radius": clampf(float(raw.get("halo_radius", 0.46)), 0.10, 0.85),
+			"kind": kind_in,
+			"hierarchy_role": role_in,
+			"cast_shadow": bool(raw.get("cast_shadow", role_cfg["shadow_eligible"])),
+			"source": "building_entrance",
+			"vfx_anchor_id": str(raw.get("vfx_anchor_id", "")),
+		})
+	if normalized.is_empty():
+		return 0
+	return register_fixture(owner, entry_id, placement_id, placement, normalized, area)
 
 
 func invalidate_owner(owner: Node3D) -> void:
@@ -294,10 +451,13 @@ func _refresh_after_streaming() -> void:
 
 static func compute_condition_profile(sun_elevation_deg: float, weather_context: Dictionary = {}) -> Dictionary:
 	var explicit_cond: String = str(weather_context.get("condition_id", "")).strip_edges().to_lower()
+	if explicit_cond == "overcast_rain":
+		var raw_rain_check: float = float(weather_context.get("rain_intensity_01", weather_context.get("rain_intensity", 0.78)))
+		explicit_cond = "rain" if raw_rain_check >= 0.25 else "overcast"
 	var weather_id: String = str(weather_context.get("weather_id", weather_context.get("everyday_weather", "clear"))).strip_edges().to_lower()
-	var rain_01: float = clampf(float(weather_context.get("rain_intensity_01", 0.85 if weather_id in ["rain", "storm"] else 0.0)), 0.0, 1.0)
-	var wetness_01: float = clampf(float(weather_context.get("wetness_01", weather_context.get("wet_gloss_01", rain_01))), 0.0, 1.0)
-	var overcast_01: float = clampf(float(weather_context.get("sky_overcast_01", 0.78 if weather_id == "overcast" else (0.88 if weather_id in ["rain", "storm"] else 0.14))), 0.0, 1.0)
+	var rain_01: float = clampf(float(weather_context.get("rain_intensity_01", weather_context.get("rain_intensity", 0.85 if weather_id in ["rain", "storm"] else 0.0))), 0.0, 1.0)
+	var wetness_01: float = clampf(float(weather_context.get("wetness_01", weather_context.get("wetness", weather_context.get("wet_gloss_01", rain_01)))), 0.0, 1.0)
+	var overcast_01: float = clampf(float(weather_context.get("sky_overcast_01", weather_context.get("cloud_cover", 0.78 if weather_id == "overcast" else (0.88 if weather_id in ["rain", "storm"] else 0.14)))), 0.0, 1.0)
 	var fog_density: float = maxf(0.0, float(weather_context.get("fog_density", weather_context.get("volumetric_fog_density", 0.002))))
 	var solar_power: float = Solar.fixture_power(sun_elevation_deg)
 
@@ -406,6 +566,8 @@ func set_weather_context(weather_context: Dictionary) -> Dictionary:
 
 func apply_condition(condition_id: String, viewer: Vector3 = Vector3.INF, quality_tier: String = "") -> Dictionary:
 	var key := condition_id.strip_edges().to_lower()
+	if key == "overcast_rain":
+		key = "rain"
 	if not CONDITION_DEFAULTS.has(key):
 		key = "noon_clear"
 	var cfg: Dictionary = (CONDITION_DEFAULTS[key] as Dictionary).duplicate(true)
@@ -475,6 +637,10 @@ func update_viewer(
 func _is_shadow_eligible(rec: Dictionary) -> bool:
 	if rec.has("cast_shadow"):
 		return bool(rec["cast_shadow"])
+	var role: String = str(rec.get("hierarchy_role", classify_hierarchy_role(str(rec.get("kind", "fixture")))))
+	var role_cfg: Dictionary = HIERARCHY_POLICY.get(role, HIERARCHY_POLICY["primary_street"])
+	if not bool(role_cfg.get("shadow_eligible", true)):
+		return false
 	var kind: String = str(rec.get("kind", "fixture")).strip_edges().to_lower()
 	return kind in SHADOW_ELIGIBLE_KINDS
 
@@ -491,13 +657,19 @@ func _select_shadow_casters(omni_entries: Array[Dictionary]) -> Dictionary:
 		var rec: Dictionary = item["socket"]
 		if not _is_shadow_eligible(rec):
 			continue
+		var owner_node: Node3D = rec.get("owner") as Node3D
+		if not is_instance_valid(owner_node) or not owner_node.is_inside_tree():
+			continue
 		var key: String = str(rec["key"])
 		var dist: float = float(item["distance"])
 		var was_shadow: bool = _shadow_keys.has(key)
 		var max_dist: float = minf(omni_distance, shadow_distance + (SHADOW_HYSTERESIS_M if was_shadow else 0.0))
 		if dist > max_dist:
 			continue
-		var effective_dist: float = maxf(0.0, dist - SHADOW_HYSTERESIS_M) if was_shadow else dist
+		var role: String = str(rec.get("hierarchy_role", "primary_street"))
+		var role_cfg: Dictionary = HIERARCHY_POLICY.get(role, HIERARCHY_POLICY["primary_street"])
+		var role_bias_m: float = float(role_cfg.get("shadow_priority_bias_m", 0.0))
+		var effective_dist: float = (maxf(0.0, dist - SHADOW_HYSTERESIS_M) if was_shadow else dist) + role_bias_m
 		eligible.append({
 			"key": key,
 			"socket": rec,
@@ -505,7 +677,7 @@ func _select_shadow_casters(omni_entries: Array[Dictionary]) -> Dictionary:
 			"effective_dist": effective_dist,
 			"was_shadow": was_shadow,
 			"position": (rec["world_transform"] as Transform3D).origin,
-			"placement_group": "%d/%s" % [(rec["owner"] as Node3D).get_instance_id(), str(rec["placement_id"])],
+			"placement_group": "%d/%s" % [owner_node.get_instance_id(), str(rec["placement_id"])],
 		})
 
 	eligible.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -518,31 +690,60 @@ func _select_shadow_casters(omni_entries: Array[Dictionary]) -> Dictionary:
 
 	var selected: Dictionary = {}
 	var selected_positions_by_group: Dictionary = {}
-	var dedup_sq: float = SAME_PLACEMENT_SHADOW_DEDUP_M * SAME_PLACEMENT_SHADOW_DEDUP_M
+	var selected_world_positions: Array[Vector3] = []
+	var group_dedup_sq: float = SAME_PLACEMENT_SHADOW_DEDUP_M * SAME_PLACEMENT_SHADOW_DEDUP_M
+	var world_dedup_sq: float = WORLD_SHADOW_DEDUP_M * WORLD_SHADOW_DEDUP_M
 	for cand: Dictionary in eligible:
 		if selected.size() >= shadow_cap:
 			break
+		var cand_key: String = str(cand["key"])
+		if selected.has(cand_key):
+			continue
 		var group_id: String = str(cand["placement_group"])
 		var pos: Vector3 = cand["position"]
-		var too_close_same_prop: bool = false
+		var too_close: bool = false
 		if selected_positions_by_group.has(group_id):
 			for prev_pos: Vector3 in selected_positions_by_group[group_id]:
-				if pos.distance_squared_to(prev_pos) < dedup_sq:
-					too_close_same_prop = true
+				if pos.distance_squared_to(prev_pos) < group_dedup_sq:
+					too_close = true
 					break
-		if too_close_same_prop:
+		if not too_close:
+			for prev_world: Vector3 in selected_world_positions:
+				if pos.distance_squared_to(prev_world) < world_dedup_sq:
+					too_close = true
+					break
+		if too_close:
 			continue
-		selected[str(cand["key"])] = true
+		selected[cand_key] = true
+		selected_world_positions.append(pos)
 		if not selected_positions_by_group.has(group_id):
 			selected_positions_by_group[group_id] = []
 		selected_positions_by_group[group_id].append(pos)
 	return selected
 
 
+func _purge_stale_owners() -> void:
+	var stale_ids: Array[int] = []
+	for owner_id: Variant in _owners.keys():
+		var keys: Array = _owners[owner_id]
+		var invalid := false
+		for k: Variant in keys:
+			var rec: Dictionary = _sockets.get(str(k), {})
+			var owner_n: Variant = rec.get("owner", null)
+			if owner_n == null or not is_instance_valid(owner_n) or not (owner_n as Node3D).is_inside_tree():
+				invalid = true
+				break
+		if invalid:
+			stale_ids.append(int(owner_id))
+	for sid: int in stale_ids:
+		_remove_owner(sid)
+
+
 func _refresh(viewer: Vector3) -> void:
 	_last_viewer = viewer
 	_dirty = false
 	_selection_updates += 1
+	_purge_stale_owners()
 	_active.clear()
 	var omni_count := 0
 	var next_shadow_keys: Dictionary = {}
@@ -593,13 +794,19 @@ func _refresh(viewer: Vector3) -> void:
 
 			var native: bool = omni_by_index.has(index)
 			var casts_shadow: bool = false
+			var role: String = str(rec.get("hierarchy_role", "primary_street"))
+			var role_cfg: Dictionary = HIERARCHY_POLICY.get(role, HIERARCHY_POLICY["primary_street"])
 			if native:
 				var light := _ensure_omni(omni_count)
 				casts_shadow = next_shadow_keys.has(str(rec["key"]))
+				var role_resp_key: String = str(role_cfg.get("response_key", "lantern_01"))
+				var role_power: float = float(_emissive_response.get(role_resp_key, _fixture_power)) if role in ["shopfront_window", "interior_spill"] else _fixture_power
+				var role_energy_scale: float = float(role_cfg.get("energy_scale", 1.0))
+				var role_range_cap: float = float(role_cfg.get("range_cap_m", 26.0))
 				light.global_position = world_transform.origin
 				light.light_color = tint
-				light.omni_range = clampf(float(rec["radius"]) * float(rec["max_scale"]), 0.25, 26.0)
-				light.light_energy = float(rec["energy"]) * _fixture_power * (1.0 - smoothstep(omni_distance * 0.76, omni_distance, distance))
+				light.omni_range = clampf(float(rec["radius"]) * float(rec["max_scale"]), 0.25, role_range_cap)
+				light.light_energy = float(rec["energy"]) * role_energy_scale * role_power * (1.0 - smoothstep(omni_distance * 0.76, omni_distance, distance))
 				light.light_volumetric_fog_energy = _volumetric_fog_energy
 				light.shadow_enabled = casts_shadow
 				light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
@@ -612,6 +819,10 @@ func _refresh(viewer: Vector3) -> void:
 				light.distance_fade_length = maxf(4.0, omni_distance * 0.28)
 				light.set_meta("fixture_socket_id", rec["id"])
 				light.set_meta("fixture_socket_key", rec["key"])
+				light.set_meta("fixture_entry_id", rec["entry_id"])
+				light.set_meta("fixture_placement_id", rec["placement_id"])
+				light.set_meta("fixture_hierarchy_role", role)
+				light.set_meta("fixture_owner_id", int(rec.get("owner_instance_id", 0)))
 				light.show()
 				omni_count += 1
 
@@ -622,6 +833,7 @@ func _refresh(viewer: Vector3) -> void:
 				"socket_key": rec["key"],
 				"area": rec["area"],
 				"kind": rec["kind"],
+				"hierarchy_role": role,
 				"source": rec["source"],
 				"vfx_anchor_id": rec["vfx_anchor_id"],
 				"position": _vector_data(world_transform.origin),
@@ -637,6 +849,8 @@ func _refresh(viewer: Vector3) -> void:
 		_omnis[index].light_energy = 0.0
 		_omnis[index].shadow_enabled = false
 		_omnis[index].light_volumetric_fog_energy = 0.0
+		_omnis[index].set_meta("fixture_socket_key", "")
+		_omnis[index].set_meta("fixture_hierarchy_role", "")
 	if _lenses != null:
 		_lenses.multimesh.visible_instance_count = _active.size()
 		_halos.multimesh.visible_instance_count = _active.size()
@@ -809,6 +1023,108 @@ func get_volumetric_fog_energy() -> float:
 	return _volumetric_fog_energy
 
 
+func audit_fixture_bindings() -> Dictionary:
+	_refresh_after_streaming()
+	var seen_shadow_keys: Dictionary = {}
+	var shadow_positions_by_group: Dictionary = {}
+	var shadow_world_positions: Array[Vector3] = []
+	var group_dedup_sq: float = SAME_PLACEMENT_SHADOW_DEDUP_M * SAME_PLACEMENT_SHADOW_DEDUP_M
+	var world_dedup_sq: float = WORLD_SHADOW_DEDUP_M * WORLD_SHADOW_DEDUP_M
+
+	var registered_by_role: Dictionary = {}
+	var active_by_role: Dictionary = {}
+	for r: String in LIGHT_HIERARCHY_ROLES:
+		registered_by_role[r] = 0
+		active_by_role[r] = 0
+	for rec: Dictionary in _sockets.values():
+		var rname: String = str(rec.get("hierarchy_role", "primary_street"))
+		registered_by_role[rname] = int(registered_by_role.get(rname, 0)) + 1
+
+	var active_omni := 0
+	var active_shadow := 0
+	var duplicate_shadow_lights := 0
+	var unmatched_fixtures := 0
+	var orphan_lights := 0
+	var violations: Array[String] = []
+
+	for child: Node in get_children():
+		if not (child is OmniLight3D):
+			continue
+		var light := child as OmniLight3D
+		if not light.visible:
+			continue
+		active_omni += 1
+		var skey: String = str(light.get_meta("fixture_socket_key", "")).strip_edges()
+		if skey.is_empty():
+			orphan_lights += 1
+			unmatched_fixtures += 1
+			violations.append("orphan_visible_omni:%s" % light.name)
+			continue
+		if not _sockets.has(skey):
+			unmatched_fixtures += 1
+			violations.append("unmatched_socket_key:%s" % skey)
+			continue
+		var rec: Dictionary = _sockets[skey]
+		var owner_n: Variant = rec.get("owner", null)
+		if owner_n == null or not is_instance_valid(owner_n) or not (owner_n as Node3D).is_inside_tree() or not (owner_n as Node3D).is_visible_in_tree():
+			unmatched_fixtures += 1
+			violations.append("stale_or_hidden_owner:%s" % skey)
+			continue
+		var rname: String = str(rec.get("hierarchy_role", "primary_street"))
+		active_by_role[rname] = int(active_by_role.get(rname, 0)) + 1
+		if light.shadow_enabled:
+			active_shadow += 1
+			var pos: Vector3 = light.global_position
+			var group_id: String = "%d/%s" % [(owner_n as Node3D).get_instance_id(), str(rec.get("placement_id", ""))]
+			var is_dup := false
+			if seen_shadow_keys.has(skey):
+				is_dup = true
+				violations.append("duplicate_shadow_key:%s" % skey)
+			else:
+				if shadow_positions_by_group.has(group_id):
+					for prev_g: Vector3 in shadow_positions_by_group[group_id]:
+						if pos.distance_squared_to(prev_g) < group_dedup_sq:
+							is_dup = true
+							violations.append("duplicate_shadow_same_placement:%s" % group_id)
+							break
+				if not is_dup:
+					for prev_w: Vector3 in shadow_world_positions:
+						if pos.distance_squared_to(prev_w) < world_dedup_sq:
+							is_dup = true
+							violations.append("duplicate_shadow_world_overlap:%s" % skey)
+							break
+			if is_dup:
+				duplicate_shadow_lights += 1
+			else:
+				seen_shadow_keys[skey] = true
+				shadow_world_positions.append(pos)
+				if not shadow_positions_by_group.has(group_id):
+					shadow_positions_by_group[group_id] = []
+				shadow_positions_by_group[group_id].append(pos)
+
+	var shadow_cap: int = int(_policy.get("shadow_cap", 0))
+	var shadow_budget_ok: bool = active_shadow <= shadow_cap
+	if not shadow_budget_ok:
+		violations.append("shadow_budget_exceeded:%d>%d" % [active_shadow, shadow_cap])
+
+	return {
+		"ok": duplicate_shadow_lights == 0 and unmatched_fixtures == 0 and orphan_lights == 0 and shadow_budget_ok,
+		"quality_tier": _tier,
+		"registered_sockets": _sockets.size(),
+		"active_omni_lights": active_omni,
+		"active_shadow_lights": active_shadow,
+		"shadow_cap": shadow_cap,
+		"shadow_budget_respected": shadow_budget_ok,
+		"duplicate_shadow_lights": duplicate_shadow_lights,
+		"unmatched_fixtures": unmatched_fixtures,
+		"orphan_lights": orphan_lights,
+		"rejected_registrations": _rejected_registrations,
+		"hierarchy_registered": registered_by_role,
+		"hierarchy_active": active_by_role,
+		"violations": violations,
+	}
+
+
 func shutdown() -> Dictionary:
 	for light: OmniLight3D in _omnis:
 		if light != null and is_instance_valid(light):
@@ -843,13 +1159,16 @@ func get_stats() -> Dictionary:
 	var areas: Dictionary = {}
 	var kinds: Dictionary = {}
 	var sources: Dictionary = {}
+	var hierarchy_roles: Dictionary = {}
 	for rec: Dictionary in _sockets.values():
 		var area: String = rec["area"]
 		var kind: String = rec["kind"]
 		var source: String = rec["source"]
+		var role: String = str(rec.get("hierarchy_role", "primary_street"))
 		areas[area] = int(areas.get(area, 0)) + 1
 		kinds[kind] = int(kinds.get(kind, 0)) + 1
 		sources[source] = int(sources.get(source, 0)) + 1
+		hierarchy_roles[role] = int(hierarchy_roles.get(role, 0)) + 1
 	var active_omni := 0
 	var active_shadow := 0
 	for light: OmniLight3D in _omnis:
@@ -868,6 +1187,8 @@ func get_stats() -> Dictionary:
 		"registered_by_area": areas,
 		"registered_by_kind": kinds,
 		"registered_by_source": sources,
+		"registered_by_hierarchy": hierarchy_roles,
+		"rejected_registrations": _rejected_registrations,
 		"active_omni_lights": active_omni,
 		"active_shadow_lights": active_shadow,
 		"shadow_cap": int(_policy.get("shadow_cap", 0)),

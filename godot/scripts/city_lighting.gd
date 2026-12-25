@@ -177,6 +177,21 @@ const WEATHER_PROFILES: Dictionary = {
 		"mie_color": Color(1.00, 0.58, 0.30, 1.0),
 		"horizon_tint": Color(0.76, 0.52, 0.44, 1.0),
 	},
+	"night": {
+		"sun_elevation_deg": 26.0,
+		"sun_azimuth_deg": 215.0,
+		"sun_energy": 0.30,
+		"sun_color": Color(0.52, 0.66, 0.92, 1.0),
+		"ambient_energy": 0.14,
+		"humidity_add": 0.12,
+		"density_base": 0.00052,
+		"height_falloff": 0.015,
+		"mie_g": 0.52,
+		"max_haze_opacity": 0.58,
+		"rayleigh_color": Color(0.14, 0.20, 0.34, 1.0),
+		"mie_color": Color(0.34, 0.42, 0.58, 1.0),
+		"horizon_tint": Color(0.18, 0.24, 0.38, 1.0),
+	},
 }
 
 var _last_profile: Dictionary = {}
@@ -205,6 +220,11 @@ static func normalize_zone(zone: String) -> String:
 
 static func normalize_weather(weather: String) -> String:
 	var s: String = weather.strip_edges().to_lower()
+	match s:
+		"noon_clear", "bright_noon", "day_clear", "dawn_clear":
+			return "clear"
+		"overcast_rain":
+			return "rain"
 	if WEATHER_PROFILES.has(s):
 		return s
 	return "clear"
@@ -385,12 +405,10 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 	var sun_elev: float = float(w_prof["sun_elevation_deg"])
 	var sun_azim: float = float(w_prof["sun_azimuth_deg"])
 	var elev_rad: float = deg_to_rad(sun_elev)
-	var azim_rad: float = deg_to_rad(sun_azim)
-	var sun_dir: Vector3 = Vector3(
-		cos(elev_rad) * sin(azim_rad),
-		sin(elev_rad),
-		-cos(elev_rad) * cos(azim_rad)
-	).normalized()
+	# Match SeedLightingFrame.compute_sun_direction & DirectionalLight3D (+Z -> sun) convention
+	# so cross-system sun agreement stays strictly <= 0.5 deg.
+	var sun_dir: Vector3 = SeedLightingFrame.compute_sun_direction(elev_rad, sun_azim)
+	var sun_rot_deg: Vector3 = SeedLightingFrame.compute_sun_rotation_degrees(elev_rad, sun_azim)
 
 	var sz: ShadowZones = ShadowZones.new()
 	var shadow_cfg: Dictionary = sz.build_shadow_config(tier, sun_elev)
@@ -432,6 +450,15 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 		"roughness_wind_boost": 0.18 if w_key == "storm" else (0.10 if w_key == "rain" else 0.02),
 	}
 
+	var wet_01: float = 0.84 if w_key in ["rain", "storm"] else (0.18 if w_key == "overcast" else 0.0)
+	var surface_wetness_policy: Dictionary = {
+		"wetness_01": wet_01,
+		"roughness_floor": SeedLightingFrame.WET_SURFACE_ROUGHNESS_FLOOR,
+		"puddle_roughness_floor": SeedLightingFrame.PUDDLE_WATER_ROUGHNESS_FLOOR,
+		"puddle_mask_modulated": true,
+		"global_mirror_glaze_prevented": true,
+	}
+
 	var profile: Dictionary = {
 		"zone": z_key,
 		"zone_name": str(z_prof["name"]),
@@ -445,6 +472,7 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 		"platform": platform,
 		"sun": {
 			"direction": sun_dir,
+			"rotation_degrees": sun_rot_deg,
 			"elevation_deg": sun_elev,
 			"azimuth_deg": sun_azim,
 			"energy": float(w_prof["sun_energy"]) * lerp(1.0, 0.35, interior_ratio),
@@ -458,6 +486,7 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 		"gi_plan": gi_plan,
 		"haze_params": haze_params,
 		"water_reflection": water_reflection,
+		"surface_wetness_policy": surface_wetness_policy,
 		"landmark_2500m_check": evaluate_haze_at_distance(haze_params, 2500.0, 184.0, true),
 	}
 
@@ -465,21 +494,63 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 	return profile
 
 
+## Bridges zone atmospheric hints into the sole authoritative SeedLightingFrame resolver.
+static func build_lighting_frame_bridge(
+	zone: String,
+	baseline_id: String,
+	quality_tier: String = "High",
+	view: Dictionary = {}
+) -> Dictionary:
+	var z_key: String = normalize_zone(zone)
+	var z_prof: Dictionary = ZONE_PROFILES[z_key] as Dictionary
+	var interior_ratio: float = clampf(float(view.get("interior_ratio_01", 0.0)), 0.0, 1.0)
+	var overrides: Dictionary = {
+		"biome_atmo": {
+			"biome_id": "city_zone_" + z_key.to_lower(),
+			"altitude_m": float(z_prof["datum_y_m"]),
+			"fog_density_mult": clampf(lerpf(0.85, 1.15, float(z_prof["base_humidity"])), 0.75, 1.25),
+			"ambient_tint": z_prof["ambient_tint"],
+			"ambient_tint_weight": 0.12,
+		},
+		"interior_exposure": {
+			"is_indoors": interior_ratio > 0.05,
+			"enclosure_01": interior_ratio,
+		},
+	}
+	if view.has("sun_azimuth_degrees"):
+		overrides["sun_azimuth_degrees"] = float(view["sun_azimuth_degrees"])
+	return SeedLightingFrame.resolve_v5_baseline_frame(baseline_id, quality_tier, overrides)
+
+
 func apply_to_scene(
 	sun_light: DirectionalLight3D,
 	haze_material: ShaderMaterial,
-	profile: Dictionary
+	profile: Dictionary,
+	world_env: WorldEnvironment = null
 ) -> Dictionary:
 	var light_res: Dictionary = {"applied": false}
 	if sun_light != null and profile.has("sun") and profile.has("shadow_config"):
 		var sun: Dictionary = profile["sun"]
+		if sun.has("rotation_degrees"):
+			sun_light.rotation_degrees = sun["rotation_degrees"] as Vector3
 		sun_light.light_color = sun["color"]
 		sun_light.light_energy = float(sun["energy"])
 		var sz: ShadowZones = ShadowZones.new()
 		light_res = sz.apply_to_light(sun_light, profile["shadow_config"])
 		sz.free()
+		SeedLightingFrame.sync_effective_atmosphere(world_env, sun_light)
 
+	var native_fog_owns_extinction: bool = (
+		world_env != null
+		and is_instance_valid(world_env)
+		and world_env.environment != null
+		and (
+			(world_env.environment.fog_enabled and world_env.environment.fog_density > 0.0)
+			or (world_env.environment.volumetric_fog_enabled and world_env.environment.volumetric_fog_density > 0.0)
+		)
+	)
 	var shader_applied: bool = false
+	var haze_suppressed_for_native_fog: bool = false
 	if haze_material != null and profile.has("haze_params"):
 		var hp: Dictionary = profile["haze_params"]
 		for key in [
@@ -501,12 +572,18 @@ func apply_to_scene(
 			"quality_tier",
 		]:
 			if hp.has(key):
-				haze_material.set_shader_parameter(key, hp[key])
+				if key == "density_base" and native_fog_owns_extinction:
+					haze_material.set_shader_parameter(key, 0.0)
+					haze_suppressed_for_native_fog = true
+				else:
+					haze_material.set_shader_parameter(key, hp[key])
 		shader_applied = true
 
 	return {
 		"light": light_res,
 		"haze_shader_applied": shader_applied,
+		"haze_suppressed_for_native_fog": haze_suppressed_for_native_fog,
+		"double_fog_prevented": (not native_fog_owns_extinction) or haze_suppressed_for_native_fog,
 	}
 
 

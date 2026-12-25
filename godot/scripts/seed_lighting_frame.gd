@@ -59,6 +59,67 @@ const VOLUMETRIC_FOG_DENSITY_CLEAR_MAX: float = 0.0025
 const VOLUMETRIC_FOG_DENSITY_MIN: float = 0.0018
 const VOLUMETRIC_FOG_DENSITY_MAX: float = 0.0085
 
+## V5-14 wet-surface mirror-glaze prevention floors (non-puddle wet stone never collapses to 0.0 roughness).
+const WET_SURFACE_ROUGHNESS_FLOOR: float = 0.18
+const PUDDLE_WATER_ROUGHNESS_FLOOR: float = 0.06
+const MAX_WET_ROUGHNESS_DROP: float = 0.30
+const PUDDLE_MASK_THRESHOLD: float = 0.58
+
+## V5-14 canonical 4 all-weather environment baselines (bright noon & overcast/rain stand on their own).
+const V5_BASELINE_IDS: Array[String] = [
+	"noon_clear",
+	"overcast_rain",
+	"dusk",
+	"night",
+]
+
+const V5_BASELINE_SPECS: Dictionary = {
+	"noon_clear": {
+		"baseline_id": "noon_clear",
+		"condition_id": "noon_clear",
+		"time_of_day_h": 12.5,
+		"weather_id": "clear",
+		"cloud_cover": 0.12,
+		"wetness": 0.0,
+		"rain_intensity": 0.0,
+		"fog_bias": 0.0,
+		"requires_no_dusk_masking": true,
+	},
+	"overcast_rain": {
+		"baseline_id": "overcast_rain",
+		"condition_id": "rain",
+		"time_of_day_h": 14.0,
+		"weather_id": "rain",
+		"cloud_cover": 0.88,
+		"wetness": 0.84,
+		"rain_intensity": 0.78,
+		"fog_bias": 0.12,
+		"requires_no_dusk_masking": true,
+	},
+	"dusk": {
+		"baseline_id": "dusk",
+		"condition_id": "dusk",
+		"time_of_day_h": 17.5,
+		"weather_id": "clear",
+		"cloud_cover": 0.22,
+		"wetness": 0.05,
+		"rain_intensity": 0.0,
+		"fog_bias": 0.04,
+		"requires_no_dusk_masking": false,
+	},
+	"night": {
+		"baseline_id": "night",
+		"condition_id": "night",
+		"time_of_day_h": 22.5,
+		"weather_id": "clear",
+		"cloud_cover": 0.16,
+		"wetness": 0.10,
+		"rain_intensity": 0.0,
+		"fog_bias": 0.02,
+		"requires_no_dusk_masking": false,
+	},
+}
+
 ## Six independent M1-02 all-conditions lighting presets (dawn_clear, noon_clear,
 ## overcast, rain, dusk, night). Noon and overcast must each reach release quality
 ## standalone without leaning on dusk-only contrast.
@@ -507,16 +568,122 @@ static func get_condition_preset_names() -> Array[String]:
 	return CONDITION_PRESET_IDS.duplicate()
 
 
+static func get_v5_baseline_names() -> Array[String]:
+	return V5_BASELINE_IDS.duplicate()
+
+
+static func normalize_v5_baseline_id(raw_id: String) -> String:
+	var clean: String = raw_id.strip_edges().to_lower()
+	match clean:
+		"noon_clear", "bright_noon", "clear_noon", "day_clear", "noon", "midday", "day", "dawn_clear":
+			return "noon_clear"
+		"overcast_rain", "overcast", "rain", "wet_overcast", "cloudy", "storm", "drizzle":
+			return "overcast_rain"
+		"dusk", "sundown_golden", "sunset", "evening", "twilight":
+			return "dusk"
+		"night", "midnight", "nocturnal":
+			return "night"
+		_:
+			return "noon_clear"
+
+
+static func resolve_v5_baseline_frame(
+	baseline_id: String,
+	quality_tier: String = "High",
+	overrides: Dictionary = {}
+) -> Dictionary:
+	var norm_id: String = normalize_v5_baseline_id(baseline_id)
+	var spec: Dictionary = (V5_BASELINE_SPECS[norm_id] as Dictionary).duplicate(true)
+	var condition_id: String = str(spec["condition_id"])
+	if norm_id == "overcast_rain" and overrides.has("rain_intensity") and float(overrides["rain_intensity"]) <= 0.10:
+		condition_id = "overcast"
+	var clock_state: Dictionary = {
+		"condition_id": condition_id,
+		"time_of_day_h": float(overrides.get("time_of_day_h", spec["time_of_day_h"])),
+	}
+	if overrides.has("sun_azimuth_degrees"):
+		clock_state["sun_azimuth_degrees"] = float(overrides["sun_azimuth_degrees"])
+	var weather_state: Dictionary = {
+		"weather_id": str(overrides.get("weather_id", "overcast" if condition_id == "overcast" else spec["weather_id"])),
+		"cloud_cover": float(overrides.get("cloud_cover", spec["cloud_cover"])),
+		"wetness": float(overrides.get("wetness", 0.22 if condition_id == "overcast" else spec["wetness"])),
+		"rain_intensity": float(overrides.get("rain_intensity", 0.0 if condition_id == "overcast" else spec["rain_intensity"])),
+		"fog_bias": float(overrides.get("fog_bias", spec["fog_bias"])),
+	}
+	var biome_atmo: Dictionary = (overrides.get("biome_atmo", {"biome_id": "temperate_coastal"}) as Dictionary).duplicate(true)
+	var interior_exposure: Dictionary = (overrides.get("interior_exposure", {"is_indoors": false}) as Dictionary).duplicate(true)
+	var opts: Dictionary = {
+		"use_preset_sun_elevation": not overrides.has("solar_elevation_rad"),
+		"unified_aerial_active": bool(overrides.get("unified_aerial_active", true)),
+	}
+	if overrides.has("sdfgi_mode"):
+		opts["sdfgi_mode"] = overrides["sdfgi_mode"]
+	if overrides.has("scaling_3d_scale"):
+		opts["scaling_3d_scale"] = float(overrides["scaling_3d_scale"])
+	var frame: Dictionary = resolve_all_conditions_frame(
+		quality_tier,
+		clock_state,
+		weather_state,
+		biome_atmo,
+		interior_exposure,
+		opts
+	)
+	frame["v5_baseline_id"] = norm_id
+	frame["frame_signature"] = _compute_frame_signature(frame)
+	return frame
+
+
+## Evaluates physically bounded wet-surface roughness with strict roughness floor
+## and puddle-mask modulation (prevents uniform 0.0 mirror-glaze across wet streets).
+static func evaluate_wet_surface_roughness(
+	base_roughness: float,
+	wetness_01: float,
+	puddle_mask_01: float,
+	surface_cal: Dictionary = {}
+) -> Dictionary:
+	var base_r: float = clampf(base_roughness, 0.05, 1.0)
+	var wet_t: float = clampf(wetness_01, 0.0, 1.0)
+	var puddle_m: float = clampf(puddle_mask_01, 0.0, 1.0)
+	var roughness_floor: float = maxf(float(surface_cal.get("roughness_floor", WET_SURFACE_ROUGHNESS_FLOOR)), 0.14)
+	var puddle_floor: float = maxf(float(surface_cal.get("puddle_roughness_floor", PUDDLE_WATER_ROUGHNESS_FLOOR)), 0.05)
+	var raw_bias: float = clampf(float(surface_cal.get("material_roughness_bias", -0.26 * wet_t)), -MAX_WET_ROUGHNESS_DROP, 0.25)
+	var puddle_thresh: float = clampf(float(surface_cal.get("puddle_mask_threshold", PUDDLE_MASK_THRESHOLD)), 0.25, 0.90)
+	var puddle_strength: float = clampf(float(surface_cal.get("puddle_mask_strength", 0.85 * wet_t)), 0.0, 0.90)
+	var damp_r: float = clampf(base_r + raw_bias * wet_t, roughness_floor, 1.0)
+	var puddle_weight: float = smoothstep(puddle_thresh, 1.0, puddle_m) * wet_t * puddle_strength
+	var effective_r: float = clampf(lerpf(damp_r, puddle_floor, puddle_weight), puddle_floor, 1.0)
+	var mirror_glaze: bool = (damp_r < roughness_floor - 0.0001) or (effective_r < puddle_floor - 0.0001)
+	return {
+		"base_roughness": snappedf(base_r, 0.0001),
+		"damp_roughness": snappedf(damp_r, 0.0001),
+		"effective_roughness": snappedf(effective_r, 0.0001),
+		"puddle_weight": snappedf(puddle_weight, 0.0001),
+		"roughness_floor": snappedf(roughness_floor, 0.0001),
+		"puddle_roughness_floor": snappedf(puddle_floor, 0.0001),
+		"mirror_glaze_detected": mirror_glaze,
+	}
+
+
+static func get_published_sun_direction() -> Vector3:
+	if ProjectSettings.has_setting("shader_globals/" + String(SUN_SHADER_GLOBAL)):
+		var live_val: Variant = RenderingServer.global_shader_parameter_get(SUN_SHADER_GLOBAL)
+		if live_val is Vector3 and (live_val as Vector3).is_finite() and (live_val as Vector3).length_squared() > 1e-8:
+			return (live_val as Vector3).normalized()
+	if _published_sun_direction.is_finite() and _published_sun_direction.length_squared() > 1e-8:
+		return _published_sun_direction.normalized()
+	return Vector3.ZERO
+
+
 static func normalize_condition_id(raw_id: String) -> String:
 	var clean: String = raw_id.strip_edges().to_lower()
 	match clean:
 		"dawn_clear", "dawn_golden", "dawn", "morning":
 			return "dawn_clear"
-		"noon_clear", "day_clear", "noon", "midday", "day":
+		"noon_clear", "day_clear", "noon", "midday", "day", "bright_noon":
 			return "noon_clear"
 		"overcast", "cloudy":
 			return "overcast"
-		"rain", "storm", "drizzle", "rainstorm", "thunderstorm":
+		"rain", "overcast_rain", "storm", "drizzle", "rainstorm", "thunderstorm":
 			return "rain"
 		"dusk", "sundown_golden", "sunset", "evening":
 			return "dusk"
@@ -616,28 +783,44 @@ static func get_effective_sun_direction(sun_light: DirectionalLight3D) -> Vector
 static func sync_effective_atmosphere(world_env: WorldEnvironment, sun_light: DirectionalLight3D) -> Dictionary:
 	var direction: Vector3 = get_effective_sun_direction(sun_light) if is_instance_valid(sun_light) else Vector3.ZERO
 	var native: bool = uses_native_atmosphere(world_env)
-	if direction.is_finite() and direction.length_squared() > 0.0 and direction != _published_sun_direction:
+	var live_global_dir: Vector3 = get_published_sun_direction()
+	var needs_publish: bool = (
+		direction.is_finite()
+		and direction.length_squared() > 0.0
+		and (
+			direction != _published_sun_direction
+			or live_global_dir.length_squared() <= 1e-8
+			or _angle_deg_between(direction, live_global_dir) > 0.0005
+		)
+	)
+	if needs_publish:
 		RenderingServer.global_shader_parameter_set(SUN_SHADER_GLOBAL, direction)
 		_published_sun_direction = direction
+
+	var published_dir: Vector3 = get_published_sun_direction()
+	if published_dir.length_squared() <= 1e-8:
+		published_dir = _published_sun_direction
 
 	var env: Environment = world_env.environment if is_instance_valid(world_env) else null
 	var distance_active: bool = env != null and env.fog_enabled and env.fog_density > 0.0
 	var volumetric_active: bool = env != null and env.volumetric_fog_enabled
+	var volumetric_global_active: bool = volumetric_active and env.volumetric_fog_density > 0.0
 	var legacy_passes: int = 0
 	if is_instance_valid(world_env) and world_env.compositor != null:
 		for effect: CompositorEffect in world_env.compositor.compositor_effects:
 			if effect is SeedAerialCompositor and effect.enabled:
 				legacy_passes += 1
-	var active_passes: int = legacy_passes + int(distance_active or (native and volumetric_active))
+	var active_passes: int = legacy_passes + int(distance_active) + int(volumetric_global_active)
 	var duplicate_passes: int = maxi(0, active_passes - 1)
-	var divergence_deg: float = _angle_deg_between(direction, _published_sun_direction)
+	var divergence_deg: float = _angle_deg_between(direction, published_dir)
 	return {
-		"ok": native and env != null and direction.length_squared() > 0.0 and legacy_passes == 0,
+		"ok": native and env != null and direction.length_squared() > 0.0 and legacy_passes == 0 and duplicate_passes == 0,
 		"fog_backend": "native" if native else "legacy",
 		"native_fog_active": native and distance_active,
 		"native_volumetric_active": native and volumetric_active,
+		"volumetric_global_density_active": volumetric_global_active,
 		"sun_direction": direction,
-		"shader_global_sun_direction": _published_sun_direction,
+		"shader_global_sun_direction": published_dir,
 		"sun_divergence_deg": divergence_deg,
 		"max_sun_dir_divergence_deg": divergence_deg,
 		"single_pass_compositor_active": legacy_passes > 0,
@@ -1117,9 +1300,13 @@ static func resolve_all_conditions_frame(
 	var reproj_amount: float = 0.0 if (reproj_reset or not reproj_enabled) else float(tier_profile["temporal_reprojection_amount"])
 	var final_god_ray_energy: float = god_ray_energy if bool(tier_profile["secondary_god_rays_enabled"]) else 0.0
 
-	# Unified aerial shader active by default -> built-in distance fog MUST stay disabled (0 double fog!)
+	# Unified aerial shader or global volumetric fog owns extinction -> built-in distance fog MUST stay disabled (0 double fog!)
 	var unified_aerial_active: bool = bool(options.get("unified_aerial_active", weather_state.get("unified_aerial_active", true)))
-	var legacy_fog_enabled: bool = not unified_aerial_active
+	var legacy_fog_enabled: bool = (not unified_aerial_active) and (not (vf_enabled and base_vf_density > 0.0))
+	var v5_baseline_id: String = normalize_v5_baseline_id(condition_id)
+	var clamped_roughness_bias: float = clampf(float(preset_cfg.get("roughness_bias", 0.0)), -MAX_WET_ROUGHNESS_DROP, 0.25)
+	var clamped_spec_scale: float = clampf(float(preset_cfg.get("specular_scale", 1.0)), 0.25, 1.45)
+	var puddle_mask_strength: float = clampf(wetness * (0.85 if condition_id == "rain" else 0.25), 0.0, 0.85)
 
 	var tonemap_mode: int = get_preferred_tonemap_mode()
 	var tonemap_name: String = get_tonemap_mode_name(tonemap_mode)
@@ -1131,6 +1318,7 @@ static func resolve_all_conditions_frame(
 		"writer": WRITER_ID,
 		"preset_id": preset_id,
 		"condition_id": condition_id,
+		"v5_baseline_id": v5_baseline_id,
 		"time_of_day_h": tod_h,
 		"day_phase01": day_phase01,
 		"quality_tier": norm_tier,
@@ -1343,8 +1531,14 @@ static func resolve_all_conditions_frame(
 			"sdfgi_override_applied": false,
 			"surface_calibration": {
 				"wetness_bias": wetness,
-				"material_roughness_bias": float(preset_cfg.get("roughness_bias", 0.0)),
-				"material_specular_scale": float(preset_cfg.get("specular_scale", 1.0)),
+				"material_roughness_bias": clamped_roughness_bias,
+				"material_specular_scale": clamped_spec_scale,
+				"roughness_floor": WET_SURFACE_ROUGHNESS_FLOOR,
+				"puddle_roughness_floor": PUDDLE_WATER_ROUGHNESS_FLOOR,
+				"puddle_mask_modulation": true,
+				"puddle_mask_strength": snappedf(puddle_mask_strength, 0.001),
+				"puddle_mask_threshold": PUDDLE_MASK_THRESHOLD,
+				"global_mirror_glaze_prevented": true,
 			},
 			"aerial_calibration": {
 				"beta0_scale": 1.0,
@@ -1870,8 +2064,14 @@ static func resolve_calibrated_frame(
 		"sdfgi_override_applied": sdfgi_override_applied,
 		"surface_calibration": {
 			"wetness_bias": wetness_bias,
-			"material_roughness_bias": mat_roughness_bias,
-			"material_specular_scale": mat_specular_scale,
+			"material_roughness_bias": clampf(mat_roughness_bias, -MAX_WET_ROUGHNESS_DROP, 0.25),
+			"material_specular_scale": clampf(mat_specular_scale, 0.25, 1.45),
+			"roughness_floor": WET_SURFACE_ROUGHNESS_FLOOR,
+			"puddle_roughness_floor": PUDDLE_WATER_ROUGHNESS_FLOOR,
+			"puddle_mask_modulation": true,
+			"puddle_mask_strength": snappedf(clampf(wetness_bias * 0.85, 0.0, 0.85), 0.001),
+			"puddle_mask_threshold": PUDDLE_MASK_THRESHOLD,
+			"global_mirror_glaze_prevented": true,
 		},
 		"aerial_calibration": {
 			"beta0_scale": aerial_beta0_scale,
@@ -2356,6 +2556,12 @@ static func capture_effective_lighting_state_for_targets(
 			"wetness_bias": 0.0,
 			"material_roughness_bias": 0.0,
 			"material_specular_scale": 1.0,
+			"roughness_floor": WET_SURFACE_ROUGHNESS_FLOOR,
+			"puddle_roughness_floor": PUDDLE_WATER_ROUGHNESS_FLOOR,
+			"puddle_mask_modulation": true,
+			"puddle_mask_strength": 0.0,
+			"puddle_mask_threshold": PUDDLE_MASK_THRESHOLD,
+			"global_mirror_glaze_prevented": true,
 		}
 
 	var vp_scale_3d: float = float(lf_vp.get("scaling_3d_scale", 1.0))
@@ -2379,6 +2585,7 @@ static func capture_effective_lighting_state_for_targets(
 		"quality_tier": quality_tier,
 		"preset_id": preset_id,
 		"condition_id": condition_id,
+		"v5_baseline_id": str(last_frame.get("v5_baseline_id", normalize_v5_baseline_id(condition_id))),
 		"calibration_preset_id": cal_preset_id,
 		"base_preset_id": base_preset_id,
 		"ablation_profile_id": ablation_id,
@@ -2700,7 +2907,8 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 		+ 0.13 * float(intent.get("wetness", 0.0)), 0.0, 1.0
 	)
 	var fog_on: bool = bool(calibration.get("aerial_scatter_active", true))
-	var default_fog_density: float = 0.00038 if str(native.get("preset_id", "")) == "overcast" else 0.00028
+	var cond_key: String = str(native.get("condition_id", native.get("preset_id", "")))
+	var default_fog_density: float = 0.00046 if cond_key == "rain" else (0.00038 if cond_key == "overcast" else 0.00028)
 	var fog_density: float = float(fog.get("native_base_density", default_fog_density)) * lerpf(0.94, 1.55, air_moisture)
 	var anomalous: bool = bool(metrics.get("anomalous_active", false))
 	if anomalous:
@@ -2955,9 +3163,21 @@ static func apply_lighting_frame(
 		env.adjustment_contrast = float(tm_d.get("contrast", 1.08))
 		env.adjustment_saturation = float(tm_d.get("saturation", 1.05))
 
-		env.fog_enabled = bool(fog_d.get("fog_enabled", false))
+		# Final double-fogging hardware guardrail: never activate BOTH Environment distance fog
+		# and global VolumetricFog density simultaneously.
+		var final_fog_enabled: bool = bool(fog_d.get("fog_enabled", false))
+		var final_fog_density: float = float(fog_d.get("fog_density", 0.0)) if final_fog_enabled else 0.0
+		var vf_enabled: bool = bool(fog_d.get("volumetric_fog_enabled", true))
+		var final_vf_density: float = float(fog_d.get("volumetric_fog_density", 0.0028)) if vf_enabled else 0.0
+		if native and final_fog_enabled and final_fog_density > 0.0:
+			final_vf_density = 0.0
+		elif (not native) and vf_enabled and final_vf_density > 0.0:
+			final_fog_enabled = false
+			final_fog_density = 0.0
+
+		env.fog_enabled = final_fog_enabled
 		env.fog_mode = int(fog_d.get("fog_mode", Environment.FOG_MODE_EXPONENTIAL))
-		env.fog_density = float(fog_d.get("fog_density", 0.0))
+		env.fog_density = final_fog_density
 		env.fog_height = float(fog_d.get("fog_height", 0.0))
 		env.fog_height_density = float(fog_d.get("fog_height_density", 0.0))
 		env.fog_light_color = fog_d.get("fog_light_color", Color(0.86, 0.88, 0.92, 1.0)) as Color
@@ -2967,9 +3187,8 @@ static func apply_lighting_frame(
 		env.fog_sky_affect = float(fog_d.get("fog_sky_affect", 1.0))
 
 		# Volumetric fog (strictly clamped density & tier-locked length/spread)
-		var vf_enabled: bool = bool(fog_d.get("volumetric_fog_enabled", true))
 		env.volumetric_fog_enabled = vf_enabled
-		env.volumetric_fog_density = float(fog_d.get("volumetric_fog_density", 0.0028))
+		env.volumetric_fog_density = final_vf_density
 		env.volumetric_fog_albedo = fog_d.get("volumetric_fog_albedo", Color(0.86, 0.88, 0.92, 1.0)) as Color
 		env.volumetric_fog_emission = fog_d.get("volumetric_fog_emission", Color(0.0, 0.0, 0.0, 1.0)) as Color
 		env.volumetric_fog_emission_energy = float(fog_d.get("volumetric_fog_emission_energy", 0.0))
@@ -3423,6 +3642,7 @@ static func reset_diagnostics() -> void:
 	_hw_directional_atlas_16_bits = false
 	_hw_directional_atlas_initialized = false
 	_hw_soft_shadow_quality = -1
+	_published_sun_direction = Vector3.ZERO
 
 
 # ------------------------------------------------------------------------------
