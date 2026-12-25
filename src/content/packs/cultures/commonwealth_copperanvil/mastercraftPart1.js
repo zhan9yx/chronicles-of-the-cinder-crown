@@ -2381,7 +2381,7 @@ function _upgradeLa28Entry(entry, cfg) {
 }
 
 const _LA28_SPECS = Object.freeze({
-  c3_ca_bld_geothermal_malt_brewhouse: _la28Spec(_la28_la31CaBldGeothermalMaltBrewhouse, [157, 154, 133]),
+  c3_ca_bld_geothermal_malt_brewhouse: _la28Spec(_la28_la31CaBldGeothermalMaltBrewhouse, [157, 161, 133]),
   c3_ca_bld_stepped_gable_assay_guildhall: _la28Spec(_la28_la31CaBldSteppedGableAssayGuildhall, [149, 187, 125]),
 });
 

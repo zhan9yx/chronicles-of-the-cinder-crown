@@ -2432,7 +2432,7 @@ const SETTLEMENT_MASTERCRAFT_SPECS = Object.freeze({
   c1_settle_landmark_octagonal_coastal_lighthouse: laSettlementLandmarkSpec(la11OctagonalCoastalLighthouse, [170, 251, 107], 16),
   c1_settle_landmark_twin_tower_barbican_gatehouse: laSettlementLandmarkSpec(
     la12TwinTowerBarbicanGatehouse,
-    [235, 225, 105],
+    [235, 225, 103],
     16,
     buildLa12BarbicanGatehouse
   ),

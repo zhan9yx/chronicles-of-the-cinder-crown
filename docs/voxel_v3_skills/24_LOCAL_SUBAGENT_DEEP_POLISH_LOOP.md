@@ -1,6 +1,6 @@
 # Skill 24: Local Subagent Deep-Polish Loop & Living Craft Heuristics
 
-> **Status**: Living Engineering & Craft Standard (`v2.13`, evolved `2026-12-25` across **`152` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `64` capital street buildings — **100% of ALL `>= 2`-placement buildings across all 5 capitals DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
+> **Status**: Living Engineering & Craft Standard (`v2.14`, evolved `2026-12-25` across **`156` 5-Capital flagship & high-frequency street buildings** [`88/88` flagship landmarks + `68` capital street/cultural buildings — **100% of ALL `>= 2`-placement buildings across all 5 capitals DONE!**], `17/17` standalone playable/NPC races, `16/16` facade/wall/geology texture kits, `15` Tier-S zero-pop creatures, and `4` Tier-S `59/59` zero-push garments on `main`).
 > **Scope**: Governs all **local subagent** asset refinement, architectural elevation, micro-voxel texture authoring, `matte_voxel` remediation, and post-cloud secondary deep polish.
 > **Core Rule**: Every local deep-polish subagent **MUST read this file before editing**, execute a closed-loop **before -> edit -> probe -> render -> visual inspect -> fix** cycle, and **append newly discovered generalizable failure modes, invariants, or craft heuristics to Section 10 (Evolution Changelog)** whenever a micro-batch uncovers a reusable lesson.
 
@@ -174,6 +174,10 @@ Never generate surface variation by scattering random colored noise pixels. Ever
 ---
 
 ## 10. Evolution Changelog
+
+- **`v2.14` (`2026-12-25`, Batch L2-Arch #40 `06bf55bb`, crossing `156` Single-Gold `0.0625m` 5-Capital Buildings)**:
+  - **Legacy `la31` `ORIGIN_Y = 0` vs. `toY = (gy - GRADE) * VS` 1-Meter Split Trap**: Legacy `la31` buildings authored `GRADE = 16` submerged plinth skirts while keeping `ORIGIN_Y = 0`, dropping cloth banners `1.0m` below their mounting piers (`5.2 vox` floating gap). Always pair `ORIGIN_Y = -(GRADE * VS)` with single-shift `shiftRootBuffersY()` so plinth, glazing, banners, kinetic pivots, and `bounds.min.y === -1.0` stay 1:1 aligned across LOD0/LOD1.
+  - **Hanging Lantern 4-Vox Clear Chamber & Open-Colonnade `kind: 'bunting'`**: Expand `5x5` hanging eave lantern chambers to `4` clear voxels (`y = ly..ly+3`, pane `2.4*VS x 2.0*VS` at `lz+0.5 ± 1.6`) to eliminate cap/base `0.2` glazing occlusion; tag open-colonnade column pennants with `kind: 'bunting'` + `1x1x1` brass pin rings on `d = +5` crossbars (`0.00` pin gap, `0/0/0` sanitizer), and note `steppedPier` enforces `half >= 2`.
 
 - **`v2.13` (`2026-12-25`, Batch L2-Arch #37 `466b71cb`, crossing `152` Single-Gold `0.0625m` 5-Capital Buildings — `100%` of ALL `>= 2`-placement capital buildings cleared!)**:
   - **Dormer Roof Grounding Against `pruneFloatingVoxels` & Organic Pergola Foliage**: Explicitly fill dormer gable pediments (`yTop .. dy - 1`) before `pruneFloatingVoxels({ policy: 'ground' })` so pitched dormer roofs never detach by 1 voxel; on vine pergolas, use staggered `step = 10-11` foliage clusters with hash-driven sunlit gaps and outer-edge draping fronds rather than coarse rectangular pads.
