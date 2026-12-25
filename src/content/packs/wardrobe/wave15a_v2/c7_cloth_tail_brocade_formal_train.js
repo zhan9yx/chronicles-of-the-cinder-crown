@@ -79,19 +79,28 @@ function createBrocadeWearable(options) {
     bucket.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: hexInt & 0xffffff, material: mat, bone, region: canonRegion });
   };
 
-  // Gilded court belt & plum hip girdle (pelvis y=88..100)
+  // Gilded court belt & plum hip girdle (pelvis y=88..100), tailored with a superellipse (p=2.45)
+  // cross-section to clear diagonal pelvis corners without bloating laterally into dwarf forearms/hands,
+  // flaring cleanly forward at y=88..91 to clear rising thighs in step/stride, and arched at rear for tails.
   for (let y = 88; y <= 100; y += 1) {
-    const rxOuter = y >= 95 ? 21.0 : 22.2 + (95 - y) * 0.25;
-    const rzOuter = y >= 95 ? 13.0 : 13.4 + (95 - y) * 0.65;
+    const rxOuter = y >= 95 ? 20.0 : 20.0 + (95 - y) * 0.10;
+    const rzFrontOuter = y >= 95 ? 13.2 : 13.2 + (95 - y) * 0.56;
+    const rzBackOuter = y >= 95 ? 13.4 : 13.4 + (95 - y) * 0.24;
     for (let deg = 0; deg < 360; deg += 2) {
       const rad = (deg * Math.PI) / 180;
-      const cx = Math.cos(rad);
-      const cz = Math.sin(rad);
+      const c0 = Math.cos(rad);
+      const s0 = Math.sin(rad);
+      const cx = Math.sign(c0) * (Math.abs(c0) ** (2 / 2.45));
+      const cz = Math.sign(s0) * (Math.abs(s0) ** (2 / 2.45));
+      const rzOuter = cz >= 0 ? rzFrontOuter : rzBackOuter;
       for (let d = 0; d < 2; d += 1) {
         const px = -0.5 + cx * (rxOuter - d * 1.0);
         const pz = -1.0 + cz * (rzOuter - d * 1.0);
-        const isEdgeTrim = y === 88 || y === 89 || y >= 99;
-        const isClasp = cz > 0.78 && Math.abs(px + 0.5) <= 3.0 && y >= 91 && y <= 97;
+        // Clean arched rear tail-vent keyhole below the continuous gilded upper waistband (y=97..100)
+        if (y <= 96 && s0 < -0.55 && Math.abs(px + 0.5) <= 2.9) continue;
+        const isTailArchTrim = y <= 97 && s0 < -0.55 && Math.abs(px + 0.5) <= 4.0 && (y === 97 || Math.abs(px + 0.5) > 2.9);
+        const isEdgeTrim = y === 88 || y === 89 || y >= 99 || isTailArchTrim;
+        const isClasp = s0 > 0.78 && Math.abs(px + 0.5) <= 3.0 && y >= 91 && y <= 97;
         if (isEdgeTrim || isClasp) {
           stamp(px, y, pz, sw.goldSet[quantNoise(px, y, pz, 3)], 'brass', 'pelvis', 'court_belt');
         } else {
@@ -131,22 +140,25 @@ function createBrocadeWearable(options) {
     }
   }
 
-  // Sweeping rear split court train (-Z), flaring sharply backward down to y=18
+  // Sweeping rear split court train (-Z), draping with a natural catenary flare (drop^2.3) so upper
+  // calf panels track within <=6 cm of shin.L/R before sweeping grandly back to z=-28 at y=18.
   for (let y = 18; y <= 87; y += 1) {
     const drop = (87 - y) / 69;
-    const trainZ = -13.5 - drop * 14.5;
+    const trainZ = -13.5 - (drop ** 2.35) * 14.5;
     const halfWidth = 19.0 + drop * 10.5;
     const boneL = y >= 45 ? 'thigh.L' : 'shin.L';
     const boneR = y >= 45 ? 'thigh.R' : 'shin.R';
     for (let ix = Math.round(-0.5 - halfWidth); ix <= Math.round(-0.5 + halfWidth); ix += 1) {
       // Narrow crisp split between left and right train panels for clean leg pose articulation
       if (y <= 82 && Math.abs(ix + 0.5) < 1.0) continue;
+      // Continue rear tail vent cleanly at top center of rear train (y=83..87)
+      if (y >= 83 && Math.abs(ix + 0.5) <= 2.9) continue;
       const sideBone = ix <= -1 ? boneL : boneR;
       const archCurve = ((ix + 0.5) / halfWidth) ** 2;
-      const pzOuter = Math.round(trainZ + archCurve * (4.2 + drop * 4.0));
+      const pzOuter = Math.round(trainZ + archCurve * (5.2 + drop * 4.4));
       for (let dz = 0; dz < 2; dz += 1) {
         const pz = pzOuter + dz;
-        const isGoldBorder = y <= 21 || Math.abs(Math.abs(ix + 0.5) - halfWidth) <= 1.6 || (y <= 82 && Math.abs(ix + 0.5) <= 2.3);
+        const isGoldBorder = y <= 21 || Math.abs(Math.abs(ix + 0.5) - halfWidth) <= 1.6 || (y <= 82 && Math.abs(ix + 0.5) <= 2.3) || (y >= 83 && Math.abs(ix + 0.5) <= 3.9);
         const isPlumInner = dz === 1 && !isGoldBorder;
         const isJacquard = ((Math.abs(ix) + y) % 9 === 0 || (Math.abs(ix) - y + 120) % 9 === 0);
         if (isGoldBorder) {
@@ -166,7 +178,7 @@ function createBrocadeWearable(options) {
   for (const s of [-1, 1]) {
     const bone = s < 0 ? 'thigh.L' : 'thigh.R';
     for (let y = 74; y <= 87; y += 1) {
-      const px = s < 0 ? -21 : 20;
+      const px = s < 0 ? -20 : 19;
       for (let z = -13; z <= 13; z += 1) {
         const isTrim = y <= 76 || z === -13 || z === 13;
         stamp(px, y, z, isTrim ? sw.goldSet[quantNoise(px, y, z, 3)] : sw.wineSet[quantNoise(px, y, z, 4)], isTrim ? 'brass' : 'silk', bone, 'hip_bridge');

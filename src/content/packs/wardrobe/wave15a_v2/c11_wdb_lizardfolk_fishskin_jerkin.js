@@ -11,7 +11,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const JERKIN_ID = 'c11_wdb_lizardfolk_fishskin_jerkin';
 const UNIT = 0.01;
 const FISH_MATS = Object.freeze(['scale', 'fabric', 'timber', 'glaze']);
-const USED_BONES = Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']);
+const USED_BONES = Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']);
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -79,6 +79,48 @@ function fishskinColors(opts) {
   };
 }
 
+// Reference HeroBody torso rings (cm): [y, cz, bodyRx, bodyFront, bodyBack]
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0.0, 15.9, 8.4, 9.7],
+  [94, -0.1, 17.1, 8.9, 10.0],
+  [99, -0.5, 15.4, 9.0, 8.7],
+  [104, -0.6, 14.1, 8.6, 7.8],
+  [110, -1.0, 14.7, 9.4, 8.1],
+  [117, -1.3, 16.5, 10.4, 8.5],
+  [126, -1.4, 18.7, 12.1, 9.5],
+  [134, -1.5, 19.2, 12.0, 10.0],
+  [140, -1.2, 18.6, 10.7, 9.1],
+  [144, -1.3, 16.05, 8.8, 7.9],
+  [147, -1.5, 10.3, 6.9, 6.0],
+]);
+
+// Right-side (+X) reference HeroBody arm rings (cm): [y, cxR, cz, armRx, armFront, armBack]
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  for (let i = 1; i < rings.length; i += 1) {
+    const b = rings[i];
+    if (cy <= b[0]) {
+      const a = rings[i - 1];
+      const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+      return a.map((v, idx) => (idx === 0 ? cy : v + (b[idx] - v) * t));
+    }
+  }
+  return rings[rings.length - 1];
+}
+
 function generateJerkinVoxels(pal) {
   const map = new Map();
   const plot = (x, y, z, col, material, bone, region) => {
@@ -98,117 +140,210 @@ function generateJerkinVoxels(pal) {
   };
 
   const cx = -0.5;
-  const cz = -1.0;
+  const czAnchor = -1.0;
+  const torsoPow = 2.42;
+  const armPow = 2.25;
 
-  // Polar angular scan for sleeveless fishskin jerkin (y=89..147)
-  let y = 94;
-  while (y <= 147) {
-    let wR = 19.6;
-    let dR = 11.8;
+  // Tailored sleeveless fishskin jerkin (y=94..145) matching HeroBody superellipse cross-sections
+  // with clean arm-channel clearance and rear tail vent for 0mm push across all 12 eligible races.
+  for (let y = 94; y <= 145; y += 1) {
+    const [, cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
+    const bone = y <= 115 ? 'spine' : 'chest';
+
+    let clearX = 1.25;
+    let clearF = 1.35;
+    let clearB = 1.45;
+    const wall = y <= 115 ? 1.08 : 1.18;
+
     if (y <= 98) {
-      wR = 20.6 + (98 - y) * 0.14;
-      dR = 12.8 + (98 - y) * 0.12;
+      clearX = 1.65;
+      clearF = 1.45;
+      clearB = 2.05;
     } else if (y <= 115) {
-      wR = 19.6 + ((y - 98) / 17) * 1.8;
-      dR = 12.4 + ((y - 98) / 17) * 1.4;
+      clearX = 1.65;
+      clearF = 1.60;
+      clearB = 1.90;
+    } else if (y <= 128) {
+      clearX = 1.25;
+      clearF = 1.35;
+      clearB = 1.40;
     } else if (y <= 139) {
-      const u = (y - 115) / 24;
-      wR = 21.8 + Math.sin(u * Math.PI) * 1.0;
-      dR = 14.0 + Math.sin(u * Math.PI) * 0.8;
+      clearX = 1.08;
+      clearF = 1.15;
+      clearB = 1.25;
     } else {
-      const u = (y - 139) / 8;
-      wR = 21.0 - u * 5.8;
-      dR = 13.2 - u * 2.8;
+      clearX = 1.00;
+      clearF = 1.05;
+      clearB = 1.15;
     }
 
-    const bone = y <= 115 ? 'spine' : 'chest';
-    const samples = 156;
-    for (let k = 0; k < samples; k += 1) {
-      const ang = (k / samples) * Math.PI * 2;
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
+    const rxIn = bodyRx + clearX;
+    const rxOut = rxIn + wall;
+    const baseInF = bodyFront + clearF;
+    const baseInB = bodyBack + clearB;
 
-      // Deep V-neck opening on front (+Z)
-      if (sa > 0.55 && y > 128 && Math.abs(ca) < (y - 126) * 0.045) continue;
-      // Clear upper shoulder/neck edge
-      if (y >= 141 && y <= 147 && Math.abs(ca) * wR < 17.5 && sa * dR >= -8 && sa * dR <= 5) continue;
-      // Wide sleeveless armholes
-      if (y >= 115 && y <= 144 && Math.abs(ca) * wR > 15.8 && sa * dR >= -10 && sa * dR <= 7) continue;
+    const xLo = Math.floor(-rxOut - 1);
+    const xHi = Math.ceil(rxOut + 1);
 
-      for (let layer = 0; layer < 2; layer += 1) {
-        const px = cx + ca * (wR - layer * 0.9);
-        const pz = cz + sa * (dR - layer * 0.9);
-        if (y >= 130 && y <= 138 && px <= -18.5 && pz >= 5.5 && pz <= 6.5) continue;
-        const reg = bone === 'chest' ? (pz < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
+    for (let ix = xLo; ix <= xHi; ix += 1) {
+      const dx = ix + 0.5;
+      const ax = Math.abs(dx);
+      const spineW = Math.max(0, 1 - (ax / 22.0) ** 2);
+      const chestW = Math.max(0, 1 - (ax / 17.5) ** 2);
 
-        const isSash = Math.abs((y - 112) - (px - cx) * 0.52) <= 2.2;
-        const isLace = sa > 0.65 && y >= 118 && y <= 130 && Math.abs(px - cx) <= 2.2 && y % 3 === 0;
-        const isBeads = y === 142 || y === 143;
-        const isHem = y <= 92;
-        const shimmer = ((Math.round(px) + y * 2) & 3) === 0;
+      const isMidBelly = y >= 99 && y <= 107;
+      const frontBoost = (y <= 115)
+        ? (isMidBelly ? 3.5 : y >= 108 ? 2.4 : 1.7) * spineW
+        : (y <= 125 ? 1.6 * chestW : 0);
+      const backBoost = (y <= 115)
+        ? (y <= 98 ? 3.3 : y <= 107 ? 3.2 : 2.9) * spineW
+        : (y <= 129 ? 2.1 * chestW : y <= 138 ? 1.3 * chestW : 0);
 
-        if (isLace || (isBeads && k % 6 === 0)) {
-          plot(px, y, pz, pal.raw.shell, 'glaze', bone, reg);
+      const inF = baseInF + frontBoost;
+      const outF = inF + wall;
+      const inB = baseInB + backBoost;
+      const outB = inB + wall;
+
+      const zLo = Math.floor(cz - outB - 1);
+      const zHi = Math.ceil(cz + outF + 1);
+
+      for (let iz = zLo; iz <= zHi; iz += 1) {
+        const dz = iz + 0.5 - cz;
+        const front = dz >= 0;
+        const rInZ = front ? inF : inB;
+        const rOutZ = front ? outF : outB;
+
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+        if ((ax / rxOut) ** torsoPow + nzO ** torsoPow > 1.0) continue;
+        if ((ax / rxIn) ** torsoPow + nzI ** torsoPow < 1.0) continue;
+
+        // Deep laced V-neck opening on front (+Z)
+        if (front && dz > 3.5 && y > 128 && ax < (y - 126) * 0.62) continue;
+        // Clear upper neck & jaw opening
+        if (y >= 141 && ax < 8.5 && dz > -5.5 && dz < 6.5) continue;
+        // Wide sleeveless armholes & lower waist arm channels clearing all 12 eligible races
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 131) / 16);
+          const zLoArm = -8.5 - armArch * 1.4;
+          const zHiArm = 6.2 + armArch * 1.4;
+          const maxSideX = y <= 120 ? 15.2 : (y >= 142 ? 14.5 : 16.0);
+          if (ax > maxSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        if (y >= 94 && y <= 115 && ax > 15.2 && dz > -7.2 && dz < 3.6) continue;
+        // Rear tail-vent keyhole at lower hem (y <= 98) clearing Tiefling tail cleanly
+        if (y <= 98 && !front && ax <= 3.5 && dz < -6.5) continue;
+
+        const reg = bone === 'chest' ? (iz < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
+
+        const isSash = Math.abs((y - 112) - dx * 0.52) <= 2.2;
+        const isLace = front && dz > inF - 1.5 && y >= 118 && y <= 130 && ax <= 2.4 && y % 3 === 0;
+        const isBeads = (y === 142 || y === 143) && ((Math.abs(ix) + Math.abs(iz)) % 3 === 0);
+        const isHem = y <= 95;
+        const shimmer = ((ix + y * 2) & 3) === 0;
+
+        if (isLace || isBeads) {
+          plot(ix, y, iz, pal.raw.shell, 'glaze', bone, reg);
         } else if (isSash) {
-          plot(px, y, pz, pal.raw.reed, 'fabric', bone, reg);
+          plot(ix, y, iz, pal.raw.reed, 'fabric', bone, reg);
         } else if (isHem) {
-          plot(px, y, pz, pal.raw.bark, 'timber', bone, reg);
+          plot(ix, y, iz, pal.raw.bark, 'timber', bone, reg);
         } else {
-          const base = shimmer ? pal.raw.jade : (sa < -0.25 ? pal.raw.tealDark : pal.raw.teal);
-          plot(px, y, pz, base, 'scale', bone, reg);
+          const base = shimmer ? pal.raw.jade : (!front ? pal.raw.tealDark : pal.raw.teal);
+          plot(ix, y, iz, base, 'scale', bone, reg);
         }
       }
     }
-    y += 1;
   }
 
-  // Scalloped dorsal-fin scale shoulder caps crowning left & right deltoids
+  // Scalloped dorsal-fin scale shoulder caps crowning left & right trapezius/deltoids (chest-bound
+  // at y=146..147 so NPC torso scaling seats them flush on shoulders without floating air gaps).
   for (const sgn of [-1, 1]) {
     const tag = sgn < 0 ? 'L' : 'R';
-    for (let k = 0; k <= 7; k += 1) {
-      const fx = Math.round(cx + sgn * (15 + k * 0.9));
-      const fyBase = 146 + Math.round(Math.sin((k / 7) * Math.PI) * 2.2);
-      for (let dz = -5; dz <= 4; dz += 1) {
-        const fz = Math.round(cz + dz);
-        const crest = Math.round((1 - (dz / 5.5) ** 2) * 2.2);
-        for (let dy = -1; dy <= crest; dy += 1) {
+    for (let k = 0; k <= 5; k += 1) {
+      const fx = Math.round(cx + sgn * (12.8 + k * 0.95));
+      const fyBase = 146;
+      for (let dz = -5; dz <= 3; dz += 1) {
+        const fz = Math.round(czAnchor + dz);
+        const crest = Math.round((1 - (dz / 5.5) ** 2) * 1.2);
+        for (let dy = 0; dy <= crest; dy += 1) {
           const py = fyBase + dy;
           const isBoneRidge = dy === crest && Math.abs(dz) <= 1;
           const col = isBoneRidge ? pal.raw.shell : (dy === crest ? pal.raw.jade : pal.raw.tealDark);
           const mat = isBoneRidge ? 'glaze' : 'scale';
-          const bone = k <= 2 ? 'chest' : `shoulder.${tag}`;
-          const reg = k <= 2 ? (fz < -1 ? 'BACK' : 'CHEST') : `UPPER_ARM_${tag}`;
-          plot(fx, py, fz, col, mat, bone, reg);
+          const reg = fz < -1 ? 'BACK' : 'CHEST';
+          plot(fx, py, fz, col, mat, 'chest', reg);
         }
       }
     }
-    // Anchor shoulder cap to front & back torso rim cleanly outside armhole
-    for (let ay = 141; ay <= 145; ay += 1) {
-      plot(cx + sgn * 15, ay, 6, pal.raw.tealDark, 'scale', 'chest', 'CHEST');
-      plot(cx + sgn * 15, ay, -9, pal.raw.tealDark, 'scale', 'chest', 'BACK');
+    // Anchor shoulder cap to front & back chest rim cleanly outside HeroBody chest & armhole
+    for (let ay = 142; ay <= 145; ay += 1) {
+      plot(cx + sgn * 14, ay, 6, pal.raw.tealDark, 'scale', 'chest', 'CHEST');
+      plot(cx + sgn * 14, ay, -9, pal.raw.tealDark, 'scale', 'chest', 'BACK');
     }
 
-    // Matching reed-and-fishskin hunter armlet (upperArm) and wrist bracer (forearm)
-    const ucx = sgn < 0 ? -24.5 : 23.5;
+    // Matching reed-and-fishskin hunter armlet (upperArm, y=123..127)
     for (let ay = 123; ay <= 127; ay += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, ay);
+      const ucx = armCxR * sgn;
+      const ucz = armCz;
+      const inRx = armRx + 2.55;
+      const inF = armFront + 1.45;
+      const inB = armBack + 2.45;
+      const wall = 1.25;
       const rim = ay === 123 || ay === 127;
-      for (let s = 0; s < 36; s += 1) {
-        const a = (s / 36) * Math.PI * 2;
-        const px = Math.round(ucx + Math.cos(a) * 7.8);
-        const pz = Math.round(-2.0 + Math.sin(a) * 7.6);
-        if (sgn < 0 && px > -21) continue;
-        if (sgn > 0 && px < 20) continue;
-        plot(px, ay, pz, rim ? pal.raw.reed : pal.raw.teal, rim ? 'fabric' : 'scale', `upperArm.${tag}`, `UPPER_ARM_${tag}`);
+      for (let iz = Math.floor(ucz - inB - wall - 1); iz <= Math.ceil(ucz + inF + wall + 1); iz += 1) {
+        const dz = iz + 0.5 - ucz;
+        const rInZ = dz >= 0 ? inF : inB;
+        const rOutZ = rInZ + wall;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+        for (let ix = Math.floor(ucx - inRx - wall - 1); ix <= Math.ceil(ucx + inRx + wall + 1); ix += 1) {
+          const dx = ix + 0.5 - ucx;
+          if ((Math.abs(dx) / (inRx + wall)) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / inRx) ** armPow + nzI ** armPow < 1.0) continue;
+          if (Math.abs(ix + 0.5) < 22.5) continue;
+          plot(ix, ay, iz, rim ? pal.raw.reed : pal.raw.teal, rim ? 'fabric' : 'scale', `upperArm.${tag}`, `UPPER_ARM_${tag}`);
+        }
       }
     }
-    const fcx = sgn < 0 ? -28.5 : 27.5;
-    for (let ay = 100; ay <= 107; ay += 1) {
-      const rim = ay === 100 || ay === 107;
-      for (let s = 0; s < 36; s += 1) {
-        const a = (s / 36) * Math.PI * 2;
-        const px = Math.round(fcx + Math.cos(a) * 6.8);
-        const pz = Math.round(0.2 + Math.sin(a) * 7.2);
-        plot(px, ay, pz, rim ? pal.raw.bark : pal.raw.jade, rim ? 'timber' : 'scale', `forearm.${tag}`, `FOREARM_${tag}`);
+
+    // Anterior-swept jade-and-bark wrist bracer (forearm, y=101..108) clearing flexed NPC forearms
+    // and compact halfling/gnome pelvis/abdomen at 0mm push while preserving ~0.70m silhouette span.
+    for (let ay = 101; ay <= 108; ay += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, ay);
+      const tLow = (108 - ay) / 7;
+      const fcx = (armCxR + tLow * 0.4) * sgn;
+      const fcz = armCz + tLow * 1.4;
+      const npcAntSweep = tLow * tLow * 1.3 + tLow * 1.5;
+
+      const inRxLat = armRx + 2.2 + tLow * 0.6;
+      const inRxMed = armRx + 1.3;
+      const inF = armFront + 1.6 + npcAntSweep;
+      const inB = armBack + 2.1;
+      const wall = 1.25;
+      const rim = ay === 101 || ay === 108;
+
+      const maxX = Math.max(inRxLat, inRxMed) + wall;
+      for (let iz = Math.floor(fcz - inB - wall - 1); iz <= Math.ceil(fcz + inF + wall + 1); iz += 1) {
+        const dz = iz + 0.5 - fcz;
+        const rInZ = dz >= 0 ? inF : inB;
+        const rOutZ = rInZ + wall;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+        for (let ix = Math.floor(fcx - maxX - 1); ix <= Math.ceil(fcx + maxX + 1); ix += 1) {
+          const dx = ix + 0.5 - fcx;
+          const rInX = dx * sgn >= 0 ? inRxLat : inRxMed;
+          const rOutX = rInX + wall;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+          // Clear medial pelvis/abdomen on compact races (halfling/gnome)
+          if (Math.abs(ix + 0.5) < 23.5) continue;
+          plot(ix, ay, iz, rim ? pal.raw.bark : pal.raw.jade, rim ? 'timber' : 'scale', `forearm.${tag}`, `FOREARM_${tag}`);
+        }
       }
     }
   }
