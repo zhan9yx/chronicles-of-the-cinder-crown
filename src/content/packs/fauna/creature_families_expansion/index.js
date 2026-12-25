@@ -1,8 +1,8 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/index.js
  * Session 5 Phase 4 Expansion Creature Families Pack (`pack_fauna_creature_families_expansion`).
- * Pure coordinator aggregation entry over all 38 independent zero-conflict family modules
- * covering 19 expansion ecological creature families (base + elite tiers).
+ * Pure coordinator aggregation entry over all 40 independent zero-conflict family modules
+ * covering 21 expansion ecological creature families (19 base + elite pairs, 2 base-tier families).
  */
 
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -67,10 +67,6 @@ const DEFAULT_GEOMETRY_PRIMITIVES = Object.freeze(['greedy_voxel_quads', 'steppe
 const DEFAULT_MATERIAL_KEYS = Object.freeze(['opaque_voxel']);
 const DEFAULT_TINT_CHANNELS = Object.freeze(['primary', 'secondary', 'fixed']);
 const CREATURE_CAP = ASSET_BUDGETS.creature;
-// Family cards not yet registered in src/ai/ecology/FamilyCatalog.js (Astra-owned). Their
-// `creatureFamily` binding is parked on `pendingCreatureFamily` until Astra registers the card;
-// remove the id here once `families.byCard[id]` exists.
-const FAMILY_CARDS_PENDING_ASTRA = new Set(['crow', 'wind_sprite']);
 
 function normalizeBudget(raw) {
   const b = raw.budget && typeof raw.budget === "object" ? raw.budget : {};
@@ -303,10 +299,8 @@ function normalizeExpansionEntry(mod) {
       : ZERO_PIVOT;
   const createInstance = makeLazyCreateInstance(raw, proto, iconRecipe, budget);
   const { buildVisual, build } = makeNormalizedFactories(raw, mod);
-  const familyPending = FAMILY_CARDS_PENDING_ASTRA.has(raw.creatureFamily?.id);
-  const { creatureFamily, ...rawRest } = raw;
   return Object.freeze({
-    ...(familyPending ? { ...rawRest, pendingCreatureFamily: creatureFamily } : raw),
+    ...raw,
     packId: PACK_ID,
     pivot,
     budget,

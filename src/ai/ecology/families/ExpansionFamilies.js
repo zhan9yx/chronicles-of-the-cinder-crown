@@ -1,7 +1,7 @@
 /**
  * @file src/ai/ecology/families/ExpansionFamilies.js
- * Pure ecological definitions for the 19 expansion creature families
- * (5 hostile camp families + 14 wild families) matching
+ * Pure ecological definitions for the 21 expansion creature families
+ * (5 hostile camp families + 16 wild families) matching
  * `docs/TURN21_EVOLUTION_ACTIONS_AND_SUBCLASS_PLAN.md` sections 2 and 6.
  *
  * Production AI never imports asset packs directly. Ranks, forms, archetypes,
@@ -9,7 +9,7 @@
  * so base/elite model coverage and runtime look resolution share one contract.
  *
  * Exports (2, mirroring HostileFamilies / WildFamilies / DomesticFamilies):
- * - `expansionDefinitions`: frozen list of 19 `{ key, group, spec, definition }` rows.
+ * - `expansionDefinitions`: frozen list of 21 `{ key, group, spec, definition }` rows.
  * - `buildExpansionFamilies({ registry, species })`: binds against world cards and
  *   returns `{ camps, wild, profiles, missing }`.
  * Both are consumed directly in `src/ai/ecology/FamilyCatalog.js`; downstream
@@ -61,9 +61,11 @@ const WILD_TERRAIN = freeze({
   crypt: ['subterranean'],
   mine: ['subterranean', 'alpine_mountain'],
   ruin: ['ruin'],
+  trade_road: ['alluvial_plain'],
   town_village: ['walled_town'],
   canyon: ['high_plateau'],
   desert: ['broken_badlands'],
+  oasis: ['high_plateau'],
   highland: ['alpine_mountain'],
   cliff: ['abyssal_crag'],
   snow_pass: ['frost'],
@@ -201,7 +203,7 @@ function wild(config) {
   });
 }
 
-// 5 hostile camp families + 14 wild families = 19 expansion families.
+// 5 hostile camp families + 16 wild families = 21 expansion families.
 export const expansionDefinitions = freeze([
   // --- 5 Camp Families (hostile, social: 'camp') ---
   camp({
@@ -414,7 +416,7 @@ export const expansionDefinitions = freeze([
     ],
   }),
 
-  // --- 14 Wild Families (never campEligible; explicit social structure and relation) ---
+  // --- 16 Wild Families (never campEligible; explicit social structure and relation) ---
   wild({
     key: 'antfolk',
     relation: 'neutral',
@@ -459,6 +461,56 @@ export const expansionDefinitions = freeze([
         conditional: true,
         proxy: 'danger',
         note: 'Proxied by danger cue near the nest exit or burrow.',
+      },
+    ],
+  }),
+
+  // Base-only diurnal corvid scavenger (ranks common/flock_elder -> tiers 0/1);
+  // base model omits fly_flap/fly_glide so patrol and return stay on walk.
+  wild({
+    key: 'crow',
+    relation: 'neutral',
+    social: 'herd',
+    habitats: ['grove', 'hills', 'trade_road', 'ruin'],
+    regional: { alpine_pine_ridge: 'frost_carrion' },
+    diurnalType: 'diurnal',
+    int: 6,
+    parts: ['wing', 'beak', 'claw', 'leg', 'throat'],
+    weaponClasses: ['bite'],
+    canSignal: true,
+    homeAnchors: ['perch', 'branch', 'shelter'],
+    watch: ['guard', 'perch', 'branch'],
+    schedule: {
+      midnight: 'sleep branch shelter',
+      dawn: 'forage route perch',
+      morning: 'forage grove route',
+      noon: 'preen perch branch',
+      afternoon: 'forage ruin route',
+      golden_hour: 'patrol route perch',
+      dusk: 'return branch shelter',
+      night: 'sleep branch shelter',
+    },
+    animationMap: {
+      forage: 'walk',
+      preen: 'idle',
+      patrol: 'walk',
+      return: 'walk',
+      sleep: 'sleep',
+      guard: 'idle',
+      shelter: 'walk',
+      inspect_bright: 'idle',
+      sound_alert: 'roar',
+      retreat: 'run',
+      warn: 'roar',
+      confront: 'prowl',
+    },
+    stimuli: [
+      {
+        stimulus: 'bright_object',
+        activity: 'inspect_bright',
+        conditional: true,
+        proxy: 'sight',
+        note: 'Proxied by sight cue; base model lacks fly_flap/fly_glide so patrol and return use walk.',
       },
     ],
   }),
@@ -1062,6 +1114,57 @@ export const expansionDefinitions = freeze([
       confront: 'roar',
     },
   }),
+
+  // Base-only luminous canopy and cliff nature spirit (ranks common/zephyr_guide -> tiers 0/1).
+  wild({
+    key: 'wind_sprite',
+    relation: 'neutral',
+    social: 'solitary',
+    habitats: ['grove', 'deep_forest', 'cliff', 'oasis'],
+    regional: { high_plateau: 'oasis_mist' },
+    diurnalType: 'diurnal',
+    int: 11,
+    parts: ['core', 'wing'],
+    weaponClasses: ['unarmed'],
+    canParley: true,
+    eats: false,
+    homeAnchors: ['grove', 'branch', 'shelter'],
+    watch: ['guard', 'grove', 'branch'],
+    weatherOverrides: STORM_WEATHER,
+    schedule: {
+      midnight: 'sleep branch shelter',
+      dawn: 'drift grove route',
+      morning: 'drift grove branch',
+      noon: 'rest grove branch',
+      afternoon: 'drift cliff route',
+      golden_hour: 'guide route grove',
+      dusk: 'return branch shelter',
+      night: 'sleep branch shelter',
+    },
+    animationMap: {
+      drift: 'walk',
+      rest: 'idle',
+      guide: 'walk',
+      return: 'walk',
+      sleep: 'sleep',
+      guard: 'idle',
+      shelter: 'walk',
+      greet: 'idle',
+      sound_alert: 'idle',
+      retreat: 'run',
+      warn: 'idle',
+      confront: 'backstep',
+    },
+    stimuli: [
+      {
+        stimulus: 'music_or_magic',
+        activity: 'greet',
+        conditional: true,
+        proxy: 'sound',
+        note: 'Proxied by non-hostile sound cue; curious canopy fey approaches or guides travelers.',
+      },
+    ],
+  }),
 ]);
 
 function hasValidRoutine(spec, social) {
@@ -1072,7 +1175,7 @@ function hasValidRoutine(spec, social) {
   return activities.every((activity) => spec.availableActions.includes(spec.animationMap[activity]));
 }
 
-// Binds the 19 expansion definitions against verified registry cards and host-supplied species.
+// Binds the 21 expansion definitions against verified registry cards and host-supplied species.
 // Existing registrations may narrow biomes, never widen beyond the declared habitat pairs.
 export function buildExpansionFamilies({ registry, species }) {
   const camps = {};

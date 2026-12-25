@@ -1,7 +1,7 @@
 /**
  * @file src/ai/ecology/families/ExpansionLooks.js
- * Pure, deeply frozen reachability table for the 19 expansion creature families
- * authored in `pack_fauna_creature_families_expansion` (38 modules: base + elite).
+ * Pure, deeply frozen reachability table for the 21 expansion creature families
+ * authored in `pack_fauna_creature_families_expansion` (40 modules: 19 base + elite pairs, 2 base-only).
  *
  * Production AI never imports asset packs directly. Each family entry enumerates
  * exact, complete 5-tuples `{ familyId, rank, specialty, form, regional }` with
@@ -116,7 +116,7 @@ function makeGap(assetId, code, requested, actual, detail) {
   return { assetId, code, requested, actual, detail };
 }
 
-function defineFamily({ familyId, archetype, commonActions, base, elite, tierSpecs, extraGaps = [] }) {
+function defineFamily({ familyId, archetype, commonActions, base, elite = null, tierSpecs, extraGaps = [] }) {
   check(IDENT.test(familyId), 'invalid familyId ' + String(familyId));
   check(Array.isArray(tierSpecs) && tierSpecs.length === 5, `${familyId} requires 5 tier slots`);
 
@@ -125,8 +125,9 @@ function defineFamily({ familyId, archetype, commonActions, base, elite, tierSpe
 
   const tiers = tierSpecs.map((slot, tier) => {
     if (slot === null) return null;
-    const rawModel = slot.model === 'base' ? base : elite;
     check(slot.model === 'base' || slot.model === 'elite', `${familyId} tier ${tier} invalid model`);
+    const rawModel = slot.model === 'base' ? base : elite;
+    check(Boolean(rawModel), `${familyId} tier ${tier} references absent ${slot.model} model`);
     const forms = [...rawModel.forms];
     const defaultForm = rawModel.defaultForm ?? forms[0];
     const specialties = [...slot.specialties];
@@ -160,19 +161,25 @@ function defineFamily({ familyId, archetype, commonActions, base, elite, tierSpe
   const activeTiers = tiers.filter(Boolean);
   const baseTiers = activeTiers.filter((entry) => entry.model === 'base');
   const eliteTiers = activeTiers.filter((entry) => entry.model === 'elite');
-  check(baseTiers.length > 0 && eliteTiers.length > 0, `${familyId} needs base and elite tiers`);
+  check(baseTiers.length > 0, `${familyId} needs base tiers`);
+  if (elite !== null) {
+    check(eliteTiers.length > 0, `${familyId} needs elite tiers`);
+  } else {
+    check(eliteTiers.length === 0, `${familyId} elite tiers without elite model`);
+  }
 
   const baseModel = buildModel(familyId, 'base', base, baseTiers);
-  const eliteModel = buildModel(familyId, 'elite', elite, eliteTiers);
+  const eliteModel = elite !== null ? buildModel(familyId, 'elite', elite, eliteTiers) : null;
 
-  const sharedRanks = baseModel.ranks.filter((rank) => eliteModel.ranks.includes(rank));
+  const sharedRanks = eliteModel ? baseModel.ranks.filter((rank) => eliteModel.ranks.includes(rank)) : [];
   check(sharedRanks.length === 0, `${familyId} base and elite ranks must be disjoint`);
 
-  const sharedForms = baseModel.forms.filter((form) => eliteModel.forms.includes(form));
-  const baseOnlyForms = baseModel.forms.filter((form) => !eliteModel.forms.includes(form));
-  const eliteOnlyForms = eliteModel.forms.filter((form) => !baseModel.forms.includes(form));
+  const eliteForms = eliteModel ? eliteModel.forms : [];
+  const sharedForms = baseModel.forms.filter((form) => eliteForms.includes(form));
+  const baseOnlyForms = baseModel.forms.filter((form) => !eliteForms.includes(form));
+  const eliteOnlyForms = eliteForms.filter((form) => !baseModel.forms.includes(form));
   const baseCoats = baseModel.regionals.filter((coat) => coat !== null);
-  const eliteCoats = eliteModel.regionals.filter((coat) => coat !== null);
+  const eliteCoats = eliteModel ? eliteModel.regionals.filter((coat) => coat !== null) : [];
   const sharedRegionals = baseCoats.filter((coat) => eliteCoats.includes(coat));
   const baseOnlyRegionals = baseCoats.filter((coat) => !eliteCoats.includes(coat));
   const eliteOnlyRegionals = eliteCoats.filter((coat) => !baseCoats.includes(coat));
@@ -180,7 +187,7 @@ function defineFamily({ familyId, archetype, commonActions, base, elite, tierSpe
 
   const boundary = {
     baseMaxTier: baseTiers[baseTiers.length - 1].tier,
-    eliteMinTier: eliteTiers[0].tier,
+    eliteMinTier: eliteTiers.length ? eliteTiers[0].tier : null,
     gapTiers,
     sharedRanks,
     sharedForms,
@@ -192,17 +199,17 @@ function defineFamily({ familyId, archetype, commonActions, base, elite, tierSpe
     baseHasDefaultBaseForm: baseModel.forms.includes('base'),
   };
 
-  const looks = [...baseModel.looks, ...eliteModel.looks];
+  const looks = eliteModel ? [...baseModel.looks, ...eliteModel.looks] : [...baseModel.looks];
   check(unique(looks.map(tupleKey)).length === looks.length, `${familyId} duplicate reachable looks`);
 
   const ranks = activeTiers.map((entry) => entry.rank);
   const rankByTier = tiers.map((entry) => (entry ? entry.rank : null));
   const tierByRank = Object.fromEntries(activeTiers.map((entry) => [entry.rank, entry.tier]));
   const allowedTiers = activeTiers.map((entry) => entry.tier);
-  const forms = unique([...baseModel.forms, ...eliteModel.forms]);
+  const forms = unique([...baseModel.forms, ...eliteForms]);
   check(forms.includes('base'), `${familyId} union forms must include base for bindFamily`);
-  const legacySpecialties = unique([...baseModel.specialties, ...eliteModel.specialties]);
-  const regionals = unique([...baseModel.regionals, ...eliteModel.regionals]);
+  const legacySpecialties = unique([...baseModel.specialties, ...(eliteModel ? eliteModel.specialties : [])]);
+  const regionals = unique([...baseModel.regionals, ...(eliteModel ? eliteModel.regionals : [])]);
   const defaultRegional = regionals.includes(null) ? null : regionals[0];
 
   return {
@@ -284,6 +291,35 @@ function groupBGaps(familyId, t1Rank, baseForms, eliteForms, specialties, extras
   ];
 }
 
+function baseOnlyGaps(familyId, t1Rank, baseForms, extras = []) {
+  const baseId = `cfam_${familyId}_base`;
+  const implicitBase = baseForms.map((form) => makeTuple(familyId, t1Rank, null, form, null));
+  return [
+    makeGap(
+      baseId,
+      'implicit_ordinary_omitted_from_variant_matrix',
+      implicitBase,
+      [],
+      'Uncoated tier 1 tuples are accepted implicitly by declaredLooks and resolveLook, though omitted from both creatureFamily.looks and variantMatrix.looks.'
+    ),
+    makeGap(
+      baseId,
+      'extraneous_motion_profile_actions',
+      null,
+      'motionProfile.availableActions',
+      'motionProfile duplicates entry.availableActions as an extra field; accepted by motionDNA but non-standard.'
+    ),
+    makeGap(
+      null,
+      'missing_tier_slot',
+      [2, 3, 4],
+      null,
+      'Base-only expansion family with two ranks (tiers 0 and 1); tiers 2 through 4 have no elite model and remain unrollable.'
+    ),
+    ...extras,
+  ];
+}
+
 function standardFiveTiers(t0Rank, t0Coats, t1Rank, t1Coats, eRanks, eSpecs, eCoats) {
   const baseNull = [null];
   const specList = eSpecs.length ? eSpecs : baseNull;
@@ -342,7 +378,7 @@ export const expansionLooks = freeze({
   boarfolk: defineFamily({
     familyId: 'boarfolk',
     archetype: 'biped',
-    commonActions: actions('attack_bite', 'attack_charge', 'attack_stomp', 'graze', 'prowl', 'sleep'),
+    commonActions: actions('attack_bite', 'attack_charge', 'attack_stomp', 'prowl', 'sleep'),
     base: { forms: ['base', 'long_tusks'], explicitLookCount: 4 },
     elite: { forms: ['base', 'broad_tusks'], defaultRank: 'chief', explicitLookCount: 16 },
     tierSpecs: standardFiveTiers(
@@ -355,6 +391,22 @@ export const expansionLooks = freeze({
       'boarfolk', 'veteran', ['base', 'long_tusks'], ['base', 'broad_tusks'],
       ['tuskguard', 'ramcharger', 'bristle_warden']
     ),
+  }),
+
+  crow: defineFamily({
+    familyId: 'crow',
+    archetype: 'avian_winged',
+    commonActions: actions('attack_bite', 'attack_wing_gust', 'prowl', 'sleep'),
+    base: { forms: ['base', 'ruffled'], explicitLookCount: 4 },
+    elite: null,
+    tierSpecs: [
+      { model: 'base', rank: 'common', specialties: [null], regionals: [null] },
+      { model: 'base', rank: 'flock_elder', specialties: [null], regionals: [null, 'frost_carrion'] },
+      null,
+      null,
+      null,
+    ],
+    extraGaps: baseOnlyGaps('crow', 'flock_elder', ['base', 'ruffled']),
   }),
 
   dragonkin: defineFamily({
@@ -471,7 +523,7 @@ export const expansionLooks = freeze({
   goatman: defineFamily({
     familyId: 'goatman',
     archetype: 'biped',
-    commonActions: actions('attack_charge', 'attack_stomp', 'graze', 'prowl', 'sleep'),
+    commonActions: actions('attack_charge', 'attack_stomp', 'prowl', 'sleep'),
     base: { forms: ['base', 'great_horns'], explicitLookCount: 4 },
     elite: { forms: ['base', 'quad_horns'], defaultRank: 'chief', explicitLookCount: 16 },
     tierSpecs: standardFiveTiers(
@@ -687,5 +739,21 @@ export const expansionLooks = freeze({
         ),
       ]
     ),
+  }),
+
+  wind_sprite: defineFamily({
+    familyId: 'wind_sprite',
+    archetype: 'floating_ethereal',
+    commonActions: actions('prowl', 'sleep'),
+    base: { forms: ['base', 'gilded_plume'], explicitLookCount: 4 },
+    elite: null,
+    tierSpecs: [
+      { model: 'base', rank: 'common', specialties: [null], regionals: [null] },
+      { model: 'base', rank: 'zephyr_guide', specialties: [null], regionals: [null, 'oasis_mist'] },
+      null,
+      null,
+      null,
+    ],
+    extraGaps: baseOnlyGaps('wind_sprite', 'zephyr_guide', ['base', 'gilded_plume']),
   }),
 });

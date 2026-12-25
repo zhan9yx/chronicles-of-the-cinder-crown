@@ -18,7 +18,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const PACK_DIR = path.join(REPO_ROOT, 'src/content/packs/fauna/creature_families_expansion');
 const SOURCE_PATH = path.join(REPO_ROOT, 'src/ai/ecology/families/ExpansionLooks.js');
 const TUPLE_FIELDS = ['familyId', 'rank', 'specialty', 'form', 'regional'];
-// Family-bound models only; entries with a parked `pendingCreatureFamily` have no expansionLooks row yet.
+// All 40 expansion entries bind live to creatureFamily with matching expansionLooks rows.
 const ENTRIES = ALL_ENTRIES.filter((e) => e.creatureFamily !== undefined);
 
 const tupleKey = (look) => JSON.stringify(TUPLE_FIELDS.map((field) => look[field]));
@@ -34,8 +34,8 @@ function groupEntriesByFamily() {
   return byFamily;
 }
 
-function makeSpec(config, base, elite) {
-  assert.equal(base.motionProfile.archetype, elite.motionProfile.archetype);
+function makeSpec(config, base, elite = null) {
+  if (elite) assert.equal(base.motionProfile.archetype, elite.motionProfile.archetype);
   const coats = config.regionals.filter((coat) => coat !== null);
   const biomes = ['neutral_site', ...coats.map((_, index) => `coat_site_${index}`)];
   const regional = Object.fromEntries(coats.map((coat, index) => [`coat_site_${index}`, coat]));
@@ -68,7 +68,9 @@ function extractBalancedFunction(source, name) {
 }
 
 function loadModelLookFn(entry) {
-  const filePath = path.join(PACK_DIR, `fam_${entry.id.slice(5)}.js`);
+  const directPath = path.join(PACK_DIR, `fam_${entry.id.slice(5)}.js`);
+  const fallbackPath = path.join(PACK_DIR, `fam_${entry.creatureFamily.id}.js`);
+  const filePath = fs.existsSync(directPath) ? directPath : fallbackPath;
   const source = fs.readFileSync(filePath, 'utf8');
   const fnName = entry.id.endsWith('_base') ? 'resolveLook' : 'normalizeLook';
   const fnSource = extractBalancedFunction(source, fnName);
@@ -126,7 +128,7 @@ test('ExpansionLooks exports only pure, frozen, JSON-safe data with zero imports
   assert.deepEqual(cloned, parsed);
 
   const ids = Object.keys(expansionLooks);
-  assert.equal(ids.length, 19);
+  assert.equal(ids.length, 21);
   assert.deepEqual(ids, [...ids].sort());
   for (const familyId of ids) {
     const card = worldRegistry.get(familyId);
@@ -137,16 +139,17 @@ test('ExpansionLooks exports only pure, frozen, JSON-safe data with zero imports
   }
 });
 
-test('all 38 real expansion descriptors align 1-to-1 with expansionLooks without building meshes', () => {
-  assert.equal(ENTRIES.length, 38);
+test('all 40 real expansion descriptors align 1-to-1 with expansionLooks without building meshes', () => {
+  assert.equal(ENTRIES.length, 40);
   assert.deepEqual(
     ALL_ENTRIES.filter((e) => e.creatureFamily === undefined).map((e) => e.id),
-    ['cfam_crow_base', 'cfam_wind_sprite_base']
+    []
   );
   const byFamily = groupEntriesByFamily();
   assert.deepEqual([...byFamily.keys()].sort(), Object.keys(expansionLooks));
 
   const expectedArchetypes = {
+    crow: 'avian_winged',
     griffin: 'quadruped',
     harpy: 'avian_winged',
     man_eating_plant: 'serpentine',
@@ -155,6 +158,7 @@ test('all 38 real expansion descriptors align 1-to-1 with expansionLooks without
     ice_elemental: 'floating_ethereal',
     giant_rat: 'quadruped',
     snow_leopard: 'quadruped',
+    wind_sprite: 'floating_ethereal',
   };
 
   let totalReachable = 0;
@@ -163,43 +167,55 @@ test('all 38 real expansion descriptors align 1-to-1 with expansionLooks without
   let totalExplicit = 0;
 
   for (const [familyId, config] of Object.entries(expansionLooks)) {
-    const { base, elite } = byFamily.get(familyId);
+    const { base, elite = null } = byFamily.get(familyId);
     assert.equal(base.id, config.models.base.assetId);
-    assert.equal(elite.id, config.models.elite.assetId);
     assert.equal(typeof base.buildVisual, 'function');
-    assert.equal(typeof elite.buildVisual, 'function');
     assert.equal(base.creatureFamily.version, 1);
-    assert.equal(elite.creatureFamily.version, 1);
-
     assert.equal(base.motionProfile.archetype, config.archetype);
-    assert.equal(elite.motionProfile.archetype, config.archetype);
     assert.equal(motionDNA(base.motionProfile).archetype, config.archetype);
-    assert.equal(motionDNA(elite.motionProfile).archetype, config.archetype);
+
+    if (elite) {
+      assert.equal(elite.id, config.models.elite.assetId);
+      assert.equal(typeof elite.buildVisual, 'function');
+      assert.equal(elite.creatureFamily.version, 1);
+      assert.equal(elite.motionProfile.archetype, config.archetype);
+      assert.equal(motionDNA(elite.motionProfile).archetype, config.archetype);
+    } else {
+      assert.equal(config.models.elite, null);
+    }
+
     if (Object.hasOwn(expectedArchetypes, familyId)) {
       assert.equal(config.archetype, expectedArchetypes[familyId]);
     } else {
       assert.equal(config.archetype, 'biped');
     }
 
-    const eliteActionSet = new Set(elite.availableActions);
-    const expectedCommon = base.availableActions.filter((key) => eliteActionSet.has(key)).sort();
+    const expectedCommon = elite
+      ? base.availableActions.filter((key) => new Set(elite.availableActions).has(key)).sort()
+      : [...base.availableActions].sort();
     assert.deepEqual(config.commonActions, expectedCommon);
     for (const action of config.commonActions) {
       assert.equal(Object.hasOwn(actionNames, action), true, `${familyId} unknown action ${action}`);
     }
 
     assert.deepEqual(config.models.base.ranks, base.creatureFamily.ranks);
-    assert.deepEqual(config.models.elite.ranks, elite.creatureFamily.ranks);
     assert.deepEqual(config.models.base.forms, base.creatureFamily.forms);
-    assert.deepEqual(config.models.elite.forms, elite.creatureFamily.forms);
-    assert.deepEqual(config.ranks, [...base.creatureFamily.ranks, ...elite.creatureFamily.ranks]);
-    assert.deepEqual(config.forms, [...new Set([...base.creatureFamily.forms, ...elite.creatureFamily.forms])]);
-    assert.equal(config.forms.includes('base'), true, `${familyId} union forms must contain base for bindFamily`);
     assert.deepEqual(config.models.base.defaultLook, base.variantMatrix.defaultLook);
-    assert.deepEqual(config.models.elite.defaultLook, elite.variantMatrix.defaultLook);
-    assert.deepEqual(config.defaultLook, base.variantMatrix.defaultLook);
     assert.equal(config.models.base.explicitLookCount, base.creatureFamily.looks.length);
-    assert.equal(config.models.elite.explicitLookCount, elite.creatureFamily.looks.length);
+
+    if (elite) {
+      assert.deepEqual(config.models.elite.ranks, elite.creatureFamily.ranks);
+      assert.deepEqual(config.models.elite.forms, elite.creatureFamily.forms);
+      assert.deepEqual(config.ranks, [...base.creatureFamily.ranks, ...elite.creatureFamily.ranks]);
+      assert.deepEqual(config.forms, [...new Set([...base.creatureFamily.forms, ...elite.creatureFamily.forms])]);
+      assert.deepEqual(config.models.elite.defaultLook, elite.variantMatrix.defaultLook);
+      assert.equal(config.models.elite.explicitLookCount, elite.creatureFamily.looks.length);
+    } else {
+      assert.deepEqual(config.ranks, [...base.creatureFamily.ranks]);
+      assert.deepEqual(config.forms, [...base.creatureFamily.forms]);
+    }
+    assert.equal(config.forms.includes('base'), true, `${familyId} union forms must contain base for bindFamily`);
+    assert.deepEqual(config.defaultLook, base.variantMatrix.defaultLook);
 
     assert.equal(config.tiers.length, 5);
     const activeTiers = config.tiers.filter(Boolean);
@@ -214,7 +230,9 @@ test('all 38 real expansion descriptors align 1-to-1 with expansionLooks without
     }
 
     const fromTiers = activeTiers.flatMap((t) => t.looks);
-    const fromModels = [...config.models.base.looks, ...config.models.elite.looks];
+    const fromModels = elite
+      ? [...config.models.base.looks, ...config.models.elite.looks]
+      : [...config.models.base.looks];
     assert.deepEqual(config.looks, fromTiers);
     assert.deepEqual(config.looks, fromModels);
     assert.equal(new Set(config.looks.map(tupleKey)).size, config.looks.length);
@@ -224,40 +242,44 @@ test('all 38 real expansion descriptors align 1-to-1 with expansionLooks without
 
     totalReachable += config.looks.length;
     totalBase += config.models.base.looks.length;
-    totalElite += config.models.elite.looks.length;
-    totalExplicit += base.creatureFamily.looks.length + elite.creatureFamily.looks.length;
+    totalElite += elite ? config.models.elite.looks.length : 0;
+    totalExplicit += base.creatureFamily.looks.length + (elite ? elite.creatureFamily.looks.length : 0);
   }
 
-  assert.equal(totalBase, 116);
+  assert.equal(totalBase, 128);
   assert.equal(totalElite, 344);
-  assert.equal(totalReachable, 460);
-  assert.equal(totalExplicit, 378);
+  assert.equal(totalReachable, 472);
+  assert.equal(totalExplicit, 386);
 });
 
-test('declaredLooks and all 38 resolveLook/normalizeLook functions match exact reachable sets', () => {
+test('declaredLooks and all 40 resolveLook/normalizeLook functions match exact reachable sets', () => {
   const byFamily = groupEntriesByFamily();
   let totalImplicitNullSpecialist = 0;
 
   for (const [familyId, config] of Object.entries(expansionLooks)) {
-    const { base, elite } = byFamily.get(familyId);
+    const { base, elite = null } = byFamily.get(familyId);
     const spec = makeSpec(config, base, elite);
     const matchBase = declaredLooks(spec, base);
-    const matchElite = declaredLooks(spec, elite);
+    const matchElite = elite ? declaredLooks(spec, elite) : () => false;
     const baseFn = loadModelLookFn(base);
-    const eliteFn = loadModelLookFn(elite);
+    const eliteFn = elite ? loadModelLookFn(elite) : null;
 
     const reachableKeys = new Set(config.looks.map(tupleKey));
     const baseKeys = new Set(config.models.base.looks.map(tupleKey));
-    const eliteKeys = new Set(config.models.elite.looks.map(tupleKey));
-    const vmEliteKeys = new Set(elite.variantMatrix.looks.map((row) => tupleKey(row.look ?? row)));
-    const cfEliteKeys = new Set(elite.creatureFamily.looks.map(tupleKey));
+    const eliteKeys = elite ? new Set(config.models.elite.looks.map(tupleKey)) : new Set();
+    const vmEliteKeys = elite
+      ? new Set(elite.variantMatrix.looks.map((row) => tupleKey(row.look ?? row)))
+      : new Set();
+    const cfEliteKeys = elite ? new Set(elite.creatureFamily.looks.map(tupleKey)) : new Set();
 
     // Never drop any declared creatureFamily.looks tuple.
     for (const row of base.creatureFamily.looks) {
       assert.equal(baseKeys.has(tupleKey(row)), true, `${base.id} dropped explicit look ${tupleKey(row)}`);
     }
-    for (const row of elite.creatureFamily.looks) {
-      assert.equal(eliteKeys.has(tupleKey(row)), true, `${elite.id} dropped explicit look ${tupleKey(row)}`);
+    if (elite) {
+      for (const row of elite.creatureFamily.looks) {
+        assert.equal(eliteKeys.has(tupleKey(row)), true, `${elite.id} dropped explicit look ${tupleKey(row)}`);
+      }
     }
 
     // Check every tuple in the full naive family cartesian product.
@@ -295,7 +317,7 @@ test('declaredLooks and all 38 resolveLook/normalizeLook functions match exact r
               totalImplicitNullSpecialist += 1;
             } else {
               assert.equal(hitBase, false, `${base.id} unexpectedly matched unreachable ${key}`);
-              assert.equal(hitElite, false, `${elite.id} unexpectedly matched unreachable ${key}`);
+              assert.equal(hitElite, false, `${elite?.id ?? familyId} unexpectedly matched unreachable ${key}`);
             }
           }
         }
@@ -316,20 +338,22 @@ test('declaredLooks and all 38 resolveLook/normalizeLook functions match exact r
       assert.equal(implicitNullSpecRows.length, 0);
     }
 
-    // Naive legacy familyCoverage still exposes cross-model cartesian gaps.
-    const naive = familyCoverage(spec, [base, elite]);
-    assert.ok(naive.missing.length > 0, `${familyId} naive cartesian coverage should have cross-model missing tuples`);
+    // Naive legacy familyCoverage still exposes cross-model or coated-T0 cartesian gaps.
+    const naive = familyCoverage(spec, elite ? [base, elite] : [base]);
+    assert.ok(naive.missing.length > 0, `${familyId} naive cartesian coverage should have unreachable tuples`);
     assert.deepEqual(naive.covered.map(tupleKey).sort(), [...reachableKeys].sort());
 
-    // Alternate forms never cross base/elite boundaries; model matchers rewrite cross-model forms.
-    assert.ok(config.boundary.baseOnlyForms.length > 0 && config.boundary.eliteOnlyForms.length > 0);
-    for (const eliteForm of config.boundary.eliteOnlyForms) {
-      const clamped = baseFn.apply({ ...config.models.base.defaultLook, form: eliteForm });
-      assert.equal(clamped.form, config.models.base.defaultForm, `${base.id} should rewrite ${eliteForm}`);
-    }
-    for (const baseForm of config.boundary.baseOnlyForms) {
-      const clamped = eliteFn.apply({ ...config.models.elite.defaultLook, form: baseForm });
-      assert.equal(clamped.form, config.models.elite.defaultForm, `${elite.id} should rewrite ${baseForm}`);
+    if (elite) {
+      // Alternate forms never cross base/elite boundaries; model matchers rewrite cross-model forms.
+      assert.ok(config.boundary.baseOnlyForms.length > 0 && config.boundary.eliteOnlyForms.length > 0);
+      for (const eliteForm of config.boundary.eliteOnlyForms) {
+        const clamped = baseFn.apply({ ...config.models.base.defaultLook, form: eliteForm });
+        assert.equal(clamped.form, config.models.base.defaultForm, `${base.id} should rewrite ${eliteForm}`);
+      }
+      for (const baseForm of config.boundary.baseOnlyForms) {
+        const clamped = eliteFn.apply({ ...config.models.elite.defaultLook, form: baseForm });
+        assert.equal(clamped.form, config.models.elite.defaultForm, `${elite.id} should rewrite ${baseForm}`);
+      }
     }
   }
 
@@ -519,7 +543,7 @@ test('elemental actions exclude sleep, harpy excludes flight on base, and all de
   const codeCounts = new Map();
 
   for (const [familyId, config] of Object.entries(expansionLooks)) {
-    const { base, elite } = byFamily.get(familyId);
+    const { base, elite = null } = byFamily.get(familyId);
     for (const gap of config.gaps) {
       assert.deepEqual(Object.keys(gap).sort(), ['actual', 'assetId', 'code', 'detail', 'requested']);
       assert.equal(typeof gap.detail === 'string' && gap.detail.length > 0, true);
@@ -551,25 +575,28 @@ test('elemental actions exclude sleep, harpy excludes flight on base, and all de
     }
 
     const extraMpGap = config.gaps.find((g) => g.code === 'extraneous_motion_profile_actions');
-    assert.equal(Boolean(extraMpGap), Object.hasOwn(elite.motionProfile, 'availableActions'));
+    const mpTarget = elite ?? base;
+    assert.equal(Boolean(extraMpGap), Object.hasOwn(mpTarget.motionProfile, 'availableActions'));
 
-    const eliteSrc = fs.readFileSync(path.join(PACK_DIR, `fam_${familyId}_elite.js`), 'utf8');
-    const readsSpecialty = /\blook\.specialty\b|\{[^}]*\bspecialty\b[^}]*\}\s*=\s*look\b/.test(eliteSrc);
-    const readsRank = /\blook\.rank\b|\{[^}]*\brank\b[^}]*\}\s*=\s*look\b/.test(eliteSrc);
-    const specGap = config.gaps.find((g) => g.code === 'specialty_unbranched_in_builder');
-    assert.equal(Boolean(specGap), config.legacySpecialties.length > 0 && !readsSpecialty);
-    const rankGap = config.gaps.find((g) => g.code === 'rank_unbranched_in_builder');
-    assert.equal(Boolean(rankGap), !readsRank);
+    if (elite) {
+      const eliteSrc = fs.readFileSync(path.join(PACK_DIR, `fam_${familyId}_elite.js`), 'utf8');
+      const readsSpecialty = /\blook\.specialty\b|\{[^}]*\bspecialty\b[^}]*\}\s*=\s*look\b/.test(eliteSrc);
+      const readsRank = /\blook\.rank\b|\{[^}]*\brank\b[^}]*\}\s*=\s*look\b/.test(eliteSrc);
+      const specGap = config.gaps.find((g) => g.code === 'specialty_unbranched_in_builder');
+      assert.equal(Boolean(specGap), config.legacySpecialties.length > 0 && !readsSpecialty);
+      const rankGap = config.gaps.find((g) => g.code === 'rank_unbranched_in_builder');
+      assert.equal(Boolean(rankGap), !readsRank);
+    }
   }
 
   assert.deepEqual(Object.fromEntries([...codeCounts.entries()].sort()), {
-    extraneous_motion_profile_actions: 11,
+    extraneous_motion_profile_actions: 13,
     implicit_null_specialty_excluded: 9,
-    implicit_ordinary_omitted_from_variant_matrix: 9,
+    implicit_ordinary_omitted_from_variant_matrix: 11,
     missing_base_form: 1,
     missing_flight_actions: 1,
     missing_sleep_action: 2,
-    missing_tier_slot: 1,
+    missing_tier_slot: 3,
     rank_unbranched_in_builder: 1,
     regional_coat_matches_habitat_id: 1,
     specialty_unbranched_in_builder: 9,
@@ -604,4 +631,34 @@ test('declaredLooks rejects missing tuple fields, undefined values and invalid m
     const mutated = { ...base, creatureFamily: { ...base.creatureFamily, ...patch } };
     assert.throws(() => declaredLooks(spec, mutated), TypeError);
   }
+});
+
+test('base-only crow and wind_sprite register cleanly with two ranks, regional tier-1 coats, and null tiers 2-4', () => {
+  const crow = expansionLooks.crow;
+  assert.equal(crow.archetype, 'avian_winged');
+  assert.deepEqual(crow.ranks, ['common', 'flock_elder']);
+  assert.deepEqual(crow.rankByTier, ['common', 'flock_elder', null, null, null]);
+  assert.deepEqual(crow.allowedTiers, [0, 1]);
+  assert.equal(crow.models.elite, null);
+  assert.equal(crow.boundary.baseMaxTier, 1);
+  assert.equal(crow.boundary.eliteMinTier, null);
+  assert.deepEqual(crow.boundary.gapTiers, [2, 3, 4]);
+  assert.equal(crow.looks.length, 6);
+  const crowKeys = new Set(crow.looks.map(tupleKey));
+  assert.equal(crowKeys.has(tupleKey({ familyId: 'crow', rank: 'flock_elder', specialty: null, form: 'ruffled', regional: 'frost_carrion' })), true);
+  assert.equal(crowKeys.has(tupleKey({ familyId: 'crow', rank: 'common', specialty: null, form: 'base', regional: 'frost_carrion' })), false);
+
+  const sprite = expansionLooks.wind_sprite;
+  assert.equal(sprite.archetype, 'floating_ethereal');
+  assert.deepEqual(sprite.ranks, ['common', 'zephyr_guide']);
+  assert.deepEqual(sprite.rankByTier, ['common', 'zephyr_guide', null, null, null]);
+  assert.deepEqual(sprite.allowedTiers, [0, 1]);
+  assert.equal(sprite.models.elite, null);
+  assert.equal(sprite.boundary.baseMaxTier, 1);
+  assert.equal(sprite.boundary.eliteMinTier, null);
+  assert.deepEqual(sprite.boundary.gapTiers, [2, 3, 4]);
+  assert.equal(sprite.looks.length, 6);
+  const spriteKeys = new Set(sprite.looks.map(tupleKey));
+  assert.equal(spriteKeys.has(tupleKey({ familyId: 'wind_sprite', rank: 'zephyr_guide', specialty: null, form: 'gilded_plume', regional: 'oasis_mist' })), true);
+  assert.equal(spriteKeys.has(tupleKey({ familyId: 'wind_sprite', rank: 'common', specialty: null, form: 'base', regional: 'oasis_mist' })), false);
 });
