@@ -20,6 +20,190 @@ const FRONTIER_RUINS_PORTAL_POS: Vector3 = Vector3(-792.0, 36.0, -832.0)
 const FRONTIER_RUINS_RETURN_OFFSET: Vector3 = Vector3(0.0, 0.2, 4.5)
 const DUNGEON_BASE_Y: float = -180.0
 const DEFAULT_WORLD_SEED: int = 202604
+const DEEPWELL_TOTAL_FLOORS: int = 100
+
+const COMPANION_PROFILE_CATALOG: Dictionary = {
+	"res_comp_erin": {"resident_id": "res_comp_erin", "name_zh": "艾琳·银叶", "role": "ranger", "lv": 6, "hp": 58.0, "max_hp": 62.0, "mp": 0.90, "portrait": "hero_woodelf_druid"},
+	"res_comp_kael": {"resident_id": "res_comp_kael", "name_zh": "凯尔·悬渡", "role": "warrior", "lv": 5, "hp": 49.0, "max_hp": 54.0, "mp": 0.78, "portrait": "hero_human_mercenary"},
+	"res_comp_bram": {"resident_id": "res_comp_bram", "name_zh": "布拉姆·铜砧", "role": "tank", "lv": 7, "hp": 72.0, "max_hp": 76.0, "mp": 0.65, "portrait": "hero_dwarf_ranger"},
+	"res_comp_lyra": {"resident_id": "res_comp_lyra", "name_zh": "莱拉·星穹", "role": "mage", "lv": 6, "hp": 44.0, "max_hp": 48.0, "mp": 0.96, "portrait": "hero_high_elf_wizard"},
+	"res_comp_sera": {"resident_id": "res_comp_sera", "name_zh": "塞拉·破晓", "role": "healer", "lv": 6, "hp": 52.0, "max_hp": 56.0, "mp": 0.92, "portrait": "hero_aasimar_cleric"},
+}
+
+# 10 distinct geological & architectural Deepwell strata (F01-10 through F91-100)
+# Every monster & boss entry_id is verified against godot/data/full_catalog_registry.json.
+const DEEPWELL_STRATA: Array[Dictionary] = [
+	{
+		"index": 0, "code": "F01-10", "theme_id": "basalt_collar", "name_zh": "浅井玄武岩领",
+		"floor_min": 1, "floor_max": 10,
+		"floor_col": Color(0.28, 0.27, 0.30, 1.0), "wall_col": Color(0.22, 0.22, 0.25, 1.0),
+		"rib_col": Color(0.36, 0.34, 0.32, 1.0), "ceil_col": Color(0.15, 0.15, 0.18, 1.0),
+		"torch_col": Color(1.0, 0.76, 0.44, 1.0), "boss_torch_col": Color(1.0, 0.56, 0.28, 1.0),
+		"torch_energy": 2.0, "primary_hazard": "ember_grate", "secondary_hazard": "poison_vent",
+		"monsters": [
+			{"entry_id": "cfam_goblin_camp_scavenger", "name_zh": "深井哥布林拾荒兵", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "rank": "minion", "role": "none", "base_hp": 55.0},
+			{"entry_id": "cfam_wolf_grey_pack", "name_zh": "幽穴灰狼猎手", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "rank": "common", "role": "assassin", "base_hp": 72.0},
+			{"entry_id": "c2_mon_stalactite_amber_gel_slime", "name_zh": "钟乳琥珀凝胶史莱姆", "family_id": "slime", "archetype": "quadruped", "attack_style": "acid_lunge", "rank": "common", "role": "tank", "base_hp": 78.0},
+			{"entry_id": "c2_mon_treasure_chest_hermit_mimic", "name_zh": "暗室宝箱拟态怪", "family_id": "mimic", "archetype": "quadruped", "attack_style": "jaw_snap", "rank": "elite", "role": "warrior", "base_hp": 96.0},
+		],
+		"sub_boss_a": {"entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "深井熔渣蒸汽魔像王", "family_id": "ogre", "archetype": "biped", "attack_style": "club_overhead", "role": "tank"},
+		"sub_boss_b": {"entry_id": "c7_apex_redsand_frilldrake", "name_zh": "熔渊赤砂扇颈龙王", "family_id": "drake", "archetype": "quadruped", "attack_style": "tail_whip", "role": "warrior"},
+		"apex_boss": {"entry_id": "c2_mon_boss_sunken_belfry_bronze_colossus", "name_zh": "浅井守门青铜巨神", "family_id": "colossus", "archetype": "biped", "attack_style": "club_overhead", "role": "tank"},
+	},
+	{
+		"index": 1, "code": "F11-20", "theme_id": "fungal_aquifer", "name_zh": "暗河菌光溶洞",
+		"floor_min": 11, "floor_max": 20,
+		"floor_col": Color(0.20, 0.30, 0.29, 1.0), "wall_col": Color(0.16, 0.24, 0.26, 1.0),
+		"rib_col": Color(0.24, 0.38, 0.36, 1.0), "ceil_col": Color(0.10, 0.18, 0.20, 1.0),
+		"torch_col": Color(0.36, 0.92, 0.84, 1.0), "boss_torch_col": Color(0.24, 0.96, 0.72, 1.0),
+		"torch_energy": 2.2, "primary_hazard": "spore_vent", "secondary_hazard": "poison_vent",
+		"monsters": [
+			{"entry_id": "c2_mon_shrieking_abyss_mandrake", "name_zh": "暗渊尖啸曼德拉", "family_id": "mandrake", "archetype": "biped", "attack_style": "sonic_shriek", "rank": "minion", "role": "mage", "base_hp": 72.0},
+			{"entry_id": "c11_mhb_mon_biolume_venomsilk_spider", "name_zh": "幽光毒丝洞蛛", "family_id": "spider", "archetype": "quadruped", "attack_style": "venom_bite", "rank": "common", "role": "assassin", "base_hp": 86.0},
+			{"entry_id": "c4_mf_mon_lantern_spore_mire_toad", "name_zh": "幽灯孢沼巨蟾", "family_id": "toad", "archetype": "quadruped", "attack_style": "tongue_lash", "rank": "common", "role": "tank", "base_hp": 96.0},
+			{"entry_id": "c6_mhe_silversilk_spider", "name_zh": "银丝织渊魔蛛", "family_id": "spider", "archetype": "quadruped", "attack_style": "venom_bite", "rank": "elite", "role": "ranger", "base_hp": 112.0},
+		],
+		"sub_boss_a": {"entry_id": "c4_mf_mon_lantern_spore_mire_toad", "name_zh": "幽灯孢沼蟾王", "family_id": "toad", "archetype": "quadruped", "attack_style": "tongue_lash", "role": "tank"},
+		"sub_boss_b": {"entry_id": "c6_mhe_silversilk_spider", "name_zh": "暗河银丝蛛母", "family_id": "spider", "archetype": "quadruped", "attack_style": "venom_bite", "role": "assassin"},
+		"apex_boss": {"entry_id": "c2_mon_sporelight_walking_myconid_guard", "name_zh": "暗河孢光古菌主", "family_id": "myconid", "archetype": "biped", "attack_style": "club_overhead", "role": "mage"},
+	},
+	{
+		"index": 2, "code": "F21-30", "theme_id": "clockwork_foundry", "name_zh": "赤铜齿轮遗库",
+		"floor_min": 21, "floor_max": 30,
+		"floor_col": Color(0.34, 0.25, 0.21, 1.0), "wall_col": Color(0.28, 0.20, 0.17, 1.0),
+		"rib_col": Color(0.48, 0.34, 0.22, 1.0), "ceil_col": Color(0.18, 0.14, 0.12, 1.0),
+		"torch_col": Color(1.0, 0.68, 0.30, 1.0), "boss_torch_col": Color(1.0, 0.48, 0.18, 1.0),
+		"torch_energy": 2.3, "primary_hazard": "steam_vent", "secondary_hazard": "ember_grate",
+		"monsters": [
+			{"entry_id": "c3_cw_mon_ruin_clockwork_survey_automaton", "name_zh": "遗迹发条测绘傀儡", "family_id": "automaton", "archetype": "biped", "attack_style": "gear_slam", "rank": "common", "role": "warrior", "base_hp": 92.0},
+			{"entry_id": "c2_mon_colonial_living_plate_armor", "name_zh": "旧纪元活体板甲卫", "family_id": "armor", "archetype": "biped", "attack_style": "halberd_sweep", "rank": "common", "role": "tank", "base_hp": 106.0},
+			{"entry_id": "c11_mhb_mon_magmashell_rollrock_beast", "name_zh": "熔壳滚岩兽", "family_id": "beast", "archetype": "quadruped", "attack_style": "charge_ram", "rank": "common", "role": "warrior", "base_hp": 102.0},
+			{"entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "炉渣蒸汽重傀儡", "family_id": "golem", "archetype": "biped", "attack_style": "club_overhead", "rank": "elite", "role": "tank", "base_hp": 128.0},
+		],
+		"sub_boss_a": {"entry_id": "c3_cw_mon_ruin_clockwork_survey_automaton", "name_zh": "赤铜发条巡检巨构", "family_id": "automaton", "archetype": "biped", "attack_style": "gear_slam", "role": "warrior"},
+		"sub_boss_b": {"entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "高炉蒸汽压铸魔像", "family_id": "golem", "archetype": "biped", "attack_style": "club_overhead", "role": "tank"},
+		"apex_boss": {"entry_id": "c2_mon_boss_sunken_belfry_bronze_colossus", "name_zh": "赤铜钟楼青铜巨像", "family_id": "colossus", "archetype": "biped", "attack_style": "club_overhead", "role": "tank"},
+	},
+	{
+		"index": 3, "code": "F31-40", "theme_id": "sunken_belfry", "name_zh": "沉钟青铜回廊",
+		"floor_min": 31, "floor_max": 40,
+		"floor_col": Color(0.24, 0.30, 0.28, 1.0), "wall_col": Color(0.22, 0.27, 0.26, 1.0),
+		"rib_col": Color(0.50, 0.44, 0.28, 1.0), "ceil_col": Color(0.14, 0.18, 0.19, 1.0),
+		"torch_col": Color(0.98, 0.84, 0.48, 1.0), "boss_torch_col": Color(0.96, 0.44, 0.34, 1.0),
+		"torch_energy": 2.2, "primary_hazard": "arcane_rune", "secondary_hazard": "ember_grate",
+		"monsters": [
+			{"entry_id": "c2_mon_golden_belfry_gargoyle_sentry", "name_zh": "金钟石翼守望魔", "family_id": "gargoyle", "archetype": "biped", "attack_style": "wing_dive", "rank": "common", "role": "assassin", "base_hp": 108.0},
+			{"entry_id": "c2_mon_colonial_living_plate_armor", "name_zh": "沉钟誓约活甲骑卫", "family_id": "armor", "archetype": "biped", "attack_style": "halberd_sweep", "rank": "common", "role": "tank", "base_hp": 116.0},
+			{"entry_id": "c2_mon_petrifying_crest_cockatrice", "name_zh": "石化冠羽鸡蛇兽", "family_id": "cockatrice", "archetype": "biped", "attack_style": "petrify_peck", "rank": "common", "role": "mage", "base_hp": 112.0},
+			{"entry_id": "c2_mon_crimson_miasma_carrion_roc", "name_zh": "绯瘴腐翼大鹏", "family_id": "roc", "archetype": "quadruped", "attack_style": "wing_dive", "rank": "elite", "role": "ranger", "base_hp": 136.0},
+		],
+		"sub_boss_a": {"entry_id": "c2_mon_golden_belfry_gargoyle_sentry", "name_zh": "金钟穹顶石翼大将", "family_id": "gargoyle", "archetype": "biped", "attack_style": "wing_dive", "role": "assassin"},
+		"sub_boss_b": {"entry_id": "c2_mon_colonial_living_plate_armor", "name_zh": "沉钟圣堂古誓领主", "family_id": "armor", "archetype": "biped", "attack_style": "halberd_sweep", "role": "tank"},
+		"apex_boss": {"entry_id": "c2_mon_crimson_miasma_carrion_roc", "name_zh": "绯瘴蚀穹巨鹏王", "family_id": "roc", "archetype": "quadruped", "attack_style": "wing_dive", "role": "warrior"},
+	},
+	{
+		"index": 4, "code": "F41-50", "theme_id": "karst_abyss", "name_zh": "岩溶暗渊裂隙",
+		"floor_min": 41, "floor_max": 50,
+		"floor_col": Color(0.16, 0.24, 0.27, 1.0), "wall_col": Color(0.13, 0.20, 0.24, 1.0),
+		"rib_col": Color(0.22, 0.34, 0.38, 1.0), "ceil_col": Color(0.08, 0.14, 0.17, 1.0),
+		"torch_col": Color(0.32, 0.80, 0.95, 1.0), "boss_torch_col": Color(0.28, 0.94, 0.86, 1.0),
+		"torch_energy": 2.1, "primary_hazard": "poison_vent", "secondary_hazard": "frost_rune",
+		"monsters": [
+			{"entry_id": "c6_mhe_mire_king_crab", "name_zh": "暗渊沼王巨蟹", "family_id": "crab", "archetype": "quadruped", "attack_style": "claw_crush", "rank": "common", "role": "tank", "base_hp": 124.0},
+			{"entry_id": "c11_mhb_mon_sawclaw_reef_giantcrab", "name_zh": "锯螯礁渊巨蟹", "family_id": "crab", "archetype": "quadruped", "attack_style": "claw_crush", "rank": "common", "role": "warrior", "base_hp": 118.0},
+			{"entry_id": "c2_mon_aquifer_frostjaw_sea_serpent", "name_zh": "暗海霜颚海蛇", "family_id": "serpent", "archetype": "quadruped", "attack_style": "tail_whip", "rank": "elite", "role": "mage", "base_hp": 144.0},
+			{"entry_id": "c6_mhe_mossback_bear", "name_zh": "苔背岩洞巨熊", "family_id": "bear", "archetype": "quadruped", "attack_style": "club_overhead", "rank": "elite", "role": "tank", "base_hp": 148.0},
+		],
+		"sub_boss_a": {"entry_id": "c2_mon_aquifer_frostjaw_sea_serpent", "name_zh": "暗海霜颚海蛇王", "family_id": "serpent", "archetype": "quadruped", "attack_style": "tail_whip", "role": "mage"},
+		"sub_boss_b": {"entry_id": "c6_mhe_mire_king_crab", "name_zh": "暗渊霸螯帝王蟹", "family_id": "crab", "archetype": "quadruped", "attack_style": "claw_crush", "role": "tank"},
+		"apex_boss": {"entry_id": "c2_mon_boss_karst_abyss_hydra_matriarch", "name_zh": "岩溶深渊九头蛇母", "family_id": "hydra", "archetype": "quadruped", "attack_style": "tail_whip", "role": "mage"},
+	},
+	{
+		"index": 5, "code": "F51-60", "theme_id": "redrock_caldera", "name_zh": "赤砂炙岩矿脉",
+		"floor_min": 51, "floor_max": 60,
+		"floor_col": Color(0.36, 0.21, 0.16, 1.0), "wall_col": Color(0.28, 0.16, 0.13, 1.0),
+		"rib_col": Color(0.48, 0.26, 0.16, 1.0), "ceil_col": Color(0.18, 0.10, 0.09, 1.0),
+		"torch_col": Color(1.0, 0.50, 0.20, 1.0), "boss_torch_col": Color(1.0, 0.34, 0.12, 1.0),
+		"torch_energy": 2.4, "primary_hazard": "magma_fissure", "secondary_hazard": "ember_grate",
+		"monsters": [
+			{"entry_id": "c2_mon_magma_crucible_salamander", "name_zh": "熔炉炙脉炎蜥", "family_id": "salamander", "archetype": "quadruped", "attack_style": "fire_breath", "rank": "common", "role": "mage", "base_hp": 134.0},
+			{"entry_id": "c11_mhb_mon_ashthroat_firejet_salamander", "name_zh": "灰喉喷火蝾螈", "family_id": "salamander", "archetype": "quadruped", "attack_style": "fire_breath", "rank": "common", "role": "ranger", "base_hp": 128.0},
+			{"entry_id": "c11_mhb_mon_redrock_ramhorn_drake", "name_zh": "赤岩撞角火龙", "family_id": "drake", "archetype": "quadruped", "attack_style": "charge_ram", "rank": "elite", "role": "warrior", "base_hp": 158.0},
+			{"entry_id": "c6_mhe_obsidian_boar", "name_zh": "黑曜烈蹄魔猪", "family_id": "boar", "archetype": "quadruped", "attack_style": "charge_ram", "rank": "common", "role": "tank", "base_hp": 140.0},
+		],
+		"sub_boss_a": {"entry_id": "c11_mhb_mon_redrock_ramhorn_drake", "name_zh": "赤岩撞角熔龙王", "family_id": "drake", "archetype": "quadruped", "attack_style": "charge_ram", "role": "warrior"},
+		"sub_boss_b": {"entry_id": "c2_mon_magma_crucible_salamander", "name_zh": "熔渊炙核炎蜥领主", "family_id": "salamander", "archetype": "quadruped", "attack_style": "fire_breath", "role": "mage"},
+		"apex_boss": {"entry_id": "c6_mhe_redscale_wyvern", "name_zh": "赤鳞熔谷飞龙王", "family_id": "wyvern", "archetype": "quadruped", "attack_style": "tail_whip", "role": "warrior"},
+	},
+	{
+		"index": 6, "code": "F61-70", "theme_id": "frostspine_crypt", "name_zh": "霜脊冰蚀古墓",
+		"floor_min": 61, "floor_max": 70,
+		"floor_col": Color(0.24, 0.30, 0.36, 1.0), "wall_col": Color(0.20, 0.26, 0.33, 1.0),
+		"rib_col": Color(0.36, 0.45, 0.54, 1.0), "ceil_col": Color(0.13, 0.18, 0.24, 1.0),
+		"torch_col": Color(0.62, 0.86, 1.0, 1.0), "boss_torch_col": Color(0.46, 0.78, 1.0, 1.0),
+		"torch_energy": 2.3, "primary_hazard": "frost_rune", "secondary_hazard": "arcane_rune",
+		"monsters": [
+			{"entry_id": "c11_mhb_mon_frostfang_tundra_wolf", "name_zh": "霜牙冻原孤狼", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "rank": "common", "role": "assassin", "base_hp": 142.0},
+			{"entry_id": "c11_mhb_mon_rimeplate_boulder_armadillo", "name_zh": "霜甲滚岩犰狳", "family_id": "armadillo", "archetype": "quadruped", "attack_style": "charge_ram", "rank": "common", "role": "tank", "base_hp": 152.0},
+			{"entry_id": "c11_mhb_mon_chillcrest_white_ape", "name_zh": "凛冠雪峰白猿", "family_id": "ape", "archetype": "biped", "attack_style": "club_overhead", "rank": "elite", "role": "warrior", "base_hp": 168.0},
+			{"entry_id": "c4_it_mon_rimehide_crag_wendigo_brute", "name_zh": "霜皮峭壁雪魔", "family_id": "wendigo", "archetype": "biped", "attack_style": "club_overhead", "rank": "elite", "role": "warrior", "base_hp": 176.0},
+		],
+		"sub_boss_a": {"entry_id": "c4_it_mon_rimehide_crag_wendigo_brute", "name_zh": "霜皮峭壁雪魔暴君", "family_id": "wendigo", "archetype": "biped", "attack_style": "club_overhead", "role": "warrior"},
+		"sub_boss_b": {"entry_id": "c11_mhb_mon_chillcrest_white_ape", "name_zh": "凛冠霜墓巨猿王", "family_id": "ape", "archetype": "biped", "attack_style": "club_overhead", "role": "tank"},
+		"apex_boss": {"entry_id": "c2_mon_boss_frostspine_ironclad_behemoth", "name_zh": "霜脊铁甲巨兽王", "family_id": "behemoth", "archetype": "quadruped", "attack_style": "charge_ram", "role": "tank"},
+	},
+	{
+		"index": 7, "code": "F71-80", "theme_id": "obsidian_bastion", "name_zh": "黑曜古战殿堂",
+		"floor_min": 71, "floor_max": 80,
+		"floor_col": Color(0.15, 0.14, 0.18, 1.0), "wall_col": Color(0.11, 0.11, 0.15, 1.0),
+		"rib_col": Color(0.42, 0.30, 0.24, 1.0), "ceil_col": Color(0.08, 0.08, 0.11, 1.0),
+		"torch_col": Color(0.96, 0.38, 0.32, 1.0), "boss_torch_col": Color(1.0, 0.24, 0.24, 1.0),
+		"torch_energy": 2.4, "primary_hazard": "shadow_grate", "secondary_hazard": "ember_grate",
+		"monsters": [
+			{"entry_id": "c11_mhb_mon_obsidian_bonecrush_hound", "name_zh": "黑曜碎骨冥犬", "family_id": "hound", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "rank": "common", "role": "assassin", "base_hp": 156.0},
+			{"entry_id": "c6_mhe_shadow_strigibear", "name_zh": "幽影裂爪枭熊", "family_id": "strigibear", "archetype": "quadruped", "attack_style": "club_overhead", "rank": "elite", "role": "warrior", "base_hp": 178.0},
+			{"entry_id": "c2_mon_colonial_living_plate_armor", "name_zh": "黑曜近卫重铠灵", "family_id": "armor", "archetype": "biped", "attack_style": "halberd_sweep", "rank": "elite", "role": "tank", "base_hp": 182.0},
+			{"entry_id": "c2_mon_petrifying_crest_cockatrice", "name_zh": "黑曜石冠毒翼兽", "family_id": "cockatrice", "archetype": "biped", "attack_style": "petrify_peck", "rank": "elite", "role": "mage", "base_hp": 172.0},
+		],
+		"sub_boss_a": {"entry_id": "c6_mhe_shadow_strigibear", "name_zh": "黑曜殿堂幽影枭熊王", "family_id": "strigibear", "archetype": "quadruped", "attack_style": "club_overhead", "role": "warrior"},
+		"sub_boss_b": {"entry_id": "c11_mhb_mon_obsidian_bonecrush_hound", "name_zh": "黑曜冥犬统领", "family_id": "hound", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "role": "assassin"},
+		"apex_boss": {"entry_id": "c2_mon_petrifying_crest_cockatrice", "name_zh": "石化冠羽古战毒王", "family_id": "cockatrice", "archetype": "biped", "attack_style": "petrify_peck", "role": "mage"},
+	},
+	{
+		"index": 8, "code": "F81-90", "theme_id": "astral_catacomb", "name_zh": "星界碎穹神殿",
+		"floor_min": 81, "floor_max": 90,
+		"floor_col": Color(0.18, 0.18, 0.28, 1.0), "wall_col": Color(0.14, 0.15, 0.24, 1.0),
+		"rib_col": Color(0.42, 0.44, 0.58, 1.0), "ceil_col": Color(0.09, 0.10, 0.18, 1.0),
+		"torch_col": Color(0.68, 0.66, 1.0, 1.0), "boss_torch_col": Color(0.56, 0.86, 1.0, 1.0),
+		"torch_energy": 2.4, "primary_hazard": "arcane_rune", "secondary_hazard": "frost_rune",
+		"monsters": [
+			{"entry_id": "c11_mhb_mon_windblade_horned_drake", "name_zh": "风刃双角星穹龙", "family_id": "drake", "archetype": "quadruped", "attack_style": "tail_whip", "rank": "elite", "role": "ranger", "base_hp": 186.0},
+			{"entry_id": "c2_mon_golden_belfry_gargoyle_sentry", "name_zh": "星界圣翼石像守卫", "family_id": "gargoyle", "archetype": "biped", "attack_style": "wing_dive", "rank": "elite", "role": "assassin", "base_hp": 184.0},
+			{"entry_id": "c3_cw_mon_ruin_clockwork_survey_automaton", "name_zh": "星仪自律护殿构装", "family_id": "automaton", "archetype": "biped", "attack_style": "gear_slam", "rank": "elite", "role": "tank", "base_hp": 192.0},
+			{"entry_id": "c2_mon_aquifer_frostjaw_sea_serpent", "name_zh": "星渊冰潮古蛇", "family_id": "serpent", "archetype": "quadruped", "attack_style": "tail_whip", "rank": "elite", "role": "mage", "base_hp": 196.0},
+		],
+		"sub_boss_a": {"entry_id": "c11_mhb_mon_windblade_horned_drake", "name_zh": "星穹风刃双角龙王", "family_id": "drake", "archetype": "quadruped", "attack_style": "tail_whip", "role": "ranger"},
+		"sub_boss_b": {"entry_id": "c11_mhb_mon_magmashell_rollrock_beast", "name_zh": "碎穹熔壳古岩巨兽", "family_id": "beast", "archetype": "quadruped", "attack_style": "charge_ram", "role": "tank"},
+		"apex_boss": {"entry_id": "c2_mon_boss_karst_abyss_hydra_matriarch", "name_zh": "星渊蚀潮九头古蛇主", "family_id": "hydra", "archetype": "quadruped", "attack_style": "tail_whip", "role": "mage"},
+	},
+	{
+		"index": 9, "code": "F91-100", "theme_id": "cinder_crown_core", "name_zh": "烬冠王座深核",
+		"floor_min": 91, "floor_max": 100,
+		"floor_col": Color(0.24, 0.14, 0.14, 1.0), "wall_col": Color(0.18, 0.10, 0.11, 1.0),
+		"rib_col": Color(0.64, 0.44, 0.22, 1.0), "ceil_col": Color(0.12, 0.06, 0.08, 1.0),
+		"torch_col": Color(1.0, 0.54, 0.24, 1.0), "boss_torch_col": Color(1.0, 0.34, 0.14, 1.0),
+		"torch_energy": 2.6, "primary_hazard": "magma_fissure", "secondary_hazard": "shadow_grate",
+		"monsters": [
+			{"entry_id": "c6_mhe_redscale_wyvern", "name_zh": "烬核赤鳞卫龙", "family_id": "wyvern", "archetype": "quadruped", "attack_style": "tail_whip", "rank": "elite", "role": "warrior", "base_hp": 210.0},
+			{"entry_id": "c2_mon_crimson_miasma_carrion_roc", "name_zh": "烬王绯瘴巨鹏", "family_id": "roc", "archetype": "quadruped", "attack_style": "wing_dive", "rank": "elite", "role": "ranger", "base_hp": 205.0},
+			{"entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "王座熔心蒸汽巨像", "family_id": "golem", "archetype": "biped", "attack_style": "club_overhead", "rank": "elite", "role": "tank", "base_hp": 225.0},
+			{"entry_id": "c4_it_mon_rimehide_crag_wendigo_brute", "name_zh": "冰火裂渊古魔卫", "family_id": "wendigo", "archetype": "biped", "attack_style": "club_overhead", "rank": "elite", "role": "warrior", "base_hp": 218.0},
+		],
+		"sub_boss_a": {"entry_id": "c2_mon_boss_frostspine_ironclad_behemoth", "name_zh": "深核冰铁双卫巨兽", "family_id": "behemoth", "archetype": "quadruped", "attack_style": "charge_ram", "role": "tank"},
+		"sub_boss_b": {"entry_id": "c6_mhe_redscale_wyvern", "name_zh": "烬冠赤鳞苍穹龙将", "family_id": "wyvern", "archetype": "quadruped", "attack_style": "tail_whip", "role": "warrior"},
+		"apex_boss": {"entry_id": "c2_mon_boss_cinder_crown_chimera_lord", "name_zh": "烬冠奇美拉终极魔君", "family_id": "chimera", "archetype": "quadruped", "attack_style": "fire_breath", "role": "warrior"},
+	},
+]
 
 var _world_seed: int = DEFAULT_WORLD_SEED
 var _director_node: Node = null
@@ -353,10 +537,13 @@ func enter_deepwell_floor(floor_index: int, hydrator: Object) -> Dictionary:
 				_current_boss_pos = mn.global_position
 			break
 
+	var stratum_prof: Dictionary = get_stratum_profile(floor_index)
 	return {
 		"ok": true,
 		"floor_index": floor_index,
-		"stratum": str(layout.get("stratum", "F01-10")),
+		"stratum": str(layout.get("stratum", stratum_prof["code"])),
+		"stratum_name_zh": str(stratum_prof["name_zh"]),
+		"stratum_theme": str(stratum_prof["theme_id"]),
 		"encounter_id": _current_encounter_id,
 		"backend": _backend_name,
 		"spawn_pos": _current_spawn_pos,
@@ -482,7 +669,10 @@ func manage_companion_party(cmd: Dictionary = {}) -> Dictionary:
 		var raw: String = str(_director_node.call("manage_companion_party", JSON.stringify(cmd)))
 		var parsed: Variant = JSON.parse_string(raw)
 		if parsed is Dictionary:
-			return parsed as Dictionary
+			var res_d: Dictionary = parsed as Dictionary
+			if not res_d.has("party_members"):
+				res_d["party_members"] = _build_companion_member_records(res_d.get("members", _fb_companions))
+			return res_d
 
 	# Deterministic GDScript fallback
 	var c: String = str(cmd.get("cmd", cmd.get("action", "status"))).to_lower()
@@ -509,8 +699,82 @@ func manage_companion_party(cmd: Dictionary = {}) -> Dictionary:
 		"tactic_order": _fb_tactic_order,
 		"party_size": 1 + _fb_companions.size(),
 		"members": _fb_companions.duplicate(),
+		"party_members": _build_companion_member_records(_fb_companions),
 		"identity_audit": {"duplicate_clone_count": 0},
 	}
+
+
+static func get_stratum_profile(floor_index: int) -> Dictionary:
+	var clamped: int = clampi(floor_index, 1, DEEPWELL_TOTAL_FLOORS)
+	var idx: int = clampi((clamped - 1) / 10, 0, DEEPWELL_STRATA.size() - 1)
+	return (DEEPWELL_STRATA[idx] as Dictionary).duplicate(true)
+
+
+static func get_all_strata() -> Array[Dictionary]:
+	return DEEPWELL_STRATA.duplicate(true)
+
+
+static func get_boss_spec_for_floor(floor_index: int) -> Dictionary:
+	var clamped: int = clampi(floor_index, 1, DEEPWELL_TOTAL_FLOORS)
+	var stratum: Dictionary = get_stratum_profile(clamped)
+	if clamped % 10 == 0:
+		return (stratum["apex_boss"] as Dictionary).duplicate(true)
+	if clamped % 6 == 0:
+		return (stratum["sub_boss_b"] as Dictionary).duplicate(true)
+	return (stratum["sub_boss_a"] as Dictionary).duplicate(true)
+
+
+static func get_floor_milestone_summary() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s: Dictionary in DEEPWELL_STRATA:
+		var cap_floor: int = int(s["floor_max"])
+		var apex: Dictionary = s["apex_boss"] as Dictionary
+		out.append({
+			"stratum": str(s["code"]),
+			"theme_id": str(s["theme_id"]),
+			"name_zh": str(s["name_zh"]),
+			"capstone_floor": cap_floor,
+			"boss_entry_id": str(apex["entry_id"]),
+			"boss_name_zh": str(apex["name_zh"]),
+			"primary_hazard": str(s["primary_hazard"]),
+		})
+	return out
+
+
+func _build_companion_member_records(raw_members: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not (raw_members is Array):
+		return out
+	for m_v: Variant in (raw_members as Array):
+		if m_v is Dictionary:
+			var md: Dictionary = (m_v as Dictionary).duplicate(true)
+			var mid: String = str(md.get("resident_id", md.get("id", "")))
+			if COMPANION_PROFILE_CATALOG.has(mid):
+				var base: Dictionary = (COMPANION_PROFILE_CATALOG[mid] as Dictionary).duplicate(true)
+				for k: Variant in md.keys():
+					base[str(k)] = md[k]
+				out.append(base)
+			else:
+				out.append(md)
+		elif m_v is String:
+			var sid: String = str(m_v)
+			if COMPANION_PROFILE_CATALOG.has(sid):
+				var rec: Dictionary = (COMPANION_PROFILE_CATALOG[sid] as Dictionary).duplicate(true)
+				rec["status"] = "healthy"
+				out.append(rec)
+			else:
+				out.append({
+					"resident_id": sid,
+					"name_zh": sid,
+					"role": "warrior",
+					"status": "healthy",
+					"lv": 5,
+					"hp": 54.0,
+					"max_hp": 58.0,
+					"mp": 0.80,
+					"portrait": "hero_human_mercenary",
+				})
+	return out
 
 
 func snapshot_director_json() -> String:
@@ -899,82 +1163,109 @@ func _resolve_frontier_portal_anchor(world_layout: Dictionary) -> Vector3:
 
 
 func _generate_floor_layout(floor_index: int) -> Dictionary:
+	var clamped_floor: int = clampi(floor_index, 1, DEEPWELL_TOTAL_FLOORS)
+	var stratum: Dictionary = get_stratum_profile(clamped_floor)
 	if _director_node != null and is_instance_valid(_director_node) and _director_node.has_method("generate_deepwell_floor"):
-		var raw: String = str(_director_node.call("generate_deepwell_floor", floor_index))
+		var raw: String = str(_director_node.call("generate_deepwell_floor", clamped_floor))
 		var parsed: Variant = JSON.parse_string(raw)
 		if parsed is Dictionary:
-			return parsed as Dictionary
+			return _enrich_layout_for_stratum(parsed as Dictionary, clamped_floor, stratum)
 
-	# Complete deterministic GDScript fallback matching Rust schema
-	var is_boss: bool = (floor_index % 3 == 0) or (floor_index % 10 == 0)
+	# Complete deterministic GDScript fallback matching Rust schema across all 100 floors
+	var is_boss: bool = (clamped_floor % 3 == 0) or (clamped_floor % 10 == 0)
 	var final_z: float = -52.0 if is_boss else -49.0
 	var final_sz: Array = [22.0, 9.2, 22.0] if is_boss else [16.0, 7.2, 16.0]
-	var boss_id: String = "dw_f%02d_boss_ogre" % floor_index if is_boss else ""
-	var monsters: Array = [
-		{
-			"id": "dw_f%02d_mob_01" % floor_index,
-			"entry_id": "cfam_goblin_camp_scavenger",
-			"name_zh": "深井哥布林拾荒兵",
-			"family_id": "goblin",
-			"archetype": "biped",
-			"attack_style": "nimble_stab",
-			"room_index": 1,
-			"pos": [-2.8, 0.0, -21.5],
-			"rank": "minion",
-			"role": "none",
-			"max_hp": 55 + floor_index * 10,
-			"is_boss": false,
-		},
-		{
-			"id": "dw_f%02d_mob_02" % floor_index,
-			"entry_id": "cfam_wolf_grey_pack",
-			"name_zh": "幽穴灰狼猎手",
-			"family_id": "wolf",
-			"archetype": "quadruped",
-			"attack_style": "canid_lunge_bite",
-			"room_index": 1,
-			"pos": [3.2, 0.0, -26.5],
-			"rank": "common",
-			"role": "assassin",
-			"max_hp": 75 + floor_index * 12,
-			"is_boss": false,
-		},
+	var hp_scale: float = 1.0 + float(clamped_floor - 1) * 0.18
+	var pool: Array = stratum["monsters"] as Array
+	var spawn_pts: Array = [
+		[1, [-2.8, 0.0, -21.5]],
+		[1, [3.2, 0.0, -26.5]],
+		[2, [-18.5, 0.0, -22.5]],
+		[3, [19.0, 0.0, -26.5]],
 	]
+	var monsters: Array = []
+	for i: int in range(spawn_pts.size()):
+		var pt_pair: Array = spawn_pts[i] as Array
+		var tmpl: Dictionary = pool[(i + clamped_floor) % pool.size()] as Dictionary
+		monsters.append({
+			"id": "dw_f%02d_mob_%02d" % [clamped_floor, i + 1],
+			"entry_id": str(tmpl["entry_id"]),
+			"name_zh": str(tmpl["name_zh"]),
+			"family_id": str(tmpl["family_id"]),
+			"archetype": str(tmpl["archetype"]),
+			"attack_style": str(tmpl["attack_style"]),
+			"room_index": int(pt_pair[0]),
+			"pos": pt_pair[1],
+			"rank": str(tmpl["rank"]),
+			"role": str(tmpl["role"]),
+			"max_hp": int(round(float(tmpl["base_hp"]) * hp_scale)),
+			"is_boss": false,
+			"nocturnal": true,
+		})
+
+	var boss_id: String = ""
 	if is_boss:
+		var bspec: Dictionary = get_boss_spec_for_floor(clamped_floor)
+		boss_id = "dw_f%02d_boss_%s" % [clamped_floor, str(bspec["family_id"])]
 		monsters.append({
 			"id": boss_id,
-			"entry_id": "c4_ca_mon_steam_slag_furnace_golem",
-			"name_zh": "深井熔渣蒸汽魔像王",
-			"family_id": "ogre",
-			"archetype": "biped",
-			"attack_style": "club_overhead",
+			"entry_id": str(bspec["entry_id"]),
+			"name_zh": str(bspec["name_zh"]),
+			"family_id": str(bspec["family_id"]),
+			"archetype": str(bspec["archetype"]),
+			"attack_style": str(bspec["attack_style"]),
 			"room_index": 4,
 			"pos": [0.0, 0.0, final_z + 1.5],
 			"rank": "boss",
-			"role": "tank",
-			"max_hp": 280 + floor_index * 45,
+			"role": str(bspec["role"]),
+			"max_hp": int(round(280.0 * hp_scale)),
 			"is_boss": true,
+			"nocturnal": true,
+			"apex_encounter_id": "apex_dw_fb_f%03d" % clamped_floor,
 		})
+
+	var hazards: Array = [
+		{
+			"id": "haz_f%02d_01" % clamped_floor,
+			"room_index": 1,
+			"element": str(stratum["primary_hazard"]),
+			"pos": [-3.2, 0.0, -24.0],
+			"size": [2.6, 0.18, 2.6],
+			"radius_m": 1.6,
+			"damage_per_sec": 6.5 + float(int(stratum["index"])) * 1.4,
+		},
+		{
+			"id": "haz_f%02d_02" % clamped_floor,
+			"room_index": 4 if is_boss else 3,
+			"element": str(stratum["secondary_hazard"]),
+			"pos": [5.5, 0.0, -52.0] if is_boss else [20.0, 0.0, -24.0],
+			"size": [2.8, 0.18, 2.8],
+			"radius_m": 1.8,
+			"damage_per_sec": 8.0 + float(int(stratum["index"])) * 1.6,
+		},
+	]
 
 	return {
 		"ok": true,
-		"floor_index": floor_index,
-		"stratum": "F01-10",
-		"encounter_id": "enc_dw_fb_f%03d" % floor_index,
+		"floor_index": clamped_floor,
+		"stratum": str(stratum["code"]),
+		"stratum_name_zh": str(stratum["name_zh"]),
+		"stratum_theme": str(stratum["theme_id"]),
+		"encounter_id": "enc_dw_fb_f%03d" % clamped_floor,
 		"is_boss_floor": is_boss,
 		"boss_id": boss_id,
 		"spawn_pos": [0.0, 0.0, 2.5],
 		"return_portal": {
-			"id": "dw_f%02d_return_portal" % floor_index,
+			"id": "dw_f%02d_return_portal" % clamped_floor,
 			"label_zh": "深井返回传送门",
 			"hint_zh": "[E] 返回地表 (边境遗迹)",
 			"pos": [0.0, 0.0, 5.2],
 		},
 		"next_floor_stairs": {
-			"id": "dw_f%02d_next_stairs" % floor_index,
-			"target_floor": mini(floor_index + 1, 100),
-			"available": floor_index < 100,
-			"label_zh": "下行石阶 (前往第 %d 层)" % mini(floor_index + 1, 100),
+			"id": "dw_f%02d_next_stairs" % clamped_floor,
+			"target_floor": mini(clamped_floor + 1, DEEPWELL_TOTAL_FLOORS),
+			"available": clamped_floor < DEEPWELL_TOTAL_FLOORS,
+			"label_zh": "下行石阶 (前往第 %d 层)" % mini(clamped_floor + 1, DEEPWELL_TOTAL_FLOORS),
 			"pos": [0.0, 0.0, final_z - (float(final_sz[2]) * 0.5) + 2.2],
 		},
 		"rooms": [
@@ -990,14 +1281,61 @@ func _generate_floor_layout(floor_index: int) -> Dictionary:
 			{"id": "c1_3", "from_room": 1, "to_room": 3, "start": [8.0, 0.0, -24.0], "end": [14.0, 0.0, -24.0], "width_m": 4.6, "height_m": 4.5, "elevation_y": 0.0},
 			{"id": "c1_4", "from_room": 1, "to_room": 4, "start": [0.0, 0.0, -32.0], "end": [0.0, 0.0, final_z + float(final_sz[2]) * 0.5], "width_m": 5.6, "height_m": 5.2, "elevation_y": 0.0},
 		],
-		"hazard_tiles": [
-			{"id": "haz_f%02d_01" % floor_index, "room_index": 1, "element": "ember_grate", "pos": [-3.2, 0.0, -24.0], "size": [2.6, 0.18, 2.6], "radius_m": 1.6, "damage_per_sec": 7.5},
-		],
+		"hazard_tiles": hazards,
 		"monster_spawns": monsters,
 		"treasure_chests": [
-			{"chest_id": "chest_f%02d_reliquary" % floor_index, "label_zh": "藏宝壁龛铁箱", "room_index": 2, "pos": [-22.5, 0.0, -24.0], "tier": 1, "reward_id": "dw_t1_warden_lantern", "opened": false},
+			{"chest_id": "chest_f%02d_reliquary" % clamped_floor, "label_zh": "藏宝壁龛铁箱", "room_index": 2, "pos": [-22.5, 0.0, -24.0], "tier": clampi(1 + clamped_floor / 25, 1, 4), "reward_id": "dw_t1_warden_lantern", "opened": false},
+			{"chest_id": "chest_f%02d_vault" % clamped_floor, "label_zh": "霸主圣坛秘宝箱" if is_boss else "石室遗物箱", "room_index": 4 if is_boss else 3, "pos": [0.0, 0.0, final_z - 5.5] if is_boss else [22.5, 0.0, -24.0], "tier": clampi(2 + clamped_floor / 30, 1, 4), "reward_id": "dw_t2_cinder_greatsword", "opened": false},
 		],
 	}
+
+
+func _enrich_layout_for_stratum(layout: Dictionary, floor_index: int, stratum: Dictionary) -> Dictionary:
+	var out: Dictionary = layout.duplicate(true)
+	out["stratum"] = str(stratum["code"])
+	out["stratum_name_zh"] = str(stratum["name_zh"])
+	out["stratum_theme"] = str(stratum["theme_id"])
+	if floor_index <= 3:
+		return out
+	# Upgrade deeper strata (F04..F100) with stratum-specific verified catalog creatures & bosses
+	# while preserving every Rust actor ID, position, rank, HP, and apex_encounter_id.
+	var pool: Array = stratum["monsters"] as Array
+	var bspec: Dictionary = get_boss_spec_for_floor(floor_index)
+	var spawns_v: Variant = out.get("monster_spawns", [])
+	if spawns_v is Array:
+		var spawns: Array = spawns_v as Array
+		var mob_i: int = 0
+		for idx: int in range(spawns.size()):
+			if not (spawns[idx] is Dictionary):
+				continue
+			var m: Dictionary = (spawns[idx] as Dictionary).duplicate(true)
+			if bool(m.get("is_boss", false)):
+				m["entry_id"] = str(bspec["entry_id"])
+				m["name_zh"] = str(bspec["name_zh"])
+				m["family_id"] = str(bspec["family_id"])
+				m["archetype"] = str(bspec["archetype"])
+				m["attack_style"] = str(bspec["attack_style"])
+				m["role"] = str(bspec["role"])
+			else:
+				var tmpl: Dictionary = pool[(mob_i + floor_index) % pool.size()] as Dictionary
+				mob_i += 1
+				m["entry_id"] = str(tmpl["entry_id"])
+				m["name_zh"] = str(tmpl["name_zh"])
+				m["family_id"] = str(tmpl["family_id"])
+				m["archetype"] = str(tmpl["archetype"])
+				m["attack_style"] = str(tmpl["attack_style"])
+			spawns[idx] = m
+		out["monster_spawns"] = spawns
+	var haz_v: Variant = out.get("hazard_tiles", [])
+	if haz_v is Array:
+		var haz_arr: Array = haz_v as Array
+		for h_i: int in range(haz_arr.size()):
+			if haz_arr[h_i] is Dictionary:
+				var hd: Dictionary = (haz_arr[h_i] as Dictionary).duplicate(true)
+				hd["element"] = str(stratum["primary_hazard"]) if (h_i % 2 == 0) else str(stratum["secondary_hazard"])
+				haz_arr[h_i] = hd
+		out["hazard_tiles"] = haz_arr
+	return out
 
 
 func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Array) -> void:
@@ -1008,12 +1346,13 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	# Stratum color palette
-	var tint_shift: float = float((floor_index - 1) % 5) * 0.025
-	var floor_col: Color = Color(0.28 + tint_shift * 0.4, 0.27, 0.30 - tint_shift * 0.3, 1.0)
-	var wall_col: Color = Color(0.22 + tint_shift * 0.3, 0.22, 0.25, 1.0)
-	var rib_col: Color = Color(0.36, 0.34, 0.32, 1.0)
-	var ceil_col: Color = Color(0.15, 0.15, 0.18, 1.0)
+	# 10-stratum geological & architectural palette
+	var stratum: Dictionary = get_stratum_profile(floor_index)
+	var sub_shift: float = float((floor_index - 1) % 10) * 0.008
+	var floor_col: Color = (stratum["floor_col"] as Color).lightened(sub_shift)
+	var wall_col: Color = (stratum["wall_col"] as Color).lightened(sub_shift * 0.7)
+	var rib_col: Color = (stratum["rib_col"] as Color)
+	var ceil_col: Color = (stratum["ceil_col"] as Color)
 	var floor_thick: float = 1.2
 	var wall_thick: float = 0.85
 
@@ -1073,13 +1412,13 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 				_append_box_to_surface(st, Vector3(px, floor_y + 0.35, pz), Vector3(1.45, 0.70, 1.45), wall_col)
 				_append_box_to_surface(st, Vector3(px, floor_y + sz.y - 0.38, pz), Vector3(1.45, 0.76, 1.45), wall_col)
 
-		# Place 2 warm wall sconces per chamber
+		# Place 2 stratum-lit wall sconces per chamber
 		var torch_positions: Array[Vector3] = [
 			Vector3(center.x - hw + 1.1, floor_y + 2.8, center.z),
 			Vector3(center.x + hw - 1.1, floor_y + 2.8, center.z),
 		]
 		for t_idx: int in range(torch_positions.size()):
-			_spawn_wall_torch(st, torch_positions[t_idx], "Torch_R%d_%d" % [r_idx, t_idx], str(r.get("kind", "")) == "boss_sanctum")
+			_spawn_wall_torch(st, torch_positions[t_idx], "Torch_R%d_%d" % [r_idx, t_idx], str(r.get("kind", "")) == "boss_sanctum", stratum)
 
 		# Perimeter walls (North -Z, South +Z, West -X, East +X) skipping doorway gaps
 		var openings: Array = room_openings.get(r_idx, []) as Array
@@ -1246,15 +1585,20 @@ func _build_room_wall_x(
 	_append_box_to_surface(st, lintel_c, Vector3(thick, lintel_h, gap_w + 0.6), col.lightened(0.08))
 
 
-func _spawn_wall_torch(st: SurfaceTool, local_pos: Vector3, light_name: String, is_boss_room: bool) -> void:
+func _spawn_wall_torch(st: SurfaceTool, local_pos: Vector3, light_name: String, is_boss_room: bool, stratum: Dictionary = {}) -> void:
+	var light_col: Color = Color(1.0, 0.56, 0.28, 1.0) if is_boss_room else Color(1.0, 0.76, 0.44, 1.0)
+	var base_energy: float = 2.0
+	if not stratum.is_empty():
+		light_col = (stratum["boss_torch_col"] as Color) if is_boss_room else (stratum["torch_col"] as Color)
+		base_energy = float(stratum.get("torch_energy", 2.0))
 	_append_box_to_surface(st, local_pos + Vector3(0.0, -0.25, 0.0), Vector3(0.24, 0.52, 0.24), Color(0.24, 0.22, 0.20, 1.0))
-	_append_box_to_surface(st, local_pos + Vector3(0.0, 0.14, 0.0), Vector3(0.32, 0.28, 0.32), Color(0.95, 0.62, 0.22, 1.0))
+	_append_box_to_surface(st, local_pos + Vector3(0.0, 0.14, 0.0), Vector3(0.32, 0.28, 0.32), light_col)
 
 	var light: OmniLight3D = OmniLight3D.new()
 	light.name = light_name
 	light.position = local_pos + Vector3(0.0, 0.25, 0.0)
-	light.light_color = Color(1.0, 0.56, 0.28, 1.0) if is_boss_room else Color(1.0, 0.76, 0.44, 1.0)
-	light.light_energy = 2.6 if is_boss_room else 2.0
+	light.light_color = light_col
+	light.light_energy = base_energy + 0.5 if is_boss_room else base_energy
 	light.omni_range = 16.0 if is_boss_room else 12.5
 	_floor_lights_root.add_child(light)
 	_torch_lights.append(light)
@@ -1283,9 +1627,24 @@ func _build_hazard_tiles(hazards: Array) -> void:
 			"poison_vent":
 				mat.albedo_color = Color(0.18, 0.54, 0.28, 1.0)
 				mat.emission = Color(0.24, 0.85, 0.36, 1.0)
+			"spore_vent":
+				mat.albedo_color = Color(0.16, 0.56, 0.52, 1.0)
+				mat.emission = Color(0.28, 0.94, 0.82, 1.0)
 			"frost_rune":
 				mat.albedo_color = Color(0.28, 0.62, 0.88, 1.0)
 				mat.emission = Color(0.38, 0.78, 1.0, 1.0)
+			"steam_vent":
+				mat.albedo_color = Color(0.58, 0.56, 0.52, 1.0)
+				mat.emission = Color(0.86, 0.78, 0.64, 1.0)
+			"arcane_rune":
+				mat.albedo_color = Color(0.38, 0.34, 0.76, 1.0)
+				mat.emission = Color(0.58, 0.54, 1.0, 1.0)
+			"shadow_grate":
+				mat.albedo_color = Color(0.26, 0.14, 0.34, 1.0)
+				mat.emission = Color(0.68, 0.22, 0.56, 1.0)
+			"magma_fissure":
+				mat.albedo_color = Color(0.76, 0.20, 0.08, 1.0)
+				mat.emission = Color(1.0, 0.32, 0.08, 1.0)
 			_:
 				mat.albedo_color = Color(0.68, 0.22, 0.12, 1.0)
 				mat.emission = Color(1.0, 0.38, 0.12, 1.0)

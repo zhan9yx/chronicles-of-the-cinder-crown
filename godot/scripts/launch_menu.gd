@@ -7,6 +7,7 @@ signal continue_save_requested(options: Dictionary)
 signal quality_tier_changed(tier: String)
 signal character_race_changed(race_id: String, race_info: Dictionary)
 signal world_seed_changed(world_seed: int)
+signal starting_origin_changed(origin_id: String, origin_info: Dictionary)
 signal quit_requested()
 
 const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
@@ -14,6 +15,7 @@ const FreeportTheme = preload("res://themes/freeport_sundown_theme.gd")
 const TitleArt = preload("res://scripts/seed_title_art.gd")
 const CHARACTER_STUDIO_SCENE = preload("res://scenes/character_customizer.tscn")
 const StudioFlow = preload("res://scripts/seed_studio_flow.gd")
+const StudioSites = preload("res://scripts/seed_studio_sites.gd")
 
 const DEFAULT_WORLD_SEED: int = 20261221
 const QUALITY_TIERS: Array[String] = ["Low", "Medium", "High", "Ultra"]
@@ -30,6 +32,7 @@ const SCRIM: Color = Color("#071620")
 enum Page { TITLE, WORLD, ARCHIVE, SETTINGS }
 
 const PLAYABLE_RACES: Array[Dictionary] = [
+	# Original 6 legacy playable races preserved first for save & index compatibility
 	{
 		"id": "race_morningstar_human",
 		"name_en": "Morningstar Human",
@@ -37,6 +40,9 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"label": "晨星人类",
 		"entry_id": "c2_rc_race_morningstar_human",
 		"archetype": "standard",
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "capital_morningstar_dawncrest",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
 	},
 	{
 		"id": "race_shield_dwarf",
@@ -45,6 +51,9 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"label": "铜砧盾矮人",
 		"entry_id": "c2_rc_race_copperanvil_shield_dwarf",
 		"archetype": "stout",
+		"default_polity_id": "commonwealth_copperanvil",
+		"homeland_site_id": "capital_copperanvil_ironvein",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
 	},
 	{
 		"id": "race_clockwork_gnome",
@@ -53,6 +62,9 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"label": "发条岩侏儒",
 		"entry_id": "c2_rc_race_clockwork_rock_gnome",
 		"archetype": "petite",
+		"default_polity_id": "neutral_clockwork_relic_expedition",
+		"homeland_site_id": "town_silver_claim",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
 	},
 	{
 		"id": "race_rivervale_halfling",
@@ -61,6 +73,9 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"label": "河谷轻足半身人",
 		"entry_id": "c2_rc_race_rivervale_lightfoot_halfling",
 		"archetype": "petite",
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "town_caravan_crossing",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
 	},
 	{
 		"id": "race_ironthorn_half_orc",
@@ -69,6 +84,9 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"label": "铁棘半兽人",
 		"entry_id": "c2_rc_race_ironthorn_half_orc",
 		"archetype": "stout",
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "capital_ironthorn_frostgate",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
 	},
 	{
 		"id": "race_dawn_aasimar",
@@ -77,8 +95,150 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"label": "晨曦阿斯莫",
 		"entry_id": "c2_rc_race_dawn_aasimar",
 		"archetype": "standard",
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "capital_morningstar_dawncrest",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
+	},
+	# Additional 11 canonical races from data/characters/race_appearance_profiles.json
+	{
+		"id": "race_steppe_nomad_human",
+		"name_en": "Golden Tent Steppe Nomad Human",
+		"name_zh": "草原游牧人类",
+		"label": "草原游牧人类",
+		"entry_id": "c2_rc_race_steppe_nomad_human",
+		"archetype": "standard",
+		"default_polity_id": "neutral_steppe_nomad_khanate",
+		"homeland_site_id": "town_steppe",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+	},
+	{
+		"id": "race_wood_elf",
+		"name_en": "Emerald Bough Wood Elf",
+		"name_zh": "林地精灵",
+		"label": "林地精灵",
+		"entry_id": "c2_rc_race_wood_elf",
+		"archetype": "petite",
+		"default_polity_id": "concord_emerald_bough",
+		"homeland_site_id": "capital_emeraldbough_whitebirch",
+		"homeland_capital_id": "capital_emeraldbough_whitebirch",
+	},
+	{
+		"id": "race_astral_high_elf",
+		"name_en": "Astral Observatory High Elf",
+		"name_zh": "星穹高精灵",
+		"label": "星穹高精灵",
+		"entry_id": "c2_rc_race_astral_high_elf",
+		"archetype": "standard",
+		"default_polity_id": "neutral_astral_monastic_order",
+		"homeland_site_id": "town_observatory",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+	},
+	{
+		"id": "race_underdark_drow",
+		"name_en": "Underdark Obsidian Drow",
+		"name_zh": "幽暗卓尔",
+		"label": "幽暗卓尔",
+		"entry_id": "c2_rc_race_underdark_drow",
+		"archetype": "petite",
+		"default_polity_id": "neutral_mistfen_apothecary_coven",
+		"homeland_site_id": "town_mistfen",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+	},
+	{
+		"id": "race_deepforge_gold_dwarf",
+		"name_en": "Deepforge Geothermal Gold Dwarf",
+		"name_zh": "深炉金矮人",
+		"label": "深炉金矮人",
+		"entry_id": "c2_rc_race_deepforge_gold_dwarf",
+		"archetype": "stout",
+		"default_polity_id": "commonwealth_copperanvil",
+		"homeland_site_id": "capital_copperanvil_ironvein",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+	},
+	{
+		"id": "race_diplomat_half_elf",
+		"name_en": "Free Concord Diplomat Half-Elf",
+		"name_zh": "使节半精灵",
+		"label": "使节半精灵",
+		"entry_id": "c2_rc_race_diplomat_half_elf",
+		"archetype": "standard",
+		"default_polity_id": "kingdom_greyharbor_south",
+		"homeland_site_id": "pilot_port_hydro_megacity",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+	},
+	{
+		"id": "race_cinder_tiefling",
+		"name_en": "Cinder Crown Flameblood Tiefling",
+		"name_zh": "余烬提夫林",
+		"label": "余烬提夫林",
+		"entry_id": "c2_rc_race_cinder_tiefling",
+		"archetype": "standard",
+		"default_polity_id": "kingdom_greyharbor_south",
+		"homeland_site_id": "pilot_port_hydro_megacity",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+	},
+	{
+		"id": "race_ancient_dragonborn",
+		"name_en": "Ancient Bronze and Frost-Silver Dragonborn",
+		"name_zh": "古裔龙人",
+		"label": "古裔龙人",
+		"entry_id": "c2_rc_race_ancient_dragonborn",
+		"archetype": "stout",
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "capital_ironthorn_frostgate",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+	},
+	{
+		"id": "race_frostspine_goliath",
+		"name_en": "Frostspine Peak Goliath",
+		"name_zh": "霜脊歌利亚",
+		"label": "霜脊歌利亚",
+		"entry_id": "c2_rc_race_frostspine_goliath",
+		"archetype": "stout",
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "town_white_horn",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+	},
+	{
+		"id": "race_astral_bladekin",
+		"name_en": "Astral Silver-Blade Kin",
+		"name_zh": "星刃眷族",
+		"label": "星刃眷族",
+		"entry_id": "c2_rc_race_astral_bladekin",
+		"archetype": "standard",
+		"default_polity_id": "neutral_astral_monastic_order",
+		"homeland_site_id": "town_observatory",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+	},
+	{
+		"id": "race_sporelight_myconid_kin",
+		"name_en": "Sporelight Under-River Myconid Kin",
+		"name_zh": "孢光菌裔",
+		"label": "孢光菌裔",
+		"entry_id": "c2_rc_race_sporelight_myconid_kin",
+		"archetype": "standard",
+		"default_polity_id": "neutral_mistfen_apothecary_coven",
+		"homeland_site_id": "town_mistfen",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
 	},
 ]
+
+const LEGACY_RACE_ALIASES: Dictionary = {
+	"char_cinder": "race_morningstar_human",
+	"char_artisan": "race_shield_dwarf",
+	"char_ranger": "race_rivervale_halfling",
+	"human": "race_morningstar_human",
+	"dwarf": "race_shield_dwarf",
+	"gnome": "race_clockwork_gnome",
+	"halfling": "race_rivervale_halfling",
+	"half_orc": "race_ironthorn_half_orc",
+	"aasimar": "race_dawn_aasimar",
+	"elf": "race_wood_elf",
+	"drow": "race_underdark_drow",
+	"tiefling": "race_cinder_tiefling",
+	"dragonborn": "race_ancient_dragonborn",
+	"goliath": "race_frostspine_goliath",
+}
 
 const CHARACTER_PRESETS: Array[Dictionary] = PLAYABLE_RACES
 
@@ -145,6 +305,11 @@ var _page: Page = Page.TITLE
 var _ui_scale_hint: float = 1.0
 var _selected_quality_tier: String = "High"
 var _character_index: int = 0
+var _origin_index: int = 0
+var _starting_origins: Array[Dictionary] = []
+var _origin_row: HBoxContainer
+var _origin_label: Label
+var _origin_option: OptionButton
 var _world_seed: int = DEFAULT_WORLD_SEED
 var _input_seq: int = 0
 var _diagnostics: Dictionary = {}
@@ -418,11 +583,36 @@ func _attach_focus_mark(button: Button, is_resume: bool, rest: StyleBox, active:
 func _populate_launch_options() -> void:
 	for preset: Dictionary in PLAYABLE_RACES:
 		race_option.add_item(str(preset["name_zh"]))
+	_starting_origins = StudioSites.get_starting_origins()
+	_mount_origin_selector()
 	for tier: String in QUALITY_TIERS:
 		quality_option.add_item(str(QUALITY_TIER_ZH[tier]))
 	_sync_quality_controls(_selected_quality_tier)
 	_sync_character_controls()
+	_sync_origin_controls()
 	world_seed_input.text = str(_world_seed)
+
+
+func _mount_origin_selector() -> void:
+	if _origin_row != null and is_instance_valid(_origin_row):
+		return
+	_origin_row = HBoxContainer.new()
+	_origin_row.name = "OriginSelectRow"
+	_origin_row.visible = false
+	_origin_row.add_theme_constant_override("separation", 10)
+	_origin_label = Label.new()
+	_origin_label.name = "OriginLabel"
+	_origin_label.text = "启程据点"
+	_origin_label.add_theme_color_override("font_color", Tokens.PAPER)
+	_origin_row.add_child(_origin_label)
+	_origin_option = OptionButton.new()
+	_origin_option.name = "OriginOption"
+	_origin_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for orig: Dictionary in _starting_origins:
+		_origin_option.add_item(str(orig.get("name_zh", orig.get("id", ""))))
+	_origin_row.add_child(_origin_option)
+	main_actions.add_child(_origin_row)
+	main_actions.move_child(_origin_row, race_row.get_index() + 1)
 
 
 func _wire_controls() -> void:
@@ -437,6 +627,8 @@ func _wire_controls() -> void:
 		button.pressed.connect(_close_page)
 	exit_btn.pressed.connect(trigger_quit)
 	race_option.item_selected.connect(select_race_by_index)
+	if _origin_option != null:
+		_origin_option.item_selected.connect(select_starting_origin_by_index)
 	character_btn.pressed.connect(cycle_character_race)
 	quality_option.item_selected.connect(_on_quality_option_selected)
 	quality_cycle_btn.pressed.connect(cycle_quality_tier)
@@ -462,8 +654,9 @@ func _update_page() -> void:
 	var is_world: bool = _page == Page.WORLD
 	for button: Button in _title_actions:
 		button.visible = is_title
-	for control: Control in [_world_header, race_row, world_seed_row, _world_actions]:
-		control.visible = is_world
+	for control: Control in [_world_header, race_row, _origin_row, world_seed_row, _world_actions]:
+		if control != null:
+			control.visible = is_world
 	main_actions.visible = is_title or is_world
 	_archive_panel.visible = _page == Page.ARCHIVE
 	settings_panel.visible = _page == Page.SETTINGS
@@ -759,10 +952,12 @@ func select_race_by_id(race_id: String) -> Dictionary:
 
 func _find_race_index(race_id: String) -> int:
 	var target := race_id.strip_edges().to_lower()
+	if LEGACY_RACE_ALIASES.has(target):
+		target = str(LEGACY_RACE_ALIASES[target]).to_lower()
 	for index: int in range(PLAYABLE_RACES.size()):
 		var race: Dictionary = PLAYABLE_RACES[index]
-		for key: String in ["id", "entry_id", "name_en"]:
-			if str(race[key]).to_lower() == target:
+		for key: String in ["id", "entry_id", "name_en", "name_zh"]:
+			if str(race.get(key, "")).to_lower() == target:
 				return index
 	return -1
 
@@ -776,6 +971,49 @@ func _sync_character_controls() -> void:
 
 func cycle_character_race() -> Dictionary:
 	return select_race_by_index(_character_index + 1)
+
+
+func get_starting_origins() -> Array[Dictionary]:
+	if _starting_origins.is_empty():
+		_starting_origins = StudioSites.get_starting_origins()
+	return _starting_origins.duplicate(true)
+
+
+func get_selected_starting_origin() -> Dictionary:
+	var origins: Array[Dictionary] = get_starting_origins()
+	if origins.is_empty():
+		return {"id": "greyharbor_hydro_mill", "use_homeland_spawn": false}
+	return origins[posmod(_origin_index, origins.size())].duplicate(true)
+
+
+func select_starting_origin_by_index(index: int) -> Dictionary:
+	var origins: Array[Dictionary] = get_starting_origins()
+	if origins.is_empty():
+		return {}
+	_origin_index = posmod(index, origins.size())
+	_sync_origin_controls()
+	var selected: Dictionary = get_selected_starting_origin()
+	starting_origin_changed.emit(str(selected.get("id", "greyharbor_hydro_mill")), selected)
+	return selected
+
+
+func select_starting_origin(origin_id: String) -> Dictionary:
+	var target: String = origin_id.strip_edges().to_lower()
+	var origins: Array[Dictionary] = get_starting_origins()
+	for idx: int in range(origins.size()):
+		var orig: Dictionary = origins[idx]
+		if str(orig.get("id", "")).to_lower() == target or str(orig.get("site_id", "")).to_lower() == target:
+			return select_starting_origin_by_index(idx)
+	return get_selected_starting_origin()
+
+
+func resolve_homeland_for_race(race_id: String) -> Dictionary:
+	return StudioSites.resolve_race_homeland(race_id)
+
+
+func _sync_origin_controls() -> void:
+	if _origin_option != null and _origin_option.item_count > 0:
+		_origin_option.select(posmod(_origin_index, _origin_option.item_count))
 
 
 func get_world_seed() -> int:
@@ -839,6 +1077,14 @@ func _build_launch_options(load_save: bool) -> Dictionary:
 		elif not saved_race_id.is_empty():
 			known_race = false
 	var race_id: String = saved_race_id if not saved_race_id.is_empty() else str(preset["id"])
+	var origin_sel: Dictionary = get_selected_starting_origin()
+	var origin_id: String = str(origin_sel.get("id", "greyharbor_hydro_mill"))
+	var use_homeland: bool = (not load_save) and bool(origin_sel.get("use_homeland_spawn", false))
+	var resolved_spawn: Dictionary = StudioSites.resolve_origin_spawn(
+		str(preset.get("entry_id", race_id)) if known_race else race_id,
+		origin_id,
+		use_homeland
+	)
 	return {
 		"world_seed": seed,
 		"world_seed_id": saved_world_id if not saved_world_id.is_empty() else "cinder_crown_%d" % seed,
@@ -846,6 +1092,12 @@ func _build_launch_options(load_save: bool) -> Dictionary:
 		"character_race_id": race_id,
 		"character_entry_id": str(preset["entry_id"]) if known_race else "",
 		"character_label": str(preset["label"]) if known_race else "",
+		"starting_origin_id": str(resolved_spawn.get("origin_id", "greyharbor_hydro_mill")),
+		"use_homeland_spawn": bool(resolved_spawn.get("use_homeland_spawn", false)),
+		"homeland_site_id": str(resolved_spawn.get("site_id", StudioSites.DEFAULT_START_SITE_ID)),
+		"homeland_capital_id": str(resolved_spawn.get("homeland_capital_id", StudioSites.DEFAULT_START_SITE_ID)),
+		"spawn_district_id": str(resolved_spawn.get("district_id", StudioSites.DEFAULT_START_DISTRICT_ID)),
+		"spawn_pos": resolved_spawn.get("spawn_pos", StudioSites.DEFAULT_HYDRO_MILL_SPAWN),
 		"quality_tier": _selected_quality_tier,
 		"load_save": load_save,
 		"save_path": quicksave_path,
@@ -896,6 +1148,16 @@ func _commit_studio_embark(draft: AppearanceDraftController, _cmd_id: String) ->
 	options["character_race_id"] = options["selected_character_id"]
 	options["character_entry_id"] = race_id
 	options["character_label"] = str(AppearanceDraftController.RACE_LABELS_ZH.get(race_id, race_id))
+	var origin_sel: Dictionary = get_selected_starting_origin()
+	var prefer_homeland: bool = bool(origin_sel.get("use_homeland_spawn", false))
+	var chosen_origin_id: String = str(origin_sel.get("id", "greyharbor_hydro_mill")) if prefer_homeland else str(recipe.get("originId", "harbor"))
+	var resolved_spawn: Dictionary = StudioSites.resolve_origin_spawn(race_id, chosen_origin_id, prefer_homeland)
+	options["starting_origin_id"] = str(resolved_spawn.get("origin_id", chosen_origin_id))
+	options["use_homeland_spawn"] = bool(resolved_spawn.get("use_homeland_spawn", false))
+	options["homeland_site_id"] = str(resolved_spawn.get("site_id", StudioSites.DEFAULT_START_SITE_ID))
+	options["homeland_capital_id"] = str(resolved_spawn.get("homeland_capital_id", StudioSites.DEFAULT_START_SITE_ID))
+	options["spawn_district_id"] = str(resolved_spawn.get("district_id", StudioSites.DEFAULT_START_DISTRICT_ID))
+	options["spawn_pos"] = resolved_spawn.get("spawn_pos", StudioSites.DEFAULT_HYDRO_MILL_SPAWN)
 	options["appearance_recipe"] = recipe
 	options["studio_embark"] = true
 	var transition: Dictionary = _commit_session_transition("NewGame", options)

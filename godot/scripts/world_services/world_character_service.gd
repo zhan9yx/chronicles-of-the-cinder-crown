@@ -13,6 +13,7 @@ const StudioActor := preload("res://scripts/studio_stage_avatar.gd")
 const WardrobeRuntime := preload("res://scripts/seed_wardrobe_runtime.gd")
 
 const PLAYABLE_RACES: Array[Dictionary] = [
+	# Original 6 legacy playable races preserved first for save & index compatibility
 	{
 		"id": "race_morningstar_human",
 		"name_en": "Morningstar Human",
@@ -27,6 +28,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.24, 0.34, 0.50, 1.0),
 		"trouser_color": Color(0.22, 0.21, 0.20, 1.0),
 		"boot_color": Color(0.30, 0.20, 0.13, 1.0),
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "capital_morningstar_dawncrest",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
+		"origin_id": "pilgrim",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "morningstar",
 	},
 	{
 		"id": "race_shield_dwarf",
@@ -42,6 +49,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.46, 0.27, 0.18, 1.0),
 		"trouser_color": Color(0.24, 0.20, 0.18, 1.0),
 		"boot_color": Color(0.26, 0.18, 0.14, 1.0),
+		"default_polity_id": "commonwealth_copperanvil",
+		"homeland_site_id": "capital_copperanvil_ironvein",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "copperanvil_ironvein",
+		"starter_preset": "guild_artisan",
+		"culture_id": "copperanvil",
 	},
 	{
 		"id": "race_clockwork_gnome",
@@ -57,6 +70,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.34, 0.42, 0.30, 1.0),
 		"trouser_color": Color(0.26, 0.23, 0.19, 1.0),
 		"boot_color": Color(0.32, 0.22, 0.14, 1.0),
+		"default_polity_id": "neutral_clockwork_relic_expedition",
+		"homeland_site_id": "town_silver_claim",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "copperanvil_ironvein",
+		"starter_preset": "guild_artisan",
+		"culture_id": "freeport",
 	},
 	{
 		"id": "race_rivervale_halfling",
@@ -72,6 +91,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.22, 0.38, 0.34, 1.0),
 		"trouser_color": Color(0.28, 0.24, 0.18, 1.0),
 		"boot_color": Color(0.34, 0.22, 0.14, 1.0),
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "town_caravan_crossing",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
+		"origin_id": "harbor",
+		"starter_preset": "harbor_mariner",
+		"culture_id": "morningstar",
 	},
 	{
 		"id": "race_ironthorn_half_orc",
@@ -87,6 +112,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.30, 0.26, 0.22, 1.0),
 		"trouser_color": Color(0.20, 0.19, 0.18, 1.0),
 		"boot_color": Color(0.24, 0.16, 0.12, 1.0),
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "capital_ironthorn_frostgate",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "ironthorn_frostgate",
+		"starter_preset": "frostpeak_warden",
+		"culture_id": "ironthorn",
 	},
 	{
 		"id": "race_dawn_aasimar",
@@ -102,6 +133,244 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.62, 0.54, 0.36, 1.0),
 		"trouser_color": Color(0.28, 0.28, 0.32, 1.0),
 		"boot_color": Color(0.36, 0.26, 0.16, 1.0),
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "capital_morningstar_dawncrest",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
+		"origin_id": "morningstar_dawncrest",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "morningstar",
+	},
+	# Additional 11 canonical races from data/characters/race_appearance_profiles.json
+	{
+		"id": "race_steppe_nomad_human",
+		"name_en": "Golden Tent Steppe Nomad Human",
+		"name_zh": "草原游牧人类",
+		"label": "草原游牧人类 (Steppe Nomad Human)",
+		"entry_id": "c2_rc_race_steppe_nomad_human",
+		"family_id": "human",
+		"archetype": "standard",
+		"eye_scale": 1.01,
+		"upper_garment": "steppe_deel_outer",
+		"cloak_garment": "steppe_falconer_halfcape",
+		"tunic_color": Color(0.28, 0.44, 0.56, 1.0),
+		"trouser_color": Color(0.26, 0.22, 0.18, 1.0),
+		"boot_color": Color(0.32, 0.22, 0.14, 1.0),
+		"default_polity_id": "neutral_steppe_nomad_khanate",
+		"homeland_site_id": "town_steppe",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "caravan",
+		"starter_preset": "steppe_deel_a",
+		"culture_id": "steppe_nomad",
+	},
+	{
+		"id": "race_wood_elf",
+		"name_en": "Emerald Bough Wood Elf",
+		"name_zh": "林地精灵",
+		"label": "林地精灵 (Wood Elf)",
+		"entry_id": "c2_rc_race_wood_elf",
+		"family_id": "elf",
+		"archetype": "petite",
+		"eye_scale": 0.98,
+		"upper_garment": "c2_ward_upper_emeraldbough_leafvein_tunic",
+		"cloak_garment": "c11_wda_elf_herb_gauze_mantle",
+		"tunic_color": Color(0.22, 0.44, 0.30, 1.0),
+		"trouser_color": Color(0.24, 0.28, 0.20, 1.0),
+		"boot_color": Color(0.28, 0.20, 0.14, 1.0),
+		"default_polity_id": "concord_emerald_bough",
+		"homeland_site_id": "capital_emeraldbough_whitebirch",
+		"homeland_capital_id": "capital_emeraldbough_whitebirch",
+		"origin_id": "emeraldbough_whitebirch",
+		"starter_preset": "emerald_ranger",
+		"culture_id": "emerald_bough",
+	},
+	{
+		"id": "race_astral_high_elf",
+		"name_en": "Astral Observatory High Elf",
+		"name_zh": "星穹高精灵",
+		"label": "星穹高精灵 (Astral High Elf)",
+		"entry_id": "c2_rc_race_astral_high_elf",
+		"family_id": "elf",
+		"archetype": "standard",
+		"eye_scale": 1.04,
+		"upper_garment": "c3_as_garment_indigo_constellation_vestment",
+		"cloak_garment": "c2_ward_cloak_astral_nebula_mantle",
+		"tunic_color": Color(0.20, 0.28, 0.48, 1.0),
+		"trouser_color": Color(0.18, 0.22, 0.30, 1.0),
+		"boot_color": Color(0.26, 0.24, 0.32, 1.0),
+		"default_polity_id": "neutral_astral_monastic_order",
+		"homeland_site_id": "town_observatory",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "astral_observatory",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_underdark_drow",
+		"name_en": "Underdark Obsidian Drow",
+		"name_zh": "幽暗卓尔",
+		"label": "幽暗卓尔 (Underdark Drow)",
+		"entry_id": "c2_rc_race_underdark_drow",
+		"family_id": "elf",
+		"archetype": "petite",
+		"eye_scale": 0.96,
+		"upper_garment": "c11_wdb_drow_nightcap_tunic",
+		"cloak_garment": "c11_wdb_drow_spidersilk_mantle",
+		"tunic_color": Color(0.22, 0.18, 0.30, 1.0),
+		"trouser_color": Color(0.16, 0.15, 0.20, 1.0),
+		"boot_color": Color(0.18, 0.16, 0.22, 1.0),
+		"default_polity_id": "neutral_mistfen_apothecary_coven",
+		"homeland_site_id": "town_mistfen",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "mistfen_coven",
+		"starter_preset": "bare_traveler",
+		"culture_id": "mistfen",
+	},
+	{
+		"id": "race_deepforge_gold_dwarf",
+		"name_en": "Deepforge Geothermal Gold Dwarf",
+		"name_zh": "深炉金矮人",
+		"label": "深炉金矮人 (Deepforge Gold Dwarf)",
+		"entry_id": "c2_rc_race_deepforge_gold_dwarf",
+		"family_id": "dwarf",
+		"archetype": "stout",
+		"eye_scale": 0.86,
+		"upper_garment": "c3_ca_garment_runesmith_leather_apron_coat",
+		"cloak_garment": "c11_wda_dwf_highland_wool_cloak",
+		"tunic_color": Color(0.56, 0.38, 0.18, 1.0),
+		"trouser_color": Color(0.26, 0.22, 0.18, 1.0),
+		"boot_color": Color(0.28, 0.20, 0.14, 1.0),
+		"default_polity_id": "commonwealth_copperanvil",
+		"homeland_site_id": "capital_copperanvil_ironvein",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "copperanvil_ironvein",
+		"starter_preset": "guild_artisan",
+		"culture_id": "copperanvil",
+	},
+	{
+		"id": "race_diplomat_half_elf",
+		"name_en": "Free Concord Diplomat Half-Elf",
+		"name_zh": "使节半精灵",
+		"label": "使节半精灵 (Diplomat Half-Elf)",
+		"entry_id": "c2_rc_race_diplomat_half_elf",
+		"family_id": "half_elf",
+		"archetype": "standard",
+		"eye_scale": 1.00,
+		"upper_garment": "c11_wda_helf_caravan_clerk_waistcoat",
+		"cloak_garment": "c2_ward_cloak_greyharbor_storm_oilskin_cape",
+		"tunic_color": Color(0.24, 0.38, 0.44, 1.0),
+		"trouser_color": Color(0.22, 0.24, 0.26, 1.0),
+		"boot_color": Color(0.28, 0.20, 0.15, 1.0),
+		"default_polity_id": "kingdom_greyharbor_south",
+		"homeland_site_id": "pilot_port_hydro_megacity",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "harbor",
+		"starter_preset": "harbor_mariner",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_cinder_tiefling",
+		"name_en": "Cinder Crown Flameblood Tiefling",
+		"name_zh": "余烬提夫林",
+		"label": "余烬提夫林 (Cinder Tiefling)",
+		"entry_id": "c2_rc_race_cinder_tiefling",
+		"family_id": "tiefling",
+		"archetype": "standard",
+		"eye_scale": 1.02,
+		"upper_garment": "c11_wdb_tiefling_starbias_waycoat",
+		"cloak_garment": "c2_ward_cloak_greyharbor_storm_oilskin_cape",
+		"tunic_color": Color(0.46, 0.20, 0.18, 1.0),
+		"trouser_color": Color(0.20, 0.18, 0.20, 1.0),
+		"boot_color": Color(0.24, 0.16, 0.14, 1.0),
+		"default_polity_id": "kingdom_greyharbor_south",
+		"homeland_site_id": "pilot_port_hydro_megacity",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "harbor",
+		"starter_preset": "harbor_mariner",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_ancient_dragonborn",
+		"name_en": "Ancient Bronze and Frost-Silver Dragonborn",
+		"name_zh": "古裔龙人",
+		"label": "古裔龙人 (Ancient Dragonborn)",
+		"entry_id": "c2_rc_race_ancient_dragonborn",
+		"family_id": "dragonborn",
+		"archetype": "stout",
+		"eye_scale": 1.12,
+		"upper_garment": "c11_wdb_dragonborn_scaleweave_robe",
+		"cloak_garment": "c11_wdb_dragonborn_brasscrest_mantle",
+		"tunic_color": Color(0.48, 0.34, 0.22, 1.0),
+		"trouser_color": Color(0.24, 0.22, 0.20, 1.0),
+		"boot_color": Color(0.26, 0.20, 0.16, 1.0),
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "capital_ironthorn_frostgate",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "ironthorn_frostgate",
+		"starter_preset": "frostpeak_warden",
+		"culture_id": "ironthorn",
+	},
+	{
+		"id": "race_frostspine_goliath",
+		"name_en": "Frostspine Peak Goliath",
+		"name_zh": "霜脊歌利亚",
+		"label": "霜脊歌利亚 (Frostspine Goliath)",
+		"entry_id": "c2_rc_race_frostspine_goliath",
+		"family_id": "goliath",
+		"archetype": "stout",
+		"eye_scale": 1.14,
+		"upper_garment": "c11_wda_horc_fur_jerkin_vest",
+		"cloak_garment": "c11_wdb_ridgeborn_snowpeak_furmantle",
+		"tunic_color": Color(0.36, 0.40, 0.44, 1.0),
+		"trouser_color": Color(0.24, 0.25, 0.28, 1.0),
+		"boot_color": Color(0.26, 0.22, 0.20, 1.0),
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "town_white_horn",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "ironthorn_frostgate",
+		"starter_preset": "frostpeak_warden",
+		"culture_id": "ironthorn",
+	},
+	{
+		"id": "race_astral_bladekin",
+		"name_en": "Astral Silver-Blade Kin",
+		"name_zh": "星刃眷族",
+		"label": "星刃眷族 (Astral Bladekin)",
+		"entry_id": "c2_rc_race_astral_bladekin",
+		"family_id": "astral_bladekin",
+		"archetype": "standard",
+		"eye_scale": 1.03,
+		"upper_garment": "c3_as_garment_indigo_constellation_vestment",
+		"cloak_garment": "c2_ward_cloak_astral_nebula_mantle",
+		"tunic_color": Color(0.24, 0.34, 0.46, 1.0),
+		"trouser_color": Color(0.20, 0.24, 0.30, 1.0),
+		"boot_color": Color(0.26, 0.24, 0.28, 1.0),
+		"default_polity_id": "neutral_astral_monastic_order",
+		"homeland_site_id": "town_observatory",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "astral_observatory",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_sporelight_myconid_kin",
+		"name_en": "Sporelight Under-River Myconid Kin",
+		"name_zh": "孢光菌裔",
+		"label": "孢光菌裔 (Sporelight Myconid Kin)",
+		"entry_id": "c2_rc_race_sporelight_myconid_kin",
+		"family_id": "myconid_kin",
+		"archetype": "standard",
+		"eye_scale": 0.96,
+		"upper_garment": "c11_wdb_woodgiant_mossweave_tunic",
+		"cloak_garment": "c11_wdb_woodgiant_vineblossom_cape",
+		"tunic_color": Color(0.24, 0.46, 0.42, 1.0),
+		"trouser_color": Color(0.22, 0.28, 0.26, 1.0),
+		"boot_color": Color(0.26, 0.24, 0.20, 1.0),
+		"default_polity_id": "neutral_mistfen_apothecary_coven",
+		"homeland_site_id": "town_mistfen",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "mistfen_coven",
+		"starter_preset": "bare_traveler",
+		"culture_id": "mistfen",
 	},
 ]
 
@@ -109,6 +378,17 @@ const LEGACY_CHARACTER_RACE_MAP: Dictionary = {
 	"char_cinder": "race_morningstar_human",
 	"char_artisan": "race_shield_dwarf",
 	"char_ranger": "race_rivervale_halfling",
+	"human": "race_morningstar_human",
+	"dwarf": "race_shield_dwarf",
+	"gnome": "race_clockwork_gnome",
+	"halfling": "race_rivervale_halfling",
+	"half_orc": "race_ironthorn_half_orc",
+	"aasimar": "race_dawn_aasimar",
+	"elf": "race_wood_elf",
+	"drow": "race_underdark_drow",
+	"tiefling": "race_cinder_tiefling",
+	"dragonborn": "race_ancient_dragonborn",
+	"goliath": "race_frostspine_goliath",
 }
 
 
@@ -233,6 +513,7 @@ var _character_v2_rebind_rev: int = 0
 var _loaded_character_zones: Dictionary = {}
 var _zone_character_specs_cache: Dictionary = {}
 var _zone_character_signatures_cache: Dictionary = {}
+var _active_origin_spawn: Dictionary = {}
 
 
 func get_service_id() -> StringName:
@@ -377,12 +658,28 @@ func get_playable_races() -> Array[Dictionary]:
 	return PLAYABLE_RACES.duplicate(true)
 
 
+func get_homeland_spawn_for_race(
+	race_id: String,
+	origin_id: String = "",
+	prefer_homeland: bool = false
+) -> Dictionary:
+	var spec: Dictionary = get_race_spec(race_id)
+	var canon_entry: String = str(spec.get("entry_id", race_id))
+	return StudioSites.resolve_origin_spawn(canon_entry, origin_id, prefer_homeland)
+
+
+func get_active_origin_spawn() -> Dictionary:
+	return _active_origin_spawn.duplicate(true)
+
+
 func get_active_race_info() -> Dictionary:
 	var spec: Dictionary = get_race_spec(_active_race_id)
 	var out: Dictionary = spec.duplicate(true)
 	out["wearable_count"] = _hero_wearable_count
 	out["garment_ids"] = _hero_garment_ids.duplicate()
 	out["hydrated_from"] = _hero_hydrated_from
+	if not _active_origin_spawn.is_empty():
+		out["origin_spawn"] = _active_origin_spawn.duplicate(true)
 	return out
 
 
@@ -1261,12 +1558,22 @@ func finalize_character_v2_boot() -> void:
 		w.hud.set_character_race_locked(bool(w._studio_embarked))
 	if not bool(w._launch_config.get("load_save", false)):
 		var launch_recipe: Variant = w._launch_config.get("appearance_recipe", null)
+		var race_for_spawn: String = str(w._launch_config.get("character_entry_id", _active_race_id))
 		if launch_recipe is Dictionary and not (launch_recipe as Dictionary).is_empty():
 			var committed := (launch_recipe as Dictionary).duplicate(true)
 			committed.erase("wardrobe")
+			race_for_spawn = str(committed.get("raceId", race_for_spawn))
 			apply_player_appearance_recipe_v2(committed, {"source": "launch_config", "replace_recipe": bool(w._studio_embarked), "bump_revision": not bool(w._studio_embarked)})
 			if bool(w._studio_embarked):
 				grant_origin_outfit(committed)
+		var launch_origin_id: String = str(w._launch_config.get("starting_origin_id", ""))
+		var use_homeland: bool = bool(w._launch_config.get("use_homeland_spawn", false))
+		_active_origin_spawn = get_homeland_spawn_for_race(race_for_spawn, launch_origin_id, use_homeland)
+		if use_homeland and bool(_active_origin_spawn.get("use_homeland_spawn", false)) and is_instance_valid(w.player):
+			var sp_v: Variant = _active_origin_spawn.get("spawn_pos", Vector3.ZERO)
+			if sp_v is Vector3 and (sp_v as Vector3).is_finite():
+				w.player.global_position = sp_v as Vector3
+				w._active_district_id = str(_active_origin_spawn.get("district_id", w._active_district_id))
 		var launch_legacy: Variant = w._launch_config.get("legacy_character_save", null)
 		if launch_legacy is Dictionary and not (launch_legacy as Dictionary).is_empty():
 			restore_legacy_character_save(launch_legacy as Dictionary, "launch_legacy")
@@ -1276,8 +1583,11 @@ func grant_origin_outfit(recipe: Dictionary) -> void:
 	var w: Variant = _world()
 	if w == null:
 		return
-	var origin: String = str(recipe.get("originId", "harbor"))
-	var preset: String = str(StudioSites.STARTER_PRESETS.get(origin, "harbor_mariner"))
+	var origin: String = str(recipe.get("originId", w._launch_config.get("starting_origin_id", "harbor")))
+	var race_id: String = str(recipe.get("raceId", _active_race_id))
+	var preset: String = StudioSites.resolve_starter_preset(origin, race_id)
+	if not SeedWardrobe1pSync.OUTFIT_PRESETS.has(preset):
+		preset = "harbor_mariner"
 	if is_instance_valid(_wardrobe_1p_sync):
 		_wardrobe_1p_sync.equip_outfit_preset(preset, false)
 	for item: String in SeedWardrobe1pSync.OUTFIT_PRESETS[preset].values():
