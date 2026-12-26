@@ -10,8 +10,8 @@
  * - True 3-tier LODs (0.10m / 0.20m / 0.25m) preserving exact 8x4x8m outer envelope
  */
 
-import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
 import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_courtyard_hotel_gallery';
@@ -138,7 +138,7 @@ function makeMeterHelpers(g, vs, dimX, dimY, dimZ) {
   const toVY = (my) => Math.max(0, Math.min(dimY, Math.round(my / vs + ROUND_EPS)));
   const toVZ = (mz) => Math.max(0, Math.min(dimZ, Math.round((mz + 4.0) / vs + ROUND_EPS)));
 
-  function boxM(x0, y0, z0, x1, y1, z1, brush, mat = 'matte_voxel') {
+  function boxM(x0, y0, z0, x1, y1, z1, brush, mat = 'ashlar') {
     const vx0 = toVX(Math.min(x0, x1));
     const vx1 = toVX(Math.max(x0, x1)) - 1;
     const vy0 = toVY(Math.min(y0, y1));
@@ -172,15 +172,15 @@ function buildFloorDeckAndCarpet(m, pal, lod) {
 
   if (lod === 2) {
     // Low-poly LOD2 grounded slab (y = 0..0.25) with clean solid carpet strip
-    boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x706c66);
-    boxM(-4.0, 0.0, -1.25, 4.0, 0.25, 1.25, 0x8f2424);
-    boxM(-0.75, 0.0, 1.25, 0.75, 0.25, 3.5, 0x8f2424);
+    boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x706c66, 'tile');
+    boxM(-4.0, 0.0, -1.25, 4.0, 0.25, 1.25, 0x8f2424, 'silk');
+    boxM(-0.75, 0.0, 1.25, 0.75, 0.25, 3.5, 0x8f2424, 'silk');
     return;
   }
 
   // Structural stone subfloor (y = 0..0.1 at LOD0; single 0..0.2 top layer at LOD1)
   if (lod === 0) {
-    boxM(-4.0, 0.0, -4.0, 4.0, 0.1, 4.0, pal.graniteDark);
+    boxM(-4.0, 0.0, -4.0, 4.0, 0.1, 4.0, pal.graniteDark, 'stone');
   }
   const topBot = lod === 0 ? 0.1 : 0.0;
 
@@ -193,26 +193,26 @@ function buildFloorDeckAndCarpet(m, pal, lod) {
     const seam = lod === 0 && (x % 4 === 0 || z % 4 === 0);
     if (seam) return pal.graniteDark(x, y, z);
     return checker ? pal.floorTileWarm(x, y, z) : pal.floorSlate(x, y, z);
-  });
+  }, 'tile');
 
   // Main red carpet runner along the +/-X corridor (z = -1.2..+1.2)
   boxM(-4.0, topBot, -1.2, 4.0, 0.2, 1.2, (x, y, z) => {
     const stripe = Math.abs(x) % (lod === 0 ? 8 : 4) === 0;
     return stripe ? pal.carpetDeep(x, y, z) : pal.carpetCrimson(x, y, z);
-  });
+  }, 'silk');
 
   // Woven gold/ochre carpet edge bands (z = -1.4..-1.2 and +1.2..+1.4 at LOD1; 0.1m at LOD0)
   const border = lod === 0 ? 0.1 : 0.2;
-  boxM(-4.0, topBot, -1.2 - border, 4.0, 0.2, -1.2, pal.carpetGold);
-  boxM(-4.0, topBot, 1.2, 4.0, 0.2, 1.2 + border, pal.carpetGold);
+  boxM(-4.0, topBot, -1.2 - border, 4.0, 0.2, -1.2, pal.carpetGold, 'fabric');
+  boxM(-4.0, topBot, 1.2, 4.0, 0.2, 1.2 + border, pal.carpetGold, 'fabric');
 
   // Branch carpet runner leading to the +Z guestroom doorway (x = -0.8..+0.8, z = +1.2..+3.4)
-  boxM(-0.8, topBot, 1.2, 0.8, 0.2, 3.4, pal.carpetCrimson);
-  boxM(-0.8 - border, topBot, 1.2 + border, -0.8, 0.2, 3.4, pal.carpetGold);
-  boxM(0.8, topBot, 1.2 + border, 0.8 + border, 0.2, 3.4, pal.carpetGold);
+  boxM(-0.8, topBot, 1.2, 0.8, 0.2, 3.4, pal.carpetCrimson, 'silk');
+  boxM(-0.8 - border, topBot, 1.2 + border, -0.8, 0.2, 3.4, pal.carpetGold, 'fabric');
+  boxM(0.8, topBot, 1.2 + border, 0.8 + border, 0.2, 3.4, pal.carpetGold, 'fabric');
 
   // Brass threshold strip at the +Z guestroom doorway
-  boxM(-0.8, topBot, 3.4, 0.8, 0.2, 3.6, pal.brassTrim, 'gilded_trim');
+  boxM(-0.8, topBot, 3.4, 0.8, 0.2, 3.6, pal.brassTrim, 'bronze');
 }
 
 /**
@@ -230,10 +230,10 @@ function buildCourtyardArcade(m, pal, lod) {
       [3.25, 4.0],
     ];
     for (const [x0, x1] of pierSpans) {
-      boxM(x0, 0.25, -4.0, x1, 3.75, -3.25, 0x9c9180);
+      boxM(x0, 0.25, -4.0, x1, 3.75, -3.25, 0x9c9180, 'ashlar');
     }
-    boxM(-4.0, 2.75, -4.0, 4.0, 3.75, -3.25, 0xb8ad9b);
-    boxM(-4.0, 0.25, -4.0, 4.0, 1.25, -3.25, 0xd4cab7);
+    boxM(-4.0, 2.75, -4.0, 4.0, 3.75, -3.25, 0xb8ad9b, 'ashlar');
+    boxM(-4.0, 0.25, -4.0, 4.0, 1.25, -3.25, 0xd4cab7, 'ashlar');
     return;
   }
 
@@ -245,19 +245,30 @@ function buildCourtyardArcade(m, pal, lod) {
   ];
   for (const [x0, x1] of pierSpans) {
     // Pier shaft
-    boxM(x0, 0.2, -4.0, x1, 3.7, -3.2, pal.pierStone);
+    boxM(x0, 0.2, -4.0, x1, 3.7, -3.2, pal.pierStone, 'ashlar');
     // Stepped stone plinth base
-    boxM(x0, 0.2, -4.0, x1, 0.7, -3.1, pal.graniteDark);
-    // Molded capital band at arch springing level (y = 2.3..2.6)
-    boxM(x0, 2.3, -4.0, x1, 2.6, -3.1, pal.limestoneLight);
+    boxM(x0, 0.2, -4.0, x1, 0.7, -3.1, pal.graniteDark, 'stone');
+    // Molded plinth cap & capital band at arch springing level (y = 2.3..2.6)
+    boxM(x0, 0.7, -4.0, x1, 0.8, -3.15, pal.limestoneLight, 'ashlar');
+    boxM(x0, 2.3, -4.0, x1, 2.6, -3.1, pal.limestoneLight, 'ashlar');
     if (lod === 0) {
-      boxM(x0 + 0.1, 1.3, -3.2, x1 - 0.1, 2.1, -3.1, pal.ashlarWall);
+      boxM(x0 + 0.1, 1.3, -3.2, x1 - 0.1, 2.1, -3.1, pal.ashlarWall, 'ashlar');
+      // Corner stone rustication bands on courtyard face
+      for (const yq of [1.0, 1.6, 2.8]) {
+        boxM(x0, yq, -4.0, x1, yq + 0.2, -3.85, pal.graniteDark, 'stone');
+      }
     }
   }
 
   // 2. Spandrel wall above arches (y = 2.4..3.7, z = -3.9..-3.3) and cornice (y = 3.7..4.0)
-  boxM(-4.0, 2.4, -3.9, 4.0, 3.7, -3.3, pal.ashlarWall);
-  boxM(-4.0, 3.7, -4.0, 4.0, 4.0, -3.1, pal.limestoneLight);
+  boxM(-4.0, 2.4, -3.9, 4.0, 3.7, -3.3, pal.ashlarWall, 'ashlar');
+  boxM(-4.0, 3.7, -4.0, 4.0, 4.0, -3.1, pal.limestoneLight, 'ashlar');
+  // Carved cornice dentil brackets under the courtyard frieze
+  if (lod === 0) {
+    for (let dx = -3.6; dx <= 3.6; dx += 0.6) {
+      boxM(dx - 0.1, 3.5, -4.0, dx + 0.1, 3.7, -3.85, pal.limestoneLight, 'ashlar');
+    }
+  }
 
   // 3. Carve twin semicircular arch openings in the left bay (cx = -1.8) and right bay (cx = +1.8)
   const bayCenters = [-1.8, 1.8];
@@ -280,8 +291,12 @@ function buildCourtyardArcade(m, pal, lod) {
       clearM(cx - halfW, yA, -4.0, cx + halfW, yB, -3.1);
     }
 
-    // Carved limestone keystone at the crown of each arch
-    boxM(cx - 0.2, 3.45, -4.0, cx + 0.2, 3.8, -3.2, pal.limestoneLight);
+    // Carved limestone keystone and flanking voussoir accents at the crown of each arch
+    boxM(cx - 0.2, 3.45, -4.0, cx + 0.2, 3.8, -3.2, pal.limestoneLight, 'ashlar');
+    if (lod === 0) {
+      boxM(cx - 0.85, 3.3, -4.0, cx - 0.55, 3.6, -3.85, pal.pierStone, 'ashlar');
+      boxM(cx + 0.55, 3.3, -4.0, cx + 0.85, 3.6, -3.85, pal.pierStone, 'ashlar');
+    }
   }
 
   // 4. Carved stone balustrades across both open bays (y = 0.3..1.15, z = -3.8..-3.4)
@@ -289,23 +304,23 @@ function buildCourtyardArcade(m, pal, lod) {
     const xStart = cx - 1.4;
     const xEnd = cx + 1.4;
     // Lower curb rail
-    boxM(xStart, 0.2, -3.8, xEnd, 0.5, -3.4, pal.pierStone);
+    boxM(xStart, 0.2, -3.8, xEnd, 0.5, -3.4, pal.pierStone, 'stone');
     // Upper coping handrail
-    boxM(xStart, 1.0, -3.85, xEnd, 1.15, -3.35, pal.limestoneLight);
+    boxM(xStart, 1.0, -3.85, xEnd, 1.15, -3.35, pal.limestoneLight, 'ashlar');
 
     // Rhythmically spaced carved stone balusters
     const balusterCount = 6;
     const span = xEnd - xStart;
     for (let i = 0; i < balusterCount; i += 1) {
       const bx = xStart + ((i + 0.5) / balusterCount) * span;
-      boxM(bx - 0.1, 0.5, -3.7, bx + 0.1, 1.0, -3.5, pal.ashlarWall);
+      boxM(bx - 0.1, 0.5, -3.7, bx + 0.1, 1.0, -3.5, pal.ashlarWall, 'ashlar');
       if (lod === 0) {
-        boxM(bx - 0.14, 0.65, -3.74, bx + 0.14, 0.85, -3.46, pal.limestoneLight);
+        boxM(bx - 0.14, 0.65, -3.74, bx + 0.14, 0.85, -3.46, pal.limestoneLight, 'ashlar');
       }
     }
 
     // Subtle wrought-iron cresting rail on top of coping (LOD0/1)
-    boxM(xStart + 0.1, 1.15, -3.65, xEnd - 0.1, 1.25, -3.55, pal.ironRail, 'hammered_iron');
+    boxM(xStart + 0.1, 1.15, -3.65, xEnd - 0.1, 1.25, -3.55, pal.ironRail, 'blackiron');
   }
 }
 
@@ -318,20 +333,40 @@ function buildGuestroomWall(m, pal, lod) {
 
   if (lod === 2) {
     // Clean LOD2 +Z guestroom wall aligned to 0.25m voxels with unobstructed doorway
-    boxM(-4.0, 0.25, 3.25, 4.0, 3.75, 4.0, 0xc8bfa8);
-    boxM(-4.0, 0.25, 3.25, 4.0, 1.25, 3.5, 0x8c5e34);
+    boxM(-4.0, 0.25, 3.25, 4.0, 3.75, 4.0, 0xc8bfa8, 'plaster');
+    boxM(-4.0, 0.25, 3.25, 4.0, 1.25, 3.5, 0x8c5e34, 'timber');
     clearM(-0.75, 0.25, 3.25, 0.75, 2.75, 4.0);
     return;
   }
 
   // 1. Main masonry wall backing (z = +3.4..+4.0, y = 0.2..4.0)
-  boxM(-4.0, 0.2, 3.4, 4.0, 4.0, 4.0, pal.plasterWall);
+  boxM(-4.0, 0.2, 3.4, 4.0, 4.0, 4.0, pal.plasterWall, 'plaster');
+  // Exterior (+Z) dressed stone dado plinth & stringcourse molding so outer face has rich relief
+  boxM(-4.0, 0.2, 3.8, 4.0, 0.9, 4.0, pal.graniteDark, 'stone');
+  boxM(-4.0, 0.9, 3.85, 4.0, 1.1, 4.0, pal.limestoneLight, 'ashlar');
+  boxM(-4.0, 3.4, 3.85, 4.0, 3.6, 4.0, pal.limestoneLight, 'ashlar');
+  if (lod === 0) {
+    // Recessed exterior blind wall frames flanking the doorway (Teardown/Shadows of Doubt facade depth)
+    for (const [nx0, nx1] of [[-2.9, -1.5], [1.5, 2.9]]) {
+      clearM(nx0, 1.3, 3.88, nx1, 3.1, 4.0);
+      boxM(nx0 - 0.1, 1.2, 3.85, nx1 + 0.1, 1.35, 4.0, pal.limestoneLight, 'ashlar');
+      boxM(nx0 - 0.1, 3.05, 3.85, nx1 + 0.1, 3.25, 4.0, pal.limestoneLight, 'ashlar');
+      // Timber mullion & framed dark shutter infill inside exterior blind recess
+      boxM(nx0 + 0.1, 1.35, 3.78, nx1 - 0.1, 3.05, 3.88, pal.oakWainscot, 'timber');
+      boxM((nx0 + nx1) * 0.5 - 0.08, 1.35, 3.82, (nx0 + nx1) * 0.5 + 0.08, 3.05, 3.94, pal.walnutDark, 'timber');
+      boxM(nx0, 2.15, 3.82, nx1, 2.3, 3.94, pal.walnutDark, 'timber');
+    }
+    // Exterior cornice dentil blocks along +Z top frieze
+    for (let dx = -3.6; dx <= 3.6; dx += 0.6) {
+      boxM(dx - 0.1, 3.45, 3.88, dx + 0.1, 3.65, 4.0, pal.limestoneLight, 'ashlar');
+    }
+  }
 
   // 2. Timber wainscot dado paneling (y = 0.2..1.2, z = +3.3..+3.4)
-  boxM(-4.0, 0.2, 3.3, 4.0, 1.2, 3.4, pal.oakWainscot);
+  boxM(-4.0, 0.2, 3.3, 4.0, 1.2, 3.4, pal.oakWainscot, 'timber');
   // Baseboard plinth and chair rail molding
-  boxM(-4.0, 0.2, 3.25, 4.0, 0.45, 3.4, pal.walnutDark);
-  boxM(-4.0, 1.15, 3.25, 4.0, 1.3, 3.4, pal.walnutDark);
+  boxM(-4.0, 0.2, 3.25, 4.0, 0.45, 3.4, pal.walnutDark, 'timber');
+  boxM(-4.0, 1.15, 3.25, 4.0, 1.3, 3.4, pal.walnutDark, 'timber');
 
   // 3. Vertical stone pilasters framing the bays and the doorway alcove
   const pilasters = [
@@ -341,29 +376,44 @@ function buildGuestroomWall(m, pal, lod) {
     [3.2, 4.0],
   ];
   for (const [x0, x1] of pilasters) {
-    boxM(x0, 0.2, 3.2, x1, 3.7, 4.0, pal.pierStone);
-    boxM(x0, 0.2, 3.1, x1, 0.6, 3.2, pal.graniteDark);
-    boxM(x0, 3.3, 3.1, x1, 3.6, 3.2, pal.limestoneLight);
+    boxM(x0, 0.2, 3.2, x1, 3.7, 4.0, pal.pierStone, 'ashlar');
+    boxM(x0, 0.2, 3.1, x1, 0.6, 3.2, pal.graniteDark, 'stone');
+    boxM(x0, 3.3, 3.1, x1, 3.6, 3.2, pal.limestoneLight, 'ashlar');
+    if (lod === 0 && (x0 === -4.0 || x1 === 4.0)) {
+      for (const yq of [1.1, 1.8, 2.5, 3.1]) {
+        boxM(x0, yq, 3.85, x1, yq + 0.25, 4.0, pal.graniteDark, 'stone');
+      }
+    }
+  }
+
+  if (lod === 0) {
+    // Exterior carved doorway keystone, lintel & symmetrical brass sconces on flanking pilasters
+    boxM(-1.1, 2.6, 3.85, 1.1, 2.9, 4.0, pal.limestoneLight, 'ashlar');
+    boxM(-0.2, 2.7, 3.88, 0.2, 3.15, 4.0, pal.limestoneLight, 'ashlar');
+    for (const sx of [-1.15, 1.15]) {
+      boxM(sx - 0.1, 2.0, 3.88, sx + 0.1, 2.2, 4.0, pal.ironRail, 'blackiron');
+      boxM(sx - 0.1, 2.2, 3.86, sx + 0.1, 2.5, 4.0, pal.lanternWarm, 'bronze');
+    }
   }
 
   // Upper stone frieze band along +Z wall
-  boxM(-4.0, 3.6, 3.2, 4.0, 4.0, 4.0, pal.limestoneLight);
+  boxM(-4.0, 3.6, 3.2, 4.0, 4.0, 4.0, pal.limestoneLight, 'ashlar');
 
   // 4. Recessed doorway alcove & clear +Z room_entry portal (width 1.6m, height 2.4m above 0.2m floor)
   // Carved walnut door surround frame
-  boxM(-1.0, 0.2, 3.2, -0.8, 2.6, 3.5, pal.walnutDark);
-  boxM(0.8, 0.2, 3.2, 1.0, 2.6, 3.5, pal.walnutDark);
-  boxM(-1.1, 2.6, 3.15, 1.1, 2.9, 3.6, pal.limestoneLight);
-  boxM(-0.9, 2.6, 3.1, 0.9, 2.8, 3.15, pal.walnutDark);
+  boxM(-1.0, 0.2, 3.2, -0.8, 2.6, 3.5, pal.walnutDark, 'timber');
+  boxM(0.8, 0.2, 3.2, 1.0, 2.6, 3.5, pal.walnutDark, 'timber');
+  boxM(-1.1, 2.6, 3.15, 1.1, 2.9, 3.6, pal.limestoneLight, 'ashlar');
+  boxM(-0.9, 2.6, 3.1, 0.9, 2.8, 3.15, pal.walnutDark, 'timber');
   // Clear unobstructed room_entry portal: x = -0.8..+0.8, y = 0.2..2.6, z = +3.1..+4.0
   clearM(-0.8, 0.2, 3.1, 0.8, 2.6, 4.0);
 
   // 5. Brass room-number plaque mounted right of the doorway (x = +1.4..+2.0, y = 1.6..2.0)
-  boxM(1.4, 1.6, 3.25, 2.0, 2.0, 3.4, pal.brassTrim, 'gilded_trim');
+  boxM(1.4, 1.6, 3.25, 2.0, 2.0, 3.4, pal.brassTrim, 'bronze');
   if (lod === 0) {
-    boxM(1.5, 1.7, 3.25, 1.9, 1.9, 3.3, pal.walnutDark);
-    boxM(1.6, 1.75, 3.2, 1.7, 1.85, 3.25, pal.brassTrim, 'gilded_trim');
-    boxM(1.75, 1.75, 3.2, 1.85, 1.85, 3.25, pal.brassTrim, 'gilded_trim');
+    boxM(1.5, 1.7, 3.25, 1.9, 1.9, 3.3, pal.walnutDark, 'timber');
+    boxM(1.6, 1.75, 3.2, 1.7, 1.85, 3.25, pal.brassTrim, 'bronze');
+    boxM(1.75, 1.75, 3.2, 1.85, 1.85, 3.25, pal.brassTrim, 'bronze');
   }
 
   // 6. Decorative recessed timber panel frames on left & right wall bays
@@ -371,16 +421,16 @@ function buildGuestroomWall(m, pal, lod) {
     [-2.9, -1.6],
     [1.6, 2.9],
   ]) {
-    boxM(bx0, 1.5, 3.3, bx1, 1.6, 3.4, pal.walnutDark);
-    boxM(bx0, 2.8, 3.3, bx1, 2.9, 3.4, pal.walnutDark);
-    boxM(bx0, 1.5, 3.3, bx0 + 0.1, 2.9, 3.4, pal.walnutDark);
-    boxM(bx1 - 0.1, 1.5, 3.3, bx1, 2.9, 3.4, pal.walnutDark);
+    boxM(bx0, 1.5, 3.3, bx1, 1.6, 3.4, pal.walnutDark, 'timber');
+    boxM(bx0, 2.8, 3.3, bx1, 2.9, 3.4, pal.walnutDark, 'timber');
+    boxM(bx0, 1.5, 3.3, bx0 + 0.1, 2.9, 3.4, pal.walnutDark, 'timber');
+    boxM(bx1 - 0.1, 1.5, 3.3, bx1, 2.9, 3.4, pal.walnutDark, 'timber');
   }
 
-  // 7. Flanking unlit wrought-iron wall sconce brackets & brass cages (no emissive/flame voxels)
+  // 7. Flanking unlit wrought-iron wall sconce brackets & warm brass lantern cages (single-channel opaque)
   for (const sx of [-1.15, 1.15]) {
-    boxM(sx - 0.1, 1.9, 3.05, sx + 0.1, 2.2, 3.2, pal.ironRail, 'hammered_iron');
-    boxM(sx - 0.1, 2.2, 2.95, sx + 0.1, 2.45, 3.15, pal.brassTrim, 'gilded_trim');
+    boxM(sx - 0.1, 1.9, 3.05, sx + 0.1, 2.2, 3.2, pal.ironRail, 'blackiron');
+    boxM(sx - 0.1, 2.2, 2.95, sx + 0.1, 2.45, 3.15, pal.lanternWarm, 'bronze');
   }
 }
 
@@ -392,18 +442,23 @@ function buildCofferedCeilingAndRibs(m, pal, lod) {
   const { boxM, clearM } = m;
 
   if (lod === 2) {
-    boxM(-4.0, 3.75, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b);
+    boxM(-4.0, 3.75, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b, 'ashlar');
     clearM(-4.0, 0.25, -1.75, 4.0, 3.25, 1.75);
     return;
   }
 
-  // Full top floor/ceiling slab for vertical stacking (y = 3.7..4.0)
-  boxM(-4.0, 3.7, -4.0, 4.0, 4.0, 4.0, pal.ashlarWall);
+  // Full top floor/ceiling slab for vertical stacking (y = 3.7..4.0) with dressed stone deck courses
+  boxM(-4.0, 3.7, -4.0, 4.0, 4.0, 4.0, pal.deckStone, 'ashlar');
+  if (lod === 0) {
+    // Perimeter stone cornice coping framing the top deck
+    boxM(-4.0, 3.9, -4.0, 4.0, 4.0, -3.5, pal.limestoneLight, 'ashlar');
+    boxM(-4.0, 3.9, 3.5, 4.0, 4.0, 4.0, pal.limestoneLight, 'ashlar');
+  }
 
   // Coffered walnut timber ceiling beams inset underneath (y = 3.5..3.7)
-  boxM(-3.4, 3.5, -3.2, 3.4, 3.7, -2.8, pal.walnutDark);
-  boxM(-3.4, 3.5, 2.8, 3.4, 3.7, 3.2, pal.walnutDark);
-  boxM(-3.4, 3.5, -0.2, 3.4, 3.7, 0.2, pal.walnutDark);
+  boxM(-3.4, 3.5, -3.2, 3.4, 3.7, -2.8, pal.walnutDark, 'timber');
+  boxM(-3.4, 3.5, 2.8, 3.4, 3.7, 3.2, pal.walnutDark, 'timber');
+  boxM(-3.4, 3.5, -0.2, 3.4, 3.7, 0.2, pal.walnutDark, 'timber');
 
   // Three transverse stone structural ribs at x = -4.0..-3.4, -0.3..+0.3, +3.4..+4.0
   const ribSpans = [
@@ -412,10 +467,10 @@ function buildCofferedCeilingAndRibs(m, pal, lod) {
     [3.4, 4.0],
   ];
   for (const [rx0, rx1] of ribSpans) {
-    boxM(rx0, 3.3, -3.4, rx1, 3.7, 3.4, pal.pierStone);
+    boxM(rx0, 3.3, -3.4, rx1, 3.7, 3.4, pal.pierStone, 'ashlar');
     if (lod === 0) {
-      boxM(rx0, 3.0, -3.4, rx1, 3.3, -2.9, pal.limestoneLight);
-      boxM(rx0, 3.0, 2.9, rx1, 3.3, 3.4, pal.limestoneLight);
+      boxM(rx0, 3.0, -3.4, rx1, 3.3, -2.9, pal.limestoneLight, 'ashlar');
+      boxM(rx0, 3.0, 2.9, rx1, 3.3, 3.4, pal.limestoneLight, 'ashlar');
     }
   }
 
@@ -432,27 +487,29 @@ function build(options = {}) {
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
-  const g = grid(dimX, dimY, dimZ, vs);
+  const g = new VoxelCraftGrid(dimX, dimY, dimZ, { voxelSizeMeters: vs, materialKeys: ['ashlar'] });
 
   const pal = {
-    ashlarWall: paint('ashlar', 0xb8ad9b),
-    pierStone: paint('ashlar', 0x9c9180),
-    limestoneLight: paint('plaster', 0xd4cab7),
-    plasterWall: paint('plaster', 0xc8bfa8),
-    graniteDark: paint('ashlar', 0x5c5852),
+    ashlarWall: paint('ashlar', 0xb8ad9b, { plane: 'xy', courseH: 4, blockW: 10 }),
+    pierStone: paint('ashlar', 0x9c9180, { plane: 'xy', courseH: 4, blockW: 8 }),
+    deckStone: paint('ashlar', 0xb6aa96, { plane: 'xz', blockW: 8, blockD: 8 }),
+    limestoneLight: paint('plaster', 0xd4cab7, { plane: 'xy' }),
+    plasterWall: paint('plaster', 0xc8bfa8, { plane: 'xy' }),
+    graniteDark: paint('ashlar', 0x5c5852, { plane: 'xy', courseH: 3, blockW: 8 }),
 
-    floorSlate: paint('tile', 0x6b6d70),
-    floorTileWarm: paint('tile', 0xa8957a),
+    floorSlate: paint('tile', 0x6b6d70, { plane: 'xz' }),
+    floorTileWarm: paint('tile', 0xa8957a, { plane: 'xz' }),
 
     carpetCrimson: paint('silk', 0x8f2424),
     carpetDeep: paint('silk', 0x6e1818),
     carpetGold: paint('silk', 0xc99c3c),
 
-    oakWainscot: paint('timber', 0x8c5e34),
-    walnutDark: paint('timber', 0x4d2e1b),
+    oakWainscot: paint('timber', 0x8c5e34, { plane: 'xy' }),
+    walnutDark: paint('timber', 0x4d2e1b, { plane: 'xy' }),
 
     ironRail: paint('metal', 0x2b2e33),
     brassTrim: paint('metal', 0xd6ab48),
+    lanternWarm: paint('metal', 0xebc463),
   };
 
   const m = makeMeterHelpers(g, vs, dimX, dimY, dimZ);
@@ -470,7 +527,8 @@ function build(options = {}) {
   buildCofferedCeilingAndRibs(m, pal, lod);
 
   if (lod === 0) {
-    const stamp = wallFrame(g, 'rear', 4);
+    const rawRear = wallFrame(g, 'rear', 4);
+    const stamp = (u0, v0, d0, u1, v1, d1, col, mat) => rawRear(u0, v0, d0, u1, v1, d1, col, mat || 'ashlar');
     steppedPier(stamp, {
       center: 40,
       base: 2,

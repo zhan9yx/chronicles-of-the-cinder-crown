@@ -16,7 +16,8 @@
  *   and echo resonance recorded in `kineticMetadata` (`kineticParts: []`).
  */
 
-import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c8_lnd_twin_falls_echo_pool';
 export const entryId = ITEM_ID;
@@ -179,7 +180,7 @@ function addMistFern(g, cx, baseY, cz, len, P) {
 }
 
 export function build(options = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   const P = {
     bedrockDark: coarsePaint('ashlar', 0x353b42, 6),
@@ -467,10 +468,9 @@ export function build(options = {}) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (gr > r + 8 && gr > b + 6) return y <= 18 ? 'moss' : 'foliage';
-    if (r > gr + 15 && r > 75 && b < 80) return 'bark';
-    if (r < 75 && gr < 78 && b < 86) return 'basalt';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 8 && gr > b + 6) return 'foliage';
+    if (r > gr + 15 && r > 75 && b < 80) return 'timber';
     if (y <= 5 && r < 100 && gr < 85) return 'soil';
     return 'stone';
   });
@@ -572,10 +572,7 @@ export const atomicSpec = Object.freeze({
 export default build;
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -595,7 +592,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

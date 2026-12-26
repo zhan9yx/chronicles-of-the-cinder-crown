@@ -5,8 +5,11 @@
  * - 9 Oasis Founts, Date Palms, Golden Poplar & Redrock Arch Landforms (flora_and_landforms, vs = 0.026m..0.040m)
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const grid = (w, h, d, voxelSizeMeters) =>
+  new VoxelCraftGrid(w, h, d, { voxelSizeMeters, materialKeys: ['stone'] });
 
 function calmDsvBlock(hexBase, loMul = 0.89, hiMul = 1.11) {
   const cLo = shadeColorHex(hexBase, loMul);
@@ -85,8 +88,43 @@ function fillCol(g, x, y0, y1, z, fn) {
   }
 }
 
+function classifyDesertVolcanicDefault(id, g) {
+  if (g._semanticAssigned) return;
+  if (id === 'c10_dsv_oasis_terracotta_flume') {
+    assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+      if (b > r + 25 && gr > r + 20) return 'glaze';
+      if (gr > r + 10 && gr > b + 10) return 'foliage';
+      if (r > gr + 28 && r > 130 && b < 90 && y >= 39) return 'tile';
+      if (r > gr + 16 && r < 130 && b < 70 && y >= 45) return 'timber';
+      if (y <= 9 && r > 175 && gr > 135) return 'sand';
+      if (y <= 9 && r < 110) return 'soil';
+      return 'ashlar';
+    });
+  } else if (id === 'c10_dsv_obsidian_blade_cluster') {
+    assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+      if (b > r + 25 && gr > 160) return 'translucent_crystal';
+      if (b > gr + 20 && r > 70) return 'translucent_crystal';
+      return 'stone';
+    });
+  } else if (id === 'c10_dsv_porous_pumice_scree_heap') {
+    assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+      if (r > 200 && gr > 180 && b < 80) return 'emissive_rune';
+      return 'stone';
+    });
+  } else {
+    assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+      if (gr > r + 10 && gr > b + 6) return 'foliage';
+      if (r > 195 && gr > 155 && b > 80 && y <= 14) return 'sand';
+      if (r > gr + 16 && r < 130 && b < 75 && y > 10) return 'timber';
+      if (y <= 10 && r < 100 && gr < 80 && b < 68) return 'soil';
+      return 'stone';
+    });
+  }
+}
+
 function finalizeGrounded(id, g, ctx) {
   g.pruneFloatingVoxels({ policy: 'ground' });
+  classifyDesertVolcanicDefault(id, g);
   return finish(id, g, ctx);
 }
 
@@ -131,6 +169,7 @@ function finalizeSingleGrounded(id, g, ctx) {
       if (cells[i] && comp[i] !== bestId) cells[i] = 0;
     }
   }
+  classifyDesertVolcanicDefault(id, g);
   return finish(id, g, ctx);
 }
 
@@ -925,7 +964,7 @@ function buildDuneColumnarCactusV3(id, ctx) {
   }
 
   _w23aAttachAndPrune26(g);
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
     if (y > 20 && ((r > 175 && b > 95 && r > gr + 18) || (r > 195 && gr > 165 && b < 110))) return 'petal_blossom';
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
     if (y > 16 && r > 195 && gr > 190 && b > 175) return 'bark_rough';
@@ -1545,7 +1584,7 @@ function buildCamelthornScrubPatchV3(id, ctx) {
   }
 
   _w23aAttachAndPrune26(g);
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
     if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
     if (y > 12 && r > 195 && gr > 190 && b > 180) return 'bark_rough';
     if (r > gr + 14 && r < 130 && gr < 95 && y > 3) return 'bark_rough';
@@ -1788,10 +1827,7 @@ function _w23aAttachAndPrune26(g) {
   }
 }
 
-function _w23aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -1811,7 +1847,7 @@ function _w23aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;
@@ -1824,4 +1860,5 @@ function _w23aRetagMatte(g, classify) {
   }
   g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
   g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+  g._semanticAssigned = true;
 }

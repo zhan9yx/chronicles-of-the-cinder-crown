@@ -14,7 +14,8 @@
  *   with sculpted crimson, scarlet, burnt-orange, and golden-amber foliage canopies.
  */
 
-import { finish, grid, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_biome_autumn_pothole_cascade_gorge';
 
@@ -291,7 +292,7 @@ function addMapleCanopyCluster(g, cx, cy, cz, rx, ry, rz, P) {
 }
 
 export function build(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   const P = {
     basaltDark: coarsePaint('ashlar', 0x3b4046, 4),
@@ -608,11 +609,10 @@ export function build(ctx = {}) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (gr > r + 10 && gr > b + 8) return y <= 14 ? 'moss' : 'foliage';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 10 && gr > b + 8) return 'foliage';
     if (r > gr + 26 && r > 130 && y > 18) return 'foliage';
-    if (r > gr + 12 && r < 125 && gr < 90 && y > 10) return 'bark';
-    if (r < 75 && gr < 75 && b < 80) return 'basalt';
+    if (r > gr + 12 && r < 125 && gr < 90 && y > 10) return 'timber';
     if (y <= 6 && r < 105 && gr < 90) return 'soil';
     return 'stone';
   });
@@ -727,10 +727,7 @@ export default Object.freeze({
 });
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -750,7 +747,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

@@ -12,8 +12,8 @@
  * gear racks, and a central ventilation cooling station.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { finish, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c11_trp_magma_shield_basalt_shelter';
@@ -381,7 +381,7 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const detail = (ctx.lodLevel ?? 0) === 0;
-  const g = grid(W, H, D, VS);
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
 
   // Magma-layer basalt & bronze heat-sink palette
   const BASALT_DEEP = 0x22252b;
@@ -418,7 +418,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [floorTileB, 'ashlar'],
   ]);
   const resolveMat = (col, mat) => {
-    if (typeof mat === 'string' && mat.length > 0 && mat !== 'matte_voxel') {
+    if (typeof mat === 'string' && mat.length > 0) {
       if (mat === 'emissive_lamp' || mat === 'emissive_glass') return 'emissive_rune';
       return mat;
     }
@@ -508,6 +508,24 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const pz of sidePiersZ) {
     steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: BASALT_TRIM });
     steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: BASALT_TRIM });
+  }
+  // Dressed basalt corner quoin courses & riveted bronze thermal clamp bands on the 4 corner piers
+  for (const [qx, sx] of [[A, -1], [B, 1]]) {
+    for (const [qz, sz] of [[C, -1], [D_WALL, 1]]) {
+      for (let yq = GRADE + 12; yq <= PLATE - 10; yq += 10) {
+        const isBronzeClamp = yq === GRADE + 32 || yq === GRADE + 62;
+        g.box(
+          Math.min(qx, qx + sx * 4),
+          yq,
+          Math.min(qz, qz + sz * 4),
+          Math.max(qx, qx + sx * 4),
+          yq + (isBronzeClamp ? 2 : 4),
+          Math.max(qz, qz + sz * 4),
+          isBronzeClamp ? BRONZE_FIN : BASALT_TRIM,
+          isBronzeClamp ? 'brass' : 'ashlar',
+        );
+      }
+    }
   }
 
   // Vertical bronze heat-sink cooling fins projecting 6 cells out on all 4 facades

@@ -15,7 +15,8 @@
  * - `crystal`      : subtle amber-red tension indicator bead on trip-wire trigger (`emissive_rune`)
  */
 
-import { grid, paint, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c11_trp_boulder_chute_ramp';
 
@@ -158,15 +159,18 @@ function sculptBollard(g, cx, cz, yBase, yTop, rBase, rMid, rCap, bodyFn, capFn)
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (dx * dx + dz * dz <= rr) {
-          setV(g, cx + dx, y, cz + dz, y >= yTop - 3 ? capFn : bodyFn, 'metallic_forged');
+          setV(g, cx + dx, y, cz + dz, y >= yTop - 3 ? capFn : bodyFn, 'brass');
         }
       }
     }
   }
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(GRID_W, GRID_H, GRID_D, VS);
+export function build(idOrCtx = entryId, maybeCtx = {}) {
+  const isStr = typeof idOrCtx === 'string';
+  const id = isStr && idOrCtx.trim() ? idOrCtx : entryId;
+  const ctx = (isStr ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
 
@@ -187,17 +191,17 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Grounded bluestone foundation slab (y = 0..6) & rear retaining headwall
-  fillBox(g, 8, 0, 8, 99, 6, 116, pal.bluestoneDark, 1);
-  fillBox(g, 10, 6, 10, 97, 6, 114, pal.bluestoneTile, 1);
-  fillBox(g, 12, 7, 10, 95, 76, 42, pal.bluestoneMid, 1);
+  fillBox(g, 8, 0, 8, 99, 6, 116, pal.bluestoneDark, 'stone');
+  fillBox(g, 10, 6, 10, 97, 6, 114, pal.bluestoneTile, 'tile');
+  fillBox(g, 12, 7, 10, 95, 76, 42, pal.bluestoneMid, 'ashlar');
   // Stepped rear retaining cornice & flanking stone buttress piers
-  fillBox(g, 10, 74, 8, 97, 77, 44, pal.bluestoneTile, 1);
-  fillBox(g, 12, 7, 43, 24, 48, 82, pal.bluestoneDark, 1);
-  fillBox(g, 83, 7, 43, 95, 48, 82, pal.bluestoneDark, 1);
+  fillBox(g, 10, 74, 8, 97, 77, 44, pal.bluestoneTile, 'ashlar');
+  fillBox(g, 12, 7, 43, 24, 48, 82, pal.bluestoneDark, 'stone');
+  fillBox(g, 83, 7, 43, 95, 48, 82, pal.bluestoneDark, 'stone');
   if (!isLod1) {
     for (const bz of [18, 34, 58, 76]) {
-      fillBox(g, 9, 7, bz, 12, Math.min(72, 82 - Math.floor(bz * 0.5)), bz + 5, pal.bluestoneDark, 1);
-      fillBox(g, 95, 7, bz, 98, Math.min(72, 82 - Math.floor(bz * 0.5)), bz + 5, pal.bluestoneDark, 1);
+      fillBox(g, 9, 7, bz, 12, Math.min(72, 82 - Math.floor(bz * 0.5)), bz + 5, pal.bluestoneDark, 'stone');
+      fillBox(g, 95, 7, bz, 98, Math.min(72, 82 - Math.floor(bz * 0.5)), bz + 5, pal.bluestoneDark, 'stone');
     }
   }
 
@@ -205,34 +209,34 @@ export function build(id = entryId, ctx = {}) {
   for (let z = 14; z <= 108; z += 1) {
     const t = (z - 14) / 94;
     const rampY = Math.round(68 - t * 58);
-    fillBox(g, 22, Math.max(6, rampY - 7), z, 85, rampY, z, pal.bluestoneTile, 1);
+    fillBox(g, 22, Math.max(6, rampY - 7), z, 85, rampY, z, pal.bluestoneTile, 'tile');
     // Flanking ashlar chute parapet walls
-    fillBox(g, 14, Math.max(6, rampY - 7), z, 23, rampY + 18, z, pal.bluestoneMid, 1);
-    fillBox(g, 84, Math.max(6, rampY - 7), z, 93, rampY + 18, z, pal.bluestoneMid, 1);
+    fillBox(g, 14, Math.max(6, rampY - 7), z, 23, rampY + 18, z, pal.bluestoneMid, 'ashlar');
+    fillBox(g, 84, Math.max(6, rampY - 7), z, 93, rampY + 18, z, pal.bluestoneMid, 'ashlar');
     // Wrought-iron inner chute guide rails
-    fillBox(g, 24, rampY + 1, z, 25, rampY + 3, z, pal.darkIron, 'metallic_forged');
-    fillBox(g, 82, rampY + 1, z, 83, rampY + 3, z, pal.darkIron, 'metallic_forged');
+    fillBox(g, 24, rampY + 1, z, 25, rampY + 3, z, pal.darkIron, 'iron');
+    fillBox(g, 82, rampY + 1, z, 83, rampY + 3, z, pal.darkIron, 'iron');
     // Brass parapet tie-cap brackets every 12 voxels
     if (z % 12 === 0) {
-      fillBox(g, 13, rampY + 17, z, 24, rampY + 19, Math.min(108, z + 2), pal.agedBrass, 'metallic_forged');
-      fillBox(g, 83, rampY + 17, z, 94, rampY + 19, Math.min(108, z + 2), pal.agedBrass, 'metallic_forged');
+      fillBox(g, 13, rampY + 17, z, 24, rampY + 19, Math.min(108, z + 2), pal.agedBrass, 'brass');
+      fillBox(g, 83, rampY + 17, z, 94, rampY + 19, Math.min(108, z + 2), pal.agedBrass, 'brass');
     }
   }
 
   // 3. Heavy cast-iron portcullis fork gate holding back the boulder (z = 47..55, y = 46..96)
   for (const gx of [18, 89]) {
-    fillBox(g, gx - 3, 46, 48, gx + 3, 94, 54, pal.darkIron, 'metallic_forged');
-    fillBox(g, gx - 4, 46, 47, gx + 4, 51, 55, pal.agedBrass, 'metallic_forged');
+    fillBox(g, gx - 3, 46, 48, gx + 3, 94, 54, pal.darkIron, 'iron');
+    fillBox(g, gx - 4, 46, 47, gx + 4, 51, 55, pal.agedBrass, 'brass');
   }
   // Riveted overhead gate crossbeam + ratchet pawl box on +X end
-  fillBox(g, 15, 90, 47, 92, 95, 55, pal.darkIron, 'metallic_forged');
-  fillBox(g, 17, 95, 48, 90, 96, 54, pal.agedBrass, 'metallic_forged');
-  fillBox(g, 86, 86, 46, 95, 96, 56, pal.agedBrass, 'metallic_forged');
+  fillBox(g, 15, 90, 47, 92, 95, 55, pal.darkIron, 'iron');
+  fillBox(g, 17, 95, 48, 90, 96, 54, pal.agedBrass, 'brass');
+  fillBox(g, 86, 86, 46, 95, 96, 56, pal.agedBrass, 'brass');
   fillBox(g, 89, 89, 55, 92, 92, 57, pal.triggerGlow, 'emissive_rune');
   // Four forged-steel fork tines descending to restrain the boulder
   for (const fx of [36, 48, 60, 72]) {
-    fillBox(g, fx - 2, 54, 50, fx + 2, 91, 53, pal.forgedSteel, 'metallic_forged');
-    fillBox(g, fx - 1, 51, 51, fx + 1, 54, 52, pal.forgedSteel, 'metallic_forged');
+    fillBox(g, fx - 2, 54, 50, fx + 2, 91, 53, pal.forgedSteel, 'forged_metal');
+    fillBox(g, fx - 1, 51, 51, fx + 1, 54, 52, pal.forgedSteel, 'forged_metal');
   }
 
   // 4. Multi-faceted granite boulder poised at top of chute (center 54, 79, 31)
@@ -248,7 +252,7 @@ export function build(id = entryId, ctx = {}) {
           const vz = 31 + dz;
           const facetHash = ((dx * 7 + dy * 11 + dz * 13) & 15);
           const fn = facetHash < 4 ? pal.graniteDark : (facetHash > 11 ? pal.graniteLight : pal.graniteMid);
-          setV(g, vx, vy, vz, fn, 1);
+          setV(g, vx, vy, vz, fn, 'stone');
         }
       }
     }
@@ -259,15 +263,17 @@ export function build(id = entryId, ctx = {}) {
     sculptBollard(g, px, 108, 6, 26, 3.6, 2.6, 3.3, pal.agedBrass, pal.brightBrass);
   }
   // Taut horizontal copper trip-wire across chute exit with center tension warning bead
-  strand(g, [[18, 18, 108], [54, 18, 108], [89, 18, 108]], pal.forgedCopper, 1.1, 'metallic_forged');
+  strand(g, [[18, 18, 108], [54, 18, 108], [89, 18, 108]], pal.forgedCopper, 1.1, 'brass');
   fillBox(g, 53, 17, 107, 55, 19, 109, pal.triggerGlow, 'emissive_rune');
   // Angled copper trigger linkage rod ascending from right bollard to overhead ratchet pawl box
-  strand(g, [[89, 20, 108], [95, 52, 80], [91, 90, 52]], pal.forgedCopper, 1.3, 'metallic_forged');
+  strand(g, [[89, 20, 108], [95, 52, 80], [91, 90, 52]], pal.forgedCopper, 1.3, 'brass');
 
   ctx?.inspectGrid?.(g, 'root');
 
-  return finish(id, __w25bTagGrid(g, __W25B_RULES),
-    { ...ctx, lodLevel },
+  return finish(
+    id,
+    g,
+    { ...ctx, lodLevel, inspectGrid: undefined },
     {
       roughness: 0.80,
       metalness: 0.30,
@@ -283,87 +289,3 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
-
-
-
-
-function __w25bClassifyColor(rgb, rules) {
-  const r = (rgb >> 16) & 255;
-  const g = (rgb >> 8) & 255;
-  const b = rgb & 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  const s = max === 0 ? 0 : d / max;
-  const v = max / 255;
-  let h = 0;
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
-  }
-  for (const rule of rules) {
-    if (rule(r, g, b, h, s, v)) return rule.key;
-  }
-  return rules.fallback;
-}
-function __w25bTagGrid(gridObj, rules) {
-  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
-  const newKeys = [];
-  const keyToId = new Map();
-  const getId = (k) => {
-    if (keyToId.has(k)) return keyToId.get(k);
-    newKeys.push(k);
-    const id = newKeys.length;
-    keyToId.set(k, id);
-    return id;
-  };
-  const cells = gridObj.cells;
-  for (let i = 0; i < cells.length; i++) {
-    const val = cells[i];
-    if (val === 0) continue;
-    const rgb = val & 0xffffff;
-    const key = __w25bClassifyColor(rgb, rules);
-    const mid = getId(key);
-    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
-  }
-  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
-  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
-  return gridObj;
-}
-function __w25bRule(key, fn) { fn.key = key; return fn; }
-function __w25bWrapHandle(buildFn, rules) {
-  return function(...args) {
-    let lastGrid = null;
-    const ctxIdx = args.length >= 2 ? 1 : (args.length === 1 && args[0] && typeof args[0] === 'object' ? 0 : -1);
-    if (ctxIdx >= 0 && args[ctxIdx] && typeof args[ctxIdx] === 'object') {
-      const origInspect = args[ctxIdx].inspectGrid;
-      args[ctxIdx] = {
-        ...args[ctxIdx],
-        inspectGrid: (g, name) => {
-          __w25bTagGrid(g, rules);
-          lastGrid = g;
-          if (typeof origInspect === 'function') origInspect(g, name);
-        },
-      };
-    }
-    const res = buildFn(...args);
-    if (res && res.object3D && lastGrid) {
-      const mKeys = lastGrid.materialKeys;
-      res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
-          node.userData.materialKey = mKeys[0] || rules.fallback;
-        }
-      });
-    }
-    return res;
-  };
-}
-
-const __W25B_RULES = (() => {
-      const rules = [
-        __w25bRule('emissive_rune', (r,g,b,h,s,v) => h >= 10 && h <= 55 && s > 0.60 && v > 0.70),
-        __w25bRule('brass', (r,g,b,h,s,v) => h >= 22 && h <= 55 && s > 0.30),
-        __w25bRule('iron', (r,g,b,h,s,v) => v < 0.28 && s < 0.25),
-      ]; rules.fallback = 'ashlar'; return rules;
-    })();

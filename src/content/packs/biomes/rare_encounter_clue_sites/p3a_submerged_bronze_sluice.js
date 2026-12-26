@@ -17,7 +17,8 @@
  *   upstream headwater pool, downstream plunge pool, sluice spill `cascade`, and turbulent `jet`.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_clu_submerged_bronze_sluice';
 
@@ -286,7 +287,7 @@ function addBoulder(g, cx, cy, cz, rx, ry, rz, P) {
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   const P = {
     siltDark: 0x524b3d,
@@ -659,10 +660,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   paintRuneBlock2(g, 28, 22, 66, P.runeTealCore);
   paintRuneBlock2(g, 28, 24, 66, P.runeTealBright);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (gr > r + 10 && gr > b + 6) return 'moss';
-    if (r > gr + 16 && gr > b + 10 && r > 105) return 'bronze';
-    if (r < 75 && gr < 78 && b < 86) return 'basalt';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 10 && gr > b + 6) return 'foliage';
+    if (r > gr + 16 && gr > b + 10 && r > 105) return 'brass';
     if (y <= 5 && r < 95 && gr < 82) return 'soil';
     return 'stone';
   });
@@ -696,10 +696,7 @@ export default Object.freeze({
 });
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -719,7 +716,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

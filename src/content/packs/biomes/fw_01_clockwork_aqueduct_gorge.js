@@ -14,7 +14,8 @@
  *   gate mechanism (`kineticMetadata`, `kineticParts: []`).
  */
 
-import { finish, grid, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c1_biome_clockwork_ruststone_aqueduct_gorge';
 export const entryId = ITEM_ID;
@@ -254,7 +255,7 @@ function addDesertScrub(g, cx, baseY, cz, P) {
 }
 
 export function build(options = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   const P = {
     bedrockDark: coarsePaint('ashlar', 0x563226, 6),
@@ -577,10 +578,10 @@ export function build(options = {}) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (gr > r + 8 && gr > b + 6) return 'moss';
-    if (r > gr * 1.35 && r > b * 1.5 && r > 35) return 'sandstone';
-    if (r > gr + 20 && r > 105) return 'sandstone';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 8 && gr > b + 6) return 'foliage';
+    if (r > gr * 1.35 && r > b * 1.5 && r > 35) return 'stone';
+    if (r > gr + 20 && r > 105) return 'ashlar';
     if (y <= 6 && r < 95 && gr < 80) return 'soil';
     return 'stone';
   });
@@ -603,10 +604,7 @@ export function build(options = {}) {
 export default build;
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -626,7 +624,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

@@ -17,7 +17,8 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_rdw_roadwatch_timber_lookout';
 
@@ -249,8 +250,9 @@ function addTimberBrace(g, p0, p1, radius, color) {
   strand(g, [p0, p1], color, radius, 'timber');
 }
 
-function _buildRoomKitBase(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
+  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['ashlar'] });
   const { a, b, c, d, grade } = facadePlan;
 
   const P = {
@@ -314,7 +316,7 @@ function _buildRoomKitBase(ctx = {}) {
     [P.ropeTan, 'fabric'],
   ]);
   const resolveMat = (col, mat) => {
-    if (typeof mat === 'string' && mat.length > 0 && mat !== 'matte_voxel') {
+    if (typeof mat === 'string' && mat.length > 0) {
       if (mat === 'emissive_glass' || mat === 'emissive_lamp') return 'emissive_rune';
       return mat;
     }

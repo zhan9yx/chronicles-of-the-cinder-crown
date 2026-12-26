@@ -15,7 +15,8 @@
  *   `interiorMeta.waterCavities` (zero flat painted water planes).
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_rdw_caravan_campfire_laager';
@@ -555,8 +556,9 @@ function addWatchtower(g, cx, cz, P, glassSpecs, clothSpecs) {
   });
 }
 
-function _buildRoomKitBase(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
+  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['ashlar'] });
 
   const P = {
     earthDark: 0x4b4036,
@@ -625,7 +627,7 @@ function _buildRoomKitBase(ctx = {}) {
     [P.ropeCoil, 'fabric'],
   ]);
   const resolveMat = (col, mat) => {
-    if (typeof mat === 'string' && mat.length > 0 && mat !== 'matte_voxel') {
+    if (typeof mat === 'string' && mat.length > 0) {
       if (mat === 'emissive_glass' || mat === 'emissive_lamp') return 'emissive_rune';
       return mat;
     }

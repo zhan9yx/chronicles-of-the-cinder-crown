@@ -15,7 +15,8 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_dw_clockwork_sluice_floodgate';
 
@@ -141,7 +142,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -344,7 +345,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const finishCtx = { ...ctx, lodLevel: lod };
 
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   const P = {
     basaltDark: coarsePaint('ashlar', 0x333840, 6),
@@ -476,7 +477,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     [34, 40, 34, 3, 8, 3, P.mossDeep],
     [98, 42, 64, 3, 9, 3, P.mossBright],
   ]) {
-    g.ellipsoid(mx, my, mz, rx, ry, rz, col, 'matte_voxel');
+    g.ellipsoid(mx, my, mz, rx, ry, rz, col, 'foliage');
   }
 
   // =========================================================================
@@ -573,10 +574,9 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (gr > r + 10 && gr > b + 6) return 'moss';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 10 && gr > b + 6) return 'foliage';
     if (r > gr + 15 && r > 80 && b < 80) return 'timber';
-    if (r < 78 && gr < 80 && b < 88) return 'basalt';
     return 'stone';
   });
   return finish(entryId, g, finishCtx, {
@@ -665,10 +665,7 @@ export function build(...args) {
 }
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -688,7 +685,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

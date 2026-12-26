@@ -377,7 +377,7 @@ const PAL = Object.freeze({
 
 function buildHangingBrazierCageGrid() {
   // Real separable movable child submesh: rusted wrought-iron hanging brazier cage at 0.0625m
-  const bg = new VoxelCraftGrid(13, 19, 13, { voxelSizeMeters: VS });
+  const bg = new VoxelCraftGrid(13, 19, 13, { voxelSizeMeters: VS, materialKeys: ['forged_metal'] });
   const ironMat = paint('metal', PAL.rustedIron);
 
   // Suspension chain link at top (y = 13..18)
@@ -408,7 +408,7 @@ function drawWallSconceZ(g, cx, cy, wallZ, outDir, ironMat) {
 }
 
 function buildTurretRuinVoxels() {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
 
   const mats = {
     graniteDamp: paint('ashlar', PAL.graniteDamp),
@@ -755,10 +755,7 @@ function buildTurretRuinVoxels() {
   return { g, glassPanes, clothParts };
 }
 
-function _retagTurretMatte(g) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignTurretSemanticMaterials(g) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -778,16 +775,16 @@ function _retagTurretMatte(g) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const r = (rgb >>> 16) & 255;
       const gr = (rgb >>> 8) & 255;
       const b = rgb & 255;
       if (gr > r + 6 && gr > b + 6) {
-        key = 'moss_tuft';
+        key = 'foliage';
       } else if (r > gr + 16 && r > b + 16 && r < 160) {
-        key = 'bark_rough';
+        key = 'timber';
       } else if (r < 75 && gr < 68 && b < 68 && Math.abs(r - b) <= 18) {
-        key = 'metal';
+        key = 'forged_metal';
       } else {
         key = 'ashlar';
       }
@@ -803,13 +800,13 @@ function _retagTurretMatte(g) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const { g, glassPanes, clothParts } = buildTurretRuinVoxels();
   const brazierGrid = buildHangingBrazierCageGrid();
-  _retagTurretMatte(g);
-  _retagTurretMatte(brazierGrid);
+  assignTurretSemanticMaterials(g);
+  assignTurretSemanticMaterials(brazierGrid);
 
   ctx.inspectGrid?.(g, 'root');
   ctx.inspectGrid?.(brazierGrid, BRAZIER_NODE);
 
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0, inspectGrid: undefined };
   const handle = finish(id, g, effectiveCtx, {
     roughness: 0.88,
     metalness: 0.14,

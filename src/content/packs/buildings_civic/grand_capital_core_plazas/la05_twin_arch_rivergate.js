@@ -26,7 +26,8 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const id = 'c9_cap_dc_twin_arch_rivergate';
 export const entryId = id;
@@ -425,11 +426,12 @@ function makeTiledScaledGrid(isLod0) {
   const SD = Math.round(D * SCALE); // 200
   const SX = 150;
   const SY = 138;
+  const mkTileGrid = (tw, th, td) => new VoxelCraftGrid(tw, th, td, { voxelSizeMeters: VS, materialKeys: [MAT_ASHLAR] });
   const tiles = [
-    { ox: 0, oy: 0, w: SX, h: SY, g: grid(SX, SY, SD, VS) },
-    { ox: SX, oy: 0, w: SW - SX, h: SY, g: grid(SW - SX, SY, SD, VS) },
-    { ox: 0, oy: SY, w: SX, h: SH - SY, g: grid(SX, SH - SY, SD, VS) },
-    { ox: SX, oy: SY, w: SW - SX, h: SH - SY, g: grid(SW - SX, SH - SY, SD, VS) },
+    { ox: 0, oy: 0, w: SX, h: SY, g: mkTileGrid(SX, SY, SD) },
+    { ox: SX, oy: 0, w: SW - SX, h: SY, g: mkTileGrid(SW - SX, SY, SD) },
+    { ox: 0, oy: SY, w: SX, h: SH - SY, g: mkTileGrid(SX, SH - SY, SD) },
+    { ox: SX, oy: SY, w: SW - SX, h: SH - SY, g: mkTileGrid(SW - SX, SH - SY, SD) },
   ];
   const paintMap = createPaintLookup(isLod0);
   const resolveShader = (col) => {
@@ -438,7 +440,7 @@ function makeTiledScaledGrid(isLod0) {
     return col;
   };
   const resolveMat = (col, mat) => {
-    if (mat && mat !== 'matte_voxel') return mat;
+    if (typeof mat === 'string' && mat.length > 0) return mat;
     if (typeof col === 'number' && COLOR_TO_MAT.has(col)) return COLOR_TO_MAT.get(col);
     return MAT_ASHLAR;
   };
@@ -770,7 +772,23 @@ function buildCornerTower(g, x0, x1, z0, z1, paneRecords, bannerRecords, sideTag
   // Tower upper lookout windows on front, rear, and outer side
   buildRecessedArchedWindow(g, { face: 'front', plane: z1, centerU: cx, y0: 136, halfW: 5, straightH: 10, archR: 5, paneRecords, tint: 0xb6d8ea });
   buildRecessedArchedWindow(g, { face: 'rear', plane: z0, centerU: cx, y0: 136, halfW: 5, straightH: 10, archR: 5, paneRecords, tint: 0xb6d8ea });
-  buildRecessedArchedWindow(g, { face: sideTag === 'west' ? 'left' : 'right', plane: sideTag === 'west' ? x0 : x1, centerU: cz, y0: 136, halfW: 5, straightH: 10, archR: 5, paneRecords, tint: 0xb6d8ea });
+  const outerSideX = sideTag === 'west' ? x0 : x1;
+  const sideOutDir = sideTag === 'west' ? -1 : 1;
+  buildRecessedArchedWindow(g, { face: sideTag === 'west' ? 'left' : 'right', plane: outerSideX, centerU: cz, y0: 136, halfW: 5, straightH: 10, archR: 5, paneRecords, tint: 0xb6d8ea });
+
+  // Side-elevation 3F architectural relief: dressed limestone corner quoins & flanking blind-arch niches
+  for (let yq = PLATE + 4; yq <= towerTopY - 8; yq += 8) {
+    g.box(outerSideX, yq, z0, outerSideX + sideOutDir, yq + 4, z0 + 5, PALETTE.trim, MAT_ASHLAR);
+    g.box(outerSideX, yq, z1 - 5, outerSideX + sideOutDir, yq + 4, z1, PALETTE.trim, MAT_ASHLAR);
+  }
+  for (const nz of [cz - 24, cz + 24]) {
+    if (nz - 8 > z0 + 5 && nz + 8 < z1 - 5) {
+      g.box(outerSideX, 134, nz - 8, outerSideX + sideOutDir, 136, nz + 8, PALETTE.trim, MAT_ASHLAR);
+      g.box(outerSideX, 148, nz - 8, outerSideX + sideOutDir, 150, nz + 8, PALETTE.trim, MAT_ASHLAR);
+      g.box(outerSideX, 136, nz - 7, outerSideX, 148, nz + 7, PALETTE.darkStone, MAT_STONE);
+      g.box(outerSideX, 136, nz - 1, outerSideX + sideOutDir, 148, nz + 1, PALETTE.stoneAlt, MAT_ASHLAR);
+    }
+  }
 
   // 2nd-story tower windows on front & rear
   buildRecessedArchedWindow(g, { face: 'front', plane: z1, centerU: cx, y0: 84, halfW: 5, straightH: 16, archR: 5, paneRecords, tint: 0xa9cfe0 });

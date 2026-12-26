@@ -1,4 +1,5 @@
-import { grid, paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const id = 'c6_lab_resonance_sub_cluster';
 
@@ -50,7 +51,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS, materialKeys: ['stone'] });
   const cx = 32;
   const cz = 28;
 
@@ -81,7 +82,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const RUNE_VIOLET = 0xc084fc;
   const RUNE_CYAN = 0x67e8f9;
 
-  const setVox = (x, y, z, col, mat = 'matte_voxel') => {
+  const setVox = (x, y, z, col, mat = 'stone') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -123,7 +124,7 @@ export function build(idOrCtx = {}, maybeCtx) {
               else if (isStrata) col = BASALT_DEEP;
               else if (dx + dz > 0) col = BASALT_LIGHT;
               else col = BASALT_MID;
-              setVox(vx, y, vz, col, 'matte_voxel');
+              setVox(vx, y, vz, col, 'stone');
             }
           }
         }
@@ -153,7 +154,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const ry = Math.round(omt * omt * p0[1] + 2 * omt * t * p1[1] + t * t * p2[1]);
       const rz = Math.round(omt * omt * p0[2] + 2 * omt * t * p1[2] + t * t * p2[2]);
       setVox(rx, ry, rz, i % 4 === 0 ? RUNE_WHITE : rCol, 'emissive_rune');
-      setVox(rx, ry - 1, rz, BASALT_DEEP, 'matte_voxel');
+      setVox(rx, ry - 1, rz, BASALT_DEEP, 'stone');
     }
   }
 
@@ -274,7 +275,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const isRidge = isShell && (Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1);
 
           let col;
-          let mat = 'matte_voxel';
+          let mat = 'translucent_crystal';
           if (isApex) {
             col = t > 0.93 ? RUNE_WHITE : cTip;
             mat = 'emissive_rune';

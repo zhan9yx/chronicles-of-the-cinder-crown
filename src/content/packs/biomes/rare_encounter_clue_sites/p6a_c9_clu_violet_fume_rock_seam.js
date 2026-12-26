@@ -59,14 +59,14 @@ function stampCrystalSpire(g, bx, by, bz, dxDir, dyLen, dzDir, radius, outerCol,
       for (let oz = -r; oz <= r; oz += 1) {
         if (Math.abs(ox) + Math.abs(oz) > r + 1) continue;
         const isCore = Math.abs(ox) <= 1 && Math.abs(oz) <= 1 && t > Math.floor(dyLen * 0.35);
-        g.set(cx + ox, cy, cz + oz, isCore ? coreCol : outerCol);
+        g.set(cx + ox, cy, cz + oz, isCore ? coreCol : outerCol, isCore ? 'emissive_rune' : 'translucent_crystal');
       }
     }
   }
 }
 
 function buildVioletFumeRockSeamGrid(isHighDetail) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['stone'] });
 
   // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json
   // 1-voxel (0.025m) paint() sampling in LOD0; smooth hex fallback in LOD1
@@ -110,15 +110,15 @@ function buildVioletFumeRockSeamGrid(isHighDetail) {
       if (seamDist < 5.2 && rad < 0.78) {
         // Deep hollow mineral seam floor & mineral crust lining
         const floorH = Math.max(4, Math.min(18, Math.round((0.8 - rad) * 18)));
-        g.box(x, 0, z, x, floorH - 2, z, basalt);
-        g.box(x, floorH - 1, z, x, floorH, z, seamDist < 2.2 ? amethyst : crust);
+        g.box(x, 0, z, x, floorH - 2, z, basalt, 'stone');
+        g.box(x, floorH - 1, z, x, floorH, z, seamDist < 2.2 ? amethyst : crust, seamDist < 2.2 ? 'translucent_crystal' : 'stone');
       } else {
         const isSeamRim = seamDist < 8.5 && rad < 0.82;
         for (let y = 0; y <= h; y += 1) {
           const isStrataBand = Math.floor(y / 9) % 2 === 1;
           let col = isStrataBand ? shale : basalt;
           if (isSeamRim && y > h - 6) col = crust;
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'stone');
         }
       }
     }
@@ -144,20 +144,20 @@ function buildVioletFumeRockSeamGrid(isHighDetail) {
   // 4. Expedition clue props: driven iron survey piton, wooden marker stake & bronze field lantern
   // Iron piton hammered into lower West crag ledge with bronze ring
   g.box(26, 14, 64, 30, 22, 68, pitonIron, 'forged_metal');
-  g.box(25, 22, 63, 31, 24, 69, lanternBronze, 'forged_metal');
+  g.box(25, 22, 63, 31, 24, 69, lanternBronze, 'brass');
 
   // Wooden geological survey stake driven near South-East entrance to seam
-  g.box(74, 4, 76, 77, 26, 79, woodStake);
-  g.box(72, 20, 75, 80, 24, 76, lanternBronze, 'forged_metal');
+  g.box(74, 4, 76, 77, 26, 79, woodStake, 'timber');
+  g.box(72, 20, 75, 80, 24, 76, lanternBronze, 'brass');
 
   // Bronze expedition field lantern resting flat on a level rock shelf (x=54..62, z=74..82)
-  g.box(52, 0, 72, 64, 11, 84, shale);
-  g.box(54, 12, 74, 62, 14, 82, lanternBronze, 'forged_metal');
+  g.box(52, 0, 72, 64, 11, 84, shale, 'stone');
+  g.box(54, 12, 74, 62, 14, 82, lanternBronze, 'brass');
   g.box(55, 15, 75, 61, 23, 81, pitonIron, 'forged_metal');
   g.clearBox(56, 16, 76, 60, 22, 80);
-  g.box(57, 16, 77, 59, 21, 79, violetCore);
-  g.box(54, 24, 74, 62, 26, 82, lanternBronze, 'forged_metal');
-  g.box(56, 27, 76, 60, 29, 80, lanternBronze, 'forged_metal');
+  g.box(57, 16, 77, 59, 21, 79, violetCore, 'emissive_rune');
+  g.box(54, 24, 74, 62, 26, 82, lanternBronze, 'brass');
+  g.box(56, 27, 76, 60, 29, 80, lanternBronze, 'brass');
 
   return g;
 }
@@ -167,12 +167,12 @@ export function buildVioletFumeRockSeam(id = entryId, ctx = {}) {
   const resolvedId = typeof id === 'string' && id ? id : entryId;
   const lodLevel = rawCtx.lodLevel ?? rawCtx.lod ?? 0;
   const isHighDetail = lodLevel === 0;
-  const effectiveCtx = { ...rawCtx, lodLevel };
+  const effectiveCtx = { ...rawCtx, lodLevel, inspectGrid: undefined };
 
   const g = buildVioletFumeRockSeamGrid(isHighDetail);
-  effectiveCtx?.inspectGrid?.(g, 'root');
+  rawCtx?.inspectGrid?.(g, 'root');
 
-  return finish(resolvedId, __w25bTagGrid(g, __W25B_RULES), effectiveCtx, {
+  return finish(resolvedId, g, effectiveCtx, {
     roughness: 0.72,
     metalness: 0.24,
     groundOffsetY: 0,
@@ -184,86 +184,3 @@ export function buildVioletFumeRockSeam(id = entryId, ctx = {}) {
 export const build = buildVioletFumeRockSeam;
 export const buildVisual = buildVioletFumeRockSeam;
 export default buildVioletFumeRockSeam;
-
-
-
-function __w25bClassifyColor(rgb, rules) {
-  const r = (rgb >> 16) & 255;
-  const g = (rgb >> 8) & 255;
-  const b = rgb & 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  const s = max === 0 ? 0 : d / max;
-  const v = max / 255;
-  let h = 0;
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
-  }
-  for (const rule of rules) {
-    if (rule(r, g, b, h, s, v)) return rule.key;
-  }
-  return rules.fallback;
-}
-function __w25bTagGrid(gridObj, rules) {
-  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
-  const newKeys = [];
-  const keyToId = new Map();
-  const getId = (k) => {
-    if (keyToId.has(k)) return keyToId.get(k);
-    newKeys.push(k);
-    const id = newKeys.length;
-    keyToId.set(k, id);
-    return id;
-  };
-  const cells = gridObj.cells;
-  for (let i = 0; i < cells.length; i++) {
-    const val = cells[i];
-    if (val === 0) continue;
-    const rgb = val & 0xffffff;
-    const key = __w25bClassifyColor(rgb, rules);
-    const mid = getId(key);
-    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
-  }
-  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
-  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
-  return gridObj;
-}
-function __w25bRule(key, fn) { fn.key = key; return fn; }
-function __w25bWrapHandle(buildFn, rules) {
-  return function(...args) {
-    let lastGrid = null;
-    const ctxIdx = args.length >= 2 ? 1 : (args.length === 1 && args[0] && typeof args[0] === 'object' ? 0 : -1);
-    if (ctxIdx >= 0 && args[ctxIdx] && typeof args[ctxIdx] === 'object') {
-      const origInspect = args[ctxIdx].inspectGrid;
-      args[ctxIdx] = {
-        ...args[ctxIdx],
-        inspectGrid: (g, name) => {
-          __w25bTagGrid(g, rules);
-          lastGrid = g;
-          if (typeof origInspect === 'function') origInspect(g, name);
-        },
-      };
-    }
-    const res = buildFn(...args);
-    if (res && res.object3D && lastGrid) {
-      const mKeys = lastGrid.materialKeys;
-      res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
-          node.userData.materialKey = mKeys[0] || rules.fallback;
-        }
-      });
-    }
-    return res;
-  };
-}
-
-const __W25B_RULES = (() => {
-      const rules = [
-        __w25bRule('emissive_rune', (r,g,b,h,s,v) => h >= 245 && h <= 325 && s > 0.30 && v > 0.35),
-        __w25bRule('brass', (r,g,b,h,s,v) => h >= 34 && h <= 56 && s > 0.40 && v > 0.45),
-        __w25bRule('timber', (r,g,b,h,s,v) => h >= 14 && h <= 40 && s > 0.25 && v < 0.60),
-      ]; rules.fallback = 'stone'; return rules;
-    })();

@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_orcish_subterranean_granary_cabin';
 
@@ -235,7 +236,7 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 
 function _buildRoomKitBase(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
-  const g = grid(W, H, D, VS);
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
   const matMap = new Map([
     [PALETTE.stoneMegalith, 'stone'],
     [PALETTE.stoneMid, 'ashlar'],
@@ -260,7 +261,7 @@ function _buildRoomKitBase(id, ctx = {}) {
     [PALETTE.lampOil, 'emissive_rune'],
   ]);
   const resolveMat = (col, mat) => {
-    if (typeof mat === 'string' && mat.length > 0 && mat !== 'matte_voxel') {
+    if (typeof mat === 'string' && mat.length > 0) {
       if (mat === 'emissive_lamp' || mat === 'emissive_glass') return 'emissive_rune';
       return mat;
     }

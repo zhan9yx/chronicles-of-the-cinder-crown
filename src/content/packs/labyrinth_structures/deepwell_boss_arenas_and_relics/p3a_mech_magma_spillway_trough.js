@@ -13,7 +13,8 @@
  *   slag-skimming grates, and glowing ember side vents (`emissive_lamp`).
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_dwb_mech_magma_spillway_trough';
 
@@ -292,7 +293,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const step = lod >= 1 ? 2 : 1;
   const voxelSize = VOXEL_SIZE * step;
-  const g = grid(Math.ceil(DIM_X / step), Math.ceil(DIM_Y / step), Math.ceil(DIM_Z / step), voxelSize);
+  const g = new VoxelCraftGrid(Math.ceil(DIM_X / step), Math.ceil(DIM_Y / step), Math.ceil(DIM_Z / step), { voxelSizeMeters: voxelSize, materialKeys: ['stone'] });
   const op = createScaledOps(g, step);
 
   const bStep = step === 1 ? 4 : 2;
@@ -527,9 +528,8 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   op.clearBox(25, CONDUIT_FLOOR_VY, 33, 123, 29, 62);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > gr + 18 && gr > b + 12 && r > 110) return 'bronze';
-    if (r < 85 && gr < 85 && b < 92) return 'basalt';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (r > gr + 18 && gr > b + 12 && r > 110) return 'brass';
     return 'stone';
   });
   return finish(entryId, g, { ...ctx, lodLevel: 0, lod: 0, lodStep: 1 }, {
@@ -628,10 +628,7 @@ export function build(...args) {
 }
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -651,7 +648,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

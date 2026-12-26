@@ -1,6 +1,6 @@
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { MASTER, finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { MASTER, finish, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_demon_ravine_watchpost';
 
@@ -209,14 +209,16 @@ function carvePointedWatchWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
 }
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
-  const g = grid(232, 208, 192, VS);
+  const g = new VoxelCraftGrid(232, 208, 192, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
 
   const mat = {
     slateBase: paint('ashlar', 0x2c2d34, { courseH: 6, blockW: 12, variance: 0.08 }),
     slateDark: paint('ashlar', 0x363842, { courseH: 6, blockW: 12, variance: 0.08 }),
     slateWall: paint('ashlar', 0x454754, { courseH: 6, blockW: 14, variance: 0.09 }),
     slateCap: paint('ashlar', 0x626678, { courseH: 5, blockW: 10, variance: 0.07 }),
+    slateQuoin: paint('ashlar', 0x767c92, { courseH: 5, blockW: 10, variance: 0.06 }),
     floorStone: paint('ashlar', 0x4d4f5c),
+    cliffMoss: paint('plaster', 0x425444, { variance: 0.09 }),
     iron: 0x1d1f26,
     ironLight: paint('metal', 0x4b4f5c),
     silverTrim: paint('metal', 0xa2a8b8),
@@ -232,7 +234,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     [mat.slateDark, 'ashlar'],
     [mat.slateWall, 'ashlar'],
     [mat.slateCap, 'ashlar'],
+    [mat.slateQuoin, 'ashlar'],
     [mat.floorStone, 'ashlar'],
+    [mat.cliffMoss, 'foliage'],
     [mat.iron, 'iron'],
     [mat.ironLight, 'forged_metal'],
     [mat.silverTrim, 'forged_metal'],
@@ -243,7 +247,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     [mat.signalGlow, 'emissive_rune'],
   ]);
   const resolveMat = (col, m) => {
-    if (typeof m === 'string' && m.length > 0 && m !== 'matte_voxel') {
+    if (typeof m === 'string' && m.length > 0) {
       if (m === 'emissive_lamp' || m === 'emissive_glass') return 'emissive_rune';
       return m;
     }
@@ -269,30 +273,33 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     g.box(PLAN_A - out, y0, PLAN_C - out, PLAN_B + out, y0 + 4, PLAN_D + out, mat.slateBase);
   }
   g.box(PLAN_A - 3, GRADE - 1, PLAN_C - 3, PLAN_B + 3, GRADE + 1, PLAN_D + 3, mat.slateCap);
+  // Subtle damp ravine lichen patches hugging the lower plinth ledges
+  for (let mx = PLAN_A + 4; mx <= PLAN_B - 4; mx += 18) {
+    g.box(mx, GRADE - 3, PLAN_D + 2, mx + 7, GRADE - 1, PLAN_D + 4, mat.cliffMoss, 'foliage');
+    g.box(mx, GRADE - 3, PLAN_C - 4, mx + 7, GRADE - 1, PLAN_C - 2, mat.cliffMoss, 'foliage');
+  }
 
-  // Heavy chamfered dark-stone corner watchtower piers grounded 100% to gy=0.
+  // Heavy chamfered dark-stone corner watchtower piers grounded 100% to gy=0, accented with silver-slate quoins.
   for (const cx of [PLAN_A - 2, PLAN_B + 2]) {
     for (const cz of [PLAN_C - 2, PLAN_D + 2]) {
       const sx = cx < PLAN_MID ? -1 : 1;
       const sz = cz < 92 ? -1 : 1;
-      g.box(
-        Math.min(cx, cx + sx * 8),
-        0,
-        Math.min(cz, cz + sz * 8),
-        Math.max(cx, cx + sx * 8),
-        FLOOR_2,
-        Math.max(cz, cz + sz * 8),
-        mat.slateDark,
-      );
-      g.box(
-        Math.min(cx, cx + sx * 6),
-        FLOOR_2,
-        Math.min(cz, cz + sz * 6),
-        Math.max(cx, cx + sx * 6),
-        PLATE,
-        Math.max(cz, cz + sz * 6),
-        mat.slateBase,
-      );
+      const xMin1 = Math.min(cx, cx + sx * 8);
+      const xMax1 = Math.max(cx, cx + sx * 8);
+      const zMin1 = Math.min(cz, cz + sz * 8);
+      const zMax1 = Math.max(cz, cz + sz * 8);
+      g.box(xMin1, 0, zMin1, xMax1, FLOOR_2, zMax1, mat.slateDark);
+      for (let yq = GRADE + 4; yq <= FLOOR_2 - 8; yq += 10) {
+        g.box(xMin1, yq, zMin1, xMax1, yq + 4, zMax1, mat.slateQuoin);
+      }
+      const xMin2 = Math.min(cx, cx + sx * 6);
+      const xMax2 = Math.max(cx, cx + sx * 6);
+      const zMin2 = Math.min(cz, cz + sz * 6);
+      const zMax2 = Math.max(cz, cz + sz * 6);
+      g.box(xMin2, FLOOR_2, zMin2, xMax2, PLATE, zMax2, mat.slateBase);
+      for (let yq = FLOOR_2 + 6; yq <= PLATE - 8; yq += 10) {
+        g.box(xMin2, yq, zMin2, xMax2, yq + 3, zMax2, mat.slateQuoin);
+      }
       // Wrought-iron corner spine finials.
       g.box(cx + sx * 6, FLOOR_2 + 12, cz + sz * 6, cx + sx * 7, FLOOR_2 + 22, cz + sz * 7, mat.iron);
     }
@@ -417,6 +424,12 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 4. FRONT STONE-ARCHED DUTY PORCH & WROUGHT-IRON SIGNAL LANTERNS
   // =========================================================================
   g.box(PLAN_MID - 17, FLOOR_1 + 1, PLAN_D + 1, PLAN_MID + 17, FLOOR_2 - 3, porchZ1, mat.slateDark);
+  // Contrasting dressed stone porch cornice, corner quoins & timber-iron tie-brackets
+  g.box(PLAN_MID - 18, FLOOR_2 - 4, PLAN_D + 1, PLAN_MID + 18, FLOOR_2 - 2, porchZ1 + 1, mat.slateQuoin);
+  for (let yq = FLOOR_1 + 4; yq <= FLOOR_2 - 8; yq += 8) {
+    g.box(PLAN_MID - 17, yq, porchZ1 - 2, PLAN_MID - 14, yq + 3, porchZ1 + 1, mat.slateQuoin);
+    g.box(PLAN_MID + 14, yq, porchZ1 - 2, PLAN_MID + 17, yq + 3, porchZ1 + 1, mat.slateQuoin);
+  }
   clearBox(g, PLAN_MID - 10, FLOOR_1 + 1, PLAN_D - 6, PLAN_MID + 10, FLOOR_1 + 24, porchZ1 + 3);
   const stampPorch = wallFrame(g, 'front', porchZ1);
   archRing(stampPorch, {
@@ -677,7 +690,7 @@ const _S2W6_FLOORS = Object.freeze([0,1]);
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.9876,12.9875,8.8],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.168,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.8582,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.168,0,0],"yaw":0,"sizeM":[0.93,3.45,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-1.8582,"z":0,"hx":2.0131,"hz":3.04,"floorY":0,"ceiling":3.1},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":2.0531,"z":0,"hx":1.8182,"hz":3.04,"floorY":0,"ceiling":3.1},{"roomId":"f1_sleeping_loft","floorId":1,"kind":"storage","x":-1.8582,"z":0,"hx":2.0131,"hz":3.04,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_solar_room","floorId":1,"kind":"bedroom","x":2.0531,"z":0,"hx":1.8182,"hz":3.04,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-0.8516,0,0],[1.144,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_sleeping_loft","to":"f1_solar_room","points":[[-0.8516,3.25,0],[1.144,3.25,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_hearth_hall","to":"f1_sleeping_loft"}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-1.8582,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[2.0531,0,0]},{"id":"target_f1_sleeping_loft","kind":"room","at":[-1.8582,3.25,0]},{"id":"target_f1_solar_room","kind":"room","at":[2.0531,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.25,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-2.168,"z":0,"hx":1.7034,"hz":3.04,"floorY":0,"ceiling":3.1},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":1.7434,"z":0,"hx":2.1279,"hz":3.04,"floorY":0,"ceiling":3.1},{"roomId":"f1_sleeping_loft","floorId":1,"kind":"storage","x":-2.168,"z":0,"hx":1.7034,"hz":3.04,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_solar_room","floorId":1,"kind":"bedroom","x":1.7434,"z":0,"hx":2.1279,"hz":3.04,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-1.3163,0,0],[0.6795,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_sleeping_loft","to":"f1_solar_room","points":[[-1.3163,3.25,0],[0.6795,3.25,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_hearth_hall","to":"f1_sleeping_loft"}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-2.168,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[1.7434,0,0]},{"id":"target_f1_sleeping_loft","kind":"room","at":[-2.168,3.25,0]},{"id":"target_f1_solar_room","kind":"room","at":[1.7434,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
+  const handle = args[0] === ctx ? _s2w6BaseBuild(entryId, ctx) : _s2w6BaseBuild(...args);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;

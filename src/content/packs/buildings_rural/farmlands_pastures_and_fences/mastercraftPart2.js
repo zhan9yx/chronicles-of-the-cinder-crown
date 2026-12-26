@@ -18,10 +18,10 @@
  *   and `object3D.userData.voxelStats` for `pack.load()`.
  */
 
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import {
   drape,
   finish,
-  grid,
   lathe,
   paint,
   strand,
@@ -30,6 +30,9 @@ import {
 import { upgrade as _wthmUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import * as _wthmMod0 from './wt_01_castiron_pump_well.js';
 import * as _wthmMod1 from './wt_01_clay_rainwater_cistern.js';
+
+const grid = (w, h, d, voxelSizeMeters) =>
+  new VoxelCraftGrid(w, h, d, { voxelSizeMeters, materialKeys: ['stone'] });
 
 function dualTonePaint(kindA, hexA, kindB, hexB, step = 3) {
   const fnA = paint(kindA, hexA);
@@ -107,13 +110,45 @@ const _L1_RURAL_FLORA_IDS = new Set([
 
 function finishPart2RuralV3(id, g, ctx) {
   const pruneRes = g.pruneFloatingVoxels({ policy: 'ground' });
-  if (_L1_RURAL_FLORA_IDS.has(id)) {
-    _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-      if (y <= 14 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
-      if (y <= 14 && ((r < 115 && gr < 85 && b < 70) || (r > gr + 25 && b < 75))) return 'soil';
-      if (r > gr + 12 && r > 85 && b < 95 && y > 12) return 'timber';
-      return 'foliage';
-    });
+  if (!g._semanticAssigned) {
+    if (_L1_RURAL_FLORA_IDS.has(id)) {
+      assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+        if (y <= 14 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
+        if (y <= 14 && ((r < 115 && gr < 85 && b < 70) || (r > gr + 25 && b < 75))) return 'soil';
+        if (r > gr + 12 && r > 85 && b < 95 && y > 12) return 'timber';
+        return 'foliage';
+      });
+    } else if (id === 'c10_frm_thatched_beehive_rack') {
+      assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+        if (y <= 10 && Math.abs(r - b) < 20) return 'stone';
+        if (r > 155 && gr > 120 && b < 95) return 'thatch';
+        if (r > gr + 12 && b < 90) return 'timber';
+        return 'stone';
+      });
+    } else if (id === 'c10_frm_fieldside_waterjar_stand') {
+      assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+        if (y <= 10 && Math.abs(r - b) < 22) return 'stone';
+        if (r > 165 && gr > 130 && b < 90 && y > 68) return 'thatch';
+        if (r > gr + 24 && gr < 105 && b < 85 && y >= 14 && y <= 60) return 'glaze';
+        if (r > gr + 10 && b < 90) return 'timber';
+        return 'stone';
+      });
+    } else if (id === 'c10_frm_split_firewood_stack') {
+      assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+        if (y <= 10 && Math.abs(r - b) < 20) return 'stone';
+        if (y <= 8 && r < 110 && gr < 85 && b < 70) return 'soil';
+        if (r > gr + 8 && b < 110) return 'timber';
+        return 'stone';
+      });
+    } else {
+      assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+        if (gr > r + 10 && gr > b + 6) return 'foliage';
+        if (r > 160 && gr > 125 && b < 90 && y > 16) return 'thatch';
+        if (r > gr + 16 && r > 80 && b < 85 && y > 10) return 'timber';
+        if (y <= 10 && r < 110 && gr < 85 && b < 70) return 'soil';
+        return 'stone';
+      });
+    }
   }
   const h = finish(id, g, ctx);
   return attachRuralVoxelStats(h, g, pruneRes.pruned);
@@ -842,8 +877,8 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
   plantRiceGrid(22, 61, 17, 21);
   plantRiceGrid(83, 123, 11, 14);
 
-  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 155 && gr < 90 && b < 80 && y > 55) return 'cloth';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (r > 155 && gr < 90 && b < 80 && y > 55) return 'fabric';
     if (r > 160 && gr > 125 && b < 95 && y > 14) return 'foliage';
     if (gr > r + 8 && gr > b + 6) return 'foliage';
     if (r > gr + 16 && r > 85 && b < 80 && y > 12) return 'timber';
@@ -1143,8 +1178,8 @@ function buildCabbageGardenRidgeV3(id, ctx) {
   g.ellipsoid(31, 23.0, 100, 4.0, 2.6, 4.0, midLeaf);
 
   _w23aAttachAndPrune26(g);
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (y > 18 && gr > r + 3 && gr > b + 12) return 'foliage_leaf';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (y > 18 && gr > r + 3 && gr > b + 12) return 'foliage';
     if (y > 12 && r > 130 && gr > 110 && b < 115 && r > gr + 8) return 'timber';
     if (y > 12 && r > gr + 14 && r < 140 && b < 85) return 'timber';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
@@ -1234,9 +1269,9 @@ function buildPumpkinVineMoundV3(id, ctx) {
   g.box(106, 56, 89, 127, 60, 92, oakPost);
   g.box(108, 44, 90, 120, 55, 92, signPlank);
 
-  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 180 && gr > 140 && b < 70 && y < 30) return 'blossom';
-    if (r > 165 && gr > 60 && gr < 165 && b < 60 && y >= 15 && y <= 42) return 'crop_fruit';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (r > 180 && gr > 140 && b < 70 && y < 30) return 'foliage';
+    if (r > 165 && gr > 60 && gr < 165 && b < 60 && y >= 15 && y <= 42) return 'foliage';
     if (gr > r + 8 && gr > b + 8) return 'foliage';
     if (x >= 104 && z >= 84 && y >= 14) return 'timber';
     if (r > 140 && gr > 105 && b < 85 && y >= 12 && y <= 25) return 'thatch';
@@ -1379,10 +1414,10 @@ function buildGrapeTimberPergolaV3(id, ctx) {
   g.box(44, 21, 48, 94, 24, 66, cedarTimber);
 
   _w23aAttachAndPrune26(g);
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (y >= 64 && y <= 88 && b > gr + 18 && r > 60) return 'crop_fruit';
-    if (y >= 64 && y <= 88 && gr > r + 15 && r > 80 && r > b + 45) return 'crop_fruit';
-    if (gr > r + 6 && gr > b + 4 && y > 22) return 'foliage_leaf';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (y >= 64 && y <= 88 && b > gr + 18 && r > 60) return 'foliage';
+    if (y >= 64 && y <= 88 && gr > r + 15 && r > 80 && r > b + 45) return 'foliage';
+    if (gr > r + 6 && gr > b + 4 && y > 22) return 'foliage';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
     if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 70) return 'stone';
     if (r > gr + 12 && r > 60 && y > 10) return 'timber';
@@ -1570,11 +1605,11 @@ function buildHerbStonegridBedV3(id, ctx) {
   sweepTaper(g, [[89, 26, 118], [95, 31, 118]], 1.3, 1.0, terracotta);
 
   _w23aAttachAndPrune26(g);
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (y > 20 && b > gr + 25 && (r > 95 || b > r + 40)) return 'petal_blossom';
-    if (y > 24 && y < 38 && r > 215 && gr > 210 && b > 180) return 'petal_blossom';
-    if (y >= 26 && y <= 34 && r > 210 && gr > 170 && b < 70) return 'petal_blossom';
-    if (gr > r + 6 && gr > b + 4 && y > 12) return 'foliage_leaf';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (y > 20 && b > gr + 25 && (r > 95 || b > r + 40)) return 'foliage';
+    if (y > 24 && y < 38 && r > 215 && gr > 210 && b > 180) return 'foliage';
+    if (y >= 26 && y <= 34 && r > 210 && gr > 170 && b < 70) return 'foliage';
+    if (gr > r + 6 && gr > b + 4 && y > 12) return 'foliage';
     if (y > 30 && r > gr + 16 && r < 145 && b < 85) return 'timber';
     if (y >= 18 && y <= 36 && r > 125 && gr < 105 && r > gr + 40 && b < 80) return 'stone';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
@@ -2481,7 +2516,7 @@ function buildW04GoldenWheatPlotV3(id, ctx) {
   g.box(104, 22, 101, 111, 25, 105, iron, 'iron');
 
   const pruneRes = g.pruneFloatingVoxels({ policy: 'largest_component' });
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
     if (y <= 22 && Math.abs(r - b) < 22 && Math.abs(r - gr) < 22) return 'stone';
     if (y <= 24 && r < 115 && gr < 85 && b < 70) return 'soil';
     if (x >= 111 && y >= 21 && r > gr + 12 && b < 95) return 'timber';
@@ -2563,10 +2598,7 @@ function upgradeW04Part2RuralEntry(entry) {
 }
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -2586,7 +2618,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;
@@ -2599,6 +2631,7 @@ function _w22aRetagMatte(g, classify) {
   }
   g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
   g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+  g._semanticAssigned = true;
 }
 
 
@@ -2695,40 +2728,4 @@ function _w23aAttachAndPrune26(g) {
   }
 }
 
-function _w23aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
-  const oldKeys = g.materialKeys;
-  const newKeys = [];
-  const newIndex = new Map();
-  const getNewId = (key) => {
-    let id = newIndex.get(key);
-    if (!id) {
-      newKeys.push(key);
-      id = newKeys.length;
-      newIndex.set(key, id);
-    }
-    return id;
-  };
-  const { _strideY, _strideZ, cells } = g;
-  for (let idx = 0; idx < cells.length; idx += 1) {
-    const v = cells[idx];
-    if (v === 0) continue;
-    const oldId = (v >>> 24) & 0xff;
-    const rgb = v & 0xffffff;
-    let key;
-    if (oldId === matteId) {
-      const y = (idx / _strideY) | 0;
-      const rem = idx - y * _strideY;
-      const z = (rem / _strideZ) | 0;
-      const x = rem - z * _strideZ;
-      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
-    } else {
-      key = oldKeys[oldId - 1] || 'stone';
-    }
-    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
-  }
-  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
-  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
-}
+

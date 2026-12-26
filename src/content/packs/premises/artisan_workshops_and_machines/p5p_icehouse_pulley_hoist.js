@@ -10,7 +10,8 @@
  * (`translucent_crystal` + subtle `emissive_rune` crystal refraction glints), grounded at y = 0.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c11_mch_icehouse_pulley_hoist';
 export const id = entryId;
@@ -68,38 +69,47 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Heavy dark cedar gantry beams & anti-slip duckboard planks (matte_voxel)
+  // Heavy dark cedar gantry beams & anti-slip duckboard planks (timber)
   cedarVoid: 0x24160e,
   cedarDeep: 0x3b2417,
   cedarMid: 0x593824,
   cedarWarm: 0x7a5035,
   plankLight: 0x9e7350,
 
-  // Ballast stone anchor blocks (matte_voxel)
+  // Ballast stone anchor blocks (stone)
   stoneDark: 0x4b525c,
   stoneMid: 0x737d8a,
+  stoneEdge: 0x8c96a4,
 
-  // Forged-iron gussets, pulley block, ratchet gear, crank & scissor ice tongs (metallic_forged)
+  // Forged-iron gussets, pulley block, ratchet gear, crank & scissor ice tongs (forged_metal)
   ironVoid: 0x1c2026,
+  ironDark: 0x262b33,
   ironForged: 0x363d47,
   ironSteel: 0x626e7d,
   ironHighlight: 0xa2b0c2,
 
-  // Solid twisted-hemp hoisting rope & winch coil (matte_voxel)
+  // Aged brass pulley bearing caps, lantern cage & winch collar accents (brass)
+  brassDark: 0x8f6b29,
+  brassWarm: 0xc99c3e,
+  brassBright: 0xe6bf63,
+
+  // Solid twisted-hemp hoisting rope & winch coil (fabric)
   ropeDeep: 0x735936,
   ropeMid: 0x9c7e4e,
   ropeTan: 0xc2a26b,
   ropePale: 0xdec492,
 
-  // Translucent hand-sawn glacier-blue ice block (translucent_crystal)
+  // Translucent hand-sawn glacier-blue ice block (ice_crystal)
   iceDeep: 0x0369a1,
   iceBlue: 0x0ea5e9,
   iceCyan: 0x7dd3fc,
   iceFrost: 0xe0f2fe,
 
-  // Subtle internal crystalline light-refraction glints (emissive_rune)
+  // Internal crystalline light-refraction glints & warm bay work-lantern core (emissive_rune)
   iceGlint: 0xbae6fd,
   iceSparkle: 0xf0f9ff,
+  lanternAmber: 0xffb84d,
+  lanternCore: 0xffe299,
 });
 
 function hash3(x, y, z) {
@@ -108,7 +118,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'timber') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -124,7 +134,7 @@ function clearAt(g, x, y, z) {
   g.clear(xi, yi, zi);
 }
 
-function drawBeam(g, p0, p1, halfW, halfD, colorFn, mat = 'matte_voxel') {
+function drawBeam(g, p0, p1, halfW, halfD, colorFn, mat = 'timber') {
   const dist = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
   const steps = Math.max(1, Math.ceil(dist * 2.2));
   for (let i = 0; i <= steps; i++) {
@@ -163,7 +173,7 @@ function buildBaseSillsAndDuckboard(g) {
               : (x + z) % 5 === 0
                 ? PAL.cedarDeep
                 : PAL.cedarMid;
-          setMat(g, x, y, z, col, 'matte_voxel');
+          setMat(g, x, y, z, col, 'timber');
         }
       }
     }
@@ -171,8 +181,8 @@ function buildBaseSillsAndDuckboard(g) {
     // Iron end-cap straps pinning both ends of each base sill
     for (const ez of [7, 49]) {
       for (let x = sx0; x <= sx0 + 6; x++) {
-        setMat(g, x, 4, ez, PAL.ironSteel, 'metallic_forged');
-        setMat(g, x, 3, ez, PAL.ironForged, 'metallic_forged');
+        setMat(g, x, 4, ez, PAL.ironSteel, 'forged_metal');
+        setMat(g, x, 3, ez, PAL.ironForged, 'forged_metal');
       }
     }
   }
@@ -183,23 +193,28 @@ function buildBaseSillsAndDuckboard(g) {
       for (let dx = -2; dx <= 2; dx++) {
         for (let dz = -3; dz <= 3; dz++) {
           if (y === 5 && (Math.abs(dx) === 2 || Math.abs(dz) === 3)) continue;
-          const col = y >= 4 ? PAL.stoneMid : PAL.stoneDark;
-          setMat(g, bx + dx, y, bz + dz, col, 'matte_voxel');
+          const isRim = y === 5 || (y === 4 && (Math.abs(dx) === 2 || Math.abs(dz) === 3));
+          const col = isRim ? PAL.stoneEdge : y >= 3 ? PAL.stoneMid : PAL.stoneDark;
+          setMat(g, bx + dx, y, bz + dz, col, 'stone');
         }
       }
     }
+    // Forged-iron anchor clamp over each ballast block
+    setMat(g, bx, 5, bz - 1, PAL.ironSteel, 'forged_metal');
+    setMat(g, bx, 5, bz, PAL.brassWarm, 'brass');
+    setMat(g, bx, 5, bz + 1, PAL.ironSteel, 'forged_metal');
   }
 
   // Anti-slip slatted timber duckboard platform spanning the loading bay (x = 19..57, z = 12..44, y = 0..3)
   // Three longitudinal cedar sleeper runners grounded at y = 0..1
   for (const rx of [22, 38, 54]) {
     for (let z = 12; z <= 44; z++) {
-      setMat(g, rx - 1, 0, z, PAL.cedarVoid, 'matte_voxel');
-      setMat(g, rx, 0, z, PAL.cedarVoid, 'matte_voxel');
-      setMat(g, rx + 1, 0, z, PAL.cedarVoid, 'matte_voxel');
-      setMat(g, rx - 1, 1, z, PAL.cedarDeep, 'matte_voxel');
-      setMat(g, rx, 1, z, PAL.cedarMid, 'matte_voxel');
-      setMat(g, rx + 1, 1, z, PAL.cedarDeep, 'matte_voxel');
+      setMat(g, rx - 1, 0, z, PAL.cedarVoid, 'timber');
+      setMat(g, rx, 0, z, PAL.cedarVoid, 'timber');
+      setMat(g, rx + 1, 0, z, PAL.cedarVoid, 'timber');
+      setMat(g, rx - 1, 1, z, PAL.cedarDeep, 'timber');
+      setMat(g, rx, 1, z, PAL.cedarMid, 'timber');
+      setMat(g, rx + 1, 1, z, PAL.cedarDeep, 'timber');
     }
   }
   // Transverse anti-slip duckboard slats (y = 2..3) with real 1-voxel g.clear() drainage air slots between slats
@@ -211,12 +226,24 @@ function buildBaseSillsAndDuckboard(g) {
         clearAt(g, x, 3, z);
       } else {
         const isNail = (x === 22 || x === 38 || x === 54) && z % 4 === 3;
-        setMat(g, x, 2, z, PAL.cedarMid, 'matte_voxel');
+        setMat(g, x, 2, z, PAL.cedarMid, 'timber');
         if (isNail) {
-          setMat(g, x, 3, z, PAL.ironHighlight, 'metallic_forged');
+          setMat(g, x, 3, z, PAL.ironHighlight, 'forged_metal');
         } else {
           const col = (x + z) % 6 === 0 ? PAL.cedarWarm : PAL.plankLight;
-          setMat(g, x, 3, z, col, 'matte_voxel');
+          setMat(g, x, 3, z, col, 'timber');
+        }
+      }
+    }
+  }
+
+  // Ice-handling timber loading chock blocks & forged-iron tie-down cleats resting on front duckboard edge
+  for (const cx of [25, 51]) {
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = 0; dz <= 2; dz++) {
+        setMat(g, cx + dx, 4, 40 + dz, dz === 2 ? PAL.cedarDeep : PAL.cedarWarm, 'timber');
+        if (dz <= 1 && Math.abs(dx) <= 1) {
+          setMat(g, cx + dx, 5, 40 + dz, PAL.plankLight, 'timber');
         }
       }
     }
@@ -236,11 +263,11 @@ function buildCedarAFrameGantry(g) {
 
   // Left (x = 15) and Right (x = 61) A-frame timber leg pairs angling up to (y = 73, z = CZ)
   for (const ax of [15, 61]) {
-    drawBeam(g, [ax, 4, 10], [ax, 73, CZ - 2], 2, 2, woodColor, 'matte_voxel');
-    drawBeam(g, [ax, 4, 46], [ax, 73, CZ + 2], 2, 2, woodColor, 'matte_voxel');
+    drawBeam(g, [ax, 4, 10], [ax, 73, CZ - 2], 2, 2, woodColor, 'timber');
+    drawBeam(g, [ax, 4, 46], [ax, 73, CZ + 2], 2, 2, woodColor, 'timber');
 
     // Horizontal mid-height A-frame cross-tie beam (y = 30, z = 17..39)
-    drawBeam(g, [ax, 30, 17], [ax, 30, 39], 2, 1, woodColor, 'matte_voxel');
+    drawBeam(g, [ax, 30, 17], [ax, 30, 39], 2, 1, woodColor, 'timber');
 
     // Forged-iron gusset plates & corner brackets at foot, mid-tie & apex joints
     for (const [gz, gy] of [[11, 6], [45, 6], [19, 30], [37, 30], [CZ, 70]]) {
@@ -250,8 +277,32 @@ function buildCedarAFrameGantry(g) {
             if (Math.abs(dx) < 2 && Math.abs(dz) < 2) continue;
             const isRivet = (dy === 1 || dy === -1) && Math.abs(dz) === 1;
             const col = isRivet ? PAL.ironHighlight : dy === 2 ? PAL.ironSteel : PAL.ironForged;
-            setMat(g, ax + dx, gy + dy, gz + dz, col, 'metallic_forged');
+            setMat(g, ax + dx, gy + dy, gz + dz, col, 'forged_metal');
           }
+        }
+      }
+    }
+  }
+
+  // Warm icehouse work-lantern bracket mounted on left A-frame cross-tie (x = 17..21, y = 24..31, z = CZ)
+  for (let x = 16; x <= 20; x++) {
+    setMat(g, x, 31, CZ, PAL.ironSteel, 'forged_metal');
+  }
+  setMat(g, 20, 30, CZ, PAL.ironForged, 'forged_metal');
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      setMat(g, 20 + dx, 29, CZ + dz, PAL.brassWarm, 'brass');
+      setMat(g, 20 + dx, 25, CZ + dz, PAL.brassDark, 'brass');
+    }
+  }
+  for (let ly = 26; ly <= 28; ly++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const isCorner = Math.abs(dx) === 1 && Math.abs(dz) === 1;
+        if (isCorner) {
+          setMat(g, 20 + dx, ly, CZ + dz, PAL.brassDark, 'brass');
+        } else if (dx === 0 && dz === 0) {
+          setMat(g, 20, ly, CZ, ly === 27 ? PAL.lanternCore : PAL.lanternAmber, 'emissive_rune');
         }
       }
     }
@@ -264,18 +315,18 @@ function buildCedarAFrameGantry(g) {
         const isIronClamp = (x >= 13 && x <= 17) || (x >= 59 && x <= 63) || (x >= CX - 3 && x <= CX + 3);
         if (isIronClamp && (y === 71 || y === 76 || Math.abs(z - CZ) === 3)) {
           const isBolt = y === 76 && (x === 15 || x === 61 || x === CX);
-          setMat(g, x, y, z, isBolt ? PAL.ironHighlight : PAL.ironForged, 'metallic_forged');
+          setMat(g, x, y, z, isBolt ? PAL.brassBright : PAL.ironForged, isBolt ? 'brass' : 'forged_metal');
         } else {
           const col = y === 76 ? PAL.cedarWarm : y === 71 ? PAL.cedarVoid : (x + z) % 4 === 0 ? PAL.cedarDeep : PAL.cedarMid;
-          setMat(g, x, y, z, col, 'matte_voxel');
+          setMat(g, x, y, z, col, 'timber');
         }
       }
     }
   }
 
   // Diagonal cedar knee-braces locking the overhead header beam into both A-frames (y = 56..72)
-  drawBeam(g, [15, 56, CZ], [27, 72, CZ], 1, 2, woodColor, 'matte_voxel');
-  drawBeam(g, [61, 56, CZ], [49, 72, CZ], 1, 2, woodColor, 'matte_voxel');
+  drawBeam(g, [15, 56, CZ], [27, 72, CZ], 1, 2, woodColor, 'timber');
+  drawBeam(g, [61, 56, CZ], [49, 72, CZ], 1, 2, woodColor, 'timber');
 }
 
 /**
@@ -289,13 +340,13 @@ function buildPulleyAndRatchetWinch(g) {
       for (const zCheek of [CZ - 3, CZ + 3]) {
         if (y < 64 && Math.abs(dx) === 3) continue;
         const col = y === 71 || Math.abs(dx) === 3 ? PAL.ironSteel : PAL.ironForged;
-        setMat(g, CX + dx, y, zCheek, col, 'metallic_forged');
+        setMat(g, CX + dx, y, zCheek, col, 'forged_metal');
       }
     }
   }
-  // Central forged-iron axle bolt & spoked circular sheave wheel (y = 64, R = 4.2)
+  // Central forged-iron axle bolt with brass bearing end-caps & spoked circular sheave wheel (y = 64, R = 4.2)
   for (let dz = -4; dz <= 4; dz++) {
-    setMat(g, CX, 64, CZ + dz, Math.abs(dz) === 4 ? PAL.ironHighlight : PAL.ironSteel, 'metallic_forged');
+    setMat(g, CX, 64, CZ + dz, Math.abs(dz) === 4 ? PAL.brassBright : PAL.ironSteel, Math.abs(dz) === 4 ? 'brass' : 'forged_metal');
   }
   for (let dx = -4; dx <= 4; dx++) {
     for (let dy = -4; dy <= 4; dy++) {
@@ -309,10 +360,10 @@ function buildPulleyAndRatchetWinch(g) {
       } else {
         const isRim = d >= 3.3;
         const col = isRim ? PAL.ironHighlight : PAL.ironForged;
-        setMat(g, CX + dx, 64 + dy, CZ - 2, col, 'metallic_forged');
-        setMat(g, CX + dx, 64 + dy, CZ + 2, col, 'metallic_forged');
+        setMat(g, CX + dx, 64 + dy, CZ - 2, col, 'forged_metal');
+        setMat(g, CX + dx, 64 + dy, CZ + 2, col, 'forged_metal');
         if (!isRim) {
-          setMat(g, CX + dx, 64 + dy, CZ, PAL.ironSteel, 'metallic_forged');
+          setMat(g, CX + dx, 64 + dy, CZ, PAL.ironSteel, 'forged_metal');
         }
       }
     }
@@ -325,7 +376,7 @@ function buildPulleyAndRatchetWinch(g) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
         if (Math.abs(dy) + Math.abs(dz) > 1) continue;
-        setMat(g, x, wy + dy, CZ + dz, x === 67 ? PAL.ironHighlight : PAL.ironSteel, 'metallic_forged');
+        setMat(g, x, wy + dy, CZ + dz, x === 67 ? PAL.brassWarm : PAL.ironSteel, x === 67 ? 'brass' : 'forged_metal');
       }
     }
   }
@@ -338,11 +389,11 @@ function buildPulleyAndRatchetWinch(g) {
         if (d > 3.2) continue;
         const isFlange = x === 56 || x === 60;
         if (isFlange) {
-          setMat(g, x, wy + dy, CZ + dz, d > 2.4 ? PAL.ironHighlight : PAL.ironForged, 'metallic_forged');
+          setMat(g, x, wy + dy, CZ + dz, d > 2.4 ? PAL.ironHighlight : PAL.ironForged, 'forged_metal');
         } else {
           // Coiled solid hemp rope layers around drum
           const col = (x + dy + dz) % 2 === 0 ? PAL.ropeTan : PAL.ropeMid;
-          setMat(g, x, wy + dy, CZ + dz, col, 'matte_voxel');
+          setMat(g, x, wy + dy, CZ + dz, col, 'fabric');
         }
       }
     }
@@ -356,25 +407,25 @@ function buildPulleyAndRatchetWinch(g) {
       const tooth = Math.sin(ang * 10) > 0.15 ? 0.85 : 0;
       if (d > 4.0 + tooth) continue;
       const col = d > 3.8 ? PAL.ironHighlight : d > 2.2 ? PAL.ironSteel : PAL.ironForged;
-      setMat(g, 64, wy + dy, CZ + dz, col, 'metallic_forged');
+      setMat(g, 64, wy + dy, CZ + dz, col, 'forged_metal');
     }
   }
   // Ratchet locking pawl dog anchored above gear
   for (let s = 0; s <= 4; s++) {
-    setMat(g, 64, wy + 5, CZ - 4 + s, s === 4 ? PAL.ironHighlight : PAL.ironDark, 'metallic_forged');
+    setMat(g, 64, wy + 5, CZ - 4 + s, s === 4 ? PAL.brassBright : PAL.ironDark, s === 4 ? 'brass' : 'forged_metal');
   }
 
   // L-shaped forged-iron hand crank arm (x = 67, rising up to y = wy + 8) + turned oak grip handle (x = 68..72)
   for (let dy = 0; dy <= 8; dy++) {
-    setMat(g, 67, wy + dy, CZ, PAL.ironSteel, 'metallic_forged');
-    setMat(g, 67, wy + dy, CZ + 1, PAL.ironForged, 'metallic_forged');
+    setMat(g, 67, wy + dy, CZ, PAL.ironSteel, 'forged_metal');
+    setMat(g, 67, wy + dy, CZ + 1, PAL.ironForged, 'forged_metal');
   }
   for (let x = 68; x <= 72; x++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dz = -1; dz <= 1; dz++) {
         if (Math.abs(dy) + Math.abs(dz) > 1) continue;
         const isTip = x === 72;
-        setMat(g, x, wy + 8 + dy, CZ + dz, isTip ? PAL.ironHighlight : dy > 0 ? PAL.plankLight : PAL.cedarWarm, isTip ? 'metallic_forged' : 'matte_voxel');
+        setMat(g, x, wy + 8 + dy, CZ + dz, isTip ? PAL.brassBright : dy > 0 ? PAL.plankLight : PAL.cedarWarm, isTip ? 'brass' : 'timber');
       }
     }
   }
@@ -393,15 +444,15 @@ function buildHoistRopeTongsAndIceBlock(g) {
     const ry = 36 + (66 - 36) * t;
     const phase = Math.sin(t * Math.PI * 16);
     const col = phase > 0.35 ? PAL.ropePale : phase > -0.25 ? PAL.ropeTan : PAL.ropeDeep;
-    setMat(g, rx, ry, CZ, col, 'matte_voxel');
-    setMat(g, rx, ry + 1, CZ, PAL.ropeMid, 'matte_voxel');
+    setMat(g, rx, ry, CZ, col, 'fabric');
+    setMat(g, rx, ry + 1, CZ, PAL.ropeMid, 'fabric');
   }
   // Rope wrapping smoothly over top arc of overhead pulley sheave
   for (let a = 0; a <= 12; a++) {
     const ang = (a / 12) * Math.PI;
     const rx = CX + Math.cos(ang) * 3.8;
     const ry = 64 + Math.sin(ang) * 3.8;
-    setMat(g, rx, ry, CZ, a % 2 === 0 ? PAL.ropePale : PAL.ropeTan, 'matte_voxel');
+    setMat(g, rx, ry, CZ, a % 2 === 0 ? PAL.ropePale : PAL.ropeTan, 'fabric');
   }
 
   // 2. Vertical heavy twisted-hemp load rope dropping from pulley (CX, 64, CZ) down to shackle (CX, 44, CZ)
@@ -411,7 +462,7 @@ function buildHoistRopeTongsAndIceBlock(g) {
         if (Math.abs(dx) + Math.abs(dz) > 1) continue;
         const twist = Math.sin(y * 0.9 + dx * 1.3 + dz * 1.3);
         const col = twist > 0.4 ? PAL.ropePale : twist > -0.2 ? PAL.ropeTan : PAL.ropeDeep;
-        setMat(g, CX + dx, y, CZ + dz, col, 'matte_voxel');
+        setMat(g, CX + dx, y, CZ + dz, col, 'fabric');
       }
     }
   }
@@ -424,7 +475,7 @@ function buildHoistRopeTongsAndIceBlock(g) {
       if (d < 1.1) {
         clearAt(g, CX + dx, 42 + dy, CZ);
       } else {
-        setMat(g, CX + dx, 42 + dy, CZ, dy > 0 ? PAL.ironHighlight : PAL.ironSteel, 'metallic_forged');
+        setMat(g, CX + dx, 42 + dy, CZ, dy > 0 ? PAL.ironHighlight : PAL.ironSteel, 'forged_metal');
       }
     }
   }
@@ -440,7 +491,7 @@ function buildHoistRopeTongsAndIceBlock(g) {
       1,
       1,
       (x, y, z, dx, dy) => (dy > 0 ? PAL.ironHighlight : PAL.ironForged),
-      'metallic_forged'
+      'forged_metal'
     );
     // Lower jaw arm curving down the side flank of the ice block
     drawBeam(
@@ -499,7 +550,7 @@ function buildHoistRopeTongsAndIceBlock(g) {
           } else {
             col = n > 0.5 ? PAL.iceBlue : PAL.iceDeep;
           }
-          setMat(g, x, y, z, col, 'translucent_crystal');
+          setMat(g, x, y, z, col, 'ice_crystal');
         }
       }
     }
@@ -513,7 +564,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isStr = typeof idOrCtx === 'string';
   const resolvedId = isStr && idOrCtx.trim() ? idOrCtx : entryId;
   const ctx = (isStr ? maybeCtx : idOrCtx) || {};
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS, materialKeys: ['timber'] });
 
   buildBaseSillsAndDuckboard(g);
   buildCedarAFrameGantry(g);
@@ -521,9 +572,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   buildHoistRopeTongsAndIceBlock(g);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
-  typeof ctx.inspectGrid === "function" && ctx.inspectGrid(g, 'root');
+  typeof ctx.inspectGrid === 'function' && ctx.inspectGrid(g, 'root');
 
-  return finish(resolvedId, g, ctx, {
+  return finish(resolvedId, g, { ...ctx, inspectGrid: undefined }, {
     atomicSpec,
     furnishingMeta,
     groundOffsetY: 0,

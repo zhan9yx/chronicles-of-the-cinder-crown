@@ -17,7 +17,8 @@
  * - Bleached scrub-brush tufts and dusty sage nestled in the lee of talus boulders.
  */
 
-import { finish, grid, strand } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, strand } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c1_biome_steppe_ochre_yardang_mesa';
 export const entryId = ITEM_ID;
@@ -183,7 +184,7 @@ function buildScrubTuft(g, cx, baseY, cz, P) {
 }
 
 export function build(options = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   // Rich 25-color steppe ochre yardang, hardpan clay, oboo cairn & scrub palette
   const P = {
@@ -439,7 +440,7 @@ export function build(options = {}) {
     const sx = Math.round(b.cx + (bi % 2 === 0 ? b.rx + 1.5 : -b.rx - 1.5));
     const sz = Math.round(b.cz + (bi % 3 === 0 ? 2 : -2));
     if (sx > 6 && sx < DIM_X - 7 && sz > 6 && sz < DIM_Z - 7) {
-      g.ellipsoid(sx, 3.5, sz, 2.5, 2.0, 2.2, b.col, 'sandstone');
+      g.ellipsoid(sx, 3.5, sz, 2.5, 2.0, 2.2, b.col, 'stone');
     }
   }
 
@@ -531,12 +532,10 @@ export function build(options = {}) {
     pin: 'left',
   }));
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
     if (gr > r + 8 && gr > b + 6) return 'foliage';
     if (y <= 5 && r < 120 && gr < 95) return 'soil';
-    if (r > gr + 16 && r > 115) return 'sandstone';
-    if (Math.abs(r - b) < 22 && r < 130) return 'stone';
-    return 'sandstone';
+    return 'stone';
   });
   return finish(ITEM_ID, g, options, {
     spec,
@@ -555,10 +554,7 @@ export function build(options = {}) {
 export default build;
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -578,7 +574,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;
