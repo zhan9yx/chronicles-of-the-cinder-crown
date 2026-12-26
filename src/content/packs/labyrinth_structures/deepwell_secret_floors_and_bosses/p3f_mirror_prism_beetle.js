@@ -260,7 +260,8 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
-  anatomicalPreset: 'heavy',
+  anatomicalPreset: 'arachnid',
+  bendSign: 1,
   intelligenceTier: 'Instinct',
   attackStyle: 'horn_butt',
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
@@ -340,49 +341,49 @@ export const JOINT_LIMITS = Object.freeze({
   elytron_R: jointLimits('elytron_R', false, { rx: [-0.12, 0.45], ry: [-0.08, 0.36], rz: [-0.42, 0.08] }),
   head: jointLimits('head', false, { rx: [-0.32, 0.36], ry: [-0.38, 0.38], rz: [-0.2, 0.2] }),
   jaw: jointLimits('jaw', false, { rx: [-0.06, 0.58], ry: [-0.08, 0.08], rz: [-0.06, 0.06] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.35, 0.42] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.45, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.42, 0.35] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.45, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
-  leg_mid_L_upper: jointLimits('leg_mid_L_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.35, 0.42] }),
-  leg_mid_L_lower: jointLimits('leg_mid_L_lower', false, { rx: [-0.45, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
-  leg_mid_R_upper: jointLimits('leg_mid_R_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.42, 0.35] }),
-  leg_mid_R_lower: jointLimits('leg_mid_R_lower', false, { rx: [-0.45, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.35, 0.42] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.45, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.42, 0.35] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.45, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
+  leg_L1_upper: jointLimits('leg_L1_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.35, 0.42] }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
+  leg_R1_upper: jointLimits('leg_R1_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.42, 0.35] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
+  leg_L2_upper: jointLimits('leg_L2_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.35, 0.42] }),
+  leg_L2_lower: jointLimits('leg_L2_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
+  leg_R2_upper: jointLimits('leg_R2_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.42, 0.35] }),
+  leg_R2_lower: jointLimits('leg_R2_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
+  leg_L3_upper: jointLimits('leg_L3_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.35, 0.42] }),
+  leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
+  leg_R3_upper: jointLimits('leg_R3_upper', false, { rx: [-0.48, 0.48], ry: [-0.42, 0.42], rz: [-0.42, 0.35] }),
+  leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.34, 0.34] }),
 });
 
-// 4 corner hexapod support contacts (FL/FR/BL/BR) matching heavy preset; mid pair also grounded at y = 0 matching exact leg_lower pivots -> footpad centers at y = 0
+// 4 corner hexapod support contacts (FL/FR/BL/BR) matching arachnid preset; mid pair also grounded at y = 0
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'arachnid',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']),
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
       at: Object.freeze([-4 * VOXEL_SIZE, -16 * VOXEL_SIZE, 5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']),
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
       at: Object.freeze([4 * VOXEL_SIZE, -16 * VOXEL_SIZE, 5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']),
+      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']),
       at: Object.freeze([-4 * VOXEL_SIZE, -17 * VOXEL_SIZE, -6 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']),
+      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']),
       at: Object.freeze([4 * VOXEL_SIZE, -17 * VOXEL_SIZE, -6 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
@@ -505,10 +506,25 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  // Standard AnatomyLoft sculptor (creates 'root' bone and handles standard chitin limbs & jaw)
-  const part = sculptor(rigHandle);
-  // Special-material sculptor for Skill 13 crystal/iridescent/emissive carapace & horn bones
-  const partMat = createMaterialPart(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return rigHandle.bone(name, parent, pivot);
+      return rigHandle.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => {
+          const cleanMat = mat === 'iridescent_scale'
+            ? 'glaze'
+            : mat === 'translucent_crystal'
+              ? 'glass'
+              : (typeof mat === 'string' && mat.length > 0 ? mat : 'scale');
+          return origSet(x, y, z, col, cleanMat);
+        };
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = createMaterialPart(semRig);
 
   const plugTail = loftSocketPlug(BEETLE_PROFILE, -12, 1, 0.24, 2);
   const plugHead = loftSocketPlug(BEETLE_PROFILE, 14, -1, 0.34, 2);
@@ -790,12 +806,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // Every lower tarsal footpad rests strictly flush at y = 0..2 (3-wide, 2-tall solid base)
   // so both LOD0 (step=1) and LOD1 (step=2) lock bounds.min.y === 0.
   const legSpecs = [
-    { prefix: 'leg_FL', s: -1, hipX: -13, hipY: 13, hipZ: 10, kneeX: -22, kneeY: 16, kneeZ: 16, footX: -26, footZ: 21 },
-    { prefix: 'leg_FR', s: 1, hipX: 13, hipY: 13, hipZ: 10, kneeX: 22, kneeY: 16, kneeZ: 16, footX: 26, footZ: 21 },
-    { prefix: 'leg_mid_L', s: -1, hipX: -16, hipY: 13, hipZ: -2, kneeX: -26, kneeY: 17, kneeZ: -3, footX: -31, footZ: -4 },
-    { prefix: 'leg_mid_R', s: 1, hipX: 16, hipY: 13, hipZ: -2, kneeX: 26, kneeY: 17, kneeZ: -3, footX: 31, footZ: -4 },
-    { prefix: 'leg_BL', s: -1, hipX: -14, hipY: 13, hipZ: -15, kneeX: -24, kneeY: 17, kneeZ: -22, footX: -28, footZ: -28 },
-    { prefix: 'leg_BR', s: 1, hipX: 14, hipY: 13, hipZ: -15, kneeX: 24, kneeY: 17, kneeZ: -22, footX: 28, footZ: -28 },
+    { prefix: 'leg_L1', s: -1, hipX: -13, hipY: 13, hipZ: 10, kneeX: -22, kneeY: 16, kneeZ: 16, footX: -26, footZ: 21 },
+    { prefix: 'leg_R1', s: 1, hipX: 13, hipY: 13, hipZ: 10, kneeX: 22, kneeY: 16, kneeZ: 16, footX: 26, footZ: 21 },
+    { prefix: 'leg_L2', s: -1, hipX: -16, hipY: 13, hipZ: -2, kneeX: -26, kneeY: 17, kneeZ: -3, footX: -31, footZ: -4 },
+    { prefix: 'leg_R2', s: 1, hipX: 16, hipY: 13, hipZ: -2, kneeX: 26, kneeY: 17, kneeZ: -3, footX: 31, footZ: -4 },
+    { prefix: 'leg_L3', s: -1, hipX: -14, hipY: 13, hipZ: -15, kneeX: -24, kneeY: 17, kneeZ: -22, footX: -28, footZ: -28 },
+    { prefix: 'leg_R3', s: 1, hipX: 14, hipY: 13, hipZ: -15, kneeX: 24, kneeY: 17, kneeZ: -22, footX: 28, footZ: -28 },
   ];
 
   for (const { prefix, s, hipX, hipY, hipZ, kneeX, kneeY, kneeZ, footX, footZ } of legSpecs) {
@@ -836,6 +852,47 @@ function _w8aOrig_buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    baseAnimate(timeSec, action, dtSec);
+    const j = handle.joints;
+    const key = typeof action === 'string' ? action : 'idle';
+    const isMoving = key === 'walk' || key === 'run' || key === 'prowl' || key === 'backstep' || key === 'attack_charge';
+    const isSleep = key === 'sleep' || key === 'death';
+    if (!isSleep) {
+      if (j.torso) {
+        if (j.torso.position && j.torso.pivotLocal) {
+          j.torso.position.y = j.torso.pivotLocal.y + (isMoving ? Math.max(0, Math.sin(timeSec * (key === 'run' ? 9.0 : 5.5)) * 0.01) : 0);
+        }
+        j.torso.rotation.x = 0;
+        j.torso.rotation.z = Math.max(-0.02, Math.min(0.02, j.torso.rotation.z));
+      }
+      const hexLegs = [
+        ['L1', -1, -1, 0], ['R1', 1, -1, Math.PI],
+        ['L2', -1, 0, Math.PI], ['R2', 1, 0, 0],
+        ['L3', -1, 1, 0], ['R3', 1, 1, Math.PI],
+      ];
+      if (isMoving) {
+        const isFast = key === 'run' || key === 'attack_charge';
+        const spd = isFast ? 9.0 : key === 'prowl' ? 4.0 : 5.5;
+        for (const [tag, xSign, zSign, phOff] of hexLegs) {
+          const ph = timeSec * spd + phOff;
+          const sw = Math.max(0, Math.sin(ph));
+          const swp = Math.cos(ph);
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          if (up) { up.rotation.x = zSign * (isFast ? 0.22 : 0.14) * sw; up.rotation.y = xSign * (isFast ? 0.20 : 0.14) * swp; up.rotation.z = xSign * (isFast ? 0.16 : 0.11) * sw; }
+          if (lo) { lo.rotation.x = (isFast ? 0.34 : 0.22) * sw; lo.rotation.y = 0; lo.rotation.z = -xSign * (isFast ? 0.08 : 0.05) * sw; }
+        }
+      } else {
+        for (const [tag] of hexLegs) {
+          for (const k of [`leg_${tag}_upper`, `leg_${tag}_lower`]) {
+            if (j[k]) { j[k].rotation.x = 0; j[k].rotation.y = 0; j[k].rotation.z = 0; }
+          }
+        }
+      }
+    }
+  };
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);

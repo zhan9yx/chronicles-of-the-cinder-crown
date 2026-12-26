@@ -240,14 +240,14 @@ export const motionFit = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower', 'leg_L1_foot']),
       at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower', 'leg_R1_foot']),
       at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
@@ -294,12 +294,12 @@ const BEE_JOINT_LIMITS = Object.freeze({
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.28, 0.28], ry: [-0.24, 0.24], rz: [-0.74, 0.84] }),
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.24, 0.24], ry: [-0.22, 0.22], rz: [-0.64, 0.64] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.20, 0.20], ry: [-0.20, 0.20], rz: [-0.54, 0.54] }),
-  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.20, 0.20] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.02, 0.82], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
-  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
-  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.20, 0.20] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.02, 0.82], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
-  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_L1_upper: jointLimits('leg_L1_upper', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.20, 0.20] }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_L1_foot: jointLimits('leg_L1_foot', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R1_upper: jointLimits('leg_R1_upper', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.20, 0.20] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R1_foot: jointLimits('leg_R1_foot', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
 });
 
 const PAL = Object.freeze({
@@ -468,7 +468,24 @@ function _w7b_orig_buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return kernel.bone(name, parent, pivot);
+      const defaultMat = /^wing_/.test(name) ? 'glass' : name === 'torso' ? 'fur' : 'scale';
+      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : defaultMat,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
 
   // 1. TORSO: fuzzy golden-amber honeybee thorax + subtle tucked fore/hind insect leg pairs
   part('torso', 'root', [0, 19, 3], [-8, 10, -6], [8, 27, 13], (draw) => {
@@ -496,8 +513,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     const lo = [-8, 12, 5];
     const hi = [8, 26, 21];
     const pivot = [0, 19, 11];
-    kernel.bone('head', 'torso', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
-      const point = (x, y, z, color, mat = 1) => {
+    semRig.bone('head', 'torso', pivot, [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1], [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]], (g) => {
+      const point = (x, y, z, color, mat = 'scale') => {
         if (color != null && color !== 0) g.set(Math.round(x) - lo[0], Math.round(y) - lo[1], Math.round(z) - lo[2], color, mat);
       };
       const clear = (x, y, z) => {
@@ -510,7 +527,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
               const col = typeof shade === 'function' ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy)) : shade;
-              if (col != null) point(x, y, z, col, 1);
+              if (col != null) point(x, y, z, col, 'scale');
             }
           }
         }
@@ -668,11 +685,11 @@ function _w7b_orig_buildVisual(ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const lx = s * 4;
 
-    part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 8, -3], [lx + 4, 19, 7], (draw) => {
+    part(`leg_${side}1_upper`, 'torso', [lx, 14, 2], [lx - 4, 8, -3], [lx + 4, 19, 7], (draw) => {
       draw.rod([[lx, 17.5, 2.0, 1.3], [lx, 14.5, 2.0, 1.0], [lx + s * 1.4, 9.2, 2.5, 0.85]], PAL.beeBlack);
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [lx + s * 1, 9, 3], [lx - 4, 2, -2], [lx + 5, 12, 8], (draw) => {
+    part(`leg_${side}1_lower`, `leg_${side}1_upper`, [lx + s * 1, 9, 3], [lx - 4, 2, -2], [lx + 5, 12, 8], (draw) => {
       draw.rod([[lx + s * 1.4, 9.4, 2.6, 0.85], [lx + s * 1.8, 3.2, 3.0, 0.8]], PAL.chitinDark);
       // Compact golden-orange pollen pellet (corbicula) tucked neatly on lower leg
       draw.rod(
@@ -685,7 +702,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       draw.point(Math.round(lx + s * 2.5), 7, 2, PAL.pollenBright);
     });
 
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [lx + s * 2, 3, 3], [lx - 4, 0, -2], [lx + 5, 5, 8], (draw) => {
+    part(`leg_${side}1_foot`, `leg_${side}1_lower`, [lx + s * 2, 3, 3], [lx - 4, 0, -2], [lx + 5, 5, 8], (draw) => {
       // Slender dark chitin tarsus & forked insect claws flush at y = 0..1 (survives LOD1 step=2)
       draw.rod([[lx + s * 1.8, 3.2, 3.0, 0.85], [lx + s * 1.8, 1.0, 3.8, 0.85]], PAL.beeBlack);
       draw.rod([[lx + s * 1.8, 0.8, 3.4, 0.8], [lx + s * 1.2, 0.5, 5.2, 0.65]], PAL.chitinDark);
@@ -702,10 +719,10 @@ function _w7b_orig_buildVisual(ctx = {}) {
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = availableActions;
 
-  // Tag Skill 13 translucent_crystal gossamer membrane onto all 8 articulated wing segments
+  // Tag Skill 13 glass gossamer membrane onto all 8 articulated wing segments
   for (const side of ['L', 'R']) {
     for (const seg of ['shoulder', 'inner', 'wrist', 'tip']) {
-      applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'translucent_crystal');
+      applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'glass');
     }
   }
 
@@ -734,8 +751,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
       if (inn) { inn.rotation.y = 0; inn.rotation.z = s * 0.48 * Math.sin(phase - 0.35); touched.push(inn); }
       if (wr) { wr.rotation.y = 0; wr.rotation.z = s * 0.36 * Math.sin(phase - 0.65); touched.push(wr); }
       if (tp) { tp.rotation.y = 0; tp.rotation.z = s * 0.28 * Math.sin(phase - 0.90); touched.push(tp); }
-      const lu = jmap[`leg_${side}_upper`];
-      if (lu) { lu.rotation.x = 0.34 + 0.14 * wave; touched.push(lu); }
+      const lu = jmap[`leg_${side}1_upper`];
+      const ll = jmap[`leg_${side}1_lower`];
+      const lf = jmap[`leg_${side}1_foot`];
+      if (lu) { lu.rotation.x = 0.28 + 0.10 * wave; touched.push(lu); }
+      if (ll) { ll.rotation.x = 0.34 + 0.10 * Math.abs(wave); touched.push(ll); }
+      if (lf) { lf.rotation.x = -0.18; touched.push(lf); }
     }
     for (const k of ['tail_0', 'tail_1', 'ear_L', 'ear_R']) {
       if (jmap[k]) { jmap[k].rotation.x += 0.12 * wave; touched.push(jmap[k]); }

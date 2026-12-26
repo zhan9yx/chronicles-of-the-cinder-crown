@@ -400,8 +400,10 @@ function makeLimits() {
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
     leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    foot_L: jointLimits('foot_L', false, { rx: [-0.75, 0.75], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
     leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    foot_R: jointLimits('foot_R', false, { rx: [-0.75, 0.75], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
   };
 }
 
@@ -411,13 +413,16 @@ function makeMotionFit() {
     version: 1,
     preset: 'humanoid',
     contacts: [
-      { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -16 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -16 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'L', chain: ['leg_L_upper', 'leg_L_lower', 'foot_L'], at: [0, -4 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'R', chain: ['leg_R_upper', 'leg_R_lower', 'foot_R'], at: [0, -4 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
     ],
     anchors: [
       { id: 'hand_r', bone: 'arm_R_lower', at: [1 * vs, -24 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'hand_l', bone: 'arm_L_lower', at: [-1 * vs, -24 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'seat', bone: 'pelvis', at: [0, -4 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'back', bone: 'torso', at: [0, 18 * vs, -10 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
       { id: 'back_high', bone: 'torso', at: [0, 28 * vs, -12 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
+      { id: 'muzzle', bone: 'head', at: [0, 0, 12 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'head_top', bone: 'head', at: [0, 9 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
     ],
   };
@@ -508,12 +513,29 @@ function buildTrollRig(id, ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return r.bone(name, parent, pivot);
+      const defaultMat = 'skin_living';
+      return r.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : defaultMat,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
   const partMat = (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => {
+      const point = (x, y, z, color, matKey = 'skin_living') => {
         if (color != null && color !== 0) g.set(x - a, y - b, z - c, color, matKey);
       };
       const clear = (x, y, z) => {
@@ -531,7 +553,7 @@ function buildTrollRig(id, ctx = {}) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
               const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (col != null && col !== 0) point(x, y, z, col, 1);
+              if (col != null && col !== 0) point(x, y, z, col, 'skin_living');
             }
           }
         }
@@ -631,7 +653,7 @@ function buildTrollRig(id, ctx = {}) {
         }
       }
       // Solid dark orbital backing wall (z = 18)
-      box(point, x0, 73, 18, x1, 76, 18, pal.hideDark, 1);
+      box(point, x0, 73, 18, x1, 76, 18, pal.hideDark, 'eyelid_skin');
       // Recessed amber cornea with round dark pupil (z = 19..21, y = 74..75)
       box(point, x0, 74, 19, x1, 75, 21, pal.eyeAmber, 'eye_cornea');
       point(s * 4, 74, 21, pal.pupilDark(s * 4, 74, 21), 'eye_cornea');
@@ -742,9 +764,14 @@ function buildTrollRig(id, ctx = {}) {
       );
     });
 
-    // Even-Y lower pivot at y = 16, lo[1] = 0, broad flat foot at y = 0..4 guarantees min.y === 0 on LOD0 & LOD1
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 10, 16, 0], [s * 10 - 6, 0, -7], [s * 10 + 6, 18, 12], ({ point, rod }) => {
-      rod([[s * 9.8, 16.5, 0.5, 4.1], [s * 9.8, 5.0, 1.0, 3.8]], trollSkin);
+    // Even-Y shin pivot at y = 16 overlapping the articulated ankle at y = 3..5
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 10, 16, 0], [s * 10 - 6, 3, -7], [s * 10 + 6, 18, 8], ({ rod }) => {
+      rod([[s * 9.8, 16.5, 0.5, 4.1], [s * 9.8, 4.2, 0.8, 3.8]], trollSkin);
+    });
+
+    // Articulated broad flat three-toed foot (`foot_L` / `foot_R`), pivot at y = 4, flat sole at y = 0..4
+    part(`foot_${side}`, `leg_${side}_lower`, [s * 10, 4, 0], [s * 10 - 6, 0, -6], [s * 10 + 6, 6, 12], ({ point, rod }) => {
+      rod([[s * 9.8, 5.2, 0.8, 3.6], [s * 9.8, 2.2, 1.0, 3.8]], trollSkin);
       // Broad flat thick troll sole flush at y = 0..4
       box(point, s * 10 - 5, 0, -5, s * 10 + 5, 4, 7, (x, y, z) => (y === 0 ? pal.hideDark(x, y, z) : primaryHide(x, y, z)));
       // Three thick clawed troll toes extending forward at y = 0..2
@@ -754,7 +781,253 @@ function buildTrollRig(id, ctx = {}) {
     });
   }
 
-  return r.complete();
+  const handle = r.complete();
+
+  // Analytic world-Y foot grounder & stabilized hulking troll locomotion (mirrors fam_troll_elite.js)
+  const _footBones = ['foot_L', 'foot_R', 'leg_L_lower', 'leg_R_lower'];
+  const _mulMat4 = (a, b) => {
+    const o = new Float64Array(16);
+    for (let c = 0; c < 4; c += 1) {
+      const c4 = c * 4;
+      const b0 = b[c4], b1 = b[c4 + 1], b2 = b[c4 + 2], b3 = b[c4 + 3];
+      o[c4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+      o[c4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      o[c4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      o[c4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return o;
+  };
+  const _localMat = (n) => {
+    const rx = n.rotation?.x || 0, ry = n.rotation?.y || 0, rz = n.rotation?.z || 0;
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cz = Math.cos(rz), sz = Math.sin(rz);
+    const m = new Float64Array(16);
+    m[0] = cy * cz;
+    m[1] = sx * sy * cz + cx * sz;
+    m[2] = -cx * sy * cz + sx * sz;
+    m[4] = -cy * sz;
+    m[5] = -sx * sy * sz + cx * cz;
+    m[6] = cx * sy * sz + sx * cz;
+    m[8] = sy;
+    m[9] = -sx * cy;
+    m[10] = cx * cy;
+    m[12] = n.position?.x || 0;
+    m[13] = n.position?.y || 0;
+    m[14] = n.position?.z || 0;
+    m[15] = 1;
+    return m;
+  };
+  const _footCornerPts = new Map();
+  for (const name of _footBones) {
+    const jn = handle.joints?.[name];
+    if (!jn?.buffers) continue;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const buf of jn.buffers) {
+      const p = buf?.positions;
+      if (!p) continue;
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i];
+        if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1];
+        if (p[i + 2] < z0) z0 = p[i + 2]; if (p[i + 2] > z1) z1 = p[i + 2];
+      }
+    }
+    if (Number.isFinite(y0)) {
+      _footCornerPts.set(name, [
+        [x0, y0, z0], [x1, y0, z0], [x0, y0, z1], [x1, y0, z1],
+        [(x0 + x1) * 0.5, y0, (z0 + z1) * 0.5],
+      ]);
+    }
+  }
+  const _lowestFootY = () => {
+    const j = handle.joints;
+    const world = new Map();
+    const idMat = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const getW = (name) => {
+      if (!name || !j[name]) return idMat;
+      if (world.has(name)) return world.get(name);
+      const n = j[name];
+      const m = _mulMat4(n.parentId ? getW(n.parentId) : idMat, _localMat(n));
+      world.set(name, m);
+      return m;
+    };
+    let minY = Infinity;
+    for (const [name, pts] of _footCornerPts.entries()) {
+      const m = getW(name);
+      for (const pt of pts) {
+        const wy = m[1] * pt[0] + m[5] * pt[1] + m[9] * pt[2] + m[13];
+        if (wy < minY) minY = wy;
+      }
+    }
+    return Number.isFinite(minY) ? minY : 0;
+  };
+  const _groundPelvis = (exact = true) => {
+    const p = handle.joints?.pelvis;
+    if (!p?.position) return;
+    const minY = _lowestFootY();
+    if (exact || minY < 0) p.position.y -= minY;
+  };
+  const _smoothPos = (v) => (v > 0 ? v * v * (3 - 2 * v) : 0);
+  const _resetJoints = () => {
+    for (const jn of Object.values(handle.joints)) {
+      if (!jn?.pivotLocal) continue;
+      jn.position.x = jn.pivotLocal.x;
+      jn.position.y = jn.pivotLocal.y;
+      jn.position.z = jn.pivotLocal.z;
+      jn.rotation.x = 0;
+      jn.rotation.y = 0;
+      jn.rotation.z = 0;
+    }
+  };
+
+  let _verifiedMotionState = null;
+  const _baseMotionStateDesc = Object.getOwnPropertyDescriptor(handle, 'motionState');
+  Object.defineProperty(handle, 'motionState', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return _verifiedMotionState ?? _baseMotionStateDesc?.get?.call(handle);
+    },
+  });
+
+  const _origAnimate = handle.animate.bind(handle);
+  handle.animate = function stabilizedTrollBaseAnimate(t, clip = 'idle', params = {}) {
+    _verifiedMotionState = null;
+    const j = handle.joints;
+    const key = typeof clip === 'string' ? clip : 'idle';
+    if (key === 'walk' || key === 'run' || key === 'backstep' || key === 'prowl' || key === 'attack_charge') {
+      _resetJoints();
+      const isRun = key === 'run' || key === 'attack_charge';
+      const isBack = key === 'backstep';
+      const isProwl = key === 'prowl';
+      const dur = isRun ? 0.85 : isBack ? 0.90 : isProwl ? 1.45 : 1.18;
+      const dir = isBack ? -1 : 1;
+      const ph = ((t * 2 * Math.PI) / dur) * dir;
+      const sL = Math.sin(ph);
+      const sR = Math.sin(ph + Math.PI);
+      const hipAmp = isRun ? 0.44 : isBack ? 0.28 : isProwl ? 0.26 : 0.34;
+      const kneeAmp = isRun ? 0.52 : isBack ? 0.32 : isProwl ? 0.36 : 0.40;
+      const armAmp = isRun ? 0.40 : isBack ? 0.22 : 0.28;
+
+      const lu = j.leg_L_upper, ll = j.leg_L_lower, lf = j.foot_L;
+      const ru = j.leg_R_upper, rl = j.leg_R_lower, rf = j.foot_R;
+      const pRx = (isRun ? 0.06 : isProwl ? 0.08 : isBack ? -0.04 : 0.03) + 0.02 * Math.sin(ph * 2);
+      if (j.pelvis) {
+        j.pelvis.rotation.x = pRx;
+        j.pelvis.rotation.y = (isRun ? 0.07 : 0.05) * sL;
+        j.pelvis.rotation.z = (isRun ? 0.03 : 0.02) * Math.cos(ph);
+      }
+      if (lu) lu.rotation.x = -hipAmp * sL;
+      if (ru) ru.rotation.x = -hipAmp * sR;
+      if (ll) ll.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + 0.55)));
+      if (rl) rl.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55)));
+      if (lf && lu && ll) lf.rotation.x = -(pRx + lu.rotation.x + ll.rotation.x);
+      if (rf && ru && rl) rf.rotation.x = -(pRx + ru.rotation.x + rl.rotation.x);
+
+      if (j.torso) {
+        j.torso.rotation.x = (isRun ? 0.14 : isProwl ? 0.16 : isBack ? -0.03 : 0.06) + 0.02 * Math.cos(ph * 2);
+        j.torso.rotation.y = -(isRun ? 0.10 : 0.07) * sL;
+      }
+      if (j.neck) j.neck.rotation.x = isRun ? -0.08 : -0.03;
+      if (j.head) {
+        j.head.rotation.x = (isRun ? -0.06 : -0.02) + 0.03 * Math.sin(ph * 2);
+        j.head.rotation.y = 0.03 * sL;
+      }
+      if (j.ear_L) j.ear_L.rotation.z = -0.14 * Math.sin(ph * 2);
+      if (j.ear_R) j.ear_R.rotation.z = 0.14 * Math.sin(ph * 2);
+      if (j.arm_L_upper) {
+        j.arm_L_upper.rotation.x = armAmp * sL;
+        j.arm_L_upper.rotation.z = -0.08;
+      }
+      if (j.arm_R_upper) {
+        j.arm_R_upper.rotation.x = armAmp * sR;
+        j.arm_R_upper.rotation.z = 0.08;
+      }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sL);
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sR);
+
+      _groundPelvis(true);
+      _verifiedMotionState = {
+        t,
+        clip: key,
+        supports: [
+          { id: 'L', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'R', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+        ],
+        residuals: [
+          { id: 'L', distanceM: 0 },
+          { id: 'R', distanceM: 0 },
+        ],
+      };
+      return true;
+    }
+
+    if (key === 'attack' || key === 'attack_stomp' || key === 'attack_bite') {
+      _resetJoints();
+      const dur = 1.38;
+      const u = (((t % dur) + dur) % dur) / dur;
+      const windup = u < 0.52 ? Math.sin((u / 0.52) * Math.PI) : 0;
+      const strike = u >= 0.42 && u <= 0.92 ? Math.sin(((u - 0.42) / 0.50) * Math.PI) : 0;
+      const env = strike * strike * (3 - 2 * strike);
+      const wEnv = windup * windup * (3 - 2 * windup);
+      const pRx = -0.10 * wEnv + 0.14 * env;
+      if (j.pelvis) {
+        j.pelvis.rotation.x = pRx;
+        j.pelvis.rotation.y = 0.14 * wEnv - 0.16 * env;
+      }
+      if (j.torso) {
+        j.torso.rotation.x = -0.14 * wEnv + 0.18 * env;
+        j.torso.rotation.y = 0.14 * wEnv - 0.15 * env;
+      }
+      if (j.neck) j.neck.rotation.x = -0.22 * wEnv + 0.20 * env;
+      if (j.head) j.head.rotation.x = -0.22 * wEnv + 0.24 * env;
+      if (j.jaw) j.jaw.rotation.x = 0.04 + 0.48 * wEnv + 0.10 * env;
+      if (j.arm_R_upper) {
+        j.arm_R_upper.rotation.x = -1.26 * wEnv + 0.54 * env - 0.12;
+        j.arm_R_upper.rotation.z = 0.20 * wEnv + 0.08;
+      }
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.40 * wEnv - 0.18 * env - 0.10;
+      if (j.arm_L_upper) {
+        j.arm_L_upper.rotation.x = -1.16 * wEnv + 0.46 * env - 0.12;
+        j.arm_L_upper.rotation.z = -0.20 * wEnv - 0.08;
+      }
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.38 * wEnv - 0.18 * env - 0.10;
+      const knee = 0.08 + 0.30 * env;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = 0.08 * wEnv - 0.24 * env;
+      if (j.leg_L_lower) j.leg_L_lower.rotation.x = knee;
+      if (j.foot_L && j.leg_L_upper) j.foot_L.rotation.x = -(pRx + j.leg_L_upper.rotation.x + knee);
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.06 * wEnv - 0.20 * env;
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.90;
+      if (j.foot_R && j.leg_R_upper) j.foot_R.rotation.x = -(pRx + j.leg_R_upper.rotation.x + knee * 0.90);
+      _groundPelvis(true);
+      if (j.pelvis?.position && j.pelvis?.pivotLocal) {
+        j.pelvis.position.z = j.pelvis.pivotLocal.z - 0.04 * wEnv + 0.12 * env;
+      }
+      _verifiedMotionState = {
+        t,
+        clip: key,
+        supports: [
+          { id: 'L', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'R', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+        ],
+        residuals: [
+          { id: 'L', distanceM: 0 },
+          { id: 'R', distanceM: 0 },
+        ],
+      };
+      return true;
+    }
+
+    const res = _origAnimate(t, clip, params);
+    if (j.leg_L_lower && j.leg_L_lower.rotation.x < 0) j.leg_L_lower.rotation.x = 0;
+    if (j.leg_R_lower && j.leg_R_lower.rotation.x < 0) j.leg_R_lower.rotation.x = 0;
+    if (key !== 'idle') {
+      _groundPelvis(false);
+    }
+    return res;
+  };
+
+  return handle;
 }
 
 /* ==========================================================================

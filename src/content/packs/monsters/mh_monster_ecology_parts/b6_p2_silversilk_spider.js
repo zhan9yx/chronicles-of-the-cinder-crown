@@ -261,12 +261,13 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
-  anatomicalPreset: 'plantigrade',
+  anatomicalPreset: 'arachnid',
+  bendSign: 1,
   intelligenceTier: 'Instinct',
   attackStyle: 'spider_fang_stab',
   emergentActions: Object.freeze(['doze', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
-  archetype: 'quadruped',
+  archetype: 'crustacean_arachnid',
   idle: 'guard',
   strideHz: 1.95,
   sway: 0.046,
@@ -288,36 +289,44 @@ const SPIDER_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.24, 0.3], ry: [-0.26, 0.26], rz: [-0.16, 0.16], bend: 0.26 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.28], ry: [-0.22, 0.22], rz: [-0.14, 0.14], bend: 0.24 }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_ML1_lower: jointLimits('leg_ML1_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_MR1_lower: jointLimits('leg_MR1_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_ML2_lower: jointLimits('leg_ML2_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_MR2_lower: jointLimits('leg_MR2_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
 });
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'plantigrade',
+  preset: 'arachnid',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower', 'paw_L1']),
       at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower', 'paw_R1']),
       at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower', 'paw_L3']),
       at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower', 'paw_R3']),
       at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
@@ -485,7 +494,23 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(kernel);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return kernel.bone(name, parent, pivot);
+      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
 
   // 1. Pelvis (plump segmented silver-silk filigree abdomen)
   part('pelvis', 'root', [0, 18, -17], [-13, 8, -33], [13, 30, 0], (draw) => {
@@ -518,7 +543,7 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 4. Head (ocular turret with 8 spectral-blue eyes, twin pedipalps & upper venomous chelicerae)
-  sculptMatBone(kernel, 'head', 'torso', [0, 14, 12], [-11, 8, plugHeadTorso.from], [11, 22, 26], (draw) => {
+  sculptMatBone(semRig, 'head', 'torso', [0, 14, 12], [-11, 8, plugHeadTorso.from], [11, 22, 26], (draw) => {
     plugHeadTorso.draw(draw.loft, evalColor(PAL.chitinViolet, 0, 14, 12));
     draw.loft(head, 11, 20, (x, y, z, ny, nx, depth) => {
       const c = mouth.upper(x, y, z, ny, nx, depth);
@@ -596,7 +621,7 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 5. Jaw (lower chelicerae & curved venomous obsidian fangs via oralSculpt)
-  sculptMatBone(kernel, 'jaw', 'head', hinge, [-5, 7, 14], [5, 13, 25], (draw) => {
+  sculptMatBone(semRig, 'jaw', 'head', hinge, [-5, 7, 14], [5, 13, 25], (draw) => {
     draw.loft(head, 14, 20, (x, y, z, ny, nx, depth) => {
       const c = mouth.lower(x, y, z, ny, nx, depth);
       if (c == null) return null;
@@ -624,18 +649,18 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
 
   // 6. Eight Multi-Segment High-Arched Spider Legs (4 pairs, strictly flush at y = 0)
   const legSpecs = [
-    // Pair 1 (Front): FL / FR
-    { side: 'FL', hip: [-6, 14, 10], knee: [-18, 27, 17], foot: [-24, 2, 20] },
-    { side: 'FR', hip: [6, 14, 10], knee: [18, 27, 17], foot: [24, 2, 20] },
+    // Pair 1 (Front): L1 / R1
+    { side: 'L1', hip: [-6, 14, 10], knee: [-18, 27, 17], foot: [-24, 2, 20] },
+    { side: 'R1', hip: [6, 14, 10], knee: [18, 27, 17], foot: [24, 2, 20] },
     // Pair 2 (Mid-Front): ML1 / MR1
     { side: 'ML1', hip: [-7, 14, 6], knee: [-22, 29, 7], foot: [-30, 2, 6] },
     { side: 'MR1', hip: [7, 14, 6], knee: [22, 29, 7], foot: [30, 2, 6] },
     // Pair 3 (Mid-Back): ML2 / MR2
     { side: 'ML2', hip: [-7, 14, 2], knee: [-22, 29, -6], foot: [-30, 2, -10] },
     { side: 'MR2', hip: [7, 14, 2], knee: [22, 29, -6], foot: [30, 2, -10] },
-    // Pair 4 (Rear): BL / BR
-    { side: 'BL', hip: [-6, 14, -2], knee: [-18, 27, -18], foot: [-24, 2, -24] },
-    { side: 'BR', hip: [6, 14, -2], knee: [18, 27, -18], foot: [24, 2, -24] },
+    // Pair 4 (Rear): L3 / R3
+    { side: 'L3', hip: [-6, 14, -2], knee: [-18, 27, -18], foot: [-24, 2, -24] },
+    { side: 'R3', hip: [6, 14, -2], knee: [18, 27, -18], foot: [24, 2, -24] },
   ];
 
   for (const lg of legSpecs) {
@@ -684,6 +709,51 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   }
 
   const handle = kernel.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    baseAnimate(timeSec, action, dtSec);
+    const j = handle.joints;
+    const key = typeof action === 'string' ? action : 'idle';
+    const isMoving = key === 'walk' || key === 'run' || key === 'prowl' || key === 'backstep' || key === 'attack_charge';
+    const isSleep = key === 'sleep' || key === 'death';
+    if (!isSleep) {
+      if (j.pelvis) {
+        if (j.pelvis.position && j.pelvis.pivotLocal) {
+          j.pelvis.position.y = j.pelvis.pivotLocal.y + (isMoving ? Math.max(0, Math.sin(timeSec * (key === 'run' ? 10.0 : 6.0)) * 0.01) : 0);
+        }
+        j.pelvis.rotation.x = 0;
+        j.pelvis.rotation.z = Math.max(-0.02, Math.min(0.02, j.pelvis.rotation.z));
+      }
+      if (j.torso) j.torso.rotation.x = 0;
+      const allLegs = [
+        ['L1', -1, -1, 0], ['R1', 1, -1, Math.PI],
+        ['ML1', -1, -1, Math.PI], ['MR1', 1, -1, 0],
+        ['ML2', -1, 1, 0], ['MR2', 1, 1, Math.PI],
+        ['L3', -1, 1, Math.PI], ['R3', 1, 1, 0],
+      ];
+      if (isMoving) {
+        const isFast = key === 'run' || key === 'attack_charge';
+        const spd = isFast ? 10.0 : key === 'prowl' ? 4.4 : 6.0;
+        for (const [tag, xSign, zSign, phOff] of allLegs) {
+          const ph = timeSec * spd + phOff;
+          const sw = Math.max(0, Math.sin(ph));
+          const swp = Math.cos(ph);
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          const pw = j[`paw_${tag}`];
+          if (up) { up.rotation.x = zSign * (isFast ? 0.22 : 0.14) * sw; up.rotation.y = xSign * (isFast ? 0.20 : 0.14) * swp; up.rotation.z = xSign * (isFast ? 0.18 : 0.12) * sw; }
+          if (lo) { lo.rotation.x = (isFast ? 0.34 : 0.22) * sw; lo.rotation.y = 0; lo.rotation.z = -xSign * (isFast ? 0.10 : 0.06) * sw; }
+          if (pw) { pw.rotation.x = 0; pw.rotation.y = 0; pw.rotation.z = 0; }
+        }
+      } else {
+        for (const [tag] of allLegs) {
+          for (const k of [`leg_${tag}_upper`, `leg_${tag}_lower`, `paw_${tag}`]) {
+            if (j[k]) { j[k].rotation.x = 0; j[k].rotation.y = 0; j[k].rotation.z = 0; }
+          }
+        }
+      }
+    }
+  };
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);

@@ -141,8 +141,8 @@ export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: 'Instinct',
   attackStyle: 'spider_fang_stab',
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
-  anatomicalPreset: 'heavy',
-  bendSign: -1,
+  anatomicalPreset: 'arachnid',
+  bendSign: 1,
 });
 
 // Grounded in PAL_FIDDLER_CRAB (never 0)
@@ -200,53 +200,53 @@ export const JOINT_LIMITS = Object.freeze({
   arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-0.55, 0.45], ry: [-0.48, 0.4], rz: [-0.36, 0.36] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.72, 0.56], ry: [-0.45, 0.62], rz: [-0.48, 0.48] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.62, 0.48], ry: [-0.42, 0.52], rz: [-0.4, 0.4] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
-  leg_mid1_L_upper: jointLimits('leg_mid1_L_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
-  leg_mid1_L_lower: jointLimits('leg_mid1_L_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
-  leg_mid1_R_upper: jointLimits('leg_mid1_R_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
-  leg_mid1_R_lower: jointLimits('leg_mid1_R_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
-  leg_mid2_L_upper: jointLimits('leg_mid2_L_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
-  leg_mid2_L_lower: jointLimits('leg_mid2_L_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
-  leg_mid2_R_upper: jointLimits('leg_mid2_R_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
-  leg_mid2_R_lower: jointLimits('leg_mid2_R_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_L1_upper: jointLimits('leg_L1_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_R1_upper: jointLimits('leg_R1_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_ML1_upper: jointLimits('leg_ML1_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
+  leg_ML1_lower: jointLimits('leg_ML1_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_MR1_upper: jointLimits('leg_MR1_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
+  leg_MR1_lower: jointLimits('leg_MR1_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_ML2_upper: jointLimits('leg_ML2_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.38, 0.44] }),
+  leg_ML2_lower: jointLimits('leg_ML2_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_MR2_upper: jointLimits('leg_MR2_upper', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.44, 0.38] }),
+  leg_MR2_lower: jointLimits('leg_MR2_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_L3_upper: jointLimits('leg_L3_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.38, 0.44] }),
+  leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
+  leg_R3_upper: jointLimits('leg_R3_upper', false, { rx: [-0.48, 0.48], ry: [-0.44, 0.44], rz: [-0.44, 0.38] }),
+  leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.56], ry: [-0.22, 0.22], rz: [-0.36, 0.36] }),
 });
 
-// 4 corner decapod support contacts (FL/FR/BL/BR) matching heavy preset; all 8 legs grounded flush at y = 0
+// 4 corner decapod support contacts (FL/FR/BL/BR) matching arachnid preset; all 8 legs grounded flush at y = 0
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'arachnid',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']),
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']),
       at: Object.freeze([-4 * VOXEL_SIZE, -14 * VOXEL_SIZE, 3 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']),
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']),
       at: Object.freeze([4 * VOXEL_SIZE, -14 * VOXEL_SIZE, 3 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']),
+      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']),
       at: Object.freeze([-5 * VOXEL_SIZE, -14 * VOXEL_SIZE, -4 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']),
+      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']),
       at: Object.freeze([5 * VOXEL_SIZE, -14 * VOXEL_SIZE, -4 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
@@ -341,8 +341,23 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return rigHandle.bone(name, parent, pivot);
+      return rigHandle.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => {
+          const cleanMat = mat === 'iridescent_scale'
+            ? 'glaze'
+            : (typeof mat === 'string' && mat.length > 0 ? mat : 'scale');
+          return origSet(x, y, z, col, cleanMat);
+        };
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = createMaterialPart(semRig);
 
   const plugHead = loftSocketPlug(FIDDLER_PROFILE, 9, -1, 0.26, 2);
   const plugTail = loftSocketPlug(FIDDLER_PROFILE, -11, 1, 0.24, 2);
@@ -543,14 +558,14 @@ export function buildVisual(ctx = {}) {
   // 6. FOUR PAIRS OF JOINTED MUDFLAT WALKING LEGS (8 legs = 16 joints)
   // Every lower tarsus lands flush at y = 0..2 with solid footpads surviving LOD1 step=2.
   const legSpecs = [
-    { prefix: 'leg_FL', hipX: -13, hipZ: 4, kneeX: -22, kneeZ: 8, footX: -26, footZ: 11 },
-    { prefix: 'leg_FR', hipX: 13, hipZ: 4, kneeX: 22, kneeZ: 8, footX: 26, footZ: 11 },
-    { prefix: 'leg_mid1_L', hipX: -14, hipZ: 0, kneeX: -24, kneeZ: 1, footX: -29, footZ: 2 },
-    { prefix: 'leg_mid1_R', hipX: 14, hipZ: 0, kneeX: 24, kneeZ: 1, footX: 29, footZ: 2 },
-    { prefix: 'leg_mid2_L', hipX: -13, hipZ: -4, kneeX: -23, kneeZ: -6, footX: -28, footZ: -8 },
-    { prefix: 'leg_mid2_R', hipX: 13, hipZ: -4, kneeX: 23, kneeZ: -6, footX: 28, footZ: -8 },
-    { prefix: 'leg_BL', hipX: -11, hipZ: -8, kneeX: -19, kneeZ: -12, footX: -24, footZ: -16 },
-    { prefix: 'leg_BR', hipX: 11, hipZ: -8, kneeX: 19, kneeZ: -12, footX: 24, footZ: -16 },
+    { prefix: 'leg_L1', hipX: -13, hipZ: 4, kneeX: -22, kneeZ: 8, footX: -26, footZ: 11 },
+    { prefix: 'leg_R1', hipX: 13, hipZ: 4, kneeX: 22, kneeZ: 8, footX: 26, footZ: 11 },
+    { prefix: 'leg_ML1', hipX: -14, hipZ: 0, kneeX: -24, kneeZ: 1, footX: -29, footZ: 2 },
+    { prefix: 'leg_MR1', hipX: 14, hipZ: 0, kneeX: 24, kneeZ: 1, footX: 29, footZ: 2 },
+    { prefix: 'leg_ML2', hipX: -13, hipZ: -4, kneeX: -23, kneeZ: -6, footX: -28, footZ: -8 },
+    { prefix: 'leg_MR2', hipX: 13, hipZ: -4, kneeX: 23, kneeZ: -6, footX: 28, footZ: -8 },
+    { prefix: 'leg_L3', hipX: -11, hipZ: -8, kneeX: -19, kneeZ: -12, footX: -24, footZ: -16 },
+    { prefix: 'leg_R3', hipX: 11, hipZ: -8, kneeX: 19, kneeZ: -12, footX: 24, footZ: -16 },
   ];
 
   for (const { prefix, hipX, hipZ, kneeX, kneeZ, footX, footZ } of legSpecs) {

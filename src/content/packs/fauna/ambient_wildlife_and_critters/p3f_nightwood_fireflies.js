@@ -230,7 +230,7 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   wingBind: 'spread',
   eyeProfile: EYE_PROFILE,
-  anatomicalPreset: 'plantigrade',
+  anatomicalPreset: 'arachnid',
   bendSign: 1,
   eyeSockets: EYE_SOCKETS,
 });
@@ -298,14 +298,14 @@ function makeLimits() {
     wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.95, 0.95] }),
     wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.40, 0.40], ry: [-0.45, 0.45], rz: [-0.85, 0.85] }),
     wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.35, 0.35], ry: [-0.40, 0.40], rz: [-0.75, 0.75] }),
-    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
-    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
-    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
-    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_L1_upper: jointLimits('leg_L1_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
+    leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_R1_upper: jointLimits('leg_R1_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
+    leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_L3_upper: jointLimits('leg_L3_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
+    leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
+    leg_R3_upper: jointLimits('leg_R3_upper', false, { rx: [-0.65, 0.65], ry: [-0.35, 0.35], rz: [-0.40, 0.40] }),
+    leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.65], ry: [-0.25, 0.25], rz: [-0.45, 0.45] }),
   };
 }
 
@@ -313,12 +313,12 @@ function makeMotionFit() {
   const vs = VOXEL_SIZE;
   return {
     version: 1,
-    preset: 'plantigrade',
+    preset: 'arachnid',
     contacts: [
-      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [-2 * vs, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [2 * vs, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [-2 * vs, -6 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [2 * vs, -6 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FL', chain: ['leg_L1_upper', 'leg_L1_lower'], at: [-2 * vs, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_R1_upper', 'leg_R1_lower'], at: [2 * vs, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_L3_upper', 'leg_L3_lower'], at: [-2 * vs, -6 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_R3_upper', 'leg_R3_lower'], at: [2 * vs, -6 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
     ],
     anchors: [
       { id: 'lantern_beacon', bone: 'tail_0', at: [0, 0, -4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -440,10 +440,26 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   );
 
-  // sculptor() automatically registers virtual root at [0, 0, 0]
-  const part = sculptor({ bone: r.bone });
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return r.bone(name, parent, pivot);
+      const defaultMat = name === 'tail_0' ? 'emissive_rune' : /^wing_/.test(name) ? 'glaze' : 'scale';
+      return r.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : defaultMat,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
   const partEye = (name, parent, pivot, lo, hi, fn) =>
-    r.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
       const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
       const setMat = (x, y, z, col, mat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
@@ -525,7 +541,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         for (let y = 14; y <= 20; y++) {
           for (let z = 13; z <= 19; z++) {
             clearMat(x, y, z);
-            setMat(x, y, z, 0x161414, 1);
+            setMat(x, y, z, 0x161414, 'eyelid_skin');
             const isCore = Math.abs(x) >= 5 && y >= 15 && y <= 19 && z >= 14 && z <= 18;
             if (isCore) {
               const isPupil = y === 17 && z === 16;
@@ -626,10 +642,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 7. Four Grounded 2-Segment Insect Landing Legs (strictly flush at y = 0 on LOD0 & LOD1)
   // Using even lower pivot Y = 6 and lo[1] = 0 ensures anchor[1] = 6 (even), so y = 0..1 maps to exact world y = 0 on both LOD0 & LOD1.
   const legs = [
-    { key: 'FL', parent: 'torso', side: -1, hip: [-5, 13, 8], knee: [-8, 6, 10], footX: -10, footZ: 12 },
-    { key: 'FR', parent: 'torso', side: 1, hip: [5, 13, 8], knee: [8, 6, 10], footX: 10, footZ: 12 },
-    { key: 'BL', parent: 'pelvis', side: -1, hip: [-5, 13, -7], knee: [-8, 6, -9], footX: -10, footZ: -11 },
-    { key: 'BR', parent: 'pelvis', side: 1, hip: [5, 13, -7], knee: [8, 6, -9], footX: 10, footZ: -11 },
+    { key: 'L1', parent: 'torso', side: -1, hip: [-5, 13, 8], knee: [-8, 6, 10], footX: -10, footZ: 12 },
+    { key: 'R1', parent: 'torso', side: 1, hip: [5, 13, 8], knee: [8, 6, 10], footX: 10, footZ: 12 },
+    { key: 'L3', parent: 'pelvis', side: -1, hip: [-5, 13, -7], knee: [-8, 6, -9], footX: -10, footZ: -11 },
+    { key: 'R3', parent: 'pelvis', side: 1, hip: [5, 13, -7], knee: [8, 6, -9], footX: 10, footZ: -11 },
   ];
 
   for (const leg of legs) {
@@ -663,7 +679,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   const handle = r.complete();
 
-  // Wire Skill 13 special material channels: bioluminescent lantern abdomen + translucent iridescent wings
+  // Wire Skill 13 special material channels: bioluminescent lantern abdomen + glossy gossamer wings
   const applyMaterialChannel = (node, channelKey) => {
     if (!node || !Array.isArray(node.buffers)) return;
     for (const buf of node.buffers) {
@@ -673,7 +689,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   applyMaterialChannel(handle.joints.tail_0, 'emissive_rune');
   for (const side of ['L', 'R']) {
     for (const seg of ['shoulder', 'inner', 'wrist', 'tip']) {
-      applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'iridescent_scale');
+      applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'glaze');
     }
   }
 
