@@ -27,8 +27,10 @@ const SLOTS := {
 	"lower_outfit": "下装", "waist_ornament": "腰饰", "cloak_backpiece": "披风", "footwear_shoes": "鞋靴",
 }
 const MIRROR_FIELDS := [
-	"facePresetId", "hairstyleId", "eyebrowId", "beardId", "skinToneHex", "hairColorHex",
-	"eyeIrisHex", "eyebrowColorHex", "beardColorHex", "tattooScarId", "marks", "paletteIds", "paletteChannels",
+	"facePresetId", "eyeShapeId", "eyePupilStyle", "noseStyleId", "mouthStyleId",
+	"hairstyleId", "eyebrowId", "beardId", "faceAccessoryId",
+	"skinToneHex", "hairColorHex", "eyeIrisHex", "eyebrowColorHex", "beardColorHex",
+	"tattooScarId", "marks", "paletteIds", "paletteChannels",
 ]
 const MIRROR_PALETTES := {
 	"paletteIds": ["skin", "hair", "iris", "brow"],
@@ -86,6 +88,55 @@ const ALLOWED_EYE_PUPIL_STYLES: Array[String] = [
 	"horizontal_rect",
 	"glowing_core",
 ]
+
+const EYE_PUPIL_LABELS_ZH: Dictionary = {
+	"round": "圆瞳",
+	"vertical_slit": "竖瞳",
+	"horizontal_rect": "横瞳",
+	"glowing_core": "辉瞳",
+}
+
+const DEFAULT_EYE_SHAPE_ID: String = "almond_neutral_01"
+const DEFAULT_NOSE_STYLE_ID: String = "straight_classic_01"
+const DEFAULT_MOUTH_STYLE_ID: String = "balanced_neutral_01"
+
+const ALLOWED_EYE_SHAPE_IDS: Array[String] = [
+	"almond_neutral_01",
+	"phoenix_upturned_02",
+	"deep_hooded_03",
+	"wide_bright_04",
+	"narrow_hawk_05",
+	"soft_droop_06",
+]
+
+const ALLOWED_NOSE_STYLE_IDS: Array[String] = [
+	"straight_classic_01",
+	"aquiline_bridge_02",
+	"broad_hearth_03",
+	"upturned_button_04",
+	"long_refined_05",
+	"veteran_ridge_06",
+]
+
+const ALLOWED_MOUTH_STYLE_IDS: Array[String] = [
+	"balanced_neutral_01",
+	"full_warm_02",
+	"firm_stern_03",
+	"slight_smirk_04",
+	"fanged_orcish_05",
+	"delicate_bow_06",
+]
+
+const ALLOWED_FACE_ACCESSORY_IDS: Array[String] = [
+	"acc_monocle_brass_01",
+	"acc_eyepatch_left_01",
+	"acc_tinker_goggles_01",
+	"acc_forehead_chain_01",
+]
+
+const MYCONID_RACE_ID: String = "c2_rc_race_sporelight_myconid_kin"
+const MYCONID_DEFAULT_CAP_ID: String = "myconid_spore_cap_01"
+const MYCONID_DEFAULT_HAIR_SLUG: String = "shaved_close_07"
 
 const BUILD_ORDER: Array[String] = ["petite", "standard", "stout", "tall"]
 
@@ -231,6 +282,10 @@ var catalogs_loaded: bool = false
 var _race_profiles: Dictionary = {}
 var _builds: Dictionary = {}
 var _face_presets: Dictionary = {}
+var _eye_shapes: Dictionary = {}
+var _nose_styles: Dictionary = {}
+var _mouth_styles: Dictionary = {}
+var _face_accessories: Dictionary = {}
 var _hairstyles: Dictionary = {}
 var _eyebrows: Dictionary = {}
 var _beards: Dictionary = {}
@@ -304,6 +359,11 @@ func get_catalog_summary() -> Dictionary:
 		"race_count": _race_profiles.size(),
 		"build_count": _builds.size(),
 		"face_preset_count": _face_presets.size(),
+		"eye_shape_count": _eye_shapes.size(),
+		"eye_pupil_count": ALLOWED_EYE_PUPIL_STYLES.size(),
+		"nose_style_count": _nose_styles.size(),
+		"mouth_style_count": _mouth_styles.size(),
+		"face_accessory_count": _face_accessories.size(),
 		"hairstyle_count": _hairstyles.size(),
 		"eyebrow_count": _eyebrows.size(),
 		"beard_count": _beards.size(),
@@ -667,11 +727,43 @@ func _change_wardrobe(pieces: Dictionary, slot: String) -> Dictionary:
 func randomize_cosmetics() -> Dictionary:
 	# A single validated frame makes the entire roll undoable with one click.
 	var next := get_draft_recipe()
-	for key in ["facePresetId", "hairstyleId", "eyebrowId"]:
-		var options: Array = {"facePresetId": _face_presets, "hairstyleId": _hairstyles, "eyebrowId": _eyebrows}[key].keys()
+	var is_myconid := str(next.get("raceId", "")) == MYCONID_RACE_ID
+	for key in ["facePresetId", "eyeShapeId", "noseStyleId", "mouthStyleId", "hairstyleId", "eyebrowId"]:
+		if key == "hairstyleId" and is_myconid:
+			next[key] = MYCONID_DEFAULT_HAIR_SLUG
+			continue
+		var pool: Dictionary = {
+			"facePresetId": _face_presets,
+			"eyeShapeId": _eye_shapes,
+			"noseStyleId": _nose_styles,
+			"mouthStyleId": _mouth_styles,
+			"hairstyleId": _hairstyles,
+			"eyebrowId": _eyebrows,
+		}[key]
+		var options: Array = pool.keys()
 		options.erase(next.get(key))
 		if not options.is_empty():
 			next[key] = options.pick_random()
+	if not ALLOWED_EYE_PUPIL_STYLES.is_empty():
+		next["eyePupilStyle"] = ALLOWED_EYE_PUPIL_STYLES.pick_random()
+	if not _beards.is_empty() and randi() % 3 == 0:
+		var beard_id: String = str(_beards.keys().pick_random())
+		next["beardId"] = beard_id
+		next["beardColorHex"] = str(next.get("hairColorHex", "#1b1817")).to_lower()
+	else:
+		next["beardId"] = null
+		next.erase("beardColorHex")
+	if not _tattoo_scars.is_empty() and randi() % 3 == 0:
+		var mark_id: String = str(_tattoo_scars.keys().pick_random())
+		next["tattooScarId"] = mark_id
+		next["marks"] = [_build_surface_mark_spec(mark_id)]
+	else:
+		next["tattooScarId"] = null
+		next["marks"] = []
+	if not _face_accessories.is_empty() and randi() % 4 == 0:
+		next["faceAccessoryId"] = str(_face_accessories.keys().pick_random())
+	else:
+		next["faceAccessoryId"] = null
 	var skins := get_skin_palettes_for_race()
 	var hairs := get_hair_palettes_for_race()
 	var eyes := get_iris_palettes_for_race()
@@ -760,6 +852,10 @@ func set_race(race_id: String) -> Dictionary:
 		next["eyePupilStyle"] = def_pupil
 
 	var def_ear_v: Variant = rp.get("defaultEarHornAttachmentId", null)
+	if rid == MYCONID_RACE_ID:
+		next["hairstyleId"] = MYCONID_DEFAULT_HAIR_SLUG
+		if _ear_horns.has(MYCONID_DEFAULT_CAP_ID):
+			def_ear_v = MYCONID_DEFAULT_CAP_ID
 	if def_ear_v == null or str(def_ear_v).strip_edges().is_empty():
 		next["earHornAttachmentId"] = null
 		next["speciesAttachments"] = []
@@ -1069,6 +1165,54 @@ func set_hair_color(hex_or_palette_id: String) -> Dictionary:
 	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "hair_color", str(pal["id"]))
 
 
+func set_eye_shape(eye_shape_id: String) -> Dictionary:
+	var eid: String = eye_shape_id.strip_edges()
+	if not _eye_shapes.has(eid) and not ALLOWED_EYE_SHAPE_IDS.has(eid):
+		return _reject("invalid_eye_shape", "Unknown eyeShapeId '%s' not in face_profiles.json" % eid)
+	var next: Dictionary = draft_recipe.duplicate(true)
+	next["eyeShapeId"] = eid
+	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "eye_shape", eid)
+
+
+func set_eye_pupil_style(pupil_style: String) -> Dictionary:
+	var pid: String = pupil_style.strip_edges()
+	if not ALLOWED_EYE_PUPIL_STYLES.has(pid):
+		return _reject("invalid_eye_pupil_style", "Unknown eyePupilStyle '%s'" % pid)
+	var next: Dictionary = draft_recipe.duplicate(true)
+	next["eyePupilStyle"] = pid
+	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "eye_pupil", pid)
+
+
+func set_nose_style(nose_style_id: String) -> Dictionary:
+	var nid: String = nose_style_id.strip_edges()
+	if not _nose_styles.has(nid) and not ALLOWED_NOSE_STYLE_IDS.has(nid):
+		return _reject("invalid_nose_style", "Unknown noseStyleId '%s' not in face_profiles.json" % nid)
+	var next: Dictionary = draft_recipe.duplicate(true)
+	next["noseStyleId"] = nid
+	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "nose_style", nid)
+
+
+func set_mouth_style(mouth_style_id: String) -> Dictionary:
+	var mid: String = mouth_style_id.strip_edges()
+	if not _mouth_styles.has(mid) and not ALLOWED_MOUTH_STYLE_IDS.has(mid):
+		return _reject("invalid_mouth_style", "Unknown mouthStyleId '%s' not in face_profiles.json" % mid)
+	var next: Dictionary = draft_recipe.duplicate(true)
+	next["mouthStyleId"] = mid
+	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "mouth_style", mid)
+
+
+func set_face_accessory(accessory_id: Variant) -> Dictionary:
+	var next: Dictionary = draft_recipe.duplicate(true)
+	if accessory_id == null or str(accessory_id).strip_edges().is_empty() or str(accessory_id).strip_edges().to_lower() == "none":
+		next["faceAccessoryId"] = null
+		return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "face_accessory", "none")
+	var aid: String = str(accessory_id).strip_edges()
+	if not _face_accessories.has(aid) and not ALLOWED_FACE_ACCESSORY_IDS.has(aid):
+		return _reject("invalid_face_accessory", "Unknown faceAccessoryId '%s' not in face_profiles.json" % aid)
+	next["faceAccessoryId"] = aid
+	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "face_accessory", aid)
+
+
 func set_eye_iris_color(hex_or_palette_id: String) -> Dictionary:
 	var raw: String = hex_or_palette_id.strip_edges()
 	var lower: String = raw.to_lower()
@@ -1205,6 +1349,23 @@ func validate_recipe(recipe: Dictionary) -> Dictionary:
 	var pupil: String = str(recipe.get("eyePupilStyle", "round"))
 	if not ALLOWED_EYE_PUPIL_STYLES.has(pupil):
 		errors.append("invalid eyePupilStyle '%s'" % pupil)
+
+	if recipe.has("eyeShapeId") and recipe["eyeShapeId"] != null:
+		var es_id: String = str(recipe["eyeShapeId"])
+		if not _eye_shapes.has(es_id) and not ALLOWED_EYE_SHAPE_IDS.has(es_id):
+			errors.append("invalid eyeShapeId '%s'" % es_id)
+	if recipe.has("noseStyleId") and recipe["noseStyleId"] != null:
+		var ns_id: String = str(recipe["noseStyleId"])
+		if not _nose_styles.has(ns_id) and not ALLOWED_NOSE_STYLE_IDS.has(ns_id):
+			errors.append("invalid noseStyleId '%s'" % ns_id)
+	if recipe.has("mouthStyleId") and recipe["mouthStyleId"] != null:
+		var ms_id: String = str(recipe["mouthStyleId"])
+		if not _mouth_styles.has(ms_id) and not ALLOWED_MOUTH_STYLE_IDS.has(ms_id):
+			errors.append("invalid mouthStyleId '%s'" % ms_id)
+	if recipe.has("faceAccessoryId") and recipe["faceAccessoryId"] != null:
+		var fa_id: String = str(recipe["faceAccessoryId"])
+		if not _face_accessories.has(fa_id) and not ALLOWED_FACE_ACCESSORY_IDS.has(fa_id):
+			errors.append("invalid faceAccessoryId '%s'" % fa_id)
 
 	var ch_v: Variant = recipe.get("paletteChannels", {})
 	if ch_v is Dictionary:
@@ -1488,6 +1649,71 @@ func get_tattoo_scar_options(include_none: bool = true) -> Array[Dictionary]:
 	return out
 
 
+func get_eye_shape_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for eid: String in ALLOWED_EYE_SHAPE_IDS:
+		if _eye_shapes.has(eid):
+			var ep: Dictionary = _eye_shapes[eid] as Dictionary
+			out.append({
+				"id": eid,
+				"label_zh": str(ep.get("labelZh", ep.get("label", eid))),
+				"label": str(ep.get("label", eid)),
+			})
+	return out
+
+
+func get_eye_pupil_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for pid: String in ALLOWED_EYE_PUPIL_STYLES:
+		out.append({
+			"id": pid,
+			"label_zh": str(EYE_PUPIL_LABELS_ZH.get(pid, pid)),
+			"label": pid,
+		})
+	return out
+
+
+func get_nose_style_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for nid: String in ALLOWED_NOSE_STYLE_IDS:
+		if _nose_styles.has(nid):
+			var np: Dictionary = _nose_styles[nid] as Dictionary
+			out.append({
+				"id": nid,
+				"label_zh": str(np.get("labelZh", np.get("label", nid))),
+				"label": str(np.get("label", nid)),
+			})
+	return out
+
+
+func get_mouth_style_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for mid: String in ALLOWED_MOUTH_STYLE_IDS:
+		if _mouth_styles.has(mid):
+			var mp: Dictionary = _mouth_styles[mid] as Dictionary
+			out.append({
+				"id": mid,
+				"label_zh": str(mp.get("labelZh", mp.get("label", mid))),
+				"label": str(mp.get("label", mid)),
+			})
+	return out
+
+
+func get_face_accessory_options(include_none: bool = true) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if include_none:
+		out.append({"id": "none", "label_zh": "无面饰", "label": "None"})
+	for aid: String in ALLOWED_FACE_ACCESSORY_IDS:
+		if _face_accessories.has(aid):
+			var ap: Dictionary = _face_accessories[aid] as Dictionary
+			out.append({
+				"id": aid,
+				"label_zh": str(ap.get("labelZh", ap.get("label", aid))),
+				"label": str(ap.get("label", aid)),
+			})
+	return out
+
+
 func get_skin_palettes_for_race(race_id: String = "") -> Array[Dictionary]:
 	var rid: String = race_id if not race_id.is_empty() else str(draft_recipe.get("raceId", "c2_rc_race_steppe_nomad_human"))
 	var rp: Dictionary = _race_profiles.get(rid, {}) as Dictionary
@@ -1667,7 +1893,14 @@ func build_default_recipe_for_race(
 	var default_iris: Dictionary = irises[0] if not irises.is_empty() else {"id": "iris_deep_amber", "irisDark": "#8f511c", "irisBright": "#d48532"}
 
 	var ear_v: Variant = rp.get("defaultEarHornAttachmentId", "human_default")
+	if rid == MYCONID_RACE_ID and _ear_horns.has(MYCONID_DEFAULT_CAP_ID):
+		ear_v = MYCONID_DEFAULT_CAP_ID
 	var ear_id: Variant = null if (ear_v == null or str(ear_v).strip_edges().is_empty()) else str(ear_v).strip_edges()
+	var default_hair_style: String = "short_crop_01"
+	if rid == "c2_rc_race_steppe_nomad_human":
+		default_hair_style = "steppe_braid_03"
+	elif rid == MYCONID_RACE_ID:
+		default_hair_style = MYCONID_DEFAULT_HAIR_SLUG
 
 	var rec: Dictionary = {
 		"schemaVersion": SCHEMA_VERSION,
@@ -1687,10 +1920,14 @@ func build_default_recipe_for_race(
 		"heightScale": h_scale,
 		"heightCm": h_cm,
 		"facePresetId": str(rp.get("defaultFacePresetId", "steppe_heroic_01")),
-		"hairstyleId": "steppe_braid_03" if rid == "c2_rc_race_steppe_nomad_human" else "short_crop_01",
+		"eyeShapeId": DEFAULT_EYE_SHAPE_ID,
+		"noseStyleId": DEFAULT_NOSE_STYLE_ID,
+		"mouthStyleId": DEFAULT_MOUTH_STYLE_ID,
+		"hairstyleId": default_hair_style,
 		"eyebrowId": "straight_02",
 		"beardId": "dwarf_braided_beard_01" if str(rp.get("parentRaceId", "")) == "dwarf" else null,
 		"earHornAttachmentId": ear_id,
+		"faceAccessoryId": null,
 		"speciesAttachments": [],
 		"skinToneHex": str(default_skin.get("skinBase", "#c28a5e")).to_lower(),
 		"hairColorHex": str(default_hair.get("hairBase", "#1b1817")).to_lower(),
@@ -1757,6 +1994,10 @@ func _rebuild_catalog_indices() -> void:
 	_race_profiles = (body_profiles.get("raceProfiles", {}) as Dictionary).duplicate(true)
 	_builds = (body_profiles.get("builds", {}) as Dictionary).duplicate(true)
 	_face_presets = (face_profiles.get("facePresets", {}) as Dictionary).duplicate(true)
+	_eye_shapes = (face_profiles.get("eyeShapes", {}) as Dictionary).duplicate(true)
+	_nose_styles = (face_profiles.get("noseStyles", {}) as Dictionary).duplicate(true)
+	_mouth_styles = (face_profiles.get("mouthStyles", {}) as Dictionary).duplicate(true)
+	_face_accessories = (face_profiles.get("faceAccessories", {}) as Dictionary).duplicate(true)
 	_hairstyles = (face_profiles.get("hairstyles", {}) as Dictionary).duplicate(true)
 	_eyebrows = (face_profiles.get("eyebrows", {}) as Dictionary).duplicate(true)
 	_beards = (face_profiles.get("beards", {}) as Dictionary).duplicate(true)
@@ -2119,6 +2360,14 @@ func _normalize_recipe_dict(raw: Dictionary) -> Dictionary:
 	rec["heightCm"] = int(round(float(rec.get("heightCm", 176))))
 
 	rec["facePresetId"] = str(rec.get("facePresetId", "steppe_heroic_01"))
+	var es_raw: Variant = rec.get("eyeShapeId", DEFAULT_EYE_SHAPE_ID)
+	rec["eyeShapeId"] = DEFAULT_EYE_SHAPE_ID if (es_raw == null or str(es_raw).strip_edges().is_empty()) else str(es_raw).strip_edges()
+	var ns_raw: Variant = rec.get("noseStyleId", DEFAULT_NOSE_STYLE_ID)
+	rec["noseStyleId"] = DEFAULT_NOSE_STYLE_ID if (ns_raw == null or str(ns_raw).strip_edges().is_empty()) else str(ns_raw).strip_edges()
+	var ms_raw: Variant = rec.get("mouthStyleId", DEFAULT_MOUTH_STYLE_ID)
+	rec["mouthStyleId"] = DEFAULT_MOUTH_STYLE_ID if (ms_raw == null or str(ms_raw).strip_edges().is_empty()) else str(ms_raw).strip_edges()
+	if not rec.has("faceAccessoryId") or rec["faceAccessoryId"] == null or str(rec["faceAccessoryId"]).strip_edges().is_empty() or str(rec["faceAccessoryId"]).strip_edges().to_lower() == "none":
+		rec["faceAccessoryId"] = null
 	rec["hairstyleId"] = str(rec.get("hairstyleId", "steppe_braid_03"))
 	rec["eyebrowId"] = str(rec.get("eyebrowId", "straight_02"))
 	if not rec.has("beardId"):

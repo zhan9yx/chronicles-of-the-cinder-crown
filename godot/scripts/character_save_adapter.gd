@@ -53,6 +53,44 @@ const VALID_EYE_PUPIL_STYLES: Array[String] = [
 	"glowing_core",
 ]
 
+const DEFAULT_EYE_SHAPE_ID: String = "almond_neutral_01"
+const DEFAULT_NOSE_STYLE_ID: String = "straight_classic_01"
+const DEFAULT_MOUTH_STYLE_ID: String = "balanced_neutral_01"
+
+const VALID_EYE_SHAPE_IDS: Array[String] = [
+	"almond_neutral_01",
+	"phoenix_upturned_02",
+	"deep_hooded_03",
+	"wide_bright_04",
+	"narrow_hawk_05",
+	"soft_droop_06",
+]
+
+const VALID_NOSE_STYLE_IDS: Array[String] = [
+	"straight_classic_01",
+	"aquiline_bridge_02",
+	"broad_hearth_03",
+	"upturned_button_04",
+	"long_refined_05",
+	"veteran_ridge_06",
+]
+
+const VALID_MOUTH_STYLE_IDS: Array[String] = [
+	"balanced_neutral_01",
+	"full_warm_02",
+	"firm_stern_03",
+	"slight_smirk_04",
+	"fanged_orcish_05",
+	"delicate_bow_06",
+]
+
+const VALID_FACE_ACCESSORY_IDS: Array[String] = [
+	"acc_monocle_brass_01",
+	"acc_eyepatch_left_01",
+	"acc_tinker_goggles_01",
+	"acc_forehead_chain_01",
+]
+
 const VALID_BODY_ARCHETYPES: Array[String] = [
 	"petite",
 	"standard",
@@ -1089,6 +1127,39 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 			"error": "Invalid eyePupilStyle '%s'" % pupil,
 		}
 
+	if recipe.has("eyeShapeId") and recipe["eyeShapeId"] != null:
+		var eye_shape: String = str(recipe["eyeShapeId"])
+		if not VALID_EYE_SHAPE_IDS.has(eye_shape):
+			return {
+				"ok": false,
+				"code": "invalid_eye_shape",
+				"error": "Invalid eyeShapeId '%s'" % eye_shape,
+			}
+	if recipe.has("noseStyleId") and recipe["noseStyleId"] != null:
+		var nose_style: String = str(recipe["noseStyleId"])
+		if not VALID_NOSE_STYLE_IDS.has(nose_style):
+			return {
+				"ok": false,
+				"code": "invalid_nose_style",
+				"error": "Invalid noseStyleId '%s'" % nose_style,
+			}
+	if recipe.has("mouthStyleId") and recipe["mouthStyleId"] != null:
+		var mouth_style: String = str(recipe["mouthStyleId"])
+		if not VALID_MOUTH_STYLE_IDS.has(mouth_style):
+			return {
+				"ok": false,
+				"code": "invalid_mouth_style",
+				"error": "Invalid mouthStyleId '%s'" % mouth_style,
+			}
+	if recipe.has("faceAccessoryId") and recipe["faceAccessoryId"] != null:
+		var face_acc: String = str(recipe["faceAccessoryId"])
+		if not VALID_FACE_ACCESSORY_IDS.has(face_acc):
+			return {
+				"ok": false,
+				"code": "invalid_face_accessory",
+				"error": "Invalid faceAccessoryId '%s'" % face_acc,
+			}
+
 	var bp_v: Variant = recipe.get("bodyProfile", null)
 	if not (bp_v is Dictionary):
 		return {"ok": false, "code": "malformed_body_profile", "error": "Missing bodyProfile dictionary"}
@@ -1124,6 +1195,22 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 		return {"ok": false, "code": "invalid_revision", "error": "recipe.revision must be >= 0"}
 
 	return {"ok": true}
+
+
+static func normalize_8axis_recipe_fields(recipe: Dictionary) -> Dictionary:
+	var out: Dictionary = recipe.duplicate(true)
+	var es_v: Variant = out.get("eyeShapeId", null)
+	out["eyeShapeId"] = DEFAULT_EYE_SHAPE_ID if (es_v == null or str(es_v).strip_edges().is_empty()) else str(es_v).strip_edges()
+	var ns_v: Variant = out.get("noseStyleId", null)
+	out["noseStyleId"] = DEFAULT_NOSE_STYLE_ID if (ns_v == null or str(ns_v).strip_edges().is_empty()) else str(ns_v).strip_edges()
+	var ms_v: Variant = out.get("mouthStyleId", null)
+	out["mouthStyleId"] = DEFAULT_MOUTH_STYLE_ID if (ms_v == null or str(ms_v).strip_edges().is_empty()) else str(ms_v).strip_edges()
+	var fa_v: Variant = out.get("faceAccessoryId", null)
+	if fa_v == null or str(fa_v).strip_edges().is_empty() or str(fa_v).strip_edges().to_lower() == "none":
+		out["faceAccessoryId"] = null
+	else:
+		out["faceAccessoryId"] = str(fa_v).strip_edges()
+	return out
 
 
 static func validate_npc_outfit_snapshot(raw: Variant, expected_world_seed: int = 0) -> Dictionary:
@@ -1968,7 +2055,23 @@ func _build_deterministic_recipe(
 	elif race_id.contains("halfling"):
 		rig_profile = "halfling_rivervale"
 
-	return {
+	var eye_shape_id: String = str(story_ovr.get("eye_shape_id", story_ovr.get("eyeShapeId", DEFAULT_EYE_SHAPE_ID))).strip_edges()
+	if not VALID_EYE_SHAPE_IDS.has(eye_shape_id):
+		eye_shape_id = DEFAULT_EYE_SHAPE_ID
+	var nose_style_id: String = str(story_ovr.get("nose_style_id", story_ovr.get("noseStyleId", DEFAULT_NOSE_STYLE_ID))).strip_edges()
+	if not VALID_NOSE_STYLE_IDS.has(nose_style_id):
+		nose_style_id = DEFAULT_NOSE_STYLE_ID
+	var mouth_style_id: String = str(story_ovr.get("mouth_style_id", story_ovr.get("mouthStyleId", DEFAULT_MOUTH_STYLE_ID))).strip_edges()
+	if not VALID_MOUTH_STYLE_IDS.has(mouth_style_id):
+		mouth_style_id = DEFAULT_MOUTH_STYLE_ID
+	var face_acc_raw: Variant = story_ovr.get("face_accessory_id", story_ovr.get("faceAccessoryId", null))
+	var face_acc_val: Variant = null
+	if face_acc_raw != null:
+		var fa_str: String = str(face_acc_raw).strip_edges()
+		if VALID_FACE_ACCESSORY_IDS.has(fa_str):
+			face_acc_val = fa_str
+
+	var rec_out: Dictionary = {
 		"schemaVersion": CHARACTER_SCHEMA_VERSION,
 		"actorId": stable_id,
 		"raceId": race_id,
@@ -1985,10 +2088,14 @@ func _build_deterministic_recipe(
 		"heightScale": snapped(float(height_permille) / 1000.0, 0.001),
 		"heightCm": height_cm,
 		"facePresetId": face_preset_id,
+		"eyeShapeId": eye_shape_id,
+		"noseStyleId": nose_style_id,
+		"mouthStyleId": mouth_style_id,
 		"hairstyleId": hairstyle_id,
 		"eyebrowId": "brow_natural_01",
 		"beardId": null,
 		"earHornAttachmentId": null,
+		"faceAccessoryId": face_acc_val,
 		"skinToneHex": skin_hex,
 		"hairColorHex": hair_hex,
 		"eyeIrisHex": iris_hex,
@@ -1999,6 +2106,7 @@ func _build_deterministic_recipe(
 		"generatorVersion": gen_ver,
 		"revision": 1,
 	}
+	return rec_out
 
 
 func _build_loadout_from_outfit(stable_id: String, recipe: Dictionary, outfit: Dictionary) -> Dictionary:

@@ -4,6 +4,15 @@ const Hero := preload("res://scripts/hero_wardrobe.gd")
 const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
 const Cosmetics := preload("res://scripts/studio_stage_cosmetics.gd")
 const BUNDLE := "res://data/studio_parts_v1.json"
+const SPLIT_SPECIES := [
+	"c2_rc_race_dawn_aasimar",
+	"c2_rc_race_cinder_tiefling",
+	"c2_rc_race_ancient_dragonborn",
+	"c2_rc_race_astral_bladekin",
+	"c2_rc_race_sporelight_myconid_kin",
+]
+const MYCONID_RACE := "c2_rc_race_sporelight_myconid_kin"
+const COSMETIC_SLOTS := ["face", "eye_patch", "nose_patch", "mouth_patch", "hair", "beard", "brow", "ears", "face_accessory"]
 
 var rig: AvatarRig
 var assembler: CharacterAssembler
@@ -106,17 +115,28 @@ func _equip(recipe: Dictionary, outfit: Dictionary) -> Dictionary:
 
 
 func _apply_species(race: String, bare: bool, fitted: bool) -> Dictionary:
-	var separate := race == Wardrobe.AASIMAR or fitted
-	var replace := not _species_body or bare != _species_bare or fitted != _fitted
-	if separate and (replace or _species_body.get_meta("r6_body_race_id") != race):
-		var replacement := Wardrobe.make_fitted_body(race, rig.skeleton) if fitted else Wardrobe.make_species_body(race, bare, rig.skeleton)
+	var is_split := race in SPLIT_SPECIES
+	var separate := is_split or fitted
+	var use_aasimar_species := race == Wardrobe.AASIMAR and not fitted
+	var replace := (
+		not _species_body
+		or _species_body.get_meta("r6_body_race_id", "") != race
+		or fitted != _fitted
+		or (use_aasimar_species and bare != _species_bare)
+	)
+	if separate and replace:
+		var replacement := (
+			Wardrobe.make_species_body(race, bare, rig.skeleton)
+			if use_aasimar_species
+			else Wardrobe.make_fitted_body(race, rig.skeleton)
+		)
 		if not replacement:
 			return {"ok": false, "error": "missing_species_body"}
-		# The shoulders and detached halo come from the species export. Replace
-		# its pre-composited head with the editable Rev C3 assembly exactly once.
-		for attachment: BoneAttachment3D in replacement.get_children():
-			if not fitted and attachment.bone_name == "head":
-				attachment.visible = false
+		# Keep the editable 8-axis Rev C3 head live for all 5 split non-humanoid
+		# species by hiding the pre-composited head attachment when not fitted.
+		for child in replacement.get_children():
+			if child is BoneAttachment3D and not fitted and (child as BoneAttachment3D).bone_name == "head":
+				(child as BoneAttachment3D).visible = false
 		if _species_body:
 			_species_body.free()
 		rig.skeleton.add_child(replacement)
@@ -179,10 +199,20 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 	if not species.ok:
 		return species
 	var face := _cosmetics.apply_to(rig, recipe, prepared)
-	for slot: String in ["face", "hair", "beard", "brow", "ears"]:
+	var ear_id := str(recipe.get("earHornAttachmentId") if recipe.get("earHornAttachmentId") != null else "")
+	var hair_id := str(recipe.get("hairstyleId") if recipe.get("hairstyleId") != null else "")
+	var suppress_myconid_hair := race == MYCONID_RACE and (ear_id == "myconid_spore_cap_01" or hair_id.is_empty() or hair_id == "none" or hair_id == "shaved_close_07")
+	var suppress_double_halo := race == Wardrobe.AASIMAR and bool(species.get("applied", false)) and ear_id == "aasimar_halo_01"
+	for slot: String in COSMETIC_SLOTS:
 		var part := rig.get_modular_part(slot)
-		if part:
-			part.visible = not fitted
+		if not part:
+			continue
+		var vis := not fitted
+		if slot == "hair" and suppress_myconid_hair:
+			vis = false
+		elif slot == "ears" and suppress_double_halo:
+			vis = false
+		part.visible = vis
 	var crown := demo and not hide_helmet and not _species_body
 	if assembler.get_mounted_records().is_empty():
 		rig.apply_hair_coexistence("hair.under_hat" if crown else "hair.default", "hero_lion_circlet" if crown else "")
@@ -226,10 +256,16 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 	rig.set_meta("preview_race_id", race)
 	rig.set_meta("preview_build_id", recipe.get("buildId", body.get("archetype", "standard")))
 	rig.set_meta("preview_face_preset_id", face.face)
+	rig.set_meta("preview_eye_shape_id", face.eye_shape)
+	rig.set_meta("preview_nose_style_id", face.nose_style)
+	rig.set_meta("preview_mouth_style_id", face.mouth_style)
+	rig.set_meta("preview_face_accessory_id", face.face_accessory)
 	receipt = {
 		"ok": true, "height_m": height, "body_segments": body_segments,
 		"demo_outfit": demo, "demo_segments": clothes, "demo_crown": crown,
 		"source": race if _species_body else BUNDLE, "halo": species.get("applied", false),
+		"split_species": race in SPLIT_SPECIES,
+		"myconid_hair_suppressed": suppress_myconid_hair,
 		"cosmetics": face, "outfit": picks, "fitted_body": fitted,
 		"fit_scope": "authored_default_only" if fitted else "editable_appearance",
 	}

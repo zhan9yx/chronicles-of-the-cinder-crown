@@ -256,6 +256,11 @@ var _iris_palettes: Array = []
 var _brow_palettes: Array = []
 var _dye_palettes_by_id: Dictionary = {}
 var _face_presets: Array = []
+var _eye_shapes: Array = []
+var _nose_styles: Array = []
+var _mouth_styles: Array = []
+var _face_accessories_3d: Array = []
+var _ear_horns: Dictionary = {}
 var _hairstyles: Array = []
 var _eyebrows: Array = []
 var _beards: Array = []
@@ -395,6 +400,11 @@ func get_npc_loadout_summary(npc_id: String) -> Dictionary:
 		"outfit_plan": str(identity.get("outfit_plan", "")),
 		"dye_palette_id": str(identity.get("dye_palette_id", "")),
 		"face_preset_id": str(identity.get("face_preset_id", "")),
+		"eye_shape_id": str(identity.get("eye_shape_id", "almond_neutral_01")),
+		"nose_style_id": str(identity.get("nose_style_id", "straight_classic_01")),
+		"mouth_style_id": str(identity.get("mouth_style_id", "balanced_neutral_01")),
+		"face_accessory_3d_id": str(identity.get("face_accessory_3d_id", "")),
+		"ear_horn_attachment_id": str(identity.get("ear_horn_attachment_id", "")),
 		"hairstyle_id": str(identity.get("hairstyle_id", "")),
 		"height_cm": int(identity.get("height_cm", 176)),
 		"visual_signature": str(actor.get("visual_signature", identity.get("visual_signature", ""))),
@@ -426,6 +436,10 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 	var general_chancellor_surcoat_count: int = 0
 	var unique_signatures: Dictionary = {}
 	var unique_faces: Dictionary = {}
+	var unique_eye_shapes: Dictionary = {}
+	var unique_nose_styles: Dictionary = {}
+	var unique_mouth_styles: Dictionary = {}
+	var unique_face_accessories: Dictionary = {}
 	var unique_hairs: Dictionary = {}
 	var unique_heights: Dictionary = {}
 	var unique_dyes: Dictionary = {}
@@ -450,6 +464,12 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 				general_chancellor_surcoat_count += 1
 		unique_signatures[str(summary.get("visual_signature", ""))] = true
 		unique_faces[str(identity.get("face_preset_id", ""))] = true
+		unique_eye_shapes[str(identity.get("eye_shape_id", "almond_neutral_01"))] = true
+		unique_nose_styles[str(identity.get("nose_style_id", "straight_classic_01"))] = true
+		unique_mouth_styles[str(identity.get("mouth_style_id", "balanced_neutral_01"))] = true
+		var fa3d: String = str(identity.get("face_accessory_3d_id", ""))
+		if not fa3d.is_empty():
+			unique_face_accessories[fa3d] = true
 		unique_hairs[str(identity.get("hairstyle_id", ""))] = true
 		unique_heights[int(identity.get("height_cm", 176))] = true
 		unique_dyes[str(identity.get("dye_palette_id", ""))] = true
@@ -471,6 +491,10 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 		"unique_visual_signatures": unique_signatures.size(),
 		"all_signatures_unique": unique_signatures.size() == total_actors,
 		"unique_faces": unique_faces.size(),
+		"unique_eye_shapes": unique_eye_shapes.size(),
+		"unique_nose_styles": unique_nose_styles.size(),
+		"unique_mouth_styles": unique_mouth_styles.size(),
+		"unique_face_accessories": unique_face_accessories.size(),
 		"unique_hairstyles": unique_hairs.size(),
 		"unique_heights": unique_heights.size(),
 		"unique_dye_palettes": unique_dyes.size(),
@@ -683,6 +707,58 @@ func resolve_npc_identity(
 	var picked_mark: Dictionary = _pick_weighted_dict(_surface_marks, "weight", "%s|face|mark" % master_key)
 	var m_raw: Variant = picked_mark.get("id", null)
 	var surface_mark_id: String = str(m_raw).strip_edges() if m_raw != null else ""
+
+	var eye_shape_id: String = str(story_pin.get("eye_shape_id", "")).strip_edges()
+	if eye_shape_id.is_empty():
+		var picked_eye_shape: Dictionary = _pick_weighted_dict(_eye_shapes, "weight", "%s|face|eye_shape" % master_key)
+		eye_shape_id = str(picked_eye_shape.get("id", "almond_neutral_01"))
+
+	var nose_style_id: String = str(story_pin.get("nose_style_id", "")).strip_edges()
+	if nose_style_id.is_empty():
+		var picked_nose: Dictionary = _pick_weighted_dict(_nose_styles, "weight", "%s|face|nose_style" % master_key)
+		nose_style_id = str(picked_nose.get("id", "straight_classic_01"))
+
+	var mouth_style_id: String = str(story_pin.get("mouth_style_id", "")).strip_edges()
+	if mouth_style_id.is_empty():
+		var weighted_mouths: Array = []
+		for ms_raw: Variant in _mouth_styles:
+			if not (ms_raw is Dictionary):
+				continue
+			var ms_copy: Dictionary = (ms_raw as Dictionary).duplicate()
+			var mw: int = int(ms_copy.get("weight", 10))
+			if str(ms_copy.get("id", "")) == "fanged_orcish_05":
+				mw = 28 if parent_race_id == "half_orc" else 2
+			ms_copy["_eff_w"] = mw
+			weighted_mouths.append(ms_copy)
+		var picked_mouth: Dictionary = _pick_weighted_dict(weighted_mouths, "_eff_w", "%s|face|mouth_style" % master_key)
+		mouth_style_id = str(picked_mouth.get("id", "balanced_neutral_01"))
+
+	var ear_horn_attachment_id: String = str(story_pin.get("ear_horn_attachment_id", "")).strip_edges()
+	if ear_horn_attachment_id.is_empty():
+		var def_ear_raw: Variant = race_prof.get("defaultEarHornAttachmentId", "human_default")
+		ear_horn_attachment_id = str(def_ear_raw).strip_edges() if def_ear_raw != null else ""
+		if race_id == "c2_rc_race_sporelight_myconid_kin":
+			ear_horn_attachment_id = "myconid_spore_cap_01"
+			if not story_pin.has("hairstyle_id"):
+				hairstyle_id = "shaved_close_07"
+		elif race_id == "c2_rc_race_ancient_dragonborn":
+			var db_horns: Array = ["draconic_crest_horns_01", "dragonborn_crest_horns_02"]
+			ear_horn_attachment_id = str(db_horns[_hash_range_int("%s|ear_horn" % master_key, 0, db_horns.size() - 1)])
+		elif race_id == "c2_rc_race_astral_bladekin":
+			var bk_ears: Array = ["elf_pointed_01", "bladekin_fin_ears_01"]
+			ear_horn_attachment_id = str(bk_ears[_hash_range_int("%s|ear_horn" % master_key, 0, bk_ears.size() - 1)])
+		elif race_id == "c2_rc_race_dawn_aasimar":
+			var aa_opts: Array = ["human_default", "aasimar_halo_01"]
+			ear_horn_attachment_id = str(aa_opts[_hash_range_int("%s|ear_horn" % master_key, 0, aa_opts.size() - 1)])
+	if not ear_horn_attachment_id.is_empty() and not _ear_horns.is_empty() and not _ear_horns.has(ear_horn_attachment_id):
+		ear_horn_attachment_id = "human_default"
+
+	var face_accessory_3d_id: String = str(story_pin.get("face_accessory_3d_id", "")).strip_edges()
+	if face_accessory_3d_id.is_empty() and not _face_accessories_3d.is_empty():
+		var acc_roll: int = _hash_range_int("%s|face|acc3d_roll" % master_key, 0, 99)
+		if acc_roll < 20:
+			var picked_acc3d: Dictionary = _pick_weighted_dict(_face_accessories_3d, "weight", "%s|face|acc3d" % master_key)
+			face_accessory_3d_id = str(picked_acc3d.get("id", "")).strip_edges()
 
 	# 3. Skin, hair, iris & brow palettes
 	var eligible_skins: Array = _filter_by_parent_race(_skin_palettes, parent_race_id)
@@ -975,15 +1051,19 @@ func resolve_npc_identity(
 		"heightScale": height_scale,
 		"heightCm": height_cm,
 		"facePresetId": _sanitize_slug(face_preset_id, "face_oval_balanced_01"),
+		"eyeShapeId": _sanitize_slug(eye_shape_id, "almond_neutral_01"),
+		"noseStyleId": _sanitize_slug(nose_style_id, "straight_classic_01"),
+		"mouthStyleId": _sanitize_slug(mouth_style_id, "balanced_neutral_01"),
 		"hairstyleId": _sanitize_slug(hairstyle_id, "c6_rc_hair_wavy_short"),
 		"eyebrowId": _sanitize_slug(eyebrow_id, "brow_straight_02"),
-		"earHornAttachmentId": _sanitize_slug(str(race_prof.get("defaultEarHornAttachmentId", "human_default")), "human_default"),
+		"earHornAttachmentId": null if ear_horn_attachment_id.is_empty() else _sanitize_slug(ear_horn_attachment_id, "human_default"),
 		"speciesAttachments": [],
 		"skinToneHex": skin_tone_hex,
 		"hairColorHex": hair_color_hex,
 		"eyeIrisHex": eye_iris_hex,
 		"eyePupilStyle": eye_pupil_style,
 		"eyebrowColorHex": eyebrow_color_hex,
+		"tattooScarId": null if surface_mark_id.is_empty() else _sanitize_slug(surface_mark_id, "scar_left_cheek_02"),
 		"marks": [],
 		"paletteIds": {
 			"skin": _sanitize_slug(skin_palette_id, "skin_warm_ochre_04"),
@@ -999,6 +1079,8 @@ func resolve_npc_identity(
 	if not beard_id.is_empty():
 		appearance_recipe["beardId"] = _sanitize_slug(beard_id, "beard_neat_trimmed")
 		appearance_recipe["beardColorHex"] = beard_color_hex
+	if not face_accessory_3d_id.is_empty():
+		appearance_recipe["faceAccessoryId"] = _sanitize_slug(face_accessory_3d_id, "acc_monocle_brass_01")
 
 	# Per-actor Godot shader palette overrides (isolated per instance!)
 	var palette_overrides: Dictionary = {
@@ -1015,9 +1097,12 @@ func resolve_npc_identity(
 		piece_ids_sorted.append(str(p_item.get("garment_id", "")))
 	piece_ids_sorted.sort()
 
-	var visual_signature: String = "%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s" % [
+	var visual_signature: String = "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
 		race_id,
 		face_preset_id,
+		eye_shape_id,
+		nose_style_id,
+		mouth_style_id,
 		hairstyle_id,
 		height_cm,
 		skin_palette_id,
@@ -1027,6 +1112,7 @@ func resolve_npc_identity(
 		dye_palette_id,
 		headwear_id,
 		beard_id,
+		face_accessory_3d_id,
 		",".join(piece_ids_sorted),
 	]
 
@@ -1059,6 +1145,11 @@ func resolve_npc_identity(
 		"hip_permille": hip_permille,
 		"muscle_permille": muscle_permille,
 		"face_preset_id": face_preset_id,
+		"eye_shape_id": eye_shape_id,
+		"nose_style_id": nose_style_id,
+		"mouth_style_id": mouth_style_id,
+		"ear_horn_attachment_id": ear_horn_attachment_id,
+		"face_accessory_3d_id": face_accessory_3d_id,
 		"hairstyle_id": hairstyle_id,
 		"eyebrow_id": eyebrow_id,
 		"beard_id": beard_id,
@@ -3319,6 +3410,17 @@ func _ensure_catalogs_loaded() -> void:
 	_beards = (ps.get("beards", []) as Array).duplicate(true)
 	_surface_marks = (ps.get("surfaceMarks", []) as Array).duplicate(true)
 
+	var fp: Dictionary = _load_character_json("face_profiles.json")
+	_ear_horns = (fp.get("earHornAttachments", {}) as Dictionary).duplicate(true)
+	_eye_shapes = _dict_to_weighted_pool(fp.get("eyeShapes", {}) as Dictionary, 10)
+	_nose_styles = _dict_to_weighted_pool(fp.get("noseStyles", {}) as Dictionary, 10)
+	_mouth_styles = _dict_to_weighted_pool(fp.get("mouthStyles", {}) as Dictionary, 10)
+	_face_accessories_3d = _dict_to_weighted_pool(fp.get("faceAccessories", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_face_presets, fp.get("facePresets", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_hairstyles, fp.get("hairstyles", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_beards, fp.get("beards", {}) as Dictionary, 8)
+	_append_missing_pool_entries(_surface_marks, fp.get("tattooScars", {}) as Dictionary, 6)
+
 	var so: Dictionary = _load_character_json("steppe_outfits.json")
 	_steppe_outfits = (so.get("outfitPresets", {}) as Dictionary).duplicate(true)
 	_steppe_wearables = (so.get("wearablePieces", {}) as Dictionary).duplicate(true)
@@ -3353,6 +3455,43 @@ func _load_character_json(filename: String) -> Dictionary:
 			if parsed is Dictionary:
 				return parsed as Dictionary
 	return {}
+
+
+static func _dict_to_weighted_pool(source: Dictionary, default_weight: int = 10) -> Array:
+	var out: Array = []
+	var keys: Array = source.keys()
+	keys.sort()
+	for k_raw: Variant in keys:
+		var k: String = str(k_raw).strip_edges()
+		if k.is_empty():
+			continue
+		var entry: Dictionary = {}
+		if source[k_raw] is Dictionary:
+			entry = (source[k_raw] as Dictionary).duplicate(true)
+		entry["id"] = k
+		entry["weight"] = int(entry.get("weight", default_weight))
+		out.append(entry)
+	return out
+
+
+static func _append_missing_pool_entries(target: Array, source: Dictionary, default_weight: int = 10) -> void:
+	var existing: Dictionary = {}
+	for item_raw: Variant in target:
+		if item_raw is Dictionary and (item_raw as Dictionary).get("id", null) != null:
+			existing[str((item_raw as Dictionary)["id"])] = true
+	var keys: Array = source.keys()
+	keys.sort()
+	for k_raw: Variant in keys:
+		var k: String = str(k_raw).strip_edges()
+		if k.is_empty() or existing.has(k):
+			continue
+		var entry: Dictionary = {}
+		if source[k_raw] is Dictionary:
+			entry = (source[k_raw] as Dictionary).duplicate(true)
+		entry["id"] = k
+		entry["weight"] = int(entry.get("weight", default_weight))
+		target.append(entry)
+		existing[k] = true
 
 
 func _extract_stable_id(spec: Dictionary) -> String:

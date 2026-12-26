@@ -12,9 +12,38 @@ signal draft_updated(snapshot: Dictionary)
 const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
 const StudioUI = preload("res://scripts/studio_ui.gd")
 const StudioStage = preload("res://scripts/studio_stage.gd")
+const FacialChannelsScript = preload("res://scripts/facial_channels.gd")
 const TABS := {"race": "种族与出身", "body": "体型与声音", "face": "面容与细节", "wardrobe": "衣橱与染色", "confirm": "确认角色"}
 const FACE_TABS := {"features": "脸型", "eyes": "眉眼", "hair": "发须", "marks": "印记"}
-const POSES := {"idle": "待机", "walk": "行走", "run": "奔跑", "sword_draw": "拔剑", "bow": "拉弓", "cast": "施法"}
+const POSES := {
+	"idle": "待机",
+	"walk": "行走",
+	"run": "奔跑",
+	"combo_slash_1": "斩击",
+	"bow_draw": "拉弓",
+	"cast_channel": "施法",
+	"wave_greet": "招手",
+	"sit_chair": "就坐",
+	"smith_hammer": "打铁",
+	"play_lute": "奏乐",
+}
+const POSE_ALIASES := {
+	"1h_sword": "combo_slash_1",
+	"sword_draw": "combo_slash_1",
+	"bow": "bow_draw",
+	"magic_staff": "cast_channel",
+	"cast": "cast_channel",
+}
+const EXPRESSIONS := {
+	"neutral": "平静",
+	"happy": "微笑",
+	"angry": "怒意",
+	"determined": "坚定",
+	"surprised": "惊讶",
+	"talking": "交谈",
+	"blink_closed": "闭眼",
+	"sleepy": "困倦",
+}
 const LIGHTS := {"daylight": "日光", "candle": "烛光", "moon": "月光"}
 const ZOOMS := {"full": "全身", "half": "半身", "face": "面部"}
 
@@ -28,6 +57,7 @@ var _commit_callback := Callable()
 var _preview_yaw_deg := 18.0
 var _preview_zoom_mode := "full"
 var _preview_pose_id := "idle"
+var _expression := "neutral"
 var _lighting := "daylight"
 var _show_outfit := true
 var _resume_fitting := false
@@ -131,6 +161,7 @@ func open_customizer(
 	_set_footer_status("魔镜只可改变外貌，试穿不会替换装备" if draft.mirror_mode else "拖动角色旋转，滚轮拉近或拉远", Tokens.MIST)
 	_sync_preview_rig(true)
 	set_preview_pose("idle")
+	set_preview_expression("neutral")
 	set_preview_lighting("daylight")
 	select_tab("face" if draft.mirror_mode else "race")
 	return result
@@ -188,7 +219,7 @@ func get_studio_stage() -> SubViewportContainer:
 func get_studio_state() -> Dictionary:
 	return {
 		"tab": _active_tab, "face_tab": _face_tab, "mirror": draft.mirror_mode,
-		"zoom": _preview_zoom_mode, "pose": _preview_pose_id, "lighting": _lighting,
+		"zoom": _preview_zoom_mode, "pose": _preview_pose_id, "expression": _expression, "lighting": _lighting,
 		"outfit_visible": _show_outfit, "hat_visible": draft.preview_wardrobe.get("hat_visible", true),
 		"wardrobe": draft.get_studio_wardrobe(), "drawer_rect": _ui.drawer.get_rect(),
 		"stage_rect": _ui.stage_area.get_rect(), "nav_rect": _ui.spine.get_rect(),
@@ -345,6 +376,36 @@ func select_tattoo_scar(mark_id: Variant) -> Dictionary:
 	return res
 
 
+func select_eye_shape(eye_shape_id: String) -> Dictionary:
+	var res: Dictionary = draft.set_eye_shape(eye_shape_id)
+	_handle_mutation_result(res, "已更换眼型")
+	return res
+
+
+func select_eye_pupil_style(pupil_style: String) -> Dictionary:
+	var res: Dictionary = draft.set_eye_pupil_style(pupil_style)
+	_handle_mutation_result(res, "已更换瞳型")
+	return res
+
+
+func select_nose_style(nose_style_id: String) -> Dictionary:
+	var res: Dictionary = draft.set_nose_style(nose_style_id)
+	_handle_mutation_result(res, "已更换鼻型")
+	return res
+
+
+func select_mouth_style(mouth_style_id: String) -> Dictionary:
+	var res: Dictionary = draft.set_mouth_style(mouth_style_id)
+	_handle_mutation_result(res, "已更换唇形")
+	return res
+
+
+func select_face_accessory(accessory_id: Variant) -> Dictionary:
+	var res: Dictionary = draft.set_face_accessory(accessory_id)
+	_handle_mutation_result(res, "已更新面饰")
+	return res
+
+
 func select_skin_color(hex_or_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_skin_color(hex_or_id)
 	_handle_mutation_result(res, "已更新肤色")
@@ -419,12 +480,41 @@ func set_preview_outfit_visible(enabled: bool) -> void:
 
 
 func set_preview_pose(pose_id: String) -> Dictionary:
-	var id: String = {"1h_sword": "sword_draw", "magic_staff": "cast"}.get(pose_id, pose_id)
+	var id: String = str(POSE_ALIASES.get(pose_id, pose_id))
 	if not POSES.has(id) or not is_instance_valid(_stage) or not _stage.set_pose(id):
 		return {"ok": false, "code": "invalid_pose"}
 	_preview_pose_id = id
-	_ui.sync_stage_controls()
+	if is_instance_valid(_ui):
+		_ui.sync_stage_controls()
 	return {"ok": true, "pose": id}
+
+
+func set_preview_expression(expr_id: String) -> Dictionary:
+	var clean := expr_id.strip_edges().to_lower()
+	if not EXPRESSIONS.has(clean):
+		return {"ok": false, "code": "invalid_expression"}
+	var applied := false
+	if is_instance_valid(_stage):
+		applied = _stage.set_expression(clean)
+	if is_instance_valid(_external_assembler):
+		var ext_rig := _external_assembler.get_avatar_rig()
+		if ext_rig != null and ext_rig.skeleton != null:
+			var cfg: Dictionary = StudioStage.EXPRESSION_CONFIG.get(clean, StudioStage.EXPRESSION_CONFIG["neutral"])
+			var fc := FacialChannelsScript.new()
+			var sample: Dictionary = fc.sample(str(cfg.get("expression", "neutral")), 0.25, str(cfg.get("eye_state", "normal")), str(cfg.get("cue", "idle")), 1.2)
+			var rots: Dictionary = FacialChannelsScript.compute_facial_bone_rotations(sample, cfg, 0.25)
+			for bname_v: Variant in rots.keys():
+				var bname := str(bname_v)
+				var bidx := ext_rig.skeleton.find_bone(bname)
+				if bidx >= 0:
+					ext_rig.skeleton.set_bone_pose_rotation(bidx, Quaternion.from_euler(rots[bname_v] as Vector3))
+			applied = true
+	if not applied:
+		return {"ok": false, "code": "expression_stage_unavailable"}
+	_expression = clean
+	if is_instance_valid(_ui):
+		_ui.sync_stage_controls()
+	return {"ok": true, "expression": clean}
 
 
 func undo_edit() -> Dictionary:
@@ -686,6 +776,24 @@ func _sync_external_preview(force_wardrobe: bool = false) -> void:
 		mmi.set_meta("palette_channel", "cloth_secondary")
 		mn.add_child(mmi)
 		rig.attach_modular_part("tattoo", mn, "face.cheek.L")
+
+	var acc_v: Variant = rec.get("faceAccessoryId", null)
+	if acc_v == null or str(acc_v).is_empty():
+		rig.detach_modular_part("face_accessory", true)
+	else:
+		var an := Node3D.new()
+		an.name = "FaceAcc_" + str(acc_v)
+		var ami := MeshInstance3D.new()
+		ami.mesh = _make_sculpted_shell_mesh(0.038, 0.022, 0.014, 6)
+		ami.set_meta("palette_channel", "cloth_accent")
+		an.add_child(ami)
+		rig.attach_modular_part("face_accessory", an, "head.face")
+
+	rig.set_meta("preview_eye_shape_id", str(rec.get("eyeShapeId", "almond_neutral_01")))
+	rig.set_meta("preview_eye_pupil_style", str(rec.get("eyePupilStyle", "round")))
+	rig.set_meta("preview_nose_style_id", str(rec.get("noseStyleId", "straight_classic_01")))
+	rig.set_meta("preview_mouth_style_id", str(rec.get("mouthStyleId", "balanced_neutral_01")))
+	rig.set_meta("preview_face_accessory_id", "" if acc_v == null else str(acc_v))
 
 	# 3. Preview Wardrobe via CharacterAssembler (strictly preview-only!)
 	var outfit_id: String = str(prev_w.get("outfit_id", "steppe_deel_a"))
