@@ -402,6 +402,18 @@ function _s2w6BaseBuild(ctx = {}) {
   }
   addRubblePile(g, 38, 104, 10, 10, 8, P);
 
+  // Fallen slate roof shards scattered across west breach rubble heaps
+  for (const [sx, sy, sz] of [[14, 12, 118], [18, 9, 124], [46, 8, 134], [36, 9, 101], [42, 7, 106], [20, 9, 44]]) {
+    clampBox(g, sx - 2, sy, sz - 1, sx + 2, sy + 1, sz + 2, P.slateRoof, 'tile');
+    clampBox(g, sx - 1, sy + 1, sz, sx + 1, sy + 1, sz + 1, P.slateAlt, 'tile');
+  }
+  // Cold iron bandit camp brazier with ash bed inside sheltered guardroom (zero static fire/smoke)
+  clampBox(g, 62, grade + 1, 74, 70, grade + 3, 82, P.iron, 'iron');
+  clampBox(g, 60, grade + 4, 72, 72, grade + 8, 84, P.iron, 'forged_metal');
+  g.clearBox(62, grade + 5, 74, 70, grade + 9, 82);
+  clampBox(g, 62, grade + 5, 74, 70, grade + 5, 82, P.ashBed, 'soil');
+  clampBox(g, 64, grade + 6, 76, 68, grade + 6, 80, P.charredBeam, 'timber');
+
   // =========================================================================
   // 3. FOUR-SIDE ARCHITECTURAL RELIEF, WINDOWS & ASKEW SHUTTERS
   // =========================================================================
@@ -560,6 +572,16 @@ function _s2w6BaseBuild(ctx = {}) {
   clampBox(g, 70, 129, 11, 86, CHIMNEY_TOP_Y, 25, P.sootStone);
   // Carve TRUE unobstructed hollow vertical flue from hearth throat through chimney crown
   g.clearBox(75, 18, 15, 81, CHIMNEY_TOP_Y + 4, 21);
+
+  // Creeping moss tufts weathering the north chimney base & west breached masonry crests
+  for (const [mx, my, mz, h] of [
+    [68, 12, 11, 18], [88, 10, 12, 14], [24, 52, d, 6], [42, 54, d, 7],
+    [a, 50, 90, 9], [a, 52, 118, 7], [28, 60, c, 7],
+  ]) {
+    for (let dy = 0; dy < h; dy += 1) {
+      clampBox(g, mx, my + dy, mz, mx + 1, my + dy, mz + 1, dy % 3 === 0 ? P.mossLight : P.mossDark, 'foliage');
+    }
+  }
 
   // =========================================================================
   // 6. SAGGING HALF-COLLAPSED EAST GABLE ROOF & CHARRED BLACKENED RAFTERS

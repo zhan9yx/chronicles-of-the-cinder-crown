@@ -125,10 +125,10 @@ function shiftHandleByGrade(handle, gradeMeters) {
 }
 
 function addSignalLantern(g, x, y, z, mat) {
-  g.box(x, y + 3, z, x, y + 6, z, mat.iron);
-  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron);
-  g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.signalGlow, 'emissive_lamp');
-  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.iron);
+  g.box(x, y + 3, z, x, y + 6, z, mat.iron, 'iron');
+  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron, 'iron');
+  g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.signalGlow, 'emissive_rune');
+  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.iron, 'iron');
 }
 
 function clearBox(g, x0, y0, z0, x1, y1, z1) {
@@ -212,20 +212,48 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(232, 208, 192, VS);
 
   const mat = {
-    slateBase: paint('ashlar', 0x2c2d34),
-    slateDark: paint('ashlar', 0x363842),
-    slateWall: paint('ashlar', 0x454754),
-    slateCap: paint('ashlar', 0x5c5f6e),
+    slateBase: paint('ashlar', 0x2c2d34, { courseH: 6, blockW: 12, variance: 0.08 }),
+    slateDark: paint('ashlar', 0x363842, { courseH: 6, blockW: 12, variance: 0.08 }),
+    slateWall: paint('ashlar', 0x454754, { courseH: 6, blockW: 14, variance: 0.09 }),
+    slateCap: paint('ashlar', 0x626678, { courseH: 5, blockW: 10, variance: 0.07 }),
     floorStone: paint('ashlar', 0x4d4f5c),
     iron: 0x1d1f26,
     ironLight: paint('metal', 0x4b4f5c),
-    silverTrim: paint('metal', 0x9aa0b0),
-    purpleTile: paint('tile', 0x4a3159),
-    purpleDark: paint('tile', 0x332040),
+    silverTrim: paint('metal', 0xa2a8b8),
+    purpleTile: paint('tile', 0x523463, { courseH: 5, blockW: 9, variance: 0.1 }),
+    purpleDark: paint('tile', 0x362045, { courseH: 5, blockW: 9, variance: 0.08 }),
     timberDark: paint('timber', 0x33272c),
     timberMid: paint('timber', 0x4f3d44),
     signalGlow: shadeColorHex(0xffbe66, 1.0),
   };
+
+  const matMap = new Map([
+    [mat.slateBase, 'stone'],
+    [mat.slateDark, 'ashlar'],
+    [mat.slateWall, 'ashlar'],
+    [mat.slateCap, 'ashlar'],
+    [mat.floorStone, 'ashlar'],
+    [mat.iron, 'iron'],
+    [mat.ironLight, 'forged_metal'],
+    [mat.silverTrim, 'forged_metal'],
+    [mat.purpleTile, 'tile'],
+    [mat.purpleDark, 'tile'],
+    [mat.timberDark, 'timber'],
+    [mat.timberMid, 'timber'],
+    [mat.signalGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (col, m) => {
+    if (typeof m === 'string' && m.length > 0 && m !== 'matte_voxel') {
+      if (m === 'emissive_lamp' || m === 'emissive_glass') return 'emissive_rune';
+      return m;
+    }
+    if (matMap.has(col)) return matMap.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, m) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  g.set = (x, y, z, col, m) => origSet(x, y, z, col, resolveMat(col, m));
 
   const stampFront = wallFrame(g, 'front', PLAN_D);
   const stampRear = wallFrame(g, 'rear', PLAN_C);

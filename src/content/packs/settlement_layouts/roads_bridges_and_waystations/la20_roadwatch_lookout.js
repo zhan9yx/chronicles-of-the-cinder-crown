@@ -212,7 +212,7 @@ function addGuardWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P,
   );
 
   // Recessed warm watchroom glow
-  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_rune');
   // Forged iron security bars & timber mullions
   for (let u = u0 + 2; u <= u1 - 2; u += 4) {
     stamp(u, vBase, -3, u, v1, -2, P.ironDark, 'forged_metal');
@@ -220,9 +220,9 @@ function addGuardWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P,
   stamp(u0, Math.round((vBase + v1) * 0.5), -3, u1, Math.round((vBase + v1) * 0.5), -2, P.ironDark, 'forged_metal');
 
   // Heavy dressed limestone jambs, sill, and relieving arch
-  stamp(u0 - 2, vBase, -1, u0, v1, 3, P.limestoneQuoin);
-  stamp(u1, vBase, -1, u1 + 2, v1, 3, P.limestoneQuoin);
-  stamp(u0 - 3, vBase - 2, -1, u1 + 3, vBase - 1, 4, P.limestoneBright);
+  stamp(u0 - 2, vBase, -1, u0, v1, 3, P.limestoneQuoin, 'ashlar');
+  stamp(u1, vBase, -1, u1 + 2, v1, 3, P.limestoneQuoin, 'ashlar');
+  stamp(u0 - 3, vBase - 2, -1, u1 + 3, vBase - 1, 4, P.limestoneBright, 'ashlar');
   archRing(stamp, {
     center: uCenter,
     spring: v1 - 2,
@@ -246,7 +246,7 @@ function addGuardWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P,
 }
 
 function addTimberBrace(g, p0, p1, radius, color) {
-  strand(g, [p0, p1], color, radius);
+  strand(g, [p0, p1], color, radius, 'timber');
 }
 
 function _buildRoomKitBase(ctx = {}) {
@@ -281,7 +281,50 @@ function _buildRoomKitBase(ctx = {}) {
     bannerCrimson: 0x9e2a2b,
     bannerGold: 0xdca842,
     bannerNavy: 0x264b6e,
+    shieldRed: 0x7d2d28,
+    ropeTan: 0xa88b5b,
   };
+
+  const matMap = new Map([
+    [P.plinthDark, 'stone'],
+    [P.fieldstone, 'ashlar'],
+    [P.fieldstoneWarm, 'ashlar'],
+    [P.limestoneQuoin, 'ashlar'],
+    [P.limestoneBright, 'ashlar'],
+    [P.mortarJoint, 'stone'],
+    [P.cobbleFloor, 'ashlar'],
+    [P.pineDark, 'timber'],
+    [P.pineDarkFlat, 'timber'],
+    [P.pineBeam, 'timber'],
+    [P.pineBeamFlat, 'timber'],
+    [P.pinePlank, 'timber'],
+    [P.pinePlankFlat, 'timber'],
+    [P.pineTrim, 'timber'],
+    [P.shingleDark, 'tile'],
+    [P.shingleAlt, 'tile'],
+    [P.shingleMoss, 'foliage'],
+    [P.iron, 'forged_metal'],
+    [P.ironDark, 'iron'],
+    [P.bronze, 'brass'],
+    [P.brassGong, 'brass'],
+    [P.windowGlow, 'emissive_rune'],
+    [P.brazierGlow, 'emissive_rune'],
+    [P.lanternGlow, 'emissive_rune'],
+    [P.shieldRed, 'timber'],
+    [P.ropeTan, 'fabric'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0 && mat !== 'matte_voxel') {
+      if (mat === 'emissive_glass' || mat === 'emissive_lamp') return 'emissive_rune';
+      return mat;
+    }
+    if (matMap.has(col)) return matMap.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const glassSpecs = [];
   const clothSpecs = [];
@@ -399,7 +442,7 @@ function _buildRoomKitBase(ctx = {}) {
   // Guardroom interior: hearth + hollow flue, timber desk, weapons rack, and staircase to 2F
   clampBox(g, 32, FLOOR1_Y + 1, 24, 44, FLOOR1_Y + 22, 38, P.plinthDark);
   g.clearBox(35, FLOOR1_Y + 2, 30, 41, FLOOR1_Y + 14, 40);
-  clampBox(g, 36, FLOOR1_Y + 2, 31, 40, FLOOR1_Y + 4, 34, P.brazierGlow, 'emissive_glass');
+  clampBox(g, 36, FLOOR1_Y + 2, 31, 40, FLOOR1_Y + 4, 34, P.brazierGlow, 'emissive_rune');
   clampBox(g, 34, FLOOR1_Y + 23, 22, 42, 68, 30, P.fieldstone);
   clampBox(g, 33, 67, 21, 43, 69, 31, P.limestoneBright);
   g.clearBox(36, FLOOR1_Y + 10, 24, 40, 71, 28); // Hollow flue
@@ -602,21 +645,35 @@ function _buildRoomKitBase(ctx = {}) {
   }
 
   // Windproof Wrought-Iron Signal Brazier in Southeast watch-platform corner (x = 114..122, z = 102..110)
-  clampBox(g, 116, 111, 104, 120, 118, 108, P.ironDark, 'forged_metal');
+  clampBox(g, 113, 111, 101, 123, 111, 111, P.mortarJoint, 'stone'); // soot apron
+  clampBox(g, 116, 111, 104, 120, 118, 108, P.ironDark, 'iron');
   clampBox(g, 114, 119, 102, 122, 124, 110, P.iron, 'forged_metal');
-  clampBox(g, 115, 122, 103, 121, 127, 109, P.brazierGlow, 'emissive_glass');
+  clampBox(g, 115, 122, 103, 121, 127, 109, P.brazierGlow, 'emissive_rune');
   // Four corner iron wind-guard struts + conical iron rain cap over brazier
   for (const [bx, bz] of [[114, 102], [122, 102], [114, 110], [122, 110]]) {
-    clampBox(g, bx, 125, bz, bx, 133, bz, P.ironDark, 'forged_metal');
+    clampBox(g, bx, 125, bz, bx, 133, bz, P.ironDark, 'iron');
   }
-  clampBox(g, 114, 134, 102, 122, 135, 110, P.ironDark, 'forged_metal');
-  clampBox(g, 116, 136, 104, 120, 137, 108, P.bronze, 'forged_metal');
+  clampBox(g, 114, 134, 102, 122, 135, 110, P.ironDark, 'iron');
+  clampBox(g, 116, 136, 104, 120, 137, 108, P.bronze, 'brass');
+
+  // Weathered timber-and-iron round scrap shields lashed along cantilevered watch-deck parapet
+  for (const sx of [38, 104]) {
+    clampBox(g, sx - 4, 113, wz1 + 1, sx + 4, 121, wz1 + 1, P.shieldRed, 'timber');
+    clampBox(g, sx - 4, 116, wz1 + 2, sx + 4, 117, wz1 + 2, P.ironDark, 'iron');
+    clampBox(g, sx - 1, 116, wz1 + 2, sx + 1, 118, wz1 + 2, P.bronze, 'brass');
+    clampBox(g, sx - 4, 113, wz0 - 1, sx + 4, 121, wz0 - 1, P.shieldRed, 'timber');
+    clampBox(g, sx - 1, 116, wz0 - 2, sx + 1, 118, wz0 - 2, P.bronze, 'brass');
+  }
+  // Watch-deck coiled climbing rope & ration supply crate tucked at NW corner
+  clampBox(g, 20, 111, 20, 31, 119, 29, P.pineBeam, 'timber');
+  clampBox(g, 20, 115, 20, 31, 116, 29, P.ironDark, 'iron');
+  clampBox(g, 33, 111, 20, 39, 114, 26, P.ropeTan, 'fabric');
 
   // Hanging watch-lanterns under South entry portal & watch-platform eaves
   for (const [lx, ly, lz] of [[58, 43, d + 4], [86, 43, d + 4], [72, 142, wz1 + 2]]) {
-    clampBox(g, lx, ly - 1, lz, lx, ly + 1, lz, P.ironDark, 'forged_metal');
-    clampBox(g, lx - 1, ly - 5, lz - 1, lx + 1, ly - 2, lz + 1, P.lanternGlow, 'emissive_glass');
-    clampBox(g, lx - 2, ly - 6, lz - 2, lx + 2, ly - 6, lz + 2, P.bronze, 'forged_metal');
+    clampBox(g, lx, ly - 1, lz, lx, ly + 1, lz, P.ironDark, 'iron');
+    clampBox(g, lx - 1, ly - 5, lz - 1, lx + 1, ly - 2, lz + 1, P.lanternGlow, 'emissive_rune');
+    clampBox(g, lx - 2, ly - 6, lz - 2, lx + 2, ly - 6, lz + 2, P.bronze, 'brass');
   }
 
   // =========================================================================
@@ -750,6 +807,7 @@ function _buildRoomKitBase(ctx = {}) {
     })
   );
 
+  ctx.inspectGrid?.(g, 'root');
   return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
