@@ -286,6 +286,115 @@ const COMBAT_INTENT_SPECS: Dictionary = {
 	"dodge_roll": {"stamina": 0.0, "recovery_s": 0.0, "hitstop_s": 0.0, "shake": 0.10, "motion": "dodge", "catalog": ""},
 }
 
+const PLAYER_MOVEMENT_ACTIONS: Array[String] = [
+	"idle",
+	"walk",
+	"jog",
+	"run",
+	"sprint",
+	"crouch",
+	"crouch_walk",
+	"jump",
+	"fall",
+	"land",
+	"climb",
+	"swim",
+	"dodge",
+	"backstep",
+]
+
+const PLAYER_COMBAT_ACTIONS: Array[String] = [
+	"weapon_draw",
+	"weapon_sheathe",
+	"combo_slash_1",
+	"combo_slash_2",
+	"combo_slash_3",
+	"heavy_cleave",
+	"shield_block",
+	"parry",
+	"bow_draw",
+	"bow_release",
+	"cast_channel",
+	"dual_flurry",
+	"potion_drink",
+	"hit_react",
+	"stagger",
+	"knockdown",
+	"get_up",
+]
+
+const PLAYER_INTERACTION_ACTIONS: Array[String] = [
+	"open_chest",
+	"pour_bucket",
+	"pull_lever",
+	"sit_chair",
+	"eat_seated",
+	"drink_mug",
+	"smith_hammer",
+	"cook_stir",
+	"chop_wood",
+	"mine_pickaxe",
+	"fish_cast",
+	"harvest_gather",
+	"inspect_clue",
+	"pick_lock",
+]
+
+const PLAYER_EMOTE_ACTIONS: Array[String] = [
+	"wave_greet",
+	"bow_courtesy",
+	"salute_guard",
+	"cheer_celebrate",
+	"sit_ground",
+	"play_lute",
+	"warm_hands_fire",
+]
+
+const PLAYER_UPPER_OVERLAY_SAFE_ACTIONS: Array[String] = [
+	"potion_drink",
+	"drink_mug",
+	"wave_greet",
+	"salute_guard",
+	"cheer_celebrate",
+	"point_direction",
+	"beckon_follow",
+	"nod_agree",
+	"shake_head",
+	"shrug",
+	"talk_gesture",
+	"talk_emphatic",
+	"shield_block",
+	"guard",
+]
+
+const PLAYER_ACTION_DURATIONS_S: Dictionary = {
+	"weapon_draw": 0.45,
+	"weapon_sheathe": 0.45,
+	"combo_slash_1": 0.42,
+	"combo_slash_2": 0.42,
+	"combo_slash_3": 0.56,
+	"heavy_cleave": 0.68,
+	"shield_block": 0.45,
+	"parry": 0.36,
+	"bow_draw": 0.65,
+	"bow_release": 0.35,
+	"cast_channel": 0.72,
+	"dual_flurry": 0.52,
+	"potion_drink": 1.10,
+	"hit_react": 0.28,
+	"hit_flinch": 0.24,
+	"stagger": 0.62,
+	"knockdown": 0.95,
+	"get_up": 0.85,
+	"open_chest": 0.90,
+	"pour_bucket": 1.05,
+	"pull_lever": 0.75,
+	"wave_greet": 1.40,
+	"bow_courtesy": 1.50,
+	"salute_guard": 1.25,
+	"cheer_celebrate": 1.60,
+}
+
 const VIEWMODEL_SLOT_ITEMS: Dictionary = {
 	0: {"id": "empty", "name_zh": "空手"},
 	1: {"id": "sword", "name_zh": "晨曦长剑"},
@@ -442,6 +551,22 @@ var _buffered_combat_action: String = ""
 var _buffered_combat_target: String = ""
 var _crossbow_loaded: bool = false
 var _last_combat_intent: Dictionary = {}
+
+# Player humanoid action state machine (movement, combat combos, interactions, emotes, upper overlay)
+var _player_action_name: String = "idle"
+var _player_action_timer: float = 0.0
+var _player_action_duration: float = 0.0
+var _player_upper_action: String = ""
+var _player_upper_weight: float = 0.0
+var _player_upper_timer: float = 0.0
+var _player_combo_step: int = 0
+var _player_combo_reset_timer: float = 0.0
+var _player_is_crouching: bool = false
+var _player_land_timer: float = 0.0
+var _player_was_airborne: bool = false
+var _player_action_elapsed: float = 0.0
+var _player_is_backstepping: bool = false
+var _player_blend_s: float = 0.18
 
 
 func _ready() -> void:
@@ -1969,6 +2094,7 @@ func trigger_roll(move_dir: Vector3) -> bool:
 	add_fov_kick(7.5)
 	add_camera_shake(0.10, _roll_dir)
 	_set_locomotion_state(LocomotionState.ROLLING)
+	clear_player_action()
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 	return true
 
@@ -3870,10 +3996,16 @@ func _physics_process(delta: float) -> void:
 
 	if _locomotion_state != LocomotionState.ROLLING and _locomotion_state != LocomotionState.CLIMBING and _locomotion_state != LocomotionState.SWIMMING and _locomotion_state != LocomotionState.DIVING:
 		if is_on_floor():
+			if _player_was_airborne:
+				_player_land_timer = 0.22
+				_player_was_airborne = false
 			var f_angle: float = rad_to_deg(get_floor_angle())
 			_set_locomotion_state(LocomotionState.SLOPE if f_angle > 2.5 else LocomotionState.GROUNDED)
 		else:
+			_player_was_airborne = true
 			_set_locomotion_state(LocomotionState.AIRBORNE)
+	_player_is_backstepping = (input_vec.y > 0.25 and absf(input_vec.x) < 0.35 and is_on_floor())
+	step_player_action_state(delta)
 
 
 func _try_auto_step_up(delta: float) -> bool:
@@ -4146,6 +4278,7 @@ func request_combat_action(action: String, target_id: String = "") -> Dictionary
 	var catalog_action: String = str(spec["catalog"])
 	if not catalog_action.is_empty():
 		play_catalog_action(catalog_action)
+	_sync_action_state_from_combat_intent(spec)
 	_emit_motion_v2_combat_hint(str(spec["motion"]))
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 	return _issue_combat_intent(spec, target_id)
@@ -4344,7 +4477,192 @@ func apply_damage(amount: float) -> void:
 		return
 	_hp = clampf(_hp - maxf(0.0, amount), 0.0, _max_hp)
 	add_camera_shake(0.28)
+	if amount > 0.0:
+		trigger_player_action("hit_react", 0.28, false)
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
+
+
+## ============================================================================
+## Humanoid Player Action State Machine (Movement, Combat, Life, Emotes)
+## ============================================================================
+
+func set_crouching(crouching: bool) -> void:
+	_player_is_crouching = crouching
+	_active_capsule_height = crouch_roll_capsule_height if crouching else standing_capsule_height
+
+
+func is_crouching() -> bool:
+	return _player_is_crouching
+
+
+func _is_known_player_action(action_name: String) -> bool:
+	var a: String = action_name.strip_edges().to_lower()
+	return (
+		PLAYER_MOVEMENT_ACTIONS.has(a)
+		or PLAYER_COMBAT_ACTIONS.has(a)
+		or PLAYER_INTERACTION_ACTIONS.has(a)
+		or PLAYER_EMOTE_ACTIONS.has(a)
+		or a in ["guard", "cast", "hit_flinch", "death", "sword_swing", "raise_arms", "talk_gesture", "talk_emphatic", "laugh_hearty", "nod_agree", "shake_head", "point_direction", "beckon_follow", "shrug", "cower_rain", "read_book", "sleep_bed", "lean_wall", "sweep_broom", "carry_crate"]
+	)
+
+
+func trigger_player_action(
+	action_name: String,
+	duration_sec: float = -1.0,
+	upper_overlay: bool = false
+) -> Dictionary:
+	var act: String = action_name.strip_edges().to_lower()
+	if not _is_known_player_action(act):
+		return {"ok": false, "reason": "unknown_player_action", "action": act}
+	var dur: float = duration_sec if duration_sec >= 0.0 else float(PLAYER_ACTION_DURATIONS_S.get(act, 1.8))
+	var blend_s: float = 0.08 if act in ["hit_react", "hit_flinch", "stagger", "knockdown", "parry", "dodge", "backstep", "shield_block"] else 0.18
+	if upper_overlay:
+		_player_upper_action = act
+		_player_upper_weight = 0.92
+		_player_upper_timer = dur
+	else:
+		_player_action_name = act
+		_player_action_duration = dur
+		_player_action_timer = dur
+		_player_action_elapsed = 0.0
+		_player_blend_s = blend_s
+	return {
+		"ok": true,
+		"action": act,
+		"upper_overlay": upper_overlay,
+		"duration_s": dur,
+		"blend_s": blend_s,
+	}
+
+
+func trigger_player_emote(emote_name: String, duration_sec: float = -1.0) -> Dictionary:
+	var em: String = emote_name.strip_edges().to_lower()
+	if not PLAYER_EMOTE_ACTIONS.has(em) and not _is_known_player_action(em):
+		return {"ok": false, "reason": "unknown_emote", "emote": em}
+	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
+	var can_overlay: bool = horiz_spd > 0.35 and PLAYER_UPPER_OVERLAY_SAFE_ACTIONS.has(em)
+	return trigger_player_action(em, duration_sec, can_overlay)
+
+
+func clear_player_action() -> void:
+	_player_action_name = "idle"
+	_player_action_timer = 0.0
+	_player_action_duration = 0.0
+	_player_upper_action = ""
+	_player_upper_weight = 0.0
+	_player_upper_timer = 0.0
+
+
+func _sync_action_state_from_combat_intent(spec: Dictionary) -> void:
+	var intent_id: String = str(spec.get("intent_id", ""))
+	var set_id: String = str(spec.get("set_id", ""))
+	match intent_id:
+		"melee_slash":
+			if set_id == "dagger_dual":
+				trigger_player_action("dual_flurry", 0.52, false)
+			else:
+				_player_combo_step = (_player_combo_step % 3) + 1
+				_player_combo_reset_timer = 1.15
+				trigger_player_action("combo_slash_%d" % _player_combo_step, 0.44 if _player_combo_step < 3 else 0.58, false)
+		"melee_thrust":
+			if set_id == "dagger_dual":
+				trigger_player_action("dual_flurry", 0.52, false)
+			else:
+				trigger_player_action("combo_slash_1", 0.42, false)
+		"melee_heavy_smash":
+			trigger_player_action("heavy_cleave", 0.68, false)
+		"shield_block":
+			trigger_player_action("shield_block", 0.45, Vector2(velocity.x, velocity.z).length() > 0.35)
+		"shield_parry":
+			trigger_player_action("parry", 0.36, false)
+		"shield_bash":
+			trigger_player_action("shield_block", 0.40, false)
+		"bow_draw":
+			trigger_player_action("bow_draw", 0.65, false)
+		"bow_release", "crossbow_fire":
+			trigger_player_action("bow_release", 0.35, false)
+		"staff_spellcast":
+			trigger_player_action("cast_channel", 0.72, false)
+
+
+func _resolve_base_locomotion_action() -> String:
+	match _locomotion_state:
+		LocomotionState.ROLLING:
+			return "dodge"
+		LocomotionState.CLIMBING:
+			return "climb"
+		LocomotionState.SWIMMING, LocomotionState.DIVING:
+			return "swim"
+		LocomotionState.AIRBORNE:
+			return "jump" if velocity.y > 0.35 else "fall"
+	if _player_land_timer > 0.0:
+		return "land"
+	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
+	if _player_is_crouching:
+		return "crouch_walk" if horiz_spd > 0.25 else "crouch"
+	if _player_is_backstepping and horiz_spd > 0.35 and horiz_spd <= walk_speed * 1.05:
+		return "backstep"
+	if horiz_spd > 7.2:
+		return "sprint"
+	if horiz_spd > 5.0:
+		return "run"
+	if horiz_spd > 3.2:
+		return "jog"
+	if horiz_spd > 0.35:
+		return "walk"
+	return "idle"
+
+
+func step_player_action_state(delta: float) -> Dictionary:
+	var dt: float = maxf(0.0, delta)
+	_player_action_elapsed += dt
+	if _player_land_timer > 0.0:
+		_player_land_timer = maxf(0.0, _player_land_timer - dt)
+	if _player_combo_reset_timer > 0.0:
+		_player_combo_reset_timer = maxf(0.0, _player_combo_reset_timer - dt)
+		if _player_combo_reset_timer <= 0.0:
+			_player_combo_step = 0
+	if _player_action_timer > 0.0:
+		_player_action_timer = maxf(0.0, _player_action_timer - dt)
+		if _player_action_timer <= 0.0:
+			_player_action_name = "idle"
+	if _player_upper_timer > 0.0:
+		_player_upper_timer = maxf(0.0, _player_upper_timer - dt)
+		if _player_upper_timer <= 0.0:
+			_player_upper_action = ""
+			_player_upper_weight = 0.0
+	return resolve_player_action_state()
+
+
+func resolve_player_action_state() -> Dictionary:
+	var base_loco: String = _resolve_base_locomotion_action()
+	var active_act: String = base_loco
+	var eff_blend: float = 0.18
+	if _player_action_timer > 0.0 and _player_action_name != "idle":
+		var is_emote_or_sit: bool = PLAYER_EMOTE_ACTIONS.has(_player_action_name) or _player_action_name in ["sit_chair", "eat_seated", "drink_mug", "read_book", "sleep_bed"]
+		var moving_fast: bool = Vector2(velocity.x, velocity.z).length() > 1.2 or _locomotion_state == LocomotionState.ROLLING
+		if is_emote_or_sit and moving_fast:
+			if PLAYER_UPPER_OVERLAY_SAFE_ACTIONS.has(_player_action_name):
+				_player_upper_action = _player_action_name
+				_player_upper_weight = 0.88
+				_player_upper_timer = _player_action_timer
+			_player_action_timer = 0.0
+			_player_action_name = "idle"
+		else:
+			active_act = _player_action_name
+			eff_blend = _player_blend_s
+	elif base_loco in ["dodge", "backstep", "land"]:
+		eff_blend = 0.08
+	return {
+		"action": active_act,
+		"base_locomotion": base_loco,
+		"upper_action": _player_upper_action if _player_upper_timer > 0.0 else "",
+		"upper_weight": _player_upper_weight if _player_upper_timer > 0.0 else 0.0,
+		"combo_step": _player_combo_step,
+		"blend_s": eff_blend,
+		"is_crouching": _player_is_crouching,
+		"locomotion_state": _locomotion_state,
+	}
 
 
 func restore_vitals(hp_delta: float, stamina_delta: float) -> void:

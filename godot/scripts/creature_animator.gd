@@ -143,6 +143,23 @@ const BOTW_CAMP_PRIMITIVES: Array = [
 	"grab_weapon",
 ]
 
+const HUMANOID_ACTION_MIRROR: Array = [
+	"idle", "walk", "jog", "run", "sprint", "backstep", "crouch", "crouch_walk",
+	"jump", "fall", "land", "climb", "swim", "raise_arms", "mount_ride",
+	"dodge", "sword_swing", "weapon_draw", "weapon_sheathe",
+	"combo_slash_1", "combo_slash_2", "combo_slash_3", "heavy_cleave",
+	"shield_block", "guard", "parry", "bow_draw", "bow_release",
+	"cast", "cast_channel", "dual_flurry", "potion_drink",
+	"hit_react", "hit_flinch", "stagger", "knockdown", "get_up", "death",
+	"sit_chair", "sit_ground", "eat_seated", "drink_mug", "read_book",
+	"sleep_bed", "lean_wall", "smith_hammer", "cook_stir", "chop_wood",
+	"mine_pickaxe", "fish_cast", "harvest_gather", "sweep_broom", "carry_crate",
+	"inspect_clue", "pick_lock", "play_lute", "open_chest", "pour_bucket", "pull_lever",
+	"wave_greet", "bow_courtesy", "salute_guard", "talk_gesture", "talk_emphatic",
+	"laugh_hearty", "nod_agree", "shake_head", "point_direction", "beckon_follow",
+	"cheer_celebrate", "shrug", "cower_rain", "warm_hands_fire",
+]
+
 @export var auto_step: bool = true
 
 var _target_root: Node3D = null
@@ -1469,6 +1486,8 @@ func has_explicit_primitive(prim: String) -> bool:
 	]:
 		return true
 	if _motion_library_templates.has(p):
+		return true
+	if _is_humanoid_topology() and HUMANOID_ACTION_MIRROR.has(p):
 		return true
 	return false
 
@@ -3063,6 +3082,25 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 					leg_knee_flex = float(tpl.get("leg_knee_flex", 0.0)) * inten
 					wing_flap = float(tpl.get("wing_flap", 0.0)) * s * inten
 					tail_wag = float(tpl.get("tail_wag", 0.0)) * s * inten
+				elif _is_humanoid_topology() and HUMANOID_ACTION_MIRROR.has(prim):
+					var hm: Dictionary = _evaluate_humanoid_mirror_pose(prim, inten, ph, h, l)
+					root_offset = hm["root_offset"] as Vector3
+					root_euler = hm["root_euler"] as Vector3
+					torso_euler = hm["torso_euler"] as Vector3
+					spine_wave = float(hm["spine_wave"])
+					head_pitch = float(hm["head_pitch"])
+					head_yaw = float(hm["head_yaw"])
+					head_roll = float(hm["head_roll"])
+					jaw_open = float(hm["jaw_open"])
+					limb_stride = float(hm["limb_stride"])
+					leg_knee_flex = maxf(0.0, float(hm["leg_knee_flex"]))
+					leg_splay = float(hm["leg_splay"])
+					arm_swing = float(hm["arm_swing"])
+					arm_raise_l = float(hm["arm_raise_l"])
+					arm_raise_r = float(hm["arm_raise_r"])
+					elbow_flex_l = minf(float(hm["elbow_flex_l"]), 0.0)
+					elbow_flex_r = minf(float(hm["elbow_flex_r"]), 0.0)
+					grounded_legs_locked = bool(hm["grounded_legs_locked"])
 				else:
 					_used_generic_fallback = true
 					grounded_legs_locked = not _is_floating_or_aquatic()
@@ -3795,6 +3833,317 @@ func _apply_part_euler(part_key: String, euler: Vector3) -> void:
 	var part_obj: Variant = _part_nodes[part_key]
 	if part_obj != null and is_instance_valid(part_obj) and part_obj is Node3D:
 		(part_obj as Node3D).rotation = euler
+
+
+func _is_humanoid_topology() -> bool:
+	var topo_l: String = _v2_topology_id.strip_edges().to_lower()
+	if topo_l == "humanoid":
+		return true
+	var clade_l: String = _resolved_clade_id.strip_edges().to_lower()
+	if clade_l == "humanoid":
+		return true
+	var arch_l: String = _archetype.strip_edges().to_lower()
+	if arch_l == "humanoid":
+		return true
+	if arch_l == "biped" and not (clade_l in ["goblin", "ogre_troll", "skeleton_undead", "botanical_treant_mandrake", "construct_golem", "lizardfolk_reptile"]):
+		return true
+	return false
+
+
+func _evaluate_humanoid_mirror_pose(
+	prim: String,
+	inten: float,
+	ph: float,
+	h: float,
+	l: float
+) -> Dictionary:
+	var s: float = sin(ph)
+	var c: float = cos(ph)
+	var s2: float = sin(ph * 2.0)
+	var root_offset: Vector3 = Vector3.ZERO
+	var root_euler: Vector3 = Vector3.ZERO
+	var torso_euler: Vector3 = Vector3.ZERO
+	var spine_wave: float = 0.0
+	var head_pitch: float = 0.0
+	var head_yaw: float = 0.0
+	var head_roll: float = 0.0
+	var jaw_open: float = 0.0
+	var limb_stride: float = 0.0
+	var leg_knee_flex: float = 0.08
+	var leg_splay: float = 0.0
+	var arm_swing: float = 0.0
+	var arm_raise_l: float = 0.0
+	var arm_raise_r: float = 0.0
+	var elbow_flex_l: float = -0.18
+	var elbow_flex_r: float = -0.18
+	var grounded_legs_locked: bool = false
+
+	match prim:
+		"jog":
+			limb_stride = 0.62 * s * inten
+			leg_knee_flex = 0.62 * inten
+			arm_swing = 0.56 * s * inten
+			elbow_flex_l = -0.68
+			elbow_flex_r = -0.68
+			torso_euler = Vector3(0.11 * inten, -0.10 * s * inten, 0.0)
+			root_offset = Vector3(0.0, 0.03 * h * absf(s2), 0.0)
+		"sprint":
+			limb_stride = 0.88 * s * inten
+			leg_knee_flex = 0.86 * inten
+			arm_swing = 0.82 * s * inten
+			elbow_flex_l = -1.05
+			elbow_flex_r = -1.05
+			torso_euler = Vector3(0.24 * inten, -0.14 * s * inten, 0.0)
+			root_offset = Vector3(0.0, 0.04 * h * absf(s2), 0.0)
+		"crouch_walk":
+			limb_stride = 0.42 * s * inten
+			leg_knee_flex = 0.96 * inten
+			arm_swing = 0.24 * s * inten
+			elbow_flex_l = -0.82
+			elbow_flex_r = -0.82
+			torso_euler = Vector3(0.32 * inten, -0.08 * s * inten, 0.0)
+			root_offset = Vector3(0.0, -0.14 * h * inten, 0.0)
+		"jump":
+			root_offset = Vector3(0.0, 0.14 * h * absf(s) * inten, 0.0)
+			leg_knee_flex = 0.68 * inten
+			arm_raise_l = -1.05 * inten
+			arm_raise_r = -0.82 * inten
+			elbow_flex_l = -0.52
+			elbow_flex_r = -0.64
+		"fall":
+			root_offset = Vector3(0.0, 0.05 * h, 0.0)
+			leg_knee_flex = 0.42 * inten
+			leg_splay = 0.16
+			arm_raise_l = -0.82 * inten
+			arm_raise_r = -0.82 * inten
+			elbow_flex_l = -0.38
+			elbow_flex_r = -0.38
+		"weapon_draw", "weapon_sheathe":
+			grounded_legs_locked = true
+			var lift: float = clampf(0.5 + 0.5 * s, 0.0, 1.0)
+			torso_euler = Vector3(0.05, 0.22 * (lift - 0.5) * inten, 0.0)
+			arm_raise_r = lerpf(-0.55, -1.08, lift)
+			elbow_flex_r = lerpf(-1.22, -0.66, lift)
+			arm_raise_l = -0.30
+			elbow_flex_l = -0.80
+		"sword_swing", "combo_slash_1", "combo_slash_2", "combo_slash_3", "heavy_cleave":
+			grounded_legs_locked = true
+			var heavy: bool = (prim == "heavy_cleave" or prim == "combo_slash_3")
+			var ds: float = -1.0 if prim == "combo_slash_2" else 1.0
+			torso_euler = Vector3(0.18 if heavy else 0.12, 0.42 * s * ds * inten, 0.0)
+			arm_raise_r = (-1.95 if heavy else -1.25) + 1.25 * s * ds
+			elbow_flex_r = -0.45 - 0.30 * absf(s)
+			arm_raise_l = (-1.55 + 1.0 * s) if heavy else -0.52
+			elbow_flex_l = -0.60 if heavy else -0.92
+			jaw_open = 0.16 * maxf(0.0, s) if heavy else 0.08 * maxf(0.0, s)
+			root_offset = Vector3(0.0, -0.06 * h * inten, -0.04 * l * inten)
+		"shield_block", "guard", "parry":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.10, -0.36 * s * inten if prim == "parry" else 0.22 * inten, 0.0)
+			arm_raise_l = -1.02 if prim != "guard" else -0.68
+			elbow_flex_l = -1.28 if prim == "shield_block" else -1.02
+			arm_raise_r = -0.96 if prim == "parry" else -0.52
+			elbow_flex_r = -0.88 if prim == "parry" else -1.10
+		"bow_draw", "bow_release":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.04, -0.44 * inten, 0.0)
+			head_yaw = 0.40 * inten
+			arm_raise_l = -1.42
+			elbow_flex_l = -0.14
+			arm_raise_r = -1.32 if prim == "bow_draw" else -1.16
+			elbow_flex_r = -1.66 if prim == "bow_draw" else -0.46
+		"cast", "cast_channel":
+			grounded_legs_locked = true
+			torso_euler = Vector3(-0.08, 0.08 * s, 0.0)
+			arm_raise_l = -1.30 + 0.16 * s
+			arm_raise_r = -1.34 - 0.16 * s
+			elbow_flex_l = -0.62 - 0.16 * absf(s)
+			elbow_flex_r = -0.58 - 0.16 * absf(s)
+			jaw_open = 0.12 * absf(s)
+		"dual_flurry":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.18, 0.34 * s * inten, 0.0)
+			arm_raise_l = -1.04 - 0.80 * s
+			arm_raise_r = -1.04 + 0.80 * s
+			elbow_flex_l = -0.78 - 0.38 * maxf(0.0, -s)
+			elbow_flex_r = -0.78 - 0.38 * maxf(0.0, s)
+		"potion_drink", "drink_mug":
+			grounded_legs_locked = true
+			head_pitch = -0.28 * absf(s) * inten
+			arm_raise_r = -1.08
+			elbow_flex_r = -1.66
+			jaw_open = 0.10 * absf(s)
+		"hit_react", "hit_flinch", "stagger", "knockdown", "get_up":
+			grounded_legs_locked = prim in ["hit_react", "hit_flinch"]
+			if prim == "knockdown":
+				root_offset = Vector3(0.0, -0.20 * h, 0.0)
+				root_euler = Vector3(-1.10, 0.0, 0.16)
+			else:
+				torso_euler = Vector3(-0.22 * inten if prim != "get_up" else 0.34 * absf(s), 0.16 * s, 0.0)
+				arm_raise_l = -0.45
+				arm_raise_r = -0.36
+				elbow_flex_l = -0.72
+				elbow_flex_r = -0.64
+		"sit_chair", "sit_ground", "eat_seated", "sleep_bed", "lean_wall":
+			grounded_legs_locked = true
+			if prim == "sleep_bed":
+				root_offset = Vector3(0.0, -0.20 * h, 0.0)
+				root_euler = Vector3(-1.42, 0.0, 0.0)
+			elif prim == "lean_wall":
+				torso_euler = Vector3(-0.12, -0.08, 0.0)
+				arm_raise_l = -0.34
+				arm_raise_r = -0.34
+				elbow_flex_l = -1.32
+				elbow_flex_r = -1.32
+			else:
+				root_offset = Vector3(0.0, -0.18 * h, 0.0)
+				torso_euler = Vector3(0.10 if prim == "eat_seated" else 0.04, 0.0, 0.0)
+				arm_raise_l = -0.48
+				elbow_flex_l = -0.96
+				arm_raise_r = (-0.76 - 0.32 * absf(s)) if prim == "eat_seated" else -0.48
+				elbow_flex_r = (-1.26 - 0.38 * absf(s)) if prim == "eat_seated" else -0.96
+				jaw_open = 0.14 * absf(s) if prim == "eat_seated" else 0.0
+		"smith_hammer", "chop_wood", "mine_pickaxe":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.24 + 0.18 * s, 0.14 * s, 0.0)
+			head_pitch = 0.24
+			arm_raise_r = -1.78 + 1.32 * s
+			elbow_flex_r = -0.58 - 0.28 * maxf(0.0, -s)
+			arm_raise_l = -0.74 if prim == "smith_hammer" else (-1.62 + 1.18 * s)
+			elbow_flex_l = -1.00 if prim == "smith_hammer" else -0.58
+		"cook_stir", "sweep_broom", "carry_crate", "read_book", "play_lute", "pour_bucket", "pull_lever", "fish_cast", "harvest_gather", "inspect_clue", "pick_lock", "open_chest":
+			grounded_legs_locked = true
+			if prim == "harvest_gather" or prim == "inspect_clue" or prim == "pick_lock" or prim == "open_chest":
+				root_offset = Vector3(0.0, -0.16 * h, 0.0)
+				torso_euler = Vector3(0.42, 0.08 * s, 0.0)
+				head_pitch = 0.24
+				arm_raise_l = -0.82 - 0.14 * s
+				arm_raise_r = -0.82 + 0.14 * s
+				elbow_flex_l = -0.78
+				elbow_flex_r = -0.78
+			elif prim == "carry_crate":
+				torso_euler = Vector3(-0.08, 0.0, 0.0)
+				arm_raise_l = -0.68
+				arm_raise_r = -0.68
+				elbow_flex_l = -1.32
+				elbow_flex_r = -1.32
+			elif prim == "read_book":
+				head_pitch = 0.30
+				arm_raise_l = -0.78
+				arm_raise_r = -0.78
+				elbow_flex_l = -1.24
+				elbow_flex_r = -1.24
+			elif prim == "play_lute":
+				head_pitch = 0.18
+				arm_raise_l = -0.82
+				elbow_flex_l = -1.16
+				arm_raise_r = -0.56 + 0.08 * s
+				elbow_flex_r = -1.24 - 0.14 * absf(s)
+			else:
+				torso_euler = Vector3(0.16, 0.18 * s, 0.0)
+				head_pitch = 0.20
+				arm_raise_l = -0.72 + 0.16 * s
+				arm_raise_r = -0.86 + 0.32 * s
+				elbow_flex_l = -0.88
+				elbow_flex_r = -0.92 - 0.16 * absf(s)
+		"wave_greet", "salute_guard", "point_direction", "beckon_follow", "cheer_celebrate", "raise_arms":
+			grounded_legs_locked = true
+			if prim == "wave_greet":
+				arm_raise_r = -1.66 + 0.12 * s
+				elbow_flex_r = -0.56 - 0.22 * absf(s)
+				jaw_open = 0.10 * absf(s)
+			elif prim == "salute_guard":
+				arm_raise_r = -1.18
+				elbow_flex_r = -1.72
+			elif prim == "point_direction":
+				torso_euler = Vector3(0.05, -0.16, 0.0)
+				arm_raise_r = -1.44
+				elbow_flex_r = -0.12
+			elif prim == "beckon_follow":
+				arm_raise_r = -1.10
+				elbow_flex_r = -0.46 - 0.78 * (0.5 + 0.5 * s)
+			else:
+				torso_euler = Vector3(-0.12, 0.0, 0.05 * s)
+				arm_raise_l = -1.96 + 0.26 * s
+				arm_raise_r = -1.96 - 0.26 * s
+				elbow_flex_l = -0.32
+				elbow_flex_r = -0.32
+				jaw_open = 0.16 * absf(s)
+		"bow_courtesy", "talk_gesture", "talk_emphatic", "laugh_hearty", "nod_agree", "shake_head", "shrug", "warm_hands_fire", "cower_rain", "mount_ride":
+			grounded_legs_locked = true
+			match prim:
+				"bow_courtesy":
+					torso_euler = Vector3(0.42 * absf(s) + 0.10, 0.0, 0.0)
+					head_pitch = 0.20
+					arm_raise_r = -0.52
+					elbow_flex_r = -1.32
+				"laugh_hearty":
+					torso_euler = Vector3(-0.18 + 0.10 * s, 0.0, 0.0)
+					head_pitch = -0.22 + 0.08 * s
+					arm_raise_l = -0.46
+					arm_raise_r = -0.46
+					elbow_flex_l = -1.30
+					elbow_flex_r = -1.30
+					jaw_open = 0.24 * (0.5 + 0.5 * absf(s))
+				"nod_agree":
+					head_pitch = 0.24 * s
+				"shake_head":
+					head_yaw = 0.34 * s
+				"shrug":
+					head_roll = 0.12 * absf(s)
+					arm_raise_l = -0.32
+					arm_raise_r = -0.32
+					elbow_flex_l = -1.04
+					elbow_flex_r = -1.04
+				"warm_hands_fire":
+					torso_euler = Vector3(0.20, 0.0, 0.0)
+					arm_raise_l = -0.86 + 0.06 * s
+					arm_raise_r = -0.86 - 0.06 * s
+					elbow_flex_l = -1.04 - 0.10 * s
+					elbow_flex_r = -1.04 + 0.10 * s
+				"cower_rain":
+					torso_euler = Vector3(0.26, 0.0, 0.03 * s2)
+					head_pitch = 0.28
+					arm_raise_l = -1.38
+					arm_raise_r = -1.38
+					elbow_flex_l = -1.52
+					elbow_flex_r = -1.52
+				"mount_ride":
+					root_offset = Vector3(0.0, -0.10 * h + 0.02 * absf(s), 0.0)
+					arm_raise_l = -0.55
+					arm_raise_r = -0.55
+					elbow_flex_l = -0.68
+					elbow_flex_r = -0.68
+				_:
+					var emph: float = 1.4 if prim == "talk_emphatic" else 1.0
+					torso_euler = Vector3(0.04 * emph, 0.08 * s * emph, 0.0)
+					head_pitch = 0.08 * c
+					head_yaw = 0.10 * s
+					arm_raise_l = -0.48 * emph + 0.16 * s
+					arm_raise_r = -0.54 * emph - 0.16 * s
+					elbow_flex_l = -0.92 - 0.22 * maxf(0.0, s)
+					elbow_flex_r = -0.94 - 0.22 * maxf(0.0, -s)
+					jaw_open = 0.18 * absf(s)
+
+	return {
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"spine_wave": spine_wave,
+		"head_pitch": head_pitch,
+		"head_yaw": head_yaw,
+		"head_roll": head_roll,
+		"jaw_open": jaw_open,
+		"limb_stride": limb_stride,
+		"leg_knee_flex": maxf(0.0, leg_knee_flex),
+		"leg_splay": leg_splay,
+		"arm_swing": arm_swing,
+		"arm_raise_l": arm_raise_l,
+		"arm_raise_r": arm_raise_r,
+		"elbow_flex_l": minf(elbow_flex_l, 0.0),
+		"elbow_flex_r": minf(elbow_flex_r, 0.0),
+		"grounded_legs_locked": grounded_legs_locked,
+	}
 
 
 func _resolve_frequency(prim: String, chan: String) -> float:

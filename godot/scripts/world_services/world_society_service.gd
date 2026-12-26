@@ -38,6 +38,10 @@ var _npc_population_quality: String = "High"
 var _npc_population_count: int = 0
 var _region_proximity_accum: float = 0.0
 var _last_proximity_pos: Vector3 = Vector3(INF, INF, INF)
+var _current_weather_id: String = "clear"
+var _last_pop_dialogue_focus_id: String = ""
+var _active_station_action: String = ""
+var _npc_station_action_map: Dictionary = {}
 
 # Track A3/B8/B9 single-owner society, economy & inventory state
 var _npc_ecology: Node = null
@@ -183,9 +187,66 @@ func get_effective_market_quotes(region_id: String = "") -> Dictionary:
 
 
 func notify_weather_changed(weather_id: String, region_id: String = "") -> bool:
+	var clean_wx: String = weather_id.strip_edges().to_lower()
+	if not clean_wx.is_empty():
+		if region_id.strip_edges().is_empty() or region_id.strip_edges() == "market_plaza":
+			_current_weather_id = clean_wx
+		var pop: Node = _get_live_npc_population()
+		if pop != null and pop.has_method("set_weather"):
+			pop.call("set_weather", clean_wx)
 	if is_living_society_v2_active():
 		return _living_society_v2.on_weather_changed(weather_id, region_id)
 	return false
+
+
+func _get_live_npc_population() -> Node:
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npc_population"):
+		var pop_v: Variant = _npc_ecology.call("get_npc_population")
+		if pop_v is Node and is_instance_valid(pop_v):
+			return pop_v as Node
+	return null
+
+
+func _station_type_to_action(station_type: String) -> String:
+	match station_type.strip_edges().to_lower():
+		"forge_anvil", "forge", "blacksmith":
+			return "smith_hammer"
+		"cooking_hearth", "cooking", "tavern":
+			return "cook_stir"
+		"alchemy_bench", "alchemy":
+			return "inspect_clue"
+		"market_ledger":
+			return "read_book"
+		_:
+			return "talk_gesture"
+
+
+func get_active_station_action() -> String:
+	return _active_station_action
+
+
+func get_npc_action_diversity() -> Dictionary:
+	var pop: Node = _get_live_npc_population()
+	if pop != null and pop.has_method("get_active_action_diversity"):
+		var div: Dictionary = (pop.call("get_active_action_diversity") as Dictionary).duplicate(true)
+		div["dialogue_focus_npc_id"] = _last_pop_dialogue_focus_id
+		div["active_station_type"] = _active_station_type
+		div["active_station_action"] = _active_station_action
+		return div
+	var fallback_counts: Dictionary = {}
+	for npc_id_v: Variant in _npc_schedules.keys():
+		var rec: Dictionary = _npc_schedules[npc_id_v] as Dictionary
+		var act_s: String = str(rec.get("action", "idle"))
+		fallback_counts[act_s] = int(fallback_counts.get(act_s, 0)) + 1
+	return {
+		"active_npc_count": _npc_schedules.size(),
+		"unique_action_count": fallback_counts.size(),
+		"action_counts": fallback_counts,
+		"weather_id": _current_weather_id,
+		"dialogue_focus_npc_id": _last_pop_dialogue_focus_id,
+		"active_station_type": _active_station_type,
+		"active_station_action": _active_station_action,
+	}
 
 
 func notify_warfront_changed(region_id: String, alert: String) -> bool:
@@ -814,14 +875,28 @@ func step_society_schedules(delta: float) -> void:
 		step_monster_camps(_camp_sim_accum, hour_f, w_id)
 		_camp_sim_accum = 0.0
 
+	_current_weather_id = w_id.strip_edges().to_lower()
 	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
 		var cur_q: String = str(w._quality_tier)
 		if cur_q != _npc_population_quality:
 			set_npc_population_quality(cur_q)
-		if _npc_ecology.has_method("get_npc_population"):
-			var pop: Variant = _npc_ecology.call("get_npc_population")
-			if pop != null and is_instance_valid(pop):
-				pop.set("world_hours", hour_f)
+		var pop: Node = _get_live_npc_population()
+		if pop != null:
+			pop.set("world_hours", hour_f)
+			if pop.has_method("set_weather"):
+				pop.call("set_weather", _current_weather_id)
+			var dlg_open_pop: bool = w.hud != null and w.hud.is_npc_dialogue_open()
+			var next_focus_id: String = str(_active_dialogue_npc.get("npc_id", "")) if dlg_open_pop else ""
+			if next_focus_id != _last_pop_dialogue_focus_id:
+				if not _last_pop_dialogue_focus_id.is_empty() and pop.has_method("clear_focus"):
+					pop.call("clear_focus", _last_pop_dialogue_focus_id)
+				_last_pop_dialogue_focus_id = ""
+				if not next_focus_id.is_empty() and pop.has_method("set_focus"):
+					if bool(pop.call("set_focus", next_focus_id, "dialogue")):
+						_last_pop_dialogue_focus_id = next_focus_id
+			if pop.has_method("set_station_context") and not _active_station_action.is_empty() and not next_focus_id.is_empty():
+				pop.call("set_station_context", next_focus_id, _active_station_action)
+				_npc_station_action_map[next_focus_id] = _active_station_action
 
 	_region_proximity_accum += delta
 	if w.player != null and is_instance_valid(w.player):
@@ -906,6 +981,7 @@ func open_world_station(station_type: String) -> Dictionary:
 	var st_res: Dictionary = _station_economy.call("open_station", norm_st, _inventory, int(_inventory.get("copper", 0)), sim_ctx) as Dictionary
 	if bool(st_res.get("ok", false)):
 		_active_station_type = str(st_res.get("station_type", norm_st))
+		_active_station_action = _station_type_to_action(_active_station_type)
 		_last_station_payload = st_res.duplicate(true)
 		w.call("_play_sfx", "ui_click")
 		if w.hud != null:
@@ -1430,6 +1506,10 @@ func cleanup_society_runtime() -> void:
 	_npc_population_count = 0
 	_region_proximity_accum = 0.0
 	_last_proximity_pos = Vector3(INF, INF, INF)
+	_current_weather_id = "clear"
+	_last_pop_dialogue_focus_id = ""
+	_active_station_action = ""
+	_npc_station_action_map.clear()
 	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("clear_stations"):
 		_station_economy.call("clear_stations")
 	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):

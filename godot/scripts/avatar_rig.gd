@@ -232,6 +232,114 @@ const EXTENDED_ACTIONS: Array = [
 	"sword_swing",
 ]
 
+const REFINED_LOCOMOTION_ACTIONS: Array = [
+	"idle",
+	"walk",
+	"jog",
+	"run",
+	"sprint",
+	"backstep",
+	"crouch",
+	"crouch_walk",
+	"jump",
+	"fall",
+	"land",
+	"climb",
+	"swim",
+]
+
+const REFINED_COMBAT_ACTIONS: Array = [
+	"weapon_draw",
+	"weapon_sheathe",
+	"combo_slash_1",
+	"combo_slash_2",
+	"combo_slash_3",
+	"heavy_cleave",
+	"shield_block",
+	"guard",
+	"parry",
+	"bow_draw",
+	"bow_release",
+	"cast",
+	"cast_channel",
+	"dual_flurry",
+	"potion_drink",
+	"hit_flinch",
+	"stagger",
+	"knockdown",
+	"get_up",
+	"death",
+]
+
+const LIFE_AND_SOCIAL_ACTIONS: Array = [
+	# Everyday Life, Craft & World Interaction
+	"sit_chair",
+	"sit_ground",
+	"eat_seated",
+	"drink_mug",
+	"read_book",
+	"sleep_bed",
+	"lean_wall",
+	"smith_hammer",
+	"cook_stir",
+	"chop_wood",
+	"mine_pickaxe",
+	"fish_cast",
+	"harvest_gather",
+	"sweep_broom",
+	"carry_crate",
+	"inspect_clue",
+	"pick_lock",
+	"play_lute",
+	"open_chest",
+	"pour_bucket",
+	"pull_lever",
+	# Social & Expressive Emotes
+	"wave_greet",
+	"bow_courtesy",
+	"salute_guard",
+	"talk_gesture",
+	"talk_emphatic",
+	"laugh_hearty",
+	"nod_agree",
+	"shake_head",
+	"point_direction",
+	"beckon_follow",
+	"cheer_celebrate",
+	"shrug",
+	"cower_rain",
+	"warm_hands_fire",
+]
+
+const UPPER_BODY_OVERLAY_BONES: Array = [
+	"spine",
+	"chest",
+	"neck",
+	"head",
+	"shoulder.L",
+	"upperArm.L",
+	"forearm.L",
+	"hand.L",
+	"shoulder.R",
+	"upperArm.R",
+	"forearm.R",
+	"hand.R",
+]
+
+const COMBAT_REACTION_ACTIONS: Array = [
+	"hit_react",
+	"hit_flinch",
+	"stagger",
+	"knockdown",
+	"parry",
+	"dodge",
+	"backstep",
+	"shield_block",
+]
+
+const DEFAULT_BLEND_DURATION_S: float = 0.18
+const COMBAT_REACTION_BLEND_S: float = 0.08
+
 const PROFILE_SCALES: Dictionary = {
 	"tall": {"height": 1.14, "girth": 0.96, "shoulder": 1.06, "hip": 1.02},
 	"short": {"height": 0.88, "girth": 0.94, "shoulder": 0.92, "hip": 0.93},
@@ -272,6 +380,17 @@ var _last_combat_v2_frame: Dictionary = {}
 var _grip_ik := ContactIk.new()
 var _grip_rotations: Dictionary = {}
 
+# Smooth pose crossfade blending state
+var _blend_active_action: String = ""
+var _blend_prev_eulers: Dictionary = {}
+var _blend_prev_pelvis_offset: Vector3 = Vector3.ZERO
+var _blend_prev_impulse: Vector3 = Vector3.ZERO
+var _blend_last_eulers: Dictionary = {}
+var _blend_last_pelvis_offset: Vector3 = Vector3.ZERO
+var _blend_last_impulse: Vector3 = Vector3.ZERO
+var _blend_elapsed_s: float = 0.0
+var _blend_duration_s: float = 0.0
+
 
 func _ready() -> void:
 	if skeleton == null:
@@ -303,6 +422,7 @@ func initialize_rig(p_profile_id: String = "standard") -> Dictionary:
 	_motion_v2_animator = null
 	motion_v2_enabled = false
 	_uses_relative_rest_pose = false
+	reset_blend_state()
 	skeleton = Skeleton3D.new()
 	skeleton.name = "HumanoidSkeleton"
 	add_child(skeleton)
@@ -489,9 +609,10 @@ func verify_pivots_intact(tolerance_m: float = 0.001) -> bool:
 
 
 ## Applies canonical action poses (walk, crouch, raise_arms, mount_ride, hit_react, plus
-## run/sprint/dodge/sword_swing) with full biomechanical hip+knee+ankle chains, lateral
-## pelvis weight shift, counter-rotating spine/arms, strict anatomical bend-direction locks
-## (zero backward knees or elbows), and 214 soft-zone velocity impulses for secondary cloth.
+## run/sprint/dodge/sword_swing and all refined locomotion, combat, life/craft, and social
+## actions) with full biomechanical hip+knee+ankle chains, lateral pelvis weight shift,
+## counter-rotating spine/arms, strict anatomical bend-direction locks (zero backward knees
+## or elbows), optional upper-body overlay blending, and soft-zone velocity impulses.
 func apply_action_pose(action_name: String, t: float, context: Dictionary = {}) -> Dictionary:
 	var act: String = action_name.strip_edges().to_lower()
 	active_action = act
@@ -507,21 +628,211 @@ func apply_action_pose(action_name: String, t: float, context: Dictionary = {}) 
 			or (anim != null and (anim.has_combat_set_v2(act) or anim.has_combat_set_v2(mapped_v2_token)))
 		)
 		if wants_v2_combat:
-			return apply_combat_set_v2(mapped_v2_token, t, context)
+			var v2_res: Dictionary = apply_combat_set_v2(mapped_v2_token, t, context)
+			_apply_upper_body_overlay_from_context(context, t)
+			v2_res["soft_zone_impulse"] = soft_zone_impulse
+			return v2_res
 
 	var sc: Dictionary = PROFILE_SCALES.get(profile_id, PROFILE_SCALES["standard"])
 	var h: float = float(sc["height"])
 	var g: float = float(sc["girth"])
 	var hw: float = float(sc["hip"])
-	var phase: float = sin(t * TAU * 1.5)
 
 	_reset_pose_transforms()
-	pelvis_pose_offset = Vector3.ZERO
+	var evaluated: Dictionary = _eval_procedural_action_pose(act, t, h, g, hw)
+	var target_eulers: Dictionary = evaluated["eulers"] as Dictionary
+	pelvis_pose_offset = _sanitize_vec3(evaluated["pelvis_offset"] as Vector3)
+	soft_zone_impulse = _sanitize_vec3(evaluated["impulse"] as Vector3)
+	var connected: bool = bool(evaluated["connected"])
 
-	if act == "walk" or act == "run" or act == "sprint":
+	_set_bone_pose_offset("pelvis", pelvis_pose_offset)
+	for bname_v: Variant in target_eulers.keys():
+		_set_bone_euler(str(bname_v), target_eulers[bname_v] as Vector3)
+
+	var upper_applied: bool = _apply_upper_body_overlay_from_context(context, t)
+	_update_split_skirt_articulation(act, t)
+
+	return {
+		"action": active_action,
+		"upper_action": str(context.get("upper_action", "")).strip_edges().to_lower() if upper_applied else "",
+		"upper_weight": clampf(float(context.get("upper_weight", 0.0)), 0.0, 1.0) if upper_applied else 0.0,
+		"soft_zone_214_connected": connected,
+		"soft_zone_impulse": soft_zone_impulse,
+		"pelvis_pose_offset": pelvis_pose_offset,
+		"pivots_intact": verify_pivots_intact(),
+		"motion_v2_active": false,
+	}
+
+
+## Smoothly crossfades between actions over `blend_duration_s` (default 0.18s, or 0.08s
+## for combat reactions) so action switches never snap bone rotations or pelvis offsets.
+func blend_action_pose(
+	action_name: String,
+	t: float,
+	dt: float,
+	context: Dictionary = {}
+) -> Dictionary:
+	var act: String = action_name.strip_edges().to_lower()
+	var upper_key: String = str(context.get("upper_action", "")).strip_edges().to_lower()
+	var blend_key: String = act if upper_key.is_empty() else "%s+%s" % [act, upper_key]
+	if not _blend_active_action.is_empty() and blend_key != _blend_active_action and not _blend_last_eulers.is_empty():
+		_blend_prev_eulers = _blend_last_eulers.duplicate()
+		_blend_prev_pelvis_offset = _blend_last_pelvis_offset
+		_blend_prev_impulse = _blend_last_impulse
+		var req_dur: float = float(context.get("blend_s", context.get("blend_duration_s", -1.0)))
+		if req_dur < 0.0:
+			req_dur = COMBAT_REACTION_BLEND_S if COMBAT_REACTION_ACTIONS.has(act) else DEFAULT_BLEND_DURATION_S
+		_blend_duration_s = clampf(req_dur, 0.0, 1.5)
+		_blend_elapsed_s = 0.0
+
+	var res: Dictionary = apply_action_pose(act, t, context)
+	var blend_alpha: float = 1.0
+	var is_blending: bool = false
+
+	if _blend_duration_s > 0.0001 and not _blend_prev_eulers.is_empty():
+		_blend_elapsed_s = minf(_blend_elapsed_s + maxf(0.0, dt), _blend_duration_s)
+		var raw_alpha: float = clampf(_blend_elapsed_s / _blend_duration_s, 0.0, 1.0)
+		blend_alpha = _smooth01(raw_alpha)
+		is_blending = raw_alpha < 1.0
+
+		var tgt_eulers: Dictionary = bone_pose_eulers.duplicate()
+		var all_bones: Dictionary = {}
+		for bk_p: Variant in _blend_prev_eulers.keys():
+			all_bones[str(bk_p)] = true
+		for bk_t: Variant in tgt_eulers.keys():
+			all_bones[str(bk_t)] = true
+		for bk_v: Variant in all_bones.keys():
+			var bk: String = str(bk_v)
+			if bk in FACIAL_BONES_5:
+				continue
+			var prev_e: Vector3 = _blend_prev_eulers.get(bk, Vector3.ZERO) as Vector3
+			var tgt_e: Vector3 = tgt_eulers.get(bk, Vector3.ZERO) as Vector3
+			var q0: Quaternion = Quaternion.from_euler(_sanitize_euler(bk, prev_e))
+			var q1: Quaternion = Quaternion.from_euler(_sanitize_euler(bk, tgt_e))
+			if q0.dot(q1) < 0.0:
+				q1 = -q1
+			var blended_e: Vector3 = _sanitize_euler(bk, q0.slerp(q1, blend_alpha).get_euler())
+			_set_bone_euler(bk, blended_e)
+
+		pelvis_pose_offset = _sanitize_vec3(_blend_prev_pelvis_offset.lerp(pelvis_pose_offset, blend_alpha))
+		_set_bone_pose_offset("pelvis", pelvis_pose_offset)
+		soft_zone_impulse = _sanitize_vec3(_blend_prev_impulse.lerp(soft_zone_impulse, blend_alpha))
+		_update_split_skirt_articulation(act, t)
+
+		if raw_alpha >= 1.0:
+			_blend_duration_s = 0.0
+			_blend_prev_eulers.clear()
+
+	_blend_active_action = blend_key
+	_blend_last_eulers = {}
+	for k_e: Variant in bone_pose_eulers.keys():
+		var ks_e: String = str(k_e)
+		if not (ks_e in FACIAL_BONES_5):
+			_blend_last_eulers[ks_e] = bone_pose_eulers[k_e]
+	_blend_last_pelvis_offset = pelvis_pose_offset
+	_blend_last_impulse = soft_zone_impulse
+
+	res["blend_alpha"] = blend_alpha
+	res["blending"] = is_blending
+	res["blend_duration_s"] = _blend_duration_s
+	res["pelvis_pose_offset"] = pelvis_pose_offset
+	res["soft_zone_impulse"] = soft_zone_impulse
+	return res
+
+
+func reset_blend_state() -> void:
+	_blend_active_action = ""
+	_blend_prev_eulers.clear()
+	_blend_prev_pelvis_offset = Vector3.ZERO
+	_blend_prev_impulse = Vector3.ZERO
+	_blend_last_eulers.clear()
+	_blend_last_pelvis_offset = Vector3.ZERO
+	_blend_last_impulse = Vector3.ZERO
+	_blend_elapsed_s = 0.0
+	_blend_duration_s = 0.0
+
+
+static func list_all_actions() -> Array:
+	var seen: Dictionary = {}
+	var out: Array = []
+	for grp: Array in [
+		SUPPORTED_ACTIONS,
+		EXTENDED_ACTIONS,
+		REFINED_LOCOMOTION_ACTIONS,
+		REFINED_COMBAT_ACTIONS,
+		LIFE_AND_SOCIAL_ACTIONS,
+	]:
+		for item_v: Variant in grp:
+			var s: String = str(item_v)
+			if not seen.has(s):
+				seen[s] = true
+				out.append(s)
+	return out
+
+
+func is_known_action(action_name: String) -> bool:
+	var act: String = action_name.strip_edges().to_lower()
+	return (
+		SUPPORTED_ACTIONS.has(act)
+		or EXTENDED_ACTIONS.has(act)
+		or REFINED_LOCOMOTION_ACTIONS.has(act)
+		or REFINED_COMBAT_ACTIONS.has(act)
+		or LIFE_AND_SOCIAL_ACTIONS.has(act)
+	)
+
+
+func _apply_upper_body_overlay_from_context(context: Dictionary, t: float) -> bool:
+	var upper_act: String = str(context.get("upper_action", "")).strip_edges().to_lower()
+	var upper_w: float = clampf(float(context.get("upper_weight", 0.0)), 0.0, 1.0)
+	if upper_act.is_empty() or upper_w <= 0.001:
+		return false
+	if not is_known_action(upper_act):
+		return false
+	var sc: Dictionary = PROFILE_SCALES.get(profile_id, PROFILE_SCALES["standard"])
+	var h: float = float(sc["height"])
+	var g: float = float(sc["girth"])
+	var hw: float = float(sc["hip"])
+	var upper_eval: Dictionary = _eval_procedural_action_pose(upper_act, t, h, g, hw)
+	var upper_eulers: Dictionary = upper_eval["eulers"] as Dictionary
+	for ub_v: Variant in UPPER_BODY_OVERLAY_BONES:
+		var ub: String = str(ub_v)
+		var base_e: Vector3 = get_bone_pose_euler(ub)
+		var tgt_e: Vector3 = upper_eulers.get(ub, Vector3.ZERO) as Vector3
+		var q0: Quaternion = Quaternion.from_euler(_sanitize_euler(ub, base_e))
+		var q1: Quaternion = Quaternion.from_euler(_sanitize_euler(ub, tgt_e))
+		if q0.dot(q1) < 0.0:
+			q1 = -q1
+		_set_bone_euler(ub, q0.slerp(q1, upper_w).get_euler())
+	var upper_imp: Vector3 = upper_eval["impulse"] as Vector3
+	soft_zone_impulse = _sanitize_vec3(soft_zone_impulse.lerp(upper_imp, upper_w * 0.45))
+	return true
+
+
+func _put_pose_eul(eulers: Dictionary, bone_name: String, euler: Vector3) -> void:
+	eulers[bone_name] = _sanitize_euler(bone_name, euler)
+
+
+func _eval_procedural_action_pose(
+	act: String,
+	t: float,
+	h: float,
+	g: float,
+	hw: float
+) -> Dictionary:
+	var e: Dictionary = {}
+	var pelv_off: Vector3 = Vector3.ZERO
+	var imp: Vector3 = Vector3.ZERO
+	var connected: bool = is_known_action(act)
+	var phase: float = sin(t * TAU * 1.5)
+	var cphase: float = cos(t * TAU * 1.5)
+	var breath: float = sin(t * TAU * 0.42)
+	var arm_clear: float = clampf((g - 0.90) * 0.24, 0.04, 0.18)
+
+	if act == "walk" or act == "jog" or act == "run" or act == "sprint":
+		var is_jog: bool = (act == "jog")
 		var is_run: bool = (act == "run" or act == "sprint")
-		var freq: float = 2.55 if act == "sprint" else (2.15 if act == "run" else 1.45)
-		var duty: float = 0.36 if act == "sprint" else (0.42 if act == "run" else 0.60)
+		var freq: float = 2.55 if act == "sprint" else (2.15 if act == "run" else (1.85 if is_jog else 1.45))
+		var duty: float = 0.36 if act == "sprint" else (0.42 if act == "run" else (0.50 if is_jog else 0.60))
 		var u_l: float = fposmod(t * freq, 1.0)
 		var u_r: float = fposmod(u_l + 0.5, 1.0)
 		var gait_wave: float = sin(u_l * TAU)
@@ -532,149 +843,907 @@ func apply_action_pose(action_name: String, t: float, context: Dictionary = {}) 
 
 		# Lateral pelvis weight shift toward stance leg + double-peak vertical COM bob
 		var lat_amp: float = (0.036 if g > 1.05 else 0.028) * hw
-		var bob_amp: float = (0.042 if is_run else 0.022) * h
-		pelvis_pose_offset = Vector3(lat_amp * gait_wave, -bob_amp * (0.5 - 0.5 * double_wave), 0.0)
-		_set_bone_pose_offset("pelvis", pelvis_pose_offset)
-		_set_bone_euler("pelvis", Vector3(0.05 if is_run else 0.03, 0.095 * gait_wave, -0.045 * gait_wave))
+		var bob_amp: float = (0.042 if is_run else (0.032 if is_jog else 0.022)) * h
+		pelv_off = Vector3(lat_amp * gait_wave, -bob_amp * (0.5 - 0.5 * double_wave), 0.0)
+		_put_pose_eul(e, "pelvis", Vector3(0.05 if is_run else (0.04 if is_jog else 0.03), 0.095 * gait_wave, -0.045 * gait_wave))
 
 		# Counter-rotating spine, chest, and neck stabilization
-		var lean_fwd: float = 0.22 if act == "sprint" else (0.14 if act == "run" else 0.05)
-		_set_bone_euler("spine", Vector3(lean_fwd, -0.11 * gait_wave, 0.032 * gait_wave))
-		_set_bone_euler("chest", Vector3(lean_fwd * 0.55, -0.10 * gait_wave, 0.024 * gait_wave))
-		_set_bone_euler("neck", Vector3(-lean_fwd * 0.45, 0.07 * gait_wave, 0.0))
-		_set_bone_euler("head", Vector3(-lean_fwd * 0.35, 0.06 * gait_wave, 0.0))
+		var lean_fwd: float = 0.22 if act == "sprint" else (0.14 if act == "run" else (0.09 if is_jog else 0.05))
+		_put_pose_eul(e, "spine", Vector3(lean_fwd, -0.11 * gait_wave, 0.032 * gait_wave))
+		_put_pose_eul(e, "chest", Vector3(lean_fwd * 0.55, -0.10 * gait_wave, 0.024 * gait_wave))
+		_put_pose_eul(e, "neck", Vector3(-lean_fwd * 0.45, 0.07 * gait_wave, 0.0))
+		_put_pose_eul(e, "head", Vector3(-lean_fwd * 0.35, 0.06 * gait_wave, 0.0))
 
 		# Full 3-segment leg chains (hip + double-peak stance/swing knee + plantar/dorsiflexed ankle)
-		_set_bone_euler("thigh.L", leg_l["hip"] as Vector3)
-		_set_bone_euler("shin.L", leg_l["knee"] as Vector3)
-		_set_bone_euler("foot.L", leg_l["ankle"] as Vector3)
-		_set_bone_euler("thigh.R", leg_r["hip"] as Vector3)
-		_set_bone_euler("shin.R", leg_r["knee"] as Vector3)
-		_set_bone_euler("foot.R", leg_r["ankle"] as Vector3)
+		_put_pose_eul(e, "thigh.L", leg_l["hip"] as Vector3)
+		_put_pose_eul(e, "shin.L", leg_l["knee"] as Vector3)
+		_put_pose_eul(e, "foot.L", leg_l["ankle"] as Vector3)
+		_put_pose_eul(e, "thigh.R", leg_r["hip"] as Vector3)
+		_put_pose_eul(e, "shin.R", leg_r["knee"] as Vector3)
+		_put_pose_eul(e, "foot.R", leg_r["ankle"] as Vector3)
 
-		# Counter-swinging arms with girth shoulder clearance + strict forward-only elbow flexion
-		var arm_amp: float = 0.78 if is_run else 0.42
-		var arm_clear: float = clampf((g - 0.90) * 0.24, 0.04, 0.18)
+		# Counter-swinging arms with clavicle follow-through, girth clearance & forward-only elbows
+		var arm_amp: float = 0.78 if is_run else (0.60 if is_jog else 0.42)
 		var arm_l_rx: float = -arm_amp * gait_wave
 		var arm_r_rx: float = arm_amp * gait_wave
-		var elbow_base: float = -0.95 if is_run else -0.28
+		var elbow_base: float = -0.95 if is_run else (-0.64 if is_jog else -0.28)
 		var elbow_l_rx: float = clampf(elbow_base - 0.26 * maxf(0.0, -arm_l_rx), -2.30, -0.08)
 		var elbow_r_rx: float = clampf(elbow_base - 0.26 * maxf(0.0, -arm_r_rx), -2.30, -0.08)
-		_set_bone_euler("shoulder.L", Vector3(0.0, -0.05 * gait_wave, -0.04))
-		_set_bone_euler("shoulder.R", Vector3(0.0, 0.05 * gait_wave, 0.04))
-		_set_bone_euler("upperArm.L", Vector3(arm_l_rx, 0.0, -arm_clear))
-		_set_bone_euler("forearm.L", Vector3(elbow_l_rx, 0.0, 0.0))
-		_set_bone_euler("upperArm.R", Vector3(arm_r_rx, 0.0, arm_clear))
-		_set_bone_euler("forearm.R", Vector3(elbow_r_rx, 0.0, 0.0))
+		_put_pose_eul(e, "shoulder.L", Vector3(0.0, -0.06 * gait_wave, -0.04))
+		_put_pose_eul(e, "shoulder.R", Vector3(0.0, 0.06 * gait_wave, 0.04))
+		_put_pose_eul(e, "upperArm.L", Vector3(arm_l_rx, 0.0, -arm_clear))
+		_put_pose_eul(e, "forearm.L", Vector3(elbow_l_rx, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(arm_r_rx, 0.0, arm_clear))
+		_put_pose_eul(e, "forearm.R", Vector3(elbow_r_rx, 0.0, 0.0))
 
-		var z_imp: float = -4.60 if act == "sprint" else (-3.20 if act == "run" else -1.65)
-		soft_zone_impulse = Vector3(0.24 * gait_wave, 0.14 * absf(gait_wave), z_imp)
+		var z_imp: float = -4.60 if act == "sprint" else (-3.20 if act == "run" else (-2.35 if is_jog else -1.65))
+		imp = Vector3(0.24 * gait_wave, 0.14 * absf(gait_wave), z_imp)
+	elif act == "backstep":
+		var bs: float = sin(fposmod(t * 2.4, 1.0) * PI)
+		pelv_off = Vector3(0.0, -0.10 * h * bs, 0.08 * bs)
+		_put_pose_eul(e, "pelvis", Vector3(0.14 * bs, -0.10, 0.0))
+		_put_pose_eul(e, "spine", Vector3(0.18 * bs, 0.08, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.10 * bs, 0.06, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.46 * bs, 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(0.62 * bs + 0.12, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.18 * bs, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.32 * bs, 0.0, 0.12))
+		_put_pose_eul(e, "shin.R", Vector3(0.42 * bs + 0.10, 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.22 * bs, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.55, 0.0, -0.22))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.05, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.42, 0.0, 0.24))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.92, 0.0, 0.0))
+		imp = Vector3(0.0, -0.20 * bs, 2.60 * bs + 0.20)
 	elif act == "crouch":
-		soft_zone_impulse = Vector3(0.0, -0.45, -0.35)
-		pelvis_pose_offset = Vector3(0.0, -0.22 * h, -0.04)
-		_set_bone_pose_offset("pelvis", pelvis_pose_offset)
-		_set_bone_euler("spine", Vector3(0.32, 0.0, 0.0))
-		_set_bone_euler("chest", Vector3(0.16, 0.0, 0.0))
-		_set_bone_euler("thigh.L", Vector3(-0.78, 0.0, -0.10))
-		_set_bone_euler("shin.L", Vector3(1.18, 0.0, 0.0))
-		_set_bone_euler("foot.L", Vector3(-0.40, 0.0, 0.0))
-		_set_bone_euler("thigh.R", Vector3(-0.78, 0.0, 0.10))
-		_set_bone_euler("shin.R", Vector3(1.18, 0.0, 0.0))
-		_set_bone_euler("foot.R", Vector3(-0.40, 0.0, 0.0))
-		_set_bone_euler("upperArm.L", Vector3(-0.35, 0.0, -0.12))
-		_set_bone_euler("forearm.L", Vector3(-0.75, 0.0, 0.0))
-		_set_bone_euler("upperArm.R", Vector3(-0.35, 0.0, 0.12))
-		_set_bone_euler("forearm.R", Vector3(-0.75, 0.0, 0.0))
+		imp = Vector3(0.0, -0.45, -0.35)
+		pelv_off = Vector3(0.0, -0.22 * h, -0.04)
+		_put_pose_eul(e, "spine", Vector3(0.32, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.16, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.78, 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(1.18, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.40, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.78, 0.0, 0.10))
+		_put_pose_eul(e, "shin.R", Vector3(1.18, 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.40, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.35, 0.0, -0.12))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.75, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.35, 0.0, 0.12))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.75, 0.0, 0.0))
+	elif act == "crouch_walk":
+		var cw: float = sin(t * TAU * 1.15)
+		pelv_off = Vector3(0.024 * cw, -0.23 * h + 0.018 * absf(cw), -0.04)
+		_put_pose_eul(e, "pelvis", Vector3(0.08, 0.10 * cw, -0.04 * cw))
+		_put_pose_eul(e, "spine", Vector3(0.36, -0.12 * cw, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.16, -0.08 * cw, 0.0))
+		_put_pose_eul(e, "neck", Vector3(-0.22, 0.06 * cw, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.78 - 0.28 * cw, 0.0, -0.12))
+		_put_pose_eul(e, "shin.L", Vector3(clampf(1.16 + 0.26 * maxf(0.0, cw), 0.40, 2.05), 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.36 + 0.12 * cw, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.78 + 0.28 * cw, 0.0, 0.12))
+		_put_pose_eul(e, "shin.R", Vector3(clampf(1.16 + 0.26 * maxf(0.0, -cw), 0.40, 2.05), 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.36 - 0.12 * cw, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.36 - 0.20 * cw, 0.0, -0.16))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.88, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.36 + 0.20 * cw, 0.0, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.88, 0.0, 0.0))
+		imp = Vector3(0.14 * cw, -0.42, -0.85)
+	elif act == "jump":
+		var jt: float = clampf(sin(fposmod(t * 1.4, 1.0) * PI), 0.0, 1.0)
+		pelv_off = Vector3(0.0, 0.16 * h * jt, 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.12, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(-0.08, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.66 * jt - 0.18, 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(0.95 * jt + 0.22, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.35, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.28 * jt + 0.14, 0.0, 0.10))
+		_put_pose_eul(e, "shin.R", Vector3(0.55 * jt + 0.18, 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.12 * jt - 0.20, 0.0, -0.32))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.56, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.88 * jt - 0.10, 0.0, 0.34))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.68, 0.0, 0.0))
+		imp = Vector3(0.0, 2.15, -0.95)
+	elif act == "fall":
+		var fl: float = sin(t * TAU * 3.0)
+		pelv_off = Vector3(0.0, 0.06 * h, 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.20, 0.06 * fl, 0.04 * fl))
+		_put_pose_eul(e, "chest", Vector3(-0.12, -0.05 * fl, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.36 + 0.08 * fl, 0.0, -0.18))
+		_put_pose_eul(e, "shin.L", Vector3(0.54, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.22 - 0.08 * fl, 0.0, 0.18))
+		_put_pose_eul(e, "shin.R", Vector3(0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.85, 0.0, -0.82 - 0.10 * fl))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.85, 0.0, 0.82 + 0.10 * fl))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.42, 0.0, 0.0))
+		imp = Vector3(0.25 * fl, 3.10, -0.45)
+	elif act == "land":
+		var ld: float = exp(-fposmod(t, 0.45) * 6.0)
+		pelv_off = Vector3(0.0, -0.24 * h * ld - 0.04 * h, -0.04 * ld)
+		_put_pose_eul(e, "spine", Vector3(0.38 * ld + 0.08, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.18 * ld, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.82 * ld - 0.16, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(1.16 * ld + 0.24, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.32 * ld, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.74 * ld - 0.14, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(1.08 * ld + 0.22, 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.30 * ld, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.45 * ld, 0.0, -0.35))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.62, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.45 * ld, 0.0, 0.35))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.62, 0.0, 0.0))
+		imp = Vector3(0.0, -2.40 * ld - 0.25, -0.45)
+	elif act == "climb":
+		var cl: float = sin(t * TAU * 1.2)
+		pelv_off = Vector3(0.025 * cl, 0.02 * h * absf(cl), -0.05)
+		_put_pose_eul(e, "spine", Vector3(0.14, -0.08 * cl, 0.04 * cl))
+		_put_pose_eul(e, "head", Vector3(-0.36, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.58 - 0.34 * cl, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(clampf(0.92 + 0.42 * maxf(0.0, -cl), 0.25, 2.0), 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.58 + 0.34 * cl, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(clampf(0.92 + 0.42 * maxf(0.0, cl), 0.25, 2.0), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.82 + 0.62 * cl, 0.0, -0.22))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.48 - 0.42 * maxf(0.0, -cl), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.82 - 0.62 * cl, 0.0, 0.22))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.48 - 0.42 * maxf(0.0, cl), 0.0, 0.0))
+		imp = Vector3(0.18 * cl, -0.55, 0.35)
+	elif act == "swim":
+		var swm: float = sin(t * TAU * 1.1)
+		pelv_off = Vector3(0.0, -0.12 * h + 0.03 * absf(swm), 0.0)
+		_put_pose_eul(e, "pelvis", Vector3(1.18, 0.10 * swm, 0.0))
+		_put_pose_eul(e, "spine", Vector3(-0.18, -0.12 * swm, 0.0))
+		_put_pose_eul(e, "neck", Vector3(-0.52, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.40, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(0.24 * sin(t * TAU * 2.2), 0.0, -0.08))
+		_put_pose_eul(e, "shin.L", Vector3(0.32 + 0.22 * maxf(0.0, sin(t * TAU * 2.2)), 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.24 * sin(t * TAU * 2.2), 0.0, 0.08))
+		_put_pose_eul(e, "shin.R", Vector3(0.32 + 0.22 * maxf(0.0, -sin(t * TAU * 2.2)), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.55 + 0.85 * swm, 0.0, -0.45 - 0.35 * maxf(0.0, -swm)))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.48 - 0.35 * absf(swm), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.55 - 0.85 * swm, 0.0, 0.45 + 0.35 * maxf(0.0, swm)))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.48 - 0.35 * absf(swm), 0.0, 0.0))
+		imp = Vector3(0.32 * swm, 0.22, -1.80)
 	elif act == "raise_arms":
-		soft_zone_impulse = Vector3(0.0, 0.65, -0.25)
-		_set_bone_euler("chest", Vector3(-0.10, 0.0, 0.0))
-		_set_bone_euler("upperArm.L", Vector3(-1.35, 0.0, -0.35))
-		_set_bone_euler("forearm.L", Vector3(-0.28, 0.0, 0.0))
-		_set_bone_euler("upperArm.R", Vector3(-1.35, 0.0, 0.35))
-		_set_bone_euler("forearm.R", Vector3(-0.28, 0.0, 0.0))
-		_set_bone_euler("shin.L", Vector3(0.10, 0.0, 0.0))
-		_set_bone_euler("shin.R", Vector3(0.10, 0.0, 0.0))
+		imp = Vector3(0.0, 0.65, -0.25)
+		_put_pose_eul(e, "chest", Vector3(-0.10, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.35, 0.0, -0.35))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.28, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.35, 0.0, 0.35))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.28, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.10, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.10, 0.0, 0.0))
 	elif act == "mount_ride":
-		soft_zone_impulse = Vector3(0.12 * phase, 0.25 * absf(phase), -3.20)
-		pelvis_pose_offset = Vector3(0.0, -0.14 * h + 0.025 * absf(phase), 0.0)
-		_set_bone_pose_offset("pelvis", pelvis_pose_offset)
-		_set_bone_euler("spine", Vector3(0.14, 0.0, 0.0))
-		_set_bone_euler("thigh.L", Vector3(-0.85, 0.0, -0.38))
-		_set_bone_euler("shin.L", Vector3(0.92, 0.0, 0.0))
-		_set_bone_euler("foot.L", Vector3(-0.14, 0.0, 0.0))
-		_set_bone_euler("thigh.R", Vector3(-0.85, 0.0, 0.38))
-		_set_bone_euler("shin.R", Vector3(0.92, 0.0, 0.0))
-		_set_bone_euler("foot.R", Vector3(-0.14, 0.0, 0.0))
-		_set_bone_euler("upperArm.L", Vector3(-0.55, 0.0, -0.12))
-		_set_bone_euler("forearm.L", Vector3(-0.68, 0.0, 0.0))
-		_set_bone_euler("upperArm.R", Vector3(-0.55, 0.0, 0.12))
-		_set_bone_euler("forearm.R", Vector3(-0.68, 0.0, 0.0))
-	elif act == "hit_react":
-		soft_zone_impulse = Vector3(0.40, 0.15, 2.40)
-		pelvis_pose_offset = Vector3(0.03, -0.05 * h, -0.05)
-		_set_bone_pose_offset("pelvis", pelvis_pose_offset)
-		_set_bone_euler("spine", Vector3(-0.14, 0.10, 0.0))
-		_set_bone_euler("chest", Vector3(-0.28, 0.18, 0.0))
-		_set_bone_euler("thigh.L", Vector3(-0.28, 0.0, -0.08))
-		_set_bone_euler("shin.L", Vector3(0.42, 0.0, 0.0))
-		_set_bone_euler("foot.L", Vector3(-0.14, 0.0, 0.0))
-		_set_bone_euler("thigh.R", Vector3(0.18, 0.0, 0.08))
-		_set_bone_euler("shin.R", Vector3(0.28, 0.0, 0.0))
-		_set_bone_euler("upperArm.L", Vector3(-0.45, 0.0, -0.35))
-		_set_bone_euler("forearm.L", Vector3(-0.82, 0.0, 0.0))
-		_set_bone_euler("upperArm.R", Vector3(-0.32, 0.0, 0.35))
-		_set_bone_euler("forearm.R", Vector3(-0.64, 0.0, 0.0))
+		imp = Vector3(0.12 * phase, 0.25 * absf(phase), -3.20)
+		pelv_off = Vector3(0.0, -0.14 * h + 0.025 * absf(phase), 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.14, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.85, 0.0, -0.38))
+		_put_pose_eul(e, "shin.L", Vector3(0.92, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.14, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.85, 0.0, 0.38))
+		_put_pose_eul(e, "shin.R", Vector3(0.92, 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.14, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.55, 0.0, -0.12))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.68, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.55, 0.0, 0.12))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.68, 0.0, 0.0))
+	elif act == "hit_react" or act == "hit_flinch":
+		var hf: float = 0.85 if act == "hit_flinch" else 1.0
+		imp = Vector3(0.40 * hf, 0.15, 2.40 * hf)
+		pelv_off = Vector3(0.03 * hf, -0.05 * h * hf, -0.05 * hf)
+		_put_pose_eul(e, "spine", Vector3(-0.14 * hf, 0.10 * hf, 0.0))
+		_put_pose_eul(e, "chest", Vector3(-0.28 * hf, 0.18 * hf, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.22 * hf, -0.16 * hf, 0.10 * hf))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.28 * hf, 0.0, -0.08))
+		_put_pose_eul(e, "shin.L", Vector3(0.42 * hf, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.14 * hf, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.18 * hf, 0.0, 0.08))
+		_put_pose_eul(e, "shin.R", Vector3(0.28 * hf, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.45, 0.0, -0.35))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.82, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.32, 0.0, 0.35))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.64, 0.0, 0.0))
 	elif act == "dodge":
 		var u_d: float = sin(clampf(fposmod(t * 2.2, 1.0), 0.0, 1.0) * PI)
-		soft_zone_impulse = Vector3(2.80 * u_d, -0.40 * u_d, -2.40 * u_d)
-		pelvis_pose_offset = Vector3(0.14 * u_d, -0.26 * h * u_d, 0.06 * u_d)
-		_set_bone_pose_offset("pelvis", pelvis_pose_offset)
-		_set_bone_euler("pelvis", Vector3(0.24 * u_d, -0.32 * u_d, 0.22 * u_d))
-		_set_bone_euler("spine", Vector3(0.36 * u_d, -0.22 * u_d, 0.14 * u_d))
-		_set_bone_euler("thigh.L", Vector3(-0.92 * u_d, 0.0, -0.18 * u_d))
-		_set_bone_euler("shin.L", Vector3(1.38 * u_d + 0.12, 0.0, 0.0))
-		_set_bone_euler("foot.L", Vector3(-0.38 * u_d, 0.0, 0.0))
-		_set_bone_euler("thigh.R", Vector3(-0.54 * u_d, 0.0, 0.24 * u_d))
-		_set_bone_euler("shin.R", Vector3(0.96 * u_d + 0.12, 0.0, 0.0))
-		_set_bone_euler("upperArm.L", Vector3(-0.65 * u_d, 0.0, -0.32))
-		_set_bone_euler("forearm.L", Vector3(-1.05, 0.0, 0.0))
-		_set_bone_euler("upperArm.R", Vector3(0.45 * u_d, 0.0, 0.32))
-		_set_bone_euler("forearm.R", Vector3(-0.85, 0.0, 0.0))
+		imp = Vector3(2.80 * u_d, -0.40 * u_d, -2.40 * u_d)
+		pelv_off = Vector3(0.14 * u_d, -0.26 * h * u_d, 0.06 * u_d)
+		_put_pose_eul(e, "pelvis", Vector3(0.24 * u_d, -0.32 * u_d, 0.22 * u_d))
+		_put_pose_eul(e, "spine", Vector3(0.36 * u_d, -0.22 * u_d, 0.14 * u_d))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.92 * u_d, 0.0, -0.18 * u_d))
+		_put_pose_eul(e, "shin.L", Vector3(1.38 * u_d + 0.12, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.38 * u_d, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.54 * u_d, 0.0, 0.24 * u_d))
+		_put_pose_eul(e, "shin.R", Vector3(0.96 * u_d + 0.12, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.65 * u_d, 0.0, -0.32))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.05, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(0.45 * u_d, 0.0, 0.32))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.85, 0.0, 0.0))
 	elif act == "sword_swing":
 		var sw: float = sin(t * TAU * 1.8)
-		soft_zone_impulse = Vector3(-1.90 * sw, 0.35, -1.80)
-		pelvis_pose_offset = Vector3(0.05 * sw, -0.07 * h, 0.05 * absf(sw))
-		_set_bone_pose_offset("pelvis", pelvis_pose_offset)
-		_set_bone_euler("pelvis", Vector3(0.08, 0.34 * sw, 0.0))
-		_set_bone_euler("spine", Vector3(0.14, 0.38 * sw, -0.08 * sw))
-		_set_bone_euler("chest", Vector3(0.10, 0.42 * sw, -0.06 * sw))
-		_set_bone_euler("thigh.L", Vector3(-0.42, 0.0, -0.16))
-		_set_bone_euler("shin.L", Vector3(0.58, 0.0, 0.0))
-		_set_bone_euler("foot.L", Vector3(-0.16, 0.0, 0.0))
-		_set_bone_euler("thigh.R", Vector3(0.32, 0.0, 0.16))
-		_set_bone_euler("shin.R", Vector3(0.44, 0.0, 0.0))
-		_set_bone_euler("upperArm.R", Vector3(-1.35 + 1.15 * sw, 0.35 * sw, 0.42))
-		_set_bone_euler("forearm.R", Vector3(-0.68 - 0.35 * absf(sw), 0.0, 0.0))
-		_set_bone_euler("upperArm.L", Vector3(-0.55, 0.0, -0.35))
-		_set_bone_euler("forearm.L", Vector3(-0.92, 0.0, 0.0))
+		imp = Vector3(-1.90 * sw, 0.35, -1.80)
+		pelv_off = Vector3(0.05 * sw, -0.07 * h, 0.05 * absf(sw))
+		_put_pose_eul(e, "pelvis", Vector3(0.08, 0.34 * sw, 0.0))
+		_put_pose_eul(e, "spine", Vector3(0.14, 0.38 * sw, -0.08 * sw))
+		_put_pose_eul(e, "chest", Vector3(0.10, 0.42 * sw, -0.06 * sw))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.42, 0.0, -0.16))
+		_put_pose_eul(e, "shin.L", Vector3(0.58, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.16, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.32, 0.0, 0.16))
+		_put_pose_eul(e, "shin.R", Vector3(0.44, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.35 + 1.15 * sw, 0.35 * sw, 0.42))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.68 - 0.35 * absf(sw), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.55, 0.0, -0.35))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.92, 0.0, 0.0))
+	elif act == "weapon_draw" or act == "weapon_sheathe":
+		var u_wd: float = _smooth01(fposmod(t * 1.4, 1.0))
+		var lift: float = u_wd if act == "weapon_draw" else (1.0 - u_wd)
+		pelv_off = Vector3(0.0, -0.03 * h, 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.06, -0.22 + 0.30 * lift, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.04, -0.24 + 0.34 * lift, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(lerpf(-0.55, -1.05, lift), lerpf(-0.58, 0.25, lift), lerpf(0.08, 0.32, lift)))
+		_put_pose_eul(e, "forearm.R", Vector3(lerpf(-1.25, -0.68, lift), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.32, 0.14, -0.18))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.85, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.16, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.16, 0.0, 0.0))
+		imp = Vector3(0.45 * (lift - 0.5), 0.18, -0.55)
+	elif act == "combo_slash_1" or act == "combo_slash_2" or act == "combo_slash_3":
+		var cs: float = sin(t * TAU * (1.8 if act != "combo_slash_3" else 1.5))
+		var dir_sign: float = -1.0 if act == "combo_slash_2" else 1.0
+		var power: float = 1.25 if act == "combo_slash_3" else (1.08 if act == "combo_slash_2" else 0.96)
+		pelv_off = Vector3(0.06 * cs * dir_sign, -0.09 * h * power, -0.06 * power)
+		_put_pose_eul(e, "pelvis", Vector3(0.10, 0.38 * cs * dir_sign, 0.0))
+		_put_pose_eul(e, "spine", Vector3(0.16 * power, 0.44 * cs * dir_sign, -0.08 * dir_sign))
+		_put_pose_eul(e, "chest", Vector3(0.12 * power, 0.48 * cs * dir_sign, -0.06 * dir_sign))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.46, 0.0, -0.16))
+		_put_pose_eul(e, "shin.L", Vector3(0.62, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.16, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.30, 0.0, 0.16))
+		_put_pose_eul(e, "shin.R", Vector3(0.42, 0.0, 0.0))
+		if act == "combo_slash_3":
+			_put_pose_eul(e, "upperArm.R", Vector3(-1.95 + 1.55 * cs, 0.20, 0.24))
+			_put_pose_eul(e, "forearm.R", Vector3(-0.42 - 0.30 * absf(cs), 0.0, 0.0))
+			_put_pose_eul(e, "upperArm.L", Vector3(-1.45 + 0.95 * cs, -0.25, -0.22))
+			_put_pose_eul(e, "forearm.L", Vector3(-0.62, 0.0, 0.0))
+		else:
+			_put_pose_eul(e, "upperArm.R", Vector3(-1.18 + 0.92 * cs * dir_sign, 0.45 * cs * dir_sign, 0.48))
+			_put_pose_eul(e, "forearm.R", Vector3(-0.56 - 0.34 * absf(cs), 0.0, 0.0))
+			_put_pose_eul(e, "upperArm.L", Vector3(-0.52, 0.0, -0.34))
+			_put_pose_eul(e, "forearm.L", Vector3(-0.96, 0.0, 0.0))
+		imp = Vector3(-2.10 * cs * dir_sign, 0.40 * power, -2.05 * power)
+	elif act == "heavy_cleave":
+		var hc: float = sin(clampf(fposmod(t * 1.1, 1.0), 0.0, 1.0) * PI * 1.4 - 0.6)
+		pelv_off = Vector3(0.0, -0.14 * h * maxf(0.0, hc), -0.09 * hc)
+		_put_pose_eul(e, "pelvis", Vector3(0.16 * maxf(0.0, hc), 0.14, 0.0))
+		_put_pose_eul(e, "spine", Vector3(0.32 * hc + 0.08, -0.18, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.24 * hc, -0.18, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.60, 0.0, -0.18))
+		_put_pose_eul(e, "shin.L", Vector3(0.84, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.24, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.26, 0.0, 0.18))
+		_put_pose_eul(e, "shin.R", Vector3(0.46, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-2.15 + 1.95 * (0.5 + 0.5 * hc), 0.22, 0.18))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.34 - 0.25 * maxf(0.0, -hc), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-2.02 + 1.85 * (0.5 + 0.5 * hc), -0.26, -0.16))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.42, 0.0, 0.0))
+		imp = Vector3(0.65, -1.65 * hc, -2.85)
+	elif act == "shield_block" or act == "guard":
+		var is_sh: bool = (act == "shield_block")
+		pelv_off = Vector3(0.0, -0.09 * h, 0.03)
+		_put_pose_eul(e, "spine", Vector3(0.14, 0.26 if is_sh else 0.18, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.08, 0.22 if is_sh else 0.14, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.08, -0.28 if is_sh else -0.18, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.36, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(0.52, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.24, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(0.36, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.96 if is_sh else -0.68, 0.34, -0.22))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.32 if is_sh else -1.06, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.56, -0.16, 0.22))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.12, 0.0, 0.0))
+		imp = Vector3(-0.32, -0.25, 0.65)
+	elif act == "parry":
+		var pr: float = sin(clampf(fposmod(t * 2.4, 1.0), 0.0, 1.0) * PI)
+		pelv_off = Vector3(-0.04 * pr, -0.06 * h, -0.02)
+		_put_pose_eul(e, "spine", Vector3(0.06, -0.44 * pr, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.04, -0.36 * pr, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.18, -0.32 * pr, -0.44))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.92, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.05, 0.28 * pr, 0.42))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.88, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.32, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.28, 0.0, 0.0))
+		imp = Vector3(1.85 * pr + 0.20, 0.42, -0.85)
+	elif act == "bow_draw" or act == "bow_release":
+		var rel: float = 1.0 if act == "bow_release" else 0.0
+		var draw_u: float = clampf(0.5 + 0.5 * sin(t * TAU * 0.65), 0.0, 1.0) if rel == 0.0 else 0.0
+		pelv_off = Vector3(0.0, -0.04 * h, 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.04, -0.52, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.02, -0.46, 0.0))
+		_put_pose_eul(e, "neck", Vector3(0.0, 0.44, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.0, 0.46, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.18, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(0.24, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.18, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(0.24, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.46, 0.14, -0.12))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.14, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.38 + 0.18 * rel, -0.35 + 0.55 * rel, 0.36))
+		_put_pose_eul(e, "forearm.R", Vector3(lerpf(-1.68, -0.46, rel) - 0.12 * draw_u, 0.0, 0.0))
+		imp = Vector3(-0.40 if rel > 0.5 else 0.15, 0.12, 0.95 if rel > 0.5 else -0.32)
+	elif act == "cast" or act == "cast_channel":
+		var ch: float = sin(t * TAU * (2.6 if act == "cast_channel" else 1.3))
+		pelv_off = Vector3(0.0, -0.05 * h, -0.02)
+		_put_pose_eul(e, "spine", Vector3(-0.08 + 0.05 * ch, 0.08 * ch, 0.0))
+		_put_pose_eul(e, "chest", Vector3(-0.10, -0.08 * ch, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.14, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.22, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.22, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.32 + 0.16 * ch, 0.18, -0.32))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.62 - 0.18 * absf(ch), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.38 - 0.16 * ch, -0.18, 0.32))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.56 - 0.18 * absf(ch), 0.0, 0.0))
+		imp = Vector3(0.28 * ch, 0.92, -1.25)
+	elif act == "dual_flurry":
+		var df: float = sin(t * TAU * 3.4)
+		pelv_off = Vector3(0.04 * df, -0.10 * h, -0.05)
+		_put_pose_eul(e, "pelvis", Vector3(0.14, 0.28 * df, 0.0))
+		_put_pose_eul(e, "spine", Vector3(0.22, 0.36 * df, -0.06 * df))
+		_put_pose_eul(e, "chest", Vector3(0.16, 0.34 * df, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.48, 0.0, -0.16))
+		_put_pose_eul(e, "shin.L", Vector3(0.68, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.30, 0.0, 0.16))
+		_put_pose_eul(e, "shin.R", Vector3(0.46, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.05 - 0.85 * df, -0.30 * df, -0.34))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.78 - 0.42 * maxf(0.0, -df), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.05 + 0.85 * df, 0.30 * df, 0.34))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.78 - 0.42 * maxf(0.0, df), 0.0, 0.0))
+		imp = Vector3(-1.95 * df, 0.35, -2.40)
+	elif act == "potion_drink":
+		var pd: float = sin(t * TAU * 0.8)
+		_put_pose_eul(e, "chest", Vector3(-0.10 - 0.05 * absf(pd), 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.34 - 0.12 * absf(pd), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.12, -0.22, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.72, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.18, 0.0, -0.10))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.42, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.08, 0.0, 0.0))
+		imp = Vector3(0.08, 0.14, -0.12)
+	elif act == "stagger":
+		var stg: float = sin(t * TAU * 1.6)
+		pelv_off = Vector3(0.09 * stg, -0.10 * h, 0.08)
+		_put_pose_eul(e, "pelvis", Vector3(-0.12, 0.20 * stg, 0.10 * stg))
+		_put_pose_eul(e, "spine", Vector3(0.24, -0.24 * stg, -0.12 * stg))
+		_put_pose_eul(e, "head", Vector3(0.26, 0.14 * stg, 0.10 * stg))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.44, 0.0, -0.18))
+		_put_pose_eul(e, "shin.L", Vector3(0.64, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.22, 0.0, 0.18))
+		_put_pose_eul(e, "shin.R", Vector3(0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.34, 0.0, -0.52))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.68, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.26, 0.0, 0.56))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.56, 0.0, 0.0))
+		imp = Vector3(1.15 * stg, -0.28, 1.45)
+	elif act == "knockdown":
+		var kd: float = _smooth01(t / 0.42)
+		pelv_off = Vector3(0.0, -0.74 * h * kd, 0.16 * kd)
+		_put_pose_eul(e, "pelvis", Vector3(-1.38 * kd, 0.0, 0.18 * kd))
+		_put_pose_eul(e, "spine", Vector3(0.20 * kd, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.28 * kd, -0.15 * kd, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.22 * kd, 0.0, -0.22 * kd))
+		_put_pose_eul(e, "shin.L", Vector3(0.36 * kd, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.14 * kd, 0.0, 0.26 * kd))
+		_put_pose_eul(e, "shin.R", Vector3(0.26 * kd, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.40 * kd, 0.0, -0.78 * kd))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.46 * kd, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.34 * kd, 0.0, 0.85 * kd))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.38 * kd, 0.0, 0.0))
+		imp = Vector3(0.25, -1.80 * kd - 0.15, 1.95 * kd)
+	elif act == "get_up":
+		var gu: float = _smooth01(fposmod(t, 0.85) / 0.85)
+		var inv: float = 1.0 - gu
+		pelv_off = Vector3(0.0, -0.62 * h * inv, 0.0)
+		_put_pose_eul(e, "pelvis", Vector3(-0.92 * inv, 0.0, 0.0))
+		_put_pose_eul(e, "spine", Vector3(0.45 * sin(gu * PI), 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-1.12 * inv - 0.10, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(1.52 * inv + 0.12, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.62 * inv - 0.08, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(0.95 * inv + 0.12, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.88 * sin(gu * PI), 0.0, -0.24))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.58, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.76 * sin(gu * PI), 0.0, 0.24))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.64, 0.0, 0.0))
+		imp = Vector3(0.0, 1.15 * sin(gu * PI) + 0.10, -0.35)
+	elif act == "death":
+		# Strictly settles and freezes with zero post-settle breathing/oscillation
+		var du: float = _smooth01(t / 0.65)
+		pelv_off = Vector3(0.0, -0.78 * h * du, 0.12 * du)
+		_put_pose_eul(e, "pelvis", Vector3(-1.50 * du, 0.0, 0.26 * du))
+		_put_pose_eul(e, "spine", Vector3(0.08 * du, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.18 * du, 0.34 * du, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.08 * du, 0.0, -0.20 * du))
+		_put_pose_eul(e, "shin.L", Vector3(0.14 * du, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.04 * du, 0.0, 0.24 * du))
+		_put_pose_eul(e, "shin.R", Vector3(0.08 * du, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.18 * du, 0.0, -0.92 * du))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.22 * du, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.12 * du, 0.0, 0.96 * du))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.18 * du, 0.0, 0.0))
+		imp = Vector3(0.0, -0.25 * du - 0.05, 0.15 * du)
+	# ========================================================================
+	# Everyday Life, Craft & World Interaction
+	# ========================================================================
+	elif act == "sit_chair":
+		pelv_off = Vector3(0.0, -0.42 * h, -0.05)
+		_put_pose_eul(e, "spine", Vector3(0.04 + 0.02 * breath, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.02 * breath, 0.02 * sin(t * 0.6), 0.0))
+		_put_pose_eul(e, "head", Vector3(0.03, 0.06 * sin(t * 0.5), 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-1.46, 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(1.52, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.06, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-1.46, 0.0, 0.10))
+		_put_pose_eul(e, "shin.R", Vector3(1.52, 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.06, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.34, 0.14, -0.10))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.96, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.34, -0.14, 0.10))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.96, 0.0, 0.0))
+		imp = Vector3(0.0, -0.18, -0.06)
+	elif act == "sit_ground":
+		pelv_off = Vector3(0.0, -0.74 * h, 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.10 + 0.025 * breath, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.04 * breath, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-1.48, -0.35, -0.48))
+		_put_pose_eul(e, "shin.L", Vector3(2.05, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-1.42, 0.35, 0.48))
+		_put_pose_eul(e, "shin.R", Vector3(1.98, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.46, 0.12, -0.16))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.88, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.46, -0.12, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.88, 0.0, 0.0))
+		imp = Vector3(0.0, -0.22, -0.04)
+	elif act == "eat_seated":
+		var es: float = 0.5 + 0.5 * sin(t * TAU * 0.72)
+		pelv_off = Vector3(0.0, -0.42 * h, -0.05)
+		_put_pose_eul(e, "spine", Vector3(0.14 + 0.05 * es, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.22 - 0.12 * es, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-1.46, 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(1.52, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-1.46, 0.0, 0.10))
+		_put_pose_eul(e, "shin.R", Vector3(1.52, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.62, 0.22, -0.12))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.08, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.76 - 0.34 * es, -0.24, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.26 - 0.44 * es, 0.0, 0.0))
+		imp = Vector3(0.04 * es, -0.14, -0.08)
+	elif act == "drink_mug":
+		var dm: float = _smooth01(0.5 + 0.5 * sin(t * TAU * 0.55))
+		_put_pose_eul(e, "chest", Vector3(-0.08 * dm, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.28 * dm, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.56 - 0.58 * dm, -0.22, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.12 - 0.62 * dm, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.18, 0.0, -0.10))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.34, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.08, 0.0, 0.0))
+		imp = Vector3(0.06, 0.12 * dm + 0.04, -0.10)
+	elif act == "read_book":
+		_put_pose_eul(e, "spine", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "neck", Vector3(0.24, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.28 + 0.03 * sin(t * 1.2), 0.06 * sin(t * 0.7), 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.78, 0.24, -0.14))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.26, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.78, -0.24, 0.14))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.26, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.08, 0.0, 0.0))
+		imp = Vector3(0.03 * sin(t * 0.7), -0.05, -0.08)
+	elif act == "sleep_bed":
+		var sb: float = sin(t * TAU * 0.24)
+		pelv_off = Vector3(0.0, -0.72 * h, 0.0)
+		_put_pose_eul(e, "pelvis", Vector3(-1.52, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.035 * sb, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.08, 0.18, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.08, 0.0, -0.08))
+		_put_pose_eul(e, "shin.L", Vector3(0.16, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.06, 0.0, 0.08))
+		_put_pose_eul(e, "shin.R", Vector3(0.12, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.18, 0.14, -0.22))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.18, -0.14, 0.22))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.42, 0.0, 0.0))
+		imp = Vector3(0.0, 0.04 * sb + 0.02, 0.06)
+	elif act == "lean_wall":
+		pelv_off = Vector3(0.04, -0.04 * h, 0.08)
+		_put_pose_eul(e, "pelvis", Vector3(-0.08, 0.12, -0.04))
+		_put_pose_eul(e, "spine", Vector3(-0.12 + 0.02 * breath, -0.08, 0.04))
+		_put_pose_eul(e, "head", Vector3(0.06, 0.12 * sin(t * 0.45), 0.04))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.14, 0.0, -0.06))
+		_put_pose_eul(e, "shin.L", Vector3(0.22, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.26, -0.18, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.34, 0.26, -0.14))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.38, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.34, -0.26, 0.14))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.38, 0.0, 0.0))
+		imp = Vector3(0.05, -0.06, 0.12)
+	elif act == "smith_hammer":
+		var sm: float = sin(t * TAU * 1.35)
+		pelv_off = Vector3(0.02, -0.08 * h, -0.02)
+		_put_pose_eul(e, "spine", Vector3(0.22 + 0.12 * sm, -0.18 + 0.14 * sm, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.14 + 0.10 * sm, -0.14 + 0.14 * sm, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.24, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.30, 0.0, -0.12))
+		_put_pose_eul(e, "shin.L", Vector3(0.44, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.18, 0.0, 0.12))
+		_put_pose_eul(e, "shin.R", Vector3(0.32, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.74, 0.18, -0.18))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.02, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.62 + 1.05 * sm, -0.10, 0.24))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.76 - 0.36 * maxf(0.0, -sm), 0.0, 0.0))
+		imp = Vector3(-0.32 * sm, -0.85 * sm - 0.20, -0.75)
+	elif act == "cook_stir":
+		var st_s: float = sin(t * TAU * 0.95)
+		var st_c: float = cos(t * TAU * 0.95)
+		_put_pose_eul(e, "spine", Vector3(0.16, 0.06 * st_s, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.28, 0.05 * st_c, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.16, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.16, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.56, 0.16, -0.14))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.98, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.84 + 0.14 * st_c, -0.14 + 0.18 * st_s, 0.20))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.92 - 0.18 * st_s, 0.0, 0.0))
+		imp = Vector3(0.18 * st_s, -0.12, -0.30)
+	elif act == "chop_wood":
+		var chp: float = sin(t * TAU * 1.1)
+		pelv_off = Vector3(0.0, -0.11 * h, 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.26 + 0.22 * chp, 0.18 * chp, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.18 + 0.16 * chp, 0.20 * chp, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.20, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.38, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(0.56, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.18, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(0.36, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.82 + 1.38 * chp, 0.16, 0.20))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.56 - 0.24 * maxf(0.0, -chp), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.68 + 1.24 * chp, -0.22, -0.18))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.62, 0.0, 0.0))
+		imp = Vector3(0.24 * chp, -1.10 * chp - 0.25, -1.20)
+	elif act == "mine_pickaxe":
+		var mp: float = sin(t * TAU * 0.95)
+		pelv_off = Vector3(0.0, -0.14 * h, -0.02)
+		_put_pose_eul(e, "spine", Vector3(0.28 + 0.26 * mp, -0.14, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.20 + 0.18 * mp, -0.12, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.26, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.46, 0.0, -0.16))
+		_put_pose_eul(e, "shin.L", Vector3(0.68, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.22, 0.0, 0.16))
+		_put_pose_eul(e, "shin.R", Vector3(0.44, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-2.05 + 1.65 * mp, 0.12, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.44 - 0.22 * maxf(0.0, -mp), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.90 + 1.50 * mp, -0.18, -0.16))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.52, 0.0, 0.0))
+		imp = Vector3(-0.18, -1.35 * mp - 0.30, -1.45)
+	elif act == "fish_cast":
+		var fc: float = sin(t * TAU * 0.65)
+		pelv_off = Vector3(0.0, -0.05 * h, 0.0)
+		_put_pose_eul(e, "spine", Vector3(0.06 + 0.10 * fc, -0.16 * fc, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.08, 0.06 * fc, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.22, 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(0.32, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.16, 0.0, 0.10))
+		_put_pose_eul(e, "shin.R", Vector3(0.24, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.42 + 0.65 * fc, -0.12, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.62 - 0.28 * maxf(0.0, -fc), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.92 + 0.42 * fc, 0.20, -0.14))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.88, 0.0, 0.0))
+		imp = Vector3(0.14 * fc, 0.48 * fc + 0.12, -0.65)
+	elif act == "harvest_gather":
+		var hg: float = sin(t * TAU * 1.1)
+		pelv_off = Vector3(0.0, -0.34 * h, -0.06)
+		_put_pose_eul(e, "spine", Vector3(0.56 + 0.08 * absf(hg), 0.06 * hg, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.24, 0.08 * hg, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.18, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-1.12, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(1.62, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.46, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.96, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(1.42, 0.0, 0.0))
+		_put_pose_eul(e, "foot.R", Vector3(-0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.86 - 0.18 * hg, 0.12, -0.14))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.62, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.86 + 0.18 * hg, -0.12, 0.14))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.62, 0.0, 0.0))
+		imp = Vector3(0.14 * hg, -0.52, -0.36)
+	elif act == "sweep_broom":
+		var swb: float = sin(t * TAU * 0.92)
+		_put_pose_eul(e, "spine", Vector3(0.18, 0.24 * swb, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.10, 0.26 * swb, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.28, -0.14 * swb, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.22, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.22, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.74, 0.22 + 0.18 * swb, -0.16))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.82, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.56, -0.18 + 0.24 * swb, 0.20))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.96, 0.0, 0.0))
+		imp = Vector3(0.44 * swb, -0.14, -0.28)
+	elif act == "carry_crate":
+		_put_pose_eul(e, "spine", Vector3(-0.08, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(-0.06, 0.0, 0.0))
+		_put_pose_eul(e, "shoulder.L", Vector3(0.08, 0.0, -0.04))
+		_put_pose_eul(e, "shoulder.R", Vector3(0.08, 0.0, 0.04))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.68, 0.12, -0.18))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.32, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.68, -0.12, 0.18))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.32, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.18, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.18, 0.0, 0.0))
+		imp = Vector3(0.04 * phase, -0.24, -0.28)
+	elif act == "inspect_clue":
+		pelv_off = Vector3(0.0, -0.26 * h, -0.03)
+		_put_pose_eul(e, "spine", Vector3(0.34, 0.10, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.30, 0.14 * sin(t * 0.9), 0.10))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.92, 0.0, -0.12))
+		_put_pose_eul(e, "shin.L", Vector3(1.36, 0.0, 0.0))
+		_put_pose_eul(e, "foot.L", Vector3(-0.42, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.76, 0.0, 0.12))
+		_put_pose_eul(e, "shin.R", Vector3(1.14, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.88, -0.24, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.46, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.42, 0.12, -0.18))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.78, 0.0, 0.0))
+		imp = Vector3(0.06, -0.34, -0.22)
+	elif act == "pick_lock":
+		var pk: float = sin(t * TAU * 2.4)
+		pelv_off = Vector3(0.0, -0.30 * h, -0.04)
+		_put_pose_eul(e, "spine", Vector3(0.42, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.26, 0.04 * pk, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-1.02, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(1.48, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.86, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(1.26, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.78, 0.18, -0.14))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.12, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.78, -0.18 + 0.05 * pk, 0.14))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.18 - 0.12 * pk, 0.0, 0.0))
+		imp = Vector3(0.04 * pk, -0.38, -0.18)
+	elif act == "play_lute":
+		var str_w: float = sin(t * TAU * 2.1)
+		_put_pose_eul(e, "spine", Vector3(0.06, -0.08, 0.03 * sin(t * 1.4)))
+		_put_pose_eul(e, "head", Vector3(0.18, -0.14, 0.08 * sin(t * 1.4)))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.82, 0.42, -0.24))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.18, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.56 + 0.08 * str_w, -0.22, 0.24))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.26 - 0.16 * absf(str_w), 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.12, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.12, 0.0, 0.0))
+		imp = Vector3(0.10 * str_w, 0.08 * absf(str_w), -0.14)
+	elif act == "open_chest":
+		var oc: float = _smooth01(fposmod(t * 0.9, 1.0))
+		pelv_off = Vector3(0.0, -0.28 * h * (1.0 - 0.4 * oc), -0.04)
+		_put_pose_eul(e, "spine", Vector3(0.42 - 0.20 * oc, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.96, 0.0, -0.14))
+		_put_pose_eul(e, "shin.L", Vector3(1.42, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.84, 0.0, 0.14))
+		_put_pose_eul(e, "shin.R", Vector3(1.24, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.92 - 0.34 * oc, 0.16, -0.16))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.52, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.92 - 0.34 * oc, -0.16, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.52, 0.0, 0.0))
+		imp = Vector3(0.0, 0.28 * oc - 0.12, -0.34)
+	elif act == "pour_bucket":
+		var pb: float = sin(clampf(fposmod(t * 0.75, 1.0), 0.0, 1.0) * PI)
+		_put_pose_eul(e, "spine", Vector3(0.24 * pb + 0.10, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.24, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.86 - 0.26 * pb, 0.18, -0.18))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.86 + 0.26 * pb, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.76 - 0.42 * pb, -0.18, 0.18))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.96 + 0.24 * pb, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.24, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.24, 0.0, 0.0))
+		imp = Vector3(0.0, -0.32 * pb - 0.08, -0.45)
+	elif act == "pull_lever":
+		var pl: float = _smooth01(fposmod(t * 1.1, 1.0))
+		pelv_off = Vector3(0.0, -0.10 * h, 0.08 * pl)
+		_put_pose_eul(e, "spine", Vector3(0.22 - 0.34 * pl, 0.08, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.42, 0.0, -0.12))
+		_put_pose_eul(e, "shin.L", Vector3(0.58, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(0.26, 0.0, 0.12))
+		_put_pose_eul(e, "shin.R", Vector3(0.42, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.38 + 0.92 * pl, -0.12, 0.14))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.34 - 0.72 * pl, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.26 + 0.80 * pl, 0.12, -0.14))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.42 - 0.62 * pl, 0.0, 0.0))
+		imp = Vector3(0.0, -0.44, 0.82 * pl + 0.18)
+	# ========================================================================
+	# Social & Expressive Emotes
+	# ========================================================================
+	elif act == "wave_greet":
+		var wv: float = sin(t * TAU * 2.2)
+		_put_pose_eul(e, "chest", Vector3(-0.04, 0.06, -0.04 * wv))
+		_put_pose_eul(e, "head", Vector3(-0.04, 0.0, -0.06))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.68, 0.0, 0.56 + 0.28 * wv))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.56 - 0.24 * absf(wv), 0.0, 0.0))
+		_put_pose_eul(e, "hand.R", Vector3(0.0, 0.0, 0.34 * wv))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.08, 0.0, -arm_clear))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.22, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.08, 0.0, 0.0))
+		imp = Vector3(0.32 * wv, 0.28, -0.18)
+	elif act == "bow_courtesy":
+		var bw: float = sin(clampf(fposmod(t * 0.6, 1.0), 0.0, 1.0) * PI)
+		pelv_off = Vector3(0.0, -0.06 * h * bw, -0.04 * bw)
+		_put_pose_eul(e, "spine", Vector3(0.42 * bw + 0.14, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.28 * bw + 0.08, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.22 * bw + 0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.14, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.14, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.56 * bw - 0.18, -0.44, 0.12))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.38, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(0.18 * bw, 0.0, -0.22))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.42, 0.0, 0.0))
+		imp = Vector3(0.0, -0.22 * bw - 0.08, -0.30)
+	elif act == "salute_guard":
+		_put_pose_eul(e, "chest", Vector3(-0.08, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.04, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.18, -0.44, 0.24))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.76, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(0.0, 0.0, -arm_clear))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.18, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.06, 0.0, 0.0))
+		imp = Vector3(0.04, 0.14, -0.10)
+	elif act == "talk_gesture" or act == "talk_emphatic":
+		var emph: float = 1.45 if act == "talk_emphatic" else 1.0
+		var tg: float = sin(t * TAU * (1.65 if act == "talk_emphatic" else 1.05))
+		_put_pose_eul(e, "spine", Vector3(0.05 * emph, 0.08 * tg * emph, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.04 * emph, 0.08 * tg * emph, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.08 * cphase, 0.10 * tg, 0.05 * tg))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.48 * emph + 0.16 * tg, 0.16, -0.20 * emph))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.92 - 0.26 * maxf(0.0, tg), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.56 * emph - 0.18 * tg, -0.16, 0.20 * emph))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.96 - 0.28 * maxf(0.0, -tg), 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.08, 0.0, 0.0))
+		imp = Vector3(0.16 * tg * emph, 0.10 * emph, -0.14 * emph)
+	elif act == "laugh_hearty":
+		var lh: float = sin(t * TAU * 3.2)
+		pelv_off = Vector3(0.0, -0.04 * h * absf(lh), 0.02)
+		_put_pose_eul(e, "spine", Vector3(-0.18 + 0.10 * lh, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(-0.16 + 0.08 * lh, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.24 + 0.10 * lh, 0.0, 0.06 * lh))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.46, 0.28, -0.18))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.32, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.46, -0.28, 0.18))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.32, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.14, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.14, 0.0, 0.0))
+		imp = Vector3(0.08 * lh, 0.24 * absf(lh) + 0.10, 0.20)
+	elif act == "nod_agree":
+		var nd: float = sin(t * TAU * 1.8)
+		_put_pose_eul(e, "neck", Vector3(0.16 * nd, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.24 * nd, 0.0, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.04 * nd, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.22, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.22, 0.0, 0.0))
+		imp = Vector3(0.0, 0.08 * nd + 0.04, -0.10)
+	elif act == "shake_head":
+		var sh: float = sin(t * TAU * 2.1)
+		_put_pose_eul(e, "neck", Vector3(0.0, 0.18 * sh, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.04, 0.34 * sh, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.28, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.28, 0.0, 0.0))
+		imp = Vector3(0.12 * sh, 0.02, -0.06)
+	elif act == "point_direction":
+		_put_pose_eul(e, "spine", Vector3(0.06, -0.18, 0.0))
+		_put_pose_eul(e, "chest", Vector3(0.04, -0.16, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.0, 0.14, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.46, 0.08, 0.12))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.10, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.12, 0.0, -arm_clear))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.34, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.10, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.10, 0.0, 0.0))
+		imp = Vector3(-0.16, 0.14, -0.30)
+	elif act == "beckon_follow":
+		var bk: float = 0.5 + 0.5 * sin(t * TAU * 1.9)
+		_put_pose_eul(e, "chest", Vector3(-0.04, 0.08, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.12, -0.12, 0.18))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.46 - 0.88 * bk, 0.0, 0.0))
+		_put_pose_eul(e, "hand.R", Vector3(0.28 * bk, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.08, 0.0, 0.0))
+		imp = Vector3(0.08, 0.14, 0.22 * bk + 0.06)
+	elif act == "cheer_celebrate":
+		var cc: float = sin(t * TAU * 2.3)
+		pelv_off = Vector3(0.0, 0.06 * h * absf(cc), 0.0)
+		_put_pose_eul(e, "chest", Vector3(-0.14, 0.0, 0.06 * cc))
+		_put_pose_eul(e, "head", Vector3(-0.20, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.16 * absf(cc), 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(0.24 * absf(cc) + 0.08, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.16 * absf(cc), 0.0, 0.10))
+		_put_pose_eul(e, "shin.R", Vector3(0.24 * absf(cc) + 0.08, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-2.12 + 0.34 * cc, 0.0, -0.44))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.28 - 0.18 * absf(cc), 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-2.12 - 0.34 * cc, 0.0, 0.44))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.28 - 0.18 * absf(cc), 0.0, 0.0))
+		imp = Vector3(0.18 * cc, 1.35 * absf(cc) + 0.35, -0.24)
+	elif act == "shrug":
+		var sr: float = _smooth01(0.5 + 0.5 * sin(t * TAU * 0.9))
+		_put_pose_eul(e, "head", Vector3(0.0, 0.0, 0.14 * sr))
+		_put_pose_eul(e, "shoulder.L", Vector3(0.0, 0.0, 0.22 * sr))
+		_put_pose_eul(e, "shoulder.R", Vector3(0.0, 0.0, -0.22 * sr))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.34 * sr, 0.0, -0.42 * sr - arm_clear))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.08 * sr - 0.18, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.34 * sr, 0.0, 0.42 * sr + arm_clear))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.08 * sr - 0.18, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.08, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.08, 0.0, 0.0))
+		imp = Vector3(0.0, 0.18 * sr + 0.06, -0.06)
+	elif act == "cower_rain":
+		var shv: float = sin(t * TAU * 4.5) * 0.03
+		pelv_off = Vector3(0.0, -0.10 * h, -0.02)
+		_put_pose_eul(e, "spine", Vector3(0.28, 0.0, shv))
+		_put_pose_eul(e, "chest", Vector3(0.20, 0.0, -shv))
+		_put_pose_eul(e, "head", Vector3(0.32, 0.0, 0.0))
+		_put_pose_eul(e, "shoulder.L", Vector3(0.0, 0.0, 0.16))
+		_put_pose_eul(e, "shoulder.R", Vector3(0.0, 0.0, -0.16))
+		_put_pose_eul(e, "upperArm.L", Vector3(-1.42, 0.34, -0.22))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.58, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-1.42, -0.34, 0.22))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.58, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.30, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.30, 0.0, 0.0))
+		imp = Vector3(0.18 * shv, -0.28, -0.24)
+	elif act == "warm_hands_fire":
+		var wf: float = sin(t * TAU * 1.8)
+		pelv_off = Vector3(0.0, -0.12 * h, -0.02)
+		_put_pose_eul(e, "spine", Vector3(0.22, 0.0, 0.0))
+		_put_pose_eul(e, "head", Vector3(0.18, 0.04 * sin(t * 0.7), 0.0))
+		_put_pose_eul(e, "thigh.L", Vector3(-0.34, 0.0, -0.10))
+		_put_pose_eul(e, "shin.L", Vector3(0.48, 0.0, 0.0))
+		_put_pose_eul(e, "thigh.R", Vector3(-0.34, 0.0, 0.10))
+		_put_pose_eul(e, "shin.R", Vector3(0.48, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.L", Vector3(-0.88 + 0.06 * wf, 0.24, -0.16))
+		_put_pose_eul(e, "forearm.L", Vector3(-1.04 - 0.12 * wf, 0.0, 0.0))
+		_put_pose_eul(e, "upperArm.R", Vector3(-0.88 - 0.06 * wf, -0.24, 0.16))
+		_put_pose_eul(e, "forearm.R", Vector3(-1.04 + 0.12 * wf, 0.0, 0.0))
+		imp = Vector3(0.06 * wf, -0.14, -0.16)
+	elif act == "idle":
+		# Refined living idle: subtle breathing + weight shift + calm head scan
+		var shift: float = sin(t * TAU * 0.18)
+		pelv_off = Vector3(0.014 * shift * hw, -0.008 * h * (0.5 - 0.5 * breath), 0.0)
+		_put_pose_eul(e, "pelvis", Vector3(0.01, 0.02 * shift, -0.018 * shift))
+		_put_pose_eul(e, "spine", Vector3(0.015 * breath, -0.02 * shift, 0.012 * shift))
+		_put_pose_eul(e, "chest", Vector3(0.032 * breath, -0.015 * shift, 0.0))
+		_put_pose_eul(e, "neck", Vector3(-0.012 * breath, 0.04 * sin(t * TAU * 0.12), 0.0))
+		_put_pose_eul(e, "head", Vector3(-0.015 * breath, 0.07 * sin(t * TAU * 0.12), 0.0))
+		_put_pose_eul(e, "shoulder.L", Vector3(0.0, 0.0, -0.018 * breath))
+		_put_pose_eul(e, "shoulder.R", Vector3(0.0, 0.0, 0.018 * breath))
+		_put_pose_eul(e, "shin.L", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.14, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.14, 0.0, 0.0))
+		imp = Vector3(0.015 * shift, 0.025 * breath, -0.04)
 	else:
-		soft_zone_impulse = Vector3.ZERO
-		var breath: float = sin(t * TAU * 0.42)
-		_set_bone_euler("chest", Vector3(0.025 * breath, 0.0, 0.0))
-		_set_bone_euler("shin.L", Vector3(0.06, 0.0, 0.0))
-		_set_bone_euler("shin.R", Vector3(0.06, 0.0, 0.0))
-		_set_bone_euler("forearm.L", Vector3(-0.14, 0.0, 0.0))
-		_set_bone_euler("forearm.R", Vector3(-0.14, 0.0, 0.0))
-
-	_update_split_skirt_articulation(act, t)
+		# Unknown-action legacy fallback (keeps upperArm.R == Vector3.ZERO and soft_zone_214_connected == false)
+		imp = Vector3.ZERO
+		_put_pose_eul(e, "chest", Vector3(0.025 * breath, 0.0, 0.0))
+		_put_pose_eul(e, "shin.L", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "shin.R", Vector3(0.06, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.L", Vector3(-0.14, 0.0, 0.0))
+		_put_pose_eul(e, "forearm.R", Vector3(-0.14, 0.0, 0.0))
 
 	return {
-		"action": active_action,
-		"soft_zone_214_connected": SUPPORTED_ACTIONS.has(act) or EXTENDED_ACTIONS.has(act),
-		"soft_zone_impulse": soft_zone_impulse,
-		"pelvis_pose_offset": pelvis_pose_offset,
-		"pivots_intact": verify_pivots_intact(),
-		"motion_v2_active": false,
+		"eulers": e,
+		"pelvis_offset": pelv_off,
+		"impulse": imp,
+		"connected": connected,
 	}
 
 
@@ -773,24 +1842,37 @@ func _reset_pose_transforms() -> void:
 		skeleton.set_bone_pose_rotation(i, rest.basis.get_rotation_quaternion())
 
 
+func _sanitize_vec3(v: Vector3) -> Vector3:
+	return Vector3(
+		v.x if is_finite(v.x) else 0.0,
+		v.y if is_finite(v.y) else 0.0,
+		v.z if is_finite(v.z) else 0.0
+	)
+
+
+func _sanitize_euler(bone_name: String, euler: Vector3) -> Vector3:
+	var safe_euler: Vector3 = _sanitize_vec3(euler)
+	# Hard anatomical guards: knees strictly >= 0.0 (forward bend), elbows strictly <= 0.0 (forward flex)
+	if bone_name == "shin.L" or bone_name == "shin.R":
+		safe_euler.x = clampf(safe_euler.x, 0.0, 2.30)
+	elif bone_name == "forearm.L" or bone_name == "forearm.R":
+		safe_euler.x = clampf(safe_euler.x, -2.35, 0.0)
+	return safe_euler
+
+
 func _set_bone_pose_offset(bone_name: String, delta: Vector3) -> void:
 	if skeleton == null:
 		return
 	var idx: int = skeleton.find_bone(bone_name)
 	if idx >= 0:
 		var rest_pos: Vector3 = skeleton.get_bone_rest(idx).origin
-		skeleton.set_bone_pose_position(idx, rest_pos + delta)
+		skeleton.set_bone_pose_position(idx, rest_pos + _sanitize_vec3(delta))
 
 
 func _set_bone_euler(bone_name: String, euler: Vector3) -> void:
 	if skeleton == null:
 		return
-	var safe_euler: Vector3 = euler
-	# Hard anatomical guards: knees strictly >= 0.0 (forward bend), elbows strictly <= 0.0 (forward flex)
-	if bone_name == "shin.L" or bone_name == "shin.R":
-		safe_euler.x = clampf(safe_euler.x, 0.0, 2.30)
-	elif bone_name == "forearm.L" or bone_name == "forearm.R":
-		safe_euler.x = clampf(safe_euler.x, -2.35, 0.0)
+	var safe_euler: Vector3 = _sanitize_euler(bone_name, euler)
 	var idx: int = skeleton.find_bone(bone_name)
 	if idx >= 0:
 		bone_pose_eulers[bone_name] = safe_euler
@@ -1441,7 +2523,7 @@ func _update_split_skirt_articulation(act: String, _t: float) -> void:
 	var th_r: Vector3 = get_bone_pose_euler("thigh.R")
 	var fwd_flex: float = minf(th_l.x, th_r.x)
 	var back_ext: float = maxf(th_l.x, th_r.x)
-	var crouch_flare: float = -0.18 if (act == "crouch" or act == "mount_ride") else -0.05
+	var crouch_flare: float = -0.18 if act in ["crouch", "crouch_walk", "mount_ride", "harvest_gather", "inspect_clue", "pick_lock", "open_chest"] else (-0.28 if act in ["sit_chair", "sit_ground", "eat_seated", "sleep_bed", "knockdown"] else -0.05)
 	var front_pitch: float = clampf(minf(0.0, fwd_flex) * 0.88 + crouch_flare, -1.25, -0.02)
 	var back_pitch: float = clampf(maxf(0.0, back_ext) * 0.82 + 0.06, 0.04, 1.05)
 	if sf_idx >= 0:

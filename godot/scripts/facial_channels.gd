@@ -58,6 +58,86 @@ const EXPRESSIONS_17: Array = [
 	"victory",
 ]
 
+const HUMANOID_ACTION_EXPRESSIONS: Dictionary = {
+	# Locomotion & Traversal
+	"idle": {"expression": "neutral", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "scan", "brow_pitch_rad": 0.0, "lid_bias": 0.0},
+	"walk": {"expression": "neutral", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": 0.0, "lid_bias": 0.0},
+	"jog": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.2, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": 0.08, "lid_bias": 0.0},
+	"run": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.4, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": 0.10, "lid_bias": 0.0},
+	"sprint": {"expression": "angry", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 5.0, "jaw_mode": "exert", "jaw_amp_rad": 0.12, "gaze_mode": "forward", "brow_pitch_rad": 0.18, "lid_bias": 0.0},
+	"backstep": {"expression": "alert", "mood_tag": "alert", "eye_state": "normal", "blink_cadence_s": 4.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "target_lock", "brow_pitch_rad": 0.12, "lid_bias": 0.0},
+	"crouch": {"expression": "alert", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 4.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "scan", "brow_pitch_rad": 0.10, "lid_bias": 0.08},
+	"crouch_walk": {"expression": "alert", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 4.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "scan", "brow_pitch_rad": 0.12, "lid_bias": 0.08},
+	"jump": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 5.2, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": -0.06, "lid_bias": 0.0},
+	"fall": {"expression": "fear", "mood_tag": "fear", "eye_state": "normal", "blink_cadence_s": 0.0, "jaw_mode": "gasp", "jaw_amp_rad": 0.22, "gaze_mode": "down_work", "brow_pitch_rad": -0.18, "lid_bias": 0.0},
+	"land": {"expression": "pain", "mood_tag": "exert", "eye_state": "normal", "blink_cadence_s": 2.4, "jaw_mode": "exert", "jaw_amp_rad": 0.10, "gaze_mode": "forward", "brow_pitch_rad": 0.16, "lid_bias": 0.20},
+	"climb": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.6, "jaw_mode": "exert", "jaw_amp_rad": 0.08, "gaze_mode": "up_sky", "brow_pitch_rad": 0.14, "lid_bias": 0.0},
+	"swim": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 3.4, "jaw_mode": "exert", "jaw_amp_rad": 0.10, "gaze_mode": "forward", "brow_pitch_rad": 0.10, "lid_bias": 0.08},
+	"raise_arms": {"expression": "victory", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 3.4, "jaw_mode": "laugh", "jaw_amp_rad": 0.14, "gaze_mode": "up_sky", "brow_pitch_rad": -0.16, "lid_bias": 0.10},
+	"mount_ride": {"expression": "alert", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 4.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": 0.06, "lid_bias": 0.0},
+	# Combat & Recovery
+	"dodge": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 5.0, "jaw_mode": "exert", "jaw_amp_rad": 0.08, "gaze_mode": "target_lock", "brow_pitch_rad": 0.16, "lid_bias": 0.08},
+	"sword_swing": {"expression": "angry", "mood_tag": "determined", "eye_state": "hostile", "blink_cadence_s": 5.5, "jaw_mode": "exert", "jaw_amp_rad": 0.16, "gaze_mode": "target_lock", "brow_pitch_rad": 0.24, "lid_bias": 0.0},
+	"weapon_draw": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "target_lock", "brow_pitch_rad": 0.14, "lid_bias": 0.0},
+	"weapon_sheathe": {"expression": "neutral", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": 0.0, "lid_bias": 0.0},
+	"combo_slash_1": {"expression": "alert", "mood_tag": "determined", "eye_state": "hostile", "blink_cadence_s": 5.5, "jaw_mode": "exert", "jaw_amp_rad": 0.12, "gaze_mode": "target_lock", "brow_pitch_rad": 0.20, "lid_bias": 0.0},
+	"combo_slash_2": {"expression": "angry", "mood_tag": "determined", "eye_state": "hostile", "blink_cadence_s": 5.5, "jaw_mode": "exert", "jaw_amp_rad": 0.16, "gaze_mode": "target_lock", "brow_pitch_rad": 0.24, "lid_bias": 0.0},
+	"combo_slash_3": {"expression": "roar", "mood_tag": "angry", "eye_state": "hostile", "blink_cadence_s": 6.0, "jaw_mode": "exert", "jaw_amp_rad": 0.26, "gaze_mode": "target_lock", "brow_pitch_rad": 0.28, "lid_bias": 0.0},
+	"heavy_cleave": {"expression": "roar", "mood_tag": "angry", "eye_state": "hostile", "blink_cadence_s": 6.0, "jaw_mode": "exert", "jaw_amp_rad": 0.28, "gaze_mode": "target_lock", "brow_pitch_rad": 0.30, "lid_bias": 0.0},
+	"shield_block": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 5.2, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "target_lock", "brow_pitch_rad": 0.18, "lid_bias": 0.05},
+	"guard": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 5.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "target_lock", "brow_pitch_rad": 0.16, "lid_bias": 0.05},
+	"parry": {"expression": "victory", "mood_tag": "determined", "eye_state": "hostile", "blink_cadence_s": 5.5, "jaw_mode": "exert", "jaw_amp_rad": 0.10, "gaze_mode": "target_lock", "brow_pitch_rad": 0.20, "lid_bias": 0.0},
+	"bow_draw": {"expression": "alert", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 6.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "target_lock", "brow_pitch_rad": 0.14, "lid_bias": 0.12},
+	"bow_release": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.4, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "target_lock", "brow_pitch_rad": 0.12, "lid_bias": 0.0},
+	"cast": {"expression": "curious", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 5.2, "jaw_mode": "speak", "jaw_amp_rad": 0.14, "gaze_mode": "target_lock", "brow_pitch_rad": -0.08, "lid_bias": 0.0},
+	"cast_channel": {"expression": "alert", "mood_tag": "focused", "eye_state": "nocturnal", "blink_cadence_s": 5.8, "jaw_mode": "speak", "jaw_amp_rad": 0.16, "gaze_mode": "target_lock", "brow_pitch_rad": 0.10, "lid_bias": 0.0},
+	"dual_flurry": {"expression": "hostile", "mood_tag": "angry", "eye_state": "hostile", "blink_cadence_s": 6.0, "jaw_mode": "exert", "jaw_amp_rad": 0.18, "gaze_mode": "target_lock", "brow_pitch_rad": 0.26, "lid_bias": 0.0},
+	"potion_drink": {"expression": "eat", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.0, "jaw_mode": "chew", "jaw_amp_rad": 0.14, "gaze_mode": "up_sky", "brow_pitch_rad": -0.06, "lid_bias": 0.15},
+	"hit_react": {"expression": "pain", "mood_tag": "hurt", "eye_state": "normal", "blink_cadence_s": 1.8, "jaw_mode": "gasp", "jaw_amp_rad": 0.24, "gaze_mode": "averted", "brow_pitch_rad": -0.14, "lid_bias": 0.35},
+	"hit_flinch": {"expression": "pain", "mood_tag": "hurt", "eye_state": "normal", "blink_cadence_s": 1.8, "jaw_mode": "gasp", "jaw_amp_rad": 0.20, "gaze_mode": "averted", "brow_pitch_rad": -0.14, "lid_bias": 0.35},
+	"stagger": {"expression": "pain", "mood_tag": "hurt", "eye_state": "normal", "blink_cadence_s": 2.0, "jaw_mode": "gasp", "jaw_amp_rad": 0.18, "gaze_mode": "down_work", "brow_pitch_rad": -0.12, "lid_bias": 0.30},
+	"knockdown": {"expression": "pain", "mood_tag": "hurt", "eye_state": "normal", "blink_cadence_s": 1.6, "jaw_mode": "gasp", "jaw_amp_rad": 0.22, "gaze_mode": "averted", "brow_pitch_rad": -0.18, "lid_bias": 0.45},
+	"get_up": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 3.6, "jaw_mode": "exert", "jaw_amp_rad": 0.10, "gaze_mode": "forward", "brow_pitch_rad": 0.16, "lid_bias": 0.10},
+	"death": {"expression": "sleeping", "mood_tag": "hurt", "eye_state": "normal", "blink_cadence_s": 0.0, "jaw_mode": "relaxed", "jaw_amp_rad": 0.0, "gaze_mode": "closed", "brow_pitch_rad": -0.08, "lid_bias": 1.0},
+	# Everyday Life, Craft & World Interaction
+	"sit_chair": {"expression": "neutral", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "scan", "brow_pitch_rad": 0.0, "lid_bias": 0.0},
+	"sit_ground": {"expression": "sleepy", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.2, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": -0.04, "lid_bias": 0.20},
+	"eat_seated": {"expression": "eat", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 3.2, "jaw_mode": "chew", "jaw_amp_rad": 0.18, "gaze_mode": "down_work", "brow_pitch_rad": -0.10, "lid_bias": 0.08},
+	"drink_mug": {"expression": "eat", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 3.0, "jaw_mode": "chew", "jaw_amp_rad": 0.14, "gaze_mode": "up_sky", "brow_pitch_rad": -0.08, "lid_bias": 0.12},
+	"read_book": {"expression": "curious", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 4.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.06, "lid_bias": 0.08},
+	"sleep_bed": {"expression": "sleeping", "mood_tag": "sleepy", "eye_state": "normal", "blink_cadence_s": 0.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "closed", "brow_pitch_rad": -0.04, "lid_bias": 1.0},
+	"lean_wall": {"expression": "sleepy", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.4, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "scan", "brow_pitch_rad": -0.02, "lid_bias": 0.18},
+	"smith_hammer": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.8, "jaw_mode": "exert", "jaw_amp_rad": 0.10, "gaze_mode": "down_work", "brow_pitch_rad": 0.18, "lid_bias": 0.0},
+	"cook_stir": {"expression": "happy", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 3.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.08, "lid_bias": 0.0},
+	"chop_wood": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.8, "jaw_mode": "exert", "jaw_amp_rad": 0.12, "gaze_mode": "down_work", "brow_pitch_rad": 0.18, "lid_bias": 0.0},
+	"mine_pickaxe": {"expression": "angry", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 5.0, "jaw_mode": "exert", "jaw_amp_rad": 0.14, "gaze_mode": "down_work", "brow_pitch_rad": 0.22, "lid_bias": 0.0},
+	"fish_cast": {"expression": "curious", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 4.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": -0.06, "lid_bias": 0.0},
+	"harvest_gather": {"expression": "curious", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 4.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.06, "lid_bias": 0.0},
+	"sweep_broom": {"expression": "neutral", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": 0.0, "lid_bias": 0.0},
+	"carry_crate": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.6, "jaw_mode": "exert", "jaw_amp_rad": 0.08, "gaze_mode": "forward", "brow_pitch_rad": 0.14, "lid_bias": 0.0},
+	"inspect_clue": {"expression": "curious", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 5.4, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": 0.12, "lid_bias": 0.08},
+	"pick_lock": {"expression": "curious", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 5.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": 0.10, "lid_bias": 0.10},
+	"play_lute": {"expression": "happy", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 3.4, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.14, "lid_bias": 0.10},
+	"open_chest": {"expression": "curious", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 3.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.14, "lid_bias": 0.0},
+	"pour_bucket": {"expression": "alert", "mood_tag": "focused", "eye_state": "normal", "blink_cadence_s": 4.2, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": 0.08, "lid_bias": 0.0},
+	"pull_lever": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.4, "jaw_mode": "exert", "jaw_amp_rad": 0.10, "gaze_mode": "down_work", "brow_pitch_rad": 0.16, "lid_bias": 0.0},
+	# Social & Expressive Emotes
+	"wave_greet": {"expression": "happy", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 2.8, "jaw_mode": "speak", "jaw_amp_rad": 0.12, "gaze_mode": "forward", "brow_pitch_rad": -0.16, "lid_bias": 0.08},
+	"bow_courtesy": {"expression": "parley", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.4, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.06, "lid_bias": 0.15},
+	"salute_guard": {"expression": "alert", "mood_tag": "determined", "eye_state": "normal", "blink_cadence_s": 4.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": 0.10, "lid_bias": 0.0},
+	"talk_gesture": {"expression": "speak", "mood_tag": "talking", "eye_state": "normal", "blink_cadence_s": 2.4, "jaw_mode": "speak", "jaw_amp_rad": 0.18, "gaze_mode": "forward", "brow_pitch_rad": -0.04, "lid_bias": 0.0},
+	"talk_emphatic": {"expression": "speak", "mood_tag": "talking", "eye_state": "normal", "blink_cadence_s": 2.2, "jaw_mode": "speak", "jaw_amp_rad": 0.24, "gaze_mode": "forward", "brow_pitch_rad": 0.10, "lid_bias": 0.0},
+	"laugh_hearty": {"expression": "happy", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 2.2, "jaw_mode": "laugh", "jaw_amp_rad": 0.28, "gaze_mode": "up_sky", "brow_pitch_rad": -0.18, "lid_bias": 0.22},
+	"nod_agree": {"expression": "happy", "mood_tag": "talking", "eye_state": "normal", "blink_cadence_s": 3.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": -0.10, "lid_bias": 0.05},
+	"shake_head": {"expression": "sad", "mood_tag": "talking", "eye_state": "normal", "blink_cadence_s": 3.2, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "averted", "brow_pitch_rad": -0.10, "lid_bias": 0.10},
+	"point_direction": {"expression": "alert", "mood_tag": "talking", "eye_state": "normal", "blink_cadence_s": 3.0, "jaw_mode": "speak", "jaw_amp_rad": 0.14, "gaze_mode": "target_lock", "brow_pitch_rad": 0.06, "lid_bias": 0.0},
+	"beckon_follow": {"expression": "parley", "mood_tag": "talking", "eye_state": "normal", "blink_cadence_s": 2.8, "jaw_mode": "speak", "jaw_amp_rad": 0.14, "gaze_mode": "forward", "brow_pitch_rad": -0.08, "lid_bias": 0.0},
+	"cheer_celebrate": {"expression": "victory", "mood_tag": "happy", "eye_state": "normal", "blink_cadence_s": 2.6, "jaw_mode": "laugh", "jaw_amp_rad": 0.26, "gaze_mode": "up_sky", "brow_pitch_rad": -0.20, "lid_bias": 0.16},
+	"shrug": {"expression": "curious", "mood_tag": "talking", "eye_state": "normal", "blink_cadence_s": 2.8, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "forward", "brow_pitch_rad": -0.14, "lid_bias": 0.0},
+	"cower_rain": {"expression": "sad", "mood_tag": "sad", "eye_state": "normal", "blink_cadence_s": 2.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.16, "lid_bias": 0.26},
+	"warm_hands_fire": {"expression": "happy", "mood_tag": "calm", "eye_state": "normal", "blink_cadence_s": 3.6, "jaw_mode": "closed", "jaw_amp_rad": 0.0, "gaze_mode": "down_work", "brow_pitch_rad": -0.10, "lid_bias": 0.12},
+}
+
 var eye_pipeline_mode: String = OPTION_B_MODE
 var uses_sphere_mesh: bool = false
 var orbital_socket_depth_vox: int = 1
@@ -271,3 +351,61 @@ func apply_to_shader_material(mat: ShaderMaterial) -> bool:
 	mat.set_shader_parameter("eye_nocturnal_rim_gain", nocturnal_rim_gain)
 	mat.set_shader_parameter("eye_catchlight_gain", catchlight_gain)
 	return true
+
+
+## Maps every humanoid locomotion, combat, life, craft, and social action onto a canonical
+## EXPRESSIONS_17 preset paired with blink cadence, jaw animation mode, gaze target, and brow bias.
+static func resolve_expression_for_humanoid_action(action_name: String) -> Dictionary:
+	var key: String = action_name.strip_edges().to_lower()
+	if HUMANOID_ACTION_EXPRESSIONS.has(key):
+		var out: Dictionary = (HUMANOID_ACTION_EXPRESSIONS[key] as Dictionary).duplicate(true)
+		out["action"] = key
+		return out
+	var fallback: Dictionary = (HUMANOID_ACTION_EXPRESSIONS["idle"] as Dictionary).duplicate(true)
+	fallback["action"] = key
+	return fallback
+
+
+## Converts a sampled FacialChannels frame + optional action expression metadata into
+## safe Euler rotations for the 5 canonical humanoid facial bones (`jaw`, `eyelid.L/R`, `brow.L/R`).
+static func compute_facial_bone_rotations(
+	sampled: Dictionary,
+	expr_meta: Dictionary = {},
+	t: float = 0.0
+) -> Dictionary:
+	var expr: String = str(sampled.get("expression", expr_meta.get("expression", "neutral"))).strip_edges().to_lower()
+	var jaw_rad: float = float(sampled.get("jaw_open_rad", 0.0))
+	var jaw_mode: String = str(expr_meta.get("jaw_mode", ""))
+	var jaw_amp: float = float(expr_meta.get("jaw_amp_rad", 0.0))
+	if jaw_amp > 0.0:
+		match jaw_mode:
+			"laugh":
+				jaw_rad = maxf(jaw_rad, jaw_amp * (0.45 + 0.55 * absf(sin(t * TAU * 3.1))))
+			"chew":
+				jaw_rad = maxf(jaw_rad, jaw_amp * (0.25 + 0.75 * absf(sin(t * TAU * 1.4))))
+			"speak":
+				jaw_rad = maxf(jaw_rad, jaw_amp * (0.20 + 0.80 * absf(sin(t * TAU * 2.6))))
+			"exert", "gasp":
+				jaw_rad = maxf(jaw_rad, jaw_amp)
+	var lid_bias: float = clampf(float(expr_meta.get("lid_bias", 0.0)), 0.0, 1.0)
+	var blink_val: float = maxf(clampf(float(sampled.get("blink_closed", 0.0)), 0.0, 1.0), lid_bias)
+	var lid_pitch: float = clampf(blink_val * 0.42, 0.0, 0.42)
+	var brow_pitch: float = 0.0
+	if expr_meta.has("brow_pitch_rad"):
+		brow_pitch = float(expr_meta["brow_pitch_rad"])
+	elif expr in ["angry", "hostile", "snarl", "roar"]:
+		brow_pitch = 0.24
+	elif expr in ["happy", "victory", "curious", "alert"]:
+		brow_pitch = -0.16
+	elif expr in ["sad", "fear"]:
+		brow_pitch = -0.10
+	brow_pitch = clampf(brow_pitch, -0.35, 0.35)
+	jaw_rad = clampf(jaw_rad, 0.0, 0.55)
+	return {
+		"jaw": Vector3(jaw_rad, 0.0, 0.0),
+		"eyelid.L": Vector3(lid_pitch, 0.0, 0.0),
+		"eyelid.R": Vector3(lid_pitch, 0.0, 0.0),
+		"brow.L": Vector3(brow_pitch, 0.0, 0.0),
+		"brow.R": Vector3(brow_pitch, 0.0, 0.0),
+	}
+

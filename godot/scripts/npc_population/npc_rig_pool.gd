@@ -6,6 +6,7 @@ extends Node3D
 ## undressed and parked (detached, zero render instances) for reuse; anything
 ## beyond the spare budget is freed. Every node is owned by this pool.
 const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
+const Facial = preload("res://scripts/facial_channels.gd")
 const RIG_PROFILE := "standard"
 const DEFAULT_SPARE := 6
 
@@ -123,6 +124,13 @@ func release(npc_id: String) -> void:
 	handle.resident = {}
 	handle.anim_t = 0.0
 	handle.anim_accum = 0.0
+	handle.expr_clock = 0.0
+	handle.active_action = "idle"
+	handle.active_upper_action = ""
+	handle.active_expression = "neutral"
+	var rig: AvatarRig = handle.rig
+	if is_instance_valid(rig) and rig.has_method("reset_blend_state"):
+		rig.reset_blend_state()
 	if _spare.size() < spare_budget:
 		# Parked rigs leave the tree: no render instances, no processing.
 		remove_child(handle.root)
@@ -131,15 +139,60 @@ func release(npc_id: String) -> void:
 		_free_handle(handle)
 
 
-func step(npc_id: String, dt: float, action: String, wind: Vector3) -> void:
+func step(
+	npc_id: String,
+	dt: float,
+	action: String,
+	wind: Vector3,
+	upper_action: String = "",
+	upper_weight: float = 0.0,
+	expression: String = "",
+	blend_s: float = -1.0
+) -> void:
 	var handle: Dictionary = _live.get(npc_id, {})
 	if handle.is_empty():
 		return
-	handle.anim_t += dt
+	var safe_dt: float = maxf(0.0, dt)
+	handle.anim_t += safe_dt
+	handle.expr_clock += safe_dt
 	var rig: AvatarRig = handle.rig
-	rig.apply_action_pose(action, handle.anim_t)
+	var pose_ctx: Dictionary = {}
+	if not upper_action.is_empty() and upper_weight > 0.001:
+		pose_ctx["upper_action"] = upper_action
+		pose_ctx["upper_weight"] = clampf(upper_weight, 0.0, 1.0)
+	if blend_s >= 0.0:
+		pose_ctx["blend_s"] = blend_s
+	rig.blend_action_pose(action, handle.anim_t, safe_dt, pose_ctx)
+
+	var expr_source: String = upper_action if (not upper_action.is_empty() and upper_weight >= 0.45) else action
+	var expr_meta: Dictionary = Facial.resolve_expression_for_humanoid_action(expr_source)
+	var expr_name: String = expression.strip_edges().to_lower()
+	if expr_name.is_empty() or not Facial.EXPRESSIONS_17.has(expr_name):
+		expr_name = str(expr_meta.get("expression", "neutral"))
+	var facial_obj: Facial = handle.get("facial", null) as Facial
+	if facial_obj == null:
+		facial_obj = Facial.new()
+		handle.facial = facial_obj
+	var sampled: Dictionary = facial_obj.sample(
+		expr_name,
+		float(handle.expr_clock),
+		str(expr_meta.get("eye_state", "normal")),
+		expr_source,
+		3.0
+	)
+	if rig.skeleton != null:
+		var f_rots: Dictionary = Facial.compute_facial_bone_rotations(sampled, expr_meta, float(handle.expr_clock))
+		for bn_v: Variant in f_rots.keys():
+			var bn: String = str(bn_v)
+			var bidx: int = rig.skeleton.find_bone(bn)
+			if bidx >= 0:
+				rig.skeleton.set_bone_pose_rotation(bidx, Quaternion.from_euler(f_rots[bn] as Vector3))
+	handle.active_action = action
+	handle.active_upper_action = upper_action
+	handle.active_expression = expr_name
+
 	var assembler: CharacterAssembler = handle.assembler
-	assembler.step(dt, Vector3.ZERO, wind)
+	assembler.step(safe_dt, Vector3.ZERO, wind)
 
 
 func clear() -> void:
@@ -175,6 +228,7 @@ func _create() -> Dictionary:
 	return {
 		"root": root, "rig": rig, "assembler": assembler, "body": null, "body_race": "",
 		"mounted": {}, "slots": [], "npc_id": "", "resident": {}, "anim_t": 0.0, "anim_accum": 0.0,
+		"facial": Facial.new(), "expr_clock": 0.0, "active_action": "idle", "active_upper_action": "", "active_expression": "neutral",
 	}
 
 

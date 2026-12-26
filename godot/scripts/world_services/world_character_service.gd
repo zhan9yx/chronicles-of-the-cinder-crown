@@ -482,6 +482,10 @@ var _hero_wearable_count: int = 0
 var _hero_garment_ids: Array[String] = []
 var _hero_hydrated_from: String = "fallback"
 var _hero_anim_primitive: String = "idle"
+var _hero_action_time_sec: float = 0.0
+var _hero_active_action: String = "idle"
+var _hero_upper_action: String = ""
+var _hero_upper_weight: float = 0.0
 var _hero_xpbd_collider_script: Script = null
 var _hero_cape_sheet: Dictionary = {}
 var _hero_xpbd_last_audit: Dictionary = {}
@@ -871,32 +875,158 @@ func init_hero_xpbd_cloth() -> void:
 		_using_v02_xpbd_cloth = true
 
 
+func trigger_player_action(action_name: String, context: Dictionary = {}) -> Dictionary:
+	var clean_act: String = action_name.strip_edges().to_lower()
+	if clean_act.is_empty():
+		return {"ok": false, "reason": "empty_action"}
+	var w: Variant = _world()
+	var dur: float = float(context.get("duration_s", -1.0))
+	var upper_only: bool = bool(context.get("upper_overlay", false))
+	var res: Dictionary = {"ok": true, "action": clean_act, "upper_overlay": upper_only}
+	if w != null and w.player != null and w.player.has_method("trigger_player_action"):
+		res = w.player.call("trigger_player_action", clean_act, dur, upper_only) as Dictionary
+		if not bool(res.get("ok", false)):
+			return res
+	if upper_only:
+		_hero_upper_action = clean_act
+		_hero_upper_weight = clampf(float(context.get("upper_weight", 0.92)), 0.0, 1.0)
+	else:
+		_hero_active_action = clean_act
+	var expr_meta: Dictionary = _apply_hero_action_facial_sync(clean_act, _hero_action_time_sec)
+	if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2):
+		var pose_ctx: Dictionary = context.duplicate(true)
+		if upper_only:
+			pose_ctx["upper_action"] = clean_act
+			pose_ctx["upper_weight"] = _hero_upper_weight
+		_hero_avatar_rig_v2.blend_action_pose(_hero_active_action, _hero_action_time_sec, 0.016, pose_ctx)
+	res["expression"] = str(expr_meta.get("expression", "neutral"))
+	res["upper_action"] = _hero_upper_action
+	res["upper_weight"] = _hero_upper_weight
+	return res
+
+
+func trigger_player_emote(emote_name: String, context: Dictionary = {}) -> Dictionary:
+	var clean_em: String = emote_name.strip_edges().to_lower()
+	var w: Variant = _world()
+	if w != null and w.player != null and w.player.has_method("trigger_player_emote"):
+		var dur: float = float(context.get("duration_s", -1.0))
+		var p_res: Dictionary = w.player.call("trigger_player_emote", clean_em, dur) as Dictionary
+		if not bool(p_res.get("ok", false)):
+			return p_res
+		var is_overlay: bool = bool(p_res.get("upper_overlay", false))
+		if is_overlay:
+			_hero_upper_action = clean_em
+			_hero_upper_weight = clampf(float(context.get("upper_weight", 0.92)), 0.0, 1.0)
+		else:
+			_hero_active_action = clean_em
+		var expr_meta: Dictionary = _apply_hero_action_facial_sync(clean_em, _hero_action_time_sec)
+		if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2):
+			var pose_ctx: Dictionary = context.duplicate(true)
+			if is_overlay:
+				pose_ctx["upper_action"] = clean_em
+				pose_ctx["upper_weight"] = _hero_upper_weight
+			_hero_avatar_rig_v2.blend_action_pose(_hero_active_action, _hero_action_time_sec, 0.016, pose_ctx)
+		p_res["expression"] = str(expr_meta.get("expression", "neutral"))
+		p_res["upper_action"] = _hero_upper_action
+		p_res["upper_weight"] = _hero_upper_weight
+		return p_res
+	return trigger_player_action(clean_em, context)
+
+
+func get_hero_action_state() -> Dictionary:
+	return {
+		"action": _hero_active_action,
+		"upper_action": _hero_upper_action,
+		"upper_weight": _hero_upper_weight,
+		"anim_time_s": _hero_action_time_sec,
+		"expression": str(_hero_expression_state.get("expression", "neutral")),
+	}
+
+
+func _apply_hero_action_facial_sync(action_name: String, t_val: float) -> Dictionary:
+	var expr_meta: Dictionary = FacialChannels.resolve_expression_for_humanoid_action(action_name)
+	var expr: String = str(expr_meta.get("expression", "neutral"))
+	var estate: String = str(expr_meta.get("eye_state", "normal"))
+	if _hero_facial_channels == null:
+		_hero_facial_channels = FacialChannels.new()
+	var sampled: Dictionary = _hero_facial_channels.sample(expr, t_val, estate, action_name, 1.8)
+	if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2) and _hero_avatar_rig_v2.skeleton != null:
+		var f_rots: Dictionary = FacialChannels.compute_facial_bone_rotations(sampled, expr_meta, t_val)
+		for bn_v: Variant in f_rots.keys():
+			var bn: String = str(bn_v)
+			var bidx: int = _hero_avatar_rig_v2.skeleton.find_bone(bn)
+			if bidx >= 0:
+				_hero_avatar_rig_v2.skeleton.set_bone_pose_rotation(bidx, Quaternion.from_euler(f_rots[bn] as Vector3))
+	for sm: ShaderMaterial in _hero_eye_materials_v2:
+		if sm != null and is_instance_valid(sm):
+			_hero_facial_channels.apply_to_shader_material(sm)
+	_hero_expression_state["expression"] = str(sampled.get("expression", expr))
+	_hero_expression_state["eye_state"] = estate
+	_hero_expression_state["jaw_open_rad"] = snappedf(float(sampled.get("jaw_open_rad", 0.0)), 0.001)
+	_hero_expression_state["shutter_step"] = int(sampled.get("shutter_step", 0))
+	_hero_expression_state["blink_closed"] = snappedf(float(sampled.get("blink_closed", 0.0)), 0.001)
+	_hero_expression_state["pupil_dilation"] = snappedf(float(sampled.get("pupil_dilation", 0.45)), 0.001)
+	return expr_meta
+
+
 func step_hero_animation_and_cloth(delta: float) -> void:
 	var w: Variant = _world()
 	if w == null or w.player == null:
 		return
+	var dt: float = maxf(0.0, delta)
+	_hero_action_time_sec += dt
 	var horiz_speed: float = Vector2(w.player.velocity.x, w.player.velocity.z).length()
 	var desired_prim: String = "idle"
-	if w.player.get_locomotion_state() == PlayerController.LocomotionState.ROLLING:
+	var upper_act: String = ""
+	var upper_w: float = 0.0
+	var blend_s: float = 0.18
+
+	if w.player.has_method("resolve_player_action_state"):
+		var astate: Dictionary = w.player.call("resolve_player_action_state") as Dictionary
+		desired_prim = str(astate.get("action", "idle"))
+		upper_act = str(astate.get("upper_action", ""))
+		upper_w = clampf(float(astate.get("upper_weight", 0.0)), 0.0, 1.0)
+		blend_s = float(astate.get("blend_s", 0.18))
+	elif w.player.get_locomotion_state() == PlayerController.LocomotionState.ROLLING:
+		desired_prim = "dodge"
+		blend_s = 0.08
+	elif horiz_speed > 7.2:
+		desired_prim = "sprint"
+	elif horiz_speed > 5.0:
 		desired_prim = "run"
-	elif horiz_speed > 6.5:
-		desired_prim = "run"
+	elif horiz_speed > 3.2:
+		desired_prim = "jog"
 	elif horiz_speed > 0.45:
 		desired_prim = "walk"
 
+	_hero_active_action = desired_prim
+	_hero_upper_action = upper_act
+	_hero_upper_weight = upper_w
+
 	if _hero_animator != null and is_instance_valid(_hero_animator):
-		if desired_prim != _hero_anim_primitive:
-			_hero_anim_primitive = desired_prim
+		var anim_prim: String = upper_act if (not upper_act.is_empty() and upper_w >= 0.55 and desired_prim == "idle") else desired_prim
+		if anim_prim != _hero_anim_primitive:
+			_hero_anim_primitive = anim_prim
 			_hero_animator.transition_to_cue({
-				"primitive": desired_prim,
-				"channel": "locomotion" if desired_prim != "idle" else "posture",
-				"intensity": 0.85 if desired_prim == "run" else 0.55,
+				"primitive": anim_prim,
+				"channel": "locomotion" if anim_prim in ["walk", "jog", "run", "sprint", "crouch_walk", "swim", "climb"] else "posture",
+				"intensity": 0.85 if anim_prim in ["run", "sprint", "heavy_cleave", "combo_slash_3"] else 0.55,
 				"loop_mode": "loop",
 				"variant_seed": 1,
-			}, 0.14)
-		_hero_animator.step_animation(delta)
+			}, blend_s)
+		_hero_animator.step_animation(dt)
+
+	if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2):
+		var pose_ctx: Dictionary = {"blend_s": blend_s}
+		if not upper_act.is_empty() and upper_w > 0.001:
+			pose_ctx["upper_action"] = upper_act
+			pose_ctx["upper_weight"] = upper_w
+		_hero_avatar_rig_v2.blend_action_pose(desired_prim, _hero_action_time_sec, dt, pose_ctx)
+		var expr_src: String = upper_act if (not upper_act.is_empty() and upper_w >= 0.45) else desired_prim
+		_apply_hero_action_facial_sync(expr_src, _hero_action_time_sec)
+
 	if is_instance_valid(_wardrobe_1p_sync):
-		_wardrobe_1p_sync.call("step_catalog_action", delta)
+		_wardrobe_1p_sync.call("step_catalog_action", dt)
 
 	if _hero_wearable_fitter != null and is_instance_valid(_hero_wearable_fitter):
 		var weather_id: String = str(w.WEATHER_MODES[w._weather_index]["id"])
