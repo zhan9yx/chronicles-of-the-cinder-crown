@@ -67,7 +67,7 @@ export const atomicSpec = Object.freeze({
       socket: 'hide_under_cart_bed',
       at: Object.freeze([0, 0.56, 0.08]),
       clearanceM: Object.freeze([0.96, 0.68, 1.24]),
-      accepts: Object.freeze(['wool_bale', 'provision_sack', 'milk_churn', 'shepherd_pack']),
+      accepts: Object.freeze(['wool_bale', 'provision_sack', 'milk_churn', 'shepherd_pack', 'burlap_sack', 'grain_sack', 'sack', 'barrel', 'ale_cask', 'wooden_bucket', 'produce_basket']),
     }),
   ]),
 });

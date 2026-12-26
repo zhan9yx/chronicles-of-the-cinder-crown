@@ -33,7 +33,7 @@ export const ATOMIC_SPEC = Object.freeze({
       kind: 'display',
       socket: 'roost_display_socket',
       at: Object.freeze([0.32, 1.56, 0.06]),
-      accepts: Object.freeze(['feather', 'token', 'trinket']),
+      accepts: Object.freeze(['feather', 'token', 'trinket', 'jewelry', 'gold_ring', 'pendant', 'key', 'badge', 'emblem', 'pocket_watch', 'paiza', 'signet']),
       clearanceM: Object.freeze([0.35, 0.35, 0.35]),
     }),
   ]),

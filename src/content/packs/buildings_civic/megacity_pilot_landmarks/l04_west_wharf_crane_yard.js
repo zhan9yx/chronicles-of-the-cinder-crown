@@ -789,7 +789,7 @@ export const atomicSpec = Object.freeze({
     Object.freeze({ id: 'wharf_crane_control', kind: 'control', socket: 'sock_wharf_crane_control', node: 'kp_west_wharf_crane_jib', at: Object.freeze([8.0, 4.0, -8.0]) }),
     Object.freeze({ id: 'drydock_water_draw', kind: 'water', socket: 'sock_drydock_water_draw', at: Object.freeze([-8.0, 4.0, 12.0]) }),
     Object.freeze({ id: 'rigging_bench_station', kind: 'station', socket: 'sock_rigging_bench_station', at: Object.freeze([24.0, 4.0, 8.0]), domain: 'shipwright' }),
-    Object.freeze({ id: 'quay_cargo_pad', kind: 'cargo', socket: 'sock_quay_cargo_pad', at: Object.freeze([8.0, 4.0, 16.0]), accepts: Object.freeze(['cargo', 'supplies']), clearanceM: Object.freeze([2.0, 2.0, 2.0]) }),
+    Object.freeze({ id: 'quay_cargo_pad', kind: 'cargo', socket: 'sock_quay_cargo_pad', at: Object.freeze([8.0, 4.0, 16.0]), accepts: Object.freeze(['cargo', 'supplies', 'cargo_crate', 'crate', 'barrel', 'wine_barrel', 'ale_cask', 'grain_sack', 'burlap_sack', 'parcel', 'rope_coil']), clearanceM: Object.freeze([2.0, 2.0, 2.0]) }),
     Object.freeze({ id: 'pump_console_control', kind: 'control', socket: 'sock_pump_console_control', at: Object.freeze([-8.0, 4.0, 16.0]) }),
     Object.freeze({ id: 'rigging_shed_light', kind: 'light', socket: 'sock_rigging_shed_light', at: Object.freeze([20.0, 7.0, 0.0]) }),
   ]),

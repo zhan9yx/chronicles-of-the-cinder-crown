@@ -18,6 +18,8 @@ export const ATOMIC_SPEC = Object.freeze({
     tags: Object.freeze(['rope_coil']),
     mounts: Object.freeze([
       Object.freeze({ kind: 'surface', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.208, 0.08, 0.128]) }),
+      Object.freeze({ kind: 'cargo', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.208, 0.08, 0.128]) }),
+      Object.freeze({ kind: 'display', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.208, 0.08, 0.128]) }),
     ]),
   }),
 });

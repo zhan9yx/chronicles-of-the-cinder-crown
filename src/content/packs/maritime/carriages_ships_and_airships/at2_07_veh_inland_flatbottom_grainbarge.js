@@ -235,7 +235,7 @@ export const atomicSpec = Object.freeze({
     Object.freeze({ id: 'seat_helmsman_bench', kind: 'seat', socket: SOCK_SEAT, at: Object.freeze([0, SEAT_TOP_Y, -7.2]) }),
     Object.freeze({ id: 'control_rudder_tiller', kind: 'control', socket: SOCK_HELM, node: 'rudder_tiller_arm', at: Object.freeze([0, 1.9, -7.8]) }),
     Object.freeze({ id: 'surface_foredeck_workpad', kind: 'surface', socket: SOCK_CARGO_STBD, at: Object.freeze([0, DECK_M, 6.8]), accepts: Object.freeze(['lantern', 'rope_coil', 'bucket', 'crate', 'manifest', 'small_prop']), clearanceM: Object.freeze([2.0, 0.8, 1.2]) }),
-    Object.freeze({ id: 'surface_gunwale_oar_rack', kind: 'surface', socket: SOCK_CARGO_PORT, at: Object.freeze([-2.2, DECK_M + 0.3, 0.6]), accepts: Object.freeze(['oar', 'boat_hook', 'punting_pole', 'fishing_rod']), clearanceM: Object.freeze([0.4, 0.4, 3.6]) }),
+    Object.freeze({ id: 'surface_gunwale_oar_rack', kind: 'surface', socket: SOCK_CARGO_PORT, at: Object.freeze([-2.2, DECK_M + 0.3, 0.6]), accepts: Object.freeze(['oar', 'boat_hook', 'punting_pole', 'fishing_rod']), clearanceM: Object.freeze([0.4, 1.65, 3.6]) }),
   ]),
 });
 

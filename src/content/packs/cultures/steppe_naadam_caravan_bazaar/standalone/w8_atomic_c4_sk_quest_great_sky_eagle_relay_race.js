@@ -74,7 +74,7 @@ export const ATOMIC_SPEC = Object.freeze({
       id: 'eagle_perch_display',
       kind: 'display',
       socket: 'eagle_relay_perch_mount',
-      accepts: Object.freeze(['banner', 'feather', 'token']),
+      accepts: Object.freeze(['banner', 'feather', 'token', 'paiza', 'golden_tally', 'badge', 'emblem', 'iron_medal', 'tassel']),
       clearanceM: Object.freeze([0.4, 0.4, 0.4]),
       at: Object.freeze([0.78, 1.44, 0.08]),
     }),

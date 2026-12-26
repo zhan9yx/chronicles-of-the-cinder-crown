@@ -49,7 +49,7 @@ export const atomicSpec = hostSpec({
   socket: 'c8_war_defense_supply_wagon_socket_civilian_aid_interact',
   at: [0, 0.92, 0],
   clearanceM: [1.06, 0.88, 1.44],
-  accepts: ['ration_crate', 'arrow_bundle', 'medical_pack', 'water_cask'],
+  accepts: ['ration_crate', 'arrow_bundle', 'medical_pack', 'water_cask', 'cargo_crate', 'crate', 'water_container', 'barrel', 'ale_cask', 'grain_sack', 'burlap_sack', 'herb_bundle', 'potion_vial'],
 });
 
 export const interactionSockets = furnishingMeta.interactionSockets;

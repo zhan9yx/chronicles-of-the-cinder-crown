@@ -17,7 +17,7 @@ export const VOXEL_SIZE_M = 0.008;
 export const ATOMIC_SPEC = Object.freeze({
   version: 1,
   item: Object.freeze({
-    tags: Object.freeze(['cargo_crate', 'crate', 'supply_box']),
+    tags: Object.freeze(['cargo_crate', 'crate', 'supply_box', 'supply_crate', 'supplies', 'cargo']),
     mounts: Object.freeze([
       Object.freeze({ kind: 'cargo', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.336, 0.312, 0.36]) }),
       Object.freeze({ kind: 'surface', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.336, 0.312, 0.36]) }),

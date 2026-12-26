@@ -343,7 +343,7 @@ export const atomicSpec = Object.freeze({
     Object.freeze({ id: 'quarterdeck_captain_seat', kind: 'seat', socket: 'quarterdeck_bench', at: Object.freeze([1.5, 6.2, 10.8]) }),
     Object.freeze({ id: 'main_hold_storage', kind: 'storage', socket: 'main_cargo_hold', at: Object.freeze([0, 3.125, 0.4]), accepts: Object.freeze(['trade_crate', 'spice_barrel', 'silk_bale', 'supply_chest']), slots: 12 }),
     Object.freeze({ id: 'cabin_locker_storage', kind: 'storage', socket: 'sock_cabin_locker', at: Object.freeze([-1.6, 3.85, 8.2]), accepts: Object.freeze(['sea_chart', 'ship_logbook', 'gold_bullion_chest', 'brass_sextant']), slots: 4 }),
-    Object.freeze({ id: 'midship_cargo_bay', kind: 'cargo', socket: 'sock_midship_cargo', at: Object.freeze([0.5, 3.125, 0.4]), accepts: Object.freeze(['trade_crate', 'spice_barrel', 'silk_bale']), clearanceM: Object.freeze([1.6, 1.4, 1.8]) }),
+    Object.freeze({ id: 'midship_cargo_bay', kind: 'cargo', socket: 'sock_midship_cargo', at: Object.freeze([0.5, 3.125, 0.4]), accepts: Object.freeze(['trade_crate', 'spice_barrel', 'silk_bale', 'cargo_crate', 'crate', 'barrel', 'wine_barrel', 'ale_cask', 'parcel', 'burlap_sack']), clearanceM: Object.freeze([1.6, 1.4, 1.8]) }),
     Object.freeze({ id: 'chart_lectern_surface', kind: 'surface', socket: 'sock_brigantine_helm', at: Object.freeze([1.1, 6.75, 8.8]), accepts: Object.freeze(['sea_chart', 'brass_sextant', 'ship_logbook', 'deck_lantern']), clearanceM: Object.freeze([0.75, 0.55, 0.65]) }),
     Object.freeze({ id: 'bilge_water', kind: 'water', socket: 'sock_bilge_water', at: Object.freeze([0, 0.625, 0.8]) }),
   ]),

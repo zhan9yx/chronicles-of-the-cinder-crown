@@ -57,7 +57,7 @@ export const ATOMIC_SPEC = Object.freeze({
       kind: 'display',
       socket: 'sock_terrarium_display',
       at: Object.freeze([0.0, 0.56, 0.04]),
-      accepts: Object.freeze(['seedling', 'pot']),
+      accepts: Object.freeze(['seedling', 'pot', 'herb_bundle', 'herb', 'mandrake', 'apothecary_jar', 'produce_basket']),
       clearanceM: Object.freeze([0.35, 0.4, 0.35]),
     }),
     Object.freeze({

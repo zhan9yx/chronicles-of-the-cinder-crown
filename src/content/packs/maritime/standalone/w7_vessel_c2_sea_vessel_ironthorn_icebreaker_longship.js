@@ -146,7 +146,7 @@ export const atomicSpec = Object.freeze({
       socket: 'longship_cargo_hatch',
       node: 'kp_longship_hatch',
       at: Object.freeze([0, 0.75, 3.8]),
-      accepts: Object.freeze(['ore_crate', 'timber_bundle', 'supply_crate', 'coal_sack']),
+      accepts: Object.freeze(['ore_crate', 'timber_bundle', 'supply_crate', 'coal_sack', 'cargo_crate', 'crate', 'grain_sack', 'burlap_sack', 'barrel', 'ale_cask', 'rope_coil']),
       clearanceM: Object.freeze([3.0, 1.3, 4.2]),
     }),
     Object.freeze({

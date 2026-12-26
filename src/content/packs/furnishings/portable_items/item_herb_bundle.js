@@ -19,6 +19,7 @@ export const ATOMIC_SPEC = Object.freeze({
     mounts: Object.freeze([
       Object.freeze({ kind: 'display', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.192, 0.104, 0.112]) }),
       Object.freeze({ kind: 'surface', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.192, 0.104, 0.112]) }),
+      Object.freeze({ kind: 'cargo', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.192, 0.104, 0.112]) }),
     ]),
   }),
 });

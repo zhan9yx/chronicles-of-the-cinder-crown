@@ -54,8 +54,8 @@ export const atomicSpec = Object.freeze({
       kind: 'surface',
       socket: 'helga_tool_surface',
       at: Object.freeze([0.42, 0.56, 0.24]),
-      accepts: Object.freeze(['ingot', 'hammer']),
-      clearanceM: Object.freeze([0.3, 0.25, 0.3]),
+      accepts: Object.freeze(['ingot', 'hammer', 'smith_hammer', 'prospector_hammer', 'tongs', 'forging_material', 'forging_catalyst']),
+      clearanceM: Object.freeze([0.42, 0.45, 0.42]),
     }),
   ]),
 });

@@ -53,8 +53,8 @@ export const atomicSpec = Object.freeze({
       kind: 'surface',
       socket: 'urn_rim_surface',
       at: Object.freeze([0.02, 0.1, 0.2]),
-      accepts: Object.freeze(['candle', 'charm']),
-      clearanceM: Object.freeze([0.2, 0.2, 0.2]),
+      accepts: Object.freeze(['candle', 'charm', 'jade', 'pendant', 'ring_box', 'incense_burner', 'lantern_small']),
+      clearanceM: Object.freeze([0.26, 0.26, 0.26]),
     }),
   ]),
 });
