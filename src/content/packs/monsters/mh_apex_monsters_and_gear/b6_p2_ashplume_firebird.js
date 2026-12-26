@@ -902,7 +902,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw, default
       driver.update = function updateFirebird(t, clip = 'idle', params) {
         const res = baseUpdate(t, clip, params);
         if (res === false) return false;
-        applyFirebirdFlightLift(driver.handle?.joints ?? handle.joints, clip);
+        if (driver.handle?.joints) applyFirebirdFlightLift(driver.handle.joints, clip);
         return res;
       };
       return driver;

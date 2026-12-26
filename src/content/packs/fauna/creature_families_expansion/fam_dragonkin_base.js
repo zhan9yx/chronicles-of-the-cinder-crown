@@ -1047,7 +1047,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  jointLimits: JOINT_LIMITS,
+  limits: JOINT_LIMITS,
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
   intelligenceTier: 'High',

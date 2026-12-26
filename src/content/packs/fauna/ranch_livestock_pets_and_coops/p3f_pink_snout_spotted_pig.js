@@ -460,7 +460,7 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  jointLimits: JOINT_LIMITS,
+  limits: JOINT_LIMITS,
   buildVisual,
   build,
   createInstance,

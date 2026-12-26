@@ -6,7 +6,15 @@
  * proof-gated legacy wrapper aliases, with zero reverse driver imports.
  */
 
-import { actionAliases, actionNames } from './CreatureActions.js';
+import {
+  ARCHETYPE_ACTION_CATALOG,
+  SPECIES_AUTHENTIC_CLIPS,
+  actionAliases,
+  actionNames,
+  allActionNames,
+  getArchetypeActionCatalog,
+  isSpeciesAuthenticClip,
+} from './CreatureActions.js';
 import { variantNames } from './MotionVariants.js';
 import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
@@ -3239,6 +3247,12 @@ export const creatureVocabulary = freeze({
   v2MigratedActions: V2_MIGRATED_ACTIONS_TABLE,
   isV2MigratedAction,
   resolveMotionRoute,
+  speciesClips: SPECIES_AUTHENTIC_CLIPS,
+  archetypeCatalog: ARCHETYPE_ACTION_CATALOG,
+  allActionNames,
+  isSpeciesClip: isSpeciesAuthenticClip,
+  getSpeciesClip: (key) => (isSpeciesAuthenticClip(key) ? SPECIES_AUTHENTIC_CLIPS[key] : null),
+  getArchetypeCatalog: getArchetypeActionCatalog,
   resolve,
   resolveAppendages,
   get,
