@@ -109,8 +109,16 @@ const FOLDED_WING_REST = [0.06, 0.0, -0.22, 0.04];
 function resolveDims(b, dna, dims) {
   const h = dims?.heightM ?? dna?.heightM ??
     (b?.joint?.pivotLocal?.y > 0.02 ? Math.max(0.12, b.joint.pivotLocal.y * 1.9) : 1.0);
-  const l = dims?.lengthM ?? dna?.lengthM ?? h;
-  return { heightM: Math.max(0.05, h), lengthM: Math.max(0.05, l) };
+  const rawL = dims?.lengthM ?? dna?.lengthM;
+  const heightM = Math.max(0.05, h);
+  const lengthM = Math.max(0.05, rawL ?? heightM);
+  // Upright bipeds have narrow sagittal chest depth L relative to stature H;
+  // scale attack lunge reach against standing stride reference rather than raw chest thickness or full height.
+  const isUprightBiped = dna?.archetype === 'biped' && (heightM / lengthM > 1.8 || rawL == null);
+  const lungeRefM = isUprightBiped
+    ? Math.max(rawL != null ? lengthM : 0, 0.45 * heightM)
+    : lengthM;
+  return { heightM, lengthM, lungeRefM, isUprightBiped };
 }
 
 function canonicalLegBendSign(b, d, front) {
@@ -152,6 +160,7 @@ function applyAttackStyle(style, b, d, load, f, dims) {
   const share = b.share ?? 1;
   const H = dims.heightM;
   const L = dims.lengthM;
+  const lungeL = dims.lungeRefM ?? L;
   const kin = ATTACK_STYLES[style] ?? ATTACK_STYLES.nimble_stab;
 
   switch (style) {
@@ -259,7 +268,7 @@ function applyAttackStyle(style, b, d, load, f, dims) {
       break;
     case 'club_overhead':
       // Keep pelvis upright and grounded; route dramatic overhead heave/slam pitch onto torso, neck, arms & flexed knees!
-      if (body) { p.y += Math.min(0.045, 0.02 * H) * load - Math.min(0.09, 0.04 * H) * f; p.z += Math.min(0.28, kin.lungeFrac * L) * f - 0.05 * L * load; r.x += -0.14 * load + 0.18 * f; }
+      if (body) { p.y += Math.min(0.045, 0.02 * H) * load - Math.min(0.09, 0.04 * H) * f; p.z += Math.min(0.28, kin.lungeFrac * lungeL) * f - 0.05 * lungeL * load; r.x += -0.14 * load + 0.18 * f; }
       if (b.body && !body) { r.x += -0.36 * load + 0.48 * f; }
       if (neck) { r.x += (-0.28 * load + 0.36 * f) * share; }
       if (arm) {
@@ -270,7 +279,7 @@ function applyAttackStyle(style, b, d, load, f, dims) {
       break;
     case 'shield_bash':
       // Keep pelvis grounded with minimal roll so armed skeletons/wardens never tilt rigidly sideways on straight knees.
-      if (body) { p.y -= Math.min(0.08, kin.dropFrac * H) * load; p.z += Math.min(0.28, kin.lungeFrac * L) * f - 0.05 * L * load; r.y += -0.22 * load + 0.28 * f; r.z -= 0.06 * f; }
+      if (body) { p.y -= Math.min(0.08, kin.dropFrac * H) * load; p.z += Math.min(0.28, kin.lungeFrac * lungeL) * f - 0.05 * lungeL * load; r.y += -0.22 * load + 0.28 * f; r.z -= 0.06 * f; }
       if (b.body && !body) { r.y += -0.42 * load + 0.56 * f; r.z -= 0.16 * f; }
       if (neck) { r.x += (0.24 * load + 0.16 * f) * share; r.y += 0.25 * load - 0.30 * f; }
       if (arm) {
@@ -281,7 +290,7 @@ function applyAttackStyle(style, b, d, load, f, dims) {
       break;
     case 'nimble_stab':
     default:
-      if (body) { p.y -= Math.min(0.08, kin.dropFrac * H) * load; p.z += Math.min(0.28, kin.lungeFrac * L) * f - 0.06 * L * load; r.y += 0.24 * load - 0.32 * f; r.x += 0.12 * f; }
+      if (body) { p.y -= Math.min(0.08, kin.dropFrac * H) * load; p.z += Math.min(0.28, kin.lungeFrac * lungeL) * f - 0.06 * lungeL * load; r.y += 0.24 * load - 0.32 * f; r.x += 0.12 * f; }
       if (b.body && !body) { r.y += 0.46 * load - 0.62 * f; r.x += 0.12 * f; }
       if (neck) { r.y += (-0.25 * load + 0.30 * f) * share; }
       if (arm) {
@@ -324,6 +333,7 @@ export class ActionPose {
     const resolvedDims = resolveDims(b, d, dims ?? this.dims);
     const H = resolvedDims.heightM;
     const L = resolvedDims.lengthM;
+    const lungeL = resolvedDims.lungeRefM ?? L;
     const front = isFrontLimb(b, d);
 
     // S4 & S5: Do not overwrite preen wing articulation; honor wingBind folded/spread limits.
@@ -523,17 +533,17 @@ export class ActionPose {
         r.x += .12;
       }
     }
-    if(k==='backstep') p.z-=.09*L*(1-Math.cos(beat));
-    if(k==='attack_bite') p.z+=.24*L*f-.08*L*load;
-    if(k==='attack_charge') {p.z+=.42*L*f-.12*L*load;r.x+=.22*load+.14*f;}
-    if(k==='attack_pounce') {p.y+=.36*H*f-.10*H*load;p.z+=.32*L*f;}
+    if(k==='backstep') p.z-=.09*lungeL*(1-Math.cos(beat));
+    if(k==='attack_bite') p.z+=.24*lungeL*f-.08*lungeL*load;
+    if(k==='attack_charge') {p.z+=.42*lungeL*f-.12*lungeL*load;r.x+=.22*load+.14*f;}
+    if(k==='attack_pounce') {p.y+=.36*H*f-.10*H*load;p.z+=.32*lungeL*f;}
     if(k==='attack_breach_slam') {p.y+=.90*H*load+.42*H*f;r.x+=-.83*load+.7*f;}
     if(k==='attack_stomp') p.y+=.16*H*load-.04*H*f;
     if(k==='attack_tail_sweep') r.y+=.38*load-.65*f;
     if(k==='attack_claw_l'||k==='attack_claw_r') r.z+=(k==='attack_claw_l'?-1:1)*(.32*load-.42*f);
     if(k==='attack_wing_gust'||k==='attack_breath') r.x+=-.21*load+.16*f;
     if(k==='hit_flinch') r.x-=.38*sin(Math.min(1,t/.36)*PI);
-    if(k==='stagger') {r.z+=.36*sin(9*t)*Math.exp(-2*t);p.z-=.16*L*sin(Math.min(1,t)*PI);}
+    if(k==='stagger') {r.z+=.36*sin(9*t)*Math.exp(-2*t);p.z-=.16*lungeL*sin(Math.min(1,t)*PI);}
     if(k==='roar') r.x-=.14*sin(t*3)**2;
     if(k==='sleep') {
       const settle = smooth(Math.min(1, t / 0.85));
@@ -569,7 +579,7 @@ export class ActionPose {
         else if (r.z < -0.16) r.z = -0.16;
       }
       const dz = p.z - pivotZ;
-      if (Math.abs(dz) > 0.55 * L) p.z = pivotZ + Math.sign(dz) * 0.55 * L;
+      if (Math.abs(dz) > 0.55 * lungeL) p.z = pivotZ + Math.sign(dz) * 0.55 * lungeL;
     } else if (k === 'sleep' || k === 'death') {
       if (p.y - pivotY < -0.20 * H) p.y = pivotY - 0.20 * H;
     }
@@ -599,7 +609,10 @@ export function applyCladeAttackDifferentiation(bones, clade, dna, elapsed, dims
   if (load <= 1e-6 && f <= 1e-6) return;
 
   const H = Math.max(0.05, dims?.heightM ?? dna.heightM ?? 1.0);
-  const L = Math.max(0.05, dims?.lengthM ?? dna.lengthM ?? H);
+  const rawL = dims?.lengthM ?? dna.lengthM;
+  const L = Math.max(0.05, rawL ?? H);
+  const isUprightBiped = dna?.archetype === 'biped' && (H / L > 1.8 || rawL == null);
+  const lungeL = isUprightBiped ? Math.max(rawL != null ? L : 0, 0.45 * H) : L;
   // Route upper-body lunge/slam pitch onto torso/chest/spine whenever a non-main upper torso exists,
   // so pelvis carrying the legs never collapses horizontally or lifts off y=0!
   const hasUpperTorso = bones.some(
@@ -711,7 +724,7 @@ export function applyCladeAttackDifferentiation(bones, clade, dna, elapsed, dims
           if (p.y - pivotY > maxLift) p.y = pivotY + maxLift;
         }
         const dz = p.z - pivotZ;
-        if (Math.abs(dz) > 0.50 * L) p.z = pivotZ + Math.sign(dz) * 0.50 * L;
+        if (Math.abs(dz) > 0.50 * lungeL) p.z = pivotZ + Math.sign(dz) * 0.50 * lungeL;
       }
       if (commitFn) commitFn(joint);
     }

@@ -153,10 +153,22 @@ export function createPlayableAvatar({
     const bone = bones[id];
     bindPose[id] = {position:bone.position.clone(),quaternion:bone.quaternion.clone()};
   }
+  const thighLength = Math.abs(bindPose['shin.L'].position.y);
+  const shinLength = Math.abs(bindPose['foot.L'].position.y);
+  const rigMetrics = Object.freeze({
+    thighLength,
+    shinLength,
+    fullLegLength: thighLength + shinLength,
+    footSoleOffset: Math.max(0.01, bp.legLength - thighLength - shinLength),
+    armUpperLength: Math.abs(bindPose['forearm.L'].position.y),
+    armForearmLength: Math.abs(bindPose['hand.L'].position.y),
+    shoulderHalfSpan: Math.abs(bindPose['upperArm.R'].position.x),
+    hipHalfSpan: Math.abs(bindPose['thigh.R'].position.x),
+  });
   root.updateMatrixWorld(true);
   let disposed = false;
   return {
-    actorId,root,bones,sockets,bodyProfile:bp,bindPose,frames,eye,channels:table,
+    actorId,root,bones,sockets,bodyProfile:bp,bindPose,frames,eye,channels:table,rigMetrics,
     dispose() {
       if (disposed) return;
       disposed = true;
