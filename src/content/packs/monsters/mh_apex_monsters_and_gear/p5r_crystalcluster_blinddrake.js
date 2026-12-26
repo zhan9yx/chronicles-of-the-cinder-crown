@@ -85,7 +85,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const SILVER_MID = paint('metal', 0x8694a3)(0, 0, 0);
   const SILVER_DARK = paint('metal', 0x525d69)(0, 0, 0);
 
-  const MAT_STONE = 'matte_voxel';
+  const MAT_STONE = 'basalt_stone';
   const MAT_SILVER = 'metallic_forged';
   const MAT_RUNE = 'emissive_rune';
 

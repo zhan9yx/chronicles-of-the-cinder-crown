@@ -983,7 +983,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 152,
     maxPrimitives: 216,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'jade_chitin', 'mist_wing', 'scythe_blade']),
+    sharedMaterialKeys: Object.freeze(['scale_chitin', 'jade_chitin', 'mist_wing', 'scythe_blade']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

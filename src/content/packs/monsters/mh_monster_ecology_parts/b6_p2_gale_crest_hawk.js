@@ -1020,7 +1020,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 148,
     maxPrimitives: 210,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'azure_plumage', 'gale_crest', 'raptor_gold']),
+    sharedMaterialKeys: Object.freeze(['bone_horn', 'azure_plumage', 'gale_crest', 'raptor_gold']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

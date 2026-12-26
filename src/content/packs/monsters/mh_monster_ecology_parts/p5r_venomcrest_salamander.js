@@ -487,7 +487,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -606,7 +606,7 @@ function __w25bWrapHandle(buildFn, rules) {
     if (res && res.object3D && lastGrid) {
       const mKeys = lastGrid.materialKeys;
       res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
+        if (node && node.userData && (!node.userData.materialKey || /^matte(?:_|$)/.test(node.userData.materialKey))) {
           node.userData.materialKey = mKeys[0] || rules.fallback;
         }
       });

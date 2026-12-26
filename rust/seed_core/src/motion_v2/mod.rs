@@ -22,19 +22,26 @@ pub mod solver;
 pub mod stride;
 pub mod types;
 
+pub use evaluator::{
+    SpeciesPoseSample, evaluate_species_authentic_pose, evaluate_species_authentic_pose_by_name,
+};
 pub use types::{
-    ActionTimelineView, ActivityCapabilityRule, ActivityCategory, ActivityMappingCatalog,
-    BendSignLaw, BodyPlan, CanonicalJointSpec, CapabilityRejectReason, CombatDeliveryKind,
-    CombatMotionKey, ContactResult, CoordinateSystemSpec, DisallowedAnchorAlias, DominantHand,
-    EquipmentView, ForbiddenCollapseRule, JointAliasTable, LayerBlendMode, LayerMaskCatalog,
-    LayerMaskSpec, LayerStageGroup, LegacyActivityRoute, LimbChainSpec, LimbRole, LimbSide,
-    MAX_CONTACT_RESIDUAL_M, MAX_CROSS_ENGINE_ANGLE_DIFF_DEG, MAX_REPEATED_EVAL_DRIFT_M,
-    MAX_STANCE_SLIP_M, MOTION_V2_SCHEMA_VERSION, MotionContractBundle, MotionEvent,
-    MotionPoseFrameV2, MotionRequestV2, MotionV2Error, MotionV2Units, PoseCommitStageId,
-    PoseCommitStageSpec, PoseDiagnostics, QUAT_NORM_EPSILON, REQUIRED_CORE_LAYER_IDS,
-    RestIntent, RigBindingSummary, RigTopologyCatalog, RigTopologyId, RigTopologySpec,
-    SupportAnchorTarget, SupportContext, SurfaceSupportKind, WeaponGripMode,
-    downward_segment_pitch_vec,
+    ARCHETYPE_ACTION_CATALOG, ActionTimelineView, ActivityCapabilityRule, ActivityCategory,
+    ActivityMappingCatalog, ArchetypeActionCatalogEntry, BendSignLaw, BodyPlan,
+    CanonicalJointSpec, CapabilityRejectReason, CombatDeliveryKind, CombatMotionKey,
+    ContactResult, CoordinateSystemSpec, CreatureArchetypeKey, DisallowedAnchorAlias,
+    DominantHand, EquipmentView, ForbiddenCollapseRule, JointAliasTable, LayerBlendMode,
+    LayerMaskCatalog, LayerMaskSpec, LayerStageGroup, LegacyActivityRoute, LimbChainSpec,
+    LimbRole, LimbSide, MAX_CONTACT_RESIDUAL_M, MAX_CROSS_ENGINE_ANGLE_DIFF_DEG,
+    MAX_REPEATED_EVAL_DRIFT_M, MAX_STANCE_SLIP_M, MOTION_V2_SCHEMA_VERSION, MotionContractBundle,
+    MotionEvent, MotionPoseFrameV2, MotionRequestV2, MotionV2Error, MotionV2Units,
+    PoseCommitStageId, PoseCommitStageSpec, PoseDiagnostics, QUAT_NORM_EPSILON,
+    REQUIRED_CORE_LAYER_IDS, RestIntent, RigBindingSummary, RigTopologyCatalog, RigTopologyId,
+    RigTopologySpec, SPECIES_AUTHENTIC_CLIPS, SpeciesAuthenticClipId, SpeciesAuthenticClipSpec,
+    SpeciesPoseResolution, SupportAnchorTarget, SupportContext, SurfaceSupportKind,
+    WeaponGripMode, archetype_action_catalog, archetype_action_catalog_by_str,
+    downward_segment_pitch_vec, lookup_species_clip_spec, resolve_species_action_pose,
+    species_clip_spec,
 };
 
 #[cfg(test)]
@@ -499,4 +506,117 @@ mod tests {
             Err(MotionV2Error::InvalidQuaternion { .. })
         ));
     }
+
+    #[test]
+    fn species_authentic_17_clips_and_8_archetype_catalog_match_3engine_parity() {
+        assert_eq!(SpeciesAuthenticClipId::ALL.len(), 17);
+        assert_eq!(SPECIES_AUTHENTIC_CLIPS.len(), 17);
+        assert_eq!(CreatureArchetypeKey::ALL.len(), 8);
+        assert_eq!(ARCHETYPE_ACTION_CATALOG.len(), 8);
+
+        for arch in CreatureArchetypeKey::ALL {
+            let entry = archetype_action_catalog(arch);
+            assert_eq!(entry.archetype, arch);
+            assert!(!entry.locomotion.is_empty());
+            assert!(!entry.combat.is_empty());
+            assert!(!entry.habit_forage.is_empty());
+            assert!(!entry.social_alert.is_empty());
+            assert!(!entry.species_signature.is_empty());
+        }
+        assert_eq!(
+            archetype_action_catalog_by_str("slime_elemental").archetype,
+            CreatureArchetypeKey::Gel
+        );
+        assert_eq!(
+            archetype_action_catalog_by_str("avian").archetype,
+            CreatureArchetypeKey::AvianWinged
+        );
+        assert_eq!(
+            archetype_action_catalog_by_str("arachnid").archetype,
+            CreatureArchetypeKey::CrustaceanArachnid
+        );
+
+        let sample_times = [0.0_f32, 0.25, 0.5, 0.75];
+        for spec in &SPECIES_AUTHENTIC_CLIPS {
+            assert_eq!(SpeciesAuthenticClipId::from_str_id(spec.key), Some(spec.id));
+            assert!(spec.duration_sec > 0.5 && spec.duration_sec <= 2.5);
+            let target_arch = spec.archetypes[0];
+            let mut samples = Vec::with_capacity(sample_times.len());
+            let mut max_delta = 0.0_f32;
+            for &t in &sample_times {
+                let pose = evaluate_species_authentic_pose(spec.id, t, target_arch, 1.4, 1.2);
+                assert!(pose.finite, "{}@{} produced non-finite pose", spec.key, t);
+                assert!(pose.elbow_l_rx_rad <= 0.0 && pose.elbow_r_rx_rad <= 0.0);
+                assert!(pose.leg_lower_flex_rad >= 0.0);
+                assert!(pose.jaw_open_rad >= 0.0 && pose.jaw_open_rad <= 0.72 + 1e-4);
+                assert!(pose.pelvis_offset_m[1] >= -0.14 * 1.4 - 1e-4);
+                for sc in pose.gel_scale {
+                    assert!(sc >= 0.65 && sc <= 1.48);
+                }
+                max_delta = max_delta.max(pose.delta_magnitude());
+                samples.push(pose);
+            }
+            assert!(
+                max_delta >= 0.20,
+                "{} delta magnitude {} too small",
+                spec.key,
+                max_delta
+            );
+            let mut max_step = 0.0_f32;
+            for i in 0..samples.len() {
+                for j in (i + 1)..samples.len() {
+                    max_step = max_step.max(samples[i].distance_to(&samples[j]));
+                }
+            }
+            assert!(
+                max_step >= 0.12,
+                "{} stayed static across sample timestamps (max_step={})",
+                spec.key,
+                max_step
+            );
+        }
+
+        // Signature biomechanical cues match JS & Godot
+        let bear = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::BearRearRoar,
+            0.5,
+            CreatureArchetypeKey::Quadruped,
+            1.3,
+            2.1,
+        );
+        assert!(bear.pelvis_euler_rad[0] < -0.35 && bear.jaw_open_rad > 0.35);
+
+        let slime_stretch = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::SlimeSplitPulse,
+            0.35,
+            CreatureArchetypeKey::Gel,
+            0.65,
+            0.69,
+        );
+        let slime_pinch = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::SlimeSplitPulse,
+            0.72,
+            CreatureArchetypeKey::Gel,
+            0.65,
+            0.69,
+        );
+        assert!(slime_stretch.gel_scale[0] > 1.15);
+        assert!(slime_pinch.gel_scale[0] < 0.96 && slime_pinch.gel_scale[1] > 1.12);
+
+        let ogre_lift = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::BoulderHeave,
+            0.70,
+            CreatureArchetypeKey::Biped,
+            2.58,
+            0.93,
+        );
+        assert!(ogre_lift.arm_l_upper_rx_rad < -1.0 && ogre_lift.arm_r_upper_rx_rad < -1.0);
+
+        let strict_fallback = resolve_species_action_pose("bat_swoop_dive", "quadruped", true);
+        assert!(strict_fallback.ok);
+        assert!(!strict_fallback.compatible);
+        assert!(strict_fallback.used_fallback);
+        assert_eq!(strict_fallback.resolved_clip, "fly_flap");
+    }
 }
+

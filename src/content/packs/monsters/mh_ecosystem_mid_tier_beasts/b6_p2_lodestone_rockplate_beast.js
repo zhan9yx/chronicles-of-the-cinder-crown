@@ -872,7 +872,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 154,
     maxPrimitives: 218,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'magnetite_plate', 'magnetic_crystal', 'iron_claw']),
+    sharedMaterialKeys: Object.freeze(['basalt_stone', 'magnetite_plate', 'magnetic_crystal', 'iron_claw']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

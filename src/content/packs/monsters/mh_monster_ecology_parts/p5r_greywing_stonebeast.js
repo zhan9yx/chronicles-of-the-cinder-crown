@@ -81,7 +81,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const QUARTZ_STEEL = paint('metal', 0x707b87)(0, 0, 0);
   const QUARTZ_DARK = paint('metal', 0x4e5761)(0, 0, 0);
 
-  const MAT_STONE = 'matte_voxel';
+  const MAT_STONE = 'basalt_stone';
   const MAT_VEIN = 'metallic_forged';
 
   const inBounds = (x, y, z) => (

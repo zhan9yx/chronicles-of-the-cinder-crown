@@ -34,8 +34,9 @@ use crate::motion_v2::solver::{
     quat_validate_unit, vec3_add, vec3_is_finite,
 };
 use crate::motion_v2::types::{
-    MOTION_V2_SCHEMA_VERSION, MotionContractBundle, MotionEvent, MotionPoseFrameV2,
-    MotionRequestV2, MotionV2Error, PoseCommitStageId, PoseDiagnostics, RigTopologyId,
+    CreatureArchetypeKey, MOTION_V2_SCHEMA_VERSION, MotionContractBundle, MotionEvent,
+    MotionPoseFrameV2, MotionRequestV2, MotionV2Error, PoseCommitStageId, PoseDiagnostics,
+    RigTopologyId, SpeciesAuthenticClipId, species_clip_spec,
 };
 
 /// Solver configuration controlling pelvis drop and strict error promotion behavior.
@@ -639,3 +640,718 @@ impl MotionEvaluatorV2 {
 fn default_quat_identity() -> [f32; 4] {
     QUAT_IDENTITY
 }
+
+/// Deterministic species-authentic wild monster pose sample mirroring JS
+/// `CreatureActions.applySpeciesAuthenticPose` and Godot `creature_animator.gd`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeciesPoseSample {
+    pub clip: SpeciesAuthenticClipId,
+    pub archetype: CreatureArchetypeKey,
+    pub t_sec: f32,
+    pub u: f32,
+    pub pelvis_offset_m: [f32; 3],
+    pub pelvis_euler_rad: [f32; 3],
+    pub torso_euler_rad: [f32; 3],
+    pub head_euler_rad: [f32; 3],
+    pub jaw_open_rad: f32,
+    pub ear_rx_rad: f32,
+    pub arm_l_upper_rx_rad: f32,
+    pub arm_r_upper_rx_rad: f32,
+    pub elbow_l_rx_rad: f32,
+    pub elbow_r_rx_rad: f32,
+    pub limb_stride_rad: f32,
+    pub leg_lower_flex_rad: f32,
+    pub leg_splay_rad: f32,
+    pub wing_flap_rad: f32,
+    pub wing_unfold: f32,
+    pub tail_yaw_rad: f32,
+    pub tail_pitch_rad: f32,
+    pub gel_scale: [f32; 3],
+    pub finite: bool,
+}
+
+impl SpeciesPoseSample {
+    /// Euclidean motion energy magnitude relative to neutral bind pose.
+    pub fn delta_magnitude(&self) -> f32 {
+        let mut sq = 0.0_f32;
+        for v in self.pelvis_offset_m {
+            sq += v * v;
+        }
+        for v in self.pelvis_euler_rad {
+            sq += v * v;
+        }
+        for v in self.torso_euler_rad {
+            sq += v * v;
+        }
+        for v in self.head_euler_rad {
+            sq += v * v;
+        }
+        sq += self.jaw_open_rad * self.jaw_open_rad;
+        sq += self.ear_rx_rad * self.ear_rx_rad;
+        sq += self.arm_l_upper_rx_rad * self.arm_l_upper_rx_rad;
+        sq += self.arm_r_upper_rx_rad * self.arm_r_upper_rx_rad;
+        sq += self.elbow_l_rx_rad * self.elbow_l_rx_rad;
+        sq += self.elbow_r_rx_rad * self.elbow_r_rx_rad;
+        sq += self.limb_stride_rad * self.limb_stride_rad;
+        sq += self.leg_lower_flex_rad * self.leg_lower_flex_rad;
+        sq += self.leg_splay_rad * self.leg_splay_rad;
+        sq += self.wing_flap_rad * self.wing_flap_rad;
+        sq += self.tail_yaw_rad * self.tail_yaw_rad;
+        sq += self.tail_pitch_rad * self.tail_pitch_rad;
+        for s in self.gel_scale {
+            let d = s - 1.0;
+            sq += d * d;
+        }
+        sq.sqrt()
+    }
+
+    /// Distance between two sampled pose frames.
+    pub fn distance_to(&self, other: &Self) -> f32 {
+        let mut sq = 0.0_f32;
+        for i in 0..3 {
+            let dp = self.pelvis_offset_m[i] - other.pelvis_offset_m[i];
+            let dr = self.pelvis_euler_rad[i] - other.pelvis_euler_rad[i];
+            let dt = self.torso_euler_rad[i] - other.torso_euler_rad[i];
+            let dh = self.head_euler_rad[i] - other.head_euler_rad[i];
+            let ds = self.gel_scale[i] - other.gel_scale[i];
+            sq += dp * dp + dr * dr + dt * dt + dh * dh + ds * ds;
+        }
+        sq += (self.jaw_open_rad - other.jaw_open_rad).powi(2);
+        sq += (self.ear_rx_rad - other.ear_rx_rad).powi(2);
+        sq += (self.arm_l_upper_rx_rad - other.arm_l_upper_rx_rad).powi(2);
+        sq += (self.arm_r_upper_rx_rad - other.arm_r_upper_rx_rad).powi(2);
+        sq += (self.elbow_l_rx_rad - other.elbow_l_rx_rad).powi(2);
+        sq += (self.elbow_r_rx_rad - other.elbow_r_rx_rad).powi(2);
+        sq += (self.limb_stride_rad - other.limb_stride_rad).powi(2);
+        sq += (self.leg_lower_flex_rad - other.leg_lower_flex_rad).powi(2);
+        sq += (self.leg_splay_rad - other.leg_splay_rad).powi(2);
+        sq += (self.wing_flap_rad - other.wing_flap_rad).powi(2);
+        sq += (self.tail_yaw_rad - other.tail_yaw_rad).powi(2);
+        sq += (self.tail_pitch_rad - other.tail_pitch_rad).powi(2);
+        sq.sqrt()
+    }
+}
+
+fn sp_smooth(v: f32) -> f32 {
+    if v <= 0.0 {
+        0.0
+    } else if v >= 1.0 {
+        1.0
+    } else {
+        v * v * (3.0 - 2.0 * v)
+    }
+}
+
+fn sp_bell(u: f32, start: f32, end: f32) -> f32 {
+    if u <= start || u >= end || end <= start {
+        return 0.0;
+    }
+    (std::f32::consts::PI * ((u - start) / (end - start))).sin()
+}
+
+fn sp_phase01(t_sec: f32, dur: f32) -> f32 {
+    if !t_sec.is_finite() || !dur.is_finite() || dur <= 1e-6 {
+        return 0.0;
+    }
+    let m = t_sec % dur;
+    (if m < 0.0 { m + dur } else { m }) / dur
+}
+
+/// Evaluate any of the 17 species-authentic wild monster clips deterministically
+/// with strict joint-limit, elbow-polarity, knee-flexion, and ground-floor safety.
+pub fn evaluate_species_authentic_pose(
+    clip: SpeciesAuthenticClipId,
+    t_sec: f32,
+    archetype: CreatureArchetypeKey,
+    height_m: f32,
+    length_m: f32,
+) -> SpeciesPoseSample {
+    let pi = std::f32::consts::PI;
+    let tau = std::f32::consts::TAU;
+    let spec = species_clip_spec(clip);
+    let safe_t = if t_sec.is_finite() { t_sec } else { 0.0 };
+    let h = if height_m.is_finite() {
+        height_m.max(0.05)
+    } else {
+        1.0
+    };
+    let l = if length_m.is_finite() {
+        length_m.max(0.05)
+    } else {
+        h
+    };
+    let lunge_l = if archetype == CreatureArchetypeKey::Biped {
+        l.max(0.45 * h)
+    } else {
+        l
+    };
+    let u = sp_phase01(safe_t, spec.duration_sec);
+    let phi = u * tau;
+
+    let mut pelvis_offset_m = [0.0_f32; 3];
+    let pelvis_euler_rad: [f32; 3];
+    let mut torso_euler_rad = [0.0_f32; 3];
+    let mut head_euler_rad = [0.0_f32; 3];
+    let mut jaw_open_rad = 0.0_f32;
+    let mut ear_rx_rad = 0.0_f32;
+    let mut arm_l_upper_rx_rad = 0.0_f32;
+    let mut arm_r_upper_rx_rad = 0.0_f32;
+    let mut elbow_l_rx_rad = 0.0_f32;
+    let mut elbow_r_rx_rad = 0.0_f32;
+    let mut limb_stride_rad = 0.0_f32;
+    let mut leg_lower_flex_rad = 0.0_f32;
+    let mut leg_splay_rad = 0.0_f32;
+    let mut wing_flap_rad = 0.0_f32;
+    let mut wing_unfold = 0.0_f32;
+    let mut tail_yaw_rad = 0.0_f32;
+    let mut tail_pitch_rad = 0.0_f32;
+    let mut gel_scale = [1.0_f32, 1.0, 1.0];
+
+    match clip {
+        SpeciesAuthenticClipId::WolfSnarlStalk => {
+            let snarl = 0.5 + 0.5 * (2.0 * phi - 0.4).sin();
+            pelvis_offset_m = [
+                0.0,
+                -(0.06_f32.min(0.08 * h)) * (0.85 + 0.15 * (2.0 * phi).cos()),
+                0.045 * l * phi.sin(),
+            ];
+            pelvis_euler_rad = [
+                0.10 + 0.04 * (2.0 * phi).cos(),
+                0.11 * phi.sin(),
+                0.05 * phi.cos(),
+            ];
+            torso_euler_rad = [
+                -0.09 - 0.04 * snarl,
+                -0.14 * phi.sin(),
+                -0.05 * phi.cos(),
+            ];
+            head_euler_rad = [
+                0.10 - 0.08 * snarl,
+                0.14 * (phi + 0.3).sin(),
+                0.06 * (2.0 * phi).cos(),
+            ];
+            jaw_open_rad = 0.16 + 0.24 * snarl;
+            ear_rx_rad = 0.32 + 0.08 * snarl;
+            limb_stride_rad = 0.28 * phi.sin();
+            leg_lower_flex_rad = 0.38 + 0.16 * (-phi.sin()).max(0.0);
+            tail_pitch_rad = 0.14 + 0.05 * snarl;
+            tail_yaw_rad = 0.24 * phi.sin();
+        }
+        SpeciesAuthenticClipId::BearRearRoar => {
+            let rear = 0.20 + 0.80 * (pi * u).sin().max(0.0).powf(0.78);
+            let bellow = (6.0 * pi * u).sin() * rear;
+            let swipe = (4.0 * pi * u).sin() * rear;
+            let py = if archetype == CreatureArchetypeKey::Biped {
+                0.0
+            } else {
+                -(0.025_f32.min(0.02 * h)) * rear
+            };
+            pelvis_offset_m = [0.0, py, -0.06 * l * rear];
+            pelvis_euler_rad = [
+                (if archetype == CreatureArchetypeKey::Biped {
+                    -0.22
+                } else {
+                    -0.62
+                }) * rear,
+                0.14 * swipe,
+                0.06 * bellow,
+            ];
+            torso_euler_rad = [-0.32 * rear, 0.16 * swipe, 0.0];
+            head_euler_rad = [-0.34 * rear, 0.18 * bellow, 0.0];
+            jaw_open_rad = 0.15 + 0.54 * rear * (0.86 + 0.14 * (10.0 * pi * u).sin());
+            ear_rx_rad = 0.24 * rear;
+            arm_l_upper_rx_rad = -1.05 * rear - 0.22 * swipe;
+            arm_r_upper_rx_rad = -1.05 * rear + 0.22 * swipe;
+            elbow_l_rx_rad = -0.58 * rear;
+            elbow_r_rx_rad = -0.58 * rear;
+            leg_lower_flex_rad = 0.32 * rear;
+            leg_splay_rad = 0.18 * rear;
+            tail_pitch_rad = 0.24 * rear;
+        }
+        SpeciesAuthenticClipId::BoarMudWallow => {
+            let roll = phi.sin();
+            let shake = (3.0 * phi).sin();
+            let bob = (2.0 * phi).sin();
+            pelvis_offset_m = [
+                0.0,
+                -(0.08_f32.min(0.10 * h)) * (0.68 + 0.32 * (0.5 + 0.5 * bob)),
+                0.0,
+            ];
+            pelvis_euler_rad = [0.16 + 0.08 * bob, 0.14 * phi.cos(), 0.24 * roll];
+            torso_euler_rad = [0.12, 0.16 * phi.cos(), 0.18 * (phi + 0.4).sin()];
+            head_euler_rad = [0.34 + 0.14 * bob, 0.30 * shake, 0.18 * (3.0 * phi).cos()];
+            jaw_open_rad = 0.08 + 0.17 * (0.5 + 0.5 * shake);
+            ear_rx_rad = 0.24 * (3.0 * phi + 0.5).sin();
+            limb_stride_rad = 0.22 * bob;
+            leg_lower_flex_rad = 0.46;
+            leg_splay_rad = 0.16 * (0.5 + 0.5 * roll);
+            tail_yaw_rad = 0.42 * (4.0 * phi).sin();
+            tail_pitch_rad = 0.18;
+        }
+        SpeciesAuthenticClipId::SlimeSplitPulse => {
+            let (sx, sy, sz, oy, rz) = if u < 0.36 {
+                let k = sp_smooth(u / 0.36);
+                (
+                    1.0 + 0.36 * k,
+                    1.0 - 0.25 * k,
+                    1.0 - 0.08 * k,
+                    0.0,
+                    0.08 * (pi * k).sin(),
+                )
+            } else if u < 0.62 {
+                let k = sp_smooth((u - 0.36) / 0.26);
+                (
+                    1.36 - 0.54 * k,
+                    0.75 + 0.51 * k,
+                    0.92 + 0.08 * k,
+                    0.045 * h * (pi * k).sin(),
+                    -0.10 * (pi * k).sin(),
+                )
+            } else {
+                let k = (u - 0.62) / 0.38;
+                let damp = (1.0 - k) * (4.0 * pi * k).sin();
+                (
+                    0.82 + 0.18 * sp_smooth(k) + 0.14 * damp,
+                    1.26 - 0.26 * sp_smooth(k) - 0.12 * damp,
+                    1.0 + 0.05 * damp,
+                    0.0,
+                    0.12 * damp,
+                )
+            };
+            gel_scale = [
+                sx.clamp(0.65, 1.48),
+                sy.clamp(0.65, 1.48),
+                sz.clamp(0.65, 1.48),
+            ];
+            pelvis_offset_m = [0.0, oy.max(0.0), 0.0];
+            pelvis_euler_rad = [0.0, 0.18 * phi.sin(), rz];
+        }
+        SpeciesAuthenticClipId::SlimeAbsorb => {
+            let (sx, sy, sz, oy, oz, rx) = if u < 0.32 {
+                let k = sp_smooth(u / 0.32);
+                (
+                    1.0 + 0.08 * k,
+                    1.0 - 0.22 * k,
+                    1.0 + 0.30 * k,
+                    0.0,
+                    0.18 * h * k,
+                    0.26 * k,
+                )
+            } else if u < 0.70 {
+                let k = sp_smooth((u - 0.32) / 0.38);
+                (
+                    1.08 + 0.10 * (pi * k).sin(),
+                    0.78 + 0.54 * (pi * (0.2 + 0.8 * k)).sin(),
+                    1.30 - 0.16 * k,
+                    0.035 * h * (pi * k).sin(),
+                    0.18 * h * (1.0 - 0.35 * k),
+                    0.26 - 0.38 * k,
+                )
+            } else {
+                let k = (u - 0.70) / 0.30;
+                let rip = (1.0 - k) * (5.0 * pi * k).sin();
+                (
+                    1.08 - 0.08 * sp_smooth(k) + 0.09 * rip,
+                    1.08 - 0.08 * sp_smooth(k) - 0.09 * rip,
+                    1.14 - 0.14 * sp_smooth(k) + 0.07 * rip,
+                    0.0,
+                    0.117 * h * (1.0 - sp_smooth(k)),
+                    -0.12 * (1.0 - sp_smooth(k)) + 0.08 * rip,
+                )
+            };
+            gel_scale = [
+                sx.clamp(0.65, 1.48),
+                sy.clamp(0.65, 1.48),
+                sz.clamp(0.65, 1.48),
+            ];
+            pelvis_offset_m = [0.0, oy.max(0.0), oz];
+            pelvis_euler_rad = [rx, 0.12 * (2.0 * phi).sin(), 0.0];
+        }
+        SpeciesAuthenticClipId::SpiderWebDrop => {
+            let drop_bob = 0.5 + 0.5 * phi.cos();
+            let twist = phi.sin();
+            let strike = (2.0 * phi).sin();
+            pelvis_offset_m = [0.0, (0.12 + 0.14 * drop_bob) * h, 0.0];
+            pelvis_euler_rad = [0.26 + 0.10 * phi.sin(), 0.24 * twist, 0.08 * phi.cos()];
+            torso_euler_rad = [0.12 * phi.sin(), -0.10 * twist, 0.0];
+            head_euler_rad = [0.14 + 0.08 * strike, 0.12 * twist, 0.0];
+            jaw_open_rad = 0.18 + 0.30 * (0.5 + 0.5 * strike);
+            arm_l_upper_rx_rad = -0.48 - 0.22 * strike;
+            arm_r_upper_rx_rad = -0.48 - 0.22 * strike;
+            elbow_l_rx_rad = -0.32;
+            elbow_r_rx_rad = -0.32;
+            leg_splay_rad = 0.32 + 0.14 * strike.max(0.0);
+            leg_lower_flex_rad = 0.30;
+            tail_pitch_rad = -0.28 - 0.10 * phi.sin();
+        }
+        SpeciesAuthenticClipId::SpiderThreatRear => {
+            let rear = 0.35 + 0.65 * (0.5 + 0.5 * (phi - 0.4).sin());
+            let wave_l = (2.0 * phi).sin();
+            let wave_r = (2.0 * phi + 1.15).sin();
+            pelvis_offset_m = [0.0, (0.08_f32.min(0.11 * h)) * rear, 0.0];
+            pelvis_euler_rad = [-0.44 * rear, 0.12 * phi.sin(), 0.0];
+            torso_euler_rad = [-0.15 * rear, 0.0, 0.0];
+            head_euler_rad = [-0.18 * rear, 0.14 * (2.0 * phi).sin(), 0.0];
+            jaw_open_rad = 0.30 + 0.30 * (0.5 + 0.5 * (3.0 * phi).sin());
+            arm_l_upper_rx_rad = -0.68 * rear - 0.22 * wave_l;
+            arm_r_upper_rx_rad = -0.68 * rear - 0.22 * wave_r;
+            elbow_l_rx_rad = -0.30;
+            elbow_r_rx_rad = -0.30;
+            leg_splay_rad = 0.56 * rear;
+            leg_lower_flex_rad = 0.35 * rear;
+            tail_pitch_rad = 0.24 * rear;
+        }
+        SpeciesAuthenticClipId::BatEchoScreech => {
+            let flare = 0.35 + 0.65 * (0.5 + 0.5 * phi.sin());
+            let sonar = (3.0 * phi).sin();
+            pelvis_offset_m = [0.0, (0.10 + 0.05 * (2.0 * phi).sin()) * h, 0.0];
+            pelvis_euler_rad = [-0.14 - 0.08 * flare, 0.0, 0.08 * phi.sin()];
+            torso_euler_rad = [-0.10 * flare, 0.10 * phi.cos(), 0.0];
+            wing_unfold = 0.85 * flare;
+            wing_flap_rad = 0.42 + 0.38 * phi.sin();
+            head_euler_rad = [
+                -0.18 * flare + 0.06 * sonar,
+                0.26 * phi.cos(),
+                0.20 * phi.sin(),
+            ];
+            jaw_open_rad = 0.20 + 0.48 * (0.5 + 0.5 * sonar);
+            ear_rx_rad = -0.22 + 0.24 * (4.0 * phi).sin();
+            leg_lower_flex_rad = 0.42;
+            tail_pitch_rad = 0.18 * flare;
+        }
+        SpeciesAuthenticClipId::BatSwoopDive => {
+            let plunge = sp_bell(u, 0.08, 0.64);
+            let flare = sp_bell(u, 0.54, 1.0);
+            let alt = (0.28 * (1.0 - 0.72 * plunge) + 0.10 * flare).max(0.06);
+            pelvis_offset_m = [0.0, alt * h, 0.24 * l * (pi * u).sin()];
+            pelvis_euler_rad = [
+                0.52 * plunge - 0.44 * flare,
+                0.0,
+                0.22 * (2.0 * pi * u).sin(),
+            ];
+            torso_euler_rad = [0.16 * plunge - 0.18 * flare, 0.0, 0.0];
+            wing_unfold = (0.15 * plunge + 0.95 * flare).clamp(0.0, 1.0);
+            wing_flap_rad = -0.24 * plunge + 0.78 * flare + 0.12 * (2.0 * phi).sin();
+            head_euler_rad = [-0.24 * plunge + 0.18 * flare, 0.0, 0.0];
+            jaw_open_rad = 0.10 + 0.45 * flare;
+            ear_rx_rad = 0.36 * plunge - 0.18 * flare;
+            leg_lower_flex_rad = 0.22 * plunge + 0.48 * flare;
+            tail_pitch_rad = -0.26 * plunge + 0.34 * flare;
+        }
+        SpeciesAuthenticClipId::LizardSwimAmbush => {
+            let lunge = sp_bell(u, 0.52, 0.88);
+            let glide = 1.0 - 0.65 * lunge;
+            let sw = (2.0 * phi).sin();
+            pelvis_offset_m = [
+                0.0,
+                -(0.08_f32.min(0.08 * h)) * glide,
+                0.26 * lunge_l * lunge,
+            ];
+            pelvis_euler_rad = [
+                (if archetype == CreatureArchetypeKey::Biped {
+                    0.24
+                } else {
+                    0.10
+                }) * glide
+                    + 0.14 * lunge,
+                0.24 * sw * glide,
+                0.08 * (2.0 * phi).cos() * glide,
+            ];
+            torso_euler_rad = [
+                0.18 * glide - 0.08 * lunge,
+                0.26 * (2.0 * phi - 0.75).sin() * glide - 0.18 * lunge,
+                0.0,
+            ];
+            head_euler_rad = [-0.12 * glide + 0.26 * lunge, -0.20 * sw * glide, 0.0];
+            jaw_open_rad = 0.08 + 0.56 * sp_bell(u, 0.50, 0.86);
+            arm_l_upper_rx_rad = 0.44 * glide - 1.15 * lunge;
+            arm_r_upper_rx_rad = 0.44 * glide - 1.15 * lunge;
+            elbow_l_rx_rad = -(0.45 * glide + 0.24 * lunge);
+            elbow_r_rx_rad = -(0.45 * glide + 0.24 * lunge);
+            limb_stride_rad = 0.28 * sw * glide;
+            leg_lower_flex_rad = 0.48 * glide + 0.32 * lunge;
+            tail_yaw_rad = (0.42 + 0.20 * lunge) * (2.0 * phi - 0.85).sin();
+        }
+        SpeciesAuthenticClipId::ShambleLunge => {
+            let lunge = sp_bell(u, 0.48, 0.88);
+            let limp = 1.0 - lunge;
+            let stag = phi.sin();
+            pelvis_offset_m = [
+                0.0,
+                -(0.022_f32.min(0.015 * h)) * (0.4 + 0.6 * stag.abs()),
+                0.24 * lunge_l * lunge,
+            ];
+            pelvis_euler_rad = [
+                0.12 * limp + 0.18 * lunge,
+                0.14 * stag * limp,
+                0.14 * limp * (0.5 + 0.5 * stag) - 0.05 * lunge,
+            ];
+            torso_euler_rad = [
+                0.18 * limp + 0.18 * lunge,
+                0.20 * stag * limp,
+                0.18 * limp,
+            ];
+            head_euler_rad = [
+                0.16 * limp - 0.18 * lunge,
+                -0.14 * stag,
+                -0.22 * (1.0 - 0.5 * lunge),
+            ];
+            jaw_open_rad = 0.18 + 0.44 * sp_bell(u, 0.44, 0.90);
+            arm_l_upper_rx_rad = -0.70 * limp - 1.24 * lunge;
+            arm_r_upper_rx_rad = -0.32 * limp - 1.24 * lunge;
+            elbow_l_rx_rad = -(0.62 * limp + 0.24 * lunge);
+            elbow_r_rx_rad = -(0.62 * limp + 0.24 * lunge);
+            limb_stride_rad = 0.26 * limp + 0.36 * lunge;
+            leg_lower_flex_rad = 0.26 + 0.44 * lunge;
+        }
+        SpeciesAuthenticClipId::CorpseFeast => {
+            let chk = sp_bell(u, 0.62, 0.88);
+            let gnaw = (4.0 * phi).sin() * (1.0 - chk);
+            let tear = (4.0 * phi).cos() * (1.0 - chk);
+            pelvis_offset_m = [0.0, -(0.075_f32.min(0.065 * h)) * (1.0 - 0.25 * chk), 0.0];
+            pelvis_euler_rad = [
+                (if archetype == CreatureArchetypeKey::Biped {
+                    0.24
+                } else {
+                    0.16
+                }) * (1.0 - 0.35 * chk),
+                0.10 * tear,
+                0.0,
+            ];
+            torso_euler_rad = [0.26 * (1.0 - 0.45 * chk), 0.14 * tear + 0.18 * chk, 0.0];
+            head_euler_rad = [
+                0.34 + 0.16 * gnaw - 0.48 * chk,
+                0.18 * tear + 0.44 * chk,
+                0.10 * tear + 0.16 * chk,
+            ];
+            jaw_open_rad = (0.14 + 0.38 * (0.5 + 0.5 * (4.0 * phi).sin())) * (1.0 - 0.65 * chk);
+            arm_l_upper_rx_rad = -0.74 * (1.0 - 0.35 * chk) - 0.24 * gnaw;
+            arm_r_upper_rx_rad = -0.74 * (1.0 - 0.35 * chk) + 0.24 * gnaw;
+            elbow_l_rx_rad = -(0.62 + 0.22 * gnaw.abs());
+            elbow_r_rx_rad = -(0.62 + 0.22 * gnaw.abs());
+            leg_lower_flex_rad = if archetype == CreatureArchetypeKey::Biped {
+                0.74
+            } else {
+                0.38
+            };
+            tail_yaw_rad = 0.22 * tear;
+        }
+        SpeciesAuthenticClipId::BoulderHeave => {
+            let pickup = if u < 0.34 {
+                1.0 - sp_smooth((u - 0.22) / 0.12)
+            } else {
+                0.0
+            };
+            let lift = sp_bell(u, 0.24, 0.70);
+            let throw_w = sp_bell(u, 0.58, 1.0);
+            pelvis_offset_m = [
+                0.0,
+                -(0.045_f32.min(0.022 * h)) * pickup - (0.025_f32.min(0.015 * h)) * throw_w,
+                -0.06 * lunge_l * lift + 0.22 * lunge_l * throw_w,
+            ];
+            pelvis_euler_rad = [
+                0.18 * pickup - 0.14 * lift + 0.20 * throw_w,
+                0.18 * lift - 0.32 * throw_w,
+                0.0,
+            ];
+            torso_euler_rad = [
+                0.20 * pickup - 0.22 * lift + 0.20 * throw_w,
+                0.20 * lift - 0.34 * throw_w,
+                0.0,
+            ];
+            head_euler_rad = [
+                0.24 * pickup - 0.28 * lift + 0.14 * throw_w,
+                -0.12 * lift + 0.20 * throw_w,
+                0.0,
+            ];
+            jaw_open_rad = 0.12 + 0.44 * sp_bell(u, 0.34, 0.92);
+            let arm_rx =
+                -0.58 * pickup - 1.50 * lift + (-0.28 + 0.36 * sp_smooth((u - 0.65) / 0.30)) * throw_w;
+            let elbow_mag = 0.44 * pickup + 0.82 * lift + 0.26 * throw_w;
+            arm_l_upper_rx_rad = arm_rx;
+            arm_r_upper_rx_rad = arm_rx;
+            elbow_l_rx_rad = -elbow_mag;
+            elbow_r_rx_rad = -elbow_mag;
+            limb_stride_rad = 0.30 * throw_w;
+            leg_lower_flex_rad = 0.78 * pickup + 0.16 * lift + 0.48 * throw_w;
+        }
+        SpeciesAuthenticClipId::TrollRegenCrouch => {
+            let breath = phi.sin();
+            let pulse = 0.5 + 0.5 * breath;
+            let shudder = (12.0 * pi * u).sin() * (-((u - 0.5) * 3.8).powi(2)).exp();
+            pelvis_offset_m = [
+                0.0,
+                -(0.065_f32.min(0.045 * h)) * (0.90 + 0.10 * (1.0 - pulse)),
+                0.0,
+            ];
+            pelvis_euler_rad = [0.20 - 0.05 * pulse, 0.0, 0.07 * shudder];
+            torso_euler_rad = [0.26 - 0.10 * breath, 0.06 * shudder, 0.10 * shudder];
+            head_euler_rad = [0.28 - 0.10 * breath, 0.12 * shudder, 0.08 * shudder];
+            jaw_open_rad = 0.10 + 0.22 * pulse;
+            ear_rx_rad = -0.18 + 0.16 * shudder;
+            arm_l_upper_rx_rad = -0.72 - 0.12 * breath;
+            arm_r_upper_rx_rad = -0.72 - 0.12 * breath;
+            elbow_l_rx_rad = -(1.10 + 0.14 * pulse);
+            elbow_r_rx_rad = -(1.10 + 0.14 * pulse);
+            leg_lower_flex_rad = 0.74 + 0.08 * (1.0 - pulse);
+        }
+        SpeciesAuthenticClipId::GoatmanRamButt => {
+            let windup = if u < 0.38 {
+                1.0 - sp_smooth((u - 0.28) / 0.10)
+            } else {
+                0.0
+            };
+            let charge = sp_bell(u, 0.32, 0.78);
+            let recoil = sp_bell(u, 0.70, 1.0);
+            let scrape = (6.0 * pi * (u / 0.38).clamp(0.0, 1.0)).sin() * windup;
+            pelvis_offset_m = [
+                0.0,
+                -(0.02_f32.min(0.015 * h)) * (0.6 * windup + 0.8 * charge),
+                -0.10 * lunge_l * windup + 0.32 * lunge_l * charge - 0.08 * lunge_l * recoil,
+            ];
+            pelvis_euler_rad = [0.12 * windup + 0.14 * charge - 0.14 * recoil, 0.0, 0.0];
+            torso_euler_rad = [0.24 * windup + 0.34 * charge - 0.18 * recoil, 0.0, 0.0];
+            head_euler_rad = [
+                0.34 * windup + 0.44 * charge - 0.28 * recoil,
+                0.20 * (8.0 * pi * u).sin() * recoil,
+                0.0,
+            ];
+            jaw_open_rad = 0.08 + 0.30 * sp_bell(u, 0.66, 0.98);
+            arm_l_upper_rx_rad = 0.42 * windup + 0.56 * charge - 0.32 * recoil;
+            arm_r_upper_rx_rad = 0.42 * windup + 0.56 * charge - 0.32 * recoil;
+            elbow_l_rx_rad = -(0.72 * windup + 0.48 * charge + 0.34 * recoil);
+            elbow_r_rx_rad = -(0.72 * windup + 0.48 * charge + 0.34 * recoil);
+            limb_stride_rad = 0.32 * scrape + 0.36 * charge;
+            leg_lower_flex_rad = 0.32 * windup + 0.52 * charge + 0.28 * recoil;
+            tail_pitch_rad = -0.24 * charge + 0.22 * recoil;
+        }
+        SpeciesAuthenticClipId::RatBurrowScurry => {
+            let look_w = sp_bell(u, 0.64, 1.0);
+            let dig_w = 1.0 - look_w;
+            let dig_cyc = (6.0 * phi).sin();
+            pelvis_offset_m = [
+                0.0,
+                -(0.04_f32.min(0.07 * h)) * dig_w,
+                0.04 * l * (2.0 * phi).sin() * dig_w,
+            ];
+            pelvis_euler_rad = [
+                0.16 * dig_w - 0.18 * look_w,
+                0.10 * (3.0 * phi).sin() * dig_w,
+                0.0,
+            ];
+            torso_euler_rad = [
+                0.20 * dig_w - 0.16 * look_w,
+                0.14 * (3.0 * phi).cos() * dig_w + 0.18 * (4.0 * phi).sin() * look_w,
+                0.0,
+            ];
+            head_euler_rad = [
+                0.30 * dig_w - 0.32 * look_w,
+                0.14 * (6.0 * phi).sin() * dig_w + 0.42 * (6.0 * phi).sin() * look_w,
+                0.0,
+            ];
+            ear_rx_rad = 0.18 * dig_w - 0.30 * look_w;
+            limb_stride_rad = 0.40 * dig_cyc * dig_w;
+            leg_lower_flex_rad = 0.36 * dig_w + 0.46 * look_w;
+            tail_yaw_rad = 0.42 * (4.0 * phi).sin() * dig_w + 0.16 * (2.0 * phi).sin() * look_w;
+            tail_pitch_rad = 0.14 * dig_w - 0.10 * look_w;
+        }
+        SpeciesAuthenticClipId::BanditWhistleSignal => {
+            let whistle = if u < 0.48 {
+                1.0 - sp_smooth((u - 0.36) / 0.12)
+            } else {
+                0.0
+            };
+            let rally = sp_bell(u, 0.42, 1.0);
+            let rally_u = ((u - 0.42) / 0.58).clamp(0.0, 1.0);
+            let rally_wave = (3.0 * pi * rally_u).sin();
+            pelvis_euler_rad = [0.0, -0.10 * whistle + 0.22 * (1.0 - 2.0 * rally_u) * rally, 0.0];
+            torso_euler_rad = [
+                -0.08 * whistle + 0.08 * rally,
+                -0.14 * whistle + 0.26 * rally_wave * rally,
+                0.0,
+            ];
+            head_euler_rad = [
+                -0.16 * whistle - 0.06 * rally,
+                -0.22 * (2.0 * pi * u).sin() * whistle + 0.34 * rally_wave * rally,
+                0.0,
+            ];
+            jaw_open_rad = 0.16 * sp_bell(u, 0.02, 0.48);
+            arm_r_upper_rx_rad = -1.08 * whistle + (-1.12 + 0.38 * rally_wave) * rally;
+            elbow_r_rx_rad = -(1.18 * whistle + 0.28 * rally);
+            arm_l_upper_rx_rad = -0.22 * whistle - 0.82 * rally;
+            elbow_l_rx_rad = -(0.46 * whistle + 0.38 * rally);
+            limb_stride_rad = 0.16 * rally;
+            leg_lower_flex_rad = 0.08 * whistle + 0.24 * rally;
+        }
+    }
+
+    // Hard biomechanical safety bounds matching JS CreatureActions.js & Godot creature_animator.gd.
+    pelvis_offset_m[1] = pelvis_offset_m[1].max(-0.14 * h);
+    let max_lunge = 0.55 * lunge_l;
+    pelvis_offset_m[2] = pelvis_offset_m[2].clamp(-max_lunge, max_lunge);
+    jaw_open_rad = jaw_open_rad.clamp(0.0, 0.72);
+    elbow_l_rx_rad = elbow_l_rx_rad.clamp(-2.3562, 0.0);
+    elbow_r_rx_rad = elbow_r_rx_rad.clamp(-2.3562, 0.0);
+    leg_lower_flex_rad = leg_lower_flex_rad.clamp(0.0, 1.85);
+
+    let finite = vec3_is_finite(pelvis_offset_m)
+        && vec3_is_finite(pelvis_euler_rad)
+        && vec3_is_finite(torso_euler_rad)
+        && vec3_is_finite(head_euler_rad)
+        && vec3_is_finite(gel_scale)
+        && jaw_open_rad.is_finite()
+        && ear_rx_rad.is_finite()
+        && arm_l_upper_rx_rad.is_finite()
+        && arm_r_upper_rx_rad.is_finite()
+        && elbow_l_rx_rad.is_finite()
+        && elbow_r_rx_rad.is_finite()
+        && limb_stride_rad.is_finite()
+        && leg_lower_flex_rad.is_finite()
+        && leg_splay_rad.is_finite()
+        && wing_flap_rad.is_finite()
+        && wing_unfold.is_finite()
+        && tail_yaw_rad.is_finite()
+        && tail_pitch_rad.is_finite();
+
+    SpeciesPoseSample {
+        clip,
+        archetype,
+        t_sec: safe_t,
+        u,
+        pelvis_offset_m,
+        pelvis_euler_rad,
+        torso_euler_rad,
+        head_euler_rad,
+        jaw_open_rad,
+        ear_rx_rad,
+        arm_l_upper_rx_rad,
+        arm_r_upper_rx_rad,
+        elbow_l_rx_rad,
+        elbow_r_rx_rad,
+        limb_stride_rad,
+        leg_lower_flex_rad,
+        leg_splay_rad,
+        wing_flap_rad,
+        wing_unfold,
+        tail_yaw_rad,
+        tail_pitch_rad,
+        gel_scale,
+        finite,
+    }
+}
+
+pub fn evaluate_species_authentic_pose_by_name(
+    clip_name: &str,
+    t_sec: f32,
+    archetype_raw: &str,
+    height_m: f32,
+    length_m: f32,
+) -> Option<SpeciesPoseSample> {
+    let clip = SpeciesAuthenticClipId::from_str_id(clip_name)?;
+    let arch = CreatureArchetypeKey::parse_alias(archetype_raw);
+    Some(evaluate_species_authentic_pose(
+        clip, t_sec, arch, height_m, length_m,
+    ))
+}
+

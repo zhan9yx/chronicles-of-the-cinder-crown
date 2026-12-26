@@ -1118,7 +1118,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 176,
     maxPrimitives: 244,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'volcanic_hide', 'sulfur_sac', 'venom_fin']),
+    sharedMaterialKeys: Object.freeze(['scale_chitin', 'volcanic_hide', 'sulfur_sac', 'venom_fin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

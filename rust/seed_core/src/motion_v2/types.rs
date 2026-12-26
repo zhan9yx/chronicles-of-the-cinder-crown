@@ -2079,3 +2079,708 @@ pub struct HumanoidLifePostureSpec {
     pub suppressed_layers: &'static [&'static str],
 }
 
+/// Canonical 8 creature body archetypes matching JS `ARCHETYPE_ACTION_CATALOG`
+/// and Godot `CreatureAnimator.ARCHETYPE_ACTION_CATALOG`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CreatureArchetypeKey {
+    Quadruped,
+    Biped,
+    AvianWinged,
+    CrustaceanArachnid,
+    Aquatic,
+    Serpentine,
+    Gel,
+    FloatingEthereal,
+}
+
+impl CreatureArchetypeKey {
+    pub const ALL: [Self; 8] = [
+        Self::Quadruped,
+        Self::Biped,
+        Self::AvianWinged,
+        Self::CrustaceanArachnid,
+        Self::Aquatic,
+        Self::Serpentine,
+        Self::Gel,
+        Self::FloatingEthereal,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Quadruped => "quadruped",
+            Self::Biped => "biped",
+            Self::AvianWinged => "avian_winged",
+            Self::CrustaceanArachnid => "crustacean_arachnid",
+            Self::Aquatic => "aquatic",
+            Self::Serpentine => "serpentine",
+            Self::Gel => "gel",
+            Self::FloatingEthereal => "floating_ethereal",
+        }
+    }
+
+    pub fn parse_alias(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "quadruped" | "equine" | "ruminant" | "canid_felid" | "swine_bear" => Self::Quadruped,
+            "biped" | "humanoid" | "colossal_boss" => Self::Biped,
+            "avian" | "avian_winged" | "winged_drake" => Self::AvianWinged,
+            "arachnid" | "crustacean_arachnid" => Self::CrustaceanArachnid,
+            "aquatic" | "serpentine_aquatic" => Self::Aquatic,
+            "serpentine" => Self::Serpentine,
+            "gel" | "slime" | "slime_elemental" | "slime_amorphous" => Self::Gel,
+            "floating_ethereal" => Self::FloatingEthereal,
+            _ => Self::Quadruped,
+        }
+    }
+
+    pub const fn from_topology(topology: RigTopologyId) -> Self {
+        match topology {
+            RigTopologyId::Equine
+            | RigTopologyId::Ruminant
+            | RigTopologyId::CanidFelid
+            | RigTopologyId::SwineBear => Self::Quadruped,
+            RigTopologyId::Humanoid => Self::Biped,
+            RigTopologyId::Avian | RigTopologyId::WingedDrake => Self::AvianWinged,
+            RigTopologyId::Arachnid => Self::CrustaceanArachnid,
+            RigTopologyId::Aquatic => Self::Aquatic,
+            RigTopologyId::Serpentine => Self::Serpentine,
+            RigTopologyId::SlimeAmorphous => Self::Gel,
+        }
+    }
+}
+
+/// All 17 race-authentic wild monster action clips mirrored 1:1 across JS, Rust, and Godot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeciesAuthenticClipId {
+    WolfSnarlStalk,
+    BearRearRoar,
+    BoarMudWallow,
+    SlimeSplitPulse,
+    SlimeAbsorb,
+    SpiderWebDrop,
+    SpiderThreatRear,
+    BatEchoScreech,
+    BatSwoopDive,
+    LizardSwimAmbush,
+    ShambleLunge,
+    CorpseFeast,
+    BoulderHeave,
+    TrollRegenCrouch,
+    GoatmanRamButt,
+    RatBurrowScurry,
+    BanditWhistleSignal,
+}
+
+impl SpeciesAuthenticClipId {
+    pub const ALL: [Self; 17] = [
+        Self::WolfSnarlStalk,
+        Self::BearRearRoar,
+        Self::BoarMudWallow,
+        Self::SlimeSplitPulse,
+        Self::SlimeAbsorb,
+        Self::SpiderWebDrop,
+        Self::SpiderThreatRear,
+        Self::BatEchoScreech,
+        Self::BatSwoopDive,
+        Self::LizardSwimAmbush,
+        Self::ShambleLunge,
+        Self::CorpseFeast,
+        Self::BoulderHeave,
+        Self::TrollRegenCrouch,
+        Self::GoatmanRamButt,
+        Self::RatBurrowScurry,
+        Self::BanditWhistleSignal,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::WolfSnarlStalk => "wolf_snarl_stalk",
+            Self::BearRearRoar => "bear_rear_roar",
+            Self::BoarMudWallow => "boar_mud_wallow",
+            Self::SlimeSplitPulse => "slime_split_pulse",
+            Self::SlimeAbsorb => "slime_absorb",
+            Self::SpiderWebDrop => "spider_web_drop",
+            Self::SpiderThreatRear => "spider_threat_rear",
+            Self::BatEchoScreech => "bat_echo_screech",
+            Self::BatSwoopDive => "bat_swoop_dive",
+            Self::LizardSwimAmbush => "lizard_swim_ambush",
+            Self::ShambleLunge => "shamble_lunge",
+            Self::CorpseFeast => "corpse_feast",
+            Self::BoulderHeave => "boulder_heave",
+            Self::TrollRegenCrouch => "troll_regen_crouch",
+            Self::GoatmanRamButt => "goatman_ram_butt",
+            Self::RatBurrowScurry => "rat_burrow_scurry",
+            Self::BanditWhistleSignal => "bandit_whistle_signal",
+        }
+    }
+
+    pub fn from_str_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "wolf_snarl_stalk" => Some(Self::WolfSnarlStalk),
+            "bear_rear_roar" => Some(Self::BearRearRoar),
+            "boar_mud_wallow" => Some(Self::BoarMudWallow),
+            "slime_split_pulse" => Some(Self::SlimeSplitPulse),
+            "slime_absorb" => Some(Self::SlimeAbsorb),
+            "spider_web_drop" => Some(Self::SpiderWebDrop),
+            "spider_threat_rear" => Some(Self::SpiderThreatRear),
+            "bat_echo_screech" => Some(Self::BatEchoScreech),
+            "bat_swoop_dive" => Some(Self::BatSwoopDive),
+            "lizard_swim_ambush" => Some(Self::LizardSwimAmbush),
+            "shamble_lunge" => Some(Self::ShambleLunge),
+            "corpse_feast" => Some(Self::CorpseFeast),
+            "boulder_heave" => Some(Self::BoulderHeave),
+            "troll_regen_crouch" => Some(Self::TrollRegenCrouch),
+            "goatman_ram_butt" => Some(Self::GoatmanRamButt),
+            "rat_burrow_scurry" => Some(Self::RatBurrowScurry),
+            "bandit_whistle_signal" => Some(Self::BanditWhistleSignal),
+            _ => None,
+        }
+    }
+}
+
+/// Pure-data specification for a species-authentic wild monster clip.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpeciesAuthenticClipSpec {
+    pub id: SpeciesAuthenticClipId,
+    pub key: &'static str,
+    pub label_en: &'static str,
+    pub category: &'static str,
+    pub species: &'static [&'static str],
+    pub archetypes: &'static [CreatureArchetypeKey],
+    pub fallback: &'static str,
+    pub duration_sec: f32,
+    pub is_loop: bool,
+    pub layer: &'static str,
+    pub uses_gel_deform: bool,
+}
+
+pub const SPECIES_AUTHENTIC_CLIPS: [SpeciesAuthenticClipSpec; 17] = [
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::WolfSnarlStalk,
+        key: "wolf_snarl_stalk",
+        label_en: "Wolf Snarl Stalk",
+        category: "predatory_stalk",
+        species: &["wolf", "hound", "direwolf", "canid"],
+        archetypes: &[CreatureArchetypeKey::Quadruped],
+        fallback: "prowl",
+        duration_sec: 1.2,
+        is_loop: true,
+        layer: "locomotion",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::BearRearRoar,
+        key: "bear_rear_roar",
+        label_en: "Bear Rear Roar",
+        category: "intimidation",
+        species: &["bear", "grizzly", "mossback_bear"],
+        archetypes: &[CreatureArchetypeKey::Quadruped, CreatureArchetypeKey::Biped],
+        fallback: "roar",
+        duration_sec: 1.5,
+        is_loop: false,
+        layer: "social",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::BoarMudWallow,
+        key: "boar_mud_wallow",
+        label_en: "Boar Mud Wallow",
+        category: "habit_forage",
+        species: &["boar", "pig", "swine"],
+        archetypes: &[CreatureArchetypeKey::Quadruped],
+        fallback: "graze",
+        duration_sec: 1.4,
+        is_loop: true,
+        layer: "contact",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::SlimeSplitPulse,
+        key: "slime_split_pulse",
+        label_en: "Slime Split Pulse",
+        category: "species_signature",
+        species: &["slime", "mire_gel", "ooze"],
+        archetypes: &[
+            CreatureArchetypeKey::Gel,
+            CreatureArchetypeKey::FloatingEthereal,
+        ],
+        fallback: "special",
+        duration_sec: 1.2,
+        is_loop: true,
+        layer: "combat",
+        uses_gel_deform: true,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::SlimeAbsorb,
+        key: "slime_absorb",
+        label_en: "Slime Absorb",
+        category: "combat_special",
+        species: &["slime", "mire_gel", "ooze"],
+        archetypes: &[
+            CreatureArchetypeKey::Gel,
+            CreatureArchetypeKey::FloatingEthereal,
+        ],
+        fallback: "attack",
+        duration_sec: 1.3,
+        is_loop: false,
+        layer: "combat",
+        uses_gel_deform: true,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::SpiderWebDrop,
+        key: "spider_web_drop",
+        label_en: "Spider Web Drop",
+        category: "ambush",
+        species: &["spider", "cave_weaver", "arachnid"],
+        archetypes: &[CreatureArchetypeKey::CrustaceanArachnid],
+        fallback: "prowl",
+        duration_sec: 1.4,
+        is_loop: true,
+        layer: "locomotion",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::SpiderThreatRear,
+        key: "spider_threat_rear",
+        label_en: "Spider Threat Rear",
+        category: "intimidation",
+        species: &["spider", "cave_weaver", "arachnid"],
+        archetypes: &[CreatureArchetypeKey::CrustaceanArachnid],
+        fallback: "roar",
+        duration_sec: 1.3,
+        is_loop: true,
+        layer: "social",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::BatEchoScreech,
+        key: "bat_echo_screech",
+        label_en: "Bat Echo Screech",
+        category: "perception_combat",
+        species: &["bat", "giant_bat", "cave_bat"],
+        archetypes: &[CreatureArchetypeKey::AvianWinged],
+        fallback: "roar",
+        duration_sec: 1.2,
+        is_loop: true,
+        layer: "perception",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::BatSwoopDive,
+        key: "bat_swoop_dive",
+        label_en: "Bat Swoop Dive",
+        category: "aerial_combat",
+        species: &["bat", "giant_bat", "raptor", "wyvern"],
+        archetypes: &[CreatureArchetypeKey::AvianWinged],
+        fallback: "fly_flap",
+        duration_sec: 1.3,
+        is_loop: false,
+        layer: "combat",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::LizardSwimAmbush,
+        key: "lizard_swim_ambush",
+        label_en: "Lizard Swim Ambush",
+        category: "ambush",
+        species: &["lizardfolk", "lizard", "crocodilian", "marsh_stalker"],
+        archetypes: &[
+            CreatureArchetypeKey::Aquatic,
+            CreatureArchetypeKey::Serpentine,
+            CreatureArchetypeKey::Biped,
+            CreatureArchetypeKey::Quadruped,
+        ],
+        fallback: "swim",
+        duration_sec: 1.3,
+        is_loop: false,
+        layer: "combat",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::ShambleLunge,
+        key: "shamble_lunge",
+        label_en: "Shamble Lunge",
+        category: "combat_locomotion",
+        species: &["zombie", "ghoul", "undead"],
+        archetypes: &[CreatureArchetypeKey::Biped],
+        fallback: "attack",
+        duration_sec: 1.35,
+        is_loop: false,
+        layer: "combat",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::CorpseFeast,
+        key: "corpse_feast",
+        label_en: "Corpse Feast",
+        category: "habit_forage",
+        species: &["zombie", "ghoul", "scavenger", "wolf"],
+        archetypes: &[CreatureArchetypeKey::Biped, CreatureArchetypeKey::Quadruped],
+        fallback: "graze",
+        duration_sec: 1.4,
+        is_loop: true,
+        layer: "contact",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::BoulderHeave,
+        key: "boulder_heave",
+        label_en: "Boulder Heave",
+        category: "combat_heavy",
+        species: &["ogre", "troll", "giant", "brute"],
+        archetypes: &[CreatureArchetypeKey::Biped],
+        fallback: "attack_stomp",
+        duration_sec: 1.5,
+        is_loop: false,
+        layer: "combat",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::TrollRegenCrouch,
+        key: "troll_regen_crouch",
+        label_en: "Troll Regen Crouch",
+        category: "habit_recovery",
+        species: &["troll", "ogre"],
+        archetypes: &[CreatureArchetypeKey::Biped],
+        fallback: "sleep",
+        duration_sec: 1.6,
+        is_loop: true,
+        layer: "contact",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::GoatmanRamButt,
+        key: "goatman_ram_butt",
+        label_en: "Goatman Ram Butt",
+        category: "combat_charge",
+        species: &["goatman", "boarfolk", "ram", "minotaur"],
+        archetypes: &[CreatureArchetypeKey::Biped, CreatureArchetypeKey::Quadruped],
+        fallback: "attack_charge",
+        duration_sec: 1.35,
+        is_loop: false,
+        layer: "combat",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::RatBurrowScurry,
+        key: "rat_burrow_scurry",
+        label_en: "Rat Burrow Scurry",
+        category: "habit_forage",
+        species: &["giant_rat", "rat", "rodent", "squirrel", "badger"],
+        archetypes: &[CreatureArchetypeKey::Quadruped],
+        fallback: "prowl",
+        duration_sec: 1.1,
+        is_loop: true,
+        layer: "contact",
+        uses_gel_deform: false,
+    },
+    SpeciesAuthenticClipSpec {
+        id: SpeciesAuthenticClipId::BanditWhistleSignal,
+        key: "bandit_whistle_signal",
+        label_en: "Bandit Whistle Signal",
+        category: "social_tactical",
+        species: &["bandit", "raider", "goblin", "orc"],
+        archetypes: &[CreatureArchetypeKey::Biped],
+        fallback: "signal",
+        duration_sec: 1.45,
+        is_loop: false,
+        layer: "social",
+        uses_gel_deform: false,
+    },
+];
+
+pub fn species_clip_spec(clip_id: SpeciesAuthenticClipId) -> &'static SpeciesAuthenticClipSpec {
+    for spec in &SPECIES_AUTHENTIC_CLIPS {
+        if spec.id == clip_id {
+            return spec;
+        }
+    }
+    &SPECIES_AUTHENTIC_CLIPS[0]
+}
+
+pub fn lookup_species_clip_spec(clip_name: &str) -> Option<&'static SpeciesAuthenticClipSpec> {
+    SpeciesAuthenticClipId::from_str_id(clip_name).map(species_clip_spec)
+}
+
+/// Canonical per-archetype action taxonomy entry shared across JS, Rust, and Godot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArchetypeActionCatalogEntry {
+    pub archetype: CreatureArchetypeKey,
+    pub aliases: &'static [&'static str],
+    pub locomotion: &'static [&'static str],
+    pub combat: &'static [&'static str],
+    pub habit_forage: &'static [&'static str],
+    pub social_alert: &'static [&'static str],
+    pub reactions: &'static [&'static str],
+    pub species_signature: &'static [&'static str],
+}
+
+const COMMON_REACTIONS: &[&str] = &["hit_flinch", "stagger", "death"];
+
+pub const ARCHETYPE_ACTION_CATALOG: [ArchetypeActionCatalogEntry; 8] = [
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::Quadruped,
+        aliases: &["quadruped"],
+        locomotion: &[
+            "idle", "walk", "trot", "run", "gallop", "prowl", "backstep", "hop", "turn",
+        ],
+        combat: &[
+            "attack",
+            "attack_bite",
+            "attack_charge",
+            "attack_pounce",
+            "attack_stomp",
+            "attack_tail_sweep",
+        ],
+        habit_forage: &[
+            "graze", "sleep", "sip", "chew", "ruminate", "root", "wake", "settle", "bask",
+            "groom", "scratch", "startle", "relax", "brace", "huddle", "pull", "unload", "refuse",
+            "dig",
+        ],
+        social_alert: &[
+            "roar", "alert", "look", "scan", "listen", "sniff", "nod", "claim", "yield", "glance",
+        ],
+        reactions: COMMON_REACTIONS,
+        species_signature: &[
+            "wolf_snarl_stalk",
+            "bear_rear_roar",
+            "boar_mud_wallow",
+            "lizard_swim_ambush",
+            "corpse_feast",
+            "goatman_ram_butt",
+            "rat_burrow_scurry",
+        ],
+    },
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::Biped,
+        aliases: &["biped", "colossal_boss"],
+        locomotion: &[
+            "idle", "walk", "run", "backstep", "crouch", "sit", "lie_down", "turn",
+        ],
+        combat: &[
+            "attack",
+            "attack_charge",
+            "attack_stomp",
+            "attack_claw_l",
+            "attack_claw_r",
+            "attack_tail_sweep",
+            "attack_thrust",
+            "attack_sweep",
+            "attack_cleave",
+            "attack_smash",
+            "attack_cast",
+            "draw_bow",
+            "guard_shield",
+        ],
+        habit_forage: &[
+            "sleep", "crouch", "sit", "lie_down", "sip", "chew", "wake", "settle", "bask", "groom",
+            "scratch", "startle", "relax", "brace", "huddle", "pull", "unload", "refuse", "dig",
+        ],
+        social_alert: &[
+            "roar", "look", "scan", "listen", "sniff", "speak", "nod", "offer", "claim", "yield",
+            "signal", "horn", "check", "parley", "glance",
+        ],
+        reactions: COMMON_REACTIONS,
+        species_signature: &[
+            "bear_rear_roar",
+            "lizard_swim_ambush",
+            "shamble_lunge",
+            "corpse_feast",
+            "boulder_heave",
+            "troll_regen_crouch",
+            "goatman_ram_butt",
+            "bandit_whistle_signal",
+        ],
+    },
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::AvianWinged,
+        aliases: &["avian_winged", "avian", "winged_drake"],
+        locomotion: &[
+            "idle",
+            "walk",
+            "run",
+            "backstep",
+            "takeoff",
+            "fly_flap",
+            "fly_glide",
+            "land",
+            "bank",
+            "hang",
+            "turn",
+        ],
+        combat: &[
+            "attack",
+            "attack_bite",
+            "attack_claw_l",
+            "attack_claw_r",
+            "attack_pounce",
+            "attack_wing_gust",
+            "attack_breath",
+            "attack_tail_sweep",
+        ],
+        habit_forage: &[
+            "graze", "sleep", "preen", "sip", "peck", "wake", "settle", "bask", "groom", "startle",
+            "relax", "brace", "huddle", "nest", "hang", "fan",
+        ],
+        social_alert: &[
+            "roar", "look", "scan", "listen", "nod", "claim", "yield", "glance",
+        ],
+        reactions: COMMON_REACTIONS,
+        species_signature: &["bat_echo_screech", "bat_swoop_dive"],
+    },
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::CrustaceanArachnid,
+        aliases: &["crustacean_arachnid", "arachnid"],
+        locomotion: &["idle", "walk", "run", "prowl", "backstep", "turn"],
+        combat: &[
+            "attack",
+            "attack_bite",
+            "attack_claw_l",
+            "attack_claw_r",
+            "attack_charge",
+        ],
+        habit_forage: &[
+            "sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "dig",
+            "shed", "weave",
+        ],
+        social_alert: &[
+            "look", "scan", "listen", "sniff", "signal", "claim", "yield", "glance",
+        ],
+        reactions: COMMON_REACTIONS,
+        species_signature: &["spider_web_drop", "spider_threat_rear"],
+    },
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::Aquatic,
+        aliases: &["aquatic", "serpentine_aquatic"],
+        locomotion: &["idle", "swim", "dive", "surface", "bank", "turn"],
+        combat: &[
+            "attack",
+            "attack_bite",
+            "attack_charge",
+            "attack_tail_sweep",
+            "attack_breach_slam",
+        ],
+        habit_forage: &[
+            "sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "nest",
+        ],
+        social_alert: &["roar", "look", "scan", "listen", "glance"],
+        reactions: COMMON_REACTIONS,
+        species_signature: &["lizard_swim_ambush"],
+    },
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::Serpentine,
+        aliases: &["serpentine"],
+        locomotion: &["idle", "walk", "run", "prowl", "coil", "turn"],
+        combat: &[
+            "attack",
+            "attack_bite",
+            "attack_charge",
+            "attack_tail_sweep",
+            "attack_breath",
+        ],
+        habit_forage: &[
+            "sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "shed",
+            "coil",
+        ],
+        social_alert: &["roar", "look", "scan", "listen", "sniff", "glance"],
+        reactions: COMMON_REACTIONS,
+        species_signature: &["lizard_swim_ambush"],
+    },
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::Gel,
+        aliases: &["gel", "slime", "slime_elemental"],
+        locomotion: &["idle", "walk", "run", "prowl", "backstep", "drift"],
+        combat: &["attack", "attack_charge", "attack_pounce", "special"],
+        habit_forage: &[
+            "sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "drift",
+        ],
+        social_alert: &["look", "scan", "glance"],
+        reactions: COMMON_REACTIONS,
+        species_signature: &["slime_split_pulse", "slime_absorb"],
+    },
+    ArchetypeActionCatalogEntry {
+        archetype: CreatureArchetypeKey::FloatingEthereal,
+        aliases: &["floating_ethereal"],
+        locomotion: &["idle", "walk", "run", "bank", "drift", "turn"],
+        combat: &["attack", "attack_breath", "attack_cast", "special"],
+        habit_forage: &[
+            "sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "drift",
+        ],
+        social_alert: &[
+            "roar", "look", "scan", "listen", "speak", "signal", "glance",
+        ],
+        reactions: COMMON_REACTIONS,
+        species_signature: &["slime_split_pulse", "slime_absorb"],
+    },
+];
+
+pub fn archetype_action_catalog(key: CreatureArchetypeKey) -> &'static ArchetypeActionCatalogEntry {
+    for entry in &ARCHETYPE_ACTION_CATALOG {
+        if entry.archetype == key {
+            return entry;
+        }
+    }
+    &ARCHETYPE_ACTION_CATALOG[0]
+}
+
+pub fn archetype_action_catalog_by_str(raw: &str) -> &'static ArchetypeActionCatalogEntry {
+    archetype_action_catalog(CreatureArchetypeKey::parse_alias(raw))
+}
+
+/// Resolution result mirroring JS `resolveActionPose` and Godot `resolve_species_action_pose`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeciesPoseResolution {
+    pub ok: bool,
+    pub key: String,
+    pub resolved_clip: &'static str,
+    pub archetype: CreatureArchetypeKey,
+    pub compatible: bool,
+    pub fallback: &'static str,
+    pub used_fallback: bool,
+    pub duration_sec: f32,
+    pub is_loop: bool,
+    pub uses_gel_deform: bool,
+}
+
+pub fn resolve_species_action_pose(
+    clip_name: &str,
+    archetype_raw: &str,
+    strict_archetype: bool,
+) -> SpeciesPoseResolution {
+    let archetype = CreatureArchetypeKey::parse_alias(archetype_raw);
+    if let Some(spec) = lookup_species_clip_spec(clip_name) {
+        let compatible = spec.archetypes.contains(&archetype);
+        let used_fallback = strict_archetype && !compatible;
+        return SpeciesPoseResolution {
+            ok: true,
+            key: spec.key.to_string(),
+            resolved_clip: if used_fallback {
+                spec.fallback
+            } else {
+                spec.key
+            },
+            archetype,
+            compatible,
+            fallback: spec.fallback,
+            used_fallback,
+            duration_sec: spec.duration_sec,
+            is_loop: spec.is_loop,
+            uses_gel_deform: spec.uses_gel_deform,
+        };
+    }
+    SpeciesPoseResolution {
+        ok: false,
+        key: clip_name.trim().to_ascii_lowercase(),
+        resolved_clip: "idle",
+        archetype,
+        compatible: false,
+        fallback: "idle",
+        used_fallback: true,
+        duration_sec: 1.0,
+        is_loop: true,
+        uses_gel_deform: false,
+    }
+}
+
+

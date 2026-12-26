@@ -85,7 +85,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const BRONZE_DARK = paint('metal', 0x6e4415)(0, 0, 0);
   const BRONZE_SHADE = paint('metal', 0x45290b)(0, 0, 0);
 
-  const MAT_SCALE = 'matte_voxel';
+  const MAT_SCALE = 'scale_chitin';
   const MAT_METAL = 'metallic_forged';
   const MAT_RUNE = 'emissive_rune';
 

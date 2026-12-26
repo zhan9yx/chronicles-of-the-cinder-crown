@@ -896,7 +896,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 148,
     maxPrimitives: 210,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'umber_fur', 'forest_moss', 'bone_claw']),
+    sharedMaterialKeys: Object.freeze(['fur', 'umber_fur', 'forest_moss', 'bone_claw']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
