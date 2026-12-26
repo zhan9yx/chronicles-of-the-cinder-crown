@@ -42,6 +42,7 @@ export const EYEBROW_IDS = Object.freeze(Object.keys(faceProfilesData.eyebrows))
 export const BEARD_IDS = Object.freeze(Object.keys(faceProfilesData.beards));
 export const EAR_HORN_ATTACHMENT_IDS = Object.freeze(Object.keys(faceProfilesData.earHornAttachments));
 export const TATTOO_SCAR_IDS = Object.freeze(Object.keys(faceProfilesData.tattooScars));
+export const FACE_ACCESSORY_IDS = Object.freeze(Object.keys(faceProfilesData.faceAccessories));
 
 export const HAIR_RENDER_VARIANTS = Object.freeze([
   ...slotMappingData.hairVsHeadwearPolicy.renderVariants,
@@ -90,6 +91,14 @@ export function getTattooScarPreset(markId = null) {
   if (markId === null || markId === undefined) return null;
   if (Object.prototype.hasOwnProperty.call(faceProfilesData.tattooScars, markId)) {
     return faceProfilesData.tattooScars[markId];
+  }
+  return null;
+}
+
+export function getFaceAccessoryPreset(accessoryId = null) {
+  if (accessoryId === null || accessoryId === undefined) return null;
+  if (Object.prototype.hasOwnProperty.call(faceProfilesData.faceAccessories, accessoryId)) {
+    return faceProfilesData.faceAccessories[accessoryId];
   }
   return null;
 }
@@ -553,6 +562,56 @@ export function sculptHairstyleComponent(brush, options = {}) {
         brush.ellipsoidM(sgn * 0.062 * sXZ, chinY - 0.084, -0.108 * sXZ, 0.018 * sXZ, 0.009, 0.018 * sXZ, brassHex, 'brass_metal');
       }
     }
+  } else if (kind === 'ranger_swept') {
+    if (showCrown) {
+      // Feathered swept-back ranger ridge locks curving backward from brow line
+      for (const [xOff, yPeak, zEnd] of [[-0.056, 1.03, -0.118], [-0.018, 1.05, -0.130], [0.022, 1.05, -0.128], [0.058, 1.02, -0.114]]) {
+        brush.polyCapsuleM([
+          { x: xOff * sXZ, y: yAt(0.91), z: 0.048 * sXZ, r: 0.021 * sXZ },
+          { x: (xOff * 1.12) * sXZ, y: yAt(yPeak), z: -0.026 * sXZ, r: 0.021 * sXZ },
+          { x: (xOff * 1.08) * sXZ, y: yAt(0.82), z: zEnd * sXZ, r: 0.016 * sXZ },
+        ], Math.abs(xOff) < 0.03 ? hp.sampleLight : hairColFn, hairMat);
+      }
+    }
+    if (showRearExt) {
+      // Swept tapered wolf-tail nape drape anchored continuously into occipital shell
+      brush.polyCapsuleM([
+        { x: 0, y: yAt(0.42), z: -0.094 * sXZ, r: 0.032 * sXZ },
+        { x: 0, y: yAt(0.18), z: -0.116 * sXZ, r: 0.026 * sXZ },
+        { x: 0, y: chinY - 0.036, z: -0.128 * sXZ, r: 0.020 * sXZ },
+        { x: 0, y: chinY - 0.088, z: -0.134 * sXZ, r: 0.014 * sXZ },
+      ], hairColFn, hairMat);
+      for (const sgn of [-1, 1]) {
+        brush.polyCapsuleM([
+          { x: sgn * 0.072 * sXZ, y: yAt(0.48), z: -0.068 * sXZ, r: 0.019 * sXZ },
+          { x: sgn * 0.088 * sXZ, y: yAt(0.20), z: -0.096 * sXZ, r: 0.015 * sXZ },
+          { x: sgn * 0.078 * sXZ, y: chinY - 0.018, z: -0.112 * sXZ, r: 0.011 * sXZ },
+        ], hp.sampleDark, hairMat);
+      }
+    }
+  } else if (kind === 'braided_crown') {
+    if (showCrown) {
+      // Continuous braided coronet halo wrapping smoothly around upper skull perimeter
+      const ringSegs = 16;
+      for (let i = 0; i < ringSegs; i += 1) {
+        const a0 = (i / ringSegs) * Math.PI * 2;
+        const a1 = ((i + 1) / ringSegs) * Math.PI * 2;
+        const rx = 0.106 * sXZ;
+        const rzF = 0.102 * sXZ;
+        const rzB = 0.114 * sXZ;
+        const z0 = Math.sin(a0) >= 0 ? Math.sin(a0) * rzF : Math.sin(a0) * rzB;
+        const z1 = Math.sin(a1) >= 0 ? Math.sin(a1) * rzF : Math.sin(a1) * rzB;
+        const p0 = [Math.cos(a0) * rx, yAt(0.84 + Math.sin(a0 * 2) * 0.02), -0.008 * sXZ + z0];
+        const p1 = [Math.cos(a1) * rx, yAt(0.84 + Math.sin(a1 * 2) * 0.02), -0.008 * sXZ + z1];
+        const r = (i % 2 === 0 ? 0.022 : 0.019) * sXZ;
+        brush.capsuleM(p0, p1, r, r, i % 4 === 0 ? hp.sampleLight : hairColFn, hairMat);
+      }
+    }
+    if (showRearExt) {
+      // Sculpted braided occipital chignon coil with brass clasp
+      brush.ellipsoidM(0, yAt(0.36), -0.114 * sXZ, 0.048 * sXZ, 0.042, 0.036 * sXZ, hairColFn, hairMat);
+      brush.ellipsoidM(0, yAt(0.36), -0.144 * sXZ, 0.018 * sXZ, 0.014, 0.012 * sXZ, brassHex, 'brass_metal');
+    }
   }
 
   return deepFreeze({
@@ -769,7 +828,7 @@ export function sculptBeardComponent(brush, options = {}) {
   const kind = preset.styleKind;
 
   // Upper mustache bridge cleanly above mouth window (mouthY + 1)
-  if (kind !== 'stubble_shadow') {
+  if (kind !== 'stubble_shadow' && kind !== 'chin_curtain') {
     for (let gx = -3; gx <= 3; gx += 1) {
       const yOff = Math.abs(gx) === 3 ? -1 : 0;
       const gy = mouthY + 1 + yOff;
@@ -851,6 +910,68 @@ export function sculptBeardComponent(brush, options = {}) {
         { x: sgn * 0.026 * sXZ, y: chinY - preset.dropBelowChinM, z: (fzV + 0.6) * vs, r: 0.013 * sXZ },
       ], beardCol, mat);
       brush.ellipsoidM(sgn * 0.030 * sXZ, chinY - 0.052, (fzV + 0.4) * vs, 0.020 * sXZ, 0.009, 0.020 * sXZ, brassHex, 'brass_metal');
+    }
+  } else if (kind === 'chin_curtain') {
+    // Clean-shaven upper lip, full jaw-strap curtain connecting both sideburns under the chin
+    brush.loftYM(
+      chinY - preset.dropBelowChinM,
+      (mouthY + 2) * vs,
+      (_yM, t) => {
+        const rx = (0.068 + smoothstep(0, 1, t) * 0.034) * sXZ;
+        const rzF = (0.088 + t * 0.012) * sXZ;
+        return [0, 0.010 * sXZ, rx, rzF, 0.034 * sXZ, 2.45, 2.1];
+      },
+      beardCol,
+      mat,
+      (gx, gy, gz, wx, wy, wz) => {
+        if (isMouthWindow(gx, gy, gz)) return false;
+        // Leave clean-shaven cheek front beside nose/mouth
+        if (wy > (mouthY - 2) * vs && Math.abs(wx) < 0.052 * sXZ && wz > 0.035 * sXZ) return false;
+        return wz > -0.008 * sXZ;
+      }
+    );
+  } else if (kind === 'sea_captain_fork') {
+    // Bold waxed handlebar tips + dual flared forked chin points with brass band accent
+    for (const sgn of [-1, 1]) {
+      brush.capsuleM(
+        [sgn * 0.024 * sXZ, (mouthY + 1) * vs, (fzV + 0.5) * vs],
+        [sgn * 0.054 * sXZ, (mouthY + 1.5) * vs, (fzV - 0.2) * vs],
+        0.012 * sXZ,
+        0.009 * sXZ,
+        beardCol,
+        mat
+      );
+      brush.polyCapsuleM([
+        { x: sgn * 0.032 * sXZ, y: chinY + 0.016, z: (fzV - 1.5) * vs, r: 0.024 * sXZ },
+        { x: sgn * 0.036 * sXZ, y: chinY - 0.020, z: (fzV - 0.4) * vs, r: 0.021 * sXZ },
+        { x: sgn * 0.044 * sXZ, y: chinY - preset.dropBelowChinM, z: (fzV + 0.2) * vs, r: 0.014 * sXZ },
+      ], beardCol, mat);
+      brush.ellipsoidM(sgn * 0.039 * sXZ, chinY - 0.036, (fzV - 0.1) * vs, 0.018 * sXZ, 0.008, 0.018 * sXZ, brassHex, 'brass_metal');
+    }
+    brush.loftYM(
+      chinY - 0.010,
+      (mouthY - 1) * vs,
+      (_yM, t) => [0, 0.016 * sXZ, (0.064 + t * 0.026) * sXZ, (0.088 + t * 0.016) * sXZ, 0.032 * sXZ, 2.5, 2.1],
+      beardCol,
+      mat,
+      (gx, gy, gz, _wx, _wy, wz) => wz > 0.015 * sXZ && !isMouthWindow(gx, gy, gz)
+    );
+  } else if (kind === 'mutton_chops') {
+    // Classic flared side-whisker chops bridging cleanly to handlebar mustache with clean-shaven chin
+    for (const sgn of [-1, 1]) {
+      brush.polyCapsuleM([
+        { x: sgn * 0.088 * sXZ, y: (mouthY + 4) * vs, z: 0.024 * sXZ, r: 0.024 * sXZ },
+        { x: sgn * 0.096 * sXZ, y: (mouthY + 1) * vs, z: 0.046 * sXZ, r: 0.028 * sXZ },
+        { x: sgn * 0.072 * sXZ, y: chinY + 0.018, z: 0.064 * sXZ, r: 0.022 * sXZ },
+      ], beardCol, mat);
+      brush.capsuleM(
+        [sgn * 0.066 * sXZ, (mouthY + 1) * vs, 0.068 * sXZ],
+        [sgn * 0.026 * sXZ, (mouthY + 1) * vs, (fzV + 0.4) * vs],
+        0.016 * sXZ,
+        0.012 * sXZ,
+        beardCol,
+        mat
+      );
     }
   }
 
@@ -1044,6 +1165,122 @@ export function sculptEarHornComponent(brush, options = {}) {
         'fur'
       );
     }
+  } else if (kind === 'aasimar_halo' && !options.skipAuraIfSpeciesMounted) {
+    // Hovering luminous golden celestial ring + rear sunburst rays (continuous 26-connected!)
+    const haloGold = 0xffd454;
+    const haloCore = 0xfff6d1;
+    const cy = fm.crownY + 0.072;
+    const cz = -0.036 * sXZ;
+    const rx = 0.138 * sXZ;
+    const rz = 0.132 * sXZ;
+    const steps = 160;
+    let prevPt = null;
+    for (let i = 0; i <= steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const gx = Math.round((Math.cos(a) * rx) / vs);
+      const gz = Math.round((cz + Math.sin(a) * rz) / vs);
+      const gy = Math.round((cy + Math.sin(a) * 0.026) / vs);
+      brush.setV(gx, gy, gz, i % 4 === 0 ? haloCore : haloGold, 'glaze_gem');
+      brush.setV(gx, gy + 1, gz, haloGold, 'brass_metal');
+      if (prevPt) {
+        const dx = gx - prevPt[0];
+        const dz = gz - prevPt[2];
+        if (Math.abs(dx) > 1 || Math.abs(dz) > 1) {
+          brush.boxV(prevPt[0], gy, prevPt[2], gx, gy + 1, gz, haloGold, 'brass_metal');
+        }
+      }
+      prevPt = [gx, gy, gz];
+    }
+    for (let k = -2; k <= 2; k += 1) {
+      const a = -Math.PI * 0.5 + k * 0.28;
+      const bx = Math.round((Math.cos(a) * rx) / vs);
+      const bz = Math.round((cz + Math.sin(a) * rz) / vs);
+      const by = Math.round((cy + Math.sin(a) * 0.026) / vs);
+      const rayH = k === 0 ? 3 : 2;
+      for (let r = 0; r < rayH; r += 1) {
+        brush.setV(bx, by + r + 1, bz, r === rayH - 1 ? haloCore : haloGold, 'glaze_gem');
+      }
+    }
+  } else if (kind === 'dragonborn_forked_horn') {
+    const hX = fm.hornX ?? (0.066 * sXZ);
+    const hY = fm.hornY ?? (fm.chinY + 0.84 * fm.headH);
+    const brassCol = 0xd4a448;
+    for (const sgn of [-1, 1]) {
+      brush.polyCapsuleM([
+        { x: sgn * (hX - 0.010 * sXZ), y: hY - 0.020, z: 0.012 * sXZ, r: 0.023 * sXZ },
+        { x: sgn * (hX + 0.024 * sXZ), y: hY + 0.016, z: -0.044 * sXZ, r: 0.019 * sXZ },
+        { x: sgn * (hX + 0.046 * sXZ), y: hY + 0.056, z: -0.106 * sXZ, r: 0.014 * sXZ },
+        { x: sgn * (hX + 0.058 * sXZ), y: hY + 0.088, z: -0.162 * sXZ, r: 0.008 * sXZ },
+      ], hornBaseHex, 'bone_horn');
+      // Brass cuff ring around horn root + swept upper secondary fork tine
+      brush.ellipsoidM(sgn * (hX + 0.024 * sXZ), hY + 0.016, -0.044 * sXZ, 0.023 * sXZ, 0.012, 0.020 * sXZ, brassCol, 'brass_metal');
+      brush.capsuleM(
+        [sgn * (hX + 0.026 * sXZ), hY + 0.018, -0.048 * sXZ],
+        [sgn * (hX + 0.068 * sXZ), hY - 0.016, -0.126 * sXZ],
+        0.013 * sXZ,
+        0.007 * sXZ,
+        hornTipHex,
+        'bone_horn'
+      );
+    }
+  } else if (kind === 'bladekin_fin_ear') {
+    const silverHex = 0xdbe4f0;
+    const cyanGlow = 0x52e0ff;
+    for (const sgn of [-1, 1]) {
+      brush.polyCapsuleM([
+        { x: sgn * (earX - 0.010 * sXZ), y: earY - 0.004, z: -0.008 * sXZ, r: 0.016 * sXZ },
+        { x: sgn * (earX + 0.028 * sXZ), y: earY + 0.014, z: -0.026 * sXZ, r: 0.013 * sXZ },
+        { x: sgn * (earX + 0.064 * sXZ), y: earY + 0.042, z: -0.050 * sXZ, r: 0.008 * sXZ },
+      ], skinBaseHex, 'skin_living');
+      // Silver & cyan astral fin blade edge trailing along upper ear ridge
+      brush.capsuleM(
+        [sgn * (earX + 0.016 * sXZ), earY + 0.018, -0.020 * sXZ],
+        [sgn * (earX + 0.068 * sXZ), earY + 0.056, -0.048 * sXZ],
+        0.009 * sXZ,
+        0.006 * sXZ,
+        silverHex,
+        'forged_metal'
+      );
+      brush.capsuleM(
+        [sgn * (earX + 0.032 * sXZ), earY + 0.020, -0.032 * sXZ],
+        [sgn * (earX + 0.062 * sXZ), earY + 0.034, -0.066 * sXZ],
+        0.008 * sXZ,
+        0.006 * sXZ,
+        cyanGlow,
+        'glaze_gem'
+      );
+    }
+  } else if (kind === 'myconid_spore_cap' && !options.skipAuraIfSpeciesMounted) {
+    // Broad spotted mushroom cap crown + pale radial gills resting snugly on dome
+    const capMid = 0x3b2d75;
+    const capTeal = 0x165e63;
+    const gillCream = 0xd9d2c5;
+    const sporeCyan = 0x2dd4bf;
+    const capBaseY = fm.chinY + fm.headH * 0.72;
+    const capRx = 0.205 * sXZ;
+    const capRz = 0.205 * sXZ;
+    const capH = 0.118;
+    for (let iy = 0; iy <= Math.round(capH / vs); iy += 1) {
+      const dyM = iy * vs;
+      const t = Math.min(1, dyM / capH);
+      const rScale = Math.sqrt(Math.max(0.08, 1 - t * t * 0.90));
+      for (let gz = -21; gz <= 21; gz += 1) {
+        for (let gx = -21; gx <= 21; gx += 1) {
+          const xm = gx * vs;
+          const zm = gz * vs;
+          const r = Math.hypot(xm / (capRx * rScale), zm / (capRz * rScale));
+          if (r > 1.0) continue;
+          if (iy === 0 && r > 0.36) {
+            const gWave = Math.cos(Math.atan2(zm, xm) * 14);
+            brush.setV(gx, Math.round((capBaseY + dyM) / vs), gz, gWave > 0.1 ? gillCream : sporeCyan, gWave > 0.1 ? 'linen_cloth' : 'glaze_gem');
+          } else if (r > 0.72 || iy >= Math.round(capH / vs) - 2 || (r < 0.44 && iy <= 2)) {
+            const ang = Math.atan2(zm, xm);
+            const isSpot = iy >= 3 && Math.sin(ang * 5 + iy * 0.7) > 0.80 && Math.cos(r * 6) > 0.25;
+            brush.setV(gx, Math.round((capBaseY + dyM) / vs), gz, isSpot ? sporeCyan : (r > 0.78 ? capTeal : capMid), isSpot ? 'glaze_gem' : 'wood_bow');
+          }
+        }
+      }
+    }
   }
 
   return deepFreeze({
@@ -1060,12 +1297,17 @@ export function sculptEarHornComponent(brush, options = {}) {
 
 export function buildStandaloneEarHornComponent(options = {}) {
   const vs = options.voxelSizeMeters ?? VOXEL_SIZE_METERS;
-  const grid = new VoxelCraftGrid(44, 34, 38, {
+  const attId = options.earHornAttachmentId ?? options.attachmentId ?? 'elf_pointed_01';
+  const isWideCrown = attId === 'myconid_spore_cap_01' || attId === 'aasimar_halo_01';
+  const dimX = isWideCrown ? 48 : 44;
+  const dimY = isWideCrown ? 42 : 34;
+  const dimZ = isWideCrown ? 48 : 38;
+  const grid = new VoxelCraftGrid(dimX, dimY, dimZ, {
     voxelSizeMeters: vs,
     materialKeys: [...HEAD_MATERIAL_KEYS],
   });
-  const cx = 22;
-  const cz = 22;
+  const cx = Math.floor(dimX / 2);
+  const cz = isWideCrown ? Math.floor(dimZ / 2) + 2 : 22;
   const chinY = 0.04;
   const fm = {
     chinY,
@@ -1178,6 +1420,23 @@ export function applySurfaceMarkOverlay(brush, options = {}) {
     for (const [gx, gy] of pts) {
       if (paintSurfaceVoxel(gx, gy)) voxelsTinted += 1;
     }
+  } else if (pKind === 'nose_bridge_slash') {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      if (paintSurfaceVoxel(dx, fm.yBot - 2, fm.fzV + 3, fm.fzV - 2)) voxelsTinted += 1;
+    }
+  } else if (pKind === 'temple_rune_bilateral') {
+    for (const sgn of [-1, 1]) {
+      const pts = [
+        [sgn * 7, fm.yTop + 2],
+        [sgn * 7, fm.yTop + 1],
+        [sgn * 8, fm.yTop],
+        [sgn * 7, fm.yTop - 1],
+        [sgn * 7, fm.yTop - 2],
+      ];
+      for (const [gx, gy] of pts) {
+        if (paintSurfaceVoxel(gx, gy, fm.fzV + 1, fm.fzV - 6)) voxelsTinted += 1;
+      }
+    }
   }
 
   return deepFreeze({
@@ -1207,4 +1466,230 @@ export function createSurfaceMarkDescriptor(markId) {
     forbidHeadMeshReplacement: true,
     paletteSlots: [...preset.paletteSlots],
   });
+}
+
+// ============================================================================
+// 6. 3D SCULPTED FACE ACCESSORIES (Monocle, Eyepatch, Tinker Goggles, Chain)
+// ============================================================================
+
+/**
+ * Sculpts a 3D standalone face accessory mounted on `head.face` or `head.crown`
+ * using canonical metal / leather / crystal materials (ZERO `matte_voxel`).
+ */
+export function sculptFaceAccessoryComponent(brush, options = {}) {
+  const preset = getFaceAccessoryPreset(options.faceAccessoryId ?? options.accessoryId);
+  if (!preset) return null;
+
+  const { vs } = brush;
+  const fm = options.faceMetrics || makeDefaultFaceMetrics(options.landmarks, vs);
+  const sXZ = fm.headXZScale;
+  const fzV = fm.fzV;
+  const yBot = fm.yBot;
+  const yTop = fm.yTop;
+  const browBaseY = fm.browBaseY;
+  const bridgeHalf = fm.bridgeHalf ?? 2;
+
+  const brassHex = normalizeHexNumber(options.metalColorHex ?? options.brassHex, 0xd8a846);
+  const brassHiHex = scaleLinearHex(brassHex, 1.25);
+  const leatherHex = normalizeHexNumber(options.leatherColorHex, 0x3b271c);
+  const leatherDarkHex = scaleLinearHex(leatherHex, 0.72);
+  const lensCyanHex = 0x70d8f0;
+  const jewelHex = normalizeHexNumber(options.jewelColorHex, 0x2ec4a6);
+
+  const kind = preset.styleKind;
+  if (kind === 'monocle_brass') {
+    // Brass monocle frame around RIGHT eye (gx = +2..+5, NEVER blocking cornea center)
+    const rx0 = bridgeHalf - 1;
+    const rx1 = bridgeHalf + 4;
+    const rz = fzV + 1;
+    for (let gx = rx0; gx <= rx1; gx += 1) {
+      brush.setV(gx, yTop + 1, rz, brassHiHex, 'brass_metal');
+      brush.setV(gx, yBot - 1, rz, brassHex, 'brass_metal');
+    }
+    for (let gy = yBot - 1; gy <= yTop + 1; gy += 1) {
+      brush.setV(rx0, gy, rz, brassHex, 'brass_metal');
+      brush.setV(rx1, gy, rz, brassHiHex, 'brass_metal');
+    }
+    // Delicate glint crystal edge on upper rim so all 8 right-eye cornea voxels shine cleanly
+    brush.setV(rx1 - 1, yTop + 1, rz, lensCyanHex, 'glaze_gem');
+    // Continuous brass chain curving down right cheek to ear anchor
+    const earX = Math.round((fm.earX ?? 0.098 * sXZ) / vs);
+    const chainPts = [
+      [rx1 + 1, yBot, fzV],
+      [rx1 + 1, yBot - 1, fzV - 1],
+      [rx1 + 2, yBot - 2, fzV - 2],
+      [rx1 + 2, yBot - 3, fzV - 4],
+      [Math.min(earX, rx1 + 3), yBot - 3, fzV - 6],
+      [Math.min(earX, rx1 + 3), yBot - 2, fzV - 8],
+      [Math.min(earX, rx1 + 3), yBot - 1, fzV - 10],
+    ];
+    for (let i = 0; i < chainPts.length; i += 1) {
+      const [px, py, pz] = chainPts[i];
+      if (i > 0) {
+        const [ox, oy, oz] = chainPts[i - 1];
+        const steps = Math.max(Math.abs(px - ox), Math.abs(py - oy), Math.abs(pz - oz));
+        for (let s = 1; s <= steps; s += 1) {
+          const t = s / steps;
+          const ix = Math.round(ox + (px - ox) * t);
+          const iy = Math.round(oy + (py - oy) * t);
+          const iz = Math.round(oz + (pz - oz) * t);
+          brush.setV(ix, iy, iz, s % 2 === 0 ? brassHiHex : brassHex, 'brass_metal');
+        }
+      } else {
+        brush.setV(px, py, pz, brassHiHex, 'brass_metal');
+      }
+    }
+  } else if (kind === 'eyepatch_left') {
+    // Sculpted dark leather patch sealing ONLY the LEFT eye (gx = -5..-2), RIGHT eye stays 100% open!
+    const lx0 = -(bridgeHalf + 3);
+    const lx1 = -bridgeHalf;
+    const pz = fzV + 1;
+    brush.boxV(lx0, yBot, pz, lx1, yTop, pz, leatherHex, 'tanned_leather');
+    brush.boxV(lx0 + 1, yBot - 1, pz, lx1 - 1, yBot - 1, pz, leatherDarkHex, 'tanned_leather');
+    brush.boxV(lx0 + 1, yTop + 1, pz, lx1 - 1, yTop + 1, pz, leatherDarkHex, 'tanned_leather');
+    brush.setV(lx0, yTop, pz, brassHex, 'brass_metal'); // small brass strap rivet
+    // Continuous leather head strap wrapping seamlessly from eyepatch around the cranium
+    const strapY = Math.round((fm.chinY + fm.headH * 0.64) / vs);
+    brush.boxV(lx1, yTop + 1, pz, lx1 + 1, yTop + 1, pz, leatherDarkHex, 'tanned_leather');
+    const segs = 28;
+    const strapPts = [];
+    for (let i = 0; i <= segs; i += 1) {
+      const a = (i / segs) * Math.PI * 2;
+      const px = Math.cos(a) * (0.104 * sXZ);
+      const pzM = -0.008 * sXZ + Math.sin(a) * (Math.sin(a) > 0 ? 0.106 * sXZ : 0.118 * sXZ);
+      strapPts.push([px, strapY * vs, pzM]);
+    }
+    for (let i = 0; i < segs; i += 1) {
+      // Leave clean open arc across the front center above the right eye; strap joins diagonally from patch edges
+      const aMid = ((i + 0.5) / segs) * Math.PI * 2;
+      if (aMid > Math.PI * 0.12 && aMid < Math.PI * 0.88) continue;
+      brush.capsuleM(strapPts[i], strapPts[i + 1], 0.009, 0.009, leatherDarkHex, 'tanned_leather');
+    }
+    // Left temple diagonal strap from outer eyepatch edge to left side of wrap band
+    const leftBandPt = strapPts[Math.round(segs * 0.5)];
+    brush.capsuleM(
+      [(lx0 - 0.1) * vs, (yTop + 0.5) * vs, pz * vs],
+      [-0.098 * sXZ, strapY * vs, 0.045 * sXZ],
+      0.009,
+      0.009,
+      leatherDarkHex,
+      'tanned_leather'
+    );
+    brush.capsuleM(
+      [-0.098 * sXZ, strapY * vs, 0.045 * sXZ],
+      leftBandPt,
+      0.009,
+      0.009,
+      leatherDarkHex,
+      'tanned_leather'
+    );
+    // Right temple diagonal strap from inner top eyepatch edge up across forehead to right side of wrap band
+    const rightBandPt = strapPts[0];
+    brush.capsuleM(
+      [(lx1 + 0.5) * vs, (yTop + 1.0) * vs, pz * vs],
+      [0.096 * sXZ, strapY * vs, 0.045 * sXZ],
+      0.009,
+      0.009,
+      leatherDarkHex,
+      'tanned_leather'
+    );
+    brush.capsuleM(
+      [0.096 * sXZ, strapY * vs, 0.045 * sXZ],
+      rightBandPt,
+      0.009,
+      0.009,
+      leatherDarkHex,
+      'tanned_leather'
+    );
+  } else if (kind === 'tinker_goggles') {
+    // Brass-rimmed dual tinker goggles resting cleanly ABOVE the brows/eyes on forehead!
+    const gY = browBaseY + 3;
+    const gZ = fzV + 1;
+    // Wrapping leather strap around upper forehead/cranium
+    const segs = 28;
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const p0 = [Math.cos(a0) * 0.108 * sXZ, gY * vs, -0.008 * sXZ + Math.sin(a0) * (Math.sin(a0) >= 0 ? 0.105 * sXZ : 0.118 * sXZ)];
+      const p1 = [Math.cos(a1) * 0.108 * sXZ, gY * vs, -0.008 * sXZ + Math.sin(a1) * (Math.sin(a1) >= 0 ? 0.105 * sXZ : 0.118 * sXZ)];
+      brush.capsuleM(p0, p1, 0.011, 0.011, leatherHex, 'tanned_leather');
+    }
+    // Twin brass goggle bezels + luminous cyan crystal lenses
+    for (const sgn of [-1, 1]) {
+      const cxG = sgn * 4;
+      brush.boxV(cxG - 2, gY - 2, gZ, cxG + 2, gY + 2, gZ + 1, brassHex, 'brass_metal');
+      brush.boxV(cxG - 1, gY - 1, gZ + 1, cxG + 1, gY + 1, gZ + 1, lensCyanHex, 'glaze_gem');
+      brush.setV(cxG - 1, gY + 1, gZ + 1, 0xd8f8ff, 'glaze_gem');
+    }
+    // Center brass bridge clasp
+    brush.boxV(-1, gY - 1, gZ, 1, gY + 1, gZ + 1, brassHiHex, 'brass_metal');
+  } else if (kind === 'forehead_chain') {
+    // Regal draped gold/brass forehead chain + emerald/teal teardrop forehead jewel
+    const bandY = browBaseY + 3;
+    const segs = 28;
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const p0 = [Math.cos(a0) * 0.105 * sXZ, bandY * vs, -0.008 * sXZ + Math.sin(a0) * (Math.sin(a0) >= 0 ? 0.101 * sXZ : 0.114 * sXZ)];
+      const p1 = [Math.cos(a1) * 0.105 * sXZ, bandY * vs, -0.008 * sXZ + Math.sin(a1) * (Math.sin(a1) >= 0 ? 0.101 * sXZ : 0.114 * sXZ)];
+      brush.capsuleM(p0, p1, 0.007, 0.007, i % 2 === 0 ? brassHiHex : brassHex, 'brass_metal');
+    }
+    // Center forehead teardrop jewel pendant hanging cleanly above brow line
+    brush.boxV(-1, bandY - 1, fzV + 1, 1, bandY, fzV + 1, brassHiHex, 'brass_metal');
+    brush.setV(0, bandY - 1, fzV + 1, jewelHex, 'glaze_gem');
+    brush.setV(0, bandY - 2, fzV + 1, jewelHex, 'glaze_gem');
+    brush.setV(-1, bandY - 2, fzV + 1, brassHex, 'brass_metal');
+    brush.setV(1, bandY - 2, fzV + 1, brassHex, 'brass_metal');
+  }
+
+  return deepFreeze({
+    entryId: preset.accessoryId,
+    componentType: 'face_accessory',
+    accessoryId: preset.accessoryId,
+    anchorId: preset.anchorId,
+    mountSlot: preset.mountSlot,
+    coversLeftEyeOnly: Boolean(preset.coversLeftEyeOnly),
+    materials: [...preset.materials],
+    paletteSlots: [...preset.paletteSlots],
+  });
+}
+
+export function buildStandaloneFaceAccessoryComponent(options = {}) {
+  const vs = options.voxelSizeMeters ?? VOXEL_SIZE_METERS;
+  const grid = new VoxelCraftGrid(36, 36, 36, {
+    voxelSizeMeters: vs,
+    materialKeys: [...HEAD_MATERIAL_KEYS],
+  });
+  const cx = 18;
+  const cz = 18;
+  const chinY = 0.06;
+  const fm = {
+    chinY,
+    crownY: chinY + 0.24,
+    headH: 0.24,
+    headXZScale: 1.0,
+    eyeCenterY: chinY + 0.11,
+    eyeCenterV: 17,
+    yBot: 16,
+    yTop: 17,
+    browBaseY: 19,
+    mouthY: 10,
+    fzV: 10,
+    corneaZ: 9,
+    bridgeHalf: 2,
+    earX: 0.098,
+    earY: chinY + 0.102,
+  };
+  const brush = createComponentBrush(grid, cx, cz, vs);
+  const meta = sculptFaceAccessoryComponent(brush, {
+    faceAccessoryId: 'acc_monocle_brass_01',
+    ...options,
+    faceMetrics: fm,
+  });
+  return {
+    grid,
+    cx,
+    cz,
+    meta,
+  };
 }

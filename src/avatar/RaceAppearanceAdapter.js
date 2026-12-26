@@ -47,12 +47,16 @@ import {
   BLINK_STATES,
   EXPRESSIONS_17_ORDER,
   EYE_PUPIL_STYLES,
+  EYE_SHAPE_IDS,
   FACE_PRESET_IDS,
+  MOUTH_STYLE_IDS,
+  NOSE_STYLE_IDS,
 } from './HeadModule.js';
 import {
   BEARD_IDS,
   EAR_HORN_ATTACHMENT_IDS,
   EYEBROW_IDS,
+  FACE_ACCESSORY_IDS,
   HAIRSTYLE_IDS,
   TATTOO_SCAR_IDS,
   getEarHornPreset,
@@ -222,9 +226,8 @@ const ACCESSORY_POOLS = culturalWardrobesData.accessoryPools || {};
 
 /**
  * Authoritative registry of the 5 species-unique modular part suites wired into
- * their standalone builders (`src/content/packs/races_classes/modular_parts/*`).
- * `assemblerProjectionWired` stays honestly `false` until `CharacterAssembler`
- * mounts species-unique head/tail modules onto projected rigs directly.
+ * both their standalone builders (`src/content/packs/races_classes/modular_parts/*`)
+ * AND `CharacterAssembler.js` projected modular assembly.
  */
 export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
   c2_rc_race_dawn_aasimar: {
@@ -244,8 +247,8 @@ export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
     dualSlotCoexistence: null,
     surfaceMaterialOverlays: [],
     standaloneSplitWired: true,
-    assemblerProjectionWired: false,
-    parityStatus: 'standalone_split_ready_projection_pending',
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
   },
   c2_rc_race_cinder_tiefling: {
     raceId: 'c2_rc_race_cinder_tiefling',
@@ -270,8 +273,8 @@ export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
     },
     surfaceMaterialOverlays: [],
     standaloneSplitWired: true,
-    assemblerProjectionWired: false,
-    parityStatus: 'standalone_split_ready_projection_pending',
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
   },
   c2_rc_race_ancient_dragonborn: {
     raceId: 'c2_rc_race_ancient_dragonborn',
@@ -296,8 +299,8 @@ export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
     dualSlotCoexistence: null,
     surfaceMaterialOverlays: ['species_surface_scaled_hide'],
     standaloneSplitWired: true,
-    assemblerProjectionWired: false,
-    parityStatus: 'standalone_split_ready_projection_pending',
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
   },
   c2_rc_race_astral_bladekin: {
     raceId: 'c2_rc_race_astral_bladekin',
@@ -316,8 +319,8 @@ export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
     dualSlotCoexistence: null,
     surfaceMaterialOverlays: ['mark_overlay_astral_forearm_runes'],
     standaloneSplitWired: true,
-    assemblerProjectionWired: false,
-    parityStatus: 'standalone_split_ready_projection_pending',
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
   },
   c2_rc_race_sporelight_myconid_kin: {
     raceId: 'c2_rc_race_sporelight_myconid_kin',
@@ -341,8 +344,8 @@ export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
     dualSlotCoexistence: null,
     surfaceMaterialOverlays: [],
     standaloneSplitWired: true,
-    assemblerProjectionWired: false,
-    parityStatus: 'standalone_split_ready_projection_pending',
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
   },
 });
 
@@ -845,8 +848,8 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
   const speciesSplitSpec = getSpeciesSculptSplitSpec(canonicalRaceId);
   const gapEntry = isFullModular ? null : buildGapEntryForRace(profile);
 
-  // Strict species fidelity guard for species-unique races when caller forbids humanoid projection fallback
-  if (opts.strictSpeciesFidelity === true && isNeedsSculptSplit) {
+  // Strict species fidelity guard applies only if a species-unique race lacks wired modular parts
+  if (opts.strictSpeciesFidelity === true && isNeedsSculptSplit && !speciesSplitSpec?.assemblerProjectionWired) {
     return failAdapt(
       'SPECIES_SCULPT_SPLIT_REQUIRED',
       speciesSplitSpec?.standaloneSplitWired
@@ -953,6 +956,34 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     return failAdapt('INVALID_EYE_PUPIL_STYLE', `Unknown eyePupilStyle '${String(input.eyePupilStyle)}'`, opts, {
       raceId: canonicalRaceId,
     });
+  }
+  if (input.eyeShapeId !== undefined) {
+    if (typeof input.eyeShapeId !== 'string' || !EYE_SHAPE_IDS.includes(input.eyeShapeId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown eyeShapeId '${String(input.eyeShapeId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
+  if (input.noseStyleId !== undefined) {
+    if (typeof input.noseStyleId !== 'string' || !NOSE_STYLE_IDS.includes(input.noseStyleId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown noseStyleId '${String(input.noseStyleId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
+  if (input.mouthStyleId !== undefined) {
+    if (typeof input.mouthStyleId !== 'string' || !MOUTH_STYLE_IDS.includes(input.mouthStyleId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown mouthStyleId '${String(input.mouthStyleId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
+  if (input.faceAccessoryId !== undefined && input.faceAccessoryId !== null) {
+    if (typeof input.faceAccessoryId !== 'string' || !FACE_ACCESSORY_IDS.includes(input.faceAccessoryId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown faceAccessoryId '${String(input.faceAccessoryId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
   }
   if (input.blinkState !== undefined && !BLINK_STATES.includes(input.blinkState)) {
     return failAdapt('INVALID_BLINK_STATE', `Unknown blinkState '${String(input.blinkState)}'`, opts, {
@@ -1149,6 +1180,13 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     earHornAttachmentId,
     tattooScarId,
     eyePupilStyle,
+    eyeShapeId: input.eyeShapeId ? input.eyeShapeId.trim() : 'almond_neutral_01',
+    noseStyleId: input.noseStyleId ? input.noseStyleId.trim() : 'straight_classic_01',
+    mouthStyleId: input.mouthStyleId ? input.mouthStyleId.trim() : 'balanced_neutral_01',
+    faceAccessoryId:
+      input.faceAccessoryId !== undefined
+        ? (input.faceAccessoryId === null ? null : input.faceAccessoryId.trim())
+        : null,
     skinPaletteId,
     hairPaletteId,
     eyePaletteId,
@@ -1165,14 +1203,18 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     blinkState: input.blinkState ?? 'open',
   });
 
-  // Assemble honest projection warnings for legacy non-modular races
+  // Assemble honest projection warnings for legacy non-modular standalone files
   const projectionWarnings = [];
   if (modularity.modularityTier === 'adapter_projected') {
     projectionWarnings.push(
-      `Legacy standalone file '${profile.standaloneModulePath}' is a monolithic welded sculpt; modular composition projects '${canonicalRaceId}' onto CharacterAssembler/HumanoidBodyCage until the future resculpt batch lands.`
+      `Legacy standalone file '${profile.standaloneModulePath}' is a monolithic welded sculpt; CharacterAssembler mounts an editable 8-axis Rev C3 modular body for '${canonicalRaceId}'.`
     );
   } else if (modularity.modularityTier === 'needs_sculpt_split') {
-    if (speciesSplitSpec?.standaloneSplitWired) {
+    if (speciesSplitSpec?.assemblerProjectionWired) {
+      projectionWarnings.push(
+        `Race '${canonicalRaceId}' mounts separated species-unique modular parts (${speciesSplitSpec.splitPartIds.join(', ')}) alongside an editable 8-axis Rev C3 head in CharacterAssembler; legacy standalone file metadata remains tracked in the gap inventory.`
+      );
+    } else if (speciesSplitSpec?.standaloneSplitWired) {
       projectionWarnings.push(
         `Race '${canonicalRaceId}' delegates species-unique anatomy (${speciesSplitSpec.splitPartIds.join(', ')}) to '${speciesSplitSpec.modulePath}' in standalone builds; CharacterAssembler projection still uses the shared humanoid cage until direct species module mounting lands.`
       );

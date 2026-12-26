@@ -91,6 +91,9 @@ export const EYE_PUPIL_STYLES = Object.freeze([
 ]);
 
 export const FACE_PRESET_IDS = Object.freeze(Object.keys(faceProfilesData.facePresets));
+export const EYE_SHAPE_IDS = Object.freeze(Object.keys(faceProfilesData.eyeShapes));
+export const NOSE_STYLE_IDS = Object.freeze(Object.keys(faceProfilesData.noseStyles));
+export const MOUTH_STYLE_IDS = Object.freeze(Object.keys(faceProfilesData.mouthStyles));
 
 export const EXTENDED_EXPRESSION_KEYS = Object.freeze(Object.keys(faceProfilesData.extendedExpressions5));
 
@@ -148,6 +151,27 @@ export function getFacePreset(facePresetId = 'steppe_heroic_01') {
 
 export function listFacePresets() {
   return FACE_PRESET_IDS.map((id) => faceProfilesData.facePresets[id]);
+}
+
+export function getEyeShapePreset(eyeShapeId = 'almond_neutral_01') {
+  if (eyeShapeId && Object.prototype.hasOwnProperty.call(faceProfilesData.eyeShapes, eyeShapeId)) {
+    return faceProfilesData.eyeShapes[eyeShapeId];
+  }
+  return faceProfilesData.eyeShapes.almond_neutral_01;
+}
+
+export function getNoseStylePreset(noseStyleId = 'straight_classic_01') {
+  if (noseStyleId && Object.prototype.hasOwnProperty.call(faceProfilesData.noseStyles, noseStyleId)) {
+    return faceProfilesData.noseStyles[noseStyleId];
+  }
+  return faceProfilesData.noseStyles.straight_classic_01;
+}
+
+export function getMouthStylePreset(mouthStyleId = 'balanced_neutral_01') {
+  if (mouthStyleId && Object.prototype.hasOwnProperty.call(faceProfilesData.mouthStyles, mouthStyleId)) {
+    return faceProfilesData.mouthStyles[mouthStyleId];
+  }
+  return faceProfilesData.mouthStyles.balanced_neutral_01;
 }
 
 /**
@@ -377,10 +401,28 @@ function sampleEyeCorneaVoxelColor(ix, iy, pupilStyle, gazeDx, gazeDy, colors) {
 
 /**
  * Sculpts the discrete canonical mouth pose (`CANONICAL_MOUTH_POSES`) flush or 1v recessed
- * with solid opaque dark oral backing (ZERO BAN #1 pink gum bleed, ZERO detached box jaw).
+ * with solid opaque dark oral backing (ZERO BAN #1 pink gum bleed, ZERO detached box jaw),
+ * plus optional sculpted `mouthStyleId` lip contours and jaw-anchored fangs.
  */
-function sculptMouthPose(brush, mouthY, fzV, halfW, pose, pal, skinLit, skinBase) {
-  const hw = clamp(halfW, 1, 2);
+function sculptMouthPose(brush, mouthY, fzV, halfW, pose, pal, skinLit, skinBase, mouthStylePreset = null) {
+  const styleKind = mouthStylePreset?.styleKind || 'balanced_neutral';
+  const baseHw = clamp(halfW, 1, 2);
+  const hw =
+    styleKind === 'firm_stern'
+      ? Math.min(2, baseHw + 1)
+      : styleKind === 'delicate_bow'
+        ? 1
+        : baseHw;
+  const lipBase =
+    styleKind === 'firm_stern'
+      ? scaleLinearHex(pal.lipHex, 0.84)
+      : styleKind === 'full_warm'
+        ? blendLinearHex(pal.lipHex, 0xc26356, 0.24)
+        : styleKind === 'delicate_bow'
+          ? blendLinearHex(pal.lipHex, 0xc96b63, 0.28)
+          : pal.lipHex;
+  const lipShadow = scaleLinearHex(lipBase, 0.78);
+  const lipHi = blendLinearHex(lipBase, skinLit(0, mouthY, fzV), 0.34);
   const cornerCol = lerpColorHex(pal.skinBaseHex, pal.lipCornerHex, 0.55);
   const chinShade = lerpColorHex(pal.skinBaseHex, pal.skinWarmHex, 0.28);
 
@@ -390,30 +432,95 @@ function sculptMouthPose(brush, mouthY, fzV, halfW, pose, pal, skinLit, skinBase
     brush.setV(gx, mouthY - 2, fzV, skinLit, 'skin_living');
   }
 
+  const applyMouthStyleAccents = () => {
+    if (styleKind === 'balanced_neutral') return;
+    if (styleKind === 'full_warm') {
+      // Plush upper center bow + warm lower pillow lip highlight
+      brush.setV(0, mouthY + 1, fzV, lerpColorHex(skinBase(0, mouthY + 1, fzV), lipBase, 0.48), 'skin_living');
+      for (let gx = -1; gx <= 1; gx += 1) {
+        brush.setV(gx, mouthY - 1, fzV, lerpColorHex(chinShade, lipHi, gx === 0 ? 0.62 : 0.36), 'skin_living');
+      }
+      if (pose === 'neutral' || pose === 'calm_rest') {
+        brush.setV(0, mouthY, fzV + 1, lipBase, 'skin_living');
+        brush.setV(-1, mouthY, fzV + 1, lerpColorHex(lipBase, skinBase(-1, mouthY, fzV), 0.22), 'skin_living');
+        brush.setV(1, mouthY, fzV + 1, lerpColorHex(lipBase, skinBase(1, mouthY, fzV), 0.22), 'skin_living');
+      }
+    } else if (styleKind === 'firm_stern') {
+      // Taut wide pressed line with firmer shadow under lower lip
+      for (let gx = -hw; gx <= hw; gx += 1) {
+        brush.setV(gx, mouthY - 1, fzV, lerpColorHex(pal.skinWarmHex, pal.skinUnderHex, 0.42), 'skin_living');
+      }
+      brush.setV(-hw, mouthY, fzV, lipShadow, 'skin_living');
+      brush.setV(hw, mouthY, fzV, lipShadow, 'skin_living');
+      if (pose === 'neutral') {
+        brush.setV(-(hw + 1), mouthY - 1, fzV, cornerCol, 'skin_living');
+        brush.setV(hw + 1, mouthY - 1, fzV, cornerCol, 'skin_living');
+      }
+    } else if (styleKind === 'slight_smirk') {
+      // Gentle resting smirk asymmetry visible in neutral & calm rest
+      if (pose === 'neutral' || pose === 'calm_rest') {
+        brush.setV(-(hw + 1), mouthY, fzV, cornerCol, 'skin_living');
+        brush.setV(hw + 1, mouthY + 1, fzV, lipShadow, 'skin_living');
+        brush.setV(hw, mouthY + 1, fzV, lerpColorHex(skinBase(hw, mouthY + 1, fzV), lipBase, 0.44), 'skin_living');
+      } else {
+        brush.setV(hw + 1, mouthY + 1, fzV, lipShadow, 'skin_living');
+      }
+    } else if (styleKind === 'fanged_orcish') {
+      // Jaw-anchored bilateral ivory lower fangs peeking cleanly at lip edges (zero floating voxels!)
+      const fangX = Math.max(1, hw);
+      const isOpen = pose === 'open_talk_small' || pose === 'open_talk_wide' || pose === 'gasp_o' || pose === 'grimace_tense';
+      const fangZ = isOpen ? fzV : fzV + 1;
+      for (const sgn of [-1, 1]) {
+        const fx = sgn * fangX;
+        brush.setV(fx, mouthY, fzV, pal.teethHex, 'bone_horn');
+        brush.setV(fx, mouthY, fangZ, pal.teethHex, 'bone_horn');
+        if (!isOpen) {
+          brush.setV(fx, mouthY + 1, fangZ, lerpColorHex(pal.teethHex, 0xf7f3ea, 0.35), 'bone_horn');
+        } else {
+          // Ensure teeth anchor strongly when jaw opens
+          brush.setV(fx, mouthY - 1, fzV, pal.teethHex, 'bone_horn');
+        }
+      }
+    } else if (styleKind === 'delicate_bow') {
+      // Compact Cupid's bow lip sculpt
+      brush.setV(-1, mouthY, fzV, lipHi, 'skin_living');
+      brush.setV(0, mouthY, fzV, lipBase, 'skin_living');
+      brush.setV(1, mouthY, fzV, lipHi, 'skin_living');
+      brush.setV(0, mouthY - 1, fzV, lerpColorHex(chinShade, lipBase, 0.52), 'skin_living');
+      brush.setV(-1, mouthY + 1, fzV, lerpColorHex(skinBase(-1, mouthY + 1, fzV), lipHi, 0.32), 'skin_living');
+      brush.setV(1, mouthY + 1, fzV, lerpColorHex(skinBase(1, mouthY + 1, fzV), lipHi, 0.32), 'skin_living');
+      brush.setV(-2, mouthY, fzV, lerpColorHex(skinBase(-2, mouthY, fzV), cornerCol, 0.5), 'skin_living');
+      brush.setV(2, mouthY, fzV, lerpColorHex(skinBase(2, mouthY, fzV), cornerCol, 0.5), 'skin_living');
+    }
+  };
+
   if (pose === 'smile_warm') {
     for (let gx = -hw; gx <= hw; gx += 1) {
-      brush.setV(gx, mouthY, fzV, pal.lipHex, 'skin_living');
+      brush.setV(gx, mouthY, fzV, lipBase, 'skin_living');
     }
     brush.setV(-(hw + 1), mouthY + 1, fzV, cornerCol, 'skin_living');
     brush.setV(hw + 1, mouthY + 1, fzV, cornerCol, 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
   if (pose === 'smirk_side') {
     for (let gx = -hw; gx <= hw; gx += 1) {
-      brush.setV(gx, mouthY, fzV, pal.lipHex, 'skin_living');
+      brush.setV(gx, mouthY, fzV, lipBase, 'skin_living');
     }
     brush.setV(-(hw + 1), mouthY, fzV, cornerCol, 'skin_living');
     brush.setV(hw + 1, mouthY + 1, fzV, pal.lipCornerHex, 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
   if (pose === 'frown_stern') {
     for (let gx = -hw; gx <= hw; gx += 1) {
-      brush.setV(gx, mouthY, fzV, pal.lipHex, 'skin_living');
+      brush.setV(gx, mouthY, fzV, lipBase, 'skin_living');
     }
     brush.setV(-(hw + 1), mouthY - 1, fzV, cornerCol, 'skin_living');
     brush.setV(hw + 1, mouthY - 1, fzV, cornerCol, 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
@@ -426,6 +533,7 @@ function sculptMouthPose(brush, mouthY, fzV, halfW, pose, pal, skinLit, skinBase
     }
     brush.setV(-(hw + 1), mouthY, fzV, pal.lipCornerHex, 'skin_living');
     brush.setV(hw + 1, mouthY, fzV, pal.lipCornerHex, 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
@@ -435,6 +543,7 @@ function sculptMouthPose(brush, mouthY, fzV, halfW, pose, pal, skinLit, skinBase
     brush.boxV(-1, mouthY, fzV - 1, 1, mouthY, fzV - 1, pal.backingHex, 'skin_living');
     brush.setV(-2, mouthY, fzV, cornerCol, 'skin_living');
     brush.setV(2, mouthY, fzV, cornerCol, 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
@@ -443,8 +552,9 @@ function sculptMouthPose(brush, mouthY, fzV, halfW, pose, pal, skinLit, skinBase
     brush.clearBoxV(-1, mouthY - 1, fzV, 1, mouthY, fzV);
     brush.boxV(-1, mouthY - 1, fzV - 1, 1, mouthY - 1, fzV - 1, pal.backingHex, 'skin_living');
     brush.boxV(-1, mouthY, fzV - 1, 1, mouthY, fzV - 1, pal.teethHex, 'bone_horn');
-    brush.setV(-2, mouthY, fzV, pal.lipHex, 'skin_living');
-    brush.setV(2, mouthY, fzV, pal.lipHex, 'skin_living');
+    brush.setV(-2, mouthY, fzV, lipBase, 'skin_living');
+    brush.setV(2, mouthY, fzV, lipBase, 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
@@ -452,26 +562,120 @@ function sculptMouthPose(brush, mouthY, fzV, halfW, pose, pal, skinLit, skinBase
     brush.boxV(-1, mouthY - 1, fzV - 2, 1, mouthY, fzV - 2, pal.backingHex, 'skin_living');
     brush.clearBoxV(0, mouthY - 1, fzV, 0, mouthY, fzV);
     brush.boxV(0, mouthY - 1, fzV - 1, 0, mouthY, fzV - 1, pal.backingHex, 'skin_living');
-    brush.setV(-1, mouthY, fzV, pal.lipHex, 'skin_living');
-    brush.setV(1, mouthY, fzV, pal.lipHex, 'skin_living');
-    brush.setV(-1, mouthY - 1, fzV, pal.lipHex, 'skin_living');
-    brush.setV(1, mouthY - 1, fzV, pal.lipHex, 'skin_living');
+    brush.setV(-1, mouthY, fzV, lipBase, 'skin_living');
+    brush.setV(1, mouthY, fzV, lipBase, 'skin_living');
+    brush.setV(-1, mouthY - 1, fzV, lipBase, 'skin_living');
+    brush.setV(1, mouthY - 1, fzV, lipBase, 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
   if (pose === 'calm_rest') {
-    brush.setV(-1, mouthY, fzV, lerpColorHex(skinBase(-1, mouthY, fzV), pal.lipHex, 0.72), 'skin_living');
-    brush.setV(0, mouthY, fzV, pal.lipHex, 'skin_living');
-    brush.setV(1, mouthY, fzV, lerpColorHex(skinBase(1, mouthY, fzV), pal.lipHex, 0.72), 'skin_living');
+    brush.setV(-1, mouthY, fzV, lerpColorHex(skinBase(-1, mouthY, fzV), lipBase, 0.72), 'skin_living');
+    brush.setV(0, mouthY, fzV, lipBase, 'skin_living');
+    brush.setV(1, mouthY, fzV, lerpColorHex(skinBase(1, mouthY, fzV), lipBase, 0.72), 'skin_living');
+    applyMouthStyleAccents();
     return;
   }
 
   // Default 'neutral'
   for (let gx = -hw; gx <= hw; gx += 1) {
-    brush.setV(gx, mouthY, fzV, pal.lipHex, 'skin_living');
+    brush.setV(gx, mouthY, fzV, lipBase, 'skin_living');
   }
   brush.setV(-(hw + 1), mouthY, fzV, cornerCol, 'skin_living');
   brush.setV(hw + 1, mouthY, fzV, cornerCol, 'skin_living');
+  applyMouthStyleAccents();
+}
+
+/**
+ * Sculpts the nose bridge, tip, and soft nostril wings for all 6 `noseStyleId` presets
+ * (straight_classic_01 matches the legacy baseline byte-for-byte; ZERO black nostril holes!).
+ */
+function sculptNoseStyle(brush, yBot, yTop, fzV, facePreset, noseStylePreset, skinBase, skinLit, skinWarm) {
+  const kind = noseStylePreset?.styleKind || 'straight_classic';
+  if (kind === 'straight_classic') {
+    const noseHalfW = Math.floor((facePreset.noseWidthV - 1) / 2);
+    const noseRelief = clamp(facePreset.noseReliefV, 1, 2);
+    const noseTopY = yTop + (facePreset.noseBridgeTopOffsetV || 0);
+    const noseBotY = yBot - 3;
+    brush.boxV(-noseHalfW, noseBotY, fzV, noseHalfW, noseTopY, fzV + 1, skinBase, 'skin_living');
+    if (noseRelief >= 2) {
+      brush.boxV(0, noseBotY, fzV + 2, 0, yBot - 1, fzV + 2, skinLit, 'skin_living');
+    } else {
+      brush.setV(0, yBot - 1, fzV + 1, skinLit, 'skin_living');
+      brush.setV(0, yBot - 2, fzV + 1, skinLit, 'skin_living');
+    }
+    brush.setV(-(noseHalfW + 1), noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(noseHalfW + 1, noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(0, noseBotY - 1, fzV, skinWarm, 'skin_living');
+    return;
+  }
+
+  if (kind === 'aquiline_bridge') {
+    // High regal Roman/aquiline arched bridge projecting strongly in profile + slight downward hook tip
+    const noseBotY = yBot - 3;
+    brush.boxV(0, noseBotY, fzV, 0, yTop + 1, fzV + 1, skinBase, 'skin_living');
+    brush.boxV(0, noseBotY + 1, fzV + 2, 0, yTop, fzV + 2, skinLit, 'skin_living');
+    brush.setV(0, noseBotY, fzV + 2, skinLit, 'skin_living');
+    brush.setV(0, noseBotY - 1, fzV + 1, skinWarm, 'skin_living');
+    brush.setV(-1, noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(1, noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(0, noseBotY - 1, fzV, skinWarm, 'skin_living');
+    return;
+  }
+
+  if (kind === 'broad_hearth') {
+    // Wide hearty low bridge with full rounded bulb tip and wide nostril wings
+    const noseBotY = yBot - 3;
+    brush.boxV(-1, noseBotY, fzV, 1, yBot, fzV + 1, skinBase, 'skin_living');
+    brush.boxV(-1, noseBotY, fzV + 1, 1, noseBotY + 1, fzV + 1, skinLit, 'skin_living');
+    brush.setV(0, noseBotY, fzV + 2, skinLit, 'skin_living');
+    brush.setV(-1, noseBotY, fzV + 2, skinBase, 'skin_living');
+    brush.setV(1, noseBotY, fzV + 2, skinBase, 'skin_living');
+    brush.setV(-2, noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(2, noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(-1, noseBotY - 1, fzV, skinWarm, 'skin_living');
+    brush.setV(0, noseBotY - 1, fzV, skinWarm, 'skin_living');
+    brush.setV(1, noseBotY - 1, fzV, skinWarm, 'skin_living');
+    return;
+  }
+
+  if (kind === 'upturned_button') {
+    // Compact petite nose with recessed upper bridge and perky upturned button tip
+    const noseBotY = yBot - 2;
+    brush.setV(0, yBot, fzV, skinBase, 'skin_living');
+    brush.setV(0, yBot - 1, fzV + 1, skinBase, 'skin_living');
+    brush.setV(0, noseBotY, fzV + 1, skinLit, 'skin_living');
+    brush.setV(0, noseBotY, fzV + 2, skinLit, 'skin_living');
+    brush.setV(-1, noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(1, noseBotY, fzV, skinWarm, 'skin_living');
+    brush.setV(0, noseBotY - 1, fzV, skinWarm, 'skin_living');
+    return;
+  }
+
+  if (kind === 'long_refined') {
+    // Elongated slender aristocratic ridge reaching slightly closer to philtrum
+    const noseBotY = yBot - 4;
+    brush.boxV(0, noseBotY, fzV, 0, yTop + 1, fzV + 1, skinBase, 'skin_living');
+    brush.boxV(0, noseBotY + 1, fzV + 2, 0, yBot, fzV + 2, skinLit, 'skin_living');
+    brush.setV(0, noseBotY, fzV + 2, skinBase, 'skin_living');
+    brush.setV(-1, noseBotY + 1, fzV, skinWarm, 'skin_living');
+    brush.setV(1, noseBotY + 1, fzV, skinWarm, 'skin_living');
+    brush.setV(0, noseBotY - 1, fzV, skinWarm, 'skin_living');
+    return;
+  }
+
+  // 'veteran_ridge' — stout battle-worn ridge with dorsal bump/crook
+  const noseBotY = yBot - 3;
+  brush.boxV(0, noseBotY, fzV, 0, yTop, fzV + 1, skinBase, 'skin_living');
+  brush.boxV(-1, noseBotY, fzV, 1, yBot - 1, fzV, skinBase, 'skin_living');
+  brush.setV(0, yBot, fzV + 2, skinLit, 'skin_living');
+  brush.setV(1, yBot - 1, fzV + 1, skinLit, 'skin_living');
+  brush.setV(0, yBot - 1, fzV + 2, skinLit, 'skin_living');
+  brush.setV(0, noseBotY, fzV + 2, skinBase, 'skin_living');
+  brush.setV(-2, noseBotY, fzV, skinWarm, 'skin_living');
+  brush.setV(2, noseBotY, fzV, skinWarm, 'skin_living');
+  brush.setV(0, noseBotY - 1, fzV, skinWarm, 'skin_living');
 }
 
 /**
@@ -507,6 +711,9 @@ export function measureClosedBlinkIrisLeak(grid, faceMetrics, cx, cz) {
 export function sculptRevC3HeadModule(brush, options = {}) {
   const { grid, cx, cz, vs } = brush;
   const facePreset = getFacePreset(options.facePresetId || 'steppe_heroic_01');
+  const eyeShapePreset = getEyeShapePreset(options.eyeShapeId || 'almond_neutral_01');
+  const noseStylePreset = getNoseStylePreset(options.noseStyleId || 'straight_classic_01');
+  const mouthStylePreset = getMouthStylePreset(options.mouthStyleId || 'balanced_neutral_01');
   const landmarks = options.landmarks || STANDARD_HUMANOID_LANDMARKS;
   const pal = deriveSkinPalette(options.palette ? { ...options.palette, ...options } : options);
   const pupilStyle = EYE_PUPIL_STYLES.includes(options.eyePupilStyle) ? options.eyePupilStyle : 'round';
@@ -737,18 +944,52 @@ export function sculptRevC3HeadModule(brush, options = {}) {
       }
     }
 
-    // Flush upper eyelid row (yTop + 1) + outer lash wing
-    brush.boxV(bx0, yTop + 1, corneaZ, bx1, yTop + 1, fzV - 1, upperBackCol, 'eyelid_skin');
-    brush.boxV(bx0, yTop + 1, fzV, bx1, yTop + 1, fzV, upperLidCol, 'eyelid_skin');
+    // Flush upper eyelid row (yTop + 1) + sculpted eyeShapeId lash/hood/canthus contour
+    const eyeShapeKind = eyeShapePreset.styleKind;
+    const innerX = sgn < 0 ? bx1 : bx0;
     const wingX = sgn < 0 ? bx0 - 1 : bx1 + 1;
-    brush.setV(wingX, yTop + 1, fzV, lerpColorHex(pal.skinWarmHex, pal.lashHex, 0.48), 'eyelid_skin');
-
-    // Flush lower eyelid cushion (yBot - 1)
+    const upperLidFrameCol =
+      eyeShapeKind === 'wide_bright'
+        ? lerpColorHex(pal.skinBaseHex, pal.lashHex, 0.56)
+        : upperLidCol;
+    brush.boxV(bx0, yTop + 1, corneaZ, bx1, yTop + 1, fzV - 1, upperBackCol, 'eyelid_skin');
+    brush.boxV(bx0, yTop + 1, fzV, bx1, yTop + 1, fzV, upperLidFrameCol, 'eyelid_skin');
     brush.boxV(bx0, yBot - 1, corneaZ, bx1, yBot - 1, fzV, lowerLidCol, 'eyelid_skin');
-
-    // Clean warm side skin walls framing socket (ZERO BAN #2 dark goggle rings!)
     brush.boxV(bx0 - 1, yBot, corneaZ, bx0 - 1, yTop, fzV, pal.skinBaseHex, 'skin_living');
     brush.boxV(bx1 + 1, yBot, corneaZ, bx1 + 1, yTop, fzV, pal.skinBaseHex, 'skin_living');
+
+    if (eyeShapeKind === 'almond_neutral') {
+      brush.setV(wingX, yTop + 1, fzV, lerpColorHex(pal.skinWarmHex, pal.lashHex, 0.48), 'eyelid_skin');
+    } else if (eyeShapeKind === 'phoenix_upturned') {
+      // Swept upturned outer lash wing (anchored cleanly to skin & yTop+1)
+      brush.setV(wingX, yTop + 1, fzV, upperLidCol, 'eyelid_skin');
+      brush.setV(wingX, yTop + 2, fzV, lerpColorHex(pal.skinWarmHex, pal.lashHex, 0.62), 'eyelid_skin');
+      brush.setV(innerX, yBot - 1, fzV, lerpColorHex(pal.skinWarmHex, pal.eyelidHex, 0.55), 'eyelid_skin');
+    } else if (eyeShapeKind === 'deep_hooded') {
+      // Sculpted deeper upper lid brow hood projecting 1v forward above open socket
+      brush.boxV(bx0, yTop + 1, fzV + 1, bx1, yTop + 1, fzV + 1, lerpColorHex(pal.skinWarmHex, pal.eyelidHex, 0.52), 'eyelid_skin');
+      brush.setV(wingX, yTop + 1, fzV, lerpColorHex(pal.skinWarmHex, pal.lashHex, 0.58), 'eyelid_skin');
+    } else if (eyeShapeKind === 'wide_bright') {
+      // Bright clean arched lower rim & subtle high lash edge
+      const wideOuterWingCol = lerpColorHex(pal.skinBaseHex, pal.lashHex, 0.36);
+      brush.setV(wingX, yTop + 1, fzV, wideOuterWingCol, 'eyelid_skin');
+      brush.setV(bx0 + 1, yBot - 1, fzV, lerpColorHex(pal.skinLitHex, pal.skinBaseHex, 0.3), 'eyelid_skin');
+      brush.setV(bx0 + 2, yBot - 1, fzV, lerpColorHex(pal.skinLitHex, pal.skinBaseHex, 0.3), 'eyelid_skin');
+    } else if (eyeShapeKind === 'narrow_hawk') {
+      // Sharp flat hawk hood projecting forward + crisp lower bevel rim
+      const outerStart = sgn < 0 ? bx0 : bx0 + 1;
+      const outerEnd = sgn < 0 ? bx1 - 1 : bx1;
+      brush.boxV(outerStart, yTop + 1, fzV + 1, outerEnd, yTop + 1, fzV + 1, upperLidCol, 'eyelid_skin');
+      brush.boxV(bx0, yBot - 1, fzV + 1, bx1, yBot - 1, fzV + 1, lowerLidCol, 'eyelid_skin');
+      brush.setV(innerX, yTop + 1, fzV, pal.lashHex, 'eyelid_skin');
+      brush.setV(wingX, yTop + 1, fzV, upperLidCol, 'eyelid_skin');
+    } else if (eyeShapeKind === 'soft_droop') {
+      // Gentle downturned outer corner wing & plump warm lower lid
+      brush.setV(wingX, yTop, fzV, lerpColorHex(pal.skinWarmHex, pal.lashHex, 0.52), 'eyelid_skin');
+      brush.setV(wingX, yTop + 1, fzV, pal.skinBaseHex, 'skin_living');
+      brush.setV(bx0 + 1, yBot - 1, fzV, lerpColorHex(lowerLidCol, pal.skinCheekHex, 0.38), 'eyelid_skin');
+      brush.setV(bx0 + 2, yBot - 1, fzV, lerpColorHex(lowerLidCol, pal.skinCheekHex, 0.38), 'eyelid_skin');
+    }
 
     // 3-State Flush Upper-Shutter Blink
     if (sideOpen < 0.75) {
@@ -795,25 +1036,20 @@ export function sculptRevC3HeadModule(brush, options = {}) {
     }));
   }
 
-  // 3. Sculpted Nose Bridge & Soft Nostril Wings (preset-shaped, ZERO black nostril holes!)
-  const noseHalfW = Math.floor((facePreset.noseWidthV - 1) / 2);
-  const noseRelief = clamp(facePreset.noseReliefV, 1, 2);
-  const noseTopY = yTop + (facePreset.noseBridgeTopOffsetV || 0);
-  const noseBotY = yBot - 3;
-  brush.boxV(-noseHalfW, noseBotY, fzV, noseHalfW, noseTopY, fzV + 1, skinBase, 'skin_living');
-  if (noseRelief >= 2) {
-    brush.boxV(0, noseBotY, fzV + 2, 0, yBot - 1, fzV + 2, skinLit, 'skin_living');
-  } else {
-    brush.setV(0, yBot - 1, fzV + 1, skinLit, 'skin_living');
-    brush.setV(0, yBot - 2, fzV + 1, skinLit, 'skin_living');
+  // Optional sculpted brow-ridge plane relief for angular/chiseled face presets
+  if ((facePreset.browRidgeReliefV || 0) > 0) {
+    const ridgeY = yTop + 2;
+    brush.boxV(-5, ridgeY, fzV + 1, -2, ridgeY, fzV + 1, skinLit, 'skin_living');
+    brush.boxV(2, ridgeY, fzV + 1, 5, ridgeY, fzV + 1, skinLit, 'skin_living');
+    brush.boxV(-1, ridgeY, fzV + 1, 1, ridgeY, fzV + 1, skinBase, 'skin_living');
   }
-  brush.setV(-(noseHalfW + 1), noseBotY, fzV, skinWarm, 'skin_living');
-  brush.setV(noseHalfW + 1, noseBotY, fzV, skinWarm, 'skin_living');
-  brush.setV(0, noseBotY - 1, fzV, skinWarm, 'skin_living');
 
-  // 4. Sculpted Lips & Chin Contour (9 canonical discrete mouth poses)
+  // 3. Sculpted Nose Bridge & Soft Nostril Wings (6 sculpted noseStyleId presets, ZERO black holes!)
+  sculptNoseStyle(brush, yBot, yTop, fzV, facePreset, noseStylePreset, skinBase, skinLit, skinWarm);
+
+  // 4. Sculpted Lips & Chin Contour (9 canonical poses x 6 mouthStyleId presets)
   const mouthY = yBot - 6;
-  sculptMouthPose(brush, mouthY, fzV, facePreset.lipWidthHalfV, mouthPose, pal, skinLit, skinBase);
+  sculptMouthPose(brush, mouthY, fzV, facePreset.lipWidthHalfV, mouthPose, pal, skinLit, skinBase, mouthStylePreset);
 
   // Measure actual voxel-level iris leak when closed
   const faceMetrics = Object.freeze({
@@ -868,6 +1104,9 @@ export function sculptRevC3HeadModule(brush, options = {}) {
     expressionState: exprState,
     mouthPose,
     eyePupilStyle: pupilStyle,
+    eyeShapeId: eyeShapePreset.eyeShapeId,
+    noseStyleId: noseStylePreset.noseStyleId,
+    mouthStyleId: mouthStylePreset.mouthStyleId,
     neckSeamRing,
     hairlineAnchor,
     eyeSockets,

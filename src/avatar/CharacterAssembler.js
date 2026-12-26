@@ -47,13 +47,17 @@ import {
   BLINK_STATES,
   EXPRESSIONS_17_ORDER,
   EYE_PUPIL_STYLES,
+  EYE_SHAPE_IDS,
   FACE_PRESET_IDS,
+  MOUTH_STYLE_IDS,
+  NOSE_STYLE_IDS,
   REV_C3_EYE_SPEC,
 } from './HeadModule.js';
 import {
   BEARD_IDS,
   EAR_HORN_ATTACHMENT_IDS,
   EYEBROW_IDS,
+  FACE_ACCESSORY_IDS,
   HAIR_RENDER_VARIANTS,
   HAIRSTYLE_IDS,
   TATTOO_SCAR_IDS,
@@ -115,6 +119,63 @@ import {
   createAppearancePalette,
   normalizeStrictHex,
 } from './AppearancePalette.js';
+import { sculptAasimarCelestialHalo } from '../content/packs/races_classes/modular_parts/aasimar_parts.js';
+import { sculptTieflingTailAndAccents } from '../content/packs/races_classes/modular_parts/tiefling_parts.js';
+import { sculptDragonbornParts } from '../content/packs/races_classes/modular_parts/dragonborn_parts.js';
+import { sculptAstralBladekinParts } from '../content/packs/races_classes/modular_parts/astral_bladekin_parts.js';
+import { sculptMyconidGillCapParts } from '../content/packs/races_classes/modular_parts/myconid_kin_parts.js';
+
+const SPECIES_PART_MAT_ALIAS = Object.freeze({
+  cloth_matte: 'woven_cloth',
+  metal_gold: 'brass_metal',
+  metal_steel: 'forged_metal',
+  gem_emissive: 'glaze_gem',
+  leather_matte: 'tanned_leather',
+  leather_trim: 'tanned_leather',
+  horn_keratin: 'bone_horn',
+  glaze: 'glaze_gem',
+  foliage: 'wood_bow',
+  timber: 'wood_bow',
+  ashlar: 'linen_cloth',
+});
+
+const SPECIES_MODULAR_CONFIG = Object.freeze({
+  c2_rc_race_dawn_aasimar: Object.freeze({
+    sculpt: sculptAasimarCelestialHalo,
+    extraHeadroomM: 0.34,
+    extraHalfXM: 0.28,
+    extraHalfZM: 0.56,
+    skipAuraIds: Object.freeze(['aasimar_halo_01']),
+  }),
+  c2_rc_race_cinder_tiefling: Object.freeze({
+    sculpt: sculptTieflingTailAndAccents,
+    extraHeadroomM: 0.34,
+    extraHalfXM: 0.28,
+    extraHalfZM: 0.64,
+    skipAuraIds: Object.freeze([]),
+  }),
+  c2_rc_race_ancient_dragonborn: Object.freeze({
+    sculpt: sculptDragonbornParts,
+    extraHeadroomM: 0.36,
+    extraHalfXM: 0.30,
+    extraHalfZM: 0.64,
+    skipAuraIds: Object.freeze([]),
+  }),
+  c2_rc_race_astral_bladekin: Object.freeze({
+    sculpt: sculptAstralBladekinParts,
+    extraHeadroomM: 0.30,
+    extraHalfXM: 0.26,
+    extraHalfZM: 0.54,
+    skipAuraIds: Object.freeze([]),
+  }),
+  c2_rc_race_sporelight_myconid_kin: Object.freeze({
+    sculpt: sculptMyconidGillCapParts,
+    extraHeadroomM: 0.34,
+    extraHalfXM: 0.32,
+    extraHalfZM: 0.56,
+    skipAuraIds: Object.freeze(['myconid_spore_cap_01']),
+  }),
+});
 
 export const CHARACTER_ASSEMBLER_SCHEMA_VERSION = 2;
 
@@ -1115,6 +1176,14 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
     if (!earCheck.ok) return earCheck;
     const markCheck = checkStrictPreset('tattooScarId', input.tattooScarId, TATTOO_SCAR_IDS, true);
     if (!markCheck.ok) return markCheck;
+    const eyeShapeCheck = checkStrictPreset('eyeShapeId', input.eyeShapeId, EYE_SHAPE_IDS, false);
+    if (!eyeShapeCheck.ok) return eyeShapeCheck;
+    const noseStyleCheck = checkStrictPreset('noseStyleId', input.noseStyleId, NOSE_STYLE_IDS, false);
+    if (!noseStyleCheck.ok) return noseStyleCheck;
+    const mouthStyleCheck = checkStrictPreset('mouthStyleId', input.mouthStyleId, MOUTH_STYLE_IDS, false);
+    if (!mouthStyleCheck.ok) return mouthStyleCheck;
+    const faceAccCheck = checkStrictPreset('faceAccessoryId', input.faceAccessoryId, FACE_ACCESSORY_IDS, true);
+    if (!faceAccCheck.ok) return faceAccCheck;
     if (input.eyePupilStyle !== undefined && !EYE_PUPIL_STYLES.includes(input.eyePupilStyle)) {
       return { ok: false, code: 'INVALID_EYE_PUPIL_STYLE', reason: `Unknown eyePupilStyle '${String(input.eyePupilStyle)}'` };
     }
@@ -1159,10 +1228,27 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
     ...(input.raceId && !input.eyePupilStyle && !prev.eyePupilStyle
       ? { eyePupilStyle: raceDefaults?.defaultEyePupilStyle || 'round' }
       : {}),
+    ...(raceId === 'c2_rc_race_sporelight_myconid_kin' && input.hairstyleId === undefined && prev.hairstyleId === undefined
+      ? { hairstyleId: null }
+      : {}),
   };
 
   // Resolve cleanly via SteppeNomadBody's recipe resolver + bodyProfile
   const resolved = resolveSteppeAppearanceRecipe(mergedInput);
+  const rawEyeShapeId = mergedInput.eyeShapeId ?? prev.eyeShapeId ?? 'almond_neutral_01';
+  const eyeShapeId = EYE_SHAPE_IDS.includes(rawEyeShapeId) ? rawEyeShapeId : 'almond_neutral_01';
+  const rawNoseStyleId = mergedInput.noseStyleId ?? prev.noseStyleId ?? 'straight_classic_01';
+  const noseStyleId = NOSE_STYLE_IDS.includes(rawNoseStyleId) ? rawNoseStyleId : 'straight_classic_01';
+  const rawMouthStyleId = mergedInput.mouthStyleId ?? prev.mouthStyleId ?? 'balanced_neutral_01';
+  const mouthStyleId = MOUTH_STYLE_IDS.includes(rawMouthStyleId) ? rawMouthStyleId : 'balanced_neutral_01';
+  const rawFaceAccessoryId =
+    mergedInput.faceAccessoryId !== undefined
+      ? mergedInput.faceAccessoryId
+      : (prev.faceAccessoryId !== undefined ? prev.faceAccessoryId : null);
+  const faceAccessoryId =
+    rawFaceAccessoryId && FACE_ACCESSORY_IDS.includes(rawFaceAccessoryId)
+      ? rawFaceAccessoryId
+      : null;
   const actorId =
     (typeof mergedInput.actorId === 'string' && mergedInput.actorId.trim())
       ? mergedInput.actorId.trim()
@@ -1187,6 +1273,10 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
       tattooScarId: resolved.tattooScarId,
       marks: resolved.marks,
       eyePupilStyle: resolved.eyePupilStyle,
+      eyeShapeId,
+      noseStyleId,
+      mouthStyleId,
+      faceAccessoryId,
       skinToneHex: resolved.skinToneHex,
       hairColorHex: resolved.hairColorHex,
       eyeIrisHex: resolved.eyeIrisHex,
@@ -1444,7 +1534,19 @@ function rebuildCharacterVisuals(handle) {
   const bodyProfile = recipe.bodyProfile;
   const bodyCage = buildBodyCage(bodyProfile);
   const lm = bodyCage.landmarks;
-  const layout = computeSteppeCanvasLayout(bodyProfile, { voxelSizeMeters: VOXEL_SIZE_METERS });
+  const speciesCfg = hasOwn(SPECIES_MODULAR_CONFIG, recipe.raceId)
+    ? SPECIES_MODULAR_CONFIG[recipe.raceId]
+    : null;
+  const layout = computeSteppeCanvasLayout(bodyProfile, {
+    voxelSizeMeters: VOXEL_SIZE_METERS,
+    ...(speciesCfg
+      ? {
+          extraHeadroomM: speciesCfg.extraHeadroomM,
+          extraHalfXM: speciesCfg.extraHalfXM,
+          extraHalfZM: speciesCfg.extraHalfZM,
+        }
+      : {}),
+  });
 
   const hairCoexistence = computeHairCoexistenceForLoadout(
     recipe.hairstyleId,
@@ -1457,6 +1559,16 @@ function rebuildCharacterVisuals(handle) {
     materialKeys: [...HUMANOID_MATERIAL_KEYS],
   });
   const brush = createMeterVoxelBrush(grid, layout.cx, layout.cz, layout.voxelSizeMeters);
+  const validMatSet = new Set(HUMANOID_MATERIAL_KEYS);
+  brush.setM = (xm, ym, zm, col, mat = 'woven_cloth') => {
+    const ix = Math.round(layout.cx + xm / layout.voxelSizeMeters);
+    const iy = Math.round(ym / layout.voxelSizeMeters);
+    const iz = Math.round(layout.cz + zm / layout.voxelSizeMeters);
+    if (!grid.inBounds(ix, iy, iz)) return;
+    const mapped = SPECIES_PART_MAT_ALIAS[mat] || mat;
+    const safeMat = (validMatSet.has(mapped) || grid._matIndexByKey?.has(mapped)) ? mapped : 'woven_cloth';
+    grid.set(ix, iy, iz, col, safeMat);
+  };
 
   const palOpts = palette.toSculptorOptions();
   const equippedSorted = [...handle._equippedById.values()].sort((a, b) => {
@@ -1508,6 +1620,13 @@ function rebuildCharacterVisuals(handle) {
     tattooScarId: recipe.tattooScarId,
     marks: recipe.marks,
     eyePupilStyle: recipe.eyePupilStyle,
+    eyeShapeId: recipe.eyeShapeId ?? 'almond_neutral_01',
+    noseStyleId: recipe.noseStyleId ?? 'straight_classic_01',
+    mouthStyleId: recipe.mouthStyleId ?? 'balanced_neutral_01',
+    faceAccessoryId: recipe.faceAccessoryId ?? null,
+    skipAuraIfSpeciesMounted: Boolean(
+      speciesCfg && recipe.earHornAttachmentId && speciesCfg.skipAuraIds.includes(recipe.earHornAttachmentId)
+    ),
     skinToneHex: palOpts.skinToneHex,
     hairColorHex: palOpts.hairColorHex,
     eyebrowColorHex: palOpts.eyebrowColorHex,
@@ -1534,9 +1653,46 @@ function rebuildCharacterVisuals(handle) {
       : {}),
   };
 
-  const sculptedBody = isSteppe
-    ? sculptSteppeNomadBody(brush, bodySculptOpts)
-    : sculptReusableHumanoidCore(brush, bodySculptOpts);
+  // Call sculptReusableHumanoidCore directly for ALL 17 races (including Steppe Nomad)
+  // so every new optional 8-axis sculpting parameter flows cleanly without dropping fields.
+  const sculptedBody = sculptReusableHumanoidCore(brush, bodySculptOpts);
+
+  // 1b. Mount separated zero-three species modular split parts for the 5 species-unique races
+  const modularParts = [];
+  const floatingAccentParts = [];
+  const surfaceMaterialOverlays = [];
+  let dualSlotCoexistence = null;
+  if (speciesCfg) {
+    const fm = sculptedBody.headMeta.faceMetrics;
+    const vs = layout.voxelSizeMeters;
+    const speciesLm = {
+      ...lm,
+      shoulderHalfWidth: Math.abs(lm.arm.shoulder[0]),
+      eyeCenterY: fm.eyeCenterY,
+      faceFrontZ: fm.fzV * vs,
+    };
+    const partMeta = speciesCfg.sculpt(brush, speciesLm, {
+      isBaseBody: !hasOuterGarments,
+      skinToneHex: parseInt(String(palOpts.skinToneHex || '#dca57c').replace(/^#/, ''), 16),
+      hairColorHex: parseInt(String(palOpts.hairColorHex || '#201916').replace(/^#/, ''), 16),
+      eyeIrisHex: parseInt(String(palOpts.eyeIrisHex || '#a16220').replace(/^#/, ''), 16),
+      trimHex: parseInt(String(dyePal.metal || '#e0ae4b').replace(/^#/, ''), 16),
+      earHornAttachmentId: recipe.earHornAttachmentId ?? 'human_default',
+      skipInlinePointedEars: Boolean(
+        recipe.raceId === 'c2_rc_race_cinder_tiefling' &&
+        recipe.earHornAttachmentId &&
+        recipe.earHornAttachmentId !== 'tiefling_swept_horns_01'
+      ),
+      eyeCenterY: fm.eyeCenterY,
+      eyeTopY: fm.yTop * vs,
+      faceFrontZ: fm.fzV * vs,
+      grid,
+    });
+    if (partMeta && Array.isArray(partMeta.modularParts)) modularParts.push(...partMeta.modularParts);
+    if (partMeta && Array.isArray(partMeta.floatingAccentParts)) floatingAccentParts.push(...partMeta.floatingAccentParts);
+    if (partMeta && Array.isArray(partMeta.surfaceMaterialOverlays)) surfaceMaterialOverlays.push(...partMeta.surfaceMaterialOverlays);
+    if (partMeta && partMeta.dualSlotCoexistence) dualSlotCoexistence = Object.freeze({ ...partMeta.dualSlotCoexistence });
+  }
 
   // 2. Layer all equipped garments strictly in concentric shell layer order (L1 -> L2 -> L3 -> L4)
   const clothParts = [];
@@ -1591,6 +1747,10 @@ function rebuildCharacterVisuals(handle) {
     hairCoexistence,
     expressionCollision: sculptedBody.expressionCollision,
     connectivity26,
+    modularParts: Object.freeze(modularParts),
+    floatingAccentParts: Object.freeze(floatingAccentParts),
+    surfaceMaterialOverlays: Object.freeze(surfaceMaterialOverlays),
+    dualSlotCoexistence,
     equippedPieces: Object.freeze(equippedSorted.map((r) => r.itemId)),
     clothParts: Object.freeze(clothParts),
     protectedRegions: PROTECTED_BODY_REGIONS,
@@ -1625,6 +1785,10 @@ function rebuildCharacterVisuals(handle) {
     beardId: recipe.beardId,
     earHornAttachmentId: recipe.earHornAttachmentId,
     tattooScarId: recipe.tattooScarId,
+    eyeShapeId: recipe.eyeShapeId,
+    noseStyleId: recipe.noseStyleId,
+    mouthStyleId: recipe.mouthStyleId,
+    faceAccessoryId: recipe.faceAccessoryId,
     expression: recipe.expression,
     blinkState: recipe.blinkState,
   };
@@ -1691,6 +1855,10 @@ function rebuildCharacterVisuals(handle) {
   handle.hairCoexistence = hairCoexistence;
   handle.bodyMask = bodyMaskSnapshot;
   handle.connectivity26 = connectivity26;
+  handle.modularParts = Object.freeze(modularParts);
+  handle.floatingAccentParts = Object.freeze(floatingAccentParts);
+  handle.surfaceMaterialOverlays = Object.freeze(surfaceMaterialOverlays);
+  handle.dualSlotCoexistence = dualSlotCoexistence;
   handle.contracts = contracts;
   handle.grid = grid;
   handle.cx = layout.cx;
@@ -2369,9 +2537,13 @@ export {
   EXPRESSIONS_17_ORDER,
   EYEBROW_IDS,
   EYE_PUPIL_STYLES,
+  EYE_SHAPE_IDS,
+  FACE_ACCESSORY_IDS,
   FACE_PRESET_IDS,
   HAIR_RENDER_VARIANTS,
   HAIRSTYLE_IDS,
+  MOUTH_STYLE_IDS,
+  NOSE_STYLE_IDS,
   PALETTE_CHANNEL_NAMES,
   PLAYABLE_RACE_IDS,
   PROTECTED_BODY_REGIONS,

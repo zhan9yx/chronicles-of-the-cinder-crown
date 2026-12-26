@@ -62,6 +62,7 @@ import {
   sculptBeardComponent,
   sculptEarHornComponent,
   sculptEyebrowComponent,
+  sculptFaceAccessoryComponent,
   sculptHairstyleComponent,
 } from './AppearanceComponents.js';
 
@@ -681,11 +682,18 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
       ? options.earHornAttachmentId
       : (bodyProfile.defaultEarHornAttachmentId !== undefined ? bodyProfile.defaultEarHornAttachmentId : 'human_default');
   const tattooScarId = options.tattooScarId !== undefined ? options.tattooScarId : null;
+  const faceAccessoryId = options.faceAccessoryId !== undefined ? options.faceAccessoryId : null;
   const eyePupilStyle = options.eyePupilStyle ?? bodyProfile.defaultEyePupilStyle ?? 'round';
+  const eyeShapeId = options.eyeShapeId ?? 'almond_neutral_01';
+  const noseStyleId = options.noseStyleId ?? 'straight_classic_01';
+  const mouthStyleId = options.mouthStyleId ?? 'balanced_neutral_01';
 
   // 1. Clean Bare Rev C3 Head + 4x2 Option B Eyes + 3-State Flush Blink + 17 Expressions
   const headMeta = sculptRevC3HeadModule(brush, {
     facePresetId,
+    eyeShapeId,
+    noseStyleId,
+    mouthStyleId,
     landmarks,
     palette,
     skinToneHex: options.skinToneHex,
@@ -712,6 +720,7 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
         skinToneHex: options.skinToneHex,
         hairColorHex: options.hairColorHex,
         hornColorHex: options.hornColorHex,
+        skipAuraIfSpeciesMounted: Boolean(options.skipAuraIfSpeciesMounted),
       })
     : null;
 
@@ -781,11 +790,25 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
     }
   }
 
+  // 7. Swappable 3D Sculpted Face Accessory (monocle, eyepatch, tinker goggles, forehead chain)
+  const faceAccessoryMeta = faceAccessoryId
+    ? sculptFaceAccessoryComponent(brush, {
+        faceAccessoryId,
+        faceMetrics: headMeta.faceMetrics,
+        landmarks,
+        palette,
+        metalColorHex: options.metalColorHex,
+        leatherColorHex: options.leatherColorHex,
+        jewelColorHex: options.jewelColorHex,
+      })
+    : null;
+
   const expressionCollision = checkExpressionCollision(headMeta, {
     hair: hairMeta,
     eyebrow: eyebrowMeta,
     beard: beardMeta,
     earHorn: earHornMeta,
+    faceAccessory: faceAccessoryMeta,
   });
 
   return {
@@ -802,6 +825,7 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
       earHorn: earHornMeta,
       tattooScar: markMetaList[0] || null,
       marks: Object.freeze(markMetaList),
+      faceAccessory: faceAccessoryMeta,
     }),
     expressionCollision,
   };

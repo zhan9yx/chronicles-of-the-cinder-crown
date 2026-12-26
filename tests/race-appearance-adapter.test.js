@@ -640,12 +640,12 @@ test('adaptRaceAppearance() fails closed on invalid inputs, disallowed palettes,
   assert.equal(badPolicy.ok, false);
   assert.equal(badPolicy.code, 'RACE_PALETTE_POLICY_VIOLATION');
 
-  // Strict species fidelity gate blocks species-unique unsplit races instead of silently using human head
+  // Strict species fidelity passes for the 5 non-humanoid species now that CharacterAssembler genuinely mounts their split builders
   for (const speciesRaceId of ['c2_rc_race_ancient_dragonborn', 'c2_rc_race_sporelight_myconid_kin', 'c2_rc_race_cinder_tiefling']) {
     const strictRes = adaptRaceAppearance(speciesRaceId, {}, null, { strictSpeciesFidelity: true });
-    assert.equal(strictRes.ok, false);
-    assert.equal(strictRes.code, 'SPECIES_SCULPT_SPLIT_REQUIRED');
-    assert.ok(strictRes.requiresSpeciesSculptModules.length > 0);
+    assert.equal(strictRes.ok, true);
+    assert.equal(strictRes.speciesSplitSpec?.assemblerProjectionWired, true);
+    assert.equal(strictRes.speciesSplitParityStatus, 'standalone_and_assembler_wired');
   }
 
   // Strict species fidelity passes for full_modular_v2 and adapter_projected humanoid races

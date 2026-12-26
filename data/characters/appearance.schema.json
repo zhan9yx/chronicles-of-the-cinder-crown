@@ -120,6 +120,25 @@
     "eyePupilStyle": {
       "$ref": "#/$defs/EyePupilStyle"
     },
+    "eyeShapeId": {
+      "$ref": "#/$defs/EyeShapeId",
+      "description": "Optional sculpted eye frame/brow/canthus shape preset ID (defaults to almond_neutral_01)."
+    },
+    "noseStyleId": {
+      "$ref": "#/$defs/NoseStyleId",
+      "description": "Optional sculpted nose bridge/tip/nostril relief preset ID (defaults to straight_classic_01)."
+    },
+    "mouthStyleId": {
+      "$ref": "#/$defs/MouthStyleId",
+      "description": "Optional sculpted mouth and teeth preset ID (defaults to balanced_neutral_01)."
+    },
+    "faceAccessoryId": {
+      "oneOf": [
+        { "$ref": "#/$defs/FaceAccessoryId" },
+        { "type": "null" }
+      ],
+      "description": "Optional 3D sculpted face accessory preset ID mounted on head.face/head.crown; null when none."
+    },
     "eyebrowColorHex": {
       "$ref": "#/$defs/HexColor",
       "description": "Per-instance eyebrow sRGB hex color."
@@ -185,6 +204,48 @@
     "EyePupilStyle": {
       "type": "string",
       "enum": ["round", "vertical_slit", "horizontal_rect", "glowing_core"]
+    },
+    "EyeShapeId": {
+      "type": "string",
+      "enum": [
+        "almond_neutral_01",
+        "phoenix_upturned_02",
+        "deep_hooded_03",
+        "wide_bright_04",
+        "narrow_hawk_05",
+        "soft_droop_06"
+      ]
+    },
+    "NoseStyleId": {
+      "type": "string",
+      "enum": [
+        "straight_classic_01",
+        "aquiline_bridge_02",
+        "broad_hearth_03",
+        "upturned_button_04",
+        "long_refined_05",
+        "veteran_ridge_06"
+      ]
+    },
+    "MouthStyleId": {
+      "type": "string",
+      "enum": [
+        "balanced_neutral_01",
+        "full_warm_02",
+        "firm_stern_03",
+        "slight_smirk_04",
+        "fanged_orcish_05",
+        "delicate_bow_06"
+      ]
+    },
+    "FaceAccessoryId": {
+      "type": "string",
+      "enum": [
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01"
+      ]
     },
     "ExtensionAnchorId": {
       "type": "string",

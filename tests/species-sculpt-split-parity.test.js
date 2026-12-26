@@ -149,11 +149,11 @@ test('W4-2 files pass zero-three, zero-middot, zero-emoji, copy/IP, and pack sta
   assert.equal(gate.violationCount, 0);
 });
 
-test('RaceAppearanceAdapter exposes honest 5-race split registry and keeps strictSpeciesFidelity fail-closed', async () => {
+test('RaceAppearanceAdapter exposes honest 5-race split registry and verifies all 5 are wired in CharacterAssembler', async () => {
   const parity = inspectSpeciesSculptSplitParity();
   assert.equal(parity.totalSpeciesSplitRaces, 5);
   assert.equal(parity.standaloneWiredCount, 5);
-  assert.equal(parity.assemblerProjectionWiredCount, 0);
+  assert.equal(parity.assemblerProjectionWiredCount, 5);
   assert.equal(parity.totalSplitPartIds, 10);
 
   const expectedIds = Object.keys(EXPECTED_SPLIT_RACES);
@@ -170,8 +170,8 @@ test('RaceAppearanceAdapter exposes honest 5-race split registry and keeps stric
     const spec = getSpeciesSculptSplitSpec(raceId);
     assert.ok(spec, `Missing split spec for ${raceId}`);
     assert.equal(spec.standaloneSplitWired, true);
-    assert.equal(spec.assemblerProjectionWired, false);
-    assert.equal(spec.parityStatus, 'standalone_split_ready_projection_pending');
+    assert.equal(spec.assemblerProjectionWired, true);
+    assert.equal(spec.parityStatus, 'standalone_and_assembler_wired');
     assert.ok(fs.existsSync(path.join(REPO_ROOT, spec.modulePath)), `Missing ${spec.modulePath}`);
     assert.ok(fs.existsSync(path.join(REPO_ROOT, spec.standaloneModulePath)), `Missing ${spec.standaloneModulePath}`);
 
@@ -181,20 +181,19 @@ test('RaceAppearanceAdapter exposes honest 5-race split registry and keeps stric
     const gap = gapInv.legacyRaceGaps.find((g) => g.raceId === raceId);
     assert.equal(gap.standaloneSplitWired, true);
     assert.equal(gap.standaloneSplitModulePath, spec.modulePath);
-    assert.equal(gap.assemblerProjectionWired, false);
-    assert.equal(gap.speciesSplitParityStatus, 'standalone_split_ready_projection_pending');
+    assert.equal(gap.assemblerProjectionWired, true);
+    assert.equal(gap.speciesSplitParityStatus, 'standalone_and_assembler_wired');
 
     const strict = adaptRaceAppearance(raceId, {}, null, { strictSpeciesFidelity: true });
-    assert.equal(strict.ok, false);
-    assert.equal(strict.code, 'SPECIES_SCULPT_SPLIT_REQUIRED');
-    assert.equal(strict.standaloneSplitWired, true);
-    assert.equal(strict.assemblerProjectionWired, false);
-    assert.equal(strict.speciesSplitParityStatus, 'standalone_split_ready_projection_pending');
+    assert.equal(strict.ok, true);
+    assert.equal(strict.speciesSplitSpec?.standaloneSplitWired, true);
+    assert.equal(strict.speciesSplitSpec?.assemblerProjectionWired, true);
+    assert.equal(strict.speciesSplitParityStatus, 'standalone_and_assembler_wired');
     assert.ok(strict.speciesSplitSpec);
 
     const adapted = adaptRaceAppearance(raceId);
     assert.equal(adapted.ok, true);
-    assert.equal(adapted.speciesSplitParityStatus, 'standalone_split_ready_projection_pending');
+    assert.equal(adapted.speciesSplitParityStatus, 'standalone_and_assembler_wired');
     assert.deepEqual(adapted.speciesSplitSpec, spec);
   }
 });
