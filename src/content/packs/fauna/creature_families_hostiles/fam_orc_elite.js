@@ -20,6 +20,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -223,6 +224,14 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  botwRoleVariants: Object.freeze([
+    'iron_warchief',
+    'war_drummer',
+    'drummer',
+    'siege_breacher',
+    'horn_lookout',
+    'horn_blower',
+  ]),
 });
 
 export const eyeProfile = Object.freeze({
@@ -393,27 +402,37 @@ const ORAL_META = Object.freeze({
   baleen: false,
 });
 
+const ORC_ELITE_ALIASES = Object.freeze({
+  iron_warchief: { rank: 'lord', specialty: null },
+  war_drummer: { rank: 'chief', specialty: null },
+  drummer: { rank: 'chief', specialty: null },
+  siege_breacher: { rank: 'specialist', specialty: 'heavy' },
+  horn_lookout: { rank: 'specialist', specialty: 'archer' },
+  horn_blower: { rank: 'specialist', specialty: 'archer' },
+  lookout: { rank: 'specialist', specialty: 'archer' },
+});
+
 function normalizeLook(raw) {
   if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty)
-    ? raw.specialty
-    : null;
+  const rawSpec = typeof raw.specialty === 'string' ? raw.specialty.trim().toLowerCase() : '';
+  const alias = ORC_ELITE_ALIASES[rawSpec] ?? null;
+  const rank = alias ? alias.rank : (RANKS.includes(raw.rank) ? raw.rank : 'chief');
+  const specialty = alias ? alias.specialty : (rank === 'specialist' && SPECIALTIES.includes(rawSpec) ? rawSpec : null);
   const form = FORMS.includes(raw.form) ? raw.form : 'base';
   const regional = raw.regional === 'ridged_brow' ? 'ridged_brow' : null;
-  return { familyId: 'orc', rank, specialty, form, regional };
+  return { familyId: 'orc', rank, specialty, form, regional, roleTag: alias ? rawSpec : null };
 }
 
 /* ==========================================================================
  * BOUNDED BONE LATTICE SCULPTING HELPER AND CONNECTIVITY SEALER
  * ========================================================================== */
 
-function sealBoneConnected(g, ax, ay, az, coreColor) {
+function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'skin_living') {
   const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
   const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
   const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
   if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, 1);
+    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
   }
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -471,21 +490,21 @@ function sealBoneConnected(g, ax, ay, az, coreColor) {
 
 function createWorldPartBuilder(rigInstance, defaultCore) {
   rigInstance.bone('root', null, [0, 0, 0]);
-  return function buildBone(name, parent, pivot, lo, hi, drawFn, coreColor = defaultCore) {
+  return function buildBone(name, parent, pivot, lo, hi, drawFn, coreColor = defaultCore, defaultMat = 'skin_living') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     rigInstance.bone(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
       const api = {
         g,
-        set(x, y, z, col, mat = 1) {
+        set(x, y, z, col, mat = defaultMat) {
           const c = typeof col === 'function' ? col(x, y, z) : col;
-          if (c != null) g.set(x - ox, y - oy, z - oz, c, mat);
+          if (c != null) g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
         },
         clear(x, y, z) {
           g.clear(x - ox, y - oy, z - oz);
         },
-        box(x0, y0, z0, x1, y1, z1, col, mat = 1) {
+        box(x0, y0, z0, x1, y1, z1, col, mat = defaultMat) {
           const ax0 = Math.min(x0, x1);
           const ax1 = Math.max(x0, x1);
           const ay0 = Math.min(y0, y1);
@@ -495,7 +514,7 @@ function createWorldPartBuilder(rigInstance, defaultCore) {
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : col;
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat ?? defaultMat);
         },
         clearBox(x0, y0, z0, x1, y1, z1) {
           const ax0 = Math.min(x0, x1);
@@ -506,13 +525,13 @@ function createWorldPartBuilder(rigInstance, defaultCore) {
           const az1 = Math.max(z0, z1);
           g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
         },
-        lobe(cx, cy, cz, rx, ry, rz, col, mat = 1) {
+        lobe(cx, cy, cz, rx, ry, rz, col, mat = defaultMat) {
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : col;
-          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
         },
-        spine(nodes, col, mat = 1, stepsPerSeg = 26) {
+        spine(nodes, col, mat = defaultMat, stepsPerSeg = 26) {
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : null;
@@ -526,23 +545,23 @@ function createWorldPartBuilder(rigInstance, defaultCore) {
               rz,
             })),
             {
-              matKey: mat,
+              matKey: mat ?? defaultMat,
               stepsPerSeg,
               color: typeof col === 'number' ? col : 0x4b6435,
               colorFn: fn,
             }
           );
         },
-        line(pts, col, r = 0, mat = 1) {
+        line(pts, col, r = 0, mat = defaultMat) {
           const localPts = pts.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : col;
-          strand(g, localPts, fn, r, mat);
+          strand(g, localPts, fn, r, mat ?? defaultMat);
         },
       };
       drawFn(api);
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
     });
   };
 }
@@ -592,6 +611,8 @@ function buildOrcEliteRig(id, ctx = {}) {
   const isShaman = specialty === 'shaman';
   const isChief = rank === 'chief';
   const isLord = rank === 'lord';
+  const isDrummer = look.roleTag === 'war_drummer' || look.roleTag === 'drummer';
+  const isHornLookout = look.roleTag === 'horn_lookout' || look.roleTag === 'horn_blower' || look.roleTag === 'lookout';
 
   const primarySkin = isRidgedBrow ? orcSkinSteppe : isLord ? orcSkinWarlord : orcSkinBase;
   const skinShade = (x, y, z) => {
@@ -600,7 +621,7 @@ function buildOrcEliteRig(id, ctx = {}) {
     return primarySkin(x, y, z);
   };
 
-  // Max draw calls across all 20 looks: 17 bone meshes + forged_metal on pelvis/torso/head + emissive_eye on head = 21 <= 24.
+  // Max draw calls across all 20 looks + BotW variants: <= 24.
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
     oral: ORAL_META,
@@ -641,19 +662,16 @@ function buildOrcEliteRig(id, ctx = {}) {
         b.box(s < 0 ? -17 : 12, 34, -7, s < 0 ? -12 : 17, 46, 7, forgedIron, 'forged_metal');
       }
     } else if (isArcher) {
-      // Lean scout belt with hip fletching pouch & spare bowstring coil
       b.box(11, 39, -4, 16, 47, 5, warmLeather);
       b.box(12, 47, -2, 15, 49, 3, agedBone);
       b.box(-14, 41, -3, -11, 46, 4, darkLeather);
     } else if (isShaman) {
-      // Hanging carved bone fetishes & miniature totem skulls around waist
       for (const sx of [-12, -8, 8, 12]) {
         b.line([[sx, 46, 7], [sx, 33, 8]], agedBone, 1.3);
       }
       b.lobe(-13, 43, 0, 3.0, 3.4, 3.0, agedBone);
       b.lobe(13, 43, 0, 3.0, 3.4, 3.0, agedBone);
     } else if (isChief) {
-      // Horned trophy skull belt buckle & bronze-studded hip plates
       b.lobe(0, 47, 11, 3.6, 3.4, 2.8, agedBone);
       b.line([[-3, 48, 12], [-7, 51, 13]], ivoryTusk, 1.2);
       b.line([[3, 48, 12], [7, 51, 13]], ivoryTusk, 1.2);
@@ -662,7 +680,6 @@ function buildOrcEliteRig(id, ctx = {}) {
         b.box(s < 0 ? -17 : 15, 38, -3, s < 0 ? -15 : 17, 43, 3, warBronze, 'forged_metal');
       }
     } else if (isLord) {
-      // Massive spiked iron warlord tassets & heavy cinder-iron war-buckle
       b.box(-4, 44, 10, 4, 50, 14, warBronze, 'forged_metal');
       b.box(-2, 45, 13, 2, 49, 15, cinderIron, 'forged_metal');
       for (const s of [-1, 1]) {
@@ -674,10 +691,10 @@ function buildOrcEliteRig(id, ctx = {}) {
       }
       b.box(-9, 32, -12, 9, 46, -9, forgedIron, 'forged_metal');
     }
-  }, darkLeather);
+  }, darkLeather, 'fur');
 
-  // 2. TORSO ([0, 52, 0]) - Broad barrel chest, heavy trapezius shelf & role-defining armor/mantles
-  part('torso', 'pelvis', [0, 52, 0], [-26, 46, -18], [26, 87, 17], (b) => {
+  // 2. TORSO ([0, 52, 0]) - Broad barrel chest, heavy trapezius shelf & BotW war-banner / drum / totem rack
+  part('torso', 'pelvis', [0, 52, 0], [-28, 42, -20], [28, 98, 17], (b) => {
     b.lobe(0, 52, 0, 8.4, 6.0, 7.4, skinShade);
     b.lobe(0, 77, 3, 7.0, 5.6, 6.6, skinShade);
     for (const s of [-1, 1]) {
@@ -744,8 +761,11 @@ function buildOrcEliteRig(id, ctx = {}) {
       b.line([[8, 77, -14], [11, 85, -16]], woodShaft, 1.0);
       b.line([[11, 77, -13], [14, 86, -14]], woodShaft, 1.0);
       b.line([[12, 76, -15], [15, 84, -17]], featherTotem, 1.1);
+      if (isHornLookout) {
+        b.line([[-13, 72, 9], [-2, 64, 13], [9, 61, 11]], ivoryTusk, 1.8);
+        b.box(7, 59, 10, 12, 64, 14, warBronze, 'forged_metal');
+      }
     } else if (isShaman) {
-      // Weathered pelt cowl drape over shoulders + bone-fetish chest necklace + dorsal totem rack
       b.spine(
         [
           [-20, 74, -2, 5.2, 4.6, 8.0],
@@ -754,20 +774,24 @@ function buildOrcEliteRig(id, ctx = {}) {
         ],
         peltCowlWolf
       );
-      // Bone-fetish necklace curving across chest
       b.line([[-11, 75, 9], [-5, 68, 12], [0, 66, 13], [5, 68, 12], [11, 75, 9]], darkLeather, 1.2);
       for (const [bx, by] of [[-7, 69], [-3, 66], [0, 65], [3, 66], [7, 69]]) {
         b.line([[bx, by, 13], [bx, by - 5, 13]], agedBone, 1.1);
       }
-      // Dorsal bone-and-feather shaman totem pole frame
-      b.line([[0, 62, -12], [0, 84, -15]], woodShaft, 1.6);
-      b.line([[-8, 80, -14], [8, 80, -14]], agedBone, 1.3);
-      b.line([[-7, 79, -14], [-9, 71, -15]], featherTotem, 1.2);
-      b.line([[7, 79, -14], [9, 71, -15]], featherTotem, 1.2);
+      // Towering shaman totem pole frame with hanging skull charms & ember beads
+      b.line([[0, 60, -12], [0, 92, -16]], woodShaft, 1.6);
+      b.line([[-12, 85, -15], [12, 85, -15]], agedBone, 1.4);
+      b.lobe(0, 88, -14, 3.2, 3.2, 3.0, agedBone);
+      b.line([[-10, 84, -15], [-12, 70, -17]], featherTotem, 1.3);
+      b.line([[10, 84, -15], [12, 70, -17]], featherTotem, 1.3);
+      b.box(-11, 67, -18, -9, 71, -15, 0x72f058);
+      b.box(9, 67, -18, 11, 71, -15, 0x72f058);
     } else if (isChief) {
-      // Towering broad-shouldered war-leader with horned shoulder mantle & bronze chest harness
+      // Towering war-leader / war-drummer: horned mantle, bronze chest harness, slung war-drum & compact pennant
       b.box(-13, 57, -11, 13, 74, 11, darkLeather);
       b.box(-9, 60, 10, 9, 72, 13, warBronze, 'forged_metal');
+      b.box(-10, 64, 12, 10, 67, 14, cinderIron, 'forged_metal');
+      b.lobe(0, 66, 14, 3.0, 2.8, 2.2, agedBone);
       b.spine(
         [
           [-22, 76, -1, 5.6, 4.8, 8.2],
@@ -776,23 +800,40 @@ function buildOrcEliteRig(id, ctx = {}) {
         ],
         boarHidePelt
       );
-      // Sweeping paired war-horns rising from shoulder mantle
       for (const s of [-1, 1]) {
         b.spine(
           [
             [s * 18, 78, -1, 2.8, 2.8, 2.8],
             [s * 23, 82, -2, 2.0, 2.0, 2.0],
-            [s * 25, 86, 0, 1.2, 1.2, 1.2],
+            [s * 25, 87, 0, 1.2, 1.2, 1.2],
           ],
           ivoryTusk
         );
       }
+      // Slung bronze-rimmed hide war-drum on back + twin crossed bone mallets (especially rich on war_drummer)
+      b.lobe(0, 62, -13, isDrummer ? 9.4 : 7.8, isDrummer ? 9.4 : 7.8, 3.8, agedBone);
+      b.lobe(0, 62, -13, isDrummer ? 10.0 : 8.4, isDrummer ? 10.0 : 8.4, 1.8, warBronze, 'forged_metal');
+      b.line([[-7, 71, -15], [7, 54, -15]], woodShaft, 1.1);
+      b.line([[7, 71, -15], [-7, 54, -15]], woodShaft, 1.1);
+      // Compact shoulder pennant (stays <= chief crown height!)
+      b.line([[-11, 72, -8], [-14, 92, -13]], cinderIron, 1.1, 'forged_metal');
+      b.box(-22, 74, -14, -14, 90, -12, (x, y, z) => {
+        if (y <= 76 && Math.abs(x + 18) <= 1) return null;
+        const colFn = y >= 88 || x === -14 || x === -22 ? warBronze : warClothCrimson;
+        return typeof colFn === 'function' ? colFn(x, y, z) : colFn;
+      }, 'fabric');
       b.line([[-12, 74, 10], [10, 58, 11]], agedBone, 1.3);
     } else if (isLord) {
-      // Massive warlord silhouette: double-tiered cinder-iron breastplate & spiked bone-and-iron pauldron crest
+      // Iron-Warchief: layered banded breastplate, skull-and-tusk medallion (zero flat square!), twin forked war-banners
       b.lobe(0, 67, 2, 18.4, 10.6, 13.0, cinderIron, 'forged_metal');
-      b.box(-11, 60, 11, 11, 74, 15, warBronze, 'forged_metal');
-      b.box(-6, 63, 14, 6, 71, 16, warClothCrimson);
+      b.box(-12, 58, 11, 12, 74, 14, forgedIron, 'forged_metal');
+      for (const ry of [60, 65, 70]) {
+        b.box(-11, ry, 14, 11, ry + 1, 15, warBronze, 'forged_metal');
+      }
+      // Carved skull & tusk medallion over sternum
+      b.lobe(0, 67, 15, 3.8, 3.6, 2.4, agedBone);
+      b.line([[-3, 66, 15], [-7, 70, 16]], ivoryTusk, 1.3);
+      b.line([[3, 66, 15], [7, 70, 16]], ivoryTusk, 1.3);
       b.spine(
         [
           [-23, 76, -1, 5.8, 4.8, 8.6],
@@ -811,15 +852,28 @@ function buildOrcEliteRig(id, ctx = {}) {
         warBronze,
         'forged_metal'
       );
-      // Spiked bone-and-iron warlord pauldron crest & dorsal trophy spikes
       for (const s of [-1, 1]) {
         b.line([[s * 19, 79, -1], [s * 25, 86, -2]], ivoryTusk, 1.5);
         b.line([[s * 15, 80, -3], [s * 18, 86, -5]], forgedIron, 1.4, 'forged_metal');
-        b.line([[s * 7, 76, -11], [s * 10, 86, -16]], cinderIron, 1.4, 'forged_metal');
+        // Twin towering shoulder war-banner poles with tusk finials
+        b.line([[s * 11, 66, -11], [s * 14, 95, -16]], cinderIron, 1.3, 'forged_metal');
+        b.lobe(s * 14, 95, -16, 2.2, 2.4, 2.2, agedBone);
+      }
+      // Sculpted billowing forked crimson war-banner cloth between twin poles
+      for (let x = -12; x <= 12; x += 1) {
+        const billow = Math.round(Math.sin((x + 12) * 0.38) * 1.4);
+        const drop = 44 + Math.abs(x % 4) + (Math.abs(x) <= 3 ? 6 : 0);
+        for (let y = drop; y <= 90; y += 1) {
+          const zW = -15 + (y < 60 ? billow - 1 : 0);
+          const col = Math.abs(x) >= 11 || y <= drop + 1 ? warBronze
+            : Math.abs(x) <= 3 && y >= 68 && y <= 78 && (x === 0 || y === 73) ? steppeChalk
+            : y % 6 === 0 ? 0x541814 : warClothCrimson;
+          b.set(x, y, zW, col, 'fabric');
+        }
       }
     }
 
-    if (isRidgedBrow) {
+    if (isRidgedBrow || isLord || isChief) {
       b.line([[-13, 70, 11], [-7, 68, 13]], steppeChalk, 1.0);
       b.line([[7, 68, 13], [13, 70, 11]], steppeChalk, 1.0);
     }
@@ -999,13 +1053,17 @@ function buildOrcEliteRig(id, ctx = {}) {
       );
       b.lobe(0, 104, 2, 3.2, 1.4, 3.2, warBronze, 'forged_metal');
     } else if (isLord) {
-      // Massive warlord iron-and-bronze war-crown + towering braided topknot
+      // Massive warlord horned iron-and-bronze war-crown + glowing brow ember + sweeping mammoth tusks + topknot
       b.lobe(0, 98, 4, 11.0, 2.8, 10.8, cinderIron, 'forged_metal');
       b.lobe(0, 100, 4, 10.4, 2.0, 10.2, warBronze, 'forged_metal');
-      b.line([[0, 100, 13], [0, 106, 15]], cinderIron, 1.4, 'forged_metal');
+      b.line([[0, 100, 13], [0, 107, 15]], cinderIron, 1.4, 'forged_metal');
       b.line([[-6, 100, 11], [-9, 105, 12]], warBronze, 1.3, 'forged_metal');
       b.line([[6, 100, 11], [9, 105, 12]], warBronze, 1.3, 'forged_metal');
-      // Towering braided warlord topknot bound in bronze rings
+      for (const s of [-1, 1]) {
+        b.spine([[s * 8, 99, 5, 2.2], [s * 12, 104, 7, 1.7], [s * 14, 109, 10, 1.1]], ivoryTusk);
+        b.line([[s * 7, 91, 14], [s * 4, 88, 17]], steppeChalk, 0.9);
+      }
+      b.box(-1, 98, 14, 1, 101, 15, 0xff5a22);
       b.spine(
         [
           [0, 102, 4, 3.6, 3.2, 3.6],
@@ -1265,11 +1323,101 @@ function buildOrcEliteRig(id, ctx = {}) {
         b.box(s * 9 - 4, 0, 9, s * 9 + 4, 3, 12, isHeavy || isLord || isChief ? forgedIron : darkLeather);
         b.box(s * 9 - 5, 3, 2, s * 9 + 5, 5, 5, boarHidePelt);
       },
-      darkLeather
+      darkLeather,
+      'fur'
     );
   }
 
   const handle = r.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  const applyOrcBotw = (joints, t, clip) => {
+    const key = String(clip || '').trim().toLowerCase();
+    const setClips = new Set(['roast_food', 'warm_fire', 'doze_nod', 'blow_alarm_horn', 'point_taunt', 'rock_toss', 'cower_rain', 'campfire_banter', 'celebrate_beat', 'grab_weapon']);
+    if (!setClips.has(key)) return false;
+    const byName = Array.isArray(joints) ? Object.fromEntries(joints.map((jj) => [jj.name, jj])) : joints;
+    if (!byName?.pelvis) return false;
+    for (const jj of Object.values(byName)) {
+      if (!jj?.pivotLocal) continue;
+      jj.position.x = jj.pivotLocal.x; jj.position.y = jj.pivotLocal.y; jj.position.z = jj.pivotLocal.z;
+      jj.rotation.x = 0; jj.rotation.y = 0; jj.rotation.z = 0;
+    }
+    const setJ = (nm, rx, ry, rz) => { const jn = byName[nm]; if (!jn) return; jn.rotation.x = rx ?? 0; jn.rotation.y = ry ?? 0; jn.rotation.z = rz ?? 0; commitJoint(jn); };
+    const s = Math.sin(t * 2.2), c = Math.cos(t * 2.2), s2 = Math.sin(t * 4.4);
+    const sm = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+    let pRx = 0, legUp = -0.08, legLo = 0.16;
+    if (key === 'roast_food') {
+      pRx = 0.08; legUp = -0.24; legLo = 0.4; setJ('torso', 0.15 + 0.03 * s, 0.08 * c, 0); setJ('head', 0.18 + 0.04 * s2, 0.1 * c, 0); setJ('jaw', 0.14 * Math.max(0, s2), 0, 0);
+      setJ('arm_R_upper', -0.78 + 0.12 * s, 0.08, 0.12); setJ('arm_R_lower', -0.9 + 0.14 * c, 0, 0); setJ('arm_L_upper', -0.46, 0, -0.12); setJ('arm_L_lower', -0.72, 0, 0);
+    } else if (key === 'warm_fire') {
+      pRx = 0.06; legUp = -0.26; legLo = 0.46; setJ('torso', 0.14, 0.05 * s, 0.04 * Math.sin(t * 6.5)); setJ('head', 0.1, 0.06 * s, 0);
+      setJ('arm_L_upper', -0.82 + 0.06 * s2, 0.1, -0.1); setJ('arm_L_lower', -0.68, 0, 0); setJ('arm_R_upper', -0.82 - 0.06 * s2, -0.1, 0.1); setJ('arm_R_lower', -0.68, 0, 0);
+    } else if (key === 'doze_nod') {
+      const u = ((t % 3.2) + 3.2) % 3.2 / 3.2, snap = sm((u - 0.7) / 0.1) * (1 - sm((u - 0.88) / 0.12)), dr = (1 - snap) * (0.45 + 0.55 * Math.min(1, u / 0.7));
+      pRx = 0.04 * dr; setJ('torso', 0.16 * dr - 0.12 * snap, 0, 0.04 * s * dr); setJ('neck_0', 0.22 * dr - 0.16 * snap, 0, 0); setJ('head', 0.32 * dr - 0.24 * snap, 0, 0.12 * dr);
+      setJ('arm_L_upper', 0.14 * dr - 0.36 * snap, 0, -0.1); setJ('arm_R_upper', 0.14 * dr - 0.36 * snap, 0, 0.1);
+    } else if (key === 'blow_alarm_horn') {
+      const bl = sm(0.5 + 0.5 * Math.sin(t * 2.4)); pRx = -0.05 * bl; setJ('torso', -0.18 * bl, 0.1 * bl, 0); setJ('head', -0.24 * bl, 0, 0); setJ('jaw', 0.38 * bl, 0, 0);
+      setJ('arm_R_upper', -1.16 - 0.12 * bl, 0.16, 0.16); setJ('arm_R_lower', -1.1, 0, 0); setJ('arm_L_upper', -0.44 + 0.1 * bl, 0, -0.2); setJ('arm_L_lower', -0.68, 0, 0);
+    } else if (key === 'point_taunt') {
+      const jab = Math.max(0, Math.sin(t * 4.2)); pRx = 0.05; setJ('torso', 0.12, -0.2 + 0.32 * jab, 0.04 * s); setJ('head', -0.12, 0.18 * s, 0); setJ('jaw', 0.42 * Math.abs(Math.sin(t * 6.0)), 0, 0);
+      setJ('arm_R_upper', -1.2 - 0.12 * jab, -0.08, 0.12); setJ('arm_R_lower', -0.16, 0, 0); setJ('arm_L_upper', 0.24 - 0.14 * s, 0, -0.22); setJ('arm_L_lower', -0.8, 0, 0);
+    } else if (key === 'rock_toss') {
+      const u = ((t % 1.8) + 1.8) % 1.8 / 1.8, sc = sm(u / 0.28) * (1 - sm((u - 0.28) / 0.14)), wn = sm((u - 0.25) / 0.22) * (1 - sm((u - 0.5) / 0.14)), th = sm((u - 0.5) / 0.14) * (1 - sm((u - 0.72) / 0.28));
+      pRx = 0.12 * sc - 0.06 * wn + 0.1 * th; legUp = -0.32 * sc - 0.16 * wn - 0.2 * th; legLo = 0.56 * sc + 0.28 * wn + 0.34 * th;
+      setJ('torso', 0.16 * sc - 0.16 * wn + 0.16 * th, 0.26 * wn - 0.3 * th, 0); setJ('head', 0.08 * sc - 0.14 * wn + 0.14 * th, -0.12 * wn + 0.14 * th, 0);
+      setJ('arm_R_upper', -0.45 * sc - 1.3 * wn - 0.38 * th, 0.18 * wn - 0.18 * th, 0.2 * wn); setJ('arm_R_lower', -0.4 * sc - 1.0 * wn - 0.16 * th, 0, 0); setJ('arm_L_upper', -0.3 * wn + 0.24 * th, 0, -0.18);
+    } else if (key === 'cower_rain') {
+      pRx = 0.06; legUp = -0.3; legLo = 0.56; setJ('torso', 0.17, 0, 0.05 * Math.sin(t * 10.5)); setJ('head', 0.22, 0, 0.08 * s);
+      setJ('arm_L_upper', -1.14, 0.22, -0.16); setJ('arm_L_lower', -1.1, 0, 0); setJ('arm_R_upper', -1.14, -0.22, 0.16); setJ('arm_R_lower', -1.1, 0, 0);
+    } else if (key === 'campfire_banter') {
+      const tk = Math.sin(t * 3.4); pRx = 0.04; setJ('torso', 0.06 + 0.04 * c, 0.18 * tk, 0.04 * s); setJ('head', 0.08 * s2, 0.2 * c, 0); setJ('jaw', 0.34 * Math.abs(Math.sin(t * 5.8)), 0, 0);
+      setJ('arm_L_upper', -0.62 + 0.28 * tk, 0, -0.12); setJ('arm_L_lower', -0.84 + 0.18 * c, 0, 0); setJ('arm_R_upper', -0.62 - 0.28 * tk, 0, 0.12); setJ('arm_R_lower', -0.84 - 0.18 * c, 0, 0);
+    } else if (key === 'celebrate_beat') {
+      const bt = Math.sin(t * 5.4), hp = 0.5 + 0.5 * Math.sin(t * 10.8); pRx = -0.04; legUp = -0.16 - 0.14 * (1 - hp); legLo = 0.28 + 0.24 * (1 - hp);
+      setJ('torso', -0.14, 0.14 * bt, 0.05 * s); setJ('head', -0.18, 0, 0); setJ('jaw', 0.4 * Math.abs(bt), 0, 0);
+      setJ('arm_L_upper', -0.92 + 0.32 * bt, 0.12, -0.18); setJ('arm_L_lower', -1.04, 0, 0); setJ('arm_R_upper', -0.92 - 0.32 * bt, -0.12, 0.18); setJ('arm_R_lower', -1.04, 0, 0);
+    } else if (key === 'grab_weapon') {
+      const u = ((t % 1.6) + 1.6) % 1.6 / 1.6, st = sm(u / 0.38) * (1 - sm((u - 0.38) / 0.24)), ri = sm((u - 0.44) / 0.26);
+      pRx = 0.12 * st - 0.04 * ri; legUp = -0.4 * st - 0.14 * ri; legLo = 0.72 * st + 0.24 * ri;
+      setJ('torso', 0.17 * st - 0.06 * ri, -0.16 * st + 0.16 * ri, 0); setJ('head', 0.22 * st - 0.1 * ri, 0, 0);
+      setJ('arm_R_upper', -0.62 * st - 0.88 * ri, 0, 0.12); setJ('arm_R_lower', -0.34 * st - 0.94 * ri, 0, 0); setJ('arm_L_upper', -0.36 * st - 0.22 * ri, 0, -0.12); setJ('arm_L_lower', -0.5, 0, 0);
+    }
+    setJ('pelvis', pRx, 0, 0);
+    const footX = -(pRx + legUp + legLo);
+    for (const sd of ['L', 'R']) { setJ(`leg_${sd}_upper`, legUp, 0, 0); setJ(`leg_${sd}_lower`, legLo, 0, 0); setJ(`foot_${sd}`, footX, 0, 0); }
+    const p = byName.pelvis, rt = byName.root;
+    if (p && rt) {
+      let minY = Infinity;
+      const vs = VOXEL_SIZE_METERS;
+      const rot = (vx, vy, vz, rx, ry, rz) => {
+        const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+        const y1 = vy * cx - vz * sx, z1 = vy * sx + vz * cx, x2 = vx * cy + z1 * sy, z2 = -vx * sy + z1 * cy;
+        return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
+      };
+      const soles = [[-5 * vs, -6 * vs, -5 * vs], [5 * vs, -6 * vs, -5 * vs], [-5 * vs, -6 * vs, 12 * vs], [5 * vs, -6 * vs, 12 * vs]];
+      for (const sd of ['L', 'R']) {
+        const up = byName[`leg_${sd}_upper`], lo = byName[`leg_${sd}_lower`], ft = byName[`foot_${sd}`];
+        if (!up || !lo || !ft) continue;
+        for (const pt of soles) {
+          let [x, y, z] = rot(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z); x += ft.position.x; y += ft.position.y; z += ft.position.z;
+          [x, y, z] = rot(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z); x += lo.position.x; y += lo.position.y; z += lo.position.z;
+          [x, y, z] = rot(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z); x += up.position.x; y += up.position.y; z += up.position.z;
+          [x, y, z] = rot(x, y, z, p.rotation.x, p.rotation.y, p.rotation.z);
+          minY = Math.min(minY, rt.position.y + p.position.y + y);
+        }
+      }
+      if (Number.isFinite(minY)) { p.position.y -= minY; p.object3D?.position.set(p.position.x, p.position.y, p.position.z); }
+    }
+    return true;
+  };
+  handle.animate = (t, clip = 'idle', params) => applyOrcBotw(handle.joints, t, clip) || baseAnimate(t, clip, params);
+  handle.bindMotion = (group, dna, instanceId) => {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const bu = driver.update.bind(driver);
+    driver.update = (t, clip = 'idle', params) => applyOrcBotw(driver.handle?.joints, t, clip) || bu(t, clip, params);
+    return driver;
+  };
   handle.object3D.userData.voxelStats = handle.stats;
   handle.object3D.userData.familyLook = look;
   return handle;
@@ -1393,8 +1541,8 @@ export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
     );
     g.box(11, 32, 11, 15, 40, 15, boarHidePelt);
     g.ellipsoid(13, 74, 14, 5.2, 4.8, 5.4, agedBone);
-    g.box(11, 74, 18, 12, 75, 19, EYE_EMISSIVE_HEX, 'emissive_eye');
-    g.box(14, 74, 18, 15, 75, 19, EYE_EMISSIVE_HEX, 'emissive_eye');
+    g.box(11, 74, 18, 12, 75, 19, EYE_EMISSIVE_HEX, 'emissive_rune');
+    g.box(14, 74, 18, 15, 75, 19, EYE_EMISSIVE_HEX, 'emissive_rune');
     strand(g, [[8, 76, 13], [3, 81, 11], [2, 84, 14]], ivoryTusk, 1.4);
     strand(g, [[18, 76, 13], [23, 81, 11], [24, 84, 14]], ivoryTusk, 1.4);
     strand(g, [[8, 69, 13], [5, 60, 12]], featherTotem, 1.2);
@@ -1544,7 +1692,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'forged_metal', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'fur', 'fabric', 'forged_metal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),

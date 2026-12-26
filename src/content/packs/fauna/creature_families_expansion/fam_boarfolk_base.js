@@ -23,7 +23,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -264,14 +264,23 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran mud-bristle boarfolk charger with heavy elongated tusks, iron-ringed hemp harness, and reinforced hide wrap.',
     }),
   ]),
+  botwRoleVariants: Object.freeze([
+    'veteran',
+    'butcher',
+    'banner_chief',
+    'horn_blower',
+  ]),
 });
+
+const BOAR_BASE_SPEC_SET = new Set(['butcher', 'banner_chief', 'horn_blower', 'horn_lookout', 'lookout']);
 
 function resolveLook(rawLook) {
   if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  const rawSpec = typeof rawLook.specialty === 'string' ? rawLook.specialty.trim().toLowerCase() : null;
   return {
     familyId: rawLook.familyId ?? 'boarfolk',
-    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
-    specialty: null,
+    rank: rawLook.rank === 'veteran' || rawLook.rank === 'chief' || rawLook.rank === 'lord' ? 'veteran' : 'common',
+    specialty: rawSpec && BOAR_BASE_SPEC_SET.has(rawSpec) ? rawSpec : null,
     form: rawLook.form === 'long_tusks' ? 'long_tusks' : 'base',
     regional: rawLook.regional === 'mud_bristle' ? 'mud_bristle' : null,
   };
@@ -313,7 +322,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey = 1) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -418,6 +427,9 @@ function applyBoarfolkMotion(n, t, clip) {
 function buildBoarfolkRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
   const isVeteran = look.rank === 'veteran';
+  const isButcher = look.specialty === 'butcher';
+  const isHornBlower = look.specialty === 'horn_blower' || look.specialty === 'horn_lookout' || look.specialty === 'lookout';
+  const isBannerChief = look.specialty === 'banner_chief';
   const isLongTusks = look.form === 'long_tusks';
   const isMudBristle = look.regional === 'mud_bristle';
 
@@ -471,7 +483,37 @@ function buildBoarfolkRig(id, ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+  sculptor({ bone: r.bone });
+  const part = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'fur') => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = defaultMat) => {
+        const hex = typeof color === 'function' ? color(x, y, z) : color;
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, matKey ?? defaultMat);
+      };
+      const rod = (nodes, color, matKey = defaultMat) => {
+        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          { color: typeof color === 'number' && color !== 0 ? color : 0x6e4a34, colorFn: fn, matKey: matKey ?? defaultMat, stepsPerSeg: 42 },
+        );
+      };
+      const loft = (profile, start, end, shade, matKey = defaultMat) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col, matKey ?? defaultMat);
+            }
+          }
+        }
+      };
+      drawFn({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS ([0, 36, 0]) - Broad hips, coarse hemp rope belt, raw hide loin-apron & tuber pouch
   part('pelvis', 'root', [0, 36, 0], [-15, 24, -12], [15, 45, 13], ({ point, rod }) => {
@@ -546,9 +588,25 @@ function buildBoarfolkRig(id, ctx = {}) {
     rod([[-13, 66, 6, 1.6], [-3, 56, 12, 1.6], [8, 46, 10, 1.6]], pal.hempRope);
     rod([[-13, 66, -6, 1.6], [-2, 55, -11, 1.6], [9, 45, -9, 1.6]], pal.hempRope);
     if (isVeteran) {
-      // Veteran reinforced hide shoulder wrap on L (-X) shoulder
-      box(point, -18, 63, -7, -8, 70, 7, pal.hideApron);
-      box(point, -4, 54, 11, 0, 58, 13, pal.ironRing);
+      // Veteran reinforced hide shoulder wrap on L (-X) shoulder + iron plate rim
+      box(point, -18, 63, -7, -8, 70, 7, pal.hideApron, 'forged_metal');
+      box(point, -4, 54, 11, 0, 58, 13, pal.ironRing, 'forged_metal');
+      rod([[4, 62, 10, 1.0], [10, 56, 11, 1.0]], 0xa83828);
+    }
+    if (isButcher) {
+      // Stained butcher bib apron & dorsal iron meat-hooks
+      box(point, -7, 43, 10, 7, 57, 12, 0x7c2620);
+      for (const hx of [-6, 0, 6]) {
+        rod([[hx, 64, -10, 1.1], [hx, 58, -13, 0.9], [hx, 55, -11, 0.8]], pal.ironRing, 'forged_metal');
+      }
+    }
+    if (isHornBlower) {
+      rod([[-12, 65, 7, 1.5], [-2, 56, 13, 1.7], [9, 53, 11, 2.0]], pal.ivoryTusk);
+      box(point, 7, 51, 10, 11, 56, 13, 0xd6893e, 'forged_metal');
+    }
+    if (isBannerChief) {
+      rod([[-10, 58, -9, 1.1], [-12, 73, -12, 0.9]], pal.ironRing, 'forged_metal');
+      box(point, -17, 62, -13, -12, 72, -11, 0x8a2a22);
     }
   });
 
@@ -569,14 +627,14 @@ function buildBoarfolkRig(id, ctx = {}) {
     const headLocalPivot = headPivot.map((v, i) => v - headLo[i]);
     r.bone('head', 'neck', headPivot, headDims, headLocalPivot, (g) => {
       const [a, b, c] = headLo;
-      const point = (x, y, z, color, matKey = 1) => {
+      const point = (x, y, z, color, matKey = 'skin_living') => {
         const hex = typeof color === 'function' ? color(x, y, z) : color;
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, matKey);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, matKey ?? 'skin_living');
       };
       const clearPt = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, matKey = 1) => {
+      const rod = (nodes, color, matKey = 'skin_living') => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
           : null;
@@ -585,19 +643,19 @@ function buildBoarfolkRig(id, ctx = {}) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x6e4a34,
             colorFn: fn,
-            material: matKey,
+            matKey: matKey ?? 'skin_living',
             stepsPerSeg: 42,
           },
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, matKey = 'skin_living') => {
         for (let z = start; z <= end; z += 1) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x += 1) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
               const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (col != null) point(x, y, z, col);
+              if (col != null) point(x, y, z, col, matKey ?? 'skin_living');
             }
           }
         }
@@ -774,7 +832,95 @@ function buildBoarfolkRig(id, ctx = {}) {
     });
   }
 
-  return r.complete();
+  const handle = r.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  const applyBoarBaseBotw = (joints, t, clip) => {
+    const key = String(clip || '').trim().toLowerCase();
+    const setClips = new Set(['roast_food', 'warm_fire', 'doze_nod', 'blow_alarm_horn', 'point_taunt', 'rock_toss', 'cower_rain', 'campfire_banter', 'celebrate_beat', 'grab_weapon']);
+    if (!setClips.has(key)) return false;
+    const byName = Array.isArray(joints) ? Object.fromEntries(joints.map((jj) => [jj.name, jj])) : joints;
+    if (!byName?.pelvis) return false;
+    for (const jj of Object.values(byName)) {
+      if (!jj?.pivotLocal) continue;
+      jj.position.x = jj.pivotLocal.x; jj.position.y = jj.pivotLocal.y; jj.position.z = jj.pivotLocal.z;
+      jj.rotation.x = 0; jj.rotation.y = 0; jj.rotation.z = 0;
+    }
+    const setJ = (nm, rx, ry, rz) => { const jn = byName[nm]; if (!jn) return; jn.rotation.x = rx ?? 0; jn.rotation.y = ry ?? 0; jn.rotation.z = rz ?? 0; commitJoint(jn); };
+    const s = Math.sin(t * 2.2), c = Math.cos(t * 2.2), s2 = Math.sin(t * 4.4);
+    const sm = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+    let pRx = 0, legUp = -0.08, legLo = 0.16;
+    if (key === 'roast_food') {
+      pRx = 0.08; legUp = -0.24; legLo = 0.4; setJ('torso', 0.15 + 0.03 * s, 0.08 * c, 0); setJ('head', 0.18 + 0.04 * s2, 0.1 * c, 0); setJ('jaw', 0.14 * Math.max(0, s2), 0, 0);
+      setJ('arm_R_upper', -0.78 + 0.12 * s, 0.08, 0.12); setJ('arm_R_lower', -0.9 + 0.14 * c, 0, 0); setJ('arm_L_upper', -0.46, 0, -0.12); setJ('arm_L_lower', -0.72, 0, 0); setJ('tail_0', 0, 0.24 * s, 0);
+    } else if (key === 'warm_fire') {
+      pRx = 0.06; legUp = -0.26; legLo = 0.46; setJ('torso', 0.14, 0.05 * s, 0.04 * Math.sin(t * 6.5)); setJ('head', 0.1, 0.06 * s, 0);
+      setJ('arm_L_upper', -0.82 + 0.06 * s2, 0.1, -0.1); setJ('arm_L_lower', -0.68, 0, 0); setJ('arm_R_upper', -0.82 - 0.06 * s2, -0.1, 0.1); setJ('arm_R_lower', -0.68, 0, 0);
+    } else if (key === 'doze_nod') {
+      const u = ((t % 3.2) + 3.2) % 3.2 / 3.2, snap = sm((u - 0.7) / 0.1) * (1 - sm((u - 0.88) / 0.12)), dr = (1 - snap) * (0.45 + 0.55 * Math.min(1, u / 0.7));
+      pRx = 0.04 * dr; setJ('torso', 0.16 * dr - 0.12 * snap, 0, 0.04 * s * dr); setJ('neck', 0.22 * dr - 0.16 * snap, 0, 0); setJ('head', 0.32 * dr - 0.24 * snap, 0, 0.12 * dr);
+      setJ('ear_L', 0, 0, -0.2 * dr + 0.2 * snap); setJ('ear_R', 0, 0, 0.2 * dr - 0.2 * snap); setJ('arm_L_upper', 0.14 * dr - 0.36 * snap, 0, -0.1); setJ('arm_R_upper', 0.14 * dr - 0.36 * snap, 0, 0.1);
+    } else if (key === 'blow_alarm_horn') {
+      const bl = sm(0.5 + 0.5 * Math.sin(t * 2.4)); pRx = -0.05 * bl; setJ('torso', -0.18 * bl, 0.1 * bl, 0); setJ('head', -0.24 * bl, 0, 0); setJ('jaw', 0.38 * bl, 0, 0);
+      setJ('arm_R_upper', -1.16 - 0.12 * bl, 0.16, 0.16); setJ('arm_R_lower', -1.1, 0, 0); setJ('arm_L_upper', -0.44 + 0.1 * bl, 0, -0.2); setJ('arm_L_lower', -0.68, 0, 0);
+    } else if (key === 'point_taunt') {
+      const jab = Math.max(0, Math.sin(t * 4.2)); pRx = 0.05; setJ('torso', 0.12, -0.2 + 0.32 * jab, 0.04 * s); setJ('head', -0.12, 0.18 * s, 0); setJ('jaw', 0.42 * Math.abs(Math.sin(t * 6.0)), 0, 0);
+      setJ('arm_R_upper', -1.2 - 0.12 * jab, -0.08, 0.12); setJ('arm_R_lower', -0.16, 0, 0); setJ('arm_L_upper', 0.24 - 0.14 * s, 0, -0.22); setJ('arm_L_lower', -0.8, 0, 0);
+    } else if (key === 'rock_toss') {
+      const u = ((t % 1.8) + 1.8) % 1.8 / 1.8, sc = sm(u / 0.28) * (1 - sm((u - 0.28) / 0.14)), wn = sm((u - 0.25) / 0.22) * (1 - sm((u - 0.5) / 0.14)), th = sm((u - 0.5) / 0.14) * (1 - sm((u - 0.72) / 0.28));
+      pRx = 0.12 * sc - 0.06 * wn + 0.1 * th; legUp = -0.32 * sc - 0.16 * wn - 0.2 * th; legLo = 0.56 * sc + 0.28 * wn + 0.34 * th;
+      setJ('torso', 0.16 * sc - 0.16 * wn + 0.16 * th, 0.26 * wn - 0.3 * th, 0); setJ('head', 0.08 * sc - 0.14 * wn + 0.14 * th, -0.12 * wn + 0.14 * th, 0);
+      setJ('arm_R_upper', -0.45 * sc - 1.3 * wn - 0.38 * th, 0.18 * wn - 0.18 * th, 0.2 * wn); setJ('arm_R_lower', -0.4 * sc - 1.0 * wn - 0.16 * th, 0, 0); setJ('arm_L_upper', -0.3 * wn + 0.24 * th, 0, -0.18);
+    } else if (key === 'cower_rain') {
+      pRx = 0.06; legUp = -0.3; legLo = 0.56; setJ('torso', 0.17, 0, 0.05 * Math.sin(t * 10.5)); setJ('head', 0.22, 0, 0.08 * s);
+      setJ('arm_L_upper', -1.14, 0.22, -0.16); setJ('arm_L_lower', -1.1, 0, 0); setJ('arm_R_upper', -1.14, -0.22, 0.16); setJ('arm_R_lower', -1.1, 0, 0);
+    } else if (key === 'campfire_banter') {
+      const tk = Math.sin(t * 3.4); pRx = 0.04; setJ('torso', 0.06 + 0.04 * c, 0.18 * tk, 0.04 * s); setJ('head', 0.08 * s2, 0.2 * c, 0); setJ('jaw', 0.34 * Math.abs(Math.sin(t * 5.8)), 0, 0);
+      setJ('arm_L_upper', -0.62 + 0.28 * tk, 0, -0.12); setJ('arm_L_lower', -0.84 + 0.18 * c, 0, 0); setJ('arm_R_upper', -0.62 - 0.28 * tk, 0, 0.12); setJ('arm_R_lower', -0.84 - 0.18 * c, 0, 0);
+    } else if (key === 'celebrate_beat') {
+      const bt = Math.sin(t * 5.4), hp = 0.5 + 0.5 * Math.sin(t * 10.8); pRx = -0.04; legUp = -0.16 - 0.14 * (1 - hp); legLo = 0.28 + 0.24 * (1 - hp);
+      setJ('torso', -0.14, 0.14 * bt, 0.05 * s); setJ('head', -0.18, 0, 0); setJ('jaw', 0.4 * Math.abs(bt), 0, 0);
+      setJ('arm_L_upper', -0.92 + 0.32 * bt, 0.12, -0.18); setJ('arm_L_lower', -1.04, 0, 0); setJ('arm_R_upper', -0.92 - 0.32 * bt, -0.12, 0.18); setJ('arm_R_lower', -1.04, 0, 0);
+    } else if (key === 'grab_weapon') {
+      const u = ((t % 1.6) + 1.6) % 1.6 / 1.6, st = sm(u / 0.38) * (1 - sm((u - 0.38) / 0.24)), ri = sm((u - 0.44) / 0.26);
+      pRx = 0.12 * st - 0.04 * ri; legUp = -0.4 * st - 0.14 * ri; legLo = 0.72 * st + 0.24 * ri;
+      setJ('torso', 0.17 * st - 0.06 * ri, -0.16 * st + 0.16 * ri, 0); setJ('head', 0.22 * st - 0.1 * ri, 0, 0);
+      setJ('arm_R_upper', -0.62 * st - 0.88 * ri, 0, 0.12); setJ('arm_R_lower', -0.34 * st - 0.94 * ri, 0, 0); setJ('arm_L_upper', -0.36 * st - 0.22 * ri, 0, -0.12); setJ('arm_L_lower', -0.5, 0, 0);
+    }
+    setJ('pelvis', pRx, 0, 0);
+    for (const sd of ['L', 'R']) { setJ(`leg_${sd}_upper`, legUp, 0, 0); setJ(`leg_${sd}_lower`, legLo, 0, 0); }
+    const p = byName.pelvis, rt = byName.root;
+    if (p && rt) {
+      let minY = Infinity;
+      const vs = VOXEL_SIZE;
+      const rot = (vx, vy, vz, rx, ry, rz) => {
+        const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+        const y1 = vy * cx - vz * sx, z1 = vy * sx + vz * cx, x2 = vx * cy + z1 * sy, z2 = -vx * sy + z1 * cy;
+        return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
+      };
+      const soles = [[-4 * vs, -18 * vs, -5 * vs], [4 * vs, -18 * vs, -5 * vs], [-4 * vs, -18 * vs, 9 * vs], [4 * vs, -18 * vs, 9 * vs]];
+      for (const sd of ['L', 'R']) {
+        const up = byName[`leg_${sd}_upper`], lo = byName[`leg_${sd}_lower`];
+        if (!up || !lo) continue;
+        for (const pt of soles) {
+          let [x, y, z] = rot(pt[0], pt[1], pt[2], lo.rotation.x, lo.rotation.y, lo.rotation.z); x += lo.position.x; y += lo.position.y; z += lo.position.z;
+          [x, y, z] = rot(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z); x += up.position.x; y += up.position.y; z += up.position.z;
+          [x, y, z] = rot(x, y, z, p.rotation.x, p.rotation.y, p.rotation.z);
+          minY = Math.min(minY, rt.position.y + p.position.y + y);
+        }
+      }
+      if (Number.isFinite(minY)) { p.position.y -= minY; p.object3D?.position.set(p.position.x, p.position.y, p.position.z); }
+    }
+    return true;
+  };
+  handle.animate = (t, clip = 'idle', params) => applyBoarBaseBotw(handle.joints, t, clip) || baseAnimate(t, clip, params);
+  handle.bindMotion = (group, dna, instanceId) => {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const bu = driver.update.bind(driver);
+    driver.update = (t, clip = 'idle', params) => applyBoarBaseBotw(driver.handle?.joints, t, clip) || bu(t, clip, params);
+    return driver;
+  };
+  return handle;
 }
 
 /* ==========================================================================

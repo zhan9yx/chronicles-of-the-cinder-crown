@@ -18,7 +18,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -446,18 +446,35 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Cropped scarred 5-voxel dock-ears, veteran riveted pauldron, brow scar, nostril hoop, splinted bracers, and belt bone-whistle integrated over the ruin-ash hooded mantle collar and tattered dorsal dust-cape.',
     }),
   ]),
+  botwRoleVariants: Object.freeze([
+    'veteran',
+    'horn_lookout',
+    'horn_blower',
+    'fire_alchemist',
+    'fire_bomber',
+  ]),
 });
 
 /* ==========================================================================
  * BOUNDED BONE LATTICE SCULPTING HELPER
  * ========================================================================== */
 
+const GOBLIN_BASE_SPECIALTY_SET = new Set([
+  'horn_lookout',
+  'horn_blower',
+  'lookout',
+  'fire_alchemist',
+  'fire_bomber',
+]);
+
 function resolveLook(rawLook) {
   if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  const rawSpec = typeof rawLook.specialty === 'string' ? rawLook.specialty.trim().toLowerCase() : null;
+  const specialty = rawSpec && GOBLIN_BASE_SPECIALTY_SET.has(rawSpec) ? rawSpec : null;
   return {
     familyId: rawLook.familyId ?? 'goblin',
-    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
-    specialty: rawLook.specialty ?? null,
+    rank: rawLook.rank === 'veteran' || rawLook.rank === 'chief' || rawLook.rank === 'lord' ? 'veteran' : 'common',
+    specialty,
     form: rawLook.form === 'short_ear' ? 'short_ear' : 'base',
     regional: rawLook.regional === 'dust_coat' ? 'dust_coat' : null,
   };
@@ -465,41 +482,34 @@ function resolveLook(rawLook) {
 
 function makeBoneSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn) {
+  return function part(name, parent, pivot, lo, hi, drawFn, defaultMat = 'skin_living') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, matKey) => {
+      const set = (x, y, z, col, matKey = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) {
-          if (matKey === undefined) g.set(x - ox, y - oy, z - oz, c);
-          else g.set(x - ox, y - oy, z - oz, c, matKey);
-        }
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, matKey) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, matKey = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
         const ay1 = Math.max(y0, y1);
         const az0 = Math.min(z0, z1);
         const az1 = Math.max(z0, z1);
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           for (let y = ay0; y <= ay1; y += 1) {
             for (let z = az0; z <= az1; z += 1) {
               for (let x = ax0; x <= ax1; x += 1) {
                 const c = col(x, y, z);
-                if (c != null) {
-                  if (matKey === undefined) g.set(x - ox, y - oy, z - oz, c);
-                  else g.set(x - ox, y - oy, z - oz, c, matKey);
-                }
+                if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
               }
             }
           }
-        } else if (matKey === undefined) {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col);
         } else {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, matKey);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, mk);
         }
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
@@ -511,7 +521,8 @@ function makeBoneSculptor(boneFn) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, matKey = defaultMat) => {
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           const ix = Math.ceil(rx);
           const iy = Math.ceil(ry);
@@ -525,28 +536,29 @@ function makeBoneSculptor(boneFn) {
                   const y = Math.round(cy + dy);
                   const z = Math.round(cz + dz);
                   const c = col(x, y, z);
-                  if (c != null) g.set(x - ox, y - oy, z - oz, c);
+                  if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
                 }
               }
             }
           }
         } else {
-          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col);
+          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col, mk);
         }
       };
-      const spine = (nodes, col, stepsPerSeg = 36) => {
+      const spine = (nodes, col, stepsPerSeg = 36, matKey = defaultMat) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - ox, y: y - oy, z: z - oz, r })),
           {
+            matKey: matKey ?? defaultMat,
             color: typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col,
             stepsPerSeg,
           }
         );
       };
-      const line = (points, col, r = 0) => {
+      const line = (points, col, r = 0, matKey = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const localCol = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
-        strand(g, localPts, localCol, r);
+        strand(g, localPts, localCol, r, matKey ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
@@ -565,9 +577,178 @@ function skinShade(x, y, z) {
  * BIPED GOBLIN RIG BUILDER (18 NODES / 17 MESH BONES, LOD0 & LOD1)
  * ========================================================================== */
 
+const BOTW_CAMP_CLIPS = new Set([
+  'roast_food', 'warm_fire', 'doze_nod', 'blow_alarm_horn', 'point_taunt',
+  'rock_toss', 'cower_rain', 'campfire_banter', 'celebrate_beat', 'grab_weapon',
+]);
+const _botwSmooth01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+const _botwRotXYZ = (vx, vy, vz, rx, ry, rz) => {
+  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+  const y1 = vy * cx - vz * sx, z1 = vy * sx + vz * cx;
+  const x2 = vx * cy + z1 * sy, z2 = -vx * sy + z1 * cy;
+  return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
+};
+function _applyGoblinBaseBotwClip(joints, t, clip) {
+  const key = String(clip || '').trim().toLowerCase();
+  if (!BOTW_CAMP_CLIPS.has(key)) return false;
+  const byName = Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+  if (!byName?.pelvis) return false;
+  for (const j of Object.values(byName)) {
+    if (!j?.pivotLocal) continue;
+    j.position.x = j.pivotLocal.x; j.position.y = j.pivotLocal.y; j.position.z = j.pivotLocal.z;
+    j.rotation.x = 0; j.rotation.y = 0; j.rotation.z = 0;
+  }
+  const set = (name, rx, ry, rz) => {
+    const j = byName[name]; if (!j) return;
+    if (rx != null) j.rotation.x = rx;
+    if (ry != null) j.rotation.y = ry;
+    if (rz != null) j.rotation.z = rz;
+    commitJoint(j);
+  };
+  const s = Math.sin(t * 2.2), c = Math.cos(t * 2.2), s2 = Math.sin(t * 4.4);
+  let pRx = 0, legUp = -0.08, legLo = 0.16;
+  if (key === 'roast_food') {
+    pRx = 0.08; legUp = -0.26; legLo = 0.44;
+    set('torso', 0.16 + 0.03 * s, 0.08 * c, 0.02 * s);
+    set('neck_0', 0.12, 0.05 * c, 0);
+    set('head', 0.18 + 0.04 * Math.sin(t * 3.1), 0.12 * c, 0);
+    set('jaw', 0.14 * Math.max(0, Math.sin(t * 3.4)), 0, 0);
+    set('arm_R_upper', -0.78 + 0.12 * s, 0.08, 0.14); set('arm_R_lower', -0.92 + 0.16 * c, 0, 0);
+    set('arm_L_upper', -0.48 - 0.06 * s, 0, -0.14); set('arm_L_lower', -0.78, 0, 0);
+  } else if (key === 'warm_fire') {
+    pRx = 0.06; legUp = -0.28; legLo = 0.5;
+    set('torso', 0.15, 0.05 * s, 0.045 * Math.sin(t * 6.5));
+    set('neck_0', 0.08, 0, 0); set('head', 0.1, 0.08 * s, 0);
+    set('arm_L_upper', -0.84 + 0.06 * s2, 0.1, -0.12); set('arm_L_lower', -0.68, 0, 0);
+    set('arm_R_upper', -0.84 - 0.06 * s2, -0.1, 0.12); set('arm_R_lower', -0.68, 0, 0);
+  } else if (key === 'doze_nod') {
+    const u = ((t % 3.2) + 3.2) % 3.2 / 3.2;
+    const snap = _botwSmooth01((u - 0.70) / 0.10) * (1 - _botwSmooth01((u - 0.88) / 0.12));
+    const droop = (1 - snap) * (0.45 + 0.55 * Math.min(1, u / 0.70));
+    pRx = 0.04 * droop; legUp = -0.14 * droop; legLo = 0.26 * droop;
+    set('torso', 0.18 * droop - 0.12 * snap, 0, 0.05 * s * droop);
+    set('neck_0', 0.24 * droop - 0.18 * snap, 0, 0);
+    set('head', 0.34 * droop - 0.26 * snap, 0, 0.14 * droop);
+    set('ear_L', 0, 0, -0.2 * droop + 0.22 * snap); set('ear_R', 0, 0, 0.2 * droop - 0.22 * snap);
+    set('arm_L_upper', 0.14 * droop - 0.38 * snap, 0, -0.12); set('arm_R_upper', 0.14 * droop - 0.38 * snap, 0, 0.12);
+    set('arm_L_lower', -0.32, 0, 0); set('arm_R_lower', -0.32, 0, 0);
+  } else if (key === 'blow_alarm_horn') {
+    const blast = _botwSmooth01(0.5 + 0.5 * Math.sin(t * 2.4));
+    pRx = -0.05 * blast; legUp = -0.16; legLo = 0.3;
+    set('torso', -0.18 * blast, 0.1 * blast, 0);
+    set('neck_0', -0.16 * blast, 0, 0); set('head', -0.24 * blast, 0, 0);
+    set('jaw', 0.36 * blast, 0, 0);
+    set('arm_R_upper', -1.16 - 0.12 * blast, 0.16, 0.18); set('arm_R_lower', -1.12, 0, 0);
+    set('arm_L_upper', -0.44 + 0.12 * blast, 0, -0.24); set('arm_L_lower', -0.68, 0, 0);
+    set('ear_L', 0, 0, 0.18 * blast); set('ear_R', 0, 0, -0.18 * blast);
+  } else if (key === 'point_taunt') {
+    const jab = Math.max(0, Math.sin(t * 4.2));
+    pRx = 0.06; legUp = -0.14; legLo = 0.26;
+    set('torso', 0.12, -0.2 + 0.32 * jab, 0.04 * s);
+    set('head', -0.14, 0.18 * s, 0); set('jaw', 0.42 * Math.abs(Math.sin(t * 6.0)), 0, 0);
+    set('arm_R_upper', -1.2 - 0.12 * jab, -0.08, 0.12); set('arm_R_lower', -0.16, 0, 0);
+    set('arm_L_upper', 0.24 - 0.14 * s, 0, -0.24); set('arm_L_lower', -0.82, 0, 0);
+  } else if (key === 'rock_toss') {
+    const u = ((t % 1.8) + 1.8) % 1.8 / 1.8;
+    const scoop = _botwSmooth01(u / 0.28) * (1 - _botwSmooth01((u - 0.28) / 0.14));
+    const wind = _botwSmooth01((u - 0.25) / 0.22) * (1 - _botwSmooth01((u - 0.50) / 0.14));
+    const throwF = _botwSmooth01((u - 0.50) / 0.14) * (1 - _botwSmooth01((u - 0.72) / 0.28));
+    pRx = 0.14 * scoop - 0.06 * wind + 0.12 * throwF;
+    legUp = -0.34 * scoop - 0.18 * wind - 0.22 * throwF; legLo = 0.62 * scoop + 0.32 * wind + 0.38 * throwF;
+    set('torso', 0.18 * scoop - 0.18 * wind + 0.18 * throwF, 0.28 * wind - 0.32 * throwF, 0);
+    set('head', 0.1 * scoop - 0.16 * wind + 0.16 * throwF, -0.14 * wind + 0.16 * throwF, 0);
+    set('arm_R_upper', -0.45 * scoop - 1.3 * wind - 0.38 * throwF, 0.18 * wind - 0.18 * throwF, 0.22 * wind);
+    set('arm_R_lower', -0.4 * scoop - 1.0 * wind - 0.16 * throwF, 0, 0);
+    set('arm_L_upper', -0.32 * wind + 0.26 * throwF, 0, -0.2); set('arm_L_lower', -0.52, 0, 0);
+  } else if (key === 'cower_rain') {
+    const chill = Math.sin(t * 10.5);
+    pRx = 0.08; legUp = -0.34; legLo = 0.62;
+    set('torso', 0.18, 0, 0.055 * chill);
+    set('neck_0', 0.16, 0, 0); set('head', 0.24, 0, 0.08 * s);
+    set('arm_L_upper', -1.14, 0.24, -0.16); set('arm_L_lower', -1.12, 0, 0);
+    set('arm_R_upper', -1.14, -0.24, 0.16); set('arm_R_lower', -1.12, 0, 0);
+    set('ear_L', 0, 0, -0.22); set('ear_R', 0, 0, 0.22);
+  } else if (key === 'campfire_banter') {
+    const talk = Math.sin(t * 3.4);
+    pRx = 0.04; legUp = -0.12; legLo = 0.22;
+    set('torso', 0.06 + 0.05 * Math.cos(t * 2.2), 0.18 * talk, 0.04 * s);
+    set('head', 0.08 * s2, 0.22 * c, 0); set('jaw', 0.3 * Math.abs(Math.sin(t * 5.8)), 0, 0);
+    set('arm_L_upper', -0.62 + 0.28 * talk, 0, -0.14); set('arm_L_lower', -0.86 + 0.18 * c, 0, 0);
+    set('arm_R_upper', -0.62 - 0.28 * talk, 0, 0.14); set('arm_R_lower', -0.86 - 0.18 * c, 0, 0);
+  } else if (key === 'celebrate_beat') {
+    const beat = Math.sin(t * 5.4), hop = 0.5 + 0.5 * Math.sin(t * 10.8);
+    pRx = -0.04; legUp = -0.16 - 0.16 * (1 - hop); legLo = 0.3 + 0.28 * (1 - hop);
+    set('torso', -0.14, 0.14 * beat, 0.05 * s);
+    set('head', -0.2, 0, 0); set('jaw', 0.38 * Math.abs(beat), 0, 0);
+    set('arm_L_upper', -0.92 + 0.32 * beat, 0.14, -0.2); set('arm_L_lower', -1.04, 0, 0);
+    set('arm_R_upper', -0.92 - 0.32 * beat, -0.14, 0.2); set('arm_R_lower', -1.04, 0, 0);
+  } else if (key === 'grab_weapon') {
+    const u = ((t % 1.6) + 1.6) % 1.6 / 1.6;
+    const stoop = _botwSmooth01(u / 0.38) * (1 - _botwSmooth01((u - 0.38) / 0.24));
+    const rise = _botwSmooth01((u - 0.44) / 0.26);
+    pRx = 0.14 * stoop - 0.04 * rise; legUp = -0.44 * stoop - 0.14 * rise; legLo = 0.78 * stoop + 0.24 * rise;
+    set('torso', 0.18 * stoop - 0.06 * rise, -0.16 * stoop + 0.16 * rise, 0);
+    set('head', 0.24 * stoop - 0.12 * rise, 0, 0);
+    set('arm_R_upper', -0.62 * stoop - 0.88 * rise, 0, 0.12); set('arm_R_lower', -0.34 * stoop - 0.94 * rise, 0, 0);
+    set('arm_L_upper', -0.36 * stoop - 0.24 * rise, 0, -0.14); set('arm_L_lower', -0.5, 0, 0);
+  }
+  set('pelvis', pRx, 0, 0);
+  const footX = -(pRx + legUp + legLo);
+  for (const side of ['L', 'R']) {
+    set(`leg_${side}_upper`, legUp, 0, 0);
+    set(`leg_${side}_lower`, legLo, 0, 0);
+    set(`foot_${side}`, footX, 0, 0);
+  }
+  const p = byName.pelvis, rt = byName.root;
+  if (p && rt) {
+    let minY = Infinity;
+    const vs = VOXEL_SIZE_METERS;
+    const soles = [[-3 * vs, -5 * vs, -3 * vs], [3 * vs, -5 * vs, -3 * vs], [-3 * vs, -5 * vs, 10 * vs], [3 * vs, -5 * vs, 10 * vs]];
+    for (const side of ['L', 'R']) {
+      const up = byName[`leg_${side}_upper`], lo = byName[`leg_${side}_lower`], ft = byName[`foot_${side}`];
+      if (!up || !lo || !ft) continue;
+      for (const pt of soles) {
+        let [x, y, z] = _botwRotXYZ(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z);
+        x += ft.position.x; y += ft.position.y; z += ft.position.z;
+        [x, y, z] = _botwRotXYZ(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z);
+        x += lo.position.x; y += lo.position.y; z += lo.position.z;
+        [x, y, z] = _botwRotXYZ(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z);
+        x += up.position.x; y += up.position.y; z += up.position.z;
+        [x, y, z] = _botwRotXYZ(x, y, z, p.rotation.x, p.rotation.y, p.rotation.z);
+        minY = Math.min(minY, rt.position.y + p.position.y + y);
+      }
+    }
+    if (Number.isFinite(minY)) {
+      p.position.y -= minY;
+      p.object3D?.position.set(p.position.x, p.position.y, p.position.z);
+    }
+  }
+  return true;
+}
+function _wrapGoblinBaseHandle(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = (t, clip = 'idle', params) => {
+    if (_applyGoblinBaseBotwClip(handle.joints, t, clip)) return true;
+    return baseAnimate(t, clip, params);
+  };
+  handle.bindMotion = (group, dna, instanceId) => {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = (t, clip = 'idle', params) => {
+      if (_applyGoblinBaseBotwClip(driver.handle?.joints, t, clip)) return true;
+      return baseUpdate(t, clip, params);
+    };
+    return driver;
+  };
+  return handle;
+}
+
 function buildGoblinCampScavengerRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
   const isVeteran = look.rank === 'veteran';
+  const isHornLookout = look.specialty === 'horn_lookout' || look.specialty === 'horn_blower' || look.specialty === 'lookout';
+  const isFireAlchemist = look.specialty === 'fire_alchemist' || look.specialty === 'fire_bomber';
   const isShortEar = look.form === 'short_ear';
   const hasDustCoat = look.regional === 'dust_coat';
 
@@ -604,7 +785,7 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
 
   const part = makeBoneSculptor(r.bone);
 
-  // 1. PELVIS ([0, 31, 0]) - Hip basin, asymmetrical loin-wrap, belt pouch & veteran sentry bone-whistle
+  // 1. PELVIS ([0, 31, 0]) - Hip basin, asymmetrical loin-wrap, belt pouch & veteran sentry bone-whistle / alarm horn
   part('pelvis', 'root', [0, 31, 0], [-14, 21, -12], [14, 43, 13], ({ box, ellipsoid, line }) => {
     ellipsoid(0, 31, 0, 8.6, 5.4, 6.6, scavengerHide);
     ellipsoid(0, 38, 0, 6.6, 5.2, 5.6, skinShade);
@@ -629,17 +810,25 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
     box(-11, 32, -2, -7, 34, 4, darkLeather);
     box(-12, 30, 0, -11, 32, 2, scrapIron);
 
-    if (isVeteran) {
+    if (isVeteran || isHornLookout) {
       for (const s of [-1, 1]) {
         box(s * 8, 25, -4, s * 10, 32, 4, darkLeather);
         box(s * 10, 26, -3, s * 11, 31, 3, rustIron);
         box(s * 11, 28, -1, s * 11, 29, 1, tarnishedBrass);
       }
-      line([[8, 33, 3], [11, 31, 4], [12, 26, 5]], agedBone, 1.6);
+      // Curved signaling horn slung at right hip with brass lip & collar
+      line([[8, 34, 2], [11, 31, 4], [13, 25, 5], [12, 23, 8]], agedBone, 1.8);
       box(10, 29, 3, 12, 31, 5, tarnishedBrass);
-      box(11, 25, 4, 13, 27, 6, darkLeather);
+      box(11, 22, 6, 13, 25, 9, tarnishedBrass);
     }
-  });
+    if (isFireAlchemist) {
+      // Belt ember grenades & oil phials
+      for (const sx of [9, 12]) {
+        box(sx - 1, 27, -2, sx + 1, 32, 2, 0xff7020);
+        box(sx, 32, -1, sx, 34, 1, agedBone);
+      }
+    }
+  }, 'fur');
 
   // 2. TORSO ([0, 39, 0]) - Hunched wiry goblin ribcage, scapulae, veteran pauldron harness & ruin dust_coat
   part('torso', 'pelvis', [0, 39, 0], [-19, 33, -16], [19, 62, 14], ({ set, box, ellipsoid, spine, line }) => {
@@ -706,21 +895,41 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
 
     if (isVeteran) {
       line([[10, 55, 4], [2, 49, 7], [-6, 42, 6]], darkLeather, 1.6);
-      box(-3, 47, 6, 3, 52, 9, scrapIron);
-      box(-1, 49, 8, 1, 50, 9, tarnishedBrass);
+      box(-3, 47, 6, 3, 52, 9, scrapIron, 'forged_metal');
+      box(-1, 49, 8, 1, 50, 9, tarnishedBrass, 'forged_metal');
+      // Tribal crimson war-paint stripes across right chest
+      line([[4, 53, 8], [8, 49, 7]], 0xb83424);
+      line([[6, 54, 7], [10, 50, 6]], 0xb83424);
 
       for (let z = -7; z <= 7; z += 1) {
         for (let x = -17; x <= -8; x += 1) {
           const dome = 57 - Math.round(0.28 * Math.abs(x + 12) + 0.18 * Math.abs(z));
-          box(x, dome - 2, z, x, dome, z, x <= -15 || Math.abs(z) >= 6 ? scrapIron : darkLeather);
+          box(x, dome - 2, z, x, dome, z, x <= -15 || Math.abs(z) >= 6 ? scrapIron : darkLeather, 'forged_metal');
         }
       }
-      box(-16, 57, -2, -9, 60, 1, scrapIron);
+      box(-16, 57, -2, -9, 60, 1, scrapIron, 'forged_metal');
+      line([[-15, 59, 0], [-18, 62, 1]], agedBone, 1.2);
       for (const rz of [-4, 0, 4]) {
-        box(-14, 57, rz, -13, 59, rz + 1, tarnishedBrass);
+        box(-14, 57, rz, -13, 59, rz + 1, tarnishedBrass, 'forged_metal');
       }
     }
-  });
+    if (isHornLookout) {
+      // Slung curved bone signaling horn across chest strap
+      line([[-10, 54, 7], [-3, 48, 9], [5, 45, 9], [10, 48, 8]], agedBone, 1.7);
+      box(-5, 47, 8, -2, 50, 11, tarnishedBrass, 'forged_metal');
+      box(7, 45, 7, 11, 49, 10, tarnishedBrass, 'forged_metal');
+    }
+    if (isFireAlchemist) {
+      // Dorsal wicker-and-iron ember pack with twin glowing orange potion vials
+      box(-7, 41, -13, 7, 54, -8, weatheredWood);
+      box(-8, 43, -12, 8, 45, -8, scrapIron);
+      box(-8, 51, -12, 8, 53, -8, scrapIron);
+      for (const vx of [-4, 4]) {
+        box(vx - 2, 46, -15, vx + 2, 55, -11, 0xff6e1a, 'emissive_rune');
+        box(vx - 1, 55, -14, vx + 1, 58, -12, agedBone);
+      }
+    }
+  }, 'skin_living');
 
   // 3. NECK_0 ([0, 56, 0])
   part('neck_0', 'torso', [0, 56, 0], [-8, 50, -8], [8, 67, 8], ({ ellipsoid, spine }) => {
@@ -738,7 +947,7 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
   });
 
   // 4. HEAD ([0, 62, 0]) - Vaulted upper oral cavity, sealed dark pharynx, fierce brow & veteran scar/hoop
-  part('head', 'neck_0', [0, 62, 0], [-13, 56, -10], [13, 81, 19], ({ set, box, clear, ellipsoid, spine }) => {
+  part('head', 'neck_0', [0, 62, 0], [-13, 56, -10], [13, 82, 19], ({ set, box, clear, ellipsoid, spine, line }) => {
     ellipsoid(0, 62, 0, 5.4, 4.8, 5.2, skinShade);
 
     ellipsoid(0, 71, -0.5, 8.6, 8.2, 8.6, skinShade);
@@ -827,6 +1036,9 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
         ],
         goblinScarTint
       );
+      // Crimson tribal cheek war-paint stripes
+      line([[-7, 70, 9], [-4, 68, 12]], 0xb83424);
+      line([[7, 70, 9], [4, 68, 12]], 0xb83424);
       for (let z = -7; z <= 8; z += 1) {
         for (let x = -8; x <= 8; x += 1) {
           const r = Math.hypot(x / 8.4, (z + 0.5) / 8.2);
@@ -837,9 +1049,28 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
       }
       box(-3, 75, 7, 3, 78, 9, scrapIron);
       box(-1, 76, 9, 1, 77, 10, tarnishedBrass);
+      // Small forged horn-stubs on veteran scrap brow-band
+      for (const s of [-1, 1]) {
+        line([[s * 6, 76, 4], [s * 9, 79, 5], [s * 10, 81, 7]], agedBone, 1.1);
+      }
       box(3, 67, 15, 4, 70, 17, tarnishedBrass);
     }
-  });
+    if (isHornLookout) {
+      // Feathered lookout brow-band & crest plume
+      ellipsoid(0, 76, 0, 9.0, 1.6, 8.8, darkLeather);
+      box(-2, 75, 8, 2, 78, 10, tarnishedBrass);
+      line([[0, 77, -3], [0, 81, -7]], 0xb83424, 1.3);
+      line([[3, 77, -2], [6, 81, -6]], agedBone, 1.0);
+    }
+    if (isFireAlchemist) {
+      // Brass fire-alchemist brow goggles with glowing ember lenses
+      box(-7, 74, 7, 7, 77, 10, darkLeather);
+      for (const s of [-1, 1]) {
+        box(s < 0 ? -6 : 2, 74, 10, s < 0 ? -2 : 6, 77, 12, tarnishedBrass);
+        box(s < 0 ? -5 : 3, 75, 12, s < 0 ? -3 : 5, 76, 12, 0xff8428);
+      }
+    }
+  }, 'skin_living');
 
   // 5. JAW ([0, 65, 3]) - Concealed condyle, U-shaped trough, grooved tongue & underbite tusks
   part('jaw', 'head', [0, 65, 3], [-8, 59, 1], [8, 69, 18], ({ set, box, ellipsoid }) => {
@@ -1097,13 +1328,13 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
         box(tx - 1, 0, 4, tx + 1, 1, reach - 1, goblinMossSkin);
         box(tx, 0, reach - 1, tx, 1, reach, agedBone);
       }
-    });
+    }, 'fur');
   }
 
   const handle = r.complete();
   handle.object3D.userData.voxelStats = handle.stats;
   handle.object3D.userData.familyLook = look;
-  return handle;
+  return _wrapGoblinBaseHandle(handle);
 }
 
 /* ==========================================================================

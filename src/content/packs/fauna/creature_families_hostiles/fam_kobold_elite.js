@@ -19,6 +19,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -267,6 +268,13 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  botwRoleVariants: Object.freeze([
+    'warren_overseer',
+    'torch_sapper',
+    'sapper',
+    'horn_lookout',
+    'horn_blower',
+  ]),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -391,23 +399,32 @@ const ORAL_META = Object.freeze({
   baleen: false,
 });
 
+const KOBOLD_ELITE_ALIASES = Object.freeze({
+  warren_overseer: { rank: 'chief', specialty: null },
+  torch_sapper: { rank: 'specialist', specialty: 'heavy' },
+  sapper: { rank: 'specialist', specialty: 'heavy' },
+  horn_lookout: { rank: 'specialist', specialty: 'archer' },
+  horn_blower: { rank: 'specialist', specialty: 'archer' },
+  lookout: { rank: 'specialist', specialty: 'archer' },
+});
+
 function resolveLook(raw) {
   if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty)
-    ? raw.specialty
-    : null;
+  const rawSpec = typeof raw.specialty === 'string' ? raw.specialty.trim().toLowerCase() : '';
+  const alias = KOBOLD_ELITE_ALIASES[rawSpec] ?? null;
+  const rank = alias ? alias.rank : (RANKS.includes(raw.rank) || raw.rank === 'lord' ? (raw.rank === 'lord' ? 'chief' : raw.rank) : 'chief');
+  const specialty = alias ? alias.specialty : (rank === 'specialist' && SPECIALTIES.includes(rawSpec) ? rawSpec : null);
   const form = FORMS.includes(raw.form) ? raw.form : 'base';
   const regional = raw.regional === 'large_ears' ? 'large_ears' : null;
-  return { familyId: 'kobold', rank, specialty, form, regional };
+  return { familyId: 'kobold', rank, specialty, form, regional, roleTag: alias ? rawSpec : null };
 }
 
-function sealBoneConnected(g, ax, ay, az, coreColor) {
+function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'scale') {
   const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
   const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
   const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
   if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, 1);
+    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
   }
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -447,16 +464,16 @@ function sealBoneConnected(g, ax, ay, az, coreColor) {
 
 function makeBoneSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = koboldOchreHide) {
+  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = koboldOchreHide, defaultMat = 'scale') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, mat = 1) => {
+      const set = (x, y, z, col, mat = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat);
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, mat = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
@@ -466,7 +483,7 @@ function makeBoneSculptor(boneFn) {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat);
+        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat ?? defaultMat);
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
         const ax0 = Math.min(x0, x1);
@@ -477,30 +494,30 @@ function makeBoneSculptor(boneFn) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = 1) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = defaultMat) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
       };
-      const spine = (nodes, col, stepsPerSeg = 30, mat = 1) => {
+      const spine = (nodes, col, stepsPerSeg = 30, mat = defaultMat) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - ox, y: y - oy, z: z - oz, r })),
           {
-            matKey: mat,
+            matKey: mat ?? defaultMat,
             color: typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col,
             stepsPerSeg,
           }
         );
       };
-      const line = (points, col, r = 0, mat = 1) => {
+      const line = (points, col, r = 0, mat = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const localCol = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
-        strand(g, localPts, localCol, r, mat);
+        strand(g, localPts, localCol, r, mat ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
     });
   };
 }
@@ -515,6 +532,8 @@ function buildKoboldEliteRig(id, ctx = {}) {
   const isChief = rank === 'chief';
   const isArcher = specialty === 'archer';
   const isHeavy = specialty === 'heavy';
+  const isSapper = look.roleTag === 'torch_sapper' || look.roleTag === 'sapper';
+  const isHornLookout = look.roleTag === 'horn_lookout' || look.roleTag === 'horn_blower' || look.roleTag === 'lookout';
   const isSplitEar = form === 'split_ear';
   const isLargeEars = regional === 'large_ears';
   const baseHide = isChief ? koboldChiefHide : koboldOchreHide;
@@ -549,7 +568,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
         const settle = Math.min(1, Math.max(0, t / 0.85));
         const s = settle * settle * (3 - 2 * settle);
         const breath = Math.sin(t * 1.4);
-        if (n.name === 'torso') n.rotation.x += 0.16 * s + 0.03 * breath;
+        if (n.name === 'torso') n.rotation.x += 0.14 * s + 0.03 * breath;
         if (n.name === 'neck_0') n.rotation.x += 0.18 * s + 0.02 * breath;
         if (n.name === 'head') n.rotation.x += 0.24 * s + 0.025 * breath;
         if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
@@ -664,8 +683,8 @@ function buildKoboldEliteRig(id, ctx = {}) {
     );
   }, koboldShadowScale);
 
-  // 5. TORSO ([0, 39, 1]) - Hunched ribcage, archer trapper harness, heavy mine-plate, chief overseer mantle
-  part('torso', 'pelvis', [0, 39, 1], [-19, 33, -15], [19, 64, 15], ({ box, clear, ellipsoid, spine, line }) => {
+  // 5. TORSO ([0, 39, 1]) - Hunched ribcage, archer trapper harness, heavy mine-plate/sapper keg, chief overseer banner
+  part('torso', 'pelvis', [0, 39, 1], [-19, 33, -16], [19, 71, 15], ({ box, clear, ellipsoid, spine, line }) => {
     const chestScale = isChief ? 1.08 : 1.0;
     ellipsoid(0, 39, 1, 6.4, 5.2, 5.8, hideShade);
     spine(
@@ -685,11 +704,9 @@ function buildKoboldEliteRig(id, ctx = {}) {
     }
 
     if (isArcher) {
-      // Agile tunnel-trapper leather harness + hooded cowl collar + diagonal back bolt quiver
       box(-9, 43, -5, 9, 55, 9, mineLeather);
       line([[-10, 55, 7], [8, 43, 10]], hempCord, 1.5);
       line([[10, 55, 7], [-8, 43, 10]], hempCord, 1.5);
-      // Cowl mantle draping shoulders & back
       ellipsoid(0, 55, 2, 11.4, 3.6, 9.6, cowlCloth);
       spine(
         [
@@ -699,8 +716,12 @@ function buildKoboldEliteRig(id, ctx = {}) {
         ],
         mineLeather
       );
-      line([[5, 59, -10], [8, 63, -12]], wornTimber, 0.9);
-      line([[7, 59, -9], [10, 63, -11]], clawBone, 0.9);
+      line([[5, 59, -10], [8, 64, -12]], wornTimber, 0.9);
+      line([[7, 59, -9], [10, 64, -11]], 0xb83424, 0.9);
+      if (isHornLookout) {
+        line([[-9, 54, 7], [-2, 48, 10], [6, 45, 9], [10, 48, 7]], clawBone, 1.6);
+        box(6, 44, 7, 10, 48, 10, mineCopper, 'forged_metal');
+      }
     } else if (isHeavy) {
       // Iron-scrap mine-plate cuirass, backplate & high riveted collar guard
       ellipsoid(0, 49, 2.5, 11.4, 7.4, 9.2, minePlateIron, 'forged_metal');
@@ -712,12 +733,18 @@ function buildKoboldEliteRig(id, ctx = {}) {
       for (const sx of [-6, 0, 6]) {
         box(sx - 1, 46, 11, sx, 48, 13, rustIron, 'forged_metal');
       }
+      if (isSapper) {
+        // Sizzling powder/ember keg pack on back
+        box(-6, 41, -14, 6, 54, -8, wornTimber);
+        box(-7, 43, -13, 7, 45, -8, cinderIron, 'forged_metal');
+        box(-7, 50, -13, 7, 52, -8, cinderIron, 'forged_metal');
+        box(-2, 54, -12, 2, 60, -8, 0xff7b22);
+      }
     } else if (isChief) {
-      // Larger warren overseer armored mantle, iron-copper breast harness & braided dorsal mane tail
+      // Warren overseer armored mantle, iron-copper breast harness, tattered war-banner crest & slung horn
       box(-10, 43, -6, 10, 56, 10, mineLeather);
       box(-7, 46, 8, 7, 55, 12, cinderIron, 'forged_metal');
       box(-3, 48, 11, 3, 53, 13, tarnishedBrass, 'forged_metal');
-      // Broad jagged iron shoulder yoke
       spine(
         [
           [-16, 54, 1, 3.6],
@@ -730,6 +757,14 @@ function buildKoboldEliteRig(id, ctx = {}) {
       );
       line([[-14, 56, 1], [-17, 61, 0]], tarnishedBrass, 1.1, 'forged_metal');
       line([[14, 56, 1], [17, 61, 0]], tarnishedBrass, 1.1, 'forged_metal');
+      // Tall ragged crimson warren banner rising behind left shoulder + glowing ember lantern cage
+      line([[-10, 50, -6], [-13, 69, -11]], cinderIron, 1.1, 'forged_metal');
+      box(-18, 56, -12, -13, 68, -10, (x, y) => (y <= 58 && Math.abs(x + 15) === 1 ? null : x === -13 || y === 67 ? tarnishedBrass : 0x8e2420));
+      box(7, 47, -12, 12, 54, -7, 0xff9a2e);
+      box(6, 54, -13, 13, 56, -6, cinderIron, 'forged_metal');
+      // Curved brass signaling horn slung diagonally across front chest
+      line([[-10, 53, 9], [-2, 47, 12], [6, 45, 11]], clawBone, 1.4);
+      box(5, 44, 10, 8, 47, 13, tarnishedBrass, 'forged_metal');
       // Braided mane tuft cascading down upper back from nape
       spine(
         [
@@ -1310,6 +1345,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
       if (j.arm_L_lower) j.arm_L_lower.rotation.x = (isProwl ? -0.45 : -0.24) - 0.16 * _smoothPos(-sL);
       if (j.arm_R_lower) j.arm_R_lower.rotation.x = (isProwl ? -0.45 : -0.24) - 0.16 * _smoothPos(-sR);
       _setTailSway(j, isProwl ? -0.06 : 0.02, isRun ? 0.18 : 0.13, ph);
+      for (const jn of Object.values(j)) { if (jn?.isBone) commitJoint(jn); }
       _groundPelvis(true);
       _markGroundedState(t, key);
       return;
@@ -1363,6 +1399,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
         if (j.leg_R_lower) j.leg_R_lower.rotation.x = kn * 0.8;
         if (j.foot_R) j.foot_R.rotation.x = -(j.leg_R_upper.rotation.x + kn * 0.8);
         _setTailSway(j, 0.04, 0.14, u * 2 * Math.PI);
+        for (const jn of Object.values(j)) { if (jn?.isBone) commitJoint(jn); }
         _groundPelvis(true);
         _markGroundedState(t, key);
         return;
@@ -1425,6 +1462,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
       if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.85;
       if (j.foot_R) j.foot_R.rotation.x = -(j.leg_R_upper.rotation.x + knee * 0.85);
       _setTailSway(j, 0.02, 0.16, u * 2 * Math.PI);
+      for (const jn of Object.values(j)) { if (jn?.isBone) commitJoint(jn); }
       _groundPelvis(true);
       _markGroundedState(t, key);
       return;
@@ -1435,27 +1473,108 @@ function buildKoboldEliteRig(id, ctx = {}) {
       const breath = Math.sin((t * 2 * Math.PI) / 4.0);
       const deep = 0.5 + 0.5 * breath;
       if (j.pelvis) j.pelvis.rotation.x = 0.06;
-      if (j.torso) j.torso.rotation.x = 0.16 + 0.045 * breath;
-      if (j.neck_0) j.neck_0.rotation.x = 0.18 + 0.03 * breath;
+      if (j.torso) { j.torso.rotation.x = 0.14 + 0.04 * breath; commitJoint(j.torso); }
+      if (j.neck_0) { j.neck_0.rotation.x = 0.18 + 0.03 * breath; commitJoint(j.neck_0); }
       if (j.head) {
         j.head.rotation.x = 0.22 + 0.035 * breath;
         j.head.rotation.z = 0.05 * Math.sin((t * 2 * Math.PI) / 8.0);
+        commitJoint(j.head);
       }
-      if (j.jaw) j.jaw.rotation.x = 0.06 + 0.05 * deep;
-      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_L_upper.rotation.z = -0.10; }
-      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_R_upper.rotation.z = 0.10; }
-      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.35;
-      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.35;
-      if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.20;
-      if (j.leg_L_lower) j.leg_L_lower.rotation.x = 0.36;
-      if (j.foot_L) j.foot_L.rotation.x = -0.16;
-      if (j.leg_R_upper) j.leg_R_upper.rotation.x = -0.20;
-      if (j.leg_R_lower) j.leg_R_lower.rotation.x = 0.36;
-      if (j.foot_R) j.foot_R.rotation.x = -0.16;
+      if (j.jaw) { j.jaw.rotation.x = 0.06 + 0.05 * deep; commitJoint(j.jaw); }
+      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_L_upper.rotation.z = -0.10; commitJoint(j.arm_L_upper); }
+      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_R_upper.rotation.z = 0.10; commitJoint(j.arm_R_upper); }
+      if (j.arm_L_lower) { j.arm_L_lower.rotation.x = -0.35; commitJoint(j.arm_L_lower); }
+      if (j.arm_R_lower) { j.arm_R_lower.rotation.x = -0.35; commitJoint(j.arm_R_lower); }
+      if (j.leg_L_upper) { j.leg_L_upper.rotation.x = -0.20; commitJoint(j.leg_L_upper); }
+      if (j.leg_L_lower) { j.leg_L_lower.rotation.x = 0.36; commitJoint(j.leg_L_lower); }
+      if (j.foot_L) { j.foot_L.rotation.x = -0.16; commitJoint(j.foot_L); }
+      if (j.leg_R_upper) { j.leg_R_upper.rotation.x = -0.20; commitJoint(j.leg_R_upper); }
+      if (j.leg_R_lower) { j.leg_R_lower.rotation.x = 0.36; commitJoint(j.leg_R_lower); }
+      if (j.foot_R) { j.foot_R.rotation.x = -0.16; commitJoint(j.foot_R); }
       _setTailSway(j, -0.06, 0.06, (t * 2 * Math.PI) / 4.0);
       _groundPelvis(true);
       _markGroundedState(t, key);
       return;
+    }
+
+    const BOTW_SET = new Set(['roast_food', 'warm_fire', 'doze_nod', 'blow_alarm_horn', 'point_taunt', 'rock_toss', 'cower_rain', 'campfire_banter', 'celebrate_beat', 'grab_weapon']);
+    if (BOTW_SET.has(key)) {
+      _resetJointsToBind();
+      const s = Math.sin(t * 2.2), c = Math.cos(t * 2.2), s2 = Math.sin(t * 4.4);
+      const sm = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+      const setJ = (name, rx, ry, rz) => { const jn = j[name]; if (!jn) return; jn.rotation.x = rx ?? 0; jn.rotation.y = ry ?? 0; jn.rotation.z = rz ?? 0; commitJoint(jn); };
+      let pRx = 0, legUp = -0.12, legLo = 0.22;
+      if (key === 'roast_food') {
+        pRx = 0.08; legUp = -0.26; legLo = 0.44;
+        setJ('torso', 0.15 + 0.03 * s, 0.08 * c, 0); setJ('neck_0', 0.12, 0, 0); setJ('head', 0.18 + 0.04 * s2, 0.12 * c, 0);
+        setJ('jaw', 0.14 * Math.max(0, s2), 0, 0); setJ('arm_R_upper', -0.78 + 0.12 * s, 0.08, 0.12); setJ('arm_R_lower', -0.92 + 0.16 * c, 0, 0);
+        setJ('arm_L_upper', -0.46, 0, -0.12); setJ('arm_L_lower', -0.76, 0, 0);
+      } else if (key === 'warm_fire') {
+        pRx = 0.06; legUp = -0.28; legLo = 0.5;
+        setJ('torso', 0.14, 0.05 * s, 0.04 * Math.sin(t * 6.5)); setJ('head', 0.1, 0.06 * s, 0);
+        setJ('arm_L_upper', -0.82 + 0.06 * s2, 0.1, -0.1); setJ('arm_L_lower', -0.68, 0, 0);
+        setJ('arm_R_upper', -0.82 - 0.06 * s2, -0.1, 0.1); setJ('arm_R_lower', -0.68, 0, 0);
+      } else if (key === 'doze_nod') {
+        const u = ((t % 3.2) + 3.2) % 3.2 / 3.2;
+        const snap = sm((u - 0.7) / 0.1) * (1 - sm((u - 0.88) / 0.12));
+        const dr = (1 - snap) * (0.45 + 0.55 * Math.min(1, u / 0.7));
+        pRx = 0.04 * dr; setJ('torso', 0.16 * dr - 0.12 * snap, 0, 0.05 * s * dr);
+        setJ('neck_0', 0.24 * dr - 0.16 * snap, 0, 0); setJ('head', 0.32 * dr - 0.24 * snap, 0, 0.12 * dr);
+        setJ('ear_L', 0, 0, -0.2 * dr + 0.2 * snap); setJ('ear_R', 0, 0, 0.2 * dr - 0.2 * snap);
+        setJ('arm_L_upper', 0.14 * dr - 0.36 * snap, 0, -0.1); setJ('arm_R_upper', 0.14 * dr - 0.36 * snap, 0, 0.1);
+      } else if (key === 'blow_alarm_horn') {
+        const bl = 0.5 + 0.5 * Math.sin(t * 2.4);
+        pRx = -0.05 * bl; setJ('torso', -0.18 * bl, 0.1 * bl, 0); setJ('neck_0', -0.16 * bl, 0, 0); setJ('head', -0.24 * bl, 0, 0); setJ('jaw', 0.36 * bl, 0, 0);
+        setJ('arm_R_upper', -1.16 - 0.12 * bl, 0.16, 0.16); setJ('arm_R_lower', -1.12, 0, 0);
+        setJ('arm_L_upper', -0.44 + 0.1 * bl, 0, -0.2); setJ('arm_L_lower', -0.68, 0, 0);
+      } else if (key === 'point_taunt') {
+        const jab = Math.max(0, Math.sin(t * 4.2));
+        pRx = 0.06; setJ('torso', 0.12, -0.2 + 0.32 * jab, 0.04 * s); setJ('head', -0.12, 0.18 * s, 0); setJ('jaw', 0.42 * Math.abs(Math.sin(t * 6.0)), 0, 0);
+        setJ('arm_R_upper', -1.2 - 0.12 * jab, -0.08, 0.12); setJ('arm_R_lower', -0.16, 0, 0);
+        setJ('arm_L_upper', 0.24 - 0.14 * s, 0, -0.22); setJ('arm_L_lower', -0.8, 0, 0);
+      } else if (key === 'rock_toss') {
+        const u = ((t % 1.8) + 1.8) % 1.8 / 1.8;
+        const sc = sm(u / 0.28) * (1 - sm((u - 0.28) / 0.14));
+        const wn = sm((u - 0.25) / 0.22) * (1 - sm((u - 0.5) / 0.14));
+        const th = sm((u - 0.5) / 0.14) * (1 - sm((u - 0.72) / 0.28));
+        pRx = 0.12 * sc - 0.06 * wn + 0.1 * th; legUp = -0.32 * sc - 0.16 * wn - 0.2 * th; legLo = 0.56 * sc + 0.28 * wn + 0.34 * th;
+        setJ('torso', 0.16 * sc - 0.16 * wn + 0.16 * th, 0.26 * wn - 0.3 * th, 0);
+        setJ('head', 0.08 * sc - 0.14 * wn + 0.14 * th, -0.12 * wn + 0.14 * th, 0);
+        setJ('arm_R_upper', -0.45 * sc - 1.3 * wn - 0.38 * th, 0.18 * wn - 0.18 * th, 0.2 * wn);
+        setJ('arm_R_lower', -0.4 * sc - 1.0 * wn - 0.16 * th, 0, 0); setJ('arm_L_upper', -0.3 * wn + 0.24 * th, 0, -0.18);
+      } else if (key === 'cower_rain') {
+        pRx = 0.08; legUp = -0.34; legLo = 0.62;
+        setJ('torso', 0.17, 0, 0.05 * Math.sin(t * 10.5)); setJ('neck_0', 0.16, 0, 0); setJ('head', 0.22, 0, 0.08 * s);
+        setJ('arm_L_upper', -1.14, 0.22, -0.16); setJ('arm_L_lower', -1.12, 0, 0);
+        setJ('arm_R_upper', -1.14, -0.22, 0.16); setJ('arm_R_lower', -1.12, 0, 0);
+      } else if (key === 'campfire_banter') {
+        const tk = Math.sin(t * 3.4);
+        pRx = 0.04; setJ('torso', 0.06 + 0.04 * c, 0.18 * tk, 0.04 * s); setJ('head', 0.08 * s2, 0.22 * c, 0);
+        setJ('jaw', 0.32 * Math.abs(Math.sin(t * 5.8)), 0, 0);
+        setJ('arm_L_upper', -0.62 + 0.28 * tk, 0, -0.12); setJ('arm_L_lower', -0.84 + 0.18 * c, 0, 0);
+        setJ('arm_R_upper', -0.62 - 0.28 * tk, 0, 0.12); setJ('arm_R_lower', -0.84 - 0.18 * c, 0, 0);
+      } else if (key === 'celebrate_beat') {
+        const bt = Math.sin(t * 5.4), hp = 0.5 + 0.5 * Math.sin(t * 10.8);
+        pRx = -0.04; legUp = -0.16 - 0.14 * (1 - hp); legLo = 0.28 + 0.24 * (1 - hp);
+        setJ('torso', -0.14, 0.14 * bt, 0.05 * s); setJ('head', -0.18, 0, 0); setJ('jaw', 0.38 * Math.abs(bt), 0, 0);
+        setJ('arm_L_upper', -0.92 + 0.32 * bt, 0.12, -0.18); setJ('arm_L_lower', -1.04, 0, 0);
+        setJ('arm_R_upper', -0.92 - 0.32 * bt, -0.12, 0.18); setJ('arm_R_lower', -1.04, 0, 0);
+      } else if (key === 'grab_weapon') {
+        const u = ((t % 1.6) + 1.6) % 1.6 / 1.6;
+        const st = sm(u / 0.38) * (1 - sm((u - 0.38) / 0.24));
+        const ri = sm((u - 0.44) / 0.26);
+        pRx = 0.12 * st - 0.04 * ri; legUp = -0.4 * st - 0.14 * ri; legLo = 0.72 * st + 0.24 * ri;
+        setJ('torso', 0.17 * st - 0.06 * ri, -0.16 * st + 0.16 * ri, 0); setJ('head', 0.22 * st - 0.1 * ri, 0, 0);
+        setJ('arm_R_upper', -0.62 * st - 0.88 * ri, 0, 0.12); setJ('arm_R_lower', -0.34 * st - 0.94 * ri, 0, 0);
+        setJ('arm_L_upper', -0.36 * st - 0.22 * ri, 0, -0.12); setJ('arm_L_lower', -0.5, 0, 0);
+      }
+      setJ('pelvis', pRx, 0, 0);
+      const footX = -(pRx + legUp + legLo);
+      for (const sd of ['L', 'R']) { setJ(`leg_${sd}_upper`, legUp, 0, 0); setJ(`leg_${sd}_lower`, legLo, 0, 0); setJ(`foot_${sd}`, footX, 0, 0); }
+      _setTailSway(j, 0.02, 0.18, t * 2.2);
+      _groundPelvis(true);
+      _markGroundedState(t, key);
+      return true;
     }
 
     const res = _origAnimate(t, clip, params);
@@ -1693,7 +1812,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'forged_metal', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['scale', 'forged_metal', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

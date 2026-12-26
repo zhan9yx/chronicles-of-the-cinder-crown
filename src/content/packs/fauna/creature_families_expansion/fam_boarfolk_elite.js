@@ -31,7 +31,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -229,6 +229,14 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  botwRoleVariants: Object.freeze([
+    'banner_chief',
+    'butcher',
+    'tuskguard',
+    'ramcharger',
+    'bristle_warden',
+    'lord',
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -320,8 +328,11 @@ function hash3(x, y, z) {
 
 function normalizeLook(raw) {
   if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty) ? raw.specialty : null;
+  const rawSpec = typeof raw.specialty === 'string' ? raw.specialty.trim().toLowerCase() : '';
+  const aliasRank = rawSpec === 'banner_chief' || rawSpec === 'horn_blower' || rawSpec === 'horn_lookout' ? 'chief' : rawSpec === 'butcher' ? 'specialist' : null;
+  const aliasSpec = rawSpec === 'butcher' ? 'tuskguard' : null;
+  const rank = aliasRank ?? (RANKS.includes(raw.rank) ? raw.rank : 'chief');
+  const specialty = aliasSpec ?? (rank === 'specialist' && SPECIALTIES.includes(rawSpec) ? rawSpec : null);
   const form = FORMS.includes(raw.form) ? raw.form : 'base';
   const regional = raw.regional === 'mud_bristle' ? 'mud_bristle' : null;
   return { familyId: 'boarfolk', rank, specialty, form, regional };
@@ -402,19 +413,20 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete hex ints before g.set
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const safeMat = (m) => (typeof m === 'string' || typeof m === 'number' ? m : defaultMat);
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clearPt = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -423,12 +435,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x7b5646,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -437,7 +450,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -447,7 +460,7 @@ function createMaterialPart(rigHandle) {
   };
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   for (let z = z0; z <= z1; z++) {
     for (let y = y0; y <= y1; y++) {
@@ -461,7 +474,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
+function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   const r = Math.ceil(radius);
   const r2 = radius * radius;
@@ -505,10 +518,16 @@ const CREATURE_SOCKETS = Object.freeze([
 function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
-  const look = normalizeLook(ctx.look);
+  const rawSource = ctx.look ?? ctx;
+  const rawRoleStr = typeof rawSource?.specialty === 'string' ? rawSource.specialty.trim().toLowerCase() : '';
+  const look = normalizeLook(rawSource);
   const isBroadTusks = look.form === 'broad_tusks';
   const isMudCoat = look.regional === 'mud_bristle';
   const isLord = look.rank === 'lord';
+  const isChief = look.rank === 'chief';
+  const isButcher = rawRoleStr === 'butcher';
+  const isRamcharger = rawRoleStr === 'ramcharger';
+  const isBristleWarden = rawRoleStr === 'bristle_warden';
 
   const shadePigskin = (x, y, z, v = 0) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
@@ -560,20 +579,20 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       const r = Math.hypot(x / 14.8, z / 10.8);
       if (r < 0.85 || r > 1.05) return null;
       if (y === 46 && (Math.abs(x) === 11 || Math.abs(x) === 7)) {
-        return [paintIronBright(x, y, z), 'metallic_forged'];
+        return [paintIronBright(x, y, z), 'forged_metal'];
       }
       return paintLeatherDark(x, y, z);
     });
     // Central forged copper-bronze clan medallion buckle
     fillBox(point, -4, 43, 10, 4, 50, 13, (x, y, z) => {
       if (Math.abs(x) === 4 && (y === 43 || y === 50)) return null;
-      if (Math.abs(x) <= 2 && y >= 45 && y <= 48 && z === 13) return [paintIronPlate(x, y, z), 'metallic_forged'];
-      return [paintCopperRing(x, y, z), 'metallic_forged'];
+      if (Math.abs(x) <= 2 && y >= 45 && y <= 48 && z === 13) return [paintIronPlate(x, y, z), 'forged_metal'];
+      return [paintCopperRing(x, y, z), 'forged_metal'];
     });
     // Crimson mud-palisade clan front tabard & side leather hip tassets
     fillBox(point, -6, 30, 9, 6, 43, 11, (x, y, z) => {
       if (y === 30 && Math.abs(x) >= 5) return null;
-      if (y <= 32) return [paintCopperRing(x, y, z), 'metallic_forged'];
+      if (y <= 32) return [paintCopperRing(x, y, z), 'forged_metal'];
       return paintClanCloth(x, y, z);
     });
     for (const s of [-1, 1]) {
@@ -582,15 +601,15 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, tx0, 33, -7, tx1, 45, 7, (x, y, z) => {
         if (Math.abs(z) === 7 && y === 33) return null;
         if (y === 39 && Math.abs(x) >= 16 && Math.abs(z) <= 3) {
-          return [paintIronPlate(x, y, z), 'metallic_forged'];
+          return [paintIronPlate(x, y, z), 'forged_metal'];
         }
         return paintLeatherThick(x, y, z);
       });
     }
   });
 
-  // 2. TORSO: Towering broad-shouldered boarfolk chest, dorsal bristle ridge, chest war-straps & iron-riveted pauldrons
-  partMat('torso', 'pelvis', [0, 49, 0], [-26, 46, -16], [26, 84, 17], ({ point, loft }) => {
+  // 2. TORSO: Towering broad-shouldered boarfolk chest, dorsal bristle ridge, chest war-straps, pauldrons & BotW war-banner
+  partMat('torso', 'pelvis', [0, 49, 0], [-26, 46, -18], [26, 95, 17], ({ point, loft, rod }) => {
     loft(TORSO_PROFILE, -13, 14, (x, y, z, v) => {
       if (y < 47) return null;
       return shadePigskin(x, y, z, v);
@@ -610,7 +629,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       const sx2 = Math.round(13 - t * 26);
       for (const sx of [sx1, sx2]) {
         fillBox(point, sx - 2, y, 12, sx + 2, y, 14, (x, yy, z) => {
-          if (Math.abs(x - sx) === 0 && y % 6 === 0) return [paintIronBright(x, yy, z), 'metallic_forged'];
+          if (Math.abs(x - sx) === 0 && y % 6 === 0) return [paintIronBright(x, yy, z), 'forged_metal'];
           return paintLeatherDark(x, yy, z);
         });
         fillBox(point, sx - 2, y, -13, sx + 2, y, -11, (x, yy, z) => paintLeatherDark(x, yy, z));
@@ -620,9 +639,9 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -9, 60, 12, 9, 71, 15, (x, y, z) => {
       if (Math.abs(x) === 9 && (y === 60 || y === 71)) return null;
       if (z === 15 && (Math.abs(x) === 7 || x === 0) && (y === 62 || y === 69)) {
-        return [isLord ? paintCopperRing(x, y, z) : paintIronBright(x, y, z), 'metallic_forged'];
+        return [isLord ? paintCopperRing(x, y, z) : paintIronBright(x, y, z), 'forged_metal'];
       }
-      return z === 15 ? [paintIronPlate(x, y, z), 'metallic_forged'] : paintLeatherThick(x, y, z);
+      return z === 15 ? [paintIronPlate(x, y, z), 'forged_metal'] : paintLeatherThick(x, y, z);
     });
 
     // ELITE-TIER IRON-RIVETED HEAVY LEATHER PAULDRONS (strictly L = -X, R = +X)
@@ -636,9 +655,9 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
         const d = dx * dx + dy * dy + dz * dz;
         if (d > 1.0 || d < 0.42 || y < 68) return null;
         // Forged iron rim & rivets along outer pauldron arc
-        if (y <= 70 || Math.abs(z) >= 8) return [paintIronPlate(x, y, z), 'metallic_forged'];
+        if (y <= 70 || Math.abs(z) >= 8) return [paintIronPlate(x, y, z), 'forged_metal'];
         if (Math.abs(x - s * 22) <= 1 && (z === -4 || z === 0 || z === 4) && y >= 73 && y <= 76) {
-          return [paintIronBright(x, y, z), 'metallic_forged'];
+          return [paintIronBright(x, y, z), 'forged_metal'];
         }
         return paintLeatherThick(x, y, z);
       });
@@ -646,8 +665,52 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       for (const sz of [-3, 3]) {
         fillBox(point, s * 20 - 1, 79, sz - 1, s * 20 + 1, 83, sz + 1, (x, y, z) => {
           if (y >= 82 && (Math.abs(x - s * 20) === 1 || Math.abs(z - sz) === 1)) return null;
-          return [y >= 82 ? paintIronBright(x, y, z) : paintIronPlate(x, y, z), 'metallic_forged'];
+          return [y >= 82 ? paintIronBright(x, y, z) : paintIronPlate(x, y, z), 'forged_metal'];
         });
+      }
+    }
+
+    // Role-specific BotW high-tier silhouettes
+    if (isChief) {
+      // Banner-Chief: tall ragged crimson clan war-banner rising behind left shoulder + slung curved horn
+      rod([[-12, 62, -11, 1.3], [-15, 92, -15, 1.1]], paintIronPlate, 'forged_metal');
+      rod([[-22, 87, -15, 0.9], [-9, 87, -15, 0.9]], paintCopperRing, 'forged_metal');
+      for (let x = -21; x <= -10; x += 1) {
+        const drop = 56 + Math.abs(x % 3);
+        for (let y = drop; y <= 86; y += 1) {
+          point(x, y, -16, Math.abs(x + 15.5) > 4.5 || y === drop ? paintCopperRing(x, y, -16) : paintClanCloth(x, y, -16), 'fabric');
+        }
+      }
+      // Slung curved signaling war-horn across chest strap
+      rod([[-12, 69, 13, 1.5], [-1, 61, 16, 1.8], [9, 58, 14, 2.1]], paintIvoryTusk);
+      fillBox(point, 7, 56, 13, 11, 61, 16, paintCopperRing, 'forged_metal');
+    } else if (isLord) {
+      // Iron-Tusk Warlord: layered banded chest ribs + twin forked crimson war-banners with tusk finials
+      for (const ry of [62, 66, 70]) {
+        fillBox(point, -10, ry, 15, 10, ry + 1, 16, paintCopperRing, 'forged_metal');
+      }
+      for (const s of [-1, 1]) {
+        rod([[s * 12, 64, -11, 1.3], [s * 15, 93, -15, 1.1]], paintIronPlate, 'forged_metal');
+        rod([[s * 15, 91, -15, 1.6], [s * 18, 94, -14, 0.9]], paintIvoryTusk);
+      }
+      for (let x = -14; x <= 14; x += 1) {
+        const drop = 50 + Math.abs(x % 4) + (Math.abs(x) <= 3 ? 5 : 0);
+        for (let y = drop; y <= 88; y += 1) {
+          point(x, y, -16, Math.abs(x) >= 13 || y === drop ? paintCopperRing(x, y, -16) : y % 5 === 0 ? 0x5c1a16 : paintClanCloth(x, y, -16), 'fabric');
+        }
+      }
+    } else if (isButcher) {
+      // Heavy crimson-stained butcher bib & iron meat-hook rack behind shoulders
+      fillBox(point, -8, 49, 13, 8, 63, 15, 0x7d231e, 'fabric');
+      for (const hx of [-7, 0, 7]) {
+        rod([[hx, 74, -12, 1.2], [hx, 64, -16, 1.0], [hx, 60, -13, 0.9]], paintIronBright, 'forged_metal');
+      }
+    } else if (isBristleWarden) {
+      // Towering dorsal bone-fetish totem rack
+      rod([[0, 62, -13, 1.5], [0, 91, -16, 1.2]], paintLeatherDark);
+      rod([[-11, 84, -16, 1.1], [11, 84, -16, 1.1]], paintIvoryTusk);
+      for (const sx of [-9, 9]) {
+        rod([[sx, 83, -16, 1.0], [sx, 71, -17, 1.0]], paintClanCloth, 'fabric');
       }
     }
   });
@@ -666,7 +729,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Broad boarfolk skull, vaulted oral palate, sealed throat, flat snout disc, copper nose ring & semantic eyes
-  partMat('head', 'neck_0', [0, 80, 3], [-16, 72, -6], [16, 97, 24], ({ point, clearPt, loft }) => {
+  partMat('head', 'neck_0', [0, 80, 3], [-16, 72, -6], [16, 97, 24], ({ point, clearPt, loft, rod }) => {
     plugHead.draw(loft, (x, y, z) => shadePigskin(x, y, z, 0));
     loft(HEAD_PROFILE, -4, 21, (x, y, z, v, u, depth) => {
       if (z >= 9) {
@@ -698,7 +761,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -2, 74, 21, 2, 77, 23, (x, y, z) => {
       if (Math.abs(x) <= 1 && y >= 75 && y <= 76 && z >= 21 && z <= 22) return null;
       if (Math.abs(x) === 2 && (y === 74 || y === 77)) return null;
-      return [paintCopperRing(x, y, z), 'metallic_forged'];
+      return [paintCopperRing(x, y, z), 'forged_metal'];
     });
 
     // Coarse dark boar bristle mohawk crest with crimson clan cord bindings
@@ -731,8 +794,19 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
         if (y === 83 && z === 12 && Math.abs(x) === 6) return PAL.eyePupil;
         return PAL.eyeAmber;
       }, 'eye_cornea');
+      if (isChief || isLord) {
+        rod([[s * 8, 80, 12, 0.9], [s * 5, 78, 16, 0.9]], paintClanCloth);
+      }
     }
-  });
+    // Horned bronze/iron brow-crown for Chief, Lord, and Ramcharger
+    if (isChief || isLord || isRamcharger) {
+      fillBox(point, -9, 86, 6, 9, 88, 13, (x, y, z) => (Math.abs(x) <= 2 && z >= 12 ? paintIronBright(x, y, z) : paintCopperRing(x, y, z)), 'forged_metal');
+      for (const s of [-1, 1]) {
+        const reach = isRamcharger ? 15 : 13;
+        rod([[s * 8, 87, 9, 2.0], [s * (reach - 1), 90, 11, 1.5], [s * reach, 94, 14, 1.0]], isLord ? paintIronBright : paintIvoryTusk);
+      }
+    }
+  }, 'skin_living');
 
   // 5. JAW: Heavy articulated boar jaw with contoured tongue trough & massive double-tier ivory tusks
   partMat('jaw', 'head', [0, 76.2, 9], [-15, 70, 8], [15, 86, 23], ({ point, clearPt, rod, loft }) => {
@@ -925,6 +999,95 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
 
   const handle = rigHandle.complete();
   handle.groundOffsetY = 0;
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  const applyBoarEliteBotw = (joints, t, clip) => {
+    const key = String(clip || '').trim().toLowerCase();
+    const setClips = new Set(['roast_food', 'warm_fire', 'doze_nod', 'blow_alarm_horn', 'point_taunt', 'rock_toss', 'cower_rain', 'campfire_banter', 'celebrate_beat', 'grab_weapon']);
+    if (!setClips.has(key)) return false;
+    const byName = Array.isArray(joints) ? Object.fromEntries(joints.map((jj) => [jj.name, jj])) : joints;
+    if (!byName?.pelvis) return false;
+    for (const jj of Object.values(byName)) {
+      if (!jj?.pivotLocal) continue;
+      jj.position.x = jj.pivotLocal.x; jj.position.y = jj.pivotLocal.y; jj.position.z = jj.pivotLocal.z;
+      jj.rotation.x = 0; jj.rotation.y = 0; jj.rotation.z = 0;
+    }
+    const setJ = (nm, rx, ry, rz) => { const jn = byName[nm]; if (!jn) return; jn.rotation.x = rx ?? 0; jn.rotation.y = ry ?? 0; jn.rotation.z = rz ?? 0; commitJoint(jn); };
+    const s = Math.sin(t * 2.2), c = Math.cos(t * 2.2), s2 = Math.sin(t * 4.4);
+    const sm = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+    let pRx = 0, legUp = -0.08, legLo = 0.16;
+    if (key === 'roast_food') {
+      pRx = 0.08; legUp = -0.24; legLo = 0.4; setJ('torso', 0.15 + 0.03 * s, 0.08 * c, 0); setJ('head', 0.18 + 0.04 * s2, 0.1 * c, 0); setJ('jaw', 0.14 * Math.max(0, s2), 0, 0);
+      setJ('arm_R_upper', -0.78 + 0.12 * s, 0.08, 0.12); setJ('arm_R_lower', -0.9 + 0.14 * c, 0, 0); setJ('arm_L_upper', -0.46, 0, -0.12); setJ('arm_L_lower', -0.72, 0, 0); setJ('tail_0', 0, 0.24 * s, 0);
+    } else if (key === 'warm_fire') {
+      pRx = 0.06; legUp = -0.26; legLo = 0.46; setJ('torso', 0.14, 0.05 * s, 0.04 * Math.sin(t * 6.5)); setJ('head', 0.1, 0.06 * s, 0);
+      setJ('arm_L_upper', -0.82 + 0.06 * s2, 0.1, -0.1); setJ('arm_L_lower', -0.68, 0, 0); setJ('arm_R_upper', -0.82 - 0.06 * s2, -0.1, 0.1); setJ('arm_R_lower', -0.68, 0, 0);
+    } else if (key === 'doze_nod') {
+      const u = ((t % 3.2) + 3.2) % 3.2 / 3.2, snap = sm((u - 0.7) / 0.1) * (1 - sm((u - 0.88) / 0.12)), dr = (1 - snap) * (0.45 + 0.55 * Math.min(1, u / 0.7));
+      pRx = 0.04 * dr; setJ('torso', 0.16 * dr - 0.12 * snap, 0, 0.04 * s * dr); setJ('neck_0', 0.22 * dr - 0.16 * snap, 0, 0); setJ('head', 0.32 * dr - 0.24 * snap, 0, 0.12 * dr);
+      setJ('ear_L', 0, 0, -0.2 * dr + 0.2 * snap); setJ('ear_R', 0, 0, 0.2 * dr - 0.2 * snap); setJ('arm_L_upper', 0.14 * dr - 0.36 * snap, 0, -0.1); setJ('arm_R_upper', 0.14 * dr - 0.36 * snap, 0, 0.1);
+    } else if (key === 'blow_alarm_horn') {
+      const bl = sm(0.5 + 0.5 * Math.sin(t * 2.4)); pRx = -0.05 * bl; setJ('torso', -0.18 * bl, 0.1 * bl, 0); setJ('head', -0.24 * bl, 0, 0); setJ('jaw', 0.38 * bl, 0, 0);
+      setJ('arm_R_upper', -1.16 - 0.12 * bl, 0.16, 0.16); setJ('arm_R_lower', -1.1, 0, 0); setJ('arm_L_upper', -0.44 + 0.1 * bl, 0, -0.2); setJ('arm_L_lower', -0.68, 0, 0);
+    } else if (key === 'point_taunt') {
+      const jab = Math.max(0, Math.sin(t * 4.2)); pRx = 0.05; setJ('torso', 0.12, -0.2 + 0.32 * jab, 0.04 * s); setJ('head', -0.12, 0.18 * s, 0); setJ('jaw', 0.42 * Math.abs(Math.sin(t * 6.0)), 0, 0);
+      setJ('arm_R_upper', -1.2 - 0.12 * jab, -0.08, 0.12); setJ('arm_R_lower', -0.16, 0, 0); setJ('arm_L_upper', 0.24 - 0.14 * s, 0, -0.22); setJ('arm_L_lower', -0.8, 0, 0);
+    } else if (key === 'rock_toss') {
+      const u = ((t % 1.8) + 1.8) % 1.8 / 1.8, sc = sm(u / 0.28) * (1 - sm((u - 0.28) / 0.14)), wn = sm((u - 0.25) / 0.22) * (1 - sm((u - 0.5) / 0.14)), th = sm((u - 0.5) / 0.14) * (1 - sm((u - 0.72) / 0.28));
+      pRx = 0.12 * sc - 0.06 * wn + 0.1 * th; legUp = -0.32 * sc - 0.16 * wn - 0.2 * th; legLo = 0.56 * sc + 0.28 * wn + 0.34 * th;
+      setJ('torso', 0.16 * sc - 0.16 * wn + 0.16 * th, 0.26 * wn - 0.3 * th, 0); setJ('head', 0.08 * sc - 0.14 * wn + 0.14 * th, -0.12 * wn + 0.14 * th, 0);
+      setJ('arm_R_upper', -0.45 * sc - 1.3 * wn - 0.38 * th, 0.18 * wn - 0.18 * th, 0.2 * wn); setJ('arm_R_lower', -0.4 * sc - 1.0 * wn - 0.16 * th, 0, 0); setJ('arm_L_upper', -0.3 * wn + 0.24 * th, 0, -0.18);
+    } else if (key === 'cower_rain') {
+      pRx = 0.06; legUp = -0.3; legLo = 0.56; setJ('torso', 0.17, 0, 0.05 * Math.sin(t * 10.5)); setJ('head', 0.22, 0, 0.08 * s);
+      setJ('arm_L_upper', -1.14, 0.22, -0.16); setJ('arm_L_lower', -1.1, 0, 0); setJ('arm_R_upper', -1.14, -0.22, 0.16); setJ('arm_R_lower', -1.1, 0, 0);
+    } else if (key === 'campfire_banter') {
+      const tk = Math.sin(t * 3.4); pRx = 0.04; setJ('torso', 0.06 + 0.04 * c, 0.18 * tk, 0.04 * s); setJ('head', 0.08 * s2, 0.2 * c, 0); setJ('jaw', 0.34 * Math.abs(Math.sin(t * 5.8)), 0, 0);
+      setJ('arm_L_upper', -0.62 + 0.28 * tk, 0, -0.12); setJ('arm_L_lower', -0.84 + 0.18 * c, 0, 0); setJ('arm_R_upper', -0.62 - 0.28 * tk, 0, 0.12); setJ('arm_R_lower', -0.84 - 0.18 * c, 0, 0);
+    } else if (key === 'celebrate_beat') {
+      const bt = Math.sin(t * 5.4), hp = 0.5 + 0.5 * Math.sin(t * 10.8); pRx = -0.04; legUp = -0.16 - 0.14 * (1 - hp); legLo = 0.28 + 0.24 * (1 - hp);
+      setJ('torso', -0.14, 0.14 * bt, 0.05 * s); setJ('head', -0.18, 0, 0); setJ('jaw', 0.4 * Math.abs(bt), 0, 0);
+      setJ('arm_L_upper', -0.92 + 0.32 * bt, 0.12, -0.18); setJ('arm_L_lower', -1.04, 0, 0); setJ('arm_R_upper', -0.92 - 0.32 * bt, -0.12, 0.18); setJ('arm_R_lower', -1.04, 0, 0);
+    } else if (key === 'grab_weapon') {
+      const u = ((t % 1.6) + 1.6) % 1.6 / 1.6, st = sm(u / 0.38) * (1 - sm((u - 0.38) / 0.24)), ri = sm((u - 0.44) / 0.26);
+      pRx = 0.12 * st - 0.04 * ri; legUp = -0.4 * st - 0.14 * ri; legLo = 0.72 * st + 0.24 * ri;
+      setJ('torso', 0.17 * st - 0.06 * ri, -0.16 * st + 0.16 * ri, 0); setJ('head', 0.22 * st - 0.1 * ri, 0, 0);
+      setJ('arm_R_upper', -0.62 * st - 0.88 * ri, 0, 0.12); setJ('arm_R_lower', -0.34 * st - 0.94 * ri, 0, 0); setJ('arm_L_upper', -0.36 * st - 0.22 * ri, 0, -0.12); setJ('arm_L_lower', -0.5, 0, 0);
+    }
+    setJ('pelvis', pRx, 0, 0);
+    const footX = -(pRx + legUp + legLo);
+    for (const sd of ['L', 'R']) { setJ(`leg_${sd}_upper`, legUp, 0, 0); setJ(`leg_${sd}_lower`, legLo, 0, 0); setJ(`leg_${sd}_foot`, footX, 0, 0); }
+    const p = byName.pelvis, rt = byName.root;
+    if (p && rt) {
+      let minY = Infinity;
+      const vs = VOXEL_SIZE;
+      const rot = (vx, vy, vz, rx, ry, rz) => {
+        const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+        const y1 = vy * cx - vz * sx, z1 = vy * sx + vz * cx, x2 = vx * cy + z1 * sy, z2 = -vx * sy + z1 * cy;
+        return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
+      };
+      const soles = [[-4 * vs, -5 * vs, -4 * vs], [4 * vs, -5 * vs, -4 * vs], [-4 * vs, -5 * vs, 8 * vs], [4 * vs, -5 * vs, 8 * vs]];
+      for (const sd of ['L', 'R']) {
+        const up = byName[`leg_${sd}_upper`], lo = byName[`leg_${sd}_lower`], ft = byName[`leg_${sd}_foot`];
+        if (!up || !lo || !ft) continue;
+        for (const pt of soles) {
+          let [x, y, z] = rot(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z); x += ft.position.x; y += ft.position.y; z += ft.position.z;
+          [x, y, z] = rot(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z); x += lo.position.x; y += lo.position.y; z += lo.position.z;
+          [x, y, z] = rot(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z); x += up.position.x; y += up.position.y; z += up.position.z;
+          [x, y, z] = rot(x, y, z, p.rotation.x, p.rotation.y, p.rotation.z);
+          minY = Math.min(minY, rt.position.y + p.position.y + y);
+        }
+      }
+      if (Number.isFinite(minY)) { p.position.y -= minY; p.object3D?.position.set(p.position.x, p.position.y, p.position.z); }
+    }
+    return true;
+  };
+  handle.animate = (t, clip = 'idle', params) => applyBoarEliteBotw(handle.joints, t, clip) || baseAnimate(t, clip, params);
+  handle.bindMotion = (group, dna, instanceId) => {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const bu = driver.update.bind(driver);
+    driver.update = (t, clip = 'idle', params) => applyBoarEliteBotw(driver.handle?.joints, t, clip) || bu(t, clip, params);
+    return driver;
+  };
 
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
