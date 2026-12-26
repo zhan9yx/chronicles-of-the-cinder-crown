@@ -220,6 +220,163 @@ const OUTFIT_DEF_BY_ID = new Map(
 const CULTURAL_POOLS = culturalWardrobesData.culturalPools || [];
 const ACCESSORY_POOLS = culturalWardrobesData.accessoryPools || {};
 
+/**
+ * Authoritative registry of the 5 species-unique modular part suites wired into
+ * their standalone builders (`src/content/packs/races_classes/modular_parts/*`).
+ * `assemblerProjectionWired` stays honestly `false` until `CharacterAssembler`
+ * mounts species-unique head/tail modules onto projected rigs directly.
+ */
+export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
+  c2_rc_race_dawn_aasimar: {
+    raceId: 'c2_rc_race_dawn_aasimar',
+    modulePath: 'src/content/packs/races_classes/modular_parts/aasimar_parts.js',
+    sculptorExport: 'sculptAasimarCelestialHalo',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_dawn_aasimar.js',
+    splitPartIds: ['species_module_aasimar_celestial_halo'],
+    optionalPartIds: ['species_module_aasimar_shoulder_clasps'],
+    boneBindings: {
+      species_module_aasimar_celestial_halo: 'head',
+      species_module_aasimar_shoulder_clasps: ['shoulder.L', 'shoulder.R'],
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R'],
+    protectedTraits: ['aasimar_halo'],
+    floatingAccentIds: ['aasimar_celestial_halo'],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: [],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: false,
+    parityStatus: 'standalone_split_ready_projection_pending',
+  },
+  c2_rc_race_cinder_tiefling: {
+    raceId: 'c2_rc_race_cinder_tiefling',
+    modulePath: 'src/content/packs/races_classes/modular_parts/tiefling_parts.js',
+    sculptorExport: 'sculptTieflingTailAndAccents',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_cinder_tiefling.js',
+    splitPartIds: ['species_module_tiefling_tail_pelvis', 'dual_ear_horn_slot_coexistence'],
+    optionalPartIds: ['species_module_tiefling_horn_accents'],
+    boneBindings: {
+      species_module_tiefling_tail_pelvis: 'tail.root',
+      species_module_tiefling_horn_accents: 'head',
+      dual_ear_horn_slot_coexistence: 'head',
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R', 'PELVIS'],
+    protectedTraits: ['tiefling_swept_horns', 'elf_long_ears', 'tiefling_tail'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: {
+      hornsAnchor: ['head.horn.L', 'head.horn.R'],
+      earsAnchor: ['head.ear.L', 'head.ear.R'],
+      compatiblePresets: ['tiefling_swept_horns_01', 'elf_pointed_01'],
+      slotCollision: false,
+    },
+    surfaceMaterialOverlays: [],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: false,
+    parityStatus: 'standalone_split_ready_projection_pending',
+  },
+  c2_rc_race_ancient_dragonborn: {
+    raceId: 'c2_rc_race_ancient_dragonborn',
+    modulePath: 'src/content/packs/races_classes/modular_parts/dragonborn_parts.js',
+    sculptorExport: 'sculptDragonbornParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_ancient_dragonborn.js',
+    splitPartIds: [
+      'species_head_module_draconic_snout',
+      'species_module_draconic_tail',
+      'species_surface_scaled_hide',
+    ],
+    optionalPartIds: ['species_surface_dorsal_scales'],
+    boneBindings: {
+      species_head_module_draconic_snout: 'head',
+      species_module_draconic_tail: 'tail.root',
+      species_surface_dorsal_scales: 'spine',
+      species_surface_scaled_hide: ['head', 'neck', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R', 'tail.root'],
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R', 'PELVIS'],
+    protectedTraits: ['draconic_snout', 'dragon_crest_horns', 'scaled_hide'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: ['species_surface_scaled_hide'],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: false,
+    parityStatus: 'standalone_split_ready_projection_pending',
+  },
+  c2_rc_race_astral_bladekin: {
+    raceId: 'c2_rc_race_astral_bladekin',
+    modulePath: 'src/content/packs/races_classes/modular_parts/astral_bladekin_parts.js',
+    sculptorExport: 'sculptAstralBladekinParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_astral_bladekin.js',
+    splitPartIds: ['species_module_astral_psionic_brow_crest'],
+    optionalPartIds: ['mark_overlay_astral_forearm_runes'],
+    boneBindings: {
+      species_module_astral_psionic_brow_crest: 'head',
+      mark_overlay_astral_forearm_runes: ['forearm.L', 'forearm.R'],
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R'],
+    protectedTraits: ['elf_long_ears', 'astral_psionic_brow'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: ['mark_overlay_astral_forearm_runes'],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: false,
+    parityStatus: 'standalone_split_ready_projection_pending',
+  },
+  c2_rc_race_sporelight_myconid_kin: {
+    raceId: 'c2_rc_race_sporelight_myconid_kin',
+    modulePath: 'src/content/packs/races_classes/modular_parts/myconid_kin_parts.js',
+    sculptorExport: 'sculptMyconidGillCapParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_sporelight_myconid_kin.js',
+    splitPartIds: [
+      'species_head_module_myconid_gill_cap',
+      'species_module_fungal_ear_frills',
+      'species_surface_bioluminescent_spores',
+    ],
+    optionalPartIds: [],
+    boneBindings: {
+      species_head_module_myconid_gill_cap: 'head',
+      species_module_fungal_ear_frills: 'head',
+      species_surface_bioluminescent_spores: 'clavicle',
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R'],
+    protectedTraits: ['fungal_cap_crown', 'bioluminescent_spores'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: [],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: false,
+    parityStatus: 'standalone_split_ready_projection_pending',
+  },
+});
+
+/**
+ * Returns the frozen species sculpt split specification for one of the 5
+ * species-unique playable races, or `null` if the race does not require one.
+ */
+export function getSpeciesSculptSplitSpec(raceIdOrAlias) {
+  const canonical = resolveRaceId(raceIdOrAlias);
+  return canonical && hasOwn(SPECIES_SCULPT_SPLIT_MODULES, canonical)
+    ? SPECIES_SCULPT_SPLIT_MODULES[canonical]
+    : null;
+}
+
+/**
+ * Inspects standalone split-module wiring and honest projection parity status
+ * across all 5 species-unique races.
+ */
+export function inspectSpeciesSculptSplitParity() {
+  const raceIds = Object.keys(SPECIES_SCULPT_SPLIT_MODULES);
+  const races = raceIds.map((id) => clonePlainData(SPECIES_SCULPT_SPLIT_MODULES[id]));
+  const standaloneWiredCount = races.filter((r) => r.standaloneSplitWired === true).length;
+  const assemblerProjectionWiredCount = races.filter((r) => r.assemblerProjectionWired === true).length;
+  const totalSplitPartIds = races.reduce((acc, r) => acc + r.splitPartIds.length, 0);
+  return deepFreeze({
+    schemaVersion: RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION,
+    totalSpeciesSplitRaces: races.length,
+    standaloneWiredCount,
+    assemblerProjectionWiredCount,
+    totalSplitPartIds,
+    races,
+  });
+}
+
 // ============================================================================
 // Pure Profile Getters & Resolvers
 // ============================================================================
@@ -319,6 +476,7 @@ export function resolveRaceCulturalWardrobe(raceIdOrAlias, roleOverride = null) 
 
 function buildGapEntryForRace(profile) {
   const mod = profile.modularity;
+  const splitSpec = getSpeciesSculptSplitSpec(profile.raceId);
   const requiresSpeciesSculptModules = mod.missingSplitParts.filter(
     (part) => part.startsWith('species_') || part.startsWith('dual_ear_horn_')
   );
@@ -342,6 +500,10 @@ function buildGapEntryForRace(profile) {
     weldedGearReason: mod.weldedGearReason,
     missingSplitParts: [...mod.missingSplitParts],
     requiresSpeciesSculptModules,
+    standaloneSplitWired: Boolean(splitSpec?.standaloneSplitWired),
+    standaloneSplitModulePath: splitSpec?.modulePath ?? null,
+    assemblerProjectionWired: Boolean(splitSpec?.assemblerProjectionWired),
+    speciesSplitParityStatus: splitSpec?.parityStatus ?? 'not_required',
     anatomicalTraits: [...profile.anatomicalTraits],
     requiredAccommodations: [...profile.requiredAccommodations],
     currentStandaloneVoxelSizeMeters: VOXEL_SIZE_METERS,
@@ -680,18 +842,25 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
   const modularity = profile.modularity;
   const isFullModular = modularity.modularityTier === 'full_modular_v2';
   const isNeedsSculptSplit = modularity.modularityTier === 'needs_sculpt_split';
+  const speciesSplitSpec = getSpeciesSculptSplitSpec(canonicalRaceId);
   const gapEntry = isFullModular ? null : buildGapEntryForRace(profile);
 
   // Strict species fidelity guard for species-unique races when caller forbids humanoid projection fallback
   if (opts.strictSpeciesFidelity === true && isNeedsSculptSplit) {
     return failAdapt(
       'SPECIES_SCULPT_SPLIT_REQUIRED',
-      `Race '${canonicalRaceId}' requires dedicated species modular sculpts before strict lossless composition`,
+      speciesSplitSpec?.standaloneSplitWired
+        ? `Race '${canonicalRaceId}' has standalone split modules wired (${speciesSplitSpec.modulePath}) but CharacterAssembler projection still uses the shared humanoid cage`
+        : `Race '${canonicalRaceId}' requires dedicated species modular sculpts before strict lossless composition`,
       opts,
       {
         raceId: canonicalRaceId,
         modularityTier: modularity.modularityTier,
         requiresSpeciesSculptModules: gapEntry.requiresSpeciesSculptModules,
+        standaloneSplitWired: Boolean(speciesSplitSpec?.standaloneSplitWired),
+        assemblerProjectionWired: Boolean(speciesSplitSpec?.assemblerProjectionWired),
+        speciesSplitParityStatus: speciesSplitSpec?.parityStatus ?? 'parity_unverified',
+        speciesSplitSpec,
         gapEntry,
       }
     );
@@ -1003,9 +1172,15 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
       `Legacy standalone file '${profile.standaloneModulePath}' is a monolithic welded sculpt; modular composition projects '${canonicalRaceId}' onto CharacterAssembler/HumanoidBodyCage until the future resculpt batch lands.`
     );
   } else if (modularity.modularityTier === 'needs_sculpt_split') {
-    projectionWarnings.push(
-      `Race '${canonicalRaceId}' has species-unique anatomy (${gapEntry.requiresSpeciesSculptModules.join(', ')}) not yet split into standalone modular sculpt modules; adapter projection uses the shared humanoid cage with explicit species fidelity gap tracking.`
-    );
+    if (speciesSplitSpec?.standaloneSplitWired) {
+      projectionWarnings.push(
+        `Race '${canonicalRaceId}' delegates species-unique anatomy (${speciesSplitSpec.splitPartIds.join(', ')}) to '${speciesSplitSpec.modulePath}' in standalone builds; CharacterAssembler projection still uses the shared humanoid cage until direct species module mounting lands.`
+      );
+    } else {
+      projectionWarnings.push(
+        `Race '${canonicalRaceId}' has species-unique anatomy (${gapEntry.requiresSpeciesSculptModules.join(', ')}) not yet split into standalone modular sculpt modules; adapter projection uses the shared humanoid cage with explicit species fidelity gap tracking.`
+      );
+    }
   }
 
   const route = isFullModular
@@ -1074,6 +1249,8 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     anatomicalTraits: profile.anatomicalTraits,
     requiredAccommodations: profile.requiredAccommodations,
     requiresSpeciesSculptModules: gapEntry ? gapEntry.requiresSpeciesSculptModules : Object.freeze([]),
+    speciesSplitSpec,
+    speciesSplitParityStatus: speciesSplitSpec?.parityStatus ?? 'not_required',
     projectionWarnings: Object.freeze(projectionWarnings),
     gapEntry,
     characterHandle,
@@ -1095,9 +1272,12 @@ export default Object.freeze({
   HERO_EXEMPLAR_ROLES,
   PLAYABLE_RACE_IDS,
   HERO_EXEMPLAR_IDS,
+  SPECIES_SCULPT_SPLIT_MODULES,
   resolveRaceId,
   getRaceAppearanceProfile,
   getHeroAppearanceProfile,
+  getSpeciesSculptSplitSpec,
+  inspectSpeciesSculptSplitParity,
   resolveRaceCulturalWardrobe,
   adaptRaceAppearance,
   inspectAllRaceModularity,

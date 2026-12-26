@@ -353,7 +353,7 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
     const iz = Math.round(layout.cz + zm / VOXEL_SIZE_METERS);
     if (!grid.inBounds(ix, iy, iz)) return;
     const mapped = MAT_ALIAS[mat] || mat;
-    const m = MAT_SET.has(mapped) ? mapped : 'woven_cloth';
+    const m = (MAT_SET.has(mapped) || grid._matIndexByKey?.has(mapped)) ? mapped : 'woven_cloth';
     grid.set(ix, iy, iz, col, m);
   };
 
@@ -392,12 +392,17 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
 
   // Sculpt modular boots & race-specific attachments / species-unique parts
   const floatingAccentParts = [];
+  const modularParts = [];
+  const surfaceMaterialOverlays = [];
+  let dualSlotCoexistence = null;
   if (!isBaseBody) {
     sculptOutfitBoots(brush, lm, bootHex, trimHex);
     if (showHat && raceSpec.hasCrownHeadwear) {
       sculptCircletBand(brush, lm, trimHex, eyeIrisHex);
     }
   }
+  const activeEarHornAttachmentId =
+    recipeIn.earHornAttachmentId ?? raceSpec.defaults.earHornAttachmentId ?? 'human_default';
   if (typeof raceSpec.sculptSpeciesParts === 'function') {
     const partMeta = raceSpec.sculptSpeciesParts(brush, lm, {
       isBaseBody,
@@ -409,10 +414,21 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
       trimHex,
       trouserHex,
       bootHex,
+      earHornAttachmentId: activeEarHornAttachmentId,
+      coexistEarId: recipeIn.coexistEarId ?? opts.coexistEarId ?? null,
       grid,
     });
     if (partMeta && Array.isArray(partMeta.floatingAccentParts)) {
       floatingAccentParts.push(...partMeta.floatingAccentParts);
+    }
+    if (partMeta && Array.isArray(partMeta.modularParts)) {
+      modularParts.push(...partMeta.modularParts);
+    }
+    if (partMeta && Array.isArray(partMeta.surfaceMaterialOverlays)) {
+      surfaceMaterialOverlays.push(...partMeta.surfaceMaterialOverlays);
+    }
+    if (partMeta && partMeta.dualSlotCoexistence && typeof partMeta.dualSlotCoexistence === 'object') {
+      dualSlotCoexistence = partMeta.dualSlotCoexistence;
     }
   }
 
@@ -476,6 +492,9 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
     handle.styleVariant = resolvedMode.mode;
     handle.paletteChannels = paletteChannels;
     handle.floatingAccentParts = Object.freeze(floatingAccentParts);
+    handle.modularParts = Object.freeze(modularParts);
+    handle.surfaceMaterialOverlays = Object.freeze(surfaceMaterialOverlays);
+    handle.dualSlotCoexistence = dualSlotCoexistence ? Object.freeze({ ...dualSlotCoexistence }) : null;
     handle.connectivity26 = connectivity26;
     handle.contracts = contracts;
   }

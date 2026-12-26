@@ -20,6 +20,7 @@ import {
   createModularRaceContracts,
   createStyleVariants,
 } from '../modular_parts/_modular_race_runtime.js';
+import { sculptDragonbornParts } from '../modular_parts/dragonborn_parts.js';
 
 export const ASSET_ID = 'c2_rc_race_ancient_dragonborn';
 export const PACK_ID = 'pack_c2_races_classes_builds';
@@ -231,19 +232,8 @@ function sculptAncientDragonbornParts(brush, lm, info) {
     bellyPlate: 0xd6b984,
     bellySeam: 0x9b7c4b,
     frostSilver: trimHex,
-    frostHi: 0xecf4fc,
-    hornBase: 0x3b2715,
-    hornMid: 0x6b4c2d,
-    hornTip: 0xd8e4f0,
-    mouthSeam: 0x25170d,
-    nostrilDark: 0x1a1009,
     clawDark: 0x2b1d12,
     clawTip: 0xdfd5c0,
-  };
-
-  const isEyeOrLid = (ix, iy, iz) => {
-    const m = (grid.get(ix, iy, iz) >>> 24) & 0xff;
-    return m === eyeMatId || m === lidMatId;
   };
 
   const findRearSurfaceZ = (ym, xM = 0) => {
@@ -309,129 +299,22 @@ function sculptAncientDragonbornParts(brush, lm, info) {
     }
   }
 
-  // 2. Clear generic draconic_crest_horns_01 & furry brow voxels on head so we sculpt unified scaled anatomy
+  // 2. Clear furry human brow/hair voxels ONLY (preserve stock draconic_crest_horns_01!)
   const headClearY0 = Math.round((lm.chinY - 0.01) / vs);
   for (let y = headClearY0; y < grid.dimY; y += 1) {
     for (let z = 0; z < grid.dimZ; z += 1) {
       for (let x = 0; x < grid.dimX; x += 1) {
         const m = (grid.get(x, y, z) >>> 24) & 0xff;
-        if (m === hornMatId || m === furMatId) {
+        if (m === furMatId) {
           grid.clear(x, y, z);
         }
       }
     }
   }
 
-  // 3. Genuine Sculpted Draconic Snout & Interlocking Jaw (continuous with cheekbones & chin, ZERO duck-bill!)
-  const snoutRearZ = faceZ - 0.042;
-  const snoutTipZ = faceZ + 0.095;
-  const snoutMaxTopY = eyeY - 0.017;
-  const snoutMinBotY = lm.chinY - 0.004;
-  const zRearIdx = Math.round(snoutRearZ / vs);
-  const zTipIdx = Math.round(snoutTipZ / vs);
-  const zSpan = Math.max(1, zTipIdx - zRearIdx);
-
-  for (let iz = zRearIdx; iz <= zTipIdx; iz += 1) {
-    const t = (iz - zRearIdx) / zSpan;
-    const zm = iz * vs;
-    // Broad sculpted maxilla tapering smoothly to an angular draconic muzzle
-    const hw = (0.084 * (1 - t * 0.56)) + (1 - t) * 0.006;
-    const yTop = snoutMaxTopY - t * 0.016 - Math.pow(t, 2.0) * 0.012;
-    // Deep, noble continuous lower mandible sweeping smoothly forward without stepped shelf under snout!
-    const yBot = snoutMinBotY + Math.pow(t, 1.85) * 0.022;
-    const yMid = 0.5 * (yTop + yBot);
-    const hh = Math.max(0.018, 0.5 * (yTop - yBot));
-    const ixMax = Math.ceil(hw / vs);
-    const iyMin = Math.floor((yBot - 0.005) / vs);
-    const iyMax = Math.ceil((yTop + 0.005) / vs);
-
-    for (let ix = -ixMax; ix <= ixMax; ix += 1) {
-      const xm = ix * vs;
-      const absX = Math.abs(xm);
-      const nx = absX / Math.max(vs, hw);
-      for (let iy = iyMin; iy <= iyMax; iy += 1) {
-        const ym = iy * vs;
-        const ny = (ym - yMid) / hh;
-        const widthMod = ny > 0 ? 1.0 - ny * 0.28 : 1.0 - Math.max(0, -ny - 0.3) * 0.18;
-        const exp = ny > 0 ? 2.5 : 2.9;
-        if (Math.pow(nx / Math.max(0.3, widthMod), exp) + Math.pow(Math.abs(ny), exp) > 1.0) continue;
-
-        const gx = cx + ix;
-        const gz = cz + iz;
-        if (!grid.inBounds(gx, iy, gz) || isEyeOrLid(gx, iy, gz)) continue;
-        if (zm < faceZ - 0.005 && ym > snoutMaxTopY - 0.015) continue;
-
-        const isTip = t > 0.88;
-        const isDorsalBridge = ny > 0.55 && absX <= 0.014;
-        const isNostril =
-          t >= 0.72 && t <= 0.84 &&
-          absX >= 0.011 && absX <= 0.022 &&
-          ny >= 0.28 && ny <= 0.66;
-        // Crisp interlocking draconic jaw seam sweeping subtly upward near cheeks
-        const jawY = yBot + (yTop - yBot) * (0.38 + (1 - t) * 0.05);
-        const isMouthLine =
-          t >= 0.22 && t <= 0.96 &&
-          Math.abs(ym - jawY) <= 0.005 &&
-          (nx > 0.74 || isTip);
-        const isVentralChin = ny < -0.58;
-        const isLowerJaw = ny < -0.26;
-        const isPlateSeam = (iz === zRearIdx + 5 || iz === zRearIdx + 10) && ny > 0.10;
-
-        let col = lerpColorHex(pal.scaleBase, pal.scaleLight, Math.max(0, ny * 0.45) * (1 - t * 0.3));
-        let mat = 'skin_living';
-        if (isNostril) {
-          col = pal.nostrilDark;
-        } else if (isMouthLine) {
-          col = pal.mouthSeam;
-        } else if (isDorsalBridge) {
-          col = lerpColorHex(pal.scaleLight, pal.scaleMid, (iz % 3 === 0) ? 0.55 : 0.12);
-          mat = 'bone_horn';
-        } else if (isVentralChin) {
-          col = (iz % 3 === 0) ? pal.bellySeam : pal.bellyPlate;
-        } else if (isLowerJaw) {
-          col = lerpColorHex(pal.scaleBase, pal.scaleMid, 0.55);
-        } else if (isPlateSeam) {
-          col = pal.scaleDark;
-        }
-        grid.set(gx, iy, gz, col, mat);
-      }
-    }
-  }
-
-  // Smooth armored nasal ridge rising cleanly between eyes to forehead brow bridge
-  const bridgeY0 = Math.round((snoutMaxTopY - vs) / vs);
-  const bridgeY1 = Math.round((eyeY + 0.025) / vs);
-  for (let iy = bridgeY0; iy <= bridgeY1; iy += 1) {
-    const t = (iy - bridgeY0) / Math.max(1, bridgeY1 - bridgeY0);
-    const bz = Math.round(cz + (faceZ + vs * (1.8 - t * 1.2)) / vs);
-    for (let dx = -1; dx <= 1; dx += 1) {
-      const ix = cx + dx;
-      if (!grid.inBounds(ix, iy, bz) || isEyeOrLid(ix, iy, bz)) continue;
-      grid.set(ix, iy, bz, dx === 0 ? pal.scaleLight : pal.scaleBase, dx === 0 ? 'bone_horn' : 'skin_living');
-    }
-  }
-
-  // 4. Sculpted Cranial Scale Crown, Sweeping Brow Crests, Unified Cranial Horns & Jaw Frills
-  // 4a. Sweeping beveled supraorbital brow crests strictly ABOVE eye sockets (zero shadow/isolated dots!)
+  // 3. Refine symmetric frost-cyan vertical-slit eyes + layered cranial bronze scale plates
   const eyeInfo = refineSymmetricDragonbornEyes(grid, eyeIrisHex, pal.scaleBase);
   const browBaseY = eyeInfo ? (eyeInfo.yTop + 2) : Math.round((eyeY + 0.020) / vs);
-  const browFrontZ = eyeInfo ? (eyeInfo.fz + 1) : Math.round(cz + (faceZ + vs) / vs);
-  for (const sgn of [-1, 1]) {
-    for (let k = 1; k <= 7; k += 1) {
-      const ix = cx + sgn * k;
-      const arch = k >= 2 && k <= 5 ? 1 : (k >= 6 ? 2 : 0);
-      const iy = browBaseY + arch;
-      const iz = browFrontZ - (k >= 6 ? 1 : 0);
-      if (grid.inBounds(ix, iy, iz) && !isEyeOrLid(ix, iy, iz)) {
-        grid.set(ix, iy, iz, k <= 2 ? pal.scaleDark : pal.scaleLight, 'bone_horn');
-      }
-      if (grid.inBounds(ix, iy + 1, iz - 1)) {
-        grid.set(ix, iy + 1, iz - 1, k >= 6 ? pal.hornMid : pal.scaleBase, 'bone_horn');
-      }
-    }
-  }
-
-  // 4b. Layered Bronze & Frost-Silver Cranial Scale Plates Crowning the Skull (NO human hair wig!)
   const crownY0 = browBaseY + 2;
   const crownY1 = Math.round((lm.headCrownY + 0.015) / vs);
   for (let iy = crownY0; iy <= crownY1; iy += 1) {
@@ -447,79 +330,8 @@ function sculptAncientDragonbornParts(brush, lm, info) {
       }
     }
   }
-  // Low armored sagittal crest ridge sweeping back along skull crown
-  for (let k = 0; k < 10; k += 1) {
-    const t = k / 9;
-    const sz = Math.round(cz + (0.04 - t * 0.16) * headXZScale / vs);
-    let topY = -1;
-    for (let y = crownY1 + 2; y >= crownY0; y -= 1) {
-      if (grid.isSolid(cx, y, sz)) { topY = y; break; }
-    }
-    if (topY < crownY0) continue;
-    const ridgeH = (k % 2 === 0) ? 2 : 1;
-    for (let h = 1; h <= ridgeH; h += 1) {
-      if (grid.inBounds(cx, topY + h, sz)) {
-        grid.set(cx, topY + h, sz, h === ridgeH ? pal.frostSilver : pal.scaleDark, 'bone_horn');
-      }
-    }
-  }
 
-  // 4c. Unified Swept-Back Ridged Cranial Horns + Layered Lateral Cheek/Jaw Frills
-  const hornRootY = lm.chinY + headH * 0.78;
-  const hornSteps = 28;
-  for (const sgn of [-1, 1]) {
-    // Primary swept-back curved draconic horns with organic growth rings & frost-silver tips
-    for (let k = 0; k <= hornSteps; k += 1) {
-      const t = k / hornSteps;
-      const hx = sgn * (0.056 + t * 0.094 + Math.sin(t * Math.PI * 0.8) * 0.014) * headXZScale;
-      const hy = hornRootY + t * 0.125 - Math.sin(t * Math.PI) * 0.014 + Math.pow(t, 2.4) * 0.024;
-      const hz = (0.014 - t * 0.235) * headXZScale;
-      const isRing = k >= 2 && k <= 21 && (k % 3 === 0);
-      const rad = Math.max(0.0075, (0.024 * (1 - t * 0.68) + (isRing ? 0.004 : 0)) * headXZScale);
-      const col = t > 0.76 ? pal.hornTip : isRing ? pal.hornMid : pal.hornBase;
-      const ri = Math.ceil(rad / vs);
-      for (let dx = -ri; dx <= ri; dx += 1) {
-        for (let dy = -ri; dy <= ri; dy += 1) {
-          if (dx * dx + dy * dy > (rad / vs) * (rad / vs) + 0.3) continue;
-          const ix = Math.round(cx + hx / vs) + dx;
-          const iy = Math.round(hy / vs) + dy;
-          const iz = Math.round(cz + hz / vs);
-          if (!grid.inBounds(ix, iy, iz) || isEyeOrLid(ix, iy, iz)) continue;
-          grid.set(ix, iy, iz, col, 'bone_horn');
-        }
-      }
-    }
-
-    // Secondary swept lateral cranial/jaw frill-horns (24 sub-voxel steps -> 100% solid 26-connected!)
-    const frills = [
-      { y0: lm.chinY + headH * 0.56, y1: lm.chinY + headH * 0.68, z0: 0.000, z1: -0.118, x0: 0.068, x1: 0.126, r0: 0.0165 },
-      { y0: lm.chinY + headH * 0.28, y1: lm.chinY + headH * 0.36, z0: 0.002, z1: -0.090, x0: 0.072, x1: 0.118, r0: 0.0145 },
-    ];
-    for (const f of frills) {
-      for (let k = 0; k <= 24; k += 1) {
-        const t = k / 24;
-        const fx = sgn * (f.x0 + (f.x1 - f.x0) * t) * headXZScale;
-        const fy = f.y0 + (f.y1 - f.y0) * t;
-        const fz = (f.z0 + (f.z1 - f.z0) * t) * headXZScale;
-        const r = Math.max(0.0065, f.r0 * (1 - t * 0.58));
-        const col = t > 0.74 ? pal.frostSilver : (k % 5 === 0 ? pal.hornMid : pal.hornBase);
-        const ri = Math.ceil(r / vs);
-        for (let dx = -ri; dx <= ri; dx += 1) {
-          for (let dy = -ri; dy <= ri; dy += 1) {
-            if (dx * dx + dy * dy > (r / vs) * (r / vs) + 0.35) continue;
-            const ix = Math.round(cx + fx / vs) + dx;
-            const iy = Math.round(fy / vs) + dy;
-            const iz = Math.round(cz + fz / vs);
-            if (!grid.inBounds(ix, iy, iz) || isEyeOrLid(ix, iy, iz)) continue;
-            grid.set(ix, iy, iz, col, 'bone_horn');
-          }
-        }
-      }
-    }
-  }
-
-  // 5. Layered Scaled Hide Relief Across Neck, Shoulders, Arms & Hands (ZERO noisy checkerboard!)
-  // Thick muscular draconic neck reinforcement with horizontal pale-ochre ventral throat plates
+  // 4. Layered scaled hide relief across neck, shoulders, arms & hands (strictly before modular sculpt pass)
   const neckY0 = Math.round((lm.clavicleY - 0.022) / vs);
   const neckY1 = Math.round((lm.chinY + 0.014) / vs);
   for (let iy = neckY0; iy <= neckY1; iy += 1) {
@@ -546,7 +358,6 @@ function sculptAncientDragonbornParts(brush, lm, info) {
     }
   }
 
-  // Paint imbricated scale-plate relief onto existing solid skin_living voxels (neck, forearms, hands, jaw cheeks)
   for (let y = 70; y < grid.dimY; y += 1) {
     const wy = y * vs;
     for (let z = 0; z < grid.dimZ; z += 1) {
@@ -556,14 +367,12 @@ function sculptAncientDragonbornParts(brush, lm, info) {
         if (((v >>> 24) & 0xff) !== skinMatId) continue;
         const wx = (x - cx) * vs;
         if (wy >= lm.clavicleY - 0.04 && wy < lm.chinY + 0.01) {
-          // Neck: ventral throat scutes in front, layered bronze scales on sides/back
           const isThroat = wz > 0.025 && Math.abs(wx) <= 0.042;
           const col = isThroat
             ? (y % 3 === 0 ? pal.bellySeam : pal.bellyPlate)
             : sampleLayeredScaleColor(x, y, z, cx, cz, pal);
           grid.set(x, y, z, col, 'skin_living');
         } else if (wy < lm.clavicleY && Math.abs(wx) > 0.16) {
-          // Forearms & clawed hands: dorsal bronze scales, lighter ventral underside, keratin claw tips
           const isClawTip = wy < (lm.arm?.wrist?.[1] ?? 0.96) - 0.085;
           if (isClawTip) {
             grid.set(x, y, z, pal.clawDark, 'bone_horn');
@@ -579,85 +388,9 @@ function sculptAncientDragonbornParts(brush, lm, info) {
     }
   }
 
-  // 6. Articulated Powerful Draconic Tail (Graceful Lateral S-Curve + Keeled Frost-Silver Scutes!)
-  const tailBaseY = Math.max(0.78, lm.pelvisY + 0.015);
-  const pelvisRearZ = findRearSurfaceZ(tailBaseY, 0);
-  const tailStartZ = pelvisRearZ - vs;
-  const tailSteps = 72;
-  for (let i = 0; i <= tailSteps; i += 1) {
-    const t = i / tailSteps;
-    // Dips cleanly below cape hems near pelvis before sweeping proudly laterally into a dragon silhouette!
-    const tz = tailStartZ - t * 0.42;
-    const ty = tailBaseY - t * 0.46 - Math.sin(t * Math.PI * 0.85) * 0.035;
-    const tx = Math.pow(t, 1.35) * 0.105 + Math.sin(t * Math.PI * 0.9) * 0.035;
-    const rad = Math.max(0.016, 0.068 * Math.pow(1 - t * 0.76, 0.92));
-    const ri = Math.ceil(rad / vs);
-    const scaleBand = Math.floor(t * 14);
-    const isBandSeam = (t * 14 - scaleBand) < 0.22;
-
-    for (let dx = -ri; dx <= ri; dx += 1) {
-      for (let dy = -ri; dy <= ri; dy += 1) {
-        const dxm = dx * vs;
-        const dym = dy * vs;
-        if (dxm * dxm + dym * dym > rad * rad + 0.00002) continue;
-        const ix = Math.round(cx + (tx + dxm) / vs);
-        const iy = Math.round((ty + dym) / vs);
-        const iz = Math.round(cz + tz / vs);
-        if (!grid.inBounds(ix, iy, iz)) continue;
-        if (t < 0.10 && grid.isSolid(ix, iy, iz)) continue;
-        const isBelly = dym < -rad * 0.36;
-        const isDorsalScute = dym > rad * 0.62 && Math.abs(dxm) <= Math.max(0.010, rad * 0.26);
-        let col;
-        let mat = 'skin_living';
-        if (isDorsalScute) {
-          col = isBandSeam ? pal.scaleDark : pal.frostSilver;
-          mat = 'bone_horn';
-        } else if (isBelly) {
-          col = isBandSeam ? pal.bellySeam : pal.bellyPlate;
-        } else {
-          col = isBandSeam ? pal.scaleDark : (dym > 0 ? pal.scaleLight : pal.scaleBase);
-        }
-        grid.set(ix, iy, iz, col, mat);
-      }
-    }
-    // Raised alternating keeled crest fins along top of tail (scale, zero floating pixels)
-    if (i >= 4 && i <= tailSteps - 6 && i % 6 === 0) {
-      const ix = Math.round(cx + tx / vs);
-      const iy = Math.round((ty + rad + vs * 0.6) / vs);
-      const iz = Math.round(cz + tz / vs);
-      if (grid.inBounds(ix, iy, iz)) {
-        grid.set(ix, iy, iz, pal.frostHi, 'bone_horn');
-      }
-    }
-  }
-
-  // 7. Continuous Dorsal Spine Scute Crest (full ridge on bare neck & base_body; clean spine seam on dressed tunic)
-  const dorsalY0 = Math.round((lm.pelvisY + 0.06) / vs);
-  const dorsalY1 = Math.round((lm.chinY + 0.02) / vs);
-  for (let iy = dorsalY0; iy <= dorsalY1; iy += 1) {
-    const ym = iy * vs;
-    const rearZ = findRearSurfaceZ(ym, 0);
-    const izSurf = Math.round(cz + rearZ / vs);
-    const izBack = izSurf - 1;
-    if (!grid.inBounds(cx, iy, izBack)) continue;
-    const isExposedNeck = ym >= lm.clavicleY - 0.02;
-    const isPeak = (iy - dorsalY0) % 4 === 0;
-    if (isBaseBody || isExposedNeck) {
-      grid.set(cx, iy, izBack, isPeak ? pal.frostSilver : pal.scaleDark, 'bone_horn');
-      if (isPeak && grid.inBounds(cx, iy, izBack - 1)) {
-        grid.set(cx, iy, izBack - 1, pal.frostHi, 'bone_horn');
-      }
-    } else if (((grid.get(cx, iy, izSurf) >>> 24) & 0xff) === clothMatId) {
-      // Subtle woven dorsal spine channel on clothed back (no floating white button dots!)
-      const seamCol = isPeak ? lerpColorHex(tunicHex, pal.frostSilver, 0.35) : lerpColorHex(tunicHex, 0x0f172a, 0.45);
-      grid.set(cx, iy, izSurf, seamCol, 'silk_trim');
-    }
-  }
-
-  // 8. Grounded Clawed Draconic Feet (`minY === 0`, 2-vox solid sole, strictly inside FOOT_L/R envelope!)
+  // 5. Grounded Clawed Draconic Feet (minY === 0, 2-vox solid sole, strictly inside FOOT_L/R envelope)
   for (const sgn of [-1, 1]) {
     const ankleX = Math.round(cx + (sgn * (lm.leg?.ankle?.[0] ?? 0.139)) / vs);
-    // Find frontmost toe Z at y=0..2 for this foot so talons sit flush within foot footprint!
     let footFrontZ = cz;
     for (let z = grid.dimZ - 1; z >= cz; z -= 1) {
       if (grid.isSolid(ankleX, 0, z) || grid.isSolid(ankleX, 1, z)) {
@@ -665,7 +398,6 @@ function sculptAncientDragonbornParts(brush, lm, info) {
         break;
       }
     }
-    // Dark grounded sole at y=0..1 + sculpted three forward-facing keratin talons on front toe line
     for (let x = ankleX - 7; x <= ankleX + 7; x += 1) {
       for (let z = cz - 14; z <= footFrontZ; z += 1) {
         if (!grid.inBounds(x, 0, z)) continue;
@@ -677,7 +409,6 @@ function sculptAncientDragonbornParts(brush, lm, info) {
         }
       }
     }
-    // 3 distinct grounded keratin claws (`bone_horn` -> canonical 'scale') at outer/center/inner toes (y = 0..2)
     for (const toeOff of [-3, 0, 3]) {
       const tx = ankleX + toeOff;
       const tipZ = toeOff === 0 ? footFrontZ : footFrontZ - 1;
@@ -692,9 +423,36 @@ function sculptAncientDragonbornParts(brush, lm, info) {
     }
   }
 
-  // 9. Enforce 100% canonical semantic materials (0 matte_voxel, 0 undeclared keys)
+  // 6. Subtle woven dorsal spine seam on dressed tunic (zero floating dots)
+  if (!isBaseBody) {
+    const dorsalY0 = Math.round((lm.pelvisY + 0.06) / vs);
+    const dorsalY1 = Math.round((lm.clavicleY - 0.02) / vs);
+    for (let iy = dorsalY0; iy <= dorsalY1; iy += 1) {
+      const rearZ = findRearSurfaceZ(iy * vs, 0);
+      const izSurf = Math.round(cz + rearZ / vs);
+      if (grid.inBounds(cx, iy, izSurf) && ((grid.get(cx, iy, izSurf) >>> 24) & 0xff) === clothMatId) {
+        const isPeak = (iy - dorsalY0) % 4 === 0;
+        const seamCol = isPeak ? lerpColorHex(tunicHex, pal.frostSilver, 0.35) : lerpColorHex(tunicHex, 0x0f172a, 0.45);
+        grid.set(cx, iy, izSurf, seamCol, 'silk_trim');
+      }
+    }
+  }
+
+  // 7. Delegate snout, brow ridge, extended horns/jaw frills, tail, and dorsal crest to dragonborn_parts.js
+  const partMeta = sculptDragonbornParts(brush, lm, {
+    ...info,
+    grid,
+    isBaseBody,
+    skinToneHex,
+    trimHex,
+    eyeCenterY: eyeInfo ? 0.5 * (eyeInfo.yBot + eyeInfo.yTop) * vs : eyeY,
+    eyeTopY: eyeInfo ? eyeInfo.yTop * vs : undefined,
+    faceFrontZ: faceZ,
+  });
+
+  // 8. Enforce 100% canonical semantic materials (remaps keys in place, preserves packed cell IDs)
   canonicalizeGridMaterials(grid);
-  return { floatingAccentParts: [] };
+  return partMeta;
 }
 
 const _MOD_RACE_SPEC = Object.freeze({
