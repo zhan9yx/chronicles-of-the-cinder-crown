@@ -1,5 +1,5 @@
 import { CANONICAL_DAY_PHASES, enumerateCrossedPhaseBoundaries, SECONDS_PER_DAY } from '../../time/CalendarRules.js';
-import { SPECIES, scheduleAt } from './SpeciesEcology.js';
+import { SPECIES, getSpeciesDoctrine, resolveSpeciesClip, scheduleAt } from './SpeciesEcology.js';
 import { rollCamp, promoteSurvivors, appearance, campEligible } from './VariantSpawner.js';
 import { allocateSight, cadenceHz, sense } from './CampPerception.js';
 import { assignRoles, buildFoodCandidates, decideMonster, resolveMonsterSelf } from './MonsterTactics.js';
@@ -1797,6 +1797,12 @@ function attachDecisionCue(decision, m, c, livingSet, activeAnchors, frame, veri
 
   if (activity) decision.activity = activity;
   if (!specCue) return;
+  const resolvedSpClip = activity && spec?.speciesClipMap && hasOwn(spec.speciesClipMap, activity)
+    ? resolveSpeciesClip(spec, activity)
+    : null;
+  if (resolvedSpClip && resolvedSpClip !== 'idle' && resolvedSpClip !== decision.clip) {
+    specCue.speciesClip = resolvedSpClip;
+  }
   const dedupeKey = JSON.stringify([actorId, specCue.sourceId]);
   if (cueCtx.seenTick.has(dedupeKey)) return;
   cueCtx.seenTick.add(dedupeKey);
@@ -3146,6 +3152,18 @@ export class CampSimulation {
     output.appearances.sort(byId);
     output.sounds.sort((a, b) => compare(a.sourceId, b.sourceId));
     return output;
+  }
+
+  speciesDoctrineFor(actorId) {
+    if (!id(actorId)) return null;
+    for (const c of this.#data.camps) {
+      const idx = c.actors.findIndex(a => a.actorId === actorId);
+      if (idx < 0) continue;
+      const look = c.appearances[idx];
+      const spec = look ? this.#species[look.speciesId] : null;
+      return getSpeciesDoctrine(spec ?? look?.speciesId);
+    }
+    return null;
   }
 
   serialize() {

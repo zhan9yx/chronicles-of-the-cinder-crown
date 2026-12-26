@@ -1,5 +1,6 @@
-import { actionNames } from '../../core/creature_motion/CreatureActions.js';
+import { SPECIES_AUTHENTIC_CLIPS, actionNames, allActionNames } from '../../core/creature_motion/CreatureActions.js';
 import { WEAPON_TOOL_INSTRUMENT_SPECS } from '../../content/packs/weapons_tools/catalogSpecs.js';
+import { getSpeciesDoctrine } from './SpeciesEcology.js';
 
 const combinations = {
   unarmed: ['charge', 'guard_parry'], claw: ['light_slash', 'leap'], bite: ['thrust', 'leap'],
@@ -233,6 +234,34 @@ function roleMoveBonus(selection, move) {
   return bonus;
 }
 
+const SPECIES_MOVE_PREFS = Object.freeze({
+  wolf: Object.freeze({ archetypes: new Set(['leap', 'thrust']), closeMaxM: null }),
+  werewolf: Object.freeze({ archetypes: new Set(['leap', 'thrust']), closeMaxM: null }),
+  bear: Object.freeze({ archetypes: new Set(['light_slash', 'thrust']), closeMaxM: null }),
+  wild_boar: Object.freeze({ archetypes: new Set(['charge']), closeMaxM: null }),
+  slime: Object.freeze({ archetypes: new Set(['charge']), closeMaxM: null }),
+  cave_spider: Object.freeze({ archetypes: new Set(['thrust', 'leap']), closeMaxM: null }),
+  giant_bat: Object.freeze({ archetypes: new Set(['leap', 'thrust']), closeMaxM: null }),
+  lizardfolk: Object.freeze({ archetypes: new Set(['projectile']), closeArchetypes: new Set(['sweep']), closeMaxM: 2.8 }),
+  zombie: Object.freeze({ archetypes: new Set(['thrust', 'light_slash']), closeMaxM: null }),
+  ghoul: Object.freeze({ archetypes: new Set(['thrust', 'light_slash']), closeMaxM: null }),
+  ogre: Object.freeze({ archetypes: new Set(['heavy_cleave', 'charge']), closeMaxM: null }),
+  troll: Object.freeze({ archetypes: new Set(['heavy_cleave', 'charge']), closeMaxM: null }),
+  bandit: Object.freeze({ archetypes: new Set(['projectile', 'light_slash']), closeMaxM: null }),
+  giant_rat: Object.freeze({ archetypes: new Set(['thrust', 'leap']), closeMaxM: null }),
+  goatman: Object.freeze({ archetypes: new Set(['charge', 'heavy_cleave']), closeMaxM: null }),
+});
+
+function speciesMoveBonus(actor, move, distanceM) {
+  const doctrine = getSpeciesDoctrine(actor?.speciesId ?? actor?.species);
+  if (!doctrine || !hasOwn(SPECIES_MOVE_PREFS, doctrine.speciesId)) return 0;
+  const pref = SPECIES_MOVE_PREFS[doctrine.speciesId];
+  if (pref.closeMaxM !== null && Number.isFinite(distanceM) && distanceM <= pref.closeMaxM && pref.closeArchetypes) {
+    return pref.closeArchetypes.has(move.archetype) ? 0.25 : 0;
+  }
+  return pref.archetypes.has(move.archetype) ? 0.25 : 0;
+}
+
 // Use catalog IDs for move selection, never attach a gallery model as a wearable.
 export function catalogLoadout(spec, biome, tier, actorId, roll, selection = undefined) {
   const parts = Array.isArray(spec?.parts) ? spec.parts : [];
@@ -394,10 +423,13 @@ export function listLegalMoves({
     } else if (maxAllowed !== null && Number.isFinite(move.minM) && move.minM > maxAllowed) {
       continue;
     }
-    if (!Object.hasOwn(actionNames, clip) ||
-        !availableActions.includes(clip) || !ready(actor.actorId, skillId)) continue;
+    const clipValid = Object.hasOwn(allActionNames, clip) && (
+      availableActions.includes(clip) ||
+      (Object.hasOwn(SPECIES_AUTHENTIC_CLIPS, clip) && availableActions.includes(SPECIES_AUTHENTIC_CLIPS[clip].fallback))
+    );
+    if (!clipValid || !ready(actor.actorId, skillId)) continue;
     const baseScore = Number.isFinite(move.score) ? move.score : 0;
-    const score = baseScore + Number(preferences[role] === archetype) + roleMoveBonus(parsedSelection, move);
+    const score = baseScore + Number(preferences[role] === archetype) + roleMoveBonus(parsedSelection, move) + speciesMoveBonus(actor, move, d);
     scored.push({ move, score });
   }
   scored.sort((a, b) => (b.score - a.score) || compareCodePoint(a.move.skillId, b.move.skillId));

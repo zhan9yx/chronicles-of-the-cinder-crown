@@ -23,19 +23,22 @@ function camp(key, behavior, habitats, biomes, ladder, form, regional) {
 }
 
 function candidate(speciesId, diurnalType, int, slots, traits) {
-  const { clips, ...abilities } = traits;
+  const { clips, speciesClipMap, speciesDoctrineId, ...abilities } = traits;
+  const animationMap = {
+    guard: 'special', shelter: 'walk', patrol: 'walk', return: 'walk', sleep: 'sleep',
+    guard_food: 'special', muster: 'walk', maintain_bell: 'special', lurk: 'special',
+    wander: 'walk', forage: 'walk', ...clips,
+  };
   return {
     speciesId, diurnalType, int,
     phaseSlots: Object.fromEntries(phases.map((phase, i) => [phase, slots[i].split(' ')])),
     watch: ['guard', 'lookout', 'route'],
     weatherOverrides: { rain: 'shelter', storm: 'shelter', blizzard: 'shelter' },
-    animationMap: {
-      guard: 'idle', shelter: 'walk', patrol: 'walk', return: 'walk', sleep: 'sleep',
-      guard_food: 'idle', muster: 'walk', maintain_bell: 'idle', lurk: 'idle',
-      wander: 'walk', forage: 'walk', ...clips,
-    },
-    availableActions: ['idle', 'walk', 'run', 'attack', 'special', 'hit_flinch', 'stagger',
-      'death', 'sleep', ...new Set(Object.values(clips))],
+    animationMap,
+    ...(speciesClipMap ? { speciesClipMap } : {}),
+    ...(speciesDoctrineId ? { speciesDoctrineId } : {}),
+    availableActions: [...new Set(['idle', 'walk', 'run', 'attack', 'special', 'hit_flinch', 'stagger',
+      'death', 'sleep', ...Object.values(animationMap)])],
     canSignal: false, canParley: false, fearless: false, eats: true, specialistRoles: [],
     ...abilities,
   };
@@ -47,7 +50,9 @@ const orc = candidate('orc', 'diurnal', 9, [
 ], {
   canSignal: true, canParley: true, parts: ['arm_l', 'arm_r', 'throat'],
   weaponClasses: ['unarmed', 'axe', 'spear', 'shield', 'bow', 'staff'],
-  specialistRoles: ['heavy', 'archer', 'shaman'], clips: { alert: 'roar', charge: 'attack_charge' },
+  specialistRoles: ['heavy', 'archer', 'shaman'],
+  clips: { alert: 'roar', charge: 'attack_charge', guard: 'prowl', guard_food: 'roar', lurk: 'prowl' },
+  speciesClipMap: { alert: 'roar', charge: 'attack_charge', guard: 'prowl', guard_food: 'roar', lurk: 'prowl' },
 });
 
 const kobold = candidate('kobold', 'nocturnal', 7, [
@@ -56,14 +61,26 @@ const kobold = candidate('kobold', 'nocturnal', 7, [
 ], {
   canSignal: true, canParley: true, parts: ['arm_l', 'arm_r', 'throat', 'jaw'],
   weaponClasses: ['bite', 'dagger', 'spear', 'bow'], specialistRoles: ['archer', 'heavy'],
-  clips: { alert: 'roar', patrol: 'prowl', bite: 'attack_bite' },
+  clips: { alert: 'roar', patrol: 'prowl', bite: 'attack_bite', guard: 'prowl', guard_food: 'prowl', maintain_bell: 'special', lurk: 'prowl' },
+  speciesClipMap: { alert: 'roar', patrol: 'prowl', bite: 'attack_bite', guard: 'prowl', maintain_bell: 'special', lurk: 'prowl' },
 });
 
 const zombie = candidate('zombie', 'tireless', 2, [
   'wander route alcove', 'lurk alcove shelter', 'lurk shelter alcove', 'wander route alcove',
   'wander route shelter', 'lurk alcove route', 'wander route alcove', 'wander route shelter',
 ], {
-  fearless: true, eats: false, parts: ['jaw'], weaponClasses: ['bite'], clips: { bite: 'attack_bite' },
+  fearless: true, eats: false, parts: ['jaw'], weaponClasses: ['bite'],
+  speciesDoctrineId: 'zombie',
+  clips: { bite: 'attack_bite', guard: 'stagger', guard_food: 'stagger', maintain_bell: 'stagger', lurk: 'prowl' },
+  speciesClipMap: {
+    bite: 'shamble_lunge',
+    lunge: 'shamble_lunge',
+    attack: 'shamble_lunge',
+    feed: 'corpse_feast',
+    corpse_feast: 'corpse_feast',
+    guard: 'stagger',
+    lurk: 'prowl',
+  },
 });
 
 const ogre = candidate('ogre', 'crepuscular', 4, [
@@ -71,7 +88,16 @@ const ogre = candidate('ogre', 'crepuscular', 4, [
   'guard_food stores den', 'forage grove route', 'lurk den shelter', 'sleep den shelter',
 ], {
   parts: ['arm_l', 'arm_r', 'throat'], weaponClasses: ['unarmed'],
-  clips: { warn: 'roar', charge: 'attack_charge' },
+  speciesDoctrineId: 'ogre',
+  clips: { warn: 'roar', charge: 'attack_charge', guard: 'special', guard_food: 'roar', lurk: 'backstep' },
+  speciesClipMap: {
+    boulder_heave: 'boulder_heave',
+    warn: 'roar',
+    charge: 'attack_charge',
+    guard: 'special',
+    guard_food: 'roar',
+    lurk: 'backstep',
+  },
 });
 
 // Keep the published rank and form order. Habitat IDs and terrain samples are distinct namespaces.

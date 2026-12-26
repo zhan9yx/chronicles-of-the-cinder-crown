@@ -22,6 +22,16 @@ const CAMP_ALARM_CHANNEL_SEC: float = 1.4
 const CAMP_SEARCH_DECAY_SEC: float = 12.0
 const CAMP_BAIT_RADIUS_M: float = 12.0
 
+const CAMP_SPECIES_DOCTRINES: Dictionary = {
+	"goblin_watchtower_camp": {"species_id": "goblin", "signal_clip": "blow_alarm_horn", "engage_clip": "attack", "retreat_clip": "run", "parley_ransom": false},
+	"kobold_sunken_warren": {"species_id": "kobold", "signal_clip": "blow_alarm_horn", "engage_clip": "prowl", "retreat_clip": "run", "parley_ransom": false},
+	"orc_rib_palisade_warcamp": {"species_id": "orc", "signal_clip": "blow_alarm_horn", "engage_clip": "attack_charge", "retreat_clip": "run", "parley_ransom": false},
+	"bandit_ruined_watchpost": {"species_id": "bandit", "signal_clip": "bandit_whistle_signal", "engage_clip": "prowl", "retreat_clip": "run", "parley_ransom": true},
+	"wolf_icebone_den": {"species_id": "wolf", "signal_clip": "pack_howl", "engage_clip": "wolf_snarl_stalk", "retreat_clip": "run", "parley_ransom": false},
+	"spider_cocoon_hollow": {"species_id": "cave_spider", "signal_clip": "spider_threat_rear", "engage_clip": "spider_web_drop", "retreat_clip": "run", "parley_ransom": false},
+	"troll_slag_roost": {"species_id": "troll", "signal_clip": "boulder_heave", "engage_clip": "boulder_heave", "retreat_clip": "troll_regen_crouch", "parley_ransom": false},
+}
+
 # M1-11 canonical state keys
 var _npc_schedules: Dictionary = {} # npc_id -> Dictionary{role, district, last_tick}
 var _dialogue_flags: Dictionary = {} # flag_id -> Variant
@@ -426,9 +436,11 @@ func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
 			"is_dozing": false,
 			"distracted_by_bait": false,
 		})
+	var arch_s: String = str(camp_meta.get("archetype", "goblin_watchtower_camp"))
+	var doc: Dictionary = get_camp_species_doctrine(arch_s)
 	var rec: Dictionary = {
 		"camp_id": camp_id,
-		"archetype": str(camp_meta.get("archetype", "goblin_watchtower_camp")),
+		"archetype": arch_s,
 		"faction": str(camp_meta.get("faction", "goblin_raiders")),
 		"biome_id": str(camp_meta.get("biome_id", "wildflower_meadow")),
 		"diurnal_type": str(camp_meta.get("diurnal_type", "diurnal")),
@@ -441,6 +453,9 @@ func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
 		"burrow_entry_pos": camp_meta.get("burrow_entry_pos", camp_meta.get("center", Vector3.ZERO)),
 		"loot_chest_pos": camp_meta.get("loot_chest_pos", camp_meta.get("center", Vector3.ZERO)),
 		"day_night_schedule": (camp_meta.get("day_night_schedule", {}) as Dictionary).duplicate(true),
+		"species_doctrine": doc,
+		"species_signal_clip": str(doc.get("signal_clip", "blow_alarm_horn")),
+		"species_engage_clip": str(doc.get("engage_clip", "attack")),
 		"state": "calm_routine",
 		"alert_level": 0,
 		"suspicion_01": 0.0,
@@ -454,6 +469,13 @@ func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
 	}
 	_monster_camps[camp_id] = rec
 	return {"ok": true, "camp_id": camp_id, "member_count": roster_runtime.size()}
+
+
+func get_camp_species_doctrine(archetype: String) -> Dictionary:
+	var clean: String = archetype.strip_edges().to_lower()
+	if CAMP_SPECIES_DOCTRINES.has(clean):
+		return (CAMP_SPECIES_DOCTRINES[clean] as Dictionary).duplicate(true)
+	return {"species_id": "goblin", "signal_clip": "blow_alarm_horn", "engage_clip": "attack", "retreat_clip": "run", "parley_ransom": false}
 
 
 func unregister_monster_camp(camp_id: String) -> bool:
@@ -500,6 +522,8 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 			woke_dozers += 1
 
 	var triggered_horn: bool = false
+	var sp_signal: String = str(camp.get("species_signal_clip", "blow_alarm_horn"))
+	var sp_engage: String = str(camp.get("species_engage_clip", "attack"))
 	if is_alarm_role and not bool(camp.get("alarm_propagated", false)) and susp >= 0.40:
 		camp["state"] = "horn_alarm_rally"
 		camp["alert_level"] = 2
@@ -513,12 +537,15 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 			if mp.distance_to(center) <= alarm_r:
 				m["alerted"] = true
 				m["distracted_by_bait"] = false
-				m["intent"] = "blow_alarm_horn" if str(m.get("role", "")) == spotter_role else "grab_weapon_rack"
+				var is_spotter: bool = str(m.get("role", "")) == spotter_role
+				m["intent"] = "blow_alarm_horn" if is_spotter else "grab_weapon_rack"
+				m["species_clip"] = sp_signal if is_spotter else sp_engage
 				rallied_count += 1
 		if _context != null:
 			_context.emit_domain_event(&"society.camp_horn_alarm", {
 				"camp_id": camp_id,
 				"spotter_role": spotter_role,
+				"species_signal_clip": sp_signal,
 				"rallied_count": rallied_count,
 				"alarm_radius_m": alarm_r,
 				"intruder_pos": [intruder_pos.x, intruder_pos.y, intruder_pos.z],
@@ -531,6 +558,7 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 				var m: Dictionary = m_v as Dictionary
 				m["alerted"] = true
 				m["intent"] = "point_and_taunt"
+				m["species_clip"] = sp_engage
 				rallied_count += 1
 	elif susp >= 0.25 and prev_state == "calm_routine":
 		camp["state"] = "curious_investigate"
@@ -541,6 +569,7 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 		"camp_id": camp_id,
 		"prev_state": prev_state,
 		"state": str(camp["state"]),
+		"species_signal_clip": sp_signal,
 		"horn_alarm_triggered": triggered_horn,
 		"woke_dozers": woke_dozers,
 		"rallied_count": rallied_count,
