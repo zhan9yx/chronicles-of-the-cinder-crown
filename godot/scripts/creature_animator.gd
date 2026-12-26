@@ -130,6 +130,19 @@ const ATTACK_STYLES: Array = [
 	"shield_bash",
 ]
 
+const BOTW_CAMP_PRIMITIVES: Array = [
+	"roast_food",
+	"warm_fire",
+	"doze_nod",
+	"blow_alarm_horn",
+	"point_taunt",
+	"rock_toss",
+	"cower_rain",
+	"campfire_banter",
+	"celebrate_beat",
+	"grab_weapon",
+]
+
 @export var auto_step: bool = true
 
 var _target_root: Node3D = null
@@ -2758,6 +2771,140 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				elbow_flex_l = -1.08 * inten
 				elbow_flex_r = -1.08 * inten
 				tail_pitch = -0.52 * inten
+			"roast_food":
+				# Leaning over hearth turning a roasting skewer slowly with eager sniffing bob
+				grounded_legs_locked = false
+				root_offset = Vector3(0.0, -0.09 * h * inten + 0.012 * h * breath_wave, 0.03 * l * inten)
+				torso_euler = Vector3((0.24 + 0.04 * s) * inten, 0.08 * c * inten, 0.03 * s * inten)
+				head_pitch = (0.30 + 0.06 * sin(ph * 1.8)) * inten
+				head_yaw = 0.14 * c * inten
+				jaw_open = 0.16 * maxf(0.0, sin(ph * 2.1)) * inten
+				arm_raise_r = (-0.72 + 0.14 * s) * inten
+				arm_raise_l = (-0.54 - 0.10 * s) * inten
+				elbow_flex_r = (-0.98 + 0.16 * c) * inten
+				elbow_flex_l = -0.82 * inten
+				leg_knee_flex = 0.42 * inten
+				tail_wag = 0.24 * s * inten
+			"warm_fire":
+				# Crouched close to embers extending both hands forward with slow comfort sway
+				grounded_legs_locked = false
+				var ease_sway: float = sin(ph * 1.2)
+				root_offset = Vector3(0.0, -0.11 * h * inten + 0.008 * h * breath_wave, 0.0)
+				torso_euler = Vector3(0.20 * inten, 0.05 * ease_sway * inten, 0.04 * ease_sway * inten)
+				head_pitch = 0.14 * inten
+				arm_raise_l = (-0.82 + 0.06 * s2) * inten
+				arm_raise_r = (-0.82 - 0.06 * s2) * inten
+				elbow_flex_l = -0.68 * inten
+				elbow_flex_r = -0.68 * inten
+				leg_knee_flex = 0.50 * inten
+				ear_twitch = 0.14 * ease_sway * inten
+			"doze_nod":
+				# Heavy drooping head dip while perched on watch, ending in sudden startled snap-back
+				grounded_legs_locked = false
+				var d_cyc: float = fposmod(ph * 1.15, TAU) / TAU
+				var d_snap: float = 1.0 if d_cyc > 0.72 else 0.0
+				root_offset = Vector3(0.0, lerpf(-0.07, 0.04, d_snap) * h * inten, 0.0)
+				torso_euler = Vector3(lerpf(0.26, -0.22, d_snap) * inten, 0.0, lerpf(0.08 * s, 0.0, d_snap) * inten)
+				head_pitch = lerpf(0.58 * (0.65 + 0.35 * d_cyc), -0.44, d_snap) * inten
+				head_roll = lerpf(0.28, 0.0, d_snap) * inten
+				arm_raise_l = lerpf(0.18, -0.46, d_snap) * inten
+				arm_raise_r = lerpf(0.18, -0.46, d_snap) * inten
+				elbow_flex_l = -0.32 * inten
+				elbow_flex_r = -0.32 * inten
+				ear_twitch = lerpf(-0.26, 0.78, d_snap) * inten
+			"blow_alarm_horn":
+				# Deep inhale lean-back with horn hand clamped near mouth and wide warning call
+				var blast: float = _smooth01(sin(ph * 1.6) * 0.5 + 0.5)
+				root_offset = Vector3(0.0, 0.04 * h * blast * inten, -0.05 * l * blast * inten)
+				torso_euler = Vector3((-0.18 - 0.18 * blast) * inten, 0.12 * blast * inten, 0.0)
+				head_pitch = (-0.28 - 0.26 * blast) * inten
+				jaw_open = 0.62 * blast * inten
+				arm_raise_r = (-1.18 - 0.16 * blast) * inten
+				arm_raise_l = (-0.52 + 0.18 * blast) * inten
+				elbow_flex_r = -1.42 * inten
+				elbow_flex_l = -0.78 * inten
+				leg_knee_flex = 0.28 * inten
+				ear_twitch = 0.54 * blast * inten
+			"point_taunt":
+				# Aggressive jabbing callout arm toward intruder with mocking torso twist and cackle
+				var jab: float = maxf(0.0, sin(ph * 2.6))
+				root_offset = Vector3(0.0, -0.04 * h * inten + 0.05 * h * jab * inten, 0.06 * l * jab * inten)
+				torso_euler = Vector3(0.16 * inten, (-0.26 + 0.42 * jab) * inten, 0.06 * s * inten)
+				head_pitch = -0.18 * inten
+				head_yaw = 0.18 * s * inten
+				jaw_open = 0.52 * absf(sin(ph * 3.8)) * inten
+				arm_raise_r = (-1.22 - 0.18 * jab) * inten
+				arm_raise_l = (0.28 - 0.22 * s) * inten
+				elbow_flex_r = -0.18 * inten
+				elbow_flex_l = -0.84 * inten
+				tail_wag = 0.48 * s2 * inten
+			"rock_toss":
+				# Windup coil twist -> rapid overhead improvised throw -> follow-through lunge
+				var t_cyc: float = fposmod(ph, TAU) / TAU
+				var wind: float = _smooth01(t_cyc / 0.42) * (1.0 - _smooth01((t_cyc - 0.42) / 0.18))
+				var throw_f: float = _smooth01((t_cyc - 0.42) / 0.18) * (1.0 - _smooth01((t_cyc - 0.60) / 0.40))
+				root_offset = Vector3(0.0, -0.06 * h * wind * inten, (0.14 * throw_f - 0.06 * wind) * l * inten)
+				torso_euler = Vector3((-0.26 * wind + 0.34 * throw_f) * inten, (0.48 * wind - 0.52 * throw_f) * inten, 0.0)
+				head_pitch = (-0.18 * wind + 0.22 * throw_f) * inten
+				arm_raise_r = (-1.48 * wind - 0.46 * throw_f) * inten
+				arm_raise_l = (-0.42 * wind + 0.32 * throw_f) * inten
+				elbow_flex_r = (-1.12 * wind - 0.12 * throw_f) * inten
+				elbow_flex_l = -0.58 * inten
+				limb_stride = (0.48 * throw_f - 0.24 * wind) * inten
+				leg_knee_flex = (0.64 * wind + 0.36 * throw_f) * inten
+			"cower_rain":
+				# Hunched low under rain with both forearms raised to shield crown and quick chills
+				var chill: float = sin(ph * 7.5)
+				root_offset = Vector3(0.0, -0.14 * h * inten, -0.02 * l * inten)
+				torso_euler = Vector3(0.28 * inten, 0.0, 0.12 * chill * inten)
+				head_pitch = 0.34 * inten
+				head_roll = 0.18 * s * inten
+				arm_raise_l = -1.16 * inten
+				arm_raise_r = -1.16 * inten
+				elbow_flex_l = -1.52 * inten
+				elbow_flex_r = -1.52 * inten
+				leg_knee_flex = 0.68 * inten
+				ear_twitch = -0.52 * inten
+			"campfire_banter":
+				# Lively conversational gestures, alternating hand sweeps, chuckles, and head nods
+				var talk_w: float = sin(ph * 2.2)
+				root_offset = Vector3(0.02 * l * s * inten, -0.03 * h * inten + 0.02 * h * absf(talk_w) * inten, 0.0)
+				torso_euler = Vector3((0.08 + 0.08 * c) * inten, 0.22 * talk_w * inten, 0.08 * s * inten)
+				head_pitch = 0.18 * s2 * inten
+				head_yaw = 0.26 * c * inten
+				jaw_open = 0.34 * absf(sin(ph * 3.4)) * inten
+				arm_raise_l = (-0.64 + 0.34 * talk_w) * inten
+				arm_raise_r = (-0.64 - 0.34 * talk_w) * inten
+				elbow_flex_l = (-0.92 + 0.22 * c) * inten
+				elbow_flex_r = (-0.92 - 0.22 * c) * inten
+				tail_wag = 0.36 * talk_w * inten
+			"celebrate_beat":
+				# Alternating rhythmic chest-drum beat and joyful bounce hops around camp fire
+				var beat: float = sin(ph * 3.2)
+				var b_hop: float = maxf(0.0, s2)
+				root_offset = Vector3(0.0, 0.12 * h * b_hop * inten, 0.0)
+				torso_euler = Vector3(-0.20 * inten, 0.16 * beat * inten, 0.08 * s * inten)
+				head_pitch = -0.26 * inten
+				jaw_open = 0.44 * absf(beat) * inten
+				arm_raise_l = (-0.88 + 0.38 * beat) * inten
+				arm_raise_r = (-0.88 - 0.38 * beat) * inten
+				elbow_flex_l = -1.28 * inten
+				elbow_flex_r = -1.28 * inten
+				leg_knee_flex = (0.28 + 0.42 * (1.0 - b_hop)) * inten
+				ear_twitch = 0.30 * inten
+			"grab_weapon":
+				# Rapid stoop down to weapon rack followed by sweeping draw-up into guard stance
+				var g_cyc: float = fposmod(ph * 1.1, TAU) / TAU
+				var stoop: float = _smooth01(g_cyc / 0.40) * (1.0 - _smooth01((g_cyc - 0.40) / 0.25))
+				var rise: float = _smooth01((g_cyc - 0.45) / 0.25)
+				root_offset = Vector3(0.0, (-0.16 * stoop + 0.02 * rise) * h * inten, 0.08 * l * stoop * inten)
+				torso_euler = Vector3((0.46 * stoop - 0.08 * rise) * inten, (-0.18 * stoop + 0.20 * rise) * inten, 0.0)
+				head_pitch = (0.34 * stoop - 0.14 * rise) * inten
+				arm_raise_r = (-0.64 * stoop - 0.92 * rise) * inten
+				arm_raise_l = (-0.42 * stoop - 0.24 * rise) * inten
+				elbow_flex_r = (-0.36 * stoop - 0.98 * rise) * inten
+				elbow_flex_l = -0.52 * inten
+				leg_knee_flex = (0.96 * stoop + 0.32 * rise) * inten
 			"hop":
 				var hop_arc: float = maxf(0.0, s)
 				root_offset = Vector3(0.0, 0.22 * h * hop_arc * inten, 0.10 * l * hop_arc * inten)

@@ -71,6 +71,21 @@ pub enum EcologyIntent {
     SeekShelterRain,
     InfightOrCooperate,
     SleepRest,
+    // BotW-style emergent monster camp-life intents
+    RoastFoodAtFire,
+    WarmHandsAtFire,
+    CampfireBanter,
+    InspectBaitFood,
+    SentryLookoutScan,
+    SentryDozeNod,
+    BlowAlarmHorn,
+    GrabWeaponRack,
+    PointAndTaunt,
+    ImprovisedRockToss,
+    CowerInRainShelter,
+    PanicFireScatter,
+    CelebrateChestBeat,
+    RetreatToBurrow,
 }
 
 impl EcologyIntent {
@@ -94,8 +109,276 @@ impl EcologyIntent {
             Self::SeekShelterRain => "seek_shelter_rain",
             Self::InfightOrCooperate => "infight_or_cooperate",
             Self::SleepRest => "sleep_rest",
+            Self::RoastFoodAtFire => "roast_food_at_fire",
+            Self::WarmHandsAtFire => "warm_hands_at_fire",
+            Self::CampfireBanter => "campfire_banter",
+            Self::InspectBaitFood => "inspect_bait_food",
+            Self::SentryLookoutScan => "sentry_lookout_scan",
+            Self::SentryDozeNod => "sentry_doze_nod",
+            Self::BlowAlarmHorn => "blow_alarm_horn",
+            Self::GrabWeaponRack => "grab_weapon_rack",
+            Self::PointAndTaunt => "point_and_taunt",
+            Self::ImprovisedRockToss => "improvised_rock_toss",
+            Self::CowerInRainShelter => "cower_in_rain_shelter",
+            Self::PanicFireScatter => "panic_fire_scatter",
+            Self::CelebrateChestBeat => "celebrate_chest_beat",
+            Self::RetreatToBurrow => "retreat_to_burrow",
         }
     }
+
+    /// Returns `true` if this intent belongs to the BotW emergent camp-life repertoire.
+    pub fn is_camp_life_intent(self) -> bool {
+        matches!(
+            self,
+            Self::RoastFoodAtFire
+                | Self::WarmHandsAtFire
+                | Self::CampfireBanter
+                | Self::InspectBaitFood
+                | Self::SentryLookoutScan
+                | Self::SentryDozeNod
+                | Self::BlowAlarmHorn
+                | Self::GrabWeaponRack
+                | Self::PointAndTaunt
+                | Self::ImprovisedRockToss
+                | Self::CowerInRainShelter
+                | Self::PanicFireScatter
+                | Self::CelebrateChestBeat
+                | Self::RetreatToBurrow
+        )
+    }
+}
+
+/// Tactical camp roster roles including high-tier emergent variants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CampRole {
+    Grunt,
+    Scout,
+    Lookout,
+    HornBlower,
+    FireBomber,
+    Shaman,
+    Chief,
+    Sapper,
+    Drummer,
+    Alpha,
+    DenMother,
+    Ambusher,
+}
+
+impl CampRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Grunt => "grunt",
+            Self::Scout => "scout",
+            Self::Lookout => "lookout",
+            Self::HornBlower => "horn_blower",
+            Self::FireBomber => "fire_bomber",
+            Self::Shaman => "shaman",
+            Self::Chief => "chief",
+            Self::Sapper => "sapper",
+            Self::Drummer => "drummer",
+            Self::Alpha => "alpha",
+            Self::DenMother => "den_mother",
+            Self::Ambusher => "ambusher",
+        }
+    }
+
+    pub fn is_sentry_role(self) -> bool {
+        matches!(self, Self::Lookout | Self::HornBlower | Self::Scout | Self::Drummer)
+    }
+
+    pub fn can_sound_camp_alarm(self) -> bool {
+        matches!(self, Self::HornBlower | Self::Lookout | Self::Drummer | Self::Alpha)
+    }
+}
+
+impl Default for CampRole {
+    fn default() -> Self {
+        Self::Grunt
+    }
+}
+
+/// Six-state deterministic monster camp alert state machine shared with Godot runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CampState {
+    CalmRoutine,
+    CuriousInvestigate,
+    HornAlarmRally,
+    CoordinatedEngage,
+    RetreatBurrow,
+    VictoryCelebrate,
+}
+
+impl CampState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CalmRoutine => "calm_routine",
+            Self::CuriousInvestigate => "curious_investigate",
+            Self::HornAlarmRally => "horn_alarm_rally",
+            Self::CoordinatedEngage => "coordinated_engage",
+            Self::RetreatBurrow => "retreat_burrow",
+            Self::VictoryCelebrate => "victory_celebrate",
+        }
+    }
+
+    pub fn alert_level(self) -> u8 {
+        match self {
+            Self::CalmRoutine | Self::VictoryCelebrate => 0,
+            Self::CuriousInvestigate => 1,
+            Self::HornAlarmRally => 2,
+            Self::CoordinatedEngage | Self::RetreatBurrow => 3,
+        }
+    }
+
+    /// Deterministic camp FSM transition mirroring Godot's WorldSocietyService state machine.
+    pub fn next_state(
+        self,
+        suspicion01: f32,
+        horn_blown: bool,
+        rally_complete: bool,
+        bait_active: bool,
+        casualty_rout: bool,
+        intruders_defeated: bool,
+        search_expired: bool,
+    ) -> Self {
+        let susp = clamp01(suspicion01);
+        if casualty_rout {
+            return Self::RetreatBurrow;
+        }
+        if intruders_defeated && matches!(self, Self::CoordinatedEngage | Self::HornAlarmRally) {
+            return Self::VictoryCelebrate;
+        }
+        match self {
+            Self::CalmRoutine => {
+                if horn_blown {
+                    Self::HornAlarmRally
+                } else if susp >= 0.80 {
+                    Self::CoordinatedEngage
+                } else if susp >= 0.25 || bait_active {
+                    Self::CuriousInvestigate
+                } else {
+                    Self::CalmRoutine
+                }
+            }
+            Self::CuriousInvestigate => {
+                if horn_blown {
+                    Self::HornAlarmRally
+                } else if susp >= 0.80 {
+                    Self::CoordinatedEngage
+                } else if search_expired && susp < 0.20 && !bait_active {
+                    Self::CalmRoutine
+                } else {
+                    Self::CuriousInvestigate
+                }
+            }
+            Self::HornAlarmRally => {
+                if rally_complete || susp >= 0.90 {
+                    Self::CoordinatedEngage
+                } else {
+                    Self::HornAlarmRally
+                }
+            }
+            Self::CoordinatedEngage => {
+                if search_expired && susp < 0.25 {
+                    Self::CalmRoutine
+                } else {
+                    Self::CoordinatedEngage
+                }
+            }
+            Self::RetreatBurrow => {
+                if search_expired && susp < 0.15 {
+                    Self::CalmRoutine
+                } else {
+                    Self::RetreatBurrow
+                }
+            }
+            Self::VictoryCelebrate => {
+                if horn_blown {
+                    Self::HornAlarmRally
+                } else if susp >= 0.35 {
+                    Self::CuriousInvestigate
+                } else if search_expired {
+                    Self::CalmRoutine
+                } else {
+                    Self::VictoryCelebrate
+                }
+            }
+        }
+    }
+}
+
+impl Default for CampState {
+    fn default() -> Self {
+        Self::CalmRoutine
+    }
+}
+
+/// Extended stimuli for BotW-style monster camp routines, shift rotation, and reactive improvisation.
+/// Wrapped around `EcologyContext` to preserve 100% struct-literal compatibility for existing callers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampLifeContext {
+    pub base: EcologyContext,
+    pub family_id: String,
+    pub role: CampRole,
+    pub is_cold: bool,
+    pub is_unarmed: bool,
+    pub has_weapon_rack_nearby: bool,
+    pub has_burrow_nearby: bool,
+    pub has_lookout_post: bool,
+    pub has_horn: bool,
+    pub health_ratio01: f32,
+    pub outnumbered_ratio: f32,
+    pub fatigue01: f32,
+    pub camp_alert_level: u8,
+    pub is_nocturnal_species: bool,
+    pub is_rain_exposed: bool,
+    pub victory_achieved: bool,
+    pub bait_food_nearby: bool,
+    pub startled_by_fire: bool,
+    pub is_dozing: bool,
+    pub has_thrown_rock_ammo: bool,
+}
+
+impl Default for CampLifeContext {
+    fn default() -> Self {
+        Self {
+            base: EcologyContext::default(),
+            family_id: "goblin".to_string(),
+            role: CampRole::Grunt,
+            is_cold: false,
+            is_unarmed: false,
+            has_weapon_rack_nearby: false,
+            has_burrow_nearby: false,
+            has_lookout_post: false,
+            has_horn: false,
+            health_ratio01: 1.0,
+            outnumbered_ratio: 1.0,
+            fatigue01: 0.2,
+            camp_alert_level: 0,
+            is_nocturnal_species: false,
+            is_rain_exposed: true,
+            victory_achieved: false,
+            bait_food_nearby: false,
+            startled_by_fire: false,
+            is_dozing: false,
+            has_thrown_rock_ammo: true,
+        }
+    }
+}
+
+/// Deterministic decision emitted by [`EcologyPlanner::decide_camp_life`] including
+/// its resolved `ActionVocabulary` cue, camp alarm emission, and startled wake flag.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampDecision {
+    pub actor_id: String,
+    pub tick: u64,
+    pub intent: EcologyIntent,
+    pub score: f32,
+    pub action_cue: ActionCue,
+    pub camp_alert_emission: u8,
+    pub startled_wake: bool,
+    pub score_breakdown: BTreeMap<String, f32>,
+    pub reason_tags: Vec<String>,
 }
 
 /// Result of a single deterministic ecology utility evaluation.
@@ -356,6 +639,260 @@ impl EcologyPlanner {
         }
 
         decision
+    }
+
+    /// Evaluates BotW-style emergent monster camp decisions (campfire food/banter/warmth,
+    /// sentry lookout/dozing with instant startled wake, alarm horn rally, weapon-rack rush,
+    /// rock toss improvisation, rain shelter cowering, fire panic scatter, victory chest-beat,
+    /// and burrow retreat) and resolves a concrete non-Additive `ActionCue`.
+    pub fn decide_camp_life(
+        actor_id: &str,
+        personality: &PersonalityProfile,
+        habits: &HabitFlags,
+        ctx: &CampLifeContext,
+        trace: Option<&mut CausalTrace>,
+    ) -> CampDecision {
+        let p = personality.clamped();
+        let base = &ctx.base;
+        let threat = clamp01(base.threat_level01);
+        let hunger = clamp01(base.hunger01);
+        let hp = clamp01(ctx.health_ratio01);
+        let fatigue = clamp01(ctx.fatigue01);
+        let outnumbered = if ctx.outnumbered_ratio.is_finite() {
+            ctx.outnumbered_ratio.max(0.0)
+        } else {
+            1.0
+        };
+        let daytime = HabitFlags::is_daytime(base.day_phase01);
+        let evening_or_night = base.day_phase01 >= 0.70 || base.day_phase01 < 0.25;
+        let late_night = base.day_phase01 >= 0.88 || base.day_phase01 < 0.22;
+        let startled_wake = ctx.is_dozing && threat >= 0.35;
+
+        let mut scores: Vec<(EcologyIntent, f32)> = Vec::with_capacity(14);
+        let mut reason_tags: Vec<String> = Vec::new();
+        if startled_wake {
+            reason_tags.push("startled_wake".to_string());
+        }
+
+        // 1. PanicFireScatter: sudden fire shock or fire-fearing near active flames.
+        let fire_panic = if ctx.startled_by_fire || (base.nearby_fire && habits.fire_fearing) {
+            reason_tags.push("fire_panic".to_string());
+            1.28 + (1.0 - p.courage) * 0.22
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::PanicFireScatter, fire_panic));
+
+        // 2. RetreatToBurrow: low HP, heavily outnumbered, or nocturnal species during calm daylight.
+        let retreat_burrow = if ctx.has_burrow_nearby {
+            if hp <= 0.30 {
+                reason_tags.push("low_hp_retreat".to_string());
+                1.18 + (1.0 - hp) * 0.30
+            } else if outnumbered >= 2.0 && p.courage < 0.85 {
+                reason_tags.push("outnumbered_retreat".to_string());
+                1.08 + (outnumbered - 2.0).min(2.0) * 0.10
+            } else if ctx.is_nocturnal_species && daytime && threat < 0.50 {
+                reason_tags.push("nocturnal_dawn_retreat".to_string());
+                0.92 + (1.0 - fatigue * 0.2) * 0.12
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::RetreatToBurrow, retreat_burrow));
+
+        // 3. BlowAlarmHorn: unalerted camp sentry/horn-blower rallies allies on intruder sighting.
+        let blow_horn = if threat >= 0.40
+            && ctx.camp_alert_level < 2
+            && (ctx.has_horn || ctx.role.can_sound_camp_alarm())
+        {
+            reason_tags.push("camp_alarm_horn".to_string());
+            1.14 + p.loyalty * 0.20 + if ctx.role == CampRole::HornBlower { 0.16 } else { 0.0 }
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::BlowAlarmHorn, blow_horn));
+
+        // 4. GrabWeaponRack: unarmed fighter sprints to nearby weapon rack under threat.
+        let grab_weapon = if ctx.is_unarmed && ctx.has_weapon_rack_nearby && threat >= 0.30 {
+            reason_tags.push("unarmed_weapon_rack".to_string());
+            1.02 + p.intelligence * 0.18 + p.aggression * 0.10
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::GrabWeaponRack, grab_weapon));
+
+        // 5. ImprovisedRockToss: unarmed fallback when no weapon rack is reachable.
+        let rock_toss = if ctx.is_unarmed
+            && !ctx.has_weapon_rack_nearby
+            && ctx.has_thrown_rock_ammo
+            && threat >= 0.35
+        {
+            reason_tags.push("improvised_rock".to_string());
+            0.94 + p.aggression * 0.20
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::ImprovisedRockToss, rock_toss));
+
+        // 6. PointAndTaunt: alerted camp fighter calls out intruder & taunts allies forward.
+        let point_taunt = if threat >= 0.30 && !ctx.is_unarmed && hp > 0.30 {
+            let alerted_bonus = if ctx.camp_alert_level >= 2 { 0.16 } else { 0.06 };
+            0.76 + threat * 0.28 + p.aggression * 0.18 + p.courage * 0.14 + alerted_bonus
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::PointAndTaunt, point_taunt));
+
+        // 7. CelebrateChestBeat: post-victory celebration when threat clears.
+        let celebrate = if ctx.victory_achieved && threat < 0.25 {
+            reason_tags.push("victory_celebrate".to_string());
+            0.98 + p.aggression * 0.16 + p.sociability * 0.12
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::CelebrateChestBeat, celebrate));
+
+        // 8. CowerInRainShelter: exposed non-aquatic monsters huddle away from rain.
+        let cower_rain = if base.is_raining && ctx.is_rain_exposed && !habits.aquatic && threat < 0.35 {
+            reason_tags.push("rain_cower".to_string());
+            0.86 + (1.0 - p.courage) * 0.18 + if base.nearby_fire { -0.06 } else { 0.08 }
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::CowerInRainShelter, cower_rain.max(0.0)));
+
+        // 9. InspectBaitFood: dropped bait food lures calm hungry/curious monsters off routine.
+        let inspect_bait = if ctx.bait_food_nearby && threat < 0.35 && !ctx.startled_by_fire {
+            reason_tags.push("bait_food_stimulus".to_string());
+            0.84 + hunger * 0.28 + p.curiosity * 0.20 + p.greed * 0.12
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::InspectBaitFood, inspect_bait));
+
+        // 10. SentryDozeNod: late-night fatigued sentry nods off until startled awake.
+        let doze_nod = if late_night
+            && fatigue >= 0.55
+            && threat < 0.30
+            && !base.is_raining
+            && (ctx.role.is_sentry_role() || ctx.role == CampRole::Grunt)
+        {
+            reason_tags.push("late_night_doze".to_string());
+            0.80 + fatigue * 0.26 + (1.0 - p.loyalty) * 0.10
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::SentryDozeNod, doze_nod));
+
+        // 11. SentryLookoutScan: alert lookout patrols watchtower rim during calm shifts.
+        let lookout_scan = if ctx.has_lookout_post
+            && ctx.role.is_sentry_role()
+            && threat < 0.35
+            && fatigue < 0.72
+        {
+            0.70 + p.loyalty * 0.20 + (1.0 - fatigue) * 0.16
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::SentryLookoutScan, lookout_scan));
+
+        // 12-14. Campfire social & food trio (when fire nearby, calm, non-fire-fearing).
+        let (roast_food, warm_hands, banter) = if base.nearby_fire && !habits.fire_fearing && threat < 0.35 {
+            let phase_bonus = if evening_or_night { 0.18 } else { 0.04 };
+            let roast = if base.nearby_food {
+                0.62 + hunger * 0.36 + phase_bonus + (1.0 - p.sociability) * 0.08
+            } else {
+                0.0
+            };
+            let warm = if ctx.is_cold || (evening_or_night && base.nearby_allies == 0) {
+                0.60 + if ctx.is_cold { 0.28 } else { 0.08 } + (1.0 - p.sociability) * 0.16
+            } else {
+                0.0
+            };
+            let social = if base.nearby_allies > 0 && !base.nearby_food && !ctx.is_cold {
+                0.58 + p.sociability * 0.34 + phase_bonus
+            } else if base.nearby_allies > 0 {
+                0.44 + p.sociability * 0.26 + phase_bonus * 0.5
+            } else {
+                0.0
+            };
+            (roast, warm, social)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        scores.push((EcologyIntent::RoastFoodAtFire, roast_food));
+        scores.push((EcologyIntent::WarmHandsAtFire, warm_hands));
+        scores.push((EcologyIntent::CampfireBanter, banter));
+
+        let mut best_intent = EcologyIntent::SentryLookoutScan;
+        let mut best_score = 0.0_f32;
+        let mut score_breakdown = BTreeMap::new();
+        for (intent, raw_score) in scores {
+            let s = if raw_score.is_finite() {
+                raw_score.max(0.0)
+            } else {
+                0.0
+            };
+            score_breakdown.insert(intent.as_str().to_string(), round4(s));
+            if s > best_score {
+                best_score = s;
+                best_intent = intent;
+            }
+        }
+
+        // Fall back to the classic 17-intent planner when no camp-life intent fired strongly.
+        if best_score <= 0.01 {
+            let fallback = Self::decide(actor_id, personality, habits, base, None);
+            best_intent = fallback.intent;
+            best_score = fallback.score;
+            for (k, v) in fallback.score_breakdown {
+                score_breakdown.entry(k).or_insert(v);
+            }
+            for tag in fallback.reason_tags {
+                if !reason_tags.contains(&tag) {
+                    reason_tags.push(tag);
+                }
+            }
+        }
+
+        let camp_alert_emission = match best_intent {
+            EcologyIntent::BlowAlarmHorn | EcologyIntent::SoundAlarmHowl => 2,
+            EcologyIntent::PointAndTaunt | EcologyIntent::GrabWeaponRack | EcologyIntent::ImprovisedRockToss => {
+                ctx.camp_alert_level.max(2)
+            }
+            EcologyIntent::InspectBaitFood => ctx.camp_alert_level.max(1),
+            _ => ctx.camp_alert_level,
+        };
+
+        let cue_seed = base.tick ^ stable_str_hash(actor_id);
+        let action_cue =
+            ActionVocabulary::resolve_activity(&ctx.family_id, best_intent.as_str(), cue_seed);
+
+        if let Some(causal_trace) = trace {
+            causal_trace.record(
+                base.tick,
+                actor_id,
+                "ecology_camp_life",
+                best_intent.as_str(),
+                score_breakdown.clone(),
+                reason_tags.clone(),
+                format!("camp_selected:{}", best_intent.as_str()),
+            );
+        }
+
+        CampDecision {
+            actor_id: actor_id.to_string(),
+            tick: base.tick,
+            intent: best_intent,
+            score: round4(best_score),
+            action_cue,
+            camp_alert_emission,
+            startled_wake,
+            score_breakdown,
+            reason_tags,
+        }
     }
 }
 

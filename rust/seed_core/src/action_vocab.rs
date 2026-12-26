@@ -344,6 +344,21 @@ pub const EXTENDED_EMERGENT_PRIMITIVES: [&str; 5] = [
     "flee_panic",
 ];
 
+/// Ten BotW-style emergent monster camp expressiveness primitives mapped directly
+/// onto dedicated Godot `creature_animator.gd` handlers with zero `Additive` leaks.
+pub const BOTW_CAMP_PRIMITIVES: [&str; 10] = [
+    "roast_food",
+    "warm_fire",
+    "doze_nod",
+    "blow_alarm_horn",
+    "point_taunt",
+    "rock_toss",
+    "cower_rain",
+    "campfire_banter",
+    "celebrate_beat",
+    "grab_weapon",
+];
+
 /// Full 25 clade-specific life, social, grooming, display, and emotion cues across all 17 clades.
 pub const CLADE_LIFE_CUES: [&str; 25] = [
     "preen",
@@ -599,6 +614,11 @@ impl ActionVocabulary {
     /// Returns all 127 unique activities from `ActivityMatrix.js`.
     pub fn activity_matrix_activities() -> &'static [&'static str] {
         &ACTIVITY_MATRIX_ACTIVITIES
+    }
+
+    /// Returns the 10 BotW-style emergent camp-life expressiveness primitives.
+    pub fn botw_camp_primitives() -> &'static [&'static str] {
+        &BOTW_CAMP_PRIMITIVES
     }
 
     /// Computes normalized mass scale `(height_m * length_m).powf(0.28)` clamped to `[0.5, 2.2]`.
@@ -2094,6 +2114,21 @@ fn lookup_primitive(key: &str, family_id: &str) -> Option<PrimitiveSpec> {
         "groom_shake_water" => PrimitiveSpec { primitive: "groom", channel: ActionChannel::Posture, intensity: 0.78, loop_mode: "once" },
         "sound_alarm_howl" => PrimitiveSpec { primitive: "horn", channel: ActionChannel::Jaw, intensity: 0.95, loop_mode: "once" },
         "infight_or_cooperate" => PrimitiveSpec { primitive: "parley", channel: ActionChannel::Social, intensity: 0.80, loop_mode: "hold" },
+
+        // BotW emergent camp-life primitives and EcologyIntent aliases (0 Additive leaks)
+        "roast_food" | "roast_food_at_fire" => PrimitiveSpec { primitive: "roast_food", channel: ActionChannel::Forage, intensity: 0.72, loop_mode: "loop" },
+        "warm_fire" | "warm_hands_at_fire" => PrimitiveSpec { primitive: "warm_fire", channel: ActionChannel::Environment, intensity: 0.58, loop_mode: "loop" },
+        "doze_nod" | "sentry_doze_nod" => PrimitiveSpec { primitive: "doze_nod", channel: ActionChannel::Posture, intensity: 0.38, loop_mode: "loop" },
+        "blow_alarm_horn" => PrimitiveSpec { primitive: "blow_alarm_horn", channel: ActionChannel::UpperBody, intensity: 0.96, loop_mode: "once" },
+        "point_taunt" | "point_and_taunt" => PrimitiveSpec { primitive: "point_taunt", channel: ActionChannel::Social, intensity: 0.86, loop_mode: "once" },
+        "rock_toss" | "improvised_rock_toss" => PrimitiveSpec { primitive: "rock_toss", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "cower_rain" | "cower_in_rain_shelter" => PrimitiveSpec { primitive: "cower_rain", channel: ActionChannel::Environment, intensity: 0.64, loop_mode: "hold" },
+        "campfire_banter" => PrimitiveSpec { primitive: "campfire_banter", channel: ActionChannel::Social, intensity: 0.76, loop_mode: "loop" },
+        "celebrate_beat" | "celebrate_chest_beat" => PrimitiveSpec { primitive: "celebrate_beat", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "loop" },
+        "grab_weapon" | "grab_weapon_rack" => PrimitiveSpec { primitive: "grab_weapon", channel: ActionChannel::UpperBody, intensity: 0.84, loop_mode: "once" },
+        "inspect_bait_food" => PrimitiveSpec { primitive: "sniff", channel: ActionChannel::HeadLook, intensity: 0.78, loop_mode: "loop" },
+        "sentry_lookout_scan" => PrimitiveSpec { primitive: "scan", channel: ActionChannel::HeadLook, intensity: 0.74, loop_mode: "loop" },
+        "panic_fire_scatter" | "retreat_to_burrow" => PrimitiveSpec { primitive: "flee_panic", channel: ActionChannel::Locomotion, intensity: 0.95, loop_mode: "loop" },
         _ => return None,
     };
     Some(spec)

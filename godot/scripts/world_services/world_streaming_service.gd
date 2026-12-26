@@ -22,6 +22,7 @@ const PatchStream := preload("res://scripts/seed_surface_patch_streamer.gd")
 const NativeVisibility = preload("res://scripts/seed_native_visibility.gd")
 const CapitalMasterplanHydratorScript = preload("res://scripts/v5_capital_masterplan_hydrator.gd")
 const StreamingGovernorScript = preload("res://scripts/performance/streaming_governor.gd")
+const CapitalInteriorAndPatrol = preload("res://scripts/seed_capital_interior_and_patrol.gd")
 
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
@@ -264,6 +265,9 @@ var _capital_masterplan_hydrator: RefCounted = null
 var _capital_masterplan_root: Node3D = null
 var _capital_masterplan_report: Dictionary = {}
 var _capital_masterplan_prop_batches: Array[MultiMeshInstance3D] = []
+var _active_capital_interiors: Dictionary = {} # building_id -> Dictionary{root, capital_id, center}
+var _capital_interior_root: Node3D = null
+var _wilderness_chunk_camp_ids: Dictionary = {} # chunk_key -> camp_id
 
 var _districts: Array[Dictionary] = [
 	{
@@ -2359,6 +2363,7 @@ func step_prop_dresser_and_wilderness(delta: float) -> void:
 	apply_micro_landscape_shadow_and_vis_budget(p_pos)
 	apply_wilderness_extras_quality_tier(_quality_tier, p_pos)
 	update_wilderness_chunk_dressing(p_pos, 1)
+	update_nearby_capital_interiors(p_pos)
 
 
 func is_outside_capital_for_wilderness(world_xz: Vector2) -> bool:
@@ -2762,6 +2767,12 @@ func dehydrate_wilderness_chunk_key(ckey: String) -> void:
 		for idx: int in range(_surface_loot_chest_records.size() - 1, -1, -1):
 			if str((_surface_loot_chest_records[idx] as Dictionary).get("id", "")) == chest_id:
 				_surface_loot_chest_records.remove_at(idx)
+	if _wilderness_chunk_camp_ids.has(ckey):
+		var cid_rm: String = str(_wilderness_chunk_camp_ids[ckey])
+		var soc_svc: Variant = _peer(&"world_society")
+		if soc_svc != null and soc_svc.has_method("unregister_monster_camp"):
+			soc_svc.call("unregister_monster_camp", cid_rm)
+		_wilderness_chunk_camp_ids.erase(ckey)
 	_wilderness_dressed_chunks.erase(ckey)
 	_wilderness_chunks_dehydrated_total += 1
 
@@ -3040,6 +3051,15 @@ func _hydrate_single_wilderness_chunk(
 		"extras_root": extras_root,
 		"cached_extra_items": cached_extra_items,
 	}
+	if WildernessComposition.is_camp_cell(Vector2i(cx, cz), wseed):
+		var belt_info: Dictionary = WildernessComposition.resolve_biome_belt(Vector2(center_x, center_z), _wilderness_atlas, biome_id)
+		var camp_meta: Dictionary = WildernessComposition.monster_camp(Vector2i(cx, cz), wseed, biome_id, str(belt_info.get("belt_id", "")), base_y)
+		var cid_new: String = str(camp_meta.get("camp_id", ""))
+		if not cid_new.is_empty():
+			_wilderness_chunk_camp_ids[ckey] = cid_new
+			var soc_svc: Variant = _peer(&"world_society")
+			if soc_svc != null and soc_svc.has_method("register_monster_camp"):
+				soc_svc.call("register_monster_camp", camp_meta)
 	_wilderness_chunks_hydrated_total += 1
 	return {
 		"ok": true,
@@ -3099,7 +3119,119 @@ func apply_wilderness_extras_quality_tier(tier: String, viewer_pos: Vector3) -> 
 			item["last_vis_range"] = eff_vis
 
 
+func update_nearby_capital_interiors(viewer_pos: Vector3, approach_radius_m: float = 36.0) -> Dictionary:
+	var mounted_now: Array[String] = []
+	var unmounted_now: Array[String] = []
+	var unload_r: float = maxf(approach_radius_m + 18.0, 48.0)
+	var active_keys: Array = _active_capital_interiors.keys()
+	for k_v: Variant in active_keys:
+		var bid: String = str(k_v)
+		var rec: Dictionary = _active_capital_interiors[bid] as Dictionary
+		var cpos: Vector3 = rec.get("center", Vector3.ZERO) as Vector3
+		if cpos.distance_squared_to(viewer_pos) > unload_r * unload_r:
+			var rn: Variant = rec.get("root", null)
+			if rn is Node and is_instance_valid(rn):
+				var node_rm: Node = rn as Node
+				if node_rm.get_parent() != null:
+					node_rm.get_parent().remove_child(node_rm)
+				node_rm.free()
+			_active_capital_interiors.erase(bid)
+			unmounted_now.append(bid)
+
+	var w: Variant = _world()
+	var wseed: int = int(w._world_seed) if w != null else 20261221
+	for cap_id: String in CapitalInteriorAndPatrol.get_non_pilot_capital_ids():
+		var prof: Dictionary = CapitalInteriorAndPatrol.get_capital_profile(cap_id)
+		var cap_center: Vector3 = prof.get("center", Vector3.ZERO) as Vector3
+		if cap_center.distance_to(viewer_pos) > float(prof.get("radius_m", 220.0)) + approach_radius_m:
+			continue
+		if _capital_interior_root == null or not is_instance_valid(_capital_interior_root):
+			var host: Node3D = w.world_stream_root if (w != null and w.get("world_stream_root") != null and is_instance_valid(w.world_stream_root)) else (_context.world_root if _context != null else null)
+			if host != null:
+				_capital_interior_root = Node3D.new()
+				_capital_interior_root.name = "CapitalInteriorsRuntime"
+				host.add_child(_capital_interior_root)
+		var landmarks: Array = prof.get("landmarks", []) as Array
+		for lm_idx: int in range(landmarks.size()):
+			var lm_v: Variant = landmarks[lm_idx]
+			if not (lm_v is Dictionary):
+				continue
+			var lm: Dictionary = lm_v as Dictionary
+			var bld_id: String = str(lm.get("building_id", ""))
+			if bld_id.is_empty() or _active_capital_interiors.has(bld_id):
+				continue
+			var b_pos: Vector3 = cap_center + Vector3(float((lm_idx % 3) - 1) * 20.0, 0.0, floorf(float(lm_idx) / 3.0) * 18.0 - 12.0)
+			if b_pos.distance_squared_to(viewer_pos) <= approach_radius_m * approach_radius_m:
+				var dressed: Dictionary = CapitalInteriorAndPatrol.dress_capital_building_interior(
+					{"id": bld_id, "role": str(lm.get("role", "commercial_shophouse")), "pos": b_pos, "yaw_rad": 0.0},
+					cap_id,
+					_capital_interior_root,
+					_hydrator,
+					wseed
+				)
+				_active_capital_interiors[bld_id] = {
+					"capital_id": cap_id,
+					"room_archetype": str(dressed.get("room_archetype", "")),
+					"center": b_pos,
+					"root": dressed.get("root", null),
+					"mounted_count": int(dressed.get("mounted_count", 0)),
+				}
+				mounted_now.append(bld_id)
+
+	return {
+		"ok": true,
+		"mounted_this_call": mounted_now,
+		"unmounted_this_call": unmounted_now,
+		"active_interior_count": _active_capital_interiors.size(),
+	}
+
+
+func get_active_capital_interiors() -> Dictionary:
+	return _active_capital_interiors.duplicate(true)
+
+
+func teardown_capital_interiors() -> void:
+	for k_v: Variant in _active_capital_interiors.keys():
+		var rec: Dictionary = _active_capital_interiors[k_v] as Dictionary
+		var rn: Variant = rec.get("root", null)
+		if rn is Node and is_instance_valid(rn):
+			var node_rm: Node = rn as Node
+			if node_rm.get_parent() != null:
+				node_rm.get_parent().remove_child(node_rm)
+			node_rm.free()
+	_active_capital_interiors.clear()
+	if _capital_interior_root != null and is_instance_valid(_capital_interior_root):
+		if _capital_interior_root.get_parent() != null:
+			_capital_interior_root.get_parent().remove_child(_capital_interior_root)
+		_capital_interior_root.free()
+	_capital_interior_root = null
+	_wilderness_chunk_camp_ids.clear()
+
+
+func get_bridge_and_camp_patrol_plan(corridor_id: String, escort_strength: int = 1) -> Dictionary:
+	var camp_list: Array = []
+	var soc_svc: Variant = _peer(&"world_society")
+	if soc_svc != null and soc_svc.has_method("get_monster_camps"):
+		var cmap: Dictionary = soc_svc.call("get_monster_camps") as Dictionary
+		for cv: Variant in cmap.values():
+			if cv is Dictionary:
+				camp_list.append(cv)
+	return CapitalInteriorAndPatrol.plan_caravan_route(corridor_id, _wilderness_atlas, camp_list, escort_strength)
+
+
+func get_frontier_guard_patrols(hour_f: float = 10.0) -> Array[Dictionary]:
+	var camp_list: Array = []
+	var soc_svc: Variant = _peer(&"world_society")
+	if soc_svc != null and soc_svc.has_method("get_monster_camps"):
+		var cmap: Dictionary = soc_svc.call("get_monster_camps") as Dictionary
+		for cv: Variant in cmap.values():
+			if cv is Dictionary:
+				camp_list.append(cv)
+	return CapitalInteriorAndPatrol.build_frontier_guard_patrols(_wilderness_atlas, camp_list, hour_f)
+
+
 func teardown_world_streaming_nodes() -> void:
+	teardown_capital_interiors()
 	teardown_greyharbor_masterplan()
 	var w: Variant = _world()
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):

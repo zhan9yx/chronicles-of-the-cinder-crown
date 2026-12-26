@@ -6,8 +6,21 @@ extends "res://scripts/world_services/world_service_base.gd"
 ## crafting stations, inventory, and player estate progression.
 
 const LivingSocietyV2 = preload("res://scripts/seed_living_society_v2.gd")
+const CapitalInteriorAndPatrol = preload("res://scripts/seed_capital_interior_and_patrol.gd")
 const TRACK_B8_STATION_ECONOMY_PATH: String = "res://scripts/seed_station_craft_economy.gd"
 const TRACK_B9_SOCIETY_DIRECTOR_PATH: String = "res://scripts/seed_society_dialogue_director.gd"
+
+const CAMP_STATES: Array[String] = [
+	"calm_routine",
+	"curious_investigate",
+	"horn_alarm_rally",
+	"coordinated_engage",
+	"retreat_burrow",
+	"victory_celebrate",
+]
+const CAMP_ALARM_CHANNEL_SEC: float = 1.4
+const CAMP_SEARCH_DECAY_SEC: float = 12.0
+const CAMP_BAIT_RADIUS_M: float = 12.0
 
 # M1-11 canonical state keys
 var _npc_schedules: Dictionary = {} # npc_id -> Dictionary{role, district, last_tick}
@@ -44,6 +57,9 @@ var _last_society_factions: Dictionary = {}
 var _last_society_rumors: Array = []
 var _active_dialogue_npc: Dictionary = {}
 var _rust_milled_flour_qty: int = 0
+var _monster_camps: Dictionary = {} # camp_id -> Dictionary runtime state
+var _active_camp_raid_pressures: Array[Dictionary] = []
+var _camp_sim_accum: float = 0.0
 var _inventory: Dictionary = {
 	"arrow": 36,
 	"bolt": 18,
@@ -308,6 +324,326 @@ func execute_regional_trade(region_id: String, item_id: String, qty: int, is_buy
 
 
 # ------------------------------------------------------------------------------
+# BotW-Style Monster Camp State Machine, Alarm Propagation & Raid Pressure API
+# ------------------------------------------------------------------------------
+
+static func _day_phase_slot(hour_f: float) -> String:
+	var h: float = fposmod(hour_f, 24.0)
+	if h >= 5.0 and h < 7.5:
+		return "dawn"
+	if h >= 7.5 and h < 12.0:
+		return "morning"
+	if h >= 12.0 and h < 17.5:
+		return "afternoon"
+	if h >= 17.5 and h < 20.0:
+		return "dusk"
+	if h >= 20.0 and h < 23.0:
+		return "night"
+	return "midnight"
+
+
+func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
+	var camp_id: String = str(camp_meta.get("camp_id", "")).strip_edges()
+	if camp_id.is_empty():
+		return {"ok": false, "reason": "invalid_camp_id"}
+	if _monster_camps.has(camp_id):
+		return {"ok": true, "camp_id": camp_id, "already_registered": true}
+	var roster_runtime: Array[Dictionary] = []
+	for r_v: Variant in (camp_meta.get("roster", []) as Array):
+		if not (r_v is Dictionary):
+			continue
+		var r: Dictionary = r_v as Dictionary
+		roster_runtime.append({
+			"actor_id": str(r.get("actor_id", "")),
+			"species": str(r.get("species", "goblin_scavenger")),
+			"role": str(r.get("role", "grunt")),
+			"tier": str(r.get("tier", "T0")),
+			"anchor": str(r.get("anchor", "campfire")),
+			"pos": r.get("anchor_pos", camp_meta.get("center", Vector3.ZERO)),
+			"intent": "sentry_lookout_scan" if str(r.get("role", "")) in ["lookout", "horn_blower", "scout"] else "roast_food_at_fire",
+			"alerted": false,
+			"is_dozing": false,
+			"distracted_by_bait": false,
+		})
+	var rec: Dictionary = {
+		"camp_id": camp_id,
+		"archetype": str(camp_meta.get("archetype", "goblin_watchtower_camp")),
+		"faction": str(camp_meta.get("faction", "goblin_raiders")),
+		"biome_id": str(camp_meta.get("biome_id", "wildflower_meadow")),
+		"diurnal_type": str(camp_meta.get("diurnal_type", "diurnal")),
+		"center": camp_meta.get("center", Vector3.ZERO),
+		"alarm_radius_m": float(camp_meta.get("alarm_radius_m", 46.0)),
+		"leash_radius_m": float(camp_meta.get("leash_radius_m", 72.0)),
+		"campfire_pos": camp_meta.get("campfire_pos", camp_meta.get("center", Vector3.ZERO)),
+		"lookout_pos": camp_meta.get("lookout_pos", camp_meta.get("center", Vector3.ZERO)),
+		"weapon_rack_pos": camp_meta.get("weapon_rack_pos", camp_meta.get("center", Vector3.ZERO)),
+		"burrow_entry_pos": camp_meta.get("burrow_entry_pos", camp_meta.get("center", Vector3.ZERO)),
+		"loot_chest_pos": camp_meta.get("loot_chest_pos", camp_meta.get("center", Vector3.ZERO)),
+		"day_night_schedule": (camp_meta.get("day_night_schedule", {}) as Dictionary).duplicate(true),
+		"state": "calm_routine",
+		"alert_level": 0,
+		"suspicion_01": 0.0,
+		"state_timer_s": 0.0,
+		"alarm_propagated": false,
+		"bait_active": false,
+		"bait_pos": Vector3.ZERO,
+		"raid_pressure_active": false,
+		"last_phase_slot": "",
+		"roster": roster_runtime,
+	}
+	_monster_camps[camp_id] = rec
+	return {"ok": true, "camp_id": camp_id, "member_count": roster_runtime.size()}
+
+
+func unregister_monster_camp(camp_id: String) -> bool:
+	return _monster_camps.erase(camp_id.strip_edges())
+
+
+func get_monster_camps() -> Dictionary:
+	return _monster_camps.duplicate(true)
+
+
+func get_monster_camp_state(camp_id: String) -> Dictionary:
+	if not _monster_camps.has(camp_id):
+		return {}
+	return (_monster_camps[camp_id] as Dictionary).duplicate(true)
+
+
+func get_active_camp_raid_pressures() -> Array[Dictionary]:
+	return _active_camp_raid_pressures.duplicate(true)
+
+
+func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intruder_pos: Vector3,
+		suspicion_01: float = 0.85) -> Dictionary:
+	if not _monster_camps.has(camp_id):
+		return {"ok": false, "reason": "unknown_camp"}
+	var camp: Dictionary = _monster_camps[camp_id] as Dictionary
+	var prev_state: String = str(camp.get("state", "calm_routine"))
+	var susp: float = clampf(suspicion_01, 0.0, 1.0)
+	camp["suspicion_01"] = maxf(float(camp.get("suspicion_01", 0.0)), susp)
+	camp["state_timer_s"] = 0.0
+
+	var woke_dozers: int = 0
+	var rallied_count: int = 0
+	var is_alarm_role: bool = spotter_role in ["lookout", "horn_blower", "drummer", "alpha"]
+	var center: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+	var alarm_r: float = float(camp.get("alarm_radius_m", 46.0))
+	var roster: Array = camp.get("roster", []) as Array
+
+	for m_v: Variant in roster:
+		if not (m_v is Dictionary):
+			continue
+		var m: Dictionary = m_v as Dictionary
+		if bool(m.get("is_dozing", false)):
+			m["is_dozing"] = false
+			woke_dozers += 1
+
+	var triggered_horn: bool = false
+	if is_alarm_role and not bool(camp.get("alarm_propagated", false)) and susp >= 0.40:
+		camp["state"] = "horn_alarm_rally"
+		camp["alert_level"] = 2
+		camp["alarm_propagated"] = true
+		triggered_horn = true
+		for m_v: Variant in roster:
+			if not (m_v is Dictionary):
+				continue
+			var m: Dictionary = m_v as Dictionary
+			var mp: Vector3 = m.get("pos", center) as Vector3
+			if mp.distance_to(center) <= alarm_r:
+				m["alerted"] = true
+				m["distracted_by_bait"] = false
+				m["intent"] = "blow_alarm_horn" if str(m.get("role", "")) == spotter_role else "grab_weapon_rack"
+				rallied_count += 1
+		if _context != null:
+			_context.emit_domain_event(&"society.camp_horn_alarm", {
+				"camp_id": camp_id,
+				"spotter_role": spotter_role,
+				"rallied_count": rallied_count,
+				"alarm_radius_m": alarm_r,
+				"intruder_pos": [intruder_pos.x, intruder_pos.y, intruder_pos.z],
+			}, _last_tick)
+	elif susp >= 0.80:
+		camp["state"] = "coordinated_engage"
+		camp["alert_level"] = 3
+		for m_v: Variant in roster:
+			if m_v is Dictionary:
+				var m: Dictionary = m_v as Dictionary
+				m["alerted"] = true
+				m["intent"] = "point_and_taunt"
+				rallied_count += 1
+	elif susp >= 0.25 and prev_state == "calm_routine":
+		camp["state"] = "curious_investigate"
+		camp["alert_level"] = 1
+
+	return {
+		"ok": true,
+		"camp_id": camp_id,
+		"prev_state": prev_state,
+		"state": str(camp["state"]),
+		"horn_alarm_triggered": triggered_horn,
+		"woke_dozers": woke_dozers,
+		"rallied_count": rallied_count,
+	}
+
+
+func drop_camp_food_bait(bait_pos: Vector3, bait_item_id: String = "roast_meat") -> Dictionary:
+	var lured_camps: Array[String] = []
+	var lured_actors: int = 0
+	for cid_v: Variant in _monster_camps.keys():
+		var cid: String = str(cid_v)
+		var camp: Dictionary = _monster_camps[cid] as Dictionary
+		if int(camp.get("alert_level", 0)) >= 2:
+			continue
+		var center: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+		var fire_pos: Vector3 = camp.get("campfire_pos", center) as Vector3
+		if minf(center.distance_to(bait_pos), fire_pos.distance_to(bait_pos)) > CAMP_BAIT_RADIUS_M + 18.0:
+			continue
+		var camp_hit: bool = false
+		for m_v: Variant in (camp.get("roster", []) as Array):
+			if not (m_v is Dictionary):
+				continue
+			var m: Dictionary = m_v as Dictionary
+			var mp: Vector3 = m.get("pos", center) as Vector3
+			if mp.distance_to(bait_pos) <= CAMP_BAIT_RADIUS_M + 12.0:
+				m["distracted_by_bait"] = true
+				m["is_dozing"] = false
+				m["intent"] = "inspect_bait_food"
+				lured_actors += 1
+				camp_hit = true
+		if camp_hit:
+			camp["bait_active"] = true
+			camp["bait_pos"] = bait_pos
+			camp["state"] = "curious_investigate"
+			camp["alert_level"] = 1
+			camp["state_timer_s"] = 0.0
+			lured_camps.append(cid)
+			if _context != null:
+				_context.emit_domain_event(&"society.camp_bait_distracted", {
+					"camp_id": cid,
+					"bait_item_id": bait_item_id,
+					"lured_actors": lured_actors,
+				}, _last_tick)
+	return {"ok": true, "lured_camps": lured_camps, "lured_actors": lured_actors}
+
+
+func report_camp_casualty_or_victory(camp_id: String, remaining_allies: int,
+		leader_hp_ratio01: float, intruders_defeated: bool = false) -> Dictionary:
+	if not _monster_camps.has(camp_id):
+		return {"ok": false, "reason": "unknown_camp"}
+	var camp: Dictionary = _monster_camps[camp_id] as Dictionary
+	camp["state_timer_s"] = 0.0
+	if intruders_defeated:
+		camp["state"] = "victory_celebrate"
+		camp["alert_level"] = 0
+		camp["alarm_propagated"] = false
+		camp["suspicion_01"] = 0.0
+		for m_v: Variant in (camp.get("roster", []) as Array):
+			if m_v is Dictionary:
+				var m: Dictionary = m_v as Dictionary
+				m["alerted"] = false
+				m["intent"] = "celebrate_chest_beat"
+	elif remaining_allies <= 1 or leader_hp_ratio01 <= 0.30:
+		camp["state"] = "retreat_burrow"
+		camp["alert_level"] = 3
+		for m_v: Variant in (camp.get("roster", []) as Array):
+			if m_v is Dictionary:
+				var m: Dictionary = m_v as Dictionary
+				m["intent"] = "retreat_to_burrow"
+	return {"ok": true, "camp_id": camp_id, "state": str(camp["state"])}
+
+
+func step_monster_camps(delta: float, hour_f: float, weather_id: String = "clear") -> Dictionary:
+	var dt: float = maxf(0.0, delta)
+	var phase_slot: String = _day_phase_slot(hour_f)
+	var is_raining: bool = weather_id in ["rain", "storm", "heavy_rain"]
+	var is_raid_window: bool = hour_f >= 18.5 or hour_f < 5.0
+	_active_camp_raid_pressures.clear()
+
+	for cid_v: Variant in _monster_camps.keys():
+		var cid: String = str(cid_v)
+		var camp: Dictionary = _monster_camps[cid] as Dictionary
+		var st: String = str(camp.get("state", "calm_routine"))
+		var timer_s: float = float(camp.get("state_timer_s", 0.0)) + dt
+		camp["state_timer_s"] = timer_s
+
+		if st == "horn_alarm_rally" and timer_s >= CAMP_ALARM_CHANNEL_SEC:
+			camp["state"] = "coordinated_engage"
+			camp["alert_level"] = 3
+			camp["state_timer_s"] = 0.0
+			st = "coordinated_engage"
+			for m_v: Variant in (camp.get("roster", []) as Array):
+				if m_v is Dictionary:
+					(m_v as Dictionary)["intent"] = "point_and_taunt"
+		elif st in ["curious_investigate", "victory_celebrate", "retreat_burrow", "coordinated_engage"] and timer_s >= CAMP_SEARCH_DECAY_SEC:
+			camp["suspicion_01"] = maxf(0.0, float(camp.get("suspicion_01", 0.0)) - 0.35)
+			if float(camp["suspicion_01"]) < 0.20:
+				camp["state"] = "calm_routine"
+				camp["alert_level"] = 0
+				camp["alarm_propagated"] = false
+				camp["bait_active"] = false
+				camp["state_timer_s"] = 0.0
+				st = "calm_routine"
+
+		var sched: Dictionary = camp.get("day_night_schedule", {}) as Dictionary
+		var base_intent: String = str(sched.get(phase_slot, "campfire_banter"))
+		if is_raining and sched.has("weather_rain"):
+			base_intent = str(sched.get("weather_storm" if weather_id == "storm" else "weather_rain", "cower_in_rain_shelter"))
+
+		if st == "calm_routine" and str(camp.get("last_phase_slot", "")) != phase_slot:
+			camp["last_phase_slot"] = phase_slot
+			var roster: Array = camp.get("roster", []) as Array
+			for idx: int in range(roster.size()):
+				var m: Dictionary = roster[idx] as Dictionary
+				if bool(m.get("distracted_by_bait", false)):
+					continue
+				var role: String = str(m.get("role", "grunt"))
+				var is_sentry: bool = role in ["lookout", "horn_blower", "scout", "drummer"]
+				if is_sentry and phase_slot in ["midnight", "night"] and not is_raining and idx % 2 == 0:
+					m["intent"] = "sentry_doze_nod"
+					m["is_dozing"] = true
+				elif is_sentry and not is_raining:
+					m["intent"] = "sentry_lookout_scan"
+					m["is_dozing"] = false
+				else:
+					m["intent"] = base_intent
+					m["is_dozing"] = (base_intent == "sentry_doze_nod")
+
+		var diurnal: String = str(camp.get("diurnal_type", "diurnal"))
+		var raiding_now: bool = is_raid_window and (diurnal in ["nocturnal", "crepuscular"] or st in ["horn_alarm_rally", "coordinated_engage"]) and st != "retreat_burrow"
+		camp["raid_pressure_active"] = raiding_now
+		if raiding_now:
+			var cp: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+			_active_camp_raid_pressures.append({
+				"camp_id": cid,
+				"archetype": str(camp.get("archetype", "")),
+				"faction": str(camp.get("faction", "")),
+				"center": cp,
+				"alarm_radius_m": float(camp.get("alarm_radius_m", 46.0)),
+				"state": st,
+				"intensity_01": 0.85 if st == "coordinated_engage" else 0.45,
+			})
+
+	return {
+		"camp_count": _monster_camps.size(),
+		"phase_slot": phase_slot,
+		"raid_pressure_count": _active_camp_raid_pressures.size(),
+	}
+
+
+func get_patrol_and_caravan_plan(corridor_id: String, atlas: Dictionary = {}, escort_strength: int = 1) -> Dictionary:
+	var eff_atlas: Dictionary = atlas
+	if eff_atlas.is_empty():
+		var stream_svc: Variant = _peer(&"world_streaming")
+		if stream_svc != null and stream_svc.has_method("wilderness_atlas"):
+			eff_atlas = stream_svc.call("wilderness_atlas") as Dictionary
+	var camp_list: Array = []
+	for cv: Variant in _monster_camps.values():
+		if cv is Dictionary:
+			camp_list.append(cv)
+	return CapitalInteriorAndPatrol.plan_caravan_route(corridor_id, eff_atlas, camp_list, escort_strength)
+
+
+# ------------------------------------------------------------------------------
 # M1-11 Service Contract API
 # ------------------------------------------------------------------------------
 
@@ -472,6 +808,11 @@ func step_society_schedules(delta: float) -> void:
 	var w_id: String = str(w.WEATHER_MODES[w._weather_index]["id"])
 	if is_living_society_v2_active():
 		_living_society_v2.step_society(clampf(delta, 0.0, 0.1), hour_f, w_id)
+
+	_camp_sim_accum += delta
+	if _camp_sim_accum >= 0.25 and not _monster_camps.is_empty():
+		step_monster_camps(_camp_sim_accum, hour_f, w_id)
+		_camp_sim_accum = 0.0
 
 	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
 		var cur_q: String = str(w._quality_tier)
@@ -1104,6 +1445,9 @@ func cleanup_society_runtime() -> void:
 	_last_station_payload.clear()
 	_last_society_factions.clear()
 	_last_society_rumors.clear()
+	_monster_camps.clear()
+	_active_camp_raid_pressures.clear()
+	_camp_sim_accum = 0.0
 
 
 func _on_living_caravan_arrived(caravan_id: String, destination_district: String, trip_count: int) -> void:
@@ -1187,6 +1531,8 @@ func _on_tick_simulation(tick: int) -> void:
 		var clock_svc: Variant = _peer(&"world_clock")
 		var hour_f: float = float(clock_svc.call("get_world_hour")) if (clock_svc != null and clock_svc.has_method("get_world_hour")) else 9.5
 		_living_society_v2.step_society(dt_s, hour_f, "clear")
+		if not _monster_camps.is_empty():
+			step_monster_camps(dt_s, hour_f, "clear")
 
 
 func _on_capture_state() -> Dictionary:
@@ -1204,6 +1550,8 @@ func _on_capture_state() -> Dictionary:
 		var pop_snap: Variant = _npc_ecology.call("export_npc_population")
 		if pop_snap is Dictionary and not (pop_snap as Dictionary).is_empty():
 			out["npc_population"] = (pop_snap as Dictionary).duplicate(true)
+	if not _monster_camps.is_empty():
+		out["monster_camps"] = _monster_camps.duplicate(true)
 	return out
 
 
@@ -1223,6 +1571,9 @@ func _on_restore_state(data: Dictionary) -> Error:
 		if bool(_npc_ecology.call("restore_npc_population", pop_v as Dictionary)):
 			_npc_population_active = true
 			_npc_population_count = int((pop_v as Dictionary).get("count", _npc_population_count))
+	var camps_v: Variant = data.get("monster_camps", null)
+	if camps_v is Dictionary:
+		_monster_camps = (camps_v as Dictionary).duplicate(true)
 	return OK
 
 
