@@ -678,14 +678,14 @@ function buildHarpyRig(id, ctx = {}) {
     }
   });
 
-  // 4. NECK ([0, 99, 1]): Slender feminine bronze neck with layered feathered nape
+  // 4. NECK ([0, 99, 1]): Slender feminine bronze neck with layered feathered nape (single material bucket)
   partMat('neck', 'torso', [0, 99, 1], [-6, 96, -7], [6, 109, 7], ({ sweepY }) => {
     sweepY([
       [97, 0, 0.5, 4.6, 4.1, 4.6],
       [102, 0, 1.0, 3.9, 3.7, 4.2],
       [107, 0, 1.4, 3.9, 3.8, 4.1],
     ], 97, 107, (x, y, z, u, v) => {
-      if (z <= -1) return { color: plumeShade(x, y, z, -0.35), mat: 'feather' };
+      if (z <= -1) return { color: plumeShade(x, y, z, -0.35), mat: 'skin_living' };
       return { color: skinShade(x, y, z, u, v), mat: 'skin_living' };
     }, { pow: 2.05 });
   });

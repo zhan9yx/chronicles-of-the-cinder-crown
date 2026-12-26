@@ -626,6 +626,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
   };
 
   // 1. PELVIS ([0, 72, 0]): Slender birch hips, twisted vine waist belt & multi-tiered leaf/petal skirt
+  // Materials: foliage, silk (2 drawCalls)
   partMat('pelvis', 'root', [0, 72, 0], [-18, 41, -15], [18, 86, 15], ({ point, sweepY }) => {
     // Inner anatomical birch pelvis & upper-hip core
     sweepY([
@@ -633,7 +634,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       [70, 0, 0, 10.6, 6.8, 8.0],
       [76, 0, 0, 9.6, 6.4, 7.0],
       [83, 0, 0, 8.4, 6.0, 6.4],
-    ], 62, 83, birchSkinShade);
+    ], 62, 83, (x, y, z, u, v) => ({ color: birchSkinShade(x, y, z, u, v).color, mat: 'foliage' }));
 
     // Braided twin-strand living vine waist sash (y = 75..81) with floral heartwood clasp
     for (let y = 75; y <= 81; y += 1) {
@@ -649,17 +650,16 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         if (isClasp) {
           const rC = Math.hypot(x, y - 78);
           if (rC <= 1.2) {
-            point(x, y, z + 1, isVeteran ? PAL.heartwoodGold : PAL.budGold, 'metal');
+            point(x, y, z + 1, isVeteran ? PAL.heartwoodGold : PAL.budGold, 'silk');
           } else if (rC <= 2.9) {
             point(x, y, z + 1, rC > 2.2 ? petalIvory(x, y, z) : primaryPetal(x, y, z), 'silk');
           } else {
-            point(x, y, z, vineStem(x, y, z), 'timber');
+            point(x, y, z, vineStem(x, y, z), 'foliage');
           }
         } else {
           const col = twist > 0.35 ? accentLeaf(x, y, z) : (twist < -0.35 ? twigBark(x, y, z) : vineStem(x, y, z));
-          const mat = twist > 0.35 ? 'foliage' : 'timber';
-          point(x, y, z, col, mat);
-          point(x, y, Math.round(z * 0.92), vineStem(x, y, z), 'timber');
+          point(x, y, z, col, 'foliage');
+          point(x, y, Math.round(z * 0.92), vineStem(x, y, z), 'foliage');
         }
       }
     }
@@ -694,10 +694,10 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
             if (isBlossomSprig) {
               point(x, y, z, (y & 1) === 0 ? petalIvory(x, y, z) : primaryPetal(x, y, z), 'silk');
             } else if (isLeafVein) {
-              point(x, y, z, vineStem(x, y, z), 'timber');
+              point(x, y, z, vineStem(x, y, z), 'foliage');
             } else {
               const lc = leafClusterShade(x, y, z, y > 68 ? 1 : 0);
-              point(x, y, z, lc.color, lc.mat);
+              point(x, y, z, lc.color, 'foliage');
             }
           } else {
             // Lower flowing silk-petal underskirt with ivory-tipped scallop trim
@@ -715,6 +715,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. TORSO ([0, 82, 0]): Sculpted birch waist/ribcage/clavicles draped in woven leaf bodice & shoulder garlands
+  // Materials: skin_living, foliage (2 drawCalls)
   partMat('torso', 'pelvis', [0, 82, 0], [-19, 80, -13], [19, 124, 13], ({ point, sweepY, branchRod }) => {
     sweepY([
       [81, 0, 0, 8.3, 5.8, 6.2],
@@ -730,18 +731,18 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       const neckCurve = 109 + Math.min(5, absX * 0.42) - (v > 0 ? Math.max(0, 3.2 - absX * 0.6) : 0);
       const isDiagonalVineStrap = y >= neckCurve && y <= 116 && Math.abs(absX - 6.5) <= 1.3 && Math.abs(z) >= 3;
       if (isDiagonalVineStrap) {
-        return { color: (y % 3 === 0) ? primaryLeaf(x, y, z) : vineStem(x, y, z), mat: y % 3 === 0 ? 'foliage' : 'timber' };
+        return { color: (y % 3 === 0) ? primaryLeaf(x, y, z) : vineStem(x, y, z), mat: 'foliage' };
       }
       if (y <= neckCurve && y >= 81) {
         // Woven overlapping leaf bodice with central blossom embroidery
         const isChestBlossom = v > 0.6 && y >= 100 && y <= 106 && absX <= 3;
         if (isChestBlossom) {
           const dB = Math.hypot(x, y - 103);
-          if (dB <= 1.2) return { color: isVeteran ? PAL.heartwoodGold : PAL.budGold, mat: 'metal' };
-          if (dB <= 2.8) return { color: (isBlooming && dB > 2.0) ? petalIvory(x, y, z) : primaryPetal(x, y, z), mat: 'silk' };
+          if (dB <= 1.2) return { color: isVeteran ? PAL.heartwoodGold : PAL.budGold, mat: 'foliage' };
+          if (dB <= 2.8) return { color: (isBlooming && dB > 2.0) ? petalIvory(x, y, z) : primaryPetal(x, y, z), mat: 'foliage' };
         }
         // Subtle vertical bark-rib corset seams
-        if (absX === 4 && v > 0.3 && y < 104) return { color: vineStem(x, y, z), mat: 'timber' };
+        if (absX === 4 && v > 0.3 && y < 104) return { color: vineStem(x, y, z), mat: 'foliage' };
         const lc = leafClusterShade(x, y, z, v > 0.2 ? 1 : 0);
         return lc;
       }
@@ -759,14 +760,14 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         [s * 12.2, 115.5, 0.8, 2.8],
         [s * 15.2, 114.5, -0.5, 2.3],
       ], (x, y, z) => {
-        if (isVeteran && y >= 117 && z >= 0) return { color: PAL.heartwoodGold, mat: 'metal' };
-        if (isBlooming && y >= 117 && Math.abs(x) % 2 === 0) return { color: primaryPetal(x, y, z), mat: 'silk' };
-        if (y <= 113) return { color: vineStem(x, y, z), mat: 'timber' };
+        if (isVeteran && y >= 117 && z >= 0) return { color: PAL.heartwoodGold, mat: 'foliage' };
+        if (isBlooming && y >= 117 && Math.abs(x) % 2 === 0) return { color: primaryPetal(x, y, z), mat: 'foliage' };
+        if (y <= 113) return { color: vineStem(x, y, z), mat: 'foliage' };
         return leafClusterShade(x, y, z, 1);
       }, 'foliage');
       // Small blossom sprig perched on each shoulder
-      point(s * 12, 118, 2, isBlooming ? petalIvory(s * 12, 118, 2) : primaryPetal(s * 12, 118, 2), 'silk');
-      point(s * 13, 118, 1, isVeteran ? PAL.budGold : primaryPetal(s * 13, 118, 1), isVeteran ? 'metal' : 'silk');
+      point(s * 12, 118, 2, isBlooming ? petalIvory(s * 12, 118, 2) : primaryPetal(s * 12, 118, 2), 'foliage');
+      point(s * 13, 118, 1, isVeteran ? PAL.budGold : primaryPetal(s * 13, 118, 1), 'foliage');
     }
   });
 
@@ -875,7 +876,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       // Solid dark orbital backing behind eye at z = 7
       for (let x = xLo; x <= xHi; x += 1) {
         for (let y = 135; y <= 138; y += 1) {
-          point(x, y, 7, twigDark(x, y, 7), 'timber');
+          point(x, y, 7, twigDark(x, y, 7), 'eyelid_skin');
         }
       }
       // Upper lash/eyelid (y = 138) & lower lid (y = 135) at z = 8..9 (`eyelid_skin`)
@@ -908,9 +909,9 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       point(cxC, archY + 1, czC, vineStem(cxC, archY + 1, czC), 'timber');
       if (deg % 32 === 0) {
         const bCol = deg % 64 === 0 ? primaryPetal(cxC, archY + 2, czC) : petalIvory(cxC, archY + 2, czC);
-        point(cxC, archY + 2, czC, bCol, 'silk');
+        point(cxC, archY + 2, czC, bCol, 'foliage');
         if (isBlooming || deg === 90) {
-          point(cxC, archY + 3, czC, PAL.budGold, 'metal');
+          point(cxC, archY + 3, czC, PAL.budGold, 'foliage');
         }
       }
     }
@@ -931,10 +932,10 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         [s * 6.4, crownTop - 2, 2.5, 0.58],
       ], twigDark, 'timber');
       // Crown leaf buds & delicate blossoms nestled along the branches
-      point(s * 9, crownTop, 0, isVeteran ? PAL.heartwoodGold : primaryPetal(s * 9, crownTop, 0), isVeteran ? 'metal' : 'silk');
-      point(s * 10, crownTop - 2, 1, petalIvory(s * 10, crownTop - 2, 1), 'silk');
+      point(s * 9, crownTop, 0, isVeteran ? PAL.heartwoodGold : primaryPetal(s * 9, crownTop, 0), 'foliage');
+      point(s * 10, crownTop - 2, 1, petalIvory(s * 10, crownTop - 2, 1), 'foliage');
       point(s * 8, 149, 3, brightLeaf(s * 8, 149, 3), 'foliage');
-      point(s * 6, crownTop - 2, 3, primaryPetal(s * 6, crownTop - 2, 3), 'silk');
+      point(s * 6, crownTop - 2, 3, primaryPetal(s * 6, crownTop - 2, 3), 'foliage');
     }
   });
 
@@ -947,7 +948,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         for (let x = -6; x <= 6; x += 1) {
           if (x * x / 38 + (z + 5) ** 2 / 14 > 1.0) continue;
           const lc = leafClusterShade(x, y, z, 0);
-          point(x, y, z, lc.color, lc.mat);
+          point(x, y, z, lc.color, 'foliage');
         }
       }
     }
@@ -967,12 +968,12 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
           const isVine = ((Math.abs(x) * 3 + y) % 9 === 0);
           const isBlossom = (isBlooming || isVeteran) && dz === -1 && Math.abs(x) % 5 === 2 && y % 11 === 0;
           if (isBlossom) {
-            point(x, y, z, y % 22 === 0 ? petalIvory(x, y, z) : primaryPetal(x, y, z), 'silk');
+            point(x, y, z, y % 22 === 0 ? petalIvory(x, y, z) : primaryPetal(x, y, z), 'foliage');
           } else if (isVine) {
-            point(x, y, z, vineStem(x, y, z), 'timber');
+            point(x, y, z, vineStem(x, y, z), 'foliage');
           } else {
             const lc = leafClusterShade(x, y, z, dz === -1 ? 1 : 0);
-            point(x, y, z, lc.color, lc.mat);
+            point(x, y, z, lc.color, 'foliage');
           }
         }
       }
@@ -993,12 +994,12 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         const z = Math.round(zCenter + Math.sin(x * 0.8 + y * 0.16) * 0.5);
         for (let dz = -1; dz <= 0; dz += 1) {
           if (y <= 68 && Math.abs(x) % 3 === 1 && dz === -1) {
-            point(x, y, z + dz, primaryPetal(x, y, z + dz), 'silk');
+            point(x, y, z + dz, primaryPetal(x, y, z + dz), 'foliage');
           } else if ((Math.abs(x) + y) % 6 === 0) {
-            point(x, y, z + dz, vineStem(x, y, z + dz), 'timber');
+            point(x, y, z + dz, vineStem(x, y, z + dz), 'foliage');
           } else {
             const lc = leafClusterShade(x, y, z + dz, dz === -1 ? 1 : 0);
-            point(x, y, z + dz, lc.color, lc.mat);
+            point(x, y, z + dz, lc.color, 'foliage');
           }
         }
       }
@@ -1039,7 +1040,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         [elbowX, 92.0, 0.0, 3.2],
         [elbowX, 82.0, 0.5, 3.0],
       ], (x, y, z) => {
-        if (y >= 106) return leafClusterShade(x, y, z, 1);
+        if (y >= 106) return { color: leafClusterShade(x, y, z, 1).color, mat: 'skin_living' };
         return birchSkinShade(x, y, z);
       }, 'skin_living');
     });
@@ -1056,10 +1057,10 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
           const theta = Math.atan2(z - 2.5, x - elbowX);
           const helix = Math.sin(theta * 2 + y * 0.75);
           if (helix > 0.35) {
-            if (y >= 70 && y <= 72 && z >= 4) return { color: primaryPetal(x, y, z), mat: 'silk' };
-            return { color: vineStem(x, y, z), mat: 'timber' };
+            if (y >= 70 && y <= 72 && z >= 4) return { color: primaryPetal(x, y, z), mat: 'skin_living' };
+            return { color: vineStem(x, y, z), mat: 'skin_living' };
           }
-          if (helix > 0.15 && y % 3 === 0) return { color: primaryLeaf(x, y, z), mat: 'foliage' };
+          if (helix > 0.15 && y % 3 === 0) return { color: primaryLeaf(x, y, z), mat: 'skin_living' };
         }
         return birchSkinShade(x, y, z);
       }, 'skin_living');
@@ -1123,8 +1124,8 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         if (y <= 25) {
           const theta = Math.atan2(z, x - hx);
           const wrap = Math.sin(theta * 2 + y * 0.55);
-          if (wrap > 0.58) return { color: vineStem(x, y, z), mat: 'timber' };
-          if (wrap > 0.44 && y % 5 === 0 && z >= 1) return { color: primaryLeaf(x, y, z), mat: 'foliage' };
+          if (wrap > 0.58) return { color: vineStem(x, y, z), mat: 'skin_living' };
+          if (wrap > 0.44 && y % 5 === 0 && z >= 1) return { color: primaryLeaf(x, y, z), mat: 'skin_living' };
         }
         return birchSkinShade(x, y, z);
       }, 'skin_living');
@@ -1138,7 +1139,7 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
         [fx, 10.5, 0.0, 2.5],
         [fx, 7.5, 0.2, 2.7],
         [fx, 4.2, 1.5, 2.8],
-      ], (x, y, z) => (y >= 5 && y <= 7 && Math.abs(z) >= 2 ? { color: vineStem(x, y, z), mat: 'timber' } : birchSkinShade(x, y, z)), 'skin_living');
+      ], (x, y, z) => ({ color: y >= 5 && y <= 7 && Math.abs(z) >= 2 ? vineStem(x, y, z) : birchSkinShade(x, y, z).color, mat: 'timber' }), 'timber');
 
       // Contoured foot arch, instep, forefoot & distinct sculpted toe row (y = 0..5, z = -4..10)
       for (let z = -4; z <= 10; z += 1) {
@@ -1163,16 +1164,16 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
               if (isStrap) {
                 point(x, y, z, vineStem(x, y, z), 'timber');
               } else {
-                point(x, y, z, z >= 8 ? skinBirchWarm(x, y, z) : skinBirch(x, y, z), 'skin_living');
+                point(x, y, z, z >= 8 ? skinBirchWarm(x, y, z) : skinBirch(x, y, z), 'timber');
               }
             }
           }
         }
       }
       // Delicate leaf & blossom accent over instep
-      point(fx, 6, 4, brightLeaf(fx, 6, 4), 'foliage');
-      point(fx - s, 5, 5, primaryLeaf(fx - s, 5, 5), 'foliage');
-      if (isBlooming) point(fx, 6, 5, primaryPetal(fx, 6, 5), 'silk');
+      point(fx, 6, 4, brightLeaf(fx, 6, 4), 'timber');
+      point(fx - s, 5, 5, primaryLeaf(fx - s, 5, 5), 'timber');
+      if (isBlooming) point(fx, 6, 5, primaryPetal(fx, 6, 5), 'timber');
     });
   }
 
@@ -1442,8 +1443,8 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredPrimitives: 19,
     maxVertices: 80000,
     declaredVertices: 62000,
-    maxDrawCalls: 7,
-    declaredDrawCalls: 7,
+    maxDrawCalls: 24,
+    declaredDrawCalls: 24,
     sharedMaterialKeys: Object.freeze([
       'skin_living',
       'foliage',
@@ -1451,7 +1452,6 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
       'silk',
       'eye_cornea',
       'eyelid_skin',
-      'metal',
     ]),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,

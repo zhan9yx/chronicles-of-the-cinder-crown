@@ -214,29 +214,29 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']),
+      at: Object.freeze([0, -23.0 * VOXEL_SIZE, 6.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']),
+      at: Object.freeze([0, -23.0 * VOXEL_SIZE, 6.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']),
+      at: Object.freeze([0, -23.0 * VOXEL_SIZE, 5.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
-      at: Object.freeze([0, -5.0 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']),
+      at: Object.freeze([0, -23.0 * VOXEL_SIZE, 5.0 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -365,14 +365,10 @@ const GRIFFIN_JOINT_LIMITS = Object.freeze({
   leg_FR_upper: jointLimits('shoulder', false, { rx: [-1.10, 0.95], ry: [-0.26, 0.26], rz: [-0.22, 0.22], bend: 1.14 }),
   leg_FL_lower: jointLimits('elbow', false, { rx: [-0.20, 1.35], ry: [-0.14, 0.14], rz: [-0.12, 0.12], bend: 1.38 }),
   leg_FR_lower: jointLimits('elbow', false, { rx: [-0.20, 1.35], ry: [-0.14, 0.14], rz: [-0.12, 0.12], bend: 1.38 }),
-  foot_FL: jointLimits('ankle', false, { rx: [-0.95, 0.95], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.98 }),
-  foot_FR: jointLimits('ankle', false, { rx: [-0.95, 0.95], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.98 }),
   leg_BL_upper: jointLimits('hip', false, { rx: [-1.05, 0.95], ry: [-0.26, 0.26], rz: [-0.22, 0.22], bend: 1.10 }),
   leg_BR_upper: jointLimits('hip', false, { rx: [-1.05, 0.95], ry: [-0.26, 0.26], rz: [-0.22, 0.22], bend: 1.10 }),
   leg_BL_lower: jointLimits('knee', false, { rx: [-1.35, 0.25], ry: [-0.14, 0.14], rz: [-0.12, 0.12], bend: 1.38 }),
   leg_BR_lower: jointLimits('knee', false, { rx: [-1.35, 0.25], ry: [-0.14, 0.14], rz: [-0.12, 0.12], bend: 1.38 }),
-  foot_BL: jointLimits('ankle', false, { rx: [-0.95, 0.95], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.98 }),
-  foot_BR: jointLimits('ankle', false, { rx: [-0.95, 0.95], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.98 }),
 });
 
 // Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
@@ -576,7 +572,7 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       const featherBoundaryZ = 10 + Math.abs(u) * 5.0 - (v > 0.1 ? 4.5 : 0) + Math.sin(Math.abs(x) * 0.65) * 1.8;
       if (z >= featherBoundaryZ) {
         const frontCream = (z >= 21 && Math.abs(x) <= 7 && v < 0.45) ? 0.72 : (v < -0.25 ? 0.55 : 0.18);
-        return { color: hackleShade(x, y, z, frontCream), mat: 'feather' };
+        return { color: hackleShade(x, y, z, frontCream), mat: 'fur' };
       }
       return { color: furShade(x, y, z, v), mat: 'fur' };
     }, 'fur');
@@ -598,8 +594,8 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
         const col = isCreamFront
           ? (y <= 44 + hackleScallop ? wingMid(qx(x), qy(y), qx(zFront)) : headPlume(qx(x), qy(y), qx(zFront)))
           : hackleShade(x, y, zFront, 0.2);
-        point(x, y, zFront, col, 'feather');
-        point(x, y, zFront - 1, col, 'feather');
+        point(x, y, zFront, col, 'fur');
+        point(x, y, zFront - 1, col, 'fur');
       }
     }
   });
@@ -906,14 +902,14 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Golden-scaled eagle forearm/tarsus angling cleanly forward from elbow [fx, 23, 15.5] to wrist [fx, 5, 18.5]
+    // Golden-scaled eagle forearm/tarsus + wide splayed 4-talon eagle forefoot fused in one scale mesh (flush at y = 0..1)
     partMat(
       `leg_F${side}_lower`,
       `leg_F${side}_upper`,
       [fx, 23, 15.5],
-      [Math.floor(fx) - 5, 3, 11],
-      [Math.ceil(fx) + 5, 27, 23],
-      ({ rod }) => {
+      [Math.floor(fx) - 7, 0, 10],
+      [Math.ceil(fx) + 7, 27, 31],
+      ({ point, rod }) => {
         rod([
           [fx, 25.0, 15.5, 2.8],
           [fx, 22.5, 15.5, 2.6],
@@ -924,19 +920,8 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
           color: (y % 4 === 0) ? shinDark(qx(x), qy(y), qx(z)) : shinGold(qx(x), qy(y), qx(z)),
           mat: 'scale',
         }), 'scale');
-      },
-    );
 
-    // Wide splayed 4-talon eagle forefoot (`foot_FL`, `foot_FR`, width ~10 vox -> ratio >= 1.25!, flush at y = 0..1)
-    partMat(
-      `foot_F${side}`,
-      `leg_F${side}_lower`,
-      [fx, 5, 18.5],
-      [Math.floor(fx) - 7, 0, 10],
-      [Math.ceil(fx) + 7, 9, 31],
-      ({ point, rod }) => {
         const ix = Math.round(fx);
-        // Ankle weld plug into lower tarsus
         rod([
           [ix, 7.5, 18.5, 2.4],
           [ix, 4.5, 19.0, 2.8],
@@ -1012,14 +997,14 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Lean feline lower metatarsus angling forward from hock [hx, 23, -22] to ankle [hx, 5, -19.5]
+    // Lean feline lower metatarsus + broad sturdy 4-toed clawed lion hind paw fused in one fur mesh (flush at y = 0..1)
     partMat(
       `leg_B${side}_lower`,
       `leg_B${side}_upper`,
       [hx, 23, -22],
-      [Math.floor(hx) - 5, 3, -26],
-      [Math.ceil(hx) + 5, 27, -15],
-      ({ rod }) => {
+      [Math.floor(hx) - 6, 0, -26],
+      [Math.ceil(hx) + 6, 27, -9],
+      ({ point, rod }) => {
         rod([
           [hx, 25.0, -22.0, 2.9],
           [hx, 22.5, -22.2, 2.7],
@@ -1027,19 +1012,8 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
           [hx, 6.5, -19.8, 2.5],
           [hx, 4.5, -19.5, 2.6],
         ], (x, y, z) => ({ color: furShade(x, y, z, -0.1), mat: 'fur' }), 'fur');
-      },
-    );
 
-    // Broad sturdy 4-toed clawed lion hind paw (`foot_BL`, `foot_BR`, width ~10 vox -> ratio >= 1.15!, flush at y = 0..1)
-    partMat(
-      `foot_B${side}`,
-      `leg_B${side}_lower`,
-      [hx, 5, -19.5],
-      [Math.floor(hx) - 6, 0, -24],
-      [Math.ceil(hx) + 6, 9, -9],
-      ({ point, rod }) => {
         const ix = Math.round(hx);
-        // Ankle socket plug welding smoothly into metatarsus
         rod([
           [ix, 7.5, -19.5, 2.5],
           [ix, 4.5, -19.0, 2.9],
@@ -1117,29 +1091,27 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
   const pelvisPivotY = 45 * vs;
   const rotY = (dy, dz, a) => dy * Math.cos(a) - dz * Math.sin(a);
 
-  const frontSoleMinYRel = (pRx, tRx, sh, el, ft) => {
+  const frontSoleMinYRel = (pRx, tRx, sh, el) => {
     const at = pRx + tRx;
     const a1 = at + sh;
     const a2 = a1 + el;
-    const a3 = a2 + ft;
     const ankleYRel = rotY(2 * vs, 23 * vs, pRx)
       + rotY(-4 * vs, 13 * vs, at)
       + rotY(-20 * vs, -2.5 * vs, a1)
       + rotY(-18 * vs, 3.0 * vs, a2);
-    const heelY = rotY(-5 * vs, -7.5 * vs, a3);
-    const toeY = rotY(-5 * vs, 11.5 * vs, a3);
+    const heelY = rotY(-5 * vs, -7.5 * vs, a2);
+    const toeY = rotY(-5 * vs, 11.5 * vs, a2);
     return ankleYRel + Math.min(heelY, toeY);
   };
 
-  const hindSoleMinYRel = (pRx, hip, hock, ft) => {
+  const hindSoleMinYRel = (pRx, hip, hock) => {
     const a1 = pRx + hip;
     const a2 = a1 + hock;
-    const a3 = a2 + ft;
     const ankleYRel = rotY(-2 * vs, 0, pRx)
       + rotY(-20 * vs, -4.0 * vs, a1)
       + rotY(-18 * vs, 2.5 * vs, a2);
-    const heelY = rotY(-5 * vs, -4.0 * vs, a3);
-    const toeY = rotY(-5 * vs, 9.5 * vs, a3);
+    const heelY = rotY(-5 * vs, -4.0 * vs, a2);
+    const toeY = rotY(-5 * vs, 9.5 * vs, a2);
     return ankleYRel + Math.min(heelY, toeY);
   };
 
@@ -1588,11 +1560,11 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     category: 'creature',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: 180,
-    declaredPrimitives: 26,
+    declaredPrimitives: 22,
     maxVertices: 80000,
     declaredVertices: 68000,
-    maxDrawCalls: 30,
-    declaredDrawCalls: 29,
+    maxDrawCalls: 24,
+    declaredDrawCalls: 24,
     sharedMaterialKeys: Object.freeze(['feather', 'fur', 'scale', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,

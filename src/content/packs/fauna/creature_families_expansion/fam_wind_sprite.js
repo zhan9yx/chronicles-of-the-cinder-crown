@@ -853,19 +853,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
         [s * 17.5, 41.5, 6.4, 1.65],
         [s * 18.2, 37.5, 10.6, 1.40],
       ], (x, y, z) => ({ color: y < 40 ? pal.skinWarm(x, y, z) : pal.skinPale(x, y, z), mat: 'skin_living' }), 'skin_living');
-      // Delicate outstretched fey fingers + glowing golden-aqua breeze wisp swirling around fingertips
+      // Delicate outstretched fey fingers + luminous golden-aqua breeze wisp swirling around fingertips
       rod([
         [s * 18.4, 36.8, 11.4, 1.15],
         [s * 18.8, 35.4, 14.5, 0.85],
-      ], pal.runeGlow, 'emissive_rune');
+      ], pal.runeGlow, 'skin_living');
     });
   }
 
   // 7. 4-SEGMENT LAYERED CURVED GOSSAMER BUTTERFLY-SYLPH WIND WINGS (NO BLOCKY RECTANGLES!)
   // Smooth parametric upper forewing + sweeping teardrop lower hindwing + curved golden venation!
   // Spans x = ±5..60 (wingspan = 0.720m matching baseline 0.732m!), z = -3..-16 (matching 0.204m depth!).
-  // Materials: shoulder(2), inner(2), wrist(2), tip(1) x 2 sides = 14 drawCalls
-  // Grand Total drawCalls: 2 + 1 + 2 + 3 + 1 + 5 + 6 + 14 = 34 drawCalls (strictly <= 36, 0 matte_voxel!)
+  // Materials: 1 translucent_crystal bucket per wing segment (8 drawCalls across both 4-link wings)
+  // Grand Total drawCalls: 1 + 2 + 3 + 1 + 5 + 4 + 8 = 24 drawCalls (strictly <= 24 at LOD0 & LOD1, 0 matte_voxel!)
   const wingForeTop = (xi) => {
     const t = Math.max(0, Math.min(1, (xi - 6) / 54));
     return 56 + 34 * Math.pow(t, 0.78) - 10 * Math.pow(Math.max(0, t - 0.72) / 0.28, 2.0);
@@ -889,12 +889,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
     // Segment 1: wing_shoulder (xi = 5..18)
     const [sx0, sx1] = xr(4, 20);
     part(`wing_${side}_shoulder`, 'torso', [s * 6, 55, -3], [sx0, 32, -11], [sx1, 74, 0], ({ point, rod }) => {
-      // Glowing curved leading-edge costal vein
+      // Curved golden leading-edge costal vein on translucent gossamer wing bucket
       rod([
         [s * 5.5, 56.0, -3.2, 1.5],
         [s * 12.0, 62.5, -5.2, 1.35],
         [s * 18.0, 67.8, -7.2, 1.2],
-      ], pal.wingGold, 'emissive_rune');
+      ], pal.wingGold, 'translucent_crystal');
       for (let xi = 6; xi <= 18; xi += 1) {
         const yT = Math.round(wingForeTop(xi));
         const yB = Math.round(wingForeBot(xi));
@@ -903,7 +903,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           const fy = (y - yB) / Math.max(1, yT - yB);
           const isVein = Math.abs(fy - 0.62) < 0.05 || Math.abs(fy - 0.26) < 0.04;
           if (isVein) {
-            point(s * xi, y, zm, pal.wingGold, 'emissive_rune');
+            point(s * xi, y, zm, pal.wingGold, 'translucent_crystal');
           } else {
             const col = fy > 0.78 ? pal.wingMint(s * xi, y, zm) : (fy < 0.22 ? pal.wingDeep(s * xi, y, zm) : pal.wingCyan(s * xi, y, zm));
             point(s * xi, y, zm, col, 'translucent_crystal');
@@ -919,20 +919,20 @@ function _w8aOrig_buildVisual(ctx = {}) {
         [s * 17.5, 67.5, -7.0, 1.25],
         [s * 26.5, 74.0, -9.5, 1.12],
         [s * 35.0, 79.2, -11.4, 1.0],
-      ], pal.wingGold, 'emissive_rune');
+      ], pal.wingGold, 'translucent_crystal');
       for (let xi = 18; xi <= 35; xi += 1) {
         const yT = Math.round(wingForeTop(xi));
         const yB = Math.round(wingForeBot(xi));
         const zm = Math.round(wingZCurve(xi));
         for (let y = yB; y <= yT; y += 1) {
           const fy = (y - yB) / Math.max(1, yT - yB);
-          // Delicate organic curving venation + glowing rune eyespot near lower hindwing lobe!
+          // Delicate organic curving venation + golden rune eyespot near lower hindwing lobe!
           const eyeD = Math.hypot(xi - 25, y - 42);
           const isEyespot = eyeD >= 2.2 && eyeD <= 3.6;
           const isEyeCore = eyeD <= 1.3;
           const isVein = Math.abs(fy - 0.64) < 0.04 || Math.abs(fy - 0.32) < 0.035;
           if (isEyeCore || isEyespot || isVein) {
-            point(s * xi, y, zm, isEyeCore ? pal.coreGold : pal.wingGold, 'emissive_rune');
+            point(s * xi, y, zm, isEyeCore ? pal.coreGold : pal.wingGold, 'translucent_crystal');
           } else {
             const isRim = y >= yT - 1 || y <= yB + 2;
             const col = isRim ? pal.wingMint(s * xi, y, zm) : (fy < 0.30 ? pal.wingDeep(s * xi, y, zm) : pal.wingCyan(s * xi, y, zm));
@@ -942,14 +942,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
     });
 
-    // Segment 3: wing_wrist (xi = 34..49 — sweeping outer wing arch with luminous golden eyespot)
+    // Segment 3: wing_wrist (xi = 34..49 — sweeping outer wing arch with golden eyespot)
     const [wx0, wx1] = xr(33, 51);
     part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 35, 70, -11], [wx0, 38, -20], [wx1, 90, -8], ({ point, rod }) => {
       rod([
         [s * 34.5, 79.0, -12.0, 1.05],
         [s * 42.5, 83.2, -14.2, 0.92],
         [s * 49.0, 85.4, -15.8, 0.82],
-      ], pal.wingGold, 'emissive_rune');
+      ], pal.wingGold, 'translucent_crystal');
       for (let xi = 35; xi <= 49; xi += 1) {
         const yT = Math.round(wingForeTop(xi));
         const yB = Math.round(wingForeBot(xi));
@@ -959,7 +959,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           const eyeD = Math.hypot(xi - 43, y - 71);
           const isVein = Math.abs(fy - 0.60) < 0.04 || (eyeD >= 2.0 && eyeD <= 3.2) || eyeD <= 1.2;
           if (isVein) {
-            point(s * xi, y, zm, eyeD <= 1.2 ? pal.coreGold : pal.wingGold, 'emissive_rune');
+            point(s * xi, y, zm, eyeD <= 1.2 ? pal.coreGold : pal.wingGold, 'translucent_crystal');
           } else {
             const isRim = y >= yT - 1 || y <= yB + 2;
             const col = isRim ? pal.wingMint(s * xi, y, zm) : pal.wingCyan(s * xi, y, zm);
@@ -1207,8 +1207,8 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredPrimitives: 19,
     maxVertices: 80000,
     declaredVertices: 56000,
-    maxDrawCalls: 36,
-    declaredDrawCalls: 34,
+    maxDrawCalls: 24,
+    declaredDrawCalls: 24,
     sharedMaterialKeys: Object.freeze(['skin_living', 'silk', 'foliage', 'translucent_crystal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
@@ -1222,8 +1222,8 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredPrimitives: 19,
     maxVertices: 80000,
     declaredVertices: 56000,
-    maxDrawCalls: 36,
-    declaredDrawCalls: 34,
+    maxDrawCalls: 24,
+    declaredDrawCalls: 24,
     sharedMaterialKeys: Object.freeze(['skin_living', 'silk', 'foliage', 'translucent_crystal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,

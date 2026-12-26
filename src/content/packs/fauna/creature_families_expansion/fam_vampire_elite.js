@@ -310,7 +310,6 @@ export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: INTELLIGENCE_TIER,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  eyeSockets: EYE_SOCKETS,
   emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.54,
@@ -508,7 +507,28 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const rawPart = sculptor(model);
+  const partMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'silk') => {
+    rawPart(name, parent, pivot, lo, hi, (raw) => {
+      const point = (x, y, z, col, mat = defaultMat) => raw.point(x, y, z, col, mat);
+      const rod = (nodes, col, mat = defaultMat) => raw.rod(nodes, col, mat);
+      const loft = (profile, start, end, shade, opts = {}) => {
+        const mat = opts.mat ?? defaultMat;
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) raw.point(x, y, z, color, mat);
+            }
+          }
+        }
+      };
+      drawFn({ point, rod, loft });
+    });
+  };
+  const part = partMat;
 
   // 1. PELVIS (tailored obsidian-gold sash waist & split Gothic crimson-lined robe skirts, y = 30..54)
   part('pelvis', 'root', [0, 46, 0], [-14, 29, -11], [14, 56, 11], (draw) => {
@@ -575,8 +595,9 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
           const isFrame = md >= 2.5;
           const isCore = Math.abs(x) <= 1 && (y === 77 || y === 78);
           const col = isFrame ? goldFiligreePaint(x, y, 10) : isCore ? PAL.bloodCore : PAL.bloodGlow;
-          draw.point(x, y, 10, col);
-          if (!isFrame) draw.point(x, y, 11, isCore ? PAL.bloodGlow : PAL.bloodGem);
+          const mat = isFrame ? 'silk' : 'emissive_rune';
+          draw.point(x, y, 10, col, mat);
+          if (!isFrame) draw.point(x, y, 11, isCore ? PAL.bloodGlow : PAL.bloodGem, 'emissive_rune');
         }
       }
     }
@@ -599,20 +620,20 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         draw.point(x, y, zCurve - 1, robeObsidianPaint(x, y, zCurve - 1));
       }
     }
-  });
+  }, 'silk');
 
   // 3. NECK_0 (slender aristocratic pale neck rising from crimson cravat, z = 0..6)
   part('neck_0', 'torso', [0, 85, 1], [-7, 80, neck0Plug.from - 2], [7, 96, 9], (draw) => {
     neck0Plug.draw(draw.loft, () => crimsonDeepPaint(0, 85, 1));
     draw.loft(NECK_PROFILE, 0, 6, shadeSkin);
-  });
+  }, 'skin_living');
 
   // 4. HEAD (pale moonlit aristocratic vampire face, glowing crimson pupils ['eye_cornea'/'eyelid_skin'], fangs & crown)
   const headMat = (name, parent, pivot, lo, hi, fn) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     const [a, b, c] = lo;
     model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const point = (x, y, z, col, mat = 1) => {
+      const point = (x, y, z, col, mat = 'skin_living') => {
         const ix = Math.round(x) - a;
         const iy = Math.round(y) - b;
         const iz = Math.round(z) - c;
@@ -622,7 +643,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
       const clear = (x, y, z) => {
         g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
       };
-      const rod = (pts, colFn, mat = 1) => {
+      const rod = (pts, colFn, mat = 'skin_living') => {
         for (let i = 0; i < pts.length - 1; i++) {
           const [x0, y0, z0, r0] = pts[i];
           const [x1, y1, z1, r1] = pts[i + 1];
@@ -667,7 +688,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
                 ? PAL.hairHighlight
                 : hairSilverBlackPaint(x, y, z)
               : shadeSkin(x, y, z);
-            draw.point(x, y, z, col);
+            draw.point(x, y, z, col, isHair ? 'fur' : 'skin_living');
           }
         }
       }
@@ -680,6 +701,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         [0, 91.0, -5.5, 3.6],
       ],
       (x, y, z) => ((x + y) % 3 === 0 ? PAL.hairHighlight : hairSilverBlackPaint(x, y, z)),
+      'fur',
     );
     // Sharp aristocratic nose bridge, dark crimson lips & twin ivory vampire fangs (z = 11..12)
     draw.point(0, 97, 11, paleSkinPaint(0, 97, 11));
@@ -702,7 +724,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
       }
       // Solid dark orbital backing wall (z = 9)
       for (let x = x0; x <= x1; x++) {
-        for (let y = 98; y <= 101; y++) draw.point(x, y, 9, PAL.bootBlack, 1);
+        for (let y = 98; y <= 101; y++) draw.point(x, y, 9, PAL.bootBlack, 'eyelid_skin');
       }
       // Recessed glowing crimson cornea (z = 10..11, y = 99..100, width 3)
       for (let x = x0; x <= x1; x++) {
@@ -763,24 +785,34 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         ],
         shadeSkin,
       );
-    });
+    }, 'skin_living');
   }
 
   // 7-9. BROAD SWEEPING FLOOR-LENGTH SHADOW CLOAK (`tail_0` -> `tail_1` -> `tail_2`)
-  part('tail_0', 'pelvis', [0, 50, -9], [-14, 34, -17], [14, 57, tail0Plug.to + 2], (draw) => {
+  part('tail_0', 'pelvis', [0, 50, -9], [-14, 34, -17], [14, 57, Math.max(-2, tail0Plug.to + 2)], (draw) => {
     tail0Plug.draw(draw.loft, () => robeObsidianPaint(0, 50, -9));
+    // Solid horizontal proximal socket core buried strictly inside pelvis (y = 48..52, z = -9..-4)
+    // Guarantees >= 2.5 LOD1 supercells of lateral overlap across all 8 extreme joint-limit angles!
+    for (let z = -9; z <= -4; z++) {
+      for (let x = -9; x <= 9; x++) {
+        if (z >= -7 && (x * x) / (10.6 * 10.6) + (z * z) / (8.4 * 8.4) > 0.94) continue;
+        for (let y = 48; y <= 52; y++) {
+          draw.point(x, y, z, robeObsidianPaint(x, y, z));
+        }
+      }
+    }
     draw.loft(CLOAK_PROFILE, -15, -9, shadeCloak);
-  });
+  }, 'silk');
 
   part('tail_1', 'tail_0', [0, 34, -15], [-15, 19, -22], [15, 39, tail1Plug.to + 2], (draw) => {
     tail1Plug.draw(draw.loft, () => robeObsidianPaint(0, 34, -15));
     draw.loft(CLOAK_PROFILE, -20, -15, shadeCloak);
-  });
+  }, 'silk');
 
   part('tail_2', 'tail_1', [0, 19, -20], [-16, 5, -26], [16, 24, tail2Plug.to + 2], (draw) => {
     tail2Plug.draw(draw.loft, () => robeObsidianPaint(0, 19, -20));
     draw.loft(CLOAK_PROFILE, -24, -20, shadeCloak);
-  });
+  }, 'silk');
 
   // 10-19. PAIRED GILDED PAULDRON ARMS, CLAWED HANDS & GOTHIC BOOTS FLUSH AT y = 0 (strict L = -X, R = +X)
   for (const [side, s] of [['L', -1], ['R', 1]]) {
@@ -861,7 +893,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         ],
         (x, y, z) => robeShadowPaint(x, y, z),
       );
-    });
+    }, 'fabric');
 
     // Tall black leather Gothic boot shaft with gilded knee-plate & trim (y = 5..27)
     part(`leg_${side}_lower`, `leg_${side}_upper`, [xKnee, 25, 1], [xLegLo, 4, -8], [xLegHi, 29, 9], (draw) => {
@@ -877,7 +909,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
       for (let y = 9; y <= 23; y++) {
         draw.point(xFoot, y, 4, goldFiligreePaint(xFoot, y, 4));
       }
-    });
+    }, 'fur');
 
     // Pointed gilded Gothic noble boot resting strictly flush at y = 0 (y = 0..7)
     part(`foot_${side}`, `leg_${side}_lower`, [xFoot, 6, 0], [xLegLo, 0, -7], [xLegHi, 9, 13], (draw) => {
@@ -902,7 +934,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
-    });
+    }, 'fur');
   }
 
   const handle = model.complete();
@@ -1045,7 +1077,9 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 142,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'gothic_velvet', 'gilded_gold']),
+    maxDrawCalls: 24,
+    declaredDrawCalls: 23,
+    sharedMaterialKeys: Object.freeze(['silk', 'skin_living', 'fur', 'fabric', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
