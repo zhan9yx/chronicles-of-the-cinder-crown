@@ -51,10 +51,14 @@ import {
   smoothstep,
 } from './HumanoidBodyCage.js';
 import {
+  DEFAULT_FACE_STYLE,
+  FACE_STYLE_IDS,
   HEAD_MATERIAL_KEYS,
   REV_C3_EYE_SPEC,
   checkExpressionCollision,
   createHumanoid17ExpressionSpec,
+  resolveFaceStyle,
+  sculptHeadModule,
   sculptRevC3HeadModule,
 } from './HeadModule.js';
 import {
@@ -67,6 +71,8 @@ import {
 } from './AppearanceComponents.js';
 
 export {
+  DEFAULT_FACE_STYLE,
+  FACE_STYLE_IDS,
   VoxelCraftGrid,
   buildCraftAssetHandle,
   lerpColorHex,
@@ -572,24 +578,42 @@ export function sculptReusableHumanoidBody(brush, options = {}) {
   // ============================================================================
   const neckStartY = landmarks.neckBaseY - 0.008;
   const neckEndY = landmarks.chinY + 0.020;
-  brush.loftYM(
-    neckStartY,
-    neckEndY,
-    (_yM, t) => {
-      // Strictly cap neck radius so sculpted neck stays <= 0.12m (11 voxels = 0.11m on standard!)
-      const rx = Math.min(0.0585, (0.059 - t * 0.006) * s.neckXZ);
-      const rzF = Math.min(0.058, (0.057 - t * 0.005) * s.neckXZ);
-      const rzB = Math.min(0.059, (0.058 - t * 0.005) * s.neckXZ);
-      const czM = (-0.012 + t * 0.014) * s.neckXZ;
-      return [0, czM, rx, rzF, rzB, 2.08, 2.08];
-    },
-    (gx, gy, gz, wx, wy, wz) => {
-      if (wy > landmarks.chinY - 0.004) return skinUnder(gx, gy, gz);
-      if (wz > 0.024 && Math.abs(wx) < 0.018 && wy < landmarks.clavicleY + 0.014) return skinUnder(gx, gy, gz);
-      return wz < -0.015 ? skinWarm(gx, gy, gz) : skinBase(gx, gy, gz);
-    },
-    'skin_living'
-  );
+  const isPlanarNoir = resolveFaceStyle(options.faceStyle) === 'planar_noir';
+  const planarNeckFlat = scaleLinearHex(palette.skinBaseHex, 0.78);
+  if (isPlanarNoir) {
+    // Clean flat Option A shadowed neck block plugging seamlessly into planar chin (<= 0.11m width)
+    const neckHalfX = Math.min(5, Math.max(4, Math.round(0.048 * s.neckXZ / vs)));
+    const neckHalfZ = Math.min(5, Math.max(4, Math.round(0.046 * s.neckXZ / vs)));
+    brush.boxV(
+      -neckHalfX,
+      Math.floor(neckStartY / vs),
+      -neckHalfZ,
+      neckHalfX,
+      Math.ceil(neckEndY / vs),
+      neckHalfZ,
+      planarNeckFlat,
+      'skin_living'
+    );
+  } else {
+    brush.loftYM(
+      neckStartY,
+      neckEndY,
+      (_yM, t) => {
+        // Strictly cap neck radius so sculpted neck stays <= 0.12m (11 voxels = 0.11m on standard!)
+        const rx = Math.min(0.0585, (0.059 - t * 0.006) * s.neckXZ);
+        const rzF = Math.min(0.058, (0.057 - t * 0.005) * s.neckXZ);
+        const rzB = Math.min(0.059, (0.058 - t * 0.005) * s.neckXZ);
+        const czM = (-0.012 + t * 0.014) * s.neckXZ;
+        return [0, czM, rx, rzF, rzB, 2.08, 2.08];
+      },
+      (gx, gy, gz, wx, wy, wz) => {
+        if (wy > landmarks.chinY - 0.004) return skinUnder(gx, gy, gz);
+        if (wz > 0.024 && Math.abs(wx) < 0.018 && wy < landmarks.clavicleY + 0.014) return skinUnder(gx, gy, gz);
+        return wz < -0.015 ? skinWarm(gx, gy, gz) : skinBase(gx, gy, gz);
+      },
+      'skin_living'
+    );
+  }
 
   // ============================================================================
   // 4. RELAXED A-STANCE ARMS (SLOPED DELTOIDS + BENT ELBOWS + 5-DIGIT HANDS)
@@ -638,8 +662,8 @@ export function sculptReusableHumanoidBody(brush, options = {}) {
     const thBase = [wr[0] - sgn * 0.008 * handS, wr[1] - 0.022 * handS, wr[2] + 0.030 * handS];
     const thMid = [wr[0] - sgn * 0.016 * handS, wr[1] - 0.050 * handS, wr[2] + 0.054 * handS];
     const thTip = [wr[0] - sgn * 0.022 * handS, wr[1] - 0.072 * handS, wr[2] + 0.062 * handS];
-    brush.capsuleM(thBase, thMid, Math.max(0.007, 0.010 * handS), Math.max(0.0065, 0.009 * handS), skinBase, 'skin_living');
-    brush.capsuleM(thMid, thTip, Math.max(0.0065, 0.009 * handS), Math.max(0.006, 0.0075 * handS), skinLit, 'skin_living');
+    brush.capsuleM(thBase, thMid, Math.max(0.0074, 0.010 * handS), Math.max(0.0072, 0.009 * handS), skinBase, 'skin_living');
+    brush.capsuleM(thMid, thTip, Math.max(0.0072, 0.009 * handS), Math.max(0.0068, 0.0075 * handS), skinLit, 'skin_living');
 
     const fingerSpecs = [
       { dz: 0.028, len1: 0.026, len2: 0.022, r: 0.0082 }, // Index
@@ -651,10 +675,10 @@ export function sculptReusableHumanoidBody(brush, options = {}) {
       const fBase = [palmBot[0], palmBot[1] + 0.002 * handS, palmBot[2] + f.dz * handS];
       const fMid = [fBase[0] - sgn * 0.007 * handS, fBase[1] - f.len1 * handS, fBase[2] + 0.004 * handS];
       const fTip = [fMid[0] - sgn * 0.013 * handS, fMid[1] - f.len2 * handS, fMid[2] + 0.003 * handS];
-      const r0 = Math.max(0.0062, f.r * handS);
-      const r1 = Math.max(0.0058, f.r * 0.90 * handS);
+      const r0 = Math.max(0.0072, f.r * handS);
+      const r1 = Math.max(0.0070, f.r * 0.90 * handS);
       brush.capsuleM(fBase, fMid, r0, r1, skinBase, 'skin_living');
-      brush.capsuleM(fMid, fTip, r1, Math.max(0.0056, f.r * 0.78 * handS), skinWarm, 'skin_living');
+      brush.capsuleM(fMid, fTip, r1, Math.max(0.0068, f.r * 0.78 * handS), skinWarm, 'skin_living');
     }
   }
 
@@ -673,6 +697,8 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
   const bodyRes = sculptReusableHumanoidBody(brush, options);
   const { bodyProfile, landmarks, palette } = bodyRes;
 
+  const faceStyle = resolveFaceStyle(options.faceStyle);
+  const raceId = options.raceId ?? bodyProfile.raceId ?? null;
   const facePresetId = options.facePresetId ?? bodyProfile.defaultFacePresetId ?? 'steppe_heroic_01';
   const eyebrowId = options.eyebrowId !== undefined ? options.eyebrowId : 'straight_02';
   const beardId = options.beardId !== undefined ? options.beardId : null;
@@ -688,8 +714,11 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
   const noseStyleId = options.noseStyleId ?? 'straight_classic_01';
   const mouthStyleId = options.mouthStyleId ?? 'balanced_neutral_01';
 
-  // 1. Clean Bare Rev C3 Head + 4x2 Option B Eyes + 3-State Flush Blink + 17 Expressions
-  const headMeta = sculptRevC3HeadModule(brush, {
+  // 1. Bare Head Module ('sculpted_c3' default Rev C3, or parallel 'planar_noir' Option A)
+  const headMeta = sculptHeadModule(brush, {
+    faceStyle,
+    raceId,
+    bodyProfile,
     facePresetId,
     eyeShapeId,
     noseStyleId,
@@ -710,23 +739,63 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
     preserveMustache: Boolean(beardId),
   });
 
-  // 2. Swappable Racial Ear / Horn Attachments
-  const earHornMeta = earHornAttachmentId
-    ? sculptEarHornComponent(brush, {
-        earHornAttachmentId,
-        faceMetrics: headMeta.faceMetrics,
-        landmarks,
-        palette,
-        skinToneHex: options.skinToneHex,
-        hairColorHex: options.hairColorHex,
-        hornColorHex: options.hornColorHex,
-        skipAuraIfSpeciesMounted: Boolean(options.skipAuraIfSpeciesMounted),
-      })
-    : null;
+  const sculptHair = () =>
+    hairstyleId
+      ? sculptHairstyleComponent(brush, {
+          faceStyle,
+          hairstyleId,
+          faceMetrics: headMeta.faceMetrics,
+          landmarks,
+          palette,
+          hairColorHex: options.hairColorHex ?? palette.hairBaseHex,
+          hairVariant: options.hairVariant,
+          underHat: options.underHat,
+          underHelmet: options.underHelmet,
+          headwearMountSlot: options.headwearMountSlot,
+          activeHeadwearItemId: options.activeHeadwearItemId,
+          hatBrimY: options.hatBrimY,
+          helmetRimY: options.helmetRimY,
+          hiddenRegions: options.hiddenRegions,
+        })
+      : null;
+
+  const sculptEarHorn = () =>
+    earHornAttachmentId
+      ? sculptEarHornComponent(brush, {
+          faceStyle,
+          earHornAttachmentId,
+          coexistEarId:
+            faceStyle === 'planar_noir' &&
+            raceId === 'c2_rc_race_cinder_tiefling' &&
+            earHornAttachmentId === 'tiefling_swept_horns_01'
+              ? 'elf_pointed_01'
+              : options.coexistEarId,
+          faceMetrics: headMeta.faceMetrics,
+          landmarks,
+          palette,
+          skinToneHex: options.skinToneHex,
+          hairColorHex: options.hairColorHex,
+          hornColorHex: options.hornColorHex,
+          skipAuraIfSpeciesMounted: Boolean(options.skipAuraIfSpeciesMounted),
+        })
+      : null;
+
+  // In planar_noir, sculpt fitted hair cap BEFORE ears/horns so Tiefling/Dragonborn horns
+  // and Elven/Bladekin ears protrude crisply out of the architectural hair silhouette!
+  // In sculpted_c3, preserve exact legacy ordering (earHorn -> eyebrow -> beard -> hair).
+  let earHornMeta = null;
+  let hairMeta = null;
+  if (faceStyle === 'planar_noir') {
+    hairMeta = sculptHair();
+    earHornMeta = sculptEarHorn();
+  } else {
+    earHornMeta = sculptEarHorn();
+  }
 
   // 3. Swappable Eyebrow Component (bound to brow.L/R, responds to active expression!)
   const eyebrowMeta = eyebrowId
     ? sculptEyebrowComponent(brush, {
+        faceStyle,
         eyebrowId,
         faceMetrics: headMeta.faceMetrics,
         landmarks,
@@ -739,6 +808,7 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
   // 4. Swappable Beard Component (anchored to head.beard, clear mouth expression window!)
   const beardMeta = beardId
     ? sculptBeardComponent(brush, {
+        faceStyle,
         beardId,
         faceMetrics: headMeta.faceMetrics,
         landmarks,
@@ -747,24 +817,10 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
       })
     : null;
 
-  // 5. Swappable Hairstyle Component (4 coexistence states: default / under_hat / under_helmet / hidden_regions)
-  const hairMeta = hairstyleId
-    ? sculptHairstyleComponent(brush, {
-        hairstyleId,
-        faceMetrics: headMeta.faceMetrics,
-        landmarks,
-        palette,
-        hairColorHex: options.hairColorHex ?? palette.hairBaseHex,
-        hairVariant: options.hairVariant,
-        underHat: options.underHat,
-        underHelmet: options.underHelmet,
-        headwearMountSlot: options.headwearMountSlot,
-        activeHeadwearItemId: options.activeHeadwearItemId,
-        hatBrimY: options.hatBrimY,
-        helmetRimY: options.helmetRimY,
-        hiddenRegions: options.hiddenRegions,
-      })
-    : null;
+  // 5. Swappable Hairstyle Component (legacy order for sculpted_c3)
+  if (faceStyle !== 'planar_noir') {
+    hairMeta = sculptHair();
+  }
 
   // 6. Swappable Surface Mark Overlay (tattoo / scar / freckle / warpaint, ZERO geometry replacement!)
   const markMetaList = [];
@@ -793,6 +849,7 @@ export function sculptReusableHumanoidCore(brush, options = {}) {
   // 7. Swappable 3D Sculpted Face Accessory (monocle, eyepatch, tinker goggles, forehead chain)
   const faceAccessoryMeta = faceAccessoryId
     ? sculptFaceAccessoryComponent(brush, {
+        faceStyle,
         faceAccessoryId,
         faceMetrics: headMeta.faceMetrics,
         landmarks,

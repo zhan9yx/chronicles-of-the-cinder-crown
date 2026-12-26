@@ -45,12 +45,15 @@ import {
 } from './HumanoidBodyCage.js';
 import {
   BLINK_STATES,
+  DEFAULT_FACE_STYLE,
   EXPRESSIONS_17_ORDER,
   EYE_PUPIL_STYLES,
   EYE_SHAPE_IDS,
   FACE_PRESET_IDS,
+  FACE_STYLE_IDS,
   MOUTH_STYLE_IDS,
   NOSE_STYLE_IDS,
+  resolveFaceStyle,
 } from './HeadModule.js';
 import {
   BEARD_IDS,
@@ -904,6 +907,13 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
   }
 
   // Validate explicit component overrides fail-closed
+  if (input.faceStyle !== undefined) {
+    if (typeof input.faceStyle !== 'string' || !FACE_STYLE_IDS.includes(input.faceStyle.trim().toLowerCase())) {
+      return failAdapt('INVALID_FACE_STYLE', `Unknown faceStyle '${String(input.faceStyle)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
   if (input.facePresetId !== undefined) {
     if (typeof input.facePresetId !== 'string' || !FACE_PRESET_IDS.includes(input.facePresetId.trim())) {
       return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown facePresetId '${String(input.facePresetId)}'`, opts, {
@@ -1164,6 +1174,7 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     ? loadout
     : (isFullModular ? STEPPE_DEEL_OUTFIT_ID : 'bare');
 
+  const faceStyle = resolveFaceStyle(input.faceStyle ?? profile.defaultFaceStyle ?? DEFAULT_FACE_STYLE);
   const projectedRecipe = deepFreeze({
     schemaVersion: 2,
     actorId: paletteSnapshot.actorId,
@@ -1173,6 +1184,7 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     buildId: bodyProfile.buildId,
     heightScale: bodyProfile.heightScale,
     heightCm: bodyProfile.heightCm,
+    faceStyle,
     facePresetId,
     hairstyleId,
     eyebrowId,
@@ -1301,21 +1313,27 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
 }
 
 export {
+  DEFAULT_FACE_STYLE,
+  FACE_STYLE_IDS,
   STEPPE_DEEL_OUTFIT_ID,
   STEPPE_FALCONER_OUTFIT_ID,
   STEPPE_NOMAD_RACE_ID,
   disposeCharacter,
+  resolveFaceStyle,
 };
 
 export default Object.freeze({
   schemaVersion: RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION,
   catalogVersion: RACE_APPEARANCE_CATALOG_VERSION,
+  DEFAULT_FACE_STYLE,
+  FACE_STYLE_IDS,
   MODULARITY_TIERS,
   HERO_EXEMPLAR_ROLES,
   PLAYABLE_RACE_IDS,
   HERO_EXEMPLAR_IDS,
   SPECIES_SCULPT_SPLIT_MODULES,
   resolveRaceId,
+  resolveFaceStyle,
   getRaceAppearanceProfile,
   getHeroAppearanceProfile,
   getSpeciesSculptSplitSpec,

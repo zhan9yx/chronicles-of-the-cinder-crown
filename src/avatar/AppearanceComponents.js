@@ -35,7 +35,7 @@ import {
   scaleLinearHex,
   smoothstep,
 } from './HumanoidBodyCage.js';
-import { HEAD_MATERIAL_KEYS } from './HeadModule.js';
+import { HEAD_MATERIAL_KEYS, resolveFaceStyle } from './HeadModule.js';
 
 export const HAIRSTYLE_IDS = Object.freeze(Object.keys(faceProfilesData.hairstyles));
 export const EYEBROW_IDS = Object.freeze(Object.keys(faceProfilesData.eyebrows));
@@ -332,12 +332,237 @@ function createComponentBrush(grid, cx, cz, vs) {
  *   - ZERO forehead waffle grids, ZERO color checkerboards!
  *   - Bangs stay strictly above brow clearance (`>= 1.650m` on standard 1.76m head).
  */
+function isPlanarNoirStyle(options, fm) {
+  if (options?.faceStyle) return resolveFaceStyle(options.faceStyle) === 'planar_noir';
+  return fm?.faceStyle === 'planar_noir';
+}
+
+function drawPlanarTubeBlocks(brush, pts, radV, colFn, mat = 'bone_horn') {
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const dist = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const steps = Math.max(4, Math.ceil(dist * 2.2));
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const u = (i + t) / (pts.length - 1);
+      const px = a[0] + (b[0] - a[0]) * t;
+      const py = a[1] + (b[1] - a[1]) * t;
+      const pz = a[2] + (b[2] - a[2]) * t;
+      const r = typeof radV === 'function' ? radV(u) : radV;
+      const col = typeof colFn === 'function' ? colFn(u) : colFn;
+      const ri = Math.max(0, Math.floor(r));
+      brush.boxV(
+        Math.round(px) - ri,
+        Math.round(py) - ri,
+        Math.round(pz) - ri,
+        Math.round(px) + ri,
+        Math.round(py) + ri,
+        Math.round(pz) + ri,
+        col,
+        mat
+      );
+    }
+  }
+}
+
+function sculptPlanarNoirHairstyleComponent(brush, preset, fm, options = {}) {
+  const { vs } = brush;
+  const chinV = Math.round(fm.chinY / vs);
+  const hw = fm.planarHalfW ?? 9;
+  const fzV = fm.fzV ?? 9;
+  const bz = fm.planarBackZ ?? -7;
+  const crownV = fm.planarCrownV ?? (chinV + 18);
+  const browBaseY = fm.browBaseY ?? (chinV + 13);
+
+  const coexistence = resolveHairCoexistenceState({
+    hairstyleId: preset.hairstyleId,
+    headwearMountSlot: options.headwearMountSlot ?? (options.underHelmet ? 'helmet' : options.underHat ? 'hat' : null),
+    activeHeadwearItemId: options.activeHeadwearItemId ?? null,
+    requestedVariant: options.hairVariant ?? null,
+    hiddenRegions: options.hiddenRegions ?? null,
+  });
+
+  const hidden = new Set(coexistence.hiddenRegions);
+  const isUnderHat = coexistence.renderVariant === 'hair.under_hat' || hidden.has('scalp_crown');
+  const isUnderHelmet = coexistence.renderVariant === 'hair.under_helmet' || (hidden.has('scalp_crown') && hidden.has('temple_fringe'));
+  const showCrown = !isUnderHat && !isUnderHelmet && !hidden.has('scalp_crown');
+  const showFringe = !isUnderHelmet && !hidden.has('temple_fringe');
+  const showRearExt = !hidden.has('rear_braid') && !hidden.has('rear_tail');
+
+  const hairMat = options.materialKey || 'fur';
+  const hairBase = normalizeHexNumber(options.hairColorHex ?? options.palette?.hairBaseHex, 0x4b3324);
+  const hairHi = normalizeHexNumber(scaleLinearHex(hairBase, 1.38), 0x6b4b36);
+  const hairDark = normalizeHexNumber(scaleLinearHex(hairBase, 0.72), 0x322117);
+  const beadTurquoise = normalizeHexNumber(options.beadTurquoiseHex ?? options.palette?.beadTurquoiseHex, 0x2ea698);
+  const brassHex = normalizeHexNumber(options.brassHex ?? options.palette?.brassHex, 0xdfa840);
+  const kind = preset.styleKind;
+
+  // Bangs/hairline strictly above raised brow clearance
+  const hairlineY = Math.max(browBaseY + 2, crownV - 3);
+
+  // Skip painting human hair cap over reptilian Planar Dragonborn cranium unless explicitly forced
+  if (fm.isDragonbornPlanar && !options.forceHairOnReptilian) {
+    return deepFreeze({
+      entryId: preset.hairstyleId,
+      componentType: 'hair',
+      faceStyle: 'planar_noir',
+      hairstyleId: preset.hairstyleId,
+      anchorId: preset.anchorId,
+      mountSlot: preset.mountSlot,
+      scalpBoundary: { ...preset.scalpBoundary },
+      hairVariants: [...preset.hairVariants],
+      hiddenRegionsUnderHat: [...preset.hiddenRegionsUnderHat],
+      browClearanceMinYM: Math.round(hairlineY * vs * 10000) / 10000,
+      coexistenceState: coexistence,
+      mutatesRecipeHairstyleIdOnHatEquip: false,
+      paletteSlots: [...preset.paletteSlots],
+    });
+  }
+
+  // Tight architectural fitted planar rear wall & upper side band (ZERO tall brick wigs!)
+  const capOutX = kind === 'shaved_close' ? hw + 1 : hw + 2;
+  const capBackZ = kind === 'shaved_close' ? bz - 1 : bz - 2;
+  const rearBotY = kind === 'shaved_close' ? chinV + 6 : chinV + 2;
+  const rearTopY = isUnderHelmet ? Math.max(rearBotY + 3, crownV - 6) : isUnderHat ? Math.max(rearBotY + 5, crownV - 2) : crownV + 2;
+
+  // Rear occipital planar block
+  brush.boxV(-capOutX, rearBotY, capBackZ, capOutX, rearTopY, bz - 1, hairBase, hairMat);
+  // Side temple wrap plates (strictly keeping face and ear anchor open!)
+  const sideBotY = isUnderHelmet ? Math.max(rearBotY, chinV + 12) : Math.max(chinV + 12, hairlineY - 3);
+  for (const sgn of [-1, 1]) {
+    const sx0 = sgn < 0 ? -capOutX : hw + 1;
+    const sx1 = sgn < 0 ? -(hw + 1) : capOutX;
+    brush.boxV(sx0, sideBotY, capBackZ, sx1, rearTopY, fzV - 4, hairBase, hairMat);
+  }
+
+  // Upper fitted planar cap band (only +2v..+4v above skull crown -> crisp Option A proportion!)
+  if (showCrown) {
+    const capTopY = kind === 'shaved_close' ? crownV + 1 : crownV + 2;
+    brush.boxV(-capOutX, hairlineY, capBackZ, capOutX, capTopY, fzV, hairBase, hairMat);
+    // Carve clean face opening under hairlineY if anything intruded
+    if (kind !== 'shaved_close') {
+      brush.boxV(-hw, capTopY + 1, bz, hw, capTopY + 2, fzV - 2, hairHi, hairMat);
+    }
+  } else if (showFringe) {
+    // Under-hat clean perimeter band below brim
+    brush.boxV(-capOutX, hairlineY, capBackZ, capOutX, Math.max(hairlineY, rearTopY), fzV - 2, hairBase, hairMat);
+  }
+
+  // Swept architectural Option A front fringe block (strictly >= hairlineY above brows!)
+  if (showFringe && kind !== 'shaved_close' && kind !== 'high_ponytail' && kind !== 'topknot_bun') {
+    const bangTopY = showCrown ? crownV + 1 : Math.min(crownV - 1, hairlineY + 1);
+    brush.boxV(-(hw - 2), hairlineY, fzV, 2, bangTopY, fzV + 2, hairHi, hairMat);
+    brush.boxV(3, hairlineY + 1, fzV, hw - 1, bangTopY, fzV + 1, hairBase, hairMat);
+  }
+
+  // Style-specific clean architectural Option A silhouettes for ALL 9 hairstyles
+  if (kind === 'short_crop') {
+    // Clean tailored Option A sideburns
+    if (showFringe) {
+      for (const sgn of [-1, 1]) {
+        const sx0 = sgn < 0 ? -capOutX : hw + 1;
+        const sx1 = sgn < 0 ? -(hw + 1) : capOutX;
+        brush.boxV(sx0, chinV + 10, fzV - 5, sx1, hairlineY, fzV - 2, hairBase, hairMat);
+      }
+    }
+  } else if (kind === 'steppe_braid') {
+    if (showCrown) {
+      // Swept planar diagonal crown crest ridge
+      brush.boxV(-4, crownV + 3, -4, 4, crownV + 4, 4, hairHi, hairMat);
+    }
+    if (showRearExt) {
+      // Crisp stepped planar rear warrior braid with turquoise & brass clasps
+      brush.boxV(-2, chinV - 14, capBackZ - 2, 2, chinV + 6, capBackZ, hairBase, hairMat);
+      brush.boxV(-2, chinV - 2, capBackZ - 2, 2, chinV - 1, capBackZ, beadTurquoise, 'glaze_gem');
+      brush.boxV(-2, chinV - 9, capBackZ - 2, 2, chinV - 8, capBackZ, brassHex, 'brass_metal');
+      brush.boxV(-1, chinV - 17, capBackZ - 2, 1, chinV - 15, capBackZ, hairDark, hairMat);
+    }
+  } else if (kind === 'high_ponytail') {
+    if (showCrown && showRearExt) {
+      // Brass cuff + bold geometric cascading planar ponytail
+      brush.boxV(-2, crownV - 2, capBackZ - 2, 2, crownV + 1, capBackZ, brassHex, 'brass_metal');
+      brush.boxV(-3, chinV + 2, capBackZ - 6, 3, crownV + 2, capBackZ - 2, hairBase, hairMat);
+      brush.boxV(-2, chinV - 8, capBackZ - 5, 2, chinV + 2, capBackZ - 2, hairHi, hairMat);
+    } else if (showRearExt) {
+      brush.boxV(-2, chinV - 9, capBackZ - 3, 2, chinV + 3, capBackZ, hairBase, hairMat);
+    }
+  } else if (kind === 'shoulder_waves') {
+    // Iconic Option A Wood Elf long rear planar curtain + framing vertical front cheek locks
+    brush.boxV(-capOutX, chinV - 6, capBackZ, capOutX, chinV + 2, bz + 1, hairBase, hairMat);
+    if (showFringe) {
+      for (const sgn of [-1, 1]) {
+        const sx0 = sgn < 0 ? -capOutX : hw;
+        const sx1 = sgn < 0 ? -hw : capOutX;
+        brush.boxV(sx0, chinV - 1, fzV - 5, sx1, hairlineY, fzV - 2, hairHi, hairMat);
+      }
+    }
+  } else if (kind === 'topknot_bun') {
+    if (showCrown) {
+      // Crisp beveled architectural topknot + brass collar + horizontal hairpin
+      brush.boxV(-3, crownV + 3, -5, 3, crownV + 4, 1, brassHex, 'brass_metal');
+      brush.boxV(-4, crownV + 5, -6, 4, crownV + 9, 2, hairBase, hairMat);
+      brush.boxV(-3, crownV + 10, -5, 3, crownV + 10, 1, hairHi, hairMat);
+      brush.boxV(-7, crownV + 7, -3, 7, crownV + 7, -2, brassHex, 'brass_metal');
+    }
+  } else if (kind === 'twin_braids') {
+    if (showRearExt) {
+      for (const sgn of [-1, 1]) {
+        const bx0 = sgn < 0 ? -7 : 4;
+        const bx1 = sgn < 0 ? -4 : 7;
+        brush.boxV(bx0, chinV - 11, capBackZ - 2, bx1, chinV + 6, capBackZ, hairBase, hairMat);
+        brush.boxV(bx0, chinV - 6, capBackZ - 2, bx1, chinV - 5, capBackZ, brassHex, 'brass_metal');
+        brush.boxV(bx0 + 1, chinV - 14, capBackZ - 2, bx1 - 1, chinV - 12, capBackZ, hairDark, hairMat);
+      }
+    }
+  } else if (kind === 'ranger_swept') {
+    if (showCrown) {
+      // Swept-back architectural ranger crown ridge + clean swept front lock
+      brush.boxV(-(hw - 1), crownV + 3, capBackZ + 1, hw - 1, crownV + 4, fzV - 2, hairHi, hairMat);
+      brush.boxV(-3, crownV + 3, fzV - 2, 4, crownV + 4, fzV + 1, hairHi, hairMat);
+    }
+    if (showRearExt) {
+      brush.boxV(-(hw - 2), chinV - 4, capBackZ - 2, hw - 2, chinV + 6, capBackZ, hairBase, hairMat);
+      brush.boxV(-4, chinV - 8, capBackZ - 2, 4, chinV - 4, capBackZ, hairDark, hairMat);
+    }
+  } else if (kind === 'braided_crown') {
+    if (showCrown) {
+      // Crisp stepped architectural braided coronet halo around upper crown
+      brush.boxV(-(capOutX + 1), crownV - 1, capBackZ - 1, capOutX + 1, crownV + 1, fzV + 1, hairHi, hairMat);
+      brush.boxV(-capOutX, crownV + 2, capBackZ, capOutX, crownV + 3, fzV, hairBase, hairMat);
+    }
+    if (showRearExt) {
+      brush.boxV(-4, chinV + 4, capBackZ - 3, 4, chinV + 10, capBackZ, hairBase, hairMat);
+      brush.boxV(-2, chinV + 6, capBackZ - 4, 2, chinV + 8, capBackZ - 3, brassHex, 'brass_metal');
+    }
+  }
+
+  return deepFreeze({
+    entryId: preset.hairstyleId,
+    componentType: 'hair',
+    faceStyle: 'planar_noir',
+    hairstyleId: preset.hairstyleId,
+    anchorId: preset.anchorId,
+    mountSlot: preset.mountSlot,
+    scalpBoundary: { ...preset.scalpBoundary },
+    hairVariants: [...preset.hairVariants],
+    hiddenRegionsUnderHat: [...preset.hiddenRegionsUnderHat],
+    browClearanceMinYM: Math.round(hairlineY * vs * 10000) / 10000,
+    coexistenceState: coexistence,
+    mutatesRecipeHairstyleIdOnHatEquip: false,
+    paletteSlots: [...preset.paletteSlots],
+  });
+}
+
 export function sculptHairstyleComponent(brush, options = {}) {
   const preset = getHairstylePreset(options.hairstyleId ?? 'steppe_braid_03');
   if (!preset) return null;
 
   const { vs } = brush;
   const fm = options.faceMetrics || makeDefaultFaceMetrics(options.landmarks, vs);
+  if (isPlanarNoirStyle(options, fm)) {
+    return sculptPlanarNoirHairstyleComponent(brush, preset, fm, options);
+  }
   const headH = fm.headH;
   const chinY = fm.chinY;
   const sXZ = fm.headXZScale;
@@ -705,12 +930,88 @@ export function computeQuantizedBrowColumns(preset, side, tiltDeg = 0) {
   return out;
 }
 
+function sculptPlanarNoirEyebrowComponent(brush, preset, fm, options = {}) {
+  const browHex = normalizeHexNumber(options.eyebrowColorHex ?? options.palette?.browHex, 0x2c1e16);
+  const browMat = options.materialKey || 'fur';
+  const reliefZ = clamp(preset.reliefZ ?? 0, 0, 2);
+  const thicknessV = preset.eyebrowId === 'soft_slender_05' ? 1 : 2;
+  const widthV = preset.eyebrowId === 'soft_slender_05' ? 4 : 6;
+
+  // Planar Dragonborn uses armored scale brow ridge instead of fur eyebrows
+  if (fm.isDragonbornPlanar) {
+    return deepFreeze({
+      entryId: preset.eyebrowId,
+      componentType: 'eyebrow',
+      faceStyle: 'planar_noir',
+      eyebrowId: preset.eyebrowId,
+      anchorBones: [...preset.anchorBones],
+      quantizeConnectivity: preset.quantizeConnectivity,
+      widthV,
+      thicknessV,
+      reliefZ,
+      maxAdjacentDy: 0,
+      columnOffsets: { L: new Array(widthV).fill(0), R: new Array(widthV).fill(0) },
+      paletteSlots: [...preset.paletteSlots],
+    });
+  }
+
+  const exprBrows = options.expressionState?.brows || {
+    L: { raiseV: 0, tiltDeg: 0 },
+    R: { raiseV: 0, tiltDeg: 0 },
+  };
+  const restRaise = preset.restOffset?.raiseV ?? 0;
+  const restTilt = preset.restOffset?.tiltDeg ?? 0;
+
+  let maxObservedDy = 0;
+  const columnOffsetsBySide = {};
+  const innerStart = 2; // L: -7..-2 (6v = 3 macro), R: +2..+7 (6v = 3 macro) centered directly over eyes (-5..-4 / +4..+5)
+  const minSafeBrowY = (fm.yTop ?? 161) + 1;
+
+  for (const [side, sgn] of [['L', -1], ['R', 1]]) {
+    const bx0 = sgn < 0 ? -(innerStart + widthV - 1) : innerStart;
+    const raiseV = clamp(Math.round((exprBrows[side]?.raiseV ?? 0) + restRaise), -1, 1);
+    const tiltDeg = clamp((exprBrows[side]?.tiltDeg ?? 0) + restTilt, -18, 18);
+    const exprPreset = { ...preset, widthV };
+    const cols = computeQuantizedBrowColumns(exprPreset, side, tiltDeg);
+    columnOffsetsBySide[side] = cols;
+
+    for (let i = 1; i < cols.length; i += 1) {
+      maxObservedDy = Math.max(maxObservedDy, Math.abs(cols[i] - cols[i - 1]));
+    }
+
+    const baseY = fm.browBaseY + raiseV;
+    for (let ix = 0; ix < widthV; ix += 1) {
+      const gx = bx0 + ix;
+      const gy = Math.max(minSafeBrowY, baseY + cols[ix]);
+      brush.boxV(gx, gy, fm.fzV, gx, gy + thicknessV - 1, fm.fzV + reliefZ, browHex, browMat);
+    }
+  }
+
+  return deepFreeze({
+    entryId: preset.eyebrowId,
+    componentType: 'eyebrow',
+    faceStyle: 'planar_noir',
+    eyebrowId: preset.eyebrowId,
+    anchorBones: [...preset.anchorBones],
+    quantizeConnectivity: preset.quantizeConnectivity,
+    widthV,
+    thicknessV,
+    reliefZ,
+    maxAdjacentDy: maxObservedDy,
+    columnOffsets: columnOffsetsBySide,
+    paletteSlots: [...preset.paletteSlots],
+  });
+}
+
 export function sculptEyebrowComponent(brush, options = {}) {
   const preset = getEyebrowPreset(options.eyebrowId ?? 'straight_02');
   if (!preset) return null;
 
   const { vs } = brush;
   const fm = options.faceMetrics || makeDefaultFaceMetrics(options.landmarks, vs);
+  if (isPlanarNoirStyle(options, fm)) {
+    return sculptPlanarNoirEyebrowComponent(brush, preset, fm, options);
+  }
   const browHex = normalizeHexNumber(options.eyebrowColorHex ?? options.palette?.browHex, 0x1e1612);
   const browMat = options.materialKey || 'fur';
   const reliefZ = clamp(preset.reliefZ ?? 0, 0, 2);
@@ -802,12 +1103,103 @@ export function buildStandaloneEyebrowComponent(options = {}) {
 // 3. BEARD / FACIAL HAIR MODULE (head.beard, Dual head/jaw Weights, Clear Mouth)
 // ============================================================================
 
+function sculptPlanarNoirBeardComponent(brush, preset, fm, options = {}) {
+  const { vs } = brush;
+  const beardBase = normalizeHexNumber(
+    options.beardColorHex ?? options.hairColorHex ?? options.palette?.hairBaseHex,
+    0x9c4524
+  );
+  const beardHi = normalizeHexNumber(scaleLinearHex(beardBase, 1.28), 0xc25f32);
+  const beardDark = normalizeHexNumber(scaleLinearHex(beardBase, 0.72), 0x6b2f18);
+  const brassHex = normalizeHexNumber(options.brassHex ?? options.palette?.brassHex, 0xdcb452);
+  const mat = options.materialKey || 'fur';
+  const chinV = Math.round(fm.chinY / vs);
+  const mouthY = fm.mouthY ?? (chinV + 3);
+  const fzV = fm.fzV ?? 9;
+  const hw = fm.planarHalfW ?? 9;
+  const kind = preset.styleKind;
+
+  const setBeardBox = (x0, y0, z0, x1, y1, z1, col, m = mat) => {
+    for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y += 1) {
+      for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z += 1) {
+        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x += 1) {
+          // Strictly preserve mouth expression window
+          if (Math.abs(x) <= 2 && y >= mouthY - 1 && y <= mouthY && z >= fzV) continue;
+          brush.setV(x, y, z, col, m);
+        }
+      }
+    }
+  };
+
+  if (kind === 'dwarf_braided') {
+    // Iconic Option A Shield Dwarf geometric planar braided beard with twin brass clasps
+    setBeardBox(-8, chinV - 6, fzV - 2, 8, chinV + 2, fzV + 2, beardBase, mat);
+    setBeardBox(-6, chinV - 10, fzV, 6, chinV - 6, fzV + 2, beardHi, mat);
+    // Crisp mustache bridge above mouth
+    setBeardBox(-4, mouthY + 1, fzV + 1, 4, mouthY + 2, fzV + 2, beardHi, mat);
+    // Twin gleaming brass braid clasps
+    brush.boxV(-6, chinV - 8, fzV + 2, -4, chinV - 7, fzV + 3, brassHex, 'brass_metal');
+    brush.boxV(4, chinV - 8, fzV + 2, 6, chinV - 7, fzV + 3, brassHex, 'brass_metal');
+  } else if (kind === 'short_trimmed') {
+    setBeardBox(-7, chinV - 2, fzV - 2, 7, chinV + 2, fzV + 1, beardBase, mat);
+    setBeardBox(-4, mouthY + 1, fzV + 1, 4, mouthY + 2, fzV + 1, beardHi, mat);
+  } else if (kind === 'mustache_goatee') {
+    setBeardBox(-5, mouthY + 1, fzV + 1, 5, mouthY + 2, fzV + 1, beardBase, mat);
+    setBeardBox(-5, mouthY - 1, fzV + 1, -4, mouthY, fzV + 1, beardBase, mat);
+    setBeardBox(4, mouthY - 1, fzV + 1, 5, mouthY, fzV + 1, beardBase, mat);
+    setBeardBox(-3, chinV - 3, fzV - 1, 3, chinV + 1, fzV + 1, beardHi, mat);
+  } else if (kind === 'full_ranger') {
+    setBeardBox(-8, chinV - 5, fzV - 2, 8, chinV + 3, fzV + 2, beardBase, mat);
+    setBeardBox(-6, chinV - 7, fzV - 1, 6, chinV - 5, fzV + 2, beardDark, mat);
+    setBeardBox(-5, mouthY + 1, fzV + 1, 5, mouthY + 2, fzV + 2, beardHi, mat);
+  } else if (kind === 'stubble_shadow') {
+    setBeardBox(-(hw - 1), chinV, fzV, hw - 1, chinV + 3, fzV, beardDark, mat);
+  } else if (kind === 'chin_curtain') {
+    setBeardBox(-(hw - 1), chinV - 3, fzV - 2, hw - 1, chinV + 1, fzV + 1, beardBase, mat);
+    for (const sgn of [-1, 1]) {
+      const sx0 = sgn < 0 ? -(hw + 1) : hw - 1;
+      const sx1 = sgn < 0 ? -(hw - 1) : hw + 1;
+      setBeardBox(sx0, chinV + 1, fzV - 5, sx1, chinV + 6, fzV, beardBase, mat);
+    }
+  } else if (kind === 'sea_captain_fork') {
+    setBeardBox(-6, mouthY + 1, fzV + 1, 6, mouthY + 2, fzV + 2, beardHi, mat);
+    setBeardBox(-7, chinV - 2, fzV - 1, 7, chinV + 1, fzV + 1, beardBase, mat);
+    for (const sgn of [-1, 1]) {
+      const fx0 = sgn < 0 ? -6 : 2;
+      const fx1 = sgn < 0 ? -2 : 6;
+      setBeardBox(fx0, chinV - 8, fzV, fx1, chinV - 2, fzV + 2, beardBase, mat);
+      brush.boxV(fx0, chinV - 5, fzV + 1, fx1, chinV - 4, fzV + 2, brassHex, 'brass_metal');
+    }
+  } else if (kind === 'mutton_chops') {
+    setBeardBox(-5, mouthY + 1, fzV + 1, 5, mouthY + 2, fzV + 1, beardHi, mat);
+    for (const sgn of [-1, 1]) {
+      const sx0 = sgn < 0 ? -(hw + 1) : hw - 2;
+      const sx1 = sgn < 0 ? -(hw - 2) : hw + 1;
+      setBeardBox(sx0, chinV + 2, fzV - 5, sx1, chinV + 7, fzV + 1, beardBase, mat);
+    }
+  }
+
+  return deepFreeze({
+    entryId: preset.beardId,
+    componentType: 'beard',
+    faceStyle: 'planar_noir',
+    beardId: preset.beardId,
+    anchorId: preset.anchorId,
+    jawWeightBinding: { ...preset.jawWeightBinding },
+    preserveMustacheWindow: true,
+    paletteSlots: [...preset.paletteSlots],
+  });
+}
+
 export function sculptBeardComponent(brush, options = {}) {
   const preset = getBeardPreset(options.beardId);
   if (!preset) return null;
 
   const { vs } = brush;
   const fm = options.faceMetrics || makeDefaultFaceMetrics(options.landmarks, vs);
+  if (isPlanarNoirStyle(options, fm)) {
+    return sculptPlanarNoirBeardComponent(brush, preset, fm, options);
+  }
   const beardHex = normalizeHexNumber(
     options.beardColorHex ?? options.hairColorHex ?? options.palette?.hairBaseHex,
     0x201916
@@ -1032,12 +1424,194 @@ export function buildStandaloneBeardComponent(options = {}) {
 // 4. EAR & HORN RACIAL ATTACHMENTS (All 8 Species Types)
 // ============================================================================
 
+function sculptPlanarNoirEarHornComponent(brush, preset, fm, options = {}) {
+  const { vs } = brush;
+  const chinV = Math.round(fm.chinY / vs);
+  const hw = fm.planarHalfW ?? 9;
+  const fzV = fm.fzV ?? 9;
+  const crownV = fm.planarCrownV ?? (chinV + 18);
+  const mouthY = fm.mouthY ?? (chinV + 3);
+  const skinBase = normalizeHexNumber(options.skinToneHex ?? options.palette?.skinBaseHex, 0xebc29e);
+  const skinShadow = scaleLinearHex(skinBase, 0.78);
+  const hairBase = normalizeHexNumber(options.hairColorHex ?? options.palette?.hairBaseHex, 0x231d29);
+  const hairHi = scaleLinearHex(hairBase, 1.38);
+  const tuskHex = 0xe8e0cf;
+  const kind = preset.styleKind;
+
+  const drawPlanarElfEars = () => {
+    for (const sgn of [-1, 1]) {
+      const e0 = sgn < 0 ? -(hw + 4) : hw + 1;
+      const e1 = sgn < 0 ? -(hw + 1) : hw + 4;
+      const t0 = sgn < 0 ? -(hw + 6) : hw + 5;
+      const t1 = sgn < 0 ? -(hw + 5) : hw + 6;
+      // Crisp Option A horizontal swept planar pointed ears
+      brush.boxV(e0, chinV + 8, -1, e1, chinV + 11, 2, skinBase, 'skin_living');
+      brush.boxV(t0, chinV + 10, -3, t1, chinV + 11, 0, skinBase, 'skin_living');
+    }
+  };
+
+  if (kind === 'human_ear') {
+    for (const sgn of [-1, 1]) {
+      const x0 = sgn < 0 ? -(hw + 2) : hw + 1;
+      const x1 = sgn < 0 ? -(hw + 1) : hw + 2;
+      brush.boxV(x0, chinV + 6, -1, x1, chinV + 11, 2, skinShadow, 'skin_living');
+    }
+  } else if (kind === 'elf_pointed') {
+    drawPlanarElfEars();
+  } else if (kind === 'dwarf_sturdy') {
+    for (const sgn of [-1, 1]) {
+      const x0 = sgn < 0 ? -(hw + 2) : hw + 1;
+      const x1 = sgn < 0 ? -(hw + 1) : hw + 2;
+      brush.boxV(x0, chinV + 5, -2, x1, chinV + 11, 2, skinShadow, 'skin_living');
+    }
+  } else if (kind === 'orc_tusk_ear') {
+    for (const sgn of [-1, 1]) {
+      const e0 = sgn < 0 ? -(hw + 4) : hw + 1;
+      const e1 = sgn < 0 ? -(hw + 1) : hw + 4;
+      brush.boxV(e0, chinV + 7, -1, e1, chinV + 11, 2, skinShadow, 'skin_living');
+      brush.boxV(sgn * (hw + 5), chinV + 9, -2, sgn * (hw + 5), chinV + 11, 0, skinShadow, 'skin_living');
+      if (!options.standalonePairOnly) {
+        const tx = sgn * 3;
+        brush.boxV(tx, mouthY - 2, fzV, tx, mouthY + 2, fzV + 1, tuskHex, 'bone_horn');
+      }
+    }
+  } else if (kind === 'tiefling_horn') {
+    // Graceful Option A back-swept solid horns with bone_horn contrast gradient (low heroic profile!)
+    const hornRoot = normalizeHexNumber(options.hornColorHex, 0x4d3a3c);
+    const hornTip = 0xb27352;
+    for (const sgn of [-1, 1]) {
+      drawPlanarTubeBlocks(
+        brush,
+        [
+          [sgn * 6, crownV - 1, 5],
+          [sgn * 10, crownV + 3, 1],
+          [sgn * 12, crownV + 5, -5],
+          [sgn * 10, crownV + 7, -11],
+        ],
+        (u) => (u > 0.72 ? 0.55 : 1.05),
+        (u) => lerpColorHex(hornRoot, hornTip, u),
+        'bone_horn'
+      );
+    }
+    const coexistEarId = options.coexistEarId ?? options.secondaryEarHornAttachmentId ?? null;
+    if (coexistEarId === 'elf_pointed_01') {
+      drawPlanarElfEars();
+    }
+  } else if (kind === 'draconic_horn' || kind === 'dragonborn_forked_horn') {
+    // Sweeping back-angled Option A ivory/bone reptilian horns
+    const ivoryRoot = 0xe6dcc8;
+    const ivoryTip = 0x9e8f76;
+    const brassCol = 0xd4a448;
+    for (const sgn of [-1, 1]) {
+      drawPlanarTubeBlocks(
+        brush,
+        [
+          [sgn * 6, crownV - 1, 2],
+          [sgn * 8, crownV + 1, -4],
+          [sgn * 10, crownV + 3, -12],
+        ],
+        (u) => (u > 0.7 ? 0.6 : 1.05),
+        (u) => (u > 0.6 ? ivoryTip : ivoryRoot),
+        'bone_horn'
+      );
+      if (kind === 'dragonborn_forked_horn') {
+        brush.boxV(sgn * 7, crownV, -5, sgn * 9, crownV + 2, -3, brassCol, 'brass_metal');
+        drawPlanarTubeBlocks(
+          brush,
+          [
+            [sgn * 8, crownV + 1, -4],
+            [sgn * 11, crownV - 2, -10],
+          ],
+          0.6,
+          ivoryTip,
+          'bone_horn'
+        );
+      }
+    }
+  } else if (kind === 'cat_ear') {
+    for (const sgn of [-1, 1]) {
+      const x0 = sgn < 0 ? -9 : 5;
+      const x1 = sgn < 0 ? -5 : 9;
+      brush.boxV(x0, crownV, -1, x1, crownV + 4, 2, hairBase, 'fur');
+      brush.boxV(sgn < 0 ? -8 : 6, crownV + 5, -1, sgn < 0 ? -6 : 8, crownV + 7, 1, hairBase, 'fur');
+      brush.boxV(sgn < 0 ? -8 : 6, crownV + 2, 2, sgn < 0 ? -6 : 8, crownV + 4, 2, skinShadow, 'skin_living');
+    }
+  } else if (kind === 'fox_ear') {
+    for (const sgn of [-1, 1]) {
+      const x0 = sgn < 0 ? -9 : 5;
+      const x1 = sgn < 0 ? -5 : 9;
+      brush.boxV(x0, crownV, -2, x1, crownV + 5, 2, hairBase, 'fur');
+      brush.boxV(sgn < 0 ? -8 : 6, crownV + 6, -2, sgn < 0 ? -6 : 8, crownV + 9, 1, 0x1a1514, 'fur');
+      brush.boxV(sgn < 0 ? -8 : 6, crownV + 2, 2, sgn < 0 ? -6 : 8, crownV + 5, 2, hairHi, 'fur');
+    }
+  } else if (kind === 'aasimar_halo' && !options.skipAuraIfSpeciesMounted) {
+    const haloGold = 0xffd454;
+    const haloCore = 0xfff6d1;
+    const cy = crownV + 8;
+    const czOff = -4;
+    const r = 13;
+    const steps = 96;
+    let prev = null;
+    for (let i = 0; i <= steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const gx = Math.round(Math.cos(a) * r);
+      const gz = Math.round(czOff + Math.sin(a) * r);
+      const gy = Math.round(cy + Math.sin(a) * 2);
+      const isCore = i % 6 === 0;
+      brush.boxV(gx, gy, gz, gx + (gx < 0 ? 1 : -1), gy + 1, gz, isCore ? haloCore : haloGold, isCore ? 'glaze_gem' : 'brass_metal');
+      if (prev && (Math.abs(gx - prev[0]) > 1 || Math.abs(gz - prev[2]) > 1)) {
+        brush.boxV(prev[0], gy, prev[2], gx, gy + 1, gz, haloGold, 'brass_metal');
+      }
+      prev = [gx, gy, gz];
+    }
+  } else if (kind === 'bladekin_fin_ear') {
+    const silverHex = 0xdbe4f0;
+    const cyanGlow = 0x52e0ff;
+    drawPlanarElfEars();
+    for (const sgn of [-1, 1]) {
+      const f0 = sgn < 0 ? -(hw + 6) : hw + 2;
+      const f1 = sgn < 0 ? -(hw + 2) : hw + 6;
+      brush.boxV(f0, chinV + 12, -3, f1, chinV + 13, 0, silverHex, 'forged_metal');
+      brush.boxV(sgn * (hw + 6), chinV + 11, -4, sgn * (hw + 7), chinV + 13, -1, cyanGlow, 'glaze_gem');
+    }
+  } else if (kind === 'myconid_spore_cap' && !options.skipAuraIfSpeciesMounted) {
+    const capDeep = 0x2e1a5e;
+    const capMid = 0x3b2d75;
+    const capTeal = 0x165e63;
+    const gillCream = 0xd9d2c5;
+    const sporeCyan = 0x2dd4bf;
+    const baseY = crownV - 3;
+    brush.boxV(-16, baseY, -16, 16, baseY + 1, 16, gillCream, 'linen_cloth');
+    brush.boxV(-18, baseY + 2, -18, 18, baseY + 5, 18, capTeal, 'wood_bow');
+    brush.boxV(-14, baseY + 6, -14, 14, baseY + 9, 14, capMid, 'wood_bow');
+    brush.boxV(-8, baseY + 10, -8, 8, baseY + 11, 8, capDeep, 'wood_bow');
+    for (const [sx, sy, sz] of [[-10, baseY + 7, 10], [10, baseY + 7, 10], [-12, baseY + 4, -8], [12, baseY + 4, -8], [0, baseY + 11, 4]]) {
+      brush.boxV(sx - 1, sy, sz - 1, sx + 1, sy + 1, sz + 1, sporeCyan, 'glaze_gem');
+    }
+  }
+
+  return deepFreeze({
+    entryId: preset.attachmentId,
+    componentType: 'ear_horn',
+    faceStyle: 'planar_noir',
+    attachmentId: preset.attachmentId,
+    kind: preset.kind,
+    anchors: [...preset.anchors],
+    speciesTopology: preset.speciesTopology,
+    accommodationTags: [...preset.accommodationTags],
+    paletteSlots: [...preset.paletteSlots],
+  });
+}
+
 export function sculptEarHornComponent(brush, options = {}) {
   const preset = getEarHornPreset(options.earHornAttachmentId ?? options.attachmentId);
   if (!preset) return null;
 
   const { vs } = brush;
   const fm = options.faceMetrics || makeDefaultFaceMetrics(options.landmarks, vs);
+  if (isPlanarNoirStyle(options, fm)) {
+    return sculptPlanarNoirEarHornComponent(brush, preset, fm, options);
+  }
   const sXZ = fm.headXZScale;
   const skinBaseHex = normalizeHexNumber(options.skinToneHex ?? options.palette?.skinBaseHex, 0xdca57c);
   const skinWarmHex = normalizeHexNumber(options.skinWarmHex ?? options.palette?.skinWarmHex, scaleLinearHex(skinBaseHex, 0.80));
@@ -1392,10 +1966,19 @@ export function applySurfaceMarkOverlay(brush, options = {}) {
       if (paintSurfaceVoxel(-6 + k, fm.yBot - 2 - k)) voxelsTinted += 1;
     }
   } else if (pKind === 'brow_slash_R') {
-    for (let dy = -3; dy <= 3; dy += 1) {
-      const gy = fm.yTop + dy;
-      if (gy === fm.yTop || gy === fm.yBot) continue; // skip recessed eye socket
-      if (paintSurfaceVoxel(4, gy)) voxelsTinted += 1;
+    if (fm.faceStyle === 'planar_noir') {
+      const yStart = fm.yBot - 2;
+      const yEnd = (fm.browBaseY ?? (fm.yTop + 2)) + 2;
+      for (let gy = yStart; gy <= yEnd; gy += 1) {
+        if (gy >= fm.yBot && gy <= fm.yTop) continue;
+        if (paintSurfaceVoxel(4, gy)) voxelsTinted += 1;
+      }
+    } else {
+      for (let dy = -3; dy <= 3; dy += 1) {
+        const gy = fm.yTop + dy;
+        if (gy === fm.yTop || gy === fm.yBot) continue; // skip recessed eye socket
+        if (paintSurfaceVoxel(4, gy)) voxelsTinted += 1;
+      }
     }
   } else if (pKind === 'steppe_chevron_R') {
     const pts = [[4, fm.yBot - 3], [5, fm.yBot - 2], [6, fm.yBot - 3], [5, fm.yBot - 4], [6, fm.yBot - 5]];
@@ -1403,7 +1986,7 @@ export function applySurfaceMarkOverlay(brush, options = {}) {
       if (paintSurfaceVoxel(gx, gy)) voxelsTinted += 1;
     }
   } else if (pKind === 'forehead_diamond') {
-    const cy = fm.browBaseY + 2;
+    const cy = fm.faceStyle === 'planar_noir' ? fm.browBaseY : (fm.browBaseY + 2);
     const pts = [[0, cy + 1], [-1, cy], [0, cy], [1, cy], [0, cy - 1]];
     for (const [gx, gy] of pts) {
       if (paintSurfaceVoxel(gx, gy)) voxelsTinted += 1;
@@ -1476,12 +2059,96 @@ export function createSurfaceMarkDescriptor(markId) {
  * Sculpts a 3D standalone face accessory mounted on `head.face` or `head.crown`
  * using canonical metal / leather / crystal materials (ZERO `matte_voxel`).
  */
+function sculptPlanarNoirFaceAccessoryComponent(brush, preset, fm, options = {}) {
+  const hw = fm.planarHalfW ?? 9;
+  const fzV = fm.fzV ?? 9;
+  const bz = fm.planarBackZ ?? -7;
+  const yBot = fm.yBot ?? 158;
+  const yTop = fm.yTop ?? 161;
+  const browBaseY = fm.browBaseY ?? (yTop + 2);
+  const leftBox = fm.eyeBoxesV?.[0] || { bx0: -5, bx1: -4, yBot, yTop };
+  const rightBox = fm.eyeBoxesV?.[1] || { bx0: 4, bx1: 5, yBot, yTop };
+
+  const brassHex = normalizeHexNumber(options.metalColorHex ?? options.brassHex, 0xd8a846);
+  const brassHiHex = scaleLinearHex(brassHex, 1.25);
+  const leatherHex = normalizeHexNumber(options.leatherColorHex, 0x3b271c);
+  const leatherDarkHex = scaleLinearHex(leatherHex, 0.72);
+  const lensCyanHex = 0x70d8f0;
+  const jewelHex = normalizeHexNumber(options.jewelColorHex, 0x2ec4a6);
+  const kind = preset.styleKind;
+
+  if (kind === 'monocle_brass') {
+    const rx0 = rightBox.bx0 - 1;
+    const rx1 = rightBox.bx1 + 1;
+    const rz = fzV + 1;
+    brush.boxV(rx0, yTop + 1, rz, rx1, yTop + 1, rz, brassHiHex, 'brass_metal');
+    brush.boxV(rx0, yBot - 1, rz, rx1, yBot - 1, rz, brassHex, 'brass_metal');
+    brush.boxV(rx0, yBot - 1, rz, rx0, yTop + 1, rz, brassHex, 'brass_metal');
+    brush.boxV(rx1, yBot - 1, rz, rx1, yTop + 1, rz, brassHiHex, 'brass_metal');
+    brush.setV(rx1, yTop + 1, rz, lensCyanHex, 'glaze_gem');
+    // Clean geometric brass temple arm back to ear
+    brush.boxV(rx1 + 1, yBot, fzV, hw + 1, yBot, fzV, brassHex, 'brass_metal');
+    brush.boxV(hw + 1, yBot, 0, hw + 1, yBot, fzV, brassHiHex, 'brass_metal');
+  } else if (kind === 'eyepatch_left') {
+    const lx0 = leftBox.bx0;
+    const lx1 = leftBox.bx1;
+    const pz = fzV + 1;
+    brush.boxV(lx0, yBot, pz, lx1, yTop, pz, leatherHex, 'tanned_leather');
+    brush.boxV(lx0 - 1, yBot + 1, pz, lx0 - 1, yTop, pz, leatherDarkHex, 'tanned_leather');
+    brush.setV(lx0, yTop, pz, brassHex, 'brass_metal');
+    // Clean planar head wrap strap around flat cranium
+    const strapY = browBaseY + 1;
+    brush.boxV(-(hw + 1), strapY, bz - 1, hw + 1, strapY, bz - 1, leatherDarkHex, 'tanned_leather');
+    brush.boxV(-(hw + 1), strapY, bz - 1, -(hw + 1), strapY, fzV, leatherDarkHex, 'tanned_leather');
+    brush.boxV(hw + 1, strapY, bz - 1, hw + 1, strapY, fzV, leatherDarkHex, 'tanned_leather');
+    brush.boxV(-(hw + 1), yTop, fzV, lx0 - 1, strapY, fzV, leatherDarkHex, 'tanned_leather');
+    brush.boxV(lx1, strapY, fzV + 1, hw + 1, strapY, fzV + 1, leatherDarkHex, 'tanned_leather');
+    brush.boxV(lx1, yTop, pz, lx1, strapY, pz, leatherDarkHex, 'tanned_leather');
+  } else if (kind === 'tinker_goggles') {
+    const gY = browBaseY + 2;
+    const gZ = fzV + 1;
+    // Planar wrap leather strap
+    brush.boxV(-(hw + 2), gY, bz - 2, hw + 2, gY + 1, bz - 1, leatherHex, 'tanned_leather');
+    brush.boxV(-(hw + 2), gY, bz - 2, -(hw + 1), gY + 1, fzV + 1, leatherHex, 'tanned_leather');
+    brush.boxV(hw + 1, gY, bz - 2, hw + 2, gY + 1, fzV + 1, leatherHex, 'tanned_leather');
+    for (const sgn of [-1, 1]) {
+      const cxG = sgn * 4;
+      brush.boxV(cxG - 2, gY - 1, gZ, cxG + 2, gY + 2, gZ + 1, brassHex, 'brass_metal');
+      brush.boxV(cxG - 1, gY, gZ + 1, cxG + 1, gY + 1, gZ + 1, lensCyanHex, 'glaze_gem');
+    }
+    brush.boxV(-1, gY, gZ, 1, gY + 1, gZ + 1, brassHiHex, 'brass_metal');
+  } else if (kind === 'forehead_chain') {
+    const bandY = browBaseY + 2;
+    brush.boxV(-(hw + 1), bandY, bz - 1, hw + 1, bandY, bz - 1, brassHex, 'brass_metal');
+    brush.boxV(-(hw + 1), bandY, bz - 1, -(hw + 1), bandY, fzV + 1, brassHex, 'brass_metal');
+    brush.boxV(hw + 1, bandY, bz - 1, hw + 1, bandY, fzV + 1, brassHex, 'brass_metal');
+    brush.boxV(-(hw + 1), bandY, fzV + 1, hw + 1, bandY, fzV + 1, brassHiHex, 'brass_metal');
+    brush.boxV(-1, bandY - 2, fzV + 1, 1, bandY - 1, fzV + 1, brassHex, 'brass_metal');
+    brush.boxV(0, bandY - 2, fzV + 1, 0, bandY - 1, fzV + 1, jewelHex, 'glaze_gem');
+  }
+
+  return deepFreeze({
+    entryId: preset.accessoryId,
+    componentType: 'face_accessory',
+    faceStyle: 'planar_noir',
+    accessoryId: preset.accessoryId,
+    anchorId: preset.anchorId,
+    mountSlot: preset.mountSlot,
+    coversLeftEyeOnly: Boolean(preset.coversLeftEyeOnly),
+    materials: [...preset.materials],
+    paletteSlots: [...preset.paletteSlots],
+  });
+}
+
 export function sculptFaceAccessoryComponent(brush, options = {}) {
   const preset = getFaceAccessoryPreset(options.faceAccessoryId ?? options.accessoryId);
   if (!preset) return null;
 
   const { vs } = brush;
   const fm = options.faceMetrics || makeDefaultFaceMetrics(options.landmarks, vs);
+  if (isPlanarNoirStyle(options, fm)) {
+    return sculptPlanarNoirFaceAccessoryComponent(brush, preset, fm, options);
+  }
   const sXZ = fm.headXZScale;
   const fzV = fm.fzV;
   const yBot = fm.yBot;

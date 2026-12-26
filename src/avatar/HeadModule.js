@@ -49,11 +49,25 @@ import {
 
 export const HEAD_VOXEL_SIZE_METERS = VOXEL_SIZE_METERS;
 
+export const FACE_STYLE_IDS = Object.freeze(['sculpted_c3', 'planar_noir']);
+export const DEFAULT_FACE_STYLE = faceProfilesData.defaultFaceStyle || 'sculpted_c3';
+
 export const REV_C3_EYE_SPEC = Object.freeze({
   recessDepthV: 1,
   eyeWidthV: 4,
   eyeHeightV: 2,
   bridgeHalfV: 2,
+  eyeCorneaMaterialId: EXPRESSION_MATERIAL_CHANNELS.eyeCornea.id, // 30
+  eyelidSkinMaterialId: EXPRESSION_MATERIAL_CHANNELS.eyelidSkin.id, // 31
+  skinLivingMaterialId: EXPRESSION_MATERIAL_CHANNELS.livingSkin.id, // 32
+});
+
+export const PLANAR_NOIR_EYE_SPEC = Object.freeze({
+  recessDepthV: 0,
+  eyeWidthV: 2,
+  eyeHeightV: 4,
+  macroBlockV: 2,
+  bridgeHalfV: 4,
   eyeCorneaMaterialId: EXPRESSION_MATERIAL_CHANNELS.eyeCornea.id, // 30
   eyelidSkinMaterialId: EXPRESSION_MATERIAL_CHANNELS.eyelidSkin.id, // 31
   skinLivingMaterialId: EXPRESSION_MATERIAL_CHANNELS.livingSkin.id, // 32
@@ -172,6 +186,19 @@ export function getMouthStylePreset(mouthStyleId = 'balanced_neutral_01') {
     return faceProfilesData.mouthStyles[mouthStyleId];
   }
   return faceProfilesData.mouthStyles.balanced_neutral_01;
+}
+
+export function resolveFaceStyle(faceStyle) {
+  if (typeof faceStyle === 'string') {
+    const clean = faceStyle.trim().toLowerCase();
+    if (FACE_STYLE_IDS.includes(clean)) return clean;
+  }
+  return DEFAULT_FACE_STYLE;
+}
+
+export function getFaceStylePreset(faceStyle = DEFAULT_FACE_STYLE) {
+  const id = resolveFaceStyle(faceStyle);
+  return faceProfilesData.faceStyles?.[id] || faceProfilesData.faceStyles?.sculpted_c3 || null;
 }
 
 /**
@@ -1053,6 +1080,7 @@ export function sculptRevC3HeadModule(brush, options = {}) {
 
   // Measure actual voxel-level iris leak when closed
   const faceMetrics = Object.freeze({
+    faceStyle: 'sculpted_c3',
     chinY: round4(chinY),
     crownY: round4(crownY),
     headH: round4(headH),
@@ -1096,6 +1124,7 @@ export function sculptRevC3HeadModule(brush, options = {}) {
   return deepFreeze({
     entryId: facePreset.facePresetId,
     componentType: 'face',
+    faceStyle: 'sculpted_c3',
     facePresetId: facePreset.facePresetId,
     voxelSizeMeters: vs,
     blinkState: blinkResolved.blinkState,
@@ -1128,6 +1157,857 @@ export function sculptRevC3HeadModule(brush, options = {}) {
     paletteSlots: [...facePreset.paletteSlots],
     faceMetrics,
   });
+}
+
+// ============================================================================
+// OPTION A: PLANAR NOIR HEAD MODULE (Shadows of Doubt Clean Planar Noir)
+// Compact square-planar cranium rendered in crisp 2x2x2 macro-voxel blocks
+// (0.020m visual granularity) directly on the shared 0.010m humanoid grid.
+// ============================================================================
+
+const PLANAR_NOIR_FACE_SHAPES = Object.freeze({
+  steppe_heroic_01: Object.freeze({
+    hw: 9, chinW: 7, fz: 9, bz: -7, craniumH: 19,
+    trimJaw: true, trimTop: false, sharpChin: false, cheekBevel: false, browRelief: 0, noseMode: 'tall',
+  }),
+  steppe_face_02: Object.freeze({
+    hw: 9, chinW: 6, fz: 9, bz: -7, craniumH: 19,
+    trimJaw: true, trimTop: false, sharpChin: false, cheekBevel: true, browRelief: 0, noseMode: 'tall',
+  }),
+  heartland_oval_03: Object.freeze({
+    hw: 9, chinW: 6, fz: 9, bz: -6, craniumH: 18,
+    trimJaw: true, trimTop: true, sharpChin: false, cheekBevel: false, browRelief: 0, noseMode: 'compact',
+  }),
+  nordic_square_04: Object.freeze({
+    hw: 10, chinW: 8, fz: 10, bz: -7, craniumH: 19,
+    trimJaw: false, trimTop: false, sharpChin: false, cheekBevel: false, browRelief: 0, noseMode: 'tall',
+  }),
+  elven_refined_05: Object.freeze({
+    hw: 8, chinW: 5, fz: 9, bz: -7, craniumH: 19,
+    trimJaw: true, trimTop: false, sharpChin: true, cheekBevel: false, browRelief: 0, noseMode: 'short',
+  }),
+  hearth_broad_06: Object.freeze({
+    hw: 10, chinW: 9, fz: 9, bz: -7, craniumH: 18,
+    trimJaw: false, trimTop: false, sharpChin: false, cheekBevel: false, browRelief: 0, noseMode: 'broad',
+  }),
+  coastal_angular_07: Object.freeze({
+    hw: 8, chinW: 5, fz: 10, bz: -7, craniumH: 20,
+    trimJaw: true, trimTop: false, sharpChin: true, cheekBevel: true, browRelief: 1, noseMode: 'tall',
+  }),
+  noble_chiseled_08: Object.freeze({
+    hw: 9, chinW: 7, fz: 10, bz: -7, craniumH: 20,
+    trimJaw: false, trimTop: false, sharpChin: false, cheekBevel: false, browRelief: 1, noseMode: 'tall',
+  }),
+});
+
+const PLANAR_NOIR_GLOWING_EYE_RACES = new Set([
+  'c2_rc_race_cinder_tiefling',
+  'c2_rc_race_ancient_dragonborn',
+  'c2_rc_race_dawn_aasimar',
+  'c2_rc_race_astral_bladekin',
+  'c2_rc_race_sporelight_myconid_kin',
+]);
+
+const PLANAR_NOIR_ELF_RACES = new Set([
+  'c2_rc_race_wood_elf',
+  'c2_rc_race_astral_high_elf',
+  'c2_rc_race_underdark_drow',
+  'c2_rc_race_astral_bladekin',
+]);
+
+function resolvePlanarNoirShape(facePreset, raceId) {
+  const base = PLANAR_NOIR_FACE_SHAPES[facePreset.facePresetId] || PLANAR_NOIR_FACE_SHAPES.steppe_heroic_01;
+  const out = { ...base };
+  if (raceId === 'c2_rc_race_rivervale_lightfoot_halfling' || raceId === 'c2_rc_race_clockwork_rock_gnome') {
+    out.craniumH = Math.min(out.craniumH, 18);
+    if (out.noseMode === 'tall') out.noseMode = 'short';
+  } else if (raceId === 'c2_rc_race_frostspine_goliath') {
+    out.hw = Math.max(out.hw, 10);
+    out.chinW = Math.max(out.chinW, 8);
+    out.craniumH = Math.max(out.craniumH, 20);
+    out.trimJaw = false;
+    out.browRelief = 1;
+  } else if (raceId === 'c2_rc_race_ironthorn_half_orc') {
+    out.hw = Math.max(out.hw, 10);
+    out.chinW = Math.max(out.chinW, 9);
+    out.trimJaw = false;
+    out.browRelief = 1;
+  } else if (raceId === 'c2_rc_race_copperanvil_shield_dwarf' || raceId === 'c2_rc_race_deepforge_gold_dwarf') {
+    out.hw = Math.max(out.hw, 10);
+    out.chinW = Math.max(out.chinW, 8);
+    out.trimJaw = false;
+  } else if (PLANAR_NOIR_ELF_RACES.has(raceId)) {
+    out.sharpChin = true;
+    out.hw = Math.min(out.hw, 9);
+    out.chinW = Math.min(out.chinW, 6);
+  }
+  return out;
+}
+
+function samplePlanarNoirEyeColor(ix, iy, side, pupilStyle, eyeShapeKind, glowingEyes, gazeOffsetV, colors) {
+  const { darkLid, irisVivid, irisBright, irisDeep, pupilDark, catchlight } = colors;
+  const gx = clamp(ix - Math.sign(gazeOffsetV[0] || 0), 0, 1);
+  const gy = clamp(iy - Math.sign(gazeOffsetV[1] || 0), 0, 3);
+
+  // Glowing fantasy eyes (Tiefling gold, Dragonborn/Bladekin/Myconid cyan, Aasimar celestial)
+  if (glowingEyes || pupilStyle === 'glowing_core') {
+    if (pupilStyle === 'vertical_slit') {
+      const slitCol = side === 'L' ? 1 : 0;
+      if (ix === slitCol && iy === 1) return lerpColorHex(irisDeep, pupilDark, 0.72);
+      return iy >= 2 ? irisBright : irisDeep;
+    }
+    if (pupilStyle === 'horizontal_rect') {
+      if (iy === 2) return pupilDark;
+      return iy === 3 ? irisBright : irisDeep;
+    }
+    // Pure Option A glowing graphic eye (bright upper macro-voxel, rich deeper lower macro-voxel)
+    if (eyeShapeKind === 'wide_bright') {
+      return iy >= 1 ? irisBright : irisDeep;
+    }
+    if (gy === 3 && gx === 1 && (gazeOffsetV[0] !== 0 || gazeOffsetV[1] !== 0)) {
+      return catchlight;
+    }
+    return iy >= 2 ? irisBright : irisDeep;
+  }
+
+  // Non-glowing Option A Shadows of Doubt graphic eye: dark upper lid + clean vivid iris lower half
+  // ZERO cluttered white sclera!
+  if (pupilStyle === 'vertical_slit') {
+    const slitCol = side === 'L' ? 1 : 0;
+    if (iy >= 2) return darkLid;
+    return ix === slitCol ? pupilDark : irisVivid;
+  }
+  if (pupilStyle === 'horizontal_rect') {
+    if (iy === 3) return darkLid;
+    if (iy === 2) return pupilDark;
+    return iy === 1 ? irisVivid : irisDeep;
+  }
+  if (eyeShapeKind === 'wide_bright') {
+    // 1v graphic top lid + 3v bright vivid iris
+    if (iy === 3) return darkLid;
+    return iy === 2 ? irisBright : irisVivid;
+  }
+  if (eyeShapeKind === 'narrow_hawk') {
+    // Sleek crisp dark top + vivid intense lower iris band
+    return iy >= 2 ? darkLid : (iy === 1 ? irisVivid : irisDeep);
+  }
+  // Canonical Option A 2x4 minimalist graphic eye (top 2 rows dark graphic lid, bottom 2 rows clean vivid iris)
+  if (iy >= 2) return darkLid;
+  if (gazeOffsetV[0] !== 0 && gx === (side === 'L' ? 0 : 1) && iy === 1) {
+    return irisDeep;
+  }
+  return irisVivid;
+}
+
+function sculptPlanarNoirNose(brush, yBot, fzV, noseStylePreset, shape, skinFlat, skinHighlight, skinShadow) {
+  const kind = noseStylePreset?.styleKind || 'straight_classic';
+  if (kind === 'straight_classic') {
+    if (shape.noseMode === 'short') {
+      // Crisp 1-macro-voxel geometric Elf/slender nose
+      brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot - 1, fzV + 1, skinFlat, 'skin_living');
+      brush.boxV(0, yBot - 2, fzV + 2, 0, yBot - 1, fzV + 2, skinHighlight, 'skin_living');
+      return;
+    }
+    if (shape.noseMode === 'compact') {
+      brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot, fzV + 1, skinFlat, 'skin_living');
+      brush.boxV(0, yBot - 2, fzV + 2, 0, yBot - 1, fzV + 2, skinFlat, 'skin_living');
+      return;
+    }
+    if (shape.noseMode === 'broad') {
+      brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot + 1, fzV + 2, skinFlat, 'skin_living');
+      brush.boxV(-2, yBot - 2, fzV + 1, -2, yBot - 1, fzV + 1, skinShadow, 'skin_living');
+      brush.boxV(2, yBot - 2, fzV + 1, 2, yBot - 1, fzV + 1, skinShadow, 'skin_living');
+      return;
+    }
+    // Canonical Option A 2-macro tall geometric planar nose bar
+    brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot + 1, fzV + 2, skinFlat, 'skin_living');
+    return;
+  }
+
+  if (kind === 'aquiline_bridge') {
+    brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot + 2, fzV + 1, skinFlat, 'skin_living');
+    brush.boxV(0, yBot - 1, fzV + 2, 0, yBot + 2, fzV + 2, skinHighlight, 'skin_living');
+    brush.setV(0, yBot - 2, fzV + 2, skinShadow, 'skin_living');
+    return;
+  }
+
+  if (kind === 'broad_hearth') {
+    brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot, fzV + 2, skinFlat, 'skin_living');
+    brush.boxV(-2, yBot - 2, fzV + 1, -2, yBot - 1, fzV + 1, skinShadow, 'skin_living');
+    brush.boxV(2, yBot - 2, fzV + 1, 2, yBot - 1, fzV + 1, skinShadow, 'skin_living');
+    brush.boxV(-1, yBot - 2, fzV + 2, 1, yBot - 2, fzV + 2, skinHighlight, 'skin_living');
+    return;
+  }
+
+  if (kind === 'upturned_button') {
+    brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot - 1, fzV + 1, skinFlat, 'skin_living');
+    brush.boxV(0, yBot - 2, fzV + 2, 0, yBot - 1, fzV + 2, skinHighlight, 'skin_living');
+    brush.setV(0, yBot, fzV + 1, skinFlat, 'skin_living');
+    return;
+  }
+
+  if (kind === 'long_refined') {
+    brush.boxV(0, yBot - 3, fzV + 1, 0, yBot + 2, fzV + 2, skinFlat, 'skin_living');
+    brush.boxV(0, yBot, fzV + 2, 0, yBot + 2, fzV + 2, skinHighlight, 'skin_living');
+    return;
+  }
+
+  // 'veteran_ridge'
+  brush.boxV(-1, yBot - 2, fzV + 1, 1, yBot + 1, fzV + 1, skinFlat, 'skin_living');
+  brush.boxV(-1, yBot, fzV + 2, 1, yBot + 1, fzV + 2, skinHighlight, 'skin_living');
+  brush.boxV(0, yBot - 2, fzV + 2, 0, yBot - 1, fzV + 2, skinFlat, 'skin_living');
+  brush.setV(-2, yBot - 2, fzV + 1, skinShadow, 'skin_living');
+  brush.setV(2, yBot - 2, fzV + 1, skinShadow, 'skin_living');
+}
+
+function sculptPlanarNoirMouth(brush, mouthY, fzV, pose, pal, skinFlat, skinShadow, mouthStylePreset) {
+  const styleKind = mouthStylePreset?.styleKind || 'balanced_neutral';
+  const lipFlat =
+    styleKind === 'firm_stern'
+      ? scaleLinearHex(pal.lipHex, 0.84)
+      : styleKind === 'full_warm'
+        ? blendLinearHex(pal.lipHex, 0xc86a5c, 0.25)
+        : styleKind === 'delicate_bow'
+          ? blendLinearHex(pal.lipHex, 0xcf7268, 0.28)
+          : pal.lipHex;
+  const lipCorner = scaleLinearHex(lipFlat, 0.80);
+  const hw = styleKind === 'firm_stern' ? 3 : styleKind === 'delicate_bow' ? 1 : 2;
+  const y0 = mouthY - 1;
+  const y1 = mouthY;
+
+  const applyPlanarMouthStyleAccents = () => {
+    if (styleKind === 'full_warm' && (pose === 'neutral' || pose === 'calm_rest')) {
+      brush.boxV(-1, y0, fzV, 1, y1, fzV, blendLinearHex(lipFlat, skinFlat, 0.16), 'skin_living');
+      brush.setV(0, y1, fzV, lipFlat, 'skin_living');
+    } else if (styleKind === 'firm_stern') {
+      brush.boxV(-hw, y0, fzV, hw, y0, fzV, skinShadow, 'skin_living');
+      brush.boxV(-hw, y1, fzV, hw, y1, fzV, lipFlat, 'skin_living');
+    } else if (styleKind === 'slight_smirk' && (pose === 'neutral' || pose === 'calm_rest')) {
+      brush.setV(hw + 1, y1 + 1, fzV, lipCorner, 'skin_living');
+    } else if (styleKind === 'delicate_bow' && (pose === 'neutral' || pose === 'calm_rest')) {
+      brush.boxV(-1, y0, fzV, 1, y1, fzV, lipFlat, 'skin_living');
+      brush.setV(-2, y1, fzV, skinFlat, 'skin_living');
+      brush.setV(2, y1, fzV, skinFlat, 'skin_living');
+      brush.setV(-2, y0, fzV, skinFlat, 'skin_living');
+      brush.setV(2, y0, fzV, skinFlat, 'skin_living');
+    } else if (styleKind === 'fanged_orcish') {
+      const isOpen = pose === 'open_talk_small' || pose === 'open_talk_wide' || pose === 'gasp_o' || pose === 'grimace_tense';
+      const fzFang = isOpen ? fzV : fzV + 1;
+      for (const sgn of [-1, 1]) {
+        const fx = sgn * 2;
+        brush.boxV(fx, y0, fzV, fx, y1, fzFang, pal.teethHex, 'bone_horn');
+        if (!isOpen) brush.setV(fx, y1 + 1, fzFang, pal.teethHex, 'bone_horn');
+      }
+    }
+  };
+
+  if (pose === 'smile_warm') {
+    brush.boxV(-hw, y0, fzV, hw, y1, fzV, lipFlat, 'skin_living');
+    brush.boxV(-(hw + 1), y1, fzV, -(hw + 1), y1 + 1, fzV, lipCorner, 'skin_living');
+    brush.boxV(hw + 1, y1, fzV, hw + 1, y1 + 1, fzV, lipCorner, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+  if (pose === 'smirk_side') {
+    brush.boxV(-hw, y0, fzV, hw, y1, fzV, lipFlat, 'skin_living');
+    brush.boxV(hw + 1, y1, fzV, hw + 1, y1 + 1, fzV, lipCorner, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+  if (pose === 'frown_stern') {
+    brush.boxV(-hw, y0, fzV, hw, y1, fzV, lipFlat, 'skin_living');
+    brush.boxV(-(hw + 1), y0 - 1, fzV, -(hw + 1), y0, fzV, lipCorner, 'skin_living');
+    brush.boxV(hw + 1, y0 - 1, fzV, hw + 1, y0, fzV, lipCorner, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+  if (pose === 'grimace_tense') {
+    brush.boxV(-hw, y0, fzV - 2, hw, y1, fzV - 2, pal.backingHex, 'skin_living');
+    brush.clearBoxV(-hw, y0, fzV, hw, y1, fzV);
+    brush.boxV(-hw, y0, fzV - 1, hw, y1, fzV - 1, pal.teethHex, 'bone_horn');
+    brush.boxV(-(hw + 1), y0, fzV, -(hw + 1), y1, fzV, lipCorner, 'skin_living');
+    brush.boxV(hw + 1, y0, fzV, hw + 1, y1, fzV, lipCorner, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+  if (pose === 'open_talk_small') {
+    brush.boxV(-1, y0, fzV - 2, 1, y1, fzV - 2, pal.backingHex, 'skin_living');
+    brush.clearBoxV(-1, y0, fzV, 1, y1, fzV);
+    brush.boxV(-1, y0, fzV - 1, 1, y1, fzV - 1, pal.backingHex, 'skin_living');
+    brush.boxV(-2, y0, fzV, -2, y1, fzV, lipFlat, 'skin_living');
+    brush.boxV(2, y0, fzV, 2, y1, fzV, lipFlat, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+  if (pose === 'open_talk_wide') {
+    brush.boxV(-2, y0, fzV - 2, 2, y1, fzV - 2, pal.backingHex, 'skin_living');
+    brush.clearBoxV(-2, y0, fzV, 2, y1, fzV);
+    brush.boxV(-2, y0, fzV - 1, 2, y0, fzV - 1, pal.backingHex, 'skin_living');
+    brush.boxV(-2, y1, fzV - 1, 2, y1, fzV - 1, pal.teethHex, 'bone_horn');
+    brush.boxV(-3, y0, fzV, -3, y1, fzV, lipFlat, 'skin_living');
+    brush.boxV(3, y0, fzV, 3, y1, fzV, lipFlat, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+  if (pose === 'gasp_o') {
+    brush.boxV(-1, y0, fzV - 2, 1, y1, fzV - 2, pal.backingHex, 'skin_living');
+    brush.clearBoxV(-1, y0, fzV, 1, y1, fzV);
+    brush.boxV(-1, y0, fzV - 1, 1, y1, fzV - 1, pal.backingHex, 'skin_living');
+    brush.boxV(-2, y0, fzV, -2, y1, fzV, lipFlat, 'skin_living');
+    brush.boxV(2, y0, fzV, 2, y1, fzV, lipFlat, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+  if (pose === 'calm_rest') {
+    brush.boxV(-1, y0, fzV, 1, y1, fzV, lipFlat, 'skin_living');
+    applyPlanarMouthStyleAccents();
+    return;
+  }
+
+  // Canonical Option A clean understated flat lip plane
+  brush.boxV(-hw, y0, fzV, hw, y1, fzV, lipFlat, 'skin_living');
+  applyPlanarMouthStyleAccents();
+}
+
+/**
+ * Sculpts the parallel Option A (Shadows of Doubt Clean Planar Noir) bare Head Module
+ * onto `brush` using crisp 2x2x2 macro-voxel planar blocks (`0.020 m` visual granularity)
+ * directly on the shared `0.010 m` humanoid grid.
+ *
+ * Mounts seamlessly onto the exact same humanoid body cage, neck socket, garment slots,
+ * rig pivots, 17 expressions, 3-state blink (0 closed iris leak), and modular components.
+ */
+export function sculptPlanarNoirHeadModule(brush, options = {}) {
+  const { grid, cx, cz, vs } = brush;
+  const raceId = options.raceId || options.bodyProfile?.raceId || null;
+  const facePreset = getFacePreset(options.facePresetId || 'steppe_heroic_01');
+  const eyeShapePreset = getEyeShapePreset(options.eyeShapeId || 'almond_neutral_01');
+  const noseStylePreset = getNoseStylePreset(options.noseStyleId || 'straight_classic_01');
+  const mouthStylePreset = getMouthStylePreset(options.mouthStyleId || 'balanced_neutral_01');
+  const landmarks = options.landmarks || STANDARD_HUMANOID_LANDMARKS;
+  const pal = deriveSkinPalette(options.palette ? { ...options.palette, ...options } : options);
+  const pupilStyle = EYE_PUPIL_STYLES.includes(options.eyePupilStyle) ? options.eyePupilStyle : 'round';
+
+  const expressionSpec = createHumanoid17ExpressionSpec({
+    facePresetId: facePreset.facePresetId,
+    voxelSizeMeters: vs,
+    skinBaseHex: pal.skinBaseHex,
+    eyelidHex: pal.eyelidHex,
+    lashHex: pal.lashHex,
+    browHex: options.eyebrowColorHex ?? options.palette?.browHex ?? 0x1e1612,
+    lipHex: pal.lipHex,
+    lipCornerHex: pal.lipCornerHex,
+    preserveMustache: Boolean(options.preserveMustache),
+    browWidthV: options.browWidthV,
+    browThicknessV: options.browThicknessV,
+    browReliefZ: options.browReliefZ,
+    browRestOffset: options.browRestOffset,
+  });
+
+  const exprState = resolveHeadExpressionState(expressionSpec, {
+    preset: options.expression ?? options.preset ?? 'neutral',
+    blend01: options.blend01 ?? 1.0,
+    blinkPhase01: options.blinkPhase01 ?? null,
+    talkAmplitude01: options.talkAmplitude01 ?? null,
+    gazeOffsetV: options.gazeOffsetV ?? null,
+  });
+
+  const explicitBlink = options.blinkState !== undefined || options.open01 !== undefined;
+  const blinkResolved = explicitBlink
+    ? resolveBlinkState(options.blinkState ?? options.open01)
+    : { blinkState: exprState.eyelids.shutterState, open01: exprState.eyelids.open01 };
+
+  const openL = explicitBlink ? blinkResolved.open01 : exprState.eyelids.L;
+  const openR = explicitBlink ? blinkResolved.open01 : exprState.eyelids.R;
+  const lowerLidLift01 = options.lowerLidLift01 ?? exprState.eyelids.lowerLidLift01;
+  const gazeOffsetV = exprState.eyelids.gazeOffsetV;
+  const lashStyle =
+    explicitBlink && blinkResolved.blinkState === 'closed'
+      ? 'closed_flat'
+      : exprState.eyelids.lashStyle;
+  const mouthPose = options.mouthPose ?? exprState.mouth;
+  const cheekFlush01 = clamp(options.cheekFlush01 ?? exprState.overlays.cheekFlush01, 0, 1);
+
+  // Clean flat planar palette (ZERO noisy blotchy plaster skin!)
+  const skinFlat = pal.skinBaseHex;
+  const skinShadow = scaleLinearHex(skinFlat, 0.78);
+  const skinHighlight = scaleLinearHex(skinFlat, 1.12);
+  const cheekBlushCol = lerpColorHex(skinFlat, pal.skinCheekHex, clamp(cheekFlush01 * 0.55, 0, 0.55));
+  const irisVivid = ensureVividIrisHex(pal.irisHex, 0x3b80b8);
+  const irisBright = shadeColorHex(irisVivid, 1.24, 0.06);
+  const irisDeep = shadeColorHex(irisVivid, 0.66, -0.02);
+  const darkLid = 0x1a1e28;
+  const pupilDark = 0x0e141c;
+  const catchlight = lerpColorHex(irisBright, 0xf6f8fc, 0.58);
+  const closedLidSkin = scaleLinearHex(skinFlat, 0.84);
+  const closedLashCol = lashStyle === 'sleepy_soft'
+    ? lerpColorHex(closedLidSkin, darkLid, 0.60)
+    : darkLid;
+
+  const chinY = landmarks.chinY;
+  const chinV = Math.round(chinY / vs);
+  const headXZScale = Math.max(0.75, landmarks.faceFrontZ / 0.100);
+  const headPivotY = chinY - 0.008;
+  const isDragonbornPlanar = raceId === 'c2_rc_race_ancient_dragonborn';
+  const isMyconidPlanar = raceId === 'c2_rc_race_sporelight_myconid_kin';
+  const glowingEyes = pupilStyle === 'glowing_core' || PLANAR_NOIR_GLOWING_EYE_RACES.has(raceId);
+
+  const eyeSockets = [];
+  const eyeBoxesV = [];
+
+  // ============================================================================
+  // SPECIALIZED OPTION A PLANAR REPTILIAN DRAGONBORN HEAD
+  // True horizontal-forward planar reptilian wedge snout + cheek frills +
+  // glowing minimalist horizontal slit eyes + dorsal crest ridge!
+  // ============================================================================
+  if (isDragonbornPlanar) {
+    const hw = 8;
+    const fzV = 6;
+    const bz = -6;
+    const crownV = chinV + 15;
+    const headH = (crownV - chinV + 1) * vs;
+    const crownY = (crownV + 1) * vs;
+
+    // Neck collar solid anchor + main planar reptilian cranium
+    brush.boxV(-5, chinV, -5, 5, chinV + 2, 5, skinShadow, 'skin_living');
+    brush.boxV(-hw, chinV, bz, hw, crownV, fzV, skinFlat, 'skin_living');
+    // Trim top outer reptilian skull corners cleanly
+    brush.clearBoxV(-hw, crownV - 3, bz, -hw + 1, crownV, fzV);
+    brush.clearBoxV(hw - 1, crownV - 3, bz, hw, crownV, fzV);
+
+    // True horizontal-forward stepped planar wedge muzzle (strictly below eye line!)
+    brush.boxV(-6, chinV + 2, fzV + 1, 6, chinV + 9, fzV + 6, skinFlat, 'skin_living');
+    brush.boxV(-4, chinV + 2, fzV + 7, 4, chinV + 9, fzV + 10, skinFlat, 'skin_living');
+    // Recessed lower jaw shadow plate
+    brush.boxV(-4, chinV, fzV + 1, 4, chinV + 1, fzV + 8, skinShadow, 'skin_living');
+    // Dorsal nasal bridge highlight ridge
+    brush.boxV(-2, chinV + 10, fzV + 1, 2, chinV + 11, fzV + 6, skinHighlight, 'skin_living');
+    // Crisp flat nostril accents near snout tip
+    brush.boxV(-2, chinV + 7, fzV + 10, -2, chinV + 8, fzV + 10, skinShadow, 'skin_living');
+    brush.boxV(2, chinV + 7, fzV + 10, 2, chinV + 8, fzV + 10, skinShadow, 'skin_living');
+
+    // Sharp planar cheek frills
+    brush.boxV(-hw - 2, chinV + 2, -4, -hw - 1, chinV + 7, 2, skinShadow, 'skin_living');
+    brush.boxV(hw + 1, chinV + 2, -4, hw + 2, chinV + 7, 2, skinShadow, 'skin_living');
+
+    // Reptilian snout mouth expression support (jaw line at chinV + 3, tip at fzV + 10)
+    const mouthY = chinV + 3;
+    const jawDark = scaleLinearHex(skinShadow, 0.58);
+    if (mouthPose === 'grimace_tense' || mouthPose === 'open_talk_wide') {
+      brush.boxV(-3, mouthY, fzV + 8, 3, mouthY + 1, fzV + 8, pal.backingHex, 'skin_living');
+      brush.clearBoxV(-3, mouthY, fzV + 10, 3, mouthY + 1, fzV + 10);
+      brush.boxV(-3, mouthY, fzV + 9, 3, mouthY, fzV + 9, pal.backingHex, 'skin_living');
+      brush.boxV(-3, mouthY + 1, fzV + 9, 3, mouthY + 1, fzV + 9, pal.teethHex, 'bone_horn');
+    } else if (mouthPose === 'open_talk_small' || mouthPose === 'gasp_o') {
+      brush.boxV(-2, mouthY, fzV + 8, 2, mouthY + 1, fzV + 8, pal.backingHex, 'skin_living');
+      brush.clearBoxV(-2, mouthY, fzV + 10, 2, mouthY + 1, fzV + 10);
+      brush.boxV(-2, mouthY, fzV + 9, 2, mouthY + 1, fzV + 9, pal.backingHex, 'skin_living');
+    } else {
+      brush.boxV(-4, mouthY, fzV + 10, 4, mouthY, fzV + 10, jawDark, 'skin_living');
+      brush.boxV(-4, mouthY, fzV + 7, -4, mouthY, fzV + 9, jawDark, 'skin_living');
+      brush.boxV(4, mouthY, fzV + 7, 4, mouthY, fzV + 9, jawDark, 'skin_living');
+    }
+
+    // Crisp glowing minimalist 4x2 dragon eyes tucked cleanly under angled planar brow
+    const yBot = chinV + 10;
+    const yTop = chinV + 11;
+    const corneaZ = fzV - 1;
+    // Angled planar brow ridge overhanging eyes
+    brush.boxV(-6, yTop + 1, fzV, -3, yTop + 2, fzV + 1, skinShadow, 'skin_living');
+    brush.boxV(3, yTop + 1, fzV, 6, yTop + 2, fzV + 1, skinShadow, 'skin_living');
+
+    for (const [side, sgn, sideOpen] of [['L', -1, openL], ['R', 1, openR]]) {
+      const bx0 = sgn < 0 ? -6 : 3;
+      const bx1 = sgn < 0 ? -3 : 6;
+      eyeBoxesV.push({ side, bx0, bx1, yBot, yTop, corneaZ, fzV });
+      const slitX = sgn < 0 ? bx1 - 1 : bx0 + 1;
+
+      for (let gy = yBot; gy <= yTop; gy += 1) {
+        for (let gx = bx0; gx <= bx1; gx += 1) {
+          const isSlit = pupilStyle !== 'glowing_core' && gx === slitX;
+          const col = isSlit ? pupilDark : (gy === yTop ? irisBright : irisVivid);
+          brush.setV(gx, gy, corneaZ, col, 'eye_cornea');
+          brush.setV(gx, gy, fzV, col, 'eye_cornea');
+        }
+      }
+
+      if (sideOpen < 0.75) {
+        brush.boxV(bx0, yTop, fzV, bx1, yTop, fzV, closedLidSkin, 'eyelid_skin');
+      }
+      if (sideOpen < 0.25) {
+        brush.boxV(bx0, yBot, fzV, bx1, yBot, fzV, closedLashCol, 'eyelid_skin');
+      }
+
+      const minM = [round4(bx0 * vs), round4(yBot * vs - headPivotY), round4(corneaZ * vs)];
+      const maxM = [round4((bx1 + 1) * vs), round4((yTop + 1) * vs - headPivotY), round4((fzV + 1) * vs)];
+      const centerM = minM.map((v, i) => round4((v + maxM[i]) * 0.5));
+      eyeSockets.push(Object.freeze({
+        id: `eye_${side}`,
+        side,
+        bone: 'head',
+        facing: Object.freeze([0, 0, 1]),
+        recessDepthV: PLANAR_NOIR_EYE_SPEC.recessDepthV,
+        eyeWidthV: 4,
+        eyeHeightV: 2,
+        pupilStyle,
+        center: Object.freeze(centerM),
+        bounds: Object.freeze({ min: Object.freeze(minM), max: Object.freeze(maxM) }),
+        irisHex: hexNumberToString(irisVivid),
+        eyelidHex: hexNumberToString(closedLidSkin),
+      }));
+    }
+
+    // Crisp planar dorsal crest ridge atop reptilian skull
+    const crestCol = blendLinearHex(skinHighlight, 0xe8c474, 0.45);
+    brush.boxV(-2, crownV + 1, -6, 2, crownV + 4, 2, crestCol, 'bone_horn');
+    brush.boxV(-1, crownV + 5, -5, 1, crownV + 5, 1, skinHighlight, 'bone_horn');
+
+    const eyeCenterV = Math.round((yBot + yTop) * 0.5);
+    const eyeCenterY = (yBot + 1) * vs;
+    const faceMetrics = Object.freeze({
+      faceStyle: 'planar_noir',
+      isDragonbornPlanar: true,
+      isMyconidPlanar: false,
+      glowingEyes: true,
+      planarHalfW: hw,
+      planarChinW: 6,
+      planarBackZ: bz,
+      planarCrownV: crownV,
+      chinY: round4(chinY),
+      crownY: round4(crownY),
+      headH: round4(headH),
+      headXZScale: round4(headXZScale),
+      eyeCenterY: round4(eyeCenterY),
+      eyeCenterV,
+      yBot,
+      yTop,
+      browBaseY: yTop + 2,
+      mouthY,
+      fzV,
+      corneaZ,
+      bridgeHalf: 3,
+      earX: round4((hw + 1) * vs),
+      earY: round4((chinV + 6) * vs),
+      hornX: round4(6 * vs),
+      hornY: round4((crownV - 1) * vs),
+      eyeBoxesV: Object.freeze(eyeBoxesV.map((b) => Object.freeze(b))),
+    });
+
+    const closedBlinkIrisLeakVoxels =
+      openL < 0.25 && openR < 0.25
+        ? measureClosedBlinkIrisLeak(grid, faceMetrics, cx, cz)
+        : 0;
+
+    return deepFreeze({
+      entryId: facePreset.facePresetId,
+      componentType: 'face',
+      faceStyle: 'planar_noir',
+      facePresetId: facePreset.facePresetId,
+      voxelSizeMeters: vs,
+      blinkState: blinkResolved.blinkState,
+      open01: round4(blinkResolved.open01),
+      expression: exprState.preset,
+      expressionState: exprState,
+      mouthPose,
+      eyePupilStyle: pupilStyle,
+      eyeShapeId: eyeShapePreset.eyeShapeId,
+      noseStyleId: noseStylePreset.noseStyleId,
+      mouthStyleId: mouthStylePreset.mouthStyleId,
+      neckSeamRing: Object.freeze({
+        yM: round4(chinY),
+        centerZ: round4(0.002 * headXZScale),
+        radiusXM: round4(0.055 * headXZScale),
+        radiusZM: round4(0.054 * headXZScale),
+        radiusM: round4(0.055 * headXZScale),
+      }),
+      hairlineAnchor: Object.freeze({
+        yM: round4((crownV - 2) * vs),
+        zM: round4(fzV * vs),
+        scalpAnchorId: 'head.scalp',
+        browClearanceMinYM: round4((yTop + 3) * vs),
+      }),
+      eyeSockets,
+      expressionSpec,
+      expressionValidationOk: true,
+      materialChannelIds: {
+        eye_cornea: PLANAR_NOIR_EYE_SPEC.eyeCorneaMaterialId,
+        eyelid_skin: PLANAR_NOIR_EYE_SPEC.eyelidSkinMaterialId,
+        skin_living: PLANAR_NOIR_EYE_SPEC.skinLivingMaterialId,
+      },
+      headCraft: {
+        midfaceExpFront: 8.0,
+        expBack: 8.0,
+        planarMacroBlockV: 2,
+        closedBlinkIrisLeakVoxels,
+        hasDarkGoggleFrame: false,
+        hasExteriorPinkGumBleed: false,
+        hasDetachedBoxJaw: false,
+      },
+      paletteSlots: [...facePreset.paletteSlots],
+      faceMetrics,
+    });
+  }
+
+  // ============================================================================
+  // STANDARD & RACIAL OPTION A COMPACT SQUARE-PLANAR CRANIUM
+  // ============================================================================
+  const shape = resolvePlanarNoirShape(facePreset, raceId);
+  const hw = shape.hw;
+  const chinW = shape.chinW;
+  const fzV = shape.fz;
+  const bz = shape.bz;
+  const crownV = chinV + shape.craniumH - 1;
+  const headH = shape.craniumH * vs;
+  const crownY = (crownV + 1) * vs;
+
+  // 1. Clean chin bevel + solid neck collar engagement (zero neck poke-through or gap!)
+  brush.boxV(-5, chinV, -5, 5, chinV + 1, 4, skinShadow, 'skin_living');
+  brush.boxV(-chinW, chinV, bz + 2, chinW, chinV + 1, fzV, skinFlat, 'skin_living');
+  // Subtle noir under-chin plane shading on bottommost chin row
+  brush.boxV(-chinW, chinV, bz + 2, chinW, chinV, fzV - 1, skinShadow, 'skin_living');
+  if (shape.sharpChin) {
+    brush.clearV(-chinW, chinV, fzV);
+    brush.clearV(chinW, chinV, fzV);
+  }
+
+  // 2. Main compact square-planar cranium block (clean flat skin planes!)
+  brush.boxV(-hw, chinV + 2, bz, hw, crownV, fzV, skinFlat, 'skin_living');
+
+  // Trim vertical rear outer corners cleanly (matches Option A silhouette)
+  for (const sgn of [-1, 1]) {
+    brush.clearBoxV(sgn * hw, chinV + 2, bz, sgn * hw, crownV, bz + 1);
+    if (shape.trimJaw) {
+      brush.clearBoxV(sgn * hw, chinV + 2, fzV - 1, sgn * hw, chinV + 3, fzV);
+    }
+    if (shape.trimTop) {
+      brush.clearBoxV(sgn * hw, crownV - 1, bz, sgn * hw, crownV, fzV);
+    }
+    if (shape.cheekBevel) {
+      brush.boxV(sgn * hw, chinV + 4, fzV - 1, sgn * hw, chinV + 5, fzV, skinShadow, 'skin_living');
+    }
+  }
+
+  // Dynamic expression cheek flush (flat clean planar blush accent only when expression requests it)
+  if (cheekFlush01 > 0.12) {
+    for (const sgn of [-1, 1]) {
+      const cx0 = sgn < 0 ? -(hw - 1) : hw - 3;
+      const cx1 = sgn < 0 ? -(hw - 3) : hw - 1;
+      brush.boxV(cx0, chinV + 6, fzV, cx1, chinV + 7, fzV, cheekBlushCol, 'skin_living');
+    }
+  }
+
+  // 3. Crisp 2x4 Minimalist Graphic Eyes (1x2 macro-voxel at 0.020m, ZERO cluttered white sclera!)
+  const yBot = chinV + 8;
+  const yTop = chinV + 11;
+  const corneaZ = fzV - 1;
+  const eyeShapeKind = eyeShapePreset.styleKind;
+  const eyeColors = {
+    darkLid,
+    irisVivid,
+    irisBright,
+    irisDeep,
+    pupilDark,
+    catchlight,
+  };
+
+  for (const [side, sgn, sideOpen] of [['L', -1, openL], ['R', 1, openR]]) {
+    const bx0 = sgn < 0 ? -5 : 4;
+    const bx1 = sgn < 0 ? -4 : 5;
+    const wingX = sgn < 0 ? bx0 - 1 : bx1 + 1;
+    eyeBoxesV.push({ side, bx0, bx1, yBot, yTop, corneaZ, fzV });
+
+    // Write clean 2x4 eye_cornea voxels (backing at corneaZ + flush graphic front at fzV)
+    for (let iy = 0; iy < 4; iy += 1) {
+      const gy = yBot + iy;
+      for (let ix = 0; ix < 2; ix += 1) {
+        const gx = bx0 + ix;
+        const col = samplePlanarNoirEyeColor(
+          ix,
+          iy,
+          side,
+          pupilStyle,
+          eyeShapeKind,
+          glowingEyes,
+          gazeOffsetV,
+          eyeColors
+        );
+        brush.setV(gx, gy, corneaZ, col, 'eye_cornea');
+        brush.setV(gx, gy, fzV, col, 'eye_cornea');
+      }
+    }
+
+    // Crisp eyeShapeId architectural accents (preserving clean Option A minimalism!)
+    if (eyeShapeKind === 'phoenix_upturned') {
+      brush.setV(wingX, yTop, fzV, darkLid, 'eyelid_skin');
+      brush.setV(wingX, yTop + 1, fzV, lerpColorHex(skinShadow, darkLid, 0.65), 'eyelid_skin');
+    } else if (eyeShapeKind === 'deep_hooded') {
+      brush.boxV(bx0, yTop + 1, fzV + 1, bx1, yTop + 1, fzV + 1, skinShadow, 'eyelid_skin');
+    } else if (eyeShapeKind === 'narrow_hawk') {
+      brush.boxV(bx0, yTop + 1, fzV + 1, bx1, yTop + 1, fzV + 1, darkLid, 'eyelid_skin');
+      brush.boxV(bx0, yBot - 1, fzV, bx1, yBot - 1, fzV, skinShadow, 'eyelid_skin');
+    } else if (eyeShapeKind === 'soft_droop') {
+      brush.setV(wingX, yBot, fzV, lerpColorHex(skinShadow, darkLid, 0.52), 'eyelid_skin');
+      brush.boxV(bx0, yBot - 1, fzV, bx1, yBot - 1, fzV, lerpColorHex(skinFlat, skinShadow, 0.35), 'eyelid_skin');
+    }
+
+    // 3-State Flush Upper-Shutter Blink (0 closed iris leak!)
+    if (sideOpen < 0.75) {
+      // Half-blink: seal upper macro half (yBot+2..yTop) cleanly with flush eyelid_skin
+      const halfLidCol = sideOpen < 0.25 ? closedLidSkin : (lashStyle === 'glare_slant' ? darkLid : closedLidSkin);
+      brush.boxV(bx0, yBot + 2, fzV, bx1, yTop, fzV, halfLidCol, 'eyelid_skin');
+      if (sideOpen >= 0.25) {
+        brush.boxV(bx0, yBot + 2, fzV, bx1, yBot + 2, fzV, darkLid, 'eyelid_skin');
+      }
+    }
+    if (sideOpen < 0.25) {
+      // Closed blink: seal lower half (yBot..yBot+1) completely with zero iris leak!
+      brush.boxV(bx0, yBot + 1, fzV, bx1, yBot + 1, fzV, closedLidSkin, 'eyelid_skin');
+      brush.boxV(bx0, yBot, fzV, bx1, yBot, fzV, closedLashCol, 'eyelid_skin');
+      if (lashStyle === 'wince_chevron') {
+        const innerX = sgn < 0 ? bx1 : bx0;
+        brush.setV(innerX, yBot + 1, fzV, darkLid, 'eyelid_skin');
+      }
+    } else if (lowerLidLift01 >= 0.5 && sideOpen >= 0.75) {
+      // Joyful lower-lid smile lift
+      brush.boxV(bx0, yBot, fzV, bx1, yBot, fzV, closedLidSkin, 'eyelid_skin');
+    }
+
+    const minM = [round4(bx0 * vs), round4(yBot * vs - headPivotY), round4(corneaZ * vs)];
+    const maxM = [round4((bx1 + 1) * vs), round4((yTop + 1) * vs - headPivotY), round4((fzV + 1) * vs)];
+    const centerM = minM.map((v, i) => round4((v + maxM[i]) * 0.5));
+
+    eyeSockets.push(Object.freeze({
+      id: `eye_${side}`,
+      side,
+      bone: 'head',
+      facing: Object.freeze([0, 0, 1]),
+      recessDepthV: PLANAR_NOIR_EYE_SPEC.recessDepthV,
+      eyeWidthV: PLANAR_NOIR_EYE_SPEC.eyeWidthV,
+      eyeHeightV: PLANAR_NOIR_EYE_SPEC.eyeHeightV,
+      pupilStyle,
+      center: Object.freeze(centerM),
+      bounds: Object.freeze({ min: Object.freeze(minM), max: Object.freeze(maxM) }),
+      irisHex: hexNumberToString(irisVivid),
+      eyelidHex: hexNumberToString(closedLidSkin),
+    }));
+  }
+
+  // Optional planar brow ridge ledge for chiseled / angular / Goliath / Half-Orc faces
+  if (shape.browRelief > 0) {
+    brush.boxV(-(hw - 2), yTop + 2, fzV + 1, hw - 2, yTop + 3, fzV + 1, skinHighlight, 'skin_living');
+  }
+
+  // 4. Clean Geometric Planar Nose (skipped on Myconid smooth fungal face)
+  if (!isMyconidPlanar) {
+    sculptPlanarNoirNose(brush, yBot, fzV, noseStylePreset, shape, skinFlat, skinHighlight, skinShadow);
+  }
+
+  // 5. Understated Clean Lip Plane (all 9 poses x all 6 mouth styles)
+  const mouthY = chinV + 3;
+  sculptPlanarNoirMouth(brush, mouthY, fzV, mouthPose, pal, skinFlat, skinShadow, mouthStylePreset);
+
+  const eyeCenterV = Math.round((yBot + yTop) * 0.5);
+  const eyeCenterY = (yBot + 2) * vs;
+  const browBaseY = yTop + 2; // 1v clean lid clearance above yTop; furrowed brow sits flush at yTop+1!
+
+  const faceMetrics = Object.freeze({
+    faceStyle: 'planar_noir',
+    isDragonbornPlanar: false,
+    isMyconidPlanar,
+    glowingEyes,
+    planarHalfW: hw,
+    planarChinW: chinW,
+    planarBackZ: bz,
+    planarCrownV: crownV,
+    chinY: round4(chinY),
+    crownY: round4(crownY),
+    headH: round4(headH),
+    headXZScale: round4(headXZScale),
+    eyeCenterY: round4(eyeCenterY),
+    eyeCenterV,
+    yBot,
+    yTop,
+    browBaseY,
+    mouthY,
+    fzV,
+    corneaZ,
+    bridgeHalf: 4,
+    earX: round4((hw + 1) * vs),
+    earY: round4((chinV + 7) * vs),
+    hornX: round4(6 * vs),
+    hornY: round4((crownV - 1) * vs),
+    eyeBoxesV: Object.freeze(eyeBoxesV.map((b) => Object.freeze(b))),
+  });
+
+  const closedBlinkIrisLeakVoxels =
+    openL < 0.25 && openR < 0.25
+      ? measureClosedBlinkIrisLeak(grid, faceMetrics, cx, cz)
+      : 0;
+
+  const neckSeamRing = Object.freeze({
+    yM: round4(chinY),
+    centerZ: round4(0.002 * headXZScale),
+    radiusXM: round4(0.055 * headXZScale),
+    radiusZM: round4(0.054 * headXZScale),
+    radiusM: round4(0.055 * headXZScale),
+  });
+
+  const hairlineAnchor = Object.freeze({
+    yM: round4((crownV - 3) * vs),
+    zM: round4(fzV * vs),
+    scalpAnchorId: 'head.scalp',
+    browClearanceMinYM: round4((browBaseY + 2) * vs),
+  });
+
+  return deepFreeze({
+    entryId: facePreset.facePresetId,
+    componentType: 'face',
+    faceStyle: 'planar_noir',
+    facePresetId: facePreset.facePresetId,
+    voxelSizeMeters: vs,
+    blinkState: blinkResolved.blinkState,
+    open01: round4(blinkResolved.open01),
+    expression: exprState.preset,
+    expressionState: exprState,
+    mouthPose,
+    eyePupilStyle: pupilStyle,
+    eyeShapeId: eyeShapePreset.eyeShapeId,
+    noseStyleId: noseStylePreset.noseStyleId,
+    mouthStyleId: mouthStylePreset.mouthStyleId,
+    neckSeamRing,
+    hairlineAnchor,
+    eyeSockets,
+    expressionSpec,
+    expressionValidationOk: true,
+    materialChannelIds: {
+      eye_cornea: PLANAR_NOIR_EYE_SPEC.eyeCorneaMaterialId,
+      eyelid_skin: PLANAR_NOIR_EYE_SPEC.eyelidSkinMaterialId,
+      skin_living: PLANAR_NOIR_EYE_SPEC.skinLivingMaterialId,
+    },
+    headCraft: {
+      midfaceExpFront: 8.0,
+      expBack: 8.0,
+      planarMacroBlockV: 2,
+      closedBlinkIrisLeakVoxels,
+      hasDarkGoggleFrame: false,
+      hasExteriorPinkGumBleed: false,
+      hasDetachedBoxJaw: false,
+    },
+    paletteSlots: [...facePreset.paletteSlots],
+    faceMetrics,
+  });
+}
+
+/**
+ * Unified dual-style head dispatcher: routes `faceStyle: 'planar_noir'` to
+ * `sculptPlanarNoirHeadModule` while preserving `'sculpted_c3'` (default) byte-for-byte.
+ */
+export function sculptHeadModule(brush, options = {}) {
+  const style = resolveFaceStyle(options.faceStyle);
+  if (style === 'planar_noir') {
+    return sculptPlanarNoirHeadModule(brush, options);
+  }
+  return sculptRevC3HeadModule(brush, options);
 }
 
 /**
@@ -1198,12 +2078,15 @@ export function checkExpressionCollision(headMeta, componentSpecs = {}) {
  */
 export function buildStandaloneHeadModule(options = {}) {
   const vs = options.voxelSizeMeters ?? HEAD_VOXEL_SIZE_METERS;
-  const grid = new VoxelCraftGrid(36, 40, 36, {
+  const faceStyle = resolveFaceStyle(options.faceStyle);
+  const isPlanarDragon = faceStyle === 'planar_noir' && options.raceId === 'c2_rc_race_ancient_dragonborn';
+  const dimZ = isPlanarDragon ? 44 : 36;
+  const grid = new VoxelCraftGrid(36, 40, dimZ, {
     voxelSizeMeters: vs,
     materialKeys: [...HEAD_MATERIAL_KEYS],
   });
   const cx = 18;
-  const cz = 18;
+  const cz = isPlanarDragon ? 20 : 18;
   const baseYOffset = 4; // >= 4v padding on bottom
 
   const shiftedLandmarks = {
@@ -1216,8 +2099,9 @@ export function buildStandaloneHeadModule(options = {}) {
   };
 
   const brush = createLocalHeadBrush(grid, cx, cz, vs);
-  const headMeta = sculptRevC3HeadModule(brush, {
+  const headMeta = sculptHeadModule(brush, {
     ...options,
+    faceStyle,
     landmarks: shiftedLandmarks,
   });
 

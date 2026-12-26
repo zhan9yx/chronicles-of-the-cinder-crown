@@ -5,6 +5,11 @@
   "rigVersion": "avatar20_face5_v2",
   "voxelSizeMeters": 0.01,
   "playableRaceCount": 17,
+  "defaultFaceStyle": "sculpted_c3",
+  "supportedFaceStyles": [
+    "sculpted_c3",
+    "planar_noir"
+  ],
   "description": "Authoritative declarative appearance profile mapping, allowed palette policies, cultural wardrobe pools, and honest modularity gap classification for all 17 playable races (WP-AC26).",
   "modularityTiers": {
     "full_modular_v2": {
@@ -104,6 +109,19 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "human_balanced",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 7,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "short_crop_01",
       "allowedHairstyleIds": [
         "short_crop_01",
@@ -299,6 +317,19 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "human_heroic",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 7,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "steppe_braid_03",
       "allowedHairstyleIds": [
         "steppe_braid_03",
@@ -483,6 +514,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "elf_slender",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "high_ponytail_02",
       "allowedHairstyleIds": [
         "high_ponytail_02",
@@ -650,6 +695,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "elf_regal",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
       "allowedHairstyleIds": [
         "shoulder_waves_04",
@@ -820,6 +879,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "elf_drow",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
       "allowedHairstyleIds": [
         "shoulder_waves_04",
@@ -967,6 +1040,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "dwarf_broad",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 9,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "wideNose": true
+      },
       "defaultHairstyleId": "twin_braids_06",
       "allowedHairstyleIds": [
         "twin_braids_06",
@@ -1137,6 +1224,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "dwarf_broad",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 9,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "wideNose": true
+      },
       "defaultHairstyleId": "twin_braids_06",
       "allowedHairstyleIds": [
         "twin_braids_06",
@@ -1306,6 +1407,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "halfling_compact",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "compactCranium": true
+      },
       "defaultHairstyleId": "short_crop_01",
       "allowedHairstyleIds": [
         "short_crop_01",
@@ -1479,6 +1594,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "gnome_compact",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "compactCranium": true
+      },
       "defaultHairstyleId": "short_crop_01",
       "allowedHairstyleIds": [
         "short_crop_01",
@@ -1650,6 +1779,19 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "half_elf_balanced",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
       "allowedHairstyleIds": [
         "shoulder_waves_04",
@@ -1835,6 +1977,21 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "orc_rugged",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 9,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "browRidge": true,
+        "wideNose": true
+      },
       "defaultHairstyleId": "topknot_bun_05",
       "allowedHairstyleIds": [
         "topknot_bun_05",
@@ -1987,6 +2144,19 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "aasimar_radiant",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 2,
+        "glowingEyes": true,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
       "allowedHairstyleIds": [
         "shoulder_waves_04",
@@ -2138,6 +2308,19 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "tiefling_horned",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 2,
+        "glowingEyes": true,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
       "allowedHairstyleIds": [
         "shoulder_waves_04",
@@ -2288,6 +2471,20 @@
         "nordic_square_04",
         "hearth_broad_06"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "dragonborn_reptilian",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 0,
+        "glowingEyes": true,
+        "trimJawCorner": false,
+        "reptilianSnout": true
+      },
       "defaultHairstyleId": "shaved_close_07",
       "allowedHairstyleIds": [
         "shaved_close_07"
@@ -2430,6 +2627,21 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "goliath_chiseled",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 8,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "browRidge": true,
+        "tallCranium": true
+      },
       "defaultHairstyleId": "shaved_close_07",
       "allowedHairstyleIds": [
         "shaved_close_07",
@@ -2579,6 +2791,20 @@
         "coastal_angular_07",
         "noble_chiseled_08"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "bladekin_angular",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": true,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "topknot_bun_05",
       "allowedHairstyleIds": [
         "topknot_bun_05",
@@ -2720,6 +2946,20 @@
         "hearth_broad_06",
         "heartland_oval_03"
       ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "myconid_fungal",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 7,
+        "noseMacroH": 0,
+        "glowingEyes": true,
+        "trimJawCorner": true,
+        "fungalCapCrown": true
+      },
       "defaultHairstyleId": null,
       "allowedHairstyleIds": [
         null

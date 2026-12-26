@@ -28,6 +28,31 @@
       "browClearanceMinYM": 1.645
     }
   },
+  "defaultFaceStyle": "sculpted_c3",
+  "faceStyles": {
+    "sculpted_c3": {
+      "faceStyleId": "sculpted_c3",
+      "label": "Sculpted Rev C3",
+      "labelZh": "精雕微体素",
+      "visualMacroBlockV": 1,
+      "visualVoxelMeters": 0.01,
+      "eyeWidthV": 4,
+      "eyeHeightV": 2,
+      "recessDepthV": 1,
+      "description": "Approved Rev C3 symmetrical dual-exponent 0.010m head with 4x2 recessed Option B eyes and flush shutter eyelids."
+    },
+    "planar_noir": {
+      "faceStyleId": "planar_noir",
+      "label": "Planar Noir (Option A)",
+      "labelZh": "平面冷峻风",
+      "visualMacroBlockV": 2,
+      "visualVoxelMeters": 0.02,
+      "eyeWidthV": 2,
+      "eyeHeightV": 4,
+      "recessDepthV": 0,
+      "description": "Option A Shadows of Doubt clean planar noir head built from crisp 2x2x2 macro-voxel blocks on the shared 0.010m character grid with minimalist 2x4 graphic eyes and architectural fitted hair."
+    }
+  },
   "facePresets": {
     "steppe_heroic_01": {
       "facePresetId": "steppe_heroic_01",

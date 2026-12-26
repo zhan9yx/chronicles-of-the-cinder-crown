@@ -75,6 +75,10 @@
       "$ref": "#/$defs/SlugId",
       "description": "Modular Rev C3 head/face contour preset ID (0.010m Tier C or 0.012m Tier B)."
     },
+    "faceStyle": {
+      "$ref": "#/$defs/FaceStyleId",
+      "description": "Optional head and face style paradigm ('sculpted_c3' default Rev C3 micro-voxel head, or 'planar_noir' Option A clean planar macro-voxel noir head)."
+    },
     "hairstyleId": {
       "$ref": "#/$defs/SlugId",
       "description": "Dedicated modular hair part ID (for example steppe_braid_03 or c6_rc_hair_twin_braids), strictly decoupled from headwear_hat."
@@ -200,6 +204,10 @@
     "BodyArchetype": {
       "type": "string",
       "enum": ["petite", "standard", "stout"]
+    },
+    "FaceStyleId": {
+      "type": "string",
+      "enum": ["sculpted_c3", "planar_noir"]
     },
     "EyePupilStyle": {
       "type": "string",
