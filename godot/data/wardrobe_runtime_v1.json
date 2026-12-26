@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "m3_schema_version": 2,
-  "phase1_sha256": "ba132241d78d0405e698392c1b898ebfabc34ab6daba9b57b67f22d1e031cb8a",
+  "phase1_sha256": "33df4d7d1150131749e0134f4d17023327cb12a84246e65678f9fef904893618",
   "admission_scope": "M3-02 multi-bone, multi-layer 7-slot runtime wardrobe (native_fit + adapted_fit + verified_layered_fit; cloth capes gated for M3-03)",
   "layer_clearances_m": {
     "1": 0.008,
@@ -211611,12 +211611,12 @@
                 0.00554
               ],
               "scale": [
-                1.47959,
+                1.37755,
                 1.1896,
-                1.08696
+                1.13043
               ],
-              "radial_scale_z_front": 1.08696,
-              "radial_scale_z_back": 1.08696,
+              "radial_scale_z_front": 1.13043,
+              "radial_scale_z_back": 1.13043,
               "radial_push": [
                 0.01,
                 0,
@@ -212321,12 +212321,12 @@
                 0.00554
               ],
               "scale": [
-                1.47959,
+                1.37755,
                 1.1896,
-                1.08696
+                1.13043
               ],
-              "radial_scale_z_front": 1.08696,
-              "radial_scale_z_back": 1.08696,
+              "radial_scale_z_front": 1.13043,
+              "radial_scale_z_back": 1.13043,
               "radial_push": [
                 0,
                 0,
@@ -219578,7 +219578,7 @@
         },
         "c2_rc_race_ancient_dragonborn": {
           "ok": true,
-          "status": "verified_layered_fit",
+          "status": "adapted_fit",
           "bone_transforms": {
             "head": {
               "ref_origin": [
@@ -219597,20 +219597,20 @@
                 0.00554
               ],
               "scale": [
-                1.47959,
+                1.37755,
                 1.1896,
-                1.08696
+                1.13043
               ],
-              "radial_scale_z_front": 1.08696,
-              "radial_scale_z_back": 1.08696,
+              "radial_scale_z_front": 1.13043,
+              "radial_scale_z_back": 1.13043,
               "radial_push": [
-                0.04,
                 0,
-                -0.04
+                0,
+                0
               ],
               "radial_push_z": [
                 0,
-                0.04
+                0
               ],
               "clearance_m": 0.018,
               "is_identity": false

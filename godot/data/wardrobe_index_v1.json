@@ -27,30 +27,30 @@
     "schemaFailedWearables": 0,
     "matrixPairs": 4879,
     "measuredPairs": 4879,
-    "overlappingPairs": 3780,
+    "overlappingPairs": 3781,
     "byStatus": {
       "native_fit": 401,
       "adapted_fit": 0,
-      "incompatible_anatomy": 3780,
-      "unverified": 698,
+      "incompatible_anatomy": 3781,
+      "unverified": 697,
       "schema_failed": 0
     },
     "byReason": {
-      "neutral_body_intersection": 3780,
+      "neutral_body_intersection": 3781,
       "missing_bone_proximity": 602,
-      "species_split_parity_unverified": 96
+      "species_split_parity_unverified": 95
     },
     "fourLayer": {
       "mode": "four_layer",
-      "rawOverlappingPairs": 3780,
-      "postFitOverlappingPairs": 1410,
-      "admittedPairs": 3306,
+      "rawOverlappingPairs": 3781,
+      "postFitOverlappingPairs": 1415,
+      "admittedPairs": 3302,
       "wearablesWithAdmittedPath": 287,
       "byStatus": {
         "native_fit": 444,
-        "adapted_fit": 1881,
-        "verified_layered_fit": 981,
-        "requires_sculpt": 1556,
+        "adapted_fit": 1883,
+        "verified_layered_fit": 975,
+        "requires_sculpt": 1560,
         "intentional_exclusion": 16,
         "unverified": 1
       },
@@ -59,14 +59,14 @@
         "excessive_distortion:upperArm.L:radial_z_back": 68,
         "excessive_distortion:chest:radial_x": 142,
         "organ_collision:tail_hem_vent": 114,
-        "residual_post_fit_intersection": 517,
+        "residual_post_fit_intersection": 523,
         "excessive_distortion:pelvis:radial_z_front": 123,
         "organ_collision:ear_slit_hood_or_helm": 112,
         "organ_collision:fungal_cap_crown_adapter": 33,
         "excessive_distortion:thigh.R:longitudinal": 12,
         "excessive_distortion:thigh.L:longitudinal": 74,
         "organ_collision:halo_crown_offset": 26,
-        "organ_collision:horn_cutout_helm": 55,
+        "organ_collision:horn_cutout_helm": 53,
         "excessive_distortion:chest:aspect_ratio": 6,
         "organ_collision:beard_collar_clearance": 33,
         "organ_collision:jaw_tusk_mask_clearance": 13,
@@ -104,9 +104,9 @@
         },
         "headwear_hat|hat": {
           "native_fit": 92,
-          "adapted_fit": 198,
-          "verified_layered_fit": 38,
-          "requires_sculpt": 233,
+          "adapted_fit": 204,
+          "verified_layered_fit": 33,
+          "requires_sculpt": 232,
           "intentional_exclusion": 0,
           "unverified": 0
         },
@@ -152,8 +152,8 @@
         },
         "face_accessory|mask": {
           "native_fit": 54,
-          "adapted_fit": 135,
-          "verified_layered_fit": 49,
+          "adapted_fit": 136,
+          "verified_layered_fit": 48,
           "requires_sculpt": 68,
           "intentional_exclusion": 0,
           "unverified": 0
@@ -176,9 +176,9 @@
         },
         "hair|hair": {
           "native_fit": 0,
-          "adapted_fit": 216,
+          "adapted_fit": 211,
           "verified_layered_fit": 0,
-          "requires_sculpt": 40,
+          "requires_sculpt": 45,
           "intentional_exclusion": 16,
           "unverified": 0
         }
@@ -961,9 +961,9 @@
         "buildId": "standard",
         "heightScale": 1,
         "anatomicalCrownM": 1.76779,
-        "voxelCount": 75928,
-        "lod0Vertices": 71580,
-        "occupancySha256": "a420fc783fd92b63b0c61a7dc1643ef1712a25b7e9ee914f4258da040136dc6e",
+        "voxelCount": 75874,
+        "lod0Vertices": 70808,
+        "occupancySha256": "0b0dc08c8483f3744894e1caaf5936528427661521b35b0f248bdb1f3ebd10fb",
         "bindBoundsCells": {
           "min": [
             -30,
@@ -1084,9 +1084,9 @@
         "buildId": "stout",
         "heightScale": 1,
         "anatomicalCrownM": 1.93547,
-        "voxelCount": 142353,
-        "lod0Vertices": 114400,
-        "occupancySha256": "e1dfcc8c8c1e95c086d75918d97021d347c088588ad4de8938a4f2eaab64c246",
+        "voxelCount": 142401,
+        "lod0Vertices": 112772,
+        "occupancySha256": "c3bd537262578fbb67b7107fd133dccb33ce2a959ecdf0a8b314c911ddd05c5e",
         "bindBoundsCells": {
           "min": [
             -39,
@@ -1095,7 +1095,7 @@
           ],
           "max": [
             39,
-            204,
+            199,
             22
           ]
         },
@@ -1243,7 +1243,7 @@
         "heightScale": 1,
         "anatomicalCrownM": 1.8276,
         "voxelCount": 73981,
-        "lod0Vertices": 65316,
+        "lod0Vertices": 65320,
         "occupancySha256": "795a7606d27d7d5afd7c568b4b025c8763ea4f7bed67303cbb1991b7b58618ae",
         "bindBoundsCells": {
           "min": [
@@ -1344,7 +1344,7 @@
         "heightScale": 1,
         "anatomicalCrownM": 1.72588,
         "voxelCount": 89549,
-        "lod0Vertices": 92920,
+        "lod0Vertices": 92932,
         "occupancySha256": "67757ec8ade9f6ba27f2b978ac5ca44e18dad01a18d30e889f8bd7e633f0d68e",
         "bindBoundsCells": {
           "min": [
@@ -16029,19 +16029,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2494,
-            "overlapCells": 13,
+            "overlapCells": 14,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -1
+                175,
+                1
               ],
               "body": [
                 11,
-                177,
-                -1
+                175,
+                1
               ]
             }
           },
@@ -16052,7 +16052,7 @@
             "reason": "organ_collision:ear_slit_hood_or_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 13,
+              "overlapCells": 14,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -16080,7 +16080,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2494,
-            "overlapCells": 265,
+            "overlapCells": 252,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -16125,14 +16125,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
-                "radialPushXM": 0.02,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
+                "radialPushXM": 0.01,
                 "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.02,
+                "radialPushZBackM": 0.01,
                 "effectiveClearanceM": 0.032,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -16150,7 +16150,7 @@
                 1,
                 2
               ],
-              "minInterLayerGapM": 0.024,
+              "minInterLayerGapM": 0.014,
               "interLayerCollisions": 0,
               "verifiedPoses": [
                 "neutral",
@@ -49992,19 +49992,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2438,
-            "overlapCells": 87,
+            "overlapCells": 103,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                10,
-                176,
-                0
+                11,
+                175,
+                1
               ],
               "body": [
-                10,
-                176,
-                0
+                11,
+                175,
+                1
               ]
             }
           },
@@ -50015,7 +50015,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 87,
+              "overlapCells": 103,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -50043,7 +50043,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2438,
-            "overlapCells": 1245,
+            "overlapCells": 1231,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -50066,7 +50066,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1245,
+              "overlapCells": 1231,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -50083,7 +50083,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00731,
+              "penetrationM": 0.00341,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -64526,19 +64526,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5132,
-            "overlapCells": 67,
+            "overlapCells": 98,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                12,
+                -12,
                 178,
-                -1
+                -3
               ],
               "body": [
-                12,
+                -12,
                 178,
-                -1
+                -3
               ]
             }
           },
@@ -64549,7 +64549,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 67,
+              "overlapCells": 98,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -64566,7 +64566,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00529,
+              "penetrationM": 0.00252,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -64577,7 +64577,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5132,
-            "overlapCells": 886,
+            "overlapCells": 843,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -64600,7 +64600,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 886,
+              "overlapCells": 843,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -64617,7 +64617,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00019,
+              "penetrationM": 0.00114,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -75152,7 +75152,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 6972,
-            "overlapCells": 48,
+            "overlapCells": 112,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -75175,7 +75175,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 48,
+              "overlapCells": 112,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -75192,7 +75192,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.0025,
+              "penetrationM": 0.00098,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -75203,7 +75203,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 6972,
-            "overlapCells": 2607,
+            "overlapCells": 2600,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -75226,7 +75226,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2607,
+              "overlapCells": 2600,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -75243,7 +75243,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00099,
+              "penetrationM": 0.00274,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -96059,19 +96059,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3371,
-            "overlapCells": 35,
+            "overlapCells": 12,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                13,
-                180,
-                -7
+                11,
+                182,
+                -10
               ],
               "body": [
-                13,
-                180,
-                -7
+                11,
+                182,
+                -10
               ]
             }
           },
@@ -96082,7 +96082,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 35,
+              "overlapCells": 12,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -96099,7 +96099,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00546,
+              "penetrationM": 0.00098,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -96110,7 +96110,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3371,
-            "overlapCells": 1075,
+            "overlapCells": 1039,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -96133,7 +96133,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1075,
+              "overlapCells": 1039,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -96150,7 +96150,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00071,
+              "penetrationM": 0.00274,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -101693,7 +101693,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00222,
+              "penetrationM": 0.00469,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -108167,19 +108167,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 669,
-            "overlapCells": 12,
+            "overlapCells": 4,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 12,
-                178,
-                -1
+                179,
+                -2
               ],
               "body": [
                 12,
-                178,
-                -1
+                179,
+                -2
               ]
             }
           },
@@ -108190,7 +108190,7 @@
             "reason": "organ_collision:ear_slit_hood_or_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 12,
+              "overlapCells": 4,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -108218,7 +108218,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 669,
-            "overlapCells": 344,
+            "overlapCells": 343,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -108237,7 +108237,7 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "verified_layered_fit",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
               "overlapCells": 0,
@@ -108263,14 +108263,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
-                "radialPushXM": 0.02,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
+                "radialPushXM": 0,
                 "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.02,
+                "radialPushZBackM": 0,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -108281,26 +108281,6 @@
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "layeredVerification": {
-              "layer": 2,
-              "stackedOverLayers": [
-                1
-              ],
-              "minInterLayerGapM": 0.02,
-              "interLayerCollisions": 0,
-              "verifiedPoses": [
-                "neutral",
-                "walk",
-                "run",
-                "crouch",
-                "arms_raised",
-                "sword_swing",
-                "bow_draw",
-                "cast_spell",
-                "sit",
-                "turn"
-              ]
             }
           }
         },
@@ -112330,7 +112310,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.007,
+              "penetrationM": 0.01497,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -124666,19 +124646,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4756,
-            "overlapCells": 70,
+            "overlapCells": 96,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ],
               "body": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ]
             }
           },
@@ -124689,7 +124669,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 70,
+              "overlapCells": 96,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -124717,7 +124697,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4756,
-            "overlapCells": 924,
+            "overlapCells": 918,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -124740,7 +124720,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 924,
+              "overlapCells": 918,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -124757,7 +124737,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00055,
+              "penetrationM": 0.00707,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -129811,7 +129791,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 741,
-            "overlapCells": 134,
+            "overlapCells": 130,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -129942,7 +129922,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00017,
+              "penetrationM": 0.00083,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -143023,19 +143003,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3447,
-            "overlapCells": 7,
+            "overlapCells": 40,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -12,
-                180,
-                -6
+                -11,
+                179,
+                -7
               ],
               "body": [
-                -12,
-                180,
-                -6
+                -11,
+                179,
+                -7
               ]
             }
           },
@@ -143046,7 +143026,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 7,
+              "overlapCells": 40,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -143074,17 +143054,17 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3447,
-            "overlapCells": 841,
+            "overlapCells": 830,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -5,
+                -4,
                 174,
                 13
               ],
               "body": [
-                -5,
+                -4,
                 174,
                 13
               ]
@@ -143097,7 +143077,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 841,
+              "overlapCells": 830,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -143114,7 +143094,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00023,
+              "penetrationM": 0.00221,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -149868,19 +149848,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2895,
-            "overlapCells": 41,
+            "overlapCells": 55,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ],
               "body": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ]
             }
           },
@@ -149891,7 +149871,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 41,
+              "overlapCells": 55,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -149919,7 +149899,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2895,
-            "overlapCells": 1125,
+            "overlapCells": 1141,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -149942,7 +149922,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1125,
+              "overlapCells": 1141,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -149959,7 +149939,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00516,
+              "penetrationM": 0.00341,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -158085,19 +158065,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2649,
-            "overlapCells": 12,
+            "overlapCells": 50,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -13,
-                180,
-                -6
+                -11,
+                179,
+                -7
               ],
               "body": [
-                -13,
-                180,
-                -6
+                -11,
+                179,
+                -7
               ]
             }
           },
@@ -158108,7 +158088,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 12,
+              "overlapCells": 50,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -158136,7 +158116,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 2649,
-            "overlapCells": 1089,
+            "overlapCells": 1071,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -158159,7 +158139,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1089,
+              "overlapCells": 1071,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -158176,7 +158156,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00023,
+              "penetrationM": 0.00533,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -169569,7 +169549,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.01069,
+              "penetrationM": 0.01981,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -170570,7 +170550,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 492,
-            "overlapCells": 11,
+            "overlapCells": 9,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -170674,7 +170654,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00234,
+              "penetrationM": 0.00224,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -171822,7 +171802,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 854,
-            "overlapCells": 180,
+            "overlapCells": 182,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -171845,7 +171825,7 @@
             "reason": "organ_collision:snout_open_visor",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 180,
+              "overlapCells": 182,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -171862,7 +171842,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00117,
+              "penetrationM": 0.00107,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -172944,7 +172924,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 865,
-            "overlapCells": 126,
+            "overlapCells": 116,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -172963,7 +172943,7 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "verified_layered_fit",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
               "overlapCells": 0,
@@ -172989,14 +172969,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
-                "radialPushXM": 0.02,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
+                "radialPushXM": 0,
                 "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.02,
+                "radialPushZBackM": 0,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -173007,26 +172987,6 @@
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "layeredVerification": {
-              "layer": 2,
-              "stackedOverLayers": [
-                1
-              ],
-              "minInterLayerGapM": 0.02,
-              "interLayerCollisions": 0,
-              "verifiedPoses": [
-                "neutral",
-                "walk",
-                "run",
-                "crouch",
-                "arms_raised",
-                "sword_swing",
-                "bow_draw",
-                "cast_spell",
-                "sit",
-                "turn"
-              ]
             }
           }
         },
@@ -173998,19 +173958,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5545,
-            "overlapCells": 61,
+            "overlapCells": 86,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ],
               "body": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ]
             }
           },
@@ -174021,7 +173981,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 61,
+              "overlapCells": 86,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -174049,7 +174009,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5545,
-            "overlapCells": 1587,
+            "overlapCells": 1589,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -174072,7 +174032,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1587,
+              "overlapCells": 1589,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -174089,7 +174049,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00398,
+              "penetrationM": 0.00221,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -175059,19 +175019,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 7236,
-            "overlapCells": 180,
+            "overlapCells": 134,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -2
+                175,
+                1
               ],
               "body": [
                 11,
-                177,
-                -2
+                175,
+                1
               ]
             }
           },
@@ -175082,7 +175042,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 180,
+              "overlapCells": 134,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -175099,7 +175059,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.0025,
+              "penetrationM": 0.00379,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -175110,7 +175070,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 7236,
-            "overlapCells": 2261,
+            "overlapCells": 2219,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -175133,7 +175093,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2261,
+              "overlapCells": 2219,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -175150,7 +175110,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00071,
+              "penetrationM": 0.00556,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -205732,7 +205692,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 713,
-            "overlapCells": 144,
+            "overlapCells": 142,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -205755,7 +205715,7 @@
             "reason": "organ_collision:snout_open_visor",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 144,
+              "overlapCells": 142,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -205772,7 +205732,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.01499,
+              "penetrationM": 0.00499,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -206660,19 +206620,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4662,
-            "overlapCells": 58,
+            "overlapCells": 80,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                178,
-                -3
+                177,
+                1
               ],
               "body": [
                 11,
-                178,
-                -3
+                177,
+                1
               ]
             }
           },
@@ -206683,7 +206643,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 58,
+              "overlapCells": 80,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -206700,7 +206660,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00278,
+              "penetrationM": 0.0025,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -206711,7 +206671,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4662,
-            "overlapCells": 2640,
+            "overlapCells": 2641,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -206734,7 +206694,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2640,
+              "overlapCells": 2641,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -214273,7 +214233,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 1016,
-            "overlapCells": 149,
+            "overlapCells": 135,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -214292,7 +214252,7 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "verified_layered_fit",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
               "overlapCells": 0,
@@ -214318,14 +214278,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
-                "radialPushXM": 0.02,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
+                "radialPushXM": 0,
                 "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.02,
+                "radialPushZBackM": 0,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -214336,26 +214296,6 @@
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "layeredVerification": {
-              "layer": 2,
-              "stackedOverLayers": [
-                1
-              ],
-              "minInterLayerGapM": 0.02,
-              "interLayerCollisions": 0,
-              "verifiedPoses": [
-                "neutral",
-                "walk",
-                "run",
-                "crouch",
-                "arms_raised",
-                "sword_swing",
-                "bow_draw",
-                "cast_spell",
-                "sit",
-                "turn"
-              ]
             }
           }
         },
@@ -227154,19 +227094,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5626,
-            "overlapCells": 120,
+            "overlapCells": 116,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -2
+                175,
+                1
               ],
               "body": [
                 11,
-                177,
-                -2
+                175,
+                1
               ]
             }
           },
@@ -227177,7 +227117,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 120,
+              "overlapCells": 116,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -227194,7 +227134,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00156,
+              "penetrationM": 0.00098,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -227205,7 +227145,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5626,
-            "overlapCells": 2283,
+            "overlapCells": 2281,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -227228,7 +227168,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2283,
+              "overlapCells": 2281,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -229715,19 +229655,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 986,
-            "overlapCells": 24,
+            "overlapCells": 5,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -2
+                175,
+                1
               ],
               "body": [
                 11,
-                177,
-                -2
+                175,
+                1
               ]
             }
           },
@@ -229738,7 +229678,7 @@
             "reason": "organ_collision:ear_slit_hood_or_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 24,
+              "overlapCells": 5,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -229766,7 +229706,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 986,
-            "overlapCells": 192,
+            "overlapCells": 178,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -229785,7 +229725,7 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "verified_layered_fit",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
               "overlapCells": 0,
@@ -229811,14 +229751,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
-                "radialPushXM": 0.02,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
+                "radialPushXM": 0,
                 "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.02,
+                "radialPushZBackM": 0,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -229829,26 +229769,6 @@
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "layeredVerification": {
-              "layer": 2,
-              "stackedOverLayers": [
-                1
-              ],
-              "minInterLayerGapM": 0.02,
-              "interLayerCollisions": 0,
-              "verifiedPoses": [
-                "neutral",
-                "walk",
-                "run",
-                "crouch",
-                "arms_raised",
-                "sword_swing",
-                "bow_draw",
-                "cast_spell",
-                "sit",
-                "turn"
-              ]
             }
           }
         },
@@ -240167,7 +240087,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 10241,
-            "overlapCells": 128,
+            "overlapCells": 127,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -240190,7 +240110,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 128,
+              "overlapCells": 127,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -240218,7 +240138,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 10241,
-            "overlapCells": 4594,
+            "overlapCells": 4620,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -240241,7 +240161,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 4594,
+              "overlapCells": 4620,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -244594,7 +244514,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00373,
+              "penetrationM": 0.0038,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -245692,7 +245612,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 722,
-            "overlapCells": 176,
+            "overlapCells": 175,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -245715,7 +245635,7 @@
             "reason": "organ_collision:snout_open_visor",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 176,
+              "overlapCells": 175,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -245732,7 +245652,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00081,
+              "penetrationM": 0.00093,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -252224,19 +252144,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5161,
-            "overlapCells": 101,
+            "overlapCells": 83,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 10,
-                176,
-                -1
+                174,
+                1
               ],
               "body": [
                 10,
-                176,
-                -1
+                174,
+                1
               ]
             }
           },
@@ -252247,7 +252167,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 101,
+              "overlapCells": 83,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -252264,7 +252184,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00317,
+              "penetrationM": 0.00098,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -252275,7 +252195,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5161,
-            "overlapCells": 1450,
+            "overlapCells": 1437,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -252298,7 +252218,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1450,
+              "overlapCells": 1437,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -252315,7 +252235,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00675,
+              "penetrationM": 0.00784,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -256398,19 +256318,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4834,
-            "overlapCells": 114,
+            "overlapCells": 118,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -11,
+                -12,
                 178,
-                -3
+                -4
               ],
               "body": [
-                -11,
+                -12,
                 178,
-                -3
+                -4
               ]
             }
           },
@@ -256421,7 +256341,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 114,
+              "overlapCells": 118,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -256449,7 +256369,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4834,
-            "overlapCells": 1571,
+            "overlapCells": 1586,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -256472,7 +256392,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1571,
+              "overlapCells": 1586,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -256489,7 +256409,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00071,
+              "penetrationM": 0.00019,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -260148,19 +260068,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 7434,
-            "overlapCells": 73,
+            "overlapCells": 55,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 10,
-                176,
-                -1
+                174,
+                1
               ],
               "body": [
                 10,
-                176,
-                -1
+                174,
+                1
               ]
             }
           },
@@ -260171,7 +260091,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 73,
+              "overlapCells": 55,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -260199,7 +260119,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 7434,
-            "overlapCells": 1416,
+            "overlapCells": 1430,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -260222,7 +260142,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1416,
+              "overlapCells": 1430,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -260239,7 +260159,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00784,
+              "penetrationM": 0.00675,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -276189,7 +276109,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00093,
+              "penetrationM": 0.00497,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -277213,7 +277133,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 1114,
-            "overlapCells": 104,
+            "overlapCells": 105,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -277324,7 +277244,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00017,
+              "penetrationM": 0.00083,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -284520,7 +284440,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 8249,
-            "overlapCells": 48,
+            "overlapCells": 93,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -284543,7 +284463,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 48,
+              "overlapCells": 93,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -284571,7 +284491,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 8249,
-            "overlapCells": 3782,
+            "overlapCells": 3794,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -284594,7 +284514,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 3782,
+              "overlapCells": 3794,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -285592,19 +285512,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4361,
-            "overlapCells": 76,
+            "overlapCells": 100,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -2
+                175,
+                1
               ],
               "body": [
                 11,
-                177,
-                -2
+                175,
+                1
               ]
             }
           },
@@ -285615,7 +285535,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 76,
+              "overlapCells": 100,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -285632,7 +285552,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00098,
+              "penetrationM": 0.0025,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -285643,7 +285563,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4361,
-            "overlapCells": 1797,
+            "overlapCells": 1798,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -285666,7 +285586,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1797,
+              "overlapCells": 1798,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -285683,7 +285603,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00019,
+              "penetrationM": 0.00707,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -298706,19 +298626,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5182,
-            "overlapCells": 76,
+            "overlapCells": 102,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 -13,
                 165,
-                -5
+                -4
               ],
               "body": [
                 -13,
                 165,
-                -5
+                -4
               ]
             }
           },
@@ -298729,7 +298649,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 76,
+              "overlapCells": 102,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -298746,7 +298666,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00156,
+              "penetrationM": 0.00109,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -298757,7 +298677,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5182,
-            "overlapCells": 1750,
+            "overlapCells": 1744,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -298780,7 +298700,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1750,
+              "overlapCells": 1744,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -298797,7 +298717,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00427,
+              "penetrationM": 0.00274,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -323140,7 +323060,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 162,
-            "overlapCells": 2,
+            "overlapCells": 1,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -323256,14 +323176,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
                 "radialPushXM": 0.01,
                 "radialPushZFrontM": 0,
                 "radialPushZBackM": 0.01,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -324561,14 +324481,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
                 "radialPushXM": 0,
                 "radialPushZFrontM": 0,
                 "radialPushZBackM": 0,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -325731,7 +325651,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00387,
+              "penetrationM": 0.04062,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -328338,7 +328258,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5904,
-            "overlapCells": 96,
+            "overlapCells": 113,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -328361,7 +328281,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 38,
+              "overlapCells": 60,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -328380,7 +328300,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5904,
-            "overlapCells": 2693,
+            "overlapCells": 2735,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -328403,7 +328323,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 17,
+              "overlapCells": 2,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -329475,19 +329395,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5234,
-            "overlapCells": 88,
+            "overlapCells": 101,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -11,
+                10,
                 163,
-                -3
+                -2
               ],
               "body": [
-                -11,
+                10,
                 163,
-                -3
+                -2
               ]
             }
           },
@@ -329498,7 +329418,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 18,
+              "overlapCells": 48,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -329540,7 +329460,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 16,
+              "overlapCells": 3,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -330612,7 +330532,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 8856,
-            "overlapCells": 97,
+            "overlapCells": 119,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -330635,7 +330555,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 20,
+              "overlapCells": 48,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -330677,7 +330597,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 18,
+              "overlapCells": 2,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -331749,7 +331669,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3879,
-            "overlapCells": 121,
+            "overlapCells": 145,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -331772,7 +331692,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 23,
+              "overlapCells": 49,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -331791,7 +331711,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3879,
-            "overlapCells": 1789,
+            "overlapCells": 1782,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -331814,7 +331734,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 20,
+              "overlapCells": 2,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -332886,61 +332806,32 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4530,
-            "overlapCells": 35,
+            "overlapCells": 39,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                9,
+                -10,
                 162,
-                -1
+                -2
               ],
               "body": [
-                9,
+                -10,
                 162,
-                -1
+                -2
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "adapted_fit",
+            "status": "requires_sculpt",
+            "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 0,
+              "overlapCells": 6,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0
-            },
-            "boneTransforms": {
-              "head": {
-                "bone": "head",
-                "refOriginM": [
-                  0,
-                  1.582,
-                  -0.008
-                ],
-                "targetOriginM": [
-                  0,
-                  1.52477,
-                  0.00021
-                ],
-                "originDeltaM": [
-                  0,
-                  -0.05723,
-                  0.00821
-                ],
-                "longitudinalScale": 1.0768,
-                "radialScaleX": 1.17347,
-                "radialScaleZFront": 0.91304,
-                "radialScaleZBack": 0.91304,
-                "radialPushXM": 0.03,
-                "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.03,
-                "effectiveClearanceM": 0.008,
-                "maxAnisotropy": 1.28523,
-                "isIdentity": false
-              }
+              "maxPenetrationM": 0.01
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -332980,7 +332871,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 22,
+              "overlapCells": 10,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -334052,7 +333943,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5128,
-            "overlapCells": 34,
+            "overlapCells": 39,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -334075,7 +333966,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 24,
+              "overlapCells": 28,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -334094,7 +333985,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5128,
-            "overlapCells": 1825,
+            "overlapCells": 1802,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -334117,7 +334008,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 26,
+              "overlapCells": 12,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -335189,7 +335080,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5960,
-            "overlapCells": 43,
+            "overlapCells": 49,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -335212,7 +335103,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1,
+              "overlapCells": 8,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -335231,7 +335122,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5960,
-            "overlapCells": 1697,
+            "overlapCells": 1681,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -335254,7 +335145,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 22,
+              "overlapCells": 10,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -336326,7 +336217,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 5187,
-            "overlapCells": 109,
+            "overlapCells": 124,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -336349,7 +336240,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 12,
+              "overlapCells": 40,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -336391,7 +336282,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 18,
+              "overlapCells": 10,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -337391,19 +337282,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4517,
-            "overlapCells": 70,
+            "overlapCells": 100,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -2
+                175,
+                1
               ],
               "body": [
                 11,
-                177,
-                -2
+                175,
+                1
               ]
             }
           },
@@ -337414,7 +337305,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 70,
+              "overlapCells": 100,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -337482,7 +337373,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00019,
+              "penetrationM": 0.00707,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -338400,19 +338291,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4768,
-            "overlapCells": 70,
+            "overlapCells": 102,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -2
+                176,
+                1
               ],
               "body": [
                 11,
-                177,
-                -2
+                176,
+                1
               ]
             }
           },
@@ -338423,7 +338314,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 70,
+              "overlapCells": 102,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -338451,7 +338342,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4768,
-            "overlapCells": 1483,
+            "overlapCells": 1473,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -338474,7 +338365,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1483,
+              "overlapCells": 1473,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -338491,7 +338382,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00062,
+              "penetrationM": 0.00221,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -345355,18 +345246,18 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 615,
-            "overlapCells": 8,
+            "overlapCells": 15,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                9,
-                174,
+                11,
+                175,
                 1
               ],
               "body": [
-                9,
-                174,
+                11,
+                175,
                 1
               ]
             }
@@ -345446,7 +345337,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 615,
-            "overlapCells": 145,
+            "overlapCells": 140,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -345465,7 +345356,7 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "verified_layered_fit",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
               "overlapCells": 0,
@@ -345491,14 +345382,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
-                "radialPushXM": 0.04,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
+                "radialPushXM": 0,
                 "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.04,
+                "radialPushZBackM": 0,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -345509,26 +345400,6 @@
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "layeredVerification": {
-              "layer": 2,
-              "stackedOverLayers": [
-                1
-              ],
-              "minInterLayerGapM": 0.04,
-              "interLayerCollisions": 0,
-              "verifiedPoses": [
-                "neutral",
-                "walk",
-                "run",
-                "crouch",
-                "arms_raised",
-                "sword_swing",
-                "bow_draw",
-                "cast_spell",
-                "sit",
-                "turn"
-              ]
             }
           }
         },
@@ -346518,14 +346389,14 @@
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                6,
-                163,
-                10
+                11,
+                175,
+                1
               ],
               "body": [
-                6,
-                163,
-                10
+                11,
+                175,
+                1
               ]
             }
           },
@@ -346604,7 +346475,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 538,
-            "overlapCells": 77,
+            "overlapCells": 72,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -346627,7 +346498,7 @@
             "reason": "organ_collision:snout_open_visor",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 77,
+              "overlapCells": 72,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -346644,7 +346515,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.01917,
+              "penetrationM": 0.01821,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -347684,7 +347555,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 1145,
-            "overlapCells": 369,
+            "overlapCells": 362,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -347707,7 +347578,7 @@
             "reason": "organ_collision:snout_open_visor",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 369,
+              "overlapCells": 362,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -347724,7 +347595,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.03288,
+              "penetrationM": 0.03317,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -348756,7 +348627,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 565,
-            "overlapCells": 217,
+            "overlapCells": 215,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -348779,7 +348650,7 @@
             "reason": "organ_collision:snout_open_visor",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 217,
+              "overlapCells": 215,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -348796,7 +348667,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.0376,
+              "penetrationM": 0.03737,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -349771,7 +349642,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 776,
-            "overlapCells": 178,
+            "overlapCells": 173,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -349882,7 +349753,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00017,
+              "penetrationM": 0.00083,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -371681,19 +371552,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 1822,
-            "overlapCells": 50,
+            "overlapCells": 40,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                12,
-                178,
-                -1
+                11,
+                175,
+                1
               ],
               "body": [
-                12,
-                178,
-                -1
+                11,
+                175,
+                1
               ]
             }
           },
@@ -371704,7 +371575,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 50,
+              "overlapCells": 40,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -371721,7 +371592,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00582,
+              "penetrationM": 0.00311,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -371732,7 +371603,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 1822,
-            "overlapCells": 160,
+            "overlapCells": 146,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -371752,10 +371623,10 @@
           "reason": "neutral_body_intersection",
           "fourLayer": {
             "status": "requires_sculpt",
-            "reason": "organ_collision:horn_cutout_helm",
+            "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 160,
+              "overlapCells": 8,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -371763,18 +371634,9 @@
               "provedHiddenRegions": [],
               "rejectedOcclusionRegions": {},
               "totalExposedSeamHoles": 0,
-              "zeroSeamHolesProved": false,
-              "verifiedPoseCount": 0,
+              "zeroSeamHolesProved": true,
+              "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "failure": {
-              "kind": "organ_collision",
-              "organId": "c2_rc_race_ancient_dragonborn_horn_L",
-              "organKind": "horns",
-              "bone": "head",
-              "penetrationM": 0.002,
-              "requiredAccommodation": "horn_cutout_helm",
-              "intentionalExclusion": false
             }
           }
         },
@@ -382253,7 +382115,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4354,
-            "overlapCells": 25,
+            "overlapCells": 39,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -382272,42 +382134,13 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "adapted_fit",
+            "status": "requires_sculpt",
+            "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 0,
+              "overlapCells": 37,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0
-            },
-            "boneTransforms": {
-              "head": {
-                "bone": "head",
-                "refOriginM": [
-                  0,
-                  1.582,
-                  -0.008
-                ],
-                "targetOriginM": [
-                  0,
-                  1.52477,
-                  0.00021
-                ],
-                "originDeltaM": [
-                  0,
-                  -0.05723,
-                  0.00821
-                ],
-                "longitudinalScale": 1.0768,
-                "radialScaleX": 1.17347,
-                "radialScaleZFront": 0.91304,
-                "radialScaleZBack": 0.91304,
-                "radialPushXM": 0.03,
-                "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.05,
-                "effectiveClearanceM": 0.008,
-                "maxAnisotropy": 1.28523,
-                "isIdentity": false
-              }
+              "maxPenetrationM": 0.01
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -382347,7 +382180,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 50,
+              "overlapCells": 12,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -383332,61 +383165,32 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 6025,
-            "overlapCells": 25,
+            "overlapCells": 38,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                10,
-                163,
-                -2
+                11,
+                179,
+                -7
               ],
               "body": [
-                10,
-                163,
-                -2
+                11,
+                179,
+                -7
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "adapted_fit",
+            "status": "requires_sculpt",
+            "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 0,
+              "overlapCells": 4,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0
-            },
-            "boneTransforms": {
-              "head": {
-                "bone": "head",
-                "refOriginM": [
-                  0,
-                  1.582,
-                  -0.008
-                ],
-                "targetOriginM": [
-                  0,
-                  1.52477,
-                  0.00021
-                ],
-                "originDeltaM": [
-                  0,
-                  -0.05723,
-                  0.00821
-                ],
-                "longitudinalScale": 1.0768,
-                "radialScaleX": 1.17347,
-                "radialScaleZFront": 0.91304,
-                "radialScaleZBack": 0.91304,
-                "radialPushXM": 0.02,
-                "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.03,
-                "effectiveClearanceM": 0.008,
-                "maxAnisotropy": 1.28523,
-                "isIdentity": false
-              }
+              "maxPenetrationM": 0.01
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -383403,7 +383207,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 6025,
-            "overlapCells": 2428,
+            "overlapCells": 2426,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -383426,7 +383230,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 24,
+              "overlapCells": 2,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -384469,7 +384273,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3741,
-            "overlapCells": 14,
+            "overlapCells": 15,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -384563,7 +384367,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 8,
+              "overlapCells": 4,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -385635,61 +385439,32 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3469,
-            "overlapCells": 19,
+            "overlapCells": 28,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -11,
-                163,
-                -2
+                10,
+                180,
+                -6
               ],
               "body": [
-                -11,
-                163,
-                -2
+                10,
+                180,
+                -6
               ]
             }
           },
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "adapted_fit",
+            "status": "requires_sculpt",
+            "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 0,
+              "overlapCells": 6,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0
-            },
-            "boneTransforms": {
-              "head": {
-                "bone": "head",
-                "refOriginM": [
-                  0,
-                  1.582,
-                  -0.008
-                ],
-                "targetOriginM": [
-                  0,
-                  1.52477,
-                  0.00021
-                ],
-                "originDeltaM": [
-                  0,
-                  -0.05723,
-                  0.00821
-                ],
-                "longitudinalScale": 1.0768,
-                "radialScaleX": 1.17347,
-                "radialScaleZFront": 0.91304,
-                "radialScaleZBack": 0.91304,
-                "radialPushXM": 0.02,
-                "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.02,
-                "effectiveClearanceM": 0.008,
-                "maxAnisotropy": 1.28523,
-                "isIdentity": false
-              }
+              "maxPenetrationM": 0.01
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -385706,7 +385481,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3469,
-            "overlapCells": 1271,
+            "overlapCells": 1273,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -385729,7 +385504,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 12,
+              "overlapCells": 2,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -386801,7 +386576,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4965,
-            "overlapCells": 63,
+            "overlapCells": 74,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -386820,42 +386595,13 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "adapted_fit",
+            "status": "requires_sculpt",
+            "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 0,
+              "overlapCells": 4,
               "belowSoleCells": 0,
-              "maxPenetrationM": 0
-            },
-            "boneTransforms": {
-              "head": {
-                "bone": "head",
-                "refOriginM": [
-                  0,
-                  1.582,
-                  -0.008
-                ],
-                "targetOriginM": [
-                  0,
-                  1.52477,
-                  0.00021
-                ],
-                "originDeltaM": [
-                  0,
-                  -0.05723,
-                  0.00821
-                ],
-                "longitudinalScale": 1.0768,
-                "radialScaleX": 1.17347,
-                "radialScaleZFront": 0.91304,
-                "radialScaleZBack": 0.91304,
-                "radialPushXM": 0.03,
-                "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.03,
-                "effectiveClearanceM": 0.008,
-                "maxAnisotropy": 1.28523,
-                "isIdentity": false
-              }
+              "maxPenetrationM": 0.01
             },
             "occlusionProof": {
               "provedHiddenRegions": [],
@@ -386895,7 +386641,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 16,
+              "overlapCells": 2,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -387938,7 +387684,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 8123,
-            "overlapCells": 240,
+            "overlapCells": 255,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -387961,7 +387707,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 18,
+              "overlapCells": 44,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -387980,7 +387726,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 8123,
-            "overlapCells": 3185,
+            "overlapCells": 3180,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -388003,7 +387749,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 22,
+              "overlapCells": 8,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -389017,7 +388763,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3480,
-            "overlapCells": 41,
+            "overlapCells": 40,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -389040,7 +388786,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 6,
+              "overlapCells": 8,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -389059,7 +388805,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3480,
-            "overlapCells": 1204,
+            "overlapCells": 1211,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -389082,7 +388828,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 12,
+              "overlapCells": 2,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -390067,7 +389813,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 8132,
-            "overlapCells": 129,
+            "overlapCells": 146,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -390090,7 +389836,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 25,
+              "overlapCells": 54,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -390109,7 +389855,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 8132,
-            "overlapCells": 3894,
+            "overlapCells": 3892,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -390132,7 +389878,7 @@
             "reason": "residual_post_fit_intersection",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 46,
+              "overlapCells": 5,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -442876,19 +442622,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4349,
-            "overlapCells": 57,
+            "overlapCells": 83,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 -12,
                 178,
-                -2
+                -4
               ],
               "body": [
                 -12,
                 178,
-                -2
+                -4
               ]
             }
           },
@@ -442899,7 +442645,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 57,
+              "overlapCells": 83,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -442916,7 +442662,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.0013,
+              "penetrationM": 0.00109,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -442927,7 +442673,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4349,
-            "overlapCells": 864,
+            "overlapCells": 863,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -442950,7 +442696,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 864,
+              "overlapCells": 863,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -442967,7 +442713,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00019,
+              "penetrationM": 0.00707,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -475593,19 +475339,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4761,
-            "overlapCells": 81,
+            "overlapCells": 83,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ],
               "body": [
-                12,
+                -12,
                 178,
-                -2
+                -4
               ]
             }
           },
@@ -475616,7 +475362,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 81,
+              "overlapCells": 83,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -475633,7 +475379,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00156,
+              "penetrationM": 0.00032,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -475644,7 +475390,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4761,
-            "overlapCells": 2161,
+            "overlapCells": 2188,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -475667,7 +475413,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 2161,
+              "overlapCells": 2188,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -475684,7 +475430,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00019,
+              "penetrationM": 0.00533,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -486373,42 +486119,69 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 468,
-            "overlapCells": 0,
+            "overlapCells": 2,
             "belowSoleCells": 0,
-            "maxPenetrationM": 0
+            "maxPenetrationM": 0.01,
+            "firstOverlap": {
+              "garment": [
+                12,
+                180,
+                -8
+              ],
+              "body": [
+                12,
+                180,
+                -8
+              ]
+            }
           },
-          "proximity": {
-            "boneSegments": 1,
-            "nearBoneSegments": 1,
-            "maxWitnessGapM": 0.03
-          },
-          "status": "unverified",
-          "reason": "species_split_parity_unverified",
+          "status": "incompatible_anatomy",
+          "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "requires_sculpt",
-            "reason": "organ_collision:horn_cutout_helm",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
               "overlapCells": 0,
               "belowSoleCells": 0,
               "maxPenetrationM": 0
             },
+            "boneTransforms": {
+              "head": {
+                "bone": "head",
+                "refOriginM": [
+                  0,
+                  1.582,
+                  -0.008
+                ],
+                "targetOriginM": [
+                  0,
+                  1.52477,
+                  0.00021
+                ],
+                "originDeltaM": [
+                  0,
+                  -0.05723,
+                  0.00821
+                ],
+                "longitudinalScale": 1.0768,
+                "radialScaleX": 1.17347,
+                "radialScaleZFront": 0.91304,
+                "radialScaleZBack": 0.91304,
+                "radialPushXM": 0,
+                "radialPushZFrontM": 0,
+                "radialPushZBackM": 0,
+                "effectiveClearanceM": 0.018,
+                "maxAnisotropy": 1.28523,
+                "isIdentity": false
+              }
+            },
             "occlusionProof": {
               "provedHiddenRegions": [],
               "rejectedOcclusionRegions": {},
               "totalExposedSeamHoles": 0,
-              "zeroSeamHolesProved": false,
-              "verifiedPoseCount": 0,
+              "zeroSeamHolesProved": true,
+              "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "failure": {
-              "kind": "organ_collision",
-              "organId": "c2_rc_race_cinder_tiefling_horn_L",
-              "organKind": "horns",
-              "bone": "head",
-              "penetrationM": 0.00366,
-              "requiredAccommodation": "horn_cutout_helm",
-              "intentionalExclusion": false
             }
           }
         },
@@ -486436,7 +486209,7 @@
           "status": "incompatible_anatomy",
           "reason": "neutral_body_intersection",
           "fourLayer": {
-            "status": "verified_layered_fit",
+            "status": "adapted_fit",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
               "overlapCells": 0,
@@ -486462,14 +486235,14 @@
                   0.00554
                 ],
                 "longitudinalScale": 1.1896,
-                "radialScaleX": 1.47959,
-                "radialScaleZFront": 1.08696,
-                "radialScaleZBack": 1.08696,
-                "radialPushXM": 0.01,
+                "radialScaleX": 1.37755,
+                "radialScaleZFront": 1.13043,
+                "radialScaleZBack": 1.13043,
+                "radialPushXM": 0,
                 "radialPushZFrontM": 0,
-                "radialPushZBackM": 0.01,
+                "radialPushZBackM": 0,
                 "effectiveClearanceM": 0.018,
-                "maxAnisotropy": 1.36122,
+                "maxAnisotropy": 1.2186,
                 "isIdentity": false
               }
             },
@@ -486480,26 +486253,6 @@
               "zeroSeamHolesProved": true,
               "verifiedPoseCount": 10,
               "coverableBodyRegions": []
-            },
-            "layeredVerification": {
-              "layer": 2,
-              "stackedOverLayers": [
-                1
-              ],
-              "minInterLayerGapM": 0.01,
-              "interLayerCollisions": 0,
-              "verifiedPoses": [
-                "neutral",
-                "walk",
-                "run",
-                "crouch",
-                "arms_raised",
-                "sword_swing",
-                "bow_draw",
-                "cast_spell",
-                "sit",
-                "turn"
-              ]
             }
           }
         },
@@ -487613,7 +487366,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_snout",
               "organKind": "snout",
               "bone": "head",
-              "penetrationM": 0.00248,
+              "penetrationM": 0.00639,
               "requiredAccommodation": "snout_open_visor",
               "intentionalExclusion": false
             }
@@ -488621,13 +488374,13 @@
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
-                -13,
-                179,
+                -12,
+                178,
                 -4
               ],
               "body": [
-                -13,
-                179,
+                -12,
+                178,
                 -4
               ]
             }
@@ -488656,7 +488409,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00061,
+              "penetrationM": 0.00032,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -488667,7 +488420,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 4762,
-            "overlapCells": 255,
+            "overlapCells": 234,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -488690,7 +488443,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 255,
+              "overlapCells": 234,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -488707,7 +488460,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.002,
+              "penetrationM": 0.00114,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -489621,19 +489374,19 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3508,
-            "overlapCells": 70,
+            "overlapCells": 89,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
               "garment": [
                 11,
-                177,
-                -2
+                175,
+                1
               ],
               "body": [
                 11,
-                177,
-                -2
+                175,
+                1
               ]
             }
           },
@@ -489644,7 +489397,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 70,
+              "overlapCells": 89,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -489661,7 +489414,7 @@
               "organId": "c2_rc_race_cinder_tiefling_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00156,
+              "penetrationM": 0.00109,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
@@ -489672,7 +489425,7 @@
           "evidence": "authored_neutral_voxels",
           "neutral": {
             "sampleCount": 3508,
-            "overlapCells": 1807,
+            "overlapCells": 1793,
             "belowSoleCells": 0,
             "maxPenetrationM": 0.01,
             "firstOverlap": {
@@ -489695,7 +489448,7 @@
             "reason": "organ_collision:horn_cutout_helm",
             "evidence": "bone_local_cage_resampled",
             "postFitNeutral": {
-              "overlapCells": 1807,
+              "overlapCells": 1793,
               "belowSoleCells": 0,
               "maxPenetrationM": 0.01
             },
@@ -489712,7 +489465,7 @@
               "organId": "c2_rc_race_ancient_dragonborn_horn_L",
               "organKind": "horns",
               "bone": "head",
-              "penetrationM": 0.00023,
+              "penetrationM": 0.00533,
               "requiredAccommodation": "horn_cutout_helm",
               "intentionalExclusion": false
             }
