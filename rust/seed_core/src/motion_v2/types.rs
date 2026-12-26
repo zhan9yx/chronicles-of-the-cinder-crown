@@ -2041,3 +2041,41 @@ fn check_coord(actual: &str, field: &str, expected: &str) -> Result<(), MotionV2
     }
     Ok(())
 }
+
+/// Blend mask scope for humanoid everyday life, craft, and social posture transitions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HumanoidPostureMask {
+    /// Drives full body including pelvis drop and lower limbs.
+    FullBody,
+    /// Drives torso/arms/head only, preserving locomotion underneath.
+    UpperBodyOnly,
+    /// Drives upper body overlay on top of a seated posture.
+    SeatedUpperOverlay,
+    /// Anchors back/shoulder lean while preserving relaxed standing legs.
+    StandingLean,
+    /// Supine recumbent posture anchored to a bed surface.
+    RecumbentBed,
+}
+
+/// Pure-data specification for a humanoid life/craft/social posture and its safe blend window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HumanoidLifePostureSpec {
+    pub action_id: &'static str,
+    pub blend_in_ms: u32,
+    pub blend_out_ms: u32,
+    pub interruptible: bool,
+    pub required_anchor: Option<&'static str>,
+    pub mask: HumanoidPostureMask,
+    pub pelvis_drop_m: f32,
+    pub pelvis_pitch_rad: f32,
+    pub spine_pitch_rad: f32,
+    /// Humanoid knee flexion in radians (`bendSign = +1`, must be in `[0.0, 2.3038]`).
+    pub knee_rx_rad: f32,
+    /// Left elbow flexion in radians (`bendSign = -1`, must be in `[-2.3562, 0.0]`).
+    pub elbow_l_rx_rad: f32,
+    /// Right elbow flexion in radians (`bendSign = -1`, must be in `[-2.3562, 0.0]`).
+    pub elbow_r_rx_rad: f32,
+    pub suppressed_layers: &'static [&'static str],
+}
+

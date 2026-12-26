@@ -55,6 +55,176 @@ pub enum AppearanceError {
     UnknownOutfit(String),
     #[error("unknown regional dye palette '{0}'")]
     UnknownDyePalette(String),
+    #[error("unknown facePresetId '{0}'")]
+    UnknownFacePreset(String),
+    #[error("unknown eyeShapeId '{0}'")]
+    UnknownEyeShape(String),
+    #[error("unknown noseStyleId '{0}'")]
+    UnknownNoseStyle(String),
+    #[error("unknown mouthStyleId '{0}'")]
+    UnknownMouthStyle(String),
+    #[error("unknown hairstyleId '{0}'")]
+    UnknownHairstyle(String),
+    #[error("unknown beardId '{0}'")]
+    UnknownBeard(String),
+    #[error("unknown tattooScarId '{0}'")]
+    UnknownTattooScar(String),
+    #[error("unknown faceAccessoryId '{0}'")]
+    UnknownFaceAccessory(String),
+    #[error("unknown earHornAttachmentId '{0}'")]
+    UnknownEarHornAttachment(String),
+}
+
+/// Frozen 8-axis face preset allowlist (6 existing + 2 coastal/noble presets = 8 total).
+pub const FACE_PRESET_ALLOWLIST_8: [&str; 8] = [
+    "steppe_heroic_01",
+    "steppe_face_02",
+    "heartland_oval_03",
+    "nordic_square_04",
+    "elven_refined_05",
+    "hearth_broad_06",
+    "coastal_angular_07",
+    "noble_chiseled_08",
+];
+
+/// Frozen 8-axis eye shape allowlist (6 total, default `almond_neutral_01`).
+pub const EYE_SHAPE_ALLOWLIST_6: [&str; 6] = [
+    "almond_neutral_01",
+    "phoenix_upturned_02",
+    "deep_hooded_03",
+    "wide_bright_04",
+    "narrow_hawk_05",
+    "soft_droop_06",
+];
+
+/// Frozen 8-axis nose style allowlist (6 total, default `straight_classic_01`).
+pub const NOSE_STYLE_ALLOWLIST_6: [&str; 6] = [
+    "straight_classic_01",
+    "aquiline_bridge_02",
+    "broad_hearth_03",
+    "upturned_button_04",
+    "long_refined_05",
+    "veteran_ridge_06",
+];
+
+/// Frozen 8-axis mouth style allowlist (6 total, default `balanced_neutral_01`).
+pub const MOUTH_STYLE_ALLOWLIST_6: [&str; 6] = [
+    "balanced_neutral_01",
+    "full_warm_02",
+    "firm_stern_03",
+    "slight_smirk_04",
+    "fanged_orcish_05",
+    "delicate_bow_06",
+];
+
+/// Frozen 8-axis hairstyle allowlist (7 existing + 2 ranger/braided_crown presets = 9 total).
+pub const HAIRSTYLE_ALLOWLIST_9: [&str; 9] = [
+    "steppe_braid_03",
+    "short_crop_01",
+    "high_ponytail_02",
+    "shoulder_waves_04",
+    "topknot_bun_05",
+    "twin_braids_06",
+    "shaved_close_07",
+    "ranger_swept_08",
+    "braided_crown_09",
+];
+
+/// Frozen 8-axis beard allowlist (5 existing + 3 chin_curtain/sea_captain/mutton_chops = 8 total + None).
+pub const BEARD_ALLOWLIST_8: [&str; 8] = [
+    "short_trimmed_01",
+    "steppe_mustache_goatee_02",
+    "full_ranger_03",
+    "dwarf_braided_beard_01",
+    "stubble_shadow_04",
+    "chin_curtain_05",
+    "sea_captain_fork_06",
+    "mutton_chops_07",
+];
+
+/// Frozen 8-axis tattoo/scar allowlist (6 existing + 2 nose_bridge/rune_temple = 8 total + None).
+pub const TATTOO_SCAR_ALLOWLIST_8: [&str; 8] = [
+    "scar_left_cheek_02",
+    "scar_brow_slash_01",
+    "tattoo_steppe_chevron_01",
+    "tattoo_sun_forehead_01",
+    "paint_hunt_stripes_01",
+    "freckle_bridge_01",
+    "scar_nose_bridge_03",
+    "tattoo_rune_temple_02",
+];
+
+/// Frozen 8-axis facial accessory allowlist (4 total + None).
+pub const FACE_ACCESSORY_ALLOWLIST_4: [&str; 4] = [
+    "acc_monocle_brass_01",
+    "acc_eyepatch_left_01",
+    "acc_tinker_goggles_01",
+    "acc_forehead_chain_01",
+];
+
+/// Frozen 8-axis ear/horn/species crown attachment allowlist (8 existing + 4 W6 attachments = 12 total + None).
+pub const EAR_HORN_ATTACHMENT_ALLOWLIST_12: [&str; 12] = [
+    "human_default",
+    "elf_pointed_01",
+    "dwarf_sturdy_01",
+    "orc_tusk_ear_01",
+    "tiefling_swept_horns_01",
+    "draconic_crest_horns_01",
+    "beastkin_cat_ear_01",
+    "beastkin_fox_ear_01",
+    "aasimar_halo_01",
+    "dragonborn_crest_horns_02",
+    "bladekin_fin_ears_01",
+    "myconid_spore_cap_01",
+];
+
+/// Fail-closed validation of all 8 character customization axes against the frozen allowlists.
+/// Omitted optional axes (`eye_shape_id`, `nose_style_id`, `mouth_style_id`) resolve seamlessly
+/// to their canonical defaults for legacy v1/v2 recipes.
+pub fn validate_eight_axis_appearance(recipe: &AppearanceRecipeV2) -> Result<(), AppearanceError> {
+    if !FACE_PRESET_ALLOWLIST_8.contains(&recipe.face_preset_id.as_str()) {
+        return Err(AppearanceError::UnknownFacePreset(
+            recipe.face_preset_id.clone(),
+        ));
+    }
+    let eye = recipe.effective_eye_shape_id();
+    if !EYE_SHAPE_ALLOWLIST_6.contains(&eye) {
+        return Err(AppearanceError::UnknownEyeShape(eye.to_string()));
+    }
+    let nose = recipe.effective_nose_style_id();
+    if !NOSE_STYLE_ALLOWLIST_6.contains(&nose) {
+        return Err(AppearanceError::UnknownNoseStyle(nose.to_string()));
+    }
+    let mouth = recipe.effective_mouth_style_id();
+    if !MOUTH_STYLE_ALLOWLIST_6.contains(&mouth) {
+        return Err(AppearanceError::UnknownMouthStyle(mouth.to_string()));
+    }
+    if !HAIRSTYLE_ALLOWLIST_9.contains(&recipe.hairstyle_id.as_str()) {
+        return Err(AppearanceError::UnknownHairstyle(
+            recipe.hairstyle_id.clone(),
+        ));
+    }
+    if let Some(beard) = &recipe.beard_id {
+        if !BEARD_ALLOWLIST_8.contains(&beard.as_str()) {
+            return Err(AppearanceError::UnknownBeard(beard.clone()));
+        }
+    }
+    if let Some(mark) = &recipe.tattoo_scar_id {
+        if !TATTOO_SCAR_ALLOWLIST_8.contains(&mark.as_str()) {
+            return Err(AppearanceError::UnknownTattooScar(mark.clone()));
+        }
+    }
+    if let Some(acc) = &recipe.face_accessory_id {
+        if !FACE_ACCESSORY_ALLOWLIST_4.contains(&acc.as_str()) {
+            return Err(AppearanceError::UnknownFaceAccessory(acc.clone()));
+        }
+    }
+    if let Some(att) = &recipe.ear_horn_attachment_id {
+        if !EAR_HORN_ATTACHMENT_ALLOWLIST_12.contains(&att.as_str()) {
+            return Err(AppearanceError::UnknownEarHornAttachment(att.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// Six orthogonal per-NPC appearance domain seeds derived purely from
@@ -568,17 +738,29 @@ pub struct SurfaceMarkPresetEntry {
 pub struct PaletteSetsCatalog {
     pub schema_version: u32,
     pub catalog_version: String,
+    #[serde(default)]
     pub description: String,
+    #[serde(default)]
     pub skin_palettes: Vec<SkinPaletteEntry>,
+    #[serde(default)]
     pub hair_palettes: Vec<HairPaletteEntry>,
+    #[serde(default)]
     pub eye_iris_palettes: Vec<EyeIrisPaletteEntry>,
+    #[serde(default)]
     pub brow_palettes: Vec<BrowPaletteEntry>,
+    #[serde(default)]
     pub mark_palettes: Vec<MarkPaletteEntry>,
+    #[serde(default)]
     pub regional_dye_palettes: Vec<RegionalDyePalette>,
+    #[serde(default)]
     pub face_presets: Vec<FacePresetEntry>,
+    #[serde(default)]
     pub hairstyles: Vec<HairstylePresetEntry>,
+    #[serde(default)]
     pub eyebrows: Vec<EyebrowPresetEntry>,
+    #[serde(default)]
     pub beards: Vec<BeardPresetEntry>,
+    #[serde(default)]
     pub surface_marks: Vec<SurfaceMarkPresetEntry>,
 }
 
@@ -1001,6 +1183,41 @@ impl AppearanceDraft {
     pub fn set_beard(&mut self, beard_id: Option<String>) {
         self.working.beard_id = beard_id;
         self.dirty = true;
+    }
+
+    pub fn set_eye_shape(&mut self, eye_shape_id: Option<String>) {
+        self.working.eye_shape_id = eye_shape_id;
+        self.dirty = true;
+    }
+
+    pub fn set_nose_style(&mut self, nose_style_id: Option<String>) {
+        self.working.nose_style_id = nose_style_id;
+        self.dirty = true;
+    }
+
+    pub fn set_mouth_style(&mut self, mouth_style_id: Option<String>) {
+        self.working.mouth_style_id = mouth_style_id;
+        self.dirty = true;
+    }
+
+    pub fn set_face_accessory(&mut self, face_accessory_id: Option<String>) {
+        self.working.face_accessory_id = face_accessory_id;
+        self.dirty = true;
+    }
+
+    pub fn set_ear_horn_attachment(&mut self, ear_horn_attachment_id: Option<String>) {
+        self.working.ear_horn_attachment_id = ear_horn_attachment_id;
+        self.dirty = true;
+    }
+
+    pub fn set_tattoo_scar(&mut self, tattoo_scar_id: Option<String>) {
+        self.working.tattoo_scar_id = tattoo_scar_id;
+        self.dirty = true;
+    }
+
+    /// Validate all 8 customization axes on the working draft against the frozen allowlists.
+    pub fn validate_eight_axes(&self) -> Result<(), AppearanceError> {
+        validate_eight_axis_appearance(&self.working)
     }
 
     pub fn set_body_profile(&mut self, body_profile: BodyProfileRecipe, reference_stature_m: f32) {

@@ -2027,3 +2027,278 @@ fn mat3_to_euler_xyz(m: [[f32; 3]; 3]) -> [f32; 3] {
         [rx, ry, 0.0]
     }
 }
+
+// ============================================================================
+// W6-2: Humanoid 3-Hit Combo Chaining, Draw/Sheathe, Utility & Recovery Meta
+// ============================================================================
+
+/// Authoritative timeline, combo-window, delivery, and peak joint-angle metadata
+/// for expanded humanoid combat, draw/sheathe, utility, and knockdown recovery actions.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HumanoidCombatActionMeta {
+    pub action_id: &'static str,
+    pub base_set_id: &'static str,
+    pub delivery: CombatDeliveryKind,
+    pub grip: WeaponGripMode,
+    pub windup_ms: u64,
+    pub active_ms: u64,
+    pub recovery_ms: u64,
+    pub cancel_after_ms: u64,
+    pub chain_next_action: Option<&'static str>,
+    pub combo_window_start_ms: Option<u64>,
+    pub combo_window_end_ms: Option<u64>,
+    pub damage_multiplier: f32,
+    pub root_motion_forward_m: f32,
+    pub allows_lower_locomotion: bool,
+    /// Peak dominant elbow flexion (`bendSign = -1`, in `[ELBOW_RX_MIN_RAD, ELBOW_RX_MAX_RAD]`).
+    pub peak_elbow_rx_rad: f32,
+    /// Peak lead knee flexion (`bendSign = +1`, in `[KNEE_RX_MIN_RAD, KNEE_RX_MAX_RAD]`).
+    pub peak_knee_rx_rad: f32,
+}
+
+impl HumanoidCombatActionMeta {
+    pub const fn total_duration_ms(&self) -> u64 {
+        self.windup_ms + self.active_ms + self.recovery_ms
+    }
+
+    pub const fn active_at_ms(&self, start_ms: u64) -> u64 {
+        start_ms + self.windup_ms
+    }
+
+    pub const fn recover_at_ms(&self, start_ms: u64) -> u64 {
+        start_ms + self.windup_ms + self.active_ms
+    }
+
+    pub const fn end_ms(&self, start_ms: u64) -> u64 {
+        start_ms + self.total_duration_ms()
+    }
+}
+
+/// Canonical 9 expanded humanoid combat, draw/sheathe, potion, and knockdown recovery descriptors.
+pub const HUMANOID_COMBAT_ACTION_METAS: [HumanoidCombatActionMeta; 9] = [
+    HumanoidCombatActionMeta {
+        action_id: "combo_slash_1",
+        base_set_id: "1h_sword",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::OneHand,
+        windup_ms: 170,
+        active_ms: 130,
+        recovery_ms: 260,
+        cancel_after_ms: 300,
+        chain_next_action: Some("combo_slash_2"),
+        combo_window_start_ms: Some(250),
+        combo_window_end_ms: Some(540),
+        damage_multiplier: 1.0,
+        root_motion_forward_m: 0.35,
+        allows_lower_locomotion: true,
+        peak_elbow_rx_rad: -0.92,
+        peak_knee_rx_rad: 0.28,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "combo_slash_2",
+        base_set_id: "1h_sword",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::OneHand,
+        windup_ms: 150,
+        active_ms: 140,
+        recovery_ms: 280,
+        cancel_after_ms: 290,
+        chain_next_action: Some("combo_slash_3"),
+        combo_window_start_ms: Some(240),
+        combo_window_end_ms: Some(550),
+        damage_multiplier: 1.15,
+        root_motion_forward_m: 0.42,
+        allows_lower_locomotion: true,
+        peak_elbow_rx_rad: -1.08,
+        peak_knee_rx_rad: 0.34,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "combo_slash_3",
+        base_set_id: "1h_sword",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::OneHand,
+        windup_ms: 240,
+        active_ms: 170,
+        recovery_ms: 360,
+        cancel_after_ms: 560,
+        chain_next_action: None,
+        combo_window_start_ms: None,
+        combo_window_end_ms: None,
+        damage_multiplier: 1.45,
+        root_motion_forward_m: 0.68,
+        allows_lower_locomotion: false,
+        peak_elbow_rx_rad: -1.32,
+        peak_knee_rx_rad: 0.48,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "heavy_cleave",
+        base_set_id: "2h_greatsword",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::TwoHand,
+        windup_ms: 420,
+        active_ms: 190,
+        recovery_ms: 480,
+        cancel_after_ms: 820,
+        chain_next_action: None,
+        combo_window_start_ms: None,
+        combo_window_end_ms: None,
+        damage_multiplier: 1.85,
+        root_motion_forward_m: 0.55,
+        allows_lower_locomotion: false,
+        peak_elbow_rx_rad: -1.46,
+        peak_knee_rx_rad: 0.54,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "weapon_draw",
+        base_set_id: "1h_sword",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::OneHand,
+        windup_ms: 140,
+        active_ms: 120,
+        recovery_ms: 120,
+        cancel_after_ms: 240,
+        chain_next_action: None,
+        combo_window_start_ms: None,
+        combo_window_end_ms: None,
+        damage_multiplier: 0.0,
+        root_motion_forward_m: 0.0,
+        allows_lower_locomotion: true,
+        peak_elbow_rx_rad: -1.24,
+        peak_knee_rx_rad: 0.12,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "weapon_sheathe",
+        base_set_id: "1h_sword",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::OneHand,
+        windup_ms: 150,
+        active_ms: 140,
+        recovery_ms: 130,
+        cancel_after_ms: 250,
+        chain_next_action: None,
+        combo_window_start_ms: None,
+        combo_window_end_ms: None,
+        damage_multiplier: 0.0,
+        root_motion_forward_m: 0.0,
+        allows_lower_locomotion: true,
+        peak_elbow_rx_rad: -1.30,
+        peak_knee_rx_rad: 0.08,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "potion_drink",
+        base_set_id: "unarmed",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::Unarmed,
+        windup_ms: 220,
+        active_ms: 480,
+        recovery_ms: 240,
+        cancel_after_ms: 720,
+        chain_next_action: None,
+        combo_window_start_ms: None,
+        combo_window_end_ms: None,
+        damage_multiplier: 0.0,
+        root_motion_forward_m: 0.0,
+        allows_lower_locomotion: true,
+        peak_elbow_rx_rad: -1.92,
+        peak_knee_rx_rad: 0.14,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "knockdown",
+        base_set_id: "unarmed",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::Unarmed,
+        windup_ms: 180,
+        active_ms: 280,
+        recovery_ms: 420,
+        cancel_after_ms: 880,
+        chain_next_action: Some("get_up"),
+        combo_window_start_ms: Some(680),
+        combo_window_end_ms: Some(880),
+        damage_multiplier: 0.0,
+        root_motion_forward_m: -0.65,
+        allows_lower_locomotion: false,
+        peak_elbow_rx_rad: -0.78,
+        peak_knee_rx_rad: 1.12,
+    },
+    HumanoidCombatActionMeta {
+        action_id: "get_up",
+        base_set_id: "unarmed",
+        delivery: CombatDeliveryKind::Physical,
+        grip: WeaponGripMode::Unarmed,
+        windup_ms: 280,
+        active_ms: 340,
+        recovery_ms: 240,
+        cancel_after_ms: 680,
+        chain_next_action: None,
+        combo_window_start_ms: None,
+        combo_window_end_ms: None,
+        damage_multiplier: 0.0,
+        root_motion_forward_m: 0.18,
+        allows_lower_locomotion: false,
+        peak_elbow_rx_rad: -1.04,
+        peak_knee_rx_rad: 1.48,
+    },
+];
+
+/// Return all 9 expanded humanoid combat/utility/recovery timeline descriptors.
+pub fn humanoid_combat_action_metas() -> &'static [HumanoidCombatActionMeta] {
+    &HUMANOID_COMBAT_ACTION_METAS
+}
+
+/// Look up an expanded humanoid combat action descriptor by canonical action ID.
+pub fn resolve_humanoid_combat_action_meta(action_id: &str) -> Option<HumanoidCombatActionMeta> {
+    let key = action_id.trim().to_ascii_lowercase();
+    HUMANOID_COMBAT_ACTION_METAS
+        .iter()
+        .copied()
+        .find(|m| m.action_id == key)
+}
+
+/// Return the next chained action ID if `elapsed_ms` falls within `current_action_id`'s chain window.
+pub fn resolve_combo_chain_next(current_action_id: &str, elapsed_ms: u64) -> Option<&'static str> {
+    let meta = resolve_humanoid_combat_action_meta(current_action_id)?;
+    let next = meta.chain_next_action?;
+    let start = meta.combo_window_start_ms?;
+    let end = meta.combo_window_end_ms?;
+    if elapsed_ms >= start && elapsed_ms <= end {
+        Some(next)
+    } else {
+        None
+    }
+}
+
+/// Build an authoritative `ActionTimelineView` from a `HumanoidCombatActionMeta` descriptor.
+pub fn build_action_timeline_view(
+    meta: &HumanoidCombatActionMeta,
+    action_id_num: u64,
+    start_ms: u64,
+    sim_ms: u64,
+) -> ActionTimelineView {
+    let active_at_ms = meta.active_at_ms(start_ms);
+    let recover_at_ms = meta.recover_at_ms(start_ms);
+    let end_ms = meta.end_ms(start_ms);
+    let elapsed_ms = sim_ms.saturating_sub(start_ms);
+    let phase = if sim_ms < active_at_ms {
+        ActionPhase::Windup
+    } else if sim_ms < recover_at_ms {
+        ActionPhase::Active
+    } else if sim_ms < end_ms {
+        ActionPhase::Recovery
+    } else {
+        ActionPhase::Done
+    };
+    ActionTimelineView {
+        action_id: action_id_num,
+        skill_id: meta.action_id.to_string(),
+        phase,
+        start_ms,
+        active_at_ms,
+        recover_at_ms,
+        end_ms,
+        impact_at_ms: active_at_ms,
+        elapsed_ms,
+        is_projectile: false,
+        cancelled: false,
+    }
+}
+
