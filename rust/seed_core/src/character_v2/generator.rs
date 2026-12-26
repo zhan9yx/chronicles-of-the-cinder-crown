@@ -1066,6 +1066,7 @@ impl NpcAppearanceGenerator {
             height_scale,
             height_cm,
             face_preset_id,
+            face_style: super::types::default_face_style(),
             eye_shape_id: None,
             nose_style_id: None,
             mouth_style_id: None,

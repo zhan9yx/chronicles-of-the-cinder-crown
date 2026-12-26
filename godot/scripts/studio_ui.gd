@@ -115,6 +115,8 @@ func _build_tools() -> void:
 	_anchor_strip(top, true)
 	_chips(top, "Zoom", host.ZOOMS, host.set_preview_zoom)
 	_flex(top)
+	_chips(top, "Style", host.FACE_STYLES, host.select_face_style, 64, 12, 32)
+	_flex(top)
 	_chips(top, "Light", host.LIGHTS, host.set_preview_lighting)
 	var bottom := VBoxContainer.new()
 	bottom.name = "PoseAndOutfit"
@@ -173,6 +175,8 @@ func sync_stage_controls() -> void:
 	_mark(_stage_chips.Zoom, host._preview_zoom_mode)
 	_mark(_stage_chips.Light, host._lighting)
 	_mark(_stage_chips.Pose, host._preview_pose_id)
+	if _stage_chips.has("Style"):
+		_mark(_stage_chips.Style, str(draft.get_draft_recipe().get("faceStyle", Draft.DEFAULT_FACE_STYLE)))
 	if _stage_chips.has("Expr"):
 		_mark(_stage_chips.Expr, host._expression)
 	_outfit_button.text = "看素体" if host._show_outfit else "看穿搭"
@@ -352,6 +356,8 @@ func _sync_body(rec: Dictionary) -> void:
 
 
 func _face(rec: Dictionary) -> void:
+	_label(_page, "面容风格", T.OCHRE)
+	_choices("FaceStyle", _labels(draft.get_face_style_options()), rec.get("faceStyle", Draft.DEFAULT_FACE_STYLE), host.select_face_style, 2)
 	_choices("Detail", host.FACE_TABS, host._face_tab, host.select_face_tab, 4)
 	match host._face_tab:
 		"features":
@@ -451,6 +457,7 @@ func _summary(rec: Dictionary) -> void:
 		"出身": Draft.ORIGINS.get(rec.get("originId"), "未指定"),
 		"体型": Draft.BUILD_LABELS_ZH[draft.draft_build_id],
 		"声线": Draft.VOICES.get(rec.get("voiceId"), "未指定"),
+		"面容风格": Draft.FACE_STYLE_LABELS_ZH.get(rec.get("faceStyle", Draft.DEFAULT_FACE_STYLE), "精雕 C3"),
 		"脸型": _labels(draft.get_face_preset_options()).get(rec.facePresetId, "原有脸型"),
 		"眼型": _labels(draft.get_eye_shape_options()).get(rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), "杏仁常目"),
 		"鼻型": _labels(draft.get_nose_style_options()).get(rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), "匀称直鼻"),

@@ -12,7 +12,8 @@ const SPLIT_SPECIES := [
 	"c2_rc_race_sporelight_myconid_kin",
 ]
 const MYCONID_RACE := "c2_rc_race_sporelight_myconid_kin"
-const COSMETIC_SLOTS := ["face", "eye_patch", "nose_patch", "mouth_patch", "hair", "beard", "brow", "ears", "face_accessory"]
+const DRAGONBORN_RACE := "c2_rc_race_ancient_dragonborn"
+const COSMETIC_SLOTS := ["face", "eye_patch", "nose_patch", "mouth_patch", "hair", "beard", "brow", "ears", "face_accessory", "species_crest"]
 
 var rig: AvatarRig
 var assembler: CharacterAssembler
@@ -199,16 +200,18 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 	if not species.ok:
 		return species
 	var face := _cosmetics.apply_to(rig, recipe, prepared)
+	var face_style := str(face.get("face_style", Cosmetics.DEFAULT_FACE_STYLE))
 	var ear_id := str(recipe.get("earHornAttachmentId") if recipe.get("earHornAttachmentId") != null else "")
 	var hair_id := str(recipe.get("hairstyleId") if recipe.get("hairstyleId") != null else "")
 	var suppress_myconid_hair := race == MYCONID_RACE and (ear_id == "myconid_spore_cap_01" or hair_id.is_empty() or hair_id == "none" or hair_id == "shaved_close_07")
-	var suppress_double_halo := race == Wardrobe.AASIMAR and bool(species.get("applied", false)) and ear_id == "aasimar_halo_01"
+	var suppress_dragonborn_planar_hair := race == DRAGONBORN_RACE and face_style == "planar_noir"
+	var suppress_double_halo := race == Wardrobe.AASIMAR and (bool(species.get("applied", false)) or face_style == "planar_noir") and ear_id == "aasimar_halo_01"
 	for slot: String in COSMETIC_SLOTS:
 		var part := rig.get_modular_part(slot)
 		if not part:
 			continue
 		var vis := not fitted
-		if slot == "hair" and suppress_myconid_hair:
+		if slot == "hair" and (suppress_myconid_hair or suppress_dragonborn_planar_hair):
 			vis = false
 		elif slot == "ears" and suppress_double_halo:
 			vis = false
@@ -255,6 +258,7 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 		body_segments = _species_body.get_child_count()
 	rig.set_meta("preview_race_id", race)
 	rig.set_meta("preview_build_id", recipe.get("buildId", body.get("archetype", "standard")))
+	rig.set_meta("preview_face_style", face_style)
 	rig.set_meta("preview_face_preset_id", face.face)
 	rig.set_meta("preview_eye_shape_id", face.eye_shape)
 	rig.set_meta("preview_nose_style_id", face.nose_style)
@@ -264,6 +268,7 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 		"ok": true, "height_m": height, "body_segments": body_segments,
 		"demo_outfit": demo, "demo_segments": clothes, "demo_crown": crown,
 		"source": race if _species_body else BUNDLE, "halo": species.get("applied", false),
+		"face_style": face_style,
 		"split_species": race in SPLIT_SPECIES,
 		"myconid_hair_suppressed": suppress_myconid_hair,
 		"cosmetics": face, "outfit": picks, "fitted_body": fitted,

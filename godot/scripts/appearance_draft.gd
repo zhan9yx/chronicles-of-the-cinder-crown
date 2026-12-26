@@ -27,7 +27,7 @@ const SLOTS := {
 	"lower_outfit": "下装", "waist_ornament": "腰饰", "cloak_backpiece": "披风", "footwear_shoes": "鞋靴",
 }
 const MIRROR_FIELDS := [
-	"facePresetId", "eyeShapeId", "eyePupilStyle", "noseStyleId", "mouthStyleId",
+	"facePresetId", "faceStyle", "eyeShapeId", "eyePupilStyle", "noseStyleId", "mouthStyleId",
 	"hairstyleId", "eyebrowId", "beardId", "faceAccessoryId",
 	"skinToneHex", "hairColorHex", "eyeIrisHex", "eyebrowColorHex", "beardColorHex",
 	"tattooScarId", "marks", "paletteIds", "paletteChannels",
@@ -94,6 +94,16 @@ const EYE_PUPIL_LABELS_ZH: Dictionary = {
 	"vertical_slit": "竖瞳",
 	"horizontal_rect": "横瞳",
 	"glowing_core": "辉瞳",
+}
+
+const DEFAULT_FACE_STYLE: String = "sculpted_c3"
+const ALLOWED_FACE_STYLES: Array[String] = [
+	"sculpted_c3",
+	"planar_noir",
+]
+const FACE_STYLE_LABELS_ZH: Dictionary = {
+	"sculpted_c3": "精雕 C3",
+	"planar_noir": "平面冷峻 A",
 }
 
 const DEFAULT_EYE_SHAPE_ID: String = "almond_neutral_01"
@@ -359,6 +369,7 @@ func get_catalog_summary() -> Dictionary:
 		"race_count": _race_profiles.size(),
 		"build_count": _builds.size(),
 		"face_preset_count": _face_presets.size(),
+		"face_style_count": ALLOWED_FACE_STYLES.size(),
 		"eye_shape_count": _eye_shapes.size(),
 		"eye_pupil_count": ALLOWED_EYE_PUPIL_STYLES.size(),
 		"nose_style_count": _nose_styles.size(),
@@ -1165,6 +1176,15 @@ func set_hair_color(hex_or_palette_id: String) -> Dictionary:
 	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "hair_color", str(pal["id"]))
 
 
+func set_face_style(style_id: String) -> Dictionary:
+	var sid: String = style_id.strip_edges().to_lower()
+	if not ALLOWED_FACE_STYLES.has(sid):
+		return _reject("invalid_face_style", "Unknown faceStyle '%s'" % style_id)
+	var next: Dictionary = draft_recipe.duplicate(true)
+	next["faceStyle"] = sid
+	return _commit_draft_mutation(next, draft_build_id, preview_wardrobe.duplicate(true), "face_style", sid)
+
+
 func set_eye_shape(eye_shape_id: String) -> Dictionary:
 	var eid: String = eye_shape_id.strip_edges()
 	if not _eye_shapes.has(eid) and not ALLOWED_EYE_SHAPE_IDS.has(eid):
@@ -1350,6 +1370,10 @@ func validate_recipe(recipe: Dictionary) -> Dictionary:
 	if not ALLOWED_EYE_PUPIL_STYLES.has(pupil):
 		errors.append("invalid eyePupilStyle '%s'" % pupil)
 
+	if recipe.has("faceStyle") and recipe["faceStyle"] != null:
+		var fs_id: String = str(recipe["faceStyle"])
+		if not ALLOWED_FACE_STYLES.has(fs_id):
+			errors.append("invalid faceStyle '%s'" % fs_id)
 	if recipe.has("eyeShapeId") and recipe["eyeShapeId"] != null:
 		var es_id: String = str(recipe["eyeShapeId"])
 		if not _eye_shapes.has(es_id) and not ALLOWED_EYE_SHAPE_IDS.has(es_id):
@@ -1649,6 +1673,17 @@ func get_tattoo_scar_options(include_none: bool = true) -> Array[Dictionary]:
 	return out
 
 
+func get_face_style_options() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for sid: String in ALLOWED_FACE_STYLES:
+		out.append({
+			"id": sid,
+			"label_zh": str(FACE_STYLE_LABELS_ZH.get(sid, sid)),
+			"label": "Planar Noir (A)" if sid == "planar_noir" else "Sculpted C3",
+		})
+	return out
+
+
 func get_eye_shape_options() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for eid: String in ALLOWED_EYE_SHAPE_IDS:
@@ -1920,6 +1955,7 @@ func build_default_recipe_for_race(
 		"heightScale": h_scale,
 		"heightCm": h_cm,
 		"facePresetId": str(rp.get("defaultFacePresetId", "steppe_heroic_01")),
+		"faceStyle": DEFAULT_FACE_STYLE,
 		"eyeShapeId": DEFAULT_EYE_SHAPE_ID,
 		"noseStyleId": DEFAULT_NOSE_STYLE_ID,
 		"mouthStyleId": DEFAULT_MOUTH_STYLE_ID,
@@ -2360,6 +2396,9 @@ func _normalize_recipe_dict(raw: Dictionary) -> Dictionary:
 	rec["heightCm"] = int(round(float(rec.get("heightCm", 176))))
 
 	rec["facePresetId"] = str(rec.get("facePresetId", "steppe_heroic_01"))
+	var fs_raw: Variant = rec.get("faceStyle", DEFAULT_FACE_STYLE)
+	var fs_clean: String = DEFAULT_FACE_STYLE if (fs_raw == null or str(fs_raw).strip_edges().is_empty()) else str(fs_raw).strip_edges().to_lower()
+	rec["faceStyle"] = fs_clean if ALLOWED_FACE_STYLES.has(fs_clean) else DEFAULT_FACE_STYLE
 	var es_raw: Variant = rec.get("eyeShapeId", DEFAULT_EYE_SHAPE_ID)
 	rec["eyeShapeId"] = DEFAULT_EYE_SHAPE_ID if (es_raw == null or str(es_raw).strip_edges().is_empty()) else str(es_raw).strip_edges()
 	var ns_raw: Variant = rec.get("noseStyleId", DEFAULT_NOSE_STYLE_ID)

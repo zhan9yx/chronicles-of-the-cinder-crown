@@ -14,7 +14,7 @@ use super::types::{
     AppearanceRecipeV2, AppearanceSignature, BodyArchetypeV2, BodyProfileRecipe,
     CharacterContractError, EquipmentLoadout, EyePupilStyle, HostSlot, MAX_SAFE_SEED_INTEGER,
     MountSlot, PublicAppearanceState, ShellLayer, SurfaceMarkKind, SurfaceMarkSpec,
-    CANONICAL_RIG_VERSION_V2,
+    CANONICAL_RIG_VERSION_V2, FACE_STYLE_ALLOWLIST_2,
 };
 use super::{
     contains_forbidden_text_hygiene, is_valid_hex_color, is_valid_slug,
@@ -57,6 +57,8 @@ pub enum AppearanceError {
     UnknownDyePalette(String),
     #[error("unknown facePresetId '{0}'")]
     UnknownFacePreset(String),
+    #[error("unknown faceStyle '{0}'")]
+    UnknownFaceStyle(String),
     #[error("unknown eyeShapeId '{0}'")]
     UnknownEyeShape(String),
     #[error("unknown noseStyleId '{0}'")]
@@ -186,6 +188,9 @@ pub fn validate_eight_axis_appearance(recipe: &AppearanceRecipeV2) -> Result<(),
         return Err(AppearanceError::UnknownFacePreset(
             recipe.face_preset_id.clone(),
         ));
+    }
+    if !FACE_STYLE_ALLOWLIST_2.contains(&recipe.face_style.as_str()) {
+        return Err(AppearanceError::UnknownFaceStyle(recipe.face_style.clone()));
     }
     let eye = recipe.effective_eye_shape_id();
     if !EYE_SHAPE_ALLOWLIST_6.contains(&eye) {
@@ -1167,6 +1172,11 @@ impl AppearanceDraft {
 
     pub fn set_face_preset(&mut self, face_preset_id: impl Into<String>) {
         self.working.face_preset_id = face_preset_id.into();
+        self.dirty = true;
+    }
+
+    pub fn set_face_style(&mut self, face_style: impl Into<String>) {
+        self.working.face_style = face_style.into();
         self.dirty = true;
     }
 

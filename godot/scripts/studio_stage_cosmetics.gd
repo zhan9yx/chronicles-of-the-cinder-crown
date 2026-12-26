@@ -4,16 +4,26 @@ extends RefCounted
 ## pre-composited head must remove its own head segment first.
 const PARTS := "res://data/studio_parts_v1.json"
 const VARIANTS := ["hair.default", "hair.under_hat", "hair.under_helmet"]
+const DEFAULT_FACE_STYLE := "sculpted_c3"
+const SUPPORTED_FACE_STYLES := ["sculpted_c3", "planar_noir"]
 const DEFAULT_EYE_SHAPE := "almond_neutral_01"
 const DEFAULT_NOSE_STYLE := "straight_classic_01"
 const DEFAULT_MOUTH_STYLE := "balanced_neutral_01"
-const OPTIONAL_SLOTS := ["beard", "ears", "eye_patch", "nose_patch", "mouth_patch", "face_accessory"]
-const Y_OFFSET_SLOTS := ["brow", "eye_patch", "nose_patch", "mouth_patch", "face_accessory"]
-const MAX_MESH_CACHE := 36
+const OPTIONAL_SLOTS := ["beard", "ears", "eye_patch", "nose_patch", "mouth_patch", "face_accessory", "species_crest"]
+const Y_OFFSET_SLOTS := ["brow", "eye_patch", "nose_patch", "mouth_patch", "face_accessory", "species_crest"]
+const MAX_MESH_CACHE := 64
+
+const DRAGONBORN_RACE := "c2_rc_race_ancient_dragonborn"
+const MYCONID_RACE := "c2_rc_race_sporelight_myconid_kin"
+const TIEFLING_RACE := "c2_rc_race_cinder_tiefling"
+const BLADEKIN_RACE := "c2_rc_race_astral_bladekin"
+const AASIMAR_RACE := "c2_rc_race_dawn_aasimar"
 
 static var _catalog := {}
+static var _style_parts := {}
 static var _hero := {}
 static var _face_offsets := {}
+static var _style_face_offsets := {}
 var _meshes := {}
 
 
@@ -23,8 +33,10 @@ static func _ensure_loaded() -> bool:
 		if not data is Dictionary or int(data.get("version", 0)) != 1:
 			return false
 		_catalog = data.get("parts", {})
+		_style_parts = data.get("styleParts", {})
 		_hero = data.get("hero", {})
 		_face_offsets = data.get("faceOffsets", {})
+		_style_face_offsets = data.get("styleFaceOffsets", {})
 	return not _catalog.is_empty()
 
 
@@ -40,10 +52,35 @@ static func part_keys() -> Array:
 	return _catalog.keys()
 
 
-static func face_y_offset_v(face_id: String) -> int:
+static func supported_face_styles() -> Array:
+	return SUPPORTED_FACE_STYLES.duplicate()
+
+
+static func style_part_keys(face_style: String) -> Array:
+	if not _ensure_loaded():
+		return []
+	var style := _normalize_face_style(face_style)
+	if style == DEFAULT_FACE_STYLE:
+		return _catalog.keys()
+	var bucket: Variant = _style_parts.get(style, {})
+	return (bucket as Dictionary).keys() if bucket is Dictionary else []
+
+
+static func _normalize_face_style(raw: Variant) -> String:
+	if raw == null:
+		return DEFAULT_FACE_STYLE
+	var clean := str(raw).strip_edges().to_lower()
+	return clean if clean in SUPPORTED_FACE_STYLES else DEFAULT_FACE_STYLE
+
+
+static func face_y_offset_v(face_id: String, face_style: String = DEFAULT_FACE_STYLE) -> int:
 	if not _ensure_loaded():
 		return 0
-	var entry: Variant = _face_offsets.get(face_id, {})
+	var style := _normalize_face_style(face_style)
+	var table: Dictionary = _face_offsets
+	if style != DEFAULT_FACE_STYLE and _style_face_offsets.has(style):
+		table = _style_face_offsets.get(style, {})
+	var entry: Variant = table.get(face_id, {})
 	if entry is Dictionary:
 		return int((entry as Dictionary).get("yOffsetV", 0))
 	return 0
@@ -58,10 +95,19 @@ static func _clean_optional_id(raw: Variant) -> String:
 	return text
 
 
-func _geometry(key: String) -> Dictionary:
-	if _meshes.has(key):
-		return _meshes[key]
-	var entry: Dictionary = _catalog.get(key, {})
+func _catalog_entry(key: String, face_style: String) -> Dictionary:
+	if face_style != DEFAULT_FACE_STYLE and _style_parts.has(face_style):
+		var bucket: Dictionary = _style_parts.get(face_style, {})
+		if bucket.has(key):
+			return bucket.get(key, {})
+	return _catalog.get(key, {})
+
+
+func _geometry(key: String, face_style: String = DEFAULT_FACE_STYLE) -> Dictionary:
+	var cache_key := face_style + "::" + key
+	if _meshes.has(cache_key):
+		return _meshes[cache_key]
+	var entry: Dictionary = _catalog_entry(key, face_style)
 	var expected := int(entry.get("bytes", 0))
 	if expected <= 0 or expected > 8 * 1024 * 1024:
 		return {}
@@ -82,7 +128,7 @@ func _geometry(key: String) -> Dictionary:
 	root.free()
 	if _meshes.size() >= MAX_MESH_CACHE:
 		_meshes.erase(_meshes.keys()[0])
-	_meshes[key] = pieces
+	_meshes[cache_key] = pieces
 	return pieces
 
 
@@ -115,6 +161,8 @@ static func _material_for_channel(channel: String) -> StandardMaterial3D:
 func prepare(recipe: Dictionary) -> Dictionary:
 	if hero_source().is_empty():
 		return {"ok": false, "error": "missing_studio_parts"}
+	var face_style := _normalize_face_style(recipe.get("faceStyle", DEFAULT_FACE_STYLE))
+	var race_id := str(recipe.get("raceId", ""))
 	var face := str(recipe.get("facePresetId", "steppe_heroic_01"))
 	var pupil := str(recipe.get("eyePupilStyle", "round"))
 	var eye_shape := _clean_optional_id(recipe.get("eyeShapeId", DEFAULT_EYE_SHAPE))
@@ -132,18 +180,49 @@ func prepare(recipe: Dictionary) -> Dictionary:
 	var ears := _clean_optional_id(recipe.get("earHornAttachmentId", null))
 	var face_acc := _clean_optional_id(recipe.get("faceAccessoryId", null))
 
+	var is_planar := face_style == "planar_noir"
+	var is_planar_dragon := is_planar and race_id == DRAGONBORN_RACE
+	var is_planar_myconid := is_planar and race_id == MYCONID_RACE
+	var is_planar_tiefling := is_planar and race_id == TIEFLING_RACE
+	var is_planar_bladekin := is_planar and race_id == BLADEKIN_RACE
+	var is_planar_aasimar := is_planar and race_id == AASIMAR_RACE
+
+	var face_key := face if mark.is_empty() else face + "/" + mark
 	var use_default_eye_shape := eye_shape == DEFAULT_EYE_SHAPE
 	var eye_id := (face + "/eyes/" + pupil) if use_default_eye_shape else ("eye_shape/" + eye_shape + "/" + pupil)
+	var brow_key := str(recipe.get("eyebrowId", "straight_02"))
+	var ears_key := ears
+	var species_crest_key := ""
+
+	if is_planar_dragon:
+		face_key = "species/dragonborn_head"
+		eye_id = "species/dragonborn_head/eyes/" + pupil
+		use_default_eye_shape = true
+		brow_key = ""
+		hair = ""
+	elif is_planar_myconid:
+		face_key = "species/myconid_head"
+		eye_id = "species/myconid_head/eyes/" + pupil
+		use_default_eye_shape = true
+		if ears == "myconid_spore_cap_01" or ears.is_empty():
+			ears_key = "species/myconid_cap"
+	elif is_planar_tiefling and ears == "tiefling_swept_horns_01":
+		ears_key = "species/tiefling_horns_ears"
+	elif is_planar_bladekin:
+		species_crest_key = "species/bladekin_crest"
+	elif is_planar_aasimar:
+		species_crest_key = "species/aasimar_halo"
 
 	var keys := {
-		"face": face if mark.is_empty() else face + "/" + mark,
-		"brow": str(recipe.get("eyebrowId", "straight_02")),
+		"face": face_key,
+		"brow": brow_key,
 		"beard": beard,
-		"ears": ears,
+		"ears": ears_key,
 		"eye_patch": "" if use_default_eye_shape else eye_id,
-		"nose_patch": "" if nose_style == DEFAULT_NOSE_STYLE else ("nose/" + nose_style),
-		"mouth_patch": "" if mouth_style == DEFAULT_MOUTH_STYLE else ("mouth/" + mouth_style),
+		"nose_patch": "" if (is_planar_dragon or is_planar_myconid or nose_style == DEFAULT_NOSE_STYLE) else ("nose/" + nose_style),
+		"mouth_patch": "" if (is_planar_dragon or mouth_style == DEFAULT_MOUTH_STYLE) else ("mouth/" + mouth_style),
 		"face_accessory": face_acc,
+		"species_crest": species_crest_key,
 	}
 	if not hair.is_empty():
 		for variant: String in VARIANTS:
@@ -156,13 +235,13 @@ func prepare(recipe: Dictionary) -> Dictionary:
 			continue
 		if slot == "eye_patch":
 			continue
-		parts[slot] = _geometry(key)
+		parts[slot] = _geometry(key, face_style)
 		if parts[slot].is_empty():
-			return {"ok": false, "error": "missing_studio_part", "key": key}
+			return {"ok": false, "error": "missing_studio_part", "key": key, "face_style": face_style}
 
-	var eyes := _geometry(eye_id)
+	var eyes := _geometry(eye_id, face_style)
 	if eyes.is_empty():
-		return {"ok": false, "error": "missing_studio_eye", "key": eye_id}
+		return {"ok": false, "error": "missing_studio_eye", "key": eye_id, "face_style": face_style}
 	if use_default_eye_shape:
 		parts.face = parts.face.duplicate()
 		parts.face.merge(eyes)
@@ -170,8 +249,13 @@ func prepare(recipe: Dictionary) -> Dictionary:
 	else:
 		parts["eye_patch"] = eyes
 
+	for slot_k: String in keys:
+		if not str(keys[slot_k]).is_empty():
+			keys[slot_k] = face_style + "::" + str(keys[slot_k])
+
 	return {
 		"ok": true,
+		"face_style": face_style,
 		"face": face,
 		"hair": hair,
 		"mark": mark,
@@ -179,13 +263,14 @@ func prepare(recipe: Dictionary) -> Dictionary:
 		"nose_style": nose_style,
 		"mouth_style": mouth_style,
 		"face_accessory": face_acc,
-		"face_y_offset_v": face_y_offset_v(face),
+		"face_y_offset_v": face_y_offset_v(face, face_style),
 		"parts": parts,
 		"keys": keys,
 	}
 
 
 func apply_to(rig: AvatarRig, recipe: Dictionary, prepared: Dictionary, chin_y := 1.565) -> Dictionary:
+	var face_style: String = str(prepared.get("face_style", DEFAULT_FACE_STYLE))
 	var face: String = prepared.face
 	var hair: String = prepared.hair
 	var mark: String = prepared.mark
@@ -268,6 +353,7 @@ func apply_to(rig: AvatarRig, recipe: Dictionary, prepared: Dictionary, chin_y :
 			mat.albedo_color = color
 	return {
 		"ok": true,
+		"face_style": face_style,
 		"face": face,
 		"hair": hair,
 		"mark": mark,

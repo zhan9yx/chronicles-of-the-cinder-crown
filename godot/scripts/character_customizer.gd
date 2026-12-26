@@ -46,6 +46,7 @@ const EXPRESSIONS := {
 }
 const LIGHTS := {"daylight": "日光", "candle": "烛光", "moon": "月光"}
 const ZOOMS := {"full": "全身", "half": "半身", "face": "面部"}
+const FACE_STYLES := {"sculpted_c3": "精雕 C3", "planar_noir": "平面冷峻 A"}
 
 var draft: AppearanceDraftController
 var _viewport_bounds := Vector2.ZERO
@@ -219,6 +220,7 @@ func get_studio_stage() -> SubViewportContainer:
 func get_studio_state() -> Dictionary:
 	return {
 		"tab": _active_tab, "face_tab": _face_tab, "mirror": draft.mirror_mode,
+		"face_style": str(draft.get_draft_recipe().get("faceStyle", "sculpted_c3")),
 		"zoom": _preview_zoom_mode, "pose": _preview_pose_id, "expression": _expression, "lighting": _lighting,
 		"outfit_visible": _show_outfit, "hat_visible": draft.preview_wardrobe.get("hat_visible", true),
 		"wardrobe": draft.get_studio_wardrobe(), "drawer_rect": _ui.drawer.get_rect(),
@@ -343,6 +345,12 @@ func set_body_morphs(shoulder_pm: int, waist_pm: int, hip_pm: int, muscle_pm: in
 func select_face_preset(face_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_face_preset(face_id)
 	_handle_mutation_result(res, "已更换脸型")
+	return res
+
+
+func select_face_style(style_id: String) -> Dictionary:
+	var res: Dictionary = draft.set_face_style(style_id)
+	_handle_mutation_result(res, "已切换面容风格")
 	return res
 
 

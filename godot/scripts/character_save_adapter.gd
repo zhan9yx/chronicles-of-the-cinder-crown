@@ -53,6 +53,12 @@ const VALID_EYE_PUPIL_STYLES: Array[String] = [
 	"glowing_core",
 ]
 
+const DEFAULT_FACE_STYLE: String = "sculpted_c3"
+const VALID_FACE_STYLES: Array[String] = [
+	"sculpted_c3",
+	"planar_noir",
+]
+
 const DEFAULT_EYE_SHAPE_ID: String = "almond_neutral_01"
 const DEFAULT_NOSE_STYLE_ID: String = "straight_classic_01"
 const DEFAULT_MOUTH_STYLE_ID: String = "balanced_neutral_01"
@@ -1127,6 +1133,15 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 			"error": "Invalid eyePupilStyle '%s'" % pupil,
 		}
 
+	if recipe.has("faceStyle") and recipe["faceStyle"] != null:
+		var face_style: String = str(recipe["faceStyle"])
+		if not VALID_FACE_STYLES.has(face_style):
+			return {
+				"ok": false,
+				"code": "invalid_face_style",
+				"error": "Invalid faceStyle '%s'" % face_style,
+			}
+
 	if recipe.has("eyeShapeId") and recipe["eyeShapeId"] != null:
 		var eye_shape: String = str(recipe["eyeShapeId"])
 		if not VALID_EYE_SHAPE_IDS.has(eye_shape):
@@ -1199,6 +1214,9 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 
 static func normalize_8axis_recipe_fields(recipe: Dictionary) -> Dictionary:
 	var out: Dictionary = recipe.duplicate(true)
+	var fs_v: Variant = out.get("faceStyle", null)
+	var fs_clean: String = DEFAULT_FACE_STYLE if (fs_v == null or str(fs_v).strip_edges().is_empty()) else str(fs_v).strip_edges().to_lower()
+	out["faceStyle"] = fs_clean if VALID_FACE_STYLES.has(fs_clean) else DEFAULT_FACE_STYLE
 	var es_v: Variant = out.get("eyeShapeId", null)
 	out["eyeShapeId"] = DEFAULT_EYE_SHAPE_ID if (es_v == null or str(es_v).strip_edges().is_empty()) else str(es_v).strip_edges()
 	var ns_v: Variant = out.get("noseStyleId", null)
@@ -2055,6 +2073,9 @@ func _build_deterministic_recipe(
 	elif race_id.contains("halfling"):
 		rig_profile = "halfling_rivervale"
 
+	var face_style_id: String = str(story_ovr.get("face_style", story_ovr.get("faceStyle", DEFAULT_FACE_STYLE))).strip_edges().to_lower()
+	if not VALID_FACE_STYLES.has(face_style_id):
+		face_style_id = DEFAULT_FACE_STYLE
 	var eye_shape_id: String = str(story_ovr.get("eye_shape_id", story_ovr.get("eyeShapeId", DEFAULT_EYE_SHAPE_ID))).strip_edges()
 	if not VALID_EYE_SHAPE_IDS.has(eye_shape_id):
 		eye_shape_id = DEFAULT_EYE_SHAPE_ID
@@ -2088,6 +2109,7 @@ func _build_deterministic_recipe(
 		"heightScale": snapped(float(height_permille) / 1000.0, 0.001),
 		"heightCm": height_cm,
 		"facePresetId": face_preset_id,
+		"faceStyle": face_style_id,
 		"eyeShapeId": eye_shape_id,
 		"noseStyleId": nose_style_id,
 		"mouthStyleId": mouth_style_id,

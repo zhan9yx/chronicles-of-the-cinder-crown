@@ -335,7 +335,7 @@ func snapshot() -> Dictionary:
 		"expression": _expression, "facial_sample": _facial_sample.duplicate(true),
 		"manual": _manual, "yaw": _pivot.rotation.y, "camera_goal": _camera_goal,
 		"outfit_visible": _outfit, "helmet_hidden": _hide_helmet,
-		"race_id": _recipe.get("raceId", ""), "height_m": _height,
+		"race_id": _recipe.get("raceId", ""), "face_style": str(_recipe.get("faceStyle", "sculpted_c3")), "height_m": _height,
 		"prop_id": _mount.get("profile", {}).get("id", ""),
 		"body": _actor.receipt.duplicate(true), "assembly": assembler.get_assembly_snapshot(),
 	}

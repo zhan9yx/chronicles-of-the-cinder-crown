@@ -240,8 +240,15 @@ const VALID_PUPIL_STYLES: Array[String] = [
 	"glowing_core",
 ]
 
+const DEFAULT_FACE_STYLE: String = "sculpted_c3"
+const VALID_FACE_STYLES: Array[String] = [
+	"sculpted_c3",
+	"planar_noir",
+]
+
 var _subsystem_hub: Node = null
 var _world_seed: int = DEFAULT_WORLD_SEED
+var _default_face_style: String = DEFAULT_FACE_STYLE
 var _catalogs_loaded: bool = false
 
 var _outfit_defs_by_id: Dictionary = {}
@@ -286,6 +293,20 @@ func set_world_seed(world_seed: int) -> void:
 		_outfits.clear()
 		_identities.clear()
 		_world_seed = world_seed
+
+
+func set_default_face_style(style_id: String) -> bool:
+	var clean: String = style_id.strip_edges().to_lower()
+	if not VALID_FACE_STYLES.has(clean):
+		return false
+	if _default_face_style != clean:
+		_default_face_style = clean
+		_identities.clear()
+	return true
+
+
+func get_default_face_style() -> String:
+	return _default_face_style
 
 
 func export_npc_outfits() -> Dictionary:
@@ -1033,6 +1054,9 @@ func resolve_npc_identity(
 	if not beard_id.is_empty():
 		palette_channels["beard"] = beard_color_hex
 
+	var raw_face_style: String = str(story_pin.get("face_style", spec.get("face_style", spec.get("faceStyle", _default_face_style)))).strip_edges().to_lower()
+	var face_style: String = raw_face_style if VALID_FACE_STYLES.has(raw_face_style) else _default_face_style
+
 	var appearance_recipe: Dictionary = {
 		"schemaVersion": 2,
 		"actorId": actor_slug,
@@ -1051,6 +1075,7 @@ func resolve_npc_identity(
 		"heightScale": height_scale,
 		"heightCm": height_cm,
 		"facePresetId": _sanitize_slug(face_preset_id, "face_oval_balanced_01"),
+		"faceStyle": face_style,
 		"eyeShapeId": _sanitize_slug(eye_shape_id, "almond_neutral_01"),
 		"noseStyleId": _sanitize_slug(nose_style_id, "straight_classic_01"),
 		"mouthStyleId": _sanitize_slug(mouth_style_id, "balanced_neutral_01"),
@@ -1145,6 +1170,7 @@ func resolve_npc_identity(
 		"hip_permille": hip_permille,
 		"muscle_permille": muscle_permille,
 		"face_preset_id": face_preset_id,
+		"face_style": face_style,
 		"eye_shape_id": eye_shape_id,
 		"nose_style_id": nose_style_id,
 		"mouth_style_id": mouth_style_id,
@@ -3367,6 +3393,7 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		host_node.set_meta("outfit_plan", str(identity.get("outfit_plan", "")))
 		host_node.set_meta("dye_palette_id", str(identity.get("dye_palette_id", "")))
 		host_node.set_meta("face_preset_id", str(identity.get("face_preset_id", "")))
+		host_node.set_meta("face_style", str(identity.get("face_style", DEFAULT_FACE_STYLE)))
 		host_node.set_meta("hairstyle_id", str(identity.get("hairstyle_id", "")))
 		host_node.set_meta("height_cm", int(identity.get("height_cm", 176)))
 		host_node.set_meta("visual_signature", sig)

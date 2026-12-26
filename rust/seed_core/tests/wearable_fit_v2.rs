@@ -453,6 +453,7 @@ fn sample_recipe(race_id: &str, rig_profile_id: &str, build: BodyBuildPreset) ->
         height_scale: build.height_scale(),
         height_cm: (176.0 * build.height_scale()).round() as u16,
         face_preset_id: "steppe_heroic_01".to_string(),
+        face_style: seed_core::character_v2::default_face_style(),
         eye_shape_id: None,
         nose_style_id: None,
         mouth_style_id: None,

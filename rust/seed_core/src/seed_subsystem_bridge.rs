@@ -3666,6 +3666,7 @@ fn default_appearance_recipe(
         height_scale: 1.0,
         height_cm: 176,
         face_preset_id: "steppe_heroic_01".to_string(),
+        face_style: crate::character_v2::default_face_style(),
         eye_shape_id: None,
         nose_style_id: None,
         mouth_style_id: None,
