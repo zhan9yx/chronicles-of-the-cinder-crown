@@ -384,6 +384,26 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Peak alpine veteran hulk combining widened hunched deltoid shelves, bony shoulder calluses, shaggy frost-pelt mantle, scarred hide, trophy gut-plate belt, and bone-ringed bracers.',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'boulder_heaver',
+      labelZh: '投石食人魔力士',
+      labelEn: 'Boulder-Heaver',
+      look: Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: 'boulder_heaver', form: 'broad_shoulders', regional: null }),
+    }),
+    Object.freeze({
+      id: 'iron_club_tyrant',
+      labelZh: '铁棒暴君食人魔',
+      labelEn: 'Iron-Club Tyrant',
+      look: Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: 'iron_club_tyrant', form: 'broad_shoulders', regional: null }),
+    }),
+    Object.freeze({
+      id: 'bone_trophy_chieftain',
+      labelZh: '骨饰酋长食人魔',
+      labelEn: 'Bone-Trophy Chieftain',
+      look: Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: 'bone_trophy_chieftain', form: 'broad_shoulders', regional: 'thick_ruff' }),
+    }),
+  ]),
 });
 
 /* ==========================================================================
@@ -403,33 +423,34 @@ function resolveLook(rawLook) {
 
 function makeBoneSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn) {
+  return function part(name, parent, pivot, lo, hi, drawFn, defaultMat = 'skin_living') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, matKey = 1) => {
+      const set = (x, y, z, col, matKey = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, matKey = 1) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, matKey = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
         const ay1 = Math.max(y0, y1);
         const az0 = Math.min(z0, z1);
         const az1 = Math.max(z0, z1);
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           for (let y = ay0; y <= ay1; y += 1) {
             for (let z = az0; z <= az1; z += 1) {
               for (let x = ax0; x <= ax1; x += 1) {
                 const c = col(x, y, z);
-                if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
+                if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
               }
             }
           }
         } else {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, matKey);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, mk);
         }
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
@@ -441,7 +462,8 @@ function makeBoneSculptor(boneFn) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, matKey = defaultMat) => {
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           const ix = Math.ceil(rx);
           const iy = Math.ceil(ry);
@@ -455,28 +477,30 @@ function makeBoneSculptor(boneFn) {
                   const y = Math.round(cy + dy);
                   const z = Math.round(cz + dz);
                   const c = col(x, y, z);
-                  if (c != null) g.set(x - ox, y - oy, z - oz, c);
+                  if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
                 }
               }
             }
           }
         } else {
-          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col);
+          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col, mk);
         }
       };
-      const spine = (nodes, col, stepsPerSeg = 32) => {
+      const spine = (nodes, col, stepsPerSeg = 32, matKey = defaultMat) => {
+        const mk = matKey ?? defaultMat;
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - ox, y: y - oy, z: z - oz, r })),
           {
             color: typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col,
+            matKey: mk,
             stepsPerSeg,
           }
         );
       };
-      const line = (points, col, r = 0) => {
+      const line = (points, col, r = 0, matKey = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const localCol = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
-        strand(g, localPts, localCol, r);
+        strand(g, localPts, localCol, r, matKey ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
@@ -504,9 +528,13 @@ function ruffShade(x, y, z) {
 
 function buildOgreBruteRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const isVeteran = look.rank === 'veteran';
-  const isBroad = look.form === 'broad_shoulders';
-  const hasThickRuff = look.regional === 'thick_ruff';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.specialty ?? ctx.look?.variant ?? '').trim().toLowerCase();
+  const isBoulderHeaver = rawVariant === 'boulder_heaver';
+  const isIronClubTyrant = rawVariant === 'iron_club_tyrant';
+  const isBoneTrophyChief = rawVariant === 'bone_trophy_chieftain';
+  const isVeteran = isBoulderHeaver || isIronClubTyrant || isBoneTrophyChief || look.rank === 'veteran';
+  const isBroad = isBoulderHeaver || isIronClubTyrant || isBoneTrophyChief || look.form === 'broad_shoulders';
+  const hasThickRuff = isBoneTrophyChief || look.regional === 'thick_ruff';
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
@@ -691,8 +719,28 @@ function buildOgreBruteRig(id, ctx = {}) {
       line([[-14, 77, 6], [-4, 67, 12], [6, 58, 14], [12, 52, 10]], darkRawhide, 1.9);
       line([[-14, 77, -6], [-3, 67, -12], [10, 54, -10]], darkRawhide, 1.9);
       for (const [sx, sy, sz] of [[-9, 73, 9], [-3, 67, 13], [4, 60, 14]]) {
-        box(sx - 1, sy - 1, sz, sx + 1, sy + 1, sz + 2, hammeredIron);
-        set(sx, sy, sz + 2, tarnishedBrass);
+        box(sx - 1, sy - 1, sz, sx + 1, sy + 1, sz + 2, hammeredIron, 'forged_metal');
+        set(sx, sy, sz + 2, tarnishedBrass, 'forged_metal');
+      }
+    }
+    if (isBoulderHeaver) {
+      // Massive crag granite boulder lashed onto dorsal rope-sling across ogre's hunched upper back!
+      ellipsoid(0, 74, -13.5, 9.6, 8.8, 7.2, cragStone, 'stone');
+      ellipsoid(-4, 78, -15.0, 5.2, 4.6, 4.2, cragStoneDark, 'stone');
+      line([[-12, 76, 4], [-8, 78, -16], [8, 78, -16], [12, 76, 4]], coarseRope, 1.5, 'thatch');
+    } else if (isIronClubTyrant) {
+      // Spiked riveted iron war-pauldrons flanking both deltoid shelves
+      for (const s of [-1, 1]) {
+        ellipsoid(s * 20, 79, -1, 6.2, 4.6, 7.0, hammeredIron, 'forged_metal');
+        line([[s * 20, 82, -1], [s * 24, 87, -2]], rustedIron, 1.4, 'forged_metal');
+      }
+    } else if (isBoneTrophyChief) {
+      // Towering horned mammoth-skull trophy lashed to left shoulder & rib necklace across chest
+      ellipsoid(-18, 82, 0, 5.8, 5.2, 6.4, agedBone, 'ashlar');
+      line([[-21, 84, 3], [-26, 87, 8]], agedBone, 1.6, 'ashlar');
+      line([[-15, 84, 3], [-12, 87, 8]], agedBone, 1.5, 'ashlar');
+      for (const sx of [-7, -3, 1, 5, 9]) {
+        line([[sx, 76, 8], [sx, 70, 11]], agedBone, 1.1, 'ashlar');
       }
     }
   });
@@ -928,10 +976,12 @@ function buildOgreBruteRig(id, ctx = {}) {
       }
     });
 
-    // Lower Arm & Club-like Bare Fist (Zero baked weapons!)
+    // Lower Arm & Club-like Bare Fist (+ gripped heavy war-club / femur maul on high-tier variants!)
     const armLoX = s < 0 ? -31 : 15;
     const armHiX = s < 0 ? -15 : 31;
-    part('arm_' + side + '_lower', 'arm_' + side + '_upper', [s * 22, 52, 2], [armLoX, 24, -6], [armHiX, 59, 14], ({ box, ellipsoid, spine }) => {
+    const armHiZ = (isIronClubTyrant || isBoneTrophyChief) && s > 0 ? 34 : 14;
+    const armLoZ = (isIronClubTyrant || isBoneTrophyChief) && s > 0 ? -14 : -6;
+    part('arm_' + side + '_lower', 'arm_' + side + '_upper', [s * 22, 52, 2], [armLoX, 24, armLoZ], [armHiX, 59, armHiZ], ({ box, ellipsoid, spine, line }) => {
       ellipsoid(s * 22, 52, 2, 5.6, 5.6, 5.6, ogreShadowHide);
       spine(
         [
@@ -954,7 +1004,7 @@ function buildOgreBruteRig(id, ctx = {}) {
         for (const [by, bz] of [[46, 3.5], [42, 4.6], [38, 5.7]]) {
           ellipsoid(s * 22.8, by, bz, 6.2, 1.3, 6.2, agedBone);
         }
-        box(s * 27, 40, 3, s * 29, 46, 6, hammeredIron);
+        box(s * 27, 40, 3, s * 29, 46, 6, hammeredIron, 'forged_metal');
       } else {
         ellipsoid(s * 22.8, 40, 5.0, 5.6, 2.4, 5.6, coarseRope);
       }
@@ -968,6 +1018,18 @@ function buildOgreBruteRig(id, ctx = {}) {
       for (const fz of [5, 7, 9, 11]) {
         box(s * 21, 26, fz, s * 26, 29, fz + 1, ogreOchreHide);
         box(s * 25, 28, fz, s * 27, 30, fz + 1, ogreCallusSkin);
+      }
+      if (isIronClubTyrant && s > 0) {
+        // Massive iron-studded gnarled log war-club gripped in right fist!
+        spine([[23, 30, -10, 2.1], [23, 30, 18, 2.8], [23, 31, 30, 5.2]], knottedTimber, 32, 'timber');
+        for (const [sx, sy, sz] of [[18, 31, 26], [28, 31, 26], [23, 36, 28], [23, 26, 28], [23, 31, 33]]) {
+          box(sx - 1, sy - 1, sz - 1, sx + 1, sy + 1, sz + 1, hammeredIron, 'forged_metal');
+        }
+      } else if (isBoneTrophyChief && s > 0) {
+        // Colossal carved mammoth-femur bone war-maul gripped in right fist!
+        spine([[23, 30, -10, 2.2], [23, 30, 22, 3.0], [23, 31, 30, 4.8]], agedBone, 32, 'ashlar');
+        ellipsoid(20, 31, 31, 3.4, 3.6, 3.2, agedBone, 'ashlar');
+        ellipsoid(26, 31, 31, 3.4, 3.6, 3.2, agedBone, 'ashlar');
       }
     });
 
@@ -1245,7 +1307,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'stone', 'forged_metal', 'timber', 'ashlar', 'thatch', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

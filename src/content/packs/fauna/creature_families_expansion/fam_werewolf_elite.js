@@ -243,6 +243,14 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'bloodmoon_alpha',
+      labelZh: '血月狼王首领',
+      labelEn: 'Bloodmoon Alpha',
+      look: Object.freeze({ familyId: 'werewolf', rank: 'lord', specialty: 'bloodmoon_alpha', form: 'bloodmoon_mane', regional: null }),
+    }),
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -452,19 +460,20 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -473,12 +482,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x3b4452,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -487,7 +497,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -554,8 +564,10 @@ const CREATURE_SOCKETS = Object.freeze([
 function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
-  const look = normalizeLook(ctx.look);
-  const isBloodMane = look.form === 'bloodmoon_mane';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isBloodmoonAlpha = rawVariant === 'bloodmoon_alpha';
+  const look = normalizeLook(isBloodmoonAlpha ? { ...(ctx.look || {}), rank: 'lord', form: 'bloodmoon_mane' } : ctx.look);
+  const isBloodMane = isBloodmoonAlpha || look.form === 'bloodmoon_mane';
   const isSnowCoat = look.regional === 'snow_pass';
 
   const shadeWolfFur = (x, y, z, v = 0) => {
@@ -567,7 +579,7 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
 
   const shadeFrostMane = (x, y, z) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
-    if (isBloodMane && n > 0.68) return paintManeBlood(x, y, z);
+    if (isBloodMane && n > (isBloodmoonAlpha ? 0.45 : 0.68)) return paintManeBlood(x, y, z);
     return n > 0.56 ? paintManeFrost(x, y, z) : n > 0.24 ? paintManeSilver(x, y, z) : paintFurCharcoal(x, y, z);
   };
 
@@ -591,8 +603,22 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const origBone = rigHandle.bone.bind(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origBone(name, parent, pivot, dims, anchor);
+      return origBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          mat === 'metallic_forged' ? 'forged_metal' : (typeof mat === 'string' && mat.length > 0 ? mat : 'fur'),
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor(semRig);
+  const partMat = createMaterialPart(semRig);
 
   const plugHead = loftSocketPlug(HEAD_PROFILE, 0, -1, 0.34, 2);
 
@@ -646,6 +672,12 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
     fillSphere(point, 0, 75.5, -5, 8.6, shadeFrostMane);
+    if (isBloodmoonAlpha) {
+      // Towering jagged blood-frosted dorsal alpha spine hackles along upper back & shoulders
+      for (const [hx, hy, hz, hr] of [[0, 81, -8, 2.2], [0, 77, -12, 2.0], [0, 71, -13, 1.8], [-15, 79, -4, 2.2], [15, 79, -4, 2.2]]) {
+        fillSphere(point, hx, hy, hz, hr, paintManeBlood);
+      }
+    }
   });
 
   // 3. NECK_0: Thick ruffed wolf alpha neck with jagged frost-silver dorsal hackles
@@ -698,11 +730,11 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       }
       // Solid dark orbital backing wall (z = 10)
       fillBox(point, x0, 80, 10, x1, 84, 10, (x, y, z) => [paintFurCharcoal(x, y, z), 1]);
-      // Recessed moon-gold cornea with dark vertical slit pupil (z = 11..13, y = 81..83)
+      // Recessed moon-gold (or blazing bloodmoon crimson) cornea with dark vertical slit pupil
       fillBox(point, x0, 81, 11, x1, 83, 13, (x, y, z) => {
         if (z === 13 && x === s * 5 && (y === 81 || y === 82)) return [PAL.noseWet, 'eye_cornea'];
-        if (z === 13 && x === s * 5 && y === 83) return [PAL.eyeMoonBright, 'eye_cornea'];
-        return [PAL.eyeMoonGold, 'eye_cornea'];
+        if (z === 13 && x === s * 5 && y === 83) return [isBloodmoonAlpha ? 0xff949a : PAL.eyeMoonBright, 'eye_cornea'];
+        return [isBloodmoonAlpha ? 0xff2838 : PAL.eyeMoonGold, 'eye_cornea'];
       });
       // Lower eyelid rim (y = 80) & 2-voxel overhanging alpha brow shutter (y = 84..85, z = 11..14)
       fillBox(point, x0, 80, 11, x1, 80, 13, (x, y, z) => [paintFurDarkSlate(x, y, z), 'eyelid_skin']);

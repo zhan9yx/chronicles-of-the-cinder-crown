@@ -190,6 +190,8 @@ function createEyeSculptor(r) {
   const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
     if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
     return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+      const origSet = g.set.bind(g);
+      g.set = (x, y, z, col, mat) => origSet(x, y, z, col, mat === undefined || mat === 1 ? 'skin_living' : mat);
       const prevG = eyeG;
       const prevLo = eyeLo;
       if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
@@ -214,7 +216,7 @@ function createEyeSculptor(r) {
       const c = typeof color === 'function' ? color(xi, yi, zi) : color;
       if (c != null) {
         eyeG.clear(lx, ly, lz);
-        eyeG.set(lx, ly, lz, 0x161414, 1);
+        eyeG.set(lx, ly, lz, 0x161414, 'skin_living');
         eyeG.set(lx, ly, lz, c, mat);
       }
     }
@@ -843,7 +845,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 144,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_skin', 'barnacle_shell']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'ashlar', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

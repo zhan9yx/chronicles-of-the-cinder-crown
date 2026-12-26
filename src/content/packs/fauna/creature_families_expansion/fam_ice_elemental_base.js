@@ -11,7 +11,7 @@
  *   (`shard_L`, `shard_R`) tethered by translucent frost arcs and anti-phase
  *   `special` charge/release motion.
  * - Direct Skill 13 multi-material mesh buffer bindings (`translucent_crystal`,
- *   `emissive_rune`, `matte_voxel`) plus Turn 24 semantic ocular separation
+ *   `emissive_rune`, `snow`, `stone`) plus Turn 24 semantic ocular separation
  *   (`eye_cornea`, `eyelid_skin`) on `head`.
  */
 
@@ -372,6 +372,20 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full glacial aurora-violet silhouette with towering crystalline diadem, heavy frost spires, and radiant core.',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'glacier_spire',
+      labelZh: '冰川尖塔元素',
+      labelEn: 'Glacier Spire',
+      look: Object.freeze({ familyId: 'ice_elemental', rank: 'glacial', specialty: 'glacier_spire', form: 'crystal_crown', regional: null }),
+    }),
+    Object.freeze({
+      id: 'aurora_archon',
+      labelZh: '极光冰晶执政体',
+      labelEn: 'Aurora Archon',
+      look: Object.freeze({ familyId: 'ice_elemental', rank: 'glacial', specialty: 'aurora_archon', form: 'crystal_crown', regional: 'aurora_violet' }),
+    }),
+  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -444,7 +458,7 @@ function makeMaterialSculptor(boneFn) {
     if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
     boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 'matte_voxel') => {
+      const point = (x, y, z, color, matKey = 'snow') => {
         if (color == null || color === 0) return;
         const col = typeof color === 'function' ? color(x, y, z) : color;
         if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
@@ -458,7 +472,7 @@ function makeMaterialSculptor(boneFn) {
           { color: typeof color === 'number' ? color : 0x6ecdf2, colorFn, matKey, stepsPerSeg: 36 },
         );
       };
-      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'matte_voxel') => {
+      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'snow') => {
         const ix0 = Math.round(Math.min(x0, x1));
         const ix1 = Math.round(Math.max(x0, x1));
         const iy0 = Math.round(Math.min(y0, y1));
@@ -538,9 +552,12 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx);
 
-  const isAurora = look.regional === 'aurora_violet';
-  const isGlacial = look.rank === 'glacial';
-  const isCrowned = look.form === 'crystal_crown';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isGlacierSpire = rawVariant === 'glacier_spire';
+  const isAuroraArchon = rawVariant === 'aurora_archon';
+  const isAurora = isAuroraArchon || look.regional === 'aurora_violet';
+  const isGlacial = isGlacierSpire || isAuroraArchon || look.rank === 'glacial';
+  const isCrowned = isGlacierSpire || isAuroraArchon || look.form === 'crystal_crown';
 
   const iceBody = isAurora ? auroraIce : crystalIce;
   const iceDeep = isAurora ? auroraDeep : crystalDeep;
@@ -611,16 +628,16 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       'translucent_crystal',
     );
 
-    // Solid grounded rime-ice swirl base disk at y = 0..3 (`matte_voxel` + `emissive_rune`)
+    // Solid grounded rime-ice swirl base disk at y = 0..3 (`snow` + `emissive_rune`)
     box(-10, 0, -10, 10, 3, 10, (x, y, z) => {
       const r = Math.hypot(x, z);
       const maxR = 9.4 - y * 1.4;
       if (r > maxR) return null;
       if (y === 0 && r <= 7.4) {
-        return [r < 3.4 ? runeGlow(x, y, z) : rimeSnow(x, y, z), r < 3.4 ? 'emissive_rune' : 'matte_voxel'];
+        return [r < 3.4 ? runeGlow(x, y, z) : rimeSnow(x, y, z), r < 3.4 ? 'emissive_rune' : 'snow'];
       }
-      return [r > maxR - 2.0 ? rimeSnow(x, y, z) : rimeShade(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [r > maxR - 2.0 ? rimeSnow(x, y, z) : rimeShade(x, y, z), 'snow'];
+    }, 'snow');
 
     // Six jagged ice crystal fins sprouting upward from the vortex rim (`translucent_crystal`)
     for (let i = 0; i < 6; i += 1) {
@@ -635,7 +652,7 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. Torso: angular faceted ice-shell chestplate, suspended glowing crystal heart, rime pauldrons
-  bone('torso', 'pelvis', [0, 38, 0], [-18, 36, -11], [18, 66, 11], ({ box }) => {
+  bone('torso', 'pelvis', [0, 38, 0], [-18, 36, -11], [18, 66, 11], ({ box, rod }) => {
     // Suspended glowing faceted frost-heart diamond core inside chest (`emissive_rune`)
     box(-6, 44, -5, 6, 58, 6, (x, y, z) => {
       const manhattan = Math.abs(x) * 1.15 + Math.abs(y - 51) * 0.85 + Math.abs(z - 0.5) * 1.15;
@@ -659,13 +676,13 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       return [z < -3 ? iceDeep(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
 
-    // Rime-snow & permafrost collar / upper chest armor plates (`matte_voxel`)
+    // Rime-snow & permafrost collar / upper chest armor plates (`snow` / `stone`)
     box(-14, 56, -8, 14, 64, 8, (x, y, z) => {
       const dist = Math.hypot(x / 13.5, z / 7.5);
       if (dist > 1.0 || dist < 0.58) return null;
       if (y < 58 && Math.abs(x) < 6 && z > 2) return null;
-      return [y >= 61 ? rimeSnow(x, y, z) : permaSlate(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [y >= 61 ? rimeSnow(x, y, z) : permaSlate(x, y, z), 'snow'];
+    }, 'snow');
 
     // Mirrored jagged glacial shoulder crystal spires (L = -X, R = +X)
     const spireHeight = isGlacial ? 66 : 64;
@@ -679,6 +696,9 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
         if (y >= spireHeight - 2) return [runeGlow(x, y, z), 'emissive_rune'];
         return [iceBody(x, y, z), 'translucent_crystal'];
       }, 'translucent_crystal');
+      if (isGlacierSpire || isAuroraArchon) {
+        rod([[side * 10, 58, -5, 2.0], [side * 16, 65, -9, 1.0]], isAuroraArchon ? runeGlow : iceEdge, isAuroraArchon ? 'emissive_rune' : 'translucent_crystal');
+      }
     }
   });
 
@@ -797,8 +817,8 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
         box(sx - 4, 55, -4, sx + 4, 61, 4, (x, y, z) => {
           const d = Math.hypot((x - sx) / 3.8, (y - 58) / 3.0, z / 3.8);
           if (d > 1.0 || d < 0.62) return null;
-          return [y >= 59 ? rimeSnow(x, y, z) : rimeShade(x, y, z), 'matte_voxel'];
-        }, 'matte_voxel');
+          return [y >= 59 ? rimeSnow(x, y, z) : rimeShade(x, y, z), 'snow'];
+        }, 'snow');
       },
     );
 
@@ -821,12 +841,16 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
 
         const hx = Math.round(elbowX);
         for (const dx of [-2, 0, 2]) {
-          const clawLen = dx === 0 ? 23 : 25;
+          const clawLen = dx === 0 ? (isGlacierSpire ? 22 : 23) : 25;
           box(hx + dx, clawLen, 5, hx + dx, 29, 8, (x, y, z) => {
             const tipZ = 6.0 + (29 - y) * 0.32;
             if (Math.abs(z - tipZ) > 0.9) return null;
             return [y <= clawLen + 1 ? runeWhite(x, y, z) : iceEdge(x, y, z), y <= clawLen + 1 ? 'emissive_rune' : 'translucent_crystal'];
           }, 'translucent_crystal');
+        }
+        if (isGlacierSpire) {
+          // Crystalline dorsal glacier-blade edge along outer forearm
+          rod([[hx + side * 3, 41, 2, 1.4], [hx + side * 4, 29, 6, 0.9]], iceEdge, 'translucent_crystal');
         }
       },
     );
@@ -986,7 +1010,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 44000,
     maxDrawCalls: 24,
     declaredDrawCalls: 21,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['snow', 'translucent_crystal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

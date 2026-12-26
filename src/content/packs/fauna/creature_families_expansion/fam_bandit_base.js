@@ -362,6 +362,20 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran canyon-raider raider with masked face, studded steel shoulders, bearded axe, and off-hand crossbow.',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'highwayman',
+      labelZh: '蒙面劫道大盗',
+      labelEn: 'Highwayman',
+      look: Object.freeze({ familyId: 'bandit', rank: 'veteran', specialty: 'highwayman', form: 'hooded_dagger', regional: null }),
+    }),
+    Object.freeze({
+      id: 'crossbow_lookout',
+      labelZh: '手弩哨探匪徒',
+      labelEn: 'Crossbow Lookout',
+      look: Object.freeze({ familyId: 'bandit', rank: 'veteran', specialty: 'crossbow_lookout', form: 'masked_axe', regional: 'canyon_raider' }),
+    }),
+  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -430,26 +444,31 @@ function resolveLook(rawLook) {
 
 function makeMaterialSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fabric') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
     boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 'opaque_voxel') => {
+      const safeMat = (m) => {
+        if (m === 'metallic_forged') return 'forged_metal';
+        if (m === 'opaque_voxel' || m === undefined || m === 1) return defaultMat;
+        return m;
+      };
+      const point = (x, y, z, color, matKey = defaultMat) => {
         if (color == null || color === 0) return;
         const col = typeof color === 'function' ? color(x, y, z) : color;
-        if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
+        if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, safeMat(matKey));
       };
-      const rod = (nodes, color, matKey = 'opaque_voxel') => {
+      const rod = (nodes, color, matKey = defaultMat) => {
         const colorFn = typeof color === 'function'
           ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
           : null;
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color: typeof color === 'number' ? color : 0x5c3e2c, colorFn, matKey, stepsPerSeg: 44 },
+          { color: typeof color === 'number' ? color : 0x5c3e2c, colorFn, matKey: safeMat(matKey), stepsPerSeg: 44 },
         );
       };
-      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'opaque_voxel') => {
+      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = defaultMat) => {
         const ix0 = Math.round(Math.min(x0, x1));
         const ix1 = Math.round(Math.max(x0, x1));
         const iy0 = Math.round(Math.min(y0, y1));
@@ -478,9 +497,12 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
     ? ctx.voxelSizeMeters
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx.look);
-  const isVeteran = look.rank === 'veteran';
-  const isMaskedAxe = look.form === 'masked_axe';
-  const isCanyon = look.regional === 'canyon_raider';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isHighwayman = rawVariant === 'highwayman';
+  const isCrossbowLookout = rawVariant === 'crossbow_lookout';
+  const isVeteran = isHighwayman || isCrossbowLookout || look.rank === 'veteran';
+  const isMaskedAxe = isCrossbowLookout || (!isHighwayman && look.form === 'masked_axe');
+  const isCanyon = isCrossbowLookout || look.regional === 'canyon_raider';
 
   const jerkinLeather = isCanyon ? leatherSand : leatherWorn;
   const scarfCloth = isCanyon ? clothOchre : clothCrimson;
@@ -576,15 +598,25 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
 
     // Asymmetric weathered leather or veteran riveted steel shoulder pauldrons
     for (const s of [-1, 1]) {
-      const mat = (isVeteran || s < 0) ? 'metallic_forged' : 'opaque_voxel';
+      const mat = (isVeteran || s < 0) ? 'forged_metal' : 'fabric';
       rod(
         [
           [s * 8.5, 74, 0, 3.8],
           [s * 11.5, 75, 0, 3.4],
         ],
-        (x, y, z) => (mat === 'metallic_forged' ? steelDark(x, y, z) : leatherDark(x, y, z)),
+        (x, y, z) => (mat === 'forged_metal' ? steelDark(x, y, z) : leatherDark(x, y, z)),
         mat,
       );
+    }
+    if (isCrossbowLookout) {
+      // Leather crossbow-bolt quiver slung across upper back with iron-tipped quarrels
+      rod([[-4, 58, -8, 2.5], [5, 74, -9, 2.7]], leatherDark, 'fabric');
+      for (const [bx, by] of [[4, 79], [7, 78], [2, 80]]) {
+        box(bx, by - 4, -10, bx + 1, by, -8, steelBlade, 'forged_metal');
+      }
+    } else if (isHighwayman) {
+      // Stolen gold coin-chain & flared crimson highwayman collar scarf across chest
+      rod([[-7, 74, 7, 1.4], [0, 68, 9, 1.5], [7, 74, 7, 1.4]], PAL.pouchGold, 'forged_metal');
     }
   });
 
@@ -622,13 +654,13 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
         [0, 94, 0.5, 5.1],
       ],
       (x, y, z) => {
-        // Lower-face bandana mask on masked_axe variant
-        if (isMaskedAxe && y <= 89 && z >= 2) return scarfCloth(x, y, z);
+        // Lower-face bandana mask on masked_axe & highwayman variants
+        if ((isMaskedAxe || isHighwayman) && y <= 89 && z >= 2) return scarfCloth(x, y, z);
         // Dark cropped hair on masked_axe or inner shadow under hood
         if (y >= 94 || z <= -1) return PAL.hairDark;
         return z <= 1 ? skinShade(x, y, z) : skinTanned(x, y, z);
       },
-      'opaque_voxel',
+      'fabric',
     );
 
     // Sharp alert eyes (L = -X, R = +X) with Turn 24 eye_cornea / eyelid_skin separation
@@ -941,7 +973,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 42000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['fabric', 'forged_metal', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

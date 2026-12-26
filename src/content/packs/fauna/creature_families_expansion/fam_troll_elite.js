@@ -244,6 +244,14 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'cavern_war_troll',
+      labelZh: '洞窟战巨魔领主',
+      labelEn: 'Cavern War-Troll',
+      look: Object.freeze({ familyId: 'troll', rank: 'lord', specialty: 'cavern_war_troll', form: 'crag_spines', regional: 'cavern_slate' }),
+    }),
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -446,19 +454,20 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'skin_living') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -467,12 +476,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x4c615b,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -481,7 +491,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -559,9 +569,11 @@ const CREATURE_SOCKETS = Object.freeze([
 function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
-  const look = normalizeLook(ctx.look);
-  const isCavern = look.regional === 'cavern_slate';
-  const isSpineBoost = look.form === 'crag_spines' || look.rank === 'lord';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isCavernWar = rawVariant === 'cavern_war_troll';
+  const look = normalizeLook(isCavernWar ? { ...(ctx.look || {}), rank: 'lord', form: 'crag_spines', regional: 'cavern_slate' } : ctx.look);
+  const isCavern = isCavernWar || look.regional === 'cavern_slate';
+  const isSpineBoost = isCavernWar || look.form === 'crag_spines' || look.rank === 'lord';
 
   const shadeTrollHide = (x, y, z, v = 0) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
@@ -591,8 +603,22 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const origBone = rigHandle.bone.bind(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origBone(name, parent, pivot, dims, anchor);
+      return origBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          mat === 'metallic_forged' ? 'forged_metal' : (typeof mat === 'string' && mat.length > 0 ? mat : 'skin_living'),
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor(semRig);
+  const partMat = createMaterialPart(semRig);
 
   const plugHead = loftSocketPlug(HEAD_PROFILE, 1, -1, 0.34, 2);
 
@@ -686,8 +712,12 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
         return y >= 72 ? paintBoneLight(x, y, z) : paintBoneStone(x, y, z);
       });
       // Sweeping trophy skull horns rising from each pauldron
-      drawBoneSpike(point, s * 21, 75, -2, s * 0.65, 0.72, -0.25, 7, 2.2);
-      drawBoneSpike(point, s * 17, 76, 3, s * 0.35, 0.85, 0.38, 5, 1.8);
+      drawBoneSpike(point, s * 21, 75, -2, s * 0.65, 0.72, -0.25, isCavernWar ? 9 : 7, 2.2);
+      drawBoneSpike(point, s * 17, 76, 3, s * 0.35, 0.85, 0.38, isCavernWar ? 7 : 5, 1.8);
+    }
+    if (isCavernWar) {
+      // Glowing regeneration core fissure & extra riveted war-troll iron shoulder collar
+      fillBox(point, -4, 52, 11, 4, 62, 13, (x, y) => (Math.abs(x) <= 1 ? [PAL.regenBright, 'emissive_rune'] : null));
     }
   });
 

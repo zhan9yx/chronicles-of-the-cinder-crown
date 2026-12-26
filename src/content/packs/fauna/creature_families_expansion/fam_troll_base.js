@@ -318,6 +318,20 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full frost-pass brute troll with heavy lichen-crusted shoulder hump, protruding tusks, and gnarled claws.',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'moss_regen_troll',
+      labelZh: '苔藓再生巨魔',
+      labelEn: 'Moss-Regen Troll',
+      look: Object.freeze({ familyId: 'troll', rank: 'brute', specialty: 'moss_regen_troll', form: 'mossback', regional: null }),
+    }),
+    Object.freeze({
+      id: 'crag_hide_brute',
+      labelZh: '岩皮重甲巨魔',
+      labelEn: 'Crag-Hide Brute',
+      look: Object.freeze({ familyId: 'troll', rank: 'brute', specialty: 'crag_hide_brute', form: 'base', regional: 'frost_troll' }),
+    }),
+  ]),
 });
 
 function resolveLook(rawLook) {
@@ -457,9 +471,12 @@ function applyTrollMotion(n, t, clip) {
 
 function buildTrollRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const isBrute = look.rank === 'brute';
-  const isMossback = look.form === 'mossback';
-  const isFrost = look.regional === 'frost_troll';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isMossRegen = rawVariant === 'moss_regen_troll';
+  const isCragHide = rawVariant === 'crag_hide_brute';
+  const isBrute = isMossRegen || isCragHide || look.rank === 'brute';
+  const isMossback = isMossRegen || look.form === 'mossback';
+  const isFrost = isCragHide || look.regional === 'frost_troll';
 
   const pal = makePalette();
   const headProfile = makeHeadProfile();
@@ -607,7 +624,22 @@ function buildTrollRig(id, ctx = {}) {
       if (y < 70 && z > -6) return null;
       if (Math.hypot(x * 0.65, (y - 72) * 0.85, (z + 6) * 0.75) > 7.5 + mossDepth * 0.5) return null;
       return ((x + y + z) & 3) === 0 ? pal.mossBright(x, y, z) : pal.marshMoss(x, y, z);
-    });
+    }, isMossRegen ? 'foliage' : 'skin_living');
+
+    if (isMossRegen) {
+      // Glowing emerald regeneration veins pulsing across hunched troll torso & moss crest
+      for (const [vx, vy, vz] of [[-5, 58, 12], [-2, 62, 13], [3, 60, 13], [0, 74, -11], [-8, 72, -8], [8, 72, -8]]) {
+        box(point, vx - 1, vy - 1, vz, vx + 1, vy + 1, vz + 1, 0x56f57a, 'emissive_rune');
+      }
+    } else if (isCragHide) {
+      // Encrusted crag basalt stone armor ridges & shoulder plates across hunched back
+      for (const s of [-1, 1]) {
+        box(point, s * 11, 66, -7, s * 18, 76, 5, (x, y, z) => ((x + y + z) & 1) ? 0x5c646c : 0x3f464d, 'stone');
+      }
+      for (let y = 50; y <= 76; y += 5) {
+        box(point, -3, y, -16, 3, y + 3, -11, 0x565e66, 'stone');
+      }
+    }
   });
 
   // 3. NECK ([0, 68, 7]) - Thick forward-jutting neck emerging low in front of shoulder hump
@@ -1159,7 +1191,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7400,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'foliage', 'stone', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

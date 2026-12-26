@@ -231,6 +231,14 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'sewer_brood_alpha',
+      labelZh: '渠穴瘟疫鼠王',
+      labelEn: 'Sewer Brood Alpha',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'plague_king', specialty: 'sewer_brood_alpha', form: 'spined_hump', regional: 'blight_brindle' }),
+    }),
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -505,10 +513,12 @@ function buildJointLimits() {
 
 function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const look = normalizeLook(ctx.look);
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isBroodAlpha = rawVariant === 'sewer_brood_alpha';
+  const look = normalizeLook(isBroodAlpha ? { ...(ctx.look || {}), rank: 'plague_king', form: 'spined_hump', regional: 'blight_brindle' } : ctx.look);
   const rigCtx = { ...ctx, lodLevel };
   const { shadeFur, shadeBone, shadeChain, shadeTail } = makeRatShaders(look);
-  const extraSpikes = look.form === 'spined_hump' || look.rank === 'plague_king';
+  const extraSpikes = isBroodAlpha || look.form === 'spined_hump' || look.rank === 'plague_king';
 
   const torsoPlug = loftSocketPlug(BODY_PROFILE, -10, -1, 0.34, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 17, -1, 0.34, 3);
@@ -520,17 +530,29 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
     limits: buildJointLimits(),
     motionFit,
     motionProfile: MOTION_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+    eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
 
-  const part = createAnatomicalSculptor(model);
-  const partMat = (name, parent, pivot, lo, hi, drawFn) => {
+  const origModelBone = model.bone.bind(model);
+  const semModel = {
+    bone(name, parent, pivot, dims, pivotInGrid, fn) {
+      if (!fn) return origModelBone(name, parent, pivot, dims, pivotInGrid);
+      const boneDefault = name.startsWith('tail_') ? 'skin_living' : 'fur';
+      return origModelBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(x, y, z, col, mat === undefined || mat === 1 ? boneDefault : mat);
+        fn(g);
+      });
+    },
+  };
+  const part = createAnatomicalSculptor(semModel);
+  const partMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semModel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, matKey ?? defaultMat);
       const sweep = (pts, colFn, opts) => {
         const localPts = pts.map((p) => ({
           x: p.x - a,
@@ -646,6 +668,13 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(cx, cy, cz, shadeChain(cx, cy, cz));
       draw.point(cx, cy, cz + 1, shadeChain(cx, cy, cz + 1));
     }
+    if (isBroodAlpha) {
+      // Glowing plague-blight pustule nodes along spine hump & flanking shoulder spurs
+      for (const [px, py, pz] of [[-7, 45, 2], [7, 45, 2], [0, 62, -1], [0, 58, 8]]) {
+        draw.point(px, py, pz, PAL.plagueBright, 'emissive_rune');
+        draw.point(px, py + 1, pz, PAL.plagueAcid, 'emissive_rune');
+      }
+    }
   });
 
   // 3. NECK_0 (thick hunched neck wrapped in broken iron chain collar & cracked bronze cellar medallion, z = 17..27)
@@ -748,11 +777,19 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(s * 5, 34, 41, boneAgedPaint(s * 5, 34, 41));
       draw.point(s * 7, 33, 40, boneAgedPaint(s * 7, 33, 40));
     }
-    // Ossified skull brow spikes atop the forehead
+    // Ossified skull brow spikes atop the forehead (+ twin royal crown horns on Sewer Brood Alpha!)
     draw.sweep([
         { x: 0, y: 42.5, z: 29.0, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
         { x: 0, y: 46.5, z: 25.5, rx: 0.75, ryTop: 0.75, ryBot: 0.75 },
       ], shadeBone);
+    if (isBroodAlpha) {
+      for (const s of [-1, 1]) {
+        draw.sweep([
+          { x: s * 3.5, y: 42.0, z: 28.0, rx: 1.3, ryTop: 1.3, ryBot: 1.3 },
+          { x: s * 6.5, y: 47.0, z: 23.0, rx: 0.7, ryTop: 0.7, ryBot: 0.7 },
+        ], shadeBone);
+      }
+    }
   });
 
   // 5-6. LARGE NOTCHED TATTERED RAT EARS (`ear_L`, `ear_R`)

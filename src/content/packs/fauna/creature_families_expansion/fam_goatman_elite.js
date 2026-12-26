@@ -230,6 +230,14 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'cliff_shaman',
+      labelZh: '绝壁羊角萨满',
+      labelEn: 'Cliff Shaman',
+      look: Object.freeze({ familyId: 'goatman', rank: 'lord', specialty: 'cliff_shaman', form: 'quad_horns', regional: 'ash_crag' }),
+    }),
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -441,17 +449,18 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -460,12 +469,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x5c4b3f,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -474,7 +484,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -541,9 +551,11 @@ const CREATURE_SOCKETS = Object.freeze([
 function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
-  const look = normalizeLook(ctx.look);
-  const isAshCoat = look.regional === 'ash_crag';
-  const isQuadBoost = look.form === 'quad_horns' || look.rank === 'lord';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isCliffShaman = rawVariant === 'cliff_shaman';
+  const look = normalizeLook(isCliffShaman ? { ...(ctx.look || {}), rank: 'lord', form: 'quad_horns', regional: 'ash_crag' } : ctx.look);
+  const isAshCoat = isCliffShaman || look.regional === 'ash_crag';
+  const isQuadBoost = isCliffShaman || look.form === 'quad_horns' || look.rank === 'lord';
 
   const shadeGoatFur = (x, y, z, v = 0) => {
     if (z >= 5 && Math.abs(x) <= 6 && v < 0.25) return paintFurBelly(x, y, z);
@@ -563,7 +575,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
 
   const rigHandle = rig(id, VOXEL_SIZE, 'biped', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+    eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
@@ -571,8 +583,22 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const origBone = rigHandle.bone.bind(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origBone(name, parent, pivot, dims, anchor);
+      return origBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          mat === 'metallic_forged' ? 'forged_metal' : (typeof mat === 'string' && mat.length > 0 ? mat : 'fur'),
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor(semRig);
+  const partMat = createMaterialPart(semRig);
 
   const plugHead = loftSocketPlug(HEAD_PROFILE, -1, -1, 0.34, 2);
 
@@ -680,6 +706,13 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -8, 79, -14, 8, 81, -12, (x, y, z) => paintBoneLight(x, y, z));
     for (const s of [-1, 1]) {
       fillBox(point, s * 7, 73, -14, s * 8, 78, -13, [PAL.hexJadeGlow, 'emissive_rune']);
+    }
+    if (isCliffShaman) {
+      // Glowing jade shaman totem crown orb & dual suspended bronze bells
+      fillBox(point, -2, 82, -15, 2, 86, -11, [PAL.hexJadeBright, 'emissive_rune']);
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 10, 76, -15, s * 11, 80, -12, [PAL.hexJadeGlow, 'emissive_rune']);
+      }
     }
   });
 

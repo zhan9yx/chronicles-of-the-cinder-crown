@@ -293,6 +293,33 @@ export const DEFAULT_LOOK = Object.freeze({
   regional: null,
 });
 
+export const HIGH_TIER_VARIANTS = Object.freeze([
+  Object.freeze({
+    id: 'iron_tusk_razorback',
+    labelZh: '铁獠剃刀背野猪',
+    labelEn: 'Iron-Tusk Razorback',
+    look: Object.freeze({
+      familyId: 'wild_boar',
+      rank: 'adult',
+      specialty: 'iron_tusk_razorback',
+      form: 'wide_snout',
+      regional: null,
+    }),
+  }),
+  Object.freeze({
+    id: 'bramble_mane_tusker',
+    labelZh: '荆鬃巨獠野猪',
+    labelEn: 'Bramble-Mane Tusker',
+    look: Object.freeze({
+      familyId: 'wild_boar',
+      rank: 'adult',
+      specialty: 'bramble_mane_tusker',
+      form: 'wide_snout',
+      regional: null,
+    }),
+  }),
+]);
+
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
     id: 'wild_boar_adult_base',
@@ -332,6 +359,11 @@ export const VARIANT_MATRIX = Object.freeze([
     }),
     summaryZh: '亚成年宽吻野猪：纵向黄褐幼纹身形配宽展拱土鼻盘、厚实颊脊与初生外撇短獠牙',
   }),
+  ...HIGH_TIER_VARIANTS.map((v) => Object.freeze({
+    id: `wild_boar_${v.id}`,
+    look: v.look,
+    summaryZh: v.labelZh,
+  })),
 ]);
 
 const PALETTE = Object.freeze({
@@ -366,6 +398,34 @@ const PALETTE = Object.freeze({
   tongue: 0xd46773,
 });
 
+const VARIANT_PALETTES = Object.freeze({
+  iron_tusk_razorback: Object.freeze({
+    ...PALETTE,
+    bristleBlack: paint('fur', 0x1b1e24),
+    umberHide: paint('fur', 0x343840),
+    brambleFlank: paint('fur', 0x4a4e57),
+    grizzleGuard: paint('fur', 0x7c828d),
+    mudBelly: paint('fur', 0x282b31),
+    ironPlate: paint('metal', 0x58606b),
+    ironRim: 0x8d96a3,
+    tuskIvory: 0xf9f0da,
+    tuskBase: 0x646b75,
+    eyeAmber: 0xff8c28,
+  }),
+  bramble_mane_tusker: Object.freeze({
+    ...PALETTE,
+    bristleBlack: paint('fur', 0x231d17),
+    umberHide: paint('fur', 0x3e2f22),
+    brambleFlank: paint('fur', 0x543f2d),
+    grizzleGuard: paint('fur', 0x7a694e),
+    brambleVine: paint('timber', 0x4e3b24),
+    brambleLeaf: paint('fur', 0x3e6a2e),
+    brambleThorn: 0x6b563c,
+    tuskIvory: 0xf8edd0,
+    tuskBase: 0xb99862,
+  }),
+});
+
 const evenLo = (n) => (Math.floor(n) % 2 === 0 ? Math.floor(n) : Math.floor(n) - 1);
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -373,12 +433,23 @@ function clamp01(v) {
 
 function resolveBoarMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
-  const rank = look.rank === 'young' ? 'young' : 'adult';
-  const form = look.form === 'wide_snout' ? 'wide_snout' : 'base';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.variant ?? look.specialty ?? '').trim().toLowerCase();
+  const ironTusk = rawVariant === 'iron_tusk_razorback' || rawVariant === 'wild_boar_iron_tusk_razorback';
+  const brambleMane = rawVariant === 'bramble_mane_tusker' || rawVariant === 'wild_boar_bramble_mane_tusker';
+  const isHighTier = ironTusk || brambleMane;
+  const rank = !isHighTier && look.rank === 'young' ? 'young' : 'adult';
+  const form = isHighTier || look.form === 'wide_snout' ? 'wide_snout' : 'base';
   return {
     young: rank === 'young',
     wideSnout: form === 'wide_snout',
-    pal: PALETTE,
+    ironTusk,
+    brambleMane,
+    variantId: ironTusk ? 'iron_tusk_razorback' : brambleMane ? 'bramble_mane_tusker' : null,
+    pal: ironTusk
+      ? VARIANT_PALETTES.iron_tusk_razorback
+      : brambleMane
+        ? VARIANT_PALETTES.bramble_mane_tusker
+        : PALETTE,
   };
 }
 
@@ -1017,7 +1088,7 @@ function installBoarMotionPolish(handle) {
 
 export function buildBrambleWildBoarVisual(ctx = {}) {
   const morph = resolveBoarMorph(ctx);
-  const { young, wideSnout, pal } = morph;
+  const { young, wideSnout, ironTusk, brambleMane, pal } = morph;
   const profile = buildBoarProfile(morph);
   const coat = makeBoarCoatShader(pal, morph);
 
@@ -1181,15 +1252,63 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
             const sec = profile(z);
             const arch = z >= 15 && z <= 21 ? 1.0 : z >= 12 ? 0.80 : 0.54;
             const jag = (z / 3) % 2 === 0 ? 1.0 : 0.78;
-            const crestRise = (young ? 2.4 : 5.4) * arch * jag;
+            const crestRise = (young ? 2.4 : ironTusk ? 7.4 : brambleMane ? 6.6 : 5.4) * arch * jag;
             sweep(
               [
-                { x: 0, y: sec.cy + sec.ryTop - 1.4, z, rx: young ? 2.0 : 2.6, ry: young ? 2.0 : 2.4 },
+                { x: 0, y: sec.cy + sec.ryTop - 1.4, z, rx: young ? 2.0 : ironTusk ? 3.0 : 2.6, ry: young ? 2.0 : 2.5 },
                 { x: 0, y: sec.cy + sec.ryTop + crestRise, z: z - 1.5, rx: young ? 1.0 : 1.3, ry: young ? 1.0 : 1.3 },
               ],
-              (x, y, z2) => ({ color: pal.bristleBlack(x, y, z2), mat: 'fur' }),
+              (x, y, z2) => ({
+                color: ironTusk && y >= sec.cy + sec.ryTop + 3.2
+                  ? pal.ironRim
+                  : brambleMane && z % 6 === 0 && y >= sec.cy + sec.ryTop + 2.0
+                    ? pal.brambleLeaf(x, y, z2)
+                    : pal.bristleBlack(x, y, z2),
+                mat: ironTusk && y >= sec.cy + sec.ryTop + 3.2
+                  ? 'forged_metal'
+                  : brambleMane && z % 6 === 0 && y >= sec.cy + sec.ryTop + 2.0
+                    ? 'foliage'
+                    : 'fur',
+              }),
               { capStart: true, capEnd: true }
             );
+          }
+          if (ironTusk) {
+            // Riveted iron-callus war shoulder shield ribs along both flanks
+            for (const s of [-1, 1]) {
+              sweep(
+                [
+                  { x: s * 13.6, y: sCy + 4.5, z: 21, rx: 1.8, ry: 2.2 },
+                  { x: s * 15.0, y: sCy - 2.0, z: 16, rx: 1.8, ry: 2.0 },
+                ],
+                (x, y, z2) => ({ color: pal.ironPlate(x, y, z2), mat: 'forged_metal' }),
+                { capStart: true, capEnd: true }
+              );
+            }
+          }
+          if (brambleMane) {
+            // Gnarled thorny bramble-vine mane draped across shoulders & withers
+            for (const s of [-1, 1]) {
+              sweep(
+                [
+                  { x: s * 4.5, y: sCy + 13.0, z: 22, rx: 1.8, ry: 1.6 },
+                  { x: s * 11.5, y: sCy + 6.5, z: 17, rx: 1.7, ry: 1.5 },
+                  { x: s * 13.8, y: sCy - 1.0, z: 11, rx: 1.4, ry: 1.3 },
+                ],
+                (x, y, z2) => ({ color: pal.brambleVine(x, y, z2), mat: 'timber' }),
+                { capStart: true, capEnd: true }
+              );
+              for (const [lx, ly, lz] of [[s * 9.5, sCy + 9.0, 19], [s * 12.6, sCy + 2.5, 14]]) {
+                sweep(
+                  [
+                    { x: lx, y: ly, z: lz, rx: 1.6, ry: 1.5 },
+                    { x: lx + s * 1.4, y: ly + 1.4, z: lz - 1.5, rx: 1.0, ry: 1.0 },
+                  ],
+                  (x, y, z2) => ({ color: pal.brambleLeaf(x, y, z2), mat: 'foliage' }),
+                  { capStart: true, capEnd: true }
+                );
+              }
+            }
           }
         }
 
@@ -1400,19 +1519,35 @@ export function buildBrambleWildBoarVisual(ctx = {}) {
             { capStart: true, capEnd: true }
           );
         } else {
-          // Dramatic sweeping curved ivory lower cutters + compact companion whetter ridge
-          const midX = wideSnout ? 10.6 : 8.6;
-          const tipX = wideSnout ? 13.6 : 11.4;
-          const tipY = wideSnout ? 44.4 : 43.2;
+          // Dramatic sweeping curved ivory lower cutters (+ forged-iron bands on Iron-Tusk / extra-long curved cutters on Bramble-Mane!)
+          const midX = ironTusk || brambleMane ? 11.4 : wideSnout ? 10.6 : 8.6;
+          const tipX = ironTusk || brambleMane ? 14.6 : wideSnout ? 13.6 : 11.4;
+          const tipY = ironTusk ? 45.6 : brambleMane ? 45.4 : wideSnout ? 44.4 : 43.2;
           sweep(
             [
-              { x: s * (wideSnout ? 6.0 : 4.8), y: 33.0, z: 55.5, rx: 1.8, ry: 1.8 },
-              { x: s * midX, y: 37.6, z: 55.2, rx: 1.5, ry: 1.4 },
-              { x: s * tipX, y: tipY, z: 53.6, rx: 0.95, ry: 0.95 },
+              { x: s * (wideSnout ? 6.0 : 4.8), y: 33.0, z: 55.5, rx: ironTusk ? 2.1 : 1.8, ry: ironTusk ? 2.0 : 1.8 },
+              { x: s * midX, y: 38.0, z: 55.2, rx: ironTusk ? 1.7 : 1.5, ry: 1.5 },
+              { x: s * tipX, y: tipY, z: 53.0, rx: 1.0, ry: 1.0 },
             ],
-            (x, y) => ({ color: y <= 35.5 ? pal.tuskBase : pal.tuskIvory, mat: 'ashlar' }),
+            (x, y, z2) => {
+              if (ironTusk && y >= 36 && y <= 39) {
+                return { color: pal.ironPlate(x, y, z2), mat: 'forged_metal' };
+              }
+              return { color: y <= 35.5 ? pal.tuskBase : pal.tuskIvory, mat: 'ashlar' };
+            },
             { capStart: true, capEnd: true }
           );
+          if (ironTusk || brambleMane) {
+            // Secondary upper maxillary whetter tusks curving outward above the cutters
+            sweep(
+              [
+                { x: s * 6.5, y: 34.5, z: 52.0, rx: 1.3, ry: 1.3 },
+                { x: s * 10.8, y: 37.5, z: 50.8, rx: 0.9, ry: 0.9 },
+              ],
+              () => ({ color: pal.tuskIvory, mat: 'ashlar' }),
+              { capStart: true, capEnd: true }
+            );
+          }
         }
       }
     }

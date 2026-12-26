@@ -380,9 +380,20 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+  const origBone = kernel.bone.bind(kernel);
+  const semKernel = {
+    bone(name, parent, pivot, dims, pivotInGrid, fn) {
+      if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
+      return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(x, y, z, col, mat === undefined || mat === 1 ? 'skin_living' : mat);
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor(semKernel);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
-    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+    semKernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
       const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
       const setMat = (x, y, z, col, mat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
@@ -682,7 +693,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 58,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_skin']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

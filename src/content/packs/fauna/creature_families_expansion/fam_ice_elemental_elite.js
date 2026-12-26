@@ -11,7 +11,7 @@
  *   wide swirling glacial ice-vortex crystal pedestal anchored solidly flush at `y = 0` on
  *   both LOD0 and LOD1, faceted translucent frost-crystal chest framing a blazing ice-rune
  *   core (`translucent_crystal` + `emissive_rune`), towering icicle-spire pauldrons bound by
- *   forged frost-iron rune collars (`metallic_forged`), tethered dorsal frost-rune halo ring,
+ *   forged frost-iron rune collars (`forged_metal`), tethered dorsal frost-rune halo ring,
  *   tethered orbiting frost-crystal prism satellites (`shard_L`, `shard_R`), regal jagged
  *   glacier-crystal crown, and colossal frost-armored gauntlets (ice-blade right arm and
  *   frost-scepter left arm).
@@ -237,6 +237,14 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'abyssal_sovereign',
+      labelZh: '渊寒冰晶君主',
+      labelEn: 'Abyssal Frost Sovereign',
+      look: Object.freeze({ familyId: 'ice_elemental', rank: 'lord', specialty: 'abyssal_sovereign', form: 'glacier_spire', regional: 'abyssal_glacier' }),
+    }),
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -586,8 +594,10 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
   const look = normalizeLook(ctx.look);
-  const isAbyss = look.regional === 'abyssal_glacier';
-  const isSpireBoost = look.form === 'glacier_spire' || look.rank === 'lord';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isAbyssalSov = rawVariant === 'abyssal_sovereign';
+  const isAbyss = isAbyssalSov || look.regional === 'abyssal_glacier';
+  const isSpireBoost = isAbyssalSov || look.form === 'glacier_spire' || look.rank === 'lord';
 
   // Smooth band-based crystal & metal painters (avoids per-voxel noise fragmentation)
   const shadeCrystal = (x, y, z, brightBias = 0) => {
@@ -650,12 +660,12 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
       drawCrystalSpire(point, cos * 13.5, 2, sin * 13.5, cos * 0.32, 0.92, sin * 0.32, 9, 2.4, shadeCrystal, PAL.runeBright, 'translucent_crystal');
     }
 
-    // Forged frost-iron rune waist collar (`metallic_forged`)
+    // Forged frost-iron rune waist collar (`forged_metal`)
     fillBox(point, -12, 33, -11, 12, 38, 11, (x, y, z) => {
       const r = Math.hypot(x / 11.4, z / 10.4);
       if (r < 0.84 || r > 1.06) return null;
-      return [shadeRuneIron(x, y, z), 'metallic_forged'];
-    }, 'metallic_forged');
+      return [shadeRuneIron(x, y, z), 'forged_metal'];
+    }, 'forged_metal');
   });
 
   // 2. TAIL_0: Sweeping rear crystalline ice-wake shards anchored solidly into pelvis
@@ -682,25 +692,25 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
     // Blazing ice-rune core crystal inlaid at sternum (`emissive_rune`)
     fillSphere(point, 0, 54, 8, 3.4, shadeRuneGlow, 'emissive_rune');
 
-    // Forged frost-iron rune gorget & chest harness (`metallic_forged`)
+    // Forged frost-iron rune gorget & chest harness (`forged_metal`)
     for (const sx of [-1, 1]) {
       for (let i = 0; i <= 10; i++) {
         const t = i / 10;
         const cx = Math.round(sx * (14 * (1 - t) + 3 * t));
         const cy = Math.round(64 * (1 - t) + 46 * t);
         const cz = Math.round(8 + Math.sin(t * Math.PI) * 2.8);
-        fillSphere(point, cx, cy, cz, 1.4, shadeRuneIron, 'metallic_forged');
+        fillSphere(point, cx, cy, cz, 1.4, shadeRuneIron, 'forged_metal');
       }
     }
 
-    // Towering shoulder icicle-spire pauldrons (`translucent_crystal` + `metallic_forged` collars)
-    const spireLen = isSpireBoost ? 15 : 12;
+    // Towering shoulder icicle-spire pauldrons (`translucent_crystal` + `forged_metal` collars)
+    const spireLen = isAbyssalSov ? 16 : isSpireBoost ? 15 : 12;
     for (const sx of [-1, 1]) {
       fillBox(point, sx * 12, 60, -9, sx * 22, 66, 9, (x, y, z) => {
         const d = Math.hypot((Math.abs(x) - 16.5) / 5.4, (y - 63) / 3.4, z / 8.2);
         if (d > 1.02 || d < 0.64) return null;
-        return [shadeRuneIron(x, y, z), 'metallic_forged'];
-      }, 'metallic_forged');
+        return [shadeRuneIron(x, y, z), 'forged_metal'];
+      }, 'forged_metal');
       drawCrystalSpire(point, sx * 16, 65, 0, sx * 0.24, 0.96, 0, spireLen, 3.4, shadeCrystal, PAL.runeBright, 'translucent_crystal');
       drawCrystalSpire(point, sx * 19, 64, -4, sx * 0.42, 0.86, -0.25, spireLen - 3, 2.6, shadeCrystal, PAL.runeBright, 'translucent_crystal');
       drawCrystalSpire(point, sx * 18, 64, 4, sx * 0.40, 0.86, 0.25, spireLen - 4, 2.4, shadeCrystal, PAL.runeBright, 'translucent_crystal');
@@ -782,7 +792,7 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
             const surfZ = ax <= 3 ? 8 : 7;
             if (z >= surfZ) continue;
             if (z === surfZ - 2) {
-              point(x, y, z, PAL.mawIce, 'matte_voxel');
+              point(x, y, z, PAL.mawIce, 'stone');
               continue;
             }
           }
@@ -809,12 +819,12 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
       return [shadeCrystal(x, y, z, 0.22), 'translucent_crystal'];
     }, 'translucent_crystal');
 
-    // Forged frost-iron crown circlet (`metallic_forged`)
+    // Forged frost-iron crown circlet (`forged_metal`)
     fillBox(point, -9, 81, -7, 9, 83, 10, (x, y, z) => {
       const r = Math.hypot(x / 8.4, (z - 1) / 8.4);
       if (r < 0.78 || r > 1.06) return null;
-      return [shadeRuneIron(x, y, z), 'metallic_forged'];
-    }, 'metallic_forged');
+      return [shadeRuneIron(x, y, z), 'forged_metal'];
+    }, 'forged_metal');
 
     // Towering glacial crystal crown spires (`translucent_crystal`)
     const crownH = isSpireBoost ? 11 : 9;
@@ -849,8 +859,8 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, shX - 3, 49, -4, shX + 5, 52, 5, (x, y, z) => {
         const d = Math.hypot((x - (shX + sx * 1.5)) / 4.2, (z - 0.5) / 4.2);
         if (d < 0.72 || d > 1.08) return null;
-        return [shadeRuneIron(x, y, z), 'metallic_forged'];
-      }, 'metallic_forged');
+        return [shadeRuneIron(x, y, z), 'forged_metal'];
+      }, 'forged_metal');
     });
 
     partMat(

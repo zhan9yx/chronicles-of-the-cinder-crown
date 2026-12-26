@@ -71,6 +71,20 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'sun_crest_chieftain',
+      labelZh: '日冠蜥人酋长',
+      labelEn: 'Sun-Crest Chieftain',
+      look: Object.freeze({ familyId: 'lizardfolk', rank: 'chief', specialty: 'sun_crest_chieftain', form: 'broad_crest', regional: null }),
+    }),
+    Object.freeze({
+      id: 'spine_frill_shaman',
+      labelZh: '棘领萨满蜥人',
+      labelEn: 'Spine-Frill Shaman',
+      look: Object.freeze({ familyId: 'lizardfolk', rank: 'specialist', specialty: 'spine_frill_shaman', form: 'broad_crest', regional: 'reed_frill' }),
+    }),
+  ]),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -394,12 +408,12 @@ function makeScaleShader(baseScale) {
   };
 }
 
-function sealBoneConnected(g, ax, ay, az, coreColor) {
+function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'scale') {
   const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
   const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
   const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
   if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, 1);
+    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
   }
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -439,16 +453,16 @@ function sealBoneConnected(g, ax, ay, az, coreColor) {
 
 function makeBoneSculptor(rigInstance) {
   rigInstance.bone('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = scaleMarshOlive) {
+  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = scaleMarshOlive, defaultMat = 'scale') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     rigInstance.bone(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, mat = 1) => {
+      const set = (x, y, z, col, mat = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat);
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, mat = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
@@ -458,7 +472,7 @@ function makeBoneSculptor(rigInstance) {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat);
+        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat ?? defaultMat);
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
         const ax0 = Math.min(x0, x1);
@@ -469,13 +483,13 @@ function makeBoneSculptor(rigInstance) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = 1) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = defaultMat) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
       };
-      const spine = (nodes, col, mat = 1, stepsPerSeg = 30) => {
+      const spine = (nodes, col, mat = defaultMat, stepsPerSeg = 30) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : null;
@@ -489,23 +503,23 @@ function makeBoneSculptor(rigInstance) {
             rz,
           })),
           {
-            matKey: mat,
+            matKey: mat ?? defaultMat,
             stepsPerSeg,
             color: typeof col === 'number' ? col : 0x355c3e,
             colorFn: fn,
           }
         );
       };
-      const line = (points, col, r = 0, mat = 1) => {
+      const line = (points, col, r = 0, mat = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        strand(g, localPts, fn, r, mat);
+        strand(g, localPts, fn, r, mat ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
     });
   };
 }
@@ -545,7 +559,13 @@ function solveLizardfolkElitePose(n, t, clip) {
 
 function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
   const look = normalizeLook(ctx.look);
-  const { rank, specialty, form, regional } = look;
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isSunCrest = rawVariant === 'sun_crest_chieftain';
+  const isSpineFrill = rawVariant === 'spine_frill_shaman';
+  const rank = isSunCrest ? 'chief' : isSpineFrill ? 'specialist' : look.rank;
+  const specialty = isSunCrest ? null : isSpineFrill ? 'shaman' : look.specialty;
+  const form = isSunCrest || isSpineFrill ? 'broad_crest' : look.form;
+  const regional = isSpineFrill ? 'reed_frill' : look.regional;
   const isChief = rank === 'chief';
   const isBroadCrest = form === 'broad_crest';
   const hasReedFrill = regional === 'reed_frill';
@@ -604,7 +624,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       // Marsh-amber charm belt & carved amber-rune hip talismans
       for (const sx of [-11, -7, 7, 11]) {
         box(sx - 1, 41, 5, sx + 1, 46, 8, boneIvory);
-        box(sx, 42, 8, sx, 44, 9, marshAmberGlow, 'emissive_eye');
+        box(sx, 42, 8, sx, 44, 9, marshAmberGlow, 'emissive_rune');
       }
     } else if (specialty === 'shaman') {
       // Hanging bone fetish ribs & marsh feathers around waist
@@ -676,7 +696,11 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       scaleDeepTeal
     );
     for (let z = -47; z >= -62; z -= 2) {
-      box(0, 28, z - 1, 0, 28 + (z > -56 ? 3 : 2), z, scaleCrestAmber);
+      const finH = isSunCrest ? (z > -56 ? 5 : 4) : (z > -56 ? 3 : 2);
+      box(0, 28, z - 1, 0, 28 + finH, z, isSunCrest && z <= -53 ? boneIvory : scaleCrestAmber, isSunCrest && z <= -53 ? 'ashlar' : 'scale');
+    }
+    if (isSunCrest) {
+      box(-1, 23, -63, 1, 31, -55, boneIvory, 'ashlar');
     }
   }, primaryScale);
 
@@ -736,7 +760,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
     } else if (specialty === 'mage') {
       // Glowing marsh-amber scale markings & carved bone-charm collar
       for (const [mx, my, mz] of [[-6, 68, 9], [0, 65, 10], [6, 68, 9], [-4, 59, 9], [4, 59, 9]]) {
-        box(mx - 1, my - 1, mz, mx + 1, my + 1, mz + 1, marshAmberGlow, 'emissive_eye');
+        box(mx - 1, my - 1, mz, mx + 1, my + 1, mz + 1, marshAmberGlow, 'emissive_rune');
       }
       spine(
         [
@@ -821,6 +845,15 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
         line([[s * 5, 83, 2], [s * 11, 85, -1]], reedFrondGreen, 1.2);
         line([[s * 5, 80, 1], [s * 12, 81, -3]], reedDrySedge, 1.2);
         line([[s * 5, 77, 0], [s * 11, 77, -4]], reedFrondGreen, 1.1);
+      }
+    }
+    if (isSpineFrill) {
+      // Dramatic flared spiny radial neck frill fan around collar
+      for (const s of [-1, 1]) {
+        for (const [fy, fz] of [[87, -2], [83, -5], [78, -6]]) {
+          line([[s * 5, fy - 2, 1], [s * 12, fy + 2, fz]], scaleCrestAmber, 1.1);
+          box(s * 11, fy + 1, fz - 1, s * 12, fy + 3, fz, boneIvory);
+        }
       }
     }
   }, primaryScale);
@@ -939,7 +972,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
     } else if (specialty === 'mage') {
       // Glowing marsh-amber forehead rune crest & bone circlet
       ellipsoid(0, 97, 5, 8.8, 2.0, 8.8, boneIvory);
-      box(-1, 96, 12, 1, 102, 14, marshAmberGlow, 'emissive_eye');
+      box(-1, 96, 12, 1, 102, 14, marshAmberGlow, 'emissive_rune');
     } else if (specialty === 'shaman') {
       // Feathered marsh-crest & horned bone-skull headdress
       ellipsoid(0, 99, 6, 8.2, 4.6, 8.4, boneIvory);
@@ -949,6 +982,14 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       line([[0, 101, 1], [0, 111, -5]], featherMarshRed, 1.8);
       line([[-4, 100, 1], [-7, 109, -4]], featherTealPlume, 1.4);
       line([[4, 100, 1], [7, 109, -4]], featherTealPlume, 1.4);
+      if (isSpineFrill) {
+        // Glowing amber shaman brow-gem & radial cheek spines
+        box(-1, 99, 13, 1, 102, 15, marshAmberGlow, 'emissive_rune');
+        for (const s of [-1, 1]) {
+          line([[s * 8, 94, 4], [s * 15, 98, -2]], scaleCrestAmber, 1.2);
+          line([[s * 8, 90, 3], [s * 15, 92, -3]], boneIvory, 1.1);
+        }
+      }
     } else if (isChief) {
       // Towering alpha ridged dorsal-cranial crown & swept bone-horn brow
       const alphaSpines = [
@@ -962,6 +1003,13 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       }
       for (const s of [-1, 1]) {
         spine([[s * 6, 98, 6, 2.2], [s * 11, 103, 2, 1.7], [s * 14, 108, -2, 1.2]], boneIvory);
+      }
+      if (isSunCrest) {
+        // Flared golden-amber radial sun-crest fan crowning the Chieftain's skull!
+        for (const [dx, dy, dz] of [[-12, 109, 2], [-7, 112, 4], [0, 112, 5], [7, 112, 4], [12, 109, 2]]) {
+          line([[dx * 0.35, 97, 5], [dx, dy, dz]], 0xe8a828, 1.3);
+        }
+        box(-2, 98, 10, 2, 102, 13, marshAmberGlow, 'emissive_rune');
       }
     }
 
@@ -1057,7 +1105,9 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
     const armLoX = s < 0 ? -27 : 13;
     const armHiX = s < 0 ? -13 : 27;
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 19, 56, 2], [armLoX, 34, -5], [armHiX, 62, 13], ({ set, box, ellipsoid, spine }) => {
+    const armLoZ = (isSunCrest || isSpineFrill) && s > 0 ? -18 : -5;
+    const armHiZ = (isSunCrest || isSpineFrill) && s > 0 ? 36 : 13;
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 19, 56, 2], [armLoX, 34, armLoZ], [armHiX, 62, armHiZ], ({ set, box, ellipsoid, spine, line }) => {
       ellipsoid(s * 19, 56, 2, 4.4, 4.4, 4.4, scaleDeepTeal);
       spine(
         [
@@ -1084,6 +1134,17 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       for (const fz of [5, 7, 9]) {
         box(s * 20, 36, fz, s * 22, 39, fz + 1, primaryScale);
         box(s * 21, 35, fz + 1, s * 21, 36, fz + 2, boneIvory);
+      }
+      if (isSunCrest && s > 0) {
+        // Carved giant bone war-spear with golden-bronze sun collar gripped in right hand
+        line([[20, 40, -16], [20, 40, 26]], wovenSinew, 1.3, 'timber');
+        box(18, 38, 22, 22, 42, 25, 0xc89232, 'brass');
+        spine([[20, 40, 25, 2.3], [20, 40, 35, 0.7]], boneIvory, 'ashlar');
+      } else if (isSpineFrill && s > 0) {
+        // Glowing marsh-amber skull fetish shaman staff
+        line([[20, 40, -14], [20, 40, 28]], wovenSinew, 1.2, 'timber');
+        ellipsoid(20, 40, 30, 3.0, 2.6, 3.2, boneIvory, 'ashlar');
+        box(19, 39, 32, 21, 41, 34, marshAmberGlow, 'emissive_rune');
       }
     }, primaryScale);
 
@@ -1233,8 +1294,8 @@ export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
     );
     g.box(11, 33, 11, 15, 39, 15, swampHideDark);
     g.ellipsoid(13, 72, 14, 4.8, 4.4, 5.8, boneIvory);
-    g.box(11, 72, 19, 12, 73, 20, marshAmberGlow, 'emissive_eye');
-    g.box(14, 72, 19, 15, 73, 20, marshAmberGlow, 'emissive_eye');
+    g.box(11, 72, 19, 12, 73, 20, marshAmberGlow, 'emissive_rune');
+    g.box(14, 72, 19, 15, 73, 20, marshAmberGlow, 'emissive_rune');
     strand(g, [[8, 72, 13], [3, 79, 11]], reedFrondGreen, 1.3);
     strand(g, [[18, 72, 13], [23, 79, 11]], reedFrondGreen, 1.3);
     strand(g, [[13, 76, 12], [13, 84, 10]], reedDrySedge, 1.4);
@@ -1381,7 +1442,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'emissive_eye', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['scale', 'ashlar', 'timber', 'brass', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

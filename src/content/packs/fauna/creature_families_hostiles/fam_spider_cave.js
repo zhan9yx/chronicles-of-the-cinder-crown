@@ -288,6 +288,74 @@ const PALETTES = Object.freeze({
     eyeGloss: 0xd44650,
     eyeGlint: 0xffa4ac,
   }),
+  venomsilk_weaver: Object.freeze({
+    carapaceDark: paint('scale', 0x162426),
+    carapaceMid: paint('scale', 0x223d3d),
+    carapaceHighlight: paint('scale', 0x3b6e66),
+    sternumPlate: paint('ashlar', 0x1b2e2f),
+    abdomenBase: paint('scale', 0x182b2d),
+    abdomenStripe: paint('plaster', 0x9ef552),
+    abdomenAccent: paint('glaze', 0x5ae838),
+    legDark: paint('scale', 0x1b2e30),
+    legBand: paint('ashlar', 0x76d642),
+    jointMembrane: paint('plaster', 0x3a5448),
+    tarsusClaw: paint('metal', 0x141e1f),
+    silkGland: paint('plaster', 0xbaff8c),
+    silkCore: paint('glaze', 0x76f048),
+    fangChitin: paint('metal', 0x182224),
+    venomTip: 0x98ff38,
+    pedipalpMid: paint('scale', 0x2a4a46),
+    pedipalpTip: paint('ashlar', 0x82e644),
+    eyeRim: 0x121d1f,
+    eyeGloss: 0x84ff3a,
+    eyeGlint: 0xe6ffb8,
+  }),
+  broodmother_matriarch: Object.freeze({
+    carapaceDark: paint('scale', 0x241c2c),
+    carapaceMid: paint('scale', 0x3b2c47),
+    carapaceHighlight: paint('scale', 0x5e456e),
+    sternumPlate: paint('ashlar', 0x2e2336),
+    abdomenBase: paint('scale', 0x2d2138),
+    abdomenStripe: paint('plaster', 0xe8d9be),
+    abdomenAccent: paint('glaze', 0x9e344e),
+    legDark: paint('scale', 0x292033),
+    legBand: paint('ashlar', 0x7c6278),
+    jointMembrane: paint('plaster', 0x523f54),
+    tarsusClaw: paint('metal', 0x1c1522),
+    silkGland: paint('plaster', 0xf2ece0),
+    silkCore: paint('glaze', 0xd8cdb8),
+    fangChitin: paint('metal', 0x22172a),
+    venomTip: 0xd8466e,
+    pedipalpMid: paint('scale', 0x453252),
+    pedipalpTip: paint('ashlar', 0x94798e),
+    eyeRim: 0x191220,
+    eyeGloss: 0xff4c66,
+    eyeGlint: 0xffc6cf,
+    eggSilk: 0xf4eee0,
+    eggGlow: 0xffba52,
+  }),
+  chitin_ambush_lurker: Object.freeze({
+    carapaceDark: paint('scale', 0x2e2b2b),
+    carapaceMid: paint('scale', 0x4b4442),
+    carapaceHighlight: paint('ashlar', 0x786961),
+    sternumPlate: paint('ashlar', 0x3b3533),
+    abdomenBase: paint('scale', 0x36312f),
+    abdomenStripe: paint('plaster', 0xa64632),
+    abdomenAccent: paint('glaze', 0xc93b28),
+    legDark: paint('scale', 0x332e2d),
+    legBand: paint('ashlar', 0x825546),
+    jointMembrane: paint('plaster', 0x574842),
+    tarsusClaw: paint('metal', 0x1e1a1a),
+    silkGland: paint('plaster', 0xc2b9ae),
+    silkCore: paint('glaze', 0x8d8278),
+    fangChitin: paint('metal', 0x241d1c),
+    venomTip: 0xd43828,
+    pedipalpMid: paint('scale', 0x4f433f),
+    pedipalpTip: paint('ashlar', 0x8c6352),
+    eyeRim: 0x1d1818,
+    eyeGloss: 0xff3b28,
+    eyeGlint: 0xffb29c,
+  }),
 });
 
 const THROAT_HEX = 0x241621;
@@ -379,6 +447,26 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Juvenile long-spinneret morph pairing the leaner ochre-slate juvenile carapace with swollen posterior silk-gland lobes, elongated multi-pronged spinnerets, and a nascent silk-strand crest.',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'venomsilk_weaver',
+      labelZh: '毒丝织网蛛',
+      labelEn: 'Venomsilk Weaver',
+      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: 'venomsilk_weaver', form: 'long_spinneret', regional: null }),
+    }),
+    Object.freeze({
+      id: 'broodmother_matriarch',
+      labelZh: '卵囊蛛母',
+      labelEn: 'Broodmother Matriarch',
+      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: 'broodmother_matriarch', form: 'long_spinneret', regional: null }),
+    }),
+    Object.freeze({
+      id: 'chitin_ambush_lurker',
+      labelZh: '重甲伏击洞蛛',
+      labelEn: 'Chitin Ambush Lurker',
+      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: 'chitin_ambush_lurker', form: 'base', regional: null }),
+    }),
+  ]),
 });
 
 /* ==========================================================================
@@ -397,19 +485,19 @@ function resolveLook(rawLook) {
 }
 
 function makeWorldBone(boneFn) {
-  return function wBone(name, parent, origin, bounds, paintFn) {
+  return function wBone(name, parent, origin, bounds, paintFn, defaultMat = 'scale') {
     const [x0, x1, y0, y1, z0, z1] = bounds.map(Math.round);
     const dims = [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1];
     const anchor = [origin[0] - x0, origin[1] - y0, origin[2] - z0];
     boneFn(name, parent, origin, dims, anchor, (g) => {
       const wg = {
-        set(x, y, z, col, mat = 1) {
+        set(x, y, z, col, mat = defaultMat) {
           const lx = Math.round(x) - x0;
           const ly = Math.round(y) - y0;
           const lz = Math.round(z) - z0;
           if (lx < 0 || ly < 0 || lz < 0 || lx >= dims[0] || ly >= dims[1] || lz >= dims[2]) return;
           const c = typeof col === 'function' ? col(Math.round(x), Math.round(y), Math.round(z)) : col;
-          if (c !== null && c !== undefined) g.set(lx, ly, lz, c, mat);
+          if (c !== null && c !== undefined) g.set(lx, ly, lz, c, mat ?? defaultMat);
         },
         clear(x, y, z) {
           const lx = Math.round(x) - x0;
@@ -418,7 +506,7 @@ function makeWorldBone(boneFn) {
           if (lx < 0 || ly < 0 || lz < 0 || lx >= dims[0] || ly >= dims[1] || lz >= dims[2]) return;
           g.cells[ly * g._strideY + lz * g.dimX + lx] = 0;
         },
-        box(bx0, by0, bz0, bx1, by1, bz1, col, mat = 1) {
+        box(bx0, by0, bz0, bx1, by1, bz1, col, mat = defaultMat) {
           const ix0 = Math.max(x0, Math.floor(bx0));
           const ix1 = Math.min(x1, Math.ceil(bx1));
           const iy0 = Math.max(y0, Math.floor(by0));
@@ -429,12 +517,12 @@ function makeWorldBone(boneFn) {
             for (let z = iz0; z <= iz1; z++) {
               for (let x = ix0; x <= ix1; x++) {
                 const c = typeof col === 'function' ? col(x, y, z) : col;
-                if (c !== null && c !== undefined) g.set(x - x0, y - y0, z - z0, c, mat);
+                if (c !== null && c !== undefined) g.set(x - x0, y - y0, z - z0, c, mat ?? defaultMat);
               }
             }
           }
         },
-        ellipsoid(cx, cy, cz, rx, ry, rz, col) {
+        ellipsoid(cx, cy, cz, rx, ry, rz, col, mat = defaultMat) {
           const ix0 = Math.max(x0, Math.floor(cx - rx - 1));
           const ix1 = Math.min(x1, Math.ceil(cx + rx + 1));
           const iy0 = Math.max(y0, Math.floor(cy - ry - 1));
@@ -444,6 +532,7 @@ function makeWorldBone(boneFn) {
           const irx = 1 / Math.max(0.5, rx);
           const iry = 1 / Math.max(0.5, ry);
           const irz = 1 / Math.max(0.5, rz);
+          const mk = mat ?? defaultMat;
           for (let y = iy0; y <= iy1; y++) {
             const dy = (y - cy) * iry;
             const dy2 = dy * dy;
@@ -456,13 +545,13 @@ function makeWorldBone(boneFn) {
                 const dx = (x - cx) * irx;
                 if (dx * dx + dyz2 <= 1.0) {
                   const c = typeof col === 'function' ? col(x, y, z) : col;
-                  if (c !== null && c !== undefined) g.set(x - x0, y - y0, z - z0, c);
+                  if (c !== null && c !== undefined) g.set(x - x0, y - y0, z - z0, c, mk);
                 }
               }
             }
           }
         },
-        sweep(pts, col) {
+        sweep(pts, col, mat = defaultMat) {
           for (let i = 0; i < pts.length - 1; i++) {
             const a = pts[i];
             const b = pts[i + 1];
@@ -476,7 +565,7 @@ function makeWorldBone(boneFn) {
               const rx = a[3] + (b[3] - a[3]) * t;
               const ry = (a[4] ?? a[3]) + ((b[4] ?? b[3]) - (a[4] ?? a[3])) * t;
               const rz = (a[5] ?? a[3]) + ((b[5] ?? b[3]) - (a[5] ?? a[3])) * t;
-              wg.ellipsoid(cx, cy, cz, rx, ry, rz, col);
+              wg.ellipsoid(cx, cy, cz, rx, ry, rz, col, mat);
             }
           }
         },
@@ -569,9 +658,22 @@ function buildSpiderGeometrySpec(young, longSpin) {
 
 export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
   const look = resolveLook(ctx.look);
-  const young = look.rank === 'young';
-  const longSpin = look.form === 'long_spinneret';
-  const pal = young ? PALETTES.young : PALETTES.adult;
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.specialty ?? ctx.look?.variant ?? '').trim().toLowerCase();
+  const isVenomsilk = rawVariant === 'venomsilk_weaver';
+  const isBroodmother = rawVariant === 'broodmother_matriarch';
+  const isAmbushLurker = rawVariant === 'chitin_ambush_lurker';
+  const isHighTier = isVenomsilk || isBroodmother || isAmbushLurker;
+  const young = !isHighTier && look.rank === 'young';
+  const longSpin = isVenomsilk || isBroodmother || look.form === 'long_spinneret';
+  const pal = isVenomsilk
+    ? PALETTES.venomsilk_weaver
+    : isBroodmother
+      ? PALETTES.broodmother_matriarch
+      : isAmbushLurker
+        ? PALETTES.chitin_ambush_lurker
+        : young
+          ? PALETTES.young
+          : PALETTES.adult;
   const spec = buildSpiderGeometrySpec(young, longSpin);
 
   const oralMeta = Object.freeze({
@@ -640,10 +742,10 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
     'root',
     spec.pelvisPivot,
     [
-      Math.floor(-arx - 3),
-      Math.ceil(arx + 3),
+      Math.floor(-arx - (isBroodmother ? 5 : 3)),
+      Math.ceil(arx + (isBroodmother ? 5 : 3)),
       Math.floor(aby - ary - 2),
-      Math.ceil(aby + ary + 3),
+      Math.ceil(aby + ary + (isBroodmother ? 9 : 4)),
       Math.floor(abz - arz - 3),
       Math.ceil(spec.pedicelZ + 5),
     ],
@@ -658,6 +760,33 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
         const localR = arx * Math.sqrt(Math.max(0.1, 1 - t * t)) * 0.86;
         const localY = aby + ary * Math.sqrt(Math.max(0.1, 1 - t * t)) * 0.78;
         wg.ellipsoid(0, localY, rz, localR, 1.7, 1.5, pal.carapaceHighlight);
+      }
+      if (isVenomsilk) {
+        // Luminous toxic-jade venom sacs pulsing along abdomen flanks & hourglass crest
+        for (const [vx, vy, vz, vr] of [[-11, aby + 3, abz + 2, 3.0], [11, aby + 3, abz + 2, 3.0], [-9, aby + 5, abz - 6, 2.6], [9, aby + 5, abz - 6, 2.6], [0, aby + ary - 0.5, abz, 3.2]]) {
+          wg.ellipsoid(vx, vy, vz, vr, vr * 0.85, vr * 1.15, pal.venomTip, 'emissive_rune');
+        }
+      } else if (isBroodmother) {
+        // Pearlescent silken egg-sac cluster cradled atop the Broodmother's armored opisthosoma!
+        for (const [ex, ey, ez, er] of [
+          [0, aby + ary + 2.5, abz - 2, 5.4],
+          [-6.5, aby + ary + 0.5, abz + 2, 4.2],
+          [6.5, aby + ary + 0.5, abz + 2, 4.2],
+          [-5.0, aby + ary + 0.2, abz - 8, 3.8],
+          [5.0, aby + ary + 0.2, abz - 8, 3.8],
+        ]) {
+          wg.ellipsoid(ex, ey, ez, er, er * 0.88, er * 0.95, pal.eggSilk, 'fabric');
+          wg.ellipsoid(ex, ey + er * 0.55, ez, er * 0.36, er * 0.34, er * 0.36, pal.eggGlow, 'emissive_rune');
+        }
+      } else if (isAmbushLurker) {
+        // Heavy jagged stony basalt armor carapace ridges across opisthosoma
+        for (let i = 0; i < 4; i++) {
+          const rz = abz - 9 + i * 6;
+          wg.sweep([[0, aby + ary - 1, rz, 3.4, 2.2, 2.4], [0, aby + ary + 3.5, rz - 2, 1.4, 1.5, 1.5]], pal.carapaceHighlight, 'stone');
+        }
+        for (const s of [-1, 1]) {
+          wg.sweep([[s * 11, aby + 2, abz + 4, 2.5, 2.0, 3.0], [s * 14, aby + 5, abz - 5, 1.8, 1.8, 2.5]], pal.carapaceHighlight, 'stone');
+        }
       }
       // Tight pedicel waist collar extending forward into torso socket (zero gap)
       const pedR = young ? 3.8 : 4.8;
@@ -818,6 +947,12 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
       for (const [, coxa] of spec.legs) {
         for (const s of [-1, 1]) {
           wg.ellipsoid(s * (coxa[0] - 1.2), coxa[1], coxa[2], 2.8, 2.5, 2.6, pal.jointMembrane);
+        }
+      }
+      if (isBroodmother || isAmbushLurker) {
+        // Spiked royal cephalic crown ridges atop prosoma carapace
+        for (const s of [-1, 1]) {
+          wg.sweep([[s * 4.5, tcy + tryR * 0.65, tcz + 1, 1.8, 1.8, 2.0], [s * 7.5, tcy + tryR + 2.8, tcz - 3, 0.9, 1.1, 1.0]], pal.carapaceHighlight, isAmbushLurker ? 'stone' : 'scale');
         }
       }
     }
@@ -982,7 +1117,7 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           }
         }
       }
-      // Twin venomous cheliceral basal paturons & curved fangs (kept well above y=0)
+      // Twin venomous cheliceral basal paturons & curved fangs (glowing venom tips on Venomsilk Weaver!)
       for (const s of [-1, 1]) {
         wg.sweep(
           [
@@ -991,7 +1126,8 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
             [s * (spec.fangSpan * 0.72), jy - spec.fangLen * 0.72, spec.oralTip + 1.8, young ? 1.1 : 1.35, young ? 1.1 : 1.35, young ? 1.1 : 1.35],
             [s * (spec.fangSpan * 0.42), jy - spec.fangLen, spec.oralTip + 0.8, 0.9, 0.9, 0.9],
           ],
-          (x, y, z) => (y < jy - spec.fangLen * 0.55 ? pal.venomTip : pal.fangChitin(x, y, z))
+          (x, y, z) => (y < jy - spec.fangLen * 0.55 ? pal.venomTip : pal.fangChitin(x, y, z)),
+          isVenomsilk ? 'emissive_rune' : 'scale'
         );
       }
     }
@@ -1223,7 +1359,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['scale', 'fabric', 'stone', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

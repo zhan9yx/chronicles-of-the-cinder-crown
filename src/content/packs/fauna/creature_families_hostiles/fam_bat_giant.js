@@ -293,6 +293,79 @@ const PALETTES = Object.freeze({
     tongue: 0xd46070,
     fangIvory: 0xf4e4c2,
   }),
+  echo_screech_stalker: Object.freeze({
+    dorsalFur: paint('fur', 0x1e1d32),
+    mantleFur: paint('fur', 0x2f2b4d),
+    keelFur: paint('fur', 0x453b6b),
+    bellyFur: paint('fur', 0x2b2742),
+    snoutFur: paint('fur', 0x26223d),
+    patagiumMain: paint('silk', 0x262040),
+    patagiumRib: paint('silk', 0x4b3878),
+    patagiumEdge: paint('silk', 0x19142b),
+    sparBone: paint('timber', 0x352e4f),
+    earOuter: paint('fur', 0x241f3b),
+    earInner: paint('glaze', 0x8e64c8),
+    earRidge: paint('glaze', 0xba8cff),
+    noseLeaf: paint('glaze', 0x7b56ad),
+    noseCrest: paint('glaze', 0xbc8cff),
+    clawIvory: paint('plaster', 0xe2daf0),
+    clawDark: paint('ashlar', 0x413a54),
+    eyeAmber: 0xc28cff,
+    eyePupil: 0x120d20,
+    gum: 0x2b2030,
+    palate: 0x783058,
+    tongue: 0xc8588c,
+    fangIvory: 0xf4ecf8,
+    sonicGlow: 0xba7eff,
+  }),
+  bloodwing_colony_lord: Object.freeze({
+    dorsalFur: paint('fur', 0x241418),
+    mantleFur: paint('fur', 0x521822),
+    keelFur: paint('fur', 0x78202c),
+    bellyFur: paint('fur', 0x3a141c),
+    snoutFur: paint('fur', 0x2b151a),
+    patagiumMain: paint('silk', 0x6b1824),
+    patagiumRib: paint('silk', 0x992634),
+    patagiumEdge: paint('silk', 0x360c13),
+    sparBone: paint('timber', 0x471a20),
+    earOuter: paint('fur', 0x2d141a),
+    earInner: paint('glaze', 0xa63848),
+    earRidge: paint('glaze', 0x7c2230),
+    noseLeaf: paint('glaze', 0x8a2836),
+    noseCrest: paint('glaze', 0xb83c4c),
+    clawIvory: paint('plaster', 0xf2e4cc),
+    clawDark: paint('ashlar', 0x4d2a2d),
+    eyeAmber: 0xff3b46,
+    eyePupil: 0x1a080a,
+    gum: 0x36141a,
+    palate: 0x962032,
+    tongue: 0xe0485c,
+    fangIvory: 0xfcf2de,
+  }),
+  pale_cavern_swooper: Object.freeze({
+    dorsalFur: paint('fur', 0xc7c2cc),
+    mantleFur: paint('fur', 0xdcd7e0),
+    keelFur: paint('fur', 0xebe6ee),
+    bellyFur: paint('fur', 0xd2ccd8),
+    snoutFur: paint('fur', 0xc2bcc8),
+    patagiumMain: paint('silk', 0xc8bac4),
+    patagiumRib: paint('silk', 0xdfd2da),
+    patagiumEdge: paint('silk', 0xa694a2),
+    sparBone: paint('timber', 0xb4a7b2),
+    earOuter: paint('fur', 0xc9c2ce),
+    earInner: paint('glaze', 0xe2b4c2),
+    earRidge: paint('glaze', 0xc996a8),
+    noseLeaf: paint('glaze', 0xd9a8b8),
+    noseCrest: paint('glaze', 0xebc2d0),
+    clawIvory: paint('plaster', 0xf5f0e8),
+    clawDark: paint('ashlar', 0x8c828a),
+    eyeAmber: 0xff5a6e,
+    eyePupil: 0x3b121a,
+    gum: 0x6b3a44,
+    palate: 0xa84c5e,
+    tongue: 0xe07688,
+    fangIvory: 0xfaf6ec,
+  }),
 });
 
 /* ==========================================================================
@@ -409,6 +482,26 @@ export const VARIANT_MATRIX = Object.freeze({
       summaryZh: '幼年长耳回声巨蝠：纤瘦烟灰幼体配修长深杯声呐耳廓、隆起内耳屏脊与缺刻耳轮',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'echo_screech_stalker',
+      labelZh: '回声尖啸潜蝠',
+      labelEn: 'Echo-Screech Stalker',
+      look: Object.freeze({ familyId: 'giant_bat', rank: 'adult', specialty: 'echo_screech_stalker', form: 'long_ear', regional: null }),
+    }),
+    Object.freeze({
+      id: 'bloodwing_colony_lord',
+      labelZh: '血翼蝠群领主',
+      labelEn: 'Bloodwing Colony Lord',
+      look: Object.freeze({ familyId: 'giant_bat', rank: 'adult', specialty: 'bloodwing_colony_lord', form: 'base', regional: null }),
+    }),
+    Object.freeze({
+      id: 'pale_cavern_swooper',
+      labelZh: '苍白洞窟俯冲蝠',
+      labelEn: 'Pale Cavern Swooper',
+      look: Object.freeze({ familyId: 'giant_bat', rank: 'adult', specialty: 'pale_cavern_swooper', form: 'long_ear', regional: null }),
+    }),
+  ]),
 });
 
 /* ==========================================================================
@@ -417,12 +510,30 @@ export const VARIANT_MATRIX = Object.freeze({
 
 function resolveBatMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
-  const young = look.rank === 'young';
-  const longEar = look.form === 'long_ear';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.specialty ?? ctx.look?.variant ?? '').trim().toLowerCase();
+  const echoScreech = rawVariant === 'echo_screech_stalker';
+  const bloodwingLord = rawVariant === 'bloodwing_colony_lord';
+  const paleSwooper = rawVariant === 'pale_cavern_swooper';
+  const isHighTier = echoScreech || bloodwingLord || paleSwooper;
+  const young = !isHighTier && look.rank === 'young';
+  const longEar = echoScreech || paleSwooper || look.form === 'long_ear';
+  const pal = echoScreech
+    ? PALETTES.echo_screech_stalker
+    : bloodwingLord
+      ? PALETTES.bloodwing_colony_lord
+      : paleSwooper
+        ? PALETTES.pale_cavern_swooper
+        : young
+          ? PALETTES.young
+          : PALETTES.adult;
   return {
     young,
     longEar,
-    pal: young ? PALETTES.young : PALETTES.adult,
+    echoScreech,
+    bloodwingLord,
+    paleSwooper,
+    variantId: echoScreech ? 'echo_screech_stalker' : bloodwingLord ? 'bloodwing_colony_lord' : paleSwooper ? 'pale_cavern_swooper' : null,
+    pal,
     // Adult wingspan ~2.10m (half-span 64 voxels), Young wingspan ~1.49m (half-span 44 voxels)
     wingCuts: young ? [9, 18, 28, 37, 44] : [10, 22, 36, 51, 64],
     yOff: young ? -2 : 0,
@@ -577,7 +688,7 @@ function sculptChiropteranWing(part, s, side, morph) {
           const yMin = Math.min(prevY, nextY) - 1;
           const yMax = Math.max(prevY, nextY);
           for (let yy = yMin; yy <= yMax; yy++) {
-            point(s * u, yy, front - z, tintFn(s * u, yy, front - z));
+            point(s * u, yy, front - z, tintFn(s * u, yy, front - z), 'fabric');
           }
           prevY = nextY;
         }
@@ -593,7 +704,8 @@ function sculptChiropteranWing(part, s, side, morph) {
           [s * start, ridge(start), edge(start), rLeadStart],
           [s * end, ridge(end), edge(end), rLeadEnd],
         ],
-        colSpar
+        colSpar,
+        'fabric'
       );
 
       // 3. Radiating chiropteran finger phalanges (Digits V, IV, III, II) + Hooked Thumb Claw
@@ -604,7 +716,8 @@ function sculptChiropteranWing(part, s, side, morph) {
             [s * (start - 2), ridge(start) - 1, edge(start) - 1, 3.6],
             [s * (start + 3), ridge(start + 3), edge(start + 3), 2.8],
           ],
-          pal.dorsalFur
+          pal.dorsalFur,
+          'fabric'
         );
       } else if (i === 1) {
         // Forearm extensor spar + proximal trailing spar + Hooked Thumb Claw (pollex) at carpal wrist
@@ -617,17 +730,30 @@ function sculptChiropteranWing(part, s, side, morph) {
             [s * start, ridge(start), edge(start), 2.0],
             [s * (start + 3), ridge(start) - 2, edge(start) - chordAt(start, 1, 0) + 2, 1.3],
           ],
-          pal.sparBone
+          pal.sparBone,
+          'fabric'
         );
-        // Hooked ivory thumb claw jutting forward-upward from carpal knuckle
+        // Hooked ivory thumb claw (+ twin curved bloodwing battle spurs on Bloodwing Colony Lord!)
+        const clawBoost = morph.bloodwingLord ? 3 : 0;
         rod(
           [
-            [s * (wristU - 1), wy + 1, wz + 1, 1.8],
-            [s * wristU, wy + 5, wz + 4, 1.3],
-            [s * (wristU + 1), wy + 7, wz + 7, 0.9],
+            [s * (wristU - 1), wy + 1, wz + 1, morph.bloodwingLord ? 2.1 : 1.8],
+            [s * wristU, wy + 5 + clawBoost * 0.5, wz + 4 + clawBoost * 0.5, 1.4],
+            [s * (wristU + 1), wy + 7 + clawBoost, wz + 7 + clawBoost, 0.9],
           ],
-          pal.clawIvory
+          pal.clawIvory,
+          morph.bloodwingLord ? 'ashlar' : 'fabric'
         );
+        if (morph.bloodwingLord) {
+          rod(
+            [
+              [s * (wristU - 4), wy + 2, wz - 2, 1.6],
+              [s * (wristU - 2), wy + 8, wz - 4, 0.85],
+            ],
+            pal.clawIvory,
+            'ashlar'
+          );
+        }
         // Proximal anchor of Digit V at wrist boundary
         rod(
           [
@@ -690,7 +816,7 @@ function sculptChiropteranWing(part, s, side, morph) {
           pal.sparBone
         );
       }
-    });
+    }, 'fabric');
   }
 }
 
@@ -699,14 +825,14 @@ function sculptChiropteranWing(part, s, side, morph) {
  * ========================================================================== */
 
 function sculptEcholocationEar(part, s, side, morph) {
-  const { pal, longEar, young, yOff } = morph;
+  const { pal, longEar, echoScreech, young, yOff } = morph;
   const earX = young ? 6 : 7;
   const earY = 52 + yOff;
   const earZ = 36;
-  const height = longEar ? (young ? 22 : 26) : young ? 12 : 14;
-  const maxWidth = longEar ? (young ? 6.5 : 7.5) : young ? 5.0 : 6.0;
-  const tiltOut = longEar ? 7.5 : 4.5;
-  const tiltFwd = longEar ? 3.5 : 1.5;
+  const height = echoScreech ? 31 : longEar ? (young ? 22 : 26) : young ? 12 : 14;
+  const maxWidth = echoScreech ? 9.0 : longEar ? (young ? 6.5 : 7.5) : young ? 5.0 : 6.0;
+  const tiltOut = echoScreech ? 9.5 : longEar ? 7.5 : 4.5;
+  const tiltFwd = echoScreech ? 4.5 : longEar ? 3.5 : 1.5;
 
   const pivot = [s * earX, earY, earZ];
   const xLo = s < 0 ? -earX - Math.ceil(tiltOut + maxWidth) - 4 : earX - 5;
@@ -886,7 +1012,10 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(r);
+  // Initialize canonical root bone, then route all bones through semantic-material sculptBoneWithMat ('fur' default -> 0 matte_voxel!)
+  sculptor(r);
+  const part = (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') =>
+    sculptBoneWithMat(r, name, parent, pivot, lo, hi, draw, defaultMat);
   const tailMidZ = Math.round((tailEndZ - 16) * 0.5);
 
   // Axial body chain: pelvis -> torso -> neck_0 & pelvis -> tail_0 -> tail_1
@@ -927,7 +1056,7 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
         }
       }
 
-      // Muscular sternum keel ridge on torso chest
+      // Muscular sternum keel ridge on torso chest (+ royal crimson fur shoulder mantle on Bloodwing Lord!)
       if (name === 'torso') {
         const [c6] = sections(8);
         const [c16] = sections(16);
@@ -938,6 +1067,11 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
           ],
           pal.keelFur
         );
+        if (morph.bloodwingLord) {
+          for (const s of [-1, 1]) {
+            rod([[s * 9, c16 + 7, 17, 4.2], [s * 14, c16 + 4, 11, 3.0]], pal.mantleFur);
+          }
+        }
       }
 
       // Chiropteran uropatagium tail membrane wings flanking caudal vertebrae
@@ -978,12 +1112,13 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     });
     mouth.dentition({ point }, true);
 
-    // Prominent curved upper vampire/chiropteran canines
+    // Prominent curved upper vampire/chiropteran canines (+ elongated saber fangs on Bloodwing Colony Lord!)
     const canineZ = tipZ - 4;
     const [, cw] = sections(canineZ);
     const fx = Math.max(2, Math.round(cw * 0.62));
+    const fangDrop = morph.bloodwingLord ? 5 : 3;
     for (const s of [-1, 1]) {
-      for (let i = 0; i <= 3; i++) {
+      for (let i = 0; i <= fangDrop; i++) {
         point(s * fx, hingeY + 3 - i, canineZ, pal.fangIvory);
         if (i < 2) point(s * fx, hingeY + 3 - i, canineZ + 1, pal.fangIvory);
       }
@@ -992,12 +1127,14 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     // Sculpted echolocation horseshoe & upright spear leaf-nose on dorsal snout tip
     const [tipCy] = sections(tipZ);
     const leafY = Math.round(tipCy) + 2;
+    const leafBoost = morph.echoScreech ? 3 : 0;
     for (let dx = -3; dx <= 3; dx++) {
-      const h = 5 - Math.abs(dx);
+      const h = 5 + leafBoost - Math.abs(dx);
       for (let dy = 0; dy <= h; dy++) {
         const isCrest = Math.abs(dx) <= 1 && dy >= 2;
         const fn = isCrest ? pal.noseCrest : pal.noseLeaf;
-        point(dx, leafY + dy, tipZ, fn(dx, leafY + dy, tipZ));
+        const nMat = morph.echoScreech && isCrest && dy >= h - 2 ? 'emissive_rune' : 'fur';
+        point(dx, leafY + dy, tipZ, morph.echoScreech && nMat === 'emissive_rune' ? pal.sonicGlow : fn(dx, leafY + dy, tipZ), nMat);
         if (Math.abs(dx) <= 2 && dy <= h - 1) {
           point(dx, leafY + dy, tipZ + 1, fn(dx, leafY + dy, tipZ + 1));
         }
@@ -1084,24 +1221,31 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
  * FROZEN ASSET ENTRY DESCRIPTOR & EXPORTS
  * ========================================================================== */
 
-function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw, defaultMat = 'fur') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
-    const point = (x, y, z, color, matKey = 1) => g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, color, matKey);
+    const point = (x, y, z, color, matKey = defaultMat) => {
+      const hex = typeof color === 'function' ? color(Math.round(x), Math.round(y), Math.round(z)) : color;
+      if (hex != null) g.set(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c, hex, matKey ?? defaultMat);
+    };
     const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
-    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44, matKey },
-    );
-    function loft(profile, start, end, shade) {
+    const rod = (nodes, color, matKey = defaultMat) => {
+      const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
+      g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color: typeof color === 'number' ? color : 0x26222a, colorFn: fn, stepsPerSeg: 44, matKey: matKey ?? defaultMat },
+      );
+    };
+    function loft(profile, start, end, shade, matKey = defaultMat) {
+      const mk = typeof matKey === 'string' ? matKey : defaultMat;
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
         for (let x = -Math.floor(rx); x <= rx; x++) {
           const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
           for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
             const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
+            if (color != null) point(x, y, z, color, mk);
           }
         }
       }
@@ -1193,7 +1337,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['fur', 'fabric', 'ashlar', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

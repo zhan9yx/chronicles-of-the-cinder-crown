@@ -234,6 +234,20 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'raider_captain',
+      labelZh: '铁刃强盗队长',
+      labelEn: 'Raider Captain',
+      look: Object.freeze({ familyId: 'bandit', rank: 'raider_captain', specialty: 'raider_captain', form: 'plumed_tricorne', regional: null }),
+    }),
+    Object.freeze({
+      id: 'highway_king',
+      labelZh: '险道匪王',
+      labelEn: 'Highway King',
+      look: Object.freeze({ familyId: 'bandit', rank: 'highway_king', specialty: 'highway_king', form: 'plumed_tricorne', regional: 'night_cloak' }),
+    }),
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -427,16 +441,17 @@ function buildJointLimits() {
 
 // Material-aware bone sculptor: binds `metallic_forged` and `opaque_voxel` directly onto mesh buffers
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fabric') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -445,12 +460,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x5c3c28,
             colorFn: fn,
-            matKey: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 36,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -459,7 +475,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx);
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -471,10 +487,13 @@ function createMaterialPart(rigHandle) {
 
 function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const look = normalizeLook(ctx.look);
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isRaiderCapt = rawVariant === 'raider_captain';
+  const isHighwayKing = rawVariant === 'highway_king';
+  const look = normalizeLook(isHighwayKing ? { ...(ctx.look || {}), rank: 'highway_king', form: 'plumed_tricorne', regional: 'night_cloak' } : isRaiderCapt ? { ...(ctx.look || {}), rank: 'raider_captain', form: 'plumed_tricorne' } : ctx.look);
   const rigCtx = { ...ctx, lodLevel };
   const { shadeCloak, shadeLeather, shadeIron } = makeBanditShaders(look);
-  const tallPlume = look.form === 'plumed_tricorne' || look.rank === 'highway_king';
+  const tallPlume = isRaiderCapt || isHighwayKing || look.form === 'plumed_tricorne' || look.rank === 'highway_king';
 
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 0, -1, 0.32, 3);
   const tail0Plug = loftSocketPlug(CLOAK_PROFILE, -9, 1, 0.34, 2);
@@ -546,9 +565,9 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
             z >= 6 && Math.abs(x) <= 11 && ((y >= 72 && y <= 75) || (y >= 63 && y <= 65));
           const isBaldricBuckle = z >= 7 && Math.abs(x - (y - 68) * 0.55) <= 1.2 && y >= 55 && y <= 80;
           if (isIronBand || isBaldricBuckle) {
-            point(x, y, z, shadeIron(x, y, z, (x + y) % 5 === 0), 'metallic_forged');
+            point(x, y, z, shadeIron(x, y, z, (x + y) % 5 === 0), 'forged_metal');
           } else {
-            point(x, y, z, shadeLeather(x, y, z), 1);
+            point(x, y, z, shadeLeather(x, y, z), 'fabric');
           }
         }
       }
@@ -560,7 +579,7 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
         if (d >= 0.45 && d <= 1.0) {
           const yTop = 84 + Math.round(hash3(x, 84, z) * 2);
           for (let y = 79; y <= yTop; y++) {
-            point(x, y, z, furCollarPaint(x, y, z), 1);
+            point(x, y, z, furCollarPaint(x, y, z), 'fabric');
           }
         }
       }
@@ -573,8 +592,15 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
         [5, 81, 8, 2.2],
       ],
       (x, y, z) => scarfCrimsonPaint(x, y, z),
-      1
+      'fabric'
     );
+    if (isRaiderCapt || isHighwayKing) {
+      // Stolen gilded gold trophy chain draped across bandit captain's cuirass
+      rod([[-10, 78, 8, 1.4], [0, 68, 12, 1.6], [10, 78, 8, 1.4]], PAL.coinGold, 'forged_metal');
+      if (isHighwayKing) {
+        rod([[-12, 74, 8, 1.3], [0, 61, 12, 1.5], [12, 74, 8, 1.3]], PAL.coinGold, 'forged_metal');
+      }
+    }
   });
 
   // 3. NECK_0 (sturdy neck wrapped in crimson outlaw scarf, z = 0..6)
@@ -653,7 +679,7 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Bold sweeping crimson captain feather plume tucked into the left brim
+    // Bold sweeping crimson captain feather plume tucked into the left brim (+ twin plume on Highway King!)
     rod(
       [
         [-7.5, 105.0, 4.0, 1.5],
@@ -661,8 +687,19 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
         [-13.5, tallPlume ? 116.5 : 114.5, -5.5, 1.0],
       ],
       (x, y, z) => (y >= 113 ? PAL.plumeTip : PAL.plumeRed),
-      1
+      'fabric'
     );
+    if (isHighwayKing) {
+      rod(
+        [
+          [7.5, 105.0, 4.0, 1.5],
+          [11.0, 111.0, 0.0, 1.4],
+          [13.5, 117.0, -5.5, 1.0],
+        ],
+        (x, y) => (y >= 113 ? PAL.coinGold : PAL.plumeRed),
+        'fabric'
+      );
+    }
   });
 
   // 5-7. BILLOWING WIND-SWEPT HIGHWAYMAN CLOAK (`tail_0` -> `tail_1` -> `tail_2`)
@@ -697,14 +734,14 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
         shadeLeather,
         1
       );
-      // Heavy forged-iron riveted pauldron plate (`metallic_forged`)
+      // Heavy forged-iron riveted pauldron plate (`forged_metal`)
       rod(
         [
           [s * 17.5, 81.0, 1.0, 6.2],
           [s * 23.0, 79.0, 1.0, 5.4],
         ],
         (x, y, z) => shadeIron(x, y, z, (y === 82 || y === 76) && Math.abs(z) % 3 === 0),
-        'metallic_forged'
+        'forged_metal'
       );
     });
 
@@ -717,7 +754,7 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 21.0, 41.5, 8.0, 3.4],
         ],
         (x, y, z) => (y <= 47 ? leatherDarkPaint(x, y, z) : shadeLeather(x, y, z)),
-        1
+        'fabric'
       );
       // Gloved fist gripping the scimitar hilt
       rod(
@@ -726,12 +763,11 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 21.0, 38.5, 11.5, 2.6],
         ],
         leatherDarkPaint,
-        1
+        'fabric'
       );
-      // Heavy curved forged-iron bandit scimitar (`metallic_forged`) sweeping forward & upward
-      // Brass crossguard & pommel
+      // Heavy curved forged-iron bandit scimitar (`forged_metal`) sweeping forward & upward
       for (let dy = -3; dy <= 3; dy++) {
-        point(s * 21, 39 + dy, 13, brassRivetPaint(s * 21, 39 + dy, 13), 'metallic_forged');
+        point(s * 21, 39 + dy, 13, brassRivetPaint(s * 21, 39 + dy, 13), 'forged_metal');
       }
       // Broad curved steel scimitar blade (z = 14..34)
       rod(
@@ -742,7 +778,7 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 21.0, 50.0, 34.0, 0.9],
         ],
         (x, y, z) => (y >= 46 || z >= 30 ? steelBladePaint(x, y, z) : shadeIron(x, y, z, false)),
-        'metallic_forged'
+        'forged_metal'
       );
     });
 
@@ -762,11 +798,11 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
           [xKnee, 25.0, 1.5, 4.0],
         ],
         (x, y, z) => (y === 34 || y === 35 ? leatherDarkPaint(x, y, z) : shadeCloak(x, y, z)),
-        1
+        'fabric'
       );
     });
 
-    // Armored forged-iron shin greave wrapping lower leg (single `metallic_forged` buffer to keep draws <= 24)
+    // Armored forged-iron shin greave wrapping lower leg (`forged_metal`)
     partMat(`leg_${side}_lower`, `leg_${side}_upper`, [xKnee, 25, 1], [xLegLo, 4, -8], [xLegHi, 28, 9], ({ rod }) => {
       rod(
         [
@@ -775,7 +811,7 @@ function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
           [xFoot, 6.5, 0.0, 3.6],
         ],
         (x, y, z) => shadeIron(x, y, z, y === 24 || y === 12),
-        'metallic_forged'
+        'forged_metal'
       );
     });
 

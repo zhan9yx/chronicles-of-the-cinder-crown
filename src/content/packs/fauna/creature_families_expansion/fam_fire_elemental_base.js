@@ -11,7 +11,7 @@
  *   - `emissive_rune`: blazing orange-gold flame core, molten basalt cracks,
  *     incandescent white-gold eyes, flame crown, and fiery fists.
  *   - `translucent_crystal`: licking outer flame aura and ember vortex sheath.
- *   - `matte_voxel`: charred volcanic basalt shoulder pauldrons, chest rock,
+ *   - `stone`: charred volcanic basalt shoulder pauldrons, chest rock,
  *     and floating forearm rock rings.
  * - Strictly mirrored `L = -X, R = +X`, wired with `JointConstraints`
  *   (`jointLimits`) and `MOTION_FIT` (`preset: 'gel'`).
@@ -353,6 +353,26 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran blue-sulfur solar-flare elemental with blazing azure crown and jagged basalt spires.',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'cinder_colossus',
+      labelZh: '烬岩熔核元素',
+      labelEn: 'Cinder Colossus',
+      look: Object.freeze({ familyId: 'fire_elemental', rank: 'veteran', specialty: 'cinder_colossus', form: 'solar_flare', regional: null }),
+    }),
+    Object.freeze({
+      id: 'solar_inferno',
+      labelZh: '日冕烈焰元素',
+      labelEn: 'Solar Inferno',
+      look: Object.freeze({ familyId: 'fire_elemental', rank: 'veteran', specialty: 'solar_inferno', form: 'solar_flare', regional: null }),
+    }),
+    Object.freeze({
+      id: 'sulfur_pyre',
+      labelZh: '蓝硫冥火元素',
+      labelEn: 'Sulfur Pyre',
+      look: Object.freeze({ familyId: 'fire_elemental', rank: 'veteran', specialty: 'sulfur_pyre', form: 'solar_flare', regional: 'blue_sulfur' }),
+    }),
+  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -416,12 +436,12 @@ function makeMaterialSculptor(boneFn) {
     if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
     boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 'matte_voxel') => {
+      const point = (x, y, z, color, matKey = 'stone') => {
         if (color == null || color === 0) return;
         const col = typeof color === 'function' ? color(x, y, z) : color;
         if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
       };
-      const rod = (nodes, color, matKey = 'matte_voxel') => {
+      const rod = (nodes, color, matKey = 'stone') => {
         const colorFn = typeof color === 'function'
           ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
           : null;
@@ -430,7 +450,7 @@ function makeMaterialSculptor(boneFn) {
           { color: typeof color === 'number' ? color : 0xff7a1a, colorFn, matKey, stepsPerSeg: 44 },
         );
       };
-      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'matte_voxel') => {
+      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = 'stone') => {
         const ix0 = Math.round(Math.min(x0, x1));
         const ix1 = Math.round(Math.max(x0, x1));
         const iy0 = Math.round(Math.min(y0, y1));
@@ -459,9 +479,13 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
     ? ctx.voxelSizeMeters
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx.look);
-  const isVeteran = look.rank === 'veteran';
-  const isSolar = look.form === 'solar_flare';
-  const isSulfur = look.regional === 'blue_sulfur';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isCinderColossus = rawVariant === 'cinder_colossus';
+  const isSolarInferno = rawVariant === 'solar_inferno';
+  const isSulfurPyre = rawVariant === 'sulfur_pyre';
+  const isVeteran = isCinderColossus || isSolarInferno || isSulfurPyre || look.rank === 'veteran';
+  const isSolar = isCinderColossus || isSolarInferno || isSulfurPyre || look.form === 'solar_flare';
+  const isSulfur = isSulfurPyre || look.regional === 'blue_sulfur';
 
   const flameCore = isSulfur ? flameBlueCore : flameCoreOrange;
   const flameBright = isSulfur ? flameBlueBright : flameGold;
@@ -580,8 +604,8 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       if (r > 8.6) return null;
       if (r <= 4.5) return [y === 0 ? flameCore(x, y, z) : flameBright(x, y, z), 'emissive_rune'];
       if (r <= 6.8) return [flameOuter(x, y, z), 'emissive_rune'];
-      return [(x + z) % 2 === 0 ? basaltChar(x, y, z) : basaltEdge(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [(x + z) % 2 === 0 ? basaltChar(x, y, z) : basaltEdge(x, y, z), 'stone'];
+    }, 'stone');
   });
 
   // 3. TORSO ([0, 41, 0]): Blazing orange-gold flame core encased in charred volcanic basalt rock
@@ -606,7 +630,7 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       return [flameOuter(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
 
-    // Charred volcanic basalt chest rock armor with glowing lava seams (`matte_voxel` + `emissive_rune`)
+    // Charred volcanic basalt chest rock armor with glowing lava seams (`stone` + `emissive_rune`)
     box(-9, 48, 5, 9, 66, 10, (x, y, z) => {
       if (Math.hypot(x / 9.0, (y - 57) / 9.2) > 1.02) return null;
       // Glowing molten core fracture running down chest center
@@ -616,11 +640,11 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       if (Math.abs(x) <= 2 && (y === 56 || y === 60) && z >= 8) {
         return [flameBright(x, y, z), 'emissive_rune'];
       }
-      return [(x + y) % 4 === 0 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [(x + y) % 4 === 0 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'stone'];
+    }, 'stone');
 
-    // Floating jagged charred basalt shoulder pauldrons (`matte_voxel` + glowing fissures)
-    const spireTop = isVeteran ? 73 : 70;
+    // Floating jagged charred basalt shoulder pauldrons (`stone` + glowing fissures)
+    const spireTop = isCinderColossus ? 74 : isVeteran ? 73 : 70;
     for (const s of [-1, 1]) {
       const sx0 = s < 0 ? -16 : 9;
       const sx1 = s < 0 ? -9 : 16;
@@ -629,8 +653,15 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
         const d = Math.hypot((x - cx) / 3.8, (y - 65) / 5.5, z / 5.2);
         if (d > 1.05) return null;
         if (y === 65 && Math.abs(z) <= 1) return [flameCore(x, y, z), 'emissive_rune'];
-        return [y >= 68 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'matte_voxel'];
-      }, 'matte_voxel');
+        return [y >= 68 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'stone'];
+      }, 'stone');
+      if (isCinderColossus) {
+        // Towering obsidian basalt dorsal shoulder horns framing glowing fissures
+        rod([[s * 12, 66, -2, 2.4], [s * 16, 73, -5, 1.1]], basaltEdge, 'stone');
+      } else if (isSolarInferno) {
+        // Blazing solar corona flare plumes arcing behind shoulders
+        rod([[s * 10, 64, -4, 2.2], [s * 16, 73, -9, 1.0]], flameBright, 'emissive_rune');
+      }
     }
   });
 
@@ -659,32 +690,31 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       'emissive_rune',
     );
 
-    // Sculpted charred basalt mask framing brow, cheekbones & jaw (`matte_voxel`)
+    // Sculpted charred basalt mask framing brow, cheekbones & jaw (`stone`)
     box(-6, 74, 2, 6, 84, 7, (x, y, z) => {
       if (Math.hypot(x / 5.8, (y - 79) / 5.2) > 1.04) return null;
       // Leave blazing furnace mouth & recessed eye slits (z >= 6) open in z = 7 basalt mask
       if (y >= 75 && y <= 77 && Math.abs(x) <= 2 && z >= 5) return [hotPeak, 'emissive_rune'];
       if (y >= 80 && y <= 81 && Math.abs(x) >= 2 && Math.abs(x) <= 3 && z >= 6) return null;
       if (z < 5 && Math.abs(x) < 4) return null;
-      return [y >= 82 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'matte_voxel'];
-    }, 'matte_voxel');
+      return [y >= 82 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'stone'];
+    }, 'stone');
 
-    // Blazing white-hot incandescent eyes recessed 1 voxel at z = 6 behind z = 7 basalt mask (zero z = 8 goggles)
+    // Blazing white-hot incandescent eyes recessed 1 voxel at z = 6 behind z = 7 basalt mask
     for (const s of [-1, 1]) {
       const ex = s * 3;
       const xLo = Math.min(ex, ex - s);
       const xHi = Math.max(ex, ex - s);
       box(xLo, 79, 6, xHi, 79, 7, basaltEdge, 'eyelid_skin');
       box(xLo, 82, 6, xHi, 82, 7, basaltEdge, 'eyelid_skin');
-      // 2-voxel Z depth (z=5..6) keeps front face recessed at z=6 for LOD0 and aligns even gz at z=5 for LOD1
       box(ex, 80, 5, ex, 81, 6, hotPeak, 'eye_cornea');
       box(ex - s, 80, 5, ex - s, 81, 6, flameBright, 'eye_cornea');
     }
 
     // Towering flickering flame crown (`emissive_rune` inner spikes + `translucent_crystal` outer tongues)
-    const crownH = isVeteran ? 93 : 90;
+    const crownH = isSolarInferno || isSulfurPyre ? 94 : isVeteran ? 93 : 90;
     for (const [cx, cz, hOff] of [[0, 0, 0], [-3, 1, -2], [3, 1, -2], [-2, -2, -3], [2, -2, -3]]) {
-      const topY = crownH + hOff;
+      const topY = Math.min(93, crownH + hOff);
       rod(
         [
           [cx, 84, cz, 2.0],
@@ -694,7 +724,13 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => (y >= topY - 2 ? hotPeak : flameBright(x, y, z)),
         'emissive_rune',
       );
-      point(Math.round(cx), topY + 1, Math.round(cz - 1), flameOuter(cx, topY, cz), 'emissive_rune');
+      point(Math.round(cx), Math.min(94, topY + 1), Math.round(cz - 1), flameOuter(cx, topY, cz), 'emissive_rune');
+    }
+    if (isCinderColossus) {
+      // Swept jagged volcanic basalt brow horns framing the furnace crown
+      for (const s of [-1, 1]) {
+        rod([[s * 5, 83, 2, 1.6], [s * 7, 90, -2, 0.9]], basaltEdge, 'stone');
+      }
     }
   });
 
@@ -740,13 +776,13 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
         flameGradient,
         'emissive_rune',
       );
-      // Floating basalt bicep rock ring (`matte_voxel`)
+      // Floating basalt bicep rock ring (`stone`)
       const bx = Math.round((sx + elbowX) * 0.5);
       box(bx - 4, 51, -3, bx + 4, 55, 4, (x, y, z) => {
         const d = Math.hypot(x - bx, z - 0.5);
         if (d < 2.6 || d > 4.2) return null;
-        return [basaltChar(x, y, z), 'matte_voxel'];
-      }, 'matte_voxel');
+        return [basaltChar(x, y, z), 'stone'];
+      }, 'stone');
     });
 
     part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 44.5, 1.0], [elbowX - 5, 24, -4], [elbowX + 5, 47, 10], ({ rod, box }) => {
@@ -768,12 +804,12 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
         return [flameOuter(x, y, z), 'emissive_rune'];
       }, 'emissive_rune');
 
-      // Basalt wrist cuff shard (`matte_voxel`)
+      // Basalt wrist cuff shard (`stone`)
       box(hx - 4, 38, 0, hx + 4, 41, 5, (x, y, z) => {
         const d = Math.hypot(x - hx, z - 2.5);
         if (d < 2.4 || d > 3.9) return null;
-        return [basaltEdge(x, y, z), 'matte_voxel'];
-      }, 'matte_voxel');
+        return [basaltEdge(x, y, z), 'stone'];
+      }, 'stone');
 
       // White-hot blazing claw tips
       for (const dx of [-2, 0, 2]) {
@@ -963,7 +999,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 44000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_rune', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['stone', 'emissive_rune', 'translucent_crystal', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

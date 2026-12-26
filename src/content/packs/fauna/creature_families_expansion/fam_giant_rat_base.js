@@ -399,6 +399,20 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran sewer-soot gnawfang silhouette with oversized incisors, notched ears, and bristled spine.',
     }),
   ]),
+  highTierVariants: Object.freeze([
+    Object.freeze({
+      id: 'plague_gnawer',
+      labelZh: '瘟疫啃噬巨鼠',
+      labelEn: 'Plague Gnawer',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: 'plague_gnawer', form: 'gnawfang', regional: 'sewer_soot' }),
+    }),
+    Object.freeze({
+      id: 'mangy_scavenger',
+      labelZh: '癣皮拾荒巨鼠',
+      labelEn: 'Mangy Scavenger',
+      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: 'mangy_scavenger', form: 'gnawfang', regional: null }),
+    }),
+  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -492,9 +506,12 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     ? ctx.voxelSizeMeters
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx.look);
-  const isVeteran = look.rank === 'veteran';
-  const isGnawfang = look.form === 'gnawfang';
-  const isSoot = look.regional === 'sewer_soot';
+  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
+  const isPlagueGnawer = rawVariant === 'plague_gnawer';
+  const isMangyScav = rawVariant === 'mangy_scavenger';
+  const isVeteran = isPlagueGnawer || isMangyScav || look.rank === 'veteran';
+  const isGnawfang = isPlagueGnawer || isMangyScav || look.form === 'gnawfang';
+  const isSoot = isPlagueGnawer || look.regional === 'sewer_soot';
 
   const coatMain = isSoot ? furSoot : furGreyBrown;
   const coatDark = isSoot ? furSootDark : furCoarseDark;
@@ -510,7 +527,7 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     oral: ORAL_META,
     limits: RAT_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+    eyeSockets: EYE_SOCKETS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
@@ -530,12 +547,24 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = createAnatomicalSculptor(kernel);
-  const partMat = (name, parent, pivot, lo, hi, drawFn) => {
+  const origKernelBone = kernel.bone.bind(kernel);
+  const semKernel = {
+    bone(name, parent, pivot, dims, pivotInGrid, fn) {
+      if (!fn) return origKernelBone(name, parent, pivot, dims, pivotInGrid);
+      const boneDefault = name.startsWith('tail_') ? 'skin_living' : 'fur';
+      return origKernelBone(name, parent, pivot, dims, pivotInGrid, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(x, y, z, col, mat === undefined || mat === 1 ? boneDefault : mat);
+        fn(g);
+      });
+    },
+  };
+  const part = createAnatomicalSculptor(semKernel);
+  const partMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semKernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, matKey ?? defaultMat);
       const sweep = (pts, colFn, opts) => {
         const localPts = pts.map((p) => ({
           x: p.x - a,
@@ -613,8 +642,19 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     if (isVeteran) {
       for (let z = -2; z <= 12; z += 3) {
         const yTop = z <= 4 ? 32 : 30;
-        fillBox(draw, -1, yTop - 1, z, 1, yTop + 1, z + 1, coatDark);
+        fillBox(draw, -1, yTop - 1, z, 1, yTop + (isPlagueGnawer ? 2 : 1), z + 1, coatDark);
       }
+    }
+    if (isPlagueGnawer) {
+      // Glowing toxic-green plague pustule sores erupting across hunched rodent back
+      for (const [px, py, pz] of [[-5, 27, 2], [5, 27, 4], [0, 32, 6], [-4, 25, 10], [4, 26, -1]]) {
+        draw.point(px, py, pz, 0x8ef038, 'emissive_rune');
+        draw.point(px, py + 1, pz, 0xb8ff66, 'emissive_rune');
+      }
+    } else if (isMangyScav) {
+      // Patchy mangy bald dorsal scars & stolen brass cellar ring tangled around shoulders
+      fillBox(draw, -6, 25, 10, 6, 28, 12, skinPinkGrey);
+      fillBox(draw, -2, 14, 15, 2, 16, 17, 0xc8963e);
     }
   });
 
@@ -670,11 +710,15 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
       draw.point(ex, 23, 26, PAL.eyeRed, 'eye_cornea');
     }
 
-    // Directly voxel-sculpted mouth & prominent twin yellow-ivory buck incisors
+    // Directly voxel-sculpted mouth & prominent twin yellow-ivory (or venom-dripping) buck incisors
     fillBox(draw, -2, 16, 28, 2, 17, 32, PAL.mawDark);
-    const toothDrop = isGnawfang ? 13 : 15;
-    fillBox(draw, -1, toothDrop, 32, -1, 17, 33, (x, y) => (y === toothDrop ? PAL.incisorTip : PAL.incisorIvory));
-    fillBox(draw, 1, toothDrop, 32, 1, 17, 33, (x, y) => (y === toothDrop ? PAL.incisorTip : PAL.incisorIvory));
+    const toothDrop = isPlagueGnawer ? 13 : isGnawfang ? 13 : 15;
+    fillBox(draw, -1, toothDrop, 32, -1, 17, 33, (x, y) => (isPlagueGnawer && y <= 14 ? 0x94ff3b : y === toothDrop ? PAL.incisorTip : PAL.incisorIvory));
+    fillBox(draw, 1, toothDrop, 32, 1, 17, 33, (x, y) => (isPlagueGnawer && y <= 14 ? 0x94ff3b : y === toothDrop ? PAL.incisorTip : PAL.incisorIvory));
+    if (isPlagueGnawer) {
+      draw.point(-1, toothDrop, 33, 0x94ff3b, 'emissive_rune');
+      draw.point(1, toothDrop, 33, 0x94ff3b, 'emissive_rune');
+    }
   });
 
   // 5. LARGE ROUNDED PINK-GREY RODENT EARS (`ear_L`, `ear_R`, strictly mirrored L = -X, R = +X)
@@ -938,7 +982,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 36000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['coarse_fur', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['fur', 'skin_living', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
