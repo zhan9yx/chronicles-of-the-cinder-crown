@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, and Wave 12 sculpted
- * weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon packs into godot/data/armory_v1.json:
+ * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, Wave 12, and Wave 13D-1
+ * sculpted weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon/relic packs into
+ * godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
  * - pack_arcane_focuses_and_relics (8)
@@ -13,6 +14,7 @@
  * - pack_ceremonial_standards_and_staves (6)
  * - pack_cultural_daggers_and_blades (6)
  * - pack_regional_heavy_greatweapons (6)
+ * - pack_enchanted_relics_and_lanterns (6)
  *
  * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
@@ -77,6 +79,11 @@ import {
   ARMORY_SOCKET_SPECS as HVY_SOCKET_SPECS,
   PACK_ID as HVY_PACK_ID,
 } from '../../src/content/packs/weapons_tools/regional_heavy_greatweapons/index.js';
+import {
+  ENCHANTED_RELIC_ENTRIES,
+  ARMORY_SOCKET_SPECS as REL_SOCKET_SPECS,
+  PACK_ID as REL_PACK_ID,
+} from '../../src/content/packs/weapons_tools/enchanted_relics_and_lanterns/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -154,6 +161,12 @@ export const WAVE26_PACKS = Object.freeze([
     entries: REGIONAL_GREATWEAPON_ENTRIES,
     socketSpecs: HVY_SOCKET_SPECS,
   }),
+  Object.freeze({
+    packId: REL_PACK_ID,
+    expectedCount: 6,
+    entries: ENCHANTED_RELIC_ENTRIES,
+    socketSpecs: REL_SOCKET_SPECS,
+  }),
 ]);
 
 function assertVec3(vec, label) {
@@ -223,9 +236,11 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
         throw new Error(`${pack.packId}/${entry.id}: missing ARMORY_SOCKET_SPECS entry`);
       }
       const classified = classifyArmoryEntry(entry);
-      // round5-armory.mjs routes off-hand arcane grimoire focuses via the off_hand_shield tag.
+      // round5-armory.mjs routes off-hand arcane focuses and lanterns via the off_hand_shield tag.
       const isFocusRoutedAsShield =
-        spec.kind === 'focus' && spec.weaponClass === 'focus' && classified.kind === 'shield';
+        spec.kind === 'focus' &&
+        (spec.weaponClass === 'focus' || spec.weaponClass === 'lantern') &&
+        classified.kind === 'shield';
       if (
         (!isFocusRoutedAsShield && spec.kind !== classified.kind) ||
         spec.combat_set !== classified.combat_set ||
@@ -353,6 +368,7 @@ async function main() {
   const { values } = parseArgs({
     options: {
       out: { type: 'string', default: DEFAULT_OUT },
+      write: { type: 'boolean', default: false },
       check: { type: 'boolean', default: false },
     },
   });

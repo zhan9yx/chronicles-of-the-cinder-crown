@@ -120,6 +120,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
 			"underdark": {"main_hand": "rga_underdark_drow_twin_daggers", "off_hand": ""},
+			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "off_morningstar_dawn_storm_lantern"},
 		},
 	},
 	"mage": {
@@ -137,8 +138,10 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		},
 		"regional_variants": {
 			"mistfen": {"main_hand": "rga_mistfen_willow_druid_staff", "off_hand": ""},
-			"underdark": {"main_hand": "rga_underdark_myconid_spore_wand", "off_hand": ""},
+			"underdark": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": "off_drow_abyssal_soul_chalice"},
 			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
+			"academy_astral": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
 		},
 	},
 	"scholar": {
@@ -157,20 +160,26 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		},
 		"regional_variants": {
 			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
+			"academy_astral": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
 		},
 	},
 	"cleric": {
 		"main_hand": "arc_wep_dawn_sunburst_scepter_mace",
 		"off_hand": "",
 		"regional_variants": {
-			"mistfen": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": ""},
+			"mistfen": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
+			"sunken_bell": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
 		},
 	},
 	"druid": {
 		"main_hand": "rga_mistfen_willow_druid_staff",
-		"off_hand": "",
+		"off_hand": "off_emeraldbough_spirit_bloom_totem",
 		"arcane_variants": {
 			"nature": "arc_wep_emerald_briar_heart_staff",
+		},
+		"regional_variants": {
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
+			"sunken_bell": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
 		},
 	},
 	"merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
@@ -198,8 +207,8 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"pyromancer": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": ""},
 	"frost_mage": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": ""},
 	"storm_artificer": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": ""},
-	"astral_sage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": ""},
-	"void_warlock": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": ""},
+	"astral_sage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
+	"void_warlock": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": "off_drow_abyssal_soul_chalice"},
 	"geomancer": {"main_hand": "arc_wep_runestone_basalt_greatstaff", "off_hand": ""},
 	"bard": {
 		"main_hand": "ins_elv_silverwoods_star_lyre",
@@ -236,6 +245,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"off_hand": "",
 		"regional_variants": {
 			"underdark": {"main_hand": "tl_udk_deepwell_crystal_pickaxe", "off_hand": ""},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": "off_copperanvil_deepdelve_miners_lamp"},
 		},
 	},
 	"cook": {
@@ -318,6 +328,27 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"silverwoods": {"main_hand": "hvy_silverwoods_heartwood_warstaff_maul", "off_hand": ""},
 		},
 	},
+	"gatewatch_scout": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"off_hand": "off_morningstar_dawn_storm_lantern",
+	},
+	"plague_friar": {
+		"main_hand": "rga_mistfen_abbey_bell_flail",
+		"off_hand": "off_sunken_bell_plague_censer",
+	},
+	"astromancer": {
+		"main_hand": "arc_wep_astral_orrery_scepter",
+		"off_hand": "off_silver_spire_astral_armillary_orb",
+	},
+	"deep_delver": {
+		"main_hand": "bld_copperanvil_runic_masterwork_dirk",
+		"tool": "tl_udk_deepwell_crystal_pickaxe",
+		"off_hand": "off_copperanvil_deepdelve_miners_lamp",
+	},
+	"drow_arcanist": {
+		"main_hand": "arc_wep_void_obsidian_wand",
+		"off_hand": "off_drow_abyssal_soul_chalice",
+	},
 }
 
 const CULTURAL_BARD_INSTRUMENTS: Dictionary = {
@@ -381,6 +412,15 @@ const REGIONAL_HEAVY_GREATWEAPONS: Dictionary = {
 	"steppe": "hvy_steppe_nomad_curved_nodachi_saber",
 	"cinder": "hvy_cinder_obsidian_executioner_blade",
 	"silverwoods": "hvy_silverwoods_heartwood_warstaff_maul",
+}
+
+const REGIONAL_OFFHAND_RELICS: Dictionary = {
+	"morningstar": "off_morningstar_dawn_storm_lantern",
+	"sunken_bell": "off_sunken_bell_plague_censer",
+	"silver_spire": "off_silver_spire_astral_armillary_orb",
+	"silverwoods": "off_emeraldbough_spirit_bloom_totem",
+	"copperanvil": "off_copperanvil_deepdelve_miners_lamp",
+	"drow": "off_drow_abyssal_soul_chalice",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -3683,6 +3723,23 @@ static func resolve_regional_heavy_greatweapon(culture_or_polity: String) -> Str
 	return str(REGIONAL_HEAVY_GREATWEAPONS["morningstar"])
 
 
+static func resolve_regional_offhand_relic(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_OFFHAND_RELICS.has(key):
+		return str(REGIONAL_OFFHAND_RELICS[key])
+	if key.contains("sunken_bell") or key.contains("mistfen") or key.contains("censer") or key.contains("friar") or key.contains("plague"):
+		return str(REGIONAL_OFFHAND_RELICS["sunken_bell"])
+	if key.contains("silver_spire") or key.contains("astral") or key.contains("armillary") or key.contains("astromancer") or key.contains("academy") or key.contains("orb"):
+		return str(REGIONAL_OFFHAND_RELICS["silver_spire"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("druid") or key.contains("totem") or key.contains("bloom"):
+		return str(REGIONAL_OFFHAND_RELICS["silverwoods"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("miner") or key.contains("delver") or key.contains("lamp"):
+		return str(REGIONAL_OFFHAND_RELICS["copperanvil"])
+	if key.contains("drow") or key.contains("underdark") or key.contains("chalice") or key.contains("warlock") or key.contains("cultist"):
+		return str(REGIONAL_OFFHAND_RELICS["drow"])
+	return str(REGIONAL_OFFHAND_RELICS["morningstar"])
+
+
 static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
 	var clean_item: String = item_id.strip_edges()
 	if not clean_item.is_empty():
@@ -3719,6 +3776,8 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 		var mapped_id: String = ""
 		if id_l.contains("spear") or id_l.contains("pike") or id_l.contains("halberd"):
 			mapped_id = str(role_map.get("spear", "c9_wpn_frostpass_armorbreak_pike"))
+		elif id_l.contains("censer") or id_l.contains("armillary") or id_l.contains("totem") or id_l.contains("chalice") or id_l.contains("miners_lamp"):
+			mapped_id = resolve_regional_offhand_relic(id_l if not id_l.is_empty() else role_l)
 		elif id_l.contains("grimoire") or id_l.contains("focus"):
 			mapped_id = resolve_regional_offhand_shield("silver_spire")
 		elif id_l.contains("shield") or weapon_slot == "off_hand":
@@ -3732,7 +3791,7 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 		elif id_l.contains("staff"):
 			mapped_id = "c9_wpn_astrolabe_brasshoop_staff"
 		elif id_l.contains("lantern"):
-			mapped_id = "c6_mhg_wep_lantern_shark_staff"
+			mapped_id = resolve_regional_offhand_relic("morningstar") if weapon_slot == "off_hand" else "c6_mhg_wep_lantern_shark_staff"
 		elif (weapon_slot == "tool" or id_l.contains("tool")) and not resolve_artisan_guild_tool(role_l).is_empty():
 			mapped_id = resolve_artisan_guild_tool(role_l)
 		elif (id_l.contains("instrument") or role_l == "bard") and role_map.has("main_hand"):

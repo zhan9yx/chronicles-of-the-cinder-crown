@@ -43,6 +43,7 @@ const EXPECTED_CHECK_IDS = [
   'subsystem_docs_link_integrity',
   'world_event_scheduler_bridge_coherence',
   'expansion_catalog_and_tool_motion_coherence',
+  'ecosystem_migration_bridge_coherence',
 ];
 
 function writeFile(root, rel, content) {
@@ -51,11 +52,11 @@ function writeFile(root, rel, content) {
   fs.writeFileSync(full, content);
 }
 
-test('runWorldIntegrationCoherence passes all 10 cross-subsystem checks via imported API', () => {
+test('runWorldIntegrationCoherence passes all 11 cross-subsystem checks via imported API', () => {
   const report = runWorldIntegrationCoherence({ rootDir: REPO_ROOT });
   assert.equal(report.ok, true, `Expected ok=true, got failures: ${JSON.stringify(report.summary.blockingFailures)}`);
-  assert.equal(report.summary.total, 10);
-  assert.equal(report.summary.pass, 10);
+  assert.equal(report.summary.total, 11);
+  assert.equal(report.summary.pass, 11);
   assert.equal(report.summary.fail, 0);
   assert.equal(report.summary.warn, 0);
   assert.deepEqual(report.summary.blockingFailures, []);
@@ -146,8 +147,8 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
   assert.equal(jsonRun.status, 0, `Unexpected exit ${jsonRun.status}: ${jsonRun.stderr}\n${jsonRun.stdout}`);
   const parsed = JSON.parse(jsonRun.stdout);
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.summary.total, 10);
-  assert.equal(parsed.summary.pass, 10);
+  assert.equal(parsed.summary.total, 11);
+  assert.equal(parsed.summary.pass, 11);
   assert.equal(parsed.summary.fail, 0);
   const jsonHygiene = findHygieneIssues(jsonRun.stdout);
   assert.equal(jsonHygiene.spacedMiddotCount, 0);
@@ -159,7 +160,7 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
     { cwd: REPO_ROOT, encoding: 'utf8' }
   );
   assert.equal(textRun.status, 0, `Unexpected exit ${textRun.status}: ${textRun.stderr}\n${textRun.stdout}`);
-  assert.ok(textRun.stdout.includes('10/10 pass'));
+  assert.ok(textRun.stdout.includes('11/11 pass'));
   const textHygiene = findHygieneIssues(textRun.stdout);
   assert.equal(textHygiene.spacedMiddotCount, 0);
   assert.equal(textHygiene.emojiCount, 0);

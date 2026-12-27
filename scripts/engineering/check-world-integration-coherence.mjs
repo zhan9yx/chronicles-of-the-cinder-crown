@@ -51,6 +51,12 @@ export const NPC_SOCIAL_GROUP_SOLVERS = Object.freeze([
   'compute_caravan_convoy_slots',
 ]);
 
+export const ECOSYSTEM_MIGRATION_SOLVERS = Object.freeze([
+  'resolve_diurnal_lair_shift',
+  'resolve_predator_prey_encounter',
+  'step_biome_ecosystem_migration',
+]);
+
 export const WAVE_3B_MODULAR_RACE_MODULES = Object.freeze([
   'half_orc_parts.js',
   'underdark_drow_parts.js',
@@ -1329,6 +1335,145 @@ export function checkExpansionCatalogAndToolMotionCoherence(rootDir = REPO_ROOT)
   };
 }
 
+// ---------------------------------------------------------------------------
+// Check 11: ecosystem_migration_bridge_coherence
+// ---------------------------------------------------------------------------
+export function checkEcosystemMigrationBridgeCoherence(rootDir = REPO_ROOT) {
+  const required = [
+    'rust/seed_core/src/ecosystem_migration.rs',
+    'rust/seed_gdext/src/npc_agent_node.rs',
+    'godot/scripts/world_services/world_society_service.gd',
+    'docs/REUSE_AND_SSOT_REGISTRY.md',
+    'docs/subsystems/ecosystem_foodchain_and_migration_ai.md',
+  ];
+  const missingFiles = required.filter((rel) => !fs.existsSync(path.join(rootDir, rel)));
+  if (missingFiles.length > 0) {
+    return failMissingFiles('ecosystem_migration_bridge_coherence', 'ecosystem_ai', missingFiles);
+  }
+
+  const migrationRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_core/src/ecosystem_migration.rs'),
+    'utf8'
+  );
+  const gdextRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_gdext/src/npc_agent_node.rs'),
+    'utf8'
+  );
+  const societyRaw = fs.readFileSync(
+    path.join(rootDir, 'godot/scripts/world_services/world_society_service.gd'),
+    'utf8'
+  );
+  const registryRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/REUSE_AND_SSOT_REGISTRY.md'),
+    'utf8'
+  );
+  const guideRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/subsystems/ecosystem_foodchain_and_migration_ai.md'),
+    'utf8'
+  );
+
+  const migTestIdx = migrationRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const migProdClean = stripRustComments(migTestIdx >= 0 ? migrationRaw.slice(0, migTestIdx) : migrationRaw);
+  const gdextTestIdx = gdextRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const gdextProdClean = stripRustComments(gdextTestIdx >= 0 ? gdextRaw.slice(0, gdextTestIdx) : gdextRaw);
+  const societyClean = stripLineComments(societyRaw, 'gd');
+
+  const missingRustSolvers = ECOSYSTEM_MIGRATION_SOLVERS.filter(
+    (fn) => !new RegExp(`\\bpub\\s+fn\\s+${fn}\\s*\\(`).test(migProdClean)
+  );
+  const rustPanicHits = [];
+  migProdClean.split(/\r?\n/).forEach((line, idx) => {
+    if (RUST_UNSAFE_OR_PANIC_RE.test(line)) {
+      rustPanicHits.push({ file: 'rust/seed_core/src/ecosystem_migration.rs', line: idx + 1, text: line.trim() });
+    }
+  });
+
+  const missingGdextExports = ECOSYSTEM_MIGRATION_SOLVERS.filter(
+    (fn) => !new RegExp(`#\\[func\\]\\s*pub\\s+fn\\s+${fn}_json\\s*\\(`).test(gdextProdClean)
+  );
+
+  const missingSocietyWrappers = ECOSYSTEM_MIGRATION_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func ${fn}(`)
+  );
+  const missingSocietyDuckChecks = ECOSYSTEM_MIGRATION_SOLVERS.filter(
+    (fn) => !societyClean.includes(`has_method("${fn}_json")`)
+  );
+  const missingSocietyFallbacks = ECOSYSTEM_MIGRATION_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func _fallback_${fn}(`)
+  );
+
+  const staticNodeAnnotations = [];
+  societyClean.split(/\r?\n/).forEach((line, idx) => {
+    if (STATIC_SEED_NODE_TYPE_RE.test(line)) {
+      staticNodeAnnotations.push({ line: idx + 1, text: line.trim() });
+    }
+  });
+
+  const registryIndexesGuide = /\[[^\]]+\]\(subsystems\/ecosystem_foodchain_and_migration_ai\.md\)/.test(
+    registryRaw
+  );
+  const registryHygiene = findHygieneIssues(registryRaw);
+  const guideHygiene = findHygieneIssues(guideRaw);
+  const hygieneViolationCount =
+    registryHygiene.spacedMiddotCount +
+    registryHygiene.emojiCount +
+    guideHygiene.spacedMiddotCount +
+    guideHygiene.emojiCount;
+
+  const gaps = [];
+  if (missingRustSolvers.length > 0) {
+    gaps.push(`missing ecosystem_migration.rs solver(s): ${missingRustSolvers.join(', ')}`);
+  }
+  if (rustPanicHits.length > 0) {
+    gaps.push(`${rustPanicHits.length} unwrap/expect/unsafe hit(s) in ecosystem_migration.rs prod code`);
+  }
+  if (missingGdextExports.length > 0) {
+    gaps.push(`missing #[func] JSON bridge(s) in npc_agent_node.rs: ${missingGdextExports.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyWrappers.length > 0) {
+    gaps.push(`missing wrapper(s) in world_society_service.gd: ${missingSocietyWrappers.join(', ')}`);
+  }
+  if (missingSocietyDuckChecks.length > 0) {
+    gaps.push(`missing duck-typed has_method check(s) in world_society_service.gd: ${missingSocietyDuckChecks.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyFallbacks.length > 0) {
+    gaps.push(`missing fallback(s) in world_society_service.gd: ${missingSocietyFallbacks.map((f) => `_fallback_${f}`).join(', ')}`);
+  }
+  if (staticNodeAnnotations.length > 0) {
+    gaps.push(`${staticNodeAnnotations.length} static Seed*Node annotation(s) in world_society_service.gd`);
+  }
+  if (!registryIndexesGuide) {
+    gaps.push('docs/REUSE_AND_SSOT_REGISTRY.md does not index subsystems/ecosystem_foodchain_and_migration_ai.md');
+  }
+  if (hygieneViolationCount > 0) {
+    gaps.push(`${hygieneViolationCount} hygiene violation(s) in ecosystem registry/guide docs`);
+  }
+
+  const ok = gaps.length === 0;
+  return {
+    id: 'ecosystem_migration_bridge_coherence',
+    category: 'ecosystem_ai',
+    status: ok ? 'pass' : 'fail',
+    blocking: true,
+    details: {
+      expectedSolvers: ECOSYSTEM_MIGRATION_SOLVERS.length,
+      missingRustSolvers,
+      rustPanicHits: rustPanicHits.slice(0, 20),
+      missingGdextExports: missingGdextExports.map((f) => `${f}_json`),
+      missingSocietyWrappers,
+      missingSocietyDuckChecks: missingSocietyDuckChecks.map((f) => `${f}_json`),
+      missingSocietyFallbacks: missingSocietyFallbacks.map((f) => `_fallback_${f}`),
+      staticNodeAnnotations: staticNodeAnnotations.slice(0, 20),
+      registryIndexesGuide,
+      registryHygiene,
+      guideHygiene,
+    },
+    message: ok
+      ? `ecosystem_migration.rs (${ECOSYSTEM_MIGRATION_SOLVERS.length}/3 solvers, 0 unwrap/expect/unsafe) bridged via 3 #[func] JSON exports in npc_agent_node.rs to duck-typed world_society_service.gd wrappers + fallbacks (0 static Seed*Node); docs/REUSE_AND_SSOT_REGISTRY.md indexes ecosystem_foodchain_and_migration_ai.md cleanly.`
+      : `Ecosystem migration bridge gap: ${gaps.join('; ')}.`,
+  };
+}
+
 export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
   const checks = [
     checkSubbiomeAtlasCoverage(rootDir),
@@ -1341,6 +1486,7 @@ export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
     checkSubsystemDocsLinkIntegrity(rootDir),
     checkWorldEventSchedulerBridgeCoherence(rootDir),
     checkExpansionCatalogAndToolMotionCoherence(rootDir),
+    checkEcosystemMigrationBridgeCoherence(rootDir),
   ];
   const summary = {
     total: checks.length,

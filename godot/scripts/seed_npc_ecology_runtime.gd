@@ -378,6 +378,66 @@ const REGIONAL_CHAMPION_LOADOUTS: Dictionary = {
 	},
 }
 
+## Verified armory_v1.json Wave 13D-1 regional NPC, scholar, cultist, and delver off-hand relic loadouts.
+const REGIONAL_OFFHAND_RELIC_LOADOUTS: Dictionary = {
+	"morningstar_gatewatch_scout": {
+		"weapon_id": "c9_wpn_dawn_giltridge_longsword",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "off_morningstar_dawn_storm_lantern",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T2",
+	},
+	"sunken_bell_quarantine_friar": {
+		"weapon_id": "rga_mistfen_abbey_bell_flail",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "off_sunken_bell_plague_censer",
+		"faction": "sunken_bell_order",
+		"region": "mistfen_sunken_bell",
+		"tier": "T3",
+	},
+	"silver_spire_astromancer": {
+		"weapon_id": "arc_wep_astral_orrery_scepter",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "off_silver_spire_astral_armillary_orb",
+		"faction": "silver_spire_academy",
+		"region": "silver_spire",
+		"tier": "T3",
+	},
+	"silverwoods_circle_druid": {
+		"weapon_id": "bld_silverwoods_twin_vine_leafblade",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "off_emeraldbough_spirit_bloom_totem",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"copperanvil_tunnel_delver": {
+		"weapon_id": "bld_copperanvil_runic_masterwork_dirk",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "off_copperanvil_deepdelve_miners_lamp",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T2",
+	},
+	"drow_ritual_arcanist": {
+		"weapon_id": "arc_wep_void_obsidian_wand",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "off_drow_abyssal_soul_chalice",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"cinder_cult_ritualist": {
+		"weapon_id": "mra_cult_t2_cinder_ritual_dagger",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "off_drow_abyssal_soul_chalice",
+		"faction": "cinder_abyss_cult",
+		"region": "cinder_abyss",
+		"tier": "T2",
+	},
+}
+
 const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
 	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
@@ -1556,6 +1616,8 @@ static func resolve_monster_weapon_profile(species_or_family: String, rank_or_ti
 		return (REGIONAL_RANGED_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	if REGIONAL_CHAMPION_LOADOUTS.has(fam_key):
 		return (REGIONAL_CHAMPION_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_OFFHAND_RELIC_LOADOUTS.has(fam_key):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	var matched_fam: String = ""
 	if MONSTER_ROLE_WEAPON_PROFILES.has(fam_key):
 		matched_fam = fam_key
@@ -1658,6 +1720,35 @@ static func resolve_regional_champion_loadout(archetype: String) -> Dictionary:
 		return (REGIONAL_CHAMPION_LOADOUTS["silverwoods_emerald_warden"] as Dictionary).duplicate(true)
 	if key.contains("morningstar") or key.contains("paladin") or key.contains("dawn"):
 		return (REGIONAL_CHAMPION_LOADOUTS["morningstar_dawn_paladin"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_offhand_relic_loadout(archetype_or_faction: String) -> Dictionary:
+	var key: String = archetype_or_faction.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_OFFHAND_RELIC_LOADOUTS.has(key):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_OFFHAND_RELIC_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_OFFHAND_RELIC_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("sunken_bell") or key.contains("mistfen") or key.contains("friar") or key.contains("censer"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["sunken_bell_quarantine_friar"] as Dictionary).duplicate(true)
+	if key.contains("silver_spire") or key.contains("astromancer") or key.contains("scholar") or key.contains("astral") or key.contains("armillary"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["silver_spire_astromancer"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("druid") or key.contains("totem"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["silverwoods_circle_druid"] as Dictionary).duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("delver") or key.contains("miner") or key.contains("lamp"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["copperanvil_tunnel_delver"] as Dictionary).duplicate(true)
+	if key.contains("cinder") or key.contains("cultist") or key.contains("cult"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["cinder_cult_ritualist"] as Dictionary).duplicate(true)
+	if key.contains("drow") or key.contains("underdark") or key.contains("arcanist") or key.contains("chalice"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["drow_ritual_arcanist"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("gatewatch") or key.contains("scout") or key.contains("lantern"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["morningstar_gatewatch_scout"] as Dictionary).duplicate(true)
 	return {}
 
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 282,
+  "count": 288,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -11876,6 +11876,252 @@
         0.27,
         1.575,
         0.2025
+      ]
+    },
+    "off_copperanvil_deepdelve_miners_lamp": {
+      "id": "off_copperanvil_deepdelve_miners_lamp",
+      "label": "铜砧深矿铆铁聚光安全灯",
+      "pack_id": "pack_enchanted_relics_and_lanterns",
+      "glb_path": "res://assets/catalog/off_copperanvil_deepdelve_miners_lamp.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.0055,
+        0.2035,
+        -0.1375
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        0.2035,
+        0.0165
+      ],
+      "bounds_min_m": [
+        -0.154,
+        0,
+        -0.154
+      ],
+      "bounds_max_m": [
+        0.154,
+        0.484,
+        0.154
+      ]
+    },
+    "off_drow_abyssal_soul_chalice": {
+      "id": "off_drow_abyssal_soul_chalice",
+      "label": "幽夜黑曜蛛骨冥火圣爵",
+      "pack_id": "pack_enchanted_relics_and_lanterns",
+      "glb_path": "res://assets/catalog/off_drow_abyssal_soul_chalice.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.105,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.345,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.13,
+        0,
+        -0.13
+      ],
+      "bounds_max_m": [
+        0.13,
+        0.46,
+        0.13
+      ]
+    },
+    "off_emeraldbough_spirit_bloom_totem": {
+      "id": "off_emeraldbough_spirit_bloom_totem",
+      "label": "翠枝银桦灵蕊缠藤图腾",
+      "pack_id": "pack_enchanted_relics_and_lanterns",
+      "glb_path": "res://assets/catalog/off_emeraldbough_spirit_bloom_totem.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.105,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.295,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.12,
+        0,
+        -0.12
+      ],
+      "bounds_max_m": [
+        0.12,
+        0.46,
+        0.12
+      ]
+    },
+    "off_morningstar_dawn_storm_lantern": {
+      "id": "off_morningstar_dawn_storm_lantern",
+      "label": "晨星破晓黄铜防风提灯",
+      "pack_id": "pack_enchanted_relics_and_lanterns",
+      "glb_path": "res://assets/catalog/off_morningstar_dawn_storm_lantern.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.0055,
+        0.4895,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        0.2145,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.143,
+        0,
+        -0.143
+      ],
+      "bounds_max_m": [
+        0.143,
+        0.506,
+        0.143
+      ]
+    },
+    "off_silver_spire_astral_armillary_orb": {
+      "id": "off_silver_spire_astral_armillary_orb",
+      "label": "银尖塔鎏金星穹浑仪法球",
+      "pack_id": "pack_enchanted_relics_and_lanterns",
+      "glb_path": "res://assets/catalog/off_silver_spire_astral_armillary_orb.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.095,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.285,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.14,
+        0,
+        -0.14
+      ],
+      "bounds_max_m": [
+        0.14,
+        0.46,
+        0.14
+      ]
+    },
+    "off_sunken_bell_plague_censer": {
+      "id": "off_sunken_bell_plague_censer",
+      "label": "沉钟教团青铜绿锈驱疫香炉",
+      "pack_id": "pack_enchanted_relics_and_lanterns",
+      "glb_path": "res://assets/catalog/off_sunken_bell_plague_censer.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.0055,
+        0.4785,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        0.1925,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.132,
+        0,
+        -0.132
+      ],
+      "bounds_max_m": [
+        0.132,
+        0.528,
+        0.132
       ]
     },
     "pol_blacksail_boarding_harpoon_pike": {

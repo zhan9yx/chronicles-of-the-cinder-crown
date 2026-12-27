@@ -160,7 +160,10 @@ function assertVec3(vec, label) {
   assert.ok(Array.isArray(vec) && vec.length === 3 && vec.every(Number.isFinite), label);
 }
 
-test('1. sync-wave2-6-armory.mjs --check parity and 282 sorted entries in godot/data/armory_v1.json', () => {
+const EXPECTED_SYNCED_COUNT = WAVE26_PACKS.reduce((sum, pack) => sum + pack.expectedCount, 0);
+const EXPECTED_ARMORY_COUNT = 190 + EXPECTED_SYNCED_COUNT;
+
+test('1. sync-wave2-6-armory.mjs --check parity and 288 sorted entries in godot/data/armory_v1.json', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
@@ -169,10 +172,10 @@ test('1. sync-wave2-6-armory.mjs --check parity and 282 sorted entries in godot/
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
   assert.equal(preservedCount, 190);
-  assert.equal(addedCount, 92);
-  assert.equal(armory.count, 282);
+  assert.equal(addedCount, EXPECTED_SYNCED_COUNT);
+  assert.equal(armory.count, EXPECTED_ARMORY_COUNT);
   const keys = Object.keys(armory.entries);
-  assert.equal(keys.length, 282);
+  assert.equal(keys.length, EXPECTED_ARMORY_COUNT);
   assert.deepEqual(
     keys,
     [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -180,7 +183,7 @@ test('1. sync-wave2-6-armory.mjs --check parity and 282 sorted entries in godot/
   );
 });
 
-test('2. All 92 merged Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, and Wave 12 entries carry calibrated sockets, bounds, and orthonormal frames', () => {
+test('2. All merged Wave 2-13 armory entries carry calibrated sockets, bounds, and orthonormal frames', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const combatSets = new Set(readJson('data/motion_library/v2/combat_sets.json').combatSets.map((c) => c.setId));
   let totalNew = 0;
@@ -201,7 +204,11 @@ test('2. All 92 merged Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, and Wave 12 e
         assert.deepEqual(profile.tip_m, [], `${entry.id} ${profile.kind} tip_m should be []`);
       } else {
         assert.ok(combatSets.has(profile.combat_set), `${entry.id} unknown combat_set ${profile.combat_set}`);
-        if (profile.kind === 'shield' && profile.id !== 'shd_scholar_chained_astral_grimoire') {
+        if (
+          profile.kind === 'shield' &&
+          profile.id !== 'shd_scholar_chained_astral_grimoire' &&
+          !profile.id.startsWith('off_')
+        ) {
           assert.deepEqual(profile.tip_m, [], `${entry.id} shield tip_m should be []`);
         } else {
           assertVec3(profile.tip_m, `${entry.id}.tip_m`);
@@ -238,10 +245,10 @@ test('2. All 92 merged Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, and Wave 12 e
       }
     }
   }
-  assert.equal(totalNew, 92);
+  assert.equal(totalNew, EXPECTED_SYNCED_COUNT);
 });
 
-test('3. All referenced monster/NPC weapon, instrument, tool, shield, ranged, polearm, blade, greatweapon, and boss IDs exist in armory_v1.json and all 92 merged entries are live-wired', () => {
+test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ranged, polearm, blade, greatweapon, and boss IDs exist in armory_v1.json and all merged entries are live-wired', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const ecoSrc = readText('godot/scripts/seed_npc_ecology_runtime.gd');
   const compSrc = readText('godot/scripts/seed_wilderness_composition.gd');
@@ -252,11 +259,13 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, ranged, po
   const legendaryBossBlock = extractConstBlock(ecoSrc, 'LEGENDARY_BOSS_WEAPONS', '{', '}');
   const regionalRangedLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_RANGED_LOADOUTS', '{', '}');
   const regionalChampionLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_CHAMPION_LOADOUTS', '{', '}');
+  const regionalOffhandRelicLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_OFFHAND_RELIC_LOADOUTS', '{', '}');
   const campDefaultsBlock = extractConstBlock(compSrc, 'CAMP_ROLE_WEAPON_DEFAULTS', '{', '}');
   const npcProfBlock = extractConstBlock(npcSrc, 'PROFESSION_ARMORY_WEAPONS', '{', '}');
   const bardInstrumentsBlock = extractConstBlock(npcSrc, 'CULTURAL_BARD_INSTRUMENTS', '{', '}');
   const artisanToolsBlock = extractConstBlock(npcSrc, 'ARTISAN_GUILD_TOOLS', '{', '}');
   const regionalShieldsBlock = extractConstBlock(npcSrc, 'REGIONAL_OFFHAND_SHIELDS', '{', '}');
+  const regionalOffhandRelicsBlock = extractConstBlock(npcSrc, 'REGIONAL_OFFHAND_RELICS', '{', '}');
   const regionalRangedBlock = extractConstBlock(npcSrc, 'REGIONAL_RANGED_ARMS', '{', '}');
   const regionalPolearmsBlock = extractConstBlock(npcSrc, 'REGIONAL_POLEARM_WEAPONS', '{', '}');
   const regionalBladesBlock = extractConstBlock(npcSrc, 'REGIONAL_AGILE_BLADES', '{', '}');
@@ -359,23 +368,26 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, ranged, po
   const bardIds = extractFlatDictValues(bardInstrumentsBlock);
   const toolIds = extractFlatDictValues(artisanToolsBlock);
   const shieldIds = extractFlatDictValues(regionalShieldsBlock);
+  const offhandRelicIds = extractFlatDictValues(regionalOffhandRelicsBlock);
   const rangedIds = extractFlatDictValues(regionalRangedBlock);
   const polearmIds = extractFlatDictValues(regionalPolearmsBlock);
   const bladeIds = extractFlatDictValues(regionalBladesBlock);
   const heavyIds = extractFlatDictValues(regionalHeavyBlock);
   const regionalLoadoutIds = extractAllWeaponValues(regionalRangedLoadoutsBlock);
   const championLoadoutIds = extractAllWeaponValues(regionalChampionLoadoutsBlock);
+  const offhandRelicLoadoutIds = extractAllWeaponValues(regionalOffhandRelicLoadoutsBlock);
   const legendaryIds = extractAllWeaponValues(legendaryBossBlock);
   const npcProfIds = extractAllWeaponValues(npcProfBlock);
   assert.equal(bardIds.size, 6);
   assert.equal(toolIds.size, 6);
   assert.equal(shieldIds.size, 6);
+  assert.equal(offhandRelicIds.size, 6);
   assert.equal(rangedIds.size, 6);
   assert.equal(polearmIds.size, 6);
   assert.equal(bladeIds.size, 6);
   assert.equal(heavyIds.size, 6);
   assert.equal(legendaryIds.size, 6);
-  for (const id of [...bardIds, ...toolIds, ...shieldIds, ...rangedIds, ...polearmIds, ...bladeIds, ...heavyIds]) {
+  for (const id of [...bardIds, ...toolIds, ...shieldIds, ...offhandRelicIds, ...rangedIds, ...polearmIds, ...bladeIds, ...heavyIds]) {
     assert.ok(npcProfIds.has(id), `PROFESSION_ARMORY_WEAPONS missing synced entry ${id}`);
   }
   for (const id of rangedIds) {
@@ -384,6 +396,9 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, ranged, po
   for (const id of [...polearmIds, ...bladeIds, ...heavyIds]) {
     assert.ok(championLoadoutIds.has(id), `REGIONAL_CHAMPION_LOADOUTS missing Wave 12 weapon ${id}`);
   }
+  for (const id of offhandRelicIds) {
+    assert.ok(offhandRelicLoadoutIds.has(id), `REGIONAL_OFFHAND_RELIC_LOADOUTS missing Wave 13D-1 relic ${id}`);
+  }
 
   const referencedIds = new Set([
     ...extractAllWeaponValues(monsterProfilesBlock),
@@ -391,11 +406,13 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, ranged, po
     ...legendaryIds,
     ...regionalLoadoutIds,
     ...championLoadoutIds,
+    ...offhandRelicLoadoutIds,
     ...extractAllWeaponValues(campDefaultsBlock),
     ...npcProfIds,
     ...bardIds,
     ...toolIds,
     ...shieldIds,
+    ...offhandRelicIds,
     ...rangedIds,
     ...polearmIds,
     ...bladeIds,
@@ -405,9 +422,9 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, ranged, po
     assert.ok(armory[wid], `Referenced weapon ID ${wid} missing from godot/data/armory_v1.json`);
   }
 
-  // Every single one of the 92 merged sculpted entries must be live-referenced across monster/NPC/boss tables.
+  // Every single one of the merged sculpted entries must be live-referenced across monster/NPC/boss tables.
   const wave26Ids = WAVE26_PACKS.flatMap((p) => p.entries.map((e) => e.id));
-  assert.equal(wave26Ids.length, 92);
+  assert.equal(wave26Ids.length, EXPECTED_SYNCED_COUNT);
   const unwired = wave26Ids.filter((id) => !referencedIds.has(id));
   assert.deepEqual(unwired, [], `Unwired merged armory entries: ${unwired.join(', ')}`);
 
