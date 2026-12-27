@@ -33,6 +33,20 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"desert": {"main_hand": "rga_desert_scimitar_sunblade", "off_hand": "rga_desert_caravan_bronze_buckler"},
 			"steppe": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
 			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"silverwoods": {"main_hand": "c9_wpn_silvermoon_birch_spear", "spear": "c9_wpn_silvermoon_birch_spear", "off_hand": "shd_silverwoods_living_oak_kite_shield"},
+			"drow": {"main_hand": "mra_drow_t2_venom_curved_sabre", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "spear": "rng_ironthorn_barbed_frost_javelin", "off_hand": "rga_frostgate_glacier_tower_shield"},
+		},
+	},
+	"paladin": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+		"regional_variants": {
+			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"silverwoods": {"main_hand": "c9_wpn_silvermoon_birch_spear", "off_hand": "shd_silverwoods_living_oak_kite_shield"},
 		},
 	},
 	"town_guard": {
@@ -67,6 +81,10 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
 			"underdark": {"main_hand": "mra_drow_t3_spidersilk_hand_crossbow", "off_hand": ""},
+			"silverwoods": {"main_hand": "rng_silverwoods_starbough_longbow", "off_hand": ""},
+			"copperanvil": {"main_hand": "rng_copperanvil_geared_heavy_arbalest", "off_hand": ""},
+			"blacksail": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "off_hand": ""},
 		},
 	},
 	"ranger": {
@@ -75,6 +93,24 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
 			"underdark": {"main_hand": "mra_drow_t3_spidersilk_hand_crossbow", "off_hand": ""},
+			"silverwoods": {"main_hand": "rng_silverwoods_starbough_longbow", "off_hand": ""},
+			"copperanvil": {"main_hand": "rng_copperanvil_geared_heavy_arbalest", "off_hand": ""},
+			"steppe_nomad": {"main_hand": "rng_steppe_composite_horse_bow", "off_hand": ""},
+			"blacksail": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+			"drow": {"main_hand": "rng_drow_hand_spider_crossbow", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "off_hand": ""},
+		},
+	},
+	"archer": {
+		"main_hand": "rng_silverwoods_starbough_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"silverwoods": {"main_hand": "rng_silverwoods_starbough_longbow", "off_hand": ""},
+			"copperanvil": {"main_hand": "rng_copperanvil_geared_heavy_arbalest", "off_hand": ""},
+			"steppe": {"main_hand": "rng_steppe_composite_horse_bow", "off_hand": ""},
+			"blacksail": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+			"drow": {"main_hand": "rng_drow_hand_spider_crossbow", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "off_hand": ""},
 		},
 	},
 	"scout": {
@@ -87,7 +123,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	},
 	"mage": {
 		"main_hand": "c9_wpn_astrolabe_brasshoop_staff",
-		"off_hand": "",
+		"off_hand": "shd_scholar_chained_astral_grimoire",
 		"arcane_variants": {
 			"fire": "arc_wep_pyroclasm_ember_wand",
 			"frost": "arc_wep_glacier_prism_staff",
@@ -101,12 +137,13 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"mistfen": {"main_hand": "rga_mistfen_willow_druid_staff", "off_hand": ""},
 			"underdark": {"main_hand": "rga_underdark_myconid_spore_wand", "off_hand": ""},
+			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
 		},
 	},
 	"scholar": {
 		"main_hand": "c9_wpn_astrolabe_brasshoop_staff",
 		"tool": "tl_ast_scholar_brass_dividers",
-		"off_hand": "",
+		"off_hand": "shd_scholar_chained_astral_grimoire",
 		"arcane_variants": {
 			"arcane": "arc_wep_astral_orrery_scepter",
 			"frost": "arc_wep_glacier_prism_staff",
@@ -116,6 +153,9 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"shadow": "arc_wep_void_obsidian_wand",
 			"nature": "arc_wep_emerald_briar_heart_staff",
 			"earth": "arc_wep_runestone_basalt_greatstaff",
+		},
+		"regional_variants": {
+			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
 		},
 	},
 	"cleric": {
@@ -146,7 +186,14 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"steppe_rider": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
 	"copperanvil_smith": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
 	"myconid_adept": {"main_hand": "rga_underdark_myconid_spore_wand", "off_hand": ""},
-	"pirate": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+	"pirate": {
+		"main_hand": "mra_pirate_t1_boarding_cutlass",
+		"off_hand": "mra_pirate_t2_barnacle_buckler",
+		"regional_variants": {
+			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "shd_blacksail_studded_buckler_and_hook"},
+			"blacksail_gunner": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+		},
+	},
 	"pyromancer": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": ""},
 	"frost_mage": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": ""},
 	"storm_artificer": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": ""},
@@ -216,6 +263,24 @@ const ARTISAN_GUILD_TOOLS: Dictionary = {
 	"miner": "tl_udk_deepwell_crystal_pickaxe",
 	"scholar": "tl_ast_scholar_brass_dividers",
 	"cook": "tl_tvn_master_cook_copper_ladle",
+}
+
+const REGIONAL_OFFHAND_SHIELDS: Dictionary = {
+	"morningstar": "shd_morningstar_suncrest_heater_shield",
+	"copperanvil": "shd_copperanvil_riveted_tower_bulwark",
+	"silverwoods": "shd_silverwoods_living_oak_kite_shield",
+	"blacksail": "shd_blacksail_studded_buckler_and_hook",
+	"drow": "shd_drow_chitin_crescent_targe",
+	"silver_spire": "shd_scholar_chained_astral_grimoire",
+}
+
+const REGIONAL_RANGED_ARMS: Dictionary = {
+	"silverwoods": "rng_silverwoods_starbough_longbow",
+	"copperanvil": "rng_copperanvil_geared_heavy_arbalest",
+	"steppe": "rng_steppe_composite_horse_bow",
+	"blacksail": "rng_blacksail_flintlock_boarding_blunderbuss",
+	"drow": "rng_drow_hand_spider_crossbow",
+	"ironthorn": "rng_ironthorn_barbed_frost_javelin",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -3433,6 +3498,40 @@ static func resolve_artisan_guild_tool(profession: String) -> String:
 			return ""
 
 
+static func resolve_regional_offhand_shield(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_OFFHAND_SHIELDS.has(key):
+		return str(REGIONAL_OFFHAND_SHIELDS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("dwf"):
+		return str(REGIONAL_OFFHAND_SHIELDS["copperanvil"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf"):
+		return str(REGIONAL_OFFHAND_SHIELDS["silverwoods"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("corsair"):
+		return str(REGIONAL_OFFHAND_SHIELDS["blacksail"])
+	if key.contains("drow") or key.contains("underdark"):
+		return str(REGIONAL_OFFHAND_SHIELDS["drow"])
+	if key.contains("silver_spire") or key.contains("scholar") or key.contains("astral") or key.contains("academy") or key.contains("mage"):
+		return str(REGIONAL_OFFHAND_SHIELDS["silver_spire"])
+	return str(REGIONAL_OFFHAND_SHIELDS["morningstar"])
+
+
+static func resolve_regional_ranged_weapon(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_RANGED_ARMS.has(key):
+		return str(REGIONAL_RANGED_ARMS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("arbalest"):
+		return str(REGIONAL_RANGED_ARMS["copperanvil"])
+	if key.contains("steppe") or key.contains("nomad") or key.contains("khan"):
+		return str(REGIONAL_RANGED_ARMS["steppe"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("corsair"):
+		return str(REGIONAL_RANGED_ARMS["blacksail"])
+	if key.contains("drow") or key.contains("underdark"):
+		return str(REGIONAL_RANGED_ARMS["drow"])
+	if key.contains("ironthorn") or key.contains("alpine") or key.contains("frost") or key.contains("javelin"):
+		return str(REGIONAL_RANGED_ARMS["ironthorn"])
+	return str(REGIONAL_RANGED_ARMS["silverwoods"])
+
+
 func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = "", weapon_slot: String = "main_hand") -> Dictionary:
 	var clean_id: String = weapon_id.strip_edges()
 	var profile: Dictionary = Armory.profile(clean_id) if not clean_id.is_empty() else {}
@@ -3443,8 +3542,12 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 		var mapped_id: String = ""
 		if id_l.contains("spear") or id_l.contains("pike") or id_l.contains("halberd"):
 			mapped_id = str(role_map.get("spear", "c9_wpn_frostpass_armorbreak_pike"))
+		elif id_l.contains("grimoire") or id_l.contains("focus"):
+			mapped_id = resolve_regional_offhand_shield("silver_spire")
 		elif id_l.contains("shield") or weapon_slot == "off_hand":
 			mapped_id = str(role_map.get("off_hand", "c9_wpn_holycrest_gilt_towershield"))
+		elif id_l.contains("crossbow") or id_l.contains("blunderbuss") or id_l.contains("javelin"):
+			mapped_id = resolve_regional_ranged_weapon(id_l)
 		elif id_l.contains("hammer") or id_l.contains("mace"):
 			mapped_id = "c2_wep_copperanvil_runic_warhammer"
 		elif id_l.contains("bow"):

@@ -247,6 +247,58 @@ const LEGENDARY_BOSS_WEAPONS: Dictionary = {
 	},
 }
 
+## Verified armory_v1.json Wave 11A-2 regional ranged specialist loadouts.
+const REGIONAL_RANGED_LOADOUTS: Dictionary = {
+	"silverwoods_warden_archer": {
+		"weapon_id": "rng_silverwoods_starbough_longbow",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"copperanvil_arbalestier": {
+		"weapon_id": "rng_copperanvil_geared_heavy_arbalest",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"steppe_horse_archer": {
+		"weapon_id": "rng_steppe_composite_horse_bow",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "neutral_steppe_nomad_khanate",
+		"region": "steppe",
+		"tier": "T2",
+	},
+	"blacksail_corsair_gunner": {
+		"weapon_id": "rng_blacksail_flintlock_boarding_blunderbuss",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "black_sail_brotherhood",
+		"region": "blacksail",
+		"tier": "T2",
+	},
+	"drow_crossbow_raider": {
+		"weapon_id": "rng_drow_hand_spider_crossbow",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "shd_drow_chitin_crescent_targe",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"ironthorn_frost_skirmisher": {
+		"weapon_id": "rng_ironthorn_barbed_frost_javelin",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T2",
+	},
+}
+
 const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
 	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
@@ -1421,6 +1473,8 @@ static func _normalize_weapon_tier(raw_tier: String) -> String:
 
 static func resolve_monster_weapon_profile(species_or_family: String, rank_or_tier: String = "T0", role: String = "") -> Dictionary:
 	var fam_key: String = species_or_family.strip_edges().to_lower()
+	if REGIONAL_RANGED_LOADOUTS.has(fam_key):
+		return (REGIONAL_RANGED_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	var matched_fam: String = ""
 	if MONSTER_ROLE_WEAPON_PROFILES.has(fam_key):
 		matched_fam = fam_key
@@ -1465,6 +1519,33 @@ static func resolve_legendary_boss_weapon(boss_id: String) -> Dictionary:
 		var src_id: String = str(rec.get("boss_source_id", "")).to_lower()
 		if key == src_id or key.contains(arch_key) or (not src_id.is_empty() and key.contains(src_id)):
 			return rec.duplicate(true)
+	return {}
+
+
+static func resolve_regional_ranged_loadout(archetype_or_faction: String) -> Dictionary:
+	var key: String = archetype_or_faction.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_RANGED_LOADOUTS.has(key):
+		return (REGIONAL_RANGED_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_RANGED_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_RANGED_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("underdark") or key.contains("drow"):
+		return (REGIONAL_RANGED_LOADOUTS["drow_crossbow_raider"] as Dictionary).duplicate(true)
+	if key.contains("pirate") or key.contains("corsair") or key.contains("greyharbor"):
+		return (REGIONAL_RANGED_LOADOUTS["blacksail_corsair_gunner"] as Dictionary).duplicate(true)
+	if key.contains("dwarf") or key.contains("arbalest"):
+		return (REGIONAL_RANGED_LOADOUTS["copperanvil_arbalestier"] as Dictionary).duplicate(true)
+	if key.contains("nomad") or key.contains("khan"):
+		return (REGIONAL_RANGED_LOADOUTS["steppe_horse_archer"] as Dictionary).duplicate(true)
+	if key.contains("alpine") or key.contains("frost") or key.contains("javelin"):
+		return (REGIONAL_RANGED_LOADOUTS["ironthorn_frost_skirmisher"] as Dictionary).duplicate(true)
+	if key.contains("elf") or key.contains("emerald_bough"):
+		return (REGIONAL_RANGED_LOADOUTS["silverwoods_warden_archer"] as Dictionary).duplicate(true)
 	return {}
 
 

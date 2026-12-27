@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Reproducibly merge Wave 2-6 and Wave 10A sculpted weapon/tool/instrument packs
- * into godot/data/armory_v1.json:
+ * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, and Wave 11A-2 sculpted
+ * weapon/tool/instrument/shield/ranged packs into godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
  * - pack_arcane_focuses_and_relics (8)
  * - pack_cultural_bard_instruments (6)
  * - pack_artisan_guild_tools (6)
  * - pack_legendary_boss_weapons (6)
+ * - pack_regional_shields_and_offhands (6)
+ * - pack_regional_ranged_and_siege_arms (6)
  *
  * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
@@ -47,6 +49,16 @@ import {
   ARMORY_SOCKET_SPECS as LGD_SOCKET_SPECS,
   PACK_ID as LGD_PACK_ID,
 } from '../../src/content/packs/weapons_tools/legendary_boss_weapons/index.js';
+import {
+  REGIONAL_SHIELD_OFFHAND_ENTRIES,
+  ARMORY_SOCKET_SPECS as SHD_SOCKET_SPECS,
+  PACK_ID as SHD_PACK_ID,
+} from '../../src/content/packs/weapons_tools/regional_shields_and_offhands/index.js';
+import {
+  REGIONAL_RANGED_ENTRIES,
+  ARMORY_SOCKET_SPECS as RNG_SOCKET_SPECS,
+  PACK_ID as RNG_PACK_ID,
+} from '../../src/content/packs/weapons_tools/regional_ranged_and_siege_arms/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -93,6 +105,18 @@ export const WAVE26_PACKS = Object.freeze([
     expectedCount: 6,
     entries: LEGENDARY_BOSS_WEAPON_ENTRIES,
     socketSpecs: LGD_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: SHD_PACK_ID,
+    expectedCount: 6,
+    entries: REGIONAL_SHIELD_OFFHAND_ENTRIES,
+    socketSpecs: SHD_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: RNG_PACK_ID,
+    expectedCount: 6,
+    entries: REGIONAL_RANGED_ENTRIES,
+    socketSpecs: RNG_SOCKET_SPECS,
   }),
 ]);
 
@@ -163,8 +187,11 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
         throw new Error(`${pack.packId}/${entry.id}: missing ARMORY_SOCKET_SPECS entry`);
       }
       const classified = classifyArmoryEntry(entry);
+      // round5-armory.mjs routes off-hand arcane grimoire focuses via the off_hand_shield tag.
+      const isFocusRoutedAsShield =
+        spec.kind === 'focus' && spec.weaponClass === 'focus' && classified.kind === 'shield';
       if (
-        spec.kind !== classified.kind ||
+        (!isFocusRoutedAsShield && spec.kind !== classified.kind) ||
         spec.combat_set !== classified.combat_set ||
         spec.hand !== classified.hand ||
         spec.primary_side !== classified.primary_side
@@ -207,7 +234,13 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
       if (!Array.isArray(spec.secondary_m)) {
         throw new Error(`${entry.id}: secondary_m must be an array`);
       }
-      if (classified.hand === 'two') {
+      // Compact hand crossbows authored strictly as one-handed carry an empty secondary grip.
+      const isOneHandCrossbow =
+        classified.kind === 'crossbow' &&
+        entry.weaponMeta?.handedness === 'one_hand' &&
+        spec.secondary_m.length === 0;
+      const effectiveHand = isOneHandCrossbow ? 'one' : classified.hand;
+      if (effectiveHand === 'two') {
         assertVec3(spec.secondary_m, `${entry.id}.secondary_m`);
         if (Math.hypot(...diff(spec.grip_m, spec.secondary_m)) < 0.03) {
           throw new Error(`${entry.id}: two-handed grip separation < 0.03m`);
@@ -228,7 +261,7 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
         glb_path: `res://assets/catalog/${entry.id}.glb`,
         kind: classified.kind,
         combat_set: classified.combat_set,
-        hand: classified.hand,
+        hand: effectiveHand,
         primary_side: classified.primary_side,
         grip_m: [...spec.grip_m],
         secondary_m: [...spec.secondary_m],

@@ -160,7 +160,7 @@ function assertVec3(vec, label) {
   assert.ok(Array.isArray(vec) && vec.length === 3 && vec.every(Number.isFinite), label);
 }
 
-test('1. sync-wave2-6-armory.mjs --check parity and 252 sorted entries in godot/data/armory_v1.json', () => {
+test('1. sync-wave2-6-armory.mjs --check parity and 264 sorted entries in godot/data/armory_v1.json', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
@@ -169,10 +169,10 @@ test('1. sync-wave2-6-armory.mjs --check parity and 252 sorted entries in godot/
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
   assert.equal(preservedCount, 190);
-  assert.equal(addedCount, 62);
-  assert.equal(armory.count, 252);
+  assert.equal(addedCount, 74);
+  assert.equal(armory.count, 264);
   const keys = Object.keys(armory.entries);
-  assert.equal(keys.length, 252);
+  assert.equal(keys.length, 264);
   assert.deepEqual(
     keys,
     [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -180,7 +180,7 @@ test('1. sync-wave2-6-armory.mjs --check parity and 252 sorted entries in godot/
   );
 });
 
-test('2. All 62 merged Wave 2-6 and Wave 10A entries carry calibrated sockets, bounds, and orthonormal frames', () => {
+test('2. All 74 merged Wave 2-6, Wave 10A, Wave 10B-3, and Wave 11A-2 entries carry calibrated sockets, bounds, and orthonormal frames', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const combatSets = new Set(readJson('data/motion_library/v2/combat_sets.json').combatSets.map((c) => c.setId));
   let totalNew = 0;
@@ -201,7 +201,7 @@ test('2. All 62 merged Wave 2-6 and Wave 10A entries carry calibrated sockets, b
         assert.deepEqual(profile.tip_m, [], `${entry.id} ${profile.kind} tip_m should be []`);
       } else {
         assert.ok(combatSets.has(profile.combat_set), `${entry.id} unknown combat_set ${profile.combat_set}`);
-        if (profile.kind === 'shield') {
+        if (profile.kind === 'shield' && profile.id !== 'shd_scholar_chained_astral_grimoire') {
           assert.deepEqual(profile.tip_m, [], `${entry.id} shield tip_m should be []`);
         } else {
           assertVec3(profile.tip_m, `${entry.id}.tip_m`);
@@ -220,6 +220,10 @@ test('2. All 62 merged Wave 2-6 and Wave 10A entries carry calibrated sockets, b
       for (let i = 0; i < 3; i += 1) {
         assert.ok(profile.bounds_min_m[i] <= profile.bounds_max_m[i], `${entry.id} inverted bounds`);
       }
+      if (profile.id === 'rng_drow_hand_spider_crossbow') {
+        assert.equal(profile.hand, 'one', `${entry.id} must remain one-handed`);
+        assert.deepEqual(profile.secondary_m, [], `${entry.id} secondary_m must be []`);
+      }
       if (profile.hand === 'two') {
         assertVec3(profile.secondary_m, `${entry.id}.secondary_m`);
         const sep = Math.hypot(...profile.grip_m.map((v, i) => v - profile.secondary_m[i]));
@@ -234,10 +238,10 @@ test('2. All 62 merged Wave 2-6 and Wave 10A entries carry calibrated sockets, b
       }
     }
   }
-  assert.equal(totalNew, 62);
+  assert.equal(totalNew, 74);
 });
 
-test('3. All referenced monster/NPC weapon, instrument, tool, and boss IDs exist in armory_v1.json and all 62 merged entries are live-wired', () => {
+test('3. All referenced monster/NPC weapon, instrument, tool, shield, ranged, and boss IDs exist in armory_v1.json and all 74 merged entries are live-wired', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const ecoSrc = readText('godot/scripts/seed_npc_ecology_runtime.gd');
   const compSrc = readText('godot/scripts/seed_wilderness_composition.gd');
@@ -246,10 +250,13 @@ test('3. All referenced monster/NPC weapon, instrument, tool, and boss IDs exist
   const monsterProfilesBlock = extractConstBlock(ecoSrc, 'MONSTER_ROLE_WEAPON_PROFILES', '{', '}');
   const specialRolesBlock = extractConstBlock(ecoSrc, 'CAMP_ROLE_SPECIAL_WEAPONS', '{', '}');
   const legendaryBossBlock = extractConstBlock(ecoSrc, 'LEGENDARY_BOSS_WEAPONS', '{', '}');
+  const regionalRangedLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_RANGED_LOADOUTS', '{', '}');
   const campDefaultsBlock = extractConstBlock(compSrc, 'CAMP_ROLE_WEAPON_DEFAULTS', '{', '}');
   const npcProfBlock = extractConstBlock(npcSrc, 'PROFESSION_ARMORY_WEAPONS', '{', '}');
   const bardInstrumentsBlock = extractConstBlock(npcSrc, 'CULTURAL_BARD_INSTRUMENTS', '{', '}');
   const artisanToolsBlock = extractConstBlock(npcSrc, 'ARTISAN_GUILD_TOOLS', '{', '}');
+  const regionalShieldsBlock = extractConstBlock(npcSrc, 'REGIONAL_OFFHAND_SHIELDS', '{', '}');
+  const regionalRangedBlock = extractConstBlock(npcSrc, 'REGIONAL_RANGED_ARMS', '{', '}');
 
   const allFamilies = [
     'goblin', 'kobold', 'orc', 'boarfolk', 'skeleton', 'lizardfolk',
@@ -297,32 +304,65 @@ test('3. All referenced monster/NPC weapon, instrument, tool, and boss IDs exist
   }
   assert.ok(ecoSrc.includes('static func resolve_legendary_boss_weapon('), 'Missing resolve_legendary_boss_weapon');
 
+  for (const culture of ['morningstar', 'copperanvil', 'silverwoods', 'blacksail', 'drow', 'silver_spire']) {
+    assert.ok(regionalShieldsBlock.includes(`"${culture}":`), `REGIONAL_OFFHAND_SHIELDS missing ${culture}`);
+  }
+  for (const culture of ['silverwoods', 'copperanvil', 'steppe', 'blacksail', 'drow', 'ironthorn']) {
+    assert.ok(regionalRangedBlock.includes(`"${culture}":`), `REGIONAL_RANGED_ARMS missing ${culture}`);
+  }
+  assert.ok(npcSrc.includes('static func resolve_regional_offhand_shield('), 'Missing resolve_regional_offhand_shield');
+  assert.ok(npcSrc.includes('static func resolve_regional_ranged_weapon('), 'Missing resolve_regional_ranged_weapon');
+
+  for (const specialist of [
+    'silverwoods_warden_archer',
+    'copperanvil_arbalestier',
+    'steppe_horse_archer',
+    'blacksail_corsair_gunner',
+    'drow_crossbow_raider',
+    'ironthorn_frost_skirmisher',
+  ]) {
+    assert.ok(regionalRangedLoadoutsBlock.includes(`"${specialist}":`), `REGIONAL_RANGED_LOADOUTS missing ${specialist}`);
+  }
+  assert.ok(ecoSrc.includes('static func resolve_regional_ranged_loadout('), 'Missing resolve_regional_ranged_loadout');
+
   const bardIds = extractFlatDictValues(bardInstrumentsBlock);
   const toolIds = extractFlatDictValues(artisanToolsBlock);
+  const shieldIds = extractFlatDictValues(regionalShieldsBlock);
+  const rangedIds = extractFlatDictValues(regionalRangedBlock);
+  const regionalLoadoutIds = extractAllWeaponValues(regionalRangedLoadoutsBlock);
   const legendaryIds = extractAllWeaponValues(legendaryBossBlock);
   const npcProfIds = extractAllWeaponValues(npcProfBlock);
   assert.equal(bardIds.size, 6);
   assert.equal(toolIds.size, 6);
+  assert.equal(shieldIds.size, 6);
+  assert.equal(rangedIds.size, 6);
   assert.equal(legendaryIds.size, 6);
-  for (const id of [...bardIds, ...toolIds]) {
-    assert.ok(npcProfIds.has(id), `PROFESSION_ARMORY_WEAPONS missing Wave 10A entry ${id}`);
+  for (const id of [...bardIds, ...toolIds, ...shieldIds, ...rangedIds]) {
+    assert.ok(npcProfIds.has(id), `PROFESSION_ARMORY_WEAPONS missing synced entry ${id}`);
+  }
+  for (const id of rangedIds) {
+    assert.ok(regionalLoadoutIds.has(id), `REGIONAL_RANGED_LOADOUTS missing ranged weapon ${id}`);
   }
 
   const referencedIds = new Set([
     ...extractAllWeaponValues(monsterProfilesBlock),
     ...extractAllWeaponValues(specialRolesBlock),
     ...legendaryIds,
+    ...regionalLoadoutIds,
     ...extractAllWeaponValues(campDefaultsBlock),
     ...npcProfIds,
     ...bardIds,
     ...toolIds,
+    ...shieldIds,
+    ...rangedIds,
   ]);
   for (const wid of referencedIds) {
     assert.ok(armory[wid], `Referenced weapon ID ${wid} missing from godot/data/armory_v1.json`);
   }
 
-  // Every single one of the 62 merged sculpted entries must be live-referenced across monster/NPC/boss tables.
+  // Every single one of the 74 merged sculpted entries must be live-referenced across monster/NPC/boss tables.
   const wave26Ids = WAVE26_PACKS.flatMap((p) => p.entries.map((e) => e.id));
+  assert.equal(wave26Ids.length, 74);
   const unwired = wave26Ids.filter((id) => !referencedIds.has(id));
   assert.deepEqual(unwired, [], `Unwired merged armory entries: ${unwired.join(', ')}`);
 
@@ -341,10 +381,15 @@ test('3. All referenced monster/NPC weapon, instrument, tool, and boss IDs exist
     const entry = armory[wid];
     assert.equal(cs, entry.combat_set, `${wid} legendary combat_set mismatch: ${cs} vs ${entry.combat_set}`);
   }
+  for (const m of stripGdComments(regionalRangedLoadoutsBlock).matchAll(/"weapon_id":\s*"([^"]+)",\s*"combat_set":\s*"([^"]+)"/g)) {
+    const [, wid, cs] = m;
+    const entry = armory[wid];
+    assert.equal(cs, entry.combat_set, `${wid} regional ranged combat_set mismatch: ${cs} vs ${entry.combat_set}`);
+  }
 
   // Preserve backward-compatible core profession keys on PROFESSION_ARMORY_WEAPONS.
-  for (const role of ['guard', 'town_guard', 'blacksmith', 'smith', 'hunter', 'ranger', 'scout', 'mage', 'scholar', 'merchant', 'harbor_merchant', 'harbor']) {
-    assert.ok(npcProfBlock.includes(`"${role}":`), `PROFESSION_ARMORY_WEAPONS missing legacy role ${role}`);
+  for (const role of ['guard', 'paladin', 'town_guard', 'blacksmith', 'smith', 'hunter', 'ranger', 'archer', 'scout', 'mage', 'scholar', 'merchant', 'harbor_merchant', 'harbor']) {
+    assert.ok(npcProfBlock.includes(`"${role}":`), `PROFESSION_ARMORY_WEAPONS missing role ${role}`);
   }
 });
 
