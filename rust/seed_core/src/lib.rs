@@ -15,6 +15,7 @@ pub mod cvox;
 pub mod dormant_region;
 pub mod ecology_ai;
 pub mod ecology_bands;
+pub mod ecosystem_migration;
 pub mod economy;
 pub mod entity;
 pub mod event_bus;
