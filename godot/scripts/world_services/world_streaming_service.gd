@@ -269,6 +269,7 @@ var _active_capital_interiors: Dictionary = {} # building_id -> Dictionary{root,
 var _capital_interior_root: Node3D = null
 var _wilderness_chunk_camp_ids: Dictionary = {} # chunk_key -> camp_id
 var _hydrated_monster_camps: Dictionary = {} # camp_id -> Dictionary{chunk_key, root_node, prop_nodes, actor_ids, archetype, lair_tier}
+var _hydrated_expansion_chunks: Dictionary = {} # chunk_key -> Dictionary{ok, chunk_key, sub_biome_id, polity_id, ...}
 
 var _districts: Array[Dictionary] = [
 	{
@@ -2164,6 +2165,7 @@ func cleanup_prop_dresser_and_wilderness() -> void:
 		_wilderness_chunk_root.free()
 	_wilderness_chunk_root = null
 	_wilderness_dressed_chunks.clear()
+	_hydrated_expansion_chunks.clear()
 	_wilderness_last_center_chunk = Vector2i(2147483647, 2147483647)
 	_wilderness_chunks_hydrated_total = 0
 	_wilderness_chunks_dehydrated_total = 0
@@ -2748,6 +2750,7 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 
 
 func dehydrate_wilderness_chunk_key(ckey: String) -> void:
+	unload_chunk_expansion_assets(ckey)
 	if not _wilderness_dressed_chunks.has(ckey):
 		return
 	var w: Variant = _world()
@@ -3047,9 +3050,27 @@ func _hydrate_single_wilderness_chunk(
 		"extras_root": extras_root,
 		"cached_extra_items": cached_extra_items,
 	}
+	var exp_belt_info: Dictionary = WildernessComposition.resolve_biome_belt(Vector2(center_x, center_z), _wilderness_atlas, biome_id)
+	var exp_belt_id: String = str(exp_belt_info.get("belt_id", ""))
+	var exp_sub_biome: String = exp_belt_id if not exp_belt_id.is_empty() else biome_id
+	var exp_polity: String = str(samp.get("polity_id", ""))
+	var exp_canopy: float = float(samp.get("canopy_density", 0.45))
+	var exp_danger: int = int(WildernessComposition.BIOME_DANGER_TIER_DEFAULTS.get(biome_id, 1))
+	var exp_hour: float = fposmod(float(w._world_minutes) / 60.0, 24.0) if (w != null and "_world_minutes" in w) else 12.0
+	var exp_is_night: bool = exp_hour < 6.0 or exp_hour >= 19.0
+	hydrate_chunk_expansion_assets(
+		ckey,
+		exp_sub_biome,
+		exp_polity,
+		base_y,
+		exp_canopy,
+		"expanse",
+		exp_danger,
+		exp_is_night,
+		chunk_seed
+	)
 	if WildernessComposition.is_camp_cell(Vector2i(cx, cz), wseed):
-		var belt_info: Dictionary = WildernessComposition.resolve_biome_belt(Vector2(center_x, center_z), _wilderness_atlas, biome_id)
-		var camp_meta: Dictionary = WildernessComposition.monster_camp(Vector2i(cx, cz), wseed, biome_id, str(belt_info.get("belt_id", "")), base_y, "", "", _wilderness_atlas)
+		var camp_meta: Dictionary = WildernessComposition.monster_camp(Vector2i(cx, cz), wseed, biome_id, exp_belt_id, base_y, "", "", _wilderness_atlas)
 		var cid_new: String = str(camp_meta.get("camp_id", ""))
 		if not cid_new.is_empty():
 			_wilderness_chunk_camp_ids[ckey] = cid_new
@@ -3324,6 +3345,7 @@ func cleanup_streaming_runtime() -> void:
 		_hydrator.call("clear_cache")
 	_hydrator = null
 	_unload_all_monster_camps()
+	_hydrated_expansion_chunks.clear()
 	_catalog_spawner_registry = null
 	_catalog_spawner_summary.clear()
 
@@ -3501,6 +3523,52 @@ func _unload_all_monster_camps() -> void:
 		_unload_monster_camps_for_chunk(ck)
 	_wilderness_chunk_camp_ids.clear()
 	_hydrated_monster_camps.clear()
+
+
+func hydrate_chunk_expansion_assets(
+	chunk_key: String,
+	sub_biome_id: String,
+	polity_id: String,
+	elevation_m: float,
+	canopy_density: float,
+	region_area_tier: String,
+	danger_tier: int,
+	is_night: bool,
+	seed_val: int
+) -> Dictionary:
+	var clean_key: String = chunk_key.strip_edges()
+	if clean_key.is_empty():
+		return {"ok": false, "reason": "invalid_chunk_key"}
+	var resolved: Dictionary = WildernessComposition.resolve_expansion_chunk_assets(
+		sub_biome_id,
+		polity_id,
+		elevation_m,
+		canopy_density,
+		region_area_tier,
+		danger_tier,
+		is_night,
+		seed_val
+	)
+	var rec: Dictionary = resolved.duplicate(true)
+	rec["ok"] = true
+	rec["chunk_key"] = clean_key
+	rec["seed_val"] = seed_val
+	_hydrated_expansion_chunks[clean_key] = rec
+	return rec.duplicate(true)
+
+
+func unload_chunk_expansion_assets(chunk_key: String) -> void:
+	var clean_key: String = chunk_key.strip_edges()
+	if clean_key.is_empty() or not _hydrated_expansion_chunks.has(clean_key):
+		return
+	_hydrated_expansion_chunks.erase(clean_key)
+
+
+func get_hydrated_expansion_chunk(chunk_key: String) -> Dictionary:
+	var clean_key: String = chunk_key.strip_edges()
+	if clean_key.is_empty() or not _hydrated_expansion_chunks.has(clean_key):
+		return {}
+	return (_hydrated_expansion_chunks[clean_key] as Dictionary).duplicate(true)
 
 
 func _normalize_tier(raw: String) -> String:

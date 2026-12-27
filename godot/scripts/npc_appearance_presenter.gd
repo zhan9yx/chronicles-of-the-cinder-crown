@@ -22,6 +22,7 @@ const Outfit = preload("res://scripts/seed_npc_outfit.gd")
 const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
 const Armory = preload("res://scripts/seed_armory.gd")
 const FpGrip = preload("res://scripts/seed_fp_grip.gd")
+const ToolInstrumentMotion = preload("res://scripts/motion/npc_tool_instrument_motion.gd")
 
 const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"guard": {
@@ -3530,6 +3531,32 @@ static func resolve_regional_ranged_weapon(culture_or_polity: String) -> String:
 	if key.contains("ironthorn") or key.contains("alpine") or key.contains("frost") or key.contains("javelin"):
 		return str(REGIONAL_RANGED_ARMS["ironthorn"])
 	return str(REGIONAL_RANGED_ARMS["silverwoods"])
+
+
+static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
+	var clean_item: String = item_id.strip_edges()
+	if not clean_item.is_empty():
+		var item_clip: String = ToolInstrumentMotion.resolve_clip_id_for_item(clean_item)
+		if not item_clip.is_empty():
+			return item_clip
+	var clean_fallback: String = fallback_action.strip_edges()
+	if not clean_fallback.is_empty():
+		return ToolInstrumentMotion.resolve_clip_id_for_item(clean_fallback)
+	return ""
+
+
+static func apply_equipped_tool_or_instrument_motion(
+	avatar_rig: Object,
+	item_id: String,
+	phase_t: float,
+	weight: float = 1.0
+) -> Dictionary:
+	if avatar_rig == null or not is_instance_valid(avatar_rig) or not (avatar_rig is Node):
+		return {"ok": false, "reason": "invalid_avatar_rig"}
+	var clip_id: String = resolve_equipped_motion_clip(item_id)
+	if clip_id.is_empty():
+		return {"ok": false, "reason": "unknown_motion_clip", "item_id": item_id}
+	return ToolInstrumentMotion.apply_to_avatar_rig(avatar_rig as Node, clip_id, phase_t, weight)
 
 
 func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = "", weapon_slot: String = "main_hand") -> Dictionary:
