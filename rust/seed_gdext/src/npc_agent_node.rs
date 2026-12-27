@@ -19,6 +19,7 @@ use seed_core::ecology_ai::{
 use seed_core::formation::{
     compute_squad_formation, FormationAnchor, FormationKind, FormationMemberSpec, ObstacleCircle,
 };
+use seed_core::npc_social_group;
 use seed_core::personality::{HabitFlags, PersonalityProfile};
 use seed_core::raid_planner::{plan_four_squad_raid, CommanderStatus, RaidEncounterBrief, SquadState};
 use seed_core::serde_json::{self, Map, Value};
@@ -933,6 +934,103 @@ impl SeedNpcAgentNode {
         obj.insert("unit_decisions".to_string(), Value::Array(unit_decisions));
         GString::from(Value::Object(obj).to_string().as_str())
     }
+
+    // -------------------------------------------------------------------------
+    // Wave 6B-1 Collective NPC Social & Crowd AI JSON Bridges (Zero Panic)
+    // -------------------------------------------------------------------------
+
+    /// Evaluate market and plaza gossip/bard rings via `npc_social_group::evaluate_social_clusters`.
+    #[func]
+    pub fn evaluate_social_clusters_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let input: npc_social_group::SocialClusterInput =
+            match serde_json::from_value(Value::Object(val)) {
+                Ok(parsed) => parsed,
+                Err(err) => return error_json(&format!("invalid_social_cluster_input: {err}")),
+            };
+        let result = npc_social_group::evaluate_social_clusters(&input);
+        wrap_ok_value(serde_json::to_value(&result))
+    }
+
+    /// Assign evening/inclement tavern hearth and bard stage slots via
+    /// `npc_social_group::assign_tavern_hearth_seats`.
+    #[func]
+    pub fn assign_tavern_hearth_seats_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let input: npc_social_group::TavernGatheringInput =
+            match serde_json::from_value(Value::Object(val)) {
+                Ok(parsed) => parsed,
+                Err(err) => return error_json(&format!("invalid_tavern_gathering_input: {err}")),
+            };
+        let result = npc_social_group::assign_tavern_hearth_seats(&input);
+        wrap_ok_value(serde_json::to_value(&result))
+    }
+
+    /// Route exposed civilians toward covered shelters during rain, storm, snow, or ashfall
+    /// while keeping uninjured guards patrolling under raised cloaks via
+    /// `npc_social_group::compute_shelter_migration`.
+    #[func]
+    pub fn compute_shelter_migration_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let input: npc_social_group::ShelterMigrationInput =
+            match serde_json::from_value(Value::Object(val)) {
+                Ok(parsed) => parsed,
+                Err(err) => return error_json(&format!("invalid_shelter_migration_input: {err}")),
+            };
+        let result = npc_social_group::compute_shelter_migration(&input);
+        wrap_ok_value(serde_json::to_value(&result))
+    }
+
+    /// Split settlement crowds into raid defense muster, shop barricade, and shelter evacuation
+    /// orders via `npc_social_group::compute_raid_civilian_response`.
+    #[func]
+    pub fn compute_raid_civilian_response_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let input: npc_social_group::RaidResponseInput =
+            match serde_json::from_value(Value::Object(val)) {
+                Ok(parsed) => parsed,
+                Err(err) => return error_json(&format!("invalid_raid_response_input: {err}")),
+            };
+        let result = npc_social_group::compute_raid_civilian_response(&input);
+        wrap_ok_value(serde_json::to_value(&result))
+    }
+
+    /// Compute caravan wagon and escort convoy slots along a corridor polyline via
+    /// `npc_social_group::compute_caravan_convoy_slots`.
+    #[func]
+    pub fn compute_caravan_convoy_slots_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let input: npc_social_group::CaravanConvoyInput =
+            match serde_json::from_value(Value::Object(val)) {
+                Ok(parsed) => parsed,
+                Err(err) => return error_json(&format!("invalid_caravan_convoy_input: {err}")),
+            };
+        let layout = match npc_social_group::compute_caravan_convoy_slots(&input) {
+            Ok(res) => res,
+            Err(err) => return error_json(&err.to_string()),
+        };
+        wrap_ok_value(serde_json::to_value(&layout))
+    }
 }
 
 fn parse_wild_monster_context(raw: &str) -> WildMonsterContext {
@@ -1117,6 +1215,22 @@ fn error_json(message: &str) -> GString {
     err.insert("ok".to_string(), Value::Bool(false));
     err.insert("error".to_string(), Value::String(message.to_string()));
     GString::from(Value::Object(err).to_string().as_str())
+}
+
+fn wrap_ok_value(result: serde_json::Result<Value>) -> GString {
+    match result {
+        Ok(Value::Object(mut obj)) => {
+            obj.insert("ok".to_string(), Value::Bool(true));
+            GString::from(Value::Object(obj).to_string().as_str())
+        }
+        Ok(other) => {
+            let mut obj = Map::new();
+            obj.insert("ok".to_string(), Value::Bool(true));
+            obj.insert("result".to_string(), other);
+            GString::from(Value::Object(obj).to_string().as_str())
+        }
+        Err(err) => error_json(&format!("serialize_failed: {err}")),
+    }
 }
 
 fn parse_json_object(raw: &str) -> Result<Map<String, Value>, String> {

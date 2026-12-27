@@ -72,6 +72,9 @@ var _camp_sim_accum: float = 0.0
 var _guard_intercept_accum: float = 0.0
 var _last_guard_intercept_plan: Dictionary = {}
 var _last_civic_cluster_actions: Dictionary = {}
+var _town_crowd_sim_accum: float = 0.0
+var _last_town_crowd_snapshots: Dictionary = {} # settlement_id -> Dictionary
+var _last_caravan_convoy_layouts: Dictionary = {} # corridor_id -> Dictionary
 var _inventory: Dictionary = {
 	"arrow": 36,
 	"bolt": 18,
@@ -926,6 +929,644 @@ func get_last_guard_intercept_plan() -> Dictionary:
 	return _last_guard_intercept_plan.duplicate(true)
 
 
+# ------------------------------------------------------------------------------
+# Living Town Collective NPC Crowd & Caravan Convoy Bridges (npc_social_group)
+# ------------------------------------------------------------------------------
+
+static func _hour_to_social_phase(hour_f: float) -> String:
+	var h: float = fposmod(hour_f, 24.0)
+	if h >= 5.0 and h < 7.5:
+		return "dawn"
+	if h >= 7.5 and h < 12.0:
+		return "morning"
+	if h >= 12.0 and h < 17.5:
+		return "midday"
+	if h >= 17.5 and h < 21.0:
+		return "evening"
+	return "night"
+
+
+static func _normalize_social_phase(raw_phase: String) -> String:
+	match raw_phase.strip_edges().to_lower():
+		"dawn":
+			return "dawn"
+		"morning":
+			return "morning"
+		"midday", "afternoon":
+			return "midday"
+		"evening", "dusk":
+			return "evening"
+		"night", "midnight":
+			return "night"
+		_:
+			return "morning"
+
+
+static func _normalize_social_weather(raw_weather: String) -> Dictionary:
+	match raw_weather.strip_edges().to_lower():
+		"rain", "heavy_rain", "drizzle":
+			return {"weather": "rain", "is_ashfall": false}
+		"storm", "thunderstorm":
+			return {"weather": "storm", "is_ashfall": false}
+		"snow", "blizzard", "frost":
+			return {"weather": "snow", "is_ashfall": false}
+		"ashfall", "ash":
+			return {"weather": "clear", "is_ashfall": true}
+		_:
+			return {"weather": "clear", "is_ashfall": false}
+
+
+static func _normalize_social_alert(raw_alert: String) -> String:
+	match raw_alert.strip_edges().to_lower():
+		"alert", "caution", "elevated":
+			return "alert"
+		"raid", "war", "siege":
+			return "raid"
+		_:
+			return "peace"
+
+
+static func _normalize_social_profession(raw_prof: String) -> String:
+	match raw_prof.strip_edges().to_lower():
+		"blacksmith", "smith":
+			return "blacksmith"
+		"cook", "chef":
+			return "cook"
+		"woodcutter", "lumberjack":
+			return "woodcutter"
+		"miner":
+			return "miner"
+		"fisher", "fisherman":
+			return "fisher"
+		"farmer":
+			return "farmer"
+		"scholar", "scribe":
+			return "scholar"
+		"bard", "minstrel":
+			return "bard"
+		"guard", "warden", "soldier":
+			return "guard"
+		"merchant", "trader", "vendor":
+			return "merchant"
+		"innkeeper", "bartender":
+			return "innkeeper"
+		"sweeper":
+			return "sweeper"
+		"courier", "messenger", "traveler":
+			return "courier"
+		"alchemist":
+			return "alchemist"
+		"healer", "cleric":
+			return "healer"
+		_:
+			return "townsfolk"
+
+
+static func _normalize_social_mood(raw_mood: String) -> String:
+	match raw_mood.strip_edges().to_lower():
+		"friendly":
+			return "friendly"
+		"cheerful", "happy":
+			return "cheerful"
+		"focused":
+			return "focused"
+		"stern":
+			return "stern"
+		"suspicious", "alert":
+			return "suspicious"
+		"tired", "drowsy":
+			return "tired"
+		"fearful", "fear":
+			return "fearful"
+		"pained", "pain":
+			return "pained"
+		"reverent":
+			return "reverent"
+		_:
+			return "neutral"
+
+
+static func _normalize_social_anchor_kind(raw_kind: String) -> String:
+	match raw_kind.strip_edges().to_lower():
+		"market_stall", "market":
+			return "market_stall"
+		"town_well", "well":
+			return "town_well"
+		"bard_stage", "stage":
+			return "bard_stage"
+		"tavern_hearth", "tavern", "hearth":
+			return "tavern_hearth"
+		"awning":
+			return "awning"
+		"inn_shelter", "inn":
+			return "inn_shelter"
+		"keep_shelter", "keep":
+			return "keep_shelter"
+		"shop_shutter", "shutter":
+			return "shop_shutter"
+		"gate_muster", "gate":
+			return "gate_muster"
+		"plaza_muster", "plaza":
+			return "plaza_muster"
+		_:
+			return "market_stall"
+
+
+func _normalize_social_members(actors: Array) -> Array:
+	var out: Array = []
+	for idx: int in range(actors.size()):
+		var raw: Variant = actors[idx]
+		if not (raw is Dictionary):
+			continue
+		var a: Dictionary = raw as Dictionary
+		var aid: String = str(a.get("actor_id", a.get("id", "actor_%d" % idx))).strip_edges()
+		if aid.is_empty():
+			continue
+		var rec: Dictionary = {
+			"actor_id": aid,
+			"profession": _normalize_social_profession(str(a.get("profession", a.get("role", "townsfolk")))),
+			"pos": _vec3_to_arr(a.get("pos", a.get("position", Vector3.ZERO))),
+			"mood": _normalize_social_mood(str(a.get("mood", "neutral"))),
+			"is_on_duty": bool(a.get("is_on_duty", false)),
+			"is_exposed": bool(a.get("is_exposed", true)),
+			"injured": bool(a.get("injured", false)),
+		}
+		var pref_id: Variant = a.get("preferred_anchor_id", null)
+		if pref_id != null and not str(pref_id).strip_edges().is_empty():
+			rec["preferred_anchor_id"] = str(pref_id).strip_edges()
+		out.append(rec)
+	return out
+
+
+func _normalize_social_anchors(anchors: Array) -> Array:
+	var out: Array = []
+	for idx: int in range(anchors.size()):
+		var raw: Variant = anchors[idx]
+		if not (raw is Dictionary):
+			continue
+		var a: Dictionary = raw as Dictionary
+		var aid: String = str(a.get("anchor_id", a.get("id", "anchor_%d" % idx))).strip_edges()
+		if aid.is_empty():
+			continue
+		var kind_s: String = _normalize_social_anchor_kind(str(a.get("kind", "market_stall")))
+		var is_covered_default: bool = kind_s in ["awning", "inn_shelter", "keep_shelter", "tavern_hearth"]
+		var is_indoor_default: bool = kind_s in ["inn_shelter", "keep_shelter", "tavern_hearth"]
+		out.append({
+			"anchor_id": aid,
+			"kind": kind_s,
+			"pos": _vec3_to_arr(a.get("pos", a.get("position", Vector3.ZERO))),
+			"radius_m": maxf(0.0, float(a.get("radius_m", 0.0))),
+			"capacity": maxi(0, int(a.get("capacity", 0))),
+			"facing_yaw_rad": float(a.get("facing_yaw_rad", 0.0)),
+			"is_covered": bool(a.get("is_covered", is_covered_default)),
+			"is_indoor": bool(a.get("is_indoor", is_indoor_default)),
+		})
+	return out
+
+
+func _collect_live_town_crowd_actors() -> Array:
+	var out: Array = []
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npcs"):
+		var npcs: Array = _npc_ecology.call("get_npcs") as Array
+		for npc_v: Variant in npcs:
+			if not (npc_v is Dictionary):
+				continue
+			var npc: Dictionary = npc_v as Dictionary
+			var aid: String = str(npc.get("id", npc.get("actor_id", ""))).strip_edges()
+			if aid.is_empty():
+				continue
+			var n_pos: Vector3 = Vector3.ZERO
+			var n_node: Variant = npc.get("node", null)
+			if n_node is Node3D and is_instance_valid(n_node):
+				n_pos = (n_node as Node3D).position
+			else:
+				n_pos = _arr_to_vec3(npc.get("pos", Vector3.ZERO))
+			out.append({
+				"actor_id": aid,
+				"profession": str(npc.get("profession", npc.get("role", "townsfolk"))),
+				"pos": n_pos,
+				"mood": str(npc.get("mood", "neutral")),
+				"is_on_duty": bool(npc.get("is_on_duty", false)),
+				"is_exposed": bool(npc.get("is_exposed", true)),
+				"injured": bool(npc.get("injured", false)),
+			})
+	if out.is_empty() and not _npc_schedules.is_empty():
+		var fallback_pos: Vector3 = _npc_station_anchors.get("market_plaza", Vector3.ZERO) as Vector3
+		for npc_id_v: Variant in _npc_schedules.keys():
+			var rec: Dictionary = _npc_schedules[npc_id_v] as Dictionary
+			out.append({
+				"actor_id": str(npc_id_v),
+				"profession": str(rec.get("profession", rec.get("role", "townsfolk"))),
+				"pos": rec.get("pos", fallback_pos),
+				"is_on_duty": bool(rec.get("is_on_duty", false)),
+				"is_exposed": bool(rec.get("is_exposed", true)),
+				"injured": bool(rec.get("injured", false)),
+			})
+	return out
+
+
+func _collect_live_town_crowd_anchors() -> Array:
+	var out: Array = []
+	for key_v: Variant in _npc_station_anchors.keys():
+		var key_s: String = str(key_v).strip_edges()
+		if key_s.is_empty():
+			continue
+		var pos_v: Variant = _npc_station_anchors[key_v]
+		if not (pos_v is Vector3):
+			continue
+		var lower: String = key_s.to_lower()
+		var kind_s: String = "market_stall"
+		var cap: int = 12
+		if lower.contains("tavern") or lower.contains("hearth"):
+			kind_s = "tavern_hearth"
+		elif lower.contains("bard") or lower.contains("stage"):
+			kind_s = "bard_stage"
+		elif lower.contains("well"):
+			kind_s = "town_well"
+		elif lower.contains("awning"):
+			kind_s = "awning"
+		elif lower.contains("keep") or lower.contains("citadel"):
+			kind_s = "keep_shelter"
+		elif lower.contains("inn"):
+			kind_s = "inn_shelter"
+		elif lower.contains("shutter") or lower.contains("forge") or lower.contains("smithy"):
+			kind_s = "shop_shutter"
+		elif lower.contains("gate"):
+			kind_s = "gate_muster"
+		elif lower.contains("plaza"):
+			kind_s = "market_stall"
+		out.append({
+			"anchor_id": key_s,
+			"kind": kind_s,
+			"pos": pos_v as Vector3,
+			"radius_m": 2.2 if kind_s in ["tavern_hearth", "bard_stage"] else 1.5,
+			"capacity": cap,
+		})
+	return out
+
+
+func step_town_social_crowd(
+	settlement_id: String,
+	phase_id: String,
+	weather_id: String,
+	war_alert_id: String,
+	actors: Array,
+	anchors: Array,
+	tick_index: int = -1,
+	extra_opts: Dictionary = {}
+) -> Dictionary:
+	var clean_settlement: String = settlement_id.strip_edges().to_lower()
+	if clean_settlement.is_empty():
+		clean_settlement = "freeport"
+	var phase_norm: String = _normalize_social_phase(phase_id)
+	var wx_info: Dictionary = _normalize_social_weather(weather_id)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(wx_info["is_ashfall"])
+	var alert_norm: String = _normalize_social_alert(war_alert_id)
+	var eff_tick: int = tick_index if tick_index >= 0 else maxi(0, _last_tick)
+	var members_norm: Array = _normalize_social_members(actors)
+	var anchors_norm: Array = _normalize_social_anchors(anchors)
+	var inclement: bool = is_ashfall or (weather_norm in ["rain", "storm", "snow"])
+
+	var mode: String = "social_clusters"
+	var solver_method: String = "evaluate_social_clusters_json"
+	var payload: Dictionary = {}
+
+	if alert_norm in ["alert", "raid"]:
+		mode = "raid_response"
+		solver_method = "compute_raid_civilian_response_json"
+		payload = {
+			"members": members_norm,
+			"anchors": anchors_norm,
+			"war_alert": alert_norm,
+		}
+		if extra_opts.has("threat_origin") and extra_opts["threat_origin"] != null:
+			payload["threat_origin"] = _vec3_to_arr(extra_opts["threat_origin"])
+		if extra_opts.has("militia_actor_ids") and extra_opts["militia_actor_ids"] is Array:
+			payload["militia_actor_ids"] = extra_opts["militia_actor_ids"]
+		if extra_opts.has("min_muster_spacing_m"):
+			payload["min_muster_spacing_m"] = float(extra_opts["min_muster_spacing_m"])
+		if extra_opts.has("min_shelter_spacing_m"):
+			payload["min_shelter_spacing_m"] = float(extra_opts["min_shelter_spacing_m"])
+	elif inclement:
+		mode = "shelter_migration"
+		solver_method = "compute_shelter_migration_json"
+		payload = {
+			"members": members_norm,
+			"shelters": anchors_norm,
+			"weather": weather_norm,
+			"is_ashfall": is_ashfall,
+		}
+		if extra_opts.has("min_spacing_m"):
+			payload["min_spacing_m"] = float(extra_opts["min_spacing_m"])
+	elif phase_norm in ["evening", "night"]:
+		mode = "tavern_hearth"
+		solver_method = "assign_tavern_hearth_seats_json"
+		payload = {
+			"members": members_norm,
+			"hearths": anchors_norm,
+			"schedule_phase": phase_norm,
+			"weather": weather_norm,
+			"is_ashfall": is_ashfall,
+			"war_alert": alert_norm,
+		}
+		if extra_opts.has("ring_radius_m"):
+			payload["ring_radius_m"] = float(extra_opts["ring_radius_m"])
+		if extra_opts.has("min_spacing_m"):
+			payload["min_spacing_m"] = float(extra_opts["min_spacing_m"])
+	else:
+		payload = {
+			"members": members_norm,
+			"anchors": anchors_norm,
+			"schedule_phase": phase_norm,
+			"weather": weather_norm,
+			"is_ashfall": is_ashfall,
+			"war_alert": alert_norm,
+			"tick": eff_tick,
+		}
+		if extra_opts.has("gather_radius_m"):
+			payload["gather_radius_m"] = float(extra_opts["gather_radius_m"])
+		if extra_opts.has("turn_duration_ticks"):
+			payload["turn_duration_ticks"] = maxi(1, int(extra_opts["turn_duration_ticks"]))
+
+	var solver_res: Dictionary = {}
+	var backend: String = "gdscript_minimal_fallback"
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method(solver_method):
+		var raw_res: String = str(agent.call(solver_method, JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary:
+			solver_res = parsed as Dictionary
+			backend = "SeedNpcAgentNode"
+
+	if solver_res.is_empty():
+		solver_res = _fallback_town_crowd_solve(mode, alert_norm, members_norm, anchors_norm)
+
+	var snapshot: Dictionary = {
+		"ok": bool(solver_res.get("ok", false)),
+		"settlement_id": clean_settlement,
+		"mode": mode,
+		"solver_method": solver_method,
+		"backend": backend,
+		"phase_id": phase_norm,
+		"weather_id": weather_norm,
+		"is_ashfall": is_ashfall,
+		"war_alert_id": alert_norm,
+		"tick": eff_tick,
+		"result": solver_res,
+	}
+	_last_town_crowd_snapshots[clean_settlement] = snapshot.duplicate(true)
+	return snapshot
+
+
+func _fallback_town_crowd_solve(mode: String, alert_norm: String, members_norm: Array, anchors_norm: Array) -> Dictionary:
+	match mode:
+		"raid_response":
+			var orders: Array = []
+			var evac_n: int = 0
+			var barr_n: int = 0
+			var def_n: int = 0
+			var bell: bool = alert_norm == "raid"
+			var urg: float = 1.0 if bell else 0.65
+			for mv: Variant in members_norm:
+				var m: Dictionary = mv as Dictionary
+				var prof: String = str(m.get("profession", "townsfolk"))
+				var inj: bool = bool(m.get("injured", false))
+				var role_s: String = "evacuate_shelter"
+				if not inj and prof == "guard":
+					role_s = "muster_defense"
+					def_n += 1
+				elif not inj and prof in ["blacksmith", "alchemist", "innkeeper"]:
+					role_s = "barricade_shop"
+					barr_n += 1
+				else:
+					evac_n += 1
+				orders.append({
+					"actor_id": str(m.get("actor_id", "")),
+					"profession": prof,
+					"response": role_s,
+					"target_anchor_id": null,
+					"target_pos": m.get("pos", [0.0, 0.0, 0.0]),
+					"safe_direction_xz": [0.0, 1.0],
+					"facing_yaw_rad": 0.0,
+					"urgency01": urg,
+					"activity_hint": "salute_guard" if role_s == "muster_defense" else ("pull_lever" if role_s == "barricade_shop" else "run"),
+				})
+			return {
+				"ok": true,
+				"war_alert": alert_norm,
+				"alert_active": true,
+				"bell_rung": bell,
+				"orders": orders,
+				"evacuee_count": evac_n,
+				"barricade_count": barr_n,
+				"defender_count": def_n,
+				"overflow_shelter_actor_ids": [],
+			}
+		"shelter_migration":
+			var s_assign: Array = []
+			var guard_n: int = 0
+			var shelt_n: int = 0
+			var overflow_s: Array = []
+			var has_shelter: bool = not anchors_norm.is_empty()
+			for mv: Variant in members_norm:
+				var m: Dictionary = mv as Dictionary
+				var prof: String = str(m.get("profession", "townsfolk"))
+				var inj: bool = bool(m.get("injured", false))
+				var exposed: bool = bool(m.get("is_exposed", true))
+				var dir_s: String = "await_overflow"
+				var cloak: bool = false
+				if prof == "guard" and not inj:
+					dir_s = "patrol_in_cloak"
+					cloak = true
+					guard_n += 1
+				elif not exposed:
+					dir_s = "already_sheltered"
+					shelt_n += 1
+				elif has_shelter:
+					dir_s = "seek_shelter"
+					shelt_n += 1
+				else:
+					overflow_s.append(str(m.get("actor_id", "")))
+				s_assign.append({
+					"actor_id": str(m.get("actor_id", "")),
+					"profession": prof,
+					"directive": dir_s,
+					"target_shelter_id": null,
+					"target_pos": m.get("pos", [0.0, 0.0, 0.0]),
+					"facing_yaw_rad": 0.0,
+					"cloak_raised": cloak,
+					"distance_m": 0.0,
+					"activity_hint": "patrol_cloak" if cloak else "seek_shelter",
+				})
+			return {
+				"ok": true,
+				"shelter_active": true,
+				"assignments": s_assign,
+				"sheltered_count": shelt_n,
+				"guard_patrol_count": guard_n,
+				"overflow_actor_ids": overflow_s,
+			}
+		"tavern_hearth":
+			var t_assign: Array = []
+			var on_duty: Array = []
+			var overflow_t: Array = []
+			var total_cap: int = 0
+			var hearth_id: String = ""
+			for av: Variant in anchors_norm:
+				var a: Dictionary = av as Dictionary
+				if str(a.get("kind", "")) in ["tavern_hearth", "bard_stage"]:
+					total_cap += maxi(0, int(a.get("capacity", 0)))
+					if hearth_id.is_empty():
+						hearth_id = str(a.get("anchor_id", ""))
+			for mv: Variant in members_norm:
+				var m: Dictionary = mv as Dictionary
+				var aid: String = str(m.get("actor_id", ""))
+				if bool(m.get("is_on_duty", false)):
+					on_duty.append(aid)
+				elif t_assign.size() < total_cap and not hearth_id.is_empty():
+					t_assign.append({
+						"actor_id": aid,
+						"profession": str(m.get("profession", "townsfolk")),
+						"anchor_id": hearth_id,
+						"slot_kind": "seated_hearth",
+						"slot_index": t_assign.size(),
+						"ring_layer": 1,
+						"world_pos": m.get("pos", [0.0, 0.0, 0.0]),
+						"facing_yaw_rad": 0.0,
+						"activity_hint": "warm_hands_fire",
+					})
+				else:
+					overflow_t.append(aid)
+			return {
+				"ok": true,
+				"is_active": true,
+				"assignments": t_assign,
+				"overflow_actor_ids": overflow_t,
+				"on_duty_actor_ids": on_duty,
+			}
+		_:
+			var unassigned: Array = []
+			for mv: Variant in members_norm:
+				unassigned.append(str((mv as Dictionary).get("actor_id", "")))
+			return {
+				"ok": true,
+				"clusters": [],
+				"unassigned_actor_ids": unassigned,
+			}
+
+
+func compute_corridor_caravan_convoy(
+	corridor_id: String,
+	waypoints: Array,
+	progress_m: float,
+	members: Array,
+	options: Dictionary = {}
+) -> Dictionary:
+	var clean_corridor: String = corridor_id.strip_edges()
+	if clean_corridor.is_empty():
+		return {"ok": false, "error": "empty_corridor_id"}
+	if waypoints.size() < 2:
+		return {"ok": false, "error": "insufficient_corridor_points"}
+
+	var corridor_pts: Array = []
+	for wp_v: Variant in waypoints:
+		corridor_pts.append(_vec3_to_arr(wp_v))
+
+	var member_specs: Array = []
+	for idx: int in range(members.size()):
+		var mv: Variant = members[idx]
+		if not (mv is Dictionary):
+			continue
+		var m: Dictionary = mv as Dictionary
+		var aid: String = str(m.get("actor_id", m.get("id", "caravan_member_%d" % idx))).strip_edges()
+		if aid.is_empty():
+			continue
+		var spec: Dictionary = {
+			"actor_id": aid,
+			"profession": _normalize_social_profession(str(m.get("profession", m.get("role", "guard")))),
+			"alive": bool(m.get("alive", true)),
+		}
+		var pref_role: Variant = m.get("preferred_role", null)
+		if pref_role != null and not str(pref_role).strip_edges().is_empty():
+			spec["preferred_role"] = str(pref_role).strip_edges().to_lower()
+		member_specs.append(spec)
+
+	var payload: Dictionary = {
+		"caravan_id": clean_corridor,
+		"corridor_points": corridor_pts,
+		"progress_distance_m": progress_m,
+		"members": member_specs,
+	}
+	for opt_key: String in ["wagon_count", "spacing_m", "flank_offset_m", "vanguard_offset_m", "rearguard_offset_m"]:
+		if options.has(opt_key):
+			payload[opt_key] = options[opt_key]
+
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("compute_caravan_convoy_slots_json"):
+		var raw_convoy: String = str(agent.call("compute_caravan_convoy_slots_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_convoy)
+		if parsed is Dictionary:
+			var out_rust: Dictionary = parsed as Dictionary
+			out_rust["backend"] = "SeedNpcAgentNode"
+			if bool(out_rust.get("ok", false)):
+				_last_caravan_convoy_layouts[clean_corridor] = out_rust.duplicate(true)
+			return out_rust
+
+	# Lightweight fallback when native SeedNpcAgentNode is unloaded in headless mocks.
+	var p0: Vector3 = _arr_to_vec3(corridor_pts[0])
+	var p1: Vector3 = _arr_to_vec3(corridor_pts[corridor_pts.size() - 1])
+	var total_len: float = maxf(0.0, Vector2(p1.x - p0.x, p1.z - p0.z).length())
+	var t: float = clampf(progress_m / maxf(0.001, total_len), 0.0, 1.0)
+	var center_v: Vector3 = p0.lerp(p1, t)
+	var inactive_ids: Array = []
+	var member_slots: Array = []
+	for sv: Variant in member_specs:
+		var sp: Dictionary = sv as Dictionary
+		if not bool(sp.get("alive", true)):
+			inactive_ids.append(str(sp.get("actor_id", "")))
+			continue
+		var slot_role: String = str(sp.get("preferred_role", "merchant_lead" if str(sp.get("profession", "")) == "merchant" else "vanguard_scout"))
+		member_slots.append({
+			"actor_id": str(sp.get("actor_id", "")),
+			"profession": str(sp.get("profession", "guard")),
+			"role": slot_role,
+			"arc_distance_m": clampf(progress_m, 0.0, total_len),
+			"longitudinal_offset_m": 0.0,
+			"lateral_offset_m": 0.0,
+			"world_pos": [center_v.x, center_v.y, center_v.z],
+			"heading_yaw_rad": atan2(p1.x - p0.x, p1.z - p0.z),
+		})
+	var fallback_out: Dictionary = {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"caravan_id": clean_corridor,
+		"corridor_length_m": total_len,
+		"progress_distance_m": clampf(progress_m, 0.0, total_len),
+		"center_pos": [center_v.x, center_v.y, center_v.z],
+		"center_heading_yaw_rad": atan2(p1.x - p0.x, p1.z - p0.z),
+		"wagon_slots": [{
+			"wagon_index": 0,
+			"arc_distance_m": clampf(progress_m, 0.0, total_len),
+			"world_pos": [center_v.x, center_v.y, center_v.z],
+			"heading_yaw_rad": atan2(p1.x - p0.x, p1.z - p0.z),
+		}],
+		"member_slots": member_slots,
+		"inactive_actor_ids": inactive_ids,
+	}
+	_last_caravan_convoy_layouts[clean_corridor] = fallback_out.duplicate(true)
+	return fallback_out
+
+
+func get_last_town_crowd_snapshot(settlement_id: String = "freeport") -> Dictionary:
+	var key: String = settlement_id.strip_edges().to_lower()
+	if key.is_empty():
+		key = "freeport"
+	if not _last_town_crowd_snapshots.has(key):
+		return {}
+	return (_last_town_crowd_snapshots[key] as Dictionary).duplicate(true)
+
+
 func unregister_monster_camp(camp_id: String) -> bool:
 	return _monster_camps.erase(camp_id.strip_edges())
 
@@ -1451,6 +2092,16 @@ func step_society_schedules(delta: float) -> void:
 		var raid_pos: Vector3 = top_raid.get("center", Vector3.ZERO) as Vector3
 		var vip_anchor: Vector3 = _npc_station_anchors.get("market_plaza", raid_pos) as Vector3
 		resolve_guard_raid_intercept(["guard_01", "guard_02", "guard_03", "guard_04"], raid_pos, vip_anchor)
+
+	_town_crowd_sim_accum += delta
+	if _town_crowd_sim_accum >= 1.0:
+		_town_crowd_sim_accum = 0.0
+		var crowd_phase: String = _hour_to_social_phase(hour_f)
+		var crowd_alert: String = "raid" if not _active_camp_raid_pressures.is_empty() else "peace"
+		var crowd_actors: Array = _collect_live_town_crowd_actors()
+		var crowd_anchors: Array = _collect_live_town_crowd_anchors()
+		if not crowd_actors.is_empty() and not crowd_anchors.is_empty():
+			step_town_social_crowd("freeport", crowd_phase, w_id, crowd_alert, crowd_actors, crowd_anchors, maxi(0, _last_tick))
 
 	_current_weather_id = w_id.strip_edges().to_lower()
 	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
@@ -2114,6 +2765,9 @@ func cleanup_society_runtime() -> void:
 	_guard_intercept_accum = 0.0
 	_last_guard_intercept_plan.clear()
 	_last_civic_cluster_actions.clear()
+	_town_crowd_sim_accum = 0.0
+	_last_town_crowd_snapshots.clear()
+	_last_caravan_convoy_layouts.clear()
 
 
 func _on_living_caravan_arrived(caravan_id: String, destination_district: String, trip_count: int) -> void:
