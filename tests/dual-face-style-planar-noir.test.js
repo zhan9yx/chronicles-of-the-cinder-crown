@@ -9,11 +9,11 @@
  *   - Exports (`FACE_STYLE_IDS`, `DEFAULT_FACE_STYLE`) across HeadModule, AnatomyCore, CharacterAssembler, RaceAppearanceAdapter
  *   - Option A Planar Noir (`faceStyle: 'planar_noir'`) across:
  *       * All 17 playable races (including all 5 split species)
- *       * All 8 face presets (distinct 3D silhouettes)
+ *       * All 12 face presets (distinct 3D silhouettes)
  *       * All 6 eye shapes x 4 pupil styles x 3 blink states (0 closed-blink iris leak!)
  *       * All 6 nose styles & 6 mouth styles
  *       * All 17 canonical facial expressions
- *       * All 9 hairstyles (with hat/helmet coexistence), 5 eyebrows, 8 beards, 12 ear/horn attachments, 8 marks, 4 face accessories
+ *       * All 15 hairstyles (with hat/helmet coexistence), 8 eyebrows, 12 beards, 12 ear/horn attachments, 14 marks, 6 face accessories
  *   - Distinct 3D geometry between `sculpted_c3` and `planar_noir` on every race
  *   - Zero NaN / empty mesh buffers, zero matte_voxel, zero floating disconnected voxels, zero leaked scene nodes
  *   - Live runtime switching via `patchCharacterAppearance` between `sculpted_c3` and `planar_noir`
@@ -206,11 +206,11 @@ test('Wave 8-1 files pass hygiene gates, schema backward compatibility, and dual
 });
 
 // ============================================================================
-// 2. All 8 Face Presets in BOTH sculpted_c3 & planar_noir
+// 2. All 12 Face Presets in BOTH sculpted_c3 & planar_noir
 // ============================================================================
 
-test('All 8 facePresetId presets produce distinct 3D Planar Noir heads and differ from sculpted_c3', () => {
-  assert.equal(FACE_PRESET_IDS.length, 8);
+test('All 12 facePresetId presets produce distinct 3D Planar Noir heads and differ from sculpted_c3', () => {
+  assert.equal(FACE_PRESET_IDS.length, 12);
   const planarHashes = new Set();
 
   for (const facePresetId of FACE_PRESET_IDS) {
@@ -231,7 +231,7 @@ test('All 8 facePresetId presets produce distinct 3D Planar Noir heads and diffe
     assert.notEqual(pnSig.relativeShapeHash, c3Sig.relativeShapeHash, `${facePresetId} planar_noir must differ from sculpted_c3`);
     planarHashes.add(pnSig.relativeShapeHash);
   }
-  assert.equal(planarHashes.size, 8, 'All 8 facePresetId presets must have distinct 3D geometry in planar_noir');
+  assert.equal(planarHashes.size, 12, 'All 12 facePresetId presets must have distinct 3D geometry in planar_noir');
 });
 
 // ============================================================================
@@ -326,10 +326,10 @@ test('Planar Noir supports all 6 noses, all 6 mouths, and all 17 expressions cle
 });
 
 // ============================================================================
-// 5. All 9 Hairstyles, 5 Eyebrows, 8 Beards, 8 Marks, 4 Face Accessories in Planar Noir
+// 5. All 15 Hairstyles, 8 Eyebrows, 12 Beards, 14 Marks, 6 Face Accessories in Planar Noir
 // ============================================================================
 
-test('Planar Noir supports all 9 hairstyles (with hat coexistence), 8 beards, 8 marks, and 4 face accessories', () => {
+test('Planar Noir supports all 15 hairstyles (with hat coexistence), 12 beards, 14 marks, and 6 face accessories', () => {
   const hairHashes = new Set();
   for (const hairstyleId of HAIRSTYLE_IDS) {
     const h = buildHumanoidCharacter({ faceStyle: 'planar_noir', hairstyleId });

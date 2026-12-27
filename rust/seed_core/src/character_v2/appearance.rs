@@ -89,6 +89,22 @@ pub const FACE_PRESET_ALLOWLIST_8: [&str; 8] = [
     "noble_chiseled_08",
 ];
 
+/// Expanded Wave 5B-1 face preset allowlist (8 legacy + 4 new archetypes = 12 total).
+pub const FACE_PRESET_ALLOWLIST_12: [&str; 12] = [
+    "steppe_heroic_01",
+    "steppe_face_02",
+    "heartland_oval_03",
+    "nordic_square_04",
+    "elven_refined_05",
+    "hearth_broad_06",
+    "coastal_angular_07",
+    "noble_chiseled_08",
+    "veteran_weathered_09",
+    "noble_aquiline_10",
+    "rugged_frontier_11",
+    "ethereal_serene_12",
+];
+
 /// Frozen 8-axis eye shape allowlist (6 total, default `almond_neutral_01`).
 pub const EYE_SHAPE_ALLOWLIST_6: [&str; 6] = [
     "almond_neutral_01",
@@ -259,7 +275,7 @@ pub const EAR_HORN_ATTACHMENT_ALLOWLIST_12: [&str; 12] = [
 /// Omitted optional axes (`eye_shape_id`, `nose_style_id`, `mouth_style_id`) resolve seamlessly
 /// to their canonical defaults for legacy v1/v2 recipes.
 pub fn validate_eight_axis_appearance(recipe: &AppearanceRecipeV2) -> Result<(), AppearanceError> {
-    if !FACE_PRESET_ALLOWLIST_8.contains(&recipe.face_preset_id.as_str()) {
+    if !FACE_PRESET_ALLOWLIST_12.contains(&recipe.face_preset_id.as_str()) {
         return Err(AppearanceError::UnknownFacePreset(
             recipe.face_preset_id.clone(),
         ));

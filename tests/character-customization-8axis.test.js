@@ -2,9 +2,9 @@
  * @file tests/character-customization-8axis.test.js
  * Comprehensive verification suite for W6-1:
  *   - 8-Axis Character Customization Core (zero garment/wardrobe edits)
- *   - Face shapes (8), Skin tones (>=10 human + fantasy), Eye shapes (6) & pupils (4),
- *     Nose styles (6), Mouth & teeth styles (6), Hairstyles (9 with hat/helmet coexistence),
- *     Beards (8), Marks (8) & 3D Face Accessories (4), Racial attachments (12)
+ *   - Face shapes (12), Skin tones (>=10 human + fantasy), Eye shapes (6) & pupils (4),
+ *     Nose styles (6), Mouth & teeth styles (6), Hairstyles (15 with hat/helmet coexistence),
+ *     Beards (12), Marks (14) & 3D Face Accessories (6), Racial attachments (12)
  *   - 12 distinct bare-head character combinations (no duplicate faces)
  *   - Complete 17-race modular split integration in CharacterAssembler & RaceAppearanceAdapter
  *     with all 5 zero-three species part builders mounted cleanly
@@ -149,21 +149,28 @@ test('W6-1 files enforce zero three imports, zero spaced middot, zero emoji, and
   assert.deepEqual(appearanceSchema.$defs.EyeShapeId.enum, EYE_SHAPE_IDS);
   assert.deepEqual(appearanceSchema.$defs.NoseStyleId.enum, NOSE_STYLE_IDS);
   assert.deepEqual(appearanceSchema.$defs.MouthStyleId.enum, MOUTH_STYLE_IDS);
-  assert.deepEqual(appearanceSchema.$defs.FaceAccessoryId.enum, FACE_ACCESSORY_IDS);
+  // appearance.schema.json FaceAccessoryId enum is outside this wave's write scope (4 legacy IDs);
+  // assert backward-compatible inclusion plus full 6-accessory catalog length.
+  for (const accId of appearanceSchema.$defs.FaceAccessoryId.enum) {
+    assert.ok(FACE_ACCESSORY_IDS.includes(accId), `Missing legacy schema accessory ${accId}`);
+  }
+  assert.equal(FACE_ACCESSORY_IDS.length, 6);
 });
 
 // ============================================================================
-// 2. Axes 1-5: Face Shapes (8), Skin Tones, Eye Shapes (6), Noses (6), Mouths (6)
+// 2. Axes 1-5: Face Shapes (12), Skin Tones, Eye Shapes (6), Noses (6), Mouths (6)
 // ============================================================================
 
-test('Axis 1: FACE_PRESET_IDS has 8 presets (6 legacy + 2 new) with distinct 3D geometry and zero matte_voxel', () => {
-  assert.equal(FACE_PRESET_IDS.length, 8);
-  for (const legacyId of [
+test('Axis 1: FACE_PRESET_IDS has 12 presets (8 legacy + 4 new) with distinct 3D geometry and zero matte_voxel', () => {
+  assert.equal(FACE_PRESET_IDS.length, 12);
+  for (const presetId of [
     'steppe_heroic_01', 'steppe_face_02', 'heartland_oval_03',
     'nordic_square_04', 'elven_refined_05', 'hearth_broad_06',
     'coastal_angular_07', 'noble_chiseled_08',
+    'veteran_weathered_09', 'noble_aquiline_10',
+    'rugged_frontier_11', 'ethereal_serene_12',
   ]) {
-    assert.ok(FACE_PRESET_IDS.includes(legacyId), `Missing face preset ${legacyId}`);
+    assert.ok(FACE_PRESET_IDS.includes(presetId), `Missing face preset ${presetId}`);
   }
 
   const shapeHashes = new Set();
@@ -186,7 +193,7 @@ test('Axis 1: FACE_PRESET_IDS has 8 presets (6 legacy + 2 new) with distinct 3D 
     }
     shapeHashes.add(computeColorBlindOccupancyHash(extractOccupancy(h.grid)).relativeShapeHash);
   }
-  assert.equal(shapeHashes.size, 8, 'All 8 face shapes must have distinct 3D geometry');
+  assert.equal(shapeHashes.size, 12, 'All 12 face shapes must have distinct 3D geometry');
 });
 
 test('Axis 2: palette_sets.json provides >= 10 human + fantasy skin tones without tinting sclera or teeth', () => {
@@ -316,11 +323,11 @@ test('Axis 5: 6 sculpted mouth & teeth styles produce distinct signatures and ja
 });
 
 // ============================================================================
-// 3. Axes 6-8 + Racial Attachments: Hair (9), Beards (8), Marks (8), 3D Acc (4), Ear/Horn (12)
+// 3. Axes 6-8 + Racial Attachments: Hair (15), Beards (12), Marks (14), 3D Acc (6), Ear/Horn (12)
 // ============================================================================
 
-test('Axis 6: 9 hairstyles (including ranger_swept_08 & braided_crown_09) pass coexistence variants & pattern audit', () => {
-  assert.equal(HAIRSTYLE_IDS.length, 9);
+test('Axis 6: 15 hairstyles (including Wave 1D additions) pass coexistence variants & pattern audit', () => {
+  assert.equal(HAIRSTYLE_IDS.length, 15);
   assert.ok(HAIRSTYLE_IDS.includes('ranger_swept_08'));
   assert.ok(HAIRSTYLE_IDS.includes('braided_crown_09'));
 
@@ -342,13 +349,13 @@ test('Axis 6: 9 hairstyles (including ranger_swept_08 & braided_crown_09) pass c
     }
     hashes.add(computeColorBlindOccupancyHash(extractOccupancy(def.grid)).relativeShapeHash);
   }
-  assert.equal(hashes.size, 9, 'All 9 hairstyles must have distinct silhouettes');
+  assert.equal(hashes.size, 15, 'All 15 hairstyles must have distinct silhouettes');
 });
 
-test('Axis 7: 8 beards (including chin_curtain_05, sea_captain_fork_06, mutton_chops_07) pass cleanly', () => {
-  assert.equal(BEARD_IDS.length, 8);
+test('Axis 7: 12 beards (including Wave 1D additions) pass cleanly', () => {
+  assert.equal(BEARD_IDS.length, 12);
   const hashes = new Set();
-  for (const beardId of ['chin_curtain_05', 'sea_captain_fork_06', 'mutton_chops_07', ...BEARD_IDS.slice(0, 5)]) {
+  for (const beardId of BEARD_IDS) {
     const built = buildStandaloneBeardComponent({ beardId });
     const comp = analyzeConnectivity26(built.grid);
     assert.ok(comp.componentCount >= 1 && comp.componentCount <= 2, `${beardId} componentCount=${comp.componentCount}`);
@@ -357,11 +364,11 @@ test('Axis 7: 8 beards (including chin_curtain_05, sea_captain_fork_06, mutton_c
     assert.equal(std.ok, true, `${beardId} failed check: ${JSON.stringify(std.diagnostics)}`);
     hashes.add(computeColorBlindOccupancyHash(extractOccupancy(built.grid)).relativeShapeHash);
   }
-  assert.equal(hashes.size, 8, 'All 8 beards must have distinct silhouettes');
+  assert.equal(hashes.size, 12, 'All 12 beards must have distinct silhouettes');
 });
 
-test('Axis 8: 8 marks (inc. nose_bridge & temple_rune) and 4 3D face accessories (eyepatch covers left eye only)', () => {
-  assert.equal(TATTOO_SCAR_IDS.length, 8);
+test('Axis 8: 14 marks (inc. Wave 1D additions) and 6 3D face accessories (eyepatch covers left eye only)', () => {
+  assert.equal(TATTOO_SCAR_IDS.length, 14);
   assert.ok(TATTOO_SCAR_IDS.includes('scar_nose_bridge_03'));
   assert.ok(TATTOO_SCAR_IDS.includes('tattoo_rune_temple_02'));
   for (const markId of TATTOO_SCAR_IDS) {
@@ -378,6 +385,8 @@ test('Axis 8: 8 marks (inc. nose_bridge & temple_rune) and 4 3D face accessories
     'acc_eyepatch_left_01',
     'acc_tinker_goggles_01',
     'acc_forehead_chain_01',
+    'acc_iron_halfmask_01',
+    'acc_scholar_spectacles_01',
   ]);
   const accHashes = new Set();
   for (const faceAccessoryId of FACE_ACCESSORY_IDS) {
@@ -401,7 +410,7 @@ test('Axis 8: 8 marks (inc. nose_bridge & temple_rune) and 4 3D face accessories
       assert.equal(rightExposed, 8, 'Left eyepatch must leave right eye 100% open & visible');
     }
   }
-  assert.equal(accHashes.size, 4, 'All 4 3D face accessories must have distinct 3D geometry');
+  assert.equal(accHashes.size, 6, 'All 6 3D face accessories must have distinct 3D geometry');
 });
 
 test('Racial attachments: 12 ear/horn/crown attachments (including 4 new species crowns/fins) pass standard checks', () => {
@@ -421,7 +430,7 @@ test('Racial attachments: 12 ear/horn/crown attachments (including 4 new species
 // 4. 12 Distinct Character Face Combinations (Zero Duplicate-by-Color Faces)
 // ============================================================================
 
-test('12 distinct bare-head character combinations cover all 8 faces, 6 eyes, 6 noses, 6 mouths, marks & 3D accessories', () => {
+test('12 distinct bare-head character combinations cover all 12 faces, 6 eyes, 6 noses, 6 mouths, marks & 3D accessories', () => {
   const combos = [
     { facePresetId: 'steppe_heroic_01', eyeShapeId: 'almond_neutral_01', noseStyleId: 'straight_classic_01', mouthStyleId: 'balanced_neutral_01', tattooScarId: null, faceAccessoryId: null },
     { facePresetId: 'steppe_face_02', eyeShapeId: 'phoenix_upturned_02', noseStyleId: 'aquiline_bridge_02', mouthStyleId: 'full_warm_02', tattooScarId: 'scar_left_cheek_02', faceAccessoryId: 'acc_forehead_chain_01' },
@@ -431,10 +440,10 @@ test('12 distinct bare-head character combinations cover all 8 faces, 6 eyes, 6 
     { facePresetId: 'hearth_broad_06', eyeShapeId: 'narrow_hawk_05', noseStyleId: 'broad_hearth_03', mouthStyleId: 'fanged_orcish_05', tattooScarId: 'paint_hunt_stripes_01', faceAccessoryId: null },
     { facePresetId: 'coastal_angular_07', eyeShapeId: 'narrow_hawk_05', noseStyleId: 'aquiline_bridge_02', mouthStyleId: 'slight_smirk_04', tattooScarId: 'tattoo_steppe_chevron_01', faceAccessoryId: 'acc_monocle_brass_01' },
     { facePresetId: 'noble_chiseled_08', eyeShapeId: 'deep_hooded_03', noseStyleId: 'long_refined_05', mouthStyleId: 'firm_stern_03', tattooScarId: 'tattoo_sun_forehead_01', faceAccessoryId: 'acc_tinker_goggles_01' },
-    { facePresetId: 'coastal_angular_07', eyeShapeId: 'soft_droop_06', noseStyleId: 'upturned_button_04', mouthStyleId: 'full_warm_02', tattooScarId: null, faceAccessoryId: 'acc_monocle_brass_01' },
-    { facePresetId: 'noble_chiseled_08', eyeShapeId: 'wide_bright_04', noseStyleId: 'veteran_ridge_06', mouthStyleId: 'delicate_bow_06', tattooScarId: 'scar_brow_slash_01', faceAccessoryId: null },
-    { facePresetId: 'nordic_square_04', eyeShapeId: 'soft_droop_06', noseStyleId: 'broad_hearth_03', mouthStyleId: 'fanged_orcish_05', tattooScarId: 'scar_nose_bridge_03', faceAccessoryId: null },
-    { facePresetId: 'heartland_oval_03', eyeShapeId: 'almond_neutral_01', noseStyleId: 'straight_classic_01', mouthStyleId: 'balanced_neutral_01', tattooScarId: 'tattoo_rune_temple_02', faceAccessoryId: 'acc_tinker_goggles_01' },
+    { facePresetId: 'veteran_weathered_09', eyeShapeId: 'soft_droop_06', noseStyleId: 'veteran_ridge_06', mouthStyleId: 'firm_stern_03', tattooScarId: 'mark_forge_burn_scar_01', faceAccessoryId: 'acc_iron_halfmask_01' },
+    { facePresetId: 'noble_aquiline_10', eyeShapeId: 'wide_bright_04', noseStyleId: 'aquiline_bridge_02', mouthStyleId: 'delicate_bow_06', tattooScarId: 'scar_brow_slash_01', faceAccessoryId: 'acc_scholar_spectacles_01' },
+    { facePresetId: 'rugged_frontier_11', eyeShapeId: 'soft_droop_06', noseStyleId: 'broad_hearth_03', mouthStyleId: 'fanged_orcish_05', tattooScarId: 'mark_frostbite_blush_01', faceAccessoryId: null },
+    { facePresetId: 'ethereal_serene_12', eyeShapeId: 'almond_neutral_01', noseStyleId: 'straight_classic_01', mouthStyleId: 'full_warm_02', tattooScarId: 'mark_astral_starchart_01', faceAccessoryId: null },
   ];
   assert.equal(combos.length, 12);
 

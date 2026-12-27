@@ -113,9 +113,13 @@ func _run_suite() -> void:
 	var orphan_baseline := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
 	_verify_hygiene()
-	_check(Cosmetics.part_keys().size() == 271, "studio_parts_v1.json exposes 271 baked parts", "got=%d" % Cosmetics.part_keys().size())
+	_check(Cosmetics.part_keys().size() == 347, "studio_parts_v1.json exposes 347 baked parts", "got=%d" % Cosmetics.part_keys().size())
 	_check(Cosmetics.face_y_offset_v("coastal_angular_07") == 1, "coastal_angular_07 yOffsetV == 1")
 	_check(Cosmetics.face_y_offset_v("noble_chiseled_08") == 1, "noble_chiseled_08 yOffsetV == 1")
+	_check(Cosmetics.face_y_offset_v("veteran_weathered_09") == 1, "veteran_weathered_09 yOffsetV == 1")
+	_check(Cosmetics.face_y_offset_v("noble_aquiline_10") == 1, "noble_aquiline_10 yOffsetV == 1")
+	_check(Cosmetics.face_y_offset_v("rugged_frontier_11") == 0, "rugged_frontier_11 yOffsetV == 0")
+	_check(Cosmetics.face_y_offset_v("ethereal_serene_12") == 0, "ethereal_serene_12 yOffsetV == 0")
 	_check(Cosmetics.face_y_offset_v("steppe_heroic_01") == 0, "steppe_heroic_01 yOffsetV == 0")
 
 	var vp := SubViewport.new()
@@ -132,7 +136,7 @@ func _run_suite() -> void:
 	var cat := draft.get_catalog_summary()
 	_check(bool(cat.get("loaded", false)), "Catalogs loaded cleanly")
 	_check(int(cat.get("race_count", 0)) == 17, "17 playable races loaded")
-	_check(int(cat.get("face_preset_count", 0)) == 8, "8 face presets loaded", "got=%d" % int(cat.get("face_preset_count", 0)))
+	_check(int(cat.get("face_preset_count", 0)) == 12, "12 face presets loaded", "got=%d" % int(cat.get("face_preset_count", 0)))
 	_check(int(cat.get("eye_shape_count", 0)) == 6, "6 eye shapes loaded")
 	_check(int(cat.get("eye_pupil_count", 0)) == 4, "4 pupil styles loaded")
 	_check(int(cat.get("nose_style_count", 0)) == 6, "6 nose styles loaded")

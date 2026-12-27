@@ -1198,6 +1198,22 @@ const PLANAR_NOIR_FACE_SHAPES = Object.freeze({
     hw: 9, chinW: 7, fz: 10, bz: -7, craniumH: 20,
     trimJaw: false, trimTop: false, sharpChin: false, cheekBevel: false, browRelief: 1, noseMode: 'tall',
   }),
+  veteran_weathered_09: Object.freeze({
+    hw: 10, chinW: 6, fz: 10, bz: -7, craniumH: 20,
+    trimJaw: true, trimTop: false, sharpChin: false, cheekBevel: true, browRelief: 1, noseMode: 'tall',
+  }),
+  noble_aquiline_10: Object.freeze({
+    hw: 8, chinW: 6, fz: 10, bz: -8, craniumH: 21,
+    trimJaw: true, trimTop: true, sharpChin: true, cheekBevel: false, browRelief: 0, noseMode: 'tall',
+  }),
+  rugged_frontier_11: Object.freeze({
+    hw: 11, chinW: 9, fz: 10, bz: -7, craniumH: 19,
+    trimJaw: false, trimTop: false, sharpChin: false, cheekBevel: false, browRelief: 1, noseMode: 'broad',
+  }),
+  ethereal_serene_12: Object.freeze({
+    hw: 7, chinW: 5, fz: 9, bz: -6, craniumH: 20,
+    trimJaw: true, trimTop: true, sharpChin: true, cheekBevel: false, browRelief: 0, noseMode: 'short',
+  }),
 });
 
 const PLANAR_NOIR_GLOWING_EYE_RACES = new Set([

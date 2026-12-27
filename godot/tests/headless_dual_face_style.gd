@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Wave 9-2 Headless Verification Suite:
 ## Parallel Dual Face Style (`sculpted_c3` + `planar_noir`) across:
-##   - `studio_parts_v1.json` (271 sculpted_c3 + 285 planar_noir = 556 baked parts)
+##   - `studio_parts_v1.json` (347 sculpted_c3 + 361 planar_noir = 708 baked parts)
 ##   - Live Face Style Toggle UI (`Style_sculpted_c3` / `Style_planar_noir`, `FaceStyle_*`)
 ##   - All 17 playable races (including all 5 split non-humanoid species)
 ##   - All 8 customization axes preserved cleanly across live style toggling
@@ -58,8 +58,8 @@ func _run_suite() -> void:
 	await process_frame
 	var orphan_baseline := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
-	_check(Cosmetics.part_keys().size() == 271, "sculpted_c3 catalog exposes 271 parts")
-	_check(Cosmetics.style_part_keys("planar_noir").size() == 285, "planar_noir catalog exposes 285 parts")
+	_check(Cosmetics.part_keys().size() == 347, "sculpted_c3 catalog exposes 347 parts")
+	_check(Cosmetics.style_part_keys("planar_noir").size() == 361, "planar_noir catalog exposes 361 parts")
 	_check(Cosmetics.supported_face_styles() == ["sculpted_c3", "planar_noir"], "Both face styles advertised")
 
 	var vp := SubViewport.new()

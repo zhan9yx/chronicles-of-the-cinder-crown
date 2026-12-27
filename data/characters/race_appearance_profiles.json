@@ -107,7 +107,11 @@
         "nordic_square_04",
         "hearth_broad_06",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -350,7 +354,11 @@
         "nordic_square_04",
         "hearth_broad_06",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -581,7 +589,10 @@
         "steppe_face_02",
         "heartland_oval_03",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -788,7 +799,9 @@
         "steppe_face_02",
         "heartland_oval_03",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -996,7 +1009,10 @@
         "elven_refined_05",
         "steppe_face_02",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -1183,7 +1199,9 @@
         "nordic_square_04",
         "steppe_heroic_01",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "rugged_frontier_11"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -1397,7 +1415,10 @@
         "nordic_square_04",
         "steppe_heroic_01",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -1611,7 +1632,9 @@
         "steppe_heroic_01",
         "hearth_broad_06",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -1825,7 +1848,9 @@
         "hearth_broad_06",
         "steppe_face_02",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -2037,7 +2062,10 @@
         "steppe_face_02",
         "steppe_heroic_01",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -2268,7 +2296,9 @@
         "hearth_broad_06",
         "steppe_heroic_01",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "rugged_frontier_11"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -2465,7 +2495,9 @@
         "heartland_oval_03",
         "steppe_heroic_01",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -2657,7 +2689,10 @@
         "steppe_face_02",
         "heartland_oval_03",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -2852,7 +2887,10 @@
         "hearth_broad_06",
         "steppe_heroic_01",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -3032,7 +3070,9 @@
         "hearth_broad_06",
         "steppe_heroic_01",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "rugged_frontier_11"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -3227,7 +3267,10 @@
         "elven_refined_05",
         "steppe_face_02",
         "coastal_angular_07",
-        "noble_chiseled_08"
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -3410,7 +3453,10 @@
         "heartland_oval_03",
         "steppe_heroic_01",
         "elven_refined_05",
-        "steppe_face_02"
+        "steppe_face_02",
+        "veteran_weathered_09",
+        "rugged_frontier_11",
+        "ethereal_serene_12"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
