@@ -208,6 +208,8 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'backstep',
   'attack',
   'attack_bite',
+  'spider_web_drop',
+  'spider_threat_rear',
   'hit_flinch',
   'stagger',
   'sleep',
@@ -216,30 +218,33 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 
-function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
+function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw, defaultMat = 'scale') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
-    const point = (x, y, z, color, mat) => {
-      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
-      else g.set(x - a, y - b, z - c, color);
+    const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+    const point = (x, y, z, color, mat = defaultMat) => {
+      g.set(x - a, y - b, z - c, color, safeMat(mat));
     };
     const clear = (x, y, z) => {
       if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
       else g.set(x - a, y - b, z - c, 0);
     };
-    const rod = (nodes, color) => g.sculptTaperedSpine(
+    const rod = (nodes, color, mat = defaultMat) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
+      { color, matKey: safeMat(mat), stepsPerSeg: 44 },
     );
-    function loft(profile, start, end, shade) {
+    function loft(profile, start, end, shade, mat = defaultMat) {
+      const mk = safeMat(mat);
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
         for (let x = -Math.floor(rx); x <= rx; x++) {
           const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
           for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
             const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
+            if (color == null) continue;
+            if (Array.isArray(color)) point(x, y, z, color[0], color[1]);
+            else point(x, y, z, color, mk);
           }
         }
       }
@@ -265,7 +270,7 @@ export const MOTION_PROFILE = Object.freeze({
   bendSign: 1,
   intelligenceTier: 'Instinct',
   attackStyle: 'spider_fang_stab',
-  emergentActions: Object.freeze(['doze', 'flee_panic']),
+  emergentActions: Object.freeze(['web_weave', 'doze', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   archetype: 'crustacean_arachnid',
   idle: 'guard',
@@ -399,7 +404,7 @@ function shadeCephalothorax(x, y, z, ny = 0) {
   return evalColor(PAL.chitinBlack, x, y, z);
 }
 
-function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
+function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn, mat) {
   const x0 = Math.floor(cx - rx);
   const x1 = Math.ceil(cx + rx);
   const y0 = Math.floor(cy - ry);
@@ -420,21 +425,21 @@ function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn) {
       for (let x = x0; x <= x1; x++) {
         const dx = (x - cx) * invX;
         if (dx * dx + dyz2 <= 1) {
-          draw.point(x, y, z, evalColor(shadeFn, x, y, z));
+          draw.point(x, y, z, evalColor(shadeFn, x, y, z), mat);
         }
       }
     }
   }
 }
 
-function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14) {
+function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14, mat) {
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const cx = a[0] + (b[0] - a[0]) * t;
     const cy = a[1] + (b[1] - a[1]) * t;
     const cz = a[2] + (b[2] - a[2]) * t;
     const r = rA + (rB - rA) * t;
-    fillEllipsoid(draw, cx, cy, cz, r, r, r, shadeFn);
+    fillEllipsoid(draw, cx, cy, cz, r, r, r, shadeFn, mat);
   }
 }
 
@@ -513,25 +518,36 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   const part = sculptor({ bone: semRig.bone });
 
   // 1. Pelvis (plump segmented silver-silk filigree abdomen)
-  part('pelvis', 'root', [0, 18, -17], [-13, 8, -33], [13, 30, 0], (draw) => {
-    draw.loft(body, -31, -1, shadeAbdomen);
-    // Raised dorsal violet-silver armor ridges on abdomen
+  sculptMatBone(semRig, 'pelvis', 'root', [0, 18, -17], [-13, 8, -33], [13, 30, 0], (draw) => {
+    draw.loft(body, -31, -1, (x, y, z, ny) => {
+      const c = shadeAbdomen(x, y, z, ny);
+      const ax = Math.abs(x);
+      const chevron = Math.abs((z + 18) * 0.55 + ax * 0.85);
+      const onChevron = Math.abs((chevron % 5.5) - 2.75) < 0.65 && ny > 0.25 && z > -29 && z < -7;
+      const onSpine = ax < 1.4 && ny > 0.72 && z > -28 && z < -8;
+      return (onChevron || onSpine) ? [c, 'silk'] : [c, 'scale'];
+    });
+    // Raised dorsal violet-silver armor ridges & silk-gland crests on abdomen
     for (const s of [-1, 1]) {
       for (let z = -26; z <= -12; z += 5) {
-        fillEllipsoid(draw, s * 5.2, 26.2 - Math.abs(z + 18) * 0.22, z, 1.4, 1.2, 1.8, PAL.silverDim);
+        fillEllipsoid(draw, s * 5.2, 26.2 - Math.abs(z + 18) * 0.22, z, 1.4, 1.2, 1.8, PAL.silverDim, 'silk');
       }
     }
+    // Central dorsal silversilk hourglass medallion
+    fillEllipsoid(draw, 0, 28.4, -18, 2.0, 0.9, 2.8, PAL.spinneretSilver, 'silk');
   });
 
-  // 2. Tail_0 (posterior silversilk spinneret cluster)
-  part('tail_0', 'pelvis', [0, 16, -31], [-5, 11, -38], [5, 21, -29], (draw) => {
-    fillEllipsoid(draw, 0, 16.0, -31.8, 3.2, 2.6, 2.2, PAL.chitinViolet);
-    // 3 pairs of protruding silk-spinning nozzles
+  // 2. Tail_0 (posterior silversilk spinneret cluster with silk-gland emitters)
+  sculptMatBone(semRig, 'tail_0', 'pelvis', [0, 16, -31], [-5, 11, -38], [5, 21, -29], (draw) => {
+    fillEllipsoid(draw, 0, 16.0, -31.8, 3.2, 2.6, 2.2, PAL.chitinViolet, 'scale');
+    // 3 pairs of protruding silk-spinning nozzles with luminous silk-gland tips
     for (const s of [-1, 1]) {
-      fillCapsule(draw, [s * 1.8, 16.8, -32.2], [s * 2.8, 17.6, -36.5], 1.1, 0.65, PAL.silverSilk, 8);
-      fillCapsule(draw, [s * 1.5, 14.8, -32.2], [s * 2.2, 14.0, -36.0], 1.0, 0.6, PAL.spinneretSilver, 8);
+      fillCapsule(draw, [s * 1.8, 16.8, -32.2], [s * 2.8, 17.6, -36.5], 1.1, 0.65, PAL.silverSilk, 8, 'silk');
+      fillCapsule(draw, [s * 1.5, 14.8, -32.2], [s * 2.2, 14.0, -36.0], 1.0, 0.6, PAL.spinneretSilver, 8, 'silk');
+      draw.point(Math.round(s * 3), 18, -37, PAL.spinneretSilver, 'emissive_rune');
     }
-    fillCapsule(draw, [0, 15.8, -32.8], [0, 15.6, -37.2], 0.9, 0.55, PAL.spinneretSilver, 8);
+    fillCapsule(draw, [0, 15.8, -32.8], [0, 15.6, -37.2], 0.9, 0.55, PAL.spinneretSilver, 8, 'silk');
+    draw.point(0, 16, -38, PAL.venomTip, 'emissive_rune');
   });
 
   // 3. Torso (vaulted armored cephalothorax leg hub)
@@ -540,6 +556,9 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
     draw.loft(body, -4, 14, shadeCephalothorax);
     // Vaulted carapace ridge & radial leg socket armor
     fillEllipsoid(draw, 0, 19.6, 5.5, 5.2, 2.2, 6.2, PAL.chitinViolet);
+    for (const s of [-1, 1]) {
+      fillEllipsoid(draw, s * 4.4, 18.8, 4.5, 1.4, 1.0, 3.8, PAL.silverDim);
+    }
   });
 
   // 4. Head (ocular turret with 8 spectral-blue eyes, twin pedipalps & upper venomous chelicerae)
@@ -640,10 +659,10 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
     }
     draw.point(0, 10, 18, evalColor(PAL.chitinDeep, 0, 10, 18));
     draw.point(0, 10, 19, evalColor(PAL.chitinDeep, 0, 10, 19));
-    // Curved venomous obsidian fangs with glowing venom tips
+    // Curved venomous obsidian fangs with luminous emerald-cyan venom tips
     for (const s of [-1, 1]) {
-      fillCapsule(draw, [s * 2.4, 11.4, 20.2], [s * 1.8, 9.0, 23.4], 0.95, 0.65, PAL.fangObsidian, 8);
-      fillCapsule(draw, [s * 1.8, 9.0, 23.4], [s * 1.0, 8.2, 22.0], 0.65, 0.45, PAL.venomTip, 6);
+      fillCapsule(draw, [s * 2.4, 11.4, 20.2], [s * 1.8, 9.0, 23.4], 0.95, 0.65, PAL.fangObsidian, 8, 'scale');
+      fillCapsule(draw, [s * 1.8, 9.0, 23.4], [s * 1.0, 8.2, 22.0], 0.65, 0.45, PAL.venomTip, 6, 'emissive_rune');
     }
   });
 
@@ -711,11 +730,27 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
   const baseAnimate = handle.animate.bind(handle);
   handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
-    baseAnimate(timeSec, action, dtSec);
+    const ok = baseAnimate(timeSec, action, dtSec);
     const j = handle.joints;
     const key = typeof action === 'string' ? action : 'idle';
     const isMoving = key === 'walk' || key === 'run' || key === 'prowl' || key === 'backstep' || key === 'attack_charge';
     const isSleep = key === 'sleep' || key === 'death';
+    const isArachnidSpecial = key === 'spider_web_drop' || key === 'spider_threat_rear' || key === 'web_weave';
+    if (isArachnidSpecial) {
+      if (key === 'web_weave') {
+        const w = Math.sin(timeSec * 5.2);
+        if (j.pelvis) j.pelvis.rotation.y = 0.16 * w;
+        if (j.tail_0) {
+          j.tail_0.rotation.x = 0.24 + 0.10 * Math.cos(timeSec * 5.2);
+          j.tail_0.rotation.y = 0.28 * w;
+        }
+        for (const [tag, s] of [['L3', -1], ['R3', 1]]) {
+          if (j[`leg_${tag}_upper`]) j[`leg_${tag}_upper`].rotation.y = s * 0.24 * w;
+          if (j[`leg_${tag}_lower`]) j[`leg_${tag}_lower`].rotation.x = 0.28 * Math.abs(w);
+        }
+      }
+      return ok;
+    }
     if (!isSleep) {
       if (j.pelvis) {
         if (j.pelvis.position && j.pelvis.pivotLocal) {
@@ -753,6 +788,7 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
         }
       }
     }
+    return ok;
   };
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -846,7 +882,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 156,
     maxPrimitives: 220,
-    sharedMaterialKeys: Object.freeze(['obsidian_chitin', 'silver_silk', 'spectral_eye']),
+    sharedMaterialKeys: Object.freeze(['scale', 'silk', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

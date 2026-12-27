@@ -499,7 +499,10 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const rigCtx = { ...ctx, lodLevel };
   const { shadePlumage, shadeFur, shadeArmor, shadeCloth } = makeGriffinShaders(look);
-  const grandCrest = look.form === 'royal_crest' || look.rank === 'griffin_king';
+  const isSkyMarshal = look.rank === 'sky_marshal';
+  const isGriffinKing = look.rank === 'griffin_king';
+  const isRoyalCrest = look.form === 'royal_crest';
+  const grandCrest = isRoyalCrest || isGriffinKing;
 
   const torsoPlug = loftSocketPlug(BODY_PROFILE, -12, -1, 0.34, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 20, -1, 0.34, 3);
@@ -511,18 +514,37 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
     limits: buildJointLimits(),
     motionFit,
     motionProfile: MOTION_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+    eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
 
-  const part = createAnatomicalSculptor(model);
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return model.bone(name, parent, pivot);
+      const boneDefault = (name.startsWith('wing_') || name === 'neck_0' || name === 'head') ? 'feather' : 'fur';
+      return model.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : boneDefault,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = createAnatomicalSculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'feather') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
       const sweep = (pts, colFn, opts) => {
+        const mk = safeMat(opts?.matKey ?? defaultMat);
         const localPts = pts.map((p) => ({
           x: p.x - a,
           y: p.y - b,
@@ -532,7 +554,7 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
           ryBot: p.ryBot ?? p.r ?? 1.5,
         }));
         sweepTransportTube(
-          (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+          (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col, mk),
           localPts,
           (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
           opts ?? { stepsPerSeg: 24 },
@@ -602,11 +624,24 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
           const isTrim = y >= 58 || y <= 46 || Math.abs(x) >= 19;
           return shadeArmor(x, y, z, isTrim);
         });
-      // Swept-back golden pauldron wing-fin
+      // Swept-back golden pauldron wing-fin (enlarged war-shields on sky_marshal, imperial crest on griffin_king)
       draw.sweep([
           { x: s * 16.5, y: 57.5, z: 13.0, rx: 1.6, ryTop: 1.6, ryBot: 1.6 },
-          { x: s * 18.5, y: 62.5, z: 8.0, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
+          { x: s * (isSkyMarshal ? 20.0 : 18.5), y: isSkyMarshal || isGriffinKing ? 65.5 : 62.5, z: 8.0, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
         ], (x, y, z) => gildedGoldPaint(x, y, z));
+      if (isSkyMarshal) {
+        // Sky Marshal armored shoulder vane guard-bars
+        draw.sweep([
+            { x: s * 15.0, y: 58.0, z: 17.0, rx: 1.5, ryTop: 1.5, ryBot: 1.5 },
+            { x: s * 19.0, y: 63.0, z: 18.5, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+          ], (x, y, z) => shadeArmor(x, y, z, true));
+      } else if (isGriffinKing) {
+        // Griffin King imperial high dorsal cantle-arch framing the royal saddle
+        draw.sweep([
+            { x: s * 8.0, y: 59.0, z: -6.0, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+            { x: s * 5.0, y: 66.0, z: -8.0, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
+          ], (x, y, z) => gildedGoldPaint(x, y, z));
+      }
     }
   });
 
@@ -699,7 +734,7 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
         ], shadePlumage);
     }
 
-    // Central towering platinum-and-gold royal crown crest plumes
+    // Central towering platinum-and-gold royal crown crest plumes + rank/form crown regalia
     for (const [yEnd, zEnd] of [
       [grandCrest ? 96.5 : 94.0, 24.0],
       [grandCrest ? 94.0 : 91.5, 17.0],
@@ -710,7 +745,34 @@ function buildGriffinEliteRig(id = ASSET_ID, ctx = {}) {
           { x: 0, y: yEnd, z: zEnd, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
         ], (x, y, z) => (y >= 90 ? PAL.goldHighlight : shadePlumage(x, y, z)));
     }
-  });
+    if (isSkyMarshal) {
+      // Sky Marshal sculpted gilded eagle-chamfron nasal armor plate & crest ridge
+      for (let z = 31; z <= 42; z++) {
+        const yP = Math.round(83.5 - Math.max(0, z - 35) * 0.4);
+        for (let x = -2; x <= 2; x++) {
+          draw.point(x, yP, z, Math.abs(x) === 0 ? PAL.goldHighlight : gildedGoldPaint(x, yP, z), 'brass');
+        }
+      }
+    } else if (isGriffinKing) {
+      // Griffin King sovereign 3-tine gilded sunburst crown with glowing sapphire-gold forehead gem
+      for (const [cx, ch] of [[0, 7], [-4, 5], [4, 5]]) {
+        for (let dy = 0; dy <= ch; dy++) {
+          draw.point(cx, 85 + dy, 34, dy === ch ? PAL.goldHighlight : gildedGoldPaint(cx, 85 + dy, 34), 'brass');
+        }
+      }
+      draw.point(0, 86, 35, PAL.eyeAmber, 'emissive_rune');
+      draw.point(0, 87, 35, PAL.goldHighlight, 'emissive_rune');
+    }
+    if (isRoyalCrest) {
+      // Unconditional royal_crest sweeping outer golden crown feather-spears (distinct on all 3 ranks!)
+      for (const s of [-1, 1]) {
+        draw.sweep([
+            { x: s * 3.0, y: 85.0, z: 31.0, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+            { x: s * 9.0, y: 95.5, z: 22.0, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+          ], (x, y, z) => (y >= 92 ? PAL.goldHighlight : gildedGoldPaint(x, y, z)));
+      }
+    }
+  }, 'feather');
 
   // 5-6. CAMBERED OVERLAPPING ROYAL PLATINUM-GOLD FOLDED WINGS (W16B anatomical sculpt, zero louvers)
   for (const [side, s] of [['L', -1], ['R', 1]]) {

@@ -254,7 +254,7 @@ function makePalette() {
   };
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -264,8 +264,10 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
   for (let x = sx; x <= ex; x += 1) {
     for (let y = sy; y <= ey; y += 1) {
       for (let z = sz; z <= ez; z += 1) {
-        const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        if (col != null && col !== 0) point(x, y, z, col);
+        const res = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+        if (res == null || res === 0) continue;
+        if (Array.isArray(res)) point(x, y, z, res[0], res[1] ?? mat);
+        else point(x, y, z, res, mat);
       }
     }
   }
@@ -373,7 +375,23 @@ function buildManEatingPlantRig(id, ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return r.bone(name, parent, pivot);
+      return r.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'foliage',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
 
   // 1. PELVIS ([0, 0, 0]) - Coiled Root-Bulb Base Flush at Y = 0 & Four Broad Radiating Serrated Marsh Leaves
   part('pelvis', 'root', [0, 0, 0], [-22, 0, -22], [22, 18, 22], ({ point, rod }) => {
@@ -382,9 +400,9 @@ function buildManEatingPlantRig(id, ctx = {}) {
       const r2 = Math.hypot(x, z);
       const maxR = 11.5 - y * 0.45;
       if (r2 > maxR) return null;
-      if (y <= 2) return pal.rootEarth(x, y, z);
-      if (y <= 6) return pal.bulbBark(x, y, z);
-      return pal.stemDark(x, y, z);
+      if (y <= 2) return [pal.rootEarth(x, y, z), 'soil'];
+      if (y <= 6) return [pal.bulbBark(x, y, z), 'timber'];
+      return [pal.stemDark(x, y, z), 'foliage'];
     });
 
     // Six coiled surface roots gripping the marsh humus at y = 0..3
@@ -540,8 +558,14 @@ function buildManEatingPlantRig(id, ctx = {}) {
       }
     }
     // Front central upper fangs
-    box(point, -3, 59, 22, -2, 64, 24, pal.toothWhite);
-    box(point, 2, 59, 22, 3, 64, 24, pal.toothWhite);
+    box(point, -3, 59, 22, -2, 64, 24, pal.toothWhite, 'ashlar');
+    box(point, 2, 59, 22, 3, 64, 24, pal.toothWhite, 'ashlar');
+    // Blooming rank: radiant glowing nectar crown buds along upper flytrap crest
+    if (isBlooming) {
+      for (const bx of [-5, 0, 5]) {
+        box(point, bx - 1, 75, 8, bx + 1, 78, 11, pal.nectarGlow, 'emissive_rune');
+      }
+    }
   });
 
   // 6. JAW ([0, 58, 4]) - Articulated Giant Scarlet Flytrap Lower Jaw, Lure Tongue & Upward Fangs
@@ -559,9 +583,9 @@ function buildManEatingPlantRig(id, ctx = {}) {
           const y = topY - dy;
           const isRim = dy >= bowlD - 2 || Math.abs(x) >= rx - 2 || z <= 5 || z >= 22;
           if (isRim) {
-            point(x, y, z, petalShader(x, y, z));
+            point(x, y, z, petalShader(x, y, z), 'foliage');
           } else if (dy === bowlD - 3) {
-            point(x, y, z, Math.abs(x) <= 3 ? ORAL_META.throat : ORAL_META.gum);
+            point(x, y, z, Math.abs(x) <= 3 ? ORAL_META.throat : ORAL_META.gum, 'foliage');
           }
         }
       }
@@ -569,6 +593,7 @@ function buildManEatingPlantRig(id, ctx = {}) {
 
     // Glistening acidic chartreuse lure-tongue curling out of the lower maw
     rod([[0, 55, 7, 2.4], [0, 56, 15, 2.0], [0, 54, 22, 1.4]], ORAL_META.tongue);
+    box(point, -1, 54, 20, 1, 56, 23, pal.nectarGlow, 'emissive_rune');
 
     // Upward-pointing jagged white serrated fangs lining lower jaw rim
     for (let z = 9; z <= 22; z += 4) {
@@ -576,11 +601,11 @@ function buildManEatingPlantRig(id, ctx = {}) {
       const rx = Math.max(2, Math.round(4.5 + Math.sin(u * Math.PI) * 6.5));
       const topY = 58 - Math.round(u * 3);
       for (const s of [-1, 1]) {
-        box(point, s * rx - 1, topY, z - 1, s * rx + 1, topY + 4, z, pal.toothWhite);
+        box(point, s * rx - 1, topY, z - 1, s * rx + 1, topY + 4, z, pal.toothWhite, 'ashlar');
       }
     }
-    box(point, -2, 55, 22, -1, 60, 24, pal.toothWhite);
-    box(point, 1, 55, 22, 2, 60, 24, pal.toothWhite);
+    box(point, -2, 55, 22, -1, 60, 24, pal.toothWhite, 'ashlar');
+    box(point, 1, 55, 22, 2, 60, 24, pal.toothWhite, 'ashlar');
   });
 
   const handle = r.complete();
@@ -759,7 +784,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['foliage', 'timber', 'soil', 'ashlar', 'emissive_rune']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

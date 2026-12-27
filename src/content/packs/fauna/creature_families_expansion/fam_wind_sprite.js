@@ -440,13 +440,14 @@ function makePartBuilder(r) {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : 'skin_living');
       const point = (x, y, z, color, matKey = 'skin_living') => {
         if (color == null) return;
         const gx = Math.round(x) - a;
         const gy = Math.round(y) - b;
         const gz = Math.round(z) - c;
         if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
-          g.set(gx, gy, gz, evalColor(color, x, y, z), matKey);
+          g.set(gx, gy, gz, evalColor(color, x, y, z), safeMat(matKey));
         }
       };
       const clear = (x, y, z) => {
@@ -524,6 +525,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const pal = makePalette(look);
   const isGilded = look.form === 'gilded_plume';
   const isGuide = look.rank === 'zephyr_guide';
+  const isOasis = look.regional === 'oasis_mist';
 
   const limits = makeLimits();
   const r = rig(
@@ -598,6 +600,22 @@ function _w8aOrig_buildVisual(ctx = {}) {
       color: t > 0.55 ? pal.wingMint(x, y, z) : pal.wingCyan(x, y, z),
       mat: 'translucent_crystal',
     }), 'translucent_crystal');
+    if (isGuide) {
+      // Zephyr Guide twin spiraling outer breeze ribbons flanking upper spirit tail
+      for (const s of [-1, 1]) {
+        rod([
+          [s * 4.2, 26.0, -3.0, 1.4],
+          [s * 7.4, 20.0, -6.5, 1.1],
+          [s * 5.2, 13.5, -9.8, 0.85],
+        ], pal.wingGold, 'translucent_crystal');
+      }
+    }
+    if (isOasis) {
+      // Oasis Mist floating cerulean-aqua dew mist beads orbiting spirit tail
+      for (const [ox, oy, oz] of [[-7, 23, -8], [7, 19, -10], [0, 14, -12]]) {
+        rod([[ox, oy, oz, 1.15], [ox, oy + 1, oz, 0.9]], pal.runeGlow, 'translucent_crystal');
+      }
+    }
   });
 
   part('tail_1', 'tail_0', [2, 13, -8], [-10, 0, -17], [10, 16, 2], ({ rod, point }) => {
@@ -821,6 +839,17 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [s * 10.5, 94.0, 1.5, 0.85],
           [s * 14.5, 98.5, 2.5, 0.65],
         ], pal.wingGold, 'emissive_rune');
+      }
+    }
+
+    if (isGuide) {
+      // Zephyr Guide radiant floating crescent wind-wreath halo arching between antennae
+      for (let deg = 25; deg <= 155; deg += 10) {
+        const rad = (deg * Math.PI) / 180;
+        const hx = Math.round(Math.cos(rad) * 11.5);
+        const hy = Math.round(86.0 + Math.sin(rad) * 11.0);
+        point(hx, hy, -4, deg % 20 === 5 ? pal.coreGold : pal.wingGold, 'emissive_rune');
+        point(hx, hy + 1, -4, pal.runeGlow, 'emissive_rune');
       }
     }
 

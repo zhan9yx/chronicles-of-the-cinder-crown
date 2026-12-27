@@ -436,7 +436,8 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const isElder = look.rank === 'elder_dryad';
   const isSanctum = look.rank === 'sanctum_keeper';
-  const extraBlossoms = look.form === 'blossom_antlers' || isElder;
+  const isBlossomAntlers = look.form === 'blossom_antlers';
+  const extraBlossoms = isBlossomAntlers || isElder;
   const isAutumn = look.regional === 'autumn_amber';
   const isRiver = look.regional === 'river_moss';
 
@@ -766,6 +767,15 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
         return leafShading(x, y, z, 0.7);
       }, 'foliage');
       paintBlossom(point, s * 14, 143, 3, 'foliage', true);
+      if (isSanctum) {
+        // Sanctum Keeper: arching vine lantern-crooks suspending glowing emerald spirit-dew orbs above shoulders
+        branchRod([[s * 16, 141, -1, 1.3], [s * 20, 148, -3, 0.9]], (x, y, z) => heartwoodWarm(x, y, z), 'foliage');
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            point(s * 20 + dx, 146 + dy, -3, dx === 0 && dy === 0 ? PAL.dewPale : PAL.coreGlow, 'emissive_rune');
+          }
+        }
+      }
       if (extraBlossoms || isSanctum) {
         paintBlossom(point, s * 18, 142, 0, 'foliage', false);
       }
@@ -974,6 +984,23 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
         [s * 19.5, 193.5, 28.0, 0.80],
         [s * 17.0, 198.0, 33.0, 0.65],
       ], (x, y, z) => woodShade(heartwoodWarm, x, y, z), 'timber');
+
+      // Unconditional blossom_antlers form: lush multi-tiered rose & ivory blossoms crowning every antler fork!
+      if (isBlossomAntlers) {
+        paintBlossom(point, s * 19, 190, 22, 'silk', true);
+        paintBlossom(point, s * 17, 199, 33, 'silk', false);
+        paintBlossom(point, s * 32, 196, -1, 'silk', true);
+        paintBlossom(point, s * 42, 204, -5, 'silk', false);
+      }
+      if (isElder) {
+        // Elder Dryad: radiant emerald-gold living heartwood halo arc spanning inner antler spires
+        branchRod([
+          [s * 8, 181, 4, 1.0],
+          [s * 14, 192, 4, 0.9],
+          [s * 6, 201, 4, 0.85],
+        ], (x, y, z) => woodShade(heartwoodGold, x, y, z), 'timber');
+        point(s * 6, 202, 4, PAL.dewPale, 'emissive_rune');
+      }
 
       // Tall regal upright inner crown spire (peaks at y = 205 = 2.46m!)
       branchRod([

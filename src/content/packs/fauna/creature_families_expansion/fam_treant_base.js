@@ -255,7 +255,6 @@ export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: INTELLIGENCE_TIER,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  eyeSockets: EYE_SOCKETS,
   emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.40,
@@ -374,7 +373,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -384,8 +383,10 @@ function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
   for (let x = sx; x <= ex; x += 1) {
     for (let y = sy; y <= ey; y += 1) {
       for (let z = sz; z <= ez; z += 1) {
-        const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        if (col != null && col !== 0) point(x, y, z, col);
+        const res = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+        if (res == null || res === 0) continue;
+        if (Array.isArray(res)) point(x, y, z, res[0], res[1] ?? mat);
+        else point(x, y, z, res, mat);
       }
     }
   }
@@ -522,31 +523,49 @@ function buildTreantRig(id, ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return r.bone(name, parent, pivot);
+      return r.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'timber',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'timber') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = typeof color === 'function' ? color(x, y, z) : color;
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
-          { color: typeof color === 'number' ? color : 0x523d2c, colorFn: fn, matKey: mat, stepsPerSeg: 36 },
+          { color: typeof color === 'number' ? color : 0x523d2c, colorFn: fn, matKey: safeMat(mat), stepsPerSeg: 36 },
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z += 1) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x += 1) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
               const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (col != null && col !== 0) point(x, y, z, col, 1);
+              if (col != null && col !== 0) point(x, y, z, col, mk);
             }
           }
         }
@@ -558,17 +577,15 @@ function buildTreantRig(id, ctx = {}) {
   // 1. PELVIS ([0, 34, 0]) - Gnarled lower tree trunk & flaring buttress root skirt
   part('pelvis', 'root', [0, 34, 0], [-14, 24, -11], [14, 42, 11], ({ point, rod }) => {
     rod([[0, 32, 0, 10.2], [0, 40, 0, 9.6]], barkShader);
-    // Hanging twisted bark strips & moss fronds around trunk waist
     for (let x = -8; x <= 8; x += 2) {
       const drop = 26 + (Math.abs(x) % 3);
-      box(point, x, drop, 7, x + 1, 37, 9, Math.abs(x) <= 2 ? pal.mossDeep : pal.barkDeep);
-      box(point, x, drop + 1, -9, x + 1, 37, -7, pal.barkDeep);
+      box(point, x, drop, 7, x + 1, 37, 9, Math.abs(x) <= 2 ? pal.mossDeep : pal.barkDeep, Math.abs(x) <= 2 ? 'foliage' : 'timber');
+      box(point, x, drop + 1, -9, x + 1, 37, -7, pal.barkDeep, 'timber');
     }
   });
 
   // 2. TORSO ([0, 40, 0]) - Furrowed Ancient Trunk, Mossy Shoulders & Glowing Sap Heartwood Core
   part('torso', 'pelvis', [0, 40, 0], [-18, 38, -14], [18, 70, 14], ({ point, rod }) => {
-    // Massive gnarled barrel trunk tapering up into broad knotted shoulders
     rod(
       [
         [0, 40, 0, 10.6],
@@ -579,15 +596,14 @@ function buildTreantRig(id, ctx = {}) {
       barkShader,
     );
 
-    // Split bark chest hollow revealing luminous emerald sap heartwood core (Skill 13 emissive_rune)
+    // Split bark chest hollow revealing luminous emerald sap heartwood core (emissive_rune)
     box(point, -5, 48, 7, 5, 58, 11, (x, y, z) => {
       const d = Math.hypot(x * 0.9, (y - 53) * 0.75);
-      if (d <= 1.8) return pal.sapBright(x, y, z);
-      if (d <= 3.3) return pal.sapGlow(x, y, z);
-      if (d <= 4.6) return pal.heartwood(x, y, z);
-      return pal.barkDeep(x, y, z);
+      if (d <= 1.8) return [pal.sapBright(x, y, z), 'emissive_rune'];
+      if (d <= 3.3) return [pal.sapGlow(x, y, z), 'emissive_rune'];
+      if (d <= 4.6) return [pal.heartwood(x, y, z), 'timber'];
+      return [pal.barkDeep(x, y, z), 'timber'];
     });
-    // Gnarled protective bark ribs framing the sap heartwood cavity
     rod([[-6, 47, 9, 1.5], [-4, 53, 11, 1.4], [-5, 59, 9, 1.5]], pal.barkDeep);
     rod([[6, 47, 9, 1.5], [4, 53, 11, 1.4], [5, 59, 9, 1.5]], pal.barkDeep);
 
@@ -595,16 +611,18 @@ function buildTreantRig(id, ctx = {}) {
     box(point, -14, 60, -10, 14, 68, 6, (x, y, z) => {
       if (y < 64 && z > -2) return null;
       if (Math.hypot(x * 0.6, z * 0.9) > 10.5) return null;
-      return ((x + y + z) & 3) === 0 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z);
+      return [((x + y + z) & 3) === 0 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z), 'foliage'];
     });
 
-    // Knotted dorsal bark ridge & optional elder amber resin nodules
+    // Knotted dorsal bark ridge & elder amber-sap burl nodules
     for (let y = 44; y <= 65; y += 5) {
-      box(point, -2, y, -12, 2, y + 2, -9, pal.barkDeep);
+      box(point, -2, y, -12, 2, y + 2, -9, pal.barkDeep, 'timber');
     }
     if (isElder) {
-      box(point, -7, 54, 9, -6, 56, 11, pal.amberSap);
-      box(point, 6, 52, 9, 7, 54, 11, pal.amberSap);
+      box(point, -8, 54, 9, -6, 57, 12, pal.amberSap, 'emissive_rune');
+      box(point, 6, 52, 9, 8, 55, 12, pal.amberSap, 'emissive_rune');
+      // Elder ancient ironwood dorsal crest burl ridge
+      box(point, -3, 62, -13, 3, 69, -10, pal.barkHighlight, 'timber');
     }
   });
 
@@ -626,7 +644,7 @@ function buildTreantRig(id, ctx = {}) {
       box(point, s * (reach - 4) - 5, 73, -7, s * (reach - 4) + 5, 81, 4, (x, y, z) => {
         const d = Math.hypot((x - s * (reach - 4)) * 0.85, (y - 77) * 1.1, (z + 1.5) * 0.9);
         if (d > 5.0) return null;
-        return y >= 79 || ((x + z) & 3) === 0 ? canopyTip(x, y, z) : canopyPrimary(x, y, z);
+        return [y >= 79 || ((x + z) & 3) === 0 ? canopyTip(x, y, z) : canopyPrimary(x, y, z), 'foliage'];
       });
     });
   }
@@ -639,13 +657,13 @@ function buildTreantRig(id, ctx = {}) {
 
   // 5. HEAD ([0, 71, 2]) - Carved Bark Visage, Vaulted Oral Palate, Turn 24 Eyes & Tree-Crown Antlers
   partMat('head', 'neck', [0, 71, 2], [-14, 66, -8], [14, 92, 15], ({ point, clear, rod, loft }) => {
-    loft(headProfile, -6, 12, barkShader);
+    loft(headProfile, -6, 12, barkShader, 'timber');
 
     // Sealed dark bark throat backing wall behind oral cavity (z = 5..7, y = 66..72)
     for (let z = 5; z <= 7; z += 1) {
       for (let y = 66; y <= 72; y += 1) {
         for (let x = -4; x <= 4; x += 1) {
-          point(x, y, z, pal.oralThroatHex, 1);
+          point(x, y, z, pal.oralThroatHex, 'timber');
         }
       }
     }
@@ -655,15 +673,15 @@ function buildTreantRig(id, ctx = {}) {
         const ax = Math.abs(x);
         const roofY = 73 - (ax >= 3 ? 4 : ax === 2 ? 3 : ax === 1 ? 1 : 0) - (z === 12 ? 1 : 0);
         for (let y = 66; y < roofY; y += 1) clear(x, y, z);
-        point(x, roofY, z, ax <= 2 ? pal.oralPalateHex : pal.oralGumHex, 1);
-        point(x, roofY + 1, z, barkShader(x, roofY + 1, z), 1);
+        point(x, roofY, z, ax <= 2 ? pal.oralPalateHex : pal.oralGumHex, 'timber');
+        point(x, roofY + 1, z, barkShader(x, roofY + 1, z), 'timber');
       }
     }
 
     // Knotted overhanging mossy bark brow & carved wooden nose ridge
-    box(point, -6, 76, 7, 6, 79, 12, pal.barkDeep);
-    box(point, -5, 79, 5, 5, 80, 11, pal.mossDeep);
-    rod([[0, 76, 10, 1.8], [0, 73, 13, 1.5]], pal.barkHighlight);
+    box(point, -6, 76, 7, 6, 79, 12, pal.barkDeep, 'timber');
+    box(point, -5, 79, 5, 5, 80, 11, pal.mossDeep, 'foliage');
+    rod([[0, 76, 10, 1.8], [0, 73, 13, 1.5]], pal.barkHighlight, 'timber');
 
     // Option B in-place recessed bark eye sockets: clear old region, dark wood backing, 2-tall brow shutter & recessed glowing sap core
     for (const s of [-1, 1]) {
@@ -677,7 +695,7 @@ function buildTreantRig(id, ctx = {}) {
       }
       // Dark bark socket backing wall (z = 9)
       for (let x = x0; x <= x1; x += 1) {
-        for (let y = 73; y <= 76; y += 1) point(x, y, 9, pal.barkDeep(x, y, 9), 1);
+        for (let y = 73; y <= 76; y += 1) point(x, y, 9, pal.barkDeep(x, y, 9), 'timber');
       }
       // Recessed glowing moss-amber sap cornea (z = 10..11, y = 74..75)
       for (let x = x0; x <= x1; x += 1) {
@@ -706,16 +724,20 @@ function buildTreantRig(id, ctx = {}) {
           [s * 10.5, 88, 1, 1.1],
         ],
         pal.barkMid,
+        'timber',
       );
+      if (isElder) {
+        rod([[s * 7.5, 84, 0, 1.4], [s * 12, 90, -2, 1.0]], pal.barkHighlight, 'timber');
+      }
     }
-    rod([[0, 80, -1, 2.4], [0, 86, -2, 1.6]], pal.barkDeep);
+    rod([[0, 80, -1, 2.4], [0, 86, -2, 1.6]], pal.barkDeep, 'timber');
     // Lush leafy tree-crown tuft crowning the treant
     box(point, -9, 83, -6, 9, 90, 6, (x, y, z) => {
       const d = Math.hypot(x * 0.65, (y - 86.5) * 1.15, z * 0.85);
       if (d > 5.4) return null;
-      return y >= 88 || ((x + y) & 3) === 0 ? canopyTip(x, y, z) : canopyPrimary(x, y, z);
+      return [y >= 88 || ((x + y) & 3) === 0 ? canopyTip(x, y, z) : canopyPrimary(x, y, z), 'foliage'];
     });
-  });
+  }, 'timber');
 
   // 6. ARTICULATED SPLINTERED BARK LOWER JAW, CONTOURED TONGUE TROUGH & MOSS BEARD (jaw)
   part('jaw', 'head', jawHinge, [-5, 63, 5], [5, 70, 13], ({ point }) => {
@@ -943,7 +965,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7400,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['timber', 'foliage', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

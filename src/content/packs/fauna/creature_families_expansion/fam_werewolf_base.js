@@ -320,20 +320,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full alpha frost-pelt lycanthrope with dense silver-frosted mane ruff, prominent fangs, and tattered hunting leather.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'bloodmoon_stalker',
-      labelZh: '血月潜猎狼人',
-      labelEn: 'Bloodmoon Stalker',
-      look: Object.freeze({ familyId: 'werewolf', rank: 'alpha', specialty: 'bloodmoon_stalker', form: 'heavy_mane', regional: null }),
-    }),
-    Object.freeze({
-      id: 'pack_render_alpha',
-      labelZh: '裂爪狼群头领',
-      labelEn: 'Pack-Render Alpha',
-      look: Object.freeze({ familyId: 'werewolf', rank: 'alpha', specialty: 'pack_render_alpha', form: 'heavy_mane', regional: 'frost_pelt' }),
-    }),
-  ]),
 });
 
 function resolveLook(rawLook) {
@@ -470,12 +456,11 @@ function applyWerewolfMotion(n, t, clip) {
 
 function buildWerewolfRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isBloodmoon = rawVariant === 'bloodmoon_stalker';
-  const isPackRender = rawVariant === 'pack_render_alpha';
-  const isAlpha = isBloodmoon || isPackRender || look.rank === 'alpha';
-  const isHeavyMane = isBloodmoon || isPackRender || look.form === 'heavy_mane';
-  const isFrostPelt = isPackRender || look.regional === 'frost_pelt';
+  const isAlpha = look.rank === 'alpha';
+  const isHeavyMane = look.form === 'heavy_mane';
+  const isFrostPelt = look.regional === 'frost_pelt';
+  const isBloodmoon = isAlpha && isHeavyMane && !isFrostPelt;
+  const isPackRender = isAlpha && isHeavyMane && isFrostPelt;
 
   const pal = makePalette();
   const headProfile = makeHeadProfile();

@@ -243,14 +243,6 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'bloodmoon_alpha',
-      labelZh: '血月狼王首领',
-      labelEn: 'Bloodmoon Alpha',
-      look: Object.freeze({ familyId: 'werewolf', rank: 'lord', specialty: 'bloodmoon_alpha', form: 'bloodmoon_mane', regional: null }),
-    }),
-  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -564,16 +556,18 @@ const CREATURE_SOCKETS = Object.freeze([
 function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isBloodmoonAlpha = rawVariant === 'bloodmoon_alpha';
-  const look = normalizeLook(isBloodmoonAlpha ? { ...(ctx.look || {}), rank: 'lord', form: 'bloodmoon_mane' } : ctx.look);
-  const isBloodMane = isBloodmoonAlpha || look.form === 'bloodmoon_mane';
+  const look = normalizeLook(ctx.look);
+  const isBloodMane = look.form === 'bloodmoon_mane';
   const isSnowCoat = look.regional === 'snow_pass';
+  const isBloodmoonAlpha = isBloodMane && !isSnowCoat;
+  const isFrostStalker = !isBloodMane && isSnowCoat;
+  const isChainbreaker = isBloodMane && isSnowCoat;
+  const isPackAlpha = false;
 
   const shadeWolfFur = (x, y, z, v = 0) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
     if (z >= 6 && Math.abs(x) <= 6 && v < 0.2) return paintBellyAsh(x, y, z);
-    if (isSnowCoat && n > 0.42) return paintManeSilver(x, y, z);
+    if (isSnowCoat && n > (isFrostStalker ? 0.28 : 0.42)) return paintManeSilver(x, y, z);
     return n > 0.52 ? paintFurDarkSlate(x, y, z) : n > 0.2 ? paintFurCharcoal(x, y, z) : paintFurSteel(x, y, z);
   };
 
@@ -677,6 +671,30 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       for (const [hx, hy, hz, hr] of [[0, 81, -8, 2.2], [0, 77, -12, 2.0], [0, 71, -13, 1.8], [-15, 79, -4, 2.2], [15, 79, -4, 2.2]]) {
         fillSphere(point, hx, hy, hz, hr, paintManeBlood);
       }
+    } else if (isPackAlpha) {
+      // Pack Alpha: tall silver-frost spine crest & twin bleached bone shoulder fang trophies
+      for (const [hx, hy, hz, hr] of [[0, 81, -8, 2.2], [0, 76, -12, 2.0], [0, 70, -13, 1.8]]) {
+        fillSphere(point, hx, hy, hz, hr, paintManeFrost);
+      }
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 14, 73, 4, s * 18, 79, 8, (x, y, z) => paintBonePlate(x, y, z));
+      }
+    } else if (isFrostStalker) {
+      // Frost Stalker: rime-frosted silver dorsal hackle ridges sweeping back over spine
+      for (const [hx, hy, hz, hr] of [[-7, 79, -9, 2.0], [7, 79, -9, 2.0], [-10, 74, -12, 1.8], [10, 74, -12, 1.8]]) {
+        fillSphere(point, hx, hy, hz, hr, paintManeFrost);
+      }
+    } else if (isChainbreaker) {
+      // Chainbreaker: heavy shattered silver-iron chest chain harness & broken shoulder manacles
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18;
+        const cx = Math.round(-13 + t * 26);
+        const cy = Math.round(73 - t * 21);
+        fillBox(point, cx - 1, cy - 1, 10, cx + 1, cy + 1, 13, (x, y, z) => (i % 2 === 0 ? paintSilverShackle(x, y, z) : paintSilverDark(x, y, z)));
+      }
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 14, 70, -5, s * 20, 75, 5, (x, y, z) => paintSilverShackle(x, y, z));
+      }
     }
   });
 
@@ -730,11 +748,11 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       }
       // Solid dark orbital backing wall (z = 10)
       fillBox(point, x0, 80, 10, x1, 84, 10, (x, y, z) => [paintFurCharcoal(x, y, z), 1]);
-      // Recessed moon-gold (or blazing bloodmoon crimson) cornea with dark vertical slit pupil
+      // Recessed moon-gold (or blazing bloodmoon crimson / frost-cyan) cornea with dark vertical slit pupil
       fillBox(point, x0, 81, 11, x1, 83, 13, (x, y, z) => {
         if (z === 13 && x === s * 5 && (y === 81 || y === 82)) return [PAL.noseWet, 'eye_cornea'];
-        if (z === 13 && x === s * 5 && y === 83) return [isBloodmoonAlpha ? 0xff949a : PAL.eyeMoonBright, 'eye_cornea'];
-        return [isBloodmoonAlpha ? 0xff2838 : PAL.eyeMoonGold, 'eye_cornea'];
+        if (z === 13 && x === s * 5 && y === 83) return [isBloodmoonAlpha ? 0xff949a : isFrostStalker ? 0xe0f8ff : PAL.eyeMoonBright, 'eye_cornea'];
+        return [isBloodmoonAlpha ? 0xff2838 : isFrostStalker ? 0x6ce8ff : PAL.eyeMoonGold, 'eye_cornea'];
       });
       // Lower eyelid rim (y = 80) & 2-voxel overhanging alpha brow shutter (y = 84..85, z = 11..14)
       fillBox(point, x0, 80, 11, x1, 80, 13, (x, y, z) => [paintFurDarkSlate(x, y, z), 'eyelid_skin']);

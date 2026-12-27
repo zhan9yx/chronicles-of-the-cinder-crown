@@ -610,13 +610,30 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
     solve: applySnowLeopardMotion,
   });
 
-  const bone = sculptor(kernel);
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return kernel.bone(name, parent, pivot);
+      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'fur',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const bone = sculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => {
-        if (color != null && color !== 0) g.set(x - a, y - b, z - c, color, matKey);
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => {
+        if (color != null && color !== 0) g.set(x - a, y - b, z - c, color, safeMat(matKey));
       };
       draw({ point });
     });
@@ -687,6 +704,14 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
+    }
+    if (isStalker) {
+      // Stalker rank: raised bristling alpine dorsal ridge crest along upper shoulders
+      paintBox(point, -2, 41, 2, 2, 42, 16, (x, y, z) => (Math.abs(x) <= 1 ? ringDark(x, y, z) : coatMain(x, y, z)));
+    }
+    if (isPale) {
+      // Pale Glacier regional coat: extra plush frost-dusted shoulder cape tuft
+      paintBox(point, -7, 39, 9, 7, 41, 17, (x, y, z) => (Math.abs(x) >= 5 ? coatBelly(x, y, z) : null));
     }
   });
 
@@ -799,7 +824,7 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Small rounded snow-leopard ears with charcoal back & pale central spot
+    // Small rounded snow-leopard ears with charcoal back & pale central spot (sharper lynx-tufts on stalker)
     for (const side of [-1, 1]) {
       const ex = side * 5.2;
       paintBox(point, ex - 2, 43, 24, ex + 2, 49, 28, (x, y, z) => {
@@ -811,6 +836,10 @@ export function buildSnowLeopardBaseRig(id = ASSET_ID, ctx = {}) {
         if (z >= 27 && d < 0.6) return PAL.pinkEarInner;
         return coatMain(x, y, z);
       });
+      if (isStalker) {
+        point(Math.round(ex), 49, 25, furEarBack(Math.round(ex), 49, 25));
+        point(Math.round(ex + side), 50, 25, furEarBack(Math.round(ex + side), 50, 25));
+      }
     }
   });
 

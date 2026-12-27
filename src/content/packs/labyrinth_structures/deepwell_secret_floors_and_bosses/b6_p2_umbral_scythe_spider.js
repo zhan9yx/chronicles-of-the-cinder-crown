@@ -208,6 +208,8 @@ export const availableActions = Object.freeze([
   'attack_claw_r',
   'attack_pounce',
   'attack_charge',
+  'spider_web_drop',
+  'spider_threat_rear',
   'hit_flinch',
   'stagger',
   'sleep',
@@ -277,7 +279,7 @@ export const motionProfile = Object.freeze({
   bendSign: 1,
   attackStyle: 'spider_fang_stab',
   intelligenceTier: 'Instinct',
-  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  emergentActions: Object.freeze(['web_weave', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
 });
 
@@ -419,7 +421,7 @@ function drawScytheArmUpper(draw, shoulder, elbow, side) {
     PAL.UMBRAL_MID
   );
   // Plum-violet raptorial elbow spur
-  draw.point(Math.round(elbow[0] + side * 1.6), Math.round(elbow[1] + 1.4), Math.round(elbow[2]), PAL.VIOLET_GLOW);
+  draw.point(Math.round(elbow[0] + side * 1.6), Math.round(elbow[1] + 1.4), Math.round(elbow[2]), PAL.VIOLET_GLOW, 'scale');
 }
 
 function drawInwardBoneScythe(draw, elbow, side) {
@@ -434,7 +436,8 @@ function drawInwardBoneScythe(draw, elbow, side) {
       [ex + side * 1.8, ey - 1.2, ez + 5.0, 2.0],
       [ex + side * 1.0, ey - 2.6, ez + 10.5, 1.8],
     ],
-    PAL.UMBRAL_DARK
+    PAL.UMBRAL_DARK,
+    'scale'
   );
   // Razor-sharp inward-curving bone scythe blade (outer bone spine + glowing violet inner cutting edge)
   const bladePts = [
@@ -444,7 +447,7 @@ function drawInwardBoneScythe(draw, elbow, side) {
     [ex - side * 10.8, ey - 4.8, ez + 21.6, 0.72],
     [ex - side * 13.6, ey - 5.0, ez + 19.6, 0.45],
   ];
-  __w16cSweep(draw.point, bladePts, (x, y, z) => (z > ez + 18.0 ? PAL.BONE_WHITE : PAL.BONE_SILVER));
+  __w16cSweep(draw.point, bladePts, (x, y, z) => ({ color: z > ez + 18.0 ? PAL.BONE_WHITE : PAL.BONE_SILVER, mat: 'scale' }));
   // Inner serrated glowing violet-white cutting edge
   __w16cSweep(draw.point, 
     [
@@ -452,9 +455,10 @@ function drawInwardBoneScythe(draw, elbow, side) {
       [ex - side * 4.5, ey - 4.0, ez + 17.8, 0.75],
       [ex - side * 9.5, ey - 4.5, ez + 19.2, 0.55],
     ],
-    PAL.VIOLET_GLOW
+    PAL.VIOLET_GLOW,
+    'emissive_rune'
   );
-  draw.point(Math.round(ex - side * 14.0), Math.round(ey - 5.0), Math.round(ez + 19.2), PAL.BONE_WHITE);
+  draw.point(Math.round(ex - side * 14.0), Math.round(ey - 5.0), Math.round(ez + 19.2), PAL.BONE_WHITE, 'scale');
 }
 
 function drawSpiderLegUpper(draw, hip, knee) {
@@ -464,9 +468,10 @@ function drawSpiderLegUpper(draw, hip, knee) {
       [(hip[0] + knee[0]) * 0.5, (hip[1] + knee[1]) * 0.5 + 1.5, (hip[2] + knee[2]) * 0.5, 1.7],
       [knee[0], knee[1], knee[2], 1.5],
     ],
-    PAL.UMBRAL_DARK
+    PAL.UMBRAL_DARK,
+    'scale'
   );
-  draw.point(Math.round(knee[0]), Math.round(knee[1] + 1.4), Math.round(knee[2]), PAL.VIOLET_GLOW);
+  draw.point(Math.round(knee[0]), Math.round(knee[1] + 1.4), Math.round(knee[2]), PAL.VIOLET_GLOW, 'scale');
 }
 
 function drawSpiderLegLower(draw, knee, ankle) {
@@ -661,7 +666,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [side * 2.4, 8.6, 26.2, 0.8],
           [side * 1.6, 7.2, 26.6, 0.45],
         ],
-        PAL.BONE_WHITE
+        PAL.BONE_WHITE,
+        'glaze'
       );
     }
   });
@@ -686,9 +692,16 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // --- BROAD FLATTENED PATTERNED ABDOMEN & WEB SPINNERETS (abdomen_0 -> abdomen_1) ---
-  part('abdomen_0', 'pelvis', [0, 12.6, -4], [-16, 6, -22], [16, 21, 0], (draw) => {
+  sculptHeadWithMat(semRig, 'abdomen_0', 'pelvis', [0, 12.6, -4], [-16, 6, -22], [16, 21, 0], (draw) => {
     plugAbd0.draw(draw.loft, PAL.UMBRAL_ABYSS);
-    draw.loft(SPIDER_PROFILE, -19, -4, shadeUmbralSpider);
+    draw.loft(SPIDER_PROFILE, -19, -4, (x, y, z) => {
+      const c = shadeUmbralSpider(x, y, z);
+      if (c === PAL.VIOLET_GLOW || c === PAL.VIOLET_PALE) {
+        draw.point(x, y, z, c, 'emissive_rune');
+        return null;
+      }
+      return c;
+    });
     // Lateral armored chitin flange spurs on flat abdomen
     for (const side of [-1, 1]) {
       __w16cSweep(draw.point, 
@@ -696,14 +709,22 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [side * 12.6, 13.0, -14.0, 1.4],
           [side * 15.2, 13.4, -17.5, 0.8],
         ],
-        PAL.PLUM_MID
+        PAL.PLUM_MID,
+        'scale'
       );
     }
   });
 
-  part('abdomen_1', 'abdomen_0', [0, 13.0, -19], [-15, 7, -39], [15, 20, -15], (draw) => {
+  sculptHeadWithMat(semRig, 'abdomen_1', 'abdomen_0', [0, 13.0, -19], [-15, 7, -39], [15, 20, -15], (draw) => {
     plugAbd1.draw(draw.loft, PAL.UMBRAL_ABYSS);
-    draw.loft(SPIDER_PROFILE, -34, -19, shadeUmbralSpider);
+    draw.loft(SPIDER_PROFILE, -34, -19, (x, y, z) => {
+      const c = shadeUmbralSpider(x, y, z);
+      if (c === PAL.VIOLET_GLOW || c === PAL.VIOLET_PALE) {
+        draw.point(x, y, z, c, 'emissive_rune');
+        return null;
+      }
+      return c;
+    });
     // Triple web-spinning spinneret cones + glowing silk-gland tips
     const spinnerets = [
       [0, 12.4, -34.0, 0, 12.0, -37.8],
@@ -716,9 +737,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [x0, y0, z0, 1.3],
           [x1, y1, z1, 0.65],
         ],
-        PAL.PLUM_LIGHT
+        PAL.PLUM_LIGHT,
+        'silk'
       );
-      draw.point(Math.round(x1), Math.round(y1), Math.round(z1 - 0.5), PAL.VIOLET_PALE);
+      draw.point(Math.round(x1), Math.round(y1), Math.round(z1 - 0.5), PAL.VIOLET_PALE, 'emissive_rune');
     }
   });
 
@@ -789,9 +811,31 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // Dynamic bone-scythe slash, web-abdomen pulse & ground-safe alternating arachnid leg scuttle overlay.
   const baseAnimate = handle.animate.bind(handle);
   handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
-    baseAnimate(timeSec, action, dtSec);
+    const ok = baseAnimate(timeSec, action, dtSec);
     const j = handle.joints;
-    if (!j?.scythe_L || !j?.scythe_R) return;
+    if (!j?.scythe_L || !j?.scythe_R) return ok;
+
+    const isArachnidSpecial =
+      action === 'spider_web_drop' ||
+      action === 'spider_threat_rear' ||
+      action === 'web_weave';
+    if (isArachnidSpecial) {
+      if (action === 'spider_threat_rear') {
+        const flare = 0.5 + 0.5 * Math.sin(timeSec * 6.0);
+        j.arm_L_upper.rotation.x = -0.44 - 0.16 * flare;
+        j.arm_R_upper.rotation.x = -0.44 - 0.16 * flare;
+        j.scythe_L.rotation.y = -0.34 - 0.18 * flare;
+        j.scythe_R.rotation.y = 0.34 + 0.18 * flare;
+      } else if (action === 'web_weave') {
+        const w = Math.sin(timeSec * 4.8);
+        if (j.abdomen_0 && j.abdomen_1) {
+          j.abdomen_0.rotation.x = 0.14;
+          j.abdomen_0.rotation.y = 0.18 * w;
+          j.abdomen_1.rotation.y = 0.24 * w;
+        }
+      }
+      return ok;
+    }
 
     const isAttack =
       action === 'attack' ||
@@ -866,6 +910,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       j.abdomen_0.rotation.x = pulse;
       j.abdomen_1.rotation.x = pulse * 1.2;
     }
+    return ok;
   };
 
   if (ctx.scope?.onDispose) {

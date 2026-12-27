@@ -287,14 +287,21 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
   'prowl',
   'backstep',
+  'attack',
   'attack_bite',
   'attack_pounce',
   'attack_breath',
+  'spider_web_drop',
+  'spider_threat_rear',
   'roar',
   'special',
   'hit_flinch',
+  'stagger',
   'sleep',
   'death',
 ]);
@@ -411,7 +418,7 @@ function shadeBiolumeSpider(x, y, z, v, u) {
  * 4. Sculpt Helpers (Tapered Tubes & Slender Multi-Joint Arachnid Legs)
  * ========================================================================== */
 
-function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
+function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn, mat = 'scale') {
   const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
@@ -427,8 +434,10 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
             const px = Math.round(cx + dx);
             const py = Math.round(cy + dy);
             const pz = Math.round(cz + dz);
-            const col = shadeFn(px, py, pz, t);
-            if (col != null) point(px, py, pz, col);
+            const res = shadeFn(px, py, pz, t);
+            if (res == null) continue;
+            if (Array.isArray(res)) point(px, py, pz, res[0], res[1]);
+            else point(px, py, pz, res, mat);
           }
         }
       }
@@ -501,48 +510,76 @@ function _w8aOrig_build(ctx = {}) {
   });
 
 
-function sculptorWithHeadMat(r) {
-  const base = sculptor(r);
-  return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
-      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
-        { color, material: mat, stepsPerSeg: 44 },
-      );
-      function loft(profile, start, end, shade) {
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return builder.bone(name, parent, pivot);
+      return builder.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+
+  function sculptorWithMat(r) {
+    r.bone('root', null, [0, 0, 0]);
+    return (name, parent, pivot, lo, hi, draw, defaultMat = 'scale') => {
+      const dims = lo.map((n, i) => hi[i] - n + 1);
+      r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+        const [a, b, c] = lo;
+        const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+        const point = (x, y, z, color, mat = defaultMat) => {
+          const hex = typeof color === 'function' ? color(x, y, z) : color;
+          if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
+        };
+        const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+        const rod = (nodes, color, mat = defaultMat) => g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
+          { color: typeof color === 'number' ? color : 0x181c2b, matKey: safeMat(mat), stepsPerSeg: 44 },
+        );
+        function loft(profile, start, end, shade, mat = defaultMat) {
+          const mk = safeMat(mat);
+          for (let z = start; z <= end; z++) {
+            const [cy, rx, ry] = profile(z);
+            for (let x = -Math.floor(rx); x <= rx; x++) {
+              const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+              for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+                const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+                if (res == null) continue;
+                if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+                else point(x, y, z, res, mk);
+              }
             }
           }
         }
-      }
-      draw({ point, rod, loft, clear });
-    });
-  };
-}
+        draw({ point, rod, loft, clear });
+      });
+    };
+  }
 
-  const add = sculptorWithHeadMat(builder);
+  const add = sculptorWithMat(semRig);
+  const shadeBiolumeMat = (x, y, z, v, u) => {
+    const c = shadeBiolumeSpider(x, y, z, v, u);
+    if (c === BIOLUME_CYAN || c === VENOM_EMERALD || c === SILK_GLOW) return [c, 'emissive_rune'];
+    return [c, 'scale'];
+  };
 
   // 1. Cephalothorax (Root Hub Supporting All 8 Arachnid Legs)
   add('cephalothorax', 'root', [0, 19, 13], [-12, 11, 0], [12, 29, 25], ({ loft }) => {
-    loft(BODY_PROFILE, 2, 22, shadeBiolumeSpider);
+    loft(BODY_PROFILE, 2, 22, shadeBiolumeMat);
     cephToAbdPlug.draw(loft, CHITIN_INDIGO);
     cephToHeadPlug.draw(loft, CHITIN_INDIGO);
   });
 
   // 2. Bulbous Bioluminescent Venom-Patterned Abdomen
   add('abdomen', 'cephalothorax', [0, 20, 2], [-18, 10, -40], [18, 42, 5], ({ point, loft }) => {
-    loft(BODY_PROFILE, -38, 2, shadeBiolumeSpider);
+    loft(BODY_PROFILE, -38, 2, shadeBiolumeMat);
     abdToCephPlug.draw(loft, CHITIN_INDIGO);
     // Glowing dorsal venom pustules along posterior abdomen ridge
     for (const [px, py, pz] of [
@@ -552,8 +589,8 @@ function sculptorWithHeadMat(r) {
       [5, 35, -26],
       [0, 38, -21],
     ]) {
-      point(px, py, pz, BIOLUME_CYAN);
-      point(px, py + 1, pz, SILK_GLOW);
+      point(px, py, pz, BIOLUME_CYAN, 'emissive_rune');
+      point(px, py + 1, pz, SILK_GLOW, 'emissive_rune');
     }
   });
 
@@ -565,7 +602,7 @@ function sculptorWithHeadMat(r) {
       [0, 19],
     ]) {
       fillTaperedTube(point, ox * 0.5, oy, -37, ox, oy - 1, -44, 1.8, 0.9, (x, y, z, t) =>
-        t > 0.72 ? SILK_GLOW : t > 0.4 ? BIOLUME_CYAN : CHITIN_SHEEN(x, y, z),
+        t > 0.72 ? [SILK_GLOW, 'emissive_rune'] : t > 0.4 ? [BIOLUME_CYAN, 'silk'] : [CHITIN_SHEEN(x, y, z), 'scale'],
       );
     }
   });
@@ -620,16 +657,16 @@ function sculptorWithHeadMat(r) {
         [sx * 5.8, 22.0, 26, 0.95],
         [sx * 6.8, 21.0, 21, 1.05],
         [sx * 6.0, 19.8, 16, 0.9],
-      ], VENOM_EMERALD);
+      ], VENOM_EMERALD, 'emissive_rune');
 
       // Curved venom-dripping obsidian chelicerae fangs
       fillTaperedTube(point, sx * 3, 18, 32, sx * 4, 14, 35, 1.8, 0.8, (x, y, z, t) =>
-        t > 0.68 ? BIOLUME_CYAN : FANG_OBSIDIAN(x, y, z),
+        t > 0.68 ? [BIOLUME_CYAN, 'emissive_rune'] : [FANG_OBSIDIAN(x, y, z), 'scale'],
       );
 
       // Forward sensory pedipalps
       fillTaperedTube(point, sx * 6, 18, 28, sx * 8, 17, 36, 1.4, 0.9, (x, y, z, t) =>
-        t > 0.75 ? VENOM_EMERALD : CHITIN_SHEEN(x, y, z),
+        t > 0.75 ? [VENOM_EMERALD, 'emissive_rune'] : [CHITIN_SHEEN(x, y, z), 'scale'],
       );
     }
     // Strictly interior oral roof vault (z=29..30) & throat bulkhead (z=27..28), enclosed by solid chitin
@@ -697,6 +734,7 @@ function sculptorWithHeadMat(r) {
         ({ point }) => {
           fillTaperedTube(point, hx, 18, lp.hipZ, kx, lp.kneeY, lp.kneeZ, 2.3, 1.7, (x, y, z, t) =>
             t > 0.85 ? BIOLUME_CYAN : t > 0.72 ? VENOM_EMERALD : CHITIN_INDIGO(x, y, z),
+            'scale',
           );
         },
       );
@@ -713,16 +751,28 @@ function sculptorWithHeadMat(r) {
             if (t > 0.42 && t < 0.54) return VENOM_EMERALD;
             if (y <= 1) return FANG_OBSIDIAN(x, y, z);
             return CHITIN_DEEP(x, y, z);
-          });
-          // Guarantee clean y = 0 tarsus claw contact across both LOD0 and LOD1
-          point(fx, 0, lp.footZ, FANG_OBSIDIAN(fx, 0, lp.footZ));
-          point(fx, 1, lp.footZ, CHITIN_SHEEN(fx, 1, lp.footZ));
+          }, 'scale');
+          // Guarantee clean 2-vox y = 0..1 tarsus claw contact across both LOD0 and LOD1
+          for (let dx = -1; dx <= 1; dx++) {
+            point(fx + dx, 0, lp.footZ, FANG_OBSIDIAN(fx + dx, 0, lp.footZ), 'scale');
+            point(fx + dx, 1, lp.footZ, CHITIN_SHEEN(fx + dx, 1, lp.footZ), 'scale');
+          }
         },
       );
     }
   }
 
   const handle = builder.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    const ok = baseAnimate(timeSec, action, dtSec);
+    if (action === 'web_weave') {
+      const w = Math.sin(timeSec * 5.0);
+      if (handle.joints?.abdomen) handle.joints.abdomen.rotation.x += 0.16;
+      if (handle.joints?.spinneret) handle.joints.spinneret.rotation.y += 0.30 * w;
+    }
+    return ok;
+  };
   handle.groundOffsetY = 0;
   return handle;
 }

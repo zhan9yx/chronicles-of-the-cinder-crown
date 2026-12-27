@@ -439,18 +439,24 @@ const HEAD_PROFILE = axialProfile([
   [15, 71.8, 2.4, 3.0],
 ]);
 
-// Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
+// Material-aware bone sculptor: ALWAYS evaluates paint() functions and binds canonical semantic materials
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'feather') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
-        const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+      const safeMat = (m) => {
+        if (typeof m === 'string' && m.length > 0) {
+          return m === 'metallic_forged' ? 'forged_metal' : m;
+        }
+        return defaultMat;
       };
-      const rod = (nodes, color, mat = 1) => {
+      const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
+      const point = (x, y, z, color, mat = defaultMat) => {
+        const hex = evalCol(color, x, y, z);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
+      };
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -459,12 +465,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x1e222e,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 40,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -473,7 +480,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -483,7 +490,7 @@ function createMaterialPart(rigHandle) {
   };
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'feather') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   const [xa, xb] = x0 <= x1 ? [x0, x1] : [x1, x0];
   const [ya, yb] = y0 <= y1 ? [y0, y1] : [y1, y0];
@@ -500,7 +507,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
+function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 'feather') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   const r = Math.ceil(radius);
   const r2 = radius * radius;
@@ -545,18 +552,28 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
   const look = normalizeLook(ctx.look);
   const isCanyon = look.regional === 'canyon_amber';
-  const isCrestBoost = look.form === 'storm_crest' || look.rank === 'lord';
+  const isLord = look.rank === 'lord';
+  const isStormCrest = look.form === 'storm_crest';
+  const specRole = look['specialty'];
+  const isGaleMatriarch = look.rank === 'specialist' && specRole === 'gale_matriarch';
+  const isCliffReaver = look.rank === 'specialist' && specRole === 'cliff_reaver';
+  const isThunderSiren = look.rank === 'specialist' && specRole === 'thunder_siren';
+  const isCrestBoost = isStormCrest || isLord;
+  const isTieredAccent = look.rank === 'specialist' || isLord;
 
   const shadeStormPlume = (x, y, z, goldBias = 0) => {
-    // Clean painterly tonal planes (eliminates noisy 4x4 gold/navy checkerboard)
-    if (goldBias >= 0.32) return isCanyon ? paintFeatherAmber(x, y, z) : paintFeatherGold(x, y, z);
+    if (goldBias >= 0.32) {
+      if (isGaleMatriarch && !isCanyon && y >= 78) return PAL.gemSapphire;
+      return isCanyon ? paintFeatherAmber(x, y, z) : paintFeatherGold(x, y, z);
+    }
     if (y >= 60 || (y >= 46 && Math.abs(x) >= 12) || z >= 5) {
-      return paintFeatherSlate(x, y, z);
+      return isCanyon ? paintFeatherAmber(x, y, z) : paintFeatherSlate(x, y, z);
     }
     return paintFeatherObsidian(x, y, z);
   };
 
   const shadeGildedBronze = (x, y, z) => {
+    if (isCliffReaver) return y >= 58 || z >= 7 ? paintSteelBright(x, y, z) : paintSteelDark(x, y, z);
     return y >= 58 || z >= 7 ? paintGoldTrim(x, y, z) : paintBronze(x, y, z);
   };
 
@@ -610,14 +627,14 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       const isGoldEdge = y <= 30 + notch;
       return isGoldEdge ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.08);
     });
-    // Gilded bronze waist sash (`metallic_forged`) with ruby-sapphire plundered clasp
+    // Gilded bronze waist sash (`brass`/`iron`) with plundered clasp
     fillBox(point, -12, 40, -9, 12, 44, 9, (x, y, z) => {
       const r = Math.hypot(x / 11.2, z / 8.6);
       if (r < 0.84 || r > 1.06) return null;
-      return [shadeGildedBronze(x, y, z), 1];
+      return [shadeGildedBronze(x, y, z), isTieredAccent ? (isCliffReaver ? 'iron' : 'brass') : 'feather'];
     });
-    fillSphere(point, 0, 42, 9, 1.8, PAL.gemSapphire, 1);
-  });
+    fillSphere(point, 0, 42, 9, 1.8, isThunderSiren ? PAL.eyeGold : PAL.gemSapphire, isTieredAccent ? (isCliffReaver ? 'iron' : 'brass') : 'feather');
+  }, 'feather');
 
   // 2. TAIL_0 & TAIL_1: Long sweeping black-and-gold storm raptor tail plumes along -Z
   partMat('tail_0', 'pelvis', [0, 34, -8], [-11, 20, -26], [11, 38, -6], ({ point, rod }) => {
@@ -637,9 +654,9 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => (gold && z <= -19 ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.1))
       );
     }
-  });
+  }, 'feather');
 
-  partMat('tail_1', 'tail_0', [0, 24, -24], [-13, 10, -40], [13, 28, -22], ({ point, rod }) => {
+  partMat('tail_1', 'tail_0', [0, 24, -24], [-13, 8, -42], [13, 28, -22], ({ point, rod }) => {
     for (const [fx, fy, fz] of [
       [-9, 16, -36],
       [-5, 13, -38],
@@ -656,23 +673,34 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => (z <= -33 ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.15))
       );
     }
-  });
+    if (isGaleMatriarch || isLord) {
+      // Twin trailing luminous gale-ribbon tail streamers
+      for (const sx of [-1, 1]) {
+        rod(
+          [[sx * 4, 15, -34, 1.2], [sx * 7, 11, -40, 0.9]],
+          isGaleMatriarch ? PAL.gemSapphire : PAL.eyeGold,
+          isGaleMatriarch ? 'glass' : 'emissive_rune',
+        );
+      }
+    }
+  }, 'feather');
 
   // 3. TORSO: Lithe feathered back, gilded pectoral breastplate, plundered jewel necklace,
-  //    and high bronze-edged feather shoulder mantles
-  partMat('torso', 'pelvis', [0, 45, 0], [-16, 43, -11], [16, 68, 11], ({ point, loft }) => {
+  //    and specialty-distinct shoulder mantles & storm regalia
+  partMat('torso', 'pelvis', [0, 45, 0], [-19, 43, -13], [19, 74, 13], ({ point, loft, rod }) => {
+    const armorMat = isTieredAccent ? (isCliffReaver ? 'iron' : 'brass') : 'feather';
+    const gemMat = isTieredAccent ? 'emissive_rune' : 'feather';
     loft(TORSO_PROFILE, -8, 8, (x, y, z, v, u) => {
       if (z >= 4 && y >= 50 && y <= 63 && Math.abs(x) <= 8) {
-        // Gilded bronze pectoral corset & gorget (`metallic_forged`)
         if (y >= 54 && y <= 61) {
-          return [shadeGildedBronze(x, y, z), 1];
+          return [shadeGildedBronze(x, y, z), armorMat];
         }
-        return [Math.abs(u) > 0.65 ? paintSkinShadow(x, y, z) : paintSkinDusk(x, y, z), 1];
+        return [Math.abs(u) > 0.65 ? paintSkinShadow(x, y, z) : paintSkinDusk(x, y, z), 'feather'];
       }
-      return [shadeStormPlume(x, y, z, v * 0.16), 1];
+      return [shadeStormPlume(x, y, z, v * 0.16), 'feather'];
     });
 
-    // Plundered royal jewel necklace draped across collarbone (`metallic_forged` + `emissive_rune` gems)
+    // Plundered royal jewel necklace draped across collarbone
     const jewelRow = [
       { x: -6, y: 63, z: 7, gem: PAL.gemEmerald },
       { x: -3, y: 62, z: 8, gem: PAL.gemRuby },
@@ -683,9 +711,9 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
     for (const j of jewelRow) {
       fillBox(point, j.x - 1, j.y, j.z - 1, j.x + 1, j.y + 1, j.z, (x, y, z) => [
         paintGoldTrim(x, y, z),
-        1,
+        armorMat,
       ]);
-      point(j.x, j.y, j.z + 1, j.gem, 1);
+      point(j.x, j.y, j.z + 1, j.gem, gemMat);
     }
 
     // Layered black-and-gold raptor shoulder mantles with bronze clasps (`L = -X, R = +X`)
@@ -693,14 +721,30 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, sx * 8, 59, -8, sx * 15, 66, 7, (x, y, z) => {
         const d = Math.hypot((Math.abs(x) - 11.5) / 4.2, (y - 62.5) / 3.8, z / 7.4);
         if (d > 1.02) return null;
-        if (y >= 64) return [shadeGildedBronze(x, y, z), 1];
-        return [shadeStormPlume(x, y, z, 0.28), 1];
+        if (y >= 64) return [shadeGildedBronze(x, y, z), armorMat];
+        return [shadeStormPlume(x, y, z, 0.28), 'feather'];
       });
+      if (isGaleMatriarch) {
+        // Sweeping gilded wind-vane pauldron fins + luminous azure gale halo behind shoulders
+        rod([[sx * 12, 65, -2, 1.8], [sx * 17, 71, -6, 1.3]], paintGoldTrim, armorMat);
+        rod([[sx * 14, 67, -7, 1.4], [sx * 18, 72, -11, 1.1]], PAL.gemSapphire, 'emissive_rune');
+      } else if (isCliffReaver) {
+        // Jagged forged-steel cliff-talon shoulder spikes
+        rod([[sx * 13, 65, 0, 1.9], [sx * 18, 70, 2, 1.1]], shadeSteel, armorMat);
+        rod([[sx * 12, 64, -4, 1.7], [sx * 16, 69, -7, 1.0]], shadeSteel, armorMat);
+      } else if (isThunderSiren) {
+        // Twin crackling storm-conductor coils on shoulders
+        rod([[sx * 12, 65, -2, 1.6], [sx * 15, 72, -4, 1.2]], paintGoldTrim, armorMat);
+        fillSphere(point, sx * 15, 73, -4, 1.5, PAL.gemSapphire, 'emissive_rune');
+      } else if (isLord) {
+        // Imperial golden double-layered winged shoulder mantle crests
+        rod([[sx * 11, 65, -3, 2.0], [sx * 17, 73, -7, 1.4]], paintGoldTrim, armorMat);
+        fillSphere(point, sx * 17, 73, -7, 1.3, PAL.gemRuby, 'emissive_rune');
+      }
     }
-  });
+  }, 'feather');
 
-  // 4. SOLID -Z FOLDED RAPTOR WINGS (wing_{L,R}_{inner,outer}) — 2-4 VOXELS THICK!
-  //    Strictly folded backward along -Z behind the torso/hips (NO thin +/-X spread sheets!)
+  // 4. SOLID -Z FOLDED RAPTOR WINGS (wing_{L,R}_{inner,outer,tip}) — 2-4 VOXELS THICK!
   for (const side of ['L', 'R']) {
     const sx = side === 'L' ? -1 : 1;
     const wx = sx * 9;
@@ -710,8 +754,8 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       `wing_${side}_inner`,
       'torso',
       [wx, 61, -7],
-      [sx < 0 ? -20 : 5, 42, -26],
-      [sx < 0 ? -5 : 20, 72, -5],
+      [sx < 0 ? -22 : 5, 42, -26],
+      [sx < 0 ? -5 : 22, 74, -5],
       ({ point, rod }) => {
         // Thick muscular leading-edge wing arch sweeping back along -Z
         rod(
@@ -721,7 +765,7 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
             [sx * 15, 62, -22, 2.7],
           ],
           (x, y, z) => (y >= 65 ? paintBronze(x, y, z) : shadeStormPlume(x, y, z, 0.12)),
-          1
+          'feather'
         );
         // Solid 3-voxel-thick overlapping covert feather curtain hanging down along -Z
         for (let z = -23; z <= -8; z++) {
@@ -733,22 +777,31 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
             for (let dx = -1; dx <= 1; dx++) {
               const x = xCenter + dx;
               const isGoldBand = (y - botY) <= 2 || Math.abs(y - (topY - 4)) <= 1;
+              const isThunderVein = isThunderSiren && Math.abs(y - (topY - 6)) <= 0 && (z % 3 === 0);
               point(
                 x,
                 y,
                 z,
-                isGoldBand ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.08),
-                1
+                isThunderVein ? PAL.gemSapphire : (isGoldBand ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.08)),
+                isThunderVein ? 'emissive_rune' : 'feather'
               );
             }
           }
         }
-        // Forged bronze wing-elbow guard clasp (`metallic_forged`)
+        // Wing-elbow guard clasp
         fillSphere(point, sx * 13, 66, -15, 2.4, (x, y, z) => [
           shadeGildedBronze(x, y, z),
-          1,
+          'feather',
         ]);
-      }
+        if (isCliffReaver) {
+          // Razor steel wing-elbow reaver blade spur
+          rod([[sx * 14, 66, -15, 1.4], [sx * 19, 71, -18, 0.9]], shadeSteel, 'iron');
+        } else if (isGaleMatriarch) {
+          // Luminous wind-ribbon trailing from wing elbow
+          rod([[sx * 14, 65, -15, 1.3], [sx * 19, 68, -23, 1.0]], PAL.gemSapphire, 'glass');
+        }
+      },
+      'feather'
     );
 
     // Outer folded primary wrist/mid pinions: thick layered flight feathers tucked cleanly back along -Z
@@ -848,36 +901,36 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
         [0, 72, 2, 3.4],
       ],
       (x, y, z) => paintSkinDusk(x, y, z),
-      1
+      'skin_living'
     );
     // Feathered storm ruff around base of neck
     fillBox(point, -6, 65, -5, 6, 69, 5, (x, y, z) => {
       const r = Math.hypot(x / 5.8, z / 4.8);
       if (r < 0.72 || r > 1.04) return null;
       return shadeStormPlume(x, y, z, 0.22);
-    });
-  });
+    }, 'skin_living');
+  }, 'skin_living');
 
-  // 6. HEAD: Regal fierce harpy queen visage, glowing storm-gold eyes, tall ornate bronze
-  //    feather-crown (`metallic_forged`) & sweeping thunder-plume headdress
-  partMat('head', 'neck_0', [0, 73, 2], [-13, 66, -11], [13, 95, 19], ({ point, loft, rod }) => {
-    // Transverse cheek/jowl housing rod BEFORE head plug & oralSculpt loft to seal rear throat cavity
-    rod([[-5.4, 72.0, 0.0, 4.6], [5.4, 72.0, 0.0, 4.6]], (x, y, z) => paintSkinDusk(x, y, z));
-    plugHead.draw(loft, (x, y, z) => paintSkinDusk(x, y, z));
+  // 6. HEAD: Regal fierce harpy queen visage, glowing storm-gold eyes, specialty-distinct
+  //    feather-crown (`brass`/`iron`) & sweeping storm/thunder/gale headdress
+  partMat('head', 'neck_0', [0, 73, 2], [-15, 66, -12], [15, 99, 19], ({ point, loft, rod }) => {
+    const crownMat = isTieredAccent ? (isCliffReaver ? 'iron' : 'brass') : 'skin_living';
+    const headPlumeMat = isTieredAccent ? 'feather' : 'skin_living';
+    rod([[-5.4, 72.0, 0.0, 4.6], [5.4, 72.0, 0.0, 4.6]], (x, y, z) => paintSkinDusk(x, y, z), 'skin_living');
+    plugHead.draw(loft, (x, y, z) => [paintSkinDusk(x, y, z), 'skin_living']);
 
     loft(HEAD_PROFILE, -5, 15, (x, y, z, v, u, depth) => {
       if (z >= 0) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return [oral, 1];
+        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return [oral, 'skin_living'];
       }
       if (z < 1 || (v > 0.72 && z <= 12)) {
-        return [PAL.hairNight, 1];
+        return [PAL.hairNight, headPlumeMat];
       }
-      return [Math.abs(u) > 0.65 ? paintSkinShadow(x, y, z) : paintSkinDusk(x, y, z), 1];
+      return [Math.abs(u) > 0.65 ? paintSkinShadow(x, y, z) : paintSkinDusk(x, y, z), 'skin_living'];
     });
 
-    // Sculpted hooked avian raptor beak (replaces boxy muzzle & wide flat mouth bar)
     rod(
       [
         [0, 74.0, 10.5, 2.5],
@@ -886,12 +939,10 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
         [0, 70.6, 17.5, 1.0],
       ],
       (x, y, z) => (z >= 15 || y <= 71 ? paintGoldTrim(x, y, z) : paintFeatherAmber(x, y, z)),
-      1
+      crownMat
     );
-    // Crisp dark beak tomium edge tucked strictly under the hooked upper bill
-    fillBox(point, -1, 72, 11, 1, 72, 15, PAL.talonSteel, 1);
+    fillBox(point, -1, 72, 11, 1, 72, 15, PAL.talonSteel, 'skin_living');
 
-    // Fierce glowing storm-gold predator eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim — L = -X, R = +X
     for (const sx of [-1, 1]) {
       for (let x = 2; x <= 4; x++) {
         for (let z = 10; z <= 12; z++) {
@@ -906,12 +957,10 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, sx * 3, 75, 10, sx * 4, 76, 12, (x, y) => [
         y === 76 ? PAL.eyeGold : PAL.eyeBright,
         'eye_cornea',
-      ]);
-      // Deep dark pupil core across upper eye row for symmetric LOD1 survival
+      ], 'eye_cornea');
       fillBox(point, sx * 3, 76, 12, sx * 4, 76, 12, PAL.hairNight, 'eye_cornea');
     }
 
-    // Flowing dark-plumage hair & cheek-feathers sweeping back
     for (const sx of [-1, 1]) {
       rod(
         [
@@ -919,63 +968,100 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
           [sx * 6, 73, -4, 2.2],
           [sx * 5, 69, -8, 1.8],
         ],
-        (x, y, z) => shadeStormPlume(x, y, z, 0.14)
+        (x, y, z) => shadeStormPlume(x, y, z, 0.14),
+        headPlumeMat
       );
     }
 
-    // TALL ORNATE BRONZE FEATHER-CROWN (`metallic_forged`) + STORM-SAPPHIRE GEM (`emissive_rune`)
     const crownY = 80;
     fillBox(point, -7, crownY, -4, 7, crownY + 2, 10, (x, y, z) => {
       const r = Math.hypot(x / 6.8, (z - 2.5) / 6.8);
       if (r < 0.78 || r > 1.06) return null;
-      return [shadeGildedBronze(x, y, z), 1];
+      return [shadeGildedBronze(x, y, z), crownMat];
     });
-    // Central towering bronze sunburst crest spire + glowing storm-sapphire jewel
-    fillBox(point, -2, crownY + 2, 8, 2, crownY + 9, 10, (x, y, z) => {
-      if (Math.abs(x) === 2 && y >= crownY + 6) return null;
-      if (Math.abs(x) >= 1 && y >= crownY + 8) return null;
-      return [shadeGildedBronze(x, y, z), 1];
+    const spireH = isLord ? 13 : isGaleMatriarch ? 12 : 9;
+    fillBox(point, -2, crownY + 2, 8, 2, crownY + spireH, 10, (x, y, z) => {
+      if (Math.abs(x) === 2 && y >= crownY + spireH - 3) return null;
+      if (Math.abs(x) >= 1 && y >= crownY + spireH - 1) return null;
+      return [shadeGildedBronze(x, y, z), crownMat];
     });
-    fillSphere(point, 0, crownY + 4, 10, 1.6, PAL.gemSapphire, 1);
+    fillSphere(point, 0, crownY + 4, 10, 1.6, isThunderSiren ? PAL.eyeGold : PAL.gemSapphire, 'emissive_rune');
 
-    // Tall sweeping golden-obsidian thunder-plume headdress arches (`L = -X, R = +X`)
-    const plumeH = isCrestBoost ? 14 : 12;
+    const plumeH = isCrestBoost ? 15 : isGaleMatriarch ? 14 : 12;
     for (const sx of [-1, 1]) {
-      // Inner tall golden thunder-plume
       rod(
         [
           [sx * 4, crownY + 2, 6, 1.8],
           [sx * 7, crownY + 7, 2, 1.6],
           [sx * 9, crownY + plumeH, -4, 1.3],
         ],
-        (x, y, z) => (y >= crownY + 8 ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.35))
+        (x, y, z) => (y >= crownY + 8 ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.35)),
+        headPlumeMat
       );
-      // Outer fan bronze-trimmed crown feather
       rod(
         [
           [sx * 6, crownY + 1, 2, 1.7],
           [sx * 10, crownY + 5, -3, 1.5],
           [sx * 12, crownY + 9, -8, 1.2],
         ],
-        (x, y, z) => (y >= crownY + 6 ? paintFeatherCream(x, y, z) : shadeStormPlume(x, y, z, 0.2))
+        (x, y, z) => (y >= crownY + 6 ? paintFeatherCream(x, y, z) : shadeStormPlume(x, y, z, 0.2)),
+        headPlumeMat
       );
-    }
-  });
 
-  // 7. JAW: Fierce harpy lower beak/jaw wired cleanly (NO oralSculpt.condyle)
+      if (isStormCrest) {
+        rod(
+          [[sx * 7, 79, 4, 1.4], [sx * 12, 83, -1, 1.2], [sx * 14, 87, -7, 0.9]],
+          (x, y, z) => (z <= -4 ? paintFeatherGold(x, y, z) : shadeStormPlume(x, y, z, 0.3)),
+          headPlumeMat
+        );
+      }
+      if (isGaleMatriarch) {
+        rod(
+          [
+            [sx * 2, crownY + 5, 9, 1.3],
+            [sx * 8, crownY + 11, 5, 1.2],
+            [sx * 13, crownY + 15, -2, 1.0],
+          ],
+          (x, y, z) => (y >= crownY + 11 ? PAL.gemSapphire : paintGoldTrim(x, y, z)),
+          'emissive_rune'
+        );
+      } else if (isCliffReaver) {
+        fillBox(point, sx * 2, 78, 10, sx * 6, 80, 14, shadeSteel, crownMat);
+        rod([[sx * 5, crownY + 2, 8, 1.3], [sx * 8, crownY + 6, 13, 0.8]], shadeSteel, crownMat);
+      } else if (isThunderSiren) {
+        rod(
+          [[sx * 4, crownY + 2, 7, 1.4], [sx * 7, crownY + 9, 7, 1.1], [sx * 5, crownY + 14, 7, 0.9]],
+          paintGoldTrim,
+          crownMat
+        );
+        fillSphere(point, sx * 5, crownY + 14, 7, 1.4, PAL.gemSapphire, 'emissive_rune');
+      } else if (isLord) {
+        rod([[sx * 3, crownY + 4, 8, 1.4], [sx * 8, crownY + 12, 4, 1.1]], paintGoldTrim, crownMat);
+        fillSphere(point, sx * 5, crownY + 7, 8, 1.2, PAL.gemRuby, 'emissive_rune');
+      }
+    }
+    if (isThunderSiren) {
+      for (let x = -4; x <= 4; x += 1) {
+        const yArc = crownY + 13 + ((Math.abs(x) % 2 === 0) ? 1 : 0);
+        point(x, yArc, 7, x % 2 === 0 ? PAL.eyeBright : PAL.gemSapphire, 'emissive_rune');
+      }
+    }
+  }, 'skin_living');
+
+  // 7. JAW: Fierce harpy lower beak/jaw wired cleanly
   partMat('jaw', 'head', [0, 72, 0], [-7, 63, -1], [7, 76, 17], ({ loft, rod }) => {
-    loft(HEAD_PROFILE, 0, 15, mouth.lower);
+    loft(HEAD_PROFILE, 0, 15, mouth.lower, 'skin_living');
     rod(
       [
         [0, 71.2, 11, 1.8],
         [0, 70.8, 14.5, 1.2],
       ],
       (x, y, z) => paintBronze(x, y, z),
-      1
+      'skin_living'
     );
-  });
+  }, 'skin_living');
 
-  // 8. ARMS: Sleek raptor-clawed forearms with bronze bracers & feathered elbows (`L = -X, R = +X`)
+  // 8. ARMS: Sleek raptor-clawed forearms with bronze bracers & feathered elbows
   for (const side of ['L', 'R']) {
     const sx = side === 'L' ? -1 : 1;
     const shX = sx * 12;
@@ -987,51 +1073,50 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
           [shX + sx * 1, 52, 1, 2.4],
           [shX + sx * 2, 46, 2, 2.2],
         ],
-        (x, y, z) => (y >= 55 ? shadeStormPlume(x, y, z, 0.2) : paintSkinDusk(x, y, z))
+        (x, y, z) => (y >= 55 ? shadeStormPlume(x, y, z, 0.2) : paintSkinDusk(x, y, z)),
+        'skin_living'
       );
-      // Bronze upper-armband (`metallic_forged`)
       fillBox(point, shX - 2, 53, -3, shX + 3, 55, 4, (x, y, z) => {
         const d = Math.hypot((x - (shX + sx * 0.5)) / 2.6, (z - 0.5) / 2.6);
         if (d < 0.72 || d > 1.08) return null;
-        return [shadeGildedBronze(x, y, z), 1];
+        return [shadeGildedBronze(x, y, z), 'skin_living'];
       });
-    });
+    }, 'skin_living');
 
     const elX = shX + sx * 2;
-    partMat(`arm_${side}_lower`, `arm_${side}_upper`, [elX, 46, 2], [elX - 6, 27, -6], [elX + 6, 48, 12], ({ point, rod }) => {
+    const armTrimMat = isTieredAccent ? 'iron' : 'skin_living';
+    partMat(`arm_${side}_lower`, `arm_${side}_upper`, [elX, 46, 2], [elX - 6, 25, -6], [elX + 6, 48, 14], ({ point, rod }) => {
       rod(
         [
           [elX, 46, 2, 2.3],
           [elX + sx * 1, 38, 4, 2.1],
           [elX + sx * 1, 32, 6, 1.9],
         ],
-        (x, y, z) => (y <= 35 ? paintScaleLeg(x, y, z) : paintSkinDusk(x, y, z))
+        (x, y, z) => (y <= 35 ? paintScaleLeg(x, y, z) : paintSkinDusk(x, y, z)),
+        'skin_living'
       );
-      // Gilded bronze & steel forearm bracer (`metallic_forged`)
       fillBox(point, elX - 2, 35, 2, elX + 3, 41, 7, (x, y, z) => {
         const d = Math.hypot((x - (elX + sx * 0.5)) / 2.6, (z - 4.5) / 2.6);
         if (d < 0.72 || d > 1.08) return null;
-        return [shadeGildedBronze(x, y, z), 1];
+        return [shadeGildedBronze(x, y, z), armTrimMat];
       });
-      // Trailing forearm storm feathers along -Z
-      fillBox(point, elX - 1, 35, -4, elX + 1, 45, 1, (x, y, z) => shadeStormPlume(x, y, z, 0.24));
-      // Sharp steel-dark raptor claw fingers
+      fillBox(point, elX - 1, 35, -4, elX + 1, 45, 1, (x, y, z) => shadeStormPlume(x, y, z, 0.24), 'skin_living');
+      const clawReach = isCliffReaver ? 13 : 11;
       for (const fx of [-2, 0, 2]) {
         rod(
           [
             [elX + sx * 1 + fx, 32, 6, 1.0],
             [elX + sx * 1 + fx, 29, 9, 0.85],
-            [elX + sx * 1 + fx, 27, 11, 0.7],
+            [elX + sx * 1 + fx, isCliffReaver ? 26 : 27, clawReach, 0.7],
           ],
-          () => PAL.talonSteel,
-          1
+          () => (isCliffReaver ? paintSteelBright(elX, 27, clawReach) : PAL.talonSteel),
+          armTrimMat
         );
       }
-    });
+    }, 'skin_living');
   }
 
-  // 9. LEGS: Muscular feathered raptor thighs, riveted dark-steel greaves (`metallic_forged`),
-  //    and 3-front + 1-rear steel-taloned feet strictly flush at y = 0..2
+  // 9. LEGS: Muscular feathered raptor thighs, riveted dark-steel greaves, and taloned feet at y = 0..2
   for (const side of ['L', 'R']) {
     const sx = side === 'L' ? -1 : 1;
     const hipX = sx * 6;
@@ -1043,11 +1128,13 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
           [hipX + sx * 1, 27, 1, 4.0],
           [hipX + sx * 1, 20, -1, 3.2],
         ],
-        (x, y, z) => shadeStormPlume(x, y, z, 0.14)
+        (x, y, z) => shadeStormPlume(x, y, z, 0.14),
+        'feather'
       );
-    });
+    }, 'feather');
 
     const kneeX = hipX + sx * 1;
+    const legTrimMat = isTieredAccent ? 'iron' : 'scale';
     partMat(`leg_${side}_lower`, `leg_${side}_upper`, [kneeX, 20, -1], [kneeX - 6, 0, -7], [kneeX + 6, 22, 10], ({ point, rod }) => {
       rod(
         [
@@ -1056,30 +1143,26 @@ function buildHarpyEliteRig(id = ASSET_ID, ctx = {}) {
           [kneeX, 5, 0, 2.5],
           [kneeX, 2.5, 1, 2.9],
         ],
-        (x, y, z) => paintScaleLeg(x, y, z)
+        (x, y, z) => paintScaleLeg(x, y, z),
+        'scale'
       );
-      // Riveted dark-steel raptor shin greaves with bronze knee-guard (`metallic_forged`)
       fillBox(point, kneeX - 3, 7, -4, kneeX + 3, 20, 4, (x, y, z) => {
         const d = Math.hypot((x - kneeX) / 3.0, (z + 0.5) / 3.2);
         if (d < 0.72 || d > 1.06) return null;
-        if (y >= 18) return [shadeGildedBronze(x, y, z), 1];
-        return [shadeSteel(x, y, z), 1];
+        return [y >= 18 ? shadeGildedBronze(x, y, z) : shadeSteel(x, y, z), legTrimMat];
       });
-      // Solid grounded ankle-pad base at y = 0..2 (survives LOD1 step = 2)
-      fillBox(point, kneeX - 3, 0, -3, kneeX + 3, 2, 4, (x, y, z) => paintScaleLeg(x, y, z));
-      // 3 front steel-sheathed raptor talons flush at y = 0..2
+      fillBox(point, kneeX - 3, 0, -3, kneeX + 3, 2, 4, (x, y, z) => paintScaleLeg(x, y, z), 'scale');
       for (const tx of [-3, 0, 3]) {
         fillBox(point, kneeX + tx - 1, 0, 3, kneeX + tx + 1, 2, 9, (x, y, z) => {
           if (Math.abs(x - (kneeX + tx)) === 1 && z === 9) return null;
-          return z >= 6 ? [shadeSteel(x, y, z), 1] : [paintScaleLeg(x, y, z), 1];
+          return z >= 6 ? [shadeSteel(x, y, z), legTrimMat] : [paintScaleLeg(x, y, z), 'scale'];
         });
       }
-      // 1 rear hallux steel spur talon flush at y = 0..2
       fillBox(point, kneeX - 1, 0, -6, kneeX + 1, 2, -2, (x, y, z) => [
         z <= -4 ? shadeSteel(x, y, z) : paintScaleLeg(x, y, z),
-        1,
+        z <= -4 ? legTrimMat : 'scale',
       ]);
-    });
+    }, 'scale');
   }
 
   const handle = rigHandle.complete();
