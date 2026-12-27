@@ -183,7 +183,7 @@ const SPELL_SCHOOL_SPECS: Dictionary = {
 		"aoe_radius_m": 3.0,
 		"speed_mps": 24.0,
 		"vfx_route": "ice_shards",
-		"delivery_actor": "spell_cone",
+		"delivery_actor": "spell_orb_faceted",
 	},
 	"lightning": {
 		"delivery": "beam_chain",
@@ -958,7 +958,7 @@ func detach_and_cleanup() -> void:
 	_sfx_dispatched_log.clear()
 	_weapon_swap_history.clear()
 	_weapon_actions = WeaponCombat.new()
-	_ammunition.clear()
+	_ammunition.shutdown()
 	_ammunition.bind_inventory({})
 	for body: Area3D in _weapon_hurtboxes.values():
 		if is_instance_valid(body):
@@ -2381,6 +2381,12 @@ func _resolve_projectile_impact(impact: Dictionary) -> Dictionary:
 		if bool(wound["defeated"]):
 			report["defeated_ids"] = [cid]
 			report["loot_events"] = [wound["loot"]]
+		if _vfx_pool != null and is_instance_valid(_vfx_pool):
+			var hit_cnode: Node3D = _get_creature_node(cid)
+			if hit_cnode != null and _vfx_pool.has_method("flash_target_hit"):
+				_vfx_pool.call("flash_target_hit", hit_cnode, Color(1.0, 0.94, 0.72, 1.0), 0.09)
+			if _vfx_pool.has_method("spawn_combat_actor"):
+				_vfx_pool.call("spawn_combat_actor", "hitspark_star", point, horizontal, {"element": "martial", "radius": 0.72})
 		_emit_directional_popup(point, "-%d" % roundi(damage), Vector3.UP, Color(1.0, 0.95, 0.82), 1.1, false, _weapon_player)
 		combat_hit_resolved.emit(report)
 	var impact_is_bolt: bool = str(impact.get("ammo_id", "")) == Ammunition.BOLT
@@ -2727,6 +2733,11 @@ func perform_sword_combo(
 			player_node
 		)
 		popups_emitted.append(pop_rec)
+		if _vfx_pool != null and is_instance_valid(_vfx_pool):
+			if _vfx_pool.has_method("flash_target_hit"):
+				_vfx_pool.call("flash_target_hit", c_node, Color(1.0, 0.94, 0.72, 1.0), 0.09)
+			if _vfx_pool.has_method("spawn_combat_actor"):
+				_vfx_pool.call("spawn_combat_actor", "hitspark_star", c_pos + Vector3(0.0, 1.05, 0.0), dir_xz, {"element": "martial", "radius": 0.95 if is_finisher else 0.72})
 		if reaction == "shatter":
 			_play_sfx("ice_shatter", c_node.position)
 			popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.45, 0.0), "SHATTER!", Vector3.UP, Color(0.62, 0.94, 1.0, 1.0), 1.45, true, player_node))
@@ -2847,7 +2858,7 @@ func cast_elemental_staff(
 				delivery = "projectile"
 			"spell_beam", "spell_lightning_chain":
 				delivery = "beam_chain"
-			"spell_cone":
+			"spell_cone", "spell_orb_faceted":
 				delivery = "cone"
 			"spell_nova":
 				delivery = "nova"
@@ -3019,7 +3030,7 @@ func _actor_kind_for_delivery(delivery: String, norm_elem: String) -> String:
 		"beam_chain":
 			return "spell_lightning_chain" if norm_elem == "lightning" else "spell_beam"
 		"cone":
-			return "spell_cone"
+			return "spell_orb_faceted" if norm_elem == "frost" else "spell_cone"
 		"nova", "heal_aura":
 			return "spell_nova"
 		"pillar":
@@ -3230,6 +3241,11 @@ func _resolve_spell_detonation(
 			loot_events.append(_grant_creature_loot(u, c_node.position))
 
 		var pop_pos: Vector3 = c_node.position + Vector3(0.0, 1.5, 0.0)
+		if _vfx_pool != null and is_instance_valid(_vfx_pool):
+			if _vfx_pool.has_method("flash_target_hit"):
+				_vfx_pool.call("flash_target_hit", c_node, _color_for_element(norm_elem), 0.09)
+			if _vfx_pool.has_method("spawn_combat_actor"):
+				_vfx_pool.call("spawn_combat_actor", "hitspark_star", c_node.position + Vector3(0.0, 1.05, 0.0), kb_dir, {"element": vfx_school, "radius": 0.85})
 		popups_emitted.append(_emit_directional_popup(pop_pos, "-%d" % int(round(final_dmg)), kb_dir, _color_for_element(norm_elem), 1.25 if not synergy_id.is_empty() else 1.1, not synergy_id.is_empty(), player_node))
 
 		if not synergy_id.is_empty():

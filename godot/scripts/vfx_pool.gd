@@ -13,6 +13,7 @@ extends Node3D
 const SOFT_PARTICLE_SHADER_PATH: String = "res://shaders/seed_soft_particle.gdshader"
 const PROCESS_PARTICLE_SHADER_PATH: String = "res://shaders/seed_particles.gdshader"
 const CombatVfxActorsScript = preload("res://scripts/combat_vfx_actors.gd")
+const CombatBladeRibbonScript = preload("res://scripts/combat_blade_ribbon.gd")
 
 const DEFAULT_ROUTE_PRIORITIES: Dictionary = {
 	"hit_impact": 100,
@@ -83,6 +84,7 @@ var _styled_meshes: Dictionary = {}
 var _styled_process_materials: Dictionary = {}
 var _styled_draw_materials: Dictionary = {}
 var _combat_vfx_actors: Node3D = null
+var _combat_blade_ribbon: Node3D = null
 var _soft_shader: Shader = null
 var _process_shader: Shader = null
 
@@ -106,9 +108,10 @@ func set_external_actor_stepping(enabled: bool) -> void:
 func _process(delta: float) -> void:
 	if _external_actor_stepping:
 		return
-	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
-		if _combat_vfx_actors.has_method("has_active_actors") and bool(_combat_vfx_actors.call("has_active_actors")):
-			step_combat_actors(delta)
+	var active_actors: bool = _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors) and _combat_vfx_actors.has_method("has_active_actors") and bool(_combat_vfx_actors.call("has_active_actors"))
+	var active_trails: bool = _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon) and _combat_blade_ribbon.has_method("has_active_trails") and bool(_combat_blade_ribbon.call("has_active_trails"))
+	if active_actors or active_trails:
+		step_combat_actors(delta)
 
 
 func _exit_tree() -> void:
@@ -395,10 +398,75 @@ func spawn_combat_actor(
 	return _combat_vfx_actors.call("spawn_actor", actor_kind, world_pos, forward, style_meta) as Dictionary
 
 
-## Wave C3 locked API: advances active 3D weapon/spell VFX actors deterministically.
+## Track 2B: advances active 3D weapon/spell VFX actors, MultiMesh shards, lights,
+## hit-flashes, and world-space blade ribbon trails deterministically.
 func step_combat_actors(delta: float) -> void:
 	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
 		_combat_vfx_actors.call("step", delta)
+	if _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon):
+		_combat_blade_ribbon.call("step", delta)
+
+
+func push_blade_sample(
+	emitter_id: String,
+	hilt_pos: Vector3,
+	tip_pos: Vector3,
+	style_meta: Dictionary = {}
+) -> Dictionary:
+	_ensure_initialized()
+	_ensure_combat_blade_ribbon()
+	if _combat_blade_ribbon == null or not is_instance_valid(_combat_blade_ribbon):
+		return {"ok": false, "reason": "blade_ribbon_unavailable"}
+	return _combat_blade_ribbon.call("push_blade_sample", emitter_id, hilt_pos, tip_pos, style_meta) as Dictionary
+
+
+func stop_blade_ribbon(emitter_id: String) -> void:
+	if _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon):
+		_combat_blade_ribbon.call("stop_emitter", emitter_id)
+
+
+func spawn_shards(
+	bank_kind: String,
+	origin: Vector3,
+	count: int,
+	dir: Vector3,
+	color: Color,
+	speed_range: Vector2 = Vector2(2.4, 6.2),
+	life_range: Vector2 = Vector2(0.28, 0.62),
+	scale_base: float = 0.12,
+	gravity: float = -12.0,
+	floor_y: float = -1000.0
+) -> int:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return 0
+	return int(_combat_vfx_actors.call("spawn_shards", bank_kind, origin, count, dir, color, speed_range, life_range, scale_base, gravity, floor_y))
+
+
+func spawn_flash_light(
+	world_pos: Vector3,
+	color: Color,
+	energy: float = 3.2,
+	radius: float = 6.5,
+	duration_s: float = 0.18
+) -> void:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
+		_combat_vfx_actors.call("spawn_flash_light", world_pos, color, energy, radius, duration_s)
+
+
+func flash_target_hit(
+	target_node: Node3D,
+	color: Color = Color(1.0, 0.94, 0.72, 1.0),
+	duration_s: float = 0.09
+) -> bool:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return false
+	return bool(_combat_vfx_actors.call("flash_target_hit", target_node, color, duration_s))
 
 
 func mark_slot_idle(slot_id: int) -> bool:
@@ -454,6 +522,8 @@ func get_active_rid_holder_count() -> int:
 	count += _styled_draw_materials.size()
 	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
 		count += int(_combat_vfx_actors.call("get_active_rid_holder_count"))
+	if _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon):
+		count += int(_combat_blade_ribbon.call("get_active_rid_holder_count"))
 	if _soft_shader != null:
 		count += 1
 	if _process_shader != null:
@@ -467,17 +537,23 @@ func cleanup() -> void:
 
 
 ## Mandatory 1-RID leak fix: idempotently stops and frees every GPUParticles3D
-## node and CombatVfxActors pool, clears process_material / material_override /
-## draw_pass_1, detaches ShaderMaterial shaders and PrimitiveMesh materials, and
-## drops all references so 0 ParticleProcessMaterial / ParticlesShaderRD /
-## DummyShaderE RIDs leak.
+## node, CombatVfxActors pool, and CombatBladeRibbon pool, clears process_material /
+## material_override / draw_pass_1, detaches ShaderMaterial shaders and PrimitiveMesh
+## materials, and drops all references so 0 RIDs leak.
 func shutdown() -> Dictionary:
-	if _is_shut_down and _slot_records.is_empty() and _shared_meshes.is_empty() and _shared_process_materials.is_empty() and _shared_draw_materials.is_empty() and _styled_meshes.is_empty() and _styled_process_materials.is_empty() and _styled_draw_materials.is_empty() and _combat_vfx_actors == null and _soft_shader == null and _process_shader == null:
+	if _is_shut_down and _slot_records.is_empty() and _shared_meshes.is_empty() and _shared_process_materials.is_empty() and _shared_draw_materials.is_empty() and _styled_meshes.is_empty() and _styled_process_materials.is_empty() and _styled_draw_materials.is_empty() and _combat_vfx_actors == null and _combat_blade_ribbon == null and _soft_shader == null and _process_shader == null:
 		return {
 			"active_rid_holders": 0,
 			"total_slots": 0,
 			"total_active": 0,
 		}
+
+	if _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon):
+		_combat_blade_ribbon.call("shutdown")
+		if _combat_blade_ribbon.get_parent() != null:
+			_combat_blade_ribbon.get_parent().remove_child(_combat_blade_ribbon)
+		_combat_blade_ribbon.free()
+	_combat_blade_ribbon = null
 
 	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
 		_combat_vfx_actors.call("shutdown")
@@ -572,6 +648,9 @@ func get_pool_stats() -> Dictionary:
 	var actor_stats: Dictionary = {}
 	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
 		actor_stats = _combat_vfx_actors.call("get_actor_stats") as Dictionary
+	var ribbon_stats: Dictionary = {}
+	if _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon):
+		ribbon_stats = _combat_blade_ribbon.call("get_stats") as Dictionary
 
 	return {
 		"initialized": _initialized,
@@ -586,6 +665,7 @@ func get_pool_stats() -> Dictionary:
 		"eviction_count": _eviction_count,
 		"reuse_count": _reuse_count,
 		"combat_actor_stats": actor_stats,
+		"blade_ribbon_stats": ribbon_stats,
 	}
 
 
@@ -779,6 +859,16 @@ func _ensure_combat_vfx_actors() -> void:
 	add_child(actors)
 	actors.call("initialize")
 	_combat_vfx_actors = actors
+
+
+func _ensure_combat_blade_ribbon() -> void:
+	if _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon):
+		return
+	var ribbon: Node3D = CombatBladeRibbonScript.new() as Node3D
+	ribbon.name = "CombatBladeRibbon"
+	add_child(ribbon)
+	ribbon.call("initialize")
+	_combat_blade_ribbon = ribbon
 
 
 func _build_styled_spec(route_kind: String, style_override: Dictionary) -> Dictionary:

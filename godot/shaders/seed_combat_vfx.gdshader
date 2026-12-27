@@ -26,6 +26,7 @@ uniform float rune_spokes : hint_range(3.0, 16.0) = 8.0;
 uniform float erode_softness : hint_range(0.02, 0.6) = 0.18;
 uniform float hex_grid_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float depth_softness : hint_range(0.0, 2.0) = 0.18;
+uniform float u_local_time = 0.0;
 uniform float time_offset = 0.0;
 
 float hash21(vec2 p) {
@@ -67,7 +68,7 @@ float hex_edge_mask(vec2 p) {
 }
 
 void fragment() {
-	float t = TIME + time_offset;
+	float t = u_local_time + time_offset;
 	float life_fade = clamp(fade_alpha, 0.0, 1.0);
 	float alpha_out = 0.0;
 	float core_mix = 0.0;

@@ -2,6 +2,7 @@ extends RefCounted
 ## Drives camera-space catalog weapons with the same articulated hands as the hotbar.
 
 const FpGrip := preload("res://scripts/seed_fp_grip.gd")
+const Armory := preload("res://scripts/seed_armory.gd")
 
 var mount: Node3D
 var weapon: Node3D
@@ -15,6 +16,8 @@ var kind: String
 var primary_side: String
 var grip: Vector3
 var secondary: Vector3
+var tip: Vector3 = Vector3.INF
+var secondary_tip: Vector3 = Vector3.INF
 var bounds: AABB
 var hand_bindings: Dictionary = {}
 
@@ -60,8 +63,14 @@ func mount_weapon(model: Node3D, weapon_profile: Dictionary, pose_config: Dictio
 	kind = str(profile["kind"])
 	primary_side = "L" if str(profile.get("primary_side", "right")) == "left" or kind in ["bow", "shield"] else "R"
 	bounds = model_bounds
-	grip = FpGrip.vec3(profile.get("grip_m"), Vector3.ZERO)
-	secondary = FpGrip.vec3(profile.get("secondary_m"), grip)
+	var catalog_entry: Dictionary = Armory.profile(id)
+	var raw_grip: Variant = profile.get("grip_m", catalog_entry.get("grip_m"))
+	var raw_tip: Variant = profile.get("tip_m", catalog_entry.get("tip_m"))
+	var raw_sec_tip: Variant = profile.get("secondary_tip_m", catalog_entry.get("secondary_tip_m"))
+	grip = FpGrip.vec3(raw_grip, Vector3.ZERO)
+	secondary = FpGrip.vec3(profile.get("secondary_m", catalog_entry.get("secondary_m")), grip)
+	tip = FpGrip.vec3(raw_tip, Vector3.INF) if (raw_tip is Array and (raw_tip as Array).size() >= 3) else Vector3.INF
+	secondary_tip = FpGrip.vec3(raw_sec_tip, Vector3.INF) if (raw_sec_tip is Array and (raw_sec_tip as Array).size() >= 3) else Vector3.INF
 	var source_axis := FpGrip.vec3(profile.get("axis_m"), Vector3.UP)
 	var source_face := FpGrip.vec3(profile.get("face_m"), Vector3.BACK)
 	var target_axis := FpGrip.vec3(pose.get("axis"), source_axis)
@@ -326,6 +335,38 @@ func snapshot() -> Dictionary:
 		"removed_bolt_triangles": _removed_bolt_triangles,
 		"combo_beat": _combo_beat,
 	}
+
+
+func get_weapon_blade_segment_world() -> Dictionary:
+	var style_id: String = str(profile.get("combat_set", kind))
+	var element: String = str(profile.get("element", "physical"))
+	var out: Dictionary = {
+		"valid": false,
+		"hilt_pos": Vector3.ZERO,
+		"tip_pos": Vector3.ZERO,
+		"style_id": style_id,
+		"element": element,
+		"offhand_valid": false,
+		"offhand_hilt_pos": Vector3.ZERO,
+		"offhand_tip_pos": Vector3.ZERO,
+	}
+	if weapon != null and is_instance_valid(weapon) and grip.is_finite() and tip.is_finite():
+		var xf: Transform3D = weapon.global_transform if weapon.is_inside_tree() else weapon.transform
+		var h_world: Vector3 = xf * grip
+		var t_world: Vector3 = xf * tip
+		if h_world.is_finite() and t_world.is_finite() and h_world.distance_squared_to(t_world) > 0.0009:
+			out["valid"] = true
+			out["hilt_pos"] = h_world
+			out["tip_pos"] = t_world
+	if paired_weapon != null and is_instance_valid(paired_weapon) and secondary.is_finite() and secondary_tip.is_finite():
+		var oxf: Transform3D = paired_weapon.global_transform if paired_weapon.is_inside_tree() else paired_weapon.transform
+		var oh_world: Vector3 = oxf * secondary
+		var ot_world: Vector3 = oxf * secondary_tip
+		if oh_world.is_finite() and ot_world.is_finite() and oh_world.distance_squared_to(ot_world) > 0.0009:
+			out["offhand_valid"] = true
+			out["offhand_hilt_pos"] = oh_world
+			out["offhand_tip_pos"] = ot_world
+	return out
 
 
 func prepare_ranged(model: Node3D, weapon_profile: Dictionary, model_bounds: AABB, render_scale: float = 1.0) -> void:

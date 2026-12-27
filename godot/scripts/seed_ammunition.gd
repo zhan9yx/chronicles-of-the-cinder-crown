@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ProjectileArt = preload("res://scripts/seed_fp_armory.gd")
+const BEAM_BOLT_SHADER_PATH: String = "res://shaders/seed_vfx_beam_bolt.gdshader"
 
 const ARROW: String = "arrow"
 const BOLT: String = "bolt"
@@ -16,6 +17,8 @@ var _next_id: int = 1
 var _meshes: Dictionary = {}
 var _ribbon_meshes: Dictionary = {}
 var _ribbon_materials: Dictionary = {}
+var _ribbon_shader: Shader = null
+var _local_time: float = 0.0
 var _material: StandardMaterial3D
 
 
@@ -58,6 +61,10 @@ func step(owner: Node3D, delta: float, shooter: Node) -> Array[Dictionary]:
 	var impacts: Array[Dictionary] = []
 	if _flights.is_empty() or delta <= 0.0:
 		return impacts
+	_local_time += delta
+	for rmat_val: Variant in _ribbon_materials.values():
+		if rmat_val is ShaderMaterial:
+			(rmat_val as ShaderMaterial).set_shader_parameter("u_local_time", _local_time)
 	var flying: Array[Dictionary] = []
 	for flight: Dictionary in _flights:
 		var dt: float = minf(delta, float(flight["remaining_s"]))
@@ -125,6 +132,19 @@ func clear() -> void:
 		_retire_flight(flight)
 	_flights.clear()
 	_next_id = 1
+
+
+func shutdown() -> void:
+	clear()
+	for rmat_val: Variant in _ribbon_materials.values():
+		if rmat_val is ShaderMaterial:
+			(rmat_val as ShaderMaterial).shader = null
+	_ribbon_materials.clear()
+	_ribbon_meshes.clear()
+	_meshes.clear()
+	_ribbon_shader = null
+	_material = null
+	_local_time = 0.0
 
 
 func export_snapshot() -> Dictionary:
@@ -200,41 +220,49 @@ func _get_ribbon_mesh(is_bolt: bool) -> ArrayMesh:
 		return _ribbon_meshes[key] as ArrayMesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w: float = 0.022 if is_bolt else 0.018
-	var tail_z: float = 1.05 if is_bolt else 0.85
-	var head_col := Color(1.0, 0.88, 0.56, 0.78) if is_bolt else Color(0.92, 0.96, 1.0, 0.65)
-	var tail_col := Color(1.0, 0.72, 0.30, 0.0) if is_bolt else Color(0.84, 0.92, 1.0, 0.0)
+	var half_w: float = 0.028 if is_bolt else 0.022
+	var tail_z: float = 1.15 if is_bolt else 0.92
 	for plane_idx: int in range(2):
 		var a := Vector3(-half_w, 0.0, 0.0) if plane_idx == 0 else Vector3(0.0, -half_w, 0.0)
 		var b := Vector3(half_w, 0.0, 0.0) if plane_idx == 0 else Vector3(0.0, half_w, 0.0)
-		var c := Vector3(0.002, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, 0.002, tail_z)
-		var d := Vector3(-0.002, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, -0.002, tail_z)
-		st.set_color(head_col); st.add_vertex(a)
-		st.set_color(head_col); st.add_vertex(b)
-		st.set_color(tail_col); st.add_vertex(c)
-		st.set_color(head_col); st.add_vertex(a)
-		st.set_color(tail_col); st.add_vertex(c)
-		st.set_color(tail_col); st.add_vertex(d)
+		var c := Vector3(0.008, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, 0.008, tail_z)
+		var d := Vector3(-0.008, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, -0.008, tail_z)
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(b)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(d)
 	st.generate_normals()
 	var built: ArrayMesh = st.commit()
 	_ribbon_meshes[key] = built
 	return built
 
 
-func _get_ribbon_material(is_bolt: bool) -> StandardMaterial3D:
+func _get_ribbon_material(is_bolt: bool) -> Material:
 	var key: String = BOLT if is_bolt else ARROW
 	if _ribbon_materials.has(key):
-		return _ribbon_materials[key] as StandardMaterial3D
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.vertex_color_use_as_albedo = true
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.82, 0.42, 1.0) if is_bolt else Color(0.86, 0.94, 1.0, 1.0)
-	mat.emission_energy_multiplier = 1.9 if is_bolt else 1.25
-	_ribbon_materials[key] = mat
-	return mat
+		return _ribbon_materials[key] as Material
+	if _ribbon_shader == null and ResourceLoader.exists(BEAM_BOLT_SHADER_PATH):
+		var res: Resource = load(BEAM_BOLT_SHADER_PATH)
+		if res is Shader:
+			_ribbon_shader = res as Shader
+	if _ribbon_shader != null:
+		var smat := ShaderMaterial.new()
+		smat.shader = _ribbon_shader
+		smat.set_shader_parameter("u_style_variant", 3)
+		smat.set_shader_parameter("u_pass_mode", 0)
+		smat.set_shader_parameter("u_local_time", _local_time)
+		smat.set_shader_parameter("u_progress", 0.0)
+		smat.set_shader_parameter("u_fade_alpha", 1.0)
+		smat.set_shader_parameter("u_wake_color", Color(0.55, 0.28, 0.08, 0.86) if is_bolt else Color(0.32, 0.48, 0.64, 0.72))
+		smat.set_shader_parameter("u_body_color", Color(1.0, 0.78, 0.30, 0.96) if is_bolt else Color(0.84, 0.94, 1.0, 0.90))
+		smat.set_shader_parameter("u_core_color", Color(1.0, 0.98, 0.86, 1.0))
+		smat.set_shader_parameter("u_emission_energy", 3.6 if is_bolt else 2.2)
+		smat.set_shader_parameter("u_scroll_speed", 14.0 if is_bolt else 11.0)
+		_ribbon_materials[key] = smat
+		return smat
+	return null
 
 
 func _place_visual(flight: Dictionary) -> void:

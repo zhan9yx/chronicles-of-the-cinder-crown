@@ -86,8 +86,8 @@ func _verify_combat_feedback_spine() -> void:
 	# Verify 3-stage spell pipeline across all 9 canonical schools + aliases
 	var school_checks: Array = [
 		["fire", "fire", "spell_orb"],
-		["frost", "frost", "spell_cone"],
-		["ice", "frost", "spell_cone"],
+		["frost", "frost", "spell_orb_faceted"],
+		["ice", "frost", "spell_orb_faceted"],
 		["lightning", "lightning", "spell_lightning_chain"],
 		["water", "water", "spell_orb"],
 		["arcane", "arcane", "spell_beam"],
@@ -227,15 +227,44 @@ func _verify_world_combat_service_spine() -> void:
 	_check(bool(r1.get("ok", false)) and int(r1.get("action_seq", 0)) == 1, "dispatch_weapon_action_feedback publishes seq 1 for 2h_hammer")
 	_check(bool(r2.get("ok", false)) and int(r2.get("action_seq", 0)) == 2 and str(r2.get("school_id", "")) == "lightning", "dispatch_weapon_action_feedback publishes seq 2 3-stage lightning spell")
 
+	var telem_pre: Dictionary = svc.get_combat_spine_telemetry()
+	_check(int(telem_pre.get("feedback_log_size", 0)) == 4, "Sequential spell staging defers detonation past frame 0 (log=%d)" % int(telem_pre.get("feedback_log_size", 0)))
+
+	# Advance past flight delay so sequential detonation dispatches
+	for _s: int in range(8):
+		svc.step_combat_and_focus_fx(0.02)
+
 	var telem: Dictionary = svc.get_combat_spine_telemetry()
 	_check(int(telem.get("feedback_log_size", 0)) >= 5 and int(telem.get("rejected_feedback_count", -1)) == 0, "CombatFeedback log recorded all published events with 0 rejections")
 
-	# Step hitstop & recoil safely
-	svc.step_combat_and_focus_fx(0.016)
+	# Track 2B: Verify blade ribbon, hitspark_star, MultiMesh shard banks, OmniLight3D flash, and shared hit-flash overlay
+	var ribbon_res: Dictionary = vfx.push_blade_sample("hero_main", Vector3.ZERO, Vector3(0.0, 1.0, 0.0), {"element": "fire"})
+	vfx.push_blade_sample("hero_main", Vector3(0.2, 0.0, -0.3), Vector3(0.6, 1.0, -0.5), {"element": "fire"})
+	_check(bool(ribbon_res.get("ok", false)), "VfxPool.push_blade_sample records live weapon blade segment")
+	var spark_res: Dictionary = vfx.spawn_combat_actor("hitspark_star", Vector3(0.0, 1.0, -1.5), Vector3.FORWARD, {"element": "parry"})
+	_check(bool(spark_res.get("ok", false)), "CombatVfxActors spawns hitspark_star")
+	var spire_res: Dictionary = vfx.spawn_combat_actor("spell_orb_faceted", Vector3(0.0, 1.0, -2.0), Vector3.FORWARD, {"element": "frost"})
+	_check(bool(spire_res.get("ok", false)) and str(spire_res.get("mesh_key", "")) == "frost_hex_spire", "Frost spell_orb_faceted uses sculpted frost_hex_spire geometry")
+	var debris_n: int = vfx.spawn_shards("chamfered_debris", Vector3.ZERO, 6, Vector3.UP, Color.BROWN)
+	var shard_n: int = vfx.spawn_shards("faceted_shard", Vector3.ZERO, 6, Vector3.UP, Color.CYAN)
+	var spark_n: int = vfx.spawn_shards("diamond_spark", Vector3.ZERO, 6, Vector3.UP, Color.YELLOW)
+	_check(debris_n == 6 and shard_n == 6 and spark_n == 6, "All 3 MultiMesh shard/debris/spark banks spawn cleanly")
+	vfx.spawn_flash_light(Vector3(0.0, 1.2, -1.0), Color.ORANGE, 3.5, 6.0, 0.16)
+	var dummy_mesh := MeshInstance3D.new()
+	dummy_mesh.mesh = BoxMesh.new()
+	host.add_child(dummy_mesh)
+	_check(vfx.flash_target_hit(dummy_mesh, Color.WHITE, 0.09), "VfxPool.flash_target_hit attaches shared hit-flash overlay")
+	for _t: int in range(20):
+		vfx.step_combat_actors(0.016)
+	_check(dummy_mesh.material_overlay == null, "Target hit-flash restores material_overlay after duration")
+	host.remove_child(dummy_mesh)
+	dummy_mesh.free()
+
 	svc.on_dodge_cancelled_attack()
 
-	# Clean shutdown
+	# Clean shutdown: active_rid_holders == 0
 	svc.shutdown()
-	vfx.shutdown()
+	var shut: Dictionary = vfx.shutdown()
+	_check(int(shut.get("active_rid_holders", -1)) == 0, "VfxPool.shutdown() leaves active_rid_holders == 0 (got %d)" % int(shut.get("active_rid_holders", -1)))
 	root.remove_child(host)
 	host.free()

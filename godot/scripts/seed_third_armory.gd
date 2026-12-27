@@ -18,6 +18,7 @@ var _released_draw := 0.0
 var _aim := 0.0
 var _combo_beat := 0
 var _tremor_phase := 0.0
+var _last_mounts: Dictionary = {}
 
 
 func _grip_profiles() -> Dictionary:
@@ -119,17 +120,22 @@ func prepare(hydrator: SeedAssetHydrator, skel: Skeleton3D, profile: Dictionary,
 		# Keep the original working orientation, with the soundboard upright.
 		basis = rest_pitch
 	model.transform = Grip.at_contact(basis, point, socket_pos)
+	var catalog_entry := Armory.profile(id)
+	var raw_tip: Variant = profile.get("secondary_tip_m", catalog_entry.get("secondary_tip_m")) if secondary else profile.get("tip_m", catalog_entry.get("tip_m"))
+	var tip_local := Grip.vec3(raw_tip, Vector3.INF) if (raw_tip is Array and (raw_tip as Array).size() >= 3) else Vector3.INF
 	model.set_meta("weapon_socket_managed", true)
 	model.set_meta("socket_id", socket)
 	model.set_meta("grip_m", point)
+	if tip_local.is_finite():
+		model.set_meta("tip_m", tip_local)
 	var anchor := BoneAttachment3D.new()
 	anchor.name = "WeaponSocket_grip_" + side
 	anchor.bone_name = bone
 	anchor.add_child(model)
 	return {
 		"anchor": anchor, "node": model, "bone_name": bone, "socket_id": socket,
-		"profile": profile, "side": side, "grip": point, "rest_pitch": rest_pitch,
-		"ranged": ranged, "loaded": false,
+		"profile": profile, "side": side, "grip": point, "tip": tip_local, "rest_pitch": rest_pitch,
+		"ranged": ranged, "loaded": false, "secondary": secondary,
 	}
 
 
@@ -181,6 +187,7 @@ func play(action: String, amount: float) -> void:
 
 
 func step(mounts: Dictionary, delta: float) -> void:
+	_last_mounts = mounts
 	if mounts.is_empty():
 		return
 	_elapsed += delta
@@ -316,3 +323,58 @@ func step(mounts: Dictionary, delta: float) -> void:
 	for rec: Dictionary in mounts.values():
 		var attachment: BoneAttachment3D = rec.anchor
 		attachment.transform = skel.get_bone_global_pose(skel.find_bone(rec.bone_name))
+
+
+func get_weapon_blade_segment_world(mounts_override: Dictionary = {}) -> Dictionary:
+	var mounts: Dictionary = _last_mounts if mounts_override.is_empty() else mounts_override
+	var out: Dictionary = {
+		"valid": false,
+		"hilt_pos": Vector3.ZERO,
+		"tip_pos": Vector3.ZERO,
+		"style_id": "",
+		"element": "physical",
+		"offhand_valid": false,
+		"offhand_hilt_pos": Vector3.ZERO,
+		"offhand_tip_pos": Vector3.ZERO,
+	}
+	for rec_val: Variant in mounts.values():
+		if not (rec_val is Dictionary):
+			continue
+		var rec: Dictionary = rec_val as Dictionary
+		var model: Node3D = rec.get("node", null) as Node3D
+		if model == null or not is_instance_valid(model):
+			continue
+		var rec_profile: Dictionary = rec.get("profile", {}) as Dictionary
+		var id: String = str(rec_profile.get("id", ""))
+		var is_sec: bool = bool(rec.get("secondary", false))
+		var grip_pt: Vector3 = rec.get("grip", Vector3.INF) as Vector3
+		var tip_pt: Vector3 = rec.get("tip", Vector3.INF) as Vector3
+		if (not grip_pt.is_finite() or not tip_pt.is_finite()) and not id.is_empty():
+			var cat: Dictionary = Armory.profile(id)
+			if not grip_pt.is_finite():
+				grip_pt = Grip.vec3(cat.get("secondary_m" if is_sec else "grip_m"), Vector3.INF)
+			if not tip_pt.is_finite():
+				var raw_tip: Variant = cat.get("secondary_tip_m" if is_sec else "tip_m")
+				if raw_tip is Array and (raw_tip as Array).size() >= 3:
+					tip_pt = Grip.vec3(raw_tip, Vector3.INF)
+		if not grip_pt.is_finite() or not tip_pt.is_finite():
+			continue
+		var xf: Transform3D = model.global_transform if model.is_inside_tree() else model.transform
+		var h_world: Vector3 = xf * grip_pt
+		var t_world: Vector3 = xf * tip_pt
+		if not h_world.is_finite() or not t_world.is_finite() or h_world.distance_squared_to(t_world) <= 0.0009:
+			continue
+		if not bool(out["valid"]) and not is_sec:
+			out["valid"] = true
+			out["hilt_pos"] = h_world
+			out["tip_pos"] = t_world
+			out["style_id"] = str(rec_profile.get("combat_set", rec_profile.get("kind", "")))
+			out["element"] = str(rec_profile.get("element", "physical"))
+		else:
+			out["offhand_valid"] = true
+			out["offhand_hilt_pos"] = h_world
+			out["offhand_tip_pos"] = t_world
+			if not bool(out["valid"]):
+				out["style_id"] = str(rec_profile.get("combat_set", rec_profile.get("kind", "")))
+				out["element"] = str(rec_profile.get("element", "physical"))
+	return out

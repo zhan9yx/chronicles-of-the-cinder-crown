@@ -386,7 +386,7 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"school_id": "frost",
 		"label_zh": "霜晶冰术",
 		"charge_actor": "spell_sigil",
-		"delivery_actor": "spell_cone",
+		"delivery_actor": "spell_orb_faceted",
 		"detonation_actor": "spell_nova",
 		"route_kind": "ice_shards",
 		"charge_sfx": "spell_charge",

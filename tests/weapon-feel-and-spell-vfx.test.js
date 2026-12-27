@@ -23,6 +23,10 @@ const OWNED_GD_FILES = [
   'godot/scripts/world_services/world_combat_service.gd',
   'godot/scripts/world_services/world_presentation_service.gd',
   'godot/scripts/seed_hunt_runtime.gd',
+  'godot/scripts/seed_combat_ecology_loop.gd',
+  'godot/scripts/combat_blade_ribbon.gd',
+  'godot/scripts/combat_vfx_actors.gd',
+  'godot/scripts/vfx_pool.gd',
   'godot/tests/headless_weapon_feel_and_spell_vfx.gd',
 ];
 
@@ -388,4 +392,94 @@ test('cross-layer contract parity with CombatVfxActors, VfxPool, EffectRoutes, a
     vfxPoolSrc.includes('func set_external_actor_stepping('),
     'VfxPool must expose set_external_actor_stepping so WorldCombatService owns hitstop-scaled stepping'
   );
+});
+
+test('Track 2A/2B/2C modular shaders, blade ribbons, MultiMesh shards, 9-school voxels, and zero ParticleProcessMaterial', () => {
+  const newShaders = [
+    'godot/shaders/seed_blade_ribbon.gdshader',
+    'godot/shaders/seed_vfx_slash.gdshader',
+    'godot/shaders/seed_vfx_beam_bolt.gdshader',
+    'godot/shaders/seed_vfx_volume_cel.gdshader',
+    'godot/shaders/seed_vfx_sigil.gdshader',
+    'godot/shaders/seed_hit_flash_overlay.gdshader',
+  ];
+  for (const rel of newShaders) {
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, rel)), `Missing shader ${rel}`);
+    const s = readText(rel);
+    const codeOnly = s.replace(/\/\/.*$/gm, '');
+    assert.equal(SPACED_MIDDOT_RE.test(s), false, `Spaced middot in ${rel}`);
+    assert.equal(EMOJI_RE.test(s), false, `Unicode emoji in ${rel}`);
+    assert.ok(codeOnly.includes('u_local_time'), `${rel} must use hitstop-synced u_local_time`);
+    assert.equal(/\bTIME\b/.test(codeOnly), false, `${rel} must NOT use bare global TIME`);
+    assert.equal(codeOnly.includes('hint_depth_texture'), false, `${rel} must NOT incur hint_depth_texture overhead`);
+  }
+
+  // Zero ParticleProcessMaterial anywhere in production godot/scripts or godot/shaders
+  // (legacy M0 spike_main.gd is intentionally excluded as out-of-scope)
+  for (const dirRel of ['godot/scripts', 'godot/scripts/world_services', 'godot/shaders']) {
+    const dirAbs = path.join(REPO_ROOT, dirRel);
+    for (const entry of fs.readdirSync(dirAbs)) {
+      if (entry === 'spike_main.gd') continue;
+      if (!entry.endsWith('.gd') && !entry.endsWith('.gdshader')) continue;
+      const content = fs.readFileSync(path.join(dirAbs, entry), 'utf8').replace(/#.*$/gm, '');
+      assert.equal(/\bParticleProcessMaterial\b/.test(content), false, `ParticleProcessMaterial used in ${dirRel}/${entry}`);
+    }
+  }
+
+  // Verify armory_v1.json grip_m/tip_m wiring in FP and 3P armories
+  const fpSrc = readText('godot/scripts/seed_fp_armory.gd');
+  const tpSrc = readText('godot/scripts/seed_third_armory.gd');
+  assert.ok(fpSrc.includes('grip_m') && fpSrc.includes('tip_m') && fpSrc.includes('func get_weapon_blade_segment_world()'), 'SeedFpArmory must read grip_m/tip_m and expose get_weapon_blade_segment_world()');
+  assert.ok(tpSrc.includes('grip_m') && tpSrc.includes('tip_m') && tpSrc.includes('func get_weapon_blade_segment_world('), 'SeedThirdArmory must read grip_m/tip_m and expose get_weapon_blade_segment_world()');
+
+  // Verify seed_ammunition.gd uses seed_vfx_beam_bolt.gdshader
+  const ammoSrc = readText('godot/scripts/seed_ammunition.gd');
+  assert.ok(ammoSrc.includes('res://shaders/seed_vfx_beam_bolt.gdshader'), 'SeedAmmunition must reuse seed_vfx_beam_bolt.gdshader');
+  assert.ok(ammoSrc.includes('ArrowWindRibbon') && ammoSrc.includes('BoltEnergyStreak'), 'SeedAmmunition must keep ArrowWindRibbon and BoltEnergyStreak node names');
+
+  // Verify CombatBladeRibbon, CombatVfxActors, VfxPool, CombatFeedback, WorldCombatService
+  const ribbonSrc = readText('godot/scripts/combat_blade_ribbon.gd');
+  assert.ok(ribbonSrc.includes('mesh_surface_update_vertex_region') && ribbonSrc.includes('func shutdown()'), 'CombatBladeRibbon must use vertex region updates and idempotent shutdown()');
+
+  const actorsSrc = readText('godot/scripts/combat_vfx_actors.gd');
+  for (const token of [
+    '"hitspark_star"',
+    '"spell_orb_faceted"',
+    '"chamfered_debris"',
+    '"faceted_shard"',
+    '"diamond_spark"',
+    'MultiMeshInstance3D',
+    'OmniLight3D',
+    'func flash_target_hit(',
+    'func spawn_shards(',
+    'func spawn_flash_light(',
+    'frost_hex_spire',
+    'water_crest_wave',
+    'shadow_crescent_void',
+    'earth_crag_cluster',
+    'holy_fluted_column',
+    'holy_cross_seal',
+    'nature_thorn_vine',
+    'arcane_astrolabe_ring',
+    'lightning_zig_bolt',
+    'parry_buckler',
+  ]) {
+    assert.ok(actorsSrc.includes(token), `combat_vfx_actors.gd missing ${token}`);
+  }
+
+  const fbSrc = readText('godot/scripts/combat_feedback.gd');
+  assert.ok(fbSrc.includes('"delivery_actor": "spell_orb_faceted"'), 'CombatFeedback must route frost delivery to spell_orb_faceted');
+
+  const audioSrc = readText('godot/scripts/seed_audio_director.gd');
+  const cueBlock = extractConstBlock(audioSrc, 'CUE_IDS', '[', ']');
+  const cueIds = [...cueBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(cueIds.length, 26, `SeedAudioDirector.CUE_IDS must remain locked at 26 (got ${cueIds.length})`);
+
+  const svcSrc = readText('godot/scripts/world_services/world_combat_service.gd');
+  assert.ok(svcSrc.includes('_pending_spell_stages') && svcSrc.includes('_enqueue_spell_stage'), 'WorldCombatService must stage spell detonation sequentially via zero-GC ring buffer');
+  assert.ok(svcSrc.includes('push_blade_sample') && svcSrc.includes('flash_target_hit'), 'WorldCombatService must drive blade ribbons and target hit-flashes');
+  const legacyShader = readText('godot/shaders/seed_combat_vfx.gdshader').replace(/\/\/.*$/gm, '');
+  assert.ok(legacyShader.includes('u_local_time') && !/\bTIME\b/.test(legacyShader), 'Legacy seed_combat_vfx.gdshader must also use u_local_time');
+  const vfxPoolSrc = readText('godot/scripts/vfx_pool.gd');
+  assert.ok(vfxPoolSrc.includes('CombatBladeRibbon') && vfxPoolSrc.includes('draw_pass_1 = _shared_meshes[kind] as Mesh'), 'VfxPool must own CombatBladeRibbon while preserving QuadMesh draw_pass_1 contract');
 });

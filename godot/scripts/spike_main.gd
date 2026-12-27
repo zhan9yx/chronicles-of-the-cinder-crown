@@ -227,20 +227,19 @@ func _setup_compositor_effect() -> void:
 func _setup_splash_particles() -> void:
 	if splash_particles == null:
 		return
-	var proc: ParticleProcessMaterial = ParticleProcessMaterial.new()
-	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(0.55, 0.25, 0.65)
-	proc.direction = Vector3(0.45, 1.0, 0.0)
-	proc.spread = 48.0
-	proc.initial_velocity_min = 1.4
-	proc.initial_velocity_max = 3.8
-	proc.gravity = Vector3(0.0, -7.2, 0.0)
-	proc.scale_min = 0.04
-	proc.scale_max = 0.14
-	proc.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
-	proc.collision_bounce = 0.35
-	proc.collision_friction = 0.25
-	proc.color = Color(0.86, 0.94, 0.99, 0.58)
+	var proc: ShaderMaterial = ShaderMaterial.new()
+	proc.shader = load("res://shaders/seed_particles.gdshader") as Shader
+	proc.set_shader_parameter("emit_direction", Vector3(0.45, 1.0, 0.0).normalized())
+	proc.set_shader_parameter("spread_rad", deg_to_rad(48.0))
+	proc.set_shader_parameter("initial_velocity_min", 1.4)
+	proc.set_shader_parameter("initial_velocity_max", 3.8)
+	proc.set_shader_parameter("gravity", Vector3(0.0, -7.2, 0.0))
+	proc.set_shader_parameter("scale_min", 0.04)
+	proc.set_shader_parameter("scale_max", 0.14)
+	proc.set_shader_parameter("spawn_radius", 0.55)
+	proc.set_shader_parameter("collision_bounce", 0.35)
+	proc.set_shader_parameter("collision_friction", 0.25)
+	proc.set_shader_parameter("base_color", Color(0.86, 0.94, 0.99, 0.58))
 	splash_particles.process_material = proc
 
 	var quad: QuadMesh = QuadMesh.new()

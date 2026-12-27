@@ -80,6 +80,23 @@ var _last_rust_attack_total_ticks: int = 0
 var _ecology_cast_sig_checked: bool = false
 var _ecology_cast_origin_first: bool = false
 var _last_dispatched_feedback: Dictionary = {}
+var _blade_ribbon_timer: float = 0.0
+var _blade_ribbon_element: String = "martial"
+var _blade_ribbon_active: bool = false
+var _pending_spell_stages: Array[Dictionary] = []
+var _pending_spell_stage_count: int = 0
+const SPELL_STAGE_QUEUE_CAPACITY: int = 16
+const SPELL_STAGE_SPEEDS_MPS: Dictionary = {
+	"fire": 22.0,
+	"frost": 24.0,
+	"lightning": 36.0,
+	"water": 20.0,
+	"arcane": 28.0,
+	"earth": 18.0,
+	"nature": 18.0,
+	"shadow": 20.0,
+	"holy": 28.0,
+}
 
 # Destruction / Fire runtime
 var _destruction_fire: Node = null
@@ -453,6 +470,15 @@ func _on_combat_feedback_dispatched(event: Dictionary) -> void:
 				_trigger_fallback_spell_flash(world_pos, school_tok, payload.get("color", Color(0.28, 0.78, 1.0, 0.92)) as Color)
 			else:
 				_trigger_fallback_swing_arc(origin, forward, payload.get("color", Color(1.0, 0.88, 0.46, 0.92)) as Color)
+		elif channel == "weapon_impact":
+			w.vfx_pool.call("spawn_combat_actor", "hitspark_star", world_pos, forward, {
+				"element": school_tok,
+				"radius": 0.95 if bool(payload.get("is_finisher", false)) else 0.72,
+			})
+		if channel == "weapon_swing":
+			_blade_ribbon_timer = 0.34 if bool(payload.get("is_finisher", false)) else 0.24
+			_blade_ribbon_element = school_tok
+			_blade_ribbon_active = true
 		_combat_fx_count += 1
 
 	var route_kind: String = str(payload.get("route_kind", ""))
@@ -536,11 +562,12 @@ func dispatch_weapon_action_feedback(
 		"combo_step": combo_step,
 	})
 	var fb: CombatFeedback = get_combat_feedback()
-	var hit_point: Vector3 = action_result.get("cast_point", origin + forward * 2.4) as Vector3
+	var hit_point: Vector3 = _resolve_weapon_contact_pos(origin, forward, action_result, 2.4)
+	var swing_pos: Vector3 = _resolve_blade_midpoint_or_fallback(origin, forward, 1.45)
 	var feedback_meta: Dictionary = {
 		"origin": origin,
 		"forward": forward,
-		"world_pos": origin + forward * 1.8,
+		"world_pos": swing_pos,
 		"combo_step": combo_step,
 		"charge": float(action_result.get("charge", 1.0)),
 		"element": str(action_result.get("element", weapon_meta.get("element", "physical"))),
@@ -552,15 +579,20 @@ func dispatch_weapon_action_feedback(
 		if canon_school.is_empty():
 			canon_school = "arcane"
 		if not bool(action_result.get("presentation_emitted", false)):
+			var sp_dist: float = origin.distance_to(hit_point)
+			var sp_speed: float = float(SPELL_STAGE_SPEEDS_MPS.get(canon_school, 22.0))
 			fb.play_spell_stage(seq, canon_school, "charge", {
-				"origin": origin, "forward": forward, "world_pos": origin + forward * 1.0,
+				"origin": origin, "forward": forward, "world_pos": swing_pos,
 			})
 			fb.play_spell_stage(seq, canon_school, "delivery", {
-				"origin": origin, "forward": forward, "world_pos": origin + forward * 1.5, "target_pos": hit_point,
+				"origin": origin, "forward": forward, "world_pos": swing_pos, "target_pos": hit_point,
 			})
-			fb.play_spell_stage(seq, canon_school, "detonation", {
-				"origin": origin, "forward": forward, "world_pos": hit_point, "hit": hit_count > 0,
-			})
+			if sp_dist > 0.5:
+				_enqueue_spell_stage(seq, canon_school, "detonation", clampf(sp_dist / sp_speed, 0.06, 0.45), origin, forward, hit_point, hit_count > 0, action_result.get("reactions", []) as Array)
+			else:
+				fb.play_spell_stage(seq, canon_school, "detonation", {
+					"origin": origin, "forward": forward, "world_pos": hit_point, "hit": hit_count > 0,
+				})
 		return {"ok": true, "action_seq": seq, "school_id": canon_school}
 
 	var phase: String = "swing"
@@ -584,7 +616,7 @@ func dispatch_weapon_action_feedback(
 	fb.play_weapon_style(seq, style_id, phase, feedback_meta)
 	if hit_count > 0 and phase in ["swing", "bash", "release"]:
 		var impact_meta: Dictionary = feedback_meta.duplicate()
-		impact_meta["world_pos"] = origin + forward * 2.2
+		impact_meta["world_pos"] = hit_point
 		fb.play_weapon_style(seq, style_id, "impact", impact_meta)
 	return {"ok": true, "action_seq": seq, "style_id": style_id, "phase": phase}
 
@@ -1263,6 +1295,9 @@ func trigger_swing_arc_fx(origin: Vector3, forward: Vector3, style_meta: Diction
 
 
 func _trigger_fallback_swing_arc(origin: Vector3, forward: Vector3, color: Color) -> void:
+	var w: Variant = _world()
+	if w != null and w.vfx_pool != null and is_instance_valid(w.vfx_pool):
+		return
 	if _swing_arc_mesh == null:
 		return
 	var yaw: float = atan2(-forward.x, -forward.z)
@@ -1291,6 +1326,9 @@ func trigger_spell_flash_fx(world_pos: Vector3, element: String, style_meta: Dic
 
 
 func _trigger_fallback_spell_flash(world_pos: Vector3, element: String, fallback_col: Color) -> void:
+	var w: Variant = _world()
+	if w != null and w.vfx_pool != null and is_instance_valid(w.vfx_pool):
+		return
 	if _spell_flash_mesh == null:
 		return
 	var col: Color = fallback_col
@@ -1305,6 +1343,148 @@ func _trigger_fallback_spell_flash(world_pos: Vector3, element: String, fallback
 	_spell_flash_timer = _spell_flash_duration
 
 
+func _resolve_active_weapon_blade_segment() -> Dictionary:
+	var w: Variant = _world()
+	if w == null:
+		return {}
+	if w.player != null and is_instance_valid(w.player):
+		var fp_arm: Variant = w.player.get("_fp_armory")
+		if fp_arm != null and fp_arm.has_method("get_weapon_blade_segment_world"):
+			var fp_seg: Dictionary = fp_arm.call("get_weapon_blade_segment_world") as Dictionary
+			if bool(fp_seg.get("valid", false)):
+				return fp_seg
+	var ws: Variant = w.get("_wardrobe_1p_sync")
+	if ws != null and is_instance_valid(ws):
+		var tp_arm: Variant = ws.get("_third_armory")
+		if tp_arm != null and tp_arm.has_method("get_weapon_blade_segment_world"):
+			var tp_seg: Dictionary = tp_arm.call("get_weapon_blade_segment_world") as Dictionary
+			if bool(tp_seg.get("valid", false)):
+				return tp_seg
+	return {}
+
+
+func _resolve_blade_midpoint_or_fallback(origin: Vector3, forward: Vector3, fallback_dist: float) -> Vector3:
+	var seg: Dictionary = _resolve_active_weapon_blade_segment()
+	if bool(seg.get("valid", false)):
+		return (seg["hilt_pos"] as Vector3).lerp(seg["tip_pos"] as Vector3, 0.68)
+	return origin + forward * fallback_dist
+
+
+func _resolve_weapon_contact_pos(origin: Vector3, forward: Vector3, result: Dictionary, fallback_dist: float) -> Vector3:
+	for key: String in ["contact_pos", "hit_pos", "cast_point"]:
+		if result.has(key) and result[key] is Vector3:
+			var pt: Vector3 = result[key] as Vector3
+			if pt.is_finite():
+				return pt
+	var target_id: String = str(result.get("target_id", ""))
+	if target_id.is_empty() and result.has("hits") and result["hits"] is Array:
+		var hits_arr: Array = result["hits"] as Array
+		if not hits_arr.is_empty() and hits_arr[0] is Dictionary:
+			target_id = str((hits_arr[0] as Dictionary).get("creature_id", ""))
+	if not target_id.is_empty():
+		var w: Variant = _world()
+		for c: Dictionary in _fallback_creatures:
+			if str(c.get("id", "")) == target_id:
+				var cn: Node3D = c.get("node", null) as Node3D
+				if cn != null and is_instance_valid(cn):
+					return cn.global_position + Vector3(0.0, 1.15, 0.0)
+		if w != null and w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("get_creatures"):
+			var cs: Array = w._npc_ecology.call("get_creatures") as Array
+			for c_raw: Variant in cs:
+				if c_raw is Dictionary and str((c_raw as Dictionary).get("id", "")) == target_id:
+					var en: Node3D = (c_raw as Dictionary).get("node", null) as Node3D
+					if en != null and is_instance_valid(en):
+						return en.global_position + Vector3(0.0, 1.15, 0.0)
+	var seg: Dictionary = _resolve_active_weapon_blade_segment()
+	if bool(seg.get("valid", false)):
+		return seg["tip_pos"] as Vector3
+	return origin + forward * fallback_dist
+
+
+func _init_pending_spell_stage_pool() -> void:
+	_pending_spell_stages.clear()
+	_pending_spell_stage_count = 0
+	for _i: int in range(SPELL_STAGE_QUEUE_CAPACITY):
+		_pending_spell_stages.append({
+			"active": false,
+			"seq": 0,
+			"school_id": "",
+			"stage": "",
+			"delay_s": 0.0,
+			"origin": Vector3.ZERO,
+			"forward": Vector3.FORWARD,
+			"world_pos": Vector3.ZERO,
+			"hit": false,
+			"reactions": [],
+		})
+
+
+func _enqueue_spell_stage(
+	seq: int,
+	school_id: String,
+	stage: String,
+	delay_s: float,
+	origin: Vector3,
+	forward: Vector3,
+	world_pos: Vector3,
+	did_hit: bool,
+	reactions: Array
+) -> void:
+	if _pending_spell_stages.is_empty():
+		_init_pending_spell_stage_pool()
+	var slot_idx: int = -1
+	for i: int in range(_pending_spell_stages.size()):
+		if not bool(_pending_spell_stages[i]["active"]):
+			slot_idx = i
+			break
+	if slot_idx < 0:
+		slot_idx = 0
+	var slot: Dictionary = _pending_spell_stages[slot_idx]
+	var was_active: bool = bool(slot["active"])
+	slot["active"] = true
+	slot["seq"] = seq
+	slot["school_id"] = school_id
+	slot["stage"] = stage
+	slot["delay_s"] = maxf(0.0, delay_s)
+	slot["origin"] = origin
+	slot["forward"] = forward
+	slot["world_pos"] = world_pos
+	slot["hit"] = did_hit
+	slot["reactions"] = reactions
+	_pending_spell_stages[slot_idx] = slot
+	if not was_active:
+		_pending_spell_stage_count += 1
+
+
+func _step_pending_spell_stages(fx_dt: float) -> void:
+	if _pending_spell_stage_count <= 0:
+		return
+	var live: int = 0
+	for i: int in range(_pending_spell_stages.size()):
+		var slot: Dictionary = _pending_spell_stages[i]
+		if not bool(slot["active"]):
+			continue
+		var rem: float = float(slot["delay_s"]) - fx_dt
+		if rem <= 0.0:
+			slot["active"] = false
+			slot["delay_s"] = 0.0
+			_pending_spell_stages[i] = slot
+			if _combat_feedback != null and is_instance_valid(_combat_feedback):
+				_combat_feedback.play_spell_stage(int(slot["seq"]), str(slot["school_id"]), str(slot["stage"]), {
+					"origin": slot["origin"] as Vector3,
+					"forward": slot["forward"] as Vector3,
+					"world_pos": slot["world_pos"] as Vector3,
+					"target_pos": slot["world_pos"] as Vector3,
+					"hit": bool(slot["hit"]),
+					"reactions": slot["reactions"] as Array,
+				})
+		else:
+			slot["delay_s"] = rem
+			_pending_spell_stages[i] = slot
+			live += 1
+	_pending_spell_stage_count = live
+
+
 func step_combat_and_focus_fx(delta: float) -> void:
 	var w: Variant = _world()
 	var time_scale: float = 1.0
@@ -1317,6 +1497,23 @@ func step_combat_and_focus_fx(delta: float) -> void:
 			_combat_camera.call("apply_recoil_impulse", recoil)
 
 	var fx_dt: float = delta * clampf(time_scale, 0.05, 1.0)
+	if _pending_spell_stage_count > 0:
+		_step_pending_spell_stages(fx_dt)
+
+	if _blade_ribbon_timer > 0.0:
+		_blade_ribbon_timer = maxf(0.0, _blade_ribbon_timer - fx_dt)
+		if w != null and w.vfx_pool != null and is_instance_valid(w.vfx_pool) and w.vfx_pool.has_method("push_blade_sample"):
+			var bseg: Dictionary = _resolve_active_weapon_blade_segment()
+			if bool(bseg.get("valid", false)):
+				w.vfx_pool.call("push_blade_sample", "hero_main", bseg["hilt_pos"] as Vector3, bseg["tip_pos"] as Vector3, {"element": _blade_ribbon_element})
+			if bool(bseg.get("offhand_valid", false)):
+				w.vfx_pool.call("push_blade_sample", "hero_off", bseg["offhand_hilt_pos"] as Vector3, bseg["offhand_tip_pos"] as Vector3, {"element": _blade_ribbon_element})
+			if _blade_ribbon_timer <= 0.0 and _blade_ribbon_active:
+				_blade_ribbon_active = false
+				if w.vfx_pool.has_method("stop_blade_ribbon"):
+					w.vfx_pool.call("stop_blade_ribbon", "hero_main")
+					w.vfx_pool.call("stop_blade_ribbon", "hero_off")
+
 	if w != null and w.vfx_pool != null and is_instance_valid(w.vfx_pool) and w.vfx_pool.has_method("step_combat_actors"):
 		if w.vfx_pool.has_method("set_external_actor_stepping"):
 			w.vfx_pool.call("set_external_actor_stepping", true)
@@ -1350,7 +1547,8 @@ func step_combat_and_focus_fx(delta: float) -> void:
 			else:
 				w.player.call("set_bow_draw_feel", 0.0, 0.0)
 
-	if _swing_arc_timer > 0.0:
+	var use_legacy_fallback: bool = (w == null or w.vfx_pool == null or not is_instance_valid(w.vfx_pool))
+	if use_legacy_fallback and _swing_arc_timer > 0.0:
 		_swing_arc_timer = maxf(0.0, _swing_arc_timer - fx_dt)
 		if _swing_arc_mesh != null:
 			var t: float = 1.0 - (_swing_arc_timer / maxf(_swing_arc_duration, 0.01))
@@ -1362,7 +1560,7 @@ func step_combat_and_focus_fx(delta: float) -> void:
 			if _swing_arc_timer <= 0.0:
 				_swing_arc_mesh.visible = false
 
-	if _spell_flash_timer > 0.0:
+	if use_legacy_fallback and _spell_flash_timer > 0.0:
 		_spell_flash_timer = maxf(0.0, _spell_flash_timer - fx_dt)
 		if _spell_flash_mesh != null:
 			var t: float = 1.0 - (_spell_flash_timer / maxf(_spell_flash_duration, 0.01))
@@ -1739,13 +1937,15 @@ func on_player_skill_cast(slot_index: int, _skill_name: String = "") -> Dictiona
 		1:
 			var seq: int = _publish_combat_action_seq({"action_kind": "skill_ember_slash", "slot_index": 1})
 			var fb: CombatFeedback = get_combat_feedback()
+			var swing_pos_e: Vector3 = _resolve_blade_midpoint_or_fallback(origin, forward, 1.6)
 			fb.play_weapon_style(seq, "hybrid_spellsword", "swing", {
-				"origin": origin, "forward": forward, "world_pos": origin + forward * 1.9, "combo_step": 3, "is_finisher": true, "element": "fire",
+				"origin": origin, "forward": forward, "world_pos": swing_pos_e, "combo_step": 3, "is_finisher": true, "element": "fire",
 			})
 			var dealt: Dictionary = apply_elemental_hit(origin, forward, 34.0, "fire")
 			if bool(dealt.get("hit", false)):
+				var hit_pos_e: Vector3 = _resolve_weapon_contact_pos(origin, forward, dealt, 2.2)
 				fb.play_weapon_style(seq, "hybrid_spellsword", "impact", {
-					"origin": origin, "forward": forward, "world_pos": origin + forward * 2.2, "combo_step": 3, "is_finisher": true, "element": "fire",
+					"origin": origin, "forward": forward, "world_pos": hit_pos_e, "combo_step": 3, "is_finisher": true, "element": "fire",
 				})
 			submit_canonical_melee_attack(34.0, bool(dealt.get("hit", false)), "hybrid_spellsword", "ember_slash", "fire")
 			return {"ok": true, "slot_index": 1, "action": "skill_ember_slash", "action_seq": seq, "result": dealt}
@@ -1808,10 +2008,11 @@ func trigger_primary_action() -> Dictionary:
 				"combo_step": _slot1_combo_step,
 			})
 			var fb: CombatFeedback = get_combat_feedback()
+			var swing_pos_s1: Vector3 = _resolve_blade_midpoint_or_fallback(origin, forward, 1.5)
 			fb.play_weapon_style(seq, style_id, "swing", {
 				"origin": origin,
 				"forward": forward,
-				"world_pos": origin + forward * 1.8,
+				"world_pos": swing_pos_s1,
 				"combo_step": _slot1_combo_step,
 				"is_finisher": is_finisher,
 			})
@@ -1826,13 +2027,14 @@ func trigger_primary_action() -> Dictionary:
 					dealt["combat_ecology_combo"] = ce_sw
 					active_combat_set = str((ce_sw as Dictionary).get("combat_set_id", active_combat_set))
 					active_weapon_cls = str((ce_sw as Dictionary).get("weapon_class", active_weapon_cls))
-			var dest_res: Dictionary = apply_destruction_impact(origin + forward * 2.1, 1.9, base_dmg, "physical")
+			var impact_pos_s1: Vector3 = _resolve_weapon_contact_pos(origin, forward, dealt, 2.1)
+			var dest_res: Dictionary = apply_destruction_impact(impact_pos_s1, 1.9, base_dmg, "physical")
 			var did_hit: bool = bool(dealt.get("hit", false)) or int(dest_res.get("hit_count", 0)) > 0
 			if did_hit:
 				fb.play_weapon_style(seq, style_id, "impact", {
 					"origin": origin,
 					"forward": forward,
-					"world_pos": origin + forward * 2.1,
+					"world_pos": impact_pos_s1,
 					"combo_step": _slot1_combo_step,
 					"is_finisher": is_finisher,
 				})
@@ -2120,25 +2322,31 @@ func _dispatch_spell_3stage(
 	_ensure_presentation_spine_bound()
 	var seq: int = _publish_combat_action_seq({"action_kind": "cast_spell", "school_id": school_id})
 	var fb: CombatFeedback = get_combat_feedback()
+	var cast_pos: Vector3 = _resolve_blade_midpoint_or_fallback(origin, forward, 1.1)
+	var dist: float = origin.distance_to(hit_point)
+	var speed_mps: float = float(SPELL_STAGE_SPEEDS_MPS.get(school_id, 22.0))
 	fb.play_spell_stage(seq, school_id, "charge", {
 		"origin": origin,
 		"forward": forward,
-		"world_pos": origin + forward * 1.1,
+		"world_pos": cast_pos,
 	})
 	fb.play_spell_stage(seq, school_id, "delivery", {
 		"origin": origin,
 		"forward": forward,
-		"world_pos": origin + forward * 1.6,
+		"world_pos": cast_pos,
 		"target_pos": hit_point,
 	})
-	fb.play_spell_stage(seq, school_id, "detonation", {
-		"origin": origin,
-		"forward": forward,
-		"world_pos": hit_point,
-		"target_pos": hit_point,
-		"hit": did_hit,
-		"reactions": reactions,
-	})
+	if dist > 0.5:
+		_enqueue_spell_stage(seq, school_id, "detonation", clampf(dist / speed_mps, 0.06, 0.45), origin, forward, hit_point, did_hit, reactions)
+	else:
+		fb.play_spell_stage(seq, school_id, "detonation", {
+			"origin": origin,
+			"forward": forward,
+			"world_pos": hit_point,
+			"target_pos": hit_point,
+			"hit": did_hit,
+			"reactions": reactions,
+		})
 	return seq
 
 
@@ -2351,7 +2559,7 @@ func cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Di
 		w.call("_play_sfx", "ice_shatter", hit_point)
 	var seq: int = _dispatch_spell_3stage("frost", origin, forward, hit_point, bool(hit_res.get("hit", false)), hit_res.get("reactions", []) as Array)
 	_invoke_ecology_cast_staff("frost", origin, forward, w.player, {
-		"action_seq": seq, "school_id": "frost", "delivery_actor": "spell_cone", "cast_point": hit_point, "hit_point": hit_point, "presentation_handled": true,
+		"action_seq": seq, "school_id": "frost", "delivery_actor": "spell_orb_faceted", "cast_point": hit_point, "hit_point": hit_point, "presentation_handled": true,
 	})
 	w.call("submit_runtime_command", "cast_spell", {
 		"element": "ice",
@@ -2442,6 +2650,8 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 				w.call("_play_sfx", "hit_impact", mpos)
 				if w.player != null:
 					w.player.trigger_impact_hitstop(0.045, 0.20, 3.2, forward)
+				if w.vfx_pool != null and is_instance_valid(w.vfx_pool) and w.vfx_pool.has_method("flash_target_hit"):
+					w.vfx_pool.call("flash_target_hit", mnode as Node3D, color_for_element(element), 0.09)
 				if w.hud != null:
 					w.hud.spawn_world_popup(mpos + Vector3(0.0, 1.4, 0.0), "-%d" % int(round(damage)), color_for_element(element), 1.15, cam)
 				var defeated: bool = false
@@ -2451,7 +2661,7 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 					w._inventory["copper"] = int(w._inventory.get("copper", 0)) + 25
 					w.call("_play_sfx", "coin_clink", mpos)
 					w.call("_refresh_hud_panels")
-				return {"hit": true, "target_id": str(m.get("id", "")), "damage": damage, "element": element, "defeated": defeated}
+				return {"hit": true, "target_id": str(m.get("id", "")), "contact_pos": mpos + Vector3(0.0, 1.1, 0.0), "damage": damage, "element": element, "defeated": defeated}
 
 	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("apply_player_attack"):
 		var res: Variant = w._npc_ecology.call("apply_player_attack", origin, forward, damage, element)
@@ -2470,6 +2680,18 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 					w.call("_play_sfx", "ice_shatter", origin + forward * 2.5)
 				if w.player != null:
 					w.player.trigger_impact_hitstop(0.045, 0.30 if has_reaction else 0.18, 4.8 if has_reaction else 3.2, forward)
+				if w.vfx_pool != null and is_instance_valid(w.vfx_pool) and w.vfx_pool.has_method("flash_target_hit") and w._npc_ecology.has_method("get_creatures"):
+					var eco_list: Array = w._npc_ecology.call("get_creatures") as Array
+					var eco_hits: Array = rdict.get("hits", []) as Array
+					for eh_raw: Variant in eco_hits:
+						if eh_raw is Dictionary:
+							var ecid: String = str((eh_raw as Dictionary).get("creature_id", ""))
+							for ec_raw: Variant in eco_list:
+								if ec_raw is Dictionary and str((ec_raw as Dictionary).get("id", "")) == ecid:
+									var ecn: Variant = (ec_raw as Dictionary).get("node", null)
+									if ecn is Node3D and is_instance_valid(ecn):
+										w.vfx_pool.call("flash_target_hit", ecn as Node3D, color_for_element(element), 0.09)
+									break
 				spawn_combat_hit_popups_from_ecology(rdict, origin + forward * 2.8, cam)
 			return rdict
 
@@ -2510,6 +2732,8 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 
 	var tnode: Node3D = target.get("node", null) as Node3D
 	var hit_pos: Vector3 = (tnode.global_position + Vector3(0.0, 1.4, 0.0)) if (tnode != null and is_instance_valid(tnode)) else (origin + forward * 2.5)
+	if tnode != null and is_instance_valid(tnode) and w.vfx_pool != null and is_instance_valid(w.vfx_pool) and w.vfx_pool.has_method("flash_target_hit"):
+		w.vfx_pool.call("flash_target_hit", tnode, color_for_element(element), 0.09)
 	if w.player != null:
 		w.player.trigger_impact_hitstop(0.045, 0.28 if not reaction_banner.is_empty() else 0.18, 4.5 if not reaction_banner.is_empty() else 3.2, forward)
 	if w.hud != null:
@@ -2530,7 +2754,7 @@ func apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, eleme
 		if w.hud != null:
 			w.hud.push_log("命中 %s 造成 %.0f (%s)%s, 剩余 %.0f/%.0f。" % [str(target["name"]), eff_dmg, element, combo_note, next_hp, float(target["max_hp"])], "action")
 	_fallback_creatures[best_idx] = target
-	return {"hit": true, "target_id": str(target["id"]), "damage": eff_dmg, "element": element, "reaction": reaction_banner}
+	return {"hit": true, "target_id": str(target["id"]), "contact_pos": hit_pos, "damage": eff_dmg, "element": element, "reaction": reaction_banner}
 
 
 func spawn_combat_hit_popups_from_ecology(rdict: Dictionary, default_pos: Vector3, cam: Camera3D) -> void:
@@ -2816,6 +3040,12 @@ func cleanup_combat_runtime() -> void:
 	_night_eye_materials.clear()
 	_hud_buffs.clear()
 	_locked_creature_ref.clear()
+	_blade_ribbon_timer = 0.0
+	_blade_ribbon_active = false
+	for slot: Dictionary in _pending_spell_stages:
+		slot["active"] = false
+		slot["delay_s"] = 0.0
+	_pending_spell_stage_count = 0
 	_deepwell_boss_session.clear()
 	_companion_stances.clear()
 
@@ -2841,6 +3071,9 @@ func _on_configure(context: WorldContext) -> Error:
 	_last_rust_attack_total_ticks = 0
 	_deepwell_boss_session.clear()
 	_companion_stances.clear()
+	_blade_ribbon_timer = 0.0
+	_blade_ribbon_active = false
+	_init_pending_spell_stage_pool()
 	_combat_camera = CombatCameraScript.new()
 	_combat_camera.name = "CombatCamera"
 	_combat_feedback = CombatFeedbackScript.new()
