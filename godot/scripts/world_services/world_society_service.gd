@@ -2424,6 +2424,629 @@ func _fallback_step_biome_ecosystem_migration(payload: Dictionary) -> Dictionary
 	return {"ok": true, "backend": "gdscript_minimal_fallback", "decisions": decisions}
 
 
+# ------------------------------------------------------------------------------
+# Faction Diplomacy, Trade Route Economy & Bounty Board Bridges
+# ------------------------------------------------------------------------------
+
+static func _faction_economy_polities() -> Dictionary:
+	return {
+		"commonwealth_copperanvil": {
+			"short_code": "cpa",
+			"home_sub_biome": "amber_canyon_badlands",
+			"surplus": ["iron_ore", "mithril_ingot", "arcane_crystal"],
+			"imports": ["salted_cod", "sun_spices", "moon_silk"],
+		},
+		"concord_emerald_bough": {
+			"short_code": "emb",
+			"home_sub_biome": "birch_sunlit_grove",
+			"surplus": ["timber", "moon_silk"],
+			"imports": ["iron_ore", "mithril_ingot", "salted_cod"],
+		},
+		"kingdom_greyharbor_south": {
+			"short_code": "grh",
+			"home_sub_biome": "coastal_saltmarsh_harbor",
+			"surplus": ["salted_cod", "sun_spices"],
+			"imports": ["timber", "iron_ore", "mithril_ingot"],
+		},
+		"kingdom_morningstar": {
+			"short_code": "msr",
+			"home_sub_biome": "dawncrest_alluvial_farmland",
+			"surplus": ["timber", "highland_wool"],
+			"imports": ["arcane_crystal", "mithril_ingot", "sun_spices"],
+		},
+		"marches_ironthorn": {
+			"short_code": "irt",
+			"home_sub_biome": "alpine_frost_ridge",
+			"surplus": ["highland_wool", "iron_ore"],
+			"imports": ["sun_spices", "salted_cod", "timber", "arcane_crystal"],
+		},
+		"neutral_steppe_nomad_khanate": {
+			"short_code": "snk",
+			"home_sub_biome": "steppe_windgrass_plateau",
+			"surplus": ["highland_wool", "sun_spices", "moon_silk"],
+			"imports": ["iron_ore", "mithril_ingot", "timber"],
+		},
+	}
+
+
+static func _faction_economy_commodities() -> Dictionary:
+	return {
+		"timber": {"base_price": 12.0, "danger_sens": 0.72, "source_biome": "birch_sunlit_grove"},
+		"iron_ore": {"base_price": 18.0, "danger_sens": 0.90, "source_biome": "amber_canyon_badlands"},
+		"mithril_ingot": {"base_price": 68.0, "danger_sens": 1.25, "source_biome": "deepwell_salt_karst_darkriver"},
+		"sun_spices": {"base_price": 24.0, "danger_sens": 1.05, "source_biome": "coastal_saltmarsh_harbor"},
+		"moon_silk": {"base_price": 42.0, "danger_sens": 1.10, "source_biome": "underdark_mycelium_cavern"},
+		"salted_cod": {"base_price": 9.0, "danger_sens": 0.85, "source_biome": "coastal_saltmarsh_harbor"},
+		"arcane_crystal": {"base_price": 54.0, "danger_sens": 1.20, "source_biome": "cinder_charred_thicket"},
+		"highland_wool": {"base_price": 16.0, "danger_sens": 0.80, "source_biome": "highland_windswept_larch"},
+	}
+
+
+static func _faction_economy_corridors() -> Array:
+	return [
+		{"corridor_id": "east_forest", "polity_a": "concord_emerald_bough", "polity_b": "kingdom_greyharbor_south", "sub_biome_id": "birch_sunlit_grove", "distance_m": 4600, "base_hazard_01": 0.20, "base_transit_hours": 18},
+		{"corridor_id": "frost_caravan_trail", "polity_a": "marches_ironthorn", "polity_b": "neutral_steppe_nomad_khanate", "sub_biome_id": "alpine_frost_ridge", "distance_m": 3650, "base_hazard_01": 0.34, "base_transit_hours": 22},
+		{"corridor_id": "grain_road", "polity_a": "kingdom_greyharbor_south", "polity_b": "kingdom_morningstar", "sub_biome_id": "dawncrest_alluvial_farmland", "distance_m": 4200, "base_hazard_01": 0.14, "base_transit_hours": 14},
+		{"corridor_id": "north_pass", "polity_a": "commonwealth_copperanvil", "polity_b": "marches_ironthorn", "sub_biome_id": "steppe_windgrass_plateau", "distance_m": 5200, "base_hazard_01": 0.36, "base_transit_hours": 28},
+		{"corridor_id": "silverwood_grain_link", "polity_a": "concord_emerald_bough", "polity_b": "kingdom_morningstar", "sub_biome_id": "birch_sunlit_grove", "distance_m": 2950, "base_hazard_01": 0.18, "base_transit_hours": 12},
+		{"corridor_id": "south_bay_charter", "polity_a": "kingdom_greyharbor_south", "polity_b": "neutral_steppe_nomad_khanate", "sub_biome_id": "coastal_saltmarsh_harbor", "distance_m": 3900, "base_hazard_01": 0.26, "base_transit_hours": 19},
+		{"corridor_id": "steppe_spur", "polity_a": "commonwealth_copperanvil", "polity_b": "neutral_steppe_nomad_khanate", "sub_biome_id": "steppe_windgrass_plateau", "distance_m": 1450, "base_hazard_01": 0.22, "base_transit_hours": 9},
+		{"corridor_id": "west_trade", "polity_a": "commonwealth_copperanvil", "polity_b": "kingdom_greyharbor_south", "sub_biome_id": "amber_canyon_badlands", "distance_m": 4800, "base_hazard_01": 0.24, "base_transit_hours": 20},
+	]
+
+
+static func _faction_normalize_polity_id(raw_id: String) -> String:
+	var norm: String = raw_id.strip_edges().to_lower()
+	match norm:
+		"hub_grand_freeport", "pilot_port_hydro_megacity":
+			return "kingdom_greyharbor_south"
+		"capital_morningstar_dawncrest":
+			return "kingdom_morningstar"
+		"capital_emeraldbough_whitebirch":
+			return "concord_emerald_bough"
+		"capital_copperanvil_ironvein":
+			return "commonwealth_copperanvil"
+		"capital_ironthorn_frostgate":
+			return "marches_ironthorn"
+		"town_steppe":
+			return "neutral_steppe_nomad_khanate"
+		_:
+			return norm
+
+
+static func _faction_canonical_pair(raw_a: String, raw_b: String, polities: Dictionary) -> String:
+	var a: String = _faction_normalize_polity_id(raw_a)
+	var b: String = _faction_normalize_polity_id(raw_b)
+	if a == b or not polities.has(a) or not polities.has(b):
+		return ""
+	return "%s::%s" % [a, b] if a < b else "%s::%s" % [b, a]
+
+
+static func _faction_baseline_relation(a: String, b: String) -> float:
+	var key: String = "%s::%s" % [a, b] if a < b else "%s::%s" % [b, a]
+	match key:
+		"commonwealth_copperanvil::concord_emerald_bough":
+			return -0.35
+		"commonwealth_copperanvil::marches_ironthorn":
+			return 0.34
+		"commonwealth_copperanvil::kingdom_greyharbor_south":
+			return 0.12
+		"commonwealth_copperanvil::kingdom_morningstar":
+			return 0.10
+		"commonwealth_copperanvil::neutral_steppe_nomad_khanate":
+			return 0.22
+		"concord_emerald_bough::kingdom_morningstar":
+			return 0.32
+		"concord_emerald_bough::kingdom_greyharbor_south":
+			return 0.26
+		"concord_emerald_bough::marches_ironthorn":
+			return -0.08
+		"concord_emerald_bough::neutral_steppe_nomad_khanate":
+			return 0.04
+		"kingdom_morningstar::marches_ironthorn":
+			return -0.18
+		"kingdom_greyharbor_south::kingdom_morningstar":
+			return 0.08
+		"kingdom_greyharbor_south::marches_ironthorn":
+			return 0.16
+		"kingdom_greyharbor_south::neutral_steppe_nomad_khanate":
+			return 0.30
+		"kingdom_morningstar::neutral_steppe_nomad_khanate":
+			return 0.14
+		"marches_ironthorn::neutral_steppe_nomad_khanate":
+			return 0.18
+		_:
+			return 0.0
+
+
+static func _faction_pair_stance(score: float) -> String:
+	var s: float = clampf(score, -1.0, 1.0)
+	if s >= 0.65:
+		return "allied"
+	if s >= 0.25:
+		return "friendly"
+	if s >= -0.20:
+		return "neutral"
+	if s >= -0.50:
+		return "tense"
+	if s >= -0.80:
+		return "embargoed"
+	return "at_war"
+
+
+static func _faction_tariff_multiplier(stance: String, score: float) -> float:
+	var s: float = clampf(score, -1.0, 1.0)
+	var raw: float = 1.29
+	match stance:
+		"allied":
+			raw = clampf(0.93 - (s - 0.65) * 0.22, 0.85, 0.95)
+		"friendly":
+			raw = clampf(1.10 - (s - 0.25) * 0.35, 0.96, 1.10)
+		"neutral":
+			raw = clampf(1.29 - (s + 0.20) * 0.35, 1.13, 1.29)
+		"tense":
+			raw = clampf(1.48 - (s + 0.50) * 0.35, 1.37, 1.48)
+		"embargoed":
+			raw = clampf(1.62 - (s + 0.80) * 0.25, 1.54, 1.62)
+		"at_war":
+			raw = 1.65
+	return snappedf(clampf(raw, 0.85, 1.65), 0.0001)
+
+
+static func _faction_caravan_safety(stance: String, score: float) -> float:
+	var s: float = clampf(score, -1.0, 1.0)
+	var adj: float = 0.0
+	match stance:
+		"allied":
+			adj = 0.07
+		"friendly":
+			adj = 0.03
+		"tense":
+			adj = -0.05
+		"embargoed":
+			adj = -0.10
+		"at_war":
+			adj = -0.15
+	return snappedf(clampf(0.72 + s * 0.46 + adj, 0.25, 1.25), 0.0001)
+
+
+static func _faction_stable_hash(world_seed: int, day_index: int, tag: String) -> int:
+	var h: int = (world_seed * 1103515245 + day_index * 12345 + 2166136261) & 0x7FFFFFFF
+	for i: int in range(tag.length()):
+		h = ((h ^ tag.unicode_at(i)) * 16777619) & 0x7FFFFFFF
+	return absi(h)
+
+
+func evaluate_polity_diplomacy(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("evaluate_polity_diplomacy_json"):
+		var raw_res: String = str(agent.call("evaluate_polity_diplomacy_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_evaluate_polity_diplomacy(payload)
+
+
+func _fallback_evaluate_polity_diplomacy(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var ids: Array = polities.keys()
+	ids.sort()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var prior_map: Dictionary = {}
+	for entry_v: Variant in (payload.get("prior_relations", []) as Array if payload.get("prior_relations", []) is Array else []):
+		if entry_v is Dictionary:
+			var e: Dictionary = entry_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(e.get("polity_a", "")), str(e.get("polity_b", "")), polities)
+			if not pk.is_empty():
+				prior_map[pk] = clampf(float(e.get("relation_score", 0.0)), -1.0, 1.0)
+	var incident_map: Dictionary = {}
+	for inc_v: Variant in (payload.get("border_incidents", []) as Array if payload.get("border_incidents", []) is Array else []):
+		if inc_v is Dictionary:
+			var inc: Dictionary = inc_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(inc.get("polity_a", "")), str(inc.get("polity_b", "")), polities)
+			if pk.is_empty():
+				continue
+			var sev: float = clampf(float(inc.get("severity_01", 0.0)), 0.0, 1.0)
+			var cnt: int = maxi(1, int(inc.get("incident_count", 1)))
+			var acc: Dictionary = incident_map.get(pk, {"w": 0.0, "c": 0}) as Dictionary
+			acc["w"] = minf(12.0, float(acc["w"]) + sev * float(mini(cnt, 10)))
+			acc["c"] = int(acc["c"]) + cnt
+			incident_map[pk] = acc
+	var trade_map: Dictionary = {}
+	for tv_v: Variant in (payload.get("trade_volumes", []) as Array if payload.get("trade_volumes", []) is Array else []):
+		if tv_v is Dictionary:
+			var tv: Dictionary = tv_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(tv.get("polity_a", "")), str(tv.get("polity_b", "")), polities)
+			if pk.is_empty():
+				continue
+			var acc_t: Dictionary = trade_map.get(pk, {"c": 0, "g": 0.0}) as Dictionary
+			acc_t["c"] = int(acc_t["c"]) + maxi(0, int(tv.get("completed_caravans", 0)))
+			acc_t["g"] = float(acc_t["g"]) + maxf(0.0, float(tv.get("gold_volume", 0.0)))
+			trade_map[pk] = acc_t
+	var treaty_map: Dictionary = {}
+	for tr_v: Variant in (payload.get("active_treaties", []) as Array if payload.get("active_treaties", []) is Array else []):
+		if tr_v is Dictionary:
+			var tr: Dictionary = tr_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(tr.get("polity_a", "")), str(tr.get("polity_b", "")), polities)
+			if not pk.is_empty():
+				treaty_map[pk] = minf(1.0, float(treaty_map.get(pk, 0.0)) + clampf(float(tr.get("treaty_bonus_01", 0.0)), 0.0, 1.0))
+	var threat_map: Dictionary = {}
+	var raw_threats: Dictionary = payload.get("shared_monster_threat_01", {}) as Dictionary if payload.get("shared_monster_threat_01", {}) is Dictionary else {}
+	for rk: Variant in raw_threats.keys():
+		var np: String = _faction_normalize_polity_id(str(rk))
+		if polities.has(np):
+			threat_map[np] = maxf(float(threat_map.get(np, 0.0)), clampf(float(raw_threats[rk]), 0.0, 1.0))
+	var relations: Array = []
+	var tariff_sum: float = 0.0
+	var most_hostile_pair: String = ""
+	var most_hostile_score: float = 9.0
+	var strongest_ally_pair: String = ""
+	var strongest_ally_score: float = -9.0
+	for i: int in range(ids.size()):
+		for j: int in range(i + 1, ids.size()):
+			var a: String = str(ids[i])
+			var b: String = str(ids[j])
+			var pk: String = "%s::%s" % [a, b]
+			var prev_score: float = float(prior_map.get(pk, _faction_baseline_relation(a, b)))
+			var prev_stance: String = _faction_pair_stance(prev_score)
+			var inc_acc: Dictionary = incident_map.get(pk, {"w": 0.0, "c": 0}) as Dictionary
+			var inc_pen: float = 0.0 if int(inc_acc["c"]) == 0 else minf(1.25, float(inc_acc["w"]) * 0.14 + float(mini(int(inc_acc["c"]), 10)) * 0.03)
+			var trd_acc: Dictionary = trade_map.get(pk, {"c": 0, "g": 0.0}) as Dictionary
+			var trd_bonus: float = minf(0.58, float(mini(int(trd_acc["c"]), 24)) * 0.02 + minf(0.28, float(trd_acc["g"]) / 6000.0))
+			var threat_bonus: float = minf(float(threat_map.get(a, 0.0)), float(threat_map.get(b, 0.0))) * 0.28
+			var treaty_bonus: float = float(treaty_map.get(pk, 0.0)) * 0.45
+			var h: int = _faction_stable_hash(world_seed, day_index, "dip:" + pk)
+			var drift: float = ((float(h % 1000) / 1000.0) - 0.5) * 0.03
+			var score: float = snappedf(clampf(prev_score + trd_bonus + threat_bonus + treaty_bonus - inc_pen + drift, -1.0, 1.0), 0.0001)
+			var stance: String = _faction_pair_stance(score)
+			var tariff: float = _faction_tariff_multiplier(stance, score)
+			var safety: float = _faction_caravan_safety(stance, score)
+			var embargo: bool = stance == "embargoed" or stance == "at_war"
+			var alert_hint: String = "raid" if stance == "at_war" else ("alert" if (embargo or stance == "tense") else "peace")
+			tariff_sum += tariff
+			if most_hostile_pair.is_empty() or score < most_hostile_score:
+				most_hostile_pair = pk
+				most_hostile_score = score
+			if strongest_ally_pair.is_empty() or score > strongest_ally_score:
+				strongest_ally_pair = pk
+				strongest_ally_score = score
+			relations.append({
+				"polity_a": a,
+				"polity_b": b,
+				"previous_stance": prev_stance,
+				"stance": stance,
+				"relation_score": score,
+				"relation_delta": snappedf(score - prev_score, 0.0001),
+				"tariff_multiplier": tariff,
+				"caravan_safety_modifier": safety,
+				"border_incident_penalty": snappedf(inc_pen, 0.0001),
+				"shared_threat_bonus": snappedf(threat_bonus, 0.0001),
+				"trade_trust_bonus": snappedf(trd_bonus, 0.0001),
+				"embargo_active": embargo,
+				"war_alert_hint": alert_hint,
+			})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"polities": ids,
+		"relations": relations,
+		"most_hostile_pair": most_hostile_pair if not most_hostile_pair.is_empty() else null,
+		"strongest_ally_pair": strongest_ally_pair if not strongest_ally_pair.is_empty() else null,
+		"average_tariff_multiplier": snappedf(tariff_sum / float(relations.size()), 0.0001) if not relations.is_empty() else 1.0,
+	}
+
+
+func solve_trade_route_prices(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	var raw_wx: String = str(payload.get("weather_id", payload.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_wx)
+	payload["weather"] = str(wx_info["weather"])
+	payload["is_ashfall"] = bool(payload.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	payload["is_foggy"] = bool(payload.get("is_foggy", false)) or bool(wx_info["is_foggy"])
+	payload.erase("weather_id")
+	if payload.has("diplomacy"):
+		var dip_v: Variant = payload["diplomacy"]
+		if not (dip_v is Dictionary) or not (dip_v as Dictionary).has("relations"):
+			payload.erase("diplomacy")
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("solve_trade_route_prices_json"):
+		var raw_res: String = str(agent.call("solve_trade_route_prices_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_solve_trade_route_prices(payload)
+
+
+func _fallback_solve_trade_route_prices(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var commodities: Dictionary = _faction_economy_commodities()
+	var corridors: Array = _faction_economy_corridors()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var wx: String = str(payload.get("weather", "clear")).to_lower()
+	var is_ash: bool = bool(payload.get("is_ashfall", false))
+	var is_fog: bool = bool(payload.get("is_foggy", false))
+	var dip: Dictionary = payload["diplomacy"] as Dictionary if (payload.has("diplomacy") and payload["diplomacy"] is Dictionary) else _fallback_evaluate_polity_diplomacy({"world_seed": world_seed, "day_index": day_index})
+	var rel_map: Dictionary = {}
+	for rv: Variant in (dip.get("relations", []) as Array if dip.get("relations", []) is Array else []):
+		if rv is Dictionary:
+			var r: Dictionary = rv as Dictionary
+			var pk: String = _faction_canonical_pair(str(r.get("polity_a", "")), str(r.get("polity_b", "")), polities)
+			if not pk.is_empty():
+				rel_map[pk] = r
+	var disrupt_map: Dictionary = {}
+	for dv: Variant in (payload.get("route_disruptions", []) as Array if payload.get("route_disruptions", []) is Array else []):
+		if dv is Dictionary:
+			var d: Dictionary = dv as Dictionary
+			var cid: String = str(d.get("corridor_id", "")).strip_edges().to_lower()
+			if not cid.is_empty():
+				disrupt_map[cid] = minf(1.0, float(disrupt_map.get(cid, 0.0)) + clampf(float(d.get("severity_01", 0.0)), 0.0, 1.0))
+	var wx_haz: float = (0.24 if wx == "storm" else (0.14 if wx == "snow" else (0.06 if wx == "rain" else 0.0))) + (0.18 if is_ash else 0.0) + (0.08 if is_fog else 0.0)
+	var wx_prem: float = (0.16 if wx == "storm" else (0.10 if wx == "snow" else (0.04 if wx == "rain" else 0.0))) + (0.14 if is_ash else 0.0) + (0.05 if is_fog else 0.0)
+	var corridor_statuses: Array = []
+	var p_tariffs: Dictionary = {}
+	var p_hazards: Dictionary = {}
+	var p_disrupts: Dictionary = {}
+	var haz_sum: float = 0.0
+	var disrupted_count: int = 0
+	for c_v: Variant in corridors:
+		var c: Dictionary = c_v as Dictionary
+		var cid: String = str(c["corridor_id"])
+		var pa: String = str(c["polity_a"])
+		var pb: String = str(c["polity_b"])
+		var pk: String = _faction_canonical_pair(pa, pb, polities)
+		var rel: Dictionary = rel_map.get(pk, {}) as Dictionary
+		var stance: String = str(rel.get("stance", "neutral"))
+		var tariff: float = float(rel.get("tariff_multiplier", _faction_tariff_multiplier(stance, _faction_baseline_relation(pa, pb))))
+		var safety: float = float(rel.get("caravan_safety_modifier", _faction_caravan_safety(stance, _faction_baseline_relation(pa, pb))))
+		var dis_v: float = float(disrupt_map.get(cid, 0.0))
+		var eff_haz: float = snappedf(clampf(float(c["base_hazard_01"]) + dis_v * 0.55 + wx_haz + (1.0 - safety) * 0.35, 0.0, 1.0), 0.0001)
+		var st: String = "suspended" if (stance == "embargoed" or stance == "at_war" or eff_haz >= 0.85) else ("delayed" if eff_haz >= 0.62 else ("escorted" if eff_haz >= 0.38 else "active"))
+		if dis_v >= 0.25 or st == "suspended":
+			disrupted_count += 1
+		haz_sum += eff_haz
+		for pid: String in [pa, pb]:
+			var ta: Array = p_tariffs.get(pid, []) as Array
+			ta.append(tariff)
+			p_tariffs[pid] = ta
+			var ha: Array = p_hazards.get(pid, []) as Array
+			ha.append(eff_haz)
+			p_hazards[pid] = ha
+			var da: Array = p_disrupts.get(pid, []) as Array
+			da.append(dis_v)
+			p_disrupts[pid] = da
+		corridor_statuses.append({
+			"corridor_id": cid,
+			"polity_a": pa,
+			"polity_b": pb,
+			"sub_biome_id": str(c["sub_biome_id"]),
+			"distance_m": int(c["distance_m"]),
+			"stance": stance,
+			"tariff_multiplier": snappedf(tariff, 0.0001),
+			"effective_hazard_01": eff_haz,
+			"disruption_01": snappedf(dis_v, 0.0001),
+			"status": st,
+		})
+	var pids: Array = polities.keys()
+	pids.sort()
+	var cids: Array = commodities.keys()
+	cids.sort()
+	var markets: Array = []
+	var price_lookup: Dictionary = {}
+	for pid_v: Variant in pids:
+		var pid: String = str(pid_v)
+		var prof: Dictionary = polities[pid] as Dictionary
+		var t_arr: Array = p_tariffs.get(pid, [1.15]) as Array
+		var h_arr: Array = p_hazards.get(pid, [0.22]) as Array
+		var d_arr: Array = p_disrupts.get(pid, [0.0]) as Array
+		var t_sum: float = 0.0
+		for v: Variant in t_arr:
+			t_sum += float(v)
+		var h_sum: float = 0.0
+		for v: Variant in h_arr:
+			h_sum += float(v)
+		var d_sum: float = 0.0
+		for v: Variant in d_arr:
+			d_sum += float(v)
+		var avg_t: float = t_sum / float(maxi(1, t_arr.size()))
+		var mean_h: float = h_sum / float(maxi(1, h_arr.size()))
+		var mean_d: float = d_sum / float(maxi(1, d_arr.size()))
+		var prices: Array = []
+		for comm_v: Variant in cids:
+			var comm: String = str(comm_v)
+			var cdef: Dictionary = commodities[comm] as Dictionary
+			var is_surplus: bool = (prof["surplus"] as Array).has(comm)
+			var is_import: bool = (prof["imports"] as Array).has(comm)
+			var spec: float = 0.82 if is_surplus else (1.22 if is_import else 1.0)
+			var iw: float = 1.0 if is_import else (0.22 if is_surplus else 0.55)
+			var tf: float = 1.0 + (avg_t - 1.0) * (0.48 * iw + 0.14)
+			var rdp: float = mean_h * 0.42 * float(cdef["danger_sens"]) * iw
+			var dp: float = mean_d * 0.36 * float(cdef["danger_sens"]) * iw
+			var noise: float = ((float(_faction_stable_hash(world_seed, day_index, pid + ":" + comm) % 1000) / 1000.0) - 0.5) * 0.08
+			var base_p: float = float(cdef["base_price"])
+			var unit_p: float = snappedf(maxf(1.0, base_p * spec * tf * (1.0 + rdp + dp + wx_prem) * (1.0 + noise)), 0.01)
+			price_lookup[pid + ":" + comm] = unit_p
+			prices.append({
+				"commodity": comm,
+				"base_price_gold": base_p,
+				"unit_price_gold": unit_p,
+				"supply_demand_factor": 1.0,
+				"tariff_factor": snappedf(tf, 0.0001),
+				"road_danger_premium": snappedf(rdp, 0.0001),
+				"disruption_premium": snappedf(dp, 0.0001),
+				"is_surplus_export": is_surplus,
+			})
+		markets.append({
+			"polity_id": pid,
+			"home_sub_biome": str(prof["home_sub_biome"]),
+			"prices": prices,
+			"average_tariff_multiplier": snappedf(avg_t, 0.0001),
+			"mean_corridor_hazard_01": snappedf(mean_h, 0.0001),
+		})
+	var caravans: Array = []
+	for idx: int in range(corridors.size()):
+		var c: Dictionary = corridors[idx] as Dictionary
+		var cs: Dictionary = corridor_statuses[idx] as Dictionary
+		var cid: String = str(c["corridor_id"])
+		var h: int = _faction_stable_hash(world_seed, day_index, "crv:" + cid)
+		var orig: String = str(c["polity_a"]) if (h % 2 == 0) else str(c["polity_b"])
+		var dest: String = str(c["polity_b"]) if (h % 2 == 0) else str(c["polity_a"])
+		var manifest: Array = []
+		var profit: float = 0.0
+		var escort: int = 0
+		if str(cs["status"]) != "suspended":
+			var best_comm: String = str((polities[orig]["surplus"] as Array)[0])
+			var p_o: float = float(price_lookup.get(orig + ":" + best_comm, 12.0))
+			var p_d: float = float(price_lookup.get(dest + ":" + best_comm, 16.0))
+			var units: int = 6 + (h % 13)
+			profit = snappedf((p_d - p_o) * float(units), 0.01)
+			manifest.append({"commodity": best_comm, "units": units, "origin_unit_price_gold": p_o, "destination_unit_price_gold": p_d})
+			escort = clampi(int(ceil(float(cs["effective_hazard_01"]) * 8.0)) + (2 if profit > 180.0 else 1), 1, 10)
+		var transit_h: int = maxi(1, int(round(float(c["base_transit_hours"]) * (1.0 + wx_haz * 1.4 + float(cs["disruption_01"]) * 0.9))))
+		caravans.append({
+			"caravan_id": "crv:%s:d%03d:%08x" % [cid, day_index, h],
+			"corridor_id": cid,
+			"origin_polity_id": orig,
+			"destination_polity_id": dest,
+			"sub_biome_id": str(c["sub_biome_id"]),
+			"status": str(cs["status"]),
+			"effective_hazard_01": float(cs["effective_hazard_01"]),
+			"tariff_multiplier": float(cs["tariff_multiplier"]),
+			"escort_strength": escort,
+			"estimated_transit_hours": transit_h,
+			"cargo_manifest": manifest,
+			"expected_profit_gold": profit,
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"weather": wx,
+		"markets": markets,
+		"corridor_statuses": corridor_statuses,
+		"caravans": caravans,
+		"average_route_hazard_01": snappedf(haz_sum / float(maxi(1, corridors.size())), 0.0001),
+		"disrupted_corridor_count": disrupted_count,
+	}
+
+
+func generate_bounty_board_contracts(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	if not payload.has("polity_id") or str(payload.get("polity_id", "")).strip_edges().is_empty():
+		payload["polity_id"] = "kingdom_greyharbor_south"
+	if not payload.has("region_sub_biome_id") or str(payload.get("region_sub_biome_id", "")).strip_edges().is_empty():
+		payload["region_sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "coastal_saltmarsh_harbor"
+	if not payload.has("danger_tier"):
+		payload["danger_tier"] = 1
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("generate_bounty_board_contracts_json"):
+		var raw_res: String = str(agent.call("generate_bounty_board_contracts_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_generate_bounty_board_contracts(payload)
+
+
+func _fallback_generate_bounty_board_contracts(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var biomes: Dictionary = _ecosystem_sub_biome_profiles()
+	var commodities: Dictionary = _faction_economy_commodities()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var pid: String = _faction_normalize_polity_id(str(payload.get("polity_id", "kingdom_greyharbor_south")))
+	if not polities.has(pid):
+		pid = "kingdom_greyharbor_south"
+	var prof: Dictionary = polities[pid] as Dictionary
+	var region_biome: String = str(payload.get("region_sub_biome_id", prof["home_sub_biome"])).strip_edges().to_lower()
+	if not biomes.has(region_biome):
+		region_biome = str(prof["home_sub_biome"])
+	var danger: int = clampi(int(payload.get("danger_tier", 1)), 1, 5)
+	var desired: int = clampi(int(payload["desired_count"]), 3, 6) if (payload.has("desired_count") and payload["desired_count"] != null) else 4
+	var tier_name: String = "boss" if danger >= 4 else ("t3" if danger >= 3 else ("t2" if danger == 2 else "t1"))
+	var kinds: Array[String] = ["monster_lair_cull", "caravan_escort", "bandit_bounty", "rare_harvest", "relic_recovery", "beast_hunt"]
+	var reward_base: Dictionary = {"t1": 45, "t2": 115, "t3": 240, "boss": 500}
+	var rep_base: Dictionary = {"t1": 12, "t2": 24, "t3": 40, "boss": 70}
+	var exp_days: Dictionary = {"t1": 6, "t2": 5, "t3": 4, "boss": 3}
+	var contracts: Array = []
+	var imp_list: Array = prof["imports"] as Array
+	for i: int in range(desired):
+		var kind: String = kinds[i % kinds.size()]
+		var h: int = _faction_stable_hash(world_seed, day_index, "%s:%s:%d" % [pid, kind, i])
+		var target_comm: Variant = null
+		var target_biome: String = region_biome
+		var target_family: String = "bandit" if kind == "bandit_bounty" else ("wolf" if kind == "beast_hunt" else "goblin")
+		var title: String = "Clear Frontier Threat"
+		if kind == "rare_harvest" and not imp_list.is_empty():
+			var comm_s: String = str(imp_list[h % imp_list.size()])
+			target_comm = comm_s
+			if commodities.has(comm_s):
+				target_biome = str((commodities[comm_s] as Dictionary)["source_biome"])
+			title = "Harvest %s Stock" % comm_s.replace("_", " ").capitalize()
+		elif kind == "caravan_escort":
+			title = "Escort Frontier Convoy"
+		elif kind == "relic_recovery":
+			target_biome = "underdark_mycelium_cavern"
+			target_family = "kobold"
+			title = "Recover Survey Relic"
+		elif kind == "bandit_bounty":
+			title = "Subdue Highway Outlaws"
+		elif kind == "beast_hunt":
+			title = "Track Predator Threat"
+		else:
+			title = "Cull Monster Lair"
+		contracts.append({
+			"contract_id": "bty:%s:%s:d%03d:%08x" % [str(prof["short_code"]), kind, day_index, h],
+			"issuer_polity_id": pid,
+			"kind": kind,
+			"tier": tier_name,
+			"title": title,
+			"target_biome_id": target_biome,
+			"target_family_id": target_family,
+			"target_count": 1 if kind == "caravan_escort" or kind == "relic_recovery" else 3,
+			"target_commodity": target_comm,
+			"corridor_id": null,
+			"reward_gold": int(reward_base.get(tier_name, 45)) + (h % 15),
+			"reputation_delta": int(rep_base.get(tier_name, 12)),
+			"expires_day": day_index + int(exp_days.get(tier_name, 5)),
+			"urgency_01": snappedf(0.32 + float(h % 50) / 100.0, 0.0001),
+			"source_reason": "frontier_patrol",
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"polity_id": pid,
+		"region_sub_biome_id": region_biome,
+		"contracts": contracts,
+		"refresh_day": day_index + 1,
+		"highest_tier": tier_name,
+	}
+
+
 func unregister_monster_camp(camp_id: String) -> bool:
 	return _monster_camps.erase(camp_id.strip_edges())
 

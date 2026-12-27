@@ -17,6 +17,7 @@ use seed_core::ecology_ai::{
     WildMonsterSpecies,
 };
 use seed_core::ecosystem_migration;
+use seed_core::faction_economy_contracts;
 use seed_core::formation::{
     compute_squad_formation, FormationAnchor, FormationKind, FormationMemberSpec, ObstacleCircle,
 };
@@ -1178,6 +1179,43 @@ impl SeedNpcAgentNode {
                 wrap_ok_value(Ok(Value::Object(obj)))
             }
             Err(err) => error_json(&format!("serialize_failed: {err}")),
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Wave 14F-2 Faction Diplomacy, Trade Route Economy & Bounty Board Bridges
+    // -------------------------------------------------------------------------
+
+    /// Evaluate pairwise diplomacy, tariffs, and caravan safety across all 6 core
+    /// polities via `faction_economy_contracts::evaluate_polity_diplomacy_json`.
+    #[func]
+    pub fn evaluate_polity_diplomacy_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match faction_economy_contracts::evaluate_polity_diplomacy_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_diplomacy_input: {err}")),
+        }
+    }
+
+    /// Solve regional commodity prices, corridor conditions, and scheduled caravan
+    /// dispatches via `faction_economy_contracts::solve_trade_route_prices_json`.
+    #[func]
+    pub fn solve_trade_route_prices_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match faction_economy_contracts::solve_trade_route_prices_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_trade_route_input: {err}")),
+        }
+    }
+
+    /// Generate 3 to 6 deterministic guild bounty board contracts via
+    /// `faction_economy_contracts::generate_bounty_board_contracts_json`.
+    #[func]
+    pub fn generate_bounty_board_contracts_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match faction_economy_contracts::generate_bounty_board_contracts_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_bounty_board_input: {err}")),
         }
     }
 }

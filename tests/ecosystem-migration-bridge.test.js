@@ -177,7 +177,7 @@ test('2. world_society_service.gd wires all 3 ecosystem migration solvers duck-t
   assert.equal(EMOJI_RE.test(socGd), false, 'world_society_service.gd must not contain Unicode emoji');
 });
 
-test('3. REUSE_AND_SSOT_REGISTRY.md indexes 15/15 subsystem guides with 0 broken links and world_life.rs stays unpolluted', () => {
+test('3. REUSE_AND_SSOT_REGISTRY.md indexes all subsystem guides with 0 broken links and world_life.rs stays unpolluted', () => {
   const registryMd = readText('docs/REUSE_AND_SSOT_REGISTRY.md');
   const worldLifeRs = readText('rust/seed_core/src/world_life.rs');
 
@@ -185,16 +185,29 @@ test('3. REUSE_AND_SSOT_REGISTRY.md indexes 15/15 subsystem guides with 0 broken
   assert.ok(sectionMatch, 'Missing ## Subsystem Architecture Guides section in docs/REUSE_AND_SSOT_REGISTRY.md');
   const section = sectionMatch[1];
   const guideLinks = [...section.matchAll(/^- \[[^\]]+\]\(([^)]+)\):/gm)].map((m) => m[1]);
-  assert.equal(guideLinks.length, 15, `Expected 15 indexed guide links, got ${guideLinks.length}`);
+  const subsystemLinks = guideLinks.filter((l) => l.startsWith('subsystems/'));
+  const subsystemsDir = path.join(ROOT, 'docs/subsystems');
+  const subsystemFiles = fs.readdirSync(subsystemsDir).filter((f) => f.endsWith('.md')).sort();
+  assert.ok(
+    subsystemFiles.length >= 15,
+    `Expected at least 15 docs/subsystems/*.md guides on disk, got ${subsystemFiles.length}`
+  );
+  assert.equal(
+    subsystemLinks.length,
+    subsystemFiles.length,
+    `Expected ${subsystemFiles.length} indexed subsystem guide links, got ${subsystemLinks.length}`
+  );
+  assert.equal(
+    guideLinks.length,
+    subsystemFiles.length + 1,
+    `Expected ${subsystemFiles.length + 1} total indexed guide links, got ${guideLinks.length}`
+  );
   assert.ok(
     guideLinks.includes('subsystems/ecosystem_foodchain_and_migration_ai.md'),
     'docs/REUSE_AND_SSOT_REGISTRY.md must index subsystems/ecosystem_foodchain_and_migration_ai.md'
   );
 
-  const subsystemsDir = path.join(ROOT, 'docs/subsystems');
-  const diskGuides = fs.readdirSync(subsystemsDir).filter((f) => f.endsWith('.md')).sort();
-  assert.equal(diskGuides.length, 14, `Expected 14 docs/subsystems/*.md guides on disk, got ${diskGuides.length}`);
-  for (const file of diskGuides) {
+  for (const file of subsystemFiles) {
     assert.ok(
       guideLinks.includes(`subsystems/${file}`),
       `Unindexed subsystem guide docs/subsystems/${file} missing from docs/REUSE_AND_SSOT_REGISTRY.md`
