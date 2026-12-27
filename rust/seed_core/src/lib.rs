@@ -28,6 +28,7 @@ pub mod material;
 pub mod micro_landscape;
 pub mod character_v2;
 pub mod motion_v2;
+pub mod npc_social_group;
 pub mod outfit;
 pub mod party;
 pub mod personality;
