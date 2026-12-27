@@ -3803,3 +3803,818 @@ fn evaluate_species_decision(
     )
 }
 
+// ============================================================================
+// Wave 1C: Collective Monster Lair, Cross-Lair Relay & Pack Coordination AI
+// ============================================================================
+
+impl CampState {
+    /// Resolve snake_case or PascalCase camp state strings into [`CampState`].
+    pub fn from_id(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "curious_investigate" | "curiousinvestigate" => Self::CuriousInvestigate,
+            "horn_alarm_rally" | "hornalarmrally" => Self::HornAlarmRally,
+            "coordinated_engage" | "coordinatedengage" => Self::CoordinatedEngage,
+            "retreat_burrow" | "retreatburrow" => Self::RetreatBurrow,
+            "victory_celebrate" | "victorycelebrate" => Self::VictoryCelebrate,
+            _ => Self::CalmRoutine,
+        }
+    }
+}
+
+fn default_hp_ratio_one() -> f32 {
+    1.0
+}
+
+fn default_true_flag() -> bool {
+    true
+}
+
+fn default_lair_tier_one() -> u8 {
+    1
+}
+
+fn default_time_of_day_noon() -> f32 {
+    12.0
+}
+
+fn default_species_goblin() -> String {
+    "goblin".to_string()
+}
+
+/// Snapshot of a single camp member fed into [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CampMemberSnapshot {
+    pub actor_id: String,
+    pub species_id: String,
+    pub role: CampRole,
+    pub hp_ratio: f32,
+    pub pos: [f32; 3],
+    pub has_weapon: bool,
+}
+
+impl Default for CampMemberSnapshot {
+    fn default() -> Self {
+        Self {
+            actor_id: String::new(),
+            species_id: default_species_goblin(),
+            role: CampRole::Grunt,
+            hp_ratio: default_hp_ratio_one(),
+            pos: [0.0, 0.0, 0.0],
+            has_weapon: default_true_flag(),
+        }
+    }
+}
+
+/// Collective camp coordination input consumed by [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectiveCampInput {
+    pub camp_id: String,
+    pub camp_species_id: String,
+    pub lair_tier: u8,
+    pub camp_state: CampState,
+    pub members: Vec<CampMemberSnapshot>,
+    /// Optional original roster size for surviving-ratio morale checks when dead
+    /// members have already been removed from `members`. If `0`, uses `members.len()`.
+    pub initial_member_count: usize,
+    pub intruder_pos: Option<[f32; 3]>,
+    pub alpha_alive: bool,
+    pub weapon_rack_pos: [f32; 3],
+    pub burrow_entry_pos: [f32; 3],
+    pub nearby_camp_ids: Vec<String>,
+    /// Optional distance map in meters for neighboring camps. IDs absent from this map
+    /// are treated as already within relay range by the caller.
+    pub nearby_camp_distances_m: BTreeMap<String, f32>,
+    /// Optional explicit relay range override in meters (`<= 0.0` uses tier default: 90m T2, 130m T3).
+    pub alarm_relay_range_m: f32,
+    pub time_of_day_h: f32,
+    pub weather_rain: bool,
+    pub elapsed_alarm_s: f32,
+}
+
+impl Default for CollectiveCampInput {
+    fn default() -> Self {
+        Self {
+            camp_id: String::new(),
+            camp_species_id: String::new(),
+            lair_tier: default_lair_tier_one(),
+            camp_state: CampState::CalmRoutine,
+            members: Vec::new(),
+            initial_member_count: 0,
+            intruder_pos: None,
+            alpha_alive: true,
+            weapon_rack_pos: [0.0, 0.0, 0.0],
+            burrow_entry_pos: [0.0, 0.0, 0.0],
+            nearby_camp_ids: Vec::new(),
+            nearby_camp_distances_m: BTreeMap::new(),
+            alarm_relay_range_m: 0.0,
+            time_of_day_h: default_time_of_day_noon(),
+            weather_rain: false,
+            elapsed_alarm_s: 0.0,
+        }
+    }
+}
+
+/// Deterministic per-member tactical order emitted by [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampMemberOrder {
+    pub actor_id: String,
+    pub role: CampRole,
+    pub intent: EcologyIntent,
+    pub order_kind: String,
+    pub target_pos: [f32; 3],
+    pub formation_slot_index: Option<usize>,
+    pub support_target_actor_id: Option<String>,
+    pub species_clip: String,
+    pub reason: String,
+}
+
+/// Collective coordination output emitted by [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CollectiveCampDecision {
+    pub camp_id: String,
+    pub lair_tier: u8,
+    pub camp_state: CampState,
+    pub member_orders: Vec<CampMemberOrder>,
+    pub relay_alarm_to_camps: Vec<String>,
+    pub spawn_burrow_reinforcements: u8,
+    pub formation_kind: String,
+    pub raid_pressure_delta: f32,
+}
+
+fn camp_role_requires_weapon(role: CampRole) -> bool {
+    matches!(
+        role,
+        CampRole::Grunt
+            | CampRole::Scout
+            | CampRole::Lookout
+            | CampRole::HornBlower
+            | CampRole::Chief
+            | CampRole::Sapper
+            | CampRole::Ambusher
+            | CampRole::Alpha
+            | CampRole::DenMother
+    )
+}
+
+fn camp_role_is_backline_ranged(role: CampRole) -> bool {
+    matches!(
+        role,
+        CampRole::FireBomber | CampRole::Scout | CampRole::Lookout | CampRole::HornBlower
+    )
+}
+
+fn camp_role_to_combat_role(role: CampRole) -> crate::taxonomy::CombatRole {
+    use crate::taxonomy::CombatRole;
+    match role {
+        CampRole::Chief | CampRole::Alpha | CampRole::DenMother => CombatRole::Tank,
+        CampRole::Grunt | CampRole::Sapper => CombatRole::Warrior,
+        CampRole::Ambusher => CombatRole::Assassin,
+        CampRole::FireBomber | CampRole::Scout | CampRole::Lookout | CampRole::HornBlower => {
+            CombatRole::Ranger
+        }
+        CampRole::Shaman => CombatRole::Healer,
+        CampRole::Drummer => CombatRole::Mage,
+    }
+}
+
+fn is_morale_immune_species(raw_species: &str) -> bool {
+    if let Some(sp) = WildMonsterSpecies::from_id(raw_species) {
+        if species_ai_doctrine(sp).fearless {
+            return true;
+        }
+    }
+    let key = raw_species.trim().to_ascii_lowercase();
+    key.contains("undead")
+        || key.contains("construct")
+        || key.contains("golem")
+        || key.contains("skeleton")
+        || key.contains("zombie")
+        || key.contains("ghoul")
+        || key.contains("ghost")
+        || key.contains("elemental")
+}
+
+fn normalize_xz_dir(dx: f32, dz: f32) -> [f32; 2] {
+    let x = if dx.is_finite() { dx } else { 0.0 };
+    let z = if dz.is_finite() { dz } else { 1.0 };
+    let len = (x * x + z * z).sqrt();
+    if len <= 1e-5 {
+        [0.0, 1.0]
+    } else {
+        [x / len, z / len]
+    }
+}
+
+fn compute_batched_formation_slots(
+    kind: crate::formation::FormationKind,
+    origin: [f32; 3],
+    facing_xz: [f32; 2],
+    spacing_m: f32,
+    specs: &[crate::formation::FormationMemberSpec],
+    target_pos: Option<[f32; 3]>,
+) -> BTreeMap<String, (usize, [f32; 3])> {
+    use crate::formation::{compute_squad_formation, FormationAnchor};
+    use crate::raid_seats::{SEATS_PER_SQUAD, SQUAD_COUNT};
+
+    let mut out = BTreeMap::new();
+    if specs.is_empty() {
+        return out;
+    }
+    let anchor = FormationAnchor {
+        origin,
+        facing_xz,
+        spacing_m: spacing_m.max(1.0),
+    };
+    let mut slot_offset = 0usize;
+    for (chunk_idx, chunk) in specs.chunks(SEATS_PER_SQUAD).enumerate() {
+        let sq_idx = chunk_idx.min(SQUAD_COUNT.saturating_sub(1));
+        let rank_anchor = FormationAnchor {
+            origin: [
+                origin[0] - facing_xz[0] * (chunk_idx as f32) * spacing_m,
+                origin[1],
+                origin[2] - facing_xz[1] * (chunk_idx as f32) * spacing_m,
+            ],
+            facing_xz: anchor.facing_xz,
+            spacing_m: anchor.spacing_m,
+        };
+        if let Ok(layout) =
+            compute_squad_formation(kind, sq_idx, &rank_anchor, chunk, &[], target_pos)
+        {
+            for slot in layout.slots {
+                out.insert(
+                    slot.member_id,
+                    (slot_offset + slot.seat_index, slot.world_pos),
+                );
+            }
+        }
+        slot_offset += chunk.len();
+    }
+    out
+}
+
+fn resolve_camp_clip(species_id: &str, fallback_clip: &str) -> String {
+    if let Some(sp) = WildMonsterSpecies::from_id(species_id) {
+        let doc = species_ai_doctrine(sp);
+        if fallback_clip == "retreat" {
+            return doc.retreat_clip;
+        }
+        if fallback_clip == "signal" {
+            return doc.signal_clip;
+        }
+        if fallback_clip == "engage" {
+            return doc.engage_clip;
+        }
+        if !doc.primary_clip.is_empty() {
+            return doc.primary_clip;
+        }
+    }
+    match fallback_clip {
+        "retreat" => "run".to_string(),
+        "signal" => "blow_alarm_horn".to_string(),
+        "engage" => "attack".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// Pure deterministic collective monster lair & pack coordinator combining:
+/// 1. Unarmed weapon-rack retrieval before engaging.
+/// 2. Cross-lair alarm relay for T2/T3 camps when a HornBlower, Lookout, or Drummer sounds alarm.
+/// 3. Pack pincer/wedge frontline (`crate::formation`), `KiteStagger` ranged backline,
+///    `Shaman` heal/buff tether on lowest-HP ally (`hp_ratio < 0.65`), and `Drummer` cadence aura.
+/// 4. Alpha-fall morale break (`alpha_alive == false` and surviving ratio `< 0.45`) for non-immune species.
+/// 5. T2/T3 burrow reinforcements under sustained alarm (`elapsed_alarm_s >= 6.0`).
+pub fn decide_collective_camp_behavior(input: &CollectiveCampInput) -> CollectiveCampDecision {
+    use crate::formation::{FormationKind, FormationMemberSpec};
+
+    let lair_tier = input.lair_tier.clamp(1, 3);
+    let hour = if input.time_of_day_h.is_finite() {
+        input.time_of_day_h.rem_euclid(24.0)
+    } else {
+        12.0
+    };
+    let elapsed_alarm_s = if input.elapsed_alarm_s.is_finite() {
+        input.elapsed_alarm_s.max(0.0)
+    } else {
+        0.0
+    };
+    let is_night = !(5.0..22.0).contains(&hour);
+
+    let living: Vec<&CampMemberSnapshot> = input
+        .members
+        .iter()
+        .filter(|m| m.hp_ratio.is_finite() && m.hp_ratio > 0.0)
+        .collect();
+
+    let total_roster = input.initial_member_count.max(input.members.len()).max(1);
+    let surviving_ratio = (living.len() as f32) / (total_roster as f32);
+
+    let primary_species = if !input.camp_species_id.trim().is_empty() {
+        input.camp_species_id.as_str()
+    } else {
+        living
+            .first()
+            .copied()
+            .or_else(|| input.members.first())
+            .map(|m| m.species_id.as_str())
+            .unwrap_or("goblin")
+    };
+    let morale_immune = is_morale_immune_species(primary_species)
+        || (!living.is_empty()
+            && living
+                .iter()
+                .all(|m| is_morale_immune_species(&m.species_id)));
+
+    let has_alarm_caller = living.iter().any(|m| {
+        matches!(
+            m.role,
+            CampRole::HornBlower | CampRole::Lookout | CampRole::Drummer
+        )
+    });
+    let has_chief_or_alpha = living
+        .iter()
+        .any(|m| matches!(m.role, CampRole::Chief | CampRole::Alpha));
+
+    // Average living position for formation anchor fallback.
+    let avg_pos = if living.is_empty() {
+        input.weapon_rack_pos
+    } else {
+        let mut sx = 0.0_f32;
+        let mut sy = 0.0_f32;
+        let mut sz = 0.0_f32;
+        for m in &living {
+            sx += if m.pos[0].is_finite() { m.pos[0] } else { 0.0 };
+            sy += if m.pos[1].is_finite() { m.pos[1] } else { 0.0 };
+            sz += if m.pos[2].is_finite() { m.pos[2] } else { 0.0 };
+        }
+        let inv = 1.0 / (living.len() as f32);
+        [round4(sx * inv), round4(sy * inv), round4(sz * inv)]
+    };
+
+    // 4. Alpha-Fall Morale Break takes priority over combat engagement.
+    let morale_break = !input.alpha_alive && surviving_ratio < 0.45 && !morale_immune;
+    let next_state = if morale_break {
+        CampState::RetreatBurrow
+    } else {
+        match input.camp_state {
+            CampState::RetreatBurrow => CampState::RetreatBurrow,
+            CampState::VictoryCelebrate => {
+                if input.intruder_pos.is_some() && has_alarm_caller {
+                    CampState::HornAlarmRally
+                } else {
+                    CampState::VictoryCelebrate
+                }
+            }
+            CampState::CalmRoutine | CampState::CuriousInvestigate => {
+                if input.intruder_pos.is_some() {
+                    if has_alarm_caller {
+                        CampState::HornAlarmRally
+                    } else {
+                        CampState::CoordinatedEngage
+                    }
+                } else {
+                    input.camp_state
+                }
+            }
+            CampState::HornAlarmRally => {
+                if elapsed_alarm_s >= 1.4 && input.intruder_pos.is_some() {
+                    CampState::CoordinatedEngage
+                } else {
+                    CampState::HornAlarmRally
+                }
+            }
+            CampState::CoordinatedEngage => CampState::CoordinatedEngage,
+        }
+    };
+
+    // 2. Cross-Lair Alert Relay when HornBlower / Lookout / Drummer sounds alarm in T2/T3.
+    let mut relay_alarm_to_camps: Vec<String> = Vec::new();
+    let in_alarm_rally = matches!(input.camp_state, CampState::HornAlarmRally)
+        || matches!(next_state, CampState::HornAlarmRally);
+    if !morale_break && in_alarm_rally && lair_tier >= 2 && has_alarm_caller {
+        let relay_range = if input.alarm_relay_range_m.is_finite() && input.alarm_relay_range_m > 0.0
+        {
+            input.alarm_relay_range_m
+        } else if lair_tier >= 3 {
+            130.0
+        } else {
+            90.0
+        };
+        let mut seen = BTreeSet::new();
+        for raw_cid in &input.nearby_camp_ids {
+            let cid = raw_cid.trim();
+            if cid.is_empty() || cid == input.camp_id.trim() || !seen.insert(cid.to_string()) {
+                continue;
+            }
+            let in_range = match input.nearby_camp_distances_m.get(cid) {
+                Some(&dist) => dist.is_finite() && dist <= relay_range,
+                None => true,
+            };
+            if in_range {
+                relay_alarm_to_camps.push(cid.to_string());
+            }
+        }
+        relay_alarm_to_camps.sort();
+    }
+
+    // 5. T2/T3 Burrow Reinforcements under sustained alarm.
+    let spawn_burrow_reinforcements: u8 = if !morale_break
+        && lair_tier >= 2
+        && elapsed_alarm_s >= 6.0
+        && matches!(
+            next_state,
+            CampState::HornAlarmRally | CampState::CoordinatedEngage
+        ) {
+        if lair_tier == 2 {
+            1
+        } else {
+            2
+        }
+    } else {
+        0
+    };
+
+    // Compute facing and formation slots for combat engagement/rally.
+    let target_pos = input.intruder_pos;
+    let facing_xz = if let Some(intruder) = target_pos {
+        normalize_xz_dir(intruder[0] - avg_pos[0], intruder[2] - avg_pos[2])
+    } else {
+        [0.0, 1.0]
+    };
+
+    let melee_formation_kind = if lair_tier >= 3 && has_chief_or_alpha {
+        FormationKind::Wedge
+    } else {
+        FormationKind::FlankPincer
+    };
+
+    let formation_kind = match next_state {
+        CampState::RetreatBurrow => "scatter_retreat".to_string(),
+        CampState::VictoryCelebrate => "victory_circle".to_string(),
+        CampState::CoordinatedEngage | CampState::HornAlarmRally => {
+            melee_formation_kind.as_str().to_string()
+        }
+        _ => "camp_routine".to_string(),
+    };
+
+    let mut melee_specs: Vec<FormationMemberSpec> = Vec::new();
+    let mut ranged_specs: Vec<FormationMemberSpec> = Vec::new();
+    if matches!(
+        next_state,
+        CampState::CoordinatedEngage | CampState::HornAlarmRally
+    ) {
+        for m in &living {
+            if !m.has_weapon && camp_role_requires_weapon(m.role) {
+                continue;
+            }
+            if matches!(m.role, CampRole::Shaman | CampRole::Drummer) {
+                continue;
+            }
+            if matches!(next_state, CampState::HornAlarmRally)
+                && matches!(m.role, CampRole::HornBlower | CampRole::Lookout)
+            {
+                continue;
+            }
+            let spec = FormationMemberSpec {
+                member_id: m.actor_id.clone(),
+                role: camp_role_to_combat_role(m.role),
+                alive: true,
+                legs_intact: true,
+            };
+            if camp_role_is_backline_ranged(m.role) {
+                ranged_specs.push(spec);
+            } else {
+                melee_specs.push(spec);
+            }
+        }
+    }
+
+    let melee_origin = if let Some(intruder) = target_pos {
+        [
+            round4(intruder[0] - facing_xz[0] * 3.5),
+            round4(intruder[1]),
+            round4(intruder[2] - facing_xz[1] * 3.5),
+        ]
+    } else {
+        avg_pos
+    };
+    let ranged_origin = [
+        round4(melee_origin[0] - facing_xz[0] * 6.5),
+        round4(melee_origin[1]),
+        round4(melee_origin[2] - facing_xz[1] * 6.5),
+    ];
+
+    let melee_slots = compute_batched_formation_slots(
+        melee_formation_kind,
+        melee_origin,
+        facing_xz,
+        2.6,
+        &melee_specs,
+        target_pos,
+    );
+    let ranged_slots = compute_batched_formation_slots(
+        FormationKind::KiteStagger,
+        ranged_origin,
+        facing_xz,
+        3.0,
+        &ranged_specs,
+        target_pos,
+    );
+
+    // Precompute chief/alpha anchor for Drummer and lowest-HP wounded ally for Shaman.
+    let leader_ref: Option<&CampMemberSnapshot> = living
+        .iter()
+        .copied()
+        .find(|m| m.role == CampRole::Chief)
+        .or_else(|| living.iter().copied().find(|m| m.role == CampRole::Alpha))
+        .or_else(|| {
+            living
+                .iter()
+                .copied()
+                .find(|m| m.role == CampRole::DenMother)
+        })
+        .or_else(|| living.first().copied());
+
+    let lowest_wounded_ally: Option<&CampMemberSnapshot> = living
+        .iter()
+        .copied()
+        .filter(|m| m.hp_ratio < 0.65)
+        .min_by(|a, b| {
+            a.hp_ratio
+                .total_cmp(&b.hp_ratio)
+                .then_with(|| a.actor_id.cmp(&b.actor_id))
+        });
+
+    let mut member_orders: Vec<CampMemberOrder> = Vec::with_capacity(living.len());
+    for m in living {
+        let sp_id = if m.species_id.trim().is_empty() {
+            primary_species
+        } else {
+            m.species_id.as_str()
+        };
+
+        // 4. Alpha-fall morale break rout.
+        if next_state == CampState::RetreatBurrow {
+            member_orders.push(CampMemberOrder {
+                actor_id: m.actor_id.clone(),
+                role: m.role,
+                intent: EcologyIntent::RetreatToBurrow,
+                order_kind: "retreat_burrow".to_string(),
+                target_pos: input.burrow_entry_pos,
+                formation_slot_index: None,
+                support_target_actor_id: None,
+                species_clip: resolve_camp_clip(sp_id, "retreat"),
+                reason: if morale_break {
+                    "alpha_fall_morale_break".to_string()
+                } else {
+                    "camp_retreat_burrow".to_string()
+                },
+            });
+            continue;
+        }
+
+        // Victory celebration.
+        if next_state == CampState::VictoryCelebrate {
+            member_orders.push(CampMemberOrder {
+                actor_id: m.actor_id.clone(),
+                role: m.role,
+                intent: EcologyIntent::CelebrateChestBeat,
+                order_kind: "victory_celebrate".to_string(),
+                target_pos: avg_pos,
+                formation_slot_index: None,
+                support_target_actor_id: None,
+                species_clip: "celebrate_beat".to_string(),
+                reason: "victory_celebrate".to_string(),
+            });
+            continue;
+        }
+
+        // 1. Unarmed Grab-Weapon before engaging (Calm or Alert).
+        if !m.has_weapon && camp_role_requires_weapon(m.role) {
+            member_orders.push(CampMemberOrder {
+                actor_id: m.actor_id.clone(),
+                role: m.role,
+                intent: EcologyIntent::GrabWeaponRack,
+                order_kind: "grab_weapon_rack".to_string(),
+                target_pos: input.weapon_rack_pos,
+                formation_slot_index: None,
+                support_target_actor_id: None,
+                species_clip: "grab_weapon".to_string(),
+                reason: "unarmed_grab_weapon_rack".to_string(),
+            });
+            continue;
+        }
+
+        // 2 & 3. HornAlarmRally and CoordinatedEngage collective orders.
+        if matches!(
+            next_state,
+            CampState::HornAlarmRally | CampState::CoordinatedEngage
+        ) {
+            if next_state == CampState::HornAlarmRally
+                && matches!(
+                    m.role,
+                    CampRole::HornBlower | CampRole::Lookout | CampRole::Drummer
+                )
+            {
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::BlowAlarmHorn,
+                    order_kind: "blow_alarm_horn".to_string(),
+                    target_pos: m.pos,
+                    formation_slot_index: None,
+                    support_target_actor_id: None,
+                    species_clip: resolve_camp_clip(sp_id, "signal"),
+                    reason: if !relay_alarm_to_camps.is_empty() {
+                        "horn_alarm_relay_t2_t3".to_string()
+                    } else {
+                        "horn_alarm_rally".to_string()
+                    },
+                });
+                continue;
+            }
+
+            if m.role == CampRole::Shaman {
+                if let Some(wounded) = lowest_wounded_ally {
+                    member_orders.push(CampMemberOrder {
+                        actor_id: m.actor_id.clone(),
+                        role: m.role,
+                        intent: EcologyIntent::GreetAlly,
+                        order_kind: "shaman_heal_tether".to_string(),
+                        target_pos: wounded.pos,
+                        formation_slot_index: None,
+                        support_target_actor_id: Some(wounded.actor_id.clone()),
+                        species_clip: "special".to_string(),
+                        reason: "shaman_tether_lowest_hp_ally".to_string(),
+                    });
+                } else {
+                    let buff_target = leader_ref.filter(|l| l.actor_id != m.actor_id);
+                    member_orders.push(CampMemberOrder {
+                        actor_id: m.actor_id.clone(),
+                        role: m.role,
+                        intent: EcologyIntent::PointAndTaunt,
+                        order_kind: "shaman_buff_tether".to_string(),
+                        target_pos: buff_target.map(|l| l.pos).unwrap_or(ranged_origin),
+                        formation_slot_index: None,
+                        support_target_actor_id: buff_target.map(|l| l.actor_id.clone()),
+                        species_clip: "special".to_string(),
+                        reason: "shaman_buff_pack_backline".to_string(),
+                    });
+                }
+                continue;
+            }
+
+            if m.role == CampRole::Drummer {
+                let anchor_leader = leader_ref.filter(|l| l.actor_id != m.actor_id);
+                let aura_pos = anchor_leader
+                    .map(|l| {
+                        [
+                            round4(l.pos[0] - facing_xz[0] * 2.2),
+                            round4(l.pos[1]),
+                            round4(l.pos[2] - facing_xz[1] * 2.2),
+                        ]
+                    })
+                    .unwrap_or(ranged_origin);
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::PointAndTaunt,
+                    order_kind: "drummer_cadence_aura".to_string(),
+                    target_pos: aura_pos,
+                    formation_slot_index: None,
+                    support_target_actor_id: anchor_leader.map(|l| l.actor_id.clone()),
+                    species_clip: resolve_camp_clip(sp_id, "signal"),
+                    reason: "drummer_cadence_aura_near_chief".to_string(),
+                });
+                continue;
+            }
+
+            if let Some((slot_idx, slot_pos)) = ranged_slots.get(&m.actor_id) {
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::PointAndTaunt,
+                    order_kind: "kite_stagger_backline".to_string(),
+                    target_pos: *slot_pos,
+                    formation_slot_index: Some(*slot_idx),
+                    support_target_actor_id: None,
+                    species_clip: resolve_camp_clip(sp_id, "engage"),
+                    reason: "kite_stagger_ranged_backline".to_string(),
+                });
+                continue;
+            }
+
+            if let Some((slot_idx, slot_pos)) = melee_slots.get(&m.actor_id) {
+                let kind_tag = if melee_formation_kind == FormationKind::Wedge {
+                    "wedge_charge_slot"
+                } else {
+                    "flank_pincer_slot"
+                };
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::PointAndTaunt,
+                    order_kind: kind_tag.to_string(),
+                    target_pos: *slot_pos,
+                    formation_slot_index: Some(*slot_idx),
+                    support_target_actor_id: None,
+                    species_clip: resolve_camp_clip(sp_id, "engage"),
+                    reason: format!("formation_{}", melee_formation_kind.as_str()),
+                });
+                continue;
+            }
+        }
+
+        // Calm / Curious routine orders.
+        let (intent, order_kind, tgt, reason) = if next_state == CampState::CuriousInvestigate {
+            (
+                EcologyIntent::SentryLookoutScan,
+                "investigate_intruder",
+                target_pos.unwrap_or(avg_pos),
+                "curious_investigate_stimulus",
+            )
+        } else if input.weather_rain {
+            (
+                EcologyIntent::CowerInRainShelter,
+                "shelter_from_rain",
+                input.burrow_entry_pos,
+                "weather_rain_shelter",
+            )
+        } else if m.role.is_sentry_role() {
+            if is_night {
+                (
+                    EcologyIntent::SentryDozeNod,
+                    "sentry_doze_watch",
+                    m.pos,
+                    "night_sentry_doze",
+                )
+            } else {
+                (
+                    EcologyIntent::SentryLookoutScan,
+                    "sentry_patrol_scan",
+                    m.pos,
+                    "active_sentry_scan",
+                )
+            }
+        } else {
+            (
+                EcologyIntent::CampfireBanter,
+                "camp_routine_idle",
+                avg_pos,
+                "calm_campfire_routine",
+            )
+        };
+        member_orders.push(CampMemberOrder {
+            actor_id: m.actor_id.clone(),
+            role: m.role,
+            intent,
+            order_kind: order_kind.to_string(),
+            target_pos: tgt,
+            formation_slot_index: None,
+            support_target_actor_id: None,
+            species_clip: resolve_camp_clip(sp_id, intent.as_str()),
+            reason: reason.to_string(),
+        });
+    }
+
+    let raid_pressure_delta = match next_state {
+        CampState::RetreatBurrow => -0.35,
+        CampState::VictoryCelebrate => 0.10,
+        CampState::CoordinatedEngage => {
+            let reinf_bonus = if spawn_burrow_reinforcements > 0 {
+                0.15
+            } else {
+                0.0
+            };
+            round4((0.20 + 0.10 * (lair_tier as f32) + reinf_bonus).clamp(0.0, 1.0))
+        }
+        CampState::HornAlarmRally => {
+            let relay_bonus = if !relay_alarm_to_camps.is_empty() {
+                0.10
+            } else {
+                0.0
+            };
+            round4((0.15 + 0.05 * (lair_tier as f32) + relay_bonus).clamp(0.0, 1.0))
+        }
+        CampState::CuriousInvestigate => 0.05,
+        CampState::CalmRoutine => {
+            if (hour >= 18.5 || hour < 5.0) && !input.weather_rain {
+                0.05
+            } else {
+                0.0
+            }
+        }
+    };
+
+    CollectiveCampDecision {
+        camp_id: input.camp_id.clone(),
+        lair_tier,
+        camp_state: next_state,
+        member_orders,
+        relay_alarm_to_camps,
+        spawn_burrow_reinforcements,
+        formation_kind,
+        raid_pressure_delta,
+    }
+}

@@ -4,13 +4,26 @@
 //! `EcologyPlanner`, `ActionVocabulary`). Never acts as a second authoritative ledger.
 
 use godot::prelude::*;
-use seed_core::action_vocab::ActionVocabulary;
+use seed_core::action_vocab::{ActionVocabulary, HeadLookMode};
+use seed_core::combat_tactics::{TacticalUnit, TacticsPlanner};
+use seed_core::daily_jobs::{
+    choreograph_npc_action, daily_activity, DailyActivity, DutyHours, NpcChoreographyContext,
+    NpcProfession, NpcSchedulePhase, NpcSocialMood, NpcStationKind, Occupation, ScheduleConditions,
+    SocietyWeather, WarAlert,
+};
 use seed_core::ecology_ai::{
-    species_ai_doctrine, CampLifeContext, CampRole, EcologyContext, EcologyPlanner,
-    WildMonsterContext, WildMonsterSpecies,
+    decide_collective_camp_behavior, species_ai_doctrine, CampLifeContext, CampMemberSnapshot,
+    CampRole, CampState, CollectiveCampInput, EcologyContext, EcologyPlanner, WildMonsterContext,
+    WildMonsterSpecies,
+};
+use seed_core::formation::{
+    compute_squad_formation, FormationAnchor, FormationKind, FormationMemberSpec, ObstacleCircle,
 };
 use seed_core::personality::{HabitFlags, PersonalityProfile};
+use seed_core::raid_planner::{plan_four_squad_raid, CommanderStatus, RaidEncounterBrief, SquadState};
 use seed_core::serde_json::{self, Map, Value};
+use seed_core::taxonomy::{CombatRole, Rank, SubTag};
+use std::collections::BTreeMap;
 
 #[derive(GodotClass)]
 #[class(base=Node3D)]
@@ -476,6 +489,450 @@ impl SeedNpcAgentNode {
         let json = Value::Object(obj).to_string();
         GString::from(json.as_str())
     }
+
+    /// Evaluate collective monster lair/pack coordination (weapon-rack grab, cross-lair
+    /// alarm relay, formation pincer/wedge/kite slots, shaman/drummer support, alpha-fall
+    /// morale break, and T2/T3 burrow reinforcements) via `ecology_ai::decide_collective_camp_behavior`.
+    #[func]
+    pub fn decide_camp_collective_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let input = build_collective_camp_input(&val, &self.family_id);
+        let dec = decide_collective_camp_behavior(&input);
+
+        let orders_arr: Vec<Value> = dec
+            .member_orders
+            .into_iter()
+            .map(|o| {
+                let mut m = Map::new();
+                m.insert("actor_id".to_string(), Value::String(o.actor_id));
+                m.insert("role".to_string(), Value::String(o.role.as_str().to_string()));
+                m.insert(
+                    "intent".to_string(),
+                    Value::String(o.intent.as_str().to_string()),
+                );
+                m.insert("order_kind".to_string(), Value::String(o.order_kind));
+                m.insert("target_pos".to_string(), vec3_to_json(o.target_pos));
+                m.insert(
+                    "formation_slot_index".to_string(),
+                    match o.formation_slot_index {
+                        Some(idx) => Value::from(idx as u64),
+                        None => Value::Null,
+                    },
+                );
+                m.insert(
+                    "support_target_actor_id".to_string(),
+                    match o.support_target_actor_id {
+                        Some(tid) => Value::String(tid),
+                        None => Value::Null,
+                    },
+                );
+                m.insert("species_clip".to_string(), Value::String(o.species_clip));
+                m.insert("reason".to_string(), Value::String(o.reason));
+                Value::Object(m)
+            })
+            .collect();
+
+        let mut obj = Map::new();
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert("camp_id".to_string(), Value::String(dec.camp_id));
+        obj.insert("lair_tier".to_string(), Value::from(dec.lair_tier as u64));
+        obj.insert(
+            "camp_state".to_string(),
+            Value::String(dec.camp_state.as_str().to_string()),
+        );
+        obj.insert("member_orders".to_string(), Value::Array(orders_arr));
+        obj.insert(
+            "relay_alarm_to_camps".to_string(),
+            Value::Array(
+                dec.relay_alarm_to_camps
+                    .into_iter()
+                    .map(Value::String)
+                    .collect(),
+            ),
+        );
+        obj.insert(
+            "spawn_burrow_reinforcements".to_string(),
+            Value::from(dec.spawn_burrow_reinforcements as u64),
+        );
+        obj.insert("formation_kind".to_string(), Value::String(dec.formation_kind));
+        obj.insert(
+            "raid_pressure_delta".to_string(),
+            json_f32(dec.raid_pressure_delta),
+        );
+        GString::from(Value::Object(obj).to_string().as_str())
+    }
+
+    /// Choreograph an NPC daily-life action via `daily_jobs::choreograph_npc_action`
+    /// and resolve war-alert schedule priority via `daily_jobs::daily_activity`.
+    #[func]
+    pub fn choreograph_npc_daily_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let profession = parse_npc_profession(get_str(&val, "profession").unwrap_or("townsfolk"));
+        let explicit_hour = val
+            .get("hour")
+            .and_then(Value::as_f64)
+            .filter(|h| h.is_finite())
+            .map(|h| (h.rem_euclid(24.0)) as u8);
+        let schedule_phase = match get_str(&val, "schedule_phase")
+            .or_else(|| get_str(&val, "phase"))
+        {
+            Some(p) if !p.trim().is_empty() => parse_npc_schedule_phase(p),
+            _ => NpcSchedulePhase::from_hour(explicit_hour.unwrap_or(9)),
+        };
+        let hour = explicit_hour.unwrap_or_else(|| default_hour_for_phase(schedule_phase));
+        let weather = parse_society_weather(get_str(&val, "weather").unwrap_or("clear"));
+        let war_alert = parse_war_alert(
+            get_str(&val, "war_alert")
+                .or_else(|| get_str(&val, "alert"))
+                .unwrap_or("peace"),
+        );
+        let station_kind = parse_station_kind(get_str(&val, "station_kind").unwrap_or("none"));
+        let social_mood = parse_social_mood(
+            get_str(&val, "social_mood")
+                .or_else(|| get_str(&val, "mood"))
+                .unwrap_or("neutral"),
+        );
+        let is_cold = val.get("is_cold").and_then(Value::as_bool).unwrap_or(false);
+        let near_player = val
+            .get("near_player")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let in_dialogue = val
+            .get("in_dialogue")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let injured = val.get("injured").and_then(Value::as_bool).unwrap_or(false);
+        let displaced = val
+            .get("displaced")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let supply_blocked = val
+            .get("supply_blocked")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let quest_duty = val
+            .get("quest_duty")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let variant_seed = val
+            .get("variant_seed")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+
+        let ctx = NpcChoreographyContext {
+            profession,
+            schedule_phase,
+            weather,
+            is_cold,
+            station_kind,
+            near_player,
+            in_dialogue,
+            social_mood,
+            injured,
+            variant_seed,
+        };
+        let plan = choreograph_npc_action(&ctx);
+        let occ = profession_to_occupation(profession);
+        let activity = daily_activity(
+            hour,
+            occ,
+            DutyHours::default(),
+            ScheduleConditions {
+                weather,
+                alert: war_alert,
+                displaced,
+                supply_blocked,
+                quest_duty,
+            },
+        );
+
+        let mut obj = Map::new();
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert(
+            "profession".to_string(),
+            Value::String(profession.as_str().to_string()),
+        );
+        obj.insert(
+            "schedule_phase".to_string(),
+            Value::String(schedule_phase.as_str().to_string()),
+        );
+        obj.insert("hour".to_string(), Value::from(hour as u64));
+        obj.insert(
+            "weather".to_string(),
+            Value::String(society_weather_str(weather).to_string()),
+        );
+        obj.insert(
+            "war_alert".to_string(),
+            Value::String(war_alert_str(war_alert).to_string()),
+        );
+        obj.insert(
+            "social_mood".to_string(),
+            Value::String(social_mood_str(social_mood).to_string()),
+        );
+        obj.insert(
+            "daily_activity".to_string(),
+            Value::String(daily_activity_str(activity).to_string()),
+        );
+        obj.insert(
+            "primary_action".to_string(),
+            Value::String(plan.primary_action.to_string()),
+        );
+        obj.insert(
+            "upper_overlay".to_string(),
+            match plan.upper_overlay {
+                Some(ov) => Value::String(ov.to_string()),
+                None => Value::Null,
+            },
+        );
+        obj.insert(
+            "facial_expression".to_string(),
+            Value::String(plan.facial_expression.as_str().to_string()),
+        );
+        obj.insert(
+            "head_look_mode".to_string(),
+            Value::String(head_look_mode_str(plan.head_look_mode).to_string()),
+        );
+        obj.insert(
+            "transition_blend_ms".to_string(),
+            Value::from(plan.transition_blend_ms as u64),
+        );
+        GString::from(Value::Object(obj).to_string().as_str())
+    }
+
+    /// Compute deterministic world-space tactical formation slot offsets for both
+    /// monster packs and town guard/caravan escorts via `seed_core::formation`.
+    #[func]
+    pub fn compute_formation_slots_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let raw_kind = get_str(&val, "formation_kind")
+            .or_else(|| get_str(&val, "kind"))
+            .unwrap_or("phalanx");
+        let Some(kind) = parse_formation_kind(raw_kind) else {
+            return error_json("unknown_formation_kind");
+        };
+        let squad_index = val
+            .get("squad_index")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize;
+        let origin = parse_vec3_field(&val, "origin", [0.0, 0.0, 0.0]);
+        let facing_xz = parse_vec2_field(&val, "facing_xz", [0.0, 1.0]);
+        let spacing_m = val
+            .get("spacing_m")
+            .and_then(Value::as_f64)
+            .map(|v| v as f32)
+            .unwrap_or(2.5);
+        let anchor = FormationAnchor {
+            origin,
+            facing_xz,
+            spacing_m,
+        };
+        let members = parse_formation_members(val.get("members"));
+        let obstacles = parse_obstacles(val.get("obstacles"));
+        let target_pos = val.get("target_pos").and_then(parse_vec3_opt);
+
+        let layout = match compute_squad_formation(
+            kind,
+            squad_index,
+            &anchor,
+            &members,
+            &obstacles,
+            target_pos,
+        ) {
+            Ok(l) => l,
+            Err(err) => return error_json(&err.to_string()),
+        };
+
+        let slots_arr: Vec<Value> = layout
+            .slots
+            .into_iter()
+            .map(|s| {
+                let mut m = Map::new();
+                m.insert("seat_index".to_string(), Value::from(s.seat_index as u64));
+                m.insert("member_id".to_string(), Value::String(s.member_id));
+                m.insert(
+                    "role".to_string(),
+                    Value::String(combat_role_str(&s.role).to_string()),
+                );
+                m.insert("world_pos".to_string(), vec3_to_json(s.world_pos));
+                m.insert(
+                    "offset_xz".to_string(),
+                    Value::Array(vec![
+                        json_f32(s.world_pos[0] - origin[0]),
+                        json_f32(s.world_pos[2] - origin[2]),
+                    ]),
+                );
+                m.insert("is_frontline".to_string(), Value::Bool(s.is_frontline));
+                m.insert("path_clear".to_string(), Value::Bool(s.path_clear));
+                m.insert(
+                    "line_of_fire_clear".to_string(),
+                    Value::Bool(s.line_of_fire_clear),
+                );
+                Value::Object(m)
+            })
+            .collect();
+
+        let ff_arr: Vec<Value> = layout
+            .friendly_fire_conflicts
+            .into_iter()
+            .map(|(a, b)| Value::Array(vec![Value::String(a), Value::String(b)]))
+            .collect();
+
+        let mut obj = Map::new();
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert(
+            "kind".to_string(),
+            Value::String(layout.kind.as_str().to_string()),
+        );
+        obj.insert(
+            "squad_index".to_string(),
+            Value::from(layout.squad_index as u64),
+        );
+        obj.insert("slots".to_string(), Value::Array(slots_arr));
+        obj.insert(
+            "blocked_slots".to_string(),
+            Value::Array(
+                layout
+                    .blocked_slots
+                    .into_iter()
+                    .map(|idx| Value::from(idx as u64))
+                    .collect(),
+            ),
+        );
+        obj.insert("friendly_fire_conflicts".to_string(), Value::Array(ff_arr));
+        GString::from(Value::Object(obj).to_string().as_str())
+    }
+
+    /// Plan coordinated guard-vs-raid or monster-squad directives via `seed_core::raid_planner`
+    /// and optional per-unit `combat_tactics::TacticsPlanner::plan`.
+    #[func]
+    pub fn plan_squad_tactics_json(&self, input_json: GString) -> GString {
+        let raw = input_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let brief = build_raid_brief(&val);
+        let plan = plan_four_squad_raid(&brief);
+
+        let directives_arr: Vec<Value> = plan
+            .squad_directives
+            .into_iter()
+            .map(|d| {
+                let mut m = Map::new();
+                m.insert("squad_index".to_string(), Value::from(d.squad_index as u64));
+                m.insert(
+                    "directive".to_string(),
+                    Value::String(d.directive.as_str().to_string()),
+                );
+                m.insert(
+                    "tactics_order".to_string(),
+                    Value::String(d.tactics_order.as_str().to_string()),
+                );
+                m.insert(
+                    "target_unit_id".to_string(),
+                    match d.target_unit_id {
+                        Some(id) => Value::String(id),
+                        None => Value::Null,
+                    },
+                );
+                m.insert(
+                    "protect_unit_id".to_string(),
+                    match d.protect_unit_id {
+                        Some(id) => Value::String(id),
+                        None => Value::Null,
+                    },
+                );
+                m.insert(
+                    "issued_by_commander".to_string(),
+                    match d.issued_by_commander {
+                        Some(id) => Value::String(id),
+                        None => Value::Null,
+                    },
+                );
+                m.insert("reason".to_string(), Value::String(d.reason));
+                Value::Object(m)
+            })
+            .collect();
+
+        // Optional per-unit tactical evaluation via TacticsPlanner::plan.
+        let allies = parse_tactical_units(val.get("units"));
+        let enemies = parse_tactical_units(val.get("enemies"));
+        let unit_decisions: Vec<Value> = if !allies.is_empty() {
+            allies
+                .iter()
+                .map(|unit| {
+                    let dec = TacticsPlanner::plan_at_tick(
+                        unit,
+                        &self.personality,
+                        &allies,
+                        &enemies,
+                        brief.tick,
+                        None,
+                    );
+                    let mut m = Map::new();
+                    m.insert("actor_id".to_string(), Value::String(dec.actor_id));
+                    m.insert(
+                        "tier".to_string(),
+                        Value::String(dec.tier.as_str().to_string()),
+                    );
+                    m.insert(
+                        "order".to_string(),
+                        Value::String(dec.order.as_str().to_string()),
+                    );
+                    m.insert(
+                        "target_unit_id".to_string(),
+                        match dec.target_unit_id {
+                            Some(id) => Value::String(id),
+                            None => Value::Null,
+                        },
+                    );
+                    m.insert("score".to_string(), json_f32(dec.score));
+                    m.insert(
+                        "reason_tags".to_string(),
+                        Value::Array(dec.reason_tags.into_iter().map(Value::String).collect()),
+                    );
+                    Value::Object(m)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+
+        let mut obj = Map::new();
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert("encounter_id".to_string(), Value::String(plan.encounter_id));
+        obj.insert("tick".to_string(), Value::from(plan.tick));
+        obj.insert(
+            "commander_active".to_string(),
+            Value::Bool(plan.commander_active),
+        );
+        obj.insert(
+            "commander_id".to_string(),
+            match plan.commander_id {
+                Some(id) => Value::String(id),
+                None => Value::Null,
+            },
+        );
+        obj.insert("squad_directives".to_string(), Value::Array(directives_arr));
+        obj.insert(
+            "warnings".to_string(),
+            Value::Array(plan.warnings.into_iter().map(Value::String).collect()),
+        );
+        obj.insert("unit_decisions".to_string(), Value::Array(unit_decisions));
+        GString::from(Value::Object(obj).to_string().as_str())
+    }
 }
 
 fn parse_wild_monster_context(raw: &str) -> WildMonsterContext {
@@ -649,4 +1106,646 @@ fn build_envelope_json(
 
     let json = Value::Object(env).to_string();
     GString::from(json.as_str())
+}
+
+// -----------------------------------------------------------------------------
+// Wave 1C Collective AI JSON Parsing & Serialization Helpers (Zero Panic)
+// -----------------------------------------------------------------------------
+
+fn error_json(message: &str) -> GString {
+    let mut err = Map::new();
+    err.insert("ok".to_string(), Value::Bool(false));
+    err.insert("error".to_string(), Value::String(message.to_string()));
+    GString::from(Value::Object(err).to_string().as_str())
+}
+
+fn parse_json_object(raw: &str) -> Result<Map<String, Value>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("empty_json".to_string());
+    }
+    let val = serde_json::from_str::<Value>(trimmed)
+        .map_err(|e| format!("invalid_json: {e}"))?;
+    match val {
+        Value::Object(map) => Ok(map),
+        _ => Err("expected_json_object".to_string()),
+    }
+}
+
+fn get_str<'a>(map: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+    map.get(key).and_then(Value::as_str)
+}
+
+fn json_f32(v: f32) -> Value {
+    if v.is_finite() {
+        Value::from(v as f64)
+    } else {
+        Value::from(0.0)
+    }
+}
+
+fn vec3_to_json(v: [f32; 3]) -> Value {
+    Value::Array(vec![json_f32(v[0]), json_f32(v[1]), json_f32(v[2])])
+}
+
+fn parse_vec3_opt(val: &Value) -> Option<[f32; 3]> {
+    match val {
+        Value::Array(arr) if arr.len() >= 3 => {
+            let x = arr.first().and_then(Value::as_f64).map(|v| v as f32)?;
+            let y = arr.get(1).and_then(Value::as_f64).map(|v| v as f32)?;
+            let z = arr.get(2).and_then(Value::as_f64).map(|v| v as f32)?;
+            if x.is_finite() && y.is_finite() && z.is_finite() {
+                Some([x, y, z])
+            } else {
+                None
+            }
+        }
+        Value::Object(obj) => {
+            let x = obj.get("x").and_then(Value::as_f64).map(|v| v as f32)?;
+            let y = obj.get("y").and_then(Value::as_f64).map(|v| v as f32)?;
+            let z = obj.get("z").and_then(Value::as_f64).map(|v| v as f32)?;
+            if x.is_finite() && y.is_finite() && z.is_finite() {
+                Some([x, y, z])
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn parse_vec3_field(map: &Map<String, Value>, key: &str, fallback: [f32; 3]) -> [f32; 3] {
+    map.get(key).and_then(parse_vec3_opt).unwrap_or(fallback)
+}
+
+fn parse_vec2_field(map: &Map<String, Value>, key: &str, fallback: [f32; 2]) -> [f32; 2] {
+    match map.get(key) {
+        Some(Value::Array(arr)) if arr.len() >= 2 => {
+            let x = arr
+                .first()
+                .and_then(Value::as_f64)
+                .map(|v| v as f32)
+                .unwrap_or(fallback[0]);
+            let z = arr
+                .get(1)
+                .and_then(Value::as_f64)
+                .map(|v| v as f32)
+                .unwrap_or(fallback[1]);
+            if x.is_finite() && z.is_finite() {
+                [x, z]
+            } else {
+                fallback
+            }
+        }
+        _ => fallback,
+    }
+}
+
+fn build_collective_camp_input(
+    map: &Map<String, Value>,
+    default_family: &str,
+) -> CollectiveCampInput {
+    let camp_id = get_str(map, "camp_id").unwrap_or("").to_string();
+    let camp_species_id = get_str(map, "camp_species_id")
+        .or_else(|| get_str(map, "species_id"))
+        .or_else(|| get_str(map, "archetype"))
+        .unwrap_or(default_family)
+        .to_string();
+    let lair_tier = map
+        .get("lair_tier")
+        .and_then(Value::as_u64)
+        .map(|v| v.clamp(1, 3) as u8)
+        .unwrap_or(1);
+    let camp_state = CampState::from_id(get_str(map, "camp_state").unwrap_or("calm_routine"));
+    let alpha_alive = map
+        .get("alpha_alive")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let intruder_pos = map.get("intruder_pos").and_then(parse_vec3_opt);
+    let weapon_rack_pos = parse_vec3_field(map, "weapon_rack_pos", [0.0, 0.0, 0.0]);
+    let burrow_entry_pos = parse_vec3_field(map, "burrow_entry_pos", [0.0, 0.0, 0.0]);
+    let initial_member_count = map
+        .get("initial_member_count")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as usize;
+    let time_of_day_h = map
+        .get("time_of_day_h")
+        .or_else(|| map.get("hour"))
+        .and_then(Value::as_f64)
+        .map(|v| v as f32)
+        .unwrap_or(12.0);
+    let weather_rain = map
+        .get("weather_rain")
+        .or_else(|| map.get("is_raining"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let elapsed_alarm_s = map
+        .get("elapsed_alarm_s")
+        .and_then(Value::as_f64)
+        .map(|v| v as f32)
+        .unwrap_or(0.0);
+    let alarm_relay_range_m = map
+        .get("alarm_relay_range_m")
+        .and_then(Value::as_f64)
+        .map(|v| v as f32)
+        .unwrap_or(0.0);
+
+    let mut nearby_camp_ids = Vec::new();
+    if let Some(Value::Array(arr)) = map.get("nearby_camp_ids") {
+        for item in arr {
+            if let Some(s) = item.as_str() {
+                if !s.trim().is_empty() {
+                    nearby_camp_ids.push(s.trim().to_string());
+                }
+            }
+        }
+    }
+
+    let mut nearby_camp_distances_m = BTreeMap::new();
+    if let Some(Value::Object(dist_map)) = map.get("nearby_camp_distances_m") {
+        for (k, v) in dist_map {
+            if let Some(d) = v.as_f64() {
+                if d.is_finite() && d >= 0.0 {
+                    nearby_camp_distances_m.insert(k.clone(), d as f32);
+                }
+            }
+        }
+    }
+
+    let mut members = Vec::new();
+    if let Some(Value::Array(arr)) = map.get("members") {
+        for (idx, item) in arr.iter().enumerate() {
+            if let Value::Object(m) = item {
+                let actor_id = get_str(m, "actor_id")
+                    .filter(|s| !s.trim().is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("member_{idx}"));
+                let species_id = get_str(m, "species_id")
+                    .or_else(|| get_str(m, "species"))
+                    .unwrap_or(camp_species_id.as_str())
+                    .to_string();
+                let role = CampRole::from_id(get_str(m, "role").unwrap_or("grunt"));
+                let hp_ratio = m
+                    .get("hp_ratio")
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .unwrap_or(1.0);
+                let pos = parse_vec3_field(m, "pos", [0.0, 0.0, 0.0]);
+                let has_weapon = m.get("has_weapon").and_then(Value::as_bool).unwrap_or(true);
+                members.push(CampMemberSnapshot {
+                    actor_id,
+                    species_id,
+                    role,
+                    hp_ratio,
+                    pos,
+                    has_weapon,
+                });
+            }
+        }
+    }
+
+    CollectiveCampInput {
+        camp_id,
+        camp_species_id,
+        lair_tier,
+        camp_state,
+        members,
+        initial_member_count,
+        intruder_pos,
+        alpha_alive,
+        weapon_rack_pos,
+        burrow_entry_pos,
+        nearby_camp_ids,
+        nearby_camp_distances_m,
+        alarm_relay_range_m,
+        time_of_day_h,
+        weather_rain,
+        elapsed_alarm_s,
+    }
+}
+
+fn parse_npc_profession(raw: &str) -> NpcProfession {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "blacksmith" | "smith" => NpcProfession::Blacksmith,
+        "cook" | "chef" => NpcProfession::Cook,
+        "woodcutter" | "lumberjack" => NpcProfession::Woodcutter,
+        "miner" => NpcProfession::Miner,
+        "fisher" | "fisherman" => NpcProfession::Fisher,
+        "farmer" => NpcProfession::Farmer,
+        "scholar" | "scribe" => NpcProfession::Scholar,
+        "bard" | "minstrel" => NpcProfession::Bard,
+        "guard" | "warden" | "soldier" => NpcProfession::Guard,
+        "merchant" | "trader" | "vendor" => NpcProfession::Merchant,
+        "innkeeper" | "bartender" => NpcProfession::Innkeeper,
+        "sweeper" => NpcProfession::Sweeper,
+        "courier" | "messenger" | "traveler" => NpcProfession::Courier,
+        "alchemist" => NpcProfession::Alchemist,
+        "healer" | "cleric" => NpcProfession::Healer,
+        _ => NpcProfession::Townsfolk,
+    }
+}
+
+fn profession_to_occupation(prof: NpcProfession) -> Occupation {
+    match prof {
+        NpcProfession::Guard => Occupation::Guard,
+        NpcProfession::Merchant => Occupation::Merchant,
+        NpcProfession::Blacksmith
+        | NpcProfession::Cook
+        | NpcProfession::Woodcutter
+        | NpcProfession::Miner
+        | NpcProfession::Alchemist => Occupation::Artisan,
+        NpcProfession::Courier => Occupation::Traveler,
+        _ => Occupation::Townsfolk,
+    }
+}
+
+fn parse_npc_schedule_phase(raw: &str) -> NpcSchedulePhase {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "dawn" => NpcSchedulePhase::Dawn,
+        "morning" => NpcSchedulePhase::Morning,
+        "midday" | "afternoon" => NpcSchedulePhase::Midday,
+        "evening" | "dusk" => NpcSchedulePhase::Evening,
+        "night" | "midnight" => NpcSchedulePhase::Night,
+        _ => NpcSchedulePhase::Morning,
+    }
+}
+
+fn default_hour_for_phase(phase: NpcSchedulePhase) -> u8 {
+    match phase {
+        NpcSchedulePhase::Dawn => 6,
+        NpcSchedulePhase::Morning => 9,
+        NpcSchedulePhase::Midday => 13,
+        NpcSchedulePhase::Evening => 18,
+        NpcSchedulePhase::Night => 23,
+    }
+}
+
+fn parse_society_weather(raw: &str) -> SocietyWeather {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "rain" | "heavy_rain" | "drizzle" => SocietyWeather::Rain,
+        "storm" | "thunderstorm" => SocietyWeather::Storm,
+        "snow" | "blizzard" | "frost" => SocietyWeather::Snow,
+        _ => SocietyWeather::Clear,
+    }
+}
+
+fn society_weather_str(w: SocietyWeather) -> &'static str {
+    match w {
+        SocietyWeather::Clear => "clear",
+        SocietyWeather::Rain => "rain",
+        SocietyWeather::Storm => "storm",
+        SocietyWeather::Snow => "snow",
+    }
+}
+
+fn parse_war_alert(raw: &str) -> WarAlert {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "alert" | "caution" | "elevated" => WarAlert::Alert,
+        "raid" | "war" | "siege" => WarAlert::Raid,
+        _ => WarAlert::Peace,
+    }
+}
+
+fn war_alert_str(a: WarAlert) -> &'static str {
+    match a {
+        WarAlert::Peace => "peace",
+        WarAlert::Alert => "alert",
+        WarAlert::Raid => "raid",
+    }
+}
+
+fn parse_station_kind(raw: &str) -> NpcStationKind {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "anvil" | "forge" | "forge_anvil" => NpcStationKind::Anvil,
+        "cooking_pot" | "cooking_hearth" | "hearth" => NpcStationKind::CookingPot,
+        "tree_stump" => NpcStationKind::TreeStump,
+        "ore_vein" => NpcStationKind::OreVein,
+        "fishing_dock" => NpcStationKind::FishingDock,
+        "crop_field" => NpcStationKind::CropField,
+        "lectern" => NpcStationKind::Lectern,
+        "tavern_stage" => NpcStationKind::TavernStage,
+        "chair" => NpcStationKind::Chair,
+        "bed" => NpcStationKind::Bed,
+        "wall" => NpcStationKind::Wall,
+        "campfire" => NpcStationKind::Campfire,
+        "market_stall" | "market_ledger" => NpcStationKind::MarketStall,
+        "guard_post" => NpcStationKind::GuardPost,
+        "crate_stack" => NpcStationKind::CrateStack,
+        "lever" => NpcStationKind::Lever,
+        "chest" => NpcStationKind::Chest,
+        _ => NpcStationKind::None,
+    }
+}
+
+fn parse_social_mood(raw: &str) -> NpcSocialMood {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "friendly" => NpcSocialMood::Friendly,
+        "cheerful" | "happy" => NpcSocialMood::Cheerful,
+        "focused" => NpcSocialMood::Focused,
+        "stern" => NpcSocialMood::Stern,
+        "suspicious" | "alert" => NpcSocialMood::Suspicious,
+        "tired" | "drowsy" => NpcSocialMood::Tired,
+        "fearful" | "fear" => NpcSocialMood::Fearful,
+        "pained" | "pain" => NpcSocialMood::Pained,
+        "reverent" => NpcSocialMood::Reverent,
+        _ => NpcSocialMood::Neutral,
+    }
+}
+
+fn social_mood_str(mood: NpcSocialMood) -> &'static str {
+    match mood {
+        NpcSocialMood::Neutral => "neutral",
+        NpcSocialMood::Friendly => "friendly",
+        NpcSocialMood::Cheerful => "cheerful",
+        NpcSocialMood::Focused => "focused",
+        NpcSocialMood::Stern => "stern",
+        NpcSocialMood::Suspicious => "suspicious",
+        NpcSocialMood::Tired => "tired",
+        NpcSocialMood::Fearful => "fearful",
+        NpcSocialMood::Pained => "pained",
+        NpcSocialMood::Reverent => "reverent",
+    }
+}
+
+fn head_look_mode_str(mode: HeadLookMode) -> &'static str {
+    match mode {
+        HeadLookMode::Free => "free",
+        HeadLookMode::TrackPlayer => "track_player",
+        HeadLookMode::TrackTarget => "track_target",
+        HeadLookMode::FocusHands => "focus_hands",
+        HeadLookMode::ScanHorizon => "scan_horizon",
+        HeadLookMode::Downcast => "downcast",
+        HeadLookMode::Locked => "locked",
+    }
+}
+
+fn daily_activity_str(a: DailyActivity) -> &'static str {
+    match a {
+        DailyActivity::Sleep => "sleep",
+        DailyActivity::CommuteOut => "commute_out",
+        DailyActivity::Work => "work",
+        DailyActivity::Shop => "shop",
+        DailyActivity::Craft => "craft",
+        DailyActivity::Patrol => "patrol",
+        DailyActivity::Travel => "travel",
+        DailyActivity::Market => "market",
+        DailyActivity::CommuteHome => "commute_home",
+        DailyActivity::Social => "social",
+        DailyActivity::Shelter => "shelter",
+        DailyActivity::Evacuate => "evacuate",
+        DailyActivity::RespondToAlert => "respond_to_alert",
+        DailyActivity::SeekSupplies => "seek_supplies",
+        DailyActivity::QuestDuty => "quest_duty",
+    }
+}
+
+fn parse_formation_kind(raw: &str) -> Option<FormationKind> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "phalanx" => Some(FormationKind::Phalanx),
+        "wedge" => Some(FormationKind::Wedge),
+        "skirmish_line" | "skirmishline" => Some(FormationKind::SkirmishLine),
+        "protective_ring" | "protectivering" => Some(FormationKind::ProtectiveRing),
+        "flank_pincer" | "flankpincer" => Some(FormationKind::FlankPincer),
+        "kite_stagger" | "kitestagger" => Some(FormationKind::KiteStagger),
+        _ => None,
+    }
+}
+
+fn parse_combat_role(raw: &str) -> CombatRole {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "tank" | "guard" | "warden" | "chief" | "alpha" => CombatRole::Tank,
+        "warrior" | "grunt" | "melee" | "soldier" => CombatRole::Warrior,
+        "assassin" | "ambusher" | "rogue" | "scout" => CombatRole::Assassin,
+        "ranger" | "archer" | "fire_bomber" | "lookout" => CombatRole::Ranger,
+        "mage" | "caster" | "drummer" => CombatRole::Mage,
+        "healer" | "shaman" | "support" => CombatRole::Healer,
+        _ => CombatRole::None,
+    }
+}
+
+fn combat_role_str(role: &CombatRole) -> &str {
+    match role {
+        CombatRole::None => "none",
+        CombatRole::Warrior => "warrior",
+        CombatRole::Mage => "mage",
+        CombatRole::Tank => "tank",
+        CombatRole::Assassin => "assassin",
+        CombatRole::Healer => "healer",
+        CombatRole::Ranger => "ranger",
+        CombatRole::Custom(label) => label.as_str(),
+    }
+}
+
+fn parse_formation_members(val: Option<&Value>) -> Vec<FormationMemberSpec> {
+    let mut out = Vec::new();
+    let Some(Value::Array(arr)) = val else {
+        return out;
+    };
+    for (idx, item) in arr.iter().enumerate() {
+        match item {
+            Value::String(id) => {
+                out.push(FormationMemberSpec {
+                    member_id: id.clone(),
+                    role: CombatRole::Warrior,
+                    alive: true,
+                    legs_intact: true,
+                });
+            }
+            Value::Object(m) => {
+                let member_id = get_str(m, "member_id")
+                    .or_else(|| get_str(m, "actor_id"))
+                    .or_else(|| get_str(m, "id"))
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("slot_{idx}"));
+                let role = parse_combat_role(get_str(m, "role").unwrap_or("warrior"));
+                let alive = m.get("alive").and_then(Value::as_bool).unwrap_or(true);
+                let legs_intact = m
+                    .get("legs_intact")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                out.push(FormationMemberSpec {
+                    member_id,
+                    role,
+                    alive,
+                    legs_intact,
+                });
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn parse_obstacles(val: Option<&Value>) -> Vec<ObstacleCircle> {
+    let mut out = Vec::new();
+    let Some(Value::Array(arr)) = val else {
+        return out;
+    };
+    for item in arr {
+        if let Value::Object(m) = item {
+            let center = parse_vec3_field(m, "center", [0.0, 0.0, 0.0]);
+            let radius_m = m
+                .get("radius_m")
+                .and_then(Value::as_f64)
+                .map(|v| v as f32)
+                .unwrap_or(1.0);
+            out.push(ObstacleCircle { center, radius_m });
+        }
+    }
+    out
+}
+
+fn build_raid_brief(map: &Map<String, Value>) -> RaidEncounterBrief {
+    let encounter_id = get_str(map, "encounter_id")
+        .unwrap_or("squad_encounter")
+        .to_string();
+    let tick = map.get("tick").and_then(Value::as_u64).unwrap_or(0);
+    let primary_target_id = get_str(map, "primary_target_id")
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string);
+    let enemy_healer_id = get_str(map, "enemy_healer_id")
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string);
+    let vip_ally_id = get_str(map, "vip_ally_id")
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string);
+    let trap_target_id = get_str(map, "trap_target_id")
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string);
+
+    let commander = match map.get("commander") {
+        Some(Value::Object(c)) => Some(CommanderStatus {
+            commander_id: get_str(c, "commander_id").unwrap_or("").to_string(),
+            present_in_encounter: c
+                .get("present_in_encounter")
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
+            alive: c.get("alive").and_then(Value::as_bool).unwrap_or(true),
+            authorized: c
+                .get("authorized")
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
+            squad_index: c.get("squad_index").and_then(Value::as_u64).unwrap_or(0) as usize,
+        }),
+        _ => None,
+    };
+
+    let mut squads = Vec::new();
+    if let Some(Value::Array(arr)) = map.get("squads") {
+        for (idx, item) in arr.iter().enumerate() {
+            if let Value::Object(sq) = item {
+                let member_ids: Vec<String> = match sq.get("member_ids") {
+                    Some(Value::Array(m_arr)) => m_arr
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                let default_count = member_ids.len();
+                squads.push(SquadState {
+                    squad_index: sq
+                        .get("squad_index")
+                        .and_then(Value::as_u64)
+                        .map(|v| v as usize)
+                        .unwrap_or(idx),
+                    living_count: sq
+                        .get("living_count")
+                        .and_then(Value::as_u64)
+                        .map(|v| v as usize)
+                        .unwrap_or(default_count),
+                    member_ids,
+                    has_healer: sq
+                        .get("has_healer")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    has_tank: sq.get("has_tank").and_then(Value::as_bool).unwrap_or(true),
+                    avg_hp_ratio01: sq
+                        .get("avg_hp_ratio01")
+                        .and_then(Value::as_f64)
+                        .map(|v| v as f32)
+                        .unwrap_or(1.0),
+                    reachable_to_primary: sq
+                        .get("reachable_to_primary")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true),
+                    flank_corridor_open: sq
+                        .get("flank_corridor_open")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    trap_hazard_available: sq
+                        .get("trap_hazard_available")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    friendly_fire_safe: sq
+                        .get("friendly_fire_safe")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true),
+                });
+            }
+        }
+    }
+
+    RaidEncounterBrief {
+        encounter_id,
+        tick,
+        primary_target_id,
+        enemy_healer_id,
+        vip_ally_id,
+        trap_target_id,
+        commander,
+        squads,
+    }
+}
+
+fn parse_rank(raw: &str) -> Rank {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "minion" => Rank::Minion,
+        "elite" => Rank::Elite,
+        "boss" => Rank::Boss,
+        _ => Rank::Common,
+    }
+}
+
+fn parse_tactical_units(val: Option<&Value>) -> Vec<TacticalUnit> {
+    let mut out = Vec::new();
+    let Some(Value::Array(arr)) = val else {
+        return out;
+    };
+    for (idx, item) in arr.iter().enumerate() {
+        if let Value::Object(u) = item {
+            let sub_tags: Vec<SubTag> = match u.get("sub_tags") {
+                Some(Value::Array(tags)) => tags
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .filter_map(|t| match t.trim().to_ascii_lowercase().as_str() {
+                        "commander" => Some(SubTag::Commander),
+                        "strategist" => Some(SubTag::Strategist),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            out.push(TacticalUnit {
+                unit_id: get_str(u, "unit_id")
+                    .or_else(|| get_str(u, "actor_id"))
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("unit_{idx}")),
+                team: u.get("team").and_then(Value::as_u64).unwrap_or(0) as u32,
+                hp_ratio01: u
+                    .get("hp_ratio01")
+                    .or_else(|| u.get("hp_ratio"))
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .unwrap_or(1.0),
+                rank: parse_rank(get_str(u, "rank").unwrap_or("common")),
+                role: parse_combat_role(get_str(u, "role").unwrap_or("warrior")),
+                sub_tags,
+                position: parse_vec3_field(u, "position", [0.0, 0.0, 0.0]),
+                is_wet: u.get("is_wet").and_then(Value::as_bool).unwrap_or(false),
+                near_oil: u.get("near_oil").and_then(Value::as_bool).unwrap_or(false),
+            });
+        }
+    }
+    out
 }

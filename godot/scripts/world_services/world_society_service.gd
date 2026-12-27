@@ -69,6 +69,9 @@ var _rust_milled_flour_qty: int = 0
 var _monster_camps: Dictionary = {} # camp_id -> Dictionary runtime state
 var _active_camp_raid_pressures: Array[Dictionary] = []
 var _camp_sim_accum: float = 0.0
+var _guard_intercept_accum: float = 0.0
+var _last_guard_intercept_plan: Dictionary = {}
+var _last_civic_cluster_actions: Dictionary = {}
 var _inventory: Dictionary = {
 	"arrow": 36,
 	"bolt": 18,
@@ -426,19 +429,32 @@ func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
 			"tier": str(r.get("tier", "T0")),
 			"anchor": str(r.get("anchor", "campfire")),
 			"pos": r.get("anchor_pos", camp_meta.get("center", Vector3.ZERO)),
+			"hp_ratio": clampf(float(r.get("hp_ratio", 1.0)), 0.0, 1.0),
+			"has_weapon": bool(r.get("has_weapon", true)),
 			"intent": "sentry_lookout_scan" if str(r.get("role", "")) in ["lookout", "horn_blower", "scout"] else "roast_food_at_fire",
+			"order_kind": "",
 			"alerted": false,
 			"is_dozing": false,
 			"distracted_by_bait": false,
 		})
 	var arch_s: String = str(camp_meta.get("archetype", "goblin_watchtower_camp"))
 	var doc: Dictionary = get_camp_species_doctrine(arch_s)
+	var inferred_tier: int = _infer_camp_lair_tier(arch_s, int(camp_meta.get("lair_tier", 0)), roster_runtime.size())
+	var nearby_raw: Array = camp_meta.get("nearby_camp_ids", []) as Array if camp_meta.get("nearby_camp_ids", []) is Array else []
+	var nearby_ids: Array[String] = []
+	for n_v: Variant in nearby_raw:
+		var nid: String = str(n_v).strip_edges()
+		if not nid.is_empty() and nid != camp_id:
+			nearby_ids.append(nid)
 	var rec: Dictionary = {
 		"camp_id": camp_id,
 		"archetype": arch_s,
 		"faction": str(camp_meta.get("faction", "goblin_raiders")),
 		"biome_id": str(camp_meta.get("biome_id", "wildflower_meadow")),
 		"diurnal_type": str(camp_meta.get("diurnal_type", "diurnal")),
+		"lair_tier": inferred_tier,
+		"initial_member_count": maxi(roster_runtime.size(), int(camp_meta.get("initial_member_count", roster_runtime.size()))),
+		"alpha_alive": bool(camp_meta.get("alpha_alive", true)),
 		"center": camp_meta.get("center", Vector3.ZERO),
 		"alarm_radius_m": float(camp_meta.get("alarm_radius_m", 46.0)),
 		"leash_radius_m": float(camp_meta.get("leash_radius_m", 72.0)),
@@ -447,6 +463,7 @@ func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
 		"weapon_rack_pos": camp_meta.get("weapon_rack_pos", camp_meta.get("center", Vector3.ZERO)),
 		"burrow_entry_pos": camp_meta.get("burrow_entry_pos", camp_meta.get("center", Vector3.ZERO)),
 		"loot_chest_pos": camp_meta.get("loot_chest_pos", camp_meta.get("center", Vector3.ZERO)),
+		"nearby_camp_ids": nearby_ids,
 		"day_night_schedule": (camp_meta.get("day_night_schedule", {}) as Dictionary).duplicate(true),
 		"species_doctrine": doc,
 		"species_signal_clip": str(doc.get("signal_clip", "blow_alarm_horn")),
@@ -455,15 +472,20 @@ func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
 		"alert_level": 0,
 		"suspicion_01": 0.0,
 		"state_timer_s": 0.0,
+		"elapsed_alarm_s": 0.0,
 		"alarm_propagated": false,
 		"bait_active": false,
 		"bait_pos": Vector3.ZERO,
+		"last_intruder_pos": null,
 		"raid_pressure_active": false,
+		"formation_kind": "camp_routine",
+		"burrow_reinforcements_spawned": 0,
+		"last_collective_decision": {},
 		"last_phase_slot": "",
 		"roster": roster_runtime,
 	}
 	_monster_camps[camp_id] = rec
-	return {"ok": true, "camp_id": camp_id, "member_count": roster_runtime.size()}
+	return {"ok": true, "camp_id": camp_id, "member_count": roster_runtime.size(), "lair_tier": inferred_tier}
 
 
 func _notification(what: int) -> void:
@@ -543,6 +565,367 @@ func evaluate_camp_member_ai(camp: Dictionary, member: Dictionary, camp_ctx: Dic
 	return out
 
 
+func _infer_camp_lair_tier(archetype: String, explicit_tier: int, member_count: int) -> int:
+	if explicit_tier >= 1 and explicit_tier <= 3:
+		return explicit_tier
+	var lower: String = archetype.strip_edges().to_lower()
+	if lower.contains("stronghold") or lower.contains("citadel") or lower.contains("keep") or member_count >= 6:
+		return 3
+	if lower.contains("watchtower") or lower.contains("warband") or lower.contains("den") or lower.contains("lair") or member_count >= 4:
+		return 2
+	return 1
+
+
+func _vec3_to_arr(v: Variant) -> Array:
+	if v is Vector3:
+		var p: Vector3 = v as Vector3
+		return [p.x, p.y, p.z]
+	if v is Array and (v as Array).size() >= 3:
+		return [float((v as Array)[0]), float((v as Array)[1]), float((v as Array)[2])]
+	return [0.0, 0.0, 0.0]
+
+
+func _arr_to_vec3(v: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if v is Vector3:
+		return v as Vector3
+	if v is Array and (v as Array).size() >= 3:
+		var a: Array = v as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return fallback
+
+
+func _gather_nearby_camp_refs(camp_id: String, camp: Dictionary, lair_tier: int) -> Dictionary:
+	var ids: Array[String] = []
+	var dists: Dictionary = {}
+	var center: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+	var relay_range: float = 130.0 if lair_tier >= 3 else (90.0 if lair_tier == 2 else 0.0)
+	var explicit_ids: Array = camp.get("nearby_camp_ids", []) as Array if camp.get("nearby_camp_ids", []) is Array else []
+	if not explicit_ids.is_empty():
+		for nid_v: Variant in explicit_ids:
+			var nid: String = str(nid_v).strip_edges()
+			if nid.is_empty() or nid == camp_id:
+				continue
+			ids.append(nid)
+			if _monster_camps.has(nid):
+				var other_center: Vector3 = (_monster_camps[nid] as Dictionary).get("center", Vector3.ZERO) as Vector3
+				dists[nid] = center.distance_to(other_center)
+		return {"ids": ids, "dists": dists, "relay_range_m": relay_range}
+	if relay_range > 0.0:
+		for other_v: Variant in _monster_camps.keys():
+			var other_id: String = str(other_v)
+			if other_id == camp_id:
+				continue
+			var other_center: Vector3 = (_monster_camps[other_id] as Dictionary).get("center", Vector3.ZERO) as Vector3
+			var d: float = center.distance_to(other_center)
+			if d <= relay_range:
+				ids.append(other_id)
+				dists[other_id] = d
+	return {"ids": ids, "dists": dists, "relay_range_m": relay_range}
+
+
+func decide_camp_collective(camp: Dictionary, hour_f: float, weather_id: String, intruder_pos: Variant = null) -> Dictionary:
+	var cid: String = str(camp.get("camp_id", ""))
+	var lair_tier: int = _infer_camp_lair_tier(str(camp.get("archetype", "")), int(camp.get("lair_tier", 0)), (camp.get("roster", []) as Array).size())
+	var nearby_refs: Dictionary = _gather_nearby_camp_refs(cid, camp, lair_tier)
+	var roster_payload: Array = []
+	for m_v: Variant in (camp.get("roster", []) as Array):
+		if not (m_v is Dictionary):
+			continue
+		var m: Dictionary = m_v as Dictionary
+		roster_payload.append({
+			"actor_id": str(m.get("actor_id", "")),
+			"species_id": str(m.get("species", camp.get("archetype", "goblin"))),
+			"role": str(m.get("role", "grunt")),
+			"hp_ratio": clampf(float(m.get("hp_ratio", 1.0)), 0.0, 1.0),
+			"pos": _vec3_to_arr(m.get("pos", camp.get("center", Vector3.ZERO))),
+			"has_weapon": bool(m.get("has_weapon", true)),
+		})
+	var payload: Dictionary = {
+		"camp_id": cid,
+		"camp_species_id": str(camp.get("archetype", "goblin")),
+		"lair_tier": lair_tier,
+		"camp_state": str(camp.get("state", "calm_routine")),
+		"members": roster_payload,
+		"initial_member_count": int(camp.get("initial_member_count", roster_payload.size())),
+		"intruder_pos": _vec3_to_arr(intruder_pos) if intruder_pos != null else null,
+		"alpha_alive": bool(camp.get("alpha_alive", true)),
+		"weapon_rack_pos": _vec3_to_arr(camp.get("weapon_rack_pos", camp.get("center", Vector3.ZERO))),
+		"burrow_entry_pos": _vec3_to_arr(camp.get("burrow_entry_pos", camp.get("center", Vector3.ZERO))),
+		"nearby_camp_ids": nearby_refs["ids"],
+		"nearby_camp_distances_m": nearby_refs["dists"],
+		"alarm_relay_range_m": float(nearby_refs["relay_range_m"]),
+		"time_of_day_h": hour_f,
+		"weather_rain": weather_id in ["rain", "storm", "heavy_rain"],
+		"elapsed_alarm_s": float(camp.get("elapsed_alarm_s", 0.0)),
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("decide_camp_collective_json"):
+		var raw: String = str(agent.call("decide_camp_collective_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var res: Dictionary = parsed as Dictionary
+			res["backend"] = "SeedNpcAgentNode"
+			return res
+	# Minimal deterministic fallback when native SeedNpcAgentNode is unloaded.
+	var st: String = str(camp.get("state", "calm_routine"))
+	var relay_list: Array[String] = []
+	if st == "horn_alarm_rally" and lair_tier >= 2:
+		for nid_v: Variant in (nearby_refs["ids"] as Array):
+			relay_list.append(str(nid_v))
+	var reinf: int = (1 if lair_tier == 2 else 2) if (lair_tier >= 2 and float(camp.get("elapsed_alarm_s", 0.0)) >= 6.0 and st in ["horn_alarm_rally", "coordinated_engage"]) else 0
+	var fallback_orders: Array = []
+	for rm_v: Variant in roster_payload:
+		var rm: Dictionary = rm_v as Dictionary
+		var unarmed: bool = not bool(rm.get("has_weapon", true))
+		fallback_orders.append({
+			"actor_id": str(rm.get("actor_id", "")),
+			"role": str(rm.get("role", "grunt")),
+			"intent": "grab_weapon_rack" if unarmed else ("point_and_taunt" if st == "coordinated_engage" else "campfire_banter"),
+			"order_kind": "grab_weapon_rack" if unarmed else ("flank_pincer_slot" if st == "coordinated_engage" else "camp_routine_idle"),
+			"target_pos": payload["weapon_rack_pos"] if unarmed else rm.get("pos", [0.0, 0.0, 0.0]),
+			"formation_slot_index": null,
+			"support_target_actor_id": null,
+			"species_clip": "grab_weapon" if unarmed else "attack",
+			"reason": "gdscript_minimal_fallback",
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"camp_id": cid,
+		"lair_tier": lair_tier,
+		"camp_state": st,
+		"member_orders": fallback_orders,
+		"relay_alarm_to_camps": relay_list,
+		"spawn_burrow_reinforcements": reinf,
+		"formation_kind": "flank_pincer" if st in ["horn_alarm_rally", "coordinated_engage"] else "camp_routine",
+		"raid_pressure_delta": 0.25 if st == "coordinated_engage" else (0.15 if st == "horn_alarm_rally" else 0.0),
+	}
+
+
+func _apply_collective_camp_orders_to_runtime(camp: Dictionary, decision: Dictionary) -> void:
+	camp["formation_kind"] = str(decision.get("formation_kind", "camp_routine"))
+	camp["last_collective_decision"] = decision.duplicate(true)
+	var orders_by_id: Dictionary = {}
+	for ov: Variant in (decision.get("member_orders", []) as Array):
+		if ov is Dictionary:
+			var od: Dictionary = ov as Dictionary
+			var aid: String = str(od.get("actor_id", ""))
+			if not aid.is_empty():
+				orders_by_id[aid] = od
+	var can_sync_eco: bool = _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override") and _npc_ecology.has_method("get_creature_by_id")
+	for m_v: Variant in (camp.get("roster", []) as Array):
+		if not (m_v is Dictionary):
+			continue
+		var m: Dictionary = m_v as Dictionary
+		var mid: String = str(m.get("actor_id", ""))
+		if not orders_by_id.has(mid):
+			continue
+		var ord: Dictionary = orders_by_id[mid] as Dictionary
+		m["intent"] = str(ord.get("intent", m.get("intent", "campfire_banter")))
+		m["order_kind"] = str(ord.get("order_kind", ""))
+		m["target_pos"] = _arr_to_vec3(ord.get("target_pos", null), m.get("pos", camp.get("center", Vector3.ZERO)) as Vector3)
+		m["formation_slot_index"] = ord.get("formation_slot_index", null)
+		m["support_target_actor_id"] = ord.get("support_target_actor_id", null)
+		var sclip: String = str(ord.get("species_clip", ""))
+		if not sclip.is_empty():
+			m["species_clip"] = sclip
+		if can_sync_eco:
+			var existing: Variant = _npc_ecology.call("get_creature_by_id", mid)
+			if existing is Dictionary and not (existing as Dictionary).is_empty():
+				_npc_ecology.call("apply_creature_state_override", mid, {
+					"tactical_order": str(ord.get("order_kind", "")),
+					"emergent_state": str(ord.get("species_clip", ord.get("intent", ""))),
+					"override_ai_ttl_s": 1.0,
+				})
+
+
+func resolve_civic_npc_cluster_step(
+	profession: String,
+	phase: String,
+	weather: String = "clear",
+	war_alert: String = "peace",
+	extra_ctx: Dictionary = {}
+) -> Dictionary:
+	var payload: Dictionary = extra_ctx.duplicate(true)
+	payload["profession"] = profession.strip_edges().to_lower()
+	payload["schedule_phase"] = phase.strip_edges().to_lower()
+	payload["weather"] = weather.strip_edges().to_lower()
+	payload["war_alert"] = war_alert.strip_edges().to_lower()
+	var out: Dictionary = {}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("choreograph_npc_daily_json"):
+		var raw: String = str(agent.call("choreograph_npc_daily_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			out = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+	if out.is_empty():
+		var is_raid: bool = payload["war_alert"] == "raid"
+		var is_guard: bool = payload["profession"] == "guard"
+		out = {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"profession": payload["profession"],
+			"schedule_phase": payload["schedule_phase"],
+			"weather": payload["weather"],
+			"war_alert": payload["war_alert"],
+			"daily_activity": "respond_to_alert" if (is_guard and is_raid) else ("evacuate" if is_raid else "work"),
+			"primary_action": "salute_guard" if is_guard else "walk",
+			"upper_overlay": null,
+			"facial_expression": "alert" if is_raid else "calm",
+			"head_look_mode": "scan_horizon" if is_guard else "free",
+			"transition_blend_ms": 240,
+		}
+	var cache_key: String = "%s:%s" % [payload["profession"], payload["schedule_phase"]]
+	_last_civic_cluster_actions[cache_key] = out.duplicate(true)
+	return out
+
+
+func resolve_guard_raid_intercept(
+	guard_ids: Array,
+	raid_origin: Vector3,
+	vip_pos: Vector3,
+	options: Dictionary = {}
+) -> Dictionary:
+	if guard_ids.is_empty():
+		return {"ok": false, "reason": "no_guards_available", "slots": [], "squad_directives": []}
+	var protect_vip: bool = bool(options.get("protect_vip", vip_pos.distance_to(raid_origin) > 3.0))
+	var formation_kind: String = "ProtectiveRing" if protect_vip else "Phalanx"
+	var anchor_pos: Vector3 = vip_pos if protect_vip else (raid_origin.lerp(vip_pos, 0.5))
+	var diff_xz: Vector2 = Vector2(raid_origin.x - anchor_pos.x, raid_origin.z - anchor_pos.z)
+	var facing_xz: Array = [diff_xz.x, diff_xz.y] if diff_xz.length() > 0.01 else [0.0, 1.0]
+	var spacing_m: float = maxf(1.2, float(options.get("spacing_m", 2.4)))
+	var commander_id: String = str(options.get("commander_id", str(guard_ids[0])))
+	var vip_ally_id: String = str(options.get("vip_ally_id", "vip_merchant"))
+	var primary_target_id: String = str(options.get("primary_target_id", "raid_leader"))
+	var agent: Node = _ensure_rust_npc_agent()
+
+	var all_slots: Array = []
+	var squads_brief: Array = []
+	var backend: String = "gdscript_minimal_fallback"
+	var batch_size: int = 6
+	var squad_count: int = mini(4, int(ceili(float(guard_ids.size()) / float(batch_size))))
+	for sq_idx: int in range(squad_count):
+		var start_i: int = sq_idx * batch_size
+		var end_i: int = mini(guard_ids.size(), start_i + batch_size)
+		var members_payload: Array = []
+		var member_ids: Array[String] = []
+		for gi: int in range(start_i, end_i):
+			var gid: String = str(guard_ids[gi])
+			member_ids.append(gid)
+			members_payload.append({
+				"member_id": gid,
+				"role": "tank" if (gi == start_i) else "warrior",
+				"alive": true,
+				"legs_intact": true,
+			})
+		squads_brief.append({
+			"squad_index": sq_idx,
+			"member_ids": member_ids,
+			"living_count": member_ids.size(),
+			"has_healer": false,
+			"has_tank": true,
+			"avg_hp_ratio01": 1.0,
+			"reachable_to_primary": true,
+			"flank_corridor_open": sq_idx >= 1,
+			"trap_hazard_available": false,
+			"friendly_fire_safe": true,
+		})
+		var slot_parsed: Dictionary = {}
+		if agent != null and agent.has_method("compute_formation_slots_json"):
+			var f_payload: Dictionary = {
+				"formation_kind": formation_kind,
+				"squad_index": sq_idx,
+				"origin": [anchor_pos.x, anchor_pos.y, anchor_pos.z],
+				"facing_xz": facing_xz,
+				"spacing_m": spacing_m,
+				"members": members_payload,
+				"target_pos": [raid_origin.x, raid_origin.y, raid_origin.z],
+			}
+			var raw_f: String = str(agent.call("compute_formation_slots_json", JSON.stringify(f_payload)))
+			var pf: Variant = JSON.parse_string(raw_f)
+			if pf is Dictionary and bool((pf as Dictionary).get("ok", false)):
+				slot_parsed = pf as Dictionary
+				backend = "SeedNpcAgentNode"
+		if not slot_parsed.is_empty():
+			for sv: Variant in (slot_parsed.get("slots", []) as Array):
+				all_slots.append(sv)
+		else:
+			for mi: int in range(member_ids.size()):
+				var ang: float = TAU * float(mi) / float(maxi(1, member_ids.size()))
+				var off_x: float = cos(ang) * spacing_m
+				var off_z: float = sin(ang) * spacing_m
+				all_slots.append({
+					"seat_index": mi,
+					"member_id": member_ids[mi],
+					"role": "tank" if mi == 0 else "warrior",
+					"world_pos": [anchor_pos.x + off_x, anchor_pos.y, anchor_pos.z + off_z],
+					"offset_xz": [off_x, off_z],
+					"is_frontline": true,
+					"path_clear": true,
+					"line_of_fire_clear": true,
+				})
+
+	var plan_parsed: Dictionary = {}
+	if agent != null and agent.has_method("plan_squad_tactics_json"):
+		var t_payload: Dictionary = {
+			"encounter_id": str(options.get("encounter_id", "guard_raid_intercept")),
+			"tick": maxi(0, _last_tick),
+			"primary_target_id": primary_target_id,
+			"vip_ally_id": vip_ally_id if protect_vip else "",
+			"commander": {
+				"commander_id": commander_id,
+				"present_in_encounter": true,
+				"alive": true,
+				"authorized": true,
+				"squad_index": 0,
+			},
+			"squads": squads_brief,
+		}
+		var raw_t: String = str(agent.call("plan_squad_tactics_json", JSON.stringify(t_payload)))
+		var pt: Variant = JSON.parse_string(raw_t)
+		if pt is Dictionary and bool((pt as Dictionary).get("ok", false)):
+			plan_parsed = pt as Dictionary
+			backend = "SeedNpcAgentNode"
+	if plan_parsed.is_empty():
+		var fb_dirs: Array = []
+		for sb_v: Variant in squads_brief:
+			var sb: Dictionary = sb_v as Dictionary
+			fb_dirs.append({
+				"squad_index": int(sb.get("squad_index", 0)),
+				"directive": "protect_vip" if protect_vip else "focus_target",
+				"tactics_order": "protect_ally" if protect_vip else "focus_healer",
+				"target_unit_id": primary_target_id if not protect_vip else null,
+				"protect_unit_id": vip_ally_id if protect_vip else null,
+				"issued_by_commander": commander_id,
+				"reason": "gdscript_minimal_fallback",
+			})
+		plan_parsed = {
+			"ok": true,
+			"commander_active": true,
+			"commander_id": commander_id,
+			"squad_directives": fb_dirs,
+			"warnings": [],
+		}
+
+	var result: Dictionary = {
+		"ok": true,
+		"backend": backend,
+		"formation_kind": formation_kind,
+		"anchor_pos": anchor_pos,
+		"raid_origin": raid_origin,
+		"slots": all_slots,
+		"raid_plan": plan_parsed,
+		"squad_directives": plan_parsed.get("squad_directives", []),
+	}
+	_last_guard_intercept_plan = result.duplicate(true)
+	return result
+
+
+func get_last_guard_intercept_plan() -> Dictionary:
+	return _last_guard_intercept_plan.duplicate(true)
+
+
 func unregister_monster_camp(camp_id: String) -> bool:
 	return _monster_camps.erase(camp_id.strip_edges())
 
@@ -593,6 +976,8 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 		camp["state"] = "horn_alarm_rally"
 		camp["alert_level"] = 2
 		camp["alarm_propagated"] = true
+		camp["elapsed_alarm_s"] = 0.0
+		camp["last_intruder_pos"] = intruder_pos
 		triggered_horn = true
 		for m_v: Variant in roster:
 			if not (m_v is Dictionary):
@@ -628,6 +1013,7 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 	elif susp >= 0.80:
 		camp["state"] = "coordinated_engage"
 		camp["alert_level"] = 3
+		camp["last_intruder_pos"] = intruder_pos
 		for m_v: Variant in roster:
 			if m_v is Dictionary:
 				var m: Dictionary = m_v as Dictionary
@@ -743,12 +1129,17 @@ func step_monster_camps(delta: float, hour_f: float, weather_id: String = "clear
 	var is_raid_window: bool = hour_f >= 18.5 or hour_f < 5.0
 	_active_camp_raid_pressures.clear()
 
+	var relay_queue: Array[Dictionary] = []
 	for cid_v: Variant in _monster_camps.keys():
 		var cid: String = str(cid_v)
 		var camp: Dictionary = _monster_camps[cid] as Dictionary
 		var st: String = str(camp.get("state", "calm_routine"))
 		var timer_s: float = float(camp.get("state_timer_s", 0.0)) + dt
 		camp["state_timer_s"] = timer_s
+		if st in ["horn_alarm_rally", "coordinated_engage"]:
+			camp["elapsed_alarm_s"] = float(camp.get("elapsed_alarm_s", 0.0)) + dt
+		else:
+			camp["elapsed_alarm_s"] = 0.0
 
 		if st == "horn_alarm_rally" and timer_s >= CAMP_ALARM_CHANNEL_SEC:
 			camp["state"] = "coordinated_engage"
@@ -765,6 +1156,8 @@ func step_monster_camps(delta: float, hour_f: float, weather_id: String = "clear
 				camp["alert_level"] = 0
 				camp["alarm_propagated"] = false
 				camp["bait_active"] = false
+				camp["elapsed_alarm_s"] = 0.0
+				camp["last_intruder_pos"] = null
 				camp["state_timer_s"] = 0.0
 				st = "calm_routine"
 
@@ -800,25 +1193,70 @@ func step_monster_camps(delta: float, hour_f: float, weather_id: String = "clear
 					m["intent"] = base_intent
 					m["is_dozing"] = (base_intent == "sentry_doze_nod")
 
+		var collective: Dictionary = decide_camp_collective(camp, hour_f, weather_id, camp.get("last_intruder_pos", null))
+		var next_st: String = str(collective.get("camp_state", st))
+		if next_st in CAMP_STATES and next_st != st:
+			camp["state"] = next_st
+			st = next_st
+			if st == "retreat_burrow":
+				camp["alert_level"] = 3
+		_apply_collective_camp_orders_to_runtime(camp, collective)
+
+		var reinf_count: int = int(collective.get("spawn_burrow_reinforcements", 0))
+		if reinf_count > 0 and int(camp.get("burrow_reinforcements_spawned", 0)) < reinf_count:
+			var delta_spawn: int = reinf_count - int(camp.get("burrow_reinforcements_spawned", 0))
+			camp["burrow_reinforcements_spawned"] = reinf_count
+			if _context != null:
+				_context.emit_domain_event(&"society.camp_burrow_reinforcement", {
+					"camp_id": cid,
+					"spawn_count": delta_spawn,
+					"lair_tier": int(camp.get("lair_tier", 1)),
+					"burrow_entry_pos": _vec3_to_arr(camp.get("burrow_entry_pos", camp.get("center", Vector3.ZERO))),
+				}, _last_tick)
+
+		for relay_v: Variant in (collective.get("relay_alarm_to_camps", []) as Array):
+			var target_cid: String = str(relay_v).strip_edges()
+			if not target_cid.is_empty() and target_cid != cid and _monster_camps.has(target_cid):
+				var t_camp: Dictionary = _monster_camps[target_cid] as Dictionary
+				if not bool(t_camp.get("alarm_propagated", false)) and int(t_camp.get("alert_level", 0)) < 2:
+					var intr_pos: Vector3 = _arr_to_vec3(camp.get("last_intruder_pos", null), camp.get("center", Vector3.ZERO) as Vector3)
+					relay_queue.append({"target_camp_id": target_cid, "source_camp_id": cid, "intruder_pos": intr_pos})
+
 		var diurnal: String = str(camp.get("diurnal_type", "diurnal"))
-		var raiding_now: bool = is_raid_window and (diurnal in ["nocturnal", "crepuscular"] or st in ["horn_alarm_rally", "coordinated_engage"]) and st != "retreat_burrow"
+		var pressure_delta: float = float(collective.get("raid_pressure_delta", 0.0))
+		var raiding_now: bool = ((is_raid_window and diurnal in ["nocturnal", "crepuscular"]) or st in ["horn_alarm_rally", "coordinated_engage"]) and st != "retreat_burrow"
 		camp["raid_pressure_active"] = raiding_now
 		if raiding_now:
 			var cp: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+			var base_intensity: float = 0.85 if st == "coordinated_engage" else 0.45
 			_active_camp_raid_pressures.append({
 				"camp_id": cid,
 				"archetype": str(camp.get("archetype", "")),
 				"faction": str(camp.get("faction", "")),
+				"lair_tier": int(camp.get("lair_tier", 1)),
 				"center": cp,
 				"alarm_radius_m": float(camp.get("alarm_radius_m", 46.0)),
 				"state": st,
-				"intensity_01": 0.85 if st == "coordinated_engage" else 0.45,
+				"formation_kind": str(camp.get("formation_kind", "camp_routine")),
+				"intensity_01": clampf(base_intensity + maxf(0.0, pressure_delta) * 0.25, 0.1, 1.0),
 			})
+
+	var relayed_count: int = 0
+	for rq: Dictionary in relay_queue:
+		var r_res: Dictionary = trigger_camp_intruder_sighting(
+			str(rq["target_camp_id"]),
+			"lookout",
+			rq["intruder_pos"] as Vector3,
+			0.75
+		)
+		if bool(r_res.get("ok", false)):
+			relayed_count += 1
 
 	return {
 		"camp_count": _monster_camps.size(),
 		"phase_slot": phase_slot,
 		"raid_pressure_count": _active_camp_raid_pressures.size(),
+		"relayed_alarms": relayed_count,
 	}
 
 
@@ -1005,6 +1443,14 @@ func step_society_schedules(delta: float) -> void:
 	if _camp_sim_accum >= 0.25 and not _monster_camps.is_empty():
 		step_monster_camps(_camp_sim_accum, hour_f, w_id)
 		_camp_sim_accum = 0.0
+
+	_guard_intercept_accum += delta
+	if _guard_intercept_accum >= 1.0 and not _active_camp_raid_pressures.is_empty():
+		_guard_intercept_accum = 0.0
+		var top_raid: Dictionary = _active_camp_raid_pressures[0]
+		var raid_pos: Vector3 = top_raid.get("center", Vector3.ZERO) as Vector3
+		var vip_anchor: Vector3 = _npc_station_anchors.get("market_plaza", raid_pos) as Vector3
+		resolve_guard_raid_intercept(["guard_01", "guard_02", "guard_03", "guard_04"], raid_pos, vip_anchor)
 
 	_current_weather_id = w_id.strip_edges().to_lower()
 	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
@@ -1665,6 +2111,9 @@ func cleanup_society_runtime() -> void:
 	_monster_camps.clear()
 	_active_camp_raid_pressures.clear()
 	_camp_sim_accum = 0.0
+	_guard_intercept_accum = 0.0
+	_last_guard_intercept_plan.clear()
+	_last_civic_cluster_actions.clear()
 
 
 func _on_living_caravan_arrived(caravan_id: String, destination_district: String, trip_count: int) -> void:
@@ -1743,13 +2192,14 @@ func _on_tick_simulation(tick: int) -> void:
 	for npc_id: String in _npc_schedules.keys():
 		var rec: Dictionary = _npc_schedules[npc_id] as Dictionary
 		rec["last_tick"] = tick
-	if is_living_society_v2_active() and _world() == null:
+	if _world() == null:
 		var dt_s: float = 1.0 / float(maxi(1, _context.fixed_tick_rate_hz if _context != null else 20))
 		var clock_svc: Variant = _peer(&"world_clock")
 		var hour_f: float = float(clock_svc.call("get_world_hour")) if (clock_svc != null and clock_svc.has_method("get_world_hour")) else 9.5
-		_living_society_v2.step_society(dt_s, hour_f, "clear")
+		if is_living_society_v2_active():
+			_living_society_v2.step_society(dt_s, hour_f, _current_weather_id)
 		if not _monster_camps.is_empty():
-			step_monster_camps(dt_s, hour_f, "clear")
+			step_monster_camps(dt_s, hour_f, _current_weather_id)
 
 
 func _on_capture_state() -> Dictionary:
