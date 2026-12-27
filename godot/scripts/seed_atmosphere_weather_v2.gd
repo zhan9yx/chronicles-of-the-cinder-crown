@@ -23,6 +23,7 @@ enum EverydayWeather {
 	STORM = 3,
 	SNOW = 4,
 	VALLEY_MIST = 5,
+	ASHFALL = 6,
 }
 
 enum AnomalousEventMode {
@@ -39,6 +40,32 @@ const PARTICLE_PROCESS_SHADER_PATH: String = "res://shaders/seed_particles.gdsha
 const PARTICLE_DRAW_SHADER_PATH: String = "res://shaders/seed_soft_particle.gdshader"
 const MIST_SHADER_PATH: String = "res://shaders/seed_mist.gdshader"
 const MIST_VISIBILITY_DENSITY_EPSILON: float = 0.0005
+const ASHFALL_WEATHER_CURTAIN_ASSET_ID: String = "w16_volcanic_ashfall_curtain"
+const ASHFALL_VOLCANIC_BIOMES: Array[String] = ["volcanic_ash"]
+const ASHFALL_VOLCANIC_SUB_BIOMES: Array[String] = ["cinder_charred_thicket"]
+const ASHFALL_INCLEMENT_WEATHERS: Array[String] = ["overcast", "rain", "storm", "snow", "valley_mist"]
+const ASHFALL_ATMOSPHERE_PROFILE: Dictionary = {
+	"curtain_asset_id": ASHFALL_WEATHER_CURTAIN_ASSET_ID,
+	"mode": "volcanic_ashfall_cinder_curtain",
+	"weather_kind": "volcanic_cinder_ashfall",
+	"fog_density": 0.036,
+	"ash_accumulation_factor": 0.9,
+	"ember_drift_factor": 0.78,
+	"wind_drift_mps": 5.4,
+	"ambient_warmth": 0.62,
+	"vol_fog_albedo": Color(0.361, 0.310, 0.286, 1.0),
+	"vol_fog_emission": Color(0.231, 0.094, 0.043, 1.0),
+	"vol_fog_anisotropy": 0.44,
+	"vol_fog_height_falloff": 0.17,
+	"vol_fog_length_m": 64.0,
+	"vol_fog_ambient_inject": 0.32,
+	"vol_fog_sky_affect": 0.76,
+	"ash_color_pale": Color(0.569, 0.533, 0.510, 1.0),
+	"ash_color_drift": Color(0.451, 0.412, 0.392, 1.0),
+	"ash_color_char": Color(0.188, 0.161, 0.153, 1.0),
+	"ember_color_bright": Color(1.0, 0.608, 0.180, 1.0),
+	"ember_color_deep": Color(0.620, 0.169, 0.086, 1.0),
+}
 
 const CONDITION_IDS: Array[String] = [
 	"dawn_clear",
@@ -194,6 +221,7 @@ var _gutter_runoff_01: float = 0.0
 var _specular_response_01: float = 0.0
 var _sky_overcast_01: float = 0.18
 var _explicit_condition_id: String = ""
+var _explicit_weather_override: bool = false
 var _biome_context: Dictionary = {}
 var _last_lighting_frame: Dictionary = {}
 var _is_shut_down: bool = false
@@ -434,6 +462,7 @@ func apply_condition(condition_id: String, immediate: bool = true) -> Dictionary
 		key = "noon_clear"
 	var preset: Dictionary = CONDITION_PRESETS[key]
 	_explicit_condition_id = key
+	_explicit_weather_override = false
 	day_phase01 = float(preset["day_phase01"])
 	everyday_weather = int(preset["everyday_weather"]) as EverydayWeather
 	_sky_overcast_01 = float(preset["sky_overcast_01"])
@@ -450,9 +479,10 @@ func apply_condition(condition_id: String, immediate: bool = true) -> Dictionary
 func get_active_condition_id() -> String:
 	if not _explicit_condition_id.is_empty() and _explicit_condition_id in CONDITION_IDS:
 		return _explicit_condition_id
-	if everyday_weather == EverydayWeather.RAIN or everyday_weather == EverydayWeather.STORM:
+	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
+	if eff_weather == EverydayWeather.RAIN or eff_weather == EverydayWeather.STORM:
 		return "rain"
-	if everyday_weather == EverydayWeather.OVERCAST:
+	if eff_weather == EverydayWeather.OVERCAST or eff_weather == EverydayWeather.ASHFALL:
 		return "overcast"
 	var hour: float = fposmod(day_phase01 * 24.0, 24.0)
 	if hour < 5.5 or hour >= 20.5:
@@ -464,15 +494,52 @@ func get_active_condition_id() -> String:
 	return "noon_clear"
 
 
+func _is_volcanic_ash_biome_context() -> bool:
+	if _biome_context.is_empty():
+		return false
+	var biome_id: String = str(_biome_context.get("biome_id", "")).strip_edges().to_lower()
+	var sub_biome_id: String = str(_biome_context.get("sub_biome_id", "")).strip_edges().to_lower()
+	return (sub_biome_id in ASHFALL_VOLCANIC_SUB_BIOMES) or (biome_id in ASHFALL_VOLCANIC_BIOMES)
+
+
+## Smoothly bias inclement weather into "ashfall" inside cinder_charred_thicket / volcanic_ash
+## contexts while preserving zero-drift defaults for non-volcanic biomes and explicit overrides.
+func resolve_biome_weather_bias(base_weather_id: String = "") -> String:
+	var resolved_base: String = base_weather_id.strip_edges().to_lower()
+	if resolved_base.is_empty():
+		resolved_base = _everyday_weather_to_id(everyday_weather)
+	if resolved_base == "ashfall":
+		return "ashfall"
+	if _explicit_weather_override or not _explicit_condition_id.is_empty():
+		return resolved_base
+	if _is_volcanic_ash_biome_context() and (resolved_base in ASHFALL_INCLEMENT_WEATHERS):
+		return "ashfall"
+	return resolved_base
+
+
+func get_active_weather_id() -> String:
+	if everyday_weather == EverydayWeather.ASHFALL:
+		return "ashfall"
+	return resolve_biome_weather_bias(_everyday_weather_to_id(everyday_weather))
+
+
+func _get_effective_everyday_weather() -> EverydayWeather:
+	if get_active_weather_id() == "ashfall":
+		return EverydayWeather.ASHFALL
+	return everyday_weather
+
+
 func get_weather_telemetry() -> Dictionary:
 	_sync_from_authoritative_frame()
-	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	var active_weather_id: String = get_active_weather_id()
+	var eff_weather: EverydayWeather = EverydayWeather.ASHFALL if active_weather_id == "ashfall" else everyday_weather
+	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	var fog_density: float = _resolve_effective_fog_density()
 	var sun_elev_deg: float = rad_to_deg(_solar_elevation_rad)
-	return {
+	var out: Dictionary = {
 		"condition_id": get_active_condition_id(),
 		"everyday_weather": get_everyday_weather_name(),
-		"weather_id": _everyday_weather_to_id(everyday_weather),
+		"weather_id": active_weather_id,
 		"wetness_01": _wet_gloss_01,
 		"puddle_fill_01": _puddle_fill_01,
 		"rain_intensity_01": _rain_intensity_01,
@@ -489,6 +556,9 @@ func get_weather_telemetry() -> Dictionary:
 		"wind_vector": _wind_vector,
 		"wind_speed_mps": _wind_vector.length(),
 	}
+	if active_weather_id == "ashfall":
+		out["weather_curtain_id"] = ASHFALL_WEATHER_CURTAIN_ASSET_ID
+	return out
 
 
 func register_lantern_light(light: OmniLight3D) -> void:
@@ -616,17 +686,19 @@ func get_biome_context() -> Dictionary:
 
 
 ## Switch everyday Opt 2 weather state (never triggers Opt 3 anomalous events).
-func set_everyday_weather(weather: Variant) -> Dictionary:
+func set_everyday_weather(weather: Variant, explicit_override: bool = false) -> Dictionary:
 	_explicit_condition_id = ""
+	_explicit_weather_override = explicit_override
 	var next: EverydayWeather = _parse_everyday_weather(weather)
 	if next != everyday_weather:
 		# A wet surface alone is insufficient evidence of suspended liquid droplets.
 		# Storm includes ash in the desktop weather mapping, so only Rain seeds mist.
 		_post_rain_s = AtmosphereController.POST_RAIN_SUNBREAK_SEC if everyday_weather == EverydayWeather.RAIN and next == EverydayWeather.CLEAR else 0.0
 	everyday_weather = next
-	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
+	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	_sky_overcast_01 = float(ev["cloud_cover"])
-	_rain_intensity_01 = _target_rain_intensity(everyday_weather)
+	_rain_intensity_01 = _target_rain_intensity(eff_weather)
 	_recompute_hydrology_metrics()
 	_apply_atmosphere_state(false, true, false)
 	return get_weather_state()
@@ -685,9 +757,10 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO, indoo
 		_sync_from_authoritative_frame()
 
 	# Smoothly accumulate/melt snow dusting, rainfall intensity, surface wetness, and puddles
-	var ev: Dictionary = _get_everyday_profile(everyday_weather)
-	var target_snow: float = 0.85 if everyday_weather == EverydayWeather.SNOW else 0.0
-	var target_rain: float = _target_rain_intensity(everyday_weather)
+	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
+	var ev: Dictionary = _get_everyday_profile(eff_weather)
+	var target_snow: float = 0.85 if eff_weather == EverydayWeather.SNOW else 0.0
+	var target_rain: float = _target_rain_intensity(eff_weather)
 	var target_wet: float = float(ev["wetness_target"])
 	var target_overcast: float = float(ev["cloud_cover"])
 
@@ -699,7 +772,7 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO, indoo
 	var wet_rate: float = 1.15
 	if target_wet < _wet_gloss_01:
 		wet_rate = 0.20 + 0.35 * _daylight_factor + 0.025 * _wind_speed_mps
-	elif everyday_weather == EverydayWeather.STORM:
+	elif eff_weather == EverydayWeather.STORM:
 		wet_rate = 1.45
 	_wet_gloss_01 = lerpf(_wet_gloss_01, target_wet, clampf(dt * wet_rate, 0.0, 1.0))
 	if target_wet <= 0.001 and _wet_gloss_01 < 0.005:
@@ -708,7 +781,7 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO, indoo
 	# Puddles only pool once surface saturates during active precipitation, and drain slower
 	var target_puddle: float = 0.0
 	if _rain_intensity_01 > 0.15 and _wet_gloss_01 > 0.30:
-		target_puddle = 0.90 if everyday_weather == EverydayWeather.STORM else 0.76
+		target_puddle = 0.90 if eff_weather == EverydayWeather.STORM else 0.76
 	var puddle_rate: float = 0.45 if target_puddle > _puddle_fill_01 else (0.14 + 0.24 * _daylight_factor)
 	_puddle_fill_01 = lerpf(_puddle_fill_01, target_puddle, clampf(dt * puddle_rate, 0.0, 1.0))
 	if target_puddle <= 0.001 and _puddle_fill_01 < 0.005:
@@ -761,12 +834,14 @@ func get_last_lighting_frame() -> Dictionary:
 
 ## Pure state/intent producer: returns canonical weather & time intent without mutating scene nodes.
 func produce_lighting_intent() -> Dictionary:
-	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	var active_weather_id: String = get_active_weather_id()
+	var eff_weather: EverydayWeather = EverydayWeather.ASHFALL if active_weather_id == "ashfall" else everyday_weather
+	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	var intent: Dictionary = {
 		"producer": "SeedAtmosphereWeatherV2",
 		"time_of_day_h": fposmod(day_phase01 * 24.0, 24.0),
 		"day_phase01": fposmod(day_phase01, 1.0),
-		"weather_id": _everyday_weather_to_id(everyday_weather),
+		"weather_id": active_weather_id,
 		"wetness": clampf(maxf(_wet_gloss_01, float(ev["wetness_target"])), 0.0, 1.0),
 		"wind_vec": _wind_vector,
 		"cloud_cover": float(ev["cloud_cover"]),
@@ -777,6 +852,8 @@ func produce_lighting_intent() -> Dictionary:
 		"anomalous_active": _anomalous_mode != AnomalousEventMode.NONE,
 		"quality_tier": SeedLightingFrame.normalize_quality_tier(quality_tier),
 	}
+	if active_weather_id == "ashfall":
+		intent["weather_curtain_id"] = ASHFALL_WEATHER_CURTAIN_ASSET_ID
 	if not _biome_context.is_empty():
 		intent["biome_atmo"] = _biome_context.duplicate(true)
 	return intent
@@ -794,6 +871,8 @@ func get_everyday_weather_name() -> String:
 			return "Snow"
 		EverydayWeather.VALLEY_MIST:
 			return "ValleyMist"
+		EverydayWeather.ASHFALL:
+			return "Ashfall"
 		_:
 			return "Clear"
 
@@ -818,10 +897,12 @@ func get_weather_state() -> Dictionary:
 	var precip_emitting: bool = _precip_particles != null and is_instance_valid(_precip_particles) and _precip_particles.emitting
 	var anom_emitting: bool = _anomalous_particles != null and is_instance_valid(_anomalous_particles) and _anomalous_particles.emitting
 	var fog_density: float = _resolve_effective_fog_density()
-	return {
+	var active_weather_id: String = get_active_weather_id()
+	var state: Dictionary = {
 		"atmosphere_tier": "Opt3_AnomalousEvent" if _anomalous_mode != AnomalousEventMode.NONE else "Opt2_Everyday",
 		"condition_id": get_active_condition_id(),
 		"everyday_weather": get_everyday_weather_name(),
+		"weather_id": active_weather_id,
 		"anomalous_mode": get_anomalous_mode_name(),
 		"anomalous_active": _anomalous_mode != AnomalousEventMode.NONE,
 		"anomalous_event_id": _anomalous_event_id,
@@ -861,6 +942,9 @@ func get_weather_state() -> Dictionary:
 		"quality_tier": get_quality_tier(),
 		"lighting_writer": SeedLightingFrame.WRITER_ID,
 	}
+	if active_weather_id == "ashfall":
+		state["weather_curtain_id"] = ASHFALL_WEATHER_CURTAIN_ASSET_ID
+	return state
 
 
 func shutdown() -> Dictionary:
@@ -945,6 +1029,7 @@ func shutdown() -> Dictionary:
 	_gutter_runoff_01 = 0.0
 	_specular_response_01 = 0.0
 	_explicit_condition_id = ""
+	_explicit_weather_override = false
 	_biome_context.clear()
 	_is_shut_down = true
 
@@ -1059,7 +1144,7 @@ func _ensure_volumetric_and_particle_nodes() -> void:
 
 
 func _recompute_wind_vector() -> void:
-	var profile: Dictionary = _get_everyday_profile(everyday_weather)
+	var profile: Dictionary = _get_everyday_profile(_get_effective_everyday_weather())
 	var base_speed: float = float(profile["wind_speed_mps"])
 	if _anomalous_mode == AnomalousEventMode.ASH_TEMPEST:
 		base_speed = maxf(base_speed, 13.5)
@@ -1149,14 +1234,22 @@ func _apply_atmosphere_state(
 		var fog_d: Dictionary = resolved_frame.get("fog", {}) as Dictionary
 		vol_albedo = fog_d.get("volumetric_fog_albedo", vol_albedo) as Color
 
-	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
+	var ev: Dictionary = _get_everyday_profile(eff_weather)
 	var local_mist_density: float = float(ev["valley_mist_density"])
 	if _anomalous_mode != AnomalousEventMode.NONE:
 		var an: Dictionary = _get_anomalous_fx_profile(_anomalous_mode)
 		local_mist_density = maxf(local_mist_density, float(an["valley_mist_density"]))
 
 	if _native_valley_fog_material != null:
-		_native_valley_fog_material.density = clampf(local_mist_density * 0.22, 0.0, 0.054)
+		if eff_weather == EverydayWeather.ASHFALL:
+			_native_valley_fog_material.density = clampf(float(ASHFALL_ATMOSPHERE_PROFILE["fog_density"]), 0.0, 0.054)
+			_native_valley_fog_material.height_falloff = float(ASHFALL_ATMOSPHERE_PROFILE["vol_fog_height_falloff"])
+			_native_valley_fog_material.emission = ASHFALL_ATMOSPHERE_PROFILE["vol_fog_emission"] as Color
+		else:
+			_native_valley_fog_material.density = clampf(local_mist_density * 0.22, 0.0, 0.054)
+			_native_valley_fog_material.height_falloff = 0.32
+			_native_valley_fog_material.emission = Color(0.0, 0.0, 0.0, 1.0)
 		_native_valley_fog_material.albedo = vol_albedo
 	elif _valley_fog_material != null:
 		_valley_fog_material.set_shader_parameter("mist_density", clampf(local_mist_density, 0.0, 0.45))
@@ -1261,16 +1354,39 @@ func _apply_lantern_lift() -> void:
 func _configure_precipitation_particles() -> void:
 	if _precip_particles == null or not is_instance_valid(_precip_particles):
 		return
+	var eff_weather: EverydayWeather = _get_effective_everyday_weather()
 	var active: bool = (
-		everyday_weather == EverydayWeather.RAIN
-		or everyday_weather == EverydayWeather.STORM
-		or everyday_weather == EverydayWeather.SNOW
+		eff_weather == EverydayWeather.RAIN
+		or eff_weather == EverydayWeather.STORM
+		or eff_weather == EverydayWeather.SNOW
+		or eff_weather == EverydayWeather.ASHFALL
 	)
 	_precip_particles.emitting = active
 	if not active or _precip_process_mat == null or _precip_draw_mat == null:
 		return
 
-	if everyday_weather == EverydayWeather.SNOW:
+	if eff_weather == EverydayWeather.ASHFALL:
+		var ash_pale: Color = ASHFALL_ATMOSPHERE_PROFILE["ash_color_pale"] as Color
+		var ash_char: Color = ASHFALL_ATMOSPHERE_PROFILE["ash_color_char"] as Color
+		_precip_particles.amount = 420
+		_precip_particles.lifetime = 4.2
+		_precip_process_mat.set_shader_parameter("emit_direction", Vector3(0.74, -0.58, 0.35).normalized())
+		_precip_process_mat.set_shader_parameter("spread_rad", deg_to_rad(38.0))
+		_precip_process_mat.set_shader_parameter("initial_velocity_min", 0.95)
+		_precip_process_mat.set_shader_parameter("initial_velocity_max", 2.85)
+		_precip_process_mat.set_shader_parameter("gravity", Vector3(0.38, -0.52, 0.22))
+		_precip_process_mat.set_shader_parameter("wind_velocity", _wind_vector * 0.62)
+		_precip_process_mat.set_shader_parameter("drag", 1.5)
+		_precip_process_mat.set_shader_parameter("spawn_radius", 5.5)
+		_precip_process_mat.set_shader_parameter("scale_min", 0.05)
+		_precip_process_mat.set_shader_parameter("scale_max", 0.13)
+		_precip_process_mat.set_shader_parameter("base_color", Color(ash_pale.r, ash_pale.g, ash_pale.b, 0.88))
+		_precip_draw_mat.set_shader_parameter("velocity_stretch", 0.12)
+		_precip_draw_mat.set_shader_parameter("max_stretch", 1.6)
+		_precip_draw_mat.set_shader_parameter("color_start", Color(ash_pale.r, ash_pale.g, ash_pale.b, 0.88))
+		_precip_draw_mat.set_shader_parameter("color_end", Color(ash_char.r, ash_char.g, ash_char.b, 0.0))
+		_precip_draw_mat.set_shader_parameter("emission_energy", 0.14)
+	elif eff_weather == EverydayWeather.SNOW:
 		_precip_particles.amount = 360
 		_precip_particles.lifetime = 3.6
 		_precip_process_mat.set_shader_parameter("emit_direction", Vector3(0.0, -1.0, 0.0))
@@ -1290,7 +1406,7 @@ func _configure_precipitation_particles() -> void:
 		_precip_draw_mat.set_shader_parameter("color_end", Color(0.84, 0.90, 0.98, 0.0))
 		_precip_draw_mat.set_shader_parameter("emission_energy", 0.08)
 	else:
-		var is_storm: bool = everyday_weather == EverydayWeather.STORM
+		var is_storm: bool = eff_weather == EverydayWeather.STORM
 		_precip_particles.amount = 640 if is_storm else 380
 		_precip_particles.lifetime = 0.95 if is_storm else 1.25
 		_precip_process_mat.set_shader_parameter("emit_direction", (Vector3(0.0, -1.0, 0.0) + _base_wind_dir * (0.42 if is_storm else 0.18)).normalized())
@@ -1423,7 +1539,7 @@ func _sync_cloud_layer() -> void:
 	_cloud_material.set_shader_parameter("wind_offset", _cloud_offset)
 	_cloud_material.set_shader_parameter("wind_direction", _base_wind_dir)
 	_cloud_material.set_shader_parameter("time_sec", _sim_time_s)
-	_cloud_material.set_shader_parameter("rain_darkening", 0.55 if weather_id == "rain" else (0.9 if weather_id in ["storm", "ash_storm"] else 0.0))
+	_cloud_material.set_shader_parameter("rain_darkening", 0.55 if weather_id == "rain" else (0.9 if weather_id in ["storm", "ash_storm"] else (0.68 if weather_id == "ashfall" else 0.0)))
 	_cloud_material.set_shader_parameter("primary_rainbow_strength", _primary_rainbow)
 	_cloud_material.set_shader_parameter("secondary_rainbow_strength", _secondary_rainbow)
 	_cloud_material.set_shader_parameter("aurora_strength", _aurora_strength)
@@ -1466,7 +1582,7 @@ func _resolve_effective_fog_density() -> float:
 			return _environment.volumetric_fog_density
 		if _environment.fog_enabled and _environment.fog_density > 0.0:
 			return _environment.fog_density
-	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	var ev: Dictionary = _get_everyday_profile(_get_effective_everyday_weather())
 	return clampf(0.0018 + float(ev["fog_bias"]) * 0.012, 0.0012, 0.032)
 
 
@@ -1535,7 +1651,7 @@ func _push_flora_uniforms(mat: ShaderMaterial) -> void:
 func _parse_everyday_weather(weather: Variant) -> EverydayWeather:
 	if weather is int:
 		var idx: int = int(weather)
-		if idx >= 0 and idx <= 5:
+		if idx >= 0 and idx <= 6:
 			return idx as EverydayWeather
 		return EverydayWeather.CLEAR
 	if weather is String:
@@ -1551,6 +1667,8 @@ func _parse_everyday_weather(weather: Variant) -> EverydayWeather:
 				return EverydayWeather.SNOW
 			"valleymist", "valley_mist", "mist", "fog":
 				return EverydayWeather.VALLEY_MIST
+			"ashfall", "ash", "volcanic_ashfall", "volcanic_cinder_ashfall":
+				return EverydayWeather.ASHFALL
 			_:
 				return EverydayWeather.CLEAR
 	return EverydayWeather.CLEAR
@@ -1588,6 +1706,8 @@ func _everyday_weather_to_id(mode: EverydayWeather) -> String:
 			return "snow"
 		EverydayWeather.VALLEY_MIST:
 			return "valley_mist"
+		EverydayWeather.ASHFALL:
+			return "ashfall"
 		_:
 			return "clear"
 
@@ -1645,6 +1765,14 @@ func _get_everyday_profile(mode: EverydayWeather) -> Dictionary:
 				"cloud_cover": 0.48,
 				"fog_bias": 0.35,
 				"wetness_target": 0.35,
+			}
+		EverydayWeather.ASHFALL:
+			return {
+				"wind_speed_mps": float(ASHFALL_ATMOSPHERE_PROFILE["wind_drift_mps"]),
+				"valley_mist_density": 0.16,
+				"cloud_cover": 0.86,
+				"fog_bias": 0.52,
+				"wetness_target": 0.0,
 			}
 		_:
 			return {

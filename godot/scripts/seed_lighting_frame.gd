@@ -58,6 +58,7 @@ const VOLUMETRIC_FOG_DENSITY_CLEAR_MIN: float = 0.0018
 const VOLUMETRIC_FOG_DENSITY_CLEAR_MAX: float = 0.0025
 const VOLUMETRIC_FOG_DENSITY_MIN: float = 0.0018
 const VOLUMETRIC_FOG_DENSITY_MAX: float = 0.0085
+const ASHFALL_WEATHER_CURTAIN_ASSET_ID: String = "w16_volcanic_ashfall_curtain"
 
 ## V5-14 wet-surface mirror-glaze prevention floors (non-puddle wet stone never collapses to 0.0 roughness).
 const WET_SURFACE_ROUGHNESS_FLOOR: float = 0.18
@@ -1208,6 +1209,8 @@ static func normalize_weather_id(raw_weather: Variant) -> String:
 			return "valley_mist"
 		"ash_storm", "ashstorm", "ash":
 			return "ash_storm"
+		"ashfall", "volcanic_ashfall", "volcanic_cinder_ashfall":
+			return "ashfall"
 		_:
 			return "clear"
 
@@ -1624,6 +1627,9 @@ static func resolve_all_conditions_frame(
 
 	var default_weather_for_cond: String = "rain" if (condition_id == "rain" or preset_id == "wet_night" or preset_id == "overcast_rain") else ("overcast" if condition_id == "overcast" else "clear")
 	var weather_id: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", default_weather_for_cond)))
+	var weather_curtain_id: String = str(weather_state.get("weather_curtain_id", "")).strip_edges()
+	if weather_curtain_id.is_empty() and weather_id == "ashfall":
+		weather_curtain_id = ASHFALL_WEATHER_CURTAIN_ASSET_ID
 	var default_wet: float = float(preset_cfg.get("wetness_default", 0.0))
 	var wetness: float = clampf(float(weather_state.get("wetness", weather_state.get("wet_gloss_01", default_wet))), 0.0, 1.0)
 	var default_rain_for_preset: float = 0.68 if preset_id == "wet_night" else (0.78 if preset_id == "overcast_rain" else (0.75 if weather_id in ["rain", "storm"] else (float(weather_state.get("rain_flux_mm_h", 0.0)) / 10.0)))
@@ -1757,6 +1763,25 @@ static func resolve_all_conditions_frame(
 				elif hot_w > 0.0:
 					sky_horizon = sky_horizon.lerp(Color(0.98, 0.76, 0.52, 1.0), hot_w)
 
+			if weather_id == "ashfall":
+				# Charred tephra haze + darkened basalt-ash sky zenith + warm ember rim bounce
+				# matching w16_volcanic_ashfall_curtain.js atmosphereProfile without blowing highlights.
+				sun_color = sun_color.lerp(Color(0.96, 0.72, 0.50, 1.0), 0.42)
+				sun_energy = minf(sun_energy * 0.78, 0.92)
+				ambient_color = ambient_color.lerp(Color(0.56, 0.34, 0.22, 1.0), 0.38)
+				sky_top = sky_top.lerp(Color(0.188, 0.161, 0.153, 1.0), 0.62)
+				sky_horizon = sky_horizon.lerp(Color(0.451, 0.365, 0.322, 1.0), 0.58)
+				ground_bottom = ground_bottom.lerp(Color(0.106, 0.094, 0.094, 1.0), 0.52)
+				ground_horizon = ground_horizon.lerp(Color(0.32, 0.24, 0.20, 1.0), 0.48)
+				sky_energy_mult = minf(sky_energy_mult, 0.68)
+				vf_albedo = Color(0.361, 0.310, 0.286, 1.0)
+				vf_emission = Color(0.231, 0.094, 0.043, 1.0)
+				vf_emission_energy = 0.06
+				vf_anisotropy = 0.44
+				glow_intensity = minf(glow_intensity, 0.32)
+				lantern_lift = maxf(lantern_lift, 1.15)
+				effective_daylight = minf(effective_daylight, raw_daylight * 0.58)
+
 			# Weather-driven volumetric fog density:
 			# - Clear midday stays ultra-crisp in [0.0018, 0.0025] (zero milky washout).
 			# - Overcast, rain, and valley mist scale cleanly via WeatherState & BiomeAtmosphere.
@@ -1764,6 +1789,9 @@ static func resolve_all_conditions_frame(
 			var weather_vf_mult: float = 1.0 + clampf(fog_bias, -0.35, 0.65) * 0.45
 			if weather_id == "valley_mist":
 				base_vf_density = maxf(base_vf_density, 0.0056)
+			elif weather_id == "ashfall":
+				base_vf_density = maxf(base_vf_density, 0.0064)
+				weather_vf_mult = maxf(weather_vf_mult, 1.08)
 			elif condition_id == "rain":
 				weather_vf_mult += rain_intensity * 0.25 + wetness * 0.12
 			elif condition_id == "overcast":
@@ -1832,6 +1860,15 @@ static func resolve_all_conditions_frame(
 		var night_base_vf: float = 0.0044 if (preset_id == "wet_night" or weather_id in ["rain", "storm"] or rain_intensity >= 0.25) else 0.0024
 		var night_vf: float = night_base_vf * night_scale * biome_fog_mult * altitude_clarity * interior_fog_damp
 		base_vf_density = clampf(night_vf, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
+		if weather_id == "ashfall":
+			sky_top = sky_top.lerp(Color(0.106, 0.094, 0.094, 1.0), 0.50)
+			sky_horizon = sky_horizon.lerp(Color(0.32, 0.21, 0.16, 1.0), 0.45)
+			ambient_color = ambient_color.lerp(Color(0.46, 0.26, 0.16, 1.0), 0.32)
+			vf_albedo = Color(0.28, 0.22, 0.20, 1.0)
+			vf_emission = Color(0.231, 0.094, 0.043, 1.0)
+			vf_emission_energy = 0.05
+			vf_anisotropy = 0.44
+			base_vf_density = clampf(maxf(base_vf_density, 0.0056), 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
 	# Apply BiomeAtmosphere + sub-biome + under-canopy tints and canopy dimming
 	if biome_sky_tint_w > 0.0:
@@ -2137,6 +2174,9 @@ static func resolve_all_conditions_frame(
 			},
 		},
 	}
+	if not weather_curtain_id.is_empty():
+		(frame["metrics"] as Dictionary)["weather_curtain_id"] = weather_curtain_id
+		(frame["intent"] as Dictionary)["weather_curtain_id"] = weather_curtain_id
 	frame["frame_signature"] = _compute_frame_signature(frame)
 	return frame
 
@@ -3961,8 +4001,10 @@ static func submit_producer_intent(
 	if update_weather:
 		# WeatherFrame flux is valid only for the matching time and weather.
 		merged.erase("measured_optics")
+		merged.erase("weather_curtain_id")
 		for k: String in [
 			"weather_id",
+			"weather_curtain_id",
 			"measured_optics",
 			"wetness",
 			"wind_vec",
