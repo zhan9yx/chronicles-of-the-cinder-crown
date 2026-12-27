@@ -40,6 +40,7 @@ pub mod quest;
 pub mod relief;
 pub mod resident_protocol;
 pub mod rng;
+pub mod seasonal_weather_and_hazards;
 pub mod seed_session;
 pub mod seed_subsystem_bridge;
 pub mod settlements;
