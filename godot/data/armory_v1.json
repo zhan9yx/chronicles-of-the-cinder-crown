@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 288,
+  "count": 294,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -13642,6 +13642,256 @@
         0.265,
         0.93,
         0.045
+      ]
+    },
+    "wpn_copperanvil_runed_war_pick": {
+      "id": "wpn_copperanvil_runed_war_pick",
+      "label": "铜砧符纹破甲战镐",
+      "pack_id": "pack_exotic_martial_weapons_and_flails",
+      "glb_path": "res://assets/catalog/wpn_copperanvil_runed_war_pick.glb",
+      "kind": "hammer",
+      "combat_set": "2h_hammer",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        -0.006,
+        0.546,
+        -0.006
+      ],
+      "secondary_m": [
+        -0.006,
+        0.234,
+        -0.006
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.006,
+        1.134,
+        -0.006
+      ],
+      "bounds_min_m": [
+        -0.288,
+        0,
+        -0.12
+      ],
+      "bounds_max_m": [
+        0.288,
+        1.152,
+        0.12
+      ]
+    },
+    "wpn_deepwell_amethyst_runeblade": {
+      "id": "wpn_deepwell_amethyst_runeblade",
+      "label": "深井紫晶黑曜符剑",
+      "pack_id": "pack_exotic_martial_weapons_and_flails",
+      "glb_path": "res://assets/catalog/wpn_deepwell_amethyst_runeblade.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.006,
+        0.198,
+        -0.006
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.006,
+        1.146,
+        -0.006
+      ],
+      "bounds_min_m": [
+        -0.204,
+        0,
+        -0.072
+      ],
+      "bounds_max_m": [
+        0.204,
+        1.152,
+        0.072
+      ]
+    },
+    "wpn_emerald_moonleaf_war_chakram": {
+      "id": "wpn_emerald_moonleaf_war_chakram",
+      "label": "翠枝银叶翡翠战轮",
+      "pack_id": "pack_exotic_martial_weapons_and_flails",
+      "glb_path": "res://assets/catalog/wpn_emerald_moonleaf_war_chakram.glb",
+      "kind": "whip",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0055,
+        0.1045,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        0.5775,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.253,
+        0,
+        -0.055
+      ],
+      "bounds_max_m": [
+        0.253,
+        0.594,
+        0.055
+      ]
+    },
+    "wpn_ironthorn_spiked_morningstar": {
+      "id": "wpn_ironthorn_spiked_morningstar",
+      "label": "铁棘黑铁狼牙晨星锤",
+      "pack_id": "pack_exotic_martial_weapons_and_flails",
+      "glb_path": "res://assets/catalog/wpn_ironthorn_spiked_morningstar.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.006,
+        0.246,
+        -0.006
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.006,
+        0.87,
+        -0.006
+      ],
+      "bounds_min_m": [
+        -0.192,
+        0,
+        -0.192
+      ],
+      "bounds_max_m": [
+        0.192,
+        0.888,
+        0.192
+      ]
+    },
+    "wpn_morningstar_sunburst_flail": {
+      "id": "wpn_morningstar_sunburst_flail",
+      "label": "晨星耀日链锤",
+      "pack_id": "pack_exotic_martial_weapons_and_flails",
+      "glb_path": "res://assets/catalog/wpn_morningstar_sunburst_flail.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.198,
+        0.198,
+        -0.006
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0.348937,
+        0.937146,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0.114,
+        0.618,
+        -0.006
+      ],
+      "bounds_min_m": [
+        -0.264,
+        0,
+        -0.144
+      ],
+      "bounds_max_m": [
+        0.264,
+        1.056,
+        0.144
+      ]
+    },
+    "wpn_sunspire_gilded_katar_blade": {
+      "id": "wpn_sunspire_gilded_katar_blade",
+      "label": "日尖鎏金松石拳刃",
+      "pack_id": "pack_exotic_martial_weapons_and_flails",
+      "glb_path": "res://assets/catalog/wpn_sunspire_gilded_katar_blade.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.155,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.655,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.14,
+        0,
+        -0.06
+      ],
+      "bounds_max_m": [
+        0.14,
+        0.66,
+        0.06
       ]
     }
   }

@@ -39,6 +39,8 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"silverwoods": {"main_hand": "c9_wpn_silvermoon_birch_spear", "spear": "c9_wpn_silvermoon_birch_spear", "off_hand": "shd_silverwoods_living_oak_kite_shield"},
 			"drow": {"main_hand": "mra_drow_t2_venom_curved_sabre", "off_hand": "shd_drow_chitin_crescent_targe"},
 			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "spear": "rng_ironthorn_barbed_frost_javelin", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+			"deepwell": {"main_hand": "wpn_deepwell_amethyst_runeblade", "off_hand": "shd_drow_chitin_crescent_targe"},
 		},
 	},
 	"paladin": {
@@ -46,6 +48,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"off_hand": "shd_morningstar_suncrest_heater_shield",
 		"regional_variants": {
 			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"crusader": {"main_hand": "wpn_morningstar_sunburst_flail", "off_hand": "shd_morningstar_suncrest_heater_shield"},
 			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
 			"silverwoods": {"main_hand": "c9_wpn_silvermoon_birch_spear", "off_hand": "shd_silverwoods_living_oak_kite_shield"},
 		},
@@ -279,6 +282,8 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"blacksail": {"main_hand": "bld_blacksail_basket_boarding_cutlass", "off_hand": ""},
 			"drow": {"main_hand": "bld_drow_serpentine_venom_kris", "off_hand": ""},
 			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": ""},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": ""},
+			"emerald_bough": {"main_hand": "wpn_emerald_moonleaf_war_chakram", "off_hand": ""},
 		},
 	},
 	"assassin": {
@@ -289,6 +294,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": ""},
 			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": ""},
 			"drow": {"main_hand": "bld_drow_serpentine_venom_kris", "off_hand": ""},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": ""},
 		},
 	},
 	"champion": {
@@ -301,6 +307,10 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"steppe": {"main_hand": "hvy_steppe_nomad_curved_nodachi_saber", "off_hand": ""},
 			"cinder": {"main_hand": "hvy_cinder_obsidian_executioner_blade", "off_hand": ""},
 			"silverwoods": {"main_hand": "hvy_silverwoods_heartwood_warstaff_maul", "off_hand": ""},
+			"crusader": {"main_hand": "wpn_morningstar_sunburst_flail", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"vanguard": {"main_hand": "wpn_ironthorn_spiked_morningstar", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": ""},
+			"deepwell": {"main_hand": "wpn_deepwell_amethyst_runeblade", "off_hand": ""},
 		},
 	},
 	"captain": {
@@ -326,6 +336,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"steppe": {"main_hand": "hvy_steppe_nomad_curved_nodachi_saber", "off_hand": ""},
 			"cinder": {"main_hand": "hvy_cinder_obsidian_executioner_blade", "off_hand": ""},
 			"silverwoods": {"main_hand": "hvy_silverwoods_heartwood_warstaff_maul", "off_hand": ""},
+			"copperanvil_sapper": {"main_hand": "wpn_copperanvil_runed_war_pick", "off_hand": ""},
 		},
 	},
 	"gatewatch_scout": {
@@ -348,6 +359,30 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"drow_arcanist": {
 		"main_hand": "arc_wep_void_obsidian_wand",
 		"off_hand": "off_drow_abyssal_soul_chalice",
+	},
+	"morningstar_crusader_paladin": {
+		"main_hand": "wpn_morningstar_sunburst_flail",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"copperanvil_ironbreaker_captain": {
+		"main_hand": "wpn_copperanvil_runed_war_pick",
+		"off_hand": "",
+	},
+	"ironthorn_trench_vanguard": {
+		"main_hand": "wpn_ironthorn_spiked_morningstar",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"emerald_bough_gale_dancer": {
+		"main_hand": "wpn_emerald_moonleaf_war_chakram",
+		"off_hand": "",
+	},
+	"sunspire_citadel_duelist": {
+		"main_hand": "wpn_sunspire_gilded_katar_blade",
+		"off_hand": "",
+	},
+	"deepwell_rift_warden": {
+		"main_hand": "wpn_deepwell_amethyst_runeblade",
+		"off_hand": "",
 	},
 }
 
@@ -421,6 +456,15 @@ const REGIONAL_OFFHAND_RELICS: Dictionary = {
 	"silverwoods": "off_emeraldbough_spirit_bloom_totem",
 	"copperanvil": "off_copperanvil_deepdelve_miners_lamp",
 	"drow": "off_drow_abyssal_soul_chalice",
+}
+
+const REGIONAL_EXOTIC_MARTIAL_WEAPONS: Dictionary = {
+	"morningstar": "wpn_morningstar_sunburst_flail",
+	"copperanvil": "wpn_copperanvil_runed_war_pick",
+	"ironthorn": "wpn_ironthorn_spiked_morningstar",
+	"silverwoods": "wpn_emerald_moonleaf_war_chakram",
+	"sunspire": "wpn_sunspire_gilded_katar_blade",
+	"deepwell": "wpn_deepwell_amethyst_runeblade",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -3740,6 +3784,23 @@ static func resolve_regional_offhand_relic(culture_or_role: String) -> String:
 	return str(REGIONAL_OFFHAND_RELICS["morningstar"])
 
 
+static func resolve_regional_exotic_weapon(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_EXOTIC_MARTIAL_WEAPONS.has(key):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("war_pick") or key.contains("warpick") or key.contains("ironbreaker"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["copperanvil"])
+	if key.contains("ironthorn") or key.contains("trench") or key.contains("vanguard") or key.contains("spiked_morningstar") or key.contains("spiked_mace"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["ironthorn"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("chakram") or key.contains("moonleaf") or key.contains("gale_dancer") or key.contains("elf"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["silverwoods"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("desert") or key.contains("katar") or key.contains("push_dagger") or key.contains("duelist"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["sunspire"])
+	if key.contains("deepwell") or key.contains("underdark") or key.contains("drow") or key.contains("amethyst") or key.contains("runeblade") or key.contains("rift_warden"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["deepwell"])
+	return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["morningstar"])
+
+
 static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
 	var clean_item: String = item_id.strip_edges()
 	if not clean_item.is_empty():
@@ -3784,6 +3845,8 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 			mapped_id = str(role_map.get("off_hand", "c9_wpn_holycrest_gilt_towershield"))
 		elif id_l.contains("crossbow") or id_l.contains("blunderbuss") or id_l.contains("javelin"):
 			mapped_id = resolve_regional_ranged_weapon(id_l)
+		elif id_l.contains("flail") or id_l.contains("war_pick") or id_l.contains("warpick") or id_l.contains("spiked_morningstar") or id_l.contains("chakram") or id_l.contains("katar") or id_l.contains("runeblade") or id_l.contains("exotic"):
+			mapped_id = resolve_regional_exotic_weapon(id_l if not id_l.is_empty() else role_l)
 		elif id_l.contains("hammer") or id_l.contains("mace"):
 			mapped_id = "c2_wep_copperanvil_runic_warhammer"
 		elif id_l.contains("bow"):

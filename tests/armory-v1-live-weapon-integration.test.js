@@ -163,7 +163,7 @@ function assertVec3(vec, label) {
 const EXPECTED_SYNCED_COUNT = WAVE26_PACKS.reduce((sum, pack) => sum + pack.expectedCount, 0);
 const EXPECTED_ARMORY_COUNT = 190 + EXPECTED_SYNCED_COUNT;
 
-test('1. sync-wave2-6-armory.mjs --check parity and 288 sorted entries in godot/data/armory_v1.json', () => {
+test(`1. sync-wave2-6-armory.mjs --check parity and ${EXPECTED_ARMORY_COUNT} sorted entries in godot/data/armory_v1.json`, () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
@@ -183,7 +183,7 @@ test('1. sync-wave2-6-armory.mjs --check parity and 288 sorted entries in godot/
   );
 });
 
-test('2. All merged Wave 2-13 armory entries carry calibrated sockets, bounds, and orthonormal frames', () => {
+test('2. All merged Wave 2-14 armory entries carry calibrated sockets, bounds, and orthonormal frames', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const combatSets = new Set(readJson('data/motion_library/v2/combat_sets.json').combatSets.map((c) => c.setId));
   let totalNew = 0;
@@ -248,7 +248,7 @@ test('2. All merged Wave 2-13 armory entries carry calibrated sockets, bounds, a
   assert.equal(totalNew, EXPECTED_SYNCED_COUNT);
 });
 
-test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ranged, polearm, blade, greatweapon, and boss IDs exist in armory_v1.json and all merged entries are live-wired', () => {
+test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ranged, polearm, blade, greatweapon, exotic, and boss IDs exist in armory_v1.json and all merged entries are live-wired', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const ecoSrc = readText('godot/scripts/seed_npc_ecology_runtime.gd');
   const compSrc = readText('godot/scripts/seed_wilderness_composition.gd');
@@ -260,12 +260,14 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   const regionalRangedLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_RANGED_LOADOUTS', '{', '}');
   const regionalChampionLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_CHAMPION_LOADOUTS', '{', '}');
   const regionalOffhandRelicLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_OFFHAND_RELIC_LOADOUTS', '{', '}');
+  const regionalExoticLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_EXOTIC_MARTIAL_LOADOUTS', '{', '}');
   const campDefaultsBlock = extractConstBlock(compSrc, 'CAMP_ROLE_WEAPON_DEFAULTS', '{', '}');
   const npcProfBlock = extractConstBlock(npcSrc, 'PROFESSION_ARMORY_WEAPONS', '{', '}');
   const bardInstrumentsBlock = extractConstBlock(npcSrc, 'CULTURAL_BARD_INSTRUMENTS', '{', '}');
   const artisanToolsBlock = extractConstBlock(npcSrc, 'ARTISAN_GUILD_TOOLS', '{', '}');
   const regionalShieldsBlock = extractConstBlock(npcSrc, 'REGIONAL_OFFHAND_SHIELDS', '{', '}');
   const regionalOffhandRelicsBlock = extractConstBlock(npcSrc, 'REGIONAL_OFFHAND_RELICS', '{', '}');
+  const regionalExoticBlock = extractConstBlock(npcSrc, 'REGIONAL_EXOTIC_MARTIAL_WEAPONS', '{', '}');
   const regionalRangedBlock = extractConstBlock(npcSrc, 'REGIONAL_RANGED_ARMS', '{', '}');
   const regionalPolearmsBlock = extractConstBlock(npcSrc, 'REGIONAL_POLEARM_WEAPONS', '{', '}');
   const regionalBladesBlock = extractConstBlock(npcSrc, 'REGIONAL_AGILE_BLADES', '{', '}');
@@ -365,10 +367,28 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   }
   assert.ok(ecoSrc.includes('static func resolve_regional_champion_loadout('), 'Missing resolve_regional_champion_loadout');
 
+  for (const culture of ['morningstar', 'copperanvil', 'ironthorn', 'silverwoods', 'sunspire', 'deepwell']) {
+    assert.ok(regionalExoticBlock.includes(`"${culture}":`), `REGIONAL_EXOTIC_MARTIAL_WEAPONS missing ${culture}`);
+  }
+  assert.ok(npcSrc.includes('static func resolve_regional_exotic_weapon('), 'Missing resolve_regional_exotic_weapon');
+  for (const archetype of [
+    'morningstar_crusader_paladin',
+    'copperanvil_ironbreaker_captain',
+    'ironthorn_trench_vanguard',
+    'emerald_bough_gale_dancer',
+    'sunspire_citadel_duelist',
+    'deepwell_rift_warden',
+  ]) {
+    assert.ok(regionalExoticLoadoutsBlock.includes(`"${archetype}":`), `REGIONAL_EXOTIC_MARTIAL_LOADOUTS missing ${archetype}`);
+  }
+  assert.ok(ecoSrc.includes('static func resolve_regional_exotic_loadout('), 'Missing resolve_regional_exotic_loadout');
+  assert.ok(ecoSrc.includes('if REGIONAL_EXOTIC_MARTIAL_LOADOUTS.has(fam_key):'), 'resolve_monster_weapon_profile missing REGIONAL_EXOTIC_MARTIAL_LOADOUTS hook');
+
   const bardIds = extractFlatDictValues(bardInstrumentsBlock);
   const toolIds = extractFlatDictValues(artisanToolsBlock);
   const shieldIds = extractFlatDictValues(regionalShieldsBlock);
   const offhandRelicIds = extractFlatDictValues(regionalOffhandRelicsBlock);
+  const exoticIds = extractFlatDictValues(regionalExoticBlock);
   const rangedIds = extractFlatDictValues(regionalRangedBlock);
   const polearmIds = extractFlatDictValues(regionalPolearmsBlock);
   const bladeIds = extractFlatDictValues(regionalBladesBlock);
@@ -376,18 +396,20 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   const regionalLoadoutIds = extractAllWeaponValues(regionalRangedLoadoutsBlock);
   const championLoadoutIds = extractAllWeaponValues(regionalChampionLoadoutsBlock);
   const offhandRelicLoadoutIds = extractAllWeaponValues(regionalOffhandRelicLoadoutsBlock);
+  const exoticLoadoutIds = extractAllWeaponValues(regionalExoticLoadoutsBlock);
   const legendaryIds = extractAllWeaponValues(legendaryBossBlock);
   const npcProfIds = extractAllWeaponValues(npcProfBlock);
   assert.equal(bardIds.size, 6);
   assert.equal(toolIds.size, 6);
   assert.equal(shieldIds.size, 6);
   assert.equal(offhandRelicIds.size, 6);
+  assert.equal(exoticIds.size, 6);
   assert.equal(rangedIds.size, 6);
   assert.equal(polearmIds.size, 6);
   assert.equal(bladeIds.size, 6);
   assert.equal(heavyIds.size, 6);
   assert.equal(legendaryIds.size, 6);
-  for (const id of [...bardIds, ...toolIds, ...shieldIds, ...offhandRelicIds, ...rangedIds, ...polearmIds, ...bladeIds, ...heavyIds]) {
+  for (const id of [...bardIds, ...toolIds, ...shieldIds, ...offhandRelicIds, ...exoticIds, ...rangedIds, ...polearmIds, ...bladeIds, ...heavyIds]) {
     assert.ok(npcProfIds.has(id), `PROFESSION_ARMORY_WEAPONS missing synced entry ${id}`);
   }
   for (const id of rangedIds) {
@@ -399,6 +421,9 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   for (const id of offhandRelicIds) {
     assert.ok(offhandRelicLoadoutIds.has(id), `REGIONAL_OFFHAND_RELIC_LOADOUTS missing Wave 13D-1 relic ${id}`);
   }
+  for (const id of exoticIds) {
+    assert.ok(exoticLoadoutIds.has(id), `REGIONAL_EXOTIC_MARTIAL_LOADOUTS missing Wave 14C-2 exotic weapon ${id}`);
+  }
 
   const referencedIds = new Set([
     ...extractAllWeaponValues(monsterProfilesBlock),
@@ -407,12 +432,14 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
     ...regionalLoadoutIds,
     ...championLoadoutIds,
     ...offhandRelicLoadoutIds,
+    ...exoticLoadoutIds,
     ...extractAllWeaponValues(campDefaultsBlock),
     ...npcProfIds,
     ...bardIds,
     ...toolIds,
     ...shieldIds,
     ...offhandRelicIds,
+    ...exoticIds,
     ...rangedIds,
     ...polearmIds,
     ...bladeIds,
@@ -452,6 +479,11 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
     const [, wid, cs] = m;
     const entry = armory[wid];
     assert.equal(cs, entry.combat_set, `${wid} regional champion combat_set mismatch: ${cs} vs ${entry.combat_set}`);
+  }
+  for (const m of stripGdComments(regionalExoticLoadoutsBlock).matchAll(/"weapon_id":\s*"([^"]+)",\s*"combat_set":\s*"([^"]+)"/g)) {
+    const [, wid, cs] = m;
+    const entry = armory[wid];
+    assert.equal(cs, entry.combat_set, `${wid} regional exotic combat_set mismatch: ${cs} vs ${entry.combat_set}`);
   }
 
   // Preserve backward-compatible core profession keys and Wave 12 profession keys on PROFESSION_ARMORY_WEAPONS.

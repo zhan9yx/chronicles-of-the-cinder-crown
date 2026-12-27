@@ -438,6 +438,58 @@ const REGIONAL_OFFHAND_RELIC_LOADOUTS: Dictionary = {
 	},
 }
 
+## Verified armory_v1.json Wave 14C-2 regional exotic martial weapon and flail loadouts.
+const REGIONAL_EXOTIC_MARTIAL_LOADOUTS: Dictionary = {
+	"morningstar_crusader_paladin": {
+		"weapon_id": "wpn_morningstar_sunburst_flail",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "shd_morningstar_suncrest_heater_shield",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"copperanvil_ironbreaker_captain": {
+		"weapon_id": "wpn_copperanvil_runed_war_pick",
+		"combat_set": "2h_hammer",
+		"offhand_weapon_id": "",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"ironthorn_trench_vanguard": {
+		"weapon_id": "wpn_ironthorn_spiked_morningstar",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "rga_frostgate_glacier_tower_shield",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"emerald_bough_gale_dancer": {
+		"weapon_id": "wpn_emerald_moonleaf_war_chakram",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"sunspire_citadel_duelist": {
+		"weapon_id": "wpn_sunspire_gilded_katar_blade",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T3",
+	},
+	"deepwell_rift_warden": {
+		"weapon_id": "wpn_deepwell_amethyst_runeblade",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "",
+		"faction": "deepwell_underdark_cavern",
+		"region": "deepwell_underdark",
+		"tier": "T3",
+	},
+}
+
 const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
 	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
@@ -1618,6 +1670,8 @@ static func resolve_monster_weapon_profile(species_or_family: String, rank_or_ti
 		return (REGIONAL_CHAMPION_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	if REGIONAL_OFFHAND_RELIC_LOADOUTS.has(fam_key):
 		return (REGIONAL_OFFHAND_RELIC_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_EXOTIC_MARTIAL_LOADOUTS.has(fam_key):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	var matched_fam: String = ""
 	if MONSTER_ROLE_WEAPON_PROFILES.has(fam_key):
 		matched_fam = fam_key
@@ -1749,6 +1803,33 @@ static func resolve_regional_offhand_relic_loadout(archetype_or_faction: String)
 		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["drow_ritual_arcanist"] as Dictionary).duplicate(true)
 	if key.contains("morningstar") or key.contains("gatewatch") or key.contains("scout") or key.contains("lantern"):
 		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["morningstar_gatewatch_scout"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_exotic_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_EXOTIC_MARTIAL_LOADOUTS.has(key):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("spiked_morningstar") or key.contains("trench") or key.contains("vanguard"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["ironthorn_trench_vanguard"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_EXOTIC_MARTIAL_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_EXOTIC_MARTIAL_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("war_pick") or key.contains("warpick") or key.contains("ironbreaker"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["copperanvil_ironbreaker_captain"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("chakram") or key.contains("moonleaf") or key.contains("gale_dancer") or key.contains("elf"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["emerald_bough_gale_dancer"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("desert") or key.contains("katar") or key.contains("duelist"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["sunspire_citadel_duelist"] as Dictionary).duplicate(true)
+	if key.contains("deepwell") or key.contains("underdark") or key.contains("drow") or key.contains("amethyst") or key.contains("runeblade") or key.contains("rift_warden"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["deepwell_rift_warden"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("crusader") or key.contains("paladin") or key.contains("flail") or key.contains("sunburst"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["morningstar_crusader_paladin"] as Dictionary).duplicate(true)
 	return {}
 
 

@@ -177,19 +177,22 @@ function writeFile(root, rel, content) {
   fs.writeFileSync(full, content);
 }
 
-test('1. armory_v1.json expands reproducibly to 288 sorted entries with all 6 Wave 13D-1 off-hand relics', () => {
+test('1. armory_v1.json expands reproducibly with all 6 Wave 13D-1 off-hand relics', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
+  const expectedAdded = WAVE26_PACKS.reduce((sum, p) => sum + p.expectedCount, 0);
+  const expectedTotal = preservedCount + expectedAdded;
   assert.equal(currentText, `${JSON.stringify(armory, null, 2)}\n`);
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
   assert.equal(preservedCount, 190);
-  assert.equal(addedCount, 98);
-  assert.equal(armory.count, 288);
+  assert.ok(expectedAdded >= 98, `Expected at least 98 synced entries, got ${expectedAdded}`);
+  assert.equal(addedCount, expectedAdded);
+  assert.equal(armory.count, expectedTotal);
 
   const keys = Object.keys(armory.entries);
-  assert.equal(keys.length, 288);
+  assert.equal(keys.length, expectedTotal);
   assert.deepEqual(
     keys,
     [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))

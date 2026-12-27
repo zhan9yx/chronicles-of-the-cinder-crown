@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, Wave 12, and Wave 13D-1
- * sculpted weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon/relic packs into
+ * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, Wave 12, Wave 13D-1, and Wave 14C-2
+ * sculpted weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon/relic/exotic packs into
  * godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
@@ -15,6 +15,7 @@
  * - pack_cultural_daggers_and_blades (6)
  * - pack_regional_heavy_greatweapons (6)
  * - pack_enchanted_relics_and_lanterns (6)
+ * - pack_exotic_martial_weapons_and_flails (6)
  *
  * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
@@ -84,6 +85,11 @@ import {
   ARMORY_SOCKET_SPECS as REL_SOCKET_SPECS,
   PACK_ID as REL_PACK_ID,
 } from '../../src/content/packs/weapons_tools/enchanted_relics_and_lanterns/index.js';
+import {
+  EXOTIC_WEAPON_ENTRIES,
+  ARMORY_SOCKET_SPECS as EXO_SOCKET_SPECS,
+  PACK_ID as EXO_PACK_ID,
+} from '../../src/content/packs/weapons_tools/exotic_martial_weapons_and_flails/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -166,6 +172,12 @@ export const WAVE26_PACKS = Object.freeze([
     expectedCount: 6,
     entries: ENCHANTED_RELIC_ENTRIES,
     socketSpecs: REL_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: EXO_PACK_ID,
+    expectedCount: 6,
+    entries: EXOTIC_WEAPON_ENTRIES,
+    socketSpecs: EXO_SOCKET_SPECS,
   }),
 ]);
 
