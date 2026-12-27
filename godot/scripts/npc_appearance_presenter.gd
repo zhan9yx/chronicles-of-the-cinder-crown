@@ -246,6 +246,78 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"morningstar_capital": {"main_hand": "tl_tvn_master_cook_copper_ladle", "off_hand": ""},
 		},
 	},
+	"guard_halberdier": {
+		"main_hand": "pol_morningstar_sunblade_halberd",
+		"spear": "pol_morningstar_sunblade_halberd",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "pol_morningstar_sunblade_halberd", "spear": "pol_morningstar_sunblade_halberd", "off_hand": ""},
+			"copperanvil": {"main_hand": "pol_copperanvil_runic_forge_bardiche", "spear": "pol_copperanvil_runic_forge_bardiche", "off_hand": ""},
+			"silverwoods": {"main_hand": "pol_silverwoods_moonleaf_glaive", "spear": "pol_silverwoods_moonleaf_glaive", "off_hand": ""},
+			"blacksail": {"main_hand": "pol_blacksail_boarding_harpoon_pike", "spear": "pol_blacksail_boarding_harpoon_pike", "off_hand": ""},
+			"ironthorn": {"main_hand": "pol_ironthorn_glacial_partisan_spear", "spear": "pol_ironthorn_glacial_partisan_spear", "off_hand": ""},
+			"drow": {"main_hand": "pol_drow_obsidian_trident_scourge", "spear": "pol_drow_obsidian_trident_scourge", "off_hand": ""},
+		},
+	},
+	"rogue": {
+		"main_hand": "bld_morningstar_gilded_parrying_dagger",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "bld_morningstar_gilded_parrying_dagger", "off_hand": ""},
+			"steppe": {"main_hand": "bld_desert_curved_sun_scimitar", "off_hand": ""},
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": ""},
+			"blacksail": {"main_hand": "bld_blacksail_basket_boarding_cutlass", "off_hand": ""},
+			"drow": {"main_hand": "bld_drow_serpentine_venom_kris", "off_hand": ""},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": ""},
+		},
+	},
+	"assassin": {
+		"main_hand": "bld_drow_serpentine_venom_kris",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "bld_morningstar_gilded_parrying_dagger", "off_hand": ""},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": ""},
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": ""},
+			"drow": {"main_hand": "bld_drow_serpentine_venom_kris", "off_hand": ""},
+		},
+	},
+	"champion": {
+		"main_hand": "hvy_morningstar_dawnbreaker_claymore",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "hvy_morningstar_dawnbreaker_claymore", "off_hand": ""},
+			"copperanvil": {"main_hand": "hvy_copperanvil_furnace_greatmaul", "off_hand": ""},
+			"ironthorn": {"main_hand": "hvy_ironthorn_glacier_cleaver_greataxe", "off_hand": ""},
+			"steppe": {"main_hand": "hvy_steppe_nomad_curved_nodachi_saber", "off_hand": ""},
+			"cinder": {"main_hand": "hvy_cinder_obsidian_executioner_blade", "off_hand": ""},
+			"silverwoods": {"main_hand": "hvy_silverwoods_heartwood_warstaff_maul", "off_hand": ""},
+		},
+	},
+	"captain": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"spear": "pol_morningstar_sunblade_halberd",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+		"regional_variants": {
+			"morningstar": {"main_hand": "hvy_morningstar_dawnbreaker_claymore", "spear": "pol_morningstar_sunblade_halberd", "off_hand": ""},
+			"copperanvil": {"main_hand": "pol_copperanvil_runic_forge_bardiche", "spear": "pol_copperanvil_runic_forge_bardiche", "off_hand": ""},
+			"silverwoods": {"main_hand": "pol_silverwoods_moonleaf_glaive", "spear": "pol_silverwoods_moonleaf_glaive", "off_hand": ""},
+			"blacksail": {"main_hand": "bld_blacksail_basket_boarding_cutlass", "spear": "pol_blacksail_boarding_harpoon_pike", "off_hand": "shd_blacksail_studded_buckler_and_hook"},
+			"steppe": {"main_hand": "bld_desert_curved_sun_scimitar", "off_hand": ""},
+			"ironthorn": {"main_hand": "pol_ironthorn_glacial_partisan_spear", "spear": "pol_ironthorn_glacial_partisan_spear", "off_hand": ""},
+			"drow": {"main_hand": "pol_drow_obsidian_trident_scourge", "spear": "pol_drow_obsidian_trident_scourge", "off_hand": ""},
+		},
+	},
+	"berserker": {
+		"main_hand": "hvy_ironthorn_glacier_cleaver_greataxe",
+		"off_hand": "",
+		"regional_variants": {
+			"ironthorn": {"main_hand": "hvy_ironthorn_glacier_cleaver_greataxe", "off_hand": ""},
+			"copperanvil": {"main_hand": "hvy_copperanvil_furnace_greatmaul", "off_hand": ""},
+			"steppe": {"main_hand": "hvy_steppe_nomad_curved_nodachi_saber", "off_hand": ""},
+			"cinder": {"main_hand": "hvy_cinder_obsidian_executioner_blade", "off_hand": ""},
+			"silverwoods": {"main_hand": "hvy_silverwoods_heartwood_warstaff_maul", "off_hand": ""},
+		},
+	},
 }
 
 const CULTURAL_BARD_INSTRUMENTS: Dictionary = {
@@ -282,6 +354,33 @@ const REGIONAL_RANGED_ARMS: Dictionary = {
 	"blacksail": "rng_blacksail_flintlock_boarding_blunderbuss",
 	"drow": "rng_drow_hand_spider_crossbow",
 	"ironthorn": "rng_ironthorn_barbed_frost_javelin",
+}
+
+const REGIONAL_POLEARM_WEAPONS: Dictionary = {
+	"morningstar": "pol_morningstar_sunblade_halberd",
+	"copperanvil": "pol_copperanvil_runic_forge_bardiche",
+	"silverwoods": "pol_silverwoods_moonleaf_glaive",
+	"blacksail": "pol_blacksail_boarding_harpoon_pike",
+	"ironthorn": "pol_ironthorn_glacial_partisan_spear",
+	"drow": "pol_drow_obsidian_trident_scourge",
+}
+
+const REGIONAL_AGILE_BLADES: Dictionary = {
+	"morningstar": "bld_morningstar_gilded_parrying_dagger",
+	"steppe": "bld_desert_curved_sun_scimitar",
+	"silverwoods": "bld_silverwoods_twin_vine_leafblade",
+	"blacksail": "bld_blacksail_basket_boarding_cutlass",
+	"drow": "bld_drow_serpentine_venom_kris",
+	"copperanvil": "bld_copperanvil_runic_masterwork_dirk",
+}
+
+const REGIONAL_HEAVY_GREATWEAPONS: Dictionary = {
+	"morningstar": "hvy_morningstar_dawnbreaker_claymore",
+	"copperanvil": "hvy_copperanvil_furnace_greatmaul",
+	"ironthorn": "hvy_ironthorn_glacier_cleaver_greataxe",
+	"steppe": "hvy_steppe_nomad_curved_nodachi_saber",
+	"cinder": "hvy_cinder_obsidian_executioner_blade",
+	"silverwoods": "hvy_silverwoods_heartwood_warstaff_maul",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -3533,6 +3632,57 @@ static func resolve_regional_ranged_weapon(culture_or_polity: String) -> String:
 	return str(REGIONAL_RANGED_ARMS["silverwoods"])
 
 
+static func resolve_regional_polearm(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_POLEARM_WEAPONS.has(key):
+		return str(REGIONAL_POLEARM_WEAPONS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("bardiche"):
+		return str(REGIONAL_POLEARM_WEAPONS["copperanvil"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf") or key.contains("glaive"):
+		return str(REGIONAL_POLEARM_WEAPONS["silverwoods"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("harpoon"):
+		return str(REGIONAL_POLEARM_WEAPONS["blacksail"])
+	if key.contains("ironthorn") or key.contains("alpine") or key.contains("frost") or key.contains("partisan"):
+		return str(REGIONAL_POLEARM_WEAPONS["ironthorn"])
+	if key.contains("drow") or key.contains("underdark") or key.contains("trident"):
+		return str(REGIONAL_POLEARM_WEAPONS["drow"])
+	return str(REGIONAL_POLEARM_WEAPONS["morningstar"])
+
+
+static func resolve_regional_agile_blade(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_AGILE_BLADES.has(key):
+		return str(REGIONAL_AGILE_BLADES[key])
+	if key.contains("steppe") or key.contains("desert") or key.contains("nomad") or key.contains("khan") or key.contains("scimitar"):
+		return str(REGIONAL_AGILE_BLADES["steppe"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf") or key.contains("leafblade"):
+		return str(REGIONAL_AGILE_BLADES["silverwoods"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("cutlass"):
+		return str(REGIONAL_AGILE_BLADES["blacksail"])
+	if key.contains("drow") or key.contains("underdark") or key.contains("kris"):
+		return str(REGIONAL_AGILE_BLADES["drow"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("dirk"):
+		return str(REGIONAL_AGILE_BLADES["copperanvil"])
+	return str(REGIONAL_AGILE_BLADES["morningstar"])
+
+
+static func resolve_regional_heavy_greatweapon(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_HEAVY_GREATWEAPONS.has(key):
+		return str(REGIONAL_HEAVY_GREATWEAPONS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("greatmaul"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["copperanvil"])
+	if key.contains("ironthorn") or key.contains("alpine") or key.contains("frost") or key.contains("greataxe"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["ironthorn"])
+	if key.contains("steppe") or key.contains("nomad") or key.contains("khan") or key.contains("nodachi"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["steppe"])
+	if key.contains("cinder") or key.contains("abyss") or key.contains("executioner"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["cinder"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf") or key.contains("heartwood"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["silverwoods"])
+	return str(REGIONAL_HEAVY_GREATWEAPONS["morningstar"])
+
+
 static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
 	var clean_item: String = item_id.strip_edges()
 	if not clean_item.is_empty():
@@ -3587,6 +3737,12 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 			mapped_id = resolve_artisan_guild_tool(role_l)
 		elif (id_l.contains("instrument") or role_l == "bard") and role_map.has("main_hand"):
 			mapped_id = str(role_map.get("main_hand", ""))
+		elif id_l.contains("bardiche") or id_l.contains("glaive") or id_l.contains("partisan") or id_l.contains("trident") or id_l.contains("polearm"):
+			mapped_id = resolve_regional_polearm(id_l)
+		elif id_l.contains("dagger") or id_l.contains("kris") or id_l.contains("dirk") or id_l.contains("scimitar") or id_l.contains("cutlass") or id_l.contains("leafblade"):
+			mapped_id = resolve_regional_agile_blade(id_l)
+		elif id_l.contains("claymore") or id_l.contains("greatmaul") or id_l.contains("greataxe") or id_l.contains("nodachi") or id_l.contains("greatblade") or id_l.contains("greatweapon"):
+			mapped_id = resolve_regional_heavy_greatweapon(id_l)
 		elif not role_map.is_empty():
 			mapped_id = str(role_map.get(weapon_slot, role_map.get("main_hand", "")))
 		if not mapped_id.is_empty():

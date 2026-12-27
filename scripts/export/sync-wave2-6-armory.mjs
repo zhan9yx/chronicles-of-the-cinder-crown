@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, and Wave 11A-2 sculpted
- * weapon/tool/instrument/shield/ranged packs into godot/data/armory_v1.json:
+ * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, and Wave 12 sculpted
+ * weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon packs into godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
  * - pack_arcane_focuses_and_relics (8)
@@ -10,6 +10,9 @@
  * - pack_legendary_boss_weapons (6)
  * - pack_regional_shields_and_offhands (6)
  * - pack_regional_ranged_and_siege_arms (6)
+ * - pack_ceremonial_standards_and_staves (6)
+ * - pack_cultural_daggers_and_blades (6)
+ * - pack_regional_heavy_greatweapons (6)
  *
  * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
@@ -59,6 +62,21 @@ import {
   ARMORY_SOCKET_SPECS as RNG_SOCKET_SPECS,
   PACK_ID as RNG_PACK_ID,
 } from '../../src/content/packs/weapons_tools/regional_ranged_and_siege_arms/index.js';
+import {
+  CEREMONIAL_POLEARM_ENTRIES,
+  ARMORY_SOCKET_SPECS as POL_SOCKET_SPECS,
+  PACK_ID as POL_PACK_ID,
+} from '../../src/content/packs/weapons_tools/ceremonial_standards_and_staves/index.js';
+import {
+  CULTURAL_BLADE_ENTRIES,
+  ARMORY_SOCKET_SPECS as BLD_SOCKET_SPECS,
+  PACK_ID as BLD_PACK_ID,
+} from '../../src/content/packs/weapons_tools/cultural_daggers_and_blades/index.js';
+import {
+  REGIONAL_GREATWEAPON_ENTRIES,
+  ARMORY_SOCKET_SPECS as HVY_SOCKET_SPECS,
+  PACK_ID as HVY_PACK_ID,
+} from '../../src/content/packs/weapons_tools/regional_heavy_greatweapons/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -117,6 +135,24 @@ export const WAVE26_PACKS = Object.freeze([
     expectedCount: 6,
     entries: REGIONAL_RANGED_ENTRIES,
     socketSpecs: RNG_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: POL_PACK_ID,
+    expectedCount: 6,
+    entries: CEREMONIAL_POLEARM_ENTRIES,
+    socketSpecs: POL_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: BLD_PACK_ID,
+    expectedCount: 6,
+    entries: CULTURAL_BLADE_ENTRIES,
+    socketSpecs: BLD_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: HVY_PACK_ID,
+    expectedCount: 6,
+    entries: REGIONAL_GREATWEAPON_ENTRIES,
+    socketSpecs: HVY_SOCKET_SPECS,
   }),
 ]);
 

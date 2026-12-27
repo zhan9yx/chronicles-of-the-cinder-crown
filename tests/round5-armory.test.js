@@ -42,11 +42,13 @@ function assertSolid(geometry, point, label) {
   assert.ok(geometry.occupied.some((cell) => point.every((n, i) => Math.abs(n - cell.point[i]) <= halfVoxel)), label);
 }
 
-test('armory preserves all 190 baseline weapon_tool registry IDs plus synced Wave 2-11 expansion entries', () => {
+test('armory preserves all 190 baseline weapon_tool registry IDs plus synced Wave 2-12 expansion entries', () => {
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
   assert.equal(records.length, 190);
-  assert.equal(expansionRecords.length, 74);
+  const expectedExpansionCount = WAVE26_PACKS.reduce((sum, pack) => sum + pack.entries.length, 0);
+  assert.equal(expansionRecords.length, expectedExpansionCount);
+  assert.ok(expansionRecords.length >= 92, `Expected >= 92 synced expansion entries, got ${expansionRecords.length}`);
   for (const { id } of expansionRecords) {
     assert.equal(baselineIds.has(id), false, `Expansion ID collides with baseline registry: ${id}`);
   }

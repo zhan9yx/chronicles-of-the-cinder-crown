@@ -299,6 +299,85 @@ const REGIONAL_RANGED_LOADOUTS: Dictionary = {
 	},
 }
 
+## Verified armory_v1.json Wave 12 regional champion and elite faction loadouts.
+const REGIONAL_CHAMPION_LOADOUTS: Dictionary = {
+	"morningstar_dawn_paladin": {
+		"weapon_id": "hvy_morningstar_dawnbreaker_claymore",
+		"combat_set": "2h_greatsword",
+		"secondary_weapon_id": "pol_morningstar_sunblade_halberd",
+		"sidearm_weapon_id": "bld_morningstar_gilded_parrying_dagger",
+		"offhand_weapon_id": "",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"copperanvil_ironbreaker": {
+		"weapon_id": "hvy_copperanvil_furnace_greatmaul",
+		"combat_set": "2h_hammer",
+		"secondary_weapon_id": "pol_copperanvil_runic_forge_bardiche",
+		"sidearm_weapon_id": "bld_copperanvil_runic_masterwork_dirk",
+		"offhand_weapon_id": "",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"silverwoods_emerald_warden": {
+		"weapon_id": "pol_silverwoods_moonleaf_glaive",
+		"combat_set": "polearm_spear",
+		"secondary_weapon_id": "hvy_silverwoods_heartwood_warstaff_maul",
+		"sidearm_weapon_id": "bld_silverwoods_twin_vine_leafblade",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"blacksail_boarding_captain": {
+		"weapon_id": "bld_blacksail_basket_boarding_cutlass",
+		"combat_set": "1h_sword",
+		"secondary_weapon_id": "pol_blacksail_boarding_harpoon_pike",
+		"offhand_weapon_id": "shd_blacksail_studded_buckler_and_hook",
+		"faction": "black_sail_brotherhood",
+		"region": "blacksail",
+		"tier": "T2",
+	},
+	"ironthorn_frost_halberdier": {
+		"weapon_id": "pol_ironthorn_glacial_partisan_spear",
+		"combat_set": "polearm_spear",
+		"secondary_weapon_id": "hvy_ironthorn_glacier_cleaver_greataxe",
+		"offhand_weapon_id": "",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"drow_assassin_matron": {
+		"weapon_id": "bld_drow_serpentine_venom_kris",
+		"combat_set": "dagger_dual",
+		"secondary_weapon_id": "pol_drow_obsidian_trident_scourge",
+		"offhand_weapon_id": "",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"cinder_abyss_executioner": {
+		"weapon_id": "hvy_cinder_obsidian_executioner_blade",
+		"combat_set": "2h_greatsword",
+		"secondary_weapon_id": "",
+		"offhand_weapon_id": "",
+		"faction": "cinder_abyss_cult",
+		"region": "cinder_abyss",
+		"tier": "T3",
+	},
+	"steppe_khanate_lancer": {
+		"weapon_id": "hvy_steppe_nomad_curved_nodachi_saber",
+		"combat_set": "2h_greatsword",
+		"secondary_weapon_id": "bld_desert_curved_sun_scimitar",
+		"offhand_weapon_id": "",
+		"faction": "neutral_steppe_nomad_khanate",
+		"region": "steppe",
+		"tier": "T3",
+	},
+}
+
 const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
 	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
@@ -1475,6 +1554,8 @@ static func resolve_monster_weapon_profile(species_or_family: String, rank_or_ti
 	var fam_key: String = species_or_family.strip_edges().to_lower()
 	if REGIONAL_RANGED_LOADOUTS.has(fam_key):
 		return (REGIONAL_RANGED_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_CHAMPION_LOADOUTS.has(fam_key):
+		return (REGIONAL_CHAMPION_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	var matched_fam: String = ""
 	if MONSTER_ROLE_WEAPON_PROFILES.has(fam_key):
 		matched_fam = fam_key
@@ -1546,6 +1627,37 @@ static func resolve_regional_ranged_loadout(archetype_or_faction: String) -> Dic
 		return (REGIONAL_RANGED_LOADOUTS["ironthorn_frost_skirmisher"] as Dictionary).duplicate(true)
 	if key.contains("elf") or key.contains("emerald_bough"):
 		return (REGIONAL_RANGED_LOADOUTS["silverwoods_warden_archer"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_champion_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_CHAMPION_LOADOUTS.has(key):
+		return (REGIONAL_CHAMPION_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_CHAMPION_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_CHAMPION_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("cinder") or key.contains("abyss") or key.contains("executioner"):
+		return (REGIONAL_CHAMPION_LOADOUTS["cinder_abyss_executioner"] as Dictionary).duplicate(true)
+	if key.contains("drow") or key.contains("underdark") or key.contains("assassin"):
+		return (REGIONAL_CHAMPION_LOADOUTS["drow_assassin_matron"] as Dictionary).duplicate(true)
+	if key.contains("blacksail") or key.contains("pirate") or key.contains("corsair"):
+		return (REGIONAL_CHAMPION_LOADOUTS["blacksail_boarding_captain"] as Dictionary).duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("ironbreaker"):
+		return (REGIONAL_CHAMPION_LOADOUTS["copperanvil_ironbreaker"] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("frost") or key.contains("halberdier"):
+		return (REGIONAL_CHAMPION_LOADOUTS["ironthorn_frost_halberdier"] as Dictionary).duplicate(true)
+	if key.contains("steppe") or key.contains("desert") or key.contains("khan"):
+		return (REGIONAL_CHAMPION_LOADOUTS["steppe_khanate_lancer"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf"):
+		return (REGIONAL_CHAMPION_LOADOUTS["silverwoods_emerald_warden"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("paladin") or key.contains("dawn"):
+		return (REGIONAL_CHAMPION_LOADOUTS["morningstar_dawn_paladin"] as Dictionary).duplicate(true)
 	return {}
 
 
