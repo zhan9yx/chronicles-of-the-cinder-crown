@@ -75,6 +75,13 @@ var _last_civic_cluster_actions: Dictionary = {}
 var _town_crowd_sim_accum: float = 0.0
 var _last_town_crowd_snapshots: Dictionary = {} # settlement_id -> Dictionary
 var _last_caravan_convoy_layouts: Dictionary = {} # corridor_id -> Dictionary
+var _active_world_events: Array = [] # ActiveWorldEvent dictionaries
+var _world_event_cooldowns: Dictionary = {} # kind_str -> remaining_s (float)
+var _world_event_war_alert: String = "peace"
+var _last_world_event_decision: Dictionary = {}
+var _last_world_event_tick: Dictionary = {}
+var _current_sub_biome_id: String = "dawncrest_alluvial_farmland"
+var _world_event_sim_accum: float = 0.0
 var _inventory: Dictionary = {
 	"arrow": 36,
 	"bolt": 18,
@@ -965,15 +972,17 @@ static func _normalize_social_phase(raw_phase: String) -> String:
 static func _normalize_social_weather(raw_weather: String) -> Dictionary:
 	match raw_weather.strip_edges().to_lower():
 		"rain", "heavy_rain", "drizzle":
-			return {"weather": "rain", "is_ashfall": false}
+			return {"weather": "rain", "is_ashfall": false, "is_foggy": false}
 		"storm", "thunderstorm":
-			return {"weather": "storm", "is_ashfall": false}
+			return {"weather": "storm", "is_ashfall": false, "is_foggy": false}
 		"snow", "blizzard", "frost":
-			return {"weather": "snow", "is_ashfall": false}
+			return {"weather": "snow", "is_ashfall": false, "is_foggy": false}
 		"ashfall", "ash":
-			return {"weather": "clear", "is_ashfall": true}
+			return {"weather": "clear", "is_ashfall": true, "is_foggy": false}
+		"fog", "foggy", "mist", "misty":
+			return {"weather": "clear", "is_ashfall": false, "is_foggy": true}
 		_:
-			return {"weather": "clear", "is_ashfall": false}
+			return {"weather": "clear", "is_ashfall": false, "is_foggy": false}
 
 
 static func _normalize_social_alert(raw_alert: String) -> String:
@@ -1567,6 +1576,459 @@ func get_last_town_crowd_snapshot(settlement_id: String = "freeport") -> Diction
 	return (_last_town_crowd_snapshots[key] as Dictionary).duplicate(true)
 
 
+# ------------------------------------------------------------------------------
+# Regional World Event Scheduler Bridges (world_event_scheduler)
+# ------------------------------------------------------------------------------
+
+static func _war_alert_rank(alert_id: String) -> int:
+	match _normalize_social_alert(alert_id):
+		"raid":
+			return 2
+		"alert":
+			return 1
+		_:
+			return 0
+
+
+func _compute_aggregate_lair_raid_pressure() -> float:
+	var max_p: float = 0.0
+	for rp_v: Variant in _active_camp_raid_pressures:
+		if rp_v is Dictionary:
+			var intensity: float = float((rp_v as Dictionary).get("intensity_01", 0.0))
+			if is_finite(intensity):
+				max_p = maxf(max_p, clampf(intensity, 0.0, 1.0))
+	return max_p
+
+
+func _sync_world_event_alert(target_region: String, next_alert: String) -> void:
+	var norm_next: String = _normalize_social_alert(next_alert)
+	if norm_next == _world_event_war_alert:
+		return
+	var prev_alert: String = _world_event_war_alert
+	_world_event_war_alert = norm_next
+	var region_key: String = target_region.strip_edges()
+	if region_key.is_empty():
+		region_key = _current_sub_biome_id
+	notify_warfront_changed(region_key, norm_next)
+	if _context != null:
+		_context.emit_domain_event(&"society.world_event_alert_changed", {
+			"region_id": region_key,
+			"prev_alert": prev_alert,
+			"war_alert": norm_next,
+		}, _last_tick)
+
+
+func _compute_active_events_war_alert() -> String:
+	var best_alert: String = "peace"
+	var best_rank: int = 0
+	for ev_v: Variant in _active_world_events:
+		if not (ev_v is Dictionary):
+			continue
+		var ev: Dictionary = ev_v as Dictionary
+		var st: String = str(ev.get("state", "spawning"))
+		if st == "expired":
+			continue
+		var rec_alert: String = _normalize_social_alert(str(ev.get("recommended_war_alert", "peace")))
+		if st == "resolving" and rec_alert == "raid":
+			rec_alert = "alert"
+		var r: int = _war_alert_rank(rec_alert)
+		if r > best_rank:
+			best_rank = r
+			best_alert = rec_alert
+	return best_alert
+
+
+func _active_event_from_scheduled(ev: Dictionary) -> Dictionary:
+	var raw_dur: float = float(ev.get("duration_s", 180.0))
+	var total: float = raw_dur if (is_finite(raw_dur) and raw_dur > 0.0) else 180.0
+	var spawning: float = maxf(1.0, minf(15.0, total * 0.25))
+	var resolving: float = maxf(1.0, minf(20.0, total * 0.25))
+	var active: float = maxf(10.0, total - spawning - resolving)
+	var raw_cd: float = float(ev.get("cooldown_s", 0.0))
+	var cd: float = raw_cd if (is_finite(raw_cd) and raw_cd > 0.0) else 0.0
+	return {
+		"event_id": str(ev.get("event_id", "")),
+		"kind": str(ev.get("kind", "caravan_ambush")),
+		"state": "spawning",
+		"recommended_war_alert": _normalize_social_alert(str(ev.get("recommended_war_alert", "peace"))),
+		"elapsed_s": 0.0,
+		"spawning_duration_s": snappedf(spawning, 0.01),
+		"active_duration_s": snappedf(active, 0.01),
+		"resolving_duration_s": snappedf(resolving, 0.01),
+		"resolved_early": false,
+		"cooldown_s": snappedf(cd, 0.01),
+	}
+
+
+func schedule_regional_world_events(context: Dictionary, max_concurrent: int = 2) -> Dictionary:
+	var eff_max: int = clampi(max_concurrent, 0, 16)
+	var raw_weather: String = str(context.get("weather_id", context.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_weather)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(context.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	var is_foggy: bool = bool(context.get("is_foggy", false)) or bool(wx_info["is_foggy"])
+	var phase_norm: String = _normalize_social_phase(str(context.get("phase", context.get("schedule_phase", "midday"))))
+	if not context.has("phase") and not context.has("schedule_phase") and context.has("hour"):
+		phase_norm = _hour_to_social_phase(float(context["hour"]))
+	var sub_biome: String = str(context.get("sub_biome_id", _current_sub_biome_id)).strip_edges().to_lower()
+	if sub_biome.is_empty():
+		sub_biome = "dawncrest_alluvial_farmland"
+	elif context.has("sub_biome_id"):
+		_current_sub_biome_id = sub_biome
+	var danger_tier: int = clampi(int(context.get("danger_tier", 1)), 1, 5)
+	var pressure: float = _compute_aggregate_lair_raid_pressure()
+	if context.has("lair_raid_pressure"):
+		var raw_p: float = float(context["lair_raid_pressure"])
+		pressure = clampf(raw_p, 0.0, 1.0) if is_finite(raw_p) else 0.0
+	var seed_val: int = maxi(0, int(context.get("seed", 0)))
+	var day_index: int = maxi(0, int(context.get("day_index", 0)))
+	var nearby_settlement: String = str(context.get("nearby_settlement_id", "")).strip_edges()
+
+	var active_ids: Array = []
+	if context.has("active_event_ids") and context["active_event_ids"] is Array:
+		for aid_v: Variant in (context["active_event_ids"] as Array):
+			var aid_s: String = str(aid_v).strip_edges()
+			if not aid_s.is_empty():
+				active_ids.append(aid_s)
+	else:
+		for ev_v: Variant in _active_world_events:
+			if ev_v is Dictionary and str((ev_v as Dictionary).get("state", "")) != "expired":
+				active_ids.append(str((ev_v as Dictionary).get("event_id", "")))
+
+	var cooldowns_arr: Array = []
+	if context.has("cooldowns") and context["cooldowns"] is Array:
+		cooldowns_arr = (context["cooldowns"] as Array).duplicate(true)
+	else:
+		for kind_k: Variant in _world_event_cooldowns.keys():
+			var rem_s: float = float(_world_event_cooldowns[kind_k])
+			if is_finite(rem_s) and rem_s > 0.0:
+				cooldowns_arr.append({"kind": str(kind_k), "remaining_s": rem_s})
+
+	var payload: Dictionary = {
+		"seed": seed_val,
+		"day_index": day_index,
+		"phase": phase_norm,
+		"weather": weather_norm,
+		"is_ashfall": is_ashfall,
+		"is_foggy": is_foggy,
+		"sub_biome_id": sub_biome,
+		"danger_tier": danger_tier,
+		"lair_raid_pressure": pressure,
+		"active_event_ids": active_ids,
+		"cooldowns": cooldowns_arr,
+	}
+	if not nearby_settlement.is_empty():
+		payload["nearby_settlement_id"] = nearby_settlement
+
+	var decision: Dictionary = {}
+	var backend: String = "gdscript_minimal_fallback"
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("schedule_regional_world_events_json"):
+		var raw_res: String = str(agent.call("schedule_regional_world_events_json", JSON.stringify(payload), eff_max))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			decision = parsed as Dictionary
+			backend = "SeedNpcAgentNode"
+
+	if decision.is_empty():
+		decision = _fallback_schedule_regional_world_events(payload, eff_max)
+
+	var existing_ids: Dictionary = {}
+	for ev_v: Variant in _active_world_events:
+		if ev_v is Dictionary:
+			existing_ids[str((ev_v as Dictionary).get("event_id", ""))] = true
+
+	for sched_v: Variant in (decision.get("scheduled", []) as Array):
+		if not (sched_v is Dictionary):
+			continue
+		var sd: Dictionary = sched_v as Dictionary
+		var eid: String = str(sd.get("event_id", ""))
+		if not eid.is_empty() and not existing_ids.has(eid):
+			_active_world_events.append(_active_event_from_scheduled(sd))
+			existing_ids[eid] = true
+
+	var agg_alert: String = _normalize_social_alert(str(decision.get("aggregate_war_alert", "peace")))
+	var active_alert: String = _compute_active_events_war_alert()
+	var effective_alert: String = agg_alert if _war_alert_rank(agg_alert) >= _war_alert_rank(active_alert) else active_alert
+	_sync_world_event_alert(nearby_settlement if not nearby_settlement.is_empty() else sub_biome, effective_alert)
+
+	decision["ok"] = bool(decision.get("ok", true))
+	decision["backend"] = backend
+	decision["is_ashfall"] = is_ashfall
+	decision["is_foggy"] = is_foggy
+	decision["lair_raid_pressure"] = pressure
+	decision["recommended_war_alert"] = _world_event_war_alert
+	_last_world_event_decision = decision.duplicate(true)
+	return decision
+
+
+func advance_world_event_lifecycle(dt_s: float) -> Dictionary:
+	var dt: float = dt_s if (is_finite(dt_s) and dt_s > 0.0) else 0.0
+	var expired_cds: Array[String] = []
+	for kind_k: Variant in _world_event_cooldowns.keys():
+		var rem: float = float(_world_event_cooldowns[kind_k]) - dt
+		if not is_finite(rem) or rem <= 0.0:
+			expired_cds.append(str(kind_k))
+		else:
+			_world_event_cooldowns[kind_k] = rem
+	for ek: String in expired_cds:
+		_world_event_cooldowns.erase(ek)
+
+	if _active_world_events.is_empty():
+		_sync_world_event_alert(_current_sub_biome_id, "peace")
+		var empty_res: Dictionary = {
+			"ok": true,
+			"backend": "SeedNpcAgentNode" if (_ensure_rust_npc_agent() != null and _ensure_rust_npc_agent().has_method("advance_world_event_lifecycle_json")) else "gdscript_minimal_fallback",
+			"events": [],
+			"transitions": [],
+			"expired_event_ids": [],
+			"newly_started_cooldowns": [],
+			"settlement_war_alert": "peace",
+			"recommended_war_alert": "peace",
+		}
+		_last_world_event_tick = empty_res.duplicate(true)
+		return empty_res
+
+	var tick_res: Dictionary = {}
+	var backend: String = "gdscript_minimal_fallback"
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("advance_world_event_lifecycle_json"):
+		var raw_tick: String = str(agent.call("advance_world_event_lifecycle_json", JSON.stringify(_active_world_events), dt))
+		var parsed: Variant = JSON.parse_string(raw_tick)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			tick_res = parsed as Dictionary
+			backend = "SeedNpcAgentNode"
+
+	if tick_res.is_empty():
+		tick_res = _fallback_advance_world_event_lifecycle(_active_world_events, dt)
+
+	for cd_v: Variant in (tick_res.get("newly_started_cooldowns", []) as Array):
+		if not (cd_v is Dictionary):
+			continue
+		var cd_rec: Dictionary = cd_v as Dictionary
+		var kind_s: String = str(cd_rec.get("kind", "")).strip_edges()
+		var cd_s: float = float(cd_rec.get("cooldown_s", 0.0))
+		if not kind_s.is_empty() and is_finite(cd_s) and cd_s > 0.0:
+			_world_event_cooldowns[kind_s] = maxf(float(_world_event_cooldowns.get(kind_s, 0.0)), cd_s)
+
+	var next_active: Array = []
+	for ev_v: Variant in (tick_res.get("events", []) as Array):
+		if ev_v is Dictionary and str((ev_v as Dictionary).get("state", "")) != "expired":
+			next_active.append((ev_v as Dictionary).duplicate(true))
+	_active_world_events = next_active
+
+	var next_alert: String = _normalize_social_alert(str(tick_res.get("settlement_war_alert", "peace")))
+	_sync_world_event_alert(_current_sub_biome_id, next_alert)
+
+	tick_res["ok"] = bool(tick_res.get("ok", true))
+	tick_res["backend"] = backend
+	tick_res["recommended_war_alert"] = next_alert
+	_last_world_event_tick = tick_res.duplicate(true)
+	return tick_res
+
+
+func get_active_world_events() -> Array:
+	return _active_world_events.duplicate(true)
+
+
+func _fallback_schedule_regional_world_events(payload: Dictionary, max_concurrent: int) -> Dictionary:
+	var sub_biome: String = str(payload.get("sub_biome_id", "unknown")).strip_edges().to_lower()
+	if sub_biome.is_empty():
+		sub_biome = "unknown"
+	var active_set: Dictionary = {}
+	for aid_v: Variant in (payload.get("active_event_ids", []) as Array):
+		var s: String = str(aid_v).strip_edges().to_lower()
+		if not s.is_empty():
+			active_set[s] = true
+	var active_count: int = active_set.size()
+	var available_slots: int = maxi(0, max_concurrent - active_count)
+	if available_slots == 0:
+		return {
+			"ok": true,
+			"scheduled": [],
+			"normalized_sub_biome": sub_biome,
+			"active_count": active_count,
+			"available_slots": 0,
+			"skipped_duplicate_count": 0,
+			"skipped_cooldown_count": 0,
+			"aggregate_war_alert": "peace",
+		}
+	var cd_kinds: Dictionary = {}
+	for cd_v: Variant in (payload.get("cooldowns", []) as Array):
+		if cd_v is Dictionary:
+			var rem: float = float((cd_v as Dictionary).get("remaining_s", 0.0))
+			if is_finite(rem) and rem > 0.0:
+				cd_kinds[str((cd_v as Dictionary).get("kind", ""))] = true
+
+	var pressure: float = clampf(float(payload.get("lair_raid_pressure", 0.0)), 0.0, 1.0)
+	var danger: int = clampi(int(payload.get("danger_tier", 1)), 1, 5)
+	var phase: String = str(payload.get("phase", "midday"))
+	var weather: String = str(payload.get("weather", "clear"))
+	var is_ashfall: bool = bool(payload.get("is_ashfall", false))
+	var is_foggy: bool = bool(payload.get("is_foggy", false))
+	var day_i: int = int(payload.get("day_index", 0))
+	var seed_i: int = int(payload.get("seed", 0))
+	var settle: String = str(payload.get("nearby_settlement_id", "")).strip_edges().to_lower()
+	var is_sub: bool = sub_biome in ["underdark_mycelium_cavern", "deepwell_salt_karst_darkriver"]
+	var is_trade: bool = sub_biome in ["dawncrest_alluvial_farmland", "steppe_windgrass_plateau", "amber_canyon_badlands", "birch_sunlit_grove", "coastal_saltmarsh_harbor", "ancient_dense_pinewood"]
+	var is_clear_day: bool = weather == "clear" and not is_ashfall and phase in ["dawn", "morning", "midday"]
+	var is_night_dusk: bool = phase in ["evening", "night"]
+
+	var specs: Array = []
+	if pressure >= 0.70:
+		specs.append(["warband_raid_march", "raid", 3 if (danger >= 3 or pressure >= 0.88) else 2, ("%s_outer_gate" % settle) if not settle.is_empty() else "frontier_warband_corridor", 240.0, 600.0, 1.45 + (pressure - 0.70) * 0.8, "orc"])
+	if (sub_biome == "cinder_charred_thicket" and (is_ashfall or is_night_dusk or weather == "storm")) or (is_ashfall and is_night_dusk and not is_sub):
+		var calert: String = "raid" if (danger >= 3 and pressure >= 0.65) else "alert"
+		specs.append(["cinder_cult_ritual_surge", calert, clampi(danger, 1, 3), "geo_cinder_obsidian_fumarole_spire", 210.0, 540.0, 1.08 if (sub_biome == "cinder_charred_thicket" and is_ashfall) else 0.74, "fire_elemental"])
+	if (sub_biome == "mistfen_willow_mire" and (phase == "night" or is_foggy or (phase == "evening" and weather == "rain"))) or (sub_biome == "coastal_saltmarsh_harbor" and phase == "night" and is_foggy):
+		specs.append(["sunken_bell_mist_procession", "alert", clampi(danger, 1, 3), "labyrinth_03_sunken_bell_black_marsh_aqueduct", 220.0, 480.0, 1.04, "ghost"])
+	if is_sub:
+		specs.append(["side_well_deep_breach", "raid" if (pressure >= 0.70 or danger >= 4) else "alert", clampi(danger, 2, 3), "labyrinth_07_dwarven_geothermal_fissure" if sub_biome == "deepwell_salt_karst_darkriver" else "labyrinth_02_emerald_giant_root_cavern", 240.0, 540.0, 0.98 + float(danger) * 0.04, "kobold"])
+	if danger >= 3:
+		specs.append(["apex_beast_territory_hunt", "raid" if pressure >= 0.70 else "alert", 3, "frontier_apex_den", 300.0, 720.0, 0.72 + float(danger - 2) * 0.10, "troll"])
+	if is_clear_day and is_trade and not is_foggy and pressure < 0.70:
+		specs.append(["wayfarer_merchant_bivouac", "peace", 0, ("%s_road_bivouac" % settle) if not settle.is_empty() else "grain_road_camp", 300.0, 420.0, 0.78 - pressure * 0.28, null])
+	if (is_trade and (is_clear_day or phase == "evening")) or (not is_sub and pressure >= 0.35):
+		specs.append(["caravan_ambush", "raid" if pressure >= 0.70 else "alert", clampi(danger, 1, 3), ("%s_approach_road" % settle) if not settle.is_empty() else "grain_road_bridge", 180.0, 360.0, 0.70 + pressure * 0.35, "bandit"])
+
+	var candidates: Array = []
+	for sp_v: Variant in specs:
+		var sp: Array = sp_v as Array
+		var kind_s: String = str(sp[0])
+		var h: int = absi(("%d:%d:%s:%s:%s" % [seed_i, day_i, phase, sub_biome, kind_s]).hash())
+		var eid: String = "evt:%s:%s:d%03d:%s:%08x" % [kind_s, sub_biome, day_i, phase, h]
+		candidates.append({
+			"event_id": eid,
+			"kind": kind_s,
+			"sub_biome_id": sub_biome,
+			"recommended_war_alert": str(sp[1]),
+			"hostile_species_hint": sp[7],
+			"recommended_lair_tier": int(sp[2]),
+			"landmark_anchor_hint": str(sp[3]),
+			"duration_s": float(sp[4]),
+			"reward_tier": maxi(1, int(sp[2])),
+			"spawn_budget": 3 if int(sp[2]) == 0 else (3 + int(sp[2])),
+			"cooldown_s": float(sp[5]),
+			"priority_score": snappedf(float(sp[6]), 0.0001),
+		})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var sa: float = float(a["priority_score"])
+		var sb: float = float(b["priority_score"])
+		if sa != sb:
+			return sa > sb
+		return str(a["event_id"]) < str(b["event_id"])
+	)
+
+	var scheduled: Array = []
+	var skip_dup: int = 0
+	var skip_cd: int = 0
+	var agg_alert: String = "peace"
+	for cand_v: Variant in candidates:
+		if scheduled.size() >= available_slots:
+			break
+		var cand: Dictionary = cand_v as Dictionary
+		var kind_c: String = str(cand["kind"])
+		var prefix: String = "evt:%s:%s:" % [kind_c, sub_biome]
+		var is_dup: bool = active_set.has(str(cand["event_id"]).to_lower()) or active_set.has(kind_c)
+		if not is_dup:
+			for ak_v: Variant in active_set.keys():
+				if str(ak_v).begins_with(prefix):
+					is_dup = true
+					break
+		if is_dup:
+			skip_dup += 1
+			continue
+		if cd_kinds.has(kind_c):
+			skip_cd += 1
+			continue
+		scheduled.append(cand)
+		var ca: String = str(cand["recommended_war_alert"])
+		if _war_alert_rank(ca) > _war_alert_rank(agg_alert):
+			agg_alert = ca
+
+	return {
+		"ok": true,
+		"scheduled": scheduled,
+		"normalized_sub_biome": sub_biome,
+		"active_count": active_count,
+		"available_slots": available_slots,
+		"skipped_duplicate_count": skip_dup,
+		"skipped_cooldown_count": skip_cd,
+		"aggregate_war_alert": agg_alert,
+	}
+
+
+func _fallback_advance_world_event_lifecycle(events: Array, dt_s: float) -> Dictionary:
+	var dt: float = dt_s if (is_finite(dt_s) and dt_s > 0.0) else 0.0
+	var by_id: Dictionary = {}
+	for ev_v: Variant in events:
+		if ev_v is Dictionary:
+			var ev: Dictionary = (ev_v as Dictionary).duplicate(true)
+			var eid: String = str(ev.get("event_id", "")).strip_edges()
+			if eid.is_empty():
+				eid = "evt:unnamed:%s" % str(ev.get("kind", "caravan_ambush"))
+			if not by_id.has(eid):
+				ev["event_id"] = eid
+				by_id[eid] = ev
+	var sorted_ids: Array = by_id.keys()
+	sorted_ids.sort()
+
+	var updated: Array = []
+	var transitions: Array = []
+	var expired_ids: Array = []
+	var started_cds: Array = []
+	var settle_alert: String = "peace"
+	for id_v: Variant in sorted_ids:
+		var ev: Dictionary = by_id[id_v] as Dictionary
+		var t_spawn: float = maxf(0.0, float(ev.get("spawning_duration_s", 15.0)))
+		var t_act: float = maxf(0.0, float(ev.get("active_duration_s", 120.0)))
+		var t_res: float = maxf(0.0, float(ev.get("resolving_duration_s", 20.0)))
+		var t_resolving: float = t_spawn + t_act
+		var t_expired: float = t_resolving + t_res
+		var cur_st: String = str(ev.get("state", "spawning"))
+		var started_exp: bool = cur_st == "expired"
+		var elapsed: float = maxf(0.0, float(ev.get("elapsed_s", 0.0))) + dt
+		var kind_s: String = str(ev.get("kind", "caravan_ambush"))
+		var eid_s: String = str(ev["event_id"])
+		if bool(ev.get("resolved_early", false)) and cur_st in ["spawning", "active"]:
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": cur_st, "to": "resolving"})
+			cur_st = "resolving"
+			elapsed = maxf(elapsed, t_resolving)
+		if cur_st == "spawning" and elapsed >= t_spawn and (dt > 0.0 or t_spawn > 0.0):
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": "spawning", "to": "active"})
+			cur_st = "active"
+		if cur_st == "active" and elapsed >= t_resolving and (dt > 0.0 or t_resolving > 0.0):
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": "active", "to": "resolving"})
+			cur_st = "resolving"
+		if cur_st == "resolving" and elapsed >= t_expired and (dt > 0.0 or t_expired > 0.0):
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": "resolving", "to": "expired"})
+			cur_st = "expired"
+		ev["state"] = cur_st
+		ev["elapsed_s"] = snappedf(elapsed, 0.0001)
+		var rec_a: String = _normalize_social_alert(str(ev.get("recommended_war_alert", "peace")))
+		if cur_st in ["spawning", "active"]:
+			if _war_alert_rank(rec_a) > _war_alert_rank(settle_alert):
+				settle_alert = rec_a
+		elif cur_st == "resolving":
+			var capped: String = "alert" if rec_a == "raid" else rec_a
+			if _war_alert_rank(capped) > _war_alert_rank(settle_alert):
+				settle_alert = capped
+		else:
+			expired_ids.append(eid_s)
+			if not started_exp:
+				started_cds.append({"event_id": eid_s, "kind": kind_s, "cooldown_s": maxf(0.0, float(ev.get("cooldown_s", 0.0)))})
+		updated.append(ev)
+
+	return {
+		"ok": true,
+		"events": updated,
+		"transitions": transitions,
+		"expired_event_ids": expired_ids,
+		"newly_started_cooldowns": started_cds,
+		"settlement_war_alert": settle_alert,
+	}
+
+
 func unregister_monster_camp(camp_id: String) -> bool:
 	return _monster_camps.erase(camp_id.strip_edges())
 
@@ -2093,11 +2555,30 @@ func step_society_schedules(delta: float) -> void:
 		var vip_anchor: Vector3 = _npc_station_anchors.get("market_plaza", raid_pos) as Vector3
 		resolve_guard_raid_intercept(["guard_01", "guard_02", "guard_03", "guard_04"], raid_pos, vip_anchor)
 
+	_world_event_sim_accum += delta
+	if _world_event_sim_accum >= 1.0:
+		var ev_dt: float = _world_event_sim_accum
+		_world_event_sim_accum = 0.0
+		if not _active_world_events.is_empty() or not _world_event_cooldowns.is_empty():
+			advance_world_event_lifecycle(ev_dt)
+		var eff_pressure: float = _compute_aggregate_lair_raid_pressure()
+		if eff_pressure > 0.0 or not _active_world_events.is_empty():
+			schedule_regional_world_events({
+				"seed": int(w._world_seed),
+				"day_index": maxi(0, int(w._world_day)),
+				"phase": _hour_to_social_phase(hour_f),
+				"weather_id": w_id,
+				"sub_biome_id": _current_sub_biome_id,
+				"danger_tier": 2 if eff_pressure >= 0.4 else 1,
+				"lair_raid_pressure": eff_pressure,
+				"nearby_settlement_id": "freeport",
+			}, 2)
+
 	_town_crowd_sim_accum += delta
 	if _town_crowd_sim_accum >= 1.0:
 		_town_crowd_sim_accum = 0.0
 		var crowd_phase: String = _hour_to_social_phase(hour_f)
-		var crowd_alert: String = "raid" if not _active_camp_raid_pressures.is_empty() else "peace"
+		var crowd_alert: String = "raid" if (not _active_camp_raid_pressures.is_empty() or _world_event_war_alert == "raid") else _world_event_war_alert
 		var crowd_actors: Array = _collect_live_town_crowd_actors()
 		var crowd_anchors: Array = _collect_live_town_crowd_anchors()
 		if not crowd_actors.is_empty() and not crowd_anchors.is_empty():
@@ -2768,6 +3249,13 @@ func cleanup_society_runtime() -> void:
 	_town_crowd_sim_accum = 0.0
 	_last_town_crowd_snapshots.clear()
 	_last_caravan_convoy_layouts.clear()
+	_active_world_events.clear()
+	_world_event_cooldowns.clear()
+	_world_event_war_alert = "peace"
+	_last_world_event_decision.clear()
+	_last_world_event_tick.clear()
+	_world_event_sim_accum = 0.0
+	_current_sub_biome_id = "dawncrest_alluvial_farmland"
 
 
 func _on_living_caravan_arrived(caravan_id: String, destination_district: String, trip_count: int) -> void:
@@ -2873,6 +3361,13 @@ func _on_capture_state() -> Dictionary:
 			out["npc_population"] = (pop_snap as Dictionary).duplicate(true)
 	if not _monster_camps.is_empty():
 		out["monster_camps"] = _monster_camps.duplicate(true)
+	if not _active_world_events.is_empty() or not _world_event_cooldowns.is_empty() or _world_event_war_alert != "peace":
+		out["world_events"] = {
+			"active_events": _active_world_events.duplicate(true),
+			"cooldowns": _world_event_cooldowns.duplicate(true),
+			"war_alert": _world_event_war_alert,
+			"sub_biome_id": _current_sub_biome_id,
+		}
 	return out
 
 
@@ -2895,6 +3390,13 @@ func _on_restore_state(data: Dictionary) -> Error:
 	var camps_v: Variant = data.get("monster_camps", null)
 	if camps_v is Dictionary:
 		_monster_camps = (camps_v as Dictionary).duplicate(true)
+	var wev_v: Variant = data.get("world_events", null)
+	if wev_v is Dictionary:
+		var wev: Dictionary = wev_v as Dictionary
+		_active_world_events = (wev.get("active_events", []) as Array).duplicate(true)
+		_world_event_cooldowns = (wev.get("cooldowns", {}) as Dictionary).duplicate(true)
+		_world_event_war_alert = _normalize_social_alert(str(wev.get("war_alert", "peace")))
+		_current_sub_biome_id = str(wev.get("sub_biome_id", _current_sub_biome_id))
 	return OK
 
 

@@ -24,6 +24,7 @@ use seed_core::personality::{HabitFlags, PersonalityProfile};
 use seed_core::raid_planner::{plan_four_squad_raid, CommanderStatus, RaidEncounterBrief, SquadState};
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::taxonomy::{CombatRole, Rank, SubTag};
+use seed_core::world_event_scheduler;
 use std::collections::BTreeMap;
 
 #[derive(GodotClass)]
@@ -1030,6 +1031,67 @@ impl SeedNpcAgentNode {
             Err(err) => return error_json(&err.to_string()),
         };
         wrap_ok_value(serde_json::to_value(&layout))
+    }
+
+    // -------------------------------------------------------------------------
+    // Wave 10B-1 Regional World Event Scheduler JSON Bridges (Zero Panic)
+    // -------------------------------------------------------------------------
+
+    /// Deterministically select regional open-world events via
+    /// `world_event_scheduler::schedule_regional_world_events`.
+    #[func]
+    pub fn schedule_regional_world_events_json(
+        &self,
+        context_json: GString,
+        max_concurrent: i64,
+    ) -> GString {
+        let raw = context_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let ctx: world_event_scheduler::RegionalEventContext =
+            match serde_json::from_value(Value::Object(val)) {
+                Ok(parsed) => parsed,
+                Err(err) => return error_json(&format!("invalid_regional_event_context: {err}")),
+            };
+        let cap = max_concurrent.clamp(0, 16) as usize;
+        let decision = world_event_scheduler::schedule_regional_world_events(&ctx, cap);
+        wrap_ok_value(serde_json::to_value(&decision))
+    }
+
+    /// Advance active regional world events monotonically through
+    /// `Spawning -> Active -> Resolving -> Expired` via
+    /// `world_event_scheduler::advance_world_event_lifecycle`.
+    #[func]
+    pub fn advance_world_event_lifecycle_json(
+        &self,
+        active_events_json: GString,
+        dt_s: f64,
+    ) -> GString {
+        let raw = active_events_json.to_string();
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return error_json("empty_json");
+        }
+        let val = match serde_json::from_str::<Value>(trimmed) {
+            Ok(v) => v,
+            Err(err) => return error_json(&format!("invalid_json: {err}")),
+        };
+        let events: Vec<world_event_scheduler::ActiveWorldEvent> = match val {
+            Value::Array(arr) => match serde_json::from_value(Value::Array(arr)) {
+                Ok(parsed) => parsed,
+                Err(err) => return error_json(&format!("invalid_active_events_input: {err}")),
+            },
+            _ => return error_json("expected_json_array"),
+        };
+        let dt = if dt_s.is_finite() && dt_s > 0.0 {
+            dt_s.min(1_000_000.0) as f32
+        } else {
+            0.0
+        };
+        let result = world_event_scheduler::advance_world_event_lifecycle(&events, dt);
+        wrap_ok_value(serde_json::to_value(&result))
     }
 }
 

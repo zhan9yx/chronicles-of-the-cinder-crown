@@ -14,6 +14,9 @@ Automated gate: `npm run eng:ssot-governance` (`scripts/engineering/check-repo-s
 - [motion_and_weapons.md](subsystems/motion_and_weapons.md): `MotionProgramV2`, 39 species clip groups (546 clips), `armory_v1.json` 190 sockets, `SeedThirdArmory`, `CombatBladeRibbon`, modular VFX shaders, `CreatureAnimator`.
 - [character_pipeline.md](subsystems/character_pipeline.md): Dual face styles (`sculpted_c3` / `planar_noir`), `face_profiles.json` + `race_appearance_profiles.json` + `palette_sets.json`, delta-patch marks, `package-character-data.mjs` + `compile-studio-parts.mjs`, Rust `include_str!` rebuild requirement.
 - [streaming_and_lighting.md](subsystems/streaming_and_lighting.md): `SeedWorldStream`, `WorldStreamingService` camp hydration, `SeedAtmosphereWeatherV2` -> `SeedLightingFrame` (`biome_atmo`), `VfxPool` zero-`ParticleProcessMaterial` & `active_rid_holders == 0`.
+- [world_events_and_encounters.md](subsystems/world_events_and_encounters.md): `rust/seed_core/src/world_event_scheduler.rs` 7 regional event kinds across 12 sub-biomes, weather/ashfall/fog triggers, Deepwell shaft anchors, lifecycle state machine, and `WorldSocietyService` alert escalation.
+- [content_packs_and_craft_standards.md](subsystems/content_packs_and_craft_standards.md): `src/content/packs/**` polymorphic base classes, zero `three`/`matte_voxel`/static-fluid invariants, 6-connected `pruneFloatingVoxels` and `downsample(2)` LOD1 craft rules, headless contact-sheet QA, and `scripts/export/round5-armory.mjs` calibration.
+- [combat_vfx_and_audio_pipeline.md](subsystems/combat_vfx_and_audio_pipeline.md): Fail-closed `action_seq` combat spine, 6 modular `u_local_time` cel GDShaders, `CombatBladeRibbon`, `MultiMeshInstance3D` debris banks, 9 spell schools, 14 weapon styles, 7 monster variants, procedural audio cues, and `combat-vfx-lab.html`.
 - [rust/seed_core/ARCHITECTURE.md](../rust/seed_core/ARCHITECTURE.md): Complete `seed_core/src/` module index mapped to `seed_gdext/src/` exports.
 
 ---
@@ -72,7 +75,7 @@ Automated gate: `npm run eng:ssot-governance` (`scripts/engineering/check-repo-s
   - Zero monkey-patches, zero `_apply*BotwClip`, and zero `HIGH_TIER_VARIANTS` inside `src/content/packs/fauna/`.
 - **AI Authority**:
   - Rust simulation kernel: `rust/seed_core/src/ecology_ai.rs`.
-  - GDExtension bridge: `rust/seed_gdext/src/npc_agent_node.rs` (`SeedNpcAgentNode`).
+  - GDExtension bridge: `rust/seed_gdext/src/npc_agent_node.rs` (`SeedNpcAgentNode`, including `schedule_regional_world_events_json` and `advance_world_event_lifecycle_json` for `rust/seed_core/src/world_event_scheduler.rs`).
   - Godot callers: `godot/scripts/seed_npc_ecology_runtime.gd`, `godot/scripts/world_services/world_society_service.gd`.
 - **Forbidden Patterns**:
   - Placing monster AI state machines or combat decision trees inside `rust/seed_core/src/world_life.rs`.
