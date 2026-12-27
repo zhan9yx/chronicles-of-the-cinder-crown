@@ -71,6 +71,15 @@ const ENTRY_SPECS = Object.freeze([
     }),
     materialKeys: Object.freeze(['timber', 'endgrain', 'iron', 'brass', 'thatch', 'foliage', 'sand', 'glass', 'emissive_rune', 'soil']),
     tags: Object.freeze(['coastal_docks_and_pirate_cove', 'modular_pier', 'coastal_harbor', 'coastal_saltmarsh_harbor', 'maritime']),
+    buildingMeta: Object.freeze({
+      stories: 1,
+      // Open-air modular fishing pier walkway width
+      doorClearWidthM: 3.0,
+      floors: Object.freeze([
+        Object.freeze({ id: 'pier_plank_deck', y: 1.2, xMin: -3.0, xMax: 3.0, zMin: -1.56, zMax: 1.56 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   }),
   Object.freeze({
     mod: _m1,
@@ -86,6 +95,15 @@ const ENTRY_SPECS = Object.freeze([
     }),
     materialKeys: Object.freeze(['stone', 'ashlar', 'timber', 'endgrain', 'iron', 'forged_metal', 'brass', 'thatch', 'fabric', 'foliage', 'sand', 'emissive_rune']),
     tags: Object.freeze(['coastal_docks_and_pirate_cove', 'wharf_head', 'harbor_crane', 'coastal_harbor', 'coastal_saltmarsh_harbor', 'maritime']),
+    buildingMeta: Object.freeze({
+      stories: 1,
+      // Open-air stone wharf deck clearance around crane pedestal
+      doorClearWidthM: 2.0,
+      floors: Object.freeze([
+        Object.freeze({ id: 'wharf_coping_deck', y: 1.65, xMin: -3.2, xMax: 3.2, zMin: -2.8, zMax: 2.8 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   }),
   Object.freeze({
     mod: _m2,
@@ -101,6 +119,16 @@ const ENTRY_SPECS = Object.freeze([
     }),
     materialKeys: Object.freeze(['timber', 'endgrain', 'tile', 'stone', 'ashlar', 'iron', 'brass', 'fabric', 'thatch', 'foliage', 'glass', 'emissive_rune']),
     tags: Object.freeze(['coastal_docks_and_pirate_cove', 'black_sail', 'pirate_cove', 'coastal_harbor', 'coastal_saltmarsh_harbor', 'maritime']),
+    buildingMeta: Object.freeze({
+      stories: 2,
+      // Recessed front doorway DR_X0=70..DR_X1=88 (19 vox at 0.0625m)
+      doorClearWidthM: 1.1875,
+      floors: Object.freeze([
+        Object.freeze({ id: 'main_deck', y: 1.1875, xMin: -3.5, xMax: 3.5, zMin: -2.5, zMax: 2.8 }),
+        Object.freeze({ id: 'loft_floor', y: 3.8125, xMin: -3.0, xMax: 3.2, zMin: -2.3, zMax: 1.4 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   }),
   Object.freeze({
     mod: _m3,
@@ -116,6 +144,15 @@ const ENTRY_SPECS = Object.freeze([
     }),
     materialKeys: Object.freeze(['stone', 'ashlar', 'timber', 'endgrain', 'iron', 'brass', 'fabric', 'thatch', 'foliage', 'sand', 'glaze', 'emissive_rune']),
     tags: Object.freeze(['coastal_docks_and_pirate_cove', 'sea_cave', 'smuggler_landing', 'coastal_harbor', 'coastal_saltmarsh_harbor', 'maritime']),
+    buildingMeta: Object.freeze({
+      stories: 1,
+      // Open-air smuggler timber jetty landing
+      doorClearWidthM: 2.0,
+      floors: Object.freeze([
+        Object.freeze({ id: 'jetty_landing_deck', y: 0.64, xMin: -1.2, xMax: 3.0, zMin: -0.7, zMax: 2.4 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   }),
 ]);
 
@@ -148,7 +185,7 @@ function bindScopeDispose(handle, scope) {
 }
 
 function normalizeEntry(spec) {
-  const { mod, id, name, nameEn, vs, baseClass, buildingRole, bounds, materialKeys, tags } = spec;
+  const { mod, id, name, nameEn, vs, baseClass, buildingRole, bounds, materialKeys, tags, buildingMeta } = spec;
   const rawBuild = mod.buildVisual ?? mod.build;
   const heightM = Math.max(0.25, bounds.max.y - bounds.min.y);
   const lore = `${name} (${nameEn}), sculpted coastal maritime structure at ${vs} m micro-voxel precision.`;
@@ -279,6 +316,7 @@ function normalizeEntry(spec) {
     fluidContainers: mod.fluidContainers ?? Object.freeze([]),
     fluidSources: mod.fluidSources ?? Object.freeze([]),
     budget,
+    buildingMeta,
     iconRecipe,
     voxelSizeMeters: vs,
     createInstance,

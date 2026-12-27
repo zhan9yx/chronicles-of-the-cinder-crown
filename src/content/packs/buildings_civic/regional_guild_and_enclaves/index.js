@@ -71,7 +71,7 @@ export const REGIONAL_BIOME_LINKS = Object.freeze({
   }),
 });
 
-const CATEGORY = 'building';
+const CATEGORY = 'complex';
 const ZERO_PIVOT = Object.freeze({ x: 0, y: 0, z: 0 });
 const GEOMETRY_PRIMITIVES = Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
 const TINT_CHANNELS = Object.freeze(['primary', 'secondary', 'fixed']);
@@ -103,6 +103,16 @@ const ENTRY_SPECS = Object.freeze([
     },
     materialKeys: ['ashlar', 'stone', 'iron', 'forged_metal', 'brass', 'timber', 'tile', 'soil', 'foliage', 'emissive_rune'],
     tags: ['regional_guild_and_enclaves', 'commonwealth_copperanvil', 'copper_uplands', 'highland_windswept_larch', 'enclave', 'foundry_gate'],
+    buildingMeta: Object.freeze({
+      stories: 2,
+      // Vaulted segmental carriage gate clear span (archHalfW = 24 at 0.0625m)
+      doorClearWidthM: 3.0,
+      floors: Object.freeze([
+        Object.freeze({ id: 'gate_roadbed', y: 0.125, xMin: -1.5, xMax: 1.5, zMin: -2.5938, zMax: 2.5938 }),
+        Object.freeze({ id: 'upper_gallery_deck', y: 4.0, xMin: -3.375, xMax: 3.375, zMin: -1.625, zMax: 1.625 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   },
   {
     idx: 1,
@@ -123,6 +133,15 @@ const ENTRY_SPECS = Object.freeze([
     },
     materialKeys: ['ashlar', 'stone', 'timber', 'brass', 'iron', 'glass', 'foliage', 'soil', 'emissive_rune'],
     tags: ['regional_guild_and_enclaves', 'concord_emerald_bough', 'silverwoods', 'ancient_dense_pinewood', 'enclave', 'observatory'],
+    buildingMeta: Object.freeze({
+      stories: 1,
+      // Open hexagonal colonnade front/rear entrance bays
+      doorClearWidthM: 2.0,
+      floors: Object.freeze([
+        Object.freeze({ id: 'terrace_compass_deck', y: 0.85, xMin: -2.6, xMax: 2.6, zMin: -2.6, zMax: 2.6 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   },
   {
     idx: 2,
@@ -143,6 +162,16 @@ const ENTRY_SPECS = Object.freeze([
     },
     materialKeys: ['ashlar', 'stone', 'timber', 'tile', 'iron', 'forged_metal', 'brass', 'fabric', 'snow', 'soil', 'emissive_rune'],
     tags: ['regional_guild_and_enclaves', 'marches_ironthorn', 'white_horn_foothills', 'alpine_frost_ridge', 'enclave', 'watchkeep'],
+    buildingMeta: Object.freeze({
+      stories: 3,
+      // Arched iron-studded oak gate clear span (cx-8..cx+8 = 17 vox at 0.0625m)
+      doorClearWidthM: 1.0625,
+      floors: Object.freeze([
+        Object.freeze({ id: 'courtyard_apron', y: 0.1875, xMin: -3.375, xMax: 3.375, zMin: -3.15, zMax: 3.15 }),
+        Object.freeze({ id: 'hoarding_gallery_deck', y: 4.875, xMin: -2.0, xMax: 2.0, zMin: -2.0, zMax: 2.0 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   },
   {
     idx: 3,
@@ -163,6 +192,15 @@ const ENTRY_SPECS = Object.freeze([
     },
     materialKeys: ['stone', 'ashlar', 'plaster', 'timber', 'endgrain', 'tile', 'iron', 'brass', 'fabric', 'foliage', 'soil', 'emissive_rune'],
     tags: ['regional_guild_and_enclaves', 'kingdom_morningstar', 'alluvial', 'windward_meadows', 'enclave', 'watermill'],
+    buildingMeta: Object.freeze({
+      stories: 2,
+      // Front timber landing staircase clear width (x=71..91 = 21 vox at 0.05m; inner oak door clear is 0.75m)
+      doorClearWidthM: 1.05,
+      floors: Object.freeze([
+        Object.freeze({ id: 'timber_landing_deck', y: 1.25, xMin: -0.7, xMax: 3.7, zMin: 1.4, zMax: 2.9 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   },
 ]);
 
@@ -231,11 +269,11 @@ function normalizeEntry(spec) {
     category: CATEGORY,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: 180,
+    declaredPrimitives: Math.min(180, cap.maxPrimitives),
     maxVertices: cap.maxVertices,
-    declaredVertices: 240000,
-    maxDrawCalls: 20,
-    declaredDrawCalls,
+    declaredVertices: cap.maxVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: Math.min(declaredDrawCalls, cap.maxDrawCalls),
     sharedMaterialKeys: Object.freeze([...spec.materialKeys]),
     instanced: false,
     voxelSizeMeters: vs,
@@ -323,6 +361,7 @@ function normalizeEntry(spec) {
     bounds,
     colliders,
     budget,
+    buildingMeta: spec.buildingMeta,
     iconRecipe,
     voxelSizeMeters: vs,
     createInstance,

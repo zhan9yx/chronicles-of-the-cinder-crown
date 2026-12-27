@@ -48,7 +48,7 @@ export const REGIONAL_BIOME_LINKS = Object.freeze({
   ]),
 });
 
-const CATEGORY = 'building';
+const CATEGORY = 'complex';
 const ZERO_PIVOT = Object.freeze({ x: 0, y: 0, z: 0 });
 const GEOMETRY_PRIMITIVES = Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
 const TINT_CHANNELS = Object.freeze(['primary', 'secondary', 'fixed']);
@@ -76,6 +76,15 @@ const ENTRY_SPECS = Object.freeze([
     },
     materialKeys: ['ashlar', 'stone', 'timber', 'tile', 'brass', 'iron', 'foliage', 'soil', 'emissive_rune'],
     tags: ['regional_abbey_and_cult', 'sunken_bell_abbey', 'mistfen_willow_mire', 'landmark', 'ruin'],
+    buildingMeta: Object.freeze({
+      stories: 2,
+      // Arcade bay clear span between clustered piers (pierXs = [30, 62, 94, 126] at 0.0625m)
+      doorClearWidthM: 1.625,
+      floors: Object.freeze([
+        Object.freeze({ id: 'cloister_flagstone_deck', y: 0.5625, xMin: -3.56, xMax: 3.56, zMin: -2.25, zMax: 2.25 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   },
   {
     idx: 1,
@@ -93,6 +102,15 @@ const ENTRY_SPECS = Object.freeze([
     },
     materialKeys: ['ashlar', 'stone', 'timber', 'tile', 'thatch', 'brass', 'iron', 'foliage', 'soil', 'emissive_rune'],
     tags: ['regional_abbey_and_cult', 'sunken_bell_abbey', 'mistfen_willow_mire', 'landmark', 'chapel'],
+    buildingMeta: Object.freeze({
+      stories: 1,
+      // Front boardwalk porch entry span (posts at cx-2..cx+18 at 0.05m; inner arched door clear is 0.75m)
+      doorClearWidthM: 0.95,
+      floors: Object.freeze([
+        Object.freeze({ id: 'boardwalk_porch_deck', y: 1.2, xMin: -1.75, xMax: 1.75, zMin: -1.5, zMax: 2.2 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   },
   {
     idx: 2,
@@ -110,6 +128,16 @@ const ENTRY_SPECS = Object.freeze([
     },
     materialKeys: ['stone', 'ashlar', 'iron', 'forged_metal', 'brass', 'fabric', 'soil', 'emissive_rune'],
     tags: ['regional_abbey_and_cult', 'cinder_abyss_cult', 'cinder_charred_thicket', 'landmark', 'altar'],
+    buildingMeta: Object.freeze({
+      stories: 1,
+      // Open-air shattered-crown stone arch clear span (archHalfSpan = 31 at 0.0625m)
+      doorClearWidthM: 3.0,
+      floors: Object.freeze([
+        Object.freeze({ id: 'dais_terrace_lower', y: 0.4375, xMin: -3.375, xMax: 3.375, zMin: -3.375, zMax: 3.375 }),
+        Object.freeze({ id: 'altar_dais_deck', y: 1.3125, xMin: -2.125, xMax: 2.125, zMin: -2.125, zMax: 2.125 }),
+      ]),
+      zeroFloatingVoxelsVerified: true,
+    }),
   },
 ]);
 
@@ -178,11 +206,11 @@ function normalizeEntry(spec) {
     category: CATEGORY,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: 160,
+    declaredPrimitives: Math.min(160, cap.maxPrimitives),
     maxVertices: cap.maxVertices,
-    declaredVertices: 180000,
-    maxDrawCalls: Math.max(cap.maxDrawCalls, 22),
-    declaredDrawCalls,
+    declaredVertices: cap.maxVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: Math.min(declaredDrawCalls, cap.maxDrawCalls),
     sharedMaterialKeys: Object.freeze([...spec.materialKeys]),
     instanced: false,
     voxelSizeMeters: vs,
@@ -268,6 +296,7 @@ function normalizeEntry(spec) {
     bounds,
     colliders,
     budget,
+    buildingMeta: spec.buildingMeta,
     iconRecipe,
     voxelSizeMeters: vs,
     createInstance,

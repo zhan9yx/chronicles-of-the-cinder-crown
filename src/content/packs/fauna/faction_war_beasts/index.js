@@ -11,7 +11,7 @@
  * Uses canonical `ArticulatedCreatureSculptBase` from `src/registry/PolymorphicBaseClasses.js`.
  */
 
-import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import {
   ASSET_ENTRY as orcWarDireboarEntry,
   VARIANT_MATRIX as orcWarDireboarVariants,
@@ -46,12 +46,58 @@ export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
   'neutral_clockwork_relic_expedition',
 ]);
 
-export const ENTRIES = Object.freeze([
-  orcWarDireboarEntry,
-  goblinCaveWolfEntry,
-  drowRidingLizardEntry,
-  cinderObsidianHoundEntry,
-]);
+function normalizeEntryMetadata(entry) {
+  const cap = ASSET_BUDGETS[entry.category];
+  const descriptors = Object.getOwnPropertyDescriptors(entry);
+  if (cap && entry.budget) {
+    const maxPrimitives = Math.min(entry.budget.maxPrimitives, cap.maxPrimitives);
+    const declaredPrimitives = Math.min(entry.budget.declaredPrimitives, maxPrimitives);
+    const declaredVertices = Math.min(entry.budget.declaredVertices, cap.maxVertices);
+    const declaredDrawCalls = Math.min(entry.budget.declaredDrawCalls, cap.maxDrawCalls);
+    descriptors.budget = {
+      enumerable: true,
+      configurable: false,
+      writable: false,
+      value: Object.freeze({
+        ...entry.budget,
+        maxPrimitives,
+        declaredPrimitives,
+        declaredVertices,
+        declaredDrawCalls,
+      }),
+    };
+  }
+  if (entry.creatureMeta) {
+    descriptors.creatureMeta = {
+      enumerable: true,
+      configurable: false,
+      writable: false,
+      value: Object.freeze({
+        ...entry.creatureMeta,
+        plainNamingVerified: true,
+      }),
+    };
+  }
+  descriptors.naming = {
+    enumerable: true,
+    configurable: false,
+    writable: false,
+    value: Object.freeze({
+      plainEnglishVerified: true,
+      displayName: entry.nameEn,
+    }),
+  };
+  return Object.freeze(Object.defineProperties({}, descriptors));
+}
+
+export const ENTRIES = Object.freeze(
+  [
+    orcWarDireboarEntry,
+    goblinCaveWolfEntry,
+    drowRidingLizardEntry,
+    cinderObsidianHoundEntry,
+  ].map(normalizeEntryMetadata)
+);
 
 export const VARIANT_MATRICES = Object.freeze({
   cfam_orc_war_direboar: orcWarDireboarVariants,

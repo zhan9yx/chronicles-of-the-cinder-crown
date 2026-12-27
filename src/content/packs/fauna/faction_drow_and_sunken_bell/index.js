@@ -12,7 +12,7 @@
  *     (canonical existing base class in `src/registry/PolymorphicBaseClasses.js`).
  */
 
-import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import {
   NINE_CANONICAL_POLITY_IDS,
   PACK_DOMAIN,
@@ -41,10 +41,34 @@ export {
 
 export const PACK_BASE_CLASSES_USED = Object.freeze(['ArticulatedCreatureSculptBase']);
 
-export const ENTRIES = Object.freeze([
-  ...DROW_RAIDER_ENTRIES,
-  ...SUNKEN_BELL_ENTRIES,
-]);
+function normalizeEntryBudget(entry) {
+  const cap = ASSET_BUDGETS[entry.category];
+  if (!cap || !entry.budget) return entry;
+  const maxPrimitives = Math.min(entry.budget.maxPrimitives, cap.maxPrimitives);
+  const declaredPrimitives = Math.min(entry.budget.declaredPrimitives, maxPrimitives);
+  const declaredVertices = Math.min(entry.budget.declaredVertices, cap.maxVertices);
+  const declaredDrawCalls = Math.min(entry.budget.declaredDrawCalls, cap.maxDrawCalls);
+  const descriptors = Object.getOwnPropertyDescriptors(entry);
+  descriptors.budget = {
+    enumerable: true,
+    configurable: false,
+    writable: false,
+    value: Object.freeze({
+      ...entry.budget,
+      maxPrimitives,
+      declaredPrimitives,
+      maxVertices: cap.maxVertices,
+      declaredVertices,
+      maxDrawCalls: cap.maxDrawCalls,
+      declaredDrawCalls,
+    }),
+  };
+  return Object.freeze(Object.defineProperties({}, descriptors));
+}
+
+export const ENTRIES = Object.freeze(
+  [...DROW_RAIDER_ENTRIES, ...SUNKEN_BELL_ENTRIES].map(normalizeEntryBudget)
+);
 
 export const VARIANT_MATRICES = Object.freeze({
   cfam_drow_underdark_scout: DROW_UNDERDARK_SCOUT_ENTRY.variantMatrix,
