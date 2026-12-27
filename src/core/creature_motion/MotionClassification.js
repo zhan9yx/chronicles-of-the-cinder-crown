@@ -3,6 +3,7 @@ const speciesWords = [
   ['crustacean', /^(crabs?|crustaceans?|shrimps?|prawns?|lobsters?|crayfish|barnacles?)$/],
   ['arthropod', /^(spiders?|arachnids?|tarantulas?|weavers?|scorpions?|scorpkings?|mantises?|beetles?|scarabs?|centipedes?|millipedes?|wasps?|hornets?|scythebugs?|insects?|locusts?|crickets?|cicadas?|firefly|fireflies|butterfly|butterflies|moths?|dragonfly|dragonflies|ants?|bees?|bugs?)$/],
   ['amphibian', /^(frogs?|toads?|newts?|salamanders?|axolotls?|tadpoles?)$/],
+  ['avian', /^(birds?|songbirds?|sparrows?|chickens?|roosters?|ducks?|goose|geese|cranes?|eagles?|hawks?|falcons?|crows?|ravens?|pigeons?|doves?|swans?|parakeets?|parrots?|finch(?:es)?|harpies|harpy|cockatrices?|strigids?|raptors?|fowl|pheasants?|turkeys?|peacocks?|storks?|herons?|ibis|seagulls?|pelicans?|puffins?|albatross|vultures?|condors?|osprey|ptarmigan|swallows?|woodpeckers?|egrets?|hens?|owls?|rocs?|gulls?)$/],
   ['aquatic', /^(rays?|stingrays?|skates?|trout|salmon|carps?|bass|pike|perch|catfish|whitefish|dunefish|kois?|eels?|sharks?|whales?|dolphins?|tuna|cod|herrings?|minnows?|goldfish|piranhas?|barracudas?|seahorses?|jellyfish|squids?|octopus|nautilus|mackerels?|loaches?|flounders?|taimen|bream|snakehead|scallops?|mussels?|fish)$/],
   ['drake', /^(dragons?|drakes?|wyverns?|wyrms?|icedrakes?|firedrakes?|stormdrakes?|taildrakes?)$/],
   ['equine', /^(horse|horses|warhorses?|stallions?|mares?|pony|ponies|colts?|foals?|donkeys?|burros?|mules?|zebras?|pegasus|unicorns?|equine)$/],
@@ -11,7 +12,6 @@ const speciesWords = [
   ['canid_felid', /^(wolves|wolf|dogs?|hounds?|fox|foxes|huskies|husky|coyotes?|jackals?|hyenas?|wargs?|felines?|tabby|kittens?|lions?|tigers?|leopards?|panthers?|lynx|cougars?|cheetahs?|bobcats?|wildcats?|cats?|canid)$/],
   ['swine_bear', /^(bears?|strigibears?|owlbears?|boars?|pigs?|piglets?|hogs?|warthogs?|swine|hippos?|badgers?)$/],
   ['ruminant', /^(ruminants?|ungulates?|sheep|goats?|deer|stag|stags|elk|moose|reindeer|cattle|cows?|bulls?|ox|oxen|buffalo|bison|antelope|ibex|yaks?|camels?)$/],
-  ['avian', /^(birds?|songbirds?|sparrows?|chickens?|roosters?|ducks?|goose|geese|cranes?|eagles?|hawks?|falcons?|crows?|ravens?|pigeons?|doves?|swans?|parakeets?|harpies|harpy|cockatrices?|strigids?|raptors?|fowl|pheasants?|turkeys?|peacocks?|storks?|herons?|ibis|seagulls?|pelicans?|puffins?|albatross|vultures?|condors?|osprey|ptarmigan|swallows?|woodpeckers?|egrets?|hens?|owls?|rocs?|gulls?)$/],
 ];
 
 const taxonomicKinds = new Map([

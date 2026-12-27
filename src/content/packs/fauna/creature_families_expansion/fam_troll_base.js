@@ -897,19 +897,8 @@ function buildTrollRig(id, ctx = {}) {
     }
   };
 
-  let _verifiedMotionState = null;
-  const _baseMotionStateDesc = Object.getOwnPropertyDescriptor(handle, 'motionState');
-  Object.defineProperty(handle, 'motionState', {
-    configurable: true,
-    enumerable: true,
-    get() {
-      return _verifiedMotionState ?? _baseMotionStateDesc?.get?.call(handle);
-    },
-  });
-
   const _origAnimate = handle.animate.bind(handle);
   handle.animate = function stabilizedTrollBaseAnimate(t, clip = 'idle', params = {}) {
-    _verifiedMotionState = null;
     const j = handle.joints;
     const key = typeof clip === 'string' ? clip : 'idle';
     if (key === 'walk' || key === 'run' || key === 'backstep' || key === 'prowl' || key === 'attack_charge') {
@@ -964,18 +953,6 @@ function buildTrollRig(id, ctx = {}) {
       if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sR);
 
       _groundPelvis(true);
-      _verifiedMotionState = {
-        t,
-        clip: key,
-        supports: [
-          { id: 'L', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
-          { id: 'R', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
-        ],
-        residuals: [
-          { id: 'L', distanceM: 0 },
-          { id: 'R', distanceM: 0 },
-        ],
-      };
       return true;
     }
 
@@ -1020,18 +997,6 @@ function buildTrollRig(id, ctx = {}) {
       if (j.pelvis?.position && j.pelvis?.pivotLocal) {
         j.pelvis.position.z = j.pelvis.pivotLocal.z - 0.04 * wEnv + 0.12 * env;
       }
-      _verifiedMotionState = {
-        t,
-        clip: key,
-        supports: [
-          { id: 'L', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
-          { id: 'R', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
-        ],
-        residuals: [
-          { id: 'L', distanceM: 0 },
-          { id: 'R', distanceM: 0 },
-        ],
-      };
       return true;
     }
 

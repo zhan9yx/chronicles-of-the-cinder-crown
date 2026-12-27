@@ -269,7 +269,7 @@ export class ExtendedCreatureCueDriver {
       if (n === 'root' && !this.bones.root) this.bones.root = node;
       else if ((n === 'pelvis' || n === 'hips') && !this.bones.pelvis) this.bones.pelvis = node;
       else if (n === 'spine' && !this.bones.spine) this.bones.spine = node;
-      else if ((n === 'torso' || n === 'chest') && !this.bones.torso) this.bones.torso = node;
+      else if ((n === 'torso' || n === 'chest' || n === 'body') && !this.bones.torso) this.bones.torso = node;
       else if (n === 'core' && !this.bones.core) this.bones.core = node;
       else if (n === 'crest' && !this.bones.crest) this.bones.crest = node;
       else if (n === 'neck' || n.indexOf('neck_') === 0) this.bones.necks.push(node);
@@ -1438,10 +1438,14 @@ export class ExtendedCreatureCueDriver {
       legBLLx = -0.48 * env.wind;
       legBRLx = -0.48 * env.wind;
     } else if (cueKey === 'gel_breathe_pulse') {
+      const heave = 0.5 + 0.5 * s;
       torsoSy = 1 + 0.14 * s;
       const inv = 1 / Math.sqrt(torsoSy);
       torsoSx = inv;
       torsoSz = inv;
+      rootDy = 0.035 * H * heave;
+      torsoRx = 0.06 * Math.sin(ph - 0.35);
+      torsoRz = 0.07 * c;
       coreDy = 0.04 * H * Math.sin(ph - 0.5);
       crestRz = 0.16 * c;
     } else if (cueKey === 'core_swirl_idle') {
@@ -1617,14 +1621,23 @@ export class ExtendedCreatureCueDriver {
       coreRy = ph * 0.4;
       headPitch = 0.03 * pulse;
     } else if (cueKey === 'hydraulic_brace') {
-      rootDy = -0.06 * H;
-      torsoRx = 0.10;
-      armLUx = -0.78;
-      armRUx = -0.62;
-      armLUz = 0.26;
-      armRUz = -0.26;
-      armLLx = -1.05;
-      armRLx = -0.92;
+      const brace = 0.5 + 0.5 * s;
+      const recoil = Math.sin(ph * 2);
+      rootDy = (-0.035 - 0.015 * brace) * H;
+      torsoRx = 0.12 + 0.05 * brace;
+      torsoRy = -0.05 + 0.04 * c;
+      headPitch = -0.06 - 0.03 * brace;
+      armLUx = -0.82 - 0.12 * brace;
+      armRUx = -0.64 - 0.10 * brace;
+      armLUz = 0.26 + 0.05 * brace;
+      armRUz = -0.26 - 0.05 * brace;
+      armLLx = -1.08 - 0.12 * brace;
+      armRLx = -0.94 - 0.10 * brace;
+      legLUx = -0.20 - 0.05 * brace;
+      legRUx = -0.20 - 0.05 * brace;
+      legLLx = (0.36 + 0.08 * brace) * bipedKneeSign;
+      legRLx = (0.36 + 0.08 * brace) * bipedKneeSign;
+      coreDy = 0.025 * H * recoil;
     } else if (cueKey === 'gear_vent_steam') {
       const vent = Math.pow(Math.max(0, Math.sin(ph * 1.8)), 3);
       torsoRx = -0.10 * vent;

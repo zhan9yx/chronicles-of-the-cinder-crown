@@ -901,6 +901,22 @@ export function isExtendedEmergentKey(key) {
   return false;
 }
 
+const NON_PLANT_VINE_WORDS = new Set([
+  'bovine',
+  'cervine',
+  'ovine',
+  'caprine',
+  'equine',
+  'lupine',
+  'canine',
+  'feline',
+  'ursine',
+  'porcine',
+  'suine',
+  'divine',
+  'ravine',
+]);
+
 /**
  * Classifies any creature subject into one of the 22 clades (including true
  * `dragon`, `construct`, `plant`, `aquatic`, and `humanoid`) using pure-data
@@ -924,6 +940,30 @@ export function resolveCreatureClade(subject) {
     for (let i = 0; i < CLADE_WORD_RULES.length; i += 1) {
       const [clade, keywords] = CLADE_WORD_RULES[i];
       if (hasWordToken(tokenStr, words, keywords)) {
+        // Guard non-botanical words ending in `vine` (e.g. `bovine` on aurochs, `cervine` on stag).
+        if (clade === 'plant') {
+          const strongPlant = hasWordToken(tokenStr, words, [
+            'mandrake',
+            'treant',
+            'dryad',
+            'man_eating_plant',
+            'myconid',
+            'vine_lurker',
+            'spore_walker',
+            'thorn_stalker',
+            'plant',
+          ]);
+          const hasTrueVine = words.some(
+            (w) =>
+              w === 'vine' ||
+              (w.length > 4 &&
+                (w.endsWith('vine') || w.startsWith('vine')) &&
+                !NON_PLANT_VINE_WORDS.has(w))
+          );
+          if (!strongPlant && !hasTrueVine) {
+            continue;
+          }
+        }
         // Refine dragonkin/dragonborn -> lizardfolk (humanoid draconic bipeds); pure dragons/wyverns/drakes -> dragon
         if (clade === 'dragon' && hasWordToken(tokenStr, words, ['dragonborn', 'dragonkin'])) {
           continue;
