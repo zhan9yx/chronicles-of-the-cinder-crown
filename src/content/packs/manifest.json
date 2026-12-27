@@ -5978,6 +5978,196 @@
         "ArchitecturalBuildingBase"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_elemental_and_arcane_biome_foes",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/elemental_and_arcane_biome_foes/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_guild_vaults_and_treasury_fixtures",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/guild_vaults_and_treasury_fixtures/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_healer_infirmary_and_sanctuary_props",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/healer_infirmary_and_sanctuary_props/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_highland_and_woodland_exotic_wildlife",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/highland_and_woodland_exotic_wildlife/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_farmsteads_and_livestock_pens",
+      "domain": "settlement_layouts",
+      "packVersion": "1.0.0",
+      "modulePath": "./settlement_layouts/regional_farmsteads_and_livestock_pens/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "rivervale_confederacy",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_hunting_blinds_and_ranger_caches",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_wilds/regional_hunting_blinds_and_ranger_caches/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "rivervale_confederacy",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_longswords_sabers_and_rapiers",
+      "domain": "weapons_tools",
+      "packVersion": "1.0.0",
+      "modulePath": "./weapons_tools/regional_longswords_sabers_and_rapiers/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_maces_warhammers_and_scepters",
+      "domain": "weapons_tools",
+      "packVersion": "1.0.0",
+      "modulePath": "./weapons_tools/regional_maces_warhammers_and_scepters/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_posthouses_mints_and_archives",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/regional_posthouses_mints_and_archives/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_underdark_and_frontier_denizens_npcs",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/underdark_and_frontier_denizens_npcs/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "commonwealth_copperanvil",
+        "deepwell_delvers",
+        "drow_underdark_clans",
+        "rivervale_confederacy",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_underdark_crystalline_bridges_and_lifts",
+      "domain": "subterranean",
+      "packVersion": "1.0.0",
+      "modulePath": "./subterranean/underdark_crystalline_bridges_and_lifts/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "commonwealth_copperanvil",
+        "deepwell_delvers",
+        "drow_underdark_clans"
+      ],
+      "enabled": true
     }
   ]
 }
