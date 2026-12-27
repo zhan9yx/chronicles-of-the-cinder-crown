@@ -34,6 +34,7 @@ signal naming_ritual_resolved(result: Dictionary)
 signal player_weapon_swapped(prev_weapon: Dictionary, next_weapon: Dictionary)
 signal trophy_requested(death_id: String, species_id: String, position: Vector3)
 signal weapon_projectile_impact(report: Dictionary)
+signal spell_projectile_impact(report: Dictionary)
 signal player_defense_resolved(report: Dictionary)
 signal combat_clock_switched(from_clock: String, to_clock: String, report: Dictionary)
 signal tactical_command_staged(preview: Dictionary)
@@ -81,16 +82,16 @@ const SWORD_COMBO_WINDOW_MS: int = 1600
 const WEAPON_CLASS_COMBAT_PROFILES: Dictionary = {
 	"1h_sword": {"combat_set_id": "1h_sword", "damage_mult": 1.00, "reach_scale": 1.00, "stun_bonus_s": 0.00, "kb_mult": 1.00, "hitstop_base_s": 0.045, "hitstop_finisher_s": 0.065, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "sword", "label_zh": "单手长剑"},
 	"sword_shield": {"combat_set_id": "sword_shield", "damage_mult": 0.94, "reach_scale": 0.96, "stun_bonus_s": 0.14, "kb_mult": 1.15, "hitstop_base_s": 0.048, "hitstop_finisher_s": 0.068, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "sword", "label_zh": "剑盾战技"},
-	"2h_greatsword": {"combat_set_id": "2h_greatsword", "damage_mult": 1.38, "reach_scale": 1.24, "stun_bonus_s": 0.22, "kb_mult": 1.38, "hitstop_base_s": 0.062, "hitstop_finisher_s": 0.090, "swing_sfx": "sword_swing", "hit_sfx": "hit_crit", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "greatsword", "label_zh": "双手大剑"},
-	"2h_hammer": {"combat_set_id": "2h_hammer", "damage_mult": 1.44, "reach_scale": 1.14, "stun_bonus_s": 0.42, "kb_mult": 1.52, "hitstop_base_s": 0.072, "hitstop_finisher_s": 0.105, "swing_sfx": "sword_swing", "hit_sfx": "hit_crit", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "warhammer", "label_zh": "双手重锤"},
-	"polearm_spear": {"combat_set_id": "polearm_spear", "damage_mult": 1.14, "reach_scale": 1.42, "stun_bonus_s": 0.12, "kb_mult": 1.18, "hitstop_base_s": 0.050, "hitstop_finisher_s": 0.075, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "spear", "label_zh": "长柄枪戟"},
-	"1h_axe": {"combat_set_id": "1h_axe", "damage_mult": 1.16, "reach_scale": 0.98, "stun_bonus_s": 0.16, "kb_mult": 1.22, "hitstop_base_s": 0.052, "hitstop_finisher_s": 0.078, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "axe", "label_zh": "单手战斧"},
-	"dagger_dual": {"combat_set_id": "dagger_dual", "damage_mult": 0.88, "reach_scale": 0.86, "stun_bonus_s": 0.04, "kb_mult": 0.72, "hitstop_base_s": 0.032, "hitstop_finisher_s": 0.052, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "dagger", "label_zh": "双持短匕"},
-	"bow_ranged": {"combat_set_id": "bow_ranged", "damage_mult": 1.08, "reach_scale": 3.40, "stun_bonus_s": 0.08, "kb_mult": 0.90, "hitstop_base_s": 0.036, "hitstop_finisher_s": 0.058, "swing_sfx": "bow_release", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "bow", "label_zh": "长弓速射"},
-	"magic_staff": {"combat_set_id": "magic_staff", "damage_mult": 1.10, "reach_scale": 2.60, "stun_bonus_s": 0.10, "kb_mult": 1.05, "hitstop_base_s": 0.042, "hitstop_finisher_s": 0.064, "swing_sfx": "spell_water", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "water_staff", "label_zh": "元素法杖"},
-	"staff_melee": {"combat_set_id": "staff_melee", "damage_mult": 1.04, "reach_scale": 1.28, "stun_bonus_s": 0.18, "kb_mult": 1.24, "hitstop_base_s": 0.048, "hitstop_finisher_s": 0.070, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "quarterstaff", "label_zh": "格斗长棍"},
-	"magic_wand": {"combat_set_id": "magic_wand", "damage_mult": 0.98, "reach_scale": 2.40, "stun_bonus_s": 0.06, "kb_mult": 0.85, "hitstop_base_s": 0.036, "hitstop_finisher_s": 0.056, "swing_sfx": "spell_fire", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "wand", "label_zh": "奥术魔杖"},
-	"magic_hands": {"combat_set_id": "magic_hands", "damage_mult": 1.02, "reach_scale": 2.20, "stun_bonus_s": 0.08, "kb_mult": 0.95, "hitstop_base_s": 0.038, "hitstop_finisher_s": 0.058, "swing_sfx": "spell_fire", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "arcane_focus", "label_zh": "徒手施法"},
+	"2h_greatsword": {"combat_set_id": "2h_greatsword", "damage_mult": 1.38, "reach_scale": 1.24, "stun_bonus_s": 0.22, "kb_mult": 1.38, "hitstop_base_s": 0.062, "hitstop_finisher_s": 0.090, "swing_sfx": "heavy_swing", "hit_sfx": "hit_crit", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "greatsword", "label_zh": "双手大剑"},
+	"2h_hammer": {"combat_set_id": "2h_hammer", "damage_mult": 1.44, "reach_scale": 1.14, "stun_bonus_s": 0.42, "kb_mult": 1.52, "hitstop_base_s": 0.072, "hitstop_finisher_s": 0.105, "swing_sfx": "heavy_swing", "hit_sfx": "hit_crush", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "warhammer", "label_zh": "双手重锤"},
+	"polearm_spear": {"combat_set_id": "polearm_spear", "damage_mult": 1.14, "reach_scale": 1.42, "stun_bonus_s": 0.12, "kb_mult": 1.18, "hitstop_base_s": 0.050, "hitstop_finisher_s": 0.075, "swing_sfx": "thrust_whoosh", "hit_sfx": "hit_pierce", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "spear", "label_zh": "长柄枪戟"},
+	"1h_axe": {"combat_set_id": "1h_axe", "damage_mult": 1.16, "reach_scale": 0.98, "stun_bonus_s": 0.16, "kb_mult": 1.22, "hitstop_base_s": 0.052, "hitstop_finisher_s": 0.078, "swing_sfx": "heavy_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "axe", "label_zh": "单手战斧"},
+	"dagger_dual": {"combat_set_id": "dagger_dual", "damage_mult": 0.88, "reach_scale": 0.86, "stun_bonus_s": 0.04, "kb_mult": 0.72, "hitstop_base_s": 0.032, "hitstop_finisher_s": 0.052, "swing_sfx": "dagger_slash", "hit_sfx": "hit_pierce", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "dagger", "label_zh": "双持短匕"},
+	"bow_ranged": {"combat_set_id": "bow_ranged", "damage_mult": 1.08, "reach_scale": 3.40, "stun_bonus_s": 0.08, "kb_mult": 0.90, "hitstop_base_s": 0.036, "hitstop_finisher_s": 0.058, "swing_sfx": "bow_release", "hit_sfx": "arrow_thunk", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "bow", "label_zh": "长弓速射"},
+	"magic_staff": {"combat_set_id": "magic_staff", "damage_mult": 1.10, "reach_scale": 2.60, "stun_bonus_s": 0.10, "kb_mult": 1.05, "hitstop_base_s": 0.042, "hitstop_finisher_s": 0.064, "swing_sfx": "spell_charge", "hit_sfx": "spell_burst", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "water_staff", "label_zh": "元素法杖"},
+	"staff_melee": {"combat_set_id": "staff_melee", "damage_mult": 1.04, "reach_scale": 1.28, "stun_bonus_s": 0.18, "kb_mult": 1.24, "hitstop_base_s": 0.048, "hitstop_finisher_s": 0.070, "swing_sfx": "heavy_swing", "hit_sfx": "hit_crush", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "quarterstaff", "label_zh": "格斗长棍"},
+	"magic_wand": {"combat_set_id": "magic_wand", "damage_mult": 0.98, "reach_scale": 2.40, "stun_bonus_s": 0.06, "kb_mult": 0.85, "hitstop_base_s": 0.036, "hitstop_finisher_s": 0.056, "swing_sfx": "spell_arcane", "hit_sfx": "spell_burst", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "wand", "label_zh": "奥术魔杖"},
+	"magic_hands": {"combat_set_id": "magic_hands", "damage_mult": 1.02, "reach_scale": 2.20, "stun_bonus_s": 0.08, "kb_mult": 0.95, "hitstop_base_s": 0.038, "hitstop_finisher_s": 0.058, "swing_sfx": "spell_charge", "hit_sfx": "spell_burst", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "arcane_focus", "label_zh": "徒手施法"},
 	"hybrid_spellsword": {"combat_set_id": "hybrid_spellsword", "damage_mult": 1.18, "reach_scale": 1.15, "stun_bonus_s": 0.15, "kb_mult": 1.12, "hitstop_base_s": 0.050, "hitstop_finisher_s": 0.076, "swing_sfx": "sword_swing", "hit_sfx": "hit_crit", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "sword", "label_zh": "魔剑双修"},
 	"unarmed": {"combat_set_id": "unarmed", "damage_mult": 0.78, "reach_scale": 0.78, "stun_bonus_s": 0.10, "kb_mult": 0.88, "hitstop_base_s": 0.038, "hitstop_finisher_s": 0.060, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "empty", "label_zh": "徒手搏击"},
 }
@@ -99,6 +100,183 @@ const STEAM_AOE_RADIUS_M: float = 5.5
 const STEAM_AOE_BLIND_S: float = 3.0
 const STEAM_AOE_STAGGER_S: float = 1.4
 const ELECTRO_CHAIN_RADIUS_M: float = 6.5
+
+const CANONICAL_SPELL_SCHOOLS: Array[String] = [
+	"fire",
+	"frost",
+	"lightning",
+	"water",
+	"arcane",
+	"earth",
+	"nature",
+	"shadow",
+	"holy",
+]
+
+const SPELL_SCHOOL_ALIASES: Dictionary = {
+	"fire": "fire",
+	"cinder": "fire",
+	"flame": "fire",
+	"frost": "frost",
+	"ice": "frost",
+	"cold": "frost",
+	"glacier": "frost",
+	"lightning": "lightning",
+	"storm": "lightning",
+	"thunder": "lightning",
+	"shock": "lightning",
+	"water": "water",
+	"hydro": "water",
+	"tidal": "water",
+	"arcane": "arcane",
+	"force": "arcane",
+	"astral": "arcane",
+	"earth": "earth",
+	"wind": "earth",
+	"gale": "earth",
+	"stone": "earth",
+	"nature": "nature",
+	"heal": "nature",
+	"poison": "nature",
+	"venom": "nature",
+	"acid": "nature",
+	"shadow": "shadow",
+	"necrotic": "shadow",
+	"umbral": "shadow",
+	"holy": "holy",
+	"radiant": "holy",
+	"divine": "holy",
+}
+
+const SPELL_DELIVERY_TYPES: Array[String] = [
+	"projectile",
+	"beam_chain",
+	"cone",
+	"nova",
+	"pillar",
+	"zone",
+	"heal_aura",
+]
+
+const SPELL_SCHOOL_SPECS: Dictionary = {
+	"fire": {
+		"delivery": "projectile",
+		"cast_sfx": "spell_fire",
+		"impact_sfx": "fire_whoomp",
+		"status": "burning",
+		"status_ms": 5500,
+		"stun_ms": 0,
+		"range_m": 13.5,
+		"aoe_radius_m": 3.2,
+		"speed_mps": 22.0,
+		"vfx_route": "flame",
+		"delivery_actor": "spell_orb",
+	},
+	"frost": {
+		"delivery": "cone",
+		"cast_sfx": "spell_ice",
+		"impact_sfx": "ice_crack",
+		"status": "chilled",
+		"status_ms": 5500,
+		"stun_ms": 350,
+		"range_m": 11.5,
+		"aoe_radius_m": 3.0,
+		"speed_mps": 24.0,
+		"vfx_route": "ice_shards",
+		"delivery_actor": "spell_cone",
+	},
+	"lightning": {
+		"delivery": "beam_chain",
+		"cast_sfx": "spell_lightning",
+		"impact_sfx": "zap_crackle",
+		"status": "shocked",
+		"status_ms": 4000,
+		"stun_ms": 300,
+		"range_m": 14.5,
+		"aoe_radius_m": 6.5,
+		"speed_mps": 36.0,
+		"vfx_route": "lightning_arc",
+		"delivery_actor": "spell_lightning_chain",
+	},
+	"water": {
+		"delivery": "projectile",
+		"cast_sfx": "spell_water",
+		"impact_sfx": "splash",
+		"status": "wet",
+		"status_ms": 8000,
+		"stun_ms": 0,
+		"range_m": 12.5,
+		"aoe_radius_m": 3.2,
+		"speed_mps": 20.0,
+		"vfx_route": "splash",
+		"delivery_actor": "spell_orb",
+	},
+	"arcane": {
+		"delivery": "beam_chain",
+		"cast_sfx": "spell_arcane",
+		"impact_sfx": "spell_burst",
+		"status": "arcane_marked",
+		"status_ms": 5000,
+		"stun_ms": 250,
+		"range_m": 14.0,
+		"aoe_radius_m": 3.4,
+		"speed_mps": 28.0,
+		"vfx_route": "spell",
+		"delivery_actor": "spell_beam",
+	},
+	"earth": {
+		"delivery": "zone",
+		"cast_sfx": "spell_earth",
+		"impact_sfx": "hit_crush",
+		"status": "sundered",
+		"status_ms": 6000,
+		"stun_ms": 550,
+		"range_m": 12.0,
+		"aoe_radius_m": 3.8,
+		"speed_mps": 18.0,
+		"vfx_route": "dust",
+		"delivery_actor": "spell_zone",
+	},
+	"nature": {
+		"delivery": "heal_aura",
+		"cast_sfx": "spell_nature",
+		"impact_sfx": "heal_chime",
+		"status": "poisoned",
+		"status_ms": 6000,
+		"stun_ms": 250,
+		"range_m": 11.5,
+		"aoe_radius_m": 4.2,
+		"speed_mps": 18.0,
+		"vfx_route": "heal_mote",
+		"delivery_actor": "spell_nova",
+	},
+	"shadow": {
+		"delivery": "nova",
+		"cast_sfx": "spell_shadow",
+		"impact_sfx": "spell_burst",
+		"status": "cursed",
+		"status_ms": 6500,
+		"stun_ms": 300,
+		"range_m": 12.5,
+		"aoe_radius_m": 4.0,
+		"speed_mps": 20.0,
+		"vfx_route": "spell",
+		"delivery_actor": "spell_nova",
+	},
+	"holy": {
+		"delivery": "pillar",
+		"cast_sfx": "spell_holy",
+		"impact_sfx": "spell_burst",
+		"status": "blessed",
+		"status_ms": 6000,
+		"stun_ms": 450,
+		"range_m": 14.0,
+		"aoe_radius_m": 3.6,
+		"speed_mps": 28.0,
+		"vfx_route": "spell",
+		"delivery_actor": "spell_pillar",
+	},
+}
 
 const CANONICAL_LOOT_ITEMS: Array[String] = [
 	"monster_fang",
@@ -611,6 +789,7 @@ var _npc_ecology: Node = null
 var _rpg_progression: Node = null
 var _audio_director: Node = null
 var _hud: Node = null
+var _vfx_pool: Node3D = null
 var _attached: bool = false
 var manage_npc_visuals_stepping: bool = true
 
@@ -661,6 +840,9 @@ var _weapon_player: Node
 var _weapon_viewmodel: Node
 var _weapon_hurtboxes: Dictionary = {}
 var _creature_death_serials: Dictionary = {}
+var _active_spell_projectiles: Array[Dictionary] = []
+var _active_spell_zones: Array[Dictionary] = []
+var _next_spell_projectile_id: int = 1
 var armor_mitigator: Callable
 var staff_mana_spender: Callable
 var weapon_power: Callable
@@ -717,6 +899,15 @@ func attach_to_world(
 	if _hud == null and _world_root != null:
 		_hud = _world_root.get_node_or_null("SeedHud")
 
+	if _vfx_pool == null and _world_root != null:
+		var vp_node: Node = _world_root.get_node_or_null("VfxPool")
+		if vp_node is Node3D and is_instance_valid(vp_node):
+			_vfx_pool = vp_node as Node3D
+		else:
+			var vp_var: Variant = _world_root.get("vfx_pool")
+			if vp_var is Node3D and is_instance_valid(vp_var):
+				_vfx_pool = vp_var as Node3D
+
 	if _rpg_progression != null and is_instance_valid(_rpg_progression):
 		var rpg_stats: Dictionary = _rpg_progression.call("compute_hero_stats") as Dictionary if _rpg_progression.has_method("compute_hero_stats") else {}
 		if rpg_stats.has("max_mana"):
@@ -747,6 +938,10 @@ func attach_to_world(
 	}
 
 
+func bind_vfx_pool(pool: Node3D) -> void:
+	_vfx_pool = pool
+
+
 func detach_and_cleanup() -> void:
 	if _hud != null and is_instance_valid(_hud) and _hud.has_method("unregister_world_pack_content"):
 		_hud.call("unregister_world_pack_content", "v04_wilds_combat_loot")
@@ -770,6 +965,9 @@ func detach_and_cleanup() -> void:
 			body.queue_free()
 	_weapon_hurtboxes.clear()
 	_creature_death_serials.clear()
+	_active_spell_projectiles.clear()
+	_active_spell_zones.clear()
+	_next_spell_projectile_id = 1
 	_party_companions.clear()
 	_companion_action_log.clear()
 	_weapon_player = null
@@ -794,6 +992,7 @@ func detach_and_cleanup() -> void:
 	_rpg_progression = null
 	_audio_director = null
 	_hud = null
+	_vfx_pool = null
 	_attached = false
 
 
@@ -1768,7 +1967,17 @@ func get_weapon_action_state() -> Dictionary:
 		"loaded": loaded, "draw_fraction": _weapon_actions.charge(), "guarding": _weapon_actions.guarding,
 		"parry_remaining_s": _weapon_actions.parry_s, "reload_remaining_s": _weapon_actions.reload_s,
 		"recovery_s": _weapon_actions.recovery_s, "projectile_count": _ammunition.active_count(),
+		"spell_projectile_count": _active_spell_projectiles.size(),
+		"spell_zone_count": _active_spell_zones.size(),
 	}
+
+
+func get_active_spell_projectiles() -> Array[Dictionary]:
+	return _active_spell_projectiles.duplicate(true)
+
+
+func get_active_spell_zones() -> Array[Dictionary]:
+	return _active_spell_zones.duplicate(true)
 
 
 func step_weapon_actions(delta: float) -> Array[Dictionary]:
@@ -1790,6 +1999,10 @@ func step_weapon_actions(delta: float) -> Array[Dictionary]:
 	var reports: Array[Dictionary] = []
 	for impact: Dictionary in _ammunition.step(self, dt, _weapon_player):
 		reports.append(_resolve_projectile_impact(impact))
+	var spell_reports: Array[Dictionary] = _step_spell_projectiles(dt)
+	for sr: Dictionary in spell_reports:
+		reports.append(sr)
+	_step_spell_zones(dt)
 	return reports
 
 
@@ -1829,6 +2042,7 @@ func handle_weapon_action(
 			if not _weapon_actions.guarding:
 				_weapon_actions.set_guard(true)
 				_play_weapon_visual("guard")
+				_play_sfx("shield_raise", origin)
 			return {"ok": true, "action": "guard"}
 		if kind in ["bow", "crossbow", "staff", "wand"]:
 			_weapon_actions.aim_held = true
@@ -1854,6 +2068,7 @@ func handle_weapon_action(
 			_weapon_actions.drawing = true
 			_weapon_actions.draw_s = 0.0
 			_play_weapon_visual("draw", 0.0)
+			_play_sfx("bow_creak", origin)
 		return {"ok": true, "action": "bow_draw"}
 	if kind == "crossbow":
 		if not _weapon_actions.loaded_instances.has(_active_weapon_instance()):
@@ -1925,6 +2140,7 @@ func _start_crossbow_reload() -> Dictionary:
 		return {"ok": false, "reason": "no_ammo", "ammo_id": Ammunition.BOLT, "ammo_count": 0}
 	_weapon_actions.reload_s = WeaponCombat.CROSSBOW_RELOAD_S
 	_play_weapon_visual("reload", 0.0)
+	_play_sfx("crossbow_crank", _last_player_pos)
 	return {"ok": true, "action": "crossbow_reload", "reload_s": WeaponCombat.CROSSBOW_RELOAD_S}
 
 
@@ -1965,7 +2181,12 @@ func _launch_projectile(
 	var projectile_id: int = _ammunition.launch(self, item, origin, forward.normalized() * speed, damage, _active_player_weapon)
 	_weapon_actions.recovery_s = 0.28 if is_bolt else 0.19
 	_play_weapon_visual("fire" if is_bolt else "release")
-	_play_sfx("guard_clang" if is_bolt else "sword_swing", origin)
+	_play_sfx("crossbow_snap" if is_bolt else "bow_release", origin)
+	if _vfx_pool != null and is_instance_valid(_vfx_pool) and _vfx_pool.has_method("spawn_combat_actor"):
+		_vfx_pool.call("spawn_combat_actor", "bolt_streak" if is_bolt else "bow_trail", origin, forward.normalized(), {
+			"length": clampf(speed * 0.16, 4.0, 12.0),
+			"element": "martial",
+		})
 	return {
 		"ok": true, "action": "crossbow_fire" if is_bolt else "bow_release",
 		"projectile_id": projectile_id, "ammo_id": item, "speed_mps": speed, "hit_count": 0,
@@ -1978,19 +2199,29 @@ func _cast_equipped_staff(origin: Vector3, forward: Vector3, actor: Node) -> Dic
 		return {"ok": false, "reason": "invalid_weapon_aim"}
 	var item_id: String = str(_active_player_weapon["item_id"])
 	var catalog: Dictionary = Armory.profile(item_id)
-	var element: String = str(catalog.get("element", ""))
-	if element not in ["water", "fire", "frost", "lightning", "arcane"]:
+	var raw_elem: String = str(catalog.get("element", "")).strip_edges().to_lower()
+	var element: String = str(SPELL_SCHOOL_ALIASES.get(raw_elem, ""))
+	if element.is_empty():
 		match item_id:
 			"water_staff", "c9_wpn_tidalshell_nautilus_staff":
 				element = "water"
 			"fire_staff", "c6_mhg_wep_magmacore_staff":
 				element = "fire"
-			"ice_staff", "frost_staff":
+			"ice_staff", "frost_staff", "c9_wpn_azurecluster_geode_staff":
 				element = "frost"
-			"lightning_staff":
+			"lightning_staff", "c6_mhg_wep_lantern_shark_staff":
 				element = "lightning"
+			"c11_mhg_burrower_amethyst_staff":
+				element = "earth"
+			"c4_mf_wep_jade_pestle_censer_wand":
+				element = "nature"
+			"c6_mhg_wep_gloomglow_medusa_staff":
+				element = "shadow"
+			"c9_wpn_silvermirror_moonwood_staff", "c3_as_wep_meteoric_silver_quarterstaff":
+				element = "holy"
 			_:
 				element = "arcane"
+	var spell_delivery: String = str(catalog.get("spell_delivery", "")).strip_edges().to_lower()
 	var is_wand: bool = _active_weapon_kind() == "wand"
 	var cost: int = 9 if is_wand else 14
 	if staff_mana_spender.is_valid():
@@ -2011,7 +2242,14 @@ func _cast_equipped_staff(origin: Vector3, forward: Vector3, actor: Node) -> Dic
 		var body: Object = contact["collider"]
 		if is_instance_valid(body) and body.has_meta("weapon_target_id"):
 			target_ids.append(str(body.get_meta("weapon_target_id")))
-	var report: Dictionary = cast_elemental_staff(element, origin, forward, actor, target_ids, _equipped_weapon_power())
+	var cast_meta: Dictionary = {
+		"spell_delivery": spell_delivery,
+		"cast_point": cast_end,
+		"item_id": item_id,
+		"is_wand": is_wand,
+		"raw_element": raw_elem if not raw_elem.is_empty() else element,
+	}
+	var report: Dictionary = cast_elemental_staff(element, origin, forward, actor, target_ids, _equipped_weapon_power(), cast_meta)
 	report["cast_point"] = cast_end
 	report["mana_cost"] = cost
 	report["recovery_s"] = _weapon_actions.recovery_s
@@ -2145,7 +2383,8 @@ func _resolve_projectile_impact(impact: Dictionary) -> Dictionary:
 			report["loot_events"] = [wound["loot"]]
 		_emit_directional_popup(point, "-%d" % roundi(damage), Vector3.UP, Color(1.0, 0.95, 0.82), 1.1, false, _weapon_player)
 		combat_hit_resolved.emit(report)
-	_play_sfx("hit_impact", point)
+	var impact_is_bolt: bool = str(impact.get("ammo_id", "")) == Ammunition.BOLT
+	_play_sfx("bolt_thunk" if impact_is_bolt else "arrow_thunk", point)
 	weapon_projectile_impact.emit(report)
 	return report
 
@@ -2183,8 +2422,12 @@ func resolve_incoming_weapon_hit(
 		actor.call("restore_vitals", 0.0, -stamina_cost)
 	if outcome == "guard_break":
 		_play_weapon_visual("guard", 0.0)
-	elif outcome in ["parry", "block"]:
-		_play_sfx("guard_clang", player_pos)
+	elif outcome == "parry":
+		_play_sfx("parry_ring", player_pos)
+		if _vfx_pool != null and is_instance_valid(_vfx_pool) and _vfx_pool.has_method("spawn_combat_actor"):
+			_vfx_pool.call("spawn_combat_actor", "parry_dome", player_pos + Vector3(0.0, 1.05, 0.0), player_forward, {"element": "parry", "radius": 1.15})
+	elif outcome == "block":
+		_play_sfx("shield_block", player_pos)
 	if outcome == "parry":
 		_play_weapon_visual("parry")
 		var u: Dictionary = _unit_state.get(attacker_id, {})
@@ -2533,33 +2776,312 @@ func perform_sword_combo(
 	return report
 
 
+## Multi-stage elemental staff / spell cast supporting ALL 9 canonical magic schools
+## (fire, frost/ice, lightning, water, arcane/force, earth/wind/gale, nature/heal/poison/venom,
+## shadow/necrotic, holy/radiant) across 7 delivery forms (projectile, beam_chain, cone, nova,
+## pillar, zone, heal_aura). Accepts BOTH:
+##   - Legacy signature: cast_elemental_staff(element, origin, forward, player_node, target_ids, bonus_power, cast_meta)
+##   - Contract signature: cast_elemental_staff(origin, forward, element, cast_meta)
 func cast_elemental_staff(
-	element: String,
-	origin: Vector3,
-	forward: Vector3,
-	player_node: Node = null,
-	target_ids: Variant = null,
-	bonus_power: float = 0.0
+	arg0: Variant,
+	arg1: Variant,
+	arg2: Variant,
+	arg3: Variant = null,
+	arg4: Variant = null,
+	arg5: Variant = 0.0,
+	arg6: Variant = null
 ) -> Dictionary:
-	var norm_elem: String = element.strip_edges().to_lower()
-	if norm_elem == "ice":
-		norm_elem = "frost"
-	if not (norm_elem in ["water", "fire", "frost", "lightning", "arcane"]):
+	var element: String = ""
+	var origin: Vector3 = Vector3.ZERO
+	var forward: Vector3 = Vector3(0.0, 0.0, -1.0)
+	var player_node: Node = null
+	var target_ids: Variant = null
+	var bonus_power: float = 0.0
+	var cast_meta: Dictionary = {}
+
+	if arg0 is Vector3:
+		# Contract signature: (origin: Vector3, forward: Vector3, element: String, cast_meta: Dictionary = {})
+		origin = arg0 as Vector3
+		forward = (arg1 as Vector3) if (arg1 is Vector3) else Vector3(0.0, 0.0, -1.0)
+		element = str(arg2)
+		if arg3 is Dictionary:
+			cast_meta = (arg3 as Dictionary).duplicate()
+		elif arg3 is Node:
+			player_node = arg3 as Node
+			if arg4 is Dictionary:
+				cast_meta = (arg4 as Dictionary).duplicate()
+		if cast_meta.has("player_node") and cast_meta["player_node"] is Node:
+			player_node = cast_meta["player_node"] as Node
+		if cast_meta.has("target_ids"):
+			target_ids = cast_meta["target_ids"]
+		if cast_meta.has("bonus_power"):
+			bonus_power = float(cast_meta["bonus_power"])
+	else:
+		# Legacy signature: (element: String, origin: Vector3, forward: Vector3, player_node, target_ids, bonus_power, cast_meta)
+		element = str(arg0)
+		origin = (arg1 as Vector3) if (arg1 is Vector3) else Vector3.ZERO
+		forward = (arg2 as Vector3) if (arg2 is Vector3) else Vector3(0.0, 0.0, -1.0)
+		if arg3 is Node:
+			player_node = arg3 as Node
+		elif arg3 is Dictionary:
+			cast_meta = (arg3 as Dictionary).duplicate()
+		if arg4 is Dictionary:
+			cast_meta = (arg4 as Dictionary).duplicate()
+		else:
+			target_ids = arg4
+		bonus_power = float(arg5) if (arg5 is int or arg5 is float) else 0.0
+		if arg6 is Dictionary:
+			cast_meta = (arg6 as Dictionary).duplicate()
+
+	var raw_elem: String = str(cast_meta.get("raw_element", element)).strip_edges().to_lower()
+	var norm_elem: String = str(SPELL_SCHOOL_ALIASES.get(element.strip_edges().to_lower(), ""))
+	if norm_elem.is_empty():
 		return {"ok": false, "reason": "unsupported_element", "element": element}
 
-	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
+	var school_spec: Dictionary = SPELL_SCHOOL_SPECS[norm_elem] as Dictionary
+	var delivery: String = str(cast_meta.get("spell_delivery", cast_meta.get("delivery", ""))).strip_edges().to_lower()
+	if delivery.is_empty():
+		var d_actor: String = str(cast_meta.get("delivery_actor", "")).strip_edges().to_lower()
+		match d_actor:
+			"spell_orb":
+				delivery = "projectile"
+			"spell_beam", "spell_lightning_chain":
+				delivery = "beam_chain"
+			"spell_cone":
+				delivery = "cone"
+			"spell_nova":
+				delivery = "nova"
+			"spell_pillar":
+				delivery = "pillar"
+			"spell_zone":
+				delivery = "zone"
+	if delivery.is_empty() or not SPELL_DELIVERY_TYPES.has(delivery):
+		if raw_elem in ["heal", "mend", "rejuvenate"]:
+			delivery = "heal_aura"
+		elif raw_elem in ["wind", "gale"]:
+			delivery = "cone"
+		elif raw_elem in ["poison", "venom", "acid"]:
+			delivery = "zone"
+		else:
+			delivery = str(school_spec.get("delivery", "projectile"))
+
+	var fwd_dir: Vector3 = forward.normalized() if (forward.is_finite() and forward.length_squared() > 1e-6) else Vector3(0.0, 0.0, -1.0)
+	var fwd_xz: Vector3 = Vector3(fwd_dir.x, 0.0, fwd_dir.z)
 	if fwd_xz.length_squared() > 1e-6:
 		fwd_xz = fwd_xz.normalized()
 	else:
 		fwd_xz = Vector3(0.0, 0.0, -1.0)
 
-	var cast_sfx: String = "spell_water" if norm_elem == "water" else ("spell_fire" if norm_elem in ["fire", "arcane"] else "spell_ice")
-	_play_sfx(cast_sfx, origin)
+	var presentation_handled: bool = bool(cast_meta.get("presentation_handled", false))
+	var cast_sfx: String = "heal_chime" if (norm_elem == "nature" and delivery == "heal_aura") else str(school_spec.get("cast_sfx", "spell_arcane"))
+	if not presentation_handled:
+		_play_sfx(cast_sfx, origin)
 
 	var hero_mag: float = _resolve_hero_mag()
 	var base_dmg: float = 20.0 + hero_mag * 0.65 + bonus_power
-	var max_range: float = 11.5
+	var max_range: float = float(cast_meta.get("range_m", school_spec.get("range_m", 11.5)))
+	var aoe_radius: float = float(cast_meta.get("aoe_radius_m", school_spec.get("aoe_radius_m", 3.5)))
+	var cast_point: Vector3 = origin + fwd_xz * minf(max_range, 8.5)
+	if cast_meta.has("cast_point") and cast_meta["cast_point"] is Vector3:
+		cast_point = cast_meta["cast_point"] as Vector3
+	elif cast_meta.has("hit_point") and cast_meta["hit_point"] is Vector3:
+		cast_point = cast_meta["hit_point"] as Vector3
+	var vfx_school: String = raw_elem if raw_elem in ["wind", "gale", "heal", "poison", "venom"] else norm_elem
 
+	var stages: Array[Dictionary] = [
+		{"stage": "charge", "actor_kind": "spell_sigil", "element": vfx_school, "origin": origin},
+		{"stage": "delivery", "delivery": delivery, "actor_kind": _actor_kind_for_delivery(delivery, norm_elem), "element": vfx_school, "origin": origin, "target": cast_point},
+		{"stage": "detonation", "vfx_route": str(school_spec.get("vfx_route", "spell")), "element": vfx_school, "position": cast_point},
+	]
+
+	# Optional deferred traveling projectile mode: advances deterministically in step_weapon_actions(delta)
+	if bool(cast_meta.get("deferred_projectile", false)):
+		var speed_mps: float = maxf(4.0, float(cast_meta.get("speed_mps", school_spec.get("speed_mps", 20.0))))
+		var proj_id: int = _next_spell_projectile_id
+		_next_spell_projectile_id += 1
+		var ttl_s: float = clampf(max_range / speed_mps, 0.20, 3.0)
+		var proj: Dictionary = {
+			"id": proj_id,
+			"element": norm_elem,
+			"raw_element": vfx_school,
+			"delivery": delivery,
+			"position": origin,
+			"velocity": fwd_dir * speed_mps,
+			"forward": fwd_xz,
+			"remaining_s": ttl_s,
+			"aoe_radius_m": aoe_radius,
+			"base_damage": base_dmg,
+			"hit_radius_m": float(cast_meta.get("hit_radius_m", 0.95)),
+		}
+		_active_spell_projectiles.append(proj)
+		if not presentation_handled:
+			_emit_spell_vfx(vfx_school, norm_elem, delivery, origin, fwd_dir, cast_point, [], aoe_radius)
+		return {
+			"ok": true,
+			"action": "elemental_staff",
+			"element": norm_elem,
+			"raw_element": vfx_school,
+			"delivery": delivery,
+			"in_flight": true,
+			"projectile_id": proj_id,
+			"stages": stages,
+			"presentation_emitted": not presentation_handled,
+			"hit_count": 0,
+			"hits": [],
+			"synergies": [],
+			"steam_aoe_targets": [],
+			"chain_aoe_targets": [],
+			"defeated_ids": [],
+			"loot_events": [],
+			"hitstop_s": 0.0,
+			"popups": [],
+		}
+
+	var healed_ids: Array[String] = []
+	var healed_amount: float = 0.0
+	if delivery == "heal_aura" or raw_elem == "heal":
+		healed_amount = snappedf(18.0 + hero_mag * 0.55 + bonus_power * 0.5, 0.1)
+		var heal_actor: Node = player_node if is_instance_valid(player_node) else _weapon_player
+		if heal_actor != null and is_instance_valid(heal_actor) and heal_actor.has_method("restore_vitals"):
+			heal_actor.call("restore_vitals", healed_amount, 0.0)
+			healed_ids.append("player_hero")
+		for comp_id_raw: Variant in _party_companions.keys():
+			var comp_id: String = str(comp_id_raw)
+			if _unit_state.has(comp_id):
+				var cu: Dictionary = _unit_state[comp_id] as Dictionary
+				if bool(cu.get("alive", true)):
+					cu["hp"] = minf(float(cu["max_hp"]), float(cu["hp"]) + healed_amount)
+					if str(cu.get("element_status", "")) in ["burning", "poisoned", "cursed"]:
+						cu["element_status"] = ""
+						cu["status_timer_ms"] = 0
+					_unit_state[comp_id] = cu
+					healed_ids.append(comp_id)
+
+	var detonate_res: Dictionary = _resolve_spell_detonation(
+		norm_elem,
+		vfx_school,
+		delivery,
+		origin,
+		fwd_xz,
+		cast_point,
+		base_dmg,
+		max_range,
+		aoe_radius,
+		player_node,
+		target_ids
+	)
+	var chain_pts: Array[Vector3] = detonate_res.get("chain_points", []) as Array[Vector3]
+	if not presentation_handled:
+		_emit_spell_vfx(vfx_school, norm_elem, delivery, origin, fwd_dir, cast_point, chain_pts, aoe_radius)
+
+	# Register persistent ground zone when casting zone delivery (earth tremors / poison slick / consecration)
+	if delivery == "zone" and bool(cast_meta.get("spawn_zone", true)):
+		var zone_id: int = _next_spell_projectile_id
+		_next_spell_projectile_id += 1
+		_active_spell_zones.append({
+			"id": zone_id,
+			"element": norm_elem,
+			"raw_element": vfx_school,
+			"position": cast_point,
+			"radius_m": aoe_radius,
+			"remaining_ms": int(round(float(cast_meta.get("zone_duration_s", 3.5)) * 1000.0)),
+			"tick_accum_ms": 0,
+			"tick_damage": snappedf(base_dmg * 0.22, 0.1),
+		})
+
+	var report: Dictionary = {
+		"ok": true,
+		"action": "elemental_staff",
+		"element": norm_elem,
+		"raw_element": vfx_school,
+		"delivery": delivery,
+		"in_flight": false,
+		"stages": stages,
+		"presentation_emitted": not presentation_handled,
+		"hit_count": (detonate_res["hits"] as Array).size(),
+		"hits": detonate_res["hits"],
+		"synergies": detonate_res["synergies"],
+		"steam_aoe_targets": detonate_res["steam_aoe_targets"],
+		"chain_aoe_targets": detonate_res["chain_aoe_targets"],
+		"healed_ids": healed_ids,
+		"healed_amount": healed_amount,
+		"defeated_ids": detonate_res["defeated_ids"],
+		"loot_events": detonate_res["loot_events"],
+		"hitstop_s": float(detonate_res["hitstop_s"]),
+		"popups": detonate_res["popups"],
+	}
+	combat_hit_resolved.emit(report)
+	return report
+
+
+func _actor_kind_for_delivery(delivery: String, norm_elem: String) -> String:
+	match delivery:
+		"beam_chain":
+			return "spell_lightning_chain" if norm_elem == "lightning" else "spell_beam"
+		"cone":
+			return "spell_cone"
+		"nova", "heal_aura":
+			return "spell_nova"
+		"pillar":
+			return "spell_pillar"
+		"zone":
+			return "spell_zone"
+		_:
+			return "spell_orb"
+
+
+func _emit_spell_vfx(
+	vfx_school: String,
+	norm_elem: String,
+	delivery: String,
+	origin: Vector3,
+	forward: Vector3,
+	cast_point: Vector3,
+	chain_points: Array[Vector3],
+	aoe_radius: float
+) -> void:
+	if _vfx_pool == null or not is_instance_valid(_vfx_pool):
+		return
+	var school_spec: Dictionary = SPELL_SCHOOL_SPECS.get(norm_elem, SPELL_SCHOOL_SPECS["arcane"]) as Dictionary
+	if _vfx_pool.has_method("spawn_combat_actor"):
+		# Stage 1: Cast rune sigil under caster
+		_vfx_pool.call("spawn_combat_actor", "spell_sigil", Vector3(origin.x, maxf(0.02, origin.y - 0.9), origin.z), forward, {
+			"element": vfx_school,
+			"radius": 1.15,
+		})
+		# Stage 2: Delivery 3D actor (orb / beam / lightning chain / cone / nova / pillar / zone)
+		var delivery_actor: String = _actor_kind_for_delivery(delivery, norm_elem)
+		var d_meta: Dictionary = {
+			"element": vfx_school,
+			"target_pos": cast_point,
+			"radius": aoe_radius if delivery in ["nova", "zone", "heal_aura"] else 0.42,
+			"faceted": norm_elem == "frost",
+		}
+		if delivery_actor == "spell_lightning_chain" and chain_points.size() >= 2:
+			d_meta["chain_points"] = chain_points
+		var spawn_pos: Vector3 = cast_point if delivery in ["pillar", "zone"] else origin
+		_vfx_pool.call("spawn_combat_actor", delivery_actor, spawn_pos, forward, d_meta)
+
+	if _vfx_pool.has_method("spawn_styled_effect"):
+		# Stage 3: Styled GPUParticles3D detonation burst (custom ShaderMaterial, zero ParticleProcessMaterial)
+		var vfx_route: String = str(school_spec.get("vfx_route", "spell"))
+		_vfx_pool.call("spawn_styled_effect", vfx_route, {"element": vfx_school}, cast_point, Vector3.UP, forward * 2.8, 1.35, 90, -1)
+
+
+func _resolve_spell_detonation(
+	norm_elem: String,
+	vfx_school: String,
+	delivery: String,
+	origin: Vector3,
+	fwd_xz: Vector3,
+	impact_point: Vector3,
+	base_dmg: float,
+	max_range: float,
+	aoe_radius: float,
+	player_node: Node,
+	target_ids: Variant = null
+) -> Dictionary:
+	var school_spec: Dictionary = SPELL_SCHOOL_SPECS.get(norm_elem, SPELL_SCHOOL_SPECS["arcane"]) as Dictionary
 	var hits: Array[Dictionary] = []
 	var synergies: Array[String] = []
 	var steam_aoe_targets: Array[String] = []
@@ -2567,8 +3089,9 @@ func cast_elemental_staff(
 	var defeated_ids: Array[String] = []
 	var loot_events: Array[Dictionary] = []
 	var popups_emitted: Array[Dictionary] = []
+	var chain_points: Array[Vector3] = [origin]
 
-	# Collect primary beam/cone targets
+	# Collect primary targets according to delivery geometry
 	var primary_ids: Array[String] = []
 	var unit_ids: Array = _unit_state.keys() if target_ids == null else target_ids
 	if target_ids == null:
@@ -2586,13 +3109,25 @@ func cast_elemental_staff(
 		if target_ids != null:
 			primary_ids.append(cid)
 			continue
+		if delivery in ["nova", "heal_aura"]:
+			if c_node.position.distance_to(origin) <= maxf(aoe_radius, 4.5):
+				primary_ids.append(cid)
+			continue
+		if delivery in ["pillar", "zone"]:
+			var d_center: float = c_node.position.distance_to(impact_point)
+			var dv_p: Vector3 = c_node.position - origin
+			var dist_p: float = Vector3(dv_p.x, 0.0, dv_p.z).length()
+			if d_center <= aoe_radius or (dist_p <= max_range and (dist_p <= 2.2 or fwd_xz.dot(Vector3(dv_p.x, 0.0, dv_p.z).normalized()) >= 0.35)):
+				primary_ids.append(cid)
+			continue
 		var dv: Vector3 = c_node.position - origin
 		var horiz: Vector3 = Vector3(dv.x, 0.0, dv.z)
 		var dist: float = horiz.length()
 		if dist > max_range:
 			continue
 		var dir_xz: Vector3 = horiz.normalized() if dist > 0.05 else fwd_xz
-		if dist > 2.2 and fwd_xz.dot(dir_xz) < 0.35:
+		var min_cone_dot: float = 0.25 if delivery == "cone" else 0.35
+		if dist > 2.2 and fwd_xz.dot(dir_xz) < min_cone_dot:
 			continue
 		primary_ids.append(cid)
 
@@ -2603,6 +3138,7 @@ func cast_elemental_staff(
 		var c_node: Node3D = _get_creature_node(cid)
 		if c_node == null:
 			continue
+		chain_points.append(c_node.position + Vector3(0.0, 1.0, 0.0))
 
 		var existing: String = str(u.get("element_status", "")).strip_edges().to_lower()
 		var synergy_id: String = ""
@@ -2632,6 +3168,30 @@ func cast_elemental_staff(
 			next_status = "shocked"
 			status_ms = 3000
 			stun_ms = 1200
+		elif existing == "poisoned" and norm_elem == "fire":
+			synergy_id = "toxic_ignition"
+			mult = 1.65
+			next_status = "burning"
+			status_ms = 4500
+			stun_ms = 900
+		elif existing in ["frozen", "chilled"] and norm_elem == "earth":
+			synergy_id = "seismic_shatter"
+			mult = 1.50
+			next_status = "sundered"
+			status_ms = 4500
+			stun_ms = 1400
+		elif (existing == "cursed" and norm_elem == "holy") or (existing == "blessed" and norm_elem == "shadow"):
+			synergy_id = "eclipse_rupture"
+			mult = 1.60
+			next_status = ""
+			status_ms = 0
+			stun_ms = 1100
+		elif existing == "arcane_marked" and norm_elem != "arcane":
+			synergy_id = "arcane_detonation"
+			mult = 1.35
+			next_status = str(school_spec.get("status", ""))
+			status_ms = int(school_spec.get("status_ms", 4500))
+			stun_ms = 650
 		elif norm_elem == "water":
 			next_status = "wet"
 			status_ms = 8000
@@ -2639,17 +3199,10 @@ func cast_elemental_staff(
 				synergy_id = "thermal_shock"
 				mult = 1.35
 				stun_ms = 750
-		elif norm_elem == "fire":
-			next_status = "burning"
-			status_ms = 5500
-		elif norm_elem == "frost":
-			next_status = "chilled"
-			status_ms = 5500
-			stun_ms = 350
-		elif norm_elem == "lightning":
-			next_status = "shocked"
-			status_ms = 4000
-			stun_ms = 300
+		else:
+			next_status = str(school_spec.get("status", ""))
+			status_ms = int(school_spec.get("status_ms", 5000))
+			stun_ms = int(school_spec.get("stun_ms", 0))
 
 		var final_dmg: float = maxf(2.0, snappedf(base_dmg * mult, 0.1))
 		var next_hp: float = maxf(0.0, float(u["hp"]) - final_dmg)
@@ -2671,7 +3224,8 @@ func cast_elemental_staff(
 		_unit_state[cid] = u
 		var kb_dir: Vector3 = Vector3(c_node.position.x - origin.x, 0.0, c_node.position.z - origin.z)
 		kb_dir = kb_dir.normalized() if kb_dir.length() > 0.05 else fwd_xz
-		_push_combat_state_to_ecology(u, c_node.position, kb_dir * 3.2, "death" if defeated else ("stagger" if stun_ms > 0 else "hit_flinch"))
+		var kb_mag: float = 5.2 if (vfx_school in ["wind", "gale"] or norm_elem == "earth") else 3.2
+		_push_combat_state_to_ecology(u, c_node.position, kb_dir * kb_mag, "death" if defeated else ("stagger" if stun_ms > 0 else "hit_flinch"))
 		if defeated:
 			loot_events.append(_grant_creature_loot(u, c_node.position))
 
@@ -2696,7 +3250,6 @@ func cast_elemental_staff(
 				_play_sfx("hit_crit", c_node.position)
 				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "STEAM QUENCH! [BLIND]", Vector3.UP, Color(1.0, 0.86, 0.34, 1.0), 1.48, true, player_node))
 				steam_aoe_targets.append(cid)
-				# AoE blind + stagger + splash damage to all nearby hostiles within STEAM_AOE_RADIUS_M
 				var aoe_hits: Array[String] = _apply_steam_aoe_around(cid, c_node.position, snappedf(base_dmg * 0.65, 0.1), defeated_ids, loot_events, player_node)
 				for aid: String in aoe_hits:
 					if not steam_aoe_targets.has(aid):
@@ -2706,9 +3259,26 @@ func cast_elemental_staff(
 				_play_sfx("hit_crit", c_node.position)
 				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "SHATTER FREEZE!", Vector3.UP, Color(0.56, 0.92, 1.0, 1.0), 1.45, true, player_node))
 			elif synergy_id == "wet_lightning_electro_chain":
+				_play_sfx("zap_crackle", c_node.position)
 				_play_sfx("hit_crit", c_node.position)
 				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "ELECTRO CHAIN!", Vector3.UP, Color(0.76, 0.82, 1.0, 1.0), 1.45, true, player_node))
 				chain_aoe_targets = _apply_electro_chain_around(cid, c_node.position, snappedf(base_dmg * 0.70, 0.1), defeated_ids, loot_events)
+				for ch_id: String in chain_aoe_targets:
+					var ch_n: Node3D = _get_creature_node(ch_id)
+					if ch_n != null:
+						chain_points.append(ch_n.position + Vector3(0.0, 1.0, 0.0))
+			elif synergy_id == "toxic_ignition":
+				_play_sfx("fire_whoomp", c_node.position)
+				_play_sfx("hit_crit", c_node.position)
+				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "TOXIC IGNITION!", Vector3.UP, Color(0.95, 0.76, 0.24, 1.0), 1.45, true, player_node))
+			elif synergy_id == "seismic_shatter":
+				_play_sfx("ice_crack", c_node.position)
+				_play_sfx("hit_crush", c_node.position)
+				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "SEISMIC SHATTER!", Vector3.UP, Color(0.92, 0.82, 0.52, 1.0), 1.45, true, player_node))
+			elif synergy_id in ["eclipse_rupture", "arcane_detonation"]:
+				_play_sfx("spell_burst", c_node.position)
+				_play_sfx("hit_crit", c_node.position)
+				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), synergy_id.to_upper().replace("_", " ") + "!", Vector3.UP, Color(0.94, 0.80, 1.0, 1.0), 1.45, true, player_node))
 
 		hits.append({
 			"creature_id": cid,
@@ -2728,13 +3298,10 @@ func cast_elemental_staff(
 		hitstop_s = 0.055
 		_trigger_hitstop(hitstop_s, true, fwd_xz, player_node)
 	elif not hits.is_empty():
-		_play_sfx("hit_impact", origin + fwd_xz * 3.0)
+		var impact_sfx: String = str(school_spec.get("impact_sfx", "spell_burst"))
+		_play_sfx(impact_sfx, origin + fwd_xz * 3.0)
 
-	var report: Dictionary = {
-		"ok": true,
-		"action": "elemental_staff",
-		"element": norm_elem,
-		"hit_count": hits.size(),
+	return {
 		"hits": hits,
 		"synergies": synergies,
 		"steam_aoe_targets": steam_aoe_targets,
@@ -2743,9 +3310,142 @@ func cast_elemental_staff(
 		"loot_events": loot_events,
 		"hitstop_s": hitstop_s,
 		"popups": popups_emitted,
+		"chain_points": chain_points,
 	}
-	combat_hit_resolved.emit(report)
-	return report
+
+
+func _step_spell_projectiles(dt: float) -> Array[Dictionary]:
+	if _active_spell_projectiles.is_empty():
+		return []
+	var reports: Array[Dictionary] = []
+	var survivors: Array[Dictionary] = []
+	for proj: Dictionary in _active_spell_projectiles:
+		var pos: Vector3 = proj["position"] as Vector3
+		var vel: Vector3 = proj["velocity"] as Vector3
+		var next_pos: Vector3 = pos + vel * dt
+		var rem_s: float = float(proj["remaining_s"]) - dt
+		var hit_radius: float = float(proj.get("hit_radius_m", 0.95))
+		var hit_cid: String = ""
+		var hit_world: bool = false
+		var impact_pos: Vector3 = next_pos
+
+		# Deterministic swept segment check against living hostiles
+		var seg: Vector3 = next_pos - pos
+		var seg_len_sq: float = maxf(seg.length_squared(), 1e-6)
+		var uids: Array = _unit_state.keys()
+		uids.sort()
+		var best_t: float = 2.0
+		for uid_raw: Variant in uids:
+			var cid: String = str(uid_raw)
+			var u: Dictionary = _unit_state[cid] as Dictionary
+			if not bool(u.get("alive", true)) or str(u.get("disposition", "passive")) != "hostile":
+				continue
+			var c_pos: Vector3 = _get_creature_pos(cid) + Vector3(0.0, 0.85, 0.0)
+			var t_proj: float = clampf((c_pos - pos).dot(seg) / seg_len_sq, 0.0, 1.0)
+			var closest: Vector3 = pos + seg * t_proj
+			if closest.distance_to(c_pos) <= hit_radius and t_proj < best_t:
+				best_t = t_proj
+				hit_cid = cid
+				impact_pos = closest
+
+		if hit_cid.is_empty():
+			var trace_hit: Dictionary = Ammunition.trace(self, pos, next_pos, _weapon_player, false)
+			if not trace_hit.is_empty():
+				hit_world = true
+				impact_pos = trace_hit["position"] as Vector3
+
+		if not hit_cid.is_empty() or hit_world or rem_s <= 0.0:
+			var norm_elem: String = str(proj["element"])
+			var vfx_school: String = str(proj.get("raw_element", norm_elem))
+			var delivery: String = str(proj.get("delivery", "projectile"))
+			var fwd_xz: Vector3 = proj["forward"] as Vector3
+			var aoe_r: float = float(proj.get("aoe_radius_m", 3.2))
+			var base_dmg: float = float(proj.get("base_damage", 24.0))
+			var target_list: Array[String] = []
+			if not hit_cid.is_empty():
+				target_list.append(hit_cid)
+			for uid_raw: Variant in uids:
+				var cid2: String = str(uid_raw)
+				if cid2 == hit_cid:
+					continue
+				var u2: Dictionary = _unit_state[cid2] as Dictionary
+				if bool(u2.get("alive", true)) and str(u2.get("disposition", "passive")) == "hostile":
+					if _get_creature_pos(cid2).distance_to(impact_pos) <= aoe_r:
+						target_list.append(cid2)
+			var det: Dictionary = _resolve_spell_detonation(
+				norm_elem,
+				vfx_school,
+				delivery,
+				pos,
+				fwd_xz,
+				impact_pos,
+				base_dmg,
+				aoe_r,
+				aoe_r,
+				_weapon_player,
+				target_list
+			)
+			if _vfx_pool != null and is_instance_valid(_vfx_pool) and _vfx_pool.has_method("spawn_styled_effect"):
+				var sp_spec: Dictionary = SPELL_SCHOOL_SPECS.get(norm_elem, SPELL_SCHOOL_SPECS["arcane"]) as Dictionary
+				_vfx_pool.call("spawn_styled_effect", str(sp_spec.get("vfx_route", "spell")), {"element": vfx_school}, impact_pos, Vector3.UP, fwd_xz * 2.5, 1.5, 95, -1)
+			var rep: Dictionary = {
+				"ok": true,
+				"action": "spell_projectile_impact",
+				"projectile_id": int(proj["id"]),
+				"element": norm_elem,
+				"delivery": delivery,
+				"hit_kind": "creature" if not hit_cid.is_empty() else ("world" if hit_world else "expired"),
+				"creature_id": hit_cid,
+				"position": impact_pos,
+				"hit_count": (det["hits"] as Array).size(),
+				"hits": det["hits"],
+				"synergies": det["synergies"],
+				"defeated_ids": det["defeated_ids"],
+				"loot_events": det["loot_events"],
+			}
+			spell_projectile_impact.emit(rep)
+			combat_hit_resolved.emit(rep)
+			reports.append(rep)
+		else:
+			proj["position"] = next_pos
+			proj["remaining_s"] = rem_s
+			survivors.append(proj)
+	_active_spell_projectiles = survivors
+	return reports
+
+
+func _step_spell_zones(dt: float) -> void:
+	if _active_spell_zones.is_empty():
+		return
+	var dt_ms: int = int(round(dt * 1000.0))
+	var survivors: Array[Dictionary] = []
+	for z: Dictionary in _active_spell_zones:
+		var rem_ms: int = int(z["remaining_ms"]) - dt_ms
+		if rem_ms <= 0:
+			continue
+		var accum_ms: int = int(z["tick_accum_ms"]) + dt_ms
+		if accum_ms >= 1000:
+			accum_ms -= 1000
+			var z_pos: Vector3 = z["position"] as Vector3
+			var z_rad: float = float(z["radius_m"])
+			var z_dmg: float = float(z["tick_damage"])
+			var z_elem: String = str(z["element"])
+			var z_spec: Dictionary = SPELL_SCHOOL_SPECS.get(z_elem, SPELL_SCHOOL_SPECS["earth"]) as Dictionary
+			var uids: Array = _unit_state.keys()
+			uids.sort()
+			for uid_raw: Variant in uids:
+				var cid: String = str(uid_raw)
+				var u: Dictionary = _unit_state[cid] as Dictionary
+				if not bool(u.get("alive", true)) or str(u.get("disposition", "passive")) != "hostile":
+					continue
+				if _get_creature_pos(cid).distance_to(z_pos) <= z_rad:
+					u["element_status"] = str(z_spec.get("status", "sundered"))
+					u["status_timer_ms"] = maxi(int(u.get("status_timer_ms", 0)), 2200)
+					_apply_weapon_wound(u, z_dmg, 0.15, _get_creature_pos(cid), Vector3.ZERO, Vector3.ZERO)
+		z["remaining_ms"] = rem_ms
+		z["tick_accum_ms"] = accum_ms
+		survivors.append(z)
+	_active_spell_zones = survivors
 
 
 func _apply_steam_aoe_around(
@@ -3468,6 +4168,38 @@ func export_snapshot() -> Dictionary:
 			"sim_clock_ms": int(er.get("sim_clock_ms", 0)),
 		})
 
+	var spell_proj_snap: Array[Dictionary] = []
+	for sp: Dictionary in _active_spell_projectiles:
+		var sp_pos: Vector3 = sp["position"] as Vector3
+		var sp_vel: Vector3 = sp["velocity"] as Vector3
+		var sp_fwd: Vector3 = sp["forward"] as Vector3
+		spell_proj_snap.append({
+			"id": int(sp["id"]),
+			"element": str(sp["element"]),
+			"raw_element": str(sp.get("raw_element", sp["element"])),
+			"delivery": str(sp.get("delivery", "projectile")),
+			"pos_mm": [int(round(sp_pos.x * POS_QUANT_MM)), int(round(sp_pos.y * POS_QUANT_MM)), int(round(sp_pos.z * POS_QUANT_MM))],
+			"vel_mm": [int(round(sp_vel.x * POS_QUANT_MM)), int(round(sp_vel.y * POS_QUANT_MM)), int(round(sp_vel.z * POS_QUANT_MM))],
+			"fwd_mm": [int(round(sp_fwd.x * POS_QUANT_MM)), int(round(sp_fwd.y * POS_QUANT_MM)), int(round(sp_fwd.z * POS_QUANT_MM))],
+			"remaining_ms": int(round(float(sp["remaining_s"]) * 1000.0)),
+			"aoe_mm": int(round(float(sp.get("aoe_radius_m", 3.2)) * POS_QUANT_MM)),
+			"hit_r_mm": int(round(float(sp.get("hit_radius_m", 0.95)) * POS_QUANT_MM)),
+			"base_dmg_x10": int(round(float(sp.get("base_damage", 24.0)) * 10.0)),
+		})
+	var spell_zone_snap: Array[Dictionary] = []
+	for sz: Dictionary in _active_spell_zones:
+		var sz_pos: Vector3 = sz["position"] as Vector3
+		spell_zone_snap.append({
+			"id": int(sz["id"]),
+			"element": str(sz["element"]),
+			"raw_element": str(sz.get("raw_element", sz["element"])),
+			"pos_mm": [int(round(sz_pos.x * POS_QUANT_MM)), int(round(sz_pos.y * POS_QUANT_MM)), int(round(sz_pos.z * POS_QUANT_MM))],
+			"radius_mm": int(round(float(sz["radius_m"]) * POS_QUANT_MM)),
+			"remaining_ms": int(sz["remaining_ms"]),
+			"tick_accum_ms": int(sz["tick_accum_ms"]),
+			"tick_dmg_x10": int(round(float(sz["tick_damage"]) * 10.0)),
+		})
+
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"sim_clock_ms": _sim_clock_ms,
@@ -3486,6 +4218,9 @@ func export_snapshot() -> Dictionary:
 		"units": units_snap,
 		"weapon_actions": _weapon_actions.export_snapshot(),
 		"ammunition": _ammunition.export_snapshot(),
+		"spell_projectiles": spell_proj_snap,
+		"spell_zones": spell_zone_snap,
+		"next_spell_projectile_id": _next_spell_projectile_id,
 		"creature_death_serials": _creature_death_serials.duplicate(),
 		"active_player_weapon": {
 			"item_id": str(_active_player_weapon.get("item_id", "sword")),
@@ -3719,6 +4454,48 @@ func import_snapshot(data: Dictionary) -> bool:
 	_weapon_actions.import_snapshot(actions if actions is Dictionary else {})
 	var ammo: Variant = data.get("ammunition", {})
 	_ammunition.import_snapshot(self, ammo if ammo is Dictionary else {})
+	_active_spell_projectiles.clear()
+	var sp_raw: Variant = data.get("spell_projectiles", [])
+	if sp_raw is Array:
+		for item_raw: Variant in (sp_raw as Array):
+			if not (item_raw is Dictionary):
+				continue
+			var sd: Dictionary = item_raw as Dictionary
+			var pm: Array = sd.get("pos_mm", [0, 0, 0]) as Array
+			var vm: Array = sd.get("vel_mm", [0, 0, -1000]) as Array
+			var fm: Array = sd.get("fwd_mm", [0, 0, -1000]) as Array
+			_active_spell_projectiles.append({
+				"id": int(sd.get("id", 0)),
+				"element": str(sd.get("element", "arcane")),
+				"raw_element": str(sd.get("raw_element", sd.get("element", "arcane"))),
+				"delivery": str(sd.get("delivery", "projectile")),
+				"position": Vector3(float(int(pm[0])) / POS_QUANT_MM, float(int(pm[1])) / POS_QUANT_MM, float(int(pm[2])) / POS_QUANT_MM),
+				"velocity": Vector3(float(int(vm[0])) / POS_QUANT_MM, float(int(vm[1])) / POS_QUANT_MM, float(int(vm[2])) / POS_QUANT_MM),
+				"forward": Vector3(float(int(fm[0])) / POS_QUANT_MM, float(int(fm[1])) / POS_QUANT_MM, float(int(fm[2])) / POS_QUANT_MM),
+				"remaining_s": float(int(sd.get("remaining_ms", 0))) / 1000.0,
+				"aoe_radius_m": float(int(sd.get("aoe_mm", 3200))) / POS_QUANT_MM,
+				"hit_radius_m": float(int(sd.get("hit_r_mm", 950))) / POS_QUANT_MM,
+				"base_damage": float(int(sd.get("base_dmg_x10", 240))) / 10.0,
+			})
+	_active_spell_zones.clear()
+	var sz_raw: Variant = data.get("spell_zones", [])
+	if sz_raw is Array:
+		for z_raw: Variant in (sz_raw as Array):
+			if not (z_raw is Dictionary):
+				continue
+			var zd: Dictionary = z_raw as Dictionary
+			var zpm: Array = zd.get("pos_mm", [0, 0, 0]) as Array
+			_active_spell_zones.append({
+				"id": int(zd.get("id", 0)),
+				"element": str(zd.get("element", "earth")),
+				"raw_element": str(zd.get("raw_element", zd.get("element", "earth"))),
+				"position": Vector3(float(int(zpm[0])) / POS_QUANT_MM, float(int(zpm[1])) / POS_QUANT_MM, float(int(zpm[2])) / POS_QUANT_MM),
+				"radius_m": float(int(zd.get("radius_mm", 3500))) / POS_QUANT_MM,
+				"remaining_ms": int(zd.get("remaining_ms", 0)),
+				"tick_accum_ms": int(zd.get("tick_accum_ms", 0)),
+				"tick_damage": float(int(zd.get("tick_dmg_x10", 50))) / 10.0,
+			})
+	_next_spell_projectile_id = maxi(1, int(data.get("next_spell_projectile_id", 1)))
 	var death_serials: Variant = data.get("creature_death_serials", {})
 	_creature_death_serials.clear()
 	if death_serials is Dictionary:
@@ -3977,7 +4754,7 @@ func _normalize_role(raw: String) -> String:
 
 
 func _color_for_element(elem: String) -> Color:
-	match elem:
+	match str(SPELL_SCHOOL_ALIASES.get(elem.strip_edges().to_lower(), elem.strip_edges().to_lower())):
 		"fire":
 			return Color(1.0, 0.46, 0.20, 1.0)
 		"water":
@@ -3986,6 +4763,16 @@ func _color_for_element(elem: String) -> Color:
 			return Color(0.58, 0.92, 1.0, 1.0)
 		"lightning":
 			return Color(0.76, 0.80, 1.0, 1.0)
+		"arcane":
+			return Color(0.76, 0.52, 1.0, 1.0)
+		"earth":
+			return Color(0.84, 0.72, 0.40, 1.0)
+		"nature":
+			return Color(0.38, 0.92, 0.56, 1.0)
+		"shadow":
+			return Color(0.62, 0.36, 0.92, 1.0)
+		"holy":
+			return Color(1.0, 0.88, 0.42, 1.0)
 		_:
 			return Color(1.0, 0.94, 0.74, 1.0)
 

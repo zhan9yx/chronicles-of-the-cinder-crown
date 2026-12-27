@@ -16,6 +16,8 @@ var _duration := 0.0
 var _draw := 0.0
 var _released_draw := 0.0
 var _aim := 0.0
+var _combo_beat := 0
+var _tremor_phase := 0.0
 
 
 func _grip_profiles() -> Dictionary:
@@ -146,18 +148,36 @@ func play(action: String, amount: float) -> void:
 		"release", "fire":
 			_released_draw = _draw
 			_draw = 0.0
-			_duration = 0.20
-		"parry":
+			_duration = 0.24 if action == "fire" else 0.20
+		"parry", "riposte":
 			_duration = 0.26
-		"heavy":
+		"heavy", "slam":
+			_combo_beat = 3
+			_duration = 0.50 if action == "slam" else 0.46
+		"cleave":
+			_combo_beat = (_combo_beat % 3) + 1
 			_duration = 0.44
-		"light", "attack", "swing", "thrust", "bash", "cast", "mine":
+		"flurry":
+			_combo_beat = (_combo_beat % 4) + 1
+			_duration = 0.20
+		"slash_1":
+			_combo_beat = 1
+			_duration = 0.30
+		"slash_2":
+			_combo_beat = 2
+			_duration = 0.28
+		"slash_3":
+			_combo_beat = 3
+			_duration = 0.36
+		"light", "attack", "swing", "thrust", "bash", "cast", "mine", "whip_lash", "staff_sweep":
+			_combo_beat = (_combo_beat % 4) + 1
 			_duration = 0.32
 		_:
 			_action = ""
 			_amount = 0.0
 			_draw = 0.0
 			_aim = 0.0
+			_combo_beat = 0
 
 
 func step(mounts: Dictionary, delta: float) -> void:
@@ -196,14 +216,21 @@ func step(mounts: Dictionary, delta: float) -> void:
 		match kind:
 			"shield":
 				var block := maxf(hold, strike)
-				grip = Vector3(-0.30 + block * 0.18, -0.26 + block * 0.25, 0.31 + block * 0.12)
-				yaw = lerpf(-0.52, 0.0, block)
+				var parry_sweep := strike if _action in ["parry", "riposte"] else 0.0
+				var bash_push := strike if _action == "bash" else 0.0
+				grip = Vector3(-0.30 + block * 0.18 - parry_sweep * 0.10, -0.26 + block * 0.25 + parry_sweep * 0.08, 0.31 + block * 0.12 + bash_push * 0.24)
+				yaw = lerpf(-0.52, 0.0, block) + parry_sweep * 0.55
 				pitch = -0.09 * block
-				roll = 0.0
+				roll = parry_sweep * 0.35
 			"bow":
 				var draw := _released_draw * maxf(0.0, 1.0 - _elapsed * 35.0) if _action == "release" else _draw
 				var lift := maxf(draw, _aim)
-				grip = Vector3(-0.085, -0.19 + lift * 0.27, 0.36 + lift * 0.135)
+				var trem := Vector3.ZERO
+				if _action == "draw" and draw >= 0.92:
+					_tremor_phase += delta * 42.0
+					var t_amp := clampf((draw - 0.92) / 0.08, 0.0, 1.0) * 0.006
+					trem = Vector3(sin(_tremor_phase) * t_amp, cos(_tremor_phase * 1.37) * t_amp, 0.0)
+				grip = Vector3(-0.085, -0.19 + lift * 0.27, 0.36 + lift * 0.135) + trem
 				roll = 0.25 * (1.0 - lift)
 				yaw = 0.0
 				pitch = 0.0
@@ -213,8 +240,9 @@ func step(mounts: Dictionary, delta: float) -> void:
 					targets[other] = chest * Transform3D(Basis(Vector3.RIGHT, -1.3), Vector3(0.20, -0.27, 0.24))
 			"crossbow":
 				var reload := sin(_amount * PI) if _action == "reload" else 0.0
-				grip = Vector3(0.12, -0.13 + _aim * 0.17 - reload * 0.12, 0.235 - strike * 0.065)
-				pitch = PI * 0.5 + (1.0 - _aim) * 0.22 - 0.16 * strike
+				var kick := strike if _action == "fire" else 0.0
+				grip = Vector3(0.12, -0.13 + _aim * 0.17 - reload * 0.12 + kick * 0.04, 0.235 - kick * 0.11)
+				pitch = PI * 0.5 + (1.0 - _aim) * 0.22 - 0.26 * kick
 				roll = 0.0
 				yaw = -0.20
 				if _action in ["fire", "release", "unload"]:
@@ -232,11 +260,12 @@ func step(mounts: Dictionary, delta: float) -> void:
 				yaw = 0.0
 				roll = strike * 0.14
 			_:
+				var combat_set := str(profile.get("combat_set", ""))
 				if two:
 					grip = Vector3(0.09 * sign_x, -0.245, 0.29)
 					roll = 0.44 * sign_x
-				if kind == "spear" or _action in ["thrust", "cast"]:
-					pitch = 1.17 + strike * 0.37
+				if kind == "spear" or combat_set == "polearm_spear" or _action in ["thrust", "cast"]:
+					pitch = 1.17 + strike * 0.42
 					yaw = -0.37 * sign_x
 					# Some lances put the primary hand ahead of the support
 					# hand. Keep the shaft on the same side as that wrist.
@@ -244,13 +273,31 @@ func step(mounts: Dictionary, delta: float) -> void:
 						yaw = 1.04 * sign_x
 						roll = -0.22 * sign_x
 						grip = Vector3(0.21 * sign_x, -0.06, 0.46)
-					grip += Vector3(0.0, 0.16 * strike, 0.12 * strike - 0.07 * windup)
+					grip += Vector3(0.0, 0.16 * strike, 0.18 * strike - 0.09 * windup)
+				elif combat_set == "2h_hammer" or kind in ["hammer", "mace"] or _action == "slam":
+					grip += Vector3(0.04 * sign_x * windup, 0.34 * windup - 0.18 * strike + 0.15 * hold, 0.20 * strike)
+					pitch += 1.55 * strike - 1.25 * windup - 0.35 * hold
+					yaw -= 0.24 * strike * sign_x
+					roll += (0.28 * strike + 0.65 * hold) * sign_x
+				elif combat_set == "2h_greatsword" or kind in ["greatsword", "greataxe"] or _action == "cleave":
+					var dir_flip := -1.0 if (_combo_beat % 3) == 2 else 1.0
+					grip += Vector3(sign_x * dir_flip * (0.14 * windup - 0.28 * strike), 0.16 * windup + 0.08 * strike + 0.16 * hold, 0.18 * strike)
+					pitch += 0.92 * strike - 0.72 * windup - 0.35 * hold
+					yaw -= 1.28 * strike * sign_x * dir_flip
+					roll += (0.72 * strike * dir_flip + 0.70 * hold) * sign_x
+				elif kind == "dual_blades" or combat_set == "dagger_dual" or _action == "flurry":
+					var dual_x := (_combo_beat % 4) == 0 or _action == "heavy"
+					var swing := strike if (dual_x or side == "R") else sin(PI * maxf(0.0, (phase - 0.20) / 0.80)) * _amount
+					grip += Vector3(sign_x * (0.06 * windup - 0.22 * swing), 0.14 * windup + 0.10 * swing + 0.14 * hold, 0.16 * swing)
+					pitch += 1.05 * swing - 0.70 * windup - 0.35 * hold
+					yaw -= 1.05 * swing * sign_x
+					roll += (0.68 * swing + 0.65 * hold) * sign_x
 				else:
-					var swing := strike if kind != "dual_blades" or side == "R" else sin(PI * maxf(0.0, (phase - 0.24) / 0.76)) * _amount
-					grip += Vector3(sign_x * (0.08 * windup - 0.20 * swing), 0.19 * windup + 0.13 * swing + 0.17 * hold, 0.12 * swing)
-					pitch += 1.10 * swing - 0.85 * windup - 0.4 * hold
-					yaw -= 0.88 * swing * sign_x
-					roll += (0.56 * swing + 0.75 * hold) * sign_x
+					var backhand := -1.0 if ((_combo_beat % 3) == 2 and _action in ["light", "swing", "attack", "slash_2"]) else 1.0
+					grip += Vector3(sign_x * backhand * (0.08 * windup - 0.20 * strike), 0.19 * windup + 0.13 * strike + 0.17 * hold, 0.12 * strike)
+					pitch += 1.10 * strike - 0.85 * windup - 0.4 * hold
+					yaw -= 0.88 * strike * sign_x * backhand
+					roll += (0.56 * strike * backhand + 0.75 * hold) * sign_x
 		var pose := Basis.from_euler(Vector3(pitch, yaw, roll))
 		if kind == "crossbow":
 			# Crossbows use the firing axis as +Y and the top rail as +Z.

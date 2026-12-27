@@ -12,6 +12,28 @@ extends Node3D
 
 const SOFT_PARTICLE_SHADER_PATH: String = "res://shaders/seed_soft_particle.gdshader"
 const PROCESS_PARTICLE_SHADER_PATH: String = "res://shaders/seed_particles.gdshader"
+const CombatVfxActorsScript = preload("res://scripts/combat_vfx_actors.gd")
+
+const DEFAULT_ROUTE_PRIORITIES: Dictionary = {
+	"hit_impact": 100,
+	"spell": 90,
+	"lightning_arc": 90,
+	"heal_mote": 85,
+	"flame": 80,
+	"fire_burst": 80,
+	"ice_shards": 75,
+	"splash": 70,
+	"water_splash": 70,
+	"sparks": 65,
+	"hit_spark": 65,
+	"wave_break": 60,
+	"steam": 45,
+	"mist_spray": 35,
+	"foam": 20,
+	"rain_snow": 15,
+	"dust": 10,
+	"dust_step": 10,
+}
 
 # M1 backward-compatible legacy effect kinds
 const EFFECT_KINDS: Array = [
@@ -57,11 +79,16 @@ var _slot_records: Dictionary = {}
 var _shared_meshes: Dictionary = {}
 var _shared_process_materials: Dictionary = {}
 var _shared_draw_materials: Dictionary = {}
+var _styled_meshes: Dictionary = {}
+var _styled_process_materials: Dictionary = {}
+var _styled_draw_materials: Dictionary = {}
+var _combat_vfx_actors: Node3D = null
 var _soft_shader: Shader = null
 var _process_shader: Shader = null
 
 var _initialized: bool = false
 var _is_shut_down: bool = false
+var _external_actor_stepping: bool = false
 var _next_slot_id: int = 1
 var _spawn_seq: int = 0
 var _eviction_count: int = 0
@@ -70,6 +97,18 @@ var _reuse_count: int = 0
 
 func _ready() -> void:
 	_ensure_initialized()
+
+
+func set_external_actor_stepping(enabled: bool) -> void:
+	_external_actor_stepping = enabled
+
+
+func _process(delta: float) -> void:
+	if _external_actor_stepping:
+		return
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
+		if _combat_vfx_actors.has_method("has_active_actors") and bool(_combat_vfx_actors.call("has_active_actors")):
+			step_combat_actors(delta)
 
 
 func _exit_tree() -> void:
@@ -216,8 +255,16 @@ func spawn_routed_effect(
 	var clamped_scale: float = clampf(0.75 + maxf(energy, 0.0) * 0.25, 0.25, 3.0)
 	var safe_normal: Vector3 = normal.normalized() if normal.length_squared() > 1e-6 else Vector3.UP
 
-	# Zero stale trail reset: halt emission, wipe transform/scale, update uniforms, restart()
+	# Zero stale trail reset: halt emission, restore shared materials if slot was styled, wipe transform, restart()
 	p.emitting = false
+	if bool(rec.get("is_styled", false)):
+		_ensure_kind_resources(kind)
+		var base_spec: Dictionary = _get_effect_spec(kind)
+		p.lifetime = float(base_spec["lifetime"])
+		p.explosiveness = float(base_spec["explosiveness"])
+		p.process_material = _shared_process_materials[kind] as Material
+		p.draw_pass_1 = _shared_meshes[kind] as Mesh
+		rec["is_styled"] = false
 	p.transform = Transform3D.IDENTITY
 	p.scale = Vector3(clamped_scale, clamped_scale, clamped_scale)
 	if p.is_inside_tree():
@@ -263,6 +310,95 @@ func spawn_routed_effect(
 		"slot_velocity": velocity,
 		"slot_normal": safe_normal,
 	}
+
+
+## Wave C3 locked API: spawns a routed GPUParticles3D burst with custom school/color/physics
+## ShaderMaterial overrides (zero ParticleProcessMaterial, zero shared-material bleed).
+func spawn_styled_effect(
+	route_kind: String,
+	style_override: Dictionary,
+	world_pos: Vector3,
+	normal: Vector3 = Vector3.UP,
+	velocity: Vector3 = Vector3.ZERO,
+	energy: float = 1.0,
+	priority: int = -1,
+	event_id: int = -1
+) -> Dictionary:
+	var eff_priority: int = priority if priority >= 0 else int(DEFAULT_ROUTE_PRIORITIES.get(route_kind, 60))
+	var age: float = float(style_override.get("age", 0.0))
+	var res: Dictionary = spawn_routed_effect(
+		route_kind,
+		world_pos,
+		normal,
+		velocity,
+		energy,
+		eff_priority,
+		event_id,
+		age
+	)
+	if not bool(res.get("ok", false)):
+		return res
+	if style_override.is_empty():
+		return res
+
+	var slot_id: int = int(res.get("slot_id", -1))
+	if not _slot_records.has(slot_id):
+		return res
+	var rec: Dictionary = _slot_records[slot_id] as Dictionary
+	var p_val: Variant = rec.get("node", null)
+	if not (p_val is GPUParticles3D) or not is_instance_valid(p_val):
+		return res
+
+	var merged_spec: Dictionary = _build_styled_spec(route_kind, style_override)
+	var style_key: String = _compute_style_cache_key(route_kind, style_override, merged_spec)
+	_ensure_styled_resources(style_key, merged_spec)
+
+	var p: GPUParticles3D = p_val as GPUParticles3D
+	var safe_normal: Vector3 = normal.normalized() if normal.length_squared() > 1e-6 else Vector3.UP
+	p.emitting = false
+	p.lifetime = float(merged_spec["lifetime"])
+	p.explosiveness = float(merged_spec["explosiveness"])
+	p.process_material = _styled_process_materials[style_key] as Material
+	p.draw_pass_1 = _styled_meshes[style_key] as Mesh
+	p.draw_passes = 1
+	_apply_event_uniforms_to_material(
+		_styled_process_materials[style_key],
+		merged_spec,
+		safe_normal,
+		velocity,
+		energy,
+		age
+	)
+	p.restart()
+	p.emitting = true
+
+	rec["is_styled"] = true
+	rec["style_key"] = style_key
+	_slot_records[slot_id] = rec
+	res["styled"] = true
+	res["style_key"] = style_key
+	return res
+
+
+## Wave C3 locked API: spawns a zero-GC pooled procedural 3D weapon-arc or spell VFX actor
+## across all 17 actor_kind geometries (owned and torn down by VfxPool.shutdown()).
+func spawn_combat_actor(
+	actor_kind: String,
+	world_pos: Vector3,
+	forward: Vector3,
+	style_meta: Dictionary = {}
+) -> Dictionary:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return {"ok": false, "reason": "combat_vfx_actors_unavailable", "actor_kind": actor_kind}
+	return _combat_vfx_actors.call("spawn_actor", actor_kind, world_pos, forward, style_meta) as Dictionary
+
+
+## Wave C3 locked API: advances active 3D weapon/spell VFX actors deterministically.
+func step_combat_actors(delta: float) -> void:
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
+		_combat_vfx_actors.call("step", delta)
 
 
 func mark_slot_idle(slot_id: int) -> bool:
@@ -313,6 +449,11 @@ func get_active_rid_holder_count() -> int:
 	count += _shared_meshes.size()
 	count += _shared_process_materials.size()
 	count += _shared_draw_materials.size()
+	count += _styled_meshes.size()
+	count += _styled_process_materials.size()
+	count += _styled_draw_materials.size()
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
+		count += int(_combat_vfx_actors.call("get_active_rid_holder_count"))
 	if _soft_shader != null:
 		count += 1
 	if _process_shader != null:
@@ -326,16 +467,24 @@ func cleanup() -> void:
 
 
 ## Mandatory 1-RID leak fix: idempotently stops and frees every GPUParticles3D
-## node, clears process_material / material_override / draw_pass_1, detaches
-## ShaderMaterial shaders and PrimitiveMesh materials, and drops all references
-## so 0 ParticleProcessMaterial / ParticlesShaderRD / DummyShaderE RIDs leak.
+## node and CombatVfxActors pool, clears process_material / material_override /
+## draw_pass_1, detaches ShaderMaterial shaders and PrimitiveMesh materials, and
+## drops all references so 0 ParticleProcessMaterial / ParticlesShaderRD /
+## DummyShaderE RIDs leak.
 func shutdown() -> Dictionary:
-	if _is_shut_down and _slot_records.is_empty() and _shared_meshes.is_empty() and _shared_process_materials.is_empty() and _shared_draw_materials.is_empty() and _soft_shader == null and _process_shader == null:
+	if _is_shut_down and _slot_records.is_empty() and _shared_meshes.is_empty() and _shared_process_materials.is_empty() and _shared_draw_materials.is_empty() and _styled_meshes.is_empty() and _styled_process_materials.is_empty() and _styled_draw_materials.is_empty() and _combat_vfx_actors == null and _soft_shader == null and _process_shader == null:
 		return {
 			"active_rid_holders": 0,
 			"total_slots": 0,
 			"total_active": 0,
 		}
+
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
+		_combat_vfx_actors.call("shutdown")
+		if _combat_vfx_actors.get_parent() != null:
+			_combat_vfx_actors.get_parent().remove_child(_combat_vfx_actors)
+		_combat_vfx_actors.free()
+	_combat_vfx_actors = null
 
 	for sid in _slot_records.keys():
 		var rec: Dictionary = _slot_records[sid] as Dictionary
@@ -371,6 +520,24 @@ func shutdown() -> Dictionary:
 			(mesh_val as PrimitiveMesh).material = null
 	_shared_meshes.clear()
 
+	for raw_skey in _styled_process_materials.keys():
+		var smat_val: Variant = _styled_process_materials[raw_skey]
+		if smat_val is ShaderMaterial:
+			(smat_val as ShaderMaterial).shader = null
+	_styled_process_materials.clear()
+
+	for raw_skey in _styled_draw_materials.keys():
+		var sdmat_val: Variant = _styled_draw_materials[raw_skey]
+		if sdmat_val is ShaderMaterial:
+			(sdmat_val as ShaderMaterial).shader = null
+	_styled_draw_materials.clear()
+
+	for raw_skey in _styled_meshes.keys():
+		var smesh_val: Variant = _styled_meshes[raw_skey]
+		if smesh_val is PrimitiveMesh:
+			(smesh_val as PrimitiveMesh).material = null
+	_styled_meshes.clear()
+
 	_pools.clear()
 	_cursors.clear()
 	_soft_shader = null
@@ -402,6 +569,10 @@ func get_pool_stats() -> Dictionary:
 				total_active += 1
 		active_by_kind[kind_str] = active_count
 
+	var actor_stats: Dictionary = {}
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
+		actor_stats = _combat_vfx_actors.call("get_actor_stats") as Dictionary
+
 	return {
 		"initialized": _initialized,
 		"total_slots": total_slots,
@@ -414,6 +585,7 @@ func get_pool_stats() -> Dictionary:
 		"active_rid_holders": get_active_rid_holder_count(),
 		"eviction_count": _eviction_count,
 		"reuse_count": _reuse_count,
+		"combat_actor_stats": actor_stats,
 	}
 
 
@@ -582,6 +754,7 @@ func _reassign_slot_kind(slot_id: int, old_kind: String, new_kind: String) -> vo
 		p.draw_pass_1 = _shared_meshes[new_kind] as Mesh
 		p.draw_passes = 1
 	rec["kind"] = new_kind
+	rec["is_styled"] = false
 	_slot_records[slot_id] = rec
 
 
@@ -598,14 +771,75 @@ func _rescale_allocated_slots() -> void:
 		_slot_records[sid] = rec
 
 
+func _ensure_combat_vfx_actors() -> void:
+	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
+		return
+	var actors: Node3D = CombatVfxActorsScript.new() as Node3D
+	actors.name = "CombatVfxActors"
+	add_child(actors)
+	actors.call("initialize")
+	_combat_vfx_actors = actors
+
+
+func _build_styled_spec(route_kind: String, style_override: Dictionary) -> Dictionary:
+	var spec: Dictionary = _get_effect_spec(route_kind).duplicate()
+	var elem_token: String = str(style_override.get("element", style_override.get("school", ""))).strip_edges().to_lower()
+	if not elem_token.is_empty():
+		var pal: Dictionary = CombatVfxActorsScript.resolve_school_palette(elem_token)
+		spec["color"] = pal["outer"]
+		spec["color_end"] = Color((pal["core"] as Color).r * 0.45, (pal["core"] as Color).g * 0.45, (pal["core"] as Color).b * 0.45, 0.0)
+		spec["emission_energy"] = float(pal["emission"])
+	for k: String in ["color", "color_start", "color_end", "emission_energy", "soft_fade_distance", "velocity_stretch", "max_stretch", "quad_size", "lifetime", "explosiveness", "spread", "vel_min", "vel_max", "gravity", "scale_min", "scale_max", "damping", "collision_bounce", "foam_flow_decay", "foam_decay_rate"]:
+		if style_override.has(k):
+			if k == "color_start":
+				spec["color"] = style_override[k]
+			else:
+				spec[k] = style_override[k]
+	return spec
+
+
+func _compute_style_cache_key(route_kind: String, style_override: Dictionary, spec: Dictionary) -> String:
+	var tag: String = str(style_override.get("style_id", style_override.get("element", style_override.get("school", "")))).strip_edges().to_lower()
+	var c: Color = spec["color"] as Color
+	var g: Vector3 = spec["gravity"] as Vector3
+	return "%s::%s::%02x%02x%02x::%.1f::%.1f" % [
+		route_kind,
+		tag,
+		clampi(int(round(c.r * 255.0)), 0, 255),
+		clampi(int(round(c.g * 255.0)), 0, 255),
+		clampi(int(round(c.b * 255.0)), 0, 255),
+		float(spec.get("emission_energy", 1.0)),
+		g.y,
+	]
+
+
+func _ensure_styled_resources(style_key: String, spec: Dictionary) -> void:
+	_ensure_shaders_loaded()
+	if not _styled_draw_materials.has(style_key):
+		_styled_draw_materials[style_key] = _create_draw_material(spec)
+	if not _styled_meshes.has(style_key):
+		_styled_meshes[style_key] = _create_particle_mesh(spec, _styled_draw_materials[style_key] as Material)
+	if not _styled_process_materials.has(style_key):
+		_styled_process_materials[style_key] = _create_process_material(spec)
+
+
 func _apply_event_uniforms(kind: String, normal: Vector3, velocity: Vector3, energy: float, age: float) -> void:
 	if not _shared_process_materials.has(kind):
 		return
-	var mat_val: Variant = _shared_process_materials[kind]
+	_apply_event_uniforms_to_material(_shared_process_materials[kind], _get_effect_spec(kind), normal, velocity, energy, age)
+
+
+func _apply_event_uniforms_to_material(
+	mat_val: Variant,
+	spec: Dictionary,
+	normal: Vector3,
+	velocity: Vector3,
+	energy: float,
+	age: float
+) -> void:
 	if not (mat_val is ShaderMaterial):
 		return
 	var smat: ShaderMaterial = mat_val as ShaderMaterial
-	var spec: Dictionary = _get_effect_spec(kind)
 	var speed_boost: float = clampf(velocity.length() * 0.35 + maxf(energy, 0.0) * 0.4, 0.0, 8.0)
 	var emit_dir: Vector3 = normal
 	if velocity.length_squared() > 0.04:
@@ -622,7 +856,10 @@ func _create_draw_material(spec: Dictionary) -> Material:
 		var smat: ShaderMaterial = ShaderMaterial.new()
 		smat.shader = _soft_shader
 		var base_color: Color = spec["color"] as Color
-		var end_color: Color = Color(base_color.r * 0.55, base_color.g * 0.55, base_color.b * 0.55, 0.0)
+		var end_color: Color = spec.get(
+			"color_end",
+			Color(base_color.r * 0.55, base_color.g * 0.55, base_color.b * 0.55, 0.0)
+		) as Color
 		smat.set_shader_parameter("soft_fade_distance", float(spec.get("soft_fade_distance", 0.45)))
 		smat.set_shader_parameter("velocity_stretch", float(spec.get("velocity_stretch", 0.25)))
 		smat.set_shader_parameter("max_stretch", float(spec.get("max_stretch", 3.2)))
@@ -869,27 +1106,75 @@ func _get_effect_spec(kind: String) -> Dictionary:
 				"damping": 0.4,
 				"collision_bounce": 0.05,
 			}
-		"spell", "lightning_arc", "heal_mote":
+		"spell":
 			return {
 				"amount": 26,
-				"lifetime": 0.65,
-				"explosiveness": 0.88,
-				"quad_size": 0.22,
-				"color": Color(0.48, 0.84, 1.0, 0.96),
-				"emission_energy": 3.1,
-				"soft_fade_distance": 0.45,
-				"velocity_stretch": 0.42,
+				"lifetime": 0.68,
+				"explosiveness": 0.86,
+				"quad_size": 0.24,
+				"color": Color(0.68, 0.42, 1.0, 0.96),
+				"color_end": Color(0.28, 0.14, 0.64, 0.0),
+				"emission_energy": 3.4,
+				"soft_fade_distance": 0.48,
+				"velocity_stretch": 0.38,
 				"foam_flow_decay": 0.0,
 				"foam_decay_rate": 0.7,
 				"direction": Vector3(0.0, 1.0, 0.0),
 				"spread": 135.0,
-				"vel_min": 2.2,
-				"vel_max": 5.8,
-				"gravity": Vector3(0.0, 0.6, 0.0),
-				"scale_min": 0.55,
-				"scale_max": 1.25,
-				"damping": 1.6,
-				"collision_bounce": 0.25,
+				"vel_min": 2.0,
+				"vel_max": 5.4,
+				"gravity": Vector3(0.0, 0.9, 0.0),
+				"scale_min": 0.58,
+				"scale_max": 1.32,
+				"damping": 1.7,
+				"collision_bounce": 0.22,
+			}
+		"lightning_arc":
+			return {
+				"amount": 24,
+				"lifetime": 0.26,
+				"explosiveness": 0.98,
+				"quad_size": 0.16,
+				"color": Color(0.76, 0.96, 1.0, 1.0),
+				"color_end": Color(0.24, 0.56, 1.0, 0.0),
+				"emission_energy": 4.6,
+				"soft_fade_distance": 0.22,
+				"velocity_stretch": 0.92,
+				"max_stretch": 5.5,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.4,
+				"direction": Vector3(0.0, 0.6, 0.0),
+				"spread": 168.0,
+				"vel_min": 4.8,
+				"vel_max": 10.5,
+				"gravity": Vector3(0.0, 0.0, 0.0),
+				"scale_min": 0.42,
+				"scale_max": 0.96,
+				"damping": 3.6,
+				"collision_bounce": 0.62,
+			}
+		"heal_mote":
+			return {
+				"amount": 22,
+				"lifetime": 1.08,
+				"explosiveness": 0.45,
+				"quad_size": 0.26,
+				"color": Color(0.46, 0.98, 0.68, 0.94),
+				"color_end": Color(0.96, 0.94, 0.58, 0.0),
+				"emission_energy": 2.4,
+				"soft_fade_distance": 0.65,
+				"velocity_stretch": 0.16,
+				"foam_flow_decay": 0.0,
+				"foam_decay_rate": 0.6,
+				"direction": Vector3(0.0, 1.0, 0.0),
+				"spread": 68.0,
+				"vel_min": 0.65,
+				"vel_max": 1.95,
+				"gravity": Vector3(0.0, 2.2, 0.0),
+				"scale_min": 0.62,
+				"scale_max": 1.38,
+				"damping": 1.4,
+				"collision_bounce": 0.05,
 			}
 		"hit_impact":
 			return {

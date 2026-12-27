@@ -617,6 +617,8 @@ func wire_player_and_hud() -> void:
 			w.player.locomotion_state_changed.connect(w._on_player_locomotion_state_changed)
 		if w.player.has_signal("perspective_changed") and not w.player.perspective_changed.is_connected(w._on_player_perspective_changed):
 			w.player.perspective_changed.connect(w._on_player_perspective_changed)
+		if w.player.has_signal("skill_cast_requested") and not w.player.skill_cast_requested.is_connected(on_player_skill_cast_requested):
+			w.player.skill_cast_requested.connect(on_player_skill_cast_requested)
 
 		w._interaction_ray = w.player.interaction_ray
 		if w._interaction_ray != null:
@@ -624,6 +626,10 @@ func wire_player_and_hud() -> void:
 				w._interaction_ray.target_changed.connect(w._on_interaction_target_changed)
 			if not w._interaction_ray.interacted.is_connected(w._on_interacted):
 				w._interaction_ray.interacted.connect(w._on_interacted)
+
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc != null and combat_svc.has_method("sync_effect_routes_quality_tier"):
+		combat_svc.call("sync_effect_routes_quality_tier", str(w._quality_tier))
 
 	if w.hud != null:
 		if w.player != null and w.hud.has_method("bind_player_controller"):
@@ -634,7 +640,7 @@ func wire_player_and_hud() -> void:
 		if not w.hud.field_book_action_requested.is_connected(w._on_field_book_action):
 			w.hud.field_book_action_requested.connect(w._on_field_book_action)
 		w.hud.configure_playable_races(w.PLAYABLE_RACES, str(w._selected_character_id))
-		w.hud.configure_world_actions(8, w.hud.end_turn_requested.has_connections())
+		w.hud.configure_world_actions(9, w.hud.end_turn_requested.has_connections())
 		if w.hud.has_signal("hotbar_slot_selected") and not w.hud.hotbar_slot_selected.is_connected(w.select_hotbar_slot):
 			w.hud.hotbar_slot_selected.connect(w.select_hotbar_slot)
 		if not w.hud.modal_visibility_changed.is_connected(w._on_hud_modal_changed):
@@ -690,6 +696,8 @@ func disconnect_signals() -> void:
 			w.player.locomotion_state_changed.disconnect(w._on_player_locomotion_state_changed)
 		if w.player.has_signal("perspective_changed") and w.player.perspective_changed.is_connected(w._on_player_perspective_changed):
 			w.player.perspective_changed.disconnect(w._on_player_perspective_changed)
+		if w.player.has_signal("skill_cast_requested") and w.player.skill_cast_requested.is_connected(on_player_skill_cast_requested):
+			w.player.skill_cast_requested.disconnect(on_player_skill_cast_requested)
 
 	if w._interaction_ray != null and is_instance_valid(w._interaction_ray):
 		if w._interaction_ray.target_changed.is_connected(w._on_interaction_target_changed):
@@ -761,12 +769,22 @@ func handle_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if not mb.pressed and is_instance_valid(w._hunt) and w._hunt.active() and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if not mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			if w.hud != null and (w.hud.is_panel_open() or w.hud.is_npc_dialogue_open()):
 				return
-			w._hunt.action("primary_release" if mb.button_index == MOUSE_BUTTON_LEFT else "alternate_release")
-			if _cursor_locked:
-				w.get_viewport().set_input_as_handled()
+			if is_instance_valid(w._hunt) and w._hunt.active():
+				w._hunt.action("primary_release" if mb.button_index == MOUSE_BUTTON_LEFT else "alternate_release")
+				if _cursor_locked:
+					w.get_viewport().set_input_as_handled()
+				return
+			var combat_rel: Variant = _peer(&"world_combat")
+			if combat_rel != null:
+				if mb.button_index == MOUSE_BUTTON_LEFT and combat_rel.has_method("trigger_primary_release"):
+					var rel_res: Dictionary = combat_rel.call("trigger_primary_release") as Dictionary
+					if bool(rel_res.get("ok", false)) and _cursor_locked:
+						w.get_viewport().set_input_as_handled()
+				elif mb.button_index == MOUSE_BUTTON_RIGHT and combat_rel.has_method("trigger_alternate_release"):
+					combat_rel.call("trigger_alternate_release")
 			return
 		if mb.pressed and (w.hud == null or (not w.hud.is_panel_open() and not w.hud.is_npc_dialogue_open())):
 			if not _cursor_locked and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and w.hud != null and w.hud.is_world_hud_pointer_control(mb.position):
@@ -942,6 +960,9 @@ func handle_key_shortcut(keycode: Key) -> bool:
 		KEY_8:
 			w.call("select_hotbar_slot", 8)
 			return true
+		KEY_9:
+			w.call("select_hotbar_slot", 9)
+			return true
 		KEY_T:
 			if w.player != null:
 				w.player.toggle_combat_mode()
@@ -964,6 +985,10 @@ func handle_key_shortcut(keycode: Key) -> bool:
 				w._hunt.action("reload")
 			elif int(w._active_hotbar_slot) == 2:
 				w.call("trigger_alternate_action")
+			elif int(w._active_hotbar_slot) in [3, 4]:
+				var combat_sc: Variant = _peer(&"world_combat")
+				if combat_sc != null and combat_sc.has_method("cycle_spell_school"):
+					combat_sc.call("cycle_spell_school", 1)
 			else:
 				w.call("toggle_combat_lock_on")
 			return true
@@ -2269,9 +2294,19 @@ func on_interaction_target_changed(label: String, meta: Dictionary) -> void:
 
 func on_dodge_cancelled_attack() -> void:
 	var w: Variant = _world()
-	play_sfx("dodge_roll")
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc != null and combat_svc.has_method("on_dodge_cancelled_attack"):
+		combat_svc.call("on_dodge_cancelled_attack")
+	else:
+		play_sfx("dodge_roll")
 	if w != null and w.hud != null and w.player != null:
 		w.hud.spawn_world_popup(w.player.global_position + Vector3(0.0, 1.8, 0.0), "DODGE CANCEL!", Color(0.72, 0.96, 1.0, 1.0), 1.0, w.player.camera)
+
+
+func on_player_skill_cast_requested(slot_index: int, skill_name: String) -> void:
+	var combat_svc: Variant = _peer(&"world_combat")
+	if combat_svc != null and combat_svc.has_method("on_player_skill_cast"):
+		combat_svc.call("on_player_skill_cast", slot_index, skill_name)
 
 
 func on_player_locomotion_state_changed(prev_state: int, next_state: int) -> void:

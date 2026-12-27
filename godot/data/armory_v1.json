@@ -530,7 +530,9 @@
         0.095,
         1.79,
         0.095
-      ]
+      ],
+      "element": "earth",
+      "spell_delivery": "zone"
     },
     "c11_mhg_coralspine_turtle_towershield": {
       "id": "c11_mhg_coralspine_turtle_towershield",
@@ -2430,7 +2432,9 @@
         0.14,
         1.888,
         0.116
-      ]
+      ],
+      "element": "holy",
+      "spell_delivery": "pillar"
     },
     "c3_ca_inst_forged_bronze_carillon_horn": {
       "id": "c3_ca_inst_forged_bronze_carillon_horn",
@@ -3868,7 +3872,9 @@
         0.0625,
         0.58,
         0.0625
-      ]
+      ],
+      "element": "nature",
+      "spell_delivery": "heal_aura"
     },
     "c4_ms_inst_royal_herald_banner_trumpet": {
       "id": "c4_ms_inst_royal_herald_banner_trumpet",
@@ -4951,7 +4957,9 @@
         0.179688,
         1.671875,
         0.179688
-      ]
+      ],
+      "element": "shadow",
+      "spell_delivery": "nova"
     },
     "c6_mhg_wep_goldhorn_drill_lance": {
       "id": "c6_mhg_wep_goldhorn_drill_lance",
@@ -5131,7 +5139,9 @@
         0.242188,
         1.703125,
         0.085938
-      ]
+      ],
+      "element": "lightning",
+      "spell_delivery": "beam_chain"
     },
     "c6_mhg_wep_magmacore_staff": {
       "id": "c6_mhg_wep_magmacore_staff",
@@ -5176,7 +5186,9 @@
         0.164063,
         1.640625,
         0.164063
-      ]
+      ],
+      "element": "fire",
+      "spell_delivery": "projectile"
     },
     "c6_mhg_wep_mist_mantis_twinblades": {
       "id": "c6_mhg_wep_mist_mantis_twinblades",
@@ -6963,7 +6975,9 @@
         0.179688,
         1.625,
         0.117188
-      ]
+      ],
+      "element": "arcane",
+      "spell_delivery": "beam_chain"
     },
     "c8_end_gear_quicksand_goldmantis": {
       "id": "c8_end_gear_quicksand_goldmantis",
@@ -7360,7 +7374,9 @@
         0.210938,
         1.71875,
         0.179688
-      ]
+      ],
+      "element": "arcane",
+      "spell_delivery": "pillar"
     },
     "c9_wpn_azurecluster_geode_staff": {
       "id": "c9_wpn_azurecluster_geode_staff",
@@ -7405,7 +7421,9 @@
         0.148438,
         1.59375,
         0.117188
-      ]
+      ],
+      "element": "frost",
+      "spell_delivery": "cone"
     },
     "c9_wpn_belltower_bronze_ramhammer": {
       "id": "c9_wpn_belltower_bronze_ramhammer",
@@ -9040,7 +9058,9 @@
         0.1875,
         1.5625,
         0.070313
-      ]
+      ],
+      "element": "holy",
+      "spell_delivery": "nova"
     },
     "c9_wpn_silvermoon_birch_spear": {
       "id": "c9_wpn_silvermoon_birch_spear",
@@ -9237,7 +9257,9 @@
         0.210938,
         1.515625,
         0.070313
-      ]
+      ],
+      "element": "water",
+      "spell_delivery": "projectile"
     },
     "c9_wpn_verdant_fuller_stiletto": {
       "id": "c9_wpn_verdant_fuller_stiletto",

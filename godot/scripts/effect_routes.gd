@@ -132,7 +132,7 @@ func resolve_route(material: String, energy: float = 1.0, age: float = 0.0) -> S
 			return "steam"
 		"wake", "froth":
 			return "foam"
-		"metal", "steel", "iron", "flint", "spark", "hit_spark":
+		"metal", "steel", "iron", "flint", "spark", "hit_spark", "parry":
 			return "sparks"
 		"fire", "ember", "magma", "cinder", "fire_burst":
 			return "flame"
@@ -140,9 +140,9 @@ func resolve_route(material: String, energy: float = 1.0, age: float = 0.0) -> S
 			return "ice_shards"
 		"rain", "snow", "sleet", "weather":
 			return "rain_snow"
-		"arcane", "magic", "lightning", "lightning_arc", "heal_mote", "mana":
+		"arcane", "magic", "lightning", "lightning_arc", "heal_mote", "mana", "shadow", "necrotic", "holy", "radiant", "nature", "heal", "poison", "venom", "acid", "force", "earth", "wind", "gale":
 			return "spell"
-		"impact", "hit", "combat", "slash", "crit", "strike":
+		"impact", "hit", "combat", "slash", "crit", "strike", "shockwave":
 			return "hit_impact"
 		_:
 			return "dust"
@@ -200,7 +200,8 @@ func emit_event(
 	normal: Vector3,
 	velocity: Vector3,
 	age: float,
-	world_pos: Vector3 = Vector3.ZERO
+	world_pos: Vector3 = Vector3.ZERO,
+	style_override: Dictionary = {}
 ) -> Dictionary:
 	_ensure_pool()
 
@@ -233,16 +234,30 @@ func emit_event(
 	if event_id >= 0:
 		_record_event_id(event_id, route)
 
-	var spawn_res: Dictionary = _vfx_pool.spawn_routed_effect(
-		route,
-		world_pos,
-		normal,
-		velocity,
-		energy,
-		priority,
-		event_id,
-		age
-	)
+	var spawn_res: Dictionary = {}
+	if not style_override.is_empty() and _vfx_pool.has_method("spawn_styled_effect"):
+		spawn_res = _vfx_pool.call(
+			"spawn_styled_effect",
+			route,
+			style_override,
+			world_pos,
+			normal,
+			velocity,
+			energy,
+			priority,
+			event_id
+		) as Dictionary
+	else:
+		spawn_res = _vfx_pool.spawn_routed_effect(
+			route,
+			world_pos,
+			normal,
+			velocity,
+			energy,
+			priority,
+			event_id,
+			age
+		)
 
 	var emitted_ok: bool = bool(spawn_res.get("ok", false))
 	var did_evict: bool = bool(spawn_res.get("evicted", false))

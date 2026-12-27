@@ -14,6 +14,8 @@ var _inventory: Dictionary = {}
 var _flights: Array[Dictionary] = []
 var _next_id: int = 1
 var _meshes: Dictionary = {}
+var _ribbon_meshes: Dictionary = {}
+var _ribbon_materials: Dictionary = {}
 var _material: StandardMaterial3D
 
 
@@ -69,6 +71,8 @@ func step(owner: Node3D, delta: float, shooter: Node) -> Array[Dictionary]:
 				"projectile_id": flight["id"], "ammo_id": flight["ammo_id"], "damage": flight["damage"],
 				"weapon_item_id": flight["weapon_item_id"], "weapon_instance_id": flight["weapon_instance_id"],
 				"position": hit["position"], "normal": hit["normal"], "direction": velocity.normalized(),
+				"speed_mps": velocity.length(),
+				"style_id": "crossbow" if str(flight["ammo_id"]) == BOLT else "bow_ranged",
 				"creature_id": str(collider.get_meta("weapon_target_id", "")) if is_instance_valid(collider) else "",
 			})
 			_retire_flight(flight)
@@ -176,22 +180,78 @@ func _add_flight(owner: Node3D, flight: Dictionary) -> void:
 	visual.mesh = _meshes[ammo_id]
 	visual.material_override = _material
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ribbon := MeshInstance3D.new()
+	ribbon.name = "BoltEnergyStreak" if ammo_id == BOLT else "ArrowWindRibbon"
+	ribbon.mesh = _get_ribbon_mesh(ammo_id == BOLT)
+	ribbon.material_override = _get_ribbon_material(ammo_id == BOLT)
+	ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visual.add_child(ribbon)
 	owner.add_child(visual)
 	visual.top_level = true
 	flight["visual"] = visual
+	flight["ribbon"] = ribbon
 	_place_visual(flight)
 	_flights.append(flight)
 
 
+func _get_ribbon_mesh(is_bolt: bool) -> ArrayMesh:
+	var key: String = BOLT if is_bolt else ARROW
+	if _ribbon_meshes.has(key):
+		return _ribbon_meshes[key] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_w: float = 0.022 if is_bolt else 0.018
+	var tail_z: float = 1.05 if is_bolt else 0.85
+	var head_col := Color(1.0, 0.88, 0.56, 0.78) if is_bolt else Color(0.92, 0.96, 1.0, 0.65)
+	var tail_col := Color(1.0, 0.72, 0.30, 0.0) if is_bolt else Color(0.84, 0.92, 1.0, 0.0)
+	for plane_idx: int in range(2):
+		var a := Vector3(-half_w, 0.0, 0.0) if plane_idx == 0 else Vector3(0.0, -half_w, 0.0)
+		var b := Vector3(half_w, 0.0, 0.0) if plane_idx == 0 else Vector3(0.0, half_w, 0.0)
+		var c := Vector3(0.002, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, 0.002, tail_z)
+		var d := Vector3(-0.002, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, -0.002, tail_z)
+		st.set_color(head_col); st.add_vertex(a)
+		st.set_color(head_col); st.add_vertex(b)
+		st.set_color(tail_col); st.add_vertex(c)
+		st.set_color(head_col); st.add_vertex(a)
+		st.set_color(tail_col); st.add_vertex(c)
+		st.set_color(tail_col); st.add_vertex(d)
+	st.generate_normals()
+	var built: ArrayMesh = st.commit()
+	_ribbon_meshes[key] = built
+	return built
+
+
+func _get_ribbon_material(is_bolt: bool) -> StandardMaterial3D:
+	var key: String = BOLT if is_bolt else ARROW
+	if _ribbon_materials.has(key):
+		return _ribbon_materials[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.82, 0.42, 1.0) if is_bolt else Color(0.86, 0.94, 1.0, 1.0)
+	mat.emission_energy_multiplier = 1.9 if is_bolt else 1.25
+	_ribbon_materials[key] = mat
+	return mat
+
+
 func _place_visual(flight: Dictionary) -> void:
 	var visual: MeshInstance3D = flight["visual"]
-	var forward: Vector3 = (flight["velocity"] as Vector3).normalized()
+	var vel: Vector3 = flight["velocity"] as Vector3
+	var speed: float = vel.length()
+	var forward: Vector3 = vel.normalized()
 	if forward.is_zero_approx():
 		forward = Vector3.FORWARD
 	var up: Vector3 = Vector3.RIGHT if absf(forward.y) > 0.99 else Vector3.UP
 	var tip_offset: float = -visual.mesh.get_aabb().position.z
 	var position: Vector3 = (flight["position"] as Vector3) - forward * tip_offset
 	visual.global_transform = Transform3D(Basis.looking_at(forward, up), position)
+	var ribbon: MeshInstance3D = flight.get("ribbon") as MeshInstance3D
+	if is_instance_valid(ribbon):
+		var streak_z: float = clampf(speed / 36.0, 0.45, 2.2)
+		ribbon.scale = Vector3(1.0, 1.0, streak_z)
 
 
 func _retire_flight(flight: Dictionary) -> void:

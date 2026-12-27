@@ -67,6 +67,467 @@ const ARCHETYPE_TELEGRAPH_STYLES: Dictionary = {
 	"apex_boss": {"shape": "zone", "color": Color(1.0, 0.18, 0.12, 1.0)},
 }
 
+## Extended physical weapon game-feel profiles across all 14 combat styles (12+ physical classes).
+## Kept strictly separate from WEAPON_INTENT_CUES (which stays locked at 11 canonical cues).
+const WEAPON_STYLE_PROFILES: Dictionary = {
+	"1h_sword": {
+		"style_id": "1h_sword",
+		"intent_id": "melee_slash",
+		"actor_kind": "slash_arc",
+		"finisher_actor": "slash_arc",
+		"combo_steps": 3,
+		"arc_deg": 112.0,
+		"hitstop_s": 0.045,
+		"finisher_hitstop_s": 0.068,
+		"shake": 0.22,
+		"finisher_shake": 0.34,
+		"fov_kick_deg": 2.2,
+		"recoil": 0.30,
+		"swing_sfx": "sword_swing",
+		"impact_sfx": "hit_impact",
+		"finisher_sfx": "hit_crit",
+		"route_kind": "sparks",
+		"color": Color(1.0, 0.88, 0.48, 1.0),
+	},
+	"sword_shield": {
+		"style_id": "sword_shield",
+		"intent_id": "shield_parry",
+		"actor_kind": "slash_arc",
+		"finisher_actor": "shield_bash",
+		"bash_actor": "shield_bash",
+		"parry_actor": "parry_dome",
+		"combo_steps": 3,
+		"arc_deg": 105.0,
+		"hitstop_s": 0.048,
+		"finisher_hitstop_s": 0.072,
+		"parry_hitstop_s": 0.085,
+		"bash_hitstop_s": 0.062,
+		"shake": 0.26,
+		"finisher_shake": 0.36,
+		"parry_shake": 0.38,
+		"fov_kick_deg": 2.4,
+		"recoil": 0.36,
+		"swing_sfx": "sword_swing",
+		"impact_sfx": "hit_impact",
+		"finisher_sfx": "hit_crit",
+		"guard_sfx": "shield_raise",
+		"block_sfx": "shield_block",
+		"parry_sfx": "parry_ring",
+		"route_kind": "sparks",
+		"color": Color(1.0, 0.90, 0.42, 1.0),
+	},
+	"2h_greatsword": {
+		"style_id": "2h_greatsword",
+		"intent_id": "melee_heavy_smash",
+		"actor_kind": "heavy_cleave",
+		"finisher_actor": "overhead_slam",
+		"combo_steps": 3,
+		"arc_deg": 160.0,
+		"hitstop_s": 0.065,
+		"finisher_hitstop_s": 0.092,
+		"shake": 0.42,
+		"finisher_shake": 0.56,
+		"fov_kick_deg": 4.0,
+		"recoil": 0.62,
+		"swing_sfx": "heavy_swing",
+		"impact_sfx": "hit_crush",
+		"finisher_sfx": "hit_crush",
+		"route_kind": "hit_impact",
+		"color": Color(1.0, 0.72, 0.28, 1.0),
+	},
+	"2h_hammer": {
+		"style_id": "2h_hammer",
+		"intent_id": "melee_heavy_smash",
+		"actor_kind": "overhead_slam",
+		"finisher_actor": "overhead_slam",
+		"combo_steps": 3,
+		"arc_deg": 95.0,
+		"hitstop_s": 0.095,
+		"finisher_hitstop_s": 0.110,
+		"shake": 0.56,
+		"finisher_shake": 0.68,
+		"fov_kick_deg": 5.2,
+		"recoil": 0.78,
+		"swing_sfx": "heavy_swing",
+		"impact_sfx": "hit_crush",
+		"finisher_sfx": "hit_crush",
+		"route_kind": "dust",
+		"color": Color(0.98, 0.64, 0.24, 1.0),
+	},
+	"polearm_spear": {
+		"style_id": "polearm_spear",
+		"intent_id": "melee_thrust",
+		"actor_kind": "thrust_lance",
+		"finisher_actor": "thrust_lance",
+		"combo_steps": 3,
+		"arc_deg": 36.0,
+		"hitstop_s": 0.042,
+		"finisher_hitstop_s": 0.064,
+		"shake": 0.20,
+		"finisher_shake": 0.30,
+		"fov_kick_deg": 2.8,
+		"recoil": 0.24,
+		"swing_sfx": "thrust_whoosh",
+		"impact_sfx": "hit_pierce",
+		"finisher_sfx": "hit_pierce",
+		"route_kind": "sparks",
+		"color": Color(0.86, 0.94, 1.0, 1.0),
+	},
+	"1h_axe": {
+		"style_id": "1h_axe",
+		"intent_id": "melee_heavy_smash",
+		"actor_kind": "heavy_cleave",
+		"finisher_actor": "overhead_slam",
+		"combo_steps": 3,
+		"arc_deg": 98.0,
+		"hitstop_s": 0.056,
+		"finisher_hitstop_s": 0.082,
+		"shake": 0.34,
+		"finisher_shake": 0.46,
+		"fov_kick_deg": 3.0,
+		"recoil": 0.48,
+		"swing_sfx": "heavy_swing",
+		"impact_sfx": "hit_crush",
+		"finisher_sfx": "hit_crush",
+		"route_kind": "hit_impact",
+		"color": Color(1.0, 0.76, 0.34, 1.0),
+	},
+	"1h_mace": {
+		"style_id": "1h_mace",
+		"intent_id": "melee_heavy_smash",
+		"actor_kind": "overhead_slam",
+		"finisher_actor": "overhead_slam",
+		"combo_steps": 3,
+		"arc_deg": 86.0,
+		"hitstop_s": 0.064,
+		"finisher_hitstop_s": 0.088,
+		"shake": 0.40,
+		"finisher_shake": 0.52,
+		"fov_kick_deg": 3.4,
+		"recoil": 0.54,
+		"swing_sfx": "heavy_swing",
+		"impact_sfx": "hit_crush",
+		"finisher_sfx": "hit_crush",
+		"route_kind": "dust",
+		"color": Color(0.95, 0.74, 0.38, 1.0),
+	},
+	"whip": {
+		"style_id": "whip",
+		"intent_id": "melee_slash",
+		"actor_kind": "slash_arc",
+		"finisher_actor": "heavy_cleave",
+		"combo_steps": 3,
+		"arc_deg": 135.0,
+		"hitstop_s": 0.036,
+		"finisher_hitstop_s": 0.058,
+		"shake": 0.18,
+		"finisher_shake": 0.28,
+		"fov_kick_deg": 2.0,
+		"recoil": 0.18,
+		"swing_sfx": "thrust_whoosh",
+		"impact_sfx": "hit_impact",
+		"finisher_sfx": "hit_crit",
+		"route_kind": "sparks",
+		"color": Color(0.92, 0.80, 0.58, 1.0),
+	},
+	"dagger_dual": {
+		"style_id": "dagger_dual",
+		"intent_id": "melee_thrust",
+		"actor_kind": "dual_flurry_x",
+		"finisher_actor": "dual_flurry_x",
+		"combo_steps": 4,
+		"arc_deg": 78.0,
+		"hitstop_s": 0.030,
+		"finisher_hitstop_s": 0.052,
+		"shake": 0.14,
+		"finisher_shake": 0.26,
+		"fov_kick_deg": 1.8,
+		"recoil": 0.16,
+		"swing_sfx": "dagger_slash",
+		"impact_sfx": "hit_pierce",
+		"finisher_sfx": "hit_crit",
+		"route_kind": "sparks",
+		"color": Color(0.88, 0.94, 1.0, 1.0),
+	},
+	"bow_ranged": {
+		"style_id": "bow_ranged",
+		"intent_id": "bow_release",
+		"actor_kind": "bow_trail",
+		"finisher_actor": "bow_trail",
+		"combo_steps": 1,
+		"arc_deg": 12.0,
+		"hitstop_s": 0.036,
+		"finisher_hitstop_s": 0.048,
+		"shake": 0.12,
+		"finisher_shake": 0.18,
+		"draw_fov_delta_deg": -6.0,
+		"fov_kick_deg": 4.0,
+		"recoil": 0.20,
+		"draw_sfx": "bow_creak",
+		"swing_sfx": "bow_release",
+		"impact_sfx": "arrow_thunk",
+		"finisher_sfx": "arrow_thunk",
+		"route_kind": "sparks",
+		"color": Color(0.92, 0.96, 1.0, 1.0),
+	},
+	"crossbow": {
+		"style_id": "crossbow",
+		"intent_id": "crossbow_fire",
+		"actor_kind": "bolt_streak",
+		"finisher_actor": "bolt_streak",
+		"combo_steps": 1,
+		"arc_deg": 8.0,
+		"hitstop_s": 0.044,
+		"finisher_hitstop_s": 0.056,
+		"shake": 0.24,
+		"finisher_shake": 0.30,
+		"fov_kick_deg": 3.2,
+		"recoil": 0.44,
+		"reload_sfx": "crossbow_crank",
+		"swing_sfx": "crossbow_snap",
+		"impact_sfx": "bolt_thunk",
+		"finisher_sfx": "bolt_thunk",
+		"route_kind": "sparks",
+		"color": Color(1.0, 0.86, 0.52, 1.0),
+	},
+	"staff_melee": {
+		"style_id": "staff_melee",
+		"intent_id": "melee_slash",
+		"actor_kind": "slash_arc",
+		"finisher_actor": "heavy_cleave",
+		"combo_steps": 3,
+		"arc_deg": 128.0,
+		"hitstop_s": 0.048,
+		"finisher_hitstop_s": 0.070,
+		"shake": 0.26,
+		"finisher_shake": 0.36,
+		"fov_kick_deg": 2.5,
+		"recoil": 0.34,
+		"swing_sfx": "thrust_whoosh",
+		"impact_sfx": "hit_impact",
+		"finisher_sfx": "hit_crush",
+		"route_kind": "dust",
+		"color": Color(0.84, 0.74, 0.52, 1.0),
+	},
+	"unarmed": {
+		"style_id": "unarmed",
+		"intent_id": "melee_slash",
+		"actor_kind": "slash_arc",
+		"finisher_actor": "shield_bash",
+		"combo_steps": 3,
+		"arc_deg": 68.0,
+		"hitstop_s": 0.038,
+		"finisher_hitstop_s": 0.060,
+		"shake": 0.18,
+		"finisher_shake": 0.30,
+		"fov_kick_deg": 1.8,
+		"recoil": 0.24,
+		"swing_sfx": "dagger_slash",
+		"impact_sfx": "hit_impact",
+		"finisher_sfx": "hit_crush",
+		"route_kind": "dust",
+		"color": Color(0.96, 0.90, 0.78, 1.0),
+	},
+	"hybrid_spellsword": {
+		"style_id": "hybrid_spellsword",
+		"intent_id": "melee_slash",
+		"actor_kind": "slash_arc",
+		"finisher_actor": "heavy_cleave",
+		"combo_steps": 3,
+		"arc_deg": 124.0,
+		"hitstop_s": 0.052,
+		"finisher_hitstop_s": 0.078,
+		"shake": 0.28,
+		"finisher_shake": 0.42,
+		"fov_kick_deg": 3.0,
+		"recoil": 0.34,
+		"swing_sfx": "sword_swing",
+		"impact_sfx": "spell_burst",
+		"finisher_sfx": "hit_crit",
+		"route_kind": "spell",
+		"color": Color(0.56, 0.84, 1.0, 1.0),
+	},
+}
+
+const SPELL_SCHOOL_ALIASES: Dictionary = {
+	"fire": "fire", "ignite": "fire", "cinder": "fire", "flame": "fire",
+	"frost": "frost", "ice": "frost", "freeze": "frost", "cold": "frost",
+	"lightning": "lightning", "electric": "lightning", "shock": "lightning", "storm": "lightning",
+	"water": "water", "hydro": "water", "tidal": "water", "splash": "water",
+	"arcane": "arcane", "mana": "arcane", "force": "arcane", "wind": "arcane",
+	"earth": "earth", "stone": "earth", "quake": "earth", "geo": "earth",
+	"nature": "nature", "heal": "nature", "life": "nature", "mend": "nature", "thorn": "nature",
+	"shadow": "shadow", "dark": "shadow", "void": "shadow", "curse": "shadow", "necrotic": "shadow",
+	"holy": "holy", "radiant": "holy", "light": "holy", "smite": "holy", "sanctify": "holy",
+}
+
+## 9 canonical spell school presentation profiles (3-stage charge -> delivery -> detonation).
+## Kept strictly separate from ELEMENTAL_FAMILY_PROFILES (4 reaction families).
+const SPELL_SCHOOL_PROFILES: Dictionary = {
+	"fire": {
+		"school_id": "fire",
+		"label_zh": "烬焰火术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_orb",
+		"detonation_actor": "spell_nova",
+		"route_kind": "flame",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_fire",
+		"detonation_sfx": "fire_whoomp",
+		"color": Color(1.0, 0.44, 0.14, 1.0),
+		"accent_color": Color(1.0, 0.82, 0.28, 1.0),
+		"fov_kick_deg": 3.2,
+		"shake": 0.24,
+		"hitstop_s": 0.045,
+		"mana_cost": 14.0,
+		"damage": 30.0,
+	},
+	"frost": {
+		"school_id": "frost",
+		"label_zh": "霜晶冰术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_cone",
+		"detonation_actor": "spell_nova",
+		"route_kind": "ice_shards",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_ice",
+		"detonation_sfx": "ice_crack",
+		"color": Color(0.58, 0.92, 1.0, 1.0),
+		"accent_color": Color(0.84, 0.97, 1.0, 1.0),
+		"fov_kick_deg": 2.8,
+		"shake": 0.20,
+		"hitstop_s": 0.048,
+		"mana_cost": 14.0,
+		"damage": 24.0,
+	},
+	"lightning": {
+		"school_id": "lightning",
+		"label_zh": "雷弧电术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_lightning_chain",
+		"detonation_actor": "spell_lightning_chain",
+		"route_kind": "spell",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_lightning",
+		"detonation_sfx": "zap_crackle",
+		"color": Color(0.76, 0.86, 1.0, 1.0),
+		"accent_color": Color(0.96, 0.98, 1.0, 1.0),
+		"fov_kick_deg": 3.6,
+		"shake": 0.28,
+		"hitstop_s": 0.052,
+		"mana_cost": 16.0,
+		"damage": 28.0,
+	},
+	"water": {
+		"school_id": "water",
+		"label_zh": "涌泉水术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_orb",
+		"detonation_actor": "spell_zone",
+		"route_kind": "splash",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_water",
+		"detonation_sfx": "splash",
+		"color": Color(0.24, 0.72, 1.0, 1.0),
+		"accent_color": Color(0.76, 0.94, 1.0, 1.0),
+		"fov_kick_deg": 2.4,
+		"shake": 0.16,
+		"hitstop_s": 0.036,
+		"mana_cost": 12.0,
+		"damage": 20.0,
+	},
+	"arcane": {
+		"school_id": "arcane",
+		"label_zh": "星辉奥术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_beam",
+		"detonation_actor": "spell_nova",
+		"route_kind": "spell",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_arcane",
+		"detonation_sfx": "spell_burst",
+		"color": Color(0.68, 0.46, 1.0, 1.0),
+		"accent_color": Color(0.88, 0.76, 1.0, 1.0),
+		"fov_kick_deg": 3.0,
+		"shake": 0.22,
+		"hitstop_s": 0.042,
+		"mana_cost": 15.0,
+		"damage": 26.0,
+	},
+	"earth": {
+		"school_id": "earth",
+		"label_zh": "岩脉地术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_pillar",
+		"detonation_actor": "overhead_slam",
+		"route_kind": "dust",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_earth",
+		"detonation_sfx": "hit_crush",
+		"color": Color(0.78, 0.58, 0.32, 1.0),
+		"accent_color": Color(0.95, 0.78, 0.46, 1.0),
+		"fov_kick_deg": 4.2,
+		"shake": 0.44,
+		"hitstop_s": 0.072,
+		"mana_cost": 15.0,
+		"damage": 30.0,
+	},
+	"nature": {
+		"school_id": "nature",
+		"label_zh": "青林愈术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_zone",
+		"detonation_actor": "spell_zone",
+		"route_kind": "spell",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_nature",
+		"detonation_sfx": "heal_chime",
+		"color": Color(0.34, 0.88, 0.48, 1.0),
+		"accent_color": Color(0.84, 1.0, 0.68, 1.0),
+		"fov_kick_deg": 1.6,
+		"shake": 0.08,
+		"hitstop_s": 0.0,
+		"mana_cost": 14.0,
+		"damage": 14.0,
+	},
+	"shadow": {
+		"school_id": "shadow",
+		"label_zh": "幽影暗术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_nova",
+		"detonation_actor": "spell_zone",
+		"route_kind": "spell",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_shadow",
+		"detonation_sfx": "spell_burst",
+		"color": Color(0.46, 0.22, 0.74, 1.0),
+		"accent_color": Color(0.80, 0.42, 0.96, 1.0),
+		"fov_kick_deg": 2.6,
+		"shake": 0.24,
+		"hitstop_s": 0.044,
+		"mana_cost": 15.0,
+		"damage": 26.0,
+	},
+	"holy": {
+		"school_id": "holy",
+		"label_zh": "圣辉光术",
+		"charge_actor": "spell_sigil",
+		"delivery_actor": "spell_pillar",
+		"detonation_actor": "spell_nova",
+		"route_kind": "spell",
+		"charge_sfx": "spell_charge",
+		"cast_sfx": "spell_holy",
+		"detonation_sfx": "spell_burst",
+		"color": Color(1.0, 0.92, 0.56, 1.0),
+		"accent_color": Color(1.0, 0.98, 0.84, 1.0),
+		"fov_kick_deg": 3.0,
+		"shake": 0.24,
+		"hitstop_s": 0.050,
+		"mana_cost": 16.0,
+		"damage": 28.0,
+	},
+}
+
 var _published_actions: Dictionary = {}
 var _consumed_channels: Dictionary = {}
 var _feedback_log: Array[Dictionary] = []
@@ -312,6 +773,244 @@ func play_weapon_intent(
 		_dispatch(action_seq, "shake_impact", {"intensity": shake, "duration_ms": 90}, input_timestamp_ms, feedback_timestamp_ms)
 	schedule_hit_stop(float(cue["hitstop_s"]), intent_id)
 	push_recoil(world_dir, float(cue["recoil"]))
+	return res
+
+
+static func normalize_weapon_style(raw: String) -> String:
+	var key: String = raw.strip_edges().to_lower()
+	if WEAPON_STYLE_PROFILES.has(key):
+		return key
+	if key.contains("crossbow"):
+		return "crossbow"
+	if key.contains("bow"):
+		return "bow_ranged"
+	if key.contains("hammer") or key.contains("maul") or key.contains("pick"):
+		return "2h_hammer"
+	if key.contains("greatsword") or key.contains("greataxe") or key.contains("claymore") or key.contains("zweihander"):
+		return "2h_greatsword"
+	if key.contains("spear") or key.contains("polearm") or key.contains("halberd") or key.contains("lance") or key.contains("glaive"):
+		return "polearm_spear"
+	if key.contains("dagger") or key.contains("dual_blade") or key.contains("knife"):
+		return "dagger_dual"
+	if key.contains("whip") or key.contains("lash"):
+		return "whip"
+	if key.contains("mace") or key.contains("flail") or key.contains("club"):
+		return "1h_mace"
+	if key.contains("axe") or key.contains("hatchet"):
+		return "1h_axe"
+	if key.contains("shield") or key.contains("buckler"):
+		return "sword_shield"
+	if key.contains("spellsword") or key.contains("runeblade") or key.contains("hybrid"):
+		return "hybrid_spellsword"
+	if key.contains("quarterstaff") or key.contains("staff_melee"):
+		return "staff_melee"
+	if key.contains("unarmed") or key.contains("fist") or key.contains("empty"):
+		return "unarmed"
+	return "1h_sword"
+
+
+static func get_weapon_style_profile(style_id: String) -> Dictionary:
+	var norm: String = normalize_weapon_style(style_id)
+	return (WEAPON_STYLE_PROFILES[norm] as Dictionary).duplicate(true)
+
+
+static func normalize_spell_school(raw: String) -> String:
+	return str(SPELL_SCHOOL_ALIASES.get(raw.strip_edges().to_lower(), ""))
+
+
+static func get_spell_school_profile(school_id: String) -> Dictionary:
+	var norm: String = normalize_spell_school(school_id)
+	if norm.is_empty():
+		return {}
+	return (SPELL_SCHOOL_PROFILES[norm] as Dictionary).duplicate(true)
+
+
+## Dispatch differentiated physical weapon feel through the canonical published action_seq spine.
+## `phase`: "swing" | "impact" | "parry" | "block" | "bash" | "draw" | "release" | "reload".
+func play_weapon_style(
+	action_seq: int,
+	style_id: String,
+	phase: String,
+	meta: Dictionary = {},
+	input_timestamp_ms: int = 0,
+	feedback_timestamp_ms: int = 0
+) -> Dictionary:
+	var norm_phase: String = phase.strip_edges().to_lower()
+	var channel: String = "weapon_" + norm_phase
+	if not is_action_published(action_seq):
+		return _dispatch(action_seq, channel, {}, input_timestamp_ms, feedback_timestamp_ms)
+	if not (norm_phase in ["swing", "impact", "parry", "block", "bash", "draw", "release", "reload"]):
+		return {"ok": false, "reason": "UnknownWeaponPhase", "phase": phase}
+
+	var norm_style: String = normalize_weapon_style(style_id)
+	var prof: Dictionary = WEAPON_STYLE_PROFILES[norm_style] as Dictionary
+	var combo_step: int = maxi(1, int(meta.get("combo_step", 1)))
+	var max_steps: int = maxi(1, int(prof.get("combo_steps", 3)))
+	var is_finisher: bool = bool(meta.get("is_finisher", combo_step >= max_steps and max_steps > 1))
+	var actor_kind: String = str(prof.get("actor_kind", "slash_arc"))
+	var cue_id: String = str(prof.get("swing_sfx", "sword_swing"))
+	var shake: float = float(prof.get("shake", 0.22))
+	var hitstop_s: float = 0.0
+	var recoil: float = 0.0
+	var fov_kick: float = float(prof.get("fov_kick_deg", 2.0))
+
+	match norm_phase:
+		"swing":
+			if is_finisher:
+				actor_kind = str(prof.get("finisher_actor", actor_kind))
+			shake *= 0.35
+		"impact":
+			if is_finisher:
+				actor_kind = str(prof.get("finisher_actor", actor_kind))
+			cue_id = str(prof.get("finisher_sfx", prof.get("impact_sfx", "hit_impact"))) if is_finisher else str(prof.get("impact_sfx", "hit_impact"))
+			shake = float(prof.get("finisher_shake", shake)) if is_finisher else shake
+			hitstop_s = float(prof.get("finisher_hitstop_s", prof.get("hitstop_s", 0.045))) if is_finisher else float(prof.get("hitstop_s", 0.045))
+			recoil = float(prof.get("recoil", 0.30)) * (1.25 if is_finisher else 1.0)
+		"parry":
+			actor_kind = str(prof.get("parry_actor", "parry_dome"))
+			cue_id = str(prof.get("parry_sfx", "parry_ring"))
+			shake = float(prof.get("parry_shake", 0.38))
+			hitstop_s = float(prof.get("parry_hitstop_s", 0.085))
+			recoil = 0.28
+			fov_kick = 3.4
+		"block":
+			actor_kind = "parry_dome"
+			cue_id = str(prof.get("block_sfx", "shield_block"))
+			shake = 0.26
+			hitstop_s = 0.050
+			recoil = 0.55
+			fov_kick = 1.6
+		"bash":
+			actor_kind = str(prof.get("bash_actor", "shield_bash"))
+			cue_id = str(prof.get("block_sfx", "shield_block"))
+			shake = 0.34
+			hitstop_s = float(prof.get("bash_hitstop_s", 0.062))
+			recoil = 0.45
+			fov_kick = 2.6
+		"draw":
+			actor_kind = ""
+			cue_id = str(prof.get("draw_sfx", "bow_creak"))
+			shake = 0.0
+			fov_kick = 0.0
+		"release":
+			actor_kind = str(prof.get("actor_kind", "bow_trail"))
+			cue_id = str(prof.get("swing_sfx", "bow_release"))
+			shake = float(prof.get("shake", 0.12))
+			recoil = float(prof.get("recoil", 0.20))
+			fov_kick = float(prof.get("fov_kick_deg", 4.0))
+		"reload":
+			actor_kind = ""
+			cue_id = str(prof.get("reload_sfx", "crossbow_crank"))
+			shake = 0.0
+			fov_kick = 0.0
+
+	if meta.has("actor_kind") and not str(meta["actor_kind"]).is_empty():
+		actor_kind = str(meta["actor_kind"])
+
+	var payload: Dictionary = {
+		"style_id": norm_style,
+		"phase": norm_phase,
+		"actor_kind": actor_kind,
+		"cue_id": cue_id,
+		"route_kind": str(prof.get("route_kind", "sparks")),
+		"combo_step": combo_step,
+		"combo_steps": max_steps,
+		"is_finisher": is_finisher,
+		"arc_deg": float(prof.get("arc_deg", 110.0)),
+		"color": prof.get("color", Color.WHITE),
+		"shake": shake,
+		"hitstop_s": hitstop_s,
+		"fov_kick_deg": fov_kick,
+		"recoil": recoil,
+		"origin": meta.get("origin", Vector3.ZERO),
+		"forward": meta.get("forward", Vector3.FORWARD),
+		"world_pos": meta.get("world_pos", meta.get("origin", Vector3.ZERO)),
+		"charge": float(meta.get("charge", 1.0)),
+		"element": str(meta.get("element", "physical")),
+	}
+	var res: Dictionary = _dispatch(action_seq, channel, payload, input_timestamp_ms, feedback_timestamp_ms)
+	if not bool(res.get("ok", false)):
+		return res
+	if hitstop_s > 0.0:
+		schedule_hit_stop(hitstop_s, "%s:%s" % [norm_style, norm_phase])
+	if recoil > 0.0:
+		var fwd: Vector3 = meta.get("forward", Vector3.FORWARD) as Vector3
+		var rdir: Vector3 = -fwd if norm_phase in ["release", "block"] else fwd
+		push_recoil(rdir, recoil)
+	return res
+
+
+## Dispatch 3-stage spell VFX/SFX/camera feedback strictly fail-closed on publish_action(action_seq).
+## `stage`: "charge" (Stage 1 sigil) | "delivery" (Stage 2 orb/beam/chain/cone/pillar/zone) | "detonation" (Stage 3 burst/reaction).
+func play_spell_stage(
+	action_seq: int,
+	school_id: String,
+	stage: String,
+	payload: Dictionary = {},
+	input_timestamp_ms: int = 0,
+	feedback_timestamp_ms: int = 0
+) -> Dictionary:
+	var norm_stage: String = stage.strip_edges().to_lower()
+	var channel: String = "spell_" + norm_stage
+	if not is_action_published(action_seq):
+		return _dispatch(action_seq, channel, {}, input_timestamp_ms, feedback_timestamp_ms)
+	if not (norm_stage in ["charge", "delivery", "detonation"]):
+		return {"ok": false, "reason": "UnknownSpellStage", "stage": stage}
+
+	var norm_school: String = normalize_spell_school(school_id)
+	if norm_school.is_empty():
+		return {"ok": false, "reason": "UnknownSpellSchool", "school_id": school_id}
+
+	var prof: Dictionary = SPELL_SCHOOL_PROFILES[norm_school] as Dictionary
+	var actor_kind: String = str(prof["charge_actor"])
+	var cue_id: String = str(prof["charge_sfx"])
+	var shake: float = 0.0
+	var hitstop_s: float = 0.0
+	var fov_kick: float = 0.0
+	match norm_stage:
+		"charge":
+			actor_kind = str(payload.get("charge_actor", prof["charge_actor"]))
+			cue_id = str(prof["charge_sfx"])
+			shake = 0.06
+		"delivery":
+			actor_kind = str(payload.get("delivery_actor", prof["delivery_actor"]))
+			cue_id = str(prof["cast_sfx"])
+			shake = float(prof["shake"]) * 0.55
+			fov_kick = float(prof["fov_kick_deg"])
+		"detonation":
+			actor_kind = str(payload.get("detonation_actor", prof["detonation_actor"]))
+			cue_id = str(prof["detonation_sfx"])
+			shake = float(prof["shake"])
+			hitstop_s = float(prof["hitstop_s"]) if bool(payload.get("hit", true)) else 0.0
+			fov_kick = float(prof["fov_kick_deg"]) * 0.5
+
+	var event_payload: Dictionary = {
+		"school_id": norm_school,
+		"stage": norm_stage,
+		"actor_kind": actor_kind,
+		"cue_id": cue_id,
+		"route_kind": str(prof["route_kind"]),
+		"color": prof["color"],
+		"accent_color": prof["accent_color"],
+		"shake": shake,
+		"hitstop_s": hitstop_s,
+		"fov_kick_deg": fov_kick,
+		"origin": payload.get("origin", Vector3.ZERO),
+		"forward": payload.get("forward", Vector3.FORWARD),
+		"world_pos": payload.get("world_pos", payload.get("origin", Vector3.ZERO)),
+		"target_pos": payload.get("target_pos", payload.get("world_pos", Vector3.ZERO)),
+		"energy": float(payload.get("energy", 1.25)),
+		"hit": bool(payload.get("hit", false)),
+		"reactions": payload.get("reactions", []),
+	}
+	var res: Dictionary = _dispatch(action_seq, channel, event_payload, input_timestamp_ms, feedback_timestamp_ms)
+	if not bool(res.get("ok", false)):
+		return res
+	if hitstop_s > 0.0:
+		schedule_hit_stop(hitstop_s, "spell:%s:%s" % [norm_school, norm_stage])
+	if norm_stage == "delivery":
+		var fwd: Vector3 = payload.get("forward", Vector3.FORWARD) as Vector3
+		push_recoil(-fwd, 0.14)
 	return res
 
 

@@ -103,7 +103,7 @@ func _phase_0_boot_world() -> void:
 	})
 	root.add_child(_world)
 	var actions: Dictionary = _world.hud.get_freeport_ui_metadata()
-	_check(actions.available_hotbar_slots == 8 and not actions.can_end_turn, "Live HUD exposes only connected world actions")
+	_check(actions.available_hotbar_slots == 9 and not actions.can_end_turn, "Live HUD exposes only connected world actions")
 
 
 func _phase_1_verify_wilderness_dioramas_and_capital_prop_dresser() -> void:

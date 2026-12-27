@@ -496,6 +496,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 15.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "sword_slash".to_string(),
+            vfx_school: "fire".to_string(),
+            delivery_shape: "slash_arc".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "iron_shove".to_string(),
@@ -519,6 +522,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 25.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "shield_bash".to_string(),
+            vfx_school: "physical".to_string(),
+            delivery_shape: "shield_bash".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "bruiser_cleave".to_string(),
@@ -542,6 +548,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 40.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "heavy_cleave".to_string(),
+            vfx_school: "physical".to_string(),
+            delivery_shape: "heavy_cleave".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "warden_bash".to_string(),
@@ -565,6 +574,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 20.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "shield_bash".to_string(),
+            vfx_school: "physical".to_string(),
+            delivery_shape: "shield_bash".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "longbow_shot".to_string(),
@@ -588,6 +600,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 5.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "bow_shot".to_string(),
+            vfx_school: "physical".to_string(),
+            delivery_shape: "bow_trail".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "storm_arc".to_string(),
@@ -611,6 +626,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 10.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "staff_cast".to_string(),
+            vfx_school: "lightning".to_string(),
+            delivery_shape: "spell_lightning_chain".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "cinder_bolt".to_string(),
@@ -634,6 +652,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 18.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "staff_cast".to_string(),
+            vfx_school: "fire".to_string(),
+            delivery_shape: "spell_orb".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "skirmish_fang".to_string(),
@@ -657,6 +678,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 5.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "dual_flurry".to_string(),
+            vfx_school: "physical".to_string(),
+            delivery_shape: "dual_flurry_x".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "frost_snare".to_string(),
@@ -680,6 +704,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 8.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "staff_cast".to_string(),
+            vfx_school: "frost".to_string(),
+            delivery_shape: "spell_cone".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "gale_push".to_string(),
@@ -703,6 +730,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 20.0,
             can_be_blocked_by_cover: false,
             interruptible_during_windup: true,
+            swing_archetype: "staff_cast".to_string(),
+            vfx_school: "arcane".to_string(),
+            delivery_shape: "spell_cone".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "pack_bite".to_string(),
@@ -726,6 +756,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 4.0,
             can_be_blocked_by_cover: true,
             interruptible_during_windup: true,
+            swing_archetype: "dagger_stab".to_string(),
+            vfx_school: "physical".to_string(),
+            delivery_shape: "slash_arc".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "boss_halberd_sweep".to_string(),
@@ -749,6 +782,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 55.0,
             can_be_blocked_by_cover: false,
             interruptible_during_windup: false,
+            swing_archetype: "heavy_cleave".to_string(),
+            vfx_school: "physical".to_string(),
+            delivery_shape: "heavy_cleave".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "boss_cataclysm_slam".to_string(),
@@ -772,6 +808,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 120.0,
             can_be_blocked_by_cover: false,
             interruptible_during_windup: false,
+            swing_archetype: "overhead_slam".to_string(),
+            vfx_school: "fire".to_string(),
+            delivery_shape: "overhead_slam".to_string(),
         },
         UnifiedWeaponProfile {
             weapon_id: "boss_cinder_nova".to_string(),
@@ -795,6 +834,9 @@ pub fn default_archetype_weapons() -> BTreeMap<String, UnifiedWeaponProfile> {
             destructible_power: 150.0,
             can_be_blocked_by_cover: false,
             interruptible_during_windup: true,
+            swing_archetype: "staff_cast".to_string(),
+            vfx_school: "fire".to_string(),
+            delivery_shape: "spell_nova".to_string(),
         },
     ];
     for w in entries {

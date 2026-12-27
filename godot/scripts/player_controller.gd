@@ -405,6 +405,7 @@ const VIEWMODEL_SLOT_ITEMS: Dictionary = {
 	6: {"id": "ration", "name_zh": "热麦饼干粮"},
 	7: {"id": "lantern", "name_zh": "烬火提灯"},
 	8: {"id": "map", "name_zh": "王城舆图"},
+	9: {"id": "bow", "name_zh": "灰帆长弓"},
 }
 
 @onready var spring_arm: SpringArm3D = get_node_or_null("SpringArm3D") as SpringArm3D
@@ -473,6 +474,10 @@ var _spring_arm_collision_ready: bool = false
 var _walk_bob_phase: float = 0.0
 var _walk_bob_offset_y: float = 0.0
 var _walk_bob_offset_x: float = 0.0
+var _bow_draw_fov_offset: float = 0.0
+var _bow_tremor_strength: float = 0.0
+var _bow_tremor_phase: float = 0.0
+var _combat_recoil_offset: Vector3 = Vector3.ZERO
 
 # First-Person Real-Asset Held Viewmodel Rig state (V03-JO + V06-FP-HANDS-FULL-POSES)
 var _fp_viewmodel_root: Node3D = null
@@ -892,6 +897,39 @@ func add_fov_kick(delta_fov: float) -> void:
 	_fov_kick_deg = clampf(_fov_kick_deg + delta_fov, -6.0, 14.0)
 
 
+func set_bow_draw_feel(draw_fraction_01: float, full_draw_hold_s: float = 0.0) -> void:
+	var f: float = clampf(draw_fraction_01, 0.0, 1.0)
+	_bow_draw_fov_offset = lerpf(0.0, -6.0, f)
+	if f >= 0.92:
+		_bow_tremor_strength = clampf((f - 0.92) / 0.08 * 0.55 + clampf(full_draw_hold_s * 0.25, 0.0, 0.45), 0.0, 1.0)
+	else:
+		_bow_tremor_strength = 0.0
+	if _combat_camera != null and _combat_camera.has_method("set_draw_zoom"):
+		_combat_camera.call("set_draw_zoom", f, -6.0, _bow_tremor_strength)
+
+
+func apply_combat_recoil_offset(recoil_world: Vector3) -> void:
+	if recoil_world.length_squared() <= 1e-8:
+		_combat_recoil_offset = Vector3.ZERO
+		return
+	var local_r: Vector3 = Basis(Vector3.UP, -_yaw_rad) * recoil_world
+	_combat_recoil_offset = Vector3(
+		clampf(local_r.x * 0.025, -0.04, 0.04),
+		clampf(local_r.y * 0.020, -0.03, 0.03),
+		clampf(local_r.z * 0.045, -0.06, 0.06)
+	)
+	if _combat_camera != null and _combat_camera.has_method("apply_recoil_impulse"):
+		_combat_camera.call("apply_recoil_impulse", recoil_world)
+
+
+func get_bow_draw_feel_state() -> Dictionary:
+	return {
+		"fov_offset_deg": _bow_draw_fov_offset,
+		"tremor_strength": _bow_tremor_strength,
+		"recoil_offset": _combat_recoil_offset,
+	}
+
+
 func set_lock_on_target(target_id: String, target_node: Node3D) -> bool:
 	if target_id.strip_edges().is_empty() or target_node == null or not is_instance_valid(target_node):
 		clear_lock_on_target()
@@ -946,6 +984,8 @@ func get_feel_telemetry() -> Dictionary:
 		"shake_intensity": _shake_intensity,
 		"current_fov": _current_fov_deg,
 		"fov_kick_deg": _fov_kick_deg,
+		"bow_draw_fov_offset": _bow_draw_fov_offset,
+		"bow_tremor_strength": _bow_tremor_strength,
 		"is_first_person": is_first_person(),
 		"eye_height_m": get_eye_height(),
 		"walk_bob_offset_y": _walk_bob_offset_y,
@@ -1177,7 +1217,11 @@ func play_catalog_action(action: String, amount: float = 1.0) -> void:
 			kind = "guard"
 		"channel":
 			kind = "cast"
-	if not kind in ["draw", "aim", "guard", "reload", "unload", "release", "fire", "cancel", "light", "heavy", "thrust", "bash", "parry", "cast", "mine"]:
+	if not kind in [
+		"draw", "aim", "guard", "reload", "unload", "release", "fire", "cancel",
+		"light", "heavy", "thrust", "bash", "parry", "riposte", "cast", "mine",
+		"slash_1", "slash_2", "slash_3", "cleave", "slam", "flurry", "whip_lash", "staff_sweep",
+	]:
 		return
 	var strength := clampf(amount, 0.0, 1.0) if is_finite(amount) else 0.0
 	var timeline := _fp_armory.action(kind, strength)
@@ -1259,7 +1303,7 @@ func _bind_fp_catalog_hands() -> void:
 
 
 func set_viewmodel_slot(slot_index: int) -> Dictionary:
-	var clamped: int = clampi(slot_index, 0, 8)
+	var clamped: int = clampi(slot_index, 0, 9)
 	_fp_active_slot = clamped
 	var spec: Dictionary = VIEWMODEL_SLOT_ITEMS.get(clamped, VIEWMODEL_SLOT_ITEMS[0]) as Dictionary
 	return set_viewmodel_item(str(spec.get("id", "empty")))
@@ -3797,7 +3841,11 @@ func _apply_viewmodel_transform_now() -> void:
 	var sprint_rot := Vector3(deg_to_rad(-10.0), deg_to_rad(14.0), deg_to_rad(10.0)) * _fp_sprint_blend
 
 	var sway_rot := Vector3(_fp_look_sway.y * 2.0, _fp_look_sway.x * 2.4, -_walk_bob_offset_x * 1.2) if _fp_viewmodel_bob_enabled else Vector3.ZERO
-	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + breath_pos + sprint_pos
+	var tremor_pos := Vector3.ZERO
+	if _bow_tremor_strength > 0.01:
+		var ta: float = _bow_tremor_strength * 0.0024
+		tremor_pos = Vector3(sin(_bow_tremor_phase) * ta, cos(_bow_tremor_phase * 1.37) * ta, 0.0)
+	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + breath_pos + sprint_pos + tremor_pos + _combat_recoil_offset
 	_fp_viewmodel_rig.rotation = sprint_rot + sway_rot
 	if _fp_armory == null:
 		_fp_viewmodel_rig.position += act_pos
@@ -3962,9 +4010,9 @@ func _physics_process(delta: float) -> void:
 	if (grounded_now or _coyote_timer > 0.0) and Vector2(velocity.x, velocity.z).length() > 0.25 and velocity.y <= 0.1:
 		_try_auto_step_up(delta)
 
-	# Dynamic sprint FOV target (72 deg base in 1P, 60 deg base in 3P chase cam)
-	var desired_fov: float = base_camera_fov + (sprint_fov_bonus if wants_sprint else 0.0) + _fov_kick_deg
-	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 50.0, 92.0), clampf(delta * 12.0, 0.0, 1.0))
+	# Dynamic sprint + bow draw FOV target (72 deg base in 1P, 60 deg base in 3P chase cam)
+	var desired_fov: float = base_camera_fov + (sprint_fov_bonus if wants_sprint else 0.0) + _fov_kick_deg + _bow_draw_fov_offset
+	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 48.0, 92.0), clampf(delta * 12.0, 0.0, 1.0))
 	if camera != null:
 		camera.fov = _current_fov_deg
 
@@ -4103,16 +4151,28 @@ func _tick_camera_juice(delta: float) -> void:
 	_apply_viewmodel_transform_now()
 	_sync_fp_focal_lights()
 
+	if _bow_tremor_strength > 0.01:
+		_bow_tremor_phase += maxf(0.0, delta) * 44.0
+	if _combat_recoil_offset != Vector3.ZERO:
+		_combat_recoil_offset = _combat_recoil_offset.lerp(Vector3.ZERO, clampf(delta * 14.0, 0.0, 1.0))
+		if _combat_recoil_offset.length_squared() < 1e-6:
+			_combat_recoil_offset = Vector3.ZERO
+	var cam_h: float = 0.0
+	var cam_v: float = 0.0
 	if _shake_intensity > 0.0:
 		_shake_phase += delta * 58.0
 		_shake_intensity = maxf(0.0, _shake_intensity - delta * 1.9)
-		if camera != null:
-			var amp: float = _shake_intensity * 0.085
-			camera.h_offset = (sin(_shake_phase) * 0.65 + _shake_dir.x * 0.35) * amp
-			camera.v_offset = (cos(_shake_phase * 1.3) * 0.65 + _shake_dir.y * 0.35) * amp
-	elif camera != null and (absf(camera.h_offset) > 1e-4 or absf(camera.v_offset) > 1e-4):
-		camera.h_offset = 0.0
-		camera.v_offset = 0.0
+		var amp: float = _shake_intensity * 0.085
+		cam_h += (sin(_shake_phase) * 0.65 + _shake_dir.x * 0.35) * amp
+		cam_v += (cos(_shake_phase * 1.3) * 0.65 + _shake_dir.y * 0.35) * amp
+	if _bow_tremor_strength > 0.01:
+		var t_amp: float = _bow_tremor_strength * 0.006
+		cam_h += sin(_bow_tremor_phase) * t_amp
+		cam_v += cos(_bow_tremor_phase * 1.37) * t_amp
+	if camera != null:
+		if absf(cam_h) > 1e-5 or absf(cam_v) > 1e-5 or absf(camera.h_offset) > 1e-4 or absf(camera.v_offset) > 1e-4:
+			camera.h_offset = cam_h
+			camera.v_offset = cam_v
 
 
 func _get_forward_xz() -> Vector3:
