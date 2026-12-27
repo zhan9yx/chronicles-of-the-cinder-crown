@@ -10,16 +10,21 @@ import {
   EXPECTED_ATLAS_BELT_COUNT,
   EXPECTED_AUDIO_CUE_ID_COUNT,
   EXPECTED_ELEMENTAL_FAMILY_COUNT,
+  EXPECTED_EXPANSION_CATALOG_MIN_ASSETS,
   EXPECTED_MONSTER_CAMP_TEMPLATE_COUNT,
   EXPECTED_MONSTER_WEAPON_VARIANT_COUNT,
   EXPECTED_RACE_COUNT,
   EXPECTED_SUB_BIOME_COUNT,
+  EXPECTED_TOOL_MOTION_BINDING_COUNT,
+  EXPECTED_TOOL_MOTION_CLIP_COUNT,
   EXPECTED_WEAPON_INTENT_CUE_COUNT,
   STUDIO_PARTS_MAX_BYTES,
+  checkExpansionCatalogAndToolMotionCoherence,
   checkMonsterAndNpcArmoryCoherence,
   checkNewContentPacksAudit,
   checkRustGodotAiBridgeCoherence,
   checkSubsystemDocsLinkIntegrity,
+  checkWorldEventSchedulerBridgeCoherence,
   runWorldIntegrationCoherence,
 } from '../scripts/engineering/check-world-integration-coherence.mjs';
 
@@ -36,6 +41,8 @@ const EXPECTED_CHECK_IDS = [
   'character_dual_face_ssot_coherence',
   'new_content_packs_audit',
   'subsystem_docs_link_integrity',
+  'world_event_scheduler_bridge_coherence',
+  'expansion_catalog_and_tool_motion_coherence',
 ];
 
 function writeFile(root, rel, content) {
@@ -44,11 +51,11 @@ function writeFile(root, rel, content) {
   fs.writeFileSync(full, content);
 }
 
-test('runWorldIntegrationCoherence passes all 8 cross-subsystem checks via imported API', () => {
+test('runWorldIntegrationCoherence passes all 10 cross-subsystem checks via imported API', () => {
   const report = runWorldIntegrationCoherence({ rootDir: REPO_ROOT });
   assert.equal(report.ok, true, `Expected ok=true, got failures: ${JSON.stringify(report.summary.blockingFailures)}`);
-  assert.equal(report.summary.total, 8);
-  assert.equal(report.summary.pass, 8);
+  assert.equal(report.summary.total, 10);
+  assert.equal(report.summary.pass, 10);
   assert.equal(report.summary.fail, 0);
   assert.equal(report.summary.warn, 0);
   assert.deepEqual(report.summary.blockingFailures, []);
@@ -103,6 +110,31 @@ test('runWorldIntegrationCoherence passes all 8 cross-subsystem checks via impor
   assert.ok(byId.subsystem_docs_link_integrity.details.scannedDocCount >= 7);
   assert.deepEqual(byId.subsystem_docs_link_integrity.details.brokenLinks, []);
   assert.deepEqual(byId.subsystem_docs_link_integrity.details.hygieneIssues, []);
+
+  assert.equal(byId.world_event_scheduler_bridge_coherence.details.hasWorldEventKind, true);
+  assert.equal(byId.world_event_scheduler_bridge_coherence.details.hasScheduleFn, true);
+  assert.equal(byId.world_event_scheduler_bridge_coherence.details.hasAdvanceFn, true);
+  assert.deepEqual(byId.world_event_scheduler_bridge_coherence.details.schedulerPanicHits, []);
+  assert.equal(byId.world_event_scheduler_bridge_coherence.details.hasGdextScheduleJson, true);
+  assert.equal(byId.world_event_scheduler_bridge_coherence.details.hasGdextAdvanceJson, true);
+  assert.deepEqual(byId.world_event_scheduler_bridge_coherence.details.missingSocietyTokens, []);
+
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.canonicalSubBiomeCount, EXPECTED_SUB_BIOME_COUNT);
+  assert.deepEqual(byId.expansion_catalog_and_tool_motion_coherence.details.missingCanonicalSubBiomes, []);
+  assert.ok(
+    byId.expansion_catalog_and_tool_motion_coherence.details.expansionAssetCount >=
+      EXPECTED_EXPANSION_CATALOG_MIN_ASSETS
+  );
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.hasServiceClass, true);
+  assert.deepEqual(byId.expansion_catalog_and_tool_motion_coherence.details.missingCompHooks, []);
+  assert.deepEqual(byId.expansion_catalog_and_tool_motion_coherence.details.hygieneViolations, []);
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.jsClipCount, EXPECTED_TOOL_MOTION_CLIP_COUNT);
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.gdClipCount, EXPECTED_TOOL_MOTION_CLIP_COUNT);
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.clipsMatch, true);
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.jsBindingCount, EXPECTED_TOOL_MOTION_BINDING_COUNT);
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.gdBindingCount, EXPECTED_TOOL_MOTION_BINDING_COUNT);
+  assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.bindingsMatch, true);
+  assert.deepEqual(byId.expansion_catalog_and_tool_motion_coherence.details.danglingBindings, []);
 });
 
 test('CLI --json --strict, --strict, and --help exit 0 with valid output and zero hygiene issues', () => {
@@ -114,8 +146,8 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
   assert.equal(jsonRun.status, 0, `Unexpected exit ${jsonRun.status}: ${jsonRun.stderr}\n${jsonRun.stdout}`);
   const parsed = JSON.parse(jsonRun.stdout);
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.summary.total, 8);
-  assert.equal(parsed.summary.pass, 8);
+  assert.equal(parsed.summary.total, 10);
+  assert.equal(parsed.summary.pass, 10);
   assert.equal(parsed.summary.fail, 0);
   const jsonHygiene = findHygieneIssues(jsonRun.stdout);
   assert.equal(jsonHygiene.spacedMiddotCount, 0);
@@ -127,7 +159,7 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
     { cwd: REPO_ROOT, encoding: 'utf8' }
   );
   assert.equal(textRun.status, 0, `Unexpected exit ${textRun.status}: ${textRun.stderr}\n${textRun.stdout}`);
-  assert.ok(textRun.stdout.includes('8/8 pass'));
+  assert.ok(textRun.stdout.includes('10/10 pass'));
   const textHygiene = findHygieneIssues(textRun.stdout);
   assert.equal(textHygiene.spacedMiddotCount, 0);
   assert.equal(textHygiene.emojiCount, 0);
@@ -246,6 +278,68 @@ test('negative fixtures prove validators catch real cross-subsystem regressions'
     assert.equal(badAi.status, 'fail');
     assert.equal(badAi.details.rustPanicHits.length, 1);
     assert.equal(badAi.details.staticNodeAnnotations.length, 1);
+
+    // 5. World event scheduler bridge catches .unwrap() and missing GDExtension/GDScript tokens
+    writeFile(
+      tmp,
+      'rust/seed_core/src/world_event_scheduler.rs',
+      'pub enum WorldEventKind {}\npub fn schedule_regional_world_events() { let _x = Some(1).unwrap(); }\npub fn advance_world_event_lifecycle() {}\n'
+    );
+    writeFile(
+      tmp,
+      'rust/seed_gdext/src/npc_agent_node.rs',
+      'pub fn schedule_regional_world_events_json() {}\n'
+    );
+    writeFile(
+      tmp,
+      'godot/scripts/world_services/world_society_service.gd',
+      'func schedule_regional_world_events():\n\tpass\n'
+    );
+    const badEvents = checkWorldEventSchedulerBridgeCoherence(tmp);
+    assert.equal(badEvents.status, 'fail');
+    assert.equal(badEvents.details.schedulerPanicHits.length, 1);
+    assert.equal(badEvents.details.hasGdextAdvanceJson, false);
+    assert.ok(badEvents.details.missingSocietyTokens.includes('is_ashfall'));
+    assert.ok(badEvents.details.missingSocietyTokens.includes('is_foggy'));
+
+    // 6. Expansion catalog & tool motion check catches missing sub-biomes, low asset count, unwired script, and clip drift
+    writeFile(
+      tmp,
+      'godot/data/full_catalog_biome_rules.json',
+      JSON.stringify({ sub_biomes: { birch_sunlit_grove: {} } })
+    );
+    writeFile(
+      tmp,
+      'godot/data/wave_expansion_biome_catalog_v1.json',
+      JSON.stringify({ by_sub_biome: {}, assets: { one: {} } })
+    );
+    writeFile(
+      tmp,
+      'godot/scripts/world_services/world_expansion_catalog_service.gd',
+      'extends RefCounted\n'
+    );
+    writeFile(
+      tmp,
+      'godot/scripts/seed_wilderness_composition.gd',
+      'extends RefCounted\n'
+    );
+    writeFile(
+      tmp,
+      'src/motion/ArtisanInstrumentOffhandMotion.js',
+      "export const CLIP_PROFILES = Object.freeze({\n  lute_strum: {},\n});\nexport const ITEM_CLIP_BINDINGS = Object.freeze({\n  ins_a: 'lute_strum',\n});\n"
+    );
+    writeFile(
+      tmp,
+      'godot/scripts/motion/npc_tool_instrument_motion.gd',
+      'const CLIP_PROFILES: Dictionary = {\n\t"other_clip": {},\n}\nconst ITEM_CLIP_BINDINGS: Dictionary = {\n\t"ins_a": "other_clip",\n}\n'
+    );
+    const badExpansion = checkExpansionCatalogAndToolMotionCoherence(tmp);
+    assert.equal(badExpansion.status, 'fail');
+    assert.equal(badExpansion.details.hasServiceClass, false);
+    assert.ok(badExpansion.details.missingCanonicalSubBiomes.includes('birch_sunlit_grove'));
+    assert.ok(badExpansion.details.missingCompHooks.length > 0);
+    assert.equal(badExpansion.details.clipsMatch, false);
+    assert.equal(badExpansion.details.bindingsMatch, false);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -38,6 +38,9 @@ export const EXPECTED_WEAPON_INTENT_CUE_COUNT = 11;
 export const EXPECTED_ELEMENTAL_FAMILY_COUNT = 4;
 export const EXPECTED_AUDIO_CUE_ID_COUNT = 26;
 export const EXPECTED_RACE_COUNT = 17;
+export const EXPECTED_EXPANSION_CATALOG_MIN_ASSETS = 300;
+export const EXPECTED_TOOL_MOTION_CLIP_COUNT = 13;
+export const EXPECTED_TOOL_MOTION_BINDING_COUNT = 18;
 export const STUDIO_PARTS_MAX_BYTES = 8 * 1024 * 1024;
 
 export const NPC_SOCIAL_GROUP_SOLVERS = Object.freeze([
@@ -212,6 +215,84 @@ function parseRustStringArray(source, constName) {
   const match = re.exec(source);
   if (!match) return null;
   return [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+function extractJsObjectBlock(source, constName) {
+  const escaped = constName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?:export\\s+)?const\\s+${escaped}\\s*=\\s*(?:Object\\.freeze\\s*\\(\\s*)?\\{`);
+  const match = re.exec(source);
+  if (!match) return null;
+  const startBrace = match.index + match[0].length - 1;
+  let depth = 0;
+  let inString = false;
+  let quote = '';
+  for (let i = startBrace; i < source.length; i++) {
+    const ch = source[i];
+    const prev = i > 0 ? source[i - 1] : '';
+    if (inString) {
+      if (ch === quote && prev !== '\\') inString = false;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      inString = true;
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return source.slice(startBrace + 1, i);
+    }
+  }
+  return null;
+}
+
+function parseJsTopLevelObjectEntries(body) {
+  if (body == null) return [];
+  const entries = [];
+  let depth = 0;
+  let inString = false;
+  let quote = '';
+  const lines = body.split(/\r?\n/);
+  for (const line of lines) {
+    if (depth === 0 && !inString) {
+      const m = /^\s*(?:['"]([^'"]+)['"]|([A-Za-z_][A-Za-z0-9_]*))\s*:\s*(.*)$/.exec(line);
+      if (m) {
+        entries.push({ key: m[1] || m[2], rest: m[3].trim() });
+      }
+    }
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      const prev = i > 0 ? line[i - 1] : '';
+      if (inString) {
+        if (ch === quote && prev !== '\\') inString = false;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        inString = true;
+        quote = ch;
+        continue;
+      }
+      if (ch === '{' || ch === '[' || ch === '(') depth++;
+      else if (ch === '}' || ch === ']' || ch === ')') depth = Math.max(0, depth - 1);
+    }
+  }
+  return entries;
+}
+
+function parseStringValueMap(entries) {
+  const map = new Map();
+  for (const entry of entries) {
+    const valMatch = /^['"]([^'"]+)['"]/.exec(entry.rest);
+    map.set(entry.key, valMatch ? valMatch[1] : '');
+  }
+  return map;
+}
+
+function setsMatchExact(a, b) {
+  const sa = new Set(a);
+  const sb = new Set(b);
+  return sa.size === sb.size && a.length === b.length && [...sa].every((x) => sb.has(x));
 }
 
 function failMissingFiles(id, category, missing) {
@@ -1002,6 +1083,252 @@ export function checkSubsystemDocsLinkIntegrity(rootDir = REPO_ROOT) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Check 9: world_event_scheduler_bridge_coherence
+// ---------------------------------------------------------------------------
+export function checkWorldEventSchedulerBridgeCoherence(rootDir = REPO_ROOT) {
+  const required = [
+    'rust/seed_core/src/world_event_scheduler.rs',
+    'rust/seed_gdext/src/npc_agent_node.rs',
+    'godot/scripts/world_services/world_society_service.gd',
+  ];
+  const missingFiles = required.filter((rel) => !fs.existsSync(path.join(rootDir, rel)));
+  if (missingFiles.length > 0) {
+    return failMissingFiles('world_event_scheduler_bridge_coherence', 'world_events', missingFiles);
+  }
+
+  const schedulerRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_core/src/world_event_scheduler.rs'),
+    'utf8'
+  );
+  const gdextRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_gdext/src/npc_agent_node.rs'),
+    'utf8'
+  );
+  const societyRaw = fs.readFileSync(
+    path.join(rootDir, 'godot/scripts/world_services/world_society_service.gd'),
+    'utf8'
+  );
+
+  const schedTestIdx = schedulerRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const schedProdClean = stripRustComments(schedTestIdx >= 0 ? schedulerRaw.slice(0, schedTestIdx) : schedulerRaw);
+  const gdextTestIdx = gdextRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const gdextProdClean = stripRustComments(gdextTestIdx >= 0 ? gdextRaw.slice(0, gdextTestIdx) : gdextRaw);
+  const societyClean = stripLineComments(societyRaw, 'gd');
+
+  const hasWorldEventKind = /\bpub\s+enum\s+WorldEventKind\b/.test(schedProdClean);
+  const hasScheduleFn = /\bpub\s+fn\s+schedule_regional_world_events\s*\(/.test(schedProdClean);
+  const hasAdvanceFn = /\bpub\s+fn\s+advance_world_event_lifecycle\s*\(/.test(schedProdClean);
+
+  const schedulerPanicHits = [];
+  schedProdClean.split(/\r?\n/).forEach((line, idx) => {
+    if (RUST_UNSAFE_OR_PANIC_RE.test(line)) {
+      schedulerPanicHits.push({ line: idx + 1, text: line.trim() });
+    }
+  });
+
+  const hasGdextScheduleJson = /\bpub\s+fn\s+schedule_regional_world_events_json\s*\(/.test(gdextProdClean);
+  const hasGdextAdvanceJson = /\bpub\s+fn\s+advance_world_event_lifecycle_json\s*\(/.test(gdextProdClean);
+
+  const requiredSocietyTokens = [
+    'func schedule_regional_world_events(',
+    'func advance_world_event_lifecycle(',
+    'schedule_regional_world_events_json',
+    'advance_world_event_lifecycle_json',
+    'is_ashfall',
+    'is_foggy',
+  ];
+  const missingSocietyTokens = requiredSocietyTokens.filter((tok) => !societyClean.includes(tok));
+
+  const gaps = [];
+  if (!hasWorldEventKind) gaps.push('missing pub enum WorldEventKind in world_event_scheduler.rs');
+  if (!hasScheduleFn) gaps.push('missing pub fn schedule_regional_world_events in world_event_scheduler.rs');
+  if (!hasAdvanceFn) gaps.push('missing pub fn advance_world_event_lifecycle in world_event_scheduler.rs');
+  if (schedulerPanicHits.length > 0) {
+    gaps.push(`${schedulerPanicHits.length} unwrap/expect/unsafe hit(s) in world_event_scheduler.rs prod code`);
+  }
+  if (!hasGdextScheduleJson) gaps.push('missing schedule_regional_world_events_json in npc_agent_node.rs');
+  if (!hasGdextAdvanceJson) gaps.push('missing advance_world_event_lifecycle_json in npc_agent_node.rs');
+  if (missingSocietyTokens.length > 0) {
+    gaps.push(`missing world_society_service.gd token(s): ${missingSocietyTokens.join(', ')}`);
+  }
+
+  const ok = gaps.length === 0;
+  return {
+    id: 'world_event_scheduler_bridge_coherence',
+    category: 'world_events',
+    status: ok ? 'pass' : 'fail',
+    blocking: true,
+    details: {
+      hasWorldEventKind,
+      hasScheduleFn,
+      hasAdvanceFn,
+      schedulerPanicHits: schedulerPanicHits.slice(0, 20),
+      hasGdextScheduleJson,
+      hasGdextAdvanceJson,
+      missingSocietyTokens,
+    },
+    message: ok
+      ? 'world_event_scheduler.rs (WorldEventKind, schedule/advance, 0 unwrap/expect/unsafe) bridged via npc_agent_node.rs JSON exports to world_society_service.gd (schedule/advance, is_ashfall, is_foggy).'
+      : `World event scheduler bridge gap: ${gaps.join('; ')}.`,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Check 10: expansion_catalog_and_tool_motion_coherence
+// ---------------------------------------------------------------------------
+export function checkExpansionCatalogAndToolMotionCoherence(rootDir = REPO_ROOT) {
+  const required = [
+    'godot/data/full_catalog_biome_rules.json',
+    'godot/data/wave_expansion_biome_catalog_v1.json',
+    'godot/scripts/world_services/world_expansion_catalog_service.gd',
+    'godot/scripts/seed_wilderness_composition.gd',
+    'src/motion/ArtisanInstrumentOffhandMotion.js',
+    'godot/scripts/motion/npc_tool_instrument_motion.gd',
+  ];
+  const missingFiles = required.filter((rel) => !fs.existsSync(path.join(rootDir, rel)));
+  if (missingFiles.length > 0) {
+    return failMissingFiles('expansion_catalog_and_tool_motion_coherence', 'expansion_and_motion', missingFiles);
+  }
+
+  const biomeRules = readJson(path.join(rootDir, 'godot/data/full_catalog_biome_rules.json'));
+  let expansionCatalog = null;
+  let expansionJsonError = '';
+  try {
+    expansionCatalog = readJson(path.join(rootDir, 'godot/data/wave_expansion_biome_catalog_v1.json'));
+  } catch (err) {
+    expansionJsonError = String(err?.message || err);
+  }
+
+  const canonicalSubBiomes = Object.keys(biomeRules?.sub_biomes || {}).sort();
+  const expansionBySubBiome = expansionCatalog?.by_sub_biome && typeof expansionCatalog.by_sub_biome === 'object'
+    ? expansionCatalog.by_sub_biome
+    : {};
+  const missingCanonicalSubBiomes = canonicalSubBiomes.filter((sbId) => !(sbId in expansionBySubBiome));
+  const expansionAssetCount = expansionCatalog?.assets && typeof expansionCatalog.assets === 'object'
+    ? Object.keys(expansionCatalog.assets).length
+    : 0;
+
+  const serviceClean = stripLineComments(
+    fs.readFileSync(path.join(rootDir, 'godot/scripts/world_services/world_expansion_catalog_service.gd'), 'utf8'),
+    'gd'
+  );
+  const compClean = stripLineComments(
+    fs.readFileSync(path.join(rootDir, 'godot/scripts/seed_wilderness_composition.gd'), 'utf8'),
+    'gd'
+  );
+
+  const hasServiceClass = /^class_name\s+WorldExpansionCatalogService\b/m.test(serviceClean);
+  const requiredCompHooks = [
+    'res://scripts/world_services/world_expansion_catalog_service.gd',
+    'func get_expansion_catalog_service(',
+    'func resolve_expansion_chunk_assets(',
+    'select_biome_structures(',
+    'select_biome_flora(',
+    'select_biome_fauna_and_monsters(',
+  ];
+  const missingCompHooks = requiredCompHooks.filter((tok) => !compClean.includes(tok));
+
+  const hygieneViolations = [];
+  for (const [label, src] of [
+    ['world_expansion_catalog_service.gd', serviceClean],
+    ['seed_wilderness_composition.gd', compClean],
+  ]) {
+    if (STATIC_SEED_NODE_TYPE_RE.test(src)) {
+      hygieneViolations.push(`${label}: static Seed*Node type annotation`);
+    }
+    if (/\bParticleProcessMaterial\b/.test(src)) {
+      hygieneViolations.push(`${label}: ParticleProcessMaterial usage`);
+    }
+  }
+
+  const jsMotionClean = stripJsCommentsFull(
+    fs.readFileSync(path.join(rootDir, 'src/motion/ArtisanInstrumentOffhandMotion.js'), 'utf8')
+  );
+  const gdMotionRaw = fs.readFileSync(
+    path.join(rootDir, 'godot/scripts/motion/npc_tool_instrument_motion.gd'),
+    'utf8'
+  );
+
+  const jsClipEntries = parseJsTopLevelObjectEntries(extractJsObjectBlock(jsMotionClean, 'CLIP_PROFILES'));
+  const jsBindingEntries = parseJsTopLevelObjectEntries(extractJsObjectBlock(jsMotionClean, 'ITEM_CLIP_BINDINGS'));
+  const gdClipEntries = parseGdTopLevelDictEntries(extractGdConstBlock(gdMotionRaw, 'CLIP_PROFILES'));
+  const gdBindingEntries = parseGdTopLevelDictEntries(extractGdConstBlock(gdMotionRaw, 'ITEM_CLIP_BINDINGS'));
+
+  const jsClipIds = jsClipEntries.map((e) => e.key);
+  const gdClipIds = gdClipEntries.map((e) => e.key);
+  const jsBindingMap = parseStringValueMap(jsBindingEntries);
+  const gdBindingMap = parseStringValueMap(gdBindingEntries);
+  const jsBindingIds = [...jsBindingMap.keys()];
+  const gdBindingIds = [...gdBindingMap.keys()];
+
+  const clipsMatch = setsMatchExact(jsClipIds, gdClipIds);
+  const bindingsMatch =
+    setsMatchExact(jsBindingIds, gdBindingIds) &&
+    jsBindingIds.every((id) => jsBindingMap.get(id) === gdBindingMap.get(id));
+  const clipSet = new Set(jsClipIds);
+  const danglingBindings = jsBindingIds.filter((id) => !clipSet.has(jsBindingMap.get(id)));
+
+  const gaps = [];
+  if (expansionJsonError) gaps.push(`invalid expansion catalog JSON: ${expansionJsonError}`);
+  if (canonicalSubBiomes.length !== EXPECTED_SUB_BIOME_COUNT) {
+    gaps.push(`canonical sub-biomes ${canonicalSubBiomes.length} != ${EXPECTED_SUB_BIOME_COUNT}`);
+  }
+  if (missingCanonicalSubBiomes.length > 0) {
+    gaps.push(`expansion catalog missing sub-biome(s): ${missingCanonicalSubBiomes.join(', ')}`);
+  }
+  if (expansionAssetCount < EXPECTED_EXPANSION_CATALOG_MIN_ASSETS) {
+    gaps.push(`expansion asset count ${expansionAssetCount} < ${EXPECTED_EXPANSION_CATALOG_MIN_ASSETS}`);
+  }
+  if (!hasServiceClass) gaps.push('missing class_name WorldExpansionCatalogService');
+  if (missingCompHooks.length > 0) {
+    gaps.push(`seed_wilderness_composition.gd missing expansion hook(s): ${missingCompHooks.join(', ')}`);
+  }
+  if (hygieneViolations.length > 0) gaps.push(hygieneViolations.join('; '));
+  if (jsClipIds.length !== EXPECTED_TOOL_MOTION_CLIP_COUNT || gdClipIds.length !== EXPECTED_TOOL_MOTION_CLIP_COUNT) {
+    gaps.push(`tool/instrument clip count js=${jsClipIds.length} gd=${gdClipIds.length} != ${EXPECTED_TOOL_MOTION_CLIP_COUNT}`);
+  }
+  if (!clipsMatch) gaps.push('CLIP_PROFILES keys mismatch between JS and GDScript');
+  if (
+    jsBindingIds.length !== EXPECTED_TOOL_MOTION_BINDING_COUNT ||
+    gdBindingIds.length !== EXPECTED_TOOL_MOTION_BINDING_COUNT
+  ) {
+    gaps.push(
+      `tool/instrument item binding count js=${jsBindingIds.length} gd=${gdBindingIds.length} != ${EXPECTED_TOOL_MOTION_BINDING_COUNT}`
+    );
+  }
+  if (!bindingsMatch) gaps.push('ITEM_CLIP_BINDINGS mismatch between JS and GDScript');
+  if (danglingBindings.length > 0) {
+    gaps.push(`dangling item clip binding(s): ${danglingBindings.join(', ')}`);
+  }
+
+  const ok = gaps.length === 0;
+  return {
+    id: 'expansion_catalog_and_tool_motion_coherence',
+    category: 'expansion_and_motion',
+    status: ok ? 'pass' : 'fail',
+    blocking: true,
+    details: {
+      canonicalSubBiomeCount: canonicalSubBiomes.length,
+      missingCanonicalSubBiomes,
+      expansionAssetCount,
+      hasServiceClass,
+      missingCompHooks,
+      hygieneViolations,
+      jsClipCount: jsClipIds.length,
+      gdClipCount: gdClipIds.length,
+      clipsMatch,
+      jsBindingCount: jsBindingIds.length,
+      gdBindingCount: gdBindingIds.length,
+      bindingsMatch,
+      danglingBindings,
+    },
+    message: ok
+      ? `Expansion catalog valid (${canonicalSubBiomes.length}/${EXPECTED_SUB_BIOME_COUNT} canonical sub-biomes, ${expansionAssetCount} assets) wired into seed_wilderness_composition.gd; JS/GDScript tool motion mirrored (${jsClipIds.length} clips, ${jsBindingIds.length} item bindings).`
+      : `Expansion catalog/tool motion gap: ${gaps.join('; ')}.`,
+  };
+}
+
 export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
   const checks = [
     checkSubbiomeAtlasCoverage(rootDir),
@@ -1012,6 +1339,8 @@ export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
     checkCharacterDualFaceSsotCoherence(rootDir),
     checkNewContentPacksAudit(rootDir),
     checkSubsystemDocsLinkIntegrity(rootDir),
+    checkWorldEventSchedulerBridgeCoherence(rootDir),
+    checkExpansionCatalogAndToolMotionCoherence(rootDir),
   ];
   const summary = {
     total: checks.length,

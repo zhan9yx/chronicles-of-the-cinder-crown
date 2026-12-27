@@ -2737,3 +2737,138 @@ static func eco_runtime_site(point: Vector2, ground: Dictionary, weights: Packed
 		"mask": int(ground.get("feature_mask", 0)), "biome": best, "secondary": maxi(second, 0),
 		"secondary_weight": clampf(maxf(second_w, 0.0) / total, 0.0, 0.5)}
 	return eco_site(point.x, point.y, terrain, context, float(ground.get("slope_deg", 0.0)), cliff)
+
+
+# ---------------------------------------------------------------------------
+# Wave 12A-3: Additive WorldExpansionCatalogService wiring
+# Exposes deterministic multi-dimensional queries over the generated regional
+# expansion catalog (buildings, taverns, shrines, workshops, arcane towers,
+# multi-dimensional forest flora, wildlife/monsters, and camp traps/props)
+# without altering any M2-09 ecology band math or ECO_PARITY_DIGESTS above.
+# ---------------------------------------------------------------------------
+
+const WorldExpansionCatalogServiceScript = preload("res://scripts/world_services/world_expansion_catalog_service.gd")
+
+static var _expansion_catalog_service: RefCounted = null
+
+
+static func get_expansion_catalog_service() -> RefCounted:
+	if _expansion_catalog_service == null:
+		var service: RefCounted = WorldExpansionCatalogServiceScript.new()
+		service.load_defaults()
+		_expansion_catalog_service = service
+	return _expansion_catalog_service
+
+
+static func set_expansion_catalog_service(service: RefCounted) -> void:
+	_expansion_catalog_service = service
+
+
+static func _derive_expansion_lair_tier(danger_tier: int) -> String:
+	var clamped: int = clampi(danger_tier, 0, 5)
+	if clamped <= 1:
+		return "T1_outpost"
+	if clamped >= 4:
+		return "T3_stronghold"
+	return "T2_camp"
+
+
+static func select_expansion_structures(
+	sub_biome_id: String,
+	polity_id: String,
+	region_area_tier: String,
+	seed_val: int,
+	count: int = 3
+) -> Array:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_biome_structures(sub_biome_id, polity_id, region_area_tier, seed_val, count)
+
+
+static func select_expansion_flora(
+	sub_biome_id: String,
+	elevation_m: float,
+	canopy_density: float,
+	seed_val: int,
+	count: int = 6
+) -> Array:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_biome_flora(sub_biome_id, elevation_m, canopy_density, seed_val, count)
+
+
+static func select_expansion_fauna(
+	sub_biome_id: String,
+	danger_tier: int,
+	is_night: bool,
+	seed_val: int,
+	count: int = 4
+) -> Array:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_biome_fauna_and_monsters(sub_biome_id, danger_tier, is_night, seed_val, count)
+
+
+static func select_expansion_camp_lair_and_props(
+	camp_archetype: String,
+	lair_tier: String,
+	seed_val: int
+) -> Dictionary:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_camp_lair_and_props(camp_archetype, lair_tier, seed_val)
+
+
+## Queries all multi-dimensional expansion asset pools for a wilderness chunk:
+## sub-biome profile, regional buildings/taverns/shrines/workshops/towers,
+## elevation/canopy-adapted flora, danger/time-gated fauna and monsters,
+## and camp lair/trap/prop pairings.
+static func resolve_expansion_chunk_assets(
+	sub_biome_id: String,
+	polity_id: String,
+	elevation_m: float,
+	canopy_density: float,
+	region_area_tier: String,
+	danger_tier: int,
+	is_night: bool,
+	seed_val: int,
+	counts: Dictionary = {}
+) -> Dictionary:
+	var service: RefCounted = get_expansion_catalog_service()
+	var clamped_danger: int = clampi(danger_tier, 0, 5)
+	var structure_count: int = maxi(0, int(counts.get("structures", 3)))
+	var flora_count: int = maxi(0, int(counts.get("flora", 6)))
+	var fauna_count: int = maxi(0, int(counts.get("fauna", 4)))
+	var profile: Dictionary = service.resolve_sub_biome_profile(sub_biome_id, elevation_m, canopy_density)
+	var canonical_sb: String = str(profile.get("sub_biome_id", sub_biome_id))
+	var macro_biome: String = str(profile.get("macro_biome", "wildflower_meadow"))
+	var structures: Array = service.select_biome_structures(
+		canonical_sb, polity_id, region_area_tier, seed_val, structure_count
+	)
+	var flora: Array = service.select_biome_flora(
+		canonical_sb, elevation_m, canopy_density, seed_val, flora_count
+	)
+	var fauna: Array = service.select_biome_fauna_and_monsters(
+		canonical_sb, clamped_danger, is_night, seed_val, fauna_count
+	)
+	var camp_archetype: String = str(counts.get("camp_archetype", ""))
+	if camp_archetype.is_empty():
+		camp_archetype = select_monster_camp_archetype(macro_biome, "", seed_val)
+	var lair_tier: String = str(counts.get("lair_tier", ""))
+	if lair_tier.is_empty():
+		lair_tier = _derive_expansion_lair_tier(clamped_danger)
+	var camp_lair_and_props: Dictionary = service.select_camp_lair_and_props(
+		camp_archetype, lair_tier, seed_val
+	)
+	return {
+		"sub_biome_id": canonical_sb,
+		"polity_id": service.resolve_polity_id(polity_id),
+		"elevation_m": elevation_m,
+		"canopy_density": canopy_density,
+		"region_area_tier": region_area_tier,
+		"danger_tier": clamped_danger,
+		"is_night": is_night,
+		"expansion_loaded": bool(service.has_expansion_catalog()),
+		"profile": profile,
+		"structures": structures,
+		"flora": flora,
+		"fauna_and_monsters": fauna,
+		"camp_lair_and_props": camp_lair_and_props,
+	}
+
