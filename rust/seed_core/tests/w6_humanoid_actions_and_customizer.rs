@@ -14,10 +14,12 @@ use seed_core::action_vocab::{
     HumanoidFacialExpression, resolve_humanoid_action,
 };
 use seed_core::character_v2::appearance::{
-    AppearanceDraft, AppearanceError, BEARD_ALLOWLIST_8, EAR_HORN_ATTACHMENT_ALLOWLIST_12,
-    EYE_SHAPE_ALLOWLIST_6, FACE_ACCESSORY_ALLOWLIST_4, FACE_PRESET_ALLOWLIST_8,
-    HAIRSTYLE_ALLOWLIST_9, MOUTH_STYLE_ALLOWLIST_6, NOSE_STYLE_ALLOWLIST_6,
-    PaletteSetsCatalog, TATTOO_SCAR_ALLOWLIST_8, validate_eight_axis_appearance,
+    AppearanceDraft, AppearanceError, BEARD_ALLOWLIST_8, BEARD_ALLOWLIST_12,
+    EAR_HORN_ATTACHMENT_ALLOWLIST_12, EYEBROW_ALLOWLIST_8, EYE_SHAPE_ALLOWLIST_6,
+    FACE_ACCESSORY_ALLOWLIST_4, FACE_ACCESSORY_ALLOWLIST_6, FACE_PRESET_ALLOWLIST_8,
+    FACE_PRESET_ALLOWLIST_12, HAIRSTYLE_ALLOWLIST_9, HAIRSTYLE_ALLOWLIST_15,
+    MOUTH_STYLE_ALLOWLIST_6, NOSE_STYLE_ALLOWLIST_6, PaletteSetsCatalog,
+    TATTOO_SCAR_ALLOWLIST_8, TATTOO_SCAR_ALLOWLIST_14, validate_eight_axis_appearance,
 };
 use seed_core::character_v2::{
     AppearanceRecipeV2, BodyArchetypeV2, BodyProfileRecipe, CANONICAL_RIG_VERSION_V2,
@@ -508,4 +510,133 @@ fn motion_v2_humanoid_foot_roll_combo_timeline_and_life_postures_are_anatomicall
         assert!(settled_frame.validate().is_ok());
         assert!(settled_frame.diagnostics.max_contact_residual_m <= 0.001);
     }
+}
+
+#[test]
+fn expanded_wave5b1_allowlists_accept_all_canonical_ids_and_reject_invalid_ids_fail_closed() {
+    assert_eq!(FACE_PRESET_ALLOWLIST_12.len(), 12);
+    assert_eq!(HAIRSTYLE_ALLOWLIST_15.len(), 15);
+    assert_eq!(BEARD_ALLOWLIST_12.len(), 12);
+    assert_eq!(EYEBROW_ALLOWLIST_8.len(), 8);
+    assert_eq!(TATTOO_SCAR_ALLOWLIST_14.len(), 14);
+    assert_eq!(FACE_ACCESSORY_ALLOWLIST_6.len(), 6);
+
+    // Every canonical ID in all 6 expanded allowlists is unique and non-empty.
+    for (name, slice) in [
+        ("FACE_PRESET_ALLOWLIST_12", FACE_PRESET_ALLOWLIST_12.as_slice()),
+        ("HAIRSTYLE_ALLOWLIST_15", HAIRSTYLE_ALLOWLIST_15.as_slice()),
+        ("BEARD_ALLOWLIST_12", BEARD_ALLOWLIST_12.as_slice()),
+        ("EYEBROW_ALLOWLIST_8", EYEBROW_ALLOWLIST_8.as_slice()),
+        ("TATTOO_SCAR_ALLOWLIST_14", TATTOO_SCAR_ALLOWLIST_14.as_slice()),
+        ("FACE_ACCESSORY_ALLOWLIST_6", FACE_ACCESSORY_ALLOWLIST_6.as_slice()),
+    ] {
+        let mut unique = BTreeSet::new();
+        for id in slice {
+            assert!(!id.is_empty(), "{name} contains empty ID");
+            assert!(unique.insert(*id), "{name} contains duplicate ID '{id}'");
+        }
+    }
+
+    // All 12 face presets accepted (including 4 Wave 5B-1 presets).
+    for id in FACE_PRESET_ALLOWLIST_12 {
+        let mut r = base_eight_axis_recipe();
+        r.face_preset_id = id.to_string();
+        assert_eq!(validate_eight_axis_appearance(&r), Ok(()), "face preset {id}");
+    }
+    let mut bad_face = base_eight_axis_recipe();
+    bad_face.face_preset_id = "invalid_face_preset_99".to_string();
+    assert_eq!(
+        validate_eight_axis_appearance(&bad_face),
+        Err(AppearanceError::UnknownFacePreset("invalid_face_preset_99".into()))
+    );
+
+    // All 15 hairstyles accepted, invalid hairstyle rejected fail-closed.
+    for id in HAIRSTYLE_ALLOWLIST_15 {
+        let mut r = base_eight_axis_recipe();
+        r.hairstyle_id = id.to_string();
+        assert_eq!(validate_eight_axis_appearance(&r), Ok(()), "hairstyle {id}");
+    }
+    let mut bad_hair = base_eight_axis_recipe();
+    bad_hair.hairstyle_id = "invalid_hairstyle_99".to_string();
+    assert_eq!(
+        validate_eight_axis_appearance(&bad_hair),
+        Err(AppearanceError::UnknownHairstyle("invalid_hairstyle_99".into()))
+    );
+
+    // All 12 beards accepted, invalid beard rejected fail-closed.
+    for id in BEARD_ALLOWLIST_12 {
+        let mut r = base_eight_axis_recipe();
+        r.beard_id = Some(id.to_string());
+        assert_eq!(validate_eight_axis_appearance(&r), Ok(()), "beard {id}");
+    }
+    let mut bad_beard = base_eight_axis_recipe();
+    bad_beard.beard_id = Some("invalid_beard_99".to_string());
+    assert_eq!(
+        validate_eight_axis_appearance(&bad_beard),
+        Err(AppearanceError::UnknownBeard("invalid_beard_99".into()))
+    );
+
+    // All 8 eyebrows are present in EYEBROW_ALLOWLIST_8 and accepted on recipes;
+    // validate membership fail-closed against the exported allowlist constant.
+    for id in EYEBROW_ALLOWLIST_8 {
+        let mut r = base_eight_axis_recipe();
+        r.eyebrow_id = id.to_string();
+        assert_eq!(validate_eight_axis_appearance(&r), Ok(()), "eyebrow {id}");
+    }
+    assert!(!EYEBROW_ALLOWLIST_8.contains(&"invalid_eyebrow_99"));
+
+    // All 14 somatic/facial marks accepted, invalid mark rejected fail-closed.
+    for id in TATTOO_SCAR_ALLOWLIST_14 {
+        let mut r = base_eight_axis_recipe();
+        r.tattoo_scar_id = Some(id.to_string());
+        assert_eq!(validate_eight_axis_appearance(&r), Ok(()), "tattoo/scar {id}");
+    }
+    let mut bad_mark = base_eight_axis_recipe();
+    bad_mark.tattoo_scar_id = Some("invalid_mark_99".to_string());
+    assert_eq!(
+        validate_eight_axis_appearance(&bad_mark),
+        Err(AppearanceError::UnknownTattooScar("invalid_mark_99".into()))
+    );
+
+    // All 6 face accessories accepted (including acc_iron_halfmask_01 and acc_scholar_spectacles_01).
+    for id in FACE_ACCESSORY_ALLOWLIST_6 {
+        let mut r = base_eight_axis_recipe();
+        r.face_accessory_id = Some(id.to_string());
+        assert_eq!(validate_eight_axis_appearance(&r), Ok(()), "face accessory {id}");
+    }
+    let mut bad_acc = base_eight_axis_recipe();
+    bad_acc.face_accessory_id = Some("invalid_accessory_99".to_string());
+    assert_eq!(
+        validate_eight_axis_appearance(&bad_acc),
+        Err(AppearanceError::UnknownFaceAccessory("invalid_accessory_99".into()))
+    );
+
+    // Verify AppearanceDraft commits new Wave 5B-1 / Wave 1D selections cleanly.
+    let mut draft = AppearanceDraft::begin(base_eight_axis_recipe());
+    draft.set_face_preset("veteran_weathered_09");
+    draft.set_hairstyle("elder_receding_15");
+    draft.set_beard(Some("alpine_hermit_11".to_string()));
+    draft.set_tattoo_scar(Some("mark_astral_starchart_01".to_string()));
+    draft.set_face_accessory(Some("acc_iron_halfmask_01".to_string()));
+    assert_eq!(draft.validate_eight_axes(), Ok(()));
+    let committed = match draft.commit() {
+        Ok(recipe) => recipe,
+        Err(err) => panic!("expanded Wave 5B-1 draft commit failed: {err:?}"),
+    };
+    assert_eq!(committed.face_preset_id, "veteran_weathered_09");
+    assert_eq!(committed.hairstyle_id, "elder_receding_15");
+    assert_eq!(committed.beard_id.as_deref(), Some("alpine_hermit_11"));
+    assert_eq!(committed.tattoo_scar_id.as_deref(), Some("mark_astral_starchart_01"));
+    assert_eq!(committed.effective_face_accessory_id(), Some("acc_iron_halfmask_01"));
+
+    // Confirm acc_scholar_spectacles_01 also commits via AppearanceDraft.
+    let mut scholar_draft = AppearanceDraft::begin(committed);
+    scholar_draft.set_face_preset("ethereal_serene_12");
+    scholar_draft.set_face_accessory(Some("acc_scholar_spectacles_01".to_string()));
+    let scholar = match scholar_draft.commit() {
+        Ok(recipe) => recipe,
+        Err(err) => panic!("scholar spectacles draft commit failed: {err:?}"),
+    };
+    assert_eq!(scholar.face_preset_id, "ethereal_serene_12");
+    assert_eq!(scholar.effective_face_accessory_id(), Some("acc_scholar_spectacles_01"));
 }

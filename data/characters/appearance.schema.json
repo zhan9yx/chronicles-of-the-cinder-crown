@@ -72,7 +72,7 @@
       "description": "Quantized physical standing stature in centimeters (for example 176 for 1.76m Standard human)."
     },
     "facePresetId": {
-      "$ref": "#/$defs/SlugId",
+      "$ref": "#/$defs/FacePresetId",
       "description": "Modular Rev C3 head/face contour preset ID (0.010m Tier C or 0.012m Tier B)."
     },
     "faceStyle": {
@@ -80,23 +80,26 @@
       "description": "Optional head and face style paradigm ('sculpted_c3' default Rev C3 micro-voxel head, or 'planar_noir' Option A clean planar macro-voxel noir head)."
     },
     "hairstyleId": {
-      "$ref": "#/$defs/SlugId",
-      "description": "Dedicated modular hair part ID (for example steppe_braid_03 or c6_rc_hair_twin_braids), strictly decoupled from headwear_hat."
+      "oneOf": [
+        { "$ref": "#/$defs/HairstyleId" },
+        { "$ref": "#/$defs/CatalogHairAssetId" }
+      ],
+      "description": "Dedicated modular hair part ID (15 procedural hairstyles or 16 legacy Wave-8B catalog hair IDs), strictly decoupled from headwear_hat."
     },
     "eyebrowId": {
-      "$ref": "#/$defs/SlugId",
+      "$ref": "#/$defs/EyebrowId",
       "description": "Modular brow preset ID bound to brow.L / brow.R preserving adjacent_dy_le_1 expression connectivity."
     },
     "beardId": {
       "oneOf": [
-        { "$ref": "#/$defs/SlugId" },
+        { "$ref": "#/$defs/BeardId" },
         { "type": "null" }
       ],
       "description": "Optional modular beard preset ID anchored to jaw and head.beard; null when clean-shaven."
     },
     "earHornAttachmentId": {
       "oneOf": [
-        { "$ref": "#/$defs/SlugId" },
+        { "$ref": "#/$defs/EarHornAttachmentId" },
         { "type": "null" }
       ],
       "description": "Primary racial ear or horn attachment ID anchored to head.ear.L/R or head.horn.L/R; null when default human/none."
@@ -156,7 +159,7 @@
     },
     "tattooScarId": {
       "oneOf": [
-        { "$ref": "#/$defs/SlugId" },
+        { "$ref": "#/$defs/TattooScarId" },
         { "type": "null" }
       ],
       "description": "Primary facial or body tattoo/scar preset ID; null when unmarked."
@@ -246,13 +249,139 @@
         "delicate_bow_06"
       ]
     },
+    "FacePresetId": {
+      "type": "string",
+      "enum": [
+        "steppe_heroic_01",
+        "steppe_face_02",
+        "heartland_oval_03",
+        "nordic_square_04",
+        "elven_refined_05",
+        "hearth_broad_06",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11",
+        "ethereal_serene_12"
+      ]
+    },
+    "HairstyleId": {
+      "type": "string",
+      "enum": [
+        "steppe_braid_03",
+        "short_crop_01",
+        "high_ponytail_02",
+        "shoulder_waves_04",
+        "topknot_bun_05",
+        "twin_braids_06",
+        "shaved_close_07",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "coiled_afro_10",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ]
+    },
+    "CatalogHairAssetId": {
+      "type": "string",
+      "enum": [
+        "c6_rc_hair_fluffy_curled_bun",
+        "c6_rc_hair_high_ponytail",
+        "c6_rc_hair_shoulder_long",
+        "c6_rc_hair_sidepart_fringe",
+        "c6_rc_hair_twin_braids",
+        "c6_rc_hair_wavy_short",
+        "c6_rc_hair_wolftail_shag",
+        "c6_rc_hair_woodpin_updo",
+        "c7_cloth_hair_braided_silk_plait",
+        "c7_cloth_hair_choppy_bangs_long",
+        "c7_cloth_hair_high_long_ponytail",
+        "c7_cloth_hair_high_swordsman_topknot",
+        "c7_cloth_hair_shoulder_twin_braids",
+        "c7_cloth_hair_straight_back_long",
+        "c7_cloth_hair_twin_loop_ear_plaits",
+        "c7_cloth_hair_wavy_flowing_locks"
+      ]
+    },
+    "EyebrowId": {
+      "type": "string",
+      "enum": [
+        "straight_02",
+        "arched_refined_01",
+        "thick_veteran_03",
+        "stern_angled_04",
+        "soft_slender_05",
+        "bushy_sage_06",
+        "scar_split_07",
+        "sharp_elven_08"
+      ]
+    },
+    "BeardId": {
+      "type": "string",
+      "enum": [
+        "short_trimmed_01",
+        "steppe_mustache_goatee_02",
+        "full_ranger_03",
+        "dwarf_braided_beard_01",
+        "stubble_shadow_04",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
+      ]
+    },
+    "EarHornAttachmentId": {
+      "type": "string",
+      "enum": [
+        "human_default",
+        "elf_pointed_01",
+        "dwarf_sturdy_01",
+        "orc_tusk_ear_01",
+        "tiefling_swept_horns_01",
+        "draconic_crest_horns_01",
+        "beastkin_cat_ear_01",
+        "beastkin_fox_ear_01",
+        "aasimar_halo_01",
+        "dragonborn_crest_horns_02",
+        "bladekin_fin_ears_01",
+        "myconid_spore_cap_01"
+      ]
+    },
+    "TattooScarId": {
+      "type": "string",
+      "enum": [
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "tattoo_steppe_chevron_01",
+        "tattoo_sun_forehead_01",
+        "paint_hunt_stripes_01",
+        "freckle_bridge_01",
+        "scar_nose_bridge_03",
+        "tattoo_rune_temple_02",
+        "mark_goliath_lithic_bands_01",
+        "mark_forge_burn_scar_01",
+        "mark_frostbite_blush_01",
+        "mark_druid_vine_tattoo_01",
+        "mark_drow_house_sigil_01",
+        "mark_astral_starchart_01"
+      ]
+    },
     "FaceAccessoryId": {
       "type": "string",
       "enum": [
         "acc_monocle_brass_01",
         "acc_eyepatch_left_01",
         "acc_tinker_goggles_01",
-        "acc_forehead_chain_01"
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
       ]
     },
     "ExtensionAnchorId": {
