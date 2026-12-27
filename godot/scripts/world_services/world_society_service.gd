@@ -2797,6 +2797,12 @@ func _fallback_solve_trade_route_prices(payload: Dictionary) -> Dictionary:
 			var cid: String = str(d.get("corridor_id", "")).strip_edges().to_lower()
 			if not cid.is_empty():
 				disrupt_map[cid] = minf(1.0, float(disrupt_map.get(cid, 0.0)) + clampf(float(d.get("severity_01", 0.0)), 0.0, 1.0))
+	var stock_map: Dictionary = {}
+	if payload.has("local_stock_ratios") and payload["local_stock_ratios"] is Dictionary:
+		var raw_stocks: Dictionary = payload["local_stock_ratios"] as Dictionary
+		for sp_k: Variant in raw_stocks.keys():
+			if raw_stocks[sp_k] is Dictionary:
+				stock_map[_faction_normalize_polity_id(str(sp_k))] = raw_stocks[sp_k] as Dictionary
 	var wx_haz: float = (0.24 if wx == "storm" else (0.14 if wx == "snow" else (0.06 if wx == "rain" else 0.0))) + (0.18 if is_ash else 0.0) + (0.08 if is_fog else 0.0)
 	var wx_prem: float = (0.16 if wx == "storm" else (0.10 if wx == "snow" else (0.04 if wx == "rain" else 0.0))) + (0.14 if is_ash else 0.0) + (0.05 if is_fog else 0.0)
 	var corridor_statuses: Array = []
@@ -2874,19 +2880,26 @@ func _fallback_solve_trade_route_prices(payload: Dictionary) -> Dictionary:
 			var is_surplus: bool = (prof["surplus"] as Array).has(comm)
 			var is_import: bool = (prof["imports"] as Array).has(comm)
 			var spec: float = 0.82 if is_surplus else (1.22 if is_import else 1.0)
+			var stock_ratio: float = 1.0
+			if stock_map.has(pid):
+				var p_stock: Dictionary = stock_map[pid] as Dictionary
+				if p_stock.has(comm):
+					stock_ratio = clampf(float(p_stock[comm]), 0.50, 2.20)
+			var scarcity_mul: float = (1.0 + (1.0 - stock_ratio) * 0.72) if stock_ratio < 1.0 else (1.0 - minf(1.0, stock_ratio - 1.0) * 0.22)
+			var supply_demand: float = clampf(scarcity_mul, 0.65, 2.40)
 			var iw: float = 1.0 if is_import else (0.22 if is_surplus else 0.55)
 			var tf: float = 1.0 + (avg_t - 1.0) * (0.48 * iw + 0.14)
 			var rdp: float = mean_h * 0.42 * float(cdef["danger_sens"]) * iw
 			var dp: float = mean_d * 0.36 * float(cdef["danger_sens"]) * iw
 			var noise: float = ((float(_faction_stable_hash(world_seed, day_index, pid + ":" + comm) % 1000) / 1000.0) - 0.5) * 0.08
 			var base_p: float = float(cdef["base_price"])
-			var unit_p: float = snappedf(maxf(1.0, base_p * spec * tf * (1.0 + rdp + dp + wx_prem) * (1.0 + noise)), 0.01)
+			var unit_p: float = snappedf(maxf(1.0, base_p * spec * supply_demand * tf * (1.0 + rdp + dp + wx_prem) * (1.0 + noise)), 0.01)
 			price_lookup[pid + ":" + comm] = unit_p
 			prices.append({
 				"commodity": comm,
 				"base_price_gold": base_p,
 				"unit_price_gold": unit_p,
-				"supply_demand_factor": 1.0,
+				"supply_demand_factor": snappedf(supply_demand, 0.0001),
 				"tariff_factor": snappedf(tf, 0.0001),
 				"road_danger_premium": snappedf(rdp, 0.0001),
 				"disruption_premium": snappedf(dp, 0.0001),
@@ -3558,6 +3571,874 @@ func _fallback_evaluate_exploration_discovery(payload: Dictionary) -> Dictionary
 		"milestones": milestones,
 		"frontier_hints": hints,
 	}
+
+
+# ------------------------------------------------------------------------------
+# Wave 17A-1 Seasonal Weather Fronts, Hazards & Harvest Yield Bridges
+# ------------------------------------------------------------------------------
+
+static func _weather_sub_biome_climates() -> Dictionary:
+	return {
+		"birch_sunlit_grove": {"base_temp_c": 14.0, "is_subterranean": false, "wind_exposure": 0.75, "base_moisture_01": 0.45},
+		"ancient_dense_pinewood": {"base_temp_c": 9.0, "is_subterranean": false, "wind_exposure": 0.65, "base_moisture_01": 0.58},
+		"mistfen_willow_mire": {"base_temp_c": 14.0, "is_subterranean": false, "wind_exposure": 0.70, "base_moisture_01": 0.88},
+		"highland_windswept_larch": {"base_temp_c": 7.0, "is_subterranean": false, "wind_exposure": 1.25, "base_moisture_01": 0.48},
+		"alpine_frost_ridge": {"base_temp_c": -6.0, "is_subterranean": false, "wind_exposure": 1.40, "base_moisture_01": 0.62},
+		"cinder_charred_thicket": {"base_temp_c": 25.0, "is_subterranean": false, "wind_exposure": 1.05, "base_moisture_01": 0.22},
+		"coastal_saltmarsh_harbor": {"base_temp_c": 13.0, "is_subterranean": false, "wind_exposure": 1.30, "base_moisture_01": 0.78},
+		"steppe_windgrass_plateau": {"base_temp_c": 16.0, "is_subterranean": false, "wind_exposure": 1.28, "base_moisture_01": 0.30},
+		"amber_canyon_badlands": {"base_temp_c": 28.0, "is_subterranean": false, "wind_exposure": 1.00, "base_moisture_01": 0.14},
+		"dawncrest_alluvial_farmland": {"base_temp_c": 15.0, "is_subterranean": false, "wind_exposure": 0.85, "base_moisture_01": 0.50},
+		"underdark_mycelium_cavern": {"base_temp_c": 13.0, "is_subterranean": true, "wind_exposure": 0.20, "base_moisture_01": 0.72},
+		"deepwell_salt_karst_darkriver": {"base_temp_c": 10.0, "is_subterranean": true, "wind_exposure": 0.26, "base_moisture_01": 0.68},
+	}
+
+
+static func _weather_normalize_season(raw_season: Variant) -> String:
+	match str(raw_season).strip_edges().to_lower():
+		"high_summer", "summer":
+			return "high_summer"
+		"harvest_autumn", "autumn", "fall":
+			return "harvest_autumn"
+		"deep_winter", "winter":
+			return "deep_winter"
+		_:
+			return "spring_bloom"
+
+
+static func _weather_normalize_front(raw_front: Variant) -> String:
+	match str(raw_front).strip_edges().to_lower():
+		"gentle_rain", "rain", "heavy_rain", "drizzle":
+			return "gentle_rain"
+		"coastal_gale", "gale", "storm", "thunderstorm":
+			return "coastal_gale"
+		"alpine_blizzard", "blizzard", "snow", "frost":
+			return "alpine_blizzard"
+		"canyon_heatwave", "heatwave", "heat":
+			return "canyon_heatwave"
+		"mire_fog", "fog", "foggy", "mist", "misty":
+			return "mire_fog"
+		"volcanic_ashfall", "ashfall", "ash":
+			return "volcanic_ashfall"
+		_:
+			return "clear_sky"
+
+
+static func _weather_front_to_society_weather(front: String) -> String:
+	match front:
+		"gentle_rain":
+			return "rain"
+		"coastal_gale", "volcanic_ashfall":
+			return "storm"
+		"alpine_blizzard":
+			return "snow"
+		_:
+			return "clear"
+
+
+static func _weather_front_default_hazard(front: String) -> String:
+	match front:
+		"coastal_gale":
+			return "gale_visibility"
+		"alpine_blizzard":
+			return "hypothermia_cold"
+		"canyon_heatwave":
+			return "desert_heatstroke"
+		"mire_fog":
+			return "mire_miasma"
+		"volcanic_ashfall":
+			return "ash_choke"
+		_:
+			return "none"
+
+
+static func _weather_normalize_shelter(raw_shelter: Variant) -> String:
+	match str(raw_shelter).strip_edges().to_lower():
+		"campfire_tarp":
+			return "campfire_tarp"
+		"roadside_waystation":
+			return "roadside_waystation"
+		"cavern_outpost":
+			return "cavern_outpost"
+		"town_inn_hearth":
+			return "town_inn_hearth"
+		_:
+			return "open_wilderness"
+
+
+static func _weather_shelter_relief(shelter: String, hazard: String) -> float:
+	if hazard == "none":
+		return 0.0
+	match hazard:
+		"hypothermia_cold":
+			match shelter:
+				"campfire_tarp": return 0.38
+				"roadside_waystation": return 0.72
+				"cavern_outpost": return 0.76
+				"town_inn_hearth": return 0.95
+				_: return 0.0
+		"desert_heatstroke":
+			match shelter:
+				"campfire_tarp": return 0.26
+				"roadside_waystation": return 0.68
+				"cavern_outpost": return 0.84
+				"town_inn_hearth": return 0.90
+				_: return 0.0
+		"ash_choke":
+			match shelter:
+				"campfire_tarp": return 0.28
+				"roadside_waystation": return 0.64
+				"cavern_outpost": return 0.80
+				"town_inn_hearth": return 0.92
+				_: return 0.0
+		"gale_visibility":
+			match shelter:
+				"campfire_tarp": return 0.32
+				"roadside_waystation": return 0.70
+				"cavern_outpost": return 0.86
+				"town_inn_hearth": return 0.96
+				_: return 0.0
+		"mire_miasma":
+			match shelter:
+				"campfire_tarp": return 0.24
+				"roadside_waystation": return 0.60
+				"cavern_outpost": return 0.62
+				"town_inn_hearth": return 0.90
+				_: return 0.0
+		_:
+			return 0.0
+
+
+static func _weather_shelter_thermal_stab(shelter: String) -> float:
+	match shelter:
+		"campfire_tarp": return 0.28
+		"roadside_waystation": return 0.64
+		"cavern_outpost": return 0.74
+		"town_inn_hearth": return 0.92
+		_: return 0.0
+
+
+static func _weather_ambient_temp_c(climate: Dictionary, season: String, front: String, is_night: bool, elevation_m: float) -> float:
+	var s_delta: float = 0.0
+	match season:
+		"high_summer": s_delta = 10.0
+		"harvest_autumn": s_delta = -1.5
+		"deep_winter": s_delta = -12.0
+	var f_delta: float = 1.5
+	match front:
+		"gentle_rain": f_delta = -2.0
+		"coastal_gale": f_delta = -4.0
+		"alpine_blizzard": f_delta = -13.0
+		"canyon_heatwave": f_delta = 12.0
+		"mire_fog": f_delta = -1.0
+		"volcanic_ashfall": f_delta = 5.0
+	var n_delta: float = -5.0 if is_night else 0.0
+	var is_sub: bool = bool(climate.get("is_subterranean", false))
+	var damping: float = 0.15 if is_sub else 1.0
+	var lapse: float = 0.0 if is_sub else -0.006 * elevation_m
+	return float(climate.get("base_temp_c", 15.0)) + (s_delta + f_delta + n_delta) * damping + lapse
+
+
+static func _weather_front_metrics(front: String, climate: Dictionary, intensity: float, severity_boost: float, local_roll: float) -> Dictionary:
+	var i: float = clampf(intensity, 0.0, 1.0)
+	var base_wind: float = 2.8 + i * 3.5
+	var base_precip: float = 0.0
+	var base_vis: float = 0.98 - i * 0.04
+	var base_sev: float = 0.0
+	match front:
+		"gentle_rain":
+			base_wind = 4.5 + i * 5.0
+			base_precip = 0.35 + i * 0.40
+			base_vis = 0.80 - i * 0.14
+		"coastal_gale":
+			base_wind = 14.0 + i * 12.0
+			base_precip = 0.55 + i * 0.40
+			base_vis = 0.54 - i * 0.24
+			base_sev = 0.48 + i * 0.34
+		"alpine_blizzard":
+			base_wind = 15.5 + i * 13.5
+			base_precip = 0.65 + i * 0.35
+			base_vis = 0.38 - i * 0.20
+			base_sev = 0.62 + i * 0.32
+		"canyon_heatwave":
+			base_wind = 6.0 + i * 7.5
+			base_precip = 0.02
+			base_vis = 0.84 - i * 0.16
+			base_sev = 0.52 + i * 0.36
+		"mire_fog":
+			base_wind = 2.0 + i * 3.5
+			base_precip = 0.18 + i * 0.26
+			base_vis = 0.34 - i * 0.17
+			base_sev = 0.36 + i * 0.32
+		"volcanic_ashfall":
+			base_wind = 8.5 + i * 10.5
+			base_precip = 0.45 + i * 0.45
+			base_vis = 0.36 - i * 0.19
+			base_sev = 0.58 + i * 0.36
+	var is_sub: bool = bool(climate.get("is_subterranean", false))
+	var moisture: float = float(climate.get("base_moisture_01", 0.5))
+	var wind_speed: float = maxf(0.4, base_wind * float(climate.get("wind_exposure", 1.0)) + (local_roll - 0.5) * 1.6)
+	var precip: float = clampf(base_precip * (0.35 if is_sub else (0.75 + moisture * 0.35)), 0.0, 1.0)
+	var vis: float = clampf(base_vis - (0.08 if severity_boost > 0.0 else 0.0), 0.15, 1.0)
+	var sev: float = clampf(base_sev + severity_boost, 0.0, 1.0) if _weather_front_default_hazard(front) != "none" else 0.0
+	return {"wind_speed_mps": wind_speed, "precipitation_01": precip, "visibility_factor": vis, "hazard_severity_01": sev}
+
+
+static func _weather_effective_hazard(front: String, biome_id: String, season: String, is_night: bool) -> String:
+	if front == "clear_sky":
+		return "hypothermia_cold" if (biome_id == "alpine_frost_ridge" and (season == "deep_winter" or is_night)) else "none"
+	if front == "gentle_rain":
+		return "hypothermia_cold" if (biome_id == "alpine_frost_ridge" or (season == "deep_winter" and is_night)) else "none"
+	return _weather_front_default_hazard(front)
+
+
+static func _weather_seasonal_commodity_mult(season: String, commodity: String) -> float:
+	match season:
+		"high_summer":
+			match commodity:
+				"timber": return 1.06
+				"iron_ore": return 0.96
+				"mithril_ingot": return 0.98
+				"sun_spices": return 1.30
+				"moon_silk": return 0.96
+				"salted_cod": return 1.04
+				"arcane_crystal": return 0.92
+				"highland_wool": return 0.94
+		"harvest_autumn":
+			match commodity:
+				"timber": return 1.18
+				"iron_ore": return 1.08
+				"mithril_ingot": return 1.05
+				"sun_spices": return 1.12
+				"moon_silk": return 1.10
+				"salted_cod": return 1.20
+				"arcane_crystal": return 1.08
+				"highland_wool": return 1.16
+		"deep_winter":
+			match commodity:
+				"timber": return 0.76
+				"iron_ore": return 0.90
+				"mithril_ingot": return 0.96
+				"sun_spices": return 0.62
+				"moon_silk": return 0.68
+				"salted_cod": return 0.78
+				"arcane_crystal": return 1.18
+				"highland_wool": return 0.72
+		_:
+			match commodity:
+				"timber": return 1.16
+				"iron_ore": return 1.04
+				"mithril_ingot": return 1.00
+				"sun_spices": return 0.94
+				"moon_silk": return 1.22
+				"salted_cod": return 1.10
+				"arcane_crystal": return 0.96
+				"highland_wool": return 1.24
+	return 1.0
+
+
+static func _weather_front_commodity_mod(front: String, commodity: String, home_sub_biome: String) -> float:
+	match front:
+		"clear_sky":
+			if commodity == "salted_cod": return 0.06
+			if commodity == "sun_spices": return 0.05
+			return 0.02
+		"gentle_rain":
+			if commodity == "timber": return 0.06
+			if commodity == "moon_silk": return 0.04
+			if commodity == "iron_ore": return -0.04
+			if commodity == "sun_spices": return -0.06
+			return 0.0
+		"coastal_gale":
+			if commodity == "salted_cod": return -0.32
+			if commodity == "timber": return -0.18
+			if commodity == "sun_spices": return -0.16
+			if commodity == "mithril_ingot": return -0.06
+			return -0.12
+		"alpine_blizzard":
+			match commodity:
+				"sun_spices": return -0.32
+				"moon_silk": return -0.30
+				"timber": return -0.24
+				"salted_cod": return -0.22
+				"highland_wool": return -0.20
+				"iron_ore": return -0.16
+				"mithril_ingot": return -0.10
+				"arcane_crystal": return 0.06
+		"canyon_heatwave":
+			match commodity:
+				"sun_spices": return 0.06
+				"highland_wool": return -0.16
+				"iron_ore": return -0.12
+				"salted_cod": return -0.14
+				"timber": return -0.10
+				_: return -0.06
+		"mire_fog":
+			match commodity:
+				"moon_silk": return 0.05
+				"arcane_crystal": return -0.08
+				"salted_cod": return -0.10
+				"sun_spices": return -0.12
+				_: return -0.04
+		"volcanic_ashfall":
+			match commodity:
+				"arcane_crystal":
+					return 0.10 if (home_sub_biome == "cinder_charred_thicket" or home_sub_biome == "amber_canyon_badlands") else 0.02
+				"sun_spices": return -0.34
+				"moon_silk": return -0.32
+				"timber": return -0.26
+				"highland_wool": return -0.22
+				"salted_cod": return -0.20
+				"iron_ore": return -0.10
+				"mithril_ingot": return -0.08
+	return 0.0
+
+
+static func _weather_event_targets_and_front(event_id: String, biome_id: String, season: String) -> String:
+	match event_id:
+		"cinder_cult_ritual_surge":
+			if biome_id in ["cinder_charred_thicket", "amber_canyon_badlands", "highland_windswept_larch", "steppe_windgrass_plateau"]:
+				return "volcanic_ashfall"
+		"sunken_bell_mist_procession":
+			if biome_id in ["mistfen_willow_mire", "coastal_saltmarsh_harbor"]:
+				return "mire_fog"
+		"side_well_deep_breach":
+			if biome_id == "deepwell_salt_karst_darkriver":
+				return "volcanic_ashfall"
+			if biome_id == "underdark_mycelium_cavern":
+				return "mire_fog"
+		"apex_beast_territory_hunt":
+			if biome_id in ["alpine_frost_ridge", "highland_windswept_larch"]:
+				return "alpine_blizzard" if (biome_id == "alpine_frost_ridge" or season == "deep_winter") else "coastal_gale"
+		"warband_raid_march":
+			if biome_id in ["steppe_windgrass_plateau", "highland_windswept_larch", "ancient_dense_pinewood"]:
+				return "alpine_blizzard" if season == "deep_winter" else "coastal_gale"
+		"caravan_ambush":
+			if biome_id in ["dawncrest_alluvial_farmland", "ancient_dense_pinewood", "steppe_windgrass_plateau"]:
+				return "mire_fog"
+		"wayfarer_merchant_bivouac":
+			if biome_id in ["dawncrest_alluvial_farmland", "birch_sunlit_grove"]:
+				return "clear_sky"
+	return ""
+
+
+static func _weather_select_front(biome_id: String, climate: Dictionary, season: String, intensity: float, local_roll: float, synoptic_wave: float) -> String:
+	if bool(climate.get("is_subterranean", false)):
+		return "mire_fog" if (intensity >= 0.62 or float(climate.get("base_moisture_01", 0.5)) * local_roll >= 0.45) else "clear_sky"
+	match biome_id:
+		"alpine_frost_ridge":
+			return "alpine_blizzard" if (season == "deep_winter" or intensity >= 0.56) else ("coastal_gale" if intensity >= 0.36 else "clear_sky")
+		"cinder_charred_thicket":
+			if intensity >= 0.60 or (season == "harvest_autumn" and local_roll >= 0.52):
+				return "volcanic_ashfall"
+			if season == "high_summer" and synoptic_wave >= 0.42:
+				return "canyon_heatwave"
+			return "volcanic_ashfall" if local_roll >= 0.78 else "clear_sky"
+		"amber_canyon_badlands":
+			if season == "high_summer" or (season != "deep_winter" and local_roll >= 0.48):
+				return "canyon_heatwave"
+			if intensity >= 0.68:
+				return "coastal_gale"
+			return "gentle_rain" if (intensity >= 0.55 and local_roll < 0.25) else "clear_sky"
+		"mistfen_willow_mire":
+			if intensity >= 0.78:
+				return "coastal_gale"
+			if local_roll >= 0.30 or season == "harvest_autumn":
+				return "mire_fog"
+			return "gentle_rain" if intensity >= 0.44 else "mire_fog"
+		"coastal_saltmarsh_harbor":
+			if intensity >= 0.64:
+				return "coastal_gale"
+			if season == "deep_winter" and intensity >= 0.52:
+				return "alpine_blizzard"
+			if intensity >= 0.42:
+				return "gentle_rain"
+			return "mire_fog" if local_roll >= 0.66 else "clear_sky"
+		"highland_windswept_larch":
+			if season == "deep_winter" and intensity >= 0.48:
+				return "alpine_blizzard"
+			if intensity >= 0.62:
+				return "coastal_gale"
+			return "gentle_rain" if intensity >= 0.44 else "clear_sky"
+		"steppe_windgrass_plateau":
+			if season == "deep_winter" and intensity >= 0.58:
+				return "alpine_blizzard"
+			if season == "high_summer" and local_roll >= 0.55:
+				return "canyon_heatwave"
+			if intensity >= 0.62:
+				return "coastal_gale"
+			return "gentle_rain" if intensity >= 0.48 else "clear_sky"
+		"ancient_dense_pinewood":
+			if season == "deep_winter" and intensity >= 0.50:
+				return "alpine_blizzard"
+			if intensity >= 0.58:
+				return "gentle_rain"
+			return "mire_fog" if local_roll >= 0.70 else "clear_sky"
+		_:
+			if season == "deep_winter" and intensity >= 0.68:
+				return "alpine_blizzard"
+			if intensity >= 0.76:
+				return "coastal_gale"
+			if intensity >= 0.50 or (season == "spring_bloom" and local_roll >= 0.52):
+				return "gentle_rain"
+			return "mire_fog" if (season == "harvest_autumn" and local_roll >= 0.72) else "clear_sky"
+
+
+func forecast_regional_weather_front(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	for opt_k: String in ["active_event", "active_event_sub_biome_id"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	if payload.has("storm_intensity_bias_01") and payload["storm_intensity_bias_01"] == null:
+		payload.erase("storm_intensity_bias_01")
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("forecast_regional_weather_front_json"):
+		var raw_res: String = str(agent.call("forecast_regional_weather_front_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_forecast_regional_weather_front(payload)
+
+
+func _fallback_forecast_regional_weather_front(payload: Dictionary) -> Dictionary:
+	var climates: Dictionary = _weather_sub_biome_climates()
+	var biome_ids: Array = climates.keys()
+	biome_ids.sort()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var start_day: int = maxi(0, int(payload.get("day_index", 0)))
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var active_event: String = str(payload.get("active_event", "")).strip_edges().to_lower() if payload.has("active_event") else ""
+	var explicit_biome: String = str(payload.get("active_event_sub_biome_id", "")).strip_edges().to_lower() if payload.has("active_event_sub_biome_id") else ""
+	var has_bias: bool = payload.has("storm_intensity_bias_01")
+	var bias_v: float = clampf(float(payload.get("storm_intensity_bias_01", 0.5)), 0.0, 1.0)
+	var days: Array = []
+	for offset: int in range(3):
+		var day_idx: int = start_day + offset
+		var base_wave: float = float(_faction_stable_hash(world_seed, day_idx, "syn:" + season) % 10000) / 10000.0
+		var cycle_wave: float = sin(float(day_idx) * 0.62) * 0.14 + 0.50
+		var wave: float = clampf(base_wave * 0.68 + cycle_wave * 0.32, 0.0, 1.0)
+		if has_bias:
+			wave = clampf(wave * 0.45 + bias_v * 0.55, 0.0, 1.0)
+		var pressure_hpa: float = snappedf(1030.0 - wave * 56.0, 0.01)
+		var front_counts: Dictionary = {}
+		var biomes_out: Array = []
+		for bid_v: Variant in biome_ids:
+			var bid: String = str(bid_v)
+			var climate: Dictionary = climates[bid] as Dictionary
+			var local_roll: float = float(_faction_stable_hash(world_seed, day_idx, "wx:%s:%s" % [season, bid]) % 10000) / 10000.0
+			var local_intensity: float = clampf(wave * 0.62 + local_roll * 0.38, 0.0, 1.0)
+			var front: String = _weather_select_front(bid, climate, season, local_intensity, local_roll, wave)
+			var overridden: bool = false
+			if not active_event.is_empty():
+				var ev_front: String = _weather_event_targets_and_front(active_event, bid, season)
+				if ev_front.is_empty() and bid == explicit_biome:
+					ev_front = "volcanic_ashfall" if active_event == "cinder_cult_ritual_surge" else ("mire_fog" if active_event == "sunken_bell_mist_procession" else ("clear_sky" if active_event == "wayfarer_merchant_bivouac" else "coastal_gale"))
+				if not ev_front.is_empty():
+					front = ev_front
+					overridden = true
+			var sev_boost: float = 0.22 if (overridden and _weather_front_default_hazard(front) != "none") else 0.0
+			var metrics: Dictionary = _weather_front_metrics(front, climate, local_intensity, sev_boost, local_roll)
+			var hazard: String = _weather_effective_hazard(front, bid, season, false)
+			var temp_c: float = _weather_ambient_temp_c(climate, season, front, false, 0.0)
+			front_counts[front] = int(front_counts.get(front, 0)) + 1
+			biomes_out.append({
+				"sub_biome_id": bid,
+				"day_index": day_idx,
+				"front": front,
+				"society_weather": _weather_front_to_society_weather(front),
+				"hazard_kind": hazard,
+				"hazard_severity_01": snappedf(float(metrics["hazard_severity_01"]), 0.0001) if hazard != "none" else 0.0,
+				"wind_speed_mps": snappedf(float(metrics["wind_speed_mps"]), 0.01),
+				"precipitation_01": snappedf(float(metrics["precipitation_01"]), 0.0001),
+				"visibility_factor": snappedf(float(metrics["visibility_factor"]), 0.0001),
+				"ambient_temp_c": snappedf(temp_c, 0.01),
+				"is_ashfall_overlay": front == "volcanic_ashfall",
+				"is_foggy_overlay": front == "mire_fog",
+				"event_overridden": overridden,
+			})
+		var dom_front: String = "clear_sky"
+		var dom_count: int = 0
+		var fc_keys: Array = front_counts.keys()
+		fc_keys.sort()
+		for fk_v: Variant in fc_keys:
+			var fk: String = str(fk_v)
+			if int(front_counts[fk]) > dom_count:
+				dom_count = int(front_counts[fk])
+				dom_front = fk
+		days.append({
+			"day_offset": offset,
+			"day_index": day_idx,
+			"synoptic_pressure_hpa": pressure_hpa,
+			"front_wave_01": snappedf(wave, 0.0001),
+			"dominant_front": dom_front,
+			"biomes": biomes_out,
+		})
+	var day0: Dictionary = days[0] as Dictionary
+	var severe_cnt: int = 0
+	for bv: Variant in (day0["biomes"] as Array):
+		if str((bv as Dictionary).get("hazard_kind", "none")) != "none":
+			severe_cnt += 1
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"start_day_index": start_day,
+		"horizon_days": 3,
+		"sub_biome_count": biome_ids.size(),
+		"season": season,
+		"active_event": active_event if not active_event.is_empty() else null,
+		"regional_pressure_hpa": float(day0["synoptic_pressure_hpa"]),
+		"dominant_front": str(day0["dominant_front"]),
+		"severe_front_biome_count": severe_cnt,
+		"days": days,
+	}
+
+
+func evaluate_environmental_hazard_and_shelter(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("sub_biome_id") or str(payload.get("sub_biome_id", "")).strip_edges().is_empty():
+		payload["sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "dawncrest_alluvial_farmland"
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	payload["weather_front"] = _weather_normalize_front(payload.get("weather_front", "clear_sky"))
+	payload["shelter"] = _weather_normalize_shelter(payload.get("shelter", "open_wilderness"))
+	if not payload.has("exposure_minutes"):
+		payload["exposure_minutes"] = 30.0
+	for opt_k: String in ["hazard_kind", "mantle_kind", "active_event"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	for num_k: String in ["wind_speed_mps", "precipitation_01", "visibility_factor"]:
+		if payload.has(num_k) and payload[num_k] == null:
+			payload.erase(num_k)
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("evaluate_environmental_hazard_and_shelter_json"):
+		var raw_res: String = str(agent.call("evaluate_environmental_hazard_and_shelter_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_evaluate_environmental_hazard_and_shelter(payload)
+
+
+func _fallback_evaluate_environmental_hazard_and_shelter(payload: Dictionary) -> Dictionary:
+	var climates: Dictionary = _weather_sub_biome_climates()
+	var bid: String = str(payload.get("sub_biome_id", "dawncrest_alluvial_farmland")).strip_edges().to_lower()
+	if not climates.has(bid):
+		bid = "dawncrest_alluvial_farmland"
+	var climate: Dictionary = climates[bid] as Dictionary
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var front: String = _weather_normalize_front(payload.get("weather_front", "clear_sky"))
+	var shelter: String = _weather_normalize_shelter(payload.get("shelter", "open_wilderness"))
+	var is_night: bool = bool(payload.get("is_night", false))
+	var elevation_m: float = clampf(float(payload.get("elevation_m", 0.0)), 0.0, 4000.0)
+	var lantern_lit: bool = bool(payload.get("lantern_lit", false))
+	var mantle_equipped: bool = bool(payload.get("mantle_equipped", false))
+	var mantle_tag: String = str(payload.get("mantle_kind", "")).strip_edges().to_lower()
+	var gear_insulation: float = clampf(float(payload.get("gear_insulation_01", 0.0)), 0.0, 1.0)
+	var near_hearth: bool = bool(payload.get("near_hearth_or_fire", false))
+	var wet: float = clampf(float(payload.get("wet_factor_01", 0.0)), 0.0, 1.0)
+	var exposure_min: float = clampf(float(payload.get("exposure_minutes", 30.0)), 0.0, 1440.0)
+	var has_event: bool = payload.has("active_event") and payload["active_event"] != null and not str(payload["active_event"]).strip_edges().is_empty()
+	var ambient_temp: float = _weather_ambient_temp_c(climate, season, front, is_night, elevation_m)
+	var def_metrics: Dictionary = _weather_front_metrics(front, climate, 0.65, 0.14 if has_event else 0.0, 0.50)
+	var wind_speed: float = clampf(float(payload.get("wind_speed_mps", def_metrics["wind_speed_mps"])), 0.0, 60.0)
+	var precip: float = clampf(float(payload.get("precipitation_01", def_metrics["precipitation_01"])), 0.0, 1.0)
+	var base_vis: float = clampf(float(payload.get("visibility_factor", def_metrics["visibility_factor"])), 0.15, 1.0)
+	var hazard: String = str(payload.get("hazard_kind", "")).strip_edges().to_lower() if payload.has("hazard_kind") else ""
+	if not (hazard in ["none", "hypothermia_cold", "desert_heatstroke", "ash_choke", "gale_visibility", "mire_miasma"]):
+		hazard = _weather_effective_hazard(front, bid, season, is_night)
+	var raw_sev: float = 0.0
+	if hazard != "none":
+		var dur_f: float = clampf(0.80 + (exposure_min / 90.0) * 0.22, 0.72, 1.15)
+		var ev_boost: float = 0.10 if has_event else 0.0
+		var night_boost: float = 0.08 if is_night else 0.0
+		var base_s: float = 0.0
+		match hazard:
+			"hypothermia_cold":
+				base_s = 0.22 + clampf((8.0 - ambient_temp) / 30.0, 0.0, 1.0) * 0.56 + clampf(wind_speed / 28.0, 0.0, 1.0) * 0.24 + wet * 0.22 + night_boost
+			"desert_heatstroke":
+				base_s = 0.24 + clampf((ambient_temp - 26.0) / 22.0, 0.0, 1.0) * 0.62 + (-0.18 if is_night else 0.14)
+			"ash_choke":
+				base_s = 0.26 + precip * 0.42 + (1.0 - base_vis) * 0.36 + clampf(wind_speed / 30.0, 0.0, 1.0) * 0.12
+			"gale_visibility":
+				base_s = 0.18 + clampf(wind_speed / 26.0, 0.0, 1.0) * 0.50 + (1.0 - base_vis) * 0.38 + night_boost * 0.75
+			"mire_miasma":
+				base_s = 0.20 + (1.0 - base_vis) * 0.42 + precip * 0.22 + night_boost * 1.10
+		raw_sev = clampf((base_s + ev_boost) * dur_f, 0.0, 1.0)
+	var shelter_relief: float = _weather_shelter_relief(shelter, hazard)
+	var after_shelter: float = raw_sev * (1.0 - shelter_relief)
+	var lantern_bonus: float = 0.0
+	if lantern_lit and hazard != "none":
+		var base_l: float = 0.14 if hazard == "hypothermia_cold" else (0.34 if hazard == "gale_visibility" else (0.24 if hazard == "mire_miasma" else (0.16 if hazard == "ash_choke" else 0.04)))
+		lantern_bonus = clampf(base_l * (1.15 if is_night else 1.0), 0.0, 0.45)
+	var after_lantern: float = after_shelter * (1.0 - lantern_bonus)
+	var mantle_bonus: float = 0.0
+	if hazard != "none":
+		var m_base: float = 0.0
+		var m_syn: float = 0.0
+		if mantle_equipped:
+			match hazard:
+				"hypothermia_cold":
+					m_base = 0.36
+					if mantle_tag.contains("frost") or mantle_tag.contains("fur") or mantle_tag.contains("wool"): m_syn = 0.18
+				"ash_choke":
+					m_base = 0.32
+					if mantle_tag.contains("ash") or mantle_tag.contains("cinder") or mantle_tag.contains("veil"): m_syn = 0.20
+				"desert_heatstroke":
+					m_base = 0.30
+					if mantle_tag.contains("sun") or mantle_tag.contains("linen") or mantle_tag.contains("sand"): m_syn = 0.18
+				"mire_miasma":
+					m_base = 0.26
+					if mantle_tag.contains("mire") or mantle_tag.contains("wax") or mantle_tag.contains("moss"): m_syn = 0.16
+				"gale_visibility":
+					m_base = 0.22
+					if mantle_tag.contains("gale") or mantle_tag.contains("storm") or mantle_tag.contains("wool"): m_syn = 0.14
+		mantle_bonus = clampf(m_base + m_syn + gear_insulation * 0.25, 0.0, 0.72)
+	var after_mantle: float = after_lantern * (1.0 - mantle_bonus)
+	var hearth_bonus: float = 0.0
+	if near_hearth and hazard != "none":
+		match hazard:
+			"hypothermia_cold": hearth_bonus = 0.30
+			"mire_miasma": hearth_bonus = 0.16
+			"gale_visibility": hearth_bonus = 0.12
+			"ash_choke": hearth_bonus = 0.06
+	var eff_sev: float = snappedf(clampf(after_mantle * (1.0 - hearth_bonus), 0.0, 1.0), 0.0001)
+	var comfort: float = 20.0
+	var stab: float = _weather_shelter_thermal_stab(shelter)
+	var eff_temp: float = ambient_temp + (comfort - ambient_temp) * stab
+	if mantle_equipped:
+		if eff_temp < comfort:
+			eff_temp += (comfort - eff_temp) * 0.25
+		elif hazard == "desert_heatstroke":
+			eff_temp -= (eff_temp - comfort) * 0.22
+	if gear_insulation > 0.0 and eff_temp < comfort:
+		eff_temp += (comfort - eff_temp) * gear_insulation * 0.20
+	if near_hearth and eff_temp < comfort + 2.0:
+		eff_temp += 8.0 * (1.0 - stab * 0.45)
+	if lantern_lit and eff_temp < comfort:
+		eff_temp += 1.5
+	eff_temp = clampf(eff_temp, -45.0, 58.0)
+	var vis_out: float = snappedf(clampf(base_vis + ((0.26 if is_night else 0.16) if lantern_lit else 0.0) + shelter_relief * 0.22, 0.15, 1.0), 0.0001)
+	var stamina_mul: float = snappedf(clampf(1.0 + eff_sev * 1.65 + (0.20 if (wind_speed > 12.0 and shelter == "open_wilderness") else 0.0), 1.0, 2.85), 0.0001)
+	var chip: float = snappedf((eff_sev - 0.55) * 20.0, 0.01) if eff_sev >= 0.55 else 0.0
+	var hypo_risk: float = eff_sev if hazard == "hypothermia_cold" else (snappedf(clampf((2.0 - eff_temp) / 28.0, 0.0, 1.0) * (1.0 - shelter_relief), 0.0001) if eff_temp < 2.0 else 0.0)
+	var heat_risk: float = eff_sev if hazard == "desert_heatstroke" else (snappedf(clampf((eff_temp - 33.0) / 18.0, 0.0, 1.0) * (1.0 - shelter_relief), 0.0001) if eff_temp > 33.0 else 0.0)
+	var choke_risk: float = eff_sev if (hazard == "ash_choke" or hazard == "mire_miasma") else 0.0
+	var is_safe: bool = (hazard == "none") or (eff_sev <= 0.18)
+	var rating: String = "sheltered" if is_safe else ("tolerable" if eff_sev < 0.35 else ("straining" if eff_sev < 0.55 else ("severe" if eff_sev < 0.80 else "lethal")))
+	var mits: Array[String] = []
+	if shelter != "open_wilderness":
+		mits.append("shelter_" + shelter)
+	if lantern_lit:
+		mits.append("offhand_lantern")
+	if mantle_equipped:
+		mits.append("cultural_mantle")
+		if not mantle_tag.is_empty():
+			mits.append("mantle_tag_" + mantle_tag)
+	if gear_insulation > 0.01:
+		mits.append("insulated_gear")
+	if near_hearth:
+		mits.append("hearth_fire_warmth")
+	mits.sort()
+	var note: String = "Conditions are mild; travel freely." if hazard == "none" else (("Refuge shields against " + hazard.replace("_", " ") + ".") if is_safe else (("Severe " + hazard.replace("_", " ") + ": seek roadside waystation or town inn hearth.") if eff_sev >= 0.55 else ("Active " + hazard.replace("_", " ") + ": keep mantle equipped and lantern ready.")))
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"sub_biome_id": bid,
+		"season": season,
+		"weather_front": front,
+		"society_weather": _weather_front_to_society_weather(front),
+		"hazard_kind": hazard,
+		"shelter": shelter,
+		"ambient_temp_c": snappedf(ambient_temp, 0.01),
+		"effective_temp_c": snappedf(eff_temp, 0.01),
+		"raw_hazard_severity_01": snappedf(raw_sev, 0.0001),
+		"shelter_relief_01": snappedf(shelter_relief, 0.0001),
+		"lantern_bonus_01": snappedf(lantern_bonus, 0.0001),
+		"mantle_bonus_01": snappedf(mantle_bonus, 0.0001),
+		"hearth_bonus_01": snappedf(hearth_bonus, 0.0001),
+		"effective_hazard_severity_01": eff_sev,
+		"stamina_drain_multiplier": stamina_mul,
+		"visibility_factor": vis_out,
+		"health_chip_per_min": chip,
+		"hypothermia_risk_01": hypo_risk,
+		"heatstroke_risk_01": heat_risk,
+		"choke_miasma_risk_01": choke_risk,
+		"shelter_recommended": eff_sev >= 0.35,
+		"is_safe_refuge": is_safe,
+		"comfort_rating": rating,
+		"active_mitigations": mits,
+		"survival_note": note,
+	}
+
+
+func compute_seasonal_harvest_yields(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	for opt_k: String in ["active_event", "weather_front_override"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	if payload.has("weather_front_override"):
+		payload["weather_front_override"] = _weather_normalize_front(payload["weather_front_override"])
+	if not payload.has("biome_weather_overrides") or not (payload["biome_weather_overrides"] is Dictionary):
+		payload["biome_weather_overrides"] = {}
+	if not payload.has("polity_soil_quality_bias") or not (payload["polity_soil_quality_bias"] is Dictionary):
+		payload["polity_soil_quality_bias"] = {}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("compute_seasonal_harvest_yields_json"):
+		var raw_res: String = str(agent.call("compute_seasonal_harvest_yields_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_compute_seasonal_harvest_yields(payload)
+
+
+func _fallback_compute_seasonal_harvest_yields(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var commodities: Dictionary = _faction_economy_commodities()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var forecast: Dictionary = _fallback_forecast_regional_weather_front({
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"season": season,
+		"active_event": payload.get("active_event", null),
+	})
+	var day0_fronts: Dictionary = {}
+	for bv: Variant in (((forecast["days"] as Array)[0] as Dictionary)["biomes"] as Array):
+		var b: Dictionary = bv as Dictionary
+		day0_fronts[str(b["sub_biome_id"])] = str(b["front"])
+	var biome_ov: Dictionary = {}
+	for bk: Variant in (payload.get("biome_weather_overrides", {}) as Dictionary).keys():
+		biome_ov[str(bk).strip_edges().to_lower()] = _weather_normalize_front((payload["biome_weather_overrides"] as Dictionary)[bk])
+	var soil_bias_map: Dictionary = {}
+	for sk: Variant in (payload.get("polity_soil_quality_bias", {}) as Dictionary).keys():
+		soil_bias_map[str(sk).strip_edges().to_lower()] = clampf(float((payload["polity_soil_quality_bias"] as Dictionary)[sk]), -0.25, 0.25)
+	var global_override: String = _weather_normalize_front(payload["weather_front_override"]) if payload.has("weather_front_override") else ""
+	var pids: Array = polities.keys()
+	pids.sort()
+	var cids: Array = commodities.keys()
+	cids.sort()
+	var polities_out: Array = []
+	var comm_sums: Dictionary = {}
+	var rec_ratios: Dictionary = {}
+	for pid_v: Variant in pids:
+		var pid: String = str(pid_v)
+		var prof: Dictionary = polities[pid] as Dictionary
+		var home_biome: String = str(prof["home_sub_biome"])
+		var front: String = str(biome_ov[home_biome]) if biome_ov.has(home_biome) else (global_override if not global_override.is_empty() else str(day0_fronts.get(home_biome, "clear_sky")))
+		var soil_b: float = float(soil_bias_map.get(pid, 0.0))
+		var p_yields: Array = []
+		var p_ratios: Dictionary = {}
+		var p_sum: float = 0.0
+		for comm_v: Variant in cids:
+			var comm: String = str(comm_v)
+			var is_surplus: bool = (prof["surplus"] as Array).has(comm)
+			var is_import: bool = (prof["imports"] as Array).has(comm)
+			var base_s: float = _weather_seasonal_commodity_mult(season, comm)
+			var wx_mod: float = _weather_front_commodity_mod(front, comm, home_biome)
+			var spec_b: float = 0.14 if is_surplus else (-0.08 if is_import else 0.0)
+			var jitter: float = ((float(_faction_stable_hash(world_seed, day_index, "hrv:%s:%s" % [pid, comm]) % 1000) / 1000.0) - 0.5) * 0.12
+			var mul: float = snappedf(clampf(base_s + wx_mod + spec_b + soil_b + jitter, 0.45, 1.65), 0.0001)
+			var grade: String = "blighted" if mul < 0.65 else ("poor" if mul < 0.85 else ("normal" if mul <= 1.15 else ("abundant" if mul <= 1.38 else "bumper")))
+			var wnote: String = ("Favorable front boosts " + comm + " output") if wx_mod > 0.04 else (("Severe front reduces " + comm + " yield") if wx_mod < -0.18 else (("Front slows " + comm + " harvest") if wx_mod < -0.02 else ("Front leaves " + comm + " output steady")))
+			comm_sums[comm] = float(comm_sums.get(comm, 0.0)) + mul
+			p_sum += mul
+			p_ratios[comm] = mul
+			p_yields.append({
+				"commodity": comm,
+				"is_home_surplus": is_surplus,
+				"base_seasonal_multiplier": snappedf(base_s, 0.0001),
+				"weather_modifier": snappedf(wx_mod, 0.0001),
+				"polity_specialty_bonus": snappedf(spec_b, 0.0001),
+				"yield_multiplier": mul,
+				"stock_ratio_hint": mul,
+				"harvest_grade": grade,
+				"weather_impact_note": wnote,
+			})
+		rec_ratios[pid] = p_ratios
+		polities_out.append({
+			"polity_id": pid,
+			"home_sub_biome": home_biome,
+			"active_front": front,
+			"society_weather": _weather_front_to_society_weather(front),
+			"yields": p_yields,
+			"polity_average_multiplier": snappedf(p_sum / float(maxi(1, cids.size())), 0.0001),
+		})
+	var global_avgs: Dictionary = {}
+	var scarce: Array[String] = []
+	var bumper: Array[String] = []
+	for comm_v: Variant in cids:
+		var comm: String = str(comm_v)
+		var avg: float = snappedf(float(comm_sums.get(comm, 0.0)) / float(maxi(1, pids.size())), 0.0001)
+		global_avgs[comm] = avg
+		if avg < 0.85:
+			scarce.append(comm)
+		elif avg > 1.15:
+			bumper.append(comm)
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"season": season,
+		"active_event": payload.get("active_event", null),
+		"polities": polities_out,
+		"commodity_global_averages": global_avgs,
+		"recommended_stock_ratios": rec_ratios,
+		"scarce_commodities": scarce,
+		"bumper_commodities": bumper,
+	}
+
+
+func solve_seasonal_trade_route_prices(request: Dictionary = {}) -> Dictionary:
+	var season: String = _weather_normalize_season(request.get("season", "spring_bloom"))
+	var forecast_req: Dictionary = {
+		"world_seed": maxi(0, int(request.get("world_seed", int(_context.world_seed) if _context != null else 0))),
+		"day_index": maxi(0, int(request.get("day_index", 0))),
+		"season": season,
+	}
+	var harvest_req: Dictionary = forecast_req.duplicate(true)
+	if request.has("active_event") and request["active_event"] != null and not str(request["active_event"]).strip_edges().is_empty():
+		forecast_req["active_event"] = request["active_event"]
+		harvest_req["active_event"] = request["active_event"]
+	for opt_k: String in ["weather_front_override", "biome_weather_overrides", "polity_soil_quality_bias"]:
+		if request.has(opt_k):
+			harvest_req[opt_k] = request[opt_k]
+	var forecast: Dictionary = forecast_regional_weather_front(forecast_req)
+	var harvest: Dictionary = compute_seasonal_harvest_yields(harvest_req)
+	var trade_req: Dictionary = request.duplicate(true)
+	for wx_only_k: String in ["season", "weather_front_override", "biome_weather_overrides", "polity_soil_quality_bias", "active_event"]:
+		trade_req.erase(wx_only_k)
+	if not trade_req.has("local_stock_ratios") or not (trade_req["local_stock_ratios"] is Dictionary) or (trade_req["local_stock_ratios"] as Dictionary).is_empty():
+		trade_req["local_stock_ratios"] = (harvest.get("recommended_stock_ratios", {}) as Dictionary).duplicate(true)
+	if not trade_req.has("weather") and not trade_req.has("weather_id"):
+		var dom_front: String = str(forecast.get("dominant_front", "clear_sky"))
+		trade_req["weather"] = _weather_front_to_society_weather(dom_front)
+		trade_req["is_ashfall"] = bool(trade_req.get("is_ashfall", false)) or (dom_front == "volcanic_ashfall")
+		trade_req["is_foggy"] = bool(trade_req.get("is_foggy", false)) or (dom_front == "mire_fog")
+	var priced: Dictionary = solve_trade_route_prices(trade_req)
+	priced["season"] = season
+	priced["recommended_stock_ratios"] = (harvest.get("recommended_stock_ratios", {}) as Dictionary).duplicate(true)
+	priced["weather_forecast_dominant_front"] = str(forecast.get("dominant_front", "clear_sky"))
+	priced["seasonal_harvest_snapshot"] = harvest
+	return priced
 
 
 func unregister_monster_camp(camp_id: String) -> bool:

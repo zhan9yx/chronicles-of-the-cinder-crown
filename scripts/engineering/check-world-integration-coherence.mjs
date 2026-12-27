@@ -69,6 +69,12 @@ export const WORLD_QUESTS_AND_DELVES_SOLVERS = Object.freeze([
   'evaluate_exploration_discovery',
 ]);
 
+export const SEASONAL_WEATHER_HAZARDS_SOLVERS = Object.freeze([
+  'forecast_regional_weather_front',
+  'evaluate_environmental_hazard_and_shelter',
+  'compute_seasonal_harvest_yields',
+]);
+
 export const WAVE_3B_MODULAR_RACE_MODULES = Object.freeze([
   'half_orc_parts.js',
   'underdark_drow_parts.js',
@@ -1778,6 +1784,166 @@ export function checkWorldQuestsAndDelvesBridgeCoherence(rootDir = REPO_ROOT) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Check 14: seasonal_weather_hazards_bridge_coherence
+// ---------------------------------------------------------------------------
+export function checkSeasonalWeatherHazardsBridgeCoherence(rootDir = REPO_ROOT) {
+  const required = [
+    'rust/seed_core/src/seasonal_weather_and_hazards.rs',
+    'rust/seed_core/src/lib.rs',
+    'rust/seed_gdext/src/npc_agent_node.rs',
+    'godot/scripts/world_services/world_society_service.gd',
+    'docs/REUSE_AND_SSOT_REGISTRY.md',
+    'docs/subsystems/seasonal_weather_and_hazards.md',
+  ];
+  const missingFiles = required.filter((rel) => !fs.existsSync(path.join(rootDir, rel)));
+  if (missingFiles.length > 0) {
+    return failMissingFiles('seasonal_weather_hazards_bridge_coherence', 'seasonal_weather_hazards', missingFiles);
+  }
+
+  const weatherRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_core/src/seasonal_weather_and_hazards.rs'),
+    'utf8'
+  );
+  const libRaw = fs.readFileSync(path.join(rootDir, 'rust/seed_core/src/lib.rs'), 'utf8');
+  const gdextRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_gdext/src/npc_agent_node.rs'),
+    'utf8'
+  );
+  const societyRaw = fs.readFileSync(
+    path.join(rootDir, 'godot/scripts/world_services/world_society_service.gd'),
+    'utf8'
+  );
+  const registryRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/REUSE_AND_SSOT_REGISTRY.md'),
+    'utf8'
+  );
+  const guideRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/subsystems/seasonal_weather_and_hazards.md'),
+    'utf8'
+  );
+
+  const weatherTestIdx = weatherRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const weatherProdClean = stripRustComments(
+    weatherTestIdx >= 0 ? weatherRaw.slice(0, weatherTestIdx) : weatherRaw
+  );
+  const libClean = stripRustComments(libRaw);
+  const gdextTestIdx = gdextRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const gdextProdClean = stripRustComments(gdextTestIdx >= 0 ? gdextRaw.slice(0, gdextTestIdx) : gdextRaw);
+  const societyClean = stripLineComments(societyRaw, 'gd');
+
+  const libExportsModule = /\bpub\s+mod\s+seasonal_weather_and_hazards\s*;/.test(libClean);
+  const missingRustSolvers = SEASONAL_WEATHER_HAZARDS_SOLVERS.filter(
+    (fn) => !new RegExp(`\\bpub\\s+fn\\s+${fn}\\s*\\(`).test(weatherProdClean)
+  );
+  const missingRustJsonEntrypoints = SEASONAL_WEATHER_HAZARDS_SOLVERS.filter(
+    (fn) => !new RegExp(`\\bpub\\s+fn\\s+${fn}_json\\s*\\(`).test(weatherProdClean)
+  );
+  const rustPanicHits = [];
+  weatherProdClean.split(/\r?\n/).forEach((line, idx) => {
+    if (RUST_UNSAFE_OR_PANIC_RE.test(line)) {
+      rustPanicHits.push({
+        file: 'rust/seed_core/src/seasonal_weather_and_hazards.rs',
+        line: idx + 1,
+        text: line.trim(),
+      });
+    }
+  });
+
+  const missingGdextExports = SEASONAL_WEATHER_HAZARDS_SOLVERS.filter(
+    (fn) => !new RegExp(`#\\[func\\]\\s*pub\\s+fn\\s+${fn}_json\\s*\\(`).test(gdextProdClean)
+  );
+
+  const missingSocietyWrappers = SEASONAL_WEATHER_HAZARDS_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func ${fn}(`)
+  );
+  const missingSocietyDuckChecks = SEASONAL_WEATHER_HAZARDS_SOLVERS.filter(
+    (fn) => !societyClean.includes(`has_method("${fn}_json")`)
+  );
+  const missingSocietyFallbacks = SEASONAL_WEATHER_HAZARDS_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func _fallback_${fn}(`)
+  );
+
+  const staticNodeAnnotations = [];
+  societyClean.split(/\r?\n/).forEach((line, idx) => {
+    if (STATIC_SEED_NODE_TYPE_RE.test(line)) {
+      staticNodeAnnotations.push({ line: idx + 1, text: line.trim() });
+    }
+  });
+
+  const registryIndexesGuide = /\[[^\]]+\]\(subsystems\/seasonal_weather_and_hazards\.md\)/.test(
+    registryRaw
+  );
+  const registryHygiene = findHygieneIssues(registryRaw);
+  const guideHygiene = findHygieneIssues(guideRaw);
+  const hygieneViolationCount =
+    registryHygiene.spacedMiddotCount +
+    registryHygiene.emojiCount +
+    guideHygiene.spacedMiddotCount +
+    guideHygiene.emojiCount;
+
+  const gaps = [];
+  if (!libExportsModule) {
+    gaps.push('rust/seed_core/src/lib.rs does not export pub mod seasonal_weather_and_hazards;');
+  }
+  if (missingRustSolvers.length > 0) {
+    gaps.push(`missing seasonal_weather_and_hazards.rs solver(s): ${missingRustSolvers.join(', ')}`);
+  }
+  if (missingRustJsonEntrypoints.length > 0) {
+    gaps.push(`missing seasonal_weather_and_hazards.rs JSON entrypoint(s): ${missingRustJsonEntrypoints.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (rustPanicHits.length > 0) {
+    gaps.push(`${rustPanicHits.length} unwrap/expect/unsafe/panic! hit(s) in seasonal_weather_and_hazards.rs prod code`);
+  }
+  if (missingGdextExports.length > 0) {
+    gaps.push(`missing #[func] JSON bridge(s) in npc_agent_node.rs: ${missingGdextExports.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyWrappers.length > 0) {
+    gaps.push(`missing wrapper(s) in world_society_service.gd: ${missingSocietyWrappers.join(', ')}`);
+  }
+  if (missingSocietyDuckChecks.length > 0) {
+    gaps.push(`missing duck-typed has_method check(s) in world_society_service.gd: ${missingSocietyDuckChecks.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyFallbacks.length > 0) {
+    gaps.push(`missing fallback(s) in world_society_service.gd: ${missingSocietyFallbacks.map((f) => `_fallback_${f}`).join(', ')}`);
+  }
+  if (staticNodeAnnotations.length > 0) {
+    gaps.push(`${staticNodeAnnotations.length} static Seed*Node annotation(s) in world_society_service.gd`);
+  }
+  if (!registryIndexesGuide) {
+    gaps.push('docs/REUSE_AND_SSOT_REGISTRY.md does not index subsystems/seasonal_weather_and_hazards.md');
+  }
+  if (hygieneViolationCount > 0) {
+    gaps.push(`${hygieneViolationCount} hygiene violation(s) in seasonal weather registry/guide docs`);
+  }
+
+  const ok = gaps.length === 0;
+  return {
+    id: 'seasonal_weather_hazards_bridge_coherence',
+    category: 'seasonal_weather_hazards',
+    status: ok ? 'pass' : 'fail',
+    blocking: true,
+    details: {
+      expectedSolvers: SEASONAL_WEATHER_HAZARDS_SOLVERS.length,
+      libExportsModule,
+      missingRustSolvers,
+      missingRustJsonEntrypoints: missingRustJsonEntrypoints.map((f) => `${f}_json`),
+      rustPanicHits: rustPanicHits.slice(0, 20),
+      missingGdextExports: missingGdextExports.map((f) => `${f}_json`),
+      missingSocietyWrappers,
+      missingSocietyDuckChecks: missingSocietyDuckChecks.map((f) => `${f}_json`),
+      missingSocietyFallbacks: missingSocietyFallbacks.map((f) => `_fallback_${f}`),
+      staticNodeAnnotations: staticNodeAnnotations.slice(0, 20),
+      registryIndexesGuide,
+      registryHygiene,
+      guideHygiene,
+    },
+    message: ok
+      ? `seasonal_weather_and_hazards.rs (${SEASONAL_WEATHER_HAZARDS_SOLVERS.length}/3 solvers + 3 JSON entrypoints, exported in lib.rs, 0 unwrap/expect/unsafe/panic!) bridged via 3 #[func] JSON exports in npc_agent_node.rs to duck-typed world_society_service.gd wrappers + fallbacks (0 static Seed*Node); docs/REUSE_AND_SSOT_REGISTRY.md indexes seasonal_weather_and_hazards.md cleanly.`
+      : `Seasonal weather and hazards bridge gap: ${gaps.join('; ')}.`,
+  };
+}
+
 export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
   const checks = [
     checkSubbiomeAtlasCoverage(rootDir),
@@ -1793,6 +1959,7 @@ export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
     checkEcosystemMigrationBridgeCoherence(rootDir),
     checkFactionEconomyBridgeCoherence(rootDir),
     checkWorldQuestsAndDelvesBridgeCoherence(rootDir),
+    checkSeasonalWeatherHazardsBridgeCoherence(rootDir),
   ];
   const summary = {
     total: checks.length,

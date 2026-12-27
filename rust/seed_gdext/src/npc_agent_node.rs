@@ -24,6 +24,7 @@ use seed_core::formation::{
 use seed_core::npc_social_group;
 use seed_core::personality::{HabitFlags, PersonalityProfile};
 use seed_core::raid_planner::{plan_four_squad_raid, CommanderStatus, RaidEncounterBrief, SquadState};
+use seed_core::seasonal_weather_and_hazards;
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::taxonomy::{CombatRole, Rank, SubTag};
 use seed_core::world_event_scheduler;
@@ -1254,6 +1255,45 @@ impl SeedNpcAgentNode {
         match world_quests_and_delves::evaluate_exploration_discovery_json(&raw) {
             Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
             Err(err) => error_json(&format!("invalid_discovery_progress_input: {err}")),
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Wave 17A-1 Seasonal Weather Fronts, Hazards & Harvest Yield Bridges
+    // -------------------------------------------------------------------------
+
+    /// Forecast a deterministic 3-day regional weather front across all 12 canonical
+    /// sub-biomes via `seasonal_weather_and_hazards::forecast_regional_weather_front_json`.
+    #[func]
+    pub fn forecast_regional_weather_front_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match seasonal_weather_and_hazards::forecast_regional_weather_front_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_weather_front_input: {err}")),
+        }
+    }
+
+    /// Evaluate environmental hazard exposure and monotonic shelter, lantern, mantle,
+    /// and hearth attenuation via
+    /// `seasonal_weather_and_hazards::evaluate_environmental_hazard_and_shelter_json`.
+    #[func]
+    pub fn evaluate_environmental_hazard_and_shelter_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match seasonal_weather_and_hazards::evaluate_environmental_hazard_and_shelter_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_hazard_exposure_input: {err}")),
+        }
+    }
+
+    /// Compute seasonal and weather-adjusted harvest yields and `recommended_stock_ratios`
+    /// across all 6 polities and 8 trade commodities via
+    /// `seasonal_weather_and_hazards::compute_seasonal_harvest_yields_json`.
+    #[func]
+    pub fn compute_seasonal_harvest_yields_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match seasonal_weather_and_hazards::compute_seasonal_harvest_yields_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_seasonal_harvest_input: {err}")),
         }
     }
 }
