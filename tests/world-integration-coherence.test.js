@@ -18,6 +18,7 @@ import {
   EXPECTED_TOOL_MOTION_BINDING_COUNT,
   EXPECTED_TOOL_MOTION_CLIP_COUNT,
   EXPECTED_WEAPON_INTENT_CUE_COUNT,
+  FACTION_ECONOMY_SOLVERS,
   STUDIO_PARTS_MAX_BYTES,
   checkExpansionCatalogAndToolMotionCoherence,
   checkMonsterAndNpcArmoryCoherence,
@@ -44,6 +45,7 @@ const EXPECTED_CHECK_IDS = [
   'world_event_scheduler_bridge_coherence',
   'expansion_catalog_and_tool_motion_coherence',
   'ecosystem_migration_bridge_coherence',
+  'faction_economy_bridge_coherence',
 ];
 
 function writeFile(root, rel, content) {
@@ -52,11 +54,11 @@ function writeFile(root, rel, content) {
   fs.writeFileSync(full, content);
 }
 
-test('runWorldIntegrationCoherence passes all 11 cross-subsystem checks via imported API', () => {
+test('runWorldIntegrationCoherence passes all 12 cross-subsystem checks via imported API', () => {
   const report = runWorldIntegrationCoherence({ rootDir: REPO_ROOT });
   assert.equal(report.ok, true, `Expected ok=true, got failures: ${JSON.stringify(report.summary.blockingFailures)}`);
-  assert.equal(report.summary.total, 11);
-  assert.equal(report.summary.pass, 11);
+  assert.equal(report.summary.total, 12);
+  assert.equal(report.summary.pass, 12);
   assert.equal(report.summary.fail, 0);
   assert.equal(report.summary.warn, 0);
   assert.deepEqual(report.summary.blockingFailures, []);
@@ -136,6 +138,17 @@ test('runWorldIntegrationCoherence passes all 11 cross-subsystem checks via impo
   assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.gdBindingCount, EXPECTED_TOOL_MOTION_BINDING_COUNT);
   assert.equal(byId.expansion_catalog_and_tool_motion_coherence.details.bindingsMatch, true);
   assert.deepEqual(byId.expansion_catalog_and_tool_motion_coherence.details.danglingBindings, []);
+
+  assert.equal(byId.faction_economy_bridge_coherence.details.expectedSolvers, FACTION_ECONOMY_SOLVERS.length);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.missingRustSolvers, []);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.missingRustJsonEntrypoints, []);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.rustPanicHits, []);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.missingGdextExports, []);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.missingSocietyWrappers, []);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.missingSocietyDuckChecks, []);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.missingSocietyFallbacks, []);
+  assert.deepEqual(byId.faction_economy_bridge_coherence.details.staticNodeAnnotations, []);
+  assert.equal(byId.faction_economy_bridge_coherence.details.registryIndexesGuide, true);
 });
 
 test('CLI --json --strict, --strict, and --help exit 0 with valid output and zero hygiene issues', () => {
@@ -147,8 +160,8 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
   assert.equal(jsonRun.status, 0, `Unexpected exit ${jsonRun.status}: ${jsonRun.stderr}\n${jsonRun.stdout}`);
   const parsed = JSON.parse(jsonRun.stdout);
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.summary.total, 11);
-  assert.equal(parsed.summary.pass, 11);
+  assert.equal(parsed.summary.total, 12);
+  assert.equal(parsed.summary.pass, 12);
   assert.equal(parsed.summary.fail, 0);
   const jsonHygiene = findHygieneIssues(jsonRun.stdout);
   assert.equal(jsonHygiene.spacedMiddotCount, 0);
@@ -160,7 +173,7 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
     { cwd: REPO_ROOT, encoding: 'utf8' }
   );
   assert.equal(textRun.status, 0, `Unexpected exit ${textRun.status}: ${textRun.stderr}\n${textRun.stdout}`);
-  assert.ok(textRun.stdout.includes('11/11 pass'));
+  assert.ok(textRun.stdout.includes('12/12 pass'));
   const textHygiene = findHygieneIssues(textRun.stdout);
   assert.equal(textHygiene.spacedMiddotCount, 0);
   assert.equal(textHygiene.emojiCount, 0);

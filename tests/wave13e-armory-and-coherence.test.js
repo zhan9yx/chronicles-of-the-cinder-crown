@@ -276,11 +276,11 @@ test('2. All 6 Wave 13D-1 off-hand relics are live-wired in npc_appearance_prese
   }
 });
 
-test('3. check-world-integration-coherence passes 11/11 including Check 11 ecosystem_migration_bridge_coherence', () => {
+test('3. check-world-integration-coherence passes all checks (>= 11) including Check 11 ecosystem_migration_bridge_coherence', () => {
   const report = runWorldIntegrationCoherence({ rootDir: REPO_ROOT });
   assert.equal(report.ok, true, `Blocking failures: ${JSON.stringify(report.summary.blockingFailures)}`);
-  assert.equal(report.summary.total, 11);
-  assert.equal(report.summary.pass, 11);
+  assert.ok(report.summary.total >= 11, `Expected at least 11 checks, got ${report.summary.total}`);
+  assert.equal(report.summary.pass, report.summary.total);
   assert.equal(report.summary.fail, 0);
   assert.equal(report.summary.warn, 0);
 
@@ -304,7 +304,10 @@ test('3. check-world-integration-coherence passes 11/11 including Check 11 ecosy
     { cwd: REPO_ROOT, encoding: 'utf8' }
   );
   assert.equal(cliRun.status, 0, cliRun.stderr || cliRun.stdout);
-  assert.ok(cliRun.stdout.includes('11/11 pass'), cliRun.stdout);
+  assert.ok(
+    cliRun.stdout.includes(`${report.summary.total}/${report.summary.total} pass`),
+    cliRun.stdout
+  );
 
   const jsonRun = spawnSync(
     process.execPath,
@@ -313,8 +316,9 @@ test('3. check-world-integration-coherence passes 11/11 including Check 11 ecosy
   );
   assert.equal(jsonRun.status, 0, jsonRun.stderr || jsonRun.stdout);
   const parsed = JSON.parse(jsonRun.stdout);
-  assert.equal(parsed.summary.total, 11);
-  assert.equal(parsed.summary.pass, 11);
+  assert.ok(parsed.summary.total >= 11, `Expected at least 11 checks, got ${parsed.summary.total}`);
+  assert.equal(parsed.summary.pass, parsed.summary.total);
+  assert.equal(parsed.summary.fail, 0);
 });
 
 test('4. Check 11 negative fixtures catch Rust panics, missing GDExt exports, missing fallbacks, static Seed*Node, and unindexed docs', () => {
