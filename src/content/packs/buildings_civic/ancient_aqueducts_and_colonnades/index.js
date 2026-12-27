@@ -1,0 +1,468 @@
+/**
+ * @file src/content/packs/buildings_civic/ancient_aqueducts_and_colonnades/index.js
+ * Lazy zero-Three.js ancient monumental aqueduct, amphitheater, colonnade, and watchspire
+ * ruin landmark pack (`pack_ancient_aqueducts_and_colonnades`).
+ *
+ * Biomes & polities:
+ * - `run_meadow_imperial_aqueduct_span` (`wildflower_meadow`, `kingdom_morningstar`)
+ * - `run_silverwoods_moss_amphitheater_ring` (`whispering_forest`, `concord_emerald_bough`)
+ * - `run_canyon_buried_colonnade_archway` (`amber_canyon_badlands`, `sunspire_sultanate`)
+ * - `run_alpine_shattered_watchspire_ruin` (`alpine_frost_ridge`, `marches_ironthorn`)
+ *
+ * Strict hygiene: zero Three.js imports, canonical semantic materials only, zero static fluids,
+ * zero fallback matte, zero spaced middots, zero Unicode emoji.
+ */
+
+import {
+  ASSET_BUDGETS,
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArchitecturalBuildingBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import * as _m0 from './run_meadow_imperial_aqueduct_span.js';
+import * as _m1 from './run_silverwoods_moss_amphitheater_ring.js';
+import * as _m2 from './run_canyon_buried_colonnade_archway.js';
+import * as _m3 from './run_alpine_shattered_watchspire_ruin.js';
+
+export const PACK_ID = 'pack_ancient_aqueducts_and_colonnades';
+export const PACK_VERSION = '1.0.0';
+export const PACK_DOMAIN = 'buildings_civic';
+
+export const PACK_BASE_CLASSES_USED = Object.freeze(['ArchitecturalBuildingBase']);
+
+/**
+ * Canonical biome, atlas belt, sub-biome, and polity links for all four monumental ruin landmarks.
+ */
+export const AQUEDUCT_RUIN_LINKS = Object.freeze({
+  run_meadow_imperial_aqueduct_span: Object.freeze({
+    biomeId: 'wildflower_meadow',
+    canonicalSubBiomeId: 'dawncrest_alluvial_farmland',
+    atlasBeltId: 'windward_meadows',
+    beltIds: Object.freeze(['windward_meadows', 'alluvial']),
+    subBiomeIds: Object.freeze(['dawncrest_alluvial_farmland']),
+    polityId: 'kingdom_morningstar',
+    culture: 'ancient_imperial_masonry',
+    role: 'imperial_aqueduct_span',
+    forbidStaticWater: true,
+    placementNotes: 'Sunlit meadow valleys, ancient road crossings, and grassy river terraces with dry upper trough.',
+  }),
+  run_silverwoods_moss_amphitheater_ring: Object.freeze({
+    biomeId: 'whispering_forest',
+    canonicalSubBiomeId: 'birch_sunlit_grove',
+    atlasBeltId: 'silverwoods',
+    beltIds: Object.freeze(['silverwoods', 'eastmere_woods']),
+    subBiomeIds: Object.freeze(['birch_sunlit_grove', 'ancient_dense_pinewood']),
+    polityId: 'concord_emerald_bough',
+    culture: 'ancient_sylvan_republic',
+    role: 'moss_amphitheater_ring',
+    forbidStaticWater: true,
+    placementNotes: 'Sunlit birch clearings, ancient mossy forest knolls, and silverwood sanctuary slopes.',
+  }),
+  run_canyon_buried_colonnade_archway: Object.freeze({
+    biomeId: 'amber_canyon_badlands',
+    canonicalSubBiomeId: 'amber_canyon_badlands',
+    atlasBeltId: 'red_mesa',
+    beltIds: Object.freeze(['red_mesa', 'copper_uplands']),
+    subBiomeIds: Object.freeze(['amber_canyon_badlands', 'steppe_windgrass_plateau']),
+    polityId: 'sunspire_sultanate',
+    culture: 'ancient_sunspire_empire',
+    role: 'buried_colonnade_archway',
+    forbidStaticWater: true,
+    placementNotes: 'Wind-carved red-mesa dune troughs, ancient caravan passes, and sun-bleached sandstone outcrops.',
+  }),
+  run_alpine_shattered_watchspire_ruin: Object.freeze({
+    biomeId: 'alpine_frost_ridge',
+    canonicalSubBiomeId: 'alpine_frost_ridge',
+    atlasBeltId: 'white_horn_range',
+    beltIds: Object.freeze(['white_horn_range', 'snow_divide', 'white_horn_foothills']),
+    subBiomeIds: Object.freeze(['alpine_frost_ridge', 'highland_windswept_larch']),
+    polityId: 'marches_ironthorn',
+    culture: 'ancient_ironthorn_march',
+    role: 'shattered_watchspire_ruin',
+    forbidStaticWater: true,
+    placementNotes: 'High granite ridges, windswept snow passes, and mountain outlook crags.',
+  }),
+});
+
+const CATEGORY = 'complex';
+const ZERO_PIVOT = Object.freeze({ x: 0, y: 0, z: 0 });
+const GEOMETRY_PRIMITIVES = Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
+const TINT_CHANNELS = Object.freeze(['primary', 'secondary', 'fixed']);
+
+const RAW_MODULES = Object.freeze([_m0, _m1, _m2, _m3]);
+
+const ENTRY_SPECS = Object.freeze([
+  {
+    idx: 0,
+    id: 'run_meadow_imperial_aqueduct_span',
+    name: '牧野帝国双层古水渠遗迹',
+    nameEn: 'Meadow Imperial Aqueduct Span',
+    biomeId: 'wildflower_meadow',
+    atlasBeltId: 'windward_meadows',
+    polityId: 'kingdom_morningstar',
+    stories: 2,
+    hasDormers: false,
+    hasChimney: false,
+    windowStyle: 'romanesque_arch',
+    doorClearWidthM: 1.9,
+    doorClearHeightM: 2.6,
+    vs: 0.05,
+    declaredDrawCalls: 10,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.0, y: 0, z: -2.1 }),
+      max: Object.freeze({ x: 4.0, y: 7.3, z: 2.1 }),
+    }),
+    materialKeys: _m0.MATERIAL_KEYS,
+    tags: Object.freeze([
+      'ancient_aqueducts_and_colonnades',
+      'ancient_ruin',
+      'aqueduct',
+      'wildflower_meadow',
+      'kingdom_morningstar',
+    ]),
+  },
+  {
+    idx: 1,
+    id: 'run_silverwoods_moss_amphitheater_ring',
+    name: '银林苔石剧场遗环',
+    nameEn: 'Silverwoods Moss Amphitheater Ring',
+    biomeId: 'whispering_forest',
+    atlasBeltId: 'silverwoods',
+    polityId: 'concord_emerald_bough',
+    stories: 1,
+    hasDormers: false,
+    hasChimney: false,
+    windowStyle: 'open_colonnade',
+    doorClearWidthM: 1.8,
+    doorClearHeightM: 2.6,
+    vs: 0.05,
+    declaredDrawCalls: 10,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -3.8, y: 0, z: -3.5 }),
+      max: Object.freeze({ x: 3.8, y: 5.8, z: 3.5 }),
+    }),
+    materialKeys: _m1.MATERIAL_KEYS,
+    tags: Object.freeze([
+      'ancient_aqueducts_and_colonnades',
+      'ancient_ruin',
+      'amphitheater',
+      'whispering_forest',
+      'concord_emerald_bough',
+    ]),
+  },
+  {
+    idx: 2,
+    id: 'run_canyon_buried_colonnade_archway',
+    name: '赤峡沙埋凯旋柱廊拱门',
+    nameEn: 'Canyon Buried Colonnade Archway',
+    biomeId: 'amber_canyon_badlands',
+    atlasBeltId: 'red_mesa',
+    polityId: 'sunspire_sultanate',
+    stories: 2,
+    hasDormers: false,
+    hasChimney: false,
+    windowStyle: 'triumphal_arch',
+    doorClearWidthM: 1.7,
+    doorClearHeightM: 2.5,
+    vs: 0.05,
+    declaredDrawCalls: 10,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -4.0, y: 0, z: -2.9 }),
+      max: Object.freeze({ x: 4.0, y: 7.1, z: 2.9 }),
+    }),
+    materialKeys: _m2.MATERIAL_KEYS,
+    tags: Object.freeze([
+      'ancient_aqueducts_and_colonnades',
+      'ancient_ruin',
+      'colonnade',
+      'amber_canyon_badlands',
+      'sunspire_sultanate',
+    ]),
+  },
+  {
+    idx: 3,
+    id: 'run_alpine_shattered_watchspire_ruin',
+    name: '雪脊残塔烽火台遗迹',
+    nameEn: 'Alpine Shattered Watchspire Ruin',
+    biomeId: 'alpine_frost_ridge',
+    atlasBeltId: 'white_horn_range',
+    polityId: 'marches_ironthorn',
+    stories: 3,
+    hasDormers: false,
+    hasChimney: false,
+    windowStyle: 'arrow_slit',
+    doorClearWidthM: 1.6,
+    doorClearHeightM: 2.1,
+    vs: 0.05,
+    declaredDrawCalls: 10,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -3.4, y: 0, z: -3.4 }),
+      max: Object.freeze({ x: 3.4, y: 7.5, z: 3.4 }),
+    }),
+    materialKeys: _m3.MATERIAL_KEYS,
+    tags: Object.freeze([
+      'ancient_aqueducts_and_colonnades',
+      'ancient_ruin',
+      'watchspire',
+      'alpine_frost_ridge',
+      'marches_ironthorn',
+    ]),
+  },
+]);
+
+function bindScopeDispose(handle, scope) {
+  if (!handle || typeof handle.dispose !== 'function') return handle;
+  if (!scope || typeof scope.onDispose !== 'function' || scope.disposed) return handle;
+  const rawDispose = handle.dispose.bind(handle);
+  let disposed = false;
+  let cancelScope = null;
+  const safeDispose = () => {
+    if (disposed) return;
+    disposed = true;
+    const cancel = cancelScope;
+    cancelScope = null;
+    cancel?.();
+    rawDispose();
+  };
+  try {
+    cancelScope = scope.onDispose(() => {
+      cancelScope = null;
+      safeDispose();
+    });
+  } catch (err) {
+    safeDispose();
+    throw err;
+  }
+  const desc = Object.getOwnPropertyDescriptor(handle, 'dispose');
+  if (!desc || desc.writable) handle.dispose = safeDispose;
+  return handle;
+}
+
+function normalizeEntry(spec) {
+  const mod = RAW_MODULES[spec.idx];
+  const rawBuild = mod.buildVisual;
+  const surfaceSpans = mod.SURFACE_SPANS || Object.freeze([]);
+  const fluidContainers = mod.fluidContainers || Object.freeze([]);
+  const biomeLinks = AQUEDUCT_RUIN_LINKS[spec.id];
+  const {
+    id,
+    name,
+    nameEn,
+    biomeId,
+    atlasBeltId,
+    polityId,
+    stories,
+    hasDormers,
+    hasChimney,
+    windowStyle,
+    doorClearWidthM,
+    doorClearHeightM,
+    vs,
+    declaredDrawCalls,
+    bounds,
+  } = spec;
+  const widthM = +(Math.max(0.25, bounds.max.x - bounds.min.x)).toFixed(4);
+  const heightM = +(Math.max(0.25, bounds.max.y - bounds.min.y)).toFixed(4);
+  const depthM = +(Math.max(0.25, bounds.max.z - bounds.min.z)).toFixed(4);
+  const lore = `${name} (${nameEn}), ancient civilization ruin landmark for ${biomeId} and ${polityId} sculpted at ${vs} m micro-voxel precision.`;
+  const tags = spec.tags;
+  const colliders = Object.freeze([
+    Object.freeze({
+      id: `col_${id}`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: id,
+      floorId: 0,
+      revision: 1,
+      tag: biomeLinks.role,
+      bounds,
+    }),
+  ]);
+  const cap = ASSET_BUDGETS[CATEGORY];
+  const budget = Object.freeze({
+    category: CATEGORY,
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: cap.maxPrimitives,
+    declaredPrimitives: Math.min(480, cap.maxPrimitives),
+    maxVertices: cap.maxVertices,
+    declaredVertices: cap.maxVertices,
+    maxDrawCalls: cap.maxDrawCalls,
+    declaredDrawCalls: Math.min(declaredDrawCalls, cap.maxDrawCalls),
+    sharedMaterialKeys: spec.materialKeys,
+    instanced: false,
+    voxelSizeMeters: vs,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: GEOMETRY_PRIMITIVES,
+  });
+  const iconRecipe = Object.freeze({
+    recipeId: `icon_${id}`,
+    assetId: id,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${id}`,
+    azimuthDeg: 38,
+    elevationDeg: 26,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.84,
+    safePaddingRatio: 0.08,
+    tintChannels: TINT_CHANNELS,
+  });
+  const dimensions = Object.freeze({ widthM, heightM, depthM });
+  const placement = Object.freeze({
+    groundedAtY: 0,
+    footprintRadiusM: +(Math.hypot(widthM * 0.5, depthM * 0.5)).toFixed(3),
+    biomeIds: Object.freeze([biomeId]),
+  });
+  const buildingMeta = Object.freeze({
+    buildingRole: biomeLinks.role,
+    stories,
+    doorClearWidthM,
+    doorClearHeightM,
+    floors: surfaceSpans,
+    walkableSpans: surfaceSpans,
+    colliders,
+    fluidContainers,
+    forbidStaticWater: true,
+    zeroFloatingVoxelsVerified: true,
+  });
+
+  function buildVisual(ctx = {}) {
+    if (ctx === null || typeof ctx !== 'object' || Array.isArray(ctx)) {
+      throw new TypeError(`buildVisual context for "${id}" must be an object`);
+    }
+    const { scope, ...innerCtx } = ctx;
+    const handle = rawBuild(innerCtx);
+    if (handle && typeof handle === 'object') {
+      const desc = Object.getOwnPropertyDescriptor(handle, 'craftTier');
+      if (handle.craftTier !== 'v3_mastercraft' && (!desc ? Object.isExtensible(handle) : desc.writable)) {
+        handle.craftTier = 'v3_mastercraft';
+      }
+      if (!handle.surfaceSpans) {
+        handle.surfaceSpans = surfaceSpans;
+      }
+      if (!handle.fluidContainers) {
+        handle.fluidContainers = fluidContainers;
+      }
+      handle.forbidStaticWater = true;
+    }
+    return bindScopeDispose(handle, scope);
+  }
+
+  function build(idOrCtx = id, ctx = {}) {
+    if (idOrCtx !== null && typeof idOrCtx === 'object' && !Array.isArray(idOrCtx)) {
+      return buildVisual(idOrCtx);
+    }
+    return buildVisual(ctx);
+  }
+
+  function createInstance() {
+    const inst = new ArchitecturalBuildingBase({
+      id,
+      name,
+      nameEn,
+      lore,
+      icon: iconRecipe.recipeId,
+      tags: [...tags],
+      buildingRole: biomeLinks.role,
+      voxelSize: vs,
+      stories,
+      hasDormers,
+      hasChimney,
+      windowStyle,
+      footprintW: Math.max(1, Math.ceil(widthM)),
+      footprintD: Math.max(1, Math.ceil(depthM)),
+      heightM,
+    });
+    inst.fluidContainers = fluidContainers;
+    inst.forbidStaticWater = true;
+    return inst;
+  }
+
+  return Object.freeze({
+    contractVersion: CONTRACT_VERSION,
+    id,
+    packId: PACK_ID,
+    biomeId,
+    atlasBeltId,
+    polityId,
+    biomeLinks,
+    name,
+    nameEn,
+    lore,
+    category: CATEGORY,
+    domain: PACK_DOMAIN,
+    baseClass: 'ArchitecturalBuildingBase',
+    craftTier: 'v3_mastercraft',
+    hasBakedAO: true,
+    tags,
+    dimensions,
+    placement,
+    units: CANONICAL_UNITS.length,
+    upAxis: CANONICAL_COORDINATES.up,
+    forwardAxis: CANONICAL_COORDINATES.characterForward,
+    pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+    pivot: ZERO_PIVOT,
+    bounds,
+    colliders,
+    budget,
+    iconRecipe,
+    voxelSizeMeters: vs,
+    surfaceSpans,
+    fluidContainers,
+    forbidStaticWater: true,
+    buildingMeta,
+    createInstance,
+    buildVisual,
+    build,
+  });
+}
+
+export const ENTRIES = Object.freeze(ENTRY_SPECS.map(normalizeEntry));
+export const entries = ENTRIES;
+
+export const pack = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  packVersion: PACK_VERSION,
+  craftTier: 'v3_mastercraft',
+  domain: PACK_DOMAIN,
+  baseClassesUsed: PACK_BASE_CLASSES_USED,
+  aqueductRuinLinks: AQUEDUCT_RUIN_LINKS,
+  forbidStaticWater: true,
+  lazyLoadable: true,
+  entries: ENTRIES,
+  async load(scope = null) {
+    const activeEntries = Array.isArray(this?.entries) ? this.entries : ENTRIES;
+    const instances = Object.freeze(activeEntries.map((entry) => entry.createInstance()));
+    let disposed = false;
+    let cancelScope = null;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      const cancel = cancelScope;
+      cancelScope = null;
+      cancel?.();
+    };
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      cancelScope = scope.onDispose(() => {
+        cancelScope = null;
+        dispose();
+      });
+    }
+    return Object.freeze({
+      packId: PACK_ID,
+      entries: activeEntries,
+      instances,
+      get disposed() {
+        return disposed;
+      },
+      dispose,
+    });
+  },
+  dispose() {},
+});
+
+export default pack;

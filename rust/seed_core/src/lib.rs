@@ -54,6 +54,7 @@ pub mod world_assets;
 pub mod world_delta;
 pub mod world_event_scheduler;
 pub mod world_gen;
+pub mod world_quests_and_delves;
 
 pub use serde_json;
 
