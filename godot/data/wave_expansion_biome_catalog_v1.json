@@ -17,13 +17,13 @@
     "underdark_mycelium_cavern"
   ],
   "summary": {
-    "packCount": 169,
-    "assetCount": 822,
-    "subBiomeCount": 161,
+    "packCount": 179,
+    "assetCount": 868,
+    "subBiomeCount": 173,
     "canonicalSubBiomeCoverageCount": 12,
     "polityCount": 26,
     "domainCount": 13,
-    "linkTableCount": 162,
+    "linkTableCount": 172,
     "registryCollisionCount": 0
   },
   "by_sub_biome": {
@@ -62,6 +62,7 @@
       "alp_ironthorn_pass_gatehouse_arch",
       "alp_snowpeak_signal_beacon_bastion",
       "alp_whitehorn_ancestral_cairn_temple",
+      "art_ironthorn_tanners_hiderack_workshop",
       "bcn_alpine_chainfire_signal_spire",
       "bnd_alpine_raider_pass_barricade",
       "boss_frostspine_mammoth_skull_throne",
@@ -75,6 +76,7 @@
       "crt_alpine_borealis_dire_wolf_alpha",
       "crt_alpine_glacial_rune_colossus",
       "crt_alpine_golden_gryphon_soarer",
+      "crt_amb_alpine_frost_snowhare",
       "crt_frostgate_glacial_ice_golem",
       "crt_mount_alpine_glacier_antler_moose",
       "dwl_alp_larch_carved_chalet",
@@ -93,6 +95,7 @@
       "nest_alpine_frost_yeti_ice_hollow",
       "npc_frt_alpine_mountaineer_guide",
       "npc_guard_ironthorn_frostcloak_watchman",
+      "npc_ldr_ironthorn_march_marshal",
       "pet_astral_star_owl_familiar",
       "reg_alp_clifferry_suspension_cabin",
       "reg_alp_frostgate_copper_signal_brazier",
@@ -122,6 +125,7 @@
       "crt_alpine_frost_mammoth_bull",
       "crt_alpine_frostcrown_thunder_roc",
       "crt_alpine_golden_gryphon_soarer",
+      "crt_amb_alpine_frost_snowhare",
       "crt_frostgate_armored_snow_bear",
       "crt_frostgate_glacial_ice_golem",
       "crt_frostpeak_rime_glacier_drake",
@@ -147,6 +151,7 @@
       "npc_adv_ironthorn_frontier_beast_hunter",
       "npc_frt_alpine_mountaineer_guide",
       "npc_guard_ironthorn_frostcloak_watchman",
+      "npc_ldr_ironthorn_march_marshal",
       "npc_town_silver_spire_archmage",
       "plz_clockwork_astronomical_sundial_pillar",
       "rds_ironthorn_spiked_border_tollgate",
@@ -158,6 +163,7 @@
     ],
     "amber_canyon_badlands": [
       "arc_copperanvil_aether_coil_relay_pylon",
+      "art_sunspire_glassblowers_dome_atelier",
       "bcn_cinder_watchward_obsidian_spire",
       "bcn_sunspire_heliograph_mirror_tower",
       "bdr_copperanvil_canyon_railhead_gate",
@@ -165,6 +171,7 @@
       "bot_canyon_pricklypear_agave_patch",
       "brg_copperanvil_basalt_truss_bridge",
       "brg_desert_canyon_rope_suspension_span",
+      "bzr_sunspire_spice_souk_vault_arch",
       "cfam_des_sand_wyvern_hatchling",
       "cfam_sandstone_dune_scorpion_king",
       "civ_sunspire_domed_hammam_bathhouse",
@@ -173,6 +180,8 @@
       "crit_des_horned_mesa_viper",
       "crit_des_oasis_scarab_roller",
       "crit_des_sand_fennec_fox",
+      "crt_amb_canyon_crested_roadrunner",
+      "crt_auto_sunspire_bronze_walker_turret",
       "crt_canyon_redscale_giant_pangolin",
       "crt_canyon_sandrunner_oryx_gazelle",
       "crt_canyon_spined_manticore_stalker",
@@ -216,6 +225,8 @@
       "npc_adv_copperanvil_dwarven_runesmith",
       "npc_adv_sunspire_desert_alchemist",
       "npc_frt_sunspire_caravan_quartermaster",
+      "npc_ldr_copperanvil_runelord_thane",
+      "npc_ldr_sunspire_grand_vizier",
       "pav_sunspire_equatorial_sundial_court",
       "plz_copperanvil_geothermal_bronze_basin",
       "plz_sunspire_star_mosaic_courtyard_cistern",
@@ -229,6 +240,8 @@
       "tpl_copperanvil_ancestor_forge_temple",
       "tpl_sunspire_solar_dome_oracle",
       "tre_oasis_crowned_date_palm",
+      "trn_copperanvil_armored_ore_convoy_wagon",
+      "trn_sunspire_nomad_banquet_pavilion",
       "trv_bounty_guild_field_post",
       "trv_tinker_clockwork_handcart",
       "ttm_orc_bloodiron_cleaver_monolith",
@@ -243,10 +256,12 @@
     "ancient_dense_pinewood": [
       "agr_woodland_apiary_honey_house",
       "arc_emeraldbough_leyline_standing_nexus",
+      "art_silverwoods_weavers_loom_cottage",
       "bdr_silverwoods_living_border_arch",
       "bot_silverwoods_mooncap_fairy_ring",
       "brg_emeraldbough_living_root_bridge",
       "brg_silverwoods_woven_root_arch_bridge",
+      "bzr_silverwoods_lantern_nightmarket_arbor",
       "cfam_for_crowned_elder_stag",
       "cmp_adventurer_iron_cookpot_tripod",
       "cmp_ancient_waystone_campfire_ring",
@@ -287,6 +302,9 @@
       "meg_emerald_druid_standing_ring",
       "wys_silverwoods_rootbound_ley_stone"
     ],
+    "ancient_groves": [
+      "npc_ldr_silverwoods_archdruid_elder"
+    ],
     "ancient_monolith_plateau": [
       "mch_shattered_rift_portal_ring"
     ],
@@ -296,6 +314,9 @@
     "ancient_silverwood_glade": [
       "crt_mount_silverwoods_starlight_unicorn",
       "crt_silverwoods_armored_royal_elk_steed"
+    ],
+    "ancient_temple_grove": [
+      "crt_auto_silverwoods_mossstone_warden"
     ],
     "apothecary_glades": [
       "npc_adv_mistfen_mire_apothecary"
@@ -311,6 +332,9 @@
     ],
     "ash_wastes": [
       "npc_frt_cinder_ashwatcher_ranger"
+    ],
+    "astral_megalith_ring": [
+      "crt_auto_skyruin_starlight_sentinel"
     ],
     "astral_monastery_peak": [
       "pet_astral_star_owl_familiar"
@@ -347,6 +371,7 @@
     "birch_sunlit_grove": [
       "agr_woodland_apiary_honey_house",
       "arc_emeraldbough_leyline_standing_nexus",
+      "art_silverwoods_weavers_loom_cottage",
       "bdr_silverwoods_living_border_arch",
       "brg_silverwoods_woven_root_arch_bridge",
       "exp_silverwoods_cartographer_survey_gazebo",
@@ -455,7 +480,9 @@
       "npc_frt_cinder_ashwatcher_ranger"
     ],
     "citadel_bastions": [
-      "npc_adv_dawn_paladin_errant"
+      "npc_adv_dawn_paladin_errant",
+      "npc_ldr_ironthorn_march_marshal",
+      "npc_ldr_morningstar_paladin_commander"
     ],
     "civic_academy": [
       "art_sta_runesmith_enchanting_lectern"
@@ -509,6 +536,7 @@
     "coastal_saltmarsh_harbor": [
       "bcn_coastal_fogbell_reef_tower",
       "bdr_greyharbor_coastal_causeway_post",
+      "bzr_greyharbor_fishmarket_quay_canopy",
       "cfam_blacksail_pirate_captain",
       "cfam_blacksail_pirate_deckhand",
       "cfam_blacksail_pirate_gunner",
@@ -552,6 +580,7 @@
       "mon_greyharbor_admiral_spyglass_column",
       "npc_frt_greyharbor_fisher_captain",
       "npc_guard_greyharbor_admiralty_marine",
+      "npc_ldr_greyharbor_high_admiral",
       "pav_greyharbor_tideclock_bandstand",
       "ruin_coastal_broken_beacon_tower",
       "sg_blacksail_brass_swivel_cannon",
@@ -569,6 +598,7 @@
     "commonwealth_copperanvil": [
       "dng_dwarven_pressure_plate_treasure_pedestal",
       "pet_copperanvil_clockwork_brass_hound_pup",
+      "pet_copperanvil_tunnel_badger_hound",
       "udk_deepdelve_crystal_cutting_bench"
     ],
     "concord_emerald_bough": [
@@ -600,12 +630,16 @@
       "trs_dwarven_mithril_ingot_pallet",
       "wrk_copperanvil_ore_stamp_foundry"
     ],
+    "copperanvil_deep_mines": [
+      "crt_auto_copperanvil_clockwork_forge_golem"
+    ],
     "copperanvil_deepwell_foundry": [
       "mch_deepwell_brass_steam_valve_wheel"
     ],
     "copperanvil_delves": [
       "npc_adv_copperanvil_dwarven_runesmith",
-      "npc_frt_deepwell_lantern_delver"
+      "npc_frt_deepwell_lantern_delver",
+      "npc_ldr_copperanvil_runelord_thane"
     ],
     "copperanvil_forge_citadel": [
       "pet_copperanvil_clockwork_pup"
@@ -614,9 +648,11 @@
       "agr_royal_botanical_glass_conservatory",
       "agr_sunlit_terraced_vineyard_arbor",
       "arc_silver_spire_star_observatory",
+      "art_meadow_potters_kiln_cottage",
       "bdr_morningstar_royal_road_tollhouse",
       "bnd_meadow_timber_stockade_gatehouse",
       "brg_morningstar_covered_timber_bridge",
+      "bzr_morningstar_covered_arcade_market",
       "civ_morningstar_courthouse_bell_hall",
       "fort_morningstar_sun_triumph_arch",
       "frm_alluvial_windmill_grain_silo",
@@ -639,6 +675,8 @@
       "shr_morningstar_dawn_wayside_chapel",
       "sky_fallen_starfall_waygate_arch",
       "tpl_morningstar_sunrose_chapel",
+      "trn_morningstar_jousting_royal_box",
+      "trn_wandering_troupe_bard_wagon",
       "ttm_goblin_skull_wardrum_dais",
       "wld_eco_ancient_waystone_arch",
       "wrk_rivervale_overshot_watermill",
@@ -708,6 +746,9 @@
       "flr_exo_deepwell_spore_bell_grove",
       "meg_deepwell_resonator_monolith"
     ],
+    "desert_colonnade_ruins": [
+      "crt_auto_sunspire_bronze_walker_turret"
+    ],
     "desert_oasis": [
       "crt_desert_armored_dune_camel_charger",
       "crt_mount_sunspire_gilded_sandstrider"
@@ -751,7 +792,8 @@
       "pet_emerald_moss_shell_turtle"
     ],
     "emerald_canopy": [
-      "npc_adv_silverwoods_elven_ranger"
+      "npc_adv_silverwoods_elven_ranger",
+      "npc_ldr_silverwoods_archdruid_elder"
     ],
     "emerald_druid_grove": [
       "cmp_adventurer_iron_cookpot_tripod",
@@ -778,7 +820,8 @@
       "npc_frt_greyharbor_fisher_captain"
     ],
     "forge_halls": [
-      "npc_adv_copperanvil_dwarven_runesmith"
+      "npc_adv_copperanvil_dwarven_runesmith",
+      "npc_ldr_copperanvil_runelord_thane"
     ],
     "frontier_homestead": [
       "art_sta_tanner_hide_stretching_frame"
@@ -828,6 +871,7 @@
       "npc_adv_dawn_paladin_errant",
       "npc_frt_steppe_falconer_scout",
       "npc_guard_morningstar_dawn_paladin",
+      "npc_ldr_morningstar_paladin_commander",
       "npc_town_master_blacksmith",
       "npc_town_tavern_innkeeper",
       "npc_town_wandering_troubadour_bard"
@@ -843,6 +887,9 @@
     ],
     "harbor_quay_causeway": [
       "wys_coastal_tidebeacon_harbor_stone"
+    ],
+    "harbor_quays": [
+      "npc_ldr_greyharbor_high_admiral"
     ],
     "heartland_roads": [
       "npc_adv_dawn_paladin_errant",
@@ -936,10 +983,15 @@
     "ironthorn_marches": [
       "crt_mount_alpine_glacier_antler_moose",
       "npc_adv_ironthorn_frontier_beast_hunter",
-      "npc_frt_alpine_mountaineer_guide"
+      "npc_frt_alpine_mountaineer_guide",
+      "npc_ldr_ironthorn_march_marshal"
     ],
     "ironthorn_steppe_camp": [
       "art_sta_tanner_hide_stretching_frame"
+    ],
+    "kingdom_morningstar": [
+      "pet_highland_shepherd_collie_hound",
+      "pet_tavern_ginger_hearth_cat"
     ],
     "kobold_candle_warren": [
       "trp_kobold_tripwire_rockfall_frame"
@@ -1001,6 +1053,7 @@
       "cfam_sunken_bell_penitent",
       "crit_mir_jade_reed_heron",
       "crit_mir_willow_firefly_toad",
+      "crt_amb_mistfen_jade_lantern_frog",
       "crt_crypt_skeletal_war_steed",
       "crt_elite_sunken_bell_plague_executioner",
       "crt_marsh_emerald_crested_heron",
@@ -1056,6 +1109,9 @@
     "mountain_roads": [
       "npc_adv_copperanvil_dwarven_runesmith"
     ],
+    "naval_citadels": [
+      "npc_ldr_greyharbor_high_admiral"
+    ],
     "neutral_astral_monastic_order": [
       "crt_astral_starlight_wisp_archon"
     ],
@@ -1064,7 +1120,8 @@
     ],
     "oasis_bazaars": [
       "npc_adv_sunspire_desert_alchemist",
-      "npc_frt_sunspire_caravan_quartermaster"
+      "npc_frt_sunspire_caravan_quartermaster",
+      "npc_ldr_sunspire_grand_vizier"
     ],
     "obsidian_altar_camp": [
       "cfam_cinder_cult_acolyte",
@@ -1108,6 +1165,8 @@
       "crit_des_horned_mesa_viper",
       "crit_des_oasis_scarab_roller",
       "crit_des_sand_fennec_fox",
+      "crt_amb_canyon_crested_roadrunner",
+      "crt_auto_copperanvil_clockwork_forge_golem",
       "crt_canyon_redscale_giant_pangolin",
       "crt_canyon_sandrunner_oryx_gazelle",
       "crt_canyon_spined_manticore_stalker",
@@ -1140,8 +1199,15 @@
     "roadside_camp": [
       "art_sta_camp_cook_spit_and_prep_bench"
     ],
+    "royal_courts": [
+      "npc_ldr_morningstar_paladin_commander",
+      "npc_ldr_sunspire_grand_vizier"
+    ],
     "salt_flat_basin": [
       "lgt_desert_pierced_brass_lantern_post"
+    ],
+    "saltmarsh_estuaries": [
+      "npc_ldr_greyharbor_high_admiral"
     ],
     "saltmarsh_piers": [
       "npc_frt_greyharbor_fisher_captain"
@@ -1156,13 +1222,15 @@
       "bnr_blacksail_corsair_jolly_totem"
     ],
     "silver_spire_academy": [
-      "pet_astral_starlight_gryphlet"
+      "pet_astral_starlight_gryphlet",
+      "pet_post_messenger_barn_owl"
     ],
     "silverwoods": [
       "bnr_emeraldbough_leaf_arch_garland",
       "brg_emeraldbough_living_root_bridge",
       "cfam_for_crowned_elder_stag",
       "cfam_goblin_armored_cave_wolf",
+      "crt_auto_silverwoods_mossstone_warden",
       "crt_emerald_antler_forest_warden",
       "crt_moonlit_shadow_dire_lynx",
       "crt_silverwoods_crystal_antler_elder_stag",
@@ -1174,6 +1242,7 @@
       "mlair_t3_spider_canopy_web_arch",
       "npc_adv_silverwoods_elven_ranger",
       "npc_guard_silverwoods_emerald_warden",
+      "npc_ldr_silverwoods_archdruid_elder",
       "npc_town_emeraldbough_herbalist",
       "plz_festival_maypole_and_garland_booth",
       "rds_emeraldbough_woven_bough_wayarch",
@@ -1188,6 +1257,9 @@
       "cfam_sunken_bell_drowned_warden",
       "cfam_sunken_bell_penitent",
       "crt_elite_sunken_bell_plague_executioner"
+    ],
+    "sky_ruin_plateau": [
+      "crt_auto_skyruin_starlight_sentinel"
     ],
     "snow_divide": [
       "arn_colosseum_bronze_war_gong",
@@ -1249,6 +1321,7 @@
       "crt_sunken_bell_drowned_revenant"
     ],
     "sunlit_glade": [
+      "crt_amb_meadow_golden_pheasant",
       "crt_meadow_sunlit_whitetail_doe"
     ],
     "sunspire_dune_sea": [
@@ -1256,10 +1329,14 @@
     ],
     "sunspire_dunes": [
       "npc_adv_sunspire_desert_alchemist",
-      "npc_frt_sunspire_caravan_quartermaster"
+      "npc_frt_sunspire_caravan_quartermaster",
+      "npc_ldr_sunspire_grand_vizier"
     ],
     "sunspire_mesa_trail": [
       "wys_canyon_sunspire_astrolabe_waystone"
+    ],
+    "sunspire_obelisk_plaza": [
+      "crt_auto_sunspire_bronze_walker_turret"
     ],
     "survey_tunnels": [
       "npc_frt_deepwell_lantern_delver"
@@ -1279,6 +1356,7 @@
       "bdr_copperanvil_canyon_railhead_gate",
       "bnr_copperanvil_forge_gear_pennant",
       "brg_copperanvil_basalt_truss_bridge",
+      "crt_auto_copperanvil_clockwork_forge_golem",
       "crt_copperanvil_armored_war_boar",
       "crt_copperanvil_brass_clockwork_automaton",
       "crt_elite_orc_ironclad_siegebreaker",
@@ -1304,7 +1382,9 @@
       "mon_copperanvil_runic_hall_of_records",
       "nest_cliff_harpy_eyrie_roost_spire",
       "npc_guard_copperanvil_bronze_ironbreaker",
+      "npc_ldr_copperanvil_runelord_thane",
       "pet_copperanvil_clockwork_brass_hound_pup",
+      "pet_copperanvil_tunnel_badger_hound",
       "plz_clockwork_astronomical_sundial_pillar",
       "plz_copperanvil_geothermal_bronze_basin",
       "rds_copperanvil_brass_waymarker_post",
@@ -1316,6 +1396,7 @@
       "tpl_copperanvil_ancestor_forge_temple",
       "trd_copperanvil_rail_ore_hopper_cart",
       "tre_canyon_windtwisted_red_juniper",
+      "trn_copperanvil_armored_ore_convoy_wagon",
       "ttm_orc_bloodiron_cleaver_monolith",
       "wrk_copperanvil_ore_hoist_headframe",
       "wrk_copperanvil_ore_stamp_foundry"
@@ -1412,12 +1493,16 @@
     "whispering_forest": [
       "agr_woodland_apiary_honey_house",
       "arc_emeraldbough_leyline_standing_nexus",
+      "art_silverwoods_weavers_loom_cottage",
       "bdr_silverwoods_living_border_arch",
       "bnr_emeraldbough_leaf_arch_garland",
       "brg_silverwoods_woven_root_arch_bridge",
+      "bzr_silverwoods_lantern_nightmarket_arbor",
       "cfam_boarfolk_mud_shaman_elder",
       "cfam_goblin_armored_cave_wolf",
       "cfam_goblin_bombardier_sapper",
+      "crt_amb_mistfen_jade_lantern_frog",
+      "crt_auto_silverwoods_mossstone_warden",
       "crt_elite_goblin_clockwork_bombardier",
       "crt_emerald_antler_forest_warden",
       "crt_emerald_bristleback_woodland_sow",
@@ -1451,10 +1536,12 @@
       "mon_silverwoods_living_canopy_scriptorium",
       "npc_adv_silverwoods_elven_ranger",
       "npc_guard_silverwoods_emerald_warden",
+      "npc_ldr_silverwoods_archdruid_elder",
       "npc_town_emeraldbough_herbalist",
       "npc_town_silver_spire_archmage",
       "pav_silverwoods_harpbough_amphitheater",
       "pet_emerald_dewleaf_forest_sprite_cub",
+      "pet_post_messenger_barn_owl",
       "plz_festival_maypole_and_garland_booth",
       "plz_silverwoods_moss_arch_wishing_well",
       "rds_emeraldbough_woven_bough_wayarch",
@@ -1505,15 +1592,19 @@
       "arn_champion_victory_laurel_arch",
       "arn_jousting_tilt_barrier_and_lances",
       "arn_royal_tournament_viewing_box",
+      "art_meadow_potters_kiln_cottage",
       "bdr_morningstar_royal_road_tollhouse",
       "bnd_meadow_timber_stockade_gatehouse",
       "bnr_morningstar_sun_standard",
       "bot_meadow_sunpoppy_lavender_mound",
       "brg_morningstar_covered_timber_bridge",
+      "bzr_morningstar_covered_arcade_market",
       "cfam_bandit_frost_highwayman_captain",
       "cfam_goblin_armored_cave_wolf",
       "cfam_goblin_bombardier_sapper",
       "civ_morningstar_courthouse_bell_hall",
+      "crt_amb_meadow_golden_pheasant",
+      "crt_auto_skyruin_starlight_sentinel",
       "crt_elite_goblin_clockwork_bombardier",
       "crt_farmstead_copper_crest_rooster",
       "crt_meadow_bloom_dryad_sprite_guardian",
@@ -1552,11 +1643,14 @@
       "mon_morningstar_dawn_knight_statue",
       "npc_adv_dawn_paladin_errant",
       "npc_guard_morningstar_dawn_paladin",
+      "npc_ldr_morningstar_paladin_commander",
       "npc_town_master_blacksmith",
       "npc_town_tavern_innkeeper",
       "npc_town_wandering_troubadour_bard",
       "pav_morningstar_carillon_clocktower",
       "pet_astral_starlight_gryphlet",
+      "pet_highland_shepherd_collie_hound",
+      "pet_tavern_ginger_hearth_cat",
       "plz_clockwork_astronomical_sundial_pillar",
       "plz_festival_maypole_and_garland_booth",
       "plz_morningstar_sunlion_tiered_fountain",
@@ -1574,6 +1668,8 @@
       "tpl_morningstar_sunrose_chapel",
       "trd_morningstar_grain_and_wine_handcart",
       "tre_meadow_sunblossom_courtyard_cherry",
+      "trn_morningstar_jousting_royal_box",
+      "trn_wandering_troupe_bard_wagon",
       "trs_royal_crown_vault_display_case",
       "ttm_goblin_skull_wardrum_dais",
       "wrk_rivervale_overshot_watermill",
@@ -1783,6 +1879,7 @@
       "crit_alp_frost_ermine_stoat",
       "crit_volc_cinder_moth",
       "crt_alpine_frostcrown_thunder_roc",
+      "crt_auto_copperanvil_clockwork_forge_golem",
       "crt_catacomb_bone_colossus_juggernaut",
       "crt_cavern_dusk_vampire_bat_alpha",
       "crt_copperanvil_armored_war_boar",
@@ -1916,9 +2013,11 @@
       "npc_adv_copperanvil_dwarven_runesmith",
       "npc_frt_deepwell_lantern_delver",
       "npc_guard_copperanvil_bronze_ironbreaker",
+      "npc_ldr_copperanvil_runelord_thane",
       "off_copperanvil_deepdelve_miners_lamp",
       "pet_copperanvil_clockwork_brass_hound_pup",
       "pet_copperanvil_clockwork_pup",
+      "pet_copperanvil_tunnel_badger_hound",
       "plz_clockwork_astronomical_sundial_pillar",
       "plz_copperanvil_geothermal_bronze_basin",
       "pol_copperanvil_runic_forge_bardiche",
@@ -1951,7 +2050,9 @@
       "shd_copperanvil_riveted_tower_bulwark",
       "ship_copperanvil_steam_paddle_ironclad",
       "shp_copperanvil_clockwork_jeweler_shop",
+      "skm_copperanvil_runed_miners_hatchet",
       "std_copperanvil_bronze_signal_trumpet",
+      "str_copperanvil_bronze_planter_brazier_bench",
       "sub_cinder_basalt_slag_causeway",
       "sub_copperanvil_deepdelve_forge_gate",
       "sub_karst_darkriver_ferry_tollhouse",
@@ -1966,6 +2067,7 @@
       "tre_mistfen_buttressed_moss_cypress",
       "tre_oasis_crowned_date_palm",
       "tre_silverwoods_starblossom_silverwood",
+      "trn_copperanvil_armored_ore_convoy_wagon",
       "trp_cinder_magma_vent_geyser_crack",
       "trp_goblin_explosive_pitch_kegs",
       "trp_iron_jaw_bear_snare_set",
@@ -2005,6 +2107,7 @@
       "arc_emeraldbough_leyline_standing_nexus",
       "arc_wep_emerald_briar_heart_staff",
       "arm_emerald_warden_leafscale_stand",
+      "art_silverwoods_weavers_loom_cottage",
       "art_sta_alchemist_field_distillery",
       "art_sta_fletcher_bowyer_workbench",
       "bdr_silverwoods_living_border_arch",
@@ -2018,6 +2121,7 @@
       "brg_emeraldbough_living_root_bridge",
       "brg_silverwoods_woven_root_arch_bridge",
       "bty_wayfarer_cloak_stand_and_boot_bench",
+      "bzr_silverwoods_lantern_nightmarket_arbor",
       "cfam_alp_white_horned_griffin_cub",
       "cfam_bandit_frost_highwayman_captain",
       "cfam_blacksail_pirate_captain",
@@ -2059,6 +2163,7 @@
       "cfam_udk_crystal_golem_sentinel",
       "cfam_udk_myconid_spore_colossus",
       "cmp_hunter_pelt_drying_and_supply_rack",
+      "crt_auto_silverwoods_mossstone_warden",
       "crt_catacomb_bone_colossus_juggernaut",
       "crt_crypt_skeletal_war_steed",
       "crt_desert_gilded_amber_mantis",
@@ -2191,6 +2296,7 @@
       "mra_boarfolk_t3_ironbound_boar_spear",
       "npc_adv_silverwoods_elven_ranger",
       "npc_guard_silverwoods_emerald_warden",
+      "npc_ldr_silverwoods_archdruid_elder",
       "npc_town_emeraldbough_herbalist",
       "off_emeraldbough_spirit_bloom_totem",
       "pav_silverwoods_harpbough_amphitheater",
@@ -2222,13 +2328,16 @@
       "res_charcoal_burner_kiln_mound",
       "res_timber_sawmill_log_cradle",
       "rng_silverwoods_starbough_longbow",
+      "roy_emerald_carved_vanity_and_mirror",
       "ruin_forest_broken_aqueduct_arch",
       "run_silverwoods_moss_amphitheater_ring",
       "shd_silverwoods_living_oak_kite_shield",
       "shp_silverwoods_silk_tailor_display_counter",
       "shr_emeraldbough_moonwell_gazebo",
+      "skm_silverwoods_leafguard_sai_blade",
       "sky_silverwoods_celestial_astrolabe_pavilion",
       "std_silverwoods_living_antler_standard",
+      "str_silverwoods_blossom_trellis_seat",
       "tl_for_emerald_lumber_felling_axe",
       "tpl_silverwoods_worldtree_sanctuary",
       "tre_alpine_frostneedle_giant_spruce",
@@ -2297,6 +2406,7 @@
       "bot_mistfen_pitcherplant_firefly_hummock",
       "bot_silverwoods_mooncap_fairy_ring",
       "bty_adventurer_strategy_map_and_dice_table",
+      "bzr_greyharbor_fishmarket_quay_canopy",
       "cfam_alp_white_horned_griffin_cub",
       "cfam_bandit_frost_highwayman_captain",
       "cfam_blacksail_pirate_captain",
@@ -2475,6 +2585,7 @@
       "mra_pirate_t2_barnacle_buckler",
       "npc_frt_greyharbor_fisher_captain",
       "npc_guard_greyharbor_admiralty_marine",
+      "npc_ldr_greyharbor_high_admiral",
       "pav_greyharbor_tideclock_bandstand",
       "pol_blacksail_boarding_harpoon_pike",
       "qart_sunken_bell_bronze_clapper",
@@ -2507,7 +2618,9 @@
       "ship_saltwind_merchant_brigantine",
       "shp_greyharbor_cartographer_bookshop",
       "shp_greyharbor_jeweler_velvet_showcase",
+      "skm_greyharbor_boarding_parrying_dirk",
       "std_greyharbor_admiralty_ensign_pike",
+      "str_greyharbor_quay_bollard_bench_and_chain",
       "trd_greyharbor_spice_and_silk_cargo_pallet",
       "tre_alpine_frostneedle_giant_spruce",
       "tre_canyon_windtwisted_red_juniper",
@@ -2515,6 +2628,7 @@
       "tre_mistfen_buttressed_moss_cypress",
       "tre_oasis_crowned_date_palm",
       "tre_silverwoods_starblossom_silverwood",
+      "trn_wandering_troupe_bard_wagon",
       "trp_cinder_magma_vent_geyser_crack",
       "trp_goblin_explosive_pitch_kegs",
       "trp_iron_jaw_bear_snare_set",
@@ -2552,6 +2666,7 @@
       "arn_champion_victory_laurel_arch",
       "arn_jousting_tilt_barrier_and_lances",
       "arn_royal_tournament_viewing_box",
+      "art_meadow_potters_kiln_cottage",
       "art_sta_alchemist_field_distillery",
       "art_sta_camp_cook_spit_and_prep_bench",
       "art_sta_fletcher_bowyer_workbench",
@@ -2568,6 +2683,7 @@
       "brg_morningstar_covered_timber_bridge",
       "bty_guild_contract_bounty_kiosk",
       "bty_innkeeper_keyrack_and_ledger_counter",
+      "bzr_morningstar_covered_arcade_market",
       "cfam_alp_white_horned_griffin_cub",
       "cfam_bandit_frost_highwayman_captain",
       "cfam_blacksail_pirate_captain",
@@ -2613,6 +2729,7 @@
       "cmp_wayfarer_canvas_tent_and_bedroll",
       "cnd_sundered_crown_sanctum_monument",
       "crit_all_golden_river_sturgeon",
+      "crt_amb_meadow_golden_pheasant",
       "crt_catacomb_bone_colossus_juggernaut",
       "crt_crypt_skeletal_war_steed",
       "crt_desert_gilded_amber_mantis",
@@ -2751,6 +2868,7 @@
       "mra_troll_t3_mammoth_rib_greatclub",
       "npc_adv_dawn_paladin_errant",
       "npc_guard_morningstar_dawn_paladin",
+      "npc_ldr_morningstar_paladin_commander",
       "npc_town_master_blacksmith",
       "npc_town_tavern_innkeeper",
       "npc_town_wandering_troubadour_bard",
@@ -2758,6 +2876,8 @@
       "pav_morningstar_carillon_clocktower",
       "pet_cinder_embertail_fox_kit",
       "pet_cinder_hearth_fox_kit",
+      "pet_highland_shepherd_collie_hound",
+      "pet_tavern_ginger_hearth_cat",
       "plz_festival_maypole_and_garland_booth",
       "plz_morningstar_sunlion_tiered_fountain",
       "plz_morningstar_tiered_sun_fountain",
@@ -2789,6 +2909,8 @@
       "res_riverbank_prospector_sluice_box",
       "rga_frostgate_blueflame_halberd",
       "rga_frostgate_glacier_tower_shield",
+      "roy_morningstar_sovereign_fourposter_bed",
+      "roy_noble_hound_hearth_velvet_pet_bed",
       "run_meadow_imperial_aqueduct_span",
       "ryl_great_hall_banquet_feast_table",
       "ryl_knights_fullplate_armor_mannequin",
@@ -2801,8 +2923,10 @@
       "shp_morningstar_bakery_pastry_counter",
       "shp_morningstar_hearthstone_bakery",
       "shr_morningstar_dawn_wayside_chapel",
+      "skm_morningstar_sunburst_main_gauche",
       "sky_fallen_starfall_waygate_arch",
       "std_morningstar_sunburst_warhorn",
+      "str_morningstar_marble_park_bench_and_lamp",
       "tl_tvn_master_cook_copper_ladle",
       "tpl_morningstar_sunrose_chapel",
       "trd_morningstar_grain_and_wine_handcart",
@@ -2812,6 +2936,7 @@
       "tre_mistfen_buttressed_moss_cypress",
       "tre_oasis_crowned_date_palm",
       "tre_silverwoods_starblossom_silverwood",
+      "trn_morningstar_jousting_royal_box",
       "trp_cinder_magma_vent_geyser_crack",
       "trp_goblin_explosive_pitch_kegs",
       "trp_iron_jaw_bear_snare_set",
@@ -2852,6 +2977,7 @@
       "arc_wep_runestone_basalt_greatstaff",
       "arm_ironthorn_vanguard_brigandine_stand",
       "arn_colosseum_bronze_war_gong",
+      "art_ironthorn_tanners_hiderack_workshop",
       "art_sta_fletcher_bowyer_workbench",
       "art_sta_tanner_hide_stretching_frame",
       "bcn_alpine_chainfire_signal_spire",
@@ -3046,6 +3172,7 @@
       "npc_adv_ironthorn_frontier_beast_hunter",
       "npc_frt_alpine_mountaineer_guide",
       "npc_guard_ironthorn_frostcloak_watchman",
+      "npc_ldr_ironthorn_march_marshal",
       "pol_ironthorn_glacial_partisan_spear",
       "rds_ironthorn_spiked_border_tollgate",
       "reg_abb_mire_reed_bell_chapel",
@@ -3068,11 +3195,13 @@
       "rel_shrine_cinder_forge_anvil_altar",
       "rel_shrine_wayfarer_healing_font",
       "rng_ironthorn_barbed_frost_javelin",
+      "roy_ironthorn_tactician_relief_war_table",
       "run_alpine_shattered_watchspire_ruin",
       "sg_orc_redfang_bone_catapult",
       "sgn_adventurer_guild_crossed_blades_post",
       "shp_ironthorn_general_store_drygoods_counter",
       "shr_alpine_hearthfire_pilgrim_shelter",
+      "skm_ironthorn_frost_francisca_axe",
       "sky_alpine_windtemple_bell_colonnade",
       "std_ironthorn_frost_ram_warhorn",
       "trd_alpine_ironthorn_supply_dog_sled",
@@ -3168,7 +3297,9 @@
       "crit_udk_luminous_karst_jelly",
       "crt_alpine_craghorn_ibex_buck",
       "crt_alpine_glacial_rune_colossus",
+      "crt_amb_alpine_frost_snowhare",
       "crt_astral_starlight_wisp_archon",
+      "crt_auto_skyruin_starlight_sentinel",
       "crt_catacomb_bone_colossus_juggernaut",
       "crt_crypt_skeletal_war_steed",
       "crt_desert_gilded_amber_mantis",
@@ -3275,6 +3406,7 @@
       "off_silver_spire_astral_armillary_orb",
       "pet_astral_star_owl_familiar",
       "pet_astral_starlight_gryphlet",
+      "pet_post_messenger_barn_owl",
       "pol_drow_obsidian_trident_scourge",
       "qart_astral_celestial_chronometer",
       "reg_abb_mire_reed_bell_chapel",
@@ -3384,6 +3516,7 @@
       "cfam_udk_crystal_golem_sentinel",
       "cfam_udk_myconid_spore_colossus",
       "crit_des_oasis_scarab_roller",
+      "crt_auto_sunspire_bronze_walker_turret",
       "crt_canyon_terracotta_tomb_guardian",
       "crt_catacomb_bone_colossus_juggernaut",
       "crt_crypt_skeletal_war_steed",
@@ -3570,6 +3703,7 @@
       "crit_mir_jade_reed_heron",
       "crit_mir_willow_firefly_toad",
       "crit_udk_sporelight_beetle",
+      "crt_amb_mistfen_jade_lantern_frog",
       "crt_catacomb_bone_colossus_juggernaut",
       "crt_crypt_skeletal_war_steed",
       "crt_desert_gilded_amber_mantis",
@@ -3782,6 +3916,7 @@
       "cfam_udk_myconid_spore_colossus",
       "crit_des_sand_fennec_fox",
       "crit_stp_golden_steppe_eagle",
+      "crt_amb_canyon_crested_roadrunner",
       "crt_canyon_redscale_giant_pangolin",
       "crt_canyon_sandrunner_oryx_gazelle",
       "crt_canyon_spined_manticore_stalker",
@@ -3935,6 +4070,7 @@
       "ruin_steppe_crumbled_watch_minaret",
       "sg_orc_redfang_bone_catapult",
       "shr_steppe_windchime_sky_altar",
+      "skm_sunspire_curved_jambiya_dagger",
       "std_sunspire_crescent_horse_tail_tugh",
       "stp_falconer_eyrie_perch_pavilion",
       "stp_khanate_golden_eagle_war_yurt",
@@ -3988,6 +4124,7 @@
       "lab_crystal_specimen_and_fossil_vitrine",
       "lab_runesmith_enchanting_lectern_pedestal",
       "npc_town_silver_spire_archmage",
+      "roy_silver_spire_grand_bookcase_alcove",
       "sgn_silver_spire_arcane_astrolabe_post",
       "shp_silver_spire_alchemist_apothecary",
       "shp_silver_spire_bookshop_scroll_carousel",
@@ -4010,8 +4147,10 @@
     ],
     "sunspire_sultanate": [
       "arm_sunspire_gilded_cataphract_stand",
+      "art_sunspire_glassblowers_dome_atelier",
       "bcn_sunspire_heliograph_mirror_tower",
       "bnd_canyon_redband_ambush_watchpost",
+      "bzr_sunspire_spice_souk_vault_arch",
       "civ_sunspire_domed_hammam_bathhouse",
       "dng_pressure_plate_dart_wall_shrine",
       "exp_canyon_archaeologist_dig_canopy",
@@ -4020,11 +4159,14 @@
       "mnr_sunspire_silk_canopy_divan",
       "npc_adv_sunspire_desert_alchemist",
       "npc_frt_sunspire_caravan_quartermaster",
+      "npc_ldr_sunspire_grand_vizier",
       "pav_sunspire_equatorial_sundial_court",
       "plz_sunspire_star_mosaic_courtyard_cistern",
       "run_canyon_buried_colonnade_archway",
       "sky_canyon_sunforge_conduit_sanctuary",
+      "str_sunspire_mosaic_courtyard_planter_seat",
       "tpl_sunspire_solar_dome_oracle",
+      "trn_sunspire_nomad_banquet_pavilion",
       "wrk_sunspire_saltpan_windscoop_tower",
       "wst_sunspire_caravan_shaded_wellhouse"
     ],
@@ -4055,6 +4197,7 @@
       "pack_desert_canyon_monuments",
       "pack_mythic_statues_and_hero_monuments",
       "pack_regional_abbey_and_cult",
+      "pack_regional_bazaar_pavilions_and_plazas",
       "pack_regional_castles_and_keeps",
       "pack_regional_cathedrals_and_temples",
       "pack_regional_civic_baths_and_assembly_halls",
@@ -4079,6 +4222,7 @@
       "pack_regional_mining_logging_and_quarry_works",
       "pack_regional_steppe_nomad",
       "pack_roadside_waystations_and_shelters",
+      "pack_rural_artisan_cottages_and_mills",
       "pack_steppe_clan_and_prairie_camps"
     ],
     "fauna": [
@@ -4086,6 +4230,8 @@
       "pack_adventurer_heroes_and_guild_npcs",
       "pack_alpine_and_coastal_critters",
       "pack_alpine_and_glacier_beasts",
+      "pack_ambient_songbirds_and_biome_critters",
+      "pack_ancient_runic_constructs_and_automatons",
       "pack_aquatic_and_wetland_fauna",
       "pack_armored_war_mounts_and_steeds",
       "pack_coastal_and_abyssal_monsters",
@@ -4109,6 +4255,7 @@
       "pack_nocturnal_and_cavern_predators",
       "pack_pastoral_livestock_and_farm_animals",
       "pack_polity_guards_and_guild_champions",
+      "pack_polity_leaders_and_guildmasters_npcs",
       "pack_primordial_biome_titans_and_beasts",
       "pack_regional_apex_variants",
       "pack_regional_mounts_and_packbeasts",
@@ -4145,6 +4292,7 @@
       "pack_artisan_field_stations",
       "pack_campsite_and_wayfarer_gear",
       "pack_civic_living_vignettes",
+      "pack_civic_street_benches_planters_and_arches",
       "pack_culinary_feasts_and_elixirs",
       "pack_cultural_banners_carts_and_crates",
       "pack_cultural_market_wagons_and_stalls",
@@ -4169,6 +4317,7 @@
       "pack_regional_lighting_and_braziers",
       "pack_regional_markets_and_feasts",
       "pack_regional_signage_and_roadside",
+      "pack_royal_chambers_and_scholar_studies",
       "pack_royal_keep_and_castle_interiors",
       "pack_rural_farmland_and_harvest",
       "pack_scholar_library_and_alchemy_labs",
@@ -4196,7 +4345,8 @@
     ],
     "pets": [
       "pack_companion_familiars_and_pets",
-      "pack_magical_companions_and_critters"
+      "pack_magical_companions_and_critters",
+      "pack_village_companions_and_working_beasts"
     ],
     "relics_artifacts": [
       "pack_ancient_runic_megaliths_and_obelisks",
@@ -4211,6 +4361,7 @@
       "pack_regional_bridges_and_ruins",
       "pack_regional_fortifications_and_gates",
       "pack_subterranean_crossings_and_chasm",
+      "pack_tournament_pavilions_and_caravan_wagons",
       "pack_tribal_monster_totems_and_shrines",
       "pack_wilderness_expedition_outposts"
     ],
@@ -4232,6 +4383,7 @@
       "pack_legendary_boss_weapons",
       "pack_monster_race_arsenal",
       "pack_regional_arsenal_expansion",
+      "pack_regional_dual_blades_and_throwing_arms",
       "pack_regional_heavy_greatweapons",
       "pack_regional_ranged_and_siege_arms",
       "pack_regional_shields_and_offhands"
@@ -4403,6 +4555,36 @@
         "ALPINE_FORT_LINKS"
       ]
     },
+    "pack_ambient_songbirds_and_biome_critters": {
+      "packId": "pack_ambient_songbirds_and_biome_critters",
+      "packVersion": "1.0.0",
+      "domain": "fauna",
+      "modulePath": "./fauna/ambient_songbirds_and_biome_critters/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "assetCount": 4,
+      "assetIds": [
+        "crt_amb_alpine_frost_snowhare",
+        "crt_amb_canyon_crested_roadrunner",
+        "crt_amb_meadow_golden_pheasant",
+        "crt_amb_mistfen_jade_lantern_frog"
+      ],
+      "linkExports": [
+        "AMBIENT_CRITTER_BIOME_LINKS"
+      ]
+    },
     "pack_ancient_aqueducts_and_colonnades": {
       "packId": "pack_ancient_aqueducts_and_colonnades",
       "packVersion": "1.0.0",
@@ -4507,6 +4689,36 @@
       ],
       "linkExports": [
         "RUIN_EXPLORATION_LINKS"
+      ]
+    },
+    "pack_ancient_runic_constructs_and_automatons": {
+      "packId": "pack_ancient_runic_constructs_and_automatons",
+      "packVersion": "1.0.0",
+      "domain": "fauna",
+      "modulePath": "./fauna/ancient_runic_constructs_and_automatons/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "assetCount": 4,
+      "assetIds": [
+        "crt_auto_copperanvil_clockwork_forge_golem",
+        "crt_auto_silverwoods_mossstone_warden",
+        "crt_auto_skyruin_starlight_sentinel",
+        "crt_auto_sunspire_bronze_walker_turret"
+      ],
+      "linkExports": [
+        "RUIN_CONSTRUCT_LINKS"
       ]
     },
     "pack_ancient_runic_megaliths_and_obelisks": {
@@ -5071,6 +5283,33 @@
       ],
       "linkExports": [
         "CIVIC_AI_ANCHOR_LINKS"
+      ]
+    },
+    "pack_civic_street_benches_planters_and_arches": {
+      "packId": "pack_civic_street_benches_planters_and_arches",
+      "packVersion": "1.0.0",
+      "domain": "furnishings",
+      "modulePath": "./props_civic/civic_street_benches_planters_and_arches/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "sunspire_sultanate"
+      ],
+      "assetCount": 5,
+      "assetIds": [
+        "str_copperanvil_bronze_planter_brazier_bench",
+        "str_greyharbor_quay_bollard_bench_and_chain",
+        "str_morningstar_marble_park_bench_and_lamp",
+        "str_silverwoods_blossom_trellis_seat",
+        "str_sunspire_mosaic_courtyard_planter_seat"
+      ],
+      "linkExports": [
+        "STREET_FURNITURE_LINKS"
       ]
     },
     "pack_coastal_and_abyssal_monsters": {
@@ -7008,6 +7247,35 @@
         "POLITY_GUARD_LINKS"
       ]
     },
+    "pack_polity_leaders_and_guildmasters_npcs": {
+      "packId": "pack_polity_leaders_and_guildmasters_npcs",
+      "packVersion": "1.0.0",
+      "domain": "fauna",
+      "modulePath": "./fauna/polity_leaders_and_guildmasters_npcs/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "assetCount": 6,
+      "assetIds": [
+        "npc_ldr_copperanvil_runelord_thane",
+        "npc_ldr_greyharbor_high_admiral",
+        "npc_ldr_ironthorn_march_marshal",
+        "npc_ldr_morningstar_paladin_commander",
+        "npc_ldr_silverwoods_archdruid_elder",
+        "npc_ldr_sunspire_grand_vizier"
+      ],
+      "linkExports": [
+        "POLITY_LEADER_ROLE_LINKS"
+      ]
+    },
     "pack_primordial_biome_titans_and_beasts": {
       "packId": "pack_primordial_biome_titans_and_beasts",
       "packVersion": "1.0.0",
@@ -7224,6 +7492,26 @@
       ],
       "linkExports": []
     },
+    "pack_regional_bazaar_pavilions_and_plazas": {
+      "packId": "pack_regional_bazaar_pavilions_and_plazas",
+      "packVersion": "1.0.0",
+      "domain": "buildings_civic",
+      "modulePath": "./buildings_civic/regional_bazaar_pavilions_and_plazas/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [],
+      "assetCount": 4,
+      "assetIds": [
+        "bzr_greyharbor_fishmarket_quay_canopy",
+        "bzr_morningstar_covered_arcade_market",
+        "bzr_silverwoods_lantern_nightmarket_arbor",
+        "bzr_sunspire_spice_souk_vault_arch"
+      ],
+      "linkExports": [
+        "BAZAAR_PAVILION_BIOME_LINKS"
+      ]
+    },
     "pack_regional_bridges_and_ruins": {
       "packId": "pack_regional_bridges_and_ruins",
       "packVersion": "1.0.0",
@@ -7386,6 +7674,38 @@
       ],
       "linkExports": [
         "REGIONAL_BIOME_LINKS"
+      ]
+    },
+    "pack_regional_dual_blades_and_throwing_arms": {
+      "packId": "pack_regional_dual_blades_and_throwing_arms",
+      "packVersion": "1.0.0",
+      "domain": "weapons_tools",
+      "modulePath": "./weapons_tools/regional_dual_blades_and_throwing_arms/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "assetCount": 6,
+      "assetIds": [
+        "skm_copperanvil_runed_miners_hatchet",
+        "skm_greyharbor_boarding_parrying_dirk",
+        "skm_ironthorn_frost_francisca_axe",
+        "skm_morningstar_sunburst_main_gauche",
+        "skm_silverwoods_leafguard_sai_blade",
+        "skm_sunspire_curved_jambiya_dagger"
+      ],
+      "linkExports": [
+        "SKIRMISHER_WEAPON_LINKS"
       ]
     },
     "pack_regional_folk_dwellings": {
@@ -8008,6 +8328,32 @@
         "WAYSTATION_BIOME_LINKS"
       ]
     },
+    "pack_royal_chambers_and_scholar_studies": {
+      "packId": "pack_royal_chambers_and_scholar_studies",
+      "packVersion": "1.0.0",
+      "domain": "furnishings",
+      "modulePath": "./props_civic/royal_chambers_and_scholar_studies/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "concord_emerald_bough",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "silver_spire_academy"
+      ],
+      "assetCount": 5,
+      "assetIds": [
+        "roy_emerald_carved_vanity_and_mirror",
+        "roy_ironthorn_tactician_relief_war_table",
+        "roy_morningstar_sovereign_fourposter_bed",
+        "roy_noble_hound_hearth_velvet_pet_bed",
+        "roy_silver_spire_grand_bookcase_alcove"
+      ],
+      "linkExports": [
+        "ROYAL_FURNISHING_LINKS"
+      ]
+    },
     "pack_royal_keep_and_castle_interiors": {
       "packId": "pack_royal_keep_and_castle_interiors",
       "packVersion": "1.0.0",
@@ -8029,6 +8375,26 @@
       ],
       "linkExports": [
         "ROYAL_INTERIOR_LINKS"
+      ]
+    },
+    "pack_rural_artisan_cottages_and_mills": {
+      "packId": "pack_rural_artisan_cottages_and_mills",
+      "packVersion": "1.0.0",
+      "domain": "buildings_rural",
+      "modulePath": "./buildings_rural/rural_artisan_cottages_and_mills/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [],
+      "assetCount": 4,
+      "assetIds": [
+        "art_ironthorn_tanners_hiderack_workshop",
+        "art_meadow_potters_kiln_cottage",
+        "art_silverwoods_weavers_loom_cottage",
+        "art_sunspire_glassblowers_dome_atelier"
+      ],
+      "linkExports": [
+        "ARTISAN_BIOME_LINKS"
       ]
     },
     "pack_rural_farmland_and_harvest": {
@@ -8368,6 +8734,31 @@
       ],
       "linkExports": [
         "INTERIOR_ROOM_LINKS"
+      ]
+    },
+    "pack_tournament_pavilions_and_caravan_wagons": {
+      "packId": "pack_tournament_pavilions_and_caravan_wagons",
+      "packVersion": "1.0.0",
+      "domain": "settlement_layouts",
+      "modulePath": "./settlement_layouts/tournament_pavilions_and_caravan_wagons/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "sunspire_sultanate"
+      ],
+      "assetCount": 4,
+      "assetIds": [
+        "trn_copperanvil_armored_ore_convoy_wagon",
+        "trn_morningstar_jousting_royal_box",
+        "trn_sunspire_nomad_banquet_pavilion",
+        "trn_wandering_troupe_bard_wagon"
+      ],
+      "linkExports": [
+        "TOURNAMENT_WAGON_LINKS"
       ]
     },
     "pack_town_artisans_and_merchants_npcs": {
@@ -8728,6 +9119,36 @@
       ],
       "linkExports": [
         "REGIONAL_BIOME_LINKS"
+      ]
+    },
+    "pack_village_companions_and_working_beasts": {
+      "packId": "pack_village_companions_and_working_beasts",
+      "packVersion": "1.0.0",
+      "domain": "pets",
+      "modulePath": "./fauna/village_companions_and_working_beasts/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "assetCount": 4,
+      "assetIds": [
+        "pet_copperanvil_tunnel_badger_hound",
+        "pet_highland_shepherd_collie_hound",
+        "pet_post_messenger_barn_owl",
+        "pet_tavern_ginger_hearth_cat"
+      ],
+      "linkExports": [
+        "COMPANION_PET_LINKS"
       ]
     },
     "pack_volcanic_and_obsidian_beasts": {
@@ -10270,6 +10691,185 @@
         "ALPINE_FORT_LINKS"
       ]
     },
+    "crt_amb_alpine_frost_snowhare": {
+      "id": "crt_amb_alpine_frost_snowhare",
+      "name": "霜岭雪兔",
+      "nameEn": "Alpine Snow-Hare",
+      "packId": "pack_ambient_songbirds_and_biome_critters",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "1",
+      "role": "alpine_ambient_snowhare",
+      "primarySubBiome": "alpine_frost_ridge",
+      "subBiomes": [
+        "alpine_frost_ridge",
+        "alpine_snowpeak"
+      ],
+      "polityIds": [
+        "neutral_astral_monastic_order"
+      ],
+      "tags": [
+        "alpine",
+        "alpine_frost_ridge",
+        "ambient",
+        "critter",
+        "fauna",
+        "hare",
+        "rabbit",
+        "snow"
+      ],
+      "voxelSizeMeters": 0.017,
+      "bounds": {
+        "min": {
+          "x": -0.153,
+          "y": 0,
+          "z": -0.289
+        },
+        "max": {
+          "x": 0.153,
+          "y": 0.578,
+          "z": 0.289
+        }
+      },
+      "linkSources": [
+        "AMBIENT_CRITTER_BIOME_LINKS"
+      ]
+    },
+    "crt_amb_canyon_crested_roadrunner": {
+      "id": "crt_amb_canyon_crested_roadrunner",
+      "name": "琥珀冠走鹃",
+      "nameEn": "Canyon Crested Roadrunner",
+      "packId": "pack_ambient_songbirds_and_biome_critters",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "1",
+      "role": "canyon_ambient_runner_bird",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands",
+        "red_mesa"
+      ],
+      "polityIds": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "tags": [
+        "amber_canyon_badlands",
+        "ambient",
+        "bird",
+        "canyon",
+        "critter",
+        "desert",
+        "fauna",
+        "roadrunner"
+      ],
+      "voxelSizeMeters": 0.018,
+      "bounds": {
+        "min": {
+          "x": -0.126,
+          "y": 0,
+          "z": -0.504
+        },
+        "max": {
+          "x": 0.126,
+          "y": 0.576,
+          "z": 0.504
+        }
+      },
+      "linkSources": [
+        "AMBIENT_CRITTER_BIOME_LINKS"
+      ]
+    },
+    "crt_amb_meadow_golden_pheasant": {
+      "id": "crt_amb_meadow_golden_pheasant",
+      "name": "牧野金冠锦鸡",
+      "nameEn": "Meadow Golden Pheasant",
+      "packId": "pack_ambient_songbirds_and_biome_critters",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "1",
+      "role": "meadow_ambient_gamebird",
+      "primarySubBiome": "sunlit_glade",
+      "subBiomes": [
+        "sunlit_glade",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "ambient",
+        "bird",
+        "critter",
+        "fauna",
+        "meadow",
+        "pheasant",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.017,
+      "bounds": {
+        "min": {
+          "x": -0.153,
+          "y": 0,
+          "z": -0.459
+        },
+        "max": {
+          "x": 0.153,
+          "y": 0.51,
+          "z": 0.459
+        }
+      },
+      "linkSources": [
+        "AMBIENT_CRITTER_BIOME_LINKS"
+      ]
+    },
+    "crt_amb_mistfen_jade_lantern_frog": {
+      "id": "crt_amb_mistfen_jade_lantern_frog",
+      "name": "雾沼翠灯蛙",
+      "nameEn": "Mistfen Emerald Lantern-Frog",
+      "packId": "pack_ambient_songbirds_and_biome_critters",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "1",
+      "role": "mistfen_ambient_lantern_frog",
+      "primarySubBiome": "mistfen_willow_mire",
+      "subBiomes": [
+        "mistfen_willow_mire",
+        "whispering_forest"
+      ],
+      "polityIds": [
+        "neutral_mistfen_apothecary_coven"
+      ],
+      "tags": [
+        "ambient",
+        "amphibian",
+        "critter",
+        "fauna",
+        "frog",
+        "glowing",
+        "mistfen_willow_mire",
+        "wetland"
+      ],
+      "voxelSizeMeters": 0.016,
+      "bounds": {
+        "min": {
+          "x": -0.24,
+          "y": 0,
+          "z": -0.224
+        },
+        "max": {
+          "x": 0.24,
+          "y": 0.32,
+          "z": 0.224
+        }
+      },
+      "linkSources": [
+        "AMBIENT_CRITTER_BIOME_LINKS"
+      ]
+    },
     "run_alpine_shattered_watchspire_ruin": {
       "id": "run_alpine_shattered_watchspire_ruin",
       "name": "雪脊残塔烽火台遗迹",
@@ -11064,6 +11664,198 @@
       },
       "linkSources": [
         "RUIN_EXPLORATION_LINKS"
+      ]
+    },
+    "crt_auto_copperanvil_clockwork_forge_golem": {
+      "id": "crt_auto_copperanvil_clockwork_forge_golem",
+      "name": "铜砧发条熔炉魔像",
+      "nameEn": "Copperanvil Clockwork Forge Golem",
+      "packId": "pack_ancient_runic_constructs_and_automatons",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "3",
+      "role": "deep_mine_forge_golem",
+      "primarySubBiome": "copperanvil_deep_mines",
+      "subBiomes": [
+        "copperanvil_deep_mines",
+        "red_mesa",
+        "terracotta_canyon"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil"
+      ],
+      "tags": [
+        "automaton",
+        "biped",
+        "clockwork",
+        "commonwealth_copperanvil",
+        "construct",
+        "dwarven",
+        "fauna",
+        "forge",
+        "golem",
+        "terracotta_canyon"
+      ],
+      "voxelSizeMeters": 0.033,
+      "bounds": {
+        "min": {
+          "x": -1.0065,
+          "y": 0,
+          "z": -0.957
+        },
+        "max": {
+          "x": 1.0065,
+          "y": 2.31,
+          "z": 0.957
+        }
+      },
+      "linkSources": [
+        "RUIN_CONSTRUCT_LINKS"
+      ]
+    },
+    "crt_auto_silverwoods_mossstone_warden": {
+      "id": "crt_auto_silverwoods_mossstone_warden",
+      "name": "银林苔石守卫",
+      "nameEn": "Silverwoods Moss-Stone Warden",
+      "packId": "pack_ancient_runic_constructs_and_automatons",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "3",
+      "role": "forest_temple_warden",
+      "primarySubBiome": "ancient_temple_grove",
+      "subBiomes": [
+        "ancient_temple_grove",
+        "silverwoods",
+        "whispering_forest"
+      ],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "tags": [
+        "ancient_ruin",
+        "automaton",
+        "biped",
+        "concord_emerald_bough",
+        "construct",
+        "fauna",
+        "forest",
+        "golem",
+        "moss",
+        "warden",
+        "whispering_forest"
+      ],
+      "voxelSizeMeters": 0.034,
+      "bounds": {
+        "min": {
+          "x": -1.003,
+          "y": 0,
+          "z": -0.901
+        },
+        "max": {
+          "x": 1.003,
+          "y": 2.278,
+          "z": 0.901
+        }
+      },
+      "linkSources": [
+        "RUIN_CONSTRUCT_LINKS"
+      ]
+    },
+    "crt_auto_skyruin_starlight_sentinel": {
+      "id": "crt_auto_skyruin_starlight_sentinel",
+      "name": "天穹星辉白理石哨卫",
+      "nameEn": "Sky-Ruin Starlight Sentinel",
+      "packId": "pack_ancient_runic_constructs_and_automatons",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "3",
+      "role": "sky_ruin_starlight_sentinel",
+      "primarySubBiome": "astral_megalith_ring",
+      "subBiomes": [
+        "astral_megalith_ring",
+        "sky_ruin_plateau",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "neutral_astral_monastic_order"
+      ],
+      "tags": [
+        "ancient_ruin",
+        "automaton",
+        "biped",
+        "construct",
+        "fauna",
+        "neutral_astral_monastic_order",
+        "sentinel",
+        "sky_ruin",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.032,
+      "bounds": {
+        "min": {
+          "x": -0.832,
+          "y": 0,
+          "z": -0.832
+        },
+        "max": {
+          "x": 0.832,
+          "y": 2.176,
+          "z": 0.832
+        }
+      },
+      "linkSources": [
+        "RUIN_CONSTRUCT_LINKS"
+      ]
+    },
+    "crt_auto_sunspire_bronze_walker_turret": {
+      "id": "crt_auto_sunspire_bronze_walker_turret",
+      "name": "曦塔赤铜行者炮台",
+      "nameEn": "Sunspire Bronze Walker Turret",
+      "packId": "pack_ancient_runic_constructs_and_automatons",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "4",
+      "role": "desert_walker_turret",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands",
+        "desert_colonnade_ruins",
+        "sunspire_obelisk_plaza"
+      ],
+      "polityIds": [
+        "neutral_clockwork_relic_expedition"
+      ],
+      "tags": [
+        "amber_canyon_badlands",
+        "ancient_ruin",
+        "arachnid",
+        "automaton",
+        "construct",
+        "desert",
+        "fauna",
+        "neutral_clockwork_relic_expedition",
+        "turret",
+        "walker"
+      ],
+      "voxelSizeMeters": 0.033,
+      "bounds": {
+        "min": {
+          "x": -1.1385,
+          "y": 0,
+          "z": -0.8745
+        },
+        "max": {
+          "x": 1.1385,
+          "y": 1.518,
+          "z": 0.8745
+        }
+      },
+      "linkSources": [
+        "RUIN_CONSTRUCT_LINKS"
       ]
     },
     "meg_cinder_oathbreaker_pyre_stele": {
@@ -15464,6 +16256,201 @@
       },
       "linkSources": [
         "CIVIC_AI_ANCHOR_LINKS"
+      ]
+    },
+    "str_copperanvil_bronze_planter_brazier_bench": {
+      "id": "str_copperanvil_bronze_planter_brazier_bench",
+      "name": "铜砧玄武岩青铜松栽花箱符文火盆石椅",
+      "nameEn": "Copperanvil Bronze Planter Brazier Bench",
+      "packId": "pack_civic_street_benches_planters_and_arches",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "brazier_promenade_planter_bench",
+      "subBiomes": [],
+      "polityIds": [
+        "commonwealth_copperanvil"
+      ],
+      "tags": [
+        "brazier_promenade_planter_bench",
+        "civic_street_benches_planters_and_arches",
+        "commonwealth_copperanvil",
+        "furnishing",
+        "planter",
+        "plaza_bench",
+        "street_furniture"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.3,
+          "y": 0,
+          "z": -0.425
+        },
+        "max": {
+          "x": 1.3,
+          "y": 2.4,
+          "z": 0.425
+        }
+      },
+      "linkSources": [
+        "STREET_FURNITURE_LINKS"
+      ]
+    },
+    "str_greyharbor_quay_bollard_bench_and_chain": {
+      "id": "str_greyharbor_quay_bollard_bench_and_chain",
+      "name": "灰港桃花心木码头系缆桩铁链长椅与救生圈灯柱",
+      "nameEn": "Greyharbor Quay Bollard Bench and Chain",
+      "packId": "pack_civic_street_benches_planters_and_arches",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "harbor_quay_bench",
+      "subBiomes": [],
+      "polityIds": [
+        "kingdom_greyharbor_south"
+      ],
+      "tags": [
+        "civic_street_benches_planters_and_arches",
+        "furnishing",
+        "harbor_quay_bench",
+        "kingdom_greyharbor_south",
+        "planter",
+        "plaza_bench",
+        "street_furniture"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.5,
+          "y": 0,
+          "z": -0.375
+        },
+        "max": {
+          "x": 1.5,
+          "y": 2.6,
+          "z": 0.375
+        }
+      },
+      "linkSources": [
+        "STREET_FURNITURE_LINKS"
+      ]
+    },
+    "str_morningstar_marble_park_bench_and_lamp": {
+      "id": "str_morningstar_marble_park_bench_and_lamp",
+      "name": "晨星大理石公园长椅玫瑰花瓮与瓦斯街灯",
+      "nameEn": "Morningstar Marble Park Bench and Lamp",
+      "packId": "pack_civic_street_benches_planters_and_arches",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "grand_boulevard_bench",
+      "subBiomes": [],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "civic_street_benches_planters_and_arches",
+        "furnishing",
+        "grand_boulevard_bench",
+        "kingdom_morningstar",
+        "planter",
+        "plaza_bench",
+        "street_furniture"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.3,
+          "y": 0,
+          "z": -0.475
+        },
+        "max": {
+          "x": 1.3,
+          "y": 2.85,
+          "z": 0.475
+        }
+      },
+      "linkSources": [
+        "STREET_FURNITURE_LINKS"
+      ]
+    },
+    "str_silverwoods_blossom_trellis_seat": {
+      "id": "str_silverwoods_blossom_trellis_seat",
+      "name": "银林白桦繁花藤拱双人长椅",
+      "nameEn": "Silverwoods Blossom Trellis Seat",
+      "packId": "pack_civic_street_benches_planters_and_arches",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "garden_arbor_loveseat",
+      "subBiomes": [],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "tags": [
+        "civic_street_benches_planters_and_arches",
+        "concord_emerald_bough",
+        "furnishing",
+        "garden_arbor_loveseat",
+        "planter",
+        "plaza_bench",
+        "street_furniture"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.15,
+          "y": 0,
+          "z": -0.425
+        },
+        "max": {
+          "x": 1.15,
+          "y": 2.8,
+          "z": 0.425
+        }
+      },
+      "linkSources": [
+        "STREET_FURNITURE_LINKS"
+      ]
+    },
+    "str_sunspire_mosaic_courtyard_planter_seat": {
+      "id": "str_sunspire_mosaic_courtyard_planter_seat",
+      "name": "日尖塔绿松石金纹釉砖橘树庭院环座",
+      "nameEn": "Sunspire Mosaic Courtyard Planter Seat",
+      "packId": "pack_civic_street_benches_planters_and_arches",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "courtyard_wrap_planter_seat",
+      "subBiomes": [],
+      "polityIds": [
+        "sunspire_sultanate"
+      ],
+      "tags": [
+        "civic_street_benches_planters_and_arches",
+        "courtyard_wrap_planter_seat",
+        "furnishing",
+        "planter",
+        "plaza_bench",
+        "street_furniture",
+        "sunspire_sultanate"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.15,
+          "y": 0,
+          "z": -0.65
+        },
+        "max": {
+          "x": 1.15,
+          "y": 2.65,
+          "z": 0.65
+        }
+      },
+      "linkSources": [
+        "STREET_FURNITURE_LINKS"
       ]
     },
     "cfam_mar_drowned_corsair_revenant": {
@@ -31138,6 +32125,302 @@
         "POLITY_GUARD_LINKS"
       ]
     },
+    "npc_ldr_copperanvil_runelord_thane": {
+      "id": "npc_ldr_copperanvil_runelord_thane",
+      "name": "铜砧符王领主",
+      "nameEn": "Copperanvil Runelord Thane",
+      "packId": "pack_polity_leaders_and_guildmasters_npcs",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "4",
+      "role": "copperanvil_runelord_thane",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands",
+        "copperanvil_delves",
+        "forge_halls",
+        "terracotta_canyon"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil"
+      ],
+      "tags": [
+        "biped",
+        "commonwealth_copperanvil",
+        "dwarf",
+        "fauna",
+        "friendly",
+        "king",
+        "leader",
+        "npc",
+        "polity_leader",
+        "quest_giver",
+        "thane"
+      ],
+      "voxelSizeMeters": 0.024,
+      "bounds": {
+        "min": {
+          "x": -0.456,
+          "y": 0,
+          "z": -0.24
+        },
+        "max": {
+          "x": 0.456,
+          "y": 1.536,
+          "z": 0.24
+        }
+      },
+      "linkSources": [
+        "POLITY_LEADER_ROLE_LINKS"
+      ]
+    },
+    "npc_ldr_greyharbor_high_admiral": {
+      "id": "npc_ldr_greyharbor_high_admiral",
+      "name": "灰港海军大提督",
+      "nameEn": "Greyharbor High Admiral",
+      "packId": "pack_polity_leaders_and_guildmasters_npcs",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "4",
+      "role": "greyharbor_high_admiral",
+      "primarySubBiome": "coastal_saltmarsh_harbor",
+      "subBiomes": [
+        "coastal_saltmarsh_harbor",
+        "harbor_quays",
+        "naval_citadels",
+        "saltmarsh_estuaries"
+      ],
+      "polityIds": [
+        "kingdom_greyharbor_south"
+      ],
+      "tags": [
+        "admiral",
+        "biped",
+        "fauna",
+        "friendly",
+        "kingdom_greyharbor_south",
+        "leader",
+        "merchant_prince",
+        "npc",
+        "polity_leader",
+        "quest_giver"
+      ],
+      "voxelSizeMeters": 0.026,
+      "bounds": {
+        "min": {
+          "x": -0.442,
+          "y": 0,
+          "z": -0.338
+        },
+        "max": {
+          "x": 0.442,
+          "y": 2.08,
+          "z": 0.338
+        }
+      },
+      "linkSources": [
+        "POLITY_LEADER_ROLE_LINKS"
+      ]
+    },
+    "npc_ldr_ironthorn_march_marshal": {
+      "id": "npc_ldr_ironthorn_march_marshal",
+      "name": "铁棘边地大元帅",
+      "nameEn": "Ironthorn March Marshal",
+      "packId": "pack_polity_leaders_and_guildmasters_npcs",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "4",
+      "role": "ironthorn_march_marshal",
+      "primarySubBiome": "alpine_frost_ridge",
+      "subBiomes": [
+        "alpine_frost_ridge",
+        "alpine_snowpeak",
+        "citadel_bastions",
+        "ironthorn_marches"
+      ],
+      "polityIds": [
+        "marches_ironthorn"
+      ],
+      "tags": [
+        "biped",
+        "fauna",
+        "friendly",
+        "general",
+        "leader",
+        "marches_ironthorn",
+        "marshal",
+        "npc",
+        "polity_leader",
+        "quest_giver"
+      ],
+      "voxelSizeMeters": 0.026,
+      "bounds": {
+        "min": {
+          "x": -0.494,
+          "y": 0,
+          "z": -0.286
+        },
+        "max": {
+          "x": 0.494,
+          "y": 1.976,
+          "z": 0.286
+        }
+      },
+      "linkSources": [
+        "POLITY_LEADER_ROLE_LINKS"
+      ]
+    },
+    "npc_ldr_morningstar_paladin_commander": {
+      "id": "npc_ldr_morningstar_paladin_commander",
+      "name": "晨星圣耀统帅",
+      "nameEn": "Morningstar Paladin Commander",
+      "packId": "pack_polity_leaders_and_guildmasters_npcs",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "4",
+      "role": "morningstar_paladin_commander",
+      "primarySubBiome": "citadel_bastions",
+      "subBiomes": [
+        "citadel_bastions",
+        "golden_plains",
+        "royal_courts",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "biped",
+        "commander",
+        "fauna",
+        "friendly",
+        "kingdom_morningstar",
+        "leader",
+        "npc",
+        "paladin",
+        "polity_leader",
+        "quest_giver"
+      ],
+      "voxelSizeMeters": 0.026,
+      "bounds": {
+        "min": {
+          "x": -0.494,
+          "y": 0,
+          "z": -0.286
+        },
+        "max": {
+          "x": 0.494,
+          "y": 1.924,
+          "z": 0.286
+        }
+      },
+      "linkSources": [
+        "POLITY_LEADER_ROLE_LINKS"
+      ]
+    },
+    "npc_ldr_silverwoods_archdruid_elder": {
+      "id": "npc_ldr_silverwoods_archdruid_elder",
+      "name": "银木大德鲁伊长老",
+      "nameEn": "Silverwoods Archdruid Elder",
+      "packId": "pack_polity_leaders_and_guildmasters_npcs",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "4",
+      "role": "silverwoods_archdruid_elder",
+      "primarySubBiome": "ancient_groves",
+      "subBiomes": [
+        "ancient_groves",
+        "emerald_canopy",
+        "silverwoods",
+        "whispering_forest"
+      ],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "tags": [
+        "archdruid",
+        "biped",
+        "concord_emerald_bough",
+        "elder",
+        "elf",
+        "fauna",
+        "friendly",
+        "leader",
+        "npc",
+        "polity_leader",
+        "quest_giver"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -0.425,
+          "y": 0,
+          "z": -0.275
+        },
+        "max": {
+          "x": 0.425,
+          "y": 1.95,
+          "z": 0.275
+        }
+      },
+      "linkSources": [
+        "POLITY_LEADER_ROLE_LINKS"
+      ]
+    },
+    "npc_ldr_sunspire_grand_vizier": {
+      "id": "npc_ldr_sunspire_grand_vizier",
+      "name": "日塔大维齐尔",
+      "nameEn": "Sunspire Grand Vizier",
+      "packId": "pack_polity_leaders_and_guildmasters_npcs",
+      "domain": "fauna",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "4",
+      "role": "sunspire_grand_vizier",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands",
+        "oasis_bazaars",
+        "royal_courts",
+        "sunspire_dunes"
+      ],
+      "polityIds": [
+        "sunspire_sultanate"
+      ],
+      "tags": [
+        "biped",
+        "diplomat",
+        "fauna",
+        "friendly",
+        "leader",
+        "npc",
+        "polity_leader",
+        "quest_giver",
+        "sunspire_sultanate",
+        "vizier"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -0.425,
+          "y": 0,
+          "z": -0.25
+        },
+        "max": {
+          "x": 0.425,
+          "y": 1.95,
+          "z": 0.25
+        }
+      },
+      "linkSources": [
+        "POLITY_LEADER_ROLE_LINKS"
+      ]
+    },
     "crt_alpine_borealis_dire_wolf_alpha": {
       "id": "crt_alpine_borealis_dire_wolf_alpha",
       "name": "极光冰脊雪原恐狼王",
@@ -32869,6 +34152,187 @@
         }
       }
     },
+    "bzr_greyharbor_fishmarket_quay_canopy": {
+      "id": "bzr_greyharbor_fishmarket_quay_canopy",
+      "name": "灰港渔市码头雨棚",
+      "nameEn": "Greyharbor Fishmarket Quay Canopy",
+      "packId": "pack_regional_bazaar_pavilions_and_plazas",
+      "domain": "buildings_civic",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "fishmarket_quay_canopy",
+      "primarySubBiome": "coastal_saltmarsh_harbor",
+      "subBiomes": [
+        "coastal_saltmarsh_harbor"
+      ],
+      "polityIds": [
+        "kingdom_greyharbor_south"
+      ],
+      "beltIds": [
+        "eastmere_lowlands"
+      ],
+      "tags": [
+        "bazaar",
+        "coastal_saltmarsh_harbor",
+        "fishmarket",
+        "kingdom_greyharbor_south",
+        "quay_canopy",
+        "regional_bazaar_pavilions_and_plazas"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.9,
+          "y": 0,
+          "z": -3
+        },
+        "max": {
+          "x": 3.9,
+          "y": 6,
+          "z": 3
+        }
+      },
+      "linkSources": [
+        "BAZAAR_PAVILION_BIOME_LINKS"
+      ]
+    },
+    "bzr_morningstar_covered_arcade_market": {
+      "id": "bzr_morningstar_covered_arcade_market",
+      "name": "晨星拱廊集市厅",
+      "nameEn": "Morningstar Covered Arcade Market",
+      "packId": "pack_regional_bazaar_pavilions_and_plazas",
+      "domain": "buildings_civic",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "covered_arcade_market",
+      "primarySubBiome": "dawncrest_alluvial_farmland",
+      "subBiomes": [
+        "dawncrest_alluvial_farmland",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "beltIds": [
+        "alluvial",
+        "windward_meadows"
+      ],
+      "tags": [
+        "arcade",
+        "bazaar",
+        "kingdom_morningstar",
+        "market_hall",
+        "regional_bazaar_pavilions_and_plazas",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.8,
+          "y": 0,
+          "z": -3
+        },
+        "max": {
+          "x": 3.8,
+          "y": 6,
+          "z": 3
+        }
+      },
+      "linkSources": [
+        "BAZAAR_PAVILION_BIOME_LINKS"
+      ]
+    },
+    "bzr_silverwoods_lantern_nightmarket_arbor": {
+      "id": "bzr_silverwoods_lantern_nightmarket_arbor",
+      "name": "银镜林灯笼夜市花架廊",
+      "nameEn": "Silverwoods Lantern Nightmarket Arbor",
+      "packId": "pack_regional_bazaar_pavilions_and_plazas",
+      "domain": "buildings_civic",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "lantern_nightmarket_arbor",
+      "primarySubBiome": "ancient_dense_pinewood",
+      "subBiomes": [
+        "ancient_dense_pinewood",
+        "whispering_forest"
+      ],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "beltIds": [
+        "eastmere_woods",
+        "silverwoods"
+      ],
+      "tags": [
+        "bazaar",
+        "concord_emerald_bough",
+        "lantern_arbor",
+        "night_market",
+        "regional_bazaar_pavilions_and_plazas",
+        "whispering_forest"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.8,
+          "y": 0,
+          "z": -3
+        },
+        "max": {
+          "x": 3.8,
+          "y": 6,
+          "z": 3
+        }
+      },
+      "linkSources": [
+        "BAZAAR_PAVILION_BIOME_LINKS"
+      ]
+    },
+    "bzr_sunspire_spice_souk_vault_arch": {
+      "id": "bzr_sunspire_spice_souk_vault_arch",
+      "name": "日尖香料穹廊集市",
+      "nameEn": "Sunspire Spice Souk Vault Arch",
+      "packId": "pack_regional_bazaar_pavilions_and_plazas",
+      "domain": "buildings_civic",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "spice_souk_vault_arch",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands"
+      ],
+      "polityIds": [
+        "sunspire_sultanate"
+      ],
+      "beltIds": [
+        "copper_uplands",
+        "red_mesa"
+      ],
+      "tags": [
+        "amber_canyon_badlands",
+        "bazaar",
+        "regional_bazaar_pavilions_and_plazas",
+        "souk",
+        "spice_market",
+        "sunspire_sultanate"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.8,
+          "y": 0,
+          "z": -3
+        },
+        "max": {
+          "x": 3.8,
+          "y": 6,
+          "z": 3
+        }
+      },
+      "linkSources": [
+        "BAZAAR_PAVILION_BIOME_LINKS"
+      ]
+    },
     "brg_copperanvil_riveted_iron_truss_bridge": {
       "id": "brg_copperanvil_riveted_iron_truss_bridge",
       "name": "铜砧铆铁弓桁桥",
@@ -34116,6 +35580,280 @@
       },
       "linkSources": [
         "REGIONAL_BIOME_LINKS"
+      ]
+    },
+    "skm_copperanvil_runed_miners_hatchet": {
+      "id": "skm_copperanvil_runed_miners_hatchet",
+      "name": "铜砧符纹髯口矿工手斧",
+      "nameEn": "Copperanvil Riveted-Bronze Bearded Throwing Hatchet",
+      "packId": "pack_regional_dual_blades_and_throwing_arms",
+      "domain": "weapons_tools",
+      "category": "weapon_tool",
+      "baseClass": "IsekaiRelicAndGuildArtifactBase",
+      "tier": "T3",
+      "race": "dwarf",
+      "role": "dwarven_runed_throwing_hatchet",
+      "region": "copperanvil",
+      "subBiomes": [],
+      "polityIds": [
+        "commonwealth_copperanvil"
+      ],
+      "tags": [
+        "axe",
+        "copperanvil",
+        "dwarf",
+        "hatchet",
+        "miners_hatchet",
+        "one_handed",
+        "regional_skirmisher_arms",
+        "skirmisher",
+        "throwing_axe",
+        "tier_3",
+        "weapon"
+      ],
+      "voxelSizeMeters": 0.01,
+      "bounds": {
+        "min": {
+          "x": -0.18,
+          "y": 0,
+          "z": -0.08
+        },
+        "max": {
+          "x": 0.18,
+          "y": 0.64,
+          "z": 0.08
+        }
+      },
+      "linkSources": [
+        "SKIRMISHER_WEAPON_LINKS"
+      ]
+    },
+    "skm_greyharbor_boarding_parrying_dirk": {
+      "id": "skm_greyharbor_boarding_parrying_dirk",
+      "name": "灰港海锚接舷长匕",
+      "nameEn": "Greyharbor Fouled-Anchor Naval Boarding Dirk",
+      "packId": "pack_regional_dual_blades_and_throwing_arms",
+      "domain": "weapons_tools",
+      "category": "weapon_tool",
+      "baseClass": "IsekaiRelicAndGuildArtifactBase",
+      "tier": "T3",
+      "race": "human",
+      "role": "naval_officer_boarding_dirk",
+      "region": "greyharbor",
+      "subBiomes": [],
+      "polityIds": [
+        "kingdom_greyharbor_south"
+      ],
+      "tags": [
+        "boarding_dirk",
+        "dagger",
+        "dirk",
+        "greyharbor",
+        "naval",
+        "one_handed",
+        "parrying_dagger",
+        "regional_skirmisher_arms",
+        "skirmisher",
+        "tier_3",
+        "weapon"
+      ],
+      "voxelSizeMeters": 0.01,
+      "bounds": {
+        "min": {
+          "x": -0.14,
+          "y": 0,
+          "z": -0.06
+        },
+        "max": {
+          "x": 0.14,
+          "y": 0.66,
+          "z": 0.06
+        }
+      },
+      "linkSources": [
+        "SKIRMISHER_WEAPON_LINKS"
+      ]
+    },
+    "skm_ironthorn_frost_francisca_axe": {
+      "id": "skm_ironthorn_frost_francisca_axe",
+      "name": "铁棘霜纹飞掷法兰克斧",
+      "nameEn": "Ironthorn Frost-Etched Throwing Francisca Hatchet",
+      "packId": "pack_regional_dual_blades_and_throwing_arms",
+      "domain": "weapons_tools",
+      "category": "weapon_tool",
+      "baseClass": "IsekaiRelicAndGuildArtifactBase",
+      "tier": "T3",
+      "race": "human",
+      "role": "nordic_frost_throwing_francisca",
+      "region": "ironthorn",
+      "subBiomes": [],
+      "polityIds": [
+        "marches_ironthorn"
+      ],
+      "tags": [
+        "axe",
+        "francisca",
+        "frost",
+        "hatchet",
+        "ironthorn",
+        "one_handed",
+        "regional_skirmisher_arms",
+        "skirmisher",
+        "throwing_axe",
+        "tier_3",
+        "weapon"
+      ],
+      "voxelSizeMeters": 0.01,
+      "bounds": {
+        "min": {
+          "x": -0.17,
+          "y": 0,
+          "z": -0.07
+        },
+        "max": {
+          "x": 0.17,
+          "y": 0.62,
+          "z": 0.07
+        }
+      },
+      "linkSources": [
+        "SKIRMISHER_WEAPON_LINKS"
+      ]
+    },
+    "skm_morningstar_sunburst_main_gauche": {
+      "id": "skm_morningstar_sunburst_main_gauche",
+      "name": "晨星日芒镂空护手短剑",
+      "nameEn": "Morningstar Pierced-Sunburst Paladin Main-Gauche",
+      "packId": "pack_regional_dual_blades_and_throwing_arms",
+      "domain": "weapons_tools",
+      "category": "weapon_tool",
+      "baseClass": "IsekaiRelicAndGuildArtifactBase",
+      "tier": "T3",
+      "race": "human",
+      "role": "paladin_duelist_main_gauche",
+      "region": "morningstar",
+      "subBiomes": [],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "dagger",
+        "main_gauche",
+        "morningstar",
+        "one_handed",
+        "parrying_dagger",
+        "regional_skirmisher_arms",
+        "royal",
+        "skirmisher",
+        "tier_3",
+        "weapon"
+      ],
+      "voxelSizeMeters": 0.01,
+      "bounds": {
+        "min": {
+          "x": -0.16,
+          "y": 0,
+          "z": -0.09
+        },
+        "max": {
+          "x": 0.16,
+          "y": 0.66,
+          "z": 0.09
+        }
+      },
+      "linkSources": [
+        "SKIRMISHER_WEAPON_LINKS"
+      ]
+    },
+    "skm_silverwoods_leafguard_sai_blade": {
+      "id": "skm_silverwoods_leafguard_sai_blade",
+      "name": "银林叶护碧玉三叉钗",
+      "nameEn": "Silverwoods Pale-Silver Leafguard Parrying Sai",
+      "packId": "pack_regional_dual_blades_and_throwing_arms",
+      "domain": "weapons_tools",
+      "category": "weapon_tool",
+      "baseClass": "IsekaiRelicAndGuildArtifactBase",
+      "tier": "T3",
+      "race": "elf",
+      "role": "elven_leafguard_parrying_sai",
+      "region": "silverwoods",
+      "subBiomes": [],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "tags": [
+        "dagger",
+        "elf",
+        "emerald_bough",
+        "one_handed",
+        "parrying_dagger",
+        "regional_skirmisher_arms",
+        "sai",
+        "silverwoods",
+        "skirmisher",
+        "tier_3",
+        "weapon"
+      ],
+      "voxelSizeMeters": 0.009,
+      "bounds": {
+        "min": {
+          "x": -0.126,
+          "y": 0,
+          "z": -0.054
+        },
+        "max": {
+          "x": 0.126,
+          "y": 0.54,
+          "z": 0.054
+        }
+      },
+      "linkSources": [
+        "SKIRMISHER_WEAPON_LINKS"
+      ]
+    },
+    "skm_sunspire_curved_jambiya_dagger": {
+      "id": "skm_sunspire_curved_jambiya_dagger",
+      "name": "日尖鎏金新月弯匕",
+      "nameEn": "Sunspire Gilded-Filigree Curved Jambiya Dagger",
+      "packId": "pack_regional_dual_blades_and_throwing_arms",
+      "domain": "weapons_tools",
+      "category": "weapon_tool",
+      "baseClass": "IsekaiRelicAndGuildArtifactBase",
+      "tier": "T3",
+      "race": "desert_sultanate",
+      "role": "sultanate_curved_jambiya_dagger",
+      "region": "sunspire_desert",
+      "subBiomes": [],
+      "polityIds": [
+        "neutral_steppe_nomad_khanate"
+      ],
+      "tags": [
+        "curved_dagger",
+        "dagger",
+        "desert",
+        "jambiya",
+        "one_handed",
+        "regional_skirmisher_arms",
+        "skirmisher",
+        "sunspire",
+        "tier_3",
+        "weapon"
+      ],
+      "voxelSizeMeters": 0.009,
+      "bounds": {
+        "min": {
+          "x": -0.144,
+          "y": 0,
+          "z": -0.054
+        },
+        "max": {
+          "x": 0.144,
+          "y": 0.522,
+          "z": 0.054
+        }
+      },
+      "linkSources": [
+        "SKIRMISHER_WEAPON_LINKS"
       ]
     },
     "dwl_alp_larch_carved_chalet": {
@@ -38661,6 +40399,206 @@
         "WAYSTATION_BIOME_LINKS"
       ]
     },
+    "roy_emerald_carved_vanity_and_mirror": {
+      "id": "roy_emerald_carved_vanity_and_mirror",
+      "name": "翠枝榆木叶雕梳妆台与银镜",
+      "nameEn": "Emerald Carved Vanity and Mirror",
+      "packId": "pack_royal_chambers_and_scholar_studies",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "carved_dressing_vanity",
+      "subBiomes": [],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "tags": [
+        "carved_dressing_vanity",
+        "concord_emerald_bough",
+        "furnishing",
+        "grooming_and_adornment",
+        "noble_dressing_suite",
+        "royal_chambers_and_scholar_studies",
+        "royal_furnishing",
+        "scholar_study"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -0.75,
+          "y": 0,
+          "z": -0.575
+        },
+        "max": {
+          "x": 0.75,
+          "y": 2.1,
+          "z": 0.575
+        }
+      },
+      "linkSources": [
+        "ROYAL_FURNISHING_LINKS"
+      ]
+    },
+    "roy_ironthorn_tactician_relief_war_table": {
+      "id": "roy_ironthorn_tactician_relief_war_table",
+      "name": "铁棘堡铁箍橡木地形沙盘战台",
+      "nameEn": "Ironthorn Tactician Relief War Table",
+      "packId": "pack_royal_chambers_and_scholar_studies",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "tactician_war_table",
+      "subBiomes": [],
+      "polityIds": [
+        "marches_ironthorn"
+      ],
+      "tags": [
+        "furnishing",
+        "marches_ironthorn",
+        "royal_chambers_and_scholar_studies",
+        "royal_furnishing",
+        "scholar_study",
+        "strategic_planning",
+        "tactician_war_table",
+        "war_council_chamber"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.1,
+          "y": 0,
+          "z": -0.7
+        },
+        "max": {
+          "x": 1.1,
+          "y": 1.35,
+          "z": 0.7
+        }
+      },
+      "linkSources": [
+        "ROYAL_FURNISHING_LINKS"
+      ]
+    },
+    "roy_morningstar_sovereign_fourposter_bed": {
+      "id": "roy_morningstar_sovereign_fourposter_bed",
+      "name": "晨星胡桃木鎏金王冠四柱床",
+      "nameEn": "Morningstar Sovereign Four-Poster Bed",
+      "packId": "pack_royal_chambers_and_scholar_studies",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "sovereign_fourposter_bed",
+      "subBiomes": [],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "furnishing",
+        "kingdom_morningstar",
+        "royal_chambers_and_scholar_studies",
+        "royal_furnishing",
+        "royal_rest",
+        "scholar_study",
+        "sovereign_bedchamber",
+        "sovereign_fourposter_bed"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.025,
+          "y": 0,
+          "z": -1.15
+        },
+        "max": {
+          "x": 1.025,
+          "y": 2.65,
+          "z": 1.15
+        }
+      },
+      "linkSources": [
+        "ROYAL_FURNISHING_LINKS"
+      ]
+    },
+    "roy_noble_hound_hearth_velvet_pet_bed": {
+      "id": "roy_noble_hound_hearth_velvet_pet_bed",
+      "name": "王室猎犬炉畔丝绒华盖宠榻",
+      "nameEn": "Noble Hound Hearth Velvet Pet Bed",
+      "packId": "pack_royal_chambers_and_scholar_studies",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "canopy_hound_pet_bed",
+      "subBiomes": [],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "canopy_hound_pet_bed",
+        "companion_rest",
+        "furnishing",
+        "hearthside_companion_nook",
+        "kingdom_morningstar",
+        "royal_chambers_and_scholar_studies",
+        "royal_furnishing",
+        "scholar_study"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -0.6,
+          "y": 0,
+          "z": -0.45
+        },
+        "max": {
+          "x": 0.6,
+          "y": 1.1,
+          "z": 0.45
+        }
+      },
+      "linkSources": [
+        "ROYAL_FURNISHING_LINKS"
+      ]
+    },
+    "roy_silver_spire_grand_bookcase_alcove": {
+      "id": "roy_silver_spire_grand_bookcase_alcove",
+      "name": "银尖塔红木穹拱星仪书柜",
+      "nameEn": "Silver Spire Grand Bookcase Alcove",
+      "packId": "pack_royal_chambers_and_scholar_studies",
+      "domain": "furnishings",
+      "category": "furnishing",
+      "baseClass": "PlaceableInteriorFurnishingBase",
+      "role": "grand_library_bookcase",
+      "subBiomes": [],
+      "polityIds": [
+        "silver_spire_academy"
+      ],
+      "tags": [
+        "furnishing",
+        "grand_library_bookcase",
+        "grimoire_archive",
+        "royal_chambers_and_scholar_studies",
+        "royal_furnishing",
+        "scholar_study",
+        "scholar_study_library",
+        "silver_spire_academy"
+      ],
+      "voxelSizeMeters": 0.025,
+      "bounds": {
+        "min": {
+          "x": -1.05,
+          "y": 0,
+          "z": -0.45
+        },
+        "max": {
+          "x": 1.05,
+          "y": 2.65,
+          "z": 0.45
+        }
+      },
+      "linkSources": [
+        "ROYAL_FURNISHING_LINKS"
+      ]
+    },
     "ryl_great_hall_banquet_feast_table": {
       "id": "ryl_great_hall_banquet_feast_table",
       "name": "大厅胡桃木皇家盛宴长桌",
@@ -38850,6 +40788,191 @@
       },
       "linkSources": [
         "ROYAL_INTERIOR_LINKS"
+      ]
+    },
+    "art_ironthorn_tanners_hiderack_workshop": {
+      "id": "art_ironthorn_tanners_hiderack_workshop",
+      "name": "铁棘鞣皮晾架工坊",
+      "nameEn": "Ironthorn Tanner's Hide-Rack Workshop",
+      "packId": "pack_rural_artisan_cottages_and_mills",
+      "domain": "buildings_rural",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "tanners_hiderack_workshop",
+      "primarySubBiome": "alpine_frost_ridge",
+      "subBiomes": [
+        "alpine_frost_ridge"
+      ],
+      "polityIds": [
+        "marches_ironthorn"
+      ],
+      "beltIds": [
+        "snow_divide",
+        "white_horn_foothills",
+        "white_horn_range"
+      ],
+      "tags": [
+        "alpine_frost_ridge",
+        "artisan_workshop",
+        "hide_rack",
+        "marches_ironthorn",
+        "rural_artisan_cottages_and_mills",
+        "tannery"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.2,
+          "y": 0,
+          "z": -2.7
+        },
+        "max": {
+          "x": 3.2,
+          "y": 5.4,
+          "z": 2.7
+        }
+      },
+      "linkSources": [
+        "ARTISAN_BIOME_LINKS"
+      ]
+    },
+    "art_meadow_potters_kiln_cottage": {
+      "id": "art_meadow_potters_kiln_cottage",
+      "name": "晨星陶工窑屋",
+      "nameEn": "Meadow Potter's Kiln Cottage",
+      "packId": "pack_rural_artisan_cottages_and_mills",
+      "domain": "buildings_rural",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "potters_kiln_cottage",
+      "primarySubBiome": "dawncrest_alluvial_farmland",
+      "subBiomes": [
+        "dawncrest_alluvial_farmland",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "beltIds": [
+        "alluvial",
+        "eastmere_lowlands",
+        "windward_meadows"
+      ],
+      "tags": [
+        "artisan_workshop",
+        "ceramics",
+        "kingdom_morningstar",
+        "potter_kiln",
+        "rural_artisan_cottages_and_mills",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.2,
+          "y": 0,
+          "z": -2.6
+        },
+        "max": {
+          "x": 3.2,
+          "y": 5.5,
+          "z": 2.6
+        }
+      },
+      "linkSources": [
+        "ARTISAN_BIOME_LINKS"
+      ]
+    },
+    "art_silverwoods_weavers_loom_cottage": {
+      "id": "art_silverwoods_weavers_loom_cottage",
+      "name": "银镜林织锦廊屋",
+      "nameEn": "Silverwoods Weaver's Loom-Porch Cottage",
+      "packId": "pack_rural_artisan_cottages_and_mills",
+      "domain": "buildings_rural",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "weavers_loom_cottage",
+      "primarySubBiome": "ancient_dense_pinewood",
+      "subBiomes": [
+        "ancient_dense_pinewood",
+        "birch_sunlit_grove",
+        "whispering_forest"
+      ],
+      "polityIds": [
+        "concord_emerald_bough"
+      ],
+      "beltIds": [
+        "eastmere_woods",
+        "silverwoods"
+      ],
+      "tags": [
+        "artisan_workshop",
+        "concord_emerald_bough",
+        "dye_porch",
+        "rural_artisan_cottages_and_mills",
+        "weaver_loom",
+        "whispering_forest"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.2,
+          "y": 0,
+          "z": -2.6
+        },
+        "max": {
+          "x": 3.2,
+          "y": 5.5,
+          "z": 2.6
+        }
+      },
+      "linkSources": [
+        "ARTISAN_BIOME_LINKS"
+      ]
+    },
+    "art_sunspire_glassblowers_dome_atelier": {
+      "id": "art_sunspire_glassblowers_dome_atelier",
+      "name": "日尖琉璃穹炉工坊",
+      "nameEn": "Sunspire Glassblower's Dome-Furnace Atelier",
+      "packId": "pack_rural_artisan_cottages_and_mills",
+      "domain": "buildings_rural",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "glassblowers_dome_atelier",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands"
+      ],
+      "polityIds": [
+        "sunspire_sultanate"
+      ],
+      "beltIds": [
+        "copper_uplands",
+        "red_mesa"
+      ],
+      "tags": [
+        "amber_canyon_badlands",
+        "artisan_workshop",
+        "dome_furnace",
+        "glassblower",
+        "rural_artisan_cottages_and_mills",
+        "sunspire_sultanate"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.2,
+          "y": 0,
+          "z": -2.6
+        },
+        "max": {
+          "x": 3.2,
+          "y": 5.7,
+          "z": 2.6
+        }
+      },
+      "linkSources": [
+        "ARTISAN_BIOME_LINKS"
       ]
     },
     "frm_alluvial_windmill_grain_silo": {
@@ -41279,6 +43402,191 @@
       },
       "linkSources": [
         "INTERIOR_ROOM_LINKS"
+      ]
+    },
+    "trn_copperanvil_armored_ore_convoy_wagon": {
+      "id": "trn_copperanvil_armored_ore_convoy_wagon",
+      "name": "铜砧装甲运矿商车",
+      "nameEn": "Copperanvil Armored Ore Convoy Wagon",
+      "packId": "pack_tournament_pavilions_and_caravan_wagons",
+      "domain": "settlement_layouts",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "armored_ore_convoy_wagon",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands",
+        "terracotta_canyon"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil"
+      ],
+      "beltIds": [
+        "copper_uplands",
+        "red_mesa"
+      ],
+      "tags": [
+        "armored_wagon",
+        "caravan_wagon",
+        "commonwealth_copperanvil",
+        "ore_convoy",
+        "terracotta_canyon",
+        "tournament_pavilions_and_caravan_wagons"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -2.3,
+          "y": 0,
+          "z": -3.6
+        },
+        "max": {
+          "x": 2.3,
+          "y": 5.2,
+          "z": 3.6
+        }
+      },
+      "linkSources": [
+        "TOURNAMENT_WAGON_LINKS"
+      ]
+    },
+    "trn_morningstar_jousting_royal_box": {
+      "id": "trn_morningstar_jousting_royal_box",
+      "name": "晨星御览比武看台",
+      "nameEn": "Morningstar Jousting Royal Box",
+      "packId": "pack_tournament_pavilions_and_caravan_wagons",
+      "domain": "settlement_layouts",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "jousting_royal_box",
+      "primarySubBiome": "dawncrest_alluvial_farmland",
+      "subBiomes": [
+        "dawncrest_alluvial_farmland",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "beltIds": [
+        "alluvial",
+        "eastmere_lowlands",
+        "windward_meadows"
+      ],
+      "tags": [
+        "jousting_box",
+        "kingdom_morningstar",
+        "royal_stand",
+        "tournament_pavilion",
+        "tournament_pavilions_and_caravan_wagons",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.6,
+          "y": 0,
+          "z": -2.6
+        },
+        "max": {
+          "x": 3.6,
+          "y": 6.4,
+          "z": 2.6
+        }
+      },
+      "linkSources": [
+        "TOURNAMENT_WAGON_LINKS"
+      ]
+    },
+    "trn_sunspire_nomad_banquet_pavilion": {
+      "id": "trn_sunspire_nomad_banquet_pavilion",
+      "name": "日尖绿洲丝绸宴幕",
+      "nameEn": "Sunspire Nomad Banquet Pavilion",
+      "packId": "pack_tournament_pavilions_and_caravan_wagons",
+      "domain": "settlement_layouts",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "nomad_banquet_pavilion",
+      "primarySubBiome": "amber_canyon_badlands",
+      "subBiomes": [
+        "amber_canyon_badlands"
+      ],
+      "polityIds": [
+        "sunspire_sultanate"
+      ],
+      "beltIds": [
+        "copper_uplands",
+        "red_mesa"
+      ],
+      "tags": [
+        "amber_canyon_badlands",
+        "banquet_canopy",
+        "festival_pavilion",
+        "nomad_tent",
+        "sunspire_sultanate",
+        "tournament_pavilions_and_caravan_wagons"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -3.7,
+          "y": 0,
+          "z": -3.1
+        },
+        "max": {
+          "x": 3.7,
+          "y": 6.2,
+          "z": 3.1
+        }
+      },
+      "linkSources": [
+        "TOURNAMENT_WAGON_LINKS"
+      ]
+    },
+    "trn_wandering_troupe_bard_wagon": {
+      "id": "trn_wandering_troupe_bard_wagon",
+      "name": "流浪吟游戏团篷车",
+      "nameEn": "Wandering Troupe Bard Wagon",
+      "packId": "pack_tournament_pavilions_and_caravan_wagons",
+      "domain": "settlement_layouts",
+      "category": "complex",
+      "baseClass": "ArchitecturalBuildingBase",
+      "role": "wandering_troupe_bard_wagon",
+      "primarySubBiome": "dawncrest_alluvial_farmland",
+      "subBiomes": [
+        "dawncrest_alluvial_farmland",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_greyharbor_south"
+      ],
+      "beltIds": [
+        "alluvial",
+        "eastmere_lowlands",
+        "windward_meadows"
+      ],
+      "tags": [
+        "bard_wagon",
+        "caravan_wagon",
+        "kingdom_greyharbor_south",
+        "tournament_pavilions_and_caravan_wagons",
+        "traveling_stage",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.05,
+      "bounds": {
+        "min": {
+          "x": -2.2,
+          "y": 0,
+          "z": -3.6
+        },
+        "max": {
+          "x": 2.2,
+          "y": 5.2,
+          "z": 3.6
+        }
+      },
+      "linkSources": [
+        "TOURNAMENT_WAGON_LINKS"
       ]
     },
     "npc_town_emeraldbough_herbalist": {
@@ -44109,6 +46417,189 @@
       },
       "linkSources": [
         "REGIONAL_BIOME_LINKS"
+      ]
+    },
+    "pet_copperanvil_tunnel_badger_hound": {
+      "id": "pet_copperanvil_tunnel_badger_hound",
+      "name": "铜砧矿道獾犬",
+      "nameEn": "Copperanvil Tunnel Badger-Hound",
+      "packId": "pack_village_companions_and_working_beasts",
+      "domain": "pets",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "2",
+      "primarySubBiome": "commonwealth_copperanvil",
+      "subBiomes": [
+        "commonwealth_copperanvil",
+        "terracotta_canyon"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil"
+      ],
+      "tags": [
+        "badger",
+        "commonwealth_copperanvil",
+        "companion",
+        "homestead",
+        "hound",
+        "miner",
+        "pet",
+        "quadruped",
+        "terracotta_canyon",
+        "terrier",
+        "village"
+      ],
+      "voxelSizeMeters": 0.019,
+      "bounds": {
+        "min": {
+          "x": -0.1615,
+          "y": 0,
+          "z": -0.418
+        },
+        "max": {
+          "x": 0.1615,
+          "y": 0.456,
+          "z": 0.418
+        }
+      },
+      "linkSources": [
+        "COMPANION_PET_LINKS"
+      ]
+    },
+    "pet_highland_shepherd_collie_hound": {
+      "id": "pet_highland_shepherd_collie_hound",
+      "name": "高地牧羊柯利犬",
+      "nameEn": "Highland Shepherd Collie Hound",
+      "packId": "pack_village_companions_and_working_beasts",
+      "domain": "pets",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "1",
+      "primarySubBiome": "kingdom_morningstar",
+      "subBiomes": [
+        "kingdom_morningstar",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "collie",
+        "companion",
+        "dog",
+        "homestead",
+        "pet",
+        "quadruped",
+        "shepherd",
+        "village",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.02,
+      "bounds": {
+        "min": {
+          "x": -0.14,
+          "y": 0,
+          "z": -0.54
+        },
+        "max": {
+          "x": 0.14,
+          "y": 0.62,
+          "z": 0.54
+        }
+      },
+      "linkSources": [
+        "COMPANION_PET_LINKS"
+      ]
+    },
+    "pet_post_messenger_barn_owl": {
+      "id": "pet_post_messenger_barn_owl",
+      "name": "传信仓鸮",
+      "nameEn": "Messenger Barn-Owl",
+      "packId": "pack_village_companions_and_working_beasts",
+      "domain": "pets",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "2",
+      "primarySubBiome": "silver_spire_academy",
+      "subBiomes": [
+        "silver_spire_academy",
+        "whispering_forest"
+      ],
+      "polityIds": [
+        "neutral_astral_monastic_order"
+      ],
+      "tags": [
+        "avian",
+        "companion",
+        "courier",
+        "homestead",
+        "owl",
+        "pet",
+        "silver_spire_academy",
+        "village",
+        "whispering_forest",
+        "winged"
+      ],
+      "voxelSizeMeters": 0.018,
+      "bounds": {
+        "min": {
+          "x": -0.18,
+          "y": 0,
+          "z": -0.216
+        },
+        "max": {
+          "x": 0.18,
+          "y": 0.576,
+          "z": 0.216
+        }
+      },
+      "linkSources": [
+        "COMPANION_PET_LINKS"
+      ]
+    },
+    "pet_tavern_ginger_hearth_cat": {
+      "id": "pet_tavern_ginger_hearth_cat",
+      "name": "炉畔橘纹酒馆猫",
+      "nameEn": "Ginger Tavern Hearth Cat",
+      "packId": "pack_village_companions_and_working_beasts",
+      "domain": "pets",
+      "category": "fauna",
+      "baseClass": "ArticulatedCreatureSculptBase",
+      "tier": "1",
+      "primarySubBiome": "kingdom_morningstar",
+      "subBiomes": [
+        "kingdom_morningstar",
+        "wildflower_meadow"
+      ],
+      "polityIds": [
+        "kingdom_morningstar"
+      ],
+      "tags": [
+        "cat",
+        "companion",
+        "homestead",
+        "pet",
+        "quadruped",
+        "tabby",
+        "tavern",
+        "village",
+        "wildflower_meadow"
+      ],
+      "voxelSizeMeters": 0.017,
+      "bounds": {
+        "min": {
+          "x": -0.136,
+          "y": 0,
+          "z": -0.306
+        },
+        "max": {
+          "x": 0.136,
+          "y": 0.527,
+          "z": 0.306
+        }
+      },
+      "linkSources": [
+        "COMPANION_PET_LINKS"
       ]
     },
     "crt_cinder_emberwing_phoenix_raptor": {
