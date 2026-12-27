@@ -195,6 +195,25 @@ test('combat-vfx-lab.html, combatVfxLabApp.js, and KinematicCombatAndSpellVfx3D.
     );
   }
 
+  // Upgraded 7-style melee pooled geometries, ribbon overrides, and choreographer suppression
+  for (const token of [
+    'taperedLanceCone',
+    'supersonicCollarRing',
+    'curvedHexBuckler',
+    'polygonalCraterFissure',
+    'spawnPolearmThrust',
+    'spawnParryBuckler',
+    'spawnHammerCrater',
+    'suppressDefaultSlash',
+    'dualCross',
+    'doubleBand',
+  ]) {
+    assert.ok(vfxJs.includes(token), `KinematicCombatAndSpellVfx3D.js missing melee VFX token: ${token}`);
+  }
+  for (const helper of ['spawnPolearmThrust', 'spawnParryBuckler', 'spawnHammerCrater', 'suppressDefaultSlash']) {
+    assert.ok(appJs.includes(helper), `combatVfxLabApp.js missing melee VFX helper call: ${helper}`);
+  }
+
   // Entry wiring
   assert.ok(viteCfg.includes('combat-vfx-lab.html'));
   assert.ok(vitePagesCfg.includes('combat-vfx-lab.html'));

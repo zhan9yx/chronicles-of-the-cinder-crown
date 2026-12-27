@@ -30,13 +30,13 @@ import {
 } from '../engine/KinematicCombatAndSpellVfx3D.js';
 
 export const LAB_MELEE_PRESETS = Object.freeze([
-  { id: '1h_sword', label: '单手剑', kind: 'melee', hero: 'paladin', enemy: 'goblin_raider', action: 'lunge_slash', peakT: 0.14, hitT: 0.10, sparkColor: 0xbae6fd },
-  { id: '2h_greatsword', label: '双手大剑', kind: 'melee', hero: 'fighter', enemy: 'orc_berserker', action: 'heavy_cleave', peakT: 0.16, hitT: 0.12, sparkColor: 0xfbbf24 },
-  { id: '2h_hammer', label: '双手战锤', kind: 'melee', hero: 'barbarian', enemy: 'orc_berserker', action: 'heavy_cleave', peakT: 0.18, hitT: 0.14, sparkColor: 0xf59e0b },
-  { id: 'polearm', label: '长柄枪戟', kind: 'melee', hero: 'fighter', enemy: 'skeleton_pikeman', action: 'lunge_slash', peakT: 0.15, hitT: 0.11, sparkColor: 0x67e8f9 },
-  { id: 'dual_blades', label: '双持短刃', kind: 'melee', hero: 'rogue', enemy: 'goblin_raider', action: 'lunge_slash', peakT: 0.14, hitT: 0.10, sparkColor: 0xf472b6 },
-  { id: 'sword_shield_parry', label: '剑盾格挡', kind: 'melee', hero: 'paladin', enemy: 'skeleton_pikeman', action: 'shield_bash', peakT: 0.14, hitT: 0.08, sparkColor: 0x5eead4 },
-  { id: 'bow', label: '长弓射击', kind: 'melee', hero: 'ranger', enemy: 'goblin_raider', action: 'bow_draw_release', peakT: 0.24, hitT: 0.20, sparkColor: 0xa7f3d0 },
+  { id: '1h_sword', label: '单手剑', kind: 'melee', hero: 'paladin', enemy: 'goblin_raider', action: 'lunge_slash', peakT: 0.14, hitT: 0.11, sparkColor: 0x38bdf8, heroX: -0.92, enemyX: 1.48 },
+  { id: '2h_greatsword', label: '双手大剑', kind: 'melee', hero: 'fighter', enemy: 'orc_berserker', action: 'heavy_cleave', peakT: 0.16, hitT: 0.12, sparkColor: 0xf59e0b, heroX: -0.98, enemyX: 1.48 },
+  { id: '2h_hammer', label: '双手战锤', kind: 'melee', hero: 'barbarian', enemy: 'orc_berserker', action: 'heavy_cleave', peakT: 0.16, hitT: 0.11, sparkColor: 0xf59e0b, heroX: -0.95, enemyX: 1.45 },
+  { id: 'polearm', label: '长柄枪戟', kind: 'melee', hero: 'fighter', enemy: 'skeleton_pikeman', action: 'lunge_slash', peakT: 0.14, hitT: 0.10, sparkColor: 0x22d3ee, heroX: -1.35, enemyX: 1.55 },
+  { id: 'dual_blades', label: '双持短刃', kind: 'melee', hero: 'rogue', enemy: 'goblin_raider', action: 'lunge_slash', peakT: 0.14, hitT: 0.10, sparkColor: 0xf43f5e, heroX: -0.78, enemyX: 1.05 },
+  { id: 'sword_shield_parry', label: '剑盾格挡', kind: 'melee', hero: 'paladin', enemy: 'skeleton_pikeman', action: 'shield_bash', peakT: 0.14, hitT: 0.08, sparkColor: 0xfbbf24, heroX: -0.98, enemyX: 1.38 },
+  { id: 'bow', label: '长弓射击', kind: 'melee', hero: 'ranger', enemy: 'goblin_raider', action: 'bow_draw_release', peakT: 0.195, hitT: 0.175, sparkColor: 0x34d399, heroX: -1.45, enemyX: 1.60 },
 ]);
 
 export const LAB_SPELL_PRESETS = Object.freeze([
@@ -360,6 +360,8 @@ class CombatVfxLabController {
   }
 
   _ensureActorsForPreset(preset) {
+    const heroX = preset.heroX ?? HERO_POS.x;
+    const enemyX = preset.enemyX ?? ENEMY_POS.x;
     if (this._heroKey !== preset.hero) {
       if (this.heroGroup) this.actorsRoot.remove(this.heroGroup);
       this.heroGroup = HeroicMiniatureSculptor3D.buildCharacter(preset.hero);
@@ -367,7 +369,7 @@ class CombatVfxLabController {
       this.actorsRoot.add(this.heroGroup);
       this._heroKey = preset.hero;
     }
-    this.heroGroup.position.copy(HERO_POS);
+    this.heroGroup.position.set(heroX, 0, HERO_POS.z);
     this.heroGroup.rotation.set(0, Math.PI * 0.5, 0);
 
     if (this._enemyKey !== preset.enemy) {
@@ -377,7 +379,7 @@ class CombatVfxLabController {
       this.actorsRoot.add(this.enemyGroup);
       this._enemyKey = preset.enemy;
     }
-    this.enemyGroup.position.copy(ENEMY_POS);
+    this.enemyGroup.position.set(enemyX, 0, ENEMY_POS.z);
     this.enemyGroup.rotation.set(0, -Math.PI * 0.5, 0);
   }
 
@@ -427,35 +429,113 @@ class CombatVfxLabController {
     this.spellDirector.clearAll();
     this._ensureActorsForPreset(preset);
 
-    const origin = new THREE.Vector3(HERO_POS.x + 0.55, 1.05, HERO_POS.z);
-    const target = new THREE.Vector3(ENEMY_POS.x - 0.1, 1.0, ENEMY_POS.z);
-    const yaw = Math.atan2(target.x - HERO_POS.x, target.z - HERO_POS.z);
+    const heroPos = this.heroGroup.position;
+    const enemyPos = this.enemyGroup.position;
+    const origin = new THREE.Vector3(heroPos.x + 0.55, 1.05, heroPos.z);
+    const target = new THREE.Vector3(enemyPos.x - 0.12, 1.02, enemyPos.z);
+    const yaw = Math.atan2(target.x - heroPos.x, target.z - heroPos.z);
 
     if (preset.kind === 'melee') {
       if (preset.id === 'bow') {
         this.choreographer.playAction(this.heroGroup, 'bow_draw_release', {
-          targetPos: ENEMY_POS,
+          targetPos: enemyPos,
           targetGroup: this.enemyGroup,
         });
-        this.spellDirector.spawnSpellVfx('arrow', origin, target);
-      } else {
+        this.spellDirector.spawnSpellVfx('arrow', origin, target, undefined, {
+          flightTime: 0.24,
+        });
+      } else if (preset.id === 'polearm') {
         this.choreographer.playAction(this.heroGroup, preset.action, {
-          targetPos: ENEMY_POS,
+          targetPos: enemyPos,
           targetGroup: this.enemyGroup,
           suppressDefaultSlash: true,
         });
-        this.slashRibbons.spawnSlash(this.heroGroup, preset.id, {
+        this.spellDirector.spawnPolearmThrust(
+          new THREE.Vector3(heroPos.x + 0.42, 1.04, heroPos.z + 0.04),
+          new THREE.Vector3(enemyPos.x - 0.08, 1.04, enemyPos.z + 0.04),
+          { scale: 1.08, duration: 0.44 }
+        );
+      } else if (preset.id === 'sword_shield_parry') {
+        this.choreographer.playAction(this.heroGroup, preset.action, {
+          targetPos: enemyPos,
+          targetGroup: this.enemyGroup,
+          suppressDefaultSlash: true,
+        });
+        this.spellDirector.spawnParryBuckler(
+          new THREE.Vector3(heroPos.x + 1.18, 1.06, heroPos.z + 0.10),
+          { faceYaw: 0.62, radius: 0.90, duration: 0.46 }
+        );
+      } else if (preset.id === 'dual_blades') {
+        this.choreographer.playAction(this.heroGroup, preset.action, {
+          targetPos: enemyPos,
+          targetGroup: this.enemyGroup,
+          suppressDefaultSlash: true,
+        });
+        this.slashRibbons.spawnSlash(this.heroGroup, 'dual_blades', {
+          yaw,
+          heightOffset: 1.02,
+          dualCross: true,
+          crossMode: 'x_cross',
+          crossCenter: new THREE.Vector3(enemyPos.x - 0.16, 1.02, 0.06),
+          radius: 1.56,
+          width: 0.44,
+          arcSpan: THREE.MathUtils.degToRad(84),
+          roll: 0.663,
+          secondaryRoll: Math.PI - 0.663,
+          secondaryDelay: 0.015,
+        });
+      } else if (preset.id === '2h_hammer') {
+        this.choreographer.playAction(this.heroGroup, preset.action, {
+          targetPos: enemyPos,
+          targetGroup: this.enemyGroup,
+          suppressDefaultSlash: true,
+        });
+        this.slashRibbons.spawnSlash(this.heroGroup, '2h_hammer', {
+          yaw,
+          heightOffset: 0.90,
+          roll: Math.PI * 0.41,
+          pitch: 0.18,
+          radius: 1.76,
+          width: 1.08,
+        });
+        this.spellDirector.spawnHammerCrater(
+          { x: enemyPos.x - 0.14, y: 0.02, z: enemyPos.z },
+          { radius: 1.46, chunkCount: 18, duration: 0.68 }
+        );
+      } else if (preset.id === '2h_greatsword') {
+        this.choreographer.playAction(this.heroGroup, preset.action, {
+          targetPos: enemyPos,
+          targetGroup: this.enemyGroup,
+          suppressDefaultSlash: true,
+        });
+        this.slashRibbons.spawnSlash(this.heroGroup, '2h_greatsword', {
+          yaw,
+          heightOffset: 1.00,
+          roll: 0.36,
+          pitch: 0.10,
+          radius: 2.30,
+          width: 1.48,
+          doubleBand: true,
+        });
+      } else {
+        this.choreographer.playAction(this.heroGroup, preset.action, {
+          targetPos: enemyPos,
+          targetGroup: this.enemyGroup,
+          suppressDefaultSlash: true,
+        });
+        this.slashRibbons.spawnSlash(this.heroGroup, '1h_sword', {
           yaw,
           heightOffset: 1.04,
+          roll: 0.44,
+          pitch: 0.08,
+          radius: 2.16,
+          width: 1.08,
         });
-        if (preset.id === '2h_hammer') {
-          this.spellDirector.spawnShockRing({ x: ENEMY_POS.x - 0.15, y: 0.04, z: ENEMY_POS.z }, 1.65, 0xf59e0b, 0.36, true);
-        }
       }
     } else {
       if (preset.id === 'arcane' || preset.id === 'holy') {
         this.choreographer.playAction(this.heroGroup, 'arcane_chant_cast', {
-          targetPos: ENEMY_POS,
+          targetPos: enemyPos,
         });
       }
       this.spellDirector.spawnSpellVfx(preset.spellId, origin, target, () => {
@@ -489,17 +569,47 @@ class CombatVfxLabController {
       this.simElapsed >= (this.activePreset.hitT ?? 0.10)
     ) {
       this.hitTriggered = true;
-      const hitPos = new THREE.Vector3(ENEMY_POS.x - 0.18, 1.02, ENEMY_POS.z);
+      const heroPos = this.heroGroup.position;
+      const enemyPos = this.enemyGroup.position;
+      const id = this.activePreset.id;
+
+      if (id === 'sword_shield_parry') {
+        // spawnParryBuckler already drives the crisp golden 4-point cross-star + deflection sparks
+        this.spellDirector.triggerHitFlash(this.heroGroup, {
+          colorHex: 0xfef08a,
+          duration: 0.14,
+          intensity: 0.14,
+        });
+        return;
+      }
+
+      const hitX = id === 'bow'
+        ? THREE.MathUtils.lerp(heroPos.x + 0.55, enemyPos.x - 0.12, 0.85)
+        : enemyPos.x - 0.16;
+      const hitPos = new THREE.Vector3(hitX, 1.04, enemyPos.z + 0.04);
+      const sparkScale =
+        id === '2h_hammer' ? 0.48
+          : id === '2h_greatsword' ? 0.46
+            : id === 'dual_blades' ? 0.34
+              : 0.40;
+      const debrisCount =
+        id === '2h_hammer' ? 10
+          : id === '2h_greatsword' ? 18
+            : 14;
+      const primaryHex =
+        id === 'bow' ? 0xecfdf5
+          : id === 'dual_blades' ? 0xfff1f2
+            : 0xf8fafc;
       this.spellDirector.spawnHitspark(hitPos, {
-        primaryHex: 0xffffff,
+        primaryHex,
         secondaryHex: this.activePreset.sparkColor,
-        scale: this.activePreset.id === '2h_hammer' ? 0.62 : 0.46,
-        debrisCount: this.activePreset.id === '2h_hammer' ? 22 : 12,
+        scale: sparkScale,
+        debrisCount,
       });
       this.spellDirector.triggerHitFlash(this.enemyGroup, {
-        colorHex: 0xfff3c4,
+        colorHex: this.activePreset.sparkColor,
         duration: 0.14,
-        intensity: 0.52,
+        intensity: 0.22,
       });
     }
   }
