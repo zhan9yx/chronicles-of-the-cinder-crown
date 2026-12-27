@@ -194,6 +194,7 @@ var _gutter_runoff_01: float = 0.0
 var _specular_response_01: float = 0.0
 var _sky_overcast_01: float = 0.18
 var _explicit_condition_id: String = ""
+var _biome_context: Dictionary = {}
 var _last_lighting_frame: Dictionary = {}
 var _is_shut_down: bool = false
 
@@ -551,6 +552,69 @@ func set_base_wind_direction(dir_xz: Vector3) -> void:
 	_sync_downstream_materials()
 
 
+## Set live ecological biome, belt, sub-biome, elevation, and canopy context so
+## atmosphere fog, sky tints, and under-canopy dimming route through SeedLightingFrame.
+func set_biome_context(ctx: Dictionary) -> Dictionary:
+	if ctx.is_empty():
+		var had_ctx: bool = not _biome_context.is_empty()
+		_biome_context.clear()
+		if had_ctx:
+			_apply_atmosphere_state(false, true, false)
+		return {}
+
+	var biome_id: String = str(ctx.get("biome_id", "")).strip_edges().to_lower()
+	var belt_id: String = str(ctx.get("belt_id", "")).strip_edges().to_lower()
+	var sub_biome_id: String = str(ctx.get("sub_biome_id", "")).strip_edges().to_lower()
+	var elev_m: float = float(ctx.get("elevation_m", ctx.get("altitude_m", 0.0)))
+	if not is_finite(elev_m):
+		elev_m = 0.0
+	var canopy_band: String = str(ctx.get("canopy_band", "")).strip_edges()
+	var canopy_density: float = clampf(float(ctx.get("canopy_density", 0.0)), 0.0, 1.0)
+	if not is_finite(canopy_density):
+		canopy_density = 0.0
+
+	var next_ctx: Dictionary = {
+		"biome_id": biome_id,
+		"belt_id": belt_id,
+		"sub_biome_id": sub_biome_id,
+		"elevation_m": elev_m,
+		"altitude_m": elev_m,
+		"canopy_band": canopy_band,
+		"canopy_density": canopy_density,
+	}
+	for opt_key: String in [
+		"fog_density_mult",
+		"sky_tint",
+		"sky_tint_weight",
+		"ambient_tint",
+		"ambient_tint_weight",
+		"under_canopy_dim",
+		"temperature_c",
+	]:
+		if ctx.has(opt_key):
+			next_ctx[opt_key] = ctx[opt_key]
+
+	var changed: bool = (
+		_biome_context.is_empty()
+		or str(_biome_context.get("biome_id", "")) != biome_id
+		or str(_biome_context.get("belt_id", "")) != belt_id
+		or str(_biome_context.get("sub_biome_id", "")) != sub_biome_id
+		or str(_biome_context.get("canopy_band", "")) != canopy_band
+		or absf(float(_biome_context.get("canopy_density", 0.0)) - canopy_density) >= 0.04
+		or absf(float(_biome_context.get("elevation_m", 0.0)) - elev_m) >= 8.0
+	)
+	_biome_context = next_ctx
+	if sub_biome_id == "alpine_frost_ridge" or biome_id == "alpine_snowpeak" or elev_m >= 165.0:
+		_alpine_sky = true
+	if changed:
+		_apply_atmosphere_state(false, true, false)
+	return _biome_context.duplicate(true)
+
+
+func get_biome_context() -> Dictionary:
+	return _biome_context.duplicate(true)
+
+
 ## Switch everyday Opt 2 weather state (never triggers Opt 3 anomalous events).
 func set_everyday_weather(weather: Variant) -> Dictionary:
 	_explicit_condition_id = ""
@@ -698,7 +762,7 @@ func get_last_lighting_frame() -> Dictionary:
 ## Pure state/intent producer: returns canonical weather & time intent without mutating scene nodes.
 func produce_lighting_intent() -> Dictionary:
 	var ev: Dictionary = _get_everyday_profile(everyday_weather)
-	return {
+	var intent: Dictionary = {
 		"producer": "SeedAtmosphereWeatherV2",
 		"time_of_day_h": fposmod(day_phase01 * 24.0, 24.0),
 		"day_phase01": fposmod(day_phase01, 1.0),
@@ -713,6 +777,9 @@ func produce_lighting_intent() -> Dictionary:
 		"anomalous_active": _anomalous_mode != AnomalousEventMode.NONE,
 		"quality_tier": SeedLightingFrame.normalize_quality_tier(quality_tier),
 	}
+	if not _biome_context.is_empty():
+		intent["biome_atmo"] = _biome_context.duplicate(true)
+	return intent
 
 
 func get_everyday_weather_name() -> String:
@@ -878,6 +945,7 @@ func shutdown() -> Dictionary:
 	_gutter_runoff_01 = 0.0
 	_specular_response_01 = 0.0
 	_explicit_condition_id = ""
+	_biome_context.clear()
 	_is_shut_down = true
 
 	return {

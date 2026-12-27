@@ -1357,6 +1357,219 @@ static func resolve_lighting_frame(
 	return resolve_all_conditions_frame(tier_in, clock_leg, weather_in, biome_leg, interior_leg, opts_in)
 
 
+const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
+	"birch_sunlit_grove": {
+		"fog_density_mult": 1.05,
+		"sky_tint": Color(0.84, 0.92, 0.98, 1.0),
+		"sky_tint_weight": 0.12,
+		"ambient_tint": Color(0.56, 0.66, 0.48, 1.0),
+		"ambient_tint_weight": 0.14,
+		"under_canopy_dim": 0.88,
+	},
+	"ancient_dense_pinewood": {
+		"fog_density_mult": 1.32,
+		"sky_tint": Color(0.56, 0.68, 0.64, 1.0),
+		"sky_tint_weight": 0.18,
+		"ambient_tint": Color(0.24, 0.40, 0.30, 1.0),
+		"ambient_tint_weight": 0.28,
+		"under_canopy_dim": 0.62,
+	},
+	"mistfen_willow_mire": {
+		"fog_density_mult": 1.65,
+		"sky_tint": Color(0.64, 0.76, 0.72, 1.0),
+		"sky_tint_weight": 0.24,
+		"ambient_tint": Color(0.28, 0.44, 0.40, 1.0),
+		"ambient_tint_weight": 0.26,
+		"under_canopy_dim": 0.74,
+	},
+	"highland_windswept_larch": {
+		"fog_density_mult": 0.90,
+		"sky_tint": Color(0.76, 0.86, 0.98, 1.0),
+		"sky_tint_weight": 0.16,
+		"ambient_tint": Color(0.40, 0.54, 0.72, 1.0),
+		"ambient_tint_weight": 0.16,
+		"under_canopy_dim": 0.86,
+	},
+	"alpine_frost_ridge": {
+		"fog_density_mult": 0.70,
+		"sky_tint": Color(0.66, 0.82, 1.0, 1.0),
+		"sky_tint_weight": 0.22,
+		"ambient_tint": Color(0.36, 0.56, 0.88, 1.0),
+		"ambient_tint_weight": 0.22,
+		"under_canopy_dim": 0.92,
+	},
+	"cinder_charred_thicket": {
+		"fog_density_mult": 1.38,
+		"sky_tint": Color(0.76, 0.50, 0.36, 1.0),
+		"sky_tint_weight": 0.22,
+		"ambient_tint": Color(0.54, 0.34, 0.26, 1.0),
+		"ambient_tint_weight": 0.22,
+		"under_canopy_dim": 0.82,
+	},
+	"coastal_saltmarsh_harbor": {
+		"fog_density_mult": 1.12,
+		"sky_tint": Color(0.74, 0.88, 0.96, 1.0),
+		"sky_tint_weight": 0.14,
+		"ambient_tint": Color(0.46, 0.62, 0.76, 1.0),
+		"ambient_tint_weight": 0.14,
+		"under_canopy_dim": 0.92,
+	},
+	"steppe_windgrass_plateau": {
+		"fog_density_mult": 0.88,
+		"sky_tint": Color(0.88, 0.86, 0.76, 1.0),
+		"sky_tint_weight": 0.12,
+		"ambient_tint": Color(0.60, 0.58, 0.46, 1.0),
+		"ambient_tint_weight": 0.10,
+		"under_canopy_dim": 0.98,
+	},
+	"amber_canyon_badlands": {
+		"fog_density_mult": 1.16,
+		"sky_tint": Color(0.95, 0.72, 0.46, 1.0),
+		"sky_tint_weight": 0.24,
+		"ambient_tint": Color(0.76, 0.56, 0.36, 1.0),
+		"ambient_tint_weight": 0.22,
+		"under_canopy_dim": 0.96,
+	},
+	"dawncrest_alluvial_farmland": {
+		"fog_density_mult": 0.96,
+		"sky_tint": Color(0.92, 0.89, 0.78, 1.0),
+		"sky_tint_weight": 0.10,
+		"ambient_tint": Color(0.62, 0.60, 0.48, 1.0),
+		"ambient_tint_weight": 0.08,
+		"under_canopy_dim": 0.95,
+	},
+	"underdark_mycelium_cavern": {
+		"fog_density_mult": 1.58,
+		"sky_tint": Color(0.16, 0.38, 0.52, 1.0),
+		"sky_tint_weight": 0.32,
+		"ambient_tint": Color(0.18, 0.44, 0.56, 1.0),
+		"ambient_tint_weight": 0.32,
+		"under_canopy_dim": 0.48,
+	},
+	"deepwell_salt_karst_darkriver": {
+		"fog_density_mult": 1.45,
+		"sky_tint": Color(0.18, 0.30, 0.46, 1.0),
+		"sky_tint_weight": 0.28,
+		"ambient_tint": Color(0.20, 0.34, 0.50, 1.0),
+		"ambient_tint_weight": 0.28,
+		"under_canopy_dim": 0.56,
+	},
+}
+
+
+## Resolve sub-biome and under-canopy lighting modulation without perturbing default
+## calibration frames when biome_atmo omits sub-biome, canopy, and elevation hints.
+static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionary:
+	var biome_id: String = str(biome_atmo.get("biome_id", "temperate_coastal")).strip_edges().to_lower()
+	var sub_biome_id: String = str(biome_atmo.get("sub_biome_id", "")).strip_edges().to_lower()
+	var belt_id: String = str(biome_atmo.get("belt_id", "")).strip_edges().to_lower()
+	var canopy_band: String = str(biome_atmo.get("canopy_band", "")).strip_edges()
+	var canopy_norm: String = canopy_band.to_lower().replace("_", "")
+	var canopy_density: float = clampf(float(biome_atmo.get("canopy_density", 0.0)), 0.0, 1.0)
+	if not is_finite(canopy_density):
+		canopy_density = 0.0
+	var elev_m: float = clampf(float(biome_atmo.get("elevation_m", biome_atmo.get("altitude_m", 0.0))), -250.0, 4000.0)
+	if not is_finite(elev_m):
+		elev_m = 0.0
+
+	var has_explicit_fog: bool = biome_atmo.has("fog_density_mult")
+	var has_explicit_sky: bool = biome_atmo.has("sky_tint") and float(biome_atmo.get("sky_tint_weight", 0.0)) > 0.0
+	var has_explicit_amb: bool = biome_atmo.has("ambient_tint") and float(biome_atmo.get("ambient_tint_weight", 0.0)) > 0.0
+	var has_explicit_dim: bool = biome_atmo.has("under_canopy_dim")
+
+	var fog_mult: float = 1.0
+	var sky_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+	var sky_w: float = 0.0
+	var amb_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+	var amb_w: float = 0.0
+	var canopy_dim: float = 1.0
+	var has_mood: bool = has_explicit_fog or has_explicit_sky or has_explicit_amb or has_explicit_dim
+
+	if SUB_BIOME_LIGHTING_MOODS.has(sub_biome_id):
+		var preset: Dictionary = SUB_BIOME_LIGHTING_MOODS[sub_biome_id] as Dictionary
+		fog_mult = float(preset["fog_density_mult"])
+		sky_tint = preset["sky_tint"] as Color
+		sky_w = float(preset["sky_tint_weight"])
+		amb_tint = preset["ambient_tint"] as Color
+		amb_w = float(preset["ambient_tint_weight"])
+		canopy_dim = float(preset["under_canopy_dim"])
+		has_mood = true
+	elif biome_id in ["whispering_forest", "emerald_forest"] and (canopy_density >= 0.6 or canopy_norm == "forestinterior"):
+		fog_mult = 1.24
+		sky_tint = Color(0.58, 0.72, 0.66, 1.0)
+		sky_w = 0.14
+		amb_tint = Color(0.24, 0.42, 0.30, 1.0)
+		amb_w = 0.24
+		canopy_dim = 0.68
+		has_mood = true
+	elif biome_id in ["alpine_snowpeak", "highland_alpine"] or elev_m >= 120.0:
+		var alpine_t: float = clampf((elev_m - 90.0) / 140.0, 0.25 if biome_id in ["alpine_snowpeak", "highland_alpine"] else 0.0, 1.0)
+		if alpine_t > 0.01:
+			fog_mult = lerpf(1.0, 0.72, alpine_t)
+			sky_tint = Color(0.66, 0.82, 1.0, 1.0)
+			sky_w = 0.20 * alpine_t
+			amb_tint = Color(0.36, 0.56, 0.88, 1.0)
+			amb_w = 0.18 * alpine_t
+			has_mood = true
+	elif biome_id in ["terracotta_canyon", "arid_desert"]:
+		fog_mult = 1.12
+		sky_tint = Color(0.95, 0.72, 0.46, 1.0)
+		sky_w = 0.18
+		amb_tint = Color(0.76, 0.56, 0.36, 1.0)
+		amb_w = 0.16
+		has_mood = true
+	elif biome_id in ["deepwell_subterranean", "underdark"]:
+		fog_mult = 1.50
+		sky_tint = Color(0.16, 0.36, 0.50, 1.0)
+		sky_w = 0.30
+		amb_tint = Color(0.18, 0.42, 0.54, 1.0)
+		amb_w = 0.30
+		canopy_dim = 0.52
+		has_mood = true
+
+	# Dense canopy shade & emerald/moss mist lift whenever canopy_density >= 0.6 or ForestInterior
+	if canopy_density >= 0.60 or canopy_norm == "forestinterior":
+		var dense_t: float = clampf((maxf(canopy_density, 0.62) - 0.50) / 0.42, 0.25, 1.0)
+		canopy_dim = minf(canopy_dim, lerpf(0.84, 0.58, dense_t))
+		var moss_mist := Color(0.24, 0.42, 0.30, 1.0)
+		if amb_w <= 0.001:
+			amb_tint = moss_mist
+			amb_w = 0.26 * dense_t
+		else:
+			amb_tint = amb_tint.lerp(moss_mist, 0.45 * dense_t)
+			amb_w = maxf(amb_w, 0.24 * dense_t)
+		fog_mult = maxf(fog_mult, lerpf(1.08, 1.30, dense_t))
+		has_mood = true
+
+	# Respect explicit caller overrides in biome_atmo
+	if has_explicit_fog:
+		fog_mult = float(biome_atmo["fog_density_mult"])
+	if has_explicit_sky:
+		sky_tint = _extract_color(biome_atmo["sky_tint"], sky_tint)
+		sky_w = float(biome_atmo["sky_tint_weight"])
+	if has_explicit_amb:
+		amb_tint = _extract_color(biome_atmo["ambient_tint"], amb_tint)
+		amb_w = float(biome_atmo["ambient_tint_weight"])
+	if has_explicit_dim:
+		canopy_dim = float(biome_atmo["under_canopy_dim"])
+
+	return {
+		"has_mood": has_mood,
+		"biome_id": biome_id,
+		"sub_biome_id": sub_biome_id,
+		"belt_id": belt_id,
+		"canopy_band": canopy_band,
+		"canopy_density": canopy_density,
+		"elevation_m": elev_m,
+		"fog_density_mult": clampf(fog_mult, 0.5, 2.0),
+		"sky_tint": sky_tint,
+		"sky_tint_weight": clampf(sky_w, 0.0, 0.35),
+		"ambient_tint": amb_tint,
+		"ambient_tint_weight": clampf(amb_w, 0.0, 0.35),
+		"under_canopy_dim": clampf(canopy_dim, 0.35, 1.0),
+	}
+
+
 ## Pure deterministic M1-02 all-conditions resolver:
 ## QualityProfile + WorldClock + WeatherState + BiomeAtmosphere + InteriorExposure
 ## -> ResolvedLightingFrame
@@ -1433,13 +1646,19 @@ static func resolve_all_conditions_frame(
 	var interior_ssao_scale: float = clampf(float(interior_exposure.get("ssao_scale", lerpf(1.0, 1.12, enclosure_01))), 0.75, 1.35)
 	var voxel_gi_preferred: bool = bool(interior_exposure.get("voxel_gi_preferred", enclosure_01 >= 0.5 and bool(tier_profile.get("voxel_gi_indoor_candidate", false))))
 
-	# BiomeAtmosphere resolution
-	var biome_id: String = str(biome_atmo.get("biome_id", "temperate_coastal")).strip_edges().to_lower()
-	var biome_fog_mult: float = clampf(float(biome_atmo.get("fog_density_mult", 1.0)), 0.5, 2.0)
-	var biome_altitude_m: float = clampf(float(biome_atmo.get("altitude_m", 0.0)), -100.0, 4000.0)
+	# BiomeAtmosphere + Sub-Biome / Under-Canopy mood resolution
+	var biome_mood: Dictionary = resolve_sub_biome_lighting_mood(biome_atmo)
+	var biome_id: String = str(biome_mood["biome_id"])
+	var biome_sub_id: String = str(biome_mood["sub_biome_id"])
+	var biome_belt_id: String = str(biome_mood["belt_id"])
+	var biome_canopy_band: String = str(biome_mood["canopy_band"])
+	var biome_canopy_density: float = float(biome_mood["canopy_density"])
+	var biome_fog_mult: float = float(biome_mood["fog_density_mult"])
+	var biome_altitude_m: float = float(biome_mood["elevation_m"])
 	var altitude_clarity: float = clampf(1.0 - maxf(biome_altitude_m - 200.0, 0.0) / 6000.0, 0.72, 1.0)
-	var biome_sky_tint_w: float = clampf(float(biome_atmo.get("sky_tint_weight", 0.0)), 0.0, 0.35)
-	var biome_amb_tint_w: float = clampf(float(biome_atmo.get("ambient_tint_weight", 0.0)), 0.0, 0.35)
+	var biome_sky_tint_w: float = float(biome_mood["sky_tint_weight"])
+	var biome_amb_tint_w: float = float(biome_mood["ambient_tint_weight"])
+	var biome_canopy_dim: float = float(biome_mood["under_canopy_dim"])
 
 	var wind_vec: Vector3 = _extract_vector3(weather_state.get("wind_vec", weather_state.get("wind_vector", Vector3(3.2, 0.0, -1.2))))
 	var anomalous_mode: String = normalize_anomalous_mode(weather_state.get("anomalous_mode", "none"))
@@ -1614,13 +1833,19 @@ static func resolve_all_conditions_frame(
 		var night_vf: float = night_base_vf * night_scale * biome_fog_mult * altitude_clarity * interior_fog_damp
 		base_vf_density = clampf(night_vf, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
-	# Apply optional BiomeAtmosphere tints
-	if biome_sky_tint_w > 0.0 and biome_atmo.has("sky_tint"):
-		var b_sky: Color = _extract_color(biome_atmo["sky_tint"], sky_horizon)
+	# Apply BiomeAtmosphere + sub-biome + under-canopy tints and canopy dimming
+	if biome_sky_tint_w > 0.0:
+		var b_sky: Color = biome_mood["sky_tint"] as Color
 		sky_horizon = sky_horizon.lerp(b_sky, biome_sky_tint_w)
-	if biome_amb_tint_w > 0.0 and biome_atmo.has("ambient_tint"):
-		var b_amb: Color = _extract_color(biome_atmo["ambient_tint"], ambient_color)
+		if biome_sub_id == "alpine_frost_ridge" or biome_altitude_m >= 120.0:
+			sky_top = sky_top.lerp(b_sky, biome_sky_tint_w * 0.45)
+	if biome_amb_tint_w > 0.0:
+		var b_amb: Color = biome_mood["ambient_tint"] as Color
 		ambient_color = ambient_color.lerp(b_amb, biome_amb_tint_w)
+	if bool(biome_mood["has_mood"]) and biome_canopy_dim < 0.999 and not anomalous_active:
+		sun_energy *= lerpf(1.0, biome_canopy_dim, 0.85)
+		ambient_energy *= lerpf(1.0, biome_canopy_dim, 0.55)
+		vf_albedo = vf_albedo.lerp(biome_mood["ambient_tint"] as Color, clampf(biome_amb_tint_w * 0.65, 0.0, 0.25))
 
 	# Apply InteriorExposure modulation cleanly
 	ambient_energy = maxf(ambient_energy * interior_amb_scale, 0.05)
@@ -1814,8 +2039,14 @@ static func resolve_all_conditions_frame(
 		},
 		"biome_atmo": {
 			"biome_id": biome_id,
+			"sub_biome_id": biome_sub_id,
+			"belt_id": biome_belt_id,
+			"canopy_band": biome_canopy_band,
+			"canopy_density": biome_canopy_density,
+			"elevation_m": biome_altitude_m,
 			"fog_density_mult": biome_fog_mult,
 			"altitude_m": biome_altitude_m,
+			"under_canopy_dim": biome_canopy_dim,
 			"temperature_c": temperature_c,
 		},
 		"interior_exposure": {
@@ -3745,6 +3976,8 @@ static func submit_producer_intent(
 		]:
 			if intent.has(k):
 				merged[k] = intent[k]
+		if intent.has("biome_atmo") and intent["biome_atmo"] is Dictionary:
+			merged["biome_atmo"] = (intent["biome_atmo"] as Dictionary).duplicate(true)
 
 	if update_anomalous:
 		if intent.has("anomalous_mode"):

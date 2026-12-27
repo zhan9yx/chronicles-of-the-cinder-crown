@@ -3,6 +3,7 @@ extends RefCounted
 const Layout = preload("res://scripts/seed_ecotone_layout.gd")
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
+const RULES_PATH := "res://data/full_catalog_biome_rules.json"
 const ENTER_M := [460.0, 155.0]
 const LEAVE_M := [548.0, 220.0]
 const TIER_LODS := {"low": 2, "medium": 1, "high": 0, "ultra": 0}
@@ -51,6 +52,12 @@ var _telemetry: Dictionary = {}
 var _active_batch_nodes: Dictionary = {} # instance_id: int -> MultiMeshInstance3D
 var _active_macro_batch_ids: Dictionary = {} # instance_id: int -> true
 var _store_headless_transform_meta: bool = false
+var _sub_biomes: Dictionary = {}
+var _belt_to_sub_biomes: Dictionary = {}
+var _biome_aliases: Dictionary = {}
+var _atlas_belts: Array = []
+var _belt_cell_cache: Dictionary = {}
+var _sub_biomes_loaded: bool = false
 
 
 ## Terrain and clearance facts for the band planner, read from the streamed
@@ -201,6 +208,9 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 	_detail_ids.clear()
 	_lattices.clear()
 	_towns.clear()
+	_atlas_belts = (atlas.get("belts", []) as Array).duplicate(true)
+	_belt_cell_cache.clear()
+	_load_sub_biome_rules()
 	_reset_telemetry()
 	for site: Dictionary in atlas.get("sites", []):
 		if site.kind == "town":
@@ -221,9 +231,128 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 				_layer_live[layer] = true
 
 
+func _load_sub_biome_rules() -> void:
+	if _sub_biomes_loaded:
+		return
+	_sub_biomes_loaded = true
+	_sub_biomes.clear()
+	_belt_to_sub_biomes.clear()
+	_biome_aliases.clear()
+	if not FileAccess.file_exists(RULES_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH))
+	if not (parsed is Dictionary):
+		return
+	var doc: Dictionary = parsed as Dictionary
+	var aliases_v: Variant = doc.get("biome_aliases", {})
+	if aliases_v is Dictionary:
+		_biome_aliases = (aliases_v as Dictionary).duplicate(true)
+	var subs_v: Variant = doc.get("sub_biomes", {})
+	if not (subs_v is Dictionary):
+		return
+	_sub_biomes = (subs_v as Dictionary).duplicate(true)
+	for sb_k: Variant in _sub_biomes.keys():
+		var sb_id: String = str(sb_k)
+		var sb: Dictionary = _sub_biomes[sb_k] as Dictionary
+		for belt_v: Variant in (sb.get("belt_ids", []) as Array):
+			var belt_id: String = str(belt_v).strip_edges().to_lower()
+			if belt_id.is_empty():
+				continue
+			if not _belt_to_sub_biomes.has(belt_id):
+				_belt_to_sub_biomes[belt_id] = []
+			(_belt_to_sub_biomes[belt_id] as Array).append(sb_id)
+
+
+func resolve_sub_biome_id(belt_id: String, biome_id: String, elevation_m: float = 0.0, canopy_density: float = 0.0) -> String:
+	_load_sub_biome_rules()
+	if _sub_biomes.is_empty():
+		return ""
+	var norm_belt: String = belt_id.strip_edges().to_lower()
+	var norm_biome: String = biome_id.strip_edges().to_lower()
+	var macro_biome: String = str(_biome_aliases.get(norm_biome, norm_biome))
+	var candidates: Array = []
+	if not norm_belt.is_empty() and _belt_to_sub_biomes.has(norm_belt):
+		candidates = (_belt_to_sub_biomes[norm_belt] as Array).duplicate()
+	for sb_k: Variant in _sub_biomes.keys():
+		var sb_id: String = str(sb_k)
+		if sb_id in candidates:
+			continue
+		var sb: Dictionary = _sub_biomes[sb_k] as Dictionary
+		if str(sb.get("macro_biome", "")) == macro_biome:
+			candidates.append(sb_id)
+	if candidates.is_empty():
+		return ""
+	var best_id: String = ""
+	var best_score: float = -1000.0
+	for sb_id_v: Variant in candidates:
+		var sb_id: String = str(sb_id_v)
+		var sb: Dictionary = _sub_biomes[sb_id] as Dictionary
+		var score: float = 0.0
+		var belts: Array = sb.get("belt_ids", []) as Array
+		if not norm_belt.is_empty() and norm_belt in belts:
+			score += 10.0
+		if str(sb.get("macro_biome", "")) == macro_biome:
+			score += 4.0
+		var elev_band: Array = sb.get("elevation_band_m", []) as Array
+		if elev_band.size() >= 2:
+			var lo_e: float = float(elev_band[0])
+			var hi_e: float = float(elev_band[1])
+			if elevation_m >= lo_e and elevation_m <= hi_e:
+				score += 2.0
+			else:
+				score -= minf(minf(absf(elevation_m - lo_e), absf(elevation_m - hi_e)) / 80.0, 2.5)
+		var c_band: Array = sb.get("canopy_density_range", []) as Array
+		if c_band.size() >= 2:
+			var lo_c: float = float(c_band[0])
+			var hi_c: float = float(c_band[1])
+			if canopy_density >= lo_c and canopy_density <= hi_c:
+				score += 1.5
+			else:
+				score -= minf(absf(canopy_density - lo_c), absf(canopy_density - hi_c)) * 2.0
+		if score > best_score:
+			best_score = score
+			best_id = sb_id
+	return best_id
+
+
+func get_sub_biome_profile(sub_biome_id: String) -> Dictionary:
+	_load_sub_biome_rules()
+	if not _sub_biomes.has(sub_biome_id):
+		return {}
+	return (_sub_biomes[sub_biome_id] as Dictionary).duplicate(true)
+
+
+func _resolve_belt_id_at(point: Vector2) -> String:
+	if _atlas_belts.is_empty():
+		return ""
+	var cell := Vector2i((point / 32.0).floor())
+	if _belt_cell_cache.has(cell):
+		return str(_belt_cell_cache[cell])
+	if _belt_cell_cache.size() > 10000:
+		_belt_cell_cache.clear()
+	var belt_info: Dictionary = Plan.resolve_biome_belt(point, {"belts": _atlas_belts}, "")
+	var belt_id: String = str(belt_info.get("belt_id", "")).strip_edges().to_lower()
+	_belt_cell_cache[cell] = belt_id
+	return belt_id
+
+
+func _band_canopy_density_hint(band_id: int) -> float:
+	match band_id:
+		Plan.Band.FOREST_INTERIOR:
+			return 0.78
+		Plan.Band.RIPARIAN:
+			return 0.48
+		Plan.Band.WOODLAND_EDGE:
+			return 0.36
+		Plan.Band.TREELINE:
+			return 0.24
+		_:
+			return 0.12
+
+
 func _reset_telemetry() -> void:
 	_telemetry = {"placed_by_layer": [0, 0, 0, 0, 0, 0], "slots_by_layer": [0, 0, 0, 0, 0, 0], "bands": {},
-		"habitats": {}, "unadmitted": {}, "rejected": {"paved": 0, "blocked": 0, "unadmitted": 0, "spacing": 0, "dry_site": 0,
+		"habitats": {}, "sub_biomes": {}, "unadmitted": {}, "rejected": {"paved": 0, "blocked": 0, "unadmitted": 0, "spacing": 0, "dry_site": 0,
 			"floating": 0, "wet": 0, "plan_floating": 0, "plan_slope": 0, "plan_wet": 0},
 		"chunks_planned": 0, "max_base_gap_m": -INF, "max_slope_deg": 0.0, "macro_rows_rejected": 0,
 		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "multimesh_reused": 0, "patches_unloaded": 0}
@@ -408,6 +537,7 @@ func clear() -> void:
 	_patches.clear()
 	_active_batch_nodes.clear()
 	_active_macro_batch_ids.clear()
+	_belt_cell_cache.clear()
 	_queue.clear()
 	_revision = -1
 
@@ -776,14 +906,25 @@ func _take(patch: Dictionary, point: Vector2, spacing: float) -> void:
 
 
 ## Deterministic species palette for a slot: admissible rows ranked by a
-## weighted rendezvous over a stable clump key, independent of visit order.
+## weighted rendezvous over a stable clump key, biased by active sub-biome
+## tree_species_weights and regional_buildings with macro-biome fallback.
 func _pick_band_entry(slot: Dictionary) -> Dictionary:
 	var layer: int = slot.layer
 	var ids: PackedStringArray = _band_rows.get(layer, {}).get(slot.role, PackedStringArray())
 	if ids.is_empty():
 		return {}
-	var clump := Vector2i((Vector2(slot.x, slot.z) / float(CLUMP_M[layer])).floor())
-	var palette_key := "%d/%s/%s/%d/%s/%d/%d" % [layer, slot.role, slot.catalog_biome, slot.size,
+	var pos_xz := Vector2(slot.x, slot.z)
+	var belt_id: String = _resolve_belt_id_at(pos_xz)
+	var canopy_hint: float = _band_canopy_density_hint(int(slot.band))
+	var sub_biome_id: String = resolve_sub_biome_id(belt_id, str(slot.catalog_biome), float(slot.get("y", 0.0)), canopy_hint)
+	if not sub_biome_id.is_empty():
+		_telemetry.sub_biomes[sub_biome_id] = int(_telemetry.sub_biomes.get(sub_biome_id, 0)) + 1
+	var sb_profile: Dictionary = _sub_biomes.get(sub_biome_id, {}) as Dictionary
+	var sb_tree_weights: Dictionary = sb_profile.get("tree_species_weights", {}) as Dictionary
+	var sb_buildings: Array = sb_profile.get("regional_buildings", []) as Array
+
+	var clump := Vector2i((pos_xz / float(CLUMP_M[layer])).floor())
+	var palette_key := "%d/%s/%s/%s/%d/%s/%d/%d" % [layer, slot.role, slot.catalog_biome, sub_biome_id, slot.size,
 		slot.detail_family, clump.x, clump.y]
 	if not _band_palettes.has(palette_key):
 		var probe := slot.duplicate()
@@ -793,11 +934,15 @@ func _pick_band_entry(slot: Dictionary) -> Dictionary:
 			var record: Dictionary = _band_entries[id]
 			if not Plan.eco_admit_row(probe, record.row).is_empty():
 				continue
-			var weight := int(record.weight)
-			if str(slot.catalog_biome) in record.row.world.get("biomes", []):
-				weight *= 2
+			var weight: float = float(record.weight)
+			if sb_tree_weights.has(id):
+				weight *= maxf(float(sb_tree_weights[id]), 0.1) * 2.5
+			elif id in sb_buildings:
+				weight *= 2.5
+			elif str(slot.catalog_biome) in record.row.world.get("biomes", []):
+				weight *= 2.0
 			var u := maxf(Plan.eco_unit(_world_seed, id.hash(), palette_key.hash(), 977), 1.0e-7)
-			ranked.append([-log(u) / float(weight), id])
+			ranked.append([-log(u) / maxf(weight, 0.05), id])
 		ranked.sort_custom(func(a: Array, b: Array) -> bool:
 			return a[0] < b[0] or (a[0] == b[0] and str(a[1]) < str(b[1])))
 		_band_palettes[palette_key] = ranked.map(func(item: Array) -> String: return item[1])
@@ -929,9 +1074,12 @@ func _advance_group(patch: Dictionary) -> void:
 	patch.group_index += 1
 
 
-func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: String) -> Dictionary:
+func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: String, elevation_m: float = 0.0) -> Dictionary:
 	var local := Vector2i((point / Layout.CLIMATE_STEP_M).floor())
-	var key := "%s/%d/%d/%s" % [group.key, local.x, local.y, biome]
+	var belt_id: String = _resolve_belt_id_at(point)
+	var canopy_hint: float = 0.72 if int(group.layer) == 0 and biome == "emerald_forest" else 0.25
+	var sub_biome_id: String = resolve_sub_biome_id(belt_id, biome, elevation_m, canopy_hint)
+	var key := "%s/%d/%d/%s/%s" % [group.key, local.x, local.y, biome, sub_biome_id]
 	if not patch.palettes.has(key):
 		var ids: PackedStringArray = group.biomes.get(biome, PackedStringArray())
 		if biome != "universal":
@@ -940,8 +1088,16 @@ func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: St
 		if ids.is_empty():
 			patch.palettes[key] = {}
 		else:
+			var sb_profile: Dictionary = _sub_biomes.get(sub_biome_id, {}) as Dictionary
+			var sb_tree_weights: Dictionary = sb_profile.get("tree_species_weights", {}) as Dictionary
+			var sb_buildings: Array = sb_profile.get("regional_buildings", []) as Array
+			var favored_ids := PackedStringArray()
+			if not sb_tree_weights.is_empty() or not sb_buildings.is_empty():
+				for cand_id: String in ids:
+					if sb_tree_weights.has(cand_id) or cand_id in sb_buildings:
+						favored_ids.append(cand_id)
 			var query: Dictionary = group.query.duplicate()
-			query.candidate_ids = ids
+			query.candidate_ids = favored_ids if not favored_ids.is_empty() else ids
 			if not biome.is_empty():
 				query.preferred_biome = biome
 			var selected := _asset_pool.select_candidate(query, _world_seed, "ecotone/" + key)
@@ -1277,7 +1433,8 @@ func get_ecotone_telemetry() -> Dictionary:
 				patch_roots += 1
 	var nodes := patch_roots + multimesh_nodes
 	base.merge({"catalog": catalog, "placed_by_layer": placed, "slots_by_layer": slots,
-		"habitats": _telemetry.habitats.duplicate(), "unadmitted": _telemetry.unadmitted.duplicate(),
+		"habitats": _telemetry.habitats.duplicate(), "sub_biomes": _telemetry.sub_biomes.duplicate(),
+		"unadmitted": _telemetry.unadmitted.duplicate(),
 		"rejected": _telemetry.rejected.duplicate(),
 		"chunks_planned": _telemetry.chunks_planned, "lattices_cached": _lattices.size(),
 		"max_base_gap_m": _telemetry.max_base_gap_m, "max_slope_deg": _telemetry.max_slope_deg,

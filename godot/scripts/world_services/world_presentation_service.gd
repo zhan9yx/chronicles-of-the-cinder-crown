@@ -26,6 +26,8 @@ const V02_VESSEL_WIND_RIG_PATH: String = "res://scripts/seed_vessel_wind_rig.gd"
 const V02_WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
 const V02_WATERFALL_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.gdshader"
 const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
+const BIOME_RULES_PATH: String = "res://data/full_catalog_biome_rules.json"
+const WildernessCompositionScript = preload("res://scripts/seed_wilderness_composition.gd")
 const HUD_LIVE_THROTTLE_INTERVAL_USEC: int = 125000 # 8 Hz throttle when unchanged
 const HUD_TELEMETRY_INTERVAL_USEC: int = 200000 # 5 Hz telemetry string refresh
 const PERF_OVERLAY_REFRESH_INTERVAL_USEC: int = 250000 # 4 Hz opt-in overlay refresh
@@ -70,6 +72,10 @@ var _last_atmo_weather_index: int = -1
 var _last_atmo_quality_tier: String = ""
 var _sky_biome_cell: Vector2i = Vector2i.MAX
 var _sky_biome_alpine: bool = false
+var _sky_biome_context: Dictionary = {}
+var _sub_biome_rules_cache: Dictionary = {}
+var _biome_aliases_cache: Dictionary = {}
+var _sub_biome_rules_loaded: bool = false
 
 var _v7_style_override_active: bool = false
 var _v7_active_ablation_id: String = "plus_ssil_sdfgi_volfog"
@@ -1013,17 +1019,157 @@ func set_cursor_locked(locked: bool) -> void:
 # Frame-Step Presentation Helpers
 # ------------------------------------------------------------------------------
 
-func is_alpine_sky_position(pos: Vector3) -> bool:
+func _ensure_sub_biome_rules_loaded() -> void:
+	if _sub_biome_rules_loaded:
+		return
+	_sub_biome_rules_loaded = true
+	if not FileAccess.file_exists(BIOME_RULES_PATH):
+		return
+	var raw_text: String = FileAccess.get_file_as_string(BIOME_RULES_PATH)
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if not (parsed is Dictionary):
+		return
+	var doc: Dictionary = parsed as Dictionary
+	var aliases_v: Variant = doc.get("biome_aliases", {})
+	if aliases_v is Dictionary:
+		_biome_aliases_cache = (aliases_v as Dictionary).duplicate(true)
+	var sub_v: Variant = doc.get("sub_biomes", {})
+	if sub_v is Dictionary:
+		_sub_biome_rules_cache = (sub_v as Dictionary).duplicate(true)
+
+
+func _resolve_sub_biome_for_atmosphere(belt_id: String, biome_id: String, elev_m: float, canopy_density: float) -> String:
+	_ensure_sub_biome_rules_loaded()
+	if _sub_biome_rules_cache.is_empty():
+		return ""
+	var norm_biome: String = biome_id.strip_edges().to_lower()
+	var macro_biome: String = str(_biome_aliases_cache.get(norm_biome, norm_biome))
+	var norm_belt: String = belt_id.strip_edges().to_lower()
+	var best_id: String = ""
+	var best_score: float = -1000.0
+	for sb_key: Variant in _sub_biome_rules_cache.keys():
+		var sb_id: String = str(sb_key)
+		var sb: Dictionary = _sub_biome_rules_cache[sb_key] as Dictionary
+		var score: float = 0.0
+		var belts: Array = sb.get("belt_ids", []) as Array
+		if not norm_belt.is_empty() and norm_belt in belts:
+			score += 10.0
+		if str(sb.get("macro_biome", "")) == macro_biome:
+			score += 4.0
+		elif norm_belt.is_empty() or not (norm_belt in belts):
+			continue
+		var elev_band: Array = sb.get("elevation_band_m", []) as Array
+		if elev_band.size() >= 2:
+			var lo_e: float = float(elev_band[0])
+			var hi_e: float = float(elev_band[1])
+			if elev_m >= lo_e and elev_m <= hi_e:
+				score += 2.0
+			else:
+				var dist_e: float = minf(absf(elev_m - lo_e), absf(elev_m - hi_e))
+				score -= minf(dist_e / 80.0, 2.5)
+		var c_band: Array = sb.get("canopy_density_range", []) as Array
+		if c_band.size() >= 2:
+			var lo_c: float = float(c_band[0])
+			var hi_c: float = float(c_band[1])
+			if canopy_density >= lo_c and canopy_density <= hi_c:
+				score += 1.5
+			else:
+				var dist_c: float = minf(absf(canopy_density - lo_c), absf(canopy_density - hi_c))
+				score -= dist_c * 2.0
+		if score > best_score:
+			best_score = score
+			best_id = sb_id
+	return best_id
+
+
+func sample_biome_atmosphere_context(pos: Vector3) -> Dictionary:
 	var w: Variant = _world()
 	if w == null or not pos.is_finite() or not is_instance_valid(w._terrain_streamer):
-		return false
+		return {}
 	var cell := Vector2i(floori(pos.x / 16.0), floori(pos.z / 16.0))
-	if cell != _sky_biome_cell:
-		var sample: Dictionary = w.call("_sample_wilderness_point", (cell.x + 0.5) * 16.0, (cell.y + 0.5) * 16.0, true) as Dictionary
-		if bool(sample.get("pending", false)):
-			return _sky_biome_alpine
-		_sky_biome_cell = cell
-		_sky_biome_alpine = bool(sample.get("ok", false)) and not bool(sample.get("in_capital_bounds", true)) and str(sample.get("biome_id", "")) == "alpine_snowpeak"
+	if cell == _sky_biome_cell and not _sky_biome_context.is_empty():
+		return _sky_biome_context
+	var sx: float = (cell.x + 0.5) * 16.0
+	var sz: float = (cell.y + 0.5) * 16.0
+	var sample: Dictionary = w.call("_sample_wilderness_point", sx, sz, true) as Dictionary
+	if bool(sample.get("pending", false)):
+		return _sky_biome_context
+	_sky_biome_cell = cell
+	var in_cap: bool = bool(sample.get("in_capital_bounds", true))
+	var ok_s: bool = bool(sample.get("ok", false))
+	var biome_id: String = str(sample.get("biome_id", "")).strip_edges().to_lower()
+	var elev_m: float = float(sample.get("height_m", pos.y))
+	if not is_finite(elev_m):
+		elev_m = pos.y if is_finite(pos.y) else 0.0
+	var belt_id: String = str(sample.get("belt_id", "")).strip_edges().to_lower()
+	if belt_id.is_empty() and not in_cap and w.has_method("wilderness_atlas"):
+		var atlas_v: Variant = w.call("wilderness_atlas")
+		if atlas_v is Dictionary and not (atlas_v as Dictionary).is_empty():
+			var belt_info: Dictionary = WildernessCompositionScript.resolve_biome_belt(Vector2(sx, sz), atlas_v as Dictionary, biome_id)
+			belt_id = str(belt_info.get("belt_id", "")).strip_edges().to_lower()
+			if biome_id.is_empty():
+				biome_id = str(belt_info.get("biome_id", "")).strip_edges().to_lower()
+	var canopy_density: float = 0.0
+	var canopy_band: String = "Open"
+	if sample.has("canopy_density"):
+		canopy_density = clampf(float(sample.get("canopy_density", 0.0)), 0.0, 1.0)
+	elif ok_s and not in_cap:
+		var wseed: int = int(w._world_seed) if w.get("_world_seed") != null else 0
+		var grove: float = WildernessCompositionScript.eco_value_noise(wseed, sx / 96.0, sz / 96.0, 21)
+		var b_code: int = WildernessCompositionScript.eco_biome_code(biome_id)
+		var potential: float = float(WildernessCompositionScript.ECO_CANOPY_POTENTIAL[b_code]) if b_code >= 0 and b_code < WildernessCompositionScript.ECO_CANOPY_POTENTIAL.size() else 0.22
+		var raw_d: float = potential * (0.35 + 1.15 * grove)
+		if raw_d >= 0.62:
+			canopy_density = 0.78
+		elif raw_d >= 0.30:
+			canopy_density = 0.36
+		else:
+			canopy_density = clampf(raw_d * 0.45, 0.0, 0.22)
+	if sample.has("canopy_band") and not str(sample.get("canopy_band", "")).is_empty():
+		canopy_band = str(sample.get("canopy_band", "Open"))
+	elif canopy_density >= 0.60:
+		canopy_band = "ForestInterior"
+	elif canopy_density >= 0.30:
+		canopy_band = "WoodlandEdge"
+	else:
+		canopy_band = "Open"
+
+	var sub_biome_id: String = ""
+	if ok_s and not in_cap:
+		sub_biome_id = _resolve_sub_biome_for_atmosphere(belt_id, biome_id, elev_m, canopy_density)
+
+	_sky_biome_alpine = ok_s and not in_cap and (biome_id == "alpine_snowpeak" or sub_biome_id == "alpine_frost_ridge")
+	var ctx: Dictionary = {
+		"biome_id": "temperate_coastal" if in_cap else (biome_id if not biome_id.is_empty() else "temperate_coastal"),
+		"belt_id": "" if in_cap else belt_id,
+		"sub_biome_id": sub_biome_id,
+		"elevation_m": elev_m,
+		"canopy_band": "Open" if in_cap else canopy_band,
+		"canopy_density": 0.0 if in_cap else canopy_density,
+	}
+	if not sub_biome_id.is_empty() and _sub_biome_rules_cache.has(sub_biome_id):
+		var sb_def: Dictionary = _sub_biome_rules_cache[sub_biome_id] as Dictionary
+		var mood_v: Variant = sb_def.get("lighting_mood", {})
+		if mood_v is Dictionary:
+			var mood: Dictionary = mood_v as Dictionary
+			if mood.has("fog_density_mult"):
+				ctx["fog_density_mult"] = float(mood["fog_density_mult"])
+			if mood.has("sky_tint"):
+				ctx["sky_tint"] = mood["sky_tint"]
+			if mood.has("sky_tint_weight"):
+				ctx["sky_tint_weight"] = float(mood["sky_tint_weight"])
+			if mood.has("ambient_tint"):
+				ctx["ambient_tint"] = mood["ambient_tint"]
+			if mood.has("ambient_tint_weight"):
+				ctx["ambient_tint_weight"] = float(mood["ambient_tint_weight"])
+			if mood.has("under_canopy_dim"):
+				ctx["under_canopy_dim"] = float(mood["under_canopy_dim"])
+	_sky_biome_context = ctx
+	return _sky_biome_context
+
+
+func is_alpine_sky_position(pos: Vector3) -> bool:
+	sample_biome_atmosphere_context(pos)
 	return _sky_biome_alpine
 
 
@@ -1035,9 +1181,18 @@ func step_v02_subsystems(delta: float, day_phase: float) -> void:
 	var w_id: String = str(w.WEATHER_MODES[_weather_index]["id"])
 
 	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+		var indoors: bool = is_indoors()
+		var biome_ctx: Dictionary = sample_biome_atmosphere_context(p_pos)
+		if _atmosphere_v2.has_method("set_biome_context") and not biome_ctx.is_empty():
+			var pass_ctx: Dictionary = biome_ctx
+			if indoors:
+				pass_ctx = biome_ctx.duplicate(false)
+				pass_ctx["canopy_density"] = 0.0
+				pass_ctx["canopy_band"] = "Open"
+				pass_ctx["under_canopy_dim"] = 1.0
+			_atmosphere_v2.call("set_biome_context", pass_ctx)
 		if _atmosphere_v2.has_method("step_atmosphere"):
-			var indoors: bool = is_indoors()
-			var alpine: bool = not indoors and w_id == "clear" and is_alpine_sky_position(p_pos)
+			var alpine: bool = not indoors and w_id == "clear" and _sky_biome_alpine
 			_atmosphere_v2.call("step_atmosphere", delta, p_pos, indoors, alpine)
 
 	if w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime):
@@ -2604,6 +2759,7 @@ func cleanup_presentation_runtime() -> void:
 	_last_atmo_quality_tier = ""
 	_sky_biome_cell = Vector2i.MAX
 	_sky_biome_alpine = false
+	_sky_biome_context.clear()
 	_fixture_lighting = null
 	if _perf_debug_overlay != null and is_instance_valid(_perf_debug_overlay):
 		if _perf_debug_overlay.has_method("cleanup"):
