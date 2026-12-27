@@ -132,6 +132,37 @@ pub const HAIRSTYLE_ALLOWLIST_9: [&str; 9] = [
     "braided_crown_09",
 ];
 
+/// Expanded Wave 1D hairstyle allowlist (9 legacy + 6 worldview presets = 15 total).
+pub const HAIRSTYLE_ALLOWLIST_15: [&str; 15] = [
+    "steppe_braid_03",
+    "short_crop_01",
+    "high_ponytail_02",
+    "shoulder_waves_04",
+    "topknot_bun_05",
+    "twin_braids_06",
+    "shaved_close_07",
+    "ranger_swept_08",
+    "braided_crown_09",
+    "coiled_afro_10",
+    "noble_ringlets_11",
+    "asymmetric_undercut_12",
+    "orc_bone_topknot_13",
+    "drow_silver_braids_14",
+    "elder_receding_15",
+];
+
+/// Expanded Wave 1D eyebrow allowlist (5 legacy + 3 sage/scar/elven presets = 8 total).
+pub const EYEBROW_ALLOWLIST_8: [&str; 8] = [
+    "straight_02",
+    "arched_refined_01",
+    "thick_veteran_03",
+    "stern_angled_04",
+    "soft_slender_05",
+    "bushy_sage_06",
+    "scar_split_07",
+    "sharp_elven_08",
+];
+
 /// Frozen 8-axis beard allowlist (5 existing + 3 chin_curtain/sea_captain/mutton_chops = 8 total + None).
 pub const BEARD_ALLOWLIST_8: [&str; 8] = [
     "short_trimmed_01",
@@ -142,6 +173,22 @@ pub const BEARD_ALLOWLIST_8: [&str; 8] = [
     "chin_curtain_05",
     "sea_captain_fork_06",
     "mutton_chops_07",
+];
+
+/// Expanded Wave 1D beard allowlist (8 legacy + 4 dwarf/sage/noble/alpine presets = 12 total + None).
+pub const BEARD_ALLOWLIST_12: [&str; 12] = [
+    "short_trimmed_01",
+    "steppe_mustache_goatee_02",
+    "full_ranger_03",
+    "dwarf_braided_beard_01",
+    "stubble_shadow_04",
+    "chin_curtain_05",
+    "sea_captain_fork_06",
+    "mutton_chops_07",
+    "dwarf_twin_braids_08",
+    "sage_long_beard_09",
+    "noble_vandyke_10",
+    "alpine_hermit_11",
 ];
 
 /// Frozen 8-axis tattoo/scar allowlist (6 existing + 2 nose_bridge/rune_temple = 8 total + None).
@@ -156,12 +203,40 @@ pub const TATTOO_SCAR_ALLOWLIST_8: [&str; 8] = [
     "tattoo_rune_temple_02",
 ];
 
+/// Expanded Wave 1D somatic/facial mark allowlist (8 legacy + 6 worldview marks = 14 total + None).
+pub const TATTOO_SCAR_ALLOWLIST_14: [&str; 14] = [
+    "scar_left_cheek_02",
+    "scar_brow_slash_01",
+    "tattoo_steppe_chevron_01",
+    "tattoo_sun_forehead_01",
+    "paint_hunt_stripes_01",
+    "freckle_bridge_01",
+    "scar_nose_bridge_03",
+    "tattoo_rune_temple_02",
+    "mark_goliath_lithic_bands_01",
+    "mark_forge_burn_scar_01",
+    "mark_frostbite_blush_01",
+    "mark_druid_vine_tattoo_01",
+    "mark_drow_house_sigil_01",
+    "mark_astral_starchart_01",
+];
+
 /// Frozen 8-axis facial accessory allowlist (4 total + None).
 pub const FACE_ACCESSORY_ALLOWLIST_4: [&str; 4] = [
     "acc_monocle_brass_01",
     "acc_eyepatch_left_01",
     "acc_tinker_goggles_01",
     "acc_forehead_chain_01",
+];
+
+/// Expanded Wave 1D facial accessory allowlist (4 legacy + 2 halfmask/spectacles = 6 total + None).
+pub const FACE_ACCESSORY_ALLOWLIST_6: [&str; 6] = [
+    "acc_monocle_brass_01",
+    "acc_eyepatch_left_01",
+    "acc_tinker_goggles_01",
+    "acc_forehead_chain_01",
+    "acc_iron_halfmask_01",
+    "acc_scholar_spectacles_01",
 ];
 
 /// Frozen 8-axis ear/horn/species crown attachment allowlist (8 existing + 4 W6 attachments = 12 total + None).
@@ -204,23 +279,23 @@ pub fn validate_eight_axis_appearance(recipe: &AppearanceRecipeV2) -> Result<(),
     if !MOUTH_STYLE_ALLOWLIST_6.contains(&mouth) {
         return Err(AppearanceError::UnknownMouthStyle(mouth.to_string()));
     }
-    if !HAIRSTYLE_ALLOWLIST_9.contains(&recipe.hairstyle_id.as_str()) {
+    if !HAIRSTYLE_ALLOWLIST_15.contains(&recipe.hairstyle_id.as_str()) {
         return Err(AppearanceError::UnknownHairstyle(
             recipe.hairstyle_id.clone(),
         ));
     }
     if let Some(beard) = &recipe.beard_id {
-        if !BEARD_ALLOWLIST_8.contains(&beard.as_str()) {
+        if !BEARD_ALLOWLIST_12.contains(&beard.as_str()) {
             return Err(AppearanceError::UnknownBeard(beard.clone()));
         }
     }
     if let Some(mark) = &recipe.tattoo_scar_id {
-        if !TATTOO_SCAR_ALLOWLIST_8.contains(&mark.as_str()) {
+        if !TATTOO_SCAR_ALLOWLIST_14.contains(&mark.as_str()) {
             return Err(AppearanceError::UnknownTattooScar(mark.clone()));
         }
     }
     if let Some(acc) = &recipe.face_accessory_id {
-        if !FACE_ACCESSORY_ALLOWLIST_4.contains(&acc.as_str()) {
+        if !FACE_ACCESSORY_ALLOWLIST_6.contains(&acc.as_str()) {
             return Err(AppearanceError::UnknownFaceAccessory(acc.clone()));
         }
     }

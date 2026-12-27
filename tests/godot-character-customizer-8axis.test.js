@@ -2,7 +2,7 @@
  * @file tests/godot-character-customizer-8axis.test.js
  * Static + compiler-parity verification suite for W7-1:
  *   - `compile-studio-parts.mjs --check` passes deterministically
- *   - `godot/data/studio_parts_v1.json` size < 8 MB with full 196-part 8-axis coverage
+ *   - `godot/data/studio_parts_v1.json` size < 8 MB with full 271-part 8-axis coverage
  *   - Exact ID parity across face_profiles.json, studio_parts_v1.json, appearance_draft.gd,
  *     character_save_adapter.gd, studio_stage_cosmetics.gd, and npc_appearance_presenter.gd
  *   - All 5 split non-humanoid species & Myconid default hair suppression in studio_stage_avatar.gd
@@ -142,7 +142,7 @@ function checkBalancedDelimiters(source, relPath) {
   assert.equal(stack.length, 0, `${relPath}: unclosed delimiter(s): ${JSON.stringify(stack.slice(0, 3))}`);
 }
 
-test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json covers all 196 parts under 8 MB', () => {
+test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json covers all 271 parts under 8 MB', () => {
   execFileSync('node', ['scripts/export/wardrobe/compile-studio-parts.mjs', '--check'], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
@@ -174,12 +174,12 @@ test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json covers
   assert.equal(eyeShapeIds.length, 6);
   assert.equal(noseIds.length, 6);
   assert.equal(mouthIds.length, 6);
-  assert.equal(hairIds.length, 9);
-  assert.equal(browIds.length, 5);
-  assert.equal(beardIds.length, 8);
+  assert.equal(hairIds.length, 15);
+  assert.equal(browIds.length, 8);
+  assert.equal(beardIds.length, 12);
   assert.equal(earHornIds.length, 12);
-  assert.equal(markIds.length, 8);
-  assert.equal(accIds.length, 4);
+  assert.equal(markIds.length, 14);
+  assert.equal(accIds.length, 6);
 
   assert.equal(bake.faceOffsets.coastal_angular_07?.yOffsetV, 1);
   assert.equal(bake.faceOffsets.noble_chiseled_08?.yOffsetV, 1);
@@ -204,8 +204,8 @@ test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json covers
   for (const eh of earHornIds) expectedKeys.push(eh);
   for (const ac of accIds) expectedKeys.push(ac);
 
-  assert.equal(expectedKeys.length, 196);
-  assert.equal(Object.keys(bake.parts).length, 196);
+  assert.equal(expectedKeys.length, 271);
+  assert.equal(Object.keys(bake.parts).length, 271);
   for (const key of expectedKeys) {
     const entry = bake.parts[key];
     assert.ok(entry && entry.bytes > 0 && typeof entry.glb === 'string' && entry.glb.length > 0, `Missing/empty baked part: ${key}`);

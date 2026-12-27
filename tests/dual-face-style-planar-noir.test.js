@@ -338,7 +338,7 @@ test('Planar Noir supports all 9 hairstyles (with hat coexistence), 8 beards, 8 
     assert.equal(collectUsedMaterials(h.grid).has('matte_voxel'), false);
     hairHashes.add(computeColorBlindOccupancyHash(extractOccupancy(h.grid)).relativeShapeHash);
   }
-  assert.equal(hairHashes.size, 9, 'All 9 hairstyles must produce distinct Planar Noir silhouettes');
+  assert.equal(hairHashes.size, HAIRSTYLE_IDS.length, `All ${HAIRSTYLE_IDS.length} hairstyles must produce distinct Planar Noir silhouettes`);
 
   // Verify non-mutating hat coexistence in planar_noir
   const hatHero = buildCharacter({ faceStyle: 'planar_noir', hairstyleId: 'topknot_bun_05' }, 'bare');
@@ -360,7 +360,7 @@ test('Planar Noir supports all 9 hairstyles (with hat coexistence), 8 beards, 8 
     assert.equal(collectUsedMaterials(h.grid).has('matte_voxel'), false);
     beardHashes.add(computeColorBlindOccupancyHash(extractOccupancy(h.grid)).relativeShapeHash);
   }
-  assert.equal(beardHashes.size, 8, 'All 8 beards must produce distinct Planar Noir silhouettes');
+  assert.equal(beardHashes.size, BEARD_IDS.length, `All ${BEARD_IDS.length} beards must produce distinct Planar Noir silhouettes`);
 
   // All 5 eyebrows
   for (const eyebrowId of EYEBROW_IDS) {

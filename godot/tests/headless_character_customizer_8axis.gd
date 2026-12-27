@@ -113,7 +113,7 @@ func _run_suite() -> void:
 	var orphan_baseline := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
 	_verify_hygiene()
-	_check(Cosmetics.part_keys().size() == 196, "studio_parts_v1.json exposes 196 baked parts", "got=%d" % Cosmetics.part_keys().size())
+	_check(Cosmetics.part_keys().size() == 271, "studio_parts_v1.json exposes 271 baked parts", "got=%d" % Cosmetics.part_keys().size())
 	_check(Cosmetics.face_y_offset_v("coastal_angular_07") == 1, "coastal_angular_07 yOffsetV == 1")
 	_check(Cosmetics.face_y_offset_v("noble_chiseled_08") == 1, "noble_chiseled_08 yOffsetV == 1")
 	_check(Cosmetics.face_y_offset_v("steppe_heroic_01") == 0, "steppe_heroic_01 yOffsetV == 0")
@@ -137,12 +137,12 @@ func _run_suite() -> void:
 	_check(int(cat.get("eye_pupil_count", 0)) == 4, "4 pupil styles loaded")
 	_check(int(cat.get("nose_style_count", 0)) == 6, "6 nose styles loaded")
 	_check(int(cat.get("mouth_style_count", 0)) == 6, "6 mouth styles loaded")
-	_check(int(cat.get("hairstyle_count", 0)) == 9, "9 hairstyles loaded", "got=%d" % int(cat.get("hairstyle_count", 0)))
-	_check(int(cat.get("eyebrow_count", 0)) == 5, "5 eyebrows loaded")
-	_check(int(cat.get("beard_count", 0)) == 8, "8 beards loaded", "got=%d" % int(cat.get("beard_count", 0)))
+	_check(int(cat.get("hairstyle_count", 0)) == 15, "15 hairstyles loaded", "got=%d" % int(cat.get("hairstyle_count", 0)))
+	_check(int(cat.get("eyebrow_count", 0)) == 8, "8 eyebrows loaded", "got=%d" % int(cat.get("eyebrow_count", 0)))
+	_check(int(cat.get("beard_count", 0)) == 12, "12 beards loaded", "got=%d" % int(cat.get("beard_count", 0)))
 	_check(int(cat.get("ear_horn_count", 0)) == 12, "12 racial ear/horn/crown attachments loaded", "got=%d" % int(cat.get("ear_horn_count", 0)))
-	_check(int(cat.get("tattoo_scar_count", 0)) == 8, "8 tattoo/scar marks loaded", "got=%d" % int(cat.get("tattoo_scar_count", 0)))
-	_check(int(cat.get("face_accessory_count", 0)) == 4, "4 3D face accessories loaded", "got=%d" % int(cat.get("face_accessory_count", 0)))
+	_check(int(cat.get("tattoo_scar_count", 0)) == 14, "14 tattoo/scar marks loaded", "got=%d" % int(cat.get("tattoo_scar_count", 0)))
+	_check(int(cat.get("face_accessory_count", 0)) == 6, "6 3D face accessories loaded", "got=%d" % int(cat.get("face_accessory_count", 0)))
 
 	var commits: Array = []
 	var initial := draft.build_default_recipe_for_race("c2_rc_race_steppe_nomad_human", "player_hero", 1)

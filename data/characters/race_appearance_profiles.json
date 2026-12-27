@@ -132,7 +132,13 @@
         "twin_braids_06",
         "shaved_close_07",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "coiled_afro_10",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "drow_silver_braids_14",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "straight_02",
       "allowedEyebrowIds": [
@@ -140,7 +146,10 @@
         "arched_refined_01",
         "thick_veteran_03",
         "stern_angled_04",
-        "soft_slender_05"
+        "soft_slender_05",
+        "bushy_sage_06",
+        "scar_split_07",
+        "sharp_elven_08"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -151,7 +160,10 @@
         "stubble_shadow_04",
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
       ],
       "defaultEarHornAttachmentId": "human_default",
       "allowedEarHornAttachmentIds": [
@@ -284,7 +296,30 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "freckle_bridge_01",
+        "tattoo_sun_forehead_01",
+        "tattoo_rune_temple_02",
+        "mark_frostbite_blush_01",
+        "mark_astral_starchart_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_steppe_nomad_human": {
       "raceId": "c2_rc_race_steppe_nomad_human",
@@ -340,7 +375,12 @@
         "twin_braids_06",
         "shaved_close_07",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "coiled_afro_10",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "drow_silver_braids_14",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "straight_02",
       "allowedEyebrowIds": [
@@ -348,7 +388,10 @@
         "arched_refined_01",
         "thick_veteran_03",
         "stern_angled_04",
-        "soft_slender_05"
+        "soft_slender_05",
+        "bushy_sage_06",
+        "scar_split_07",
+        "sharp_elven_08"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -359,7 +402,10 @@
         "stubble_shadow_04",
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
       ],
       "defaultEarHornAttachmentId": "human_default",
       "allowedEarHornAttachmentIds": [
@@ -483,7 +529,30 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "tattoo_steppe_chevron_01",
+        "paint_hunt_stripes_01",
+        "tattoo_sun_forehead_01",
+        "mark_frostbite_blush_01",
+        "freckle_bridge_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_wood_elf": {
       "raceId": "c2_rc_race_wood_elf",
@@ -537,14 +606,20 @@
         "short_crop_01",
         "topknot_bun_05",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "arched_refined_01",
       "allowedEyebrowIds": [
         "arched_refined_01",
         "soft_slender_05",
         "straight_02",
-        "stern_angled_04"
+        "stern_angled_04",
+        "sharp_elven_08",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -664,7 +739,27 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_druid_vine_tattoo_01",
+        "paint_hunt_stripes_01",
+        "freckle_bridge_01",
+        "tattoo_rune_temple_02",
+        "scar_brow_slash_01",
+        "mark_frostbite_blush_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_astral_high_elf": {
       "raceId": "c2_rc_race_astral_high_elf",
@@ -717,14 +812,19 @@
         "twin_braids_06",
         "short_crop_01",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "drow_silver_braids_14",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "arched_refined_01",
       "allowedEyebrowIds": [
         "arched_refined_01",
         "soft_slender_05",
         "straight_02",
-        "stern_angled_04"
+        "stern_angled_04",
+        "sharp_elven_08",
+        "bushy_sage_06"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -849,7 +949,26 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "tattoo_sun_forehead_01",
+        "mark_druid_vine_tattoo_01",
+        "scar_left_cheek_02"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_underdark_drow": {
       "raceId": "c2_rc_race_underdark_drow",
@@ -901,14 +1020,20 @@
         "topknot_bun_05",
         "short_crop_01",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "drow_silver_braids_14",
+        "asymmetric_undercut_12",
+        "noble_ringlets_11",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "stern_angled_04",
       "allowedEyebrowIds": [
         "stern_angled_04",
         "arched_refined_01",
         "soft_slender_05",
-        "straight_02"
+        "straight_02",
+        "sharp_elven_08",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -1009,7 +1134,27 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_drow_house_sigil_01",
+        "tattoo_rune_temple_02",
+        "mark_astral_starchart_01",
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "paint_hunt_stripes_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_copperanvil_shield_dwarf": {
       "raceId": "c2_rc_race_copperanvil_shield_dwarf",
@@ -1062,13 +1207,19 @@
         "shaved_close_07",
         "shoulder_waves_04",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "orc_bone_topknot_13",
+        "elder_receding_15",
+        "coiled_afro_10",
+        "asymmetric_undercut_12"
       ],
       "defaultEyebrowId": "thick_veteran_03",
       "allowedEyebrowIds": [
         "thick_veteran_03",
         "stern_angled_04",
-        "straight_02"
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
       ],
       "defaultBeardId": "dwarf_braided_beard_01",
       "allowedBeardIds": [
@@ -1079,7 +1230,10 @@
         null,
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "sage_long_beard_09",
+        "alpine_hermit_11"
       ],
       "defaultEarHornAttachmentId": "dwarf_sturdy_01",
       "allowedEarHornAttachmentIds": [
@@ -1193,7 +1347,28 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "mark_goliath_lithic_bands_01",
+        "mark_frostbite_blush_01",
+        "tattoo_rune_temple_02"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_deepforge_gold_dwarf": {
       "raceId": "c2_rc_race_deepforge_gold_dwarf",
@@ -1246,13 +1421,19 @@
         "shaved_close_07",
         "shoulder_waves_04",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "elder_receding_15",
+        "orc_bone_topknot_13",
+        "coiled_afro_10"
       ],
       "defaultEyebrowId": "thick_veteran_03",
       "allowedEyebrowIds": [
         "thick_veteran_03",
         "stern_angled_04",
-        "straight_02"
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
       ],
       "defaultBeardId": "dwarf_braided_beard_01",
       "allowedBeardIds": [
@@ -1263,7 +1444,11 @@
         null,
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
       ],
       "defaultEarHornAttachmentId": "dwarf_sturdy_01",
       "allowedEarHornAttachmentIds": [
@@ -1376,7 +1561,28 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "tattoo_sun_forehead_01",
+        "tattoo_rune_temple_02",
+        "mark_goliath_lithic_bands_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_rivervale_lightfoot_halfling": {
       "raceId": "c2_rc_race_rivervale_lightfoot_halfling",
@@ -1429,13 +1635,19 @@
         "high_ponytail_02",
         "topknot_bun_05",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "coiled_afro_10",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "soft_slender_05",
       "allowedEyebrowIds": [
         "soft_slender_05",
         "arched_refined_01",
-        "straight_02"
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -1444,7 +1656,9 @@
         "short_trimmed_01",
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "noble_vandyke_10",
+        "sage_long_beard_09"
       ],
       "defaultEarHornAttachmentId": "human_default",
       "allowedEarHornAttachmentIds": [
@@ -1563,7 +1777,26 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "freckle_bridge_01",
+        "mark_frostbite_blush_01",
+        "mark_druid_vine_tattoo_01",
+        "scar_left_cheek_02",
+        "tattoo_sun_forehead_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_clockwork_rock_gnome": {
       "raceId": "c2_rc_race_clockwork_rock_gnome",
@@ -1615,13 +1848,18 @@
         "shoulder_waves_04",
         "shaved_close_07",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "coiled_afro_10",
+        "asymmetric_undercut_12",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "thick_veteran_03",
       "allowedEyebrowIds": [
         "thick_veteran_03",
         "arched_refined_01",
-        "straight_02"
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
       ],
       "defaultBeardId": "steppe_mustache_goatee_02",
       "allowedBeardIds": [
@@ -1631,7 +1869,10 @@
         "stubble_shadow_04",
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
       ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
       "allowedEarHornAttachmentIds": [
@@ -1747,7 +1988,26 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "freckle_bridge_01",
+        "mark_forge_burn_scar_01",
+        "mark_frostbite_blush_01",
+        "tattoo_rune_temple_02",
+        "mark_astral_starchart_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_diplomat_half_elf": {
       "raceId": "c2_rc_race_diplomat_half_elf",
@@ -1801,20 +2061,30 @@
         "twin_braids_06",
         "steppe_braid_03",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "coiled_afro_10",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "drow_silver_braids_14",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "arched_refined_01",
       "allowedEyebrowIds": [
         "arched_refined_01",
         "straight_02",
         "soft_slender_05",
-        "stern_angled_04"
+        "stern_angled_04",
+        "sharp_elven_08",
+        "scar_split_07",
+        "bushy_sage_06"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
         null,
         "stubble_shadow_04",
-        "short_trimmed_01"
+        "short_trimmed_01",
+        "noble_vandyke_10"
       ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
       "allowedEarHornAttachmentIds": [
@@ -1946,7 +2216,30 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "freckle_bridge_01",
+        "tattoo_sun_forehead_01",
+        "tattoo_rune_temple_02",
+        "mark_druid_vine_tattoo_01",
+        "mark_astral_starchart_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_ironthorn_half_orc": {
       "raceId": "c2_rc_race_ironthorn_half_orc",
@@ -2000,13 +2293,20 @@
         "high_ponytail_02",
         "steppe_braid_03",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "orc_bone_topknot_13",
+        "coiled_afro_10",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "thick_veteran_03",
       "allowedEyebrowIds": [
         "thick_veteran_03",
         "stern_angled_04",
-        "straight_02"
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -2015,7 +2315,9 @@
         "short_trimmed_01",
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "alpine_hermit_11"
       ],
       "defaultEarHornAttachmentId": "orc_tusk_ear_01",
       "allowedEarHornAttachmentIds": [
@@ -2112,7 +2414,28 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "paint_hunt_stripes_01",
+        "tattoo_steppe_chevron_01",
+        "mark_goliath_lithic_bands_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_dawn_aasimar": {
       "raceId": "c2_rc_race_dawn_aasimar",
@@ -2165,19 +2488,28 @@
         "short_crop_01",
         "twin_braids_06",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "drow_silver_braids_14",
+        "coiled_afro_10",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "arched_refined_01",
       "allowedEyebrowIds": [
         "arched_refined_01",
         "straight_02",
-        "soft_slender_05"
+        "soft_slender_05",
+        "sharp_elven_08",
+        "bushy_sage_06",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
         null,
         "short_trimmed_01",
-        "stubble_shadow_04"
+        "stubble_shadow_04",
+        "noble_vandyke_10",
+        "sage_long_beard_09"
       ],
       "defaultEarHornAttachmentId": "human_default",
       "allowedEarHornAttachmentIds": [
@@ -2277,7 +2609,26 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "tattoo_sun_forehead_01",
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "scar_brow_slash_01",
+        "freckle_bridge_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_cinder_tiefling": {
       "raceId": "c2_rc_race_cinder_tiefling",
@@ -2329,19 +2680,26 @@
         "topknot_bun_05",
         "shaved_close_07",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "noble_ringlets_11",
+        "orc_bone_topknot_13"
       ],
       "defaultEyebrowId": "stern_angled_04",
       "allowedEyebrowIds": [
         "stern_angled_04",
         "arched_refined_01",
-        "straight_02"
+        "straight_02",
+        "sharp_elven_08",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
         null,
         "steppe_mustache_goatee_02",
-        "stubble_shadow_04"
+        "stubble_shadow_04",
+        "noble_vandyke_10"
       ],
       "defaultEarHornAttachmentId": "tiefling_swept_horns_01",
       "allowedEarHornAttachmentIds": [
@@ -2443,7 +2801,29 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "tattoo_rune_temple_02",
+        "mark_drow_house_sigil_01",
+        "paint_hunt_stripes_01",
+        "tattoo_sun_forehead_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_ancient_dragonborn": {
       "raceId": "c2_rc_race_ancient_dragonborn",
@@ -2469,7 +2849,10 @@
       "defaultFacePresetId": "nordic_square_04",
       "allowedFacePresetIds": [
         "nordic_square_04",
-        "hearth_broad_06"
+        "hearth_broad_06",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -2492,7 +2875,9 @@
       "defaultEyebrowId": "stern_angled_04",
       "allowedEyebrowIds": [
         "stern_angled_04",
-        "thick_veteran_03"
+        "thick_veteran_03",
+        "scar_split_07",
+        "bushy_sage_06"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -2596,7 +2981,29 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "mark_goliath_lithic_bands_01",
+        "paint_hunt_stripes_01",
+        "tattoo_rune_temple_02",
+        "tattoo_sun_forehead_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_frostspine_goliath": {
       "raceId": "c2_rc_race_frostspine_goliath",
@@ -2648,13 +3055,19 @@
         "short_crop_01",
         "topknot_bun_05",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "orc_bone_topknot_13",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "thick_veteran_03",
       "allowedEyebrowIds": [
         "thick_veteran_03",
         "stern_angled_04",
-        "straight_02"
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -2664,7 +3077,10 @@
         "full_ranger_03",
         "chin_curtain_05",
         "sea_captain_fork_06",
-        "mutton_chops_07"
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "alpine_hermit_11",
+        "sage_long_beard_09"
       ],
       "defaultEarHornAttachmentId": "dwarf_sturdy_01",
       "allowedEarHornAttachmentIds": [
@@ -2761,7 +3177,29 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_goliath_lithic_bands_01",
+        "mark_frostbite_blush_01",
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "paint_hunt_stripes_01",
+        "tattoo_steppe_chevron_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_astral_bladekin": {
       "raceId": "c2_rc_race_astral_bladekin",
@@ -2812,13 +3250,19 @@
         "short_crop_01",
         "shaved_close_07",
         "ranger_swept_08",
-        "braided_crown_09"
+        "braided_crown_09",
+        "drow_silver_braids_14",
+        "asymmetric_undercut_12",
+        "noble_ringlets_11",
+        "elder_receding_15"
       ],
       "defaultEyebrowId": "stern_angled_04",
       "allowedEyebrowIds": [
         "stern_angled_04",
         "straight_02",
-        "arched_refined_01"
+        "arched_refined_01",
+        "sharp_elven_08",
+        "scar_split_07"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -2918,7 +3362,26 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "mark_drow_house_sigil_01",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_sporelight_myconid_kin": {
       "raceId": "c2_rc_race_sporelight_myconid_kin",
@@ -2944,7 +3407,10 @@
       "defaultFacePresetId": "hearth_broad_06",
       "allowedFacePresetIds": [
         "hearth_broad_06",
-        "heartland_oval_03"
+        "heartland_oval_03",
+        "steppe_heroic_01",
+        "elven_refined_05",
+        "steppe_face_02"
       ],
       "defaultFaceStyle": "sculpted_c3",
       "supportedFaceStyles": [
@@ -2967,7 +3433,9 @@
       "defaultEyebrowId": "soft_slender_05",
       "allowedEyebrowIds": [
         "soft_slender_05",
-        "straight_02"
+        "straight_02",
+        "bushy_sage_06",
+        "sharp_elven_08"
       ],
       "defaultBeardId": null,
       "allowedBeardIds": [
@@ -3064,7 +3532,27 @@
         "assemblerMounted": true,
         "assemblerProjectionWired": true,
         "modular8AxisEditable": true
-      }
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_druid_vine_tattoo_01",
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "mark_drow_house_sigil_01",
+        "mark_goliath_lithic_bands_01",
+        "mark_frostbite_blush_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     }
   }
 }

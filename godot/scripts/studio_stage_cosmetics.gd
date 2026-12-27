@@ -9,7 +9,7 @@ const SUPPORTED_FACE_STYLES := ["sculpted_c3", "planar_noir"]
 const DEFAULT_EYE_SHAPE := "almond_neutral_01"
 const DEFAULT_NOSE_STYLE := "straight_classic_01"
 const DEFAULT_MOUTH_STYLE := "balanced_neutral_01"
-const OPTIONAL_SLOTS := ["beard", "ears", "eye_patch", "nose_patch", "mouth_patch", "face_accessory", "species_crest"]
+const OPTIONAL_SLOTS := ["beard", "ears", "eye_patch", "nose_patch", "mouth_patch", "mark_patch", "face_accessory", "species_crest"]
 const Y_OFFSET_SLOTS := ["brow", "eye_patch", "nose_patch", "mouth_patch", "face_accessory", "species_crest"]
 const MAX_MESH_CACHE := 64
 
@@ -187,7 +187,8 @@ func prepare(recipe: Dictionary) -> Dictionary:
 	var is_planar_bladekin := is_planar and race_id == BLADEKIN_RACE
 	var is_planar_aasimar := is_planar and race_id == AASIMAR_RACE
 
-	var face_key := face if mark.is_empty() else face + "/" + mark
+	var face_key := face
+	var mark_key := "" if (is_planar_dragon or is_planar_myconid or mark.is_empty()) else (face + "/" + mark)
 	var use_default_eye_shape := eye_shape == DEFAULT_EYE_SHAPE
 	var eye_id := (face + "/eyes/" + pupil) if use_default_eye_shape else ("eye_shape/" + eye_shape + "/" + pupil)
 	var brow_key := str(recipe.get("eyebrowId", "straight_02"))
@@ -221,6 +222,7 @@ func prepare(recipe: Dictionary) -> Dictionary:
 		"eye_patch": "" if use_default_eye_shape else eye_id,
 		"nose_patch": "" if (is_planar_dragon or is_planar_myconid or nose_style == DEFAULT_NOSE_STYLE) else ("nose/" + nose_style),
 		"mouth_patch": "" if (is_planar_dragon or mouth_style == DEFAULT_MOUTH_STYLE) else ("mouth/" + mouth_style),
+		"mark_patch": mark_key,
 		"face_accessory": face_acc,
 		"species_crest": species_crest_key,
 	}

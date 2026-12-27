@@ -99,6 +99,9 @@ function encode(key, buffers) {
   bake.parts[key] = { bytes: raw.length, glb: gzipSync(raw, { level: 9 }).toString('base64') };
 }
 
+const OVERLAY_BIAS_M = 0.00045;
+const OVERLAY_BIAS_MATS = new Set(['skin_living', 'eyelid_skin']);
+
 let referenceEyeYBot = null;
 for (const facePresetId of FACE_PRESET_IDS) {
   const head = buildStandaloneHeadModule({ ...palette, facePresetId });
@@ -118,13 +121,28 @@ for (const facePresetId of FACE_PRESET_IDS) {
     assert.equal(eyes.length, 2);
     encode(facePresetId + '/eyes/' + eyePupilStyle, eyes);
   }
-  // A changed tint can split a greedy quad. Bake marked faces independently.
+  // Bake each surface mark as a compact delta patch of only the tinted voxels
+  // so studio_parts_v1.json stays well under 8 MB while preserving exact per-face fit.
   const original = head.grid.cells.slice();
   for (const markId of parts.TATTOO_SCAR_IDS) {
     head.grid.cells.set(original);
     const mark = parts.applySurfaceMarkOverlay({ ...head, vs: 0.01 }, { markId, faceMetrics: head.meta.faceMetrics });
     assert.ok(mark.voxelsTinted, 'Missing mark ' + markId);
-    encode(facePresetId + '/' + markId, mesh(head, 4).filter(p => p.materialKey !== 'eye_cornea'));
+    const patchGrid = makePatchGrid(head);
+    for (let i = 0; i < original.length; i++) {
+      const tv = head.grid.cells[i];
+      if (tv !== original[i]) {
+        patchGrid.cells[i] = tv;
+      }
+    }
+    const patchBuffers = mesh(
+      { grid: patchGrid, cx: head.cx, cz: head.cz },
+      4,
+      0,
+      0.0005,
+      OVERLAY_BIAS_MATS
+    );
+    encode(facePresetId + '/' + markId, patchBuffers);
   }
 }
 
@@ -138,8 +156,6 @@ const canonicalBase = buildStandaloneHeadModule({
   mouthStyleId: 'balanced_neutral_01',
 });
 const baseFm = canonicalBase.meta.faceMetrics;
-const OVERLAY_BIAS_M = 0.00045;
-const OVERLAY_BIAS_MATS = new Set(['skin_living', 'eyelid_skin']);
 
 for (const eyeShapeId of EYE_SHAPE_IDS) {
   for (const eyePupilStyle of EYE_PUPIL_STYLES) {
@@ -329,7 +345,21 @@ for (const facePresetId of FACE_PRESET_IDS) {
     head.grid.cells.set(original);
     const mark = parts.applySurfaceMarkOverlay({ ...head, vs: 0.01 }, { markId, faceMetrics: head.meta.faceMetrics });
     assert.ok(mark.voxelsTinted, `Missing planar mark ${markId} on ${facePresetId}`);
-    encodeStyle('planar_noir', `${facePresetId}/${markId}`, mesh(head, 4).filter(p => p.materialKey !== 'eye_cornea'));
+    const patchGrid = makePatchGrid(head);
+    for (let i = 0; i < original.length; i++) {
+      const tv = head.grid.cells[i];
+      if (tv !== original[i]) {
+        patchGrid.cells[i] = tv;
+      }
+    }
+    const patchBuffers = mesh(
+      { grid: patchGrid, cx: head.cx, cz: head.cz },
+      4,
+      0,
+      0.0005,
+      OVERLAY_BIAS_MATS
+    );
+    encodeStyle('planar_noir', `${facePresetId}/${markId}`, patchBuffers);
   }
 }
 

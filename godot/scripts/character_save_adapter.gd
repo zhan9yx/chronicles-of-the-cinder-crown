@@ -95,6 +95,8 @@ const VALID_FACE_ACCESSORY_IDS: Array[String] = [
 	"acc_eyepatch_left_01",
 	"acc_tinker_goggles_01",
 	"acc_forehead_chain_01",
+	"acc_iron_halfmask_01",
+	"acc_scholar_spectacles_01",
 ]
 
 const VALID_BODY_ARCHETYPES: Array[String] = [

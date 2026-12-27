@@ -108,7 +108,7 @@ function checkBalancedDelimiters(source, relPath) {
   assert.equal(stack.length, 0, `${relPath}: unclosed delimiter(s): ${JSON.stringify(stack.slice(0, 3))}`);
 }
 
-test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json ships 196 sculpted_c3 + 210 planar_noir parts under 8 MB', () => {
+test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json ships 271 sculpted_c3 + 285 planar_noir parts under 8 MB', () => {
   execFileSync('node', ['scripts/export/wardrobe/compile-studio-parts.mjs', '--check'], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
@@ -121,7 +121,7 @@ test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json ships 
   const bake = readJson('godot/data/studio_parts_v1.json');
 
   assert.deepEqual(bake.faceStyles, EXPECTED_FACE_STYLES);
-  assert.equal(Object.keys(bake.parts).length, 196, 'sculpted_c3 legacy parts count must stay 196');
+  assert.equal(Object.keys(bake.parts).length, 271, 'sculpted_c3 parts count must match expanded 271 catalog');
   assert.ok(bake.styleFaceOffsets?.planar_noir, 'styleFaceOffsets.planar_noir missing');
   assert.ok(bake.styleParts?.planar_noir, 'styleParts.planar_noir missing');
 
@@ -169,8 +169,8 @@ test('1. compile-studio-parts.mjs --check passes and studio_parts_v1.json ships 
     'species/aasimar_halo'
   );
 
-  assert.equal(expectedPlanarKeys.length, 210);
-  assert.equal(Object.keys(planar).length, 210);
+  assert.equal(expectedPlanarKeys.length, 285);
+  assert.equal(Object.keys(planar).length, 285);
   for (const key of expectedPlanarKeys) {
     const entry = planar[key];
     assert.ok(entry && entry.bytes > 0 && typeof entry.glb === 'string' && entry.glb.length > 0, `Missing/empty planar part: ${key}`);

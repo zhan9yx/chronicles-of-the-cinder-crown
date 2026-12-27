@@ -10,7 +10,7 @@ use thiserror::Error;
 use crate::resident_protocol::{canonical_json, sha256_hex};
 
 use super::appearance::{
-    AppearanceDraft, EYE_SHAPE_ALLOWLIST_6, FACE_ACCESSORY_ALLOWLIST_4, MOUTH_STYLE_ALLOWLIST_6,
+    AppearanceDraft, EYE_SHAPE_ALLOWLIST_6, FACE_ACCESSORY_ALLOWLIST_6, MOUTH_STYLE_ALLOWLIST_6,
     NOSE_STYLE_ALLOWLIST_6,
 };
 use super::identity_store::{
@@ -1346,7 +1346,7 @@ fn validate_candidate_facial_axes(recipe: &AppearanceRecipeV2) -> Result<(), TxE
         check_axis("mouthStyleId", mouth, &MOUTH_STYLE_ALLOWLIST_6);
     }
     if let Some(acc) = &recipe.face_accessory_id {
-        check_axis("faceAccessoryId", acc, &FACE_ACCESSORY_ALLOWLIST_4);
+        check_axis("faceAccessoryId", acc, &FACE_ACCESSORY_ALLOWLIST_6);
     }
 
     if errors.is_empty() {

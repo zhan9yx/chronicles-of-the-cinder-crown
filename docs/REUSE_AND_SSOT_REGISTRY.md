@@ -6,6 +6,15 @@ Every orchestrator and subagent must consult this registry before creating new h
 
 Automated gate: `npm run eng:ssot-governance` (`scripts/engineering/check-repo-ssot-governance.mjs`, supports `--json`, `--strict`, and `--sync`).
 
+## Subsystem Architecture Guides
+
+- [worldgen_and_biomes.md](subsystems/worldgen_and_biomes.md): `MultiBiomeId` <-> catalog aliases, 13 atlas belts, 12 sub-biomes, `ecology_bands.rs` <-> `seed_wilderness_composition.gd` parity, terrain/lighting coupling.
+- [ecology_camps_and_ai.md](subsystems/ecology_camps_and_ai.md): `ecology_ai.rs` 35 species + collective camp coordinator, `daily_jobs.rs`, `combat_tactics.rs`, `formation.rs`, `raid_planner.rs`, `SeedNpcAgentNode`, `WorldSocietyService`, `SeedNpcEcologyRuntime` (`world_life.rs` = worksites/power).
+- [motion_and_weapons.md](subsystems/motion_and_weapons.md): `MotionProgramV2`, 39 species clip groups (546 clips), `armory_v1.json` 190 sockets, `SeedThirdArmory`, `CombatBladeRibbon`, modular VFX shaders, `CreatureAnimator`.
+- [character_pipeline.md](subsystems/character_pipeline.md): Dual face styles (`sculpted_c3` / `planar_noir`), `face_profiles.json` + `race_appearance_profiles.json` + `palette_sets.json`, delta-patch marks, `package-character-data.mjs` + `compile-studio-parts.mjs`, Rust `include_str!` rebuild requirement.
+- [streaming_and_lighting.md](subsystems/streaming_and_lighting.md): `SeedWorldStream`, `WorldStreamingService` camp hydration, `SeedAtmosphereWeatherV2` -> `SeedLightingFrame` (`biome_atmo`), `VfxPool` zero-`ParticleProcessMaterial` & `active_rid_holders == 0`.
+- [rust/seed_core/ARCHITECTURE.md](../rust/seed_core/ARCHITECTURE.md): Complete `seed_core/src/` module index mapped to `seed_gdext/src/` exports.
+
 ---
 
 ## 1. Canonical SSOT Pipelines
@@ -108,7 +117,7 @@ These items are detected truthfully by `npm run eng:ssot-governance` without cra
 
 | Area | Current Gap / Telemetry | Owner Track |
 | --- | --- | --- |
-| Character mirror parity | `godot/data/characters/cultural_wardrobes.json` differs from `data/characters/cultural_wardrobes.json` | Run `package-character-data.mjs` or `eng:ssot-governance --sync` during serial integration |
+| Character mirror parity | Synced in Wave 1D via `scripts/export/wardrobe/package-character-data.mjs` (`godot/data/characters/cultural_wardrobes.json` matches `data/characters/cultural_wardrobes.json`); studio parts baked at ~5.1 MB (`556` parts with delta-patch marks) | Wave 1D (verified) |
 | Armory `tip_m` wiring | Now passing (`armory_v1.json` 190/190 entries, `grip_m` 7 refs and `tip_m` 11 refs) | Track 2 (verified) |
 | Projectile ribbon material | `godot/scripts/seed_ammunition.gd` still uses `StandardMaterial3D` ribbons while `godot/shaders/seed_vfx_beam_bolt.gdshader` exists | Track 2 (Godot VFX) |
 | Legacy `ParticleProcessMaterial` | 3 references in `godot/scripts/spike_main.gd` | Track 2 / Godot spike cleanup |

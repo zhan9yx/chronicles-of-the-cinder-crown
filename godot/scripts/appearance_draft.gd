@@ -142,6 +142,8 @@ const ALLOWED_FACE_ACCESSORY_IDS: Array[String] = [
 	"acc_eyepatch_left_01",
 	"acc_tinker_goggles_01",
 	"acc_forehead_chain_01",
+	"acc_iron_halfmask_01",
+	"acc_scholar_spectacles_01",
 ]
 
 const MYCONID_RACE_ID: String = "c2_rc_race_sporelight_myconid_kin"
