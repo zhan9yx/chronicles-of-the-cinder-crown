@@ -1495,6 +1495,10 @@ export function compileMotionProgram(options = {}) {
   const templatesV2Count = compiledTemplates.filter((t) => t.origin === 'v2_authoritative').length;
   const templatesLegacyCount = compiledTemplates.filter((t) => t.origin === 'v1_legacy').length;
 
+  const speciesActionClips = Array.isArray(bundle.activityMapping.speciesActionClips)
+    ? [...bundle.activityMapping.speciesActionClips].sort((a, b) => a.clipId.localeCompare(b.clipId))
+    : [];
+
   const stats = {
     topologyCount: bundle.rigTopologies.topologies.length,
     rustCladeCount: Object.keys(bundle.rigTopologies.rustCladeToTopology).length,
@@ -1504,6 +1508,7 @@ export function compileMotionProgram(options = {}) {
     layerCount: bundle.layerMasks.layers.length,
     commitStageCount: bundle.layerMasks.poseCommitOrder.length,
     activityCount: bundle.activityMapping.activities.length,
+    speciesActionClipCount: speciesActionClips.length,
     romJointCount: Object.keys(compiledRomWithTopologyOverrides.joints).length,
     templatesTotal: compiledTemplates.length,
     templatesLegacy: templatesLegacyCount,
@@ -1540,6 +1545,7 @@ export function compileMotionProgram(options = {}) {
     layerMasks: bundle.layerMasks,
     activityMapping: bundle.activityMapping,
     activityIndex: compiledActivityIndex,
+    speciesActionClips,
     romConstraints: compiledRomWithTopologyOverrides,
     cladeTaxonomy: buildCladeTaxonomy(bundle.clades, bundle.rigTopologies),
     cladeDisambiguationRules: bundle.clades.disambiguationRules ?? [],

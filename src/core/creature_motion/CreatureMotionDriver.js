@@ -1,10 +1,10 @@
 import { commitJoint, jointLimits } from './JointConstraints.js';
 import {
   ActionPose,
-  SPECIES_AUTHENTIC_CLIPS,
   actionKey,
   applyCladeAttackDifferentiation,
-  isSpeciesAuthenticClip,
+  getExtendedCreatureClip,
+  isExtendedCreatureClip,
   sampleSpeciesGelDeform,
 } from './CreatureActions.js';
 import { animationDue } from '../asset_runtime/AssetCadence.js';
@@ -2934,6 +2934,20 @@ export class CreatureMotionDriver {
         category: 'base',
       });
     }
+    const extSpec = getExtendedCreatureClip(aliased);
+    if (extSpec) {
+      return Object.freeze({
+        ok: true,
+        key: extSpec.key,
+        baseClip: 'idle',
+        channels: extSpec.channels ?? emptyArray,
+        phase: 'hold',
+        u: 0,
+        mode: extSpec.loop ? 'loop' : 'once',
+        layer: extSpec.layer ?? 'base',
+        category: extSpec.group ?? 'species_authentic',
+      });
+    }
     const res = creatureVocabulary.resolve({
       key,
       baseClip,
@@ -4193,7 +4207,7 @@ export class CreatureMotionDriver {
       }
     } else {
       const isSpecialSlot = clip === special || (Array.isArray(this.handle.clips) && this.handle.clips.includes(clip));
-      if (!isSpecialSlot && !creatureVocabulary.isBase(clip) && !isSpeciesAuthenticClip(clip) && !hasOwn(variantNames, clip) && clip !== 'preen' && clip !== 'trot' && clip !== 'gallop' && clip !== 'crouch' && clip !== 'sit' && clip !== 'lie_down') {
+      if (!isSpecialSlot && !creatureVocabulary.isBase(clip) && !isExtendedCreatureClip(clip) && !hasOwn(variantNames, clip) && clip !== 'preen' && clip !== 'trot' && clip !== 'gallop' && clip !== 'crouch' && clip !== 'sit' && clip !== 'lie_down') {
         const reason = dangerousKeys.has(requested) ? 'dangerous_key' : 'unknown_action';
         clipRejected.push(Object.freeze({ id: null, key: requested, solver: null, reason, fallback: 'idle' }));
         clip = 'idle';
@@ -4260,7 +4274,8 @@ export class CreatureMotionDriver {
       }
     }
 
-    const isSpeciesClip = isSpeciesAuthenticClip(clip);
+    const extSpec = getExtendedCreatureClip(clip);
+    const isSpeciesClip = extSpec !== null;
     const heavy = this.handle.motionFit?.preset === 'heavy' && ['attack', 'attack_claw_l', 'attack_claw_r'].includes(clip);
     const baseClip = this.action.sample(heavy ? 'idle' : clip, attackTime, beat, d, this._dims);
     const windup = clip === 'attack' && elapsed < d.windup;
@@ -4408,8 +4423,9 @@ export class CreatureMotionDriver {
       }
       this.handle.fitted.finish(t, clip, effectiveParams, d, attackTime, this.phase / tau, this._finishOptions);
       this._finishOptions.applyOverlays = null;
-      if (isSpeciesClip && SPECIES_AUTHENTIC_CLIPS[clip].usesGelDeform && this.handle.motionFit?.preset === 'gel') {
+      if (isSpeciesClip && extSpec?.usesGelDeform && this.handle.motionFit?.preset === 'gel') {
         const gel = sampleSpeciesGelDeform(clip, attackTime, this._dims?.heightM ?? 1.0);
+        const isSlimeBlob = clip === 'slime_split_pulse' || clip === 'slime_absorb';
         const baseContact = this.handle.motionFit?.contacts?.[0];
         for (let i = 0; i < this.joints.length; i += 1) {
           const b = this.joints[i];
@@ -4432,7 +4448,7 @@ export class CreatureMotionDriver {
             j.rotation.y = gel.coreRot[1];
             j.rotation.z = gel.coreRot[2];
             commitJoint(j);
-          } else if (b.role === 'crest' || b.role === 'head' || b.role === 'neck') {
+          } else if (isSlimeBlob && (b.role === 'crest' || b.role === 'head' || b.role === 'neck')) {
             j.rotation.x = gel.crestRot[0];
             j.rotation.y = gel.crestRot[1];
             j.rotation.z = gel.crestRot[2];

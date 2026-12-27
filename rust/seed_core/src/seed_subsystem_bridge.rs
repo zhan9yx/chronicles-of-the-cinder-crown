@@ -101,7 +101,8 @@ use crate::motion_v2::combat::{
     HUMANOID_COMBAT_BONES_20,
 };
 use crate::motion_v2::evaluator::{
-    MotionEvaluationState, PoseEvaluationInput, PoseSolverConfig, evaluate_pose, resolve_motion,
+    MotionEvaluationState, PoseEvaluationInput, PoseSolverConfig, evaluate_extended_creature_pose,
+    evaluate_pose, resolve_motion,
 };
 use crate::motion_v2::gait::{
     GaitProfileCatalog, GaitSampleInput, SlopeContext, evaluate_gait_sample,
@@ -115,9 +116,9 @@ use crate::motion_v2::solver::{
 };
 use crate::motion_v2::stride::{GaitKind, LeadSide};
 use crate::motion_v2::{
-    ActivityCategory, CapabilityRejectReason, LimbSide, MotionContractBundle, MotionPoseFrameV2,
-    MotionRequestV2, MotionV2Error, RestIntent, RigBindingSummary, RigTopologyId,
-    RigTopologySpec,
+    ActivityCategory, CapabilityRejectReason, CreatureArchetypeKey, ExtendedCreatureClipId,
+    LimbSide, MotionContractBundle, MotionPoseFrameV2, MotionRequestV2, MotionV2Error, RestIntent,
+    RigBindingSummary, RigTopologyId, RigTopologySpec,
 };
 use crate::nav_graph::{AgentNavCaps, NavGraph, NavNode, NavNodeId};
 use crate::needs::{ActorNeeds, NeedsStepInput};
@@ -4684,6 +4685,51 @@ impl SeedSubsystemHub {
             });
         }
 
+        // 2b. Unified 39 species-authentic, BotW camp-life, and Wave 11 expansion clips from activity_mapping.json.
+        if let Some(clip_rule) = cats
+            .contract
+            .activity_mapping
+            .get_species_action_clip(&request.activity)
+        {
+            if !clip_rule.allowed_topologies.contains(&request.topology) {
+                return Err(SubsystemBridgeError::MotionRejected {
+                    code: "TopologyNotAllowed".to_string(),
+                    message: format!(
+                        "speciesActionClip '{}' is not allowed for topology '{}'",
+                        clip_rule.clip_id,
+                        request.topology.as_str()
+                    ),
+                    approved_fallback: Some(clip_rule.fallback.clone()),
+                });
+            }
+            let topo = cats.contract.topologies.get(request.topology).ok_or_else(|| {
+                SubsystemBridgeError::MotionRejected {
+                    code: "unknown_topology".to_string(),
+                    message: format!("unknown topology '{}'", request.topology.as_str()),
+                    approved_fallback: None,
+                }
+            })?;
+            let bind_pose = build_canonical_bind_pose_for_topology(topo, &rig)?;
+            let category = match clip_rule.vocab_layer.as_str() {
+                "locomotion" => ActivityCategory::Locomotion,
+                "contact" | "base" => ActivityCategory::PostureRest,
+                _ => ActivityCategory::CombatNatural,
+            };
+            return Ok(MotionResolutionV2 {
+                rig_id: rig.rig_id,
+                resolved_activity_id: clip_rule.clip_id.clone(),
+                topology: request.topology,
+                category,
+                primary_layer_id: clip_rule.layer_id.clone(),
+                suppressed_layers: Vec::new(),
+                required_anchors: Vec::new(),
+                bone_names: bind_pose.bone_names(),
+                combat_set_id: None,
+                posture_profile_id: None,
+                gait_profile_id: None,
+            });
+        }
+
         // 3. Locomotion (4-hoof quadruped gaits + biped/avian gaits) and general evaluator activities.
         let rule = cats
             .contract
@@ -4933,6 +4979,179 @@ impl SeedSubsystemHub {
             return Ok(MotionSampleV2 {
                 resolution,
                 frame: eval.frame,
+                packed_poses_7f,
+                extra_diagnostics,
+            });
+        }
+
+        // 2b. Unified 39 species-authentic, BotW camp-life, and Wave 11 expansion clips via 10-stage evaluator.
+        if let Some(clip_rule) = cats
+            .contract
+            .activity_mapping
+            .get_species_action_clip(&request.activity)
+        {
+            if !clip_rule.allowed_topologies.contains(&request.topology) {
+                return Err(SubsystemBridgeError::MotionRejected {
+                    code: "TopologyNotAllowed".to_string(),
+                    message: format!(
+                        "speciesActionClip '{}' is not allowed for topology '{}'",
+                        clip_rule.clip_id,
+                        request.topology.as_str()
+                    ),
+                    approved_fallback: Some(clip_rule.fallback.clone()),
+                });
+            }
+            let clip_id = ExtendedCreatureClipId::from_str_id(&clip_rule.clip_id).ok_or_else(
+                || SubsystemBridgeError::MotionRejected {
+                    code: "unknown_species_clip".to_string(),
+                    message: format!("unknown speciesActionClip '{}'", clip_rule.clip_id),
+                    approved_fallback: Some(clip_rule.fallback.clone()),
+                },
+            )?;
+            let topo = cats.contract.topologies.get(request.topology).ok_or_else(|| {
+                SubsystemBridgeError::MotionRejected {
+                    code: "unknown_topology".to_string(),
+                    message: format!("unknown topology '{}'", request.topology.as_str()),
+                    approved_fallback: None,
+                }
+            })?;
+            let bind_pose = build_canonical_bind_pose_for_topology(topo, &rig)?;
+            let mut base_req = request.clone();
+            base_req.activity = "idle_alert".to_string();
+            let mut plan = resolve_motion(&cats.contract, &bind_pose, &base_req).map_err(|e| {
+                SubsystemBridgeError::MotionRejected {
+                    code: "solver_resolve_failed".to_string(),
+                    message: e.to_string(),
+                    approved_fallback: Some(clip_rule.fallback.clone()),
+                }
+            })?;
+            plan.resolved_activity_id = clip_rule.clip_id.clone();
+            plan.primary_layer_id = clip_rule.layer_id.clone();
+
+            let arch = CreatureArchetypeKey::from_topology(request.topology);
+            let height_m = cats
+                .species
+                .resolve(&request.profile_id)
+                .map(|s| s.body_metrics.standing_height_m)
+                .unwrap_or(1.4);
+            let sampled = evaluate_extended_creature_pose(
+                clip_id,
+                request.sim_ms as f32 / 1000.0,
+                arch,
+                height_m,
+                height_m.max(0.8),
+            );
+
+            let mut layer = LayerPoseContribution::new(clip_rule.layer_id.clone(), 1.0)
+                .with_root_delta(sampled.pelvis_offset_m);
+            if bind_pose.bone_index("pelvis").is_some() {
+                layer = layer.with_bone_euler_xyz(
+                    "pelvis",
+                    sampled.pelvis_euler_rad[0],
+                    sampled.pelvis_euler_rad[1],
+                    sampled.pelvis_euler_rad[2],
+                );
+            }
+            for torso_bone in ["torso", "chest", "spine"] {
+                if bind_pose.bone_index(torso_bone).is_some() {
+                    layer = layer.with_bone_euler_xyz(
+                        torso_bone,
+                        sampled.torso_euler_rad[0],
+                        sampled.torso_euler_rad[1],
+                        sampled.torso_euler_rad[2],
+                    );
+                }
+            }
+            if bind_pose.bone_index("head").is_some() {
+                layer = layer.with_bone_euler_xyz(
+                    "head",
+                    sampled.head_euler_rad[0],
+                    sampled.head_euler_rad[1],
+                    sampled.head_euler_rad[2],
+                );
+            }
+            for (bone, rx) in [
+                ("upperArm.L", sampled.arm_l_upper_rx_rad),
+                ("upperArm.R", sampled.arm_r_upper_rx_rad),
+                ("forearm.L", sampled.elbow_l_rx_rad),
+                ("forearm.R", sampled.elbow_r_rx_rad),
+                ("thigh.L", -0.5 * sampled.leg_lower_flex_rad + sampled.limb_stride_rad),
+                ("thigh.R", -0.5 * sampled.leg_lower_flex_rad - sampled.limb_stride_rad),
+                ("shin.L", sampled.leg_lower_flex_rad),
+                ("shin.R", sampled.leg_lower_flex_rad),
+                ("leg_L_upper", -0.5 * sampled.leg_lower_flex_rad + sampled.limb_stride_rad),
+                ("leg_R_upper", -0.5 * sampled.leg_lower_flex_rad - sampled.limb_stride_rad),
+                ("leg_L_lower", if request.topology == RigTopologyId::Avian { -sampled.leg_lower_flex_rad } else { sampled.leg_lower_flex_rad }),
+                ("leg_R_lower", if request.topology == RigTopologyId::Avian { -sampled.leg_lower_flex_rad } else { sampled.leg_lower_flex_rad }),
+                ("leg_FL_upper", sampled.limb_stride_rad),
+                ("leg_FR_upper", -sampled.limb_stride_rad),
+                ("leg_FL_lower", sampled.leg_lower_flex_rad),
+                ("leg_FR_lower", sampled.leg_lower_flex_rad),
+                ("leg_BL_upper", -sampled.limb_stride_rad),
+                ("leg_BR_upper", sampled.limb_stride_rad),
+                ("leg_BL_lower", -sampled.leg_lower_flex_rad),
+                ("leg_BR_lower", -sampled.leg_lower_flex_rad),
+            ] {
+                if bind_pose.bone_index(bone).is_some() {
+                    layer = layer.with_bone_euler_xyz(bone, rx, 0.0, 0.0);
+                }
+            }
+            if bind_pose.bone_index("wing_L_shoulder").is_some() {
+                layer = layer.with_bone_euler_xyz("wing_L_shoulder", 0.0, 0.0, -sampled.wing_flap_rad);
+            }
+            if bind_pose.bone_index("wing_R_shoulder").is_some() {
+                layer = layer.with_bone_euler_xyz("wing_R_shoulder", 0.0, 0.0, sampled.wing_flap_rad);
+            }
+            if bind_pose.bone_index("tail_0").is_some() {
+                layer = layer.with_bone_euler_xyz("tail_0", sampled.tail_pitch_rad, sampled.tail_yaw_rad, 0.0);
+            }
+
+            let mut eval_input = PoseEvaluationInput::new(request.sim_ms)
+                .with_layer(layer)
+                .with_config(PoseSolverConfig::default());
+            if bind_pose.bone_index("jaw").is_some() {
+                let face_layer = LayerPoseContribution::new("face_eye_expression", 1.0)
+                    .with_bone_euler_xyz("jaw", sampled.jaw_open_rad, 0.0, 0.0);
+                eval_input = eval_input.with_layer(face_layer);
+            }
+            let mut eval_state = MotionEvaluationState::default();
+            let evaluated = evaluate_pose(&cats.contract, &bind_pose, &plan, &mut eval_state, &eval_input)
+                .map_err(|e| SubsystemBridgeError::MotionRejected {
+                    code: "solver_evaluate_failed".to_string(),
+                    message: e.to_string(),
+                    approved_fallback: Some(clip_rule.fallback.clone()),
+                })?;
+            let packed_poses_7f = pack_pose_frame_7f(&evaluated.frame);
+            let category = match clip_rule.vocab_layer.as_str() {
+                "locomotion" => ActivityCategory::Locomotion,
+                "contact" | "base" => ActivityCategory::PostureRest,
+                _ => ActivityCategory::CombatNatural,
+            };
+            let resolution = MotionResolutionV2 {
+                rig_id: plan.rig_id,
+                resolved_activity_id: plan.resolved_activity_id,
+                topology: plan.topology,
+                category,
+                primary_layer_id: plan.primary_layer_id,
+                suppressed_layers: plan.suppressed_layers,
+                required_anchors: plan.required_anchors,
+                bone_names: evaluated.frame.bone_names.clone(),
+                combat_set_id: None,
+                posture_profile_id: None,
+                gait_profile_id: None,
+            };
+            let extra_diagnostics = json!({
+                "kind": "species_action_clip",
+                "clip_id": clip_rule.clip_id,
+                "group": clip_rule.group,
+                "delta_magnitude": sampled.delta_magnitude(),
+                "jaw_open_rad": sampled.jaw_open_rad,
+                "gel_scale": sampled.gel_scale,
+                "committed_revision": evaluated.committed_revision,
+            });
+            return Ok(MotionSampleV2 {
+                resolution,
+                frame: evaluated.frame,
                 packed_poses_7f,
                 extra_diagnostics,
             });

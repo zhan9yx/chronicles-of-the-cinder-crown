@@ -359,6 +359,43 @@ pub const BOTW_CAMP_PRIMITIVES: [&str; 10] = [
     "grab_weapon",
 ];
 
+/// Seventeen race-authentic wild monster signature action primitives mirrored 1:1 with JS and Godot.
+pub const SPECIES_AUTHENTIC_PRIMITIVES: [&str; 17] = [
+    "wolf_snarl_stalk",
+    "bear_rear_roar",
+    "boar_mud_wallow",
+    "slime_split_pulse",
+    "slime_absorb",
+    "spider_web_drop",
+    "spider_threat_rear",
+    "bat_echo_screech",
+    "bat_swoop_dive",
+    "lizard_swim_ambush",
+    "shamble_lunge",
+    "corpse_feast",
+    "boulder_heave",
+    "troll_regen_crouch",
+    "goatman_ram_butt",
+    "rat_burrow_scurry",
+    "bandit_whistle_signal",
+];
+
+/// Twelve Wave 11 expansion monster and fauna signature action primitives mirrored 1:1 with JS and Godot.
+pub const EXPANSION_SPECIES_PRIMITIVES: [&str; 12] = [
+    "dragonkin_flame_roar",
+    "griffin_sky_pounce",
+    "harpy_shriek_gust",
+    "dryad_vine_bloom",
+    "treant_root_slam",
+    "vampire_cape_stalk",
+    "werewolf_moon_howl",
+    "ghost_phase_wail",
+    "elemental_core_surge",
+    "plant_tendril_snap",
+    "antfolk_mandible_rally",
+    "leopard_stalk_pounce",
+];
+
 /// Full 25 clade-specific life, social, grooming, display, and emotion cues across all 17 clades.
 pub const CLADE_LIFE_CUES: [&str; 25] = [
     "preen",
@@ -2130,6 +2167,39 @@ fn lookup_primitive(key: &str, family_id: &str) -> Option<PrimitiveSpec> {
         "sentry_lookout_scan" => PrimitiveSpec { primitive: "scan", channel: ActionChannel::HeadLook, intensity: 0.74, loop_mode: "loop" },
         "panic_fire_scatter" | "retreat_to_burrow" => PrimitiveSpec { primitive: "flee_panic", channel: ActionChannel::Locomotion, intensity: 0.95, loop_mode: "loop" },
 
+        // 17 species-authentic wild monster clips (0 Additive leaks)
+        "wolf_snarl_stalk" => PrimitiveSpec { primitive: "wolf_snarl_stalk", channel: ActionChannel::Locomotion, intensity: 0.84, loop_mode: "loop" },
+        "bear_rear_roar" => PrimitiveSpec { primitive: "bear_rear_roar", channel: ActionChannel::Social, intensity: 0.94, loop_mode: "once" },
+        "boar_mud_wallow" => PrimitiveSpec { primitive: "boar_mud_wallow", channel: ActionChannel::Environment, intensity: 0.72, loop_mode: "loop" },
+        "slime_split_pulse" => PrimitiveSpec { primitive: "slime_split_pulse", channel: ActionChannel::Combat, intensity: 0.86, loop_mode: "loop" },
+        "slime_absorb" => PrimitiveSpec { primitive: "slime_absorb", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "spider_web_drop" => PrimitiveSpec { primitive: "spider_web_drop", channel: ActionChannel::Locomotion, intensity: 0.86, loop_mode: "loop" },
+        "spider_threat_rear" => PrimitiveSpec { primitive: "spider_threat_rear", channel: ActionChannel::Social, intensity: 0.90, loop_mode: "loop" },
+        "bat_echo_screech" => PrimitiveSpec { primitive: "bat_echo_screech", channel: ActionChannel::HeadLook, intensity: 0.88, loop_mode: "loop" },
+        "bat_swoop_dive" => PrimitiveSpec { primitive: "bat_swoop_dive", channel: ActionChannel::Combat, intensity: 0.95, loop_mode: "once" },
+        "lizard_swim_ambush" => PrimitiveSpec { primitive: "lizard_swim_ambush", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "shamble_lunge" => PrimitiveSpec { primitive: "shamble_lunge", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "corpse_feast" => PrimitiveSpec { primitive: "corpse_feast", channel: ActionChannel::Forage, intensity: 0.78, loop_mode: "loop" },
+        "boulder_heave" => PrimitiveSpec { primitive: "boulder_heave", channel: ActionChannel::Combat, intensity: 0.96, loop_mode: "once" },
+        "troll_regen_crouch" => PrimitiveSpec { primitive: "troll_regen_crouch", channel: ActionChannel::Posture, intensity: 0.68, loop_mode: "loop" },
+        "goatman_ram_butt" => PrimitiveSpec { primitive: "goatman_ram_butt", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "rat_burrow_scurry" => PrimitiveSpec { primitive: "rat_burrow_scurry", channel: ActionChannel::Forage, intensity: 0.82, loop_mode: "loop" },
+        "bandit_whistle_signal" => PrimitiveSpec { primitive: "bandit_whistle_signal", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "once" },
+
+        // 12 Wave 11 expansion monster and fauna signature clips (0 Additive leaks)
+        "dragonkin_flame_roar" => PrimitiveSpec { primitive: "dragonkin_flame_roar", channel: ActionChannel::Combat, intensity: 0.96, loop_mode: "once" },
+        "griffin_sky_pounce" => PrimitiveSpec { primitive: "griffin_sky_pounce", channel: ActionChannel::Combat, intensity: 0.95, loop_mode: "once" },
+        "harpy_shriek_gust" => PrimitiveSpec { primitive: "harpy_shriek_gust", channel: ActionChannel::Wing, intensity: 0.94, loop_mode: "once" },
+        "dryad_vine_bloom" => PrimitiveSpec { primitive: "dryad_vine_bloom", channel: ActionChannel::Social, intensity: 0.80, loop_mode: "loop" },
+        "treant_root_slam" => PrimitiveSpec { primitive: "treant_root_slam", channel: ActionChannel::Combat, intensity: 0.98, loop_mode: "once" },
+        "vampire_cape_stalk" => PrimitiveSpec { primitive: "vampire_cape_stalk", channel: ActionChannel::Locomotion, intensity: 0.82, loop_mode: "loop" },
+        "werewolf_moon_howl" => PrimitiveSpec { primitive: "werewolf_moon_howl", channel: ActionChannel::Jaw, intensity: 0.94, loop_mode: "once" },
+        "ghost_phase_wail" => PrimitiveSpec { primitive: "ghost_phase_wail", channel: ActionChannel::Social, intensity: 0.86, loop_mode: "loop" },
+        "elemental_core_surge" => PrimitiveSpec { primitive: "elemental_core_surge", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "loop" },
+        "plant_tendril_snap" => PrimitiveSpec { primitive: "plant_tendril_snap", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "antfolk_mandible_rally" => PrimitiveSpec { primitive: "antfolk_mandible_rally", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "loop" },
+        "leopard_stalk_pounce" => PrimitiveSpec { primitive: "leopard_stalk_pounce", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+
         // W6-2: Expanded humanoid traversal, combat, craft, life, and social actions (0 Additive leaks)
         "idle" => PrimitiveSpec { primitive: "idle", channel: ActionChannel::Posture, intensity: 0.30, loop_mode: "loop" },
         "jog" => PrimitiveSpec { primitive: "jog", channel: ActionChannel::Locomotion, intensity: 0.72, loop_mode: "loop" },
@@ -3033,6 +3103,16 @@ impl ActionVocabulary {
     /// Returns all 68 canonical humanoid action specifications.
     pub fn humanoid_action_specs() -> &'static [HumanoidActionSpec] {
         &HUMANOID_ACTION_SPECS
+    }
+
+    /// Returns all 17 canonical wild monster species-authentic primitives.
+    pub fn species_authentic_primitives() -> &'static [&'static str] {
+        &SPECIES_AUTHENTIC_PRIMITIVES
+    }
+
+    /// Returns all 12 Wave 11 expansion monster and fauna signature primitives.
+    pub fn expansion_species_primitives() -> &'static [&'static str] {
+        &EXPANSION_SPECIES_PRIMITIVES
     }
 
     /// Resolves a humanoid action ID into its pure deterministic specification.

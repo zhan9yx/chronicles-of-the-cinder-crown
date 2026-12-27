@@ -296,8 +296,380 @@ export const SPECIES_AUTHENTIC_CLIPS = Object.freeze({
   }),
 });
 
+export const BOTW_CAMP_CLIPS = Object.freeze({
+  roast_food: Object.freeze({
+    key: 'roast_food',
+    group: 'botw_camp',
+    label: '篝火烤食',
+    labelEn: 'Roast Food',
+    category: 'camp_forage',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'skeleton', 'lizardfolk', 'troll']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'graze',
+    duration: 1.5,
+    loop: true,
+    layer: 'contact',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Crouched over hearth slowly turning a roasting skewer with eager sniffing bob',
+  }),
+  warm_fire: Object.freeze({
+    key: 'warm_fire',
+    group: 'botw_camp',
+    label: '围火取暖',
+    labelEn: 'Warm Fire',
+    category: 'camp_rest',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'skeleton', 'lizardfolk', 'troll']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'idle',
+    duration: 1.6,
+    loop: true,
+    layer: 'contact',
+    channels: Object.freeze(['torso', 'neck', 'head', 'arm_L', 'arm_R', 'legs', 'ears']),
+    usesGelDeform: false,
+    description: 'Crouched close to embers extending both hands forward with rhythmic warming sway',
+  }),
+  doze_nod: Object.freeze({
+    key: 'doze_nod',
+    group: 'botw_camp',
+    label: '哨岗打盹',
+    labelEn: 'Doze Nod',
+    category: 'camp_watch',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'skeleton']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'sleep',
+    duration: 1.5,
+    loop: true,
+    layer: 'base',
+    channels: Object.freeze(['torso', 'neck', 'head', 'ears', 'arm_L', 'arm_R', 'legs']),
+    usesGelDeform: false,
+    description: 'Heavy drooping head dip on sentry watch ending in a startled snap-back',
+  }),
+  blow_alarm_horn: Object.freeze({
+    key: 'blow_alarm_horn',
+    group: 'botw_camp',
+    label: '吹响警号',
+    labelEn: 'Blow Alarm Horn',
+    category: 'camp_alert',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'goatman']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'roar',
+    duration: 1.4,
+    loop: false,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'ears', 'arm_L', 'arm_R', 'legs']),
+    usesGelDeform: false,
+    description: 'Deep inhale lean-back with horn clamped to lips and wide rallying blast',
+  }),
+  point_taunt: Object.freeze({
+    key: 'point_taunt',
+    group: 'botw_camp',
+    label: '指点挑衅',
+    labelEn: 'Point Taunt',
+    category: 'camp_social',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'skeleton', 'lizardfolk']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'roar',
+    duration: 1.3,
+    loop: false,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Aggressive jabbing callout arm toward intruder with mocking torso twist and cackle',
+  }),
+  rock_toss: Object.freeze({
+    key: 'rock_toss',
+    group: 'botw_camp',
+    label: '投掷石块',
+    labelEn: 'Rock Toss',
+    category: 'camp_combat',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'troll', 'ogre']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'attack',
+    duration: 1.8,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'arm_L', 'arm_R', 'legs']),
+    usesGelDeform: false,
+    description: 'Low stone scoop into coiled torso windup and whip-arm overhead throw',
+  }),
+  cower_rain: Object.freeze({
+    key: 'cower_rain',
+    group: 'botw_camp',
+    label: '抱头避雨',
+    labelEn: 'Cower Rain',
+    category: 'camp_weather',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'skeleton']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'idle',
+    duration: 1.4,
+    loop: true,
+    layer: 'contact',
+    channels: Object.freeze(['torso', 'neck', 'head', 'ears', 'arm_L', 'arm_R', 'legs']),
+    usesGelDeform: false,
+    description: 'Hunched low under downpour with forearms shielding crown and rapid shiver chills',
+  }),
+  campfire_banter: Object.freeze({
+    key: 'campfire_banter',
+    group: 'botw_camp',
+    label: '篝火闲谈',
+    labelEn: 'Campfire Banter',
+    category: 'camp_social',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'skeleton']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'roar',
+    duration: 1.6,
+    loop: true,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Lively conversational camp banter with alternating hand sweeps and head nods',
+  }),
+  celebrate_beat: Object.freeze({
+    key: 'celebrate_beat',
+    group: 'botw_camp',
+    label: '捶胸欢庆',
+    labelEn: 'Celebrate Beat',
+    category: 'camp_social',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'troll', 'ogre']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'roar',
+    duration: 1.3,
+    loop: true,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'ears', 'arm_L', 'arm_R', 'legs']),
+    usesGelDeform: false,
+    description: 'Alternating rhythmic chest-drum beat with joyful campfire bounce hops',
+  }),
+  grab_weapon: Object.freeze({
+    key: 'grab_weapon',
+    group: 'botw_camp',
+    label: '俯身抄械',
+    labelEn: 'Grab Weapon',
+    category: 'camp_combat',
+    species: Object.freeze(['goblin', 'orc', 'kobold', 'bandit', 'boarfolk', 'skeleton']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'attack',
+    duration: 1.6,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'arm_L', 'arm_R', 'legs']),
+    usesGelDeform: false,
+    description: 'Rapid stoop toward weapon rack followed by sweeping draw-up into combat guard',
+  }),
+});
+
+export const EXPANSION_SPECIES_CLIPS = Object.freeze({
+  dragonkin_flame_roar: Object.freeze({
+    key: 'dragonkin_flame_roar',
+    group: 'expansion_species',
+    label: '龙裔烈焰咆哮',
+    labelEn: 'Dragonkin Flame Roar',
+    category: 'combat_breath',
+    species: Object.freeze(['dragonkin', 'drake', 'dragon', 'wyvern']),
+    archetypes: Object.freeze(['biped', 'avian_winged']),
+    fallback: 'attack_breath',
+    duration: 1.45,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'wings', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Deep chest inhale coil followed by flaring wing-spread forward flame roar',
+  }),
+  griffin_sky_pounce: Object.freeze({
+    key: 'griffin_sky_pounce',
+    group: 'expansion_species',
+    label: '狮鹫空降扑袭',
+    labelEn: 'Griffin Sky Pounce',
+    category: 'aerial_combat',
+    species: Object.freeze(['griffin', 'gryphon', 'hippogriff']),
+    archetypes: Object.freeze(['quadruped', 'avian_winged']),
+    fallback: 'attack_pounce',
+    duration: 1.35,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'wings', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Crouch wing-load launch into soaring talon-forward pounce and braced strike landing',
+  }),
+  harpy_shriek_gust: Object.freeze({
+    key: 'harpy_shriek_gust',
+    group: 'expansion_species',
+    label: '鹰身女妖尖啸狂风',
+    labelEn: 'Harpy Shriek Gust',
+    category: 'aerial_combat',
+    species: Object.freeze(['harpy', 'siren', 'avian_predator']),
+    archetypes: Object.freeze(['avian_winged', 'biped']),
+    fallback: 'attack_wing_gust',
+    duration: 1.3,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'ears', 'wings', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Hover draw-back into twin sweeping wing-gust beats and piercing sonic shriek',
+  }),
+  dryad_vine_bloom: Object.freeze({
+    key: 'dryad_vine_bloom',
+    group: 'expansion_species',
+    label: '树精藤蔓绽放',
+    labelEn: 'Dryad Vine Bloom',
+    category: 'nature_cast',
+    species: Object.freeze(['dryad', 'forest_spirit', 'nymph']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'special',
+    duration: 1.5,
+    loop: true,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'ears', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Graceful root-gathering sway unfolding skyward into blooming bough-arm channel',
+  }),
+  treant_root_slam: Object.freeze({
+    key: 'treant_root_slam',
+    group: 'expansion_species',
+    label: '树人巨根震地',
+    labelEn: 'Treant Root Slam',
+    category: 'combat_heavy',
+    species: Object.freeze(['treant', 'ent', 'ancient_tree']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'attack_stomp',
+    duration: 1.55,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'arm_L', 'arm_R', 'legs']),
+    usesGelDeform: false,
+    description: 'Towering arboreal heave raising massive branch arms overhead into twin seismic slam',
+  }),
+  vampire_cape_stalk: Object.freeze({
+    key: 'vampire_cape_stalk',
+    group: 'expansion_species',
+    label: '血族披风潜袭',
+    labelEn: 'Vampire Cape Stalk',
+    category: 'predatory_stalk',
+    species: Object.freeze(['vampire', 'nosferatu', 'blood_lord']),
+    archetypes: Object.freeze(['biped']),
+    fallback: 'prowl',
+    duration: 1.4,
+    loop: true,
+    layer: 'locomotion',
+    channels: Object.freeze(['torso', 'neck', 'head', 'ears', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Fluid nocturnal glide with shroud-arm raised across chin, billowing cloak, and low claw poise',
+  }),
+  werewolf_moon_howl: Object.freeze({
+    key: 'werewolf_moon_howl',
+    group: 'expansion_species',
+    label: '狼人望月长嚎',
+    labelEn: 'Werewolf Moon Howl',
+    category: 'intimidation',
+    species: Object.freeze(['werewolf', 'lycan', 'warg']),
+    archetypes: Object.freeze(['biped', 'quadruped']),
+    fallback: 'roar',
+    duration: 1.6,
+    loop: false,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'ears', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Feral crouch gather erupting into skyward chest arch, flung claws, and sustained lunar howl',
+  }),
+  ghost_phase_wail: Object.freeze({
+    key: 'ghost_phase_wail',
+    group: 'expansion_species',
+    label: '幽魂相位哀嚎',
+    labelEn: 'Ghost Phase Wail',
+    category: 'ethereal_wail',
+    species: Object.freeze(['ghost', 'specter', 'wraith', 'banshee']),
+    archetypes: Object.freeze(['floating_ethereal', 'gel']),
+    fallback: 'drift',
+    duration: 1.45,
+    loop: true,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'arm_L', 'arm_R', 'tail', 'core']),
+    usesGelDeform: true,
+    description: 'Spectral phase-stretch hover with clawing outstretched arms and haunting banshee wail',
+  }),
+  elemental_core_surge: Object.freeze({
+    key: 'elemental_core_surge',
+    group: 'expansion_species',
+    label: '元素核心涌能',
+    labelEn: 'Elemental Core Surge',
+    category: 'elemental_combat',
+    species: Object.freeze(['fire_elemental', 'ice_elemental', 'elemental']),
+    archetypes: Object.freeze(['floating_ethereal', 'gel']),
+    fallback: 'special',
+    duration: 1.35,
+    loop: true,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'arm_L', 'arm_R', 'tail', 'core']),
+    usesGelDeform: true,
+    description: 'Core compression charge detonating into vertical surge, radial arm flare, and orbiting shard burst',
+  }),
+  plant_tendril_snap: Object.freeze({
+    key: 'plant_tendril_snap',
+    group: 'expansion_species',
+    label: '食人花藤蔓噬咬',
+    labelEn: 'Plant Tendril Snap',
+    category: 'ambush',
+    species: Object.freeze(['man_eating_plant', 'carnivorous_plant', 'plant']),
+    archetypes: Object.freeze(['serpentine', 'gel', 'floating_ethereal']),
+    fallback: 'attack_bite',
+    duration: 1.3,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'tail']),
+    usesGelDeform: false,
+    description: 'Rooted stalk coil-back and lashing vine spread snapping violently forward into ensnaring chomp',
+  }),
+  antfolk_mandible_rally: Object.freeze({
+    key: 'antfolk_mandible_rally',
+    group: 'expansion_species',
+    label: '蚁族大颚集结',
+    labelEn: 'Antfolk Mandible Rally',
+    category: 'social_tactical',
+    species: Object.freeze(['antfolk', 'insectoid', 'mantis']),
+    archetypes: Object.freeze(['biped', 'crustacean_arachnid']),
+    fallback: 'signal',
+    duration: 1.25,
+    loop: true,
+    layer: 'social',
+    channels: Object.freeze(['torso', 'neck', 'head', 'ears', 'arm_L', 'arm_R', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Crisp insectoid hive rally with clattering mandibles, sweeping antennae, and raised signal arm',
+  }),
+  leopard_stalk_pounce: Object.freeze({
+    key: 'leopard_stalk_pounce',
+    group: 'expansion_species',
+    label: '雪豹潜伏飞扑',
+    labelEn: 'Leopard Stalk Pounce',
+    category: 'predatory_stalk',
+    species: Object.freeze(['snow_leopard', 'leopard', 'panther', 'feline', 'cat']),
+    archetypes: Object.freeze(['quadruped']),
+    fallback: 'attack_pounce',
+    duration: 1.4,
+    loop: false,
+    layer: 'combat',
+    channels: Object.freeze(['torso', 'neck', 'head', 'jaw', 'legs', 'tail']),
+    usesGelDeform: false,
+    description: 'Ground-hugging stealth haunch wiggle launching into stretched four-paw feline pounce with rudder tail',
+  }),
+});
+
+export const EXTENDED_CREATURE_CLIPS = Object.freeze({
+  ...SPECIES_AUTHENTIC_CLIPS,
+  ...BOTW_CAMP_CLIPS,
+  ...EXPANSION_SPECIES_CLIPS,
+});
+
 export const speciesActionNames = Object.freeze(
   Object.fromEntries(Object.values(SPECIES_AUTHENTIC_CLIPS).map((spec) => [spec.key, spec.label]))
+);
+
+export const botwCampActionNames = Object.freeze(
+  Object.fromEntries(Object.values(BOTW_CAMP_CLIPS).map((spec) => [spec.key, spec.label]))
+);
+
+export const expansionActionNames = Object.freeze(
+  Object.fromEntries(Object.values(EXPANSION_SPECIES_CLIPS).map((spec) => [spec.key, spec.label]))
 );
 
 export const allActionNames = Object.freeze({
@@ -305,11 +677,36 @@ export const allActionNames = Object.freeze({
   ...speciesActionNames,
 });
 
+export const extendedActionNames = Object.freeze({
+  ...actionNames,
+  ...speciesActionNames,
+  ...botwCampActionNames,
+  ...expansionActionNames,
+});
+
 export function isSpeciesAuthenticClip(key) {
   return typeof key === 'string' && Object.hasOwn(SPECIES_AUTHENTIC_CLIPS, key);
 }
 
+export function isBotwCampClip(key) {
+  return typeof key === 'string' && Object.hasOwn(BOTW_CAMP_CLIPS, key);
+}
+
+export function isExpansionSpeciesClip(key) {
+  return typeof key === 'string' && Object.hasOwn(EXPANSION_SPECIES_CLIPS, key);
+}
+
+export function isExtendedCreatureClip(key) {
+  return typeof key === 'string' && Object.hasOwn(EXTENDED_CREATURE_CLIPS, key);
+}
+
+export function getExtendedCreatureClip(key) {
+  return isExtendedCreatureClip(key) ? EXTENDED_CREATURE_CLIPS[key] : null;
+}
+
 const COMMON_REACTIONS = Object.freeze(['hit_flinch', 'stagger', 'death']);
+const BIPED_CAMP_LIFE = Object.freeze(Object.keys(BOTW_CAMP_CLIPS));
+const EMPTY_CAMP_LIFE = Object.freeze([]);
 
 export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
   quadruped: Object.freeze({
@@ -320,7 +717,8 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['graze', 'sleep', 'sip', 'chew', 'ruminate', 'root', 'wake', 'settle', 'bask', 'groom', 'scratch', 'startle', 'relax', 'brace', 'huddle', 'pull', 'unload', 'refuse', 'dig']),
     socialAlert: Object.freeze(['roar', 'alert', 'look', 'scan', 'listen', 'sniff', 'nod', 'claim', 'yield', 'glance']),
     reactions: COMMON_REACTIONS,
-    speciesSignature: Object.freeze(['wolf_snarl_stalk', 'bear_rear_roar', 'boar_mud_wallow', 'lizard_swim_ambush', 'corpse_feast', 'goatman_ram_butt', 'rat_burrow_scurry']),
+    campLife: EMPTY_CAMP_LIFE,
+    speciesSignature: Object.freeze(['wolf_snarl_stalk', 'bear_rear_roar', 'boar_mud_wallow', 'lizard_swim_ambush', 'corpse_feast', 'goatman_ram_butt', 'rat_burrow_scurry', 'griffin_sky_pounce', 'werewolf_moon_howl', 'leopard_stalk_pounce']),
   }),
   biped: Object.freeze({
     archetype: 'biped',
@@ -330,7 +728,8 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['sleep', 'crouch', 'sit', 'lie_down', 'sip', 'chew', 'wake', 'settle', 'bask', 'groom', 'scratch', 'startle', 'relax', 'brace', 'huddle', 'pull', 'unload', 'refuse', 'dig']),
     socialAlert: Object.freeze(['roar', 'look', 'scan', 'listen', 'sniff', 'speak', 'nod', 'offer', 'claim', 'yield', 'signal', 'horn', 'check', 'parley', 'glance']),
     reactions: COMMON_REACTIONS,
-    speciesSignature: Object.freeze(['bear_rear_roar', 'lizard_swim_ambush', 'shamble_lunge', 'corpse_feast', 'boulder_heave', 'troll_regen_crouch', 'goatman_ram_butt', 'bandit_whistle_signal']),
+    campLife: BIPED_CAMP_LIFE,
+    speciesSignature: Object.freeze(['bear_rear_roar', 'lizard_swim_ambush', 'shamble_lunge', 'corpse_feast', 'boulder_heave', 'troll_regen_crouch', 'goatman_ram_butt', 'bandit_whistle_signal', 'dragonkin_flame_roar', 'harpy_shriek_gust', 'dryad_vine_bloom', 'treant_root_slam', 'vampire_cape_stalk', 'werewolf_moon_howl', 'antfolk_mandible_rally']),
   }),
   avian_winged: Object.freeze({
     archetype: 'avian_winged',
@@ -340,7 +739,8 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['graze', 'sleep', 'preen', 'sip', 'peck', 'wake', 'settle', 'bask', 'groom', 'startle', 'relax', 'brace', 'huddle', 'nest', 'hang', 'fan']),
     socialAlert: Object.freeze(['roar', 'look', 'scan', 'listen', 'nod', 'claim', 'yield', 'glance']),
     reactions: COMMON_REACTIONS,
-    speciesSignature: Object.freeze(['bat_echo_screech', 'bat_swoop_dive']),
+    campLife: EMPTY_CAMP_LIFE,
+    speciesSignature: Object.freeze(['bat_echo_screech', 'bat_swoop_dive', 'dragonkin_flame_roar', 'griffin_sky_pounce', 'harpy_shriek_gust']),
   }),
   crustacean_arachnid: Object.freeze({
     archetype: 'crustacean_arachnid',
@@ -350,7 +750,8 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['sleep', 'wake', 'settle', 'bask', 'startle', 'relax', 'brace', 'huddle', 'dig', 'shed', 'weave']),
     socialAlert: Object.freeze(['look', 'scan', 'listen', 'sniff', 'signal', 'claim', 'yield', 'glance']),
     reactions: COMMON_REACTIONS,
-    speciesSignature: Object.freeze(['spider_web_drop', 'spider_threat_rear']),
+    campLife: EMPTY_CAMP_LIFE,
+    speciesSignature: Object.freeze(['spider_web_drop', 'spider_threat_rear', 'antfolk_mandible_rally']),
   }),
   aquatic: Object.freeze({
     archetype: 'aquatic',
@@ -360,6 +761,7 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['sleep', 'wake', 'settle', 'bask', 'startle', 'relax', 'brace', 'huddle', 'nest']),
     socialAlert: Object.freeze(['roar', 'look', 'scan', 'listen', 'glance']),
     reactions: COMMON_REACTIONS,
+    campLife: EMPTY_CAMP_LIFE,
     speciesSignature: Object.freeze(['lizard_swim_ambush']),
   }),
   serpentine: Object.freeze({
@@ -370,7 +772,8 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['sleep', 'wake', 'settle', 'bask', 'startle', 'relax', 'brace', 'huddle', 'shed', 'coil']),
     socialAlert: Object.freeze(['roar', 'look', 'scan', 'listen', 'sniff', 'glance']),
     reactions: COMMON_REACTIONS,
-    speciesSignature: Object.freeze(['lizard_swim_ambush']),
+    campLife: EMPTY_CAMP_LIFE,
+    speciesSignature: Object.freeze(['lizard_swim_ambush', 'plant_tendril_snap']),
   }),
   gel: Object.freeze({
     archetype: 'gel',
@@ -380,7 +783,8 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['sleep', 'wake', 'settle', 'bask', 'startle', 'relax', 'brace', 'huddle', 'drift']),
     socialAlert: Object.freeze(['look', 'scan', 'glance']),
     reactions: COMMON_REACTIONS,
-    speciesSignature: Object.freeze(['slime_split_pulse', 'slime_absorb']),
+    campLife: EMPTY_CAMP_LIFE,
+    speciesSignature: Object.freeze(['slime_split_pulse', 'slime_absorb', 'ghost_phase_wail', 'elemental_core_surge', 'plant_tendril_snap']),
   }),
   floating_ethereal: Object.freeze({
     archetype: 'floating_ethereal',
@@ -390,7 +794,8 @@ export const ARCHETYPE_ACTION_CATALOG = Object.freeze({
     habitForage: Object.freeze(['sleep', 'wake', 'settle', 'bask', 'startle', 'relax', 'brace', 'huddle', 'drift']),
     socialAlert: Object.freeze(['roar', 'look', 'scan', 'listen', 'speak', 'signal', 'glance']),
     reactions: COMMON_REACTIONS,
-    speciesSignature: Object.freeze(['slime_split_pulse', 'slime_absorb']),
+    campLife: EMPTY_CAMP_LIFE,
+    speciesSignature: Object.freeze(['slime_split_pulse', 'slime_absorb', 'ghost_phase_wail', 'elemental_core_surge', 'plant_tendril_snap']),
   }),
 });
 
@@ -441,7 +846,7 @@ export function actionsFor(type,nodes,declared,id='') {
   const has=re=>nodes.some(n=>re.test(n.name));
   const tails=has(/^(tail|segment|spine)_/)?['attack_tail_sweep']:[];
   const list=declared??[...repertoire(type,id),...tails,'hit_flinch','stagger','sleep','death'];
-  if(!Array.isArray(list) || list.some(k=>typeof k!=='string' || (!Object.hasOwn(actionNames,k) && !Object.hasOwn(SPECIES_AUTHENTIC_CLIPS,k))))
+  if(!Array.isArray(list) || list.some(k=>typeof k!=='string' || (!Object.hasOwn(actionNames,k) && !Object.hasOwn(EXTENDED_CREATURE_CLIPS,k))))
     throw RangeError('Unknown creature action');
   return Object.freeze([...new Set(['idle','walk','run','attack','special',...list])]);
 }
@@ -477,8 +882,8 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
   const {windup:w,strike:s,recovery:r}=dna;
   if(dna===legacy) t%=w+s+r;
   let open;
-  if(Object.hasOwn(SPECIES_AUTHENTIC_CLIPS,key)) {
-    const spec=SPECIES_AUTHENTIC_CLIPS[key];
+  if(Object.hasOwn(EXTENDED_CREATURE_CLIPS,key)) {
+    const spec=EXTENDED_CREATURE_CLIPS[key];
     const u=phase01(t,spec.duration);
     const phi=u*TAU;
     switch(key) {
@@ -504,6 +909,25 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
       case 'troll_regen_crouch': open=0.14+0.32*(0.5+0.5*sin(phi)); break;
       case 'goatman_ram_butt': open=0.12+0.42*bellWindow(u,0.66,0.98); break;
       case 'bandit_whistle_signal': open=0.22*bellWindow(u,0.02,0.48); break;
+      // 10 BotW camp-life clips
+      case 'roast_food': open=0.06+0.18*Math.max(0,sin(2*phi)); break;
+      case 'blow_alarm_horn': open=0.14+0.52*smooth(0.5+0.5*sin(phi-0.4)); break;
+      case 'point_taunt': open=0.12+0.54*Math.abs(sin(3*phi)); break;
+      case 'campfire_banter': open=0.08+0.38*Math.abs(sin(3*phi)); break;
+      case 'celebrate_beat': open=0.14+0.50*Math.abs(sin(2*phi)); break;
+      // 12 Wave 11 expansion species clips
+      case 'dragonkin_flame_roar': open=0.14+0.84*bellWindow(u,0.30,0.84)*(0.88+0.12*sin(12*PI*u)); break;
+      case 'harpy_shriek_gust': open=0.18+0.76*bellWindow(u,0.28,0.82)*(0.86+0.14*sin(14*PI*u)); break;
+      case 'treant_root_slam': open=0.10+0.54*bellWindow(u,0.36,0.78); break;
+      case 'werewolf_moon_howl': open=0.16+0.80*bellWindow(u,0.20,0.86)*(0.90+0.10*sin(10*PI*u)); break;
+      case 'ghost_phase_wail': open=0.28+0.66*(0.5+0.5*sin(2*phi-0.3)); break;
+      case 'plant_tendril_snap': {
+        const gape=bellWindow(u,0.06,0.48);
+        const snap=bellWindow(u,0.44,0.72);
+        open=clampVal(0.12+0.84*gape-0.42*snap,0.05,1);
+        break;
+      }
+      case 'leopard_stalk_pounce': open=0.08+0.68*bellWindow(u,0.34,0.78); break;
       default: return rest;
     }
     return rest+(max-rest)*clampVal(open,0,1);
@@ -644,7 +1068,7 @@ function applyArmSafe(b, upperRx, upperRy, upperRz, lowerFlexMag) {
 
 export function sampleSpeciesGelDeform(clip, t, heightM = 1.0) {
   const H = Math.max(0.05, Number.isFinite(heightM) ? heightM : 1.0);
-  const spec = SPECIES_AUTHENTIC_CLIPS[clip];
+  const spec = EXTENDED_CREATURE_CLIPS[clip];
   const dur = spec?.duration ?? 1.25;
   const u = phase01(t, dur);
   const phi = u * TAU;
@@ -720,6 +1144,33 @@ export function sampleSpeciesGelDeform(clip, t, heightM = 1.0) {
     ry = 0.12 * sin(2 * phi);
     coreRot = [0.30 * sin(phi), 0.55 * sin(phi), 0.22 * cos(2 * phi)];
     crestRot = [0.34 * cos(phi - 0.4), -0.25 * sin(phi), 0.26 * sin(3 * phi)];
+  } else if (clip === 'ghost_phase_wail') {
+    const wail = 0.5 + 0.5 * sin(phi - 0.3);
+    const shimmer = sin(3 * phi);
+    sx = 0.94 - 0.08 * wail + 0.05 * shimmer;
+    sy = 1.04 + 0.18 * wail;
+    sz = 0.96 + 0.06 * cos(2 * phi);
+    oy = (0.04 + 0.06 * wail) * H;
+    rx = -0.14 * wail + 0.06 * cos(phi);
+    ry = 0.16 * sin(phi);
+    rz = 0.10 * cos(phi);
+    coreRot = [0.18 * sin(2 * phi), 0.36 * sin(phi), 0.16 * cos(phi)];
+    crestRot = [-0.20 * wail, 0.18 * sin(phi), 0.12 * shimmer];
+    stage = wail > 0.55 ? 'phase_wail_peak' : 'spectral_drift';
+  } else if (clip === 'elemental_core_surge') {
+    const charge = u < 0.38 ? 1 - smooth((u - 0.28) / 0.10) : 0;
+    const burst = bellWindow(u, 0.30, 0.78);
+    const ripple = (1 - u) * sin(6 * PI * u) * (u > 0.65 ? 1 : 0);
+    sx = 1 + 0.14 * charge - 0.10 * burst + 0.08 * ripple;
+    sy = 1 - 0.14 * charge + 0.24 * burst - 0.06 * ripple;
+    sz = 1 + 0.12 * charge - 0.08 * burst + 0.06 * ripple;
+    oy = (0.02 * charge + 0.11 * burst) * H;
+    rx = 0.14 * charge - 0.22 * burst;
+    ry = 0.22 * sin(phi);
+    rz = 0.08 * sin(2 * phi);
+    coreRot = [0.24 * burst, 0.62 * sin(2 * phi), 0.28 * cos(2 * phi)];
+    crestRot = [-0.24 * burst, 0.20 * cos(phi), 0.18 * sin(3 * phi)];
+    stage = burst > 0.35 ? 'core_nova_surge' : charge > 0.3 ? 'core_compress' : 'harmonic_hover';
   }
 
   sx = clampVal(sx, 0.65, 1.48);
@@ -739,7 +1190,7 @@ export function sampleSpeciesGelDeform(clip, t, heightM = 1.0) {
 }
 
 export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
-  const spec = SPECIES_AUTHENTIC_CLIPS[clip];
+  const spec = EXTENDED_CREATURE_CLIPS[clip];
   if (!spec || !b?.joint || b.joint.name === 'root') return false;
   const { joint, role, segment: seg } = b;
   const r = joint.rotation;
@@ -749,13 +1200,19 @@ export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
   const torso = Boolean(b.body) && !body;
   const neck = role === 'neck' || role === 'head';
   const isHead = role === 'head' || name === 'head';
-  const tail = role === 'tail' || role === 'segment';
+  const tail = role === 'tail' || role === 'segment' || role === 'abdomen';
   const ear = role === 'ear';
   const arm = role === 'arm';
   const leg = isLegLikeBone(b);
   const foot = isFootLikeBone(b);
-  const wing = role === 'wing';
-  const cloak = role === 'cloak';
+  const wing = role === 'wing' || /^wing_/.test(name);
+  const cloak = role === 'cloak' || /^cloak_/.test(name);
+  const hair = role === 'hair' || /^hair_/.test(name);
+  const bough = role === 'bough' || /^bough_/.test(name);
+  const orb = role === 'orb' || role === 'shard' || role === 'wisp' || role === 'halo' || /^(?:orb|shard|wisp|halo)_/.test(name);
+  const vine = role === 'vine' || /^vine_/.test(name);
+  const mandible = role === 'mandible' || /^mandible_/.test(name);
+  const antenna = role === 'antenna' || /^antenna_/.test(name);
   const s = resolveBoneSide(b);
   const hind = isHindLimbBone(b, d);
   const front = !hind;
@@ -1384,6 +1841,758 @@ export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
       break;
     }
 
+    // =========================================================================
+    // 10 BotW Camp-Life Expressiveness Clips (promoted into core engine)
+    // =========================================================================
+    case 'roast_food': {
+      const turn = sin(phi);
+      const turnC = cos(phi);
+      const sniffBob = sin(2 * phi);
+      if (body) {
+        p.y -= Math.min(0.065, 0.06 * H) * (0.9 + 0.1 * sniffBob);
+        p.z += 0.025 * lungeL;
+        r.x += 0.08 + 0.02 * turn;
+      }
+      if (torso) {
+        r.x += 0.18 + 0.04 * turn;
+        r.y += 0.09 * turnC;
+        r.z += 0.03 * turn;
+      }
+      if (neck) {
+        r.x += (0.16 + 0.05 * sniffBob) * share;
+        r.y += 0.12 * turnC * share;
+      }
+      if (arm) {
+        if (s > 0) {
+          applyArmSafe(b, -0.78 + 0.14 * turn, 0.08, 0.14, 0.94 - 0.16 * turnC);
+        } else {
+          applyArmSafe(b, -0.50 - 0.08 * turn, -0.06, -0.14, 0.80);
+        }
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.26, 0.44);
+      } else if (foot) {
+        r.x += -0.24;
+      }
+      if (tail) r.y += 0.22 * turn;
+      break;
+    }
+
+    case 'warm_fire': {
+      const sway = sin(phi);
+      const rub = sin(2 * phi);
+      const rubC = cos(2 * phi);
+      if (body) {
+        p.y -= Math.min(0.075, 0.07 * H) * (0.86 + 0.14 * cos(phi));
+        r.x += 0.06 + 0.03 * cos(phi);
+      }
+      if (torso) {
+        r.x += 0.16 + 0.05 * cos(phi);
+        r.y += 0.11 * sway;
+        r.z += 0.06 * sin(2 * phi);
+      }
+      if (neck) {
+        r.x += (0.12 + 0.05 * cos(phi)) * share;
+        r.y += 0.14 * sway * share;
+      }
+      if (ear) r.z += s * (0.14 * sway);
+      if (arm) {
+        applyArmSafe(b, -0.84 + s * 0.16 * rub, -s * (0.10 + 0.08 * rubC), s * (0.12 + 0.06 * rub), 0.72 + s * 0.14 * rubC);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.28, 0.50);
+      } else if (foot) {
+        r.x += -0.26;
+      }
+      break;
+    }
+
+    case 'doze_nod': {
+      const snap = bellWindow(u, 0.56, 0.88);
+      const droop = (1 - snap) * (0.35 + 0.65 * Math.min(1, u / 0.56));
+      const sway = sin(2 * phi);
+      if (body) {
+        p.y -= Math.min(0.05, 0.045 * H) * droop;
+        r.x += 0.06 * droop - 0.06 * snap;
+      }
+      if (torso) {
+        r.x += 0.24 * droop - 0.18 * snap;
+        r.z += 0.10 * sway * droop;
+      }
+      if (neck) {
+        r.x += (0.40 * droop - 0.34 * snap) * share;
+        r.z += (0.16 * droop + 0.08 * sway) * share;
+      }
+      if (ear) {
+        r.z += s * (0.24 * droop - 0.30 * snap);
+      }
+      if (arm) {
+        applyArmSafe(b, 0.16 * droop - 0.52 * snap, 0, s * (0.12 + 0.10 * snap), 0.36 + 0.34 * snap);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.16 * droop, 0.30 * droop + 0.14 * snap);
+      } else if (foot) {
+        r.x += -0.14 * droop;
+      }
+      break;
+    }
+
+    case 'blow_alarm_horn': {
+      const blast = smooth(0.5 + 0.5 * sin(phi - 0.4));
+      if (body) {
+        p.z -= 0.04 * lungeL * blast;
+        r.x += -0.06 * blast;
+      }
+      if (torso) {
+        r.x += -0.20 * blast;
+        r.y += 0.12 * blast;
+      }
+      if (neck) {
+        r.x += -0.24 * blast * share;
+      }
+      if (ear) {
+        r.z += s * (-0.18 * blast);
+      }
+      if (arm) {
+        if (s > 0) {
+          applyArmSafe(b, -1.16 - 0.14 * blast, 0.16, 0.18, 1.14);
+        } else {
+          applyArmSafe(b, -0.46 + 0.14 * blast, 0, -0.24, 0.70);
+        }
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.16, 0.30);
+      }
+      break;
+    }
+
+    case 'point_taunt': {
+      const jab = Math.max(0, sin(2 * phi));
+      const sway = sin(phi);
+      if (body) {
+        p.z += 0.04 * lungeL * jab;
+        r.x += 0.06;
+      }
+      if (torso) {
+        r.x += 0.12;
+        r.y += -0.22 + 0.34 * jab;
+        r.z += 0.05 * sway;
+      }
+      if (neck) {
+        r.x += -0.14 * share;
+        r.y += 0.18 * sway * share;
+      }
+      if (arm) {
+        if (s > 0) {
+          applyArmSafe(b, -1.22 - 0.14 * jab, -0.08, 0.12, 0.18);
+        } else {
+          applyArmSafe(b, 0.24 - 0.16 * sway, 0, -0.24, 0.84);
+        }
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.14, 0.26);
+      }
+      if (tail) r.y += 0.34 * sin(2 * phi);
+      break;
+    }
+
+    case 'rock_toss': {
+      const scoop = smooth(u / 0.28) * (1 - smooth((u - 0.28) / 0.14));
+      const wind = smooth((u - 0.25) / 0.22) * (1 - smooth((u - 0.50) / 0.14));
+      const throwF = smooth((u - 0.50) / 0.14) * (1 - smooth((u - 0.72) / 0.28));
+      if (body) {
+        p.y -= Math.min(0.055, 0.045 * H) * scoop;
+        p.z += -0.05 * lungeL * wind + 0.14 * lungeL * throwF;
+        r.x += 0.14 * scoop - 0.06 * wind + 0.12 * throwF;
+      }
+      if (torso) {
+        r.x += 0.18 * scoop - 0.20 * wind + 0.20 * throwF;
+        r.y += 0.32 * wind - 0.36 * throwF;
+      }
+      if (neck) {
+        r.x += (0.12 * scoop - 0.16 * wind + 0.16 * throwF) * share;
+        r.y += (-0.16 * wind + 0.18 * throwF) * share;
+      }
+      if (arm) {
+        if (s > 0) {
+          applyArmSafe(b, -0.45 * scoop - 1.32 * wind - 0.38 * throwF, 0.18 * wind - 0.18 * throwF, 0.22 * wind, 0.40 * scoop + 1.02 * wind + 0.16 * throwF);
+        } else {
+          applyArmSafe(b, -0.32 * wind + 0.26 * throwF, 0, -0.20, 0.52);
+        }
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.34 * scoop - 0.18 * wind - 0.22 * throwF, 0.62 * scoop + 0.32 * wind + 0.38 * throwF);
+      }
+      break;
+    }
+
+    case 'cower_rain': {
+      const chill = sin(4 * phi);
+      const sway = sin(phi);
+      const hunch = 0.5 + 0.5 * cos(phi);
+      if (body) {
+        p.y -= Math.min(0.08, 0.08 * H) * (0.82 + 0.18 * hunch);
+        r.x += 0.08 + 0.04 * hunch;
+      }
+      if (torso) {
+        r.x += 0.20 + 0.08 * hunch;
+        r.y += 0.12 * sway;
+        r.z += 0.10 * chill;
+      }
+      if (neck) {
+        r.x += (0.24 + 0.08 * hunch) * share;
+        r.y += 0.18 * sway * share;
+        r.z += 0.12 * sway * share;
+      }
+      if (ear) {
+        r.z += s * (0.24 + 0.12 * hunch);
+      }
+      if (arm) {
+        applyArmSafe(b, -1.10 - 0.16 * hunch, -s * (0.24 + 0.08 * hunch), s * (0.16 + 0.08 * chill), 1.12 + 0.18 * hunch);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.34 - 0.06 * hunch, 0.62 + 0.10 * hunch);
+      }
+      break;
+    }
+
+    case 'campfire_banter': {
+      const talk = sin(2 * phi);
+      const nod = sin(3 * phi);
+      const c = cos(phi);
+      if (body) {
+        p.y -= Math.min(0.025, 0.02 * H);
+        r.x += 0.04;
+      }
+      if (torso) {
+        r.x += 0.06 + 0.05 * c;
+        r.y += 0.20 * talk;
+        r.z += 0.05 * sin(phi);
+      }
+      if (neck) {
+        r.x += 0.10 * nod * share;
+        r.y += 0.24 * c * share;
+      }
+      if (arm) {
+        applyArmSafe(b, -0.62 - s * 0.30 * talk, 0, s * 0.14, 0.86 + s * 0.18 * c);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.12, 0.22);
+      }
+      if (tail) r.y += 0.30 * talk;
+      break;
+    }
+
+    case 'celebrate_beat': {
+      const beatWave = sin(2 * phi);
+      const hop = 0.5 + 0.5 * sin(4 * phi);
+      if (body) {
+        p.y += Math.min(0.08, 0.07 * H) * hop;
+        r.x += -0.04;
+      }
+      if (torso) {
+        r.x += -0.15;
+        r.y += 0.15 * beatWave;
+        r.z += 0.05 * sin(phi);
+      }
+      if (neck) {
+        r.x += -0.20 * share;
+      }
+      if (ear) r.z += s * (-0.18 * hop);
+      if (arm) {
+        applyArmSafe(b, -0.92 - s * 0.34 * beatWave, -s * 0.14, s * 0.20, 1.06);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.16 - 0.16 * (1 - hop), 0.30 + 0.28 * (1 - hop));
+      }
+      break;
+    }
+
+    case 'grab_weapon': {
+      const stoop = smooth(u / 0.38) * (1 - smooth((u - 0.38) / 0.24));
+      const rise = smooth((u - 0.44) / 0.26);
+      if (body) {
+        p.y -= Math.min(0.08, 0.07 * H) * stoop;
+        p.z += 0.06 * lungeL * stoop;
+        r.x += 0.14 * stoop - 0.04 * rise;
+      }
+      if (torso) {
+        r.x += 0.22 * stoop - 0.06 * rise;
+        r.y += -0.16 * stoop + 0.18 * rise;
+      }
+      if (neck) {
+        r.x += (0.24 * stoop - 0.12 * rise) * share;
+      }
+      if (arm) {
+        if (s > 0) {
+          applyArmSafe(b, -0.62 * stoop - 0.90 * rise, 0, 0.12, 0.34 * stoop + 0.94 * rise);
+        } else {
+          applyArmSafe(b, -0.36 * stoop - 0.24 * rise, 0, -0.14, 0.50);
+        }
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.44 * stoop - 0.14 * rise, 0.78 * stoop + 0.24 * rise);
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 12 Wave 11 Expansion Monster & Fauna Signature Clips
+    // =========================================================================
+    case 'dragonkin_flame_roar': {
+      const inhale = u < 0.38 ? 1 - smooth((u - 0.26) / 0.12) : 0;
+      const blast = bellWindow(u, 0.28, 0.84);
+      const tremor = sin(10 * PI * u) * blast;
+      if (body) {
+        p.y -= Math.min(0.04, 0.025 * H) * inhale;
+        p.z += -0.07 * lungeL * inhale + 0.16 * lungeL * blast;
+        r.x += -0.16 * inhale + 0.14 * blast;
+        r.y += 0.10 * sin(2 * PI * u) * blast;
+      }
+      if (torso) {
+        r.x += -0.26 * inhale + 0.20 * blast;
+        r.y += 0.16 * sin(2 * PI * u) * blast;
+      }
+      if (neck) {
+        r.x += (-0.28 * inhale + 0.18 * blast + 0.06 * tremor) * share;
+        r.y += 0.22 * sin(2 * PI * u) * blast * share;
+      }
+      if (wing) {
+        const fold = b.fold ?? 0;
+        r.z = s * ((fold === 0 ? 0.52 : 0.26) * inhale + (fold === 0 ? 0.88 : 0.42) * blast);
+        r.y = s * (-0.18 * inhale + 0.28 * blast);
+      }
+      if (arm) {
+        applyArmSafe(b, -0.54 * inhale - 0.72 * blast, s * (-0.16 * inhale + 0.24 * blast), s * (0.46 * inhale + 0.62 * blast), 0.74 * inhale + 0.48 * blast);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, (s < 0 ? -0.34 : 0.18) * blast - 0.16 * inhale, 0.36 * inhale + (s < 0 ? 0.52 : 0.32) * blast);
+      }
+      if (tail) {
+        r.x += -0.20 * inhale + 0.26 * blast;
+        r.y += (0.36 * blast + 0.18 * inhale) * sin(2 * phi - seg * 0.7);
+      }
+      break;
+    }
+
+    case 'griffin_sky_pounce': {
+      const crouch = u < 0.30 ? 1 - smooth((u - 0.20) / 0.10) : 0;
+      const leap = bellWindow(u, 0.22, 0.72);
+      const land = bellWindow(u, 0.64, 1.0);
+      if (body) {
+        p.y += -Math.min(0.055, 0.05 * H) * crouch + 0.22 * H * leap - Math.min(0.06, 0.05 * H) * land;
+        p.z += -0.06 * L * crouch + 0.26 * L * leap + 0.10 * L * land;
+        r.x += 0.18 * crouch - 0.26 * leap + 0.16 * land;
+      }
+      if (torso) {
+        r.x += 0.16 * crouch - 0.20 * leap + 0.14 * land;
+      }
+      if (neck) {
+        r.x += (0.24 * crouch + 0.18 * leap - 0.12 * land) * share;
+      }
+      if (wing) {
+        const fold = b.fold ?? 0;
+        const beatW = sin(2 * phi - fold * 0.4);
+        r.z = s * ((fold === 0 ? 0.74 : 0.36) * crouch + ((fold === 0 ? 0.65 : 0.30) + 0.42 * beatW) * leap + 0.38 * land);
+        r.y = s * (0.24 * crouch - 0.22 * leap + 0.16 * land);
+      }
+      if (leg && !foot) {
+        if (front) {
+          applyLegPitchSafe(b, d, true, -0.22 * crouch - 0.76 * leap + 0.18 * land, 0.44 * crouch + 0.28 * leap + 0.48 * land);
+        } else {
+          applyLegPitchSafe(b, d, false, 0.28 * crouch + 0.42 * leap - 0.18 * land, 0.48 * crouch + 0.22 * leap + 0.42 * land);
+        }
+      } else if (foot) {
+        r.x += (front ? -0.34 * leap : 0.28 * leap);
+      }
+      if (tail) {
+        r.x += -0.18 * crouch + 0.42 * leap - 0.16 * land;
+        r.y += 0.30 * sin(2 * phi - seg * 0.6);
+      }
+      break;
+    }
+
+    case 'harpy_shriek_gust': {
+      const drawBack = u < 0.36 ? 1 - smooth((u - 0.24) / 0.12) : 0;
+      const gust = bellWindow(u, 0.26, 0.84);
+      const wingClap = sin(4 * PI * u) * gust;
+      if (body) {
+        p.y += (0.06 + 0.10 * gust + 0.04 * drawBack) * H;
+        r.x += -0.18 * drawBack + 0.14 * gust;
+        r.z += 0.08 * sin(2 * phi);
+      }
+      if (torso) {
+        r.x += -0.22 * drawBack + 0.20 * gust;
+      }
+      if (neck) {
+        r.x += (-0.30 * drawBack + 0.24 * gust) * share;
+        r.y += 0.22 * sin(3 * phi) * gust * share;
+      }
+      if (ear) {
+        r.z += s * (-0.24 * drawBack + 0.28 * gust);
+      }
+      if (wing) {
+        const fold = b.fold ?? 0;
+        r.z = s * ((fold === 0 ? 0.82 : 0.40) * drawBack + ((fold === 0 ? 0.35 : 0.18) + 0.68 * wingClap) * gust);
+        r.y = s * (-0.38 * drawBack + (0.48 * Math.max(0, wingClap)) * gust);
+        r.x = 0.24 * wingClap;
+      }
+      if (arm) {
+        applyArmSafe(b, -0.92 * drawBack - 0.68 * gust + 0.32 * wingClap, 0, s * (0.58 * drawBack + 0.42 * gust), 0.46 * drawBack + 0.34 * gust);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, false, 0.22 * drawBack - 0.36 * gust, 0.44 * drawBack + 0.62 * gust);
+      } else if (foot) {
+        r.x += 0.34 * gust;
+      }
+      if (tail) {
+        r.x += -0.24 * drawBack + 0.36 * gust;
+      }
+      break;
+    }
+
+    case 'dryad_vine_bloom': {
+      const gather = 0.5 - 0.5 * cos(phi);
+      const bloom = 0.5 + 0.5 * sin(phi - 0.6);
+      const sway = sin(phi);
+      if (body) {
+        p.y -= Math.min(0.04, 0.03 * H) * (1 - bloom);
+        r.x += 0.06 * (1 - bloom) - 0.06 * bloom;
+        r.y += 0.14 * sway;
+      }
+      if (torso) {
+        r.x += 0.14 * (1 - bloom) - 0.18 * bloom;
+        r.y += 0.18 * sway;
+        r.z += 0.08 * cos(phi);
+      }
+      if (neck) {
+        r.x += (0.12 * (1 - bloom) - 0.24 * bloom) * share;
+        r.y += -0.14 * sway * share;
+        r.z += 0.10 * sin(phi) * share;
+      }
+      if (ear) r.z += s * (0.14 * bloom);
+      if (hair) {
+        r.x += -0.18 * bloom + 0.14 * sin(phi - seg * 0.6);
+        r.z += 0.22 * cos(phi - seg * 0.5);
+      }
+      if (arm) {
+        applyArmSafe(
+          b,
+          -0.68 * gather - 1.38 * bloom + s * 0.14 * sway,
+          s * (-0.34 * (1 - bloom) + 0.36 * bloom),
+          s * (-0.18 * (1 - bloom) + 0.72 * bloom),
+          0.96 * (1 - bloom) + 0.34 * bloom
+        );
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.24 * (1 - bloom) - 0.08 * bloom, 0.44 * (1 - bloom) + 0.14 * bloom);
+      }
+      if (tail) r.y += 0.26 * sin(phi);
+      break;
+    }
+
+    case 'treant_root_slam': {
+      const heave = u < 0.44 ? 1 - smooth((u - 0.32) / 0.12) : 0;
+      const slam = bellWindow(u, 0.36, 0.76);
+      const quake = bellWindow(u, 0.68, 1.0) * sin(12 * PI * u);
+      if (body) {
+        p.y += Math.min(0.04, 0.02 * H) * heave - Math.min(0.085, 0.045 * H) * slam;
+        p.z += -0.05 * lungeL * heave + 0.14 * lungeL * slam;
+        r.x += -0.14 * heave + 0.22 * slam;
+        r.z += 0.05 * quake;
+      }
+      if (torso) {
+        r.x += -0.28 * heave + 0.36 * slam;
+        r.z += 0.08 * quake;
+      }
+      if (neck) {
+        r.x += (-0.26 * heave + 0.32 * slam) * share;
+      }
+      if (bough) {
+        r.z += s * (0.36 * heave - 0.18 * slam + 0.14 * quake);
+        r.x += -0.22 * heave + 0.28 * slam;
+      }
+      if (arm) {
+        applyArmSafe(
+          b,
+          -1.46 * heave + 0.22 * slam,
+          s * (0.14 * heave - 0.12 * slam),
+          s * (0.28 * heave + 0.18 * slam),
+          0.62 * heave + 0.26 * slam + 0.20 * Math.abs(quake)
+        );
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, (s < 0 ? -0.36 : 0.12) * heave - 0.38 * slam, (s < 0 ? 0.56 : 0.20) * heave + 0.68 * slam);
+      }
+      break;
+    }
+
+    case 'vampire_cape_stalk': {
+      const stride = sin(phi);
+      const glide = cos(phi);
+      if (body) {
+        p.y -= Math.min(0.05, 0.035 * H) * (0.85 + 0.15 * cos(2 * phi));
+        p.z += 0.05 * lungeL * stride;
+        r.x += 0.10;
+        r.y += -0.18 + 0.14 * stride;
+      }
+      if (torso) {
+        r.x += 0.14;
+        r.y += -0.22 + 0.18 * stride;
+        r.z += 0.06 * glide;
+      }
+      if (neck) {
+        r.x += -0.12 * share;
+        r.y += (0.28 - 0.12 * stride) * share;
+        r.z += -0.08 * share;
+      }
+      if (ear) r.z += s * (-0.12);
+      if (cloak || tail) {
+        r.x += 0.24 + 0.16 * sin(2 * phi - seg * 0.6);
+        r.y += 0.28 * cos(phi - seg * 0.5);
+      }
+      if (arm) {
+        if (s < 0) {
+          // Left shroud arm swept dramatically across lower face/chin
+          applyArmSafe(b, -1.08 + 0.10 * glide, 0.52 + 0.12 * stride, -0.26, 1.24);
+        } else {
+          // Right clawed arm poised low and wide for lunge
+          applyArmSafe(b, -0.34 - 0.22 * stride, -0.14, 0.44 + 0.12 * glide, 0.58 + 0.14 * Math.abs(stride));
+        }
+      }
+      if (leg && !foot) {
+        const legStep = s < 0 ? stride : -stride;
+        applyLegPitchSafe(b, d, front, -0.18 + 0.34 * legStep, 0.34 + 0.26 * Math.max(0, -legStep));
+      }
+      break;
+    }
+
+    case 'werewolf_moon_howl': {
+      const crouch = u < 0.26 ? 1 - smooth((u - 0.16) / 0.10) : 0;
+      const howl = bellWindow(u, 0.18, 0.88);
+      const vibrato = sin(10 * PI * u) * howl;
+      if (body) {
+        p.y -= Math.min(0.055, 0.04 * H) * crouch;
+        r.x += 0.18 * crouch - 0.18 * howl;
+      }
+      if (torso) {
+        r.x += 0.24 * crouch - 0.34 * howl;
+        r.z += 0.05 * vibrato;
+      }
+      if (neck) {
+        r.x += (0.28 * crouch - 0.54 * howl + 0.05 * vibrato) * share;
+        r.y += 0.10 * sin(2 * PI * u) * howl * share;
+      }
+      if (ear) {
+        r.x += 0.26 * howl;
+        r.z += s * (0.22 * howl);
+      }
+      if (arm) {
+        applyArmSafe(
+          b,
+          -0.64 * crouch - 0.86 * howl,
+          s * (-0.34 * crouch + 0.30 * howl),
+          s * (-0.20 * crouch + 0.68 * howl),
+          0.96 * crouch + 0.44 * howl
+        );
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, -0.36 * crouch - 0.14 * howl, 0.68 * crouch + 0.24 * howl);
+      }
+      if (tail) {
+        r.x += -0.16 * crouch + 0.30 * howl;
+        r.y += 0.24 * sin(2 * phi - seg * 0.5);
+      }
+      break;
+    }
+
+    case 'ghost_phase_wail': {
+      const wail = 0.5 + 0.5 * sin(phi - 0.3);
+      const sway = sin(phi);
+      const shimmer = sin(3 * phi);
+      if (body) {
+        const gel = sampleSpeciesGelDeform(clip, elapsed, H);
+        p.x += gel.offsetM[0];
+        p.y += gel.offsetM[1];
+        p.z += gel.offsetM[2];
+        r.x += gel.rot[0];
+        r.y += gel.rot[1];
+        r.z += gel.rot[2];
+        joint.scale = { x: gel.scale[0], y: gel.scale[1], z: gel.scale[2] };
+      }
+      if (torso) {
+        r.x += -0.20 * wail + 0.08 * cos(phi);
+        r.y += 0.18 * sway;
+        r.z += 0.12 * cos(phi);
+      }
+      if (neck) {
+        r.x += (-0.34 * wail + 0.08 * shimmer) * share;
+        r.y += 0.20 * sway * share;
+        r.z += 0.14 * cos(phi) * share;
+      }
+      if (arm) {
+        applyArmSafe(b, -0.96 - 0.34 * wail + s * 0.18 * sway, s * 0.20 * wail, s * (0.36 + 0.26 * wail), 0.42 + 0.28 * (1 - wail));
+      }
+      if (orb) {
+        r.x += 0.38 * sin(2 * phi + s);
+        r.y += s * (0.48 * wail + 0.24 * shimmer);
+        r.z += s * (0.34 * cos(2 * phi));
+      }
+      if (cloak || tail) {
+        r.x += 0.22 * wail + 0.18 * sin(2 * phi - seg * 0.7);
+        r.y += 0.34 * sway;
+      }
+      break;
+    }
+
+    case 'elemental_core_surge': {
+      const charge = u < 0.38 ? 1 - smooth((u - 0.28) / 0.10) : 0;
+      const burst = bellWindow(u, 0.30, 0.78);
+      const pulse = sin(3 * phi);
+      if (body) {
+        const gel = sampleSpeciesGelDeform(clip, elapsed, H);
+        p.x += gel.offsetM[0];
+        p.y += gel.offsetM[1];
+        p.z += gel.offsetM[2];
+        r.x += gel.rot[0];
+        r.y += gel.rot[1];
+        r.z += gel.rot[2];
+        joint.scale = { x: gel.scale[0], y: gel.scale[1], z: gel.scale[2] };
+      }
+      if (torso) {
+        r.x += 0.22 * charge - 0.28 * burst;
+        r.y += 0.22 * sin(phi);
+      }
+      if (neck) {
+        r.x += (0.20 * charge - 0.34 * burst) * share;
+        r.y += -0.16 * sin(phi) * share;
+      }
+      if (arm) {
+        applyArmSafe(
+          b,
+          -0.66 * charge - 1.24 * burst,
+          s * (-0.36 * charge + 0.26 * burst),
+          s * (-0.28 * charge + 0.78 * burst),
+          1.08 * charge + 0.28 * burst
+        );
+      }
+      if (orb) {
+        r.x += -0.24 * charge + 0.44 * burst + 0.20 * pulse;
+        r.y += s * (0.58 * sin(2 * phi));
+        r.z += s * (-0.28 * charge + 0.64 * burst);
+      }
+      if (tail) {
+        r.x += -0.18 * charge + 0.32 * burst;
+        r.y += 0.36 * sin(3 * phi - seg * 0.7);
+      }
+      break;
+    }
+
+    case 'plant_tendril_snap': {
+      const coil = u < 0.42 ? 1 - smooth((u - 0.30) / 0.12) : 0;
+      const snap = bellWindow(u, 0.34, 0.74);
+      const sway = sin(2 * phi);
+      if (body) {
+        r.x += -0.22 * coil + 0.24 * snap;
+        r.y += 0.16 * sin(phi);
+      }
+      if (torso) {
+        r.x += -0.32 * coil + 0.42 * snap;
+        r.y += 0.14 * sway * (1 - snap);
+      }
+      if (neck) {
+        r.x += (-0.30 * coil + 0.44 * snap) * share;
+        r.y += -0.18 * sin(phi) * share;
+      }
+      if (vine) {
+        const lowerVine = b.lower || /_(?:lower|1)$/.test(name);
+        r.x += (lowerVine ? -0.34 : -0.58) * coil + (lowerVine ? 0.26 : 0.48) * snap;
+        r.z += s * ((lowerVine ? 0.42 : 0.68) * coil - (lowerVine ? 0.22 : 0.36) * snap + 0.22 * sway);
+        r.y += s * (0.28 * coil - 0.38 * snap);
+      }
+      if (tail) {
+        r.x += -0.18 * coil + 0.22 * snap;
+        r.y += 0.30 * sin(2 * phi - seg * 0.6);
+      }
+      break;
+    }
+
+    case 'antfolk_mandible_rally': {
+      const clack = sin(4 * phi);
+      const rally = 0.5 + 0.5 * sin(phi);
+      const sway = sin(2 * phi);
+      if (body) {
+        p.y -= Math.min(0.03, 0.025 * H) * (1 - rally);
+        r.x += 0.06 - 0.10 * rally;
+        r.y += 0.12 * sin(phi);
+      }
+      if (torso) {
+        r.x += -0.12 * rally;
+        r.y += 0.18 * sin(phi);
+      }
+      if (neck) {
+        r.x += (-0.16 * rally + 0.06 * clack) * share;
+        r.y += 0.22 * cos(phi) * share;
+      }
+      if (mandible) {
+        r.y += s * (0.28 + 0.26 * Math.abs(clack));
+        r.x += 0.10 * clack;
+      }
+      if (antenna || ear) {
+        r.x += -0.22 + 0.26 * sin(3 * phi + s);
+        r.z += s * (0.24 + 0.22 * cos(3 * phi));
+      }
+      if (arm) {
+        if (s > 0) {
+          applyArmSafe(b, -1.18 - 0.24 * rally + 0.16 * sway, 0.16 * rally, 0.42 + 0.18 * rally, 0.34 + 0.20 * (1 - rally));
+        } else {
+          applyArmSafe(b, -0.56 - 0.16 * sway, -0.14, -0.28, 0.78);
+        }
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, (s < 0 ? -0.22 : 0.16) * rally, 0.24 + 0.16 * (1 - rally));
+      }
+      if (tail) {
+        r.x += 0.20 + 0.16 * Math.abs(clack);
+        r.y += 0.20 * sway;
+      }
+      break;
+    }
+
+    case 'leopard_stalk_pounce': {
+      const stalk = u < 0.38 ? 1 - smooth((u - 0.28) / 0.10) : 0;
+      const leap = bellWindow(u, 0.30, 0.74);
+      const land = bellWindow(u, 0.68, 1.0);
+      const wiggle = sin(6 * PI * clampVal(u / 0.38, 0, 1)) * stalk;
+      if (body) {
+        p.y += -Math.min(0.08, 0.095 * H) * stalk + 0.22 * H * leap - Math.min(0.055, 0.065 * H) * land;
+        p.z += -0.05 * L * stalk + 0.32 * L * leap + 0.10 * L * land;
+        r.x += 0.14 * stalk - 0.28 * leap + 0.16 * land;
+        r.y += 0.14 * wiggle;
+      }
+      if (torso) {
+        r.x += 0.16 * stalk - 0.22 * leap + 0.14 * land;
+        r.y += -0.12 * wiggle;
+      }
+      if (neck) {
+        r.x += (-0.14 * stalk + 0.18 * leap) * share;
+      }
+      if (leg && !foot) {
+        if (front) {
+          applyLegPitchSafe(b, d, true, -0.26 * stalk - 0.72 * leap + 0.20 * land, 0.48 * stalk + 0.24 * leap + 0.44 * land);
+        } else {
+          applyLegPitchSafe(b, d, false, 0.26 * stalk + 0.44 * leap - 0.20 * land, 0.54 * stalk + 0.20 * leap + 0.40 * land);
+        }
+      } else if (foot) {
+        r.x += (front ? -0.30 * leap : 0.26 * leap);
+      }
+      if (tail) {
+        r.x += -0.12 * stalk + 0.34 * leap - 0.10 * land;
+        r.y += (0.44 * sin(3 * phi - seg * 0.65)) * stalk + 0.24 * sin(2 * phi - seg * 0.5) * leap;
+      }
+      break;
+    }
+
     default:
       return false;
   }
@@ -1575,7 +2784,7 @@ export class ActionPose {
     const rise=smooth(elapsed/.85);
     this.air=key==='takeoff'?rise:key==='land'?1-rise:
       key==='fly_flap'||key==='fly_glide'||key==='fly'?1:key==='attack_wing_gust'?this.load+this.force:0;
-    this.isSpeciesClip = isSpeciesAuthenticClip(key);
+    this.isSpeciesClip = isExtendedCreatureClip(key);
     this.extended=hit||extended.has(key)||this.isSpeciesClip;
     this.gape=jawAngle(key,elapsed,1,0,dna);
     // S6: attack_charge uses 'run' base so running legs swing >= 35 deg instead of freezing in 'idle'.
@@ -2006,16 +3215,22 @@ export function resolveActionPose(clip, options = {}) {
   const normalized = actionKey(raw, options.special);
   const canonArch = normalizeArchetypeKey(options.archetype ?? 'quadruped');
 
-  if (Object.hasOwn(SPECIES_AUTHENTIC_CLIPS, normalized)) {
-    const spec = SPECIES_AUTHENTIC_CLIPS[normalized];
+  if (Object.hasOwn(EXTENDED_CREATURE_CLIPS, normalized)) {
+    const spec = EXTENDED_CREATURE_CLIPS[normalized];
     const compatible = spec.archetypes.includes(canonArch);
     const useFallback = options.strictArchetype === true && !compatible;
     const resolvedClip = useFallback ? spec.fallback : normalized;
+    const category = isSpeciesAuthenticClip(normalized)
+      ? 'species_authentic'
+      : isBotwCampClip(normalized)
+        ? 'botw_camp'
+        : 'expansion_species';
     return Object.freeze({
       ok: true,
       key: normalized,
       resolvedClip,
-      category: 'species_authentic',
+      category,
+      group: spec.group ?? 'wild_species',
       archetype: canonArch,
       compatible,
       fallback: spec.fallback,

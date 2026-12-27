@@ -2227,6 +2227,99 @@ export function validateActivityMappingContract(doc, topologiesDoc, layersDoc, j
     }
   }
 
+  if (doc.speciesActionClips !== undefined) {
+    if (!Array.isArray(doc.speciesActionClips)) {
+      errors.push(createMotionDiagnostic({
+        code: C.INVALID_ACTIVITY_RULE,
+        source: src,
+        subject: 'speciesActionClips',
+        field: 'speciesActionClips',
+        message: 'speciesActionClips must be an array when present',
+      }));
+    } else {
+      const validGroups = new Set(['wild_species', 'botw_camp', 'expansion_species']);
+      const seenClips = new Set();
+      for (const clip of doc.speciesActionClips) {
+        if (!clip?.clipId || typeof clip.clipId !== 'string') {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: 'speciesActionClips',
+            message: 'speciesActionClips entry missing string clipId',
+          }));
+          continue;
+        }
+        if (seenClips.has(clip.clipId)) {
+          errors.push(createMotionDiagnostic({
+            code: C.DUPLICATE_IDENTIFIER,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            message: `duplicate speciesActionClip clipId '${clip.clipId}'`,
+          }));
+          continue;
+        }
+        seenClips.add(clip.clipId);
+        if (!validGroups.has(clip.group)) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'group',
+            message: `speciesActionClip '${clip.clipId}' has invalid group '${clip.group}'`,
+          }));
+        }
+        if (!Array.isArray(clip.allowedTopologies) || clip.allowedTopologies.length === 0) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'allowedTopologies',
+            message: `speciesActionClip '${clip.clipId}' must allow at least one topology`,
+          }));
+        } else {
+          for (const topo of clip.allowedTopologies) {
+            if (!validTopos.has(topo)) {
+              errors.push(createMotionDiagnostic({
+                code: C.UNKNOWN_TOPOLOGY,
+                source: src,
+                subject: `speciesActionClip:${clip.clipId}`,
+                field: 'allowedTopologies',
+                message: `speciesActionClip '${clip.clipId}' references unknown topology '${topo}'`,
+              }));
+            }
+          }
+        }
+        if (!validLayers.has(clip.layerId)) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'layerId',
+            message: `speciesActionClip '${clip.clipId}' references unknown layer '${clip.layerId}'`,
+          }));
+        }
+        if (typeof clip.durationMs !== 'number' || !Number.isFinite(clip.durationMs) || clip.durationMs < 200 || clip.durationMs > 10000) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'durationMs',
+            message: `speciesActionClip '${clip.clipId}' has invalid durationMs ${clip.durationMs}`,
+          }));
+        }
+        if (typeof clip.fallback !== 'string' || !clip.fallback.trim()) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'fallback',
+            message: `speciesActionClip '${clip.clipId}' must specify a non-empty fallback`,
+          }));
+        }
+      }
+    }
+  }
+
   return { errors, warnings };
 }
 

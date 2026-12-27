@@ -3083,7 +3083,1375 @@
         "legacyName": "attack_cast"
       }
     ],
-    "schemaVersion": 2
+    "schemaVersion": 2,
+    "speciesActionClips": [
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "predatory_stalk",
+        "channels": [
+          "torso",
+          "spine",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs",
+          "tail"
+        ],
+        "clipId": "wolf_snarl_stalk",
+        "displayName": "Wolf Snarl Stalk",
+        "durationMs": 1200,
+        "fallback": "prowl",
+        "group": "wild_species",
+        "layerId": "base_locomotion",
+        "loop": true,
+        "species": [
+          "wolf",
+          "hound",
+          "direwolf",
+          "canid"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "locomotion"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear",
+          "humanoid"
+        ],
+        "archetypes": [
+          "quadruped",
+          "biped"
+        ],
+        "category": "intimidation",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs",
+          "arm_L",
+          "arm_R",
+          "tail"
+        ],
+        "clipId": "bear_rear_roar",
+        "displayName": "Bear Rear Roar",
+        "durationMs": 1500,
+        "fallback": "roar",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "bear",
+          "grizzly",
+          "mossback_bear"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "habit_forage",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs",
+          "tail"
+        ],
+        "clipId": "boar_mud_wallow",
+        "displayName": "Boar Mud Wallow",
+        "durationMs": 1400,
+        "fallback": "graze",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "boar",
+          "pig",
+          "swine"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "gel",
+          "floating_ethereal"
+        ],
+        "category": "species_signature",
+        "channels": [
+          "torso",
+          "core"
+        ],
+        "clipId": "slime_split_pulse",
+        "displayName": "Slime Split Pulse",
+        "durationMs": 1200,
+        "fallback": "special",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "slime",
+          "mire_gel",
+          "ooze"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "gel",
+          "floating_ethereal"
+        ],
+        "category": "combat_special",
+        "channels": [
+          "torso",
+          "core"
+        ],
+        "clipId": "slime_absorb",
+        "displayName": "Slime Absorb",
+        "durationMs": 1300,
+        "fallback": "attack",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "slime",
+          "mire_gel",
+          "ooze"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "arachnid"
+        ],
+        "archetypes": [
+          "crustacean_arachnid"
+        ],
+        "category": "ambush",
+        "channels": [
+          "torso",
+          "head",
+          "jaw",
+          "legs",
+          "arm_L",
+          "arm_R",
+          "tail"
+        ],
+        "clipId": "spider_web_drop",
+        "displayName": "Spider Web Drop",
+        "durationMs": 1400,
+        "fallback": "prowl",
+        "group": "wild_species",
+        "layerId": "base_locomotion",
+        "loop": true,
+        "species": [
+          "spider",
+          "cave_weaver",
+          "arachnid"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "locomotion"
+      },
+      {
+        "allowedTopologies": [
+          "arachnid"
+        ],
+        "archetypes": [
+          "crustacean_arachnid"
+        ],
+        "category": "intimidation",
+        "channels": [
+          "torso",
+          "head",
+          "jaw",
+          "legs",
+          "arm_L",
+          "arm_R",
+          "tail"
+        ],
+        "clipId": "spider_threat_rear",
+        "displayName": "Spider Threat Rear",
+        "durationMs": 1300,
+        "fallback": "roar",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "spider",
+          "cave_weaver",
+          "arachnid"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "avian_winged"
+        ],
+        "category": "perception_combat",
+        "channels": [
+          "torso",
+          "wings",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs"
+        ],
+        "clipId": "bat_echo_screech",
+        "displayName": "Bat Echo Screech",
+        "durationMs": 1200,
+        "fallback": "roar",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "bat",
+          "giant_bat",
+          "cave_bat"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "perception"
+      },
+      {
+        "allowedTopologies": [
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "avian_winged"
+        ],
+        "category": "aerial_combat",
+        "channels": [
+          "torso",
+          "wings",
+          "head",
+          "neck",
+          "jaw",
+          "legs",
+          "tail"
+        ],
+        "clipId": "bat_swoop_dive",
+        "displayName": "Bat Swoop Dive",
+        "durationMs": 1300,
+        "fallback": "fly_flap",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "bat",
+          "giant_bat",
+          "raptor",
+          "wyvern"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "aquatic",
+          "serpentine",
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "aquatic",
+          "serpentine",
+          "biped",
+          "quadruped"
+        ],
+        "category": "ambush",
+        "channels": [
+          "torso",
+          "spine",
+          "head",
+          "neck",
+          "jaw",
+          "tail",
+          "legs",
+          "arm_L",
+          "arm_R"
+        ],
+        "clipId": "lizard_swim_ambush",
+        "displayName": "Lizard Swim Ambush",
+        "durationMs": 1300,
+        "fallback": "swim",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "lizardfolk",
+          "lizard",
+          "crocodilian",
+          "marsh_stalker"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "combat_locomotion",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "shamble_lunge",
+        "displayName": "Shamble Lunge",
+        "durationMs": 1350,
+        "fallback": "attack",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "zombie",
+          "ghoul",
+          "undead"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "biped",
+          "quadruped"
+        ],
+        "category": "habit_forage",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "corpse_feast",
+        "displayName": "Corpse Feast",
+        "durationMs": 1400,
+        "fallback": "graze",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "zombie",
+          "ghoul",
+          "scavenger",
+          "wolf"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "combat_heavy",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "boulder_heave",
+        "displayName": "Boulder Heave",
+        "durationMs": 1500,
+        "fallback": "attack_stomp",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "ogre",
+          "troll",
+          "giant",
+          "brute"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "habit_recovery",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "troll_regen_crouch",
+        "displayName": "Troll Regen Crouch",
+        "durationMs": 1600,
+        "fallback": "sleep",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "troll",
+          "ogre"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "biped",
+          "quadruped"
+        ],
+        "category": "combat_charge",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "goatman_ram_butt",
+        "displayName": "Goatman Ram Butt",
+        "durationMs": 1350,
+        "fallback": "attack_charge",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goatman",
+          "boarfolk",
+          "ram",
+          "minotaur"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "habit_forage",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "ears",
+          "legs",
+          "tail"
+        ],
+        "clipId": "rat_burrow_scurry",
+        "displayName": "Rat Burrow Scurry",
+        "durationMs": 1100,
+        "fallback": "prowl",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "giant_rat",
+          "rat",
+          "rodent",
+          "squirrel",
+          "badger"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "social_tactical",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "bandit_whistle_signal",
+        "displayName": "Bandit Whistle Signal",
+        "durationMs": 1450,
+        "fallback": "signal",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "bandit",
+          "raider",
+          "goblin",
+          "orc"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_forage",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "roast_food",
+        "displayName": "Roast Food",
+        "durationMs": 1500,
+        "fallback": "graze",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton",
+          "lizardfolk",
+          "troll"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_rest",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "ears"
+        ],
+        "clipId": "warm_fire",
+        "displayName": "Warm Fire",
+        "durationMs": 1600,
+        "fallback": "idle",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton",
+          "lizardfolk",
+          "troll"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_watch",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "doze_nod",
+        "displayName": "Doze Nod",
+        "durationMs": 1500,
+        "fallback": "sleep",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "base"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_alert",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "blow_alarm_horn",
+        "displayName": "Blow Alarm Horn",
+        "durationMs": 1400,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "goatman"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_social",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "point_taunt",
+        "displayName": "Point Taunt",
+        "durationMs": 1300,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton",
+          "lizardfolk"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "rock_toss",
+        "displayName": "Rock Toss",
+        "durationMs": 1800,
+        "fallback": "attack",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "troll",
+          "ogre"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_weather",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "cower_rain",
+        "displayName": "Cower Rain",
+        "durationMs": 1400,
+        "fallback": "idle",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_social",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "campfire_banter",
+        "displayName": "Campfire Banter",
+        "durationMs": 1600,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_social",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "celebrate_beat",
+        "displayName": "Celebrate Beat",
+        "durationMs": 1300,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "troll",
+          "ogre"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "grab_weapon",
+        "displayName": "Grab Weapon",
+        "durationMs": 1600,
+        "fallback": "attack",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "biped",
+          "avian_winged"
+        ],
+        "category": "combat_breath",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "wings",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "dragonkin_flame_roar",
+        "displayName": "Dragonkin Flame Roar",
+        "durationMs": 1450,
+        "fallback": "attack_breath",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "dragonkin",
+          "drake",
+          "dragon",
+          "wyvern"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear",
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "quadruped",
+          "avian_winged"
+        ],
+        "category": "aerial_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "wings",
+          "legs",
+          "tail"
+        ],
+        "clipId": "griffin_sky_pounce",
+        "displayName": "Griffin Sky Pounce",
+        "durationMs": 1350,
+        "fallback": "attack_pounce",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "griffin",
+          "gryphon",
+          "hippogriff"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "avian",
+          "winged_drake",
+          "humanoid"
+        ],
+        "archetypes": [
+          "avian_winged",
+          "biped"
+        ],
+        "category": "aerial_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "wings",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "harpy_shriek_gust",
+        "displayName": "Harpy Shriek Gust",
+        "durationMs": 1300,
+        "fallback": "attack_wing_gust",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "harpy",
+          "siren",
+          "avian_predator"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "nature_cast",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "dryad_vine_bloom",
+        "displayName": "Dryad Vine Bloom",
+        "durationMs": 1500,
+        "fallback": "special",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "dryad",
+          "forest_spirit",
+          "nymph"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "combat_heavy",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "treant_root_slam",
+        "displayName": "Treant Root Slam",
+        "durationMs": 1550,
+        "fallback": "attack_stomp",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "treant",
+          "ent",
+          "ancient_tree"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "predatory_stalk",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "vampire_cape_stalk",
+        "displayName": "Vampire Cape Stalk",
+        "durationMs": 1400,
+        "fallback": "prowl",
+        "group": "expansion_species",
+        "layerId": "base_locomotion",
+        "loop": true,
+        "species": [
+          "vampire",
+          "nosferatu",
+          "blood_lord"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "locomotion"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "biped",
+          "quadruped"
+        ],
+        "category": "intimidation",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "werewolf_moon_howl",
+        "displayName": "Werewolf Moon Howl",
+        "durationMs": 1600,
+        "fallback": "roar",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "werewolf",
+          "lycan",
+          "warg"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "floating_ethereal",
+          "gel"
+        ],
+        "category": "ethereal_wail",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "tail",
+          "core"
+        ],
+        "clipId": "ghost_phase_wail",
+        "displayName": "Ghost Phase Wail",
+        "durationMs": 1450,
+        "fallback": "drift",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "ghost",
+          "specter",
+          "wraith",
+          "banshee"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "floating_ethereal",
+          "gel"
+        ],
+        "category": "elemental_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "tail",
+          "core"
+        ],
+        "clipId": "elemental_core_surge",
+        "displayName": "Elemental Core Surge",
+        "durationMs": 1350,
+        "fallback": "special",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "fire_elemental",
+          "ice_elemental",
+          "elemental"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "serpentine",
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "serpentine",
+          "gel",
+          "floating_ethereal"
+        ],
+        "category": "ambush",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "tail"
+        ],
+        "clipId": "plant_tendril_snap",
+        "displayName": "Plant Tendril Snap",
+        "durationMs": 1300,
+        "fallback": "attack_bite",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "man_eating_plant",
+          "carnivorous_plant",
+          "plant"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "arachnid"
+        ],
+        "archetypes": [
+          "biped",
+          "crustacean_arachnid"
+        ],
+        "category": "social_tactical",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "antfolk_mandible_rally",
+        "displayName": "Antfolk Mandible Rally",
+        "durationMs": 1250,
+        "fallback": "signal",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "antfolk",
+          "insectoid",
+          "mantis"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "predatory_stalk",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "legs",
+          "tail"
+        ],
+        "clipId": "leopard_stalk_pounce",
+        "displayName": "Leopard Stalk Pounce",
+        "durationMs": 1400,
+        "fallback": "attack_pounce",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "snow_leopard",
+          "leopard",
+          "panther",
+          "feline",
+          "cat"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      }
+    ]
   },
   "archetypeProfiles": [
     {
@@ -5236,6 +6604,7 @@
       "reachableTemplateCount": 72,
       "romJointCount": 20,
       "rustCladeCount": 17,
+      "speciesActionClipCount": 39,
       "templatesLegacy": 72,
       "templatesRequiringV2Migration": 29,
       "templatesTotal": 72,
@@ -23285,7 +24654,7 @@
       "clade_dignity_matrix_26.json": "700fa38c74dfbe751415d64a45899170343b58dfce1270993d01927bf3b6ca18",
       "motion_templates_72.json": "d57673ce238eb2aed4d1ff95e55ce8dc720312d747e94b6e2d4da8e3a613e9b5",
       "rom_constraints.json": "300fbde5c14a0e0559864d807039fb793adab62dfbb8b3ab524288e0b3a9a303",
-      "v2/activity_mapping.json": "cb0f00d56b96551fdca7b133a71aa48708c9a18446ccaa3fe52c5504b74a41b2",
+      "v2/activity_mapping.json": "eddb77bf63f7334f98cdf0ffd73fa832f08e49322ee96f44c3ee722497c9ac13",
       "v2/combat_sets.json": "46121e631acf84cf91978345b1b5654c0a0578ff6cbb6a4fb57dbc1a56d3eec5",
       "v2/gait_profiles.json": "8e6de57ba49ee8cef4234899c83703ab7d3f40d3712182e10908a18236baf4d2",
       "v2/joint_aliases.json": "2a8e5a75d4aa65856698df0fccc2cb7bf43af2185a1b83962e169aa43b3c2eb9",
@@ -23301,6 +24670,1374 @@
       "v2/species_profiles.json"
     ]
   },
+  "speciesActionClips": [
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "arachnid"
+      ],
+      "archetypes": [
+        "biped",
+        "crustacean_arachnid"
+      ],
+      "category": "social_tactical",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "antfolk_mandible_rally",
+      "displayName": "Antfolk Mandible Rally",
+      "durationMs": 1250,
+      "fallback": "signal",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "antfolk",
+        "insectoid",
+        "mantis"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "social_tactical",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "bandit_whistle_signal",
+      "displayName": "Bandit Whistle Signal",
+      "durationMs": 1450,
+      "fallback": "signal",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "bandit",
+        "raider",
+        "goblin",
+        "orc"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "avian_winged"
+      ],
+      "category": "perception_combat",
+      "channels": [
+        "torso",
+        "wings",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs"
+      ],
+      "clipId": "bat_echo_screech",
+      "displayName": "Bat Echo Screech",
+      "durationMs": 1200,
+      "fallback": "roar",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "bat",
+        "giant_bat",
+        "cave_bat"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "perception"
+    },
+    {
+      "allowedTopologies": [
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "avian_winged"
+      ],
+      "category": "aerial_combat",
+      "channels": [
+        "torso",
+        "wings",
+        "head",
+        "neck",
+        "jaw",
+        "legs",
+        "tail"
+      ],
+      "clipId": "bat_swoop_dive",
+      "displayName": "Bat Swoop Dive",
+      "durationMs": 1300,
+      "fallback": "fly_flap",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "bat",
+        "giant_bat",
+        "raptor",
+        "wyvern"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear",
+        "humanoid"
+      ],
+      "archetypes": [
+        "quadruped",
+        "biped"
+      ],
+      "category": "intimidation",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs",
+        "arm_L",
+        "arm_R",
+        "tail"
+      ],
+      "clipId": "bear_rear_roar",
+      "displayName": "Bear Rear Roar",
+      "durationMs": 1500,
+      "fallback": "roar",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "bear",
+        "grizzly",
+        "mossback_bear"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_alert",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "blow_alarm_horn",
+      "displayName": "Blow Alarm Horn",
+      "durationMs": 1400,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "goatman"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "habit_forage",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs",
+        "tail"
+      ],
+      "clipId": "boar_mud_wallow",
+      "displayName": "Boar Mud Wallow",
+      "durationMs": 1400,
+      "fallback": "graze",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "boar",
+        "pig",
+        "swine"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "combat_heavy",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "boulder_heave",
+      "displayName": "Boulder Heave",
+      "durationMs": 1500,
+      "fallback": "attack_stomp",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "ogre",
+        "troll",
+        "giant",
+        "brute"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_social",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "campfire_banter",
+      "displayName": "Campfire Banter",
+      "durationMs": 1600,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_social",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "celebrate_beat",
+      "displayName": "Celebrate Beat",
+      "durationMs": 1300,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "troll",
+        "ogre"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "biped",
+        "quadruped"
+      ],
+      "category": "habit_forage",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "corpse_feast",
+      "displayName": "Corpse Feast",
+      "durationMs": 1400,
+      "fallback": "graze",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "zombie",
+        "ghoul",
+        "scavenger",
+        "wolf"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_weather",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "cower_rain",
+      "displayName": "Cower Rain",
+      "durationMs": 1400,
+      "fallback": "idle",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_watch",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "doze_nod",
+      "displayName": "Doze Nod",
+      "durationMs": 1500,
+      "fallback": "sleep",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "base"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "biped",
+        "avian_winged"
+      ],
+      "category": "combat_breath",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "wings",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "dragonkin_flame_roar",
+      "displayName": "Dragonkin Flame Roar",
+      "durationMs": 1450,
+      "fallback": "attack_breath",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "dragonkin",
+        "drake",
+        "dragon",
+        "wyvern"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "nature_cast",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "dryad_vine_bloom",
+      "displayName": "Dryad Vine Bloom",
+      "durationMs": 1500,
+      "fallback": "special",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "dryad",
+        "forest_spirit",
+        "nymph"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "floating_ethereal",
+        "gel"
+      ],
+      "category": "elemental_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "tail",
+        "core"
+      ],
+      "clipId": "elemental_core_surge",
+      "displayName": "Elemental Core Surge",
+      "durationMs": 1350,
+      "fallback": "special",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "fire_elemental",
+        "ice_elemental",
+        "elemental"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "floating_ethereal",
+        "gel"
+      ],
+      "category": "ethereal_wail",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "tail",
+        "core"
+      ],
+      "clipId": "ghost_phase_wail",
+      "displayName": "Ghost Phase Wail",
+      "durationMs": 1450,
+      "fallback": "drift",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "ghost",
+        "specter",
+        "wraith",
+        "banshee"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "biped",
+        "quadruped"
+      ],
+      "category": "combat_charge",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "goatman_ram_butt",
+      "displayName": "Goatman Ram Butt",
+      "durationMs": 1350,
+      "fallback": "attack_charge",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goatman",
+        "boarfolk",
+        "ram",
+        "minotaur"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "grab_weapon",
+      "displayName": "Grab Weapon",
+      "durationMs": 1600,
+      "fallback": "attack",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear",
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "quadruped",
+        "avian_winged"
+      ],
+      "category": "aerial_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "wings",
+        "legs",
+        "tail"
+      ],
+      "clipId": "griffin_sky_pounce",
+      "displayName": "Griffin Sky Pounce",
+      "durationMs": 1350,
+      "fallback": "attack_pounce",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "griffin",
+        "gryphon",
+        "hippogriff"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "avian",
+        "winged_drake",
+        "humanoid"
+      ],
+      "archetypes": [
+        "avian_winged",
+        "biped"
+      ],
+      "category": "aerial_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "wings",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "harpy_shriek_gust",
+      "displayName": "Harpy Shriek Gust",
+      "durationMs": 1300,
+      "fallback": "attack_wing_gust",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "harpy",
+        "siren",
+        "avian_predator"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "predatory_stalk",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "legs",
+        "tail"
+      ],
+      "clipId": "leopard_stalk_pounce",
+      "displayName": "Leopard Stalk Pounce",
+      "durationMs": 1400,
+      "fallback": "attack_pounce",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "snow_leopard",
+        "leopard",
+        "panther",
+        "feline",
+        "cat"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "aquatic",
+        "serpentine",
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "aquatic",
+        "serpentine",
+        "biped",
+        "quadruped"
+      ],
+      "category": "ambush",
+      "channels": [
+        "torso",
+        "spine",
+        "head",
+        "neck",
+        "jaw",
+        "tail",
+        "legs",
+        "arm_L",
+        "arm_R"
+      ],
+      "clipId": "lizard_swim_ambush",
+      "displayName": "Lizard Swim Ambush",
+      "durationMs": 1300,
+      "fallback": "swim",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "lizardfolk",
+        "lizard",
+        "crocodilian",
+        "marsh_stalker"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "serpentine",
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "serpentine",
+        "gel",
+        "floating_ethereal"
+      ],
+      "category": "ambush",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "tail"
+      ],
+      "clipId": "plant_tendril_snap",
+      "displayName": "Plant Tendril Snap",
+      "durationMs": 1300,
+      "fallback": "attack_bite",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "man_eating_plant",
+        "carnivorous_plant",
+        "plant"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_social",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "point_taunt",
+      "displayName": "Point Taunt",
+      "durationMs": 1300,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton",
+        "lizardfolk"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "habit_forage",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "ears",
+        "legs",
+        "tail"
+      ],
+      "clipId": "rat_burrow_scurry",
+      "displayName": "Rat Burrow Scurry",
+      "durationMs": 1100,
+      "fallback": "prowl",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "giant_rat",
+        "rat",
+        "rodent",
+        "squirrel",
+        "badger"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_forage",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "roast_food",
+      "displayName": "Roast Food",
+      "durationMs": 1500,
+      "fallback": "graze",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton",
+        "lizardfolk",
+        "troll"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "rock_toss",
+      "displayName": "Rock Toss",
+      "durationMs": 1800,
+      "fallback": "attack",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "troll",
+        "ogre"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "combat_locomotion",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "shamble_lunge",
+      "displayName": "Shamble Lunge",
+      "durationMs": 1350,
+      "fallback": "attack",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "zombie",
+        "ghoul",
+        "undead"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "gel",
+        "floating_ethereal"
+      ],
+      "category": "combat_special",
+      "channels": [
+        "torso",
+        "core"
+      ],
+      "clipId": "slime_absorb",
+      "displayName": "Slime Absorb",
+      "durationMs": 1300,
+      "fallback": "attack",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "slime",
+        "mire_gel",
+        "ooze"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "gel",
+        "floating_ethereal"
+      ],
+      "category": "species_signature",
+      "channels": [
+        "torso",
+        "core"
+      ],
+      "clipId": "slime_split_pulse",
+      "displayName": "Slime Split Pulse",
+      "durationMs": 1200,
+      "fallback": "special",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "slime",
+        "mire_gel",
+        "ooze"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "arachnid"
+      ],
+      "archetypes": [
+        "crustacean_arachnid"
+      ],
+      "category": "intimidation",
+      "channels": [
+        "torso",
+        "head",
+        "jaw",
+        "legs",
+        "arm_L",
+        "arm_R",
+        "tail"
+      ],
+      "clipId": "spider_threat_rear",
+      "displayName": "Spider Threat Rear",
+      "durationMs": 1300,
+      "fallback": "roar",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "spider",
+        "cave_weaver",
+        "arachnid"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "arachnid"
+      ],
+      "archetypes": [
+        "crustacean_arachnid"
+      ],
+      "category": "ambush",
+      "channels": [
+        "torso",
+        "head",
+        "jaw",
+        "legs",
+        "arm_L",
+        "arm_R",
+        "tail"
+      ],
+      "clipId": "spider_web_drop",
+      "displayName": "Spider Web Drop",
+      "durationMs": 1400,
+      "fallback": "prowl",
+      "group": "wild_species",
+      "layerId": "base_locomotion",
+      "loop": true,
+      "species": [
+        "spider",
+        "cave_weaver",
+        "arachnid"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "locomotion"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "combat_heavy",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "treant_root_slam",
+      "displayName": "Treant Root Slam",
+      "durationMs": 1550,
+      "fallback": "attack_stomp",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "treant",
+        "ent",
+        "ancient_tree"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "habit_recovery",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "troll_regen_crouch",
+      "displayName": "Troll Regen Crouch",
+      "durationMs": 1600,
+      "fallback": "sleep",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "troll",
+        "ogre"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "predatory_stalk",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "vampire_cape_stalk",
+      "displayName": "Vampire Cape Stalk",
+      "durationMs": 1400,
+      "fallback": "prowl",
+      "group": "expansion_species",
+      "layerId": "base_locomotion",
+      "loop": true,
+      "species": [
+        "vampire",
+        "nosferatu",
+        "blood_lord"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "locomotion"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_rest",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "ears"
+      ],
+      "clipId": "warm_fire",
+      "displayName": "Warm Fire",
+      "durationMs": 1600,
+      "fallback": "idle",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton",
+        "lizardfolk",
+        "troll"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "biped",
+        "quadruped"
+      ],
+      "category": "intimidation",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "werewolf_moon_howl",
+      "displayName": "Werewolf Moon Howl",
+      "durationMs": 1600,
+      "fallback": "roar",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "werewolf",
+        "lycan",
+        "warg"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "predatory_stalk",
+      "channels": [
+        "torso",
+        "spine",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs",
+        "tail"
+      ],
+      "clipId": "wolf_snarl_stalk",
+      "displayName": "Wolf Snarl Stalk",
+      "durationMs": 1200,
+      "fallback": "prowl",
+      "group": "wild_species",
+      "layerId": "base_locomotion",
+      "loop": true,
+      "species": [
+        "wolf",
+        "hound",
+        "direwolf",
+        "canid"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "locomotion"
+    }
+  ],
   "templates": [
     {
       "allowedTopologies": [
@@ -50724,5 +53461,5 @@
     "scale": "ratio",
     "time": "ms"
   },
-  "programDigest": "e440c712f67dfe4565911b13b383d711dbbab6568abde332cf0e4d5c6f9a6b13"
+  "programDigest": "e01ed42ea79e5bc90ef361bcc9f38e899e5d31c8ccf824de3f66592d9e847f89"
 }

@@ -18,6 +18,7 @@
 
 import { classifyMotionSpecies } from './MotionClassification.js';
 import { compileSupportMesh, findLowestSupportPoint } from './MotionGroundSupport.js';
+import { sampleCreaturePose } from './CreatureActions.js';
 import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
 const TAU = 2 * Math.PI;
@@ -692,12 +693,26 @@ export function prepareMotionProgramV2(program) {
     bodyScaleById.set(String(bs.id).toLowerCase(), bs);
   }
 
+  const speciesActionClipsList = Array.isArray(program.speciesActionClips)
+    ? program.speciesActionClips
+    : Array.isArray(program.activityMapping?.speciesActionClips)
+      ? program.activityMapping.speciesActionClips
+      : [];
+  const speciesActionClipById = new Map();
+  for (const clip of speciesActionClipsList) {
+    if (clip?.clipId) {
+      speciesActionClipById.set(String(clip.clipId).toLowerCase(), clip);
+    }
+  }
+
   const index = Object.freeze({
     program,
     topologyById,
     layerById,
     activityById,
     legacyRouteByName,
+    speciesActionClipsList: Object.freeze([...speciesActionClipsList]),
+    speciesActionClipById,
     templateById,
     canonicalJointByName,
     aliasToCanonical,
@@ -715,6 +730,50 @@ export function prepareMotionProgramV2(program) {
   });
   PROGRAM_INDEX_CACHE.set(program, index);
   return index;
+}
+
+export function listSpeciesActionClipsV2(program) {
+  const idx = prepareMotionProgramV2(program);
+  return idx.speciesActionClipsList;
+}
+
+export function lookupSpeciesActionClipV2(program, clipId) {
+  if (typeof clipId !== 'string' || !clipId.trim()) return null;
+  const idx = prepareMotionProgramV2(program);
+  return idx.speciesActionClipById.get(clipId.trim().toLowerCase()) ?? null;
+}
+
+export function resolveSpeciesActionClipV2(program, clipId, options = {}) {
+  const idx = prepareMotionProgramV2(program);
+  const key = String(clipId ?? '').trim().toLowerCase();
+  const rule = idx.speciesActionClipById.get(key) ?? null;
+  const topology = inferTopologyFromInput(idx, options) ?? 'humanoid';
+  if (!rule) {
+    return Object.freeze({
+      ok: false,
+      clipId: key,
+      group: null,
+      resolvedClip: 'idle',
+      compatible: false,
+      usedFallback: true,
+      fallback: 'idle',
+      topology,
+      rule: null,
+    });
+  }
+  const compatible = Array.isArray(rule.allowedTopologies) && rule.allowedTopologies.includes(topology);
+  const useFallback = options.strictTopology === true && !compatible;
+  return Object.freeze({
+    ok: true,
+    clipId: rule.clipId,
+    group: rule.group,
+    resolvedClip: useFallback ? rule.fallback : rule.clipId,
+    compatible,
+    usedFallback: useFallback,
+    fallback: rule.fallback,
+    topology,
+    rule,
+  });
 }
 
 /**
@@ -1651,6 +1710,35 @@ export function resolveMotionV2(program, request) {
       speciesId: species?.speciesId ?? null,
       species,
       gaitProfile: resolveGaitProfile(idx, request, topology, species),
+      presentationMode,
+      equipment,
+      environment,
+    };
+  }
+
+  // 5b. Unified species, BotW camp-life, and expansion species action clips compiled into motion_program.v2.json.
+  const speciesClipRule = idx.speciesActionClipById.get(rawActivity.toLowerCase());
+  if (speciesClipRule) {
+    if (!speciesClipRule.allowedTopologies.includes(topology)) {
+      return rejectV2('TopologyNotAllowed', speciesClipRule.fallback ?? null, {
+        activityId: speciesClipRule.clipId,
+        group: speciesClipRule.group,
+      });
+    }
+    return {
+      ok: true,
+      route: 'v2',
+      isV2Migrated: true,
+      legacyOverrideSkipped: true,
+      kind: 'species_action_clip',
+      requestedActivity: rawActivity,
+      activityId: speciesClipRule.clipId,
+      speciesClipRule,
+      layerId: speciesClipRule.layerId,
+      suppressedLayers: [],
+      resolvedTopology: topology,
+      speciesId: species?.speciesId ?? null,
+      species,
       presentationMode,
       equipment,
       environment,
@@ -4604,6 +4692,8 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   let gaitMetrics = null;
   let postureMetrics = null;
   let combatMetrics = null;
+  let speciesClipMetrics = null;
+  let speciesClipJawOpenRad = null;
   let solverContacts = [];
   let solverRomClamped = [];
   let solverInversion = false;
@@ -4657,6 +4747,56 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
     rootDeltaM[2] = gRes.rootDeltaM[2];
     writeEulersToPose(gRes.boneEulerXyz, 1);
     solverContacts = gRes.contacts ?? [];
+  } else if (resolved.kind === 'species_action_clip') {
+    pushLayer(resolved.layerId ?? 'full_body_combat');
+    const topoToArch = {
+      humanoid: 'biped',
+      avian: 'avian',
+      winged_drake: 'winged_drake',
+      arachnid: 'arachnid',
+      aquatic: 'serpentine_aquatic',
+      serpentine: 'serpentine',
+      slime_amorphous: 'slime_elemental',
+      equine: 'quadruped',
+      ruminant: 'quadruped',
+      canid_felid: 'quadruped',
+      swine_bear: 'quadruped',
+    };
+    const clipArch = topoToArch[bindPose.topology] ?? 'quadruped';
+    const scratchJoints = bindPose.bones.map((bone) => ({
+      name: bone.name,
+      parentId: bone.parent,
+      main: bone.name === bindPose.rootMotionBone,
+      pivotLocal: { x: bone.bindLocalOffsetM[0], y: bone.bindLocalOffsetM[1], z: bone.bindLocalOffsetM[2] },
+      position: { x: bone.bindLocalOffsetM[0], y: bone.bindLocalOffsetM[1], z: bone.bindLocalOffsetM[2] },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+    }));
+    const dims = {
+      heightM: Math.max(0.2, bindPose.rigMetrics?.bodyHeightM ?? resolved.species?.bodyMetrics?.standingHeightM ?? 1.2),
+      lengthM: Math.max(0.2, bindPose.rigMetrics?.bodyLengthM ?? 1.2),
+    };
+    const sampled = sampleCreaturePose(resolved.activityId, simMs / 1000, { joints: scratchJoints, archetype: clipArch }, { archetype: clipArch, dims });
+    const eulerMap = Object.create(null);
+    for (const sj of scratchJoints) {
+      if (sj.name === 'root') continue;
+      if (sj.main) {
+        rootDeltaM[0] = sj.position.x - sj.pivotLocal.x;
+        rootDeltaM[1] = sj.position.y - sj.pivotLocal.y;
+        rootDeltaM[2] = sj.position.z - sj.pivotLocal.z;
+      }
+      if (sj.name === 'jaw' || sj.name === 'beak_lower') {
+        speciesClipJawOpenRad = sj.rotation.x;
+      }
+      eulerMap[sj.name] = [sj.rotation.x, sj.rotation.y, sj.rotation.z];
+    }
+    writeEulersToPose(eulerMap, 1, FACIAL_BONE_SET);
+    speciesClipMetrics = {
+      clipId: resolved.activityId,
+      group: resolved.speciesClipRule?.group ?? 'wild_species',
+      deltaMag: sampled.deltaMag,
+      scale: sampled.scale,
+    };
   } else if (resolved.kind === 'template') {
     pushLayer(resolved.layerId ?? 'base_locomotion');
     const tpl = idx.templateById.get(resolved.activityId) ?? idx.templateById.get('idle_alert');
@@ -4855,7 +4995,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   }
 
   const facialOutputs = Object.create(null);
-  const facialReq = request.facial ?? null;
+  const facialReq = request.facial ?? (speciesClipJawOpenRad !== null ? { jawOpenRad: speciesClipJawOpenRad } : null);
   if (facialReq && typeof facialReq === 'object') {
     pushLayer('face_eye_expression');
     const jawRx = clamp(Number.isFinite(facialReq.jawOpenRad) ? facialReq.jawOpenRad : 0, 0, 0.7156);
@@ -4999,6 +5139,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
       gait: gaitMetrics,
       combat: combatMetrics,
       posture: postureMetrics,
+      speciesClip: speciesClipMetrics,
     },
   };
 }

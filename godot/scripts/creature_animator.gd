@@ -183,6 +183,49 @@ const SPECIES_CLIP_METADATA: Dictionary = {
 	"bandit_whistle_signal": {"duration": 1.45, "loop": false, "fallback": "signal", "archetypes": ["biped"], "layer": "social", "category": "social_tactical", "uses_gel_deform": false},
 }
 
+const EXPANSION_SPECIES_CLIPS: Array = [
+	"dragonkin_flame_roar",
+	"griffin_sky_pounce",
+	"harpy_shriek_gust",
+	"dryad_vine_bloom",
+	"treant_root_slam",
+	"vampire_cape_stalk",
+	"werewolf_moon_howl",
+	"ghost_phase_wail",
+	"elemental_core_surge",
+	"plant_tendril_snap",
+	"antfolk_mandible_rally",
+	"leopard_stalk_pounce",
+]
+
+const BOTW_CAMP_CLIP_METADATA: Dictionary = {
+	"roast_food": {"duration": 1.5, "loop": true, "fallback": "graze", "archetypes": ["biped"], "layer": "contact", "category": "camp_forage", "uses_gel_deform": false},
+	"warm_fire": {"duration": 1.6, "loop": true, "fallback": "idle", "archetypes": ["biped"], "layer": "contact", "category": "camp_rest", "uses_gel_deform": false},
+	"doze_nod": {"duration": 1.5, "loop": true, "fallback": "sleep", "archetypes": ["biped"], "layer": "base", "category": "camp_watch", "uses_gel_deform": false},
+	"blow_alarm_horn": {"duration": 1.4, "loop": false, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_alert", "uses_gel_deform": false},
+	"point_taunt": {"duration": 1.3, "loop": false, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_social", "uses_gel_deform": false},
+	"rock_toss": {"duration": 1.8, "loop": false, "fallback": "attack", "archetypes": ["biped"], "layer": "combat", "category": "camp_combat", "uses_gel_deform": false},
+	"cower_rain": {"duration": 1.4, "loop": true, "fallback": "idle", "archetypes": ["biped"], "layer": "contact", "category": "camp_weather", "uses_gel_deform": false},
+	"campfire_banter": {"duration": 1.6, "loop": true, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_social", "uses_gel_deform": false},
+	"celebrate_beat": {"duration": 1.3, "loop": true, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_social", "uses_gel_deform": false},
+	"grab_weapon": {"duration": 1.6, "loop": false, "fallback": "attack", "archetypes": ["biped"], "layer": "combat", "category": "camp_combat", "uses_gel_deform": false},
+}
+
+const EXPANSION_SPECIES_CLIP_METADATA: Dictionary = {
+	"dragonkin_flame_roar": {"duration": 1.45, "loop": false, "fallback": "attack_breath", "archetypes": ["biped", "avian_winged"], "layer": "combat", "category": "combat_breath", "uses_gel_deform": false},
+	"griffin_sky_pounce": {"duration": 1.35, "loop": false, "fallback": "attack_pounce", "archetypes": ["quadruped", "avian_winged"], "layer": "combat", "category": "aerial_combat", "uses_gel_deform": false},
+	"harpy_shriek_gust": {"duration": 1.3, "loop": false, "fallback": "attack_wing_gust", "archetypes": ["avian_winged", "biped"], "layer": "combat", "category": "aerial_combat", "uses_gel_deform": false},
+	"dryad_vine_bloom": {"duration": 1.5, "loop": true, "fallback": "special", "archetypes": ["biped"], "layer": "social", "category": "nature_cast", "uses_gel_deform": false},
+	"treant_root_slam": {"duration": 1.55, "loop": false, "fallback": "attack_stomp", "archetypes": ["biped"], "layer": "combat", "category": "combat_heavy", "uses_gel_deform": false},
+	"vampire_cape_stalk": {"duration": 1.4, "loop": true, "fallback": "prowl", "archetypes": ["biped"], "layer": "locomotion", "category": "predatory_stalk", "uses_gel_deform": false},
+	"werewolf_moon_howl": {"duration": 1.6, "loop": false, "fallback": "roar", "archetypes": ["biped", "quadruped"], "layer": "social", "category": "intimidation", "uses_gel_deform": false},
+	"ghost_phase_wail": {"duration": 1.45, "loop": true, "fallback": "drift", "archetypes": ["floating_ethereal", "gel"], "layer": "social", "category": "ethereal_wail", "uses_gel_deform": true},
+	"elemental_core_surge": {"duration": 1.35, "loop": true, "fallback": "special", "archetypes": ["floating_ethereal", "gel"], "layer": "combat", "category": "elemental_combat", "uses_gel_deform": true},
+	"plant_tendril_snap": {"duration": 1.3, "loop": false, "fallback": "attack_bite", "archetypes": ["serpentine", "gel", "floating_ethereal"], "layer": "combat", "category": "ambush", "uses_gel_deform": false},
+	"antfolk_mandible_rally": {"duration": 1.25, "loop": true, "fallback": "signal", "archetypes": ["biped", "crustacean_arachnid"], "layer": "social", "category": "social_tactical", "uses_gel_deform": false},
+	"leopard_stalk_pounce": {"duration": 1.4, "loop": false, "fallback": "attack_pounce", "archetypes": ["quadruped"], "layer": "combat", "category": "predatory_stalk", "uses_gel_deform": false},
+}
+
 const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 	"quadruped": {
 		"aliases": ["quadruped"],
@@ -191,7 +234,8 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["graze", "sleep", "sip", "chew", "ruminate", "root", "wake", "settle", "bask", "groom", "scratch", "startle", "relax", "brace", "huddle", "pull", "unload", "refuse", "dig"],
 		"social_alert": ["roar", "alert", "look", "scan", "listen", "sniff", "nod", "claim", "yield", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
-		"species_signature": ["wolf_snarl_stalk", "bear_rear_roar", "boar_mud_wallow", "lizard_swim_ambush", "corpse_feast", "goatman_ram_butt", "rat_burrow_scurry"],
+		"camp_life": [],
+		"species_signature": ["wolf_snarl_stalk", "bear_rear_roar", "boar_mud_wallow", "lizard_swim_ambush", "corpse_feast", "goatman_ram_butt", "rat_burrow_scurry", "griffin_sky_pounce", "werewolf_moon_howl", "leopard_stalk_pounce"],
 	},
 	"biped": {
 		"aliases": ["biped", "colossal_boss"],
@@ -200,7 +244,8 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["sleep", "crouch", "sit", "lie_down", "sip", "chew", "wake", "settle", "bask", "groom", "scratch", "startle", "relax", "brace", "huddle", "pull", "unload", "refuse", "dig"],
 		"social_alert": ["roar", "look", "scan", "listen", "sniff", "speak", "nod", "offer", "claim", "yield", "signal", "horn", "check", "parley", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
-		"species_signature": ["bear_rear_roar", "lizard_swim_ambush", "shamble_lunge", "corpse_feast", "boulder_heave", "troll_regen_crouch", "goatman_ram_butt", "bandit_whistle_signal"],
+		"camp_life": ["roast_food", "warm_fire", "doze_nod", "blow_alarm_horn", "point_taunt", "rock_toss", "cower_rain", "campfire_banter", "celebrate_beat", "grab_weapon"],
+		"species_signature": ["bear_rear_roar", "lizard_swim_ambush", "shamble_lunge", "corpse_feast", "boulder_heave", "troll_regen_crouch", "goatman_ram_butt", "bandit_whistle_signal", "dragonkin_flame_roar", "harpy_shriek_gust", "dryad_vine_bloom", "treant_root_slam", "vampire_cape_stalk", "werewolf_moon_howl", "antfolk_mandible_rally"],
 	},
 	"avian_winged": {
 		"aliases": ["avian_winged", "avian", "winged_drake"],
@@ -209,7 +254,8 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["graze", "sleep", "preen", "sip", "peck", "wake", "settle", "bask", "groom", "startle", "relax", "brace", "huddle", "nest", "hang", "fan"],
 		"social_alert": ["roar", "look", "scan", "listen", "nod", "claim", "yield", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
-		"species_signature": ["bat_echo_screech", "bat_swoop_dive"],
+		"camp_life": [],
+		"species_signature": ["bat_echo_screech", "bat_swoop_dive", "dragonkin_flame_roar", "griffin_sky_pounce", "harpy_shriek_gust"],
 	},
 	"crustacean_arachnid": {
 		"aliases": ["crustacean_arachnid", "arachnid"],
@@ -218,7 +264,8 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "dig", "shed", "weave"],
 		"social_alert": ["look", "scan", "listen", "sniff", "signal", "claim", "yield", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
-		"species_signature": ["spider_web_drop", "spider_threat_rear"],
+		"camp_life": [],
+		"species_signature": ["spider_web_drop", "spider_threat_rear", "antfolk_mandible_rally"],
 	},
 	"aquatic": {
 		"aliases": ["aquatic", "serpentine_aquatic"],
@@ -227,6 +274,7 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "nest"],
 		"social_alert": ["roar", "look", "scan", "listen", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
 		"species_signature": ["lizard_swim_ambush"],
 	},
 	"serpentine": {
@@ -236,7 +284,8 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "shed", "coil"],
 		"social_alert": ["roar", "look", "scan", "listen", "sniff", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
-		"species_signature": ["lizard_swim_ambush"],
+		"camp_life": [],
+		"species_signature": ["lizard_swim_ambush", "plant_tendril_snap"],
 	},
 	"gel": {
 		"aliases": ["gel", "slime", "slime_elemental"],
@@ -245,7 +294,8 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "drift"],
 		"social_alert": ["look", "scan", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
-		"species_signature": ["slime_split_pulse", "slime_absorb"],
+		"camp_life": [],
+		"species_signature": ["slime_split_pulse", "slime_absorb", "ghost_phase_wail", "elemental_core_surge", "plant_tendril_snap"],
 	},
 	"floating_ethereal": {
 		"aliases": ["floating_ethereal"],
@@ -254,7 +304,8 @@ const ARCHETYPE_ACTION_CATALOG: Dictionary = {
 		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "drift"],
 		"social_alert": ["roar", "look", "scan", "listen", "speak", "signal", "glance"],
 		"reactions": ["hit_flinch", "stagger", "death"],
-		"species_signature": ["slime_split_pulse", "slime_absorb"],
+		"camp_life": [],
+		"species_signature": ["slime_split_pulse", "slime_absorb", "ghost_phase_wail", "elemental_core_surge", "plant_tendril_snap"],
 	},
 }
 
@@ -588,6 +639,7 @@ var _v2_canonical_rom_keys: Dictionary = {}
 var _v2_layer_masks: Dictionary = {}
 var _v2_commit_order: PackedStringArray = PackedStringArray()
 var _v2_activities: Dictionary = {}
+var _v2_species_action_clips: Dictionary = {}
 var _v2_legacy_activity_routes: Dictionary = {}
 var _v2_species_by_id: Dictionary = {}
 var _v2_species_by_asset: Dictionary = {}
@@ -1576,7 +1628,7 @@ func used_generic_fallback() -> bool:
 
 func has_explicit_primitive(prim: String) -> bool:
 	var p: String = prim.strip_edges().to_lower()
-	if ACTIVITY_MATRIX_PRIMITIVES.has(p) or CLADE_LIFE_CUES.has(p) or SPECIES_AUTHENTIC_CLIPS.has(p):
+	if ACTIVITY_MATRIX_PRIMITIVES.has(p) or CLADE_LIFE_CUES.has(p) or BOTW_CAMP_PRIMITIVES.has(p) or SPECIES_AUTHENTIC_CLIPS.has(p) or EXPANSION_SPECIES_CLIPS.has(p):
 		return true
 	if p == "idle" or p == "walk" or p == "run" or p == "prowl" or p == "backstep":
 		return true
@@ -3187,7 +3239,11 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 			"spider_threat_rear", "bat_echo_screech", "bat_swoop_dive", \
 			"lizard_swim_ambush", "shamble_lunge", "corpse_feast", \
 			"boulder_heave", "troll_regen_crouch", "goatman_ram_butt", \
-			"rat_burrow_scurry", "bandit_whistle_signal":
+			"rat_burrow_scurry", "bandit_whistle_signal", \
+			"dragonkin_flame_roar", "griffin_sky_pounce", "harpy_shriek_gust", \
+			"dryad_vine_bloom", "treant_root_slam", "vampire_cape_stalk", \
+			"werewolf_moon_howl", "ghost_phase_wail", "elemental_core_surge", \
+			"plant_tendril_snap", "antfolk_mandible_rally", "leopard_stalk_pounce":
 				var sp: Dictionary = _evaluate_species_authentic_pose(prim, inten, _action_elapsed, ph, h, l)
 				root_offset = sp["root_offset"] as Vector3
 				root_euler = sp["root_euler"] as Vector3
@@ -4962,6 +5018,7 @@ func load_motion_program_v2(program_path: String = "res://data/motion_library/mo
 	_v2_layer_masks = {}
 	_v2_commit_order = _V2_COMMIT_ORDER_CANONICAL.duplicate()
 	_v2_activities = {}
+	_v2_species_action_clips = {}
 	_v2_legacy_activity_routes = {}
 	_v2_species_by_id = {}
 	_v2_species_by_asset = {}
@@ -5039,6 +5096,7 @@ func _index_v2_program_dict(source_path: String, raw: Dictionary) -> Dictionary:
 		commit_order = _V2_COMMIT_ORDER_CANONICAL.duplicate()
 
 	var activities: Dictionary = {}
+	var species_action_clips: Dictionary = {}
 	var am_doc: Dictionary = raw.get("activityMapping", {}) as Dictionary
 	for a_v: Variant in am_doc.get("activities", []) as Array:
 		if a_v is Dictionary:
@@ -5046,6 +5104,14 @@ func _index_v2_program_dict(source_path: String, raw: Dictionary) -> Dictionary:
 			var aid: String = str(ad.get("activityId", "")).strip_edges().to_lower()
 			if not aid.is_empty():
 				activities[aid] = ad
+	var raw_sac: Variant = raw.get("speciesActionClips", am_doc.get("speciesActionClips", []))
+	if raw_sac is Array:
+		for sc_v: Variant in raw_sac as Array:
+			if sc_v is Dictionary:
+				var scd: Dictionary = sc_v as Dictionary
+				var cid: String = str(scd.get("clipId", "")).strip_edges().to_lower()
+				if not cid.is_empty():
+					species_action_clips[cid] = scd
 	var legacy_routes: Dictionary = {}
 	var raw_lr: Variant = am_doc.get("legacyActivityRoutes", mappings.get("legacyActivityRoutes", []))
 	if raw_lr is Dictionary:
@@ -5150,6 +5216,7 @@ func _index_v2_program_dict(source_path: String, raw: Dictionary) -> Dictionary:
 		"layer_masks": layer_masks,
 		"commit_order": commit_order,
 		"activities": activities,
+		"species_action_clips": species_action_clips,
 		"legacy_routes": legacy_routes,
 		"species_by_id": species_by_id,
 		"species_by_asset": species_by_asset,
@@ -5177,6 +5244,7 @@ func _apply_v2_program_bundle(bundle: Dictionary) -> void:
 	_v2_layer_masks = bundle.get("layer_masks", {}) as Dictionary
 	_v2_commit_order = bundle.get("commit_order", _V2_COMMIT_ORDER_CANONICAL) as PackedStringArray
 	_v2_activities = bundle.get("activities", {}) as Dictionary
+	_v2_species_action_clips = bundle.get("species_action_clips", {}) as Dictionary
 	_v2_legacy_activity_routes = bundle.get("legacy_routes", {}) as Dictionary
 	_v2_species_by_id = bundle.get("species_by_id", {}) as Dictionary
 	_v2_species_by_asset = bundle.get("species_by_asset", {}) as Dictionary
@@ -5205,13 +5273,14 @@ func get_motion_program_v2_status() -> Dictionary:
 		"body_scales_loaded": _v2_body_scales_by_id.size(),
 		"layers_loaded": _v2_layer_masks.size(),
 		"activities_loaded": _v2_activities.size(),
+		"species_action_clips_loaded": _v2_species_action_clips.size(),
 		"commit_stages": _v2_commit_order.size(),
 	}
 
 
 func has_motion_v2_activity(action_id: String) -> bool:
 	var k: String = action_id.strip_edges().to_lower()
-	return _v2_activities.has(k) or _v2_postures_by_id.has(k) or _v2_combat_by_token.has(k)
+	return _v2_activities.has(k) or _v2_species_action_clips.has(k) or _v2_postures_by_id.has(k) or _v2_combat_by_token.has(k)
 
 
 func has_combat_set_v2(token: String) -> bool:
@@ -7701,12 +7770,22 @@ func get_archetype_action_catalog(archetype_str: String) -> Dictionary:
 	return (ARCHETYPE_ACTION_CATALOG["quadruped"] as Dictionary).duplicate(true)
 
 
+func _lookup_extended_clip_metadata(key: String) -> Dictionary:
+	if SPECIES_CLIP_METADATA.has(key):
+		return SPECIES_CLIP_METADATA[key] as Dictionary
+	if BOTW_CAMP_CLIP_METADATA.has(key):
+		return BOTW_CAMP_CLIP_METADATA[key] as Dictionary
+	if EXPANSION_SPECIES_CLIP_METADATA.has(key):
+		return EXPANSION_SPECIES_CLIP_METADATA[key] as Dictionary
+	return {}
+
+
 func resolve_species_action_pose(clip_name: String, archetype_str: String = "", strict_archetype: bool = false) -> Dictionary:
 	var key: String = clip_name.strip_edges().to_lower()
 	var arch_in: String = archetype_str if not archetype_str.is_empty() else _archetype
 	var canon_arch: String = normalize_creature_archetype(arch_in)
-	if SPECIES_CLIP_METADATA.has(key):
-		var meta: Dictionary = SPECIES_CLIP_METADATA[key] as Dictionary
+	var meta: Dictionary = _lookup_extended_clip_metadata(key)
+	if not meta.is_empty():
 		var allowed: Array = meta.get("archetypes", []) as Array
 		var compatible: bool = allowed.has(canon_arch)
 		var use_fallback: bool = strict_archetype and not compatible
@@ -7759,7 +7838,7 @@ func _evaluate_species_authentic_pose(
 	h: float,
 	l: float
 ) -> Dictionary:
-	var meta: Dictionary = SPECIES_CLIP_METADATA.get(prim, {}) as Dictionary
+	var meta: Dictionary = _lookup_extended_clip_metadata(prim)
 	var dur: float = maxf(0.2, float(meta.get("duration", 1.25)))
 	var t_eff: float = elapsed_sec if elapsed_sec > 0.0001 else (ph / TAU) * dur
 	var u: float = fposmod(t_eff, dur) / dur
@@ -8107,6 +8186,218 @@ func _evaluate_species_authentic_pose(
 			elbow_flex_l = -(0.46 * whistle + 0.38 * rally) * gain
 			limb_stride = 0.16 * rally * gain
 			leg_knee_flex = (0.08 * whistle + 0.24 * rally) * gain
+		"dragonkin_flame_roar":
+			var inhale: float = (1.0 - _sp_smooth((u - 0.26) / 0.12)) if u < 0.38 else 0.0
+			var blast: float = _sp_bell(u, 0.28, 0.84)
+			var tremor: float = sin(10.0 * PI * u) * blast
+			root_offset = Vector3(0.0, -minf(0.04, 0.025 * h) * inhale, -0.07 * lunge_l * inhale + 0.16 * lunge_l * blast)
+			root_euler = Vector3(-0.16 * inhale + 0.14 * blast, 0.10 * sin(2.0 * PI * u) * blast, 0.0)
+			torso_euler = Vector3(-0.26 * inhale + 0.20 * blast, 0.16 * sin(2.0 * PI * u) * blast, 0.0)
+			head_pitch = (-0.28 * inhale + 0.18 * blast + 0.06 * tremor) * gain
+			head_yaw = 0.22 * sin(2.0 * PI * u) * blast * gain
+			jaw_open = (0.10 + 0.60 * blast * (0.88 + 0.12 * sin(12.0 * PI * u))) * gain
+			wing_unfold = clampf(0.52 * inhale + 0.88 * blast, 0.0, 1.0)
+			wing_flap = (0.52 * inhale + 0.88 * blast) * gain
+			arm_raise_l = (-0.54 * inhale - 0.72 * blast) * gain
+			arm_raise_r = (-0.54 * inhale - 0.72 * blast) * gain
+			elbow_flex_l = -(0.74 * inhale + 0.48 * blast) * gain
+			elbow_flex_r = -(0.74 * inhale + 0.48 * blast) * gain
+			limb_stride = 0.26 * blast * gain
+			leg_knee_flex = (0.36 * inhale + 0.44 * blast) * gain
+			tail_pitch = -0.20 * inhale + 0.26 * blast
+			tail_wag = (0.36 * blast + 0.18 * inhale) * sin(2.0 * phi) * gain
+		"griffin_sky_pounce":
+			var crouch: float = (1.0 - _sp_smooth((u - 0.20) / 0.10)) if u < 0.30 else 0.0
+			var leap: float = _sp_bell(u, 0.22, 0.72)
+			var land: float = _sp_bell(u, 0.64, 1.0)
+			root_offset = Vector3(0.0, -minf(0.055, 0.05 * h) * crouch + 0.22 * h * leap - minf(0.06, 0.05 * h) * land, -0.06 * l * crouch + 0.26 * l * leap + 0.10 * l * land)
+			root_euler = Vector3(0.18 * crouch - 0.26 * leap + 0.16 * land, 0.0, 0.0)
+			torso_euler = Vector3(0.16 * crouch - 0.20 * leap + 0.14 * land, 0.0, 0.0)
+			head_pitch = (0.24 * crouch + 0.18 * leap - 0.12 * land) * gain
+			wing_unfold = clampf(0.74 * crouch + 0.92 * leap + 0.38 * land, 0.0, 1.0)
+			wing_flap = (0.74 * crouch + (0.65 + 0.42 * sin(2.0 * phi)) * leap + 0.38 * land) * gain
+			limb_stride = (0.58 * leap - 0.20 * crouch) * gain
+			leg_knee_flex = (0.46 * crouch + 0.26 * leap + 0.46 * land) * gain
+			tail_pitch = -0.18 * crouch + 0.42 * leap - 0.16 * land
+			tail_wag = 0.30 * sin(2.0 * phi) * gain
+		"harpy_shriek_gust":
+			var draw_back: float = (1.0 - _sp_smooth((u - 0.24) / 0.12)) if u < 0.36 else 0.0
+			var gust: float = _sp_bell(u, 0.26, 0.84)
+			var wing_clap: float = sin(4.0 * PI * u) * gust
+			root_offset = Vector3(0.0, (0.06 + 0.10 * gust + 0.04 * draw_back) * h, 0.0)
+			root_euler = Vector3(-0.18 * draw_back + 0.14 * gust, 0.0, 0.08 * sin(2.0 * phi))
+			torso_euler = Vector3(-0.22 * draw_back + 0.20 * gust, 0.0, 0.0)
+			head_pitch = (-0.30 * draw_back + 0.24 * gust) * gain
+			head_yaw = 0.22 * sin(3.0 * phi) * gust * gain
+			jaw_open = (0.14 + 0.54 * gust * (0.86 + 0.14 * sin(14.0 * PI * u))) * gain
+			ear_twitch = (-0.24 * draw_back + 0.28 * gust) * gain
+			wing_unfold = clampf(0.82 * draw_back + 0.90 * gust, 0.0, 1.0)
+			wing_flap = (0.82 * draw_back + (0.35 + 0.68 * wing_clap) * gust) * gain
+			arm_raise_l = (-0.92 * draw_back - 0.68 * gust + 0.32 * wing_clap) * gain
+			arm_raise_r = (-0.92 * draw_back - 0.68 * gust + 0.32 * wing_clap) * gain
+			elbow_flex_l = -(0.46 * draw_back + 0.34 * gust) * gain
+			elbow_flex_r = -(0.46 * draw_back + 0.34 * gust) * gain
+			leg_knee_flex = (0.44 * draw_back + 0.62 * gust) * gain
+			tail_pitch = -0.24 * draw_back + 0.36 * gust
+		"dryad_vine_bloom":
+			var gather: float = 0.5 - 0.5 * cos(phi)
+			var bloom: float = 0.5 + 0.5 * sin(phi - 0.6)
+			var sway: float = sin(phi)
+			root_offset = Vector3(0.0, -minf(0.04, 0.03 * h) * (1.0 - bloom), 0.0)
+			root_euler = Vector3(0.06 * (1.0 - bloom) - 0.06 * bloom, 0.14 * sway, 0.0)
+			torso_euler = Vector3(0.14 * (1.0 - bloom) - 0.18 * bloom, 0.18 * sway, 0.08 * cos(phi))
+			head_pitch = (0.12 * (1.0 - bloom) - 0.24 * bloom) * gain
+			head_yaw = -0.14 * sway * gain
+			head_roll = 0.10 * sway * gain
+			ear_twitch = 0.14 * bloom * gain
+			arm_raise_l = (-0.68 * gather - 1.38 * bloom - 0.14 * sway) * gain
+			arm_raise_r = (-0.68 * gather - 1.38 * bloom + 0.14 * sway) * gain
+			elbow_flex_l = -(0.96 * (1.0 - bloom) + 0.34 * bloom) * gain
+			elbow_flex_r = -(0.96 * (1.0 - bloom) + 0.34 * bloom) * gain
+			leg_knee_flex = (0.44 * (1.0 - bloom) + 0.14 * bloom) * gain
+			tail_wag = 0.26 * sway * gain
+		"treant_root_slam":
+			var heave: float = (1.0 - _sp_smooth((u - 0.32) / 0.12)) if u < 0.44 else 0.0
+			var slam: float = _sp_bell(u, 0.36, 0.76)
+			var quake: float = _sp_bell(u, 0.68, 1.0) * sin(12.0 * PI * u)
+			root_offset = Vector3(0.0, minf(0.04, 0.02 * h) * heave - minf(0.085, 0.045 * h) * slam, -0.05 * lunge_l * heave + 0.14 * lunge_l * slam)
+			root_euler = Vector3(-0.14 * heave + 0.22 * slam, 0.0, 0.05 * quake)
+			torso_euler = Vector3(-0.28 * heave + 0.36 * slam, 0.0, 0.08 * quake)
+			head_pitch = (-0.26 * heave + 0.32 * slam) * gain
+			jaw_open = (0.08 + 0.38 * slam) * gain
+			arm_raise_l = (-1.46 * heave + 0.22 * slam) * gain
+			arm_raise_r = (-1.46 * heave + 0.22 * slam) * gain
+			elbow_flex_l = -(0.62 * heave + 0.26 * slam + 0.20 * absf(quake)) * gain
+			elbow_flex_r = -(0.62 * heave + 0.26 * slam + 0.20 * absf(quake)) * gain
+			limb_stride = 0.28 * heave * gain
+			leg_knee_flex = (0.38 * heave + 0.68 * slam) * gain
+		"vampire_cape_stalk":
+			var stride: float = sin(phi)
+			var glide: float = cos(phi)
+			root_offset = Vector3(0.0, -minf(0.05, 0.035 * h) * (0.85 + 0.15 * cos(2.0 * phi)), 0.05 * lunge_l * stride)
+			root_euler = Vector3(0.10, -0.18 + 0.14 * stride, 0.0)
+			torso_euler = Vector3(0.14, -0.22 + 0.18 * stride, 0.06 * glide)
+			head_pitch = -0.12 * gain
+			head_yaw = (0.28 - 0.12 * stride) * gain
+			head_roll = -0.08 * gain
+			ear_twitch = -0.12 * gain
+			arm_raise_l = (-1.08 + 0.10 * glide) * gain
+			elbow_flex_l = -1.24 * gain
+			arm_raise_r = (-0.34 - 0.22 * stride) * gain
+			elbow_flex_r = -(0.58 + 0.14 * absf(stride)) * gain
+			limb_stride = 0.34 * stride * gain
+			leg_knee_flex = (0.34 + 0.26 * maxf(0.0, -stride)) * gain
+			tail_pitch = 0.24 + 0.16 * sin(2.0 * phi)
+			tail_wag = 0.28 * glide * gain
+		"werewolf_moon_howl":
+			var crouch: float = (1.0 - _sp_smooth((u - 0.16) / 0.10)) if u < 0.26 else 0.0
+			var howl: float = _sp_bell(u, 0.18, 0.88)
+			var vibrato: float = sin(10.0 * PI * u) * howl
+			root_offset = Vector3(0.0, -minf(0.055, 0.04 * h) * crouch, 0.0)
+			root_euler = Vector3(0.18 * crouch - 0.18 * howl, 0.0, 0.0)
+			torso_euler = Vector3(0.24 * crouch - 0.34 * howl, 0.0, 0.05 * vibrato)
+			head_pitch = (0.28 * crouch - 0.54 * howl + 0.05 * vibrato) * gain
+			head_yaw = 0.10 * sin(2.0 * PI * u) * howl * gain
+			jaw_open = (0.12 + 0.58 * howl * (0.90 + 0.10 * sin(10.0 * PI * u))) * gain
+			ear_twitch = 0.26 * howl * gain
+			arm_raise_l = (-0.64 * crouch - 0.86 * howl) * gain
+			arm_raise_r = (-0.64 * crouch - 0.86 * howl) * gain
+			elbow_flex_l = -(0.96 * crouch + 0.44 * howl) * gain
+			elbow_flex_r = -(0.96 * crouch + 0.44 * howl) * gain
+			leg_knee_flex = (0.68 * crouch + 0.24 * howl) * gain
+			tail_pitch = -0.16 * crouch + 0.30 * howl
+			tail_wag = 0.24 * sin(2.0 * phi) * gain
+		"ghost_phase_wail":
+			var wail: float = 0.5 + 0.5 * sin(phi - 0.3)
+			var sway: float = sin(phi)
+			var shimmer: float = sin(3.0 * phi)
+			var g_sx: float = clampf(0.94 - 0.08 * wail + 0.05 * shimmer, 0.65, 1.48)
+			var g_sy: float = clampf(1.04 + 0.18 * wail, 0.65, 1.48)
+			var g_sz: float = clampf(0.96 + 0.06 * cos(2.0 * phi), 0.65, 1.48)
+			gel_scale = Vector3(g_sx, g_sy, g_sz)
+			root_offset = Vector3(0.0, (0.04 + 0.06 * wail) * h, 0.0)
+			root_euler = Vector3(-0.14 * wail + 0.06 * cos(phi), 0.16 * sway, 0.10 * cos(phi))
+			torso_euler = Vector3(-0.20 * wail + 0.08 * cos(phi), 0.18 * sway, 0.12 * cos(phi))
+			head_pitch = (-0.34 * wail + 0.08 * shimmer) * gain
+			head_yaw = 0.20 * sway * gain
+			head_roll = 0.14 * cos(phi) * gain
+			jaw_open = (0.20 + 0.48 * (0.5 + 0.5 * sin(2.0 * phi - 0.3))) * gain
+			arm_raise_l = (-0.96 - 0.34 * wail - 0.18 * sway) * gain
+			arm_raise_r = (-0.96 - 0.34 * wail + 0.18 * sway) * gain
+			elbow_flex_l = -(0.42 + 0.28 * (1.0 - wail)) * gain
+			elbow_flex_r = -(0.42 + 0.28 * (1.0 - wail)) * gain
+			tail_pitch = 0.22 * wail + 0.18 * sin(2.0 * phi)
+			tail_wag = 0.34 * sway * gain
+			core_bob = 0.36 * sway
+		"elemental_core_surge":
+			var charge: float = (1.0 - _sp_smooth((u - 0.28) / 0.10)) if u < 0.38 else 0.0
+			var burst: float = _sp_bell(u, 0.30, 0.78)
+			var ripple: float = ((1.0 - u) * sin(6.0 * PI * u)) if u > 0.65 else 0.0
+			var e_sx: float = clampf(1.0 + 0.14 * charge - 0.10 * burst + 0.08 * ripple, 0.65, 1.48)
+			var e_sy: float = clampf(1.0 - 0.14 * charge + 0.24 * burst - 0.06 * ripple, 0.65, 1.48)
+			var e_sz: float = clampf(1.0 + 0.12 * charge - 0.08 * burst + 0.06 * ripple, 0.65, 1.48)
+			gel_scale = Vector3(e_sx, e_sy, e_sz)
+			root_offset = Vector3(0.0, (0.02 * charge + 0.11 * burst) * h, 0.0)
+			root_euler = Vector3(0.14 * charge - 0.22 * burst, 0.22 * sin(phi), 0.08 * sin(2.0 * phi))
+			torso_euler = Vector3(0.22 * charge - 0.28 * burst, 0.22 * sin(phi), 0.0)
+			head_pitch = (0.20 * charge - 0.34 * burst) * gain
+			head_yaw = -0.16 * sin(phi) * gain
+			arm_raise_l = (-0.66 * charge - 1.24 * burst) * gain
+			arm_raise_r = (-0.66 * charge - 1.24 * burst) * gain
+			elbow_flex_l = -(1.08 * charge + 0.28 * burst) * gain
+			elbow_flex_r = -(1.08 * charge + 0.28 * burst) * gain
+			tail_pitch = -0.18 * charge + 0.32 * burst
+			tail_wag = 0.36 * sin(3.0 * phi) * gain
+			core_bob = 0.62 * sin(2.0 * phi)
+		"plant_tendril_snap":
+			var coil: float = (1.0 - _sp_smooth((u - 0.30) / 0.12)) if u < 0.42 else 0.0
+			var snap: float = _sp_bell(u, 0.34, 0.74)
+			var gape: float = _sp_bell(u, 0.06, 0.48)
+			var chomp: float = _sp_bell(u, 0.44, 0.72)
+			root_euler = Vector3(-0.22 * coil + 0.24 * snap, 0.16 * sin(phi), 0.0)
+			torso_euler = Vector3(-0.32 * coil + 0.42 * snap, 0.14 * sin(2.0 * phi) * (1.0 - snap), 0.0)
+			head_pitch = (-0.30 * coil + 0.44 * snap) * gain
+			head_yaw = -0.18 * sin(phi) * gain
+			jaw_open = clampf(0.08 + 0.60 * gape - 0.30 * chomp, 0.03, 0.72) * gain
+			arm_raise_l = (-0.58 * coil + 0.48 * snap) * gain
+			arm_raise_r = (-0.58 * coil + 0.48 * snap) * gain
+			elbow_flex_l = -0.34 * coil * gain
+			elbow_flex_r = -0.34 * coil * gain
+			tail_pitch = -0.18 * coil + 0.22 * snap
+			tail_wag = 0.30 * sin(2.0 * phi) * gain
+		"antfolk_mandible_rally":
+			var clack: float = sin(4.0 * phi)
+			var rally: float = 0.5 + 0.5 * sin(phi)
+			var sway: float = sin(2.0 * phi)
+			root_offset = Vector3(0.0, -minf(0.03, 0.025 * h) * (1.0 - rally), 0.0)
+			root_euler = Vector3(0.06 - 0.10 * rally, 0.12 * sin(phi), 0.0)
+			torso_euler = Vector3(-0.12 * rally, 0.18 * sin(phi), 0.0)
+			head_pitch = (-0.16 * rally + 0.06 * clack) * gain
+			head_yaw = 0.22 * cos(phi) * gain
+			ear_twitch = (-0.22 + 0.26 * sin(3.0 * phi)) * gain
+			arm_raise_r = (-1.18 - 0.24 * rally + 0.16 * sway) * gain
+			elbow_flex_r = -(0.34 + 0.20 * (1.0 - rally)) * gain
+			arm_raise_l = (-0.56 - 0.16 * sway) * gain
+			elbow_flex_l = -0.78 * gain
+			limb_stride = 0.20 * rally * gain
+			leg_knee_flex = (0.24 + 0.16 * (1.0 - rally)) * gain
+			tail_pitch = 0.20 + 0.16 * absf(clack)
+			tail_wag = 0.20 * sway * gain
+		"leopard_stalk_pounce":
+			var stalk: float = (1.0 - _sp_smooth((u - 0.28) / 0.10)) if u < 0.38 else 0.0
+			var leap: float = _sp_bell(u, 0.30, 0.74)
+			var land: float = _sp_bell(u, 0.68, 1.0)
+			var wiggle: float = sin(6.0 * PI * clampf(u / 0.38, 0.0, 1.0)) * stalk
+			root_offset = Vector3(0.0, -minf(0.08, 0.095 * h) * stalk + 0.22 * h * leap - minf(0.055, 0.065 * h) * land, -0.05 * l * stalk + 0.32 * l * leap + 0.10 * l * land)
+			root_euler = Vector3(0.14 * stalk - 0.28 * leap + 0.16 * land, 0.14 * wiggle, 0.0)
+			torso_euler = Vector3(0.16 * stalk - 0.22 * leap + 0.14 * land, -0.12 * wiggle, 0.0)
+			head_pitch = (-0.14 * stalk + 0.18 * leap) * gain
+			jaw_open = (0.06 + 0.48 * _sp_bell(u, 0.34, 0.78)) * gain
+			limb_stride = (0.62 * leap - 0.24 * stalk) * gain
+			leg_knee_flex = (0.50 * stalk + 0.22 * leap + 0.42 * land) * gain
+			leg_splay = 0.12 * stalk
+			tail_pitch = -0.12 * stalk + 0.34 * leap - 0.10 * land
+			tail_wag = (0.44 * sin(3.0 * phi) * stalk + 0.24 * sin(2.0 * phi) * leap) * gain
 
 	return {
 		"root_offset": root_offset,
