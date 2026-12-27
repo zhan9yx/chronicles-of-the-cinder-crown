@@ -45,10 +45,51 @@ export function reconcileDebt(scan,probe,previous) {
   return {summary,change,snapshot,queue};
 }
 
+function printUsage(stream = console.log) {
+  stream(
+    [
+      'Usage: npm run eng:debt -- --scan <scan.json> --atoms <atoms.json> [--previous <snapshot.json>] [--snapshot] [--json] [--strict]',
+      '',
+      'Generate inputs first:',
+      '  npm run --silent eng:v3-scan -- --all-v3 --json > "$out/scan.json"',
+      '  npm run --silent eng:atoms -- --json > "$out/atoms.json"',
+      '',
+      'Reconcile both full inventories before counting debt; missing --scan or --atoms skips reconciliation.',
+    ].join('\n')
+  );
+}
+
 function main() {
   const str={type:'string'},flag={type:'boolean'};
-  const {values:v}=parseArgs({options:{scan:str,atoms:str,previous:str,snapshot:flag,json:flag,strict:flag}});
-  const read=p=>JSON.parse(readFileSync(p,'utf8'));
+  const {values:v}=parseArgs({options:{scan:str,atoms:str,previous:str,snapshot:flag,json:flag,strict:flag,help:flag}});
+  if (v.help) {
+    printUsage();
+    return;
+  }
+  if (!v.scan && !v.atoms) {
+    if (v.json) {
+      console.log(JSON.stringify({
+        ok: true,
+        status: 'usage_required',
+        requiredFlags: ['--scan', '--atoms'],
+        optionalFlags: ['--previous', '--snapshot', '--json', '--strict'],
+        example: 'npm run eng:debt -- --scan scan.json --atoms atoms.json --json',
+      }));
+      return;
+    }
+    printUsage();
+    return;
+  }
+  if (!v.scan || !v.atoms) {
+    const missing = !v.scan ? '--scan' : '--atoms';
+    console.error(`Error: missing required flag ${missing}. Both --scan and --atoms are required.`);
+    process.exitCode = 1;
+    return;
+  }
+  const read=p=>{
+    if (!p || typeof p !== 'string') throw Error('Invalid JSON input path');
+    return JSON.parse(readFileSync(p,'utf8'));
+  };
   const report=reconcileDebt(read(v.scan),read(v.atoms),v.previous && read(v.previous));
   console.log(JSON.stringify(v.snapshot?report.snapshot:v.json?report:report.summary,null,v.snapshot?2:0));
   if (v.strict && (report.summary.P0 || report.summary.P1 ||

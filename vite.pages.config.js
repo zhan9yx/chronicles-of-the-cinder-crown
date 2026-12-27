@@ -64,6 +64,7 @@ export default defineConfig({
         lightingPreview: path.resolve(__dirname, 'lighting-preview.html'),
         materialLab: path.resolve(__dirname, 'material-lab.html'),
         waterLab: path.resolve(__dirname, 'water-lab.html'),
+        combatVfxLab: path.resolve(__dirname, 'combat-vfx-lab.html'),
         uiPreview: path.resolve(__dirname, 'ui-preview.html'),
       },
       output: {

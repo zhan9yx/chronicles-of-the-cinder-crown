@@ -159,3 +159,11 @@ Applies to ALL Web showcase frontend pages (`src/dev/**`, `src/ui/**`, `*.html`)
 - **强制微批次上限**：QA 单波约 `24` 件，最多 `10` 路真子代理并行，**每个子代理只查 2–3 件**。生物必跑 `node scripts/engineering/render-creature-motion-filmstrip.mjs --entry <id> --all-actions --frames 8 --anatomy-closeups --out-dir <dir>`，服装必跑 `node scripts/engineering/render-garment-fit-sheet.mjs --entry <id> --out <png> --json-out <json> --races human_male,human_female,elf_female,catfolk_male`，逐帧识图，并对照 `summary.json` 的 `overallAuditPriority` 与拟合 JSON 的 `overallFitVerdict`。Builder 按 QA 微波次返工队列推进，**每个子代理只精修 1–2 件**；交付前用同一工具自检复验通过，并且零拟合退化：`node scripts/export/wardrobe/compile-wardrobe-index.mjs --mode legacy` + `node scripts/export/wardrobe/bake-runtime-wardrobe.mjs` + `node scripts/engineering/check-wardrobe-motion.mjs --summary`，逐件比对改动前后的准入种族对与 runtime `pairs`，有退化就留在原版本返工。
 - **白板连续接力，严禁中途询问**：QA 与 Builder 严格按白板自动串联下一波，绝不停下来问用户是否继续。
 - 同步落盘于 [`AGENTS.md`](AGENTS.md) §6 与 [`docs/PRODUCTION_WORKFLOW.md`](docs/PRODUCTION_WORKFLOW.md) §0。
+
+---
+
+## 9. Reuse-First & Single Source of Truth (SSOT) Governance
+- **Authoritative Registry**: Before creating any new helper, shader, data catalog, combat/VFX script, or preview viewer, check [`docs/REUSE_AND_SSOT_REGISTRY.md`](docs/REUSE_AND_SSOT_REGISTRY.md) and grep existing implementations across `src/`, `godot/`, `rust/`, and `scripts/`.
+- **Zero Parallel Reinvention**: Always reuse and extend the official spines (Armory `godot/data/armory_v1.json` `grip_m`/`tip_m`/`axis_m`, Godot `CombatVfxActors` + `seed_combat_vfx.gdshader` with zero `ParticleProcessMaterial`, WebGL2 `KinematicCombatAndSpellVfx3D.js` + `combat-vfx-lab.html` with zero CPU software-rasterizer mockups, `compile-motion-program.mjs` -> `motion_program.v2.json`, `FamilyVisuals.js` `look` tuple, Rust `ecology_ai.rs` + `SeedNpcAgentNode`, and `data/` mirror scripts).
+- **Mandatory Gate Before Integration**: Run `npm run eng:ssot-governance` (supports `--json`, `--strict`, `--sync`) before committing or landing cross-engine changes. Never hand-edit mirrored JSON copies under `godot/data/characters/` or `public/data/motion_library/`; update canonical `data/` sources and sync via scripts.
+

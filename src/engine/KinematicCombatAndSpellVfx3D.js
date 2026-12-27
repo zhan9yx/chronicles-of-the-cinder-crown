@@ -38,6 +38,28 @@ export const SPELL_VFX_CATALOG_22 = Object.freeze([
   'break_burst',
 ]);
 
+export const NINE_CANONICAL_SPELL_SCHOOLS = Object.freeze([
+  'fire',
+  'frost',
+  'lightning',
+  'water',
+  'arcane',
+  'earth',
+  'nature',
+  'shadow',
+  'holy',
+]);
+
+export const SEVEN_CANONICAL_MELEE_STYLES = Object.freeze([
+  '1h_sword',
+  '2h_greatsword',
+  '2h_hammer',
+  'polearm',
+  'dual_blades',
+  'sword_shield_parry',
+  'bow',
+]);
+
 export const WEAPON_ART_VFX_CATALOG_7 = Object.freeze([
   'slash_gale',
   'iaido_flash',
@@ -1896,6 +1918,8 @@ class SharedVfxGeometryBank {
     this.voxelAstrolabeGear19 = buildMicroVoxelAstrolabeGear19Geometry();
     this.voxelStasisDome = buildMicroVoxelFacetedStasisDomeGeometry();
     this.voxelDragonBreathWedge = buildMicroVoxelDragonBreathWedgeGeometry();
+    this.crossStar4 = buildAnisotropicCrossStar4Geometry();
+    this.chamferDebris = buildChamferedDebrisShardGeometry();
 
     const schoolBank = buildV19EightSchoolVoxelGeometries();
     Object.assign(this, schoolBank);
@@ -1914,6 +1938,44 @@ class SharedVfxGeometryBank {
  * 2. WeaponSlashRibbon3D — Pooled 3D Curved Crescent Blade Trail Mesh
  * ========================================================================== */
 
+function buildAnisotropicCrossStar4Geometry() {
+  // Razor-tapered 4-point anisotropic cross-star hitspark (XY plane + thin Z bevel)
+  const positions = [];
+  const makeArm = (dirX, dirY, len, baseW, halfZ) => {
+    const px = -dirY * baseW;
+    const py = dirX * baseW;
+    const tx = dirX * len;
+    const ty = dirY * len;
+    const cx = dirX * (len * 0.14);
+    const cy = dirY * (len * 0.14);
+    // Front diamond bevel
+    positions.push(
+      0, 0, halfZ, px, py, 0, tx, ty, 0,
+      0, 0, halfZ, tx, ty, 0, -px, -py, 0,
+      0, 0, -halfZ, tx, ty, 0, px, py, 0,
+      0, 0, -halfZ, -px, -py, 0, tx, ty, 0,
+      cx, cy, halfZ * 0.65, -px, -py, 0, px, py, 0
+    );
+  };
+  makeArm(1, 0, 1.35, 0.16, 0.045);
+  makeArm(-1, 0, 1.35, 0.16, 0.045);
+  makeArm(0, 1, 0.88, 0.12, 0.038);
+  makeArm(0, -1, 0.88, 0.12, 0.038);
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.computeVertexNormals();
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+function buildChamferedDebrisShardGeometry() {
+  // Octagonal beveled micro-voxel rock/crystal shard (zero flat billboards)
+  const g = new THREE.OctahedronGeometry(0.11, 0);
+  g.scale(0.85, 1.45, 0.62);
+  g.computeVertexNormals();
+  return g;
+}
+
 const SLASH_RIBBON_VERT = /* glsl */ `
   uniform float uProgress;
   uniform float uArcSpan;
@@ -1921,21 +1983,27 @@ const SLASH_RIBBON_VERT = /* glsl */ `
   uniform float uOuterRadius;
   uniform float uHelixRise;
   uniform float uBladeCrown;
+  uniform float uIsInkPass;
 
   varying vec2 vUv;
 
   void main() {
     vUv = uv;
-    float headT = clamp(uProgress * 1.26, 0.0, 1.0);
-    float tailT = clamp((uProgress - 0.30) * 1.38, 0.0, 1.0);
+    float headT = clamp(uProgress * 1.32, 0.0, 1.0);
+    float tailT = clamp((uProgress - 0.26) * 1.42, 0.0, 1.0);
     float sweepT = mix(tailT, headT, uv.x);
     float angle = mix(-0.5 * uArcSpan, 0.5 * uArcSpan, sweepT);
 
-    float crescentProfile = sin(pow(clamp(uv.x, 0.0, 1.0), 0.72) * 3.14159265);
-    float dynamicInner = mix(uOuterRadius * 0.92, uInnerRadius, crescentProfile);
-    float r = mix(dynamicInner, uOuterRadius, uv.y);
+    float crescentProfile = sin(pow(clamp(uv.x, 0.0, 1.0), 0.68) * 3.14159265);
+    float inkExpand = uIsInkPass > 0.5 ? 0.065 : 0.0;
+    float dynamicInner = mix(uOuterRadius * 0.90, max(0.08, uInnerRadius - inkExpand * 0.9), crescentProfile);
+    float dynamicOuter = uOuterRadius + inkExpand * (0.65 + 0.55 * crescentProfile);
+    float r = mix(dynamicInner, dynamicOuter, uv.y);
 
     float yLift = (sweepT - 0.5) * uHelixRise + sin(uv.y * 3.14159265) * uBladeCrown * crescentProfile;
+    if (uIsInkPass > 0.5) {
+      yLift -= 0.022;
+    }
     vec3 localPos = vec3(sin(angle) * r, yLift, cos(angle) * r);
 
     gl_Position = projectionMatrix * modelViewMatrix * vec4(localPos, 1.0);
@@ -1946,29 +2014,88 @@ const SLASH_RIBBON_FRAG = /* glsl */ `
   uniform float uProgress;
   uniform float uOpacity;
   uniform float uHdrBoost;
+  uniform float uIsInkPass;
+  uniform float uNoiseScale;
+  uniform float uCelSteps;
+  uniform vec3 uInkColor;
   uniform vec3 uWakeColor;
   uniform vec3 uBodyColor;
   uniform vec3 uEdgeColor;
 
   varying vec2 vUv;
 
+  float slashHash21(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float slashValueNoise(vec2 uv) {
+    vec2 i = floor(uv);
+    vec2 f = fract(uv);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = slashHash21(i);
+    float b = slashHash21(i + vec2(1.0, 0.0));
+    float c = slashHash21(i + vec2(0.0, 1.0));
+    float d = slashHash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
+  float slashFbm2(vec2 p) {
+    float v = 0.58 * slashValueNoise(p);
+    v += 0.42 * slashValueNoise(p * 2.13 + vec2(13.7, 5.9));
+    return v;
+  }
+
   void main() {
-    float wakeFade = smoothstep(0.0, 0.36, vUv.x);
-    float tipCap = 1.0 - smoothstep(0.94, 1.0, vUv.x);
-    float radialFade = smoothstep(0.0, 0.24, vUv.y);
+    float p = clamp(uProgress, 0.0, 1.0);
+    float nScale = max(2.0, uNoiseScale);
+    float noise = slashFbm2(vec2(vUv.x * nScale - p * 4.2, vUv.y * nScale * 0.65));
 
-    float razorEdge = pow(clamp(vUv.y, 0.0, 1.0), 3.4);
-    float leadingCrest = pow(clamp(vUv.x, 0.0, 1.0), 4.5) * tipCap;
-    float speedStreaks = 0.82 + 0.18 * sin(vUv.y * 22.0 - vUv.x * 9.0);
+    // Crisp noise-eroded trailing wake (BotW/Hytale/Genshin tongue dissolve)
+    float erodeCut = clamp(p * 1.12 - 0.14, 0.0, 0.96);
+    float wakeMask = smoothstep(erodeCut - 0.07, erodeCut + 0.06, vUv.x + (noise - 0.5) * 0.34);
+    float tipCap = 1.0 - smoothstep(0.92, 1.0, vUv.x);
+    float tailTaper = smoothstep(0.0, 0.12, vUv.x);
 
-    vec3 baseGrad = mix(uWakeColor, uBodyColor, smoothstep(0.05, 0.72, vUv.y));
-    vec3 finalRgb = baseGrad * speedStreaks + uEdgeColor * uHdrBoost * (razorEdge * 0.92 + leadingCrest * 0.75);
+    // Sharp cel-stepped radial striations
+    float radial = clamp(vUv.y, 0.0, 1.0);
+    float groove = slashValueNoise(vec2(vUv.x * 16.0 - p * 7.5, radial * 5.0));
+    float innerMask = smoothstep(0.06, 0.24, radial + (groove - 0.5) * 0.16);
+    float outerClip = 1.0 - smoothstep(0.94, 1.0, radial);
 
-    float lifeFade = 1.0 - pow(clamp(uProgress, 0.0, 1.0), 2.35);
-    float alpha = wakeFade * tipCap * radialFade * (0.38 + 0.62 * razorEdge + 0.35 * leadingCrest) * uOpacity * lifeFade;
+    // Life curve: instant punch-in, crisp hold, sharp dissipation
+    float lifeIn = smoothstep(0.0, 0.08, p + 0.04);
+    float lifeOut = 1.0 - smoothstep(0.62, 1.0, p);
+    float lifeFade = lifeIn * lifeOut;
 
-    if (alpha < 0.008) discard;
-    gl_FragColor = vec4(finalRgb, clamp(alpha, 0.0, 1.0));
+    if (uIsInkPass > 0.5) {
+      float inkMask = wakeMask * tipCap * tailTaper * smoothstep(0.02, 0.16, radial) * outerClip;
+      float inkAlpha = smoothstep(0.28, 0.44, inkMask) * 0.72 * uOpacity * lifeFade;
+      if (inkAlpha < 0.02) discard;
+      gl_FragColor = vec4(uInkColor, clamp(inkAlpha, 0.0, 0.85));
+      return;
+    }
+
+    // Quantized 2-band mid-body cel color + pure HDR white razor leading/outer rim
+    float bandSignal = clamp(radial * 0.88 + (groove - 0.45) * 0.22 + vUv.x * 0.18, 0.0, 1.0);
+    float midBand = smoothstep(0.36, 0.43, bandSignal);
+    float brightBand = smoothstep(0.64, 0.71, bandSignal);
+    float celLevel = uCelSteps > 2.5
+      ? (0.5 * midBand + 0.5 * brightBand)
+      : step(0.46, bandSignal);
+    vec3 quantizedColor = mix(uWakeColor, uBodyColor, mix(midBand, celLevel, 0.85));
+
+    float razorOuter = smoothstep(0.76, 0.85, radial) * outerClip;
+    float leadingCrest = smoothstep(0.72, 0.90, vUv.x) * tipCap * smoothstep(0.38, 0.65, radial);
+    float razorWhite = clamp(razorOuter + leadingCrest * 0.95, 0.0, 1.0);
+
+    vec3 finalRgb = quantizedColor * (0.95 + 0.45 * brightBand) + uEdgeColor * uHdrBoost * razorWhite;
+    float bodyAlpha = smoothstep(0.22, 0.36, wakeMask * innerMask * tailTaper) * tipCap * outerClip;
+    float alpha = clamp((bodyAlpha * 0.78 + razorWhite * 0.65) * uOpacity * lifeFade, 0.0, 1.0);
+
+    if (alpha < 0.015) discard;
+    gl_FragColor = vec4(finalRgb, alpha);
   }
 `;
 
@@ -2094,6 +2221,7 @@ export const SLASH_STYLE_PRESETS = Object.freeze({
     bladeCrown: 0.09,
   },
   crimson_whirlwind: {
+    inkColor: 0x1e0305,
     wakeColor: 0x450a0a,
     bodyColor: 0xdc2626,
     edgeColor: 0xffe4e6,
@@ -2106,6 +2234,105 @@ export const SLASH_STYLE_PRESETS = Object.freeze({
     helixRise: 0.18,
     bladeCrown: 0.085,
     twinCross: true,
+  },
+  '1h_sword': {
+    inkColor: 0x0b1726,
+    wakeColor: 0x2563eb,
+    bodyColor: 0xbae6fd,
+    edgeColor: 0xffffff,
+    hdrBoost: 2.55,
+    arcSpan: THREE.MathUtils.degToRad(146),
+    innerRadius: 0.50,
+    outerRadius: 1.38,
+    duration: 0.28,
+    tiltZ: -0.22,
+    helixRise: -0.18,
+    bladeCrown: 0.06,
+  },
+  '2h_greatsword': {
+    inkColor: 0x1f0a06,
+    wakeColor: 0xb45309,
+    bodyColor: 0xfbbf24,
+    edgeColor: 0xfffbeb,
+    hdrBoost: 2.85,
+    arcSpan: THREE.MathUtils.degToRad(186),
+    innerRadius: 0.54,
+    outerRadius: 1.92,
+    duration: 0.36,
+    tiltZ: -0.34,
+    helixRise: -0.32,
+    bladeCrown: 0.10,
+  },
+  '2h_hammer': {
+    inkColor: 0x1c1208,
+    wakeColor: 0x78350f,
+    bodyColor: 0xf59e0b,
+    edgeColor: 0xfef3c7,
+    hdrBoost: 2.75,
+    arcSpan: THREE.MathUtils.degToRad(152),
+    innerRadius: 0.46,
+    outerRadius: 1.78,
+    duration: 0.38,
+    tiltZ: Math.PI * 0.44,
+    helixRise: -0.44,
+    bladeCrown: 0.12,
+  },
+  polearm: {
+    inkColor: 0x071f24,
+    wakeColor: 0x0e7490,
+    bodyColor: 0x67e8f9,
+    edgeColor: 0xf8fafc,
+    hdrBoost: 2.65,
+    arcSpan: THREE.MathUtils.degToRad(168),
+    innerRadius: 0.82,
+    outerRadius: 2.28,
+    duration: 0.32,
+    tiltZ: -0.08,
+    helixRise: -0.08,
+    bladeCrown: 0.04,
+  },
+  dual_blades: {
+    inkColor: 0x1a0424,
+    wakeColor: 0x7e22ce,
+    bodyColor: 0xf472b6,
+    edgeColor: 0xfff1f2,
+    hdrBoost: 2.75,
+    arcSpan: THREE.MathUtils.degToRad(144),
+    innerRadius: 0.44,
+    outerRadius: 1.32,
+    duration: 0.25,
+    tiltZ: -0.42,
+    helixRise: -0.14,
+    bladeCrown: 0.055,
+    twinCross: true,
+  },
+  sword_shield_parry: {
+    inkColor: 0x162418,
+    wakeColor: 0x0f766e,
+    bodyColor: 0x5eead4,
+    edgeColor: 0xfef9c3,
+    hdrBoost: 2.95,
+    arcSpan: THREE.MathUtils.degToRad(210),
+    innerRadius: 0.58,
+    outerRadius: 1.34,
+    duration: 0.30,
+    tiltZ: 0.04,
+    helixRise: 0.06,
+    bladeCrown: 0.11,
+  },
+  bow: {
+    inkColor: 0x162111,
+    wakeColor: 0x15803d,
+    bodyColor: 0xa7f3d0,
+    edgeColor: 0xffffff,
+    hdrBoost: 2.55,
+    arcSpan: THREE.MathUtils.degToRad(92),
+    innerRadius: 0.72,
+    outerRadius: 1.18,
+    duration: 0.24,
+    tiltZ: 0.0,
+    helixRise: 0.0,
+    bladeCrown: 0.03,
   },
 });
 
@@ -2173,10 +2400,48 @@ export class WeaponSlashRibbon3D {
         uBladeCrown: { value: 0.05 },
         uOpacity: { value: 0.95 },
         uHdrBoost: { value: 2.2 },
+        uIsInkPass: { value: 0.0 },
+        uNoiseScale: { value: 6.5 },
+        uCelSteps: { value: 3.0 },
+        uInkColor: { value: new THREE.Color(0x0b1726) },
         uWakeColor: { value: new THREE.Color(0x6488a8) },
         uBodyColor: { value: new THREE.Color(0xcbe4f8) },
         uEdgeColor: { value: new THREE.Color(0xffffff) },
       };
+
+      const inkUniforms = {
+        uProgress: uniforms.uProgress,
+        uArcSpan: uniforms.uArcSpan,
+        uInnerRadius: uniforms.uInnerRadius,
+        uOuterRadius: uniforms.uOuterRadius,
+        uHelixRise: uniforms.uHelixRise,
+        uBladeCrown: uniforms.uBladeCrown,
+        uOpacity: uniforms.uOpacity,
+        uHdrBoost: uniforms.uHdrBoost,
+        uIsInkPass: { value: 1.0 },
+        uNoiseScale: uniforms.uNoiseScale,
+        uCelSteps: uniforms.uCelSteps,
+        uInkColor: uniforms.uInkColor,
+        uWakeColor: uniforms.uWakeColor,
+        uBodyColor: uniforms.uBodyColor,
+        uEdgeColor: uniforms.uEdgeColor,
+      };
+
+      const inkMat = new THREE.ShaderMaterial({
+        uniforms: inkUniforms,
+        vertexShader: SLASH_RIBBON_VERT,
+        fragmentShader: SLASH_RIBBON_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+      });
+
+      const inkMesh = new THREE.Mesh(this._ribbonGeom, inkMat);
+      inkMesh.visible = false;
+      inkMesh.frustumCulled = false;
+      inkMesh.renderOrder = 1;
+      this.group.add(inkMesh);
 
       const mat = new THREE.ShaderMaterial({
         uniforms,
@@ -2191,6 +2456,7 @@ export class WeaponSlashRibbon3D {
       const mesh = new THREE.Mesh(this._ribbonGeom, mat);
       mesh.visible = false;
       mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
       this.group.add(mesh);
 
       this._slots.push({
@@ -2200,6 +2466,8 @@ export class WeaponSlashRibbon3D {
         duration: 0.26,
         mesh,
         mat,
+        inkMesh,
+        inkMat,
         uniforms,
         followActor: null,
         heightOffset: 0.98,
@@ -2284,6 +2552,9 @@ export class WeaponSlashRibbon3D {
       u.uBladeCrown.value = options.bladeCrown ?? preset.bladeCrown;
       u.uOpacity.value = options.opacity ?? 0.96;
       u.uHdrBoost.value = options.hdrBoost ?? preset.hdrBoost;
+      u.uNoiseScale.value = options.noiseScale ?? 6.5;
+      u.uCelSteps.value = options.celSteps ?? 3.0;
+      u.uInkColor.value.setHex(options.inkColor ?? preset.inkColor ?? 0x0d1522);
       u.uWakeColor.value.setHex(options.wakeColor ?? preset.wakeColor);
       u.uBodyColor.value.setHex(options.bodyColor ?? preset.bodyColor);
       u.uEdgeColor.value.setHex(options.edgeColor ?? preset.edgeColor);
@@ -2292,6 +2563,12 @@ export class WeaponSlashRibbon3D {
       _e0.set(pitchX, yaw, tiltZ, 'YXZ');
       slot.mesh.quaternion.setFromEuler(_e0);
       slot.mesh.visible = delaySec <= 0;
+
+      if (slot.inkMesh) {
+        slot.inkMesh.position.copy(slot.mesh.position);
+        slot.inkMesh.quaternion.copy(slot.mesh.quaternion);
+        slot.inkMesh.visible = delaySec <= 0;
+      }
       return slot;
     };
 
@@ -2344,6 +2621,7 @@ export class WeaponSlashRibbon3D {
         s.delay -= dt;
         if (s.delay <= 0) {
           s.mesh.visible = true;
+          if (s.inkMesh) s.inkMesh.visible = true;
         } else {
           continue;
         }
@@ -2356,6 +2634,9 @@ export class WeaponSlashRibbon3D {
           s.followActor.position.y + s.heightOffset,
           s.followActor.position.z
         );
+        if (s.inkMesh) {
+          s.inkMesh.position.copy(s.mesh.position);
+        }
       }
 
       const norm = s.age / Math.max(0.05, s.duration);
@@ -2363,6 +2644,7 @@ export class WeaponSlashRibbon3D {
         s.active = false;
         s.followActor = null;
         s.mesh.visible = false;
+        if (s.inkMesh) s.inkMesh.visible = false;
         continue;
       }
 
@@ -2370,10 +2652,20 @@ export class WeaponSlashRibbon3D {
     }
   }
 
+  clearAll() {
+    for (const s of this._slots) {
+      s.active = false;
+      s.followActor = null;
+      s.mesh.visible = false;
+      if (s.inkMesh) s.inkMesh.visible = false;
+    }
+  }
+
   dispose() {
     for (const s of this._slots) {
       s.active = false;
       s.mat.dispose();
+      if (s.inkMat) s.inkMat.dispose();
     }
     this._ribbonGeom.dispose();
     if (this.parent) {
@@ -3590,6 +3882,7 @@ export class PooledSpellVfxDirector3D {
     });
 
     this._activeEffects = [];
+    this._hitFlashes = [];
   }
 
   _acquireMesh(geometry, colorHex, hdrBoost = 2.0, opacity = 0.9, additive = true) {
@@ -4259,6 +4552,31 @@ export class PooledSpellVfxDirector3D {
       return promise;
     }
 
+    if (
+      norm.includes('water') ||
+      norm.includes('hydro') ||
+      norm.includes('tidal') ||
+      norm.includes('aqua') ||
+      norm.includes('geyser') ||
+      norm.includes('torrent')
+    ) {
+      this._spawnWaterFamily(origin, target, fireImpactOnce, options);
+      return promise;
+    }
+
+    if (
+      norm.includes('earth') ||
+      norm.includes('geo') ||
+      norm.includes('boulder') ||
+      norm.includes('quake') ||
+      norm.includes('tectonic') ||
+      norm.includes('fissure') ||
+      norm.includes('stone')
+    ) {
+      this._spawnEarthFamily(origin, target, fireImpactOnce, options);
+      return promise;
+    }
+
     if (norm.includes('poison') || norm.includes('grease') || norm.includes('acid')) {
       this._spawnAlchemicalSplash(origin, target, norm.includes('grease'), fireImpactOnce);
       return promise;
@@ -4272,6 +4590,308 @@ export class PooledSpellVfxDirector3D {
     // Fallback Arcane Star Bolt
     this._spawnMagicMissile(origin, target, fireImpactOnce, { ...options, dartCount: 3 });
     return promise;
+  }
+
+  /**
+   * Anisotropic 4-point cross-star hitspark + chamfered debris burst (zero flat glow circles).
+   */
+  spawnHitspark(pos, options = {}) {
+    const center = toVec3Clone(pos, 0.95);
+    const primaryHex = options.primaryHex ?? 0xffffff;
+    const secondaryHex = options.secondaryHex ?? 0xfbbf24;
+    const scale = options.scale ?? 1.0;
+    const duration = options.duration ?? 0.24;
+    const starA = this._acquireMesh(this.geos.crossStar4, primaryHex, 3.2, 0.98, true);
+    const starB = this._acquireMesh(this.geos.crossStar4, secondaryHex, 2.4, 0.90, true);
+    const yaw = options.yaw ?? 0;
+    starA.mesh.position.copy(center);
+    starB.mesh.position.copy(center);
+    starA.mesh.rotation.set(0.08, yaw, options.roll ?? 0.35);
+    starB.mesh.rotation.set(-0.06, yaw + Math.PI * 0.5, (options.roll ?? 0.35) + 0.78);
+    starA.mesh.scale.setScalar(0.18 * scale);
+    starB.mesh.scale.setScalar(0.14 * scale);
+
+    this.shardParticles.emitBurst(center, options.debrisCount ?? 14, [primaryHex, secondaryHex, 0xfef3c7], {
+      speedMin: 2.8,
+      speedMax: 7.4,
+      upwardBias: 1.8,
+      gravity: -14.0,
+      scale: 0.95 * scale,
+      life: 0.38,
+      hdrBoost: 2.1,
+      floorY: center.y - 0.85,
+    });
+
+    this._activeEffects.push({
+      age: 0,
+      duration,
+      update: (_dt, fx) => {
+        const t = fx.age / Math.max(0.04, fx.duration);
+        const pop = Math.sin(Math.min(1, t * 1.45) * Math.PI * 0.5) * (1.0 - t * 0.45);
+        const sx = (0.45 + 1.45 * pop) * scale;
+        const sy = (0.28 + 0.72 * (1.0 - t)) * scale;
+        starA.mesh.scale.set(sx, sy, 0.4 * scale);
+        starB.mesh.scale.set(sy * 1.25, sx * 0.78, 0.4 * scale);
+        starA.mat.opacity = Math.max(0, (1.0 - t * t) * 0.98);
+        starB.mat.opacity = Math.max(0, (1.0 - t * 1.2) * 0.88);
+      },
+      cleanup: () => {
+        this._releaseMesh(starA);
+        this._releaseMesh(starB);
+      },
+    });
+  }
+
+  /**
+   * Non-destructive target white-gold rim hit-flash with automatic restore.
+   */
+  triggerHitFlash(actorGroup, options = {}) {
+    if (!actorGroup || typeof actorGroup.traverse !== 'function') return;
+    const duration = Math.max(0.06, options.duration ?? 0.16);
+    const colorHex = options.colorHex ?? 0xfff3c4;
+    const peakIntensity = options.intensity ?? 2.35;
+
+    // Cancel any existing flash on the same actor cleanly before starting a new one
+    for (let i = this._hitFlashes.length - 1; i >= 0; i--) {
+      if (this._hitFlashes[i].actorGroup === actorGroup) {
+        this._restoreHitFlash(this._hitFlashes[i]);
+        this._hitFlashes.splice(i, 1);
+      }
+    }
+
+    const records = [];
+    const seen = new Set();
+    actorGroup.traverse((node) => {
+      if (!node.isMesh || !node.material) return;
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      for (const mat of mats) {
+        if (seen.has(mat) || !mat.emissive) continue;
+        seen.add(mat);
+        records.push({
+          mat,
+          origEmissive: mat.emissive.clone(),
+          origIntensity: typeof mat.emissiveIntensity === 'number' ? mat.emissiveIntensity : 0,
+        });
+      }
+    });
+    if (records.length === 0) return;
+
+    this._hitFlashes.push({
+      actorGroup,
+      records,
+      age: 0,
+      duration,
+      flashColor: new THREE.Color(colorHex),
+      peakIntensity,
+    });
+  }
+
+  _restoreHitFlash(entry) {
+    for (const r of entry.records) {
+      r.mat.emissive.copy(r.origEmissive);
+      if (typeof r.mat.emissiveIntensity === 'number') {
+        r.mat.emissiveIntensity = r.origIntensity;
+      }
+    }
+  }
+
+  _spawnWaterFamily(origin, target, fireImpactOnce, options = {}) {
+    const waterCols = [0xe0f2fe, 0x38bdf8, 0x0284c7, 0x0c4a6e];
+    const dist = origin.distanceTo(target);
+    const yaw = dist > 1e-4 ? Math.atan2(target.x - origin.x, target.z - origin.z) : 0;
+    const floorY = target.y - 0.85;
+    const flight = THREE.MathUtils.clamp(dist / 16.0, 0.14, 0.34);
+
+    // Sculpted tidal crescent crest surging from caster to target
+    const waveCrest = this._acquireMesh(this.geos.crescentWave, 0x0ea5e9, 2.15, 0.92, true);
+    const foamRim = this._acquireMesh(this.geos.crescentWave, 0xe0f2fe, 2.85, 0.96, true);
+    const spoutPillar = this._acquireMesh(this.geos.openPillar, 0x38bdf8, 2.0, 0.86, true);
+    spoutPillar.mesh.visible = false;
+    const outerRing = this._acquireMesh(this.geos.ringXZ, 0x7dd3fc, 2.25, 0.85, true);
+    outerRing.mesh.visible = false;
+
+    const lightSlot = this._acquireLight(0x38bdf8, 18, 9.5, 2.0);
+    lightSlot.light.position.copy(origin);
+
+    this.spawnDualMagicCircle({ x: origin.x, y: origin.y - 0.84, z: origin.z }, 1.15, 0x0284c7, 0x7dd3fc, 0.45);
+    if (this.slashRibbons) {
+      this.slashRibbons.spawnSlash(origin, 'polearm', {
+        yaw,
+        heightOffset: 0.06,
+        inkColor: 0x052236,
+        wakeColor: 0x0369a1,
+        bodyColor: 0x38bdf8,
+        edgeColor: 0xf0f9ff,
+        arcSpan: THREE.MathUtils.degToRad(132),
+        duration: 0.34,
+      });
+    }
+
+    this._activeEffects.push({
+      age: 0,
+      duration: flight + 0.52,
+      impacted: false,
+      update: (_dt, fx) => {
+        if (fx.age < flight) {
+          const t = fx.age / flight;
+          _v0.lerpVectors(origin, target, t);
+          waveCrest.mesh.position.set(_v0.x, _v0.y + Math.sin(t * Math.PI) * 0.25, _v0.z);
+          foamRim.mesh.position.set(_v0.x, _v0.y + 0.08 + Math.sin(t * Math.PI) * 0.25, _v0.z);
+          _e0.set(-0.22, yaw, 0.0, 'YXZ');
+          waveCrest.mesh.quaternion.setFromEuler(_e0);
+          foamRim.mesh.quaternion.setFromEuler(_e0);
+          const sc = 0.72 + t * 0.68;
+          waveCrest.mesh.scale.set(sc * 1.15, sc * 0.9, sc * 0.95);
+          foamRim.mesh.scale.set(sc * 1.08, sc * 0.62, sc * 0.88);
+          lightSlot.light.position.copy(_v0);
+        } else {
+          if (!fx.impacted) {
+            fx.impacted = true;
+            spoutPillar.mesh.visible = true;
+            outerRing.mesh.visible = true;
+            spoutPillar.mesh.position.set(target.x, floorY, target.z);
+            outerRing.mesh.position.set(target.x, floorY + 0.05, target.z);
+            this.spawnHitspark(target, { primaryHex: 0xffffff, secondaryHex: 0x38bdf8, scale: 1.15, debrisCount: 16 });
+            this.shardParticles.emitBurst(target, 28, waterCols, {
+              speedMin: 2.2,
+              speedMax: 6.4,
+              upwardBias: 4.2,
+              gravity: -13.5,
+              scale: 1.15,
+              life: 0.56,
+              hdrBoost: 1.95,
+              floorY,
+            });
+            this.fineParticles.emitBurst(target, 34, waterCols, {
+              speedMin: 1.6,
+              speedMax: 4.8,
+              upwardBias: 3.1,
+              gravity: -10.5,
+              scale: 1.35,
+              life: 0.50,
+              hdrBoost: 1.85,
+              floorY,
+            });
+            this.onCameraTrauma?.(0.28);
+            fireImpactOnce();
+          }
+          const post = THREE.MathUtils.clamp((fx.age - flight) / 0.52, 0, 1);
+          const spoutH = 2.6 * Math.sin(Math.min(1, post * 1.8) * Math.PI * 0.5) * (1.0 - post * 0.72);
+          const spoutR = 0.42 + post * 0.88;
+          spoutPillar.mesh.scale.set(spoutR, Math.max(0.05, spoutH), spoutR);
+          spoutPillar.mat.opacity = Math.max(0, (1.0 - post) * 0.88);
+          outerRing.mesh.scale.setScalar(0.55 + easeOutCubic(post) * 2.55);
+          outerRing.mat.opacity = Math.max(0, (1.0 - post) * 0.92);
+          waveCrest.mesh.scale.multiplyScalar(1.0 + 0.015);
+          waveCrest.mat.opacity = Math.max(0, (1.0 - post * 1.8) * 0.9);
+          foamRim.mat.opacity = Math.max(0, (1.0 - post * 2.0) * 0.95);
+          lightSlot.light.position.copy(target);
+          lightSlot.light.intensity = 22 * (1.0 - post);
+        }
+      },
+      cleanup: () => {
+        fireImpactOnce();
+        this._releaseMesh(waveCrest);
+        this._releaseMesh(foamRim);
+        this._releaseMesh(spoutPillar);
+        this._releaseMesh(outerRing);
+        this._releaseLight(lightSlot);
+      },
+    });
+  }
+
+  _spawnEarthFamily(origin, target, fireImpactOnce, options = {}) {
+    const earthCols = [0xfef3c7, 0xd97706, 0x92400e, 0x57534e, 0x292524];
+    const dist = origin.distanceTo(target);
+    const yaw = dist > 1e-4 ? Math.atan2(target.x - origin.x, target.z - origin.z) : 0;
+    const floorY = target.y - 0.85;
+    const impactDelay = THREE.MathUtils.clamp(dist / 20.0, 0.08, 0.24);
+
+    // Rising jagged basalt tectonic spires arrayed along the strike line + shock ring
+    const crags = [];
+    const cragCount = 5;
+    for (let i = 0; i < cragCount; i++) {
+      const f = (i + 1) / cragCount;
+      const crag = this._acquireMesh(this.geos.voxelCrag, i % 2 === 0 ? 0x78716c : 0x57534e, 1.35, 0.98, false);
+      _v0.lerpVectors(origin, target, f);
+      const jitter = (i % 2 === 0 ? 1 : -1) * 0.28 * (1 - f * 0.35);
+      crag.mesh.position.set(_v0.x + Math.cos(yaw) * jitter, floorY - 0.1, _v0.z - Math.sin(yaw) * jitter);
+      crag.mesh.rotation.set((i % 2 === 0 ? 0.14 : -0.14), yaw + i * 0.72, 0.08 * (i - 2));
+      crag.mesh.scale.set(0.01, 0.01, 0.01);
+      crag.mesh.visible = false;
+      crags.push({ slot: crag, delay: impactDelay * f, targetScale: 0.72 + f * 0.88 });
+    }
+
+    const shockRing = this._acquireMesh(this.geos.sonicTorusXZ, 0xf59e0b, 2.35, 0.92, true);
+    shockRing.mesh.position.set(target.x, floorY + 0.06, target.z);
+    shockRing.mesh.visible = false;
+
+    const fissureDisc = this._acquireMesh(this.geos.arcaneCircleOuter, 0xd97706, 2.0, 0.88, true);
+    fissureDisc.mesh.position.set(target.x, floorY + 0.04, target.z);
+    fissureDisc.mesh.visible = false;
+
+    const lightSlot = this._acquireLight(0xf59e0b, 24, 10.5, 2.0);
+    lightSlot.light.position.copy(target);
+
+    this._activeEffects.push({
+      age: 0,
+      duration: impactDelay + 0.72,
+      impacted: false,
+      update: (_dt, fx) => {
+        for (const c of crags) {
+          if (fx.age < c.delay) continue;
+          c.slot.mesh.visible = true;
+          const local = THREE.MathUtils.clamp((fx.age - c.delay) / 0.18, 0, 1);
+          const sink = THREE.MathUtils.clamp((fx.age - (impactDelay + 0.42)) / 0.30, 0, 1);
+          const h = easeOutBack(local, 1.55) * c.targetScale * (1.0 - sink * 0.85);
+          c.slot.mesh.scale.set(c.targetScale * 0.78, Math.max(0.04, h * 1.45), c.targetScale * 0.78);
+        }
+        if (fx.age >= impactDelay) {
+          if (!fx.impacted) {
+            fx.impacted = true;
+            shockRing.mesh.visible = true;
+            fissureDisc.mesh.visible = true;
+            this.spawnHitspark(target, { primaryHex: 0xfef3c7, secondaryHex: 0xd97706, scale: 1.25, debrisCount: 18 });
+            this.voxelBlocks.emitBurst(target, 20, [0x78716c, 0x57534e, 0x92400e, 0xb45309], {
+              speedMin: 2.6,
+              speedMax: 6.8,
+              upwardBias: 4.5,
+              gravity: -16.0,
+              scale: 1.25,
+              life: 0.68,
+              hdrBoost: 1.25,
+              floorY,
+              bounce: 0.32,
+            });
+            this.shardParticles.emitBurst(target, 22, earthCols, {
+              speedMin: 2.4,
+              speedMax: 7.2,
+              upwardBias: 3.4,
+              gravity: -15.0,
+              scale: 1.15,
+              life: 0.54,
+              hdrBoost: 1.65,
+              floorY,
+            });
+            this.onCameraTrauma?.(0.42);
+            fireImpactOnce();
+          }
+          const post = THREE.MathUtils.clamp((fx.age - impactDelay) / 0.72, 0, 1);
+          shockRing.mesh.scale.setScalar(0.5 + easeOutCubic(post) * 2.85);
+          shockRing.mat.opacity = Math.max(0, (1.0 - post) * 0.94);
+          fissureDisc.mesh.scale.setScalar(0.85 + post * 1.15);
+          fissureDisc.mat.opacity = Math.max(0, (1.0 - post) * 0.85);
+          lightSlot.light.intensity = 24 * (1.0 - post);
+        }
+      },
+      cleanup: () => {
+        fireImpactOnce();
+        for (const c of crags) this._releaseMesh(c.slot);
+        this._releaseMesh(shockRing);
+        this._releaseMesh(fissureDisc);
+        this._releaseLight(lightSlot);
+      },
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -8704,6 +9324,24 @@ export class PooledSpellVfxDirector3D {
       }
     }
 
+    for (let i = this._hitFlashes.length - 1; i >= 0; i--) {
+      const f = this._hitFlashes[i];
+      f.age += dt;
+      if (f.age >= f.duration) {
+        this._restoreHitFlash(f);
+        this._hitFlashes.splice(i, 1);
+        continue;
+      }
+      const norm = f.age / f.duration;
+      const pulse = Math.sin((1.0 - norm) * Math.PI * 0.5);
+      for (const r of f.records) {
+        r.mat.emissive.copy(r.origEmissive).lerp(f.flashColor, pulse);
+        if (typeof r.mat.emissiveIntensity === 'number') {
+          r.mat.emissiveIntensity = THREE.MathUtils.lerp(r.origIntensity, f.peakIntensity, pulse);
+        }
+      }
+    }
+
     this.pointLightRig.update(dt);
     this.bossTelegraphs.update(dt);
     this.fineParticles.update(dt);
@@ -8759,6 +9397,10 @@ export class PooledSpellVfxDirector3D {
       b.ownerLease = null;
       b.line.visible = false;
     }
+    for (let i = this._hitFlashes.length - 1; i >= 0; i--) {
+      this._restoreHitFlash(this._hitFlashes[i]);
+    }
+    this._hitFlashes.length = 0;
     this.pointLightRig.clearAll();
     this.bossTelegraphs.clearAll();
     this.fineParticles.clear();

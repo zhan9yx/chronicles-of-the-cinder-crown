@@ -96,6 +96,10 @@ export default defineConfig({
     assetsInlineLimit: 4096,
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        combatVfxLab: path.resolve(__dirname, 'combat-vfx-lab.html'),
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/three')) {
