@@ -5835,6 +5835,149 @@
         "neutral_steppe_nomad_khanate"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_ancient_battlefield_relics_and_memorials",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_wilds/ancient_battlefield_relics_and_memorials/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "concord_emerald_bough",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_coastal_fishing_hamlet_and_saltworks",
+      "domain": "maritime",
+      "packVersion": "1.0.0",
+      "modulePath": "./maritime/coastal_fishing_hamlet_and_saltworks/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_elemental_altars_and_summoning_shrines",
+      "domain": "relics_artifacts",
+      "packVersion": "1.0.0",
+      "modulePath": "./relics_artifacts/elemental_altars_and_summoning_shrines/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "cinder_abyss_cult",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_elemental_grimoires_and_spell_focuses",
+      "domain": "weapons_tools",
+      "packVersion": "1.0.0",
+      "modulePath": "./weapons_tools/elemental_grimoires_and_spell_focuses/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_fortress_walls_and_gate_connectors",
+      "domain": "settlement_layouts",
+      "packVersion": "1.0.0",
+      "modulePath": "./settlement_layouts/fortress_walls_and_gate_connectors/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_legendary_world_bosses_and_titans",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/legendary_world_bosses_and_titans/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_martial_dojos_and_training_arenas",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/martial_dojos_and_training_arenas/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_reef_and_abyssal_sea_fauna",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/reef_and_abyssal_sea_fauna/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_mausoleums_and_barrow_tombs",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/regional_mausoleums_and_barrow_tombs/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
     }
   ]
 }
