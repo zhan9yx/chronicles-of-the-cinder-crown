@@ -20,6 +20,7 @@ pub mod economy;
 pub mod entity;
 pub mod event_bus;
 pub mod evolution;
+pub mod faction_economy_contracts;
 pub mod fluid_container;
 pub mod golden_replay;
 pub mod horizon_refinement;
