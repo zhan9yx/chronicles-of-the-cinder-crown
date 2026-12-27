@@ -666,7 +666,7 @@
       "intelligenceTier": "Medium",
       "dignityTier": "WildPredator",
       "matchPatterns": [
-        "(?:^|[^a-zA-Z0-9])(?:bear|grizzly|brown_bear|polar_bear|black_bear|cave_bear|owlbear|ursid)(?:$|[^a-zA-Z0-9])"
+        "(?:^|[^a-zA-Z0-9])(?:bear|grizzly|brown_bear|polar_bear|black_bear|cave_bear|owlbear|strigibear|ursid)(?:$|[^a-zA-Z0-9])"
       ],
       "excludePatterns": [
         "(?:^|[^a-zA-Z0-9])(?:bugbear|bear_trap)(?:$|[^a-zA-Z0-9])"
@@ -704,7 +704,7 @@
       "intelligenceTier": "Low",
       "dignityTier": "WildPredator",
       "matchPatterns": [
-        "(?:^|[^a-zA-Z0-9])(?:otter|badger|weasel|ferret|wolverine|mink|stoat|marten|mustelid)(?:$|[^a-zA-Z0-9])"
+        "(?:^|[^a-zA-Z0-9])(?:otter|badger|weasel|ferret|wolverine|mink|stoat|ermine|marten|mustelid)(?:$|[^a-zA-Z0-9])"
       ],
       "excludePatterns": [
         "(?:^|[^a-zA-Z0-9])(?:dragon|bear)(?:$|[^a-zA-Z0-9])"
@@ -779,8 +779,8 @@
       "intelligenceTier": "Low",
       "dignityTier": "SkittishPrey",
       "matchPatterns": [
-        "(?:^|[^a-zA-Z0-9])(?:horse|steed|pony|warhorse|mare|stallion|cow|bull|cattle|ox|oxen|buffalo|bison|pig|boar|swine|hog|sheep|ram|goat|donkey|mule)(?:$|[^a-zA-Z0-9])",
-        "(?:^|[^a-zA-Z0-9])(?:camel|yak|alpaca|donkey|mule|mustang|ox)(?:$|[^a-zA-Z0-9])"
+        "(?:^|[^a-zA-Z0-9])(?:horse|steed|destrier|pony|warhorse|mare|stallion|cow|bull|cattle|ox|oxen|buffalo|bison|aurochs|pig|piglet|boar|wildboar|swine|hog|warthog|tusker|sheep|lamb|ewe|bighorn|ram|goat|donkey|burro|mule)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:camel|dromedary|yak|alpaca|llama|donkey|burro|mule|mustang|ox)(?:$|[^a-zA-Z0-9])"
       ],
       "excludePatterns": [
         "(?:^|[^a-zA-Z0-9])(?:shield_dwarf|dwarf|human|morningstar_human|cinder_tiefling|seahorse|minotaur)(?:$|[^a-zA-Z0-9])"
@@ -934,7 +934,7 @@
       "dignityTier": "SkittishPrey",
       "matchPatterns": [
         "(?:^|[^a-zA-Z0-9])(?:chicken|rooster|hen|duck|goose|geese|swan|turkey|pigeon|dove|sparrow|robin|finch|songbird|pheasant|quail|peacock|pelican|heron|stork)(?:$|[^a-zA-Z0-9])",
-        "(?:^|[^a-zA-Z0-9])(?:crane|egret|ptarmigan|pheasant|mallard|cockatoo|swallow|woodpecker|rockdove)(?:$|[^a-zA-Z0-9])"
+        "(?:^|[^a-zA-Z0-9])(?:crane|egret|ptarmigan|pheasant|mallard|cockatoo|parakeet|parrot|macaw|swallow|woodpecker|rockdove)(?:$|[^a-zA-Z0-9])"
       ],
       "excludePatterns": [
         "(?:^|[^a-zA-Z0-9])(?:cockatrice|dragon|eagle|hawk|falcon|owl)(?:$|[^a-zA-Z0-9])"
@@ -1040,7 +1040,7 @@
         "(?:^|[^a-zA-Z0-9])(?:koi|medusa|seadragon|trout|carp|shark|whale|ray|squid|scallop|fish)(?:$|[^a-zA-Z0-9])"
       ],
       "excludePatterns": [
-        "(?:^|[^a-zA-Z0-9])(?:crab|giant_crab|lobster|shrimp|turtle|frog|dragon|mandrake)(?:$|[^a-zA-Z0-9])"
+        "(?:^|[^a-zA-Z0-9])(?:crab|giant_crab|lobster|shrimp|turtle|frog|dragon|mandrake|parakeet|parrot|macaw)(?:$|[^a-zA-Z0-9])"
       ],
       "whitelist": [
         "idle_alert",
@@ -1247,7 +1247,7 @@
     {
       "id": "equine_horse",
       "parentClade": "horse_cattle_swine",
-      "matchPattern": "(?:^|[^a-zA-Z0-9])(?:horse|steed|pony|warhorse|mare|stallion|donkey|mule|mustang)(?:$|[^a-zA-Z0-9])",
+      "matchPattern": "(?:^|[^a-zA-Z0-9])(?:horse|steed|destrier|pony|warhorse|mare|stallion|donkey|burro|mule|mustang)(?:$|[^a-zA-Z0-9])",
       "excludePattern": "(?:^|[^a-zA-Z0-9])(?:seahorse|centaur)(?:$|[^a-zA-Z0-9])",
       "banActions": [
         "ruminate_cud_chew",
@@ -1256,9 +1256,27 @@
         "snout_root_soil",
         "tusk_gore_upward",
         "tusk_gore",
+        "mud_wallow_roll",
+        "boar_mud_wallow",
+        "tusk_scrape",
         "antler_clash_charge",
         "antler_gore",
         "horn_sweep_charge"
+      ]
+    },
+    {
+      "id": "bovid_camelid_ruminant",
+      "parentClade": "horse_cattle_swine",
+      "matchPattern": "(?:^|[^a-zA-Z0-9])(?:cow|ox|oxen|bull|sheep|goat|yak|camel|dromedary|alpaca|llama|bighorn|ram|ewe|cattle|buffalo|bison|lamb|aurochs)(?:$|[^a-zA-Z0-9])",
+      "excludePattern": "(?:^|[^a-zA-Z0-9])(?:goatman|boar|wildboar|pig|piglet|hog|swine|warthog|tusker|minotaur|bullfrog)(?:$|[^a-zA-Z0-9])",
+      "banActions": [
+        "forage_snout_root",
+        "tusk_gore_upward",
+        "snout_root_soil",
+        "tusk_gore",
+        "mud_wallow_roll",
+        "boar_mud_wallow",
+        "tusk_scrape"
       ]
     },
     {

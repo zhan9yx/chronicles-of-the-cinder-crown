@@ -1255,8 +1255,13 @@ function inferTopologyFromInput(idx, input) {
   const arch = String(input.archetype ?? '').toLowerCase();
   const words = ids.flatMap(id => id.split(/[^a-z0-9]+/));
 
-  // Explicit biped/humanoid presets and bipedal folk lineages take precedence over coarse legacy clades.
-  if (preset === 'humanoid' || speciesKind === 'humanoid' || words.some(w => BIPED_FOLK_TOKEN_RE.test(w))) {
+  // Explicit biped/humanoid presets, racial face portrait sheets, and bipedal folk lineages take precedence over coarse legacy clades.
+  if (
+    preset === 'humanoid' ||
+    speciesKind === 'humanoid' ||
+    ids.some(id => id.startsWith('c7_face_')) ||
+    words.some(w => BIPED_FOLK_TOKEN_RE.test(w))
+  ) {
     return 'humanoid';
   }
   if (speciesKindToTopology.has(speciesKind)) {
@@ -2072,43 +2077,79 @@ export function validateActiveLayerSetV2(programOrIndex, activeLayerIds) {
 // Avian Z-Fold Tuck, Perch, Water Float Solver (Exact Port of avian.rs)
 // ============================================================================
 
-function speciesToAvianGeom(species) {
-  const m = species.bodyMetrics;
-  const chains = species.limbChains ?? [];
-  const legLSpec = chains.find((c) => c.side === 'left' || c.id === 'leg_L') ?? chains[0];
-  const legRSpec = chains.find((c) => c.side === 'right' || c.id === 'leg_R') ?? chains[1] ?? legLSpec;
+function speciesToAvianGeom(species, rigMetrics = null) {
+  const hipH = Number.isFinite(rigMetrics?.hipHeightM) ? Math.max(0.08, rigMetrics.hipHeightM) : 0.34;
+  const bellyY = Number.isFinite(rigMetrics?.bellyKeelRestYM) ? Math.max(0.04, rigMetrics.bellyKeelRestYM) : hipH * 0.78;
+  const halfW = Number.isFinite(rigMetrics?.bellyHalfWidthM) ? Math.max(0.03, rigMetrics.bellyHalfWidthM) : hipH * 0.32;
+  const bodyLen = Number.isFinite(rigMetrics?.bodyLengthM) ? Math.max(0.14, rigMetrics.bodyLengthM) : hipH * 1.45;
+  const m = species?.bodyMetrics ?? {
+    bellyKeelRestYM: bellyY,
+    bellyKeelRestZM: 0,
+    chestFrontZM: bodyLen * 0.36,
+    rumpBackZM: -bodyLen * 0.38,
+    bellyHalfWidthM: halfW,
+    featherOrSoftCompressionM: 0.003,
+    settlePelvisPitchRad: 0.08,
+  };
+  const chains = species?.limbChains ?? [];
+  const makeFallbackLeg = (side) => {
+    const sx = side === 'left' ? -halfW * 0.65 : halfW * 0.65;
+    const kneeY = hipH * 0.52;
+    const kneeZ = -hipH * 0.12;
+    const ankleY = hipH * 0.08;
+    return {
+      side,
+      bones: side === 'left' ? ['leg_L_upper', 'leg_L_lower', 'foot_L'] : ['leg_R_upper', 'leg_R_lower', 'foot_R'],
+      hipRestLocalM: [sx, hipH, 0],
+      kneeRestLocalM: [sx, kneeY, kneeZ],
+      ankleRestLocalM: [sx, ankleY, 0],
+      soleLocalM: [0, -ankleY, 0],
+      toeTipLocalM: [0, -ankleY, hipH * 0.22],
+      limitsRad: [{ rx: [-1.1345, 1.85] }, { rx: [-2.0595, 0] }, { rx: [-0.85, 1.35] }],
+      foldedEnvelope: {
+        minM: [-halfW * 1.6, 0, -bodyLen * 0.55],
+        maxM: [halfW * 1.6, hipH * 1.15, bodyLen * 0.45],
+      },
+      reducedChain: false,
+    };
+  };
+  const legLSpec = chains.find((c) => c.side === 'left' || c.id === 'leg_L') ?? chains[0] ?? makeFallbackLeg('left');
+  const legRSpec = chains.find((c) => c.side === 'right' || c.id === 'leg_R') ?? chains[1] ?? makeFallbackLeg('right');
 
-  const toLeg = (spec, fallbackSide) => ({
-    side: spec.side ?? fallbackSide,
-    upperBone: spec.bones[0] ?? (fallbackSide === 'left' ? 'leg_L_upper' : 'leg_R_upper'),
-    lowerBone: spec.bones[1] ?? (fallbackSide === 'left' ? 'leg_L_lower' : 'leg_R_lower'),
-    footBone: spec.bones[2] ?? (fallbackSide === 'left' ? 'foot_L' : 'foot_R'),
-    hipRestM: spec.hipRestLocalM,
-    kneeRestM: spec.kneeRestLocalM,
-    ankleRestM: spec.ankleRestLocalM,
-    soleLocalM: spec.soleLocalM,
-    toeTipLocalM: spec.toeTipLocalM,
-    upperRxLimitsRad: spec.limitsRad?.[0]?.rx ?? [-1.1345, 1.85],
-    lowerRxLimitsRad: spec.limitsRad?.[1]?.rx ?? [-2.68, 0],
-    footRxLimitsRad: spec.limitsRad?.[2]?.rx ?? [-0.85, 1.35],
-    foldedEnvelope: spec.foldedEnvelope,
-    reducedChain: Boolean(spec.reducedChain),
-  });
+  const toLeg = (spec, fallbackSide) => {
+    const fb = makeFallbackLeg(fallbackSide);
+    return {
+      side: spec.side ?? fallbackSide,
+      upperBone: spec.bones?.[0] ?? fb.bones[0],
+      lowerBone: spec.bones?.[1] ?? fb.bones[1],
+      footBone: spec.bones?.[2] ?? fb.bones[2],
+      hipRestM: spec.hipRestLocalM ?? fb.hipRestLocalM,
+      kneeRestM: spec.kneeRestLocalM ?? fb.kneeRestLocalM,
+      ankleRestM: spec.ankleRestLocalM ?? fb.ankleRestLocalM,
+      soleLocalM: spec.soleLocalM ?? fb.soleLocalM,
+      toeTipLocalM: spec.toeTipLocalM ?? fb.toeTipLocalM,
+      upperRxLimitsRad: spec.limitsRad?.[0]?.rx ?? [-1.1345, 1.85],
+      lowerRxLimitsRad: spec.limitsRad?.[1]?.rx ?? [-2.0595, 0],
+      footRxLimitsRad: spec.limitsRad?.[2]?.rx ?? [-0.85, 1.35],
+      foldedEnvelope: spec.foldedEnvelope ?? fb.foldedEnvelope,
+      reducedChain: Boolean(spec.reducedChain),
+    };
+  };
 
   return {
-    speciesId: species.speciesId,
-    bellyKeelRestM: [0, m.bellyKeelRestYM, m.bellyKeelRestZM],
+    speciesId: species?.speciesId ?? 'avian_fallback',
+    bellyKeelRestM: [0, m.bellyKeelRestYM, m.bellyKeelRestZM ?? 0],
     chestFrontZM: m.chestFrontZM,
     rumpBackZM: m.rumpBackZM,
     bellyHalfWidthM: m.bellyHalfWidthM,
     featherCompressionM: Math.min(m.featherOrSoftCompressionM ?? 0.003, MAX_AVIAN_FEATHER_COMPRESSION_M),
     settlePelvisPitchRad: m.settlePelvisPitchRad ?? 0.08,
-    hasWings: species.specialTraits?.hasWings !== false,
+    hasWings: species?.specialTraits?.hasWings !== false,
     legL: toLeg(legLSpec, 'left'),
     legR: toLeg(legRSpec, 'right'),
-    neck: species.neckChain ?? {
+    neck: species?.neckChain ?? {
       bones: ['neck'],
-      segmentLengthsM: [0.096],
+      segmentLengthsM: [Math.max(0.05, hipH * 0.28)],
       sCurveBasePitchRad: [0.12],
       maxPitchRadPerBone: [-0.55, 0.72],
       maxYawRadPerBone: [-0.65, 0.65],
@@ -2336,7 +2377,7 @@ function solveAvianNeckSCurve(geom, tuckWeight, neckSleepWeight, beakTuckSide, p
 }
 
 export function solveAvianTuckV2(species, options = {}) {
-  const geom = speciesToAvianGeom(species);
+  const geom = speciesToAvianGeom(species, options.rigMetrics ?? null);
   const mode = options.mode ?? 'ground_brood_tuck';
   const stage = options.stage ?? (options.restIntent === 'sleep' ? 'deep_sleep' : 'tucked_rest');
   const stageProgress01 = clamp(options.stageProgress01 ?? 1.0, 0, 1);
@@ -2962,11 +3003,11 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
     eulers.neck = [neckRx, neckRy, 0];
     eulers.neck_0 = [neckRx, neckRy, 0];
     eulers.head = [-0.06 * settleW + 0.22 * sleepW, hindSide * 0.32 * sleepW, 0];
-    // Fold forelegs cleanly tucked back underneath the sternum right along y=0 (zero underground shin stab!).
+    // Fold forelegs cleanly tucked back underneath the sternum within rig_topologies carpus ROM [0, 1.85].
     for (const [side, s] of [['FL', -1], ['FR', 1]]) {
-      eulers[`leg_${side}_upper`] = [-1.18 * settleW, 0, s * 0.12 * settleW];
-      eulers[`leg_${side}_lower`] = [2.26 * settleW, 0, 0];
-      eulers[`foot_${side}`] = [-0.82 * settleW, 0, 0];
+      eulers[`leg_${side}_upper`] = [-1.02 * settleW, 0, s * 0.12 * settleW];
+      eulers[`leg_${side}_lower`] = [1.82 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [-0.78 * settleW, 0, 0];
     }
     eulers.leg_BL_upper = [-0.82 * settleW, hindSide * 0.12 * settleW, -0.22 * settleW + hindSide * 0.08 * settleW];
     eulers.leg_BL_lower = [-0.88 * settleW, 0, 0];

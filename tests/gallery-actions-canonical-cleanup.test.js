@@ -434,6 +434,239 @@ test('Async hydration deterministically rebuilds grouped #preview-controls and S
   }
 });
 
+test('Full 408-creature catalog passes topology, deduplication, budget, and cross-species leak gates', async () => {
+  const mp = parseMotionProgramV2(
+    fs.readFileSync(path.join(REPO_ROOT, 'public/data/motion_library/motion_program.v2.json'), 'utf8')
+  );
+  await loadMotionLibraryRules('./data/motion_library');
+
+  const targetCats = new Set(['creature', 'fauna', 'pet']);
+  const items = [];
+  for (const rec of packSources()) {
+    const pack = await readDescriptor(rec);
+    for (const e of pack.entries || []) {
+      const cat = e.category || e.domain || pack.domain || 'unknown';
+      if (targetCats.has(cat)) items.push({ entry: e, cat, packId: rec.packId });
+    }
+  }
+  assert.equal(items.length, 408, 'Expected all 408 gallery creatures (creature + fauna + pet)');
+
+  const leakRules = [
+    {
+      name: 'bovid_swine_leak',
+      match: (s) =>
+        /(?:^|[^a-z0-9])(?:cow|ox|oxen|bull|sheep|goat|yak|camel|dromedary|alpaca|llama|bighorn|ram|ewe|cattle|buffalo|bison|lamb|aurochs)(?:$|[^a-z0-9])/.test(s) &&
+        !/(?:^|[^a-z0-9])(?:goatman|boar|wildboar|pig|piglet|hog|swine|warthog|tusker|minotaur|bullfrog)(?:$|[^a-z0-9])/.test(s),
+      forbid: ['forage_snout_root', 'tusk_gore_upward', 'snout_root_soil', 'tusk_gore', 'mud_wallow_roll', 'boar_mud_wallow', 'tusk_scrape'],
+    },
+    {
+      name: 'equine_leak',
+      match: (s) =>
+        /(?:^|[^a-z0-9])(?:horse|steed|destrier|pony|warhorse|mare|stallion|donkey|burro|mule|mustang)(?:$|[^a-z0-9])/.test(s) &&
+        !/(?:^|[^a-z0-9])(?:seahorse|centaur)(?:$|[^a-z0-9])/.test(s),
+      forbid: ['forage_snout_root', 'tusk_gore_upward', 'snout_root_soil', 'tusk_gore', 'mud_wallow_roll', 'ruminate_cud_chew', 'antler_clash_charge', 'horn_sweep_charge'],
+    },
+    {
+      name: 'swine_ruminant_leak',
+      match: (s) =>
+        /(?:^|[^a-z0-9])(?:boar|wildboar|pig|piglet|hog|swine|warthog|tusker)(?:$|[^a-z0-9])/.test(s) &&
+        !/(?:^|[^a-z0-9])(?:boarfolk|pigeon)(?:$|[^a-z0-9])/.test(s),
+      forbid: ['ruminate_cud_chew', 'antler_clash_charge', 'stotting_flee_leap', 'graze_head_low', 'grazing_alert_snap'],
+    },
+    {
+      name: 'slime_leak',
+      match: (_s, clade) => clade === 'amorphous_slime_elemental',
+      forbid: ['spore_shriek_pulse', 'swim_cruise', 'swim_burst_dart', 'fly_flap', 'fly_glide', 'takeoff_thrust', 'graze_head_low', 'ruminate_cud_chew', 'forage_snout_root', 'tusk_gore_upward'],
+    },
+    {
+      name: 'wingless_arthropod_leak',
+      match: (s, clade) =>
+        (clade === 'arachnid_insect' || clade === 'crustacean_crab') &&
+        !/(?:^|[^a-z0-9])(?:wasp|bee|honeybee|hornet|moth|butterfly|dragonfly|fly|mosquito|gnat|locust|cicada|firefly|winged|mantis)(?:$|[^a-z0-9])/.test(s),
+      forbid: ['fly_flap', 'fly_glide', 'takeoff_thrust', 'land_flare', 'soar_hover_intimidate', 'raptor_talon_dive', 'preen_wing_feather', 'ruminate_cud_chew'],
+    },
+    {
+      name: 'aquatic_non_glider_leak',
+      match: (s, clade) => clade === 'aquatic_swimmer' && !/(?:glider|galewing|wingsand|magstorm|flying)/i.test(s),
+      forbid: ['graze_head_low', 'ruminate_cud_chew', 'forage_snout_root', 'tusk_gore_upward', 'antler_clash_charge', 'fly_flap', 'fly_glide', 'takeoff_thrust', 'preen_wing_feather'],
+    },
+    {
+      name: 'carnivore_leak',
+      match: (_s, clade) => ['wolf_canid', 'cat_felid', 'bear_ursid', 'mustelid_otter'].includes(clade),
+      forbid: ['ruminate_cud_chew', 'antler_clash_charge', 'forage_snout_root', 'snout_root_soil', 'tusk_gore_upward', 'stotting_flee_leap', 'preen_wing_feather', 'fly_flap'],
+    },
+    {
+      name: 'proboscidean_leak',
+      match: (_s, clade) => clade === 'megafauna_proboscidean',
+      forbid: ['ruminate_cud_chew', 'rear_double_kick', 'tusk_gore_upward', 'forage_snout_root', 'snout_root_soil', 'gallop_bound', 'antler_clash_charge'],
+    },
+    {
+      name: 'undead_construct_leak',
+      match: (_s, clade) => ['skeleton_undead', 'construct_golem'].includes(clade),
+      forbid: ['ruminate_cud_chew', 'forage_snout_root', 'drink_lap_water', 'tantrum_stomp_flail', 'celebrate_camp_dance', 'cower_scurry_flee', 'preen_wing_feather'],
+    },
+    {
+      name: 'humanoid_animal_leak',
+      match: (_s, clade) => clade === 'humanoid',
+      forbid: ['ruminate_cud_chew', 'graze_head_low', 'forage_snout_root', 'preen_wing_feather', 'web_weave_abdomen', 'lateral_scuttle', 'serpentine_slither', 'antler_clash_charge', 'hiss_arch_back', 'tantrum_stomp_flail'],
+    },
+    {
+      name: 'avian_leak',
+      match: (_s, clade) => clade === 'bird_raptor' || clade === 'poultry_waterfowl_songbird',
+      forbid: ['gallop_bound', 'forage_snout_root', 'snout_root_soil', 'ruminate_cud_chew', 'antler_clash_charge', 'tusk_gore_upward', 'pack_howl_sky', 'hiss_arch_back'],
+    },
+    {
+      name: 'herp_leak',
+      match: (_s, clade) => ['lizardfolk_reptile', 'draconic_wyrm_serpent', 'chelonian_turtle', 'amphibian_frog'].includes(clade),
+      forbid: ['gallop_bound', 'antler_clash_charge', 'ruminate_cud_chew', 'forage_snout_root', 'tusk_gore_upward', 'preen_wing_feather', 'pack_howl_sky', 'hiss_arch_back'],
+    },
+    {
+      name: 'dragon_leak',
+      match: (_s, clade) => clade === 'dragon',
+      forbid: ['tantrum_stomp_flail', 'celebrate_camp_dance', 'cower_scurry_flee', 'preen_wing_feather', 'ruminate_cud_chew', 'forage_snout_root', 'antler_clash_charge'],
+    },
+    {
+      name: 'botanical_leak',
+      match: (_s, clade) => clade === 'botanical_treant_mandrake',
+      forbid: ['fly_flap', 'preen_wing_feather', 'ruminate_cud_chew', 'forage_snout_root', 'tusk_gore_upward', 'antler_clash_charge', 'draconic_wing_mantle', 'draconic_breath_charge'],
+    },
+  ];
+
+  for (const { entry } of items) {
+    const topo = inferMotionTopology(mp, {
+      assetId: entry.id,
+      speciesId: entry.speciesId,
+      preset: entry.motionFit?.preset ?? entry.anatomicalPreset,
+      archetype: entry.motionProfile?.archetype ?? entry.archetype,
+      speciesTaxonomy: entry.speciesTaxonomy,
+      clade: entry.motionProfile?.clade,
+    });
+    assert.ok(topo !== null, `${entry.id} must resolve to a non-null topology from metadata`);
+
+    const mlClade = resolveMotionLibraryClade({ entry })?.id || null;
+    const cp = getCladeShowcaseActions({ entry }, []);
+    const actions = deduplicateCanonicalActions(
+      cp.actions.map((ext) => ({
+        ...ext,
+        sourceLayer: ext.fromSpeciesActionClip ? 'species' : ext.fromMotionLibrary ? 'ml72' : 'turn24',
+        isExtended: !ext.fromSpeciesActionClip,
+        group: ext.group || classifyActionGroup(ext.key, ext),
+      })),
+      { maxCount: 16 }
+    );
+    assert.ok(actions.length <= 16, `${entry.id} exceeded 16 action budget (${actions.length})`);
+
+    const seenLabels = new Set();
+    const seenIds = new Set();
+    for (const act of actions) {
+      const lbl = String(act.label || '').trim();
+      assert.equal(seenLabels.has(lbl), false, `${entry.id} duplicate labelZh ${lbl}`);
+      assert.equal(seenIds.has(act.key), false, `${entry.id} duplicate action id ${act.key}`);
+      seenLabels.add(lbl);
+      seenIds.add(act.key);
+    }
+
+    const probe = [entry.id, entry.familyId || entry.creatureMeta?.familyId || '', entry.creatureMeta?.species || '', entry.nameEn || entry.name || '']
+      .join(' ')
+      .toLowerCase();
+    for (const rule of leakRules) {
+      if (!rule.match(probe, mlClade)) continue;
+      for (const forbidden of rule.forbid) {
+        assert.equal(seenIds.has(forbidden), false, `[${rule.name}] ${entry.id} leaked ${forbidden}`);
+      }
+    }
+  }
+});
+
+test('Kinematic sanity across all 11 canonical topologies, unprofiled birds, combat aliases, and Soft-IK transitions', async () => {
+  const mp = parseMotionProgramV2(
+    fs.readFileSync(path.join(REPO_ROOT, 'public/data/motion_library/motion_program.v2.json'), 'utf8')
+  );
+  await loadMotionLibraryRules('./data/motion_library');
+
+  const reps = [
+    { id: 'cfam_goblin_camp_scavenger', topo: 'humanoid', clips: ['walk', 'overhead_heavy_smash', 'slash_horizontal', 'nimble_double_stab'] },
+    { id: 'c5_fau_wetland_grey_crane', topo: 'avian', clips: ['idle', 'walk', 'sleep'] },
+    { id: 'c3_sk_fauna_steppe_wild_mustang', topo: 'equine', clips: ['walk', 'gallop', 'sleep'] },
+    { id: 'c2_fauna_highland_wool_sheep', topo: 'ruminant', clips: ['walk', 'gallop', 'sleep'] },
+    { id: 'cfam_wolf_grey_pack', topo: 'canid_felid', clips: ['walk', 'run', 'sleep'] },
+    { id: 'c2_fauna_bramble_wild_boar', topo: 'swine_bear', clips: ['walk', 'sleep'] },
+    { id: 'c7_apex_frostwing_icedrake', topo: 'winged_drake', clips: ['walk', 'sleep'] },
+    { id: 'c6_mhe_sandstone_boa', topo: 'serpentine', clips: ['idle', 'sleep'] },
+    { id: 'c2_fauna_pond_green_frog', topo: 'aquatic', clips: ['backstep', 'swim'] },
+    { id: 'cfam_spider_cave_weaver', topo: 'arachnid', clips: ['idle', 'scuttle'] },
+    { id: 'cfam_slime_mire_gel', topo: 'slime_amorphous', clips: ['idle', 'sleep'] },
+  ];
+
+  const entries = await loadEntriesById(reps.map((r) => r.id));
+  assert.equal(entries.size, reps.length, 'All 11 topology representatives must load');
+
+  for (const rep of reps) {
+    const entry = entries.get(rep.id);
+    const handle = entry.buildVisual({ lodLevel: 1 });
+    const cv = convertHandleToThreeGroup(handle, false, 1, entry);
+    const subj = { entry, handle };
+    const cf = new CreaturePoseCrossfader(cv.group);
+    const stab = new ShowcaseAnatomicalStabilizer(cv.group, subj);
+    const softIk = new ShowcaseSoftIkRig(cv.group, subj);
+    const driver = new ExtendedCreatureCueDriver(cv.group, cf, subj);
+    const stage = new MotionStageV2({
+      program: mp,
+      rootGroup: cv.group,
+      handle,
+      subject: subj,
+      legacyHooks: { stabilizer: stab, softIkRig: softIk, crossfader: cf, cueDriver: driver },
+    });
+
+    try {
+      assert.equal(stage.topology, rep.topo, `${rep.id} stage topology mismatch`);
+      for (const clip of rep.clips) {
+        cf.restoreRestPose();
+        const setRes = stage.setClip(clip);
+        if (rep.topo === 'humanoid' && ['overhead_heavy_smash', 'slash_horizontal', 'nimble_double_stab'].includes(clip)) {
+          assert.equal(setRes.ok, true, `${rep.id} ${clip} must animate with default preview equipment`);
+        }
+        let prevFl = null;
+        for (let f = 0; f < 24; f += 1) {
+          const t = f * 0.05;
+          const tickRes = stage.tick(0.05);
+          if (tickRes?.route !== 'v2') {
+            handle.animate(t, clip, previewTiming(handle, clip, t));
+            stab.stabilize(clip, 0.05, t);
+            softIk.applySoftIk(cv.group, t, clip, 0.05, 0);
+          }
+          cv.group.traverse((n) => {
+            if (n === cv.group || n.isMesh || !n.name) return;
+            assert.equal(
+              Number.isFinite(n.rotation.x) && Number.isFinite(n.rotation.y) && Number.isFinite(n.rotation.z),
+              true,
+              `${rep.id} ${clip} NaN on ${n.name}`
+            );
+            if (rep.id === 'c2_fauna_highland_wool_sheep' && clip === 'sleep' && /^leg_(FL|FR)_lower$/.test(n.name)) {
+              assert.ok(n.rotation.x >= 0 && n.rotation.x <= 1.86, `${rep.id} sleep carpus out of ROM: ${n.rotation.x}`);
+            }
+          });
+          if (rep.id === 'c2_fauna_pond_green_frog' && clip === 'backstep') {
+            const fl = cv.group.getObjectByName('leg_FL_lower');
+            if (fl && prevFl !== null && f >= 2) {
+              assert.ok(Math.abs(fl.rotation.x - prevFl) < 0.95, `frog backstep leg_FL_lower snapped: ${prevFl} -> ${fl.rotation.x}`);
+            }
+            if (fl) prevFl = fl.rotation.x;
+          }
+        }
+      }
+    } finally {
+      stage.dispose();
+      driver.dispose();
+      softIk.dispose();
+      stab.dispose();
+      cf.dispose();
+      cv.dispose();
+      handle.dispose?.();
+    }
+  }
+});
+
 test('All modified files satisfy strict character, CSS, and pack-import hygiene', () => {
   const files = [
     'src/core/creature_motion/MotionProgramRuntime.js',
@@ -447,6 +680,7 @@ test('All modified files satisfy strict character, CSS, and pack-import hygiene'
     'src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_obsidian_boar.js',
     'data/motion_library/v2/rig_topologies.json',
     'data/motion_library/clade_dignity_matrix_26.json',
+    'scripts/engineering/check-gallery-creatures-3d.mjs',
     'tests/gallery-actions-canonical-cleanup.test.js',
   ];
   const emojiRe = /\p{Extended_Pictographic}/u;

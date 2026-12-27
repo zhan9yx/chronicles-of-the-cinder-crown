@@ -167,6 +167,17 @@ export const CURATED_SHOWCASE_COMBAT_SET_IDS = Object.freeze([
 ]);
 
 const COMBAT_SET_OPTION_BY_ID = new Map(HUMANOID_COMBAT_SET_OPTIONS.map((o) => [o.id, o]));
+const COMBAT_ALIAS_DEFAULT_SET = Object.freeze({
+  slash_horizontal: '1h_sword',
+  attack_sweep: '1h_sword',
+  heroic_slash: '1h_sword',
+  overhead_heavy_smash: '2h_hammer',
+  attack_smash: '2h_hammer',
+  attack_cleave: '2h_greatsword',
+  nimble_double_stab: 'dagger_dual',
+  attack_thrust: 'polearm_spear',
+  attack_cast: 'magic_staff',
+});
 const QUADRUPED_TOPOLOGY_SET = new Set(QUADRUPED_TOPOLOGIES);
 const FACIAL_BONE_SET = new Set(FACIAL_CHANNEL_BONES);
 const VALID_MODES = new Set(Object.values(PRESENTATION_MODES));
@@ -936,6 +947,7 @@ export class MotionStageV2 {
     this._equipment = this._activeCombatSetId
       ? defaultEquipmentForCombatSet(this._activeCombatSetId, options.equipment)
       : options.equipment ?? null;
+    this._equipmentIsImplicit = false;
     this._environment = {
       surface: 'land',
       groundYM: this._groundYM,
@@ -1241,6 +1253,7 @@ export class MotionStageV2 {
     const cleanId = String(setId).trim().toLowerCase();
     this._activeCombatSetId = cleanId;
     this._equipment = defaultEquipmentForCombatSet(cleanId, equipmentOverride || undefined);
+    this._equipmentIsImplicit = false;
     this._combatLoopEnabled = Boolean(loop);
     if (activate) {
       this.setClip(cleanId, { combatSetId: cleanId, equipment: this._equipment, resetTimeline: true });
@@ -1250,12 +1263,14 @@ export class MotionStageV2 {
     return this._activeCombatSetId;
   }
 
-  triggerCombatAction({ setId = this._activeCombatSetId, loop = this._combatLoopEnabled, equipment = null } = {}) {
+  triggerCombatAction({ setId = this._activeCombatSetId, loop = this._combatLoopEnabled, equipment = null, implicitPreview = this._equipmentIsImplicit } = {}) {
     const targetId = setId ?? this._activeClip;
     if (equipment) {
       this._equipment = defaultEquipmentForCombatSet(targetId, equipment);
-    } else if (!this._equipment && COMBAT_SET_OPTION_BY_ID.has(String(targetId).toLowerCase())) {
+      this._equipmentIsImplicit = false;
+    } else if ((!this._equipment || this._equipmentIsImplicit) && COMBAT_SET_OPTION_BY_ID.has(String(targetId).toLowerCase())) {
       this._equipment = defaultEquipmentForCombatSet(targetId);
+      this._equipmentIsImplicit = Boolean(implicitPreview);
     }
     this._combatLoopEnabled = Boolean(loop);
     this._combatInterruptStartedMs = null;
@@ -1310,14 +1325,30 @@ export class MotionStageV2 {
     this._clipStartedMs = this._simMs;
     this._activeRestIntent = options.restIntent ?? null;
 
+    const nextClipLower = nextClip.toLowerCase();
+    const aliasCombatSetForNext = this.isHumanoid ? COMBAT_ALIAS_DEFAULT_SET[nextClipLower] ?? null : null;
     if (options.combatSetId !== undefined) {
       this._activeCombatSetId = options.combatSetId;
-    } else if (this.isHumanoid && COMBAT_SET_OPTION_BY_ID.has(nextClip.toLowerCase())) {
-      this._activeCombatSetId = nextClip.toLowerCase();
+    } else if (this.isHumanoid && COMBAT_SET_OPTION_BY_ID.has(nextClipLower)) {
+      this._activeCombatSetId = nextClipLower;
       if (!options.equipment) {
         this._equipment = defaultEquipmentForCombatSet(this._activeCombatSetId);
+        this._equipmentIsImplicit = false;
       }
-    } else if (!COMBAT_SET_OPTION_BY_ID.has(nextClip.toLowerCase())) {
+    } else if (aliasCombatSetForNext) {
+      this._activeCombatSetId = null;
+      if (!options.equipment && (!this._equipment || this._equipmentIsImplicit)) {
+        this._equipment = defaultEquipmentForCombatSet(aliasCombatSetForNext);
+        this._equipmentIsImplicit = true;
+      }
+      this._combatTimeline = null;
+      this._combatPhase = null;
+      this._combatPhaseU = 0;
+    } else if (!COMBAT_SET_OPTION_BY_ID.has(nextClipLower)) {
+      if (!options.equipment && this._equipmentIsImplicit) {
+        this._equipment = null;
+        this._equipmentIsImplicit = false;
+      }
       this._combatTimeline = null;
       this._combatPhase = null;
       this._combatPhaseU = 0;
@@ -1325,6 +1356,7 @@ export class MotionStageV2 {
 
     if (options.equipment) {
       this._equipment = { ...options.equipment };
+      this._equipmentIsImplicit = false;
     }
     if (options.environment) {
       this._environment = { ...this._environment, ...options.environment };
@@ -1360,7 +1392,11 @@ export class MotionStageV2 {
 
     if (resolved.route === 'v2' && resolved.kind === 'combat') {
       if (options.resetTimeline !== false || !this._combatTimeline || this._combatTimeline.skillId !== resolved.combatSetId) {
-        this.triggerCombatAction({ setId: resolved.combatSetId, loop: this._combatLoopEnabled });
+        this.triggerCombatAction({
+          setId: resolved.combatSetId,
+          loop: this._combatLoopEnabled,
+          implicitPreview: Boolean(this._equipmentIsImplicit && !options.equipment),
+        });
       }
     }
 
@@ -1394,16 +1430,28 @@ export class MotionStageV2 {
         ? Boolean(options.preferV2Posture)
         : !Boolean(options.hasPreviewGauge);
 
+    const clipLower = this._activeClip.toLowerCase();
+    const aliasCombatSet = this.isHumanoid ? COMBAT_ALIAS_DEFAULT_SET[clipLower] ?? null : null;
+    const directCombatSet = this.isHumanoid && COMBAT_SET_OPTION_BY_ID.has(clipLower) ? clipLower : null;
+    const implicitCombatSet = !options.equipment && !this._equipment && options.strictEquipment !== true
+      ? (directCombatSet ?? aliasCombatSet)
+      : null;
+    const effectiveEquipment = options.equipment ?? this._equipment ?? (implicitCombatSet ? defaultEquipmentForCombatSet(implicitCombatSet) : undefined);
+
     const request = {
       activity: this._activeClip,
-      ...(this._activeCombatSetId && this._activeClip.toLowerCase() === this._activeCombatSetId ? { combatSetId: this._activeCombatSetId } : {}),
+      ...(this._activeCombatSetId && clipLower === this._activeCombatSetId
+        ? { combatSetId: this._activeCombatSetId }
+        : implicitCombatSet
+          ? { combatSetId: implicitCombatSet }
+          : {}),
       topology: this.topology,
       speciesId: this.speciesId,
       assetId: this._handle?.assetId ?? this._subject?.entry?.id ?? this.speciesId,
       presentationMode: this._presentationMode,
       preferV2Posture,
       restIntent: options.restIntent ?? this._activeRestIntent,
-      equipment: this._equipment ?? undefined,
+      equipment: effectiveEquipment,
       environment: this._environment,
       boundAnchors: this._rig?.bindPose?.boundAnchors ?? [],
     };
