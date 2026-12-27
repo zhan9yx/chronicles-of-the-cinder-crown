@@ -577,9 +577,14 @@ pub(crate) fn parse_loadout_op(dict: &VarDictionary) -> Result<LoadoutOp, Subsys
 fn snake_to_camel_appearance_key(k: &str) -> &str {
     match k {
         "face_preset_id" => "facePresetId",
+        "face_style" => "faceStyle",
+        "eye_shape_id" => "eyeShapeId",
+        "nose_style_id" => "noseStyleId",
+        "mouth_style_id" => "mouthStyleId",
         "hairstyle_id" => "hairstyleId",
         "eyebrow_id" => "eyebrowId",
         "beard_id" => "beardId",
+        "face_accessory_id" => "faceAccessoryId",
         "ear_horn_attachment_id" => "earHornAttachmentId",
         "body_profile" => "bodyProfile",
         "reference_stature_m" => "referenceStatureM",

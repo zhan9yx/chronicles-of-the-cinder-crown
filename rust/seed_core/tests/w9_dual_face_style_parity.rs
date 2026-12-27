@@ -15,11 +15,13 @@ use serde_json::json;
 use seed_core::character_v2::appearance::{
     AppearanceDraft, AppearanceError, validate_eight_axis_appearance,
 };
+use seed_core::character_v2::transactions::{AppearanceEditOp, AppearancePatch};
 use seed_core::character_v2::{
     AppearanceRecipeV2, BodyArchetypeV2, BodyProfileRecipe, CANONICAL_RIG_VERSION_V2,
     CHARACTER_V2_SCHEMA_VERSION, CharacterContractError, DEFAULT_FACE_STYLE, EyePupilStyle,
     FACE_STYLE_ALLOWLIST_2, default_face_style, validate_appearance_recipe,
 };
+use seed_core::seed_subsystem_bridge::SeedSubsystemHub;
 
 fn sample_recipe(face_style: &str) -> AppearanceRecipeV2 {
     AppearanceRecipeV2 {
@@ -178,3 +180,91 @@ fn appearance_draft_supports_live_face_style_toggle_commit_and_cancel() {
     assert!(bad_draft.validate_eight_axes().is_err());
     assert!(bad_draft.commit().is_err());
 }
+
+#[test]
+fn appearance_patch_supports_dual_face_style_and_facial_axes_via_hub() {
+    let mut hub = SeedSubsystemHub::new_from_seed(20261227);
+    let initial = sample_recipe("sculpted_c3");
+    hub.register_character_v2(initial.clone())
+        .expect("register hero for patch parity test");
+
+    // 1. Patch faceStyle sculpted_c3 -> planar_noir plus all 4 facial axes via hub.
+    let patch_to_planar: AppearancePatch = serde_json::from_value(json!({
+        "faceStyle": "planar_noir",
+        "eyeShapeId": "deep_hooded_03",
+        "noseStyleId": "broad_hearth_03",
+        "mouthStyleId": "firm_stern_03",
+        "faceAccessoryId": "acc_eyepatch_left_01"
+    }))
+    .expect("deserialize camelCase AppearancePatch");
+
+    let (rcpt1, replay1) = hub
+        .update_character_appearance(
+            "cmd_hub_patch_planar_01",
+            &initial.actor_id,
+            Some(1),
+            AppearanceEditOp::Patch(patch_to_planar),
+        )
+        .expect("hub patch planar_noir succeeds");
+    assert!(!replay1);
+    assert_eq!(rcpt1.committed_revision, 2);
+
+    let view1 = hub
+        .get_character_appearance(&initial.actor_id)
+        .expect("query hero after patch");
+    assert_eq!(view1.recipe.face_style, "planar_noir");
+    assert_eq!(view1.recipe.effective_eye_shape_id(), "deep_hooded_03");
+    assert_eq!(view1.recipe.effective_nose_style_id(), "broad_hearth_03");
+    assert_eq!(view1.recipe.effective_mouth_style_id(), "firm_stern_03");
+    assert_eq!(
+        view1.recipe.effective_face_accessory_id(),
+        Some("acc_eyepatch_left_01")
+    );
+    validate_eight_axis_appearance(&view1.recipe).expect("patched recipe passes 8-axis validation");
+
+    // 2. Patch faceStyle planar_noir -> sculpted_c3 and clear faceAccessoryId via JSON null.
+    let patch_to_c3: AppearancePatch = serde_json::from_value(json!({
+        "faceStyle": "sculpted_c3",
+        "faceAccessoryId": null
+    }))
+    .expect("deserialize clear AppearancePatch");
+    let (rcpt2, _) = hub
+        .update_character_appearance(
+            "cmd_hub_patch_c3_02",
+            &initial.actor_id,
+            Some(2),
+            AppearanceEditOp::Patch(patch_to_c3),
+        )
+        .expect("hub patch back to sculpted_c3 succeeds");
+    assert_eq!(rcpt2.committed_revision, 3);
+
+    let view2 = hub
+        .get_character_appearance(&initial.actor_id)
+        .expect("query hero after second patch");
+    assert_eq!(view2.recipe.face_style, "sculpted_c3");
+    assert_eq!(view2.recipe.effective_face_accessory_id(), None);
+    assert_eq!(view2.recipe.effective_eye_shape_id(), "deep_hooded_03");
+
+    // 3. Invalid faceStyle patch fails closed with zero state mutation.
+    let digest_before = view2.record_digest.clone();
+    let bad_err = hub
+        .update_character_appearance(
+            "cmd_hub_patch_bad_style_03",
+            &initial.actor_id,
+            Some(3),
+            AppearanceEditOp::Patch(AppearancePatch {
+                face_style: Some("unsupported_style_99".to_string()),
+                ..Default::default()
+            }),
+        )
+        .expect_err("invalid faceStyle patch must fail closed");
+    assert_eq!(bad_err.error_code(), "appearance_contract_violation");
+
+    let view_after = hub
+        .get_character_appearance(&initial.actor_id)
+        .expect("query hero after rejected patch");
+    assert_eq!(view_after.appearance_revision, 3);
+    assert_eq!(view_after.record_digest, digest_before);
+    assert_eq!(view_after.recipe.face_style, "sculpted_c3");
+}
+

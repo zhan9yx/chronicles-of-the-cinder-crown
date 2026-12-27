@@ -1492,9 +1492,14 @@ func build_default_hero_recipe_v2(race_spec: Dictionary) -> Dictionary:
 		"heightScale": snappedf(float(h_permille) / 1000.0, 0.001),
 		"heightCm": h_cm,
 		"facePresetId": "face_default_01",
+		"faceStyle": CharacterSaveAdapter.DEFAULT_FACE_STYLE,
+		"eyeShapeId": CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID,
+		"noseStyleId": CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID,
+		"mouthStyleId": CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID,
 		"hairstyleId": "c6_rc_hair_wavy_short",
 		"eyebrowId": "brow_natural_01",
 		"beardId": null,
+		"faceAccessoryId": null,
 		"earHornAttachmentId": null,
 		"skinToneHex": "#dca57c",
 		"hairColorHex": "#2b211a",
@@ -1569,6 +1574,21 @@ func normalize_hero_recipe_v2(raw_recipe: Dictionary, bump_revision: bool = fals
 			for pk: Variant in (raw_recipe[k] as Dictionary).keys():
 				pc[str(pk)] = str((raw_recipe[k] as Dictionary)[pk])
 			merged["paletteChannels"] = pc
+		elif ks == "face_style":
+			if not raw_recipe.has("faceStyle"):
+				merged["faceStyle"] = raw_recipe[k]
+		elif ks == "eye_shape_id":
+			if not raw_recipe.has("eyeShapeId"):
+				merged["eyeShapeId"] = raw_recipe[k]
+		elif ks == "nose_style_id":
+			if not raw_recipe.has("noseStyleId"):
+				merged["noseStyleId"] = raw_recipe[k]
+		elif ks == "mouth_style_id":
+			if not raw_recipe.has("mouthStyleId"):
+				merged["mouthStyleId"] = raw_recipe[k]
+		elif ks == "face_accessory_id":
+			if not raw_recipe.has("faceAccessoryId"):
+				merged["faceAccessoryId"] = raw_recipe[k]
 		else:
 			merged[ks] = raw_recipe[k]
 
@@ -1621,6 +1641,7 @@ func normalize_hero_recipe_v2(raw_recipe: Dictionary, bump_revision: bool = fals
 	if not CharacterSaveAdapter.VALID_EYE_PUPIL_STYLES.has(pupil_s):
 		pupil_s = "round"
 	merged["eyePupilStyle"] = pupil_s
+	_normalize_dual_face_and_8axis_fields(merged)
 	merged["generatorVersion"] = maxi(1, int(merged.get("generatorVersion", 1)))
 
 	var prev_rev: int = int(base.get("revision", 1))
@@ -2003,9 +2024,58 @@ func normalize_npc_recipe_for_adapter(
 		r[hk] = hv if CharacterSaveAdapter.is_valid_hex_color(hv) else "#554433"
 	var pstyle: String = str(r.get("eyePupilStyle", identity.get("eye_pupil_style", "round"))).strip_edges().to_lower()
 	r["eyePupilStyle"] = pstyle if CharacterSaveAdapter.VALID_EYE_PUPIL_STYLES.has(pstyle) else "round"
+	_normalize_dual_face_and_8axis_fields(r, identity)
 	r["generatorVersion"] = maxi(1, int(r.get("generatorVersion", 1)))
 	r["revision"] = maxi(1, int(r.get("revision", 1)))
 	return CharacterSaveAdapter.canonicalize_json(r) as Dictionary
+
+
+func _normalize_dual_face_and_8axis_fields(recipe: Dictionary, fallback: Dictionary = {}) -> void:
+	var raw_fs: Variant = recipe.get("faceStyle", null)
+	if raw_fs == null or str(raw_fs).strip_edges().is_empty():
+		raw_fs = recipe.get("face_style", fallback.get("face_style", fallback.get("faceStyle", CharacterSaveAdapter.DEFAULT_FACE_STYLE)))
+	var fs_s: String = str(raw_fs).strip_edges().to_lower() if raw_fs != null else CharacterSaveAdapter.DEFAULT_FACE_STYLE
+	recipe["faceStyle"] = fs_s if CharacterSaveAdapter.VALID_FACE_STYLES.has(fs_s) else CharacterSaveAdapter.DEFAULT_FACE_STYLE
+	recipe.erase("face_style")
+
+	var raw_es: Variant = recipe.get("eyeShapeId", null)
+	if raw_es == null or str(raw_es).strip_edges().is_empty():
+		raw_es = recipe.get("eye_shape_id", fallback.get("eye_shape_id", fallback.get("eyeShapeId", CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID)))
+	var es_s: String = str(raw_es).strip_edges() if raw_es != null else CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID
+	recipe["eyeShapeId"] = es_s if CharacterSaveAdapter.VALID_EYE_SHAPE_IDS.has(es_s) else CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID
+	recipe.erase("eye_shape_id")
+
+	var raw_ns: Variant = recipe.get("noseStyleId", null)
+	if raw_ns == null or str(raw_ns).strip_edges().is_empty():
+		raw_ns = recipe.get("nose_style_id", fallback.get("nose_style_id", fallback.get("noseStyleId", CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID)))
+	var ns_s: String = str(raw_ns).strip_edges() if raw_ns != null else CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID
+	recipe["noseStyleId"] = ns_s if CharacterSaveAdapter.VALID_NOSE_STYLE_IDS.has(ns_s) else CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID
+	recipe.erase("nose_style_id")
+
+	var raw_ms: Variant = recipe.get("mouthStyleId", null)
+	if raw_ms == null or str(raw_ms).strip_edges().is_empty():
+		raw_ms = recipe.get("mouth_style_id", fallback.get("mouth_style_id", fallback.get("mouthStyleId", CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID)))
+	var ms_s: String = str(raw_ms).strip_edges() if raw_ms != null else CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID
+	recipe["mouthStyleId"] = ms_s if CharacterSaveAdapter.VALID_MOUTH_STYLE_IDS.has(ms_s) else CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID
+	recipe.erase("mouth_style_id")
+
+	var raw_fa: Variant = recipe.get("faceAccessoryId", null)
+	if raw_fa == null:
+		if recipe.has("face_accessory_id"):
+			raw_fa = recipe.get("face_accessory_id", null)
+		elif fallback.has("face_accessory_3d_id") and not str(fallback.get("face_accessory_3d_id", "")).strip_edges().is_empty():
+			raw_fa = fallback.get("face_accessory_3d_id", null)
+		elif fallback.has("faceAccessoryId"):
+			raw_fa = fallback.get("faceAccessoryId", null)
+		elif fallback.has("face_accessory_id"):
+			raw_fa = fallback.get("face_accessory_id", null)
+	var fa_out: Variant = null
+	if raw_fa != null:
+		var fa_s: String = str(raw_fa).strip_edges()
+		if not fa_s.is_empty() and fa_s.to_lower() != "none" and CharacterSaveAdapter.VALID_FACE_ACCESSORY_IDS.has(fa_s):
+			fa_out = fa_s
+	recipe["faceAccessoryId"] = fa_out
+	recipe.erase("face_accessory_id")
 
 
 func has_active_rust_character_bridge() -> bool:
@@ -2102,16 +2172,64 @@ func create_new_game_character_via_customizer(edits: Dictionary, commit: bool = 
 		)
 	if edits.has("face_preset_id"):
 		cust.select_face_preset(str(edits["face_preset_id"]))
+	elif edits.has("facePresetId"):
+		cust.select_face_preset(str(edits["facePresetId"]))
+	if edits.has("face_style"):
+		cust.select_face_style(str(edits["face_style"]))
+	elif edits.has("faceStyle"):
+		cust.select_face_style(str(edits["faceStyle"]))
+	if edits.has("eye_shape_id"):
+		cust.select_eye_shape(str(edits["eye_shape_id"]))
+	elif edits.has("eyeShapeId"):
+		cust.select_eye_shape(str(edits["eyeShapeId"]))
+	if edits.has("eye_pupil_style"):
+		cust.select_eye_pupil_style(str(edits["eye_pupil_style"]))
+	elif edits.has("eyePupilStyle"):
+		cust.select_eye_pupil_style(str(edits["eyePupilStyle"]))
+	if edits.has("nose_style_id"):
+		cust.select_nose_style(str(edits["nose_style_id"]))
+	elif edits.has("noseStyleId"):
+		cust.select_nose_style(str(edits["noseStyleId"]))
+	if edits.has("mouth_style_id"):
+		cust.select_mouth_style(str(edits["mouth_style_id"]))
+	elif edits.has("mouthStyleId"):
+		cust.select_mouth_style(str(edits["mouthStyleId"]))
 	if edits.has("hairstyle_id"):
 		cust.select_hairstyle(str(edits["hairstyle_id"]))
+	elif edits.has("hairstyleId"):
+		cust.select_hairstyle(str(edits["hairstyleId"]))
 	if edits.has("eyebrow_id"):
 		cust.select_eyebrow(str(edits["eyebrow_id"]))
+	elif edits.has("eyebrowId"):
+		cust.select_eyebrow(str(edits["eyebrowId"]))
+	if edits.has("beard_id"):
+		cust.select_beard(edits["beard_id"])
+	elif edits.has("beardId"):
+		cust.select_beard(edits["beardId"])
+	if edits.has("face_accessory_id"):
+		cust.select_face_accessory(edits["face_accessory_id"])
+	elif edits.has("faceAccessoryId"):
+		cust.select_face_accessory(edits["faceAccessoryId"])
+	if edits.has("ear_horn_attachment_id"):
+		cust.select_ear_horn(edits["ear_horn_attachment_id"])
+	elif edits.has("earHornAttachmentId"):
+		cust.select_ear_horn(edits["earHornAttachmentId"])
+	if edits.has("tattoo_scar_id"):
+		cust.select_tattoo_scar(edits["tattoo_scar_id"])
+	elif edits.has("tattooScarId"):
+		cust.select_tattoo_scar(edits["tattooScarId"])
 	if edits.has("skin_color"):
 		cust.select_skin_color(str(edits["skin_color"]))
+	elif edits.has("skinToneHex"):
+		cust.select_skin_color(str(edits["skinToneHex"]))
 	if edits.has("hair_color"):
 		cust.select_hair_color(str(edits["hair_color"]))
+	elif edits.has("hairColorHex"):
+		cust.select_hair_color(str(edits["hairColorHex"]))
 	if edits.has("eye_iris_color"):
 		cust.select_eye_iris_color(str(edits["eye_iris_color"]))
+	elif edits.has("eyeIrisHex"):
+		cust.select_eye_iris_color(str(edits["eyeIrisHex"]))
 
 	if not commit:
 		var cancel_res: Dictionary = cust.cancel_changes()

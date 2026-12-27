@@ -28,6 +28,31 @@
       "browClearanceMinYM": 1.645
     }
   },
+  "defaultFaceStyle": "sculpted_c3",
+  "faceStyles": {
+    "sculpted_c3": {
+      "faceStyleId": "sculpted_c3",
+      "label": "Sculpted Rev C3",
+      "labelZh": "精雕微体素",
+      "visualMacroBlockV": 1,
+      "visualVoxelMeters": 0.01,
+      "eyeWidthV": 4,
+      "eyeHeightV": 2,
+      "recessDepthV": 1,
+      "description": "Approved Rev C3 symmetrical dual-exponent 0.010m head with 4x2 recessed Option B eyes and flush shutter eyelids."
+    },
+    "planar_noir": {
+      "faceStyleId": "planar_noir",
+      "label": "Planar Noir (Option A)",
+      "labelZh": "平面冷峻风",
+      "visualMacroBlockV": 2,
+      "visualVoxelMeters": 0.02,
+      "eyeWidthV": 2,
+      "eyeHeightV": 4,
+      "recessDepthV": 0,
+      "description": "Option A Shadows of Doubt clean planar noir head built from crisp 2x2x2 macro-voxel blocks on the shared 0.010m character grid with minimalist 2x4 graphic eyes and architectural fitted hair."
+    }
+  },
   "facePresets": {
     "steppe_heroic_01": {
       "facePresetId": "steppe_heroic_01",
@@ -160,6 +185,208 @@
       "lipWidthHalfV": 2,
       "browRestOffset": { "raiseV": 0, "tiltDeg": 6 },
       "paletteSlots": ["skin_base", "skin_warm", "skin_shadow", "iris_dark", "iris_bright"]
+    },
+    "coastal_angular_07": {
+      "facePresetId": "coastal_angular_07",
+      "label": "Coastal Angular",
+      "labelZh": "海风锐颌",
+      "jawWidthScale": 0.86,
+      "cheekWidthScale": 1.07,
+      "craniumWidthScale": 0.99,
+      "faceLengthScale": 1.05,
+      "chinForwardOffsetM": 0.009,
+      "cheekProminenceM": 0.012,
+      "jawExpFrontStart": 2.25,
+      "jawExpFrontEnd": 3.1,
+      "midfaceExpFront": 3.46,
+      "crownExpFrontEnd": 2.02,
+      "expBack": 2.05,
+      "browRidgeReliefV": 1,
+      "noseWidthV": 1,
+      "noseReliefV": 1,
+      "noseBridgeTopOffsetV": 0,
+      "lipWidthHalfV": 1,
+      "browRestOffset": { "raiseV": 0, "tiltDeg": 4 },
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow", "iris_dark", "iris_bright"]
+    },
+    "noble_chiseled_08": {
+      "facePresetId": "noble_chiseled_08",
+      "label": "Noble Chiseled",
+      "labelZh": "峻朗贵胄",
+      "jawWidthScale": 1.04,
+      "cheekWidthScale": 1.02,
+      "craniumWidthScale": 0.99,
+      "faceLengthScale": 1.07,
+      "chinForwardOffsetM": 0.012,
+      "cheekProminenceM": 0.01,
+      "jawExpFrontStart": 3.05,
+      "jawExpFrontEnd": 3.65,
+      "midfaceExpFront": 3.62,
+      "crownExpFrontEnd": 2.05,
+      "expBack": 2.05,
+      "browRidgeReliefV": 1,
+      "noseWidthV": 1,
+      "noseReliefV": 2,
+      "noseBridgeTopOffsetV": 0,
+      "lipWidthHalfV": 1,
+      "browRestOffset": { "raiseV": 0, "tiltDeg": 2 },
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow", "iris_dark", "iris_bright"]
+    }
+  },
+  "eyeShapes": {
+    "almond_neutral_01": {
+      "eyeShapeId": "almond_neutral_01",
+      "label": "Almond Neutral",
+      "labelZh": "杏仁常目",
+      "styleKind": "almond_neutral",
+      "wingDy": 0,
+      "upperHoodOutV": 0,
+      "lowerLidOutV": 0,
+      "paletteSlots": ["skin_base", "skin_shadow", "iris_dark", "iris_bright"]
+    },
+    "phoenix_upturned_02": {
+      "eyeShapeId": "phoenix_upturned_02",
+      "label": "Phoenix Upturned",
+      "labelZh": "丹凤扬眼",
+      "styleKind": "phoenix_upturned",
+      "wingDy": 1,
+      "upperHoodOutV": 0,
+      "lowerLidOutV": 0,
+      "paletteSlots": ["skin_base", "skin_shadow", "iris_dark", "iris_bright"]
+    },
+    "deep_hooded_03": {
+      "eyeShapeId": "deep_hooded_03",
+      "label": "Deep Hooded",
+      "labelZh": "深邃覆睑",
+      "styleKind": "deep_hooded",
+      "wingDy": 0,
+      "upperHoodOutV": 1,
+      "lowerLidOutV": 0,
+      "paletteSlots": ["skin_base", "skin_shadow", "iris_dark", "iris_bright"]
+    },
+    "wide_bright_04": {
+      "eyeShapeId": "wide_bright_04",
+      "label": "Wide Bright",
+      "labelZh": "澄明圆眸",
+      "styleKind": "wide_bright",
+      "wingDy": 0,
+      "upperHoodOutV": 0,
+      "lowerLidOutV": 0,
+      "paletteSlots": ["skin_base", "skin_shadow", "iris_dark", "iris_bright"]
+    },
+    "narrow_hawk_05": {
+      "eyeShapeId": "narrow_hawk_05",
+      "label": "Narrow Hawk",
+      "labelZh": "鹰隼锐目",
+      "styleKind": "narrow_hawk",
+      "wingDy": 0,
+      "upperHoodOutV": 1,
+      "lowerLidOutV": 1,
+      "paletteSlots": ["skin_base", "skin_shadow", "iris_dark", "iris_bright"]
+    },
+    "soft_droop_06": {
+      "eyeShapeId": "soft_droop_06",
+      "label": "Soft Droop",
+      "labelZh": "温柔下垂",
+      "styleKind": "soft_droop",
+      "wingDy": -1,
+      "upperHoodOutV": 0,
+      "lowerLidOutV": 0,
+      "paletteSlots": ["skin_base", "skin_shadow", "iris_dark", "iris_bright"]
+    }
+  },
+  "noseStyles": {
+    "straight_classic_01": {
+      "noseStyleId": "straight_classic_01",
+      "label": "Straight Classic",
+      "labelZh": "匀称直鼻",
+      "styleKind": "straight_classic",
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow"]
+    },
+    "aquiline_bridge_02": {
+      "noseStyleId": "aquiline_bridge_02",
+      "label": "Aquiline Bridge",
+      "labelZh": "鹰钩高梁",
+      "styleKind": "aquiline_bridge",
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow"]
+    },
+    "broad_hearth_03": {
+      "noseStyleId": "broad_hearth_03",
+      "label": "Broad Hearth",
+      "labelZh": "敦厚阔鼻",
+      "styleKind": "broad_hearth",
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow"]
+    },
+    "upturned_button_04": {
+      "noseStyleId": "upturned_button_04",
+      "label": "Upturned Button",
+      "labelZh": "秀翘圆鼻",
+      "styleKind": "upturned_button",
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow"]
+    },
+    "long_refined_05": {
+      "noseStyleId": "long_refined_05",
+      "label": "Long Refined",
+      "labelZh": "修长挺鼻",
+      "styleKind": "long_refined",
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow"]
+    },
+    "veteran_ridge_06": {
+      "noseStyleId": "veteran_ridge_06",
+      "label": "Veteran Ridge",
+      "labelZh": "英武折梁",
+      "styleKind": "veteran_ridge",
+      "paletteSlots": ["skin_base", "skin_warm", "skin_shadow"]
+    }
+  },
+  "mouthStyles": {
+    "balanced_neutral_01": {
+      "mouthStyleId": "balanced_neutral_01",
+      "label": "Balanced Neutral",
+      "labelZh": "匀称平唇",
+      "styleKind": "balanced_neutral",
+      "hasFangs": false,
+      "paletteSlots": ["skin_base", "skin_warm"]
+    },
+    "full_warm_02": {
+      "mouthStyleId": "full_warm_02",
+      "label": "Full Warm",
+      "labelZh": "饱满温唇",
+      "styleKind": "full_warm",
+      "hasFangs": false,
+      "paletteSlots": ["skin_base", "skin_warm"]
+    },
+    "firm_stern_03": {
+      "mouthStyleId": "firm_stern_03",
+      "label": "Firm Stern",
+      "labelZh": "坚毅薄唇",
+      "styleKind": "firm_stern",
+      "hasFangs": false,
+      "paletteSlots": ["skin_base", "skin_warm"]
+    },
+    "slight_smirk_04": {
+      "mouthStyleId": "slight_smirk_04",
+      "label": "Slight Smirk",
+      "labelZh": "轻扬浅笑",
+      "styleKind": "slight_smirk",
+      "hasFangs": false,
+      "paletteSlots": ["skin_base", "skin_warm"]
+    },
+    "fanged_orcish_05": {
+      "mouthStyleId": "fanged_orcish_05",
+      "label": "Fanged Orcish",
+      "labelZh": "獠牙锐齿",
+      "styleKind": "fanged_orcish",
+      "hasFangs": true,
+      "paletteSlots": ["skin_base", "skin_warm"]
+    },
+    "delicate_bow_06": {
+      "mouthStyleId": "delicate_bow_06",
+      "label": "Delicate Bow",
+      "labelZh": "玲珑樱唇",
+      "styleKind": "delicate_bow",
+      "hasFangs": false,
+      "paletteSlots": ["skin_base", "skin_warm"]
     }
   },
   "hairstyles": {
@@ -265,6 +492,36 @@
       "hiddenRegionsUnderHat": ["scalp_crown"],
       "hiddenRegionsUnderHelmet": ["scalp_crown"],
       "browClearanceMinYM": 1.668,
+      "hasRearBraid": false,
+      "paletteSlots": ["hair_base", "hair_highlight"]
+    },
+    "ranger_swept_08": {
+      "hairstyleId": "ranger_swept_08",
+      "label": "Ranger Swept Back",
+      "labelZh": "游侠拂风",
+      "anchorId": "head.scalp",
+      "mountSlot": "hair",
+      "styleKind": "ranger_swept",
+      "scalpBoundary": { "minY": 1.44, "maxY": 1.778 },
+      "hairVariants": ["hair.default", "hair.under_hat", "hair.under_helmet", "hair.hidden_regions"],
+      "hiddenRegionsUnderHat": ["scalp_crown", "upper_crest_locks"],
+      "hiddenRegionsUnderHelmet": ["scalp_crown", "upper_crest_locks", "temple_fringe"],
+      "browClearanceMinYM": 1.658,
+      "hasRearBraid": true,
+      "paletteSlots": ["hair_base", "hair_highlight"]
+    },
+    "braided_crown_09": {
+      "hairstyleId": "braided_crown_09",
+      "label": "Braided Crown Halo",
+      "labelZh": "编辫冠冕",
+      "anchorId": "head.scalp",
+      "mountSlot": "hair",
+      "styleKind": "braided_crown",
+      "scalpBoundary": { "minY": 1.52, "maxY": 1.772 },
+      "hairVariants": ["hair.default", "hair.under_hat", "hair.under_helmet", "hair.hidden_regions"],
+      "hiddenRegionsUnderHat": ["scalp_crown", "coronet_ring"],
+      "hiddenRegionsUnderHelmet": ["scalp_crown", "coronet_ring", "temple_fringe"],
+      "browClearanceMinYM": 1.662,
       "hasRearBraid": false,
       "paletteSlots": ["hair_base", "hair_highlight"]
     }
@@ -396,6 +653,39 @@
       "preserveMustacheWindow": true,
       "dropBelowChinM": 0.006,
       "paletteSlots": ["beard"]
+    },
+    "chin_curtain_05": {
+      "beardId": "chin_curtain_05",
+      "label": "Chin Curtain",
+      "labelZh": "络腮颌须",
+      "anchorId": "head.beard",
+      "styleKind": "chin_curtain",
+      "jawWeightBinding": { "head": 0.28, "jaw": 0.72 },
+      "preserveMustacheWindow": true,
+      "dropBelowChinM": 0.024,
+      "paletteSlots": ["beard"]
+    },
+    "sea_captain_fork_06": {
+      "beardId": "sea_captain_fork_06",
+      "label": "Sea Captain Fork",
+      "labelZh": "船长分叉须",
+      "anchorId": "head.beard",
+      "styleKind": "sea_captain_fork",
+      "jawWeightBinding": { "head": 0.34, "jaw": 0.66 },
+      "preserveMustacheWindow": true,
+      "dropBelowChinM": 0.056,
+      "paletteSlots": ["beard"]
+    },
+    "mutton_chops_07": {
+      "beardId": "mutton_chops_07",
+      "label": "Mutton Chops",
+      "labelZh": "连鬓宽须",
+      "anchorId": "head.beard",
+      "styleKind": "mutton_chops",
+      "jawWeightBinding": { "head": 0.42, "jaw": 0.58 },
+      "preserveMustacheWindow": true,
+      "dropBelowChinM": 0.014,
+      "paletteSlots": ["beard"]
     }
   },
   "earHornAttachments": {
@@ -487,6 +777,50 @@
       "speciesTopology": "vulpine_ears",
       "accommodationTags": ["ear_slit_hood_or_helm"],
       "paletteSlots": ["hair_base", "hair_highlight"]
+    },
+    "aasimar_halo_01": {
+      "attachmentId": "aasimar_halo_01",
+      "label": "Aasimar Celestial Halo",
+      "labelZh": "神裔光环",
+      "kind": "aura",
+      "styleKind": "aasimar_halo",
+      "anchors": ["head.horn.L", "head.horn.R"],
+      "speciesTopology": "aasimar_halo",
+      "accommodationTags": ["halo_crown_offset"],
+      "paletteSlots": ["metal", "skin_warm"]
+    },
+    "dragonborn_crest_horns_02": {
+      "attachmentId": "dragonborn_crest_horns_02",
+      "label": "Dragonborn Forked Crest Horns",
+      "labelZh": "龙裔分叉长角",
+      "kind": "horn",
+      "styleKind": "dragonborn_forked_horn",
+      "anchors": ["head.horn.L", "head.horn.R"],
+      "speciesTopology": "dragon_crest_horns",
+      "accommodationTags": ["horn_cutout_helm", "snout_open_visor"],
+      "paletteSlots": ["skin_shadow", "metal"]
+    },
+    "bladekin_fin_ears_01": {
+      "attachmentId": "bladekin_fin_ears_01",
+      "label": "Bladekin Astral Fin Ears",
+      "labelZh": "银剑裔星鳍耳",
+      "kind": "ear",
+      "styleKind": "bladekin_fin_ear",
+      "anchors": ["head.ear.L", "head.ear.R"],
+      "speciesTopology": "elf_long_ears",
+      "accommodationTags": ["ear_slit_hood_or_helm"],
+      "paletteSlots": ["skin_base", "metal"]
+    },
+    "myconid_spore_cap_01": {
+      "attachmentId": "myconid_spore_cap_01",
+      "label": "Myconid Spore Cap Crown",
+      "labelZh": "蕈人微光伞冠",
+      "kind": "aura",
+      "styleKind": "myconid_spore_cap",
+      "anchors": ["head.horn.L", "head.horn.R"],
+      "speciesTopology": "fungal_cap_crown",
+      "accommodationTags": ["fungal_cap_crown_adapter"],
+      "paletteSlots": ["hair_base", "hair_highlight"]
     }
   },
   "tattooScars": {
@@ -561,6 +895,76 @@
       "surfaceMaskMode": "local_uv_overlay",
       "patternKind": "nose_cheek_freckles",
       "paletteSlots": ["skin_warm"]
+    },
+    "scar_nose_bridge_03": {
+      "markId": "scar_nose_bridge_03",
+      "label": "Nose Bridge Slash Scar",
+      "labelZh": "鼻梁横疤",
+      "kind": "scar",
+      "anchorId": "head.face",
+      "colorId": "scar_healed_01",
+      "defaultColorHex": "#b57a67",
+      "surfaceMaskMode": "voxel_surface_semantic_mask",
+      "patternKind": "nose_bridge_slash",
+      "paletteSlots": ["scar"]
+    },
+    "tattoo_rune_temple_02": {
+      "markId": "tattoo_rune_temple_02",
+      "label": "Bilateral Temple Rune",
+      "labelZh": "鬓角星纹",
+      "kind": "tattoo",
+      "anchorId": "head.face",
+      "colorId": "tattoo_indigo_ink",
+      "defaultColorHex": "#2e6e8a",
+      "surfaceMaskMode": "voxel_surface_semantic_mask",
+      "patternKind": "temple_rune_bilateral",
+      "paletteSlots": ["tattoo"]
+    }
+  },
+  "faceAccessories": {
+    "acc_monocle_brass_01": {
+      "accessoryId": "acc_monocle_brass_01",
+      "label": "Brass Monocle",
+      "labelZh": "黄铜单片镜",
+      "styleKind": "monocle_brass",
+      "anchorId": "head.face",
+      "mountSlot": "eyes",
+      "coversLeftEyeOnly": false,
+      "materials": ["brass_metal", "glaze_gem"],
+      "paletteSlots": ["metal"]
+    },
+    "acc_eyepatch_left_01": {
+      "accessoryId": "acc_eyepatch_left_01",
+      "label": "Left Leather Eyepatch",
+      "labelZh": "左眼皮罩",
+      "styleKind": "eyepatch_left",
+      "anchorId": "head.face",
+      "mountSlot": "eyes",
+      "coversLeftEyeOnly": true,
+      "materials": ["tanned_leather", "brass_metal"],
+      "paletteSlots": ["leather", "metal"]
+    },
+    "acc_tinker_goggles_01": {
+      "accessoryId": "acc_tinker_goggles_01",
+      "label": "Tinkerer Brass Goggles",
+      "labelZh": "考工黄铜护目镜",
+      "styleKind": "tinker_goggles",
+      "anchorId": "head.crown",
+      "mountSlot": "eyes",
+      "coversLeftEyeOnly": false,
+      "materials": ["brass_metal", "tanned_leather", "glaze_gem"],
+      "paletteSlots": ["metal", "leather"]
+    },
+    "acc_forehead_chain_01": {
+      "accessoryId": "acc_forehead_chain_01",
+      "label": "Forehead Jewel Chain",
+      "labelZh": "额间金链",
+      "styleKind": "forehead_chain",
+      "anchorId": "head.crown",
+      "mountSlot": "crown",
+      "coversLeftEyeOnly": false,
+      "materials": ["brass_metal", "glaze_gem"],
+      "paletteSlots": ["metal"]
     }
   },
   "extendedExpressions5": {
