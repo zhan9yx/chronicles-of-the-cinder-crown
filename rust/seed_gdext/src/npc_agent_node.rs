@@ -27,6 +27,7 @@ use seed_core::raid_planner::{plan_four_squad_raid, CommanderStatus, RaidEncount
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::taxonomy::{CombatRole, Rank, SubTag};
 use seed_core::world_event_scheduler;
+use seed_core::world_quests_and_delves;
 use std::collections::BTreeMap;
 
 #[derive(GodotClass)]
@@ -1216,6 +1217,43 @@ impl SeedNpcAgentNode {
         match faction_economy_contracts::generate_bounty_board_contracts_json(&raw) {
             Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
             Err(err) => error_json(&format!("invalid_bounty_board_input: {err}")),
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Wave 16B-1 World Quests, Dungeon Delves & Discovery Progression Bridges
+    // -------------------------------------------------------------------------
+
+    /// Generate a deterministic 5 to 9 chamber dungeon delve layout plan via
+    /// `world_quests_and_delves::generate_dungeon_delve_plan_json`.
+    #[func]
+    pub fn generate_dungeon_delve_plan_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match world_quests_and_delves::generate_dungeon_delve_plan_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_delve_plan_input: {err}")),
+        }
+    }
+
+    /// Compose a deterministic 3 to 5 stage regional RPG quest chain via
+    /// `world_quests_and_delves::compose_regional_quest_chain_json`.
+    #[func]
+    pub fn compose_regional_quest_chain_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match world_quests_and_delves::compose_regional_quest_chain_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_quest_chain_input: {err}")),
+        }
+    }
+
+    /// Evaluate region mastery, fast-travel waystones, codex completion, milestones,
+    /// and frontier hints via `world_quests_and_delves::evaluate_exploration_discovery_json`.
+    #[func]
+    pub fn evaluate_exploration_discovery_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match world_quests_and_delves::evaluate_exploration_discovery_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_discovery_progress_input: {err}")),
         }
     }
 }

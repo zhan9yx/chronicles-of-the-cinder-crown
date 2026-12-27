@@ -3047,6 +3047,519 @@ func _fallback_generate_bounty_board_contracts(payload: Dictionary) -> Dictionar
 	}
 
 
+# ------------------------------------------------------------------------------
+# World Quest Chain, Dungeon Delve & Exploration Discovery Bridges
+# ------------------------------------------------------------------------------
+
+static func _quest_delve_sub_biome_meta() -> Dictionary:
+	return {
+		"birch_sunlit_grove": {"default_theme": "fey_root_hollow", "megalith_id": "megalith_emerald_stag_waystone", "megalith_label": "Emerald Stag Waystone", "landmark_id": "mon_emeraldbough_stag_spirit_shrine", "side_shaft": "labyrinth_02_emerald_giant_root_cavern"},
+		"ancient_dense_pinewood": {"default_theme": "ancient_crypt", "megalith_id": "megalith_silverwood_barrow_stele", "megalith_label": "Silverwood Barrow Stele", "landmark_id": "ruin_forest_broken_aqueduct_arch", "side_shaft": "labyrinth_01_old_capital_sunken_necropolis"},
+		"mistfen_willow_mire": {"default_theme": "sunken_abbey", "megalith_id": "megalith_mistfen_drowned_obelisk", "megalith_label": "Mistfen Drowned Obelisk", "landmark_id": "cry_sunken_bell_weathered_mausoleum_tomb", "side_shaft": "labyrinth_03_sunken_bell_black_marsh_aqueduct"},
+		"highland_windswept_larch": {"default_theme": "sunspire_tomb", "megalith_id": "megalith_highland_standing_dolmen", "megalith_label": "Highland Standing Dolmen", "landmark_id": "ruin_highland_standing_stone_dolmen", "side_shaft": "labyrinth_09_faulted_plateau_golden_ancient_well"},
+		"alpine_frost_ridge": {"default_theme": "ancient_crypt", "megalith_id": "megalith_frostspine_granite_stele", "megalith_label": "Frostspine Granite Stele", "landmark_id": "c10_alp_snowclad_granite_megalith", "side_shaft": "labyrinth_06_frostspine_avalanche_ice_crevasse"},
+		"cinder_charred_thicket": {"default_theme": "cinder_vault", "megalith_id": "megalith_cindercrown_obsidian_spire", "megalith_label": "Cindercrown Obsidian Spire", "landmark_id": "dng_volcanic_abyssal_gate_maw", "side_shaft": "labyrinth_12_cindercrown_volcanic_mana_abyss"},
+		"coastal_saltmarsh_harbor": {"default_theme": "sunken_abbey", "megalith_id": "megalith_greysail_beacon_monolith", "megalith_label": "Greysail Beacon Monolith", "landmark_id": "ruin_coastal_broken_beacon_tower", "side_shaft": "labyrinth_04_greysail_sea_cave_smuggler_shaft"},
+		"steppe_windgrass_plateau": {"default_theme": "sunspire_tomb", "megalith_id": "megalith_steppe_watch_cairn", "megalith_label": "Steppe Watch Cairn", "landmark_id": "ruin_steppe_crumbled_watch_minaret", "side_shaft": "labyrinth_08_ironthorn_border_sunken_redoubt"},
+		"amber_canyon_badlands": {"default_theme": "sunspire_tomb", "megalith_id": "megalith_red_mesa_astrolabe_pillar", "megalith_label": "Red Mesa Astrolabe Pillar", "landmark_id": "des_sun_carved_canyon_sphinx_gate", "side_shaft": "labyrinth_11_starfall_mesa_astrolabe_chasm"},
+		"dawncrest_alluvial_farmland": {"default_theme": "ancient_crypt", "megalith_id": "megalith_dawncrest_cenotaph_stone", "megalith_label": "Dawncrest Cenotaph Stone", "landmark_id": "cry_runic_hero_cenotaph_obelisk", "side_shaft": "labyrinth_10_ravencrown_sealed_bronze_catacomb"},
+		"underdark_mycelium_cavern": {"default_theme": "fey_root_hollow", "megalith_id": "megalith_mycelium_ward_obelisk", "megalith_label": "Mycelium Ward Obelisk", "landmark_id": "dng_chained_obsidian_ward_pillar", "side_shaft": "labyrinth_05_mistfen_geothermal_glass_sinkhole"},
+		"deepwell_salt_karst_darkriver": {"default_theme": "deepwell_mine", "megalith_id": "megalith_deepwell_seal_obelisk", "megalith_label": "Deepwell Seal Obelisk", "landmark_id": "mc_wild_deepwell_dungeon_gate", "side_shaft": "labyrinth_07_dwarven_geothermal_fissure"},
+	}
+
+
+static func _quest_delve_theme_meta(theme_id: String) -> Dictionary:
+	match theme_id:
+		"deepwell_mine":
+			return {"label": "Deepwell Mine", "entrance": "dng_canyon_dwarven_sealed_vault_door", "setpiece": "dng_dwarven_pressure_plate_treasure_pedestal", "boss": "troll", "minion": "kobold"}
+		"sunken_abbey":
+			return {"label": "Sunken Abbey", "entrance": "dng_mire_sunken_cathedral_stair_portal", "setpiece": "dng_sunken_bell_reliquary_altar", "boss": "vampire", "minion": "ghoul"}
+		"cinder_vault":
+			return {"label": "Cinder Vault", "entrance": "dng_volcanic_abyssal_gate_maw", "setpiece": "dng_iron_gibbet_prisoner_cage", "boss": "dragonkin", "minion": "fire_elemental"}
+		"fey_root_hollow":
+			return {"label": "Fey Root Hollow", "entrance": "dng_forest_mossy_barrow_crypt_gate", "setpiece": "dng_chained_obsidian_ward_pillar", "boss": "treant", "minion": "cave_spider"}
+		"sunspire_tomb":
+			return {"label": "Sunspire Tomb", "entrance": "dng_canyon_dwarven_sealed_vault_door", "setpiece": "dng_dwarven_pressure_plate_treasure_pedestal", "boss": "griffin", "minion": "orc"}
+		_:
+			return {"label": "Ancient Crypt", "entrance": "dng_forest_mossy_barrow_crypt_gate", "setpiece": "dng_runic_summoning_circle_dais", "boss": "skeleton", "minion": "skeleton"}
+
+
+static func _quest_delve_tier_index(tier_id: String) -> int:
+	match tier_id:
+		"t2":
+			return 1
+		"t3":
+			return 2
+		"boss":
+			return 3
+		_:
+			return 0
+
+
+static func _quest_delve_polity_hub(polity_id: String) -> String:
+	match polity_id:
+		"commonwealth_copperanvil":
+			return "capital_copperanvil_ironvein"
+		"concord_emerald_bough":
+			return "capital_emeraldbough_whitebirch"
+		"kingdom_morningstar":
+			return "capital_morningstar_dawncrest"
+		"marches_ironthorn":
+			return "capital_ironthorn_frostgate"
+		"neutral_steppe_nomad_khanate":
+			return "town_steppe"
+		_:
+			return "hub_grand_freeport"
+
+
+static func _quest_delve_clean_tier(raw_tier: Variant) -> String:
+	var t: String = str(raw_tier).strip_edges().to_lower()
+	if t in ["t1", "t2", "t3", "boss"]:
+		return t
+	return ""
+
+
+func generate_dungeon_delve_plan(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("sub_biome_id") or str(payload.get("sub_biome_id", "")).strip_edges().is_empty():
+		payload["sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "ancient_dense_pinewood"
+	if payload.has("tier"):
+		var ct: String = _quest_delve_clean_tier(payload["tier"])
+		if ct.is_empty():
+			payload["tier"] = "t1"
+		else:
+			payload["tier"] = ct
+	else:
+		payload["tier"] = "t1"
+	if not payload.has("include_shortcut"):
+		payload["include_shortcut"] = true
+	for opt_k: String in ["theme_override", "active_event"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("generate_dungeon_delve_plan_json"):
+		var raw_res: String = str(agent.call("generate_dungeon_delve_plan_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_generate_dungeon_delve_plan(payload)
+
+
+func _fallback_generate_dungeon_delve_plan(payload: Dictionary) -> Dictionary:
+	var metas: Dictionary = _quest_delve_sub_biome_meta()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var biome: String = str(payload.get("sub_biome_id", "ancient_dense_pinewood")).strip_edges().to_lower()
+	if not metas.has(biome):
+		biome = "ancient_dense_pinewood"
+	var meta: Dictionary = metas[biome] as Dictionary
+	var tier: String = _quest_delve_clean_tier(payload.get("tier", "t1"))
+	if tier.is_empty():
+		tier = "t1"
+	var tier_idx: int = _quest_delve_tier_index(tier)
+	var theme: String = str(payload.get("theme_override", meta["default_theme"])).strip_edges().to_lower()
+	if not (theme in ["ancient_crypt", "deepwell_mine", "sunken_abbey", "cinder_vault", "fey_root_hollow", "sunspire_tomb"]):
+		theme = str(meta["default_theme"])
+	var tmeta: Dictionary = _quest_delve_theme_meta(theme)
+	var base_h: int = _faction_stable_hash(world_seed, tier_idx, "dlv:%s:%s:%s" % [theme, biome, tier])
+	var count: int = clampi(int(payload["desired_chambers"]), 5, 9) if (payload.has("desired_chambers") and payload["desired_chambers"] != null) else clampi(5 + tier_idx + (base_h % 2), 5, 9)
+	var include_shortcut: bool = bool(payload.get("include_shortcut", true))
+	var roles: Array[String] = ["entrance_portal", "trap_corridor", "barracks_encounter", "puzzle_seal_gate", "boss_sanctum"]
+	if count >= 6:
+		roles.append("treasure_vault")
+	if count >= 7:
+		roles.insert(4, "barracks_encounter")
+	if count >= 8:
+		roles.insert(3, "trap_corridor")
+	if count >= 9:
+		roles.insert(6, "puzzle_seal_gate")
+	var boss_sp: String = str(tmeta["boss"]) if tier_idx >= 2 else str(tmeta["minion"])
+	var boss_title: String = "%s of the %s" % [boss_sp.replace("_", " ").capitalize(), str(tmeta["label"])]
+	var delve_id: String = "dlv:%s:%s:%s:%08x" % [theme, biome, tier, base_h]
+	var chambers: Array = []
+	var traps: int = 0
+	var seals: int = 0
+	var boss_id: String = ""
+	var vault_id: Variant = null
+	for i: int in range(roles.size()):
+		var role: String = roles[i]
+		var cid: String = "chm_%02d_%s" % [i, role]
+		var pack_id: String = "pack_dungeon_entrances_and_portals" if role == "entrance_portal" else ("pack_dungeon_relics_and_chests" if role == "treasure_vault" else ("pack_dungeon_delver_and_traps" if (role == "trap_corridor" or role == "puzzle_seal_gate") else "pack_dungeon_chamber_setpieces"))
+		if role == "trap_corridor":
+			traps += 1 + int(tier_idx / 2)
+		elif role == "puzzle_seal_gate":
+			seals += 1
+		elif role == "boss_sanctum":
+			boss_id = cid
+		elif role == "treasure_vault":
+			vault_id = cid
+		chambers.append({
+			"chamber_id": cid,
+			"index": i,
+			"depth": i,
+			"role": role,
+			"label": "%s %s %d" % [str(tmeta["label"]), role.replace("_", " ").capitalize(), i],
+			"pack_id": pack_id,
+			"setpiece_asset_ids": [str(tmeta["entrance"]) if role == "entrance_portal" else str(tmeta["setpiece"])],
+			"mechanism_tags": ["attune_fast_travel_waystone"] if role == "entrance_portal" else (["solve_runic_seal_gate"] if role == "puzzle_seal_gate" else (["disarm_pressure_plate"] if role == "trap_corridor" else (["open_reward_chest"] if role == "treasure_vault" else ["clear_chamber_patrol"]))),
+			"guardian_species": null if (role == "entrance_portal" or role == "treasure_vault") else (boss_sp if role == "boss_sanctum" else str(tmeta["minion"])),
+			"encounter_count": 0 if (role == "entrance_portal" or role == "treasure_vault") else (1 + tier_idx if role == "boss_sanctum" else 2 + tier_idx),
+			"hazard_rating_01": snappedf(clampf(0.10 + float(i) * 0.12 + float(tier_idx) * 0.06, 0.05, 0.99), 0.0001),
+			"has_healing_shrine": role == "entrance_portal" and tier_idx >= 1,
+			"loot_cache_present": role == "treasure_vault" or (role == "boss_sanctum" and count == 5),
+		})
+	var corridors: Array = []
+	for i: int in range(chambers.size() - 1):
+		corridors.append({
+			"from_chamber_id": str((chambers[i] as Dictionary)["chamber_id"]),
+			"to_chamber_id": str((chambers[i + 1] as Dictionary)["chamber_id"]),
+			"is_shortcut": false,
+			"locked_by_seal": str((chambers[i] as Dictionary)["role"]) == "puzzle_seal_gate",
+			"mechanism_tag": "dng_dlv_ancient_seal_obelisk_gate" if str((chambers[i] as Dictionary)["role"]) == "puzzle_seal_gate" else null,
+			"traversal_m": 18 + ((base_h + i * 7) % 24),
+		})
+	var has_shortcut: bool = include_shortcut and chambers.size() >= 5
+	if has_shortcut:
+		corridors.append({
+			"from_chamber_id": str((chambers[1] as Dictionary)["chamber_id"]),
+			"to_chamber_id": str((chambers[3] as Dictionary)["chamber_id"]),
+			"is_shortcut": true,
+			"locked_by_seal": false,
+			"mechanism_tag": "pull_dungeon_rune_lever",
+			"traversal_m": 14,
+		})
+	var base_gold: int = [90, 220, 460, 920][tier_idx]
+	var base_xp: int = [140, 290, 540, 980][tier_idx]
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"delve_id": delve_id,
+		"world_seed": world_seed,
+		"sub_biome_id": biome,
+		"theme": theme,
+		"tier": tier,
+		"entrance_pack_id": "pack_dungeon_entrances_and_portals",
+		"entrance_asset_id": str(tmeta["entrance"]),
+		"linked_side_shaft_id": str(meta["side_shaft"]),
+		"boss_species": boss_sp,
+		"boss_title": boss_title,
+		"referenced_packs": ["pack_dungeon_chamber_setpieces", "pack_dungeon_delver_and_traps", "pack_dungeon_entrances_and_portals", "pack_dungeon_relics_and_chests"],
+		"entrance_chamber_id": str((chambers[0] as Dictionary)["chamber_id"]),
+		"boss_chamber_id": boss_id,
+		"treasure_vault_chamber_id": vault_id,
+		"chambers": chambers,
+		"corridors": corridors,
+		"recommended_party_size": tier_idx + 1,
+		"estimated_duration_min": count * 4 + tier_idx * 6 + (0 if has_shortcut else 3),
+		"treasure_hoard": {
+			"gold_reward": base_gold + (count - 5) * 18,
+			"xp_reward": base_xp + (count - 5) * 24,
+			"relic_tier": tier,
+			"chest_asset_ids": ["rel_chest_ironbound_raider_hoard", "rel_chest_drow_obsidian_strongbox"] if tier_idx >= 2 else ["rel_chest_ironbound_raider_hoard"],
+			"loot_tags": [theme, "tier_" + tier, "delve_completion_cache"],
+		},
+		"has_shortcut_edge": has_shortcut,
+		"total_traps": traps,
+		"total_seal_puzzles": seals,
+	}
+
+
+func compose_regional_quest_chain(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	if not payload.has("polity_id") or str(payload.get("polity_id", "")).strip_edges().is_empty():
+		payload["polity_id"] = "kingdom_greyharbor_south"
+	if not payload.has("sub_biome_id") or str(payload.get("sub_biome_id", "")).strip_edges().is_empty():
+		payload["sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "coastal_saltmarsh_harbor"
+	if not payload.has("danger_tier"):
+		payload["danger_tier"] = 1
+	if payload.has("tier"):
+		var ct: String = _quest_delve_clean_tier(payload["tier"])
+		if ct.is_empty():
+			payload.erase("tier")
+		else:
+			payload["tier"] = ct
+	for opt_k: String in ["active_event", "landmark_hint", "delve_theme_override"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("compose_regional_quest_chain_json"):
+		var raw_res: String = str(agent.call("compose_regional_quest_chain_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_compose_regional_quest_chain(payload)
+
+
+func _fallback_compose_regional_quest_chain(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var metas: Dictionary = _quest_delve_sub_biome_meta()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var pid: String = _faction_normalize_polity_id(str(payload.get("polity_id", "kingdom_greyharbor_south")))
+	if not polities.has(pid):
+		pid = "kingdom_greyharbor_south"
+	var prof: Dictionary = polities[pid] as Dictionary
+	var biome: String = str(payload.get("sub_biome_id", prof["home_sub_biome"])).strip_edges().to_lower()
+	if not metas.has(biome):
+		biome = str(prof["home_sub_biome"])
+	var meta: Dictionary = metas[biome] as Dictionary
+	var danger: int = clampi(int(payload.get("danger_tier", 1)), 1, 5)
+	var tier: String = _quest_delve_clean_tier(payload.get("tier", ""))
+	if tier.is_empty():
+		tier = "boss" if danger >= 4 else ("t3" if danger == 3 else ("t2" if danger == 2 else "t1"))
+	var tier_idx: int = _quest_delve_tier_index(tier)
+	var stage_count: int = clampi(int(payload["desired_stages"]), 3, 5) if (payload.has("desired_stages") and payload["desired_stages"] != null) else clampi(3 + mini(tier_idx, 2), 3, 5)
+	var h: int = _faction_stable_hash(world_seed, day_index, "qch:%s:%s:%s" % [pid, biome, tier])
+	var delve: Dictionary = _fallback_generate_dungeon_delve_plan({
+		"world_seed": world_seed + day_index * 31 + 17,
+		"sub_biome_id": biome,
+		"tier": tier,
+		"theme_override": payload.get("delve_theme_override", meta["default_theme"]),
+		"include_shortcut": true,
+	})
+	var hub_id: String = _quest_delve_polity_hub(pid)
+	var landmark: String = str(payload.get("landmark_hint", meta["landmark_id"])).strip_edges().to_lower()
+	if landmark.is_empty():
+		landmark = str(meta["landmark_id"])
+	var chain_id: String = "qch:%s:%s:%s:%08x" % [str(prof["short_code"]), biome, tier, h]
+	var kinds: Array[String] = ["investigate_landmark", "defeat_boss", "report_to_guild"] if stage_count == 3 else (["investigate_landmark", "clear_outpost", "defeat_boss", "report_to_guild"] if stage_count == 4 else ["investigate_landmark", "clear_outpost", "solve_runic_seal", "defeat_boss", "report_to_guild"])
+	var mult: float = [1.0, 1.75, 2.85, 4.25][tier_idx]
+	var stages: Array = []
+	var total_xp: int = 0
+	var total_gold: int = 0
+	var total_rep: int = 0
+	for i: int in range(kinds.size()):
+		var k: String = kinds[i]
+		var xp: int = int(round((135.0 if k == "defeat_boss" else (70.0 if (k == "clear_outpost" or k == "solve_runic_seal") else 45.0)) * mult))
+		var gold: int = int(round((92.0 if k == "defeat_boss" else (40.0 if (k == "clear_outpost" or k == "solve_runic_seal") else 26.0)) * mult))
+		var rep: int = int(round((26.0 if k == "defeat_boss" else (14.0 if (k == "clear_outpost" or k == "solve_runic_seal") else 10.0)) * (1.0 + float(tier_idx) * 0.45)))
+		total_xp += xp
+		total_gold += gold
+		total_rep += rep
+		var tgt_lm: String = landmark if k == "investigate_landmark" else (str(meta["megalith_id"]) if k == "solve_runic_seal" else (str(delve["boss_chamber_id"]) if k == "defeat_boss" else (hub_id if k == "report_to_guild" else str(delve["linked_side_shaft_id"]))))
+		stages.append({
+			"stage_index": i,
+			"stage_id": "%s:s%d" % [chain_id, i],
+			"kind": k,
+			"title": k.replace("_", " ").capitalize(),
+			"objective_text": "Complete %s in %s." % [k.replace("_", " "), biome.replace("_", " ")],
+			"target_sub_biome_id": biome,
+			"target_landmark_id": tgt_lm,
+			"target_species": str(delve["boss_species"]) if (k == "defeat_boss" or k == "clear_outpost") else null,
+			"target_count": 3 + tier_idx if k == "clear_outpost" else 1,
+			"reward_xp": xp,
+			"reward_gold": gold,
+			"reward_reputation": rep,
+			"unlocks_delve_id": str(delve["delve_id"]) if (k == "investigate_landmark" or k == "solve_runic_seal") else null,
+			"required_mechanism_tag": "attune_fast_travel_waystone" if k == "solve_runic_seal" else ("open_boss_reliquary" if k == "defeat_boss" else null),
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"chain_id": chain_id,
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"polity_id": pid,
+		"hub_landmark_id": hub_id,
+		"sub_biome_id": biome,
+		"tier": tier,
+		"active_event": payload.get("active_event", null),
+		"title": "Charter of %s" % biome.replace("_", " ").capitalize(),
+		"summary_hook": "Survey %s and secure delve %s." % [str(meta["megalith_label"]), str(delve["delve_id"])],
+		"linked_delve_id": str(delve["delve_id"]),
+		"linked_delve_theme": str(delve["theme"]),
+		"linked_megalith_id": str(meta["megalith_id"]),
+		"antagonist_species": str(delve["boss_species"]),
+		"stages": stages,
+		"total_xp_reward": total_xp,
+		"total_gold_reward": total_gold,
+		"total_reputation_reward": total_rep,
+		"recommended_level": [2, 8, 15, 24][tier_idx] + danger,
+	}
+
+
+func evaluate_exploration_discovery(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	for arr_k: String in ["explored_sub_biomes", "activated_megaliths", "cleared_delves", "slain_apex_species", "milestones_already_claimed"]:
+		if not payload.has(arr_k) or not (payload[arr_k] is Array):
+			payload[arr_k] = []
+	if not payload.has("polity_reputation") or not (payload["polity_reputation"] is Dictionary):
+		payload["polity_reputation"] = {}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("evaluate_exploration_discovery_json"):
+		var raw_res: String = str(agent.call("evaluate_exploration_discovery_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_evaluate_exploration_discovery(payload)
+
+
+func _fallback_evaluate_exploration_discovery(payload: Dictionary) -> Dictionary:
+	var metas: Dictionary = _quest_delve_sub_biome_meta()
+	var eco_profiles: Dictionary = _ecosystem_sub_biome_profiles()
+	var polities: Dictionary = _faction_economy_polities()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var explored: Dictionary = {}
+	for b_v: Variant in (payload.get("explored_sub_biomes", []) as Array):
+		var bid: String = str(b_v).strip_edges().to_lower()
+		if metas.has(bid):
+			explored[bid] = true
+	var meg_to_biome: Dictionary = {}
+	for bid_v: Variant in metas.keys():
+		var bid_s: String = str(bid_v)
+		meg_to_biome[str((metas[bid_s] as Dictionary)["megalith_id"])] = bid_s
+	var activated: Dictionary = {}
+	for m_v: Variant in (payload.get("activated_megaliths", []) as Array):
+		var mid: String = str(m_v).strip_edges().to_lower()
+		if meg_to_biome.has(mid):
+			activated[mid] = true
+	var unique_delves: Dictionary = {}
+	var cleared_themes: Dictionary = {}
+	var biome_delve_counts: Dictionary = {}
+	var biome_high_tier: Dictionary = {}
+	for d_v: Variant in (payload.get("cleared_delves", []) as Array):
+		if not (d_v is Dictionary):
+			continue
+		var d: Dictionary = d_v as Dictionary
+		var db: String = str(d.get("sub_biome_id", "")).strip_edges().to_lower()
+		if not metas.has(db):
+			continue
+		var dt: String = str(d.get("theme", (metas[db] as Dictionary)["default_theme"])).strip_edges().to_lower()
+		var dr: String = _quest_delve_clean_tier(d.get("tier", "t1"))
+		if dr.is_empty():
+			dr = "t1"
+		var did: String = str(d.get("delve_id", "")).strip_edges().to_lower()
+		if did.is_empty():
+			did = "unnamed:%s:%s" % [db, dt]
+		var uk: String = "%s|%s|%s|%s" % [did, db, dt, dr]
+		if not unique_delves.has(uk):
+			unique_delves[uk] = true
+			cleared_themes[dt] = true
+			biome_delve_counts[db] = int(biome_delve_counts.get(db, 0)) + 1
+			var prev_r: String = str(biome_high_tier.get(db, ""))
+			if prev_r.is_empty() or _quest_delve_tier_index(dr) > _quest_delve_tier_index(prev_r):
+				biome_high_tier[db] = dr
+	var rep_norm: Dictionary = {}
+	for rk: Variant in (payload.get("polity_reputation", {}) as Dictionary).keys():
+		var np: String = _faction_normalize_polity_id(str(rk))
+		if polities.has(np):
+			var sc: int = int((payload["polity_reputation"] as Dictionary)[rk])
+			if not rep_norm.has(np) or sc > int(rep_norm[np]):
+				rep_norm[np] = sc
+	var rep_pts: int = 0
+	var ranked_cnt: int = 0
+	for pk_v: Variant in rep_norm.keys():
+		var sc: int = int(rep_norm[pk_v])
+		var rnk: int = 4 if sc >= 800 else (3 if sc >= 500 else (2 if sc >= 250 else (1 if sc >= 100 else 0)))
+		if rnk > 0:
+			ranked_cnt += 1
+		rep_pts += rnk
+	var apex_allow: Array[String] = ["bear", "dragonkin", "fire_elemental", "griffin", "ice_elemental", "ogre", "snow_leopard", "treant", "troll", "vampire"]
+	var apex_set: Dictionary = {}
+	for a_v: Variant in (payload.get("slain_apex_species", []) as Array):
+		var sp: String = str(a_v).strip_edges().to_lower()
+		if sp in apex_allow:
+			apex_set[sp] = true
+	var claimed_set: Dictionary = {}
+	for c_v: Variant in (payload.get("milestones_already_claimed", []) as Array):
+		claimed_set[str(c_v).strip_edges().to_lower()] = true
+	var mastery: float = snappedf(clampf(float(explored.size()) * 3.0 + float(activated.size()) * 2.0 + float(cleared_themes.size()) * 2.0 + float(biome_delve_counts.size()) * 0.5 + float(rep_pts) * 0.5 + float(apex_set.size()) * 1.0, 0.0, 100.0), 0.01)
+	var rank_lbl: String = "Crown Chronicler" if mastery >= 90.0 else ("Realm Warden" if mastery >= 65.0 else ("Grand Cartographer" if mastery >= 40.0 else ("Pathfinder" if mastery >= 18.0 else "Wayfarer")))
+	var biome_ids: Array = metas.keys()
+	biome_ids.sort()
+	var codex: Array = []
+	var shrines: Array = []
+	var hints: Array = []
+	for b_id_v: Variant in biome_ids:
+		var bid: String = str(b_id_v)
+		var m: Dictionary = metas[bid] as Dictionary
+		var is_exp: bool = explored.has(bid)
+		var is_meg: bool = activated.has(str(m["megalith_id"]))
+		var d_cnt: int = int(biome_delve_counts.get(bid, 0))
+		var ws_ok: bool = is_meg or (is_exp and d_cnt > 0)
+		if ws_ok:
+			shrines.append({
+				"shrine_id": "waystone:" + bid,
+				"sub_biome_id": bid,
+				"label": str(m["megalith_label"]),
+				"asset_id": "rel_shrine_astral_fasttravel_obelisk",
+				"unlock_reason": "megalith_attuned" if is_meg else "biome_delve_cleared",
+			})
+		var nbrs: Array = (eco_profiles.get(bid, {}) as Dictionary).get("neighbors", []) as Array
+		codex.append({
+			"sub_biome_id": bid,
+			"megalith_id": str(m["megalith_id"]),
+			"explored": is_exp,
+			"megalith_activated": is_meg,
+			"waystone_unlocked": ws_ok,
+			"delves_cleared_count": d_cnt,
+			"highest_delve_tier": biome_high_tier.get(bid, null),
+			"completion_pct": snappedf(minf(100.0, (40.0 if is_exp else 0.0) + (35.0 if is_meg else 0.0) + (25.0 if d_cnt > 0 else 0.0)), 0.01),
+			"recommended_theme": str(m["default_theme"]),
+			"neighbor_sub_biomes": nbrs.duplicate(),
+		})
+		if not is_exp and hints.size() < 4:
+			hints.append({
+				"priority": 1,
+				"sub_biome_id": bid,
+				"action_kind": "sub_biome_explored",
+				"target_id": bid,
+				"hint_text": "Explore " + bid.replace("_", " ").capitalize(),
+				"estimated_mastery_gain_pct": 3.0,
+			})
+	var milestones: Array = []
+	var specs: Array = [
+		["sub_biome_explored", "ms_sub_biome_pioneer", "Charted Frontiers", explored.size(), 3],
+		["runic_megalith_activated", "ms_megalith_attuned", "Waystone Resonance", activated.size(), 3],
+		["delve_cleared", "ms_delve_conqueror", "Sanctum Delver", unique_delves.size(), 2],
+		["polity_reputation_rank", "ms_polity_envoy", "Chartered Envoy", ranked_cnt, 2],
+		["apex_beast_slain", "ms_apex_hunter", "Apex Trophy Bearer", apex_set.size(), 1],
+	]
+	for sp_v: Variant in specs:
+		var sp: Array = sp_v as Array
+		if int(sp[3]) >= int(sp[4]):
+			milestones.append({
+				"kind": str(sp[0]),
+				"milestone_id": str(sp[1]),
+				"title": str(sp[2]),
+				"achieved_count": int(sp[3]),
+				"target_count": int(sp[4]),
+				"already_claimed": claimed_set.has(str(sp[0])),
+			})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"region_mastery_pct": mastery,
+		"mastery_rank": rank_lbl,
+		"explored_biome_count": explored.size(),
+		"total_canonical_biomes": 12,
+		"activated_megalith_count": activated.size(),
+		"total_canonical_megaliths": 12,
+		"cleared_delve_count": unique_delves.size(),
+		"unique_themes_cleared": cleared_themes.size(),
+		"slain_apex_count": apex_set.size(),
+		"polities_ranked_count": ranked_cnt,
+		"unlocked_waystone_shrines": shrines,
+		"sub_biome_codex": codex,
+		"milestones": milestones,
+		"frontier_hints": hints,
+	}
+
+
 func unregister_monster_camp(camp_id: String) -> bool:
 	return _monster_camps.erase(camp_id.strip_edges())
 

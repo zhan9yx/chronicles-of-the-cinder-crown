@@ -21,11 +21,11 @@ function writeFile(root, rel, content) {
   fs.writeFileSync(full, content);
 }
 
-test('1. check-world-integration-coherence passes 12/12 including Check 12 faction_economy_bridge_coherence', () => {
+test('1. check-world-integration-coherence passes all checks (>= 12) including Check 12 faction_economy_bridge_coherence', () => {
   const report = runWorldIntegrationCoherence({ rootDir: REPO_ROOT });
   assert.equal(report.ok, true, `Blocking failures: ${JSON.stringify(report.summary.blockingFailures)}`);
-  assert.equal(report.summary.total, 12);
-  assert.equal(report.summary.pass, 12);
+  assert.ok(report.summary.total >= 12, `Expected >= 12 checks, got ${report.summary.total}`);
+  assert.equal(report.summary.pass, report.summary.total);
   assert.equal(report.summary.fail, 0);
   assert.equal(report.summary.warn, 0);
 
@@ -54,7 +54,7 @@ test('1. check-world-integration-coherence passes 12/12 including Check 12 facti
     { cwd: REPO_ROOT, encoding: 'utf8' }
   );
   assert.equal(cliRun.status, 0, cliRun.stderr || cliRun.stdout);
-  assert.ok(cliRun.stdout.includes('12/12 pass'), cliRun.stdout);
+  assert.ok(cliRun.stdout.includes(`${report.summary.total}/${report.summary.total} pass`), cliRun.stdout);
 
   const jsonRun = spawnSync(
     process.execPath,
@@ -63,8 +63,8 @@ test('1. check-world-integration-coherence passes 12/12 including Check 12 facti
   );
   assert.equal(jsonRun.status, 0, jsonRun.stderr || jsonRun.stdout);
   const parsed = JSON.parse(jsonRun.stdout);
-  assert.equal(parsed.summary.total, 12);
-  assert.equal(parsed.summary.pass, 12);
+  assert.ok(parsed.summary.total >= 12, `Expected >= 12 checks, got ${parsed.summary.total}`);
+  assert.equal(parsed.summary.pass, parsed.summary.total);
   assert.equal(parsed.summary.fail, 0);
 });
 

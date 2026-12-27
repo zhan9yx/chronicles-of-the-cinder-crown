@@ -63,6 +63,12 @@ export const FACTION_ECONOMY_SOLVERS = Object.freeze([
   'generate_bounty_board_contracts',
 ]);
 
+export const WORLD_QUESTS_AND_DELVES_SOLVERS = Object.freeze([
+  'generate_dungeon_delve_plan',
+  'compose_regional_quest_chain',
+  'evaluate_exploration_discovery',
+]);
+
 export const WAVE_3B_MODULAR_RACE_MODULES = Object.freeze([
   'half_orc_parts.js',
   'underdark_drow_parts.js',
@@ -1626,6 +1632,152 @@ export function checkFactionEconomyBridgeCoherence(rootDir = REPO_ROOT) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Check 13: world_quests_and_delves_bridge_coherence
+// ---------------------------------------------------------------------------
+export function checkWorldQuestsAndDelvesBridgeCoherence(rootDir = REPO_ROOT) {
+  const required = [
+    'rust/seed_core/src/world_quests_and_delves.rs',
+    'rust/seed_gdext/src/npc_agent_node.rs',
+    'godot/scripts/world_services/world_society_service.gd',
+    'docs/REUSE_AND_SSOT_REGISTRY.md',
+    'docs/subsystems/world_quests_and_delve_progression.md',
+  ];
+  const missingFiles = required.filter((rel) => !fs.existsSync(path.join(rootDir, rel)));
+  if (missingFiles.length > 0) {
+    return failMissingFiles('world_quests_and_delves_bridge_coherence', 'world_quests_and_delves', missingFiles);
+  }
+
+  const questsRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_core/src/world_quests_and_delves.rs'),
+    'utf8'
+  );
+  const gdextRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_gdext/src/npc_agent_node.rs'),
+    'utf8'
+  );
+  const societyRaw = fs.readFileSync(
+    path.join(rootDir, 'godot/scripts/world_services/world_society_service.gd'),
+    'utf8'
+  );
+  const registryRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/REUSE_AND_SSOT_REGISTRY.md'),
+    'utf8'
+  );
+  const guideRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/subsystems/world_quests_and_delve_progression.md'),
+    'utf8'
+  );
+
+  const questsTestIdx = questsRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const questsProdClean = stripRustComments(questsTestIdx >= 0 ? questsRaw.slice(0, questsTestIdx) : questsRaw);
+  const gdextTestIdx = gdextRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const gdextProdClean = stripRustComments(gdextTestIdx >= 0 ? gdextRaw.slice(0, gdextTestIdx) : gdextRaw);
+  const societyClean = stripLineComments(societyRaw, 'gd');
+
+  const missingRustSolvers = WORLD_QUESTS_AND_DELVES_SOLVERS.filter(
+    (fn) => !new RegExp(`\\bpub\\s+fn\\s+${fn}\\s*\\(`).test(questsProdClean)
+  );
+  const missingRustJsonEntrypoints = WORLD_QUESTS_AND_DELVES_SOLVERS.filter(
+    (fn) => !new RegExp(`\\bpub\\s+fn\\s+${fn}_json\\s*\\(`).test(questsProdClean)
+  );
+  const rustPanicHits = [];
+  questsProdClean.split(/\r?\n/).forEach((line, idx) => {
+    if (RUST_UNSAFE_OR_PANIC_RE.test(line)) {
+      rustPanicHits.push({ file: 'rust/seed_core/src/world_quests_and_delves.rs', line: idx + 1, text: line.trim() });
+    }
+  });
+
+  const missingGdextExports = WORLD_QUESTS_AND_DELVES_SOLVERS.filter(
+    (fn) => !new RegExp(`#\\[func\\]\\s*pub\\s+fn\\s+${fn}_json\\s*\\(`).test(gdextProdClean)
+  );
+
+  const missingSocietyWrappers = WORLD_QUESTS_AND_DELVES_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func ${fn}(`)
+  );
+  const missingSocietyDuckChecks = WORLD_QUESTS_AND_DELVES_SOLVERS.filter(
+    (fn) => !societyClean.includes(`has_method("${fn}_json")`)
+  );
+  const missingSocietyFallbacks = WORLD_QUESTS_AND_DELVES_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func _fallback_${fn}(`)
+  );
+
+  const staticNodeAnnotations = [];
+  societyClean.split(/\r?\n/).forEach((line, idx) => {
+    if (STATIC_SEED_NODE_TYPE_RE.test(line)) {
+      staticNodeAnnotations.push({ line: idx + 1, text: line.trim() });
+    }
+  });
+
+  const registryIndexesGuide = /\[[^\]]+\]\(subsystems\/world_quests_and_delve_progression\.md\)/.test(
+    registryRaw
+  );
+  const registryHygiene = findHygieneIssues(registryRaw);
+  const guideHygiene = findHygieneIssues(guideRaw);
+  const hygieneViolationCount =
+    registryHygiene.spacedMiddotCount +
+    registryHygiene.emojiCount +
+    guideHygiene.spacedMiddotCount +
+    guideHygiene.emojiCount;
+
+  const gaps = [];
+  if (missingRustSolvers.length > 0) {
+    gaps.push(`missing world_quests_and_delves.rs solver(s): ${missingRustSolvers.join(', ')}`);
+  }
+  if (missingRustJsonEntrypoints.length > 0) {
+    gaps.push(`missing world_quests_and_delves.rs JSON entrypoint(s): ${missingRustJsonEntrypoints.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (rustPanicHits.length > 0) {
+    gaps.push(`${rustPanicHits.length} unwrap/expect/unsafe/panic! hit(s) in world_quests_and_delves.rs prod code`);
+  }
+  if (missingGdextExports.length > 0) {
+    gaps.push(`missing #[func] JSON bridge(s) in npc_agent_node.rs: ${missingGdextExports.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyWrappers.length > 0) {
+    gaps.push(`missing wrapper(s) in world_society_service.gd: ${missingSocietyWrappers.join(', ')}`);
+  }
+  if (missingSocietyDuckChecks.length > 0) {
+    gaps.push(`missing duck-typed has_method check(s) in world_society_service.gd: ${missingSocietyDuckChecks.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyFallbacks.length > 0) {
+    gaps.push(`missing fallback(s) in world_society_service.gd: ${missingSocietyFallbacks.map((f) => `_fallback_${f}`).join(', ')}`);
+  }
+  if (staticNodeAnnotations.length > 0) {
+    gaps.push(`${staticNodeAnnotations.length} static Seed*Node annotation(s) in world_society_service.gd`);
+  }
+  if (!registryIndexesGuide) {
+    gaps.push('docs/REUSE_AND_SSOT_REGISTRY.md does not index subsystems/world_quests_and_delve_progression.md');
+  }
+  if (hygieneViolationCount > 0) {
+    gaps.push(`${hygieneViolationCount} hygiene violation(s) in world quests/delves registry/guide docs`);
+  }
+
+  const ok = gaps.length === 0;
+  return {
+    id: 'world_quests_and_delves_bridge_coherence',
+    category: 'world_quests_and_delves',
+    status: ok ? 'pass' : 'fail',
+    blocking: true,
+    details: {
+      expectedSolvers: WORLD_QUESTS_AND_DELVES_SOLVERS.length,
+      missingRustSolvers,
+      missingRustJsonEntrypoints: missingRustJsonEntrypoints.map((f) => `${f}_json`),
+      rustPanicHits: rustPanicHits.slice(0, 20),
+      missingGdextExports: missingGdextExports.map((f) => `${f}_json`),
+      missingSocietyWrappers,
+      missingSocietyDuckChecks: missingSocietyDuckChecks.map((f) => `${f}_json`),
+      missingSocietyFallbacks: missingSocietyFallbacks.map((f) => `_fallback_${f}`),
+      staticNodeAnnotations: staticNodeAnnotations.slice(0, 20),
+      registryIndexesGuide,
+      registryHygiene,
+      guideHygiene,
+    },
+    message: ok
+      ? `world_quests_and_delves.rs (${WORLD_QUESTS_AND_DELVES_SOLVERS.length}/3 solvers + 3 JSON entrypoints, 0 unwrap/expect/unsafe/panic!) bridged via 3 #[func] JSON exports in npc_agent_node.rs to duck-typed world_society_service.gd wrappers + fallbacks (0 static Seed*Node); docs/REUSE_AND_SSOT_REGISTRY.md indexes world_quests_and_delve_progression.md cleanly.`
+      : `World quests and delves bridge gap: ${gaps.join('; ')}.`,
+  };
+}
+
 export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
   const checks = [
     checkSubbiomeAtlasCoverage(rootDir),
@@ -1640,6 +1792,7 @@ export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
     checkExpansionCatalogAndToolMotionCoherence(rootDir),
     checkEcosystemMigrationBridgeCoherence(rootDir),
     checkFactionEconomyBridgeCoherence(rootDir),
+    checkWorldQuestsAndDelvesBridgeCoherence(rootDir),
   ];
   const summary = {
     total: checks.length,
