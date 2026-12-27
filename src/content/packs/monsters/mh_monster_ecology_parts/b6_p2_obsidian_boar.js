@@ -137,7 +137,7 @@ export const MOTION_PROFILE = Object.freeze({
   breathHz: 0.45,
   breath: 0.014,
   anatomicalPreset: 'ungulate',
-  bendSign: 1,
+  bendSign: -1,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
 });

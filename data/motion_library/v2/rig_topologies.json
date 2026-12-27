@@ -70,7 +70,7 @@
     "botanical_treant_mandrake": "humanoid",
     "dragon": "winged_drake",
     "draconic_wyrm_serpent": "serpentine",
-    "lizardfolk_reptile": "winged_drake",
+    "lizardfolk_reptile": "humanoid",
     "chelonian_turtle": "swine_bear",
     "wolf_canid": "canid_felid",
     "cat_felid": "canid_felid",
@@ -111,6 +111,13 @@
     "pig": "swine_bear",
     "boar": "swine_bear",
     "swine": "swine_bear",
+    "hog": "swine_bear",
+    "warthog": "swine_bear",
+    "tusker": "swine_bear",
+    "boarfolk": "humanoid",
+    "dragonkin": "humanoid",
+    "dragonborn": "humanoid",
+    "lizardfolk": "humanoid",
     "bear": "swine_bear",
     "chicken": "avian",
     "duck": "avian",
@@ -772,7 +779,8 @@
         "ogre_troll",
         "skeleton_undead",
         "construct_golem",
-        "botanical_treant_mandrake"
+        "botanical_treant_mandrake",
+        "lizardfolk_reptile"
       ],
       "requiredBones": [
         "root",
@@ -1168,7 +1176,7 @@
       "bodyPlan": "winged_drake",
       "legacyArchetypes": ["draconic_winged_apex"],
       "rustClades": ["reptile_aquatic", "brute_colossus"],
-      "legacyCladeIds": ["dragon", "lizardfolk_reptile"],
+      "legacyCladeIds": ["dragon"],
       "requiredBones": [
         "root",
         "pelvis",

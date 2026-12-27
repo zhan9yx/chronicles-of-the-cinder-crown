@@ -1351,6 +1351,9 @@ export class MotionStageV2 {
       this._actorWorldPosM = [0, 0, 0];
       this._actorYawRad = 0;
       this._applyRootTransform();
+    } else if (prevRoute !== 'v2' && resolved.route === 'v2') {
+      this.releaseStanceAnchors('legacy_to_v2');
+      this.restoreBindPose();
     } else if (prevClip !== nextClip) {
       this.releaseStanceAnchors('clip_change');
     }

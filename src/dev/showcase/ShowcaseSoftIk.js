@@ -100,6 +100,36 @@ const RESTING_STANCE_CLIPS = new Set([
   'draconic_smoke_exhale',
   'neck_coil_intimidate',
   'draconic_neck_coil',
+  'snout_root_soil',
+  'forage_snout_root',
+  'drink_lap_water',
+  'ear_flick_listen',
+  'tusk_scrape',
+  'boar_mud_wallow',
+  'snarl_warning',
+  'play_bow',
+  'upright_sniff_alert',
+  'nibble_hold_food',
+  'groom_paw_lick',
+  'paw_lick_groom',
+  'hiss_arch_back',
+  'back_scratch_tree',
+  'salmon_scoop',
+  'bipedal_stand_roar',
+  'chest_beat_roar',
+  'bicker_quarrel',
+  'bicker_quarrel_point',
+  'cackle_taunt',
+  'loot_rummage',
+  'fire_huddle_warm',
+  'horn_alarm_blow',
+  'spore_shriek_pulse',
+  'root_anchor_sway',
+  'canopy_rustle',
+  'throat_sac_croak',
+  'rear_fang_threat',
+  'web_weave',
+  'web_weave_abdomen',
 ]);
 
 function clamp(v, lo, hi) {
@@ -966,6 +996,35 @@ export class ShowcaseSoftIkRig {
         chains: [],
       };
     }
+    if (options?.drivenByCueDriver === true || options?.isCuratedOverride === true) {
+      // Respect ExtendedCreatureCueDriver / curatedOverrides articulated pose:
+      // enforce anatomical bend polarity only without snapping knees via second IK pass.
+      for (let i = 0; i < this.armChains.length; i += 1) {
+        const arm = this.armChains[i];
+        if (arm.lower?.rotation && arm.lower.rotation.x > 0) arm.lower.rotation.x = 0;
+      }
+      for (let i = 0; i < this.legChains.length; i += 1) {
+        const ch = this.legChains[i];
+        if (!ch.lower?.rotation) continue;
+        if (ch.bendSign > 0) ch.lower.rotation.x = clamp(Math.max(0, ch.lower.rotation.x), 0, 1.55);
+        else ch.lower.rotation.x = clamp(Math.min(0, ch.lower.rotation.x), -1.55, 0);
+      }
+      this.lastReport = {
+        ok: true,
+        skipped: true,
+        reason: 'cue_driver_authoritative_pose',
+        clip: String(clipName || 'idle').trim().toLowerCase(),
+        phase,
+        dt,
+        groundedCount: 0,
+        maxGroundResidualM: 0,
+        maxPelvisDropM: 0,
+        kneeInversions: 0,
+        bellyClips: 0,
+        chains: [],
+      };
+      return this.lastReport;
+    }
     if (root && root !== this.rootGroup) {
       this._bindRoot(root);
     }
@@ -1149,22 +1208,32 @@ export class ShowcaseSoftIkRig {
           ch.end.rotation.z = ch.restEndRot.z;
         }
       } else {
-        if (ch.upper?.rotation) {
-          const safeAbduction =
-            ch.sideSign > 0 ? Math.max(0, ik.upperEuler.z) : Math.min(0, ik.upperEuler.z);
-          ch.upper.rotation.x = clamp(ik.upperEuler.x, -1.65, 1.65);
-          ch.upper.rotation.z = safeAbduction;
-        }
-        if (ch.lower?.rotation) {
-          const safeLowerX =
-            ch.bendSign > 0
-              ? clamp(Math.max(0, ik.lowerEuler.x), 0, 2.05)
-              : clamp(Math.min(0, ik.lowerEuler.x), -2.05, 0);
-          ch.lower.rotation.x = safeLowerX;
-        }
-        if (ch.end?.rotation) {
-          ch.end.rotation.x = ik.ankleEuler.x;
-          ch.end.rotation.z = ik.ankleEuler.z;
+        const distRatio = ik.rawDistM / Math.max(0.05, ik.totalLenM);
+        if (distRatio < 0.42) {
+          // Extreme crouch/lunge near hip origin would collapse 2-bone acos into jackknife bend; keep safe pose.
+          if (ch.lower?.rotation) {
+            ch.lower.rotation.x = ch.bendSign > 0
+              ? clamp(Math.max(0, ch.lower.rotation.x), 0, 1.55)
+              : clamp(Math.min(0, ch.lower.rotation.x), -1.55, 0);
+          }
+        } else {
+          if (ch.upper?.rotation) {
+            const safeAbduction =
+              ch.sideSign > 0 ? Math.max(0, ik.upperEuler.z) : Math.min(0, ik.upperEuler.z);
+            ch.upper.rotation.x = clamp(ik.upperEuler.x, -1.55, 1.55);
+            ch.upper.rotation.z = safeAbduction;
+          }
+          if (ch.lower?.rotation) {
+            const safeLowerX =
+              ch.bendSign > 0
+                ? clamp(Math.max(0, ik.lowerEuler.x), 0, 1.55)
+                : clamp(Math.min(0, ik.lowerEuler.x), -1.55, 0);
+            ch.lower.rotation.x = safeLowerX;
+          }
+          if (ch.end?.rotation) {
+            ch.end.rotation.x = ik.ankleEuler.x;
+            ch.end.rotation.z = ik.ankleEuler.z;
+          }
         }
       }
 

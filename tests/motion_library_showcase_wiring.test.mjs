@@ -172,7 +172,7 @@ test('All 72 templates evaluate across 7 representative clades with 0 ROM violat
     ['wolf', 'wolf_canid', 'digitigrade_predator'],
     ['bird', 'poultry_waterfowl_songbird', 'avian_percher_and_raptor'],
     ['slime', 'amorphous_slime_elemental', 'amorphous_slime'],
-    ['boarfolk', 'horse_cattle_swine', 'ungulate_quadruped'],
+    ['boar', 'horse_cattle_swine', 'ungulate_quadruped'],
     ['quadruped_herbivore', 'deer_cervid', 'ungulate_quadruped'],
   ];
 

@@ -252,11 +252,13 @@
         "stagger_death_collapse",
         "crouch_ambush_low",
         "horn_alarm_blow",
-        "fire_huddle_warm",
-        "celebrate_camp_dance"
+        "fire_huddle_warm"
       ],
       "hardBan": [
         "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "loot_rummage",
+        "hiss_arch_back",
         "graze_head_low",
         "ruminate_cud_chew",
         "preen_wing_feather",
@@ -539,6 +541,8 @@
       "hardBan": [
         "tantrum_stomp_flail",
         "celebrate_camp_dance",
+        "loot_rummage",
+        "hiss_arch_back",
         "preen_wing_feather",
         "ruminate_cud_chew"
       ],
@@ -676,7 +680,6 @@
         "heavy_stomp_march",
         "bear_standing_maul",
         "chest_beat_roar",
-        "forage_snout_root",
         "drink_lap_water",
         "shake_water_burst",
         "sit_haunch_rest",
@@ -687,6 +690,7 @@
       "hardBan": [
         "tantrum_stomp_flail",
         "celebrate_camp_dance",
+        "forage_snout_root",
         "slash_horizontal",
         "preen_wing_feather",
         "ruminate_cud_chew",
@@ -794,8 +798,6 @@
         "ear_flick_listen",
         "drink_lap_water",
         "tusk_gore_upward",
-        "antler_clash_charge",
-        "stotting_flee_leap",
         "cower_scurry_flee",
         "curl_sleep_breath",
         "hit_flinch_recoil",
@@ -807,7 +809,9 @@
         "slash_horizontal",
         "feline_pounce_rake",
         "preen_wing_feather",
-        "draconic_breath_charge"
+        "draconic_breath_charge",
+        "antler_clash_charge",
+        "stotting_flee_leap"
       ],
       "priority": 48
     },
@@ -828,7 +832,6 @@
         "walk_cycle",
         "heavy_stomp_march",
         "run_sprint",
-        "tusk_gore_upward",
         "graze_head_low",
         "drink_lap_water",
         "ear_flick_listen",
@@ -842,7 +845,11 @@
         "slash_horizontal",
         "gallop_bound",
         "cower_scurry_flee",
-        "preen_wing_feather"
+        "preen_wing_feather",
+        "ruminate_cud_chew",
+        "rear_double_kick",
+        "tusk_gore_upward",
+        "forage_snout_root"
       ],
       "priority": 60
     },
@@ -1176,8 +1183,6 @@
       "whitelist": [
         "idle_alert",
         "core_hum_pulse",
-        "spore_shriek_pulse",
-        "swim_cruise",
         "power_down_dormant",
         "hit_flinch_recoil",
         "stagger_death_collapse"
@@ -1191,9 +1196,98 @@
         "head_tuck_perch_sleep",
         "graze_head_low",
         "ruminate_cud_chew",
-        "preen_wing_feather"
+        "preen_wing_feather",
+        "spore_shriek_pulse",
+        "swim_cruise"
       ],
       "priority": 76
+    }
+  ],
+  "anatomicalTraitGates": {
+    "fly_flap": { "requireAnyTraits": ["has_wings"] },
+    "fly_glide": { "requireAnyTraits": ["has_wings"] },
+    "takeoff_thrust": { "requireAnyTraits": ["has_wings"] },
+    "land_flare": { "requireAnyTraits": ["has_wings"] },
+    "soar_hover_intimidate": { "requireAnyTraits": ["has_wings"] },
+    "raptor_talon_dive": { "requireAnyTraits": ["has_wings"] },
+    "ruminate_cud_chew": { "requireAnyTraits": ["ruminant"] },
+    "ruminate_cud": { "requireAnyTraits": ["ruminant"] },
+    "antler_clash_charge": { "requireAnyTraits": ["has_antlers", "has_horns"] },
+    "antler_gore": { "requireAnyTraits": ["has_antlers", "has_horns"] },
+    "stotting_flee_leap": { "requireAnyTraits": ["stotting_prey"] },
+    "stotting_flee": { "requireAnyTraits": ["stotting_prey"] },
+    "forage_snout_root": { "requireAnyTraits": ["snout_rooter"], "forbidTraits": ["bear_ursid", "proboscidean", "humanoid"] },
+    "snout_root_soil": { "requireAnyTraits": ["snout_rooter"], "forbidTraits": ["bear_ursid", "proboscidean", "humanoid"] },
+    "rear_double_kick": { "forbidTraits": ["proboscidean"] },
+    "tusk_gore_upward": { "forbidTraits": ["proboscidean"] },
+    "hiss_arch_back": { "requireAnyTraits": ["feline"] },
+    "loot_rummage": { "requireAnyTraits": ["camp_social"] },
+    "celebrate_camp_dance": { "requireAnyTraits": ["camp_social"] }
+  },
+  "subCladeRules": [
+    {
+      "id": "swine_boar",
+      "parentClade": "horse_cattle_swine",
+      "matchPattern": "(?:^|[^a-zA-Z0-9])(?:boar|wildboar|pig|piglet|hog|swine|warthog|tusker)(?:$|[^a-zA-Z0-9])",
+      "excludePattern": "(?:^|[^a-zA-Z0-9])(?:boarfolk|pigeon)(?:$|[^a-zA-Z0-9])",
+      "dignityTierOverride": "WildPredator",
+      "banActions": [
+        "ruminate_cud_chew",
+        "ruminate_cud",
+        "antler_clash_charge",
+        "antler_gore",
+        "stotting_flee_leap",
+        "stotting_flee",
+        "graze_head_low",
+        "graze_chew",
+        "grazing_alert_snap",
+        "grazing_alert"
+      ]
+    },
+    {
+      "id": "equine_horse",
+      "parentClade": "horse_cattle_swine",
+      "matchPattern": "(?:^|[^a-zA-Z0-9])(?:horse|steed|pony|warhorse|mare|stallion|donkey|mule|mustang)(?:$|[^a-zA-Z0-9])",
+      "excludePattern": "(?:^|[^a-zA-Z0-9])(?:seahorse|centaur)(?:$|[^a-zA-Z0-9])",
+      "banActions": [
+        "ruminate_cud_chew",
+        "ruminate_cud",
+        "forage_snout_root",
+        "snout_root_soil",
+        "tusk_gore_upward",
+        "tusk_gore",
+        "antler_clash_charge",
+        "antler_gore",
+        "horn_sweep_charge"
+      ]
+    },
+    {
+      "id": "biped_dragonkin",
+      "parentClade": "humanoid",
+      "matchPattern": "(?:^|[^a-zA-Z0-9])(?:dragonkin|dragonborn)(?:$|[^a-zA-Z0-9])",
+      "excludePattern": "",
+      "banActions": [
+        "hiss_arch_back",
+        "loot_rummage",
+        "celebrate_camp_dance",
+        "dance"
+      ]
+    },
+    {
+      "id": "biped_boarfolk",
+      "parentClade": "humanoid",
+      "matchPattern": "(?:^|[^a-zA-Z0-9])(?:boarfolk)(?:$|[^a-zA-Z0-9])",
+      "excludePattern": "",
+      "banActions": [
+        "ruminate_cud_chew",
+        "ruminate_cud",
+        "antler_clash_charge",
+        "antler_gore",
+        "stotting_flee_leap",
+        "stotting_flee",
+        "graze_head_low",
+        "graze_chew"
+      ]
     }
   ],
   "units": {

@@ -227,9 +227,12 @@ const REST_ALIASES = new Set([
 
 const QUADRUPED_GAIT_ALIASES = new Set([
   'walk',
+  'walk_cycle',
   'trot',
+  'trot_diagonal',
   'canter',
   'run',
+  'run_sprint',
   'gallop',
   'gallop_bound',
   'rotary_gallop',
@@ -1219,7 +1222,10 @@ const speciesKindToTopology = new Map([
   ['equine', 'equine'], ['proboscidean', 'swine_bear'], ['arthropod', 'arachnid'], ['crustacean', 'arachnid'],
   ['amphibian', 'aquatic'], ['aquatic', 'aquatic'], ['drake', 'winged_drake'],
   ['small_mammal', 'canid_felid'], ['rodent_lagomorph', 'canid_felid'],
+  ['swine_bear', 'swine_bear'], ['ruminant', 'ruminant'], ['canid_felid', 'canid_felid'], ['avian', 'avian'],
 ]);
+
+const BIPED_FOLK_TOKEN_RE = /^(boarfolk|dragonkin|dragonborn|lizardfolk)$/;
 
 export function inferMotionTopology(programOrNull, input) {
   return inferTopologyFromInput(programOrNull ? prepareMotionProgramV2(programOrNull) : null, input);
@@ -1244,9 +1250,33 @@ function inferTopologyFromInput(idx, input) {
     }
   }
 
+  const preset = String(input.preset ?? input.anatomicalPreset ?? input.motionFit?.preset ?? '').toLowerCase();
+  const speciesKind = String(input.speciesKind ?? '').toLowerCase();
+  const arch = String(input.archetype ?? '').toLowerCase();
+  const words = ids.flatMap(id => id.split(/[^a-z0-9]+/));
+
+  // Explicit biped/humanoid presets and bipedal folk lineages take precedence over coarse legacy clades.
+  if (preset === 'humanoid' || speciesKind === 'humanoid' || words.some(w => BIPED_FOLK_TOKEN_RE.test(w))) {
+    return 'humanoid';
+  }
+  if (speciesKindToTopology.has(speciesKind)) {
+    return speciesKindToTopology.get(speciesKind);
+  }
+
+  // Accurate anatomical species classification resolves before coarse legacyCladeToTopology
+  // (e.g., boars/swine in horse_cattle_swine must resolve to swine_bear, not ruminant).
   const kind = classifyMotionSpecies(ids, input.speciesTaxonomy);
   const speciesTopology = speciesKindToTopology.get(kind);
   if (speciesTopology) return speciesTopology;
+
+  if (arch === 'aquatic' || arch === 'serpentine_aquatic' || preset === 'aquatic' || preset === 'amphibian') return 'aquatic';
+  if (arch === 'crustacean_arachnid' || arch === 'arachnid' || preset === 'arachnid') return 'arachnid';
+  if (arch === 'winged_drake' || arch === 'dragon') return 'winged_drake';
+  if (preset === 'avian' || preset === 'digitigrade_biped') return 'avian';
+  if (preset === 'equine') return 'equine';
+  if (preset === 'swine_bear' || preset === 'heavy' || preset === 'plantigrade') return 'swine_bear';
+  if (preset === 'canid' || preset === 'canid_felid') return 'canid_felid';
+  if (preset === 'gel' || preset === 'slime_amorphous') return 'slime_amorphous';
 
   const clade = String(input.speciesTaxonomy?.clade ?? input.clade ?? input.rustClade ?? '').toLowerCase();
   if (idx && clade) {
@@ -1255,20 +1285,8 @@ function inferTopologyFromInput(idx, input) {
     if (topology) return topology;
   }
 
-  const preset = String(input.preset ?? input.anatomicalPreset ?? input.motionFit?.preset ?? '').toLowerCase();
-  const arch = String(input.archetype ?? '').toLowerCase();
-  if (arch === 'aquatic' || arch === 'serpentine_aquatic' || preset === 'aquatic' || preset === 'amphibian') return 'aquatic';
-  if (arch === 'crustacean_arachnid' || arch === 'arachnid' || preset === 'arachnid') return 'arachnid';
-  if (arch === 'winged_drake' || arch === 'dragon') return 'winged_drake';
-  if (preset === 'avian' || preset === 'digitigrade_biped') return 'avian';
-  if (preset === 'humanoid') return 'humanoid';
-  if (kind === 'canid_felid' || kind === 'ruminant' || kind === 'swine_bear') return kind;
-  if (preset === 'equine') return 'equine';
   if (preset === 'ruminant' || preset === 'ungulate') return 'ruminant';
-  if (preset === 'canid' || preset === 'canid_felid') return 'canid_felid';
-  if (preset === 'heavy' || preset === 'plantigrade' || preset === 'swine_bear') return 'swine_bear';
-  if (preset === 'gel' || preset === 'slime_amorphous') return 'slime_amorphous';
-  if (arch === 'avian' || arch === 'avian_winged' || kind === 'avian') return 'avian';
+  if (arch === 'avian' || arch === 'avian_winged') return 'avian';
   if (arch === 'biped' || arch === 'humanoid') return 'humanoid';
   if (arch === 'serpentine') return 'serpentine';
   if (arch === 'floating_ethereal' || arch === 'slime_elemental' || arch === 'slime_amorphous') return 'slime_amorphous';
@@ -1947,16 +1965,16 @@ function tryResolveGaitActivity(idx, rawActivity, topology, species, environment
   let gaitKey = null;
 
   if (isQuad && QUADRUPED_GAIT_ALIASES.has(raw)) {
-    if (raw === 'walk' || raw === 'quadruped_walk') {
+    if (raw === 'walk' || raw === 'walk_cycle' || raw === 'quadruped_walk') {
       activityId = 'quadruped_walk';
       gaitKey = 'walk';
-    } else if (raw === 'trot' || raw === 'quadruped_trot') {
+    } else if (raw === 'trot' || raw === 'trot_diagonal' || raw === 'quadruped_trot') {
       activityId = 'quadruped_trot';
       gaitKey = 'trot';
     } else if (raw === 'canter') {
       activityId = 'quadruped_gallop_transverse';
       gaitKey = 'canter';
-    } else if (raw === 'quadruped_gallop_rotary' || raw === 'rotary_gallop' || (topology === 'canid_felid' && (raw === 'gallop' || raw === 'run' || raw === 'gallop_bound'))) {
+    } else if (raw === 'quadruped_gallop_rotary' || raw === 'rotary_gallop' || (topology === 'canid_felid' && (raw === 'gallop' || raw === 'run' || raw === 'run_sprint' || raw === 'gallop_bound'))) {
       activityId = 'quadruped_gallop_rotary';
       gaitKey = 'rotary_gallop';
     } else {

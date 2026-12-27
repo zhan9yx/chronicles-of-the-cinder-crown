@@ -4866,6 +4866,8 @@
         "preen_wing_feather",
         "ruminate_cud_chew",
         "slash_horizontal",
+        "spore_shriek_pulse",
+        "swim_cruise",
         "tantrum_stomp_flail",
         "walk_cycle"
       ],
@@ -4879,9 +4881,7 @@
         "hit_flinch_recoil",
         "idle_alert",
         "power_down_dormant",
-        "spore_shriek_pulse",
-        "stagger_death_collapse",
-        "swim_cruise"
+        "stagger_death_collapse"
       ]
     },
     {
@@ -4974,6 +4974,7 @@
       "hardBan": [
         "celebrate_camp_dance",
         "cower_scurry_flee",
+        "forage_snout_root",
         "preen_wing_feather",
         "ruminate_cud_chew",
         "slash_horizontal",
@@ -4989,7 +4990,6 @@
         "chest_beat_roar",
         "curl_sleep_breath",
         "drink_lap_water",
-        "forage_snout_root",
         "heavy_stomp_march",
         "hit_flinch_recoil",
         "idle_alert",
@@ -5360,11 +5360,13 @@
     {
       "dignityTier": "SkittishPrey",
       "hardBan": [
+        "antler_clash_charge",
         "celebrate_camp_dance",
         "draconic_breath_charge",
         "feline_pounce_rake",
         "preen_wing_feather",
         "slash_horizontal",
+        "stotting_flee_leap",
         "tantrum_stomp_flail"
       ],
       "id": "horse_cattle_swine",
@@ -5373,7 +5375,6 @@
       "priority": 48,
       "topology": "ruminant",
       "whitelist": [
-        "antler_clash_charge",
         "cower_scurry_flee",
         "curl_sleep_breath",
         "drink_lap_water",
@@ -5387,7 +5388,6 @@
         "ruminate_cud_chew",
         "run_sprint",
         "stagger_death_collapse",
-        "stotting_flee_leap",
         "trot_diagonal",
         "tusk_gore_upward",
         "walk_cycle"
@@ -5396,8 +5396,11 @@
     {
       "dignityTier": "MischievousSocial",
       "hardBan": [
+        "celebrate_camp_dance",
         "graze_head_low",
+        "hiss_arch_back",
         "lateral_scuttle",
+        "loot_rummage",
         "preen_wing_feather",
         "ruminate_cud_chew",
         "serpentine_slither",
@@ -5411,7 +5414,6 @@
       "topology": "humanoid",
       "whitelist": [
         "backstep_guard",
-        "celebrate_camp_dance",
         "crouch_ambush_low",
         "fire_huddle_warm",
         "heavy_stomp_march",
@@ -5431,6 +5433,8 @@
       "dignityTier": "WildPredator",
       "hardBan": [
         "celebrate_camp_dance",
+        "hiss_arch_back",
+        "loot_rummage",
         "preen_wing_feather",
         "ruminate_cud_chew",
         "tantrum_stomp_flail"
@@ -5439,7 +5443,7 @@
       "intelligenceTier": "Medium",
       "legacyArchetype": "digitigrade_predator",
       "priority": 64,
-      "topology": "winged_drake",
+      "topology": "humanoid",
       "whitelist": [
         "backstep_guard",
         "crouch_ambush_low",
@@ -5461,10 +5465,14 @@
       "hardBan": [
         "celebrate_camp_dance",
         "cower_scurry_flee",
+        "forage_snout_root",
         "gallop_bound",
         "preen_wing_feather",
+        "rear_double_kick",
+        "ruminate_cud_chew",
         "slash_horizontal",
-        "tantrum_stomp_flail"
+        "tantrum_stomp_flail",
+        "tusk_gore_upward"
       ],
       "id": "megafauna_proboscidean",
       "intelligenceTier": "Medium",
@@ -5482,7 +5490,6 @@
         "run_sprint",
         "shake_water_burst",
         "stagger_death_collapse",
-        "tusk_gore_upward",
         "walk_cycle"
       ]
     },
@@ -5764,13 +5771,11 @@
           ],
           "offendingBipedLegs": [],
           "quadrupedTopologies": [
-            "equine",
-            "ruminant",
-            "swine_bear"
+            "ruminant"
           ]
         },
         "field": "channels",
-        "message": "template 'antler_clash_charge' targets quadruped topologies [equine, ruminant, swine_bear] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+        "message": "template 'antler_clash_charge' targets quadruped topologies [ruminant] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
         "severity": "migration",
         "source": "data/motion_library/motion_templates_72.json",
         "subject": "template:antler_clash_charge"
@@ -6278,13 +6283,11 @@
           ],
           "quadrupedTopologies": [
             "canid_felid",
-            "equine",
-            "ruminant",
-            "swine_bear"
+            "ruminant"
           ]
         },
         "field": "channels",
-        "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, equine, ruminant, swine_bear] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+        "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, ruminant] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
         "severity": "migration",
         "source": "data/motion_library/motion_templates_72.json",
         "subject": "template:stotting_flee_leap"
@@ -8903,7 +8906,7 @@
       "goblin": "humanoid",
       "horse_cattle_swine": "ruminant",
       "humanoid": "humanoid",
-      "lizardfolk_reptile": "winged_drake",
+      "lizardfolk_reptile": "humanoid",
       "megafauna_proboscidean": "swine_bear",
       "mustelid_otter": "canid_felid",
       "ogre_troll": "humanoid",
@@ -8934,6 +8937,7 @@
     "speciesTopologyOverrides": {
       "bear": "swine_bear",
       "boar": "swine_bear",
+      "boarfolk": "humanoid",
       "bull": "ruminant",
       "camel": "ruminant",
       "cat": "canid_felid",
@@ -8943,6 +8947,8 @@
       "deer": "ruminant",
       "dog": "canid_felid",
       "donkey": "equine",
+      "dragonborn": "humanoid",
+      "dragonkin": "humanoid",
       "duck": "avian",
       "eagle": "avian",
       "elk": "ruminant",
@@ -8950,8 +8956,10 @@
       "goat": "ruminant",
       "goose": "avian",
       "hawk": "avian",
+      "hog": "swine_bear",
       "horse": "equine",
       "leopard": "canid_felid",
+      "lizardfolk": "humanoid",
       "mule": "equine",
       "mustang": "equine",
       "owl": "avian",
@@ -8962,7 +8970,9 @@
       "sheep": "ruminant",
       "stag": "ruminant",
       "swine": "swine_bear",
+      "tusker": "swine_bear",
       "warhorse": "equine",
+      "warthog": "swine_bear",
       "wolf": "canid_felid",
       "yak": "ruminant"
     }
@@ -20349,7 +20359,7 @@
       "goblin": "humanoid",
       "horse_cattle_swine": "ruminant",
       "humanoid": "humanoid",
-      "lizardfolk_reptile": "winged_drake",
+      "lizardfolk_reptile": "humanoid",
       "megafauna_proboscidean": "swine_bear",
       "mustelid_otter": "canid_felid",
       "ogre_troll": "humanoid",
@@ -20381,6 +20391,7 @@
     "speciesTopologyOverrides": {
       "bear": "swine_bear",
       "boar": "swine_bear",
+      "boarfolk": "humanoid",
       "bull": "ruminant",
       "camel": "ruminant",
       "cat": "canid_felid",
@@ -20390,6 +20401,8 @@
       "deer": "ruminant",
       "dog": "canid_felid",
       "donkey": "equine",
+      "dragonborn": "humanoid",
+      "dragonkin": "humanoid",
       "duck": "avian",
       "eagle": "avian",
       "elk": "ruminant",
@@ -20397,8 +20410,10 @@
       "goat": "ruminant",
       "goose": "avian",
       "hawk": "avian",
+      "hog": "swine_bear",
       "horse": "equine",
       "leopard": "canid_felid",
+      "lizardfolk": "humanoid",
       "mule": "equine",
       "mustang": "equine",
       "owl": "avian",
@@ -20409,7 +20424,9 @@
       "sheep": "ruminant",
       "stag": "ruminant",
       "swine": "swine_bear",
+      "tusker": "swine_bear",
       "warhorse": "equine",
+      "warthog": "swine_bear",
       "wolf": "canid_felid",
       "yak": "ruminant"
     },
@@ -21371,7 +21388,8 @@
           "ogre_troll",
           "skeleton_undead",
           "construct_golem",
-          "botanical_treant_mandrake"
+          "botanical_treant_mandrake",
+          "lizardfolk_reptile"
         ],
         "limbs": [
           {
@@ -21887,8 +21905,7 @@
           "draconic_winged_apex"
         ],
         "legacyCladeIds": [
-          "dragon",
-          "lizardfolk_reptile"
+          "dragon"
         ],
         "limbs": [
           {
@@ -24651,7 +24668,7 @@
     "canonicalRoot": "data/motion_library",
     "inputs": {
       "archetypes_10.json": "081eabb3573a1b6b0e878ad4bbe8444fedd9bb52e68ccc8028926a018afb202f",
-      "clade_dignity_matrix_26.json": "700fa38c74dfbe751415d64a45899170343b58dfce1270993d01927bf3b6ca18",
+      "clade_dignity_matrix_26.json": "7ca026938fcedc3aff8aa6960ec4b0cd40481c19ab0f33fb601d52a943ea6f7b",
       "motion_templates_72.json": "d57673ce238eb2aed4d1ff95e55ce8dc720312d747e94b6e2d4da8e3a613e9b5",
       "rom_constraints.json": "300fbde5c14a0e0559864d807039fb793adab62dfbb8b3ab524288e0b3a9a303",
       "v2/activity_mapping.json": "eddb77bf63f7334f98cdf0ffd73fa832f08e49322ee96f44c3ee722497c9ac13",
@@ -24660,7 +24677,7 @@
       "v2/joint_aliases.json": "2a8e5a75d4aa65856698df0fccc2cb7bf43af2185a1b83962e169aa43b3c2eb9",
       "v2/layer_masks.json": "e234d6a3b3ac06d9ddc926d4566f02d513767066cb5f479a1874e5228025d741",
       "v2/posture_profiles.json": "b845ba1d80be5f4f11a9a42c5afb208e15af4173bf353dd43c0838b3e46032eb",
-      "v2/rig_topologies.json": "5bc623777f9d8220a74f7a5099b9b83e7b1a358bddb56c3c6c87222843733748",
+      "v2/rig_topologies.json": "35f6bdf5de59570c098c0e611a01356e0e27b1d25a95eeadc5488ce44f817a9e",
       "v2/species_profiles.json": "810872b401b2f39c2847c3b44edbd357b8cd1d43e3b871ddff1e97e476aed42c"
     },
     "optionalV2ExtensionsLoaded": [
@@ -26041,9 +26058,7 @@
   "templates": [
     {
       "allowedTopologies": [
-        "equine",
-        "ruminant",
-        "swine_bear"
+        "ruminant"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "combat_impact",
@@ -26253,7 +26268,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "SkittishPrey"
       ],
@@ -26278,13 +26293,11 @@
             ],
             "offendingBipedLegs": [],
             "quadrupedTopologies": [
-              "equine",
-              "ruminant",
-              "swine_bear"
+              "ruminant"
             ]
           },
           "field": "channels",
-          "message": "template 'antler_clash_charge' targets quadruped topologies [equine, ruminant, swine_bear] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+          "message": "template 'antler_clash_charge' targets quadruped topologies [ruminant] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
           "severity": "migration",
           "source": "data/motion_library/motion_templates_72.json",
           "subject": "template:antler_clash_charge"
@@ -26294,13 +26307,10 @@
       "origin": "v1_legacy",
       "quadrupedCollapseBlocked": true,
       "quarantinedTopologies": [
-        "equine",
-        "ruminant",
-        "swine_bear"
+        "ruminant"
       ],
       "reachableClades": [
-        "deer_cervid",
-        "horse_cattle_swine"
+        "deer_cervid"
       ],
       "topologyChannelBindings": {},
       "v2ActivityIds": []
@@ -26726,8 +26736,7 @@
     },
     {
       "allowedTopologies": [
-        "humanoid",
-        "winged_drake"
+        "humanoid"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "locomotion_stance",
@@ -28680,7 +28689,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "MischievousSocial"
       ],
@@ -28699,8 +28708,7 @@
       "quadrupedCollapseBlocked": false,
       "quarantinedTopologies": [],
       "reachableClades": [
-        "goblin",
-        "humanoid"
+        "goblin"
       ],
       "topologyChannelBindings": {
         "humanoid": {
@@ -30148,8 +30156,7 @@
         "arachnid",
         "canid_felid",
         "humanoid",
-        "serpentine",
-        "winged_drake"
+        "serpentine"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "ecology_rest",
@@ -34991,7 +34998,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "SkittishPrey",
         "WildPredator"
@@ -35040,7 +35047,6 @@
         "swine_bear"
       ],
       "reachableClades": [
-        "bear_ursid",
         "horse_cattle_swine"
       ],
       "topologyChannelBindings": {},
@@ -44955,8 +44961,7 @@
       "allowedTopologies": [
         "arachnid",
         "humanoid",
-        "swine_bear",
-        "winged_drake"
+        "swine_bear"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "ecology_rest",
@@ -47501,8 +47506,7 @@
     },
     {
       "allowedTopologies": [
-        "humanoid",
-        "slime_amorphous"
+        "humanoid"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "social_dignity",
@@ -47674,7 +47678,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "SkittishPrey",
         "StoicConstruct",
@@ -47697,7 +47701,6 @@
       "quadrupedCollapseBlocked": false,
       "quarantinedTopologies": [],
       "reachableClades": [
-        "amorphous_slime_elemental",
         "botanical_treant_mandrake"
       ],
       "topologyChannelBindings": {
@@ -48024,9 +48027,7 @@
     {
       "allowedTopologies": [
         "canid_felid",
-        "equine",
-        "ruminant",
-        "swine_bear"
+        "ruminant"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "social_dignity",
@@ -48228,7 +48229,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 3,
+      "cladeWhitelistCount": 2,
       "dignityTiers": [
         "SkittishPrey"
       ],
@@ -48258,13 +48259,11 @@
             ],
             "quadrupedTopologies": [
               "canid_felid",
-              "equine",
-              "ruminant",
-              "swine_bear"
+              "ruminant"
             ]
           },
           "field": "channels",
-          "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, equine, ruminant, swine_bear] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+          "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, ruminant] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
           "severity": "migration",
           "source": "data/motion_library/motion_templates_72.json",
           "subject": "template:stotting_flee_leap"
@@ -48275,13 +48274,10 @@
       "quadrupedCollapseBlocked": true,
       "quarantinedTopologies": [
         "canid_felid",
-        "equine",
-        "ruminant",
-        "swine_bear"
+        "ruminant"
       ],
       "reachableClades": [
         "deer_cervid",
-        "horse_cattle_swine",
         "rodent_lagomorph"
       ],
       "topologyChannelBindings": {},
@@ -48291,8 +48287,7 @@
       "allowedTopologies": [
         "aquatic",
         "serpentine",
-        "swine_bear",
-        "winged_drake"
+        "swine_bear"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "ecology_rest",
@@ -48994,9 +48989,7 @@
         "arachnid",
         "avian",
         "canid_felid",
-        "slime_amorphous",
-        "swine_bear",
-        "winged_drake"
+        "swine_bear"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "locomotion_stance",
@@ -49343,7 +49336,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 8,
+      "cladeWhitelistCount": 7,
       "dignityTiers": [
         "ApexRegal",
         "SkittishPrey",
@@ -49372,7 +49365,6 @@
       "quadrupedCollapseBlocked": false,
       "quarantinedTopologies": [],
       "reachableClades": [
-        "amorphous_slime_elemental",
         "amphibian_frog",
         "aquatic_swimmer",
         "chelonian_turtle",
@@ -50915,8 +50907,7 @@
     },
     {
       "allowedTopologies": [
-        "aquatic",
-        "winged_drake"
+        "aquatic"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "combat_impact",
@@ -52008,7 +51999,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "ApexRegal",
         "SkittishPrey",
@@ -52055,8 +52046,7 @@
         "swine_bear"
       ],
       "reachableClades": [
-        "horse_cattle_swine",
-        "megafauna_proboscidean"
+        "horse_cattle_swine"
       ],
       "topologyChannelBindings": {},
       "v2ActivityIds": []
@@ -53461,5 +53451,5 @@
     "scale": "ratio",
     "time": "ms"
   },
-  "programDigest": "e01ed42ea79e5bc90ef361bcc9f38e899e5d31c8ccf824de3f66592d9e847f89"
+  "programDigest": "8ab9e13a11aa941a1dc0e055b70a2be06f794945cce3b5bad473b090388b9960"
 }

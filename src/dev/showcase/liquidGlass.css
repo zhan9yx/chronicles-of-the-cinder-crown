@@ -1131,6 +1131,70 @@ body.lg-showcase-page .sab-chip--toggle[aria-pressed="true"] {
   color: var(--lg-accent-ink);
 }
 
+body.lg-showcase-page .sab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: var(--lg-radius-pill);
+  background-color: var(--lg-surface-subtle);
+  border: 1px solid var(--lg-border-subtle);
+  flex-shrink: 0;
+}
+
+body.lg-showcase-page .sab-group-label {
+  padding: 0 5px 0 4px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--lg-ink-muted);
+  white-space: nowrap;
+  user-select: none;
+}
+
+body.lg-showcase-page .sab-group-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  border-left: 1px solid var(--lg-border-subtle);
+  flex-shrink: 0;
+}
+
+body.lg-showcase-page #preview-controls.is-grouped {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+body.lg-showcase-page .preview-action-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--lg-border-subtle);
+}
+
+body.lg-showcase-page .preview-group-label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--lg-ink-muted);
+}
+
+body.lg-showcase-page .preview-group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+body.lg-showcase-page .preview-utility-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
 /* Bottom Global Utility Capsule (日间 / 黄昏 / 夜间 + Reset + Annotate) */
 .lg-utility-dock {
   display: inline-flex;

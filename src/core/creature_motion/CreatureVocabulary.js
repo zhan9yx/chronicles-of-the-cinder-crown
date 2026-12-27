@@ -27,6 +27,7 @@ import {
   resolveActionPose,
 } from './CreatureActions.js';
 import { variantNames } from './MotionVariants.js';
+import { V2_MIGRATED_ACTIVITIES } from './MotionProgramRuntime.js';
 import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
 const freeze = Object.freeze;
@@ -3133,55 +3134,20 @@ function listSupported(binding, context = EMPTY_OBJECT) {
   });
 }
 
-const V2_MIGRATED_CANONICAL_SET = new Set([
-  'avian_tucked_rest',
-  'avian_perch_sleep',
-  'avian_water_float_rest',
-  'equine_standing_rest',
-  'equine_deep_sleep',
-  'ruminant_sternal_rest',
-  'canid_curled_rest',
-  'swine_bear_sternal_rest',
-  'humanoid_seated_rest',
-  'humanoid_bed_sleep',
-  'serpentine_coiled_rest',
-  'aquatic_drift_rest',
-  'arthropod_low_tuck_rest',
-  'draconic_roost_rest',
-  'amorphous_settle_rest',
-  'collapse_loss_of_support',
-  'death_terminal',
-  'quadruped_walk',
-  'quadruped_trot',
-  'quadruped_gallop_transverse',
-  'quadruped_gallop_rotary',
-  'humanoid_walk',
-  'humanoid_run',
-  'avian_stride_walk',
-  'unarmed',
-  '1h_sword',
-  'sword_shield',
-  '2h_greatsword',
-  '2h_cleave',
-  '2h_hammer',
-  'polearm_spear',
-  '1h_axe',
-  'dagger_dual',
-  'bow_ranged',
-  'bow_draw',
-  'shield_bash',
-  'magic_staff',
-  'magic_staff_channel',
-  'staff_melee',
-  'magic_wand',
-  'magic_wand_flick',
-  'magic_hands',
-  'magic_hands_chant',
-  'hybrid_spellsword',
-]);
+const V2_MIGRATED_CANONICAL_SET = new Set(V2_MIGRATED_ACTIVITIES);
 
 const V2_MIGRATED_REST_KEYS = new Set(['sleep', 'rest', 'doze', 'collapse', 'death']);
-const V2_MIGRATED_QUADRUPED_GAITS = new Set(['walk', 'trot', 'run', 'gallop', 'canter', 'gallop_bound']);
+const V2_MIGRATED_QUADRUPED_GAITS = new Set([
+  'walk',
+  'walk_cycle',
+  'trot',
+  'trot_diagonal',
+  'run',
+  'run_sprint',
+  'gallop',
+  'canter',
+  'gallop_bound',
+]);
 const V2_MIGRATED_HUMANOID_COMBAT = new Set([
   'attack_cleave',
   'attack_thrust',
