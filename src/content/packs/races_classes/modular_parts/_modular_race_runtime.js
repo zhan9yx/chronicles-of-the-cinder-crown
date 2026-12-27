@@ -27,6 +27,60 @@ import {
   attachHeadBoneAnchor,
   computeSteppeCanvasLayout,
 } from '../../../../avatar/SteppeNomadBody.js';
+import { sculptHalfOrcParts } from './half_orc_parts.js';
+import { sculptUnderdarkDrowParts } from './underdark_drow_parts.js';
+import {
+  sculptHighElfStarEars,
+  sculptWoodElfLeafEars,
+} from './elven_ears_parts.js';
+import { sculptGnomeClockworkParts } from './gnome_clockwork_parts.js';
+import { sculptDwarvenBraidParts } from './dwarven_braid_parts.js';
+
+const MODULAR_RACE_OVERLAY_SCULPTORS = Object.freeze({
+  c2_rc_race_ironthorn_half_orc: Object.freeze({
+    sculpt: sculptHalfOrcParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_underdark_drow: Object.freeze({
+    sculpt: sculptUnderdarkDrowParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_astral_high_elf: Object.freeze({
+    sculpt: (brush, lm, opts) => ({
+      floatingAccentParts: [],
+      modularParts: [sculptHighElfStarEars(brush, lm, opts)],
+      surfaceMaterialOverlays: [],
+    }),
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_wood_elf: Object.freeze({
+    sculpt: (brush, lm, opts) => ({
+      floatingAccentParts: [],
+      modularParts: [sculptWoodElfLeafEars(brush, lm, opts)],
+      surfaceMaterialOverlays: [],
+    }),
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_clockwork_rock_gnome: Object.freeze({
+    sculpt: sculptGnomeClockworkParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: true,
+  }),
+  c2_rc_race_copperanvil_shield_dwarf: Object.freeze({
+    sculpt: sculptDwarvenBraidParts,
+    defaultOpts: Object.freeze({ metalVariant: 'copperanvil_bronze' }),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_deepforge_gold_dwarf: Object.freeze({
+    sculpt: sculptDwarvenBraidParts,
+    defaultOpts: Object.freeze({ metalVariant: 'deepforge_gold' }),
+    respectsHideWithHat: false,
+  }),
+});
 
 export { HUMANOID_MATERIAL_KEYS, VOXEL_SIZE_METERS };
 
@@ -429,6 +483,45 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
     }
     if (partMeta && partMeta.dualSlotCoexistence && typeof partMeta.dualSlotCoexistence === 'object') {
       dualSlotCoexistence = partMeta.dualSlotCoexistence;
+    }
+  }
+  const overlayEntry = Object.prototype.hasOwnProperty.call(MODULAR_RACE_OVERLAY_SCULPTORS, raceSpec.assetId)
+    ? MODULAR_RACE_OVERLAY_SCULPTORS[raceSpec.assetId]
+    : null;
+  if (overlayEntry) {
+    const fm = sculpted.headMeta?.faceMetrics ?? null;
+    const overlayLm = {
+      ...lm,
+      ...(fm?.eyeCenterY != null ? { eyeCenterY: fm.eyeCenterY } : {}),
+      ...(fm?.fzV != null ? { faceFrontZ: fm.fzV * VOXEL_SIZE_METERS } : {}),
+    };
+    const hideWithHat = overlayEntry.respectsHideWithHat
+      ? Boolean(opts.hideWithHat ?? recipeIn.hideWithHat ?? (showHat && raceSpec.hasCrownHeadwear))
+      : false;
+    const overlayMeta = overlayEntry.sculpt(brush, overlayLm, {
+      ...overlayEntry.defaultOpts,
+      raceId: raceSpec.assetId,
+      isBaseBody,
+      showHat,
+      hideWithHat,
+      faceStyle: sculpted.headMeta?.faceStyle ?? opts.faceStyle ?? recipeIn.faceStyle ?? 'sculpted_c3',
+      faceMetrics: fm,
+      skinToneHex,
+      hairColorHex,
+      eyeIrisHex,
+      ...(opts.tuskCap !== undefined ? { tuskCap: opts.tuskCap } : {}),
+      ...(opts.lensTheme !== undefined ? { lensTheme: opts.lensTheme } : {}),
+      ...(opts.asymmetricScarSide !== undefined ? { asymmetricScarSide: opts.asymmetricScarSide } : {}),
+      grid,
+    });
+    if (overlayMeta && Array.isArray(overlayMeta.floatingAccentParts)) {
+      floatingAccentParts.push(...overlayMeta.floatingAccentParts);
+    }
+    if (overlayMeta && Array.isArray(overlayMeta.modularParts)) {
+      modularParts.push(...overlayMeta.modularParts);
+    }
+    if (overlayMeta && Array.isArray(overlayMeta.surfaceMaterialOverlays)) {
+      surfaceMaterialOverlays.push(...overlayMeta.surfaceMaterialOverlays);
     }
   }
 

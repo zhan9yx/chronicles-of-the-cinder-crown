@@ -140,6 +140,14 @@ import {
   sculptMyconidGillCapParts,
   sculptMyconidShoulderSpores,
 } from '../content/packs/races_classes/modular_parts/myconid_kin_parts.js';
+import { sculptHalfOrcParts } from '../content/packs/races_classes/modular_parts/half_orc_parts.js';
+import { sculptUnderdarkDrowParts } from '../content/packs/races_classes/modular_parts/underdark_drow_parts.js';
+import {
+  sculptHighElfStarEars,
+  sculptWoodElfLeafEars,
+} from '../content/packs/races_classes/modular_parts/elven_ears_parts.js';
+import { sculptGnomeClockworkParts } from '../content/packs/races_classes/modular_parts/gnome_clockwork_parts.js';
+import { sculptDwarvenBraidParts } from '../content/packs/races_classes/modular_parts/dwarven_braid_parts.js';
 
 const SPECIES_PART_MAT_ALIAS = Object.freeze({
   cloth_matte: 'woven_cloth',
@@ -458,6 +466,52 @@ const SPECIES_MODULAR_CONFIG = Object.freeze({
     extraHalfXM: 0.32,
     extraHalfZM: 0.56,
     skipAuraIds: Object.freeze(['myconid_spore_cap_01']),
+  }),
+});
+
+const MODULAR_RACE_OVERLAY_CONFIG = Object.freeze({
+  c2_rc_race_ironthorn_half_orc: Object.freeze({
+    sculpt: sculptHalfOrcParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_underdark_drow: Object.freeze({
+    sculpt: sculptUnderdarkDrowParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_astral_high_elf: Object.freeze({
+    sculpt: (brush, lm, opts) => ({
+      floatingAccentParts: [],
+      modularParts: [sculptHighElfStarEars(brush, lm, opts)],
+      surfaceMaterialOverlays: [],
+    }),
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_wood_elf: Object.freeze({
+    sculpt: (brush, lm, opts) => ({
+      floatingAccentParts: [],
+      modularParts: [sculptWoodElfLeafEars(brush, lm, opts)],
+      surfaceMaterialOverlays: [],
+    }),
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_clockwork_rock_gnome: Object.freeze({
+    sculpt: sculptGnomeClockworkParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: true,
+  }),
+  c2_rc_race_copperanvil_shield_dwarf: Object.freeze({
+    sculpt: sculptDwarvenBraidParts,
+    defaultOpts: Object.freeze({ metalVariant: 'copperanvil_bronze' }),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_deepforge_gold_dwarf: Object.freeze({
+    sculpt: sculptDwarvenBraidParts,
+    defaultOpts: Object.freeze({ metalVariant: 'deepforge_gold' }),
+    respectsHideWithHat: false,
   }),
 });
 
@@ -1579,6 +1633,7 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
       blinkState: resolved.blinkState ?? 'open',
       open01: resolved.open01,
       talkAmplitude01: resolved.talkAmplitude01,
+      ...(mergedInput.hideWithHat !== undefined ? { hideWithHat: Boolean(mergedInput.hideWithHat) } : {}),
     }),
   };
 }
@@ -1869,7 +1924,12 @@ function rebuildCharacterVisuals(handle) {
 
   const hasOuterGarments = equippedSorted.length > 0;
   const hasBoots = equippedSorted.some((r) => r.hostSlot === 'footwear_shoes');
-  const hasHatOrHelmet = hairCoexistence.renderVariant === 'hair.under_hat' || hairCoexistence.renderVariant === 'hair.under_helmet';
+  const hasHatOrHelmet =
+    hairCoexistence.renderVariant === 'hair.under_hat' ||
+    hairCoexistence.renderVariant === 'hair.under_helmet' ||
+    hairCoexistence.headwearMountSlot === 'hat' ||
+    hairCoexistence.headwearMountSlot === 'helmet' ||
+    equippedSorted.some((r) => r.mountSlots.includes('hat') || r.mountSlots.includes('helmet'));
   const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
   const hatBrimY = lm.chinY + 0.725 * headH;
 
@@ -1992,6 +2052,44 @@ function rebuildCharacterVisuals(handle) {
     if (partMeta && Array.isArray(partMeta.floatingAccentParts)) floatingAccentParts.push(...partMeta.floatingAccentParts);
     if (partMeta && Array.isArray(partMeta.surfaceMaterialOverlays)) surfaceMaterialOverlays.push(...partMeta.surfaceMaterialOverlays);
     if (partMeta && partMeta.dualSlotCoexistence) dualSlotCoexistence = Object.freeze({ ...partMeta.dualSlotCoexistence });
+  }
+
+  // 1c. Mount non-destructive Wave 3B modular race anatomy & ornament overlays (both sculpted_c3 & planar_noir)
+  const overlayCfg = hasOwn(MODULAR_RACE_OVERLAY_CONFIG, recipe.raceId)
+    ? MODULAR_RACE_OVERLAY_CONFIG[recipe.raceId]
+    : null;
+  if (overlayCfg) {
+    const fm = sculptedBody.headMeta.faceMetrics;
+    const vs = layout.voxelSizeMeters;
+    const overlayLm = {
+      ...lm,
+      shoulderHalfWidth: Math.abs(lm.arm.shoulder[0]),
+      eyeCenterY: fm.eyeCenterY,
+      faceFrontZ: fm.fzV * vs,
+    };
+    const hideWithHat = overlayCfg.respectsHideWithHat
+      ? Boolean(hasHatOrHelmet || recipe.hideWithHat)
+      : false;
+    const overlayMeta = overlayCfg.sculpt(brush, overlayLm, {
+      ...overlayCfg.defaultOpts,
+      raceId: recipe.raceId,
+      isBaseBody: !hasOuterGarments,
+      showHat: !hasHatOrHelmet,
+      hideWithHat,
+      faceStyle,
+      faceMetrics: fm,
+      skinToneHex: parseInt(String(palOpts.skinToneHex || '#dca57c').replace(/^#/, ''), 16),
+      hairColorHex: parseInt(String(palOpts.hairColorHex || '#201916').replace(/^#/, ''), 16),
+      eyeIrisHex: parseInt(String(palOpts.eyeIrisHex || '#a16220').replace(/^#/, ''), 16),
+      earHornAttachmentId: recipe.earHornAttachmentId ?? 'human_default',
+      eyeCenterY: fm.eyeCenterY,
+      eyeTopY: fm.yTop * vs,
+      faceFrontZ: fm.fzV * vs,
+      grid,
+    });
+    if (overlayMeta && Array.isArray(overlayMeta.modularParts)) modularParts.push(...overlayMeta.modularParts);
+    if (overlayMeta && Array.isArray(overlayMeta.floatingAccentParts)) floatingAccentParts.push(...overlayMeta.floatingAccentParts);
+    if (overlayMeta && Array.isArray(overlayMeta.surfaceMaterialOverlays)) surfaceMaterialOverlays.push(...overlayMeta.surfaceMaterialOverlays);
   }
 
   // 2. Layer all equipped garments strictly in concentric shell layer order (L1 -> L2 -> L3 -> L4)

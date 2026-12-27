@@ -383,6 +383,138 @@ export function inspectSpeciesSculptSplitParity() {
   });
 }
 
+/**
+ * Authoritative registry of the 7 Wave 3B modular race anatomy and ornament
+ * overlay suites wired non-destructively into both `_modular_race_runtime.js`
+ * and `CharacterAssembler.js` for both `sculpted_c3` and `planar_noir` styles.
+ * Kept separate from `SPECIES_SCULPT_SPLIT_MODULES` (which strictly tracks the
+ * 5 `needs_sculpt_split` species).
+ */
+export const MODULAR_RACE_OVERLAY_MODULES = deepFreeze({
+  c2_rc_race_ironthorn_half_orc: {
+    raceId: 'c2_rc_race_ironthorn_half_orc',
+    modulePath: 'src/content/packs/races_classes/modular_parts/half_orc_parts.js',
+    sculptorExport: 'sculptHalfOrcParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_ironthorn_half_orc.js',
+    overlayPartIds: ['species_module_half_orc_tusks', 'species_module_half_orc_brow_scars'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_underdark_drow: {
+    raceId: 'c2_rc_race_underdark_drow',
+    modulePath: 'src/content/packs/races_classes/modular_parts/underdark_drow_parts.js',
+    sculptorExport: 'sculptUnderdarkDrowParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_underdark_drow.js',
+    overlayPartIds: ['species_module_drow_swept_ears', 'species_module_drow_house_ear_cuffs'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_astral_high_elf: {
+    raceId: 'c2_rc_race_astral_high_elf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/elven_ears_parts.js',
+    sculptorExport: 'sculptHighElfStarEars',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_astral_high_elf.js',
+    overlayPartIds: ['species_module_high_elf_star_ears'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_wood_elf: {
+    raceId: 'c2_rc_race_wood_elf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/elven_ears_parts.js',
+    sculptorExport: 'sculptWoodElfLeafEars',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_wood_elf.js',
+    overlayPartIds: ['species_module_wood_elf_leaf_ears'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_clockwork_rock_gnome: {
+    raceId: 'c2_rc_race_clockwork_rock_gnome',
+    modulePath: 'src/content/packs/races_classes/modular_parts/gnome_clockwork_parts.js',
+    sculptorExport: 'sculptGnomeClockworkParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_clockwork_rock_gnome.js',
+    overlayPartIds: ['species_module_gnome_rounded_point_ears', 'species_module_gnome_forehead_goggles'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: true,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_copperanvil_shield_dwarf: {
+    raceId: 'c2_rc_race_copperanvil_shield_dwarf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/dwarven_braid_parts.js',
+    sculptorExport: 'sculptDwarvenBraidParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_copperanvil_shield_dwarf.js',
+    overlayPartIds: ['species_module_dwarven_beard_clasps', 'species_module_dwarven_rune_brow_beads'],
+    defaultOpts: { metalVariant: 'copperanvil_bronze' },
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_deepforge_gold_dwarf: {
+    raceId: 'c2_rc_race_deepforge_gold_dwarf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/dwarven_braid_parts.js',
+    sculptorExport: 'sculptDwarvenBraidParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_deepforge_gold_dwarf.js',
+    overlayPartIds: ['species_module_dwarven_beard_clasps', 'species_module_dwarven_rune_brow_beads'],
+    defaultOpts: { metalVariant: 'deepforge_gold' },
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+});
+
+/**
+ * Returns the frozen modular race overlay specification for one of the 7
+ * Wave 3B overlay-enabled playable races, or `null` if none is registered.
+ */
+export function getModularRaceOverlaySpec(raceIdOrAlias) {
+  const canonical = resolveRaceId(raceIdOrAlias);
+  return canonical && hasOwn(MODULAR_RACE_OVERLAY_MODULES, canonical)
+    ? MODULAR_RACE_OVERLAY_MODULES[canonical]
+    : null;
+}
+
+/**
+ * Inspects standalone runtime and CharacterAssembler wiring status across all
+ * 7 Wave 3B modular race anatomy and ornament overlay races.
+ */
+export function inspectModularRaceOverlayParity() {
+  const raceIds = Object.keys(MODULAR_RACE_OVERLAY_MODULES);
+  const races = raceIds.map((id) => clonePlainData(MODULAR_RACE_OVERLAY_MODULES[id]));
+  const standaloneRuntimeWiredCount = races.filter((r) => r.standaloneRuntimeHookWired === true).length;
+  const assemblerProjectionWiredCount = races.filter((r) => r.assemblerProjectionWired === true).length;
+  const totalOverlayPartIds = races.reduce((acc, r) => acc + r.overlayPartIds.length, 0);
+  return deepFreeze({
+    schemaVersion: RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION,
+    totalOverlayRaces: races.length,
+    standaloneRuntimeWiredCount,
+    assemblerProjectionWiredCount,
+    totalOverlayPartIds,
+    races,
+  });
+}
+
 // ============================================================================
 // Pure Profile Getters & Resolvers
 // ============================================================================
@@ -849,6 +981,7 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
   const isFullModular = modularity.modularityTier === 'full_modular_v2';
   const isNeedsSculptSplit = modularity.modularityTier === 'needs_sculpt_split';
   const speciesSplitSpec = getSpeciesSculptSplitSpec(canonicalRaceId);
+  const modularOverlaySpec = getModularRaceOverlaySpec(canonicalRaceId);
   const gapEntry = isFullModular ? null : buildGapEntryForRace(profile);
 
   // Strict species fidelity guard applies only if a species-unique race lacks wired modular parts
@@ -1305,6 +1438,8 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     requiresSpeciesSculptModules: gapEntry ? gapEntry.requiresSpeciesSculptModules : Object.freeze([]),
     speciesSplitSpec,
     speciesSplitParityStatus: speciesSplitSpec?.parityStatus ?? 'not_required',
+    modularOverlaySpec,
+    modularOverlayParityStatus: modularOverlaySpec?.parityStatus ?? 'not_required',
     projectionWarnings: Object.freeze(projectionWarnings),
     gapEntry,
     characterHandle,
@@ -1332,12 +1467,15 @@ export default Object.freeze({
   PLAYABLE_RACE_IDS,
   HERO_EXEMPLAR_IDS,
   SPECIES_SCULPT_SPLIT_MODULES,
+  MODULAR_RACE_OVERLAY_MODULES,
   resolveRaceId,
   resolveFaceStyle,
   getRaceAppearanceProfile,
   getHeroAppearanceProfile,
   getSpeciesSculptSplitSpec,
   inspectSpeciesSculptSplitParity,
+  getModularRaceOverlaySpec,
+  inspectModularRaceOverlayParity,
   resolveRaceCulturalWardrobe,
   adaptRaceAppearance,
   inspectAllRaceModularity,
