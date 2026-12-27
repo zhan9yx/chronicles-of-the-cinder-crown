@@ -775,7 +775,7 @@ test('Unmigrated legacy actions route cleanly to legacy path, CharacterStudio ho
   const gooseCv = convertHandleToThreeGroup(gooseHandle, false, 1, gooseEntry);
 
   const { entry: sparrowEntry } = await loadRealEntry('pack_c2_fauna_natural_wildlife', 'c2_fauna_tree_sparrow');
-  assert.ok(sparrowEntry.styleVariants?.v1 && sparrowEntry.styleVariants?.v2);
+  assert.equal(sparrowEntry.styleVariants, undefined, 'Single-version consolidated sparrow should not expose retired dual styleVariants');
 
   try {
     // previewClips tags V2 vs legacy metadata cleanly
@@ -806,7 +806,8 @@ test('Unmigrated legacy actions route cleanly to legacy path, CharacterStudio ho
     assert.ok(committedPayloads[0].poseFrame);
     assert.ok(committedPayloads[0].worldTransforms);
 
-    // Switch back to unmigrated legacy clip `preen`: legacy bypass turns OFF & legacy passes execute!
+    // Switch back to unmigrated legacy extended clip `ground_peck` (`preen` is trimmed past
+    // the 18-item canonical action cap in assetViewerApp.js): legacy bypass turns OFF & legacy passes execute!
     let stabLegacyCalls = 0;
     let ikLegacyCalls = 0;
     let cueLegacyCalls = 0;
@@ -817,9 +818,9 @@ test('Unmigrated legacy actions route cleanly to legacy path, CharacterStudio ho
     viewer._softIkRig.applySoftIk = (...a) => { ikLegacyCalls += 1; return oIk(...a); };
     viewer._creatureCueDriver.apply = (...a) => { cueLegacyCalls += 1; return oCue(...a); };
 
-    const preenIdx = stageBar.state.items.findIndex((it) => it.clipKey === 'preen');
-    assert.ok(preenIdx >= 0);
-    stageBar.selectIndex(preenIdx);
+    const legacyCueIdx = stageBar.state.items.findIndex((it) => it.clipKey === 'ground_peck');
+    assert.ok(legacyCueIdx >= 0);
+    stageBar.selectIndex(legacyCueIdx);
     assert.equal(viewer._anatomicalStabilizer.isV2Bypassed(), false);
     assert.equal(viewer._softIkRig.isV2Bypassed(), false);
     assert.equal(viewer._creatureCrossfader.isV2Bypassed(), false);
@@ -832,30 +833,39 @@ test('Unmigrated legacy actions route cleanly to legacy path, CharacterStudio ho
     assert.equal(stabLegacyCalls, 1);
     assert.equal(ikLegacyCalls, 1);
 
-    // 3. Clean switching between creatures and V1 <-> V2 style variants with ZERO leaks!
+    // 3. Clean switching between creatures on canonical single-version catalog with ZERO leaks!
     const sparrowItem = {
       entry: sparrowEntry,
       packId: 'pack_c2_fauna_natural_wildlife',
       domain: 'fauna',
       _hydrated: true,
-      hasDualVariant: true,
+      hasDualVariant: false,
     };
     viewer.currentItem = sparrowItem;
-    const okV1 = await viewer._renderHydratedEntry(sparrowItem, 1);
-    assert.equal(okV1, true);
+    const okSparrow1 = await viewer._renderHydratedEntry(sparrowItem, 1);
+    assert.equal(okSparrow1, true);
     assert.equal(gooseStage._disposed, true, 'Switching creature must dispose previous MotionStageV2');
-    const stageV1 = viewer.getMotionStageV2();
-    assert.ok(stageV1 && !stageV1._disposed);
+    const stageSparrow1 = viewer.getMotionStageV2();
+    assert.ok(stageSparrow1 && !stageSparrow1._disposed);
 
+    // Retired dual-variant switch returns cleanly without disposing or leaking active controller
     const swapRes = await viewer.setStyleVariant('v2');
-    assert.equal(swapRes.ok, true);
-    assert.equal(stageV1._disposed, true, 'Switching V1 -> V2 style variant must dispose previous MotionStageV2');
-    const stageV2 = viewer.getMotionStageV2();
-    assert.ok(stageV2 && stageV2 !== stageV1 && !stageV2._disposed);
+    assert.equal(swapRes.ok, false);
+    assert.equal(swapRes.reason, 'not_dual_variant');
+    assert.equal(stageSparrow1._disposed, false);
+    assert.equal(viewer.getMotionStageV2(), stageSparrow1);
+
+    // Re-switching creature disposes prior controller and allocates a clean replacement
+    viewer._selectionToken = 2;
+    const okSparrow2 = await viewer._renderHydratedEntry(sparrowItem, 2);
+    assert.equal(okSparrow2, true);
+    assert.equal(stageSparrow1._disposed, true, 'Re-rendering creature must dispose previous MotionStageV2');
+    const stageSparrow2 = viewer.getMotionStageV2();
+    assert.ok(stageSparrow2 && stageSparrow2 !== stageSparrow1 && !stageSparrow2._disposed);
 
     viewer.dispose();
     viewer.dispose();
-    assert.equal(stageV2._disposed, true, 'viewer.dispose() must cleanly dispose MotionStageV2 idempotently');
+    assert.equal(stageSparrow2._disposed, true, 'viewer.dispose() must cleanly dispose MotionStageV2 idempotently');
     assert.equal(viewer.getMotionStageV2(), null);
   } finally {
     unsubStudio();

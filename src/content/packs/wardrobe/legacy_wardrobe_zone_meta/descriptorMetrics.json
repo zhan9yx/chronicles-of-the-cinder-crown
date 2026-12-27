@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c7_wzone_alch_forager_light_tunic",
-      "inputDigest": "0b291efb448363faac2d8d00c69beaca9fa57a85acc4f57100ec12ec3acfdf9d",
+      "inputDigest": "7f4baff488e6ec6bb8777eac1d0f670b9def07d8a187c72b239e14eb8486f7ed",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c7_wzone_alch_multipocket_robe",
-      "inputDigest": "9c50531db2a18bca571ad23b7df10228b8a95dbf323ae75e02dd044202eabc37",
+      "inputDigest": "bfc2df26227b54761e475d2bee4f3fbde6b90f7612936799ae1283ad94df8e80",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c7_wzone_alch_splashguard_bib",
-      "inputDigest": "d2c90c015fd810f71eeaee4340dccba4684ad56d153a9efed2508470d2348e1d",
+      "inputDigest": "f6e7330b8608e4a26771d385b933cd45348097374f7216ce641f08913bab2bdc",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c7_wzone_atlas_cloak_waist",
-      "inputDigest": "53b550cedf7e83dceb5f5c84cd77a9e87dc00e8fe44c1c5b9c9b8383b090cace",
+      "inputDigest": "119538248a7c5cee01a66141d8b9c10fe0ff59e9f2dec99eb8524864553a6d73",
       "metrics": {
         "bounds": {
           "min": {
@@ -230,7 +230,7 @@
     },
     {
       "id": "c7_wzone_atlas_head_face",
-      "inputDigest": "cb2678cbb9876efdf09c7f9ecbc8db5b7961defe1fa1d1e3912044466a40b370",
+      "inputDigest": "c06dcf619f93641216ce7d89374eb4e8f3a8fb897d5879433c46c915b9fe1e69",
       "metrics": {
         "bounds": {
           "min": {
@@ -258,7 +258,7 @@
     },
     {
       "id": "c7_wzone_atlas_lower_foot",
-      "inputDigest": "5cc41b7a54db05e3148f8e336907b663036d16267d3415c6573d3f434f4e7bb8",
+      "inputDigest": "b20a8327dde2466909d3eb2c7f8f3285616ab12e9f21463ca8be1147a7983790",
       "metrics": {
         "bounds": {
           "min": {
@@ -286,7 +286,7 @@
     },
     {
       "id": "c7_wzone_atlas_upper_torso",
-      "inputDigest": "a9d1bf1a68ee7abe8a1ee7411449ed87791caf2a6b0985124f8908cc256d7ca0",
+      "inputDigest": "c74ae5bfdb7dd37515efc35a2404c541a75910b2c793f070b68295beaf5192ca",
       "metrics": {
         "bounds": {
           "min": {
@@ -314,7 +314,7 @@
     },
     {
       "id": "c7_wzone_cook_cellar_dampcoat",
-      "inputDigest": "dde7eb3b8e1518a5952cd1bc40f09b3ec860ddfd7414c8887a368e59e68bdb9c",
+      "inputDigest": "d80b31dc6e5b00cd4dcfe8922430a6d71a8e70fe8f78256e079e4d99d6042cc3",
       "metrics": {
         "bounds": {
           "min": {
@@ -380,7 +380,7 @@
     },
     {
       "id": "c7_wzone_cook_double_button_apron",
-      "inputDigest": "ccc156cae0cc98063b4f53e1172cadccadf948b88006c4cd59fd5d1edc9f385b",
+      "inputDigest": "227f2011944738cdcd733f8f13afdc360c7aac16c1b11bf0afd831ab73bb6b20",
       "metrics": {
         "bounds": {
           "min": {
@@ -446,7 +446,7 @@
     },
     {
       "id": "c7_wzone_cook_white_chef_coat",
-      "inputDigest": "ee936598e9976ffb5dd4946bb36986c07fbbb12eb916126b155fb61f8b4005eb",
+      "inputDigest": "8303fda74499912f18bdf7529da27a17553c572cab6a110991b4eae4a7d2cf76",
       "metrics": {
         "bounds": {
           "min": {
@@ -512,7 +512,7 @@
     },
     {
       "id": "c7_wzone_farm_felt_shepherd_vest",
-      "inputDigest": "956ac4d419681efc6599ed5a2dff1b877e569298b81f0bf4054f4cadeba92491",
+      "inputDigest": "79d029c1410f8683e4aab2cfbc4ca010dd65898a79a6e60c96e16c425cfbd176",
       "metrics": {
         "bounds": {
           "min": {
@@ -578,7 +578,7 @@
     },
     {
       "id": "c7_wzone_farm_hemp_shirt",
-      "inputDigest": "037dfb335a03797d4522bf3003ff60b6ba5ef52e93a7b3bc90cc245a282994f4",
+      "inputDigest": "5dbe352830c35ef24a93234e17e04d1947090e496cc16991b173276061f15c90",
       "metrics": {
         "bounds": {
           "min": {
@@ -644,7 +644,7 @@
     },
     {
       "id": "c7_wzone_farm_mudguard_puttees",
-      "inputDigest": "be36bbabb79ff54863bb9b56e9725c2ae6f8bcf2d7bc823fcb5fb597bf667f87",
+      "inputDigest": "dc4098d9f5fe71d9f623f18145f55f7f89d8afd0aeb6e7279edeb7301492d071",
       "metrics": {
         "bounds": {
           "min": {
@@ -710,7 +710,7 @@
     },
     {
       "id": "c7_wzone_farm_straw_sunhat",
-      "inputDigest": "e6dec4089c56241083f6784d9c3ad29532fb657a62ef4474f6aa908d12bfbbb5",
+      "inputDigest": "57a58baa1958ed9a1bda6ef8cd23b19f54e654a87493117feb3809366ee671e8",
       "metrics": {
         "bounds": {
           "min": {
@@ -776,7 +776,7 @@
     },
     {
       "id": "c7_wzone_fish_boatman_coarse_smock",
-      "inputDigest": "f954e84e9a07e673755909dff6a796de122dd499e6ed1e86a4f87f6457a71e60",
+      "inputDigest": "fe953df4969f493afa8366fafbb9d6801c2169fa38631014c35bacc0dc1145cb",
       "metrics": {
         "bounds": {
           "min": {
@@ -842,7 +842,7 @@
     },
     {
       "id": "c7_wzone_fish_highwaist_waders",
-      "inputDigest": "b42a77597de163b63bec77e871a7e9104a3e784f4535ee364c646cbf2deaa7bc",
+      "inputDigest": "df66f2e3f1312ac5f2d4980d491e84972d9c5a346df26c648360c4e2415478c8",
       "metrics": {
         "bounds": {
           "min": {
@@ -908,7 +908,7 @@
     },
     {
       "id": "c7_wzone_fish_tungoil_slicker",
-      "inputDigest": "57c0970aa119d46ac9b614351112763c8fb93abd4314a68c7ba79c8f0f3f2ea6",
+      "inputDigest": "c4b66426943dcada8ef42d0c888db69c9412040a76362600ae49520d55f56356",
       "metrics": {
         "bounds": {
           "min": {
@@ -974,7 +974,7 @@
     },
     {
       "id": "c7_wzone_forge_heatguard_shirt",
-      "inputDigest": "b3bcbc557c64e59d82952d071a429bf7b268d05da67d1cf0fd30dc2e83ce4cac",
+      "inputDigest": "ccc6d69a07d7d95384b52b72575532a7ef80c9f751e86449bd83f69b9b5dfbc1",
       "metrics": {
         "bounds": {
           "min": {
@@ -1040,7 +1040,7 @@
     },
     {
       "id": "c7_wzone_forge_miner_canvas_suit",
-      "inputDigest": "3c0683ff599cdb0ab16b310a23cf3c3a7704f7fe118eabbdd69237e2952b5689",
+      "inputDigest": "6e447dfbd46f280da4ed3bf6a6b16411c126f48d89ce657dd891b74d9d4e5989",
       "metrics": {
         "bounds": {
           "min": {
@@ -1106,7 +1106,7 @@
     },
     {
       "id": "c7_wzone_forge_oxhide_apron",
-      "inputDigest": "5711a351d9060690d0d2fd8f81014c7c263cb8dabeed73286ea8f5c1180bf061",
+      "inputDigest": "8e46714927dd9b111addb3a4ef33a98d33c8b482a334f90544818cc3cc15834b",
       "metrics": {
         "bounds": {
           "min": {
@@ -1172,7 +1172,7 @@
     },
     {
       "id": "c7_wzone_trade_caravan_windrobe",
-      "inputDigest": "74fce9718edeb52d29f2b972114fac8baa8b8252b6fed4cdf214e21886ddb2c0",
+      "inputDigest": "e1babc1344229cb326a009f497d6274a90a200e171e6642a0498fdf6396b9fe1",
       "metrics": {
         "bounds": {
           "min": {
@@ -1238,7 +1238,7 @@
     },
     {
       "id": "c7_wzone_trade_courier_short_jacket",
-      "inputDigest": "73425a133c0564f0f98b9206eab5db1ea6225490d42a634d831739a284ce4167",
+      "inputDigest": "de9db8c4eba4d59f4f696f4106822b56fbdc75660948788eae208e6cb08f16d6",
       "metrics": {
         "bounds": {
           "min": {
@@ -1304,7 +1304,7 @@
     },
     {
       "id": "c7_wzone_trade_multibutton_clerk_vest",
-      "inputDigest": "e66c03a8204232e3b66d691b29b0243a3814ddb70aa46d50266a1dc07dc0461d",
+      "inputDigest": "edbe604a37bcbffc9e7f4467ee873551212ccbcc409c001e6eab791bc70166d7",
       "metrics": {
         "bounds": {
           "min": {
@@ -1370,7 +1370,7 @@
     },
     {
       "id": "c7_wzone_trade_silk_collar_coat",
-      "inputDigest": "011f7a4eedac52d9c6e1d758aeb573e2b47240b7fe5362e2314cc562bbdab3b0",
+      "inputDigest": "ab2305765f3a220bd820ce32686df2ade7201343ccc001aea0c704b90bf7ab06",
       "metrics": {
         "bounds": {
           "min": {
