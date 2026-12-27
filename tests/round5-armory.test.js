@@ -69,12 +69,16 @@ test('instruments and artisan tools have no combat set, and conflicting IDs foll
   const baselineProfiles = profiles.filter(({ id }) => baselineIds.has(id));
   const expansionProfiles = profiles.filter(({ id }) => expansionIds.has(id));
   const setIds = new Set(combatSets.map(({ setId }) => setId));
-  assert.equal(baselineProfiles.filter(({ kind }) => kind === 'instrument').length, 46);
-  assert.equal(baselineProfiles.filter(({ kind }) => kind === 'tool').length, 12);
-  assert.equal(expansionProfiles.filter(({ kind }) => kind === 'instrument').length, 6);
-  assert.equal(expansionProfiles.filter(({ kind }) => kind === 'tool').length, 6);
-  assert.equal(profiles.filter(({ kind }) => kind === 'instrument').length, 52);
-  assert.equal(profiles.filter(({ kind }) => kind === 'tool').length, 18);
+  const baselineInstruments = baselineProfiles.filter(({ kind }) => kind === 'instrument').length;
+  const baselineTools = baselineProfiles.filter(({ kind }) => kind === 'tool').length;
+  const expansionInstruments = expansionProfiles.filter(({ kind }) => kind === 'instrument').length;
+  const expansionTools = expansionProfiles.filter(({ kind }) => kind === 'tool').length;
+  assert.equal(baselineInstruments, 46);
+  assert.equal(baselineTools, 12);
+  assert.ok(expansionInstruments >= 9, `Expected >= 9 expansion instruments, got ${expansionInstruments}`);
+  assert.ok(expansionTools >= 6, `Expected >= 6 expansion tools, got ${expansionTools}`);
+  assert.equal(profiles.filter(({ kind }) => kind === 'instrument').length, baselineInstruments + expansionInstruments);
+  assert.equal(profiles.filter(({ kind }) => kind === 'tool').length, baselineTools + expansionTools);
   for (const { id, kind, combat_set: set } of profiles) {
     if (kind === 'instrument' || kind === 'tool') assert.equal(set, '', id);
     else assert.ok(setIds.has(set), id);

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, Wave 12, Wave 13D-1, and Wave 14C-2
- * sculpted weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon/relic/exotic packs into
- * godot/data/armory_v1.json:
+ * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, Wave 12, Wave 13D-1, Wave 14C-2,
+ * and Wave 15B-3 sculpted weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon/relic/
+ * exotic/war-horn/battle-standard packs into godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
  * - pack_arcane_focuses_and_relics (8)
@@ -16,6 +16,7 @@
  * - pack_regional_heavy_greatweapons (6)
  * - pack_enchanted_relics_and_lanterns (6)
  * - pack_exotic_martial_weapons_and_flails (6)
+ * - pack_faction_war_horns_and_battle_standards (6)
  *
  * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
@@ -90,6 +91,11 @@ import {
   ARMORY_SOCKET_SPECS as EXO_SOCKET_SPECS,
   PACK_ID as EXO_PACK_ID,
 } from '../../src/content/packs/weapons_tools/exotic_martial_weapons_and_flails/index.js';
+import {
+  FACTION_STANDARD_ENTRIES,
+  ARMORY_SOCKET_SPECS as STD_SOCKET_SPECS,
+  PACK_ID as STD_PACK_ID,
+} from '../../src/content/packs/weapons_tools/faction_war_horns_and_battle_standards/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -178,6 +184,12 @@ export const WAVE26_PACKS = Object.freeze([
     expectedCount: 6,
     entries: EXOTIC_WEAPON_ENTRIES,
     socketSpecs: EXO_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: STD_PACK_ID,
+    expectedCount: 6,
+    entries: FACTION_STANDARD_ENTRIES,
+    socketSpecs: STD_SOCKET_SPECS,
   }),
 ]);
 
@@ -277,14 +289,20 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
       if (!Array.isArray(spec.tip_m)) {
         throw new Error(`${entry.id}.tip_m: expected array`);
       }
+      let tipM = [...spec.tip_m];
       if (classified.kind === 'instrument' || classified.kind === 'tool') {
-        if (spec.tip_m.length !== 0) {
+        // War-horns in pack_faction_war_horns_and_battle_standards export an acoustic bell-mouth tip_m;
+        // normalize to [] to preserve the uniform armory_v1.json instrument contract.
+        if (classified.kind === 'instrument' && pack.packId === STD_PACK_ID && tipM.length !== 0) {
+          assertVec3(tipM, `${entry.id}.tip_m`);
+          tipM = [];
+        } else if (tipM.length !== 0) {
           throw new Error(`${entry.id}: ${classified.kind} tip_m must be empty []`);
         }
       } else if (classified.kind !== 'shield') {
-        assertVec3(spec.tip_m, `${entry.id}.tip_m`);
-      } else if (spec.tip_m.length !== 0) {
-        assertVec3(spec.tip_m, `${entry.id}.tip_m`);
+        assertVec3(tipM, `${entry.id}.tip_m`);
+      } else if (tipM.length !== 0) {
+        assertVec3(tipM, `${entry.id}.tip_m`);
       }
       assertVec3(spec.bounds_min_m, `${entry.id}.bounds_min_m`);
       assertVec3(spec.bounds_max_m, `${entry.id}.bounds_max_m`);
@@ -330,7 +348,7 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
         secondary_m: [...spec.secondary_m],
         axis_m: [...spec.axis_m],
         face_m: [...spec.face_m],
-        tip_m: [...spec.tip_m],
+        tip_m: tipM,
         bounds_min_m: [...spec.bounds_min_m],
         bounds_max_m: [...spec.bounds_max_m],
         ...normalizeDualBladeExtras(entry, spec, classified),

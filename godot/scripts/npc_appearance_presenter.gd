@@ -317,13 +317,16 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"main_hand": "c9_wpn_dawn_giltridge_longsword",
 		"spear": "pol_morningstar_sunblade_halberd",
 		"off_hand": "shd_morningstar_suncrest_heater_shield",
+		"sidearm_weapon_id": "std_morningstar_sunburst_warhorn",
 		"regional_variants": {
-			"morningstar": {"main_hand": "hvy_morningstar_dawnbreaker_claymore", "spear": "pol_morningstar_sunblade_halberd", "off_hand": ""},
-			"copperanvil": {"main_hand": "pol_copperanvil_runic_forge_bardiche", "spear": "pol_copperanvil_runic_forge_bardiche", "off_hand": ""},
+			"morningstar": {"main_hand": "hvy_morningstar_dawnbreaker_claymore", "spear": "pol_morningstar_sunblade_halberd", "off_hand": "", "sidearm_weapon_id": "std_morningstar_sunburst_warhorn"},
+			"copperanvil": {"main_hand": "pol_copperanvil_runic_forge_bardiche", "spear": "pol_copperanvil_runic_forge_bardiche", "off_hand": "", "sidearm_weapon_id": "std_copperanvil_bronze_signal_trumpet"},
 			"silverwoods": {"main_hand": "pol_silverwoods_moonleaf_glaive", "spear": "pol_silverwoods_moonleaf_glaive", "off_hand": ""},
 			"blacksail": {"main_hand": "bld_blacksail_basket_boarding_cutlass", "spear": "pol_blacksail_boarding_harpoon_pike", "off_hand": "shd_blacksail_studded_buckler_and_hook"},
+			"greyharbor": {"main_hand": "c2_wep_greyharbor_brass_guard_cutlass", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
 			"steppe": {"main_hand": "bld_desert_curved_sun_scimitar", "off_hand": ""},
-			"ironthorn": {"main_hand": "pol_ironthorn_glacial_partisan_spear", "spear": "pol_ironthorn_glacial_partisan_spear", "off_hand": ""},
+			"sunspire": {"main_hand": "bld_desert_curved_sun_scimitar", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"ironthorn": {"main_hand": "pol_ironthorn_glacial_partisan_spear", "spear": "pol_ironthorn_glacial_partisan_spear", "off_hand": "", "sidearm_weapon_id": "std_ironthorn_frost_ram_warhorn"},
 			"drow": {"main_hand": "pol_drow_obsidian_trident_scourge", "spear": "pol_drow_obsidian_trident_scourge", "off_hand": ""},
 		},
 	},
@@ -382,6 +385,64 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	},
 	"deepwell_rift_warden": {
 		"main_hand": "wpn_deepwell_amethyst_runeblade",
+		"off_hand": "",
+	},
+	"herald": {
+		"main_hand": "std_morningstar_sunburst_warhorn",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+		"regional_variants": {
+			"morningstar": {"main_hand": "std_morningstar_sunburst_warhorn", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn": {"main_hand": "std_ironthorn_frost_ram_warhorn", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil": {"main_hand": "std_copperanvil_bronze_signal_trumpet", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"silverwoods": {"main_hand": "std_silverwoods_living_antler_standard", "spear": "std_silverwoods_living_antler_standard", "off_hand": ""},
+			"sunspire": {"main_hand": "std_sunspire_crescent_horse_tail_tugh", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"greyharbor": {"main_hand": "std_greyharbor_admiralty_ensign_pike", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": ""},
+		},
+	},
+	"horn_blower": {
+		"main_hand": "std_ironthorn_frost_ram_warhorn",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "std_morningstar_sunburst_warhorn", "off_hand": ""},
+			"ironthorn": {"main_hand": "std_ironthorn_frost_ram_warhorn", "off_hand": ""},
+			"copperanvil": {"main_hand": "std_copperanvil_bronze_signal_trumpet", "off_hand": ""},
+		},
+	},
+	"standard_bearer": {
+		"main_hand": "std_silverwoods_living_antler_standard",
+		"spear": "std_silverwoods_living_antler_standard",
+		"off_hand": "",
+		"regional_variants": {
+			"silverwoods": {"main_hand": "std_silverwoods_living_antler_standard", "spear": "std_silverwoods_living_antler_standard", "off_hand": ""},
+			"sunspire": {"main_hand": "std_sunspire_crescent_horse_tail_tugh", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"greyharbor": {"main_hand": "std_greyharbor_admiralty_ensign_pike", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": ""},
+		},
+	},
+	"morningstar_vanguard_herald": {
+		"main_hand": "std_morningstar_sunburst_warhorn",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"ironthorn_march_horn_blower": {
+		"main_hand": "std_ironthorn_frost_ram_warhorn",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"copperanvil_shieldwall_trumpeter": {
+		"main_hand": "std_copperanvil_bronze_signal_trumpet",
+		"off_hand": "shd_copperanvil_riveted_tower_bulwark",
+	},
+	"silverwoods_glade_standard_bearer": {
+		"main_hand": "std_silverwoods_living_antler_standard",
+		"spear": "std_silverwoods_living_antler_standard",
+		"off_hand": "",
+	},
+	"sunspire_emirate_captain": {
+		"main_hand": "std_sunspire_crescent_horse_tail_tugh",
+		"spear": "std_sunspire_crescent_horse_tail_tugh",
+		"off_hand": "",
+	},
+	"greyharbor_flagship_ensign": {
+		"main_hand": "std_greyharbor_admiralty_ensign_pike",
+		"spear": "std_greyharbor_admiralty_ensign_pike",
 		"off_hand": "",
 	},
 }
@@ -465,6 +526,15 @@ const REGIONAL_EXOTIC_MARTIAL_WEAPONS: Dictionary = {
 	"silverwoods": "wpn_emerald_moonleaf_war_chakram",
 	"sunspire": "wpn_sunspire_gilded_katar_blade",
 	"deepwell": "wpn_deepwell_amethyst_runeblade",
+}
+
+const REGIONAL_WARHORNS_AND_STANDARDS: Dictionary = {
+	"morningstar": "std_morningstar_sunburst_warhorn",
+	"ironthorn": "std_ironthorn_frost_ram_warhorn",
+	"copperanvil": "std_copperanvil_bronze_signal_trumpet",
+	"silverwoods": "std_silverwoods_living_antler_standard",
+	"sunspire": "std_sunspire_crescent_horse_tail_tugh",
+	"greyharbor": "std_greyharbor_admiralty_ensign_pike",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -3801,6 +3871,25 @@ static func resolve_regional_exotic_weapon(culture_or_role: String) -> String:
 	return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["morningstar"])
 
 
+static func resolve_regional_warhorn_or_standard(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_WARHORNS_AND_STANDARDS.has(key):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS[key])
+	if key.contains("ironthorn") or key.contains("frost_ram") or key.contains("ram_warhorn") or key.contains("horn_blower"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["ironthorn"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("signal_trumpet") or key.contains("trumpeter") or key.contains("shieldwall"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["copperanvil"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("antler") or key.contains("glade") or key.contains("elf"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["silverwoods"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("tugh") or key.contains("horse_tail") or key.contains("emirate"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["sunspire"])
+	if key.contains("greyharbor") or key.contains("admiralty") or key.contains("ensign_pike") or key.contains("ensign") or key.contains("flagship"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["greyharbor"])
+	if key.contains("morningstar") or key.contains("sunburst_warhorn") or key.contains("oliphant") or key.contains("vanguard_herald") or key.contains("warhorn") or key.contains("herald"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["morningstar"])
+	return str(REGIONAL_WARHORNS_AND_STANDARDS["morningstar"])
+
+
 static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
 	var clean_item: String = item_id.strip_edges()
 	if not clean_item.is_empty():
@@ -3835,7 +3924,9 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 		var id_l: String = clean_id.to_lower()
 		var role_map: Dictionary = PROFESSION_ARMORY_WEAPONS.get(role_l, {}) as Dictionary
 		var mapped_id: String = ""
-		if id_l.contains("spear") or id_l.contains("pike") or id_l.contains("halberd"):
+		if id_l.contains("warhorn") or id_l.contains("signal_trumpet") or id_l.contains("tugh") or id_l.contains("ensign_pike") or id_l.contains("battle_standard"):
+			mapped_id = resolve_regional_warhorn_or_standard(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("spear") or id_l.contains("pike") or id_l.contains("halberd"):
 			mapped_id = str(role_map.get("spear", "c9_wpn_frostpass_armorbreak_pike"))
 		elif id_l.contains("censer") or id_l.contains("armillary") or id_l.contains("totem") or id_l.contains("chalice") or id_l.contains("miners_lamp"):
 			mapped_id = resolve_regional_offhand_relic(id_l if not id_l.is_empty() else role_l)

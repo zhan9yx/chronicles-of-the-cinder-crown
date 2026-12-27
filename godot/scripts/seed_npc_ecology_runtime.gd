@@ -490,6 +490,58 @@ const REGIONAL_EXOTIC_MARTIAL_LOADOUTS: Dictionary = {
 	},
 }
 
+## Verified armory_v1.json Wave 15B-3 faction war-horn and rallying battle-standard commander loadouts.
+const REGIONAL_BANNER_COMMANDER_LOADOUTS: Dictionary = {
+	"morningstar_vanguard_herald": {
+		"weapon_id": "std_morningstar_sunburst_warhorn",
+		"combat_set": "",
+		"offhand_weapon_id": "shd_morningstar_suncrest_heater_shield",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"ironthorn_march_horn_blower": {
+		"weapon_id": "std_ironthorn_frost_ram_warhorn",
+		"combat_set": "",
+		"offhand_weapon_id": "rga_frostgate_glacier_tower_shield",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"copperanvil_shieldwall_trumpeter": {
+		"weapon_id": "std_copperanvil_bronze_signal_trumpet",
+		"combat_set": "",
+		"offhand_weapon_id": "shd_copperanvil_riveted_tower_bulwark",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"silverwoods_glade_standard_bearer": {
+		"weapon_id": "std_silverwoods_living_antler_standard",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"sunspire_emirate_captain": {
+		"weapon_id": "std_sunspire_crescent_horse_tail_tugh",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T3",
+	},
+	"greyharbor_flagship_ensign": {
+		"weapon_id": "std_greyharbor_admiralty_ensign_pike",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "kingdom_greyharbor_south",
+		"region": "greyharbor",
+		"tier": "T3",
+	},
+}
+
 const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
 	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
@@ -1672,6 +1724,8 @@ static func resolve_monster_weapon_profile(species_or_family: String, rank_or_ti
 		return (REGIONAL_OFFHAND_RELIC_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	if REGIONAL_EXOTIC_MARTIAL_LOADOUTS.has(fam_key):
 		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_BANNER_COMMANDER_LOADOUTS.has(fam_key):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	var matched_fam: String = ""
 	if MONSTER_ROLE_WEAPON_PROFILES.has(fam_key):
 		matched_fam = fam_key
@@ -1830,6 +1884,33 @@ static func resolve_regional_exotic_loadout(archetype: String) -> Dictionary:
 		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["deepwell_rift_warden"] as Dictionary).duplicate(true)
 	if key.contains("morningstar") or key.contains("crusader") or key.contains("paladin") or key.contains("flail") or key.contains("sunburst"):
 		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["morningstar_crusader_paladin"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_banner_commander_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_BANNER_COMMANDER_LOADOUTS.has(key):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("frost_ram") or key.contains("ram_warhorn") or key.contains("horn_blower"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["ironthorn_march_horn_blower"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_BANNER_COMMANDER_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_BANNER_COMMANDER_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("signal_trumpet") or key.contains("trumpeter") or key.contains("shieldwall"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["copperanvil_shieldwall_trumpeter"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("antler") or key.contains("glade") or key.contains("elf"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["silverwoods_glade_standard_bearer"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("desert") or key.contains("tugh") or key.contains("horse_tail") or key.contains("emirate"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["sunspire_emirate_captain"] as Dictionary).duplicate(true)
+	if key.contains("greyharbor") or key.contains("admiralty") or key.contains("ensign_pike") or key.contains("ensign") or key.contains("flagship"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["greyharbor_flagship_ensign"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("sunburst_warhorn") or key.contains("oliphant") or key.contains("warhorn") or key.contains("herald"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["morningstar_vanguard_herald"] as Dictionary).duplicate(true)
 	return {}
 
 

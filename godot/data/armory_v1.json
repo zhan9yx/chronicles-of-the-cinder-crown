@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 294,
+  "count": 300,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -13412,6 +13412,252 @@
         0.28,
         1.008,
         0.07
+      ]
+    },
+    "std_copperanvil_bronze_signal_trumpet": {
+      "id": "std_copperanvil_bronze_signal_trumpet",
+      "label": "铜砧双盘青铜军令号",
+      "pack_id": "pack_faction_war_horns_and_battle_standards",
+      "glb_path": "res://assets/catalog/std_copperanvil_bronze_signal_trumpet.glb",
+      "kind": "instrument",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0405,
+        0.0675,
+        -0.0045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        1,
+        0,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.252,
+        0,
+        -0.108
+      ],
+      "bounds_max_m": [
+        0.252,
+        0.342,
+        0.108
+      ]
+    },
+    "std_greyharbor_admiralty_ensign_pike": {
+      "id": "std_greyharbor_admiralty_ensign_pike",
+      "label": "灰港海事锚矛燕尾旗",
+      "pack_id": "pack_faction_war_horns_and_battle_standards",
+      "glb_path": "res://assets/catalog/std_greyharbor_admiralty_ensign_pike.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        -0.245,
+        0.791,
+        -0.007
+      ],
+      "secondary_m": [
+        -0.245,
+        0.427,
+        -0.007
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.245,
+        2.051,
+        -0.007
+      ],
+      "bounds_min_m": [
+        -0.392,
+        0,
+        -0.112
+      ],
+      "bounds_max_m": [
+        0.392,
+        2.072,
+        0.112
+      ]
+    },
+    "std_ironthorn_frost_ram_warhorn": {
+      "id": "std_ironthorn_frost_ram_warhorn",
+      "label": "铁棘霜纹盘羊战角",
+      "pack_id": "pack_faction_war_horns_and_battle_standards",
+      "glb_path": "res://assets/catalog/std_ironthorn_frost_ram_warhorn.glb",
+      "kind": "instrument",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0585,
+        0.1035,
+        -0.0045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        1,
+        0,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.234,
+        0,
+        -0.126
+      ],
+      "bounds_max_m": [
+        0.234,
+        0.36,
+        0.126
+      ]
+    },
+    "std_morningstar_sunburst_warhorn": {
+      "id": "std_morningstar_sunburst_warhorn",
+      "label": "晨星曜金象牙圣战号",
+      "pack_id": "pack_faction_war_horns_and_battle_standards",
+      "glb_path": "res://assets/catalog/std_morningstar_sunburst_warhorn.glb",
+      "kind": "instrument",
+      "combat_set": "",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0405,
+        0.0675,
+        -0.0045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        1,
+        0,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [],
+      "bounds_min_m": [
+        -0.252,
+        0,
+        -0.108
+      ],
+      "bounds_max_m": [
+        0.252,
+        0.324,
+        0.108
+      ]
+    },
+    "std_silverwoods_living_antler_standard": {
+      "id": "std_silverwoods_living_antler_standard",
+      "label": "银林鹿角翠叶战旗",
+      "pack_id": "pack_faction_war_horns_and_battle_standards",
+      "glb_path": "res://assets/catalog/std_silverwoods_living_antler_standard.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        -0.007,
+        0.791,
+        -0.007
+      ],
+      "secondary_m": [
+        -0.007,
+        0.399,
+        -0.007
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.007,
+        1.953,
+        -0.007
+      ],
+      "bounds_min_m": [
+        -0.336,
+        0,
+        -0.112
+      ],
+      "bounds_max_m": [
+        0.336,
+        2.072,
+        0.112
+      ]
+    },
+    "std_sunspire_crescent_horse_tail_tugh": {
+      "id": "std_sunspire_crescent_horse_tail_tugh",
+      "label": "日尖新月鬃尾大纛",
+      "pack_id": "pack_faction_war_horns_and_battle_standards",
+      "glb_path": "res://assets/catalog/std_sunspire_crescent_horse_tail_tugh.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        -0.007,
+        0.791,
+        -0.007
+      ],
+      "secondary_m": [
+        -0.007,
+        0.399,
+        -0.007
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.007,
+        2.093,
+        -0.007
+      ],
+      "bounds_min_m": [
+        -0.336,
+        0,
+        -0.14
+      ],
+      "bounds_max_m": [
+        0.336,
+        2.128,
+        0.14
       ]
     },
     "tl_ast_scholar_brass_dividers": {
