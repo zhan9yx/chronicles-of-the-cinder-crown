@@ -384,26 +384,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Peak alpine veteran hulk combining widened hunched deltoid shelves, bony shoulder calluses, shaggy frost-pelt mantle, scarred hide, trophy gut-plate belt, and bone-ringed bracers.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'boulder_heaver',
-      labelZh: '投石食人魔力士',
-      labelEn: 'Boulder-Heaver',
-      look: Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: 'boulder_heaver', form: 'broad_shoulders', regional: null }),
-    }),
-    Object.freeze({
-      id: 'iron_club_tyrant',
-      labelZh: '铁棒暴君食人魔',
-      labelEn: 'Iron-Club Tyrant',
-      look: Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: 'iron_club_tyrant', form: 'broad_shoulders', regional: null }),
-    }),
-    Object.freeze({
-      id: 'bone_trophy_chieftain',
-      labelZh: '骨饰酋长食人魔',
-      labelEn: 'Bone-Trophy Chieftain',
-      look: Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: 'bone_trophy_chieftain', form: 'broad_shoulders', regional: 'thick_ruff' }),
-    }),
-  ]),
 });
 
 /* ==========================================================================
@@ -415,7 +395,7 @@ function resolveLook(rawLook) {
   return {
     familyId: rawLook.familyId ?? 'ogre',
     rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
-    specialty: rawLook.specialty ?? null,
+    specialty: null,
     form: rawLook.form === 'broad_shoulders' ? 'broad_shoulders' : 'base',
     regional: rawLook.regional === 'thick_ruff' ? 'thick_ruff' : null,
   };
@@ -528,13 +508,12 @@ function ruffShade(x, y, z) {
 
 function buildOgreBruteRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.specialty ?? ctx.look?.variant ?? '').trim().toLowerCase();
-  const isBoulderHeaver = rawVariant === 'boulder_heaver';
-  const isIronClubTyrant = rawVariant === 'iron_club_tyrant';
-  const isBoneTrophyChief = rawVariant === 'bone_trophy_chieftain';
-  const isVeteran = isBoulderHeaver || isIronClubTyrant || isBoneTrophyChief || look.rank === 'veteran';
-  const isBroad = isBoulderHeaver || isIronClubTyrant || isBoneTrophyChief || look.form === 'broad_shoulders';
-  const hasThickRuff = isBoneTrophyChief || look.regional === 'thick_ruff';
+  const isVeteran = look.rank === 'veteran';
+  const isBroad = look.form === 'broad_shoulders';
+  const hasThickRuff = look.regional === 'thick_ruff';
+  const isIronClubTyrant = isVeteran && !isBroad && !hasThickRuff;
+  const isBoulderHeaver = isVeteran && isBroad && !hasThickRuff;
+  const isBoneTrophyChief = isVeteran && hasThickRuff;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,

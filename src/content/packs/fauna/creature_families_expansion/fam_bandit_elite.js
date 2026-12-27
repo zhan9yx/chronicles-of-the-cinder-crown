@@ -234,20 +234,6 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'raider_captain',
-      labelZh: '铁刃强盗队长',
-      labelEn: 'Raider Captain',
-      look: Object.freeze({ familyId: 'bandit', rank: 'raider_captain', specialty: 'raider_captain', form: 'plumed_tricorne', regional: null }),
-    }),
-    Object.freeze({
-      id: 'highway_king',
-      labelZh: '险道匪王',
-      labelEn: 'Highway King',
-      look: Object.freeze({ familyId: 'bandit', rank: 'highway_king', specialty: 'highway_king', form: 'plumed_tricorne', regional: 'night_cloak' }),
-    }),
-  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -487,13 +473,12 @@ function createMaterialPart(rigHandle) {
 
 function buildBanditEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isRaiderCapt = rawVariant === 'raider_captain';
-  const isHighwayKing = rawVariant === 'highway_king';
-  const look = normalizeLook(isHighwayKing ? { ...(ctx.look || {}), rank: 'highway_king', form: 'plumed_tricorne', regional: 'night_cloak' } : isRaiderCapt ? { ...(ctx.look || {}), rank: 'raider_captain', form: 'plumed_tricorne' } : ctx.look);
+  const look = normalizeLook(ctx.look);
+  const isRaiderCapt = look.rank === 'raider_captain';
+  const isHighwayKing = look.rank === 'highway_king';
   const rigCtx = { ...ctx, lodLevel };
   const { shadeCloak, shadeLeather, shadeIron } = makeBanditShaders(look);
-  const tallPlume = isRaiderCapt || isHighwayKing || look.form === 'plumed_tricorne' || look.rank === 'highway_king';
+  const tallPlume = isRaiderCapt || isHighwayKing || look.form === 'plumed_tricorne';
 
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 0, -1, 0.32, 3);
   const tail0Plug = loftSocketPlug(CLOAK_PROFILE, -9, 1, 0.34, 2);

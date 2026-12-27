@@ -482,26 +482,6 @@ export const VARIANT_MATRIX = Object.freeze({
       summaryZh: '幼年长耳回声巨蝠：纤瘦烟灰幼体配修长深杯声呐耳廓、隆起内耳屏脊与缺刻耳轮',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'echo_screech_stalker',
-      labelZh: '回声尖啸潜蝠',
-      labelEn: 'Echo-Screech Stalker',
-      look: Object.freeze({ familyId: 'giant_bat', rank: 'adult', specialty: 'echo_screech_stalker', form: 'long_ear', regional: null }),
-    }),
-    Object.freeze({
-      id: 'bloodwing_colony_lord',
-      labelZh: '血翼蝠群领主',
-      labelEn: 'Bloodwing Colony Lord',
-      look: Object.freeze({ familyId: 'giant_bat', rank: 'adult', specialty: 'bloodwing_colony_lord', form: 'base', regional: null }),
-    }),
-    Object.freeze({
-      id: 'pale_cavern_swooper',
-      labelZh: '苍白洞窟俯冲蝠',
-      labelEn: 'Pale Cavern Swooper',
-      look: Object.freeze({ familyId: 'giant_bat', rank: 'adult', specialty: 'pale_cavern_swooper', form: 'long_ear', regional: null }),
-    }),
-  ]),
 });
 
 /* ==========================================================================
@@ -510,13 +490,12 @@ export const VARIANT_MATRIX = Object.freeze({
 
 function resolveBatMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.specialty ?? ctx.look?.variant ?? '').trim().toLowerCase();
-  const echoScreech = rawVariant === 'echo_screech_stalker';
-  const bloodwingLord = rawVariant === 'bloodwing_colony_lord';
-  const paleSwooper = rawVariant === 'pale_cavern_swooper';
-  const isHighTier = echoScreech || bloodwingLord || paleSwooper;
-  const young = !isHighTier && look.rank === 'young';
-  const longEar = echoScreech || paleSwooper || look.form === 'long_ear';
+  const young = look.rank === 'young';
+  const longEar = look.form === 'long_ear';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  const bloodwingLord = !young && !longEar && biomeId === 'abyssal_crag';
+  const echoScreech = !young && longEar && biomeId === 'abyssal_crag';
+  const paleSwooper = !young && longEar && !echoScreech;
   const pal = echoScreech
     ? PALETTES.echo_screech_stalker
     : bloodwingLord

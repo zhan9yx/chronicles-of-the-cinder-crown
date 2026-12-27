@@ -230,14 +230,6 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'cliff_shaman',
-      labelZh: '绝壁羊角萨满',
-      labelEn: 'Cliff Shaman',
-      look: Object.freeze({ familyId: 'goatman', rank: 'lord', specialty: 'cliff_shaman', form: 'quad_horns', regional: 'ash_crag' }),
-    }),
-  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -551,11 +543,17 @@ const CREATURE_SOCKETS = Object.freeze([
 function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isCliffShaman = rawVariant === 'cliff_shaman';
-  const look = normalizeLook(isCliffShaman ? { ...(ctx.look || {}), rank: 'lord', form: 'quad_horns', regional: 'ash_crag' } : ctx.look);
-  const isAshCoat = isCliffShaman || look.regional === 'ash_crag';
-  const isQuadBoost = isCliffShaman || look.form === 'quad_horns' || look.rank === 'lord';
+  const look = normalizeLook(ctx.look);
+  const isLord = look.rank === 'lord';
+  const isSpecialist = look.rank === 'specialist';
+  const isAshCoat = look.regional === 'ash_crag';
+  const specRole = look['specialty'];
+  const isHexShaman = isSpecialist && specRole === 'hex_shaman';
+  const isCragStalker = isSpecialist && specRole === 'crag_stalker';
+  const isHornlord = isSpecialist && specRole === 'hornlord';
+  const isCliffShaman = isLord || isHexShaman;
+  const isQuadHorns = look.form === 'quad_horns';
+  const isQuadBoost = isLord || isHornlord || isQuadHorns;
 
   const shadeGoatFur = (x, y, z, v = 0) => {
     if (z >= 5 && Math.abs(x) <= 6 && v < 0.25) return paintFurBelly(x, y, z);
@@ -708,10 +706,34 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, s * 7, 73, -14, s * 8, 78, -13, [PAL.hexJadeGlow, 'emissive_rune']);
     }
     if (isCliffShaman) {
-      // Glowing jade shaman totem crown orb & dual suspended bronze bells
+      // Glowing jade shaman totem crown orb & dual suspended hex-jade talismans
       fillBox(point, -2, 82, -15, 2, 86, -11, [PAL.hexJadeBright, 'emissive_rune']);
       for (const s of [-1, 1]) {
         fillBox(point, s * 10, 76, -15, s * 11, 80, -12, [PAL.hexJadeGlow, 'emissive_rune']);
+      }
+    }
+    if (isLord) {
+      // Sovereign Lord extended curved antler-rack crown finials rising above shaman totem
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 11, 80, -15, s * 14, 86, -12, (x, y, z) => paintBoneLight(x, y, z));
+        fillBox(point, s * 13, 85, -14, s * 15, 87, -13, [PAL.hexJadeBright, 'emissive_rune']);
+      }
+    }
+    if (isCragStalker) {
+      // Crag-stalker riveted iron chest-plate guards & mountain-hunter steel shoulder plates
+      fillBox(point, -7, 62, 11, 7, 71, 13, (x, y, z) => (y === 66 ? paintIronBright(x, y, z) : paintIronGreave(x, y, z)));
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 14, 73, -5, s * 20, 77, 5, (x, y, z) => paintIronGreave(x, y, z));
+      }
+    }
+    if (isHornlord) {
+      // Hornlord twin bronze-banded trophy horn-spires mounted on upper back & forged bronze chest gorget
+      fillBox(point, -8, 69, 10, 8, 74, 13, (x, y, z) => paintBronzeBell(x, y, z));
+      for (const s of [-1, 1]) {
+        for (let i = 0; i <= 7; i++) {
+          const t = i / 7;
+          fillSphere(point, s * (9 + t * 8), 75 + t * 9, -12 - t * 2, Math.max(1.0, 2.0 - t * 0.8), i === 3 ? PAL.hornGroove : PAL.hornLight);
+        }
       }
     }
   });
@@ -817,6 +839,16 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         const rad = Math.max(0.9, (1 - t * 0.62) * 1.9);
         const col = t > 0.78 ? PAL.hornTip : i % 3 === 0 ? PAL.hornGroove : PAL.hornLight;
         fillSphere(point, hx, hy, hz, rad, col);
+      }
+      if (isQuadHorns) {
+        // Unconditional quad_horns form: twin forward-curved lower cheek-temple battle horns (distinct on all 5 roles!)
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10;
+          const qx = s * (6.2 + t * 7.8);
+          const qy = 85.0 - t * 2.0 + Math.sin(t * Math.PI) * 2.5;
+          const qz = 7.0 + t * 8.5;
+          fillSphere(point, qx, qy, qz, Math.max(0.85, 1.6 - t * 0.7), t > 0.75 ? PAL.hornTip : PAL.hornMid);
+        }
       }
     }
   });

@@ -305,45 +305,6 @@ export const DEFAULT_LOOK = Object.freeze({
   regional: null,
 });
 
-export const HIGH_TIER_VARIANTS = Object.freeze([
-  Object.freeze({
-    id: 'dire_alpha',
-    labelZh: '恐狼头领',
-    labelEn: 'Dire Alpha Wolf',
-    look: Object.freeze({
-      familyId: 'wolf',
-      rank: 'adult',
-      specialty: 'dire_alpha',
-      form: 'high_ruff',
-      regional: null,
-    }),
-  }),
-  Object.freeze({
-    id: 'frostfang_stalker',
-    labelZh: '霜牙潜猎狼',
-    labelEn: 'Frostfang Stalker',
-    look: Object.freeze({
-      familyId: 'wolf',
-      rank: 'adult',
-      specialty: 'frostfang_stalker',
-      form: 'high_ruff',
-      regional: 'winter_coat',
-    }),
-  }),
-  Object.freeze({
-    id: 'ash_mane_howler',
-    labelZh: '灰烬鬃嚎狼',
-    labelEn: 'Ash-Mane Howler',
-    look: Object.freeze({
-      familyId: 'wolf',
-      rank: 'adult',
-      specialty: 'ash_mane_howler',
-      form: 'high_ruff',
-      regional: null,
-    }),
-  }),
-]);
-
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
     id: 'wolf_adult_base',
@@ -383,11 +344,6 @@ export const VARIANT_MATRIX = Object.freeze([
     }),
     summaryZh: '亚成年高鬃灰狼：修长身形配初生蓬松颈鬃、背脊逆毛与左耳浅缺痕',
   }),
-  ...HIGH_TIER_VARIANTS.map((v) => Object.freeze({
-    id: `wolf_${v.id}`,
-    look: v.look,
-    summaryZh: v.labelZh,
-  })),
 ]);
 
 const PALETTES = Object.freeze({
@@ -560,18 +516,13 @@ function clamp01(v) {
 
 function resolveWolfMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.variant ?? look.specialty ?? '').trim().toLowerCase();
-  const isDireAlpha = rawVariant === 'dire_alpha' || rawVariant === 'wolf_dire_alpha';
-  const isFrostfang = rawVariant === 'frostfang_stalker' || rawVariant === 'wolf_frostfang_stalker';
-  const isAshMane = rawVariant === 'ash_mane_howler' || rawVariant === 'wolf_ash_mane_howler';
-  const isHighTier = isDireAlpha || isFrostfang || isAshMane;
-  const rank = !isHighTier && look.rank === 'young' ? 'young' : 'adult';
-  const form = isHighTier || look.form === 'high_ruff' ? 'high_ruff' : 'base';
-  const winter =
-    isFrostfang ||
-    ctx.winterCoat === true ||
-    ctx.appearance?.biomeId === 'alpine_pine_ridge' ||
-    look.regional === 'winter_coat';
+  const rank = look.rank === 'young' ? 'young' : 'adult';
+  const form = look.form === 'high_ruff' ? 'high_ruff' : 'base';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  const winter = ctx.winterCoat === true || biomeId === 'alpine_pine_ridge';
+  const isFrostfang = rank === 'adult' && form === 'high_ruff' && winter;
+  const isAshMane = rank === 'adult' && form === 'high_ruff' && !winter && (biomeId === 'rolling_hills' || biomeId === 'highland_meadow');
+  const isDireAlpha = rank === 'adult' && form === 'high_ruff' && !isFrostfang && !isAshMane;
   const pal = isDireAlpha
     ? PALETTES.dire_alpha
     : isFrostfang

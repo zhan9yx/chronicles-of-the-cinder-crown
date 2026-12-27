@@ -372,20 +372,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full glacial aurora-violet silhouette with towering crystalline diadem, heavy frost spires, and radiant core.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'glacier_spire',
-      labelZh: '冰川尖塔元素',
-      labelEn: 'Glacier Spire',
-      look: Object.freeze({ familyId: 'ice_elemental', rank: 'glacial', specialty: 'glacier_spire', form: 'crystal_crown', regional: null }),
-    }),
-    Object.freeze({
-      id: 'aurora_archon',
-      labelZh: '极光冰晶执政体',
-      labelEn: 'Aurora Archon',
-      look: Object.freeze({ familyId: 'ice_elemental', rank: 'glacial', specialty: 'aurora_archon', form: 'crystal_crown', regional: 'aurora_violet' }),
-    }),
-  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -552,12 +538,11 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx);
 
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isGlacierSpire = rawVariant === 'glacier_spire';
-  const isAuroraArchon = rawVariant === 'aurora_archon';
-  const isAurora = isAuroraArchon || look.regional === 'aurora_violet';
-  const isGlacial = isGlacierSpire || isAuroraArchon || look.rank === 'glacial';
-  const isCrowned = isGlacierSpire || isAuroraArchon || look.form === 'crystal_crown';
+  const isAurora = look.regional === 'aurora_violet';
+  const isGlacial = look.rank === 'glacial';
+  const isCrowned = look.form === 'crystal_crown';
+  const isGlacierSpire = isGlacial && isCrowned && !isAurora;
+  const isAuroraArchon = isGlacial && isCrowned && isAurora;
 
   const iceBody = isAurora ? auroraIce : crystalIce;
   const iceDeep = isAurora ? auroraDeep : crystalDeep;

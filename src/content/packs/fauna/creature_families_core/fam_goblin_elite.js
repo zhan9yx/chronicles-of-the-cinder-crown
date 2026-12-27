@@ -211,15 +211,6 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
-  botwRoleVariants: Object.freeze([
-    'scrap_warlord',
-    'bone_shaman',
-    'fire_alchemist',
-    'fire_bomber',
-    'horn_lookout',
-    'horn_blower',
-    'lookout',
-  ]),
 });
 
 const AVAILABLE_ACTIONS = Object.freeze([

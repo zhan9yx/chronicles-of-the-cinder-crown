@@ -71,20 +71,6 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'sun_crest_chieftain',
-      labelZh: '日冠蜥人酋长',
-      labelEn: 'Sun-Crest Chieftain',
-      look: Object.freeze({ familyId: 'lizardfolk', rank: 'chief', specialty: 'sun_crest_chieftain', form: 'broad_crest', regional: null }),
-    }),
-    Object.freeze({
-      id: 'spine_frill_shaman',
-      labelZh: '棘领萨满蜥人',
-      labelEn: 'Spine-Frill Shaman',
-      look: Object.freeze({ familyId: 'lizardfolk', rank: 'specialist', specialty: 'spine_frill_shaman', form: 'broad_crest', regional: 'reed_frill' }),
-    }),
-  ]),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -559,16 +545,12 @@ function solveLizardfolkElitePose(n, t, clip) {
 
 function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
   const look = normalizeLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isSunCrest = rawVariant === 'sun_crest_chieftain';
-  const isSpineFrill = rawVariant === 'spine_frill_shaman';
-  const rank = isSunCrest ? 'chief' : isSpineFrill ? 'specialist' : look.rank;
-  const specialty = isSunCrest ? null : isSpineFrill ? 'shaman' : look.specialty;
-  const form = isSunCrest || isSpineFrill ? 'broad_crest' : look.form;
-  const regional = isSpineFrill ? 'reed_frill' : look.regional;
+  const { rank, specialty, form, regional } = look;
   const isChief = rank === 'chief';
   const isBroadCrest = form === 'broad_crest';
   const hasReedFrill = regional === 'reed_frill';
+  const isSunCrest = isChief && isBroadCrest;
+  const isSpineFrill = rank === 'specialist' && specialty === 'shaman' && hasReedFrill;
 
   const primaryScale = isChief ? scaleAlphaSlate : scaleMarshOlive;
   const scaleShade = makeScaleShader(primaryScale);

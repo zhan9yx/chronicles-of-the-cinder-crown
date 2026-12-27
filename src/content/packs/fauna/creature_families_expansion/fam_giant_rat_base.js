@@ -399,20 +399,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran sewer-soot gnawfang silhouette with oversized incisors, notched ears, and bristled spine.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'plague_gnawer',
-      labelZh: '瘟疫啃噬巨鼠',
-      labelEn: 'Plague Gnawer',
-      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: 'plague_gnawer', form: 'gnawfang', regional: 'sewer_soot' }),
-    }),
-    Object.freeze({
-      id: 'mangy_scavenger',
-      labelZh: '癣皮拾荒巨鼠',
-      labelEn: 'Mangy Scavenger',
-      look: Object.freeze({ familyId: 'giant_rat', rank: 'veteran', specialty: 'mangy_scavenger', form: 'gnawfang', regional: null }),
-    }),
-  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -506,12 +492,11 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     ? ctx.voxelSizeMeters
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isPlagueGnawer = rawVariant === 'plague_gnawer';
-  const isMangyScav = rawVariant === 'mangy_scavenger';
-  const isVeteran = isPlagueGnawer || isMangyScav || look.rank === 'veteran';
-  const isGnawfang = isPlagueGnawer || isMangyScav || look.form === 'gnawfang';
-  const isSoot = isPlagueGnawer || look.regional === 'sewer_soot';
+  const isVeteran = look.rank === 'veteran';
+  const isGnawfang = look.form === 'gnawfang';
+  const isSoot = look.regional === 'sewer_soot';
+  const isPlagueGnawer = isVeteran && isGnawfang && isSoot;
+  const isMangyScav = isVeteran && isGnawfang && !isSoot;
 
   const coatMain = isSoot ? furSoot : furGreyBrown;
   const coatDark = isSoot ? furSootDark : furCoarseDark;

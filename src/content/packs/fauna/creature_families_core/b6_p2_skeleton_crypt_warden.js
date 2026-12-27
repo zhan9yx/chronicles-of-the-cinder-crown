@@ -242,17 +242,17 @@ function shadeBronze(x, y, z, veteran = false) {
 
 export const CREATURE_FAMILY = Object.freeze({
   id: 'skeleton',
-  ranks: Object.freeze(['common', 'veteran']),
-  forms: Object.freeze(['base', 'cracked_rib']),
+  ranks: Object.freeze(['common', 'veteran', 'specialist', 'warden']),
+  forms: Object.freeze(['base', 'broken_rib']),
 });
 
 export const VARIANT_MATRIX = Object.freeze({
   familyId: 'skeleton',
   assetId: ASSET_ID,
-  ranks: Object.freeze(['common', 'veteran', 'specialist', 'warden', 'chief', 'lord']),
-  forms: Object.freeze(['base', 'cracked_rib', 'broken_rib']),
-  specialties: Object.freeze(['archer', 'marksman', 'heavy', 'captain', 'horn_blower']),
-  botwRoleVariants: Object.freeze(['captain', 'marksman', 'heavy', 'horn_blower']),
+  ranks: Object.freeze(['common', 'veteran', 'specialist', 'warden']),
+  forms: Object.freeze(['base', 'broken_rib']),
+  specialties: Object.freeze(['archer', 'heavy']),
+  regional: Object.freeze([null, 'mineral_crust']),
 });
 
 // Valid action keys verified against CreatureActions.js
@@ -519,149 +519,6 @@ function applySkeletonClawStrike(joints, t, clip, params) {
   set(`arm_${offTag}_lower`, -0.78 * load - 0.45 * force, null, null);
 }
 
-const BOTW_CAMP_CLIPS = new Set([
-  'roast_food', 'warm_fire', 'doze_nod', 'blow_alarm_horn', 'point_taunt',
-  'rock_toss', 'cower_rain', 'campfire_banter', 'celebrate_beat', 'grab_weapon',
-]);
-const _botwSmooth01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
-const _botwRotXYZ = (vx, vy, vz, rx, ry, rz) => {
-  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
-  const y1 = vy * cx - vz * sx, z1 = vy * sx + vz * cx;
-  const x2 = vx * cy + z1 * sy, z2 = -vx * sy + z1 * cy;
-  return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
-};
-function applySkeletonBotwClip(joints, t, clip) {
-  const key = String(clip || '').trim().toLowerCase();
-  if (!BOTW_CAMP_CLIPS.has(key)) return false;
-  const byName = jointsMap(joints);
-  if (!byName?.pelvis) return false;
-  for (const j of Object.values(byName)) {
-    if (!j?.pivotLocal) continue;
-    j.position.x = j.pivotLocal.x; j.position.y = j.pivotLocal.y; j.position.z = j.pivotLocal.z;
-    j.rotation.x = 0; j.rotation.y = 0; j.rotation.z = 0;
-  }
-  const set = (name, rx, ry, rz) => {
-    const j = byName[name]; if (!j) return;
-    if (rx != null) j.rotation.x = rx;
-    if (ry != null) j.rotation.y = ry;
-    if (rz != null) j.rotation.z = rz;
-    commitJoint(j);
-  };
-  const s = Math.sin(t * 2.2), c = Math.cos(t * 2.2), s2 = Math.sin(t * 4.4);
-  let pRx = 0, legUp = -0.06, legLo = 0.12;
-  if (key === 'roast_food') {
-    pRx = 0.08; legUp = -0.24; legLo = 0.4;
-    set('torso', 0.16 + 0.03 * s, 0.08 * c, 0.02 * s);
-    set('neck_0', 0.12, 0.04 * c, 0); set('head', 0.18 + 0.04 * Math.sin(t * 3.1), 0.1 * c, 0);
-    set('jaw', 0.18 * Math.max(0, Math.sin(t * 3.4)), 0, 0);
-    set('arm_R_upper', -0.78 + 0.12 * s, 0.08, 0.12); set('arm_R_lower', -0.9 + 0.16 * c, 0, 0);
-    set('arm_L_upper', -0.46 - 0.06 * s, 0, -0.12); set('arm_L_lower', -0.76, 0, 0);
-  } else if (key === 'warm_fire') {
-    pRx = 0.06; legUp = -0.26; legLo = 0.46;
-    set('torso', 0.15, 0.05 * s, 0.04 * Math.sin(t * 6.5));
-    set('neck_0', 0.08, 0, 0); set('head', 0.1, 0.06 * s, 0);
-    set('arm_L_upper', -0.82 + 0.06 * s2, 0.1, -0.1); set('arm_L_lower', -0.68, 0, 0);
-    set('arm_R_upper', -0.82 - 0.06 * s2, -0.1, 0.1); set('arm_R_lower', -0.68, 0, 0);
-  } else if (key === 'doze_nod') {
-    const u = ((t % 3.2) + 3.2) % 3.2 / 3.2;
-    const snap = _botwSmooth01((u - 0.70) / 0.10) * (1 - _botwSmooth01((u - 0.88) / 0.12));
-    const droop = (1 - snap) * (0.45 + 0.55 * Math.min(1, u / 0.70));
-    pRx = 0.04 * droop; legUp = -0.14 * droop; legLo = 0.26 * droop;
-    set('torso', 0.18 * droop - 0.12 * snap, 0, 0.04 * s * droop);
-    set('neck_0', 0.24 * droop - 0.18 * snap, 0, 0); set('head', 0.34 * droop - 0.26 * snap, 0, 0.14 * droop);
-    set('jaw', 0.22 * droop, 0, 0);
-    set('arm_L_upper', 0.14 * droop - 0.36 * snap, 0, -0.1); set('arm_R_upper', 0.14 * droop - 0.36 * snap, 0, 0.1);
-    set('arm_L_lower', -0.32, 0, 0); set('arm_R_lower', -0.32, 0, 0);
-  } else if (key === 'blow_alarm_horn') {
-    const blast = _botwSmooth01(0.5 + 0.5 * Math.sin(t * 2.4));
-    pRx = -0.05 * blast; legUp = -0.14; legLo = 0.26;
-    set('torso', -0.18 * blast, 0.1 * blast, 0);
-    set('neck_0', -0.16 * blast, 0, 0); set('head', -0.24 * blast, 0, 0); set('jaw', 0.42 * blast, 0, 0);
-    set('arm_R_upper', -1.16 - 0.12 * blast, 0.16, 0.16); set('arm_R_lower', -1.12, 0, 0);
-    set('arm_L_upper', -0.44 + 0.12 * blast, 0, -0.22); set('arm_L_lower', -0.68, 0, 0);
-  } else if (key === 'point_taunt') {
-    const jab = Math.max(0, Math.sin(t * 4.2));
-    pRx = 0.05; legUp = -0.12; legLo = 0.22;
-    set('torso', 0.12, -0.2 + 0.32 * jab, 0.04 * s);
-    set('head', -0.14, 0.18 * s, 0); set('jaw', 0.46 * Math.abs(Math.sin(t * 6.0)), 0, 0);
-    set('arm_R_upper', -1.2 - 0.12 * jab, -0.08, 0.12); set('arm_R_lower', -0.16, 0, 0);
-    set('arm_L_upper', 0.24 - 0.14 * s, 0, -0.22); set('arm_L_lower', -0.82, 0, 0);
-  } else if (key === 'rock_toss') {
-    const u = ((t % 1.8) + 1.8) % 1.8 / 1.8;
-    const scoop = _botwSmooth01(u / 0.28) * (1 - _botwSmooth01((u - 0.28) / 0.14));
-    const wind = _botwSmooth01((u - 0.25) / 0.22) * (1 - _botwSmooth01((u - 0.50) / 0.14));
-    const throwF = _botwSmooth01((u - 0.50) / 0.14) * (1 - _botwSmooth01((u - 0.72) / 0.28));
-    pRx = 0.12 * scoop - 0.06 * wind + 0.12 * throwF;
-    legUp = -0.32 * scoop - 0.16 * wind - 0.2 * throwF; legLo = 0.58 * scoop + 0.28 * wind + 0.34 * throwF;
-    set('torso', 0.18 * scoop - 0.18 * wind + 0.18 * throwF, 0.26 * wind - 0.3 * throwF, 0);
-    set('head', 0.1 * scoop - 0.14 * wind + 0.14 * throwF, -0.12 * wind + 0.14 * throwF, 0);
-    set('arm_R_upper', -0.45 * scoop - 1.3 * wind - 0.38 * throwF, 0.18 * wind - 0.18 * throwF, 0.2 * wind);
-    set('arm_R_lower', -0.4 * scoop - 1.0 * wind - 0.16 * throwF, 0, 0);
-    set('arm_L_upper', -0.32 * wind + 0.24 * throwF, 0, -0.2); set('arm_L_lower', -0.5, 0, 0);
-  } else if (key === 'cower_rain') {
-    const chill = Math.sin(t * 10.5);
-    pRx = 0.06; legUp = -0.3; legLo = 0.56;
-    set('torso', 0.18, 0, 0.055 * chill);
-    set('neck_0', 0.16, 0, 0); set('head', 0.24, 0, 0.08 * s);
-    set('arm_L_upper', -1.14, 0.24, -0.16); set('arm_L_lower', -1.12, 0, 0);
-    set('arm_R_upper', -1.14, -0.24, 0.16); set('arm_R_lower', -1.12, 0, 0);
-  } else if (key === 'campfire_banter') {
-    const talk = Math.sin(t * 3.4);
-    pRx = 0.04; legUp = -0.12; legLo = 0.22;
-    set('torso', 0.06 + 0.05 * Math.cos(t * 2.2), 0.18 * talk, 0.04 * s);
-    set('head', 0.08 * s2, 0.2 * c, 0); set('jaw', 0.36 * Math.abs(Math.sin(t * 5.8)), 0, 0);
-    set('arm_L_upper', -0.62 + 0.28 * talk, 0, -0.14); set('arm_L_lower', -0.84 + 0.18 * c, 0, 0);
-    set('arm_R_upper', -0.62 - 0.28 * talk, 0, 0.14); set('arm_R_lower', -0.84 - 0.18 * c, 0, 0);
-  } else if (key === 'celebrate_beat') {
-    const beat = Math.sin(t * 5.4), hop = 0.5 + 0.5 * Math.sin(t * 10.8);
-    pRx = -0.04; legUp = -0.14 - 0.16 * (1 - hop); legLo = 0.28 + 0.28 * (1 - hop);
-    set('torso', -0.14, 0.14 * beat, 0.05 * s);
-    set('head', -0.2, 0, 0); set('jaw', 0.42 * Math.abs(beat), 0, 0);
-    set('arm_L_upper', -0.92 + 0.32 * beat, 0.14, -0.2); set('arm_L_lower', -1.04, 0, 0);
-    set('arm_R_upper', -0.92 - 0.32 * beat, -0.14, 0.2); set('arm_R_lower', -1.04, 0, 0);
-  } else if (key === 'grab_weapon') {
-    const u = ((t % 1.6) + 1.6) % 1.6 / 1.6;
-    const stoop = _botwSmooth01(u / 0.38) * (1 - _botwSmooth01((u - 0.38) / 0.24));
-    const rise = _botwSmooth01((u - 0.44) / 0.26);
-    pRx = 0.14 * stoop - 0.04 * rise; legUp = -0.4 * stoop - 0.14 * rise; legLo = 0.72 * stoop + 0.24 * rise;
-    set('torso', 0.18 * stoop - 0.06 * rise, -0.16 * stoop + 0.16 * rise, 0);
-    set('head', 0.24 * stoop - 0.12 * rise, 0, 0);
-    set('arm_R_upper', -0.62 * stoop - 0.88 * rise, 0, 0.12); set('arm_R_lower', -0.34 * stoop - 0.94 * rise, 0, 0);
-    set('arm_L_upper', -0.36 * stoop - 0.24 * rise, 0, -0.14); set('arm_L_lower', -0.5, 0, 0);
-  }
-  set('pelvis', pRx, 0, 0);
-  const footX = -(pRx + legUp + legLo);
-  for (const side of ['L', 'R']) {
-    set(`leg_${side}_upper`, legUp, 0, 0);
-    set(`leg_${side}_lower`, legLo, 0, 0);
-    set(`foot_${side}`, footX, 0, 0);
-  }
-  const p = byName.pelvis, rt = byName.root;
-  if (p && rt) {
-    let minY = Infinity;
-    const soles = [[-3 * VOXEL_SIZE_M, -6 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M], [3 * VOXEL_SIZE_M, -6 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M], [-3 * VOXEL_SIZE_M, -6 * VOXEL_SIZE_M, 7 * VOXEL_SIZE_M], [3 * VOXEL_SIZE_M, -6 * VOXEL_SIZE_M, 7 * VOXEL_SIZE_M]];
-    for (const side of ['L', 'R']) {
-      const up = byName[`leg_${side}_upper`], lo = byName[`leg_${side}_lower`], ft = byName[`foot_${side}`];
-      if (!up || !lo || !ft) continue;
-      for (const pt of soles) {
-        let [x, y, z] = _botwRotXYZ(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z);
-        x += ft.position.x; y += ft.position.y; z += ft.position.z;
-        [x, y, z] = _botwRotXYZ(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z);
-        x += lo.position.x; y += lo.position.y; z += lo.position.z;
-        [x, y, z] = _botwRotXYZ(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z);
-        x += up.position.x; y += up.position.y; z += up.position.z;
-        [x, y, z] = _botwRotXYZ(x, y, z, p.rotation.x, p.rotation.y, p.rotation.z);
-        minY = Math.min(minY, rt.position.y + p.position.y + y);
-      }
-    }
-    if (Number.isFinite(minY)) {
-      p.position.y -= minY;
-      p.object3D?.position.set(p.position.x, p.position.y, p.position.z);
-    }
-  }
-  return true;
-}
-
 function wrapSkeletonHandle(handle) {
   const baseAnimate = handle.animate.bind(handle);
   const baseBindMotion = handle.bindMotion.bind(handle);
@@ -679,7 +536,6 @@ function wrapSkeletonHandle(handle) {
     }
   };
   handle.animate = function animateSkeleton(t, clip = 'idle', params) {
-    if (applySkeletonBotwClip(handle.joints, t, clip)) return true;
     const out = baseAnimate(t, clip, params);
     if (out !== false) {
       applySkeletonClawStrike(handle.joints, t, clip, params);
@@ -691,7 +547,6 @@ function wrapSkeletonHandle(handle) {
     const driver = baseBindMotion(group, dna, instanceId);
     const baseUpdate = driver.update.bind(driver);
     driver.update = function updateSkeleton(t, clip = 'idle', params) {
-      if (applySkeletonBotwClip(driver.handle?.joints, t, clip)) return true;
       const out = baseUpdate(t, clip, params);
       if (out !== false) {
         applySkeletonClawStrike(driver.handle?.joints, t, clip, params);
@@ -705,15 +560,18 @@ function wrapSkeletonHandle(handle) {
 }
 
 function _w8aOrig_buildVisual(ctx = {}) {
-  const rawLook = ctx.look ?? ctx;
-  const rawRank = typeof rawLook?.rank === 'string' ? rawLook.rank.trim().toLowerCase() : 'common';
-  const rawSpec = typeof rawLook?.specialty === 'string' ? rawLook.specialty.trim().toLowerCase() : '';
-  const veteran = rawRank === 'veteran' || rawRank === 'chief' || rawRank === 'lord' || rawRank === 'warden' || rawSpec === 'captain';
-  const isCaptain = rawRank === 'chief' || rawRank === 'lord' || rawRank === 'warden' || rawSpec === 'captain' || (rawRank === 'veteran' && rawSpec === '');
-  const isMarksman = rawSpec === 'archer' || rawSpec === 'marksman';
-  const isHeavy = rawSpec === 'heavy';
-  const isHornBlower = rawSpec === 'horn_blower' || rawSpec === 'horn_lookout';
-  const crackedRib = (rawLook?.form ?? ctx.form) === 'cracked_rib' || (rawLook?.form ?? ctx.form) === 'broken_rib';
+  const rawLook = ctx.look && typeof ctx.look === 'object' ? ctx.look : {};
+  const rawRank = typeof rawLook.rank === 'string' ? rawLook.rank.trim().toLowerCase() : 'common';
+  const rawSpec = typeof rawLook.specialty === 'string' ? rawLook.specialty.trim().toLowerCase() : '';
+  const rank = ['common', 'veteran', 'specialist', 'warden'].includes(rawRank) ? rawRank : 'common';
+  const specialty = rank === 'specialist' && (rawSpec === 'archer' || rawSpec === 'heavy') ? rawSpec : null;
+  const veteran = rank === 'veteran' || rank === 'warden';
+  const isCaptain = rank === 'warden';
+  const isMarksman = rank === 'specialist' && specialty === 'archer';
+  const isHeavy = rank === 'specialist' && specialty === 'heavy';
+  const isHornBlower = rank === 'veteran';
+  const crackedRib = rawLook.form === 'broken_rib';
+  const hasMineral = rawLook.regional === 'mineral_crust';
 
   const jawHinge = [0, 95, -1];
   const mouth = oralSculpt(SKULL_ORAL_PROFILE, {
@@ -873,6 +731,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
       // Slung curved crypt signaling horn across sternum
       rod([[-9, 79, 5, 1.3], [-1, 72, 7, 1.5], [7, 69, 6, 1.9]], PAL.boneAged);
       fillBox(point, 5, 68, 5, 9, 72, 8, PAL.bronzeBright, 'brass');
+    }
+    if (hasMineral) {
+      // Subterranean mineral_crust calcite clusters jutting from shoulders and spine
+      for (const s of [-1, 1]) {
+        rod([[s * 12, 84, -2, 1.6], [s * 14, 88, -3, 1.1]], PAL.verdigris, 'ashlar');
+        point(s * 14, 89, -3, PAL.soulGlow, 'emissive_rune');
+      }
+      rod([[0, 77, -7, 1.5], [0, 81, -10, 1.0]], PAL.verdigris, 'ashlar');
     }
   });
 

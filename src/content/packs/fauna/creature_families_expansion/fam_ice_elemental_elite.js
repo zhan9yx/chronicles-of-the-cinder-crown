@@ -237,14 +237,6 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: REGIONAL_COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'abyssal_sovereign',
-      labelZh: '渊寒冰晶君主',
-      labelEn: 'Abyssal Frost Sovereign',
-      look: Object.freeze({ familyId: 'ice_elemental', rank: 'lord', specialty: 'abyssal_sovereign', form: 'glacier_spire', regional: 'abyssal_glacier' }),
-    }),
-  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -594,10 +586,14 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
   const look = normalizeLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isAbyssalSov = rawVariant === 'abyssal_sovereign';
-  const isAbyss = isAbyssalSov || look.regional === 'abyssal_glacier';
-  const isSpireBoost = isAbyssalSov || look.form === 'glacier_spire' || look.rank === 'lord';
+  const isLord = look.rank === 'lord';
+  const isSpecialist = look.rank === 'specialist';
+  const isAbyss = look.regional === 'abyssal_glacier';
+  const isPermafrostWarden = isSpecialist && look.form === 'base' && !isAbyss;
+  const isGlacierReaver = isSpecialist && look.form === 'glacier_spire' && !isAbyss;
+  const isRimeArchon = isSpecialist && isAbyss;
+  const isAbyssalSov = isLord;
+  const isSpireBoost = isLord || isGlacierReaver || look.form === 'glacier_spire';
 
   // Smooth band-based crystal & metal painters (avoids per-voxel noise fragmentation)
   const shadeCrystal = (x, y, z, brightBias = 0) => {
@@ -715,6 +711,21 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
       drawCrystalSpire(point, sx * 19, 64, -4, sx * 0.42, 0.86, -0.25, spireLen - 3, 2.6, shadeCrystal, PAL.runeBright, 'translucent_crystal');
       drawCrystalSpire(point, sx * 18, 64, 4, sx * 0.40, 0.86, 0.25, spireLen - 4, 2.4, shadeCrystal, PAL.runeBright, 'translucent_crystal');
     }
+    if (isPermafrostWarden) {
+      // Permafrost Warden: heavy forged frost-iron sternum bastion plate & twin armored shoulder shields
+      fillBox(point, -9, 48, 10, 9, 62, 13, (x, y, z) => (Math.abs(x) <= 3 && y >= 52 && y <= 57 ? null : [shadeRuneIron(x, y, z), 'forged_metal']), 'forged_metal');
+      for (const sx of [-1, 1]) {
+        fillBox(point, sx * 19, 58, -6, sx * 24, 67, 6, (x, y, z) => [shadeRuneIron(x, y, z), 'forged_metal'], 'forged_metal');
+      }
+    } else if (isGlacierReaver) {
+      // Glacier Reaver: forward-angled jagged frost-fang crystal blades jutting from flanks
+      for (const sx of [-1, 1]) {
+        drawCrystalSpire(point, sx * 12, 56, 7, sx * 0.45, 0.65, 0.6, 8, 2.2, shadeCrystal, PAL.runeWhite, 'translucent_crystal');
+      }
+    } else if (isRimeArchon || isLord) {
+      // Rime Archon & Sovereign Lord: luminous floating frost-rune pectoral crest
+      fillBox(point, -6, 60, 10, 6, 64, 12, (x, y, z) => (Math.abs(x) % 2 === 0 ? [shadeRuneGlow(x, y, z), 'emissive_rune'] : null), 'emissive_rune');
+    }
   });
 
   // 4. HALO_BACK: Dorsal frost-rune ring tethered solidly to upper torso at pivot
@@ -738,6 +749,13 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
         fillSphere(point, sx, sy, cz, 1.3, (x, y, z) => shadeCrystal(x, y, z, 0.35), 'translucent_crystal');
       } else {
         fillSphere(point, rx, ry, cz, 1.25, (x, y, z) => shadeCrystal(x, y, z, 0.28), 'translucent_crystal');
+      }
+    }
+    if (isRimeArchon) {
+      // Rime Archon inner glowing frost-rune halo crown ring
+      for (let deg = 0; deg < 360; deg += 30) {
+        const rad = (deg * Math.PI) / 180;
+        fillSphere(point, Math.round(cx + Math.cos(rad) * 11), Math.round(cy + Math.sin(rad) * 11), cz, 1.5, shadeRuneGlow, 'emissive_rune');
       }
     }
   });

@@ -231,14 +231,6 @@ export const VARIANT_MATRIX = Object.freeze({
   regionalCoats: COATS,
   totalCoveredLooks: ALL_COVERED_LOOKS.length,
   looks: Object.freeze(ALL_COVERED_LOOKS),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'sewer_brood_alpha',
-      labelZh: '渠穴瘟疫鼠王',
-      labelEn: 'Sewer Brood Alpha',
-      look: Object.freeze({ familyId: 'giant_rat', rank: 'plague_king', specialty: 'sewer_brood_alpha', form: 'spined_hump', regional: 'blight_brindle' }),
-    }),
-  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -513,12 +505,13 @@ function buildJointLimits() {
 
 function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isBroodAlpha = rawVariant === 'sewer_brood_alpha';
-  const look = normalizeLook(isBroodAlpha ? { ...(ctx.look || {}), rank: 'plague_king', form: 'spined_hump', regional: 'blight_brindle' } : ctx.look);
+  const look = normalizeLook(ctx.look);
+  const isSewerTyrant = look.rank === 'sewer_tyrant';
+  const isBroodAlpha = look.rank === 'plague_king';
+  const isSpinedHump = look.form === 'spined_hump';
   const rigCtx = { ...ctx, lodLevel };
   const { shadeFur, shadeBone, shadeChain, shadeTail } = makeRatShaders(look);
-  const extraSpikes = isBroodAlpha || look.form === 'spined_hump' || look.rank === 'plague_king';
+  const extraSpikes = isBroodAlpha || isSpinedHump;
 
   const torsoPlug = loftSocketPlug(BODY_PROFILE, -10, -1, 0.34, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 17, -1, 0.34, 3);
@@ -668,11 +661,32 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(cx, cy, cz, shadeChain(cx, cy, cz));
       draw.point(cx, cy, cz + 1, shadeChain(cx, cy, cz + 1));
     }
+    if (isSewerTyrant) {
+      // Sewer Tyrant: heavy jagged iron collar spikes & double rusted shoulder chain plates
+      for (const s of [-1, 1]) {
+        draw.sweep([
+            { x: s * 11, y: 42, z: 12, rx: 1.8, ryTop: 1.8, ryBot: 1.8 },
+            { x: s * 16, y: 48, z: 10, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+          ], shadeChain);
+      }
+    }
     if (isBroodAlpha) {
-      // Glowing plague-blight pustule nodes along spine hump & flanking shoulder spurs
-      for (const [px, py, pz] of [[-7, 45, 2], [7, 45, 2], [0, 62, -1], [0, 58, 8]]) {
-        draw.point(px, py, pz, PAL.plagueBright, 'emissive_rune');
-        draw.point(px, py + 1, pz, PAL.plagueAcid, 'emissive_rune');
+      // Plague King: glowing plague-blight pustule nodes along spine hump & flanking shoulder spurs
+      for (const [px, py, pz] of [[-7, 45, 2], [7, 45, 2], [0, 62, -1], [0, 58, 8], [-10, 49, -2], [10, 49, -2]]) {
+        for (let dy = 0; dy <= 2; dy++) {
+          draw.point(px, py + dy, pz, dy === 1 ? PAL.plagueBright : PAL.plagueAcid, 'emissive_rune');
+        }
+      }
+    }
+    if (isSpinedHump) {
+      // Unconditional spined_hump form: flanking twin rows of jagged lateral dorsal bone spines on ALL 3 ranks!
+      for (const s of [-1, 1]) {
+        for (const [sz, sy0] of [[-6, 46], [5, 47]]) {
+          draw.sweep([
+              { x: s * 5.5, y: sy0, z: sz, rx: 1.5, ryTop: 1.5, ryBot: 1.5 },
+              { x: s * 9.5, y: sy0 + 7.5, z: sz - 2.5, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+            ], shadeBone);
+        }
       }
     }
   });

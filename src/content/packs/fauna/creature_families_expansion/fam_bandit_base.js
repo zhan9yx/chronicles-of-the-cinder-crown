@@ -362,20 +362,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran canyon-raider raider with masked face, studded steel shoulders, bearded axe, and off-hand crossbow.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'highwayman',
-      labelZh: '蒙面劫道大盗',
-      labelEn: 'Highwayman',
-      look: Object.freeze({ familyId: 'bandit', rank: 'veteran', specialty: 'highwayman', form: 'hooded_dagger', regional: null }),
-    }),
-    Object.freeze({
-      id: 'crossbow_lookout',
-      labelZh: '手弩哨探匪徒',
-      labelEn: 'Crossbow Lookout',
-      look: Object.freeze({ familyId: 'bandit', rank: 'veteran', specialty: 'crossbow_lookout', form: 'masked_axe', regional: 'canyon_raider' }),
-    }),
-  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -497,12 +483,11 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
     ? ctx.voxelSizeMeters
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isHighwayman = rawVariant === 'highwayman';
-  const isCrossbowLookout = rawVariant === 'crossbow_lookout';
-  const isVeteran = isHighwayman || isCrossbowLookout || look.rank === 'veteran';
-  const isMaskedAxe = isCrossbowLookout || (!isHighwayman && look.form === 'masked_axe');
-  const isCanyon = isCrossbowLookout || look.regional === 'canyon_raider';
+  const isVeteran = look.rank === 'veteran';
+  const isMaskedAxe = look.form === 'masked_axe';
+  const isCanyon = look.regional === 'canyon_raider';
+  const isHighwayman = isVeteran && !isMaskedAxe;
+  const isCrossbowLookout = isVeteran && isMaskedAxe;
 
   const jerkinLeather = isCanyon ? leatherSand : leatherWorn;
   const scarfCloth = isCanyon ? clothOchre : clothCrimson;

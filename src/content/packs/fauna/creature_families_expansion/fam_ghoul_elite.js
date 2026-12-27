@@ -508,7 +508,10 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const rigCtx = { ...ctx, lodLevel };
   const { shadeFlesh, shadeBone, shadeIron, shadeShroud, shadeTorso, shadeClaw } = makeGhoulShaders(look);
-  const tallCrest = look.form === 'bone_crest' || look.rank === 'blight_lord';
+  const isCryptStalker = look.rank === 'crypt_ravager';
+  const isBlightLord = look.rank === 'blight_lord';
+  const isBoneCrest = look.form === 'bone_crest';
+  const tallCrest = isBoneCrest || isBlightLord;
 
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 1, -1, 0.32, 3);
   const tail0Plug = loftSocketPlug(SHROUD_PROFILE, -9, 1, 0.34, 2);
@@ -519,22 +522,42 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
     limits: buildJointLimits(),
     motionFit,
     motionProfile: MOTION_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+    eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
 
-  const part = sculptor(model);
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return model.bone(name, parent, pivot);
+      const boneDefault = name.startsWith('tail_') ? 'fabric' : 'skin_living';
+      return model.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : boneDefault,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'skin_living') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
-      const rod = (nodes, color) =>
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
+      const rod = (nodes, color, matKey = defaultMat) => {
+        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, stepsPerSeg: 44 },
+          { color: typeof color === 'number' ? color : 0x5c6659, colorFn: fn, matKey: safeMat(matKey), stepsPerSeg: 44 },
         );
+      };
       draw({ point, rod });
     });
   };
@@ -580,13 +603,12 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 2. TORSO (hunched necrotic ribcage, jagged ossified dorsal bone spikes & rusted iron neck collar, y = 51..92)
-  part('torso', 'pelvis', [0, 53, 0], [-17, 50, -20], [17, 94, 14], (draw) => {
+  // 2. TORSO (hunched necrotic ribcage, jagged ossified dorsal bone spikes & rank-distinct collar/blight regalia)
+  partMat('torso', 'pelvis', [0, 53, 0], [-19, 50, -21], [19, 96, 15], (draw) => {
     for (let y = 51; y <= 84; y++) {
       const t = (y - 51) / 33;
       const rx = 9.6 + 6.0 * Math.pow(t, 0.7) * (1 - 0.14 * Math.max(0, t - 0.82) * 5);
       const rz = 7.8 + 2.8 * Math.sin(t * Math.PI * 0.85);
-      // Hunched forward lean toward +Z as y rises
       const zShift = Math.round(t * 2.5);
       for (let x = -16; x <= 16; x++) {
         for (let z = -11; z <= 12; z++) {
@@ -595,12 +617,11 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
           if (d <= 1.0) {
             const ny = (y - 67) / 17;
             const nx = x / Math.max(1, rx);
-            draw.point(x, y, z, shadeTorso(x, y, z, ny, nx));
+            draw.point(x, y, z, shadeTorso(x, y, z, ny, nx), 'skin_living');
           }
         }
       }
     }
-    // Fierce jagged ossified dorsal bone spikes erupting along the hunched spine (-Z)
     const spineSpikes = [
       { y: 58, z0: -8, z1: -14, dy: 2.5, r0: 1.8, r1: 0.75 },
       { y: 66, z0: -8, z1: -16, dy: 4.0, r0: 2.0, r1: 0.8 },
@@ -615,8 +636,8 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
           [0, sp.y + sp.dy, sp.z1, sp.r1],
         ],
         (x, y, z) => (z <= sp.z1 + 2 ? PAL.fangTip : shadeBone(x, y, z)),
+        'skin_living',
       );
-      // Flanking secondary rib-bone spurs on either side of the upper spine
       if (sp.y >= 66) {
         for (const s of [-1, 1]) {
           draw.rod(
@@ -625,27 +646,46 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
               [s * 8.5, sp.y + sp.dy * 0.65, sp.z1 + 3, 0.75],
             ],
             shadeBone,
+            'skin_living',
           );
         }
       }
     }
-    // Heavy rusted tomb-iron neck shackle & torn shroud mantle across upper shoulders (y = 80..86)
     for (let x = -11; x <= 11; x++) {
       for (let z = -7; z <= 9; z++) {
         const d = (x * x) / 84 + ((z - 1) * (z - 1)) / 52;
         if (d >= 0.65 && d <= 1.05) {
-          draw.point(x, 83, z, shadeIron(x, 83, z));
-          draw.point(x, 84, z, shadeIron(x, 84, z));
+          draw.point(x, 83, z, shadeIron(x, 83, z), 'iron');
+          draw.point(x, 84, z, shadeIron(x, 84, z), 'iron');
         }
       }
     }
-    // Dangling broken rusted chain links hanging from the front collar
     for (const cx of [-4, 4]) {
       for (let y = 74; y <= 82; y++) {
-        draw.point(cx, y, 10 + (y % 2), shadeIron(cx, y, 10));
+        draw.point(cx, y, 10 + (y % 2), shadeIron(cx, y, 10), 'iron');
       }
     }
-  });
+    if (isCryptStalker) {
+      // Crypt Stalker: jagged swept shoulder bone-scythe blades & hunched ragged collar mantle
+      for (const s of [-1, 1]) {
+        draw.rod([[s * 12, 81, -4, 1.8], [s * 17, 89, -9, 1.1]], shadeBone, 'skin_living');
+        draw.rod([[s * 11, 78, 3, 1.4], [s * 16, 82, 8, 0.9]], shadeBone, 'skin_living');
+      }
+    } else if (isBlightLord) {
+      // Blight Lord: glowing necrotic acid-blight pustule sacs erupting across hunched shoulders & sternum!
+      for (const [bx, by, bz] of [[-12, 81, -5], [12, 81, -5], [0, 72, 12], [-9, 75, -8], [9, 75, -8]]) {
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            for (let dz = -2; dz <= 2; dz++) {
+              if (dx * dx + dy * dy + dz * dz <= 5) {
+                draw.point(bx + dx, by + dy, bz + dz, dx * dx + dy * dy <= 1 ? PAL.blightCore : PAL.blightBright, 'emissive_rune');
+              }
+            }
+          }
+        }
+      }
+    }
+  }, 'skin_living');
 
   // 3. NECK_0 (hunched sinewy neck leaning forward into the fanged head, z = 1..8)
   part('neck_0', 'torso', [0, 84, 2], [-7, 79, neck0Plug.from - 2], [7, 94, 11], (draw) => {
@@ -735,7 +775,7 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
         shadeBone,
       );
     }
-    // Central ossified sagittal crest spikes along the crown
+    // Central ossified sagittal crest spikes along the crown + unconditional bone_crest / blight_lord crown
     for (let z = 1; z <= 8; z += 3) {
       draw.rod(
         [
@@ -743,9 +783,17 @@ function buildGhoulEliteRig(id = ASSET_ID, ctx = {}) {
           [0, tallCrest ? 112.0 : 110.0, z - 2.0, 0.65],
         ],
         shadeBone,
+        'skin_living',
       );
     }
-  });
+    if (isBoneCrest) {
+      // Unconditional bone_crest sweeping twin forehead bone-spires (distinct on all 3 ranks!)
+      draw.rod([[0, 105, 11, 1.2], [0, 112, 13, 0.7]], shadeBone, 'skin_living');
+      for (const s of [-1, 1]) {
+        draw.rod([[s * 4, 105, 10, 1.1], [s * 8, 112, 8, 0.7]], shadeBone, 'skin_living');
+      }
+    }
+  }, 'skin_living');
 
   // 5-6. POINTED TATTERED GHOUL EARS (`ear_L`, `ear_R`)
   for (const [side, s] of [['L', -1], ['R', 1]]) {

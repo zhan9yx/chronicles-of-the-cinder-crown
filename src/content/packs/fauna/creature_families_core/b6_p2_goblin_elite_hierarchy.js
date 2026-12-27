@@ -195,15 +195,6 @@ export const VARIANT_MATRIX = Object.freeze({
   specialties: SPECIALTIES,
   regional: COATS,
   looks: EXPLICIT_LOOKS,
-  botwRoleVariants: Object.freeze([
-    'scrap_warlord',
-    'bone_shaman',
-    'fire_alchemist',
-    'fire_bomber',
-    'horn_lookout',
-    'horn_blower',
-    'lookout',
-  ]),
 });
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -300,7 +291,6 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.36,
   strike: 0.18,
   recovery: 0.46,
-  availableActions: AVAILABLE_ACTIONS,
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -358,32 +348,17 @@ const CREATURE_SOCKETS = Object.freeze({
   shield_l: Object.freeze([-15 * VOXEL_SIZE, 29 * VOXEL_SIZE, 7 * VOXEL_SIZE]),
 });
 
-const GOBLIN_ELITE_ROLE_ALIASES = Object.freeze({
-  horn_lookout: 'archer',
-  horn_blower: 'archer',
-  lookout: 'archer',
-  fire_alchemist: 'mage',
-  fire_bomber: 'mage',
-  bone_shaman: 'shaman',
-  scrap_warlord: 'lord',
-});
-
 function resolveLook(ctx = {}) {
-  const raw = ctx.look ?? ctx.variant ?? ctx;
+  const raw = ctx.look ?? {};
   const rawRank = typeof raw?.rank === 'string' ? raw.rank.trim().toLowerCase() : '';
   const rawSpec = typeof raw?.specialty === 'string' ? raw.specialty.trim().toLowerCase() : '';
-  let rank = RANKS.includes(rawRank) ? rawRank : DEFAULT_LOOK.rank;
-  let specialty = SPECIALTIES.includes(rawSpec)
-    ? rawSpec
-    : GOBLIN_ELITE_ROLE_ALIASES[rawSpec] ?? (rank === 'specialist' ? 'heavy' : null);
-  let roleTag = GOBLIN_ELITE_ROLE_ALIASES[rawSpec] ? rawSpec : null;
-  if (rawSpec === 'scrap_warlord') {
-    rank = 'lord';
-    specialty = null;
-  }
+  const rank = RANKS.includes(rawRank) ? rawRank : DEFAULT_LOOK.rank;
+  const specialty = rank === 'specialist'
+    ? (SPECIALTIES.includes(rawSpec) ? rawSpec : 'heavy')
+    : null;
   const form = FORMS.includes(raw?.form) ? raw.form : DEFAULT_LOOK.form;
   const regional = COATS.includes(raw?.regional) ? raw.regional : DEFAULT_LOOK.regional;
-  return { familyId: 'goblin', rank, specialty, form, regional, roleTag };
+  return { familyId: 'goblin', rank, specialty, form, regional };
 }
 
 function hash3(x, y, z) {
@@ -583,156 +558,10 @@ function applyGoblinWeaponSlash(joints, t, clip, params, hasShield, handAction) 
   }
 }
 
-const BOTW_CAMP_CLIPS = new Set([
-  'roast_food', 'warm_fire', 'doze_nod', 'blow_alarm_horn', 'point_taunt',
-  'rock_toss', 'cower_rain', 'campfire_banter', 'celebrate_beat', 'grab_weapon',
-]);
-const _botwSmooth01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
-const _botwRotXYZ = (vx, vy, vz, rx, ry, rz) => {
-  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
-  const y1 = vy * cx - vz * sx, z1 = vy * sx + vz * cx;
-  const x2 = vx * cy + z1 * sy, z2 = -vx * sy + z1 * cy;
-  return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
-};
-function applyGoblinBotwClip(joints, t, clip) {
-  const key = String(clip || '').trim().toLowerCase();
-  if (!BOTW_CAMP_CLIPS.has(key)) return false;
-  const byName = jointsMap(joints);
-  if (!byName?.pelvis) return false;
-  for (const j of Object.values(byName)) {
-    if (!j?.pivotLocal) continue;
-    j.position.x = j.pivotLocal.x; j.position.y = j.pivotLocal.y; j.position.z = j.pivotLocal.z;
-    j.rotation.x = 0; j.rotation.y = 0; j.rotation.z = 0;
-  }
-  const set = (name, rx, ry, rz) => {
-    const j = byName[name]; if (!j) return;
-    if (rx != null) j.rotation.x = rx;
-    if (ry != null) j.rotation.y = ry;
-    if (rz != null) j.rotation.z = rz;
-    commitJoint(j);
-  };
-  const s = Math.sin(t * 2.2), c = Math.cos(t * 2.2), s2 = Math.sin(t * 4.4);
-  let pRx = 0, legUp = -0.08, legLo = 0.16;
-  if (key === 'roast_food') {
-    pRx = 0.08; legUp = -0.26; legLo = 0.44;
-    set('torso', 0.16 + 0.03 * s, 0.08 * c, 0.02 * s);
-    set('neck', 0.12, 0.05 * c, 0); set('head', 0.18 + 0.04 * Math.sin(t * 3.1), 0.12 * c, 0);
-    set('jaw', 0.14 * Math.max(0, Math.sin(t * 3.4)), 0, 0);
-    set('arm_R_upper', -0.78 + 0.12 * s, 0.08, 0.14); set('arm_R_lower', -0.92 + 0.16 * c, 0, 0);
-    set('arm_L_upper', -0.48 - 0.06 * s, 0, -0.14); set('arm_L_lower', -0.78, 0, 0);
-  } else if (key === 'warm_fire') {
-    pRx = 0.06; legUp = -0.28; legLo = 0.5;
-    set('torso', 0.15, 0.05 * s, 0.045 * Math.sin(t * 6.5));
-    set('neck', 0.08, 0, 0); set('head', 0.1, 0.08 * s, 0);
-    set('arm_L_upper', -0.84 + 0.06 * s2, 0.1, -0.12); set('arm_L_lower', -0.68, 0, 0);
-    set('arm_R_upper', -0.84 - 0.06 * s2, -0.1, 0.12); set('arm_R_lower', -0.68, 0, 0);
-  } else if (key === 'doze_nod') {
-    const u = ((t % 3.2) + 3.2) % 3.2 / 3.2;
-    const snap = _botwSmooth01((u - 0.70) / 0.10) * (1 - _botwSmooth01((u - 0.88) / 0.12));
-    const droop = (1 - snap) * (0.45 + 0.55 * Math.min(1, u / 0.70));
-    pRx = 0.04 * droop; legUp = -0.14 * droop; legLo = 0.26 * droop;
-    set('torso', 0.18 * droop - 0.12 * snap, 0, 0.05 * s * droop);
-    set('neck', 0.24 * droop - 0.18 * snap, 0, 0); set('head', 0.34 * droop - 0.26 * snap, 0, 0.14 * droop);
-    set('ear_L', 0, 0, -0.2 * droop + 0.22 * snap); set('ear_R', 0, 0, 0.2 * droop - 0.22 * snap);
-    set('arm_L_upper', 0.14 * droop - 0.38 * snap, 0, -0.12); set('arm_R_upper', 0.14 * droop - 0.38 * snap, 0, 0.12);
-    set('arm_L_lower', -0.32, 0, 0); set('arm_R_lower', -0.32, 0, 0);
-  } else if (key === 'blow_alarm_horn') {
-    const blast = _botwSmooth01(0.5 + 0.5 * Math.sin(t * 2.4));
-    pRx = -0.05 * blast; legUp = -0.16; legLo = 0.3;
-    set('torso', -0.18 * blast, 0.1 * blast, 0);
-    set('neck', -0.16 * blast, 0, 0); set('head', -0.24 * blast, 0, 0); set('jaw', 0.36 * blast, 0, 0);
-    set('arm_R_upper', -1.16 - 0.12 * blast, 0.16, 0.18); set('arm_R_lower', -1.12, 0, 0);
-    set('arm_L_upper', -0.44 + 0.12 * blast, 0, -0.24); set('arm_L_lower', -0.68, 0, 0);
-    set('ear_L', 0, 0, 0.18 * blast); set('ear_R', 0, 0, -0.18 * blast);
-  } else if (key === 'point_taunt') {
-    const jab = Math.max(0, Math.sin(t * 4.2));
-    pRx = 0.06; legUp = -0.14; legLo = 0.26;
-    set('torso', 0.12, -0.2 + 0.32 * jab, 0.04 * s);
-    set('head', -0.14, 0.18 * s, 0); set('jaw', 0.42 * Math.abs(Math.sin(t * 6.0)), 0, 0);
-    set('arm_R_upper', -1.2 - 0.12 * jab, -0.08, 0.12); set('arm_R_lower', -0.16, 0, 0);
-    set('arm_L_upper', 0.24 - 0.14 * s, 0, -0.24); set('arm_L_lower', -0.82, 0, 0);
-  } else if (key === 'rock_toss') {
-    const u = ((t % 1.8) + 1.8) % 1.8 / 1.8;
-    const scoop = _botwSmooth01(u / 0.28) * (1 - _botwSmooth01((u - 0.28) / 0.14));
-    const wind = _botwSmooth01((u - 0.25) / 0.22) * (1 - _botwSmooth01((u - 0.50) / 0.14));
-    const throwF = _botwSmooth01((u - 0.50) / 0.14) * (1 - _botwSmooth01((u - 0.72) / 0.28));
-    pRx = 0.14 * scoop - 0.06 * wind + 0.12 * throwF;
-    legUp = -0.34 * scoop - 0.18 * wind - 0.22 * throwF; legLo = 0.62 * scoop + 0.32 * wind + 0.38 * throwF;
-    set('torso', 0.18 * scoop - 0.18 * wind + 0.18 * throwF, 0.28 * wind - 0.32 * throwF, 0);
-    set('head', 0.1 * scoop - 0.16 * wind + 0.16 * throwF, -0.14 * wind + 0.16 * throwF, 0);
-    set('arm_R_upper', -0.45 * scoop - 1.3 * wind - 0.38 * throwF, 0.18 * wind - 0.18 * throwF, 0.22 * wind);
-    set('arm_R_lower', -0.4 * scoop - 1.0 * wind - 0.16 * throwF, 0, 0);
-    set('arm_L_upper', -0.32 * wind + 0.26 * throwF, 0, -0.2); set('arm_L_lower', -0.52, 0, 0);
-  } else if (key === 'cower_rain') {
-    const chill = Math.sin(t * 10.5);
-    pRx = 0.08; legUp = -0.34; legLo = 0.62;
-    set('torso', 0.18, 0, 0.055 * chill);
-    set('neck', 0.16, 0, 0); set('head', 0.24, 0, 0.08 * s);
-    set('arm_L_upper', -1.14, 0.24, -0.16); set('arm_L_lower', -1.12, 0, 0);
-    set('arm_R_upper', -1.14, -0.24, 0.16); set('arm_R_lower', -1.12, 0, 0);
-    set('ear_L', 0, 0, -0.22); set('ear_R', 0, 0, 0.22);
-  } else if (key === 'campfire_banter') {
-    const talk = Math.sin(t * 3.4);
-    pRx = 0.04; legUp = -0.12; legLo = 0.22;
-    set('torso', 0.06 + 0.05 * Math.cos(t * 2.2), 0.18 * talk, 0.04 * s);
-    set('head', 0.08 * s2, 0.22 * c, 0); set('jaw', 0.3 * Math.abs(Math.sin(t * 5.8)), 0, 0);
-    set('arm_L_upper', -0.62 + 0.28 * talk, 0, -0.14); set('arm_L_lower', -0.86 + 0.18 * c, 0, 0);
-    set('arm_R_upper', -0.62 - 0.28 * talk, 0, 0.14); set('arm_R_lower', -0.86 - 0.18 * c, 0, 0);
-  } else if (key === 'celebrate_beat') {
-    const beat = Math.sin(t * 5.4), hop = 0.5 + 0.5 * Math.sin(t * 10.8);
-    pRx = -0.04; legUp = -0.16 - 0.16 * (1 - hop); legLo = 0.3 + 0.28 * (1 - hop);
-    set('torso', -0.14, 0.14 * beat, 0.05 * s);
-    set('head', -0.2, 0, 0); set('jaw', 0.38 * Math.abs(beat), 0, 0);
-    set('arm_L_upper', -0.92 + 0.32 * beat, 0.14, -0.2); set('arm_L_lower', -1.04, 0, 0);
-    set('arm_R_upper', -0.92 - 0.32 * beat, -0.14, 0.2); set('arm_R_lower', -1.04, 0, 0);
-  } else if (key === 'grab_weapon') {
-    const u = ((t % 1.6) + 1.6) % 1.6 / 1.6;
-    const stoop = _botwSmooth01(u / 0.38) * (1 - _botwSmooth01((u - 0.38) / 0.24));
-    const rise = _botwSmooth01((u - 0.44) / 0.26);
-    pRx = 0.14 * stoop - 0.04 * rise; legUp = -0.44 * stoop - 0.14 * rise; legLo = 0.78 * stoop + 0.24 * rise;
-    set('torso', 0.18 * stoop - 0.06 * rise, -0.16 * stoop + 0.16 * rise, 0);
-    set('head', 0.24 * stoop - 0.12 * rise, 0, 0);
-    set('arm_R_upper', -0.62 * stoop - 0.88 * rise, 0, 0.12); set('arm_R_lower', -0.34 * stoop - 0.94 * rise, 0, 0);
-    set('arm_L_upper', -0.36 * stoop - 0.24 * rise, 0, -0.14); set('arm_L_lower', -0.5, 0, 0);
-  }
-  set('pelvis', pRx, 0, 0);
-  const footX = -(pRx + legUp + legLo);
-  for (const side of ['L', 'R']) {
-    set(`leg_${side}_upper`, legUp, 0, 0);
-    set(`leg_${side}_lower`, legLo, 0, 0);
-    set(`foot_${side}`, footX, 0, 0);
-  }
-  const p = byName.pelvis, rt = byName.root;
-  if (p && rt) {
-    let minY = Infinity;
-    const soles = [[-3 * VOXEL_SIZE, -4 * VOXEL_SIZE, -3 * VOXEL_SIZE], [3 * VOXEL_SIZE, -4 * VOXEL_SIZE, -3 * VOXEL_SIZE], [-3 * VOXEL_SIZE, -4 * VOXEL_SIZE, 8 * VOXEL_SIZE], [3 * VOXEL_SIZE, -4 * VOXEL_SIZE, 8 * VOXEL_SIZE]];
-    for (const side of ['L', 'R']) {
-      const up = byName[`leg_${side}_upper`], lo = byName[`leg_${side}_lower`], ft = byName[`foot_${side}`];
-      if (!up || !lo || !ft) continue;
-      for (const pt of soles) {
-        let [x, y, z] = _botwRotXYZ(pt[0], pt[1], pt[2], ft.rotation.x, ft.rotation.y, ft.rotation.z);
-        x += ft.position.x; y += ft.position.y; z += ft.position.z;
-        [x, y, z] = _botwRotXYZ(x, y, z, lo.rotation.x, lo.rotation.y, lo.rotation.z);
-        x += lo.position.x; y += lo.position.y; z += lo.position.z;
-        [x, y, z] = _botwRotXYZ(x, y, z, up.rotation.x, up.rotation.y, up.rotation.z);
-        x += up.position.x; y += up.position.y; z += up.position.z;
-        [x, y, z] = _botwRotXYZ(x, y, z, p.rotation.x, p.rotation.y, p.rotation.z);
-        minY = Math.min(minY, rt.position.y + p.position.y + y);
-      }
-    }
-    if (Number.isFinite(minY)) {
-      p.position.y -= minY;
-      p.object3D?.position.set(p.position.x, p.position.y, p.position.z);
-    }
-  }
-  return true;
-}
-
 function wrapGoblinHandle(handle, hasShield, handAction) {
   const baseAnimate = handle.animate.bind(handle);
   const baseBindMotion = handle.bindMotion.bind(handle);
   handle.animate = function animateGoblin(t, clip = 'idle', params) {
-    if (applyGoblinBotwClip(handle.joints, t, clip)) return true;
     const out = baseAnimate(t, clip, params);
     if (out !== false) applyGoblinWeaponSlash(handle.joints, t, clip, params, hasShield, handAction);
     return out;
@@ -741,7 +570,6 @@ function wrapGoblinHandle(handle, hasShield, handAction) {
     const driver = baseBindMotion(group, dna, instanceId);
     const baseUpdate = driver.update.bind(driver);
     driver.update = function updateGoblin(t, clip = 'idle', params) {
-      if (applyGoblinBotwClip(driver.handle?.joints, t, clip)) return true;
       const out = baseUpdate(t, clip, params);
       if (out !== false) applyGoblinWeaponSlash(driver.handle?.joints, t, clip, params, hasShield, handAction);
       return out;
@@ -833,8 +661,8 @@ function buildGoblinEliteRig(id = ASSET_ID, ctx = {}) {
   sculptor(kernel);
   const part = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'skin_living') =>
     sculptMatBone(kernel, name, parent, pivot, lo, hi, drawFn, defaultMat);
-  const isHornLookout = look.roleTag === 'horn_lookout' || look.roleTag === 'horn_blower' || look.roleTag === 'lookout';
-  const isFireAlchemist = look.roleTag === 'fire_alchemist' || look.roleTag === 'fire_bomber';
+  const isHornLookout = look.rank === 'specialist' && look.specialty === 'archer';
+  const isFireAlchemist = look.rank === 'specialist' && look.specialty === 'mage';
 
   // 1. PELVIS (main root child, sculpted via axial loft + studded war-belt & tassets)
   part('pelvis', 'root', [0, 31, -7], [-15, 21, -17], [15, 40, 4], (draw) => {

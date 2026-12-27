@@ -308,20 +308,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran crag-ash nomad with sweeping great spiral horns, twin copper bells, and layered pelt mantle.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'ram_horn_charger',
-      labelZh: '铁角冲锋羊头人',
-      labelEn: 'Ram-Horn Charger',
-      look: Object.freeze({ familyId: 'goatman', rank: 'veteran', specialty: 'ram_horn_charger', form: 'great_horns', regional: 'crag_ash' }),
-    }),
-    Object.freeze({
-      id: 'horn_cleaver',
-      labelZh: '角刃劈砍羊头人',
-      labelEn: 'Horn-Cleaver',
-      look: Object.freeze({ familyId: 'goatman', rank: 'veteran', specialty: 'horn_cleaver', form: 'great_horns', regional: null }),
-    }),
-  ]),
 });
 
 function resolveLook(rawLook) {
@@ -462,12 +448,11 @@ function applyGoatmanMotion(n, t, clip) {
 
 function buildGoatmanRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isRamCharger = rawVariant === 'ram_horn_charger';
-  const isHornCleaver = rawVariant === 'horn_cleaver';
-  const isVeteran = isRamCharger || isHornCleaver || look.rank === 'veteran';
-  const isGreatHorns = isRamCharger || isHornCleaver || look.form === 'great_horns';
-  const isCragAsh = isRamCharger || look.regional === 'crag_ash';
+  const isVeteran = look.rank === 'veteran';
+  const isGreatHorns = look.form === 'great_horns';
+  const isCragAsh = look.regional === 'crag_ash';
+  const isRamCharger = isVeteran && isGreatHorns && isCragAsh;
+  const isHornCleaver = isVeteran && isGreatHorns && !isCragAsh;
 
   const pal = makePalette();
   const headProfile = makeHeadProfile();

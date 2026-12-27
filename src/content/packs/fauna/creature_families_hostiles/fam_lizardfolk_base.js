@@ -418,20 +418,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Notched broad cranial-dorsal crest, veteran scarred osteoderm armor, marsh-reed gill-frills, and woven sedge shoulder tufts.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'marsh_stalker',
-      labelZh: '沼泽潜猎蜥人',
-      labelEn: 'Marsh Stalker',
-      look: Object.freeze({ familyId: 'lizardfolk', rank: 'veteran', specialty: 'marsh_stalker', form: 'broad_crest', regional: 'reed_frill' }),
-    }),
-    Object.freeze({
-      id: 'reed_blowgunner',
-      labelZh: '芦苇吹箭蜥人',
-      labelEn: 'Reed-Blowgunner',
-      look: Object.freeze({ familyId: 'lizardfolk', rank: 'veteran', specialty: 'reed_blowgunner', form: 'base', regional: 'reed_frill' }),
-    }),
-  ]),
 });
 
 /* ==========================================================================
@@ -606,12 +592,11 @@ function solveLizardfolkPose(n, t, clip) {
 
 function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isMarshStalker = rawVariant === 'marsh_stalker';
-  const isReedBlowgunner = rawVariant === 'reed_blowgunner';
-  const isVeteran = isMarshStalker || isReedBlowgunner || look.rank === 'veteran';
-  const isBroadCrest = isMarshStalker || look.form === 'broad_crest';
-  const hasReedFrill = isMarshStalker || isReedBlowgunner || look.regional === 'reed_frill';
+  const isVeteran = look.rank === 'veteran';
+  const isBroadCrest = look.form === 'broad_crest';
+  const hasReedFrill = look.regional === 'reed_frill';
+  const isMarshStalker = isVeteran && isBroadCrest && hasReedFrill;
+  const isReedBlowgunner = isVeteran && !isBroadCrest && hasReedFrill;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,

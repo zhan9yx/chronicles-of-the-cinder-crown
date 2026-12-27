@@ -318,20 +318,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full frost-pass brute troll with heavy lichen-crusted shoulder hump, protruding tusks, and gnarled claws.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'moss_regen_troll',
-      labelZh: '苔藓再生巨魔',
-      labelEn: 'Moss-Regen Troll',
-      look: Object.freeze({ familyId: 'troll', rank: 'brute', specialty: 'moss_regen_troll', form: 'mossback', regional: null }),
-    }),
-    Object.freeze({
-      id: 'crag_hide_brute',
-      labelZh: '岩皮重甲巨魔',
-      labelEn: 'Crag-Hide Brute',
-      look: Object.freeze({ familyId: 'troll', rank: 'brute', specialty: 'crag_hide_brute', form: 'base', regional: 'frost_troll' }),
-    }),
-  ]),
 });
 
 function resolveLook(rawLook) {
@@ -471,12 +457,11 @@ function applyTrollMotion(n, t, clip) {
 
 function buildTrollRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isMossRegen = rawVariant === 'moss_regen_troll';
-  const isCragHide = rawVariant === 'crag_hide_brute';
-  const isBrute = isMossRegen || isCragHide || look.rank === 'brute';
-  const isMossback = isMossRegen || look.form === 'mossback';
-  const isFrost = isCragHide || look.regional === 'frost_troll';
+  const isBrute = look.rank === 'brute';
+  const isMossback = look.form === 'mossback';
+  const isFrost = look.regional === 'frost_troll';
+  const isMossRegen = isBrute && isMossback;
+  const isCragHide = isBrute && isFrost;
 
   const pal = makePalette();
   const headProfile = makeHeadProfile();

@@ -293,33 +293,6 @@ export const DEFAULT_LOOK = Object.freeze({
   regional: null,
 });
 
-export const HIGH_TIER_VARIANTS = Object.freeze([
-  Object.freeze({
-    id: 'iron_tusk_razorback',
-    labelZh: '铁獠剃刀背野猪',
-    labelEn: 'Iron-Tusk Razorback',
-    look: Object.freeze({
-      familyId: 'wild_boar',
-      rank: 'adult',
-      specialty: 'iron_tusk_razorback',
-      form: 'wide_snout',
-      regional: null,
-    }),
-  }),
-  Object.freeze({
-    id: 'bramble_mane_tusker',
-    labelZh: '荆鬃巨獠野猪',
-    labelEn: 'Bramble-Mane Tusker',
-    look: Object.freeze({
-      familyId: 'wild_boar',
-      rank: 'adult',
-      specialty: 'bramble_mane_tusker',
-      form: 'wide_snout',
-      regional: null,
-    }),
-  }),
-]);
-
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
     id: 'wild_boar_adult_base',
@@ -359,11 +332,6 @@ export const VARIANT_MATRIX = Object.freeze([
     }),
     summaryZh: '亚成年宽吻野猪：纵向黄褐幼纹身形配宽展拱土鼻盘、厚实颊脊与初生外撇短獠牙',
   }),
-  ...HIGH_TIER_VARIANTS.map((v) => Object.freeze({
-    id: `wild_boar_${v.id}`,
-    look: v.look,
-    summaryZh: v.labelZh,
-  })),
 ]);
 
 const PALETTE = Object.freeze({
@@ -433,12 +401,11 @@ function clamp01(v) {
 
 function resolveBoarMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.variant ?? look.specialty ?? '').trim().toLowerCase();
-  const ironTusk = rawVariant === 'iron_tusk_razorback' || rawVariant === 'wild_boar_iron_tusk_razorback';
-  const brambleMane = rawVariant === 'bramble_mane_tusker' || rawVariant === 'wild_boar_bramble_mane_tusker';
-  const isHighTier = ironTusk || brambleMane;
-  const rank = !isHighTier && look.rank === 'young' ? 'young' : 'adult';
-  const form = isHighTier || look.form === 'wide_snout' ? 'wide_snout' : 'base';
+  const rank = look.rank === 'young' ? 'young' : 'adult';
+  const form = look.form === 'wide_snout' ? 'wide_snout' : 'base';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  const ironTusk = rank === 'adult' && form === 'wide_snout' && (biomeId === 'alpine_pine_ridge' || biomeId === 'highland_meadow');
+  const brambleMane = rank === 'adult' && form === 'wide_snout' && !ironTusk;
   return {
     young: rank === 'young',
     wideSnout: form === 'wide_snout',

@@ -299,45 +299,6 @@ export const DEFAULT_LOOK = Object.freeze({
   regional: null,
 });
 
-export const HIGH_TIER_VARIANTS = Object.freeze([
-  Object.freeze({
-    id: 'elder_grizzly',
-    labelZh: '苍背老灰熊',
-    labelEn: 'Elder Grizzly',
-    look: Object.freeze({
-      familyId: 'bear',
-      rank: 'elder',
-      specialty: 'elder_grizzly',
-      form: 'broad_back',
-      regional: null,
-    }),
-  }),
-  Object.freeze({
-    id: 'mossback_bruin',
-    labelZh: '古苔岩背熊',
-    labelEn: 'Mossback Bruin',
-    look: Object.freeze({
-      familyId: 'bear',
-      rank: 'elder',
-      specialty: 'mossback_bruin',
-      form: 'broad_back',
-      regional: null,
-    }),
-  }),
-  Object.freeze({
-    id: 'rime_claw_matriarch',
-    labelZh: '霜爪母熊王',
-    labelEn: 'Rime-Claw Matriarch',
-    look: Object.freeze({
-      familyId: 'bear',
-      rank: 'elder',
-      specialty: 'rime_claw_matriarch',
-      form: 'broad_back',
-      regional: null,
-    }),
-  }),
-]);
-
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
     id: 'bear_adult_base',
@@ -377,11 +338,6 @@ export const VARIANT_MATRIX = Object.freeze([
     }),
     summaryZh: '苍鬃阔背巨熊：重型阔肩厚胸、霜白颈鬃、多层厚苔背脊与历战疤痕',
   }),
-  ...HIGH_TIER_VARIANTS.map((v) => Object.freeze({
-    id: `bear_${v.id}`,
-    look: v.look,
-    summaryZh: v.labelZh,
-  })),
 ]);
 
 // Generous ursine joint limits with explicit bend radii so V2 & legacy animations stay smooth
@@ -541,13 +497,12 @@ const evenLo = (n) => (Math.floor(n) % 2 === 0 ? Math.floor(n) : Math.floor(n) -
 
 function resolveBearMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.variant ?? look.specialty ?? '').trim().toLowerCase();
-  const elderGrizzly = rawVariant === 'elder_grizzly' || rawVariant === 'bear_elder_grizzly';
-  const mossbackBruin = rawVariant === 'mossback_bruin' || rawVariant === 'bear_mossback_bruin';
-  const rimeClaw = rawVariant === 'rime_claw_matriarch' || rawVariant === 'bear_rime_claw_matriarch';
-  const isHighTier = elderGrizzly || mossbackBruin || rimeClaw;
-  const elder = isHighTier || look.rank === 'elder';
-  const broadBack = isHighTier || look.form === 'broad_back';
+  const elder = look.rank === 'elder';
+  const broadBack = look.form === 'broad_back';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  const rimeClaw = elder && biomeId === 'alpine_pine_ridge';
+  const mossbackBruin = elder && broadBack && !rimeClaw;
+  const elderGrizzly = elder && !broadBack && !rimeClaw;
   const pal = mossbackBruin
     ? PALETTES.mossback_bruin
     : rimeClaw

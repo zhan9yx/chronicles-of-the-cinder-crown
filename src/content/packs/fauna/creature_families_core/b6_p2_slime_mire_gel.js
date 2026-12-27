@@ -311,40 +311,14 @@ export const motionFit = Object.freeze({
   anchors: Object.freeze([]),
 });
 
-export const HIGH_TIER_VARIANTS = Object.freeze([
-  Object.freeze({
-    id: 'acid_mire',
-    labelZh: '酸沼腐蚀史莱姆',
-    labelEn: 'Acid Mire Slime',
-    look: Object.freeze({ familyId: 'slime', rank: 'veteran', specialty: 'acid_mire', form: 'dense_core', regional: null }),
-  }),
-  Object.freeze({
-    id: 'magma_core',
-    labelZh: '熔岩核心史莱姆',
-    labelEn: 'Magma Core Slime',
-    look: Object.freeze({ familyId: 'slime', rank: 'veteran', specialty: 'magma_core', form: 'dense_core', regional: null }),
-  }),
-  Object.freeze({
-    id: 'crystal_spire',
-    labelZh: '晶簇尖塔史莱姆',
-    labelEn: 'Crystal-Spire Slime',
-    look: Object.freeze({ familyId: 'slime', rank: 'veteran', specialty: 'crystal_spire', form: 'dense_core', regional: null }),
-  }),
-  Object.freeze({
-    id: 'split_gel_brood',
-    labelZh: '双核分裂母体史莱姆',
-    labelEn: 'Split-Gel Brood',
-    look: Object.freeze({ familyId: 'slime', rank: 'veteran', specialty: 'split_gel_brood', form: 'dense_core', regional: null }),
-  }),
-]);
-
 function resolveSlimeVariant(ctx = {}) {
   const look = ctx.look ?? {};
-  const raw = String(ctx.variant ?? ctx.specialty ?? look.variant ?? look.specialty ?? '').trim().toLowerCase();
-  if (raw === 'acid_mire' || raw === 'slime_acid_mire') return 'acid_mire';
-  if (raw === 'magma_core' || raw === 'slime_magma_core') return 'magma_core';
-  if (raw === 'crystal_spire' || raw === 'slime_crystal_spire') return 'crystal_spire';
-  if (raw === 'split_gel_brood' || raw === 'slime_split_gel_brood' || look.form === 'double_lobe') return 'split_gel_brood';
+  const rank = look.rank === 'small' || look.rank === 'massive' ? look.rank : 'mature';
+  const form = look.form === 'double_lobe' ? 'double_lobe' : 'base';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  if (form === 'double_lobe') return 'split_gel_brood';
+  if (rank === 'massive') return biomeId === 'subterranean' ? 'magma_core' : 'acid_mire';
+  if (biomeId === 'subterranean') return 'crystal_spire';
   return null;
 }
 
@@ -719,8 +693,8 @@ function applyMireGelMotion(n, t, clip) {
 function _w8aOrig_buildVisual(ctx = {}) {
   const look = ctx.look ?? {};
   const variantId = resolveSlimeVariant(ctx);
-  const isVeteran = Boolean(variantId) || look.rank === 'veteran';
-  const isDenseCore = Boolean(variantId) || look.form === 'dense_core';
+  const isVeteran = Boolean(variantId) || look.rank === 'massive';
+  const isDenseCore = Boolean(variantId) || look.rank === 'massive' || look.form === 'double_lobe';
   const pal = makePalette(isVeteran, isDenseCore, variantId);
 
   const rawProfile = ctx.motionProfile ?? motionProfile;

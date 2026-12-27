@@ -402,32 +402,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Veteran sunken-jaw crypt-risen combining hollowed drooping mandible, broken rusted chains, heavy burial mantle, and draped swamp marsh-reeds and bog-vines.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'grave_crawler',
-      labelZh: '掘墓攀爬尸魔',
-      labelEn: 'Grave-Crawler',
-      look: Object.freeze({ familyId: FAMILY_ID, rank: 'common', specialty: 'grave_crawler', form: 'sunken_jaw', regional: 'reed_tangles' }),
-    }),
-    Object.freeze({
-      id: 'plague_hulk',
-      labelZh: '瘟疫肿胀行尸',
-      labelEn: 'Plague-Hulk',
-      look: Object.freeze({ familyId: FAMILY_ID, rank: 'veteran', specialty: 'plague_hulk', form: 'base', regional: null }),
-    }),
-    Object.freeze({
-      id: 'crypt_grappler',
-      labelZh: '地穴锁链绞尸',
-      labelEn: 'Crypt-Grappler',
-      look: Object.freeze({ familyId: FAMILY_ID, rank: 'veteran', specialty: 'crypt_grappler', form: 'sunken_jaw', regional: null }),
-    }),
-    Object.freeze({
-      id: 'rusted_militia_revenant',
-      labelZh: '锈甲民兵亡魂',
-      labelEn: 'Rusted Militia Revenant',
-      look: Object.freeze({ familyId: FAMILY_ID, rank: 'veteran', specialty: 'rusted_militia_revenant', form: 'base', regional: null }),
-    }),
-  ]),
 });
 
 function resolveLook(rawLook) {
@@ -723,14 +697,13 @@ function solveZombiePose(node, t, clip) {
 
 function buildZombieCryptShamblerRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isGraveCrawler = rawVariant === 'grave_crawler';
-  const isPlagueHulk = rawVariant === 'plague_hulk';
-  const isCryptGrappler = rawVariant === 'crypt_grappler';
-  const isMilitiaRevenant = rawVariant === 'rusted_militia_revenant';
-  const isVeteran = isPlagueHulk || isCryptGrappler || isMilitiaRevenant || look.rank === 'veteran';
-  const isSunkenJaw = isGraveCrawler || isCryptGrappler || look.form === 'sunken_jaw';
-  const hasReeds = isGraveCrawler || look.regional === 'reed_tangles';
+  const isVeteran = look.rank === 'veteran';
+  const isSunkenJaw = look.form === 'sunken_jaw';
+  const hasReeds = look.regional === 'reed_tangles';
+  const isGraveCrawler = !isVeteran && isSunkenJaw && hasReeds;
+  const isPlagueHulk = isVeteran && hasReeds;
+  const isCryptGrappler = isVeteran && isSunkenJaw && !hasReeds;
+  const isMilitiaRevenant = isVeteran && !isSunkenJaw && !hasReeds;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,

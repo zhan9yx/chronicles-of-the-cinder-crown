@@ -447,26 +447,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Juvenile long-spinneret morph pairing the leaner ochre-slate juvenile carapace with swollen posterior silk-gland lobes, elongated multi-pronged spinnerets, and a nascent silk-strand crest.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'venomsilk_weaver',
-      labelZh: '毒丝织网蛛',
-      labelEn: 'Venomsilk Weaver',
-      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: 'venomsilk_weaver', form: 'long_spinneret', regional: null }),
-    }),
-    Object.freeze({
-      id: 'broodmother_matriarch',
-      labelZh: '卵囊蛛母',
-      labelEn: 'Broodmother Matriarch',
-      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: 'broodmother_matriarch', form: 'long_spinneret', regional: null }),
-    }),
-    Object.freeze({
-      id: 'chitin_ambush_lurker',
-      labelZh: '重甲伏击洞蛛',
-      labelEn: 'Chitin Ambush Lurker',
-      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: 'chitin_ambush_lurker', form: 'base', regional: null }),
-    }),
-  ]),
 });
 
 /* ==========================================================================
@@ -478,7 +458,7 @@ function resolveLook(rawLook) {
   return {
     familyId: rawLook.familyId ?? 'cave_spider',
     rank: rawLook.rank === 'young' ? 'young' : 'adult',
-    specialty: rawLook.specialty ?? null,
+    specialty: null,
     form: rawLook.form === 'long_spinneret' ? 'long_spinneret' : 'base',
     regional: null,
   };
@@ -658,13 +638,12 @@ function buildSpiderGeometrySpec(young, longSpin) {
 
 export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? look.specialty ?? ctx.look?.variant ?? '').trim().toLowerCase();
-  const isVenomsilk = rawVariant === 'venomsilk_weaver';
-  const isBroodmother = rawVariant === 'broodmother_matriarch';
-  const isAmbushLurker = rawVariant === 'chitin_ambush_lurker';
-  const isHighTier = isVenomsilk || isBroodmother || isAmbushLurker;
-  const young = !isHighTier && look.rank === 'young';
-  const longSpin = isVenomsilk || isBroodmother || look.form === 'long_spinneret';
+  const young = look.rank === 'young';
+  const longSpin = look.form === 'long_spinneret';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  const isVenomsilk = !young && longSpin && (biomeId === 'forest' || biomeId === 'autumn_oak_wood');
+  const isBroodmother = !young && longSpin && !isVenomsilk;
+  const isAmbushLurker = !young && !longSpin && biomeId === 'alpine_pine_ridge';
   const pal = isVenomsilk
     ? PALETTES.venomsilk_weaver
     : isBroodmother

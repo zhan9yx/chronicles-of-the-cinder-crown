@@ -217,33 +217,6 @@ const DEFAULT_LOOK = Object.freeze({
   regional: null,
 });
 
-export const HIGH_TIER_VARIANTS = Object.freeze([
-  Object.freeze({
-    key: 'acid_mire',
-    labelZh: '酸沼腐蚀史莱姆',
-    labelEn: 'Acid Mire Slime',
-    look: Object.freeze({ familyId: 'slime', rank: 'mature', specialty: 'acid_mire', form: 'base', regional: null }),
-  }),
-  Object.freeze({
-    key: 'magma_core',
-    labelZh: '熔岩核心史莱姆',
-    labelEn: 'Magma Core Slime',
-    look: Object.freeze({ familyId: 'slime', rank: 'mature', specialty: 'magma_core', form: 'base', regional: null }),
-  }),
-  Object.freeze({
-    key: 'crystal_spire',
-    labelZh: '晶簇尖塔史莱姆',
-    labelEn: 'Crystal-Spire Slime',
-    look: Object.freeze({ familyId: 'slime', rank: 'mature', specialty: 'crystal_spire', form: 'base', regional: null }),
-  }),
-  Object.freeze({
-    key: 'split_gel_brood',
-    labelZh: '双核分裂母体史莱姆',
-    labelEn: 'Split-Gel Brood',
-    look: Object.freeze({ familyId: 'slime', rank: 'massive', specialty: 'split_gel_brood', form: 'double_lobe', regional: null }),
-  }),
-]);
-
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
     key: 'small_base',
@@ -275,7 +248,6 @@ export const VARIANT_MATRIX = Object.freeze([
     labelZh: '巨型双核分裂母体',
     look: Object.freeze({ familyId: 'slime', rank: 'massive', specialty: null, form: 'double_lobe', regional: null }),
   }),
-  ...HIGH_TIER_VARIANTS,
 ]);
 
 // Layered mire-bog aqua, marsh-emerald, lagoon-teal, and pale seafoam gel surface painters (>= 18 tones)

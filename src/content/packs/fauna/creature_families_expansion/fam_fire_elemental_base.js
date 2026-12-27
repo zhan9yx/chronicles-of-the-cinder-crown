@@ -353,26 +353,6 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Full veteran blue-sulfur solar-flare elemental with blazing azure crown and jagged basalt spires.',
     }),
   ]),
-  highTierVariants: Object.freeze([
-    Object.freeze({
-      id: 'cinder_colossus',
-      labelZh: '烬岩熔核元素',
-      labelEn: 'Cinder Colossus',
-      look: Object.freeze({ familyId: 'fire_elemental', rank: 'veteran', specialty: 'cinder_colossus', form: 'solar_flare', regional: null }),
-    }),
-    Object.freeze({
-      id: 'solar_inferno',
-      labelZh: '日冕烈焰元素',
-      labelEn: 'Solar Inferno',
-      look: Object.freeze({ familyId: 'fire_elemental', rank: 'veteran', specialty: 'solar_inferno', form: 'solar_flare', regional: null }),
-    }),
-    Object.freeze({
-      id: 'sulfur_pyre',
-      labelZh: '蓝硫冥火元素',
-      labelEn: 'Sulfur Pyre',
-      look: Object.freeze({ familyId: 'fire_elemental', rank: 'veteran', specialty: 'sulfur_pyre', form: 'solar_flare', regional: 'blue_sulfur' }),
-    }),
-  ]),
 });
 
 const ORAL_META = Object.freeze({
@@ -479,13 +459,12 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
     ? ctx.voxelSizeMeters
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx.look);
-  const rawVariant = String(ctx.variant ?? ctx.specialty ?? ctx.look?.variant ?? ctx.look?.specialty ?? '').trim().toLowerCase();
-  const isCinderColossus = rawVariant === 'cinder_colossus';
-  const isSolarInferno = rawVariant === 'solar_inferno';
-  const isSulfurPyre = rawVariant === 'sulfur_pyre';
-  const isVeteran = isCinderColossus || isSolarInferno || isSulfurPyre || look.rank === 'veteran';
-  const isSolar = isCinderColossus || isSolarInferno || isSulfurPyre || look.form === 'solar_flare';
-  const isSulfur = isSulfurPyre || look.regional === 'blue_sulfur';
+  const isVeteran = look.rank === 'veteran';
+  const isSolar = look.form === 'solar_flare';
+  const isSulfur = look.regional === 'blue_sulfur';
+  const isCinderColossus = isVeteran && !isSolar && !isSulfur;
+  const isSolarInferno = isVeteran && isSolar && !isSulfur;
+  const isSulfurPyre = isVeteran && isSulfur;
 
   const flameCore = isSulfur ? flameBlueCore : flameCoreOrange;
   const flameBright = isSulfur ? flameBlueBright : flameGold;
