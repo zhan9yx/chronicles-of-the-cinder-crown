@@ -50,6 +50,7 @@ pub mod vessel_wind_hydro;
 pub mod voxel_field;
 pub mod world_assets;
 pub mod world_delta;
+pub mod world_event_scheduler;
 pub mod world_gen;
 
 pub use serde_json;
