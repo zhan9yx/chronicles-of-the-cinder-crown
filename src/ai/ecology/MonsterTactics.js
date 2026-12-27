@@ -1,5 +1,9 @@
 import { SPECIES_AUTHENTIC_CLIPS, actionNames, allActionNames } from '../../core/creature_motion/CreatureActions.js';
-import { evaluateSpeciesBehavior, getSpeciesDoctrine } from './SpeciesEcology.js';
+import {
+  SPECIES_DOCTRINE_CLIP_FALLBACKS,
+  evaluateSpeciesBehavior,
+  getSpeciesDoctrine,
+} from './SpeciesEcology.js';
 import { selectMove } from './MoveRepertoire.js';
 import { openParley } from './MonsterParley.js';
 import { decisionSelf } from '../ActorDisposition.js';
@@ -353,7 +357,9 @@ export function decideMonster(actor, context) {
   const { frame, ready, moves, target, role, morale = 100, casualtyRatio = 0 } = context;
   const { actorId, int = 1 } = actor;
   const available = Array.isArray(actor.availableActions) ? actor.availableActions : [];
-  const validClip = name => typeof name === 'string' && hasOwn(allActionNames, name) && available.includes(name);
+  const validClip = name => typeof name === 'string' &&
+    (hasOwn(allActionNames, name) || hasOwn(SPECIES_DOCTRINE_CLIP_FALLBACKS, name)) &&
+    available.includes(name);
   const pickClip = spec => {
     const list = Array.isArray(spec) ? spec : [spec];
     for (const name of list) {
@@ -361,6 +367,13 @@ export function decideMonster(actor, context) {
       if (typeof name === 'string' && hasOwn(SPECIES_AUTHENTIC_CLIPS, name)) {
         const fb = SPECIES_AUTHENTIC_CLIPS[name].fallback;
         if (validClip(fb)) return fb;
+      }
+      if (typeof name === 'string' && hasOwn(SPECIES_DOCTRINE_CLIP_FALLBACKS, name)) {
+        const fb = SPECIES_DOCTRINE_CLIP_FALLBACKS[name];
+        if (validClip(fb)) return fb;
+        if (hasOwn(SPECIES_AUTHENTIC_CLIPS, fb) && validClip(SPECIES_AUTHENTIC_CLIPS[fb].fallback)) {
+          return SPECIES_AUTHENTIC_CLIPS[fb].fallback;
+        }
       }
     }
     return validClip('idle') ? 'idle' : null;

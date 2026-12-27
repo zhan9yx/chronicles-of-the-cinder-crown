@@ -51,8 +51,18 @@ const orc = candidate('orc', 'diurnal', 9, [
   canSignal: true, canParley: true, parts: ['arm_l', 'arm_r', 'throat'],
   weaponClasses: ['unarmed', 'axe', 'spear', 'shield', 'bow', 'staff'],
   specialistRoles: ['heavy', 'archer', 'shaman'],
+  speciesDoctrineId: 'orc',
   clips: { alert: 'roar', charge: 'attack_charge', guard: 'prowl', guard_food: 'roar', lurk: 'prowl' },
-  speciesClipMap: { alert: 'roar', charge: 'attack_charge', guard: 'prowl', guard_food: 'roar', lurk: 'prowl' },
+  speciesClipMap: {
+    alert: 'blow_alarm_horn',
+    charge: 'attack_charge',
+    celebrate_beat: 'celebrate_beat',
+    point_taunt: 'point_taunt',
+    grab_weapon: 'grab_weapon',
+    guard: 'prowl',
+    guard_food: 'roar',
+    lurk: 'prowl',
+  },
 });
 
 const kobold = candidate('kobold', 'nocturnal', 7, [
@@ -61,8 +71,18 @@ const kobold = candidate('kobold', 'nocturnal', 7, [
 ], {
   canSignal: true, canParley: true, parts: ['arm_l', 'arm_r', 'throat', 'jaw'],
   weaponClasses: ['bite', 'dagger', 'spear', 'bow'], specialistRoles: ['archer', 'heavy'],
+  speciesDoctrineId: 'kobold',
   clips: { alert: 'roar', patrol: 'prowl', bite: 'attack_bite', guard: 'prowl', guard_food: 'prowl', maintain_bell: 'special', lurk: 'prowl' },
-  speciesClipMap: { alert: 'roar', patrol: 'prowl', bite: 'attack_bite', guard: 'prowl', maintain_bell: 'special', lurk: 'prowl' },
+  speciesClipMap: {
+    alert: 'blow_alarm_horn',
+    horn: 'blow_alarm_horn',
+    rock_toss: 'rock_toss',
+    patrol: 'prowl',
+    bite: 'attack_bite',
+    guard: 'prowl',
+    maintain_bell: 'special',
+    lurk: 'prowl',
+  },
 });
 
 const zombie = candidate('zombie', 'tireless', 2, [

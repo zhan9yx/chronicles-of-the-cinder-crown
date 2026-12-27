@@ -22,15 +22,8 @@ const CAMP_ALARM_CHANNEL_SEC: float = 1.4
 const CAMP_SEARCH_DECAY_SEC: float = 12.0
 const CAMP_BAIT_RADIUS_M: float = 12.0
 
-const CAMP_SPECIES_DOCTRINES: Dictionary = {
-	"goblin_watchtower_camp": {"species_id": "goblin", "signal_clip": "blow_alarm_horn", "engage_clip": "attack", "retreat_clip": "run", "parley_ransom": false},
-	"kobold_sunken_warren": {"species_id": "kobold", "signal_clip": "blow_alarm_horn", "engage_clip": "prowl", "retreat_clip": "run", "parley_ransom": false},
-	"orc_rib_palisade_warcamp": {"species_id": "orc", "signal_clip": "blow_alarm_horn", "engage_clip": "attack_charge", "retreat_clip": "run", "parley_ransom": false},
-	"bandit_ruined_watchpost": {"species_id": "bandit", "signal_clip": "bandit_whistle_signal", "engage_clip": "prowl", "retreat_clip": "run", "parley_ransom": true},
-	"wolf_icebone_den": {"species_id": "wolf", "signal_clip": "pack_howl", "engage_clip": "wolf_snarl_stalk", "retreat_clip": "run", "parley_ransom": false},
-	"spider_cocoon_hollow": {"species_id": "cave_spider", "signal_clip": "spider_threat_rear", "engage_clip": "spider_web_drop", "retreat_clip": "run", "parley_ransom": false},
-	"troll_slag_roost": {"species_id": "troll", "signal_clip": "boulder_heave", "engage_clip": "boulder_heave", "retreat_clip": "troll_regen_crouch", "parley_ransom": false},
-}
+## Authoritative 35-species camp & wild monster AI doctrines live in Rust `seed_core::ecology_ai`
+## and are queried through `SeedNpcAgentNode` (zero duplicated GDScript AI tables).
 
 # M1-11 canonical state keys
 var _npc_schedules: Dictionary = {} # npc_id -> Dictionary{role, district, last_tick}
@@ -42,6 +35,8 @@ var _trade_count: int = 0
 # M3-04 SeedLivingSocietyV2 + M3-11 regional market disruption ledger
 var _living_society_v2: SeedLivingSocietyV2 = null
 var _settlement_node: Node = null # untyped SeedSettlementNode (zero static GDExt type)
+var _rust_npc_agent: Node = null # untyped SeedNpcAgentNode (zero static GDExt type)
+var _owns_rust_npc_agent: bool = false
 var _market_disruptions: Dictionary = {} # "region_id:item_id" -> Dictionary
 var _npc_population_active: bool = false
 var _npc_population_quality: String = "High"
@@ -471,11 +466,81 @@ func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
 	return {"ok": true, "camp_id": camp_id, "member_count": roster_runtime.size()}
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _owns_rust_npc_agent and _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		if _rust_npc_agent.get_parent() != null:
+			_rust_npc_agent.get_parent().remove_child(_rust_npc_agent)
+		_rust_npc_agent.free()
+		_rust_npc_agent = null
+		_owns_rust_npc_agent = false
+
+
+func _ensure_rust_npc_agent() -> Node:
+	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		return _rust_npc_agent
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("ensure_rust_npc_agent"):
+		var shared: Variant = _npc_ecology.call("ensure_rust_npc_agent")
+		if shared is Node and is_instance_valid(shared):
+			_rust_npc_agent = shared as Node
+			_owns_rust_npc_agent = false
+			return _rust_npc_agent
+	if ClassDB.class_exists(&"SeedNpcAgentNode") and ClassDB.can_instantiate(&"SeedNpcAgentNode"):
+		var inst: Variant = ClassDB.instantiate(&"SeedNpcAgentNode")
+		if inst is Node:
+			_rust_npc_agent = inst as Node
+			_rust_npc_agent.name = "SocietySeedNpcAgentNode"
+			var parent_node: Node = _context.world_root if _context != null else null
+			if parent_node != null and is_instance_valid(parent_node):
+				attach_owned_node(_rust_npc_agent, parent_node)
+				_owns_rust_npc_agent = false
+			else:
+				_owns_rust_npc_agent = true
+			return _rust_npc_agent
+	return null
+
+
 func get_camp_species_doctrine(archetype: String) -> Dictionary:
 	var clean: String = archetype.strip_edges().to_lower()
-	if CAMP_SPECIES_DOCTRINES.has(clean):
-		return (CAMP_SPECIES_DOCTRINES[clean] as Dictionary).duplicate(true)
-	return {"species_id": "goblin", "signal_clip": "blow_alarm_horn", "engage_clip": "attack", "retreat_clip": "run", "parley_ransom": false}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("species_ai_doctrine_json"):
+		var raw_doc: String = str(agent.call("species_ai_doctrine_json", clean))
+		var parsed: Variant = JSON.parse_string(raw_doc)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			return parsed as Dictionary
+	return {
+		"species_id": clean if not clean.is_empty() else "goblin",
+		"signal_clip": "blow_alarm_horn",
+		"engage_clip": "attack",
+		"retreat_clip": "run",
+		"parley_ransom": false,
+		"backend": "gdscript_minimal_fallback",
+	}
+
+
+func evaluate_camp_member_ai(camp: Dictionary, member: Dictionary, camp_ctx: Dictionary = {}) -> Dictionary:
+	var agent: Node = _ensure_rust_npc_agent()
+	var species_id: String = str(member.get("species", camp.get("archetype", "goblin")))
+	var payload: Dictionary = camp_ctx.duplicate(true)
+	if not payload.has("family_id"):
+		payload["family_id"] = species_id
+	if not payload.has("role"):
+		payload["role"] = str(member.get("role", "grunt"))
+	if not payload.has("tick"):
+		payload["tick"] = maxi(0, _last_tick)
+	var out: Dictionary = {"ok": false, "backend": "gdscript_minimal_fallback"}
+	if agent != null and agent.has_method("decide_camp_life_json"):
+		var raw_camp: String = str(agent.call("decide_camp_life_json", JSON.stringify(payload)))
+		var parsed_camp: Variant = JSON.parse_string(raw_camp)
+		if parsed_camp is Dictionary and bool((parsed_camp as Dictionary).get("ok", false)):
+			out = parsed_camp as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+	if agent != null and agent.has_method("decide_species_behavior_json"):
+		var raw_sp: String = str(agent.call("decide_species_behavior_json", species_id, JSON.stringify(payload)))
+		var parsed_sp: Variant = JSON.parse_string(raw_sp)
+		if parsed_sp is Dictionary and bool((parsed_sp as Dictionary).get("ok", false)):
+			out["species_behavior"] = parsed_sp
+			out["species_clip"] = str((parsed_sp as Dictionary).get("clip", ""))
+	return out
 
 
 func unregister_monster_camp(camp_id: String) -> bool:
@@ -538,8 +603,18 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 				m["alerted"] = true
 				m["distracted_by_bait"] = false
 				var is_spotter: bool = str(m.get("role", "")) == spotter_role
-				m["intent"] = "blow_alarm_horn" if is_spotter else "grab_weapon_rack"
-				m["species_clip"] = sp_signal if is_spotter else sp_engage
+				var rust_dec: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"threat_level01": susp,
+					"camp_alert_level": 0 if is_spotter else 2,
+					"has_horn": is_spotter,
+					"is_lookout": is_spotter,
+					"is_unarmed": not is_spotter,
+					"has_weapon_rack_nearby": not is_spotter,
+					"camp_alarmed": not is_spotter,
+					"target_distance_m": mp.distance_to(intruder_pos),
+				})
+				m["intent"] = str(rust_dec.get("intent", "blow_alarm_horn" if is_spotter else "grab_weapon_rack")) if bool(rust_dec.get("ok", false)) else ("blow_alarm_horn" if is_spotter else "grab_weapon_rack")
+				m["species_clip"] = sp_signal if is_spotter else str(rust_dec.get("species_clip", sp_engage))
 				rallied_count += 1
 		if _context != null:
 			_context.emit_domain_event(&"society.camp_horn_alarm", {
@@ -556,9 +631,16 @@ func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intru
 		for m_v: Variant in roster:
 			if m_v is Dictionary:
 				var m: Dictionary = m_v as Dictionary
+				var mp: Vector3 = m.get("pos", center) as Vector3
 				m["alerted"] = true
-				m["intent"] = "point_and_taunt"
-				m["species_clip"] = sp_engage
+				var rust_eng: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"threat_level01": susp,
+					"camp_alert_level": 3,
+					"camp_alarmed": true,
+					"target_distance_m": mp.distance_to(intruder_pos),
+				})
+				m["intent"] = str(rust_eng.get("intent", "point_and_taunt")) if bool(rust_eng.get("ok", false)) else "point_and_taunt"
+				m["species_clip"] = str(rust_eng.get("species_clip", sp_engage))
 				rallied_count += 1
 	elif susp >= 0.25 and prev_state == "calm_routine":
 		camp["state"] = "curious_investigate"
@@ -597,7 +679,12 @@ func drop_camp_food_bait(bait_pos: Vector3, bait_item_id: String = "roast_meat")
 			if mp.distance_to(bait_pos) <= CAMP_BAIT_RADIUS_M + 12.0:
 				m["distracted_by_bait"] = true
 				m["is_dozing"] = false
-				m["intent"] = "inspect_bait_food"
+				var rust_bait: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"bait_food_nearby": true,
+					"hunger01": 0.80,
+					"threat_level01": 0.05,
+				})
+				m["intent"] = str(rust_bait.get("intent", "inspect_bait_food")) if bool(rust_bait.get("ok", false)) else "inspect_bait_food"
 				lured_actors += 1
 				camp_hit = true
 		if camp_hit:
@@ -631,14 +718,21 @@ func report_camp_casualty_or_victory(camp_id: String, remaining_allies: int,
 			if m_v is Dictionary:
 				var m: Dictionary = m_v as Dictionary
 				m["alerted"] = false
-				m["intent"] = "celebrate_chest_beat"
+				var rust_win: Dictionary = evaluate_camp_member_ai(camp, m, {"victory_achieved": true})
+				m["intent"] = str(rust_win.get("intent", "celebrate_chest_beat")) if bool(rust_win.get("ok", false)) else "celebrate_chest_beat"
 	elif remaining_allies <= 1 or leader_hp_ratio01 <= 0.30:
 		camp["state"] = "retreat_burrow"
 		camp["alert_level"] = 3
 		for m_v: Variant in (camp.get("roster", []) as Array):
 			if m_v is Dictionary:
 				var m: Dictionary = m_v as Dictionary
-				m["intent"] = "retreat_to_burrow"
+				var rust_ret: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"health_ratio01": leader_hp_ratio01,
+					"hp_ratio": leader_hp_ratio01,
+					"has_burrow_nearby": true,
+					"threat_level01": 0.85,
+				})
+				m["intent"] = str(rust_ret.get("intent", "retreat_to_burrow")) if bool(rust_ret.get("ok", false)) else "retreat_to_burrow"
 	return {"ok": true, "camp_id": camp_id, "state": str(camp["state"])}
 
 
@@ -688,12 +782,20 @@ func step_monster_camps(delta: float, hour_f: float, weather_id: String = "clear
 					continue
 				var role: String = str(m.get("role", "grunt"))
 				var is_sentry: bool = role in ["lookout", "horn_blower", "scout", "drummer"]
-				if is_sentry and phase_slot in ["midnight", "night"] and not is_raining and idx % 2 == 0:
-					m["intent"] = "sentry_doze_nod"
-					m["is_dozing"] = true
-				elif is_sentry and not is_raining:
-					m["intent"] = "sentry_lookout_scan"
-					m["is_dozing"] = false
+				var rust_step: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"hour": hour_f,
+					"is_raining": is_raining,
+					"is_rain_exposed": is_raining,
+					"nearby_fire": true,
+					"campfire_nearby": true,
+					"has_lookout_post": is_sentry,
+					"has_horn": is_sentry,
+					"fatigue01": 0.85 if (is_sentry and phase_slot in ["midnight", "night"] and idx % 2 == 0) else 0.25,
+				})
+				if bool(rust_step.get("ok", false)):
+					var r_intent: String = str(rust_step.get("intent", base_intent))
+					m["intent"] = r_intent
+					m["is_dozing"] = (r_intent == "sentry_doze_nod")
 				else:
 					m["intent"] = base_intent
 					m["is_dozing"] = (base_intent == "sentry_doze_nod")
@@ -1531,6 +1633,12 @@ func cleanup_society_runtime() -> void:
 		_living_society_v2.cleanup()
 	_living_society_v2 = null
 	_settlement_node = null
+	if _owns_rust_npc_agent and _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		if _rust_npc_agent.get_parent() != null:
+			_rust_npc_agent.get_parent().remove_child(_rust_npc_agent)
+		_rust_npc_agent.free()
+	_rust_npc_agent = null
+	_owns_rust_npc_agent = false
 	_npc_population_active = false
 	_npc_population_count = 0
 	_region_proximity_accum = 0.0

@@ -1,6 +1,6 @@
 import { SPECIES_AUTHENTIC_CLIPS, actionNames, allActionNames } from '../../core/creature_motion/CreatureActions.js';
 import { WEAPON_TOOL_INSTRUMENT_SPECS } from '../../content/packs/weapons_tools/catalogSpecs.js';
-import { getSpeciesDoctrine } from './SpeciesEcology.js';
+import { SPECIES_DOCTRINE_CLIP_FALLBACKS, getSpeciesDoctrine } from './SpeciesEcology.js';
 
 const combinations = {
   unarmed: ['charge', 'guard_parry'], claw: ['light_slash', 'leap'], bite: ['thrust', 'leap'],
@@ -241,6 +241,7 @@ const SPECIES_MOVE_PREFS = Object.freeze({
   wild_boar: Object.freeze({ archetypes: new Set(['charge']), closeMaxM: null }),
   slime: Object.freeze({ archetypes: new Set(['charge']), closeMaxM: null }),
   cave_spider: Object.freeze({ archetypes: new Set(['thrust', 'leap']), closeMaxM: null }),
+  silversilk_spider: Object.freeze({ archetypes: new Set(['thrust', 'leap']), closeMaxM: null }),
   giant_bat: Object.freeze({ archetypes: new Set(['leap', 'thrust']), closeMaxM: null }),
   lizardfolk: Object.freeze({ archetypes: new Set(['projectile']), closeArchetypes: new Set(['sweep']), closeMaxM: 2.8 }),
   zombie: Object.freeze({ archetypes: new Set(['thrust', 'light_slash']), closeMaxM: null }),
@@ -250,6 +251,25 @@ const SPECIES_MOVE_PREFS = Object.freeze({
   bandit: Object.freeze({ archetypes: new Set(['projectile', 'light_slash']), closeMaxM: null }),
   giant_rat: Object.freeze({ archetypes: new Set(['thrust', 'leap']), closeMaxM: null }),
   goatman: Object.freeze({ archetypes: new Set(['charge', 'heavy_cleave']), closeMaxM: null }),
+  goblin: Object.freeze({ archetypes: new Set(['light_slash', 'projectile']), closeMaxM: null }),
+  kobold: Object.freeze({ archetypes: new Set(['thrust', 'projectile']), closeMaxM: null }),
+  orc: Object.freeze({ archetypes: new Set(['charge', 'heavy_cleave']), closeMaxM: null }),
+  boarfolk: Object.freeze({ archetypes: new Set(['charge', 'heavy_cleave']), closeMaxM: null }),
+  skeleton: Object.freeze({ archetypes: new Set(['guard_parry', 'thrust']), closeMaxM: null }),
+  antfolk: Object.freeze({ archetypes: new Set(['thrust', 'charge']), closeMaxM: null }),
+  dragonkin: Object.freeze({ archetypes: new Set(['aoe_breath', 'sweep']), closeMaxM: null }),
+  dryad: Object.freeze({ archetypes: new Set(['sweep', 'projectile']), closeMaxM: null }),
+  ghost: Object.freeze({ archetypes: new Set(['leap', 'light_slash']), closeMaxM: null }),
+  griffin: Object.freeze({ archetypes: new Set(['leap', 'light_slash']), closeMaxM: null }),
+  harpy: Object.freeze({ archetypes: new Set(['leap', 'light_slash']), closeMaxM: null }),
+  man_eating_plant: Object.freeze({ archetypes: new Set(['thrust', 'sweep']), closeMaxM: null }),
+  snow_leopard: Object.freeze({ archetypes: new Set(['leap', 'light_slash']), closeMaxM: null }),
+  treant: Object.freeze({ archetypes: new Set(['charge', 'heavy_cleave']), closeMaxM: null }),
+  vampire: Object.freeze({ archetypes: new Set(['thrust', 'light_slash']), closeMaxM: null }),
+  wind_sprite: Object.freeze({ archetypes: new Set(['projectile', 'sweep']), closeMaxM: null }),
+  crow: Object.freeze({ archetypes: new Set(['leap', 'thrust']), closeMaxM: null }),
+  fire_elemental: Object.freeze({ archetypes: new Set(['aoe_breath', 'charge']), closeMaxM: null }),
+  ice_elemental: Object.freeze({ archetypes: new Set(['aoe_breath', 'guard_parry']), closeMaxM: null }),
 });
 
 function speciesMoveBonus(actor, move, distanceM) {
@@ -423,9 +443,11 @@ export function listLegalMoves({
     } else if (maxAllowed !== null && Number.isFinite(move.minM) && move.minM > maxAllowed) {
       continue;
     }
-    const clipValid = Object.hasOwn(allActionNames, clip) && (
+    const clipKnown = Object.hasOwn(allActionNames, clip) || Object.hasOwn(SPECIES_DOCTRINE_CLIP_FALLBACKS, clip);
+    const clipValid = clipKnown && (
       availableActions.includes(clip) ||
-      (Object.hasOwn(SPECIES_AUTHENTIC_CLIPS, clip) && availableActions.includes(SPECIES_AUTHENTIC_CLIPS[clip].fallback))
+      (Object.hasOwn(SPECIES_AUTHENTIC_CLIPS, clip) && availableActions.includes(SPECIES_AUTHENTIC_CLIPS[clip].fallback)) ||
+      (Object.hasOwn(SPECIES_DOCTRINE_CLIP_FALLBACKS, clip) && availableActions.includes(SPECIES_DOCTRINE_CLIP_FALLBACKS[clip]))
     );
     if (!clipValid || !ready(actor.actorId, skillId)) continue;
     const baseScore = Number.isFinite(move.score) ? move.score : 0;

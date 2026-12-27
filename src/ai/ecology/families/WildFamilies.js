@@ -118,8 +118,8 @@ export const wildDefinitions = freeze([
     ], { guard: 'prowl', weave: 'special', ambush: 'prowl', retreat: 'run' }, ['bite'], {
       speciesDoctrineId: 'cave_spider',
       speciesClipMap: {
-        ambush: 'spider_web_drop', weave: 'spider_web_drop', guard: 'spider_threat_rear',
-        warn: 'spider_threat_rear', bite: 'attack_bite', retreat: 'run',
+        ambush: 'spider_web_drop', weave: 'spider_web_drop', web_weave: 'web_weave',
+        guard: 'spider_threat_rear', warn: 'spider_threat_rear', bite: 'attack_bite', retreat: 'run',
       },
     })),
   family('giant_bat', 'colony', 'avian_winged', ['cavern', 'dungeon', 'cliff'], 'long_ear',

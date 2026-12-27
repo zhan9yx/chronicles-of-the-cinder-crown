@@ -275,6 +275,7 @@ export const expansionDefinitions = freeze([
       dusk: 'guard_food stores fire',
       night: 'chat fire shelter',
     },
+    speciesDoctrineId: 'boarfolk',
     animationMap: {
       guard: 'prowl',
       forage: 'walk',
@@ -293,6 +294,8 @@ export const expansionDefinitions = freeze([
     speciesClipMap: {
       guard: 'prowl',
       guard_food: 'roar',
+      roast_food: 'roast_food',
+      celebrate_beat: 'celebrate_beat',
       startle: 'backstep',
       charge: 'attack_charge',
       alert: 'roar',
@@ -330,6 +333,7 @@ export const expansionDefinitions = freeze([
       dusk: 'muster lookout route',
       night: 'chat fire shelter',
     },
+    speciesDoctrineId: 'dragonkin',
     animationMap: {
       guard: 'prowl',
       bask: 'sleep',
@@ -345,6 +349,8 @@ export const expansionDefinitions = freeze([
       alert: 'roar',
     },
     speciesClipMap: {
+      flame_roar: 'dragonkin_flame_roar',
+      breath_flare: 'dragonkin_flame_roar',
       guard: 'prowl',
       bask: 'sleep',
       alert: 'roar',
@@ -426,6 +432,7 @@ export const expansionDefinitions = freeze([
       dusk: 'forage grove route',
       night: 'chat alcove shelter',
     },
+    speciesDoctrineId: 'vampire',
     animationMap: {
       guard: 'prowl',
       rest: 'sleep',
@@ -441,9 +448,11 @@ export const expansionDefinitions = freeze([
       alert: 'roar',
     },
     speciesClipMap: {
+      cape_stalk: 'vampire_cape_stalk',
+      flank: 'vampire_cape_stalk',
       guard: 'prowl',
       rest: 'sleep',
-      avoid_light: 'backstep',
+      avoid_light: 'run',
       alert: 'roar',
     },
     stimuli: [
@@ -481,6 +490,7 @@ export const expansionDefinitions = freeze([
       dusk: 'guard exit burrow',
       night: 'patrol route burrow',
     },
+    speciesDoctrineId: 'antfolk',
     animationMap: {
       dig: 'walk',
       guard: 'prowl',
@@ -496,8 +506,10 @@ export const expansionDefinitions = freeze([
       confront: 'prowl',
     },
     speciesClipMap: {
+      mandible_rally: 'antfolk_mandible_rally',
+      confront: 'antfolk_mandible_rally',
       guard: 'prowl',
-      brace: 'special',
+      brace: 'antfolk_mandible_rally',
       sound_alert: 'roar',
       warn: 'roar',
     },
@@ -537,6 +549,7 @@ export const expansionDefinitions = freeze([
       dusk: 'return branch shelter',
       night: 'sleep branch shelter',
     },
+    speciesDoctrineId: 'crow',
     animationMap: {
       forage: 'walk',
       preen: 'special',
@@ -552,10 +565,11 @@ export const expansionDefinitions = freeze([
       confront: 'prowl',
     },
     speciesClipMap: {
+      flock_caw: 'harpy_shriek_gust',
+      sound_alert: 'harpy_shriek_gust',
       preen: 'special',
       guard: 'prowl',
       inspect_bright: 'prowl',
-      sound_alert: 'roar',
     },
     stimuli: [
       {
@@ -593,6 +607,7 @@ export const expansionDefinitions = freeze([
       dusk: 'rest grove tree',
       night: 'sleep tree grove',
     },
+    speciesDoctrineId: 'dryad',
     animationMap: {
       wake: 'special',
       guard: 'prowl',
@@ -608,6 +623,8 @@ export const expansionDefinitions = freeze([
       confront: 'prowl',
     },
     speciesClipMap: {
+      vine_bloom: 'dryad_vine_bloom',
+      confront: 'dryad_vine_bloom',
       wake: 'special',
       guard: 'prowl',
       bask: 'special',
@@ -649,6 +666,7 @@ export const expansionDefinitions = freeze([
       dusk: 'drift vent fire',
       night: 'drift vent fire',
     },
+    speciesDoctrineId: 'fire_elemental',
     animationMap: {
       drift: 'walk',
       bask: 'special',
@@ -662,6 +680,8 @@ export const expansionDefinitions = freeze([
       confront: 'roar',
     },
     speciesClipMap: {
+      incandescent_burst: 'elemental_core_surge',
+      confront: 'elemental_core_surge',
       bask: 'special',
       guard: 'special',
       brace: 'special',
@@ -703,6 +723,7 @@ export const expansionDefinitions = freeze([
       dusk: 'drift alcove route',
       night: 'drift alcove route',
     },
+    speciesDoctrineId: 'ghost',
     animationMap: {
       drift: 'walk',
       wander: 'walk',
@@ -717,11 +738,12 @@ export const expansionDefinitions = freeze([
       confront: 'backstep',
     },
     speciesClipMap: {
+      phase_wail: 'ghost_phase_wail',
+      confront: 'ghost_phase_wail',
       lurk: 'special',
       guard: 'special',
       avoid_light: 'backstep',
       warn: 'roar',
-      confront: 'special',
     },
   }),
 
@@ -852,6 +874,7 @@ export const expansionDefinitions = freeze([
       dusk: 'return nest cliff',
       night: 'sleep nest cliff',
     },
+    speciesDoctrineId: 'griffin',
     animationMap: {
       guard_nest: 'prowl',
       groom: 'special',
@@ -867,9 +890,12 @@ export const expansionDefinitions = freeze([
       confront: 'roar',
     },
     speciesClipMap: {
+      sky_pounce: 'griffin_sky_pounce',
+      confront: 'griffin_sky_pounce',
       guard_nest: 'prowl',
       groom: 'special',
       threat_display: 'roar',
+      warn: 'roar',
       sound_alert: 'roar',
     },
     stimuli: [
@@ -908,6 +934,7 @@ export const expansionDefinitions = freeze([
       dusk: 'return cliff perch',
       night: 'sleep cliff perch',
     },
+    speciesDoctrineId: 'harpy',
     animationMap: {
       rest: 'sleep',
       preen: 'special',
@@ -923,12 +950,13 @@ export const expansionDefinitions = freeze([
       confront: 'roar',
     },
     speciesClipMap: {
+      shriek_gust: 'harpy_shriek_gust',
       rest: 'sleep',
       preen: 'special',
       guard: 'special',
       inspect_bright: 'special',
       warn: 'roar',
-      confront: 'bat_swoop_dive',
+      confront: 'harpy_shriek_gust',
     },
     stimuli: [
       {
@@ -967,6 +995,7 @@ export const expansionDefinitions = freeze([
       dusk: 'drift rock route',
       night: 'rest rock shelter',
     },
+    speciesDoctrineId: 'ice_elemental',
     animationMap: {
       drift: 'walk',
       rest: 'special',
@@ -980,11 +1009,12 @@ export const expansionDefinitions = freeze([
       confront: 'attack_stomp',
     },
     speciesClipMap: {
+      glacial_frost_ring: 'elemental_core_surge',
       rest: 'special',
       guard: 'special',
       avoid_heat: 'backstep',
       warn: 'roar',
-      confront: 'attack_stomp',
+      confront: 'elemental_core_surge',
     },
     stimuli: [
       {
@@ -1023,6 +1053,7 @@ export const expansionDefinitions = freeze([
       dusk: 'guard grove reeds',
       night: 'rest grove reeds',
     },
+    speciesDoctrineId: 'man_eating_plant',
     animationMap: {
       rest: 'sleep',
       bask: 'special',
@@ -1034,9 +1065,10 @@ export const expansionDefinitions = freeze([
       sound_alert: 'roar',
     },
     speciesClipMap: {
+      tendril_snap: 'plant_tendril_snap',
       rest: 'sleep',
       bask: 'special',
-      ambush: 'special',
+      ambush: 'plant_tendril_snap',
       guard: 'special',
       brace: 'special',
       sound_alert: 'roar',
@@ -1076,6 +1108,7 @@ export const expansionDefinitions = freeze([
       dusk: 'stalk cliff rock',
       night: 'return cliff shelter',
     },
+    speciesDoctrineId: 'snow_leopard',
     animationMap: {
       stalk: 'prowl',
       hide: 'prowl',
@@ -1091,6 +1124,8 @@ export const expansionDefinitions = freeze([
       confront: 'prowl',
     },
     speciesClipMap: {
+      stalk_pounce: 'leopard_stalk_pounce',
+      confront: 'leopard_stalk_pounce',
       stalk: 'wolf_snarl_stalk',
       hide: 'prowl',
       guard: 'prowl',
@@ -1134,6 +1169,7 @@ export const expansionDefinitions = freeze([
       dusk: 'bask grove tree',
       night: 'dormant grove tree',
     },
+    speciesDoctrineId: 'treant',
     animationMap: {
       dormant: 'sleep',
       wake: 'special',
@@ -1149,6 +1185,8 @@ export const expansionDefinitions = freeze([
       confront: 'roar',
     },
     speciesClipMap: {
+      root_slam: 'treant_root_slam',
+      confront: 'treant_root_slam',
       wake: 'special',
       bask: 'special',
       guard: 'special',
@@ -1256,11 +1294,12 @@ export const expansionDefinitions = freeze([
       confront: 'roar',
     },
     speciesClipMap: {
+      moon_howl: 'werewolf_moon_howl',
       track: 'wolf_snarl_stalk',
       patrol: 'wolf_snarl_stalk',
       guard: 'wolf_snarl_stalk',
-      alert: 'roar',
-      sound_alert: 'roar',
+      alert: 'werewolf_moon_howl',
+      sound_alert: 'werewolf_moon_howl',
       bleed_pounce: 'attack_pounce',
     },
   }),
@@ -1291,6 +1330,7 @@ export const expansionDefinitions = freeze([
       dusk: 'return branch shelter',
       night: 'sleep branch shelter',
     },
+    speciesDoctrineId: 'wind_sprite',
     animationMap: {
       drift: 'walk',
       rest: 'sleep',
@@ -1306,6 +1346,8 @@ export const expansionDefinitions = freeze([
       confront: 'backstep',
     },
     speciesClipMap: {
+      gale_knockback: 'elemental_core_surge',
+      confront: 'elemental_core_surge',
       rest: 'sleep',
       guard: 'prowl',
       greet: 'special',

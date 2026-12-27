@@ -5,7 +5,10 @@
 
 use godot::prelude::*;
 use seed_core::action_vocab::ActionVocabulary;
-use seed_core::ecology_ai::{EcologyContext, EcologyPlanner};
+use seed_core::ecology_ai::{
+    species_ai_doctrine, CampLifeContext, CampRole, EcologyContext, EcologyPlanner,
+    WildMonsterContext, WildMonsterSpecies,
+};
 use seed_core::personality::{HabitFlags, PersonalityProfile};
 use seed_core::serde_json::{self, Map, Value};
 
@@ -257,6 +260,336 @@ impl SeedNpcAgentNode {
             }
         }
     }
+
+    /// Evaluate BotW-style camp-life intent, startled wake, alarm emission, and canonical
+    /// `ActionCue` from a JSON payload (supporting full `CampLifeContext` JSON or flat
+    /// snake_case Godot dictionaries).
+    #[func]
+    pub fn decide_camp_life_json(&self, context_json: GString) -> GString {
+        let raw = context_json.to_string();
+        let ctx = parse_camp_life_context(&raw, &self.family_id, self);
+        let decision = EcologyPlanner::decide_camp_life(
+            &self.actor_id,
+            &self.personality,
+            &self.habits,
+            &ctx,
+            None,
+        );
+        let mut obj = Map::new();
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert("actor_id".to_string(), Value::String(decision.actor_id));
+        obj.insert("tick".to_string(), Value::from(decision.tick));
+        obj.insert(
+            "intent".to_string(),
+            Value::String(decision.intent.as_str().to_string()),
+        );
+        obj.insert("score".to_string(), Value::from(decision.score));
+        obj.insert(
+            "action_cue".to_string(),
+            serde_json::to_value(&decision.action_cue).unwrap_or(Value::Null),
+        );
+        obj.insert(
+            "camp_alert_emission".to_string(),
+            Value::from(decision.camp_alert_emission),
+        );
+        obj.insert(
+            "startled_wake".to_string(),
+            Value::Bool(decision.startled_wake),
+        );
+        obj.insert(
+            "reason_tags".to_string(),
+            Value::Array(
+                decision
+                    .reason_tags
+                    .into_iter()
+                    .map(Value::String)
+                    .collect(),
+            ),
+        );
+        let json = Value::Object(obj).to_string();
+        GString::from(json.as_str())
+    }
+
+    /// Resolve any species ID, catalog entry ID, or camp archetype into its canonical
+    /// snake_case doctrine ID across all 35 monster species (empty string if unknown).
+    #[func]
+    pub fn resolve_species_doctrine_id(&self, raw_id: GString) -> GString {
+        let raw = raw_id.to_string();
+        match WildMonsterSpecies::from_id(&raw) {
+            Some(sp) => GString::from(sp.as_str()),
+            None => GString::from(""),
+        }
+    }
+
+    /// Return the authoritative `SpeciesAiDoctrine` JSON for any of the 35 monster species
+    /// (including `signal_clip`, `engage_clip`, `retreat_clip`, and `parley_ransom`).
+    #[func]
+    pub fn species_ai_doctrine_json(&self, species_id: GString) -> GString {
+        let raw = species_id.to_string();
+        let key = if raw.trim().is_empty() {
+            self.family_id.as_str()
+        } else {
+            raw.as_str()
+        };
+        let Some(species) = WildMonsterSpecies::from_id(key) else {
+            return GString::from("{\"ok\":false,\"species_id\":\"\"}");
+        };
+        let doc = species_ai_doctrine(species);
+        let mut obj = Map::new();
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert(
+            "species_id".to_string(),
+            Value::String(doc.species.as_str().to_string()),
+        );
+        obj.insert(
+            "social".to_string(),
+            Value::String(doc.social.as_str().to_string()),
+        );
+        obj.insert(
+            "circadian".to_string(),
+            Value::String(doc.circadian.as_str().to_string()),
+        );
+        obj.insert("fearless".to_string(), Value::Bool(doc.fearless));
+        obj.insert("needs_food".to_string(), Value::Bool(doc.needs_food));
+        obj.insert("needs_sleep".to_string(), Value::Bool(doc.needs_sleep));
+        obj.insert("combat_style".to_string(), Value::String(doc.combat_style));
+        obj.insert(
+            "preferred_role".to_string(),
+            Value::String(doc.preferred_role),
+        );
+        obj.insert("primary_clip".to_string(), Value::String(doc.primary_clip));
+        obj.insert(
+            "secondary_clip".to_string(),
+            Value::String(doc.secondary_clip),
+        );
+        obj.insert(
+            "fallback_clip".to_string(),
+            Value::String(doc.fallback_clip),
+        );
+        obj.insert("signal_clip".to_string(), Value::String(doc.signal_clip));
+        obj.insert("engage_clip".to_string(), Value::String(doc.engage_clip));
+        obj.insert("retreat_clip".to_string(), Value::String(doc.retreat_clip));
+        obj.insert("parley_ransom".to_string(), Value::Bool(doc.parley_ransom));
+        obj.insert("alert_radius_m".to_string(), Value::from(doc.alert_radius_m));
+        obj.insert(
+            "split_hp_threshold".to_string(),
+            Value::from(doc.split_hp_threshold),
+        );
+        obj.insert(
+            "regen_hp_threshold".to_string(),
+            Value::from(doc.regen_hp_threshold),
+        );
+        obj.insert(
+            "fire_blocks_regen_sec".to_string(),
+            Value::from(doc.fire_blocks_regen_sec),
+        );
+        obj.insert(
+            "swarm_courage_min".to_string(),
+            Value::from(doc.swarm_courage_min),
+        );
+        obj.insert("aversion_fire".to_string(), Value::Bool(doc.aversion_fire));
+        obj.insert(
+            "aversion_light".to_string(),
+            Value::Bool(doc.aversion_light),
+        );
+        obj.insert("aversion_salt".to_string(), Value::Bool(doc.aversion_salt));
+        let json = Value::Object(obj).to_string();
+        GString::from(json.as_str())
+    }
+
+    /// Evaluate the authoritative 35-species monster AI doctrine in Rust `seed_core` and return
+    /// deterministic behavior, clip, fallback clip, habit, tactical flags, and canonical `ActionCue`.
+    #[func]
+    pub fn decide_species_behavior_json(
+        &self,
+        species_id: GString,
+        context_json: GString,
+    ) -> GString {
+        let raw_sp = species_id.to_string();
+        let lookup = if raw_sp.trim().is_empty() {
+            self.family_id.as_str()
+        } else {
+            raw_sp.as_str()
+        };
+        let Some(species) = WildMonsterSpecies::from_id(lookup) else {
+            return GString::from("{\"ok\":false,\"species_id\":\"\",\"behavior\":\"none\"}");
+        };
+        let ctx = parse_wild_monster_context(&context_json.to_string());
+        let dec = EcologyPlanner::decide_species_behavior(&self.actor_id, species, &ctx, None);
+        let mut obj = Map::new();
+        obj.insert("ok".to_string(), Value::Bool(true));
+        obj.insert(
+            "species_id".to_string(),
+            Value::String(dec.species.as_str().to_string()),
+        );
+        obj.insert(
+            "behavior".to_string(),
+            Value::String(dec.behavior.as_str().to_string()),
+        );
+        obj.insert("clip".to_string(), Value::String(dec.clip));
+        obj.insert(
+            "fallback_clip".to_string(),
+            Value::String(dec.fallback_clip),
+        );
+        obj.insert("habit".to_string(), Value::String(dec.habit));
+        obj.insert(
+            "action_cue".to_string(),
+            serde_json::to_value(&dec.action_cue).unwrap_or(Value::Null),
+        );
+        obj.insert("alert_radius_m".to_string(), Value::from(dec.alert_radius_m));
+        obj.insert("fearless".to_string(), Value::Bool(dec.morale_break_immune));
+        obj.insert(
+            "morale_break_immune".to_string(),
+            Value::Bool(dec.morale_break_immune),
+        );
+        obj.insert("rally_allies".to_string(), Value::Bool(dec.rally_allies));
+        obj.insert(
+            "triggers_split".to_string(),
+            Value::Bool(dec.triggers_split),
+        );
+        obj.insert(
+            "triggers_regen".to_string(),
+            Value::Bool(dec.triggers_regen),
+        );
+        obj.insert(
+            "regen_blocked_by_fire".to_string(),
+            Value::Bool(dec.regen_blocked_by_fire),
+        );
+        obj.insert(
+            "aversion_retreat".to_string(),
+            Value::Bool(dec.aversion_retreat),
+        );
+        obj.insert("knockback".to_string(), Value::Bool(dec.knockback));
+        obj.insert("disorient".to_string(), Value::Bool(dec.disorient));
+        obj.insert("bleed".to_string(), Value::Bool(dec.bleed));
+        obj.insert(
+            "parley_ransom".to_string(),
+            Value::Bool(dec.parley_ransom),
+        );
+        obj.insert(
+            "swarm_courage".to_string(),
+            Value::Bool(dec.swarm_courage),
+        );
+        obj.insert("frenzy".to_string(), Value::Bool(dec.frenzy));
+        obj.insert("cautious".to_string(), Value::Bool(dec.cautious));
+        obj.insert("reason".to_string(), Value::String(dec.reason));
+        let json = Value::Object(obj).to_string();
+        GString::from(json.as_str())
+    }
+}
+
+fn parse_wild_monster_context(raw: &str) -> WildMonsterContext {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return WildMonsterContext::default();
+    }
+    let Ok(mut val) = serde_json::from_str::<Value>(trimmed) else {
+        return WildMonsterContext::default();
+    };
+    if let Some(obj) = val.as_object_mut() {
+        if let Some(d) = obj.get("target_distance_m").and_then(Value::as_f64) {
+            if !d.is_finite() || d < 0.0 {
+                obj.insert("target_distance_m".to_string(), Value::Null);
+            }
+        }
+        if let Some(sec) = obj.get("recent_fire_hit_sec").and_then(Value::as_f64) {
+            if !sec.is_finite() || sec < 0.0 || sec >= 999.0 {
+                obj.insert("recent_fire_hit_sec".to_string(), Value::Null);
+            }
+        }
+        if let Some(hour) = obj.get("hour").and_then(Value::as_f64) {
+            if hour.is_finite() {
+                let h = hour.rem_euclid(24.0);
+                if !obj.contains_key("day_phase01") {
+                    obj.insert("day_phase01".to_string(), Value::from(h / 24.0));
+                }
+                if !obj.contains_key("is_night") {
+                    obj.insert(
+                        "is_night".to_string(),
+                        Value::Bool(!(5.5..19.5).contains(&h)),
+                    );
+                }
+            }
+        }
+    }
+    serde_json::from_value(val).unwrap_or_default()
+}
+
+fn parse_camp_life_context(
+    raw: &str,
+    default_family: &str,
+    node: &SeedNpcAgentNode,
+) -> CampLifeContext {
+    let mut ctx = CampLifeContext {
+        base: EcologyContext {
+            nearby_food: node.nearby_food,
+            nearby_allies: node.nearby_allies,
+            nearby_rivals: node.nearby_rivals,
+            nearby_loot: node.nearby_loot,
+            ..EcologyContext::default()
+        },
+        family_id: default_family.to_string(),
+        ..CampLifeContext::default()
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return ctx;
+    }
+    let Ok(val) = serde_json::from_str::<Value>(trimmed) else {
+        return ctx;
+    };
+    if let Ok(direct) = serde_json::from_value::<CampLifeContext>(val.clone()) {
+        ctx = direct;
+    }
+    if let Some(obj) = val.as_object() {
+        if let Some(fam) = obj.get("family_id").and_then(Value::as_str) {
+            if !fam.trim().is_empty() {
+                ctx.family_id = fam.to_string();
+            }
+        }
+        if let Some(role) = obj.get("role").and_then(Value::as_str) {
+            ctx.role = CampRole::from_id(role);
+        }
+        if let Some(tick) = obj.get("tick").and_then(Value::as_u64) {
+            ctx.base.tick = tick;
+        }
+        if let Some(hour) = obj.get("hour").and_then(Value::as_f64) {
+            if hour.is_finite() {
+                ctx.base.day_phase01 = (hour.rem_euclid(24.0) / 24.0) as f32;
+            }
+        }
+        if let Some(dp) = obj.get("day_phase01").and_then(Value::as_f64) {
+            ctx.base.day_phase01 = dp as f32;
+        }
+        if let Some(v) = obj.get("is_raining").and_then(Value::as_bool) {
+            ctx.base.is_raining = v;
+        }
+        if let Some(v) = obj.get("nearby_fire").and_then(Value::as_bool) {
+            ctx.base.nearby_fire = v;
+        }
+        if let Some(v) = obj.get("hunger01").and_then(Value::as_f64) {
+            ctx.base.hunger01 = v as f32;
+        }
+        if let Some(v) = obj.get("thirst01").and_then(Value::as_f64) {
+            ctx.base.thirst01 = v as f32;
+        }
+        if let Some(v) = obj.get("threat_level01").and_then(Value::as_f64) {
+            ctx.base.threat_level01 = v as f32;
+        }
+        if let Some(v) = obj.get("nearby_food").and_then(Value::as_bool) {
+            ctx.base.nearby_food = v;
+        }
+        if let Some(v) = obj.get("nearby_allies").and_then(Value::as_u64) {
+            ctx.base.nearby_allies = v as u32;
+        }
+        if let Some(v) = obj.get("nearby_rivals").and_then(Value::as_u64) {
+            ctx.base.nearby_rivals = v as u32;
+        }
+        if let Some(v) = obj.get("nearby_loot").and_then(Value::as_bool) {
+            ctx.base.nearby_loot = v;
+        }
+    }
+    ctx
 }
 
 fn build_envelope_json(

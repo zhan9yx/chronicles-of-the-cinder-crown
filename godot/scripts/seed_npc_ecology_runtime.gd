@@ -85,42 +85,9 @@ const CLADE_PERSONALITY_PROFILES: Dictionary = {
 	"construct": {"aggression": 0.62, "curiosity": 0.25, "sociability": 0.10, "intelligence": 0.48, "courage": 0.98, "fire_fearing": false, "aquatic": false},
 }
 
-## Wave 9 species-authentic wild & camp monster AI doctrines (15 species mirrored across JS/Rust/Godot).
-const SPECIES_AI_DOCTRINES: Dictionary = {
-	"wolf": {"species_id": "wolf", "social": "pack", "circadian": "crepuscular", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "pack_encirclement", "primary_clip": "wolf_snarl_stalk", "secondary_clip": "pack_howl", "fallback_clip": "prowl", "alert_radius_m": 44.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 2, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"bear": {"species_id": "bear", "social": "solitary", "circadian": "nocturnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "territorial_solitary", "primary_clip": "bear_rear_roar", "secondary_clip": "attack", "fallback_clip": "roar", "alert_radius_m": 28.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 1, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"wild_boar": {"species_id": "wild_boar", "social": "herd", "circadian": "nocturnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "cornered_tusk_charge", "primary_clip": "boar_mud_wallow", "secondary_clip": "attack_charge", "fallback_clip": "graze", "alert_radius_m": 24.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 2, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"slime": {"species_id": "slime", "social": "colony", "circadian": "tireless", "fearless": false, "needs_food": false, "needs_sleep": false, "combat_style": "mitotic_engulf", "primary_clip": "slime_absorb", "secondary_clip": "slime_split_pulse", "fallback_clip": "graze", "alert_radius_m": 18.0, "split_hp_threshold": 0.45, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 1, "aversion_fire": true, "aversion_light": false, "aversion_salt": true},
-	"cave_spider": {"species_id": "cave_spider", "social": "solitary", "circadian": "nocturnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "nocturnal_web_ambush", "primary_clip": "spider_web_drop", "secondary_clip": "spider_threat_rear", "fallback_clip": "prowl", "alert_radius_m": 38.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 1, "aversion_fire": true, "aversion_light": true, "aversion_salt": false},
-	"giant_bat": {"species_id": "giant_bat", "social": "colony", "circadian": "nocturnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "echolocation_swoop", "primary_clip": "bat_echo_screech", "secondary_clip": "bat_swoop_dive", "fallback_clip": "fly_flap", "alert_radius_m": 42.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 2, "aversion_fire": false, "aversion_light": true, "aversion_salt": false},
-	"lizardfolk": {"species_id": "lizardfolk", "social": "camp", "circadian": "crepuscular", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "marsh_skirmish_ambush", "primary_clip": "lizard_swim_ambush", "secondary_clip": "attack_tail_sweep", "fallback_clip": "swim", "alert_radius_m": 40.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 2, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"zombie": {"species_id": "zombie", "social": "camp", "circadian": "tireless", "fearless": true, "needs_food": false, "needs_sleep": false, "combat_style": "relentless_undead_swarm", "primary_clip": "shamble_lunge", "secondary_clip": "corpse_feast", "fallback_clip": "attack", "alert_radius_m": 26.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 1, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"ghoul": {"species_id": "ghoul", "social": "pack", "circadian": "nocturnal", "fearless": true, "needs_food": false, "needs_sleep": false, "combat_style": "relentless_undead_swarm", "primary_clip": "shamble_lunge", "secondary_clip": "corpse_feast", "fallback_clip": "attack", "alert_radius_m": 32.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 1, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"ogre": {"species_id": "ogre", "social": "camp", "circadian": "crepuscular", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "heavy_territorial_brute", "primary_clip": "boulder_heave", "secondary_clip": "attack_stomp", "fallback_clip": "charge", "alert_radius_m": 46.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 1, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"troll": {"species_id": "troll", "social": "solitary", "circadian": "nocturnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "regenerating_brute", "primary_clip": "troll_regen_crouch", "secondary_clip": "boulder_heave", "fallback_clip": "attack_stomp", "alert_radius_m": 56.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.40, "fire_blocks_regen_sec": 8.0, "swarm_courage_min": 1, "aversion_fire": true, "aversion_light": false, "aversion_salt": false},
-	"bandit": {"species_id": "bandit", "social": "camp", "circadian": "diurnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "roadblock_raider", "primary_clip": "bandit_whistle_signal", "secondary_clip": "prowl", "fallback_clip": "roar", "alert_radius_m": 50.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 2, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"giant_rat": {"species_id": "giant_rat", "social": "colony", "circadian": "nocturnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "swarm_rodent_raider", "primary_clip": "rat_burrow_scurry", "secondary_clip": "attack", "fallback_clip": "prowl", "alert_radius_m": 22.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 4, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"goatman": {"species_id": "goatman", "social": "camp", "circadian": "crepuscular", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "highground_ram_raider", "primary_clip": "goatman_ram_butt", "secondary_clip": "horn", "fallback_clip": "charge", "alert_radius_m": 44.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 2, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-	"werewolf": {"species_id": "werewolf", "social": "pack", "circadian": "nocturnal", "fearless": false, "needs_food": true, "needs_sleep": true, "combat_style": "lunar_frenzy_predator", "primary_clip": "wolf_snarl_stalk", "secondary_clip": "attack_pounce", "fallback_clip": "prowl", "alert_radius_m": 48.0, "split_hp_threshold": 0.0, "regen_hp_threshold": 0.0, "fire_blocks_regen_sec": 0.0, "swarm_courage_min": 2, "aversion_fire": false, "aversion_light": false, "aversion_salt": false},
-}
+## Authoritative 35-species monster AI doctrines live in Rust `seed_core::ecology_ai`
+## and are queried through `SeedNpcAgentNode` (zero duplicated GDScript AI tables).
 
-const SPECIES_DOCTRINE_ALIASES: Dictionary = {
-	"wolf": "wolf", "grey_wolf": "wolf", "direwolf": "wolf", "tundra_wolf": "wolf", "frost_wolf_alpha": "wolf", "cfam_wolf_grey_pack": "wolf",
-	"bear": "bear", "mossback_bear": "bear", "grizzly": "bear", "cfam_bear_mossback_wild": "bear", "c11_mhb_mon_mossback_maul_bear": "bear",
-	"wild_boar": "wild_boar", "boar": "wild_boar", "cfam_boar_bramble_wild": "wild_boar", "c11_mhb_mon_ironmane_splitwood_boar": "wild_boar",
-	"slime": "slime", "mire_slime": "slime", "ooze": "slime", "cfam_slime_mire_gel": "slime",
-	"cave_spider": "cave_spider", "spider": "cave_spider", "venomsilk_spider": "cave_spider", "cfam_spider_cave_weaver": "cave_spider",
-	"giant_bat": "giant_bat", "bat": "giant_bat", "cave_bat": "giant_bat", "cfam_bat_echo_giant": "giant_bat",
-	"lizardfolk": "lizardfolk", "lizardfolk_stalker": "lizardfolk", "cfam_lizardfolk_marsh_stalker": "lizardfolk", "cfam_lizardfolk_marsh_hierarchy": "lizardfolk",
-	"zombie": "zombie", "cfam_zombie_crypt_shambler": "zombie",
-	"ghoul": "ghoul", "cfam_ghoul_base": "ghoul", "cfam_ghoul_elite": "ghoul",
-	"ogre": "ogre", "ogre_brute": "ogre", "cfam_ogre_crag_brute": "ogre",
-	"troll": "troll", "crag_troll": "troll", "slag_troll_chief": "troll", "cfam_troll_base": "troll", "cfam_troll_elite": "troll",
-	"bandit": "bandit", "bandit_lookout": "bandit", "bandit_ambusher": "bandit", "bandit_captain": "bandit", "cfam_bandit_base": "bandit", "cfam_bandit_elite": "bandit",
-	"giant_rat": "giant_rat", "rat": "giant_rat", "cfam_giant_rat_base": "giant_rat", "cfam_giant_rat_elite": "giant_rat",
-	"goatman": "goatman", "cfam_goatman_base": "goatman", "cfam_goatman_elite": "goatman",
-	"werewolf": "werewolf", "cfam_werewolf_base": "werewolf", "cfam_werewolf_elite": "werewolf",
-}
 
 ## All 13 continental biome belts from world_atlas_v1.json plus coastal Freeport bay.
 const BIOME_BELT_SPECS: Array[Dictionary] = [
@@ -958,39 +925,20 @@ func evaluate_ecology_planner(c: Dictionary, env_ctx: Dictionary = {}) -> Dictio
 					action_cue = cue_parsed as Dictionary
 
 	if backend != "SeedNpcAgentNode":
-		# Deterministic GDScript parity mirror of Rust seed_core::ecology_ai::EcologyPlanner::decide.
-		var courage: float = float(prof.get("courage", 0.5))
-		var fire_fearing: bool = bool(prof.get("fire_fearing", false))
-		var aquatic: bool = bool(prof.get("aquatic", false))
-		var rest_drive: float = 0.78 if ((nocturnal and is_daytime) or (not nocturnal and not is_daytime)) else 0.12
-		var best_s: float = -1.0
-		var candidates: Array[Array] = [
-			["flee", maxf(threat01 * (1.15 - courage * 0.65), (0.95 + (1.0 - courage) * 0.25) if (nearby_fire and fire_fearing) else 0.0)],
-			["sound_alarm_howl", (threat01 * 0.90 + courage * 0.22 + 0.30) if (threat01 >= 0.45 and clade == "pack_hostile") else 0.0],
-			["seek_shelter_rain", (0.82 + (1.0 - courage) * 0.14) if (is_raining and not aquatic) else 0.0],
-			["groom_shake_water", (0.64 if aquatic else 0.30) if is_raining else 0.12],
-			["forage", hunger01 * 0.85],
-			["drink", thirst01 * 0.92 + (0.12 if aquatic else 0.0)],
-			["gather_by_fire", (0.58 + float(prof["sociability"]) * 0.28 + (0.20 if not is_daytime else 0.0)) if (nearby_fire and not fire_fearing) else 0.0],
-			["warm_self", (0.48 + (0.20 if not is_daytime else 0.0)) if (nearby_fire and not fire_fearing) else 0.0],
-			["sleep_rest", rest_drive * (1.0 - threat01 * 0.75) * (1.0 - hunger01 * 0.35)],
-			["sunbathe", (0.38 + (1.0 - float(prof["aggression"])) * 0.18) if (is_daytime and not is_raining and threat01 < 0.2 and not nocturnal) else 0.0],
-			["patrol", 0.36 + courage * 0.16 + (1.0 - rest_drive) * 0.18],
-		]
-		for row: Array in candidates:
-			var sc: float = float(row[1])
-			if sc > best_s:
-				best_s = sc
-				intent_snake = str(row[0])
-		score = snappedf(maxf(0.0, best_s), 0.0001)
-		if is_raining:
+		# Minimal pure-GDScript headless fallback when native SeedNpcAgentNode is unloaded.
+		if threat01 >= 0.50 or (nearby_fire and bool(prof.get("fire_fearing", false))):
+			intent_snake = "flee"
+			score = 0.90
+		elif is_raining and not bool(prof.get("aquatic", false)):
+			intent_snake = "seek_shelter_rain"
+			score = 0.85
 			reason_tags.append("rain")
-		if nearby_fire:
-			reason_tags.append("fire_fearing" if fire_fearing else "nearby_fire")
-		if nocturnal:
-			reason_tags.append("nocturnal_day_rest" if is_daytime else "nocturnal_active")
+		elif hunger01 >= 0.65:
+			intent_snake = "forage"
+			score = 0.65
 		else:
-			reason_tags.append("diurnal_active" if is_daytime else "diurnal_night_rest")
+			intent_snake = "patrol"
+			score = 0.45
 
 	var mapped_state: String = intent_snake
 	match intent_snake:
@@ -1026,353 +974,120 @@ func evaluate_ecology_planner(c: Dictionary, env_ctx: Dictionary = {}) -> Dictio
 
 
 func resolve_species_doctrine_id(c: Dictionary) -> String:
+	var agent: Node = ensure_rust_npc_agent()
 	for key: String in ["species_doctrine_id", "entry_id", "species_id", "family_id"]:
 		var raw: String = str(c.get(key, "")).strip_edges().to_lower()
 		if raw.is_empty():
 			continue
-		if SPECIES_DOCTRINE_ALIASES.has(raw):
-			return str(SPECIES_DOCTRINE_ALIASES[raw])
+		if agent != null and agent.has_method("resolve_species_doctrine_id"):
+			var resolved: String = str(agent.call("resolve_species_doctrine_id", raw))
+			if not resolved.is_empty():
+				return resolved
+		else:
+			return raw
 	return ""
 
 
 func get_species_ai_doctrine(c_or_id: Variant) -> Dictionary:
 	var key: String = ""
 	if c_or_id is String:
-		var s: String = (c_or_id as String).strip_edges().to_lower()
-		key = str(SPECIES_DOCTRINE_ALIASES.get(s, s))
+		key = (c_or_id as String).strip_edges().to_lower()
 	elif c_or_id is Dictionary:
 		key = resolve_species_doctrine_id(c_or_id as Dictionary)
-	if not key.is_empty() and SPECIES_AI_DOCTRINES.has(key):
-		return (SPECIES_AI_DOCTRINES[key] as Dictionary).duplicate(true)
-	return {}
+	if key.is_empty():
+		return {}
+	var agent: Node = ensure_rust_npc_agent()
+	if agent != null and agent.has_method("species_ai_doctrine_json"):
+		var raw_doc: String = str(agent.call("species_ai_doctrine_json", key))
+		var parsed: Variant = JSON.parse_string(raw_doc)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			return parsed as Dictionary
+		return {}
+	return {
+		"ok": true,
+		"species_id": key,
+		"fallback_clip": "prowl",
+		"fearless": false,
+		"alert_radius_m": 32.0,
+		"backend": "gdscript_minimal_fallback",
+	}
 
 
 func evaluate_species_monster_ai(c: Dictionary, env_ctx: Dictionary = {}) -> Dictionary:
 	var doc_id: String = resolve_species_doctrine_id(c)
-	if doc_id.is_empty() or not SPECIES_AI_DOCTRINES.has(doc_id):
+	if doc_id.is_empty():
 		return {"ok": false, "species_id": "", "behavior": "none"}
-	var doc: Dictionary = SPECIES_AI_DOCTRINES[doc_id] as Dictionary
 	var max_hp: float = maxf(1.0, float(c.get("max_hp", 100.0)))
-	var hp_ratio: float = clampf(float(env_ctx.get("hp_ratio", float(c.get("hp", max_hp)) / max_hp)), 0.0, 1.0)
-	var dist_m: float = float(env_ctx.get("target_distance_m", -1.0))
-	var has_target: bool = dist_m >= 0.0
-	var hour_val: float = fposmod(float(env_ctx.get("hour", 12.0)), 24.0)
-	var is_night: bool = bool(env_ctx.get("is_night", hour_val < 5.5 or hour_val >= 19.5)) or bool(env_ctx.get("is_moonlight", false))
-	var pack_count: int = maxi(1, int(env_ctx.get("pack_count", int(c.get("pack_count", 1)))))
-	var enemy_count: int = maxi(1 if has_target else 0, int(env_ctx.get("enemy_count", 1 if has_target else 0)))
-	var target_hp: float = clampf(float(env_ctx.get("target_hp_ratio", 1.0)), 0.0, 1.0)
+	var payload: Dictionary = env_ctx.duplicate(true)
+	if not payload.has("hp_ratio"):
+		payload["hp_ratio"] = clampf(float(c.get("hp", max_hp)) / max_hp, 0.0, 1.0)
+	if not payload.has("pack_count"):
+		payload["pack_count"] = maxi(1, int(c.get("pack_count", 1)))
+	if not payload.has("tick"):
+		payload["tick"] = int(round(_sim_clock * 20.0))
 
-	var behavior: String = "patrol_territory"
-	var clip: String = str(doc["fallback_clip"])
-	var habit: String = "patrol"
-	var reason: String = "baseline_territory_patrol"
-	var rally_allies: bool = false
-	var triggers_split: bool = false
-	var triggers_regen: bool = false
-	var regen_blocked_by_fire: bool = false
-	var aversion_retreat: bool = false
-	var knockback: bool = false
-	var disorient: bool = false
-	var bleed: bool = false
-	var parley_ransom: bool = false
-	var swarm_courage: bool = false
-	var frenzy: bool = false
-	var cautious: bool = false
+	var agent: Node = ensure_rust_npc_agent()
+	if agent != null and agent.has_method("decide_species_behavior_json"):
+		var raw_res: String = str(agent.call("decide_species_behavior_json", doc_id, JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			c["species_ai_decision"] = out
+			return out
+		return {"ok": false, "species_id": doc_id, "behavior": "none"}
 
-	match doc_id:
-		"wolf":
-			if not bool(env_ctx.get("alpha_alive", true)) and hp_ratio < 0.45:
-				behavior = "wolf_alpha_fall_retreat"
-				clip = "run"
-				habit = "flee"
-				reason = "alpha_fallen_low_hp"
-			elif has_target and not bool(env_ctx.get("has_rallied", false)) and (pack_count >= 2 or target_hp <= 0.65):
-				behavior = "wolf_pack_howl_rally"
-				clip = "pack_howl"
-				habit = "pack_call"
-				reason = "pack_rally_howl"
-				rally_allies = true
-			elif has_target and pack_count >= 2:
-				behavior = "wolf_encircle_flank"
-				clip = "wolf_snarl_stalk"
-				habit = "alert"
-				reason = "pack_encirclement_flank"
-			elif not has_target and bool(env_ctx.get("scent_trail_active", false)):
-				behavior = "wolf_scent_track"
-				clip = "wolf_snarl_stalk"
-				habit = "forage"
-				reason = "scent_trail_tracking"
-		"bear":
-			if has_target and dist_m >= 5.0 and dist_m <= 14.0 and not bool(env_ctx.get("has_warned", false)) and not bool(env_ctx.get("provoked", false)):
-				behavior = "bear_territorial_rear_roar"
-				clip = "bear_rear_roar"
-				habit = "alert"
-				reason = "territorial_medium_distance_warning"
-			elif has_target:
-				behavior = "bear_solitary_maul"
-				clip = "attack"
-				habit = "alert"
-				reason = "solitary_territorial_engage"
-			elif bool(env_ctx.get("river_or_berry_nearby", false)):
-				behavior = "bear_river_berry_forage"
-				clip = "graze"
-				habit = "forage"
-				reason = "river_berry_foraging"
-		"wild_boar":
-			if has_target and (bool(env_ctx.get("cornered", false)) or bool(env_ctx.get("protecting_young", false))):
-				behavior = "boar_tusk_charge"
-				clip = "attack_charge"
-				habit = "alert"
-				reason = "cornered_or_piglet_tusk_charge"
-				knockback = true
-			elif not has_target and bool(env_ctx.get("mud_nearby", false)):
-				behavior = "boar_mud_wallow"
-				clip = "boar_mud_wallow"
-				habit = "rest"
-				reason = "mud_wallow_routine"
-			elif not has_target and bool(env_ctx.get("soil_nearby", false)):
-				behavior = "boar_snout_root_soil"
-				clip = "graze"
-				habit = "forage"
-				reason = "snout_root_soil_routine"
-		"slime":
-			if bool(env_ctx.get("fire_nearby", false)) or bool(env_ctx.get("salt_nearby", false)):
-				behavior = "slime_fire_salt_retreat"
-				clip = "backstep"
-				habit = "flee"
-				reason = "fire_or_salt_aversion"
-				aversion_retreat = true
-			elif hp_ratio > 0.0 and hp_ratio < 0.45 and bool(env_ctx.get("can_split", true)):
-				behavior = "slime_split_pulse"
-				clip = "slime_split_pulse"
-				habit = "alert"
-				reason = "low_hp_mitotic_split"
-				triggers_split = true
-			elif has_target and bool(env_ctx.get("in_puddle", false)) and dist_m <= 4.5:
-				behavior = "slime_puddle_ambush"
-				clip = "slime_absorb"
-				habit = "alert"
-				reason = "translucent_puddle_ambush"
-			elif bool(env_ctx.get("scavenge_item_nearby", false)):
-				behavior = "slime_scavenge_absorb"
-				clip = "slime_absorb"
-				habit = "forage"
-				reason = "scavenge_item_absorb"
-		"cave_spider":
-			if bool(env_ctx.get("fire_nearby", false)) or bool(env_ctx.get("torch_nearby", false)):
-				behavior = "spider_fire_retreat"
-				clip = "run"
-				habit = "flee"
-				reason = "fire_or_torch_aversion"
-				aversion_retreat = true
-			elif has_target and bool(env_ctx.get("on_ceiling_or_web", false)) and not bool(env_ctx.get("ambush_spent", false)) and dist_m >= 3.0 and dist_m <= 9.0:
-				behavior = "spider_web_drop"
-				clip = "spider_web_drop"
-				habit = "alert"
-				reason = "overhead_web_drop_opener"
-			elif has_target and not bool(env_ctx.get("has_warned", false)) and dist_m <= 5.5:
-				behavior = "spider_threat_rear"
-				clip = "spider_threat_rear"
-				habit = "alert"
-				reason = "threat_rear_before_venom_bite"
-			elif has_target:
-				behavior = "spider_venom_bite"
-				clip = "attack"
-				habit = "alert"
-				reason = "venomous_bite_followup"
-			elif is_night:
-				behavior = "spider_web_weave"
-				clip = "spider_web_drop"
-				habit = "forage"
-				reason = "nocturnal_web_weave"
-		"giant_bat":
-			if bool(env_ctx.get("bright_flash", false)):
-				behavior = "bat_flash_scatter"
-				clip = "fly_flap"
-				habit = "flee"
-				reason = "bright_flash_colony_scatter"
-				aversion_retreat = true
-			elif not has_target and not is_night:
-				behavior = "bat_roost_fold"
-				clip = "sleep"
-				habit = "rest"
-				reason = "diurnal_cavern_roost_fold"
-			elif has_target and not bool(env_ctx.get("target_disoriented", false)) and dist_m >= 3.0 and dist_m <= 14.0:
-				behavior = "bat_echo_screech"
-				clip = "bat_echo_screech"
-				habit = "alert"
-				reason = "nocturnal_echo_screech_disorient"
-				disorient = true
-			elif has_target:
-				behavior = "bat_swoop_dive"
-				clip = "bat_swoop_dive"
-				habit = "alert"
-				reason = "disoriented_swoop_dive_strike"
-		"lizardfolk":
-			if has_target and bool(env_ctx.get("in_water_or_marsh", false)) and dist_m <= 8.5:
-				behavior = "lizard_swim_ambush"
-				clip = "lizard_swim_ambush"
-				habit = "alert"
-				reason = "marsh_water_swim_ambush"
-			elif has_target and dist_m <= 2.8:
-				behavior = "lizard_tail_lash_disengage"
-				clip = "attack_tail_sweep"
-				habit = "alert"
-				reason = "close_range_tail_lash_disengage"
-				knockback = true
-			elif has_target:
-				behavior = "lizard_ranged_skirmish"
-				clip = "prowl"
-				habit = "alert"
-				reason = "ranged_skirmish_spacing"
-			elif not is_night and bool(env_ctx.get("flat_rock_nearby", false)):
-				behavior = "lizard_sun_bask_flat"
-				clip = "sleep"
-				habit = "rest"
-				reason = "daytime_flat_rock_sun_bask"
-		"zombie", "ghoul":
-			if not has_target and bool(env_ctx.get("has_fallen_corpse", false)):
-				behavior = "undead_corpse_feast"
-				clip = "corpse_feast"
-				habit = "forage"
-				reason = "corpse_feast_around_fallen"
-			elif has_target:
-				behavior = "undead_shamble_lunge"
-				clip = "shamble_lunge"
-				habit = "alert"
-				reason = "fearless_relentless_swarm_lunge"
-		"ogre", "troll":
-			if doc_id == "troll" and hp_ratio > 0.0 and hp_ratio < 0.40:
-				var fire_sec: float = float(env_ctx.get("recent_fire_hit_sec", 999.0))
-				if fire_sec < 8.0 or bool(env_ctx.get("recent_fire_hit", false)):
-					regen_blocked_by_fire = true
-				else:
-					behavior = "troll_regen_crouch"
-					clip = "troll_regen_crouch"
-					habit = "rest"
-					reason = "low_hp_regeneration_crouch"
-					triggers_regen = true
-			if not triggers_regen and has_target and dist_m >= 4.5 and dist_m <= 14.0:
-				behavior = "brute_boulder_heave"
-				clip = "boulder_heave"
-				habit = "alert"
-				reason = "fire_blocked_regen_boulder_heave" if regen_blocked_by_fire else "mid_range_territorial_boulder_heave"
-				knockback = true
-			elif not triggers_regen and has_target:
-				behavior = "brute_heavy_slam"
-				clip = "attack_stomp"
-				habit = "alert"
-				reason = "fire_blocked_regen_heavy_slam" if regen_blocked_by_fire else "heavy_territorial_slam"
-				knockback = true
-		"bandit":
-			if bool(env_ctx.get("is_lookout", false)) and has_target and not bool(env_ctx.get("camp_alarmed", false)):
-				behavior = "bandit_whistle_signal"
-				clip = "bandit_whistle_signal"
-				habit = "pack_call"
-				reason = "roadblock_lookout_whistle_rally"
-				rally_allies = true
-			elif has_target and float(enemy_count) >= float(pack_count) * 1.5:
-				behavior = "bandit_loot_steal_retreat"
-				clip = "run"
-				habit = "flee"
-				reason = "outnumbered_loot_steal_retreat" if bool(env_ctx.get("carrying_loot", false)) else "outnumbered_tactical_retreat"
-				aversion_retreat = true
-			elif has_target and bool(env_ctx.get("can_parley_ransom", false)) and not bool(env_ctx.get("damaged", false)):
-				behavior = "bandit_parley_ransom"
-				clip = "special"
-				habit = "alert"
-				reason = "roadblock_parley_ransom"
-				parley_ransom = true
-			elif has_target:
-				behavior = "bandit_tactical_flank"
-				clip = "prowl"
-				habit = "alert"
-				reason = "tactical_cover_flank"
-		"giant_rat":
-			if has_target and pack_count <= 1:
-				behavior = "rat_isolated_panic_scatter"
-				clip = "rat_burrow_scurry"
-				habit = "flee"
-				reason = "isolated_panic_scatter"
-				aversion_retreat = true
-			elif has_target and pack_count >= 4:
-				behavior = "rat_pack_swarm_attack"
-				clip = "attack"
-				habit = "alert"
-				reason = "swarm_courage_pack_attack"
-				swarm_courage = true
-			elif not has_target and bool(env_ctx.get("scavenge_item_nearby", false)):
-				behavior = "rat_burrow_scurry"
-				clip = "rat_burrow_scurry"
-				habit = "forage"
-				reason = "burrow_scurry_food_raid"
-		"goatman":
-			if has_target and (bool(env_ctx.get("has_high_ground", false)) or (dist_m >= 2.5 and dist_m <= 9.0)) and not bool(env_ctx.get("ram_spent", false)):
-				behavior = "goatman_cliff_ram_butt"
-				clip = "goatman_ram_butt"
-				habit = "alert"
-				reason = "high_ground_cliff_leap_ram_butt" if bool(env_ctx.get("has_high_ground", false)) else "ram_butt_knockback_opener"
-				knockback = true
-			elif has_target and pack_count >= 2 and not bool(env_ctx.get("has_rallied", false)):
-				behavior = "goatman_herd_horn_rally"
-				clip = "horn"
-				habit = "pack_call"
-				reason = "herd_horn_rally"
-				rally_allies = true
-		"werewolf":
-			if is_night:
-				if has_target and not bool(env_ctx.get("has_rallied", false)):
-					behavior = "werewolf_lunar_howl_frenzy"
-					clip = "pack_howl"
-					habit = "pack_call"
-					reason = "nocturnal_moonlight_frenzy_howl"
-					rally_allies = true
-					frenzy = true
-				elif has_target and dist_m <= 7.5:
-					behavior = "werewolf_bleed_pounce"
-					clip = "attack_pounce"
-					habit = "alert"
-					reason = "nocturnal_frenzy_bleed_pounce"
-					frenzy = true
-					bleed = true
-				elif has_target:
-					behavior = "werewolf_frenzy_stalk"
-					clip = "wolf_snarl_stalk"
-					habit = "alert"
-					reason = "nocturnal_high_aggression_stalk"
-					frenzy = true
-			elif has_target:
-				behavior = "werewolf_daylight_stalk"
-				clip = "wolf_snarl_stalk"
-				habit = "alert"
-				reason = "daylight_cautious_stalk"
-				cautious = true
-
-	var out: Dictionary = {
+	# Minimal headless fallback only when native SeedNpcAgentNode is unloaded.
+	var fallback_out: Dictionary = {
 		"ok": true,
+		"backend": "gdscript_minimal_fallback",
 		"species_id": doc_id,
-		"behavior": behavior,
-		"clip": clip,
-		"fallback_clip": str(doc["fallback_clip"]),
-		"habit": habit,
-		"alert_radius_m": float(doc["alert_radius_m"]),
-		"fearless": bool(doc["fearless"]),
-		"rally_allies": rally_allies,
-		"triggers_split": triggers_split,
-		"triggers_regen": triggers_regen,
-		"regen_blocked_by_fire": regen_blocked_by_fire,
-		"aversion_retreat": aversion_retreat,
-		"knockback": knockback,
-		"disorient": disorient,
-		"bleed": bleed,
-		"parley_ransom": parley_ransom,
-		"swarm_courage": swarm_courage,
-		"frenzy": frenzy,
-		"cautious": cautious,
-		"reason": reason,
+		"behavior": "patrol_territory",
+		"clip": "prowl",
+		"fallback_clip": "prowl",
+		"habit": "patrol",
+		"alert_radius_m": 32.0,
+		"fearless": false,
+		"rally_allies": false,
+		"triggers_split": false,
+		"triggers_regen": false,
+		"regen_blocked_by_fire": false,
+		"aversion_retreat": false,
+		"knockback": false,
+		"disorient": false,
+		"bleed": false,
+		"parley_ransom": false,
+		"swarm_courage": false,
+		"frenzy": false,
+		"cautious": false,
+		"reason": "rust_agent_unavailable",
 	}
-	c["species_ai_decision"] = out
-	return out
+	c["species_ai_decision"] = fallback_out
+	return fallback_out
+
+
+func evaluate_camp_life_ai(c: Dictionary, camp_ctx: Dictionary = {}) -> Dictionary:
+	var agent: Node = ensure_rust_npc_agent()
+	var payload: Dictionary = camp_ctx.duplicate(true)
+	if not payload.has("family_id"):
+		payload["family_id"] = str(c.get("family_id", c.get("species_id", "goblin")))
+	if not payload.has("tick"):
+		payload["tick"] = int(round(_sim_clock * 20.0))
+	if agent != null and agent.has_method("decide_camp_life_json"):
+		var raw_res: String = str(agent.call("decide_camp_life_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			c["camp_life_decision"] = out
+			return out
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"intent": "patrol",
+		"camp_alert_emission": 0,
+		"startled_wake": false,
+	}
 
 
 func get_biome_ecology_pools() -> Dictionary:
@@ -2006,7 +1721,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			var pack_called_in: bool = pack_alert_timer > 0.0
 
 			var sp_doc_id: String = resolve_species_doctrine_id(c)
-			var sp_doc: Dictionary = SPECIES_AI_DOCTRINES.get(sp_doc_id, {}) as Dictionary
+			var sp_doc: Dictionary = get_species_ai_doctrine(sp_doc_id) if not sp_doc_id.is_empty() else {}
 			var sp_fearless: bool = bool(sp_doc.get("fearless", false))
 			var sp_ai: Dictionary = {}
 			if not sp_doc_id.is_empty():
@@ -2015,6 +1730,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					"hp_ratio": hp_ratio,
 					"target_distance_m": dist_player if dist_player <= alert_r else -1.0,
 					"hour": float(sim_state.get("hour", 12.0)),
+					"is_raining": str(sim_state.get("weather", "clear")).to_lower() in ["rain", "storm", "heavy_rain"],
 					"pack_count": maxi(1, int(c.get("pack_count", 2 if not pack_group.is_empty() else 1))),
 					"has_rallied": pack_call_cd > 0.0,
 					"has_warned": bool(c.get("has_warned", false)),
@@ -2078,8 +1794,9 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 8.0, 0.0, 1.0))
 				else:
 					next_habit = "alert"
-					desired_prim = str(sp_ai.get("clip", "run")) if (not sp_ai.is_empty() and str(sp_ai.get("behavior", "")) in ["wolf_encircle_flank", "brute_boulder_heave", "goatman_cliff_ram_butt", "bear_territorial_rear_roar", "spider_web_drop", "bat_echo_screech", "lizard_swim_ambush", "werewolf_frenzy_stalk", "werewolf_daylight_stalk"]) else ("run" if dist_player > atk_r * 1.8 else "prowl")
-					if str(sp_ai.get("behavior", "")) == "bear_territorial_rear_roar":
+					var sp_beh: String = str(sp_ai.get("behavior", ""))
+					desired_prim = str(sp_ai.get("clip", "run")) if (not sp_ai.is_empty() and not sp_beh.is_empty() and sp_beh != "patrol_territory") else ("run" if dist_player > atk_r * 1.8 else "prowl")
+					if sp_beh in ["bear_territorial_rear_roar", "spider_threat_rear", "dragonkin_territorial_intimidate", "griffin_wing_mantle_warn"]:
 						c["has_warned"] = true
 					var chase_dir: Vector3 = horiz_player.normalized() if dist_player > 0.05 else Vector3.FORWARD
 					desired_vel = chase_dir * speed * (1.25 if desired_prim == "run" else 0.72)
