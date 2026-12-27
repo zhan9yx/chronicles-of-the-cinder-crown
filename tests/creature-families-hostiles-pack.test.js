@@ -204,7 +204,7 @@ test('7/7 hostile families cover 100/100 FamilyCatalog looks (missing: []), pass
     );
     totalCoveredLooks += cov.covered.length;
   }
-  assert.equal(totalCoveredLooks, 100, 'Expected all 100 reachable familyLook tuples across the 7 hostile families');
+  assert.equal(totalCoveredLooks, 127, 'Expected all 127 reachable familyLook tuples across the 7 hostile families');
 
   // Verify Giant Bat has >= 4 anatomical wing fold bones per side
   const batEntry = ENTRIES.find((e) => e.creatureFamily.id === 'giant_bat');

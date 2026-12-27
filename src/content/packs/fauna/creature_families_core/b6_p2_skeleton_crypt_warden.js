@@ -243,14 +243,14 @@ function shadeBronze(x, y, z, veteran = false) {
 export const CREATURE_FAMILY = Object.freeze({
   id: 'skeleton',
   ranks: Object.freeze(['common', 'veteran', 'specialist', 'warden']),
-  forms: Object.freeze(['base', 'broken_rib']),
+  forms: Object.freeze(['base', 'broken_rib', 'bell_chanter', 'ash_archer']),
 });
 
 export const VARIANT_MATRIX = Object.freeze({
   familyId: 'skeleton',
   assetId: ASSET_ID,
   ranks: Object.freeze(['common', 'veteran', 'specialist', 'warden']),
-  forms: Object.freeze(['base', 'broken_rib']),
+  forms: Object.freeze(['base', 'broken_rib', 'bell_chanter', 'ash_archer']),
   specialties: Object.freeze(['archer', 'heavy']),
   regional: Object.freeze([null, 'mineral_crust']),
 });
@@ -571,6 +571,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const isHeavy = rank === 'specialist' && specialty === 'heavy';
   const isHornBlower = rank === 'veteran';
   const crackedRib = rawLook.form === 'broken_rib';
+  const isBellChanter = rawLook.form === 'bell_chanter';
+  const isAshArcher = rawLook.form === 'ash_archer';
   const hasMineral = rawLook.regional === 'mineral_crust';
 
   const jawHinge = [0, 95, -1];
@@ -740,6 +742,34 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
       rod([[0, 77, -7, 1.5], [0, 81, -10, 1.0]], PAL.verdigris, 'ashlar');
     }
+    if (isBellChanter) {
+      // Hovering pale-teal rune sigil suspended inside hollow ribcage + abbey bell-medallion stole
+      fillBox(point, -2, 71, -1, 2, 78, 2, 0x48f0d8, 'emissive_rune');
+      fillBox(point, -1, 73, 0, 1, 76, 2, 0xc8fff8, 'emissive_rune');
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 5 - 1, 56, 5, s * 5 + 1, 83, 6, 0x2c3b38, 'fabric');
+        fillBox(point, s * 5, 56, 6, s * 5, 83, 6, 0x589482, 'brass');
+        fillBox(point, s * 5 - 1, 60, -8, s * 5 + 1, 83, -7, 0x2c3b38, 'fabric');
+      }
+      // Sculpted verdigris bronze bell-medallion hanging over sternum
+      fillBox(point, -3, 66, 6, 3, 71, 8, 0x589482, 'brass');
+      fillBox(point, -1, 64, 7, 1, 66, 8, PAL.bronzeBright, 'brass');
+    } else if (isAshArcher) {
+      // Ragged cinder-stained surcoat + diagonal spine quiver with ember-tipped arrows
+      for (let x = -8; x <= 8; x += 1) {
+        const drop = 54 + (Math.abs(x * 3 + 1) % 5);
+        for (let y = drop; y <= 82; y += 1) {
+          const isTrim = Math.abs(x) >= 7 || y <= drop + 1;
+          point(x, y, 6, isTrim ? 0x843524 : 0x3b3130, 'fabric');
+          if (y >= 60) point(x, y, -8, isTrim ? 0x843524 : 0x3b3130, 'fabric');
+        }
+      }
+      rod([[-6, 62, -9, 2.3], [5, 82, -10, 2.6]], PAL.leatherDark, 'fabric');
+      for (const [ax, az] of [[3, -10], [6, -9], [5, -12]]) {
+        rod([[ax, 79, az, 0.7], [ax + 2, 89, az - 2, 0.6]], PAL.boneLight);
+        point(ax + 2, 90, az - 2, 0xff7b28, 'emissive_rune');
+      }
+    }
   });
 
   // 3. NECK_0: Stacked cervical vertebrae column
@@ -811,6 +841,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
       fillEllipsoid(point, 0, 108.2, -1.5, 9.2, 4.8, 8.8, (x, y, z) => (y < 106 ? null : PAL.clothDark), 'brass');
       fillBox(point, -7, 105, 5, 7, 107, 8, PAL.bronzeMid, 'brass');
     }
+    if (isBellChanter) {
+      // Hooded verdigris-trimmed abbey cowl draping cleanly over cranium while leaving sockets clear
+      fillEllipsoid(point, 0, 106, -2.5, 10.2, 8.2, 9.8, (x, y, z) => (z > 4 && y < 106 && Math.abs(x) < 6 ? null : 0x2c3b38), 'fabric');
+      fillBox(point, -7, 105, 4, 7, 107, 6, 0x589482, 'brass');
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 7, 96, 2, s * 8, 105, 5, 0x589482, 'brass');
+      }
+    } else if (isAshArcher) {
+      // Charred bronze kettle-sallet helm with broad sloped brim
+      fillEllipsoid(point, 0, 108, -1, 9.6, 5.0, 9.4, (x, y, z) => (y < 105 ? null : 0x5c4732), 'brass');
+      fillBox(point, -11, 105, -10, 11, 106, 10, 0x5c4732, 'brass');
+      fillBox(point, -1, 101, 8, 1, 106, 10, 0x453a34, 'forged_metal');
+    }
 
     // Strictly enclosed internal throat bulkhead (z=-1..2) inside skull cavity
     for (let z = -1; z <= 2; z++) {
@@ -845,8 +888,9 @@ function _w8aOrig_buildVisual(ctx = {}) {
           clear(s * dx, dy, 8);
           clear(s * dx, dy, 9);
           point(s * dx, dy, 4, 0x101014);
-          point(s * dx, dy, 5, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
-          point(s * dx, dy, 6, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
+          const eyeCore = isBellChanter ? (dy === 102 && dx === 3 ? 0xc8fff8 : 0x48f0d8) : (dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan);
+          point(s * dx, dy, 5, eyeCore, 'eye_cornea');
+          point(s * dx, dy, 6, eyeCore, 'eye_cornea');
         }
       }
       // Flush contoured upper & lower orbital rims strictly inside the rounded skull profile

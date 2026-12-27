@@ -219,7 +219,7 @@ export const motionFit = Object.freeze({
 });
 
 const RANKS = Object.freeze(['specialist', 'chief']);
-const FORMS = Object.freeze(['base', 'split_ear']);
+const FORMS = Object.freeze(['base', 'split_ear', 'sapper_alchemist', 'crystal_delver']);
 const SPECIALTIES = Object.freeze(['archer', 'heavy']);
 const COATS = Object.freeze([null, 'large_ears']);
 
@@ -247,7 +247,7 @@ for (const rank of RANKS) {
           regional,
         });
         ALL_COVERED_LOOKS.push(tuple);
-        if (!(specialty === null && regional === null)) {
+        if (!(specialty === null && regional === null && (form === 'base' || form === 'split_ear'))) {
           EXPLICIT_LOOKS.push(tuple);
         }
       }
@@ -372,6 +372,17 @@ const rustIron = paint('metal', 0x7a482c);
 const mineCopper = paint('metal', 0xc47a42);
 const tarnishedBrass = paint('metal', 0xc89a45);
 const clawBone = paint('plaster', 0xe2d8c0);
+
+const delverScale = paint('scale', 0x8ea7b5);
+const delverShadow = paint('scale', 0x5d7787);
+const delverBelly = paint('plaster', 0xcfdde6);
+const delverRidge = paint('ashlar', 0x6f8b9c);
+const delverOreStone = paint('ashlar', 0x545d66);
+const quartzCrystal = paint('glaze', 0x9cecff);
+const quartzGlowHex = 0x6ce8ff;
+const emberFlaskHex = 0xff7b22;
+const waxSealRed = paint('glaze', 0xa82a20);
+const goggleLensHex = 0xffb838;
 
 const THROAT_HEX = 0x321824;
 const PALATE_HEX = 0x8b3545;
@@ -518,12 +529,17 @@ function buildKoboldEliteRig(id, ctx = {}) {
   const isSapper = rank === 'specialist' && specialty === 'heavy';
   const isHornLookout = rank === 'specialist' && specialty === 'archer';
   const isSplitEar = form === 'split_ear';
+  const isSapperAlchemist = form === 'sapper_alchemist';
+  const isCrystalDelver = form === 'crystal_delver';
   const isLargeEars = regional === 'large_ears';
-  const baseHide = isChief ? koboldChiefHide : koboldOchreHide;
+  const baseHide = isCrystalDelver ? delverScale : isChief ? koboldChiefHide : koboldOchreHide;
+  const shadowScale = isCrystalDelver ? delverShadow : koboldShadowScale;
+  const bellyScale = isCrystalDelver ? delverBelly : koboldBellyCream;
+  const ridgeScale = isCrystalDelver ? delverRidge : koboldRidgeScale;
 
   function hideShade(x, y, z) {
-    if (z >= 4 && Math.abs(x) <= 5) return koboldBellyCream(x, y, z);
-    if (z <= -4 || (y + Math.abs(x)) % 6 === 0) return koboldShadowScale(x, y, z);
+    if (z >= 4 && Math.abs(x) <= 5) return bellyScale(x, y, z);
+    if (z <= -4 || (y + Math.abs(x)) % 6 === 0) return shadowScale(x, y, z);
     return baseHide(x, y, z);
   }
 
@@ -619,7 +635,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
 
   // 2-4. ARTICULATED 3-SEGMENT BALANCE TAIL (tail_0 -> tail_1 -> tail_2)
   part('tail_0', 'pelvis', [0, 30, -6], [-6, 21, -20], [6, 36, -1], ({ ellipsoid, spine, box }) => {
-    ellipsoid(0, 30, -6, 4.3, 4.3, 4.3, koboldShadowScale);
+    ellipsoid(0, 30, -6, 4.3, 4.3, 4.3, shadowScale);
     spine(
       [
         [0, 30, -6, 4.2],
@@ -628,9 +644,9 @@ function buildKoboldEliteRig(id, ctx = {}) {
       ],
       baseHide
     );
-    ellipsoid(0, 27, -15, 3.6, 3.6, 3.6, koboldShadowScale);
+    ellipsoid(0, 27, -15, 3.6, 3.6, 3.6, shadowScale);
     for (let z = -14; z <= -8; z += 3) {
-      box(-1, 31, z, 1, 33, z + 1, koboldRidgeScale);
+      box(-1, 31, z, 1, 33, z + 1, ridgeScale);
     }
     if (isChief) {
       // Copper tail-ring band on warren overseer
@@ -639,7 +655,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
   }, baseHide);
 
   part('tail_1', 'tail_0', [0, 27, -15], [-5, 20, -29], [5, 33, -10], ({ ellipsoid, spine, box }) => {
-    ellipsoid(0, 27, -15, 3.5, 3.5, 3.5, koboldShadowScale);
+    ellipsoid(0, 27, -15, 3.5, 3.5, 3.5, shadowScale);
     spine(
       [
         [0, 27, -15, 3.4],
@@ -648,26 +664,26 @@ function buildKoboldEliteRig(id, ctx = {}) {
       ],
       baseHide
     );
-    ellipsoid(0, 26, -24, 2.8, 2.8, 2.8, koboldShadowScale);
+    ellipsoid(0, 26, -24, 2.8, 2.8, 2.8, shadowScale);
     for (let z = -23; z <= -17; z += 3) {
-      box(-1, 29, z, 1, 30, z + 1, koboldRidgeScale);
+      box(-1, 29, z, 1, 30, z + 1, ridgeScale);
     }
   }, baseHide);
 
   part('tail_2', 'tail_1', [0, 26, -24], [-4, 21, -37], [4, 35, -20], ({ ellipsoid, spine }) => {
-    ellipsoid(0, 26, -24, 2.7, 2.7, 2.7, koboldShadowScale);
+    ellipsoid(0, 26, -24, 2.7, 2.7, 2.7, shadowScale);
     spine(
       [
         [0, 26, -24, 2.6],
         [0, 28, -28.5, 2.0],
         [0, 31, -33, 1.3],
       ],
-      koboldShadowScale
+      shadowScale
     );
-  }, koboldShadowScale);
+  }, shadowScale);
 
   // 5. TORSO ([0, 39, 1]) - Hunched ribcage, archer trapper harness, heavy mine-plate/sapper keg, chief overseer banner
-  part('torso', 'pelvis', [0, 39, 1], [-19, 33, -16], [19, 71, 15], ({ box, clear, ellipsoid, spine, line }) => {
+  part('torso', 'pelvis', [0, 39, 1], [-19, 33, isSapperAlchemist ? -18 : -16], [19, 71, 15], ({ box, clear, ellipsoid, spine, line }) => {
     const chestScale = isChief ? 1.08 : 1.0;
     ellipsoid(0, 39, 1, 6.4, 5.2, 5.8, hideShade);
     spine(
@@ -759,6 +775,27 @@ function buildKoboldEliteRig(id, ctx = {}) {
       );
       box(-2, 48, -8, 2, 50, -5, mineCopper, 'forged_metal');
     }
+    if (isSapperAlchemist) {
+      // Leather bandolier of wax-sealed ember flasks & backpack fuse-cask
+      line([[-10, 56, 7], [0, 48, 12], [9, 41, 8]], mineLeather, 1.8, 'scale');
+      for (const [fx, fy, fz] of [[-6, 53, 10], [-1, 49, 12], [4, 45, 11]]) {
+        box(fx - 1, fy - 2, fz - 1, fx + 1, fy + 1, fz + 1, emberFlaskHex, 'forged_metal');
+        box(fx, fy + 1, fz, fx, fy + 2, fz, waxSealRed, 'scale');
+      }
+      // Hooped timber backpack fuse-cask strapped to upper dorsal spine
+      box(-6, 42, -16, 6, 55, -8, wornTimber, 'scale');
+      box(-7, 44, -15, 7, 46, -8, cinderIron, 'forged_metal');
+      box(-7, 51, -15, 7, 53, -8, tarnishedBrass, 'forged_metal');
+      line([[0, 55, -13], [-3, 60, -15], [-5, 63, -14]], hempCord, 1.0, 'scale');
+      box(-6, 62, -15, -4, 64, -13, emberFlaskHex, 'forged_metal');
+    } else if (isCrystalDelver) {
+      // Heavy quartz-veined ore-guard collar & dorsal lantern cluster
+      box(-9, 53, -6, 9, 57, 8, delverOreStone, 'scale');
+      for (const [qx, qy, qz] of [[-7, 57, -5], [6, 57, -4], [0, 52, -9]]) {
+        box(qx - 1, qy, qz - 1, qx + 1, qy + 4, qz + 1, quartzCrystal, 'forged_metal');
+        box(qx, qy + 3, qz, qx, qy + 5, qz, quartzGlowHex, 'forged_metal');
+      }
+    }
   }, baseHide);
 
   // 6. NECK_0 ([0, 56, 4]) - Forward-pitched neck with cowl or braided mane bridge
@@ -817,7 +854,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
           if (y === roofY) {
             set(x, y, z, vault > 0 ? PALATE_HEX : GUM_HEX);
           } else {
-            set(x, y, z, y === topY && ax <= 1 ? koboldRidgeScale : baseHide);
+            set(x, y, z, y === topY && ax <= 1 ? ridgeScale : baseHide);
           }
         }
         clear(x, 59, z, x, roofY - 1, z);
@@ -825,8 +862,8 @@ function buildKoboldEliteRig(id, ctx = {}) {
     }
 
     // Pointed canine nose tip & nostrils
-    box(-2, 70, 23, 2, 72, 24, koboldShadowScale);
-    box(-1, 70, 24, 1, 71, 25, koboldShadowScale);
+    box(-2, 70, 23, 2, 72, 24, shadowScale);
+    box(-1, 70, 24, 1, 71, 25, shadowScale);
     set(-2, 71, 23, THROAT_HEX);
     set(2, 71, 23, THROAT_HEX);
 
@@ -838,7 +875,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
           [s * 4, 76, 12, 2.1],
           [s * 6, 76, 8, 1.9],
         ],
-        koboldRidgeScale
+        ridgeScale
       );
       // Recessed kobold elite eye socket: clear outer recess past muzzle flank, dark backing, symmetric cornea, brow overhang & lower shutter
       const ex0 = s < 0 ? -6 : 4;
@@ -846,8 +883,8 @@ function buildKoboldEliteRig(id, ctx = {}) {
       clear(ex0, 73, 13, ex1, 74, 18);
       box(ex0, 72, 11, ex1, 75, 11, 0x141012);
       box(ex0, 73, 12, ex1, 74, 14, EYE_GLOW_HEX, 'eye_cornea');
-      box(ex0, 75, 12, ex1, 76, 14, koboldRidgeScale, 'eyelid_skin');
-      box(ex0, 72, 12, ex1, 72, 14, koboldShadowScale, 'eyelid_skin');
+      box(ex0, 75, 12, ex1, 76, 14, ridgeScale, 'eyelid_skin');
+      box(ex0, 72, 12, ex1, 72, 14, shadowScale, 'eyelid_skin');
     }
 
     // Sealed dark pharynx wall at z = 6..10 covering all 5x5 oral rays
@@ -915,6 +952,22 @@ function buildKoboldEliteRig(id, ctx = {}) {
       );
       box(-2, 72, -5, 2, 74, -2, mineCopper, 'forged_metal');
     }
+    if (isSapperAlchemist) {
+      // Brass blast-goggles strapped cleanly above brow ridge (leaving eye_cornea unobstructed)
+      box(-7, 77, 10, 7, 78, 12, mineLeather, 'scale');
+      for (const s of [-1, 1]) {
+        ellipsoid(s * 4, 78, 13.5, 2.5, 2.2, 1.8, tarnishedBrass, 'forged_metal');
+        box(s < 0 ? -5 : 3, 77, 14, s < 0 ? -3 : 5, 79, 15, goggleLensHex, 'forged_metal');
+      }
+    } else if (isCrystalDelver) {
+      // Luminous quartz-studded brimmed mining helm
+      ellipsoid(0, 76, 5, 9.2, 5.4, 9.4, delverOreStone, 'scale');
+      box(-10, 75, -4, 10, 76, 13, cinderIron, 'forged_metal');
+      box(-2, 77, 11, 2, 82, 15, quartzGlowHex, 'forged_metal');
+      for (const [cx, cy, cz, ch] of [[-5, 79, 4, 5], [0, 81, 3, 6], [5, 79, 4, 5]]) {
+        line([[cx, cy, cz], [cx * 1.15, cy + ch, cz - 1]], quartzCrystal, 1.3, 'forged_metal');
+      }
+    }
   }, baseHide);
 
   // 8. JAW ([0, 66, 9]) - Concealed condyle, sculpted U-trough, grooved tongue & lower canine fangs
@@ -933,7 +986,7 @@ function buildKoboldEliteRig(id, ctx = {}) {
           box(x, botY, z, x, 66, z, z >= 21 ? baseHide : hideShade);
           set(x, 67, z, z >= 23 ? baseHide : GUM_HEX);
         } else {
-          box(x, botY, z, x, botY + 1, z, koboldBellyCream);
+          box(x, botY, z, x, botY + 1, z, bellyScale);
           if (z <= 14) {
             const topT = ax === 0 ? 64 : 65;
             box(x, botY + 2, z, x, topT, z, TONGUE_HEX);
@@ -1065,6 +1118,12 @@ function buildKoboldEliteRig(id, ctx = {}) {
         box(s < 0 ? -19 : 14, 52, 0, s < 0 ? -14 : 19, 55, 4, tarnishedBrass);
       } else {
         ellipsoid(s * 14, 48, 2, 4.1, 2.2, 4.1, mineLeather);
+      }
+      if (isCrystalDelver) {
+        // Reinforced shoulder ore-guard pauldron studded with pale quartz veins
+        ellipsoid(s * 15, 54, 2, 5.4, 4.4, 5.6, delverOreStone, 'scale');
+        box(s < 0 ? -19 : 15, 55, 1, s < 0 ? -16 : 18, 59, 3, quartzCrystal, 'scale');
+        box(s < 0 ? -18 : 16, 58, 1, s < 0 ? -17 : 17, 60, 2, quartzGlowHex, 'scale');
       }
     }, baseHide);
 

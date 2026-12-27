@@ -356,6 +356,52 @@ const PALETTES = Object.freeze({
     eyeGloss: 0xff3b28,
     eyeGlint: 0xffb29c,
   }),
+  cinderweb_stalker: Object.freeze({
+    carapaceDark: paint('scale', 0x1a171c),
+    carapaceMid: paint('scale', 0x2c2428),
+    carapaceHighlight: paint('ashlar', 0x453538),
+    sternumPlate: paint('ashlar', 0x221b1f),
+    abdomenBase: paint('scale', 0x1f191d),
+    abdomenStripe: paint('plaster', 0xff7b24),
+    abdomenAccent: paint('glaze', 0xff5a18),
+    legDark: paint('scale', 0x221c20),
+    legBand: paint('ashlar', 0x6b3a28),
+    jointMembrane: paint('plaster', 0x422a22),
+    tarsusClaw: paint('metal', 0x161214),
+    silkGland: paint('plaster', 0xff9a38),
+    silkCore: paint('glaze', 0xd9561a),
+    fangChitin: paint('metal', 0x221818),
+    venomTip: 0xff6e1e,
+    pedipalpMid: paint('scale', 0x352524),
+    pedipalpTip: paint('ashlar', 0x7c4630),
+    eyeRim: 0x141012,
+    eyeGloss: 0xff7218,
+    eyeGlint: 0xffe094,
+    emberVent: 0xff7018,
+  }),
+  frostsilk_lurker: Object.freeze({
+    carapaceDark: paint('scale', 0x3d637c),
+    carapaceMid: paint('scale', 0x5c8aa8),
+    carapaceHighlight: paint('glaze', 0xa6dcf2),
+    sternumPlate: paint('ashlar', 0x486e88),
+    abdomenBase: paint('scale', 0x4e7996),
+    abdomenStripe: paint('glaze', 0xd4f2ff),
+    abdomenAccent: paint('glaze', 0x7ad4f0),
+    legDark: paint('scale', 0x426882),
+    legBand: paint('glaze', 0xb6e6fa),
+    jointMembrane: paint('plaster', 0x7ca2ba),
+    tarsusClaw: paint('glaze', 0x2d4a5e),
+    silkGland: paint('glaze', 0xe2f6ff),
+    silkCore: paint('glaze', 0x92dff8),
+    fangChitin: paint('glaze', 0x6ec6e8),
+    venomTip: 0x74ecff,
+    pedipalpMid: paint('scale', 0x5a8ca8),
+    pedipalpTip: paint('glaze', 0xc6eefe),
+    eyeRim: 0x263f52,
+    eyeGloss: 0x68e4ff,
+    eyeGlint: 0xe6fbff,
+    frostGlow: 0x82f0ff,
+  }),
 });
 
 const THROAT_HEX = 0x241621;
@@ -412,11 +458,14 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: true, nightGlow: 0.62, moodTint: 'obsidian_red' }),
 });
 
+const SPIDER_RANKS = Object.freeze(['adult', 'young', 'elite']);
+const SPIDER_FORMS = Object.freeze(['base', 'long_spinneret', 'frostsilk', 'cinderweb', 'broodmother']);
+
 export const CREATURE_FAMILY = Object.freeze({
   version: 1,
   id: 'cave_spider',
-  ranks: Object.freeze(['adult', 'young']),
-  forms: Object.freeze(['base', 'long_spinneret']),
+  ranks: SPIDER_RANKS,
+  forms: SPIDER_FORMS,
 });
 
 export const VARIANT_MATRIX = Object.freeze({
@@ -424,7 +473,7 @@ export const VARIANT_MATRIX = Object.freeze({
   familyId: 'cave_spider',
   speciesId: 'cave_spider',
   assetId: 'cfam_spider_cave_weaver',
-  coveredCount: 4,
+  coveredCount: 8,
   looks: Object.freeze([
     Object.freeze({
       key: 'adult_base',
@@ -437,6 +486,16 @@ export const VARIANT_MATRIX = Object.freeze({
       structuralSummary: 'Adult brood-weaver morph featuring swollen bilobed glistening silk-gland sacs, noticeably elongated multi-pronged rear silk spinnerets, and a ribbed dorsal silk-strand crest arching behind the opisthosoma.',
     }),
     Object.freeze({
+      key: 'adult_frostsilk',
+      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: null, form: 'frostsilk', regional: null }),
+      structuralSummary: 'Frostsilk Lurker with pale glacier-blue crystalline carapace, dorsal frost crystal ridges, and a fanned frosted spinneret plume.',
+    }),
+    Object.freeze({
+      key: 'adult_cinderweb',
+      look: Object.freeze({ familyId: 'cave_spider', rank: 'adult', specialty: null, form: 'cinderweb', regional: null }),
+      structuralSummary: 'Cinderweb Stalker with volcanic obsidian-plated carapace, glowing ember-orange seam vents, and jagged dorsal leg spine-bristles.',
+    }),
+    Object.freeze({
       key: 'young_base',
       look: Object.freeze({ familyId: 'cave_spider', rank: 'young', specialty: null, form: 'base', regional: null }),
       structuralSummary: 'Juvenile cavern weaver with scaled-down leaner carapace, lighter cavern-ochre and slate chitin striping, nimble banded legs, and short conical rear spinnerets.',
@@ -445,6 +504,16 @@ export const VARIANT_MATRIX = Object.freeze({
       key: 'young_long_spinneret',
       look: Object.freeze({ familyId: 'cave_spider', rank: 'young', specialty: null, form: 'long_spinneret', regional: null }),
       structuralSummary: 'Juvenile long-spinneret morph pairing the leaner ochre-slate juvenile carapace with swollen posterior silk-gland lobes, elongated multi-pronged spinnerets, and a nascent silk-strand crest.',
+    }),
+    Object.freeze({
+      key: 'elite_broodmother',
+      look: Object.freeze({ familyId: 'cave_spider', rank: 'elite', specialty: null, form: 'broodmother', regional: null }),
+      structuralSummary: 'Broodmother Matriarch elite with oversized bulbous amber-veined abdomen, clustered glossy egg-sacs, crowned multi-eye chitin ridge, and heavy serrated pedipalps.',
+    }),
+    Object.freeze({
+      key: 'elite_cinderweb',
+      look: Object.freeze({ familyId: 'cave_spider', rank: 'elite', specialty: null, form: 'cinderweb', regional: null }),
+      structuralSummary: 'Elite Cinderweb Stalker combining volcanic obsidian armor plating, blazing ember-orange carapace seam vents, and reinforced jagged leg spines.',
     }),
   ]),
 });
@@ -455,11 +524,13 @@ export const VARIANT_MATRIX = Object.freeze({
 
 function resolveLook(rawLook) {
   if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  const rank = SPIDER_RANKS.includes(rawLook.rank) ? rawLook.rank : 'adult';
+  const form = SPIDER_FORMS.includes(rawLook.form) ? rawLook.form : 'base';
   return {
     familyId: rawLook.familyId ?? 'cave_spider',
-    rank: rawLook.rank === 'young' ? 'young' : 'adult',
+    rank,
     specialty: null,
-    form: rawLook.form === 'long_spinneret' ? 'long_spinneret' : 'base',
+    form,
     regional: null,
   };
 }
@@ -639,21 +710,36 @@ function buildSpiderGeometrySpec(young, longSpin) {
 export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
   const look = resolveLook(ctx.look);
   const young = look.rank === 'young';
-  const longSpin = look.form === 'long_spinneret';
+  const isElite = look.rank === 'elite';
+  const isBroodmotherForm = look.form === 'broodmother';
+  const isCinderweb = look.form === 'cinderweb';
+  const isFrostsilk = look.form === 'frostsilk';
+  const longSpin = look.form === 'long_spinneret' || isBroodmotherForm || isFrostsilk;
   const biomeId = ctx.appearance?.biomeId ?? null;
-  const isVenomsilk = !young && longSpin && (biomeId === 'forest' || biomeId === 'autumn_oak_wood');
-  const isBroodmother = !young && longSpin && !isVenomsilk;
-  const isAmbushLurker = !young && !longSpin && biomeId === 'alpine_pine_ridge';
-  const pal = isVenomsilk
-    ? PALETTES.venomsilk_weaver
-    : isBroodmother
-      ? PALETTES.broodmother_matriarch
-      : isAmbushLurker
-        ? PALETTES.chitin_ambush_lurker
-        : young
-          ? PALETTES.young
-          : PALETTES.adult;
-  const spec = buildSpiderGeometrySpec(young, longSpin);
+  const isVenomsilk = !young && look.form === 'long_spinneret' && (biomeId === 'forest' || biomeId === 'autumn_oak_wood');
+  const isBroodmother = isBroodmotherForm || (!young && look.form === 'long_spinneret' && !isVenomsilk);
+  const isAmbushLurker = !young && look.form === 'base' && biomeId === 'alpine_pine_ridge';
+  const pal = isCinderweb
+    ? PALETTES.cinderweb_stalker
+    : isFrostsilk
+      ? PALETTES.frostsilk_lurker
+      : isVenomsilk
+        ? PALETTES.venomsilk_weaver
+        : isBroodmother
+          ? PALETTES.broodmother_matriarch
+          : isAmbushLurker
+            ? PALETTES.chitin_ambush_lurker
+            : young
+              ? PALETTES.young
+              : PALETTES.adult;
+  const rawSpec = buildSpiderGeometrySpec(young, longSpin);
+  const spec = isBroodmotherForm
+    ? {
+        ...rawSpec,
+        abdomenRadii: [15.5, 13.4, 18.2],
+        tailPivot: [0, 19, -33],
+      }
+    : rawSpec;
 
   const oralMeta = Object.freeze({
     back: spec.oralBack,
@@ -757,6 +843,33 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           wg.ellipsoid(ex, ey, ez, er, er * 0.88, er * 0.95, pal.eggSilk, 'fabric');
           wg.ellipsoid(ex, ey + er * 0.55, ez, er * 0.36, er * 0.34, er * 0.36, pal.eggGlow, 'emissive_rune');
         }
+        if (isBroodmotherForm) {
+          // Amber-veined side egg sacs and dorsal amber chitin seams
+          for (const s of [-1, 1]) {
+            wg.ellipsoid(s * (arx - 1.5), aby + 1.5, abz - 1, 3.8, 3.4, 4.2, pal.eggSilk, 'fabric');
+            wg.ellipsoid(s * (arx + 0.5), aby + 2.0, abz - 1, 1.8, 1.8, 2.0, pal.eggGlow, 'emissive_rune');
+            wg.sweep([[s * 4, aby + ary - 1, abz + 8, 1.4, 1.3, 1.4], [s * 12, aby + 4, abz - 4, 1.2, 1.2, 1.2]], pal.eggGlow, 'emissive_rune');
+          }
+        }
+      } else if (isCinderweb) {
+        // Volcanic obsidian dorsal plates & glowing ember-orange seam vents
+        const ventCount = isElite ? 5 : 4;
+        for (let i = 0; i < ventCount; i++) {
+          const rz = abz - 10 + i * 5;
+          wg.sweep([[0, aby + ary - 0.5, rz, 3.0, 1.8, 2.0], [0, aby + ary + 2.8, rz - 1.5, 1.1, 1.1, 1.1]], pal.carapaceHighlight, 'scale');
+          for (const s of [-1, 1]) {
+            wg.box(s * 6, aby + ary - 3.5, rz - 1, s * 10, aby + ary - 1.5, rz + 1, pal.emberVent, 'emissive_rune');
+          }
+        }
+      } else if (isFrostsilk) {
+        // Pale glacier-blue crystalline dorsal ridge shards
+        for (let i = 0; i < 4; i++) {
+          const rz = abz - 9 + i * 6;
+          wg.sweep([[0, aby + ary - 1, rz, 2.8, 2.0, 2.2], [0, aby + ary + 4.0, rz - 2.0, 1.0, 1.2, 1.0]], pal.carapaceHighlight, 'scale');
+          for (const s of [-1, 1]) {
+            wg.ellipsoid(s * 9.5, aby + 4, rz, 2.0, 3.0, 2.0, pal.silkCore, 'scale');
+          }
+        }
       } else if (isAmbushLurker) {
         // Heavy jagged stony basalt armor carapace ridges across opisthosoma
         for (let i = 0; i < 4; i++) {
@@ -853,8 +966,19 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
             [0, ty + (young ? 5.5 : 7.2), tz - spec.spinLen * 0.38, 1.6, 2.4, 2.0],
             [0, ty + (young ? 3.8 : 5.0), tz - spec.spinLen * 0.78, 1.2, 1.5, 1.5],
           ],
-          (x, y, z) => (y > ty + (young ? 4.2 : 5.5) ? pal.silkGland(x, y, z) : pal.silkCore(x, y, z))
+          (x, y, z) => (y > ty + (young ? 4.2 : 5.5) ? pal.silkGland(x, y, z) : pal.silkCore(x, y, z)),
+          'scale'
         );
+        if (isFrostsilk) {
+          // Fanned frosted crystalline spinneret plume
+          for (const s of [-1, 0, 1]) {
+            wg.sweep([
+              [s * 2.5, ty + 2.0, tz - 5, 1.3, 1.3, 1.3],
+              [s * 7.5, ty + (s === 0 ? 9.5 : 6.0), tz - spec.spinLen - 3, 0.85, 0.9, 0.85],
+            ], pal.silkGland, 'scale');
+            wg.set(s * 7.5, ty + (s === 0 ? 9.5 : 6.0), tz - spec.spinLen - 3, pal.frostGlow, 'scale');
+          }
+        }
       } else {
         // Compact base silk-gland collar and twin conical spinnerets
         const [grx, gry, grz] = spec.spinGlandR;
@@ -928,10 +1052,15 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           wg.ellipsoid(s * (coxa[0] - 1.2), coxa[1], coxa[2], 2.8, 2.5, 2.6, pal.jointMembrane);
         }
       }
-      if (isBroodmother || isAmbushLurker) {
+      if (isBroodmother || isAmbushLurker || isCinderweb) {
         // Spiked royal cephalic crown ridges atop prosoma carapace
         for (const s of [-1, 1]) {
           wg.sweep([[s * 4.5, tcy + tryR * 0.65, tcz + 1, 1.8, 1.8, 2.0], [s * 7.5, tcy + tryR + 2.8, tcz - 3, 0.9, 1.1, 1.0]], pal.carapaceHighlight, isAmbushLurker ? 'stone' : 'scale');
+        }
+        if (isBroodmotherForm) {
+          wg.sweep([[0, tcy + tryR * 0.7, tcz + 2, 2.0, 2.0, 2.0], [0, tcy + tryR + 3.0, tcz - 2, 0.9, 1.2, 1.0]], pal.eggGlow, 'scale');
+        } else if (isCinderweb) {
+          wg.box(-2, tcy + tryR - 0.5, tcz - 4, 2, tcy + tryR + 1.0, tcz + 4, pal.emberVent, 'scale');
         }
       }
     }
@@ -1138,6 +1267,12 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
         wg.sweep(pts, (x, y, z) =>
           z > spec.palpPts[2][2] - 1 ? pal.pedipalpTip(x, y, z) : Math.floor(z / 4) % 2 === 0 ? pal.pedipalpMid(x, y, z) : pal.legDark(x, y, z)
         );
+        if (isBroodmotherForm) {
+          // Heavy serrated chitin teeth crowning Broodmother pedipalps
+          for (const [px, py, pz] of spec.palpPts.slice(1)) {
+            wg.box(s * (px - 1), py + 1.5, pz - 1, s * (px + 1), py + 3.2, pz + 1, pal.carapaceHighlight, 'scale');
+          }
+        }
       }
     );
   }
@@ -1183,6 +1318,13 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
               return Math.floor(y / 5) % 2 === 0 ? pal.legDark(x, y, z) : pal.carapaceMid(x, y, z);
             }
           );
+          if (isCinderweb) {
+            // Jagged obsidian & ember leg spine-bristles along upper femur
+            const mx = (pCoxa[0] + pKnee[0]) * 0.5;
+            const my = (pCoxa[1] + pKnee[1]) * 0.5;
+            const mz = (pCoxa[2] + pKnee[2]) * 0.5;
+            wg.sweep([[mx, my + 1.5, mz, 1.3, 1.3, 1.3], [mx + s * 1.5, my + 4.0, mz, 0.7, 0.9, 0.7]], pal.emberVent, 'scale');
+          }
         }
       );
 

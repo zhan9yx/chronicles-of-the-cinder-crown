@@ -366,6 +366,31 @@ const PALETTES = Object.freeze({
     tongue: 0xe07688,
     fangIvory: 0xfaf6ec,
   }),
+  ashwing_shrieker: Object.freeze({
+    dorsalFur: paint('fur', 0x1e1b1f),
+    mantleFur: paint('fur', 0x3b3235),
+    keelFur: paint('fur', 0x523e3a),
+    bellyFur: paint('fur', 0x2c2629),
+    snoutFur: paint('fur', 0x262124),
+    patagiumMain: paint('silk', 0x292123),
+    patagiumRib: paint('silk', 0x6e3824),
+    patagiumEdge: paint('silk', 0x191416),
+    sparBone: paint('timber', 0x3c2c28),
+    earOuter: paint('fur', 0x231e21),
+    earInner: paint('glaze', 0x6b453a),
+    earRidge: paint('glaze', 0x995838),
+    noseLeaf: paint('glaze', 0x5c3c34),
+    noseCrest: paint('glaze', 0x9e5430),
+    clawIvory: paint('plaster', 0xd8c8b0),
+    clawDark: paint('ashlar', 0x3b302d),
+    eyeAmber: 0xffa624,
+    eyePupil: 0x180e0a,
+    gum: 0x2c1b18,
+    palate: 0x803228,
+    tongue: 0xd0583c,
+    fangIvory: 0xf0e0c0,
+    emberGlow: 0xff6e1e,
+  }),
 });
 
 /* ==========================================================================
@@ -375,8 +400,8 @@ const PALETTES = Object.freeze({
 export const CREATURE_FAMILY = Object.freeze({
   version: 1,
   id: 'giant_bat',
-  ranks: Object.freeze(['adult', 'young']),
-  forms: Object.freeze(['base', 'long_ear']),
+  ranks: Object.freeze(['adult', 'young', 'elite']),
+  forms: Object.freeze(['base', 'long_ear', 'ashwing', 'echo_lord', 'bloodwing']),
 });
 
 export const MOTION_PROFILE = Object.freeze({
@@ -437,7 +462,7 @@ export const VARIANT_MATRIX = Object.freeze({
   familyId: 'giant_bat',
   speciesId: 'giant_bat',
   assetId: ASSET_ID,
-  coveredCount: 4,
+  coveredCount: 7,
   looks: Object.freeze([
     Object.freeze({
       key: 'giant_bat_adult_base',
@@ -481,6 +506,42 @@ export const VARIANT_MATRIX = Object.freeze({
       }),
       summaryZh: '幼年长耳回声巨蝠：纤瘦烟灰幼体配修长深杯声呐耳廓、隆起内耳屏脊与缺刻耳轮',
     }),
+    Object.freeze({
+      key: 'giant_bat_adult_ashwing',
+      id: 'giant_bat_adult_ashwing',
+      look: Object.freeze({
+        familyId: 'giant_bat',
+        rank: 'adult',
+        specialty: null,
+        form: 'ashwing',
+        regional: null,
+      }),
+      summaryZh: '烬翼啸蝠：焦炭残破翼梢配余烬琥珀眼眸与火山灰厚绒颈领',
+    }),
+    Object.freeze({
+      key: 'giant_bat_elite_bloodwing',
+      id: 'giant_bat_elite_bloodwing',
+      look: Object.freeze({
+        familyId: 'giant_bat',
+        rank: 'elite',
+        specialty: null,
+        form: 'bloodwing',
+        regional: null,
+      }),
+      summaryZh: '血翼蝠君：猩红脉络扇形翼膜、双曲骨冠耳角、带刺拇指翼爪与绯红华贵绒领',
+    }),
+    Object.freeze({
+      key: 'giant_bat_elite_echo_lord',
+      id: 'giant_bat_elite_echo_lord',
+      look: Object.freeze({
+        familyId: 'giant_bat',
+        rank: 'elite',
+        specialty: null,
+        form: 'echo_lord',
+        regional: null,
+      }),
+      summaryZh: '深井回声领主：硕大碟状声呐巨耳、吻部与胸骨荧光青共鸣脊及半透明幽邃翼膜滚边',
+    }),
   ]),
 });
 
@@ -491,27 +552,57 @@ export const VARIANT_MATRIX = Object.freeze({
 function resolveBatMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
   const young = look.rank === 'young';
-  const longEar = look.form === 'long_ear';
+  const form = look.form ?? 'base';
+  const isBloodwingForm = form === 'bloodwing';
+  const isEchoLordForm = form === 'echo_lord';
+  const isAshwingForm = form === 'ashwing';
+  const longEar = form === 'long_ear' || isEchoLordForm;
   const biomeId = ctx.appearance?.biomeId ?? null;
-  const bloodwingLord = !young && !longEar && biomeId === 'abyssal_crag';
-  const echoScreech = !young && longEar && biomeId === 'abyssal_crag';
-  const paleSwooper = !young && longEar && !echoScreech;
-  const pal = echoScreech
-    ? PALETTES.echo_screech_stalker
-    : bloodwingLord
-      ? PALETTES.bloodwing_colony_lord
-      : paleSwooper
-        ? PALETTES.pale_cavern_swooper
-        : young
-          ? PALETTES.young
-          : PALETTES.adult;
+  const bloodwingLord = isBloodwingForm || (!young && form === 'base' && biomeId === 'abyssal_crag');
+  const echoScreech = isEchoLordForm || (!young && form === 'long_ear' && biomeId === 'abyssal_crag');
+  const paleSwooper = !young && form === 'long_ear' && !echoScreech;
+  const ashwing = isAshwingForm;
+  const pal = isEchoLordForm
+    ? {
+        ...PALETTES.echo_screech_stalker,
+        earInner: paint('glaze', 0x2f8aa8),
+        earRidge: paint('glaze', 0x48e4ff),
+        sonicGlow: 0x3ef0ff,
+        eyeAmber: 0x3ee8ff,
+      }
+    : echoScreech
+      ? PALETTES.echo_screech_stalker
+      : bloodwingLord
+        ? PALETTES.bloodwing_colony_lord
+        : ashwing
+          ? PALETTES.ashwing_shrieker
+          : paleSwooper
+            ? PALETTES.pale_cavern_swooper
+            : young
+              ? PALETTES.young
+              : PALETTES.adult;
   return {
     young,
     longEar,
+    isBloodwingForm,
+    isEchoLordForm,
+    ashwing,
     echoScreech,
     bloodwingLord,
     paleSwooper,
-    variantId: echoScreech ? 'echo_screech_stalker' : bloodwingLord ? 'bloodwing_colony_lord' : paleSwooper ? 'pale_cavern_swooper' : null,
+    variantId: isEchoLordForm
+      ? 'echo_lord'
+      : isBloodwingForm
+        ? 'bloodwing'
+        : ashwing
+          ? 'ashwing'
+          : echoScreech
+            ? 'echo_screech_stalker'
+            : bloodwingLord
+              ? 'bloodwing_colony_lord'
+              : paleSwooper
+                ? 'pale_cavern_swooper'
+                : null,
     pal,
     // Adult wingspan ~2.10m (half-span 64 voxels), Young wingspan ~1.49m (half-span 44 voxels)
     wingCuts: young ? [9, 18, 28, 37, 44] : [10, 22, 36, 51, 64],
@@ -657,6 +748,8 @@ function sculptChiropteranWing(part, s, side, morph) {
         const camber = Math.max(0.15, Math.sin(Math.PI * along));
         let prevY = top;
         for (let z = 0; z <= chord; z++) {
+          // Ragged burned notches along outer Ashwing wingtips
+          if (morph.ashwing && i === 3 && z >= chord - 4 && ((u + foldCharSeed(u)) % 3 === 0)) continue;
           const zFrac = z / Math.max(1, chord);
           const droop = camber * (3.5 * zFrac + 2.2 * Math.sin(Math.PI * zFrac));
           const nextY = Math.round(top - droop);
@@ -664,10 +757,19 @@ function sculptChiropteranWing(part, s, side, morph) {
           const isTrail = z >= chord - 2;
           const isVein = (u + z) % 5 === 0 && z > 3 && z < chord - 3;
           const tintFn = isLead || isTrail ? pal.patagiumEdge : isVein ? pal.patagiumRib : pal.patagiumMain;
+          let cellMat = 'fabric';
+          let cellHex = null;
+          if (morph.isEchoLordForm && isTrail && i >= 1) {
+            cellMat = 'fabric';
+            cellHex = 0x4ad8f0;
+          } else if (morph.ashwing && i === 3 && z >= chord - 3 && (u % 2 === 0)) {
+            cellMat = 'fabric';
+            cellHex = pal.emberGlow;
+          }
           const yMin = Math.min(prevY, nextY) - 1;
           const yMax = Math.max(prevY, nextY);
           for (let yy = yMin; yy <= yMax; yy++) {
-            point(s * u, yy, front - z, tintFn(s * u, yy, front - z), 'fabric');
+            point(s * u, yy, front - z, cellHex ?? tintFn(s * u, yy, front - z), cellMat);
           }
           prevY = nextY;
         }
@@ -721,7 +823,7 @@ function sculptChiropteranWing(part, s, side, morph) {
             [s * (wristU + 1), wy + 7 + clawBoost, wz + 7 + clawBoost, 0.9],
           ],
           pal.clawIvory,
-          morph.bloodwingLord ? 'ashlar' : 'fabric'
+          'fabric'
         );
         if (morph.bloodwingLord) {
           rod(
@@ -730,7 +832,7 @@ function sculptChiropteranWing(part, s, side, morph) {
               [s * (wristU - 2), wy + 8, wz - 4, 0.85],
             ],
             pal.clawIvory,
-            'ashlar'
+            'fabric'
           );
         }
         // Proximal anchor of Digit V at wrist boundary
@@ -799,19 +901,23 @@ function sculptChiropteranWing(part, s, side, morph) {
   }
 }
 
+function foldCharSeed(u) {
+  return Math.abs((u * 7 + 3) % 5);
+}
+
 /* ==========================================================================
  * ACOUSTIC ECHOLOCATION PINNAE (BASE VS. LONG_EAR STRUCTURAL VARIANT)
  * ========================================================================== */
 
 function sculptEcholocationEar(part, s, side, morph) {
-  const { pal, longEar, echoScreech, young, yOff } = morph;
+  const { pal, longEar, echoScreech, isEchoLordForm, young, yOff } = morph;
   const earX = young ? 6 : 7;
   const earY = 52 + yOff;
   const earZ = 36;
-  const height = echoScreech ? 31 : longEar ? (young ? 22 : 26) : young ? 12 : 14;
-  const maxWidth = echoScreech ? 9.0 : longEar ? (young ? 6.5 : 7.5) : young ? 5.0 : 6.0;
-  const tiltOut = echoScreech ? 9.5 : longEar ? 7.5 : 4.5;
-  const tiltFwd = echoScreech ? 4.5 : longEar ? 3.5 : 1.5;
+  const height = isEchoLordForm ? 33 : echoScreech ? 31 : longEar ? (young ? 22 : 26) : young ? 12 : 14;
+  const maxWidth = isEchoLordForm ? 10.5 : echoScreech ? 9.0 : longEar ? (young ? 6.5 : 7.5) : young ? 5.0 : 6.0;
+  const tiltOut = isEchoLordForm ? 11.0 : echoScreech ? 9.5 : longEar ? 7.5 : 4.5;
+  const tiltFwd = isEchoLordForm ? 5.0 : echoScreech ? 4.5 : longEar ? 3.5 : 1.5;
 
   const pivot = [s * earX, earY, earZ];
   const xLo = s < 0 ? -earX - Math.ceil(tiltOut + maxWidth) - 4 : earX - 5;
@@ -1050,6 +1156,27 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
           for (const s of [-1, 1]) {
             rod([[s * 9, c16 + 7, 17, 4.2], [s * 14, c16 + 4, 11, 3.0]], pal.mantleFur);
           }
+          if (morph.isBloodwingForm) {
+            // Regal crimson furred shoulder collar encircling upper chest
+            for (const s of [-1, 1]) {
+              rod([[s * 5, c16 + 10, 19, 3.2], [s * 11, c16 + 8, 13, 3.6], [s * 15, c16 + 5, 5, 2.8]], pal.keelFur);
+            }
+          }
+        } else if (morph.isEchoLordForm) {
+          // Bioluminescent cyan resonance ridges along sternal keel ribs
+          for (const rz of [4, 9, 14, 18]) {
+            for (const s of [-1, 1]) {
+              point(s * 3, c6 - 10, rz, pal.sonicGlow, 'fur');
+              point(s * 4, c6 - 9, rz, pal.sonicGlow, 'fur');
+            }
+          }
+        } else if (morph.ashwing) {
+          // Volcanic soot-ash fur ruff & glowing ember flecks on chest keel
+          for (const s of [-1, 1]) {
+            rod([[s * 6, c16 + 8, 18, 3.4], [s * 12, c16 + 6, 11, 3.2]], pal.mantleFur);
+          }
+          point(0, c16 - 9, 15, pal.emberGlow, 'fur');
+          point(0, c6 - 10, 9, pal.emberGlow, 'fur');
         }
       }
 
@@ -1112,8 +1239,9 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
       for (let dy = 0; dy <= h; dy++) {
         const isCrest = Math.abs(dx) <= 1 && dy >= 2;
         const fn = isCrest ? pal.noseCrest : pal.noseLeaf;
-        const nMat = morph.echoScreech && isCrest && dy >= h - 2 ? 'emissive_rune' : 'fur';
-        point(dx, leafY + dy, tipZ, morph.echoScreech && nMat === 'emissive_rune' ? pal.sonicGlow : fn(dx, leafY + dy, tipZ), nMat);
+        const nMat = 'fur';
+        const nCol = morph.echoScreech && isCrest && dy >= h - 2 ? pal.sonicGlow : fn(dx, leafY + dy, tipZ);
+        point(dx, leafY + dy, tipZ, nCol, nMat);
         if (Math.abs(dx) <= 2 && dy <= h - 1) {
           point(dx, leafY + dy, tipZ + 1, fn(dx, leafY + dy, tipZ + 1));
         }
@@ -1122,6 +1250,22 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     // Twin dark nostrils flanking leaf-nose base
     for (const s of [-1, 1]) {
       point(s * 2, leafY, tipZ + 1, pal.eyePupil);
+    }
+    if (morph.isBloodwingForm) {
+      // Twin curved bone-crown ear crests arching off cranium brow
+      for (const s of [-1, 1]) {
+        rod([
+          [s * 5, 53 + yOff, 37, 1.9],
+          [s * 9, 59 + yOff, 36, 1.5],
+          [s * 12, 64 + yOff, 33, 0.9],
+        ], pal.clawIvory, 'fur');
+      }
+    } else if (morph.isEchoLordForm) {
+      // Bioluminescent cyan resonance ridge crest sweeping back along snout midline
+      for (let z = 39; z <= tipZ - 1; z += 2) {
+        const [ry] = sections(z);
+        point(0, Math.round(ry) + 8, z, pal.sonicGlow, 'fur');
+      }
     }
 
     // Option B Living Nocturnal Eyes at exact original coordinates

@@ -185,6 +185,18 @@ const rustedIron = paint('metal', 0x7c462a);
 const tarnishedBrass = paint('metal', 0xc4933f);
 const agedBone = paint('plaster', 0xe2d8c0);
 
+const frostHideMain = paint('ashlar', 0x7190a8);
+const frostHideShadow = paint('ashlar', 0x4d6579);
+const frostHideBelly = paint('plaster', 0xbad0de);
+const frostBone = paint('ashlar', 0xdde8f2);
+const glacierIce = paint('glaze', 0x9ce4ff);
+const glacierIceTip = paint('glaze', 0xd6f6ff);
+const tundraFurLight = paint('fur', 0xe0ebf2);
+const tundraFurMid = paint('fur', 0x9cb2c4);
+const frostIron = paint('metal', 0x4b6072);
+const warChiefLeather = paint('fur', 0x3b261c);
+const FROST_EYE_HEX = 0x5ce8ff;
+
 const THROAT_HEX = 0x341c28;
 const PALATE_HEX = 0x8d3848;
 const GUM_HEX = 0x5f2331;
@@ -323,16 +335,23 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.52,
 });
 
+const RANKS = Object.freeze(['common', 'veteran', 'elite']);
+const FORMS = Object.freeze(['base', 'broad_shoulders', 'warchief', 'frostcrag']);
+
 export const CREATURE_FAMILY = Object.freeze({
   version: 1,
   id: 'ogre',
-  ranks: Object.freeze(['common', 'veteran']),
-  forms: Object.freeze(['base', 'broad_shoulders']),
+  ranks: RANKS,
+  forms: FORMS,
   looks: Object.freeze([
     Object.freeze({ familyId: 'ogre', rank: 'common', specialty: null, form: 'base', regional: 'thick_ruff' }),
     Object.freeze({ familyId: 'ogre', rank: 'common', specialty: null, form: 'broad_shoulders', regional: 'thick_ruff' }),
     Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: null, form: 'base', regional: 'thick_ruff' }),
     Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: null, form: 'broad_shoulders', regional: 'thick_ruff' }),
+    Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'warchief', regional: null }),
+    Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'frostcrag', regional: null }),
+    Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'warchief', regional: 'thick_ruff' }),
+    Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'frostcrag', regional: 'thick_ruff' }),
   ]),
 });
 
@@ -341,7 +360,7 @@ export const VARIANT_MATRIX = Object.freeze({
   familyId: 'ogre',
   speciesId: 'ogre',
   assetId: 'cfam_ogre_crag_brute',
-  coveredCount: 8,
+  coveredCount: 12,
   looks: Object.freeze([
     Object.freeze({
       key: 'common_base_plain',
@@ -383,6 +402,26 @@ export const VARIANT_MATRIX = Object.freeze({
       look: Object.freeze({ familyId: 'ogre', rank: 'veteran', specialty: null, form: 'broad_shoulders', regional: 'thick_ruff' }),
       structuralSummary: 'Peak alpine veteran hulk combining widened hunched deltoid shelves, bony shoulder calluses, shaggy frost-pelt mantle, scarred hide, trophy gut-plate belt, and bone-ringed bracers.',
     }),
+    Object.freeze({
+      key: 'elite_warchief_plain',
+      look: Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'warchief', regional: null }),
+      structuralSummary: 'Ogre War-Chief elite wearing a spiked iron jaw-guard, trophy-skull shoulder pauldron, heavy riveted iron belt-buckler, and twin braided tusk-horns.',
+    }),
+    Object.freeze({
+      key: 'elite_frostcrag_plain',
+      look: Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'frostcrag', regional: null }),
+      structuralSummary: 'Frostcrag Tyrant elite with glacier-pale blue-slate hide, frosted mammoth-bone shoulder crest, icicle-crusted iron bracers, and thick tundra fur mantle.',
+    }),
+    Object.freeze({
+      key: 'elite_warchief_thick_ruff',
+      look: Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'warchief', regional: 'thick_ruff' }),
+      structuralSummary: 'Alpine Ogre War-Chief layering a shaggy frost-pelt mantle beneath the trophy-skull pauldron, spiked jaw-guard, iron belt-buckler, and braided tusk-horns.',
+    }),
+    Object.freeze({
+      key: 'elite_frostcrag_thick_ruff',
+      look: Object.freeze({ familyId: 'ogre', rank: 'elite', specialty: null, form: 'frostcrag', regional: 'thick_ruff' }),
+      structuralSummary: 'Peak Frostcrag Tyrant combining glacier-pale slate hide, frosted mammoth-bone crest, icicle-crusted bracers, and double-layered alpine tundra fur ruff.',
+    }),
   ]),
 });
 
@@ -392,11 +431,13 @@ export const VARIANT_MATRIX = Object.freeze({
 
 function resolveLook(rawLook) {
   if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  const rank = RANKS.includes(rawLook.rank) ? rawLook.rank : 'common';
+  const form = FORMS.includes(rawLook.form) ? rawLook.form : 'base';
   return {
     familyId: rawLook.familyId ?? 'ogre',
-    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
+    rank,
     specialty: null,
-    form: rawLook.form === 'broad_shoulders' ? 'broad_shoulders' : 'base',
+    form,
     regional: rawLook.regional === 'thick_ruff' ? 'thick_ruff' : null,
   };
 }
@@ -508,12 +549,24 @@ function ruffShade(x, y, z) {
 
 function buildOgreBruteRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const isVeteran = look.rank === 'veteran';
-  const isBroad = look.form === 'broad_shoulders';
-  const hasThickRuff = look.regional === 'thick_ruff';
-  const isIronClubTyrant = isVeteran && !isBroad && !hasThickRuff;
-  const isBoulderHeaver = isVeteran && isBroad && !hasThickRuff;
-  const isBoneTrophyChief = isVeteran && hasThickRuff;
+  const isElite = look.rank === 'elite';
+  const isWarChief = look.form === 'warchief';
+  const isFrostcrag = look.form === 'frostcrag';
+  const isVeteran = look.rank === 'veteran' || isElite;
+  const isBroad = look.form === 'broad_shoulders' || isWarChief || isFrostcrag;
+  const hasThickRuff = look.regional === 'thick_ruff' || isFrostcrag;
+  const isIronClubTyrant = look.rank === 'veteran' && look.form === 'base' && !hasThickRuff;
+  const isBoulderHeaver = look.rank === 'veteran' && look.form === 'broad_shoulders' && !hasThickRuff;
+  const isBoneTrophyChief = look.rank === 'veteran' && hasThickRuff;
+  const skinMain = isFrostcrag ? frostHideMain : ogreOchreHide;
+  const skinShadow = isFrostcrag ? frostHideShadow : ogreShadowHide;
+  const skinBelly = isFrostcrag ? frostHideBelly : ogreBellyHide;
+  const skinShade = isFrostcrag
+    ? (x, y, z) => (y > 74 || z < -5 ? frostHideShadow(x, y, z) : frostHideMain(x, y, z))
+    : hideShade;
+  const furMantleShade = isFrostcrag
+    ? (x, y, z) => ((Math.abs(x * 3 + z) % 5 <= 1 || y >= 80) ? tundraFurLight(x, y, z) : tundraFurMid(x, y, z))
+    : ruffShade;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
@@ -598,15 +651,24 @@ function buildOgreBruteRig(id, ctx = {}) {
         line([[s * 13, 43, 3], [s * 15, 38, 4], [s * 15, 33, 5]], agedBone, 1.5);
         box(s * 13, 41, 2, s * 15, 43, 5, rustedIron);
       }
+      if (isWarChief) {
+        // Heavy riveted iron war-chief belt-buckler shield plate
+        ellipsoid(0, 45, 16.0, 7.6, 6.2, 2.6, hammeredIron, 'forged_metal');
+        for (let bx = -6; bx <= 6; bx += 3) {
+          box(bx, 49, 17, bx + 1, 50, 18, tarnishedBrass, 'forged_metal');
+          box(bx, 40, 17, bx + 1, 41, 18, tarnishedBrass, 'forged_metal');
+        }
+        line([[-5, 44, 17], [0, 46, 18], [5, 44, 17]], agedBone, 'skin_living');
+      }
     }
   });
 
   // 2. TORSO ([0, 52, 0]) - Massive protruding pot-belly, sloping ape musculature, broad_shoulders shelves & thick_ruff mantle
   part('torso', 'pelvis', [0, 52, 0], [-27, 46, -19], [27, 87, 19], ({ set, box, ellipsoid, spine, line }) => {
     // Pelvis overlap core & massive protruding gut
-    ellipsoid(0, 52, 1.5, 12.6, 7.2, 10.2, hideShade);
-    ellipsoid(0, 56, 6.2, 14.0, 11.0, 10.8, hideShade);
-    ellipsoid(0, 54, 9.2, 11.4, 8.8, 7.6, ogreBellyHide);
+    ellipsoid(0, 52, 1.5, 12.6, 7.2, 10.2, skinShade);
+    ellipsoid(0, 56, 6.2, 14.0, 11.0, 10.8, skinShade);
+    ellipsoid(0, 54, 9.2, 11.4, 8.8, 7.6, skinBelly);
 
     // Barrel ribcage & hunched ape-like upper back
     spine(
@@ -617,15 +679,15 @@ function buildOgreBruteRig(id, ctx = {}) {
         [0, 75, -0.5, 12.2],
         [0, 79, 1.0, 8.6],
       ],
-      hideShade
+      skinShade
     );
-    ellipsoid(0, 69, 0.5, 15.6, 10.0, 11.2, hideShade);
-    ellipsoid(0, 75, -4.2, 13.2, 8.4, 8.4, ogreShadowHide);
+    ellipsoid(0, 69, 0.5, 15.6, 10.0, 11.2, skinShade);
+    ellipsoid(0, 75, -4.2, 13.2, 8.4, 8.4, skinShadow);
 
     // Heavy drooping pectoral shelves & navel crease
     for (const s of [-1, 1]) {
-      ellipsoid(s * 7.5, 67, 7.5, 6.6, 5.2, 4.8, ogreOchreHide);
-      ellipsoid(s * 16.5, 72, 0, 6.6, 6.4, 6.4, ogreOchreHide);
+      ellipsoid(s * 7.5, 67, 7.5, 6.6, 5.2, 4.8, skinMain);
+      ellipsoid(s * 16.5, 72, 0, 6.6, 6.4, 6.4, skinMain);
     }
     box(-1, 53, 15, 1, 54, 16, ogreShadowHide);
 
@@ -662,7 +724,7 @@ function buildOgreBruteRig(id, ctx = {}) {
             if (z > 4 && Math.abs(x) < 5) continue;
             const rad = Math.hypot(x / 12.6, (z + 1.5) / 10.4);
             if (rad >= 0.64 && rad <= 1.06) {
-              set(x, y, z, ruffShade(x, y, z));
+              set(x, y, z, furMantleShade(x, y, z));
             }
           }
         }
@@ -676,7 +738,7 @@ function buildOgreBruteRig(id, ctx = {}) {
           const arch = (isBroad ? 81 : 79) - Math.round(0.24 * Math.abs(x) + (z < -6 ? 2 : 0));
           const shaggy = (Math.abs(x * 5 + z * 3) % 3);
           for (let t = 0; t <= 3 + shaggy; t += 1) {
-            set(x, arch - t, z, ruffShade(x, arch - t, z));
+            set(x, arch - t, z, furMantleShade(x, arch - t, z));
           }
         }
       }
@@ -686,7 +748,7 @@ function buildOgreBruteRig(id, ctx = {}) {
         const hem = 56 + (Math.abs(x * 3 + 2) % 5);
         for (let y = hem; y <= 77; y += 1) {
           const backZ = -11 - Math.round(((77 - y) / 21) * 3.5) + tuft;
-          box(x, y, backZ - 2, x, y, backZ, ruffShade(x, y, backZ));
+          box(x, y, backZ - 2, x, y, backZ, furMantleShade(x, y, backZ));
         }
       }
     }
@@ -721,53 +783,84 @@ function buildOgreBruteRig(id, ctx = {}) {
       for (const sx of [-7, -3, 1, 5, 9]) {
         line([[sx, 76, 8], [sx, 70, 11]], agedBone, 1.1, 'ashlar');
       }
+    } else if (isWarChief) {
+      // Ogre War-Chief: oversized horned trophy-skull shoulder pauldron + spiked iron right pauldron & war-collar
+      ellipsoid(-19, 80, 0, 6.8, 5.6, 6.8, agedBone, 'skin_living');
+      box(-22, 79, 5, -20, 81, 7, darkRawhide);
+      box(-17, 79, 5, -15, 81, 7, darkRawhide);
+      line([[-21, 82, 2], [-26, 86, 6]], agedBone, 1.6, 'skin_living');
+      line([[-16, 82, 2], [-13, 86, 6]], agedBone, 1.5, 'skin_living');
+      ellipsoid(19, 79, 0, 6.4, 4.8, 6.8, hammeredIron, 'forged_metal');
+      line([[18, 82, -1], [23, 86, -2]], rustedIron, 1.5, 'forged_metal');
+      line([[22, 81, 3], [26, 84, 5]], hammeredIron, 1.2, 'forged_metal');
+      for (const sx of [-6, -2, 2, 6]) {
+        box(sx - 1, 75, 9, sx + 1, 78, 12, tarnishedBrass, 'forged_metal');
+      }
+    } else if (isFrostcrag) {
+      // Frostcrag Tyrant: frosted mammoth-bone shoulder crest arching over tundra mantle with glacier ice spikes
+      for (const s of [-1, 1]) {
+        ellipsoid(s * 17, 81, -1, 6.4, 4.8, 6.6, frostBone, 'skin_living');
+        line([[s * 15, 83, -2], [s * 22, 86, -3]], frostBone, 2.0, 'skin_living');
+        line([[s * 19, 83, 1], [s * 24, 86, 4]], glacierIce, 1.4, 'ice');
+        line([[s * 12, 83, -6], [s * 16, 86, -11]], glacierIceTip, 1.3, 'ice');
+      }
+      box(-8, 76, 8, 8, 81, 11, frostIron, 'skin_living');
+      box(-3, 77, 10, 3, 80, 12, glacierIce, 'ice');
+      if (look.regional === 'thick_ruff') {
+        // Extra layered blizzard-pelt dorsal tail & high alpine fur collar crest for regional thick_ruff
+        for (let x = -14; x <= 14; x += 1) {
+          const fringe = 48 + (Math.abs(x * 3) % 4);
+          box(x, fringe, -17, x, 58, -14, tundraFurLight, 'skin_living');
+        }
+        box(-11, 82, -13, 11, 86, -8, tundraFurMid, 'skin_living');
+      }
     }
   });
 
   // 3. NECK_0 ([0, 78, 1]) - Thick forward-pitched bull neck
   part('neck_0', 'torso', [0, 78, 1], [-12, 72, -10], [12, 90, 12], ({ ellipsoid, spine }) => {
-    ellipsoid(0, 78, 1, 8.6, 6.2, 8.0, hideShade);
+    ellipsoid(0, 78, 1, 8.6, 6.2, 8.0, skinShade);
     spine(
       [
         [0, 77, 0.5, 8.4],
         [0, 81, 1.8, 7.6],
         [0, 84, 3.0, 7.4],
       ],
-      hideShade
+      skinShade
     );
-    ellipsoid(0, 84, 3, 7.4, 5.8, 7.2, hideShade);
-    ellipsoid(0, 81, -5.5, 4.2, 4.2, 3.8, ogreShadowHide);
+    ellipsoid(0, 84, 3, 7.4, 5.8, 7.2, skinShade);
+    ellipsoid(0, 81, -5.5, 4.2, 4.2, 3.8, skinShadow);
     if (hasThickRuff) {
-      ellipsoid(0, 78, -1.5, 10.6, 4.2, 8.6, ruffShade);
+      ellipsoid(0, 78, -1.5, 10.6, 4.2, 8.6, furMantleShade);
     }
   });
 
   // 4. HEAD ([0, 84, 3]) - Bull-necked cranium, heavy brow, deeply vaulted oral cavity & sealed dark pharynx
-  part('head', 'neck_0', [0, 84, 3], [-14, 79, -9], [14, 102, 22], ({ set, box, clear, ellipsoid, spine, line }) => {
-    ellipsoid(0, 84, 3, 7.4, 5.8, 7.2, hideShade);
+  part('head', 'neck_0', [0, 84, 3], [isWarChief ? -18 : -14, 79, -9], [isWarChief ? 18 : 14, isWarChief || isFrostcrag ? 109 : 102, 22], ({ set, box, clear, ellipsoid, spine, line }) => {
+    ellipsoid(0, 84, 3, 7.4, 5.8, 7.2, skinShade);
 
     // Heavy low-domed ogre cranium & thick jowls
-    ellipsoid(0, 92, 2.5, 9.8, 8.8, 9.6, hideShade);
-    ellipsoid(0, 97, 0.5, 7.8, 4.6, 7.4, ogreShadowHide);
+    ellipsoid(0, 92, 2.5, 9.8, 8.8, 9.6, skinShade);
+    ellipsoid(0, 97, 0.5, 7.8, 4.6, 7.4, skinShadow);
     for (const s of [-1, 1]) {
-      ellipsoid(s * 7.2, 90, 6.5, 4.8, 4.4, 5.0, ogreOchreHide);
-      ellipsoid(s * 9.5, 91, 3.0, 4.2, 4.2, 4.2, ogreShadowHide);
-      ellipsoid(s * 5.0, 86, 5.5, 4.6, 4.4, 4.6, ogreShadowHide);
+      ellipsoid(s * 7.2, 90, 6.5, 4.8, 4.4, 5.0, skinMain);
+      ellipsoid(s * 9.5, 91, 3.0, 4.2, 4.2, 4.2, skinShadow);
+      ellipsoid(s * 5.0, 86, 5.5, 4.6, 4.4, 4.6, skinShadow);
     }
-    box(-7, 82, 0, 7, 92, 10, ogreShadowHide);
+    box(-7, 82, 0, 7, 92, 10, skinShadow);
 
     // Upper snout & broad flattened nose bridge
     for (let z = 10; z <= 20; z += 1) {
       const t = (z - 10) / 10;
       const hw = Math.round(7.6 - 2.4 * t);
       const topY = Math.round(95.0 - 2.4 * t);
-      box(-hw, 87, z, hw, topY, z, ogreOchreHide);
+      box(-hw, 87, z, hw, topY, z, skinMain);
     }
 
     // Broad bulbous ogre nose with flared nostrils
-    ellipsoid(0, 92.0, 18.5, 3.6, 2.6, 3.0, ogreCallusSkin);
+    ellipsoid(0, 92.0, 18.5, 3.6, 2.6, 3.0, isFrostcrag ? skinShadow : ogreCallusSkin);
     for (const s of [-1, 1]) {
-      box(s * 2, 90, 19, s * 3, 91, 20, ogreShadowHide);
+      box(s * 2, 90, 19, s * 3, 91, 20, skinShadow);
       set(s * 2, 90, 20, THROAT_HEX);
     }
 
@@ -781,17 +874,17 @@ function buildOgreBruteRig(id, ctx = {}) {
           [s * 5.0, 96.5, 13.5, 2.4],
           [s * 8.8, 95.0, 9.5, 2.2],
         ],
-        ogreCallusSkin
+        isFrostcrag ? skinShadow : ogreCallusSkin
       );
       // Clear forward snout aperture so eyes are unobstructed from +Z front closeup
       clear(x0, 91, 16, x1, 95, 22);
       // Solid dark orbital backing wall (z = 16)
       box(x0, 92, 16, x1, 95, 16, EYE_PUPIL_HEX);
       // Lower eyelid rim (y = 91..92) & upper brow eyelid rim (y = 95)
-      box(x0, 91, 17, x1, 92, 19, ogreCallusSkin, 'eyelid_skin');
-      box(x0, 95, 17, x1, 95, 20, ogreCallusSkin, 'eyelid_skin');
-      // Amber cornea aligned cleanly on y = 93..94 (survives both LOD0 and LOD1 downsample)
-      box(x0, 93, 17, x1, 94, 19, EYE_SCLERA_HEX, 'eye_cornea');
+      box(x0, 91, 17, x1, 92, 19, isFrostcrag ? skinShadow : ogreCallusSkin, 'eyelid_skin');
+      box(x0, 95, 17, x1, 95, 20, isFrostcrag ? skinShadow : ogreCallusSkin, 'eyelid_skin');
+      // Amber or glacier-cyan cornea aligned cleanly on y = 93..94 (survives both LOD0 and LOD1 downsample)
+      box(x0, 93, 17, x1, 94, 19, isFrostcrag ? FROST_EYE_HEX : EYE_SCLERA_HEX, 'eye_cornea');
       // Crisp dark pupil & catchlight
       box(s * 4, 93, 19, s * 4, 94, 19, EYE_PUPIL_HEX, 'eye_cornea');
       set(s * 5, 94, 19, 0xfaf5e4, 'eye_cornea');
@@ -846,8 +939,27 @@ function buildOgreBruteRig(id, ctx = {}) {
           }
         }
       }
-      box(-3, 96, 11, 3, 99, 13, hammeredIron);
-      box(-1, 97, 13, 1, 98, 13, tarnishedBrass);
+      box(-3, 96, 11, 3, 99, 13, isFrostcrag ? frostIron : hammeredIron, isFrostcrag ? 'skin_living' : 'forged_metal');
+      box(-1, 97, 13, 1, 98, 13, isFrostcrag ? glacierIce : tarnishedBrass, isFrostcrag ? 'ice' : 'forged_metal');
+    }
+    if (isWarChief) {
+      // Twin braided tusk-horns arching symmetrically upward from skull brow
+      for (const s of [-1, 1]) {
+        spine([
+          [s * 7, 96, 5, 2.5],
+          [s * 12, 100, 7, 2.2],
+          [s * 16, 105, 9, 1.5],
+        ], agedBone, 24, 'skin_living');
+        box(s < 0 ? -13 : 10, 98, 5, s < 0 ? -10 : 13, 101, 8, warChiefLeather, 'skin_living');
+        box(s < 0 ? -10 : 8, 96, 4, s < 0 ? -8 : 10, 98, 6, tarnishedBrass, 'forged_metal');
+      }
+      box(-4, 99, 10, 4, 101, 12, hammeredIron, 'forged_metal');
+      box(-1, 100, 11, 1, 102, 12, rustedIron, 'forged_metal');
+    } else if (isFrostcrag) {
+      // Jagged glacier ice-shard brow crown
+      for (const [cx, cy, cz, ch] of [[-5, 98, 7, 3], [0, 99, 8, 4], [5, 98, 7, 3]]) {
+        box(cx - 1, cy, cz - 1, cx + 1, cy + ch, cz + 1, glacierIce, 'ice');
+      }
     }
   });
 
@@ -855,7 +967,7 @@ function buildOgreBruteRig(id, ctx = {}) {
   part('jaw', 'head', [0, 86, 6], [-9, 79, 4], [9, 92, 23], ({ set, box, ellipsoid }) => {
     // Concealed rear condyle inside head cheek/throat envelope
     box(-4, 84, 4, 4, 88, 7, GUM_HEX);
-    ellipsoid(0, 86, 6, 4.4, 2.8, 2.4, ogreShadowHide);
+    ellipsoid(0, 86, 6, 4.4, 2.8, 2.4, skinShadow);
 
     // Heavy protruding underbite mandible extending to z = 22
     for (let z = 8; z <= 22; z += 1) {
@@ -866,10 +978,10 @@ function buildOgreBruteRig(id, ctx = {}) {
         const ax = Math.abs(x);
         const onRim = ax >= hw - 1 || z >= 21;
         if (onRim) {
-          box(x, botY, z, x, 85, z, z >= 19 ? ogreOchreHide : hideShade);
-          set(x, 86, z, z >= 18 || ax >= hw - 1 ? ogreOchreHide : GUM_HEX);
+          box(x, botY, z, x, 85, z, z >= 19 ? skinMain : skinShade);
+          set(x, 86, z, z >= 18 || ax >= hw - 1 ? skinMain : GUM_HEX);
         } else {
-          box(x, botY, z, x, botY + 1, z, ogreBellyHide);
+          box(x, botY, z, x, botY + 1, z, skinBelly);
           if (ax === 0) {
             const grooveTop = z <= 14 ? 84 : 83;
             box(x, botY + 2, z, x, grooveTop, z, TONGUE_HEX);
@@ -892,6 +1004,16 @@ function buildOgreBruteRig(id, ctx = {}) {
       box(s * 2, 86, 15, s * 2, 88, 16, TEETH_HEX);
       box(s * 1, 86, 19, s * 1, 87, 20, TEETH_HEX);
     }
+    if (isWarChief) {
+      // Spiked riveted iron jaw-guard wrapped around lower outer mandible (clear of oral opening)
+      box(-6, 79, 17, 6, 84, 22, hammeredIron, 'forged_metal');
+      box(-7, 80, 12, -5, 84, 18, hammeredIron, 'forged_metal');
+      box(5, 80, 12, 7, 84, 18, hammeredIron, 'forged_metal');
+      for (const sx of [-4, 0, 4]) {
+        box(sx, 81, 22, sx, 83, 23, rustedIron, 'forged_metal');
+      }
+      box(-2, 80, 22, 2, 82, 23, tarnishedBrass, 'forged_metal');
+    }
   });
 
   // 6-17. PAIRED EARS, ARMS, FOREARMS/FISTS, THIGHS, CALVES & BROAD BARE FEET
@@ -902,16 +1024,16 @@ function buildOgreBruteRig(id, ctx = {}) {
     const earLoX = s < 0 ? -16 : 6;
     const earHiX = s < 0 ? -6 : 16;
     part('ear_' + side, 'head', [s * 9, 91, 3], [earLoX, 86, -3], [earHiX, 96, 7], ({ box, ellipsoid, spine }) => {
-      ellipsoid(s * 9, 91, 3, 3.8, 3.8, 3.6, ogreOchreHide);
+      ellipsoid(s * 9, 91, 3, 3.8, 3.8, 3.6, skinMain);
       spine(
         [
           [s * 9, 91, 3, 2.8],
           [s * 12.5, 92, 1.5, 2.6],
           [s * 14.5, 91.5, 0, 2.1],
         ],
-        ogreOchreHide
+        skinMain
       );
-      box(s * 11, 89, 0, s * 13, 92, 2, ogreShadowHide);
+      box(s * 11, 89, 0, s * 13, 92, 2, skinShadow);
       if (isVeteran && s > 0) {
         box(s * 12, 88, 0, s * 13, 90, 2, tarnishedBrass);
       }
@@ -923,10 +1045,10 @@ function buildOgreBruteRig(id, ctx = {}) {
     part('arm_' + side + '_upper', 'torso', [s * 17, 72, 0], [armUpLoX, 46, -10], [armUpHiX, 82, 10], ({ box, ellipsoid, spine, line }) => {
       const deltRx = isBroad ? 7.6 : 6.4;
       const deltRy = isBroad ? 7.0 : 6.2;
-      ellipsoid(s * 17, 72, 0, deltRx, deltRy, 6.6, ogreOchreHide);
+      ellipsoid(s * 17, 72, 0, deltRx, deltRy, 6.6, skinMain);
       if (isBroad) {
-        ellipsoid(s * 21.5, 73, -0.5, 6.2, 6.2, 6.4, ogreOchreHide);
-        ellipsoid(s * 23.0, 77.5, -1.0, 3.0, 2.6, 3.0, ogreBoneCallus);
+        ellipsoid(s * 21.5, 73, -0.5, 6.2, 6.2, 6.4, skinMain);
+        ellipsoid(s * 23.0, 77.5, -1.0, 3.0, 2.6, 3.0, isFrostcrag ? frostBone : ogreBoneCallus);
       }
       spine(
         [
@@ -934,16 +1056,16 @@ function buildOgreBruteRig(id, ctx = {}) {
           [s * 20.0, 62, 1.0, 5.8],
           [s * 22.0, 52, 2.0, 5.6],
         ],
-        hideShade
+        skinShade
       );
-      ellipsoid(s * 22, 52, 2, 5.6, 5.6, 5.6, ogreShadowHide);
+      ellipsoid(s * 22, 52, 2, 5.6, 5.6, 5.6, skinShadow);
 
       if (hasThickRuff) {
         for (let z = -7; z <= 6; z += 1) {
           for (let dx = 0; dx <= (isBroad ? 10 : 7); dx += 1) {
             const x = s * (15 + dx);
             const yTop = (isBroad ? 79 : 77) - Math.round(dx * 0.65);
-            box(x, yTop - 4, z, x, yTop, z, ruffShade(x, yTop, z));
+            box(x, yTop - 4, z, x, yTop, z, furMantleShade(x, yTop, z));
           }
         }
       }
@@ -951,7 +1073,7 @@ function buildOgreBruteRig(id, ctx = {}) {
       if (isVeteran) {
         line([[s * 17, 67, 5], [s * 21, 61, 6]], ogreScarHide, 1.4);
         ellipsoid(s * 20, 61, 1.0, 6.2, 2.6, 6.2, darkRawhide);
-        box(s * 25, 60, -1, s * 26, 62, 2, rustedIron);
+        box(s * 25, 60, -1, s * 26, 62, 2, isFrostcrag ? frostIron : rustedIron, 'skin_living');
       }
     });
 
@@ -961,18 +1083,32 @@ function buildOgreBruteRig(id, ctx = {}) {
     const armHiZ = (isIronClubTyrant || isBoneTrophyChief) && s > 0 ? 34 : 14;
     const armLoZ = (isIronClubTyrant || isBoneTrophyChief) && s > 0 ? -14 : -6;
     part('arm_' + side + '_lower', 'arm_' + side + '_upper', [s * 22, 52, 2], [armLoX, 24, armLoZ], [armHiX, 59, armHiZ], ({ box, ellipsoid, spine, line }) => {
-      ellipsoid(s * 22, 52, 2, 5.6, 5.6, 5.6, ogreShadowHide);
+      ellipsoid(s * 22, 52, 2, 5.6, 5.6, 5.6, skinShadow);
       spine(
         [
           [s * 22.0, 52, 2.0, 5.4],
           [s * 22.8, 43, 4.2, 5.2],
           [s * 23.0, 34, 6.5, 5.3],
         ],
-        hideShade
+        skinShade
       );
 
-      // Veteran bone-ringed bracers
-      if (isVeteran) {
+      // Veteran bone-ringed bracers / Frostcrag icicle-crusted iron bracers
+      if (isFrostcrag) {
+        spine(
+          [
+            [s * 22.4, 49, 3.0, 6.0],
+            [s * 22.9, 38, 5.5, 6.0],
+          ],
+          frostIron,
+          24,
+          'skin_living'
+        );
+        for (const [by, bz, span] of [[47, 3.4, 3], [42, 4.8, 4], [37, 6.0, 3]]) {
+          ellipsoid(s * 22.8, by, bz, 6.6, 1.4, 6.6, glacierIce, 'ice');
+          line([[s * 28, by, bz], [s * (28 + span * 0.5), by - 3, bz + 1]], glacierIceTip, 1.0, 'ice');
+        }
+      } else if (isVeteran) {
         spine(
           [
             [s * 22.4, 48, 3.0, 5.8],
@@ -983,20 +1119,20 @@ function buildOgreBruteRig(id, ctx = {}) {
         for (const [by, bz] of [[46, 3.5], [42, 4.6], [38, 5.7]]) {
           ellipsoid(s * 22.8, by, bz, 6.2, 1.3, 6.2, agedBone);
         }
-        box(s * 27, 40, 3, s * 29, 46, 6, hammeredIron, 'forged_metal');
+        box(s * 27, 40, 3, s * 29, 46, 6, hammeredIron, 'skin_living');
       } else {
         ellipsoid(s * 22.8, 40, 5.0, 5.6, 2.4, 5.6, coarseRope);
       }
 
       // Massive club-like bare ogre fist with thick gnarled knuckles & curled fingers
-      ellipsoid(s * 23.0, 30.5, 7.2, 5.2, 4.6, 5.4, ogreCallusSkin);
+      ellipsoid(s * 23.0, 30.5, 7.2, 5.2, 4.6, 5.4, skinShadow);
       // Heavy thumb tucked along inner front
-      ellipsoid(s * 19.2, 30.0, 10.2, 2.6, 2.6, 3.2, ogreOchreHide);
-      box(s * 18, 29, 11, s * 19, 31, 12, ogreBoneCallus);
+      ellipsoid(s * 19.2, 30.0, 10.2, 2.6, 2.6, 3.2, skinMain);
+      box(s * 18, 29, 11, s * 19, 31, 12, isFrostcrag ? frostBone : ogreBoneCallus);
       // Curled club fingers & knuckle ridges
       for (const fz of [5, 7, 9, 11]) {
-        box(s * 21, 26, fz, s * 26, 29, fz + 1, ogreOchreHide);
-        box(s * 25, 28, fz, s * 27, 30, fz + 1, ogreCallusSkin);
+        box(s * 21, 26, fz, s * 26, 29, fz + 1, skinMain);
+        box(s * 25, 28, fz, s * 27, 30, fz + 1, skinShadow);
       }
       if (isIronClubTyrant && s > 0) {
         // Massive iron-studded gnarled log war-club gripped in right fist!
@@ -1016,27 +1152,27 @@ function buildOgreBruteRig(id, ctx = {}) {
     const legUpLoX = s < 0 ? -19 : 2;
     const legUpHiX = s < 0 ? -2 : 19;
     part('leg_' + side + '_upper', 'pelvis', [s * 10, 40, 0], [legUpLoX, 17, -9], [legUpHiX, 47, 10], ({ box, ellipsoid, spine }) => {
-      ellipsoid(s * 10, 40, 0, 6.8, 6.4, 6.6, mammothHide);
+      ellipsoid(s * 10, 40, 0, 6.8, 6.4, 6.6, isFrostcrag ? tundraFurMid : mammothHide);
       spine(
         [
           [s * 10, 40, 0, 6.6],
           [s * 10, 31, 1.2, 6.1],
           [s * 10, 23, 2.0, 5.8],
         ],
-        hideShade
+        skinShade
       );
       spine(
         [
           [s * 10, 39, 0, 7.0],
           [s * 10, 33, 1.0, 6.4],
         ],
-        mammothHide
+        isFrostcrag ? tundraFurMid : mammothHide
       );
-      ellipsoid(s * 10, 23, 2, 5.8, 5.8, 5.8, ogreOchreHide);
+      ellipsoid(s * 10, 23, 2, 5.8, 5.8, 5.8, skinMain);
 
       if (isVeteran) {
         box(s * 13, 27, -3, s * 16, 36, 4, darkRawhide);
-        box(s * 9, 22, 6, s * 13, 27, 8, rustedIron);
+        box(s * 9, 22, 6, s * 13, 27, 8, isFrostcrag ? frostIron : rustedIron, 'skin_living');
       }
     });
 
@@ -1044,34 +1180,34 @@ function buildOgreBruteRig(id, ctx = {}) {
     const legLoX = s < 0 ? -18 : 2;
     const legHiX = s < 0 ? -2 : 18;
     part('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 10, 23, 2], [legLoX, 2, -8], [legHiX, 30, 10], ({ ellipsoid, spine }) => {
-      ellipsoid(s * 10, 23, 2, 5.7, 5.7, 5.7, ogreOchreHide);
+      ellipsoid(s * 10, 23, 2, 5.7, 5.7, 5.7, skinMain);
       spine(
         [
           [s * 10, 23, 2.0, 5.5],
           [s * 10, 15, 0.5, 5.1],
           [s * 10, 7, -1.0, 5.0],
         ],
-        hideShade
+        skinShade
       );
       spine(
         [
           [s * 10, 16, 0.6, 5.4],
           [s * 10, 10, -0.4, 5.3],
         ],
-        isVeteran ? darkRawhide : coarseRope
+        isFrostcrag ? tundraFurLight : (isVeteran ? darkRawhide : coarseRope)
       );
-      ellipsoid(s * 10, 7, -1, 5.0, 5.0, 5.0, ogreCallusSkin);
+      ellipsoid(s * 10, 7, -1, 5.0, 5.0, 5.0, skinShadow);
     });
 
     // Broad Flat Bare Ogre Foot grounded solidly at minY = 0 (footGap = 0)
     const footLoX = s < 0 ? -18 : 2;
     const footHiX = s < 0 ? -2 : 18;
     part('foot_' + side, 'leg_' + side + '_lower', [s * 10, 7, -1], [footLoX, 0, -8], [footHiX, 13, 14], ({ box, ellipsoid, spine }) => {
-      ellipsoid(s * 10, 7, -1, 4.9, 4.9, 4.9, ogreCallusSkin);
+      ellipsoid(s * 10, 7, -1, 4.9, 4.9, 4.9, skinShadow);
       // Thick calloused flat sole grounded across y = 0..1
-      box(s * 10 - 5, 0, -6, s * 10 + 5, 1, 8, ogreCallusSkin);
-      box(s * 10 - 5, 1, -6, s * 10 + 5, 4, 7, ogreOchreHide);
-      box(s * 10 - 4, 4, -5, s * 10 + 4, 6, 4, ogreOchreHide);
+      box(s * 10 - 5, 0, -6, s * 10 + 5, 1, 8, skinShadow);
+      box(s * 10 - 5, 1, -6, s * 10 + 5, 4, 7, skinMain);
+      box(s * 10 - 4, 4, -5, s * 10 + 4, 6, 4, skinMain);
       // Four stubby broad bare ogre toes with horn toenails grounded at y = 0
       for (const dx of [-4, -1, 1, 4]) {
         const tx = s * 10 + dx;
@@ -1081,10 +1217,10 @@ function buildOgreBruteRig(id, ctx = {}) {
             [tx, 2, 6, 1.8],
             [tx, 1, reach - 1, 1.6],
           ],
-          ogreOchreHide
+          skinMain
         );
-        box(tx - 1, 0, 6, tx + 1, 2, reach - 1, ogreOchreHide);
-        box(tx - 1, 0, reach - 1, tx + 1, 1, reach + 1, ogreBoneCallus);
+        box(tx - 1, 0, 6, tx + 1, 2, reach - 1, skinMain);
+        box(tx - 1, 0, reach - 1, tx + 1, 1, reach + 1, isFrostcrag ? frostBone : ogreBoneCallus);
       }
     });
   }
