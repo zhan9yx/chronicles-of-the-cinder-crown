@@ -349,6 +349,16 @@ const WEAPON_STYLE_PROFILES: Dictionary = {
 	},
 }
 
+const MONSTER_WEAPON_VARIANT_STYLE_MAP: Dictionary = {
+	"goblin_shiv_flurry": "dagger_dual",
+	"orc_greataxe_cleave": "2h_greatsword",
+	"kobold_pick_thrust": "polearm_spear",
+	"boarfolk_spear_charge": "polearm_spear",
+	"skeleton_halberd_sweep": "polearm_spear",
+	"drow_crossbow_snap": "bow_ranged",
+	"troll_greatclub_overhead": "2h_hammer",
+}
+
 const SPELL_SCHOOL_ALIASES: Dictionary = {
 	"fire": "fire", "ignite": "fire", "cinder": "fire", "flame": "fire",
 	"frost": "frost", "ice": "frost", "freeze": "frost", "cold": "frost",
@@ -807,6 +817,18 @@ static func normalize_weapon_style(raw: String) -> String:
 	if key.contains("unarmed") or key.contains("fist") or key.contains("empty"):
 		return "unarmed"
 	return "1h_sword"
+
+
+static func resolve_monster_weapon_cue_style(variant_id: String, weapon_id: String = "") -> String:
+	var vkey: String = variant_id.strip_edges().to_lower()
+	if MONSTER_WEAPON_VARIANT_STYLE_MAP.has(vkey):
+		return str(MONSTER_WEAPON_VARIANT_STYLE_MAP[vkey])
+	var wkey: String = weapon_id.strip_edges().to_lower()
+	if wkey.is_empty():
+		return ""
+	if MONSTER_WEAPON_VARIANT_STYLE_MAP.has(wkey):
+		return str(MONSTER_WEAPON_VARIANT_STYLE_MAP[wkey])
+	return normalize_weapon_style(wkey)
 
 
 static func get_weapon_style_profile(style_id: String) -> Dictionary:

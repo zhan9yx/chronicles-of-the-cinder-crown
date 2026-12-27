@@ -482,9 +482,20 @@ const _V2_ELBOW_RX_MAX_RAD: float = 0.0
 const _V2_KNEE_RX_MIN_RAD: float = 0.0
 const _V2_KNEE_RX_MAX_RAD: float = 2.3038
 
+const MONSTER_WEAPON_VARIANT_IDS: Array[String] = [
+	"goblin_shiv_flurry",
+	"orc_greataxe_cleave",
+	"kobold_pick_thrust",
+	"boarfolk_spear_charge",
+	"skeleton_halberd_sweep",
+	"drow_crossbow_snap",
+	"troll_greatclub_overhead",
+]
+
 # Runtime data/motion_library/** state (auto-loaded from res://data/motion_library/*.json).
 static var _shared_library_cache: Dictionary = {}
 static var _shared_v2_program_cache: Dictionary = {}
+static var _shared_monster_weapon_variants_cache: Dictionary = {}
 
 const _MOTION_LIBRARY_LEGACY_TO_CANONICAL: Dictionary = {
 	"idle": "idle_alert",
@@ -667,6 +678,17 @@ var _v2_last_pre_ik_snapshot: Dictionary = {}
 var _v2_crossfade_from: Dictionary = {}
 var _v2_crossfade_duration: float = 0.0
 var _v2_crossfade_elapsed: float = 0.0
+
+# Lazy-loaded monsterWeaponVariants state from combat_sets.json (kept separate from 14 canonical combatSets).
+var _monster_weapon_variants_loaded: bool = false
+var _monster_weapon_variants_by_id: Dictionary = {}
+var _active_weapon_id: String = ""
+var _active_combat_set: String = ""
+var _active_monster_weapon_variant_id: String = ""
+var _cue_has_weapon_id: bool = false
+var _cue_has_combat_set: bool = false
+var _cue_weapon_id: String = ""
+var _cue_combat_set: String = ""
 
 
 func _init() -> void:
@@ -1478,6 +1500,13 @@ func bind_target(target_root: Node3D) -> void:
 	_clear_skeleton_groups()
 	_applied_bone_eulers.clear()
 	_has_explicit_dimensions = false
+	_cue_has_weapon_id = false
+	_cue_has_combat_set = false
+	_cue_weapon_id = ""
+	_cue_combat_set = ""
+	_active_weapon_id = ""
+	_active_combat_set = ""
+	_active_monster_weapon_variant_id = ""
 	if _target_root == null:
 		return
 
@@ -1501,6 +1530,7 @@ func bind_target(target_root: Node3D) -> void:
 	_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
+	_sync_active_monster_weapon_context()
 
 	_bound_shader_materials.clear()
 	_cache_shader_materials(_target_root)
@@ -1523,6 +1553,7 @@ func set_creature_context(family_id: String, ambient_light: float = 0.75, alertn
 	_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
+	_sync_active_monster_weapon_context()
 
 
 func set_archetype_context(
@@ -1601,15 +1632,45 @@ func get_body_dimensions() -> Dictionary:
 
 
 func get_attack_timing(style_override: String = "") -> Dictionary:
+	_sync_active_monster_weapon_context()
 	var style: String = style_override.strip_edges().to_lower()
+	var variant_id: String = ""
 	if style.is_empty():
 		style = _attack_style
+		variant_id = _active_monster_weapon_variant_id
+	elif MONSTER_WEAPON_VARIANT_IDS.has(style):
+		variant_id = style
 	var kin: Dictionary = _attack_style_kinematics(style)
+	var lunge_m: float = clampf(float(kin["lunge_frac"]) * _body_length_m, 0.02, 2.40)
+	var drop_m: float = clampf(float(kin["drop_frac"]) * _body_height_m, 0.0, 0.14 * _body_height_m)
+	if not variant_id.is_empty():
+		var mv: Dictionary = get_monster_weapon_variant(variant_id)
+		if not mv.is_empty():
+			var td: Dictionary = mv.get("timingDefaultsMs", {}) as Dictionary
+			var windup_v: float = clampf(float(td.get("windupMs", 240)) / 1000.0, 0.08, 1.85)
+			var strike_v: float = clampf(float(td.get("activeMs", 160)) / 1000.0, 0.08, 0.80)
+			var recovery_v: float = clampf(float(td.get("recoveryMs", 240)) / 1000.0, 0.10, 1.80)
+			var cancel_v: float = clampf(
+				float(td.get("cancelAfterMs", int((windup_v + strike_v + recovery_v * 0.6) * 1000.0))) / 1000.0,
+				windup_v + strike_v,
+				windup_v + strike_v + recovery_v
+			)
+			return {
+				"attack_style": style,
+				"monster_weapon_variant": variant_id,
+				"cadence_scale": float(mv.get("cadenceScale", 1.0)),
+				"mass_scale": _mass_scale,
+				"windup_sec": windup_v,
+				"strike_sec": strike_v,
+				"recovery_sec": recovery_v,
+				"cancel_after_sec": cancel_v,
+				"total_sec": windup_v + strike_v + recovery_v,
+				"lunge_m": lunge_m,
+				"max_drop_m": drop_m,
+			}
 	var windup_sec: float = clampf(float(kin["windup"]) * _mass_scale, 0.14, 1.85)
 	var strike_sec: float = clampf(float(kin["strike"]) * pow(_mass_scale, 0.65), 0.09, 0.70)
 	var recovery_sec: float = clampf(float(kin["recovery"]) * _mass_scale, 0.18, 1.80)
-	var lunge_m: float = clampf(float(kin["lunge_frac"]) * _body_length_m, 0.02, 2.40)
-	var drop_m: float = clampf(float(kin["drop_frac"]) * _body_height_m, 0.0, 0.14 * _body_height_m)
 	return {
 		"attack_style": style,
 		"mass_scale": _mass_scale,
@@ -1640,7 +1701,7 @@ func has_explicit_primitive(prim: String) -> bool:
 		return true
 	if p == "roar" or p == "graze" or p == "hit_flinch" or p == "stagger" or p == "death":
 		return true
-	if p == "attack" or p.begins_with("attack_") or ATTACK_STYLES.has(p):
+	if p == "attack" or p.begins_with("attack_") or ATTACK_STYLES.has(p) or MONSTER_WEAPON_VARIANT_IDS.has(p):
 		return true
 	if p in [
 		"forage", "drink", "howl", "sound_alarm_howl", "shake_water", "groom_shake_water",
@@ -1691,6 +1752,11 @@ func apply_action_cue(cue: Dictionary) -> bool:
 
 	_last_cue_blocked = false
 	_last_block_reason = ""
+	_cue_has_weapon_id = cue.has("weapon_id")
+	_cue_weapon_id = str(cue.get("weapon_id", "")).strip_edges() if _cue_has_weapon_id else ""
+	_cue_has_combat_set = cue.has("combat_set")
+	_cue_combat_set = str(cue.get("combat_set", "")).strip_edges() if _cue_has_combat_set else ""
+	_sync_active_monster_weapon_context(cue)
 
 	if _should_use_motion_v2(prim, cue):
 		_active_primitive = prim
@@ -1851,6 +1917,7 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	var grounded_legs_locked: bool = false
 	var is_attack_clip: bool = false
 	var gel_scale: Vector3 = Vector3.ONE
+	var atk_extra: Dictionary = {}
 
 	var s: float = sin(ph)
 	var c: float = cos(ph)
@@ -1866,8 +1933,8 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		if tpl_direct.has("channels") and tpl_direct["channels"] is Dictionary:
 			return _evaluate_motion_library_template_pose(prim, tpl_direct, chan, inten, ph)
 
-	# Dispatch morphological attack styles & generic attack
-	if prim == "attack" or prim.begins_with("attack_") or ATTACK_STYLES.has(prim):
+	# Dispatch morphological attack styles, armed monster weapon variants & generic attack
+	if prim == "attack" or prim.begins_with("attack_") or ATTACK_STYLES.has(prim) or MONSTER_WEAPON_VARIANT_IDS.has(prim):
 		is_attack_clip = true
 		var atk: Dictionary = _evaluate_attack_pose(prim, inten, ph)
 		root_offset = atk["root_offset"] as Vector3
@@ -1887,6 +1954,9 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		wing_unfold = float(atk["wing_unfold"])
 		ear_twitch = float(atk["ear_twitch"])
 		core_bob = float(atk["core_bob"])
+		for extra_k: String in ["arm_euler_l", "arm_euler_r", "forearm_euler_l", "forearm_euler_r", "monster_weapon_variant", "weapon_phase"]:
+			if atk.has(extra_k):
+				atk_extra[extra_k] = atk[extra_k]
 	else:
 		match prim:
 			"idle":
@@ -3362,7 +3432,7 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		limb_stride = 0.0
 		leg_knee_flex = 0.0
 
-	return {
+	var pose_out: Dictionary = {
 		"primitive": prim,
 		"channel": chan,
 		"intensity": inten,
@@ -3397,6 +3467,10 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		"grounded_legs_locked": grounded_legs_locked,
 		"gel_scale": gel_scale,
 	}
+	if not atk_extra.is_empty():
+		for ek: Variant in atk_extra.keys():
+			pose_out[ek] = atk_extra[ek]
+	return pose_out
 
 
 func _evaluate_motion_library_template_pose(
@@ -3501,8 +3575,11 @@ func _evaluate_motion_library_template_pose(
 
 
 func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
+	_sync_active_monster_weapon_context()
+	var mv_id: String = prim if MONSTER_WEAPON_VARIANT_IDS.has(prim) else _active_monster_weapon_variant_id
+	var mv_def: Dictionary = get_monster_weapon_variant(mv_id) if not mv_id.is_empty() else {}
 	var style: String = _resolve_attack_style_from_primitive(prim)
-	var timing: Dictionary = get_attack_timing(style)
+	var timing: Dictionary = get_attack_timing(mv_id if not mv_def.is_empty() else style)
 	var w: float = float(timing["windup_sec"])
 	var s_dur: float = float(timing["strike_sec"])
 	var r_dur: float = float(timing["recovery_sec"])
@@ -3533,6 +3610,9 @@ func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
 	var wing_unfold: float = 0.0
 	var ear_twitch: float = -0.25 * inten
 	var core_bob: float = 0.0
+
+	if not mv_def.is_empty() and (prim == "attack" or prim == mv_id or prim in ["attack_charge", "attack_cleave", "attack_thrust", "attack_sweep", "attack_smash"]):
+		return _evaluate_monster_weapon_attack_pose(mv_id, mv_def, prim, inten, ph, timing, t_atk, load_w, strike_f)
 
 	if prim == "attack_charge":
 		# Active running leg drive during charge (NEVER frozen legs!)
@@ -3803,10 +3883,15 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 			var is_left: bool = side_key == "L"
 			var upper_rx: float = (arm_raise_l + arm_swing) if is_left else (arm_raise_r - arm_swing)
 			var lower_rx: float = minf(elbow_flex_l if is_left else elbow_flex_r, 0.0)
+			var upper_k: String = "arm_euler_l" if is_left else "arm_euler_r"
+			var lower_k: String = "forearm_euler_l" if is_left else "forearm_euler_r"
+			var upper_euler: Vector3 = (pose[upper_k] as Vector3) if pose.has(upper_k) else Vector3(upper_rx, 0.0, 0.0)
+			var lower_euler: Vector3 = (pose[lower_k] as Vector3) if pose.has(lower_k) else Vector3(lower_rx, 0.0, 0.0)
+			lower_euler.x = clampf(lower_euler.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
 			if not str(ac.get("upper", "")).is_empty():
-				_apply_bone_euler(str(ac["upper"]), Vector3(upper_rx, 0.0, 0.0))
+				_apply_bone_euler(str(ac["upper"]), upper_euler)
 			if not str(ac.get("lower", "")).is_empty():
-				_apply_bone_euler(str(ac["lower"]), Vector3(lower_rx, 0.0, 0.0))
+				_apply_bone_euler(str(ac["lower"]), lower_euler)
 
 		# 7. Legs (ZERO jitter in grounded idle; STRICT same-sign anatomical knee/intertarsal polarity!)
 		for leg_id: Variant in _leg_chains.keys():
@@ -4450,6 +4535,22 @@ func _lerp_pose(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 		"ear_twitch", "shell_pulse", "core_bob",
 	]:
 		out[key] = lerpf(float(a.get(key, 0.0)), float(b.get(key, 0.0)), w)
+	for pair: Array in [
+		["arm_euler_l", "arm_raise_l", false],
+		["arm_euler_r", "arm_raise_r", false],
+		["forearm_euler_l", "elbow_flex_l", true],
+		["forearm_euler_r", "elbow_flex_r", true],
+	]:
+		var e_key: String = str(pair[0])
+		var f_key: String = str(pair[1])
+		var is_elbow: bool = bool(pair[2])
+		if a.has(e_key) or b.has(e_key):
+			var va: Vector3 = (a[e_key] as Vector3) if a.has(e_key) else Vector3(float(a.get(f_key, 0.0)), 0.0, 0.0)
+			var vb: Vector3 = (b[e_key] as Vector3) if b.has(e_key) else Vector3(float(b.get(f_key, 0.0)), 0.0, 0.0)
+			var vm: Vector3 = va.lerp(vb, w)
+			if is_elbow:
+				vm.x = clampf(vm.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+			out[e_key] = vm
 	return out
 
 
@@ -5342,6 +5443,10 @@ func resolve_combat_set_v2(token: String, equipment: Dictionary = {}) -> Diction
 		return _v2_combat_by_id[key] as Dictionary
 	if _v2_combat_by_token.has(key):
 		return _v2_combat_by_token[key] as Dictionary
+	if MONSTER_WEAPON_VARIANT_IDS.has(key):
+		var mv: Dictionary = get_monster_weapon_variant(key)
+		if not mv.is_empty():
+			return mv
 	var wclass: String = str(equipment.get("weapon_class", "")).strip_edges().to_lower()
 	if not wclass.is_empty():
 		for cid_v: Variant in _v2_combat_by_id.keys():
@@ -5349,6 +5454,279 @@ func resolve_combat_set_v2(token: String, equipment: Dictionary = {}) -> Diction
 			if _v2_combat_accepts_weapon(cs, wclass):
 				return cs
 	return {}
+
+
+# ============================================================================
+# Monster Weapon-Holding Variants (combat_sets.json -> monsterWeaponVariants)
+# Kept separate from _v2_combat_by_id so combat_sets_loaded remains 14.
+# ============================================================================
+
+static func _load_monster_weapon_variants_dict(combat_sets_path: String = "res://data/motion_library/v2/combat_sets.json") -> Dictionary:
+	var candidates: Array[String] = [combat_sets_path]
+	if combat_sets_path == "res://data/motion_library/v2/combat_sets.json":
+		candidates.append("res://../data/motion_library/v2/combat_sets.json")
+	var chosen: String = ""
+	for cand: String in candidates:
+		if FileAccess.file_exists(cand):
+			chosen = cand
+			break
+	if chosen.is_empty():
+		return {}
+	if _shared_monster_weapon_variants_cache.has(chosen):
+		return _shared_monster_weapon_variants_cache[chosen] as Dictionary
+	var txt: String = FileAccess.get_file_as_string(chosen)
+	if txt.is_empty():
+		return {}
+	var parsed: Variant = JSON.parse_string(txt)
+	if not (parsed is Dictionary):
+		return {}
+	var raw: Dictionary = parsed as Dictionary
+	var raw_variants: Variant = raw.get("monsterWeaponVariants", [])
+	if not (raw_variants is Array):
+		return {}
+	var indexed: Dictionary = {}
+	for entry_v: Variant in raw_variants as Array:
+		if entry_v is Dictionary:
+			var entry: Dictionary = entry_v as Dictionary
+			var vid: String = str(entry.get("variantId", entry.get("setId", ""))).strip_edges().to_lower()
+			if not vid.is_empty():
+				indexed[vid] = entry
+	if not indexed.is_empty():
+		_shared_monster_weapon_variants_cache[chosen] = indexed
+	return indexed
+
+
+func load_monster_weapon_variants(combat_sets_path: String = "res://data/motion_library/v2/combat_sets.json") -> Dictionary:
+	_monster_weapon_variants_loaded = true
+	_monster_weapon_variants_by_id = _load_monster_weapon_variants_dict(combat_sets_path)
+	return _monster_weapon_variants_by_id.duplicate(true)
+
+
+func _ensure_monster_weapon_variants_loaded() -> void:
+	if not _monster_weapon_variants_loaded:
+		load_monster_weapon_variants("res://data/motion_library/v2/combat_sets.json")
+
+
+func get_monster_weapon_variant(variant_id: String) -> Dictionary:
+	_ensure_monster_weapon_variants_loaded()
+	var key: String = variant_id.strip_edges().to_lower()
+	if _monster_weapon_variants_by_id.has(key):
+		return (_monster_weapon_variants_by_id[key] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_monster_weapon_variant_ids() -> PackedStringArray:
+	_ensure_monster_weapon_variants_loaded()
+	var out := PackedStringArray()
+	for k: Variant in _monster_weapon_variants_by_id.keys():
+		out.append(str(k))
+	out.sort()
+	return out
+
+
+func get_active_monster_weapon_variant() -> String:
+	_sync_active_monster_weapon_context()
+	return _active_monster_weapon_variant_id
+
+
+static func _tokenize_id_words(raw: String) -> PackedStringArray:
+	return raw.strip_edges().to_lower().replace("-", "_").replace(" ", "_").replace(".", "_").split("_", false)
+
+
+static func _has_any_token_or_substr(raw: String, tokens: PackedStringArray, substrs: Array, words: Array) -> bool:
+	for sub: Variant in substrs:
+		if raw.contains(str(sub)):
+			return true
+	for w: Variant in words:
+		if tokens.has(str(w)):
+			return true
+	return false
+
+
+static func resolve_monster_weapon_variant(species_id: String, combat_set: String = "", weapon_id: String = "") -> String:
+	var sp: String = species_id.strip_edges().to_lower()
+	var cs: String = combat_set.strip_edges().to_lower()
+	var wid: String = weapon_id.strip_edges().to_lower()
+	if cs.is_empty() and wid.is_empty():
+		return ""
+	if cs == "unarmed" or cs == "none" or wid == "unarmed" or wid == "none":
+		return ""
+	if MONSTER_WEAPON_VARIANT_IDS.has(cs):
+		return cs
+	if MONSTER_WEAPON_VARIANT_IDS.has(wid):
+		return wid
+
+	var sp_tokens: PackedStringArray = _tokenize_id_words(sp)
+	var weapon_str: String = (cs + " " + wid).strip_edges()
+	var weapon_tokens: PackedStringArray = _tokenize_id_words(weapon_str)
+
+	if _has_any_token_or_substr(sp, sp_tokens, ["goblin"], ["goblin", "goblins", "goblinoid"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["dagger", "shiv", "knife", "dirk", "stiletto", "dual_blade", "1h_", "sword_shield"], ["dagger", "shiv", "knife", "dirk", "stiletto", "1h"]):
+			return "goblin_shiv_flurry"
+	if _has_any_token_or_substr(sp, sp_tokens, ["cfam_orc", "orc_"], ["orc", "orcs", "orcish", "uruk"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["2h_", "greataxe", "battleaxe", "greatsword", "claymore", "zweihander", "executionaxe", "cleave"], ["2h", "axe", "greataxe", "battleaxe", "greatsword"]):
+			return "orc_greataxe_cleave"
+	if _has_any_token_or_substr(sp, sp_tokens, ["kobold"], ["kobold", "kobolds"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["spear", "polearm", "pickaxe", "war_pick", "miner_pick", "1h_axe", "axe_1h"], ["spear", "polearm", "pike", "lance", "pick", "pickaxe"]):
+			return "kobold_pick_thrust"
+	if _has_any_token_or_substr(sp, sp_tokens, ["boarfolk", "boar_folk", "swinefolk"], ["boarfolk", "swinefolk"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["spear", "polearm", "trident", "harpoon", "halberd"], ["spear", "polearm", "pike", "lance", "trident", "harpoon", "halberd"]):
+			return "boarfolk_spear_charge"
+	if _has_any_token_or_substr(sp, sp_tokens, ["skeleton", "skeletal", "undead_guard"], ["skeleton", "skeletal"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["polearm", "halberd", "glaive", "bardiche", "scythe", "spear"], ["polearm", "halberd", "glaive", "bardiche", "scythe", "pike", "spear"]):
+			return "skeleton_halberd_sweep"
+	if _has_any_token_or_substr(sp, sp_tokens, ["dark_elf", "drow_"], ["drow"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["crossbow", "arbalest", "bow_ranged"], ["bow", "crossbow", "arbalest"]):
+			return "drow_crossbow_snap"
+	if _has_any_token_or_substr(sp, sp_tokens, ["cfam_troll", "cfam_ogre", "troll_", "ogre_"], ["troll", "trolls", "ogre", "ogres"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["warhammer", "greatmaul", "greatclub", "2h_hammer", "hammer", "club"], ["hammer", "warhammer", "maul", "greatmaul", "club", "greatclub", "mace"]):
+			return "troll_greatclub_overhead"
+	return ""
+
+
+func _sync_active_monster_weapon_context(cue: Dictionary = {}) -> void:
+	var w_id: String = ""
+	var c_set: String = ""
+	if cue.has("weapon_id"):
+		w_id = str(cue.get("weapon_id", "")).strip_edges()
+	elif _cue_has_weapon_id:
+		w_id = _cue_weapon_id
+	elif has_meta("active_weapon_id"):
+		w_id = str(get_meta("active_weapon_id", "")).strip_edges()
+	elif _target_root != null and is_instance_valid(_target_root) and _target_root.has_meta("weapon_id"):
+		w_id = str(_target_root.get_meta("weapon_id", "")).strip_edges()
+
+	if cue.has("combat_set"):
+		c_set = str(cue.get("combat_set", "")).strip_edges()
+	elif _cue_has_combat_set:
+		c_set = _cue_combat_set
+	elif has_meta("active_combat_set"):
+		c_set = str(get_meta("active_combat_set", "")).strip_edges()
+	elif _target_root != null and is_instance_valid(_target_root) and _target_root.has_meta("combat_set"):
+		c_set = str(_target_root.get_meta("combat_set", "")).strip_edges()
+
+	var sp_id: String = _family_id
+	if sp_id.is_empty() and _target_root != null and is_instance_valid(_target_root) and _target_root.has_meta("family_id"):
+		sp_id = str(_target_root.get_meta("family_id", "")).strip_edges().to_lower()
+	if sp_id.is_empty():
+		sp_id = _v2_profile_id
+
+	_active_weapon_id = w_id
+	_active_combat_set = c_set
+	_active_monster_weapon_variant_id = resolve_monster_weapon_variant(sp_id, c_set, w_id)
+
+
+func _evaluate_monster_weapon_attack_pose(
+	mv_id: String,
+	mv_def: Dictionary,
+	prim: String,
+	inten: float,
+	ph: float,
+	timing: Dictionary,
+	t_atk: float,
+	load_w: float,
+	strike_f: float
+) -> Dictionary:
+	var w: float = float(timing["windup_sec"])
+	var s_dur: float = float(timing["strike_sec"])
+	var r_dur: float = float(timing["recovery_sec"])
+	var total: float = maxf(0.05, w + s_dur + r_dur)
+	var cancel_after: float = clampf(
+		float(timing.get("cancel_after_sec", w + s_dur + r_dur * 0.6)),
+		w + s_dur + 0.01,
+		total
+	)
+	var c_phase: String = "cancel_window"
+	var c_u: float = 1.0
+	if t_atk < w:
+		c_phase = "windup"
+		c_u = clampf(t_atk / maxf(0.01, w), 0.0, 1.0)
+	elif t_atk < w + s_dur * 0.5:
+		c_phase = "active"
+		c_u = clampf((t_atk - w) / maxf(0.01, s_dur * 0.5), 0.0, 1.0)
+	elif t_atk < w + s_dur:
+		c_phase = "release"
+		c_u = clampf((t_atk - w - s_dur * 0.5) / maxf(0.01, s_dur * 0.5), 0.0, 1.0)
+	elif t_atk < cancel_after:
+		c_phase = "recovery"
+		c_u = clampf((t_atk - w - s_dur) / maxf(0.01, cancel_after - w - s_dur), 0.0, 1.0)
+	else:
+		c_phase = "cancel_window"
+		c_u = clampf((t_atk - cancel_after) / maxf(0.01, total - cancel_after), 0.0, 1.0)
+
+	var kfs: Dictionary = mv_def.get("phaseKeyframes", {}) as Dictionary
+	var two_hand_ready: bool = str(mv_def.get("grip", "one_hand")) == "two_hand"
+	var inten_w: float = clampf(inten, 0.25, 1.0)
+
+	var upper_l_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "upperArm.L", c_phase, c_u, two_hand_ready) * inten_w
+	var upper_r_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "upperArm.R", c_phase, c_u, two_hand_ready) * inten_w
+	var forearm_l_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "forearm.L", c_phase, c_u, two_hand_ready) * inten_w
+	var forearm_r_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "forearm.R", c_phase, c_u, two_hand_ready) * inten_w
+	forearm_l_e.x = clampf(forearm_l_e.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+	forearm_r_e.x = clampf(forearm_r_e.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+
+	var h: float = _body_height_m
+	var lunge_m: float = float(timing["lunge_m"])
+	var drop_m: float = float(timing["max_drop_m"])
+	var root_offset := Vector3.ZERO
+	var root_euler := Vector3.ZERO
+	var torso_euler := Vector3.ZERO
+	var head_pitch: float = 0.0
+	var head_yaw: float = 0.0
+	var jaw_open: float = 0.0
+	var tail_wag: float = 0.0
+	var limb_stride: float = 0.0
+	var leg_knee_flex: float = 0.25 * inten_w
+
+	if prim == "attack_charge":
+		var gallop_wave: float = sin(ph * 2.4)
+		root_offset = Vector3(0.0, 0.05 * h * absf(gallop_wave) - drop_m * 0.5 * load_w, lunge_m * (strike_f - 0.30 * load_w))
+		torso_euler = Vector3((0.28 * load_w + 0.16 * strike_f) * inten_w, 0.0, 0.05 * gallop_wave * inten_w)
+		head_pitch = (0.36 * load_w + 0.20 * strike_f) * inten_w
+		limb_stride = 0.78 * gallop_wave * inten_w
+		leg_knee_flex = 0.88 * inten_w
+		jaw_open = 0.32 * (load_w + strike_f) * inten_w
+		tail_wag = 0.24 * cos(ph * 2.4) * inten_w
+	else:
+		var spine_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "spine", c_phase, c_u, two_hand_ready) * inten_w
+		var chest_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "chest", c_phase, c_u, two_hand_ready) * inten_w
+		var head_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "head", c_phase, c_u, two_hand_ready) * inten_w
+		var thigh_l_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "thigh.L", c_phase, c_u, two_hand_ready) * inten_w
+		var thigh_r_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "thigh.R", c_phase, c_u, two_hand_ready) * inten_w
+		var shin_l_x: float = maxf(0.0, _v2_sample_combat_keyframe_bone(kfs, "shin.L", c_phase, c_u, two_hand_ready).x * inten_w)
+		var shin_r_x: float = maxf(0.0, _v2_sample_combat_keyframe_bone(kfs, "shin.R", c_phase, c_u, two_hand_ready).x * inten_w)
+		torso_euler = spine_e + chest_e * 0.65
+		head_pitch = head_e.x
+		head_yaw = head_e.y
+		root_offset = Vector3(0.0, maxf(-0.14 * h, -drop_m * 0.65 * load_w), lunge_m * (strike_f - 0.22 * load_w))
+		limb_stride = clampf((thigh_l_e.x - thigh_r_e.x) * 0.5, -0.75, 0.75)
+		leg_knee_flex = clampf(maxf(shin_l_x, shin_r_x), 0.18 * inten_w, 1.35)
+
+	return {
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"head_pitch": head_pitch,
+		"head_yaw": head_yaw,
+		"jaw_open": jaw_open,
+		"tail_wag": tail_wag,
+		"limb_stride": limb_stride,
+		"leg_knee_flex": leg_knee_flex,
+		"arm_raise_l": upper_l_e.x,
+		"arm_raise_r": upper_r_e.x,
+		"elbow_flex_l": forearm_l_e.x,
+		"elbow_flex_r": forearm_r_e.x,
+		"arm_euler_l": upper_l_e,
+		"arm_euler_r": upper_r_e,
+		"forearm_euler_l": forearm_l_e,
+		"forearm_euler_r": forearm_r_e,
+		"monster_weapon_variant": mv_id,
+		"weapon_phase": c_phase,
+		"wing_flap": 0.0,
+		"wing_unfold": 0.0,
+		"ear_twitch": -0.20 * inten_w,
+		"core_bob": 0.0,
+	}
 
 
 func set_motion_v2_enabled(enabled: bool) -> void:
@@ -7101,7 +7479,18 @@ func _v2_combat_accepts_weapon(cs: Dictionary, weapon_token: String) -> bool:
 
 func _v2_check_combat_capability(cs: Dictionary, topology_id: String, context: Dictionary) -> Dictionary:
 	var set_id: String = str(cs.get("setId", ""))
-	if topology_id != "humanoid":
+	var is_monster_variant: bool = cs.has("variantId")
+	var cap_sp: String = _family_id if not _family_id.is_empty() else str(context.get("profile_id", _v2_profile_id))
+	var allow_semi_humanoid_variant: bool = (
+		is_monster_variant
+		and (cs.get("bodyPlans", []) as Array).has("semi_humanoid")
+		and resolve_monster_weapon_variant(
+			cap_sp,
+			str(cs.get("baseCombatSetId", "")),
+			str(cs.get("weaponClass", ""))
+		) == set_id
+	)
+	if topology_id != "humanoid" and not allow_semi_humanoid_variant:
 		return {"ok": false, "reject_reason": "TopologyNotAllowed", "detail": "Combat set '%s' requires humanoid topology" % set_id}
 
 	var layer_id: String = str(cs.get("layerId", "upper_combat_weapon"))
@@ -7248,8 +7637,20 @@ func _v2_evaluate_combat(
 ) -> Dictionary:
 	var eq: Dictionary = context.get("equipment", {}) as Dictionary
 	var initial_set: Dictionary = resolve_combat_set_v2(token, eq)
+	var eff_body_scale: Dictionary = body_scale_profile
+	var sp_hint: String = _family_id if not _family_id.is_empty() else str(context.get("profile_id", _v2_profile_id))
+	var wid_hint: String = str(context.get("weapon_id", _active_weapon_id))
+	var mv_id: String = resolve_monster_weapon_variant(sp_hint, token, wid_hint)
+	if not mv_id.is_empty():
+		var mv_def: Dictionary = get_monster_weapon_variant(mv_id)
+		if not mv_def.is_empty():
+			initial_set = mv_def
 	if initial_set.is_empty():
 		return {"ok": false, "reject_reason": "UnknownActivity", "detail": "Unknown combat set '%s'" % token}
+	if initial_set.has("variantId") and not context.has("body_scale"):
+		var v_bs_id: String = str(initial_set.get("bodyScaleProfileId", "")).strip_edges().to_lower()
+		if not v_bs_id.is_empty() and _v2_body_scales_by_id.has(v_bs_id):
+			eff_body_scale = _v2_body_scales_by_id[v_bs_id] as Dictionary
 
 	var active_set: Dictionary = initial_set
 	var fallback_applied: bool = false
@@ -7282,8 +7683,8 @@ func _v2_evaluate_combat(
 	var bone_weights: Dictionary = layer_spec.get("boneWeights", {}) as Dictionary
 	var kfs: Dictionary = active_set.get("phaseKeyframes", {}) as Dictionary
 	var two_hand_ik: bool = bool(active_set.get("requiresSecondaryGripIk", false))
-	var hunch_rad: float = float(body_scale_profile.get("forwardHunchRad", 0.0))
-	var girth_abd: float = float(body_scale_profile.get("girthAbductionRad", 0.0))
+	var hunch_rad: float = float(eff_body_scale.get("forwardHunchRad", 0.0))
+	var girth_abd: float = float(eff_body_scale.get("girthAbductionRad", 0.0))
 	var scale_blend: float = _smooth01(c_u) if c_phase == "windup" else (1.0 if c_phase in ["active", "release"] else (1.0 - 0.4 * _smooth01(c_u)))
 
 	var rom_clamped: Array[String] = []
@@ -7331,8 +7732,8 @@ func _v2_evaluate_combat(
 		primary_sock = _v2_mirror_humanoid_bone(primary_sock)
 	var primary_hand_bone: String = "hand.L" if primary_sock.ends_with(".L") else "hand.R"
 	var offhand_is_left: bool = (primary_hand_bone == "hand.R")
-	var hand_grip_len: float = float(body_scale_profile.get("handGripLenM", 0.07))
-	var arm_reach: float = float(body_scale_profile.get("upperArmLenM", 0.30)) + float(body_scale_profile.get("forearmLenM", 0.27)) + hand_grip_len
+	var hand_grip_len: float = float(eff_body_scale.get("handGripLenM", 0.07))
+	var arm_reach: float = float(eff_body_scale.get("upperArmLenM", 0.30)) + float(eff_body_scale.get("forearmLenM", 0.27)) + hand_grip_len
 	var arm_scale: float = arm_reach / 0.64
 
 	var secondary_contact: Dictionary = {}
@@ -7401,6 +7802,8 @@ func _v2_evaluate_combat(
 		"inversion_detected": inv_det,
 		"events": out_events,
 		"bone_eulers_rad": combat_eulers,
+		"monster_weapon_variant": str(active_set.get("variantId", "")),
+		"cadence_scale": float(active_set.get("cadenceScale", 1.0)),
 	}
 
 
