@@ -24,18 +24,132 @@ const Armory = preload("res://scripts/seed_armory.gd")
 const FpGrip = preload("res://scripts/seed_fp_grip.gd")
 
 const PROFESSION_ARMORY_WEAPONS: Dictionary = {
-	"guard": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "spear": "c9_wpn_frostpass_armorbreak_pike", "off_hand": "c9_wpn_holycrest_gilt_towershield"},
-	"town_guard": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "spear": "c9_wpn_frostpass_armorbreak_pike", "off_hand": "c9_wpn_holycrest_gilt_towershield"},
-	"blacksmith": {"main_hand": "c2_wep_copperanvil_runic_warhammer", "off_hand": ""},
-	"smith": {"main_hand": "c2_wep_copperanvil_runic_warhammer", "off_hand": ""},
-	"hunter": {"main_hand": "c2_wep_emeraldbough_heartwood_longbow", "off_hand": ""},
-	"ranger": {"main_hand": "c4_eb_wep_yew_heart_recurve_longbow", "off_hand": ""},
-	"scout": {"main_hand": "c2_wep_emeraldbough_heartwood_longbow", "off_hand": ""},
-	"mage": {"main_hand": "c9_wpn_astrolabe_brasshoop_staff", "off_hand": ""},
-	"scholar": {"main_hand": "c9_wpn_astrolabe_brasshoop_staff", "off_hand": ""},
+	"guard": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"spear": "c9_wpn_frostpass_armorbreak_pike",
+		"off_hand": "c9_wpn_holycrest_gilt_towershield",
+		"regional_variants": {
+			"frostgate": {"main_hand": "rga_frostgate_blueflame_halberd", "spear": "rga_frostgate_blueflame_halberd", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"desert": {"main_hand": "rga_desert_scimitar_sunblade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+			"steppe": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
+			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+		},
+	},
+	"town_guard": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"spear": "c9_wpn_frostpass_armorbreak_pike",
+		"off_hand": "c9_wpn_holycrest_gilt_towershield",
+		"regional_variants": {
+			"frostgate": {"main_hand": "rga_frostgate_blueflame_halberd", "spear": "rga_frostgate_blueflame_halberd", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"desert": {"main_hand": "rga_desert_scimitar_sunblade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+			"steppe": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
+		},
+	},
+	"blacksmith": {
+		"main_hand": "c2_wep_copperanvil_runic_warhammer",
+		"off_hand": "",
+		"regional_variants": {
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+		},
+	},
+	"smith": {
+		"main_hand": "c2_wep_copperanvil_runic_warhammer",
+		"off_hand": "",
+		"regional_variants": {
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+		},
+	},
+	"hunter": {
+		"main_hand": "c2_wep_emeraldbough_heartwood_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
+			"underdark": {"main_hand": "mra_drow_t3_spidersilk_hand_crossbow", "off_hand": ""},
+		},
+	},
+	"ranger": {
+		"main_hand": "c4_eb_wep_yew_heart_recurve_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
+			"underdark": {"main_hand": "mra_drow_t3_spidersilk_hand_crossbow", "off_hand": ""},
+		},
+	},
+	"scout": {
+		"main_hand": "c2_wep_emeraldbough_heartwood_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
+			"underdark": {"main_hand": "rga_underdark_drow_twin_daggers", "off_hand": ""},
+		},
+	},
+	"mage": {
+		"main_hand": "c9_wpn_astrolabe_brasshoop_staff",
+		"off_hand": "",
+		"arcane_variants": {
+			"fire": "arc_wep_pyroclasm_ember_wand",
+			"frost": "arc_wep_glacier_prism_staff",
+			"lightning": "arc_wep_tempest_copper_coil_staff",
+			"arcane": "arc_wep_astral_orrery_scepter",
+			"shadow": "arc_wep_void_obsidian_wand",
+			"nature": "arc_wep_emerald_briar_heart_staff",
+			"holy": "arc_wep_dawn_sunburst_scepter_mace",
+			"earth": "arc_wep_runestone_basalt_greatstaff",
+		},
+		"regional_variants": {
+			"mistfen": {"main_hand": "rga_mistfen_willow_druid_staff", "off_hand": ""},
+			"underdark": {"main_hand": "rga_underdark_myconid_spore_wand", "off_hand": ""},
+		},
+	},
+	"scholar": {
+		"main_hand": "c9_wpn_astrolabe_brasshoop_staff",
+		"off_hand": "",
+		"arcane_variants": {
+			"arcane": "arc_wep_astral_orrery_scepter",
+			"frost": "arc_wep_glacier_prism_staff",
+			"lightning": "arc_wep_tempest_copper_coil_staff",
+			"holy": "arc_wep_dawn_sunburst_scepter_mace",
+			"fire": "arc_wep_pyroclasm_ember_wand",
+			"shadow": "arc_wep_void_obsidian_wand",
+			"nature": "arc_wep_emerald_briar_heart_staff",
+			"earth": "arc_wep_runestone_basalt_greatstaff",
+		},
+	},
+	"cleric": {
+		"main_hand": "arc_wep_dawn_sunburst_scepter_mace",
+		"off_hand": "",
+		"regional_variants": {
+			"mistfen": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": ""},
+		},
+	},
+	"druid": {
+		"main_hand": "rga_mistfen_willow_druid_staff",
+		"off_hand": "",
+		"arcane_variants": {
+			"nature": "arc_wep_emerald_briar_heart_staff",
+		},
+	},
 	"merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
 	"harbor_merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
-	"harbor": {"main_hand": "c2_wep_greyharbor_brass_guard_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+	"harbor": {
+		"main_hand": "c2_wep_greyharbor_brass_guard_cutlass",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"regional_variants": {
+			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+		},
+	},
+	"frostgate_guard": {"main_hand": "rga_frostgate_blueflame_halberd", "spear": "rga_frostgate_blueflame_halberd", "off_hand": "rga_frostgate_glacier_tower_shield"},
+	"desert_guard": {"main_hand": "rga_desert_scimitar_sunblade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+	"steppe_rider": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
+	"copperanvil_smith": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+	"myconid_adept": {"main_hand": "rga_underdark_myconid_spore_wand", "off_hand": ""},
+	"pirate": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+	"pyromancer": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": ""},
+	"frost_mage": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": ""},
+	"storm_artificer": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": ""},
+	"astral_sage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": ""},
+	"void_warlock": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": ""},
+	"geomancer": {"main_hand": "arc_wep_runestone_basalt_greatstaff", "off_hand": ""},
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222

@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { WAVE26_PACKS, buildMergedArmory } from '../scripts/export/sync-wave2-6-armory.mjs';
+
+const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
+const readText = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+const readJson = (rel) => JSON.parse(readText(rel));
+
+const SPACED_MIDDOT_RE = / \u00b7 /;
+const EMOJI_RE = /\p{Extended_Pictographic}/gu;
+const STATIC_GDEXT_TYPE_RE =
+  /(?::\s*|->\s*|as\s+)(Seed(?:Runtime|WorldGen|Save|QuestRuntime|FluidExchange|TerrainEdits|Settlement|NpcAgent|SubsystemHub|Combat|CharacterMotion)Node)\b/;
+const PARTICLE_PROCESS_RE = /\bParticleProcessMaterial\b/;
+const EPS = 0.000002;
+const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+
+function stripGdComments(source) {
+  return source
+    .split('\n')
+    .map((line) => {
+      const idx = line.indexOf('#');
+      return idx >= 0 ? line.slice(0, idx) : line;
+    })
+    .join('\n');
+}
+
+function extractConstBlock(source, constName, openChar, closeChar) {
+  const re = new RegExp(`const\\s+${constName}[^=]*=\\s*\\${openChar}`);
+  const match = re.exec(source);
+  assert.ok(match, `Missing const ${constName}`);
+  const startIdx = match.index + match[0].length - 1;
+  let depth = 0;
+  let inStr = false;
+  let quote = '';
+  for (let i = startIdx; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inStr) {
+      if (ch === '\\') {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) inStr = false;
+      continue;
+    }
+    if (ch === '#') {
+      while (i < source.length && source[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inStr = true;
+      quote = ch;
+      continue;
+    }
+    if (ch === openChar) depth += 1;
+    else if (ch === closeChar) {
+      depth -= 1;
+      if (depth === 0) return source.slice(startIdx, i + 1);
+    }
+  }
+  assert.fail(`Unclosed const ${constName}`);
+}
+
+function checkBalancedDelimiters(source, relPath) {
+  const stack = [];
+  const pairs = { '(': ')', '[': ']', '{': '}' };
+  let inStr = false;
+  let inTriple = false;
+  let quote = '';
+  let line = 1;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ch === '\n') {
+      line += 1;
+      if (inStr && !inTriple) {
+        inStr = false;
+        quote = '';
+      }
+      continue;
+    }
+    if (inTriple) {
+      if (source.slice(i, i + 3) === '"""') {
+        inTriple = false;
+        i += 2;
+      }
+      continue;
+    }
+    if (inStr) {
+      if (ch === '\\') {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        inStr = false;
+        quote = '';
+      }
+      continue;
+    }
+    if (ch === '#') {
+      while (i < source.length && source[i] !== '\n') i += 1;
+      line += 1;
+      continue;
+    }
+    if (source.slice(i, i + 3) === '"""') {
+      inTriple = true;
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inStr = true;
+      quote = ch;
+      continue;
+    }
+    if (pairs[ch]) {
+      stack.push({ open: ch, expect: pairs[ch], line });
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      const top = stack.pop();
+      assert.ok(
+        top && ch === top.expect,
+        `${relPath}:${line} unbalanced '${ch}' (expected '${top?.expect ?? 'none'}' from line ${top?.line ?? '?'})`
+      );
+    }
+  }
+  assert.equal(stack.length, 0, `${relPath}: unclosed delimiter(s): ${JSON.stringify(stack.slice(0, 3))}`);
+}
+
+function assertCleanHygiene(source, relPath) {
+  assert.equal(SPACED_MIDDOT_RE.test(source), false, `${relPath} contains spaced middot`);
+  const emojis = (source.match(EMOJI_RE) || []).filter((ch) => {
+    const cp = ch.codePointAt(0);
+    return cp !== 0x00a9 && cp !== 0x00ae && cp !== 0x2122;
+  });
+  assert.equal(emojis.length, 0, `${relPath} contains Unicode emoji: ${emojis.join('')}`);
+}
+
+function extractAllWeaponValues(block) {
+  const ids = new Set();
+  const clean = stripGdComments(block);
+  for (const m of clean.matchAll(/"(?:weapon_id|offhand_weapon_id|main_hand|off_hand|spear)":\s*"([^"]*)"/g)) {
+    if (m[1]) ids.add(m[1]);
+  }
+  for (const m of clean.matchAll(/"(?:fire|frost|lightning|arcane|shadow|nature|holy|earth)":\s*"((?:arc_wep_|rga_|mra_|c\d+_)[^"]+)"/g)) {
+    ids.add(m[1]);
+  }
+  return ids;
+}
+
+function assertVec3(vec, label) {
+  assert.ok(Array.isArray(vec) && vec.length === 3 && vec.every(Number.isFinite), label);
+}
+
+test('1. sync-wave2-6-armory.mjs --check parity and 234 sorted entries in godot/data/armory_v1.json', () => {
+  const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
+  const currentText = fs.readFileSync(armoryPath, 'utf8');
+  const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
+  const expectedText = `${JSON.stringify(armory, null, 2)}\n`;
+  assert.equal(currentText, expectedText, 'godot/data/armory_v1.json is stale vs sync-wave2-6-armory.mjs');
+  assert.equal(armory.schemaVersion, 1);
+  assert.equal(armory.coordinateSpace, 'gltf_local_meters');
+  assert.equal(preservedCount, 190);
+  assert.equal(addedCount, 44);
+  assert.equal(armory.count, 234);
+  const keys = Object.keys(armory.entries);
+  assert.equal(keys.length, 234);
+  assert.deepEqual(
+    keys,
+    [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    'armory_v1.json keys must be sorted alphabetically'
+  );
+});
+
+test('2. All 44 newly sculpted Wave 2-6 weapons carry calibrated sockets, bounds, and orthonormal frames', () => {
+  const armory = readJson('godot/data/armory_v1.json').entries;
+  const combatSets = new Set(readJson('data/motion_library/v2/combat_sets.json').combatSets.map((c) => c.setId));
+  let totalNew = 0;
+
+  for (const pack of WAVE26_PACKS) {
+    assert.equal(pack.entries.length, pack.expectedCount);
+    for (const entry of pack.entries) {
+      totalNew += 1;
+      const profile = armory[entry.id];
+      assert.ok(profile, `Missing new weapon ${entry.id} in armory_v1.json`);
+      assert.equal(profile.id, entry.id);
+      assert.equal(profile.pack_id, pack.packId, entry.id);
+      assert.equal(profile.glb_path, `res://assets/catalog/${entry.id}.glb`, entry.id);
+      assert.ok(profile.label.trim().length > 0, `${entry.id} missing label`);
+      assert.ok(combatSets.has(profile.combat_set), `${entry.id} unknown combat_set ${profile.combat_set}`);
+      assert.ok(['one', 'two', 'offhand'].includes(profile.hand), `${entry.id} invalid hand`);
+      assert.ok(['left', 'right'].includes(profile.primary_side), `${entry.id} invalid primary_side`);
+      assertVec3(profile.grip_m, `${entry.id}.grip_m`);
+      assertVec3(profile.bounds_min_m, `${entry.id}.bounds_min_m`);
+      assertVec3(profile.bounds_max_m, `${entry.id}.bounds_max_m`);
+      assertVec3(profile.axis_m, `${entry.id}.axis_m`);
+      assertVec3(profile.face_m, `${entry.id}.face_m`);
+      assert.ok(Math.abs(Math.hypot(...profile.axis_m) - 1) < EPS, `${entry.id}.axis_m not unit`);
+      assert.ok(Math.abs(Math.hypot(...profile.face_m) - 1) < EPS, `${entry.id}.face_m not unit`);
+      assert.ok(Math.abs(dot(profile.axis_m, profile.face_m)) < EPS, `${entry.id} non-orthogonal frame`);
+      for (let i = 0; i < 3; i += 1) {
+        assert.ok(profile.bounds_min_m[i] <= profile.bounds_max_m[i], `${entry.id} inverted bounds`);
+      }
+      if (profile.kind === 'shield') {
+        assert.deepEqual(profile.tip_m, [], `${entry.id} shield tip_m should be []`);
+      } else {
+        assertVec3(profile.tip_m, `${entry.id}.tip_m`);
+      }
+      if (profile.hand === 'two') {
+        assertVec3(profile.secondary_m, `${entry.id}.secondary_m`);
+        const sep = Math.hypot(...profile.grip_m.map((v, i) => v - profile.secondary_m[i]));
+        assert.ok(sep >= 0.03, `${entry.id} two-hand grip separation too small: ${sep}`);
+      }
+      if (profile.kind === 'dual_blades') {
+        assert.ok(['separable', 'fused'].includes(profile.paired_mesh), `${entry.id} missing paired_mesh`);
+        assertVec3(profile.secondary_axis_m, `${entry.id}.secondary_axis_m`);
+        assertVec3(profile.secondary_face_m, `${entry.id}.secondary_face_m`);
+        assertVec3(profile.secondary_tip_m, `${entry.id}.secondary_tip_m`);
+        assert.ok(Math.abs(dot(profile.secondary_axis_m, profile.secondary_face_m)) < EPS);
+      }
+    }
+  }
+  assert.equal(totalNew, 44);
+});
+
+test('3. All referenced monster/NPC weapon IDs exist in armory_v1.json and all 44 new weapons are live-wired', () => {
+  const armory = readJson('godot/data/armory_v1.json').entries;
+  const ecoSrc = readText('godot/scripts/seed_npc_ecology_runtime.gd');
+  const compSrc = readText('godot/scripts/seed_wilderness_composition.gd');
+  const npcSrc = readText('godot/scripts/npc_appearance_presenter.gd');
+
+  const monsterProfilesBlock = extractConstBlock(ecoSrc, 'MONSTER_ROLE_WEAPON_PROFILES', '{', '}');
+  const specialRolesBlock = extractConstBlock(ecoSrc, 'CAMP_ROLE_SPECIAL_WEAPONS', '{', '}');
+  const campDefaultsBlock = extractConstBlock(compSrc, 'CAMP_ROLE_WEAPON_DEFAULTS', '{', '}');
+  const npcProfBlock = extractConstBlock(npcSrc, 'PROFESSION_ARMORY_WEAPONS', '{', '}');
+
+  const allFamilies = [
+    'goblin', 'kobold', 'orc', 'boarfolk', 'skeleton', 'lizardfolk',
+    'bandit', 'ogre', 'troll', 'goatman', 'dragonkin', 'vampire', 'antfolk',
+    'drow', 'cinder_cult', 'blacksail_pirate',
+  ];
+  for (const fam of allFamilies) {
+    const idx = monsterProfilesBlock.indexOf(`"${fam}":`);
+    assert.ok(idx >= 0, `MONSTER_ROLE_WEAPON_PROFILES missing ${fam}`);
+    const slice = monsterProfilesBlock.slice(idx, idx + 700);
+    for (const tier of ['T0', 'T1', 'T2', 'T3']) {
+      assert.ok(slice.includes(`"${tier}":`), `${fam} missing tier ${tier}`);
+    }
+  }
+
+  for (const fam of ['drow', 'cinder_cult', 'blacksail_pirate']) {
+    assert.ok(campDefaultsBlock.includes(`"${fam}":`), `CAMP_ROLE_WEAPON_DEFAULTS missing ${fam}`);
+  }
+  assert.ok(
+    !compSrc.includes('if fam == "drow":\n\t\t\t\treturn "vampire"'),
+    '_camp_species_family must route drow to its own profile'
+  );
+
+  const referencedIds = new Set([
+    ...extractAllWeaponValues(monsterProfilesBlock),
+    ...extractAllWeaponValues(specialRolesBlock),
+    ...extractAllWeaponValues(campDefaultsBlock),
+    ...extractAllWeaponValues(npcProfBlock),
+  ]);
+  for (const wid of referencedIds) {
+    assert.ok(armory[wid], `Referenced weapon ID ${wid} missing from godot/data/armory_v1.json`);
+  }
+
+  // Every single one of the 44 new sculpted weapons must be live-referenced across monster/NPC tables.
+  const wave26Ids = WAVE26_PACKS.flatMap((p) => p.entries.map((e) => e.id));
+  const unwired = wave26Ids.filter((id) => !referencedIds.has(id));
+  assert.deepEqual(unwired, [], `Unwired Wave 2-6 weapons: ${unwired.join(', ')}`);
+
+  // Verify declared combat_set matches armory_v1.json on main-hand weapon entries (allow sword_shield pairing).
+  for (const m of stripGdComments(monsterProfilesBlock).matchAll(/"weapon_id":\s*"([^"]+)",\s*"combat_set":\s*"([^"]+)"/g)) {
+    const [, wid, cs] = m;
+    const entry = armory[wid];
+    if (cs === 'sword_shield') {
+      assert.equal(entry.kind, 'sword', `${wid} paired as sword_shield must be a sword`);
+    } else {
+      assert.equal(cs, entry.combat_set, `${wid} combat_set mismatch: ${cs} vs ${entry.combat_set}`);
+    }
+  }
+
+  // Preserve backward-compatible core profession keys on PROFESSION_ARMORY_WEAPONS.
+  for (const role of ['guard', 'town_guard', 'blacksmith', 'smith', 'hunter', 'ranger', 'scout', 'mage', 'scholar', 'merchant', 'harbor_merchant', 'harbor']) {
+    assert.ok(npcProfBlock.includes(`"${role}":`), `PROFESSION_ARMORY_WEAPONS missing legacy role ${role}`);
+  }
+});
+
+test('4. Balanced GDScript syntax, hygiene, zero middots/emoji, zero static Seed*Node, zero ParticleProcessMaterial', () => {
+  const gdFiles = [
+    'godot/scripts/seed_npc_ecology_runtime.gd',
+    'godot/scripts/seed_wilderness_composition.gd',
+    'godot/scripts/npc_appearance_presenter.gd',
+  ];
+  for (const rel of gdFiles) {
+    const src = readText(rel);
+    const code = stripGdComments(src);
+    assertCleanHygiene(src, rel);
+    assert.equal(STATIC_GDEXT_TYPE_RE.test(code), false, `${rel} contains static Seed*Node annotation`);
+    assert.equal(PARTICLE_PROCESS_RE.test(code), false, `${rel} contains ParticleProcessMaterial`);
+    checkBalancedDelimiters(src, rel);
+  }
+  for (const rel of [
+    'scripts/export/sync-wave2-6-armory.mjs',
+    'tests/armory-v1-live-weapon-integration.test.js',
+  ]) {
+    assertCleanHygiene(readText(rel), rel);
+  }
+});

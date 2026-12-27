@@ -91,62 +91,62 @@ const CLADE_PERSONALITY_PROFILES: Dictionary = {
 ## Authoritative 35-species monster AI doctrines live in Rust `seed_core::ecology_ai`
 ## and are queried through `SeedNpcAgentNode` (zero duplicated GDScript AI tables).
 
-## Verified armory_v1.json weapon profiles for all 13 humanoid/semi-humanoid monster families
+## Verified armory_v1.json weapon profiles for all 16 humanoid/semi-humanoid monster families
 ## across progression tiers T0..T3. Offhand IDs populate left-hand shields/dual blades.
 const MONSTER_ROLE_WEAPON_PROFILES: Dictionary = {
 	"goblin": {
-		"T0": {"weapon_id": "c9_wpn_amberinlay_hunter_dagger", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
-		"T1": {"weapon_id": "c9_wpn_verdant_fuller_stiletto", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
-		"T2": {"weapon_id": "c9_wpn_woodshadow_twin_huntknife", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
-		"T3": {"weapon_id": "c9_wpn_northmarch_wolftooth_axe", "combat_set": "1h_axe", "offhand_weapon_id": "c9_wpn_whitebirch_rattan_targe"},
+		"T0": {"weapon_id": "mra_goblin_t1_jagged_shiv", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_goblin_t1_jagged_shiv", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_goblin_t2_rust_choppa", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_goblin_t3_skull_shaman_staff", "combat_set": "magic_staff", "offhand_weapon_id": ""},
 	},
 	"kobold": {
-		"T0": {"weapon_id": "c9_wpn_captain_whalebone_dirk", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
-		"T1": {"weapon_id": "c3_mf_wep_bitter_bamboo_herb_sickle_staff", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
-		"T2": {"weapon_id": "c9_wpn_silvermoon_birch_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
-		"T3": {"weapon_id": "c11_mhg_obsidian_houndfang_stilettos", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T0": {"weapon_id": "mra_kobold_t1_mining_pick_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_kobold_t1_mining_pick_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_kobold_t2_candle_fuse_crossbow", "combat_set": "bow_ranged", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_kobold_t3_geode_sapper_maul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
 	},
 	"orc": {
-		"T0": {"weapon_id": "c9_wpn_verdigris_cragcleave_axe", "combat_set": "1h_axe", "offhand_weapon_id": ""},
-		"T1": {"weapon_id": "c9_wpn_redbronze_smelt_greatsword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
-		"T2": {"weapon_id": "c9_wpn_highland_twinblade_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
-		"T3": {"weapon_id": "c9_wpn_cindervein_black_executionaxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T0": {"weapon_id": "mra_orc_t1_notched_cleaver", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_orc_t1_notched_cleaver", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_orc_t2_ironjaw_battleaxe", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_orc_t3_redfang_warchief_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
 	},
 	"boarfolk": {
-		"T0": {"weapon_id": "c3_pi_wep_obsidian_tooth_shark_paddle_club", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
-		"T1": {"weapon_id": "c9_wpn_northmarch_wolftooth_axe", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T0": {"weapon_id": "mra_boarfolk_t1_tusk_club", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_boarfolk_t1_tusk_club", "combat_set": "1h_axe", "offhand_weapon_id": ""},
 		"T2": {"weapon_id": "c6_mhg_wep_obsidian_boar_warhammer", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
-		"T3": {"weapon_id": "c11_mhg_woodsplitter_tusk_greatsword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_boarfolk_t3_ironbound_boar_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
 	},
 	"skeleton": {
-		"T0": {"weapon_id": "c9_wpn_frostridge_cold_broadsword", "combat_set": "1h_sword", "offhand_weapon_id": ""},
-		"T1": {"weapon_id": "c9_wpn_frostpass_armorbreak_pike", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
-		"T2": {"weapon_id": "c9_wpn_frostridge_cold_broadsword", "combat_set": "sword_shield", "offhand_weapon_id": "c9_wpn_frostpass_bonewall_shield"},
-		"T3": {"weapon_id": "c6_mhg_wep_frosthorn_greatsword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T0": {"weapon_id": "mra_skeleton_t1_corroded_gladius", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_skeleton_t1_corroded_gladius", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_skeleton_t2_bellbronze_halberd", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_skeleton_t3_crypt_warden_greatsword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
 	},
 	"lizardfolk": {
-		"T0": {"weapon_id": "c3_gh_wep_whalebone_boarding_harpoon", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
-		"T1": {"weapon_id": "c4_pi_wep_coral_pronged_reef_trident", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
-		"T2": {"weapon_id": "c9_wpn_coral_tidepart_trident", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T0": {"weapon_id": "mra_lizardfolk_t1_reed_bone_harpoon", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_lizardfolk_t1_reed_bone_harpoon", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_lizardfolk_t2_obsidian_macuahuitl", "combat_set": "1h_sword", "offhand_weapon_id": ""},
 		"T3": {"weapon_id": "c11_mhg_crestlizard_venom_katana", "combat_set": "2h_greatsword", "offhand_weapon_id": "c11_mhg_coralspine_turtle_towershield"},
 	},
 	"bandit": {
-		"T0": {"weapon_id": "c2_wep_greyharbor_brass_guard_cutlass", "combat_set": "1h_sword", "offhand_weapon_id": ""},
-		"T1": {"weapon_id": "c9_wpn_greysail_naval_cutlass", "combat_set": "1h_sword", "offhand_weapon_id": "c5_wt_shd_greyharbor_compass_brass_buckler"},
-		"T2": {"weapon_id": "c9_wpn_nightstalk_raven_twindaggers", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T0": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "sword_shield", "offhand_weapon_id": "mra_pirate_t2_barnacle_buckler"},
+		"T2": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
 		"T3": {"weapon_id": "c9_wpn_dawn_giltridge_longsword", "combat_set": "sword_shield", "offhand_weapon_id": "c9_wpn_redanvil_riveted_pavise"},
 	},
 	"ogre": {
 		"T0": {"weapon_id": "c3_pi_wep_obsidian_tooth_shark_paddle_club", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
 		"T1": {"weapon_id": "c6_mhg_wep_cragback_warhammer", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
-		"T2": {"weapon_id": "c11_mhg_ramhorn_redrock_breakermaul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_ogre_t2_ironbanded_tree_maul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
 		"T3": {"weapon_id": "c9_wpn_cragbone_siege_greatmaul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
 	},
 	"troll": {
 		"T0": {"weapon_id": "c6_mhg_wep_snow_ape_bone_hammer", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
 		"T1": {"weapon_id": "c11_mhg_mossbear_paw_greatmaul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
 		"T2": {"weapon_id": "c11_mhg_frostshell_armadillo_shieldmaul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
-		"T3": {"weapon_id": "c9_wpn_belltower_bronze_ramhammer", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_troll_t3_mammoth_rib_greatclub", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
 	},
 	"goatman": {
 		"T0": {"weapon_id": "c9_wpn_verdigris_cragcleave_axe", "combat_set": "1h_axe", "offhand_weapon_id": ""},
@@ -172,20 +172,38 @@ const MONSTER_ROLE_WEAPON_PROFILES: Dictionary = {
 		"T2": {"weapon_id": "c6_mhg_wep_goldhorn_drill_lance", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
 		"T3": {"weapon_id": "c11_mhg_goldscale_python_spinesword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
 	},
+	"drow": {
+		"T0": {"weapon_id": "mra_drow_t2_venom_curved_sabre", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_drow_t2_venom_curved_sabre", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "rga_underdark_drow_twin_daggers", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_drow_t3_spidersilk_hand_crossbow", "combat_set": "bow_ranged", "offhand_weapon_id": ""},
+	},
+	"cinder_cult": {
+		"T0": {"weapon_id": "mra_cult_t2_cinder_ritual_dagger", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_cult_t2_cinder_ritual_dagger", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_cult_t3_cracked_crown_censer_staff", "combat_set": "magic_staff", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "arc_wep_runestone_basalt_greatstaff", "combat_set": "magic_staff", "offhand_weapon_id": ""},
+	},
+	"blacksail_pirate": {
+		"T0": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "sword_shield", "offhand_weapon_id": "mra_pirate_t2_barnacle_buckler"},
+		"T2": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+	},
 }
 
 const CAMP_ROLE_SPECIAL_WEAPONS: Dictionary = {
 	"shaman": {
-		"T0": {"weapon_id": "c11_mhg_burrower_amethyst_staff", "combat_set": "magic_staff"},
-		"T1": {"weapon_id": "c9_wpn_azurecluster_geode_staff", "combat_set": "magic_staff"},
-		"T2": {"weapon_id": "c6_mhg_wep_magmacore_staff", "combat_set": "magic_staff"},
-		"T3": {"weapon_id": "c9_wpn_silvermirror_moonwood_staff", "combat_set": "magic_staff"},
+		"T0": {"weapon_id": "mra_goblin_t3_skull_shaman_staff", "combat_set": "magic_staff"},
+		"T1": {"weapon_id": "rga_mistfen_willow_druid_staff", "combat_set": "magic_staff"},
+		"T2": {"weapon_id": "mra_cult_t3_cracked_crown_censer_staff", "combat_set": "magic_staff"},
+		"T3": {"weapon_id": "arc_wep_glacier_prism_staff", "combat_set": "magic_staff"},
 	},
 	"archer": {
 		"T0": {"weapon_id": "c2_wep_emeraldbough_heartwood_longbow", "combat_set": "bow_ranged"},
-		"T1": {"weapon_id": "c4_eb_wep_yew_heart_recurve_longbow", "combat_set": "bow_ranged"},
-		"T2": {"weapon_id": "c9_wpn_emeraldbough_recurve_longbow", "combat_set": "bow_ranged"},
-		"T3": {"weapon_id": "c11_mhg_windblade_wyvern_greatbow", "combat_set": "bow_ranged"},
+		"T1": {"weapon_id": "mra_kobold_t2_candle_fuse_crossbow", "combat_set": "bow_ranged"},
+		"T2": {"weapon_id": "mra_drow_t3_spidersilk_hand_crossbow", "combat_set": "bow_ranged"},
+		"T3": {"weapon_id": "rga_steppe_khan_compound_bow", "combat_set": "bow_ranged"},
 	},
 }
 
