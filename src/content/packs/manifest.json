@@ -5274,6 +5274,214 @@
         "neutral_steppe_nomad_khanate"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_abyssal_horrors_and_underdark_bosses",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/abyssal_horrors_and_underdark_bosses/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_adventurer_tavern_and_bounty_props",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/adventurer_tavern_and_bounty_props/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_ancient_aqueducts_and_colonnades",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/ancient_aqueducts_and_colonnades/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_faction_war_horns_and_battle_standards",
+      "domain": "weapons_tools",
+      "packVersion": "1.0.0",
+      "modulePath": "./weapons_tools/faction_war_horns_and_battle_standards/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_homestead_kitchen_and_cellar_props",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/homestead_kitchen_and_cellar_props/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_cathedrals_and_temples",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/regional_cathedrals_and_temples/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_civic_baths_and_assembly_halls",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/regional_civic_baths_and_assembly_halls/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_courtyard_fountains_and_wells",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/regional_courtyard_fountains_and_wells/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_morningstar",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_guild_signposts_and_banners",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/regional_guild_signposts_and_banners/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_mistfen_apothecary_coven",
+        "silver_spire_academy"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_roadside_waystations_and_shelters",
+      "domain": "buildings_rural",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_rural/roadside_waystations_and_shelters/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_sacred_groves_and_biome_trees",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./flora/sacred_groves_and_biome_trees/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_submerged_and_abyssal_wonders",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./biomes/submerged_and_abyssal_wonders/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_astral_monastic_order",
+        "neutral_clockwork_relic_expedition",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_world_waystones_and_portal_anchors",
+      "domain": "relics_artifacts",
+      "packVersion": "1.0.0",
+      "modulePath": "./relics_artifacts/world_waystones_and_portal_anchors/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate"
+      ],
+      "enabled": true
     }
   ]
 }
