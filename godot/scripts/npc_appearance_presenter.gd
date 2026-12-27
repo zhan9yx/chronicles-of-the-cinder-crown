@@ -123,7 +123,12 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
 			"underdark": {"main_hand": "rga_underdark_drow_twin_daggers", "off_hand": ""},
-			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "off_morningstar_dawn_storm_lantern"},
+			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "off_morningstar_dawn_storm_lantern", "sidearm_weapon_id": "skm_morningstar_sunburst_main_gauche"},
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
+			"silverwoods": {"main_hand": "skm_silverwoods_leafguard_sai_blade", "off_hand": ""},
+			"sunspire": {"main_hand": "skm_sunspire_curved_jambiya_dagger", "off_hand": ""},
+			"copperanvil": {"main_hand": "skm_copperanvil_runed_miners_hatchet", "off_hand": "off_copperanvil_deepdelve_miners_lamp"},
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
 		},
 	},
 	"mage": {
@@ -145,6 +150,12 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
 			"academy_astral": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
 			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
+			"cinder_abyss": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": "grm_cinder_pyromancy_ember_codex"},
+			"frostpeak": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": "grm_frostpeak_cryomancy_rime_tome"},
+			"copperanvil": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": "grm_copperanvil_stormcall_coil_folio"},
+			"emerald_archdruid": {"main_hand": "arc_wep_emerald_briar_heart_staff", "off_hand": "grm_silverwoods_verdant_bloom_codex"},
+			"drow_eclipse": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": "grm_drow_umbral_eclipse_grimoire"},
+			"silver_spire_archmage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "grm_silver_spire_astral_starchart_folio"},
 		},
 	},
 	"scholar": {
@@ -164,6 +175,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
 			"academy_astral": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
+			"silver_spire_archmage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "grm_silver_spire_astral_starchart_folio"},
 		},
 	},
 	"cleric": {
@@ -183,6 +195,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
 			"sunken_bell": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
+			"verdant_bloom": {"main_hand": "arc_wep_emerald_briar_heart_staff", "off_hand": "grm_silverwoods_verdant_bloom_codex"},
 		},
 	},
 	"merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
@@ -190,6 +203,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"harbor": {
 		"main_hand": "c2_wep_greyharbor_brass_guard_cutlass",
 		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"sidearm_weapon_id": "skm_greyharbor_boarding_parrying_dirk",
 		"regional_variants": {
 			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
 		},
@@ -207,9 +221,9 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"blacksail_gunner": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
 		},
 	},
-	"pyromancer": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": ""},
-	"frost_mage": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": ""},
-	"storm_artificer": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": ""},
+	"pyromancer": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": "grm_cinder_pyromancy_ember_codex"},
+	"frost_mage": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": "grm_frostpeak_cryomancy_rime_tome"},
+	"storm_artificer": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": "grm_copperanvil_stormcall_coil_folio"},
 	"astral_sage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
 	"void_warlock": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": "off_drow_abyssal_soul_chalice"},
 	"geomancer": {"main_hand": "arc_wep_runestone_basalt_greatstaff", "off_hand": ""},
@@ -248,7 +262,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"off_hand": "",
 		"regional_variants": {
 			"underdark": {"main_hand": "tl_udk_deepwell_crystal_pickaxe", "off_hand": ""},
-			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": "off_copperanvil_deepdelve_miners_lamp"},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": "off_copperanvil_deepdelve_miners_lamp", "sidearm_weapon_id": "skm_copperanvil_runed_miners_hatchet"},
 		},
 	},
 	"cook": {
@@ -276,14 +290,16 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"main_hand": "bld_morningstar_gilded_parrying_dagger",
 		"off_hand": "",
 		"regional_variants": {
-			"morningstar": {"main_hand": "bld_morningstar_gilded_parrying_dagger", "off_hand": ""},
+			"morningstar": {"main_hand": "bld_morningstar_gilded_parrying_dagger", "off_hand": "", "sidearm_weapon_id": "skm_morningstar_sunburst_main_gauche"},
 			"steppe": {"main_hand": "bld_desert_curved_sun_scimitar", "off_hand": ""},
-			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": ""},
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "", "sidearm_weapon_id": "skm_silverwoods_leafguard_sai_blade"},
 			"blacksail": {"main_hand": "bld_blacksail_basket_boarding_cutlass", "off_hand": ""},
 			"drow": {"main_hand": "bld_drow_serpentine_venom_kris", "off_hand": ""},
-			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": ""},
-			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": ""},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": "", "sidearm_weapon_id": "skm_copperanvil_runed_miners_hatchet"},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": "", "sidearm_weapon_id": "skm_sunspire_curved_jambiya_dagger"},
 			"emerald_bough": {"main_hand": "wpn_emerald_moonleaf_war_chakram", "off_hand": ""},
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
 		},
 	},
 	"assassin": {
@@ -445,6 +461,84 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"spear": "std_greyharbor_admiralty_ensign_pike",
 		"off_hand": "",
 	},
+	"skirmisher": {
+		"main_hand": "skm_ironthorn_frost_francisca_axe",
+		"off_hand": "",
+		"regional_variants": {
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
+			"silverwoods": {"main_hand": "skm_silverwoods_leafguard_sai_blade", "off_hand": ""},
+			"sunspire": {"main_hand": "skm_sunspire_curved_jambiya_dagger", "off_hand": ""},
+			"copperanvil": {"main_hand": "skm_copperanvil_runed_miners_hatchet", "off_hand": "off_copperanvil_deepdelve_miners_lamp"},
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"morningstar": {"main_hand": "skm_morningstar_sunburst_main_gauche", "off_hand": ""},
+		},
+	},
+	"duelist": {
+		"main_hand": "skm_morningstar_sunburst_main_gauche",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "skm_morningstar_sunburst_main_gauche", "off_hand": ""},
+			"silverwoods": {"main_hand": "skm_silverwoods_leafguard_sai_blade", "off_hand": ""},
+			"sunspire": {"main_hand": "skm_sunspire_curved_jambiya_dagger", "off_hand": ""},
+		},
+	},
+	"corsair": {
+		"main_hand": "skm_greyharbor_boarding_parrying_dirk",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"regional_variants": {
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
+		},
+	},
+	"ironthorn_frost_skirmisher": {
+		"main_hand": "skm_ironthorn_frost_francisca_axe",
+		"sidearm_weapon_id": "rng_ironthorn_barbed_frost_javelin",
+		"off_hand": "",
+	},
+	"silverwoods_glade_shadow": {
+		"main_hand": "skm_silverwoods_leafguard_sai_blade",
+		"off_hand": "",
+	},
+	"sunspire_dune_assassin": {
+		"main_hand": "skm_sunspire_curved_jambiya_dagger",
+		"off_hand": "",
+	},
+	"copperanvil_tunnel_ranger": {
+		"main_hand": "skm_copperanvil_runed_miners_hatchet",
+		"off_hand": "off_copperanvil_deepdelve_miners_lamp",
+	},
+	"greyharbor_marine_corsair": {
+		"main_hand": "skm_greyharbor_boarding_parrying_dirk",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+	},
+	"morningstar_court_duelist": {
+		"main_hand": "skm_morningstar_sunburst_main_gauche",
+		"off_hand": "",
+	},
+	"cinder_cult_pyromancer": {
+		"main_hand": "arc_wep_pyroclasm_ember_wand",
+		"off_hand": "grm_cinder_pyromancy_ember_codex",
+	},
+	"frostpeak_rime_weaver": {
+		"main_hand": "arc_wep_glacier_prism_staff",
+		"off_hand": "grm_frostpeak_cryomancy_rime_tome",
+	},
+	"copperanvil_storm_artificer": {
+		"main_hand": "arc_wep_tempest_copper_coil_staff",
+		"off_hand": "grm_copperanvil_stormcall_coil_folio",
+	},
+	"silverwoods_archdruid": {
+		"main_hand": "arc_wep_emerald_briar_heart_staff",
+		"off_hand": "grm_silverwoods_verdant_bloom_codex",
+	},
+	"drow_eclipse_arcanist": {
+		"main_hand": "arc_wep_void_obsidian_wand",
+		"off_hand": "grm_drow_umbral_eclipse_grimoire",
+	},
+	"silver_spire_archmage": {
+		"main_hand": "arc_wep_astral_orrery_scepter",
+		"off_hand": "grm_silver_spire_astral_starchart_folio",
+	},
 }
 
 const CULTURAL_BARD_INSTRUMENTS: Dictionary = {
@@ -535,6 +629,24 @@ const REGIONAL_WARHORNS_AND_STANDARDS: Dictionary = {
 	"silverwoods": "std_silverwoods_living_antler_standard",
 	"sunspire": "std_sunspire_crescent_horse_tail_tugh",
 	"greyharbor": "std_greyharbor_admiralty_ensign_pike",
+}
+
+const REGIONAL_SKIRMISHER_ARMS: Dictionary = {
+	"ironthorn": "skm_ironthorn_frost_francisca_axe",
+	"silverwoods": "skm_silverwoods_leafguard_sai_blade",
+	"sunspire": "skm_sunspire_curved_jambiya_dagger",
+	"copperanvil": "skm_copperanvil_runed_miners_hatchet",
+	"greyharbor": "skm_greyharbor_boarding_parrying_dirk",
+	"morningstar": "skm_morningstar_sunburst_main_gauche",
+}
+
+const REGIONAL_ELEMENTAL_GRIMOIRES: Dictionary = {
+	"cinder_abyss": "grm_cinder_pyromancy_ember_codex",
+	"frostpeak": "grm_frostpeak_cryomancy_rime_tome",
+	"copperanvil": "grm_copperanvil_stormcall_coil_folio",
+	"silverwoods": "grm_silverwoods_verdant_bloom_codex",
+	"underdark": "grm_drow_umbral_eclipse_grimoire",
+	"silver_spire": "grm_silver_spire_astral_starchart_folio",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -3890,6 +4002,44 @@ static func resolve_regional_warhorn_or_standard(culture_or_role: String) -> Str
 	return str(REGIONAL_WARHORNS_AND_STANDARDS["morningstar"])
 
 
+static func resolve_regional_skirmisher_arm(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_SKIRMISHER_ARMS.has(key):
+		return str(REGIONAL_SKIRMISHER_ARMS[key])
+	if key.contains("ironthorn") or key.contains("francisca") or key.contains("throwing_axe") or key.contains("frost_skirmisher"):
+		return str(REGIONAL_SKIRMISHER_ARMS["ironthorn"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("sai_blade") or key.contains("leafguard") or key.contains("glade_shadow"):
+		return str(REGIONAL_SKIRMISHER_ARMS["silverwoods"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("jambiya") or key.contains("dune_assassin"):
+		return str(REGIONAL_SKIRMISHER_ARMS["sunspire"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("miners_hatchet") or key.contains("tunnel_ranger"):
+		return str(REGIONAL_SKIRMISHER_ARMS["copperanvil"])
+	if key.contains("greyharbor") or key.contains("boarding_dirk") or key.contains("parrying_dirk") or key.contains("corsair") or key.contains("naval"):
+		return str(REGIONAL_SKIRMISHER_ARMS["greyharbor"])
+	if key.contains("morningstar") or key.contains("main_gauche") or key.contains("sunburst") or key.contains("court_duelist") or key.contains("duelist"):
+		return str(REGIONAL_SKIRMISHER_ARMS["morningstar"])
+	return str(REGIONAL_SKIRMISHER_ARMS["morningstar"])
+
+
+static func resolve_regional_elemental_grimoire(school_or_culture: String) -> String:
+	var key: String = school_or_culture.strip_edges().to_lower()
+	if REGIONAL_ELEMENTAL_GRIMOIRES.has(key):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES[key])
+	if key.contains("fire") or key.contains("pyromancy") or key.contains("pyromancer") or key.contains("ember_codex") or key.contains("cinder"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["cinder_abyss"])
+	if key.contains("frost") or key.contains("cryomancy") or key.contains("rime_tome") or key.contains("rime_weaver") or key.contains("ironthorn"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["frostpeak"])
+	if key.contains("lightning") or key.contains("stormcall") or key.contains("coil_folio") or key.contains("storm_artificer") or key.contains("copperanvil") or key.contains("dwarf"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["copperanvil"])
+	if key.contains("nature") or key.contains("verdant") or key.contains("bloom_codex") or key.contains("archdruid") or key.contains("druid") or key.contains("silverwoods") or key.contains("emerald_bough"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["silverwoods"])
+	if key.contains("shadow") or key.contains("umbral") or key.contains("eclipse") or key.contains("drow") or key.contains("underdark"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["underdark"])
+	if key.contains("arcane") or key.contains("astral") or key.contains("starchart") or key.contains("silver_spire") or key.contains("archmage"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["silver_spire"])
+	return str(REGIONAL_ELEMENTAL_GRIMOIRES["silver_spire"])
+
+
 static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
 	var clean_item: String = item_id.strip_edges()
 	if not clean_item.is_empty():
@@ -3930,6 +4080,8 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 			mapped_id = str(role_map.get("spear", "c9_wpn_frostpass_armorbreak_pike"))
 		elif id_l.contains("censer") or id_l.contains("armillary") or id_l.contains("totem") or id_l.contains("chalice") or id_l.contains("miners_lamp"):
 			mapped_id = resolve_regional_offhand_relic(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("pyromancy") or id_l.contains("ember_codex") or id_l.contains("cryomancy") or id_l.contains("rime_tome") or id_l.contains("stormcall") or id_l.contains("coil_folio") or id_l.contains("bloom_codex") or id_l.contains("eclipse_grimoire") or id_l.contains("starchart_folio") or ((id_l.contains("grimoire") or id_l.contains("codex") or id_l.contains("tome") or id_l.contains("folio")) and (role_l.contains("pyromancer") or role_l.contains("frost") or role_l.contains("storm") or role_l.contains("druid") or role_l.contains("drow") or role_l.contains("archmage") or id_l.contains("fire") or id_l.contains("frost") or id_l.contains("lightning") or id_l.contains("nature") or id_l.contains("shadow") or id_l.contains("arcane"))):
+			mapped_id = resolve_regional_elemental_grimoire(id_l if not id_l.is_empty() else role_l)
 		elif id_l.contains("grimoire") or id_l.contains("focus"):
 			mapped_id = resolve_regional_offhand_shield("silver_spire")
 		elif id_l.contains("shield") or weapon_slot == "off_hand":
@@ -3952,6 +4104,8 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 			mapped_id = str(role_map.get("main_hand", ""))
 		elif id_l.contains("bardiche") or id_l.contains("glaive") or id_l.contains("partisan") or id_l.contains("trident") or id_l.contains("polearm"):
 			mapped_id = resolve_regional_polearm(id_l)
+		elif id_l.contains("francisca") or id_l.contains("sai_blade") or id_l.contains("jambiya") or id_l.contains("miners_hatchet") or id_l.contains("boarding_dirk") or id_l.contains("parrying_dirk") or id_l.contains("main_gauche") or id_l.contains("throwing_axe") or id_l.contains("skirmisher"):
+			mapped_id = resolve_regional_skirmisher_arm(id_l if not id_l.is_empty() else role_l)
 		elif id_l.contains("dagger") or id_l.contains("kris") or id_l.contains("dirk") or id_l.contains("scimitar") or id_l.contains("cutlass") or id_l.contains("leafblade"):
 			mapped_id = resolve_regional_agile_blade(id_l)
 		elif id_l.contains("claymore") or id_l.contains("greatmaul") or id_l.contains("greataxe") or id_l.contains("nodachi") or id_l.contains("greatblade") or id_l.contains("greatweapon"):

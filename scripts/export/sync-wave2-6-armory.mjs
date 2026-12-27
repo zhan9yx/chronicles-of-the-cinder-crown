@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, Wave 12, Wave 13D-1, Wave 14C-2,
- * and Wave 15B-3 sculpted weapon/tool/instrument/shield/ranged/polearm/blade/greatweapon/relic/
- * exotic/war-horn/battle-standard packs into godot/data/armory_v1.json:
+ * Wave 15B-3, Wave 16C-3, and Wave 16E-4 sculpted weapon/tool/instrument/shield/ranged/polearm/blade/
+ * greatweapon/relic/exotic/war-horn/battle-standard/skirmisher/grimoire packs into godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
  * - pack_arcane_focuses_and_relics (8)
@@ -17,6 +17,8 @@
  * - pack_enchanted_relics_and_lanterns (6)
  * - pack_exotic_martial_weapons_and_flails (6)
  * - pack_faction_war_horns_and_battle_standards (6)
+ * - pack_regional_dual_blades_and_throwing_arms (6)
+ * - pack_elemental_grimoires_and_spell_focuses (6)
  *
  * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
@@ -96,6 +98,16 @@ import {
   ARMORY_SOCKET_SPECS as STD_SOCKET_SPECS,
   PACK_ID as STD_PACK_ID,
 } from '../../src/content/packs/weapons_tools/faction_war_horns_and_battle_standards/index.js';
+import {
+  SKIRMISHER_WEAPON_ENTRIES,
+  ARMORY_SOCKET_SPECS as SKM_SOCKET_SPECS,
+  PACK_ID as SKM_PACK_ID,
+} from '../../src/content/packs/weapons_tools/regional_dual_blades_and_throwing_arms/index.js';
+import {
+  ELEMENTAL_GRIMOIRE_ENTRIES,
+  ARMORY_SOCKET_SPECS as GRM_SOCKET_SPECS,
+  PACK_ID as GRM_PACK_ID,
+} from '../../src/content/packs/weapons_tools/elemental_grimoires_and_spell_focuses/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -191,6 +203,18 @@ export const WAVE26_PACKS = Object.freeze([
     entries: FACTION_STANDARD_ENTRIES,
     socketSpecs: STD_SOCKET_SPECS,
   }),
+  Object.freeze({
+    packId: SKM_PACK_ID,
+    expectedCount: 6,
+    entries: SKIRMISHER_WEAPON_ENTRIES,
+    socketSpecs: SKM_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: GRM_PACK_ID,
+    expectedCount: 6,
+    entries: ELEMENTAL_GRIMOIRE_ENTRIES,
+    socketSpecs: GRM_SOCKET_SPECS,
+  }),
 ]);
 
 function assertVec3(vec, label) {
@@ -260,10 +284,10 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
         throw new Error(`${pack.packId}/${entry.id}: missing ARMORY_SOCKET_SPECS entry`);
       }
       const classified = classifyArmoryEntry(entry);
-      // round5-armory.mjs routes off-hand arcane focuses and lanterns via the off_hand_shield tag.
+      // round5-armory.mjs routes off-hand arcane focuses, grimoires, and lanterns via the off_hand_shield tag.
       const isFocusRoutedAsShield =
         spec.kind === 'focus' &&
-        (spec.weaponClass === 'focus' || spec.weaponClass === 'lantern') &&
+        (spec.weaponClass === 'focus' || spec.weaponClass === 'lantern' || spec.weaponClass === 'grimoire') &&
         classified.kind === 'shield';
       if (
         (!isFocusRoutedAsShield && spec.kind !== classified.kind) ||

@@ -232,19 +232,23 @@ function checkNoDuplicateTopLevelFunctions(source, relPath) {
   }
 }
 
-test('1. armory_v1.json reaches the exact 300 sorted entry milestone (190 preserved + 110 synced) with all 6 Wave 15B-3 war-horns and standards', () => {
+test('1. armory_v1.json reaches >= 300 sorted entries (190 preserved + >= 110 synced) with all 6 Wave 15B-3 war-horns and standards', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
+  const expectedAdded = WAVE26_PACKS.reduce((sum, p) => sum + p.expectedCount, 0);
+  const expectedTotal = preservedCount + expectedAdded;
   assert.equal(currentText, `${JSON.stringify(armory, null, 2)}\n`);
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
   assert.equal(preservedCount, 190);
-  assert.equal(addedCount, 110);
-  assert.equal(armory.count, 300);
+  assert.ok(expectedAdded >= 110, `Expected at least 110 synced entries, got ${expectedAdded}`);
+  assert.equal(addedCount, expectedAdded);
+  assert.ok(expectedTotal >= 300, `Expected at least 300 total entries, got ${expectedTotal}`);
+  assert.equal(armory.count, expectedTotal);
 
   const keys = Object.keys(armory.entries);
-  assert.equal(keys.length, 300);
+  assert.equal(keys.length, expectedTotal);
   assert.deepEqual(
     keys,
     [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))

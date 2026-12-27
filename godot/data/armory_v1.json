@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 300,
+  "count": 312,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -10072,6 +10072,252 @@
         0
       ]
     },
+    "grm_cinder_pyromancy_ember_codex": {
+      "id": "grm_cinder_pyromancy_ember_codex",
+      "label": "烬渊焚世铁装炎典",
+      "pack_id": "pack_elemental_grimoires_and_spell_focuses",
+      "glb_path": "res://assets/catalog/grm_cinder_pyromancy_ember_codex.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.175,
+        -0.045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.015,
+        0.185,
+        0.025
+      ],
+      "bounds_min_m": [
+        -0.21,
+        0,
+        -0.07
+      ],
+      "bounds_max_m": [
+        0.21,
+        0.38,
+        0.07
+      ]
+    },
+    "grm_copperanvil_stormcall_coil_folio": {
+      "id": "grm_copperanvil_stormcall_coil_folio",
+      "label": "铜砧雷唤双圈青铜法板",
+      "pack_id": "pack_elemental_grimoires_and_spell_focuses",
+      "glb_path": "res://assets/catalog/grm_copperanvil_stormcall_coil_folio.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.165,
+        -0.065
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.165,
+        0.025
+      ],
+      "bounds_min_m": [
+        -0.22,
+        0,
+        -0.08
+      ],
+      "bounds_max_m": [
+        0.22,
+        0.36,
+        0.08
+      ]
+    },
+    "grm_drow_umbral_eclipse_grimoire": {
+      "id": "grm_drow_umbral_eclipse_grimoire",
+      "label": "幽夜黑曜银蛛日蚀魔典",
+      "pack_id": "pack_elemental_grimoires_and_spell_focuses",
+      "glb_path": "res://assets/catalog/grm_drow_umbral_eclipse_grimoire.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.175,
+        -0.045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.015,
+        0.185,
+        0.025
+      ],
+      "bounds_min_m": [
+        -0.2,
+        0,
+        -0.07
+      ],
+      "bounds_max_m": [
+        0.2,
+        0.42,
+        0.07
+      ]
+    },
+    "grm_frostpeak_cryomancy_rime_tome": {
+      "id": "grm_frostpeak_cryomancy_rime_tome",
+      "label": "霜峰琉璃釉石冰典",
+      "pack_id": "pack_elemental_grimoires_and_spell_focuses",
+      "glb_path": "res://assets/catalog/grm_frostpeak_cryomancy_rime_tome.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.185,
+        -0.045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.015,
+        0.185,
+        0.025
+      ],
+      "bounds_min_m": [
+        -0.2,
+        0,
+        -0.07
+      ],
+      "bounds_max_m": [
+        0.2,
+        0.4,
+        0.07
+      ]
+    },
+    "grm_silver_spire_astral_starchart_folio": {
+      "id": "grm_silver_spire_astral_starchart_folio",
+      "label": "银尖塔钴绒金环星图法册",
+      "pack_id": "pack_elemental_grimoires_and_spell_focuses",
+      "glb_path": "res://assets/catalog/grm_silver_spire_astral_starchart_folio.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.165,
+        -0.045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.025,
+        0.175,
+        0.015
+      ],
+      "bounds_min_m": [
+        -0.22,
+        0,
+        -0.07
+      ],
+      "bounds_max_m": [
+        0.22,
+        0.38,
+        0.07
+      ]
+    },
+    "grm_silverwoods_verdant_bloom_codex": {
+      "id": "grm_silverwoods_verdant_bloom_codex",
+      "label": "银林活榆翠枝世界树典",
+      "pack_id": "pack_elemental_grimoires_and_spell_focuses",
+      "glb_path": "res://assets/catalog/grm_silverwoods_verdant_bloom_codex.glb",
+      "kind": "shield",
+      "combat_set": "sword_shield",
+      "hand": "offhand",
+      "primary_side": "left",
+      "grip_m": [
+        -0.005,
+        0.175,
+        -0.045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.015,
+        0.225,
+        0.025
+      ],
+      "bounds_min_m": [
+        -0.2,
+        0,
+        -0.07
+      ],
+      "bounds_max_m": [
+        0.2,
+        0.4,
+        0.07
+      ]
+    },
     "hvy_cinder_obsidian_executioner_blade": {
       "id": "hvy_cinder_obsidian_executioner_blade",
       "label": "烬渊黑曜裂纹处刑剑",
@@ -13412,6 +13658,252 @@
         0.28,
         1.008,
         0.07
+      ]
+    },
+    "skm_copperanvil_runed_miners_hatchet": {
+      "id": "skm_copperanvil_runed_miners_hatchet",
+      "label": "铜砧符纹髯口矿工手斧",
+      "pack_id": "pack_regional_dual_blades_and_throwing_arms",
+      "glb_path": "res://assets/catalog/skm_copperanvil_runed_miners_hatchet.glb",
+      "kind": "axe",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.045,
+        0.165,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.045,
+        0.625,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.18,
+        0,
+        -0.08
+      ],
+      "bounds_max_m": [
+        0.18,
+        0.64,
+        0.08
+      ]
+    },
+    "skm_greyharbor_boarding_parrying_dirk": {
+      "id": "skm_greyharbor_boarding_parrying_dirk",
+      "label": "灰港海锚接舷长匕",
+      "pack_id": "pack_regional_dual_blades_and_throwing_arms",
+      "glb_path": "res://assets/catalog/skm_greyharbor_boarding_parrying_dirk.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.155,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.645,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.14,
+        0,
+        -0.06
+      ],
+      "bounds_max_m": [
+        0.14,
+        0.66,
+        0.06
+      ]
+    },
+    "skm_ironthorn_frost_francisca_axe": {
+      "id": "skm_ironthorn_frost_francisca_axe",
+      "label": "铁棘霜纹飞掷法兰克斧",
+      "pack_id": "pack_regional_dual_blades_and_throwing_arms",
+      "glb_path": "res://assets/catalog/skm_ironthorn_frost_francisca_axe.glb",
+      "kind": "axe",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.055,
+        0.165,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0.135,
+        0.605,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.17,
+        0,
+        -0.07
+      ],
+      "bounds_max_m": [
+        0.17,
+        0.62,
+        0.07
+      ]
+    },
+    "skm_morningstar_sunburst_main_gauche": {
+      "id": "skm_morningstar_sunburst_main_gauche",
+      "label": "晨星日芒镂空护手短剑",
+      "pack_id": "pack_regional_dual_blades_and_throwing_arms",
+      "glb_path": "res://assets/catalog/skm_morningstar_sunburst_main_gauche.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.155,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.645,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.16,
+        0,
+        -0.09
+      ],
+      "bounds_max_m": [
+        0.16,
+        0.66,
+        0.09
+      ]
+    },
+    "skm_silverwoods_leafguard_sai_blade": {
+      "id": "skm_silverwoods_leafguard_sai_blade",
+      "label": "银林叶护碧玉三叉钗",
+      "pack_id": "pack_regional_dual_blades_and_throwing_arms",
+      "glb_path": "res://assets/catalog/skm_silverwoods_leafguard_sai_blade.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0045,
+        0.1305,
+        -0.0045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0045,
+        0.5265,
+        -0.0045
+      ],
+      "bounds_min_m": [
+        -0.126,
+        0,
+        -0.054
+      ],
+      "bounds_max_m": [
+        0.126,
+        0.54,
+        0.054
+      ]
+    },
+    "skm_sunspire_curved_jambiya_dagger": {
+      "id": "skm_sunspire_curved_jambiya_dagger",
+      "label": "日尖鎏金新月弯匕",
+      "pack_id": "pack_regional_dual_blades_and_throwing_arms",
+      "glb_path": "res://assets/catalog/skm_sunspire_curved_jambiya_dagger.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0315,
+        0.1125,
+        -0.0045
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0.1305,
+        0.5085,
+        -0.0045
+      ],
+      "bounds_min_m": [
+        -0.144,
+        0,
+        -0.054
+      ],
+      "bounds_max_m": [
+        0.144,
+        0.522,
+        0.054
       ]
     },
     "std_copperanvil_bronze_signal_trumpet": {

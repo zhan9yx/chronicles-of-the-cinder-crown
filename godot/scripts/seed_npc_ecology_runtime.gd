@@ -542,6 +542,116 @@ const REGIONAL_BANNER_COMMANDER_LOADOUTS: Dictionary = {
 	},
 }
 
+## Verified armory_v1.json Wave 16C-3 cultural skirmisher throwing axes and parrying blades.
+const REGIONAL_SKIRMISHER_LOADOUTS: Dictionary = {
+	"ironthorn_frost_skirmisher": {
+		"weapon_id": "skm_ironthorn_frost_francisca_axe",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"silverwoods_glade_shadow": {
+		"weapon_id": "skm_silverwoods_leafguard_sai_blade",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"sunspire_dune_assassin": {
+		"weapon_id": "skm_sunspire_curved_jambiya_dagger",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T3",
+	},
+	"copperanvil_tunnel_ranger": {
+		"weapon_id": "skm_copperanvil_runed_miners_hatchet",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "off_copperanvil_deepdelve_miners_lamp",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"greyharbor_marine_corsair": {
+		"weapon_id": "skm_greyharbor_boarding_parrying_dirk",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"faction": "kingdom_greyharbor_south",
+		"region": "greyharbor",
+		"tier": "T3",
+	},
+	"morningstar_court_duelist": {
+		"weapon_id": "skm_morningstar_sunburst_main_gauche",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+}
+
+## Verified armory_v1.json Wave 16E-4 elemental spell-school grimoire and arcane focus loadouts.
+const REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS: Dictionary = {
+	"cinder_cult_pyromancer": {
+		"weapon_id": "arc_wep_pyroclasm_ember_wand",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "grm_cinder_pyromancy_ember_codex",
+		"spell_school": "fire",
+		"faction": "cinder_abyss_cult",
+		"region": "cinder_abyss",
+		"tier": "T3",
+	},
+	"frostpeak_rime_weaver": {
+		"weapon_id": "arc_wep_glacier_prism_staff",
+		"combat_set": "magic_staff",
+		"offhand_weapon_id": "grm_frostpeak_cryomancy_rime_tome",
+		"spell_school": "frost",
+		"faction": "marches_ironthorn",
+		"region": "frostpeak",
+		"tier": "T3",
+	},
+	"copperanvil_storm_artificer": {
+		"weapon_id": "arc_wep_tempest_copper_coil_staff",
+		"combat_set": "magic_staff",
+		"offhand_weapon_id": "grm_copperanvil_stormcall_coil_folio",
+		"spell_school": "lightning",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"silverwoods_archdruid": {
+		"weapon_id": "arc_wep_emerald_briar_heart_staff",
+		"combat_set": "magic_staff",
+		"offhand_weapon_id": "grm_silverwoods_verdant_bloom_codex",
+		"spell_school": "nature",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"drow_eclipse_arcanist": {
+		"weapon_id": "arc_wep_void_obsidian_wand",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "grm_drow_umbral_eclipse_grimoire",
+		"spell_school": "shadow",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"silver_spire_archmage": {
+		"weapon_id": "arc_wep_astral_orrery_scepter",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "grm_silver_spire_astral_starchart_folio",
+		"spell_school": "arcane",
+		"faction": "silver_spire_academy",
+		"region": "silver_spire",
+		"tier": "T3",
+	},
+}
+
 const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
 	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
@@ -1726,6 +1836,10 @@ static func resolve_monster_weapon_profile(species_or_family: String, rank_or_ti
 		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	if REGIONAL_BANNER_COMMANDER_LOADOUTS.has(fam_key):
 		return (REGIONAL_BANNER_COMMANDER_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_SKIRMISHER_LOADOUTS.has(fam_key):
+		return (REGIONAL_SKIRMISHER_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS.has(fam_key):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS[fam_key] as Dictionary).duplicate(true)
 	var matched_fam: String = ""
 	if MONSTER_ROLE_WEAPON_PROFILES.has(fam_key):
 		matched_fam = fam_key
@@ -1911,6 +2025,61 @@ static func resolve_regional_banner_commander_loadout(archetype: String) -> Dict
 		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["greyharbor_flagship_ensign"] as Dictionary).duplicate(true)
 	if key.contains("morningstar") or key.contains("sunburst_warhorn") or key.contains("oliphant") or key.contains("warhorn") or key.contains("herald"):
 		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["morningstar_vanguard_herald"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_skirmisher_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_SKIRMISHER_LOADOUTS.has(key):
+		return (REGIONAL_SKIRMISHER_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("francisca") or key.contains("throwing_axe"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["ironthorn_frost_skirmisher"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_SKIRMISHER_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_SKIRMISHER_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("sai_blade") or key.contains("leafguard") or key.contains("glade_shadow"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["silverwoods_glade_shadow"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("jambiya") or key.contains("dune_assassin"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["sunspire_dune_assassin"] as Dictionary).duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("miners_hatchet") or key.contains("tunnel_ranger"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["copperanvil_tunnel_ranger"] as Dictionary).duplicate(true)
+	if key.contains("greyharbor") or key.contains("boarding_dirk") or key.contains("parrying_dirk") or key.contains("corsair") or key.contains("naval"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["greyharbor_marine_corsair"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("main_gauche") or key.contains("court_duelist") or key.contains("duelist"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["morningstar_court_duelist"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_elemental_grimoire_loadout(school_or_archetype: String) -> Dictionary:
+	var key: String = school_or_archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS.has(key):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS[arch_key] as Dictionary
+		var school_id: String = str(rec.get("spell_school", "")).to_lower()
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key == school_id or key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("fire") or key.contains("pyromancy") or key.contains("pyromancer") or key.contains("ember_codex") or key.contains("cinder"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["cinder_cult_pyromancer"] as Dictionary).duplicate(true)
+	if key.contains("frost") or key.contains("cryomancy") or key.contains("rime_tome") or key.contains("rime_weaver") or key.contains("ironthorn"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["frostpeak_rime_weaver"] as Dictionary).duplicate(true)
+	if key.contains("lightning") or key.contains("stormcall") or key.contains("coil_folio") or key.contains("storm_artificer") or key.contains("copperanvil") or key.contains("dwarf"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["copperanvil_storm_artificer"] as Dictionary).duplicate(true)
+	if key.contains("nature") or key.contains("verdant") or key.contains("bloom_codex") or key.contains("archdruid") or key.contains("druid") or key.contains("silverwoods") or key.contains("emerald_bough"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["silverwoods_archdruid"] as Dictionary).duplicate(true)
+	if key.contains("shadow") or key.contains("umbral") or key.contains("eclipse") or key.contains("drow") or key.contains("underdark"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["drow_eclipse_arcanist"] as Dictionary).duplicate(true)
+	if key.contains("arcane") or key.contains("astral") or key.contains("starchart") or key.contains("silver_spire") or key.contains("archmage"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["silver_spire_archmage"] as Dictionary).duplicate(true)
 	return {}
 
 
