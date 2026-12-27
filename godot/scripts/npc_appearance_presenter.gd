@@ -20,6 +20,23 @@ extends RefCounted
 
 const Outfit = preload("res://scripts/seed_npc_outfit.gd")
 const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
+const Armory = preload("res://scripts/seed_armory.gd")
+const FpGrip = preload("res://scripts/seed_fp_grip.gd")
+
+const PROFESSION_ARMORY_WEAPONS: Dictionary = {
+	"guard": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "spear": "c9_wpn_frostpass_armorbreak_pike", "off_hand": "c9_wpn_holycrest_gilt_towershield"},
+	"town_guard": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "spear": "c9_wpn_frostpass_armorbreak_pike", "off_hand": "c9_wpn_holycrest_gilt_towershield"},
+	"blacksmith": {"main_hand": "c2_wep_copperanvil_runic_warhammer", "off_hand": ""},
+	"smith": {"main_hand": "c2_wep_copperanvil_runic_warhammer", "off_hand": ""},
+	"hunter": {"main_hand": "c2_wep_emeraldbough_heartwood_longbow", "off_hand": ""},
+	"ranger": {"main_hand": "c4_eb_wep_yew_heart_recurve_longbow", "off_hand": ""},
+	"scout": {"main_hand": "c2_wep_emeraldbough_heartwood_longbow", "off_hand": ""},
+	"mage": {"main_hand": "c9_wpn_astrolabe_brasshoop_staff", "off_hand": ""},
+	"scholar": {"main_hand": "c9_wpn_astrolabe_brasshoop_staff", "off_hand": ""},
+	"merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
+	"harbor_merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
+	"harbor": {"main_hand": "c2_wep_greyharbor_brass_guard_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+}
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
 const MAX_SAFE_SEED_INT: int = 9007199254740991
@@ -2337,44 +2354,65 @@ func _mount_weapon_on_socket(
 	w_root.set_meta("weapon_id", weapon_id)
 	w_root.set_meta("weapon_slot", weapon_slot)
 
-	var dye_pal: Dictionary = (actor.get("identity", {}) as Dictionary).get("dye_palette", {}) as Dictionary
-	var metal_col: Color = Color.html(_ensure_hex(str(dye_pal.get("metal", "#b8bfc9")), "#b8bfc9"))
-	var leather_col: Color = Color.html(_ensure_hex(str(dye_pal.get("leather", "#593b25")), "#593b25"))
+	var ident: Dictionary = actor.get("identity", {}) as Dictionary
+	var prof_role: String = str(ident.get("story_role", ident.get("pool_role", "")))
+	var armory_res: Dictionary = _resolve_armory_weapon_mesh(weapon_id, prof_role, weapon_slot)
+	var eff_weapon_id: String = str(armory_res.get("weapon_id", weapon_id))
+	w_root.set_meta("weapon_id", eff_weapon_id)
+	w_root.set_meta("armory_glb_path", str(armory_res.get("glb_path", "")))
+	w_root.set_meta("grip_m", armory_res.get("grip_m", Vector3.ZERO))
+	w_root.set_meta("tip_m", armory_res.get("tip_m", Vector3.ZERO))
+	w_root.set_meta("combat_set", str(armory_res.get("combat_set", "")))
+	w_root.set_meta("weapon_source", str(armory_res.get("source", "headless_fallback")))
 
-	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	mesh_inst.name = "WeaponMesh"
-	var is_hammer: bool = weapon_id.to_lower().contains("hammer") or weapon_id.to_lower().contains("mace")
-	mesh_inst.mesh = _build_sculpted_weapon_mesh(is_hammer)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = metal_col if not is_hammer else metal_col.lerp(leather_col, 0.25)
-	mat.metallic = 0.72
-	mat.roughness = 0.34
-	mesh_inst.material_override = mat
-	w_root.add_child(mesh_inst)
+	if bool(armory_res.get("ok", false)) and armory_res.get("node", null) is Node3D:
+		var glb_node: Node3D = armory_res["node"] as Node3D
+		glb_node.name = "ArmoryWeaponMesh"
+		w_root.add_child(glb_node)
+	else:
+		var dye_pal: Dictionary = ident.get("dye_palette", {}) as Dictionary
+		var metal_col: Color = Color.html(_ensure_hex(str(dye_pal.get("metal", "#b8bfc9")), "#b8bfc9"))
+		var leather_col: Color = Color.html(_ensure_hex(str(dye_pal.get("leather", "#593b25")), "#593b25"))
+		var mesh_inst: MeshInstance3D = MeshInstance3D.new()
+		mesh_inst.name = "WeaponMesh"
+		var is_hammer: bool = eff_weapon_id.to_lower().contains("hammer") or eff_weapon_id.to_lower().contains("mace")
+		mesh_inst.mesh = _build_sculpted_weapon_mesh(is_hammer)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = metal_col if not is_hammer else metal_col.lerp(leather_col, 0.25)
+		mat.metallic = 0.72
+		mat.roughness = 0.34
+		mesh_inst.material_override = mat
+		w_root.add_child(mesh_inst)
 	sock_node.add_child(w_root)
 
 	var safe_dur: int = maxi(1, max_durability)
 	mounted_weapons[weapon_slot] = {
 		"item_instance_id": inst_id,
-		"item_id": weapon_id,
+		"item_id": eff_weapon_id,
 		"weapon_slot": weapon_slot,
 		"socket_id": socket_id,
+		"combat_set": str(armory_res.get("combat_set", "")),
+		"glb_path": str(armory_res.get("glb_path", "")),
+		"weapon_source": str(armory_res.get("source", "headless_fallback")),
 		"pinned": pinned,
 		"node": w_root,
 	}
 	(actor.get("item_durability", {}) as Dictionary)[inst_id] = {
 		"current": safe_dur,
 		"max": safe_dur,
-		"garment_id": weapon_id,
+		"garment_id": eff_weapon_id,
 		"host_slot": weapon_slot,
 	}
 
 	return {
 		"ok": true,
 		"item_instance_id": inst_id,
-		"item_id": weapon_id,
+		"item_id": eff_weapon_id,
 		"weapon_slot": weapon_slot,
 		"socket_id": socket_id,
+		"combat_set": str(armory_res.get("combat_set", "")),
+		"glb_path": str(armory_res.get("glb_path", "")),
+		"weapon_source": str(armory_res.get("source", "headless_fallback")),
 	}
 
 
@@ -3175,6 +3213,78 @@ func _build_sculpted_panel_mesh(width_x: float, height_y: float, depth_z: float)
 			st.add_vertex(b1[c] as Vector3)
 	st.generate_normals()
 	return st.commit()
+
+
+func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = "", weapon_slot: String = "main_hand") -> Dictionary:
+	var clean_id: String = weapon_id.strip_edges()
+	var profile: Dictionary = Armory.profile(clean_id) if not clean_id.is_empty() else {}
+	if profile.is_empty():
+		var role_l: String = profession_role.strip_edges().to_lower()
+		var id_l: String = clean_id.to_lower()
+		var role_map: Dictionary = PROFESSION_ARMORY_WEAPONS.get(role_l, {}) as Dictionary
+		var mapped_id: String = ""
+		if id_l.contains("spear") or id_l.contains("pike") or id_l.contains("halberd"):
+			mapped_id = str(role_map.get("spear", "c9_wpn_frostpass_armorbreak_pike"))
+		elif id_l.contains("shield") or weapon_slot == "off_hand":
+			mapped_id = str(role_map.get("off_hand", "c9_wpn_holycrest_gilt_towershield"))
+		elif id_l.contains("hammer") or id_l.contains("mace"):
+			mapped_id = "c2_wep_copperanvil_runic_warhammer"
+		elif id_l.contains("bow"):
+			mapped_id = "c2_wep_emeraldbough_heartwood_longbow"
+		elif id_l.contains("staff"):
+			mapped_id = "c9_wpn_astrolabe_brasshoop_staff"
+		elif id_l.contains("lantern"):
+			mapped_id = "c6_mhg_wep_lantern_shark_staff"
+		elif not role_map.is_empty():
+			mapped_id = str(role_map.get(weapon_slot, role_map.get("main_hand", "")))
+		if not mapped_id.is_empty():
+			profile = Armory.profile(mapped_id)
+			if not profile.is_empty():
+				clean_id = mapped_id
+	if profile.is_empty():
+		return {
+			"ok": false,
+			"source": "headless_fallback",
+			"weapon_id": clean_id,
+			"glb_path": "",
+			"grip_m": Vector3.ZERO,
+			"tip_m": Vector3.ZERO,
+			"combat_set": "",
+		}
+	var glb_path: String = str(profile.get("glb_path", ""))
+	var grip_v: Vector3 = FpGrip.vec3(profile.get("grip_m"), Vector3.ZERO)
+	var axis_v: Vector3 = FpGrip.vec3(profile.get("axis_m"), Vector3.UP)
+	var face_v: Vector3 = FpGrip.vec3(profile.get("face_m"), Vector3.BACK)
+	var tip_raw: Variant = profile.get("tip_m", [])
+	var tip_v: Vector3 = FpGrip.vec3(tip_raw, Vector3.ZERO) if (tip_raw is Array and (tip_raw as Array).size() >= 3) else Vector3.ZERO
+	var combat_set: String = str(profile.get("combat_set", ""))
+	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+		var res: Resource = ResourceLoader.load(glb_path)
+		if res is PackedScene:
+			var inst: Node = (res as PackedScene).instantiate()
+			if inst is Node3D:
+				var glb_node: Node3D = inst as Node3D
+				var basis: Basis = FpGrip.axes_basis(axis_v, face_v).inverse()
+				glb_node.transform = FpGrip.at_contact(basis, grip_v, Vector3.ZERO)
+				return {
+					"ok": true,
+					"source": "armory_glb",
+					"node": glb_node,
+					"weapon_id": clean_id,
+					"glb_path": glb_path,
+					"grip_m": grip_v,
+					"tip_m": tip_v,
+					"combat_set": combat_set,
+				}
+	return {
+		"ok": false,
+		"source": "headless_fallback",
+		"weapon_id": clean_id,
+		"glb_path": glb_path,
+		"grip_m": grip_v,
+		"tip_m": tip_v,
+		"combat_set": combat_set,
+	}
 
 
 func _build_sculpted_weapon_mesh(is_hammer: bool) -> ArrayMesh:

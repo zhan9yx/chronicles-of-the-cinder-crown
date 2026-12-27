@@ -268,6 +268,7 @@ var _capital_masterplan_prop_batches: Array[MultiMeshInstance3D] = []
 var _active_capital_interiors: Dictionary = {} # building_id -> Dictionary{root, capital_id, center}
 var _capital_interior_root: Node3D = null
 var _wilderness_chunk_camp_ids: Dictionary = {} # chunk_key -> camp_id
+var _hydrated_monster_camps: Dictionary = {} # camp_id -> Dictionary{chunk_key, root_node, prop_nodes, actor_ids, archetype, lair_tier}
 
 var _districts: Array[Dictionary] = [
 	{
@@ -2754,6 +2755,7 @@ func dehydrate_wilderness_chunk_key(ckey: String) -> void:
 	var region_id: String = str(rec.get("region_id", ""))
 	if not region_id.is_empty() and _prop_dresser != null and is_instance_valid(_prop_dresser):
 		_prop_dresser.undress_district(region_id)
+	_unload_monster_camps_for_chunk(ckey)
 	var extras_root: Variant = rec.get("extras_root", null)
 	if extras_root is Node and is_instance_valid(extras_root):
 		var en: Node = extras_root as Node
@@ -2767,12 +2769,6 @@ func dehydrate_wilderness_chunk_key(ckey: String) -> void:
 		for idx: int in range(_surface_loot_chest_records.size() - 1, -1, -1):
 			if str((_surface_loot_chest_records[idx] as Dictionary).get("id", "")) == chest_id:
 				_surface_loot_chest_records.remove_at(idx)
-	if _wilderness_chunk_camp_ids.has(ckey):
-		var cid_rm: String = str(_wilderness_chunk_camp_ids[ckey])
-		var soc_svc: Variant = _peer(&"world_society")
-		if soc_svc != null and soc_svc.has_method("unregister_monster_camp"):
-			soc_svc.call("unregister_monster_camp", cid_rm)
-		_wilderness_chunk_camp_ids.erase(ckey)
 	_wilderness_dressed_chunks.erase(ckey)
 	_wilderness_chunks_dehydrated_total += 1
 
@@ -3053,13 +3049,14 @@ func _hydrate_single_wilderness_chunk(
 	}
 	if WildernessComposition.is_camp_cell(Vector2i(cx, cz), wseed):
 		var belt_info: Dictionary = WildernessComposition.resolve_biome_belt(Vector2(center_x, center_z), _wilderness_atlas, biome_id)
-		var camp_meta: Dictionary = WildernessComposition.monster_camp(Vector2i(cx, cz), wseed, biome_id, str(belt_info.get("belt_id", "")), base_y)
+		var camp_meta: Dictionary = WildernessComposition.monster_camp(Vector2i(cx, cz), wseed, biome_id, str(belt_info.get("belt_id", "")), base_y, "", "", _wilderness_atlas)
 		var cid_new: String = str(camp_meta.get("camp_id", ""))
 		if not cid_new.is_empty():
 			_wilderness_chunk_camp_ids[ckey] = cid_new
 			var soc_svc: Variant = _peer(&"world_society")
 			if soc_svc != null and soc_svc.has_method("register_monster_camp"):
 				soc_svc.call("register_monster_camp", camp_meta)
+			_hydrate_monster_camp_physical(ckey, camp_meta)
 	_wilderness_chunks_hydrated_total += 1
 	return {
 		"ok": true,
@@ -3205,7 +3202,7 @@ func teardown_capital_interiors() -> void:
 			_capital_interior_root.get_parent().remove_child(_capital_interior_root)
 		_capital_interior_root.free()
 	_capital_interior_root = null
-	_wilderness_chunk_camp_ids.clear()
+	_unload_all_monster_camps()
 
 
 func get_bridge_and_camp_patrol_plan(corridor_id: String, escort_strength: int = 1) -> Dictionary:
@@ -3326,8 +3323,184 @@ func cleanup_streaming_runtime() -> void:
 	if _hydrator != null and _hydrator.has_method("clear_cache"):
 		_hydrator.call("clear_cache")
 	_hydrator = null
+	_unload_all_monster_camps()
 	_catalog_spawner_registry = null
 	_catalog_spawner_summary.clear()
+
+
+func _resolve_npc_ecology_runtime() -> Node:
+	var w: Variant = _world()
+	if w != null:
+		var eco_var: Variant = w.get("_npc_ecology")
+		if eco_var is Node and is_instance_valid(eco_var):
+			return eco_var as Node
+		if w is Node and is_instance_valid(w):
+			var eco_node: Node = (w as Node).get_node_or_null("SeedNpcEcologyRuntime")
+			if eco_node != null and is_instance_valid(eco_node):
+				return eco_node
+	var soc_svc: Variant = _peer(&"world_society")
+	if soc_svc != null:
+		var soc_eco: Variant = soc_svc.get("_npc_ecology")
+		if soc_eco is Node and is_instance_valid(soc_eco):
+			return soc_eco as Node
+	return null
+
+
+func _hydrate_monster_camp_physical(chunk_key: String, camp_meta: Dictionary) -> Dictionary:
+	var camp_id: String = str(camp_meta.get("camp_id", "")).strip_edges()
+	if camp_id.is_empty():
+		return {"ok": false, "reason": "invalid_camp_id"}
+	if _hydrated_monster_camps.has(camp_id):
+		return (_hydrated_monster_camps[camp_id] as Dictionary).duplicate()
+
+	var parent_node: Node3D = null
+	if _wilderness_dressed_chunks.has(chunk_key):
+		var chunk_rec: Dictionary = _wilderness_dressed_chunks[chunk_key] as Dictionary
+		var er: Variant = chunk_rec.get("extras_root", null)
+		if er is Node3D and is_instance_valid(er):
+			parent_node = er as Node3D
+	if parent_node == null:
+		var w: Variant = _world()
+		if w != null and w.get("world_stream_root") != null and is_instance_valid(w.world_stream_root):
+			parent_node = w.world_stream_root as Node3D
+		elif _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+			parent_node = _context.world_root as Node3D
+
+	var camp_root: Node3D = Node3D.new()
+	camp_root.name = "MonsterCamp_%s" % camp_id
+	camp_root.set_meta("camp_id", camp_id)
+	camp_root.set_meta("archetype", str(camp_meta.get("archetype", "")))
+	camp_root.set_meta("lair_tier", str(camp_meta.get("lair_tier", "T2_camp")))
+	camp_root.set_meta("danger_tier", int(camp_meta.get("danger_tier", 2)))
+	if parent_node != null:
+		parent_node.add_child(camp_root)
+
+	var center_pos: Vector3 = camp_meta.get("center", Vector3.ZERO) as Vector3
+	var prop_nodes: Array[Node3D] = []
+	var can_hydrate_props: bool = _hydrator != null and _hydrator.has_method("hydrate_asset")
+	var props_list: Array = camp_meta.get("props", []) as Array
+	var prop_idx: int = 0
+	for prop_raw: Variant in props_list:
+		if not (prop_raw is Dictionary):
+			continue
+		var prop_spec: Dictionary = prop_raw as Dictionary
+		var asset_id: String = str(prop_spec.get("asset_id", prop_spec.get("entry", ""))).strip_edges()
+		if asset_id.is_empty():
+			continue
+		if can_hydrate_props:
+			var pt2_v: Variant = prop_spec.get("point", Vector2(center_pos.x, center_pos.z))
+			var px: float = center_pos.x
+			var pz: float = center_pos.z
+			if pt2_v is Vector2:
+				px = (pt2_v as Vector2).x
+				pz = (pt2_v as Vector2).y
+			elif pt2_v is Vector3:
+				px = (pt2_v as Vector3).x
+				pz = (pt2_v as Vector3).z
+			var py: float = center_pos.y
+			var yaw: float = float(prop_spec.get("yaw", 0.0))
+			var sc: float = maxf(0.1, float(prop_spec.get("scale", 1.0)))
+			var xform := Transform3D(Basis(Vector3.UP, yaw), Vector3(px, py, pz))
+			var role_tag: String = str(prop_spec.get("role", "camp_prop"))
+			var hres: Dictionary = _hydrator.call("hydrate_asset", asset_id, camp_root, xform, {
+				"node_name": "%s_p%02d_%s" % [camp_id, prop_idx, role_tag],
+				"collision": role_tag in ["lookout_tower", "palisade", "stronghold_gate", "stronghold_watchtower", "inner_ring_palisade", "mud_stockade", "reed_lodge", "drow_stonehouse"],
+				"forbid_temp_fallback": false,
+				"allow_registry_fallback": true,
+			}) as Dictionary
+			if bool(hres.get("ok", false)):
+				var pnode: Node3D = hres.get("node", null) as Node3D
+				if pnode != null and is_instance_valid(pnode):
+					if not is_equal_approx(sc, 1.0):
+						pnode.scale = pnode.scale * sc
+					pnode.set_meta("camp_id", camp_id)
+					pnode.set_meta("camp_role", role_tag)
+					pnode.set_meta("lair_tier", str(camp_meta.get("lair_tier", "T2_camp")))
+					pnode.set_meta("asset_id", asset_id)
+					prop_nodes.append(pnode)
+		prop_idx += 1
+
+	var actor_ids: Array[String] = []
+	var eco_node: Node = _resolve_npc_ecology_runtime()
+	var hyd_typed: SeedAssetHydrator = _hydrator as SeedAssetHydrator if (_hydrator is SeedAssetHydrator) else null
+	if eco_node != null and eco_node.has_method("spawn_camp_roster_member"):
+		for member_raw: Variant in (camp_meta.get("roster", []) as Array):
+			if not (member_raw is Dictionary):
+				continue
+			var member_spec: Dictionary = member_raw as Dictionary
+			var spawned: Dictionary = eco_node.call("spawn_camp_roster_member", camp_meta, member_spec, hyd_typed) as Dictionary
+			var aid: String = str(spawned.get("id", member_spec.get("actor_id", ""))).strip_edges()
+			if not spawned.is_empty() and not aid.is_empty():
+				actor_ids.append(aid)
+
+	var rec: Dictionary = {
+		"ok": true,
+		"camp_id": camp_id,
+		"chunk_key": chunk_key,
+		"archetype": str(camp_meta.get("archetype", "")),
+		"lair_tier": str(camp_meta.get("lair_tier", "T2_camp")),
+		"danger_tier": int(camp_meta.get("danger_tier", 2)),
+		"root_node": camp_root,
+		"prop_nodes": prop_nodes,
+		"actor_ids": actor_ids,
+	}
+	_hydrated_monster_camps[camp_id] = rec
+	return rec
+
+
+func _unload_monster_camps_for_chunk(ckey: String) -> void:
+	var target_ids: Array[String] = []
+	if _wilderness_chunk_camp_ids.has(ckey):
+		target_ids.append(str(_wilderness_chunk_camp_ids[ckey]))
+		_wilderness_chunk_camp_ids.erase(ckey)
+	for cid_v: Variant in _hydrated_monster_camps.keys():
+		var cid_k: String = str(cid_v)
+		var rec_k: Dictionary = _hydrated_monster_camps[cid_k] as Dictionary
+		if str(rec_k.get("chunk_key", "")) == ckey and not target_ids.has(cid_k):
+			target_ids.append(cid_k)
+	var eco_node: Node = _resolve_npc_ecology_runtime()
+	var soc_svc: Variant = _peer(&"world_society")
+	for cid_rm: String in target_ids:
+		if _hydrated_monster_camps.has(cid_rm):
+			var hrec: Dictionary = _hydrated_monster_camps[cid_rm] as Dictionary
+			if eco_node != null and eco_node.has_method("despawn_camp_roster_member"):
+				for aid_v: Variant in (hrec.get("actor_ids", []) as Array):
+					eco_node.call("despawn_camp_roster_member", str(aid_v))
+			for pn_v: Variant in (hrec.get("prop_nodes", []) as Array):
+				if pn_v is Node and is_instance_valid(pn_v):
+					var pn: Node = pn_v as Node
+					if _hydrator != null and _hydrator.has_method("release_hydrated_hierarchy"):
+						_hydrator.call("release_hydrated_hierarchy", pn)
+					else:
+						if pn.get_parent() != null:
+							pn.get_parent().remove_child(pn)
+						pn.free()
+			var rn_v: Variant = hrec.get("root_node", null)
+			if rn_v is Node and is_instance_valid(rn_v):
+				var rn: Node = rn_v as Node
+				if rn.get_parent() != null:
+					rn.get_parent().remove_child(rn)
+				rn.free()
+			_hydrated_monster_camps.erase(cid_rm)
+		if soc_svc != null and soc_svc.has_method("unregister_monster_camp"):
+			soc_svc.call("unregister_monster_camp", cid_rm)
+
+
+func _unload_all_monster_camps() -> void:
+	var ckeys: Array[String] = []
+	for ck_v: Variant in _wilderness_chunk_camp_ids.keys():
+		var ck: String = str(ck_v)
+		if not ckeys.has(ck):
+			ckeys.append(ck)
+	for hrec_v: Variant in _hydrated_monster_camps.values():
+		var hrec: Dictionary = hrec_v as Dictionary
+		var hck: String = str(hrec.get("chunk_key", ""))
+		if not hck.is_empty() and not ckeys.has(hck):
+			ckeys.append(hck)
+	for ck: String in ckeys:
+		_unload_monster_camps_for_chunk(ck)
+	_wilderness_chunk_camp_ids.clear()
+	_hydrated_monster_camps.clear()
 
 
 func _normalize_tier(raw: String) -> String:
