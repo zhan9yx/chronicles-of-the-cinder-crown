@@ -207,6 +207,46 @@ const CAMP_ROLE_SPECIAL_WEAPONS: Dictionary = {
 	},
 }
 
+## Verified armory_v1.json T4 legendary boss-forged weapons keyed by boss archetype ID.
+const LEGENDARY_BOSS_WEAPONS: Dictionary = {
+	"cinder_magma_behemoth_crab": {
+		"weapon_id": "lgd_wep_magmacore_crusher_warhammer",
+		"combat_set": "2h_hammer",
+		"boss_source_id": "cfam_cinder_magma_behemoth_crab",
+		"tier": "T4_legendary",
+	},
+	"mire_lantern_bog_stalker": {
+		"weapon_id": "lgd_wep_bog_lantern_halberd",
+		"combat_set": "polearm_spear",
+		"boss_source_id": "cfam_mire_lantern_bog_stalker",
+		"tier": "T4_legendary",
+	},
+	"sandstone_dune_scorpion_king": {
+		"weapon_id": "lgd_wep_dune_scorpion_glaive",
+		"combat_set": "polearm_spear",
+		"boss_source_id": "cfam_sandstone_dune_scorpion_king",
+		"tier": "T4_legendary",
+	},
+	"frostspine_glacier_yeti_alpha": {
+		"weapon_id": "lgd_wep_frostspine_glacier_greatsword",
+		"combat_set": "2h_greatsword",
+		"boss_source_id": "cfam_frostspine_glacier_yeti_alpha",
+		"tier": "T4_legendary",
+	},
+	"cinder_abyss_sovereign": {
+		"weapon_id": "lgd_wep_cinder_crown_claymore",
+		"combat_set": "2h_greatsword",
+		"boss_source_id": "boss_cinder_abyss_cracked_throne",
+		"tier": "T4_legendary",
+	},
+	"drow_matron_weaver": {
+		"weapon_id": "lgd_wep_drow_matron_web_longbow",
+		"combat_set": "bow_ranged",
+		"boss_source_id": "cfam_drow_matron_weaver",
+		"tier": "T4_legendary",
+	},
+}
+
 const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
 	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
@@ -1412,6 +1452,20 @@ static func resolve_monster_weapon_profile(species_or_family: String, rank_or_ti
 		"offhand_weapon_id": str(wrec.get("offhand_weapon_id", "")),
 		"tier": tier_key,
 	}
+
+
+static func resolve_legendary_boss_weapon(boss_id: String) -> Dictionary:
+	var key: String = boss_id.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if LEGENDARY_BOSS_WEAPONS.has(key):
+		return (LEGENDARY_BOSS_WEAPONS[key] as Dictionary).duplicate(true)
+	for arch_key: String in LEGENDARY_BOSS_WEAPONS.keys():
+		var rec: Dictionary = LEGENDARY_BOSS_WEAPONS[arch_key] as Dictionary
+		var src_id: String = str(rec.get("boss_source_id", "")).to_lower()
+		if key == src_id or key.contains(arch_key) or (not src_id.is_empty() and key.contains(src_id)):
+			return rec.duplicate(true)
+	return {}
 
 
 func _find_or_create_monster_weapon_socket(actor_node: Node3D, side: String = "R") -> Node3D:

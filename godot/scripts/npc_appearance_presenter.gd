@@ -47,6 +47,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	},
 	"blacksmith": {
 		"main_hand": "c2_wep_copperanvil_runic_warhammer",
+		"tool": "tl_dwf_copperanvil_runic_tongs",
 		"off_hand": "",
 		"regional_variants": {
 			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
@@ -54,6 +55,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	},
 	"smith": {
 		"main_hand": "c2_wep_copperanvil_runic_warhammer",
+		"tool": "tl_dwf_copperanvil_runic_tongs",
 		"off_hand": "",
 		"regional_variants": {
 			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
@@ -103,6 +105,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	},
 	"scholar": {
 		"main_hand": "c9_wpn_astrolabe_brasshoop_staff",
+		"tool": "tl_ast_scholar_brass_dividers",
 		"off_hand": "",
 		"arcane_variants": {
 			"arcane": "arc_wep_astral_orrery_scepter",
@@ -150,6 +153,69 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"astral_sage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": ""},
 	"void_warlock": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": ""},
 	"geomancer": {"main_hand": "arc_wep_runestone_basalt_greatstaff", "off_hand": ""},
+	"bard": {
+		"main_hand": "ins_elv_silverwoods_star_lyre",
+		"off_hand": "",
+		"regional_variants": {
+			"desert": {"main_hand": "ins_des_oasis_carved_oud", "off_hand": ""},
+			"oasis_caravan": {"main_hand": "ins_des_oasis_carved_oud", "off_hand": ""},
+			"frostgate": {"main_hand": "ins_alp_frostgate_curved_bugle", "off_hand": ""},
+			"silverwoods": {"main_hand": "ins_elv_silverwoods_star_lyre", "off_hand": ""},
+			"copperanvil": {"main_hand": "ins_dwf_copperanvil_brass_hunt_horn", "off_hand": ""},
+			"steppe": {"main_hand": "ins_stp_nomad_frame_tambourine", "off_hand": ""},
+			"underdark": {"main_hand": "ins_udk_myconid_chime_kalimba", "off_hand": ""},
+		},
+	},
+	"alchemist": {
+		"main_hand": "tl_mir_mistfen_herbal_sickle",
+		"tool": "tl_mir_mistfen_herbal_sickle",
+		"off_hand": "",
+		"regional_variants": {
+			"mistfen": {"main_hand": "tl_mir_mistfen_herbal_sickle", "off_hand": ""},
+		},
+	},
+	"woodcutter": {
+		"main_hand": "tl_for_emerald_lumber_felling_axe",
+		"tool": "tl_for_emerald_lumber_felling_axe",
+		"off_hand": "",
+		"regional_variants": {
+			"emerald_bough": {"main_hand": "tl_for_emerald_lumber_felling_axe", "off_hand": ""},
+		},
+	},
+	"miner": {
+		"main_hand": "tl_udk_deepwell_crystal_pickaxe",
+		"tool": "tl_udk_deepwell_crystal_pickaxe",
+		"off_hand": "",
+		"regional_variants": {
+			"underdark": {"main_hand": "tl_udk_deepwell_crystal_pickaxe", "off_hand": ""},
+		},
+	},
+	"cook": {
+		"main_hand": "tl_tvn_master_cook_copper_ladle",
+		"tool": "tl_tvn_master_cook_copper_ladle",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar_capital": {"main_hand": "tl_tvn_master_cook_copper_ladle", "off_hand": ""},
+		},
+	},
+}
+
+const CULTURAL_BARD_INSTRUMENTS: Dictionary = {
+	"desert_oasis": "ins_des_oasis_carved_oud",
+	"alpine_frostgate": "ins_alp_frostgate_curved_bugle",
+	"elven_silverwoods": "ins_elv_silverwoods_star_lyre",
+	"dwarven_copperanvil": "ins_dwf_copperanvil_brass_hunt_horn",
+	"steppe_nomad": "ins_stp_nomad_frame_tambourine",
+	"underdark_myconid": "ins_udk_myconid_chime_kalimba",
+}
+
+const ARTISAN_GUILD_TOOLS: Dictionary = {
+	"blacksmith": "tl_dwf_copperanvil_runic_tongs",
+	"alchemist": "tl_mir_mistfen_herbal_sickle",
+	"woodcutter": "tl_for_emerald_lumber_felling_axe",
+	"miner": "tl_udk_deepwell_crystal_pickaxe",
+	"scholar": "tl_ast_scholar_brass_dividers",
+	"cook": "tl_tvn_master_cook_copper_ladle",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -3329,6 +3395,44 @@ func _build_sculpted_panel_mesh(width_x: float, height_y: float, depth_z: float)
 	return st.commit()
 
 
+static func resolve_cultural_bard_instrument(culture_or_region: String) -> String:
+	var key: String = culture_or_region.strip_edges().to_lower()
+	if CULTURAL_BARD_INSTRUMENTS.has(key):
+		return str(CULTURAL_BARD_INSTRUMENTS[key])
+	if key.contains("desert") or key.contains("oasis"):
+		return str(CULTURAL_BARD_INSTRUMENTS["desert_oasis"])
+	if key.contains("frostgate") or key.contains("alpine"):
+		return str(CULTURAL_BARD_INSTRUMENTS["alpine_frostgate"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("dwf"):
+		return str(CULTURAL_BARD_INSTRUMENTS["dwarven_copperanvil"])
+	if key.contains("steppe") or key.contains("nomad"):
+		return str(CULTURAL_BARD_INSTRUMENTS["steppe_nomad"])
+	if key.contains("underdark") or key.contains("myconid"):
+		return str(CULTURAL_BARD_INSTRUMENTS["underdark_myconid"])
+	return str(CULTURAL_BARD_INSTRUMENTS["elven_silverwoods"])
+
+
+static func resolve_artisan_guild_tool(profession: String) -> String:
+	var key: String = profession.strip_edges().to_lower()
+	if ARTISAN_GUILD_TOOLS.has(key):
+		return str(ARTISAN_GUILD_TOOLS[key])
+	match key:
+		"smith", "forge", "armorer", "weaponsmith":
+			return str(ARTISAN_GUILD_TOOLS["blacksmith"])
+		"herbalist", "apothecary":
+			return str(ARTISAN_GUILD_TOOLS["alchemist"])
+		"lumberjack", "forester", "logger":
+			return str(ARTISAN_GUILD_TOOLS["woodcutter"])
+		"prospector", "quarryman":
+			return str(ARTISAN_GUILD_TOOLS["miner"])
+		"scribe", "archivist", "cartographer":
+			return str(ARTISAN_GUILD_TOOLS["scholar"])
+		"chef", "baker", "innkeeper", "tavern_cook":
+			return str(ARTISAN_GUILD_TOOLS["cook"])
+		_:
+			return ""
+
+
 func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = "", weapon_slot: String = "main_hand") -> Dictionary:
 	var clean_id: String = weapon_id.strip_edges()
 	var profile: Dictionary = Armory.profile(clean_id) if not clean_id.is_empty() else {}
@@ -3349,6 +3453,10 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 			mapped_id = "c9_wpn_astrolabe_brasshoop_staff"
 		elif id_l.contains("lantern"):
 			mapped_id = "c6_mhg_wep_lantern_shark_staff"
+		elif (weapon_slot == "tool" or id_l.contains("tool")) and not resolve_artisan_guild_tool(role_l).is_empty():
+			mapped_id = resolve_artisan_guild_tool(role_l)
+		elif (id_l.contains("instrument") or role_l == "bard") and role_map.has("main_hand"):
+			mapped_id = str(role_map.get("main_hand", ""))
 		elif not role_map.is_empty():
 			mapped_id = str(role_map.get(weapon_slot, role_map.get("main_hand", "")))
 		if not mapped_id.is_empty():

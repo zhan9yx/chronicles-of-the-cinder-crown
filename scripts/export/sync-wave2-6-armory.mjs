@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 /**
- * Reproducibly merge Wave 2-6 sculpted weapon packs into godot/data/armory_v1.json:
+ * Reproducibly merge Wave 2-6 and Wave 10A sculpted weapon/tool/instrument packs
+ * into godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
  * - pack_arcane_focuses_and_relics (8)
+ * - pack_cultural_bard_instruments (6)
+ * - pack_artisan_guild_tools (6)
+ * - pack_legendary_boss_weapons (6)
  *
- * Preserves all existing non-Wave-2-6 entries verbatim, validates every new weapon
+ * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
  * sorts entries alphabetically, and supports --check mode for CI/SSOT verification.
  */
@@ -28,6 +32,21 @@ import {
   ARMORY_SOCKET_SPECS as ARC_SOCKET_SPECS,
   PACK_ID as ARC_PACK_ID,
 } from '../../src/content/packs/weapons_tools/arcane_focuses_and_relics/index.js';
+import {
+  CULTURAL_INSTRUMENT_ENTRIES,
+  ARMORY_SOCKET_SPECS as INS_SOCKET_SPECS,
+  PACK_ID as INS_PACK_ID,
+} from '../../src/content/packs/weapons_tools/cultural_bard_instruments/index.js';
+import {
+  ARTISAN_GUILD_TOOL_ENTRIES,
+  ARMORY_SOCKET_SPECS as TOOL_SOCKET_SPECS,
+  PACK_ID as TOOL_PACK_ID,
+} from '../../src/content/packs/weapons_tools/artisan_guild_tools/index.js';
+import {
+  LEGENDARY_BOSS_WEAPON_ENTRIES,
+  ARMORY_SOCKET_SPECS as LGD_SOCKET_SPECS,
+  PACK_ID as LGD_PACK_ID,
+} from '../../src/content/packs/weapons_tools/legendary_boss_weapons/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -56,6 +75,24 @@ export const WAVE26_PACKS = Object.freeze([
     expectedCount: 8,
     entries: ARCANE_FOCUS_ENTRIES,
     socketSpecs: ARC_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: INS_PACK_ID,
+    expectedCount: 6,
+    entries: CULTURAL_INSTRUMENT_ENTRIES,
+    socketSpecs: INS_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: TOOL_PACK_ID,
+    expectedCount: 6,
+    entries: ARTISAN_GUILD_TOOL_ENTRIES,
+    socketSpecs: TOOL_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: LGD_PACK_ID,
+    expectedCount: 6,
+    entries: LEGENDARY_BOSS_WEAPON_ENTRIES,
+    socketSpecs: LGD_SOCKET_SPECS,
   }),
 ]);
 
@@ -139,14 +176,22 @@ export function collectWave26Entries({ combatSetsPath = COMBAT_SETS_PATH } = {})
           })})`
         );
       }
-      if (!validCombatSets.has(classified.combat_set)) {
+      if (classified.kind === 'instrument' || classified.kind === 'tool') {
+        if (classified.combat_set !== '') {
+          throw new Error(`${entry.id}: ${classified.kind} must have empty combat_set, got "${classified.combat_set}"`);
+        }
+      } else if (!validCombatSets.has(classified.combat_set)) {
         throw new Error(`${entry.id}: unknown combat_set "${classified.combat_set}"`);
       }
       assertVec3(spec.grip_m, `${entry.id}.grip_m`);
       if (!Array.isArray(spec.tip_m)) {
         throw new Error(`${entry.id}.tip_m: expected array`);
       }
-      if (classified.kind !== 'shield') {
+      if (classified.kind === 'instrument' || classified.kind === 'tool') {
+        if (spec.tip_m.length !== 0) {
+          throw new Error(`${entry.id}: ${classified.kind} tip_m must be empty []`);
+        }
+      } else if (classified.kind !== 'shield') {
         assertVec3(spec.tip_m, `${entry.id}.tip_m`);
       } else if (spec.tip_m.length !== 0) {
         assertVec3(spec.tip_m, `${entry.id}.tip_m`);
@@ -253,7 +298,7 @@ async function main() {
     fs.writeFileSync(values.out, serialized);
   }
   console.log(
-    `[sync-wave2-6-armory] ${armory.count} total (${preservedCount} preserved + ${addedCount} wave2-6) ${values.check ? 'verified' : 'written'}`
+    `[sync-wave2-6-armory] ${armory.count} total (${preservedCount} preserved + ${addedCount} synced) ${values.check ? 'verified' : 'written'}`
   );
 }
 

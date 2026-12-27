@@ -138,7 +138,7 @@ function assertCleanHygiene(source, relPath) {
 function extractAllWeaponValues(block) {
   const ids = new Set();
   const clean = stripGdComments(block);
-  for (const m of clean.matchAll(/"(?:weapon_id|offhand_weapon_id|main_hand|off_hand|spear)":\s*"([^"]*)"/g)) {
+  for (const m of clean.matchAll(/"(?:weapon_id|offhand_weapon_id|main_hand|off_hand|spear|tool)":\s*"([^"]*)"/g)) {
     if (m[1]) ids.add(m[1]);
   }
   for (const m of clean.matchAll(/"(?:fire|frost|lightning|arcane|shadow|nature|holy|earth)":\s*"((?:arc_wep_|rga_|mra_|c\d+_)[^"]+)"/g)) {
@@ -147,11 +147,20 @@ function extractAllWeaponValues(block) {
   return ids;
 }
 
+function extractFlatDictValues(block) {
+  const ids = new Set();
+  const clean = stripGdComments(block);
+  for (const m of clean.matchAll(/"[^"]+"\s*:\s*"([^"]+)"/g)) {
+    if (m[1]) ids.add(m[1]);
+  }
+  return ids;
+}
+
 function assertVec3(vec, label) {
   assert.ok(Array.isArray(vec) && vec.length === 3 && vec.every(Number.isFinite), label);
 }
 
-test('1. sync-wave2-6-armory.mjs --check parity and 234 sorted entries in godot/data/armory_v1.json', () => {
+test('1. sync-wave2-6-armory.mjs --check parity and 252 sorted entries in godot/data/armory_v1.json', () => {
   const armoryPath = path.join(REPO_ROOT, 'godot/data/armory_v1.json');
   const currentText = fs.readFileSync(armoryPath, 'utf8');
   const { armory, preservedCount, addedCount } = buildMergedArmory({ armoryPath });
@@ -160,10 +169,10 @@ test('1. sync-wave2-6-armory.mjs --check parity and 234 sorted entries in godot/
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
   assert.equal(preservedCount, 190);
-  assert.equal(addedCount, 44);
-  assert.equal(armory.count, 234);
+  assert.equal(addedCount, 62);
+  assert.equal(armory.count, 252);
   const keys = Object.keys(armory.entries);
-  assert.equal(keys.length, 234);
+  assert.equal(keys.length, 252);
   assert.deepEqual(
     keys,
     [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -171,7 +180,7 @@ test('1. sync-wave2-6-armory.mjs --check parity and 234 sorted entries in godot/
   );
 });
 
-test('2. All 44 newly sculpted Wave 2-6 weapons carry calibrated sockets, bounds, and orthonormal frames', () => {
+test('2. All 62 merged Wave 2-6 and Wave 10A entries carry calibrated sockets, bounds, and orthonormal frames', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const combatSets = new Set(readJson('data/motion_library/v2/combat_sets.json').combatSets.map((c) => c.setId));
   let totalNew = 0;
@@ -181,12 +190,23 @@ test('2. All 44 newly sculpted Wave 2-6 weapons carry calibrated sockets, bounds
     for (const entry of pack.entries) {
       totalNew += 1;
       const profile = armory[entry.id];
-      assert.ok(profile, `Missing new weapon ${entry.id} in armory_v1.json`);
+      assert.ok(profile, `Missing new entry ${entry.id} in armory_v1.json`);
       assert.equal(profile.id, entry.id);
       assert.equal(profile.pack_id, pack.packId, entry.id);
       assert.equal(profile.glb_path, `res://assets/catalog/${entry.id}.glb`, entry.id);
       assert.ok(profile.label.trim().length > 0, `${entry.id} missing label`);
-      assert.ok(combatSets.has(profile.combat_set), `${entry.id} unknown combat_set ${profile.combat_set}`);
+      assertCleanHygiene(profile.label, `armory_v1.json:${entry.id}.label`);
+      if (profile.kind === 'instrument' || profile.kind === 'tool') {
+        assert.equal(profile.combat_set, '', `${entry.id} ${profile.kind} must have empty combat_set`);
+        assert.deepEqual(profile.tip_m, [], `${entry.id} ${profile.kind} tip_m should be []`);
+      } else {
+        assert.ok(combatSets.has(profile.combat_set), `${entry.id} unknown combat_set ${profile.combat_set}`);
+        if (profile.kind === 'shield') {
+          assert.deepEqual(profile.tip_m, [], `${entry.id} shield tip_m should be []`);
+        } else {
+          assertVec3(profile.tip_m, `${entry.id}.tip_m`);
+        }
+      }
       assert.ok(['one', 'two', 'offhand'].includes(profile.hand), `${entry.id} invalid hand`);
       assert.ok(['left', 'right'].includes(profile.primary_side), `${entry.id} invalid primary_side`);
       assertVec3(profile.grip_m, `${entry.id}.grip_m`);
@@ -199,11 +219,6 @@ test('2. All 44 newly sculpted Wave 2-6 weapons carry calibrated sockets, bounds
       assert.ok(Math.abs(dot(profile.axis_m, profile.face_m)) < EPS, `${entry.id} non-orthogonal frame`);
       for (let i = 0; i < 3; i += 1) {
         assert.ok(profile.bounds_min_m[i] <= profile.bounds_max_m[i], `${entry.id} inverted bounds`);
-      }
-      if (profile.kind === 'shield') {
-        assert.deepEqual(profile.tip_m, [], `${entry.id} shield tip_m should be []`);
-      } else {
-        assertVec3(profile.tip_m, `${entry.id}.tip_m`);
       }
       if (profile.hand === 'two') {
         assertVec3(profile.secondary_m, `${entry.id}.secondary_m`);
@@ -219,10 +234,10 @@ test('2. All 44 newly sculpted Wave 2-6 weapons carry calibrated sockets, bounds
       }
     }
   }
-  assert.equal(totalNew, 44);
+  assert.equal(totalNew, 62);
 });
 
-test('3. All referenced monster/NPC weapon IDs exist in armory_v1.json and all 44 new weapons are live-wired', () => {
+test('3. All referenced monster/NPC weapon, instrument, tool, and boss IDs exist in armory_v1.json and all 62 merged entries are live-wired', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const ecoSrc = readText('godot/scripts/seed_npc_ecology_runtime.gd');
   const compSrc = readText('godot/scripts/seed_wilderness_composition.gd');
@@ -230,8 +245,11 @@ test('3. All referenced monster/NPC weapon IDs exist in armory_v1.json and all 4
 
   const monsterProfilesBlock = extractConstBlock(ecoSrc, 'MONSTER_ROLE_WEAPON_PROFILES', '{', '}');
   const specialRolesBlock = extractConstBlock(ecoSrc, 'CAMP_ROLE_SPECIAL_WEAPONS', '{', '}');
+  const legendaryBossBlock = extractConstBlock(ecoSrc, 'LEGENDARY_BOSS_WEAPONS', '{', '}');
   const campDefaultsBlock = extractConstBlock(compSrc, 'CAMP_ROLE_WEAPON_DEFAULTS', '{', '}');
   const npcProfBlock = extractConstBlock(npcSrc, 'PROFESSION_ARMORY_WEAPONS', '{', '}');
+  const bardInstrumentsBlock = extractConstBlock(npcSrc, 'CULTURAL_BARD_INSTRUMENTS', '{', '}');
+  const artisanToolsBlock = extractConstBlock(npcSrc, 'ARTISAN_GUILD_TOOLS', '{', '}');
 
   const allFamilies = [
     'goblin', 'kobold', 'orc', 'boarfolk', 'skeleton', 'lizardfolk',
@@ -255,20 +273,58 @@ test('3. All referenced monster/NPC weapon IDs exist in armory_v1.json and all 4
     '_camp_species_family must route drow to its own profile'
   );
 
+  // Verify Wave 10A instruments, artisan tools, and legendary boss archetype keys & resolvers.
+  for (const culture of ['desert_oasis', 'alpine_frostgate', 'elven_silverwoods', 'dwarven_copperanvil', 'steppe_nomad', 'underdark_myconid']) {
+    assert.ok(bardInstrumentsBlock.includes(`"${culture}":`), `CULTURAL_BARD_INSTRUMENTS missing ${culture}`);
+  }
+  for (const profession of ['blacksmith', 'alchemist', 'woodcutter', 'miner', 'scholar', 'cook']) {
+    assert.ok(artisanToolsBlock.includes(`"${profession}":`), `ARTISAN_GUILD_TOOLS missing ${profession}`);
+    assert.ok(npcProfBlock.includes(`"${profession}":`), `PROFESSION_ARMORY_WEAPONS missing ${profession}`);
+  }
+  assert.ok(npcProfBlock.includes('"bard":'), 'PROFESSION_ARMORY_WEAPONS missing bard');
+  assert.ok(npcSrc.includes('static func resolve_cultural_bard_instrument('), 'Missing resolve_cultural_bard_instrument');
+  assert.ok(npcSrc.includes('static func resolve_artisan_guild_tool('), 'Missing resolve_artisan_guild_tool');
+
+  for (const bossArch of [
+    'cinder_magma_behemoth_crab',
+    'mire_lantern_bog_stalker',
+    'sandstone_dune_scorpion_king',
+    'frostspine_glacier_yeti_alpha',
+    'cinder_abyss_sovereign',
+    'drow_matron_weaver',
+  ]) {
+    assert.ok(legendaryBossBlock.includes(`"${bossArch}":`), `LEGENDARY_BOSS_WEAPONS missing ${bossArch}`);
+  }
+  assert.ok(ecoSrc.includes('static func resolve_legendary_boss_weapon('), 'Missing resolve_legendary_boss_weapon');
+
+  const bardIds = extractFlatDictValues(bardInstrumentsBlock);
+  const toolIds = extractFlatDictValues(artisanToolsBlock);
+  const legendaryIds = extractAllWeaponValues(legendaryBossBlock);
+  const npcProfIds = extractAllWeaponValues(npcProfBlock);
+  assert.equal(bardIds.size, 6);
+  assert.equal(toolIds.size, 6);
+  assert.equal(legendaryIds.size, 6);
+  for (const id of [...bardIds, ...toolIds]) {
+    assert.ok(npcProfIds.has(id), `PROFESSION_ARMORY_WEAPONS missing Wave 10A entry ${id}`);
+  }
+
   const referencedIds = new Set([
     ...extractAllWeaponValues(monsterProfilesBlock),
     ...extractAllWeaponValues(specialRolesBlock),
+    ...legendaryIds,
     ...extractAllWeaponValues(campDefaultsBlock),
-    ...extractAllWeaponValues(npcProfBlock),
+    ...npcProfIds,
+    ...bardIds,
+    ...toolIds,
   ]);
   for (const wid of referencedIds) {
     assert.ok(armory[wid], `Referenced weapon ID ${wid} missing from godot/data/armory_v1.json`);
   }
 
-  // Every single one of the 44 new sculpted weapons must be live-referenced across monster/NPC tables.
+  // Every single one of the 62 merged sculpted entries must be live-referenced across monster/NPC/boss tables.
   const wave26Ids = WAVE26_PACKS.flatMap((p) => p.entries.map((e) => e.id));
   const unwired = wave26Ids.filter((id) => !referencedIds.has(id));
-  assert.deepEqual(unwired, [], `Unwired Wave 2-6 weapons: ${unwired.join(', ')}`);
+  assert.deepEqual(unwired, [], `Unwired merged armory entries: ${unwired.join(', ')}`);
 
   // Verify declared combat_set matches armory_v1.json on main-hand weapon entries (allow sword_shield pairing).
   for (const m of stripGdComments(monsterProfilesBlock).matchAll(/"weapon_id":\s*"([^"]+)",\s*"combat_set":\s*"([^"]+)"/g)) {
@@ -279,6 +335,11 @@ test('3. All referenced monster/NPC weapon IDs exist in armory_v1.json and all 4
     } else {
       assert.equal(cs, entry.combat_set, `${wid} combat_set mismatch: ${cs} vs ${entry.combat_set}`);
     }
+  }
+  for (const m of stripGdComments(legendaryBossBlock).matchAll(/"weapon_id":\s*"([^"]+)",\s*"combat_set":\s*"([^"]+)"/g)) {
+    const [, wid, cs] = m;
+    const entry = armory[wid];
+    assert.equal(cs, entry.combat_set, `${wid} legendary combat_set mismatch: ${cs} vs ${entry.combat_set}`);
   }
 
   // Preserve backward-compatible core profession keys on PROFESSION_ARMORY_WEAPONS.
