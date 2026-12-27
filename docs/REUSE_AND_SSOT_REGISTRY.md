@@ -10,6 +10,7 @@ Automated gate: `npm run eng:ssot-governance` (`scripts/engineering/check-repo-s
 
 - [worldgen_and_biomes.md](subsystems/worldgen_and_biomes.md): `MultiBiomeId` <-> catalog aliases, 13 atlas belts, 12 sub-biomes, `ecology_bands.rs` <-> `seed_wilderness_composition.gd` parity, terrain/lighting coupling.
 - [ecology_camps_and_ai.md](subsystems/ecology_camps_and_ai.md): `ecology_ai.rs` 35 species + collective camp coordinator, `daily_jobs.rs`, `combat_tactics.rs`, `formation.rs`, `raid_planner.rs`, `SeedNpcAgentNode`, `WorldSocietyService`, `SeedNpcEcologyRuntime` (`world_life.rs` = worksites/power).
+- [ecosystem_foodchain_and_migration_ai.md](subsystems/ecosystem_foodchain_and_migration_ai.md): `rust/seed_core/src/ecosystem_migration.rs` trophic tiers, diurnal lair shifts, downwind predator-prey encounters, and connected 12-sub-biome migration waves bridged via `SeedNpcAgentNode` and `WorldSocietyService`.
 - [npc_social_and_crowd_ai.md](subsystems/npc_social_and_crowd_ai.md): `npc_social_group.rs` 5 collective crowd solvers (gossip rings, tavern hearth seating, weather shelter migration, raid muster/evacuation, caravan escort convoys), `SeedNpcAgentNode` JSON bridges, `WorldSocietyService` town crowd delegation.
 - [motion_and_weapons.md](subsystems/motion_and_weapons.md): `MotionProgramV2`, 39 species clip groups (546 clips), `armory_v1.json` 190 sockets, `SeedThirdArmory`, `CombatBladeRibbon`, modular VFX shaders, `CreatureAnimator`.
 - [character_pipeline.md](subsystems/character_pipeline.md): Dual face styles (`sculpted_c3` / `planar_noir`), `face_profiles.json` + `race_appearance_profiles.json` + `palette_sets.json`, delta-patch marks, `package-character-data.mjs` + `compile-studio-parts.mjs`, Rust `include_str!` rebuild requirement.
@@ -79,7 +80,7 @@ Automated gate: `npm run eng:ssot-governance` (`scripts/engineering/check-repo-s
   - Zero monkey-patches, zero `_apply*BotwClip`, and zero `HIGH_TIER_VARIANTS` inside `src/content/packs/fauna/`.
 - **AI Authority**:
   - Rust simulation kernel: `rust/seed_core/src/ecology_ai.rs`.
-  - GDExtension bridge: `rust/seed_gdext/src/npc_agent_node.rs` (`SeedNpcAgentNode`, including `schedule_regional_world_events_json` and `advance_world_event_lifecycle_json` for `rust/seed_core/src/world_event_scheduler.rs`).
+  - GDExtension bridge: `rust/seed_gdext/src/npc_agent_node.rs` (`SeedNpcAgentNode`, including `schedule_regional_world_events_json` and `advance_world_event_lifecycle_json` for `rust/seed_core/src/world_event_scheduler.rs`, plus `resolve_diurnal_lair_shift_json`, `resolve_predator_prey_encounter_json`, and `step_biome_ecosystem_migration_json` for `rust/seed_core/src/ecosystem_migration.rs`).
   - Godot callers: `godot/scripts/seed_npc_ecology_runtime.gd`, `godot/scripts/world_services/world_society_service.gd`.
 - **Forbidden Patterns**:
   - Placing monster AI state machines or combat decision trees inside `rust/seed_core/src/world_life.rs`.

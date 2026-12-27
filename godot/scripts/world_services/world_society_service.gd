@@ -2029,6 +2029,401 @@ func _fallback_advance_world_event_lifecycle(events: Array, dt_s: float) -> Dict
 	}
 
 
+# ------------------------------------------------------------------------------
+# Living Ecosystem Food-Chain & Migration Bridges (ecosystem_migration)
+# ------------------------------------------------------------------------------
+
+static func _ecosystem_trophic_rank(tier_id: String) -> int:
+	match tier_id.strip_edges().to_lower():
+		"ambient_prey":
+			return 0
+		"forager_herd":
+			return 1
+		"camp_raider":
+			return 2
+		"pack_predator", "nocturnal_stalker":
+			return 3
+		"apex_territorial":
+			return 5
+		_:
+			return 0
+
+
+static func _ecosystem_is_prey(tier_id: String) -> bool:
+	var norm: String = tier_id.strip_edges().to_lower()
+	return norm == "ambient_prey" or norm == "forager_herd"
+
+
+static func _ecosystem_sub_biome_profiles() -> Dictionary:
+	return {
+		"birch_sunlit_grove": {"shelter": 0.72, "forage": 0.85, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["ancient_dense_pinewood", "dawncrest_alluvial_farmland", "highland_windswept_larch", "mistfen_willow_mire"]},
+		"ancient_dense_pinewood": {"shelter": 0.86, "forage": 0.68, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["birch_sunlit_grove", "highland_windswept_larch", "mistfen_willow_mire", "underdark_mycelium_cavern"]},
+		"mistfen_willow_mire": {"shelter": 0.70, "forage": 0.76, "volcanic": false, "subterranean": false, "trade": false, "neighbors": ["ancient_dense_pinewood", "birch_sunlit_grove", "coastal_saltmarsh_harbor", "underdark_mycelium_cavern"]},
+		"highland_windswept_larch": {"shelter": 0.56, "forage": 0.52, "volcanic": false, "subterranean": false, "trade": false, "neighbors": ["alpine_frost_ridge", "ancient_dense_pinewood", "birch_sunlit_grove", "cinder_charred_thicket", "steppe_windgrass_plateau"]},
+		"alpine_frost_ridge": {"shelter": 0.42, "forage": 0.25, "volcanic": false, "subterranean": false, "trade": false, "neighbors": ["cinder_charred_thicket", "deepwell_salt_karst_darkriver", "highland_windswept_larch"]},
+		"cinder_charred_thicket": {"shelter": 0.35, "forage": 0.22, "volcanic": true, "subterranean": false, "trade": false, "neighbors": ["alpine_frost_ridge", "amber_canyon_badlands", "deepwell_salt_karst_darkriver", "highland_windswept_larch"]},
+		"coastal_saltmarsh_harbor": {"shelter": 0.60, "forage": 0.72, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["amber_canyon_badlands", "dawncrest_alluvial_farmland", "mistfen_willow_mire"]},
+		"steppe_windgrass_plateau": {"shelter": 0.32, "forage": 0.80, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["amber_canyon_badlands", "dawncrest_alluvial_farmland", "highland_windswept_larch"]},
+		"amber_canyon_badlands": {"shelter": 0.50, "forage": 0.38, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["cinder_charred_thicket", "coastal_saltmarsh_harbor", "deepwell_salt_karst_darkriver", "steppe_windgrass_plateau"]},
+		"dawncrest_alluvial_farmland": {"shelter": 0.64, "forage": 0.94, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["birch_sunlit_grove", "coastal_saltmarsh_harbor", "steppe_windgrass_plateau"]},
+		"underdark_mycelium_cavern": {"shelter": 0.96, "forage": 0.48, "volcanic": false, "subterranean": true, "trade": false, "neighbors": ["ancient_dense_pinewood", "deepwell_salt_karst_darkriver", "mistfen_willow_mire"]},
+		"deepwell_salt_karst_darkriver": {"shelter": 0.94, "forage": 0.34, "volcanic": false, "subterranean": true, "trade": false, "neighbors": ["alpine_frost_ridge", "amber_canyon_badlands", "cinder_charred_thicket", "underdark_mycelium_cavern"]},
+	}
+
+
+func resolve_diurnal_lair_shift(request: Dictionary) -> Dictionary:
+	var species_id: String = str(request.get("species", request.get("species_id", ""))).strip_edges()
+	if species_id.is_empty():
+		return {"ok": false, "error": "missing_species", "backend": "gdscript_minimal_fallback"}
+	var tier_id: String = str(request.get("tier", "forager_herd")).strip_edges().to_lower()
+	if tier_id.is_empty():
+		tier_id = "forager_herd"
+	var phase_norm: String = _normalize_social_phase(str(request.get("phase", request.get("schedule_phase", "midday"))))
+	if not request.has("phase") and not request.has("schedule_phase") and request.has("hour"):
+		phase_norm = _hour_to_social_phase(float(request["hour"]))
+	var raw_weather: String = str(request.get("weather_id", request.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_weather)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(request.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	var payload: Dictionary = {
+		"species": species_id,
+		"tier": tier_id,
+		"phase": phase_norm,
+		"weather": weather_norm,
+		"is_ashfall": is_ashfall,
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("resolve_diurnal_lair_shift_json"):
+		var raw_res: String = str(agent.call("resolve_diurnal_lair_shift_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_resolve_diurnal_lair_shift(payload)
+
+
+func _fallback_resolve_diurnal_lair_shift(payload: Dictionary) -> Dictionary:
+	var species_id: String = str(payload.get("species", ""))
+	var species_l: String = species_id.to_lower()
+	var tier_id: String = str(payload.get("tier", "forager_herd")).to_lower()
+	var phase: String = str(payload.get("phase", "midday")).to_lower()
+	var weather: String = str(payload.get("weather", "clear")).to_lower()
+	var is_ashfall: bool = bool(payload.get("is_ashfall", false))
+	var severe: bool = weather == "storm" or is_ashfall
+	var mild_inclement: bool = weather == "rain" or weather == "snow"
+	var mode: String = "active_patrol"
+	var vis: float = 0.72
+	var cover: float = 16.0
+	if species_l == "fire_elemental" and (weather == "rain" or weather == "storm"):
+		mode = "storm_sheltering"
+		vis = 0.28
+		cover = 3.0
+	elif species_l == "ice_elemental" and is_ashfall:
+		mode = "storm_sheltering"
+		vis = 0.24
+		cover = 3.0
+	elif _ecosystem_is_prey(tier_id):
+		if severe or (tier_id == "ambient_prey" and weather == "snow"):
+			mode = "storm_sheltering"
+			vis = 0.14 if tier_id == "ambient_prey" else 0.20
+			cover = 1.8 if tier_id == "ambient_prey" else 2.8
+		elif phase == "night":
+			mode = "lair_resting"
+			vis = 0.15 if tier_id == "ambient_prey" else 0.22
+			cover = 2.2 if tier_id == "ambient_prey" else 3.5
+		else:
+			mode = "foraging_open"
+			vis = 0.90 if (tier_id == "forager_herd" and phase == "morning") else (0.56 if phase == "evening" else 0.76)
+			cover = 24.0 if (tier_id == "forager_herd" and phase == "morning") else (11.0 if phase == "evening" else 15.0)
+			if mild_inclement:
+				vis *= 0.82
+				cover *= 0.75
+	elif severe:
+		mode = "storm_sheltering"
+		vis = 0.22
+		cover = 3.2
+	elif tier_id == "nocturnal_stalker":
+		if phase == "evening" or phase == "night":
+			mode = "nocturnal_prowl"
+			vis = 0.90 if phase == "night" else 0.74
+			cover = 22.0 if phase == "night" else 15.0
+		else:
+			mode = "lair_resting"
+			vis = 0.14 if phase == "midday" else 0.24
+			cover = 1.8 if phase == "midday" else 3.2
+	elif phase == "night":
+		mode = "lair_resting"
+		vis = 0.24
+		cover = 3.6
+	else:
+		mode = "active_patrol"
+		vis = 0.88 if tier_id == "apex_territorial" else 0.80
+		cover = 26.0 if tier_id == "apex_territorial" else 18.0
+		if mild_inclement:
+			vis *= 0.85
+			cover *= 0.78
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"species": species_id,
+		"mode": mode,
+		"visibility_weight_01": snappedf(clampf(vis, 0.0, 1.0), 0.0001),
+		"preferred_cover_distance_m": snappedf(maxf(1.5, cover), 0.01),
+	}
+
+
+func resolve_predator_prey_encounter(request: Dictionary) -> Dictionary:
+	var predator: String = str(request.get("predator", request.get("predator_species", ""))).strip_edges()
+	var prey: String = str(request.get("prey", request.get("prey_species", ""))).strip_edges()
+	if predator.is_empty() or prey.is_empty():
+		return {"ok": false, "error": "missing_species", "backend": "gdscript_minimal_fallback"}
+	var pred_tier: String = str(request.get("predator_tier", "pack_predator")).strip_edges().to_lower()
+	var prey_tier: String = str(request.get("prey_tier", "ambient_prey")).strip_edges().to_lower()
+	var group_size: int = maxi(0, int(request.get("prey_group_size", 1)))
+	var raw_wind: float = float(request.get("wind_dir_deg", 0.0))
+	var wind_dir: float = raw_wind if is_finite(raw_wind) else 0.0
+	var raw_dist: float = float(request.get("distance_m", 0.0))
+	var seed_val: int = maxi(0, int(request.get("seed", 0)))
+	if not is_finite(raw_dist):
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"outcome": "ignore",
+			"flee_bearing_deg": 0.0,
+			"alert_radius_m": snappedf(clampf(28.0 + float(mini(group_size, 12)) * 0.75, 10.0, 96.0), 0.01),
+			"pursuit_duration_s": 0.0,
+		}
+	var payload: Dictionary = {
+		"predator": predator,
+		"predator_tier": pred_tier,
+		"prey": prey,
+		"prey_tier": prey_tier,
+		"prey_group_size": group_size,
+		"wind_dir_deg": wind_dir,
+		"distance_m": maxf(0.0, raw_dist),
+		"seed": seed_val,
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("resolve_predator_prey_encounter_json"):
+		var raw_res: String = str(agent.call("resolve_predator_prey_encounter_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_resolve_predator_prey_encounter(payload)
+
+
+func _fallback_resolve_predator_prey_encounter(payload: Dictionary) -> Dictionary:
+	var predator: String = str(payload.get("predator", "")).to_lower()
+	var pred_tier: String = str(payload.get("predator_tier", "pack_predator")).to_lower()
+	var prey: String = str(payload.get("prey", "")).to_lower()
+	var prey_tier: String = str(payload.get("prey_tier", "ambient_prey")).to_lower()
+	var group_size: int = maxi(0, int(payload.get("prey_group_size", 1)))
+	var wind_dir: float = float(payload.get("wind_dir_deg", 0.0))
+	var dist: float = maxf(0.0, float(payload.get("distance_m", 0.0)))
+	var seed_val: int = int(payload.get("seed", 0))
+	var alert_r: float = snappedf(clampf(28.0 + float(mini(group_size, 12)) * 0.75, 10.0, 96.0), 0.01)
+	if group_size == 0 or dist > alert_r:
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "ignore", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": 0.0}
+	var h: int = absi(("%d:%s:%s:%s:%s:%d" % [seed_val, predator, pred_tier, prey, prey_tier, group_size]).hash())
+	var jitter_unit: float = float(h % 10000) / 10000.0
+	var downwind: float = snappedf(fposmod(wind_dir + (jitter_unit - 0.5) * 16.0, 360.0), 0.01)
+	if downwind >= 360.0:
+		downwind = 0.0
+	if pred_tier == "apex_territorial" and prey_tier == "apex_territorial":
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "apex_territorial_clash", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(25.0 + jitter_unit * 20.0, 0.01)}
+	if predator == prey or (_ecosystem_is_prey(pred_tier) and _ecosystem_is_prey(prey_tier)):
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "ignore", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": 0.0}
+	var pred_rank: int = _ecosystem_trophic_rank(pred_tier)
+	var prey_rank: int = _ecosystem_trophic_rank(prey_tier)
+	if pred_rank < prey_rank:
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "scavenge_retreat", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(10.0 + jitter_unit * 10.0, 0.01)}
+	var is_stalker_or_pack: bool = pred_tier == "pack_predator" or pred_tier == "nocturnal_stalker"
+	if prey_tier == "forager_herd":
+		if group_size >= 10 and pred_tier != "apex_territorial":
+			return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "defensive_circle", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(12.0 + jitter_unit * 8.0, 0.01)}
+		if is_stalker_or_pack and dist <= alert_r * 0.60:
+			return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "pack_ambush_hunt", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(18.0 + jitter_unit * 14.0, 0.01)}
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "herd_flee_downwind", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(14.0 + jitter_unit * 12.0, 0.01)}
+	if prey_tier == "ambient_prey":
+		if is_stalker_or_pack and dist <= alert_r * 0.70:
+			return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "pack_ambush_hunt", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(12.0 + jitter_unit * 10.0, 0.01)}
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "herd_flee_downwind", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(10.0 + jitter_unit * 8.0, 0.01)}
+	if is_stalker_or_pack and prey_tier == "camp_raider":
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "pack_ambush_hunt", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(16.0 + jitter_unit * 12.0, 0.01)}
+	return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "scavenge_retreat", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(8.0 + jitter_unit * 8.0, 0.01)}
+
+
+func step_biome_ecosystem_migration(populations: Array, context: Dictionary = {}) -> Dictionary:
+	var raw_weather: String = str(context.get("weather_id", context.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_weather)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(context.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	var active_event_v: Variant = context.get("active_event", null)
+	var active_event: Variant = null
+	if active_event_v != null:
+		var ev_s: String = str(active_event_v).strip_edges().to_lower()
+		if not ev_s.is_empty():
+			active_event = ev_s
+	var day_index: int = maxi(0, int(context.get("day_index", 0)))
+	var seed_val: int = maxi(0, int(context.get("seed", 0)))
+	var sanitized_pops: Array = []
+	for item_v: Variant in populations:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var sub_biome_id: String = str(item.get("sub_biome_id", "")).strip_edges().to_lower()
+		var species_id: String = str(item.get("species", item.get("species_id", ""))).strip_edges()
+		var tier_id: String = str(item.get("tier", "forager_herd")).strip_edges().to_lower()
+		if sub_biome_id.is_empty() or species_id.is_empty():
+			continue
+		var raw_hunger: float = float(item.get("hunger_01", 0.0))
+		var raw_threat: float = float(item.get("threat_pressure_01", 0.0))
+		sanitized_pops.append({
+			"sub_biome_id": sub_biome_id,
+			"species": species_id,
+			"tier": tier_id if not tier_id.is_empty() else "forager_herd",
+			"headcount": maxi(0, int(item.get("headcount", 0))),
+			"hunger_01": clampf(raw_hunger, 0.0, 1.0) if is_finite(raw_hunger) else 0.0,
+			"threat_pressure_01": clampf(raw_threat, 0.0, 1.0) if is_finite(raw_threat) else 0.0,
+			"home_lair_tier": clampi(int(item.get("home_lair_tier", 1)), 0, 3),
+		})
+	var payload: Dictionary = {
+		"populations": sanitized_pops,
+		"weather": weather_norm,
+		"is_ashfall": is_ashfall,
+		"active_event": active_event,
+		"day_index": day_index,
+		"seed": seed_val,
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("step_biome_ecosystem_migration_json"):
+		var raw_res: String = str(agent.call("step_biome_ecosystem_migration_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_step_biome_ecosystem_migration(payload)
+
+
+func _fallback_step_biome_ecosystem_migration(payload: Dictionary) -> Dictionary:
+	var profiles: Dictionary = _ecosystem_sub_biome_profiles()
+	var pops: Array = payload.get("populations", []) as Array
+	var weather: String = str(payload.get("weather", "clear")).to_lower()
+	var is_ashfall: bool = bool(payload.get("is_ashfall", false))
+	var active_event: String = str(payload.get("active_event", "")) if payload.get("active_event", null) != null else ""
+	var biome_totals: Dictionary = {}
+	var biome_prey: Dictionary = {}
+	for pv: Variant in pops:
+		if not (pv is Dictionary):
+			continue
+		var p: Dictionary = pv as Dictionary
+		var bid: String = str(p.get("sub_biome_id", "")).to_lower()
+		var hc: int = maxi(0, int(p.get("headcount", 0)))
+		if not profiles.has(bid) or hc == 0:
+			continue
+		biome_totals[bid] = int(biome_totals.get(bid, 0)) + hc
+		if _ecosystem_is_prey(str(p.get("tier", ""))):
+			biome_prey[bid] = int(biome_prey.get(bid, 0)) + hc
+
+	var decisions: Array = []
+	for pv: Variant in pops:
+		if not (pv is Dictionary):
+			continue
+		var p: Dictionary = pv as Dictionary
+		var from_id: String = str(p.get("sub_biome_id", "")).to_lower()
+		var hc: int = maxi(0, int(p.get("headcount", 0)))
+		if not profiles.has(from_id) or hc == 0:
+			continue
+		var origin: Dictionary = profiles[from_id] as Dictionary
+		var tier_id: String = str(p.get("tier", "forager_herd")).to_lower()
+		var species_id: String = str(p.get("species", ""))
+		var hunger: float = clampf(float(p.get("hunger_01", 0.0)), 0.0, 1.0)
+		var threat: float = clampf(float(p.get("threat_pressure_01", 0.0)), 0.0, 1.0)
+		var is_prey: bool = _ecosystem_is_prey(tier_id)
+		var reason: String = ""
+		var urgency: float = 0.0
+		if is_ashfall and not bool(origin["subterranean"]):
+			reason = "storm_ashfall_refuge"
+			urgency = 0.86 if bool(origin["volcanic"]) else 0.68
+		elif weather == "storm" and not bool(origin["subterranean"]) and float(origin["shelter"]) < 0.70:
+			reason = "storm_ashfall_refuge"
+			urgency = 0.56 + (0.75 - float(origin["shelter"])) * 0.45 + (0.14 if is_prey else 0.0)
+		if active_event == "warband_raid_march" and tier_id == "camp_raider" and hc >= 2 and 0.80 > urgency:
+			reason = "raid_staging_advance"
+			urgency = 0.80
+		elif active_event == "side_well_deep_breach" and bool(origin["subterranean"]) and not is_prey and 0.78 > urgency:
+			reason = "event_pressure_shift"
+			urgency = 0.78
+		var threat_gate: float = 0.85 if tier_id == "apex_territorial" else 0.60
+		if threat >= threat_gate:
+			var tu: float = 0.60 + ((threat - threat_gate) / maxf(0.05, 1.0 - threat_gate)) * 0.36
+			if tu > urgency:
+				reason = "threat_evacuation"
+				urgency = tu
+		if hunger >= 0.65:
+			var hu: float = 0.58 + ((hunger - 0.65) / 0.35) * 0.34
+			if hu > urgency:
+				reason = "hunger_forage_push"
+				urgency = hu
+		var b_total: int = int(biome_totals.get(from_id, 0))
+		if hc >= 16 or b_total >= 28:
+			var cr: float = maxf(float(hc) / 16.0, float(b_total) / 28.0)
+			var ou: float = clampf(0.48 + (cr - 1.0) * 0.30, 0.48, 0.85)
+			if ou > urgency:
+				reason = "overcrowding_dispersal"
+				urgency = ou
+		if reason.is_empty():
+			continue
+		var best_to: String = ""
+		var best_score: float = -9999.0
+		for n_v: Variant in (origin["neighbors"] as Array):
+			var nid: String = str(n_v)
+			var dest: Dictionary = profiles[nid] as Dictionary
+			var d_total: float = float(biome_totals.get(nid, 0))
+			var d_prey: float = float(biome_prey.get(nid, 0))
+			var crowd_pen: float = minf(1.0, d_total / 30.0)
+			var score: float = 0.0
+			if reason == "storm_ashfall_refuge":
+				score = float(dest["shelter"]) * 1.15 + (0.25 if bool(dest["subterranean"]) else 0.0) - (0.60 if bool(dest["volcanic"]) else 0.0) - crowd_pen * 0.15
+			elif reason == "hunger_forage_push":
+				score = (minf(1.0, d_prey / 12.0) * 0.85 + float(dest["forage"]) * 0.40) if not is_prey else (float(dest["forage"]) * 1.05)
+			elif reason == "raid_staging_advance":
+				score = (0.55 if bool(dest["trade"]) else 0.0) + float(dest["forage"]) * 0.35 - (0.35 if bool(dest["subterranean"]) else 0.0)
+			elif reason == "overcrowding_dispersal":
+				score = (1.0 - crowd_pen) * 0.90 + float(dest["forage"]) * 0.30
+			else:
+				score = float(dest["shelter"]) * 0.70 - crowd_pen * 0.20
+			if best_to.is_empty() or score > best_score or (score == best_score and nid < best_to):
+				best_to = nid
+				best_score = score
+		if best_to.is_empty():
+			continue
+		var frac: float = (0.25 + urgency * 0.20) if reason == "overcrowding_dispersal" else (0.30 + urgency * 0.30 if reason == "raid_staging_advance" else 0.20 + urgency * 0.45)
+		var count: int = clampi(int(round(float(hc) * frac)), 1, hc)
+		decisions.append({
+			"from_sub_biome": from_id,
+			"to_sub_biome": best_to,
+			"species": species_id,
+			"migrating_count": count,
+			"reason": reason,
+			"urgency_01": snappedf(clampf(urgency, 0.0, 1.0), 0.0001),
+		})
+	decisions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ua: float = float(a["urgency_01"])
+		var ub: float = float(b["urgency_01"])
+		if ua != ub:
+			return ua > ub
+		if str(a["from_sub_biome"]) != str(b["from_sub_biome"]):
+			return str(a["from_sub_biome"]) < str(b["from_sub_biome"])
+		return str(a["to_sub_biome"]) < str(b["to_sub_biome"])
+	)
+	return {"ok": true, "backend": "gdscript_minimal_fallback", "decisions": decisions}
+
+
 func unregister_monster_camp(camp_id: String) -> bool:
 	return _monster_camps.erase(camp_id.strip_edges())
 

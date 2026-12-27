@@ -16,6 +16,7 @@ use seed_core::ecology_ai::{
     CampRole, CampState, CollectiveCampInput, EcologyContext, EcologyPlanner, WildMonsterContext,
     WildMonsterSpecies,
 };
+use seed_core::ecosystem_migration;
 use seed_core::formation::{
     compute_squad_formation, FormationAnchor, FormationKind, FormationMemberSpec, ObstacleCircle,
 };
@@ -1093,6 +1094,92 @@ impl SeedNpcAgentNode {
         let result = world_event_scheduler::advance_world_event_lifecycle(&events, dt);
         wrap_ok_value(serde_json::to_value(&result))
     }
+
+    // -------------------------------------------------------------------------
+    // Wave 13B-2 Living Ecosystem Migration & Food-Chain JSON Bridges (Zero Panic)
+    // -------------------------------------------------------------------------
+
+    /// Resolve diurnal lair shift, visibility weight, and preferred cover distance via
+    /// `ecosystem_migration::resolve_diurnal_lair_shift`.
+    #[func]
+    pub fn resolve_diurnal_lair_shift_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let req = match parse_diurnal_lair_shift_request(&val) {
+            Ok(parsed) => parsed,
+            Err(err) => return error_json(&format!("invalid_diurnal_lair_shift_input: {err}")),
+        };
+        let decision = ecosystem_migration::resolve_diurnal_lair_shift(
+            req.species,
+            req.tier,
+            req.phase,
+            req.weather,
+            req.is_ashfall,
+        );
+        wrap_ok_value(serde_json::to_value(&decision))
+    }
+
+    /// Resolve downwind predator-prey encounter physics and behavior via
+    /// `ecosystem_migration::resolve_predator_prey_encounter`.
+    #[func]
+    pub fn resolve_predator_prey_encounter_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let req = match parse_predator_prey_encounter_request(&val) {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                return error_json(&format!("invalid_predator_prey_encounter_input: {err}"))
+            }
+        };
+        let decision = ecosystem_migration::resolve_predator_prey_encounter(
+            req.predator,
+            req.predator_tier,
+            req.prey,
+            req.prey_tier,
+            req.prey_group_size,
+            req.wind_dir_deg,
+            req.distance_m,
+            req.seed,
+        );
+        wrap_ok_value(serde_json::to_value(&decision))
+    }
+
+    /// Evaluate cross-sub-biome migration waves across connected corridors via
+    /// `ecosystem_migration::step_biome_ecosystem_migration`.
+    #[func]
+    pub fn step_biome_ecosystem_migration_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        let val = match parse_json_object(&raw) {
+            Ok(v) => v,
+            Err(msg) => return error_json(&msg),
+        };
+        let req = match parse_biome_ecosystem_migration_request(&val) {
+            Ok(parsed) => parsed,
+            Err(err) => return error_json(&format!("invalid_ecosystem_migration_input: {err}")),
+        };
+        let decisions = ecosystem_migration::step_biome_ecosystem_migration(
+            &req.populations,
+            req.weather,
+            req.is_ashfall,
+            req.active_event,
+            req.day_index,
+            req.seed,
+        );
+        match serde_json::to_value(&decisions) {
+            Ok(arr) => {
+                let mut obj = Map::new();
+                obj.insert("decisions".to_string(), arr);
+                wrap_ok_value(Ok(Value::Object(obj)))
+            }
+            Err(err) => error_json(&format!("serialize_failed: {err}")),
+        }
+    }
 }
 
 fn parse_wild_monster_context(raw: &str) -> WildMonsterContext {
@@ -1924,4 +2011,270 @@ fn parse_tactical_units(val: Option<&Value>) -> Vec<TacticalUnit> {
         }
     }
     out
+}
+
+// -----------------------------------------------------------------------------
+// Wave 13B-2 Ecosystem Migration Request Structs & Zero-Panic JSON Parsers
+// -----------------------------------------------------------------------------
+// Note: `seed_gdext` does not depend on `serde` directly, so request structs are
+// parsed from `serde_json::Map` while reusing `serde_json::from_value` for canonical
+// `seed_core` enums (`EcologicalTrophicTier`, `NpcSchedulePhase`, `SocietyWeather`,
+// `WorldEventKind`, and `WildMonsterSpecies` PascalCase + snake_case aliases).
+
+struct DiurnalLairShiftRequest {
+    species: WildMonsterSpecies,
+    tier: ecosystem_migration::EcologicalTrophicTier,
+    phase: NpcSchedulePhase,
+    weather: SocietyWeather,
+    is_ashfall: bool,
+}
+
+struct PredatorPreyEncounterRequest {
+    predator: WildMonsterSpecies,
+    predator_tier: ecosystem_migration::EcologicalTrophicTier,
+    prey: WildMonsterSpecies,
+    prey_tier: ecosystem_migration::EcologicalTrophicTier,
+    prey_group_size: u32,
+    wind_dir_deg: f32,
+    distance_m: f32,
+    seed: u64,
+}
+
+struct BiomeEcosystemMigrationRequest {
+    populations: Vec<ecosystem_migration::BiomeEcologyPopulation>,
+    weather: SocietyWeather,
+    is_ashfall: bool,
+    active_event: Option<world_event_scheduler::WorldEventKind>,
+    day_index: u64,
+    seed: u64,
+}
+
+fn parse_ecosystem_species_value(val: &Value, field: &str) -> Result<WildMonsterSpecies, String> {
+    let raw = val
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| format!("invalid_{field}_type"))?;
+    if let Some(sp) = WildMonsterSpecies::from_id(raw) {
+        return Ok(sp);
+    }
+    serde_json::from_value::<WildMonsterSpecies>(Value::String(raw.to_string()))
+        .map_err(|_| format!("unknown_{field}: {raw}"))
+}
+
+fn parse_ecosystem_species_field(
+    map: &Map<String, Value>,
+    primary: &str,
+    alias: &str,
+) -> Result<WildMonsterSpecies, String> {
+    let val = map
+        .get(primary)
+        .or_else(|| map.get(alias))
+        .ok_or_else(|| format!("missing_{primary}"))?;
+    parse_ecosystem_species_value(val, primary)
+}
+
+fn parse_trophic_tier_field(
+    map: &Map<String, Value>,
+    key: &str,
+) -> Result<ecosystem_migration::EcologicalTrophicTier, String> {
+    let val = map.get(key).ok_or_else(|| format!("missing_{key}"))?;
+    serde_json::from_value::<ecosystem_migration::EcologicalTrophicTier>(val.clone())
+        .map_err(|err| format!("invalid_{key}: {err}"))
+}
+
+fn parse_schedule_phase_field(
+    map: &Map<String, Value>,
+    primary: &str,
+    alias: &str,
+) -> Result<NpcSchedulePhase, String> {
+    let val = map
+        .get(primary)
+        .or_else(|| map.get(alias))
+        .ok_or_else(|| format!("missing_{primary}"))?;
+    if let Some(raw) = val.as_str() {
+        let lower = raw.trim().to_ascii_lowercase();
+        let norm = match lower.as_str() {
+            "afternoon" => "midday",
+            "dusk" => "evening",
+            "midnight" => "night",
+            other => other,
+        };
+        return serde_json::from_value::<NpcSchedulePhase>(Value::String(norm.to_string()))
+            .map_err(|err| format!("invalid_{primary}: {err}"));
+    }
+    Err(format!("invalid_{primary}_type"))
+}
+
+fn parse_optional_weather_field(
+    map: &Map<String, Value>,
+    key: &str,
+) -> Result<SocietyWeather, String> {
+    match map.get(key) {
+        None | Some(Value::Null) => Ok(SocietyWeather::Clear),
+        Some(val) => {
+            if let Some(raw) = val.as_str() {
+                let norm = raw.trim().to_ascii_lowercase();
+                let canonical = match norm.as_str() {
+                    "heavy_rain" | "drizzle" => "rain",
+                    "thunderstorm" => "storm",
+                    "blizzard" | "frost" => "snow",
+                    "ashfall" | "ash" | "fog" | "foggy" | "mist" | "misty" => "clear",
+                    other => other,
+                };
+                return serde_json::from_value::<SocietyWeather>(Value::String(
+                    canonical.to_string(),
+                ))
+                .map_err(|err| format!("invalid_{key}: {err}"));
+            }
+            Err(format!("invalid_{key}_type"))
+        }
+    }
+}
+
+fn parse_optional_bool_field(
+    map: &Map<String, Value>,
+    key: &str,
+    default_val: bool,
+) -> Result<bool, String> {
+    match map.get(key) {
+        None | Some(Value::Null) => Ok(default_val),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(format!("invalid_{key}_type")),
+    }
+}
+
+fn parse_optional_u64_field(
+    map: &Map<String, Value>,
+    key: &str,
+    default_val: u64,
+) -> Result<u64, String> {
+    match map.get(key) {
+        None | Some(Value::Null) => Ok(default_val),
+        Some(val) => val
+            .as_u64()
+            .ok_or_else(|| format!("invalid_{key}_type")),
+    }
+}
+
+fn parse_optional_u32_field(
+    map: &Map<String, Value>,
+    key: &str,
+    default_val: u32,
+) -> Result<u32, String> {
+    let raw = parse_optional_u64_field(map, key, u64::from(default_val))?;
+    Ok(raw.min(u64::from(u32::MAX)) as u32)
+}
+
+fn parse_optional_f32_field(
+    map: &Map<String, Value>,
+    key: &str,
+    default_val: f32,
+) -> Result<f32, String> {
+    match map.get(key) {
+        None | Some(Value::Null) => Ok(default_val),
+        Some(val) => val
+            .as_f64()
+            .map(|v| v as f32)
+            .ok_or_else(|| format!("invalid_{key}_type")),
+    }
+}
+
+fn parse_required_f32_field(map: &Map<String, Value>, key: &str) -> Result<f32, String> {
+    let val = map.get(key).ok_or_else(|| format!("missing_{key}"))?;
+    val.as_f64()
+        .map(|v| v as f32)
+        .ok_or_else(|| format!("invalid_{key}_type"))
+}
+
+fn parse_optional_world_event_field(
+    map: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<world_event_scheduler::WorldEventKind>, String> {
+    match map.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) if s.trim().is_empty() => Ok(None),
+        Some(val) => serde_json::from_value::<world_event_scheduler::WorldEventKind>(val.clone())
+            .map(Some)
+            .map_err(|err| format!("invalid_{key}: {err}")),
+    }
+}
+
+fn parse_diurnal_lair_shift_request(
+    map: &Map<String, Value>,
+) -> Result<DiurnalLairShiftRequest, String> {
+    Ok(DiurnalLairShiftRequest {
+        species: parse_ecosystem_species_field(map, "species", "species_id")?,
+        tier: parse_trophic_tier_field(map, "tier")?,
+        phase: parse_schedule_phase_field(map, "phase", "schedule_phase")?,
+        weather: parse_optional_weather_field(map, "weather")?,
+        is_ashfall: parse_optional_bool_field(map, "is_ashfall", false)?,
+    })
+}
+
+fn parse_predator_prey_encounter_request(
+    map: &Map<String, Value>,
+) -> Result<PredatorPreyEncounterRequest, String> {
+    Ok(PredatorPreyEncounterRequest {
+        predator: parse_ecosystem_species_field(map, "predator", "predator_species")?,
+        predator_tier: parse_trophic_tier_field(map, "predator_tier")?,
+        prey: parse_ecosystem_species_field(map, "prey", "prey_species")?,
+        prey_tier: parse_trophic_tier_field(map, "prey_tier")?,
+        prey_group_size: parse_optional_u32_field(map, "prey_group_size", 1)?,
+        wind_dir_deg: parse_optional_f32_field(map, "wind_dir_deg", 0.0)?,
+        distance_m: parse_required_f32_field(map, "distance_m")?,
+        seed: parse_optional_u64_field(map, "seed", 0)?,
+    })
+}
+
+fn parse_biome_ecosystem_migration_request(
+    map: &Map<String, Value>,
+) -> Result<BiomeEcosystemMigrationRequest, String> {
+    let pops_val = map
+        .get("populations")
+        .ok_or_else(|| "missing_populations".to_string())?;
+    let pops_arr = pops_val
+        .as_array()
+        .ok_or_else(|| "expected_populations_array".to_string())?;
+
+    let mut populations = Vec::with_capacity(pops_arr.len());
+    for (idx, item) in pops_arr.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("populations[{idx}]_expected_object"))?;
+        let sub_biome_id = get_str(obj, "sub_biome_id")
+            .ok_or_else(|| format!("populations[{idx}]_missing_sub_biome_id"))?
+            .to_string();
+        let species = parse_ecosystem_species_field(obj, "species", "species_id")
+            .map_err(|e| format!("populations[{idx}]_{e}"))?;
+        let tier = parse_trophic_tier_field(obj, "tier")
+            .map_err(|e| format!("populations[{idx}]_{e}"))?;
+        let headcount = parse_optional_u32_field(obj, "headcount", 0)
+            .map_err(|e| format!("populations[{idx}]_{e}"))?;
+        let hunger_01 = parse_optional_f32_field(obj, "hunger_01", 0.0)
+            .map_err(|e| format!("populations[{idx}]_{e}"))?;
+        let threat_pressure_01 = parse_optional_f32_field(obj, "threat_pressure_01", 0.0)
+            .map_err(|e| format!("populations[{idx}]_{e}"))?;
+        let home_lair_tier = parse_optional_u64_field(obj, "home_lair_tier", 1)
+            .map_err(|e| format!("populations[{idx}]_{e}"))?
+            .min(u64::from(u8::MAX)) as u8;
+        populations.push(ecosystem_migration::BiomeEcologyPopulation {
+            sub_biome_id,
+            species,
+            tier,
+            headcount,
+            hunger_01,
+            threat_pressure_01,
+            home_lair_tier,
+        });
+    }
+
+    Ok(BiomeEcosystemMigrationRequest {
+        populations,
+        weather: parse_optional_weather_field(map, "weather")?,
+        is_ashfall: parse_optional_bool_field(map, "is_ashfall", false)?,
+        active_event: parse_optional_world_event_field(map, "active_event")?,
+        day_index: parse_optional_u64_field(map, "day_index", 0)?,
+        seed: parse_optional_u64_field(map, "seed", 0)?,
+    })
 }

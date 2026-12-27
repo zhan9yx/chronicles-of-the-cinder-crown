@@ -291,11 +291,22 @@ test('3. All docs/subsystems/*.md guides are indexed in docs/REUSE_AND_SSOT_REGI
   assert.ok(sectionMatch, 'Missing ## Subsystem Architecture Guides section in docs/REUSE_AND_SSOT_REGISTRY.md');
   const section = sectionMatch[1];
 
+  const subsystemFiles = fs.readdirSync(SUBSYSTEMS_DIR).filter((f) => f.endsWith('.md')).sort();
   const links = [...section.matchAll(/^- \[[^\]]+\]\(([^)]+)\):/gm)].map((m) => m[1]);
-  assert.equal(links.length, 14, `Expected 14 indexed guide links, got ${links.length}`);
+  const subsystemLinks = links.filter((l) => l.startsWith('subsystems/'));
+  assert.ok(links.length >= 15, `Expected at least 15 indexed guide links, got ${links.length}`);
+  assert.equal(
+    subsystemLinks.length,
+    subsystemFiles.length,
+    `Expected indexed subsystems/ links (${subsystemLinks.length}) to match docs/subsystems/*.md (${subsystemFiles.length})`
+  );
   assert.ok(
     links.includes('subsystems/npc_diversity_and_wardrobe_guide.md'),
     'docs/REUSE_AND_SSOT_REGISTRY.md must index subsystems/npc_diversity_and_wardrobe_guide.md'
+  );
+  assert.ok(
+    links.includes('subsystems/ecosystem_foodchain_and_migration_ai.md'),
+    'docs/REUSE_AND_SSOT_REGISTRY.md must index subsystems/ecosystem_foodchain_and_migration_ai.md'
   );
 
   for (const relLink of links) {
@@ -303,7 +314,6 @@ test('3. All docs/subsystems/*.md guides are indexed in docs/REUSE_AND_SSOT_REGI
     assert.ok(fs.existsSync(absTarget), `Broken guide link in ${SSOT_DOC_REL}: ${relLink}`);
   }
 
-  const subsystemFiles = fs.readdirSync(SUBSYSTEMS_DIR).filter((f) => f.endsWith('.md')).sort();
   for (const file of subsystemFiles) {
     assert.ok(
       links.includes(`subsystems/${file}`),
