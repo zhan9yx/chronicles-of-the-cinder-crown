@@ -13,12 +13,12 @@
 
 所有开工的 subagent / 云端会话必须先读 [`CLAUDE.md`](../CLAUDE.md)，再通过下表**唯一入口**定位到目标 workflow、必读 Skill、写锁边界与验真门禁：
 
-> **当前主线与状态同步（`2026-12-24` 全量交付基线 — `origin/main@073ddc2c` / `origin/gh-pages@b1e867b6` Gen 42）**：
-> - **全量交付蓝图执行进度（21/43 包已落地 `origin/main@073ddc2c`）**：
->   - **M1（12/12 全通）**：72 镜全天候原生 GPU 验收门禁（`scripts/visual/verify-desktop.ps1`）、统一 `SeedQualityProfile` + `SeedLightingFrame`（AgX / 4096 阴影 / SSAO / SSIL / SSR / TAA）、灯具选择性投影与湿润反射、Rust `SurfacePatch` 真实路拱/排水沟/车辙与 `CUSTOM2/UV2` ABI、24 套 `0.05m` 微体素材质编译与 24 层 PBR `Texture2DArray` 实装绑定、`check-world-coverage` + `check-world-semantics --strict`（`2,934` 条 **`0` 错**、`qualityBlocked = 0`）、`world_services` / `terrain_services` 服务边界契约。
->   - **M2（5/11 已合）**：7 大地质地貌重做（厚环状火山口 + 52 层玄武岩地层、陨石坑、水蚀、喀斯特、冰川、海岸、干式热液接 `FluidLedger`）、远景地层着色器、城市街墙与焦点广场文法。
->   - **M3（4/14 已合）**：4 层体素笼拟合 + 多骨骼 7 槽运行态衣橱（`174` 件 / `1,603` 组 / `17` 种族）、全图统一任务图与幂等奖励账本、双时钟（实时 <-> 回合战术）统一战斗核心。
->   - **Wave 3/4 调度（自适应模型与额度治理）**：Wave 3 最硬核 4 包（`M2-05` 聚落、`M2-07` 承重导航、`M2-11` 地形流送器拆分、`M3-03` 动态布料 10 姿态门禁）已转由本地 **`agy-sg --model claude-opus-5-5-high`** 隔离 worktree 并行推进；其余 Wave 3（7 包）与 Wave 4（11 包）暂缓待额度评估后继续。Astra（GPT）强制轮次已归零。
+> **当前主线与状态同步（`2026-12-28` 本地/云端双轨协同基线 — `origin/main@2195aa28` / `origin/gh-pages@1bf18abf` Gen 51；详见仓库权威交接真源 [`docs/REPO_SYNC_AND_HANDOFF.md`](REPO_SYNC_AND_HANDOFF.md)）**：
+> - **核心引擎与五大主城里程碑（`origin/main@2195aa28`，`M1–M4` 43/43 蓝图包已全部合入）**：
+>   - **桌面端玩法 0 缺口闭环**：`73/73` 全部图谱任务（含 7 条历史 NPC 支线、`187` 可达结局、`966/966` Rust 测试全绿）；
+>   - **五大主城 100.00% 零 `matte_voxel` PBR 清零**：`5/5` 非随机规划主城实装 **`210/210` 独立建筑（`397` 实例）+ `111/111` 街具道具（`1,027` 实例）= `1,424/1,424` 单黄金 `0.0625m` GLB**（0 `matte_voxel`、0 遮挡玻璃、0 悬空布料、0 静态假水），已上线 **Showcase Gen 51（`1bf18abf`）**；
+>   - **`Wave 6 Polish #1–#4` 已落地主干（`12a81637`）**：实机 `SeedWorldMain` 9 条商业走廊（`286,922` 面）+ 7 条流式野外驿道（`57,204` 面）+ 五城蓝图（`944,940` 面）真 3D 物理微地形与林冠/双峰火山重做，7/7 无头门禁零泄漏全绿；
+>   - **本地与云端分支协同中**：本地正收官 `Wave 6 Polish #5`（水岸码头/阶梯/夜间高光）与 `CatClear #1–#3`（`vessel`/`biome_wonder`/`complex` 三大类 100% 清零）；云端仓库分支 `origin/feat/remote-orchestrator-continuation`（当前 `359e7b95`，331 提交，+1,016 扩展资产与多套 Rust/Godot 系统）正在整理 Wave 18 与交接文档，本地已启动双路预审子代理（Rust/Godot 编译实测 + 扩展资产目检），待交接完成后统一审阅合入 `main` 并补拍新增内容定向无头 PBR 实景图。详情与最新 TODO/Checklist 统一维护于 [`docs/REPO_SYNC_AND_HANDOFF.md`](REPO_SYNC_AND_HANDOFF.md)。
 > - **云端持续运转白板（单命令精简 Delta + 双席合满 `15` 路真 `c_...` 子代理）**：
 >   - `session_builder` 与 `session_qa` 采用 `repo_a6943633_shard01..08.zip` + 精简增量 `delta_a6943633_to_<sha>.zip`（自动排除重型 Godot 二进制缓存，含 `/tmp/dod_repo` 磁盘空间防爆策略），并通过 `preStagedQueue[]` 多波自串联永不停机。
 >   - 全库 **2,934/2,934 严格单一黄金版本**（`0` 双变体、`0` 历史豁免、`0` 语义错配、`qualityBlocked = 0`），展馆（`gh-pages` Gen 42）与 Godot/Rust 同源直读 `specs/` 与 `data/asset_standards/`。
