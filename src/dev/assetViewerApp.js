@@ -3984,7 +3984,7 @@ export class AssetMuseumViewer {
         let grid, preview;
         const ctx = { lodLevel: this.currentLod, isMobile: this._deviceProfile?.isMobile,
           inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; },
-          motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions };
+          motionFit:entry.motionFit ?? undefined, motionProfile:entry.motionProfile, availableActions:entry.availableActions };
         // Only the hydrated selection may import an engine or allocate a rig.
         // A late chunk must never replace or dispose a more recent selection.
         const stale = () => token !== this._selectionToken || this._contextLost;
