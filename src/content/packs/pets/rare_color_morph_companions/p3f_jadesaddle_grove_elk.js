@@ -527,9 +527,10 @@ function buildElkRig(id = ASSET_ID, ctx = {}) {
     { z: 38, cy: 83, rx: 9.6, ryTop: 14.4, ryBot: 15.4, ...ANATOMY_STATIONS.chest_keel },
   ]);
 
+  const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
   const elkShade = (x, y, z, vNorm) => {
     const ax = Math.abs(x);
-    if (z >= -12 && z <= 14 && y >= 82 && ax >= 7) {
+    if (!isBare && z >= -12 && z <= 14 && y >= 82 && ax >= 7) {
       if (z <= -10 || z >= 12 || y <= 85) return { color: goldTrim, mat: 'brass' };
       return { color: jadeSaddle, mat: 'fabric' };
     }
@@ -547,27 +548,100 @@ function buildElkRig(id = ASSET_ID, ctx = {}) {
   const EYE_Y = 119;
   const EYE_Z = 56;
 
-  bone('torso', 'root', [0, 82, 0], [-23, 50, -52], [23, 120, 47], ({ loft, point }) => {
+  bone('torso', 'root', [0, 82, 0], [-23, 50, -52], [23, 122, 47], ({ loft }) => {
     loft(elkProf, -44, 38, elkShade, { capStart: true, capEnd: true });
-    for (let x = -7; x <= 7; x++) {
-      for (let h = 0; h <= 3; h++) {
-        point(x, 105 + h, -10, 0x3b2a19, 'leather');
-        point(x, 104 + h, 11, 0x3b2a19, 'leather');
-      }
-      point(x, 109, -10, goldTrim, 'brass');
-    }
   });
 
-  bone('neck_0', 'torso', [0, 85, 29], [-15, 68, 18], [15, 125, 56], ({ sweep }) => {
+  // Decoupled swappable saddle/tack group (controlled by ctx?.saddleMode !== 'bare')
+  if (!isBare) {
+    bone('mount_saddle_attachment', 'torso', [0, 82, 0], [-21, 52, -14], [21, 122, 15], ({ point }) => {
+      // Contoured grove-elk jade & leather expedition saddle hugging elkProf spine & ribs
+      const elkSurfY = (x, z) => {
+        const s = elkProf(z);
+        const u = Math.min(0.98, Math.abs(x) / Math.max(1, s.rx));
+        const pU = s.pU ?? 2.2;
+        const arch = Math.pow(Math.max(0, 1 - Math.pow(u, pU)), 0.5);
+        return Math.round(s.cy + s.ryTop * arch);
+      };
+      const saddleLeather = 0x4b331d;
+      const saddleDark = 0x342314;
+      for (let z = -11; z <= 12; z++) {
+        const s = elkProf(z);
+        const maxX = Math.round(s.rx * 0.82);
+        const uZ = (z - 0.5) / 11.5;
+        const seatDip = Math.round(1.6 * (1 - uZ * uZ));
+        for (let x = -maxX; x <= maxX; x++) {
+          const ax = Math.abs(x);
+          const ySurf = elkSurfY(x, z);
+          const isFlap = ax >= 9;
+          const thick = isFlap ? 1 : (2 - (ax <= 5 ? Math.min(1, seatDip) : 0));
+          for (let y = ySurf - 1; y <= ySurf + thick; y++) {
+            const isEdge = z === -11 || z === 12 || ax === maxX;
+            point(x, y, z, isEdge ? goldTrim : (isFlap ? saddleDark : saddleLeather), isEdge ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Curved rear cantle arch (z = -11..-9) with gold trim
+      for (let x = -8; x <= 8; x++) {
+        const arch = Math.round(4.4 * Math.max(0, 1 - (x / 8.5) ** 2));
+        for (let z = -11; z <= -9; z++) {
+          const y0 = elkSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === -9 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && z !== -9;
+            point(x, y, z, isTrim ? goldTrim : saddleDark, isTrim ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Curved front pommel arch (z = 10..12) clearing withers cleanly
+      for (let x = -7; x <= 7; x++) {
+        const arch = Math.round(3.8 * Math.max(0, 1 - (x / 7.5) ** 2));
+        for (let z = 10; z <= 12; z++) {
+          const y0 = elkSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === 10 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && z !== 10;
+            point(x, y, z, isTrim ? goldTrim : saddleDark, isTrim ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Contoured leather girth strap wrapping solidly underneath ribcage (z = 3..5)
+      for (let z = 3; z <= 5; z++) {
+        const s = elkProf(z);
+        const outerX = Math.round(s.rx + 0.5);
+        for (let x = -outerX; x <= outerX; x++) {
+          const ax = Math.abs(x);
+          const u = Math.min(0.99, ax / Math.max(1, s.rx));
+          const yBot = Math.round(s.cy - s.ryBot * Math.sqrt(Math.max(0, 1 - u * u)));
+          if (ax <= outerX - 2) {
+            point(x, yBot, z, saddleDark, 'leather');
+          } else {
+            const yTop = elkSurfY(Math.sign(x) * Math.round(s.rx * 0.80), z);
+            for (let y = Math.min(yBot + 1, Math.round(s.cy - 6)); y <= yTop; y++) {
+              point(x, y, z, z === 4 && y === Math.round(s.cy - 8) ? goldTrim : saddleDark, z === 4 && y === Math.round(s.cy - 8) ? 'brass' : 'leather');
+            }
+          }
+        }
+      }
+    });
+  }
+
+  bone('neck_0', 'torso', [0, 85, 28], [-17, 63, 13], [17, 125, 56], ({ sweep }) => {
     sweep([
-      { x: 0, y: 85, z: 28, rx: 11.4, ryTop: 15.0, ryBot: 15.2, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 97, z: 35, rx: 9.2, ryTop: 12.0, ryBot: 11.6, ...ANATOMY_STATIONS.head_cranium },
-      { x: 0, y: 109, z: 42, rx: 7.2, ryTop: 9.0, ryBot: 8.6, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 85, z: 19, rx: 14.4, ryTop: 19.8, ryBot: 18.8, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 89, z: 27, rx: 11.8, ryTop: 15.6, ryBot: 15.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 98, z: 35, rx: 9.4, ryTop: 12.2, ryBot: 11.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 109, z: 42, rx: 7.4, ryTop: 9.2, ryBot: 8.8, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 118, z: 49, rx: 5.8, ryTop: 6.8, ryBot: 6.4, ...ANATOMY_STATIONS.head_cranium },
     ], (x, y, z, vNorm) => ({
       color: vNorm < -0.25 ? maneBuff : (y < 100 ? elkDeep : elkMain),
       mat: 'fur',
-    }), { capStart: true, capEnd: true });
+    }), {
+      capStart: true,
+      capEnd: true,
+      startCollar: { length: 7, bendRad: 0.52, color: { color: elkDeep, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.36, color: { color: elkDeep, mat: 'fur' } },
+    });
   });
 
   let builtSockets = EYE_SOCKETS;
@@ -679,6 +753,25 @@ function buildElkRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = model.complete();
+  const saddleNode = handle.joints?.mount_saddle_attachment;
+  if (saddleNode) {
+    saddleNode.userData = { ...(saddleNode.userData ?? {}), isMountSaddle: true };
+  }
+  const sMid = elkProf(0);
+  const rootObj = handle.object3D ?? handle.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * vs).toFixed(4), +((rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(24 * vs).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * vs).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * vs).toFixed(4),
+    mountClass: 'elk',
+    humpType: 'none',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  handle.mountSaddleSocket = mountSaddleSocket;
   handle.groundOffsetY = 0;
   handle.eyeSockets = builtSockets;
   handle.expressionSpec = EXPRESSION_SPEC;

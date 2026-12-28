@@ -439,7 +439,7 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 11, 0, footZ - 10], [x + 11, 14, footZ + 11], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 11, 0, footZ - 10], [x + 11, 14, footZ + 12], ({ hoof, clear }) => {
       hoof({
         cx: x,
         cz: footZ,
@@ -447,21 +447,28 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
         pasternR: front ? 4.6 : 4.8,
         hoofRadiusX: front ? 6.2 : 6.8,
         hoofLenBack: front ? 5.4 : 5.8,
-        hoofLenFront: front ? 6.4 : 6.8,
-        hoofHeight: 5,
-        pasternFwd: 0.7,
+        hoofLenFront: front ? 6.8 : 7.2,
+        hoofHeight: 6,
+        pasternFwd: 1.3,
         cloven: true,
         dewclaws: true,
         horseshoe: false,
         fetlockTuft: false,
         sideSign: s,
         colors: {
-          pastern: { color: PAL.coatDark, mat: 'hide' },
-          coronet: { color: PAL.hoof, mat: 'hoof' },
-          hoofWall: { color: PAL.hoof, mat: 'hoof' },
-          hoofEdge: { color: PAL.hoof, mat: 'hoof' },
+          pastern: PAL.coatDark,
+          coronet: 0x5d5044,
+          hoofRim: 0x3a373b,
+          hoofMid: 0x26262b,
+          hoofDark: PAL.hoof,
         },
       });
+      // Distinct anterior cloven cleft between heavy aurochs toes
+      for (let cy = 0; cy <= 4; cy++) {
+        clear(x, cy, footZ + 6);
+        clear(x, cy, footZ + 7);
+        clear(x, cy, footZ + 8);
+      }
     });
   }
 

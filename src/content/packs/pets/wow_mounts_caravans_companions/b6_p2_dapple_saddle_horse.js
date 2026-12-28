@@ -301,13 +301,14 @@ function buildDappleSaddleHorse(ctx = {}) {
   });
 
   const bone = createAnatomicalSculptor(kernel);
+  const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
   let builtSockets = EYE_SOCKETS;
 
-  // 1. TORSO + Blue wool saddle blanket with gold piping + padded leather English saddle
-  bone('torso', 'root', [0, 78, 0], [-20, 52, -44], [20, 120, 42], ({ loft, point }) => {
+  // 1. TORSO (+ blue wool saddle blanket when saddled, or bare wild dapple coat)
+  bone('torso', 'root', [0, 78, 0], [-20, 52, -44], [20, 120, 42], ({ loft }) => {
     loft(SADDLE_HORSE_PROFILE, -40, 38, (x, y, z, vNorm) => {
       // Draped blue wool saddle blanket hugging ribcage & spine
-      if (z >= -16 && z <= 14 && vNorm >= -0.05) {
+      if (!isBare && z >= -16 && z <= 14 && vNorm >= -0.05) {
         const border = z <= -14 || z >= 12 || vNorm < 0.08;
         if (border) return { color: GRAY_PAL.goldTrim, mat: 'brass' };
         return { color: (Math.round(x * 0.5 + z * 0.5) % 4 === 0 ? GRAY_PAL.blanketDeep : GRAY_PAL.blanketBlue), mat: 'wool' };
@@ -321,47 +322,109 @@ function buildDappleSaddleHorse(ctx = {}) {
         { x: 14.2, y: 93, z: -23, rx: 5, ry: 9, rz: 7, weight: 1.2, mirror: true },
       ],
     });
-    // Padded leather saddle + brass stirrups
-    for (let z = -11; z <= 10; z++) {
-      for (let x = -9; x <= 9; x++) {
-        const drop = Math.floor(Math.abs(x) * 0.36);
-        const yB = 107 - drop;
-        const rim = z >= 8 || z <= -8;
-        for (let y = yB - 1; y <= yB + (rim ? 4 : 2); y++) {
-          point(x, y, z, rim ? GRAY_PAL.leatherDark : GRAY_PAL.leather, 'leather');
-        }
-      }
-    }
-    // Girth strap wrapping neatly under belly at z = 6
-    for (let y = 57; y <= 90; y++) {
-      point(-16, y, 6, GRAY_PAL.leatherDark, 'leather');
-      point(16, y, 6, GRAY_PAL.leatherDark, 'leather');
-    }
-    for (let x = -15; x <= 15; x++) point(x, 57, 6, GRAY_PAL.leatherDark, 'leather');
-    for (const s of [-1, 1]) {
-      for (let y = 76; y <= 98; y++) point(s * 17, y, 0, GRAY_PAL.leatherDark, 'leather');
-      point(s * 17, 75, -1, GRAY_PAL.brass, 'brass');
-      point(s * 17, 75, 0, GRAY_PAL.brass, 'brass');
-      point(s * 17, 75, 1, GRAY_PAL.brass, 'brass');
-    }
   });
 
-  // 2. NECK_0: Arched graceful grey neck + salt-and-pepper flowing mane
-  bone('neck_0', 'torso', [0, 81, 28], [-12, 68, 17], [12, 124, 54], ({ sweep, point }) => {
+  // Decoupled swappable saddle/tack group (controlled by ctx?.saddleMode !== 'bare')
+  if (!isBare) {
+    bone('mount_saddle_attachment', 'torso', [0, 78, 0], [-20, 52, -14], [20, 120, 14], ({ point }) => {
+      // Contoured padded leather English saddle hugging SADDLE_HORSE_PROFILE spine & ribs
+      const saddleSurfY = (x, z) => {
+        const s = SADDLE_HORSE_PROFILE(z);
+        const u = Math.min(0.98, Math.abs(x) / Math.max(1, s.rx));
+        const pU = s.pU ?? 2.2;
+        const arch = Math.pow(Math.max(0, 1 - Math.pow(u, pU)), 0.5);
+        return Math.round(s.cy + s.ryTop * arch);
+      };
+      for (let z = -12; z <= 11; z++) {
+        const s = SADDLE_HORSE_PROFILE(z);
+        const maxX = Math.round(s.rx * 0.84);
+        const uZ = (z + 0.5) / 11.5;
+        const seatDip = Math.round(1.6 * (1 - uZ * uZ));
+        for (let x = -maxX; x <= maxX; x++) {
+          const ax = Math.abs(x);
+          const ySurf = saddleSurfY(x, z);
+          const isFlap = ax >= 9;
+          const thick = isFlap ? 1 : (2 - (ax <= 5 ? Math.min(1, seatDip) : 0));
+          for (let y = ySurf - 1; y <= ySurf + thick; y++) {
+            point(x, y, z, isFlap || ax >= 8 ? GRAY_PAL.leatherDark : GRAY_PAL.leather, 'leather');
+          }
+        }
+      }
+      // Curved rear cantle arch (z = -11..-9)
+      for (let x = -8; x <= 8; x++) {
+        const arch = Math.round(4.0 * Math.max(0, 1 - (x / 8.5) ** 2));
+        for (let z = -11; z <= -9; z++) {
+          const y0 = saddleSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === -9 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            point(x, y, z, y === top ? GRAY_PAL.leather : GRAY_PAL.leatherDark, 'leather');
+          }
+        }
+      }
+      // Curved front pommel arch (z = 8..10) clearing withers cleanly
+      for (let x = -7; x <= 7; x++) {
+        const arch = Math.round(3.8 * Math.max(0, 1 - (x / 7.5) ** 2));
+        for (let z = 8; z <= 10; z++) {
+          const y0 = saddleSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === 8 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            point(x, y, z, y === top ? GRAY_PAL.goldTrim : GRAY_PAL.leatherDark, y === top ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Contoured leather girth strap wrapping solidly underneath barrel at z = 5..7
+      for (let z = 5; z <= 7; z++) {
+        const s = SADDLE_HORSE_PROFILE(z);
+        const outerX = Math.round(s.rx + 0.5);
+        for (let x = -outerX; x <= outerX; x++) {
+          const ax = Math.abs(x);
+          const u = Math.min(0.99, ax / Math.max(1, s.rx));
+          const yBot = Math.round(s.cy - s.ryBot * Math.sqrt(Math.max(0, 1 - u * u)));
+          if (ax <= outerX - 2) {
+            point(x, yBot, z, GRAY_PAL.leatherDark, 'leather');
+          } else {
+            const yTop = saddleSurfY(Math.sign(x) * Math.round(s.rx * 0.82), z);
+            for (let y = Math.min(yBot + 1, Math.round(s.cy - 6)); y <= yTop; y++) {
+              point(x, y, z, z === 6 && y === Math.round(s.cy - 9) ? GRAY_PAL.brass : GRAY_PAL.leatherDark, z === 6 && y === Math.round(s.cy - 9) ? 'brass' : 'leather');
+            }
+          }
+        }
+      }
+      // Flank-hugged stirrup leathers & brass stirrup irons
+      for (const sgn of [-1, 1]) {
+        const sMid = SADDLE_HORSE_PROFILE(0);
+        const sx = sgn * Math.round(sMid.rx + 0.6);
+        const topFlank = saddleSurfY(sgn * Math.round(sMid.rx * 0.82), 0);
+        for (let y = 76; y <= topFlank; y++) point(sx, y, 0, GRAY_PAL.leatherDark, 'leather');
+        for (let dz = -1; dz <= 2; dz++) {
+          point(sx, 73, dz, GRAY_PAL.brass, 'brass');
+          point(sx, 76, dz, GRAY_PAL.brass, 'brass');
+        }
+        for (let y = 73; y <= 76; y++) {
+          point(sx, y, -1, GRAY_PAL.brass, 'brass');
+          point(sx, y, 2, GRAY_PAL.brass, 'brass');
+        }
+      }
+    });
+  }
+
+  // 2. NECK_0: Arched graceful grey neck deeply socketed into chest/withers + salt-and-pepper flowing mane
+  bone('neck_0', 'torso', [0, 83, 27], [-14, 64, 13], [14, 124, 54], ({ sweep, point }) => {
     sweep([
-      { x: 0, y: 80, z: 25, rx: 9.8, ryTop: 11.4, ryBot: 10.8, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 90, z: 32, rx: 8.2, ryTop: 10.0, ryBot: 9.2, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 101, z: 40, rx: 7.0, ryTop: 8.6, ryBot: 7.8, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 84, z: 18, rx: 12.8, ryTop: 17.6, ryBot: 14.6, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 90, z: 26, rx: 10.2, ryTop: 13.2, ryBot: 11.4, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 98, z: 34, rx: 8.2, ryTop: 10.2, ryBot: 9.2, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 106, z: 41, rx: 6.8, ryTop: 8.4, ryBot: 7.6, ...ANATOMY_STATIONS.arched_neck },
       { x: 0, y: 112, z: 47, rx: 5.9, ryTop: 7.2, ryBot: 6.6, ...ANATOMY_STATIONS.arched_neck },
     ], dappleCoat, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.44, color: { color: GRAY_PAL.mid, mat: 'fur' } },
-      endCollar: { bendRad: 0.34, color: { color: GRAY_PAL.mid, mat: 'fur' } },
+      startCollar: { length: 7, bendRad: 0.52, color: { color: GRAY_PAL.mid, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.38, color: { color: GRAY_PAL.mid, mat: 'fur' } },
     });
-    for (let i = 0; i <= 18; i++) {
-      const t = i / 18;
-      const mz = Math.round(22 + t * 23);
+    for (let i = 0; i <= 22; i++) {
+      const t = i / 22;
+      const mz = Math.round(18 + t * 27);
       const my = Math.round(101 + t * 19);
       const col = i % 3 === 0 ? GRAY_PAL.maneSilver : GRAY_PAL.maneDark;
       point(0, my, mz, col, 'fur');
@@ -562,6 +625,25 @@ function buildDappleSaddleHorse(ctx = {}) {
   }
 
   const handle = kernel.complete();
+  const saddleNode = handle.joints?.mount_saddle_attachment;
+  if (saddleNode) {
+    saddleNode.userData = { ...(saddleNode.userData ?? {}), isMountSaddle: true };
+  }
+  const sMid = SADDLE_HORSE_PROFILE(0);
+  const rootObj = handle.object3D ?? handle.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * vs).toFixed(4), +((rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(24 * vs).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * vs).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * vs).toFixed(4),
+    mountClass: 'horse',
+    humpType: 'none',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  handle.mountSaddleSocket = mountSaddleSocket;
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;

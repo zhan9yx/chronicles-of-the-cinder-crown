@@ -845,8 +845,9 @@ export function buildDomesticHorseVisual(ctx = {}) {
   });
 
   const bone = createAnatomicalSculptor(r);
+  const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
 
-  // Domestic riding horse torso (athletic croup, saddle hollow, withers, smooth breast & tack)
+  // Domestic riding horse torso (athletic croup, saddle hollow, withers, smooth breast)
   bone('torso', 'root', [0, 86, 0], [-22, 48, -48], [22, 122, 42], ({ loft, point }) => {
     loft(domesticTorsoProfile, -41, 36, domesticShade, {
       capStart: true,
@@ -871,7 +872,11 @@ export function buildDomesticHorseVisual(ctx = {}) {
         }
       }
     }
-    if (!ctx.bareback) {
+  });
+
+  // Decoupled swappable saddle/tack group (controlled by ctx?.saddleMode !== 'bare' && !ctx?.bareback)
+  if (!isBare) {
+    bone('mount_saddle_attachment', 'torso', [0, 86, 0], [-22, 52, -14], [22, 124, 18], ({ point }) => {
       const clothColor = isArched ? 0x26445f : 0x8b2c24;
       const clothDark = isArched ? 0x1b3044 : 0x641e18;
       const goldTrim = 0xd9b158;
@@ -1005,21 +1010,23 @@ export function buildDomesticHorseVisual(ctx = {}) {
           point(sx, y, 7, iron, 'metal');
         }
       }
-    }
-  });
+    });
+  }
 
   // 2-Segment articulated equine neck (`neck_0` lower muscular crest + `neck_1` upper arched poll)
   // Full athletic musculature with rich visible dorsal mane crest on both sides & full grazing reach.
   const midNeckY = 105 + Math.round(neckLift * 0.5);
-  bone('neck_0', 'torso', [0, 91, 25], [-14, 72, 16], [14, 128, 44], ({ sweep, point }) => {
+  bone('neck_0', 'torso', [0, 91, 25], [-16, 67, 11], [16, 128, 44], ({ sweep, point }) => {
     sweep([
-      { x: 0, y: 90, z: 22, rx: isArched ? 11.4 : 10.8, ryTop: isArched ? 17.0 : 16.0, ryBot: 14.8, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 97, z: 28, rx: isArched ? 10.0 : 9.4, ryTop: isArched ? 14.8 : 13.8, ryBot: 11.8, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 88, z: 17, rx: isArched ? 13.4 : 12.8, ryTop: isArched ? 18.6 : 17.6, ryBot: 16.4, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 92, z: 23, rx: isArched ? 11.6 : 11.0, ryTop: isArched ? 16.6 : 15.6, ryBot: 14.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 98, z: 29, rx: isArched ? 10.0 : 9.4, ryTop: isArched ? 14.4 : 13.4, ryBot: 11.6, ...ANATOMY_STATIONS.chest_keel },
       { x: 0, y: midNeckY, z: 36, rx: isArched ? 8.6 : 8.1, ryTop: isArched ? 12.2 : 11.4, ryBot: 9.4, ...ANATOMY_STATIONS.head_cranium },
     ], domesticShade, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.42, color: { color: darkCoat, mat: 'fur' } },
+      startCollar: { length: 7, bendRad: 0.52, color: { color: darkCoat, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.42, color: { color: darkCoat, mat: 'fur' } },
       relief: (x, y, z) => coatFlowRelief(x, y, z, 0.30, 0.16, 29),
       maxReliefPad: 1,
     });
@@ -1044,15 +1051,15 @@ export function buildDomesticHorseVisual(ctx = {}) {
     }
   });
 
-  bone('neck_1', 'neck_0', [0, midNeckY, 35], [-12, 90, 29], [12, 136, 53], ({ sweep, point }) => {
+  bone('neck_1', 'neck_0', [0, midNeckY, 35], [-12, 88, 26], [12, 136, 53], ({ sweep, point }) => {
     sweep([
-      { x: 0, y: midNeckY - 2, z: 33, rx: isArched ? 8.6 : 8.1, ryTop: isArched ? 12.2 : 11.4, ryBot: 9.4, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: midNeckY - 3, z: 31, rx: isArched ? 9.0 : 8.5, ryTop: isArched ? 12.8 : 12.0, ryBot: 10.0, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 114 + neckLift, z: 40, rx: isArched ? 7.6 : 7.1, ryTop: isArched ? 10.6 : 9.8, ryBot: 8.0, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: HEAD_PIVOT[1], z: 46, rx: 6.4, ryTop: 8.4, ryBot: 7.0, ...ANATOMY_STATIONS.head_cranium },
     ], domesticShade, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.42, color: { color: darkCoat, mat: 'fur' } },
+      startCollar: { length: 5, bendRad: 0.48, color: { color: darkCoat, mat: 'fur' } },
       relief: (x, y, z) => coatFlowRelief(x, y, z, 0.28, 0.15, 37),
       maxReliefPad: 1,
     });
@@ -1313,6 +1320,25 @@ export function buildDomesticHorseVisual(ctx = {}) {
   }
 
   const handle = r.complete();
+  const saddleNode = handle.joints?.mount_saddle_attachment;
+  if (saddleNode) {
+    saddleNode.userData = { ...(saddleNode.userData ?? {}), isMountSaddle: true };
+  }
+  const sMid = domesticTorsoProfile(2);
+  const rootObj = handle.object3D ?? handle.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * vs).toFixed(4), +(2 * vs + (rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(26 * vs).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * vs).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * vs).toFixed(4),
+    mountClass: 'horse',
+    humpType: 'none',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  handle.mountSaddleSocket = mountSaddleSocket;
   // Species-specific biomechanical refinement wrapper for legacy non-V2 equine clips (`graze`,
   // `attack`, `attack_charge`, `stagger`): ensures C1-smooth trajectories, grounded stance hooves
   // without triggering ShowcaseSoftIk binary stanceBand snaps, and zero underground hoof clipping.

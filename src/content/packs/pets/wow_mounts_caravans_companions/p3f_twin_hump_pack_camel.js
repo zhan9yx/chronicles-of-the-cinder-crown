@@ -253,6 +253,7 @@ function buildPackCamelRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   const part = createAnatomicalSculptor(rigH);
+  const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
   let sockets = EYE_SOCKETS;
 
   part('pelvis', 'root', [0, 77, -24], [-26, 52, -48], [26, 122, -2], ({ loft, sweep }) => {
@@ -268,7 +269,7 @@ function buildPackCamelRig(assetId = ASSET_ID, ctx = {}) {
     );
   });
 
-  part('torso', 'pelvis', [0, 79, -4], [-30, 52, -16], [30, 126, 42], ({ loft, plug, sweep, point }) => {
+  part('torso', 'pelvis', [0, 79, -4], [-30, 52, -16], [30, 126, 42], ({ loft, plug, sweep }) => {
     plug(TORSO, -4, -1, 0.35, PAL.coatDark, 2);
     loft(TORSO, -4, 38, shadeCamel, { relief: coatRel, maxReliefPad: 1.6 });
     // Front hump
@@ -281,33 +282,39 @@ function buildPackCamelRig(assetId = ASSET_ID, ctx = {}) {
       (x, y) => ({ color: y > 110 ? PAL.crest : PAL.coatDark, mat: 'fur' }),
       { capStart: true, capEnd: true }
     );
-    // Crimson & gold caravan saddle cloth draped between humps
-    for (let z = -12; z <= 8; z++) {
-      for (let x = -22; x <= 22; x++) {
-        for (let y = 76; y <= 98; y++) {
-          if (Math.abs(x) >= 18 && y >= 78 && y <= 93) {
-            const isTrim = z === -12 || z === 8 || y === 78;
-            point(x, y, z, isTrim ? PAL.clothTrim : PAL.cloth, 'fabric');
-          }
-          if (y >= 94 && y <= 98 && Math.abs(x) <= 16) {
-            point(x, y, z, z === -12 || z === 8 ? PAL.clothTrim : PAL.cloth, 'fabric');
-          }
-        }
-      }
-    }
-    // Twin leather caravan saddlebags anchored tightly to cloth flanks
-    for (const s of [-1, 1]) {
-      for (let z = -9; z <= 5; z++) {
-        for (let y = 77; y <= 91; y++) {
-          for (let dx = 0; dx < 6; dx++) {
-            const x = s * (19 + dx);
-            const isStrap = z === -4 || z === 1;
-            point(x, y, z, isStrap ? PAL.clothTrim : PAL.bag, isStrap ? 'fabric' : 'leather');
-          }
-        }
-      }
-    }
   });
+
+  // Decoupled swappable caravan saddle cloth & twin panniers between humps (controlled by ctx?.saddleMode !== 'bare')
+  if (!isBare) {
+    part('mount_saddle_attachment', 'torso', [0, 79, -4], [-28, 72, -14], [28, 102, 10], ({ point }) => {
+      // Crimson & gold caravan saddle cloth draped between humps
+      for (let z = -12; z <= 8; z++) {
+        for (let x = -22; x <= 22; x++) {
+          for (let y = 76; y <= 98; y++) {
+            if (Math.abs(x) >= 18 && y >= 78 && y <= 93) {
+              const isTrim = z === -12 || z === 8 || y === 78;
+              point(x, y, z, isTrim ? PAL.clothTrim : PAL.cloth, 'fabric');
+            }
+            if (y >= 94 && y <= 98 && Math.abs(x) <= 16) {
+              point(x, y, z, z === -12 || z === 8 ? PAL.clothTrim : PAL.cloth, 'fabric');
+            }
+          }
+        }
+      }
+      // Twin leather caravan saddlebags anchored tightly to cloth flanks
+      for (const s of [-1, 1]) {
+        for (let z = -9; z <= 5; z++) {
+          for (let y = 77; y <= 91; y++) {
+            for (let dx = 0; dx < 6; dx++) {
+              const x = s * (19 + dx);
+              const isStrap = z === -4 || z === 1;
+              point(x, y, z, isStrap ? PAL.clothTrim : PAL.bag, isStrap ? 'fabric' : 'leather');
+            }
+          }
+        }
+      }
+    });
+  }
 
   part('neck_0', 'torso', [0, 78, 34], [-18, 54, 28], [18, 122, 68], ({ sweep }) => {
     sweep(
@@ -416,23 +423,43 @@ function buildPackCamelRig(assetId = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 14, footZ + 10], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 14, footZ + 11], ({ hoof }) => {
       hoof({
         cx: x, cz: footZ, fetlockY: 11, pasternR: 4.1,
-        hoofRadiusX: 6.0, hoofLenBack: 5.8, hoofLenFront: 6.4, hoofHeight: 5,
-        pasternFwd: 0.7, cloven: true, dewclaws: false,
+        hoofRadiusX: 6.2, hoofLenBack: 5.8, hoofLenFront: 6.8, hoofHeight: 5,
+        pasternFwd: 1.0, cloven: true, dewclaws: false,
         horseshoe: false, fetlockTuft: false, sideSign: s,
         colors: {
-          pastern: { color: PAL.coatDark, mat: 'fur' },
-          coronet: { color: PAL.pad, mat: 'hoof' },
-          hoofWall: { color: PAL.pad, mat: 'hoof' },
-          hoofEdge: { color: PAL.pad, mat: 'hoof' },
+          pastern: PAL.coatDark,
+          coronet: 0x736252,
+          hoofRim: PAL.pad,
+          hoofMid: 0x453b31,
+          hoofDark: 0x2e2721,
         },
       });
     });
   }
 
   const out = rigH.complete();
+  const saddleNode = out.joints?.mount_saddle_attachment;
+  if (saddleNode) {
+    saddleNode.userData = { ...(saddleNode.userData ?? {}), isMountSaddle: true };
+  }
+  const sMid = TORSO(-2);
+  const rootObj = out.object3D ?? out.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * VOXEL_SIZE).toFixed(4), +(-2 * VOXEL_SIZE + (rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(20 * VOXEL_SIZE).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * VOXEL_SIZE).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * VOXEL_SIZE).toFixed(4),
+    mountClass: 'camel',
+    humpType: 'twin_hump',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  out.mountSaddleSocket = mountSaddleSocket;
   out.speciesTaxonomy = SPECIES_TAXONOMY;
   out.expressionSpec = EXPRESSION_SPEC;
   out.eyeProfile = EYE_PROFILE;

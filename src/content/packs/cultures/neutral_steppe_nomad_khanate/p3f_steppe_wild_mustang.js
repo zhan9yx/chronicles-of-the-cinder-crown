@@ -350,27 +350,28 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
     });
   });
 
-  // 2. NECK_0: Twist-minimizing Bishop/RMF arched equine neck + windswept jet-black mane
-  bone('neck_0', 'torso', [0, 82, 30], [-12, 70, 18], [12, 126, 56], ({ sweep, point }) => {
+  // 2. NECK_0: Twist-minimizing Bishop/RMF arched equine neck deeply socketed into chest/withers + windswept mane
+  bone('neck_0', 'torso', [0, 84, 28], [-15, 64, 14], [15, 126, 56], ({ sweep, point }) => {
     const neckPts = [
-      { x: 0, y: 81, z: 26, rx: 10.5, ryTop: 12.0, ryBot: 11.5, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 90, z: 33, rx: 8.8, ryTop: 10.6, ryBot: 9.8, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 102, z: 41, rx: 7.4, ryTop: 9.2, ryBot: 8.2, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 85, z: 19, rx: 13.4, ryTop: 18.5, ryBot: 15.0, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 91, z: 27, rx: 10.8, ryTop: 13.8, ryBot: 12.0, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 100, z: 36, rx: 8.6, ryTop: 10.8, ryBot: 9.6, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 108, z: 43, rx: 7.2, ryTop: 8.8, ryBot: 8.0, ...ANATOMY_STATIONS.arched_neck },
       { x: 0, y: 114, z: 49, rx: 6.2, ryTop: 7.6, ryBot: 7.0, ...ANATOMY_STATIONS.arched_neck },
     ];
     sweep(neckPts, bayShade, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.45, color: { color: PAL.bayDeep, mat: 'fur' } },
-      endCollar: { bendRad: 0.35, color: { color: PAL.bayDeep, mat: 'fur' } },
+      startCollar: { length: 7, bendRad: 0.52, color: { color: PAL.bayDeep, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.38, color: { color: PAL.bayDeep, mat: 'fur' } },
       relief: (x, y, z) => coatFlowRelief(x, y, z, 0.35, 0.16, 41),
       maxReliefPad: 1.5,
     });
 
     // Thick windswept black mustang mane draping along dorsal crest & right/left neck flank
     const maneSpine = [
-      { x: 0, y: 110, z: 21, rx: 2.6, ryTop: 4.5, ryBot: 2.2 },
-      { x: 0.8, y: 105, z: 28, rx: 2.8, ryTop: 5.0, ryBot: 2.6 },
+      { x: 0, y: 107, z: 18, rx: 2.6, ryTop: 4.5, ryBot: 2.2 },
+      { x: 0.6, y: 105, z: 26, rx: 2.8, ryTop: 5.0, ryBot: 2.6 },
       { x: 1.0, y: 113, z: 36, rx: 2.6, ryTop: 5.2, ryBot: 2.8 },
       { x: 0.6, y: 121, z: 45, rx: 2.2, ryTop: 4.2, ryBot: 2.6 },
     ];
@@ -378,10 +379,10 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
       color: Math.round(z + y) % 3 === 0 ? PAL.maneShade : PAL.maneBlack,
       mat: 'fur',
     }), { capStart: 'dome', capEnd: 'dome' });
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20;
-      const mz = Math.round(23 + t * 23);
-      const my = Math.round(101 + t * 21);
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      const mz = Math.round(19 + t * 27);
+      const my = Math.round(103 + t * 19);
       for (let d = 0; d <= 6; d++) {
         const sx = (i % 2 === 0 ? 1 : -1) * (d >= 3 ? 2 : 1);
         point(sx, my - d, mz - Math.floor(d * 0.4), d > 4 ? PAL.maneShade : PAL.maneBlack, 'fur');

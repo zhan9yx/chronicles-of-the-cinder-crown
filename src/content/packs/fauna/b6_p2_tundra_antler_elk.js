@@ -202,17 +202,18 @@ export function buildVisual(ctx = {}) {
     loft(ELK_TORSO, -6, 42, shadeElk, { relief: elkRelief, maxReliefPad: 1.6 });
   });
 
-  // Tall proud arched elk neck with dark shaggy mane
-  part('neck_0', 'torso', [0, 82, 34], [-16, 60, 24], [16, 108, 58], ({ sweep }) => {
+  // Tall proud arched elk neck deeply socketed into chest/withers with dark shaggy mane
+  part('neck_0', 'torso', [0, 81, 32], [-21, 56, 17], [21, 108, 58], ({ sweep }) => {
     sweep(
       [
-        { x: 0, y: 79, z: 32, rx: 14.2, ry: 15.6 },
-        { x: 0, y: 86, z: 40, rx: 12.6, ry: 14.0 },
-        { x: 0, y: 92, z: 47, rx: 11.2, ry: 12.4 },
-        { x: 0, y: 96, z: 52, rx: 9.8, ry: 10.6 },
+        { x: 0, y: 80, z: 24, rx: 18.0, ryTop: 19.6, ryBot: 18.8, ...ANATOMY_STATIONS.chest_keel },
+        { x: 0, y: 83, z: 32, rx: 15.2, ryTop: 16.8, ryBot: 16.4, ...ANATOMY_STATIONS.chest_keel },
+        { x: 0, y: 88, z: 40, rx: 12.8, ryTop: 14.2, ryBot: 14.0, ...ANATOMY_STATIONS.head_cranium },
+        { x: 0, y: 93, z: 47, rx: 11.2, ryTop: 12.4, ryBot: 12.2, ...ANATOMY_STATIONS.head_cranium },
+        { x: 0, y: 96, z: 52, rx: 9.8, ryTop: 10.6, ryBot: 10.4, ...ANATOMY_STATIONS.head_cranium },
       ],
-      (nx, ny, nz) => (ny < 86 && nz > 34 ? { color: ELK.maneDark, mat: 'fur' } : shadeElk(nx, ny, nz)),
-      { startCollar: { length: 6, bendRad: 0.38 }, endCollar: { length: 4, bendRad: 0.35 }, relief: elkRelief }
+      (nx, ny, nz) => (ny < 87 && nz > 29 ? { color: ELK.maneDark, mat: 'fur' } : shadeElk(nx, ny, nz)),
+      { capStart: true, capEnd: true, startCollar: { length: 8, bendRad: 0.48 }, endCollar: { length: 4, bendRad: 0.36 }, relief: elkRelief }
     );
   });
 
@@ -356,16 +357,17 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 8, 0, footZ - 8], [x + 8, 13, footZ + 8], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 8, 0, footZ - 8], [x + 8, 13, footZ + 10], ({ hoof }) => {
       hoof({
-        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.0, hoofRadiusX: 4.8,
-        hoofLenBack: 4.6, hoofLenFront: 5.6, hoofHeight: 5, pasternFwd: 0.9,
+        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.0, hoofRadiusX: 4.9,
+        hoofLenBack: 4.6, hoofLenFront: 5.8, hoofHeight: 6, pasternFwd: 1.3,
         cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: false, sideSign: s,
         colors: {
-          pastern: { color: ELK.maneDark, mat: 'fur' },
-          coronet: { color: ELK.hoofEdge, mat: 'hoof' },
-          hoofWall: { color: ELK.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: ELK.hoofEdge, mat: 'hoof' },
+          pastern: ELK.maneDark,
+          coronet: 0x52483e,
+          hoofRim: ELK.hoofEdge,
+          hoofMid: 0x2c2723,
+          hoofDark: ELK.hoofDark,
         },
       });
     });

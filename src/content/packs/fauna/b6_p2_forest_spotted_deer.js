@@ -615,16 +615,22 @@ export function buildVisual(ctx = {}) {
     loft(prof, -38, 33, coatShade, { capStart: true, capEnd: true });
   });
 
-  bone('neck_0', 'torso', [0, 75, 24], [-11, 62, 16], [11, 110, 49], ({ sweep }) => {
+  bone('neck_0', 'torso', [0, 75, 23], [-13, 56, 11], [13, 110, 49], ({ sweep }) => {
     sweep([
-      { x: 0, y: 75, z: 23, rx: 7.8, ryTop: 10.6, ryBot: 10.4, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 86, z: 30, rx: 6.1, ryTop: 8.2, ryBot: 7.8, ...ANATOMY_STATIONS.head_cranium },
-      { x: 0, y: 96, z: 37, rx: 5.0, ryTop: 6.6, ryBot: 6.2, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 75, z: 16, rx: 10.6, ryTop: 14.8, ryBot: 14.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 78, z: 23, rx: 8.4, ryTop: 11.4, ryBot: 11.0, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 87, z: 30, rx: 6.4, ryTop: 8.4, ryBot: 8.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 96, z: 37, rx: 5.2, ryTop: 6.6, ryBot: 6.2, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 104, z: 43, rx: 4.5, ryTop: 5.6, ryBot: 5.2, ...ANATOMY_STATIONS.head_cranium },
     ], (x, y, z, vNorm) => ({
       color: vNorm < -0.44 ? cream : (vNorm > 0.72 ? ridge : cinn),
       mat: 'fur',
-    }), { capStart: true, capEnd: true });
+    }), {
+      capStart: true,
+      capEnd: true,
+      startCollar: { length: 6, bendRad: 0.50, color: { color: cinnDeep, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.36, color: { color: cinnDeep, mat: 'fur' } },
+    });
   });
 
   let builtSockets = EYE_SOCKETS;

@@ -595,16 +595,22 @@ function _w8aOrig_build(ctx = {}) {
     loft(prof, -40, 36, vShade, { capStart: true, capEnd: true });
   });
 
-  bone('neck', 'torso', [0, 79, 26], [-14, 64, 16], [14, 118, 52], ({ sweep }) => {
+  bone('neck', 'torso', [0, 79, 25], [-16, 59, 11], [16, 118, 52], ({ sweep }) => {
     sweep([
-      { x: 0, y: 79, z: 25, rx: 10.6, ryTop: 14.0, ryBot: 14.2, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 90, z: 32, rx: 8.6, ryTop: 11.2, ryBot: 10.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 79, z: 17, rx: 13.6, ryTop: 18.4, ryBot: 17.6, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 83, z: 25, rx: 11.0, ryTop: 14.6, ryBot: 14.4, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 92, z: 32, rx: 8.8, ryTop: 11.4, ryBot: 11.0, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 102, z: 40, rx: 6.8, ryTop: 8.4, ryBot: 8.0, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 112, z: 46, rx: 5.5, ryTop: 6.4, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
     ], (x, y, z, vNorm) => ({
       color: vNorm < -0.32 ? lavender : (vNorm > 0.68 ? violetLight : violet),
       mat: 'fur',
-    }), { capStart: true, capEnd: true });
+    }), {
+      capStart: true,
+      capEnd: true,
+      startCollar: { length: 7, bendRad: 0.52, color: { color: violetDeep, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.36, color: { color: violetDeep, mat: 'fur' } },
+    });
   });
 
   let builtSockets = EYE_SOCKETS;

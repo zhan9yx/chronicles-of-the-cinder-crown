@@ -326,11 +326,12 @@ function buildWarhorseRig(id = ASSET_ID, ctx = {}) {
   });
 
   const bone = createAnatomicalSculptor(r);
+  const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
   let builtSockets = EYE_SOCKETS;
 
-  // 1. TORSO + Contoured crimson caparison + steel peytral + high-cantle war saddle
-  bone('torso', 'root', [0, 80, 0], [-22, 52, -46], [22, 124, 46], ({ loft, point }) => {
-    loft(DESTRIER_PROFILE, -44, 42, destrierTorsoShade, {
+  // 1. TORSO (+ contoured crimson caparison & steel peytral when saddled, or bare wild destrier coat)
+  bone('torso', 'root', [0, 80, 0], [-22, 52, -46], [22, 124, 46], ({ loft }) => {
+    loft(DESTRIER_PROFILE, -44, 42, isBare ? destrierCoat : destrierTorsoShade, {
       relief: (x, y, z) => coatFlowRelief(x, y, z, 0.50, 0.12, 37),
       maxReliefPad: 2,
       landmarks: [
@@ -338,38 +339,113 @@ function buildWarhorseRig(id = ASSET_ID, ctx = {}) {
         { x: 16.2, y: 97, z: -26, rx: 5.5, ry: 10, rz: 8, weight: 1.4, mirror: true },
       ],
     });
-    // High-cantle leather & ironwood war saddle seated flush on spine (z = -12..12)
-    for (let z = -12; z <= 12; z++) {
-      const arch = Math.max(0, 1 - Math.pow((z - 0) / 14, 2));
-      for (let x = -11; x <= 11; x++) {
-        const drop = Math.floor(Math.abs(x) * 0.35);
-        const yBase = 109 + Math.floor(arch * 2) - drop;
-        const isPommel = z >= 8 && Math.abs(x) <= 7;
-        const isCantle = z <= -8 && Math.abs(x) <= 8;
-        const top = isPommel ? yBase + 6 : (isCantle ? yBase + 8 : yBase + 2);
-        for (let y = yBase - 2; y <= top; y++) {
-          const isTrim = (isPommel || isCantle) && y === top;
-          point(x, y, z, isTrim ? PAL.brass : (Math.abs(x) >= 9 ? PAL.leatherDark : PAL.leather), isTrim ? 'brass' : 'leather');
-        }
-      }
-    }
-    // Steel stirrup straps seated along flanks
-    for (const s of [-1, 1]) {
-      for (let y = 76; y <= 102; y++) point(s * 18, y, 1, PAL.leatherDark, 'leather');
-      for (let x = 17; x <= 19; x++) point(s * x, 75, 1, PAL.steelBright, 'iron');
-    }
   });
 
-  // 2. NECK_0: Powerful crested destrier neck + riveted steel crinet plates
-  bone('neck_0', 'torso', [0, 84, 32], [-14, 72, 20], [14, 130, 58], ({ sweep, point }) => {
+  // Decoupled swappable saddle/tack group (controlled by ctx?.saddleMode !== 'bare')
+  if (!isBare) {
+    bone('mount_saddle_attachment', 'torso', [0, 80, 0], [-22, 52, -16], [22, 126, 16], ({ point }) => {
+      // Contoured high-cantle ironwood & leather war saddle hugging DESTRIER_PROFILE spine & ribs
+      const destrierSurfY = (x, z) => {
+        const s = DESTRIER_PROFILE(z);
+        const u = Math.min(0.98, Math.abs(x) / Math.max(1, s.rx));
+        const pU = s.pU ?? 2.2;
+        const arch = Math.pow(Math.max(0, 1 - Math.pow(u, pU)), 0.5);
+        return Math.round(s.cy + s.ryTop * arch);
+      };
+      for (let z = -13; z <= 13; z++) {
+        const s = DESTRIER_PROFILE(z);
+        const maxX = Math.round(s.rx * 0.86);
+        const uZ = z / 13;
+        const seatDip = Math.round(1.6 * (1 - uZ * uZ));
+        for (let x = -maxX; x <= maxX; x++) {
+          const ax = Math.abs(x);
+          const ySurf = destrierSurfY(x, z);
+          const isFlap = ax >= 10;
+          const isEdge = z === -13 || z === 13 || ax === maxX;
+          const thick = isFlap ? 1 : (2 - (ax <= 6 ? Math.min(1, seatDip) : 0));
+          for (let y = ySurf - 1; y <= ySurf + thick; y++) {
+            const c = isEdge ? PAL.brass : (isFlap || ax >= 8 ? PAL.leatherDark : PAL.leather);
+            const m = isEdge ? 'brass' : 'leather';
+            point(x, y, z, c, m);
+          }
+        }
+      }
+      // Curved high cantle arch (z = -12..-9) hugging back spine
+      for (let x = -9; x <= 9; x++) {
+        const arch = Math.round(5.2 * Math.max(0, 1 - (x / 9.5) ** 2));
+        for (let z = -12; z <= -9; z++) {
+          const y0 = destrierSurfY(x, z) + 1;
+          const zFall = z === -9 ? 1 : 0;
+          const top = y0 + Math.max(1, arch - zFall);
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && (z === -11 || z === -10);
+            point(x, y, z, isTrim ? PAL.brass : (z === -12 ? PAL.ironWood : PAL.leatherDark), isTrim ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Curved armored front pommel arch (z = 9..12) clearing withers cleanly
+      for (let x = -8; x <= 8; x++) {
+        const arch = Math.round(4.6 * Math.max(0, 1 - (x / 8.5) ** 2));
+        for (let z = 9; z <= 12; z++) {
+          const y0 = destrierSurfY(x, z) + 1;
+          const zFall = z === 9 ? 1 : 0;
+          const top = y0 + Math.max(1, arch - zFall);
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && (z === 10 || z === 11);
+            point(x, y, z, isTrim ? PAL.brass : PAL.leatherDark, isTrim ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Contoured leather girth strap wrapping solidly underneath ribcage (z = 5..7)
+      for (let z = 5; z <= 7; z++) {
+        const s = DESTRIER_PROFILE(z);
+        const outerX = Math.round(s.rx + 0.5);
+        for (let x = -outerX; x <= outerX; x++) {
+          const ax = Math.abs(x);
+          const u = Math.min(0.99, ax / Math.max(1, s.rx));
+          const yBot = Math.round(s.cy - s.ryBot * Math.sqrt(Math.max(0, 1 - u * u)));
+          if (ax <= outerX - 2) {
+            point(x, yBot, z, PAL.leatherDark, 'leather');
+          } else {
+            const yTop = destrierSurfY(Math.sign(x) * Math.round(s.rx * 0.84), z);
+            for (let y = Math.min(yBot + 1, Math.round(s.cy - 6)); y <= yTop; y++) {
+              point(x, y, z, z === 6 && y === Math.round(s.cy - 10) ? PAL.brass : PAL.leatherDark, z === 6 && y === Math.round(s.cy - 10) ? 'brass' : 'leather');
+            }
+          }
+        }
+      }
+      // Steel stirrup straps seated flush along flanks
+      for (const sgn of [-1, 1]) {
+        const sMid = DESTRIER_PROFILE(1);
+        const sx = sgn * Math.round(sMid.rx + 0.6);
+        const topFlank = destrierSurfY(sgn * Math.round(sMid.rx * 0.84), 1);
+        for (let y = 76; y <= topFlank; y++) {
+          point(sx, y, 1, PAL.leatherDark, 'leather');
+          point(sx, y, 2, PAL.leatherDark, 'leather');
+        }
+        for (let dz = 0; dz <= 3; dz++) {
+          point(sx, 73, dz, PAL.steelBright, 'iron');
+          point(sx, 76, dz, PAL.steelBright, 'iron');
+        }
+        for (let y = 73; y <= 76; y++) {
+          point(sx, y, 0, PAL.steelMid, 'iron');
+          point(sx, y, 3, PAL.steelMid, 'iron');
+        }
+      }
+    });
+  }
+
+  // 2. NECK_0: Powerful crested destrier neck deeply socketed into chest/withers + riveted steel crinet plates
+  bone('neck_0', 'torso', [0, 86, 30], [-16, 65, 14], [16, 130, 58], ({ sweep, point }) => {
     sweep([
-      { x: 0, y: 83, z: 28, rx: 12.2, ryTop: 14.0, ryBot: 13.0, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 94, z: 36, rx: 10.2, ryTop: 12.2, ryBot: 11.2, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 106, z: 44, rx: 8.6, ryTop: 10.6, ryBot: 9.4, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 87, z: 21, rx: 14.6, ryTop: 19.6, ryBot: 16.6, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 92, z: 29, rx: 12.2, ryTop: 15.2, ryBot: 13.4, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 99, z: 37, rx: 10.2, ryTop: 12.4, ryBot: 11.2, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 108, z: 44, rx: 8.6, ryTop: 10.6, ryBot: 9.4, ...ANATOMY_STATIONS.arched_neck },
       { x: 0, y: 116, z: 51, rx: 7.0, ryTop: 8.6, ryBot: 7.8, ...ANATOMY_STATIONS.arched_neck },
     ], (x, y, z, vNorm) => {
       // Articulated steel crinet lames wrapping upper neck arch
-      if (vNorm > 0.35 && z >= 30 && z <= 50) {
+      if (vNorm > 0.35 && z >= 26 && z <= 50) {
         const band = Math.round(z + y * 0.5) % 4 === 0;
         return { color: band ? PAL.steelDark : PAL.steelMid, mat: 'iron' };
       }
@@ -377,14 +453,14 @@ function buildWarhorseRig(id = ASSET_ID, ctx = {}) {
     }, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.45, color: { color: PAL.coatDark, mat: 'fur' } },
-      endCollar: { bendRad: 0.35, color: { color: PAL.coatDark, mat: 'fur' } },
+      startCollar: { length: 7, bendRad: 0.52, color: { color: PAL.coatDark, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.38, color: { color: PAL.coatDark, mat: 'fur' } },
     });
-    // Braided dark warhorse crest ridge + gold rivets
-    for (let i = 0; i <= 14; i++) {
-      const t = i / 14;
-      const cz = Math.round(28 + t * 22);
-      const cy = Math.round(104 + t * 20);
+    // Braided dark warhorse crest ridge + gold rivets flowing cleanly from withers to poll
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18;
+      const cz = Math.round(21 + t * 29);
+      const cy = Math.round(106 + t * 18);
       point(0, cy, cz, i % 4 === 0 ? PAL.brass : PAL.maneDark, i % 4 === 0 ? 'brass' : 'fur');
       point(-1, cy - 1, cz, PAL.maneEdge, 'fur');
       point(1, cy - 1, cz, PAL.maneEdge, 'fur');
@@ -588,6 +664,25 @@ function buildWarhorseRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = r.complete();
+  const saddleNode = handle.joints?.mount_saddle_attachment;
+  if (saddleNode) {
+    saddleNode.userData = { ...(saddleNode.userData ?? {}), isMountSaddle: true };
+  }
+  const sMid = DESTRIER_PROFILE(0);
+  const rootObj = handle.object3D ?? handle.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * vs).toFixed(4), +((rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(26 * vs).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * vs).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * vs).toFixed(4),
+    mountClass: 'horse',
+    humpType: 'none',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  handle.mountSaddleSocket = mountSaddleSocket;
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;

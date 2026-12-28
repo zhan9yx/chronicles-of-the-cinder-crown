@@ -334,43 +334,79 @@ function buildMammothRig(assetId = ASSET_ID, ctx = {}) {
 
   for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of limbs) {
     const x = s * 16;
-    part(`leg_${id}_upper`, parent, [x, 56, topZ], [x - 14, 28, Math.min(topZ, midZ) - 14], [x + 14, 70, Math.max(topZ, midZ) + 14], ({ limb }) => {
+    part(`leg_${id}_upper`, parent, [x, 56, topZ], [x - 16, 28, Math.min(topZ, midZ) - 16], [x + 16, 72, Math.max(topZ, midZ) + 16], ({ limb }) => {
       limb(
         [
-          { x, y: 60, z: topZ, rxLat: 9.8, rxMed: 8.8, rFront: 10.2, rBack: 10.2 },
-          { x, y: 45, z: midZ, rxLat: 8.2, rxMed: 7.4, rFront: 8.4, rBack: 8.6 },
-          { x, y: 32, z: kneeZ, rxLat: 7.2, rxMed: 6.8, rFront: 7.2, rBack: 7.4 },
+          { x, y: 62, z: topZ, rxLat: 11.4, rxMed: 10.6, rFront: 11.8, rBack: 11.8 },
+          { x, y: 46, z: midZ, rxLat: 9.6, rxMed: 8.8, rFront: 9.8, rBack: 10.0 },
+          { x, y: 32, z: kneeZ, rxLat: 8.4, rxMed: 8.0, rFront: 8.5, rBack: 8.7 },
         ],
         (lx, ly, lz) => shadeMammoth(lx, ly, lz),
-        { sideSign: s, capStart: true, capEnd: true }
+        { sideSign: s, capStart: true, capEnd: true, relief: woolRel, maxReliefPad: 1.4 }
       );
     });
 
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 32, kneeZ], [x - 12, 5, Math.min(kneeZ, footZ) - 12], [x + 12, 36, Math.max(kneeZ, footZ) + 12], ({ limb }) => {
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 32, kneeZ], [x - 14, 6, Math.min(kneeZ, footZ) - 14], [x + 14, 36, Math.max(kneeZ, footZ) + 14], ({ limb }) => {
       limb(
         [
-          { x, y: 33, z: kneeZ, rxLat: 7.0, rxMed: 6.6, rFront: 7.0, rBack: 7.2 },
-          { x, y: 20, z: (kneeZ + footZ) * 0.5, rxLat: 6.6, rxMed: 6.4, rFront: 6.6, rBack: 6.8 },
-          { x, y: 10, z: footZ, rxLat: 6.8, rxMed: 6.6, rFront: 6.8, rBack: 7.0 },
+          { x, y: 33, z: kneeZ, rxLat: 8.4, rxMed: 8.0, rFront: 8.5, rBack: 8.7 },
+          { x, y: 21, z: (kneeZ + footZ) * 0.5, rxLat: 7.9, rxMed: 7.7, rFront: 8.0, rBack: 8.2 },
+          { x, y: 11, z: footZ, rxLat: 8.6, rxMed: 8.4, rFront: 8.8, rBack: 8.6 },
         ],
-        () => ({ color: PAL.woolDark, mat: 'wool' }),
-        { sideSign: s, capStart: true, capEnd: true }
+        (lx, ly, lz) => (ly <= 14 ? { color: hash3(lx, ly, lz) > 0.62 ? PAL.frostMid : PAL.wool, mat: 'wool' } : { color: hash3(lx, ly, lz) > 0.55 ? PAL.wool : PAL.woolDark, mat: 'wool' }),
+        { sideSign: s, capStart: true, capEnd: true, relief: woolRel, maxReliefPad: 1.2 }
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 12, 0, footZ - 12], [x + 12, 14, footZ + 12], ({ hoof }) => {
-      hoof({
-        cx: x, cz: footZ, fetlockY: 11, pasternR: 6.2,
-        hoofRadiusX: 7.4, hoofLenBack: 7.0, hoofLenFront: 7.6, hoofHeight: 6,
-        pasternFwd: 0.4, cloven: false, dewclaws: false,
-        horseshoe: false, fetlockTuft: false, sideSign: s,
-        colors: {
-          pastern: { color: PAL.woolDark, mat: 'wool' },
-          coronet: { color: PAL.pad, mat: 'hoof' },
-          hoofWall: { color: PAL.pad, mat: 'hoof' },
-          hoofEdge: { color: PAL.pad, mat: 'hoof' },
-        },
-      });
+    // Wide splayed columnar pachyderm padded foot with 3 sculpted ivory toenails grounded flush at y = 0
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 14, 0, footZ - 13], [x + 14, 15, footZ + 14], ({ point }) => {
+      // Flared leathery pachyderm foot column & shock-absorbing heel pad (y = 0..12)
+      for (let y = 0; y <= 12; y++) {
+        const ht = y / 12;
+        const flare = y <= 5 ? (1.16 - ht * 0.14) : (1.02 - (ht - 0.42) * 0.16);
+        const rx = 8.4 * flare;
+        const rzFront = 8.8 * flare;
+        const rzBack = 7.8 * flare;
+        const zShift = (1 - ht) * 0.8;
+        for (let dz = -11; dz <= 12; dz++) {
+          const zRel = dz - zShift;
+          const rz = zRel >= 0 ? rzFront : rzBack;
+          for (let dx = -11; dx <= 11; dx++) {
+            const nx = dx / rx;
+            const nz = zRel / rz;
+            const rho = Math.pow(Math.abs(nx) ** 2.4 + Math.abs(nz) ** 2.4, 1 / 2.4);
+            if (rho > 1.0) continue;
+            const wx = x + dx;
+            const wz = footZ + dz;
+            if (y >= 9) {
+              // Shaggy wool cuff draping over ankle
+              const col = hash3(wx, y, wz) > 0.5 ? PAL.wool : PAL.woolDark;
+              point(wx, y, wz, col, 'wool');
+            } else if (y === 0) {
+              point(wx, y, wz, 0x1e1b1a, 'hoof');
+            } else if (y >= 6 && y <= 8 && rho > 0.86) {
+              point(wx, y, wz, 0x3b3430, 'hide');
+            } else {
+              point(wx, y, wz, rho > 0.85 ? 0x36312e : PAL.pad, 'hide');
+            }
+          }
+        }
+      }
+      // Three broad sculpted ivory pachyderm toenails around the front perimeter (y = 0..4)
+      for (const ang of [-0.62, 0, 0.62]) {
+        const nailCX = x + Math.sin(ang) * 7.6;
+        const nailCZ = footZ + 1.0 + Math.cos(ang) * 8.2;
+        for (let y = 0; y <= 4; y++) {
+          const tap = 1 - y * 0.12;
+          for (let dx = -2; dx <= 2; dx++) {
+            for (let dz = -1; dz <= 2; dz++) {
+              if ((dx * dx) / (2.2 * tap) ** 2 + (dz * dz) / (1.8 * tap) ** 2 > 1.0) continue;
+              const col = y === 4 ? PAL.tuskBase : (y <= 1 ? 0xb5ab96 : PAL.tuskTip);
+              point(Math.round(nailCX + dx), y, Math.round(nailCZ + dz), col, 'horn');
+            }
+          }
+        }
+      }
     });
   }
 

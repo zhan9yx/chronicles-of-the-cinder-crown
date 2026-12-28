@@ -473,29 +473,36 @@ function buildSulfurTwinhornBullRig(assetId = ITEM_ID, ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 11, 0, footZ - 11], [x + 11, 14, footZ + 11], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 11, footZ], [x - 11, 0, footZ - 11], [x + 11, 14, footZ + 12], ({ hoof, clear }) => {
       hoof({
         cx: x,
         cz: footZ,
         fetlockY: 11,
-        pasternR: front ? 4.4 : 4.8,
-        hoofRadiusX: front ? 5.6 : 6.4,
-        hoofLenBack: front ? 5.4 : 6.4,
-        hoofLenFront: front ? 6.0 : 6.8,
-        hoofHeight: 5,
-        pasternFwd: 0.7,
+        pasternR: front ? 4.5 : 4.8,
+        hoofRadiusX: front ? 5.8 : 6.5,
+        hoofLenBack: front ? 5.4 : 6.2,
+        hoofLenFront: front ? 6.6 : 7.2,
+        hoofHeight: 6,
+        pasternFwd: 1.3,
         cloven: true,
         dewclaws: true,
         horseshoe: false,
         fetlockTuft: false,
         sideSign: s,
         colors: {
-          pastern: { color: PAL.hideDark, mat: 'hide' },
-          coronet: { color: PAL.hoof, mat: 'hoof' },
-          hoofWall: { color: PAL.hoof, mat: 'hoof' },
-          hoofEdge: { color: PAL.hoof, mat: 'hoof' },
+          pastern: PAL.hideDark,
+          coronet: PAL.armorRim,
+          hoofRim: 0x3b3634,
+          hoofMid: 0x282424,
+          hoofDark: PAL.hoof,
         },
       });
+      // Distinct anterior cloven cleft between crater bull claws
+      for (let cy = 0; cy <= 4; cy++) {
+        clear(x, cy, footZ + 6);
+        clear(x, cy, footZ + 7);
+        clear(x, cy, footZ + 8);
+      }
     });
   }
 

@@ -543,16 +543,22 @@ function buildStagRig(id = ASSET_ID, ctx = {}) {
     loft(snowProf, -40, 35, snowCoat, { capStart: true, capEnd: true });
   });
 
-  bone('neck_0', 'torso', [0, 79, 26], [-13, 64, 16], [13, 117, 52], ({ sweep }) => {
+  bone('neck_0', 'torso', [0, 79, 25], [-15, 59, 11], [15, 117, 52], ({ sweep }) => {
     sweep([
-      { x: 0, y: 79, z: 25, rx: 9.6, ryTop: 13.0, ryBot: 12.8, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 90, z: 32, rx: 7.8, ryTop: 10.2, ryBot: 9.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 79, z: 17, rx: 12.8, ryTop: 17.6, ryBot: 16.8, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 83, z: 25, rx: 10.2, ryTop: 13.8, ryBot: 13.4, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 92, z: 32, rx: 8.0, ryTop: 10.4, ryBot: 10.0, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 102, z: 40, rx: 6.2, ryTop: 7.8, ryBot: 7.4, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 111, z: 46, rx: 5.2, ryTop: 6.2, ryBot: 5.8, ...ANATOMY_STATIONS.head_cranium },
     ], (x, y, z, vNorm) => ({
       color: vNorm < -0.30 ? snowBright : (vNorm > 0.68 ? silverBlue : snow),
       mat: 'fur',
-    }), { capStart: true, capEnd: true });
+    }), {
+      capStart: true,
+      capEnd: true,
+      startCollar: { length: 7, bendRad: 0.52, color: { color: snowShade, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.36, color: { color: snowShade, mat: 'fur' } },
+    });
   });
 
   let builtSockets = EYE_SOCKETS;

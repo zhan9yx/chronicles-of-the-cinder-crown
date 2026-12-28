@@ -249,16 +249,28 @@ export function buildVisual(ctx = {}) {
     loft(COW_TORSO, -12, 44, shadeHolstein, { relief: cowRelief, maxReliefPad: 1.8 });
   });
 
-  part('neck_0', 'torso', [0, 70, 36], [-19, 46, 26], [19, 92, 58], ({ sweep }) => {
+  part('neck_0', 'torso', [0, 71, 35], [-23, 42, 18], [23, 95, 58], ({ sweep }) => {
+    // Deeply socketed bovine neck flowing seamlessly from withers & brisket into poll
     sweep(
       [
-        { x: 0, y: 70, z: 34, rx: 16.5, ry: 17.5 },
-        { x: 0, y: 72, z: 42, rx: 14.5, ry: 15.8 },
-        { x: 0, y: 74, z: 50, rx: 12.6, ry: 13.8 },
-        { x: 0, y: 75, z: 55, rx: 11.4, ry: 12.2 },
+        { x: 0, y: 71, z: 26, rx: 20.6, ryTop: 21.8, ryBot: 20.8, ...ANATOMY_STATIONS.withers_crest },
+        { x: 0, y: 72, z: 34, rx: 18.0, ryTop: 19.2, ryBot: 19.0, ...ANATOMY_STATIONS.chest_keel },
+        { x: 0, y: 73.5, z: 42, rx: 15.2, ryTop: 16.4, ryBot: 16.6, ...ANATOMY_STATIONS.chest_keel },
+        { x: 0, y: 74.5, z: 49, rx: 13.0, ryTop: 14.0, ryBot: 13.8, ...ANATOMY_STATIONS.head_cranium },
+        { x: 0, y: 75, z: 55, rx: 11.4, ryTop: 12.2, ryBot: 11.8, ...ANATOMY_STATIONS.head_cranium },
       ],
-      (x, y, z) => shadeHolstein(x, y, z, 0.1),
-      { startCollar: { length: 6, bendRad: 0.34 }, endCollar: { length: 4, bendRad: 0.32 }, relief: cowRelief }
+      (x, y, z, vNorm) => shadeHolstein(x, y, z, vNorm),
+      { capStart: true, capEnd: true, startCollar: { length: 8, bendRad: 0.46 }, endCollar: { length: 4, bendRad: 0.34 }, relief: cowRelief, maxReliefPad: 1.4 }
+    );
+    // Soft bovine brisket-to-throat dewlap keel blending chest into lower neck
+    sweep(
+      [
+        { x: 0, y: 54, z: 30, rx: 6.2, ryTop: 5.5, ryBot: 6.2 },
+        { x: 0, y: 56, z: 40, rx: 4.8, ryTop: 4.5, ryBot: 5.2 },
+        { x: 0, y: 61, z: 49, rx: 3.6, ryTop: 3.6, ryBot: 3.8 },
+      ],
+      (x, y, z) => shadeHolstein(x, y, z, -0.55),
+      { capStart: true, capEnd: 'dome' }
     );
   });
 
@@ -407,29 +419,36 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 13, footZ + 9], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 14, footZ + 11], ({ hoof, clear }) => {
       hoof({
         cx: x,
         cz: footZ,
         fetlockY: 11,
-        pasternR: 4.5,
-        hoofRadiusX: 5.4,
+        pasternR: 4.4,
+        hoofRadiusX: 5.6,
         hoofLenBack: 5.2,
-        hoofLenFront: 6.2,
-        hoofHeight: 5,
-        pasternFwd: 0.9,
+        hoofLenFront: 6.8,
+        hoofHeight: 6,
+        pasternFwd: 1.4,
         cloven: true,
         dewclaws: true,
         horseshoe: false,
         fetlockTuft: false,
         sideSign: s,
         colors: {
-          pastern: { color: COW.blackDeep, mat: 'hide' },
-          coronet: { color: COW.hoofEdge, mat: 'hoof' },
-          hoofWall: { color: COW.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: COW.hoofEdge, mat: 'hoof' },
+          pastern: COW.blackDeep,
+          coronet: 0x625a52,
+          hoofRim: COW.hoofEdge,
+          hoofMid: 0x2c2a30,
+          hoofDark: COW.hoofDark,
         },
       });
+      // Crisp anterior cloven toe cleft separating twin bovine claws cleanly
+      for (let cy = 0; cy <= 4; cy++) {
+        clear(x, cy, footZ + 6);
+        clear(x, cy, footZ + 7);
+        clear(x, cy, footZ + 8);
+      }
     });
   }
 

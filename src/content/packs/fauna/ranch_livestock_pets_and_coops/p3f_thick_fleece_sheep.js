@@ -380,29 +380,34 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 8, footZ], [x - 8, 0, footZ - 8], [x + 8, 11, footZ + 8], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 8, footZ], [x - 8, 0, footZ - 8], [x + 8, 11, footZ + 10], ({ hoof, clear }) => {
       hoof({
         cx: x,
         cz: footZ,
         fetlockY: 9,
-        pasternR: 3.7,
-        hoofRadiusX: 4.3,
+        pasternR: 3.6,
+        hoofRadiusX: 4.4,
         hoofLenBack: 4.2,
-        hoofLenFront: 5.0,
-        hoofHeight: 4,
-        pasternFwd: 0.7,
+        hoofLenFront: 5.3,
+        hoofHeight: 5,
+        pasternFwd: 1.1,
         cloven: true,
         dewclaws: true,
         horseshoe: false,
         fetlockTuft: false,
         sideSign: s,
         colors: {
-          pastern: { color: MERINO.tanDark, mat: 'fur' },
-          coronet: { color: MERINO.hoofEdge, mat: 'hoof' },
-          hoofWall: { color: MERINO.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: MERINO.hoofEdge, mat: 'hoof' },
+          pastern: MERINO.tanDark,
+          coronet: 0x675b50,
+          hoofRim: MERINO.hoofEdge,
+          hoofMid: 0x3b342e,
+          hoofDark: MERINO.hoofDark,
         },
       });
+      for (let cy = 0; cy <= 3; cy++) {
+        clear(x, cy, footZ + 5);
+        clear(x, cy, footZ + 6);
+      }
     });
   }
 

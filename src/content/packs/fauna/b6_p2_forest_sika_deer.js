@@ -823,12 +823,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
   });
 
-  // Proud thick buck neck (parallel-transport, zero z-slice thinning)
-  bone('neck_0', 'torso', [0, 79, 27], [-12, 66, 18], [12, 115, 52], ({ sweep }) => {
+  // Proud thick buck neck deeply socketed into chest/withers (parallel-transport, zero z-slice thinning)
+  bone('neck_0', 'torso', [0, 79, 26], [-14, 59, 13], [14, 115, 52], ({ sweep }) => {
     sweep([
-      { x: 0, y: 79, z: 26, rx: 8.6, ryTop: 12.0, ryBot: 11.4, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 90, z: 33, rx: 6.9, ryTop: 9.4, ryBot: 8.8, ...ANATOMY_STATIONS.head_cranium },
-      { x: 0, y: 100, z: 40, rx: 5.7, ryTop: 7.4, ryBot: 6.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 79, z: 18, rx: 11.6, ryTop: 16.0, ryBot: 15.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 83, z: 26, rx: 9.2, ryTop: 12.6, ryBot: 12.0, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 92, z: 33, rx: 7.2, ryTop: 9.6, ryBot: 9.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 101, z: 40, rx: 5.8, ryTop: 7.4, ryBot: 6.8, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 109, z: 46, rx: 4.9, ryTop: 6.0, ryBot: 5.6, ...ANATOMY_STATIONS.head_cranium },
     ], (x, y, z, vNorm) => ({
       color: vNorm < -0.45 ? bellyPale : (vNorm > 0.72 ? stripe : (y < 94 ? russetDark : russet)),
@@ -836,7 +837,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }), {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.36, color: { color: russetDark, mat: 'fur' } },
+      startCollar: { length: 7, bendRad: 0.50, color: { color: russetDark, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.36, color: { color: russetDark, mat: 'fur' } },
     });
   });
 

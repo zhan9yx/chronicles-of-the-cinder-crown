@@ -1,17 +1,21 @@
 /**
  * @file src/content/packs/fauna/bucket1CloudRepoDelegate.js
- * Bucket 1 Direct Replace / Dedup delegate (`57` legacy baseline creature IDs ->
- * `38` superior Cloud Repo Wave 2-18 builders).
+ * Bucket 1 Comparison Catalog (`57` legacy baseline creature IDs paired with
+ * `38` Cloud Repo Wave 2-18 builders) and Active Delegation Table.
+ *
+ * User Verdict Update (2026-12-28):
+ * - Active visual delegation (`BUCKET1_ACTIVE_DELEGATIONS`) is restricted to
+ *   ONLY `c9_pet_coral_bay_camel -> crt_desert_armored_dune_camel_charger`
+ *   (the single `keep_cloud` verdict).
+ * - All other 56 legacy creatures remain UN-DELEGATED so their own distinct
+ *   rescued legacy models render directly in the catalog, while all 57 pairs
+ *   stay registered in `getBucket1ComparisonPairs()` for Compare57.
  *
  * Architectural contract:
  * - Preserves every host pack ID, legacy entry ID, Chinese/English display name,
  *   category, world tags, and two-tier catalog counts (`3,074` baseline + `1,016`
  *   expansion = `4,090` enabled entries) so zero Rust/Godot/quest/hunting/motion
  *   references or locked count assertions break.
- * - Replaces `buildVisual(ctx)` (and `build(ctx)` if present) lazily with the
- *   mapped Cloud Repo Wave 2-18 builder — zero `AnatomyLoft`, zero `coatFlowRelief`,
- *   zero `matte_voxel`, zero `seamGap`, zero `flatCap`, and canonical `eye_cornea`
- *   (ID 30) or Style B `eye_luminous` (ID 33).
  * - Zero `three` imports. Zero eager top-level `build()` calls.
  */
 
@@ -198,6 +202,16 @@ export const CLOUD_REPO_NAMES = Object.freeze({
 
 export const BUCKET1_LEGACY_IDS = Object.freeze(Object.keys(BUCKET1_CLOUD_REPO_MAP));
 
+/**
+ * Active visual delegations after user Compare57 review (2026-12-28):
+ * ONLY `keep_cloud` entries delegate their canonical `buildVisual` to the
+ * Cloud Repo builder. All other 56 entries remain un-delegated so their own
+ * distinct legacy models render while Compare57 keeps all 57 pairs intact.
+ */
+export const BUCKET1_ACTIVE_DELEGATIONS = Object.freeze({
+  c9_pet_coral_bay_camel: 'crt_desert_armored_dune_camel_charger',
+});
+
 export const BUCKET1_HOST_PACK_IDS = Object.freeze([
   'pack_c10_ambient_wildlife_and_critters',
   'pack_c11_mh_ecosystem_mid_tier_beasts',
@@ -276,9 +290,14 @@ function wrapDelegatedEntry(entry) {
     })
   );
 
+  const activeTargetId = BUCKET1_ACTIVE_DELEGATIONS[entry.id];
+  if (!activeTargetId) {
+    return entry;
+  }
+
   return Object.freeze({
     ...entry,
-    delegatedFromCloudRepoId: targetId,
+    delegatedFromCloudRepoId: activeTargetId,
     // Clear legacy motionFit so runtime/motion gates derive against the real Cloud Repo rig.
     motionFit: null,
     buildVisual: buildLazy,

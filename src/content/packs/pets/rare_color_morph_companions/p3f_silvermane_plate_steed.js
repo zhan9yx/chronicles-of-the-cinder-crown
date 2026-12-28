@@ -292,26 +292,29 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
   });
 
   const bone = createAnatomicalSculptor(kernel);
+  const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
   let builtSockets = EYE_SOCKETS;
 
-  // 1. TORSO + Deep navy leather saddle + bright silver chest plate & crupper studs
-  bone('torso', 'root', [0, 79, 0], [-21, 52, -44], [21, 122, 44], ({ loft, point }) => {
+  // 1. TORSO (+ bright silver barding & navy blanket when saddled, or bare wild iron-grey coat)
+  bone('torso', 'root', [0, 79, 0], [-21, 52, -44], [21, 122, 44], ({ loft }) => {
     loft(ROYAL_PROFILE, -42, 40, (x, y, z, vNorm) => {
-      // Sculpted bright silver breastplate hugging front chest keel
-      if (z >= 27 && y >= 62 && y <= 98 && Math.abs(x) <= 14.5) {
-        if (Math.abs(x) <= 1 && y >= 72 && y <= 90) return { color: SPAL.studBlue, mat: 'iron' };
-        if (z === 27 || y <= 64) return { color: SPAL.silverBright, mat: 'iron' };
-        return { color: SPAL.silverMid, mat: 'iron' };
-      }
-      // Navy saddle blanket with silver edging hugging spine
-      if (z >= -24 && z <= 14 && vNorm >= 0.05) {
-        const isEdge = z <= -22 || z >= 12 || vNorm < 0.16;
-        if (isEdge) return { color: SPAL.silverBright, mat: 'iron' };
-        return { color: (Math.round(x + z) % 5 === 0) ? SPAL.navyDark : SPAL.navyLeather, mat: 'leather' };
-      }
-      // Silver crupper plate over croup
-      if (z >= -38 && z <= -25 && vNorm >= 0.25) {
-        return { color: (Math.abs(x) <= 1.2 && z === -32) ? SPAL.studBlue : SPAL.silverMid, mat: 'iron' };
+      if (!isBare) {
+        // Sculpted bright silver breastplate hugging front chest keel
+        if (z >= 27 && y >= 62 && y <= 98 && Math.abs(x) <= 14.5) {
+          if (Math.abs(x) <= 1 && y >= 72 && y <= 90) return { color: SPAL.studBlue, mat: 'iron' };
+          if (z === 27 || y <= 64) return { color: SPAL.silverBright, mat: 'iron' };
+          return { color: SPAL.silverMid, mat: 'iron' };
+        }
+        // Navy saddle blanket with silver edging hugging spine
+        if (z >= -24 && z <= 14 && vNorm >= 0.05) {
+          const isEdge = z <= -22 || z >= 12 || vNorm < 0.16;
+          if (isEdge) return { color: SPAL.silverBright, mat: 'iron' };
+          return { color: (Math.round(x + z) % 5 === 0) ? SPAL.navyDark : SPAL.navyLeather, mat: 'leather' };
+        }
+        // Silver crupper plate over croup
+        if (z >= -38 && z <= -25 && vNorm >= 0.25) {
+          return { color: (Math.abs(x) <= 1.2 && z === -32) ? SPAL.studBlue : SPAL.silverMid, mat: 'iron' };
+        }
       }
       return ironCoat(x, y, z, vNorm);
     }, {
@@ -322,43 +325,105 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
         { x: 15.4, y: 95, z: -25, rx: 5, ry: 10, rz: 8, weight: 1.3, mirror: true },
       ],
     });
-    // Deep navy leather saddle seated flush on spine
-    for (let z = -12; z <= 10; z++) {
-      for (let x = -10; x <= 10; x++) {
-        const yB = 109 - Math.floor(Math.abs(x) * 0.36);
-        const rim = z >= 8 || z <= -8;
-        for (let y = yB - 1; y <= yB + (rim ? 5 : 2); y++) {
-          point(x, y, z, (rim && y === yB + 5) ? SPAL.silverBright : SPAL.navyLeather, (rim && y === yB + 5) ? 'iron' : 'leather');
-        }
-      }
-    }
   });
 
-  // 2. NECK_0: Arched iron-grey neck + seated bright silver crinet plates (zero floating tabs!) + silver-white mane
-  bone('neck_0', 'torso', [0, 82, 30], [-13, 70, 18], [13, 128, 56], ({ sweep, point }) => {
+  // Decoupled swappable saddle/tack group (controlled by ctx?.saddleMode !== 'bare')
+  if (!isBare) {
+    bone('mount_saddle_attachment', 'torso', [0, 79, 0], [-21, 52, -15], [21, 122, 15], ({ point }) => {
+      // Contoured deep navy leather saddle hugging ROYAL_PROFILE spine & ribs
+      const royalSurfY = (x, z) => {
+        const s = ROYAL_PROFILE(z);
+        const u = Math.min(0.98, Math.abs(x) / Math.max(1, s.rx));
+        const pU = s.pU ?? 2.2;
+        const arch = Math.pow(Math.max(0, 1 - Math.pow(u, pU)), 0.5);
+        return Math.round(s.cy + s.ryTop * arch);
+      };
+      for (let z = -12; z <= 11; z++) {
+        const s = ROYAL_PROFILE(z);
+        const maxX = Math.round(s.rx * 0.84);
+        const uZ = (z + 0.5) / 11.5;
+        const seatDip = Math.round(1.6 * (1 - uZ * uZ));
+        for (let x = -maxX; x <= maxX; x++) {
+          const ax = Math.abs(x);
+          const ySurf = royalSurfY(x, z);
+          const isFlap = ax >= 9;
+          const thick = isFlap ? 1 : (2 - (ax <= 5 ? Math.min(1, seatDip) : 0));
+          for (let y = ySurf - 1; y <= ySurf + thick; y++) {
+            point(x, y, z, isFlap || ax >= 8 ? SPAL.navyDark : SPAL.navyLeather, 'leather');
+          }
+        }
+      }
+      // Curved rear cantle arch (z = -11..-9) with silver trim
+      for (let x = -8; x <= 8; x++) {
+        const arch = Math.round(4.4 * Math.max(0, 1 - (x / 8.5) ** 2));
+        for (let z = -11; z <= -9; z++) {
+          const y0 = royalSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === -9 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && z !== -9;
+            point(x, y, z, isTrim ? SPAL.silverBright : SPAL.navyLeather, isTrim ? 'iron' : 'leather');
+          }
+        }
+      }
+      // Curved front pommel arch (z = 8..10) with silver trim
+      for (let x = -7; x <= 7; x++) {
+        const arch = Math.round(4.0 * Math.max(0, 1 - (x / 7.5) ** 2));
+        for (let z = 8; z <= 10; z++) {
+          const y0 = royalSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === 8 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && z !== 8;
+            point(x, y, z, isTrim ? SPAL.silverBright : SPAL.navyLeather, isTrim ? 'iron' : 'leather');
+          }
+        }
+      }
+      // Contoured leather girth strap wrapping solidly underneath barrel (z = 5..7)
+      for (let z = 5; z <= 7; z++) {
+        const s = ROYAL_PROFILE(z);
+        const outerX = Math.round(s.rx + 0.5);
+        for (let x = -outerX; x <= outerX; x++) {
+          const ax = Math.abs(x);
+          const u = Math.min(0.99, ax / Math.max(1, s.rx));
+          const yBot = Math.round(s.cy - s.ryBot * Math.sqrt(Math.max(0, 1 - u * u)));
+          if (ax <= outerX - 2) {
+            point(x, yBot, z, SPAL.navyDark, 'leather');
+          } else {
+            const yTop = royalSurfY(Math.sign(x) * Math.round(s.rx * 0.82), z);
+            for (let y = Math.min(yBot + 1, Math.round(s.cy - 6)); y <= yTop; y++) {
+              point(x, y, z, z === 6 && y === Math.round(s.cy - 9) ? SPAL.silverBright : SPAL.navyDark, z === 6 && y === Math.round(s.cy - 9) ? 'iron' : 'leather');
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // 2. NECK_0: Arched iron-grey neck deeply socketed into chest/withers + silver crinet + silver-white mane
+  bone('neck_0', 'torso', [0, 84, 28], [-16, 65, 14], [16, 128, 56], ({ sweep, point }) => {
     sweep([
-      { x: 0, y: 81, z: 26, rx: 11.2, ryTop: 12.8, ryBot: 12.0, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 92, z: 34, rx: 9.4, ryTop: 11.2, ryBot: 10.2, ...ANATOMY_STATIONS.arched_neck },
-      { x: 0, y: 104, z: 42, rx: 8.0, ryTop: 9.6, ryBot: 8.6, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 86, z: 19, rx: 14.0, ryTop: 18.8, ryBot: 15.8, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 92, z: 27, rx: 11.4, ryTop: 14.2, ryBot: 12.4, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 100, z: 35, rx: 9.2, ryTop: 11.2, ryBot: 10.2, ...ANATOMY_STATIONS.arched_neck },
+      { x: 0, y: 107, z: 42, rx: 7.8, ryTop: 9.4, ryBot: 8.6, ...ANATOMY_STATIONS.arched_neck },
       { x: 0, y: 114, z: 49, rx: 6.6, ryTop: 8.0, ryBot: 7.4, ...ANATOMY_STATIONS.arched_neck },
     ], (x, y, z, vNorm) => {
       // Flush-seated silver crinet armor band wrapping lower-front throat & sides
-      if (vNorm < -0.15 && Math.abs(x) <= 7 && z >= 28 && z <= 48) {
+      if (vNorm < -0.15 && Math.abs(x) <= 7 && z >= 25 && z <= 48) {
         return { color: Math.round(z) % 4 === 0 ? SPAL.silverDark : SPAL.silverMid, mat: 'iron' };
       }
       return ironCoat(x, y, z, vNorm);
     }, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.44, color: { color: SPAL.ironDeep, mat: 'fur' } },
-      endCollar: { bendRad: 0.34, color: { color: SPAL.ironDeep, mat: 'fur' } },
+      startCollar: { length: 7, bendRad: 0.52, color: { color: SPAL.ironDeep, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.38, color: { color: SPAL.ironDeep, mat: 'fur' } },
     });
 
-    // Luminous flowing silver-white mane cascading flush along upper crest
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20;
-      const mz = Math.round(23 + t * 24);
-      const my = Math.round(103 + t * 20);
+    // Luminous flowing silver-white mane cascading flush along upper crest from withers to poll
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      const mz = Math.round(19 + t * 28);
+      const my = Math.round(104 + t * 19);
       for (let d = 0; d <= 5; d++) {
         const col = d % 2 === 0 ? SPAL.maneSnow : SPAL.manePearl;
         point(d >= 3 ? -2 : 0, my - d, mz - Math.floor(d * 0.4), col, 'fur');
@@ -558,6 +623,25 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
   }
 
   const handle = kernel.complete();
+  const saddleNode = handle.joints?.mount_saddle_attachment;
+  if (saddleNode) {
+    saddleNode.userData = { ...(saddleNode.userData ?? {}), isMountSaddle: true };
+  }
+  const sMid = ROYAL_PROFILE(0);
+  const rootObj = handle.object3D ?? handle.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * vs).toFixed(4), +((rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(24 * vs).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * vs).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * vs).toFixed(4),
+    mountClass: 'horse',
+    humpType: 'none',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  handle.mountSaddleSocket = mountSaddleSocket;
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;

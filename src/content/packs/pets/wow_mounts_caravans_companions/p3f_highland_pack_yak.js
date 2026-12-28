@@ -332,22 +332,45 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 14, footZ + 10], ({ hoof }) => {
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 14, footZ + 12], ({ hoof, clear }) => {
       hoof({
-        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.9, hoofRadiusX: 5.9,
-        hoofLenBack: 5.5, hoofLenFront: 6.6, hoofHeight: 5, pasternFwd: 0.9,
+        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.8, hoofRadiusX: 6.1,
+        hoofLenBack: 5.5, hoofLenFront: 7.0, hoofHeight: 6, pasternFwd: 1.3,
         cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: true, sideSign: s,
         colors: {
-          pastern: { color: YAK.skirtDeep, mat: 'fur' },
-          coronet: { color: YAK.hoofEdge, mat: 'hoof' },
-          hoofWall: { color: YAK.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: YAK.hoofEdge, mat: 'hoof' },
+          pastern: YAK.skirtDeep,
+          coronet: 0x594e45,
+          hoofRim: YAK.hoofEdge,
+          hoofMid: 0x2b2724,
+          hoofDark: YAK.hoofDark,
+          fetlockHair: YAK.coatDark,
         },
       });
+      // Distinct cloven front cleft between yak toes
+      for (let cy = 0; cy <= 4; cy++) {
+        clear(x, cy, footZ + 6);
+        clear(x, cy, footZ + 7);
+        clear(x, cy, footZ + 8);
+      }
     });
   }
 
   const h = rigH.complete();
+  const sMid = YAK_TORSO(-4);
+  const rootObj = h.object3D ?? h.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * VS).toFixed(4), +(-4 * VS + (rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(28 * VS).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * VS).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * VS).toFixed(4),
+    mountClass: 'yak',
+    humpType: 'shoulder_hump',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  h.mountSaddleSocket = mountSaddleSocket;
   h.eyeSockets = sockets;
   h.expressionSpec = EXPRESSION_SPEC;
   return h;

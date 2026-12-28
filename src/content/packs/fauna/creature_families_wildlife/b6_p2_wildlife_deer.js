@@ -589,29 +589,31 @@ function _w7b_orig_buildVisual(ctx = {}) {
     return { color: flow > 0.2 ? PAL.coatLight : (flow < -0.2 ? PAL.coatDeep : PAL.coatMid), mat: 'fur' };
   };
 
-  bone('neck_0', 'torso', [0, 73, 21], [-11, 58, 12], [11, 96, 38], ({ sweep }) => {
+  bone('neck_0', 'torso', [0, 73, 21], [-12, 54, 8], [12, 96, 38], ({ sweep }) => {
     sweep([
-      { x: 0, y: 72, z: 18, rx: 7.6, ryTop: 10.6, ryBot: 9.8, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 78, z: 24, rx: 6.2, ryTop: 8.2, ryBot: 7.4, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 71, z: 14, rx: 9.4, ryTop: 12.8, ryBot: 11.8, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 74, z: 19, rx: 7.8, ryTop: 10.6, ryBot: 9.8, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 79, z: 25, rx: 6.2, ryTop: 8.2, ryBot: 7.4, ...ANATOMY_STATIONS.chest_keel },
       { x: 0, y: 85, z: 30, rx: 5.2, ryTop: 6.6, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
     ], neckShade, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.42, color: { color: PAL.coatDeep, mat: 'fur' } },
+      startCollar: { length: 6, bendRad: 0.50, color: { color: PAL.coatDeep, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.40, color: { color: PAL.coatDeep, mat: 'fur' } },
       relief: (x, y, z) => coatFlowRelief(x, y, z, 0.22, 0.12, 73),
       maxReliefPad: 1,
     });
   });
 
-  bone('neck_1', 'neck_0', [0, 85, 30], [-10, 74, 24], [10, 104, 44], ({ sweep }) => {
+  bone('neck_1', 'neck_0', [0, 85, 30], [-10, 72, 22], [10, 104, 44], ({ sweep }) => {
     sweep([
-      { x: 0, y: 84, z: 29, rx: 5.2, ryTop: 6.6, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 83, z: 27, rx: 5.5, ryTop: 7.0, ryBot: 6.4, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 90.5, z: 33, rx: 4.7, ryTop: 5.8, ryBot: 5.2, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 96, z: 36, rx: 4.4, ryTop: 5.2, ryBot: 4.8, ...ANATOMY_STATIONS.head_cranium },
     ], neckShade, {
       capStart: true,
       capEnd: true,
-      startCollar: { bendRad: 0.44, color: { color: PAL.coatDeep, mat: 'fur' } },
+      startCollar: { length: 5, bendRad: 0.48, color: { color: PAL.coatDeep, mat: 'fur' } },
       relief: (x, y, z) => coatFlowRelief(x, y, z, 0.20, 0.12, 79),
       maxReliefPad: 1,
     });

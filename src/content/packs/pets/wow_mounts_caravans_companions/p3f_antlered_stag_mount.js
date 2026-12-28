@@ -746,14 +746,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
     { z: 36, cy: 79, rx: 8.6, ryTop: 13.0, ryBot: 14.0, ...ANATOMY_STATIONS.chest_keel },
   ]);
 
+  const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
   const stagShade = (x, y, z, vNorm) => {
     const ax = Math.abs(x);
-    // Seated green wool saddle blanket + leather saddle
-    if (z >= -11 && z <= 13 && y >= 78 && ax >= 7) {
+    // Seated green wool saddle blanket + leather saddle (skipped when bare)
+    if (!isBare && z >= -11 && z <= 13 && y >= 78 && ax >= 7) {
       if (z <= -9 || z >= 11 || y <= 81) return { color: brass, mat: 'brass' };
       return { color: saddleGreen, mat: 'fabric' };
     }
-    if (z >= -8 && z <= 10 && y >= 95 && ax <= 10) {
+    if (!isBare && z >= -8 && z <= 10 && y >= 95 && ax <= 10) {
       return { color: leatherBrown, mat: 'leather' };
     }
     if (z <= -35 && y >= 68 && y <= 86 && ax <= 5.5) return { color: maneCream, mat: 'fur' };
@@ -770,34 +771,100 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const EYE_Y = 115;
   const EYE_Z = 55;
 
-  bone('torso', 'root', [0, 78, 0], [-22, 48, -50], [22, 112, 44], ({ loft, point }) => {
+  bone('torso', 'root', [0, 78, 0], [-22, 48, -50], [22, 114, 44], ({ loft }) => {
     loft(stagProf, -42, 36, stagShade, { capStart: true, capEnd: true });
-    // High cantle + pommel saddle arch
-    for (let x = -7; x <= 7; x++) {
-      for (let h = 0; h <= 3; h++) {
-        point(x, 99 + h, -9, leatherBrown, 'leather');
-        point(x, 98 + h, 10, leatherBrown, 'leather');
-      }
-      point(x, 103, -9, brass, 'brass');
-    }
-    // Girth strap
-    for (let y = 55; y <= 80; y++) {
-      point(-15, y, 2, leatherBrown, 'leather');
-      point(15, y, 2, leatherBrown, 'leather');
-    }
   });
 
-  // Proud thick noble stag neck with pale throat ruff
-  bone('neck_0', 'torso', [0, 81, 27], [-13, 66, 17], [13, 120, 54], ({ sweep }) => {
+  // Decoupled swappable saddle/tack group (controlled by ctx?.saddleMode !== 'bare')
+  if (!isBare) {
+    bone('mount_saddle_attachment', 'torso', [0, 78, 0], [-20, 50, -13], [20, 114, 14], ({ point }) => {
+      // Contoured woodland expedition leather saddle hugging stagProf spine & ribs
+      const stagSurfY = (x, z) => {
+        const s = stagProf(z);
+        const u = Math.min(0.98, Math.abs(x) / Math.max(1, s.rx));
+        const pU = s.pU ?? 2.2;
+        const arch = Math.pow(Math.max(0, 1 - Math.pow(u, pU)), 0.5);
+        return Math.round(s.cy + s.ryTop * arch);
+      };
+      // Contoured seat cushion & side flaps hugging flanks
+      for (let z = -10; z <= 11; z++) {
+        const s = stagProf(z);
+        const maxX = Math.round(s.rx * 0.82);
+        const uZ = (z - 0.5) / 10.5;
+        const seatDip = Math.round(1.5 * (1 - uZ * uZ));
+        for (let x = -maxX; x <= maxX; x++) {
+          const ax = Math.abs(x);
+          const ySurf = stagSurfY(x, z);
+          const isFlap = ax >= 8;
+          const thick = isFlap ? 1 : (2 - (ax <= 5 ? Math.min(1, seatDip) : 0));
+          for (let y = ySurf - 1; y <= ySurf + thick; y++) {
+            const isEdge = z === -10 || z === 11 || ax === maxX;
+            point(x, y, z, isEdge ? brass : (isFlap ? 0x362012 : leatherBrown), isEdge ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Curved rear cantle arch (z = -10..-8) with brass trim
+      for (let x = -7; x <= 7; x++) {
+        const arch = Math.round(4.0 * Math.max(0, 1 - (x / 7.5) ** 2));
+        for (let z = -10; z <= -8; z++) {
+          const y0 = stagSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === -8 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && z !== -8;
+            point(x, y, z, isTrim ? brass : leatherBrown, isTrim ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Curved front pommel arch (z = 9..11) clearing withers cleanly
+      for (let x = -6; x <= 6; x++) {
+        const arch = Math.round(3.6 * Math.max(0, 1 - (x / 6.5) ** 2));
+        for (let z = 9; z <= 11; z++) {
+          const y0 = stagSurfY(x, z) + 1;
+          const top = y0 + Math.max(1, arch - (z === 9 ? 1 : 0));
+          for (let y = y0; y <= top; y++) {
+            const isTrim = y === top && z !== 9;
+            point(x, y, z, isTrim ? brass : leatherBrown, isTrim ? 'brass' : 'leather');
+          }
+        }
+      }
+      // Contoured leather girth strap wrapping solidly underneath ribcage (z = 2..4)
+      for (let z = 2; z <= 4; z++) {
+        const s = stagProf(z);
+        const outerX = Math.round(s.rx + 0.5);
+        for (let x = -outerX; x <= outerX; x++) {
+          const ax = Math.abs(x);
+          const u = Math.min(0.99, ax / Math.max(1, s.rx));
+          const yBot = Math.round(s.cy - s.ryBot * Math.sqrt(Math.max(0, 1 - u * u)));
+          if (ax <= outerX - 2) {
+            point(x, yBot, z, 0x362012, 'leather');
+          } else {
+            const yTop = stagSurfY(Math.sign(x) * Math.round(s.rx * 0.80), z);
+            for (let y = Math.min(yBot + 1, Math.round(s.cy - 6)); y <= yTop; y++) {
+              point(x, y, z, z === 3 && y === Math.round(s.cy - 8) ? brass : 0x362012, z === 3 && y === Math.round(s.cy - 8) ? 'brass' : 'leather');
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // Proud thick noble stag neck deeply socketed into chest/withers with pale throat ruff
+  bone('neck_0', 'torso', [0, 81, 26], [-15, 60, 11], [15, 120, 54], ({ sweep }) => {
     sweep([
-      { x: 0, y: 81, z: 26, rx: 9.8, ryTop: 13.4, ryBot: 13.0, ...ANATOMY_STATIONS.chest_keel },
-      { x: 0, y: 92, z: 33, rx: 8.0, ryTop: 10.6, ryBot: 10.0, ...ANATOMY_STATIONS.head_cranium },
-      { x: 0, y: 104, z: 41, rx: 6.4, ryTop: 8.2, ryBot: 7.6, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 81, z: 17, rx: 13.0, ryTop: 18.0, ryBot: 17.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 85, z: 25, rx: 10.6, ryTop: 14.4, ryBot: 13.8, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 94, z: 33, rx: 8.4, ryTop: 11.0, ryBot: 10.2, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 104, z: 41, rx: 6.6, ryTop: 8.4, ryBot: 7.8, ...ANATOMY_STATIONS.head_cranium },
       { x: 0, y: 114, z: 48, rx: 5.4, ryTop: 6.4, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
     ], (x, y, z, vNorm) => ({
       color: vNorm < -0.35 ? maneCream : (y < 96 ? walnutDeep : walnut),
       mat: 'fur',
-    }), { capStart: true, capEnd: true });
+    }), {
+      capStart: true,
+      capEnd: true,
+      startCollar: { length: 7, bendRad: 0.52, color: { color: walnutDeep, mat: 'fur' } },
+      endCollar: { length: 4, bendRad: 0.36, color: { color: walnutDeep, mat: 'fur' } },
+    });
   });
 
   let builtSockets = EYE_SOCKETS;
@@ -912,6 +979,25 @@ function _w7b_orig_buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  const saddleNode = handle.joints?.mount_saddle_attachment;
+  if (saddleNode) {
+    saddleNode.userData = { ...(saddleNode.userData ?? {}), isMountSaddle: true };
+  }
+  const sMid = stagProf(0);
+  const rootObj = handle.object3D ?? handle.root;
+  const mountSaddleSocket = Object.freeze({
+    anchorLocal: Object.freeze([0, +((sMid.cy + sMid.ryTop) * vs).toFixed(4), +((rootObj?.position?.z ?? 0)).toFixed(4)]),
+    backLengthM: +(22 * vs).toFixed(4),
+    torsoWidthM: +(sMid.rx * 2 * vs).toFixed(4),
+    girthHeightM: +((sMid.ryTop + sMid.ryBot) * vs).toFixed(4),
+    mountClass: 'stag',
+    humpType: 'none',
+    bone: 'torso',
+  });
+  if (rootObj) {
+    rootObj.userData = { ...(rootObj.userData ?? {}), mountSaddleSocket };
+  }
+  handle.mountSaddleSocket = mountSaddleSocket;
   handle.groundOffsetY = 0;
   handle.eyeSockets = builtSockets;
   handle.expressionSpec = EXPRESSION_SPEC;
