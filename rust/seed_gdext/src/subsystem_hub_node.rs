@@ -108,12 +108,28 @@ impl SeedSubsystemHubNode {
     /// (`720,000,000` sub-ticks = 1.0s; `12,000,000` sub-ticks = 1 60 Hz tick).
     #[func]
     pub fn step_subsystems(&mut self, dt_subticks: i64) -> VarDictionary {
+        self.step_subsystems_impl(dt_subticks, true)
+    }
+
+    /// Hot-frame deterministic step omitting per-frame full-state JSON SHA-256 hashing.
+    #[func]
+    pub fn step_subsystems_fast(&mut self, dt_subticks: i64) -> VarDictionary {
+        self.step_subsystems_impl(dt_subticks, false)
+    }
+
+    fn step_subsystems_impl(&mut self, dt_subticks: i64, include_digest: bool) -> VarDictionary {
         if self.reentry_locked || dt_subticks < 0 {
             return simple_err_dict("invalid_step_request", "invalid_step_request");
         }
         self.reentry_locked = true;
         let report_res = match self.hub.try_borrow_mut() {
-            Ok(mut guard) => Ok(guard.step_subsystems(dt_subticks as u64)),
+            Ok(mut guard) => {
+                if include_digest {
+                    Ok(guard.step_subsystems(dt_subticks as u64))
+                } else {
+                    Ok(guard.step_subsystems_fast(dt_subticks as u64))
+                }
+            }
             Err(_) => Err("hub_borrow_conflict"),
         };
         self.reentry_locked = false;

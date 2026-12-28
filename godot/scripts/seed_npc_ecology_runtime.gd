@@ -2253,11 +2253,11 @@ func _find_or_create_monster_weapon_socket(actor_node: Node3D, side: String = "R
 	var skels: Array[Node] = actor_node.find_children("*", "Skeleton3D", true, false)
 	if not skels.is_empty() and skels[0] is Skeleton3D:
 		var skel: Skeleton3D = skels[0] as Skeleton3D
-		var candidates: Array[String] = (
-			["hand.R", "RightHand", "Hand_R", "hand_r", "weapon_r", "wrist_r", "chest"]
-			if side == "R"
-			else ["hand.L", "LeftHand", "Hand_L", "hand_l", "weapon_l", "wrist_l", "chest"]
-		)
+		var candidates: Array[String] = []
+		if side == "R":
+			candidates = ["hand.R", "RightHand", "Hand_R", "hand_r", "weapon_r", "wrist_r", "chest"]
+		else:
+			candidates = ["hand.L", "LeftHand", "Hand_L", "hand_l", "weapon_l", "wrist_l", "chest"]
 		for bn: String in candidates:
 			if skel.find_bone(bn) >= 0:
 				var att := BoneAttachment3D.new()
@@ -2265,11 +2265,11 @@ func _find_or_create_monster_weapon_socket(actor_node: Node3D, side: String = "R
 				att.bone_name = bn
 				skel.add_child(att)
 				return att
-	var fallback_names: Array[String] = (
-		["WeaponSocket_R", "Hand_R", "hand_r", "right_arm", "arm_r"]
-		if side == "R"
-		else ["WeaponSocket_L", "Hand_L", "hand_l", "left_arm", "arm_l"]
-	)
+	var fallback_names: Array[String] = []
+	if side == "R":
+		fallback_names = ["WeaponSocket_R", "Hand_R", "hand_r", "right_arm", "arm_r"]
+	else:
+		fallback_names = ["WeaponSocket_L", "Hand_L", "hand_l", "left_arm", "arm_l"]
 	for fn: String in fallback_names:
 		var found: Node = actor_node.find_child(fn, true, false)
 		if found is Node3D and is_instance_valid(found):

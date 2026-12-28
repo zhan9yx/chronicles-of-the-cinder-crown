@@ -9,6 +9,7 @@ extends SceneTree
 
 const WorldContextScript = preload("res://scripts/world_services/world_context.gd")
 const WorldServiceRegistryScript = preload("res://scripts/world_services/world_service_registry.gd")
+const WorldBootstrapScript = preload("res://scripts/world_services/world_bootstrap.gd")
 const WorldClockServiceScript = preload("res://scripts/world_services/world_clock_service.gd")
 const WorldStreamingServiceScript = preload("res://scripts/world_services/world_streaming_service.gd")
 const WorldCharacterServiceScript = preload("res://scripts/world_services/world_character_service.gd")
@@ -48,12 +49,13 @@ func _test_single_living_society_and_regional_world() -> void:
 	root.add_child(host)
 
 	var reg: WorldServiceRegistry = WorldServiceRegistryScript.new()
+	var boot := WorldBootstrapScript.new()
 	var clock := WorldClockServiceScript.new()
 	var stream := WorldStreamingServiceScript.new()
 	var ch := WorldCharacterServiceScript.new()
 	var soc := WorldSocietyServiceScript.new()
 	var cb := WorldCombatServiceScript.new()
-	for s: Variant in [clock, stream, ch, soc, cb]:
+	for s: Variant in [boot, clock, stream, ch, soc, cb]:
 		_check(reg.register_service(s) == OK, "Register service %s" % str(s.get_service_id()))
 	host._soc_svc = soc
 

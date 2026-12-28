@@ -508,6 +508,54 @@ static func extract_bridge_and_water_crossings(atlas: Dictionary) -> Array[Dicti
 							"style": "masonry_arch" if w_width >= 42.0 else "timber_arch",
 							"road_dir": (pb - pa).normalized(),
 						})
+	# When major atlas rivers flow parallel to trade roads without centerline crossing,
+	# emit deterministic tributary ford/bridge crossings at each river's closest highway approach.
+	if crossings.is_empty() and not roads.is_empty() and not rivers.is_empty():
+		for river_v: Variant in rivers:
+			if not (river_v is Dictionary):
+				continue
+			var river: Dictionary = river_v as Dictionary
+			var w_id: String = str(river.get("id", ""))
+			var w_pts: Array = river.get("points", []) as Array
+			var w_width: float = float(river.get("width_m", 38.0))
+			if w_pts.size() < 2:
+				continue
+			var best_dist: float = INF
+			var best_entry: Dictionary = {}
+			for road_v: Variant in roads:
+				if not (road_v is Dictionary):
+					continue
+				var road: Dictionary = road_v as Dictionary
+				var r_id: String = str(road.get("id", ""))
+				var r_pts: Array = road.get("points", []) as Array
+				var r_elevs: Array = road.get("elevations_m", []) as Array
+				for i: int in range(1, r_pts.size()):
+					var pa := Vector2(float(r_pts[i - 1][0]), float(r_pts[i - 1][1]))
+					var pb := Vector2(float(r_pts[i][0]), float(r_pts[i][1]))
+					var rmid: Vector2 = (pa + pb) * 0.5
+					for j: int in range(1, w_pts.size()):
+						var wa := Vector2(float(w_pts[j - 1][0]), float(w_pts[j - 1][1]))
+						var wb := Vector2(float(w_pts[j][0]), float(w_pts[j][1]))
+						var w_closest: Vector2 = Geometry2D.get_closest_point_to_segment(rmid, wa, wb)
+						var r_closest: Vector2 = Geometry2D.get_closest_point_to_segment(w_closest, pa, pb)
+						var d: float = r_closest.distance_to(w_closest)
+						if d < best_dist:
+							best_dist = d
+							var seg_len: float = maxf(0.001, pa.distance_to(pb))
+							var t_seg: float = clampf(pa.distance_to(r_closest) / seg_len, 0.0, 1.0)
+							var ea: float = float(r_elevs[i - 1]) if i - 1 < r_elevs.size() else 20.0
+							var eb: float = float(r_elevs[i]) if i < r_elevs.size() else ea
+							best_entry = {
+								"crossing_id": "tributary_bridge_%s_%s_%d_%d" % [r_id, w_id, i, j],
+								"road_id": r_id,
+								"river_id": w_id,
+								"span_m": minf(w_width, 28.0),
+								"pos": Vector3(r_closest.x, lerpf(ea, eb, t_seg), r_closest.y),
+								"style": "masonry_arch" if w_width >= 42.0 else "timber_arch",
+								"road_dir": (pb - pa).normalized(),
+							}
+			if not best_entry.is_empty():
+				crossings.append(best_entry)
 	return crossings
 
 

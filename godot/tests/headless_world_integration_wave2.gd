@@ -255,7 +255,9 @@ func _test_live_world_default_and_save_parity(tmp_dir: String) -> void:
 	var f9: Dictionary = world.quick_load(qs_path)
 	_check(bool(f9.get("ok", false)) and not bool(f9.get("rolled_back", true)), "F9 quick_load restores Wave 1/2 state cleanly")
 	_check(int(f9.get("npc_population_count", 0)) == 1000, "F9 restored 1,000 NPC population")
-	var post_stances: Dictionary = world.get_combat_service().capture_state().get("companion_stances", {}) as Dictionary
+	var post_cb_state: Dictionary = world.get_combat_service().capture_state()
+	var post_cb_data: Dictionary = post_cb_state.get("data", post_cb_state) as Dictionary if (post_cb_state.get("data", null) is Dictionary) else post_cb_state
+	var post_stances: Dictionary = post_cb_data.get("companion_stances", {}) as Dictionary
 	_check(str(post_stances.get("comp_wave2_warden", "")) == "aggressive", "F9 restored companion stance back to aggressive")
 	var post_quotes: Dictionary = soc.get_effective_market_quotes("capital_copperanvil_ironvein")
 	_check(post_quotes.has("iron_ingots"), "F9 restored regional market disruption")

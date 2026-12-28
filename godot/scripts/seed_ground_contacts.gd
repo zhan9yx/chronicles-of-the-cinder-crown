@@ -7,6 +7,10 @@ const RECEIVER_LAYER: int = 1 << 14
 static var _contact_texture: Texture2D
 
 
+static func clear_static_cache() -> void:
+	_contact_texture = null
+
+
 static func collect_vegetation_exclusions(root: Node) -> Array[Dictionary]:
 	var records: Array[Dictionary] = []
 	if root != null:

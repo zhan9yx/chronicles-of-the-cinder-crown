@@ -1,5 +1,5 @@
 /**
- * @file alt_cinder_flamecrown_summoning_dais.js
+ * @file altar_cinder_flamecrown_summoning_dais.js
  * Altar 1: Cinder Charred Thicket stepped jagged obsidian-basalt summoning dais
  * flanked by four curved forged-iron demon-horn prongs cradling a blazing
  * ember-amber pyromancy crown prism (strictly dry shell, zero magma).
@@ -33,7 +33,7 @@ import {
 } from './helpers.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
-export const entryId = 'alt_cinder_flamecrown_summoning_dais';
+export const entryId = 'altar_cinder_flamecrown_summoning_dais';
 export const MATERIAL_KEYS = Object.freeze(['stone', 'ashlar', 'iron', 'emissive_rune']);
 export { VOXEL_SIZE_METERS };
 

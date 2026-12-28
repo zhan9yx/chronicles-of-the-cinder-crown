@@ -1,5 +1,5 @@
 /**
- * @file alt_silverwoods_worldseed_grove_altar.js
+ * @file altar_silverwoods_worldseed_grove_altar.js
  * Altar 4: Ancient Dense Pinewood mossy pale-stone forest blessing dais
  * embraced by four curving pale-birch living root ribs cradling a glowing
  * jade-emerald world-seed heart.
@@ -29,7 +29,7 @@ import {
   triBox,
 } from './helpers.js';
 
-export const entryId = 'alt_silverwoods_worldseed_grove_altar';
+export const entryId = 'altar_silverwoods_worldseed_grove_altar';
 export const MATERIAL_KEYS = Object.freeze(['stone', 'timber', 'foliage', 'emissive_rune']);
 export { VOXEL_SIZE_METERS };
 

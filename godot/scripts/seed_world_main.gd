@@ -1216,6 +1216,22 @@ func cleanup() -> void:
 	_services_root = null
 	_world_context = null
 
+	# Release static GPU/resource/index caches so clean exit leaves 0 leaked RIDs/ObjectDB instances.
+	GroundContacts.clear_static_cache()
+	PatchStream.clear_static_cache()
+	WildernessComposition.clear_static_cache()
+	SeedWorldAssetPool.clear_static_cache()
+	StudioSites.clear_static_cache()
+	SeedMountainCity.clear_v6_asset_cache()
+	SeedArcadeBuilder.clear_static_cache()
+	SeedPlinthBuilder.clear_static_cache()
+	SeedAtlasIconHelper.clear_static_cache()
+	AvatarRig.clear_static_cache()
+	V5PlazaRuntime.clear_static_cache()
+	SeedTerrainStreamer.TERRAIN_SCATTER_LIBRARY.clear_static_cache()
+	SeedWardrobeRuntime.clear_static_cache()
+	SeedLightingFrame.clear_static_cache()
+
 
 func _input(event: InputEvent) -> void:
 	_svc_presentation.handle_input(event)

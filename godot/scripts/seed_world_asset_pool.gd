@@ -70,6 +70,23 @@ static var _purpose_allowlist: Dictionary = {}
 static var _purpose_rules_loaded := false
 static var _id_hash_cache: Dictionary = {}
 
+
+static func clear_static_cache() -> void:
+	_published_index = null
+	_published_entries.clear()
+	_published_status.clear()
+	_published_slot_index.clear()
+	_published_consumption.clear()
+	_registry_routes.clear()
+	_registry_traits.clear()
+	_registry_routes_loaded = false
+	_biome_aliases.clear()
+	_biome_aliases_loaded = false
+	_purpose_rules.clear()
+	_purpose_allowlist.clear()
+	_purpose_rules_loaded = false
+	_id_hash_cache.clear()
+
 var _index: RefCounted
 var _entries: Dictionary = {}
 var _status: Dictionary = {}

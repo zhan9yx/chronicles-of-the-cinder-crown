@@ -4676,6 +4676,10 @@ func _resolve_base_locomotion_action() -> String:
 func step_player_action_state(delta: float) -> Dictionary:
 	var dt: float = maxf(0.0, delta)
 	_player_action_elapsed += dt
+	if _attack_recovery_timer > 0.0:
+		_attack_recovery_timer = maxf(0.0, _attack_recovery_timer - dt)
+	if _hit_stop_timer > 0.0:
+		_hit_stop_timer = maxf(0.0, _hit_stop_timer - dt)
 	if _player_land_timer > 0.0:
 		_player_land_timer = maxf(0.0, _player_land_timer - dt)
 	if _player_combo_reset_timer > 0.0:

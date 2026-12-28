@@ -1,0 +1,803 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "assetId": "altar_cinder_flamecrown_summoning_dais",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_elemental_altars_and_summoning_shrines",
+        "sourceTag": "cinder_flamecrown_dais",
+        "previewBoundsM": [
+          5.25,
+          6.375,
+          5.25
+        ],
+        "rationale": "Seat the obsidian flamecrown summoning dais at 1:1 ritual scale on basalt caldera terraces."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "altar_copperanvil_stormcall_coil_pedestal",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_elemental_altars_and_summoning_shrines",
+        "sourceTag": "copperanvil_stormcall_coil",
+        "previewBoundsM": [
+          5,
+          6.375,
+          5
+        ],
+        "rationale": "Anchor the twin stormcall capacitor altar pedestal on mesa bedrock at human ritual scale."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "altar_frostpeak_glacial_mirror_shrine",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_elemental_altars_and_summoning_shrines",
+        "sourceTag": "frostpeak_glacial_mirror",
+        "previewBoundsM": [
+          5.5,
+          6.375,
+          5.5
+        ],
+        "rationale": "Place the ice-winged glacial mirror blessing shrine at 1:1 scale on alpine ridge stone."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "altar_silverwoods_worldseed_grove_altar",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_elemental_altars_and_summoning_shrines",
+        "sourceTag": "silverwoods_worldseed_grove",
+        "previewBoundsM": [
+          5.75,
+          6.125,
+          5.75
+        ],
+        "rationale": "Embed the root-bound jade worldseed chalice altar inside ancient pinewood clearings."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "altar_sunspire_astral_zenith_focus_dais",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_elemental_altars_and_summoning_shrines",
+        "sourceTag": "sunspire_astral_zenith",
+        "previewBoundsM": [
+          5.25,
+          6.375,
+          5.25
+        ],
+        "rationale": "Seat the gilded sundial astral zenith dais on sun-baked canyon plateau stone."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "dng_dlv_ancient_seal_obelisk_gate",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_dungeon_delver_and_traps",
+        "sourceTag": "vault_gate",
+        "previewBoundsM": [
+          5.55,
+          5.4,
+          2.75
+        ],
+        "rationale": "Mount the subterranean rune-sealed obelisk vault gate directly across cavern corridors."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "dng_dlv_cinder_forge_relic_pedestal",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_dungeon_delver_and_traps",
+        "sourceTag": "cinder_forge",
+        "previewBoundsM": [
+          3.55,
+          3.8,
+          3.55
+        ],
+        "rationale": "Seat the ember-crown relic plinth at 1:1 chamber scale inside volcanic forge halls."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "dng_dlv_delver_camp_survey_tent",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_dungeon_delver_and_traps",
+        "sourceTag": "survey_tent",
+        "previewBoundsM": [
+          4.25,
+          2.8,
+          3.35
+        ],
+        "rationale": "Pitch the expedition delver survey tent on level cavern floor clearings."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "dng_dlv_dwarven_steam_lift_cage",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_dungeon_delver_and_traps",
+        "sourceTag": "steam_lift",
+        "previewBoundsM": [
+          3.75,
+          5.8,
+          3.75
+        ],
+        "rationale": "Anchor the dwarven iron steam-lift shaft cage at vertical delve shaft landings."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "dng_dlv_pressure_plate_dart_pillar",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_dungeon_delver_and_traps",
+        "sourceTag": "dart_pillar",
+        "previewBoundsM": [
+          2.55,
+          3.4,
+          2.55
+        ],
+        "rationale": "Set the mechanical pressure-plate dart pillar flush with subterranean stone flags."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_alpine_frozen_icicle_cliff_wall",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_coastal_and_alpine_landforms",
+        "sourceTag": "alpine_icicle_cliff_wall_outcrop",
+        "previewBoundsM": [
+          4.45,
+          5.05,
+          3.85
+        ],
+        "rationale": "Embed the frozen icicle rock outcrop flush against alpine snowline scarps."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_alpine_glacier_mithril_outcrop",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_biome_geological_nodes",
+        "sourceTag": "glacier_mithril_ore_node",
+        "previewBoundsM": [
+          2.84,
+          2.64,
+          2.68
+        ],
+        "rationale": "Place the harvestable glacier mithril ore outcrop at 1:1 mining scale on frost ridges."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_canyon_red_sandstone_hoodoo_spire",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_coastal_and_alpine_landforms",
+        "sourceTag": "cantilevered_canyon_hoodoo_outcrop",
+        "previewBoundsM": [
+          4.2,
+          5.75,
+          4.1
+        ],
+        "rationale": "Seat the cantilevered red sandstone hoodoo outcrop along badlands talus slopes."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_cinder_obsidian_fumarole_spire",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_biome_geological_nodes",
+        "sourceTag": "obsidian_and_sulfur_vent",
+        "previewBoundsM": [
+          3.24,
+          3.8,
+          3.08
+        ],
+        "rationale": "Embed the obsidian and sulfur fumarole chimney outcrop in volcanic ash flats."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_coastal_basalt_tidepool_arch",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_biome_geological_nodes",
+        "sourceTag": "columnar_basalt_intertidal_arch",
+        "previewBoundsM": [
+          4.44,
+          3.24,
+          2.72
+        ],
+        "rationale": "Seat the dry-shell columnar basalt intertidal arch along rocky coastal headlands."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_coastal_basalt_tidepool_rock",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_coastal_and_alpine_landforms",
+        "sourceTag": "stratified_coastal_tidepool_outcrop",
+        "previewBoundsM": [
+          4.85,
+          3.75,
+          4.3
+        ],
+        "rationale": "Anchor the stratified basalt tidepool outcrop along coastal saltmarsh ledges."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_desert_amber_hoodoo_pillar",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_biome_geological_nodes",
+        "sourceTag": "stratified_sandstone_landmark_pillar",
+        "previewBoundsM": [
+          2.76,
+          4.28,
+          2.64
+        ],
+        "rationale": "Seat the stratified amber sandstone landmark pillar on desert canyon benches."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_karst_salt_terrace_stalagmite",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_biome_geological_nodes",
+        "sourceTag": "mineral_salt_and_travertine_formation",
+        "previewBoundsM": [
+          3.16,
+          3.6,
+          3
+        ],
+        "rationale": "Embed the mineral salt and travertine stalagmite outcrop on karst cavern floors."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_udk_biolum_quartz_geode_cluster",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_biome_geological_nodes",
+        "sourceTag": "bioluminescent_quartz_geode",
+        "previewBoundsM": [
+          2.92,
+          2.56,
+          2.68
+        ],
+        "rationale": "Seat the glowing bioluminescent quartz geode cluster along mycelium cavern walls."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_volcanic_hexagonal_basalt_cluster",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_coastal_and_alpine_landforms",
+        "sourceTag": "hexagonal_volcanic_basalt_cluster_outcrop",
+        "previewBoundsM": [
+          4.8,
+          4.8,
+          4.55
+        ],
+        "rationale": "Embed the jointed hexagonal basalt column cluster in cinder caldera terrain."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "geo_woodland_mossy_fallen_giant_log",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_coastal_and_alpine_landforms",
+        "sourceTag": "hollow_fallen_giant_oak_log_outcrop",
+        "previewBoundsM": [
+          5.8,
+          2.6,
+          3.5
+        ],
+        "rationale": "Lay the mossy hollow fallen oak log across woodland forest floors at natural tree scale."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "ecology_cluster"
+      }
+    },
+    {
+      "assetId": "meg_cinder_oathbreaker_pyre_stele",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_runic_megaliths_and_obelisks",
+        "sourceTag": "chained_oathbreaker_pyre_stele",
+        "previewBoundsM": [
+          6.5626,
+          9.3125,
+          6.5626
+        ],
+        "rationale": "Anchor the chained basalt pyre stele as a 1:1 tall overworld beacon in cinder calderas."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "meg_deepwell_resonator_monolith",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_runic_megaliths_and_obelisks",
+        "sourceTag": "harmonic_resonator_monolith",
+        "previewBoundsM": [
+          5.6876,
+          9.5,
+          5.0626
+        ],
+        "rationale": "Seat the harmonic quartz resonator monolith on subterranean cavern plaza floors."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "meg_emerald_druid_standing_ring",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_runic_megaliths_and_obelisks",
+        "sourceTag": "forest_ley_standing_ring",
+        "previewBoundsM": [
+          7.0626,
+          7.1875,
+          7.0626
+        ],
+        "rationale": "Place the carved druid standing-stone ley ring in ancient pinewood glades."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "meg_frostpeak_runestone_cairn_arch",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_runic_megaliths_and_obelisks",
+        "sourceTag": "alpine_cleft_runestone_arch",
+        "previewBoundsM": [
+          6.8126,
+          8.6875,
+          5.3126
+        ],
+        "rationale": "Anchor the cleft runestone cairn arch straddling alpine scree ridge trails."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "meg_sunspire_solar_gnomon_obelisk",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_runic_megaliths_and_obelisks",
+        "sourceTag": "solar_gnomon_obelisk",
+        "previewBoundsM": [
+          6.5626,
+          10,
+          6.5626
+        ],
+        "rationale": "Seat the tall solar gnomon obelisk at 1:1 monumental scale on canyon overlooks."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "reg_udk_karst_darkriver_ferry_dock",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_underdark_settlements_and_portals",
+        "sourceTag": "ferry_dock",
+        "previewBoundsM": [
+          6.05,
+          3.95,
+          3.95
+        ],
+        "rationale": "Align the subterranean karst darkriver ferry landing flush with cavern riverbanks."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "reg_udk_outer_sidewell_bronze_hatch",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_underdark_settlements_and_portals",
+        "sourceTag": "bronze_hatch",
+        "previewBoundsM": [
+          4.75,
+          2.7,
+          4.75
+        ],
+        "rationale": "Embed the riveted bronze sidewell portal hatch directly into rocky delve entries."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "trl_cinder_ashphoenix_plume_brazier",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_dungeon_trophies_and_boss_relics",
+        "sourceTag": "world_boss_trophy_monument",
+        "previewBoundsM": [
+          5.75,
+          7,
+          5.25
+        ],
+        "rationale": "Mount the ashphoenix plume brazier boss trophy monument at 1:1 arena scale."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "trl_deepwell_crystal_crown_vault_pillar",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_dungeon_trophies_and_boss_relics",
+        "sourceTag": "delve_discovery_reliquary",
+        "previewBoundsM": [
+          5.25,
+          7.5,
+          5.25
+        ],
+        "rationale": "Anchor the crystal crown vault reliquary pillar inside deepwell karst sanctuaries."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "trl_frostpeak_aurora_horn_monument",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_dungeon_trophies_and_boss_relics",
+        "sourceTag": "world_boss_trophy_monument",
+        "previewBoundsM": [
+          5.25,
+          7.25,
+          5.25
+        ],
+        "rationale": "Seat the aurora horn glacier trophy monument on frostpeak summit clearings."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "trl_silverwoods_worldroot_seed_reliquary",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_dungeon_trophies_and_boss_relics",
+        "sourceTag": "delve_discovery_reliquary",
+        "previewBoundsM": [
+          5.75,
+          7,
+          5.75
+        ],
+        "rationale": "Place the living worldroot seed reliquary shrine within ancient forest groves."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "trl_sunspire_solarprism_mirror_obelisk",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_ancient_dungeon_trophies_and_boss_relics",
+        "sourceTag": "world_boss_trophy_monument",
+        "previewBoundsM": [
+          5.25,
+          8,
+          5.25
+        ],
+        "rationale": "Anchor the solarprism mirror trophy obelisk on sunspire canyon sanctuaries."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wnd_canyon_leviathan_rib_arch",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_submerged_and_abyssal_wonders",
+        "sourceTag": "leviathan_fossil_rib_arch_wonder",
+        "previewBoundsM": [
+          5.1,
+          4.2,
+          4.1
+        ],
+        "rationale": "Embed the weathered leviathan fossil rib arch over dry canyon trails at 1:1 bone scale."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wnd_coastal_giant_coral_amphitheater",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_submerged_and_abyssal_wonders",
+        "sourceTag": "coral_amphitheater_clam_altar_wonder",
+        "previewBoundsM": [
+          4.8,
+          3.75,
+          4.3
+        ],
+        "rationale": "Seat the dry-shell giant coral and clam altar ring on coastal headland flats."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wnd_deepwell_split_amethyst_geode",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_submerged_and_abyssal_wonders",
+        "sourceTag": "split_amethyst_geode_heart_wonder",
+        "previewBoundsM": [
+          4.6,
+          4.35,
+          4.25
+        ],
+        "rationale": "Anchor the split amethyst geode heart chamber outcrop inside subterranean caverns."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wnd_mistfen_petrified_spirit_root_arch",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_submerged_and_abyssal_wonders",
+        "sourceTag": "petrified_spirit_root_arch_wonder",
+        "previewBoundsM": [
+          4.85,
+          4.4,
+          4.2
+        ],
+        "rationale": "Seat the petrified spirit-root arch spanning damp mistfen willow trails."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wys_alpine_frostgate_cairn_waystone",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_world_waystones_and_portal_anchors",
+        "sourceTag": "alpine_frostgate_cairn",
+        "previewBoundsM": [
+          4.75,
+          6.5,
+          4.75
+        ],
+        "rationale": "Anchor the frostgate cairn fast-travel waystone beside alpine mountain passes."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wys_canyon_sunspire_astrolabe_waystone",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_world_waystones_and_portal_anchors",
+        "sourceTag": "canyon_sunspire_astrolabe",
+        "previewBoundsM": [
+          4.75,
+          6.75,
+          4.75
+        ],
+        "rationale": "Seat the brass astrolabe fast-travel waystone on canyon trade-route crossroads."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wys_coastal_tidebeacon_harbor_stone",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_world_waystones_and_portal_anchors",
+        "sourceTag": "coastal_tidebeacon_harbor",
+        "previewBoundsM": [
+          4.75,
+          6.25,
+          4.75
+        ],
+        "rationale": "Mount the coastal tidebeacon waystone overlooking saltmarsh harbor approaches."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wys_meadow_dawn_compass_waystone",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_world_waystones_and_portal_anchors",
+        "sourceTag": "meadow_dawn_compass",
+        "previewBoundsM": [
+          5.25,
+          6.25,
+          5.25
+        ],
+        "rationale": "Place the dawn-compass fast-travel waystone along temperate wildflower post-roads."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    },
+    {
+      "assetId": "wys_silverwoods_rootbound_ley_stone",
+      "reviewStatus": "reviewed",
+      "evidence": {
+        "packId": "pack_world_waystones_and_portal_anchors",
+        "sourceTag": "silverwoods_rootbound_ley",
+        "previewBoundsM": [
+          5.25,
+          6,
+          5.25
+        ],
+        "rationale": "Embed the rootbound ley fast-travel waystone along woodland forest junctions."
+      },
+      "scaleSemantic": "world_scale",
+      "previewOnlyMesh": false,
+      "integration": {
+        "mode": "embedded_landmark"
+      }
+    }
+  ]
+}

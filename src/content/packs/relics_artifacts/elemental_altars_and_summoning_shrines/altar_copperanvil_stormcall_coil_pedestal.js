@@ -1,5 +1,5 @@
 /**
- * @file alt_copperanvil_stormcall_coil_pedestal.js
+ * @file altar_copperanvil_stormcall_coil_pedestal.js
  * Altar 3: Terracotta Canyon heavy stepped basalt thunder-shrine crowned by
  * twin riveted bronze lightning-arrester spires linked by a blazing golden
  * storm-arc rune halo.
@@ -31,7 +31,7 @@ import {
 } from './helpers.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
-export const entryId = 'alt_copperanvil_stormcall_coil_pedestal';
+export const entryId = 'altar_copperanvil_stormcall_coil_pedestal';
 export const MATERIAL_KEYS = Object.freeze(['stone', 'ashlar', 'brass', 'emissive_rune']);
 export { VOXEL_SIZE_METERS };
 

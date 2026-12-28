@@ -4475,6 +4475,20 @@ impl SeedSubsystemHub {
     /// Step all 5 domains deterministically by exact sub-tick units
     /// (`SUBTICK_UNITS_PER_SECOND = 720_000_000`, 60 Hz tick = `12_000_000`).
     pub fn step_subsystems(&mut self, dt_subticks: u64) -> SubsystemStepReport {
+        self.step_subsystems_inner(dt_subticks, true)
+    }
+
+    /// Hot-frame deterministic step identical to [`Self::step_subsystems`], skipping the
+    /// full-state canonical JSON SHA-256 digest when callers only need live simulation advance.
+    pub fn step_subsystems_fast(&mut self, dt_subticks: u64) -> SubsystemStepReport {
+        self.step_subsystems_inner(dt_subticks, false)
+    }
+
+    fn step_subsystems_inner(
+        &mut self,
+        dt_subticks: u64,
+        include_digest: bool,
+    ) -> SubsystemStepReport {
         self.sim_subticks = self.sim_subticks.saturating_add(dt_subticks);
         self.subtick_accumulator = self.subtick_accumulator.saturating_add(dt_subticks);
 
@@ -4535,7 +4549,11 @@ impl SeedSubsystemHub {
             last_heard_alerts: self.society_ai.last_heard_alerts,
             mature_plot_count: self.ecology_evolution.mature_plot_count(),
             warfront_order_count: self.quest_warfront.last_front_order_count,
-            state_digest: self.state_digest(),
+            state_digest: if include_digest {
+                self.state_digest()
+            } else {
+                String::new()
+            },
         }
     }
 

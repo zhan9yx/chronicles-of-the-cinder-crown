@@ -45,39 +45,39 @@ const ALLOWED_PAINT_STYLES = new Set([
 ]);
 
 const EXPECTED_IDS = [
-  'alt_cinder_flamecrown_summoning_dais',
-  'alt_frostpeak_glacial_mirror_shrine',
-  'alt_copperanvil_stormcall_coil_pedestal',
-  'alt_silverwoods_worldseed_grove_altar',
-  'alt_sunspire_astral_zenith_focus_dais',
+  'altar_cinder_flamecrown_summoning_dais',
+  'altar_frostpeak_glacial_mirror_shrine',
+  'altar_copperanvil_stormcall_coil_pedestal',
+  'altar_silverwoods_worldseed_grove_altar',
+  'altar_sunspire_astral_zenith_focus_dais',
 ];
 
 const EXPECTED_LINKS = {
-  alt_cinder_flamecrown_summoning_dais: {
+  altar_cinder_flamecrown_summoning_dais: {
     biome: 'cinder_charred_thicket',
     polity: 'cinder_abyss_cult',
     element: 'pyromancy',
     mats: ['stone', 'ashlar', 'iron', 'emissive_rune'],
   },
-  alt_frostpeak_glacial_mirror_shrine: {
+  altar_frostpeak_glacial_mirror_shrine: {
     biome: 'alpine_frost_ridge',
     polity: 'marches_ironthorn',
     element: 'cryomancy',
     mats: ['stone', 'ice', 'iron', 'emissive_rune'],
   },
-  alt_copperanvil_stormcall_coil_pedestal: {
+  altar_copperanvil_stormcall_coil_pedestal: {
     biome: 'terracotta_canyon',
     polity: 'commonwealth_copperanvil',
     element: 'stormcall',
     mats: ['stone', 'ashlar', 'brass', 'emissive_rune'],
   },
-  alt_silverwoods_worldseed_grove_altar: {
+  altar_silverwoods_worldseed_grove_altar: {
     biome: 'ancient_dense_pinewood',
     polity: 'concord_emerald_bough',
     element: 'verdant',
     mats: ['stone', 'timber', 'foliage', 'emissive_rune'],
   },
-  alt_sunspire_astral_zenith_focus_dais: {
+  altar_sunspire_astral_zenith_focus_dais: {
     biome: 'amber_canyon_badlands',
     polity: 'neutral_steppe_nomad_khanate',
     element: 'astral',
@@ -101,11 +101,11 @@ function assertFiniteFloatArray(arr, label) {
 test('source hygiene: zero three imports, allowed paint styles only, zero spaced middots, zero emoji, zero matte or fluid literals', () => {
   const files = fs.readdirSync(PACK_DIR).filter((f) => f.endsWith('.js')).sort();
   assert.deepEqual(files, [
-    'alt_cinder_flamecrown_summoning_dais.js',
-    'alt_copperanvil_stormcall_coil_pedestal.js',
-    'alt_frostpeak_glacial_mirror_shrine.js',
-    'alt_silverwoods_worldseed_grove_altar.js',
-    'alt_sunspire_astral_zenith_focus_dais.js',
+    'altar_cinder_flamecrown_summoning_dais.js',
+    'altar_copperanvil_stormcall_coil_pedestal.js',
+    'altar_frostpeak_glacial_mirror_shrine.js',
+    'altar_silverwoods_worldseed_grove_altar.js',
+    'altar_sunspire_astral_zenith_focus_dais.js',
     'helpers.js',
     'index.js',
   ]);

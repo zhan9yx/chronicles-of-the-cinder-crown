@@ -103,6 +103,11 @@ static var _cached_cobble_shader: Shader = null
 static var _cobble_shader_checked: bool = false
 
 
+static func clear_static_cache() -> void:
+	_cached_cobble_shader = null
+	_cobble_shader_checked = false
+
+
 # ============================================================================
 # Public Static API
 # ============================================================================

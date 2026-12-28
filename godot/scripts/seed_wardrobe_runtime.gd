@@ -54,6 +54,15 @@ static var _visual_cache: Dictionary = {}
 static var _part_template_cache: Dictionary = {}
 
 
+static func clear_static_cache() -> void:
+	_loaded = false
+	_cases.clear()
+	_races.clear()
+	_bake.clear()
+	_visual_cache.clear()
+	_part_template_cache.clear()
+
+
 static func _read_index() -> void:
 	if _loaded:
 		return

@@ -511,6 +511,11 @@ static var _race_cache := {}
 static var _atlas_sites_cache: Dictionary = {}
 
 
+static func clear_static_cache() -> void:
+	_race_cache.clear()
+	_atlas_sites_cache.clear()
+
+
 static func get_all_settlement_sites() -> Dictionary:
 	if not _atlas_sites_cache.is_empty():
 		return _atlas_sites_cache

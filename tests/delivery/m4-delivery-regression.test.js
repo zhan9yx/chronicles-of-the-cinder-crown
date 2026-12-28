@@ -160,6 +160,9 @@ test('single-version naming gate passes with zero errors and zero pending dual-v
   assert.equal(report.errorCount, 0);
   assert.equal(report.allowlistedPendingDualCount, 0);
   assert.equal(report.allowlistedPendingDualExpected, 0);
-  assert.equal(report.totalEntries, 3092);
+  const registry = readJson('godot/data/full_catalog_registry.json');
+  const expansion = readJson('godot/data/wave_expansion_biome_catalog_v1.json');
+  const expectedTotal = registry.totalEntries + Object.keys(expansion.assets || {}).length;
+  assert.equal(report.totalEntries, expectedTotal);
   assert.deepEqual(report.errors, []);
 });

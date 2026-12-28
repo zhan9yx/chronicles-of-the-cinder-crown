@@ -439,7 +439,7 @@ function frostpeakCryomancyRimeTome(vs) {
 function copperanvilStormcallCoilFolio(vs) {
   const matKeys = [
     MAT.BRASS,
-    MAT.TILE,
+    MAT.STONE,
     MAT.IRON,
     MAT.STEEL,
     MAT.GLAZE,
@@ -507,7 +507,7 @@ function copperanvilStormcallCoilFolio(vs) {
           );
         } else {
           // Recessed dark dwarven slate engraved spell-plate core
-          setVox(g, x, y, z, (z === zf || z === zb) ? slate(x, y, z) : slateDark, MAT.TILE);
+          setVox(g, x, y, z, (z === zf || z === zb) ? slate(x, y, z) : slateDark, MAT.STONE);
         }
       }
       // Corner brass rivets along copper plate bezels

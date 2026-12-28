@@ -1,5 +1,5 @@
 /**
- * @file alt_frostpeak_glacial_mirror_shrine.js
+ * @file altar_frostpeak_glacial_mirror_shrine.js
  * Altar 2: Alpine Frost Ridge snow-carved granite crescent dais supporting
  * twin sweeping ice-crystal wings framing a radiant pale-cyan frost-mirror
  * rune disc.
@@ -32,7 +32,7 @@ import {
 } from './helpers.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
-export const entryId = 'alt_frostpeak_glacial_mirror_shrine';
+export const entryId = 'altar_frostpeak_glacial_mirror_shrine';
 export const MATERIAL_KEYS = Object.freeze(['stone', 'ice', 'iron', 'emissive_rune']);
 export { VOXEL_SIZE_METERS };
 

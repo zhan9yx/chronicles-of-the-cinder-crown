@@ -51,6 +51,15 @@ static var _shared_loader: RefCounted = null
 static var _surface_binding_cache: Dictionary = {}
 
 
+static func clear_static_cache() -> void:
+	if _shared_loader != null:
+		_shared_loader.set("surface_albedo", null)
+		_shared_loader.set("surface_normal", null)
+		_shared_loader.set("surface_ormh", null)
+		_shared_loader = null
+	_surface_binding_cache.clear()
+
+
 static func load_surface_binding_v2() -> Dictionary:
 	if not _surface_binding_cache.is_empty():
 		return _surface_binding_cache

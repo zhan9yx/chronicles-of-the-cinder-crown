@@ -102,6 +102,19 @@ static var _portrait_role_map: Dictionary = {}
 static var _portrait_textures: Dictionary = {}
 
 
+static func clear_static_cache() -> void:
+	_atlas_loaded = false
+	_atlas_assets.clear()
+	_atlas_aliases.clear()
+	_page_textures.clear()
+	_icon_cache.clear()
+	_portraits_loaded = false
+	_portrait_entries.clear()
+	_portrait_race_map.clear()
+	_portrait_role_map.clear()
+	_portrait_textures.clear()
+
+
 static func _ensure_atlas_manifest() -> void:
 	if _atlas_loaded:
 		return

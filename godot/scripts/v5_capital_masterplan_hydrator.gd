@@ -2580,7 +2580,9 @@ func _hydrate_props_with_instancing(
 
 		var local_aabb: AABB = _get_or_compute_local_mesh_aabb(asset_id, proto)
 		var lift_y: float = -local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
-		var proto_colliders: Array[StaticBody3D] = _collect_proto_static_bodies(proto) if with_collision else []
+		var proto_colliders: Array[StaticBody3D] = []
+		if with_collision:
+			proto_colliders = _collect_proto_static_bodies(proto)
 
 		# Compute exact grounded root transforms for all valid instances in this batch first
 		var valid_entries: Array[Dictionary] = []

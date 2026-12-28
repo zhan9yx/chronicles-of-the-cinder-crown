@@ -26,20 +26,24 @@ func _init() -> void:
 	_assert_true(atlas_v is Dictionary, "world_atlas_v1.json parsed")
 	var atlas: Dictionary = atlas_v as Dictionary if atlas_v is Dictionary else {}
 
-	# 1. All 7 monster camp archetypes emit rich metadata & non-empty rosters
+	# 1. All 11 monster camp archetypes emit rich metadata & tier-scaled rosters
+	var expected_camps: int = WildernessComposition.MONSTER_CAMP_ARCHETYPES.size()
 	var camps: Array[Dictionary] = WildernessComposition.monster_camps_for_atlas(atlas, 20261221)
-	_assert_true(camps.size() == 7, "expected 7 atlas monster camps")
+	_assert_true(camps.size() == expected_camps, "expected %d atlas monster camps (got %d)" % [expected_camps, camps.size()])
 	var seen_archs: Dictionary = {}
 	for camp: Dictionary in camps:
 		var arch: String = str(camp.get("archetype", ""))
+		var tier: String = str(camp.get("lair_tier", "T2_camp"))
 		seen_archs[arch] = true
 		_assert_true(not str(camp.get("camp_id", "")).is_empty(), "camp_id present for %s" % arch)
-		_assert_true(float(camp.get("alarm_radius_m", 0.0)) >= 35.0, "alarm_radius_m >= 35m for %s" % arch)
+		var min_alarm: float = 30.0 if tier == "T1_outpost" else 35.0
+		_assert_true(float(camp.get("alarm_radius_m", 0.0)) >= min_alarm, "alarm_radius_m >= %.0fm for %s (%s)" % [min_alarm, arch, tier])
 		_assert_true((camp.get("props", []) as Array).size() >= 5, "props >= 5 for %s" % arch)
-		_assert_true((camp.get("roster", []) as Array).size() >= 3, "roster >= 3 for %s" % arch)
+		var min_roster: int = 2 if tier == "T1_outpost" else 3
+		_assert_true((camp.get("roster", []) as Array).size() >= min_roster, "roster >= %d for %s (%s)" % [min_roster, arch, tier])
 		var sched: Dictionary = camp.get("day_night_schedule", {}) as Dictionary
 		_assert_true(sched.has("dawn") and sched.has("dusk") and sched.has("midnight") and sched.has("weather_rain"), "day_night_schedule complete for %s" % arch)
-	_assert_true(seen_archs.size() == 7, "all 7 distinct camp archetypes covered")
+	_assert_true(seen_archs.size() == expected_camps, "all %d distinct camp archetypes covered" % expected_camps)
 
 	# 2. All 10 BotW primitives registered in CreatureAnimator
 	_assert_true(CreatureAnimator.BOTW_CAMP_PRIMITIVES.size() == 10, "10 BotW camp primitives")
@@ -64,7 +68,7 @@ func _init() -> void:
 	_assert_true(str(win_res.get("state", "")) == "victory_celebrate", "victory enters victory_celebrate")
 	var rout_res: Dictionary = society.report_camp_casualty_or_victory(cid, 1, 0.2, false)
 	_assert_true(str(rout_res.get("state", "")) == "retreat_burrow", "low HP/allies enters retreat_burrow")
-	society.free()
+	society = null
 
 	# 4. 4 Non-pilot capitals & 14 interior room archetypes obey clearance rules
 	var cap_ids: Array[String] = CapitalInteriorAndPatrol.get_non_pilot_capital_ids()

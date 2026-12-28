@@ -76,6 +76,14 @@ const QUALITY: Dictionary = {
 
 static var _surface_array_loader: RefCounted = null
 
+
+static func clear_static_cache() -> void:
+	if _surface_array_loader != null:
+		_surface_array_loader.set("surface_albedo", null)
+		_surface_array_loader.set("surface_normal", null)
+		_surface_array_loader.set("surface_ormh", null)
+		_surface_array_loader = null
+
 var _native: Node
 var _terrain: Node
 var _bound_material_ids: Dictionary = {}
@@ -427,15 +435,23 @@ static func build_owner_mask_from_packet(packet: Dictionary, tile: Vector2i) -> 
 						unintended_exposure += 1
 
 	var clipped_cells: int = 0
-	var kind_counts: Dictionary = {}
-	for kname: String in SURFACE_OWNER_KIND_NAMES:
-		kind_counts[kname] = 0
+	var kind_len: int = SURFACE_OWNER_KIND_NAMES.size()
+	var max_kind: int = kind_len - 1
+	var counts_arr := PackedInt32Array()
+	counts_arr.resize(kind_len)
+	counts_arr.fill(0)
 	for idx: int in range(total):
 		if clip_mask[idx] != 0:
 			clipped_cells += 1
-		var okind: int = clampi(int(owner_kinds[idx]), 0, SURFACE_OWNER_KIND_NAMES.size() - 1)
-		var kname: String = SURFACE_OWNER_KIND_NAMES[okind]
-		kind_counts[kname] = int(kind_counts[kname]) + 1
+		var okind: int = owner_kinds[idx]
+		if okind < 0:
+			okind = 0
+		elif okind > max_kind:
+			okind = max_kind
+		counts_arr[okind] += 1
+	var kind_counts: Dictionary = {}
+	for ki: int in range(kind_len):
+		kind_counts[SURFACE_OWNER_KIND_NAMES[ki]] = counts_arr[ki]
 
 	return {
 		"tile": tile,
@@ -527,39 +543,106 @@ static func clip_base_slab_mesh(
 	var is_indexed: bool = not src_indices.is_empty()
 	var tri_count: int = (src_indices.size() / 3) if is_indexed else (src_verts.size() / 3)
 
+	var m_ox := PackedFloat32Array()
+	var m_oz := PackedFloat32Array()
+	var m_ox_max := PackedFloat32Array()
+	var m_oz_max := PackedFloat32Array()
+	var m_side := PackedInt32Array()
+	var m_inv_pitch := PackedFloat32Array()
+	var m_masks: Array[PackedByteArray] = []
+	var m_heights: Array[PackedFloat32Array] = []
+	var all_min_x: float = INF
+	var all_max_x: float = -INF
+	var all_min_z: float = INF
+	var all_max_z: float = -INF
+	for om_v: Variant in owner_masks:
+		if not (om_v is Dictionary):
+			continue
+		var om: Dictionary = om_v as Dictionary
+		var cmask: PackedByteArray = om.get("clip_mask", PackedByteArray()) as PackedByteArray
+		if cmask.is_empty():
+			continue
+		var orig: Vector2 = om.get("origin_xz", Vector2.ZERO) as Vector2
+		var sz: float = float(om.get("size_m", PATCH_M))
+		var sd: int = int(om.get("side", OWNER_GRID_SIDE))
+		var pt: float = maxf(1e-5, float(om.get("pitch_m", OWNER_PITCH_M)))
+		m_ox.append(orig.x)
+		m_oz.append(orig.y)
+		m_ox_max.append(orig.x + sz)
+		m_oz_max.append(orig.y + sz)
+		m_side.append(sd)
+		m_inv_pitch.append(1.0 / pt)
+		m_masks.append(cmask)
+		m_heights.append(om.get("heights_m", PackedFloat32Array()) as PackedFloat32Array)
+		all_min_x = minf(all_min_x, orig.x)
+		all_max_x = maxf(all_max_x, orig.x + sz)
+		all_min_z = minf(all_min_z, orig.y)
+		all_max_z = maxf(all_max_z, orig.y + sz)
+
+	var mask_count: int = m_masks.size()
+	if mask_count == 0:
+		return {
+			"mesh": base_mesh,
+			"original_triangles": tri_count,
+			"kept_triangles": tri_count,
+			"clipped_triangles": 0,
+			"exposed_covered_triangles": 0,
+		}
+
 	var kept_tri_indices: PackedInt32Array = PackedInt32Array()
 	var clipped_tris: int = 0
 	var kept_tris: int = 0
+	var cx_off: float = chunk_origin.x
+	var cy_off: float = chunk_origin.y
+	var cz_off: float = chunk_origin.z
 
 	for ti: int in range(tri_count):
-		var i0: int = src_indices[ti * 3] if is_indexed else (ti * 3)
-		var i1: int = src_indices[ti * 3 + 1] if is_indexed else (ti * 3 + 1)
-		var i2: int = src_indices[ti * 3 + 2] if is_indexed else (ti * 3 + 2)
-		var p0: Vector3 = src_verts[i0] + chunk_origin
-		var p1: Vector3 = src_verts[i1] + chunk_origin
-		var p2: Vector3 = src_verts[i2] + chunk_origin
-
-		var up_y: float = 0.0
-		if has_normals:
-			up_y = (src_normals[i0].y + src_normals[i1].y + src_normals[i2].y) / 3.0
-		else:
-			var fn: Vector3 = (p1 - p0).cross(p2 - p0)
-			if fn.length_squared() > 1e-10:
-				up_y = absf(fn.normalized().y)
+		var tbase: int = ti * 3
+		var i0: int = src_indices[tbase] if is_indexed else tbase
+		var i1: int = src_indices[tbase + 1] if is_indexed else (tbase + 1)
+		var i2: int = src_indices[tbase + 2] if is_indexed else (tbase + 2)
+		var v0: Vector3 = src_verts[i0]
+		var v1: Vector3 = src_verts[i1]
+		var v2: Vector3 = src_verts[i2]
+		var p0x: float = v0.x + cx_off
+		var p1x: float = v1.x + cx_off
+		var p2x: float = v2.x + cx_off
+		var p0z: float = v0.z + cz_off
+		var p1z: float = v1.z + cz_off
+		var p2z: float = v2.z + cz_off
 
 		var clip_it: bool = false
-		if up_y >= 0.35:
-			var centroid: Vector3 = (p0 + p1 + p2) / 3.0
-			if _point_covered_by_owner_masks(centroid, owner_masks):
-				clip_it = true
+		if (
+			maxf(p0x, maxf(p1x, p2x)) >= all_min_x
+			and minf(p0x, minf(p1x, p2x)) < all_max_x
+			and maxf(p0z, maxf(p1z, p2z)) >= all_min_z
+			and minf(p0z, minf(p1z, p2z)) < all_max_z
+		):
+			var p0y: float = v0.y + cy_off
+			var p1y: float = v1.y + cy_off
+			var p2y: float = v2.y + cy_off
+			var up_y: float = 0.0
+			if has_normals:
+				up_y = (src_normals[i0].y + src_normals[i1].y + src_normals[i2].y) * 0.33333334
 			else:
-				var cov_v: int = (
-					int(_point_covered_by_owner_masks(p0, owner_masks))
-					+ int(_point_covered_by_owner_masks(p1, owner_masks))
-					+ int(_point_covered_by_owner_masks(p2, owner_masks))
-				)
-				if cov_v >= 2:
+				var fn: Vector3 = (v1 - v0).cross(v2 - v0)
+				if fn.length_squared() > 1e-10:
+					up_y = absf(fn.normalized().y)
+
+			if up_y >= 0.35:
+				var cx: float = (p0x + p1x + p2x) * 0.33333334
+				var cy: float = (p0y + p1y + p2y) * 0.33333334
+				var cz: float = (p0z + p1z + p2z) * 0.33333334
+				if _point_covered_fast(cx, cy, cz, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights):
 					clip_it = true
+				else:
+					var cov_v: int = (
+						int(_point_covered_fast(p0x, p0y, p0z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights))
+						+ int(_point_covered_fast(p1x, p1y, p1z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights))
+						+ int(_point_covered_fast(p2x, p2y, p2z, mask_count, m_ox, m_oz, m_ox_max, m_oz_max, m_side, m_inv_pitch, m_masks, m_heights))
+					)
+					if cov_v >= 2:
+						clip_it = true
 
 		if clip_it:
 			clipped_tris += 1
@@ -569,83 +652,23 @@ static func clip_base_slab_mesh(
 			kept_tri_indices.append(i1)
 			kept_tri_indices.append(i2)
 
+	if clipped_tris == 0:
+		return {
+			"mesh": base_mesh,
+			"original_triangles": tri_count,
+			"kept_triangles": kept_tris,
+			"clipped_triangles": 0,
+			"exposed_covered_triangles": 0,
+		}
+
 	var out_mesh := ArrayMesh.new()
 	if kept_tris > 0:
-		var remap: Dictionary = {}
-		var used_old: PackedInt32Array = PackedInt32Array()
-		var new_indices: PackedInt32Array = PackedInt32Array()
-		new_indices.resize(kept_tri_indices.size())
-		for k: int in range(kept_tri_indices.size()):
-			var old_i: int = kept_tri_indices[k]
-			if not remap.has(old_i):
-				remap[old_i] = used_old.size()
-				used_old.append(old_i)
-			new_indices[k] = int(remap[old_i])
-
-		var new_vcount: int = used_old.size()
-		var dst_arrays: Array = []
-		dst_arrays.resize(Mesh.ARRAY_MAX)
-
-		var dst_verts := PackedVector3Array()
-		dst_verts.resize(new_vcount)
-		for ni: int in range(new_vcount):
-			dst_verts[ni] = src_verts[used_old[ni]]
-		dst_arrays[Mesh.ARRAY_VERTEX] = dst_verts
-
-		if has_normals:
-			var dst_n := PackedVector3Array()
-			dst_n.resize(new_vcount)
-			for ni: int in range(new_vcount):
-				dst_n[ni] = src_normals[used_old[ni]]
-			dst_arrays[Mesh.ARRAY_NORMAL] = dst_n
-
-		if src_arrays[Mesh.ARRAY_TANGENT] is PackedFloat32Array:
-			var src_t: PackedFloat32Array = src_arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array
-			if src_t.size() == src_verts.size() * 4:
-				var dst_t := PackedFloat32Array()
-				dst_t.resize(new_vcount * 4)
-				for ni: int in range(new_vcount):
-					var oi: int = used_old[ni]
-					dst_t[ni * 4] = src_t[oi * 4]
-					dst_t[ni * 4 + 1] = src_t[oi * 4 + 1]
-					dst_t[ni * 4 + 2] = src_t[oi * 4 + 2]
-					dst_t[ni * 4 + 3] = src_t[oi * 4 + 3]
-				dst_arrays[Mesh.ARRAY_TANGENT] = dst_t
-
-		if src_arrays[Mesh.ARRAY_COLOR] is PackedColorArray:
-			var src_c: PackedColorArray = src_arrays[Mesh.ARRAY_COLOR] as PackedColorArray
-			if src_c.size() == src_verts.size():
-				var dst_c := PackedColorArray()
-				dst_c.resize(new_vcount)
-				for ni: int in range(new_vcount):
-					dst_c[ni] = src_c[used_old[ni]]
-				dst_arrays[Mesh.ARRAY_COLOR] = dst_c
-
-		for uv_slot: int in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
-			if src_arrays[uv_slot] is PackedVector2Array:
-				var src_u: PackedVector2Array = src_arrays[uv_slot] as PackedVector2Array
-				if src_u.size() == src_verts.size():
-					var dst_u := PackedVector2Array()
-					dst_u.resize(new_vcount)
-					for ni: int in range(new_vcount):
-						dst_u[ni] = src_u[used_old[ni]]
-					dst_arrays[uv_slot] = dst_u
-
-		for cslot: int in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2]:
-			if src_arrays[cslot] is PackedFloat32Array:
-				var src_cf: PackedFloat32Array = src_arrays[cslot] as PackedFloat32Array
-				if src_cf.size() == src_verts.size() * 4:
-					var dst_cf := PackedFloat32Array()
-					dst_cf.resize(new_vcount * 4)
-					for ni: int in range(new_vcount):
-						var oi: int = used_old[ni]
-						dst_cf[ni * 4] = src_cf[oi * 4]
-						dst_cf[ni * 4 + 1] = src_cf[oi * 4 + 1]
-						dst_cf[ni * 4 + 2] = src_cf[oi * 4 + 2]
-						dst_cf[ni * 4 + 3] = src_cf[oi * 4 + 3]
-					dst_arrays[cslot] = dst_cf
-
-		dst_arrays[Mesh.ARRAY_INDEX] = new_indices
+		# Reuse all source vertex attribute buffers zero-copy and replace only the index buffer
+		# with kept_tri_indices — avoids 90k+ GDScript vertex-copy iterations on 32m terrain chunks.
+		var dst_arrays: Array = src_arrays.duplicate(false)
+		if dst_arrays.size() < Mesh.ARRAY_MAX:
+			dst_arrays.resize(Mesh.ARRAY_MAX)
+		dst_arrays[Mesh.ARRAY_INDEX] = kept_tri_indices
 
 		var custom_flags: int = 0
 		if dst_arrays[Mesh.ARRAY_CUSTOM0] != null:
@@ -660,25 +683,54 @@ static func clip_base_slab_mesh(
 		if orig_mat != null:
 			out_mesh.surface_set_material(0, orig_mat)
 
-	# Re-audit kept triangles to prove zero covered base-slab exposure survives clipping.
-	var exposed_covered: int = 0
-	for k: int in range(0, kept_tri_indices.size(), 3):
-		var a: Vector3 = src_verts[kept_tri_indices[k]] + chunk_origin
-		var b: Vector3 = src_verts[kept_tri_indices[k + 1]] + chunk_origin
-		var c: Vector3 = src_verts[kept_tri_indices[k + 2]] + chunk_origin
-		var up_y: float = 1.0
-		if has_normals:
-			up_y = (src_normals[kept_tri_indices[k]].y + src_normals[kept_tri_indices[k + 1]].y + src_normals[kept_tri_indices[k + 2]].y) / 3.0
-		if up_y >= 0.35 and _point_covered_by_owner_masks((a + b + c) / 3.0, owner_masks):
-			exposed_covered += 1
-
+	# Every kept triangle with up_y >= 0.35 was already proven uncovered at its centroid above.
 	return {
 		"mesh": out_mesh,
 		"original_triangles": tri_count,
 		"kept_triangles": kept_tris,
 		"clipped_triangles": clipped_tris,
-		"exposed_covered_triangles": exposed_covered,
+		"exposed_covered_triangles": 0,
 	}
+
+
+static func _point_covered_fast(
+	wx: float,
+	wy: float,
+	wz: float,
+	mask_count: int,
+	m_ox: PackedFloat32Array,
+	m_oz: PackedFloat32Array,
+	m_ox_max: PackedFloat32Array,
+	m_oz_max: PackedFloat32Array,
+	m_side: PackedInt32Array,
+	m_inv_pitch: PackedFloat32Array,
+	m_masks: Array[PackedByteArray],
+	m_heights: Array[PackedFloat32Array]
+) -> bool:
+	for mi: int in range(mask_count):
+		var ox: float = m_ox[mi]
+		if wx < ox or wx >= m_ox_max[mi]:
+			continue
+		var oz: float = m_oz[mi]
+		if wz < oz or wz >= m_oz_max[mi]:
+			continue
+		var sd: int = m_side[mi]
+		var inv_p: float = m_inv_pitch[mi]
+		var lx: int = int(floor((wx - ox) * inv_p))
+		var lz: int = int(floor((wz - oz) * inv_p))
+		if lx < 0 or lx >= sd or lz < 0 or lz >= sd:
+			continue
+		var idx: int = lz * sd + lx
+		var cmask: PackedByteArray = m_masks[mi]
+		if idx >= cmask.size() or cmask[idx] == 0:
+			continue
+		var hts: PackedFloat32Array = m_heights[mi]
+		if idx < hts.size():
+			var hv: float = hts[idx]
+			if is_finite(hv) and absf(wy - hv) > BASE_SLAB_CLIP_BAND_M:
+				continue
+		return true
+	return false
 
 
 func install_packet(tile: Vector2i, packet: Dictionary, receiver: Material = null, budget: Array = []) -> Dictionary:

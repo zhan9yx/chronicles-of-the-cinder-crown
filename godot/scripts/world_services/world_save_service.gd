@@ -369,6 +369,8 @@ func quick_save(custom_path: String = "") -> Dictionary:
 			world_society_state = (soc_snap as Dictionary).duplicate(true)
 			if subsystem_hub_state.has("living_society") and subsystem_hub_state["living_society"] is Dictionary and not (subsystem_hub_state["living_society"] as Dictionary).is_empty():
 				world_society_state.erase("living_society_v2")
+				if world_society_state.get("data", null) is Dictionary:
+					(world_society_state["data"] as Dictionary).erase("living_society_v2")
 	var world_combat_state: Dictionary = {}
 	var cb_svc: Variant = _peer(&"world_combat")
 	if cb_svc != null and cb_svc.has_method("capture_state"):
@@ -493,7 +495,9 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		w.hud.show_toast("F5 快速保存成功 (Tick %d | 校验 %s)" % [sim_tick, payload_sha.substr(0, 8)], 2.4)
 		w.hud.push_log("已保存至 %s (Tick %d, Gen v%d, 0 校验错误)。" % [target_path, sim_tick, save_gen_ver])
 
-	var saved_pop_count: int = int(((world_society_state.get("npc_population", {}) as Dictionary).get("count", 0)) if (world_society_state.get("npc_population", null) is Dictionary) else 0)
+	var soc_data_for_receipt: Dictionary = (world_society_state.get("data", world_society_state) as Dictionary) if (world_society_state.get("data", null) is Dictionary) else world_society_state
+	var pop_dict_for_receipt: Variant = soc_data_for_receipt.get("npc_population", null)
+	var saved_pop_count: int = int((pop_dict_for_receipt as Dictionary).get("count", (pop_dict_for_receipt as Dictionary).get("resident_count", 0))) if (pop_dict_for_receipt is Dictionary) else 0
 	var saved_comp_count: int = (combat_ecology_snapshot.get("party_companions", []) as Array).size() if (combat_ecology_snapshot.get("party_companions", null) is Array) else 0
 	return {
 		"ok": true,
@@ -666,6 +670,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			var soc_restore_copy: Dictionary = (wsoc_state_v as Dictionary).duplicate(true)
 			if hub_restored_society:
 				soc_restore_copy.erase("living_society_v2")
+				if soc_restore_copy.get("data", null) is Dictionary:
+					(soc_restore_copy["data"] as Dictionary).erase("living_society_v2")
 			var soc_err: Error = int(soc_svc_r.call("restore_state", soc_restore_copy)) as Error
 			if soc_err != OK:
 				return make_rollback_failure("world_society_restore_failed", "Failed to restore WorldSocietyService state", target_path)
@@ -1393,7 +1399,8 @@ func validate_save_candidate(env: Dictionary) -> Dictionary:
 		var wsoc_v: Variant = env.get("world_society_state", null)
 		if not (wsoc_v is Dictionary):
 			return {"ok": false, "reason": "invalid_world_society_state", "error": "world_society_state must be a Dictionary"}
-		var pop_chk: Variant = (wsoc_v as Dictionary).get("npc_population", null)
+		var wsoc_data: Dictionary = ((wsoc_v as Dictionary).get("data", wsoc_v) as Dictionary) if ((wsoc_v as Dictionary).get("data", null) is Dictionary) else (wsoc_v as Dictionary)
+		var pop_chk: Variant = wsoc_data.get("npc_population", null)
 		if pop_chk is Dictionary and not (pop_chk as Dictionary).is_empty():
 			var pd_pop: Dictionary = pop_chk as Dictionary
 			if int(pd_pop.get("version", 0)) != 1 or int(pd_pop.get("count", 0)) <= 0 or str(pd_pop.get("roster_digest", "")).strip_edges().is_empty() or not (pd_pop.get("focus", null) is Dictionary):
@@ -1403,7 +1410,8 @@ func validate_save_candidate(env: Dictionary) -> Dictionary:
 		var wcb_v: Variant = env.get("world_combat_state", null)
 		if not (wcb_v is Dictionary):
 			return {"ok": false, "reason": "invalid_world_combat_state", "error": "world_combat_state must be a Dictionary"}
-		if (wcb_v as Dictionary).has("companion_stances") and not ((wcb_v as Dictionary)["companion_stances"] is Dictionary):
+		var wcb_data: Dictionary = ((wcb_v as Dictionary).get("data", wcb_v) as Dictionary) if ((wcb_v as Dictionary).get("data", null) is Dictionary) else (wcb_v as Dictionary)
+		if wcb_data.has("companion_stances") and not (wcb_data["companion_stances"] is Dictionary):
 			return {"ok": false, "reason": "invalid_companion_stances", "error": "world_combat_state.companion_stances must be a Dictionary"}
 
 	if env.has("world_interaction_state"):

@@ -1750,12 +1750,13 @@ func grant_origin_outfit(recipe: Dictionary) -> void:
 
 func cleanup_character_v2_runtime() -> void:
 	var w: Variant = _world()
-	if w != null and w.hud != null and is_instance_valid(w.hud):
-		if w.hud.has_method("is_character_customizer_open") and bool(w.hud.call("is_character_customizer_open")):
-			w.hud.call("close_character_customizer", true)
-		if w.hud.has_method("get_character_customizer"):
-			var cust: Variant = w.hud.call("get_character_customizer")
-			if cust is Node and is_instance_valid(cust):
+	var hud_v: Variant = w.get("hud") if (w != null and is_instance_valid(w)) else null
+	if hud_v != null and is_instance_valid(hud_v):
+		if hud_v.has_method("is_character_customizer_open") and bool(hud_v.call("is_character_customizer_open")):
+			hud_v.call("close_character_customizer", true)
+		if hud_v.has_method("get_character_customizer"):
+			var cust: Variant = hud_v.call("get_character_customizer")
+			if is_instance_valid(cust) and cust is Node:
 				if (cust as Node).has_method("cleanup"):
 					(cust as Node).call("cleanup")
 	if _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):

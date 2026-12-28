@@ -308,9 +308,12 @@ func activate_npc_population_crowd(count: int = 1000, options: Dictionary = {}) 
 	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("spawn_npc_population"):
 		return {"ok": false, "reason": "npc_ecology_unavailable"}
 	var w: Variant = _world()
-	var seed_val: int = int(options.get("world_seed", int(w._world_seed) if w != null else (_context.world_seed if _context != null else 20261221)))
-	var quality_tier: String = str(options.get("quality", str(w._quality_tier) if w != null else (_context.quality_tier if _context != null else "High")))
-	var hour_f: float = float(options.get("world_hours", float(w._world_minutes) / 60.0 if w != null else 8.5))
+	var w_seed: Variant = w.get("_world_seed") if (w != null and is_instance_valid(w)) else null
+	var w_tier: Variant = w.get("_quality_tier") if (w != null and is_instance_valid(w)) else null
+	var w_mins: Variant = w.get("_world_minutes") if (w != null and is_instance_valid(w)) else null
+	var seed_val: int = int(options.get("world_seed", int(w_seed) if w_seed != null else (_context.world_seed if _context != null else 20261221)))
+	var quality_tier: String = str(options.get("quality", str(w_tier) if (w_tier != null and not str(w_tier).is_empty()) else (_context.quality_tier if _context != null else "High")))
+	var hour_f: float = float(options.get("world_hours", float(w_mins) / 60.0 if w_mins != null else 8.5))
 	var spawn_opts: Dictionary = {
 		"world_seed": seed_val,
 		"quality": quality_tier,

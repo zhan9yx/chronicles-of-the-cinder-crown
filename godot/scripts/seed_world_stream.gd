@@ -160,6 +160,7 @@ var _trimmed_civil_works_ids: Dictionary = {}
 var _trimmed_civil_works_tris: int = 0
 var _depressed_terrain_chunk_rids: Dictionary = {}
 var _depressed_terrain_chunk_verts: int = 0
+var _corridor_cleanup_accum: float = 0.0
 var _live_urban_seg_envs_cache: Array[Dictionary] = []
 
 const V05_LOCKED_LANDMARK_IDS: Array[String] = [
@@ -1277,10 +1278,15 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 		_district_streamer.update_streaming(camera_pos, _active_quality_tier, delta, false)
 
 	_update_world_stream_shadow_and_lod_budget(camera_pos, _active_quality_tier, false)
-	_update_wilderness_postroad_relief_streaming(camera_pos, false, 240.0)
+	_update_wilderness_postroad_relief_streaming(camera_pos, delta <= 0.0, 240.0)
 	if not _live_urban_corridor_specs.is_empty():
-		trim_intruding_civil_works_approaches()
-		depress_intruding_terrain_voxel_chunks()
+		var run_corridor_pass: bool = delta <= 0.0 or _corridor_cleanup_accum <= 0.0
+		if delta > 0.0:
+			_corridor_cleanup_accum -= delta
+		if run_corridor_pass:
+			_corridor_cleanup_accum = 0.25
+			trim_intruding_civil_works_approaches()
+			depress_intruding_terrain_voxel_chunks()
 
 	var dt: float = clampf(delta, 0.0, 0.1)
 	if dt <= 0.0:

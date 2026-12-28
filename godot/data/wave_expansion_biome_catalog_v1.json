@@ -62,7 +62,7 @@
       "alp_ironthorn_pass_gatehouse_arch",
       "alp_snowpeak_signal_beacon_bastion",
       "alp_whitehorn_ancestral_cairn_temple",
-      "alt_frostpeak_glacial_mirror_shrine",
+      "altar_frostpeak_glacial_mirror_shrine",
       "art_ironthorn_tanners_hiderack_workshop",
       "bcn_alpine_chainfire_signal_spire",
       "bnd_alpine_raider_pass_barricade",
@@ -185,7 +185,7 @@
       "wrk_alpine_granite_quarry_derrick"
     ],
     "amber_canyon_badlands": [
-      "alt_sunspire_astral_zenith_focus_dais",
+      "altar_sunspire_astral_zenith_focus_dais",
       "arc_copperanvil_aether_coil_relay_pylon",
       "art_sunspire_glassblowers_dome_atelier",
       "bcn_cinder_watchward_obsidian_spire",
@@ -306,7 +306,7 @@
     ],
     "ancient_dense_pinewood": [
       "agr_woodland_apiary_honey_house",
-      "alt_silverwoods_worldseed_grove_altar",
+      "altar_silverwoods_worldseed_grove_altar",
       "arc_emeraldbough_leyline_standing_nexus",
       "art_silverwoods_weavers_loom_cottage",
       "bdr_silverwoods_living_border_arch",
@@ -499,7 +499,7 @@
       "crt_cinder_obsidian_hellhound_alpha"
     ],
     "cinder_charred_thicket": [
-      "alt_cinder_flamecrown_summoning_dais",
+      "altar_cinder_flamecrown_summoning_dais",
       "bcn_cinder_watchward_obsidian_spire",
       "boss_cinder_abyss_cracked_throne",
       "cfam_cinder_cult_acolyte",
@@ -565,7 +565,7 @@
       "npc_frt_cinder_ashwatcher_ranger"
     ],
     "cinder_slag_sanctum": [
-      "alt_cinder_flamecrown_summoning_dais",
+      "altar_cinder_flamecrown_summoning_dais",
       "trl_cinder_ashphoenix_plume_brazier"
     ],
     "citadel_bastions": [
@@ -774,7 +774,7 @@
       "pet_copperanvil_clockwork_pup"
     ],
     "copperanvil_thunder_mesa": [
-      "alt_copperanvil_stormcall_coil_pedestal"
+      "altar_copperanvil_stormcall_coil_pedestal"
     ],
     "dawn_heartlands": [
       "gld_morningstar_heraldry_tapestry_stand",
@@ -1018,7 +1018,7 @@
       "wys_alpine_frostgate_cairn_waystone"
     ],
     "frostpeak_glacier_basin": [
-      "alt_frostpeak_glacial_mirror_shrine"
+      "altar_frostpeak_glacial_mirror_shrine"
     ],
     "frozen_pass": [
       "crt_alpine_borealis_dire_wolf_alpha",
@@ -1497,7 +1497,7 @@
       "wrk_silverwoods_glassblower_kiln_pavilion"
     ],
     "silverwoods_sacred_glade": [
-      "alt_silverwoods_worldseed_grove_altar",
+      "altar_silverwoods_worldseed_grove_altar",
       "trl_silverwoods_worldroot_seed_reliquary"
     ],
     "skeleton_sunken_crypt_camp": [
@@ -1610,7 +1610,7 @@
       "crt_auto_sunspire_bronze_walker_turret"
     ],
     "sunspire_zenith_plateau": [
-      "alt_sunspire_astral_zenith_focus_dais",
+      "altar_sunspire_astral_zenith_focus_dais",
       "trl_sunspire_solarprism_mirror_obelisk"
     ],
     "survey_tunnels": [
@@ -1633,7 +1633,7 @@
       "art_sta_alchemist_field_distillery"
     ],
     "terracotta_canyon": [
-      "alt_copperanvil_stormcall_coil_pedestal",
+      "altar_copperanvil_stormcall_coil_pedestal",
       "arc_copperanvil_aether_coil_relay_pylon",
       "arn_gladiator_wheel_weapon_rack",
       "bdr_copperanvil_canyon_railhead_gate",
@@ -2177,7 +2177,7 @@
       "rng_cinder_obsidian_scout_signal_cache"
     ],
     "cinder_abyss_cult": [
-      "alt_cinder_flamecrown_summoning_dais",
+      "altar_cinder_flamecrown_summoning_dais",
       "bcn_cinder_watchward_obsidian_spire",
       "cnd_ash_wastes_bone_and_iron_barricade",
       "cnd_basalt_cinder_watch_citadel",
@@ -2213,7 +2213,7 @@
     ],
     "commonwealth_copperanvil": [
       "alp_glacier_ice_crystal_mine_head",
-      "alt_copperanvil_stormcall_coil_pedestal",
+      "altar_copperanvil_stormcall_coil_pedestal",
       "arc_copperanvil_aether_coil_relay_pylon",
       "arc_wep_tempest_copper_coil_staff",
       "arm_copperanvil_runed_dwarven_harness",
@@ -2519,7 +2519,7 @@
     ],
     "concord_emerald_bough": [
       "agr_woodland_apiary_honey_house",
-      "alt_silverwoods_worldseed_grove_altar",
+      "altar_silverwoods_worldseed_grove_altar",
       "arc_emeraldbough_leyline_standing_nexus",
       "arc_wep_emerald_briar_heart_staff",
       "arm_emerald_warden_leafscale_stand",
@@ -3477,7 +3477,7 @@
       "alp_ironthorn_pass_gatehouse_arch",
       "alp_snowpeak_signal_beacon_bastion",
       "alp_whitehorn_ancestral_cairn_temple",
-      "alt_frostpeak_glacial_mirror_shrine",
+      "altar_frostpeak_glacial_mirror_shrine",
       "arc_wep_runestone_basalt_greatstaff",
       "arm_ironthorn_vanguard_brigandine_stand",
       "arn_colosseum_bronze_war_gong",
@@ -4412,7 +4412,7 @@
       "wnd_mistfen_petrified_spirit_root_arch"
     ],
     "neutral_steppe_nomad_khanate": [
-      "alt_sunspire_astral_zenith_focus_dais",
+      "altar_sunspire_astral_zenith_focus_dais",
       "art_sta_camp_cook_spit_and_prep_bench",
       "art_sta_tanner_hide_stretching_frame",
       "bld_desert_curved_sun_scimitar",
@@ -6976,11 +6976,11 @@
       ],
       "assetCount": 5,
       "assetIds": [
-        "alt_cinder_flamecrown_summoning_dais",
-        "alt_copperanvil_stormcall_coil_pedestal",
-        "alt_frostpeak_glacial_mirror_shrine",
-        "alt_silverwoods_worldseed_grove_altar",
-        "alt_sunspire_astral_zenith_focus_dais"
+        "altar_cinder_flamecrown_summoning_dais",
+        "altar_copperanvil_stormcall_coil_pedestal",
+        "altar_frostpeak_glacial_mirror_shrine",
+        "altar_silverwoods_worldseed_grove_altar",
+        "altar_sunspire_astral_zenith_focus_dais"
       ],
       "linkExports": [
         "ALTAR_LINKS"
@@ -25441,8 +25441,8 @@
         "DUNGEON_MONSTER_LINKS"
       ]
     },
-    "alt_cinder_flamecrown_summoning_dais": {
-      "id": "alt_cinder_flamecrown_summoning_dais",
+    "altar_cinder_flamecrown_summoning_dais": {
+      "id": "altar_cinder_flamecrown_summoning_dais",
       "name": "烬渊焰冠黑曜召王祭坛",
       "nameEn": "Cinder Flamecrown Summoning Dais",
       "packId": "pack_elemental_altars_and_summoning_shrines",
@@ -25484,8 +25484,8 @@
         "ALTAR_LINKS"
       ]
     },
-    "alt_copperanvil_stormcall_coil_pedestal": {
-      "id": "alt_copperanvil_stormcall_coil_pedestal",
+    "altar_copperanvil_stormcall_coil_pedestal": {
+      "id": "altar_copperanvil_stormcall_coil_pedestal",
       "name": "铜砧雷柱双塔唤暴祭台",
       "nameEn": "Copperanvil Stormcall Coil Pedestal",
       "packId": "pack_elemental_altars_and_summoning_shrines",
@@ -25527,8 +25527,8 @@
         "ALTAR_LINKS"
       ]
     },
-    "alt_frostpeak_glacial_mirror_shrine": {
-      "id": "alt_frostpeak_glacial_mirror_shrine",
+    "altar_frostpeak_glacial_mirror_shrine": {
+      "id": "altar_frostpeak_glacial_mirror_shrine",
       "name": "霜巅冰翼寒镜祈福神龛",
       "nameEn": "Frostpeak Glacial Mirror Shrine",
       "packId": "pack_elemental_altars_and_summoning_shrines",
@@ -25570,8 +25570,8 @@
         "ALTAR_LINKS"
       ]
     },
-    "alt_silverwoods_worldseed_grove_altar": {
-      "id": "alt_silverwoods_worldseed_grove_altar",
+    "altar_silverwoods_worldseed_grove_altar": {
+      "id": "altar_silverwoods_worldseed_grove_altar",
       "name": "银林盘根翠种灵木圣坛",
       "nameEn": "Silverwoods Worldseed Grove Altar",
       "packId": "pack_elemental_altars_and_summoning_shrines",
@@ -25613,8 +25613,8 @@
         "ALTAR_LINKS"
       ]
     },
-    "alt_sunspire_astral_zenith_focus_dais": {
-      "id": "alt_sunspire_astral_zenith_focus_dais",
+    "altar_sunspire_astral_zenith_focus_dais": {
+      "id": "altar_sunspire_astral_zenith_focus_dais",
       "name": "日冕星穹鎏月天枢祭坛",
       "nameEn": "Sunspire Astral Zenith Focus Dais",
       "packId": "pack_elemental_altars_and_summoning_shrines",

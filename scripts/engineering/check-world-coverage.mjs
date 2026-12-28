@@ -479,7 +479,13 @@ export function buildWorldCoverageReport({
     });
   }
 
-  for (const id of recipes.keys()) if (!seen.has(id)) errors.push(`Orphan landform recipe: ${id}`);
+  const expansionCatalogUrl = new URL('wave_expansion_biome_catalog_v1.json', dataDir);
+  const expansionAssetIds = fs.existsSync(expansionCatalogUrl)
+    ? new Set(Object.keys(readJson(expansionCatalogUrl).assets || {}))
+    : new Set();
+  for (const id of recipes.keys()) {
+    if (!seen.has(id) && !expansionAssetIds.has(id)) errors.push(`Orphan landform recipe: ${id}`);
+  }
   for (const id of tags.keys()) if (!seen.has(id)) errors.push(`Orphan world tag: ${id}`);
   for (const id of findings.keys()) if (!seen.has(id)) errors.push(`Orphan quality finding: ${id}`);
   for (const id of Object.keys(manifest.entries)) {

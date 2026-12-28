@@ -198,6 +198,11 @@ void fragment() {
 static var _shared_palette_shader: Shader = null
 static var _shared_atlas_palette_shader: Shader = null
 
+
+static func clear_static_cache() -> void:
+	_shared_palette_shader = null
+	_shared_atlas_palette_shader = null
+
 const PROTECTED_PIVOTS: Array = [
 	"pelvis",
 	"shoulder.L",
@@ -1045,7 +1050,8 @@ func _eval_procedural_action_pose(
 		_put_pose_eul(e, "forearm.R", Vector3(-0.64, 0.0, 0.0))
 	elif act == "dodge":
 		var u_d: float = sin(clampf(fposmod(t * 2.2, 1.0), 0.0, 1.0) * PI)
-		imp = Vector3(2.80 * u_d, -0.40 * u_d, -2.40 * u_d)
+		var imp_d: float = 0.25 + 0.75 * u_d
+		imp = Vector3(2.80 * imp_d, -0.40 * imp_d, -2.40 * imp_d)
 		pelv_off = Vector3(0.14 * u_d, -0.26 * h * u_d, 0.06 * u_d)
 		_put_pose_eul(e, "pelvis", Vector3(0.24 * u_d, -0.32 * u_d, 0.22 * u_d))
 		_put_pose_eul(e, "spine", Vector3(0.36 * u_d, -0.22 * u_d, 0.14 * u_d))
@@ -2275,13 +2281,13 @@ func apply_hair_coexistence(
 	for vkey_raw: Variant in _hair_variant_nodes.keys():
 		var vkey: String = str(vkey_raw)
 		var vnode: Variant = _hair_variant_nodes[vkey_raw]
-		if vnode is Node3D and is_instance_valid(vnode):
+		if is_instance_valid(vnode) and vnode is Node3D:
 			(vnode as Node3D).visible = (vkey == target_variant_key)
 
 	for rkey_raw: Variant in _hair_region_nodes.keys():
 		var rkey: String = str(rkey_raw)
 		var rnode: Variant = _hair_region_nodes[rkey_raw]
-		if rnode is Node3D and is_instance_valid(rnode):
+		if is_instance_valid(rnode) and rnode is Node3D:
 			var hide_this: bool = (not active_headwear_item_id.is_empty()) and active_hair_hidden_regions.has(rkey)
 			(rnode as Node3D).visible = not hide_this
 
@@ -2292,12 +2298,12 @@ func get_hair_coexistence_state() -> Dictionary:
 	var vis_map: Dictionary = {}
 	for vkey_raw: Variant in _hair_variant_nodes.keys():
 		var vnode: Variant = _hair_variant_nodes[vkey_raw]
-		if vnode is Node3D and is_instance_valid(vnode):
+		if is_instance_valid(vnode) and vnode is Node3D:
 			vis_map[str(vkey_raw)] = (vnode as Node3D).visible
 	var reg_vis: Dictionary = {}
 	for rkey_raw: Variant in _hair_region_nodes.keys():
 		var rnode: Variant = _hair_region_nodes[rkey_raw]
-		if rnode is Node3D and is_instance_valid(rnode):
+		if is_instance_valid(rnode) and rnode is Node3D:
 			reg_vis[str(rkey_raw)] = (rnode as Node3D).visible
 	return {
 		"saved_hairstyle_id": saved_hairstyle_id,

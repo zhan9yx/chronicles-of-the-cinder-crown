@@ -774,6 +774,15 @@ static var _hw_directional_atlas_16_bits: bool = false
 static var _hw_directional_atlas_initialized: bool = false
 static var _hw_soft_shadow_quality: int = -1
 
+
+static func clear_static_cache() -> void:
+	_target_states.clear()
+	_calibration_config_cache.clear()
+	_calibration_config_cache_path = ""
+	_last_sun_light_ref = null
+	_last_world_env_ref = null
+	_last_env_root_ref = null
+
 # Instance weak bindings for `capture_effective_lighting_state()` and calibrated application
 # (strictly WeakRef, NEVER strong Node/Resource references -> 0 orphan leaks).
 var _bound_sun_ref: WeakRef = null

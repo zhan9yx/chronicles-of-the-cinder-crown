@@ -5,6 +5,9 @@ import { resolve_use, USE_KINDS } from '../lib/preview-routes.mjs';
 export const LANDFORM_CATALOG_PATH = fileURLToPath(new URL(
   '../../../data/worldgen/landforms/catalog.v1.json', import.meta.url,
 ));
+export const WAVE_EXPANSION_LANDFORM_CATALOG_PATH = fileURLToPath(new URL(
+  '../../../data/worldgen/landforms/wave_expansion_catalog.v1.json', import.meta.url,
+));
 export const QUALITY_FINDINGS_PATH = fileURLToPath(new URL(
   '../../../data/asset_standards/quality_findings.v1.json', import.meta.url,
 ));
@@ -33,13 +36,12 @@ export const VALID_WORLD_BAKE_ROUTES = Object.freeze([
 ]);
 export const VALID_WORLD_BAKE_ROUTE_SET = new Set(VALID_WORLD_BAKE_ROUTES);
 
-export function readLandformRecipes(filename = LANDFORM_CATALOG_PATH) {
-  if (!fs.existsSync(filename)) return new Map();
+function loadLandformRecipeFile(filename, byId) {
+  if (!fs.existsSync(filename)) return;
   const catalog = JSON.parse(fs.readFileSync(filename, 'utf8'));
   if (catalog.schemaVersion !== 1 || !Array.isArray(catalog.entries)) {
     throw new Error(`Invalid landform catalog: ${filename}`);
   }
-  const byId = new Map();
   for (const recipe of catalog.entries) {
     if (typeof recipe.assetId !== 'string' || !recipe.assetId || byId.has(recipe.assetId) ||
         !['landform_prototype', 'world_scale'].includes(recipe.scaleSemantic) ||
@@ -47,6 +49,14 @@ export function readLandformRecipes(filename = LANDFORM_CATALOG_PATH) {
       throw new Error(`Invalid landform recipe: ${recipe.assetId}`);
     }
     byId.set(recipe.assetId, recipe);
+  }
+}
+
+export function readLandformRecipes(filename = LANDFORM_CATALOG_PATH, { includeExpansion = true } = {}) {
+  const byId = new Map();
+  loadLandformRecipeFile(filename, byId);
+  if (includeExpansion && filename === LANDFORM_CATALOG_PATH && fs.existsSync(WAVE_EXPANSION_LANDFORM_CATALOG_PATH)) {
+    loadLandformRecipeFile(WAVE_EXPANSION_LANDFORM_CATALOG_PATH, byId);
   }
   return byId;
 }

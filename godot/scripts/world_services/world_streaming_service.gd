@@ -3264,7 +3264,7 @@ func teardown_world_streaming_nodes() -> void:
 	_using_track_b4_terrain = false
 	_v6_refined_streaming_active = false
 
-	if w != null:
+	if w != null and is_instance_valid(w) and w.has_method("cancel_visual_tour_v7"):
 		w.call("cancel_visual_tour_v7")
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
 		if _v7_visual_site_active and _v7_site_revision_id > 0:

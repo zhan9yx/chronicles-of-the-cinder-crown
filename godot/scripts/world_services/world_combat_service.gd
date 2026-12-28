@@ -1498,7 +1498,7 @@ func step_combat_and_focus_fx(delta: float) -> void:
 
 	var fx_dt: float = delta * clampf(time_scale, 0.05, 1.0)
 	if _pending_spell_stage_count > 0:
-		_step_pending_spell_stages(fx_dt)
+		_step_pending_spell_stages(delta)
 
 	if _blade_ribbon_timer > 0.0:
 		_blade_ribbon_timer = maxf(0.0, _blade_ribbon_timer - fx_dt)

@@ -2764,6 +2764,10 @@ static func set_expansion_catalog_service(service: RefCounted) -> void:
 	_expansion_catalog_service = service
 
 
+static func clear_static_cache() -> void:
+	_expansion_catalog_service = null
+
+
 static func _derive_expansion_lair_tier(danger_tier: int) -> String:
 	var clamped: int = clampi(danger_tier, 0, 5)
 	if clamped <= 1:

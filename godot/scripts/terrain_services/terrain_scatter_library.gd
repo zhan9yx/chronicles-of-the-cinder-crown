@@ -192,6 +192,10 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 # is never invoked redundantly across pools, chunks, or streamer instances.
 static var _lod0_asset_mesh_cache: Dictionary = {}
 
+
+static func clear_static_cache() -> void:
+	_lod0_asset_mesh_cache.clear()
+
 var _scatter_meshes: Dictionary = {}
 var _scatter_materials: Dictionary = {}
 var _foliage_wind_materials: Array[ShaderMaterial] = []

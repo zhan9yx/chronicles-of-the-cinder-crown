@@ -119,7 +119,7 @@ func _apply_species(race: String, bare: bool, fitted: bool) -> Dictionary:
 	var is_split := race in SPLIT_SPECIES
 	var separate := is_split or fitted
 	var use_aasimar_species := race == Wardrobe.AASIMAR and not fitted
-	var replace := (
+	var replace: bool = (
 		not _species_body
 		or _species_body.get_meta("r6_body_race_id", "") != race
 		or fitted != _fitted

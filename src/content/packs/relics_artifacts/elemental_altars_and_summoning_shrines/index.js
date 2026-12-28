@@ -22,11 +22,11 @@ import {
 } from '../../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { VOXEL_SIZE_METERS } from './helpers.js';
-import * as flamecrownMod from './alt_cinder_flamecrown_summoning_dais.js';
-import * as glacialMod from './alt_frostpeak_glacial_mirror_shrine.js';
-import * as stormcallMod from './alt_copperanvil_stormcall_coil_pedestal.js';
-import * as worldseedMod from './alt_silverwoods_worldseed_grove_altar.js';
-import * as astralMod from './alt_sunspire_astral_zenith_focus_dais.js';
+import * as flamecrownMod from './altar_cinder_flamecrown_summoning_dais.js';
+import * as glacialMod from './altar_frostpeak_glacial_mirror_shrine.js';
+import * as stormcallMod from './altar_copperanvil_stormcall_coil_pedestal.js';
+import * as worldseedMod from './altar_silverwoods_worldseed_grove_altar.js';
+import * as astralMod from './altar_sunspire_astral_zenith_focus_dais.js';
 
 export const PACK_ID = 'pack_elemental_altars_and_summoning_shrines';
 export const PACK_VERSION = '1.0.0';
@@ -63,7 +63,7 @@ const MODULES = Object.freeze({
  * polity owner, element school, emissive beacon signature, and dry-shell invariants.
  */
 export const ALTAR_LINKS = Object.freeze({
-  alt_cinder_flamecrown_summoning_dais: Object.freeze({
+  altar_cinder_flamecrown_summoning_dais: Object.freeze({
     biomeKey: 'cinder_charred_thicket',
     primarySubBiome: 'cinder_charred_thicket',
     subBiomes: Object.freeze(['cinder_charred_thicket', 'cinder_slag_sanctum']),
@@ -82,7 +82,7 @@ export const ALTAR_LINKS = Object.freeze({
     spacingHintM: 240,
     guildPlateRank: 'A',
   }),
-  alt_frostpeak_glacial_mirror_shrine: Object.freeze({
+  altar_frostpeak_glacial_mirror_shrine: Object.freeze({
     biomeKey: 'alpine_frost_ridge',
     primarySubBiome: 'alpine_frost_ridge',
     subBiomes: Object.freeze(['alpine_frost_ridge', 'frostpeak_glacier_basin']),
@@ -101,7 +101,7 @@ export const ALTAR_LINKS = Object.freeze({
     spacingHintM: 220,
     guildPlateRank: 'A',
   }),
-  alt_copperanvil_stormcall_coil_pedestal: Object.freeze({
+  altar_copperanvil_stormcall_coil_pedestal: Object.freeze({
     biomeKey: 'terracotta_canyon',
     primarySubBiome: 'terracotta_canyon',
     subBiomes: Object.freeze(['terracotta_canyon', 'copperanvil_thunder_mesa']),
@@ -120,7 +120,7 @@ export const ALTAR_LINKS = Object.freeze({
     spacingHintM: 220,
     guildPlateRank: 'B',
   }),
-  alt_silverwoods_worldseed_grove_altar: Object.freeze({
+  altar_silverwoods_worldseed_grove_altar: Object.freeze({
     biomeKey: 'ancient_dense_pinewood',
     primarySubBiome: 'ancient_dense_pinewood',
     subBiomes: Object.freeze(['ancient_dense_pinewood', 'silverwoods_sacred_glade']),
@@ -139,7 +139,7 @@ export const ALTAR_LINKS = Object.freeze({
     spacingHintM: 200,
     guildPlateRank: 'B',
   }),
-  alt_sunspire_astral_zenith_focus_dais: Object.freeze({
+  altar_sunspire_astral_zenith_focus_dais: Object.freeze({
     biomeKey: 'amber_canyon_badlands',
     primarySubBiome: 'amber_canyon_badlands',
     subBiomes: Object.freeze(['amber_canyon_badlands', 'sunspire_zenith_plateau']),
@@ -162,7 +162,7 @@ export const ALTAR_LINKS = Object.freeze({
 
 const ENTRY_SPECS = Object.freeze([
   {
-    id: 'alt_cinder_flamecrown_summoning_dais',
+    id: 'altar_cinder_flamecrown_summoning_dais',
     name: '烬渊焰冠黑曜召王祭坛',
     nameEn: 'Cinder Flamecrown Summoning Dais',
     alignmentAspect: 'corrupted',
@@ -179,7 +179,7 @@ const ENTRY_SPECS = Object.freeze([
     ],
   },
   {
-    id: 'alt_frostpeak_glacial_mirror_shrine',
+    id: 'altar_frostpeak_glacial_mirror_shrine',
     name: '霜巅冰翼寒镜祈福神龛',
     nameEn: 'Frostpeak Glacial Mirror Shrine',
     alignmentAspect: 'blessed',
@@ -196,7 +196,7 @@ const ENTRY_SPECS = Object.freeze([
     ],
   },
   {
-    id: 'alt_copperanvil_stormcall_coil_pedestal',
+    id: 'altar_copperanvil_stormcall_coil_pedestal',
     name: '铜砧雷柱双塔唤暴祭台',
     nameEn: 'Copperanvil Stormcall Coil Pedestal',
     alignmentAspect: 'ancient_golden_kingdom',
@@ -213,7 +213,7 @@ const ENTRY_SPECS = Object.freeze([
     ],
   },
   {
-    id: 'alt_silverwoods_worldseed_grove_altar',
+    id: 'altar_silverwoods_worldseed_grove_altar',
     name: '银林盘根翠种灵木圣坛',
     nameEn: 'Silverwoods Worldseed Grove Altar',
     alignmentAspect: 'blessed',
@@ -230,7 +230,7 @@ const ENTRY_SPECS = Object.freeze([
     ],
   },
   {
-    id: 'alt_sunspire_astral_zenith_focus_dais',
+    id: 'altar_sunspire_astral_zenith_focus_dais',
     name: '日冕星穹鎏月天枢祭坛',
     nameEn: 'Sunspire Astral Zenith Focus Dais',
     alignmentAspect: 'ancient_golden_kingdom',

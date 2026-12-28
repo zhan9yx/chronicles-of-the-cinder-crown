@@ -1,5 +1,5 @@
 /**
- * @file alt_sunspire_astral_zenith_focus_dais.js
+ * @file altar_sunspire_astral_zenith_focus_dais.js
  * Altar 5: Amber Canyon Badlands stepped ochre sandstone celestial altar
  * topped by a carved gilded-bronze crescent cradle holding a blazing
  * cerulean-and-gold astral zenith star.
@@ -32,7 +32,7 @@ import {
 } from './helpers.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
-export const entryId = 'alt_sunspire_astral_zenith_focus_dais';
+export const entryId = 'altar_sunspire_astral_zenith_focus_dais';
 export const MATERIAL_KEYS = Object.freeze(['stone', 'ashlar', 'brass', 'emissive_rune']);
 export { VOXEL_SIZE_METERS };
 

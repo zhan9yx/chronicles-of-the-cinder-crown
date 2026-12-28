@@ -545,7 +545,7 @@ function astralOrreryScepter(vs) {
     wrapHex: 0x9cb4e0,
     bandHex: 0x10142a,
     ferruleHex: 0xd4a442,
-    baseMat: MAT.FUR,
+    baseMat: MAT.LEATHER,
     wrapMat: MAT.SILK,
     ferruleMat: MAT.BRASS,
     wrapPitch: 2.8,
