@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/modular_snap_kit.v1.schema.json",
+  "title": "Modular Infrastructure Snap-Kit Sidecar Metadata Schema v1",
+  "description": "Canonical pure-data modularKit contract embedded in catalog .meta.json sidecars for zero-stretch, hollow-walkable Lego snap assembly across all 6 infrastructure families.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "family",
+    "kitId",
+    "cultureId",
+    "role",
+    "profileId",
+    "spanM",
+    "widthM",
+    "voxelPitchM",
+    "originMode",
+    "joinRule",
+    "deckY",
+    "snapSockets",
+    "walkableSurfaces",
+    "solidColliders",
+    "hollowClearances"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Frozen schema version for modularKit sidecar metadata."
+    },
+    "family": {
+      "$ref": "#/$defs/family",
+      "description": "Infrastructure family among the 6 canonical snap-kit domains."
+    },
+    "kitId": {
+      "type": "string",
+      "pattern": "^kit_[a-z][a-z0-9_]{2,79}$",
+      "description": "Unique kit identifier grouping mutually snap-compatible pieces."
+    },
+    "cultureId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,47}$",
+      "description": "Polity or architectural culture identifier (e.g. greyharbor, dawncrest, whitebirch, ironvein, frostgate)."
+    },
+    "role": {
+      "$ref": "#/$defs/moduleRole",
+      "description": "Structural assembly role of this piece within its kit."
+    },
+    "profileId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,63}$",
+      "description": "Canonical cross-section profile ID required to match across mating sockets."
+    },
+    "spanM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 64,
+      "description": "Primary module span along local +X in meters (exact multiple of 2.0m for repeatable linear bays)."
+    },
+    "widthM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 64,
+      "description": "Outer module cross-section width along local Z in meters."
+    },
+    "heightM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 64,
+      "description": "Optional overall outer module height along local Y in meters."
+    },
+    "voxelPitchM": {
+      "enum": [0.0625, 0.03125],
+      "description": "Locked voxel pitch in meters: 0.0625m for macro infrastructure (Families 1-5), 0.03125m or 0.0625m for rural barriers (Family 6)."
+    },
+    "originMode": {
+      "const": "bottom_center",
+      "description": "Bottom-center local origin with x in [-spanM/2, +spanM/2], y=0 at datum, z in [-widthM/2, +widthM/2]."
+    },
+    "joinRule": {
+      "$ref": "#/$defs/joinRule",
+      "description": "Flush end-face mating convention preventing double-pilaster overlap and Z-fighting."
+    },
+    "deckY": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 64,
+      "description": "Primary walkable deck or roadway elevation above module y=0 datum in meters."
+    },
+    "clearWidthM": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 64,
+      "description": "Clear unobstructed walkable width between parapets or walls in meters."
+    },
+    "clearHeadroomM": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 64,
+      "description": "Minimum clear vertical headroom in meters through arches, tunnels, or underpasses."
+    },
+    "pierExtenderId": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9_]{2,95}$",
+      "description": "Catalog entry ID of the non-stretched vertical Pier_Shaft slice stacked beneath pier_down sockets."
+    },
+    "pierFootId": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9_]{2,95}$",
+      "description": "Catalog entry ID of the flared Pier_Foot_Plinth collar seated at riverbed/terrain contact."
+    },
+    "pierStepM": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0,
+      "maximum": 16,
+      "description": "Vertical tile height in meters of each stacked Pier_Shaft segment (default 4.0m)."
+    },
+    "slopeDeltaYM": {
+      "type": "number",
+      "minimum": -16,
+      "maximum": 16,
+      "description": "Optional elevation change from start socket to end socket on sloped arcades or stepped walls."
+    },
+    "stairSpec": {
+      "$ref": "#/$defs/stairSpec",
+      "description": "Required step geometry metadata for stair_terrace flights aligned to SeedStreetBuilder constants."
+    },
+    "snapSockets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/snapSocket" },
+      "description": "Deterministic socket transforms defining flush mating planes and vertical pier anchors."
+    },
+    "walkableSurfaces": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/walkableSurface" },
+      "description": "Local-space walkable deck, rampart, quay, or landing slab AABBs synthesized into compound Jolt BoxShape3D colliders."
+    },
+    "solidColliders": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/solidCollider" },
+      "description": "Local-space structural solid AABBs (parapets, piers, walls, posts) strictly disjoint from hollowClearances."
+    },
+    "hollowClearances": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/hollowClearance" },
+      "description": "Local-space open pass-through volumes (bridge arches, arcade walkways, gatehouse tunnels) guaranteed 100% collider-free."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "family": { "enum": ["bridge", "arcade", "wall_aqueduct", "stair_terrace", "quay_pier"] }
+        }
+      },
+      "then": {
+        "properties": {
+          "voxelPitchM": { "const": 0.0625 },
+          "joinRule": { "const": "half_pier_symmetric" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "family": { "const": "rural_barrier" }
+        }
+      },
+      "then": {
+        "properties": {
+          "joinRule": { "const": "left_post_mortise" }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "family": {
+      "enum": [
+        "bridge",
+        "arcade",
+        "wall_aqueduct",
+        "stair_terrace",
+        "quay_pier",
+        "rural_barrier"
+      ]
+    },
+    "joinRule": {
+      "enum": [
+        "half_pier_symmetric",
+        "left_post_mortise"
+      ]
+    },
+    "moduleRole": {
+      "enum": [
+        "abutment_start",
+        "abutment_end",
+        "mid_span",
+        "center_feature",
+        "pier_cap",
+        "pier_shaft",
+        "pier_foot",
+        "end_portal",
+        "mid_bay",
+        "corner_90",
+        "t_junction",
+        "slope_bay",
+        "gatehouse",
+        "corner_bastion",
+        "curtain_mid",
+        "wall_stair",
+        "ruin_end",
+        "hillside_intake",
+        "bottom_landing",
+        "flight_6x3",
+        "flight_4x2",
+        "mid_landing",
+        "top_balustrade",
+        "retaining_flank",
+        "shore_ramp",
+        "quay_mid",
+        "stair_slip",
+        "bollard_crane_bay",
+        "pier_deck_mid",
+        "t_mooring_head",
+        "crane_bay",
+        "end_post",
+        "straight_4m",
+        "straight_2m",
+        "gate_opening_2m",
+        "adapter"
+      ]
+    },
+    "socketRole": {
+      "enum": [
+        "start",
+        "end",
+        "corner_l",
+        "corner_r",
+        "pier_down",
+        "stair_top",
+        "stair_bottom",
+        "branch_mid"
+      ]
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    },
+    "snapSocket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role", "pos", "normal", "up", "profileId", "deckY"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,47}$"
+        },
+        "role": { "$ref": "#/$defs/socketRole" },
+        "pos": { "$ref": "#/$defs/vec3" },
+        "normal": { "$ref": "#/$defs/vec3" },
+        "up": { "$ref": "#/$defs/vec3" },
+        "profileId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,63}$"
+        },
+        "deckY": {
+          "type": "number",
+          "minimum": -16,
+          "maximum": 64
+        },
+        "clearWidthM": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "minEmbedM": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 16
+        }
+      }
+    },
+    "walkableSurface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "min", "max", "surfaceKind"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,47}$"
+        },
+        "min": { "$ref": "#/$defs/vec3" },
+        "max": { "$ref": "#/$defs/vec3" },
+        "surfaceKind": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,47}$"
+        }
+      }
+    },
+    "solidCollider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "min", "max"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,47}$"
+        },
+        "min": { "$ref": "#/$defs/vec3" },
+        "max": { "$ref": "#/$defs/vec3" },
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,47}$"
+        }
+      }
+    },
+    "hollowClearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "min", "max", "kind"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,47}$"
+        },
+        "min": { "$ref": "#/$defs/vec3" },
+        "max": { "$ref": "#/$defs/vec3" },
+        "kind": {
+          "enum": [
+            "river_or_road",
+            "pedestrian_arcade",
+            "gatehouse_tunnel",
+            "stair_portal",
+            "navigation_channel",
+            "dry_aqueduct_flume",
+            "gate_passage"
+          ]
+        }
+      }
+    },
+    "stairSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["riserM", "treadM", "riserCount", "riseM", "runM"],
+      "properties": {
+        "riserM": { "const": 0.1875 },
+        "treadM": { "const": 0.375 },
+        "riserCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "riseM": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3.001
+        },
+        "runM": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 6.001
+        }
+      }
+    }
+  }
+}
