@@ -36,7 +36,12 @@ import { galleryQualityExclusions } from '../../src/dev/showcase/ShowcaseWorldTa
 import { extractPackIndexRecord } from './showcase-index-worker.mjs';
 import { collectPackQualityIndex } from '../engineering/check-asset-quality-regression.mjs';
 import { readQualityFindings } from '../export/world-bake/routes.mjs';
-import { auditGalleryWorldTags, readGalleryWorldTags, WORLD_TAGS_PATH } from './gallery-world-tags.mjs';
+import {
+  auditGalleryWorldTags,
+  readGalleryWorldTags,
+  WAVE_EXPANSION_CATALOG_PATH,
+  WORLD_TAGS_PATH,
+} from './gallery-world-tags.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -468,7 +473,7 @@ export async function buildCatalogIndex({
 } = {}) {
   const startedAt = performance.now();
   const absRoot = path.resolve(root);
-  const worldTagsById = readGalleryWorldTags(absRoot);
+  const worldTagsById = readGalleryWorldTags(absRoot, { includeWaveExpansion: true });
   const manifestPath = path.join(absRoot, 'src/content/packs/manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const baseUrl = pathToFileURL(path.join(absRoot, 'src/content/packs/PackRegistry.js')).href;
@@ -868,6 +873,7 @@ export function showcaseIndexesPlugin(options = {}) {
           posix.endsWith('/src/core/asset_runtime/WorldAssetPolicy.js') ||
           posix.endsWith('/src/domain/dining/ThermalStatus.js') ||
           posix.endsWith(`/${WORLD_TAGS_PATH}`) ||
+          posix.endsWith(`/${WAVE_EXPANSION_CATALOG_PATH}`) ||
           posix.endsWith('/data/asset_standards/quality_findings.v1.json') ||
           posix.endsWith('/scripts/engineering/check-asset-quality-regression.mjs')
         ) {
