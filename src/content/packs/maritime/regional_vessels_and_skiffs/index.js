@@ -295,7 +295,7 @@ function normalizeEntry(item) {
     bounds,
     colliders,
     interactionSockets: mod.interactionSockets ?? Object.freeze([]),
-    atomicSpec: null,
+    ...(mod.atomicSpec ? { atomicSpec: mod.atomicSpec } : {}),
     fluidContainers: Object.freeze([]),
     fluidSources: Object.freeze([]),
     budget,
