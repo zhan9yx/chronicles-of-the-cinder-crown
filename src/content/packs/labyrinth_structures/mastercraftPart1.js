@@ -3123,7 +3123,7 @@ export const LABYRINTH_V3_CONFIGS = {
   c1_lab_enclave_deep_forge_rail_outpost: laLabyrinthSpec(la35EnclaveDeepForgeRailOutpost, [189, 168, 141]),
   c1_lab_enclave_shadow_caravan_delver_camp: laLabyrinthSpec(la35EnclaveShadowCaravanDelverCamp, [158, 151, 142]),
   c1_lab_enclave_sporelight_myconid_wharf: laLabyrinthSpec(la35EnclaveSporelightMyconidWharf, [145, 124, 134]),
-  c1_lab_enclave_sunken_crown_cistern_ward: laLabyrinthSpec(la35EnclaveSunkenCrownCisternWard, [169, 145, 159]),
+  c1_lab_enclave_sunken_crown_cistern_ward: laLabyrinthSpec(la35EnclaveSunkenCrownCisternWard, [169, 136, 159]),
   c1_lab_golden_country_hearth_farmhouse: laLabyrinthSpec(la35GoldenCountryHearthFarmhouse, [148, 177, 159]),
   c1_lab_karst_river_stonewheel_watermill: laLabyrinthSpec(la35KarstRiverStonewheelWatermill, [183, 164, 138]),
   c1_lab_monster_chef_ironpot_safehouse: laLabyrinthSpec(la35MonsterChefIronpotSafehouse, [135, 131, 129]),
