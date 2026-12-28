@@ -1,0 +1,5567 @@
+{
+  "schemaVersion": 1,
+  "specRef": "specs/assets/MOUNT_SADDLE_DECOUPLING_SPEC.md",
+  "auditedCatalogTotalEntries": 4090,
+  "auditedBaselineRegistryEntries": 3074,
+  "auditedPackCount": 331,
+  "summary": {
+    "totalRideableMounts": 115,
+    "bakedSaddleCount": 51,
+    "bareWildCount": 64,
+    "uniqueActiveBakedBuilderFiles": 34,
+    "swappableSaddleCount": 8,
+    "classBreakdown": {
+      "equine": {
+        "total": 17,
+        "baked": 13,
+        "bare": 4
+      },
+      "cervid": {
+        "total": 16,
+        "baked": 5,
+        "bare": 11
+      },
+      "camelid": {
+        "total": 7,
+        "baked": 6,
+        "bare": 1
+      },
+      "bovine_yak": {
+        "total": 12,
+        "baked": 3,
+        "bare": 9
+      },
+      "caprine_ram": {
+        "total": 10,
+        "baked": 4,
+        "bare": 6
+      },
+      "suid_boar": {
+        "total": 8,
+        "baked": 4,
+        "bare": 4
+      },
+      "canine_wolf": {
+        "total": 11,
+        "baked": 1,
+        "bare": 10
+      },
+      "ursine_bear": {
+        "total": 7,
+        "baked": 0,
+        "bare": 7
+      },
+      "proboscid_mammoth": {
+        "total": 7,
+        "baked": 0,
+        "bare": 7
+      },
+      "avian_exotic": {
+        "total": 20,
+        "baked": 15,
+        "bare": 5
+      }
+    }
+  },
+  "saddles": [
+    {
+      "id": "saddle_leather_scout",
+      "displayNameZh": "轻骑游侠皮鞍",
+      "displayNameEn": "Scout Leather Riding Saddle",
+      "polityId": "kingdom_morningstar",
+      "styleTag": "scout_light",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "leather_worn",
+        "fabric_velvet",
+        "brass_polished",
+        "wood_oak"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.075,
+      "features": [
+        "stitched_leather_tree",
+        "saddle_blanket",
+        "brass_stirrups",
+        "rolled_bedroll"
+      ]
+    },
+    {
+      "id": "saddle_morningstar_knight",
+      "displayNameZh": "晨星骑士纹章战鞍",
+      "displayNameEn": "Morningstar Heraldic War Saddle",
+      "polityId": "kingdom_morningstar",
+      "styleTag": "knight_war",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "leather_worn",
+        "fabric_velvet",
+        "brass_polished",
+        "forged_metal"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.09,
+      "features": [
+        "high_pommel_cantle",
+        "azure_gold_caparison",
+        "plated_stirrups",
+        "sunburst_medallions"
+      ]
+    },
+    {
+      "id": "saddle_caravan_pack",
+      "displayNameZh": "商队驼囊旅鞍",
+      "displayNameEn": "Caravan Pack & Hump Frame Saddle",
+      "polityId": "neutral_steppe_nomad_khanate",
+      "styleTag": "caravan_pack",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "wood_oak",
+        "fabric_velvet",
+        "leather_worn",
+        "brass_polished"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.1,
+      "features": [
+        "wooden_pack_frame",
+        "crimson_woven_rug",
+        "side_panniers_flasks",
+        "brass_caravan_bell"
+      ]
+    },
+    {
+      "id": "saddle_silverwoods_elven",
+      "displayNameZh": "银林精灵木雕鞍",
+      "displayNameEn": "Silverwoods Elven Carved Saddle",
+      "polityId": "concord_emerald_bough",
+      "styleTag": "elven_grace",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "wood_oak",
+        "fabric_velvet",
+        "forged_metal",
+        "leather_worn"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.08,
+      "features": [
+        "swept_pale_wood_arch",
+        "emerald_leaf_blanket",
+        "silver_stirrups"
+      ]
+    },
+    {
+      "id": "saddle_copperanvil_iron",
+      "displayNameZh": "铜砧铆铁重战鞍",
+      "displayNameEn": "Copperanvil Riveted Iron War Saddle",
+      "polityId": "commonwealth_copperanvil",
+      "styleTag": "dwarven_heavy",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "forged_metal",
+        "leather_worn",
+        "fabric_velvet",
+        "brass_polished"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.09,
+      "features": [
+        "riveted_iron_cantle_plates",
+        "crimson_quilted_pad",
+        "iron_cinch_buckles"
+      ]
+    },
+    {
+      "id": "saddle_frostgate_fur",
+      "displayNameZh": "霜门狼毛寒境鞍",
+      "displayNameEn": "Frostgate Wolf-Fur Tundra Saddle",
+      "polityId": "marches_ironthorn",
+      "styleTag": "frost_tundra",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "fur",
+        "leather_worn",
+        "wood_oak",
+        "brass_polished"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.085,
+      "features": [
+        "frost_wolf_fur_pelt",
+        "rawhide_cinch_straps",
+        "carved_horn_pommel",
+        "supply_pouch"
+      ]
+    },
+    {
+      "id": "saddle_steppe_nomad",
+      "displayNameZh": "草原彩毯游牧鞍",
+      "displayNameEn": "Steppe Nomad Patterned Saddle",
+      "polityId": "neutral_steppe_nomad_khanate",
+      "styleTag": "nomad_steppe",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "fabric_velvet",
+        "leather_worn",
+        "wood_oak",
+        "brass_polished"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.08,
+      "features": [
+        "geometric_wool_rug",
+        "horn_bow_case",
+        "braided_leather_straps"
+      ]
+    },
+    {
+      "id": "saddle_noble_ceremonial",
+      "displayNameZh": "贵族鎏金礼仪鞍",
+      "displayNameEn": "Noble Gilded Ceremonial Saddle",
+      "polityId": "kingdom_morningstar",
+      "styleTag": "noble_gilded",
+      "voxelSizeM": 0.025,
+      "materials": [
+        "fabric_velvet",
+        "brass_polished",
+        "leather_worn"
+      ],
+      "supportedHumpTypes": [
+        "none",
+        "single",
+        "double"
+      ],
+      "seatLiftM": 0.09,
+      "features": [
+        "crimson_velvet_seat",
+        "embossed_gold_filigree",
+        "tasselled_saddlecloth"
+      ]
+    }
+  ],
+  "mounts": [
+    {
+      "id": "c2_pet_pack_companion_burro",
+      "displayNameZh": "矮脚灰毛驴",
+      "category": "pet",
+      "packId": "pack_c2_pets_companions",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/pets/p3f_pack_companion_burro.js",
+      "activeBuilderFile": "src/content/packs/pets/p3f_pack_companion_burro.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddle blanket",
+        "saddlebags"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.012,
+      "boundsM": [
+        0.468,
+        1.164,
+        1.38
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.006,
+          0.168,
+          -0.138
+        ],
+        "torsoBackY": 0.804,
+        "saddleAnchorZ": -0.324,
+        "backLengthM": 0.502,
+        "torsoWidthM": 0.372,
+        "girthHeightM": 0.348,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c3_sk_fauna_steppe_wild_mustang",
+      "displayNameZh": "草原野骏马",
+      "category": "fauna",
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3f_steppe_wild_mustang.js",
+      "activeBuilderFile": "src/content/packs/fauna/steppe_and_canyon_wild_beasts/crt_steppe_painted_mustang_stallion.js",
+      "delegatedTo": "crt_steppe_painted_mustang_stallion",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.63,
+        2.01,
+        2.46
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.21,
+          0.0269
+        ],
+        "torsoBackY": 1.23,
+        "saddleAnchorZ": -0.0031,
+        "backLengthM": 0.8014,
+        "torsoWidthM": 0.45,
+        "girthHeightM": 0.48,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c4_wildlife_donkey",
+      "displayNameZh": "村镇毛驴",
+      "category": "fauna",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_donkey.js",
+      "activeBuilderFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_donkey.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.012,
+      "boundsM": [
+        0.396,
+        1.224,
+        1.428
+      ],
+      "boneCount": 22,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.006,
+          0.168,
+          -0.0682
+        ],
+        "torsoBackY": 0.852,
+        "saddleAnchorZ": -0.2422,
+        "backLengthM": 0.502,
+        "torsoWidthM": 0.348,
+        "girthHeightM": 0.36,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c5_pet_pack_grey_donkey",
+      "displayNameZh": "小灰驴",
+      "category": "pet",
+      "packId": "pack_c2_pets_companions",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/pets/p3f_pack_grey_donkey.js",
+      "activeBuilderFile": "src/content/packs/pets/p3f_pack_grey_donkey.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.0145,
+      "boundsM": [
+        0.5655,
+        1.479,
+        1.7835
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0073,
+          0.232,
+          -0.0987
+        ],
+        "torsoBackY": 0.986,
+        "saddleAnchorZ": -0.309,
+        "backLengthM": 0.6212,
+        "torsoWidthM": 0.5365,
+        "girthHeightM": 0.4785,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_barded_warhorse",
+      "displayNameZh": "重甲战马",
+      "category": "creature",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_barded_warhorse.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_morningstar_barded_destrier_warhorse.js",
+      "delegatedTo": "crt_morningstar_barded_destrier_warhorse",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "cantle",
+        "stirrup",
+        "leatherseat",
+        "caparison",
+        "war-saddle",
+        "披衣",
+        "战鞍",
+        "马衣"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.78,
+        2.13,
+        2.4
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.45,
+          0.0426
+        ],
+        "torsoBackY": 1.47,
+        "saddleAnchorZ": -0.1074,
+        "backLengthM": 0.8467,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.78,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_dapple_saddle_horse",
+      "displayNameZh": "灰鬃鞍马",
+      "category": "fauna",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_dapple_saddle_horse.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_stp_armored_steppe_steed.js",
+      "delegatedTo": "mnt_stp_armored_steppe_steed",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "马鞍",
+        "木鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.68,
+        1.86,
+        2.3
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.04,
+          0.34,
+          0.0258
+        ],
+        "torsoBackY": 1.36,
+        "saddleAnchorZ": -0.1242,
+        "backLengthM": 0.5242,
+        "torsoWidthM": 0.6,
+        "girthHeightM": 0.66,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c8_rnch_hardy_grey_pack_mule",
+      "displayNameZh": "耐力灰驮骡",
+      "category": "fauna",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_hardy_grey_pack_mule.js",
+      "activeBuilderFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_hardy_grey_pack_mule.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pack saddle"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.013,
+      "boundsM": [
+        0.507,
+        1.352,
+        1.599
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0065,
+          0.26,
+          -0.0772
+        ],
+        "torsoBackY": 1.001,
+        "saddleAnchorZ": -0.2917,
+        "backLengthM": 0.57,
+        "torsoWidthM": 0.403,
+        "girthHeightM": 0.468,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_copperplate_gear_steed",
+      "displayNameZh": "铜甲机巧驹",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_copperplate_gear_steed.js",
+      "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_copperplate_gear_steed.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "stirrups",
+        "riding saddle"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.52,
+        1.72,
+        1.76
+      ],
+      "boneCount": 26,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.02,
+          0.22,
+          -0.137
+        ],
+        "torsoBackY": 1.26,
+        "saddleAnchorZ": -0.217,
+        "backLengthM": 0.6048,
+        "torsoWidthM": 0.4,
+        "girthHeightM": 0.46,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_greysail_twinsaddle_mule",
+      "displayNameZh": "灰帆双鞍骡",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_greysail_twinsaddle_mule.js",
+      "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_greysail_twinsaddle_mule.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "twinsaddle",
+        "saddle pad",
+        "panniers",
+        "双鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.014,
+      "boundsM": [
+        0.546,
+        1.526,
+        1.792
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.007,
+          0.252,
+          0.1197
+        ],
+        "torsoBackY": 1.078,
+        "saddleAnchorZ": -0.1463,
+        "backLengthM": 0.6421,
+        "torsoWidthM": 0.406,
+        "girthHeightM": 0.462,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_silvermane_plate_steed",
+      "displayNameZh": "银鬃重甲驹",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_silvermane_plate_steed.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_morningstar_barded_destrier_warhorse.js",
+      "delegatedTo": "crt_morningstar_barded_destrier_warhorse",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "cantle",
+        "stirrup",
+        "leatherseat",
+        "caparison",
+        "war-saddle",
+        "披衣",
+        "战鞍",
+        "马衣"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.78,
+        2.13,
+        2.4
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.45,
+          0.0426
+        ],
+        "torsoBackY": 1.47,
+        "saddleAnchorZ": -0.1074,
+        "backLengthM": 0.8467,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.78,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_horse_saddle_domestic",
+      "displayNameZh": "家养乘骑骏马",
+      "category": "pet",
+      "packId": "pack_fauna_creature_families_core",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/creature_families_core/fam_horse_domestic.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_morningstar_barded_destrier_warhorse.js",
+      "delegatedTo": "crt_morningstar_barded_destrier_warhorse",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "cantle",
+        "stirrup",
+        "leatherseat",
+        "caparison",
+        "war-saddle",
+        "披衣",
+        "战鞍",
+        "马衣"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.78,
+        2.13,
+        2.4
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.45,
+          0.0426
+        ],
+        "torsoBackY": 1.47,
+        "saddleAnchorZ": -0.1074,
+        "backLengthM": 0.8467,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.78,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_crypt_skeletal_war_steed",
+      "displayNameZh": "墓穴骸骨战马",
+      "category": "creature",
+      "packId": "pack_undead_and_necropolis_legion",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/undead_and_necropolis_legion/crt_crypt_skeletal_war_steed.js",
+      "activeBuilderFile": "src/content/packs/fauna/undead_and_necropolis_legion/crt_crypt_skeletal_war_steed.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "caparison"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.658,
+        1.82,
+        2.212
+      ],
+      "boneCount": 13,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.021,
+          0.224,
+          0.0524
+        ],
+        "torsoBackY": 1.232,
+        "saddleAnchorZ": -0.1016,
+        "backLengthM": 0.6209,
+        "torsoWidthM": 0.546,
+        "girthHeightM": 0.588,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_morningstar_barded_destrier_warhorse",
+      "displayNameZh": "晨星披甲战马",
+      "category": "fauna",
+      "packId": "pack_armored_war_mounts_and_steeds",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_morningstar_barded_destrier_warhorse.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_morningstar_barded_destrier_warhorse.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "cantle",
+        "stirrup",
+        "leatherseat",
+        "caparison",
+        "war-saddle",
+        "披衣",
+        "战鞍",
+        "马衣"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.78,
+        2.13,
+        2.4
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.45,
+          0.0426
+        ],
+        "torsoBackY": 1.47,
+        "saddleAnchorZ": -0.1074,
+        "backLengthM": 0.8467,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.78,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_morningstar_knight",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_mount_cinder_ashmane_nightmare",
+      "displayNameZh": "余烬烈鬃噩梦战马",
+      "category": "fauna",
+      "packId": "pack_mythic_mounts_and_celestial_steeds",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_cinder_ashmane_nightmare.js",
+      "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_cinder_ashmane_nightmare.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "stirrups",
+        "pommel",
+        "leatherseat",
+        "war-saddle",
+        "战鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.031,
+      "boundsM": [
+        0.744,
+        2.294,
+        2.573
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.496,
+          0.044
+        ],
+        "torsoBackY": 1.581,
+        "saddleAnchorZ": -0.0645,
+        "backLengthM": 0.8749,
+        "torsoWidthM": 0.682,
+        "girthHeightM": 0.806,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_mount_silverwoods_starlight_unicorn",
+      "displayNameZh": "银林星辉独角兽",
+      "category": "fauna",
+      "packId": "pack_mythic_mounts_and_celestial_steeds",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_silverwoods_starlight_unicorn.js",
+      "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_silverwoods_starlight_unicorn.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "stirrups",
+        "saddleseat",
+        "caparison"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.72,
+        2.37,
+        2.43
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.48,
+          0.0274
+        ],
+        "torsoBackY": 1.5,
+        "saddleAnchorZ": -0.1076,
+        "backLengthM": 0.8316,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.75,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_noble_ceremonial",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_steppe_painted_mustang_stallion",
+      "displayNameZh": "风原栗白花斑野马",
+      "category": "fauna",
+      "packId": "pack_steppe_and_canyon_wild_beasts",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/steppe_and_canyon_wild_beasts/crt_steppe_painted_mustang_stallion.js",
+      "activeBuilderFile": "src/content/packs/fauna/steppe_and_canyon_wild_beasts/crt_steppe_painted_mustang_stallion.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.63,
+        2.01,
+        2.46
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.21,
+          0.0269
+        ],
+        "torsoBackY": 1.23,
+        "saddleAnchorZ": -0.0031,
+        "backLengthM": 0.8014,
+        "torsoWidthM": 0.45,
+        "girthHeightM": 0.48,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_stp_armored_steppe_steed",
+      "displayNameZh": "披甲草原战马",
+      "category": "fauna",
+      "packId": "pack_regional_mounts_and_packbeasts",
+      "mountClass": "equine",
+      "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_stp_armored_steppe_steed.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_stp_armored_steppe_steed.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "马鞍",
+        "木鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.68,
+        1.86,
+        2.3
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.04,
+          0.34,
+          0.0258
+        ],
+        "torsoBackY": 1.36,
+        "saddleAnchorZ": -0.1242,
+        "backLengthM": 0.5242,
+        "torsoWidthM": 0.6,
+        "girthHeightM": 0.66,
+        "mountClass": "equine",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_fauna_forest_sika_deer",
+      "displayNameZh": "林间梅花鹿",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/b6_p2_forest_sika_deer.js",
+      "activeBuilderFile": "src/content/packs/fauna/highland_and_woodland_exotic_wildlife/crt_wld_meadow_spotted_fallow_buck.js",
+      "delegatedTo": "crt_wld_meadow_spotted_fallow_buck",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.025,
+      "boundsM": [
+        0.775,
+        1.8,
+        1.45
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0125,
+          0.175,
+          -0.1391
+        ],
+        "torsoBackY": 0.9,
+        "saddleAnchorZ": -0.2891,
+        "backLengthM": 0.5292,
+        "torsoWidthM": 0.375,
+        "girthHeightM": 0.325,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_fauna_tundra_antler_elk",
+      "displayNameZh": "苔原大麋鹿",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/b6_p2_tundra_antler_elk.js",
+      "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_alpine_glacier_antler_moose.js",
+      "delegatedTo": "crt_mount_alpine_glacier_antler_moose",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "leatherseat",
+        "saddle-blanket",
+        "pack-saddle",
+        "鞍毯",
+        "木鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        1.92,
+        2.72,
+        2.4
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.448,
+          0.1082
+        ],
+        "torsoBackY": 1.6,
+        "saddleAnchorZ": -0.1638,
+        "backLengthM": 0.9032,
+        "torsoWidthM": 0.768,
+        "girthHeightM": 0.768,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c4_wildlife_deer",
+      "displayNameZh": "林地无角母鹿",
+      "category": "fauna",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_deer.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_meadow_sunlit_whitetail_doe.js",
+      "delegatedTo": "crt_meadow_sunlit_whitetail_doe",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.476,
+        1.708,
+        1.624
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.168,
+          0.0234
+        ],
+        "torsoBackY": 1.008,
+        "saddleAnchorZ": -0.1446,
+        "backLengthM": 0.635,
+        "torsoWidthM": 0.364,
+        "girthHeightM": 0.364,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c5_fau_forest_spotted_deer",
+      "displayNameZh": "林鹿",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/b6_p2_forest_spotted_deer.js",
+      "activeBuilderFile": "src/content/packs/fauna/highland_and_woodland_exotic_wildlife/crt_wld_meadow_spotted_fallow_buck.js",
+      "delegatedTo": "crt_wld_meadow_spotted_fallow_buck",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.025,
+      "boundsM": [
+        0.775,
+        1.8,
+        1.45
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0125,
+          0.175,
+          -0.1391
+        ],
+        "torsoBackY": 0.9,
+        "saddleAnchorZ": -0.2891,
+        "backLengthM": 0.5292,
+        "torsoWidthM": 0.375,
+        "girthHeightM": 0.325,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mhe_frosthorn_stag",
+      "displayNameZh": "霜角古鹿",
+      "category": "creature",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_frosthorn_stag.js",
+      "activeBuilderFile": "src/content/packs/fauna/deep_forest_and_fey_creatures/crt_silverwoods_crystal_antler_elder_stag.js",
+      "delegatedTo": "crt_silverwoods_crystal_antler_elder_stag",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.53,
+        2.61,
+        2.1
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.33,
+          -0.0938
+        ],
+        "torsoBackY": 1.41,
+        "saddleAnchorZ": -0.1238,
+        "backLengthM": 0.756,
+        "torsoWidthM": 0.45,
+        "girthHeightM": 0.57,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_antlered_stag_mount",
+      "displayNameZh": "巨角牡鹿",
+      "category": "fauna",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_antlered_stag_mount.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_silverwoods_armored_royal_elk_steed.js",
+      "delegatedTo": "crt_silverwoods_armored_royal_elk_steed",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "stirrups",
+        "stirrup",
+        "saddle cloth"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.62,
+        2.61,
+        2.19
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.39,
+          -0.2513
+        ],
+        "torsoBackY": 1.44,
+        "saddleAnchorZ": -0.4463,
+        "backLengthM": 0.8014,
+        "torsoWidthM": 0.6,
+        "girthHeightM": 0.6,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c8_end_thunderhoof_violetstag",
+      "displayNameZh": "雷蹄紫角鹿",
+      "category": "creature",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/b6_p2_thunderhoof_violetstag.js",
+      "activeBuilderFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_emerald_antler_forest_warden.js",
+      "delegatedTo": "crt_emerald_antler_forest_warden",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.034,
+      "boundsM": [
+        2.04,
+        3.298,
+        2.958
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.408,
+          -0.0829
+        ],
+        "torsoBackY": 1.7,
+        "saddleAnchorZ": -0.1339,
+        "backLengthM": 1.0796,
+        "torsoWidthM": 0.612,
+        "girthHeightM": 0.68,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_jadesaddle_grove_elk",
+      "displayNameZh": "翠鞍林间麋",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_jadesaddle_grove_elk.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_silverwoods_armored_royal_elk_steed.js",
+      "delegatedTo": "crt_silverwoods_armored_royal_elk_steed",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "stirrups",
+        "stirrup",
+        "saddle cloth"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.62,
+        2.61,
+        2.19
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.39,
+          -0.2513
+        ],
+        "torsoBackY": 1.44,
+        "saddleAnchorZ": -0.4463,
+        "backLengthM": 0.8014,
+        "torsoWidthM": 0.6,
+        "girthHeightM": 0.6,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_whiteear_snow_stag",
+      "displayNameZh": "白耳雪灵鹿",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_whiteear_snow_stag.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_megafauna_expansion/cfam_for_crowned_elder_stag.js",
+      "delegatedTo": "cfam_for_crowned_elder_stag",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        1.28,
+        2.28,
+        1.96
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.02,
+          0.24,
+          0.1662
+        ],
+        "torsoBackY": 1.32,
+        "saddleAnchorZ": -0.0738,
+        "backLengthM": 0.5141,
+        "torsoWidthM": 0.4,
+        "girthHeightM": 0.52,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_for_crowned_elder_stag",
+      "displayNameZh": "苔冠古森白鹿王",
+      "category": "fauna",
+      "packId": "pack_wilderness_megafauna_expansion",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/wilderness_megafauna_expansion/cfam_for_crowned_elder_stag.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_megafauna_expansion/cfam_for_crowned_elder_stag.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        1.28,
+        2.28,
+        1.96
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.02,
+          0.24,
+          0.1662
+        ],
+        "torsoBackY": 1.32,
+        "saddleAnchorZ": -0.0738,
+        "backLengthM": 0.5141,
+        "torsoWidthM": 0.4,
+        "girthHeightM": 0.52,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_emerald_antler_forest_warden",
+      "displayNameZh": "翠角森卫古鹿",
+      "category": "fauna",
+      "packId": "pack_primordial_biome_titans_and_beasts",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_emerald_antler_forest_warden.js",
+      "activeBuilderFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_emerald_antler_forest_warden.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.034,
+      "boundsM": [
+        2.04,
+        3.298,
+        2.958
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.408,
+          -0.0829
+        ],
+        "torsoBackY": 1.7,
+        "saddleAnchorZ": -0.1339,
+        "backLengthM": 1.0796,
+        "torsoWidthM": 0.612,
+        "girthHeightM": 0.68,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_meadow_sunlit_whitetail_doe",
+      "displayNameZh": "暖阳白尾母鹿",
+      "category": "fauna",
+      "packId": "pack_wilderness_prey_and_herds",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_meadow_sunlit_whitetail_doe.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_meadow_sunlit_whitetail_doe.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.476,
+        1.708,
+        1.624
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.168,
+          0.0234
+        ],
+        "torsoBackY": 1.008,
+        "saddleAnchorZ": -0.1446,
+        "backLengthM": 0.635,
+        "torsoWidthM": 0.364,
+        "girthHeightM": 0.364,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_mount_alpine_glacier_antler_moose",
+      "displayNameZh": "凛峰霜角巨驼鹿",
+      "category": "fauna",
+      "packId": "pack_mythic_mounts_and_celestial_steeds",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_alpine_glacier_antler_moose.js",
+      "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_alpine_glacier_antler_moose.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "leatherseat",
+        "saddle-blanket",
+        "pack-saddle",
+        "鞍毯",
+        "木鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        1.92,
+        2.72,
+        2.4
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.448,
+          0.1082
+        ],
+        "torsoBackY": 1.6,
+        "saddleAnchorZ": -0.1638,
+        "backLengthM": 0.9032,
+        "torsoWidthM": 0.768,
+        "girthHeightM": 0.768,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_silverwoods_armored_royal_elk_steed",
+      "displayNameZh": "银林御冕巨鹿",
+      "category": "fauna",
+      "packId": "pack_armored_war_mounts_and_steeds",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_silverwoods_armored_royal_elk_steed.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_silverwoods_armored_royal_elk_steed.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "stirrups",
+        "stirrup",
+        "saddle cloth"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.62,
+        2.61,
+        2.19
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.39,
+          -0.2513
+        ],
+        "torsoBackY": 1.44,
+        "saddleAnchorZ": -0.4463,
+        "backLengthM": 0.8014,
+        "torsoWidthM": 0.6,
+        "girthHeightM": 0.6,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_noble_ceremonial",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_silverwoods_crystal_antler_elder_stag",
+      "displayNameZh": "银林晶角古鹿",
+      "category": "fauna",
+      "packId": "pack_deep_forest_and_fey_creatures",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/deep_forest_and_fey_creatures/crt_silverwoods_crystal_antler_elder_stag.js",
+      "activeBuilderFile": "src/content/packs/fauna/deep_forest_and_fey_creatures/crt_silverwoods_crystal_antler_elder_stag.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.53,
+        2.61,
+        2.1
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.33,
+          -0.0938
+        ],
+        "torsoBackY": 1.41,
+        "saddleAnchorZ": -0.1238,
+        "backLengthM": 0.756,
+        "torsoWidthM": 0.45,
+        "girthHeightM": 0.57,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_wld_meadow_spotted_fallow_buck",
+      "displayNameZh": "草甸梅花掌角黇鹿",
+      "category": "fauna",
+      "packId": "pack_highland_and_woodland_exotic_wildlife",
+      "mountClass": "cervid",
+      "sourceFile": "src/content/packs/fauna/highland_and_woodland_exotic_wildlife/crt_wld_meadow_spotted_fallow_buck.js",
+      "activeBuilderFile": "src/content/packs/fauna/highland_and_woodland_exotic_wildlife/crt_wld_meadow_spotted_fallow_buck.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.025,
+      "boundsM": [
+        0.775,
+        1.8,
+        1.45
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0125,
+          0.175,
+          -0.1391
+        ],
+        "torsoBackY": 0.9,
+        "saddleAnchorZ": -0.2891,
+        "backLengthM": 0.5292,
+        "torsoWidthM": 0.375,
+        "girthHeightM": 0.325,
+        "mountClass": "cervid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c4_sk_fauna_bactrian_wool_camel",
+      "displayNameZh": "双峰绒驼",
+      "category": "fauna",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "mountClass": "camelid",
+      "sourceFile": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3f_bactrian_wool_camel.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
+      "delegatedTo": "crt_desert_armored_dune_camel_charger",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "pommel",
+        "saddle-blanket",
+        "saddle-frame",
+        "pannier",
+        "鞍毯"
+      ],
+      "speciesHumpType": "double",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.84,
+        2.1,
+        2.28
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.63,
+          -0.1221
+        ],
+        "torsoBackY": 1.68,
+        "saddleAnchorZ": -0.3621,
+        "backLengthM": 0.7862,
+        "torsoWidthM": 0.72,
+        "girthHeightM": 0.9,
+        "mountClass": "camelid",
+        "humpType": "single",
+        "humpClearance": 0.15,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_twin_hump_pack_camel",
+      "displayNameZh": "双峰驮驼",
+      "category": "fauna",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "camelid",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_twin_hump_pack_camel.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
+      "delegatedTo": "crt_desert_armored_dune_camel_charger",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "saddle-blanket",
+        "saddle-frame",
+        "pannier",
+        "鞍毯"
+      ],
+      "speciesHumpType": "double",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.84,
+        2.1,
+        2.28
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.63,
+          -0.1221
+        ],
+        "torsoBackY": 1.68,
+        "saddleAnchorZ": -0.3621,
+        "backLengthM": 0.7862,
+        "torsoWidthM": 0.72,
+        "girthHeightM": 0.9,
+        "mountClass": "camelid",
+        "humpType": "single",
+        "humpClearance": 0.15,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c8_rnch_gentle_fleece_alpaca",
+      "displayNameZh": "温顺绒羊驼",
+      "category": "pet",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "mountClass": "camelid",
+      "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_fleece_alpaca.js",
+      "activeBuilderFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_fleece_alpaca.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.013,
+      "boundsM": [
+        0.533,
+        1.326,
+        1.222
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0065,
+          0.234,
+          -0.0934
+        ],
+        "torsoBackY": 0.871,
+        "saddleAnchorZ": -0.1454,
+        "backLengthM": 0.4914,
+        "torsoWidthM": 0.481,
+        "girthHeightM": 0.481,
+        "mountClass": "camelid",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_coral_bay_camel",
+      "displayNameZh": "珊瑚海湾驼",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "camelid",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_coral_bay_camel.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
+      "delegatedTo": "crt_desert_armored_dune_camel_charger",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "pommel",
+        "saddle-blanket",
+        "saddle-frame",
+        "pannier",
+        "鞍毯"
+      ],
+      "speciesHumpType": "single",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.84,
+        2.1,
+        2.28
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.78,
+          -0.2313
+        ],
+        "torsoBackY": 1.83,
+        "saddleAnchorZ": -0.4713,
+        "backLengthM": 0.7862,
+        "torsoWidthM": 0.72,
+        "girthHeightM": 1.05,
+        "mountClass": "camelid",
+        "humpType": "single",
+        "humpClearance": 0.42,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.12,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_goldstripe_dune_camel",
+      "displayNameZh": "金纹沙海驼",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "camelid",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_goldstripe_dune_camel.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_des_caravan_dromedary_camel.js",
+      "delegatedTo": "mnt_des_caravan_dromedary_camel",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddle-blanket"
+      ],
+      "speciesHumpType": "single",
+      "voxelSizeM": 0.022,
+      "boundsM": [
+        0.99,
+        2.068,
+        2.178
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.011,
+          0.594,
+          0.0064
+        ],
+        "torsoBackY": 1.65,
+        "saddleAnchorZ": -0.3126,
+        "backLengthM": 0.5433,
+        "torsoWidthM": 0.902,
+        "girthHeightM": 0.924,
+        "mountClass": "camelid",
+        "humpType": "single",
+        "humpClearance": 0.308,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.12,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_desert_armored_dune_camel_charger",
+      "displayNameZh": "沙海披甲战驼",
+      "category": "fauna",
+      "packId": "pack_armored_war_mounts_and_steeds",
+      "mountClass": "camelid",
+      "sourceFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "saddle-blanket",
+        "saddle-frame",
+        "pannier",
+        "鞍毯"
+      ],
+      "speciesHumpType": "single",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.84,
+        2.1,
+        2.28
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.78,
+          -0.2313
+        ],
+        "torsoBackY": 1.83,
+        "saddleAnchorZ": -0.4713,
+        "backLengthM": 0.7862,
+        "torsoWidthM": 0.72,
+        "girthHeightM": 1.05,
+        "mountClass": "camelid",
+        "humpType": "single",
+        "humpClearance": 0.42,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.12,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_des_caravan_dromedary_camel",
+      "displayNameZh": "商队单峰骆驼",
+      "category": "fauna",
+      "packId": "pack_regional_mounts_and_packbeasts",
+      "mountClass": "camelid",
+      "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_des_caravan_dromedary_camel.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_des_caravan_dromedary_camel.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddle-blanket"
+      ],
+      "speciesHumpType": "single",
+      "voxelSizeM": 0.022,
+      "boundsM": [
+        0.99,
+        2.068,
+        2.178
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.011,
+          0.594,
+          0.0064
+        ],
+        "torsoBackY": 1.65,
+        "saddleAnchorZ": -0.3126,
+        "backLengthM": 0.5433,
+        "torsoWidthM": 0.902,
+        "girthHeightM": 0.924,
+        "mountClass": "camelid",
+        "humpType": "single",
+        "humpClearance": 0.308,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.12,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c11_mhb_mon_sulfur_twinhorn_bull",
+      "displayNameZh": "硫烟双角牛",
+      "category": "creature",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_sulfur_twinhorn_bull.js",
+      "activeBuilderFile": "src/content/packs/fauna/steppe_and_canyon_wild_beasts/crt_windscar_thunderhorn_bison_bull.js",
+      "delegatedTo": "crt_windscar_thunderhorn_bison_bull",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.41,
+        1.92,
+        2.22
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.54,
+          -0.1256
+        ],
+        "torsoBackY": 1.62,
+        "saddleAnchorZ": -0.2456,
+        "backLengthM": 0.8921,
+        "torsoWidthM": 0.93,
+        "girthHeightM": 1.05,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_fauna_plow_water_ox",
+      "displayNameZh": "河谷耕牛",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/b6_p2_plow_water_ox.js",
+      "activeBuilderFile": "src/content/packs/fauna/b6_p2_plow_water_ox.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.015,
+      "boundsM": [
+        1.185,
+        1.425,
+        2.34
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0075,
+          0.33,
+          -0.0384
+        ],
+        "torsoBackY": 1.275,
+        "saddleAnchorZ": -0.3534,
+        "backLengthM": 0.8543,
+        "torsoWidthM": 0.825,
+        "girthHeightM": 0.735,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c4_wildlife_cattle",
+      "displayNameZh": "牧场黄牛",
+      "category": "fauna",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_cattle.js",
+      "activeBuilderFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_cattle.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.0145,
+      "boundsM": [
+        0.7685,
+        1.392,
+        2.1316
+      ],
+      "boneCount": 24,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0072,
+          0.29,
+          -0.1994
+        ],
+        "torsoBackY": 1.247,
+        "saddleAnchorZ": -0.4822,
+        "backLengthM": 0.7527,
+        "torsoWidthM": 0.6527,
+        "girthHeightM": 0.6235,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mhe_redhorn_aurochs",
+      "displayNameZh": "赤角蛮牛",
+      "category": "creature",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_redhorn_aurochs.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_megafauna_expansion/cfam_stp_wild_aurochs_bull.js",
+      "delegatedTo": "cfam_stp_wild_aurochs_bull",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.022,
+      "boundsM": [
+        1.122,
+        1.738,
+        2.508
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.011,
+          0.616,
+          0.2159
+        ],
+        "torsoBackY": 1.628,
+        "saddleAnchorZ": -0.0041,
+        "backLengthM": 0.6542,
+        "torsoWidthM": 0.682,
+        "girthHeightM": 0.99,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_highland_pack_yak",
+      "displayNameZh": "高原牦牛",
+      "category": "fauna",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_highland_pack_yak.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_alp_frosthorn_pack_yak.js",
+      "delegatedTo": "mnt_alp_frosthorn_pack_yak",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "cargo panniers",
+        "wool blanket"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.98,
+        1.64,
+        2.2
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.01,
+          0.6,
+          0.3553
+        ],
+        "torsoBackY": 1.5,
+        "saddleAnchorZ": 0.1753,
+        "backLengthM": 0.5544,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 1.2,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c8_rnch_gentle_plow_draft_ox",
+      "displayNameZh": "温顺耕田牛",
+      "category": "fauna",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_plow_draft_ox.js",
+      "activeBuilderFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_plow_draft_ox.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.0155,
+      "boundsM": [
+        0.8835,
+        1.395,
+        2.2475
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0078,
+          0.3565,
+          -0.0805
+        ],
+        "torsoBackY": 1.333,
+        "saddleAnchorZ": -0.3517,
+        "backLengthM": 0.8359,
+        "torsoWidthM": 0.8216,
+        "girthHeightM": 0.7595,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c8_rnch_holstein_dairy_cow",
+      "displayNameZh": "黑白花奶牛",
+      "category": "fauna",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_holstein_dairy_cow.js",
+      "activeBuilderFile": "src/content/packs/fauna/pastoral_livestock_and_farm_animals/crt_rivervale_dappled_dairy_cow.js",
+      "delegatedTo": "crt_rivervale_dappled_dairy_cow",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        1.092,
+        1.54,
+        2.212
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.308,
+          -0.112
+        ],
+        "torsoBackY": 1.204,
+        "saddleAnchorZ": -0.238,
+        "backLengthM": 0.9032,
+        "torsoWidthM": 0.7,
+        "girthHeightM": 0.812,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_starspot_highland_yak",
+      "displayNameZh": "星斑高地牛",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_starspot_highland_yak.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_alp_frosthorn_pack_yak.js",
+      "delegatedTo": "mnt_alp_frosthorn_pack_yak",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "cargo panniers",
+        "wool blanket"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.98,
+        1.64,
+        2.2
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.01,
+          0.6,
+          0.3553
+        ],
+        "torsoBackY": 1.5,
+        "saddleAnchorZ": 0.1753,
+        "backLengthM": 0.5544,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 1.2,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_stp_wild_aurochs_bull",
+      "displayNameZh": "荒原巨角原牛公",
+      "category": "fauna",
+      "packId": "pack_wilderness_megafauna_expansion",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/wilderness_megafauna_expansion/cfam_stp_wild_aurochs_bull.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_megafauna_expansion/cfam_stp_wild_aurochs_bull.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.022,
+      "boundsM": [
+        1.122,
+        1.738,
+        2.508
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.011,
+          0.616,
+          0.2159
+        ],
+        "torsoBackY": 1.628,
+        "saddleAnchorZ": -0.0041,
+        "backLengthM": 0.6542,
+        "torsoWidthM": 0.682,
+        "girthHeightM": 0.99,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_rivervale_dappled_dairy_cow",
+      "displayNameZh": "河谷花斑奶牛",
+      "category": "fauna",
+      "packId": "pack_pastoral_livestock_and_farm_animals",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/pastoral_livestock_and_farm_animals/crt_rivervale_dappled_dairy_cow.js",
+      "activeBuilderFile": "src/content/packs/fauna/pastoral_livestock_and_farm_animals/crt_rivervale_dappled_dairy_cow.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        1.092,
+        1.54,
+        2.212
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.308,
+          -0.112
+        ],
+        "torsoBackY": 1.204,
+        "saddleAnchorZ": -0.238,
+        "backLengthM": 0.9032,
+        "torsoWidthM": 0.7,
+        "girthHeightM": 0.812,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_windscar_thunderhorn_bison_bull",
+      "displayNameZh": "风痕雷角野牛王",
+      "category": "fauna",
+      "packId": "pack_steppe_and_canyon_wild_beasts",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/steppe_and_canyon_wild_beasts/crt_windscar_thunderhorn_bison_bull.js",
+      "activeBuilderFile": "src/content/packs/fauna/steppe_and_canyon_wild_beasts/crt_windscar_thunderhorn_bison_bull.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.41,
+        1.92,
+        2.22
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.54,
+          -0.1256
+        ],
+        "torsoBackY": 1.62,
+        "saddleAnchorZ": -0.2456,
+        "backLengthM": 0.8921,
+        "torsoWidthM": 0.93,
+        "girthHeightM": 1.05,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_alp_frosthorn_pack_yak",
+      "displayNameZh": "霜角高山驮牦牛",
+      "category": "fauna",
+      "packId": "pack_regional_mounts_and_packbeasts",
+      "mountClass": "bovine_yak",
+      "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_alp_frosthorn_pack_yak.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_alp_frosthorn_pack_yak.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "cargo panniers",
+        "wool blanket"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.98,
+        1.64,
+        2.2
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.01,
+          0.6,
+          0.3553
+        ],
+        "torsoBackY": 1.5,
+        "saddleAnchorZ": 0.1753,
+        "backLengthM": 0.5544,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 1.2,
+        "mountClass": "bovine_yak",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c10_amb_alpine_bighorn_sheep",
+      "displayNameZh": "高山弯角岩羊",
+      "category": "fauna",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_alpine_bighorn_sheep.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_alpine_craghorn_ibex_buck.js",
+      "delegatedTo": "crt_alpine_craghorn_ibex_buck",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.93,
+        1.92,
+        1.77
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.24,
+          -0.1418
+        ],
+        "torsoBackY": 1.05,
+        "saddleAnchorZ": -0.3368,
+        "backLengthM": 0.7106,
+        "torsoWidthM": 0.45,
+        "girthHeightM": 0.45,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c4_wildlife_goat",
+      "displayNameZh": "岩坡山羊",
+      "category": "fauna",
+      "packId": "pack_fauna_creature_families_wildlife",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_goat.js",
+      "activeBuilderFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_goat.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.01,
+      "boundsM": [
+        0.35,
+        0.83,
+        1.14
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.005,
+          0.15,
+          -0.0431
+        ],
+        "torsoBackY": 0.64,
+        "saddleAnchorZ": -0.2131,
+        "backLengthM": 0.3881,
+        "torsoWidthM": 0.31,
+        "girthHeightM": 0.29,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c5_fau_cliff_mountain_goat",
+      "displayNameZh": "山羊",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/b6_p2_cliff_mountain_goat.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_alpine_craghorn_ibex_buck.js",
+      "delegatedTo": "crt_alpine_craghorn_ibex_buck",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.93,
+        1.92,
+        1.77
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.24,
+          -0.1418
+        ],
+        "torsoBackY": 1.05,
+        "saddleAnchorZ": -0.3368,
+        "backLengthM": 0.7106,
+        "torsoWidthM": 0.45,
+        "girthHeightM": 0.45,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_ironhorn_battle_ram",
+      "displayNameZh": "铁角战羊",
+      "category": "creature",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_ironhorn_battle_ram.js",
+      "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_copperanvil_armored_battle_ram.js",
+      "delegatedTo": "mnt_copperanvil_armored_battle_ram",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "saddlebags",
+        "saddle-cloth",
+        "赤鞍",
+        "战鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        1.008,
+        1.54,
+        2.044
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.42,
+          0.0619
+        ],
+        "torsoBackY": 1.26,
+        "saddleAnchorZ": -0.1201,
+        "backLengthM": 0.7338,
+        "torsoWidthM": 0.784,
+        "girthHeightM": 0.728,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c8_rnch_curved_horn_goat",
+      "displayNameZh": "弯角黑山羊",
+      "category": "fauna",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_curved_horn_goat.js",
+      "activeBuilderFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_curved_horn_goat.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.011,
+      "boundsM": [
+        0.451,
+        0.858,
+        1.254
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0055,
+          0.176,
+          0.0415
+        ],
+        "torsoBackY": 0.693,
+        "saddleAnchorZ": -0.1455,
+        "backLengthM": 0.4269,
+        "torsoWidthM": 0.385,
+        "girthHeightM": 0.341,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_redmane_crag_ram",
+      "displayNameZh": "赤鬃攀岩羊",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_redmane_crag_ram.js",
+      "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_karst_crystalback_dire_ram.js",
+      "delegatedTo": "crt_karst_crystalback_dire_ram",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "saddle-pad"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        1.312,
+        1.696,
+        2.144
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.016,
+          0.416,
+          0.0826
+        ],
+        "torsoBackY": 1.28,
+        "saddleAnchorZ": 0.0346,
+        "backLengthM": 0.7903,
+        "torsoWidthM": 0.8,
+        "girthHeightM": 0.768,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_alpine_craghorn_ibex_buck",
+      "displayNameZh": "岩角苍灰雄羱羊",
+      "category": "fauna",
+      "packId": "pack_wilderness_prey_and_herds",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_alpine_craghorn_ibex_buck.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_alpine_craghorn_ibex_buck.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.93,
+        1.92,
+        1.77
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.24,
+          -0.1418
+        ],
+        "torsoBackY": 1.05,
+        "saddleAnchorZ": -0.3368,
+        "backLengthM": 0.7106,
+        "torsoWidthM": 0.45,
+        "girthHeightM": 0.45,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_cinder_slag_horned_ram_behemoth",
+      "displayNameZh": "熔角煤羊巨兽",
+      "category": "fauna",
+      "packId": "pack_volcanic_and_obsidian_beasts",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/volcanic_and_obsidian_beasts/crt_cinder_slag_horned_ram_behemoth.js",
+      "activeBuilderFile": "src/content/packs/fauna/volcanic_and_obsidian_beasts/crt_cinder_slag_horned_ram_behemoth.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.38,
+        1.59,
+        1.95
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.51,
+          -0.2312
+        ],
+        "torsoBackY": 1.44,
+        "saddleAnchorZ": -0.3062,
+        "backLengthM": 0.7409,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.84,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_karst_crystalback_dire_ram",
+      "displayNameZh": "晶脊岩角巨羊",
+      "category": "fauna",
+      "packId": "pack_exotic_mounts_and_sky_creatures",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_karst_crystalback_dire_ram.js",
+      "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_karst_crystalback_dire_ram.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddle-pad"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        1.312,
+        1.696,
+        2.144
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.016,
+          0.416,
+          0.0826
+        ],
+        "torsoBackY": 1.28,
+        "saddleAnchorZ": 0.0346,
+        "backLengthM": 0.7903,
+        "torsoWidthM": 0.8,
+        "girthHeightM": 0.768,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_copperanvil_armored_battle_ram",
+      "displayNameZh": "铜砧赤鞍战羊",
+      "category": "fauna",
+      "packId": "pack_deepwell_and_frontier_exotic_mounts",
+      "mountClass": "caprine_ram",
+      "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_copperanvil_armored_battle_ram.js",
+      "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_copperanvil_armored_battle_ram.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "saddlebags",
+        "saddle-cloth",
+        "赤鞍",
+        "战鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        1.008,
+        1.54,
+        2.044
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.42,
+          0.0619
+        ],
+        "torsoBackY": 1.26,
+        "saddleAnchorZ": -0.1201,
+        "backLengthM": 0.7338,
+        "torsoWidthM": 0.784,
+        "girthHeightM": 0.728,
+        "mountClass": "caprine_ram",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c10_amb_broadleaf_wild_boar",
+      "displayNameZh": "阔叶林野猪",
+      "category": "fauna",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_broadleaf_wild_boar.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_emerald_bristleback_woodland_sow.js",
+      "delegatedTo": "crt_emerald_bristleback_woodland_sow",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.644,
+        1.092,
+        1.96
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.392,
+          -0.0158
+        ],
+        "torsoBackY": 0.98,
+        "saddleAnchorZ": -0.2678,
+        "backLengthM": 0.6915,
+        "torsoWidthM": 0.532,
+        "girthHeightM": 0.644,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c11_mhb_mon_ironmane_splitwood_boar",
+      "displayNameZh": "铁鬃裂木猪",
+      "category": "creature",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_ironmane_splitwood_boar.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_copperanvil_armored_war_boar.js",
+      "delegatedTo": "crt_copperanvil_armored_war_boar",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "war-saddle",
+        "鞍毯"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.02,
+        1.26,
+        2.19
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.39,
+          -0.0287
+        ],
+        "torsoBackY": 1.05,
+        "saddleAnchorZ": -0.1937,
+        "backLengthM": 0.8014,
+        "torsoWidthM": 0.78,
+        "girthHeightM": 0.72,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_fauna_bramble_wild_boar",
+      "displayNameZh": "林野棕毛野猪",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/fauna/b6_p2_bramble_wild_boar.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_emerald_bristleback_woodland_sow.js",
+      "delegatedTo": "crt_emerald_bristleback_woodland_sow",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.644,
+        1.092,
+        1.96
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.392,
+          -0.0158
+        ],
+        "torsoBackY": 0.98,
+        "saddleAnchorZ": -0.2678,
+        "backLengthM": 0.6915,
+        "torsoWidthM": 0.532,
+        "girthHeightM": 0.644,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mhe_obsidian_boar",
+      "displayNameZh": "黑曜野猪",
+      "category": "creature",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_obsidian_boar.js",
+      "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_orc_war_direboar.js",
+      "delegatedTo": "cfam_orc_war_direboar",
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [
+        "war-saddle",
+        "战鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.9,
+        1.36,
+        2.18
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.01,
+          0.46,
+          0.2112
+        ],
+        "torsoBackY": 1.14,
+        "saddleAnchorZ": 0.0612,
+        "backLengthM": 0.4738,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.78,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_boar_bramble_wild",
+      "displayNameZh": "荆棘巨獠狂猪",
+      "category": "fauna",
+      "packId": "pack_fauna_creature_families_core",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/fauna/creature_families_core/fam_boar_wild.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_emerald_bristleback_woodland_sow.js",
+      "delegatedTo": "crt_emerald_bristleback_woodland_sow",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.644,
+        1.092,
+        1.96
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.392,
+          -0.0158
+        ],
+        "torsoBackY": 0.98,
+        "saddleAnchorZ": -0.2678,
+        "backLengthM": 0.6915,
+        "torsoWidthM": 0.532,
+        "girthHeightM": 0.644,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_orc_war_direboar",
+      "displayNameZh": "红牙披甲战猪",
+      "category": "fauna",
+      "packId": "pack_faction_war_beasts",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/fauna/faction_war_beasts/cfam_orc_war_direboar.js",
+      "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_orc_war_direboar.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "war-saddle",
+        "战鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.9,
+        1.36,
+        2.18
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.01,
+          0.46,
+          0.2112
+        ],
+        "torsoBackY": 1.14,
+        "saddleAnchorZ": 0.0612,
+        "backLengthM": 0.4738,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.78,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_copperanvil_armored_war_boar",
+      "displayNameZh": "铜砧重甲战猪",
+      "category": "fauna",
+      "packId": "pack_armored_war_mounts_and_steeds",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_copperanvil_armored_war_boar.js",
+      "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_copperanvil_armored_war_boar.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "war-saddle",
+        "鞍毯"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.02,
+        1.26,
+        2.19
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.39,
+          -0.0287
+        ],
+        "torsoBackY": 1.05,
+        "saddleAnchorZ": -0.1937,
+        "backLengthM": 0.8014,
+        "torsoWidthM": 0.78,
+        "girthHeightM": 0.72,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_emerald_bristleback_woodland_sow",
+      "displayNameZh": "翠林赤鬃野母猪",
+      "category": "fauna",
+      "packId": "pack_wilderness_prey_and_herds",
+      "mountClass": "suid_boar",
+      "sourceFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_emerald_bristleback_woodland_sow.js",
+      "activeBuilderFile": "src/content/packs/fauna/wilderness_prey_and_herds/crt_emerald_bristleback_woodland_sow.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.644,
+        1.092,
+        1.96
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.392,
+          -0.0158
+        ],
+        "torsoBackY": 0.98,
+        "saddleAnchorZ": -0.2678,
+        "backLengthM": 0.6915,
+        "torsoWidthM": 0.532,
+        "girthHeightM": 0.644,
+        "mountClass": "suid_boar",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_silverwoods_elven",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c11_mhb_mon_frostfang_tundra_wolf",
+      "displayNameZh": "冰牙雪原狼",
+      "category": "creature",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_frostfang_tundra_wolf.js",
+      "activeBuilderFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_alpine_borealis_dire_wolf_alpha.js",
+      "delegatedTo": "crt_alpine_borealis_dire_wolf_alpha",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.033,
+      "boundsM": [
+        1.056,
+        1.815,
+        2.871
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.528,
+          -0.2765
+        ],
+        "torsoBackY": 1.485,
+        "saddleAnchorZ": -0.227,
+        "backLengthM": 0.9314,
+        "torsoWidthM": 0.528,
+        "girthHeightM": 0.759,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c11_mhb_mon_obsidian_bonecrush_hound",
+      "displayNameZh": "黑曜碎骨犬",
+      "category": "creature",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_obsidian_bonecrush_hound.js",
+      "activeBuilderFile": "src/content/packs/fauna/volcanic_and_obsidian_beasts/crt_cinder_obsidian_hellhound_alpha.js",
+      "delegatedTo": "crt_cinder_obsidian_hellhound_alpha",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.02,
+        1.62,
+        2.49
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.51,
+          0.1436
+        ],
+        "torsoBackY": 1.38,
+        "saddleAnchorZ": 0.2486,
+        "backLengthM": 0.7106,
+        "torsoWidthM": 0.72,
+        "girthHeightM": 0.75,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_fauna_northern_grey_wolf",
+      "displayNameZh": "北境灰狼",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/fauna/b6_p2_northern_grey_wolf.js",
+      "activeBuilderFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_alpine_borealis_dire_wolf_alpha.js",
+      "delegatedTo": "crt_alpine_borealis_dire_wolf_alpha",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.033,
+      "boundsM": [
+        1.056,
+        1.815,
+        2.871
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.528,
+          -0.2765
+        ],
+        "torsoBackY": 1.485,
+        "saddleAnchorZ": -0.227,
+        "backLengthM": 0.9314,
+        "torsoWidthM": 0.528,
+        "girthHeightM": 0.759,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_northland_frost_wolf",
+      "displayNameZh": "北境霜狼",
+      "category": "pet",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_northland_frost_wolf.js",
+      "activeBuilderFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_alpine_borealis_dire_wolf_alpha.js",
+      "delegatedTo": "crt_alpine_borealis_dire_wolf_alpha",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.033,
+      "boundsM": [
+        1.056,
+        1.815,
+        2.871
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.528,
+          -0.2765
+        ],
+        "torsoBackY": 1.485,
+        "saddleAnchorZ": -0.227,
+        "backLengthM": 0.9314,
+        "torsoWidthM": 0.528,
+        "girthHeightM": 0.759,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_dws_mon_cinder_twinhead_hound",
+      "displayNameZh": "灰烬双头猎犬",
+      "category": "creature",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/b6_p2_cinder_twinhead_hound.js",
+      "activeBuilderFile": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/b6_p2_cinder_twinhead_hound.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.036,
+      "boundsM": [
+        1.116,
+        1.548,
+        2.952
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.018,
+          0.288,
+          0.0472
+        ],
+        "torsoBackY": 1.116,
+        "saddleAnchorZ": -0.0248,
+        "backLengthM": 0.635,
+        "torsoWidthM": 0.54,
+        "girthHeightM": 0.54,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_frostblue_mane_wolf",
+      "displayNameZh": "霜蓝披毛狼",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_frostblue_mane_wolf.js",
+      "activeBuilderFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_alpine_borealis_dire_wolf_alpha.js",
+      "delegatedTo": "crt_alpine_borealis_dire_wolf_alpha",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.033,
+      "boundsM": [
+        1.056,
+        1.815,
+        2.871
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.528,
+          -0.2765
+        ],
+        "torsoBackY": 1.485,
+        "saddleAnchorZ": -0.227,
+        "backLengthM": 0.9314,
+        "torsoWidthM": 0.528,
+        "girthHeightM": 0.759,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_cinder_obsidian_hound",
+      "displayNameZh": "烬岩黑曜熔犬",
+      "category": "fauna",
+      "packId": "pack_faction_war_beasts",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/fauna/faction_war_beasts/cfam_cinder_obsidian_hound.js",
+      "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_cinder_obsidian_hound.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.62,
+        1.2,
+        1.98
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.01,
+          0.36,
+          0.1259
+        ],
+        "torsoBackY": 1.04,
+        "saddleAnchorZ": 0.0559,
+        "backLengthM": 0.4334,
+        "torsoWidthM": 0.46,
+        "girthHeightM": 0.58,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_goblin_armored_cave_wolf",
+      "displayNameZh": "地精铁额穴狼",
+      "category": "fauna",
+      "packId": "pack_faction_war_beasts",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/fauna/faction_war_beasts/cfam_goblin_armored_cave_wolf.js",
+      "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_goblin_armored_cave_wolf.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddle-pad"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.66,
+        1.16,
+        1.98
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.09,
+          0.2,
+          0.1987
+        ],
+        "torsoBackY": 0.9,
+        "saddleAnchorZ": 0.1687,
+        "backLengthM": 0.4133,
+        "torsoWidthM": 0.54,
+        "girthHeightM": 0.44,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_wolf_grey_pack",
+      "displayNameZh": "林缘灰狼",
+      "category": "fauna",
+      "packId": "pack_fauna_creature_families_core",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/fauna/creature_families_core/fam_wolf_pack.js",
+      "activeBuilderFile": "src/content/packs/fauna/creature_families_core/fam_wolf_pack.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.016,
+      "boundsM": [
+        0.432,
+        0.928,
+        1.792
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.008,
+          0.128,
+          -0.013
+        ],
+        "torsoBackY": 0.752,
+        "saddleAnchorZ": -0.141,
+        "backLengthM": 0.4274,
+        "torsoWidthM": 0.272,
+        "girthHeightM": 0.32,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_alpine_borealis_dire_wolf_alpha",
+      "displayNameZh": "极光冰脊雪原恐狼王",
+      "category": "fauna",
+      "packId": "pack_primordial_biome_titans_and_beasts",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_alpine_borealis_dire_wolf_alpha.js",
+      "activeBuilderFile": "src/content/packs/fauna/primordial_biome_titans_and_beasts/crt_alpine_borealis_dire_wolf_alpha.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.033,
+      "boundsM": [
+        1.056,
+        1.815,
+        2.871
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.528,
+          -0.2765
+        ],
+        "torsoBackY": 1.485,
+        "saddleAnchorZ": -0.227,
+        "backLengthM": 0.9314,
+        "torsoWidthM": 0.528,
+        "girthHeightM": 0.759,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_cinder_obsidian_hellhound_alpha",
+      "displayNameZh": "灰烬黑曜地狱犬王",
+      "category": "fauna",
+      "packId": "pack_volcanic_and_obsidian_beasts",
+      "mountClass": "canine_wolf",
+      "sourceFile": "src/content/packs/fauna/volcanic_and_obsidian_beasts/crt_cinder_obsidian_hellhound_alpha.js",
+      "activeBuilderFile": "src/content/packs/fauna/volcanic_and_obsidian_beasts/crt_cinder_obsidian_hellhound_alpha.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.02,
+        1.62,
+        2.49
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.51,
+          0.1436
+        ],
+        "torsoBackY": 1.38,
+        "saddleAnchorZ": 0.2486,
+        "backLengthM": 0.7106,
+        "torsoWidthM": 0.72,
+        "girthHeightM": 0.75,
+        "mountClass": "canine_wolf",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c11_mhb_mon_mossback_maul_bear",
+      "displayNameZh": "青苔重锤熊",
+      "category": "creature",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "mountClass": "ursine_bear",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_mossback_maul_bear.js",
+      "activeBuilderFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_mossback_maul_bear.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.025,
+      "boundsM": [
+        0.975,
+        1.3,
+        1.65
+      ],
+      "boneCount": 19,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          -0.0125,
+          0.275,
+          -0.0438
+        ],
+        "torsoBackY": 1,
+        "saddleAnchorZ": -0.3438,
+        "backLengthM": 0.5544,
+        "torsoWidthM": 0.625,
+        "girthHeightM": 0.575,
+        "mountClass": "ursine_bear",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_fauna_mountain_brown_bear",
+      "displayNameZh": "山林褐棕熊",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "ursine_bear",
+      "sourceFile": "src/content/packs/fauna/b6_p2_mountain_brown_bear.js",
+      "activeBuilderFile": "src/content/packs/fauna/b6_p2_mountain_brown_bear.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.86,
+        1.36,
+        2.34
+      ],
+      "boneCount": 22,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.01,
+          0.34,
+          -0.0237
+        ],
+        "torsoBackY": 1.2,
+        "saddleAnchorZ": -0.3737,
+        "backLengthM": 0.756,
+        "torsoWidthM": 0.7,
+        "girthHeightM": 0.82,
+        "mountClass": "ursine_bear",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mhe_mossback_bear",
+      "displayNameZh": "苔背岩熊",
+      "category": "creature",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "mountClass": "ursine_bear",
+      "sourceFile": "src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_c6_mossback_bear.js",
+      "activeBuilderFile": "src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_c6_mossback_bear.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        0.992,
+        1.408,
+        2.144
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.016,
+          0.576,
+          -0.054
+        ],
+        "torsoBackY": 1.344,
+        "saddleAnchorZ": -0.294,
+        "backLengthM": 0.8225,
+        "torsoWidthM": 0.8,
+        "girthHeightM": 0.96,
+        "mountClass": "ursine_bear",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mhe_shadow_strigibear",
+      "displayNameZh": "影翼枭熊",
+      "category": "creature",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "mountClass": "ursine_bear",
+      "sourceFile": "src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_shadow_strigibear.js",
+      "activeBuilderFile": "src/content/packs/fauna/deep_forest_and_fey_creatures/crt_forest_mossback_timber_owlbear.js",
+      "delegatedTo": "crt_forest_mossback_timber_owlbear",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.89,
+        2.28,
+        1.41
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          1.02,
+          -0.12
+        ],
+        "torsoBackY": 1.8,
+        "saddleAnchorZ": -0.045,
+        "backLengthM": 0.4838,
+        "torsoWidthM": 1.05,
+        "girthHeightM": 1.29,
+        "mountClass": "ursine_bear",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_bear_mossback_wild",
+      "displayNameZh": "林溪棕熊",
+      "category": "fauna",
+      "packId": "pack_fauna_creature_families_core",
+      "mountClass": "ursine_bear",
+      "sourceFile": "src/content/packs/fauna/creature_families_core/fam_bear_wild.js",
+      "activeBuilderFile": "src/content/packs/fauna/creature_families_core/fam_bear_wild.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.018,
+      "boundsM": [
+        0.846,
+        1.296,
+        2.124
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.009,
+          0.396,
+          -0.0724
+        ],
+        "torsoBackY": 1.152,
+        "saddleAnchorZ": -0.3784,
+        "backLengthM": 0.6532,
+        "torsoWidthM": 0.666,
+        "girthHeightM": 0.864,
+        "mountClass": "ursine_bear",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_forest_mossback_timber_owlbear",
+      "displayNameZh": "古松苔背枭熊",
+      "category": "fauna",
+      "packId": "pack_deep_forest_and_fey_creatures",
+      "mountClass": "ursine_bear",
+      "sourceFile": "src/content/packs/fauna/deep_forest_and_fey_creatures/crt_forest_mossback_timber_owlbear.js",
+      "activeBuilderFile": "src/content/packs/fauna/deep_forest_and_fey_creatures/crt_forest_mossback_timber_owlbear.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.89,
+        2.28,
+        1.41
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          1.02,
+          -0.12
+        ],
+        "torsoBackY": 1.8,
+        "saddleAnchorZ": -0.045,
+        "backLengthM": 0.4838,
+        "torsoWidthM": 1.05,
+        "girthHeightM": 1.29,
+        "mountClass": "ursine_bear",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_frostgate_armored_snow_bear",
+      "displayNameZh": "霜门铁甲雪熊",
+      "category": "fauna",
+      "packId": "pack_alpine_and_glacier_beasts",
+      "mountClass": "ursine_bear",
+      "sourceFile": "src/content/packs/fauna/alpine_and_glacier_beasts/crt_frostgate_armored_snow_bear.js",
+      "activeBuilderFile": "src/content/packs/fauna/alpine_and_glacier_beasts/crt_frostgate_armored_snow_bear.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        1.056,
+        1.6,
+        2.24
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.016,
+          0.512,
+          -0.126
+        ],
+        "torsoBackY": 1.504,
+        "saddleAnchorZ": -0.286,
+        "backLengthM": 0.887,
+        "torsoWidthM": 0.864,
+        "girthHeightM": 0.864,
+        "mountClass": "ursine_bear",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_fauna_frost_woolly_mammoth",
+      "displayNameZh": "寒原长毛猛犸",
+      "category": "fauna",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "mountClass": "proboscid_mammoth",
+      "sourceFile": "src/content/packs/fauna/b6_p2_frost_woolly_mammoth.js",
+      "activeBuilderFile": "src/content/packs/fauna/alpine_and_glacier_beasts/crt_alpine_frost_mammoth_bull.js",
+      "delegatedTo": "crt_alpine_frost_mammoth_bull",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.035,
+      "boundsM": [
+        1.715,
+        2.38,
+        3.22
+      ],
+      "boneCount": 9,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0175,
+          0.945,
+          0.1056
+        ],
+        "torsoBackY": 2.275,
+        "saddleAnchorZ": -0.2794,
+        "backLengthM": 1.5347,
+        "torsoWidthM": 1.295,
+        "girthHeightM": 1.715,
+        "mountClass": "proboscid_mammoth",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c2_mon_boss_frostspine_ironclad_behemoth",
+      "displayNameZh": "霜脊寒铁披甲古战犸",
+      "category": "creature",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "mountClass": "proboscid_mammoth",
+      "sourceFile": "src/content/packs/monsters/b6_p2_boss_frostspine_ironclad_behemoth.js",
+      "activeBuilderFile": "src/content/packs/monsters/b6_p2_boss_frostspine_ironclad_behemoth.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.025,
+      "boundsM": [
+        1.375,
+        2.6,
+        5.1
+      ],
+      "boneCount": 22,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0125,
+          0.8,
+          -0.2947
+        ],
+        "torsoBackY": 2.3,
+        "saddleAnchorZ": 0.3053,
+        "backLengthM": 1.197,
+        "torsoWidthM": 1.175,
+        "girthHeightM": 1.4,
+        "mountClass": "proboscid_mammoth",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c7_apex_darkmagnet_armorrhino",
+      "displayNameZh": "暗磁重甲犀",
+      "category": "creature",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "mountClass": "proboscid_mammoth",
+      "sourceFile": "src/content/packs/monsters/mh_apex_monsters_and_gear/b6_p2_darkmagnet_armorrhino.js",
+      "activeBuilderFile": "src/content/packs/monsters/mh_apex_monsters_and_gear/b6_p2_darkmagnet_armorrhino.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.042,
+      "boundsM": [
+        1.554,
+        2.31,
+        3.654
+      ],
+      "boneCount": 19,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.021,
+          0.63,
+          0.0236
+        ],
+        "torsoBackY": 1.932,
+        "saddleAnchorZ": -0.4594,
+        "backLengthM": 0.9949,
+        "torsoWidthM": 1.302,
+        "girthHeightM": 1.176,
+        "mountClass": "proboscid_mammoth",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c7_apex_icecrown_mammoth",
+      "displayNameZh": "冰冠猛犸兽",
+      "category": "creature",
+      "packId": "pack_c7_mh_apex_monsters_and_gear",
+      "mountClass": "proboscid_mammoth",
+      "sourceFile": "src/content/packs/monsters/mh_apex_monsters_and_gear/b6_p2_icecrown_mammoth.js",
+      "activeBuilderFile": "src/content/packs/fauna/alpine_and_glacier_beasts/crt_alpine_frost_mammoth_bull.js",
+      "delegatedTo": "crt_alpine_frost_mammoth_bull",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.035,
+      "boundsM": [
+        1.715,
+        2.38,
+        3.22
+      ],
+      "boneCount": 9,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0175,
+          0.945,
+          0.1056
+        ],
+        "torsoBackY": 2.275,
+        "saddleAnchorZ": -0.2794,
+        "backLengthM": 1.5347,
+        "torsoWidthM": 1.295,
+        "girthHeightM": 1.715,
+        "mountClass": "proboscid_mammoth",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c8_end_frostbone_archmammoth",
+      "displayNameZh": "霜骸古猛犸",
+      "category": "creature",
+      "packId": "pack_c8_mh_subspecies_and_endgame_gear",
+      "mountClass": "proboscid_mammoth",
+      "sourceFile": "src/content/packs/monsters/mh_subspecies_and_endgame_gear/b6_p2_frostbone_archmammoth.js",
+      "activeBuilderFile": "src/content/packs/fauna/alpine_and_glacier_beasts/crt_alpine_frost_mammoth_bull.js",
+      "delegatedTo": "crt_alpine_frost_mammoth_bull",
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.035,
+      "boundsM": [
+        1.715,
+        2.38,
+        3.22
+      ],
+      "boneCount": 9,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0175,
+          0.945,
+          0.1056
+        ],
+        "torsoBackY": 2.275,
+        "saddleAnchorZ": -0.2794,
+        "backLengthM": 1.5347,
+        "torsoWidthM": 1.295,
+        "girthHeightM": 1.715,
+        "mountClass": "proboscid_mammoth",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_blackhorn_plate_rhino",
+      "displayNameZh": "黑角重甲犀",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "proboscid_mammoth",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_blackhorn_plate_rhino.js",
+      "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_blackhorn_plate_rhino.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        1.18,
+        1.62,
+        2.78
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.01,
+          0.46,
+          -0.1738
+        ],
+        "torsoBackY": 1.46,
+        "saddleAnchorZ": -0.5038,
+        "backLengthM": 0.9979,
+        "torsoWidthM": 1.06,
+        "girthHeightM": 0.98,
+        "mountClass": "proboscid_mammoth",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_alpine_frost_mammoth_bull",
+      "displayNameZh": "霜峰长毛巨猛犸",
+      "category": "fauna",
+      "packId": "pack_alpine_and_glacier_beasts",
+      "mountClass": "proboscid_mammoth",
+      "sourceFile": "src/content/packs/fauna/alpine_and_glacier_beasts/crt_alpine_frost_mammoth_bull.js",
+      "activeBuilderFile": "src/content/packs/fauna/alpine_and_glacier_beasts/crt_alpine_frost_mammoth_bull.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.035,
+      "boundsM": [
+        1.715,
+        2.38,
+        3.22
+      ],
+      "boneCount": 9,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0175,
+          0.945,
+          0.1056
+        ],
+        "torsoBackY": 2.275,
+        "saddleAnchorZ": -0.2794,
+        "backLengthM": 1.5347,
+        "torsoWidthM": 1.295,
+        "girthHeightM": 1.715,
+        "mountClass": "proboscid_mammoth",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c11_mhb_mon_thunderhoof_gallop_beast",
+      "displayNameZh": "雷蹄奔雷兽",
+      "category": "creature",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_thunderhoof_gallop_beast.js",
+      "activeBuilderFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_thunderhoof_gallop_beast.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.028,
+      "boundsM": [
+        0.7,
+        2.184,
+        2.772
+      ],
+      "boneCount": 21,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.014,
+          0.28,
+          -0.0018
+        ],
+        "torsoBackY": 1.4,
+        "saddleAnchorZ": -0.1838,
+        "backLengthM": 0.5786,
+        "torsoWidthM": 0.532,
+        "girthHeightM": 0.56,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_magma_saddle_drake",
+      "displayNameZh": "熔岩鞍蜥",
+      "category": "creature",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_magma_saddle_drake.js",
+      "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_magma_saddle_drake.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "stirrups",
+        "leather_saddle"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.025,
+      "boundsM": [
+        4.625,
+        1.675,
+        3.45
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0125,
+          0.35,
+          -0.0152
+        ],
+        "torsoBackY": 1.25,
+        "saddleAnchorZ": 0.3848,
+        "backLengthM": 0.6552,
+        "torsoWidthM": 0.725,
+        "girthHeightM": 0.65,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_nightshade_panther",
+      "displayNameZh": "夜影黑豹",
+      "category": "creature",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_nightshade_panther.js",
+      "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_nightshade_panther.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.019,
+      "boundsM": [
+        0.437,
+        1.102,
+        2.204
+      ],
+      "boneCount": 22,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0095,
+          0.228,
+          -0.2036
+        ],
+        "torsoBackY": 0.931,
+        "saddleAnchorZ": -0.0516,
+        "backLengthM": 0.5554,
+        "torsoWidthM": 0.361,
+        "girthHeightM": 0.38,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_sand_runner_lizard",
+      "displayNameZh": "砂地走蜥",
+      "category": "fauna",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_sand_runner_lizard.js",
+      "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_sand_runner_lizard.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "stirrups",
+        "riding saddle"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.58,
+        1.04,
+        2.86
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.01,
+          0.22,
+          0.0985
+        ],
+        "torsoBackY": 0.8,
+        "saddleAnchorZ": 0.2685,
+        "backLengthM": 0.5746,
+        "torsoWidthM": 0.5,
+        "girthHeightM": 0.4,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_stormfeather_hippogriff",
+      "displayNameZh": "雷羽角鹰",
+      "category": "creature",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_stormfeather_hippogriff.js",
+      "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_stormfeather_hippogriff.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddlecloth",
+        "saddlepad",
+        "riding saddle",
+        "saddlecloth",
+        "saddlepad"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.022,
+      "boundsM": [
+        3.366,
+        1.804,
+        2.156
+      ],
+      "boneCount": 32,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.011,
+          0.242,
+          -0.1843
+        ],
+        "torsoBackY": 1.276,
+        "saddleAnchorZ": -0.2503,
+        "backLengthM": 0.5877,
+        "torsoWidthM": 0.462,
+        "girthHeightM": 0.462,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c6_mnt_strider_featherbeast",
+      "displayNameZh": "陆行羽兽",
+      "category": "fauna",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_strider_featherbeast.js",
+      "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_strider_featherbeast.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "stirrups",
+        "riding saddle"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.62,
+        1.94,
+        1.82
+      ],
+      "boneCount": 22,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.01,
+          0.28,
+          -0.0087
+        ],
+        "torsoBackY": 1.24,
+        "saddleAnchorZ": 0.0613,
+        "backLengthM": 0.4637,
+        "torsoWidthM": 0.5,
+        "girthHeightM": 0.6,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_amber_glider_beast",
+      "displayNameZh": "琥珀滑翔兽",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_amber_glider_beast.js",
+      "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_amber_glider_beast.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddle pad"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        3.51,
+        1.23,
+        2.46
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.015,
+          0.3,
+          0.1147
+        ],
+        "torsoBackY": 0.96,
+        "saddleAnchorZ": 0.1147,
+        "backLengthM": 0.6502,
+        "torsoWidthM": 0.57,
+        "girthHeightM": 0.51,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_gloomcrystal_cavern_lizard",
+      "displayNameZh": "幽晶地底蜥",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_gloomcrystal_cavern_lizard.js",
+      "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_gloomcrystal_cavern_lizard.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "riding saddle"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.82,
+        0.9,
+        3
+      ],
+      "boneCount": 23,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.01,
+          0.22,
+          0.071
+        ],
+        "torsoBackY": 0.64,
+        "saddleAnchorZ": 0.151,
+        "backLengthM": 0.6048,
+        "torsoWidthM": 0.5,
+        "girthHeightM": 0.4,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "c9_pet_redplume_swift_strider",
+      "displayNameZh": "赤羽疾走禽",
+      "category": "pet",
+      "packId": "pack_c9_rare_color_morph_companions",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_redplume_swift_strider.js",
+      "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_redplume_swift_strider.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "stirrup",
+        "stirrups",
+        "riding saddle",
+        "saddle cloth"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        0.928,
+        1.984,
+        2.464
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.016,
+          0.352,
+          -0.1823
+        ],
+        "torsoBackY": 1.312,
+        "saddleAnchorZ": -0.1023,
+        "backLengthM": 0.5967,
+        "torsoWidthM": 0.544,
+        "girthHeightM": 0.608,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_drow_chitin_riding_lizard",
+      "displayNameZh": "卓尔几丁壁蜥骑兽",
+      "category": "fauna",
+      "packId": "pack_faction_war_beasts",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/faction_war_beasts/cfam_drow_chitin_riding_lizard.js",
+      "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_drow_chitin_riding_lizard.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "鞍具",
+        "马鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        0.9,
+        1.1,
+        2.36
+      ],
+      "boneCount": 16,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "spine",
+        "anchorLocal": [
+          0.01,
+          0.28,
+          0.2968
+        ],
+        "torsoBackY": 0.78,
+        "saddleAnchorZ": 0.3168,
+        "backLengthM": 0.4536,
+        "torsoWidthM": 0.46,
+        "girthHeightM": 0.42,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_griffin_base",
+      "displayNameZh": "狮鹫",
+      "category": "creature",
+      "packId": "pack_fauna_creature_families_expansion",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/creature_families_expansion/fam_griffin_base.js",
+      "activeBuilderFile": "src/content/packs/fauna/creature_families_expansion/fam_griffin_base.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.015,
+      "boundsM": [
+        0.615,
+        1.23,
+        1.755
+      ],
+      "boneCount": 22,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.0075,
+          0.135,
+          -0.1031
+        ],
+        "torsoBackY": 0.84,
+        "saddleAnchorZ": 0.0994,
+        "backLengthM": 0.4687,
+        "torsoWidthM": 0.315,
+        "girthHeightM": 0.315,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cfam_griffin_elite",
+      "displayNameZh": "皇家战甲狮鹫王",
+      "category": "creature",
+      "packId": "pack_fauna_creature_families_expansion",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/creature_families_expansion/fam_griffin_elite.js",
+      "activeBuilderFile": "src/content/packs/fauna/creature_families_expansion/fam_griffin_elite.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.022,
+      "boundsM": [
+        0.946,
+        2.09,
+        2.728
+      ],
+      "boneCount": 22,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.011,
+          0.286,
+          0.0605
+        ],
+        "torsoBackY": 1.298,
+        "saddleAnchorZ": 0.1045,
+        "backLengthM": 0.754,
+        "torsoWidthM": 0.506,
+        "girthHeightM": 0.528,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_morningstar_knight",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_alpine_golden_gryphon_soarer",
+      "displayNameZh": "雪峰金羽狮鹫",
+      "category": "fauna",
+      "packId": "pack_exotic_mounts_and_sky_creatures",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_alpine_golden_gryphon_soarer.js",
+      "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_alpine_golden_gryphon_soarer.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddlepad",
+        "saddlepad"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        3.488,
+        2.144,
+        2.72
+      ],
+      "boneCount": 10,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0.016,
+          0.32,
+          -0.0047
+        ],
+        "torsoBackY": 1.248,
+        "saddleAnchorZ": 0.1393,
+        "backLengthM": 0.758,
+        "torsoWidthM": 0.544,
+        "girthHeightM": 0.64,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_frostgate_fur",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_mount_sunspire_gilded_sandstrider",
+      "displayNameZh": "耀日尖塔鎏金沙骑",
+      "category": "fauna",
+      "packId": "pack_mythic_mounts_and_celestial_steeds",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_sunspire_gilded_sandstrider.js",
+      "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_sunspire_gilded_sandstrider.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "stirrups",
+        "cantle",
+        "saddleseat",
+        "caparison",
+        "saddle bows",
+        "披衣",
+        "鞍具"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.72,
+        2.43,
+        2.4
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.45,
+          0.0851
+        ],
+        "torsoBackY": 1.5,
+        "saddleAnchorZ": -0.0349,
+        "backLengthM": 0.8316,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.72,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_steppe_plumed_terror_strider",
+      "displayNameZh": "彩羽草原恐鸟骑兽",
+      "category": "fauna",
+      "packId": "pack_exotic_mounts_and_sky_creatures",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_steppe_plumed_terror_strider.js",
+      "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_steppe_plumed_terror_strider.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "木鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.032,
+      "boundsM": [
+        0.992,
+        2.496,
+        2.624
+      ],
+      "boneCount": 9,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "body",
+        "anchorLocal": [
+          0.016,
+          0.352,
+          -0.1578
+        ],
+        "torsoBackY": 1.568,
+        "saddleAnchorZ": -0.0298,
+        "backLengthM": 0.6612,
+        "torsoWidthM": 0.672,
+        "girthHeightM": 0.8,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_steppe_nomad",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "crt_underdark_bioluminescent_manta_glider",
+      "displayNameZh": "幽暗荧脉蝠鲼滑翔兽",
+      "category": "fauna",
+      "packId": "pack_exotic_mounts_and_sky_creatures",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_underdark_bioluminescent_manta_glider.js",
+      "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_underdark_bioluminescent_manta_glider.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.035,
+      "boundsM": [
+        3.675,
+        0.595,
+        2.73
+      ],
+      "boneCount": 7,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "body",
+        "anchorLocal": [
+          0.0175,
+          0.245,
+          -0.0503
+        ],
+        "torsoBackY": 0.455,
+        "saddleAnchorZ": 0.4397,
+        "backLengthM": 0.5468,
+        "torsoWidthM": 0.805,
+        "girthHeightM": 0.455,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_cinder_obsidian_salamander_charger",
+      "displayNameZh": "熔岩玄武火蜥战兽",
+      "category": "fauna",
+      "packId": "pack_deepwell_and_frontier_exotic_mounts",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_cinder_obsidian_salamander_charger.js",
+      "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_cinder_obsidian_salamander_charger.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "pommel",
+        "cantle",
+        "战鞍"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        1.08,
+        1.32,
+        3.09
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.42,
+          -0.0178
+        ],
+        "torsoBackY": 1.08,
+        "saddleAnchorZ": 0.1472,
+        "backLengthM": 0.8165,
+        "torsoWidthM": 0.84,
+        "girthHeightM": 0.69,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_copperanvil_iron",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_drow_cavern_silkloper_strider",
+      "displayNameZh": "幽邃紫晶丝行龙",
+      "category": "fauna",
+      "packId": "pack_deepwell_and_frontier_exotic_mounts",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_drow_cavern_silkloper_strider.js",
+      "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_drow_cavern_silkloper_strider.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "cantle",
+        "pommel",
+        "stirrups",
+        "leatherseat",
+        "saddle-cloth",
+        "leather saddle",
+        "鞍具"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.03,
+      "boundsM": [
+        0.72,
+        2.31,
+        3.12
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.42,
+          -0.1013
+        ],
+        "torsoBackY": 1.44,
+        "saddleAnchorZ": 0.0487,
+        "backLengthM": 0.8165,
+        "torsoWidthM": 0.6,
+        "girthHeightM": 0.69,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_mistfen_giant_toad_hopper_mount",
+      "displayNameZh": "雾沼苔翠巨蟾坐骑",
+      "category": "fauna",
+      "packId": "pack_deepwell_and_frontier_exotic_mounts",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_mistfen_giant_toad_hopper_mount.js",
+      "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_mistfen_giant_toad_hopper_mount.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "howdah",
+        "leatherseat",
+        "saddle frame",
+        "seat cushion",
+        "鞍座"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.029,
+      "boundsM": [
+        1.276,
+        1.508,
+        2.03
+      ],
+      "boneCount": 8,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "torso",
+        "anchorLocal": [
+          0,
+          0.435,
+          0.0924
+        ],
+        "torsoBackY": 1.015,
+        "saddleAnchorZ": -0.1106,
+        "backLengthM": 0.7893,
+        "torsoWidthM": 0.928,
+        "girthHeightM": 0.725,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_leather_scout",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mnt_udk_giant_glow_pack_beetle",
+      "displayNameZh": "幽光巨型驮甲虫",
+      "category": "fauna",
+      "packId": "pack_regional_mounts_and_packbeasts",
+      "mountClass": "avian_exotic",
+      "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_udk_giant_glow_pack_beetle.js",
+      "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_udk_giant_glow_pack_beetle.js",
+      "delegatedTo": null,
+      "hasBakedSaddle": true,
+      "nativeHasBakedSaddle": true,
+      "bakedTackSignals": [
+        "saddle-frame"
+      ],
+      "speciesHumpType": "none",
+      "voxelSizeM": 0.02,
+      "boundsM": [
+        1.62,
+        1.26,
+        2.06
+      ],
+      "boneCount": 12,
+      "hasRiggedTorsoNode": true,
+      "mountSaddleSocket": {
+        "torsoBoneName": "abdomen",
+        "anchorLocal": [
+          0.01,
+          0.4,
+          -0.14
+        ],
+        "torsoBackY": 0.88,
+        "saddleAnchorZ": -0.47,
+        "backLengthM": 0.6451,
+        "torsoWidthM": 0.86,
+        "girthHeightM": 0.62,
+        "mountClass": "avian_exotic",
+        "humpType": "none",
+        "humpClearance": 0,
+        "defaultSaddleId": "saddle_caravan_pack",
+        "riderSeatOffset": [
+          0,
+          0.085,
+          0
+        ]
+      }
+    }
+  ]
+}

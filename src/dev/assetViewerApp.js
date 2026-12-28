@@ -103,6 +103,14 @@ import {
   resolveAssetExpressionSpec,
 } from './showcase/ExpressionSpecController.js';
 import { CreatureCompareMode } from './creatureCompareMode.js';
+import {
+  BARE_SADDLE_ID,
+  getMountSaddleRecord,
+  isRideableMount,
+  listSwappableSaddles,
+  removeMountSaddle,
+  swapMountSaddle,
+} from '../core/asset_runtime/MountSaddleRuntime.js';
 
 export {
   BOTTOM_LIGHT_PRESET_OPTIONS,
@@ -1537,6 +1545,8 @@ export class AssetMuseumViewer {
     this._curatedClipOverrides = null;
     this._livingEyeController = null;
     this._expressionSpecController = null;
+    this._activeMountSaddleId = BARE_SADDLE_ID;
+    this._mountSaddleChangeHandler = null;
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
     this._eyeMoodButton = null;
@@ -3857,12 +3867,92 @@ export class AssetMuseumViewer {
     return ctrl;
   }
 
+  _disposeMountSaddleSwitcher() {
+    if (this.activeConverted?.group) {
+      removeMountSaddle(this.activeConverted.group);
+    }
+    this._activeMountSaddleId = BARE_SADDLE_ID;
+    if (typeof document !== 'undefined') {
+      const bar = document.getElementById('mount-saddle-bar');
+      const sel = document.getElementById('mount-saddle-select');
+      if (sel && this._mountSaddleChangeHandler) {
+        sel.removeEventListener('change', this._mountSaddleChangeHandler);
+      }
+      this._mountSaddleChangeHandler = null;
+      if (sel) sel.replaceChildren();
+      if (bar) bar.hidden = true;
+    }
+  }
+
+  _applyMountSaddle(saddleId) {
+    const rawEntry = this.currentItem?.entry || null;
+    const mountId = rawEntry?.id || '';
+    if (!mountId || !isRideableMount(mountId) || !this.activeConverted?.group) {
+      return { ok: false, reason: 'not_a_rideable_mount' };
+    }
+    const nextId = !saddleId || saddleId === BARE_SADDLE_ID ? BARE_SADDLE_ID : String(saddleId);
+    const receipt = swapMountSaddle(
+      this.activeConverted.group,
+      nextId === BARE_SADDLE_ID ? null : nextId,
+      null,
+      {
+        mountId,
+        wireframe: Boolean(this.wireframe),
+        lodLevel: this.currentLod,
+      }
+    );
+    if (receipt.ok) {
+      this._activeMountSaddleId = nextId;
+      this.requestRender?.({ shadow: true });
+    }
+    return receipt;
+  }
+
+  _configureMountSaddleSwitcher() {
+    this._disposeMountSaddleSwitcher();
+    const rawEntry = this.currentItem?.entry || null;
+    const mountId = rawEntry?.id || '';
+    if (!mountId || !isRideableMount(mountId) || !this.activeConverted?.group) return null;
+
+    const record = getMountSaddleRecord(mountId);
+    this._activeMountSaddleId = BARE_SADDLE_ID;
+
+    if (typeof document === 'undefined') return record;
+    const bar = document.getElementById('mount-saddle-bar');
+    const sel = document.getElementById('mount-saddle-select');
+    if (!bar || !sel) return record;
+
+    const frag = document.createDocumentFragment();
+    const bareOpt = document.createElement('option');
+    bareOpt.value = BARE_SADDLE_ID;
+    bareOpt.textContent = '无坐垫 (原始野生)';
+    frag.appendChild(bareOpt);
+
+    for (const s of listSwappableSaddles()) {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.displayNameZh;
+      frag.appendChild(opt);
+    }
+
+    sel.replaceChildren(frag);
+    sel.value = BARE_SADDLE_ID;
+    const onChange = () => {
+      this._applyMountSaddle(sel.value);
+    };
+    this._mountSaddleChangeHandler = onChange;
+    sel.addEventListener('change', onChange);
+    bar.hidden = false;
+    return record;
+  }
+
   _clearActiveVisual(forceDispose = false) {
     this._stageStatus?.remove?.();
     this._stageStatus = null;
     this._disposePostureGauge();
     this._disposeTurn24CreatureExtensions();
     this._disposeExpressionSpecController();
+    this._disposeMountSaddleSwitcher();
     this.postureGaugeMode = false;
     this.activeMotionPlan = null;
     this._motionPreviewHandle = null;
@@ -4786,6 +4876,7 @@ export class AssetMuseumViewer {
     this._disposePostureGauge();
     this._disposeTurn24CreatureExtensions();
     this._configureExpressionSpecSwitcher(handle);
+    this._configureMountSaddleSwitcher();
     if (this._motionPreviewHandle && this._motionPreviewHandle !== handle) {
       this.postureGaugeMode = false;
     }

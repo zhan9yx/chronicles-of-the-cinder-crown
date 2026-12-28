@@ -35,6 +35,7 @@
 #app.compare-mode-active #dock-asset-title,
 #app.compare-mode-active #stage-action-bar,
 #app.compare-mode-active #expression-spec-bar,
+#app.compare-mode-active #mount-saddle-bar,
 #app.compare-mode-active #mobile-nav-pill,
 #app.compare-mode-active #btn-dock-annotate,
 #app.compare-mode-active #btn-dock-ledger {
@@ -531,4 +532,54 @@
   .cmp-stage-id {
     display: none;
   }
+}
+
+/* Live Decoupled Swappable Mount Saddle Selector Bar */
+.lg-saddle-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: var(--lg-radius-pill);
+  pointer-events: auto;
+  max-width: 100%;
+}
+
+.lg-saddle-bar[hidden] {
+  display: none !important;
+}
+
+.lg-saddle-label {
+  font-family: var(--lg-font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--lg-ink-muted);
+  white-space: nowrap;
+}
+
+.lg-saddle-select {
+  height: 30px;
+  padding: 0 26px 0 11px;
+  border-radius: var(--lg-radius-pill);
+  border: 1px solid var(--lg-border-subtle);
+  background-color: var(--lg-surface-strong);
+  color: var(--lg-ink);
+  font-family: var(--lg-font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%236c7685' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  transition:
+    border-color 140ms var(--lg-ease),
+    background-color 140ms var(--lg-ease);
+}
+
+.lg-saddle-select:hover,
+.lg-saddle-select:focus-visible {
+  border-color: var(--lg-accent);
 }
