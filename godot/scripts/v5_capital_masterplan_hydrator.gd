@@ -753,7 +753,7 @@ func _attach_atmosphere_v2(
 		var telem: Dictionary = weather_v2.call("get_weather_telemetry") as Dictionary if weather_v2.has_method("get_weather_telemetry") else {}
 		cloud_export = {
 			"cloud_cover": clampf(float(telem.get("sky_overcast_01", 0.36)), 0.0, 1.0),
-			"cirrus_strength": 0.32 if v2_cond in ["noon_clear", "dawn_clear", "dusk"] else 0.14,
+			"cirrus_cover": 0.32 if v2_cond in ["noon_clear", "dawn_clear", "dusk"] else 0.14,
 			"wind_offset": [0.0, 0.0],
 			"rain_darkening": 0.55 if v2_cond == "rain" else 0.0,
 			"aurora_strength": 0.35 if (bool(bctx.get("alpine_sky", false)) and v2_cond == "night") else 0.0,

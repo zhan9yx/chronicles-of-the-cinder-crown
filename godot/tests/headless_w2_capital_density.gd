@@ -138,7 +138,7 @@ func _run() -> void:
 		var l_node: Node = scene_root.get_node_or_null("Lighting")
 		var wv2_node: Node = l_node.get_node_or_null("MasterplanAtmosphereV2") if l_node != null else null
 		_check(wv2_node != null and bool(atm_summary.get("atmosphere_v2_attached", false)), "%s SeedAtmosphereWeatherV2 attached" % cid)
-		_check(cloud_state.has("cloud_cover") and cloud_state.has("cirrus_strength"), "%s sky_cloud_export_state populated" % cid)
+		_check(cloud_state.has("cloud_cover") and (cloud_state.has("cirrus_cover") or cloud_state.has("cirrus_strength")), "%s sky_cloud_export_state populated" % cid)
 
 		var h_summary: Dictionary = res.get("horizon", {}) as Dictionary
 		var h_node: Node = scene_root.get_node_or_null("MasterplanHorizon")
