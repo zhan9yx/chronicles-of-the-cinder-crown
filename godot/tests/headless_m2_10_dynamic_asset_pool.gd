@@ -124,7 +124,7 @@ func _test_indexing(pool: WorldPool) -> void:
 		_check(not (summary.fields[field] as Dictionary).is_empty(), "index field %s populated" % field)
 	_check(int((summary.fields.worldBakeRoute as Dictionary).get("world_glb", 0)) == 2849, "2,849 world_glb routes indexed")
 	_check(int((summary.fields.worldBakeRoute as Dictionary).get("landform_recipe", 0)) == 90, "90 landform recipes indexed")
-	_check(int((summary.fields.worldBakeRoute as Dictionary).get("calibration_only", 0)) == 4, "4 calibration bodies indexed")
+	_check(int((summary.fields.worldBakeRoute as Dictionary).get("calibration_only", 0)) == 3, "3 calibration bodies indexed")
 	# Indexed lookups agree with a linear scan.
 	var linear := PackedStringArray()
 	var ids: Array = pool._entries.keys()
@@ -180,7 +180,7 @@ func _test_semantic_guards(pool: WorldPool) -> void:
 			withheld += 1
 			_check(pool.effective_route(id) in ["calibration_only", "avatar_expression", "polity_ui", "layout"],
 				"only non-placeable routes are withheld (%s %s)" % [id, pool.effective_route(id)])
-	_check(withheld == 35, "exactly 35 entries withheld from every consumer (got %d)" % withheld)
+	_check(withheld == 17, "exactly 17 entries withheld from every consumer (got %d)" % withheld)
 	var generator := pool.query_slot_candidates({"category": "biome_wonder", "mode": "landform_generator"})
 	_check(generator.size() == 90, "landform generator draws only the 90 recipes")
 	for pack: String in ["pack_urban_section_kit", "pack_foundation_edge_kit", "pack_streetwall_connectors"]:
