@@ -57,11 +57,15 @@ var _sun_direction: Vector3 = SeedLightingFrame.compute_sun_direction(
 	SeedLightingFrame.DEFAULT_SUN_AZIMUTH_DEG
 )
 var _last_wind_vec: Vector3 = Vector3(3.2, 0.0, -1.2)
-var _last_cloud_cover_01: float = 0.18
+var _last_cloud_cover_01: float = 0.38
 var _last_wetness_01: float = 0.0
 var _last_fog_bias: float = 0.0
 var _last_temperature_c: float = 16.0
 var _last_is_indoors: bool = false
+var _last_alpine_active: bool = false
+var _last_volcanic_active: bool = false
+var _last_biome_context: Dictionary = {}
+var _moon_phase: float = SeedLightingFrame.DEFAULT_MOON_PHASE
 var _has_explicit_solar_elevation: bool = false
 var _explicit_solar_elevation_rad: float = 0.0
 var _measured_optics: Dictionary = {}
@@ -108,6 +112,9 @@ func shutdown() -> Dictionary:
 	_measured_optics.clear()
 	_last_frame_snapshot.clear()
 	_last_lighting_frame.clear()
+	_last_biome_context.clear()
+	_last_alpine_active = false
+	_last_volcanic_active = false
 
 	return {
 		"tracked_rids": tracked_after,
@@ -368,12 +375,27 @@ func apply_frame(frame: Dictionary, quality_tier: String = "") -> Dictionary:
 		wind_vec = Vector3.ZERO
 		wind_speed_mps = 0.0
 
-	var cloud_cover_01: float = clampf(float(frame.get("cloud_cover_01", 0.25)), 0.0, 1.0)
+	var cloud_cover_01: float = clampf(float(frame.get("cloud_cover_01", 0.38)), 0.0, 1.0)
 	var rain_flux_mm_h: float = 0.0 if is_indoors else maxf(0.0, float(frame.get("rain_flux_mm_h", 0.0)))
 	var snow_flux_mm_h: float = 0.0 if is_indoors else maxf(0.0, float(frame.get("snow_flux_mm_h", 0.0)))
 	var solar_elevation_rad: float = clampf(float(frame.get("solar_elevation_rad", 0.55)), -PI * 0.5, PI * 0.5)
 	var default_solar_intensity: float = 0.0 if is_indoors else clampf(maxf(0.0, sin(solar_elevation_rad)) * (1.0 - 0.72 * cloud_cover_01), 0.0, 1.0)
 	var solar_intensity_01: float = 0.0 if is_indoors else clampf(float(frame.get("solar_intensity_01", default_solar_intensity)), 0.0, 1.0)
+	if frame.has("moon_phase"):
+		_moon_phase = clampf(float(frame["moon_phase"]), 0.0, 1.0)
+	if frame.has("alpine"):
+		_last_alpine_active = bool(frame["alpine"])
+	if frame.has("volcanic"):
+		_last_volcanic_active = bool(frame["volcanic"])
+	if frame.has("biome_atmo") and frame["biome_atmo"] is Dictionary:
+		_last_biome_context = (frame["biome_atmo"] as Dictionary).duplicate(true)
+	elif frame.has("biome_id") or frame.has("sub_biome_id"):
+		_last_biome_context = {
+			"biome_id": str(frame.get("biome_id", "")),
+			"sub_biome_id": str(frame.get("sub_biome_id", "")),
+			"belt_id": str(frame.get("belt_id", "")),
+			"elevation_m": float(frame.get("elevation_m", 0.0)),
+		}
 
 	var azimuth_deg: float = float(frame.get("sun_azimuth_degrees", sun_azimuth_degrees))
 	sun_azimuth_degrees = azimuth_deg
@@ -507,6 +529,53 @@ func get_atmosphere_state() -> Dictionary:
 	}
 
 
+func set_biome_context(ctx: Dictionary) -> void:
+	_last_biome_context = ctx.duplicate(true)
+
+
+func set_moon_phase(phase01: float) -> void:
+	_moon_phase = clampf(phase01, 0.0, 1.0)
+	if _cloud_material != null and not _last_frame_snapshot.is_empty():
+		_push_cloud_shader_uniforms(_last_frame_snapshot)
+
+
+## Frozen W2-01 / W2-02 sky & cloud export contract matching SeedAtmosphereWeatherV2.
+func get_sky_cloud_export_state() -> Dictionary:
+	var frame: Dictionary = get_last_lighting_frame()
+	if frame.is_empty():
+		var intent_now: Dictionary = produce_lighting_intent()
+		frame = SeedLightingFrame.resolve_lighting_frame(
+			_active_quality_tier,
+			{"time_of_day_h": float(intent_now["time_of_day_h"]), "sun_azimuth_degrees": sun_azimuth_degrees},
+			intent_now,
+			_last_biome_context,
+			{"is_indoors": _last_is_indoors}
+		)
+	var rain_flux: float = float(_last_frame_snapshot.get("rain_flux_mm_h", 0.0))
+	var weather_id: String = _weather_mode_to_id(current_weather)
+	var rain_dark: float = clampf(rain_flux / 14.0, 0.0, 1.0)
+	if rain_dark <= 0.001:
+		rain_dark = 0.90 if weather_id == "ash_storm" else (0.55 if weather_id == "rain" else (0.24 if weather_id == "overcast" else 0.0))
+	var overrides: Dictionary = {
+		"weather_id": weather_id,
+		"cloud_cover": _last_cloud_cover_01,
+		"wind_offset": _cloud_advection_offset,
+		"rain_darkening": rain_dark,
+		"moon_phase": _moon_phase,
+		"alpine": _last_alpine_active,
+		"volcanic": _last_volcanic_active,
+		"is_indoors": _last_is_indoors,
+	}
+	if _has_explicit_solar_elevation:
+		overrides["solar_elevation_rad"] = _explicit_solar_elevation_rad
+	if not _last_biome_context.is_empty():
+		overrides["biome_id"] = str(_last_biome_context.get("biome_id", ""))
+		overrides["sub_biome_id"] = str(_last_biome_context.get("sub_biome_id", ""))
+		overrides["belt_id"] = str(_last_biome_context.get("belt_id", ""))
+		overrides["elevation_m"] = float(_last_biome_context.get("elevation_m", 0.0))
+	return SeedLightingFrame.build_sky_cloud_export_state(frame, overrides)
+
+
 # ------------------------------------------------------------------------------
 # Internal Pure Intent Routing & Helpers (ZERO direct Sun/Env mutations!)
 # ------------------------------------------------------------------------------
@@ -562,7 +631,7 @@ func _sync_weather_intent_defaults(weather: WeatherMode) -> void:
 			_last_wetness_01 = 0.45
 			_last_fog_bias = 0.50
 		_:
-			_last_cloud_cover_01 = 0.18
+			_last_cloud_cover_01 = 0.38
 			_last_wetness_01 = 0.0
 			_last_fog_bias = 0.0
 
@@ -573,9 +642,13 @@ func _push_cloud_shader_uniforms(snapshot: Dictionary) -> void:
 	var wind_vec: Vector3 = snapshot.get("wind_vector", Vector3.ZERO) as Vector3
 	var wind_dir: Vector3 = wind_vec.normalized() if wind_vec.length_squared() > 1e-6 else Vector3(1.0, 0.0, 0.0)
 	var rain_dark: float = clampf(float(snapshot.get("rain_flux_mm_h", 0.0)) / 14.0, 0.0, 1.0)
+	var sky_export: Dictionary = get_sky_cloud_export_state()
 
 	SeedLightingFrame.sync_cloud_lighting(_cloud_material, _last_lighting_frame)
-	_cloud_material.set_shader_parameter("cloud_cover", float(snapshot.get("cloud_cover_01", 0.25)))
+	_cloud_material.set_shader_parameter("cloud_cover", float(snapshot.get("cloud_cover_01", 0.38)))
+	_cloud_material.set_shader_parameter("cirrus_cover", float(sky_export["cirrus_cover"]))
+	_cloud_material.set_shader_parameter("cloud_density_scale", float(sky_export["cloud_density"]))
+	_cloud_material.set_shader_parameter("cloud_tint", sky_export["cloud_tint"])
 	_cloud_material.set_shader_parameter("wind_offset", snapshot.get("advection_offset", Vector2.ZERO) as Vector2)
 	_cloud_material.set_shader_parameter("wind_direction", wind_dir)
 	_cloud_material.set_shader_parameter("primary_rainbow_strength", float(snapshot.get("primary_rainbow_01", 0.0)))
@@ -585,6 +658,14 @@ func _push_cloud_shader_uniforms(snapshot: Dictionary) -> void:
 	_cloud_material.set_shader_parameter("time_sec", float(snapshot.get("cloud_phase_sec", 0.0)))
 	_cloud_material.set_shader_parameter("cloud_steps", int(snapshot.get("cloud_steps", 16)))
 	_cloud_material.set_shader_parameter("shadow_quality", int(snapshot.get("cloud_shadow_quality", 2)))
+	_cloud_material.set_shader_parameter("moon_direction", sky_export["moon_dir"])
+	_cloud_material.set_shader_parameter("secondary_moon_direction", sky_export["secondary_moon_dir"])
+	_cloud_material.set_shader_parameter("moon_phase", float(sky_export["moon_phase"]))
+	_cloud_material.set_shader_parameter("moon_strength", float(sky_export["moon_strength"]))
+	_cloud_material.set_shader_parameter("star_strength", float(sky_export["star_strength"]))
+	_cloud_material.set_shader_parameter("aurora_strength", float(sky_export["aurora_strength"]))
+	_cloud_material.set_shader_parameter("ash_plume_strength", float(sky_export["ash_plume_strength"]))
+	_cloud_material.set_shader_parameter("ash_plume_direction", sky_export["ash_plume_dir"])
 
 
 ## Weather rules are tier-invariant. Only the material budget can suppress the second arc.

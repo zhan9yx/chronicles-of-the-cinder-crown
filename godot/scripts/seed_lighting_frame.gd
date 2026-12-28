@@ -20,11 +20,14 @@ extends RefCounted
 ##   across subsequent weather ticks (`0` tier clobbers, `0` conflicting overwrites).
 
 const SCHEMA_VERSION: String = "seed_lighting_frame_v1"
+const SKY_CLOUD_EXPORT_SCHEMA_VERSION: String = "seed_sky_cloud_export_v1"
 const CALIBRATION_SCHEMA_VERSION: String = "seed_lighting_calibration_v07_v1"
 const CALIBRATION_CONFIG_PATH: String = "res://data/lighting_calibration_v07.json"
 const WRITER_ID: String = "SeedLightingFrame"
 const NATIVE_ATMOSPHERE_META: StringName = &"seed_native_atmosphere"
 const SUN_SHADER_GLOBAL: StringName = &"seed_sun_dir"
+const DEFAULT_MOON_PHASE: float = 0.68
+const CINDER_CROWN_PLUME_DIR: Vector3 = Vector3(0.38, 0.16, -0.91)
 static var _published_sun_direction: Vector3 = Vector3.ZERO
 
 const CALIBRATION_PRESET_IDS: Array[String] = [
@@ -92,7 +95,7 @@ const DUAL_BENCHMARK_WEATHER_SPECS: Dictionary = {
 		"condition_id": "noon_clear",
 		"time_of_day_h": 12.5,
 		"weather_id": "clear",
-		"cloud_cover": 0.12,
+		"cloud_cover": 0.38,
 		"wetness": 0.0,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.0,
@@ -131,7 +134,7 @@ const DUAL_BENCHMARK_WEATHER_SPECS: Dictionary = {
 		"condition_id": "dusk",
 		"time_of_day_h": 17.5,
 		"weather_id": "clear",
-		"cloud_cover": 0.22,
+		"cloud_cover": 0.36,
 		"wetness": 0.05,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.04,
@@ -144,7 +147,7 @@ const DUAL_BENCHMARK_WEATHER_SPECS: Dictionary = {
 		"condition_id": "night",
 		"time_of_day_h": 22.5,
 		"weather_id": "clear",
-		"cloud_cover": 0.16,
+		"cloud_cover": 0.24,
 		"wetness": 0.22,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.02,
@@ -180,7 +183,7 @@ const V5_BASELINE_SPECS: Dictionary = {
 		"condition_id": "noon_clear",
 		"time_of_day_h": 12.5,
 		"weather_id": "clear",
-		"cloud_cover": 0.12,
+		"cloud_cover": 0.38,
 		"wetness": 0.0,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.0,
@@ -202,7 +205,7 @@ const V5_BASELINE_SPECS: Dictionary = {
 		"condition_id": "dusk",
 		"time_of_day_h": 17.5,
 		"weather_id": "clear",
-		"cloud_cover": 0.22,
+		"cloud_cover": 0.36,
 		"wetness": 0.05,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.04,
@@ -213,7 +216,7 @@ const V5_BASELINE_SPECS: Dictionary = {
 		"condition_id": "night",
 		"time_of_day_h": 22.5,
 		"weather_id": "clear",
-		"cloud_cover": 0.16,
+		"cloud_cover": 0.24,
 		"wetness": 0.22,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.02,
@@ -526,8 +529,8 @@ const PRESET_CONFIGS: Dictionary = {
 		"volumetric_fog_anisotropy": 0.50,
 		"god_ray_energy": 0.38,
 		"glow_bloom": 0.0,
-		"glow_hdr_threshold": 1.08,
-		"glow_intensity": 0.46,
+		"glow_hdr_threshold": 1.12,
+		"glow_intensity": 0.41,
 		"ssao_intensity_scale": 1.0,
 		"wetness_default": 0.24,
 		"roughness_bias": 0.0,
@@ -1167,6 +1170,198 @@ static func sync_effective_atmosphere(world_env: WorldEnvironment, sun_light: Di
 	}
 
 
+## Deterministic primary and secondary companion moon sky directions.
+static func compute_moon_directions(solar_elevation_rad: float, azimuth_deg: float = DEFAULT_SUN_AZIMUTH_DEG) -> Dictionary:
+	var sun_h: float = sin(solar_elevation_rad)
+	var primary_elev: float = asin(clampf(maxf(-sun_h, 0.26), 0.18, 0.72)) if sun_h < 0.08 else deg_to_rad(-18.0)
+	var primary_az: float = fposmod(azimuth_deg + 180.0, 360.0)
+	var secondary_elev: float = clampf(primary_elev - deg_to_rad(11.0), deg_to_rad(12.0), deg_to_rad(56.0)) if sun_h < 0.08 else deg_to_rad(-24.0)
+	var secondary_az: float = fposmod(primary_az + 38.0, 360.0)
+	return {
+		"primary": compute_sun_direction(primary_elev, primary_az),
+		"secondary": compute_sun_direction(secondary_elev, secondary_az),
+	}
+
+
+## Deterministic subtle ground cloud-shadow factor for terrain & lighting modulation.
+## Returns shadow_01 in [0..1] and light_multiplier in [0.76..1.0].
+static func evaluate_ground_cloud_shadow(
+	world_xz: Vector2,
+	wind_offset: Vector2,
+	cloud_cover: float,
+	solar_elevation_rad: float,
+	is_indoors: bool = false
+) -> Dictionary:
+	var cover: float = clampf(cloud_cover, 0.0, 1.0)
+	var sun_h: float = sin(solar_elevation_rad)
+	if is_indoors or cover <= 0.02 or sun_h <= 0.02:
+		return {
+			"shadow_01": 0.0,
+			"light_multiplier": 1.0,
+			"strength": 0.0,
+		}
+	var p: Vector2 = world_xz * 0.0045 + wind_offset * 0.85
+	var w1: float = sin(p.x * 1.13 + p.y * 0.71) * cos(p.y * 1.29 - p.x * 0.53)
+	var w2: float = sin(p.x * 2.41 - p.y * 1.97 + 1.3) * 0.5
+	var field01: float = clampf(0.5 + 0.36 * w1 + 0.24 * w2, 0.0, 1.0)
+	var threshold: float = lerpf(0.68, 0.24, cover)
+	var patch: float = smoothstep(threshold, minf(threshold + 0.34, 1.0), field01)
+	var day_gate: float = smoothstep(0.02, 0.22, sun_h)
+	var shadow_01: float = clampf(patch * day_gate * clampf(cover * 1.15, 0.0, 1.0), 0.0, 1.0)
+	var max_darkening: float = lerpf(0.14, 0.24, cover)
+	var strength: float = clampf(shadow_01 * max_darkening, 0.0, 0.24)
+	return {
+		"shadow_01": snappedf(shadow_01, 0.0001),
+		"light_multiplier": snappedf(1.0 - strength, 0.0001),
+		"strength": snappedf(strength, 0.0001),
+	}
+
+
+## Builds the frozen W2-01 / W2-02 deterministic sky & cloud export dictionary consumed by
+## both live shaders (`seed_clouds.gdshader`, `SeedSunshineCloudsBridge`) and offline CPU replay.
+static func build_sky_cloud_export_state(frame: Dictionary, overrides: Dictionary = {}) -> Dictionary:
+	var sun_d: Dictionary = frame.get("sun", {}) as Dictionary
+	var intent_d: Dictionary = frame.get("intent", {}) as Dictionary
+	var biome_d: Dictionary = frame.get("biome_atmo", {}) as Dictionary
+	var metrics_d: Dictionary = frame.get("metrics", {}) as Dictionary
+
+	var weather_id: String = normalize_weather_id(overrides.get("weather_id", intent_d.get("weather_id", "clear")))
+	var condition_id: String = str(overrides.get("condition_id", frame.get("condition_id", "noon_clear"))).strip_edges().to_lower()
+	var anomalous_active: bool = bool(overrides.get("anomalous_active", intent_d.get("anomalous_active", false)))
+	var anomalous_mode: String = normalize_anomalous_mode(overrides.get("anomalous_mode", intent_d.get("anomalous_mode", "none")))
+	var is_indoors: bool = bool(overrides.get("is_indoors", intent_d.get("is_indoors", false)))
+
+	var cloud_cover: float = clampf(float(overrides.get("cloud_cover", intent_d.get("cloud_cover", 0.38))), 0.0, 1.0)
+	var rain_intensity: float = clampf(float(overrides.get("rain_intensity", intent_d.get("rain_intensity", 0.0))), 0.0, 1.0)
+	var default_rain_dark: float = 0.90 if weather_id in ["storm", "ash_storm"] else (0.68 if weather_id == "ashfall" else (maxf(0.55, rain_intensity * 0.85) if weather_id == "rain" else (0.24 if weather_id == "overcast" else 0.0)))
+	var rain_darkening: float = clampf(float(overrides.get("rain_darkening", default_rain_dark)), 0.0, 1.0)
+
+	var solar_elev_rad: float = float(overrides.get("solar_elevation_rad", sun_d.get("solar_elevation_rad", compute_solar_elevation_rad_from_hour(float(frame.get("time_of_day_h", DEFAULT_HERO_TIME_OF_DAY_H))))))
+	var azimuth_deg: float = float(overrides.get("sun_azimuth_degrees", sun_d.get("azimuth_deg", DEFAULT_SUN_AZIMUTH_DEG)))
+	var sun_h: float = sin(solar_elev_rad)
+	var is_night: bool = bool(metrics_d.get("is_night", sun_h < -0.05)) or sun_h < -0.05
+
+	var sun_dir_raw: Variant = overrides.get("sun_dir", sun_d.get("direction", compute_sun_direction(solar_elev_rad, azimuth_deg)))
+	var sun_dir: Vector3 = _extract_vector3(sun_dir_raw)
+	if sun_dir.length_squared() <= 1e-6:
+		sun_dir = Vector3(0.0, 1.0, 0.0)
+	else:
+		sun_dir = sun_dir.normalized()
+	var sun_color: Color = _extract_color(overrides.get("sun_color", sun_d.get("color", Color(1.0, 0.95, 0.86, 1.0))), Color(1.0, 0.95, 0.86, 1.0))
+
+	var moons: Dictionary = compute_moon_directions(solar_elev_rad, azimuth_deg)
+	var moon_dir: Vector3 = _extract_vector3(overrides.get("moon_dir", moons["primary"]))
+	if moon_dir.length_squared() <= 1e-6:
+		moon_dir = moons["primary"] as Vector3
+	else:
+		moon_dir = moon_dir.normalized()
+	var secondary_moon_dir: Vector3 = _extract_vector3(overrides.get("secondary_moon_dir", moons["secondary"]))
+	if secondary_moon_dir.length_squared() <= 1e-6:
+		secondary_moon_dir = moons["secondary"] as Vector3
+	else:
+		secondary_moon_dir = secondary_moon_dir.normalized()
+	var moon_phase: float = clampf(float(overrides.get("moon_phase", DEFAULT_MOON_PHASE)), 0.0, 1.0)
+
+	var wind_offset_raw: Variant = overrides.get("wind_offset", Vector2.ZERO)
+	var wind_offset: Vector2 = wind_offset_raw as Vector2 if wind_offset_raw is Vector2 else Vector2.ZERO
+	if not wind_offset.is_finite():
+		wind_offset = Vector2.ZERO
+
+	var default_cirrus: float = 0.34 if weather_id == "clear" and not is_night else (0.24 if weather_id == "clear" else (0.18 if weather_id in ["overcast", "valley_mist", "snow"] else 0.12))
+	if is_indoors:
+		default_cirrus = 0.0
+	var cirrus_cover: float = clampf(float(overrides.get("cirrus_cover", default_cirrus)), 0.0, 1.0)
+	var cloud_density: float = clampf(float(overrides.get("cloud_density", lerpf(0.88, 1.58, cloud_cover) * (1.0 + 0.32 * rain_darkening))), 0.25, 2.5)
+
+	var default_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+	if anomalous_active and anomalous_mode == "blood_moon":
+		default_tint = Color(1.0, 0.68, 0.62, 1.0)
+	elif anomalous_active and anomalous_mode == "arcane_dusk":
+		default_tint = Color(0.84, 0.78, 1.0, 1.0)
+	elif weather_id in ["ashfall", "ash_storm"] or (anomalous_active and anomalous_mode == "ash_tempest"):
+		default_tint = Color(0.82, 0.64, 0.56, 1.0)
+	elif weather_id in ["rain", "storm"]:
+		default_tint = Color(0.76, 0.81, 0.88, 1.0)
+	elif is_night:
+		default_tint = Color(0.72, 0.82, 0.98, 1.0)
+	elif condition_id in ["dusk", "dawn_clear", "dawn_golden", "sundown_golden"]:
+		default_tint = Color(1.0, 0.90, 0.78, 1.0)
+	var cloud_tint: Color = _extract_color(overrides.get("cloud_tint", default_tint), default_tint)
+
+	var night_vis: float = smoothstep(0.04, 0.22, -sun_h)
+	var sky_clarity: float = clampf(1.0 - maxf(cloud_cover - 0.35, 0.0) * 1.25 - rain_darkening * 0.55, 0.0, 1.0)
+	var default_stars: float = 0.0 if (is_indoors or anomalous_active) else clampf(night_vis * sky_clarity, 0.0, 1.0)
+	var default_moon: float = 0.0 if is_indoors else clampf(night_vis * (1.0 - rain_darkening * 0.65), 0.0, 1.0)
+	var star_strength: float = clampf(float(overrides.get("star_strength", default_stars)), 0.0, 1.0)
+	var moon_strength: float = clampf(float(overrides.get("moon_strength", default_moon)), 0.0, 1.0)
+
+	var biome_id: String = str(overrides.get("biome_id", biome_d.get("biome_id", ""))).strip_edges().to_lower()
+	var sub_biome_id: String = str(overrides.get("sub_biome_id", biome_d.get("sub_biome_id", ""))).strip_edges().to_lower()
+	var belt_id: String = str(overrides.get("belt_id", biome_d.get("belt_id", ""))).strip_edges().to_lower()
+	var elev_m: float = float(overrides.get("elevation_m", biome_d.get("elevation_m", 0.0)))
+	var is_frostgate: bool = (
+		bool(overrides.get("alpine", false))
+		or sub_biome_id in ["alpine_frost_ridge", "frostgate", "frostgate_alpine"]
+		or biome_id in ["alpine_snowpeak", "highland_alpine", "frostgate"]
+		or belt_id in ["frostgate", "alpine"]
+		or elev_m >= 165.0
+	)
+	var is_cinder_crown: bool = (
+		bool(overrides.get("volcanic", false))
+		or sub_biome_id in ["cinder_charred_thicket", "cinder_caldera", "cinder_crown"]
+		or biome_id in ["volcanic_ash", "cinder_crown", "volcanic_caldera"]
+		or belt_id in ["cinder_crown", "volcanic"]
+	)
+
+	var default_aurora: float = 0.0
+	if not is_indoors and not anomalous_active and (weather_id == "snow" or (weather_id == "clear" and is_frostgate)):
+		var aurora_night: float = smoothstep(0.08, 0.22, -sun_h)
+		default_aurora = clampf(aurora_night * (1.0 - smoothstep(0.68, 0.90, cloud_cover)), 0.0, 1.0)
+	var aurora_strength: float = clampf(float(overrides.get("aurora_strength", default_aurora)), 0.0, 1.0)
+
+	var default_ash_plume: float = 0.0
+	if not is_indoors:
+		if anomalous_active and anomalous_mode == "ash_tempest":
+			default_ash_plume = 0.95
+		elif weather_id in ["ashfall", "ash_storm"]:
+			default_ash_plume = 0.86
+		elif is_cinder_crown:
+			default_ash_plume = 0.64
+	var ash_plume_strength: float = clampf(float(overrides.get("ash_plume_strength", default_ash_plume)), 0.0, 1.0)
+	var ash_plume_dir: Vector3 = _extract_vector3(overrides.get("ash_plume_dir", CINDER_CROWN_PLUME_DIR))
+	if ash_plume_dir.length_squared() <= 1e-6:
+		ash_plume_dir = CINDER_CROWN_PLUME_DIR.normalized()
+	else:
+		ash_plume_dir = ash_plume_dir.normalized()
+
+	var focus_xz_raw: Variant = overrides.get("focus_xz", Vector2.ZERO)
+	var focus_xz: Vector2 = focus_xz_raw as Vector2 if focus_xz_raw is Vector2 else Vector2.ZERO
+	var ground_shadow: Dictionary = evaluate_ground_cloud_shadow(focus_xz, wind_offset, cloud_cover, solar_elev_rad, is_indoors)
+
+	return {
+		"schema_version": SKY_CLOUD_EXPORT_SCHEMA_VERSION,
+		"cloud_cover": snappedf(cloud_cover, 0.0001),
+		"cirrus_cover": snappedf(cirrus_cover, 0.0001),
+		"cloud_density": snappedf(cloud_density, 0.0001),
+		"cloud_tint": cloud_tint,
+		"wind_offset": wind_offset,
+		"sun_dir": sun_dir,
+		"sun_color": sun_color,
+		"moon_dir": moon_dir,
+		"moon_phase": snappedf(moon_phase, 0.0001),
+		"star_strength": snappedf(star_strength, 0.0001),
+		"aurora_strength": snappedf(aurora_strength, 0.0001),
+		"ash_plume_strength": snappedf(ash_plume_strength, 0.0001),
+		"rain_darkening": snappedf(rain_darkening, 0.0001),
+		"secondary_moon_dir": secondary_moon_dir,
+		"moon_strength": snappedf(moon_strength, 0.0001),
+		"ash_plume_dir": ash_plume_dir,
+		"ground_cloud_shadow_01": float(ground_shadow["shadow_01"]),
+		"ground_cloud_shadow_mult": float(ground_shadow["light_multiplier"]),
+		"volumetric_clouds_active": bool(overrides.get("volumetric_clouds_active", false)),
+	}
+
+
 ## Project the *applied* frame, including v07 overrides, onto local cloud materials.
 ## No secondary environment writes, radiance rebuilds or independent clock here.
 static func sync_cloud_lighting(material: ShaderMaterial, frame: Dictionary) -> void:
@@ -1176,6 +1371,9 @@ static func sync_cloud_lighting(material: ShaderMaterial, frame: Dictionary) -> 
 	var ambient: Dictionary = frame["ambient"] as Dictionary
 	var sky: Dictionary = frame["sky"] as Dictionary
 	var budget: Dictionary = frame["cloud_budget"] as Dictionary
+	var sky_clouds: Dictionary = frame.get("sky_clouds", {}) as Dictionary
+	if sky_clouds.is_empty():
+		sky_clouds = build_sky_cloud_export_state(frame)
 	if str(frame.get("atmosphere_backend", "")) != "native":
 		material.set_shader_parameter("sun_direction", sun["direction"])
 	material.set_shader_parameter("sun_color", sun["color"])
@@ -1191,6 +1389,16 @@ static func sync_cloud_lighting(material: ShaderMaterial, frame: Dictionary) -> 
 	material.set_shader_parameter("rainbow_cosines", Vector2(
 		cos(deg_to_rad(PRIMARY_RAINBOW_RADIUS_DEG)), cos(deg_to_rad(SECONDARY_RAINBOW_RADIUS_DEG))
 	))
+	material.set_shader_parameter("cirrus_cover", float(sky_clouds.get("cirrus_cover", 0.30)))
+	material.set_shader_parameter("cloud_density_scale", float(sky_clouds.get("cloud_density", 1.0)))
+	material.set_shader_parameter("cloud_tint", sky_clouds.get("cloud_tint", Color(1.0, 1.0, 1.0, 1.0)))
+	material.set_shader_parameter("moon_direction", sky_clouds.get("moon_dir", Vector3(0.54, 0.56, 0.63)))
+	material.set_shader_parameter("secondary_moon_direction", sky_clouds.get("secondary_moon_dir", Vector3(0.32, 0.44, 0.84)))
+	material.set_shader_parameter("moon_phase", float(sky_clouds.get("moon_phase", DEFAULT_MOON_PHASE)))
+	material.set_shader_parameter("moon_strength", float(sky_clouds.get("moon_strength", 0.0)))
+	material.set_shader_parameter("star_strength", float(sky_clouds.get("star_strength", 0.0)))
+	material.set_shader_parameter("ash_plume_strength", float(sky_clouds.get("ash_plume_strength", 0.0)))
+	material.set_shader_parameter("ash_plume_direction", sky_clouds.get("ash_plume_dir", CINDER_CROWN_PLUME_DIR))
 
 
 static func normalize_weather_id(raw_weather: Variant) -> String:
@@ -1277,7 +1485,7 @@ static func resolve_condition_id(
 		return "night"
 
 	var weather_id: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", "clear")))
-	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", 0.15))), 0.0, 1.0)
+	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", 0.36))), 0.0, 1.0)
 	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", weather_state.get("rain_flux_mm_h", 0.0) / 10.0)), 0.0, 1.0)
 	if weather_id in ["rain", "storm"] or rain_intensity >= 0.25:
 		return "rain"
@@ -1643,7 +1851,11 @@ static func resolve_all_conditions_frame(
 	var wetness: float = clampf(float(weather_state.get("wetness", weather_state.get("wet_gloss_01", default_wet))), 0.0, 1.0)
 	var default_rain_for_preset: float = 0.68 if preset_id == "wet_night" else (0.78 if preset_id == "overcast_rain" else (0.75 if weather_id in ["rain", "storm"] else (float(weather_state.get("rain_flux_mm_h", 0.0)) / 10.0)))
 	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", default_rain_for_preset)), 0.0, 1.0)
-	var default_cloud: float = 0.84 if preset_id == "wet_night" else (0.88 if (condition_id == "rain" or preset_id == "overcast_rain") else (0.72 if condition_id == "overcast" else 0.16))
+	var default_cloud: float = 0.84 if preset_id == "wet_night" else (
+		0.88 if (condition_id == "rain" or preset_id == "overcast_rain") else (
+		0.72 if condition_id == "overcast" else (
+		0.24 if condition_id == "night" else (
+		0.38 if condition_id == "noon_clear" else 0.36))))
 	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", default_cloud))), 0.0, 1.0)
 	var fog_bias: float = clampf(float(weather_state.get("fog_bias", 0.0)), -0.5, 1.0)
 	var temperature_c: float = float(weather_state.get("temperature_c", biome_atmo.get("temperature_c", 16.0)))
@@ -1763,7 +1975,8 @@ static func resolve_all_conditions_frame(
 					vf_anisotropy = 0.38
 			else:
 				# Clear conditions (`dawn_clear`, `noon_clear`, `dusk`): preserve strong sun-to-sky bounce contrast
-				var cloud_damp: float = clampf(maxf(cloud_cover - 0.20, 0.0) * 0.20, 0.0, 0.12)
+				# while allowing lively fair-weather cumulus cover (<= 0.42) without starving direct sun energy.
+				var cloud_damp: float = clampf(maxf(cloud_cover - 0.42, 0.0) * 0.28, 0.0, 0.12)
 				sun_energy = maxf(sun_energy * (1.0 - cloud_damp), ambient_energy * 4.5)
 				var cold_w: float = clampf((2.0 - temperature_c) / 22.0, 0.0, 0.18)
 				var hot_w: float = clampf((temperature_c - 28.0) / 22.0, 0.0, 0.18)
@@ -2188,6 +2401,7 @@ static func resolve_all_conditions_frame(
 	if not weather_curtain_id.is_empty():
 		(frame["metrics"] as Dictionary)["weather_curtain_id"] = weather_curtain_id
 		(frame["intent"] as Dictionary)["weather_curtain_id"] = weather_curtain_id
+	frame["sky_clouds"] = build_sky_cloud_export_state(frame)
 	frame["frame_signature"] = _compute_frame_signature(frame)
 	return frame
 
@@ -4322,7 +4536,7 @@ static func _ensure_target_state(target_key: int) -> Dictionary:
 				"weather_id": "clear",
 				"wetness": 0.0,
 				"wind_vec": Vector3(3.2, 0.0, -1.2),
-				"cloud_cover": 0.18,
+				"cloud_cover": 0.38,
 				"fog_bias": 0.0,
 				"temperature_c": 16.0,
 				"is_indoors": false,

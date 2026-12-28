@@ -1,11 +1,15 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled;
 
-// Wind-advected volumetric cloud deck for Chronicles of the Cinder Crown (Wave 213A + WP-060-R).
+// W2-01 Living Sky & Wind-Advected Volumetric Cloud Deck for Chronicles of the Cinder Crown.
+// Dual-tier hybrid companion to SunshineClouds2:
+// - Low / Medium / Planar Reflections / Offline Replay: sculpted cumulus raymarch + wispy cirrus.
+// - High / Ultra live GPU (volumetric_clouds_active = true): yields lower cumulus to SunshineClouds2
+//   while rendering high-altitude wispy cirrus, twin moons, starfield, Frostgate aurora,
+//   Cinder Crown volcanic ash-glow plume, and 42/51 deg rainbows cleanly.
 // Quality-tier raymarch step budget: Low=4, Medium=8, High=16, Ultra=24.
-// Synchronized single-source sun direction and linear HDR sky-bounce radiance.
 
-uniform float cloud_cover : hint_range(0.0, 1.0) = 0.45;
+uniform float cloud_cover : hint_range(0.0, 1.0) = 0.38;
 uniform vec2 wind_offset = vec2(0.0, 0.0);
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.0);
 global uniform vec3 seed_sun_dir;
@@ -36,6 +40,19 @@ uniform float sun_energy : hint_range(0.0, 8.0) = 1.0;
 uniform float ambient_sky_fill : hint_range(0.0, 2.0) = 0.42;
 uniform float exposure_scale : hint_range(0.1, 4.0) = 1.0;
 
+// W2-01 Living Sky & Celestial / Regional Biome Uniforms
+uniform float cirrus_cover : hint_range(0.0, 1.0) = 0.30;
+uniform float cloud_density_scale : hint_range(0.25, 2.5) = 1.0;
+uniform vec4 cloud_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform bool volumetric_clouds_active = false;
+uniform vec3 moon_direction = vec3(0.54, 0.56, 0.63);
+uniform vec3 secondary_moon_direction = vec3(0.32, 0.44, 0.84);
+uniform float moon_phase : hint_range(0.0, 1.0) = 0.68;
+uniform float moon_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float star_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float ash_plume_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 ash_plume_direction = vec3(0.38, 0.16, -0.91);
+
 varying vec3 v_world_ray;
 
 float hash21(vec2 p) {
@@ -58,7 +75,7 @@ float value_noise(vec2 p) {
 float cloud_fbm(vec2 p, int octaves) {
 	if (far_plane_layer) {
 		// Explicit LOD inside a divergent march. The same map is used for
-		// lighting and density so the high-frequency shadows stay registered.
+		// lighting and density so high-frequency shadows stay registered.
 		float level = float(4 - octaves) * 0.65;
 		return textureLod(cloud_density_map, p / 16.0, level).r;
 	}
@@ -89,24 +106,147 @@ vec3 rainbow_spectrum(float t) {
 	return 0.13 + lobes * vec3(1.2, 1.0, 1.15);
 }
 
-// Cosmos behind both decks. The polar projection is seam-free across north,
-// so neither the star field nor the folded curtain swims with the camera.
-vec3 night_radiance(vec3 ray) {
-	vec2 polar = ray.xz / (1.0 + max(ray.y, 0.0));
-	vec2 cell = polar * 185.0;
-	float seed = hash21(floor(cell));
-	float star = smoothstep(0.986, 1.0, seed) * (1.0 - smoothstep(0.02, 0.19, length(fract(cell) - 0.5)));
-	vec3 radiance = vec3(0.62, 0.78, 1.0) * star * 0.65;
-	if (aurora_strength > 0.001 && shadow_quality >= 2) {
-		float u = polar.x * 6.0 + time_sec * 0.014;
-		float fold = 0.18 * sin(u * 1.7) + 0.055 * sin(u * 5.0 + time_sec * 0.04);
-		float h = polar.y + 0.52 - fold;
-		float veil = smoothstep(-0.034, 0.008, h) * (1.0 - smoothstep(0.0, 0.20, h));
-		float strands = value_noise(vec2(u * 35.0, h * 1.7 + time_sec * 0.18));
-		radiance += mix(vec3(0.05, 0.7, 0.46), vec3(0.27, 0.09, 0.52), smoothstep(0.0, 0.14, h))
-			* veil * (0.24 + strands) * aurora_strength;
+// Crisp celestial moon disc with lunar phase terminator, subtle maria, and Mie halo.
+vec3 render_moon(vec3 ray, vec3 raw_dir, float cos_radius, float phase, vec3 tint, float halo_scale) {
+	if (length(raw_dir) < 1e-4) {
+		return vec3(0.0);
 	}
+	vec3 m_dir = normalize(raw_dir);
+	if (m_dir.y < -0.05) {
+		return vec3(0.0);
+	}
+	float cos_m = dot(ray, m_dir);
+	float horizon_vis = smoothstep(-0.02, 0.08, m_dir.y);
+	// Soft atmospheric Mie halo around the moon
+	float halo = (pow(max(cos_m, 0.0), 64.0) * 0.42 + pow(max(cos_m, 0.0), 10.0) * 0.095) * halo_scale;
+	vec3 out_col = tint * halo;
+
+	if (cos_m > cos_radius - 0.0015) {
+		vec3 ref_up = (abs(m_dir.y) < 0.96) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+		vec3 right = normalize(cross(ref_up, m_dir));
+		vec3 up = cross(m_dir, right);
+		float sin_r = sqrt(max(1e-6, 1.0 - cos_radius * cos_radius));
+		vec2 uv = vec2(dot(ray, right), dot(ray, up)) / sin_r;
+		float r = length(uv);
+		if (r <= 1.08) {
+			float disc_mask = 1.0 - smoothstep(0.90, 1.02, r);
+			vec2 clamped_uv = uv / max(1.0, r);
+			float nz = sqrt(max(0.0, 1.0 - dot(clamped_uv, clamped_uv)));
+			vec3 n_sphere = vec3(clamped_uv.x, clamped_uv.y, nz);
+			float phase_angle = (1.0 - clamp(phase, 0.0, 1.0)) * 3.14159265;
+			vec3 l_dir = normalize(vec3(sin(phase_angle), 0.16, cos(phase_angle)));
+			float ndotl = smoothstep(-0.06, 0.22, dot(n_sphere, l_dir));
+			float maria = mix(0.76, 1.08, value_noise(clamped_uv * 3.4 + vec2(2.3, 4.1)));
+			float crater_fine = mix(0.92, 1.06, value_noise(clamped_uv * 9.2 + vec2(7.1, 1.9)));
+			float limb = mix(0.72, 1.0, pow(nz, 0.42));
+			float earthshine = 0.055 * (1.0 - ndotl);
+			float lit = (ndotl * 1.55 + earthshine) * maria * crater_fine * limb;
+			out_col += tint * lit * disc_mask;
+		}
+	}
+	return out_col * horizon_vis;
+}
+
+// Multi-magnitude twinkling starfield + faint galactic veil + twin moons + Frostgate aurora.
+vec3 night_radiance(vec3 ray, float eff_stars, float eff_moon, float eff_aurora) {
+	vec2 polar = ray.xz / (1.0 + max(ray.y, 0.0));
+	vec3 radiance = vec3(0.0);
+
+	if (eff_stars > 0.001) {
+		// Primary bright stars with warm/cool spectral tint and subtle twinkle
+		vec2 cell_a = polar * 175.0;
+		vec2 id_a = floor(cell_a);
+		float seed_a = hash21(id_a);
+		float mag_a = smoothstep(0.984, 1.0, seed_a);
+		float shape_a = 1.0 - smoothstep(0.02, 0.19, length(fract(cell_a) - 0.5));
+		float twinkle_a = 0.80 + 0.20 * sin(time_sec * (1.6 + seed_a * 2.8) + seed_a * 41.0);
+		vec3 star_col_a = mix(vec3(0.68, 0.82, 1.0), vec3(1.0, 0.90, 0.74), fract(seed_a * 37.3));
+		radiance += star_col_a * mag_a * shape_a * twinkle_a * 0.92 * eff_stars;
+
+		// Secondary finer star layer for rich night sky depth
+		if (shadow_quality >= 1) {
+			vec2 cell_b = (polar + vec2(0.37, -0.21)) * 310.0;
+			vec2 id_b = floor(cell_b);
+			float seed_b = hash21(id_b + vec2(17.3, 9.1));
+			float mag_b = smoothstep(0.987, 1.0, seed_b);
+			float shape_b = 1.0 - smoothstep(0.02, 0.22, length(fract(cell_b) - 0.5));
+			radiance += vec3(0.66, 0.78, 0.98) * mag_b * shape_b * 0.48 * eff_stars;
+
+			// Faint dusty galactic band arching diagonally overhead
+			vec3 gal_axis = normalize(vec3(0.42, 0.52, -0.74));
+			float band = exp(-pow(dot(ray, gal_axis) * 4.2, 2.0));
+			float dust = value_noise(polar * 6.5 + vec2(3.2, -1.4)) * value_noise(polar * 14.0 + vec2(-2.1, 5.7));
+			radiance += vec3(0.11, 0.15, 0.24) * band * dust * 0.32 * eff_stars;
+		}
+	}
+
+	if (eff_moon > 0.001) {
+		// Primary silver-ivory moon + smaller pale-amber companion moon
+		radiance += render_moon(ray, moon_direction, 0.99942, moon_phase, vec3(0.92, 0.95, 1.0), 1.0) * eff_moon;
+		float companion_phase = fract(moon_phase + 0.22);
+		radiance += render_moon(ray, secondary_moon_direction, 0.99978, companion_phase, vec3(0.98, 0.84, 0.68), 0.52) * eff_moon * 0.82;
+	}
+
+	// Frostgate alpine aurora ribbons (single curtain on Low/Medium, rich dual-curtain on High/Ultra)
+	if (eff_aurora > 0.001) {
+		float u1 = polar.x * 5.4 + time_sec * 0.016;
+		float fold1 = 0.17 * sin(u1 * 1.6) + 0.055 * sin(u1 * 4.8 + time_sec * 0.042);
+		float h1 = polar.y + 0.46 - fold1;
+		float veil1 = smoothstep(-0.036, 0.010, h1) * (1.0 - smoothstep(0.0, 0.23, h1));
+		float strands1 = value_noise(vec2(u1 * 32.0, h1 * 2.1 + time_sec * 0.19));
+		vec3 aurora_col1 = mix(vec3(0.06, 0.82, 0.52), vec3(0.36, 0.12, 0.62), smoothstep(0.0, 0.16, h1));
+		radiance += aurora_col1 * veil1 * (0.28 + strands1 * 0.95) * eff_aurora;
+
+		if (shadow_quality >= 2) {
+			float u2 = polar.x * 4.2 - time_sec * 0.011 + 1.9;
+			float fold2 = 0.14 * cos(u2 * 1.9) + 0.045 * sin(u2 * 5.6 - time_sec * 0.036);
+			float h2 = polar.y + 0.26 - fold2;
+			float veil2 = smoothstep(-0.030, 0.012, h2) * (1.0 - smoothstep(0.0, 0.19, h2));
+			float strands2 = value_noise(vec2(u2 * 28.0 + 4.3, h2 * 1.9 + time_sec * 0.15));
+			vec3 aurora_col2 = mix(vec3(0.08, 0.68, 0.78), vec3(0.46, 0.16, 0.68), smoothstep(0.0, 0.14, h2));
+			radiance += aurora_col2 * veil2 * (0.20 + strands2 * 0.75) * eff_aurora * 0.72;
+		}
+	}
+
 	return radiance;
+}
+
+// Cinder Crown volcanic ash-glow plume rising from the caldera horizon.
+vec4 eval_ash_plume(vec3 ray, float horizon_fade) {
+	if (ash_plume_strength <= 0.001) {
+		return vec4(0.0);
+	}
+	vec3 p_dir = (length(ash_plume_direction) > 1e-4) ? normalize(ash_plume_direction) : normalize(vec3(0.38, 0.16, -0.91));
+	vec2 horiz_dir = normalize(vec2(p_dir.x, p_dir.z) + vec2(1e-5, 0.0));
+	vec2 horiz_perp = vec2(-horiz_dir.y, horiz_dir.x);
+	vec2 ray_xz = normalize(ray.xz + vec2(1e-5, 0.0));
+	float forward = dot(ray_xz, horiz_dir);
+	if (forward <= 0.25) {
+		return vec4(0.0);
+	}
+	float lateral = dot(ray_xz, horiz_perp);
+	float y = clamp(ray.y, 0.0, 0.70);
+	// Plume column widens into an anvil canopy as it rises into upper winds
+	float wind_shear = dot(wind_direction.xz, horiz_perp) * y * 0.34;
+	float half_width = mix(0.11, 0.42, smoothstep(0.0, 0.46, y));
+	float lat_dist = abs(lateral - wind_shear) / max(half_width, 0.02);
+	float col_mask = (1.0 - smoothstep(0.45, 1.15, lat_dist)) * (1.0 - smoothstep(0.32, 0.62, y));
+	if (col_mask <= 0.001) {
+		return vec4(0.0);
+	}
+	vec2 billow_uv = vec2(lateral * 4.8 - wind_shear * 2.0, y * 5.2 - time_sec * 0.045);
+	float n1 = cloud_fbm(billow_uv + vec2(7.3, 2.1), 3);
+	float n2 = value_noise(billow_uv * 2.6 + vec2(-1.8, -time_sec * 0.07));
+	float density = smoothstep(0.24, 0.72, n1 * 0.72 + n2 * 0.28) * col_mask;
+	float alpha = clamp(density * ash_plume_strength * 0.88 * smoothstep(0.002, 0.06, ray.y), 0.0, 0.92);
+
+	// Charred basalt-ash body + warm caldera ember underglow near base & turbulent ridges
+	float base_glow = (1.0 - smoothstep(0.01, 0.26, y)) * smoothstep(0.18, 0.78, n2);
+	float ridge_glow = (1.0 - smoothstep(0.05, 0.40, y)) * pow(clamp(1.0 - n1, 0.0, 1.0), 1.8) * 0.48;
+	vec3 smoke_col = mix(vec3(0.075, 0.068, 0.072), vec3(0.22, 0.17, 0.15), smoothstep(-0.08, 0.28, solar_height));
+	vec3 ember_col = vec3(1.05, 0.34, 0.08) * (base_glow * 1.35 + ridge_glow) * (0.65 + 0.55 * (1.0 - smoothstep(-0.06, 0.22, solar_height)));
+	vec3 plume_rgb = (smoke_col + ember_col) * horizon_fade;
+	return vec4(plume_rgb, alpha);
 }
 
 void vertex() {
@@ -129,7 +269,7 @@ void fragment() {
 	}
 	vec3 sun_dir = (length(seed_sun_dir) > 1e-4) ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 
-	float horizon_fade = smoothstep(0.005, 0.17, view_dir.y);
+	float horizon_fade = smoothstep(0.005, 0.16, view_dir.y);
 	vec2 projected_xz = view_dir.xz / sqrt(view_dir.y * view_dir.y + 0.008);
 	vec2 wind_drift = vec2(11.82, -5.6) - wind_offset;
 
@@ -140,36 +280,50 @@ void fragment() {
 	float transmittance = 1.0;
 	float scattered_light = 0.0;
 	float cos_sun = dot(view_dir, sun_dir);
-	float phase = mix(0.25, hg_phase(cos_sun, scattering_anisotropy) * 4.5, 0.65);
+	float dual_hg = mix(hg_phase(cos_sun, scattering_anisotropy), hg_phase(cos_sun, -0.22), 0.28);
+	float phase = mix(0.28, dual_hg * 4.6, 0.68);
 
-	float threshold = mix(0.71, 0.27, clamp(cloud_cover, 0.0, 1.0));
+	// Lifted cumulus puff remap so fair-weather skies (0.34-0.42) stay sculpted and painterly,
+	// while storm/overcast decks (0.78-0.94) form brooding dark layers.
+	float clamped_cover = clamp(cloud_cover, 0.0, 1.0);
+	float threshold = mix(0.64, 0.22, clamped_cover);
 	// A sunshower requires a break towards the light, not a hole at the bow.
 	threshold += smoothstep(0.945, 0.999, cos_sun) * min(0.42, primary_rainbow_strength * 2.0);
 
-	for (int s = 0; s < 24; s++) {
-		if (s >= steps) {
-			break;
-		}
-		float h_frac = (float(s) + 0.5) * inv_steps;
-		vec2 sample_uv = projected_xz * (0.95 + h_frac * 0.28) + wind_drift + wind_direction.xz * (h_frac * 0.09);
-		float n = cloud_fbm(sample_uv, octaves);
-		float height_profile = sin(h_frac * 3.14159265);
-		float density = max(0.0, (n - threshold) * 2.4) * height_profile;
-
-		if (density > 0.001) {
-			float sun_shadow = 1.0;
-			if (shadow_quality > 0) {
-				vec2 shadow_uv = sample_uv + sun_dir.xz * 0.14;
-				float sun_n = cloud_fbm(shadow_uv, max(octaves - 1, 2));
-				float sun_occ = max(0.0, (sun_n - threshold) * 2.0);
-				sun_shadow = exp(-sun_occ * (0.9 + 0.35 * float(shadow_quality)));
-			}
-			float step_ext = exp(-density * inv_steps * 5.4);
-			float lit_contrib = (1.0 - step_ext) * (0.15 + 0.35 * h_frac + 0.65 * sun_shadow * phase);
-			scattered_light += transmittance * lit_contrib;
-			transmittance *= step_ext;
-			if (transmittance < 0.02) {
+	if (!volumetric_clouds_active && clamped_cover > 0.005) {
+		float dens_scale = clamp(cloud_density_scale, 0.25, 2.5);
+		for (int s = 0; s < 24; s++) {
+			if (s >= steps) {
 				break;
+			}
+			float h_frac = (float(s) + 0.5) * inv_steps;
+			vec2 sample_uv = projected_xz * (0.92 + h_frac * 0.30) + wind_drift + wind_direction.xz * (h_frac * 0.10);
+			float n = cloud_fbm(sample_uv, octaves);
+			// Rounded cumulus base + billowing cauliflower upper dome
+			float height_profile = smoothstep(0.0, 0.22, h_frac) * (1.0 - smoothstep(0.56, 1.0, h_frac));
+			float raw_puff = max(0.0, (n - threshold) / max(0.18, 1.0 - threshold));
+			// Soft puff edge shaping without harsh clipping
+			float puff = raw_puff * (0.65 + 0.55 * smoothstep(0.08, 0.62, raw_puff));
+			float density = puff * 2.45 * height_profile * dens_scale;
+
+			if (density > 0.001) {
+				float sun_shadow = 1.0;
+				if (shadow_quality > 0) {
+					vec2 shadow_uv = sample_uv + sun_dir.xz * 0.14;
+					float sun_n = cloud_fbm(shadow_uv, max(octaves - 1, 2));
+					float sun_occ = max(0.0, (sun_n - threshold) * 2.15);
+					// Beer-Powder self-shadowing keeps cloud edges crisp and silvery
+					float beer = exp(-sun_occ * (0.88 + 0.34 * float(shadow_quality)));
+					float powder = mix(1.0, 1.0 - exp(-sun_occ * 2.4), 0.35);
+					sun_shadow = max(beer * (0.72 + 0.42 * powder), 0.10);
+				}
+				float step_ext = exp(-density * inv_steps * 5.6);
+				float lit_contrib = (1.0 - step_ext) * (0.14 + 0.38 * h_frac + 0.66 * sun_shadow * phase);
+				scattered_light += transmittance * lit_contrib;
+				transmittance *= step_ext;
+				if (transmittance < 0.02) {
+					break;
+				}
 			}
 		}
 	}
@@ -177,29 +331,54 @@ void fragment() {
 	float daylight = smoothstep(-0.07, 0.16, solar_height);
 	float cloud_alpha = (1.0 - transmittance) * horizon_fade;
 	float sun_rad_scale = clamp(sun_energy * 0.48, 0.0, 2.4) * mix(0.18, 1.0, daylight);
-	vec3 lit_tint = mix(cloud_lit_color.rgb, cloud_lit_color.rgb * 0.52, rain_darkening) * sun_color.rgb * sun_rad_scale;
+	vec3 lit_tint = mix(cloud_lit_color.rgb, cloud_lit_color.rgb * 0.46, rain_darkening) * sun_color.rgb * sun_rad_scale * cloud_tint.rgb;
 	vec3 sky_bounce = mix(sky_horizon_color.rgb, sky_zenith_color.rgb, 0.62) * sky_energy * clamp(ambient_sky_fill, 0.12, 1.5);
-	vec3 shadow_base = cloud_shadow_color.rgb * mix(0.018, 1.0, daylight) * (1.0 - 0.45 * rain_darkening);
-	vec3 shadow_tint = mix(shadow_base, sky_bounce, 0.58);
+	vec3 shadow_base = cloud_shadow_color.rgb * mix(0.024, 1.0, daylight) * (1.0 - 0.52 * rain_darkening) * cloud_tint.rgb;
+	vec3 shadow_tint = mix(shadow_base, sky_bounce, mix(0.56, 0.28, rain_darkening));
 	float lit_fraction = scattered_light / max(0.001, 1.0 - transmittance);
 	vec3 deck = mix(shadow_tint, lit_tint, min(lit_fraction, 1.0));
 	// Thin sun-facing rims stay HDR, thick cores attenuate direct light.
-	deck += lit_tint * min(1.35, phase) * transmittance * 0.58;
+	deck += lit_tint * min(1.35, phase) * transmittance * 0.54 * (1.0 - 0.55 * rain_darkening);
 	float to_horizon = 1.0 - smoothstep(0.02, 0.32, view_dir.y);
 	deck = mix(deck, sky_horizon_color.rgb * sky_energy, to_horizon * (single_pass_compositor_active ? 0.58 : 0.46));
 	vec3 premul = deck * cloud_alpha;
-	// An independent, slower high-altitude streak layer behind the cumulus.
-	if (shadow_quality >= 1) {
-		vec2 high_uv = projected_xz * vec2(0.65, 2.8) - 0.36 * wind_offset;
-		float cirrus = smoothstep(0.46, 0.82, cloud_fbm(high_uv + vec2(4.1, 3.9), 2));
-		float high_alpha = cirrus * 0.31 * (1.0 - cloud_alpha) * horizon_fade;
-		premul += high_alpha * mix(sky_bounce, lit_tint, 0.74);
+
+	// High-altitude wispy cirrus streak layer (active on ALL quality tiers when cirrus_cover > 0.01)
+	float eff_cirrus = clamp(cirrus_cover, 0.0, 1.0);
+	if (eff_cirrus > 0.01) {
+		vec2 w_dir = normalize(wind_direction.xz + vec2(1e-4, 0.0));
+		vec2 w_perp = vec2(-w_dir.y, w_dir.x);
+		vec2 sheared_xz = vec2(dot(projected_xz, w_dir) * 0.52, dot(projected_xz, w_perp) * 2.55);
+		vec2 high_uv = sheared_xz - 0.34 * wind_offset;
+		float c_base = cloud_fbm(high_uv + vec2(4.1, 3.9), 2);
+		float c_wisp = cloud_fbm(high_uv * 2.15 + vec2(-2.3, 6.4), 2);
+		float c_thresh = mix(0.68, 0.40, eff_cirrus);
+		float cirrus = smoothstep(c_thresh, c_thresh + 0.32, c_base * 0.68 + c_wisp * 0.32);
+		float high_alpha = cirrus * mix(0.18, 0.40, eff_cirrus) * (1.0 - cloud_alpha) * horizon_fade * (1.0 - 0.45 * rain_darkening);
+		vec3 cirrus_col = mix(sky_bounce, lit_tint, 0.78);
+		premul += high_alpha * cirrus_col;
 		cloud_alpha += high_alpha;
 	}
-	if (solar_height < -0.06 && shadow_quality >= 1) {
-		vec3 night = night_radiance(view_dir) * smoothstep(0.06, 0.24, -solar_height) * horizon_fade * (1.0 - cloud_alpha);
+
+	// Night cosmos: multi-magnitude starfield, crisp twin moons, and Frostgate alpine aurora.
+	float night_gate = smoothstep(0.04, 0.22, -solar_height);
+	float eff_stars = max(star_strength, night_gate * (1.0 - rain_darkening * 0.85));
+	float eff_moon = max(moon_strength, night_gate * (1.0 - rain_darkening * 0.70));
+	float eff_aurora = aurora_strength * smoothstep(0.02, 0.16, -solar_height);
+	if (eff_stars > 0.001 || eff_moon > 0.001 || eff_aurora > 0.001) {
+		float sky_clear = 1.0 - cloud_alpha;
+		vec3 night = night_radiance(view_dir, eff_stars, eff_moon, eff_aurora) * horizon_fade * sky_clear;
 		premul += night;
 		cloud_alpha += min(1.0 - cloud_alpha, max(night.r, max(night.g, night.b)));
+	}
+
+	// Cinder Crown volcanic ash-glow plume along caldera horizon.
+	if (ash_plume_strength > 0.001) {
+		vec4 plume = eval_ash_plume(view_dir, horizon_fade);
+		if (plume.a > 0.001) {
+			premul = premul * (1.0 - plume.a) + plume.rgb * plume.a;
+			cloud_alpha = clamp(cloud_alpha + (1.0 - cloud_alpha) * plume.a, 0.0, 1.0);
+		}
 	}
 
 	// Cosine-space cones around -sun. Larger angular radius means smaller
