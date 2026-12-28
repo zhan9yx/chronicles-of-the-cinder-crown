@@ -65,6 +65,102 @@ var _using_v02_subsystem_hub: bool = false
 var _using_v02_world_pack_sdk: bool = false
 var _wave2_wiring_report: Dictionary = {}
 
+# Boot performance & memory telemetry (per-phase wall ms + Godot static RAM delta)
+var _boot_profile_enabled: bool = false
+var _boot_profile_t0_usec: int = 0
+var _boot_profile_mem0_bytes: int = 0
+var _boot_profile_phases: Array[Dictionary] = []
+var _boot_profile_total_ms: float = 0.0
+var _boot_profile_peak_static_mb: float = 0.0
+var _boot_profile_final_static_mb: float = 0.0
+var _rust_build_info: Dictionary = {
+	"available": false,
+	"opt_level": "unknown",
+	"profile": "unknown",
+	"is_optimized": true,
+	"target_os": "unknown",
+	"target_arch": "unknown",
+	"warning": "",
+}
+
+
+func begin_boot_profiling() -> void:
+	_boot_profile_enabled = (
+		OS.get_environment("SEED_BOOT_PROFILE") == "1"
+		or bool(_launch_config.get("profile_boot", false))
+	)
+	_boot_profile_t0_usec = Time.get_ticks_usec()
+	_boot_profile_mem0_bytes = OS.get_static_memory_usage()
+	_boot_profile_phases.clear()
+	_boot_profile_total_ms = 0.0
+	_boot_profile_peak_static_mb = float(OS.get_static_memory_peak_usage()) / (1024.0 * 1024.0)
+	_boot_profile_final_static_mb = float(_boot_profile_mem0_bytes) / (1024.0 * 1024.0)
+
+
+func start_boot_phase() -> Dictionary:
+	return {
+		"t0_usec": Time.get_ticks_usec(),
+		"mem0_bytes": OS.get_static_memory_usage(),
+		"nodes0": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+	}
+
+
+func end_boot_phase(phase_name: String, mark: Dictionary) -> Dictionary:
+	var dt_ms: float = float(Time.get_ticks_usec() - int(mark.get("t0_usec", 0))) / 1000.0
+	var mem_now: int = OS.get_static_memory_usage()
+	var mem0: int = int(mark.get("mem0_bytes", mem_now))
+	var delta_mb: float = float(mem_now - mem0) / (1024.0 * 1024.0)
+	var static_mb: float = float(mem_now) / (1024.0 * 1024.0)
+	var peak_mb: float = float(OS.get_static_memory_peak_usage()) / (1024.0 * 1024.0)
+	var nodes_now: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var delta_nodes: int = nodes_now - int(mark.get("nodes0", nodes_now))
+	var rec: Dictionary = {
+		"phase": phase_name,
+		"ms": snappedf(dt_ms, 0.01),
+		"delta_static_mb": snappedf(delta_mb, 0.1),
+		"static_mb": snappedf(static_mb, 0.1),
+		"peak_static_mb": snappedf(peak_mb, 0.1),
+		"delta_nodes": delta_nodes,
+		"nodes": nodes_now,
+	}
+	_boot_profile_phases.append(rec)
+	if _boot_profile_enabled:
+		print("BOOT_PHASE %-42s ms=%8.1f d_mb=%+7.1f static_mb=%7.1f peak_mb=%7.1f d_nodes=%+6d nodes=%6d" % [
+			phase_name, dt_ms, delta_mb, static_mb, peak_mb, delta_nodes, nodes_now
+		])
+	return rec
+
+
+func finish_boot_profiling() -> Dictionary:
+	_boot_profile_total_ms = float(Time.get_ticks_usec() - _boot_profile_t0_usec) / 1000.0
+	_boot_profile_final_static_mb = float(OS.get_static_memory_usage()) / (1024.0 * 1024.0)
+	_boot_profile_peak_static_mb = float(OS.get_static_memory_peak_usage()) / (1024.0 * 1024.0)
+	if _boot_profile_enabled:
+		print("BOOT_TOTAL ms=%.1f static_mb=%.1f peak_static_mb=%.1f" % [
+			_boot_profile_total_ms, _boot_profile_final_static_mb, _boot_profile_peak_static_mb
+		])
+	return get_boot_profile_report()
+
+
+func get_rust_build_info() -> Dictionary:
+	return _rust_build_info.duplicate(true)
+
+
+func get_boot_profile_report() -> Dictionary:
+	var w: Variant = _world()
+	var lazy_caps: Dictionary = {}
+	if w != null and w._svc_streaming != null and w._svc_streaming.has_method("get_lazy_distant_capitals_status"):
+		lazy_caps = w._svc_streaming.call("get_lazy_distant_capitals_status") as Dictionary
+	return {
+		"ok": true,
+		"total_ms": snappedf(_boot_profile_total_ms, 0.01),
+		"final_static_mb": snappedf(_boot_profile_final_static_mb, 0.1),
+		"peak_static_mb": snappedf(_boot_profile_peak_static_mb, 0.1),
+		"rust_build": get_rust_build_info(),
+		"lazy_capitals": lazy_caps,
+		"phases": _boot_profile_phases.duplicate(true),
+	}
+
 
 func get_service_id() -> StringName:
 	return &"world_bootstrap"
@@ -191,6 +287,7 @@ func init_authoritative_runtime() -> void:
 			_runtime_node = raw_rt as Node
 			_runtime_node.name = "SeedRuntimeNode"
 			host.add_child(_runtime_node)
+			_probe_rust_build_profile(_runtime_node)
 			open_runtime_world()
 			_runtime_backend_name = "Rust SeedRuntimeNode"
 			if _context != null:
@@ -201,6 +298,48 @@ func init_authoritative_runtime() -> void:
 		var sn: Node = save_svc.call("ensure_native_save_node", host) as Node
 		if _context != null and sn != null:
 			_context.save_node = sn
+
+
+func _probe_rust_build_profile(rt: Node) -> void:
+	var info: Dictionary = {
+		"available": true,
+		"opt_level": "unknown",
+		"profile": "unknown",
+		"is_optimized": true,
+		"target_os": "unknown",
+		"target_arch": "unknown",
+		"warning": "",
+	}
+	if rt != null and is_instance_valid(rt):
+		if rt.has_method("get_build_info"):
+			var raw_info: Variant = rt.call("get_build_info")
+			if raw_info is Dictionary:
+				info.merge(raw_info as Dictionary, true)
+		else:
+			if rt.has_method("get_build_opt_level"):
+				info["opt_level"] = str(rt.call("get_build_opt_level"))
+			if rt.has_method("get_build_profile"):
+				info["profile"] = str(rt.call("get_build_profile"))
+			if rt.has_method("is_optimized_build"):
+				info["is_optimized"] = bool(rt.call("is_optimized_build"))
+	var opt_s: String = str(info.get("opt_level", "unknown"))
+	var prof_s: String = str(info.get("profile", "unknown"))
+	var is_opt: bool = bool(info.get("is_optimized", opt_s != "0"))
+	info["is_optimized"] = is_opt
+	if not is_opt or opt_s == "0":
+		var warn_msg: String = (
+			"CRITICAL PERF WARNING: Rust GDExtension (seed_gdext) was compiled with OPT_LEVEL=%s (profile=%s)! "
+			+ "Unoptimized seed_core is 20-40x slower and will cause multi-minute boot freezes & ~1 FPS gameplay. "
+			+ "Rebuild with the safe low-RAM Release profile: "
+			+ "`cd rust && $env:CARGO_BUILD_JOBS=2; cargo build --release` "
+			+ "(or `powershell -ExecutionPolicy Bypass -File scripts\\visual\\verify-desktop.ps1 -BuildRelease`)."
+		) % [opt_s, prof_s]
+		info["warning"] = warn_msg
+		push_error("========================================================================")
+		push_error(warn_msg)
+		push_error("========================================================================")
+		printerr("[SEED_BOOT_GUARD] " + warn_msg)
+	_rust_build_info = info
 
 
 func open_runtime_world() -> void:
@@ -665,6 +804,8 @@ func apply_initial_spawn_placement() -> Dictionary:
 				w._terrain_streamer.call("stream_relief_around", sp, 1, 2.0)
 		elif w._terrain_streamer.has_method("update_around"):
 			w._terrain_streamer.call("update_around", sp, str(w._quality_tier))
+	if w._svc_streaming != null and w._svc_streaming.has_method("ensure_capital_region_hydrated"):
+		w._svc_streaming.call("ensure_capital_region_hydrated", target_site, true)
 	if w._wilderness_regions != null and is_instance_valid(w._wilderness_regions) and w._wilderness_regions.has_method("update_viewer"):
 		w._wilderness_regions.call("update_viewer", sp, str(w._quality_tier), int(w._terrain_edit_revision))
 	if w._svc_society != null and w._svc_society.is_living_society_v2_active():
@@ -721,6 +862,7 @@ func init_world_and_ecology() -> void:
 	_v5_relief_edits.clear()
 
 	# 1. Dynamic binding to Track A3 SeedAssetHydrator
+	var m_hyd: Dictionary = start_boot_phase()
 	if ResourceLoader.exists(TRACK_A3_HYDRATOR_PATH):
 		var h_res: Resource = ResourceLoader.load(TRACK_A3_HYDRATOR_PATH)
 		if h_res is Script and (h_res as Script).can_instantiate():
@@ -733,10 +875,10 @@ func init_world_and_ecology() -> void:
 					w._hydrator.call("set_production_strict_character_assets", true)
 				if w._hydrator.has_method("set_quality_tier"):
 					w._hydrator.call("set_quality_tier", w._quality_tier)
-				if w._hydrator.has_method("get_hydrator_telemetry"):
-					w._hydrator.call("get_hydrator_telemetry")
+	end_boot_phase("1a_hydrator_init", m_hyd)
 
 	# 1b. Dynamic binding to Wave B SeedCatalogSpawnerRegistry
+	var m_reg: Dictionary = start_boot_phase()
 	if ResourceLoader.exists(CATALOG_SPAWNER_REGISTRY_PATH):
 		var sp_res: Resource = ResourceLoader.load(CATALOG_SPAWNER_REGISTRY_PATH)
 		if sp_res is Script and (sp_res as Script).can_instantiate():
@@ -749,6 +891,7 @@ func init_world_and_ecology() -> void:
 					var sp_sum: Variant = w._catalog_spawner_registry.call("load_registry")
 					if sp_sum is Dictionary:
 						w._catalog_spawner_summary = (sp_sum as Dictionary).duplicate(true)
+	end_boot_phase("1b_catalog_spawner_registry", m_reg)
 
 	if _generator_version == DEFAULT_GENERATOR_VERSION:
 		world_layout = init_world_v5_relief_frozen_order()
@@ -757,9 +900,12 @@ func init_world_and_ecology() -> void:
 
 	# Initialize v0.2 SubsystemHub BEFORE initial NPC spawning so NpcAppearancePresenter
 	# receives the live authoritative world_seed + subsystem_hub on first spawn.
+	var m_hub1: Dictionary = start_boot_phase()
 	init_v02_subsystem_hub()
+	end_boot_phase("3a_v02_subsystem_hub", m_hub1)
 
 	# Dynamic binding to Track A3 SeedNpcEcologyRuntime
+	var m_eco: Dictionary = start_boot_phase()
 	if ResourceLoader.exists(TRACK_A3_ECOLOGY_PATH):
 		var e_res: Resource = ResourceLoader.load(TRACK_A3_ECOLOGY_PATH)
 		if e_res is Script and (e_res as Script).can_instantiate():
@@ -777,25 +923,36 @@ func init_world_and_ecology() -> void:
 						w._ecology_pop_cache = pop as Dictionary
 					w._using_track_a3_ecology = true
 				w.call("_strip_npc_temp_fallback_placeholders")
+	end_boot_phase("3b_npc_ecology_populate", m_eco)
 
 	# Dynamic binding to Track B6-B9 converged living-world runtimes
+	var m_b69: Dictionary = start_boot_phase()
 	w.call("_init_track_b6_audio_director")
 	w.call("_init_track_b7_dungeon_delve")
 	w.call("_init_track_b8_destruction_and_economy")
 	w.call("_init_track_b9_society_director")
+	end_boot_phase("3c_track_b6_b9", m_b69)
 
 	# Dynamic binding to v0.2.0 converged runtimes (Micro-Landscapes, SubsystemHub, WorldPackSdk)
+	var m_ml: Dictionary = start_boot_phase()
 	streaming.init_v02_micro_landscape()
+	end_boot_phase("3d_v02_micro_landscape", m_ml)
+	var m_pd: Dictionary = start_boot_phase()
 	streaming.init_v07_prop_dresser_and_wilderness()
+	end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 	if is_instance_valid(w._native_visibility):
 		w._native_visibility.bind(w.world_stream_root, w.player)
 	init_v02_subsystem_hub()
 	init_v02_world_pack_sdk()
+	var m_w1: Dictionary = start_boot_phase()
 	wire_wave1_world_subsystems()
+	end_boot_phase("3f_wire_wave1_subsystems", m_w1)
 
 	# Hydrate & clothe sculpted voxel Hero Avatar onto PlayerController
+	var m_hero: Dictionary = start_boot_phase()
 	w.call("_hydrate_player_voxel_avatar")
 	w.call("_init_character_v2_services")
+	end_boot_phase("3g_hero_avatar_and_char_v2", m_hero)
 
 	if not w._using_track_a3_world:
 		streaming.build_standalone_capital_and_districts()
@@ -821,28 +978,38 @@ func init_world_v5_relief_frozen_order() -> Variant:
 	if w == null:
 		return {}
 	var streaming: Variant = w._svc_streaming
+	var m_p0: Dictionary = start_boot_phase()
 	var plan_check: Dictionary = load_and_validate_relief_v5_plan(RELIEF_V5_PLAN_PATH)
 	if not bool(plan_check.get("ok", false)):
 		push_warning("WorldBootstrap: v0.5 relief plan validation failed (%s), falling back to v0.4" % str(plan_check.get("reason", "unknown")))
 		_generator_version = LEGACY_GENERATOR_VERSION
 		return init_world_v4_legacy_order()
 	_v5_init_order_trace.append("site_plan_validated")
+	end_boot_phase("2a_v5_plan_validate", m_p0)
 
+	var m_p1: Dictionary = start_boot_phase()
 	var rust_ctx_ok: bool = init_shared_rust_relief_context_v5()
+	end_boot_phase("2b_rust_configure_relief_v5", m_p1)
+	var m_p2: Dictionary = start_boot_phase()
 	var support_fn: Callable = Callable(w, "sample_relief_support_v5")
 	streaming.init_v5_micro_landscape_habitat(support_fn)
 	_v5_init_order_trace.append("rust_relief_context_configured:%s" % ("ok" if rust_ctx_ok else "fallback"))
+	end_boot_phase("2c_micro_landscape_habitat", m_p2)
 
+	var m_p3: Dictionary = start_boot_phase()
 	_v5_city_solution = {}
 	if _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("get_relief_city_solution_v5"):
 		var raw_sol: Variant = _world_gen_node.call("get_relief_city_solution_v5")
 		if raw_sol is Dictionary:
 			_v5_city_solution = raw_sol as Dictionary
 	_v5_init_order_trace.append("city_solution_retrieved:%s" % ("ok" if bool(_v5_city_solution.get("ok", false)) else "empty"))
+	end_boot_phase("2d_get_city_solution_v5", m_p3)
 
+	var m_p4: Dictionary = start_boot_phase()
 	var v7_site_solved: bool = streaming.solve_capital_site_v7()
 	if v7_site_solved:
 		_v5_init_order_trace.append("v7_capital_site_solved:%d" % int(streaming._v7_site_revision_id))
+	end_boot_phase("2e_rust_solve_capital_site_v7", m_p4)
 
 	var world_layout: Variant = streaming.init_world_v5_relief_stream(support_fn, v7_site_solved)
 	_v5_relief_active = true

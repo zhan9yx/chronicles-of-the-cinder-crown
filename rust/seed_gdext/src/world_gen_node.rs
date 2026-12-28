@@ -38,6 +38,7 @@ use seed_core::relief::{
     MeshPacket, Q, ReliefMaterialId, Sha256, SpanFlags, TerrainRevision, digest_to_hex,
     meters_to_q, q_to_meters,
 };
+use seed_core::serde::{self, Serialize};
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::terrain_blend::GroundMaterial;
 use seed_core::world_gen::atlas::{self, Influence};
@@ -1873,13 +1874,12 @@ impl SeedWorldGenNode {
             return err;
         };
 
-        let json_str = rt.pipeline.city_solution_json();
-        let mut dict = match serde_json::from_str::<Value>(json_str) {
-            Ok(Value::Object(map)) => json_object_to_dict(&map),
-            _ => VarDictionary::new(),
+        let city = rt.pipeline.city_solution();
+        let mut dict = match to_godot_variant(city).try_to::<VarDictionary>() {
+            Ok(d) => d,
+            Err(_) => VarDictionary::new(),
         };
 
-        let city = rt.pipeline.city_solution();
         let live_rev = rt.pipeline.revision();
 
         // Provide both snake_case (from serde) and camelCase aliases matching SitePlan schema.
@@ -1906,6 +1906,7 @@ impl SeedWorldGenNode {
             "summary",
             &city_summary_to_dict(&rt.pipeline.city_solution_summary()),
         );
+        let json_str = rt.pipeline.city_solution_json();
         dict.set("solution_json", &GString::from(json_str));
         dict
     }
@@ -3681,6 +3682,317 @@ fn json_object_to_dict(map: &Map<String, Value>) -> VarDictionary {
         d.set(k.as_str(), &json_value_to_variant(v));
     }
     d
+}
+
+/// Zero-intermediate-JSON direct `serde::Serialize -> Godot Variant` serializer.
+/// Eliminates massive temporary `serde_json::Value` heap allocations when marshaling
+/// large solved packets (`foundation_plans`, `arcade_runs`, `CitySolution`, etc.).
+fn to_godot_variant<T: Serialize + ?Sized>(value: &T) -> Variant {
+    value
+        .serialize(VariantSerializer)
+        .unwrap_or_else(|_| Variant::nil())
+}
+
+#[derive(Debug)]
+struct VariantSerError(String);
+
+impl std::fmt::Display for VariantSerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for VariantSerError {}
+
+impl serde::ser::Error for VariantSerError {
+    fn custom<T: std::fmt::Display>(msg: T) -> Self {
+        Self(msg.to_string())
+    }
+}
+
+struct VariantSerializer;
+struct VariantSeqSer {
+    arr: VarArray,
+}
+struct VariantMapSer {
+    dict: VarDictionary,
+    next_key: Option<Variant>,
+}
+struct VariantStructVariantSer {
+    variant_name: &'static str,
+    dict: VarDictionary,
+}
+struct VariantTupleVariantSer {
+    variant_name: &'static str,
+    arr: VarArray,
+}
+
+impl serde::Serializer for VariantSerializer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    type SerializeSeq = VariantSeqSer;
+    type SerializeTuple = VariantSeqSer;
+    type SerializeTupleStruct = VariantSeqSer;
+    type SerializeTupleVariant = VariantTupleVariantSer;
+    type SerializeMap = VariantMapSer;
+    type SerializeStruct = VariantMapSer;
+    type SerializeStructVariant = VariantStructVariantSer;
+
+    fn serialize_bool(self, v: bool) -> Result<Variant, VariantSerError> {
+        Ok(v.to_variant())
+    }
+    fn serialize_i8(self, v: i8) -> Result<Variant, VariantSerError> {
+        Ok(i64::from(v).to_variant())
+    }
+    fn serialize_i16(self, v: i16) -> Result<Variant, VariantSerError> {
+        Ok(i64::from(v).to_variant())
+    }
+    fn serialize_i32(self, v: i32) -> Result<Variant, VariantSerError> {
+        Ok(i64::from(v).to_variant())
+    }
+    fn serialize_i64(self, v: i64) -> Result<Variant, VariantSerError> {
+        Ok(v.to_variant())
+    }
+    fn serialize_u8(self, v: u8) -> Result<Variant, VariantSerError> {
+        Ok(i64::from(v).to_variant())
+    }
+    fn serialize_u16(self, v: u16) -> Result<Variant, VariantSerError> {
+        Ok(i64::from(v).to_variant())
+    }
+    fn serialize_u32(self, v: u32) -> Result<Variant, VariantSerError> {
+        Ok(i64::from(v).to_variant())
+    }
+    fn serialize_u64(self, v: u64) -> Result<Variant, VariantSerError> {
+        Ok((v as i64).to_variant())
+    }
+    fn serialize_f32(self, v: f32) -> Result<Variant, VariantSerError> {
+        Ok(f64::from(v).to_variant())
+    }
+    fn serialize_f64(self, v: f64) -> Result<Variant, VariantSerError> {
+        Ok(v.to_variant())
+    }
+    fn serialize_char(self, v: char) -> Result<Variant, VariantSerError> {
+        let mut buf = [0u8; 4];
+        Ok(GString::from(v.encode_utf8(&mut buf) as &str).to_variant())
+    }
+    fn serialize_str(self, v: &str) -> Result<Variant, VariantSerError> {
+        Ok(GString::from(v).to_variant())
+    }
+    fn serialize_bytes(self, v: &[u8]) -> Result<Variant, VariantSerError> {
+        let mut arr = VarArray::new();
+        for &b in v {
+            arr.push(&i64::from(b).to_variant());
+        }
+        Ok(arr.to_variant())
+    }
+    fn serialize_none(self) -> Result<Variant, VariantSerError> {
+        Ok(Variant::nil())
+    }
+    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<Variant, VariantSerError> {
+        value.serialize(self)
+    }
+    fn serialize_unit(self) -> Result<Variant, VariantSerError> {
+        Ok(Variant::nil())
+    }
+    fn serialize_unit_struct(self, _name: &'static str) -> Result<Variant, VariantSerError> {
+        Ok(Variant::nil())
+    }
+    fn serialize_unit_variant(
+        self,
+        _name: &'static str,
+        _variant_index: u32,
+        variant: &'static str,
+    ) -> Result<Variant, VariantSerError> {
+        Ok(GString::from(variant).to_variant())
+    }
+    fn serialize_newtype_struct<T: ?Sized + Serialize>(
+        self,
+        _name: &'static str,
+        value: &T,
+    ) -> Result<Variant, VariantSerError> {
+        value.serialize(self)
+    }
+    fn serialize_newtype_variant<T: ?Sized + Serialize>(
+        self,
+        _name: &'static str,
+        _variant_index: u32,
+        variant: &'static str,
+        value: &T,
+    ) -> Result<Variant, VariantSerError> {
+        let mut d = VarDictionary::new();
+        d.set(variant, &value.serialize(VariantSerializer)?);
+        Ok(d.to_variant())
+    }
+    fn serialize_seq(self, _len: Option<usize>) -> Result<VariantSeqSer, VariantSerError> {
+        Ok(VariantSeqSer {
+            arr: VarArray::new(),
+        })
+    }
+    fn serialize_tuple(self, _len: usize) -> Result<VariantSeqSer, VariantSerError> {
+        Ok(VariantSeqSer {
+            arr: VarArray::new(),
+        })
+    }
+    fn serialize_tuple_struct(
+        self,
+        _name: &'static str,
+        _len: usize,
+    ) -> Result<VariantSeqSer, VariantSerError> {
+        Ok(VariantSeqSer {
+            arr: VarArray::new(),
+        })
+    }
+    fn serialize_tuple_variant(
+        self,
+        _name: &'static str,
+        _variant_index: u32,
+        variant: &'static str,
+        _len: usize,
+    ) -> Result<VariantTupleVariantSer, VariantSerError> {
+        Ok(VariantTupleVariantSer {
+            variant_name: variant,
+            arr: VarArray::new(),
+        })
+    }
+    fn serialize_map(self, _len: Option<usize>) -> Result<VariantMapSer, VariantSerError> {
+        Ok(VariantMapSer {
+            dict: VarDictionary::new(),
+            next_key: None,
+        })
+    }
+    fn serialize_struct(
+        self,
+        _name: &'static str,
+        _len: usize,
+    ) -> Result<VariantMapSer, VariantSerError> {
+        Ok(VariantMapSer {
+            dict: VarDictionary::new(),
+            next_key: None,
+        })
+    }
+    fn serialize_struct_variant(
+        self,
+        _name: &'static str,
+        _variant_index: u32,
+        variant: &'static str,
+        _len: usize,
+    ) -> Result<VariantStructVariantSer, VariantSerError> {
+        Ok(VariantStructVariantSer {
+            variant_name: variant,
+            dict: VarDictionary::new(),
+        })
+    }
+}
+
+impl serde::ser::SerializeSeq for VariantSeqSer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), VariantSerError> {
+        let v = value.serialize(VariantSerializer)?;
+        self.arr.push(&v);
+        Ok(())
+    }
+    fn end(self) -> Result<Variant, VariantSerError> {
+        Ok(self.arr.to_variant())
+    }
+}
+
+impl serde::ser::SerializeTuple for VariantSeqSer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), VariantSerError> {
+        let v = value.serialize(VariantSerializer)?;
+        self.arr.push(&v);
+        Ok(())
+    }
+    fn end(self) -> Result<Variant, VariantSerError> {
+        Ok(self.arr.to_variant())
+    }
+}
+
+impl serde::ser::SerializeTupleStruct for VariantSeqSer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), VariantSerError> {
+        let v = value.serialize(VariantSerializer)?;
+        self.arr.push(&v);
+        Ok(())
+    }
+    fn end(self) -> Result<Variant, VariantSerError> {
+        Ok(self.arr.to_variant())
+    }
+}
+
+impl serde::ser::SerializeTupleVariant for VariantTupleVariantSer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), VariantSerError> {
+        let v = value.serialize(VariantSerializer)?;
+        self.arr.push(&v);
+        Ok(())
+    }
+    fn end(self) -> Result<Variant, VariantSerError> {
+        let mut d = VarDictionary::new();
+        d.set(self.variant_name, &self.arr.to_variant());
+        Ok(d.to_variant())
+    }
+}
+
+impl serde::ser::SerializeMap for VariantMapSer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    fn serialize_key<T: ?Sized + Serialize>(&mut self, key: &T) -> Result<(), VariantSerError> {
+        self.next_key = Some(key.serialize(VariantSerializer)?);
+        Ok(())
+    }
+    fn serialize_value<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), VariantSerError> {
+        let k = self
+            .next_key
+            .take()
+            .unwrap_or_else(|| Variant::nil());
+        let v = value.serialize(VariantSerializer)?;
+        self.dict.set(&k, &v);
+        Ok(())
+    }
+    fn end(self) -> Result<Variant, VariantSerError> {
+        Ok(self.dict.to_variant())
+    }
+}
+
+impl serde::ser::SerializeStruct for VariantMapSer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    fn serialize_field<T: ?Sized + Serialize>(
+        &mut self,
+        key: &'static str,
+        value: &T,
+    ) -> Result<(), VariantSerError> {
+        let v = value.serialize(VariantSerializer)?;
+        self.dict.set(key, &v);
+        Ok(())
+    }
+    fn end(self) -> Result<Variant, VariantSerError> {
+        Ok(self.dict.to_variant())
+    }
+}
+
+impl serde::ser::SerializeStructVariant for VariantStructVariantSer {
+    type Ok = Variant;
+    type Error = VariantSerError;
+    fn serialize_field<T: ?Sized + Serialize>(
+        &mut self,
+        key: &'static str,
+        value: &T,
+    ) -> Result<(), VariantSerError> {
+        let v = value.serialize(VariantSerializer)?;
+        self.dict.set(key, &v);
+        Ok(())
+    }
+    fn end(self) -> Result<Variant, VariantSerError> {
+        let mut outer = VarDictionary::new();
+        outer.set(self.variant_name, &self.dict.to_variant());
+        Ok(outer.to_variant())
+    }
 }
 
 // =============================================================================
@@ -6365,9 +6677,7 @@ fn site_solution_v7_to_dict(
 
     // Export only surveyed frontages and structural decks. Access paths are
     // separate so a renderer never has to guess which block owns an entrance.
-    if let Ok(val) = serde_json::to_value(&sol.entrance_approaches) {
-        d.set("entrance_approaches", &json_value_to_variant(&val));
-    }
+    d.set("entrance_approaches", &to_godot_variant(&sol.entrance_approaches));
     let mut streets = VarArray::new();
     for road in &sol.grading_plan.roads {
         if road.layer <= 0 && !road.id.starts_with("st_") && spec.street_frontage_for(&road.id).is_none() {
@@ -6398,12 +6708,16 @@ fn site_solution_v7_to_dict(
                 }
             }
         }
-        let value = serde_json::json!({
-            "id": road.id, "pathXyz": points, "widthM": road.width_q.to_meters(),
-            "deckThicknessM": road.deck_thickness_q.to_meters(), "layer": road.layer,
-            "kind": road.kind, "bearingYM": ground, "pierXyz": piers,
-        });
-        streets.push(&json_value_to_variant(&value));
+        let mut rd = VarDictionary::new();
+        rd.set("id", &GString::from(road.id.as_str()));
+        rd.set("pathXyz", &to_godot_variant(&points));
+        rd.set("widthM", road.width_q.to_meters());
+        rd.set("deckThicknessM", road.deck_thickness_q.to_meters());
+        rd.set("layer", i64::from(road.layer));
+        rd.set("kind", &to_godot_variant(&road.kind));
+        rd.set("bearingYM", &to_godot_variant(&ground));
+        rd.set("pierXyz", &to_godot_variant(&piers));
+        streets.push(&rd.to_variant());
     }
     d.set("authored_roads", &streets);
 
@@ -6417,40 +6731,22 @@ fn site_solution_v7_to_dict(
     write_hlod_clusters(&mut d, &clusters);
     d.set("urban_render_version", 7_i64);
     let mut rocks = VarDictionary::new();
-    if let Ok(val) = serde_json::to_value(sol.rock_formations.formations()) {
-        rocks.set("formations", &json_value_to_variant(&val));
-    }
+    rocks.set("formations", &to_godot_variant(sol.rock_formations.formations()));
     d.set("rock_formations", &rocks);
-    if let Ok(val) = serde_json::to_value(&spec.legacy_terrace_cuts) {
-        d.set("legacy_terrace_cuts", &json_value_to_variant(&val));
-    }
+    d.set("legacy_terrace_cuts", &to_godot_variant(&spec.legacy_terrace_cuts));
 
     // Streets
     let mut streets_d = VarDictionary::new();
-    if let Ok(val) = serde_json::to_value(&sol.climbing_streets.nodes) {
-        streets_d.set("nodes", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.climbing_streets.edges) {
-        streets_d.set("edges", &json_value_to_variant(&val));
-    }
+    streets_d.set("nodes", &to_godot_variant(&sol.climbing_streets.nodes));
+    streets_d.set("edges", &to_godot_variant(&sol.climbing_streets.edges));
     d.set("streets", &streets_d);
 
     // Building seats, foundations, shared-wall merges, & bearing graph (WP-070-J)
-    if let Ok(val) = serde_json::to_value(&sol.building_seats) {
-        d.set("building_seats", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.foundation_plans) {
-        d.set("foundations", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.rejected_building_seats) {
-        d.set("rejected_building_seats", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.shared_wall_merges) {
-        d.set("shared_wall_merges", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.bearing_graph_report) {
-        d.set("bearing_graph_report", &json_value_to_variant(&val));
-    }
+    d.set("building_seats", &to_godot_variant(&sol.building_seats));
+    d.set("foundations", &to_godot_variant(&sol.foundation_plans));
+    d.set("rejected_building_seats", &to_godot_variant(&sol.rejected_building_seats));
+    d.set("shared_wall_merges", &to_godot_variant(&sol.shared_wall_merges));
+    d.set("bearing_graph_report", &to_godot_variant(&sol.bearing_graph_report));
     let mut bg_d = VarDictionary::new();
     bg_d.set("link_count", sol.bearing_graph.links.len() as i64);
     bg_d.set(
@@ -6464,67 +6760,39 @@ fn site_solution_v7_to_dict(
     d.set("bearing_graph", &bg_d);
 
     // H3 visibility report (WP-070-K)
-    if let Ok(val) = serde_json::to_value(&sol.visibility_report) {
-        d.set("visibility_report", &json_value_to_variant(&val));
-    }
+    d.set("visibility_report", &to_godot_variant(&sol.visibility_report));
 
     // Citadel crown & vaulted arcade support (WP-070-L)
-    if let Ok(val) = serde_json::to_value(&sol.citadel) {
-        d.set("citadel", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.citadel_support_report) {
-        d.set("citadel_support_report", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.arcade_plinth_report) {
-        d.set("arcade_plinth_report", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.arcade_runs) {
-        d.set("arcades", &json_value_to_variant(&val));
-    }
+    d.set("citadel", &to_godot_variant(&sol.citadel));
+    d.set("citadel_support_report", &to_godot_variant(&sol.citadel_support_report));
+    d.set("arcade_plinth_report", &to_godot_variant(&sol.arcade_plinth_report));
+    d.set("arcades", &to_godot_variant(&sol.arcade_runs));
 
     // Connected water domain (WP-070-R) & v0.6 waterfront
     d.set("water_domain", &water_domain_to_dict(&sol.water_domain));
     d.set("waterfront", &solved_waterfront_to_dict(&sol.waterfront_v06));
 
     // Canopy patches, 5-band habitat communities & spatial exclusions (WP-070-N)
-    if let Ok(val) = serde_json::to_value(&sol.canopy_patches) {
-        d.set("canopy_patches", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.habitat_exclusions) {
-        d.set("habitat_exclusions", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.geological_outcrops) {
-        d.set("geological_outcrops", &json_value_to_variant(&val));
-    }
+    d.set("canopy_patches", &to_godot_variant(&sol.canopy_patches));
+    d.set("habitat_exclusions", &to_godot_variant(&sol.habitat_exclusions));
+    d.set("geological_outcrops", &to_godot_variant(&sol.geological_outcrops));
     let mut hab_v7_arr = VarArray::new();
     for hc in &sol.habitat_communities_v07 {
         let mut hcd = VarDictionary::new();
         hcd.set("community_id", &GString::from(hc.base.community_id.as_str()));
         hcd.set("biome", &GString::from(hc.base.biome.as_str()));
         hcd.set("strata_instance_count", hc.strata_instances.len() as i64);
-        if let Ok(val) = serde_json::to_value(&hc.canopy_patch) {
-            hcd.set("canopy_patch", &json_value_to_variant(&val));
-        }
-        if let Ok(val) = serde_json::to_value(&hc.base.metrics) {
-            hcd.set("metrics", &json_value_to_variant(&val));
-        }
+        hcd.set("canopy_patch", &to_godot_variant(&hc.canopy_patch));
+        hcd.set("metrics", &to_godot_variant(&hc.base.metrics));
         hab_v7_arr.push(&hcd.to_variant());
     }
     d.set("habitat_communities_v07", &hab_v7_arr);
 
     // Geological ridge anchors (WP-070-Q), surface channels (WP-070-H), refinement profile (WP-070-O)
-    if let Ok(val) = serde_json::to_value(&sol.ridge_anchors) {
-        d.set("ridge_anchors", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.surface_channel_probes) {
-        d.set("surface_channel_probes", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.refinement_profile) {
-        d.set("refinement_profile", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.horizon_exclusions) {
-        d.set("horizon_exclusions", &json_value_to_variant(&val));
-    }
+    d.set("ridge_anchors", &to_godot_variant(&sol.ridge_anchors));
+    d.set("surface_channel_probes", &to_godot_variant(&sol.surface_channel_probes));
+    d.set("refinement_profile", &to_godot_variant(&sol.refinement_profile));
+    d.set("horizon_exclusions", &to_godot_variant(&sol.horizon_exclusions));
     let mut sup_arr = VarArray::new();
     for tid in &sol.superseded_legacy_terraces {
         sup_arr.push(&GString::from(tid.as_str()).to_variant());
@@ -6532,11 +6800,7 @@ fn site_solution_v7_to_dict(
     d.set("superseded_legacy_terraces", &sup_arr);
 
     // Save-compatibility & terrain-revision migration report
-    if let Ok(val) = serde_json::to_value(&sol.migration_report) {
-        d.set("migration", &json_value_to_variant(&val));
-    }
-    if let Ok(val) = serde_json::to_value(&sol.summary) {
-        d.set("summary", &json_value_to_variant(&val));
-    }
+    d.set("migration", &to_godot_variant(&sol.migration_report));
+    d.set("summary", &to_godot_variant(&sol.summary));
     d
 }

@@ -47,6 +47,17 @@ fn parse_explicit_mods(lib_rs_path: &Path) -> io::Result<BTreeSet<String>> {
 fn generate() -> io::Result<()> {
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=OPT_LEVEL");
+    println!("cargo:rerun-if-env-changed=PROFILE");
+    println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
+    println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_ARCH");
+
+    let build_opt_level = env::var("OPT_LEVEL").unwrap_or_else(|_| "unknown".to_string());
+    let build_profile = env::var("PROFILE").unwrap_or_else(|_| "unknown".to_string());
+    let build_target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_else(|_| "unknown".to_string());
+    let build_target_arch =
+        env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_else(|_| "unknown".to_string());
+    let is_optimized_build = build_opt_level != "0" && build_opt_level != "unknown";
 
     let manifest_dir = env::var("CARGO_MANIFEST_DIR")
         .map(PathBuf::from)
@@ -106,6 +117,32 @@ fn generate() -> io::Result<()> {
         out.push_str(&format!("    ({:?}, {:?}),\n", module_name, ticket));
     }
     out.push_str("];\n");
+
+    out.push_str("\n/// Compile-time optimization level (`OPT_LEVEL`) captured by `build.rs`.\n");
+    out.push_str(&format!(
+        "pub const SEED_BUILD_OPT_LEVEL: &str = {:?};\n",
+        build_opt_level
+    ));
+    out.push_str("/// Compile-time Cargo profile (`PROFILE`) captured by `build.rs`.\n");
+    out.push_str(&format!(
+        "pub const SEED_BUILD_PROFILE: &str = {:?};\n",
+        build_profile
+    ));
+    out.push_str("/// True iff `seed_gdext` was compiled with `OPT_LEVEL != \"0\"`.\n");
+    out.push_str(&format!(
+        "pub const SEED_IS_OPTIMIZED_BUILD: bool = {};\n",
+        is_optimized_build
+    ));
+    out.push_str("/// Target OS captured by `build.rs`.\n");
+    out.push_str(&format!(
+        "pub const SEED_BUILD_TARGET_OS: &str = {:?};\n",
+        build_target_os
+    ));
+    out.push_str("/// Target CPU architecture captured by `build.rs`.\n");
+    out.push_str(&format!(
+        "pub const SEED_BUILD_TARGET_ARCH: &str = {:?};\n",
+        build_target_arch
+    ));
 
     let target_file = out_dir.join("generated_gdext_modules.rs");
     fs::write(target_file, out)?;

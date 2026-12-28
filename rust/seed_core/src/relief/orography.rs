@@ -26,7 +26,7 @@ use crate::relief::types::{
 };
 use crate::world_gen::landforms::{
     LandformError, LandformField, LandformHost, LandformMaterial, LandformProtection,
-    LandformSample, LandformSite, plan_world_landforms,
+    LandformSample, LandformSite,
 };
 use crate::world_gen::{MultiBiomeId, MultiNoiseSample, MULTI_BIOME_COUNT, SEA_LEVEL_M, atlas};
 use rock_formation::RockFormationField;
@@ -822,12 +822,14 @@ impl OrographyField {
         mut self,
         protection: &LandformProtection,
     ) -> Result<Self, LandformError> {
-        self.landforms = Some(Arc::new(plan_world_landforms(
-            self.seed,
-            atlas::atlas().bounds,
-            protection,
-            &|at| self.survey_landform_site(at),
-        )?));
+        self.landforms = Some(Arc::new(
+            crate::world_gen::landforms::plan_world_landforms_parallel(
+                self.seed,
+                atlas::atlas().bounds,
+                protection,
+                &|at| self.survey_landform_site(at),
+            )?,
+        ));
         Ok(self)
     }
 

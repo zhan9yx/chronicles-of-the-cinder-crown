@@ -1080,6 +1080,8 @@ var _using_v04_perf_telemetry: bool:
 # ==============================================================================
 
 func _ready() -> void:
+	_svc_bootstrap.begin_boot_profiling()
+	var m_svc: Dictionary = _svc_bootstrap.start_boot_phase()
 	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
 	_player_input_enabled = false
 	_v5_init_order_trace.clear()
@@ -1120,7 +1122,9 @@ func _ready() -> void:
 	_world_service_registry.activate_all()
 
 	_v5_init_order_trace.append("generator_version_resolved:%d" % _generator_version)
+	_svc_bootstrap.end_boot_phase("0a_services_configure_activate", m_svc)
 
+	var m_rt: Dictionary = _svc_bootstrap.start_boot_phase()
 	_init_authoritative_runtime()
 	_fixture_lighting = FixtureLighting.new()
 	_fixture_lighting.name = "SeedFixtureLighting"
@@ -1128,12 +1132,22 @@ func _ready() -> void:
 	_native_visibility = NativeVisibility.new()
 	_native_visibility.name = "SeedNativeVisibility"
 	add_child(_native_visibility)
+	_svc_bootstrap.end_boot_phase("0b_authoritative_runtime", m_rt)
 	_init_world_and_ecology()
+	var m_atmo: Dictionary = _svc_bootstrap.start_boot_phase()
 	_init_atmosphere_and_vfx()
+	_svc_bootstrap.end_boot_phase("4a_atmosphere_and_vfx", m_atmo)
+	var m_hydro: Dictionary = _svc_bootstrap.start_boot_phase()
 	_init_hydro_mill_systems()
 	_init_instant_combat_and_focus_fx()
+	_svc_bootstrap.end_boot_phase("4b_hydro_mill_and_combat_fx", m_hydro)
+	var m_hud: Dictionary = _svc_bootstrap.start_boot_phase()
 	_wire_player_and_hud()
+	_svc_bootstrap.end_boot_phase("4c_wire_player_and_hud", m_hud)
+	var m_v04: Dictionary = _svc_bootstrap.start_boot_phase()
 	_init_v04_subsystems()
+	_svc_bootstrap.end_boot_phase("4d_init_v04_subsystems", m_v04)
+	var m_c2: Dictionary = _svc_bootstrap.start_boot_phase()
 	_finalize_character_v2_boot()
 	_hunt = HuntRuntime.new()
 	_hunt.name = "HuntRuntime"
@@ -1142,7 +1156,10 @@ func _ready() -> void:
 	_refresh_interaction_magnet_pool()
 	if is_instance_valid(hud):
 		hud.bind_event_sources(self)
+	_svc_bootstrap.end_boot_phase("4e_char_v2_hunt_magnet", m_c2)
+	var m_qt: Dictionary = _svc_bootstrap.start_boot_phase()
 	set_quality_tier(_quality_tier)
+	_svc_bootstrap.end_boot_phase("5a_set_quality_tier", m_qt)
 
 	var vp: Viewport = get_viewport()
 	if vp != null and not vp.size_changed.is_connected(_on_viewport_size_changed):
@@ -1151,6 +1168,7 @@ func _ready() -> void:
 	if not tree_exiting.is_connected(cleanup):
 		tree_exiting.connect(cleanup)
 
+	var m_sp: Dictionary = _svc_bootstrap.start_boot_phase()
 	if bool(_launch_config.get("load_save", false)):
 		var load_res: Dictionary = quick_load(_save_path)
 		if not bool(load_res.get("ok", false)):
@@ -1160,7 +1178,9 @@ func _ready() -> void:
 	else:
 		_svc_bootstrap.apply_initial_spawn_placement()
 	_v5_init_order_trace.append("quests_characters_edits_restored")
+	_svc_bootstrap.end_boot_phase("5b_initial_spawn_placement", m_sp)
 
+	var m_v5f: Dictionary = _svc_bootstrap.start_boot_phase()
 	if _v5_relief_active:
 		_v5_aerial_cache_dirty = true
 		_sync_v5_aerial_atmosphere(true)
@@ -1169,11 +1189,22 @@ func _ready() -> void:
 		if _v7_style_preset_code != V07_DEFAULT_STYLE_PRESET:
 			apply_visual_style_preset(_v7_style_preset_code)
 
+	if hud != null and is_instance_valid(hud):
+		var rust_bi: Dictionary = _svc_bootstrap.get_rust_build_info()
+		if not bool(rust_bi.get("is_optimized", true)):
+			hud.show_toast("警告: Rust GDExtension 为 opt-level=0 未优化构建，请用低内存 Release 重编!", 8.0)
+
+	# Release one-off boot PackedScenes already mounted in SceneTree to cap steady-state RAM.
+	if _hydrator != null and _hydrator.has_method("trim_lru_to"):
+		_hydrator.call("trim_lru_to", 48)
+
 	_refresh_hud_panels()
 	_update_environment_and_buffs(0.0)
 	_player_input_enabled = true
 	_svc_clock.mark_ready_frame()
 	_v5_init_order_trace.append("player_input_enabled")
+	_svc_bootstrap.end_boot_phase("5c_aerial_ground_hud_finalize", m_v5f)
+	_svc_bootstrap.finish_boot_profiling()
 
 	_maybe_autostart_direct_visual_tour_v7()
 
@@ -1216,7 +1247,31 @@ func cleanup() -> void:
 	_services_root = null
 	_world_context = null
 
+	# Clear secondary per-subsystem hydrator caches so zero PackedScene/Texture refs linger on exit.
+	if player != null and is_instance_valid(player):
+		var fp_hyd: Variant = player.get("_fp_hydrator")
+		if fp_hyd is RefCounted and fp_hyd.has_method("clear_cache"):
+			fp_hyd.call("clear_cache")
+	if _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):
+		var ws_hyd: Variant = _wardrobe_1p_sync.get("_hydrator")
+		if ws_hyd is RefCounted and ws_hyd.has_method("clear_cache"):
+			ws_hyd.call("clear_cache")
+	if _dungeon_delve != null and is_instance_valid(_dungeon_delve):
+		var dd_hyd: Variant = _dungeon_delve.get("_internal_hydrator")
+		if dd_hyd is RefCounted and dd_hyd.has_method("clear_cache"):
+			dd_hyd.call("clear_cache")
+	if waterwheel_rig != null and is_instance_valid(waterwheel_rig):
+		var ww_hyd: Variant = waterwheel_rig.get("_hydrator")
+		if ww_hyd is RefCounted and ww_hyd.has_method("clear_cache"):
+			ww_hyd.call("clear_cache")
+	if bucket_controller != null and is_instance_valid(bucket_controller):
+		var bk_hyd: Variant = bucket_controller.get("_hydrator")
+		if bk_hyd is RefCounted and bk_hyd.has_method("clear_cache"):
+			bk_hyd.call("clear_cache")
+
 	# Release static GPU/resource/index caches so clean exit leaves 0 leaked RIDs/ObjectDB instances.
+	SeedAssetHydrator.clear_static_cache()
+	SeedCityCompositionRuntime.clear_static_cache()
 	GroundContacts.clear_static_cache()
 	PatchStream.clear_static_cache()
 	WildernessComposition.clear_static_cache()
@@ -2693,6 +2748,21 @@ func get_regional_quest_board(site_or_district_id: String = "", actor_id: int = 
 	var target: String = site_or_district_id if not site_or_district_id.strip_edges().is_empty() else _active_district_id
 	return _svc_quest.get_regional_quest_board(actor_id, target, context)
 
+func get_rust_build_info() -> Dictionary:
+	return _svc_bootstrap.get_rust_build_info()
+
+func get_boot_profile_report() -> Dictionary:
+	return _svc_bootstrap.get_boot_profile_report()
+
+func get_active_capital_id() -> String:
+	return _svc_streaming.get_active_capital_id()
+
+func get_lazy_distant_capitals_status() -> Dictionary:
+	return _svc_streaming.get_lazy_distant_capitals_status()
+
+func ensure_capital_region_hydrated(site_id: String, sync_now: bool = true) -> Dictionary:
+	return _svc_streaming.ensure_capital_region_hydrated(site_id, sync_now)
+
 func get_wave2_integration_status() -> Dictionary:
 	var living: SeedLivingSocietyV2 = _svc_society.get_living_society_v2()
 	var hub_soc: Variant = _subsystem_hub.call("get_living_society") if (_subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_living_society")) else null
@@ -2719,4 +2789,6 @@ func get_wave2_integration_status() -> Dictionary:
 		"life_panels_revision": int(life_snap.get("revision", 0)),
 		"quest_settlement_count": _svc_quest.get_all_settlement_quest_profiles().size(),
 		"bootstrap_wiring": _svc_bootstrap.get_wave2_wiring_report(),
+		"rust_build": get_rust_build_info(),
+		"lazy_capitals": get_lazy_distant_capitals_status(),
 	}

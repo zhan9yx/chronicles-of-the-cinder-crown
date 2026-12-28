@@ -2135,6 +2135,56 @@ impl ProtectedGeometry {
         }
     }
 
+    /// Conservative 2D world-space AABB `[min_x, min_z, max_x, max_z]` padded by `clearance_m`.
+    pub fn bounds_xz(&self, clearance_m: f64) -> [f64; 4] {
+        let pad = clearance_m.max(0.0);
+        match self {
+            Self::BoxBounds(b)
+            | Self::Tagged(TaggedProtectedGeometry::Aabb { bounds_xz: b }) => {
+                [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]
+            }
+            Self::Polygon(poly)
+            | Self::Tagged(TaggedProtectedGeometry::Polygon { polygon_xz: poly }) => {
+                let mut min_x = f64::INFINITY;
+                let mut min_z = f64::INFINITY;
+                let mut max_x = f64::NEG_INFINITY;
+                let mut max_z = f64::NEG_INFINITY;
+                for &[x, z] in poly {
+                    min_x = min_x.min(x);
+                    min_z = min_z.min(z);
+                    max_x = max_x.max(x);
+                    max_z = max_z.max(z);
+                }
+                [min_x - pad, min_z - pad, max_x + pad, max_z + pad]
+            }
+            Self::Tagged(TaggedProtectedGeometry::Cylinder {
+                center_xz,
+                radius_m,
+            }) => {
+                let r = radius_m + pad;
+                [
+                    center_xz[0] - r,
+                    center_xz[1] - r,
+                    center_xz[0] + r,
+                    center_xz[1] + r,
+                ]
+            }
+            Self::Tagged(TaggedProtectedGeometry::Capsule {
+                from_xz,
+                to_xz,
+                radius_m,
+            }) => {
+                let r = radius_m + pad;
+                [
+                    from_xz[0].min(to_xz[0]) - r,
+                    from_xz[1].min(to_xz[1]) - r,
+                    from_xz[0].max(to_xz[0]) + r,
+                    from_xz[1].max(to_xz[1]) + r,
+                ]
+            }
+        }
+    }
+
     /// Test whether `(x, z)` lies within `clearance_m` of this 2D protected geometry.
     pub fn contains_xz(&self, x: f64, z: f64, clearance_m: f64) -> bool {
         let pad = clearance_m.max(0.0);

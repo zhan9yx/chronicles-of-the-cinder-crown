@@ -36,6 +36,13 @@ const WILDERNESS_CAPITAL_CENTER_XZ: Vector2 = Vector2(40.0, -640.0)
 const WILDERNESS_CAPITAL_INNER_RADIUS_M: float = 620.0
 const WILDERNESS_SHADOW_CUTOFF_M: float = 25.0
 const SURFACE_LOOT_CHEST_ENTRY_ID: String = "c1_furn_mithril_clasped_camphor_chest"
+const PILOT_CAPITAL_SITE_ID: String = "pilot_port_hydro_megacity"
+const DISTANT_CAPITAL_SITE_IDS: Array[String] = [
+	"capital_morningstar_dawncrest",
+	"capital_emeraldbough_whitebirch",
+	"capital_copperanvil_ironvein",
+	"capital_ironthorn_frostgate",
+]
 
 const WILDERNESS_BIOME_FEATURE_POOLS: Dictionary = {
 	"coastal_bay": [
@@ -256,6 +263,15 @@ var _wilderness_hydrate_radius_chunks: int = WILDERNESS_HYDRATE_RADIUS_CHUNKS
 var _wilderness_dehydrate_radius_chunks: int = WILDERNESS_DEHYDRATE_RADIUS_CHUNKS
 var _wilderness_bearing_adapter: RefCounted = null
 var _wilderness_regions: WildernessRegionalStream = null
+var _wilderness_regions_configured: bool = false
+var _active_capital_id: String = PILOT_CAPITAL_SITE_ID
+var _hydrated_capitals: Dictionary = {PILOT_CAPITAL_SITE_ID: true}
+var _deferred_capitals: Array[String] = [
+	"capital_morningstar_dawncrest",
+	"capital_emeraldbough_whitebirch",
+	"capital_copperanvil_ironvein",
+	"capital_ironthorn_frostgate",
+]
 var _wilderness_atlas: Dictionary = {}
 var _wilderness_atlas_road_cells: Dictionary = {} # Vector2i(cx, cz) -> Array[Dictionary{a, b, road_id, width_m}]
 var _wilderness_capital_masks: Array = []
@@ -809,8 +825,17 @@ func place_player_at_district(district_id: String, show_feedback: bool) -> void:
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var in_d: bool = (w._dungeon_delve != null and is_instance_valid(w._dungeon_delve) and w._dungeon_delve.has_method("is_in_dungeon") and bool(w._dungeon_delve.call("is_in_dungeon")))
 		if not in_d:
-			if w._v5_relief_active and _terrain_streamer.has_method("pump_visual_work"):
-				var arrival: Vector3 = target["pos"] as Vector3
+			var arrival: Vector3 = target["pos"] as Vector3
+			var already_streamed_here: bool = (
+				not show_feedback
+				and _last_terrain_tier == _quality_tier
+				and arrival.distance_squared_to(_last_terrain_stream_pos) <= 4.0
+				and _terrain_streamer.has_method("is_terrain_collision_ready")
+				and bool(_terrain_streamer.call("is_terrain_collision_ready", arrival))
+			)
+			if already_streamed_here:
+				sync_live_visual_focus_from_player(true)
+			elif w._v5_relief_active and _terrain_streamer.has_method("pump_visual_work"):
 				if not _terrain_streamer.call("is_terrain_collision_ready", arrival):
 					_terrain_streamer.call("stream_relief_around", arrival, 0, 2.0)
 				sync_live_visual_focus_from_player(true)
@@ -819,14 +844,14 @@ func place_player_at_district(district_id: String, show_feedback: bool) -> void:
 				_last_terrain_tier = _quality_tier
 			elif w._v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
 				if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
-					_terrain_streamer.call("stream_relief_v6_around", target["pos"] as Vector3, 1, 2.0)
+					_terrain_streamer.call("stream_relief_v6_around", arrival, 1, 2.0)
 				else:
-					_terrain_streamer.call("stream_relief_around", target["pos"] as Vector3, 1, 2.0)
-				_last_terrain_stream_pos = target["pos"] as Vector3
+					_terrain_streamer.call("stream_relief_around", arrival, 1, 2.0)
+				_last_terrain_stream_pos = arrival
 				_last_terrain_tier = _quality_tier
 			elif _terrain_streamer.has_method("update_around"):
-				_terrain_streamer.call("update_around", target["pos"] as Vector3, _quality_tier)
-				_last_terrain_stream_pos = target["pos"] as Vector3
+				_terrain_streamer.call("update_around", arrival, _quality_tier)
+				_last_terrain_stream_pos = arrival
 				_last_terrain_tier = _quality_tier
 
 	if show_feedback and w.hud != null:
@@ -866,9 +891,143 @@ func is_destination_collision_ready(world_pos: Vector3) -> bool:
 # ------------------------------------------------------------------------------
 
 func dress_town_precincts(options: Dictionary = {}) -> Dictionary:
+	ensure_wilderness_regions_configured()
 	if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_method("dress_town_precincts"):
 		return _wilderness_regions.call("dress_town_precincts", options) as Dictionary
 	return {"ok": false, "reason": "regional_stream_inactive", "dressed_towns": 0, "interactable_count": 0}
+
+
+func get_active_capital_id() -> String:
+	return _active_capital_id
+
+
+func get_lazy_distant_capitals_status() -> Dictionary:
+	var hydrated_ids: Array[String] = []
+	for k_v: Variant in _hydrated_capitals.keys():
+		if bool(_hydrated_capitals[k_v]):
+			hydrated_ids.append(str(k_v))
+	hydrated_ids.sort()
+	return {
+		"active_capital_id": _active_capital_id,
+		"hydrated_capitals": hydrated_ids,
+		"deferred_capitals": _deferred_capitals.duplicate(),
+		"deferred_count": _deferred_capitals.size(),
+		"regional_stream_configured": _wilderness_regions_configured and is_instance_valid(_wilderness_regions),
+	}
+
+
+func ensure_wilderness_regions_configured() -> bool:
+	if _wilderness_regions_configured and is_instance_valid(_wilderness_regions):
+		return true
+	var w: Variant = _world()
+	if w == null or not bool(w._v5_relief_active):
+		return false
+	if _wilderness_atlas.is_empty():
+		if is_instance_valid(w._world_gen_node) and w._world_gen_node.has_method("get_world_atlas"):
+			_wilderness_atlas = w._world_gen_node.call("get_world_atlas")
+			_index_wilderness_atlas_roads(_wilderness_atlas)
+	if (_wilderness_atlas.get("sites", []) as Array).is_empty():
+		return false
+	if _wilderness_capital_masks.is_empty():
+		_wilderness_capital_masks = collect_non_wilds_capital_masks()
+	_wilderness_regions = WildernessRegionalStream.new()
+	_wilderness_regions.name = "RegionalStream"
+	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
+	host.add_child(_wilderness_regions)
+	if is_instance_valid(_terrain_streamer):
+		_wilderness_regions.terrain_exclusions_changed.connect(_terrain_streamer.set_vegetation_exclusions)
+	_wilderness_regions.configure(
+		_wilderness_atlas,
+		w._world_seed,
+		_hydrator,
+		_wilderness_ground,
+		is_outside_capital_for_wilderness,
+		build_wilderness_diorama_clearings(),
+		_wilderness_climate,
+		_wilderness_ground_streamed
+	)
+	# Keep SeedSettlementNode parented inside RegionalStream so lazy configuration never adds an orphan node.
+	var sn_v: Variant = _wilderness_regions.get("_settlement_node")
+	if sn_v is Node and is_instance_valid(sn_v) and (sn_v as Node).get_parent() == null:
+		_wilderness_regions.add_child(sn_v as Node)
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("bind_regional_stream"):
+		_world_stream.call("bind_regional_stream", _wilderness_regions)
+	_wilderness_regions_configured = true
+	return true
+
+
+func ensure_capital_region_hydrated(site_id: String, sync_now: bool = true) -> Dictionary:
+	var clean_id: String = site_id.strip_edges()
+	if clean_id.is_empty():
+		return {"ok": false, "reason": "empty_site_id"}
+	if clean_id == PILOT_CAPITAL_SITE_ID:
+		_active_capital_id = PILOT_CAPITAL_SITE_ID
+		_hydrated_capitals[PILOT_CAPITAL_SITE_ID] = true
+		return {
+			"ok": true,
+			"site_id": PILOT_CAPITAL_SITE_ID,
+			"already_hydrated": true,
+			"regional_stream_configured": _wilderness_regions_configured and is_instance_valid(_wilderness_regions),
+			"deferred_capitals": _deferred_capitals.duplicate(),
+		}
+	var configured: bool = ensure_wilderness_regions_configured()
+	if not configured or not is_instance_valid(_wilderness_regions):
+		return {"ok": false, "reason": "regional_stream_unavailable", "site_id": clean_id}
+	var site_dict: Dictionary = {}
+	for s_v: Variant in (_wilderness_atlas.get("sites", []) as Array):
+		if s_v is Dictionary and str((s_v as Dictionary).get("id", "")) == clean_id:
+			site_dict = s_v as Dictionary
+			break
+	if site_dict.is_empty():
+		return {"ok": false, "reason": "unknown_site_id", "site_id": clean_id}
+	var site_pos := Vector3(
+		float(site_dict.get("x", 0.0)),
+		float(site_dict.get("elevation_m", 0.0)),
+		float(site_dict.get("z", 0.0))
+	)
+	var w: Variant = _world()
+	var edit_rev: int = int(w._terrain_edit_revision) if w != null else 0
+	var was_hydrated: bool = bool(_hydrated_capitals.get(clean_id, false))
+	_active_capital_id = clean_id
+	_hydrated_capitals[clean_id] = true
+	_deferred_capitals.erase(clean_id)
+	_wilderness_regions.update_viewer(site_pos, _quality_tier, edit_rev)
+	var pumped_ticks: int = 0
+	if sync_now:
+		for _tick: int in range(180):
+			var st: Dictionary = _wilderness_regions.status()
+			if int(st.get("pending", 0)) == 0:
+				break
+			_wilderness_regions.pump()
+			pumped_ticks += 1
+	return {
+		"ok": true,
+		"site_id": clean_id,
+		"already_hydrated": was_hydrated,
+		"site_pos": site_pos,
+		"pumped_ticks": pumped_ticks,
+		"regional_stream_configured": true,
+		"deferred_capitals": _deferred_capitals.duplicate(),
+		"stream_status": _wilderness_regions.status(),
+	}
+
+
+func _mark_approached_distant_capitals(viewer_pos: Vector3) -> void:
+	if _deferred_capitals.is_empty() or _wilderness_atlas.is_empty():
+		return
+	var v2 := Vector2(viewer_pos.x, viewer_pos.z)
+	for s_v: Variant in (_wilderness_atlas.get("sites", []) as Array):
+		if not (s_v is Dictionary):
+			continue
+		var sd: Dictionary = s_v as Dictionary
+		var sid: String = str(sd.get("id", ""))
+		if not _deferred_capitals.has(sid):
+			continue
+		var s2 := Vector2(float(sd.get("x", 0.0)), float(sd.get("z", 0.0)))
+		if v2.distance_squared_to(s2) <= 320.0 * 320.0:
+			_hydrated_capitals[sid] = true
+			_deferred_capitals.erase(sid)
+			_active_capital_id = sid
 
 
 func get_town_precinct_summary() -> Dictionary:
@@ -955,6 +1114,7 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 	var v6_prepared: bool = false
 	var v7_prepared: bool = false
 
+	var m_comp: Dictionary = w._svc_bootstrap.start_boot_phase()
 	if ResourceLoader.exists(V06_CITY_COMPOSITION_RUNTIME_PATH):
 		var c_res: Resource = ResourceLoader.load(V06_CITY_COMPOSITION_RUNTIME_PATH)
 		if c_res is Script and (c_res as Script).can_instantiate():
@@ -1006,7 +1166,9 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 					v6_superseded_terraces = _city_composition_runtime.get_superseded_legacy_terraces()
 					v6_terrace_cuts = _city_composition_runtime.get_legacy_terrace_cuts()
 					w._v5_init_order_trace.append("v7_visual_site_prepared:%d" % _v7_site_revision_id if v7_prepared else "v6_composition_packet_prepared")
+	w._svc_bootstrap.end_boot_phase("2f_prepare_v7_visual_site", m_comp)
 
+	var m_ws: Dictionary = w._svc_bootstrap.start_boot_phase()
 	var world_layout: Variant = {}
 	if ResourceLoader.exists(TRACK_A3_STREAM_PATH):
 		var s_res: Resource = ResourceLoader.load(TRACK_A3_STREAM_PATH)
@@ -1018,6 +1180,24 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 				w.world_stream_root.add_child(_world_stream)
 				var ws_built_by_v5: bool = false
 				if _world_stream.has_method("configure_relief_v5"):
+					# Pre-decode capital GLBs in parallel across WorkerThreadPool before serial SceneTree mount!
+					if _hydrator != null and _hydrator.has_method("prewarm_assets_parallel") and _world_stream.has_method("load_site_plan"):
+						var sp_pre_v: Variant = _world_stream.call("load_site_plan")
+						if sp_pre_v is Dictionary:
+							var sp_pre: Dictionary = sp_pre_v as Dictionary
+							var pre_ids: Array[String] = []
+							for sec_k: String in ["landmarks", "kit_placements", "v1_buildings", "fluid_and_furnishing_props"]:
+								for rec_v: Variant in (sp_pre.get(sec_k, []) as Array):
+									if rec_v is Dictionary:
+										var eid_s: String = str((rec_v as Dictionary).get("entry_id", "")).strip_edges()
+										if not eid_s.is_empty():
+											pre_ids.append(eid_s)
+							if not pre_ids.is_empty():
+								_hydrator.call("prewarm_assets_parallel", pre_ids)
+					# Strip unused heavy staging keys before passing to downstream services that
+					# deep-copy city_solution (retaining_details = 107k Variant nodes; solution_json = 3.8 MB).
+					w._v5_city_solution.erase("retaining_details")
+					w._v5_city_solution.erase("solution_json")
 					var ws_opts: Dictionary = {
 						"world_gen_node": w._world_gen_node,
 						"support_fn": support_fn,
@@ -1033,6 +1213,9 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 						_hydrator,
 						ws_opts
 					)
+					# Only SeedWorldStream consumes plinth_geometries (81k Variant nodes); release
+					# immediately so hydromill_slice_composer / city_dresser / navigation never clone it.
+					w._v5_city_solution.erase("plinth_geometries")
 					if v5_ws_res is Dictionary and bool((v5_ws_res as Dictionary).get("ok", false)) and (v5_ws_res as Dictionary).has("hydro_mill_anchor"):
 						world_layout = v5_ws_res
 						ws_built_by_v5 = true
@@ -1058,8 +1241,19 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 							(cd_v as Node).call("configure_relief_v5", w._v5_plan_dict, w._v5_city_solution, support_fn)
 				ensure_city_navigation_v5()
 				protect_citadel_skyline_landmarks()
+	w._svc_bootstrap.end_boot_phase("2g_world_stream_build_true_scale", m_ws)
 
+	var m_mnt: Dictionary = w._svc_bootstrap.start_boot_phase()
 	if v7_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		if _hydrator != null and _hydrator.has_method("prewarm_assets_parallel"):
+			var v7_pre_ids: Array[String] = []
+			for b_v: Variant in (_v7_site_solution.get("buildings", []) as Array):
+				if b_v is Dictionary:
+					var beid: String = str((b_v as Dictionary).get("entry_id", "")).strip_edges()
+					if not beid.is_empty():
+						v7_pre_ids.append(beid)
+			if not v7_pre_ids.is_empty():
+				_hydrator.call("prewarm_assets_parallel", v7_pre_ids)
 		_v7_mount_report = _city_composition_runtime.mount_visual_site(_v7_prepared_site)
 		_v7_visual_site_active = bool(_v7_mount_report.get("ok", false)) and _city_composition_runtime.is_mounted()
 		_v6_composition_active = _city_composition_runtime.is_mounted()
@@ -1081,14 +1275,50 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 			refresh_v07_bearing_audit()
 			w._v5_init_order_trace.append("v6_city_composition_mounted")
 	w._v5_init_order_trace.append("city_and_hydro_nodes_configured")
+	_compact_v7_post_mount_staging()
+	w._svc_bootstrap.end_boot_phase("2h_v7_mount_visual_site", m_mnt)
 
+	var m_dio: Dictionary = w._svc_bootstrap.start_boot_phase()
 	attach_v5_micro_landscape_dioramas(support_fn)
+	w._svc_bootstrap.end_boot_phase("2i_attach_v5_dioramas", m_dio)
+	var m_th: Dictionary = w._svc_bootstrap.start_boot_phase()
 	init_relief_v5_terrain_and_horizon()
+	w._svc_bootstrap.end_boot_phase("2j_v5_terrain_and_horizon", m_th)
 	if bool(w._launch_config.get("enable_greyharbor_masterplan", false)):
 		hydrate_greyharbor_masterplan(str(w._launch_config.get("greyharbor_masterplan_path", "")))
 	tag_v7_unified_revision_subsystems()
 	w.call("_bind_v7_ground_materials_in_scene", w._v7_style_preset_code)
 	return world_layout
+
+
+func _compact_v7_post_mount_staging() -> void:
+	if not _v7_prepared_site.is_empty():
+		_v7_prepared_site.erase("composition_packet")
+		_v7_prepared_site.erase("root_spec")
+		_v7_prepared_site.erase("normalization")
+	if _v7_site_solution.has("foundations") and _v7_site_solution["foundations"] is Array:
+		var raw_fnds: Array = _v7_site_solution["foundations"] as Array
+		if not raw_fnds.is_empty():
+			var slim: Array = []
+			slim.resize(raw_fnds.size())
+			for i: int in range(raw_fnds.size()):
+				var f_v: Variant = raw_fnds[i]
+				if f_v is Dictionary:
+					var fd: Dictionary = f_v as Dictionary
+					slim[i] = {
+						"placement_id": fd.get("placement_id", ""),
+						"owner_id": fd.get("owner_id", 0),
+						"resolved_mode": fd.get("resolved_mode", ""),
+						"floor_y_q": fd.get("floor_y_q", 0),
+						"base_y_q": fd.get("base_y_q", 0),
+						"max_air_gap_q": fd.get("max_air_gap_q", 0),
+						"all_sources_authoritative": fd.get("all_sources_authoritative", true),
+					}
+				else:
+					slim[i] = f_v
+			_v7_site_solution["foundations"] = slim
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.has_method("compact_transient_packets"):
+		_city_composition_runtime.call("compact_transient_packets")
 
 
 func init_v5_micro_landscape_habitat(support_fn: Callable) -> void:
@@ -2124,6 +2354,10 @@ func cleanup_prop_dresser_and_wilderness() -> void:
 			_wilderness_regions.get_parent().remove_child(_wilderness_regions)
 		_wilderness_regions.free()
 	_wilderness_regions = null
+	_wilderness_regions_configured = false
+	_active_capital_id = PILOT_CAPITAL_SITE_ID
+	_hydrated_capitals = {PILOT_CAPITAL_SITE_ID: true}
+	_deferred_capitals = DISTANT_CAPITAL_SITE_IDS.duplicate()
 	_wilderness_atlas = {}
 	_wilderness_atlas_road_cells.clear()
 	_wilderness_capital_masks.clear()
@@ -2188,17 +2422,12 @@ func init_v07_prop_dresser_and_wilderness() -> void:
 		_wilderness_atlas = w._world_gen_node.call("get_world_atlas")
 		_index_wilderness_atlas_roads(_wilderness_atlas)
 		if not _wilderness_atlas.get("sites", []).is_empty():
+			# Active-Capital-First: retain lightweight world atlas + masks for map UI,
+			# and defer WildernessRegionalStream (4 distant capital masterplans, 9 town
+			# settlements, continental road exclusions, ecotone) until the player approaches
+			# wilderness / a distant capital or requests ensure_capital_region_hydrated().
 			_wilderness_capital_masks = collect_non_wilds_capital_masks()
-			_wilderness_regions = WildernessRegionalStream.new()
-			_wilderness_regions.name = "RegionalStream"
-			(w.world_stream_root if w.world_stream_root != null else w).add_child(_wilderness_regions)
-			if is_instance_valid(_terrain_streamer):
-				_wilderness_regions.terrain_exclusions_changed.connect(_terrain_streamer.set_vegetation_exclusions)
-			_wilderness_regions.configure(_wilderness_atlas, w._world_seed, _hydrator, _wilderness_ground,
-				is_outside_capital_for_wilderness, build_wilderness_diorama_clearings(),
-				_wilderness_climate, _wilderness_ground_streamed)
-			if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("bind_regional_stream"):
-				_world_stream.call("bind_regional_stream", _wilderness_regions)
+			_wilderness_regions_configured = false
 	if not ClassDB.class_exists(&"SeedPropPlacementNode"):
 		return
 	var host: Node3D = w.world_stream_root if w.world_stream_root != null else w
@@ -2454,7 +2683,16 @@ func wilderness_atlas() -> Dictionary:
 
 
 func wilderness_stream_status() -> Dictionary:
-	return _wilderness_regions.status() if is_instance_valid(_wilderness_regions) else {}
+	if is_instance_valid(_wilderness_regions):
+		return _wilderness_regions.status()
+	return {
+		"deferred": true,
+		"pending": 0,
+		"site_ids": [],
+		"active_buildings": 0,
+		"missing": [],
+		"rejected": 0,
+	}
 
 
 ## W2-07 / WP-BLD-2 / WP-MOD-3 regional richness & infrastructure telemetry snapshot.
@@ -2691,8 +2929,13 @@ static func _collect_geometry_instances_once(root_n: Node) -> Array[GeometryInst
 func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int = 1) -> Dictionary:
 	var w: Variant = _world()
 	var edit_rev: int = int(w._terrain_edit_revision) if w != null else 0
+	var viewer_outside: bool = is_outside_capital_for_wilderness(Vector2(viewer_pos.x, viewer_pos.z))
+	if viewer_outside and not _wilderness_regions_configured:
+		ensure_wilderness_regions_configured()
 	if is_instance_valid(_wilderness_regions):
 		_wilderness_regions.update_viewer(viewer_pos, _quality_tier, edit_rev)
+		if viewer_outside:
+			_mark_approached_distant_capitals(viewer_pos)
 	if not _prop_dresser_v7_active or _prop_dresser == null or not is_instance_valid(_prop_dresser):
 		return {"ok": false, "reason": "prop_dresser_v7_inactive"}
 	if _wilderness_chunk_root == null or not is_instance_valid(_wilderness_chunk_root):

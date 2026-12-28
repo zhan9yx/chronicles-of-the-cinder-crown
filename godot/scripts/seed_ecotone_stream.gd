@@ -13,8 +13,9 @@ const MAX_PROBES_PER_STEP := 48
 # replays the canopy only to keep shrubs out of the trunks.
 const BAND_LAYERS := [[Plan.Layer.CANOPY, Plan.Layer.LITHIC, Plan.Layer.LOCAL_DETAIL],
 	[Plan.Layer.CANOPY, Plan.Layer.UNDERSTORY, Plan.Layer.GROUNDCOVER, Plan.Layer.AGRARIAN]]
-# Species clump size per band layer, so neighbours share a palette.
-const CLUMP_M := [32.0, 32.0, 16.0, 64.0, 32.0, 64.0]
+# Species clump size per band layer, so neighbours share a cohesive palette and
+# stay within the < 400 regional MultiMesh draw-batch ceiling without reducing flora density.
+const CLUMP_M := [48.0, 48.0, 32.0, 64.0, 48.0, 64.0]
 const TRUNK_M := 0.9
 const RARITY_WEIGHT := {"unique": 1, "rare": 2, "uncommon": 4, "common": 8}
 # Rows that feed the band layers. Embedded natural landmarks keep the knoll

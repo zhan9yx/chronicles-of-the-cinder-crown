@@ -20,6 +20,9 @@ powershell -ExecutionPolicy Bypass -File scripts\visual\verify-desktop.ps1
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File scripts\visual\verify-desktop.ps1 -Quality High -Profile native_1080p
+
+.EXAMPLE
+powershell -ExecutionPolicy Bypass -File scripts\visual\verify-desktop.ps1 -BuildRelease
 #>
 
 [CmdletBinding()]
@@ -32,6 +35,9 @@ param(
     [string]$Profile = "both",
     [string]$Cameras = "",
     [string]$Conditions = "",
+    [switch]$BuildRelease,
+    [switch]$LowRam,
+    [switch]$AllowUnoptimizedDll,
     [switch]$SkipValidate,
     [switch]$DryRun
 )
@@ -130,6 +136,111 @@ if ([string]::IsNullOrWhiteSpace($OutDir)) {
 $GodotExe = if ($DryRun -and [string]::IsNullOrWhiteSpace($GodotBin)) { "godot.exe" } else { Find-GodotBinary -ExplicitPath $GodotBin }
 $CommitSha = Resolve-GitCommit
 
+function Invoke-SafeRustReleaseBuild {
+    param([switch]$UseLowRamProfile)
+    $cargoCmd = Get-Command cargo -ErrorAction SilentlyContinue
+    if (-not $cargoCmd) {
+        throw "cargo not found on PATH. Install Rust toolchain before passing -BuildRelease."
+    }
+    $prevJobs = $env:CARGO_BUILD_JOBS
+    $env:CARGO_BUILD_JOBS = "2"
+    try {
+        $buildArgs = if ($UseLowRamProfile) {
+            @("build", "--profile", "release-lowram")
+        } else {
+            @("build", "--release")
+        }
+        $targetSubdir = if ($UseLowRamProfile) { "release-lowram" } else { "release" }
+        Write-Host "[verify-desktop] Building Rust GDExtension with safe low-RAM settings (CARGO_BUILD_JOBS=2, cargo $($buildArgs -join ' '))..."
+        if ($DryRun) {
+            return
+        }
+        Push-Location $RustDir
+        try {
+            & cargo @buildArgs
+            if ($LASTEXITCODE -ne 0) {
+                throw "Rust low-RAM Release build failed with exit code $LASTEXITCODE"
+            }
+        } finally {
+            Pop-Location
+        }
+        $builtDll = Join-Path $RustDir "target\$targetSubdir\seed_gdext.dll"
+        $releaseDir = Join-Path $RustDir "target\release"
+        $releaseDllPath = Join-Path $releaseDir "seed_gdext.dll"
+        $debugDirPath = Join-Path $RustDir "target\debug"
+        $debugDllPath = Join-Path $debugDirPath "seed_gdext.dll"
+        if (-not (Test-Path $builtDll -PathType Leaf)) {
+            throw "Expected built DLL not found at $builtDll"
+        }
+        if ($builtDll -ne $releaseDllPath) {
+            if (-not (Test-Path $releaseDir -PathType Container)) { New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null }
+            Copy-Item -Path $builtDll -Destination $releaseDllPath -Force
+        }
+        if (-not (Test-Path $debugDirPath -PathType Container)) { New-Item -ItemType Directory -Path $debugDirPath -Force | Out-Null }
+        Copy-Item -Path $builtDll -Destination $debugDllPath -Force
+        Write-Host "[verify-desktop] Synced optimized seed_gdext.dll -> target\release & target\debug"
+    } finally {
+        if ($null -eq $prevJobs) {
+            Remove-Item Env:CARGO_BUILD_JOBS -ErrorAction SilentlyContinue
+        } else {
+            $env:CARGO_BUILD_JOBS = $prevJobs
+        }
+    }
+}
+
+function Test-RustDllOptimized {
+    param([string]$GodotBinary)
+    if ($DryRun) {
+        return
+    }
+    $probePath = Join-Path ([System.IO.Path]::GetTempPath()) ("seed_opt_probe_" + [System.Diagnostics.Process]::GetCurrentProcess().Id + ".gd")
+    $probeSrc = @"
+extends SceneTree
+func _initialize():
+	if not ClassDB.class_exists(&"SeedRuntimeNode"):
+		print("SEED_DLL_PROBE missing=true")
+		quit(0)
+		return
+	var rt = ClassDB.instantiate(&"SeedRuntimeNode")
+	var opt = str(rt.call("get_build_opt_level")) if rt.has_method("get_build_opt_level") else "unknown"
+	var prof = str(rt.call("get_build_profile")) if rt.has_method("get_build_profile") else "unknown"
+	var is_opt = bool(rt.call("is_optimized_build")) if rt.has_method("is_optimized_build") else (opt != "0")
+	print("SEED_DLL_PROBE opt_level=%s profile=%s is_optimized=%s" % [opt, prof, str(is_opt)])
+	rt.free()
+	quit(0)
+"@
+    Set-Content -Path $probePath -Value $probeSrc -Encoding UTF8
+    try {
+        $probeOut = (& $GodotBinary --headless --path $GodotDir --script $probePath 2>&1 | Out-String)
+        if ($probeOut -match "SEED_DLL_PROBE\s+opt_level=(\S+)\s+profile=(\S+)\s+is_optimized=(\S+)") {
+            $optLvl = $Matches[1]
+            $profName = $Matches[2]
+            $isOpt = ($Matches[3].ToLower() -eq "true")
+            Write-Host "[verify-desktop] Active Rust GDExtension: opt_level=$optLvl profile=$profName is_optimized=$isOpt"
+            if (-not $isOpt -or $optLvl -eq "0") {
+                if ($AllowUnoptimizedDll) {
+                    Write-Warning "[verify-desktop] Active seed_gdext.dll is opt-level=$optLvl (UNOPTIMIZED, 20-40x slower), continuing because -AllowUnoptimizedDll was passed."
+                } else {
+                    throw (
+                        "Refusing to run with UNOPTIMIZED seed_gdext.dll (opt_level=$optLvl, profile=$profName)! " +
+                        "Unoptimized seed_core is 20-40x slower and triggers >5 min boot freezes. " +
+                        "Rebuild safely with: powershell -ExecutionPolicy Bypass -File scripts\visual\verify-desktop.ps1 -BuildRelease " +
+                        "(or `cd rust; `$env:CARGO_BUILD_JOBS=2; cargo build --release`)."
+                    )
+                }
+            }
+        } elseif ($probeOut -match "SEED_DLL_PROBE\s+missing=true") {
+            Write-Warning "[verify-desktop] SeedRuntimeNode GDExtension not loaded; run with -BuildRelease to compile seed_gdext.dll."
+        }
+    } finally {
+        Remove-Item -Path $probePath -ErrorAction SilentlyContinue
+    }
+}
+
+if ($BuildRelease -or $LowRam) {
+    Invoke-SafeRustReleaseBuild -UseLowRamProfile:$LowRam
+}
+
 # Sync Rust GDExtension release DLL -> debug DLL if present (Godot CLI loads debug entries)
 $ReleaseDll = Join-Path $RustDir "target\release\seed_gdext.dll"
 $DebugDir = Join-Path $RustDir "target\debug"
@@ -142,6 +253,8 @@ if (-not $DryRun -and (Test-Path $ReleaseDll -PathType Leaf)) {
         Copy-Item -Path $ReleaseDll -Destination $DebugDll -Force
     }
 }
+
+Test-RustDllOptimized -GodotBinary $GodotExe
 
 Write-Host "[verify-desktop] Repo: $RepoRoot"
 Write-Host "[verify-desktop] Godot: $GodotExe"

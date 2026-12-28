@@ -29,7 +29,7 @@ pub use field::{LandformField, LandformSurface, LandformTile};
 pub use hydrothermal::{HydrothermalFluidPort, HydrothermalPortKind, MineralCrustKind};
 pub use siting::{
     LandformHost, LandformPlanner, LandformProtection, LandformSite, WORLD_LANDFORM_VERSION,
-    plan_world_landforms,
+    plan_world_landforms, plan_world_landforms_parallel,
 };
 
 pub const MIN_DIAMETER_M: f64 = 30.0;

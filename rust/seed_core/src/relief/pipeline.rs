@@ -49,7 +49,7 @@ pub use citadel::{
 
 use super::columns::site_grading::{
     GradingConfig, GradingPlan, ParcelConstraint, ParcelEdgeStyle, ProtectedConflictPolicy,
-    RoadPointQ, RoadSection, RoadTransitionProfile, solve_engineered_surface_with_config,
+    RoadPointQ, RoadSection, RoadTransitionProfile,
 };
 use super::columns::{
     TerrainEditOp, build_columns_with_site_context,
@@ -544,7 +544,7 @@ pub struct ReliefWorldPipeline {
     rock_formations: Option<Arc<RockFormationField>>,
     composition: Option<Arc<CapitalCompositionResult>>,
     city: Arc<CitySolution>,
-    city_json_cached: String,
+    city_json_cached: OnceLock<String>,
     macro_watersheds: RwLock<BTreeMap<(i32, i32), Arc<MacroWatershed>>>,
     edit_state: RwLock<EditState>,
     column_cache: RwLock<BTreeMap<(i32, i32, u8, Option<[u8; 32]>), Arc<ColumnTile>>>,
@@ -613,8 +613,33 @@ impl ReliefWorldPipeline {
         let max_mtx = (canonical_plan.bounds_xz[2] / MACRO_WATERSHED_SIZE_M).floor() as i32;
         let min_mtz = (canonical_plan.bounds_xz[1] / MACRO_WATERSHED_SIZE_M).floor() as i32;
         let max_mtz = (canonical_plan.bounds_xz[3] / MACRO_WATERSHED_SIZE_M).floor() as i32;
+        let mut ws_coords: Vec<(i32, i32)> = Vec::new();
         for mtz in min_mtz..=max_mtz {
             for mtx in min_mtx..=max_mtx {
+                ws_coords.push((mtx, mtz));
+            }
+        }
+        if ws_coords.len() > 1 {
+            let field_ref = &field;
+            let plan_ref = &canonical_plan;
+            let solved_tiles: Vec<((i32, i32), MacroWatershed)> = std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(ws_coords.len());
+                for (mtx, mtz) in ws_coords {
+                    handles.push(scope.spawn(move || {
+                        let ws = solve_macro_watershed(mtx, mtz, &[], field_ref, plan_ref);
+                        ((mtx, mtz), ws)
+                    }));
+                }
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("watershed worker panicked"))
+                    .collect()
+            });
+            for (coord, ws) in solved_tiles {
+                macro_map.insert(coord, Arc::new(ws));
+            }
+        } else {
+            for (mtx, mtz) in ws_coords {
                 let ws = solve_macro_watershed(mtx, mtz, &[], &field, &canonical_plan);
                 macro_map.insert((mtx, mtz), Arc::new(ws));
             }
@@ -741,11 +766,6 @@ impl ReliefWorldPipeline {
             view_corridors: canonical_plan.view_corridors.clone(),
             habitat_zones: canonical_plan.habitat_zones.clone(),
         };
-        let city_json_cached =
-            serde_json::to_string(&city).map_err(|err| ReliefError::JsonError {
-                reason: err.to_string(),
-            })?;
-
         Ok(Self {
             seed,
             plan: canonical_plan,
@@ -754,7 +774,7 @@ impl ReliefWorldPipeline {
             rock_formations: None,
             composition: None,
             city: Arc::new(city),
-            city_json_cached,
+            city_json_cached: OnceLock::new(),
             macro_watersheds: RwLock::new(macro_map),
             edit_state: RwLock::new(EditState {
                 revision: initial_revision,
@@ -920,11 +940,6 @@ impl ReliefWorldPipeline {
             view_corridors: canonical_plan.view_corridors.clone(),
             habitat_zones: canonical_plan.habitat_zones.clone(),
         };
-        let city_json_cached =
-            serde_json::to_string(&city).map_err(|err| ReliefError::JsonError {
-                reason: err.to_string(),
-            })?;
-
         let comp_inputs = CapitalCompositionInputs {
             base_relief_plan: Some(&canonical_plan),
             ..CapitalCompositionInputs::default()
@@ -939,7 +954,7 @@ impl ReliefWorldPipeline {
             rock_formations: Some(rock_field),
             composition: Some(Arc::new(solved_comp)),
             city: Arc::new(city),
-            city_json_cached,
+            city_json_cached: OnceLock::new(),
             macro_watersheds: RwLock::new(macro_map),
             edit_state: RwLock::new(EditState {
                 revision: initial_revision,
@@ -1032,10 +1047,12 @@ impl ReliefWorldPipeline {
         &self.city
     }
 
-    /// Return the pre-serialized deterministic JSON payload of [`CitySolution`].
+    /// Return the lazily serialized deterministic JSON payload of [`CitySolution`].
     #[inline]
     pub fn city_solution_json(&self) -> &str {
-        &self.city_json_cached
+        self.city_json_cached
+            .get_or_init(|| serde_json::to_string(self.city.as_ref()).unwrap_or_default())
+            .as_str()
     }
 
     /// Return a summary snapshot of the solved city (updated with the live revision).
@@ -5121,8 +5138,13 @@ impl ReliefWorldPipeline {
             revision: site_revision,
             ..GradingConfig::default()
         };
-        let mut grading_plan = solve_engineered_surface_with_config(
+        let cached_natural_halo = super::site_grading::sample_natural_halo_parallel(
             &natural_s0,
+            grading_bounds,
+            &grading_cfg,
+        )?;
+        let mut grading_plan = super::site_grading::solve_engineered_surface_with_halo(
+            &cached_natural_halo,
             &road_sections,
             &parcel_constraints,
             &merged_protected,
@@ -5173,8 +5195,8 @@ impl ReliefWorldPipeline {
                 &mut urban_blocks, &blocks_plan, &mut road_sections, &mut parcel_constraints,
             )?;
             super::streets::sync_capital_streets(&mut climbing_streets, &road_sections)?;
-            grading_plan = solve_engineered_surface_with_config(
-                &natural_s0, &road_sections, &parcel_constraints, &merged_protected, &grading_cfg,
+            grading_plan = super::site_grading::solve_engineered_surface_with_halo(
+                &cached_natural_halo, &road_sections, &parcel_constraints, &merged_protected, &grading_cfg,
             )?;
             approaches
         } else { Vec::new() };
@@ -5194,23 +5216,29 @@ impl ReliefWorldPipeline {
         let seat_limit = options
             .max_building_seats
             .unwrap_or(urban_blocks.buildings.len());
-        for bld in urban_blocks.buildings.iter().take(seat_limit) {
+        let bld_slice = &urban_blocks.buildings[..seat_limit.min(urban_blocks.buildings.len())];
+        let solve_one = |bld: &super::parcels::urban_blocks::SolvedBuildingEnvelope|
+            -> Result<Result<(BuildingSeat, FoundationPlan), BuildingSeatRejection>, SiteError>
+        {
             // The massing pass uses a single natural ground sample to estimate support.
             // Classify the built terrace afresh using all live edge and interior probes.
-            let mode = if is_capital_corridor { SupportMode::Adaptive } else { bld.support_mode };
+            let mode = if is_capital_corridor {
+                SupportMode::Adaptive
+            } else {
+                bld.support_mode
+            };
             let mut seat = match building_seat_from_envelope(&bld.envelope, mode) {
                 Ok(s) => s,
                 Err(err) => {
                     if options.strict_all_building_seats {
                         return Err(err);
                     }
-                    rejected_building_seats.push(BuildingSeatRejection {
+                    return Ok(Err(BuildingSeatRejection {
                         placement_id: bld.envelope.placement_id.clone(),
                         block_id: bld.envelope.block_id.clone(),
                         error_code: site_error_code(&err).to_string(),
                         reason: err.to_string(),
-                    });
-                    continue;
+                    }));
                 }
             };
 
@@ -5226,21 +5254,50 @@ impl ReliefWorldPipeline {
             };
 
             match solved {
-                Ok(plan) => {
-                    building_seats.push(seat);
-                    foundation_plans.push(plan);
-                }
+                Ok(plan) => Ok(Ok((seat, plan))),
                 Err(err) => {
                     if options.strict_all_building_seats {
                         return Err(err);
                     }
-                    rejected_building_seats.push(BuildingSeatRejection {
+                    Ok(Err(BuildingSeatRejection {
                         placement_id: bld.envelope.placement_id.clone(),
                         block_id: bld.envelope.block_id.clone(),
                         error_code: site_error_code(&err).to_string(),
                         reason: err.to_string(),
-                    });
+                    }))
                 }
+            }
+        };
+
+        let seat_workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .clamp(1, 6);
+        let seat_outcomes: Vec<_> = if seat_workers <= 1 || bld_slice.len() < 16 {
+            bld_slice.iter().map(solve_one).collect()
+        } else {
+            let chunk_size = bld_slice.len().div_ceil(seat_workers);
+            std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(seat_workers);
+                for chunk in bld_slice.chunks(chunk_size) {
+                    handles.push(scope.spawn(move || {
+                        chunk.iter().map(solve_one).collect::<Vec<_>>()
+                    }));
+                }
+                let mut combined = Vec::with_capacity(bld_slice.len());
+                for handle in handles {
+                    combined.extend(handle.join().expect("building seat worker panicked"));
+                }
+                combined
+            })
+        };
+        for outcome in seat_outcomes {
+            match outcome? {
+                Ok((seat, plan)) => {
+                    building_seats.push(seat);
+                    foundation_plans.push(plan);
+                }
+                Err(rej) => rejected_building_seats.push(rej),
             }
         }
         building_seats.sort_by(|a, b| a.placement_id.cmp(&b.placement_id));

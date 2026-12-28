@@ -1982,6 +1982,531 @@ pub fn solve_engineered_surface(
 /// Configurable entry point for [`solve_engineered_surface`] supporting custom sampling spacing,
 /// explicit tile bounds (for independent per-tile evaluation), revision stamping, and spike/step
 /// limits.
+/// Pre-sampled immutable S0 natural halo grid for deterministic reuse across
+/// multi-pass site grading (e.g. initial corridor grading + post-civil-works re-grading).
+pub(crate) struct CachedNaturalHalo {
+    origin_gx: i64,
+    origin_gz: i64,
+    end_gx: i64,
+    end_gz: i64,
+    nx: usize,
+    nz: usize,
+    bounds: BoundsXZ,
+    halo_ox: i64,
+    halo_oz: i64,
+    halo_nx: usize,
+    halo_nz: usize,
+    step: i64,
+    filled_halo: Vec<RawNaturalNode>,
+}
+
+/// Parallel deterministic S0 natural halo sampler for `Sync` surfaces.
+/// Produces bit-exact identical output to the serial halo loop in
+/// [`solve_engineered_surface_with_config`].
+pub(crate) fn sample_natural_halo_parallel<S: SiteSurface + Sync>(
+    natural: &S,
+    raw_bounds: BoundsXZ,
+    config: &GradingConfig,
+) -> Result<CachedNaturalHalo, SiteError> {
+    config.validate()?;
+    let step = config.sample_step_q.0;
+    let origin_gx = raw_bounds.min_x_q.0.div_euclid(step);
+    let origin_gz = raw_bounds.min_z_q.0.div_euclid(step);
+    let end_gx = ceil_div_euclid(raw_bounds.max_x_q.0, step);
+    let end_gz = ceil_div_euclid(raw_bounds.max_z_q.0, step);
+    let nx = usize::try_from(end_gx - origin_gx + 1).map_err(|_| SiteError::OutOfBounds {
+        field: "grading.nx".to_string(),
+        reason: "grid X dimension overflow".to_string(),
+    })?;
+    let nz = usize::try_from(end_gz - origin_gz + 1).map_err(|_| SiteError::OutOfBounds {
+        field: "grading.nz".to_string(),
+        reason: "grid Z dimension overflow".to_string(),
+    })?;
+    let bounds = BoundsXZ::try_new(
+        Q(origin_gx.saturating_mul(step)),
+        Q(origin_gz.saturating_mul(step)),
+        Q(end_gx.saturating_mul(step)),
+        Q(end_gz.saturating_mul(step)),
+    )?;
+    let halo_ox = origin_gx - HALO_CELLS;
+    let halo_oz = origin_gz - HALO_CELLS;
+    let halo_nx = nx + (2 * HALO_CELLS) as usize;
+    let halo_nz = nz + (2 * HALO_CELLS) as usize;
+
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .min(6)
+        .min(halo_nz.max(1));
+
+    let mut raw_halo: Vec<Option<RawNaturalNode>> = vec![None; halo_nx * halo_nz];
+    let mut valid_samples = 0usize;
+
+    if workers <= 1 || halo_nx * halo_nz < 2048 {
+        for hz in 0..halo_nz {
+            let gz = halo_oz + (hz as i64);
+            let z_q = Q(gz.saturating_mul(step));
+            for hx in 0..halo_nx {
+                let gx = halo_ox + (hx as i64);
+                let x_q = Q(gx.saturating_mul(step));
+                match natural.sample(x_q, z_q, SurfaceLayer::Natural) {
+                    Ok(sample) => {
+                        sample.validate()?;
+                        let spans = peel_natural_bearing_spans(
+                            natural,
+                            x_q,
+                            z_q,
+                            &sample,
+                            config.min_bedrock_thickness_q,
+                        )?;
+                        raw_halo[hz * halo_nx + hx] = Some(RawNaturalNode { sample, spans });
+                        valid_samples += 1;
+                    }
+                    Err(SiteError::OutOfBounds { .. }) => {}
+                    Err(other) => return Err(other),
+                }
+            }
+        }
+    } else {
+        let rows_per = halo_nz.div_ceil(workers);
+        let chunk_results: Vec<Result<(usize, Vec<Option<RawNaturalNode>>, usize), SiteError>> =
+            std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(workers);
+                for w in 0..workers {
+                    let row_start = w * rows_per;
+                    if row_start >= halo_nz {
+                        break;
+                    }
+                    let row_end = ((w + 1) * rows_per).min(halo_nz);
+                    handles.push(scope.spawn(move || -> Result<(usize, Vec<Option<RawNaturalNode>>, usize), SiteError> {
+                        let mut local = vec![None; (row_end - row_start) * halo_nx];
+                        let mut local_valid = 0usize;
+                        for hz in row_start..row_end {
+                            let gz = halo_oz + (hz as i64);
+                            let z_q = Q(gz.saturating_mul(step));
+                            let row_off = (hz - row_start) * halo_nx;
+                            for hx in 0..halo_nx {
+                                let gx = halo_ox + (hx as i64);
+                                let x_q = Q(gx.saturating_mul(step));
+                                match natural.sample(x_q, z_q, SurfaceLayer::Natural) {
+                                    Ok(sample) => {
+                                        sample.validate()?;
+                                        let spans = peel_natural_bearing_spans(
+                                            natural,
+                                            x_q,
+                                            z_q,
+                                            &sample,
+                                            config.min_bedrock_thickness_q,
+                                        )?;
+                                        local[row_off + hx] = Some(RawNaturalNode { sample, spans });
+                                        local_valid += 1;
+                                    }
+                                    Err(SiteError::OutOfBounds { .. }) => {}
+                                    Err(other) => return Err(other),
+                                }
+                            }
+                        }
+                        Ok((row_start, local, local_valid))
+                    }));
+                }
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("natural halo worker panicked"))
+                    .collect()
+            });
+        for chunk in chunk_results {
+            let (row_start, local, local_valid) = chunk?;
+            valid_samples += local_valid;
+            let dst_off = row_start * halo_nx;
+            for (i, slot) in local.into_iter().enumerate() {
+                raw_halo[dst_off + i] = slot;
+            }
+        }
+    }
+
+    if valid_samples == 0 {
+        return Err(SiteError::OutOfBounds {
+            field: "grading.domain".to_string(),
+            reason: "natural surface produced zero valid samples inside grading domain".to_string(),
+        });
+    }
+
+    let filled_halo = fill_missing_halo_nodes(&raw_halo, halo_nx, halo_nz);
+    Ok(CachedNaturalHalo {
+        origin_gx,
+        origin_gz,
+        end_gx,
+        end_gz,
+        nx,
+        nz,
+        bounds,
+        halo_ox,
+        halo_oz,
+        halo_nx,
+        halo_nz,
+        step,
+        filled_halo,
+    })
+}
+
+/// Deterministic site grading using a pre-sampled [`CachedNaturalHalo`], with
+/// row-parallel analytical column evaluation.
+pub(crate) fn solve_engineered_surface_with_halo(
+    cached: &CachedNaturalHalo,
+    roads: &[RoadSection],
+    parcels: &[ParcelConstraint],
+    protected: &[ProtectedVolume],
+    config: &GradingConfig,
+) -> Result<GradingPlan, SiteError> {
+    config.validate()?;
+
+    let mut sorted_roads = roads.to_vec();
+    sorted_roads.sort_by(|a, b| {
+        a.id.cmp(&b.id)
+            .then_with(|| a.layer.cmp(&b.layer))
+            .then_with(|| a.effective_owner_id().cmp(&b.effective_owner_id()))
+    });
+    let mut seen_road_ids: BTreeSet<&str> = BTreeSet::new();
+    for road in &sorted_roads {
+        road.validate()?;
+        if !seen_road_ids.insert(road.id.as_str()) {
+            return Err(SiteError::OutOfBounds {
+                field: "roads.id".to_string(),
+                reason: format!("duplicate road section id '{}'", road.id),
+            });
+        }
+    }
+
+    let mut sorted_parcels = parcels.to_vec();
+    sorted_parcels.sort_by(|a, b| {
+        a.id.cmp(&b.id)
+            .then_with(|| a.locked.cmp(&b.locked))
+            .then_with(|| a.effective_owner_id().cmp(&b.effective_owner_id()))
+    });
+    let mut seen_parcel_ids: BTreeSet<&str> = BTreeSet::new();
+    for parcel in &sorted_parcels {
+        parcel.validate()?;
+        if !seen_parcel_ids.insert(parcel.id.as_str()) {
+            return Err(SiteError::OutOfBounds {
+                field: "parcels.id".to_string(),
+                reason: format!("duplicate parcel constraint id '{}'", parcel.id),
+            });
+        }
+    }
+
+    let mut sorted_protected = protected.to_vec();
+    sorted_protected.sort_by(|a, b| {
+        a.id.cmp(&b.id)
+            .then_with(|| a.kind.cmp(&b.kind))
+            .then_with(|| a.min_y.total_cmp(&b.min_y))
+            .then_with(|| a.max_y.total_cmp(&b.max_y))
+    });
+    let mut seen_pv_ids: BTreeSet<&str> = BTreeSet::new();
+    for pv in &sorted_protected {
+        pv.validate()?;
+        if !seen_pv_ids.insert(pv.id.as_str()) {
+            return Err(SiteError::OutOfBounds {
+                field: "protected.id".to_string(),
+                reason: format!("duplicate protected volume id '{}'", pv.id),
+            });
+        }
+    }
+
+    let origin_gx = cached.origin_gx;
+    let origin_gz = cached.origin_gz;
+    let end_gx = cached.end_gx;
+    let end_gz = cached.end_gz;
+    let nx = cached.nx;
+    let nz = cached.nz;
+    let bounds = cached.bounds;
+    let halo_ox = cached.halo_ox;
+    let halo_oz = cached.halo_oz;
+    let halo_nx = cached.halo_nx;
+    let halo_nz = cached.halo_nz;
+    let step = cached.step;
+    let filled_halo = &cached.filled_halo;
+
+    let compiled_roads: Vec<CompiledRoad<'_>> =
+        sorted_roads.iter().map(CompiledRoad::new).collect();
+    let compiled_parcels: Vec<CompiledParcel<'_>> =
+        sorted_parcels.iter().map(CompiledParcel::new).collect();
+
+    let mut conflict_records: BTreeSet<GradingConflictRecord> = BTreeSet::new();
+    validate_constraints_against_protected_and_cuts(
+        &compiled_roads,
+        &compiled_parcels,
+        &sorted_protected,
+        filled_halo,
+        halo_ox,
+        halo_oz,
+        halo_nx,
+        halo_nz,
+        step,
+        &mut conflict_records,
+    )?;
+
+    let mut conditioned_halo_y: Vec<Q> = vec![Q::ZERO; halo_nx * halo_nz];
+    let mut suppressed_spike_count = 0usize;
+
+    for hz in 0..halo_nz {
+        let gz = halo_oz + (hz as i64);
+        let z_m = q_to_meters(Q(gz.saturating_mul(step)));
+        for hx in 0..halo_nx {
+            let gx = halo_ox + (hx as i64);
+            let x_m = q_to_meters(Q(gx.saturating_mul(step)));
+            let idx = hz * halo_nx + hx;
+            let center = &filled_halo[idx];
+            let c_y = center.sample.natural_y_q;
+
+            let is_prot = find_enclosing_protected_xz(x_m, z_m, &sorted_protected).is_some();
+            if is_prot
+                || center.spans.len() >= 2
+                || hx == 0
+                || hz == 0
+                || hx + 1 >= halo_nx
+                || hz + 1 >= halo_nz
+            {
+                conditioned_halo_y[idx] = c_y;
+                continue;
+            }
+
+            let y_w = filled_halo[hz * halo_nx + (hx - 1)].sample.natural_y_q;
+            let y_e = filled_halo[hz * halo_nx + (hx + 1)].sample.natural_y_q;
+            let y_s = filled_halo[(hz - 1) * halo_nx + hx].sample.natural_y_q;
+            let y_n = filled_halo[(hz + 1) * halo_nx + hx].sample.natural_y_q;
+            let y_sw = filled_halo[(hz - 1) * halo_nx + (hx - 1)].sample.natural_y_q;
+            let y_se = filled_halo[(hz - 1) * halo_nx + (hx + 1)].sample.natural_y_q;
+            let y_nw = filled_halo[(hz + 1) * halo_nx + (hx - 1)].sample.natural_y_q;
+            let y_ne = filled_halo[(hz + 1) * halo_nx + (hx + 1)].sample.natural_y_q;
+
+            if let Some(repaired_y) = detect_and_repair_isolated_spike(
+                c_y,
+                [y_w, y_e, y_s, y_n],
+                [y_sw, y_se, y_nw, y_ne],
+                config.spike_threshold_q,
+            ) {
+                conditioned_halo_y[idx] = repaired_y;
+                if gx >= origin_gx && gx <= end_gx && gz >= origin_gz && gz <= end_gz {
+                    suppressed_spike_count += 1;
+                }
+            } else {
+                conditioned_halo_y[idx] = c_y;
+            }
+        }
+    }
+
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .min(6)
+        .min(halo_nz.max(1));
+
+    let mut halo_eng_y: Vec<Q> = vec![Q::ZERO; halo_nx * halo_nz];
+    let mut halo_eval: Vec<Option<AnalyticalColumnResult>> = Vec::new();
+    halo_eval.resize_with(halo_nx * halo_nz, || None);
+
+    if workers <= 1 || halo_nx * halo_nz < 2048 {
+        for hz in 0..halo_nz {
+            let gz = halo_oz + (hz as i64);
+            let z_q = Q(gz.saturating_mul(step));
+            for hx in 0..halo_nx {
+                let gx = halo_ox + (hx as i64);
+                let x_q = Q(gx.saturating_mul(step));
+                let idx = hz * halo_nx + hx;
+                let raw = &filled_halo[idx];
+                let res = evaluate_column_analytical(
+                    x_q,
+                    z_q,
+                    raw.sample.natural_y_q,
+                    conditioned_halo_y[idx],
+                    raw.sample.material,
+                    raw.sample.owner_id,
+                    raw.sample.shore_distance_m,
+                    &raw.spans,
+                    &compiled_roads,
+                    &compiled_parcels,
+                    &sorted_protected,
+                    config,
+                );
+                halo_eng_y[idx] = res.engineered_y_q;
+                halo_eval[idx] = Some(res);
+            }
+        }
+    } else {
+        let rows_per = halo_nz.div_ceil(workers);
+        let cond_ref = &conditioned_halo_y;
+        let roads_ref = &compiled_roads;
+        let parcels_ref = &compiled_parcels;
+        let prot_ref = &sorted_protected;
+        let chunks: Vec<(usize, Vec<Q>, Vec<Option<AnalyticalColumnResult>>)> =
+            std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(workers);
+                for w in 0..workers {
+                    let row_start = w * rows_per;
+                    if row_start >= halo_nz {
+                        break;
+                    }
+                    let row_end = ((w + 1) * rows_per).min(halo_nz);
+                    handles.push(scope.spawn(move || {
+                        let count = (row_end - row_start) * halo_nx;
+                        let mut ly = Vec::with_capacity(count);
+                        let mut le = Vec::with_capacity(count);
+                        for hz in row_start..row_end {
+                            let gz = halo_oz + (hz as i64);
+                            let z_q = Q(gz.saturating_mul(step));
+                            for hx in 0..halo_nx {
+                                let gx = halo_ox + (hx as i64);
+                                let x_q = Q(gx.saturating_mul(step));
+                                let idx = hz * halo_nx + hx;
+                                let raw = &filled_halo[idx];
+                                let res = evaluate_column_analytical(
+                                    x_q,
+                                    z_q,
+                                    raw.sample.natural_y_q,
+                                    cond_ref[idx],
+                                    raw.sample.material,
+                                    raw.sample.owner_id,
+                                    raw.sample.shore_distance_m,
+                                    &raw.spans,
+                                    roads_ref,
+                                    parcels_ref,
+                                    prot_ref,
+                                    config,
+                                );
+                                ly.push(res.engineered_y_q);
+                                le.push(Some(res));
+                            }
+                        }
+                        (row_start, ly, le)
+                    }));
+                }
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("site grading worker panicked"))
+                    .collect()
+            });
+        for (row_start, ly, le) in chunks {
+            let dst = row_start * halo_nx;
+            halo_eng_y[dst..dst + ly.len()].copy_from_slice(&ly);
+            for (i, item) in le.into_iter().enumerate() {
+                halo_eval[dst + i] = item;
+            }
+        }
+    }
+
+    let step_m = q_to_meters(config.sample_step_q);
+    let mut nodes: Vec<GradedColumnNode> = Vec::with_capacity(nx * nz);
+    let mut diag = GradingDiagnostics {
+        node_count: nx * nz,
+        suppressed_spike_count,
+        protected_yields: conflict_records.into_iter().collect(),
+        ..Default::default()
+    };
+
+    for iz in 0..nz {
+        let hz = iz + (HALO_CELLS as usize);
+        for ix in 0..nx {
+            let hx = ix + (HALO_CELLS as usize);
+            let h_idx = hz * halo_nx + hx;
+            let raw = &filled_halo[h_idx];
+            let res = halo_eval[h_idx]
+                .take()
+                .expect("halo_eval populated for every cell");
+
+            let nat_n = finite_diff_normal(
+                filled_halo[hz * halo_nx + (hx - 1)].sample.natural_y_q,
+                filled_halo[hz * halo_nx + (hx + 1)].sample.natural_y_q,
+                filled_halo[(hz - 1) * halo_nx + hx].sample.natural_y_q,
+                filled_halo[(hz + 1) * halo_nx + hx].sample.natural_y_q,
+                step_m,
+            );
+            let eng_l = halo_eng_y[hz * halo_nx + (hx - 1)];
+            let eng_r = halo_eng_y[hz * halo_nx + (hx + 1)];
+            let eng_d = halo_eng_y[(hz - 1) * halo_nx + hx];
+            let eng_u = halo_eng_y[(hz + 1) * halo_nx + hx];
+            let eng_n = finite_diff_normal(eng_l, eng_r, eng_d, eng_u, step_m);
+
+            let h_c = q_to_meters(res.engineered_y_q);
+            let laplacian = (q_to_meters(eng_l)
+                + q_to_meters(eng_r)
+                + q_to_meters(eng_d)
+                + q_to_meters(eng_u)
+                - 4.0 * h_c)
+                / (step_m * step_m).max(1e-6);
+            let curvature = (laplacian as f32).clamp(-10.0, 10.0);
+
+            if res.protected {
+                diag.protected_node_count += 1;
+            }
+            if res.road_distance_m <= 0.0 {
+                diag.road_node_count += 1;
+            }
+            if res.in_parcel_core {
+                diag.parcel_node_count += 1;
+            }
+            if res.has_bridge_deck {
+                diag.bridge_node_count += 1;
+            }
+            if res.bearing_spans.len() >= 2 {
+                diag.multi_layer_node_count += 1;
+            }
+            if res.cross_section.is_explicit_steep_structure() {
+                diag.retaining_or_cut_node_count += 1;
+            }
+
+            let bearing_y_q = res
+                .bearing_spans
+                .last()
+                .map_or(res.engineered_y_q, |s| s.hi_q);
+
+            nodes.push(GradedColumnNode {
+                natural_y_q: raw.sample.natural_y_q,
+                conditioned_natural_y_q: conditioned_halo_y[h_idx],
+                engineered_y_q: res.engineered_y_q,
+                bearing_y_q,
+                natural_normal: nat_n,
+                engineered_normal: eng_n,
+                natural_slope: slope_from_normal(nat_n),
+                engineered_slope: slope_from_normal(eng_n),
+                curvature,
+                moisture: raw.sample.moisture,
+                road_distance_m: res.road_distance_m,
+                shore_distance_m: raw.sample.shore_distance_m,
+                natural_material: raw.sample.material,
+                engineered_material: res.engineered_material,
+                natural_owner_id: raw.sample.owner_id,
+                engineered_owner_id: res.engineered_owner_id,
+                cross_section: res.cross_section,
+                in_walkable_deck: (res.road_distance_m <= 0.0 || res.in_parcel_core)
+                    && !res.protected,
+                protected: res.protected,
+                protected_volume_id: res.protected_volume_id,
+                natural_spans: raw.spans.clone(),
+                engineered_spans: res.engineered_spans,
+                bearing_spans: res.bearing_spans,
+            });
+        }
+    }
+
+    audit_walkability_and_spikes(&nodes, nx, nz, step_m, config, &mut diag);
+
+    Ok(GradingPlan {
+        revision: config.revision,
+        config: *config,
+        bounds,
+        origin_gx,
+        origin_gz,
+        nx,
+        nz,
+        roads: sorted_roads,
+        parcels: sorted_parcels,
+        protected: sorted_protected,
+        nodes,
+        visual_offsets_q: BTreeMap::new(),
+        diagnostics: diag,
+    })
+}
+
 pub fn solve_engineered_surface_with_config(
     natural: &dyn SiteSurface,
     roads: &[RoadSection],

@@ -68,6 +68,8 @@ class _VisualPrepTask extends RefCounted:
 	var cancelled: bool = false
 	var result: Dictionary = {}
 	var sibling_textures: Dictionary = {}
+	var tiny_cov_png: PackedByteArray = PackedByteArray()
+	var tiny_ao4_png: PackedByteArray = PackedByteArray()
 
 
 var _asset_reader: SeedAssetReader = SeedAssetReader.new()
@@ -134,10 +136,222 @@ var _hydration_cfg: Dictionary = {
 var _hydration_stats: Dictionary = _fresh_hydration_stats()
 var _lru_last_pump: Dictionary = {}
 
+# Process-wide immutable/shared caches so multiple SeedAssetHydrator instances
+# (PlayerController, WaterwheelRig, BucketController, Wardrobe1pSync, PropDresser,
+# WorldBootstrap) NEVER re-parse multi-MB JSON registries, re-scan 168k catalog files,
+# or duplicate normalized static GLB scenes/textures in RAM.
+static var _shared_manifest_cache: Dictionary = {} # path -> Dictionary
+static var _shared_registry_cache: Dictionary = {} # path -> Dictionary
+static var _shared_baked_index_cache: Dictionary = {} # key -> Dictionary
+static var _shared_static_scene_cache: Dictionary = {} # glb_path -> {packed_scene, atlas_bundle, material_summary, glb_path}
+static var _shared_static_lru_ts: Dictionary = {} # glb_path -> monotonic gen
+static var _shared_static_lru_gen: int = 0
+static var _shared_static_lru_cap: int = 48
+static var _tiny_opaque_cov_png: PackedByteArray = PackedByteArray()
+static var _tiny_zero_ao4_png: PackedByteArray = PackedByteArray()
+static var _shared_opaque_cov_tex: ImageTexture = null
+static var _shared_zero_ao4_tex: ImageTexture = null
+
+
+static func clear_static_cache() -> void:
+	_shared_manifest_cache.clear()
+	_shared_registry_cache.clear()
+	_shared_baked_index_cache.clear()
+	_shared_static_scene_cache.clear()
+	_shared_static_lru_ts.clear()
+	_shared_static_lru_gen = 0
+	_tiny_opaque_cov_png = PackedByteArray()
+	_tiny_zero_ao4_png = PackedByteArray()
+	_shared_opaque_cov_tex = null
+	_shared_zero_ao4_tex = null
+
+
+static func _ensure_tiny_atlas_placeholders() -> void:
+	if _tiny_opaque_cov_png.is_empty():
+		var im_cov := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		im_cov.set_pixel(0, 0, Color(1.0, 0.0, 0.0, 1.0))
+		_tiny_opaque_cov_png = im_cov.save_png_to_buffer()
+		_shared_opaque_cov_tex = ImageTexture.create_from_image(im_cov)
+	if _tiny_zero_ao4_png.is_empty():
+		var im_ao4 := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		im_ao4.set_pixel(0, 0, Color(0.0, 0.0, 0.0, 0.0))
+		_tiny_zero_ao4_png = im_ao4.save_png_to_buffer()
+		_shared_zero_ao4_tex = ImageTexture.create_from_image(im_ao4)
+
+
+static func _get_shared_opaque_cov_tex() -> ImageTexture:
+	_ensure_tiny_atlas_placeholders()
+	return _shared_opaque_cov_tex
+
+
+static func _get_shared_zero_ao4_tex() -> ImageTexture:
+	_ensure_tiny_atlas_placeholders()
+	return _shared_zero_ao4_tex
+
+
+static func _compact_ao4_texture_rgba4444(tex: Texture2D) -> Texture2D:
+	if not (tex is ImageTexture):
+		return tex
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return tex
+	if img.get_width() * img.get_height() < 65536:
+		return tex
+	if img.get_format() == Image.FORMAT_RGBA4444:
+		return tex
+	img.convert(Image.FORMAT_RGBA4444)
+	var out_tex := ImageTexture.create_from_image(img)
+	out_tex.resource_name = tex.resource_name
+	return out_tex
+
+
+## Strips redundant 1024x2048 RGBA8 atlas PNGs BEFORE GLTFDocument decodes them:
+##  1. `*_atlas_opaque_*_coverage_emissive`: proven 100% zero-emissive (G==0) and
+##     unused alpha on opaque pass; replaced with 1x1 (255,0,0,255) PNG (bit-exact!).
+##  2. `lod1_*_ao4` & `lod2_*_ao4`: sub-texel 4-corner AO invisible at distant LODs
+##     (>35m); replaced with 1x1 (0,0,0,0) PNG so voxel_atlas.gdshader cleanly uses
+##     baked 26-neighborhood AO in albedo_ao_tex.a.
+static func _strip_redundant_atlas_pngs_from_glb(
+	raw: PackedByteArray,
+	tiny_cov_png: PackedByteArray,
+	tiny_ao4_png: PackedByteArray
+) -> PackedByteArray:
+	if raw.size() < 28 or tiny_cov_png.is_empty() or tiny_ao4_png.is_empty():
+		return raw
+	if raw.decode_u32(0) != 0x46546C67: # "glTF"
+		return raw
+	var json_len: int = raw.decode_u32(12)
+	if raw.decode_u32(16) != 0x4E4F534A: # "JSON"
+		return raw
+	var bin_hdr: int = 20 + json_len
+	if bin_hdr + 8 > raw.size() or raw.decode_u32(bin_hdr + 4) != 0x004E4942: # "BIN\0"
+		return raw
+	var bin_len: int = raw.decode_u32(bin_hdr)
+	if bin_hdr + 8 + bin_len > raw.size():
+		return raw
+	var json_str: String = raw.slice(20, 20 + json_len).get_string_from_utf8()
+	var parsed: Variant = JSON.parse_string(json_str)
+	if not (parsed is Dictionary):
+		return raw
+	var gltf: Dictionary = parsed as Dictionary
+	var imgs_v: Variant = gltf.get("images", null)
+	var bvs_v: Variant = gltf.get("bufferViews", null)
+	var bufs_v: Variant = gltf.get("buffers", null)
+	if not (imgs_v is Array and bvs_v is Array and bufs_v is Array) or (bufs_v as Array).is_empty():
+		return raw
+	var imgs: Array = imgs_v as Array
+	var bvs: Array = bvs_v as Array
+	var cov_idxs: Array[int] = []
+	var ao4_idxs: Array[int] = []
+	for i: int in range(imgs.size()):
+		if not (imgs[i] is Dictionary):
+			continue
+		var imd: Dictionary = imgs[i] as Dictionary
+		if not imd.has("bufferView"):
+			continue
+		var nm: String = str(imd.get("name", ""))
+		if nm.contains("_atlas_opaque_") and nm.ends_with("_coverage_emissive"):
+			cov_idxs.append(i)
+		elif (nm.begins_with("lod1_") or nm.begins_with("lod2_")) and nm.ends_with("_ao4"):
+			ao4_idxs.append(i)
+	if cov_idxs.is_empty() and ao4_idxs.is_empty():
+		return raw
+
+	var orig_bin: PackedByteArray = raw.slice(bin_hdr + 8, bin_hdr + 8 + bin_len)
+	var extra := PackedByteArray()
+	var pad0: int = (4 - (orig_bin.size() % 4)) % 4
+	for _p: int in range(pad0):
+		extra.append(0)
+
+	var cov_bv_idx: int = -1
+	if not cov_idxs.is_empty():
+		var off_cov: int = orig_bin.size() + extra.size()
+		cov_bv_idx = bvs.size()
+		bvs.append({"buffer": 0, "byteOffset": off_cov, "byteLength": tiny_cov_png.size()})
+		extra.append_array(tiny_cov_png)
+		var pad1: int = (4 - (extra.size() % 4)) % 4
+		for _p: int in range(pad1):
+			extra.append(0)
+
+	var ao4_bv_idx: int = -1
+	if not ao4_idxs.is_empty():
+		var off_ao4: int = orig_bin.size() + extra.size()
+		ao4_bv_idx = bvs.size()
+		bvs.append({"buffer": 0, "byteOffset": off_ao4, "byteLength": tiny_ao4_png.size()})
+		extra.append_array(tiny_ao4_png)
+		var pad2: int = (4 - (extra.size() % 4)) % 4
+		for _p: int in range(pad2):
+			extra.append(0)
+
+	for idx: int in cov_idxs:
+		(imgs[idx] as Dictionary)["bufferView"] = cov_bv_idx
+	for idx: int in ao4_idxs:
+		(imgs[idx] as Dictionary)["bufferView"] = ao4_bv_idx
+
+	var new_bin_len: int = orig_bin.size() + extra.size()
+	((bufs_v as Array)[0] as Dictionary)["byteLength"] = new_bin_len
+	var new_json_bytes: PackedByteArray = JSON.stringify(gltf).to_utf8_buffer()
+	var jpad: int = (4 - (new_json_bytes.size() % 4)) % 4
+	for _p: int in range(jpad):
+		new_json_bytes.append(0x20)
+
+	var total_len: int = 12 + 8 + new_json_bytes.size() + 8 + new_bin_len
+	var hdr := PackedByteArray()
+	hdr.resize(20)
+	hdr.encode_u32(0, 0x46546C67)
+	hdr.encode_u32(4, 2)
+	hdr.encode_u32(8, total_len)
+	hdr.encode_u32(12, new_json_bytes.size())
+	hdr.encode_u32(16, 0x4E4F534A)
+	var bhdr := PackedByteArray()
+	bhdr.resize(8)
+	bhdr.encode_u32(0, new_bin_len)
+	bhdr.encode_u32(4, 0x004E4942)
+	var out := PackedByteArray()
+	out.append_array(hdr)
+	out.append_array(new_json_bytes)
+	out.append_array(bhdr)
+	out.append_array(orig_bin)
+	out.append_array(extra)
+	return out
+
+
+static func _shared_static_put(glb_path: String, rec: Dictionary) -> void:
+	if glb_path.is_empty():
+		return
+	if not _shared_static_scene_cache.has(glb_path):
+		while _shared_static_scene_cache.size() >= _shared_static_lru_cap:
+			var oldest_k: String = ""
+			var oldest_g: int = 0x7FFFFFFFFFFFFFFF
+			for k_v: Variant in _shared_static_scene_cache.keys():
+				var ks: String = str(k_v)
+				var g: int = int(_shared_static_lru_ts.get(ks, 0))
+				if g < oldest_g:
+					oldest_g = g
+					oldest_k = ks
+			if oldest_k.is_empty():
+				break
+			_shared_static_scene_cache.erase(oldest_k)
+			_shared_static_lru_ts.erase(oldest_k)
+	_shared_static_scene_cache[glb_path] = rec
+	_shared_static_lru_gen += 1
+	_shared_static_lru_ts[glb_path] = _shared_static_lru_gen
+
+
+static func _shared_static_get(glb_path: String) -> Dictionary:
+	if not _shared_static_scene_cache.has(glb_path):
+		return {}
+	_shared_static_lru_gen += 1
+	_shared_static_lru_ts[glb_path] = _shared_static_lru_gen
+	return _shared_static_scene_cache[glb_path] as Dictionary
+
+
 static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) -> Dictionary:
 	var clean_path: String = path.strip_edges()
 	if clean_path.is_empty():
 		clean_path = DEFAULT_CATALOG_MANIFEST_PATH
+	if _shared_manifest_cache.has(clean_path):
+		return _shared_manifest_cache[clean_path] as Dictionary
 
 	if not FileAccess.file_exists(clean_path):
 		return {
@@ -202,24 +416,26 @@ static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) 
 			var val: Variant = map_dict[key_raw]
 			if not (val is Dictionary):
 				continue
-			var cloned: Dictionary = (val as Dictionary).duplicate(true)
-			if not cloned.has("entryId") and not cloned.has("id") and not cloned.has("entry_id"):
-				cloned["entryId"] = str(key_raw)
-			var rec: Dictionary = _normalize_manifest_entry(cloned, base_dir)
+			var item_d: Dictionary = val as Dictionary
+			if not item_d.has("entryId") and not item_d.has("id") and not item_d.has("entry_id"):
+				item_d = item_d.duplicate(false)
+				item_d["entryId"] = str(key_raw)
+			var rec: Dictionary = _normalize_manifest_entry(item_d, base_dir)
 			var eid: String = str(rec.get("entry_id", ""))
 			if not eid.is_empty() and eid == AssetIds.resolve_canonical_asset_id(eid):
 				normalized_entries.append(rec)
 				by_id[eid] = rec
 
-	return {
+	var out_manifest: Dictionary = {
 		"ok": true,
 		"path": clean_path,
 		"entries": normalized_entries,
 		"by_id": by_id,
 		"count": normalized_entries.size(),
 		"reason": "",
-		"raw": manifest_dict,
 	}
+	_shared_manifest_cache[clean_path] = out_manifest
+	return out_manifest
 
 
 static func _first_non_empty_str(dict: Dictionary, keys: Array[String], fallback: String = "") -> String:
@@ -270,6 +486,8 @@ static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGIS
 	var clean_path: String = path.strip_edges()
 	if clean_path.is_empty():
 		clean_path = DEFAULT_FULL_CATALOG_REGISTRY_PATH
+	if _shared_registry_cache.has(clean_path):
+		return _shared_registry_cache[clean_path] as Dictionary
 
 	var read_path: String = clean_path
 	if not FileAccess.file_exists(read_path):
@@ -346,7 +564,7 @@ static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGIS
 		categories.append(str(k_raw))
 	categories.sort()
 
-	return {
+	var out_reg: Dictionary = {
 		"ok": true,
 		"path": clean_path,
 		"entries": entries,
@@ -358,6 +576,8 @@ static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGIS
 		"content_sha256": str(reg_dict.get("contentSha256", "")),
 		"reason": "",
 	}
+	_shared_registry_cache[clean_path] = out_reg
+	return out_reg
 
 
 func set_catalog_manifest_path(path: String) -> Dictionary:
@@ -382,7 +602,7 @@ func set_full_catalog_registry_path(path: String) -> Dictionary:
 	return _full_registry
 
 
-func _ensure_manifests_and_registry_loaded(include_baked_index: bool = true) -> void:
+func _ensure_manifests_and_registry_loaded(include_baked_index: bool = false) -> void:
 	if not _manifest_loaded:
 		_catalog_manifest = load_catalog_manifest(_catalog_manifest_path)
 		_manifest_loaded = true
@@ -394,7 +614,7 @@ func _ensure_manifests_and_registry_loaded(include_baked_index: bool = true) -> 
 
 
 func get_full_catalog_registry() -> Dictionary:
-	_ensure_manifests_and_registry_loaded()
+	_ensure_manifests_and_registry_loaded(false)
 	return _full_registry
 
 
@@ -402,7 +622,7 @@ func get_registry_entry(entry_id: String) -> Dictionary:
 	var clean_id: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	if clean_id.is_empty():
 		return {}
-	_ensure_manifests_and_registry_loaded()
+	_ensure_manifests_and_registry_loaded(false)
 	var by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
 	if by_id.has(clean_id):
 		return (by_id[clean_id] as Dictionary).duplicate(true)
@@ -413,14 +633,15 @@ func has_registry_entry(entry_id: String) -> bool:
 	var clean_id: String = AssetIds.resolve_canonical_asset_id(entry_id.strip_edges())
 	if clean_id.is_empty():
 		return false
-	_ensure_manifests_and_registry_loaded()
+	_ensure_manifests_and_registry_loaded(false)
 	var by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
 	return by_id.has(clean_id)
 
 
 func refresh_baked_index() -> int:
-	_ensure_manifests_and_registry_loaded()
-	_rebuild_baked_index()
+	_ensure_manifests_and_registry_loaded(false)
+	_shared_baked_index_cache.clear()
+	_rebuild_baked_index(true)
 	return _baked_index.size()
 
 
@@ -452,11 +673,14 @@ func set_quality_tier(tier: String) -> int:
 
 
 func get_hydrator_telemetry() -> Dictionary:
-	_ensure_manifests_and_registry_loaded()
+	_ensure_manifests_and_registry_loaded(true)
 	return {
 		"registry_total": int(_full_registry.get("count", 0)),
 		"baked_available": _baked_index.size(),
 		"cache_size": _lru_scene_cache.size(),
+		"shared_cache_size": _shared_static_scene_cache.size(),
+		"sibling_texture_cache_size": _sibling_texture_cache.size(),
+		"trimesh_collider_cache_size": _trimesh_collider_cache.size(),
 		"lru_capacity": _lru_capacity,
 		"lru_generation": _lru_generation,
 		"cache_hits": _cache_hits,
@@ -465,6 +689,44 @@ func get_hydrator_telemetry() -> Dictionary:
 		"fallback_resolves": _fallback_resolves,
 		"hydration_counts": _hydration_counts.duplicate(true),
 	}
+
+
+func trim_lru_to(max_entries: int) -> int:
+	var target: int = maxi(0, max_entries)
+	var dropped: int = 0
+	var overflow: int = _lru_scene_cache.size() - target
+	if overflow > 0:
+		var keys_by_age: Array[String] = []
+		for k_v: Variant in _lru_scene_cache.keys():
+			keys_by_age.append(str(k_v))
+		keys_by_age.sort_custom(func(a: String, b: String) -> bool:
+			return int(_lru_timestamps.get(a, 0)) < int(_lru_timestamps.get(b, 0))
+		)
+		var to_drop: int = mini(overflow, keys_by_age.size())
+		for i: int in range(to_drop):
+			_evict_lru_key(keys_by_age[i])
+			dropped += 1
+	# Also bound process-wide shared static scene cache to keep post-boot RAM lean.
+	while _shared_static_scene_cache.size() > target:
+		var oldest_k: String = ""
+		var oldest_g: int = 0x7FFFFFFFFFFFFFFF
+		for k_v: Variant in _shared_static_scene_cache.keys():
+			var ks: String = str(k_v)
+			var g: int = int(_shared_static_lru_ts.get(ks, 0))
+			if g < oldest_g:
+				oldest_g = g
+				oldest_k = ks
+		if oldest_k.is_empty():
+			break
+		_shared_static_scene_cache.erase(oldest_k)
+		_shared_static_lru_ts.erase(oldest_k)
+	# Also prune any orphaned atlas bundles, sibling textures, or prepared visuals not in LRU.
+	_prepared_visuals.clear()
+	for bk_v: Variant in _atlas_bundle_cache.keys():
+		var bk: String = str(bk_v)
+		if not _lru_scene_cache.has(bk):
+			_atlas_bundle_cache.erase(bk)
+	return dropped
 
 
 func get_hydration_counts() -> Dictionary:
@@ -498,6 +760,7 @@ func clear_cache() -> void:
 	_voxel_cutout_shader = null
 	_voxel_translucent_shader = null
 	_eye_mat_id_tex = null
+	_luminous_eye_mat_id_tex = null
 	_white_albedo_ao_tex = null
 	_hydration_counts = {
 		"catalog": 0,
@@ -562,18 +825,27 @@ func _collect_visible_multimesh_parts(
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			var dup_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
-			if dup_mesh != null:
-				var sc: int = dup_mesh.get_surface_count()
-				for s_idx: int in range(sc):
-					var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
-					if active_mat != null:
-						dup_mesh.surface_set_material(s_idx, active_mat)
-				out_parts.append({
-					"name": mi.name,
-					"mesh": dup_mesh,
-					"local_xform": cur_xform,
-				})
+			var mesh_out: Mesh = mi.mesh
+			var sc: int = mesh_out.get_surface_count()
+			var needs_dup: bool = false
+			for s_idx: int in range(sc):
+				var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+				if active_mat != null and active_mat != mesh_out.surface_get_material(s_idx):
+					needs_dup = true
+					break
+			if needs_dup:
+				var dup_mesh: Mesh = mesh_out.duplicate(false) as Mesh
+				if dup_mesh != null:
+					for s_idx: int in range(sc):
+						var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+						if active_mat != null:
+							dup_mesh.surface_set_material(s_idx, active_mat)
+					mesh_out = dup_mesh
+			out_parts.append({
+				"name": mi.name,
+				"mesh": mesh_out,
+				"local_xform": cur_xform,
+			})
 	for child: Node in node.get_children():
 		_collect_visible_multimesh_parts(child, cur_xform, out_parts)
 
@@ -612,7 +884,7 @@ func hydrate_asset(
 		or (_production_strict_character_assets and is_character_v2_asset and not bool(opts.get("allow_temp_fallback", false)))
 	)
 	var allow_registry_fallback: bool = not forbid_temp_fallback and bool(opts.get("allow_registry_fallback", true))
-	_ensure_manifests_and_registry_loaded(allow_registry_fallback)
+	_ensure_manifests_and_registry_loaded(false)
 
 	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts, allow_registry_fallback)
 	if resolved.has("excluded_route"):
@@ -641,15 +913,21 @@ func hydrate_asset(
 	var visual_node: Node3D = null
 	var atlas_bundle: Dictionary = {}
 	var shares_cached_meshes: bool = false
+	var pre_normalized_summary: Dictionary = {}
+	var is_pre_normalized: bool = false
 	if hydrated_from != "fallback" and not glb_path.is_empty():
-		var inst_ctx: Dictionary = _instantiate_glb_with_context(glb_path, resolved_entry_id, meta)
+		var inst_ctx: Dictionary = _instantiate_glb_with_context(glb_path, resolved_entry_id, meta, as_creature)
 		visual_node = inst_ctx.get("node", null) as Node3D
 		atlas_bundle = inst_ctx.get("atlas_bundle", {}) as Dictionary
 		shares_cached_meshes = bool(inst_ctx.get("shares_cached_meshes", false))
+		is_pre_normalized = bool(inst_ctx.get("pre_normalized", false))
+		if is_pre_normalized and inst_ctx.get("material_summary", null) is Dictionary:
+			pre_normalized_summary = inst_ctx["material_summary"] as Dictionary
 		if visual_node == null:
 			hydrated_from = "fallback"
 			fallback_resolved = false
 			resolved_entry_id = clean_id
+			is_pre_normalized = false
 		elif fallback_resolved:
 			_fallback_resolves += 1
 
@@ -712,17 +990,21 @@ func hydrate_asset(
 	var bounds: AABB = _resolve_bounds(meta, visual_node, fallback_size)
 	var eye_sockets: Array = _extract_eye_sockets(meta, opts, bounds, as_creature)
 	var eye_materials: Array[ShaderMaterial] = []
-	var material_summary: Dictionary = _normalize_materials_and_eyes(
-		visual_node,
-		meta,
-		as_creature,
-		eye_sockets,
-		eye_materials,
-		glb_path,
-		clean_id,
-		atlas_bundle,
-		shares_cached_meshes
-	)
+	var material_summary: Dictionary
+	if is_pre_normalized and not as_creature and not pre_normalized_summary.is_empty():
+		material_summary = pre_normalized_summary.duplicate(true)
+	else:
+		material_summary = _normalize_materials_and_eyes(
+			visual_node,
+			meta,
+			as_creature,
+			eye_sockets,
+			eye_materials,
+			glb_path,
+			clean_id,
+			atlas_bundle,
+			shares_cached_meshes
+		)
 	asset_root.set_meta("material_summary", material_summary)
 
 	var interior_tier_info: Dictionary = classify_building_interior_tier(clean_id, meta, opts)
@@ -774,7 +1056,7 @@ func hydrate_asset(
 		"used_temp_fallback": (hydrated_from == "fallback"),
 		"strict_rejected": false,
 		"node": asset_root,
-		"meta": meta.duplicate(true),
+		"meta": meta.duplicate(false),
 		"bounds": bounds,
 		"interior_tier": interior_tier_info,
 		"collision_mode": collision_mode,
@@ -834,59 +1116,91 @@ func _scan_dir_for_baked_glbs(dir_res_path: String, source_name: String) -> void
 	var da: DirAccess = DirAccess.open(abs_dir)
 	if da == null:
 		return
-	var names: Array[String] = []
+	var glb_names: Array[String] = []
+	var meta_stems: Dictionary = {}
 	da.list_dir_begin()
 	var fname: String = da.get_next()
 	while not fname.is_empty():
-		if not da.current_is_dir() and fname.ends_with(".glb"):
-			names.append(fname)
+		if not da.current_is_dir():
+			if fname.ends_with(".glb"):
+				glb_names.append(fname)
+			elif fname.ends_with(".meta.json"):
+				meta_stems[fname.substr(0, fname.length() - 10)] = true
 		fname = da.get_next()
 	da.list_dir_end()
-	names.sort()
-	for fn: String in names:
+	glb_names.sort()
+	var alt_meta_stems: Dictionary = {}
+	var has_alt_meta_dir: bool = false
+	var alt_meta_base: String = ""
+	if dir_res_path.ends_with("/glb"):
+		alt_meta_base = dir_res_path.get_base_dir().path_join("meta")
+		var da_alt: DirAccess = DirAccess.open(ProjectSettings.globalize_path(alt_meta_base))
+		if da_alt != null:
+			has_alt_meta_dir = true
+			da_alt.list_dir_begin()
+			var af: String = da_alt.get_next()
+			while not af.is_empty():
+				if not da_alt.current_is_dir() and af.ends_with(".meta.json"):
+					alt_meta_stems[af.substr(0, af.length() - 10)] = true
+				af = da_alt.get_next()
+			da_alt.list_dir_end()
+	for fn: String in glb_names:
 		var eid: String = fn.get_basename()
 		if _baked_index.has(eid):
 			continue
 		var glb_res: String = dir_res_path.path_join(fn)
-		var meta_res: String = dir_res_path.path_join("%s.meta.json" % eid)
-		if not _path_exists(meta_res) and dir_res_path.ends_with("/glb"):
-			var alt_meta: String = dir_res_path.get_base_dir().path_join("meta").path_join("%s.meta.json" % eid)
-			if _path_exists(alt_meta):
-				meta_res = alt_meta
-		_register_baked_candidate(
-			eid,
-			source_name,
-			glb_res,
-			meta_res if _path_exists(meta_res) else ""
-		)
+		var meta_res: String = ""
+		if meta_stems.has(eid):
+			meta_res = dir_res_path.path_join("%s.meta.json" % eid)
+		elif has_alt_meta_dir and alt_meta_stems.has(eid):
+			meta_res = alt_meta_base.path_join("%s.meta.json" % eid)
+		_register_baked_candidate(eid, source_name, glb_res, meta_res)
 
 
-func _rebuild_baked_index() -> void:
+func _rebuild_baked_index(force_disk_scan: bool = false) -> void:
+	var cache_key: String = "%s|%s" % [_catalog_manifest_path, _full_registry_path]
+	if not force_disk_scan and _shared_baked_index_cache.has(cache_key):
+		_baked_index = (_shared_baked_index_cache[cache_key] as Dictionary).duplicate(false)
+		_baked_index_built = true
+		return
+
 	_baked_index.clear()
-	# 1. Entries from active catalog_manifest.json (highest priority)
+	var catalog_populated_from_manifest: bool = false
+	# 1. Fast path: populate catalog entries directly from catalog_manifest.json without
+	#    scanning 168,000+ sibling PNG/.import files or running 7,700+ stat() syscalls!
 	if bool(_catalog_manifest.get("ok", false)):
 		var by_id: Dictionary = _catalog_manifest.get("by_id", {}) as Dictionary
-		var keys: Array[String] = []
+		var manifest_sentinel_ok: bool = false
 		for k_raw: Variant in by_id.keys():
-			keys.append(str(k_raw))
-		keys.sort()
-		for eid: String in keys:
-			var rec: Dictionary = by_id[eid] as Dictionary
-			var m_glb: String = str(rec.get("glb_path", ""))
-			var m_meta: String = str(rec.get("meta_path", ""))
-			if not m_glb.is_empty() and _path_exists(m_glb):
-				if m_meta.is_empty():
-					var cand_meta: String = m_glb.get_basename() + ".meta.json"
-					if _path_exists(cand_meta):
-						m_meta = cand_meta
-				_register_baked_candidate(eid, "catalog", m_glb, m_meta, str(rec.get("category", "")))
+			var probe_rec: Dictionary = by_id[k_raw] as Dictionary
+			var probe_glb: String = str(probe_rec.get("glb_path", ""))
+			if not probe_glb.is_empty():
+				manifest_sentinel_ok = _path_exists(probe_glb)
+				break
+		if manifest_sentinel_ok:
+			var keys: Array[String] = []
+			for k_raw: Variant in by_id.keys():
+				keys.append(str(k_raw))
+			keys.sort()
+			for eid: String in keys:
+				var rec: Dictionary = by_id[eid] as Dictionary
+				var m_glb: String = str(rec.get("glb_path", ""))
+				var m_meta: String = str(rec.get("meta_path", ""))
+				if not m_glb.is_empty():
+					if m_meta.is_empty():
+						m_meta = m_glb.get_basename() + ".meta.json"
+					_register_baked_candidate(eid, "catalog", m_glb, m_meta, str(rec.get("category", "")))
+			catalog_populated_from_manifest = not _baked_index.is_empty()
 
-	# 2. Direct disk scan of catalog, catalog/glb, m1_samples, and spike directories
-	_scan_dir_for_baked_glbs("res://assets/catalog/glb", "catalog")
-	_scan_dir_for_baked_glbs("res://assets/catalog", "catalog")
+	# 2. Scan catalog dir ONLY if manifest was absent/empty or explicit disk refresh was requested.
+	if force_disk_scan or not catalog_populated_from_manifest:
+		_scan_dir_for_baked_glbs("res://assets/catalog/glb", "catalog")
+		_scan_dir_for_baked_glbs("res://assets/catalog", "catalog")
+	# Small sample/spike folders have < 30 files total and are always cheap to index.
 	_scan_dir_for_baked_glbs("res://assets/m1_samples", "m1_samples")
 	_scan_dir_for_baked_glbs("res://assets/spike", "spike")
 	_baked_index_built = true
+	_shared_baked_index_cache[cache_key] = _baked_index.duplicate(false)
 
 
 func _bounds_similarity_score(a_bounds: Array, b_bounds: Array) -> int:
@@ -1107,6 +1421,8 @@ func _resolve_world_mesh_paths(entry_id: String, opts: Dictionary, allow_registr
 
 	# 4. Unbaked registry entry -> deterministic nearest same-category + matching-culture/size baked GLB
 	if allow_registry_fallback and reg_by_id.has(entry_id):
+		if not _baked_index_built:
+			_rebuild_baked_index()
 		var reg_entry: Dictionary = reg_by_id[entry_id] as Dictionary
 		var nearest: Dictionary = _find_nearest_baked_fallback(entry_id, reg_entry, opts)
 		if not nearest.is_empty():
@@ -1147,10 +1463,10 @@ func _load_meta_json(meta_path: String) -> Dictionary:
 	if meta_path.is_empty():
 		return {}
 	if _meta_cache.has(meta_path):
-		return (_meta_cache[meta_path] as Dictionary).duplicate(true)
+		return _meta_cache[meta_path] as Dictionary
 	var parsed_dict: Dictionary = _load_meta_json_with_reader(_asset_reader, meta_path)
 	if not parsed_dict.is_empty():
-		_meta_cache[meta_path] = parsed_dict.duplicate(true)
+		_meta_cache[meta_path] = parsed_dict
 	return parsed_dict
 
 
@@ -1166,7 +1482,7 @@ static func _load_meta_json_with_reader(asset_reader: SeedAssetReader, meta_path
 		return {}
 	var parsed: Variant = JSON.parse_string(raw_bytes.get_string_from_utf8())
 	if parsed is Dictionary:
-		return (parsed as Dictionary).duplicate(true)
+		return parsed as Dictionary
 	return {}
 
 
@@ -1188,10 +1504,13 @@ func prepare_visual_asset(entry_id: String) -> bool:
 			_visual_loads[path] = null
 			return false
 		return true
+	_ensure_tiny_atlas_placeholders()
 	var job := _VisualPrepTask.new()
 	job.path = path
 	job.entry_id = entry_id
 	job.meta_path = str(resolved.get("meta_path", ""))
+	job.tiny_cov_png = _tiny_opaque_cov_png
+	job.tiny_ao4_png = _tiny_zero_ao4_png
 	job.task_id = WorkerThreadPool.add_task(
 		SeedAssetHydrator._prepare_runtime_visual_task.bind(job),
 		false,
@@ -1253,7 +1572,7 @@ static func _prepare_runtime_visual_task(job: _VisualPrepTask) -> void:
 	# Worker uses a lightweight SeedAssetReader and local texture dict (zero
 	# throwaway SeedAssetHydrator allocation and zero shared mutable state).
 	var asset_reader := SeedAssetReader.new()
-	var decoded := _decode_visual_glb_with_reader(asset_reader, job.path)
+	var decoded := _decode_visual_glb_with_reader(asset_reader, job.path, job.tiny_cov_png, job.tiny_ao4_png)
 	if job.cancelled:
 		return
 	var state: GLTFState = decoded.get("state")
@@ -1276,11 +1595,92 @@ static func _prepare_runtime_visual_task(job: _VisualPrepTask) -> void:
 	job.result = decoded
 
 
+## Batch-prewarms a list of entry_ids in parallel across WorkerThreadPool threads:
+## pure CPU/IO disk read + redundant atlas PNG stripping + meta.json parsing ONLY
+## (ZERO RenderingServer / GLTFDocument calls on workers -> 100% thread-safe on
+## headless DummyTextureStorage, Vulkan, Metal, and D3D12, with zero GLTFState spike!).
+func prewarm_assets_parallel(entry_ids: Array) -> Dictionary:
+	_ensure_manifests_and_registry_loaded()
+	_ensure_tiny_atlas_placeholders()
+	var seen_paths: Dictionary = {}
+	var jobs: Array[Dictionary] = []
+	for eid_v: Variant in entry_ids:
+		var eid: String = str(eid_v).strip_edges()
+		if eid.is_empty():
+			continue
+		var resolved: Dictionary = _resolve_asset_paths(eid, {}, true)
+		var gpath: String = str(resolved.get("glb_path", ""))
+		if gpath.is_empty() or seen_paths.has(gpath):
+			continue
+		if _lru_scene_cache.has(gpath) or _shared_static_scene_cache.has(gpath) or _prepared_visuals.has(gpath):
+			continue
+		if not _path_exists(gpath):
+			continue
+		seen_paths[gpath] = true
+		jobs.append({
+			"entry_id": str(resolved.get("resolved_entry_id", eid)),
+			"glb_path": gpath,
+			"meta_path": str(resolved.get("meta_path", "")),
+		})
+	if jobs.is_empty():
+		return {"ok": true, "prewarmed": 0, "ms": 0.0}
+	var t0_us: int = Time.get_ticks_usec()
+	var results: Array = []
+	results.resize(jobs.size())
+	var cov_bytes: PackedByteArray = _tiny_opaque_cov_png
+	var ao4_bytes: PackedByteArray = _tiny_zero_ao4_png
+	var worker_fn := func(idx: int) -> void:
+		var j: Dictionary = jobs[idx]
+		var reader := SeedAssetReader.new()
+		var gp: String = str(j["glb_path"])
+		var raw_bytes: PackedByteArray = reader.read_pck_bytes(gp)
+		if raw_bytes.is_empty():
+			var abs_p: String = ProjectSettings.globalize_path(gp)
+			if FileAccess.file_exists(abs_p):
+				raw_bytes = FileAccess.get_file_as_bytes(abs_p)
+		if raw_bytes.is_empty() or not reader.validate_asset_bytes(raw_bytes, "glb").get("ok", false):
+			return
+		var stripped: PackedByteArray = _strip_redundant_atlas_pngs_from_glb(raw_bytes, cov_bytes, ao4_bytes)
+		var meta_path_j: String = str(j["meta_path"])
+		var meta_d: Dictionary = _load_meta_json_with_reader(reader, meta_path_j) if not meta_path_j.is_empty() else {}
+		results[idx] = {
+			"stripped_bytes": stripped,
+			"entry_id": str(j["entry_id"]),
+			"meta_path": meta_path_j,
+			"meta": meta_d,
+		}
+	var gid: int = WorkerThreadPool.add_group_task(worker_fn, jobs.size(), -1, true, "SeedAssetHydratorPrewarm")
+	WorkerThreadPool.wait_for_group_task_completion(gid)
+	var ready_count: int = 0
+	for i: int in range(jobs.size()):
+		var res_v: Variant = results[i]
+		if res_v is Dictionary and not (res_v as Dictionary).is_empty():
+			var gp: String = str(jobs[i]["glb_path"])
+			_prepared_visuals[gp] = res_v as Dictionary
+			var mp: String = str(jobs[i]["meta_path"])
+			var md_v: Variant = (res_v as Dictionary).get("meta", null)
+			if not mp.is_empty() and md_v is Dictionary and not (md_v as Dictionary).is_empty() and not _meta_cache.has(mp):
+				_meta_cache[mp] = md_v as Dictionary
+			ready_count += 1
+	return {
+		"ok": true,
+		"prewarmed": ready_count,
+		"requested": jobs.size(),
+		"ms": snappedf(float(Time.get_ticks_usec() - t0_us) / 1000.0, 0.1),
+	}
+
+
 func _decode_visual_glb(glb_path: String) -> Dictionary:
-	return _decode_visual_glb_with_reader(_asset_reader, glb_path)
+	_ensure_tiny_atlas_placeholders()
+	return _decode_visual_glb_with_reader(_asset_reader, glb_path, _tiny_opaque_cov_png, _tiny_zero_ao4_png)
 
 
-static func _decode_visual_glb_with_reader(asset_reader: SeedAssetReader, glb_path: String) -> Dictionary:
+static func _decode_visual_glb_with_reader(
+	asset_reader: SeedAssetReader,
+	glb_path: String,
+	tiny_cov_png: PackedByteArray = PackedByteArray(),
+	tiny_ao4_png: PackedByteArray = PackedByteArray()
+) -> Dictionary:
 	var raw_bytes := asset_reader.read_pck_bytes(glb_path)
 	if raw_bytes.is_empty():
 		var abs_path := ProjectSettings.globalize_path(glb_path)
@@ -1288,6 +1688,8 @@ static func _decode_visual_glb_with_reader(asset_reader: SeedAssetReader, glb_pa
 			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
 	if raw_bytes.is_empty() or not asset_reader.validate_asset_bytes(raw_bytes, "glb").get("ok", false):
 		return {}
+	if not tiny_cov_png.is_empty() and not tiny_ao4_png.is_empty():
+		raw_bytes = _strip_redundant_atlas_pngs_from_glb(raw_bytes, tiny_cov_png, tiny_ao4_png)
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	var base_dir := ProjectSettings.globalize_path(glb_path.get_base_dir())
@@ -1318,6 +1720,7 @@ func _evict_lru_key(cache_key: String) -> void:
 	_packed_scene_cache.erase(cache_key)
 	_glb_bytes_cache.erase(cache_key)
 	_atlas_bundle_cache.erase(cache_key)
+	_meta_cache.erase(cache_key.get_basename() + ".meta.json")
 	var mat_keys_to_drop: Array[String] = []
 	var token: String = "|%s|" % cache_key
 	for mk_raw: Variant in _static_material_cache.keys():
@@ -1326,6 +1729,23 @@ func _evict_lru_key(cache_key: String) -> void:
 			mat_keys_to_drop.append(mk)
 	for mk: String in mat_keys_to_drop:
 		_static_material_cache.erase(mk)
+	# Also evict associated sibling PNG textures & trimesh colliders so NO sub-cache grows unbounded!
+	var sib_prefix: String = cache_key.get_basename() + "_"
+	var sib_drop: Array[String] = []
+	for sk_raw: Variant in _sibling_texture_cache.keys():
+		var sk: String = str(sk_raw)
+		if sk.begins_with(sib_prefix):
+			sib_drop.append(sk)
+	for sk: String in sib_drop:
+		_sibling_texture_cache.erase(sk)
+	var tri_prefix: String = cache_key + "|"
+	var tri_drop: Array[String] = []
+	for tk_raw: Variant in _trimesh_collider_cache.keys():
+		var tk: String = str(tk_raw)
+		if tk.begins_with(tri_prefix):
+			tri_drop.append(tk)
+	for tk: String in tri_drop:
+		_trimesh_collider_cache.erase(tk)
 
 
 func _find_oldest_lru_key() -> String:
@@ -1368,7 +1788,13 @@ func _enforce_lru_budget() -> void:
 		_evictions += 1
 
 
-func _lru_put(cache_key: String, packed_scene: PackedScene, atlas_bundle: Dictionary) -> void:
+func _lru_put(
+	cache_key: String,
+	packed_scene: PackedScene,
+	atlas_bundle: Dictionary,
+	pre_normalized_static: bool = false,
+	material_summary: Dictionary = {}
+) -> void:
 	if cache_key.is_empty() or packed_scene == null:
 		return
 	if not _lru_scene_cache.has(cache_key):
@@ -1376,13 +1802,17 @@ func _lru_put(cache_key: String, packed_scene: PackedScene, atlas_bundle: Dictio
 			if not _evict_oldest_lru_entry():
 				break
 			_evictions += 1
-	_lru_scene_cache[cache_key] = {
+	var rec: Dictionary = {
 		"packed_scene": packed_scene,
 		"atlas_bundle": atlas_bundle,
 		"glb_path": cache_key,
+		"pre_normalized_static": pre_normalized_static,
+		"material_summary": material_summary,
 	}
-	_packed_scene_cache[cache_key] = packed_scene
+	_lru_scene_cache[cache_key] = rec
 	_lru_touch(cache_key)
+	if pre_normalized_static:
+		_shared_static_put(cache_key, rec)
 
 
 func _set_recursive_owner_for_pack(node: Node, root_owner: Node) -> void:
@@ -1412,9 +1842,10 @@ func _pack_node_for_lru_cache(root_node: Node3D) -> PackedScene:
 func _instantiate_glb_with_context(
 	glb_path: String,
 	entry_id: String,
-	meta: Dictionary
+	meta: Dictionary,
+	as_creature: bool = false
 ) -> Dictionary:
-	# 1. Bounded LRU PackedScene cache fast path (O(1) lookup, zero disk I/O or GLTF re-parse)
+	# 1. Bounded LRU PackedScene cache fast path (O(1) lookup, zero disk I/O, zero mesh duplication!)
 	if _lru_scene_cache.has(glb_path):
 		var cached_rec: Dictionary = _lru_scene_cache[glb_path] as Dictionary
 		var cached_ps: PackedScene = cached_rec.get("packed_scene", null) as PackedScene
@@ -1427,22 +1858,61 @@ func _instantiate_glb_with_context(
 				if cached_bundle.is_empty():
 					cached_bundle = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
 					cached_rec["atlas_bundle"] = cached_bundle
+				var is_pre_norm: bool = bool(cached_rec.get("pre_normalized_static", false)) and not as_creature
 				return {
 					"node": inst_cached as Node3D,
 					"atlas_bundle": cached_bundle,
-					"shares_cached_meshes": true,
+					"shares_cached_meshes": not is_pre_norm,
+					"pre_normalized": is_pre_norm,
+					"material_summary": cached_rec.get("material_summary", {}) if is_pre_norm else {},
 					"cache_hit": true,
 				}
 			if inst_cached != null:
 				inst_cached.free()
 
-	# Cache miss: lazy-load GLB from disk/PCK, pack into bounded LRU PackedScene cache
+	# 1b. Cross-instance process-wide shared static PackedScene pool (eliminates duplicate GLB
+	#     decodes & texture copies across PlayerController, Wardrobe1pSync, PropDresser, etc.!).
+	if not as_creature:
+		var shared_rec: Dictionary = _shared_static_get(glb_path)
+		if not shared_rec.is_empty():
+			var shared_ps: PackedScene = shared_rec.get("packed_scene", null) as PackedScene
+			if shared_ps != null:
+				var inst_shared: Node = shared_ps.instantiate()
+				if inst_shared is Node3D:
+					_cache_misses += 1
+					var shared_bundle: Dictionary = shared_rec.get("atlas_bundle", {}) as Dictionary
+					var shared_sum: Dictionary = shared_rec.get("material_summary", {}) as Dictionary
+					_lru_put(glb_path, shared_ps, shared_bundle, true, shared_sum)
+					return {
+						"node": inst_shared as Node3D,
+						"atlas_bundle": shared_bundle,
+						"shares_cached_meshes": false,
+						"pre_normalized": true,
+						"material_summary": shared_sum,
+						"cache_hit": false,
+					}
+				if inst_shared != null:
+					inst_shared.free()
+
+	# Cache miss: lazy-load GLB from disk/PCK, normalize materials ONCE BEFORE packing into
+	# bounded LRU PackedScene cache so un-normalized GLTF StandardMaterials & duplicate textures
+	# are immediately released and all subsequent static instances share immutable ArrayMesh RIDs!
 	_cache_misses += 1
 
 	# The same runtime GLB path is used with and without asynchronous preparation.
 	var was_prepared := _prepared_visuals.has(glb_path)
 	var decoded: Dictionary = _prepared_visuals.get(glb_path, {}) if was_prepared else _decode_visual_glb(glb_path)
 	_prepared_visuals.erase(glb_path)
+	if decoded.has("stripped_bytes") and not decoded.has("document"):
+		var sbytes: PackedByteArray = decoded["stripped_bytes"] as PackedByteArray
+		decoded.erase("stripped_bytes")
+		if not sbytes.is_empty():
+			var d_doc := GLTFDocument.new()
+			var d_state := GLTFState.new()
+			var d_dir: String = ProjectSettings.globalize_path(glb_path.get_base_dir())
+			if d_doc.append_from_buffer(sbytes, d_dir, d_state) == OK:
+				decoded["document"] = d_doc
+				decoded["state"] = d_state
 	var gltf_doc: GLTFDocument = decoded.get("document")
 	var gltf_state: GLTFState = decoded.get("state")
 	if decoded.has("atlas_bundle") and decoded.get("entry_id") == entry_id and decoded.get("meta") == meta:
@@ -1451,12 +1921,48 @@ func _instantiate_glb_with_context(
 		var bundle := _get_or_build_atlas_bundle(glb_path, entry_id, gltf_state, meta)
 		var root_node := gltf_doc.generate_scene(gltf_state)
 		if root_node is Node3D:
-			var packed_ps := _pack_node_for_lru_cache(root_node)
-			if packed_ps != null:
-				_lru_put(glb_path, packed_ps, bundle)
-			# Packing retains the original mesh resources even for the first generated
-			# instance. Material normalization must write into instance-owned meshes.
-			return {"node": root_node, "atlas_bundle": bundle, "shares_cached_meshes": packed_ps != null, "cache_hit": false}
+			var r3d: Node3D = root_node as Node3D
+			if not as_creature:
+				var pre_eye_mats: Array[ShaderMaterial] = []
+				var pre_sum: Dictionary = _normalize_materials_and_eyes(
+					r3d,
+					meta,
+					false,
+					[],
+					pre_eye_mats,
+					glb_path,
+					entry_id,
+					bundle,
+					false
+				)
+				var packed_ps := _pack_node_for_lru_cache(r3d)
+				# Store texture-free slim bundle metadata for pre-normalized static assets:
+				# ShaderMaterials already hold direct refs to active textures, so keeping full
+				# `pages` in _atlas_bundle_cache / LRU leaks ~233 MB of unreferenced textures!
+				var slim_bundle: Dictionary = {
+					"glb_path": glb_path,
+					"has_gltf_state": true,
+					"pages": {},
+					"semantic_materials_by_name": {},
+					"meta_has_eye_cornea": bool(bundle.get("meta_has_eye_cornea", false)),
+					"meta_has_eye_luminous": bool(bundle.get("meta_has_eye_luminous", false)),
+					"meta_eyelid_color": bundle.get("meta_eyelid_color", null),
+				}
+				_atlas_bundle_cache[glb_path] = slim_bundle
+				if packed_ps != null:
+					_lru_put(glb_path, packed_ps, slim_bundle, true, pre_sum)
+				return {
+					"node": r3d,
+					"atlas_bundle": slim_bundle,
+					"shares_cached_meshes": false,
+					"pre_normalized": true,
+					"material_summary": pre_sum,
+					"cache_hit": false,
+				}
+			var packed_creature_ps := _pack_node_for_lru_cache(r3d)
+			if packed_creature_ps != null:
+				_lru_put(glb_path, packed_creature_ps, bundle, false, {})
+			return {"node": r3d, "atlas_bundle": bundle, "shares_cached_meshes": packed_creature_ps != null, "pre_normalized": false, "cache_hit": false}
 		if root_node != null:
 			root_node.free()
 
@@ -1466,14 +1972,38 @@ func _instantiate_glb_with_context(
 		ps = ResourceLoader.load(glb_path) as PackedScene
 	if ps != null:
 		var ps_bundle := _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
-		_lru_put(glb_path, ps, ps_bundle)
 		var inst := ps.instantiate()
 		if inst is Node3D:
-			return {"node": inst, "atlas_bundle": ps_bundle, "shares_cached_meshes": true, "cache_hit": false}
+			var inst3d: Node3D = inst as Node3D
+			if not as_creature:
+				var ps_eye_mats: Array[ShaderMaterial] = []
+				var ps_sum: Dictionary = _normalize_materials_and_eyes(
+					inst3d,
+					meta,
+					false,
+					[],
+					ps_eye_mats,
+					glb_path,
+					entry_id,
+					ps_bundle,
+					false
+				)
+				var norm_ps := _pack_node_for_lru_cache(inst3d)
+				_lru_put(glb_path, norm_ps if norm_ps != null else ps, ps_bundle, norm_ps != null, ps_sum)
+				return {
+					"node": inst3d,
+					"atlas_bundle": ps_bundle,
+					"shares_cached_meshes": false,
+					"pre_normalized": true,
+					"material_summary": ps_sum,
+					"cache_hit": false,
+				}
+			_lru_put(glb_path, ps, ps_bundle, false, {})
+			return {"node": inst3d, "atlas_bundle": ps_bundle, "shares_cached_meshes": true, "pre_normalized": false, "cache_hit": false}
 		if inst != null:
 			inst.free()
 
-	return {"node": null, "atlas_bundle": {}, "shares_cached_meshes": false, "cache_hit": false}
+	return {"node": null, "atlas_bundle": {}, "shares_cached_meshes": false, "pre_normalized": false, "cache_hit": false}
 
 
 func _get_or_build_atlas_bundle(
@@ -1586,25 +2116,27 @@ static func _build_atlas_bundle_with_reader(
 					"pbr": md.get("pbrMetallicRoughness", {}) if (md.get("pbrMetallicRoughness", null) is Dictionary) else {},
 				}
 
-	# Also discover any pages described in meta.json (critical for PackedScene fallback & sibling PNGs)
-	var meta_page_keys: Array[String] = _collect_meta_atlas_page_keys(meta)
-	for pk: String in meta_page_keys:
-		if pages.has(pk):
-			continue
-		var sib_rec: Dictionary = _resolve_atlas_page_textures_static(
-			glb_dir,
-			stems,
-			pk,
-			{},
-			{},
-			embedded_images,
-			embedded_textures,
-			embedded_by_name,
-			asset_reader,
-			sibling_cache
-		)
-		if sib_rec.get("albedo_ao", null) != null or sib_rec.get("mat_rg8_ba", null) != null or sib_rec.get("mat_id", null) != null:
-			pages[pk] = sib_rec
+	# Discover any pages described in meta.json ONLY when GLTFState did not already supply atlas pages
+	# (critical for PackedScene fallback; avoids eagerly decoding 24 duplicate sibling PNGs per GLB!).
+	if gltf_state == null or pages.is_empty():
+		var meta_page_keys: Array[String] = _collect_meta_atlas_page_keys(meta)
+		for pk: String in meta_page_keys:
+			if pages.has(pk):
+				continue
+			var sib_rec: Dictionary = _resolve_atlas_page_textures_static(
+				glb_dir,
+				stems,
+				pk,
+				{},
+				{},
+				embedded_images,
+				embedded_textures,
+				embedded_by_name,
+				asset_reader,
+				sibling_cache
+			)
+			if sib_rec.get("albedo_ao", null) != null or sib_rec.get("mat_rg8_ba", null) != null or sib_rec.get("mat_id", null) != null:
+				pages[pk] = sib_rec
 
 	return {
 		"glb_path": glb_path,
@@ -1677,13 +2209,8 @@ static func _resolve_atlas_page_textures_static(
 	asset_reader: SeedAssetReader,
 	sibling_cache: Dictionary
 ) -> Dictionary:
-	# Priority 1: Lossless sibling PNG files on disk (<stem>_<page_key>_<channel>.png)
-	var sib_albedo: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "albedo_ao", asset_reader, sibling_cache)
-	var sib_mat_rg8: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "mat_rg8_ba", asset_reader, sibling_cache)
-	var sib_ao4: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "ao4", asset_reader, sibling_cache)
-	var sib_cov_emi: Texture2D = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "coverage_emissive", asset_reader, sibling_cache)
-
-	# Priority 2: Embedded GLB textures from GLTFState (exact RGBA8 lossless PNGs inside .glb)
+	# Priority 1: Embedded GLB lossless RGBA8 PNG textures already decoded in GLTFState
+	# (100% byte-identical to sibling PNGs, ZERO redundant disk I/O & ZERO duplicate RAM!).
 	var page_texs: Dictionary = extras.get("pageTextures", {}) as Dictionary if (extras.get("pageTextures", null) is Dictionary) else {}
 	var emb_albedo: Texture2D = null
 	var emb_mat_rg8: Texture2D = null
@@ -1705,7 +2232,6 @@ static func _resolve_atlas_page_textures_static(
 		page_texs.has("mat_rg8_ba")
 		or extras.has("matRg8BaTextureIndex")
 		or embedded_by_name.has("%s_mat_rg8_ba" % page_key)
-		or sib_mat_rg8 != null
 	)
 	if is_blueprint_rg8:
 		if page_texs.has("mat_rg8_ba"):
@@ -1721,28 +2247,57 @@ static func _resolve_atlas_page_textures_static(
 		if emb_mat_id == null and embedded_by_name.has("%s_mat_id" % page_key):
 			emb_mat_id = embedded_by_name["%s_mat_id" % page_key] as Texture2D
 
-	if page_texs.has("ao4"):
-		emb_ao4 = _resolve_gltf_texture(int(page_texs["ao4"]), embedded_textures, embedded_images)
-	elif extras.has("ao4TextureIndex") and extras["ao4TextureIndex"] != null:
-		emb_ao4 = _resolve_gltf_texture(int(extras["ao4TextureIndex"]), embedded_textures, embedded_images)
-	if emb_ao4 == null and embedded_by_name.has("%s_ao4" % page_key):
-		emb_ao4 = embedded_by_name["%s_ao4" % page_key] as Texture2D
+	var pk_low_fast: String = page_key.to_lower()
+	var is_opaque_atlas_page: bool = pk_low_fast.contains("_atlas_opaque_")
+	var is_far_lod_page: bool = pk_low_fast.begins_with("lod1_") or pk_low_fast.begins_with("lod2_")
 
-	if page_texs.has("coverage_emissive"):
-		emb_cov_emi = _resolve_gltf_texture(int(page_texs["coverage_emissive"]), embedded_textures, embedded_images)
-	elif extras.has("coverageEmissiveTextureIndex") and extras["coverageEmissiveTextureIndex"] != null:
-		emb_cov_emi = _resolve_gltf_texture(int(extras["coverageEmissiveTextureIndex"]), embedded_textures, embedded_images)
-	if emb_cov_emi == null and embedded_by_name.has("%s_coverage_emissive" % page_key):
-		emb_cov_emi = embedded_by_name["%s_coverage_emissive" % page_key] as Texture2D
+	if is_far_lod_page:
+		# Distant LOD1/LOD2 (>35m): 1x1 zero ao4 signals voxel_atlas.gdshader to use
+		# baked 26-neighborhood AO in albedo_ao_tex.a (saves ~90 MB of sub-pixel AO maps).
+		emb_ao4 = _shared_zero_ao4_tex if _shared_zero_ao4_tex != null else _get_shared_zero_ao4_tex()
+	else:
+		if page_texs.has("ao4"):
+			emb_ao4 = _resolve_gltf_texture(int(page_texs["ao4"]), embedded_textures, embedded_images)
+		elif extras.has("ao4TextureIndex") and extras["ao4TextureIndex"] != null:
+			emb_ao4 = _resolve_gltf_texture(int(extras["ao4TextureIndex"]), embedded_textures, embedded_images)
+		if emb_ao4 == null and embedded_by_name.has("%s_ao4" % page_key):
+			emb_ao4 = embedded_by_name["%s_ao4" % page_key] as Texture2D
 
-	var final_albedo: Texture2D = sib_albedo if sib_albedo != null else emb_albedo
-	var final_mat_rg8: Texture2D = sib_mat_rg8 if sib_mat_rg8 != null else emb_mat_rg8
-	var final_ao4: Texture2D = sib_ao4 if sib_ao4 != null else emb_ao4
-	var final_cov_emi: Texture2D = sib_cov_emi if sib_cov_emi != null else emb_cov_emi
+	if is_opaque_atlas_page:
+		# Opaque atlas pages have zero emissive (G==0) and opaque pass ignores coverage_val:
+		# single shared 1x1 (255,0,0,255) texture is 100% bit-exact & saves ~346 MB RAM!
+		emb_cov_emi = _shared_opaque_cov_tex if _shared_opaque_cov_tex != null else _get_shared_opaque_cov_tex()
+	else:
+		if page_texs.has("coverage_emissive"):
+			emb_cov_emi = _resolve_gltf_texture(int(page_texs["coverage_emissive"]), embedded_textures, embedded_images)
+		elif extras.has("coverageEmissiveTextureIndex") and extras["coverageEmissiveTextureIndex"] != null:
+			emb_cov_emi = _resolve_gltf_texture(int(extras["coverageEmissiveTextureIndex"]), embedded_textures, embedded_images)
+		if emb_cov_emi == null and embedded_by_name.has("%s_coverage_emissive" % page_key):
+			emb_cov_emi = embedded_by_name["%s_coverage_emissive" % page_key] as Texture2D
+
+	# Priority 2: Lossless sibling PNG files on disk ONLY for channels missing from GLTFState
+	# (e.g. PackedScene fallback when gltf_state == null, or legacy GLBs without embedded pages).
+	var sib_albedo: Texture2D = null
+	var sib_mat_rg8: Texture2D = null
+	var sib_ao4: Texture2D = null
+	var sib_cov_emi: Texture2D = null
+	if emb_albedo == null:
+		sib_albedo = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "albedo_ao", asset_reader, sibling_cache)
+	if emb_mat_rg8 == null and emb_mat_id == null:
+		sib_mat_rg8 = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "mat_rg8_ba", asset_reader, sibling_cache)
+	if emb_ao4 == null and (is_blueprint_rg8 or sib_mat_rg8 != null or emb_albedo == null):
+		sib_ao4 = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "ao4", asset_reader, sibling_cache)
+	if emb_cov_emi == null and (is_blueprint_rg8 or sib_mat_rg8 != null or emb_albedo == null):
+		sib_cov_emi = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "coverage_emissive", asset_reader, sibling_cache)
+
+	var final_albedo: Texture2D = emb_albedo if emb_albedo != null else sib_albedo
+	var final_mat_rg8: Texture2D = emb_mat_rg8 if emb_mat_rg8 != null else sib_mat_rg8
+	var final_ao4: Texture2D = emb_ao4 if emb_ao4 != null else sib_ao4
+	var final_cov_emi: Texture2D = emb_cov_emi if emb_cov_emi != null else sib_cov_emi
 	var final_mat_id: Texture2D = emb_mat_id if final_mat_rg8 == null else null
 
 	var sib_hits: int = (1 if sib_albedo != null else 0) + (1 if sib_mat_rg8 != null else 0) + (1 if sib_ao4 != null else 0) + (1 if sib_cov_emi != null else 0)
-	var emb_hits: int = (1 if (sib_albedo == null and emb_albedo != null) else 0) + (1 if (sib_mat_rg8 == null and (emb_mat_rg8 != null or emb_mat_id != null)) else 0) + (1 if (sib_ao4 == null and emb_ao4 != null) else 0) + (1 if (sib_cov_emi == null and emb_cov_emi != null) else 0)
+	var emb_hits: int = (1 if emb_albedo != null else 0) + (1 if (emb_mat_rg8 != null or emb_mat_id != null) else 0) + (1 if emb_ao4 != null else 0) + (1 if emb_cov_emi != null else 0)
 	var tex_source: String = "none"
 	if sib_hits > 0 and emb_hits == 0:
 		tex_source = "sibling_png"
@@ -2058,11 +2613,6 @@ func _normalize_materials_and_eyes(
 			summary["flat_fallback_surfaces"] = int(summary["flat_fallback_surfaces"]) + maxi(1, mi.mesh.get_surface_count())
 			continue
 
-		if shares_cached_meshes:
-			var dup_ps_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
-			if dup_ps_mesh != null:
-				mi.mesh = dup_ps_mesh
-
 		var node_lower: String = mi.name.to_lower()
 		if mi.material_override != null:
 			var ov_extras: Dictionary = _extract_material_extras(mi.material_override, atlas_bundle)
@@ -2083,7 +2633,7 @@ func _normalize_materials_and_eyes(
 			)
 			if norm_ov != null and norm_ov != mi.material_override:
 				mi.material_override = norm_ov
-			if norm_ov != null and mi.mesh.get_surface_count() == 1:
+			if not shares_cached_meshes and norm_ov != null and mi.mesh.get_surface_count() == 1:
 				mi.mesh.surface_set_material(0, norm_ov)
 			continue
 
@@ -2111,11 +2661,19 @@ func _normalize_materials_and_eyes(
 				summary
 			)
 			if norm_mat != null:
-				# Bind directly onto mesh surface AND clear stale override so BOTH MeshInstance3D
-				# and extracted MultiMeshInstance3D meshes inherit the exact full PBR material!
-				mi.mesh.surface_set_material(s_idx, norm_mat)
-				if mi.get_surface_override_material(s_idx) != null:
-					mi.set_surface_override_material(s_idx, null)
+				if shares_cached_meshes:
+					# Never clone vertex/index buffers just to swap a per-instance material
+					# (e.g. creature eye blink shader): use surface_override_material instead!
+					if mi.mesh.surface_get_material(s_idx) != norm_mat:
+						mi.set_surface_override_material(s_idx, norm_mat)
+					elif mi.get_surface_override_material(s_idx) != null:
+						mi.set_surface_override_material(s_idx, null)
+				else:
+					# Bind directly onto mesh surface AND clear stale override so BOTH MeshInstance3D
+					# and extracted MultiMeshInstance3D meshes inherit the exact full PBR material!
+					mi.mesh.surface_set_material(s_idx, norm_mat)
+					if mi.get_surface_override_material(s_idx) != null:
+						mi.set_surface_override_material(s_idx, null)
 
 	# Ensure Option B eye ShaderMaterial channel exists on hydrated creatures so
 	# CreatureAnimator blink & nocturnal glow uniforms drive live shaders cleanly.
@@ -2374,6 +2932,9 @@ func _build_or_get_atlas_shader_material(
 
 	var mat_rg8_tex: Texture2D = page_rec.get("mat_rg8_ba", null) as Texture2D
 	var ao4_tex: Texture2D = page_rec.get("ao4", null) as Texture2D
+	if ao4_tex != null and ao4_tex != _shared_zero_ao4_tex:
+		ao4_tex = _compact_ao4_texture_rgba4444(ao4_tex)
+		page_rec["ao4"] = ao4_tex
 	var cov_emi_tex: Texture2D = page_rec.get("coverage_emissive", null) as Texture2D
 	var mat_id_tex: Texture2D = page_rec.get("mat_id", null) as Texture2D
 

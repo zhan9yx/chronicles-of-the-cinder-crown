@@ -901,6 +901,36 @@ impl SeedRuntimeNode {
         let json = Value::Object(map).to_string();
         GString::from(json.as_str())
     }
+
+    /// Return the compile-time Cargo `OPT_LEVEL` (`"0"`, `"1"`, `"2"`, `"3"`, `"s"`, `"z"`).
+    #[func]
+    pub fn get_build_opt_level(&self) -> GString {
+        GString::from(crate::SEED_BUILD_OPT_LEVEL)
+    }
+
+    /// Return the compile-time Cargo `PROFILE` (`"release"`, `"debug"`, `"release-lowram"`, etc.).
+    #[func]
+    pub fn get_build_profile(&self) -> GString {
+        GString::from(crate::SEED_BUILD_PROFILE)
+    }
+
+    /// Return `true` iff `seed_gdext` was compiled with compiler optimizations enabled (`OPT_LEVEL != "0"`).
+    #[func]
+    pub fn is_optimized_build(&self) -> bool {
+        crate::SEED_IS_OPTIMIZED_BUILD
+    }
+
+    /// Return structured compile-time build profile metadata for boot diagnostics & opt-level guards.
+    #[func]
+    pub fn get_build_info(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        d.set("opt_level", &GString::from(crate::SEED_BUILD_OPT_LEVEL));
+        d.set("profile", &GString::from(crate::SEED_BUILD_PROFILE));
+        d.set("is_optimized", crate::SEED_IS_OPTIMIZED_BUILD);
+        d.set("target_os", &GString::from(crate::SEED_BUILD_TARGET_OS));
+        d.set("target_arch", &GString::from(crate::SEED_BUILD_TARGET_ARCH));
+        d
+    }
 }
 
 impl SeedRuntimeNode {

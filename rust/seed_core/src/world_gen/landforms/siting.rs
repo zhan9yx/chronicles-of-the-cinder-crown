@@ -43,6 +43,38 @@ pub fn plan_world_landforms(
     })
 }
 
+/// Parallel deterministic twin of [`plan_world_landforms`] for `Sync` survey closures.
+/// Uses bounded `std::thread::scope` workers to compute independent region proposals and
+/// merges them into a sorted `BTreeMap`, producing bit-exact identical results to
+/// [`plan_world_landforms`].
+pub fn plan_world_landforms_parallel(
+    world_seed: u64,
+    bounds_xz: [f64; 4],
+    protection: &LandformProtection,
+    survey: &(impl Fn([f64; 2]) -> Option<LandformSite> + Sync),
+) -> Result<LandformField, LandformError> {
+    let [min_x, min_z, max_x, max_z] = bounds_xz;
+    let (Some(min), Some(max)) = (super::region_at([min_x, min_z]), super::region_at([max_x, max_z]))
+    else {
+        return Err(LandformError::InvalidTile);
+    };
+    if min_x >= max_x || min_z >= max_z || max.rx.abs_diff(min.rx) > 64 || max.rz.abs_diff(min.rz) > 64 {
+        return Err(LandformError::InvalidTile);
+    }
+    let regions = (min.rx..=max.rx)
+        .flat_map(|rx| (min.rz..=max.rz).map(move |rz| RegionCoord::new(rx, rz)));
+    let catalog = LandformCatalog::world_archetypes();
+    let mut planner = LandformPlanner::new(world_seed, &catalog, protection);
+    planner.world_archetypes = true;
+    planner.plan_regions_parallel(regions, &|[x, z]| {
+        if (min_x..=max_x).contains(&x) && (min_z..=max_z).contains(&z) {
+            survey([x, z])
+        } else {
+            None
+        }
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LandformHost {
     Inland,
@@ -87,7 +119,7 @@ impl LandformSite {
 
 #[derive(Debug, Clone, Default)]
 pub struct LandformProtection {
-    areas: BTreeMap<String, (ProtectedGeometry, f64)>,
+    areas: BTreeMap<String, (ProtectedGeometry, f64, [f64; 4])>,
 }
 
 impl LandformProtection {
@@ -174,15 +206,25 @@ impl LandformProtection {
                 id: id.clone(),
                 reason: err.to_string(),
             })?;
-        self.areas.insert(id, (geometry, clearance_m));
+        let bbox = geometry.bounds_xz(clearance_m);
+        self.areas.insert(id, (geometry, clearance_m, bbox));
         Ok(())
     }
 
     pub fn conflict(&self, instance: &LandformInstance) -> Option<&str> {
         let [x, z] = instance.center_xz_m();
-        self.areas.iter().find_map(|(id, (geometry, clearance))| {
+        let rad = instance.radius_m();
+        let pad_eps = rad + 1e-9;
+        self.areas.iter().find_map(|(id, (geometry, clearance, bbox))| {
+            if x + pad_eps < bbox[0]
+                || x - pad_eps > bbox[2]
+                || z + pad_eps < bbox[1]
+                || z - pad_eps > bbox[3]
+            {
+                return None;
+            }
             geometry
-                .contains_xz(x, z, *clearance + instance.radius_m())
+                .contains_xz(x, z, *clearance + rad)
                 .then_some(id.as_str())
         })
     }
@@ -245,6 +287,58 @@ impl<'a> LandformPlanner<'a> {
             .map(|region| (region, self.proposals(region, survey)))
             .collect();
         let instances = regions.into_iter()
+            .flat_map(|region| Self::resolve_region(region, &proposals))
+            .collect();
+        LandformField::from_instances(self.world_seed, instances, self.protection)
+    }
+
+    /// Parallel deterministic version of [`Self::plan_regions`] for `Sync` survey closures.
+    pub fn plan_regions_parallel(
+        &self,
+        regions: impl IntoIterator<Item = RegionCoord>,
+        survey: &(impl Fn([f64; 2]) -> Option<LandformSite> + Sync),
+    ) -> Result<LandformField, LandformError> {
+        let regions: BTreeSet<_> = regions.into_iter().collect();
+        let neighbor_vec: Vec<RegionCoord> = regions
+            .iter()
+            .copied()
+            .flat_map(neighbors)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .clamp(1, 6);
+        let proposals: BTreeMap<RegionCoord, Vec<Proposal>> = if workers <= 1 || neighbor_vec.len() < 12 {
+            neighbor_vec
+                .into_iter()
+                .map(|region| (region, self.proposals(region, survey)))
+                .collect()
+        } else {
+            let chunk_size = neighbor_vec.len().div_ceil(workers);
+            std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(workers);
+                for chunk in neighbor_vec.chunks(chunk_size) {
+                    handles.push(scope.spawn(move || {
+                        chunk
+                            .iter()
+                            .copied()
+                            .map(|region| (region, self.proposals(region, survey)))
+                            .collect::<Vec<_>>()
+                    }));
+                }
+                let mut map = BTreeMap::new();
+                for handle in handles {
+                    for (region, props) in handle.join().expect("landform siting worker panicked") {
+                        map.insert(region, props);
+                    }
+                }
+                map
+            })
+        };
+        let instances = regions
+            .into_iter()
             .flat_map(|region| Self::resolve_region(region, &proposals))
             .collect();
         LandformField::from_instances(self.world_seed, instances, self.protection)

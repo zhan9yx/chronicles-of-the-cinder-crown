@@ -384,6 +384,13 @@ static func get_locked_visual_thresholds() -> Dictionary:
 	return LOCKED_VISUAL_THRESHOLDS.duplicate(true)
 
 
+static var _norm_bundle_cache: Dictionary = {} # root_path -> Dictionary
+
+
+static func clear_static_cache() -> void:
+	_norm_bundle_cache.clear()
+
+
 ## Authoritative v0.7 normalization and drift check anchored on `capital_composition_v06.json`.
 ## Loads all sub-configs in strict `SUBCONFIG_NORMALIZATION_ORDER`, compares shared invariants
 ## (Citadel cluster, locked L17/L18/L20 landmarks, shoreline polyline, locked H1/H2/H3/Market
@@ -395,6 +402,8 @@ static func normalize_and_verify_composition_bundle(
 	var root_path: String = composition_path.strip_edges()
 	if root_path.is_empty():
 		root_path = COMPOSITION_V6_PATH
+	if overrides.is_empty() and _norm_bundle_cache.has(root_path):
+		return _norm_bundle_cache[root_path] as Dictionary
 
 	var sub_overrides: Dictionary = overrides.get("subconfigs", {}) as Dictionary if (overrides.get("subconfigs", null) is Dictionary) else {}
 	var loaded: Dictionary = {}
@@ -556,7 +565,7 @@ static func normalize_and_verify_composition_bundle(
 	if citadel_cfg.has("structuralSupport") and citadel_cfg["structuralSupport"] is Dictionary:
 		citadel_support = (citadel_cfg["structuralSupport"] as Dictionary).duplicate(true)
 
-	return {
+	var out_norm: Dictionary = {
 		"ok": drift_errors.is_empty(),
 		"schema": V07_NORMALIZATION_SCHEMA,
 		"authoritative_entry_path": root_path,
@@ -575,6 +584,9 @@ static func normalize_and_verify_composition_bundle(
 		"root_spec": root_spec,
 		"citadel_structural_support": citadel_support,
 	}
+	if overrides.is_empty() and drift_errors.is_empty():
+		_norm_bundle_cache[root_path] = out_norm
+	return out_norm
 
 
 # ============================================================================
@@ -620,21 +632,21 @@ func prepare_visual_site(
 			"normalization": norm_report,
 		}
 
-	# 3. Resolve composition packet (either pre-solved inside packet, inline, or via world_gen_node)
+	# 3. Resolve composition packet (shallow top-level copy ONLY — NEVER deep-copy 177 MB foundations/arcades!)
 	var comp_pkt: Dictionary = {}
 	if packet.has("composition_packet") and packet["composition_packet"] is Dictionary:
-		comp_pkt = (packet["composition_packet"] as Dictionary).duplicate(true)
+		comp_pkt = (packet["composition_packet"] as Dictionary).duplicate(false)
 	elif packet.has("blocks") or packet.has("buildings") or packet.has("citadel") or packet.has("arcades"):
-		comp_pkt = packet.duplicate(true)
+		comp_pkt = packet.duplicate(false)
 	elif packet.has("world_gen_node") and packet["world_gen_node"] is Node:
 		var wg_node: Node = packet["world_gen_node"] as Node
 		var wseed: int = int(packet.get("world_seed", settings.get("world_seed", _world_seed)))
 		var p_res: Dictionary = prepare_composition(wg_node, wseed, comp_path)
 		if not bool(p_res.get("ok", false)):
 			return {"ok": false, "error": str(p_res.get("reason", "prepare_composition_failed")), "details": p_res}
-		comp_pkt = _composition_packet.duplicate(true)
+		comp_pkt = _composition_packet.duplicate(false)
 	elif _prepared and not _composition_packet.is_empty():
-		comp_pkt = _composition_packet.duplicate(true)
+		comp_pkt = _composition_packet.duplicate(false)
 	else:
 		return {"ok": false, "error": "missing_composition_packet", "reason": "packet lacks composition_packet or world_gen_node"}
 
@@ -677,13 +689,13 @@ func prepare_visual_site(
 	var prep_ms: float = float(Time.get_ticks_usec() - t0_us) / 1000.0
 
 	_composition_path = comp_path
-	_composition_spec = root_spec.duplicate(true)
+	_composition_spec = root_spec
 	_composition_packet = comp_pkt
 	_packet_hash = pkt_hash
 	_quality_tier = norm_tier
 	_active_style_preset = style_code
 	_citadel_structural_support = structural_support
-	_last_normalization_report = norm_report.duplicate(true)
+	_last_normalization_report = norm_report
 	_superseded_legacy_terraces.clear()
 	for tid_s: String in (legacy_plan["superseded_ids"] as Array[String]):
 		_superseded_legacy_terraces.append(tid_s)
@@ -767,11 +779,11 @@ func mount_visual_site(
 	_packet_hash = str(prepared.get("packet_hash", _packet_hash))
 	_active_revisions = revisions.duplicate(true)
 	if prepared.has("root_spec") and prepared["root_spec"] is Dictionary:
-		_composition_spec = (prepared["root_spec"] as Dictionary).duplicate(true)
+		_composition_spec = prepared["root_spec"] as Dictionary
 	if prepared.has("citadel_structural_support") and prepared["citadel_structural_support"] is Dictionary:
-		_citadel_structural_support = (prepared["citadel_structural_support"] as Dictionary).duplicate(true)
+		_citadel_structural_support = prepared["citadel_structural_support"] as Dictionary
 	if prepared.has("normalization") and prepared["normalization"] is Dictionary:
-		_last_normalization_report = (prepared["normalization"] as Dictionary).duplicate(true)
+		_last_normalization_report = prepared["normalization"] as Dictionary
 	_prepared = true
 
 	var legacy_plan: Dictionary = prepared.get("legacy_retirement_plan", {}) as Dictionary if (prepared.get("legacy_retirement_plan", null) is Dictionary) else {}
@@ -786,19 +798,24 @@ func mount_visual_site(
 	_retire_legacy_nodes_and_record_ledger(site_rev, legacy_plan, settings, prepared.get("water_domain", {}))
 
 	# 3. Mount engineered city composition patch with 3D vaulted stone arcades & uniform Citadel scaling
+	var prof_2h: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var t_2h_a: int = Time.get_ticks_usec()
 	var hydrator: Object = settings.get("hydrator", null) as Object
 	var locked_mounted: Array = settings.get("locked_landmark_ids_already_mounted", ["L17", "L18", "L20"]) as Array
 	var patch_opts: Dictionary = {"node_name": "MountainCityPatchV6"}
 	_city_patch = SeedMountainCity.build_v6_composition_patch(_composition_packet, hydrator, patch_opts)
 	if _city_patch == null:
 		return {"ok": false, "error": "build_v6_composition_patch_failed"}
+	var t_2h_b: int = Time.get_ticks_usec()
 
 	_tag_node_revisions(_city_patch, site_rev, revisions)
 	add_child(_city_patch)
 
 	_arcade_upgrade_stats = _upgrade_vaulted_arcades_to_real_stonework()
+	var t_2h_c: int = Time.get_ticks_usec()
 	_upgrade_urban_blocks_and_citadel_metadata(locked_mounted)
 	_build_district_hlod_index()
+	var t_2h_d: int = Time.get_ticks_usec()
 
 	# 3B. Optional V5-07 continuous streetwall frontage mounting (opt-in until V5-15 default wiring)
 	var v5_sw_req: Variant = settings.get("v5_streetwall_request", prepared.get("v5_streetwall_request", comp_pkt.get("v5_streetwall_request", null)))
@@ -808,6 +825,7 @@ func mount_visual_site(
 			eff_sw_req = _build_default_v5_streetwall_request_from_packet(comp_pkt, settings)
 		if not eff_sw_req.is_empty():
 			mount_v5_streetwalls(eff_sw_req, hydrator, {"site_revision": site_rev, "revisions": revisions})
+	var t_2h_e: int = Time.get_ticks_usec()
 
 	# 4. Bind revision-locked continuous shoreline water sections if a water domain is supplied
 	_last_shoreline_report.clear()
@@ -881,8 +899,21 @@ func mount_visual_site(
 	_mounted = true
 	_mount_cycle_count += 1
 
+	var t_2h_f: int = Time.get_ticks_usec()
 	var integrity: Dictionary = audit_mounted_site_integrity()
+	var t_2h_g: int = Time.get_ticks_usec()
 	_active_composition_digest = _compute_active_tier_invariant_digest()
+	var t_2h_h: int = Time.get_ticks_usec()
+	if prof_2h:
+		print("BOOT_2H_SUB patch=%.1fms arcades=%.1fms meta_hlod=%.1fms streetwalls=%.1fms shore_cull=%.1fms integrity=%.1fms digest=%.1fms" % [
+			float(t_2h_b - t_2h_a) / 1000.0,
+			float(t_2h_c - t_2h_b) / 1000.0,
+			float(t_2h_d - t_2h_c) / 1000.0,
+			float(t_2h_e - t_2h_d) / 1000.0,
+			float(t_2h_f - t_2h_e) / 1000.0,
+			float(t_2h_g - t_2h_f) / 1000.0,
+			float(t_2h_h - t_2h_g) / 1000.0,
+		])
 
 	var mount_ms: float = float(Time.get_ticks_usec() - t0_us) / 1000.0
 	_visual_budget.record_cpu_frame_ms(mount_ms)
@@ -922,6 +953,42 @@ func mount_visual_site(
 		"visual_budget": budget_report,
 		"mount_ms": snappedf(mount_ms, 0.001),
 	}
+
+
+## Releases transient post-mount solver staging payloads (177 MB foundation edge/collision
+## sample dicts and raw JSON string) once all plinths, arcades, and buildings are mounted
+## in the SceneTree, while preserving `foundations.size() == 308`, `buildings`, `blocks`,
+## `hlod_clusters`, and all digests/audits.
+func compact_transient_packets() -> int:
+	_composition_json = ""
+	if _composition_packet.is_empty():
+		return 0
+	var compacted: int = 0
+	var raw_fnds: Variant = _composition_packet.get("foundations", null)
+	if raw_fnds is Array and not (raw_fnds as Array).is_empty():
+		var slim: Array = []
+		slim.resize((raw_fnds as Array).size())
+		for i: int in range((raw_fnds as Array).size()):
+			var f_v: Variant = (raw_fnds as Array)[i]
+			if f_v is Dictionary:
+				var fd: Dictionary = f_v as Dictionary
+				slim[i] = {
+					"placement_id": fd.get("placement_id", ""),
+					"owner_id": fd.get("owner_id", 0),
+					"resolved_mode": fd.get("resolved_mode", ""),
+					"floor_y_q": fd.get("floor_y_q", 0),
+					"base_y_q": fd.get("base_y_q", 0),
+					"max_air_gap_q": fd.get("max_air_gap_q", 0),
+					"all_sources_authoritative": fd.get("all_sources_authoritative", true),
+					"used_macro_fallback": fd.get("used_macro_fallback", false),
+					"signed_deltas": fd.get("signed_deltas", {}),
+					"digest": fd.get("digest", []),
+				}
+				compacted += 1
+			else:
+				slim[i] = f_v
+		_composition_packet["foundations"] = slim
+	return compacted
 
 
 ## Cleanly retires the active visual site matching `revision` (or any active revision if
