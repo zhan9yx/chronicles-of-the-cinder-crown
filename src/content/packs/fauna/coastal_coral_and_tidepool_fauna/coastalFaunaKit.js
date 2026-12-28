@@ -339,9 +339,10 @@ export function buildCoastalCreatureRig({
   );
   const allowedSet = new Set(explicitKeys);
 
-  const kernel = rig(id, voxelSizeMeters, archetype, ctx, {
+  const safeCtx = ctx?.motionFit === null ? { ...ctx, motionFit: undefined } : ctx;
+  const kernel = rig(id, voxelSizeMeters, archetype, safeCtx, {
     motionProfile: ctx.motionProfile ?? motionProfile,
-    ...(ctx.motionFit != null ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
+    ...(safeCtx.motionFit != null ? { motionFit: safeCtx.motionFit } : motionFit != null ? { motionFit } : {}),
     availableActions: ctx.availableActions ?? availableActions,
     ...(limits ? { limits } : {}),
     lodStep: 2,

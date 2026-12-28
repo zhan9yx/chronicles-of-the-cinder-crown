@@ -138,7 +138,7 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.34,
 });
 
-export const MOTION_FIT = null;
+export const MOTION_FIT = undefined;
 
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({

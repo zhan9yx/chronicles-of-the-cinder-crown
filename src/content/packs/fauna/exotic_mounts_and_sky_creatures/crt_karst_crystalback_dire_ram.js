@@ -135,7 +135,7 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.48,
 });
 
-export const MOTION_FIT = null;
+export const MOTION_FIT = undefined;
 
 const RAM_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.2, 0.2], ry: [-0.22, 0.22], rz: [-0.12, 0.12], bend: 0.3 }),

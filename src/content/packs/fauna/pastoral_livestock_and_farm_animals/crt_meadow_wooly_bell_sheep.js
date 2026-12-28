@@ -135,7 +135,7 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.42,
 });
 
-export const MOTION_FIT = null;
+export const MOTION_FIT = undefined;
 
 const SHEEP_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.18, 0.18], ry: [-0.2, 0.2], rz: [-0.12, 0.12], bend: 0.28 }),

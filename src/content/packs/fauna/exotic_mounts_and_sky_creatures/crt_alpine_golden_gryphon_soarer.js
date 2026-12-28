@@ -139,7 +139,7 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.46,
 });
 
-export const MOTION_FIT = null;
+export const MOTION_FIT = undefined;
 
 const GRYPHON_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.34 }),

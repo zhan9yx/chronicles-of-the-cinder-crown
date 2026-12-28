@@ -740,7 +740,7 @@ export function buildOutlawNpcRig({
   voxelSizeMeters = 0.025,
   ctx = {},
   motionProfile,
-  motionFit = null,
+  motionFit = undefined,
   availableActions = OUTLAW_AVAILABLE_ACTIONS,
   limits = DEFAULT_OUTLAW_LIMITS,
   materialKeys,
@@ -752,9 +752,10 @@ export function buildOutlawNpcRig({
   const explicitKeys = assertCanonicalMaterialList(materialKeys, id);
   const allowedSet = new Set(explicitKeys);
 
-  const kernel = rig(id, voxelSizeMeters, 'biped', ctx, {
+  const safeCtx = ctx?.motionFit === null ? { ...ctx, motionFit: undefined } : ctx;
+  const kernel = rig(id, voxelSizeMeters, 'biped', safeCtx, {
     motionProfile: ctx.motionProfile ?? motionProfile,
-    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
+    ...(safeCtx.motionFit != null ? { motionFit: safeCtx.motionFit } : motionFit != null ? { motionFit } : {}),
     availableActions: ctx.availableActions ?? availableActions,
     limits,
     lodStep: 2,
@@ -1096,7 +1097,7 @@ export function buildOutlawEntry(cfg) {
       sockets: Object.freeze(sockets),
       colliders,
       animateStates: OUTLAW_AVAILABLE_ACTIONS,
-      motionFit: null,
+      motionFit: undefined,
       eyeProfile,
       intelligenceTier: speciesTaxonomy.intelligenceTier,
       biomeId,
@@ -1108,7 +1109,7 @@ export function buildOutlawEntry(cfg) {
       outlawRank: rarityTier >= 4 ? 'bounty_warlord' : rarityTier === 3 ? 'bounty_captain' : 'bounty_tracker',
     }),
     motionProfile,
-    motionFit: null,
+    motionFit: undefined,
     availableActions: OUTLAW_AVAILABLE_ACTIONS,
     eyeProfile,
     eyeSockets,

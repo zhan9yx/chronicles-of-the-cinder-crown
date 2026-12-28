@@ -335,7 +335,7 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.4,
 });
 
-export const MOTION_FIT = null;
+export const MOTION_FIT = undefined;
 
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
@@ -375,7 +375,8 @@ const SOCKETS = Object.freeze([
 // wing_L_inner(1: feather) + wing_L_outer(1: feather) + wing_R_inner(1: feather) + wing_R_outer(1: feather) +
 // tail(1: feather) + leg_L_upper(1: feather) + leg_R_upper(1: feather) + leg_L_lower(1: scale) + leg_R_lower(1: scale) = 18 <= 18
 export function buildStormSirenHarpyVisual(ctx = {}) {
-  const r = rig(ASSET_ID, VOXEL_SIZE_METERS, 'avian', ctx, {
+  const safeCtx = ctx?.motionFit === null ? { ...ctx, motionFit: undefined } : ctx;
+  const r = rig(ASSET_ID, VOXEL_SIZE_METERS, 'avian', safeCtx, {
     lodStep: 2,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,

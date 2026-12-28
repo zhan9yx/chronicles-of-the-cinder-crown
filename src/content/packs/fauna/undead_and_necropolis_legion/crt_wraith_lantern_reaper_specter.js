@@ -308,14 +308,14 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
-  archetype: 'slime_elemental',
+  archetype: 'floating_ethereal',
   anatomicalPreset: 'gel',
   bendSign: 1,
   attackStyle: 'slime_body_slam',
   intelligenceTier: 'High',
   eyeProfile: EYE_PROFILE,
   emergentActions: Object.freeze(['guard']),
-  idle: 'pulse',
+  idle: 'perch',
   strideHz: 0.85,
   sway: 0.08,
   lateral: 0.035,

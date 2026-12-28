@@ -617,7 +617,7 @@ export function buildHeroNpcRig({
   voxelSizeMeters = 0.025,
   ctx = {},
   motionProfile,
-  motionFit = null,
+  motionFit = undefined,
   availableActions = HERO_AVAILABLE_ACTIONS,
   limits = DEFAULT_HERO_LIMITS,
   materialKeys,
@@ -629,9 +629,10 @@ export function buildHeroNpcRig({
   const explicitKeys = assertCanonicalMaterialList(materialKeys, id);
   const allowedSet = new Set(explicitKeys);
 
-  const kernel = rig(id, voxelSizeMeters, 'biped', ctx, {
+  const safeCtx = ctx?.motionFit === null ? { ...ctx, motionFit: undefined } : ctx;
+  const kernel = rig(id, voxelSizeMeters, 'biped', safeCtx, {
     motionProfile: ctx.motionProfile ?? motionProfile,
-    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
+    ...(safeCtx.motionFit != null ? { motionFit: safeCtx.motionFit } : motionFit != null ? { motionFit } : {}),
     availableActions: ctx.availableActions ?? availableActions,
     limits,
     lodStep: 2,
@@ -944,7 +945,7 @@ export function buildHeroEntry(cfg) {
       sockets: Object.freeze(sockets),
       colliders,
       animateStates: HERO_AVAILABLE_ACTIONS,
-      motionFit: null,
+      motionFit: undefined,
       eyeProfile,
       intelligenceTier: speciesTaxonomy.intelligenceTier,
       biomeId,
@@ -953,7 +954,7 @@ export function buildHeroEntry(cfg) {
       friendlyFaction: true,
     }),
     motionProfile,
-    motionFit: null,
+    motionFit: undefined,
     availableActions: HERO_AVAILABLE_ACTIONS,
     eyeProfile,
     eyeSockets,

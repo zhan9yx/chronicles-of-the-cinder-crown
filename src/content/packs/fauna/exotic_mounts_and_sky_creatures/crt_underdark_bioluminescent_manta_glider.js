@@ -126,7 +126,7 @@ export const MOTION_PROFILE = Object.freeze({
   eyeSockets: EYE_SOCKETS,
 });
 
-export const MOTION_FIT = null;
+export const MOTION_FIT = undefined;
 
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({

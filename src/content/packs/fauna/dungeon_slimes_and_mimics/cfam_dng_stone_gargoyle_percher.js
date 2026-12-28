@@ -327,10 +327,10 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
-  archetype: 'winged_drake',
+  archetype: 'avian_winged',
   anatomicalPreset: 'digitigrade_biped',
   bendSign: -1,
-  attackStyle: 'gargoyle_claw_dive',
+  attackStyle: 'raptor_talon_dive',
   intelligenceTier: 'Low',
   eyeProfile: EYE_PROFILE,
   emergentActions: Object.freeze(['perch', 'doze']),

@@ -141,7 +141,7 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.46,
 });
 
-export const MOTION_FIT = null;
+export const MOTION_FIT = undefined;
 
 const BEETLE_LIMITS = Object.freeze({
   abdomen: jointLimits('hips', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.1, 0.1], bend: 0.24 }),
@@ -359,7 +359,8 @@ export function buildGiantGlowPackBeetleVisual(ctx = {}) {
   const form = ctx.look?.form || 'slate_cyan';
   const pal = form === 'obsidian_teal' ? P_OBSIDIAN : P_BASE;
 
-  const r = rig(ASSET_ID, VOXEL_SIZE_METERS, 'arachnid', ctx, {
+  const safeCtx = ctx?.motionFit === null ? { ...ctx, motionFit: undefined } : ctx;
+  const r = rig(ASSET_ID, VOXEL_SIZE_METERS, 'arachnid', safeCtx, {
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     limits: BEETLE_LIMITS,

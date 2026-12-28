@@ -627,7 +627,7 @@ export function buildExoticWildlifeRig({
   archetype,
   ctx = {},
   motionProfile,
-  motionFit = null,
+  motionFit = undefined,
   availableActions,
   limits,
   materialKeys,
@@ -640,9 +640,10 @@ export function buildExoticWildlifeRig({
   const explicitKeys = assertCanonicalMaterialList(materialKeys, id);
   const allowedSet = new Set(explicitKeys);
 
-  const kernel = rig(id, voxelSizeMeters, archetype, ctx, {
+  const safeCtx = ctx?.motionFit === null ? { ...ctx, motionFit: undefined } : ctx;
+  const kernel = rig(id, voxelSizeMeters, archetype, safeCtx, {
     motionProfile: ctx.motionProfile ?? motionProfile,
-    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
+    ...(safeCtx.motionFit != null ? { motionFit: safeCtx.motionFit } : motionFit != null ? { motionFit } : {}),
     availableActions: ctx.availableActions ?? availableActions,
     ...(limits ? { limits } : {}),
     lodStep: 2,
@@ -779,7 +780,7 @@ export function buildExoticWildlifeEntry(cfg) {
     combatStats,
     sockets,
     motionProfile,
-    motionFit = null,
+    motionFit = undefined,
     availableActions,
     eyeProfile,
     eyeSockets,
@@ -920,7 +921,7 @@ export function buildExoticWildlifeEntry(cfg) {
       sockets,
       colliders,
       animateStates: availableActions,
-      motionFit,
+      motionFit: motionFit ?? undefined,
       eyeProfile,
       intelligenceTier: speciesTaxonomy.intelligenceTier,
       biomeId,
@@ -929,7 +930,7 @@ export function buildExoticWildlifeEntry(cfg) {
       ...extraMeta,
     }),
     motionProfile,
-    motionFit,
+    motionFit: motionFit ?? undefined,
     availableActions,
     eyeProfile,
     eyeSockets,

@@ -302,14 +302,14 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
-  archetype: 'slime_elemental',
+  archetype: 'floating_ethereal',
   anatomicalPreset: 'gel',
   bendSign: 1,
-  attackStyle: 'slime_engulf_lunge',
+  attackStyle: 'slime_body_slam',
   intelligenceTier: 'Instinct',
   eyeProfile: EYE_PROFILE,
   emergentActions: Object.freeze(['doze']),
-  idle: 'pulse',
+  idle: 'perch',
   strideHz: 0.9,
   sway: 0.08,
   lateral: 0.04,

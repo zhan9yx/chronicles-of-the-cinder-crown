@@ -617,7 +617,7 @@ export function buildFrontierNpcRig({
   voxelSizeMeters = 0.025,
   ctx = {},
   motionProfile,
-  motionFit = null,
+  motionFit = undefined,
   availableActions = FRONTIER_AVAILABLE_ACTIONS,
   limits = DEFAULT_FRONTIER_LIMITS,
   materialKeys,
@@ -629,9 +629,10 @@ export function buildFrontierNpcRig({
   const explicitKeys = assertCanonicalMaterialList(materialKeys, id);
   const allowedSet = new Set(explicitKeys);
 
-  const kernel = rig(id, voxelSizeMeters, 'biped', ctx, {
+  const safeCtx = ctx?.motionFit === null ? { ...ctx, motionFit: undefined } : ctx;
+  const kernel = rig(id, voxelSizeMeters, 'biped', safeCtx, {
     motionProfile: ctx.motionProfile ?? motionProfile,
-    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
+    ...(safeCtx.motionFit != null ? { motionFit: safeCtx.motionFit } : motionFit != null ? { motionFit } : {}),
     availableActions: ctx.availableActions ?? availableActions,
     limits,
     lodStep: 2,
@@ -950,7 +951,7 @@ export function buildFrontierEntry(cfg) {
       sockets: Object.freeze(sockets),
       colliders,
       animateStates: FRONTIER_AVAILABLE_ACTIONS,
-      motionFit: null,
+      motionFit: undefined,
       eyeProfile,
       intelligenceTier: speciesTaxonomy.intelligenceTier,
       biomeId,
@@ -960,7 +961,7 @@ export function buildFrontierEntry(cfg) {
       friendlyFaction,
     }),
     motionProfile,
-    motionFit: null,
+    motionFit: undefined,
     availableActions: FRONTIER_AVAILABLE_ACTIONS,
     eyeProfile,
     eyeSockets,

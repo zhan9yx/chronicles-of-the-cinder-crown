@@ -333,7 +333,7 @@ export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: 'Low',
   eyeProfile: EYE_PROFILE,
   emergentActions: Object.freeze(['doze']),
-  idle: 'ambush',
+  idle: 'guard',
   strideHz: 1.35,
   sway: 0.06,
   lateral: 0.04,

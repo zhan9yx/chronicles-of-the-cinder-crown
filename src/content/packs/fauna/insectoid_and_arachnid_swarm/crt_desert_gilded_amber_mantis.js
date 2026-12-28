@@ -315,14 +315,14 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
-  archetype: 'arachnid',
+  archetype: 'crustacean_arachnid',
   anatomicalPreset: 'mantid',
   bendSign: 1,
-  attackStyle: 'raptorial_scythe_snap',
+  attackStyle: 'spider_fang_stab',
   intelligenceTier: 'Instinct',
   eyeProfile: EYE_PROFILE,
   emergentActions: Object.freeze(['ambush_sway', 'clean_scythes']),
-  idle: 'sway',
+  idle: 'forage',
   strideHz: 1.45,
   sway: 0.08,
   lateral: 0.055,

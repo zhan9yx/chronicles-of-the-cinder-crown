@@ -313,10 +313,10 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
-  archetype: 'arachnid',
+  archetype: 'crustacean_arachnid',
   anatomicalPreset: 'beetle_heavy',
   bendSign: 1,
-  attackStyle: 'stag_antler_toss',
+  attackStyle: 'horn_butt',
   intelligenceTier: 'Instinct',
   eyeProfile: EYE_PROFILE,
   emergentActions: Object.freeze(['burrow_hunker', 'antler_clash']),
