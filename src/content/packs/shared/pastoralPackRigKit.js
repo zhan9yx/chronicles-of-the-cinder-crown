@@ -1064,9 +1064,29 @@ export function buildPastoralEntry({
   expressionSpec,
   speciesTaxonomy,
   saddleSeat = null,
+  colliders = null,
   tags = [],
   buildVisual,
 }) {
+  const normalizedTags = Object.freeze(
+    Array.isArray(tags) && tags.length > 0
+      ? tags.filter((t) => typeof t === 'string' && t.trim().length > 0)
+      : ['fauna', 'quadruped', 'creature'],
+  );
+  const normalizedColliders = Object.freeze(
+    Array.isArray(colliders) && colliders.length > 0
+      ? colliders
+      : [
+          Object.freeze({
+            id: `${id}_body_aabb`,
+            kind: 'aabb',
+            isTrigger: false,
+            floorId: 0,
+            revision: 1,
+            bounds,
+          }),
+        ],
+  );
   const sockets = [];
   if (saddleSeat) {
     sockets.push(
@@ -1080,6 +1100,7 @@ export function buildPastoralEntry({
       }),
     );
   }
+  const frozenSockets = Object.freeze(sockets);
   const createInstance = () =>
     new ArticulatedCreatureSculptBase({
       id,
@@ -1087,7 +1108,7 @@ export function buildPastoralEntry({
       nameEn,
       lore,
       icon: `icon_${id}`,
-      tags: [...tags],
+      tags: [...normalizedTags],
       rigCategory: 'quadruped',
       voxelSize: vs,
       buildRigFn() {
@@ -1106,13 +1127,18 @@ export function buildPastoralEntry({
     nameEn,
     lore,
     category: 'fauna',
+    domain: 'fauna',
+    baseClass: 'ArticulatedCreatureSculptBase',
     craftTier: MASTER,
+    tags: normalizedTags,
     units: CANONICAL_UNITS.length,
     upAxis: CANONICAL_COORDINATES.up,
     forwardAxis: CANONICAL_COORDINATES.characterForward,
     pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
     voxelSizeMeters: vs,
     bounds,
+    colliders: normalizedColliders,
+    sockets: frozenSockets,
     budget: Object.freeze({
       category: 'fauna',
       geometryMode: 'greedy_micro_voxel',
@@ -1123,13 +1149,14 @@ export function buildPastoralEntry({
     creatureMeta: Object.freeze({
       rigCategory: 'quadruped',
       voxelSizeMeters: vs,
-      sockets: Object.freeze(sockets),
-      saddleSocket: sockets[0] ?? null,
+      sockets: frozenSockets,
+      colliders: normalizedColliders,
+      saddleSocket: frozenSockets[0] ?? null,
       animateStates: availableActions,
       motionFit,
       eyeProfile,
     }),
-    saddleSocket: sockets[0] ?? null,
+    saddleSocket: frozenSockets[0] ?? null,
     availableActions,
     motionProfile,
     motionFit,

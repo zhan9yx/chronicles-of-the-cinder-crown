@@ -1,197 +1,52 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_treant_elite.js
- * Session 5 Phase 4 - Wave P4F02 - Seat neon02
+ * Wave CR-03 Tier-S rebuild using `mythicHumanoidRigKit.js` (`0.026m/v`).
  *
- * Asset: `cfam_treant_elite`
- * Pack: `pack_fauna_creature_families_expansion`
- * Name: 古林树精长老 / Ancient Grove Treant Elder
- *
- * Creature V3.2 Craft Highlights:
- * - Towering ironwood elder treant silhouette (`axialProfile`, `sculptor`, `loftSocketPlug`):
- *   knotted ironwood burl armor across broad shoulders and chest, deep recessed luminous
- *   emerald-amber rune heart core (`emissive_rune` + `translucent_crystal`), sweeping stag-antler
- *   ancient branch canopy crowned with lush layered foliage and hanging moss-vine tendrils.
- * - Gnarled bark-fissure maw & hanging lichen beard wired via `oralSculpt` (`oral: mouth.meta`)
- *   with articulated lower bark jaw and glowing forest-amber eyes (`emissive_rune`).
- * - Heavy root-knotted bough arms (`arm_{L,R}_{upper,lower}`, strictly L = -X, R = +X) with
- *   glowing sap-rune channels and stout coiled-root trunk legs (`leg_{L,R}_{upper,lower,foot}`)
- *   grounded with wide splayed root-feet strictly flush at `y = 0` on both LOD0 and LOD1.
- * - Pre-wired separable equipment sockets (`hand.R`, `hand.L`, `back.high`, `head`),
- *   `JointConstraints` (`jointLimits` + `motionFit` with `preset: 'humanoid'`), and full
- *   `VARIANT_MATRIX` / `CREATURE_FAMILY` coverage.
+ * Asset: `cfam_treant_elite` (古林树精长老 / Ancient Grove Treant Elder)
+ * Towering ancient ironburl treant elder (~2.50m tall):
+ * - Sculptural asymmetrical gnarled oak-bark torso (`timber`) with twisted helical
+ *   root ribs framing a recessed glowing emerald-amber heartwood core (`emissive_rune`
+ *   strictly on torso/runes ONLY), broad asymmetric spreading branch shoulders &
+ *   multi-tiered leafy canopy crown (`foliage`) with hanging mossy vines.
+ * - Deeply carved bark elder visage crowned with sweeping branching stag-antlers
+ *   and blazing emerald-gold **Style B `eye_luminous` (ID 33)** eyes framed in
+ *   `eyelid_skin` (ID 31), strictly decoupled from body `emissive_rune` (ID 18).
+ * - Massive gnarled wooden club-arms (`arm_L` / `arm_R`) and thick twisted trunk legs
+ *   ending in splayed root-buttress feet grounded flush at `y = 0..2`.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "botanical_treant_mandrake",
-  archetype: "heavy_biped",
-  intelligenceTier: "High",
-  dignityTier: "ApexRegal",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#463826",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.5,
-      eyeGlowHex: "#9ee85c",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.144,
-        0.024,
-        0.192
-      ],
-      "max": [
-        -0.072,
-        0.096,
-        0.24
-      ]
-    },
-    "center": [
-      -0.108,
-      0.06,
-      0.216
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.024,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#fbbf24",
-    "eyelidHex": "#33251b",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#fbbf24",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.096,
-        0.024,
-        0.192
-      ],
-      "max": [
-        0.168,
-        0.096,
-        0.24
-      ]
-    },
-    "center": [
-      0.132,
-      0.06,
-      0.216
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.024,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#fbbf24",
-    "eyelidHex": "#33251b",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#fbbf24",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  buildMythicEntry,
+  buildMythicHumanoidRig,
+  computeForwardEyeSockets,
+  createMythicExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/mythicHumanoidRigKit.js';
 
 export const ASSET_ID = 'cfam_treant_elite';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
-export const VOXEL_SIZE = 0.024;
+export const VOXEL_SIZE = 0.026;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'timber',
+  'foliage',
+  'ashlar',
+  'emissive_rune',
+  'eye_luminous',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['specialist', 'chief', 'lord']);
 const FORMS = Object.freeze(['base', 'antler_canopy']);
@@ -268,46 +123,62 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const INTELLIGENCE_TIER = 'Medium';
+export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']);
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'botanical_treant_mandrake',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'High',
+  dignityTier: 'ApexRegal',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'GlowingCore',
   nocturnalDilate: 0.35,
   nightGlow: 0.78,
   moodTint: 'moss_amber',
 });
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.144, 0, 0.192]),
-      max: Object.freeze([-0.072, 0.144, 0.264]),
-    }),
-    center: Object.freeze([-0.108, 0.06, 0.216]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.024,
-    pupilShape: 'GlowingCore',
-    irisHex: 0xfbbf24,
-    eyelidHex: 0x33251b,
-    nocturnal: true,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.096, 0, 0.192]),
-      max: Object.freeze([0.168, 0.144, 0.264]),
-    }),
-    center: Object.freeze([0.132, 0.06, 0.216]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.024,
-    pupilShape: 'GlowingCore',
-    irisHex: 0xfbbf24,
-    eyelidHex: 0x33251b,
-    nocturnal: true,
-  }),
-]);
-export const INTELLIGENCE_TIER = 'Medium';
-export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']);
+export const eyeProfile = EYE_PROFILE;
+
+const EYE_IRIS_HEX = 0x86f55c;
+const EYE_GLINT_HEX = 0xf0ffcc;
+const EYE_LID_HEX = 0x2c2017;
+const EYE_BROW_HEX = 0x1e150e;
+
+const HEAD_PIVOT = [0, 66, 2];
+const EYE_X_START = 2;
+const EYE_Y_EVEN = 68;
+const EYE_Z_CORNEA = 9; // odd relative to even lo.z (-12) so [8,9] share LOD1 bin!
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xStartAbs: EYE_X_START,
+  yEven: EYE_Y_EVEN,
+  zCornea: EYE_Z_CORNEA,
+  widthX: 3,
+  heightY: 2,
+  eyeStyle: 'luminous',
+  irisHex: EYE_IRIS_HEX,
+  eyelidHex: EYE_LID_HEX,
+  pupilShape: 'GlowingCore',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMythicExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#2c2017',
+  lashHex: '#1a120c',
+  lipHex: '#3c2a1c',
+  backingHex: '#18100a',
+  eyeGlow01: 0.78,
+  eyeGlowHex: '#86f55c',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -319,14 +190,14 @@ export const MOTION_PROFILE = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
-  strideHz: 1.4,
-  sway: 0.056,
-  lateral: 0.028,
-  counter: 0.072,
-  tailLag: 0.42,
-  crestLag: 0.28,
+  strideHz: 1.38,
+  sway: 0.052,
+  lateral: 0.026,
+  counter: 0.068,
+  tailLag: 0.36,
+  crestLag: 0.24,
   breathHz: 0.36,
-  breath: 0,
+  breath: 0.002,
   curiosity: 0.14,
   windup: 0.48,
   strike: 0.24,
@@ -334,677 +205,50 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
 });
 
-// Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
-const paintIronwood = paint('timber', 0x4a382b);
-const paintBarkDeep = paint('timber', 0x33251b);
-const paintBarkBurl = paint('timber', 0x634c3a);
-const paintHeartwood = paint('timber', 0x7c5c42);
-const paintMossDeep = paint('fur', 0x355e2e);
-const paintMossLush = paint('fur', 0x52853e);
-const paintMossVine = paint('fur', 0x6ba349);
-const paintLeafCanopy = paint('fur', 0x2d692c);
-const paintLeafSunlit = paint('fur', 0x6eb043);
-const paintAutumnLeaf = paint('fur', 0xc96a28);
-const paintAutumnGold = paint('fur', 0xe09a36);
-
-const PAL = Object.freeze({
-  amberCore: 0xf59e0b,
-  amberBright: 0xfef08a,
-  runeEmerald: 0x4ade80,
-  runeTeal: 0x2dd4bf,
-  eyeAmber: 0xfbbf24,
-  eyeWhite: 0xfffbeb,
-  rootDark: 0x291e16,
-  throat: 0x241712,
-  palate: 0x4a2f22,
-  gum: 0x2e2420,
-  tongue: 0x4d7a3c,
-});
-
-function hash3(x, y, z) {
-  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function normalizeLook(raw) {
-  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty) ? raw.specialty : null;
-  const form = FORMS.includes(raw.form) ? raw.form : 'base';
-  const regional = raw.regional === 'autumn_amber' ? 'autumn_amber' : null;
-  return { familyId: 'treant', rank, specialty, form, regional };
-}
-
 export const JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', false, { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', false, { rx: [-0.24, 0.3], ry: [-0.3, 0.3], rz: [-0.2, 0.2] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.3, 0.38], ry: [-0.4, 0.4], rz: [-0.2, 0.2] }),
-  head: jointLimits('head', false, { rx: [-0.32, 0.4], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.5], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
-  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.92], ry: [-0.4, 0.4], rz: [-0.52, 0.3] }),
-  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.28, 0.24], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
-  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.92], ry: [-0.4, 0.4], rz: [-0.3, 0.52] }),
-  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.28, 0.24], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
-  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.76, 0.68], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.9], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.76, 0.68], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.9], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.2, 0.22], ry: [-0.24, 0.24], rz: [-0.16, 0.16], bend: 0.3 }),
+  torso: jointLimits('torso', false, { rx: [-0.22, 0.28], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.34 }),
+  neck: jointLimits('neck', false, { rx: [-0.28, 0.36], ry: [-0.38, 0.38], rz: [-0.2, 0.2], bend: 0.46 }),
+  head: jointLimits('head', false, { rx: [-0.32, 0.4], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.56 }),
+  arm_L: jointLimits('arm_L', false, { rx: [-1.35, 0.85], ry: [-0.36, 0.36], rz: [-0.52, 0.28] }),
+  arm_R: jointLimits('arm_R', false, { rx: [-1.35, 0.85], ry: [-0.36, 0.36], rz: [-0.28, 0.52] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.72, 0.64], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.86], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.72, 0.64], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.86], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
-// Humanoid bipedal motionFit: 2 grounded coiled-root heavy foot chains strictly flush at y = 0
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower']),
+      at: Object.freeze([0, -17 * VS, 2 * VS]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower']),
+      at: Object.freeze([0, -17 * VS, 2 * VS]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
   ]),
 });
 
-// Towering ancient ironwood trunk torso loft profile along z (-13..+13)
-const TRUNK_PROFILE = axialProfile([
-  [-13, 56.0, 11.2, 11.0],
-  [-7, 55.0, 16.2, 15.8],
-  [0, 54.0, 17.6, 17.0],
-  [7, 55.0, 15.8, 15.2],
-  [13, 56.5, 10.6, 10.0],
+const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R', position: Object.freeze([0.1, -0.78, 0.2]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L', position: Object.freeze([-0.1, -0.78, 0.2]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.56, -0.34]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.62, 0.0]) }),
 ]);
-
-// Gnarled treant elder head profile along z (-7..+14) for oralSculpt
-const HEAD_PROFILE = axialProfile([
-  [-7, 74.5, 6.2, 6.4],
-  [-3, 75.5, 8.2, 8.0],
-  [3, 75.0, 8.4, 8.0],
-  [9, 73.8, 6.8, 6.4],
-  [14, 72.8, 4.8, 4.6],
-]);
-
-// Material-aware bone sculptor: ALWAYS evaluates paint() functions and binds canonical semantic materials
-function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw, defaultMat = 'timber') => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
-      const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = defaultMat) => {
-        const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
-      };
-      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = defaultMat) => {
-        const fn = typeof color === 'function'
-          ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
-          : null;
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          {
-            color: typeof color === 'number' && color !== 0 ? color : 0x4a382b,
-            colorFn: fn,
-            matKey: safeMat(mat),
-            stepsPerSeg: 42,
-          }
-        );
-      };
-      const loft = (profile, start, end, shade, mat = defaultMat) => {
-        const mk = safeMat(mat);
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (res == null) continue;
-              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, mk);
-            }
-          }
-        }
-      };
-      draw({ point, clear, rod, loft });
-    });
-  };
-}
-
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
-  const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
-  const za = Math.min(z0, z1), zb = Math.max(z0, z1);
-  for (let z = za; z <= zb; z++) {
-    for (let y = ya; y <= yb; y++) {
-      for (let x = xa; x <= xb; x++) {
-        const res = fn(x, y, z);
-        if (res == null) continue;
-        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-        else point(x, y, z, res, mat);
-      }
-    }
-  }
-}
-
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 'timber') {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  const r = Math.ceil(radius);
-  const r2 = radius * radius;
-  for (let dz = -r; dz <= r; dz++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (dx * dx + dy * dy + dz * dz <= r2) {
-          const x = Math.round(cx + dx);
-          const y = Math.round(cy + dy);
-          const z = Math.round(cz + dz);
-          const res = fn(x, y, z);
-          if (res == null) continue;
-          if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-          else point(x, y, z, res, mat);
-        }
-      }
-    }
-  }
-}
-
-function makeRigidSocket(socketId, parentBoneId, x, y, z) {
-  return Object.freeze({
-    socketId,
-    parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    localMatrix: Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
-    inheritScale: false,
-  });
-}
-
-const CREATURE_SOCKETS = Object.freeze([
-  makeRigidSocket('hand.R', 'arm_R_lower', 0.06, -0.44, 0.14),
-  makeRigidSocket('hand.L', 'arm_L_lower', -0.06, -0.44, 0.14),
-  makeRigidSocket('back.high', 'torso', 0, 0.48, -0.34),
-  makeRigidSocket('head', 'head', 0, 0.56, 0.0),
-]);
-
-function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const normalizedCtx = { ...ctx, lodLevel };
-  const look = normalizeLook(ctx.look);
-  const isAutumn = look.regional === 'autumn_amber';
-  const isLord = look.rank === 'lord';
-  const isAntlerCanopy = look.form === 'antler_canopy';
-  const specRole = look['specialty'];
-  const isIronburlWarden = look.rank === 'specialist' && specRole === 'ironburl_warden';
-  const isMossCaller = look.rank === 'specialist' && specRole === 'moss_caller';
-  const isAmberHeart = look.rank === 'specialist' && specRole === 'amber_heart';
-  const isAntlerBoost = isAntlerCanopy || isLord;
-  const isTieredAccent = look.rank === 'specialist' || isLord;
-  const paintStoneWard = paint('ashlar', 0x677078);
-  const paintStoneMoss = paint('ashlar', 0x4d5a54);
-
-  const shadeBark = (x, y, z, v = 0) => {
-    const furrow = Math.sin(x * 0.9 + y * 0.25 + z * 0.7);
-    const n = hash3(x >> 1, y >> 1, z >> 1);
-    if (v > (isMossCaller ? 0.36 : 0.58) && n > 0.42) return paintMossLush(x, y, z);
-    if (furrow < -0.55) return paintBarkDeep(x, y, z);
-    if (furrow > 0.62) return paintBarkBurl(x, y, z);
-    return n > 0.45 ? paintIronwood(x, y, z) : paintBarkDeep(x, y, z);
-  };
-
-  const shadeLeaf = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (isAutumn) return n > 0.52 ? paintAutumnGold(x, y, z) : paintAutumnLeaf(x, y, z);
-    return n > 0.58 ? paintLeafSunlit(x, y, z) : n > 0.22 ? paintLeafCanopy(x, y, z) : paintMossDeep(x, y, z);
-  };
-
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 71, 5],
-    lip: () => 72,
-    tip: 14,
-    baleen: false,
-    skin: (x, y, z) => shadeBark(x, y, z, 0),
-    throat: PAL.throat,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-  const oralMeta = Object.freeze({
-    ...mouth.meta,
-    back: 7,
-    tip: 14,
-    throat: PAL.throat,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-    gum: PAL.gum,
-  });
-
-  const rigHandle = rig(id, VOXEL_SIZE, 'biped', normalizedCtx, {
-    motionProfile: MOTION_PROFILE,
-    availableActions: AVAILABLE_ACTIONS,
-    limits: JOINT_LIMITS,
-    motionFit: MOTION_FIT,
-    oral: oralMeta,
-    lodStep: 2,
-  });
-
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
-
-  const plugHead = loftSocketPlug(HEAD_PROFILE, -2, -1, 0.34, 2);
-
-  // 1. PELVIS: Twisted ancient root-knot hip bole with hanging moss-vine loin curtain
-  partMat('pelvis', 'root', [0, 36, 0], [-16, 22, -12], [16, 46, 12], ({ point }) => {
-    for (let z = -10; z <= 10; z++) {
-      for (let y = 28; y <= 45; y++) {
-        for (let x = -14; x <= 14; x++) {
-          const d = Math.hypot(x / 13.4, (y - 36.5) / 8.5, z / 9.8);
-          if (d > 1.0) continue;
-          point(x, y, z, shadeBark(x, y, z, (y - 36.5) / 8.5));
-        }
-      }
-    }
-    // Draped moss-and-vine root skirt hanging from pelvis
-    for (const sx of [-9, -4, 0, 4, 9]) {
-      const drop = 23 + (Math.abs(sx) % 3);
-      fillBox(point, sx - 1, drop, 8, sx + 1, 35, 10, (x, y, z) => {
-        if (y === drop && Math.abs(x - sx) === 1) return null;
-        return y <= drop + 3 ? paintMossVine(x, y, z) : paintMossDeep(x, y, z);
-      });
-    }
-  });
-
-  // 2. TORSO: Towering ironwood burl-armored chest, glowing rune-amber heart core & specialty shoulder regalia
-  partMat('torso', 'pelvis', [0, 44, 0], [-28, 41, -17], [28, 84, 18], ({ point, loft, rod }) => {
-    loft(TRUNK_PROFILE, -13, 13, (x, y, z, v) => {
-      if (y < 42) return null;
-      if (z >= 7 && Math.hypot(x / 5.4, (y - 56) / 6.2) < 1.0) return null;
-      return shadeBark(x, y, z, v);
-    }, 'timber');
-
-    // GLOWING ANCIENT GROVE RUNE-AMBER HEART CORE recessed inside ironwood ribcage
-    const coreRadX = isAmberHeart ? 6.2 : 4.8;
-    const coreRadY = isAmberHeart ? 7.0 : 5.6;
-    for (let z = 6; z <= (isAmberHeart ? 14 : 12); z++) {
-      for (let y = 48; y <= 64; y++) {
-        for (let x = -7; x <= 7; x++) {
-          const d = Math.hypot(x / coreRadX, (y - 56) / coreRadY, (z - 9.0) / 3.8);
-          if (d > 1.0) continue;
-          if (d < 0.48) {
-            point(x, y, z, isMossCaller ? PAL.runeTeal : PAL.amberBright, 'emissive_rune');
-          } else if (d < 0.78) {
-            point(x, y, z, isMossCaller ? PAL.runeEmerald : PAL.amberCore, 'emissive_rune');
-          } else {
-            point(x, y, z, isMossCaller ? PAL.runeEmerald : PAL.amberCore, 'translucent_crystal');
-          }
-        }
-      }
-    }
-    // Twisted ironwood rib-bars framing the amber core + emerald rune inlays
-    for (const s of [-1, 1]) {
-      fillBox(point, s * 5, 51, 10, s * 7, 61, 13, (x, y, z) => {
-        if (z === 13 && (y === 53 || y === 56 || y === 59)) return [isAmberHeart ? PAL.amberBright : PAL.runeEmerald, 'emissive_rune'];
-        return [paintBarkBurl(x, y, z), 'timber'];
-      });
-    }
-
-    // MASSIVE IRONWOOD BURL SHOULDER ARMOR PAULDRONS + MOSS CARPET + SPECIALTY REGALIA
-    const torsoMossMat = isTieredAccent ? 'foliage' : 'timber';
-    for (const s of [-1, 1]) {
-      fillSphere(point, s * 18.5, 66.5, -1, isIronburlWarden ? 8.6 : 7.6, (x, y, z) => {
-        if (y >= 70) return [paintMossLush(x, y, z), torsoMossMat];
-        if (y >= 67 && hash3(x, y, z) > 0.6) return [paintMossDeep(x, y, z), torsoMossMat];
-        return [shadeBark(x, y, z, 0.3), 'timber'];
-      });
-      for (let i = 0; i <= 7; i++) {
-        const t = i / 7;
-        const bx = s * (18 + t * 6.5);
-        const by = 70 + t * 7.2;
-        const bz = -3 - t * 4.2;
-        fillSphere(point, bx, by, bz, Math.max(1.2, (1 - t * 0.55) * 2.6), (x, y, z) => paintBarkBurl(x, y, z), 'timber');
-        if (i >= 5) {
-          fillSphere(point, bx, by + 1.5, bz, 2.4, shadeLeaf, torsoMossMat);
-        }
-      }
-      for (const vz of [-5, 3]) {
-        fillBox(point, s * 22, isMossCaller ? 47 : 54, vz, s * 23, 66, vz + 1, (x, y, z) => {
-          if ((y + vz) % 5 === 0 && y < 62) return null;
-          return [y < 58 ? paintMossVine(x, y, z) : paintMossLush(x, y, z), torsoMossMat];
-        });
-      }
-
-      if (isIronburlWarden) {
-        // Ancient standing-stone monolith ward plates bound into ironburl pauldrons with glowing emerald runes
-        fillBox(point, s * 15, 68, -7, s * 21, 80, -3, (x, y, z) => {
-          const isRune = z === -3 && Math.abs(Math.abs(x) - 18) <= 0 && (y >= 71 && y <= 77);
-          if (isRune) return [PAL.runeEmerald, 'emissive_rune'];
-          return [y % 3 === 0 ? paintStoneMoss(x, y, z) : paintStoneWard(x, y, z), 'ashlar'];
-        });
-        // Reinforced ironwood battlement chest collar plates
-        fillBox(point, s * 6, 62, 10, s * 13, 67, 15, (x, y, z) => [
-          z === 15 && y === 64 ? PAL.runeEmerald : paintBarkBurl(x, y, z),
-          z === 15 && y === 64 ? 'emissive_rune' : 'timber',
-        ]);
-      } else if (isMossCaller) {
-        // Hanging glowing spirit-bloom spore lanterns suspended from shoulder boughs
-        fillSphere(point, s * 24, 72, 2, 2.2, PAL.runeTeal, 'emissive_rune');
-        fillBox(point, s * 18, 46, -9, s * 20, 68, -7, (x, y, z) => [paintMossVine(x, y, z), 'foliage']);
-      } else if (isAmberHeart) {
-        // Crystallized fossil-amber crystal spires erupting from both ironwood shoulders
-        rod([[s * 17, 70, 0, 2.4], [s * 22, 79, 2, 1.4]], PAL.amberCore, 'translucent_crystal');
-        fillSphere(point, s * 21, 77, 2, 1.8, PAL.amberBright, 'emissive_rune');
-      } else if (isLord) {
-        // Worldtree Sovereign: towering paired ancient rune-carved back monolith boughs
-        rod([[s * 12, 68, -9, 2.6], [s * 16, 82, -13, 1.6]], paintBarkBurl, 'timber');
-        fillSphere(point, s * 16, 82, -13, 2.2, PAL.amberBright, 'emissive_rune');
-      }
-    }
-  }, 'timber');
-
-  // 3. NECK_0: Thick moss-draped ancient wood neck column
-  partMat('neck_0', 'torso', [0, 68, 1], [-9, 64, -7], [9, 75, 9], ({ rod }) => {
-    rod(
-      [
-        [0, 66, 0, 7.6],
-        [0, 70, 1, 7.0],
-        [0, 73, 2, 6.4],
-      ],
-      (x, y, z) => shadeBark(x, y, z, 0.2),
-      'timber'
-    );
-  }, 'timber');
-
-  // 4. HEAD: Gnarled elder treant face, vaulted oral palate, Turn 24 eyes & stag-antler canopy crown
-  partMat('head', 'neck_0', [0, 74, 2], [-26, 67, -15], [26, 108, 18], ({ point, clear, loft, rod }) => {
-    plugHead.draw(loft, (x, y, z) => shadeBark(x, y, z, 0), 'timber');
-    loft(HEAD_PROFILE, -7, 14, (x, y, z, v) => {
-      if (v > 0.62) return [paintMossLush(x, y, z), 'foliage'];
-      return [shadeBark(x, y, z, v), 'timber'];
-    });
-
-    for (let z = 5; z <= 7; z += 1) {
-      for (let y = 68; y <= 74; y += 1) {
-        for (let x = -4; x <= 4; x += 1) {
-          point(x, y, z, PAL.throat, 'timber');
-        }
-      }
-    }
-    for (let z = 8; z <= 14; z += 1) {
-      for (let x = -4; x <= 4; x += 1) {
-        const ax = Math.abs(x);
-        const roofY = 75 - (ax >= 4 ? 5 : ax === 3 ? 4 : ax === 2 ? 3 : ax === 1 ? 1 : 0) - (z >= 13 ? 1 : 0);
-        for (let y = 67; y < roofY; y += 1) clear(x, y, z);
-        point(x, roofY, z, ax <= 2 ? PAL.palate : PAL.gum, 'timber');
-      }
-    }
-
-    // Ancient forest rune etched vertically on forehead
-    const headRune = isAmberHeart ? PAL.amberBright : PAL.runeEmerald;
-    fillBox(point, 0, 77, 11, 0, 81, 13, [headRune, 'emissive_rune']);
-    point(-1, 79, 12, isAmberHeart ? PAL.amberCore : PAL.runeTeal, 'emissive_rune');
-    point(1, 79, 12, isAmberHeart ? PAL.amberCore : PAL.runeTeal, 'emissive_rune');
-
-    // Option B in-place recessed bark eye sockets
-    for (const s of [-1, 1]) {
-      const ex = s * 5;
-      for (let x = ex - 1; x <= ex + 1; x += 1) {
-        for (let y = 74; y <= 79; y += 1) {
-          for (let z = 9; z <= 12; z += 1) clear(x, y, z);
-        }
-      }
-      fillBox(point, ex - 1, 74, 9, ex + 1, 78, 9, (x, y, z) => [paintBarkDeep(x, y, z), 'timber']);
-      fillBox(point, ex - 1, 75, 10, ex + 1, 77, 11, (x, y, z) => [
-        z === 11 && x === ex && y === 76 ? PAL.eyeWhite : (isMossCaller ? PAL.runeTeal : PAL.eyeAmber),
-        'eye_cornea',
-      ]);
-      fillBox(point, ex - 1, 74, 10, ex + 1, 74, 11, (x, y, z) => [paintBarkDeep(x, y, z), 'eyelid_skin']);
-      fillBox(point, ex - 1, 78, 10, ex + 1, 79, 12, (x, y, z) => [paintBarkDeep(x, y, z), 'eyelid_skin']);
-    }
-
-    // STAG-ANTLER ANCIENT BRANCH CANOPY CROWN
-    const crownSpread = isAntlerBoost ? 1.15 : 1.0;
-    const antlerMat = isAmberHeart ? 'translucent_crystal' : 'timber';
-    for (const s of [-1, 1]) {
-      for (let i = 0; i <= 18; i++) {
-        const t = i / 18;
-        const ax = s * (4.5 + Math.pow(t, 0.85) * 16.5 * crownSpread);
-        const ay = 81 + t * 18.5 + Math.sin(t * Math.PI) * 2.5;
-        const az = 1.5 - t * 6.5 + Math.sin(t * Math.PI) * 3.0;
-        const rad = Math.max(1.1, (1 - t * 0.62) * 2.6);
-        fillSphere(point, ax, ay, az, rad, (x, y, z) => (isAmberHeart ? PAL.amberCore : paintBarkBurl(x, y, z)), antlerMat);
-        if (i === 7 || i === 13) {
-          for (let j = 1; j <= 6; j++) {
-            const tx = ax + s * (j * 0.35);
-            const ty = ay + j * 1.15;
-            const tz = az + (i === 7 ? j * 0.6 : -j * 0.4);
-            fillSphere(point, tx, ty, tz, Math.max(0.95, 1.7 - j * 0.14), (x, y, z) => (isAmberHeart ? PAL.amberBright : paintHeartwood(x, y, z)), antlerMat);
-          }
-        }
-        if (i >= 10 && i % 3 === 0) {
-          fillSphere(point, ax, ay + 2.5, az, isMossCaller ? 4.8 : 4.0, shadeLeaf, 'foliage');
-        }
-      }
-      // Antler canopy form: extra sweeping outer crown branches & sunlit canopy orbs
-      if (isAntlerCanopy) {
-        rod([[s * 14, 92, -3, 1.6], [s * 22, 102, -7, 1.1]], paintBarkBurl, 'timber');
-        fillSphere(point, s * 22, 103, -7, 3.6, shadeLeaf, 'foliage');
-      }
-      // Ironburl Warden: carved runestone crown brow monoliths bridging antlers
-      if (isIronburlWarden) {
-        fillBox(point, s * 4, 83, 5, s * 7, 91, 8, (x, y, z) => [
-          z === 8 && y === 87 ? PAL.runeEmerald : paintStoneWard(x, y, z),
-          z === 8 && y === 87 ? 'emissive_rune' : 'ashlar',
-        ]);
-      } else if (isMossCaller) {
-        // Hanging willow moss-vines from outer antlers
-        fillBox(point, s * 15, 76, -2, s * 16, 92, 0, paintMossVine, 'foliage');
-      }
-      fillSphere(point, s * 11, 88, 2, isAmberHeart || isLord ? 2.0 : 1.4, isMossCaller ? PAL.runeTeal : PAL.amberBright, 'emissive_rune');
-    }
-    if (isLord) {
-      // Worldtree Sovereign central crown bough & lantern
-      rod([[0, 84, -1, 2.2], [0, 99, -3, 1.4]], paintBarkBurl, 'timber');
-      fillSphere(point, 0, 102, -3, 4.6, shadeLeaf, 'foliage');
-      fillSphere(point, 0, 96, 3, 2.0, PAL.amberBright, 'emissive_rune');
-    }
-    fillSphere(point, 0, 88, -1, 6.2, shadeLeaf, 'foliage');
-  }, 'timber');
-
-  // 5. JAW: Articulated gnarled bark lower jaw, contoured tongue trough & hanging moss-vine elder beard
-  partMat('jaw', 'head', [0, 71, 5], [-6, 58, 5], [6, 72, 15], ({ point }) => {
-    for (let z = 5; z <= 14; z += 1) {
-      for (let x = -5; x <= 5; x += 1) {
-        const ax = Math.abs(x);
-        if (ax === 5 && z >= 12) continue;
-        if (ax >= 4 || z >= 13) {
-          for (let y = 67; y <= 70; y += 1) {
-            point(x, y, z, y === 70 ? PAL.gum : shadeBark(x, y, z, -0.2), 'timber');
-          }
-        } else {
-          const topY = (ax <= 1 && z >= 6 && z <= 11) ? 70 : (ax === 2 && z >= 7 && z <= 10) ? 68 : 67;
-          for (let y = 67; y <= topY; y += 1) {
-            point(x, y, z, y === topY ? PAL.tongue : shadeBark(x, y, z, -0.3), 'timber');
-          }
-        }
-      }
-    }
-    fillBox(point, -4, 60, 10, 4, 67, 13, (x, y, z) => {
-      if (Math.abs(x) === 4 && y <= 63) return null;
-      if (Math.abs(x) === 3 && y <= 61) return null;
-      return [y <= 64 ? paintMossVine(x, y, z) : paintMossLush(x, y, z), 'timber'];
-    });
-  }, 'timber');
-
-  // 6..9. MASSIVE ROOT-KNOTTED BOUGH ARMS WITH RUNE CHANNELS & IRONBURL BUCKLE-SHIELD
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const shX = s * 19;
-
-    partMat(
-      `arm_${side}_upper`,
-      'torso',
-      [shX, 63, 0],
-      [Math.min(shX - 7, shX + s * 8), 40, -8],
-      [Math.max(shX + 7, shX + s * 8), 70, 9],
-      ({ point, clear, rod }) => {
-        rod(
-          [
-            [shX, 63, 0, 5.2],
-            [shX + s * 2, 53, 1, 4.6],
-            [shX + s * 3, 43, 2, 4.4],
-          ],
-          (x, y, z) => shadeBark(x, y, z, 0.1),
-          'timber'
-        );
-        const runeX = shX + s * 7;
-        for (let y = 48; y <= 57; y += 1) {
-          for (let z = 0; z <= 2; z += 1) {
-            clear(shX + s * 6, y, z);
-            point(runeX, y, z, isAmberHeart ? PAL.amberCore : PAL.runeEmerald, isTieredAccent ? 'emissive_rune' : 'timber');
-          }
-        }
-      },
-      'timber'
-    );
-
-    const elX = shX + s * 3;
-    partMat(
-      `arm_${side}_lower`,
-      `arm_${side}_upper`,
-      [elX, 43, 2],
-      [elX - 10, 16, -6],
-      [elX + 10, 46, 15],
-      ({ point, rod }) => {
-        rod(
-          [
-            [elX, 43, 2, 4.5],
-            [elX + s * 1, 33, 5, 5.2],
-            [elX + s * 1, 23, 8, 4.8],
-          ],
-          (x, y, z) => {
-            if (y >= 28 && y <= 38 && Math.abs(x - elX) >= 3) return paintBarkBurl(x, y, z);
-            return shadeBark(x, y, z, -0.1);
-          },
-          'timber'
-        );
-        fillBox(point, elX + s * 5, 29, 4, elX + s * 6, 37, 6, [isMossCaller ? PAL.runeTeal : PAL.amberCore, 'emissive_rune']);
-        fillSphere(point, elX + s * 1, 21, 8.5, isIronburlWarden && s > 0 ? 5.6 : 4.4, (x, y, z) => paintBarkBurl(x, y, z), 'timber');
-        if (isIronburlWarden && s < 0) {
-          // Heavy ironwood-and-runestone fortress buckler shield on left forearm
-          fillBox(point, elX - 8, 22, 1, elX - 5, 40, 12, (x, y, z) => {
-            const d = Math.hypot((y - 31) / 9.2, (z - 6.5) / 5.6);
-            if (d > 1.0) return null;
-            if (x === elX - 8 && d < 0.36) return [PAL.runeEmerald, 'emissive_rune'];
-            if (d < 0.72) return [paintStoneWard(x, y, z), 'ashlar'];
-            return [paintBarkBurl(x, y, z), 'timber'];
-          });
-        } else if (isAmberHeart) {
-          // Glowing crystalline amber-sap knuckles
-          fillSphere(point, elX + s * 1, 20, 11, 2.6, PAL.amberBright, 'emissive_rune');
-        }
-      },
-      'timber'
-    );
-  }
-
-  // 10..15. STOUT COILED-ROOT HEAVY TRUNK LEGS & SPLAYED ROOT-CLAW FEET FLUSH AT Y = 0 (L = -X, R = +X)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const hipX = s * 9;
-
-    partMat(`leg_${side}_upper`, 'pelvis', [hipX, 32, 0], [hipX - 7, 16, -8], [hipX + 7, 37, 8], ({ rod }) => {
-      rod(
-        [
-          [hipX, 32, 0, 5.6],
-          [hipX, 25, 1, 5.1],
-          [hipX, 18, 1, 4.6],
-        ],
-        (x, y, z) => shadeBark(x, y, z, 0)
-      );
-    });
-
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 18, 1], [hipX - 7, 4, -7], [hipX + 7, 21, 8], ({ point, rod }) => {
-      rod(
-        [
-          [hipX, 18, 1, 4.7],
-          [hipX, 11, 0, 4.8],
-          [hipX, 5, 0, 5.0],
-        ],
-        (x, y, z) => shadeBark(x, y, z, -0.1)
-      );
-      // Mossy knee knot
-      fillSphere(point, hipX, 18, 4.5, 2.8, (x, y, z) => paintMossLush(x, y, z));
-    });
-
-    // Wide splayed ancient coiled-root heavy foot resting strictly flush at y = 0..2 (survives LOD1 step=2)
-    partMat(`leg_${side}_foot`, `leg_${side}_lower`, [hipX, 5, 0], [hipX - 7, 0, -6], [hipX + 7, 7, 10], ({ point, rod }) => {
-      rod(
-        [
-          [hipX, 5, 0, 4.8],
-          [hipX, 3.0, 1.5, 5.0],
-        ],
-        (x, y, z) => paintIronwood(x, y, z)
-      );
-      // Solid rooted base sole strictly flush at y = 0..2
-      fillBox(point, hipX - 5, 0, -5, hipX + 5, 2, 6, (x, y, z) => {
-        if (Math.abs(x - hipX) === 5 && (z === -5 || z === 6)) return null;
-        return y === 0 ? PAL.rootDark : paintBarkDeep(x, y, z);
-      });
-      // Three splayed gripping gnarled root toes flush at y = 0..2
-      for (const tx of [-4, 0, 4]) {
-        fillBox(point, hipX + tx - 1, 0, 5, hipX + tx + 1, 2, 9, (x, y, z) => {
-          if (Math.abs(x - (hipX + tx)) === 1 && z === 9) return null;
-          return y === 0 ? PAL.rootDark : paintBarkBurl(x, y, z);
-        });
-      }
-      // Rear stabilizing heel root spur flush at y = 0..1
-      fillBox(point, hipX - 2, 0, -6, hipX + 2, 1, -4, PAL.rootDark);
-    });
-  }
-
-  const handle = rigHandle.complete();
-  handle.groundOffsetY = 0;
-
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  return buildTreantEliteRig(ASSET_ID, ctx);
-}
-
-function _w7b_orig_build(id = ASSET_ID, ctx = {}) {
-  if (id && typeof id === 'object') {
-    return buildTreantEliteRig(ASSET_ID, id);
-  }
-  return buildTreantEliteRig(id || ASSET_ID, ctx);
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.62, y: 0, z: -0.38 }),
-  max: Object.freeze({ x: 0.62, y: 2.52, z: 0.44 }),
+  min: Object.freeze({ x: -0.68, y: 0, z: -0.32 }),
+  max: Object.freeze({ x: 0.68, y: 2.50, z: 0.32 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -1021,95 +265,664 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
-  id: ASSET_ID,
-  name: '古林树精长老',
-  nameEn: 'Ancient Grove Treant Elder',
-  lore: '深林古木圣苑中的巍峨树精长老，铁木树瘤护甲披覆宽厚肩胸，鹿角状古枝华盖垂挂青苔藤须，胸膛深嵌古林荧光符文琥珀心核，盘根重足踏地生威。',
-  tags: ['creature', 'fauna', 'treant', 'elite', 'biped', 'deep_forest', 'grove'],
-  icon: `icon_${ASSET_ID}`,
-  rigCategory: 'biped',
-  voxelSize: VOXEL_SIZE,
-  combatStats: {
-    level: 8,
-    maxHp: 118,
-    ac: 17,
-    speed: 7.8,
-    abilities: { STR: 21, DEX: 9, CON: 20, INT: 12, WIS: 16, CHA: 14 },
-    actions: ['attack_stomp', 'attack_charge', 'roar'],
-    xpReward: 520,
-  },
-  buildRigFn(materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
-    const idx = Math.abs(Number(variantSeed) || 0) % ALL_COVERED_LOOKS.length;
-    return buildTreantEliteRig(ASSET_ID, {
-      lodLevel: 0,
-      look: ALL_COVERED_LOOKS[idx],
-      voxelSizeMeters: voxelSize,
-      materials,
-    });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
+const TONES = Object.freeze({
+  barkLit: makeTone('timber', 0x6f533c, 0.018),
+  barkBurl: makeTone('timber', 0x5c4330, 0.020),
+  barkMain: makeTone('timber', 0x453224, 0.018),
+  barkDeep: makeTone('timber', 0x2c1f16, 0.015),
+  rootSole: makeTone('timber', 0x221710, 0.012),
+  heartWarm: makeTone('timber', 0x825f3f, 0.016),
+  mossBright: makeTone('fur', 0x70ad4b, 0.020),
+  mossMid: makeTone('fur', 0x4d8236, 0.018),
+  mossDeep: makeTone('fur', 0x2c5725, 0.016),
+  leafSun: makeTone('fur', 0x7dc24c, 0.020),
+  leafMain: makeTone('fur', 0x3a7c32, 0.018),
+  leafDark: makeTone('fur', 0x234f24, 0.016),
+  autumnGold: makeTone('fur', 0xe8a436, 0.020),
+  autumnMid: makeTone('fur', 0xc96324, 0.020),
+  autumnDeep: makeTone('fur', 0x8a3418, 0.016),
+  stoneLit: makeTone('ashlar', 0x8a9396, 0.015),
+  stoneMain: makeTone('ashlar', 0x636c70, 0.016),
+  stoneMoss: makeTone('ashlar', 0x495b52, 0.016),
+  runeCore: makeTone('ashlar', 0xeaffb0, 0.010),
+  runeEmerald: makeTone('ashlar', 0x5ce87e, 0.012),
+  runeAmber: makeTone('ashlar', 0xf6b93b, 0.012),
+  runeTeal: makeTone('ashlar', 0x3ad6ba, 0.012),
 });
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
+function normalizeLook(raw) {
+  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
+  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
+  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty) ? raw.specialty : null;
+  const form = FORMS.includes(raw.form) ? raw.form : 'base';
+  const regional = raw.regional === 'autumn_amber' ? 'autumn_amber' : null;
+  return { familyId: 'treant', rank, specialty, form, regional };
+}
+
+function makeBarkShader(mossBoost = 0) {
+  return (x, y, z, nx = 0, ny = 0, nz = 0) => {
+    const twist = Math.atan2(z, x) * 3.0 + y * 0.24;
+    const furrow = Math.sin(twist) * 0.65 + Math.cos(x * 0.55 - z * 0.45 + y * 0.12) * 0.35;
+    if (ny > 0.68 - mossBoost && Math.sin(x * 0.45 + z * 0.5) > -0.15) {
+      return { color: ny > 0.84 ? TONES.mossBright(x, y, z) : TONES.mossMid(x, y, z), mat: 'foliage' };
+    }
+    if (furrow < -0.52 || ny < -0.45) return { color: TONES.barkDeep(x, y, z), mat: 'timber' };
+    if (furrow > 0.55 || (ny > 0.38 && nz > 0.15)) return { color: TONES.barkLit(x, y, z), mat: 'timber' };
+    if (furrow > 0.15) return { color: TONES.barkBurl(x, y, z), mat: 'timber' };
+    return { color: TONES.barkMain(x, y, z), mat: 'timber' };
+  };
+}
+
+function makeCanopyShader(isAutumn) {
+  return (x, y, z, nx = 0, ny = 0, nz = 0) => {
+    const wave = Math.sin(x * 0.5 + y * 0.45 - z * 0.42);
+    const sun = ny * 0.72 + nz * 0.16 + Math.abs(nx) * 0.12 + wave * 0.18;
+    if (isAutumn) {
+      if (sun > 0.45) return { color: TONES.autumnGold(x, y, z), mat: 'foliage' };
+      if (sun < -0.18) return { color: TONES.autumnDeep(x, y, z), mat: 'foliage' };
+      return { color: TONES.autumnMid(x, y, z), mat: 'foliage' };
+    }
+    if (sun > 0.46) return { color: TONES.leafSun(x, y, z), mat: 'foliage' };
+    if (sun < -0.22) return { color: TONES.leafDark(x, y, z), mat: 'foliage' };
+    return { color: TONES.leafMain(x, y, z), mat: 'foliage' };
+  };
+}
+
+const stoneWardShader = makeSegmentedShader({
+  lit: () => TONES.stoneLit,
+  main: () => TONES.stoneMain,
+  shade: () => TONES.stoneMoss,
+  litThreshold: 0.35,
+  shadeThreshold: -0.2,
+  mat: 'ashlar',
+});
+
+function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
+  const look = normalizeLook(ctx.look);
+  const isAutumn = look.regional === 'autumn_amber';
+  const isLord = look.rank === 'lord';
+  const isAntlerCanopy = look.form === 'antler_canopy';
+  const specRole = look.specialty;
+  const isIronburlWarden = look.rank === 'specialist' && specRole === 'ironburl_warden';
+  const isMossCaller = look.rank === 'specialist' && specRole === 'moss_caller';
+  const isAmberHeart = look.rank === 'specialist' && specRole === 'amber_heart';
+
+  const barkShade = makeBarkShader(isMossCaller ? 0.2 : 0);
+  const mossShade = makeSegmentedShader({
+    lit: () => (isAutumn ? TONES.autumnGold : TONES.mossBright),
+    main: () => (isAutumn ? TONES.autumnMid : TONES.mossMid),
+    shade: () => (isAutumn ? TONES.autumnDeep : TONES.mossDeep),
+    litThreshold: 0.32,
+    shadeThreshold: -0.24,
+    mat: 'foliage',
+  });
+  const canopyShade = makeCanopyShader(isAutumn);
+  const heartCoreTone = isMossCaller ? TONES.runeTeal : isAmberHeart ? TONES.runeAmber : TONES.runeEmerald;
+  const coreBrightTone = isAmberHeart ? TONES.runeAmber : TONES.runeCore;
+
+  const rootSoleShade = (x, y, z) => ({ color: TONES.rootSole(x, y, z), mat: 'timber' });
+
+  const handle = buildMythicHumanoidRig({
+    id,
+    voxelSizeMeters: VS,
+    archetype: 'biped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    socketSpecs: SOCKET_SPECS,
+    sculpt(part) {
+      // 1. PELVIS: Twisted gnarled root-bole hip mass with organic hanging bark & moss loin fronds
+      part('pelvis', 'root', [0, 34, 0], [-14, 22, -10], [14, 42, 10], 'timber', (h) => {
+        h.superEllipsoid(0, 35, 0, 11.2, 6.2, 7.6, 2.25, barkShade, 'timber');
+        h.ellipsoid(0, 31, 0, 8.2, 4.4, 6.2, barkShade, 'timber');
+        // Braided twisted root girdle wrapping hips
+        for (let a = 0; a < 18; a += 1) {
+          const theta = (a / 18) * Math.PI * 2;
+          const gx = Math.cos(theta) * 10.6;
+          const gz = Math.sin(theta) * 7.2;
+          const gy = 37.5 + Math.sin(theta * 3) * 1.1;
+          h.ellipsoid(gx, gy, gz, 2.0, 2.0, 2.0, isMossCaller ? mossShade : barkShade, isMossCaller ? 'foliage' : 'timber');
+        }
+        // Sculpted curved hanging moss-bark loin fronds (firmly overlapped into pelvis at y=34)
+        for (const [fx, drop, fz] of [[-7, 25, 4.5], [-3, 23, 6.0], [1, 24, 6.2], [5, 23, 5.6], [8, 26, 4.0], [-5, 25, -5.0], [0, 24, -6.0], [5, 25, -5.0]]) {
+          h.sculptChain(
+            [
+              { x: fx, y: 34.5, z: fz * 0.85, rx: 1.9, ry: 2.0, rz: 1.8, p: 2.1 },
+              { x: fx * 1.04, y: (34.5 + drop) * 0.5, z: fz, rx: 1.7, ry: 2.2, rz: 1.5, p: 2.1 },
+              { x: fx * 1.06, y: drop, z: fz * 1.02, rx: 1.35, ry: 1.4, rz: 1.3, p: 2.0 },
+            ],
+            Math.abs(fx) <= 3 && fz > 0 ? mossShade : barkShade,
+            Math.abs(fx) <= 3 && fz > 0 ? 'foliage' : 'timber',
+          );
+        }
+      });
+
+      // 1b. Articulated gnarled rear root-bough (`tail_0`) embedded solidly into rear pelvis
+      part('tail_0', 'pelvis', [0, 34, -6], [-6, 26, -16], [6, 40, -2], 'timber', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 34.4, z: -4.0, rx: 2.8, ry: 2.6, rz: 2.6, p: 2.2 },
+            { x: 0.4, y: 33.4, z: -8.6, rx: 2.3, ry: 2.2, rz: 2.4, p: 2.2 },
+            { x: -0.4, y: 30.2, z: -12.8, rx: 1.7, ry: 1.8, rz: 1.8, p: 2.1 },
+          ],
+          barkShade,
+          'timber',
+        );
+      });
+
+      // 2. TORSO: Asymmetrical gnarled oak-bark V-taper, recessed spirit heartwood core & huge spreading branch shoulders
+      part('torso', 'pelvis', [0, 40, 0], [-24, 38, -14], [24, 78, 13], 'timber', (h) => {
+        h.sculptHumanoidTorso({
+          pelvisY: 42,
+          waistY: 48,
+          chestY: 57,
+          shoulderY: 63,
+          zPelvis: -0.5,
+          zWaist: 0,
+          zChest: 1.2,
+          zShoulder: 0.4,
+          rPelvis: [9.8, 5.2, 6.8],
+          rWaist: [8.4, 5.0, 5.8],
+          rChest: [13.2, 7.6, 8.6],
+          rShoulder: [15.4, 5.2, 7.4],
+          shadeFn: barkShade,
+          mat: 'timber',
+        });
+
+        // Subtle forward elder stoop hump & twisted oak dorsal buttress ridges
+        h.ellipsoid(-1.0, 62, -5.2, 10.5, 7.2, 6.4, barkShade, 'timber');
+        for (const [rx, ry0, ry1, tilt] of [[-7, 46, 66, -1.8], [0, 44, 68, 0.2], [7, 46, 66, 1.8]]) {
+          h.sculptChain(
+            [
+              { x: rx * 0.72, y: ry0, z: -5.2, rx: 2.5, ry: 2.6, rz: 2.4, p: 2.1 },
+              { x: rx + tilt * 0.5, y: (ry0 + ry1) * 0.5, z: -7.8, rx: 3.1, ry: 3.4, rz: 2.8, p: 2.1 },
+              { x: rx + tilt, y: ry1, z: -6.8, rx: 2.6, ry: 2.8, rz: 2.4, p: 2.1 },
+            ],
+            barkShade,
+            'timber',
+          );
+        }
+
+        // Twisted sculptural root-ribs arcing diagonally around the chest alcove
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 3.8, y: 46, z: 6.2, rx: 2.2, ry: 2.0, rz: 2.2, p: 2.15 },
+              { x: s * 7.6, y: 52, z: 7.4, rx: 2.3, ry: 2.4, rz: 2.2, p: 2.15 },
+              { x: s * 7.2, y: 59, z: 7.6, rx: 2.2, ry: 2.2, rz: 2.2, p: 2.15 },
+              { x: s * 3.2, y: 63.5, z: 6.4, rx: 2.0, ry: 2.0, rz: 2.0, p: 2.15 },
+            ],
+            (x, y, z) => ({ color: TONES.barkLit(x, y, z), mat: 'timber' }),
+            'timber',
+          );
+        }
+
+        // Recessed emerald-amber glowing heartwood core (`emissive_rune` strictly on chest, decoupled from eye_luminous!)
+        h.clearBox(-4, 51, 7, 4, 59, 12);
+        const coreScale = isAmberHeart ? 1.2 : 1.0;
+        h.ellipsoid(0, 55, 7.6, 3.8 * coreScale, 4.6 * coreScale, 2.2, (x, y, z) => {
+          const d = Math.hypot(x / (3.4 * coreScale), (y - 55) / (4.2 * coreScale));
+          return { color: d < 0.52 ? coreBrightTone(x, y, z) : heartCoreTone(x, y, z), mat: 'emissive_rune' };
+        }, 'emissive_rune');
+        // Carved timber diagonal lattice rib framing chest core without burying it
+        h.sculptChain(
+          [
+            { x: -5.2, y: 52, z: 8.6, rx: 1.4, ry: 1.3, rz: 1.4, p: 2.1 },
+            { x: -4.2, y: 55.5, z: 9.2, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.1 },
+            { x: -4.8, y: 59, z: 8.6, rx: 1.4, ry: 1.3, rz: 1.4, p: 2.1 },
+          ],
+          barkShade,
+          'timber',
+        );
+        h.sculptChain(
+          [
+            { x: 5.2, y: 52, z: 8.6, rx: 1.4, ry: 1.3, rz: 1.4, p: 2.1 },
+            { x: 4.2, y: 55.5, z: 9.2, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.1 },
+            { x: 4.8, y: 59, z: 8.6, rx: 1.4, ry: 1.3, rz: 1.4, p: 2.1 },
+          ],
+          barkShade,
+          'timber',
+        );
+
+        // HUGE ASYMMETRIC SPREADING BRANCH SHOULDERS (left sweeps higher & lusher, right rugged oak horn-burl)
+        h.sculptChain(
+          [
+            { x: -12.5, y: 63, z: 0, rx: 5.6, ry: 4.8, rz: 5.8, p: 2.2 },
+            { x: -17.0, y: 66.5, z: -1.0, rx: 4.8, ry: 4.0, rz: 4.6, p: 2.2 },
+            { x: -20.5, y: 70.5, z: -2.2, rx: 3.0, ry: 2.8, rz: 2.8, p: 2.1 },
+          ],
+          barkShade,
+          'timber',
+        );
+        h.ellipsoid(-17.8, 69.5, -1.2, 5.2, 3.6, 5.0, canopyShade, 'foliage');
+        h.ellipsoid(-20.4, 72.2, -2.5, 3.6, 2.8, 3.4, canopyShade, 'foliage');
+        // Draped left shoulder mossy vines (connected directly into shoulder foliage)
+        for (const vz of [-3.5, 1.5]) {
+          h.sculptChain(
+            [
+              { x: -19.2, y: 68.5, z: vz, rx: 1.4, ry: 1.8, rz: 1.4, p: 2.0 },
+              { x: -19.8, y: isMossCaller ? 54 : 59, z: vz + 0.5, rx: 1.25, ry: 1.6, rz: 1.25, p: 2.0 },
+            ],
+            mossShade,
+            'foliage',
+          );
+        }
+
+        h.sculptChain(
+          [
+            { x: 12.5, y: 62.5, z: 0.4, rx: 5.8, ry: 4.8, rz: 5.8, p: 2.2 },
+            { x: 17.4, y: 65.0, z: -0.6, rx: 4.6, ry: 3.8, rz: 4.5, p: 2.2 },
+            { x: 20.6, y: 68.6, z: -2.0, rx: 2.8, ry: 2.5, rz: 2.6, p: 2.1 },
+          ],
+          barkShade,
+          'timber',
+        );
+        h.ellipsoid(17.5, 67.8, -0.5, 4.6, 3.2, 4.4, mossShade, 'foliage');
+        // Sweeping back shoulder bough ridge & lush moss cape across upper back
+        h.ellipsoid(0, 67.0, -5.8, 12.0, 4.4, 5.2, canopyShade, 'foliage');
+
+        // Variant-specific torso regalia
+        if (isIronburlWarden) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 14.5, y: 65, z: -3.0, rx: 3.4, ry: 4.6, rz: 2.4, p: 2.3 },
+                { x: s * 16.5, y: 72, z: -4.2, rx: 2.8, ry: 3.6, rz: 2.0, p: 2.3 },
+              ],
+              stoneWardShader,
+              'ashlar',
+            );
+            h.box(s * 15, 66, -1, s * 16, 70, 0, () => TONES.runeEmerald, 'emissive_rune');
+          }
+        } else if (isMossCaller) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 19.5, y: 69, z: 0.5, rx: 1.4, ry: 1.6, rz: 1.4, p: 2.0 },
+                { x: s * 19.8, y: 63, z: 2.0, rx: 1.9, ry: 2.2, rz: 1.9, p: 2.0 },
+              ],
+              () => TONES.runeTeal,
+              'emissive_rune',
+            );
+          }
+        } else if (isAmberHeart) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 16.2, y: 67.5, z: 0.5, rx: 2.0, ry: 2.4, rz: 2.0, p: 2.15 },
+                { x: s * 19.4, y: 74.5, z: 1.5, rx: 1.4, ry: 2.0, rz: 1.4, p: 2.15 },
+              ],
+              () => TONES.runeAmber,
+              'emissive_rune',
+            );
+          }
+        } else if (isLord) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 9.5, y: 64, z: -6.5, rx: 2.6, ry: 3.0, rz: 2.4, p: 2.15 },
+                { x: s * 12.8, y: 74.5, z: -9.5, rx: 1.8, ry: 2.2, rz: 1.8, p: 2.15 },
+              ],
+              barkShade,
+              'timber',
+            );
+            h.ellipsoid(s * 12.8, 75.5, -9.5, 2.2, 2.2, 2.2, () => TONES.runeAmber, 'emissive_rune');
+          }
+        }
+      });
+
+      // 3. NECK: Thick moss-draped ancient oak neck column overlapping torso & head cleanly
+      part('neck', 'torso', [0, 62, 1], [-8, 59, -6], [8, 69, 6], 'timber', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 61.5, z: -0.5, rx: 6.8, ry: 3.6, rz: 5.4, p: 2.2 },
+            { x: 0, y: 65.5, z: 0.8, rx: 5.8, ry: 3.4, rz: 4.8, p: 2.2 },
+            { x: 0, y: 68.0, z: 1.8, rx: 5.4, ry: 2.8, rz: 4.4, p: 2.2 },
+          ],
+          barkShade,
+          'timber',
+        );
+      });
+
+      // 4. HEAD: Deeply carved elder bark visage, mossy elder beard, sweeping branch-antlers, multi-tiered canopy crown & Style B `eye_luminous`
+      part('head', 'neck', HEAD_PIVOT, [-26, 57, -12], [26, 98, 13], 'timber', (h) => {
+        // Tapered gnarled cranium + long wise elder bark face
+        h.sculptChain(
+          [
+            { x: 0, y: 66.5, z: 0.5, rx: 6.8, ry: 4.4, rz: 6.8, p: 2.25 },
+            { x: 0, y: 70.5, z: 1.5, rx: 7.4, ry: 5.2, rz: 7.4, p: 2.25 },
+            { x: 0, y: 74.5, z: 0.8, rx: 6.6, ry: 4.2, rz: 6.8, p: 2.2 },
+          ],
+          barkShade,
+          'timber',
+        );
+        // Sculpted deep brow shelf & proud gnarled wooden nose ridge between eyes
+        h.superEllipsoid(0, 72.0, 6.2, 6.2, 2.2, 3.6, 2.3, barkShade, 'timber');
+        h.sculptChain(
+          [
+            { x: 0, y: 69.2, z: 8.6, rx: 1.4, ry: 1.8, rz: 1.9, p: 2.2 },
+            { x: 0, y: 65.8, z: 9.4, rx: 1.5, ry: 1.8, rz: 2.0, p: 2.2 },
+          ],
+          (x, y, z) => ({ color: TONES.barkLit(x, y, z), mat: 'timber' }),
+          'timber',
+        );
+        // High gnarled cheekbones framing the recessed eyes
+        for (const s of [-1, 1]) {
+          h.ellipsoid(s * 5.2, 66.5, 6.5, 2.4, 2.5, 3.0, barkShade, 'timber');
+        }
+        // Flowing mossy-bark elder beard sculpted smoothly from chin down to y=59 (1 solid component!)
+        for (const [bx, drop, bz] of [[-3.2, 61.2, 6.8], [0, 59.0, 7.6], [3.2, 61.2, 6.8]]) {
+          h.sculptChain(
+            [
+              { x: bx, y: 65.2, z: bz - 0.6, rx: 2.1, ry: 2.2, rz: 2.0, p: 2.1 },
+              { x: bx * 0.9, y: drop + 2.0, z: bz, rx: 1.9, ry: 2.2, rz: 1.8, p: 2.1 },
+              { x: bx * 0.72, y: drop, z: bz - 0.2, rx: 1.5, ry: 1.5, rz: 1.4, p: 2.0 },
+            ],
+            bx === 0 ? mossShade : barkShade,
+            bx === 0 ? 'foliage' : 'timber',
+          );
+        }
+
+        // STYLE B: Glowing ancient forest emerald-amber `eye_luminous` (ID 33) + `eyelid_skin` (ID 31)
+        h.placeForwardEyePair({
+          xStartAbs: EYE_X_START,
+          yEven: EYE_Y_EVEN,
+          zCornea: EYE_Z_CORNEA,
+          widthX: 3,
+          heightY: 2,
+          depthZ: 2,
+          eyeStyle: 'luminous',
+          irisHex: EYE_IRIS_HEX,
+          glintHex: EYE_GLINT_HEX,
+          lidHex: EYE_LID_HEX,
+          browHex: EYE_BROW_HEX,
+        });
+
+        // Seal lateral/top/bottom walls of rear eye slice (zCornea - 1) so orbits stay crisp and deep
+        for (const s of [-1, 1]) {
+          for (let gy = EYE_Y_EVEN; gy <= EYE_Y_EVEN + 1; gy += 1) {
+            h.point(s * (EYE_X_START + 3), gy, EYE_Z_CORNEA - 1, EYE_LID_HEX, 'eyelid_skin');
+            h.point(s * (EYE_X_START - 1), gy, EYE_Z_CORNEA - 1, EYE_LID_HEX, 'eyelid_skin');
+          }
+          for (let gx = EYE_X_START - 1; gx <= EYE_X_START + 3; gx += 1) {
+            h.point(s * gx, EYE_Y_EVEN - 1, EYE_Z_CORNEA - 1, EYE_LID_HEX, 'eyelid_skin');
+            h.point(s * gx, EYE_Y_EVEN + 2, EYE_Z_CORNEA - 1, EYE_BROW_HEX, 'eyelid_skin');
+          }
+        }
+        // Clear overhanging brow voxel directly above front orbit so glowing eyes shine at LOD1 too
+        h.clearBox(-4, EYE_Y_EVEN + 2, EYE_Z_CORNEA + 1, -2, EYE_Y_EVEN + 2, EYE_Z_CORNEA + 2);
+        h.clearBox(2, EYE_Y_EVEN + 2, EYE_Z_CORNEA + 1, 4, EYE_Y_EVEN + 2, EYE_Z_CORNEA + 2);
+
+        // Subtle recessed forehead spirit bark crease (`timber`, keeping eye_luminous unique on face!)
+        h.box(0, 72, 9, 0, 74, 9, () => TONES.barkDeep, 'timber');
+
+        // Sweeping branching stag-antlers arching wide and upward into multi-tiered canopy crown!
+        const spread = isAntlerCanopy || isLord ? 1.15 : 1.0;
+        for (const s of [-1, 1]) {
+          // Primary sweeping antler bough
+          h.sculptChain(
+            [
+              { x: s * 4.5, y: 74.5, z: 0.5, rx: 2.6, ry: 2.6, rz: 2.4, p: 2.15 },
+              { x: s * 9.5 * spread, y: 80.0, z: -1.5, rx: 2.2, ry: 2.3, rz: 2.1, p: 2.15 },
+              { x: s * 15.0 * spread, y: 85.5, z: -3.2, rx: 1.85, ry: 1.9, rz: 1.8, p: 2.1 },
+              { x: s * 18.8 * spread, y: 89.2, z: -4.2, rx: 1.5, ry: 1.6, rz: 1.5, p: 2.05 },
+            ],
+            barkShade,
+            'timber',
+          );
+          // Secondary upward-curving tine branching off mid-antler
+          h.sculptChain(
+            [
+              { x: s * 9.2 * spread, y: 79.8, z: -1.2, rx: 1.8, ry: 1.8, rz: 1.7, p: 2.1 },
+              { x: s * 10.6 * spread, y: 86.2, z: 0.5, rx: 1.5, ry: 1.6, rz: 1.5, p: 2.1 },
+            ],
+            barkShade,
+            'timber',
+          );
+          // Outer forward crown fork
+          h.sculptChain(
+            [
+              { x: s * 14.5 * spread, y: 85.0, z: -2.8, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.1 },
+              { x: s * 16.5 * spread, y: 89.0, z: 0.2, rx: 1.4, ry: 1.5, rz: 1.4, p: 2.05 },
+            ],
+            barkShade,
+            'timber',
+          );
+
+          // Multi-tiered lush asymmetrical leafy canopy clusters perched cleanly on antlers (well above eyes y>=76!)
+          h.ellipsoid(s * 16.5 * spread, 90.0, -3.5, 5.2, 3.8, 4.8, canopyShade, 'foliage');
+          h.ellipsoid(s * 11.2 * spread, 88.0, 0.2, 4.8, 3.6, 4.4, canopyShade, 'foliage');
+          if (isAntlerCanopy || isLord) {
+            h.ellipsoid(s * 19.8 * spread, 91.2, -4.5, 3.8, 3.2, 3.8, canopyShade, 'foliage');
+          }
+          // Hanging mossy willow vines trailing cleanly from outer antler canopy (|x| >= 14 -> clear of eyes!)
+          h.sculptChain(
+            [
+              { x: s * 15.8 * spread, y: 87.5, z: -3.2, rx: 1.4, ry: 1.6, rz: 1.4, p: 2.0 },
+              { x: s * 16.2 * spread, y: isMossCaller ? 74.5 : 80.5, z: -3.0, rx: 1.25, ry: 1.5, rz: 1.25, p: 2.0 },
+            ],
+            mossShade,
+            'foliage',
+          );
+
+          if (isIronburlWarden) {
+            h.sculptChain(
+              [
+                { x: s * 4.5, y: 76.0, z: 2.2, rx: 2.0, ry: 2.6, rz: 1.8, p: 2.3 },
+                { x: s * 5.8, y: 81.5, z: 1.2, rx: 1.7, ry: 2.2, rz: 1.6, p: 2.3 },
+              ],
+              stoneWardShader,
+              'ashlar',
+            );
+          }
+        }
+        // Rich asymmetrical central crown tier bridging both antlers smoothly
+        h.ellipsoid(-1.8, 81.5, -1.4, 9.4, 4.8, 7.8, canopyShade, 'foliage');
+        h.ellipsoid(2.6, 86.0, -2.0, 7.8, 4.4, 6.8, canopyShade, 'foliage');
+        h.ellipsoid(-0.6, 91.0 + (isLord ? 2.2 : 0), -1.8, 6.0, 4.2, 5.6, canopyShade, 'foliage');
+        // Solid crown stem connecting central canopy into skull top so LOD1 stays 100% 1-component!
+        h.sculptChain(
+          [
+            { x: 0, y: 74.5, z: -0.8, rx: 3.6, ry: 2.8, rz: 3.6, p: 2.15 },
+            { x: 0, y: 83.0, z: -1.4, rx: 3.2, ry: 3.2, rz: 3.2, p: 2.15 },
+          ],
+          barkShade,
+          'timber',
+        );
+      });
+
+      // 5. MASSIVE GNARLED WOODEN CLUB-ARMS (`arm_L` / `arm_R`, set outward for grand silhouette!)
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const shX = s * 17;
+        const isRight = s > 0;
+        const loX = Math.min(shX - 8, shX + s * 8);
+        const hiX = Math.max(shX + 8, shX + s * 8);
+        part(`arm_${side}`, 'torso', [shX, 60, 0], [loX, 18, -8], [hiX, 67, 13], 'timber', (h) => {
+          // Muscular gnarled upper bough tapering into heavy ironwood club forearm swinging slightly outward
+          h.sculptChain(
+            [
+              { x: shX - s * 2.5, y: 61.5, z: 0, rx: 4.8, ry: 4.6, rz: 4.8, p: 2.2 },
+              { x: shX + s * 2.0, y: 50.0, z: 0.6, rx: 4.2, ry: 4.6, rz: 4.2, p: 2.2 },
+              { x: shX + s * 3.0, y: 40.0, z: 2.8, rx: 4.6, ry: 4.6, rz: 4.6, p: 2.25 },
+              { x: shX + s * 3.6, y: 30.0, z: 6.0, rx: isRight ? 5.4 : 4.8, ry: 5.2, rz: isRight ? 5.2 : 4.8, p: 2.25 },
+              { x: shX + s * 3.4, y: 23.0, z: 7.6, rx: isRight ? 4.8 : 4.4, ry: 4.6, rz: isRight ? 4.6 : 4.2, p: 2.2 },
+            ],
+            barkShade,
+            'timber',
+          );
+          // Moss cap over upper elbow burl
+          h.ellipsoid(shX + s * 2.8, 43.0, 0.5, 3.6, 2.5, 3.5, mossShade, 'foliage');
+          // Subtle glowing sap-rune groove along outer forearm
+          h.box(
+            shX + s * 6,
+            29,
+            5,
+            shX + s * 7,
+            37,
+            7,
+            () => (isMossCaller ? TONES.runeTeal : isAmberHeart ? TONES.runeAmber : TONES.runeEmerald),
+            'emissive_rune',
+          );
+          // Gnarled curled club knuckles on fist front
+          for (const ky of [21, 24]) {
+            h.ellipsoid(shX + s * 3.4, ky, 10.0, 2.6, 1.8, 2.4, (x, y, z) => ({ color: TONES.barkBurl(x, y, z), mat: 'timber' }), 'timber');
+          }
+          if (isIronburlWarden && !isRight) {
+            // Carved stone ward buckler bound cleanly onto left club forearm
+            h.superEllipsoid(shX - 6.0, 33, 5.5, 2.2, 8.2, 5.6, 2.35, stoneWardShader, 'ashlar');
+            h.ellipsoid(shX - 7.4, 33, 5.5, 1.5, 2.2, 2.2, () => TONES.runeEmerald, 'emissive_rune');
+          }
+          if (isAmberHeart) {
+            h.ellipsoid(shX + s * 3.6, 22, 10.8, 2.2, 2.2, 2.2, () => TONES.runeAmber, 'emissive_rune');
+          }
+        });
+      }
+
+      // 6. STOUT TWISTED-TRUNK LEGS & WIDE SPLAYED ROOT-BUTTRESS FEET (flush at y = 0..2)
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const hipX = s * 8;
+        part(`leg_${side}_upper`, 'pelvis', [hipX, 32, 0], [hipX - 6, 15, -7], [hipX + 6, 36, 7], 'timber', (h) => {
+          h.sculptChain(
+            [
+              { x: hipX, y: 33.0, z: 0, rx: 5.0, ry: 4.2, rz: 5.0, p: 2.2 },
+              { x: hipX + s * 0.8, y: 24.5, z: 1.4, rx: 4.5, ry: 4.0, rz: 4.5, p: 2.2 },
+              { x: hipX + s * 1.0, y: 17.0, z: 1.6, rx: 4.2, ry: 3.6, rz: 4.2, p: 2.2 },
+            ],
+            barkShade,
+            'timber',
+          );
+        });
+
+        part(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 17, 1], [hipX - 9, 0, -10], [hipX + 9, 20, 13], 'timber', (h) => {
+          h.sculptBipedLeg({
+            xHip: hipX + s * 1.0,
+            hipY: 17.2,
+            kneeY: 14.2,
+            ankleY: 5.5,
+            zHip: 1.6,
+            kneeZOff: 0.4,
+            ankleZOff: -0.8,
+            footZOff: 1.2,
+            rThigh: [4.2, 4.0],
+            rKnee: [4.2, 4.2],
+            rShin: [4.4, 4.6],
+            rAnkle: [4.8, 5.0],
+            footH: 2,
+            footRx: 4.8,
+            footRz: 5.2,
+            footStyle: 'root',
+            legShade: barkShade,
+            footShade: barkShade,
+            soleShade: rootSoleShade,
+            legMat: 'timber',
+            footMat: 'timber',
+          });
+          // Dramatic splayed gripping gnarled root toes & heel buttresses grounded solidly at y = 0..2
+          const fx = hipX + s * 1.0;
+          for (const [dx, dz] of [[-4.2, 6.2], [0, 8.2], [4.2, 6.2], [-3.8, -5.8], [3.8, -5.8]]) {
+            h.sculptChain(
+              [
+                { x: fx, y: 4.6, z: 1.8, rx: 2.0, ry: 2.0, rz: 2.0, p: 2.15 },
+                { x: fx + dx, y: 1.1, z: 1.8 + dz, rx: 1.65, ry: 1.2, rz: 1.65, p: 2.15 },
+              ],
+              (x, y, z) => (y === 0 ? rootSoleShade(x, y, z) : barkShade(x, y, z)),
+              'timber',
+            );
+          }
+          // Mossy burl kneecap
+          h.ellipsoid(fx, 16.5, 4.8, 3.0, 2.5, 2.6, mossShade, 'foliage');
+          // Wide solid root sole reinforcement ensuring ground-flush y = 0..2 at LOD0 & LOD1
+          h.cylinderY(fx, 0, 2, 2.0, 5.0, 5.6, (x, y, z) => (y === 0 ? rootSoleShade(x, y, z) : barkShade(x, y, z)), 'timber');
+        });
+      }
+    },
+  });
+
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  return buildTreantEliteRig(ASSET_ID, ctx);
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') {
+    return buildTreantEliteRig(ASSET_ID, id);
+  }
+  return buildTreantEliteRig(id || ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  return buildTreantEliteRig(ASSET_ID, ctx);
+}
+
+const BASE_ENTRY = buildMythicEntry({
   id: ASSET_ID,
-  itemId: ASSET_ID,
   packId: PACK_ID,
   name: '古林树精长老',
   nameEn: 'Ancient Grove Treant Elder',
-  lore: '深林古木圣苑中的巍峨树精长老，铁木树瘤护甲披覆宽厚肩胸，鹿角状古枝华盖垂挂青苔藤须，胸膛深嵌古林荧光符文琥珀心核，盘根重足踏地生威。',
+  lore: '深林古木圣苑中的巍峨树精长老，扭曲铁木树瘤肩胸披覆层叠青苔华盖，鹿角古枝垂挂藤须，胸膛深嵌古林荧光符文心核，盘根重足踏地生威。',
   category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
   rigCategory: 'biped',
-  sizeTier: 'large_beast',
-  voxelSizeMeters: VOXEL_SIZE,
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  groundOffsetY: 0,
+  vs: VS,
   bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  tags: Object.freeze(['creature', 'fauna', 'treant', 'elite', 'biped', 'deep_forest', 'grove']),
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  intelligenceTier: INTELLIGENCE_TIER,
-  emergentPrimitives: EMERGENT_PRIMITIVES,
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    sizeTier: 'large',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'treant',
-    sockets: CREATURE_SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar']),
-    eyeProfile: EYE_PROFILE,
-    intelligenceTier: INTELLIGENCE_TIER,
-    emergentPrimitives: EMERGENT_PRIMITIVES,
-  }),
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
-  motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
+  socketSpecs: SOCKET_SPECS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
+  tags: ['creature', 'fauna', 'treant', 'elite', 'biped', 'deep_forest', 'grove'],
   buildVisual,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  itemId: ITEM_ID,
+  domain: 'fauna',
+  rigCategory: 'biped',
+  sizeTier: 'large_beast',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VS,
+  groundOffsetY: 0,
+  colliders: COLLIDERS,
+  motionFit: MOTION_FIT,
+  creatureMeta: Object.freeze({
+    ...BASE_ENTRY.creatureMeta,
+    sizeTier: 'large',
+    plainNamingVerified: true,
+    speciesId: 'treant',
+    colliders: COLLIDERS,
+    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar']),
+  }),
   build,
   createInstance,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

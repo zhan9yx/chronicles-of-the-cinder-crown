@@ -1,41 +1,63 @@
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_gloomglow_medusa.js
- * S5 Phase 2 (Wave P2F28 / Seat neon02) standalone V3.2 monster ecology module:
- * `c6_mhe_gloomglow_medusa` (pack_c6_mh_monster_ecology_parts).
+ * Wave-CR-03 clean rebuild using `mythicHumanoidRigKit.js` (`0.025m/v`).
  *
- * Gloomglow Drift Medusa (deep-cavern bioluminescent floating cnidarian) V3.2 sculpt:
- * - Domed bell-shaped dark indigo-violet umbrella (`bell_dome`) with 8 luminous
- *   cyan-violet radial veins, glowing central mana nucleus, and scalloped
- *   bioluminescent pulsing skirt (`bell_rim`).
- * - Central glowing frilled oral stalk (`oral_stalk`) and articulated feeding mouth
- *   (`jaw`) sculpted via `AnatomyLoft` (`axialProfile`, `loftSocketPlug`) and
- *   `OralSculpt` (`oral: mouth.meta`).
- * - Four multi-segment flexible trailing venomous tentacles
- *   (`tentacle_{FL,FR,BL,BR}_{0,1,2}` = 12 articulated tentacle bones) studded with
- *   paralytic cyan-magenta nematocyst beads, with tips grounded cleanly at `y = 0`.
- * - Calibrated `JointConstraints`, `motionFit` (`preset: 'gel'`), dual LOD
- *   (`LOD0` / `LOD1`), and graceful pulsing drift animations (`idle`, `swim`, `pulse`,
- *   `run`, `dive`, `surface`, `attack`, `special`).
+ * Asset: `c6_mhe_gloomglow_medusa` (幽荧浮母 / Gloomglow Drift Medusa)
+ * Deep-cavern bioluminescent drift medusa (~1.25m tall x 0.95m wide):
+ * - Sculptural translucent deep-indigo & royal-violet domed umbrella bell (`bell_dome`)
+ *   built on `glass`/`glaze`/`scale`, ribbed with 8 luminous cyan-magenta radial veins
+ *   (`emissive_rune` ID 18) converging into a radiant apical rosette and suspended core
+ *   mana nucleus inside the hollow umbrella cavity.
+ * - Double-tiered scalloped pulsing umbrella skirt (`bell_rim`) lined with ruffled inner
+ *   violet curtains and glowing cyan rhopalia tips (`emissive_rune`).
+ * - Graceful forward brow-mantle (`head`) housing **Style B piercing electric-aqua
+ *   `eye_luminous` (ID 33)** pelagic ocelli framed by crisp dark indigo `eyelid_skin`
+ *   (ID 31) orbits, 100% decoupled from body `emissive_rune` (ID 18).
+ * - Central fluted glowing oral stalk (`oral_stalk`) and 4 articulated multi-curve
+ *   trailing venomous tentacles (`tentacle_FL`, `tentacle_FR`, `tentacle_BL`,
+ *   `tentacle_BR`) studded with cyan-magenta nematocyst beads, anchored flush at `y = 0`
+ *   across both LOD0 and LOD1 (`rawPruned === 0`, 1 component per bone).
+ * - Exposes `'pulse'` strictly via wrapper mapping to `'idle'` while keeping
+ *   `RIG_DECLARED_ACTIONS` clean for `rig(...)`.
  */
 
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
+import {
+  buildMythicHumanoidRig,
+  computeForwardEyeSockets,
+  createMythicExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/mythicHumanoidRigKit.js';
 
 export const ITEM_ID = 'c6_mhe_gloomglow_medusa';
+export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
 export const VOXEL_SIZE_M = 0.025;
+export const VOXEL_SIZE = VOXEL_SIZE_M;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE_M;
+const VS = VOXEL_SIZE_M;
 
-const RIG_ACTIONS = Object.freeze([
+const MATERIAL_KEYS = Object.freeze([
+  'glass',
+  'glaze',
+  'scale',
+  'emissive_rune',
+  'eye_luminous',
+  'eyelid_skin',
+  'skin_living',
+]);
+
+// Keep 'pulse' outside RIG_DECLARED_ACTIONS passed into rig(); expose via handle wrapper.
+const RIG_DECLARED_ACTIONS = Object.freeze([
   'idle',
   'walk',
   'run',
@@ -54,20 +76,19 @@ const RIG_ACTIONS = Object.freeze([
 ]);
 
 export const availableActions = Object.freeze([
-  ...RIG_ACTIONS,
+  ...RIG_DECLARED_ACTIONS,
   'pulse',
 ]);
+export const AVAILABLE_ACTIONS = availableActions;
 
-export const EYELESS_REASON = 'cnidarian_medusa';
-export const EYE_SOCKETS = Object.freeze([]);
+export const EYELESS_REASON = null;
 export const EYE_PROFILE = Object.freeze({
-  eyeless: true,
-  eyelessReason: EYELESS_REASON,
-  eyeSockets: EYE_SOCKETS,
-  pupilShape: 'None',
-  nocturnalDilate: 0.0,
-  nightGlow: 0.0,
-  moodTint: 'none',
+  eyeless: false,
+  eyeMaterialKey: 'eye_luminous',
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.96,
+  moodTint: 'pelagic_aqua',
 });
 
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -77,69 +98,65 @@ export const SPECIES_TAXONOMY = Object.freeze({
   intelligenceTier: 'Instinct',
   dignityTier: 'WildPredator',
 });
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.02,
-  speciesRigTarget: 'bell_pulse_glow',
-  speciesClade: 'aquatic_swimmer',
-  eyeMode: 'eyeless',
-  eyelessReason: EYELESS_REASON,
-  sourceVoxelSizeMeters: VOXEL_SIZE_M,
-  bellPulseGlow: Object.freeze({
-    targetBone: 'bell_dome',
-    secondaryBones: Object.freeze(['bell_rim', 'oral_stalk']),
-    coreColorHex: '#b0fffd',
-    veinColorHex: '#3ef0eb',
-    nucleusColorHex: '#f08cff',
-    intensityRange: Object.freeze([0.25, 2.0]),
-    pulseRateHzRange: Object.freeze([0.2, 4.0]),
-    defaultHz: 1.7,
-  }),
-  channels: {
-    eyelids: {
-      socketRefs: ['C'],
-      eyeWidthV: 2,
-      eyeHeightV: 2,
-      recessDepthV: 1,
-      open01: 1.0,
-      lashHex: '#221d1a',
-      eyelidHex: '#7a6654',
-      lashStyle: 'straight_wing',
-    },
-    brows: {
-      bone: 'head',
-      restOffset: { raiseV: 0, tiltDeg: 0 },
-      parts: [
-        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
-        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
-      ],
-    },
-    mouth: {
-      bone: 'jaw',
-      defaultPose: 'neutral',
-      lipHex: '#5c3c34',
-      backingHex: '#241414',
-      preserveMustache: false,
-    },
-    overlays: {
-      cheekFlush01: 0.0,
-      cheekBounds: null,
-      eyeGlow01: 0,
-      eyeGlowHex: '#3ef0eb',
-    },
-  },
+const HEAD_PIVOT = Object.freeze([0, 35, 10]);
+const HEAD_LO = Object.freeze([-10, 29, 6]);
+const HEAD_HI = Object.freeze([10, 42, 18]);
+
+// zCornea = 15 is odd relative to evenLo(HEAD_LO[2]) = 6, so [14, 15] share one LOD1 bin.
+// xStartAbs = 4, widthX = 2 places [-5,-4] and [4,5] symmetrically into LOD1 bins -3 and +2.
+const EYE_SPEC = Object.freeze({
+  xStartAbs: 4,
+  yEven: 34,
+  zCornea: 15,
+  widthX: 2,
+  heightY: 2,
+  depthZ: 2,
 });
+
+const PAL = Object.freeze({
+  irisHex: 0x5ef8ff,
+  glintHex: 0xffffff,
+  lidHex: 0x160f30,
+  browHex: 0x0e0922,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  ...EYE_SPEC,
+  eyeStyle: 'luminous',
+  irisHex: PAL.irisHex,
+  eyelidHex: PAL.lidHex,
+  pupilShape: 'GlowingCore',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMythicExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#160f30',
+  lashHex: '#0e0922',
+  lipHex: '#4f2f8a',
+  backingHex: '#1a0e38',
+  eyeGlow01: 0.96,
+  eyeGlowHex: '#5ef8ff',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const motionProfile = Object.freeze({
   archetype: 'aquatic',
   idle: 'coil',
-  tailLag: 0.94,
+  tailLag: 0.9,
   strideHz: 0.95,
-  sway: 0.12,
-  bob: 0.028,
-  jawOpen: 0.34,
-  curiosity: 0.10,
-  availableActions: RIG_ACTIONS,
+  sway: 0.11,
+  bob: 0.002,
+  breath: 0.002,
+  jawOpen: 0.25,
+  curiosity: 0.12,
+  availableActions: RIG_DECLARED_ACTIONS,
   intelligenceTier: 'Instinct',
   attackStyle: 'slime_body_slam',
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
@@ -148,6 +165,7 @@ export const motionProfile = Object.freeze({
   eyeProfile: EYE_PROFILE,
   speciesTaxonomy: SPECIES_TAXONOMY,
 });
+export const MOTION_PROFILE = motionProfile;
 
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
@@ -159,368 +177,404 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'base',
       chain: Object.freeze(['bell_dome']),
-      at: Object.freeze([0, -34 * VOXEL_SIZE_M, 0]),
+      at: Object.freeze([0, -34 * VS, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
   ]),
   anchors: Object.freeze([]),
 });
+export const MOTION_FIT = motionFit;
 
-const TENTACLE_DIRS = Object.freeze([
-  { id: 'FL', sx: -1, sz: 1, angle: Math.PI * 0.25 },
-  { id: 'FR', sx: 1, sz: 1, angle: -Math.PI * 0.25 },
-  { id: 'BL', sx: -1, sz: -1, angle: Math.PI * 0.75 },
-  { id: 'BR', sx: 1, sz: -1, angle: -Math.PI * 0.75 },
+const TENTACLE_SPECS = Object.freeze([
+  Object.freeze({ id: 'FL', sx: -1, sz: 1, angle: Math.PI * 0.72, rBase: 10.6 }),
+  Object.freeze({ id: 'FR', sx: 1, sz: 1, angle: Math.PI * 0.28, rBase: 10.6 }),
+  Object.freeze({ id: 'BL', sx: -1, sz: -1, angle: -Math.PI * 0.72, rBase: 10.6 }),
+  Object.freeze({ id: 'BR', sx: 1, sz: -1, angle: -Math.PI * 0.28, rBase: 10.6 }),
 ]);
 
-function buildJointLimits() {
-  const limits = {
-    bell_rim: jointLimits('bell_rim', false, { rx: [-0.14, 0.14], ry: [-0.18, 0.18], rz: [-0.14, 0.14] }),
-    oral_stalk: jointLimits('oral_stalk', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
-  };
-  for (const { id } of TENTACLE_DIRS) {
-    limits[`tentacle_${id}_0`] = jointLimits(`tentacle_${id}_0`, false, { rx: [-0.36, 0.36], ry: [-0.28, 0.28], rz: [-0.36, 0.36] });
-    limits[`tentacle_${id}_1`] = jointLimits(`tentacle_${id}_1`, false, { rx: [-0.46, 0.46], ry: [-0.32, 0.32], rz: [-0.46, 0.46] });
-    limits[`tentacle_${id}_2`] = jointLimits(`tentacle_${id}_2`, false, { rx: [-0.56, 0.56], ry: [-0.38, 0.38], rz: [-0.56, 0.56] });
-  }
-  return Object.freeze(limits);
-}
-
-const MEDUSA_JOINT_LIMITS = buildJointLimits();
-
-const PALETTE = Object.freeze({
-  indigoDeep: 0x1b143b,
-  indigoMid: 0x2c2061,
-  violetTranslucent: 0x45318c,
-  violetLight: 0x674cc2,
-  magentaGlow: 0xc94de8,
-  cyanGlow: 0x3ef0eb,
-  cyanCore: 0xb0fffd,
-  nucleusCore: 0xf08cff,
-  skirtEdge: 0x573ca6,
-  stalkDeep: 0x362473,
-  stalkGlow: 0x7b5ee0,
-  tentacleDark: 0x281c54,
-  tentacleMid: 0x4e399c,
-  nematocystCyan: 0x3af5f0,
-  nematocystMagenta: 0xd966f2,
-  gum: 0x6b3a8a,
-  palate: 0x4c2469,
-  tongue: 0x9b5cc4,
+const MEDUSA_LIMITS = Object.freeze({
+  bell_dome: jointLimits('bell_dome', true, { rx: [-0.20, 0.20], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.30 }),
+  bell_rim: jointLimits('bell_rim', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.14, 0.14], bend: 0.24 }),
+  head: jointLimits('head', false, { rx: [-0.18, 0.18], ry: [-0.24, 0.24], rz: [-0.12, 0.12], bend: 0.30 }),
+  oral_stalk: jointLimits('oral_stalk', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.24, 0.24], bend: 0.34 }),
+  tentacle_FL: jointLimits('tentacle_FL', false, { rx: [-0.26, 0.26], ry: [-0.22, 0.22], rz: [-0.26, 0.26], bend: 0.38 }),
+  tentacle_FR: jointLimits('tentacle_FR', false, { rx: [-0.26, 0.26], ry: [-0.22, 0.22], rz: [-0.26, 0.26], bend: 0.38 }),
+  tentacle_BL: jointLimits('tentacle_BL', false, { rx: [-0.26, 0.26], ry: [-0.22, 0.22], rz: [-0.26, 0.26], bend: 0.38 }),
+  tentacle_BR: jointLimits('tentacle_BR', false, { rx: [-0.26, 0.26], ry: [-0.22, 0.22], rz: [-0.26, 0.26], bend: 0.38 }),
 });
 
-function bellHash(x, y, z) {
-  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
+const TONES = Object.freeze({
+  indigoDeep: makeTone('silk', 0x1a1340, 0.016),
+  indigoMid: makeTone('silk', 0x2c2068, 0.018),
+  violetRich: makeTone('silk', 0x483194, 0.018),
+  violetBright: makeTone('silk', 0x6f4fd1, 0.016),
+  orchidRim: makeTone('silk', 0x8d52cc, 0.016),
+  stalkDeep: makeTone('silk', 0x2f1e68, 0.016),
+  stalkMid: makeTone('silk', 0x5d3ec2, 0.018),
+  stalkTip: makeTone('silk', 0x9b5be8, 0.016),
+  tentacleDark: makeTone('ashlar', 0x22174a, 0.015),
+  tentacleMid: makeTone('ashlar', 0x4b3498, 0.016),
+  tentacleLight: makeTone('ashlar', 0x764ed4, 0.015),
+  maskIndigo: makeTone('silk', 0x261a57, 0.014),
+  maskRim: makeTone('silk', 0x573ab0, 0.014),
+  runeCyan: makeTone('ashlar', 0x3ef2ee, 0.012),
+  runeAquaCore: makeTone('ashlar', 0xc2ffff, 0.010),
+  runeMagenta: makeTone('ashlar', 0xd654f0, 0.014),
+  runeOrchid: makeTone('ashlar', 0xf39cff, 0.012),
+});
 
-// Horizontal oral-mouth loft profile for the central frilled manubrium stalk (z = -6..10).
-const oralProfile = axialProfile([
-  [-6, 19.0, 3.8, 4.2],
-  [-2, 18.6, 4.4, 4.6],
-  [2, 18.2, 4.2, 4.2],
-  [6, 17.8, 3.2, 3.2],
-  [9, 17.6, 2.0, 2.0],
-]);
+const BELL_GLASS = makeSegmentedShader({
+  lit: () => TONES.violetBright,
+  main: () => TONES.indigoMid,
+  shade: () => TONES.indigoDeep,
+  litThreshold: 0.42,
+  shadeThreshold: -0.15,
+  mat: 'glass',
+});
 
-function shadeOralStalk(x, y, z, ny = 0) {
-  if (Math.abs(x) <= 1 && ny > 0.35) return PALETTE.cyanGlow;
-  if (y <= 16) return PALETTE.magentaGlow;
-  if (y >= 28) return PALETTE.stalkGlow;
-  return (Math.abs(x) + Math.abs(z)) % 4 === 0 ? PALETTE.stalkGlow : PALETTE.stalkDeep;
-}
+const SKIRT_GLAZE = makeSegmentedShader({
+  lit: () => TONES.orchidRim,
+  main: () => TONES.violetRich,
+  shade: () => TONES.indigoMid,
+  litThreshold: 0.35,
+  shadeThreshold: -0.25,
+  mat: 'glaze',
+});
 
-function shadeBellDome(x, y, z) {
-  const r = Math.hypot(x, z);
-  const angle = Math.atan2(z, x);
-  // 8 luminous radial bioluminescent veins converging to apex
-  const veinWave = Math.abs(Math.sin(angle * 4));
-  const onVein = veinWave < 0.14 && r > 2.2;
-  // Glowing central mana nucleus visible through upper-inner dome
-  if (r <= 4.2 && y >= 37 && y <= 43) {
-    return r <= 2.2 ? PALETTE.cyanCore : PALETTE.nucleusCore;
-  }
-  if (onVein) {
-    return y >= 38 ? PALETTE.cyanGlow : PALETTE.magentaGlow;
-  }
-  if (y >= 44) return PALETTE.violetLight;
-  if (y >= 36) return PALETTE.indigoMid;
-  if (y <= 31) return PALETTE.violetTranslucent;
-  return PALETTE.indigoDeep;
-}
+const MASK_SHADE = makeSegmentedShader({
+  lit: () => TONES.maskRim,
+  main: () => TONES.maskIndigo,
+  shade: () => TONES.indigoDeep,
+  litThreshold: 0.38,
+  shadeThreshold: -0.22,
+  mat: 'glaze',
+});
+
+const STALK_SHADE = makeSegmentedShader({
+  lit: () => TONES.stalkTip,
+  main: () => TONES.stalkMid,
+  shade: () => TONES.stalkDeep,
+  litThreshold: 0.36,
+  shadeThreshold: -0.25,
+  mat: 'scale',
+});
+
+const TENTACLE_SHADE = makeSegmentedShader({
+  lit: () => TONES.tentacleLight,
+  main: () => TONES.tentacleMid,
+  shade: () => TONES.tentacleDark,
+  litThreshold: 0.36,
+  shadeThreshold: -0.24,
+  mat: 'scale',
+});
 
 function resolveActionName(action) {
-  if (action === 'pulse') return 'idle';
+  if (String(action || '').toLowerCase() === 'pulse') return 'idle';
   return action;
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 17, 2];
-  const mouth = oralSculpt(oralProfile, {
-    hinge,
-    lip: (z) => 17.4 - Math.max(0, z - 2) * 0.05,
-    tip: 9,
-    baleen: false,
-    skin: shadeOralStalk,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
+  const headLoZEven = evenLo(HEAD_LO[2]);
+  const zCornea = (EYE_SPEC.zCornea - headLoZEven) % 2 === 1 ? EYE_SPEC.zCornea : EYE_SPEC.zCornea + 1;
+  let activeIsPulse = false;
 
-  const oralPlug = loftSocketPlug(oralProfile, -2, -1, 0.34, 2);
+  const animateWithPulse = (handle, t, clip, actionT) => {
+    const isPulse = activeIsPulse;
+    const dome = handle.joints.bell_dome;
+    const rim = handle.joints.bell_rim;
+    const stalk = handle.joints.oral_stalk;
+    const head = handle.joints.head;
+    const freq = isPulse ? 3.2 : (clip === 'swim' || clip === 'run' || clip === 'special' ? 2.8 : 1.6);
+    const pulse = Math.sin((isPulse ? actionT : t) * freq);
 
-  const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
-    oral: { ...mouth.meta, back: 3, tip: 10 },
-    limits: MEDUSA_JOINT_LIMITS,
+    if (dome) {
+      if (clip === 'special' || clip === 'attack') {
+        dome.rotation.x = 0.14 * Math.sin(actionT * 3.8);
+        dome.rotation.y = 0.16 * Math.cos(actionT * 2.4);
+      } else if (clip === 'dive' || clip === 'swim' || clip === 'run') {
+        dome.rotation.x = 0.12 + 0.05 * pulse;
+      } else {
+        dome.rotation.x = 0.03 * Math.sin(t * 0.9);
+        dome.rotation.y = 0.05 * Math.sin(t * 0.6);
+      }
+    }
+    const rimObj = rim?.object3D || rim?.group || rim;
+    if (rimObj?.scale?.set) {
+      const ampXZ = isPulse ? 0.10 : clip === 'special' ? 0.08 : 0.045;
+      const ampY = isPulse ? 0.07 : 0.035;
+      rimObj.scale.set(1 + pulse * ampXZ, 1 - pulse * ampY, 1 + pulse * ampXZ);
+    }
+    if (stalk) {
+      stalk.rotation.x = 0.10 * Math.sin(t * freq - 0.5);
+      stalk.rotation.z = 0.08 * Math.cos(t * freq - 0.4);
+    }
+    if (head) {
+      head.rotation.y = clip === 'special' ? 0.14 * Math.sin(actionT * 3.2) : 0.04 * Math.sin(t * 0.8);
+    }
+    const swayAmp = isPulse ? 0.12 : clip === 'special' ? 0.14 : clip === 'swim' || clip === 'run' ? 0.10 : 0.06;
+    const tentJoints = [];
+    for (let i = 0; i < TENTACLE_SPECS.length; i += 1) {
+      const { id, sx, sz } = TENTACLE_SPECS[i];
+      const j = handle.joints[`tentacle_${id}`];
+      if (!j) continue;
+      const ph = i * 1.15;
+      j.rotation.x = Math.sin(t * freq - 0.6 + ph) * swayAmp * sz;
+      j.rotation.z = Math.cos(t * freq - 0.6 + ph) * swayAmp * sx;
+      tentJoints.push(j);
+    }
+    for (const j of [dome, stalk, head, ...tentJoints]) {
+      j?.object3D?.rotation?.set?.(j.rotation.x, j.rotation.y, j.rotation.z);
+    }
+  };
+
+  const handle = buildMythicHumanoidRig({
+    id: ITEM_ID,
+    voxelSizeMeters: VS,
+    archetype: 'floating_ethereal',
+    ctx,
     motionProfile,
     motionFit,
-    availableActions: RIG_ACTIONS,
-    lodStep: 2,
-  });
-
-  const part = sculptor(model);
-
-  // 1. BELL DOME (`bell_dome`, parented to root, domed indigo-violet umbrella + central mana nucleus)
-  part('bell_dome', 'root', [0, 34, 0], [-18, 28, -18], [18, 50, 18], (draw) => {
-    for (let y = 29; y <= 48; y++) {
-      const t = (y - 29) / 19; // 0 at base, 1 at dome crown
-      const outerR = Math.max(1.5, Math.sin(Math.acos(Math.min(1, t * 0.96))) * 16.5);
-      const innerR = Math.max(0, outerR - 3.2);
-      const bound = Math.ceil(outerR);
-      for (let x = -bound; x <= bound; x++) {
-        for (let z = -bound; z <= bound; z++) {
-          const r = Math.hypot(x, z);
-          if (r <= outerR && (r >= innerR || y >= 45)) {
-            draw.point(x, y, z, shadeBellDome(x, y, z));
+    availableActions: RIG_DECLARED_ACTIONS,
+    limits: MEDUSA_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    extraAnimate: animateWithPulse,
+    sculpt(part) {
+      // 1. Sculptural translucent domed umbrella bell (`bell_dome`) + 8 radial glow veins + mana nucleus
+      part('bell_dome', 'root', [0, 34, 0], [-18, 28, -18], [18, 50, 18], 'glass', (h) => {
+        for (let y = 29; y <= 48; y += 1) {
+          const t = (y - 29) / 19;
+          // Graceful curved bell contour with slight inward lower lip tuck
+          const arch = Math.sin(Math.acos(Math.min(1, t * 0.96)));
+          const flute = 1 + 0.045 * Math.cos(t * Math.PI);
+          const outerR = Math.max(2.0, arch * 16.0 * flute);
+          const innerR = Math.max(0, outerR - (y >= 44 ? 16.5 : 3.2));
+          const b = Math.ceil(outerR + 0.6);
+          for (let z = -b; z <= b; z += 1) {
+            for (let x = -b; x <= b; x += 1) {
+              const r = Math.hypot(x, z);
+              if (r > outerR || r < innerR) continue;
+              const angle = Math.atan2(z, x);
+              const vein = Math.abs(Math.sin(angle * 4)) < 0.14 && r > 2.2;
+              if (vein) {
+                const isApex = y >= 45 || r <= 3.6;
+                h.point(x, y, z, isApex ? TONES.runeAquaCore : y >= 37 ? TONES.runeCyan : TONES.runeMagenta, 'emissive_rune');
+              } else {
+                const mat = y >= 44 ? 'glaze' : 'glass';
+                h.point(x, y, z, BELL_GLASS(x, y, z, x / outerR, t, z / outerR).color, mat);
+              }
+            }
           }
         }
-      }
-    }
-    // Luminous central mana core suspended inside dome cavity
-    for (let dx = -3; dx <= 3; dx++) {
-      for (let dy = -3; dy <= 3; dy++) {
-        for (let dz = -3; dz <= 3; dz++) {
-          const d = Math.hypot(dx, dy, dz);
-          if (d <= 3.3) {
-            const col = d <= 1.6 ? PALETTE.cyanCore : d <= 2.5 ? PALETTE.nucleusCore : PALETTE.magentaGlow;
-            draw.point(dx, 36 + dy, dz, col);
+        // Radiant apical crown jewel & suspended internal mana nucleus linked cleanly to dome roof
+        h.sculptChain(
+          [
+            { x: 0, y: 47.0, z: 0, rx: 2.8, ry: 2.4, rz: 2.8, p: 2.1 },
+            { x: 0, y: 41.0, z: 0, rx: 3.0, ry: 3.2, rz: 3.0, p: 2.1 },
+            { x: 0, y: 35.6, z: 0, rx: 3.6, ry: 3.4, rz: 3.6, p: 2.0 },
+          ],
+          (x, y, z) => {
+            const d = Math.hypot(x, y - 36, z);
+            if (y >= 46) return TONES.runeAquaCore;
+            if (d <= 2.0) return TONES.runeAquaCore;
+            if (d <= 3.2) return TONES.runeOrchid;
+            return TONES.runeMagenta;
+          },
+          'emissive_rune',
+        );
+        // Inner vertical bridge to keep nucleus & central dome arch smoothly united at LOD1
+        h.cylinderY(0, 31, 35, 0, 2.8, 2.8, STALK_SHADE, 'scale');
+      });
+
+      // 2. Scalloped pulsing umbrella skirt (`bell_rim`) with cyan rhopalia glow-nodes
+      part('bell_rim', 'bell_dome', [0, 29, 0], [-20, 21, -20], [20, 35, 20], 'glaze', (h) => {
+        // Solid central collar tying rim continuously into bell dome underside
+        h.cylinderY(0, 27, 33, 0, 4.6, 4.6, STALK_SHADE, 'scale');
+        // 4 radial inner struts uniting skirt ring cleanly to central collar (1 component at LOD0 & LOD1)
+        for (const [dx, dz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+          h.sculptChain(
+            [
+              { x: 0, y: 29.8, z: 0, rx: 2.2, ry: 2.0, rz: 2.2, p: 2.1 },
+              { x: dx * 11.4, y: 29.4, z: dz * 11.4, rx: 2.1, ry: 2.0, rz: 2.1, p: 2.1 },
+            ],
+            SKIRT_GLAZE,
+            'glaze',
+          );
+        }
+        // Double-layered undulating scalloped skirt ring (8 flowing lappets, 1-deg continuous 6-connected)
+        for (let deg = 0; deg < 360; deg += 1) {
+          const rad = (deg * Math.PI) / 180;
+          const scallop = Math.sin(rad * 8);
+          const rMid = 16.0 + scallop * 1.3;
+          const yBot = Math.round(25.0 - scallop * 1.5);
+          for (let y = yBot; y <= 31; y += 1) {
+            for (let dr = -1.2; dr <= 1.2; dr += 0.6) {
+              const r = rMid + dr;
+              const x = Math.round(Math.cos(rad) * r);
+              const z = Math.round(Math.sin(rad) * r);
+              if (y === yBot) {
+                const col = scallop > 0.72 ? TONES.runeAquaCore : TONES.runeCyan;
+                h.point(x, y, z, col, 'emissive_rune');
+              } else if (y === yBot + 1 && dr > 0.5) {
+                h.point(x, y, z, TONES.runeMagenta, 'emissive_rune');
+              } else {
+                h.point(x, y, z, SKIRT_GLAZE(x, y, z, Math.cos(rad), 0, Math.sin(rad)).color, y >= 30 ? 'glass' : 'glaze');
+              }
+            }
           }
         }
-      }
-    }
-  });
+      });
 
-  // 2. BELL RIM (`bell_rim`, scalloped pulsing fluorescent umbrella skirt parented to `bell_dome`)
-  part('bell_rim', 'bell_dome', [0, 29, 0], [-20, 22, -20], [20, 35, 20], (draw) => {
-    // Nested inner collar (narrower & capped below y=33 to prevent coplanar z-fighting with bell_dome)
-    draw.rod([[0, 28.5, 0, 4.4], [0, 32.5, 0, 4.4]], PALETTE.skirtEdge);
-    for (let deg = 0; deg < 360; deg += 4) {
-      const rad = (deg * Math.PI) / 180;
-      const scallop = Math.sin(rad * 8);
-      const rMid = 16.8 + scallop * 1.4;
-      const yBot = Math.round(25.0 - scallop * 1.6);
-      for (let y = yBot; y <= 32; y++) {
-        for (let dr = -1; dr <= 1; dr++) {
-          const r = rMid + dr;
-          const x = Math.round(Math.cos(rad) * r);
-          const z = Math.round(Math.sin(rad) * r);
-          const isBottomFrill = y === yBot;
-          const isRhopalia = isBottomFrill && scallop > 0.78;
-          const col = isRhopalia
-            ? PALETTE.cyanCore
-            : isBottomFrill
-              ? PALETTE.cyanGlow
-              : y === yBot + 1
-                ? PALETTE.magentaGlow
-                : PALETTE.skirtEdge;
-          draw.point(x, y, z, col);
+      // 3. Forward pelagic brow-mantle (`head`) blended seamlessly into curved bell face
+      part('head', 'bell_dome', HEAD_PIVOT, HEAD_LO, HEAD_HI, 'glaze', (h) => {
+        // Curved organic mantle dome hugging the bell curvature (zero boxy visor, flatEndCap < 0.30)
+        h.ellipsoid(0, 35.4, 10.6, 8.2, 4.6, 5.0, MASK_SHADE, 'glaze');
+        h.sculptChain(
+          [
+            { x: 0, y: 39.2, z: 10.4, rx: 2.0, ry: 1.6, rz: 2.2, p: 2.0 },
+            { x: 0, y: 35.4, z: 14.6, rx: 1.6, ry: 2.4, rz: 1.8, p: 2.0 },
+            { x: 0, y: 32.0, z: 13.4, rx: 2.0, ry: 1.5, rz: 1.8, p: 2.0 },
+          ],
+          () => TONES.indigoDeep,
+          'scale',
+        );
+        // Subtle swept side mantle cheeks hugging bell rim organically
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 6.4, y: 35.8, z: 12.2, rx: 1.8, ry: 2.2, rz: 2.0, p: 2.05 },
+              { x: s * 8.4, y: 33.0, z: 9.8, rx: 1.5, ry: 1.6, rz: 1.8, p: 2.05 },
+            ],
+            MASK_SHADE,
+            'glaze',
+          );
         }
-      }
-    }
-  });
+        // Style B piercing electric-aqua `eye_luminous` (ID 33) framed cleanly in `eyelid_skin` (ID 31)
+        // ZERO emissive_rune inside or bordering the eye sockets!
+        h.placeForwardEyePair({
+          xStartAbs: EYE_SPEC.xStartAbs,
+          yEven: EYE_SPEC.yEven,
+          zCornea,
+          widthX: EYE_SPEC.widthX,
+          heightY: EYE_SPEC.heightY,
+          depthZ: EYE_SPEC.depthZ,
+          eyeStyle: 'luminous',
+          irisHex: PAL.irisHex,
+          glintHex: PAL.glintHex,
+          lidHex: PAL.lidHex,
+          browHex: PAL.browHex,
+        });
+      });
 
-  // 3. CENTRAL GLOWING ORAL STALK (`oral_stalk`, parented to `bell_dome`)
-  part('oral_stalk', 'bell_dome', [0, 29, 0], [-7, 13, -8], [7, 36, 11], (draw) => {
-    // Upper glowing stalk column connecting central nucleus down to oral mouth (stopped above y=20 to avoid jaw coplanar overlap)
-    draw.rod(
-      [
-        [0, 33.0, 0, 3.0],
-        [0, 27.5, 0, 3.4],
-        [0, 22.0, 0, 3.5],
-        [0, 19.5, 0, 3.1],
-      ],
-      shadeOralStalk,
-    );
-    // Sculpted oral mouth hood lofted with oralSculpt upper mask
-    oralPlug.draw(draw.loft, PALETTE.stalkDeep);
-    draw.loft(oralProfile, -2, 9, (x, y, z, v, u, depth) => {
-      if (z >= 4 && z <= 8 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const yRoof = 19 + (ax === 0 ? 2 : ax === 1 ? 1 : 0);
-        if (y < yRoof) return null;
-        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
-      }
-      return mouth.upper(x, y, z, v, u, depth);
-    });
-    for (let z = 0; z <= 3; z++) {
-      for (let y = 15; y <= 20; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
-    }
-  });
-
-  // 4. ARTICULATED LOWER ORAL FEEDING LOBE (`jaw`, parented to `oral_stalk`)
-  part('jaw', 'oral_stalk', hinge, [-5, 12, 0], [5, 19, 10], (draw) => {
-    // Inset TMJ hinge pin across the jaw pivot to avoid coplanar face-fighting with oral_stalk
-    draw.rod([[-1.0, 16.8, 2, 1.45], [1.0, 16.8, 2, 1.45]], mouth.meta.gum);
-    draw.loft(oralProfile, 3, 9, (x, y, z, v, u, depth) => {
-      if (z >= 4 && z <= 8 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const troughY = 15 - (ax === 0 ? 2 : ax === 1 ? 1 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
-      }
-      return mouth.lower(x, y, z, v, u, depth);
-    });
-  });
-
-  // 5-16. FOUR 3-SEGMENT FLEXIBLE VENOMOUS TENTACLES (`tentacle_{FL,FR,BL,BR}_{0,1,2}`), tips grounded at y = 0
-  // Stepped/nested segment radii eliminate coplanar z-fighting at joints and thicken lower stems against LOD1 thinning.
-  for (const { id, sx, sz } of TENTACLE_DIRS) {
-    const baseX = sx * 9;
-    const baseZ = sz * 9;
-    const midX = sx * 11;
-    const midZ = sz * 11;
-    const lowX = sx * 9;
-    const lowZ = sz * 9;
-    const tipX = sx * 10;
-    const tipZ = sz * 10;
-
-    const seg0 = `tentacle_${id}_0`;
-    const seg1 = `tentacle_${id}_1`;
-    const seg2 = `tentacle_${id}_2`;
-
-    // Upper ribbon tentacle segment (y = 17..28)
-    part(
-      seg0,
-      'bell_rim',
-      [baseX, 27, baseZ],
-      [Math.min(baseX, midX) - 4, 16, Math.min(baseZ, midZ) - 4],
-      [Math.max(baseX, midX) + 4, 29, Math.max(baseZ, midZ) + 4],
-      (draw) => {
-        draw.rod(
+      // 4. Central fluted glowing oral manubrium stalk (`oral_stalk`) cascading under bell
+      part('oral_stalk', 'bell_dome', [0, 29, 0], [-8, 10, -8], [8, 34, 8], 'scale', (h) => {
+        h.sculptChain(
           [
-            [baseX, 27.5, baseZ, 2.5],
-            [(baseX + midX) * 0.5, 22.5, (baseZ + midZ) * 0.5, 2.2],
-            [midX, 17.5, midZ, 2.05],
+            { x: 0, y: 31.4, z: 0, rx: 3.4, ry: 2.6, rz: 3.4, p: 2.05 },
+            { x: 0, y: 24.4, z: 0.4, rx: 3.8, ry: 3.0, rz: 3.8, p: 2.1 },
+            { x: 0, y: 17.6, z: -0.4, rx: 4.2, ry: 2.8, rz: 4.2, p: 2.15 },
+            { x: 0, y: 12.6, z: 0.2, rx: 2.4, ry: 1.9, rz: 2.4, p: 2.05 },
           ],
-          (x, y) => (y >= 25 ? PALETTE.tentacleDark : y % 3 === 0 ? PALETTE.nematocystCyan : PALETTE.tentacleMid),
+          (x, y, z, nx, ny, nz) => {
+            const twist = Math.sin(y * 0.45 + Math.atan2(z, x) * 4);
+            if (twist > 0.72 && y <= 25 && y >= 13) {
+              return { color: y <= 16 ? TONES.runeMagenta : TONES.runeCyan, mat: 'emissive_rune' };
+            }
+            return STALK_SHADE(x, y, z, nx, ny, nz);
+          },
+          'scale',
         );
-      },
-    );
+        // 4 swirling ruffled oral petal ribbons clinging along stalk flanks
+        for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          h.sculptChain(
+            [
+              { x: dx * 3.0, y: 27.0, z: dz * 3.0, rx: 1.3, ry: 1.6, rz: 1.3, p: 2.1 },
+              { x: dx * 4.4 - dz * 1.4, y: 19.6, z: dz * 4.4 + dx * 1.4, rx: 1.5, ry: 1.8, rz: 1.5, p: 2.1 },
+              { x: dx * 2.8, y: 13.6, z: dz * 2.8, rx: 1.2, ry: 1.4, rz: 1.2, p: 2.1 },
+            ],
+            (_x, y) => (y <= 15 ? TONES.stalkTip : TONES.stalkMid),
+            'glass',
+          );
+        }
+      });
 
-    // Mid undulating venomous whip segment (y = 8..18), nested inside seg0 joint to prevent z-fighting
-    part(
-      seg1,
-      seg0,
-      [midX, 17, midZ],
-      [Math.min(midX, lowX) - 4, 7, Math.min(midZ, lowZ) - 4],
-      [Math.max(midX, lowX) + 4, 19, Math.max(midZ, lowZ) + 4],
-      (draw) => {
-        draw.rod(
-          [
-            [midX, 17.2, midZ, 1.75],
-            [(midX + lowX) * 0.5 + sx * 0.8, 12.6, (midZ + lowZ) * 0.5 - sz * 0.5, 1.85],
-            [lowX, 8.6, lowZ, 1.75],
-          ],
-          (x, y) => (y % 4 === 0 ? PALETTE.nematocystMagenta : PALETTE.tentacleMid),
-        );
-      },
-    );
+      // 5. Four articulated sinuous helical trailing tentacles anchored flush at y = 0..2
+      for (let ti = 0; ti < TENTACLE_SPECS.length; ti += 1) {
+        const { id, sx, sz, angle, rBase } = TENTACLE_SPECS[ti];
+        const swirl = ti % 2 === 0 ? 1 : -1;
+        const bx = Math.cos(angle) * rBase;
+        const bz = Math.sin(angle) * rBase;
+        // True tangential helical S-curve reads gracefully from FRONT (+Z), SIDE (+X), and 3/4!
+        const mx1 = Math.cos(angle + swirl * 0.28) * (rBase + 2.4);
+        const mz1 = Math.sin(angle + swirl * 0.28) * (rBase + 2.4);
+        const mx2 = Math.cos(angle - swirl * 0.24) * (rBase - 1.6);
+        const mz2 = Math.sin(angle - swirl * 0.24) * (rBase - 1.6);
+        const tx = Math.cos(angle + swirl * 0.08) * (rBase + 0.6);
+        const tz = Math.sin(angle + swirl * 0.08) * (rBase + 0.6);
 
-    // Lower trailing stinging tip with thickened >=2-voxel stem and glowing paralytic bulb grounded flush at y = 0
-    part(
-      seg2,
-      seg1,
-      [lowX, 8, lowZ],
-      [Math.min(lowX, tipX) - 4, 0, Math.min(lowZ, tipZ) - 4],
-      [Math.max(lowX, tipX) + 4, 10, Math.max(lowZ, tipZ) + 4],
-      (draw) => {
-        draw.rod(
-          [
-            [lowX, 8.2, lowZ, 1.5],
-            [(lowX + tipX) * 0.5, 4.6, (lowZ + tipZ) * 0.5, 1.65],
-            [tipX, 1.6, tipZ, 1.75],
-          ],
-          (x, y) => (y <= 2 ? PALETTE.nematocystCyan : y % 3 === 0 ? PALETTE.nematocystMagenta : PALETTE.tentacleMid),
-        );
-        // Solid paralytic glowing cnidocyte pad touching y = 0 cleanly across both LOD0 and LOD1
-        for (let dx = -2; dx <= 2; dx++) {
-          for (let dz = -2; dz <= 2; dz++) {
-            if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
-            const isCenter = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
-            draw.point(tipX + dx, 0, tipZ + dz, isCenter ? PALETTE.cyanCore : PALETTE.nematocystCyan);
-            draw.point(tipX + dx, 1, tipZ + dz, PALETTE.nematocystCyan);
+        const loX = Math.floor(Math.min(bx, mx1, mx2, tx) - 4);
+        const hiX = Math.ceil(Math.max(bx, mx1, mx2, tx) + 4);
+        const loZ = Math.floor(Math.min(bz, mz1, mz2, tz) - 4);
+        const hiZ = Math.ceil(Math.max(bz, mz1, mz2, tz) + 4);
+
+        part(`tentacle_${id}`, 'bell_rim', [Math.round(bx), 28, Math.round(bz)], [loX, 0, loZ], [hiX, 31, hiZ], 'scale', (h) => {
+          h.sculptChain(
+            [
+              { x: bx, y: 28.8, z: bz, rx: 2.35, ry: 2.0, rz: 2.35, p: 2.1 },
+              { x: mx1, y: 21.0, z: mz1, rx: 2.05, ry: 1.9, rz: 2.05, p: 2.1 },
+              { x: mx2, y: 11.4, z: mz2, rx: 1.85, ry: 1.8, rz: 1.85, p: 2.1 },
+              { x: tx, y: 2.4, z: tz, rx: 1.8, ry: 1.8, rz: 1.8, p: 2.1 },
+            ],
+            (x, y, z, nx, ny, nz) => {
+              const band = Math.round(y) % 5;
+              if (band === 0 && y >= 5 && y <= 24) {
+                return { color: y % 2 === 0 ? TONES.runeCyan : TONES.runeMagenta, mat: 'emissive_rune' };
+              }
+              return TENTACLE_SHADE(x, y, z, nx, ny, nz);
+            },
+            'scale',
+          );
+          // Spaced glowing paralytic nematocyst beads along curved outer ribbon
+          for (const [ny, px, pz, col] of [
+            [23, mx1 + sx * 1.2, mz1 + sz * 0.7, TONES.runeCyan],
+            [16, (mx1 + mx2) * 0.5 + sx * 0.5, (mz1 + mz2) * 0.5 + sz * 0.8, TONES.runeMagenta],
+            [9, mx2 - sx * 0.9, mz2 - sz * 0.8, TONES.runeAquaCore],
+          ]) {
+            h.ellipsoid(px, ny, pz, 1.35, 1.25, 1.35, () => col, 'emissive_rune');
           }
-        }
-      },
-    );
-  }
+          // Graceful tapered luminous lotus-bulb anchor flush at y = 0..2 across LOD0 & LOD1
+          h.cylinderY(
+            tx,
+            0,
+            2,
+            tz,
+            2.15,
+            2.15,
+            (x, y, z) => {
+              const d = Math.hypot(x - tx, z - tz);
+              if (y === 0 && d <= 1.1) return { color: TONES.runeAquaCore, mat: 'emissive_rune' };
+              if (y <= 1) return { color: TONES.runeCyan, mat: 'emissive_rune' };
+              return TENTACLE_SHADE(x, y, z, 0, 1, 0);
+            },
+            'glaze',
+          );
+        });
+      }
+    },
+  });
 
-  const handle = model.complete();
   const baseAnimate = handle.animate.bind(handle);
-
-  // Graceful umbrella-pulse and phase-lagged trailing tentacle sway layered cleanly on top of aquatic rig
-  handle.animate = (timeSec, action = 'idle', dtSec) => {
-    const isPulse = action === 'pulse';
-    const resolved = resolveActionName(action);
-    const res = baseAnimate(timeSec, resolved, dtSec);
-    const t = Number.isFinite(timeSec) ? timeSec : 0;
-    const freq = isPulse
-      ? 2.8
-      : resolved === 'run' || resolved === 'attack' || resolved === 'special'
-        ? 3.2
-        : 1.7;
-    const pulse = Math.sin(t * freq);
-
-    const dome = handle.joints.bell_dome;
-    if (dome?.position && dome?.pivotLocal && (resolved === 'attack' || resolved === 'special' || resolved === 'bank' || resolved === 'hit_flinch' || resolved === 'stagger')) {
-      const minY = dome.pivotLocal.y - 0.015;
-      if (dome.position.y < minY) dome.position.y = minY;
+  handle.animate = (timeSec = 0, action = 'idle', dtSec) => {
+    const prev = activeIsPulse;
+    activeIsPulse = String(action || '').toLowerCase() === 'pulse';
+    try {
+      return baseAnimate(timeSec, resolveActionName(action), dtSec);
+    } finally {
+      activeIsPulse = prev;
     }
-    const rim = handle.joints.bell_rim;
-    const rimNode = rim?.group ?? rim;
-    if (rimNode?.scale?.set) {
-      const ampXZ = isPulse ? 0.11 : 0.06;
-      const ampY = isPulse ? 0.09 : 0.05;
-      const sXZ = 1 + pulse * ampXZ;
-      const sY = 1 - pulse * ampY;
-      rimNode.scale.set(sXZ, sY, sXZ);
-    }
-    const swayScale = isPulse ? 1.35 : resolved === 'attack' || resolved === 'bank' || resolved === 'hit_flinch' ? 0.65 : 1.0;
-    for (let i = 0; i < TENTACLE_DIRS.length; i++) {
-      const { id, sx, sz } = TENTACLE_DIRS[i];
-      const ph = i * 1.15;
-      const n0 = handle.joints[`tentacle_${id}_0`]?.group ?? handle.joints[`tentacle_${id}_0`];
-      const n1 = handle.joints[`tentacle_${id}_1`]?.group ?? handle.joints[`tentacle_${id}_1`];
-      const n2 = handle.joints[`tentacle_${id}_2`]?.group ?? handle.joints[`tentacle_${id}_2`];
-      if (n0?.rotation) {
-        n0.rotation.x = Math.sin(t * freq - 0.3 + ph) * 0.14 * swayScale * sz;
-        n0.rotation.z = Math.cos(t * freq - 0.3 + ph) * 0.14 * swayScale * sx;
-      }
-      if (n1?.rotation) {
-        n1.rotation.x = Math.sin(t * freq - 0.9 + ph) * 0.2 * swayScale * sz;
-        n1.rotation.z = Math.cos(t * freq - 0.9 + ph) * 0.2 * swayScale * sx;
-      }
-      if (n2?.rotation) {
-        n2.rotation.x = Math.sin(t * freq - 1.5 + ph) * 0.26 * swayScale * sz;
-        n2.rotation.z = Math.cos(t * freq - 1.5 + ph) * 0.26 * swayScale * sx;
-      }
-    }
-    return res;
   };
 
   if (typeof handle.bindMotion === 'function') {
@@ -534,21 +588,14 @@ export function buildVisual(ctx = {}) {
       return ctrl;
     };
   }
+
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
-  handle.eyelessReason = EYELESS_REASON;
+  handle.eyeless = false;
+  handle.eyelessReason = null;
   handle.eyeSockets = EYE_SOCKETS;
   handle.expressionSpec = EXPRESSION_SPEC;
   handle.speciesTaxonomy = SPECIES_TAXONOMY;
-
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
   return handle;
 }
 
@@ -557,15 +604,15 @@ export function build(ctx = {}) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.46, y: 0, z: -0.46 }),
-  max: Object.freeze({ x: 0.46, y: 1.24, z: 0.46 }),
+  min: Object.freeze({ x: -0.475, y: 0, z: -0.475 }),
+  max: Object.freeze({ x: 0.475, y: 1.25, z: 0.475 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({
   type: 'capsule',
   radius: 0.44,
-  height: 1.24,
-  center: Object.freeze({ x: 0, y: 0.62, z: 0 }),
+  height: 1.25,
+  center: Object.freeze({ x: 0, y: 0.625, z: 0 }),
 });
 
 export function createInstance() {
@@ -573,7 +620,7 @@ export function createInstance() {
     id: ITEM_ID,
     name: '幽荧浮母',
     nameEn: 'Gloomglow Drift Medusa',
-    lore: '随地下潮湿气流与暗窟洋流漂浮的发光水母魔兽，穹顶钟状暗靛紫伞盖脉动着青紫荧光脉络，中央魔核与垂落分段毒触须泛着麻痹微光，击穿魔核即可令其坠落。',
+    lore: '随地下潮湿气流与暗窟洋流漂浮的发光水母魔兽，穹顶钟状暗靛紫半透明伞盖脉动着八道青紫荧光脉络，前冠生有一对幽蓝发光单眼，中央魔核与垂落毒触须泛着麻痹微光，击穿魔核即可令其坠落。',
     tags: ['monster', 'ecology', 'cnidarian', 'gloomglow_medusa', 'floating_core', 'bioluminescent'],
     icon: `icon_${ITEM_ID}`,
     rigCategory: 'serpentine_aquatic',
@@ -619,7 +666,7 @@ export const ASSET_ENTRY = Object.freeze({
   i18nLoreKey: `pack.c6_mh_ecology.${ITEM_ID}.lore`,
   name: '幽荧浮母',
   nameEn: 'Gloomglow Drift Medusa',
-  lore: '随地下潮湿气流与暗窟洋流漂浮的发光水母魔兽，穹顶钟状暗靛紫伞盖脉动着青紫荧光脉络，中央魔核与垂落分段毒触须泛着麻痹微光，击穿魔核即可令其坠落。',
+  lore: '随地下潮湿气流与暗窟洋流漂浮的发光水母魔兽，穹顶钟状暗靛紫半透明伞盖脉动着八道青紫荧光脉络，前冠生有一对幽蓝发光单眼，中央魔核与垂落毒触须泛着麻痹微光，击穿魔核即可令其坠落。',
   category: 'monster',
   subCategory: 'floating_cnidarian_monster',
   domain: 'monsters',
@@ -644,19 +691,26 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   eyeProfile: EYE_PROFILE,
-  eyelessReason: EYELESS_REASON,
+  eyelessReason: null,
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile,
   motionFit,
   availableActions,
+  budget: Object.freeze({
+    category: 'monster',
+    geometryMode: 'greedy_micro_voxel',
+    voxelSizeMeters: VOXEL_SIZE_M,
+    sharedMaterialKeys: Object.freeze([...MATERIAL_KEYS]),
+    usesSmoothPrimitives: false,
+  }),
   creatureMeta: Object.freeze({
     rigCategory: 'serpentine_aquatic',
     sizeTier: 'large_beast',
-    bodySizeM: 1.24,
-    withersHeightM: 1.24,
-    shoulderHeightM: 1.24,
+    bodySizeM: 1.25,
+    withersHeightM: 1.25,
+    shoulderHeightM: 1.25,
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     animateStates: availableActions,
@@ -667,5 +721,4 @@ export const ASSET_ENTRY = Object.freeze({
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;

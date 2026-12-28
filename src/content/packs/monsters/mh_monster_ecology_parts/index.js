@@ -423,7 +423,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_cragback_lizard: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.605, y: 0.0, z: -1.474 }), max: Object.freeze({ x: 0.605, y: 0.814, z: 1.474 }) }) }),
   c6_mhe_frosthorn_stag: Object.freeze({ mod: _p2Mod2, creature: true, vs: 0.014, bounds: Object.freeze({ min: Object.freeze({ x: -0.66, y: 0.0, z: -0.984 }), max: Object.freeze({ x: 0.66, y: 2.256, z: 0.984 }) }) }),
   c6_mhe_gale_crest_hawk: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.451, y: 0.0, z: -0.902 }), max: Object.freeze({ x: 0.451, y: 1.342, z: 0.902 }) }) }),
-  c6_mhe_gloomglow_medusa: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.4625, y: 0.0, z: -0.4625 }), max: Object.freeze({ x: 0.4625, y: 1.225, z: 0.4625 }) }) }),
+  c6_mhe_gloomglow_medusa: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.4625, y: 0.0, z: -0.4625 }), max: Object.freeze({ x: 0.4625, y: 1.25, z: 0.4625 }) }) }),
   c6_mhe_goldhorn_sandwyrm: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.6325, y: 0.0, z: -1.702 }), max: Object.freeze({ x: 0.6325, y: 0.805, z: 1.702 }) }) }),
   c6_mhe_greywing_stonebeast: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.764, y: 0.0, z: -1.188 }), max: Object.freeze({ x: 1.764, y: 1.632, z: 1.188 }) }) }),
   c6_mhe_ironscale_pangolin: Object.freeze({ mod: _p2Mod7, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.341, y: 0.0, z: -1.056 }), max: Object.freeze({ x: 0.341, y: 0.748, z: 1.056 }) }) }),
@@ -468,10 +468,6 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_track_jadescale_waterbeast: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([67, 26, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.67, y: 0, z: -0.67 }), max: Object.freeze({ x: 0.67, y: 0.52, z: 0.67 }) }) }),
   c6_mhe_track_silversilk_spider: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([69, 47, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.69, y: 0, z: -0.67 }), max: Object.freeze({ x: 0.69, y: 0.94, z: 0.67 }) }) }),
 });
-const _w26dBasePack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
-
-// Wave-26D eyelessWaiver live metadata forwarding
-const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c6_mhe_gloomglow_medusa' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
-export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 export default pack;
 

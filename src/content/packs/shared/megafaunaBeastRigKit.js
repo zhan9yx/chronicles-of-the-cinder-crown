@@ -1020,9 +1020,29 @@ export function buildMegafaunaEntry({
   creatureFamily = null,
   variantMatrix = null,
   saddleSeat = null,
+  colliders = null,
   tags = [],
   buildVisual,
 }) {
+  const normalizedTags = Object.freeze(
+    Array.isArray(tags) && tags.length > 0
+      ? tags.filter((t) => typeof t === 'string' && t.trim().length > 0)
+      : [category, rigCategory, 'creature'],
+  );
+  const normalizedColliders = Object.freeze(
+    Array.isArray(colliders) && colliders.length > 0
+      ? colliders
+      : [
+          Object.freeze({
+            id: `${id}_body_aabb`,
+            kind: 'aabb',
+            isTrigger: false,
+            floorId: 0,
+            revision: 1,
+            bounds,
+          }),
+        ],
+  );
   const sockets = [];
   if (saddleSeat) {
     sockets.push(
@@ -1036,6 +1056,7 @@ export function buildMegafaunaEntry({
       }),
     );
   }
+  const frozenSockets = Object.freeze(sockets);
   const createInstance = () =>
     new ArticulatedCreatureSculptBase({
       id,
@@ -1043,7 +1064,7 @@ export function buildMegafaunaEntry({
       nameEn,
       lore,
       icon: `icon_${id}`,
-      tags: [...tags],
+      tags: [...normalizedTags],
       rigCategory,
       voxelSize: vs,
       buildRigFn() {
@@ -1062,13 +1083,18 @@ export function buildMegafaunaEntry({
     nameEn,
     lore,
     category,
+    domain: 'fauna',
+    baseClass: 'ArticulatedCreatureSculptBase',
     craftTier: MASTER,
+    tags: normalizedTags,
     units: CANONICAL_UNITS.length,
     upAxis: CANONICAL_COORDINATES.up,
     forwardAxis: CANONICAL_COORDINATES.characterForward,
     pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
     voxelSizeMeters: vs,
     bounds,
+    colliders: normalizedColliders,
+    sockets: frozenSockets,
     budget: Object.freeze({
       category,
       geometryMode: 'greedy_micro_voxel',
@@ -1079,13 +1105,14 @@ export function buildMegafaunaEntry({
     creatureMeta: Object.freeze({
       rigCategory,
       voxelSizeMeters: vs,
-      sockets: Object.freeze(sockets),
-      saddleSocket: sockets[0] ?? null,
+      sockets: frozenSockets,
+      colliders: normalizedColliders,
+      saddleSocket: frozenSockets[0] ?? null,
       animateStates: availableActions,
       motionFit,
       eyeProfile,
     }),
-    saddleSocket: sockets[0] ?? null,
+    saddleSocket: frozenSockets[0] ?? null,
     ...(creatureFamily ? { creatureFamily } : {}),
     ...(variantMatrix ? { variantMatrix } : {}),
     availableActions,

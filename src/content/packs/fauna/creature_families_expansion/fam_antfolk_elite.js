@@ -1,179 +1,52 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_antfolk_elite.js
- * Session 5 Phase 4 (Wave P4F02 / Seat neon04) standalone Creature V3.2 module:
- * `cfam_antfolk_elite` (pack_fauna_creature_families_expansion).
+ * Wave CR-03 clean rebuild using `mythicHumanoidRigKit.js` (`0.024m/v`).
  *
- * Antfolk Nestguard Elite (蚂人护巢重卫):
- * - Heavy subterranean/canyon/desert/mine soldier-ant defender sculpted with
- *   `VoxelV3RigKernel`, `AnatomyLoft`, and `JointConstraints` (direct voxel
- *   mandible sculpting): thick obsidian and
- *   burnished-copper spiked chitinous armor plates, high-crested soldier-ant
- *   head carapace with serrated voxel mandibles, multifaceted amber compound
- *   eyes, segmented elbowed antennae (`ear_L`, `ear_R`), glowing amber
- *   pheromone glands along the thorax and segmented gaster (`tail_0` ->
- *   `tail_1` -> `tail_2`), and dorsal carapace spines.
- * - Powerful armored bipedal insectoid limbs (`arm_{L,R}_{upper,lower}`,
- *   `leg_{L,R}_{upper,lower}`, `foot_{L,R}`) with strict `L = -X, R = +X`
- *   mirroring, 3-pronged chitinous feet resting strictly flush at y = 0,
- *   detachable gear sockets (`hand.R`, `hand.L`, `back.high`, `head`), and
- *   `motionFit` (`preset: 'humanoid'`).
+ * Asset: `cfam_antfolk_elite` (蚂人护巢重卫 / Antfolk Nestguard Elite)
+ * Royal antfolk carapace paladin / hive guardian (~2.30m tall):
+ * - Broad-shouldered gilded obsidian-crimson armored thorax (`scale`/`forged_metal`/`brass`),
+ *   flared dorsal carapace crest, glowing amber pheromone vents (`emissive_rune`), and
+ *   massive striped royal rear gaster abdomen (`tail_0`/`tail_1`/`tail_2`).
+ * - Angular royal soldier-ant skull with flared cheek guards, gilded sagittal crest,
+ *   interlocked golden-edged serrated mandibles (`ashlar`/`brass`), sweeping plumed
+ *   antennae, and bright golden Style A `eye_cornea` (ID 30) compound eyes framed in
+ *   crisp `eyelid_skin` (ID 31) brows (0.00v drift, symmetric LOD1 survival).
+ * - Heavy paladin arms wielding a sculpted royal chitin tower shield (`arm_L_lower`) and
+ *   an imposing curved chitin glaive (`arm_R_lower`), armored chitin legs grounded at
+ *   `y = 0..2`. Live sockets: `hand.R`, `hand.L`, `back.high`, `head`. Honors all 18 looks.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "arachnid_insect",
-  archetype: "agile_biped",
-  intelligenceTier: "Medium",
-  dignityTier: "StoicConstruct",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#3a241c",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.3,
-      eyeGlowHex: "#f0a830",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.16,
-        0.04,
-        0.08
-      ],
-      "max": [
-        -0.12,
-        0.12,
-        0.16
-      ]
-    },
-    "center": [
-      -0.14,
-      0.08,
-      0.12
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.02,
-    "pupilShape": "Compound",
-    "irisHex": "#d48b28",
-    "eyelidHex": "#261410",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.12,
-        0.04,
-        0.08
-      ],
-      "max": [
-        0.16,
-        0.12,
-        0.16
-      ]
-    },
-    "center": [
-      0.14,
-      0.08,
-      0.12
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.02,
-    "pupilShape": "Compound",
-    "irisHex": "#d48b28",
-    "eyelidHex": "#261410",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  buildMythicEntry,
+  buildMythicHumanoidRig,
+  computeForwardEyeSockets,
+  createMythicExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/mythicHumanoidRigKit.js';
 
 export const ASSET_ID = 'cfam_antfolk_elite';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
-export const VOXEL_SIZE = 0.02;
+export const VOXEL_SIZE = 0.024;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'scale',
+  'forged_metal',
+  'brass',
+  'emissive_rune',
+  'eye_cornea',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['elite', 'nestguard', 'broodwarden']);
 const FORMS = Object.freeze(['base', 'spiked_crest']);
@@ -229,7 +102,6 @@ export const CREATURE_FAMILY = Object.freeze({
   looks: Object.freeze(EXPLICIT_LOOKS),
 });
 
-// Strictly whitelisted from CreatureActions.actionNames
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -250,71 +122,6 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-export const MOTION_PROFILE = Object.freeze({
-  archetype: 'biped',
-  idle: 'guard',
-  strideHz: 1.5,
-  sway: 0.052,
-  lateral: 0.02,
-  counter: 0.088,
-  tailLag: 0.48,
-  crestLag: 0.24,
-  breathHz: 0.42,
-  breath: 0.008,
-  curiosity: 0.16,
-  windup: 0.44,
-  strike: 0.19,
-  recovery: 0.48,
-  anatomicalPreset: 'humanoid',
-  bendSign: 1,
-  attackStyle: 'shield_bash',
-  intelligenceTier: 'Medium',
-  emergentActions: Object.freeze(['groom', 'doze']),
-  eyeProfile: Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
-});
-
-const UP_VEC = Object.freeze([0, 1, 0]);
-const FWD_VEC = Object.freeze([0, 0, 1]);
-
-// Chitinous tarsal foot pivot sits at y = 6 voxels (0.12m); claws & sole rest strictly flush at y = 0.
-// Head pivot sits at [0, 92, 6]; mandible pincer tips sit at [0, 84, 29] -> local [0, -8, 23] vox.
-export const motionFit = Object.freeze({
-  version: 1,
-  preset: 'humanoid',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([0, -8 * VOXEL_SIZE, 23 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
-});
-
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: 0.25,
-  nightGlow: 0.0,
-  moodTint: 'amber',
-});
-
 export const INTELLIGENCE_TIER = 'Medium';
 
 export const EMERGENT_PRIMITIVES = Object.freeze([
@@ -324,27 +131,164 @@ export const EMERGENT_PRIMITIVES = Object.freeze([
   'flee_panic',
 ]);
 
-// Paint shaders (ALWAYS invoked immediately with (x, y, z) to produce integer hex colors)
-const chitinObsidianPaint = paint('scale', 0x1d191e);
-const chitinDeepPaint = paint('scale', 0x2c2224);
-const copperArmorPaint = paint('metal', 0x9c4a26);
-const copperBrightPaint = paint('metal', 0xc76b38);
-const bronzeRimPaint = paint('metal', 0x73351c);
-const ochreCarapacePaint = paint('scale', 0x6e4326);
-const jointMembranePaint = paint('plaster', 0x4a342c);
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Compound',
+  nocturnalDilate: 0.25,
+  nightGlow: 0.0,
+  moodTint: 'amber',
+});
 
-const PAL = Object.freeze({
-  // Glowing amber pheromone glands & faceted compound eyes
-  amberCore: 0xffe066,
-  amberGlow: 0xffa61a,
-  amberDeep: 0xd96b08,
-  // Heavy serrated mandible blades & chitin spikes
-  mandibleEdge: 0xe6d4bc,
-  mandibleMid: 0x5c3424,
-  spikeDark: 0x161216,
-  spikeTip: 0xd8c3a5,
-  // Compound eye dark facet rim
-  eyeFacetDark: 0x29120a,
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.44,
+  sway: 0.048,
+  lateral: 0.020,
+  counter: 0.082,
+  tailLag: 0.44,
+  crestLag: 0.22,
+  breathHz: 0.42,
+  breath: 0.002,
+  curiosity: 0.16,
+  windup: 0.42,
+  strike: 0.19,
+  recovery: 0.46,
+  anatomicalPreset: 'humanoid',
+  bendSign: 1,
+  attackStyle: 'shield_bash',
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: Object.freeze(['groom', 'doze']),
+  eyeProfile: EYE_PROFILE,
+});
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'arachnid_insect',
+  archetype: 'agile_biped',
+  intelligenceTier: INTELLIGENCE_TIER,
+  dignityTier: 'StoicConstruct',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+const HEAD_PIVOT = Object.freeze([0, 79, 4]);
+const HEAD_LO_RAW = Object.freeze([-18, 72, -10]);
+const _HEAD_LO_CHECK = evenLo(HEAD_LO_RAW[2]); // -10 even -> zCornea 13 odd pairs [12, 13]
+
+const EYE_CFG = Object.freeze({
+  xStartAbs: 3,
+  yEven: 78,
+  zCornea: 13,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 2,
+  eyeStyle: 'cornea',
+  irisHex: 0xf8c642,
+  pupilHex: 0x261408,
+  glintHex: 0xfffce8,
+  lidHex: 0x2e1410,
+  browHex: 0x1c0a08,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VOXEL_SIZE,
+  xStartAbs: EYE_CFG.xStartAbs,
+  yEven: EYE_CFG.yEven,
+  zCornea: EYE_CFG.zCornea,
+  widthX: EYE_CFG.widthX,
+  heightY: EYE_CFG.heightY,
+  eyeStyle: EYE_CFG.eyeStyle,
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'Compound',
+  nocturnal: false,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMythicExpressionSpec({
+  vs: VOXEL_SIZE,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#2e1410',
+  lashHex: '#1c0a08',
+  lipHex: '#421e18',
+  backingHex: '#180c0a',
+  eyeGlow01: 0.30,
+  eyeGlowHex: '#f8c642',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -5.0 * VS, 2.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -5.0 * VS, 2.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -4.0 * VS, 17.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'back',
+      bone: 'torso',
+      at: Object.freeze([0, 16.0 * VS, -7.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'seat',
+      bone: 'pelvis',
+      at: Object.freeze([0, 0, -2.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.024, -0.36, 0.144]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.024, -0.36, 0.144]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0.0, 0.432, -0.24]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0.0, 0.312, 0.024]) }),
+]);
+
+const ELITE_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', true, { rx: [-0.18, 0.20], ry: [-0.26, 0.26], rz: [-0.14, 0.14], bend: 0.30 }),
+  torso: jointLimits('torso', false, { rx: [-0.16, 0.20], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.28 }),
+  neck: jointLimits('neck', false, { rx: [-0.26, 0.34], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.44 }),
+  head: jointLimits('head', false, { rx: [-0.28, 0.38], ry: [-0.42, 0.42], rz: [-0.20, 0.20], bend: 0.48 }),
+  tail_0: jointLimits('tail', false, { rx: [-0.18, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.32 }),
+  tail_1: jointLimits('tail', false, { rx: [-0.18, 0.18], ry: [-0.32, 0.32], rz: [-0.14, 0.14], bend: 0.36 }),
+  tail_2: jointLimits('tail', false, { rx: [-0.20, 0.20], ry: [-0.36, 0.36], rz: [-0.16, 0.16], bend: 0.40 }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.24], bend: 0.72 }),
+  arm_L_lower: jointLimits('elbow', false, { rx: [-0.72, 0.20], ry: [-0.20, 0.20], rz: [-0.16, 0.16], bend: 0.68 }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.24, 0.34], bend: 0.72 }),
+  arm_R_lower: jointLimits('elbow', false, { rx: [-0.72, 0.20], ry: [-0.20, 0.20], rz: [-0.16, 0.16], bend: 0.68 }),
+  leg_L_upper: jointLimits('hip', false, { rx: [-0.58, 0.60], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.62 }),
+  leg_L_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.72 }),
+  foot_L: jointLimits('ankle', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.38 }),
+  leg_R_upper: jointLimits('hip', false, { rx: [-0.58, 0.60], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.62 }),
+  leg_R_lower: jointLimits('knee', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.72 }),
+  foot_R: jointLimits('ankle', false, { rx: [-0.36, 0.36], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.38 }),
 });
 
 function normalizeLook(raw) {
@@ -355,649 +299,647 @@ function normalizeLook(raw) {
   return { familyId: 'antfolk', rank, specialty: null, form, regional };
 }
 
-function hash3(x, y, z) {
-  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
+function makeShaders(regional) {
+  const isCanyon = regional === 'canyon_ochre';
+  const isMine = regional === 'mine_soot';
 
-function makeChitinShaders(look) {
-  const isCanyon = look.regional === 'canyon_ochre';
-  const isMine = look.regional === 'mine_soot';
+  const chitLit = makeTone('fur', isCanyon ? 0xa6532c : isMine ? 0x5c2426 : 0x7c262a, 0.016);
+  const chitMain = makeTone('fur', isCanyon ? 0x6f331c : isMine ? 0x35181c : 0x4b151a, 0.018);
+  const chitShade = makeTone('fur', isCanyon ? 0x3b1a10 : isMine ? 0x1a1216 : 0x260c12, 0.016);
 
-  const shadeCarapace = (x, y, z, ny = 0, nx = 0) => {
-    const n = hash3(x, y, z);
-    // Glowing amber pheromone gland vents on upper sternum & thoracic seams
-    if (z >= 6 && Math.abs(x) <= 5 && (y === 74 || y === 66 || y === 58)) {
-      return Math.abs(x) <= 2 ? PAL.amberCore : PAL.amberGlow;
-    }
-    // Layered copper-bronze thoracic armor rims
-    if (z >= 5 && Math.abs(x) <= 10 && (y % 6 === 0)) {
-      return n > 0.45 ? copperBrightPaint(x, y, z) : copperArmorPaint(x, y, z);
-    }
-    if (isCanyon && Math.abs(nx) > 0.45) {
-      return n > 0.5 ? ochreCarapacePaint(x, y, z) : copperArmorPaint(x, y, z);
-    }
-    if (isMine && ny > 0.25) {
-      return chitinObsidianPaint(x, y, z);
-    }
-    if (ny > 0.55 || Math.abs(nx) > 0.72) {
-      return n > 0.48 ? chitinObsidianPaint(x, y, z) : chitinDeepPaint(x, y, z);
-    }
-    return n > 0.48 ? copperArmorPaint(x, y, z) : chitinDeepPaint(x, y, z);
-  };
+  const metalLit = makeTone('metal', isCanyon ? 0x7f6c5c : isMine ? 0x565c66 : 0x4d4654, 0.016);
+  const metalMain = makeTone('metal', isCanyon ? 0x4b3d34 : isMine ? 0x2f333b : 0x28222e, 0.018);
+  const metalShade = makeTone('metal', isCanyon ? 0x2a201b : isMine ? 0x1a1d24 : 0x17131d, 0.014);
 
-  const shadeGaster = (x, y, z, ny = 0) => {
-    const n = hash3(x, y, z);
-    // Banded armored tergites with glowing amber pheromone seams
-    const band = Math.abs(Math.round(z)) % 7;
-    if (band === 0 && ny > -0.25) {
-      return Math.abs(x) <= 4 ? PAL.amberCore : PAL.amberGlow;
-    }
-    if (band === 1 || band === 6) {
-      return n > 0.5 ? copperBrightPaint(x, y, z) : bronzeRimPaint(x, y, z);
-    }
-    if (ny < -0.45) {
-      return jointMembranePaint(x, y, z);
-    }
-    return n > 0.5 ? chitinObsidianPaint(x, y, z) : chitinDeepPaint(x, y, z);
-  };
+  const goldLit = makeTone('metal', isCanyon ? 0xf8d87a : 0xf4ca62, 0.016);
+  const goldMain = makeTone('metal', isCanyon ? 0xd29c3a : 0xc89234, 0.018);
+  const goldShade = makeTone('metal', 0x7c5218, 0.016);
 
-  const shadeLimb = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (y <= 8) return chitinObsidianPaint(x, y, z);
-    if (y % 5 === 0) return copperArmorPaint(x, y, z);
-    return n > 0.5 ? chitinDeepPaint(x, y, z) : chitinObsidianPaint(x, y, z);
-  };
+  const boneLit = makeTone('ashlar', 0xf0e4cd, 0.014);
+  const boneMain = makeTone('ashlar', 0xc9b596, 0.016);
+  const boneShade = makeTone('ashlar', 0x7a6852, 0.014);
 
-  return { shadeCarapace, shadeGaster, shadeLimb };
-}
+  const runeCore = makeTone('ashlar', 0xffe880, 0.012);
+  const runeGlow = makeTone('ashlar', 0xf59e1e, 0.014);
+  const mouthDark = makeTone('plaster', 0x1c0b0e, 0.010);
 
-// Sturdy armored insectoid neck connecting thorax to crested soldier-ant head (z = -5..10)
-const NECK_PROFILE = axialProfile([
-  [-5, 81.0, 6.4, 6.0],
-  [-1, 84.0, 5.8, 5.6],
-  [3, 87.5, 5.4, 5.2],
-  [7, 90.5, 5.2, 5.0],
-  [10, 92.0, 5.0, 4.8],
-]);
-
-// Heavy segmented bulbous ant gaster/abdomen projecting behind the pelvis (z = -46..-2)
-const GASTER_PROFILE = axialProfile([
-  [-46, 33.0, 2.2, 2.4],
-  [-40, 36.5, 6.6, 6.2],
-  [-32, 40.5, 10.2, 9.2],
-  [-24, 42.5, 10.6, 9.6],
-  [-16, 43.5, 8.6, 7.8],
-  [-10, 44.5, 6.4, 6.0],
-  [-2, 45.5, 7.2, 6.6],
-]);
-
-function buildJointLimits() {
   return {
-    torso: jointLimits('torso', false, { rx: [-0.16, 0.2], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.22 }),
-    neck_0: jointLimits('neck_0', false, { rx: [-0.24, 0.38], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.32 }),
-    head: jointLimits('head', false, { rx: [-0.24, 0.38], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.34 }),
-    mandible_L: jointLimits('mandible_L', false, { rx: [-0.14, 0.14], ry: [-0.28, 0.22], rz: [-0.12, 0.12] }),
-    mandible_R: jointLimits('mandible_R', false, { rx: [-0.14, 0.14], ry: [-0.22, 0.28], rz: [-0.12, 0.12] }),
-    // Segmented elbowed soldier-ant antennae
-    ear_L: jointLimits('ear_L', false, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-    ear_R: jointLimits('ear_R', false, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-    // Heavy segmented ant gaster (`tail_0` -> `tail_1` -> `tail_2`)
-    tail_0: jointLimits('tail_0', false, { rx: [-0.18, 0.18], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.28 }),
-    tail_1: jointLimits('tail_1', false, { rx: [-0.18, 0.18], ry: [-0.32, 0.32], rz: [-0.14, 0.14], bend: 0.32 }),
-    tail_2: jointLimits('tail_2', false, { rx: [-0.2, 0.2], ry: [-0.36, 0.36], rz: [-0.16, 0.16], bend: 0.36 }),
-    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.64, 0.64], ry: [-0.3, 0.3], rz: [-0.26, 0.26], bend: 0.5 }),
-    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-0.68, 0.24], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.48 }),
-    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.64, 0.64], ry: [-0.3, 0.3], rz: [-0.26, 0.26], bend: 0.5 }),
-    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.68, 0.24], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.48 }),
-    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.56, 0.6], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.46 }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
-    foot_L: jointLimits('foot_L', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.34 }),
-    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.56, 0.6], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.46 }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.7], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.46 }),
-    foot_R: jointLimits('foot_R', false, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.34 }),
-  };
-}
-
-function drawChitinSpike(draw, x0, y0, z0, dx, dy, dz, baseR) {
-  for (let i = 0; i <= 5; i++) {
-    const t = i / 5;
-    const cx = Math.round(x0 + dx * t);
-    const cy = Math.round(y0 + dy * t);
-    const cz = Math.round(z0 + dz * t);
-    const r = Math.max(0, Math.round(baseR * (1 - t * 0.85)));
-    const col = i >= 4 ? PAL.spikeTip : i >= 2 ? copperArmorPaint(cx, cy, cz) : PAL.spikeDark;
-    for (let ox = -r; ox <= r; ox++) {
-      for (let oz = -r; oz <= r; oz++) {
-        if (Math.abs(ox) + Math.abs(oz) <= r + 1) {
-          draw.point(cx + ox, cy, cz + oz, col);
-        }
+    carapace: makeSegmentedShader({
+      lit: chitLit,
+      main: chitMain,
+      shade: chitShade,
+      accent: goldLit,
+      litThreshold: 0.34,
+      shadeThreshold: -0.24,
+      mat: 'scale',
+    }),
+    scaleArmor: makeSegmentedShader({
+      lit: metalLit,
+      main: metalMain,
+      shade: metalShade,
+      litThreshold: 0.32,
+      shadeThreshold: -0.28,
+      mat: 'scale',
+    }),
+    scaleGold: makeSegmentedShader({
+      lit: goldLit,
+      main: goldMain,
+      shade: goldShade,
+      litThreshold: 0.30,
+      shadeThreshold: -0.26,
+      mat: 'scale',
+    }),
+    scaleBone: makeSegmentedShader({
+      lit: boneLit,
+      main: boneMain,
+      shade: boneShade,
+      litThreshold: 0.30,
+      shadeThreshold: -0.26,
+      mat: 'scale',
+    }),
+    metalCarapace: makeSegmentedShader({
+      lit: chitLit,
+      main: chitMain,
+      shade: chitShade,
+      litThreshold: 0.34,
+      shadeThreshold: -0.24,
+      mat: 'forged_metal',
+    }),
+    metalBone: makeSegmentedShader({
+      lit: boneLit,
+      main: boneMain,
+      shade: boneShade,
+      litThreshold: 0.30,
+      shadeThreshold: -0.26,
+      mat: 'forged_metal',
+    }),
+    armor: makeSegmentedShader({
+      lit: metalLit,
+      main: metalMain,
+      shade: metalShade,
+      litThreshold: 0.32,
+      shadeThreshold: -0.28,
+      mat: 'forged_metal',
+    }),
+    gold: makeSegmentedShader({
+      lit: goldLit,
+      main: goldMain,
+      shade: goldShade,
+      litThreshold: 0.30,
+      shadeThreshold: -0.26,
+      mat: 'brass',
+    }),
+    bone: makeSegmentedShader({
+      lit: boneLit,
+      main: boneMain,
+      shade: boneShade,
+      litThreshold: 0.30,
+      shadeThreshold: -0.26,
+      mat: 'ashlar',
+    }),
+    rune: makeSegmentedShader({
+      lit: runeCore,
+      main: runeGlow,
+      shade: runeGlow,
+      litThreshold: 0.15,
+      shadeThreshold: -0.60,
+      mat: 'emissive_rune',
+    }),
+    scaleRune: makeSegmentedShader({
+      lit: runeCore,
+      main: runeGlow,
+      shade: runeGlow,
+      litThreshold: 0.15,
+      shadeThreshold: -0.60,
+      mat: 'scale',
+    }),
+    gasterBand: (x, y, z, nx, ny) => {
+      const stripe = Math.abs(Math.round(z)) % 6;
+      if (stripe === 0 && ny > -0.20 && Math.abs(x) <= 5) {
+        return { color: Math.abs(x) <= 2 ? runeCore(x, y, z) : runeGlow(x, y, z), mat: 'brass' };
       }
-    }
-  }
+      if (stripe === 1 || stripe === 5) {
+        return { color: ny > 0.25 ? goldLit(x, y, z) : goldMain(x, y, z), mat: 'brass' };
+      }
+      if (ny < -0.35) {
+        return { color: metalShade(x, y, z), mat: 'scale' };
+      }
+      return { color: ny > 0.32 ? chitLit(x, y, z) : chitMain(x, y, z), mat: 'scale' };
+    },
+    mouthDark,
+    goldLit,
+    goldMain,
+    boneLit,
+    metalLit,
+  };
 }
 
 function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const look = normalizeLook(ctx.look);
-  const rigCtx = { ...ctx, lodLevel };
-  const { shadeCarapace, shadeGaster, shadeLimb } = makeChitinShaders(look);
+  const isCtx = id && typeof id === 'object';
+  const resolvedId = isCtx ? ASSET_ID : (id || ASSET_ID);
+  const resolvedCtx = isCtx ? id : ctx;
+  const look = normalizeLook(resolvedCtx.look);
   const isNestguard = look.rank === 'nestguard';
   const isBroodwarden = look.rank === 'broodwarden';
   const isSpikedCrest = look.form === 'spiked_crest';
+  const sh = makeShaders(look.regional);
 
-  const neck0Plug = loftSocketPlug(NECK_PROFILE, 0, -1, 0.32, 3);
-  const tail0Plug = loftSocketPlug(GASTER_PROFILE, -10, 1, 0.4, 3);
-  const tail1Plug = loftSocketPlug(GASTER_PROFILE, -20, 1, 0.44, 3);
-  const tail2Plug = loftSocketPlug(GASTER_PROFILE, -34, 1, 0.48, 3);
-
-  const model = rig(id, VOXEL_SIZE, 'biped', rigCtx, {
-    limits: buildJointLimits(),
-    motionFit,
+  const handle = buildMythicHumanoidRig({
+    id: resolvedId,
+    voxelSizeMeters: Number.isFinite(resolvedCtx.voxelSizeMeters) ? resolvedCtx.voxelSizeMeters : VOXEL_SIZE,
+    archetype: 'biped',
+    ctx: resolvedCtx,
     motionProfile: MOTION_PROFILE,
+    motionFit: resolvedCtx.motionFit ?? motionFit,
     availableActions: AVAILABLE_ACTIONS,
-    lodStep: 2,
-  });
-
-  const semRig = {
-    bone(name, parent, pivot, dims, anchor, sculptFn) {
-      if (!sculptFn) return model.bone(name, parent, pivot);
-      return model.bone(name, parent, pivot, dims, anchor, (g) => {
-        const origSet = g.set.bind(g);
-        g.set = (x, y, z, col, mat) => origSet(
-          x,
-          y,
-          z,
-          col,
-          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
+    limits: ELITE_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    socketSpecs: SOCKET_SPECS,
+    sculpt(part) {
+      // 1. PELVIS (heavy royal chitin hip ring, gilded belt & tassets)
+      part('pelvis', 'root', [0, 42, 0], [-14, 32, -10], [14, 52, 10], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 36, z: 0, rx: 6.4, ry: 3.0, rz: 4.8, p: 2.25 },
+            { x: 0, y: 42, z: 0, rx: 8.6, ry: 4.2, rz: 6.0, p: 2.35 },
+            { x: 0, y: 49, z: 0, rx: 5.8, ry: 3.2, rz: 4.4, p: 2.2 },
+          ],
+          sh.carapace,
+          'scale',
         );
-        return sculptFn(g);
+        // Side hip tassets
+        for (const s of [-1, 1]) {
+          h.superEllipsoid(s * 7.6, 40.5, 0.2, 3.0, 4.4, 4.6, 2.35, sh.scaleArmor, 'scale');
+          h.superEllipsoid(s * 8.4, 43.2, 0.2, 1.8, 1.4, 4.4, 2.3, sh.gold, 'brass');
+        }
+        // Gilded waist belt & glowing hive-core buckle
+        h.superEllipsoid(0, 46.5, 0.4, 8.2, 1.6, 6.0, 2.45, sh.gold, 'brass');
+        h.box(-2, 45, 5.2, 2, 48, 7.0, sh.scaleRune, 'scale');
+        // Front armored pterygoid tasset
+        h.sculptChain(
+          [
+            { x: 0, y: 44.5, z: 4.8, rx: 3.8, ry: 2.2, rz: 1.8, p: 2.35 },
+            { x: 0, y: 36.5, z: 5.4, rx: 2.6, ry: 2.6, rz: 1.4, p: 2.3 },
+          ],
+          sh.scaleArmor,
+          'scale',
+        );
+        h.box(-1, 37, 6.0, 1, 42, 6.8, sh.gold, 'brass');
       });
-    },
-  };
-  const part = sculptor({ bone: semRig.bone });
-  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'scale') => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
-      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
-      const rod = (nodes, color, matKey = defaultMat) => {
-        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color: typeof color === 'number' ? color : 0x261511, colorFn: fn, matKey: safeMat(matKey), stepsPerSeg: 44 },
+
+      // 2. MASSIVE STRIPED ROYAL GASTER ABDOMEN (`tail_0` -> `tail_1` -> `tail_2`)
+      part('tail_0', 'pelvis', [0, 42, -7], [-12, 30, -22], [12, 54, -3], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 42.5, z: -4.5, rx: 5.0, ry: 4.2, rz: 3.6, p: 2.15 },
+            { x: 0, y: 41.5, z: -11.0, rx: 7.4, ry: 6.2, rz: 5.0, p: 2.2 },
+            { x: 0, y: 40.5, z: -18.5, rx: 9.2, ry: 7.4, rz: 5.6, p: 2.25 },
+          ],
+          sh.gasterBand,
+          'scale',
         );
-      };
-      draw({ point, rod });
-    });
-  };
+        h.sculptChain(
+          [
+            { x: 0, y: 46.5, z: -10.5, rx: 2.0, ry: 2.0, rz: 2.4, p: 2.2 },
+            { x: 0, y: 49.0, z: -14.0, rx: 1.3, ry: 1.6, rz: 1.8, p: 2.1 },
+          ],
+          sh.gold,
+          'brass',
+        );
+      });
 
-  // 1. PELVIS (armored petiole waist & heavy copper-rimmed chitin hip plates, y = 37..54)
-  part('pelvis', 'root', [0, 45, 0], [-16, 36, -13], [16, 56, 13], (draw) => {
-    for (let y = 39; y <= 54; y++) {
-      const t = (y - 39) / 15;
-      const rx = 11.4 + 2.4 * Math.sin(t * Math.PI);
-      const rz = 9.0 + 1.6 * Math.sin(t * Math.PI);
-      for (let x = -14; x <= 14; x++) {
-        for (let z = -11; z <= 11; z++) {
-          const d = (x * x) / (rx * rx) + (z * z) / (rz * rz);
-          if (d <= 1.0) {
-            const isBelt = y >= 50 && y <= 52 && d > 0.72;
-            const col = isBelt
-              ? Math.abs(x) <= 2 && z > 6
-                ? PAL.amberCore
-                : copperBrightPaint(x, y, z)
-              : shadeCarapace(x, y, z, 0, x / rx);
-            draw.point(x, y, z, col);
+      part('tail_1', 'tail_0', [0, 40, -19], [-14, 26, -33], [14, 54, -14], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 40.5, z: -17.5, rx: 9.0, ry: 7.2, rz: 5.2, p: 2.25 },
+            { x: 0, y: 38.5, z: -24.5, rx: 8.8, ry: 7.2, rz: 5.4, p: 2.25 },
+            { x: 0, y: 36.2, z: -30.5, rx: 6.8, ry: 5.8, rz: 4.8, p: 2.2 },
+          ],
+          sh.gasterBand,
+          'scale',
+        );
+        h.sculptChain(
+          [
+            { x: 0, y: 45.8, z: -23.0, rx: 2.0, ry: 1.8, rz: 2.4, p: 2.2 },
+            { x: 0, y: 48.2, z: -26.5, rx: 1.2, ry: 1.6, rz: 1.6, p: 2.1 },
+          ],
+          sh.gold,
+          'brass',
+        );
+      });
+
+      part('tail_2', 'tail_1', [0, 36, -30], [-12, 24, -44], [12, 50, -24], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 36.5, z: -28.0, rx: 6.8, ry: 5.8, rz: 4.6, p: 2.2 },
+            { x: 0, y: 33.5, z: -34.0, rx: 4.8, ry: 4.2, rz: 4.0, p: 2.15 },
+            { x: 0, y: 30.8, z: -38.8, rx: 2.6, ry: 2.4, rz: 2.6, p: 2.1 },
+          ],
+          sh.gasterBand,
+          'scale',
+        );
+        // Curved gilded royal stinger
+        h.sculptChain(
+          [
+            { x: 0, y: 30.8, z: -38.4, rx: 1.8, ry: 1.6, rz: 1.8, p: 2.1 },
+            { x: 0, y: 29.0, z: -42.0, rx: 1.0, ry: 1.0, rz: 1.2, p: 2.0 },
+          ],
+          sh.gold,
+          'brass',
+        );
+      });
+
+      // 3. BROAD-SHOULDERED ROYAL PALADIN THORAX + FLARED DORSAL CREST (`torso`)
+      part('torso', 'pelvis', [0, 48, 0], [-18, 44, -14], [18, 78, 14], 'scale', (h) => {
+        h.sculptHumanoidTorso({
+          pelvisY: 48.0,
+          waistY: 51.5,
+          chestY: 62.5,
+          shoulderY: 69.0,
+          zPelvis: 0,
+          zWaist: 0,
+          zChest: 1.2,
+          zShoulder: 0.6,
+          rPelvis: [6.8, 3.6, 5.0],
+          rWaist: [5.4, 3.6, 4.2],
+          rChest: [10.4, 6.8, 6.6],
+          rShoulder: [12.0, 4.4, 5.6],
+          shadeFn: sh.carapace,
+          beltShade: sh.gold,
+          beltMat: 'brass',
+          mat: 'scale',
+        });
+
+        // Overlapping forged-metal sternum breastplates & gilded ribs
+        for (const [ry, rw] of [[56.5, 6.4], [61.5, 8.6], [66.5, 8.0]]) {
+          h.superEllipsoid(0, ry, 5.2, rw, 1.8, 2.6, 2.4, sh.armor, 'forged_metal');
+          h.superEllipsoid(0, ry + 1.2, 5.8, rw * 0.9, 0.75, 1.8, 2.4, sh.gold, 'brass');
+        }
+        // Central glowing amber hive-core sternum emblem
+        h.box(-1.5, 59, 6.8, 1.5, 65, 8.2, sh.rune, 'emissive_rune');
+
+        // Commanding flared gilded dorsal carapace crest framing shoulders & neck
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 4.5, y: 63.0, z: -5.2, rx: 3.0, ry: 3.2, rz: 2.6, p: 2.3 },
+              { x: s * 7.8, y: 69.5, z: -7.0, rx: 2.8, ry: 3.2, rz: 2.4, p: 2.3 },
+              { x: s * 10.6, y: 74.8, z: -9.0, rx: 1.8, ry: 2.0, rz: 1.8, p: 2.15 },
+            ],
+            isBroodwarden ? sh.rune : sh.armor,
+            isBroodwarden ? 'emissive_rune' : 'forged_metal',
+          );
+          h.box(Math.round(s * 7.5) - 1, 61, -7, Math.round(s * 7.5) + 1, 66, -5, sh.rune, 'emissive_rune');
+          if (isNestguard) {
+            h.sculptChain(
+              [
+                { x: s * 7.2, y: 69.0, z: -2.0, rx: 3.0, ry: 2.6, rz: 3.4, p: 2.3 },
+                { x: s * 13.0, y: 73.2, z: -3.2, rx: 2.2, ry: 2.4, rz: 3.0, p: 2.25 },
+              ],
+              sh.gold,
+              'brass',
+            );
+          } else if (isBroodwarden) {
+            h.superEllipsoid(s * 10.8, 74.8, -9.2, 2.4, 2.4, 2.4, 2.1, sh.rune, 'emissive_rune');
           }
         }
-      }
-    }
-    // Front chitinous guard-tasset plate
-    for (let y = 37; y <= 49; y++) {
-      for (let x = -5; x <= 5; x++) {
-        const isEdge = Math.abs(x) === 5 || y === 37;
-        draw.point(x, y, 9, isEdge ? copperBrightPaint(x, y, 9) : chitinObsidianPaint(x, y, 9));
-        if (Math.abs(x) <= 2 && y >= 42 && y <= 45) {
-          draw.point(x, y, 10, PAL.amberGlow);
-        }
-      }
-    }
-  });
+        // Central dorsal crest spine
+        h.sculptChain(
+          [
+            { x: 0, y: 60.0, z: -6.4, rx: 2.2, ry: 3.2, rz: 2.2, p: 2.2 },
+            { x: 0, y: 70.0, z: -7.8, rx: 2.0, ry: 3.6, rz: 2.2, p: 2.2 },
+            { x: 0, y: 76.2, z: -9.8, rx: 1.4, ry: 1.8, rz: 1.6, p: 2.1 },
+          ],
+          sh.gold,
+          'brass',
+        );
+        h.superEllipsoid(0, 70.8, 1.0, 7.2, 1.8, 5.4, 2.35, sh.gold, 'brass');
+      });
 
-  // 2. TORSO (heavy spiked obsidian-copper thorax carapace, dorsal spines & rank-distinct shield/gland regalia)
-  partMat('torso', 'pelvis', [0, 53, 0], [-21, 49, -19], [21, 95, 16], (draw) => {
-    for (let y = 51; y <= 85; y++) {
-      const t = (y - 51) / 34;
-      const rx = 11.2 + 7.2 * Math.pow(t, 0.7) * (1 - 0.16 * Math.max(0, t - 0.82) * 5);
-      const rz = 9.4 + 3.8 * Math.sin(t * Math.PI * 0.85);
-      const zShift = t * 1.4;
-      for (let x = -19; x <= 19; x++) {
-        for (let z = -14; z <= 14; z++) {
-          const dz = z - zShift;
-          const d = (x * x) / (rx * rx) + (dz * dz) / (rz * rz);
-          if (d <= 1.0) {
-            const ny = (y - 68) / 17;
-            const nx = x / Math.max(1, rx);
-            draw.point(x, y, z, shadeCarapace(x, y, z, ny, nx), 'scale');
+      // 4. ARMORED SEGMENTED NECK (`neck`)
+      part('neck', 'torso', [0, 71, 1], [-8, 66, -6], [8, 79, 9], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 68.5, z: 0.6, rx: 4.8, ry: 2.4, rz: 4.4, p: 2.2 },
+            { x: 0, y: 73.0, z: 1.8, rx: 4.0, ry: 2.6, rz: 3.8, p: 2.2 },
+            { x: 0, y: 77.5, z: 3.2, rx: 4.2, ry: 2.4, rz: 4.0, p: 2.2 },
+          ],
+          (x, y, z, nx, ny, nz) => (Math.round(y) % 2 === 0 ? sh.scaleGold(x, y, z, nx, ny, nz) : sh.scaleArmor(x, y, z, nx, ny, nz)),
+          'scale',
+        );
+      });
+
+      // 5. ROYAL ANT SKULL, GOLDEN EYES, INTERLOCKED MANDIBLES & PLUMED ANTENNAE (`head`)
+      part('head', 'neck', HEAD_PIVOT, HEAD_LO_RAW, [18, 96, 26], 'scale', (h) => {
+        // Broad commanding skull capsule + flared temple armor
+        h.sculptChain(
+          [
+            { x: 0, y: 82.0, z: 1.5, rx: 9.0, ry: 4.8, rz: 6.8, p: 2.35 },
+            { x: 0, y: 79.2, z: 5.5, rx: 8.6, ry: 4.4, rz: 6.4, p: 2.35 },
+            { x: 0, y: 76.2, z: 9.6, rx: 6.8, ry: 3.4, rz: 4.8, p: 2.25 },
+            { x: 0, y: 74.6, z: 11.4, rx: 4.8, ry: 2.6, rz: 3.2, p: 2.15 },
+          ],
+          sh.carapace,
+          'scale',
+        );
+        // Contoured crimson-obsidian temple cheekplate flush around eye sockets (no flat boxy visor!)
+        h.superEllipsoid(0, 79.2, 10.6, 7.6, 2.8, 2.8, 2.35, sh.scaleArmor, 'scale');
+        h.box(-2, 74, 11, 2, 76, 14, sh.mouthDark, 'scale');
+
+        // Towering gilded royal sagittal crown crest
+        h.sculptChain(
+          [
+            { x: 0, y: 85.8, z: -1.5, rx: 2.4, ry: 2.4, rz: 3.0, p: 2.25 },
+            { x: 0, y: 89.2, z: 2.5, rx: 1.8, ry: 2.8, rz: 3.4, p: 2.2 },
+            { x: 0, y: 88.0, z: 7.2, rx: 1.5, ry: 2.0, rz: 2.4, p: 2.15 },
+          ],
+          sh.gold,
+          'brass',
+        );
+        if (isSpikedCrest) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 5.8, y: 84.0, z: 2.6, rx: 2.1, ry: 2.0, rz: 2.0, p: 2.15 },
+                { x: s * 8.6, y: 87.2, z: 0.8, rx: 1.7, ry: 1.7, rz: 1.7, p: 2.15 },
+                { x: s * 11.4, y: 90.4, z: -1.0, rx: 1.45, ry: 1.45, rz: 1.45, p: 2.1 },
+              ],
+              sh.gold,
+              'brass',
+            );
           }
         }
-      }
-    }
-    for (const s of [-1, 1]) {
-      drawChitinSpike(draw, s * 6, 82, -10, s * 3, 7, -5, 2.0);
-      drawChitinSpike(draw, s * 5, 72, -11, s * 2, 5, -5, 1.8);
-      drawChitinSpike(draw, s * 4, 62, -10, s * 1, 4, -4, 1.5);
-      // Glowing amber pheromone gland nodules flanking the dorsal ridge
-      for (let y = 74; y <= 79; y++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          draw.point(s * 9 + dx, y, -10, y === 76 || y === 77 ? PAL.amberCore : PAL.amberGlow, 'emissive_rune');
-          draw.point(s * 9 + dx, y, -11, PAL.amberDeep, 'emissive_rune');
-        }
-      }
-      if (isNestguard) {
-        // Heavy vaulted copper-trimmed pronotum shield-collar plates over upper shoulders
-        draw.rod([[s * 9, 82, -4, 2.8], [s * 16, 86, -6, 2.4], [s * 18, 91, -8, 1.6]], (x, y, z) => copperBrightPaint(x, y, z), 'brass');
-      } else if (isBroodwarden) {
-        // Enlarged glowing amber pheromone crown sacs & queen dorsal spines rising behind shoulders
-        draw.rod([[s * 8, 84, -10, 2.2], [s * 14, 92, -14, 1.8]], (x, y, z) => chitinObsidianPaint(x, y, z), 'scale');
-        for (let dy = -2; dy <= 2; dy++) {
-          for (let dx = -2; dx <= 2; dx++) {
-            if (dx * dx + dy * dy <= 4) {
-              draw.point(s * 14 + dx, 92 + dy, -14, Math.abs(dx) <= 1 ? PAL.amberCore : PAL.amberGlow, 'emissive_rune');
-            }
+        if (isBroodwarden) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 3.2, y: 87.5, z: 4.0, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.1 },
+                { x: s * 7.5, y: 93.2, z: 2.0, rx: 1.2, ry: 1.3, rz: 1.2, p: 2.0 },
+              ],
+              sh.gold,
+              'brass',
+            );
+            h.box(Math.round(s * 7.5) - 1, 92, 1, Math.round(s * 7.5) + 1, 94, 3, sh.scaleRune, 'scale');
           }
         }
-      }
-    }
-    if (isNestguard) {
-      // Heavy copper-rimmed frontal sternum carapace buckler plate
-      for (let x = -7; x <= 7; x++) {
-        for (let y = 66; y <= 76; y++) {
-          if (Math.abs(x) + Math.abs(y - 71) <= 8) {
-            const isRim = Math.abs(x) + Math.abs(y - 71) >= 7;
-            draw.point(x, y, 14, isRim ? copperBrightPaint(x, y, 14) : chitinObsidianPaint(x, y, 14), isRim ? 'brass' : 'scale');
-          }
-        }
-      }
-    }
-    drawChitinSpike(draw, 0, 84, -9, 0, 6, -4, 2.2);
-  }, 'scale');
 
-  // 3. NECK_0 (armored segmented insectoid neck, z = 0..9)
-  part('neck_0', 'torso', [0, 84, 1], [-8, 78, neck0Plug.from - 2], [8, 96, 12], (draw) => {
-    neck0Plug.draw(draw.loft, () => chitinObsidianPaint(0, 84, 1));
-    draw.loft(NECK_PROFILE, 0, 9, shadeCarapace);
-  });
+        // Style A bright golden compound eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        h.placeForwardEyePair(EYE_CFG);
 
-  // 4. HEAD (broad crested soldier-ant armored head, multifaceted amber eyes & direct voxel upper mandibles)
-  partMat('head', 'neck_0', [0, 92, 6], [-16, 80, -8], [16, 114, 31], (draw) => {
-    // Broad triangular armored soldier-ant head capsule (y = 85..103, z = -4..17)
-    for (let y = 85; y <= 103; y++) {
-      const ty = (y - 85) / 18;
-      for (let z = -4; z <= 17; z++) {
-        const tz = (z + 4) / 21;
-        // Wider at the rear armored temples, tapering toward the heavy mandible sockets
-        let rx = (11.2 - tz * 3.8) * Math.sin(Math.max(0.15, Math.min(0.95, ty)) * Math.PI);
-        // Slightly narrow the anterior face plate in the eye band so both amber compound eyes read symmetrically in +Z
-        if (y >= 93 && y <= 98 && z >= 12) rx = Math.min(rx, 5.8);
-        for (let x = -13; x <= 13; x++) {
-          if (Math.abs(x) <= rx) {
-            const isRim = y >= 101 || Math.abs(x) >= rx - 1.2;
-            const col = isRim ? copperArmorPaint(x, y, z) : chitinObsidianPaint(x, y, z);
-            draw.point(x, y, z, col);
-          }
-        }
-      }
-    }
-    // High obsidian-copper sagittal crown crest ridge (y = 101..112)
-    for (let z = -6; z <= 14; z++) {
-      const h = Math.round(7.5 * (1 - Math.abs(z - 3) / 11));
-      for (let dy = 0; dy <= Math.max(1, h); dy++) {
-        const py = 102 + dy;
-        const col = dy >= h - 1 ? copperBrightPaint(0, py, z) : chitinObsidianPaint(0, py, z);
-        draw.point(0, py, z, col);
-        draw.point(-1, py, z, col);
-        draw.point(1, py, z, col);
-      }
-    }
-    if (isBroodwarden) {
-      // Broodwarden sovereign copper-and-amber horned crown arch
-      for (const s of [-1, 1]) {
-        draw.rod([[s * 4, 104, 4, 1.5], [s * 9, 111, 0, 1.1]], (x, y, z) => copperBrightPaint(x, y, z), 'brass');
-        draw.point(s * 9, 112, 0, PAL.amberCore, 'emissive_rune');
-      }
-    }
-    if (isSpikedCrest) {
-      // Unconditional spiked_crest lateral temple crown horns (distinct on all 3 ranks!)
-      drawChitinSpike(draw, -7, 102, 2, -5, 9, -3, 1.8);
-      drawChitinSpike(draw, 7, 102, 2, 5, 9, -3, 1.8);
-      drawChitinSpike(draw, 0, 106, 9, 0, 6, 3, 1.4);
-    }
-
-    // Multifaceted glowing amber compound eyes seated flush into lateral head temples
-    // Aligned strictly to lodStep:2 bins (L: [-8,-7], R: [6,7], y: [94..97], z: [10..13])
-    for (const [s, x0, x1] of [[-1, -8, -7], [1, 6, 7]]) {
-      // Solid chitin backing + orbital collar framing all sides except outward lateral face
-      for (let y = 93; y <= 98; y++) {
-        for (let z = 9; z <= 14; z++) {
-          draw.point(s < 0 ? -6 : 5, y, z, chitinObsidianPaint(s < 0 ? -6 : 5, y, z));
-          const isRim = y === 93 || y === 98 || z === 9 || z === 14;
-          if (isRim) {
-            for (let x = x0; x <= x1; x++) {
-              draw.point(x, y, z, PAL.eyeFacetDark, 'eyelid_skin');
-            }
-          }
-        }
-      }
-      // Flush lateral compound eye cornea (2x4x4 = 4 clean 2x2x2 LOD1 bins per eye)
-      for (let y = 94; y <= 97; y++) {
-        for (let z = 10; z <= 13; z++) {
-          const isGlint = (y === 96 && (z === 12 || z === 13)) || (y === 95 && z === 12);
-          const col = isGlint ? PAL.amberCore : ((y + z) & 1) === 0 ? PAL.amberGlow : PAL.amberDeep;
-          for (let x = x0; x <= x1; x++) {
-            draw.point(x, y, z, col, 'eye_cornea');
-          }
-        }
-      }
-    }
-    for (const s of [-1, 1]) {
-
-      // Reinforced chitin mandible socket buttress on lower cheek
-      draw.rod(
-        [
-          [s * 5.5, 88.0, 14.0, 2.6],
-          [s * 6.0, 87.0, 17.0, 2.2],
-        ],
-        (x, y, z) => chitinObsidianPaint(x, y, z),
-      );
-    }
-  });
-
-  // 5A-5B. ARTICULATED SERRATED SOLDIER-ANT MANDIBLES (`mandible_L`, `mandible_R`, direct voxel sculpting)
-  for (const [side, s] of [['L', -1], ['R', 1]]) {
-    const xLo = s < 0 ? -12 : 1;
-    const xHi = s < 0 ? -1 : 12;
-    part(`mandible_${side}`, 'head', [s * 6, 87, 15], [xLo, 82, 12], [xHi, 92, 32], (draw) => {
-      // Thick armored mandible hinge & sweeping serrated pincer blade
-      draw.rod(
-        [
-          [s * 6.0, 87.5, 14.5, 2.6],
-          [s * 8.0, 87.0, 21.0, 2.3],
-          [s * 6.0, 86.5, 26.5, 1.8],
-          [s * 2.4, 86.0, 30.0, 1.1],
-        ],
-        (x, y, z) => (z >= 26 ? PAL.mandibleEdge : z >= 20 ? PAL.mandibleMid : chitinObsidianPaint(x, y, z)),
-      );
-      // Inner serration crusher teeth along mandible inner edge
-      draw.point(s * 5, 87, 20, PAL.mandibleEdge);
-      draw.point(s * 4, 87, 23, PAL.mandibleEdge);
-      draw.point(s * 3, 86, 26, PAL.mandibleEdge);
-    });
-  }
-
-  // 6-7. SEGMENTED ELBOWED SOLDIER-ANT ANTENNAE (`ear_L`, `ear_R`)
-  for (const [side, s] of [['L', -1], ['R', 1]]) {
-    const xLo = s < 0 ? -20 : 2;
-    const xHi = s < 0 ? -2 : 20;
-    part(`ear_${side}`, 'head', [s * 5, 100, 14], [xLo, 96, 10], [xHi, 118, 29], (draw) => {
-      // Scape sweeping upward & outward, then funiculus elbowing forward & slightly down
-      draw.rod(
-        [
-          [s * 5.0, 100.0, 14.5, 1.6],
-          [s * 10.5, 108.5, 18.0, 1.3],
-          [s * 14.5, 114.5, 20.5, 1.2],
-          [s * 17.5, 112.0, 26.5, 0.9],
-        ],
-        (x, y, z) => (z >= 25 ? PAL.amberGlow : Math.round(y) % 4 === 0 ? copperBrightPaint(x, y, z) : chitinObsidianPaint(x, y, z)),
-      );
-    });
-  }
-
-  // 8-10. HEAVY SEGMENTED ARMORED ANT GASTER (`tail_0` -> `tail_1` -> `tail_2`)
-  part('tail_0', 'pelvis', [0, 44, -10], [-11, 34, -22], [11, 55, tail0Plug.to + 2], (draw) => {
-    tail0Plug.draw(draw.loft, () => chitinObsidianPaint(0, 44, -10));
-    draw.loft(GASTER_PROFILE, -20, -10, shadeGaster);
-    drawChitinSpike(draw, 0, 51, -15, 0, 4, -2, 1.4);
-  });
-
-  part('tail_1', 'tail_0', [0, 42, -20], [-12, 30, -36], [12, 55, tail1Plug.to + 2], (draw) => {
-    tail1Plug.draw(draw.loft, () => chitinObsidianPaint(0, 42, -20));
-    draw.loft(GASTER_PROFILE, -34, -20, shadeGaster);
-    drawChitinSpike(draw, 0, 51, -26, 0, 4, -2, 1.4);
-  });
-
-  part('tail_2', 'tail_1', [0, 38, -34], [-9, 28, -50], [9, 48, tail2Plug.to + 2], (draw) => {
-    tail2Plug.draw(draw.loft, () => chitinObsidianPaint(0, 38, -34));
-    draw.loft(GASTER_PROFILE, -46, -34, shadeGaster);
-    // Rear defensive acid/stinger chitin point
-    draw.rod(
-      [
-        [0, 33.5, -45.0, 1.8],
-        [0, 32.0, -49.0, 0.9],
-      ],
-      (x, y, z) => (z <= -48 ? PAL.amberCore : PAL.spikeDark),
-    );
-  });
-
-  // 11-20. PAIRED ARMORED ARMS, FOREARM SHIELDS, LEGS & 3-PRONGED CHITIN FEET FLUSH AT y = 0 (strict L = -X, R = +X)
-  for (const [side, s] of [['L', -1], ['R', 1]]) {
-    const xArmLo = s < 0 ? -32 : 12;
-    const xArmHi = s < 0 ? -12 : 32;
-
-    // Upper armored chitin arm with spiked obsidian-copper pauldron (y = 54..89)
-    part(`arm_${side}_upper`, 'torso', [s * 18, 77, 1], [xArmLo, 52, -10], [xArmHi, 90, 11], (draw) => {
-      draw.rod(
-        [
-          [s * 18, 77.5, 1.0, 5.8],
-          [s * 21, 68.0, 1.5, 5.0],
-          [s * 22, 58.5, 2.0, 4.6],
-        ],
-        shadeLimb,
-      );
-      // Heavy tiered obsidian-copper chitin shoulder pauldron
-      draw.rod(
-        [
-          [s * 20, 79.5, 1.0, 6.8],
-          [s * 23, 76.5, 1.0, 6.2],
-        ],
-        (x, y, z) => (y >= 81 ? copperBrightPaint(x, y, z) : chitinObsidianPaint(x, y, z)),
-      );
-      drawChitinSpike(draw, s * 23, 81, 1, s * 5, 7, -1, 1.8);
-    });
-
-    // Lower armored forearm with spiked chitin buckler plate & pincer claw hand (y = 35..63; hand.L / hand.R clear)
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 22, 58, 2], [xArmLo, 34, -7], [xArmHi, 64, 15], (draw) => {
-      draw.rod(
-        [
-          [s * 22, 58.5, 2.0, 4.6],
-          [s * 23, 49.5, 4.5, 4.4],
-          [s * 23, 42.0, 7.0, 3.8],
-        ],
-        shadeLimb,
-      );
-      // Thick exterior chitin forearm guard plate with copper edge & amber gland dot
-      for (let y = 44; y <= 56; y++) {
-        for (let z = 1; z <= 8; z++) {
-          const isRim = y === 44 || y === 56 || z === 1 || z === 8;
-          const isGland = y >= 49 && y <= 51 && z >= 4 && z <= 5;
-          draw.point(
-            s * 27,
-            y,
-            z,
-            isGland ? PAL.amberGlow : isRim ? copperBrightPaint(s * 27, y, z) : chitinObsidianPaint(s * 27, y, z),
+        // Tighter, fiercer interlocked golden-obsidian royal mandibles with ivory inner teeth
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 4.4, y: 75.2, z: 10.6, rx: 1.9, ry: 1.5, rz: 1.8, p: 2.25 },
+              { x: s * 7.2, y: 74.6, z: 14.8, rx: 1.65, ry: 1.35, rz: 1.7, p: 2.2 },
+              { x: s * 5.8, y: 74.4, z: 19.2, rx: 1.35, ry: 1.2, rz: 1.45, p: 2.15 },
+              { x: s * 1.6, y: 74.2, z: 21.8, rx: 1.0, ry: 1.0, rz: 1.1, p: 2.05 },
+            ],
+            (x, y, z, nx, ny, nz) => (z >= 18.5 ? sh.gold(x, y, z, nx, ny, nz) : z >= 13.8 ? sh.scaleArmor(x, y, z, nx, ny, nz) : sh.carapace(x, y, z, nx, ny, nz)),
+            'brass',
+          );
+          h.point(Math.round(s * 4.8), 75, 16, sh.boneLit, 'scale');
+          h.point(Math.round(s * 4.0), 75, 19, sh.goldLit, 'brass');
+          // Secondary armor-flank tusk guards
+          h.sculptChain(
+            [
+              { x: s * 7.2, y: 76.8, z: 8.8, rx: 1.5, ry: 1.4, rz: 1.5, p: 2.15 },
+              { x: s * 9.0, y: 75.6, z: 11.8, rx: 1.0, ry: 1.0, rz: 1.1, p: 2.05 },
+            ],
+            sh.gold,
+            'brass',
           );
         }
-      }
-      // Grasping insectoid pincer hand (socket center open for weapons)
-      draw.rod(
-        [
-          [s * 23, 41.5, 7.5, 3.5],
-          [s * 23, 38.0, 9.0, 3.2],
-        ],
-        (x, y, z) => chitinObsidianPaint(x, y, z),
-      );
-      for (const fz of [6, 9, 11]) {
-        draw.rod(
-          [
-            [s * 23, 37.5, fz, 1.1],
-            [s * 22, 35.0, fz + 1.5, 0.85],
-          ],
-          () => PAL.spikeTip,
-        );
-      }
-    });
 
-    // Legs (strict L = -X, R = +X)
-    const xHip = s * 9;
-    const xKnee = s * 10;
-    const xFoot = s * 10;
-    const xLegLo = Math.min(xHip, xFoot) - 7;
-    const xLegHi = Math.max(xHip, xFoot) + 7;
-
-    // Armored chitinous femur (y = 22..48)
-    part(`leg_${side}_upper`, 'pelvis', [xHip, 44, 0], [xLegLo, 20, -10], [xLegHi, 50, 11], (draw) => {
-      draw.rod(
-        [
-          [xHip, 45.0, 0.0, 5.8],
-          [xKnee, 35.0, 1.5, 5.2],
-          [xKnee, 25.0, 2.0, 4.5],
-        ],
-        shadeLimb,
-      );
-      // Heavy copper-rimmed outer thigh armor plate
-      for (let y = 29; y <= 41; y++) {
-        for (let z = -3; z <= 4; z++) {
-          draw.point(xHip + s * 5, y, z, y === 35 ? copperBrightPaint(xHip + s * 5, y, z) : chitinObsidianPaint(xHip + s * 5, y, z));
+        // Sweeping thick plumed royal antennae (guaranteed 1 component at LOD1!)
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 3.8, y: 84.0, z: 8.2, rx: 1.55, ry: 1.55, rz: 1.55, p: 2.15 },
+              { x: s * 8.4, y: 89.8, z: 10.6, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.15 },
+              { x: s * 12.2, y: 94.0, z: 13.4, rx: 1.3, ry: 1.3, rz: 1.3, p: 2.1 },
+              { x: s * 14.0, y: 92.2, z: 19.2, rx: 1.15, ry: 1.15, rz: 1.15, p: 2.05 },
+            ],
+            (x, y, z, nx, ny, nz) => (z >= 15 || Math.round(y) % 3 === 0 ? sh.gold(x, y, z, nx, ny, nz) : sh.scaleArmor(x, y, z, nx, ny, nz)),
+            'scale',
+          );
+          h.box(Math.round(s * 12) - 1, 93, 12, Math.round(s * 12) + 1, 95, 16, sh.gold, 'brass');
         }
-      }
-    });
+      });
 
-    // Reinforced lower tibia with spiked knee guard & copper shin ridge (y = 5..27)
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [xKnee, 25, 2], [xLegLo, 4, -9], [xLegHi, 29, 10], (draw) => {
-      draw.rod(
-        [
-          [xKnee, 26.0, 2.0, 4.4],
-          [xFoot, 16.0, -0.5, 3.8],
-          [xFoot, 6.5, 0.0, 3.6],
-        ],
-        shadeLimb,
-      );
-      // Front copper-rimmed chitin greave
-      for (let y = 10; y <= 23; y++) {
-        for (let dx = -3; dx <= 3; dx++) {
-          draw.point(xFoot + dx, y, 4, Math.abs(dx) === 3 ? copperBrightPaint(xFoot + dx, y, 4) : chitinObsidianPaint(xFoot + dx, y, 4));
-        }
-      }
-    });
+      // 6. HEAVY PALADIN ARMS: TOWER SHIELD (`arm_L_lower`) & ROYAL CHITIN GLAIVE (`arm_R_lower`)
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const sx = s * 12.6;
+        const elbowX = s * 16.2;
+        const uxLo = s < 0 ? -22 : 8;
+        const uxHi = s < 0 ? -8 : 22;
 
-    // Broad 3-pronged chitinous tarsal foot resting strictly flush at y = 0 (y = 0..8)
-    part(`foot_${side}`, `leg_${side}_lower`, [xFoot, 6, 0], [xLegLo, 0, -9], [xLegHi, 10, 15], (draw) => {
-      for (let y = 0; y <= 6; y++) {
-        const rx = y <= 2 ? 4.4 : 3.6;
-        const rz = y <= 2 ? 5.0 : 4.0;
-        for (let dx = -5; dx <= 5; dx++) {
-          for (let dz = -5; dz <= 6; dz++) {
-            if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.0) {
-              draw.point(xFoot + dx, y, dz, y === 0 ? PAL.spikeDark : chitinObsidianPaint(xFoot + dx, y, dz));
+        part(`arm_${side}_upper`, 'torso', [sx, 67, 1], [uxLo, 50, -7], [uxHi, 76, 9], 'scale', (h) => {
+          // Layered paladin pauldrons with flared gold rim & crest spike
+          h.superEllipsoid(s * 13.8, 69.0, 1.0, 5.2, 4.2, 5.2, 2.35, sh.scaleArmor, 'scale');
+          h.superEllipsoid(s * 15.2, 71.0, 1.0, 4.0, 1.6, 4.2, 2.3, sh.gold, 'brass');
+          h.sculptChain(
+            [
+              { x: s * 15.8, y: 71.5, z: 0.6, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.1 },
+              { x: s * 19.6, y: 74.8, z: -0.6, rx: 1.1, ry: 1.2, rz: 1.1, p: 2.0 },
+            ],
+            sh.gold,
+            'brass',
+          );
+          h.sculptChain(
+            [
+              { x: s * 10.2, y: 66.8, z: 1.0, rx: 3.4, ry: 3.4, rz: 3.4, p: 2.2 },
+              { x: s * 14.5, y: 61.8, z: 1.4, rx: 3.6, ry: 3.6, rz: 3.6, p: 2.2 },
+              { x: elbowX, y: 53.5, z: 1.8, rx: 3.0, ry: 3.0, rz: 3.0, p: 2.25 },
+            ],
+            sh.carapace,
+            'scale',
+          );
+        });
+
+        const isLeft = s < 0;
+        const lxLo = isLeft ? -25 : 12;
+        const lxHi = isLeft ? -12 : 25;
+        const lyLo = isLeft ? 28 : 16;
+        const lyHi = isLeft ? 66 : 95;
+        const lzLo = isLeft ? -4 : -4;
+        const lzHi = isLeft ? 16 : 16;
+
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 54, 2], [lxLo, lyLo, lzLo], [lxHi, lyHi, lzHi], 'forged_metal', (h) => {
+          h.sculptChain(
+            [
+              { x: elbowX, y: 55.5, z: 1.8, rx: 3.0, ry: 3.0, rz: 3.0, p: 2.25 },
+              { x: s * 17.0, y: 46.5, z: 5.0, rx: 2.8, ry: 2.8, rz: 2.9, p: 2.2 },
+              { x: s * 16.8, y: 39.0, z: 8.2, rx: 2.4, ry: 2.4, rz: 2.5, p: 2.2 },
+            ],
+            sh.armor,
+            'forged_metal',
+          );
+          h.superEllipsoid(s * 16.8, 39.0, 8.2, 2.8, 1.5, 2.9, 2.35, sh.gold, 'brass');
+          h.box(Math.round(s * 16.8) - 1, 35, 7, Math.round(s * 16.8) + 1, 39, 10, sh.metalCarapace, 'forged_metal');
+
+          if (isLeft) {
+            // Sculpted royal chitin tower shield mounted firmly across left forearm
+            const shieldX = -20;
+            const shieldW = isNestguard ? 10.5 : 8.5;
+            for (let y = 30; y <= 63; y += 1) {
+              const t = (y - 30) / 33;
+              const rz = t < 0.25 ? 2.8 + t * 14 : (t > 0.85 ? shieldW * (1 - (t - 0.85) * 2.5) : shieldW * 0.72);
+              const z0 = Math.round(6.5 - rz);
+              const z1 = Math.round(6.5 + rz);
+              for (let z = z0; z <= z1; z += 1) {
+                const isRim = z <= z0 + 1 || z >= z1 - 1 || y <= 31 || y >= 62;
+                const isCenterStripe = Math.abs(z - 6.5) <= 1.2 && y >= 37 && y <= 55;
+                h.point(shieldX, y, z, isRim ? sh.gold : sh.metalCarapace, isRim ? 'brass' : 'forged_metal');
+                h.point(shieldX - 1, y, z, isRim ? sh.gold : isCenterStripe ? sh.rune : sh.armor, isRim ? 'brass' : isCenterStripe ? 'emissive_rune' : 'forged_metal');
+                h.point(shieldX + 1, y, z, sh.armor, 'forged_metal');
+              }
             }
+            h.box(-20, 42, 4, -16, 48, 8, sh.gold, 'brass');
+          } else {
+            // Imposing royal chitin glaive gripped solidly by right gauntlet!
+            h.sculptChain(
+              [
+                { x: 18.2, y: 18.5, z: 12.2, rx: 1.2, ry: 1.2, rz: 1.2, p: 2.15 },
+                { x: 17.8, y: 39.0, z: 8.2, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.2 },
+                { x: 18.2, y: 60.0, z: 4.0, rx: 1.25, ry: 1.25, rz: 1.25, p: 2.15 },
+                { x: 18.5, y: 74.0, z: 1.4, rx: 1.2, ry: 1.2, rz: 1.2, p: 2.15 },
+              ],
+              sh.armor,
+              'forged_metal',
+            );
+            h.superEllipsoid(18.2, 18.0, 12.4, 1.8, 1.8, 1.8, 2.25, sh.gold, 'brass');
+            h.superEllipsoid(18.5, 73.5, 1.5, 2.2, 2.0, 2.6, 2.3, sh.gold, 'brass');
+            h.box(17, 74, 0, 20, 76, 3, sh.gold, 'brass');
+            h.sculptChain(
+              [
+                { x: 18.5, y: 74.8, z: 1.6, rx: 1.6, ry: 2.4, rz: 3.0, p: 2.3 },
+                { x: 18.5, y: 81.5, z: 2.4, rx: 1.5, ry: 3.2, rz: 3.6, p: 2.25 },
+                { x: 18.5, y: 87.5, z: 1.6, rx: 1.2, ry: 3.0, rz: 2.6, p: 2.2 },
+                { x: 18.5, y: 92.8, z: 0.4, rx: 0.95, ry: 2.0, rz: 1.2, p: 2.0 },
+              ],
+              (x, y, z, nx, ny, nz) => (z >= 3.2 || y >= 90 ? sh.gold(x, y, z, nx, ny, nz) : sh.metalCarapace(x, y, z, nx, ny, nz)),
+              'forged_metal',
+            );
+            h.sculptChain(
+              [
+                { x: 18.5, y: 74.5, z: 0.6, rx: 1.2, ry: 1.5, rz: 1.4, p: 2.1 },
+                { x: 18.5, y: 73.2, z: -2.8, rx: 1.0, ry: 1.2, rz: 1.1, p: 2.05 },
+              ],
+              sh.gold,
+              'brass',
+            );
           }
-        }
+        });
       }
-      // Three broad gripping chitin claws touching y = 0 + rear stabilizing spur
-      for (const [tdx, tdz] of [
-        [-3.2, 8.5],
-        [0.0, 10.5],
-        [3.2, 8.5],
-      ]) {
-        draw.rod(
-          [
-            [xFoot + tdx * 0.5, 3.0, 4.2, 1.5],
-            [xFoot + tdx * 0.85, 1.4, tdz - 2.0, 1.2],
-            [xFoot + tdx, 0.5, tdz, 0.9],
-          ],
-          (x, y, z) => (z >= tdz - 1.5 ? PAL.spikeTip : copperArmorPaint(x, y, z)),
-        );
-        draw.point(Math.round(xFoot + tdx), 0, Math.round(tdz), PAL.spikeTip);
+
+      // 7. HEAVY ARMORED CHITIN PALADIN LEGS GROUNDED AT `y = 0..2`
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const xHip = s * 7.8;
+        const xKnee = s * 8.8;
+        const xFoot = s * 8.6;
+        const legLoX = s < 0 ? -15 : 2;
+        const legHiX = s < 0 ? -2 : 15;
+
+        part(`leg_${side}_upper`, 'pelvis', [xHip, 40, 0], [legLoX, 19, -7], [legHiX, 45, 9], 'scale', (h) => {
+          h.sculptChain(
+            [
+              { x: s * 6.4, y: 41.8, z: 0.0, rx: 3.4, ry: 3.4, rz: 3.6, p: 2.25 },
+              { x: xHip, y: 36.0, z: 0.8, rx: 4.2, ry: 4.0, rz: 4.2, p: 2.3 },
+              { x: xKnee, y: 27.5, z: 1.8, rx: 3.6, ry: 3.6, rz: 3.6, p: 2.25 },
+              { x: xKnee, y: 21.5, z: 2.2, rx: 3.1, ry: 3.0, rz: 3.2, p: 2.25 },
+            ],
+            sh.carapace,
+            'scale',
+          );
+          h.superEllipsoid(xHip + s * 2.2, 32.5, 0.8, 1.8, 5.2, 3.0, 2.35, sh.scaleArmor, 'scale');
+          h.box(Math.round(xHip + s * 3.2), 29, -1, Math.round(xHip + s * 3.2), 36, 2, sh.scaleGold, 'scale');
+        });
+
+        part(`leg_${side}_lower`, `leg_${side}_upper`, [xKnee, 22, 2], [legLoX, 3, -7], [legHiX, 25, 9], 'forged_metal', (h) => {
+          h.sculptChain(
+            [
+              { x: xKnee, y: 23.2, z: 2.2, rx: 3.1, ry: 2.8, rz: 3.2, p: 2.25 },
+              { x: xFoot, y: 13.5, z: -0.6, rx: 2.7, ry: 2.8, rz: 2.8, p: 2.25 },
+              { x: xFoot, y: 6.0, z: 0.0, rx: 2.8, ry: 2.4, rz: 3.0, p: 2.25 },
+            ],
+            sh.armor,
+            'forged_metal',
+          );
+          h.superEllipsoid(xKnee, 22.8, 4.2, 2.4, 2.6, 1.8, 2.3, sh.gold, 'brass');
+          h.box(Math.round(xFoot) - 1, 9, 2.4, Math.round(xFoot) + 1, 20, 4.4, sh.gold, 'brass');
+        });
+
+        part(`foot_${side}`, `leg_${side}_lower`, [xFoot, 5, 0], [legLoX, 0, -8], [legHiX, 9, 13], 'forged_metal', (h) => {
+          h.sculptChain(
+            [
+              { x: xFoot, y: 6.4, z: 0.0, rx: 2.9, ry: 2.2, rz: 3.0, p: 2.25 },
+              { x: xFoot, y: 2.8, z: 1.5, rx: 3.3, ry: 1.8, rz: 3.6, p: 2.3 },
+            ],
+            sh.armor,
+            'forged_metal',
+          );
+          h.cylinderY(xFoot, 0, 1, 1.6, 3.6, 4.6, sh.armor, 'forged_metal');
+          for (const dx of [-3, 0, 3]) {
+            h.box(Math.round(xFoot + dx), 0, 5, Math.round(xFoot + dx), 1, 7, sh.gold, 'brass');
+            h.box(Math.round(xFoot + dx), 0, 8, Math.round(xFoot + dx), 1, 10, sh.metalBone, 'forged_metal');
+          }
+          h.box(Math.round(xFoot) - 1, 0, -6, Math.round(xFoot) + 1, 1, -2, sh.gold, 'brass');
+        });
       }
-      draw.rod(
-        [
-          [xFoot, 2.2, -4.5, 1.3],
-          [xFoot, 0.6, -7.0, 0.9],
-        ],
-        () => PAL.spikeTip,
-      );
-      draw.point(xFoot, 0, -7, PAL.spikeTip);
-    });
-  }
+    },
+    extraAnimate(h, t, clip, actionT) {
+      const t0 = h.joints.tail_0;
+      const t1 = h.joints.tail_1;
+      const t2 = h.joints.tail_2;
+      const rate = clip === 'run' ? 7.6 : clip === 'walk' ? 4.4 : 1.1;
+      const amp = clip === 'run' ? 0.16 : clip === 'walk' ? 0.10 : 0.04;
+      if (t0) {
+        t0.rotation.y = amp * Math.sin(t * rate);
+        t0.object3D?.rotation?.set?.(t0.rotation.x, t0.rotation.y, t0.rotation.z);
+      }
+      if (t1) {
+        t1.rotation.y = amp * 1.1 * Math.sin(t * rate - 0.6);
+        t1.object3D?.rotation?.set?.(t1.rotation.x, t1.rotation.y, t1.rotation.z);
+      }
+      if (t2) {
+        t2.rotation.y = amp * 1.2 * Math.sin(t * rate - 1.2);
+        t2.object3D?.rotation?.set?.(t2.rotation.x, t2.rotation.y, t2.rotation.z);
+      }
+      if (clip === 'attack_claw_r' && h.joints.arm_R_upper) {
+        h.joints.arm_R_upper.rotation.x = -0.68 * Math.abs(Math.sin(actionT * 5.2));
+        h.joints.arm_R_upper.object3D?.rotation?.set?.(h.joints.arm_R_upper.rotation.x, h.joints.arm_R_upper.rotation.y, h.joints.arm_R_upper.rotation.z);
+      }
+      if (clip === 'attack_claw_l' && h.joints.arm_L_upper) {
+        h.joints.arm_L_upper.rotation.x = -0.58 * Math.abs(Math.sin(actionT * 5.2));
+        h.joints.arm_L_upper.object3D?.rotation?.set?.(h.joints.arm_L_upper.rotation.x, h.joints.arm_L_upper.rotation.y, h.joints.arm_L_upper.rotation.z);
+      }
+    },
+  });
 
-  const handle = model.complete();
-  handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = AVAILABLE_ACTIONS;
-  if (handle.object3D?.userData) {
-    handle.object3D.userData.voxelStats = handle.stats;
-    handle.object3D.userData.familyLook = look;
-  }
-
-  return handle;
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  const handle = buildAntfolkEliteRig(ASSET_ID, ctx);
-  if (ctx.scope?.onDispose) {
+  if (resolvedCtx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
+    const cancel = resolvedCtx.scope.onDispose(dispose);
     handle.dispose = () => {
       cancel?.();
       dispose();
     };
   }
+  handle.groundOffsetY = 0;
+  handle.lodLevel = Number(resolvedCtx.lodLevel ?? resolvedCtx.lod ?? 0) >= 1 ? 1 : 0;
+  handle.lodStep = handle.lodLevel >= 1 ? 2 : 1;
   return handle;
 }
 
-function _w7b_orig_build(id = ASSET_ID, ctx = {}) {
-  if (id && typeof id === 'object') {
-    return buildVisual(id);
-  }
-  return buildAntfolkEliteRig(id || ASSET_ID, ctx);
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.64, y: 0, z: -1.0 }),
-  max: Object.freeze({ x: 0.64, y: 2.36, z: 0.62 }),
+export const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.504, y: 0, z: -0.792 }),
+  max: Object.freeze({ x: 0.504, y: 2.304, z: 0.792 }),
 });
-
-function makeRigidSocket(socketId, parentBoneId, x, y, z) {
-  return Object.freeze({
-    socketId,
-    parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    localMatrix: Object.freeze([
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      x, y, z, 1,
-    ]),
-    inheritScale: false,
-  });
-}
-
-const CREATURE_SOCKETS = Object.freeze([
-  makeRigidSocket('hand.R', 'arm_R_lower', 0.02, -0.4, 0.14),
-  makeRigidSocket('hand.L', 'arm_L_lower', -0.02, -0.4, 0.14),
-  makeRigidSocket('back.high', 'torso', 0, 0.44, -0.26),
-  makeRigidSocket('head', 'head', 0, 0.36, 0.0),
-]);
 
 const COLLIDERS = Object.freeze([
   Object.freeze({
@@ -1013,136 +955,62 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-const ANTFOLK_ELITE_ARCHETYPE = new ArticulatedCreatureSculptBase({
+export function buildVisual(ctx = {}) {
+  return buildAntfolkEliteRig(ASSET_ID, ctx);
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  return buildAntfolkEliteRig(id, ctx);
+}
+
+const _BASE_ENTRY = buildMythicEntry({
   id: ASSET_ID,
+  packId: PACK_ID,
   name: '蚂人护巢重卫',
   nameEn: 'Antfolk Nestguard Elite',
-  lore: '守卫岩窟、荒漠峡谷与深井矿脉巢穴的精英阶兵蚁重卫，身披黑曜赤铜尖刺几丁质重甲，生有冠脊大颚兵蚁头甲、背甲棘刺、发光琥珀信息素腺体与厚重分节尾腹。',
-  tags: ['creature', 'fauna', 'antfolk', 'biped', 'elite', 'cavern', 'desert', 'canyon', 'mine'],
-  icon: `icon_${ASSET_ID}`,
+  lore: '守卫岩窟、荒漠峡谷与深井矿脉巢穴的精英阶兵蚁重卫，身披鎏金黑曜绯红几丁质重甲，生有冠脊大颚、背甲棘刺、发光琥珀信息素腺体、几丁质塔盾与重刃长戟。',
+  category: 'creature',
   rigCategory: 'biped',
-  voxelSize: VOXEL_SIZE,
-  combatStats: {
+  vs: VOXEL_SIZE,
+  bounds: DEFAULT_BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  socketSpecs: SOCKET_SPECS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
+  tags: ['creature', 'fauna', 'antfolk', 'biped', 'elite', 'nestguard', 'cavern', 'desert', 'canyon', 'mine'],
+  buildVisual,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ..._BASE_ENTRY,
+  itemId: ITEM_ID,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  colliders: COLLIDERS,
+  motionFit,
+  combatStats: Object.freeze({
     level: 9,
     maxHp: 126,
     ac: 18,
     speed: 8.8,
-    abilities: { STR: 19, DEX: 13, CON: 19, INT: 10, WIS: 13, CHA: 11 },
-    actions: ['attack_bite', 'attack_charge', 'attack_stomp', 'roar'],
+    abilities: Object.freeze({ STR: 19, DEX: 13, CON: 19, INT: 10, WIS: 13, CHA: 11 }),
+    actions: Object.freeze(['attack_bite', 'attack_charge', 'attack_stomp', 'roar']),
     xpReward: 620,
-  },
-  buildRigFn(materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
-    const idx = Math.abs(Number(variantSeed) || 0) % ALL_COVERED_LOOKS.length;
-    return buildAntfolkEliteRig(ASSET_ID, {
-      lodLevel: 0,
-      look: ALL_COVERED_LOOKS[idx],
-      voxelSizeMeters: voxelSize,
-      materials,
-    });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
-});
-
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.2, 0.02, 0.06]),
-      max: Object.freeze([-0.16, 0.14, 0.18]),
-    }),
-    center: Object.freeze([-0.18, 0.08, 0.12]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.02,
-    pupilShape: 'Round',
-    irisHex: 0xd48b28,
-    eyelidHex: 0x261410,
-    nocturnal: false,
   }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.18, 0.02, 0.06]),
-      max: Object.freeze([0.22, 0.14, 0.18]),
-    }),
-    center: Object.freeze([0.2, 0.08, 0.12]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.02,
-    pupilShape: 'Round',
-    irisHex: 0xd48b28,
-    eyelidHex: 0x261410,
-    nocturnal: false,
-  }),
-]);
-const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
-
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
-  id: ASSET_ID,
-  itemId: ITEM_ID,
-  packId: PACK_ID,
-  name: '蚂人护巢重卫',
-  nameEn: 'Antfolk Nestguard Elite',
-  lore: '守卫岩窟、荒漠峡谷与深井矿脉巢穴的精英阶兵蚁重卫，身披黑曜赤铜尖刺几丁质重甲，生有冠脊大颚兵蚁头甲、背甲棘刺、发光琥珀信息素腺体与厚重分节尾腹。',
-  category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze(['creature', 'fauna', 'antfolk', 'biped', 'elite', 'nestguard', 'cavern', 'desert', 'canyon', 'mine']),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  budget: Object.freeze({
-    category: 'creature',
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    declaredPrimitives: 148,
-    maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'obsidian_chitin', 'copper_armor']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  }),
-  eyeProfile: EYE_PROFILE,
-  intelligenceTier: INTELLIGENCE_TIER,
-  emergentPrimitives: EMERGENT_PRIMITIVES,
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    sizeTier: 'large',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'antfolk',
-    eyeProfile: EYE_PROFILE,
-    intelligenceTier: INTELLIGENCE_TIER,
-    emergentPrimitives: EMERGENT_PRIMITIVES,
-    sockets: CREATURE_SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'roar']),
-  }),
-  creatureFamily: CREATURE_FAMILY,
-  variantMatrix: VARIANT_MATRIX,
-  motionProfile: MOTION_PROFILE,
-  availableActions: AVAILABLE_ACTIONS,
-  motionFit,
-  polymorphicInstance: ANTFOLK_ELITE_ARCHETYPE,
-  buildVisual,
   build,
-  createInstance,
-  eyeSockets: EYE_SOCKETS,
+  buildVisual,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+export function createInstance(ctx = {}) {
+  return _BASE_ENTRY.createInstance(ctx);
+}
