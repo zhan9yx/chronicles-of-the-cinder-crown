@@ -1191,12 +1191,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c2_pet_harbor_river_otter: Object.freeze({ mod: _p3Mod6, creature: true, vs: 0.0095, bounds: Object.freeze({ min: Object.freeze({ x: -0.09025, y: 0.0, z: -0.43225 }), max: Object.freeze({ x: 0.09025, y: 0.2375, z: 0.43225 }) }) }),
   c2_pet_mistfen_mossback_terrapin: Object.freeze({ mod: _p3Mod7, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.128, y: 0.0, z: -0.272 }), max: Object.freeze({ x: 0.128, y: 0.192, z: 0.272 }) }) }),
   c2_pet_orange_tabby_hearth_cat: Object.freeze({ mod: _p3Mod8, creature: true, vs: 0.0075, bounds: Object.freeze({ min: Object.freeze({ x: -0.07125, y: 0.0, z: -0.36375 }), max: Object.freeze({ x: 0.07125, y: 0.42, z: 0.36375 }) }) }),
-  c2_pet_pack_companion_burro: Object.freeze({ mod: _p3Mod9, creature: true, vs: 0.0155, bounds: Object.freeze({ min: Object.freeze({ x: -0.25575, y: 0.0, z: -0.61225 }), max: Object.freeze({ x: 0.25575, y: 1.0385, z: 0.61225 }) }) }),
+  c2_pet_pack_companion_burro: Object.freeze({ mod: _p3Mod9, creature: true, vs: 0.024, bounds: Object.freeze({ min: Object.freeze({ x: -0.3, y: 0.0, z: -0.696 }), max: Object.freeze({ x: 0.3, y: 1.176, z: 0.696 }) }) }),
   c5_pet_acorn_striped_chipmunk: Object.freeze({ mod: _p3Mod10, creature: true, vs: 0.0065, bounds: Object.freeze({ min: Object.freeze({ x: -0.0617, y: 0.0, z: -0.17875 }), max: Object.freeze({ x: 0.0617, y: 0.286, z: 0.17875 }) }) }),
   c5_pet_clover_lop_rabbit: Object.freeze({ mod: _p3Mod11, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.1112, y: 0.0, z: -0.228 }), max: Object.freeze({ x: 0.1112, y: 0.28, z: 0.228 }) }) }),
   c5_pet_courtyard_yellow_hound: Object.freeze({ mod: _p3Mod12, creature: true, vs: 0.0112, bounds: Object.freeze({ min: Object.freeze({ x: -0.1176, y: 0.0, z: -0.5824 }), max: Object.freeze({ x: 0.1176, y: 0.7168, z: 0.5824 }) }) }),
   c5_pet_hearth_ginger_cat: Object.freeze({ mod: _p3Mod13, creature: true, vs: 0.0082, bounds: Object.freeze({ min: Object.freeze({ x: -0.0697, y: 0.0, z: -0.2993 }), max: Object.freeze({ x: 0.0697, y: 0.3854, z: 0.2993 }) }) }),
-  c5_pet_pack_grey_donkey: Object.freeze({ mod: _p3Mod14, creature: true, vs: 0.0145, bounds: Object.freeze({ min: Object.freeze({ x: -0.2973, y: 0.0, z: -0.5292 }), max: Object.freeze({ x: 0.2973, y: 0.986, z: 0.5292 }) }) }),
+  c5_pet_pack_grey_donkey: Object.freeze({ mod: _p3Mod14, creature: true, vs: 0.024, bounds: Object.freeze({ min: Object.freeze({ x: -0.3, y: 0.0, z: -0.708 }), max: Object.freeze({ x: 0.3, y: 1.272, z: 0.708 }) }) }),
   c5_pet_pasture_sheepdog: Object.freeze({ mod: _p3Mod15, creature: true, vs: 0.0115, bounds: Object.freeze({ min: Object.freeze({ x: -0.13915, y: 0.0, z: -0.529 }), max: Object.freeze({ x: 0.13915, y: 0.7245, z: 0.529 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);

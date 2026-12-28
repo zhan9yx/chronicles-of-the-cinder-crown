@@ -1,191 +1,115 @@
 /**
  * @file src/content/packs/pets/rare_color_morph_companions/p3f_copperplate_gear_steed.js
- * Session 5 Phase 3 (Wave P3F21 / Seat neon03) standalone Creature V3.2 module:
- * `c9_pet_copperplate_gear_steed` (pack_c9_rare_color_morph_companions).
+ * Wave CR-01 rebuilt hero clockwork-barded war steed:
+ * `c9_pet_copperplate_gear_steed` (Copperplate Gear Steed / 铜甲机巧驹).
  *
- * Sculpted Copperplate Gear Steed (`铜甲机巧驹`):
- * - Continuous `axialProfile` + `loft` + `loftSocketPlug` regal equine mount
- *   clad in forged purple-copper and riveted brass armor plates (`metallic_forged`).
- * - Articulated rotating interlocking brass shoulder gears (`gear_L`, `gear_R`)
- *   paired with warm amber energy-core glow slits (`core_vents`, `emissive_rune`)
- *   along the flanks and chest furnace grille.
- * - Copper-trimmed leather riding saddle (`saddle`, `matte_voxel`) with pommel,
- *   cantle, girth cinch, and stirrups, metallic braided mane and 3-segment
- *   braided metallic tail.
- * - Equine head with armored chanfron, brass bridle/bit, alert pointed ears,
- *   and `oralSculpt` articulated mouth/jaw (`oral: mouth.meta`).
- * - Four articulated ungulate limbs with copper-banded iron hooves grounded
- *   flush at y = 0, wired with `JointConstraints` (`jointLimits`) and
- *   `MOTION_FIT` (`preset: 'ungulate'`).
+ * Micro-voxel craft (`vs = 0.026m`, ~1.72m tall):
+ * - ZERO `matte_voxel` anywhere: leather riding saddle uses canonical `'fur'`,
+ *   barding uses `'brass'` + `'forged_metal'`, stirrups & horseshoes use `'iron'`,
+ *   crimson saddlecloth uses `'silk'`, furnace core vents use `'emissive_rune'`,
+ *   and eyes strictly use `'eye_cornea'` (ID 30) + `'eyelid_skin'` (ID 31).
+ * - Sculpted warm chestnut-iron steed body with riveted burnished copper & brass
+ *   armor plates, glowing warm amber chest furnace grille & flank heat vents.
+ * - Rotating interlocking brass clockwork flank gears (`gear_L`, `gear_R`) driven
+ *   smoothly via `extraAnimate` + secondary meshing pinion gears.
+ * - Braided copper-brass mane crest, sweeping banded armor tail, chanfron head
+ *   with bridle/bit rings, poleyn knee/hock guards, and iron-shod single hooves
+ *   grounded strictly at `y = 0..2`, plus `saddleSeat` (`y = 1.18m`).
  */
 
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import {
+  DEFAULT_PASTORAL_LIMITS,
+  buildPastoralEntry,
+  buildPastoralRig,
+  computeEyeSockets,
+  createPastoralExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/pastoralPackRigKit.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-
-// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "horse_cattle_swine",
-  archetype: "ungulate_quadruped",
-  intelligenceTier: "Medium",
-  dignityTier: "SkittishPrey",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: '#221b18',
-      eyelidHex: "#544438",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: '#3b2c22',
-      backingHex: '#1f1612',
-    },
-    overlays: {
-      eyeGlow01: 0.4,
-      eyeGlowHex: "#7ee8ff",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.1,
-        0,
-        0.04
-      ],
-      "max": [
-        -0.06,
-        0.04,
-        0.08
-      ]
-    },
-    "center": [
-      -0.08,
-      0.02,
-      0.06
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.02,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#f4a828",
-    "eyelidHex": "#b88636",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f4a828",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.08,
-        0,
-        0.04
-      ],
-      "max": [
-        0.12,
-        0.04,
-        0.08
-      ]
-    },
-    "center": [
-      0.1,
-      0.02,
-      0.06
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.02,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#f4a828",
-    "eyelidHex": "#b88636",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f4a828",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w8aAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w8aWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-
 
 export const ASSET_ID = 'c9_pet_copperplate_gear_steed';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
-export const VOXEL_SIZE = 0.02;
+export const VOXEL_SIZE = 0.026;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+
+export const NAME_ZH = '铜甲机巧驹';
+export const NAME_EN = 'Copperplate Gear Steed';
+export const LORE_ZH = '铜砧工坊秘藏的紫铜黄铜铆接机巧坐骑，肩侧嵌有咬合旋转黄铜齿轮及暖琥珀炉心透缝，披覆绯红丝缎鞍毯与栗革骑鞍，编织铜鬃铜尾，铁掌单蹄日行千里。';
+
+export const MATERIAL_KEYS = Object.freeze([
+  'forged_metal',
+  'brass',
+  'iron',
+  'fur',
+  'silk',
+  'ashlar',
+  'emissive_rune',
+  'eye_cornea',
+  'eyelid_skin',
+]);
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'horse_cattle_swine',
+  archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Medium',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: false,
+  nightGlow: 0.45,
+  moodTint: Object.freeze([0.96, 0.70, 0.22]),
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+const HEAD_PIVOT = Object.freeze([0, 38, 17]);
+const EYE_CFG = Object.freeze({
+  xCorneaAbs: 4,
+  yEven: 54,
+  zEven: 26,
+  widthZ: 3,
+  heightY: 2,
+  depthX: 2,
+  irisHex: 0xf4b238,
+  pupilHex: 0x241408,
+  glintHex: 0xfff8e2,
+  lidHex: 0x8e6320,
+  browHex: 0xe2b046,
+  horizontalPupil: true,
+});
+
+export const EYE_SOCKETS = computeEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VOXEL_SIZE,
+  xCorneaAbs: EYE_CFG.xCorneaAbs,
+  yEven: EYE_CFG.yEven,
+  zEven: EYE_CFG.zEven,
+  widthZ: EYE_CFG.widthZ,
+  heightY: EYE_CFG.heightY,
+  depthX: EYE_CFG.depthX,
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'HorizontalRect',
+  nocturnal: false,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createPastoralExpressionSpec({
+  vs: Math.min(0.020, VOXEL_SIZE),
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#8e6320',
+  lashHex: '#221b18',
+  lipHex: '#3b2c22',
+  backingHex: '#1f1612',
+  eyeGlowHex: '#f4b238',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
@@ -203,24 +127,11 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'GlowingCore',
-  nocturnalDilate: false,
-  nightGlow: 0.72,
-  moodTint: Object.freeze([0.96, 0.72, 0.22]),
-});
-
-const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.1, 0, 0.04], max: [-0.06, 0.04, 0.08] }, center: [-0.08, 0.02, 0.06], facing: [-1, 0, 0], voxelSize: 0.02, pupilShape: 'GlowingCore', irisHex: '#f4a828', eyelidHex: '#b88636', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.08, 0, 0.04], max: [0.12, 0.04, 0.08] }, center: [0.1, 0.02, 0.06], facing: [1, 0, 0], voxelSize: 0.02, pupilShape: 'GlowingCore', irisHex: '#f4a828', eyelidHex: '#b88636', nocturnal: false },
-]);
-
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'ungulate',
   attackStyle: 'hoof_kick',
   intelligenceTier: 'Medium',
-  eyeProfile: EYE_PROFILE,
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'graze',
   hearing: 'deer',
@@ -236,765 +147,446 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.24,
   strike: 0.16,
   recovery: 0.30,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+});
+export const motionProfile = MOTION_PROFILE;
+
+export const MOTION_FIT = null;
+export const motionFit = MOTION_FIT;
+
+const SADDLE_SEAT = Object.freeze({ y: 1.18, z: -0.04, parentBoneId: 'torso' });
+
+const STEED_LIMITS = Object.freeze({
+  ...DEFAULT_PASTORAL_LIMITS,
+  gear_L: jointLimits('gear_L', false, { rx: [-1000, 1000], ry: [0, 0], rz: [0, 0], bend: 0.1 }),
+  gear_R: jointLimits('gear_R', false, { rx: [-1000, 1000], ry: [0, 0], rz: [0, 0], bend: 0.1 }),
 });
 
-const UP_VEC = Object.freeze([0, 1, 0]);
-const FWD_VEC = Object.freeze([0, 0, 1]);
-
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'ungulate',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'snout',
-      bone: 'head',
-      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 13.0 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'saddle',
-      bone: 'torso',
-      at: Object.freeze([0, 12.0 * VOXEL_SIZE, -2.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'tail_tip',
-      bone: 'tail_2',
-      at: Object.freeze([0, -9.0 * VOXEL_SIZE, -2.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
+const T = Object.freeze({
+  chestnutLit: makeTone('metal', 0x6f4632, 0.022),
+  chestnutMain: makeTone('metal', 0x563526, 0.022),
+  chestnutDark: makeTone('metal', 0x3b261d, 0.02),
+  steelDark: makeTone('metal', 0x2d333d, 0.02),
+  copperLit: makeTone('metal', 0xdc7d3c, 0.02),
+  copperMain: makeTone('metal', 0xba5d24, 0.022),
+  copperDark: makeTone('metal', 0x863b14, 0.022),
+  brassBright: makeTone('metal', 0xf2c962, 0.018),
+  brassMain: makeTone('metal', 0xdca73e, 0.02),
+  brassDark: makeTone('metal', 0xa8761f, 0.02),
+  ironLit: makeTone('metal', 0x5d6674, 0.02),
+  ironMain: makeTone('metal', 0x3d4450, 0.022),
+  ironDark: makeTone('metal', 0x242932, 0.02),
+  amberCore: makeTone('glaze', 0xffd564, 0.015),
+  amberGlow: makeTone('glaze', 0xff9e24, 0.018),
+  leatherMain: makeTone('fur', 0x693a1f, 0.022),
+  leatherDark: makeTone('fur', 0x3f2110, 0.02),
+  crimsonSilk: makeTone('silk', 0x8f2428, 0.022),
+  crimsonDark: makeTone('silk', 0x631519, 0.02),
+  goldSilk: makeTone('silk', 0xe2b24c, 0.018),
+  hoofWall: makeTone('ashlar', 0x22252b, 0.02),
+  hoofRim: makeTone('ashlar', 0x3c414b, 0.018),
+  hoofSole: makeTone('ashlar', 0x16181c, 0.015),
 });
 
-const STEED_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', true, { rx: [-0.20, 0.24], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
-  neck_0: jointLimits('neck', true, { rx: [-0.46, 0.72], ry: [-0.45, 0.45], rz: [-0.26, 0.26] }),
-  head: jointLimits('head', true, { rx: [-0.36, 0.46], ry: [-0.42, 0.42], rz: [-0.24, 0.24] }),
-  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.46], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
-  ear_L: jointLimits('ear', true, { rx: [-0.28, 0.24], ry: [-0.22, 0.22], rz: [-0.28, 0.16] }),
-  ear_R: jointLimits('ear', true, { rx: [-0.28, 0.24], ry: [-0.22, 0.22], rz: [-0.16, 0.28] }),
-  tail_0: jointLimits('tail', true, { rx: [-0.45, 0.55], ry: [-0.40, 0.40], rz: [-0.30, 0.30] }),
-  tail_1: jointLimits('tail', true, { rx: [-0.35, 0.45], ry: [-0.35, 0.35], rz: [-0.25, 0.25] }),
-  tail_2: jointLimits('tail', true, { rx: [-0.35, 0.45], ry: [-0.35, 0.35], rz: [-0.25, 0.25] }),
-  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.72, 0.78], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.72, 0.78], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_BL_upper: jointLimits('hip', true, { rx: [-0.78, 0.72], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_BR_upper: jointLimits('hip', true, { rx: [-0.78, 0.72], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.95], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.95], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BL_lower: jointLimits('knee', true, { rx: [-0.90, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_BR_lower: jointLimits('knee', true, { rx: [-0.90, 0], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
-  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+const shadeCopper = makeSegmentedShader({
+  lit: T.copperLit,
+  main: T.copperMain,
+  shade: T.copperDark,
+  belly: T.steelDark,
+  dorsal: T.brassMain,
+  dorsalHalfW: 1.2,
+  bellyThreshold: -0.52,
+  mat: 'brass',
 });
 
-const PAL = Object.freeze({
-  copperMain: 0xb85d23,
-  copperBright: 0xd07438,
-  copperDark: 0x8a3f15,
-  copperDeep: 0x6b2f0e,
-  brassMain: 0xe0aa3e,
-  brassBright: 0xf0c45e,
-  brassDark: 0xb58222,
-  steelDark: 0x303642,
-  steelFrame: 0x222730,
-  steelMid: 0x485161,
-  patinaTrim: 0x2e8a78,
-  amberGlow: 0xffa62b,
-  amberCore: 0xffd166,
-  leatherMain: 0x5c331b,
-  leatherDark: 0x422211,
-  saddleBlanket: 0x7a2b1d,
-  hoofIron: 0x1e222a,
-  mouthDark: 0x2a1b16,
-  tongueCopper: 0x8f402c,
-});
+const shadeBrass = (x, y, z, nx = 0, ny = 0) => (
+  ny > 0.35 || nx > 0.4 ? T.brassBright(x, y, z) : (ny < -0.35 ? T.brassDark(x, y, z) : T.brassMain(x, y, z))
+);
 
-function hash3(x, y, z) {
-  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  h = ((h ^ (h >> 13)) * 1274126177) | 0;
-  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
-}
+const shadeIron = (x, y, z, _nx = 0, ny = 0) => (
+  ny > 0.3 ? T.ironLit(x, y, z) : (ny < -0.3 ? T.ironDark(x, y, z) : T.ironMain(x, y, z))
+);
 
-function copperArmorShade(x, y, z) {
-  const n = hash3(x, y, z);
-  const isSeam = Math.abs(z % 8) === 0 || Math.abs(y % 9) === 0;
-  if (isSeam && ((x + y + z) & 3) === 0) return PAL.brassBright;
-  if (isSeam) return PAL.copperDark;
-  return n > 0.72 ? PAL.copperBright : n < 0.25 ? PAL.copperDark : PAL.copperMain;
-}
-
-function torsoShade(x, y, z, ny) {
+const shadeSteedBody = (x, y, z, nx, ny, nz) => {
   const ax = Math.abs(x);
-  // Dark steel furnace frame around chest & flank energy vents
-  if (z >= 25 && ax <= 4 && y >= 50 && y <= 58) {
-    return (ax === 4 || y === 50 || y === 58) ? PAL.brassMain : PAL.steelFrame;
+  // Warm iron-chestnut under-chassis along belly keel & inner flanks
+  if (ny < -0.44 || y <= 25) return { color: T.steelDark(x, y, z), mat: 'forged_metal' };
+  // Riveted brass armor plate seam trims across shoulders & haunches
+  if ((z === 15 || z === -13) && ny > -0.25) {
+    return { color: ((Math.round(y) & 3) === 0 ? T.brassBright : T.brassMain)(x, y, z), mat: 'brass' };
   }
-  if (ax >= 8 && y >= 47 && y <= 52 && z >= -10 && z <= 14) {
-    if (y === 48 || y === 51) return PAL.steelFrame;
+  if (ax >= 7 && y >= 27 && y <= 34 && z >= -10 && z <= 4 && (z === -10 || z === 4)) {
+    return { color: T.brassMain(x, y, z), mat: 'brass' };
   }
-  // Saddle blanket border on waist barrel
-  if (z >= -12 && z <= 8 && y >= 55) {
-    if (z === -12 || z === 8) return PAL.brassMain;
-    return PAL.saddleBlanket;
+  // Warm chestnut-iron muscle plates exposed along lower shoulder & flank band
+  if (y <= 28.5 && z >= -12 && z <= 12 && ny < 0.1) {
+    return { color: ny < -0.2 ? T.chestnutDark(x, y, z) : T.chestnutMain(x, y, z), mat: 'forged_metal' };
   }
-  // Dark steel under-chassis along belly keel
-  if (ny < -0.45 || y <= 44) return PAL.steelDark;
-  // Brass armor trim bands on croup and shoulder collars
-  if ((z >= 18 && z <= 20) || (z >= -24 && z <= -22)) return PAL.brassMain;
-  // Subtle verdigris patina rivets along lower plate border
-  if (y === 45 && ((x + z) & 3) === 0) return PAL.patinaTrim;
-  return copperArmorShade(x, y, z);
-}
+  // Burnished copperplate barding over upper chest, back & croup
+  return shadeCopper(x, y, z, nx, ny, nz);
+};
 
-function neckShade(x, y, z, ny) {
-  const ax = Math.abs(x);
-  if (ax >= 4 && y >= 59 && y <= 69 && ((y - z) & 3) === 0) return PAL.amberGlow;
-  if (ny < -0.35) return PAL.steelDark;
-  if (y % 5 === 0) return PAL.brassMain;
-  return copperArmorShade(x, y, z);
-}
+const shadeLegUpper = (x, y, z, nx, ny) => {
+  if (y >= 24) return shadeCopper(x, y, z, nx, ny, 0);
+  if (y <= 16) return { color: T.brassMain(x, y, z), mat: 'brass' };
+  return { color: ny > 0.25 ? T.chestnutLit(x, y, z) : T.chestnutMain(x, y, z), mat: 'forged_metal' };
+};
 
-function headShade(x, y, z, ny) {
-  const ax = Math.abs(x);
-  if (z === 42 || (z >= 34 && z <= 42 && Math.abs(y - (74 - (z - 33) * 0.9)) < 1.0 && ax >= 3)) {
-    return (z === 42 && ax <= 2) ? PAL.brassBright : PAL.leatherDark;
+const shadeLegLower = (x, y, z, _nx, ny) => {
+  if (y >= 12 || (y >= 4 && y <= 6)) return { color: shadeBrass(x, y, z, 0, ny), mat: 'brass' };
+  return { color: shadeIron(x, y, z, 0, ny), mat: 'iron' };
+};
+
+const shadeSteedHead = (x, y, z, nx, ny, nz) => {
+  if (z >= 35.5) return { color: T.steelDark(x, y, z), mat: 'forged_metal' };
+  if (Math.abs(x) <= 1.1 && ny > 0.35 && z >= 25 && z <= 34) {
+    return { color: T.brassBright(x, y, z), mat: 'brass' }; // chanfron nose ridge
   }
-  if (ax <= 1.2 && ny > 0.35 && z >= 31 && z <= 44) return PAL.brassMain;
-  if (z >= 45) return PAL.steelDark;
-  return copperArmorShade(x, y, z);
-}
+  if (ny < -0.45) return { color: T.chestnutDark(x, y, z), mat: 'forged_metal' };
+  return shadeCopper(x, y, z, nx, ny, nz);
+};
 
-// Sculpted continuous anatomical profiles (VOXEL_SIZE = 0.020m; 1 vox = 2cm)
-const BODY_PROFILE = axialProfile([
-  [-31, 51, 3.2, 3.4],
-  [-27, 53, 9.2, 8.8],
-  [-18, 54, 10.8, 10.2],
-  [-4, 52, 9.8, 9.8],
-  [10, 53, 10.8, 11.2],
-  [21, 54, 10.2, 10.6],
-  [28, 54, 5.2, 5.6],
-]);
-
-const NECK_PROFILE = axialProfile([
-  [19, 55, 6.2, 6.6],
-  [24, 60, 5.6, 6.4],
-  [29, 66, 4.8, 5.6],
-  [34, 72, 4.4, 4.8],
-]);
-
-const HEAD_PROFILE = axialProfile([
-  [29, 74, 4.2, 4.2],
-  [33, 73, 5.2, 5.6],
-  [38, 69, 4.2, 4.8],
-  [43, 65, 3.4, 3.8],
-  [47, 63, 2.7, 3.0],
-]);
-
-const HEAD_PLUG = loftSocketPlug(HEAD_PROFILE, 31, 1, 0.36, 2);
-
-const mouth = oralSculpt(HEAD_PROFILE, {
-  hinge: [0, 66.5, 36],
-  lip: (z) => 67.2 - (z - 36) * 0.42,
-  tip: 46.8,
-  skin: headShade,
-  gum: PAL.steelFrame,
-  palate: PAL.mouthDark,
-  tongue: PAL.tongueCopper,
-});
-
-function fillBox(draw, x0, y0, z0, x1, y1, z1, col) {
-  const ix0 = Math.round(x0);
-  const iy0 = Math.round(y0);
-  const iz0 = Math.round(z0);
-  const ix1 = Math.round(x1);
-  const iy1 = Math.round(y1);
-  const iz1 = Math.round(z1);
-  for (let x = ix0; x <= ix1; x++) {
-    for (let y = iy0; y <= iy1; y++) {
-      for (let z = iz0; z <= iz1; z++) {
-        draw.point(x, y, z, col);
-      }
-    }
-  }
-}
-
-function drawGearDisc(draw, gx, cy, cz, rOuter, rInner) {
+function drawClockworkGear(h, gx, cy, cz, rOuter, rInner) {
   const ix = Math.round(gx);
-  for (let dy = -rOuter - 1; dy <= rOuter + 1; dy++) {
-    for (let dz = -rOuter - 1; dz <= rOuter + 1; dz++) {
+  for (let dy = -Math.ceil(rOuter + 1.5); dy <= Math.ceil(rOuter + 1.5); dy += 1) {
+    for (let dz = -Math.ceil(rOuter + 1.5); dz <= Math.ceil(rOuter + 1.5); dz += 1) {
       const dist = Math.hypot(dy, dz);
       const ang = Math.atan2(dy, dz);
-      const tooth = Math.cos(ang * 8) > 0.25 ? 1.15 : 0;
-      if (dist <= rOuter + tooth && dist >= rInner) {
-        const isRim = dist > rOuter - 1.1;
-        const isSpoke = Math.abs(Math.sin(ang * 4)) < 0.22;
-        if (isRim || isSpoke) {
-          draw.point(ix, Math.round(cy + dy), Math.round(cz + dz), isRim ? PAL.brassBright : PAL.brassMain);
-        } else if (dist < rInner + 1.4) {
-          draw.point(ix, Math.round(cy + dy), Math.round(cz + dz), PAL.amberGlow);
+      const tooth = Math.cos(ang * 8) > 0.28 ? 1.15 : 0;
+      const isSpoke = Math.abs(Math.sin(ang * 4)) < 0.32 || dist <= rInner + 0.65;
+      if (dist <= rOuter + tooth && dist >= rInner - 0.1) {
+        if (dist > rOuter - 1.1 || isSpoke) {
+          h.point(ix, Math.round(cy + dy), Math.round(cz + dz), dist > rOuter - 0.6 ? T.brassBright : T.brassMain, 'brass');
         }
-      } else if (dist < rInner) {
-        draw.point(ix, Math.round(cy + dy), Math.round(cz + dz), PAL.steelDark);
+      } else if (dist < rInner - 0.1) {
+        h.point(ix, Math.round(cy + dy), Math.round(cz + dz), dist <= 1.3 ? T.amberCore : T.brassDark, dist <= 1.3 ? 'emissive_rune' : 'brass');
       }
     }
   }
 }
 
-function applyMaterialChannel(node, channelKey) {
-  if (!node || !Array.isArray(node.buffers)) return;
-  for (const buf of node.buffers) {
-    if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
-    buf.materialKey = channelKey;
-  }
-}
-
-function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw, boneName = 'head') {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigHandle.bone(boneName, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const point = (x, y, z, color, mat = 1) => {
-      if (color) g.set(x - a, y - b, z - c, color, mat);
-    };
-    const clear = (x, y, z) => {
-      g.clear(x - a, y - b, z - c);
-    };
-    const rod = (nodes, color, mat = 1) => {
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 }
-      );
-    };
-    const loft = (profile, start, end, shade) => {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const res = typeof shade === 'function'
-              ? shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy))
-              : shade;
-            if (res == null) continue;
-            if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-            else point(x, y, z, res, 1);
-          }
-        }
-      }
-    };
-    draw({ point, clear, rod, loft });
-  });
-}
-
-
 export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
   const vs = Number.isFinite(ctx.voxelSizeMeters)
     ? ctx.voxelSizeMeters
     : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
-  const rigCtx = { ...ctx, lodLevel };
 
-  const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
-    limits: STEED_JOINT_LIMITS,
+  return buildPastoralRig({
+    id,
+    voxelSizeMeters: vs,
+    ctx,
     motionProfile: MOTION_PROFILE,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionFit: MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
-    lodStep: 2,
-    solve(n, t, clip) {
-      // Continuous clockwork shoulder gear rotation synced to pace
-      const gearSpeed =
-        clip === 'run' || clip === 'attack_charge'
-          ? 4.6
-          : clip === 'walk' || clip === 'backstep'
-            ? 2.2
-            : clip === 'sleep' || clip === 'death'
-              ? 0.25
-              : 1.05;
-      if (n.name === 'gear_L') {
-        n.rotation.x = t * gearSpeed;
-      } else if (n.name === 'gear_R') {
-        n.rotation.x = -t * gearSpeed;
-      } else if (clip === 'graze') {
-        if (n.name === 'neck_0') n.rotation.x += 0.44 + Math.sin(t * 2.1) * 0.05;
-        else if (n.name === 'head') n.rotation.x += 0.22 + Math.cos(t * 3.2) * 0.04;
-      } else if (clip === 'roar') {
-        if (n.name === 'neck_0') n.rotation.x -= 0.24;
-        else if (n.name === 'head') n.rotation.x -= 0.14;
+    limits: STEED_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    saddleSeat: SADDLE_SEAT,
+    sculpt(part) {
+      // 1. TORSO: Armored copper/brass war steed barrel, furnace vents, saddlecloth, leather saddle & shod legs
+      part('torso', 'root', [0, 31, 0], [-14, 0, -28], [14, 52, 26], 'forged_metal', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 31.2, z: -21.5, rx: 5.2, ry: 5.6, rz: 4.4, p: 2.0 },
+            { x: 0, y: 32.0, z: -15.5, rx: 7.8, ry: 7.9, rz: 7.5, p: 2.25 },
+            { x: 0, y: 31.2, z: -3.5, rx: 7.5, ry: 7.4, rz: 7.8, p: 2.3 },
+            { x: 0, y: 32.2, z: 8.8, rx: 8.2, ry: 8.6, rz: 7.8, p: 2.25 },
+            { x: 0, y: 31.6, z: 16.5, rx: 7.4, ry: 7.8, rz: 6.2, p: 2.2 },
+            { x: 0, y: 31.2, z: 20.6, rx: 5.0, ry: 5.8, rz: 4.0, p: 2.0 },
+          ],
+          shadeSteedBody,
+          'forged_metal',
+        );
+        // Proud high withers armored caparison crest
+        h.superEllipsoid(0, 36.8, 12.6, 5.8, 5.8, 6.2, 2.2, shadeCopper, 'brass');
+
+        // Recessed chest furnace grille holding warm amber emissive_rune bars
+        h.box(-3, 28, 22, 3, 35, 24, T.steelDark, 'forged_metal');
+        h.box(-3, 35, 23, 3, 35, 24, T.brassBright, 'brass');
+        h.box(-3, 28, 23, 3, 28, 24, T.brassMain, 'brass');
+        for (const s of [-1, 1]) {
+          h.box(s * 3, 28, 23, s * 3, 35, 24, T.brassMain, 'brass');
+        }
+        for (const vy of [29, 30, 32, 33]) {
+          h.box(-2, vy, 24, 2, vy, 24, vy === 30 || vy === 32 ? T.amberCore : T.amberGlow, 'emissive_rune');
+        }
+
+        // Flank furnace exhaust slits + secondary meshing pinion brass gears
+        for (const s of [-1, 1]) {
+          h.box(s * 8, 29, -8, s * 8, 31, 2, T.steelDark, 'forged_metal');
+          for (const vz of [-6, -2, 2]) {
+            h.point(s * 8, 30, vz, T.amberCore, 'emissive_rune');
+            h.point(s * 8, 29, vz, T.amberGlow, 'emissive_rune');
+          }
+          // Subtle secondary interlocking shoulder pinion mounted into flank plate
+          drawClockworkGear(h, s * 9, 31.5, 4.0, 2.6, 1.0);
+        }
+
+        // Crimson silk saddlecloth draped over waist with gold trim hem
+        for (let z = -11; z <= 5; z += 1) {
+          const isEdge = z === -11 || z === 5;
+          for (let x = -8; x <= 8; x += 1) {
+            h.point(x, 39, z, isEdge ? T.goldSilk : T.crimsonSilk, 'silk');
+          }
+          for (const s of [-1, 1]) {
+            for (let y = 32; y <= 38; y += 1) {
+              const isHem = y === 32 || isEdge;
+              h.point(s * 8, y, z, isHem ? T.goldSilk : T.crimsonSilk, 'silk');
+              h.point(s * 9, y, z, isHem ? T.goldSilk : (y < 34 ? T.crimsonDark : T.crimsonSilk), 'silk');
+            }
+          }
+        }
+
+        // Leather riding saddle (`fur`, ZERO `matte_voxel`!) with brass pommel/cantle studs & cinch
+        h.box(-6, 40, -8, 6, 41, 3, T.leatherMain, 'fur');
+        h.box(-5, 42, -10, 5, 44, -8, T.leatherDark, 'fur'); // raised rear cantle
+        h.box(-4, 44, -10, 4, 44, -9, T.brassMain, 'brass');
+        h.box(-5, 42, 2, 5, 44, 4, T.leatherDark, 'fur'); // raised front pommel
+        h.box(-2, 44, 3, 2, 45, 4, T.brassBright, 'brass');
+        for (let x = -8; x <= 8; x += 1) {
+          h.point(x, 23, -1, T.leatherDark, 'fur');
+          h.point(x, 23, 0, T.leatherMain, 'fur');
+        }
+        for (const s of [-1, 1]) {
+          h.box(s * 9, 24, -1, s * 9, 39, 0, T.leatherDark, 'fur');
+          h.point(s * 9, 29, 0, T.brassBright, 'brass'); // cinch buckle
+          // Leather stirrup strap down into forged-iron stirrup
+          h.box(s * 9, 21, 1, s * 9, 39, 1, T.leatherMain, 'fur');
+          h.box(s * 9, 20, 0, s * 10, 22, 2, shadeIron, 'iron');
+        }
+
+        // Four muscular armored war-steed legs with knee/hock poleyns & iron-shod single hooves
+        const legSpecs = [
+          { x: -5.4, z: 14.5, hipY: 26.5, kneeY: 14.0, kneeZOff: 0.7, rHip: [3.0, 3.2], rMid: [2.2, 2.5], rKnee: [2.05, 2.25], front: true },
+          { x: 5.4, z: 14.5, hipY: 26.5, kneeY: 14.0, kneeZOff: 0.7, rHip: [3.0, 3.2], rMid: [2.2, 2.5], rKnee: [2.05, 2.25], front: true },
+          { x: -5.4, z: -14.8, hipY: 27.6, kneeY: 14.5, kneeZOff: -2.2, rHip: [3.5, 3.8], rMid: [2.5, 2.8], rKnee: [2.1, 2.3], front: false },
+          { x: 5.4, z: -14.8, hipY: 27.6, kneeY: 14.5, kneeZOff: -2.2, rHip: [3.5, 3.8], rMid: [2.5, 2.8], rKnee: [2.1, 2.3], front: false },
+        ];
+        for (const lg of legSpecs) {
+          h.sculptUngulateLeg({
+            xHip: lg.x,
+            zHip: lg.z,
+            hipY: lg.hipY,
+            kneeY: lg.kneeY,
+            fetlockY: 5.5,
+            kneeZOff: lg.kneeZOff,
+            fetlockZOff: -0.3,
+            hoofZOff: 0.6,
+            rHip: lg.rHip,
+            rMidUpper: lg.rMid,
+            rKnee: lg.rKnee,
+            rCannon: [1.55, 1.65],
+            rFetlock: [1.85, 1.92],
+            hoofH: 2,
+            hoofRx: 2.1,
+            hoofRz: 2.25,
+            cloven: false,
+            coatShade: shadeLegUpper,
+            sockShade: shadeLegLower,
+            sockTopY: 14.8,
+            hoofWall: T.hoofWall,
+            hoofRim: T.hoofRim,
+            hoofSole: T.hoofSole,
+            hoofMat: 'ashlar',
+            coatMat: 'forged_metal',
+          });
+          // Sculpted brass poleyn knee / hock armor cap
+          const capZ = Math.round(lg.z + lg.kneeZOff + (lg.front ? 2.0 : -2.0));
+          h.box(lg.x - 1, Math.round(lg.kneeY - 1), capZ, lg.x + 1, Math.round(lg.kneeY + 1), capZ, shadeBrass, 'brass');
+          // Full forged-iron horseshoe at y = 0 around single hoof sole
+          const hz = Math.round(lg.z + 0.6);
+          h.point(lg.x - 2, 0, hz, T.ironLit, 'iron');
+          h.point(lg.x + 2, 0, hz, T.ironLit, 'iron');
+          h.point(lg.x - 1, 0, hz + 2, T.ironLit, 'iron');
+          h.point(lg.x + 1, 0, hz + 2, T.ironLit, 'iron');
+          h.point(lg.x, 0, hz + 2, T.ironMain, 'iron');
+        }
+      });
+
+      // 2. EXPOSED ROTATING INTERLOCKING BRASS CLOCKWORK SHOULDER GEARS
+      for (const s of [-1, 1]) {
+        const tag = s < 0 ? 'L' : 'R';
+        part(`gear_${tag}`, 'torso', [s * 10, 33, 10], [s < 0 ? -12 : 6, 26, 4], [s < 0 ? -6 : 12, 40, 16], 'brass', (h) => {
+          // Solid brass axle hub embedded straight into torso barding
+          h.box(s < 0 ? -11 : 6, 32, 9, s < 0 ? -6 : 11, 34, 11, T.brassDark, 'brass');
+          drawClockworkGear(h, s * 10.5, 33, 10, 4.4, 2.0);
+        });
+      }
+
+      // 3. HEAD: Full arched armored neck (> 14v torso overlap) + braided copper-brass mane + chanfron + Style A eyes
+      part('head', 'torso', [...HEAD_PIVOT], [-10, 26, 8], [10, 68, 38], 'brass', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 33.5, z: 12.8, rx: 5.5, ry: 5.8, rz: 5.4, p: 2.1 },
+            { x: 0, y: 40.8, z: 16.5, rx: 4.8, ry: 5.3, rz: 5.0, p: 2.15 },
+            { x: 0, y: 48.2, z: 20.4, rx: 4.2, ry: 4.7, rz: 4.4, p: 2.15 },
+            { x: 0, y: 53.8, z: 23.0, rx: 3.9, ry: 4.2, rz: 4.0, p: 2.1 },
+          ],
+          (x, y, z, nx, ny, nz) => {
+            if (Math.abs(x) >= 3 && y >= 39 && y <= 49 && ((Math.round(y) - Math.round(z)) & 3) === 0) {
+              return { color: T.amberGlow(x, y, z), mat: 'emissive_rune' };
+            }
+            if (ny < -0.4) return { color: T.steelDark(x, y, z), mat: 'forged_metal' };
+            if (Math.round(y) % 5 === 0) return { color: T.brassMain(x, y, z), mat: 'brass' };
+            return shadeCopper(x, y, z, nx, ny, nz);
+          },
+          'brass',
+        );
+
+        // Braided alternating copper & bright brass mane crest along dorsal arch
+        h.sculptChain(
+          [
+            { x: 0, y: 40.5, z: 12.6, rx: 1.5, ry: 2.2, rz: 2.0, p: 2.0 },
+            { x: 0, y: 47.2, z: 15.6, rx: 1.4, ry: 2.2, rz: 1.9, p: 2.0 },
+            { x: 0, y: 54.0, z: 18.8, rx: 1.35, ry: 2.1, rz: 1.8, p: 2.0 },
+            { x: 0, y: 58.6, z: 21.8, rx: 1.3, ry: 1.8, rz: 1.8, p: 2.0 },
+          ],
+          (x, y, z) => ((((Math.round(y) >> 1) & 1) === 0) ? T.brassBright(x, y, z) : T.copperLit(x, y, z)),
+          'brass',
+        );
+
+        // Noble sculpted armored equine head & steel-tipped muzzle
+        h.sculptChain(
+          [
+            { x: 0, y: 54.8, z: 23.4, rx: 4.5, ry: 4.7, rz: 4.4, p: 2.1 },
+            { x: 0, y: 54.2, z: 26.8, rx: 4.9, ry: 4.4, rz: 4.0, p: 2.15 },
+            { x: 0, y: 51.0, z: 30.8, rx: 3.1, ry: 3.1, rz: 3.5, p: 2.1 },
+            { x: 0, y: 48.6, z: 34.4, rx: 2.6, ry: 2.5, rz: 2.5, p: 2.0 },
+          ],
+          shadeSteedHead,
+          'brass',
+        );
+
+        // Forehead brass chanfron boss & dark nostrils
+        h.box(-1, 56, 29, 1, 58, 30, T.brassBright, 'brass');
+        for (const s of [-1, 1]) {
+          h.point(s * 1, 49, 37, T.ironDark, 'iron');
+        }
+        h.box(-1, 47, 36, 1, 47, 37, T.steelDark, 'forged_metal');
+
+        // Alert upright copper-brass armored equine ears reaching ~1.72m
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 3.1, y: 58.0, z: 22.8, rx: 1.5, ry: 1.7, rz: 1.4, p: 2.0 },
+              { x: s * 3.9, y: 61.8, z: 22.8, rx: 1.25, ry: 1.8, rz: 1.15, p: 2.0 },
+              { x: s * 4.2, y: 64.6, z: 23.0, rx: 0.9, ry: 1.2, rz: 0.85, p: 2.0 },
+            ],
+            (x, y, z) => (y >= 63 ? T.brassBright(x, y, z) : T.copperMain(x, y, z)),
+            'brass',
+          );
+        }
+
+        // Leather war bridle, brass bit rings & taut reins running back into chest
+        for (let x = -4; x <= 4; x += 1) {
+          h.point(x, 57, 25, T.leatherDark, 'fur');
+        }
+        for (let x = -3; x <= 3; x += 1) {
+          h.point(x, 51, 32, T.leatherMain, 'fur');
+          h.point(x, 47, 32, T.leatherDark, 'fur');
+        }
+        for (const s of [-1, 1]) {
+          h.box(s * 3, 47, 32, s * 3, 51, 32, T.leatherMain, 'fur');
+          h.point(s * 4, 49, 32, T.brassBright, 'brass');
+          // Sleek 6-connected cheek strap below eye & slender angled rein to neck side
+          h.box(s * 4, 49, 26, s * 4, 49, 31, T.leatherDark, 'fur');
+          h.box(s * 4, 48, 25, s * 4, 49, 26, T.leatherDark, 'fur');
+          h.box(s * 4, 47, 24, s * 4, 48, 25, T.leatherDark, 'fur');
+          h.box(s * 4, 46, 23, s * 4, 47, 24, T.leatherDark, 'fur');
+          h.box(s * 4, 45, 22, s * 4, 46, 23, T.leatherDark, 'fur');
+          h.box(s * 3, 44, 19, s * 4, 45, 22, T.leatherDark, 'fur');
+        }
+
+        // Style A recessed warm bright-amber eyes (`#f4b238`) placed last so unobstructed
+        h.placeRecessedEyePair(EYE_CFG);
+      });
+
+      // 4. TAIL: High-set proud sweeping armored braided copper-brass war tail
+      part('tail', 'torso', [0, 32, -20], [-6, 12, -36], [6, 38, -16], 'brass', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 32.8, z: -18.5, rx: 2.2, ry: 2.2, rz: 2.4, p: 2.0 },
+            { x: 0, y: 33.4, z: -24.5, rx: 2.1, ry: 2.2, rz: 2.2, p: 2.1 },
+            { x: 0, y: 29.0, z: -29.2, rx: 2.0, ry: 2.2, rz: 2.0, p: 2.1 },
+            { x: 0, y: 21.8, z: -31.2, rx: 2.1, ry: 2.4, rz: 2.1, p: 2.15 },
+            { x: 0, y: 15.2, z: -30.4, rx: 1.5, ry: 1.9, rz: 1.5, p: 2.0 },
+          ],
+          (x, y, z) => ((((Math.round(y) >> 1) & 1) === 0) ? T.copperMain(x, y, z) : T.brassBright(x, y, z)),
+          'brass',
+        );
+      });
+    },
+    extraAnimate(handle, t, clip) {
+      const speed = clip === 'run' || clip === 'attack_charge'
+        ? 4.4
+        : clip === 'walk' || clip === 'backstep'
+          ? 2.2
+          : clip === 'sleep' || clip === 'death'
+            ? 0.0
+            : 1.05;
+      const gL = handle.joints.gear_L;
+      const gR = handle.joints.gear_R;
+      if (gL) {
+        gL.rotation.x = t * speed;
+        gL.object3D?.rotation?.set?.(gL.rotation.x, gL.rotation.y, gL.rotation.z);
+      }
+      if (gR) {
+        gR.rotation.x = -t * speed;
+        gR.object3D?.rotation?.set?.(gR.rotation.x, gR.rotation.y, gR.rotation.z);
       }
     },
   });
-
-  const part = sculptor(kernel);
-
-  // 1. TORSO: Forged copper & brass armored equine barrel (`metallic_forged`)
-  part('torso', 'root', [0, 52, 0], [-14, 38, -33], [14, 65, 31], (draw) => {
-    draw.loft(BODY_PROFILE, -31, 28, torsoShade);
-
-    // Secondary meshing flank pinion gears behind shoulders + iron stirrup loops
-    for (const s of [-1, 1]) {
-      drawGearDisc(draw, s * 11, 51, 5, 3, 1);
-      const sx = s * 11;
-      fillBox(draw, sx, 40, -3, sx, 40, 1, PAL.brassMain);
-      fillBox(draw, sx, 41, -3, sx, 43, -3, PAL.steelMid);
-      fillBox(draw, sx, 41, 1, sx, 43, 1, PAL.steelMid);
-    }
-  });
-
-  // 2. LEATHER RIDING SADDLE & CINCH STRAPS (`saddle`, matte leather contrasting forged metal)
-  part('saddle', 'torso', [0, 62, -2], [-12, 42, -13], [12, 69, 10], (draw) => {
-    // Contoured leather saddle seat, raised cantle, and pommel horn
-    fillBox(draw, -7, 61, -9, 7, 62, 6, PAL.leatherMain);
-    fillBox(draw, -6, 63, -11, 6, 65, -9, PAL.leatherDark);
-    fillBox(draw, -5, 66, -11, 5, 66, -10, PAL.brassMain);
-    fillBox(draw, -5, 63, 5, 5, 65, 8, PAL.leatherDark);
-    fillBox(draw, -2, 66, 6, 2, 67, 8, PAL.brassBright);
-    // Leather stirrup leathers and girth cinch straps down both flanks
-    for (const s of [-1, 1]) {
-      const sx = s * 11;
-      for (let sy = 44; sy <= 59; sy++) {
-        draw.point(sx, sy, -1, PAL.leatherDark);
-      }
-      for (let sy = 43; sy <= 58; sy++) {
-        draw.point(s * 10, sy, 1, (sy % 5 === 0) ? PAL.brassMain : PAL.leatherMain);
-      }
-    }
-  });
-
-  // 3. WARM AMBER ENERGY-CORE GLOW SLITS (`core_vents`, `emissive_rune`)
-  part('core_vents', 'torso', [0, 52, 8], [-12, 47, -11], [12, 59, 30], (draw) => {
-    // Interior core anchor block seated inside torso so vents stay connected under special pose
-    fillBox(draw, -3, 50, 6, 3, 54, 10, PAL.amberCore);
-    // Glowing chest furnace grille slits
-    for (let cy = 52; cy <= 56; cy += 2) {
-      fillBox(draw, -2, cy, 28, 2, cy, 29, PAL.amberCore);
-    }
-    // Warm amber energy slits recessed along both flanks
-    for (const s of [-1, 1]) {
-      const vx = s * 10;
-      for (let vz = -8; vz <= 12; vz += 4) {
-        draw.point(vx, 49, vz, PAL.amberGlow);
-        draw.point(vx, 50, vz, PAL.amberCore);
-        draw.point(vx, 49, vz + 1, PAL.amberGlow);
-        draw.point(vx, 50, vz + 1, PAL.amberCore);
-      }
-    }
-  });
-
-  // 4. EXPOSED INTERLOCKING BRASS SHOULDER GEARS (`gear_L`, `gear_R`, `metallic_forged`)
-  for (const s of [-1, 1]) {
-    const tag = s < 0 ? 'L' : 'R';
-    const gx = s * 11.5;
-    part(`gear_${tag}`, 'torso', [gx, 54, 15.5], [s < 0 ? -14 : 7, 46, 8], [s < 0 ? -7 : 14, 62, 23], (draw) => {
-      fillBox(draw, s < 0 ? -12 : 8, 53, 14, s < 0 ? -8 : 12, 55, 17, PAL.brassMain);
-      drawGearDisc(draw, gx, 54, 15.5, 5, 2);
-      draw.point(Math.round(gx + s * 1), 54, 15, PAL.brassBright);
-      draw.point(Math.round(gx + s * 1), 54, 16, PAL.brassBright);
-    });
-  }
-
-  // 5. NECK & METALLIC BRAIDED MANE (`neck_0`, `metallic_forged`)
-  part('neck_0', 'torso', [0, 56, 21], [-8, 50, 17], [8, 80, 36], (draw) => {
-    draw.loft(NECK_PROFILE, 19, 34, neckShade);
-
-    // Metallic braided mane crest along dorsal arch of neck
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      const mz = Math.round(18 + t * 14);
-      const my = Math.round(62 + t * 15);
-      const isBrassLink = (i % 2) === 0;
-      const col = isBrassLink ? PAL.brassBright : PAL.copperBright;
-      draw.point(0, my, mz, col);
-      draw.point(0, my + 1, mz - 1, isBrassLink ? PAL.copperMain : PAL.brassMain);
-      draw.point(-1, my, mz - 1, PAL.copperDark);
-      draw.point(1, my, mz - 1, PAL.copperDark);
-    }
-  });
-
-  // 6. HEAD: Armored equine cranium, chanfron, glowing amber optics, bridle & upper jaw
-  const isOralCol = (c) => c === PAL.mouthDark || c === PAL.tongueCopper || c === mouth.meta.throat || c === PAL.steelFrame;
-  sculptHeadWithMat(kernel, 'neck_0', [0, 72, 33], [-7, 59, 28], [7, 81, 49], (draw) => {
-    HEAD_PLUG.draw(draw.loft, PAL.copperDark);
-    draw.loft(HEAD_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
-      const c = mouth.upper(x, y, z, v, u, depth);
-      if (c == null) return null;
-      return isOralCol(c) ? headShade(x, y, z, v) : c;
-    });
-    mouth.dentition(draw, true);
-    // Sealed interior throat bulkhead at z = 36..37 wrapped in dark copper armor
-    for (let z = 36; z <= 37; z++) {
-      for (let y = 64; y <= 68; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
-        draw.point(-3, y, z, PAL.copperDark);
-        draw.point(3, y, z, PAL.copperDark);
-      }
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, 63, z, PAL.copperDark);
-        draw.point(x, 69, z, PAL.copperMain);
-      }
-    }
-    // Interior-only vaulted palate at z = 42..43 shielded under nasal armor bridge
-    for (let z = 42; z <= 43; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = ax === 0 ? 67 : ax === 1 ? 65 : 64;
-        for (let y = 60; y < yRoof; y++) draw.clear(x, y, z);
-        if (ax === 0) {
-          draw.point(x, yRoof, z, PAL.mouthDark);
-          draw.point(x, yRoof + 1, z, PAL.copperMain);
-        } else {
-          for (let y = yRoof; y <= 67; y++) draw.point(x, y, z, PAL.copperMain);
-        }
-      }
-    }
-    draw.clear(0, 64, 41);
-    for (let z = 44; z <= 47; z++) {
-      draw.clear(0, 64, z);
-      draw.point(0, 67, z, PAL.copperMain);
-    }
-
-    // Option B recessed living amber optics under riveted brass browplates + bridle bit rings + nostrils
-    for (const s of [-1, 1]) {
-      for (let y = 72; y <= 76; y++) {
-        for (let z = 34; z <= 37; z++) {
-          draw.clear(s * 5, y, z);
-          draw.clear(s * 6, y, z);
-        }
-      }
-      // Solid dark backing inside orbital cavity
-      for (let y = 72; y <= 74; y++) {
-        for (let z = 35; z <= 36; z++) {
-          draw.point(s * 3, y, z, 0x100c08);
-          draw.point(s * 4, y, z, 0x18120c);
-        }
-      }
-      // Layered eye_cornea (recessed amber optic core + bright glint)
-      for (let y = 72; y <= 73; y++) {
-        for (let z = 35; z <= 36; z++) {
-          const col = (y === 73 && z === 36) ? 0xfff0b8 : (z === 36 ? PAL.amberGlow : PAL.amberCore);
-          draw.point(s * 4, y, z, col, 'eye_cornea');
-          draw.point(s * 5, y, z, col, 'eye_cornea');
-        }
-      }
-      // Upper riveted brass eyelid shutter + 1-voxel brow ridge
-      for (let z = 34; z <= 37; z++) {
-        draw.point(s * 5, 74, z, PAL.brassMain, 'eyelid_skin');
-        draw.point(s * 5, 75, z, PAL.brassBright, 'eyelid_skin');
-        draw.point(s * 6, 75, z, PAL.copperDark, 'eyelid_skin');
-      }
-      draw.point(s * 4, 65, 42, PAL.brassBright);
-      draw.point(s * 4, 64, 42, PAL.brassMain);
-      draw.point(s * 2, 64, 47, PAL.steelFrame);
-    }
-
-    // Metallic forelock tuft between ears
-    draw.point(0, 79, 32, PAL.brassBright);
-    draw.point(0, 78, 34, PAL.copperBright);
-  });
-
-  // 7. JAW: Articulated equine lower jaw carved by oralSculpt
-  sculptHeadWithMat(kernel, 'head', [0, 66.5, 36], [-5, 59, 34], [5, 68, 47], (draw) => {
-    draw.loft(HEAD_PROFILE, 35, 46, (x, y, z, v, u, depth) => {
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c == null) return null;
-      return isOralCol(c) ? PAL.copperDark : c;
-    });
-    for (let z = 42; z <= 43; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = ax === 2 ? 64 : 62;
-        for (let y = yTop + 1; y <= 68; y++) draw.clear(x, y, z);
-        draw.point(x, 61, z, PAL.copperDark);
-        if (ax === 2) {
-          for (let y = 62; y <= 64; y++) draw.point(x, y, z, PAL.copperDark);
-        } else if (ax === 1) {
-          draw.point(x, 62, z, PAL.copperDark);
-        } else {
-          draw.point(x, 62, z, PAL.tongueCopper);
-        }
-      }
-    }
-    for (let z = 44; z <= 46; z++) {
-      for (let x = -1; x <= 1; x++) {
-        draw.point(x, 61, z, PAL.copperDark);
-        draw.point(x, 62, z, PAL.copperDark);
-      }
-    }
-  }, 'jaw');
-
-  // 8. ALERT POINTED ARMORED EQUINE EARS (`ear_L`, `ear_R`)
-  for (const s of [-1, 1]) {
-    const tag = s < 0 ? 'L' : 'R';
-    part(`ear_${tag}`, 'head', [s * 3.2, 78, 31.5], [s < 0 ? -6 : 1, 77, 29], [s < 0 ? -1 : 6, 87, 34], (draw) => {
-      draw.rod(
-        [
-          [s * 3.2, 78.0, 31.5, 1.5],
-          [s * 3.6, 82.0, 31.8, 1.2],
-          [s * 3.8, 85.2, 32.2, 0.8],
-        ],
-        (x, y) => (y >= 84 ? PAL.brassBright : PAL.copperMain),
-      );
-    });
-  }
-
-  // 9. METALLIC BRAIDED TAIL (3 segments: tail_0, tail_1, tail_2)
-  part('tail_0', 'torso', [0, 55, -29], [-4, 43, -37], [4, 58, -28], (draw) => {
-    draw.rod(
-      [
-        [0, 55.0, -29.2, 2.6],
-        [0, 50.5, -33.5, 2.5],
-        [0, 45.0, -35.2, 2.3],
-      ],
-      (x, y) => ((Math.round(y) % 2 === 0) ? PAL.copperMain : PAL.brassMain),
-    );
-  });
-
-  part('tail_1', 'tail_0', [0, 45.0, -35.2], [-4, 33, -40], [4, 47, -33], (draw) => {
-    draw.rod(
-      [
-        [0, 45.0, -35.2, 2.3],
-        [0, 39.5, -36.5, 2.2],
-        [0, 34.5, -37.2, 2.0],
-      ],
-      (x, y) => ((Math.round(y) % 2 === 0) ? PAL.brassMain : PAL.copperBright),
-    );
-  });
-
-  part('tail_2', 'tail_1', [0, 34.5, -37.2], [-4, 23, -41], [4, 36, -34], (draw) => {
-    draw.rod(
-      [
-        [0, 34.5, -37.2, 2.0],
-        [0, 29.5, -38.0, 2.2],
-        [0, 25.0, -38.4, 1.5],
-      ],
-      (x, y) => (y <= 28 ? PAL.brassBright : PAL.copperDark),
-    );
-  });
-
-  // 10. FOUR ARTICULATED EQUINE LEGS WITH COPPER-BANDED IRON HOOVES FLUSH AT y = 0
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    for (const front of [true, false]) {
-      const tag = (front ? 'F' : 'B') + side;
-      const lx = s * (front ? 8.0 : 8.4);
-      const lz = front ? 18.5 : -21.5;
-      const kneeZ = front ? lz - 0.5 : lz - 4.2;
-      const fetlockZ = front ? lz + 0.5 : lz - 1.5;
-
-      const uLo = [Math.floor(Math.min(lx - 5, s * 4)), 22, Math.floor(kneeZ - 4)];
-      const uHi = [Math.ceil(Math.max(lx + 5, s * 4)), 52, Math.ceil(lz + 5)];
-      part(`leg_${tag}_upper`, 'torso', [lx, 46, lz], uLo, uHi, (draw) => {
-        draw.rod(
-          [
-            [s * 4.5, 48.0, lz, 4.4],
-            [lx, 47.5, lz, front ? 3.8 : 4.4],
-            [lx, 36.0, (lz + kneeZ) * 0.5, front ? 3.1 : 3.5],
-            [lx, 24.5, kneeZ, 2.6],
-          ],
-          (x, y) => (y <= 27 ? PAL.brassMain : PAL.copperMain),
-        );
-      });
-
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 24.5, kneeZ], [Math.floor(lx - 4), 6, Math.floor(kneeZ - 3)], [Math.ceil(lx + 4), 27, Math.ceil(fetlockZ + 4)], (draw) => {
-        draw.rod(
-          [
-            [lx, 24.5, kneeZ, 2.4],
-            [lx, 15.5, (kneeZ + fetlockZ) * 0.5, 2.0],
-            [lx, 7.5, fetlockZ, 2.1],
-          ],
-          (x, y) => (y >= 22 || y <= 9 ? PAL.brassMain : PAL.steelDark),
-        );
-      });
-
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7.5, fetlockZ], [Math.floor(lx - 4), 0, Math.floor(fetlockZ - 4)], [Math.ceil(lx + 4), 10, Math.ceil(fetlockZ + 5)], (draw) => {
-        const hx = Math.round(lx);
-        const hz = Math.round(fetlockZ);
-        fillBox(draw, hx - 2, 5, hz - 2, hx + 2, 9, hz + 2, PAL.copperBright);
-        fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 4, hz + 3, PAL.brassBright);
-        fillBox(draw, hx - 2, 1, hz - 2, hx + 2, 3, hz + 3, PAL.hoofIron);
-        fillBox(draw, hx - 2, 0, hz - 2, hx + 2, 0, hz + 3, PAL.steelMid);
-      });
-    }
-  }
-
-  const handle = kernel.complete();
-
-  // Skill 13 special material channels: forged metal armor/gears/braids + warm amber core glow + matte leather saddle
-  const metallicJoints = [
-    'torso',
-    'gear_L',
-    'gear_R',
-    'neck_0',
-    'head',
-    'jaw',
-    'ear_L',
-    'ear_R',
-    'tail_0',
-    'tail_1',
-    'tail_2',
-    'leg_FL_upper',
-    'leg_FL_lower',
-    'leg_FL_foot',
-    'leg_FR_upper',
-    'leg_FR_lower',
-    'leg_FR_foot',
-    'leg_BL_upper',
-    'leg_BL_lower',
-    'leg_BL_foot',
-    'leg_BR_upper',
-    'leg_BR_lower',
-    'leg_BR_foot',
-  ];
-  for (const name of metallicJoints) {
-    applyMaterialChannel(handle.joints[name], 'metallic_forged');
-  }
-  applyMaterialChannel(handle.joints.core_vents, 'emissive_rune');
-  applyMaterialChannel(handle.joints.saddle, 'matte_voxel');
-
-  handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = AVAILABLE_ACTIONS;
-  return handle;
 }
 
-function _w8aOrig_buildVisual(ctx = {}) {
-  const handle = buildCopperplateGearSteedRig(ASSET_ID, ctx);
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
-}
-
-function _w8aOrig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-function _w8aOrig_build(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-const STEED_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
-  id: ASSET_ID,
-  name: '铜甲机巧驹',
-  nameEn: 'Copperplate Gear Steed',
-  rigCategory: 'quadruped',
-  voxelSizeMeters: VOXEL_SIZE,
-  packId: PACK_ID,
-  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
-    return buildCopperplateGearSteedRig(ASSET_ID, {
-      lodLevel: 0,
-      voxelSizeMeters: voxelSize,
-      materials,
-    });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.32, y: 0.0, z: -0.89 }),
+  max: Object.freeze({ x: 0.32, y: 1.72, z: 0.99 }),
 });
 
-export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
+export function buildVisual(ctx = {}) {
+  return buildCopperplateGearSteedRig(ASSET_ID, ctx);
+}
+
+export function build(ctx = {}) {
+  return buildCopperplateGearSteedRig(ASSET_ID, ctx);
+}
+
+const BASE_ENTRY = buildPastoralEntry({
   id: ASSET_ID,
-  itemId: ASSET_ID,
   packId: PACK_ID,
-  name: '铜甲机巧驹',
-  nameEn: 'Copperplate Gear Steed',
-  lore: '铜砧工坊秘藏的紫铜黄铜铆接机巧坐骑，肩侧与腹肋嵌有咬合黄铜齿轮及暖琥珀能量透缝，披覆镶铜软革骑鞍与金属编织鬃尾，铜箍铁蹄日行千里不知疲倦。',
-  category: 'mount',
-  domain: 'fauna',
-  baseClass: 'TameablePetArchetypeBase',
-  contractVersion: CONTRACT_VERSION,
-  canonicalCoordinates: CANONICAL_COORDINATES,
-  canonicalUnits: CANONICAL_UNITS,
-  craftTier: MASTER,
-  defaultPolityId: 'commonwealth_copperanvil',
-  tags: Object.freeze(['mount', 'companion', 'rare_morph', 'clockwork', 'steed', 'copperplate', 'gear']),
-  geometrySpec: Object.freeze({
-    geometryId: `geom_${ASSET_ID}`,
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    declaredPrimitives: 74,
-    maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_rune']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
-  }),
-  creatureMeta: Object.freeze({
-    rigCategory: 'quadruped',
-    sizeTier: 'large_beast',
-    bodySizeM: 2.28,
-    saddleOffset: Object.freeze([0, 1.22, -0.05]),
-    habitatMedium: 'terrestrial',
-    dietType: 'clockwork_fuel',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'copperplate_gear_steed',
-    animateStates: AVAILABLE_ACTIONS,
-  }),
-  eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+  name: NAME_ZH,
+  nameEn: NAME_EN,
+  lore: LORE_ZH,
+  vs: VOXEL_SIZE,
+  bounds: DEFAULT_BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  polymorphicInstance: STEED_ARCHETYPE_INSTANCE,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  saddleSeat: SADDLE_SEAT,
+  tags: ['mount', 'companion', 'rare_morph', 'clockwork', 'steed', 'copperplate', 'gear'],
   buildVisual,
-  createInstance,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  itemId: ITEM_ID,
+  domain: 'fauna',
+  category: 'mount',
+  defaultPolityId: 'commonwealth_copperanvil',
+  createInstance: BASE_ENTRY.createInstance,
   build,
-}));
+});
+
+export function createInstance(ctx = {}) {
+  return BASE_ENTRY.createInstance(ctx);
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) {
-  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
-}
-
-export function build(...args) {
-  return _w8aAttachContracts(_w8aOrig_build(...args));
-}
-
-export function createInstance(...args) {
-  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
-}

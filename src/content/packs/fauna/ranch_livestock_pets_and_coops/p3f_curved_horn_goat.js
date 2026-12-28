@@ -1,406 +1,135 @@
 /**
  * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_curved_horn_goat.js
- * Wave-9B W9B-02 | Seat session2 | Quadruped Anatomy V2
+ * Wave-CR-01 clean rebuild using `pastoralPackRigKit.js` (`0.024m/v`).
  *
- * Asset: `c8_rnch_curved_horn_goat`
- * Pack: `pack_c8_ranch_livestock_pets_and_coops`
- * Name: 弯角牧羊 / Curved-Horn Ranch Goat
- *
- * Domestic silver-and-espresso farm billy goat at 0.011m/v (withers ~0.77m,
- * bellyRatio ~0.46, cannon >= 7v): deep backward-arcing curved horns, long
- * brindled chin goatee, hemp rope neck halter, cloven hooves at y=0, and
- * recessed Option B lateral amber eyes.
+ * Asset: `c8_rnch_curved_horn_goat` (弯角牧羊 / Curved-Horn Ranch Goat)
+ * Handsome ranch curved-horn goat (~1.10m tall x 1.14m long) with thick creamy
+ * fleece and warm chestnut saddle markings, dramatic wide-curled curved horns
+ * (`ashlar`) arcing back-and-out, scruffy goatee beard, woven indigo-crimson
+ * collar with hanging brass goat bell (`collar_bell`), golden horizontal-pupil
+ * Style A blinkable eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31), and sturdy
+ * legs with cloven hooves grounded at `y = 0..2`.
  */
 
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  ANATOMY_STATIONS,
-  anatomicalProfile,
-  coatFlowRelief,
-  createAnatomicalSculptor,
-  sculptOptionBLateralEyes,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
-import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
+import {
+  buildPastoralEntry,
+  buildPastoralRig,
+  computeEyeSockets,
+  createPastoralExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/pastoralPackRigKit.js';
 
 export const ASSET_ID = 'c8_rnch_curved_horn_goat';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
-export const VOXEL_SIZE = 0.011;
+export const VOXEL_SIZE = 0.024;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
 
-function hashBilly(x, y, z) {
-  let v = (Math.imul(x, 2654435761) + Math.imul(y, 1597334677) + Math.imul(z, 3812015801)) | 0;
-  v = Math.imul(v ^ (v >>> 14), 1274126177);
-  return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
-}
-
-const BILLY = Object.freeze({
-  silverGrey: 0xa49e96,
-  ashCoat: 0x7a736b,
-  espresso: 0x45352b,
-  soot: 0x2c221d,
-  creamBeard: 0xcabfae,
-  ropeTan: 0xa88a56,
-  hornDark: 0x3b3128,
-  hornLight: 0x786550,
-  irisDark: 0x906c20,
-  irisBright: 0xdca93c,
-  pupil: 0x101114,
-  sclera: 0xdad2c4,
-  catchlight: 0xf7fbff,
-  eyelid: 0x27201c,
-  hoofDark: 0x1c191a,
-  hoofRim: 0x3e3735,
-});
-
-function shadeBillyCoat(x, y, z, v = 0) {
-  const n = hashBilly(x, y, z);
-  if (z < -12 || v < -0.45) return { color: n > 0.5 ? BILLY.espresso : BILLY.soot, mat: 'fur' };
-  if (Math.abs(x) <= 2 && v > 0.5) return { color: BILLY.soot, mat: 'fur' };
-  return { color: n > 0.52 ? BILLY.silverGrey : BILLY.ashCoat, mat: 'fur' };
-}
-
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'HorizontalRect',
-  nocturnalDilate: 0.34,
-  nightGlow: 0.1,
-  moodTint: 'amber',
-  nearLodMode: 'option_2',
-  farLodMode: 'option_1',
-  corneaMaterialId: 30,
-  eyelidMaterialId: 31,
-});
-
-const B_HEAD_PIVOT = [0, 60, 40];
-const B_EYE_X = 8;
-const B_EYE_Y = 64;
-const B_EYE_Z = 49;
-
-function bSock(side, s) {
-  const m = (v, p) => Math.round((v - p) * VOXEL_SIZE * 10000) / 10000;
-  const cx = s * (B_EYE_X - 1);
-  const ox = s * B_EYE_X;
-  return Object.freeze({
-    side,
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([m(Math.min(cx, ox), B_HEAD_PIVOT[0]), m(B_EYE_Y - 1, B_HEAD_PIVOT[1]), m(B_EYE_Z - 2, B_HEAD_PIVOT[2])]),
-      max: Object.freeze([m(Math.max(cx, ox) + 1, B_HEAD_PIVOT[0]), m(B_EYE_Y + 2, B_HEAD_PIVOT[1]), m(B_EYE_Z + 3, B_HEAD_PIVOT[2])]),
-    }),
-    center: Object.freeze([m(cx + 0.5, B_HEAD_PIVOT[0]), m(B_EYE_Y + 0.5, B_HEAD_PIVOT[1]), m(B_EYE_Z + 0.5, B_HEAD_PIVOT[2])]),
-    facing: Object.freeze([s, 0, 0]),
-    voxelSize: VOXEL_SIZE,
-    pupilShape: 'HorizontalRect',
-    irisHex: '#dca93c',
-    eyelidHex: '#27201c',
-    nocturnal: false,
-    lod0Style: 'option2_flush_rpg',
-    lod1Style: 'option1_micro_iris',
-  });
-}
-
-export const EYE_SOCKETS = Object.freeze([bSock('L', -1), bSock('R', 1)]);
-export const eyeSockets = EYE_SOCKETS;
-
-export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'ashlar',
+  'fabric',
+  'brass',
+  'eye_cornea',
+  'eyelid_skin',
+  'skin_living',
 ]);
 
-export const MOTION_PROFILE = Object.freeze({
-  archetype: 'quadruped',
-  idle: 'forage',
-  strideHz: 1.88,
-  sway: 0.038,
-  lateral: 0.026,
-  counter: 0.038,
-  tailLag: 0.36,
-  breathHz: 0.46,
-  breath: 0.011,
-  anatomicalPreset: 'ungulate',
-  bendSign: 1,
-  eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+const PAL = Object.freeze({
+  fleeceLit: 0xf6f0e3,
+  fleeceMain: 0xe7dcc6,
+  fleeceShade: 0xcabaa0,
+  chestnutLit: 0xa45e30,
+  chestnutMain: 0x854720,
+  chestnutShade: 0x5c2f15,
+  beardLit: 0xe8dfd0,
+  beardShade: 0xc2b298,
+  muzzlePink: 0xc68e88,
+  muzzleShade: 0x92605b,
+  nostrilDark: 0x2a1c1c,
+  earInner: 0xddb6ac,
+  hornBase: 0x62503e,
+  hornRidge: 0x9d8568,
+  hornTip: 0x30251c,
+  hoofWall: 0x201c1c,
+  hoofSole: 0x151212,
+  hoofRim: 0x453d38,
+  collarIndigo: 0x2c3e73,
+  collarCrimson: 0xab2b36,
+  brassMain: 0xe8b83a,
+  brassShade: 0xb6861e,
+  irisHex: 0xe8ba34,
+  pupilHex: 0x14100b,
+  glintHex: 0xfff8e2,
+  lidHex: 0x4e2d18,
+  browHex: 0x361e0f,
 });
 
-export const JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.72], ry: [-0.55, 0.55], rz: [-0.25, 0.25] }),
-  head: jointLimits('head', false, { rx: [-0.35, 0.62], ry: [-0.5, 0.5], rz: [-0.22, 0.22] }),
+const TONES = Object.freeze({
+  fleeceLit: makeTone('fur', PAL.fleeceLit, 0.018),
+  fleeceMain: makeTone('fur', PAL.fleeceMain, 0.02),
+  fleeceShade: makeTone('fur', PAL.fleeceShade, 0.018),
+  chestnutLit: makeTone('fur', PAL.chestnutLit, 0.02),
+  chestnutMain: makeTone('fur', PAL.chestnutMain, 0.02),
+  chestnutShade: makeTone('fur', PAL.chestnutShade, 0.018),
+  beardLit: makeTone('fur', PAL.beardLit, 0.018),
+  beardShade: makeTone('fur', PAL.beardShade, 0.018),
+  earInner: makeTone('fur', PAL.earInner, 0.016),
+  muzzlePink: makeTone('fur', PAL.muzzlePink, 0.016),
+  muzzleShade: makeTone('fur', PAL.muzzleShade, 0.014),
+  nostrilDark: makeTone('fur', PAL.nostrilDark, 0.012),
+  hornBase: makeTone('ashlar', PAL.hornBase, 0.02),
+  hornRidge: makeTone('ashlar', PAL.hornRidge, 0.02),
+  hornTip: makeTone('ashlar', PAL.hornTip, 0.015),
+  hoofWall: makeTone('ashlar', PAL.hoofWall, 0.016),
+  hoofSole: makeTone('ashlar', PAL.hoofSole, 0.012),
+  hoofRim: makeTone('ashlar', PAL.hoofRim, 0.016),
+  collarIndigo: makeTone('silk', PAL.collarIndigo, 0.018),
+  collarCrimson: makeTone('silk', PAL.collarCrimson, 0.018),
+  brassMain: makeTone('metal', PAL.brassMain, 0.02),
+  brassShade: makeTone('metal', PAL.brassShade, 0.02),
 });
 
-const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'ungulate',
-  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
-  contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.088, 0.02]), ...UP }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.088, 0.02]), ...UP }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.088, 0.02]), ...UP }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.088, 0.02]), ...UP }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.025, 0.25]), ...UP }),
-  ]),
+const fleeceCoat = makeSegmentedShader({
+  lit: () => TONES.fleeceLit,
+  main: () => TONES.fleeceMain,
+  shade: () => TONES.fleeceShade,
+  litThreshold: 0.34,
+  shadeThreshold: -0.26,
+  mat: 'fur',
 });
 
-const BILLY_TORSO = anatomicalProfile([
-  { z: -40, cy: 50.0, rx: 9.5, ryTop: 8.8, ryBot: 8.5, station: ANATOMY_STATIONS.muscular_croup, croupGroove: 0.22 },
-  { z: -26, cy: 51.0, rx: 15.6, ryTop: 13.8, ryBot: 13.2, station: ANATOMY_STATIONS.tucked_flank, flankFlat: 0.5 },
-  { z: -6, cy: 51.4, rx: 17.2, ryTop: 14.8, ryBot: 15.8, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.24, flankFlat: 0.52 },
-  { z: 14, cy: 52.0, rx: 17.4, ryTop: 16.8, ryBot: 16.6, station: ANATOMY_STATIONS.withers_crest, ventralKeel: 0.22 },
-  { z: 28, cy: 52.8, rx: 13.0, ryTop: 12.8, ryBot: 13.0, station: ANATOMY_STATIONS.chest_keel },
-]);
+const chestnutCoat = makeSegmentedShader({
+  lit: () => TONES.chestnutLit,
+  main: () => TONES.chestnutMain,
+  shade: () => TONES.chestnutShade,
+  litThreshold: 0.34,
+  shadeThreshold: -0.24,
+  mat: 'fur',
+});
 
-const BILLY_HEAD = anatomicalProfile([
-  { z: 38, cy: 60.5, rx: 9.2, ryTop: 8.5, ryBot: 7.8, station: ANATOMY_STATIONS.head_cranium },
-  { z: 48, cy: 60.8, rx: 8.5, ryTop: 7.8, ryBot: 6.6, station: ANATOMY_STATIONS.head_cranium, flankFlat: 0.42 },
-  { z: 57, cy: 58.2, rx: 6.2, ryTop: 5.2, ryBot: 4.8, station: ANATOMY_STATIONS.head_muzzle },
-  { z: 64, cy: 56.6, rx: 4.4, ryTop: 3.8, ryBot: 3.6, station: ANATOMY_STATIONS.head_muzzle },
-]);
+// Thick creamy fleece with warm chestnut saddle blanket & rump accents
+const ranchGoatBodyShader = (x, y, z, nx = 0, ny = 0, nz = 0) => {
+  const isSaddle = z >= -11 && z <= 2 && y >= 21 && (ny > -0.15 || Math.abs(x) >= 3.5);
+  const isRumpTip = z <= -15 && y >= 24;
+  if (isSaddle || isRumpTip) return chestnutCoat(x, y, z, nx, ny, nz);
+  return fleeceCoat(x, y, z, nx, ny, nz);
+};
 
-const billyRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.9, 0.17, 117);
+const ranchHornShader = (x, y, z, _nx, _ny, _nz, t = 0) => {
+  if (t >= 0.80) return { color: TONES.hornTip, mat: 'ashlar' };
+  const ridge = Math.sin((Math.abs(x) + y * 0.7 - z * 0.6) * 1.45);
+  return { color: ridge > 0.2 ? TONES.hornRidge : TONES.hornBase, mat: 'ashlar' };
+};
 
-export function buildVisual(ctx = {}) {
-  const jawPivot = [0, 54, 45];
-  const mouth = oralSculpt(
-    (z) => {
-      const s = BILLY_HEAD(Math.max(38, Math.min(64, z)));
-      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
-    },
-    { hinge: jawPivot, lip: () => 54.5, tip: 62, baleen: false, skin: () => BILLY.espresso, gum: BILLY.espresso, palate: 0x703642, tongue: 0xbd6e78 }
-  );
-
-  const rigH = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    lodStep: 2,
-    oral: mouth.meta,
-    limits: JOINT_LIMITS,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
-  });
-
-  const part = createAnatomicalSculptor(rigH);
-  let sockets = EYE_SOCKETS;
-
-  part('pelvis', 'root', [0, 50, -22], [-22, 32, -44], [22, 70, -4], ({ loft }) => {
-    loft(BILLY_TORSO, -40, -6, shadeBillyCoat, { relief: billyRelief, maxReliefPad: 1.6 });
-  });
-
-  part('torso', 'pelvis', [0, 51, -6], [-23, 32, -18], [23, 74, 32], ({ loft, plug }) => {
-    plug(BILLY_TORSO, -6, -1, 0.34, BILLY.soot, 2);
-    loft(BILLY_TORSO, -6, 28, shadeBillyCoat, { relief: billyRelief, maxReliefPad: 1.6 });
-  });
-
-  part('neck_0', 'torso', [0, 53, 24], [-15, 40, 18], [15, 72, 45], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 53, z: 23, rx: 11.4, ry: 11.8 },
-        { x: 0, y: 56, z: 30, rx: 10.0, ry: 10.4 },
-        { x: 0, y: 59, z: 37, rx: 8.8, ry: 9.2 },
-        { x: 0, y: 61, z: 41, rx: 7.8, ry: 8.2 },
-      ],
-      shadeBillyCoat,
-      { startCollar: { length: 5, bendRad: 0.36 }, endCollar: { length: 4, bendRad: 0.34 }, relief: billyRelief }
-    );
-    // Hemp rope ranch halter band
-    sweep(
-      [
-        { x: 0, y: 57, z: 34, rx: 9.4, ry: 9.6 },
-        { x: 0, y: 57.6, z: 36, rx: 9.4, ry: 9.6 },
-      ],
-      () => ({ color: BILLY.ropeTan, mat: 'fabric' }),
-      { capStart: false, capEnd: false }
-    );
-  });
-
-  part('tail_0', 'pelvis', [0, 51, -38], [-6, 46, -50], [6, 66, -32], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 51, z: -36, rx: 3.6, ry: 3.4 },
-        { x: 0, y: 56, z: -42, rx: 3.0, ry: 3.2 },
-        { x: 0, y: 60, z: -44, rx: 2.0, ry: 2.2 },
-      ],
-      () => ({ color: BILLY.soot, mat: 'fur' }),
-      { capEnd: true, startCollar: { length: 3, bendRad: 0.38 } }
-    );
-  });
-
-  part('head', 'neck_0', B_HEAD_PIVOT, [-13, 48, 34], [13, 73, 67], ({ point, clear, loft, sweep }) => {
-    loft(BILLY_HEAD, 39, 64, (x, y, z) => ({
-      color: Math.abs(x) <= 2 ? BILLY.creamBeard : (z > 53 ? BILLY.soot : BILLY.espresso),
-      mat: 'fur',
-    }));
-    sweep(
-      [
-        { x: 0, y: 60, z: 37, rx: 6.8, ry: 6.4 },
-        { x: 0, y: 60.5, z: 44, rx: 6.2, ry: 5.8 },
-      ],
-      () => ({ color: BILLY.soot, mat: 'fur' }),
-      { capStart: true, capEnd: true }
-    );
-    sockets = sculptOptionBLateralEyes({
-      point,
-      clear,
-      headPivot: B_HEAD_PIVOT,
-      voxelSize: VOXEL_SIZE,
-      eyeXAbs: B_EYE_X,
-      eyeY: B_EYE_Y,
-      eyeZ: B_EYE_Z,
-      bone: 'head',
-      halfLenZ: 2,
-      halfH: 1,
-      pupilShape: 'HorizontalRect',
-      irisHex: BILLY.irisDark,
-      irisBrightHex: BILLY.irisBright,
-      pupilHex: BILLY.pupil,
-      scleraHex: BILLY.sclera,
-      catchlightHex: BILLY.catchlight,
-      eyelidHex: BILLY.eyelid,
-      browHex: BILLY.soot,
-      nocturnal: false,
-    });
-  });
-
-  part('jaw', 'head', jawPivot, [-8, 41, 41], [8, 58, 65], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 54, z: 44, rx: 5.0, ry: 2.8 },
-        { x: 0, y: 53.4, z: 51, rx: 4.1, ry: 2.2 },
-        { x: 0, y: 53.0, z: 59, rx: 3.1, ry: 1.7 },
-        { x: 0, y: 53.2, z: 62.5, rx: 2.3, ry: 1.3 },
-      ],
-      () => ({ color: BILLY.espresso, mat: 'fur' }),
-      { capStart: true, capEnd: true }
-    );
-    // Long billy-goat beard
-    sweep(
-      [
-        { x: 0, y: 52, z: 59, rx: 2.2, ry: 2.2 },
-        { x: 0, y: 47, z: 60.5, rx: 2.0, ry: 2.0 },
-        { x: 0, y: 43, z: 59.5, rx: 1.2, ry: 1.3 },
-      ],
-      () => ({ color: BILLY.creamBeard, mat: 'fur' }),
-      { capStart: true, capEnd: true }
-    );
-  });
-
-  // Wide backward-arcing curved ranch horns
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    part(`horn_${side}`, 'head', [s * 4, 68, 45], [s < 0 ? -24 : 1, 60, 14], [s < 0 ? -1 : 24, 88, 51], ({ sweep }) => {
-      sweep(
-        [
-          { x: s * 4, y: 68, z: 44, rx: 2.6, ry: 2.9 },
-          { x: s * 9, y: 76, z: 37, rx: 2.3, ry: 2.5 },
-          { x: s * 15, y: 79, z: 27, rx: 1.9, ry: 2.1 },
-          { x: s * 19, y: 73, z: 19, rx: 1.3, ry: 1.4 },
-          { x: s * 18, y: 65, z: 17, rx: 0.9, ry: 1.0 },
-        ],
-        (x, y, z) => ({
-          color: ((Math.abs(x) + y + z) & 2) === 0 ? BILLY.hornLight : BILLY.hornDark,
-          mat: 'horn',
-        }),
-        { capStart: true, capEnd: true }
-      );
-    });
-  }
-
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const ex = s * 7.5;
-    part(`ear_${side}`, 'head', [ex, 64, 43], [Math.min(ex, ex + s * 10) - 2, 57, 37], [Math.max(ex, ex + s * 10) + 2, 68, 49], ({ sweep }) => {
-      sweep(
-        [
-          { x: ex, y: 64, z: 43, rx: 1.9, ry: 2.2 },
-          { x: ex + s * 4.5, y: 62, z: 43, rx: 1.8, ry: 1.8 },
-          { x: ex + s * 8, y: 60, z: 43.5, rx: 1.2, ry: 1.1 },
-        ],
-        () => ({ color: BILLY.soot, mat: 'fur' }),
-        { capStart: true, capEnd: true }
-      );
-    });
-  }
-
-  const legs = [
-    { id: 'FL', s: -1, parent: 'torso', topZ: 18, midZ: 15, kneeZ: 16, footZ: 17, front: true },
-    { id: 'FR', s: 1, parent: 'torso', topZ: 18, midZ: 15, kneeZ: 16, footZ: 17, front: true },
-    { id: 'BL', s: -1, parent: 'pelvis', topZ: -25, midZ: -31, kneeZ: -29, footZ: -24, front: false },
-    { id: 'BR', s: 1, parent: 'pelvis', topZ: -25, midZ: -31, kneeZ: -29, footZ: -24, front: false },
-  ];
-
-  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of legs) {
-    const x = s * 10;
-    part(`leg_${id}_upper`, parent, [x, 43, topZ], [x - 8, 22, Math.min(topZ, midZ) - 8], [x + 8, 52, Math.max(topZ, midZ) + 8], ({ limb }) => {
-      limb(
-        front
-          ? [
-            { x, y: 47, z: topZ, rxLat: 5.4, rxMed: 5.0, rFront: 5.6, rBack: 5.8 },
-            { x, y: 36, z: midZ + 1, rxLat: 4.5, rxMed: 4.1, rFront: 4.5, rBack: 4.8 },
-            { x, y: 26, z: kneeZ, rxLat: 3.9, rxMed: 3.6, rFront: 3.9, rBack: 4.0 },
-          ]
-          : [
-            { x, y: 46, z: topZ, rxLat: 6.2, rxMed: 5.4, rFront: 6.8, rBack: 6.6 },
-            { x, y: 36, z: midZ + 2, rxLat: 4.8, rxMed: 4.2, rFront: 5.0, rBack: 5.4 },
-            { x, y: 26, z: kneeZ, rxLat: 4.0, rxMed: 3.7, rFront: 4.1, rBack: 4.4 },
-          ],
-        (lx, ly, lz) => (ly >= 34 ? shadeBillyCoat(lx, ly, lz, 0) : { color: BILLY.soot, mat: 'fur' }),
-        { sideSign: s, capStart: true, capEnd: true }
-      );
-    });
-
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 26, kneeZ], [x - 7, 5, Math.min(kneeZ, footZ) - 7], [x + 7, 30, Math.max(kneeZ, footZ) + 7], ({ limb }) => {
-      limb(
-        [
-          { x, y: 27, z: kneeZ, rxLat: 3.9, rxMed: 3.6, rFront: 3.9, rBack: 4.1 },
-          { x, y: 17, z: (kneeZ + footZ) * 0.5, rxLat: 3.6, rxMed: 3.4, rFront: 3.6, rBack: 3.9 },
-          { x, y: 8, z: footZ, rxLat: 3.8, rxMed: 3.5, rFront: 3.8, rBack: 4.0 },
-        ],
-        () => ({ color: BILLY.soot, mat: 'fur' }),
-        { sideSign: s, capStart: true, capEnd: true }
-      );
-    });
-
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 8, footZ], [x - 7, 0, footZ - 7], [x + 7, 11, footZ + 7], ({ hoof }) => {
-      hoof({
-        cx: x,
-        cz: footZ,
-        fetlockY: 9,
-        pasternR: 3.5,
-        hoofRadiusX: 4.1,
-        hoofLenBack: 3.9,
-        hoofLenFront: 4.7,
-        hoofHeight: 4,
-        pasternFwd: 0.7,
-        cloven: true,
-        dewclaws: true,
-        horseshoe: false,
-        fetlockTuft: false,
-        sideSign: s,
-        colors: {
-          pastern: { color: BILLY.soot, mat: 'fur' },
-          coronet: { color: BILLY.hoofRim, mat: 'hoof' },
-          hoofWall: { color: BILLY.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: BILLY.hoofRim, mat: 'hoof' },
-        },
-      });
-    });
-  }
-
-  const h = rigH.complete();
-  h.eyeSockets = sockets;
-  h.expressionSpec = EXPRESSION_SPEC;
-  return h;
-}
-
-export function build(idOrCtx, maybeCtx) {
-  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
-}
-
-export function createInstance(overrides = {}) {
-  return { id: ASSET_ID, packId: PACK_ID, contractVersion: CONTRACT_VERSION, voxelSizeMeters: VOXEL_SIZE, ...overrides };
-}
+const ranchBrassShader = (_x, y) => ({
+  color: y % 2 === 0 ? TONES.brassMain : TONES.brassShade,
+  mat: 'brass',
+});
 
 export const SPECIES_TAXONOMY = Object.freeze({
   class: 'mammal',
@@ -410,33 +139,380 @@ export const SPECIES_TAXONOMY = Object.freeze({
 });
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.32,
+  nightGlow: 0.10,
+  moodTint: 'gold',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+const HEAD_PIVOT = Object.freeze([0, 25, 9]);
+const EYE_CFG = Object.freeze({
+  xCorneaAbs: 4,
+  yEven: 30,
+  zEven: 16,
+  widthZ: 3,
+  heightY: 2,
+  depthX: 2,
+  irisHex: PAL.irisHex,
+  pupilHex: PAL.pupilHex,
+  glintHex: PAL.glintHex,
+  lidHex: PAL.lidHex,
+  browHex: PAL.browHex,
+  horizontalPupil: true,
+});
+
+export const EYE_SOCKETS = computeEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xCorneaAbs: EYE_CFG.xCorneaAbs,
+  yEven: EYE_CFG.yEven,
+  zEven: EYE_CFG.zEven,
+  widthZ: EYE_CFG.widthZ,
+  heightY: EYE_CFG.heightY,
+  depthX: EYE_CFG.depthX,
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'HorizontalRect',
+  facingX: 1,
+  facingZ: 0,
+  nocturnal: false,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createPastoralExpressionSpec({
+  vs: Math.min(VS, 0.02),
   eyeProfile: EYE_PROFILE,
-  browHex: '#2c221d',
-  lipHex: '#45352b',
-  backingHex: '#181414',
+  eyelidHex: '#4e2d18',
+  lashHex: '#25170e',
+  lipHex: '#92605b',
+  backingHex: '#2a1c1c',
+  eyeGlowHex: '#e8ba34',
 });
 export const expressionSpec = EXPRESSION_SPEC;
 
-export const ASSET_ENTRY = Object.freeze({
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'attack_charge',
+  'graze',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+export const availableActions = AVAILABLE_ACTIONS;
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.86,
+  sway: 0.032,
+  lateral: 0.020,
+  counter: 0.030,
+  tailLag: 0.38,
+  breathHz: 0.46,
+  breath: 0.002,
+  windup: 0.40,
+  strike: 0.24,
+  recovery: 0.48,
+  anatomicalPreset: 'ungulate',
+  attackStyle: 'horn_butt',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+});
+export const motionProfile = MOTION_PROFILE;
+
+export const MOTION_FIT = null;
+export const motionFit = MOTION_FIT;
+
+export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.10, 0.10], ry: [-0.16, 0.16], rz: [-0.08, 0.08], bend: 0.22 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.56], ry: [-0.46, 0.46], rz: [-0.20, 0.20], bend: 0.66 }),
+  tail: jointLimits('tail', false, { rx: [-0.38, 0.40], ry: [-0.38, 0.38], rz: [-0.24, 0.24], bend: 0.52 }),
+  leg_FL: jointLimits('leg_FL', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  leg_FR: jointLimits('leg_FR', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  leg_BL: jointLimits('leg_BL', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+  leg_BR: jointLimits('leg_BR', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.12, 0.12] }),
+});
+
+const BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.336, y: 0, z: -0.576 }),
+  max: Object.freeze({ x: 0.336, y: 1.128, z: 0.624 }),
+});
+
+export function buildVisual(ctx = {}) {
+  return buildPastoralRig({
+    id: ASSET_ID,
+    voxelSizeMeters: VS,
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    sculpt(part) {
+      // 1. Thick creamy-fleece ranch goat torso with warm chestnut saddle markings
+      part('torso', 'root', [0, 20, 0], [-10, 12, -20], [10, 33, 14], 'fur', ({
+        ellipsoid,
+        sculptChain,
+      }) => {
+        sculptChain(
+          [
+            { x: 0, y: 22.4, z: -14.0, rx: 5.5, ry: 5.5, rz: 4.4, p: 2.15 },
+            { x: 0, y: 22.6, z: -7.5, rx: 6.7, ry: 6.5, rz: 5.2, p: 2.25 },
+            { x: 0, y: 22.4, z: 0.0, rx: 6.8, ry: 6.6, rz: 5.2, p: 2.25 },
+            { x: 0, y: 23.2, z: 6.5, rx: 6.4, ry: 6.6, rz: 4.6, p: 2.2 },
+            { x: 0, y: 23.2, z: 10.5, rx: 5.2, ry: 5.4, rz: 3.5, p: 2.1 },
+          ],
+          ranchGoatBodyShader,
+          'fur',
+        );
+        // Fluffy fleece chest apron & withers cap
+        ellipsoid(0, 28.4, 4.5, 3.6, 2.5, 4.5, chestnutCoat, 'fur');
+        ellipsoid(0, 19.6, 9.8, 3.8, 2.8, 3.2, fleeceCoat, 'fur');
+      });
+
+      // 2. Fleece neck + indigo-crimson collar & brass bell + wide-curled horns + goatee + golden Style A eyes
+      part('head', 'torso', [...HEAD_PIVOT], [-16, 16, -4], [16, 48, 26], 'fur', ({
+        box,
+        clearBox,
+        cylinderY,
+        ellipsoid,
+        placeRecessedEyePair,
+        point,
+        sculptChain,
+        sculptPackGear,
+        superEllipsoid,
+      }) => {
+        // Thick fluffy neck overlapping 8v deep into torso chest (zero seam gap)
+        sculptChain(
+          [
+            { x: 0, y: 23.2, z: 2.5, rx: 5.0, ry: 5.2, rz: 3.8, p: 2.15 },
+            { x: 0, y: 26.2, z: 8.0, rx: 4.5, ry: 4.7, rz: 3.6, p: 2.15 },
+            { x: 0, y: 29.6, z: 12.8, rx: 4.1, ry: 4.3, rz: 3.4, p: 2.1 },
+          ],
+          fleeceCoat,
+          'fur',
+        );
+
+        // Woven indigo-crimson collar & flared brass goat bell (`collar_bell` + full wrap band)
+        sculptPackGear({
+          mode: 'collar_bell',
+          torsoTopY: 31,
+          torsoBotY: 22,
+          zCenter: 9,
+          halfW: 5,
+          blanketMain: () => TONES.collarIndigo,
+          blanketTrim: () => TONES.collarCrimson,
+          leatherMain: () => TONES.chestnutMain,
+          leatherDark: () => TONES.chestnutShade,
+          metalMain: () => TONES.brassMain,
+          brassBell: ranchBrassShader,
+          blanketMat: 'fabric',
+        });
+        // Solid wrap-around woven indigo-crimson collar band (prevents fleece poke-through in LOD1)
+        for (const s of [-1, 1]) {
+          box(s * 5, 22, 8, s * 6, 30, 10, (_x, y, z) => (
+            z === 10 || y === 30 ? TONES.collarCrimson : TONES.collarIndigo
+          ), 'fabric');
+        }
+        box(-5, 21, 8, 5, 22, 11, (_x, _y, z) => (
+          z === 11 ? TONES.collarCrimson : TONES.collarIndigo
+        ), 'fabric');
+        // Flared hanging brass meadow bell solidly connected beneath throat
+        cylinderY(0, 17, 21, 11, 1.65, 1.65, ranchBrassShader, 'brass');
+        point(0, 16, 11, TONES.hornTip, 'ashlar');
+
+        const headCoat = (x, y, z, nx, ny, nz) => {
+          const ax = Math.abs(x);
+          if (ny > 0.2 && ax <= 1.7 && z >= 13 && z <= 22) {
+            return { color: TONES.fleeceLit, mat: 'fur' };
+          }
+          if (ax <= 1.6 && y >= 31 && z >= 14 && z <= 19) {
+            return { color: TONES.fleeceLit, mat: 'fur' };
+          }
+          return chestnutCoat(x, y, z, nx, ny, nz);
+        };
+
+        // Expressive caprine cranium (extends to |x| >= 5 at eye orbit z=16..19)
+        superEllipsoid(0, 31.2, 16.2, 5.1, 4.0, 4.1, 2.25, headCoat, 'fur');
+        // Fluffy cream poll lock between curled horns
+        ellipsoid(0, 34.8, 15.2, 2.4, 1.3, 1.8, fleeceCoat, 'fur');
+
+        // Trim expressive muzzle
+        sculptChain(
+          [
+            { x: 0, y: 30.2, z: 18.2, rx: 4.1, ry: 3.2, rz: 2.9, p: 2.15 },
+            { x: 0, y: 29.2, z: 21.8, rx: 2.9, ry: 2.4, rz: 2.5, p: 2.1 },
+            { x: 0, y: 28.6, z: 23.6, rx: 2.2, ry: 1.9, rz: 1.8, p: 2.05 },
+          ],
+          headCoat,
+          'fur',
+        );
+
+        // Rosy-tan nose pad (`skin_living`) with carved nostrils
+        superEllipsoid(0, 28.8, 24.2, 2.0, 1.5, 1.4, 2.0, TONES.muzzlePink, 'skin_living');
+        for (const s of [-1, 1]) {
+          clearBox(s, 29, 25, s, 29, 26);
+          point(s, 29, 24, TONES.nostrilDark, 'skin_living');
+        }
+
+        // Scruffy cream-and-tan billy-goat goatee beard
+        sculptChain(
+          [
+            { x: 0, y: 27.0, z: 21.6, rx: 1.95, ry: 1.8, rz: 1.85, p: 2.0 },
+            { x: 0, y: 23.8, z: 22.0, rx: 1.65, ry: 2.0, rz: 1.6, p: 2.0 },
+            { x: 0, y: 20.8, z: 21.2, rx: 1.0, ry: 1.4, rz: 1.1, p: 2.0 },
+          ],
+          (x, y) => (y <= 22.5 || Math.abs(x) > 1 ? TONES.beardShade : TONES.beardLit),
+          'fur',
+        );
+
+        // Dramatic wide-curled curved ranch horns (`ashlar`, LOD1-proof thickness) arcing up, wide out, back & down
+        for (const s of [-1, 1]) {
+          sculptChain(
+            [
+              { x: s * 2.4, y: 34.4, z: 14.8, rx: 1.75, ry: 1.85, rz: 1.8, p: 2.35 },
+              { x: s * 5.8, y: 40.2, z: 11.4, rx: 1.65, ry: 1.7, rz: 1.65, p: 2.3 },
+              { x: s * 10.2, y: 42.8, z: 6.4, rx: 1.5, ry: 1.55, rz: 1.5, p: 2.25 },
+              { x: s * 12.6, y: 39.8, z: 2.0, rx: 1.35, ry: 1.4, rz: 1.35, p: 2.25 },
+              { x: s * 12.2, y: 34.6, z: 1.0, rx: 1.25, ry: 1.3, rz: 1.25, p: 2.2 },
+              { x: s * 10.6, y: 31.2, z: 2.6, rx: 1.1, ry: 1.15, rz: 1.1, p: 2.15 },
+            ],
+            ranchHornShader,
+            'ashlar',
+          );
+        }
+
+        // Semi-drooping cupped ranch ears below horn bases
+        for (const s of [-1, 1]) {
+          sculptChain(
+            [
+              { x: s * 4.5, y: 32.0, z: 13.8, rx: 1.3, ry: 1.3, rz: 1.2, p: 2.1 },
+              { x: s * 7.2, y: 31.2, z: 13.8, rx: 1.4, ry: 1.15, rz: 1.25, p: 2.1 },
+              { x: s * 9.0, y: 30.0, z: 14.2, rx: 0.95, ry: 0.85, rz: 0.9, p: 2.0 },
+            ],
+            (_x, _y, z) => (z > 14.1 ? TONES.earInner : TONES.chestnutShade),
+            'fur',
+          );
+        }
+
+        // Golden horizontal-pupil Style A blinkable eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        placeRecessedEyePair(EYE_CFG);
+      });
+
+      // 3. Pert short tufted ranch goat tail
+      part('tail', 'torso', [0, 23, -17], [-4, 19, -24], [4, 32, -13], 'fur', ({ sculptChain }) => {
+        sculptChain(
+          [
+            { x: 0, y: 23.2, z: -15.5, rx: 2.0, ry: 1.9, rz: 1.9, p: 2.05 },
+            { x: 0, y: 26.2, z: -19.0, rx: 1.6, ry: 1.75, rz: 1.6, p: 2.0 },
+            { x: 0, y: 29.0, z: -20.5, rx: 1.1, ry: 1.3, rz: 1.15, p: 2.0 },
+          ],
+          (_x, _y, z) => (z <= -18.5 ? TONES.chestnutMain : TONES.fleeceMain),
+          'fur',
+        );
+      });
+
+      // 4. Four sturdy ranch goat legs aligned on even xHip (+/-4) for symmetric LOD1 survival
+      const legs = [
+        { id: 'FL', xHip: -4, zHip: 7, kneeZOff: 0.8, fetlockZOff: 0.0, hoofZOff: 0.6 },
+        { id: 'FR', xHip: 4, zHip: 7, kneeZOff: 0.8, fetlockZOff: 0.0, hoofZOff: 0.6 },
+        { id: 'BL', xHip: -4, zHip: -11, kneeZOff: -1.8, fetlockZOff: -0.3, hoofZOff: 0.5 },
+        { id: 'BR', xHip: 4, zHip: -11, kneeZOff: -1.8, fetlockZOff: -0.3, hoofZOff: 0.5 },
+      ];
+
+      for (const leg of legs) {
+        part(
+          `leg_${leg.id}`,
+          'torso',
+          [leg.xHip, 17, leg.zHip],
+          [leg.xHip - 4, 0, leg.zHip - 6],
+          [leg.xHip + 4, 23, leg.zHip + 6],
+          'fur',
+          ({ sculptUngulateLeg }) => {
+            sculptUngulateLeg({
+              xHip: leg.xHip,
+              zHip: leg.zHip,
+              hipY: 18.2,
+              kneeY: 9.2,
+              fetlockY: 4.0,
+              kneeZOff: leg.kneeZOff,
+              fetlockZOff: leg.fetlockZOff,
+              hoofZOff: leg.hoofZOff,
+              rHip: [2.4, 2.6],
+              rMidUpper: [1.85, 2.0],
+              rKnee: [1.65, 1.78],
+              rCannon: [1.3, 1.35],
+              rFetlock: [1.45, 1.52],
+              hoofH: 2,
+              hoofRx: 1.6,
+              hoofRz: 1.7,
+              cloven: true,
+              coatShade: (x, y, z, nx, ny, nz) => (
+                y <= 11.5 && y >= 7.5 ? chestnutCoat(x, y, z, nx, ny, nz) : fleeceCoat(x, y, z, nx, ny, nz)
+              ),
+              sockShade: () => TONES.fleeceMain,
+              sockTopY: 7.0,
+              hoofWall: () => TONES.hoofWall,
+              hoofSole: () => TONES.hoofSole,
+              hoofRim: () => TONES.hoofRim,
+              hoofMat: 'ashlar',
+              coatMat: 'fur',
+            });
+          },
+        );
+      }
+    },
+  });
+}
+
+export function build(idOrCtx, maybeCtx) {
+  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
+}
+
+export const ASSET_ENTRY = buildPastoralEntry({
   id: ASSET_ID,
-  itemId: ASSET_ID,
   packId: PACK_ID,
   name: '弯角牧羊',
   nameEn: 'Curved-Horn Ranch Goat',
-  category: 'fauna',
-  rigCategory: 'quadruped',
-  contractVersion: CONTRACT_VERSION,
-  voxelSizeMeters: VOXEL_SIZE,
-  speciesTaxonomy: SPECIES_TAXONOMY,
-  expressionSpec: EXPRESSION_SPEC,
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
+  lore: 'Cream-fleeced ranch billy goat with chestnut saddle markings, dramatic wide-curled horns, scruffy goatee, and a brass bell on an indigo-crimson collar.',
+  vs: VS,
+  bounds: BOUNDS,
+  materialKeys: MATERIAL_KEYS,
   availableActions: AVAILABLE_ACTIONS,
-  createInstance,
-  build,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  tags: ['fauna', 'livestock', 'caprid', 'goat'],
   buildVisual,
 });
+
+export function createInstance(overrides = {}) {
+  return {
+    id: ASSET_ID,
+    itemId: ASSET_ID,
+    packId: PACK_ID,
+    voxelSizeMeters: VS,
+    ...ASSET_ENTRY.createInstance(),
+    ...overrides,
+  };
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;

@@ -1,67 +1,134 @@
 /**
  * @file src/content/packs/fauna/b6_p2_plow_water_ox.js
- * Wave-10A W10A-01 | Seat session2 | Quadruped Anatomy V2
+ * Wave-CR-01 clean rebuild using `pastoralPackRigKit.js` (`0.028m/v`).
+ *
  * Asset: `c2_fauna_plow_water_ox` (耕田水牛 / Plow Water Ox)
- * Heavy charcoal-slate water buffalo at 0.015m/v: broad raised shoulder hump,
- * pendulous neck dewlap, wide sweeping crescent horns, wet paddy-mud lower legs,
- * broad dark ruminant muzzle, tufted switch tail, cloven hooves flush at y=0,
- * and recessed Option B lateral golden-amber eyes.
+ * Powerful slate-charcoal river water buffalo / plow ox (~1.48m tall x 2.25m long)
+ * with broad muscular shoulders, prominent shoulder hump and pendulous dewlap,
+ * wide-sweeping ridged crescent water-buffalo horns (`ashlar`), broad wet dark
+ * muzzle (`eyelid_skin`) with brass nose ring (`brass`), carved timber plow yoke
+ * (`plow_yoke`) with iron trace rings and dangling brass bell, tufted dark tail,
+ * thick kneed/hocked legs, wide cloven hooves grounded at `y = 0..2`, and Style A
+ * blinkable amber eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31).
  */
 
-import { rig } from '../../../core/VoxelV3RigKernel.js';
-import {
-  ANATOMY_STATIONS,
-  anatomicalProfile,
-  coatFlowRelief,
-  createAnatomicalSculptor,
-  sculptOptionBLateralEyes,
-} from '../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
-import { CONTRACT_VERSION } from '../../../contracts/validators.js';
-import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
+import {
+  buildPastoralEntry,
+  buildPastoralRig,
+  computeEyeSockets,
+  createPastoralExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../shared/pastoralPackRigKit.js';
 
 export const ASSET_ID = 'c2_fauna_plow_water_ox';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
-export const VOXEL_SIZE_M = 0.015;
-const VS = VOXEL_SIZE_M;
+export const VOXEL_SIZE = 0.028;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
 
-const OX = Object.freeze({
-  slateDark: 0x262930,
-  slateMid: 0x353942,
-  slateHi: 0x474c57,
-  mudWet: 0x5c4734,
-  mudLight: 0x765c42,
-  muzzleDark: 0x2a2526,
-  hornBase: 0x423e3a,
-  hornTip: 0x242220,
-  hornRidge: 0x61594f,
-  irisDark: 0x8f6224,
-  irisBright: 0xe8b654,
-  pupil: 0x101013,
-  sclera: 0xd9d2c4,
-  catchlight: 0xf4f8ff,
-  eyelid: 0x2c2b2e,
-  hoofDark: 0x1b1a1c,
-  hoofEdge: 0x3c3834,
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'ashlar',
+  'timber',
+  'iron',
+  'brass',
+  'eye_cornea',
+  'eyelid_skin',
+]);
+
+const PAL = Object.freeze({
+  slateLit: 0x525866,
+  slateMain: 0x393e49,
+  slateShade: 0x262a33,
+  slateDorsal: 0x20242c,
+  slateBelly: 0x2d3038,
+  mudWarm: 0x5f4b39,
+  mudShade: 0x453628,
+  muzzleDark: 0x242023,
+  nostrilDeep: 0x131012,
+  earInner: 0x5e4a4e,
+  hornBase: 0x463f38,
+  hornRidge: 0x7c7262,
+  hornTip: 0x24201c,
+  hoofWall: 0x222024,
+  hoofSole: 0x161518,
+  hoofRim: 0x464246,
+  woodMain: 0x8e5f34,
+  woodDark: 0x5d3c1e,
+  leatherMain: 0x6b4226,
+  leatherDark: 0x452915,
+  ironMain: 0x646b78,
+  brassMain: 0xdfb040,
+  brassShade: 0xb08024,
+  irisHex: 0xd89e3c,
+  pupilHex: 0x14100b,
+  glintHex: 0xfff8e2,
+  lidHex: 0x242830,
+  browHex: 0x1b1e25,
 });
 
-function hashOx(x, y, z) {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
-}
+const TONES = Object.freeze({
+  slateLit: makeTone('fur', PAL.slateLit, 0.018),
+  slateMain: makeTone('fur', PAL.slateMain, 0.02),
+  slateShade: makeTone('fur', PAL.slateShade, 0.018),
+  slateDorsal: makeTone('fur', PAL.slateDorsal, 0.016),
+  slateBelly: makeTone('fur', PAL.slateBelly, 0.016),
+  mudWarm: makeTone('fur', PAL.mudWarm, 0.02),
+  mudShade: makeTone('fur', PAL.mudShade, 0.018),
+  earInner: makeTone('fur', PAL.earInner, 0.016),
+  muzzleDark: makeTone('fur', PAL.muzzleDark, 0.014),
+  nostrilDeep: makeTone('fur', PAL.nostrilDeep, 0.01),
+  hornBase: makeTone('ashlar', PAL.hornBase, 0.02),
+  hornRidge: makeTone('ashlar', PAL.hornRidge, 0.02),
+  hornTip: makeTone('ashlar', PAL.hornTip, 0.016),
+  hoofWall: makeTone('ashlar', PAL.hoofWall, 0.016),
+  hoofSole: makeTone('ashlar', PAL.hoofSole, 0.012),
+  hoofRim: makeTone('ashlar', PAL.hoofRim, 0.016),
+  woodMain: makeTone('timber', PAL.woodMain, 0.02),
+  woodDark: makeTone('timber', PAL.woodDark, 0.02),
+  leatherMain: makeTone('fur', PAL.leatherMain, 0.018),
+  leatherDark: makeTone('fur', PAL.leatherDark, 0.016),
+  ironMain: makeTone('metal', PAL.ironMain, 0.02),
+  brassMain: makeTone('metal', PAL.brassMain, 0.02),
+  brassShade: makeTone('metal', PAL.brassShade, 0.02),
+});
 
-function shadeWaterOx(x, y, z, v = 0) {
-  const n = hashOx(x, y, z);
-  if (y < 26 + Math.sin(z * 0.14) * 3) {
-    return { color: n > 0.5 ? OX.mudWet : OX.mudLight, mat: 'hide' };
+const oxCoatShader = makeSegmentedShader({
+  lit: () => TONES.slateLit,
+  main: () => TONES.slateMain,
+  shade: () => TONES.slateShade,
+  belly: () => TONES.slateBelly,
+  dorsal: () => TONES.slateDorsal,
+  dorsalHalfW: 2.2,
+  bellyThreshold: -0.58,
+  litThreshold: 0.34,
+  shadeThreshold: -0.26,
+  mat: 'fur',
+});
+
+const oxLegShader = (x, y, z, nx, ny, nz) => {
+  const mudLine = 9.2 + Math.sin(z * 0.45 + x * 0.25) * 0.9;
+  if (y <= mudLine) {
+    return { color: ny < -0.15 || y <= 4.5 ? TONES.mudShade : TONES.mudWarm, mat: 'fur' };
   }
-  if (v < -0.45) return { color: OX.slateDark, mat: 'hide' };
-  if (y > 82 && Math.abs(x) < 10 && n > 0.4) return { color: OX.slateHi, mat: 'hide' };
-  return { color: n > 0.48 ? OX.slateMid : OX.slateDark, mat: 'hide' };
-}
+  return oxCoatShader(x, y, z, nx, ny, nz);
+};
+
+const oxHornShader = (x, y, z, _nx, _ny, _nz, t = 0) => {
+  if (t >= 0.78) return { color: TONES.hornTip, mat: 'ashlar' };
+  const ridge = Math.sin((Math.abs(x) + z * 0.4 + y * 0.2) * 1.45);
+  return { color: ridge > 0.25 ? TONES.hornRidge : TONES.hornBase, mat: 'ashlar' };
+};
+
+const oxBrassShader = (_x, y) => ({
+  color: y % 2 === 0 ? TONES.brassMain : TONES.brassShade,
+  mat: 'brass',
+});
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'horse_cattle_swine',
@@ -73,8 +140,8 @@ export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'HorizontalRect',
-  nocturnalDilate: 0.25,
-  nightGlow: 0.05,
+  nocturnalDilate: 0.24,
+  nightGlow: 0.06,
   moodTint: 'calm_amber',
   nearLodMode: 'option_2',
   farLodMode: 'option_1',
@@ -83,336 +150,393 @@ export const EYE_PROFILE = Object.freeze({
 });
 export const eyeProfile = EYE_PROFILE;
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: VS,
-  channels: {
-    eyelids: { eyeWidthV: 4, eyeHeightV: 2, lashHex: '#221b18', eyelidHex: '#544438' },
-    mouth: { bone: 'jaw', lipHex: '#3b2c22', backingHex: '#1f1612' },
-    overlays: { eyeGlow01: 0.05, eyeGlowHex: '#e8b654' },
-  },
+const HEAD_PIVOT = Object.freeze([0, 34, 18]);
+const EYE_CFG = Object.freeze({
+  xCorneaAbs: 6,
+  yEven: 36,
+  zEven: 28,
+  widthZ: 3,
+  heightY: 2,
+  depthX: 2,
+  irisHex: PAL.irisHex,
+  pupilHex: PAL.pupilHex,
+  glintHex: PAL.glintHex,
+  lidHex: PAL.lidHex,
+  browHex: PAL.browHex,
+  horizontalPupil: true,
+});
+
+export const EYE_SOCKETS = computeEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xCorneaAbs: EYE_CFG.xCorneaAbs,
+  yEven: EYE_CFG.yEven,
+  zEven: EYE_CFG.zEven,
+  widthZ: EYE_CFG.widthZ,
+  heightY: EYE_CFG.heightY,
+  depthX: EYE_CFG.depthX,
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'HorizontalRect',
+  facingX: 1,
+  facingZ: 0,
+  nocturnal: false,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createPastoralExpressionSpec({
+  vs: Math.min(VS, 0.02),
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#242830',
+  lashHex: '#181a1f',
+  lipHex: '#242023',
+  backingHex: '#131012',
+  eyeGlowHex: '#d89e3c',
 });
 export const expressionSpec = EXPRESSION_SPEC;
 
-const HEAD_PIVOT = [0, 72, 54];
-const EYE_X = 12;
-const EYE_Y = 76;
-const EYE_Z = 64;
-
-function oxEyeSock(side, s) {
-  const m = (v, p) => Math.round((v - p) * VS * 10000) / 10000;
-  const cx = s * (EYE_X - 1);
-  const ox = s * EYE_X;
-  return Object.freeze({
-    side,
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([m(Math.min(cx, ox), HEAD_PIVOT[0]), m(EYE_Y - 1, HEAD_PIVOT[1]), m(EYE_Z - 2, HEAD_PIVOT[2])]),
-      max: Object.freeze([m(Math.max(cx, ox) + 1, HEAD_PIVOT[0]), m(EYE_Y + 2, HEAD_PIVOT[1]), m(EYE_Z + 3, HEAD_PIVOT[2])]),
-    }),
-    center: Object.freeze([m(cx + 0.5, HEAD_PIVOT[0]), m(EYE_Y + 0.5, HEAD_PIVOT[1]), m(EYE_Z + 0.5, HEAD_PIVOT[2])]),
-    facing: Object.freeze([s, 0, 0]),
-    voxelSize: VS,
-    pupilShape: 'HorizontalRect',
-    irisHex: '#e8b654',
-    eyelidHex: '#2c2b2e',
-    nocturnal: false,
-    lod0Style: 'option2_flush_rpg',
-    lod1Style: 'option1_micro_iris',
-  });
-}
-
-export const EYE_SOCKETS = Object.freeze([oxEyeSock('L', -1), oxEyeSock('R', 1)]);
-export const eyeSockets = EYE_SOCKETS;
-
-export const availableActions = Object.freeze([
-  'idle', 'walk', 'run', 'graze', 'attack', 'attack_charge', 'hit_flinch', 'stagger', 'sleep', 'death',
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'graze',
+  'attack',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
 ]);
+export const availableActions = AVAILABLE_ACTIONS;
 
-export const motionProfile = Object.freeze({
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
   strideHz: 1.24,
-  sway: 0.042,
-  lateral: 0.026,
-  counter: 0.028,
-  tailLag: 0.65,
+  sway: 0.036,
+  lateral: 0.022,
+  counter: 0.026,
+  tailLag: 0.62,
   breathHz: 0.30,
-  breath: 0.016,
+  breath: 0.002,
+  windup: 0.42,
+  strike: 0.24,
+  recovery: 0.50,
   anatomicalPreset: 'ungulate',
+  attackStyle: 'horn_butt',
+  bendSign: 1,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
 });
+export const motionProfile = MOTION_PROFILE;
 
-const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
-export const motionFit = Object.freeze({
-  version: 1,
-  preset: 'ungulate',
-  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
-  contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.15, 0.03]), ...UP }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.15, 0.03]), ...UP }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.15, 0.03]), ...UP }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.15, 0.03]), ...UP }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.32]), ...UP }),
-  ]),
+export const MOTION_FIT = null;
+export const motionFit = MOTION_FIT;
+
+export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.10, 0.10], ry: [-0.16, 0.16], rz: [-0.08, 0.08], bend: 0.22 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.56], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.66 }),
+  tail: jointLimits('tail', false, { rx: [-0.34, 0.38], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.58 }),
+  leg_FL: jointLimits('leg_FL', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
+  leg_FR: jointLimits('leg_FR', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
+  leg_BL: jointLimits('leg_BL', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
+  leg_BR: jointLimits('leg_BR', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.10, 0.10] }),
 });
 
-const JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.56], ry: [-0.38, 0.38], rz: [-0.16, 0.16] }),
-  head: jointLimits('head', false, { rx: [-0.28, 0.48], ry: [-0.40, 0.40], rz: [-0.16, 0.16] }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.48] }),
-  horn_L: jointLimits('horn_L', false, { rx: [-0.04, 0.04], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
-  horn_R: jointLimits('horn_R', false, { rx: [-0.04, 0.04], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0] }),
-  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+const SADDLE_SEAT = Object.freeze({ y: 1.15, z: -0.05, parentBoneId: 'torso' });
+
+const BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.784, y: 0, z: -1.12 }),
+  max: Object.freeze({ x: 0.784, y: 1.54, z: 1.232 }),
 });
-
-const OX_TORSO = anatomicalProfile([
-  { z: -56, cy: 65.0, rx: 16.0, ryTop: 15.0, ryBot: 14.0, station: ANATOMY_STATIONS.muscular_croup, croupGroove: 0.22 },
-  { z: -38, cy: 66.5, rx: 25.0, ryTop: 20.5, ryBot: 21.5, station: ANATOMY_STATIONS.muscular_croup, flankFlat: 0.42 },
-  { z: -10, cy: 67.5, rx: 28.0, ryTop: 22.5, ryBot: 26.8, station: ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.35 },
-  { z: 18, cy: 69.5, rx: 28.5, ryTop: 26.8, ryBot: 26.2, station: ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.32 },
-  { z: 36, cy: 70.0, rx: 25.2, ryTop: 26.0, ryBot: 24.5, station: ANATOMY_STATIONS.withers_crest, ventralKeel: 0.38 },
-  { z: 46, cy: 69.0, rx: 18.8, ryTop: 18.2, ryBot: 19.2, station: ANATOMY_STATIONS.chest_keel },
-]);
-
-const OX_HEAD = anatomicalProfile([
-  { z: 50, cy: 73.5, rx: 14.0, ryTop: 12.2, ryBot: 11.4, station: ANATOMY_STATIONS.head_cranium },
-  { z: 64, cy: 73.2, rx: 13.0, ryTop: 11.0, ryBot: 9.8, station: ANATOMY_STATIONS.head_cranium, flankFlat: 0.42 },
-  { z: 75, cy: 68.5, rx: 10.6, ryTop: 8.6, ryBot: 7.8, station: ANATOMY_STATIONS.head_muzzle },
-  { z: 83, cy: 65.8, rx: 9.2, ryTop: 6.8, ryBot: 6.0, station: ANATOMY_STATIONS.head_muzzle },
-]);
-
-const oxRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.85, 0.13, 211);
 
 export function buildVisual(ctx = {}) {
-  const jawPivot = [0, 65, 58];
-  const mouth = oralSculpt(
-    (z) => {
-      const s = OX_HEAD(Math.max(50, Math.min(83, z)));
-      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
-    },
-    { hinge: jawPivot, lip: () => 65.5, tip: 81, baleen: false, skin: () => OX.muzzleDark, gum: 0x3b2c22, palate: 0x6e383e, tongue: 0x9c5a60 }
-  );
-
-  const rigH = rig(ASSET_ID, VS, 'quadruped', ctx, {
-    lodStep: 2,
-    oral: mouth.meta,
+  return buildPastoralRig({
+    id: ASSET_ID,
+    voxelSizeMeters: VS,
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
-    motionFit: ctx.motionFit ?? motionFit,
-    motionProfile: ctx.motionProfile ?? motionProfile,
-    availableActions: ctx.availableActions ?? availableActions,
-  });
-
-  const part = createAnatomicalSculptor(rigH);
-  let sockets = EYE_SOCKETS;
-
-  part('pelvis', 'root', [0, 66, -34], [-34, 34, -62], [34, 98, -6], ({ loft }) => {
-    loft(OX_TORSO, -56, -10, shadeWaterOx, { relief: oxRelief, maxReliefPad: 1.9 });
-  });
-
-  part('torso', 'pelvis', [0, 68, -10], [-34, 36, -24], [34, 102, 50], ({ loft, plug, sweep }) => {
-    plug(OX_TORSO, -10, -1, 0.30, OX.slateDark, 2);
-    loft(OX_TORSO, -10, 46, shadeWaterOx, { relief: oxRelief, maxReliefPad: 1.9 });
-    // Pendulous water-ox neck dewlap
-    sweep(
-      [
-        { x: 0, y: 52, z: 32, rx: 5.2, ry: 7.2 },
-        { x: 0, y: 47, z: 42, rx: 4.4, ry: 7.8 },
-        { x: 0, y: 51, z: 50, rx: 3.4, ry: 5.4 },
-      ],
-      (_x, y) => ({ color: y < 49 ? OX.slateDark : OX.slateMid, mat: 'hide' }),
-      { capStart: true, capEnd: true }
-    );
-  });
-
-  part('neck_0', 'torso', [0, 69, 38], [-22, 44, 28], [22, 92, 62], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 69, z: 36, rx: 18.0, ry: 18.8 },
-        { x: 0, y: 71, z: 45, rx: 15.6, ry: 16.4 },
-        { x: 0, y: 72.5, z: 53, rx: 13.4, ry: 14.0 },
-        { x: 0, y: 73.2, z: 60, rx: 12.6, ry: 12.8 },
-      ],
-      (x, y, z) => shadeWaterOx(x, y, z, 0.1),
-      { startCollar: { length: 6, bendRad: 0.32 }, endCollar: { length: 4, bendRad: 0.30 }, relief: oxRelief }
-    );
-  });
-
-  part('tail_0', 'pelvis', [0, 68, -54], [-8, 24, -72], [8, 74, -48], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 68, z: -53, rx: 3.6, ry: 3.4 },
-        { x: 0, y: 56, z: -62, rx: 2.3, ry: 2.3 },
-        { x: 0, y: 40, z: -65, rx: 2.0, ry: 2.0 },
-        { x: 0, y: 29, z: -64, rx: 3.4, ry: 3.6 },
-        { x: 0, y: 24, z: -63, rx: 2.2, ry: 2.2 },
-      ],
-      (_x, y) => ({ color: y <= 34 ? OX.hornTip : OX.slateDark, mat: y <= 34 ? 'fur' : 'hide' }),
-      { capEnd: true, startCollar: { length: 4, bendRad: 0.35 } }
-    );
-  });
-
-  part('head', 'neck_0', HEAD_PIVOT, [-18, 56, 46], [18, 92, 88], ({ point, clear, loft, sweep }) => {
-    loft(OX_HEAD, 50, 83, (_x, _y, z) => {
-      if (z >= 77) return { color: OX.muzzleDark, mat: 'hide' };
-      return { color: z > 66 ? OX.slateDark : OX.slateMid, mat: 'hide' };
-    });
-    sweep(
-      [
-        { x: 0, y: 67.5, z: 79, rx: 8.4, ry: 5.4 },
-        { x: 0, y: 66.2, z: 84.2, rx: 7.0, ry: 4.5 },
-      ],
-      () => ({ color: OX.muzzleDark, mat: 'hide' }),
-      { capStart: true, capEnd: true }
-    );
-    sockets = sculptOptionBLateralEyes({
-      point, clear, headPivot: HEAD_PIVOT, voxelSize: VS,
-      eyeXAbs: EYE_X, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
-      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
-      irisHex: OX.irisDark, irisBrightHex: OX.irisBright,
-      pupilHex: OX.pupil, scleraHex: OX.sclera, catchlightHex: OX.catchlight,
-      eyelidHex: OX.eyelid, browHex: OX.slateDark, nocturnal: false,
-    });
-  });
-
-  part('jaw', 'head', jawPivot, [-12, 57, 52], [12, 69, 82], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 65, z: 57, rx: 7.8, ry: 4.0 },
-        { x: 0, y: 64.2, z: 68, rx: 6.5, ry: 3.2 },
-        { x: 0, y: 63.6, z: 78, rx: 5.2, ry: 2.5 },
-      ],
-      () => ({ color: OX.slateDark, mat: 'hide' }),
-      { capStart: true, capEnd: true }
-    );
-  });
-
-  // Sweeping ringed crescent water-buffalo horns
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    part(`horn_${side}`, 'head', [s * 9, 82, 56], [s < 0 ? -44 : 4, 76, 32], [s < 0 ? -4 : 44, 104, 66], ({ sweep }) => {
-      sweep(
-        [
-          { x: s * 8, y: 82, z: 55, rx: 3.8, ry: 3.4 },
-          { x: s * 18, y: 84, z: 52, rx: 3.3, ry: 3.0 },
-          { x: s * 28, y: 87, z: 46, rx: 2.6, ry: 2.4 },
-          { x: s * 35, y: 92, z: 40, rx: 1.9, ry: 1.8 },
-          { x: s * 38, y: 98, z: 37, rx: 1.2, ry: 1.2 },
-        ],
-        (hx, _hy, hz) => {
-          const ridge = Math.abs(Math.floor(Math.abs(hx) + Math.abs(hz)) % 4) === 0;
-          return { color: Math.abs(hx) > 30 ? OX.hornTip : (ridge ? OX.hornRidge : OX.hornBase), mat: 'horn' };
-        },
-        { capStart: true, capEnd: true }
-      );
-    });
-  }
-
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const ex = s * 12;
-    part(`ear_${side}`, 'head', [ex, 77, 54], [Math.min(ex, ex + s * 14) - 4, 68, 46], [Math.max(ex, ex + s * 14) + 4, 84, 62], ({ sweep }) => {
-      sweep(
-        [
-          { x: ex, y: 77, z: 54, rx: 3.2, ry: 3.4 },
-          { x: ex + s * 6.5, y: 75.5, z: 54, rx: 2.8, ry: 2.8 },
-          { x: ex + s * 11, y: 73, z: 55, rx: 1.8, ry: 1.9 },
-        ],
-        () => ({ color: OX.slateDark, mat: 'hide' }),
-        { capStart: true, capEnd: true }
-      );
-    });
-  }
-
-  const legs = [
-    { id: 'FL', s: -1, parent: 'torso', topZ: 28, midZ: 23, kneeZ: 24, footZ: 25, front: true },
-    { id: 'FR', s: 1, parent: 'torso', topZ: 28, midZ: 23, kneeZ: 24, footZ: 25, front: true },
-    { id: 'BL', s: -1, parent: 'pelvis', topZ: -38, midZ: -45, kneeZ: -42, footZ: -37, front: false },
-    { id: 'BR', s: 1, parent: 'pelvis', topZ: -38, midZ: -45, kneeZ: -42, footZ: -37, front: false },
-  ];
-
-  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of legs) {
-    const x = s * 17;
-    part(`leg_${id}_upper`, parent, [x, 54, topZ], [x - 13, 28, Math.min(topZ, midZ) - 13], [x + 13, 68, Math.max(topZ, midZ) + 13], ({ limb }) => {
-      limb(
-        front
-          ? [
-            { x, y: 60, z: topZ, rxLat: 9.2, rxMed: 8.2, rFront: 9.4, rBack: 9.6 },
-            { x, y: 44, z: midZ + 1, rxLat: 7.0, rxMed: 6.4, rFront: 7.2, rBack: 7.4 },
-            { x, y: 31, z: kneeZ, rxLat: 5.6, rxMed: 5.2, rFront: 5.8, rBack: 5.8 },
-          ]
-          : [
-            { x, y: 59, z: topZ, rxLat: 9.8, rxMed: 8.8, rFront: 10.2, rBack: 9.8 },
-            { x, y: 44, z: midZ + 2, rxLat: 7.4, rxMed: 6.6, rFront: 7.6, rBack: 8.0 },
-            { x, y: 31, z: kneeZ, rxLat: 5.8, rxMed: 5.4, rFront: 6.0, rBack: 6.4 },
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    saddleSeat: SADDLE_SEAT,
+    sculpt(part) {
+      // 1. Heavy muscular river-buffalo torso, shoulder hump, dewlap, and carved plow yoke
+      part('torso', 'root', [0, 26, 0], [-18, 12, -34], [18, 50, 28], 'fur', ({
+        box,
+        cylinderY,
+        ellipsoid,
+        point,
+        sculptChain,
+        sculptPackGear,
+        superEllipsoid,
+      }) => {
+        // Primary sculpted barrel: muscular croup -> deep ribcage -> wide shoulders -> broad chest
+        sculptChain(
+          [
+            { x: 0, y: 29, z: -26, rx: 9.2, ry: 8.2, rz: 6.6, p: 2.15 },
+            { x: 0, y: 29.5, z: -18, rx: 11.6, ry: 10.4, rz: 8.2, p: 2.3 },
+            { x: 0, y: 29, z: -4, rx: 12.2, ry: 10.8, rz: 9.0, p: 2.35 },
+            { x: 0, y: 31, z: 10, rx: 12.6, ry: 11.6, rz: 8.6, p: 2.35 },
+            { x: 0, y: 29.5, z: 19, rx: 10.4, ry: 9.8, rz: 6.4, p: 2.2 },
           ],
-        (lx, ly, lz) => shadeWaterOx(lx, ly, lz, 0),
-        { sideSign: s, capStart: true, capEnd: true }
-      );
-    });
+          oxCoatShader,
+          'fur',
+        );
 
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 31, kneeZ], [x - 10, 6, Math.min(kneeZ, footZ) - 10], [x + 10, 35, Math.max(kneeZ, footZ) + 10], ({ limb }) => {
-      limb(
-        [
-          { x, y: 32, z: kneeZ, rxLat: 5.5, rxMed: 5.2, rFront: 5.7, rBack: 5.9 },
-          { x, y: 20, z: (kneeZ + footZ) * 0.5, rxLat: 5.0, rxMed: 4.8, rFront: 5.2, rBack: 5.4 },
-          { x, y: 10, z: footZ, rxLat: 5.2, rxMed: 5.0, rFront: 5.4, rBack: 5.6 },
-        ],
-        (lx, ly, lz) => shadeWaterOx(lx, ly, lz, -0.1),
-        { sideSign: s, capStart: true, capEnd: true }
-      );
-    });
+        // Smooth organic river-buffalo shoulder hump flowing down the spine (zero stepped oval ring)
+        ellipsoid(0, 38.6, 9.0, 6.8, 5.0, 10.5, (x, y, z, nx, ny, nz) => (
+          Math.abs(x) <= 2 && ny > 0.45
+            ? { color: TONES.slateDorsal, mat: 'fur' }
+            : oxCoatShader(x, y, z, nx, ny, nz)
+        ), 'fur');
+        ellipsoid(0, 37.6, -5.0, 5.4, 3.0, 12.5, oxCoatShader, 'fur');
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 14, footZ + 10], ({ hoof }) => {
-      hoof({
-        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.9, hoofRadiusX: 6.0,
-        hoofLenBack: 5.6, hoofLenFront: 6.8, hoofHeight: 5, pasternFwd: 0.9,
-        cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: false, sideSign: s,
-        colors: {
-          pastern: { color: OX.mudWet, mat: 'hide' },
-          coronet: { color: OX.hoofEdge, mat: 'hoof' },
-          hoofWall: { color: OX.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: OX.hoofEdge, mat: 'hoof' },
-        },
+        // Sculpted pendulous brisket dewlap fold beneath front chest
+        sculptChain(
+          [
+            { x: 0, y: 22.5, z: 9, rx: 3.6, ry: 4.2, rz: 4.0, p: 2.1 },
+            { x: 0, y: 18.8, z: 16, rx: 2.8, ry: 4.4, rz: 4.2, p: 2.1 },
+            { x: 0, y: 20.5, z: 22.5, rx: 2.4, ry: 3.8, rz: 3.6, p: 2.1 },
+          ],
+          (_x, y) => ({ color: y < 18 ? TONES.slateDorsal : TONES.slateShade, mat: 'fur' }),
+          'fur',
+        );
+
+        // Carved timber plow yoke seated snugly over withers with iron trace rings, breast collar & brass bell
+        sculptPackGear({
+          mode: 'plow_yoke',
+          torsoTopY: 41,
+          torsoBotY: 20,
+          zCenter: 13,
+          halfW: 11,
+          blanketMain: () => TONES.leatherMain,
+          blanketTrim: () => TONES.brassMain,
+          leatherMain: () => TONES.leatherMain,
+          leatherDark: () => TONES.leatherDark,
+          woodMain: () => TONES.woodMain,
+          woodDark: () => TONES.woodDark,
+          metalMain: () => TONES.ironMain,
+          brassBell: oxBrassShader,
+        });
+        // Warm leather yoke cushion pad hugging shoulders beneath crossbar
+        box(-8, 40, 11, 8, 41, 15, TONES.leatherDark, 'fur');
+
+        // Side leather yoke harness straps & iron buckle securing yoke bows cleanly to chest
+        for (const s of [-1, 1]) {
+          box(s * 11, 22, 12, s * 13, 38, 14, TONES.leatherDark, 'fur');
+          box(s * 12, 23, 14, s * 13, 25, 19, TONES.leatherMain, 'fur');
+          point(s * 13, 30, 13, TONES.brassMain, 'brass');
+        }
+        // Prominent forward-hung flared brass cowbell suspended clearly beneath breast collar
+        box(-2, 19, 14, 2, 23, 19, TONES.leatherDark, 'fur');
+        cylinderY(0, 15, 19, 18, 2.0, 2.0, oxBrassShader, 'brass');
+        point(0, 14, 18, TONES.ironMain, 'iron');
       });
-    });
-  }
 
-  const h = rigH.complete();
-  h.eyeSockets = sockets;
-  h.expressionSpec = EXPRESSION_SPEC;
-  return h;
+      // 2. Full overlapping neck + broad buffalo head + wet dark muzzle + brass ring + sweeping horns + Style A eyes
+      part('head', 'torso', [...HEAD_PIVOT], [-28, 22, 6], [28, 56, 44], 'fur', ({
+        clearBox,
+        ellipsoid,
+        placeRecessedEyePair,
+        point,
+        sculptChain,
+        superEllipsoid,
+      }) => {
+        // Thick muscular neck overlapping 10v deep into torso chest (zero seam gap)
+        sculptChain(
+          [
+            { x: 0, y: 31.5, z: 10, rx: 8.6, ry: 8.8, rz: 5.8, p: 2.2 },
+            { x: 0, y: 33.5, z: 17, rx: 7.8, ry: 8.0, rz: 5.6, p: 2.2 },
+            { x: 0, y: 35.0, z: 23.5, rx: 7.0, ry: 7.2, rz: 5.2, p: 2.2 },
+          ],
+          oxCoatShader,
+          'fur',
+        );
+        // Upper neck dewlap bridge blending seamlessly down into brisket
+        sculptChain(
+          [
+            { x: 0, y: 26.5, z: 12, rx: 2.8, ry: 4.0, rz: 4.2, p: 2.0 },
+            { x: 0, y: 28.0, z: 20, rx: 2.4, ry: 3.4, rz: 3.8, p: 2.0 },
+          ],
+          () => TONES.slateShade,
+          'fur',
+        );
+
+        // Broad square water-buffalo cranium (extends out to |x| >= 7 at eye orbit z=28..31)
+        superEllipsoid(0, 35.8, 28.5, 7.6, 5.8, 6.2, 2.35, oxCoatShader, 'fur');
+        // Raised brow boss ridge between horn bases
+        ellipsoid(0, 40.2, 26.5, 6.2, 2.6, 3.6, () => TONES.slateDorsal, 'fur');
+
+        // Heavy sloping facial bridge tapering to muzzle
+        sculptChain(
+          [
+            { x: 0, y: 35.2, z: 30, rx: 6.8, ry: 5.0, rz: 4.5, p: 2.25 },
+            { x: 0, y: 33.6, z: 35.5, rx: 5.2, ry: 4.1, rz: 4.0, p: 2.2 },
+            { x: 0, y: 32.0, z: 39.2, rx: 4.5, ry: 3.4, rz: 3.2, p: 2.2 },
+          ],
+          oxCoatShader,
+          'fur',
+        );
+
+        // Broad wet dark ruminant muzzle (`eyelid_skin`) with carved flared nostrils
+        superEllipsoid(0, 31.6, 40.2, 4.4, 3.1, 2.8, 2.25, TONES.muzzleDark, 'eyelid_skin');
+        for (const s of [-1, 1]) {
+          clearBox(s * 2, 32, 42, s * 3, 33, 43);
+          point(s * 2, 32, 41, TONES.nostrilDeep, 'eyelid_skin');
+          point(s * 3, 32, 41, TONES.nostrilDeep, 'eyelid_skin');
+        }
+        // Lower chin lip pad sealing oral silhouette
+        ellipsoid(0, 29.2, 38.8, 3.4, 1.8, 2.6, TONES.muzzleDark, 'eyelid_skin');
+
+        // Prominent forged brass nose ring suspended from septum
+        for (const x of [-2, -1, 0, 1, 2]) {
+          point(x, 28, 42, oxBrassShader, 'brass');
+        }
+        point(-2, 29, 42, TONES.brassMain, 'brass');
+        point(2, 29, 42, TONES.brassMain, 'brass');
+        point(-2, 30, 42, TONES.brassMain, 'brass');
+        point(2, 30, 42, TONES.brassMain, 'brass');
+        point(-1, 30, 41, TONES.brassShade, 'brass');
+        point(1, 30, 41, TONES.brassShade, 'brass');
+
+        // Dramatic wide-sweeping ridged crescent water-buffalo horns (`ashlar`, LOD1-proof thickness)
+        for (const s of [-1, 1]) {
+          sculptChain(
+            [
+              { x: s * 5.2, y: 40.0, z: 26.2, rx: 2.7, ry: 2.5, rz: 2.6, p: 2.3 },
+              { x: s * 11.5, y: 39.8, z: 23.0, rx: 2.5, ry: 2.3, rz: 2.4, p: 2.25 },
+              { x: s * 18.2, y: 41.2, z: 19.6, rx: 2.15, ry: 2.0, rz: 2.1, p: 2.2 },
+              { x: s * 23.2, y: 44.6, z: 17.8, rx: 1.85, ry: 1.75, rz: 1.85, p: 2.2 },
+              { x: s * 24.4, y: 49.0, z: 17.6, rx: 1.45, ry: 1.45, rz: 1.5, p: 2.15 },
+              { x: s * 22.8, y: 52.2, z: 18.2, rx: 1.15, ry: 1.2, rz: 1.2, p: 2.1 },
+            ],
+            oxHornShader,
+            'ashlar',
+          );
+        }
+
+        // Broad horizontal cupped buffalo ears seated cleanly behind/below horns
+        for (const s of [-1, 1]) {
+          sculptChain(
+            [
+              { x: s * 6.4, y: 36.6, z: 25.4, rx: 2.0, ry: 1.9, rz: 1.8, p: 2.1 },
+              { x: s * 9.8, y: 36.2, z: 25.0, rx: 2.2, ry: 1.6, rz: 1.9, p: 2.1 },
+              { x: s * 12.6, y: 35.4, z: 25.2, rx: 1.5, ry: 1.1, rz: 1.4, p: 2.0 },
+            ],
+            (_x, _y, z) => (z > 25.5 ? TONES.earInner : TONES.slateShade),
+            'fur',
+          );
+        }
+
+        // Style A recessed blinkable golden-amber eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        placeRecessedEyePair(EYE_CFG);
+      });
+
+      // 3. Tufted dark water-buffalo switch tail
+      part('tail', 'torso', [0, 31, -28], [-4, 10, -40], [4, 36, -24], 'fur', ({ ellipsoid, sculptChain }) => {
+        sculptChain(
+          [
+            { x: 0, y: 31.2, z: -26, rx: 2.1, ry: 2.0, rz: 2.2, p: 2.1 },
+            { x: 0, y: 27.2, z: -32.2, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.0 },
+            { x: 0, y: 21.0, z: -34.2, rx: 1.2, ry: 1.2, rz: 1.2, p: 2.0 },
+            { x: 0, y: 15.8, z: -34.2, rx: 1.1, ry: 1.2, rz: 1.1, p: 2.0 },
+          ],
+          () => TONES.slateDorsal,
+          'fur',
+        );
+        // Thick bulbous dark tail switch tuft
+        ellipsoid(0, 13.6, -34.0, 2.0, 2.9, 2.0, () => TONES.hornTip, 'fur');
+      });
+
+      // 4. Four thick sturdy kneed/hocked legs & wide cloven slate hooves grounded at y = 0..2
+      const legs = [
+        { id: 'FL', xHip: -7.8, zHip: 13, kneeZOff: 1.1, fetlockZOff: 0.0, hoofZOff: 0.7 },
+        { id: 'FR', xHip: 7.8, zHip: 13, kneeZOff: 1.1, fetlockZOff: 0.0, hoofZOff: 0.7 },
+        { id: 'BL', xHip: -7.8, zHip: -20, kneeZOff: -2.2, fetlockZOff: -0.4, hoofZOff: 0.6 },
+        { id: 'BR', xHip: 7.8, zHip: -20, kneeZOff: -2.2, fetlockZOff: -0.4, hoofZOff: 0.6 },
+      ];
+
+      for (const leg of legs) {
+        part(
+          `leg_${leg.id}`,
+          'torso',
+          [leg.xHip, 23, leg.zHip],
+          [leg.xHip - 6, 0, leg.zHip - 6],
+          [leg.xHip + 6, 28, leg.zHip + 6],
+          'fur',
+          ({ sculptUngulateLeg }) => {
+            sculptUngulateLeg({
+              xHip: leg.xHip,
+              zHip: leg.zHip,
+              hipY: 23.5,
+              kneeY: 12.0,
+              fetlockY: 5.0,
+              kneeZOff: leg.kneeZOff,
+              fetlockZOff: leg.fetlockZOff,
+              hoofZOff: leg.hoofZOff,
+              rHip: [3.6, 3.9],
+              rMidUpper: [2.8, 3.0],
+              rKnee: [2.45, 2.65],
+              rCannon: [1.85, 1.95],
+              rFetlock: [2.1, 2.2],
+              hoofH: 2,
+              hoofRx: 2.55,
+              hoofRz: 2.65,
+              cloven: true,
+              coatShade: oxLegShader,
+              hoofWall: () => TONES.hoofWall,
+              hoofSole: () => TONES.hoofSole,
+              hoofRim: () => TONES.hoofRim,
+              hoofMat: 'ashlar',
+              coatMat: 'fur',
+            });
+          },
+        );
+      }
+    },
+  });
 }
 
 export function build(idOrCtx, maybeCtx) {
   return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
 }
 
-export function createInstance(overrides = {}) {
-  return { id: ASSET_ID, itemId: ASSET_ID, packId: PACK_ID, contractVersion: CONTRACT_VERSION, voxelSizeMeters: VS, ...overrides };
-}
-
-export const ASSET_ENTRY = Object.freeze({
-  id: ASSET_ID, itemId: ASSET_ID, packId: PACK_ID, name: '耕田水牛', nameEn: 'Plow Water Ox',
-  category: 'fauna', rigCategory: 'quadruped', contractVersion: CONTRACT_VERSION,
-  voxelSizeMeters: VS, speciesTaxonomy: SPECIES_TAXONOMY, expressionSpec: EXPRESSION_SPEC,
-  eyeSockets: EYE_SOCKETS, motionProfile, availableActions, motionFit,
-  createInstance, build, buildVisual,
+export const ASSET_ENTRY = buildPastoralEntry({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '耕田水牛',
+  nameEn: 'Plow Water Ox',
+  lore: 'Broad-shouldered slate water buffalo rigged with a carved oak plow yoke, iron trace rings, brass cowbell, and nose ring for paddy work.',
+  vs: VS,
+  bounds: BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  saddleSeat: SADDLE_SEAT,
+  tags: ['fauna', 'livestock', 'bovid', 'draft_ox', 'water_buffalo', 'mount'],
+  buildVisual,
 });
+
+export function createInstance(overrides = {}) {
+  return {
+    id: ASSET_ID,
+    itemId: ASSET_ID,
+    packId: PACK_ID,
+    voxelSizeMeters: VS,
+    ...ASSET_ENTRY.createInstance(),
+    ...overrides,
+  };
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
