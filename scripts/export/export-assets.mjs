@@ -2756,7 +2756,39 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   let exportStrategy = skel0 ? 'rigged_atlas' : 'single_atlas';
   const separateLodPaths = [];
 
-  if (usedInstancedGroupFallback) {
+  const isV7MultiPitch = lod0.handle?.styleId === 'teardown_v7_option3';
+  const linearizeVertexColorBuffers = (bufs) => (Array.isArray(bufs) ? bufs.map((b) => {
+    if (!b?.colors) return b;
+    const src = b.colors;
+    const lin = new Float32Array(src.length);
+    for (let i = 0; i < src.length; i += 1) {
+      const c = Math.max(0, Math.min(1, src[i]));
+      lin[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }
+    return { ...b, colors: lin };
+  }) : []);
+  const linearizeGlbNodes = (nodeList) => (Array.isArray(nodeList) ? nodeList.map((n) => ({
+    ...n,
+    buffers: linearizeVertexColorBuffers(n.buffers),
+    children: linearizeGlbNodes(n.children),
+  })) : undefined);
+
+  if (isV7MultiPitch) {
+    // Lossless multi-pitch Teardown v7 (3.125cm body + 1.5625cm hands/neck + 1.25cm Option-3 head)
+    exportStrategy = glbNodes0 ? 'v7_multipitch_rigged' : 'v7_multipitch_vertex';
+    const linBuffers = glbNodes0 ? undefined : linearizeVertexColorBuffers(lod0.handle.object3D?.buffers || []);
+    const linNodes = glbNodes0 ? linearizeGlbNodes(glbNodes0) : undefined;
+    glbBytes = writeGlb({
+      name: resolved.entryId,
+      buffers: linBuffers,
+      nodes: linNodes,
+      sockets,
+    });
+    lod0GlbBytes = glbBytes.byteLength;
+    exportedVertexCount = lod0.handle.stats?.vertexCount ?? vertexCountVertexMode;
+    exportedTriangleCount = lod0.handle.stats?.triangleCount ?? 0;
+    exportedDrawCalls = lod0.handle.stats?.drawCalls ?? (linBuffers?.length || 1);
+  } else if (usedInstancedGroupFallback) {
     // True-scale multi-part Group assembly with glTF meshKey instancing and LOD0 -> LOD1 -> LOD2 budget fitting
     exportStrategy = 'multipart_vertex_instanced';
     let activeHandle = lod0.handle;

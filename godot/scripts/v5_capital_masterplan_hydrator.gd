@@ -604,8 +604,9 @@ static func teardown_scene(scene_root: Node3D) -> void:
 ## Frees all mounted scenes and releases every cached material, Texture2DArray,
 ## and SeedAssetHydrator cache so both `orphan_delta == 0` and `rid_delta == 0`.
 func cleanup() -> void:
-	for rn: Node3D in _mounted_roots:
-		teardown_scene(rn)
+	for rn_v: Variant in _mounted_roots:
+		if is_instance_valid(rn_v) and rn_v is Node3D:
+			teardown_scene(rn_v as Node3D)
 	_mounted_roots.clear()
 	_surface_materials.clear()
 	_emissive_material_pool.clear()

@@ -3000,6 +3000,103 @@ export function buildV7HumanoidSegments(config = {}) {
   };
 }
 
+function rasterizeV7SegmentsToSemanticGrid(placedSegments, targetPitchM, shiftY = 0) {
+  const pitch = Math.max(0.005, Number(targetPitchM) || V7_HEAD_PITCH_M);
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  for (const seg of placedSegments) {
+    if (!seg?.grid) continue;
+    const g = seg.grid;
+    const pv = seg.pivot;
+    const m = seg.mat;
+    const vs = g.voxelSizeMeters;
+    const half = vs * 0.5;
+    const strideY = g.dimX * g.dimZ;
+    for (let y = 0; y < g.dimY; y += 1) {
+      const yBase = y * strideY;
+      for (let z = 0; z < g.dimZ; z += 1) {
+        const rowBase = yBase + z * g.dimX;
+        for (let x = 0; x < g.dimX; x += 1) {
+          if (g.cells[rowBase + x] === 0) continue;
+          const lx = (x + 0.5 - pv[0]) * vs;
+          const ly = (y + 0.5 - pv[1]) * vs;
+          const lz = (z + 0.5 - pv[2]) * vs;
+          const wx = m[0] * lx + m[4] * ly + m[8] * lz + m[12];
+          const wy = m[1] * lx + m[5] * ly + m[9] * lz + m[13] + shiftY;
+          const wz = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
+          if (wx - half < minX) minX = wx - half;
+          if (wx + half > maxX) maxX = wx + half;
+          if (wy - half < minY) minY = wy - half;
+          if (wy + half > maxY) maxY = wy + half;
+          if (wz - half < minZ) minZ = wz - half;
+          if (wz + half > maxZ) maxZ = wz + half;
+        }
+      }
+    }
+  }
+
+  if (!Number.isFinite(minX)) {
+    return v7MakeGrid(2, 2, 2, pitch);
+  }
+
+  const dimX = Math.max(2, Math.ceil((maxX - minX) / pitch) + 2);
+  const dimY = Math.max(2, Math.ceil((maxY - minY) / pitch) + 2);
+  const dimZ = Math.max(2, Math.ceil((maxZ - minZ) / pitch) + 2);
+  const out = v7MakeGrid(dimX, dimY, dimZ, pitch);
+
+  for (const seg of placedSegments) {
+    if (!seg?.grid) continue;
+    const g = seg.grid;
+    const pv = seg.pivot;
+    const m = seg.mat;
+    const vs = g.voxelSizeMeters;
+    const halfSpan = Math.max(0.5, (vs / pitch) * 0.5);
+    const strideY = g.dimX * g.dimZ;
+    for (let y = 0; y < g.dimY; y += 1) {
+      const yBase = y * strideY;
+      for (let z = 0; z < g.dimZ; z += 1) {
+        const rowBase = yBase + z * g.dimX;
+        for (let x = 0; x < g.dimX; x += 1) {
+          const val = g.cells[rowBase + x];
+          if (val === 0) continue;
+          const matId = (val >>> 24) & 0xff;
+          const rgb = val & 0xffffff;
+          const rawKey = g.materialKeys[matId - 1];
+          const matKey = rawKey && rawKey !== 'matte_voxel' ? rawKey : 'fabric';
+          const lx = (x + 0.5 - pv[0]) * vs;
+          const ly = (y + 0.5 - pv[1]) * vs;
+          const lz = (z + 0.5 - pv[2]) * vs;
+          const wx = m[0] * lx + m[4] * ly + m[8] * lz + m[12];
+          const wy = m[1] * lx + m[5] * ly + m[9] * lz + m[13] + shiftY;
+          const wz = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
+          const cx = (wx - minX) / pitch + 0.5;
+          const cy = (wy - minY) / pitch + 0.5;
+          const cz = (wz - minZ) / pitch + 0.5;
+          const x0 = Math.max(0, Math.floor(cx - halfSpan));
+          const x1 = Math.min(dimX - 1, Math.floor(cx + halfSpan));
+          const y0 = Math.max(0, Math.floor(cy - halfSpan));
+          const y1 = Math.min(dimY - 1, Math.floor(cy + halfSpan));
+          const z0 = Math.max(0, Math.floor(cz - halfSpan));
+          const z1 = Math.min(dimZ - 1, Math.floor(cz + halfSpan));
+          for (let oy = y0; oy <= y1; oy += 1) {
+            for (let oz = z0; oz <= z1; oz += 1) {
+              for (let ox = x0; ox <= x1; ox += 1) {
+                out.set(ox, oy, oz, rgb, matKey);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Builds a complete, contract-compliant v7 + Option-3 BuiltAssetHandle for any
  * playable race or hero character (`object3D` with merged multi-pitch greedy buffers,
@@ -3079,6 +3176,34 @@ export function buildV7HumanoidHandle(assetId, config = {}, ctx = {}) {
 
   const merged = mergeV7Parts(parts);
   const groundShiftY = groundV7Merged(merged);
+  if (typeof safeCtx.inspectGrid === 'function') {
+    const placedSegments = [
+      { grid: segments.pelvis.grid, pivot: segments.pelvis.pivot, mat: M_pelvis },
+      { grid: segments.torso.grid, pivot: segments.torso.pivot, mat: M_torso },
+      { grid: segments.armRU.grid, pivot: segments.armRU.pivot, mat: M_armRU },
+      { grid: segments.armRL.grid, pivot: segments.armRL.pivot, mat: M_armRL },
+      { grid: segments.armLU.grid, pivot: segments.armLU.pivot, mat: M_armLU },
+      { grid: segments.armLL.grid, pivot: segments.armLL.pivot, mat: M_armLL },
+      { grid: segments.legRU.grid, pivot: segments.legRU.pivot, mat: M_legRU },
+      { grid: segments.legRL.shinGrid, pivot: segments.legRL.shinPivot, mat: M_legRL },
+      { grid: segments.legRL.bootGrid, pivot: segments.legRL.bootPivot, mat: M_legRL },
+      { grid: segments.legLU.grid, pivot: segments.legLU.pivot, mat: M_legLU },
+      { grid: segments.legLL.shinGrid, pivot: segments.legLL.shinPivot, mat: M_legLL },
+      { grid: segments.legLL.bootGrid, pivot: segments.legLL.bootPivot, mat: M_legLL },
+      ...(segments.tail
+        ? [{
+            grid: segments.tail.grid,
+            pivot: segments.tail.pivot,
+            mat: v7Mat4Mul(M_pelvis, v7Mat4FromTRS(0, -2.0 * bp, -(dims.vox.chestD * 0.5) * bp, 0, 0, 0)),
+          }]
+        : []),
+      { grid: segments.handR.grid, pivot: segments.handR.pivot, mat: M_handR },
+      { grid: segments.handL.grid, pivot: segments.handL.pivot, mat: M_handL },
+      { grid: segments.neck.grid, pivot: segments.neck.pivot, mat: M_neck },
+      { grid: segments.head.grid, pivot: segments.head.pivot, mat: M_head },
+    ];
+    safeCtx.inspectGrid(rasterizeV7SegmentsToSemanticGrid(placedSegments, dims.headPitchM, groundShiftY), 'root');
+  }
   const chinWorldY = +(M_head[13] + groundShiftY).toFixed(4);
   const headCenterY = +(chinWorldY + segments.head.skullHeightM * 0.52).toFixed(4);
 
@@ -3299,6 +3424,42 @@ export function buildV7ArticulatedRigHandle(assetId, config = {}, ctx = {}) {
   // Shift ground sole to exact y = 0
   const soleYRaw = waistY0 + hipYInPelv - segments.legRU.lengthM + mLegRLBoot.bounds.min.y;
   const rootShiftY = Number.isFinite(soleYRaw) ? -soleYRaw : 0;
+
+  if (typeof safeCtx.inspectGrid === 'function') {
+    const pelvY = waistY0 + rootShiftY;
+    const M_p = v7Mat4FromTRS(0, pelvY, 0);
+    const M_n = v7Mat4FromTRS(0, pelvY + neckBaseY, 0);
+    const M_h = v7Mat4FromTRS(0, pelvY + neckBaseY + headBaseY, 0.008 * dims.headPitchScale);
+    const M_aru = v7Mat4FromTRS(-shoulderX, pelvY + shoulderY, 0);
+    const M_arl = v7Mat4FromTRS(-shoulderX, pelvY + shoulderY - segments.armRU.lengthM, 0);
+    const M_hr = v7Mat4FromTRS(-shoulderX, pelvY + shoulderY - segments.armRU.lengthM - segments.armRL.lengthM, 0);
+    const M_alu = v7Mat4FromTRS(shoulderX, pelvY + shoulderY, 0);
+    const M_all = v7Mat4FromTRS(shoulderX, pelvY + shoulderY - segments.armLU.lengthM, 0);
+    const M_hl = v7Mat4FromTRS(shoulderX, pelvY + shoulderY - segments.armLU.lengthM - segments.armLL.lengthM, 0);
+    const M_lru = v7Mat4FromTRS(-hipX, pelvY + hipYInPelv, 0);
+    const M_lrl = v7Mat4FromTRS(-hipX, pelvY + hipYInPelv - segments.legRU.lengthM, 0);
+    const M_llu = v7Mat4FromTRS(hipX, pelvY + hipYInPelv, 0);
+    const M_lll = v7Mat4FromTRS(hipX, pelvY + hipYInPelv - segments.legLU.lengthM, 0);
+    const placedSegments = [
+      { grid: segments.pelvis.grid, pivot: segments.pelvis.pivot, mat: M_p },
+      { grid: segments.torso.grid, pivot: segments.torso.pivot, mat: M_p },
+      { grid: segments.armRU.grid, pivot: segments.armRU.pivot, mat: M_aru },
+      { grid: segments.armRL.grid, pivot: segments.armRL.pivot, mat: M_arl },
+      { grid: segments.armLU.grid, pivot: segments.armLU.pivot, mat: M_alu },
+      { grid: segments.armLL.grid, pivot: segments.armLL.pivot, mat: M_all },
+      { grid: segments.legRU.grid, pivot: segments.legRU.pivot, mat: M_lru },
+      { grid: segments.legRL.shinGrid, pivot: segments.legRL.shinPivot, mat: M_lrl },
+      { grid: segments.legRL.bootGrid, pivot: segments.legRL.bootPivot, mat: M_lrl },
+      { grid: segments.legLU.grid, pivot: segments.legLU.pivot, mat: M_llu },
+      { grid: segments.legLL.shinGrid, pivot: segments.legLL.shinPivot, mat: M_lll },
+      { grid: segments.legLL.bootGrid, pivot: segments.legLL.bootPivot, mat: M_lll },
+      { grid: segments.handR.grid, pivot: segments.handR.pivot, mat: M_hr },
+      { grid: segments.handL.grid, pivot: segments.handL.pivot, mat: M_hl },
+      { grid: segments.neck.grid, pivot: segments.neck.pivot, mat: M_n },
+      { grid: segments.head.grid, pivot: segments.head.pivot, mat: M_h },
+    ];
+    safeCtx.inspectGrid(rasterizeV7SegmentsToSemanticGrid(placedSegments, dims.headPitchM, 0), 'root');
+  }
 
   const root = makeBone('root', null, [0, 0, 0], []);
   makeBone('pelvis', 'root', [0, waistY0 + rootShiftY, 0], mPelvis.buffers);
