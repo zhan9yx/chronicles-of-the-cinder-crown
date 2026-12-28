@@ -1304,6 +1304,84 @@ export class CreatureMotionDriver {
 
     if (handle.bodyBinding) this.setBodyBinding(handle.bodyBinding);
     else this._rebuildCapabilities();
+    this._installCustomAnimateGuard(handle);
+  }
+
+  _installCustomAnimateGuard(handle) {
+    if (!handle || typeof handle !== 'object' || !this._hasLegs) return;
+    const arch = String(this.dna?.archetype || handle.archetype || '').toLowerCase();
+    if (arch === 'floating_ethereal' || arch === 'aquatic_swimmer' || arch === 'serpentine' || arch === 'serpentine_limbless') {
+      return;
+    }
+    try {
+      const desc = Object.getOwnPropertyDescriptor(handle, 'animate');
+      if (!Object.isExtensible(handle) || (desc && desc.configurable === false)) return;
+      let currentFn = handle.animate;
+      const driver = this;
+      const maxIdleDyM = 0.0018;
+      Object.defineProperty(handle, 'animate', {
+        configurable: true,
+        enumerable: true,
+        get() {
+          return currentFn;
+        },
+        set(nextFn) {
+          if (typeof nextFn !== 'function' || nextFn.name === 'bound update' || nextFn._v7Guarded) {
+            currentFn = nextFn;
+            return;
+          }
+          const wrapped = function guardedCustomAnimate(t, rawClip = 'idle', params) {
+            const out = nextFn.call(this, t, rawClip, params);
+            const clipKey = String(rawClip || 'idle').trim().toLowerCase();
+            const spd = Number(params?.speed ?? params?.speedMps ?? 0);
+            const isIdle = (clipKey === '' || clipKey === 'idle' || clipKey === 'idle_alert' || clipKey === 'alert' || clipKey === 'stand')
+              && (!Number.isFinite(spd) || Math.abs(spd) < 0.05);
+            if (isIdle) {
+              let transferredLift = 0;
+              for (const b of driver.joints) {
+                if (b.isDuplicate) continue;
+                const j = b.joint;
+                if ((b.main || driver._loadedBones.has(j.name)) && j.position && j.pivotLocal) {
+                  const dy = j.position.y - j.pivotLocal.y;
+                  if (Math.abs(dy) > maxIdleDyM) {
+                    const clamped = Math.sign(dy) * maxIdleDyM;
+                    transferredLift = dy - clamped;
+                    j.position.y = j.pivotLocal.y + clamped;
+                    if (j.object3D?.position) j.object3D.position.y = j.position.y;
+                  }
+                }
+              }
+              if (transferredLift !== 0) {
+                const chestB = driver.jointByName.get('chest') || driver.jointByName.get('torso');
+                const cj = chestB?.joint;
+                if (cj?.rotation) {
+                  const addPitch = Math.max(-0.012, Math.min(0.012, transferredLift * 1.4));
+                  cj.rotation.x += addPitch;
+                  if (cj.object3D?.rotation) cj.object3D.rotation.x = cj.rotation.x;
+                }
+              }
+            }
+            for (const b of driver.joints) {
+              if (b.isDuplicate) continue;
+              const j = b.joint;
+              if (!j?.rotation) continue;
+              if (b.role === 'arm' && b.lower && j.rotation.x > 0) {
+                j.rotation.x = 0;
+                if (j.object3D?.rotation) j.object3D.rotation.x = 0;
+              } else if (driver._clade === 'humanoid' && b.role === 'leg' && b.lower && j.rotation.x < 0) {
+                j.rotation.x = 0;
+                if (j.object3D?.rotation) j.object3D.rotation.x = 0;
+              }
+            }
+            return out;
+          };
+          wrapped._v7Guarded = true;
+          currentFn = wrapped;
+        },
+      });
+    } catch {
+      // Frozen or sealed test fixture handle
+    }
   }
 
   setMotionProgram(program) {

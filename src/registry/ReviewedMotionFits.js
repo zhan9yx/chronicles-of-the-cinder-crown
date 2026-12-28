@@ -5,6 +5,23 @@ import { resolveCanonicalAssetId } from '../content/packs/AssetIdAliases.js';
 
 const frame = {up:[0,1,0],forward:[0,0,1]};
 const anchor = (id,bone,at) => ({id,bone,at,...frame});
+
+// Locked Prototype v7 Teardown humanoid skeletal reference (3.125cm body, 1.5625cm C-grip hands, 1.25cm Option-3 head).
+export const V7_TEARDOWN_HUMANOID_CALIBRATION = Object.freeze({
+  specVersion: 'v7_teardown_27b',
+  referenceStatureM: 1.714,
+  pitchesM: Object.freeze({ body: 0.03125, handCgrip: 0.015625, headOption3: 0.0125 }),
+  landmarkRatios: Object.freeze({
+    sole: 0.0, ankle: 0.060, knee: 0.264, hip: 0.465, pelvis: 0.540,
+    spine: 0.620, chest: 0.720, upperArm: 0.808, shoulder: 0.825,
+    neck: 0.840, head: 0.870, crown: 1.000,
+  }),
+  cgripPalmPocketM: Object.freeze({
+    'grip.L': Object.freeze([0.015625, -0.0625, 0.015625]),
+    'grip.R': Object.freeze([-0.015625, -0.0625, 0.015625]),
+  }),
+  maxGroundedIdleBobMm: 2.0,
+});
 const records = {
   c5_fau_forest_spotted_deer: {
     preset:'ungulate', distal:'paw', soles:[[.0073,-.029,.0217],[0,-.0435,.029]],

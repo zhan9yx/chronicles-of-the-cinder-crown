@@ -25,6 +25,7 @@ var _species_body: Node3D
 var _species_bare := false
 var _fitted := false
 var _body_error := ""
+var _bound_reference_height_m: float = 1.79
 
 
 static func _fit_body(live: bool) -> Dictionary:
@@ -82,6 +83,14 @@ func bind(target: AvatarRig, assembly: CharacterAssembler, live := false) -> voi
 		segment.visible = segment.get_meta("garment_id") == ""
 		rig.get_or_create_anchor(bone).add_child(segment)
 		_segments.append(segment)
+	rig.ensure_facial_bones()
+	rig.ensure_split_skirt_bones()
+	var head_idx: int = skeleton.find_bone("head")
+	if head_idx >= 0:
+		var crown_est: float = skeleton.get_bone_global_rest(head_idx).origin.y + 0.250
+		if crown_est > 1.2 and crown_est < 2.2:
+			_bound_reference_height_m = crown_est
+	rig.sync_v7_seam_guards(rig.active_race_id, _bound_reference_height_m)
 	source.free()
 
 
@@ -226,7 +235,8 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 	var hip := float(body.get("hipPermille", 1000)) / 1000.0
 	var muscle := float(body.get("musclePermille", 1000)) / 1000.0
 	var girth := (shoulders + waist + hip) / 3.0
-	rig.scale = Vector3.ONE if fitted else Vector3(girth, height / 1.79, 0.6 + 0.4 * muscle)
+	rig.scale = Vector3.ONE if fitted else Vector3(girth, height / _bound_reference_height_m, 0.6 + 0.4 * muscle)
+	var v7_seam: Dictionary = rig.sync_v7_seam_guards(race, height, body)
 	var body_segments := 0
 	var clothes := 0
 	for segment in _segments:
@@ -273,5 +283,9 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 		"myconid_hair_suppressed": suppress_myconid_hair,
 		"cosmetics": face, "outfit": picks, "fitted_body": fitted,
 		"fit_scope": "authored_default_only" if fitted else "editable_appearance",
+		"v7_rig_bound": true,
+		"v7_proportion_spec": rig.proportion_spec_version,
+		"v7_seam_ok": bool(v7_seam.get("ok", false)),
+		"v7_pivots_intact": bool(v7_seam.get("pivots_intact", false)),
 	}
 	return receipt.duplicate(true)

@@ -948,5 +948,128 @@
         ]
       }
     }
+  },
+  "v7TeardownSkeleton": {
+    "specVersion": "v7_teardown_27b",
+    "rigVersionCompat": "avatar20_face5_v2",
+    "coordinates": {
+      "handedness": "right-handed",
+      "up": "+Y",
+      "forward": "+Z",
+      "right": "+X",
+      "left": "-X",
+      "footPlaneY": 0.0
+    },
+    "pitchesMeters": {
+      "body": 0.03125,
+      "handCgrip": 0.015625,
+      "headOption3": 0.0125
+    },
+    "referenceStatureMeters": 1.714,
+    "landmarkRatios": {
+      "sole": 0.0,
+      "ankle": 0.060,
+      "knee": 0.264,
+      "hip": 0.465,
+      "pelvis": 0.540,
+      "spine": 0.620,
+      "chest": 0.720,
+      "upperArm": 0.808,
+      "shoulder": 0.825,
+      "neck": 0.840,
+      "head": 0.870,
+      "crown": 1.000
+    },
+    "boneCount": 27,
+    "protectedPivots": ["pelvis", "shoulder.L", "shoulder.R", "thigh.L", "thigh.R"],
+    "canonicalBones27": {
+      "body20": [
+        {"id": "root", "parent": null, "worldRestM": [0.0, 0.0, 0.0], "ratioY": 0.0},
+        {"id": "pelvis", "parent": "root", "worldRestM": [0.0, 0.92556, 0.0], "ratioY": 0.540, "protected": true},
+        {"id": "spine", "parent": "pelvis", "worldRestM": [0.0, 1.06268, 0.0], "ratioY": 0.620},
+        {"id": "chest", "parent": "spine", "worldRestM": [0.0, 1.23408, 0.0], "ratioY": 0.720},
+        {"id": "neck", "parent": "chest", "worldRestM": [0.0, 1.43976, 0.0], "ratioY": 0.840},
+        {"id": "head", "parent": "neck", "worldRestM": [0.0, 1.49118, 0.008], "ratioY": 0.870},
+        {"id": "shoulder.L", "parent": "chest", "worldRestM": [-0.140, 1.41405, 0.0], "ratioY": 0.825, "protected": true},
+        {"id": "upperArm.L", "parent": "shoulder.L", "worldRestM": [-0.178, 1.38491, 0.0], "ratioY": 0.808},
+        {"id": "forearm.L", "parent": "upperArm.L", "worldRestM": [-0.184, 1.12781, 0.0], "ratioY": 0.658},
+        {"id": "hand.L", "parent": "forearm.L", "worldRestM": [-0.184, 0.89985, 0.016], "ratioY": 0.525},
+        {"id": "shoulder.R", "parent": "chest", "worldRestM": [0.140, 1.41405, 0.0], "ratioY": 0.825, "protected": true},
+        {"id": "upperArm.R", "parent": "shoulder.R", "worldRestM": [0.178, 1.38491, 0.0], "ratioY": 0.808},
+        {"id": "forearm.R", "parent": "upperArm.R", "worldRestM": [0.184, 1.12781, 0.0], "ratioY": 0.658},
+        {"id": "hand.R", "parent": "forearm.R", "worldRestM": [0.184, 0.89985, 0.016], "ratioY": 0.525},
+        {"id": "thigh.L", "parent": "pelvis", "worldRestM": [-0.080, 0.79701, 0.0], "ratioY": 0.465, "protected": true},
+        {"id": "shin.L", "parent": "thigh.L", "worldRestM": [-0.080, 0.45250, 0.0], "ratioY": 0.264},
+        {"id": "foot.L", "parent": "shin.L", "worldRestM": [-0.080, 0.10284, 0.015625], "ratioY": 0.060},
+        {"id": "thigh.R", "parent": "pelvis", "worldRestM": [0.080, 0.79701, 0.0], "ratioY": 0.465, "protected": true},
+        {"id": "shin.R", "parent": "thigh.R", "worldRestM": [0.080, 0.45250, 0.0], "ratioY": 0.264},
+        {"id": "foot.R", "parent": "shin.R", "worldRestM": [0.080, 0.10284, 0.015625], "ratioY": 0.060}
+      ],
+      "facial5": [
+        {"id": "jaw", "parent": "head", "relRestM": [0.0, 0.04375, 0.0375]},
+        {"id": "eyelid.L", "parent": "head", "relRestM": [-0.050, 0.125, 0.0975]},
+        {"id": "eyelid.R", "parent": "head", "relRestM": [0.050, 0.125, 0.0975]},
+        {"id": "brow.L", "parent": "head", "relRestM": [-0.050, 0.15625, 0.0975]},
+        {"id": "brow.R", "parent": "head", "relRestM": [0.050, 0.15625, 0.0975]}
+      ],
+      "skirt2": [
+        {"id": "skirt_F", "parent": "pelvis", "relRestM": [0.0, -0.047, 0.09375]},
+        {"id": "skirt_B", "parent": "pelvis", "relRestM": [0.0, -0.047, -0.09375]}
+      ]
+    },
+    "baseSockets9": {
+      "grip.L": {"bone": "hand.L", "pos": [0.015625, -0.0625, 0.015625]},
+      "grip.R": {"bone": "hand.R", "pos": [-0.015625, -0.0625, 0.015625]},
+      "belt.L": {"bone": "pelvis", "pos": [-0.15625, 0.0, 0.0]},
+      "belt.R": {"bone": "pelvis", "pos": [0.15625, 0.0, 0.0]},
+      "back.high": {"bone": "chest", "pos": [0.0, 0.09375, -0.109375]},
+      "back.low": {"bone": "spine", "pos": [0.0, 0.015625, -0.109375]},
+      "cape.root": {"bone": "chest", "pos": [0.0, 0.15625, -0.09375]},
+      "head.crown": {"bone": "head", "pos": [0.0, 0.250, -0.00875]},
+      "head.face": {"bone": "head", "pos": [0.0, 0.1125, 0.0975]}
+    },
+    "extensionAnchors8": {
+      "head.scalp": {"bone": "head", "pos": [0.0, 0.2375, -0.00875]},
+      "head.beard": {"bone": "jaw", "fallbackBone": "head", "pos": [0.0, -0.0375, 0.055]},
+      "head.ear.L": {"bone": "head", "pos": [-0.09375, 0.10625, -0.0025]},
+      "head.ear.R": {"bone": "head", "pos": [0.09375, 0.10625, -0.0025]},
+      "head.horn.L": {"bone": "head", "pos": [-0.06875, 0.2125, 0.04125]},
+      "head.horn.R": {"bone": "head", "pos": [0.06875, 0.2125, 0.04125]},
+      "face.cheek.L": {"bone": "head", "pos": [-0.06875, 0.075, 0.0975]},
+      "face.cheek.R": {"bone": "head", "pos": [0.06875, 0.075, 0.0975]}
+    },
+    "racialStatures17Meters": {
+      "c2_rc_race_rivervale_lightfoot_halfling": 1.02,
+      "c2_rc_race_clockwork_rock_gnome": 1.06,
+      "c2_rc_race_deepforge_gold_dwarf": 1.36,
+      "c2_rc_race_copperanvil_shield_dwarf": 1.38,
+      "c2_rc_race_underdark_drow": 1.72,
+      "c2_rc_race_wood_elf": 1.74,
+      "c2_rc_race_sporelight_myconid_kin": 1.75,
+      "c2_rc_race_steppe_nomad_human": 1.76,
+      "c2_rc_race_diplomat_half_elf": 1.77,
+      "c2_rc_race_morningstar_human": 1.78,
+      "c2_rc_race_cinder_tiefling": 1.79,
+      "c2_rc_race_astral_high_elf": 1.80,
+      "c2_rc_race_dawn_aasimar": 1.84,
+      "c2_rc_race_astral_bladekin": 1.85,
+      "c2_rc_race_ancient_dragonborn": 1.96,
+      "c2_rc_race_ironthorn_half_orc": 1.98,
+      "c2_rc_race_frostspine_goliath": 2.08
+    }
+  },
+  "v7SeamGuards": {
+    "maxPivotDriftM": 0.001,
+    "maxBoneLengthDriftM": 0.0005,
+    "maxGripSlipM": 0.001,
+    "maxGroundedIdleBobMm": 2.5,
+    "kneeFlexRadRange": [0.0, 2.30],
+    "elbowFlexRadRange": [-2.35, 0.0],
+    "cgripPalmPocketOffsetM": [0.015625, -0.0625, 0.015625],
+    "combatSets14": [
+      "unarmed", "1h_sword", "sword_shield", "2h_greatsword", "2h_hammer",
+      "polearm_spear", "1h_axe", "dagger_dual", "bow_ranged", "magic_staff",
+      "staff_melee", "magic_wand", "magic_hands", "hybrid_spellsword"
+    ]
   }
 }

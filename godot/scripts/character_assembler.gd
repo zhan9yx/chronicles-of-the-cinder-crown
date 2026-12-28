@@ -76,6 +76,7 @@ var _slot_occupancy: Dictionary = {} # "L{layer}:{mount_slot}" -> item_instance_
 var _exclusive_group_occupancy: Dictionary = {} # exclusive_group -> item_instance_id
 var masked_zone_refcount: Dictionary = {} # BodyMaskRegion -> int (> 0)
 var _actor_palette: Dictionary = {}
+var _v7_seam_guard_report: Dictionary = {}
 
 
 func _init() -> void:
@@ -119,14 +120,24 @@ func bind_avatar(
 	_slot_occupancy.clear()
 	_exclusive_group_occupancy.clear()
 	masked_zone_refcount.clear()
+	_v7_seam_guard_report.clear()
 	if avatar_rig != null:
 		_actor_palette = avatar_rig.get_palette_channels()
+		_v7_seam_guard_report = avatar_rig.get_v7_seam_status()
 
 	return {
 		"ok": avatar_rig != null and wearable_fitter != null,
 		"actor_id": actor_id,
 		"revision": _revision,
+		"v7_seam_ok": bool(_v7_seam_guard_report.get("ok", false)),
+		"v7_pivots_intact": bool(_v7_seam_guard_report.get("pivots_intact", false)),
 	}
+
+
+func get_v7_seam_guard_report() -> Dictionary:
+	if avatar_rig != null and is_instance_valid(avatar_rig):
+		_v7_seam_guard_report = avatar_rig.get_v7_seam_status()
+	return _v7_seam_guard_report.duplicate(true)
 
 
 func get_avatar_rig() -> AvatarRig:
@@ -548,11 +559,13 @@ func _apply_committed_transaction_state(sim_state: Dictionary, next_revision: in
 		for record: Dictionary in _mounted_records.values():
 			if record.has("r6_wardrobe"):
 				_apply_authored_materials(record)
+		_v7_seam_guard_report = avatar_rig.get_v7_seam_status()
 
 	return {
 		"revision": _revision,
 		"masked_zone_refcount": masked_zone_refcount.duplicate(true),
 		"hair_state": get_hair_coexistence_state(),
+		"v7_seam_ok": bool(_v7_seam_guard_report.get("ok", false)),
 	}
 
 
@@ -580,6 +593,8 @@ func get_assembly_snapshot() -> Dictionary:
 		"hair_state": get_hair_coexistence_state(),
 		"fitter_v2": wearable_fitter.get_v2_mounted_summary() if (wearable_fitter != null and is_instance_valid(wearable_fitter)) else {},
 		"pending_tx_count": tx_manager.get_pending_count() if tx_manager != null else 0,
+		"v7_seam_ok": bool(get_v7_seam_guard_report().get("ok", false)),
+		"v7_seam_guard": get_v7_seam_guard_report(),
 	}
 
 
