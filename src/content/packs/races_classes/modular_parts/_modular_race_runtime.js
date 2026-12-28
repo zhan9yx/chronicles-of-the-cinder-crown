@@ -13,13 +13,26 @@ import {
   analyzeConnectivity26,
   buildBodyCage,
   buildCraftAssetHandle,
+  buildV7HumanoidHandle,
   createHumanoidContracts,
   createMeterVoxelBrush,
   sculptReusableHumanoidCore,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
+  V7_BODY_PITCH_M,
+  V7_HAND_PITCH_M,
+  V7_HEAD_PITCH_M,
+  V7_STYLE_ID,
+  buildV7Option3EyeSockets,
+  buildV7SkeletonBindings,
   createPerInstancePaletteChannels,
+  resolveBodyProfile,
+  resolveV7BodyDimensions,
 } from '../../../../avatar/HumanoidBodyCage.js';
+import {
+  V7_PLAYABLE_RACE_PRESETS,
+  getV7PlayableRacePreset,
+} from './v7_race_presets.js';
 import {
   createHumanoid17ExpressionSpec,
 } from '../../../../avatar/HeadModule.js';
@@ -82,7 +95,16 @@ const MODULAR_RACE_OVERLAY_SCULPTORS = Object.freeze({
   }),
 });
 
-export { HUMANOID_MATERIAL_KEYS, VOXEL_SIZE_METERS };
+export {
+  HUMANOID_MATERIAL_KEYS,
+  V7_BODY_PITCH_M,
+  V7_HAND_PITCH_M,
+  V7_HEAD_PITCH_M,
+  V7_PLAYABLE_RACE_PRESETS,
+  V7_STYLE_ID,
+  VOXEL_SIZE_METERS,
+  getV7PlayableRacePreset,
+};
 
 function pickHex(override, fallback) {
   if (typeof override === 'number' && Number.isFinite(override)) return override & 0xffffff;
@@ -214,80 +236,59 @@ export function createModularRaceContracts({
   pupilShape = null,
   archetype = 'agile_biped',
 }) {
+  const preset = getV7PlayableRacePreset(assetId);
   const bodyCage = buildBodyCage({ raceId: assetId, heightScale: 1.0 });
-  const lm = bodyCage.landmarks;
-  const eyeY = Number(((lm.chinY + 0.56 * Math.max(0.18, lm.headCrownY - lm.chinY))).toFixed(3));
-  const readableIris = ensureReadableIrisHex(irisHex);
-  const canonicalShape = normalizePupilShape(pupilStyle, pupilShape);
-  const eyeSockets = Object.freeze([
-    Object.freeze({
-      id: 'eye_L',
-      side: 'L',
-      bone: 'head',
-      facing: Object.freeze([0, 0, 1]),
-      recessDepthV: 1,
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      pupilShape: canonicalShape,
-      pupilStyle,
-      irisHex: readableIris.hexString,
-      eyelidHex,
-      center: Object.freeze([-0.035, eyeY, 0.10]),
-      bounds: Object.freeze({
-        min: Object.freeze([-0.055, eyeY - 0.01, 0.09]),
-        max: Object.freeze([-0.015, eyeY + 0.01, 0.11]),
-        minX: -0.055,
-        maxX: -0.015,
-        minY: eyeY - 0.01,
-        maxY: eyeY + 0.01,
-        minZ: 0.09,
-        maxZ: 0.11,
-      }),
-    }),
-    Object.freeze({
-      id: 'eye_R',
-      side: 'R',
-      bone: 'head',
-      facing: Object.freeze([0, 0, 1]),
-      recessDepthV: 1,
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      pupilShape: canonicalShape,
-      pupilStyle,
-      irisHex: readableIris.hexString,
-      eyelidHex,
-      center: Object.freeze([0.035, eyeY, 0.10]),
-      bounds: Object.freeze({
-        min: Object.freeze([0.015, eyeY - 0.01, 0.09]),
-        max: Object.freeze([0.055, eyeY + 0.01, 0.11]),
-        minX: 0.015,
-        maxX: 0.055,
-        minY: eyeY - 0.01,
-        maxY: eyeY + 0.01,
-        minZ: 0.09,
-        maxZ: 0.11,
-      }),
-    }),
-  ]);
+  const bodyProfile = resolveBodyProfile({ raceId: assetId, heightScale: 1.0 });
+  const v7Dims = resolveV7BodyDimensions(bodyProfile, {
+    gender: preset?.gender,
+    archetype: preset?.archetype,
+    heightScale: preset?.heightScale ?? 1.0,
+  });
+  const species = preset?.species || {};
+  const v7Skel = buildV7SkeletonBindings(v7Dims, {
+    pointedEars: species.earType === 'elf_long' || species.earType === 'drow_long' || species.earType === 'half_elf',
+    gnomeEars: species.earType === 'gnome',
+    fungalFrills: species.earType === 'myconid',
+    horns: species.tieflingHorns === true,
+    dragonCrest: species.draconicSnout === true,
+    tail: species.tail === true,
+  });
+
+  const readableIris = ensureReadableIrisHex(preset?.palette?.eyeIris ?? irisHex);
+  const resolvedPupilStyle = preset?.headSpec?.eyePupilStyle ?? pupilStyle;
+  const canonicalShape = normalizePupilShape(resolvedPupilStyle, preset?.headSpec?.pupilShape ?? pupilShape);
+  const eyeSockets = buildV7Option3EyeSockets(v7Dims, {
+    irisHex: readableIris.hexString,
+    eyelidHex: preset?.palette?.skinShade ? toHexString(preset.palette.skinShade) : eyelidHex,
+    pupilStyle: resolvedPupilStyle,
+    pupilShape: canonicalShape,
+  });
+
+  const resolvedStature = v7Dims.landmarksM.statureBareM || statureMeters;
   const expressionSpec = createHumanoid17ExpressionSpec({
-    facePresetId,
-    voxelSizeMeters: VOXEL_SIZE_METERS,
+    facePresetId: preset?.facePresetId ?? facePresetId,
+    voxelSizeMeters: v7Dims.headPitchM,
   });
   const motionFit = Object.freeze({
     preset: 'humanoid',
     archetype,
-    statureMeters,
-    strideLengthMeters: Number((statureMeters * 0.42).toFixed(2)),
+    styleId: V7_STYLE_ID,
+    statureMeters: resolvedStature,
+    strideLengthMeters: Number((resolvedStature * 0.42).toFixed(2)),
     contacts: Object.freeze({
-      L: Object.freeze({ bone: 'foot.L', offset: Object.freeze([-0.10, 0, 0.02]) }),
-      R: Object.freeze({ bone: 'foot.R', offset: Object.freeze([0.10, 0, 0.02]) }),
+      L: Object.freeze({ bone: 'foot.L', offset: Object.freeze([-v7Dims.landmarksM.hipX, 0, 0.02]) }),
+      R: Object.freeze({ bone: 'foot.R', offset: Object.freeze([v7Dims.landmarksM.hipX, 0, 0.02]) }),
     }),
   });
   return {
     bodyCage,
+    v7Dimensions: v7Dims,
     eyeSockets,
     expressionSpec,
-    bones: bodyCage.skeletonBind,
+    bones: v7Skel.bones,
+    bones27: v7Skel.bones27,
+    skirtBones: v7Skel.skirtBones,
+    racialAnchors: v7Skel.racialAnchors,
     sockets: bodyCage.sockets,
     extensionAnchors: bodyCage.extensionAnchors,
     bodyMask: bodyCage.bodyMask,
@@ -346,8 +347,162 @@ export function sculptCircletBand(brush, lm, metalHex, gemHex) {
   brush.setM(0, cy + 0.03, rz + 0.005, metalHex, 'metal_gold');
 }
 
+function buildV7ModularPartMetadata(preset, isUnderlayer, hideWithHat) {
+  const parts = [];
+  const floating = [];
+  const overlays = [];
+  const sp = preset?.species || {};
+  const id = preset?.assetId || '';
+
+  if (sp.earType === 'elf_long' && id === 'c2_rc_race_astral_high_elf') {
+    parts.push(Object.freeze({ partId: 'species_module_high_elf_star_ears', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 42 }));
+  } else if (sp.earType === 'elf_long' && id === 'c2_rc_race_wood_elf') {
+    parts.push(Object.freeze({ partId: 'species_module_wood_elf_leaf_ears', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 42 }));
+  } else if (sp.earType === 'drow_long') {
+    parts.push(Object.freeze({ partId: 'species_module_drow_swept_ears', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 42 }));
+    parts.push(Object.freeze({ partId: 'species_module_drow_house_ear_cuffs', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 4 }));
+  }
+  if (sp.braidedBeard) {
+    const metalVariant = sp.goldClasp ? 'deepforge_gold' : 'copperanvil_bronze';
+    parts.push(Object.freeze({ partId: 'species_module_dwarven_beard_clasps', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', metalVariant, placedVoxels: 50 }));
+  }
+  if (sp.foreheadGoggles) {
+    parts.push(Object.freeze({ partId: 'species_module_gnome_rounded_point_ears', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 36 }));
+    parts.push(Object.freeze({
+      partId: 'species_module_gnome_forehead_goggles',
+      bone: 'head',
+      overlay: true,
+      faceStyle: 'option3_12p5mm',
+      hiddenByHat: Boolean(hideWithHat),
+      placedVoxels: hideWithHat ? 0 : 88,
+    }));
+  }
+  if (sp.orcTusks) {
+    parts.push(Object.freeze({ partId: 'species_module_half_orc_tusks', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 6 }));
+    parts.push(Object.freeze({ partId: 'species_module_half_orc_brow_scars', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 2 }));
+  }
+  if (sp.lithoderm) {
+    overlays.push(Object.freeze({ partId: 'species_surface_goliath_lithoderm', bone: 'head', materialKey: 'skin_living' }));
+  }
+  if (sp.tieflingHorns) {
+    parts.push(Object.freeze({ partId: 'species_module_tiefling_horn_accents', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 96 }));
+  }
+  if (sp.dawnHalo) {
+    const haloPart = Object.freeze({ partId: 'species_module_aasimar_celestial_halo', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 38 });
+    parts.push(haloPart);
+    floating.push(haloPart);
+  }
+  if (sp.draconicSnout) {
+    parts.push(Object.freeze({ partId: 'species_head_module_draconic_snout', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 260 }));
+    overlays.push(Object.freeze({ partId: 'species_surface_scaled_hide', bone: 'chest', materialKey: 'scale' }));
+  }
+  if (sp.tail) {
+    parts.push(Object.freeze({
+      partId: sp.draconicSnout ? 'species_module_draconic_tail' : 'species_module_tiefling_tail_pelvis',
+      bone: 'tail',
+      overlay: true,
+      faceStyle: 'option3_12p5mm',
+      placedVoxels: sp.draconicSnout ? 180 : 92,
+    }));
+  }
+  if (sp.psionicBrow) {
+    parts.push(Object.freeze({ partId: 'species_module_astral_psionic_brow_crest', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 4 }));
+    overlays.push(Object.freeze({ partId: 'mark_overlay_astral_forearm_runes', bone: 'forearm.R', clothingOcclusionAware: true, materialKey: 'emissive_rune' }));
+  }
+  if (sp.mushroomCap) {
+    parts.push(Object.freeze({ partId: 'species_head_module_myconid_gill_cap', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 1120 }));
+    parts.push(Object.freeze({ partId: 'species_module_fungal_ear_frills', bone: 'head', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 40 }));
+    if (!isUnderlayer) {
+      parts.push(Object.freeze({ partId: 'species_surface_bioluminescent_spores', bone: 'chest', overlay: true, faceStyle: 'option3_12p5mm', placedVoxels: 3 }));
+    }
+  }
+  return { parts, floating, overlays };
+}
+
+/**
+ * Primary v7 Teardown 3.125 cm Body + 1.5625 cm C-Grip Hands & Neck +
+ * Option-3 1.25 cm Head playable race assembler for all 17 canonical races.
+ */
+export function assembleV7PlayableRace(raceSpecOrId, ctx = {}) {
+  const opts = ctx && typeof ctx === 'object' ? ctx : {};
+  const raceId = typeof raceSpecOrId === 'string'
+    ? raceSpecOrId
+    : (raceSpecOrId?.assetId || raceSpecOrId?.id || 'c2_rc_race_morningstar_human');
+  const preset = getV7PlayableRacePreset(raceId) || V7_PLAYABLE_RACE_PRESETS.c2_rc_race_morningstar_human;
+  const recipeIn = opts.appearanceRecipe && typeof opts.appearanceRecipe === 'object' ? opts.appearanceRecipe : {};
+  const dyeIn = opts.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+
+  const rawMode = String(
+    opts.outfitMode ?? opts.styleVariant ?? opts.outfitId ?? opts.variant ?? 'starter'
+  ).trim().toLowerCase();
+  const isUnderlayer = rawMode === 'bare' || rawMode === 'underlayer' || rawMode === 'v7_underlayer' || rawMode === 'v7_bare' || rawMode === 'base_body' || rawMode === 'anatomy';
+  const outfitMode = isUnderlayer ? 'underlayer' : 'starter';
+  const hideWithHat = Boolean(opts.hideWithHat ?? recipeIn.hideWithHat ?? (opts.showHat === false && preset.species?.foreheadGoggles));
+
+  const mergedPalette = {
+    ...preset.palette,
+    ...(recipeIn.skinToneHex !== undefined || opts.skinToneHex !== undefined
+      ? { skin: pickHex(recipeIn.skinToneHex ?? opts.skinToneHex, preset.palette.skin) }
+      : {}),
+    ...(recipeIn.hairColorHex !== undefined || opts.hairColorHex !== undefined
+      ? { hair: pickHex(recipeIn.hairColorHex ?? opts.hairColorHex, preset.palette.hair) }
+      : {}),
+    ...(recipeIn.eyeIrisHex !== undefined || opts.eyeIrisHex !== undefined
+      ? { eyeIris: ensureReadableIrisHex(pickHex(recipeIn.eyeIrisHex ?? opts.eyeIrisHex, preset.palette.eyeIris)).hexInt }
+      : {}),
+    ...(dyeIn.primary !== undefined || dyeIn.tunicHex !== undefined || opts.tunicHex !== undefined
+      ? { tunic: pickHex(dyeIn.primary ?? dyeIn.tunicHex ?? opts.tunicHex, preset.palette.tunic) }
+      : {}),
+    ...(dyeIn.accent !== undefined || dyeIn.trimHex !== undefined || opts.trimHex !== undefined
+      ? { trim: pickHex(dyeIn.accent ?? dyeIn.trimHex ?? opts.trimHex, preset.palette.trim) }
+      : {}),
+    ...(dyeIn.trouserHex !== undefined || dyeIn.secondary !== undefined || opts.trouserHex !== undefined
+      ? { pants: pickHex(dyeIn.trouserHex ?? dyeIn.secondary ?? opts.trouserHex, preset.palette.pants) }
+      : {}),
+    ...(dyeIn.bootHex !== undefined || dyeIn.leather !== undefined || opts.bootHex !== undefined
+      ? { boot: pickHex(dyeIn.bootHex ?? dyeIn.leather ?? opts.bootHex, preset.palette.boot) }
+      : {}),
+  };
+
+  const partMeta = buildV7ModularPartMetadata(preset, isUnderlayer, hideWithHat);
+  const entryId = opts.actorId || opts.entryId || preset.assetId;
+
+  return buildV7HumanoidHandle(
+    entryId,
+    {
+      raceId: preset.assetId,
+      gender: opts.gender ?? recipeIn.gender ?? preset.gender,
+      archetype: opts.archetype ?? preset.archetype,
+      heightScale: opts.heightScale ?? recipeIn.heightScale ?? preset.heightScale,
+      facePresetId: recipeIn.facePresetId ?? opts.facePresetId ?? preset.facePresetId,
+      palette: mergedPalette,
+      headSpec: preset.headSpec,
+      species: preset.species,
+      outfitSpec: preset.outfitSpec,
+      outfitMode,
+      outfitIdOverride: isUnderlayer ? 'underlayer' : preset.starterOutfitId,
+      hideWithHat,
+      speciesTaxonomy: typeof raceSpecOrId === 'object' ? raceSpecOrId?.speciesTaxonomy : null,
+      modularParts: partMeta.parts,
+      floatingAccentParts: partMeta.floating,
+      surfaceMaterialOverlays: partMeta.overlays,
+    },
+    opts
+  );
+}
+
 export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx = {}) {
   const opts = ctx && typeof ctx === 'object' ? ctx : {};
+  const explicitVariant = String(opts.styleVariant ?? '').trim().toLowerCase();
+  const useLegacy10mm = Boolean(
+    opts.legacy10mm === true ||
+    explicitVariant === 'modular_v2' ||
+    explicitVariant === 'modular_v2_base_body' ||
+    explicitVariant === 'modular_v2_hat_off'
+  );
+  if (!useLegacy10mm) {
+    return assembleV7PlayableRace(raceSpec, opts);
+  }
   const resolvedMode = resolveModularRaceMode(opts);
 
   const recipeIn = opts.appearanceRecipe && typeof opts.appearanceRecipe === 'object' ? opts.appearanceRecipe : {};
@@ -597,23 +752,17 @@ export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx =
 
 export function createStyleVariants(raceSpec, buildVisualFn) {
   return Object.freeze({
-    modular_v2: Object.freeze({
-      id: 'modular_v2',
-      label: `${raceSpec.name} (Modular V2)`,
+    v7_starter: Object.freeze({
+      id: 'v7_starter',
+      label: `${raceSpec.name} (Starter Outfit)`,
       isDefault: true,
-      buildVisual: (ctx = {}) => buildVisualFn({ ...ctx, styleVariant: 'modular_v2' }),
+      buildVisual: (ctx = {}) => buildVisualFn({ ...ctx, outfitMode: 'starter' }),
     }),
-    modular_v2_base_body: Object.freeze({
-      id: 'modular_v2_base_body',
-      label: `${raceSpec.name} (Base Body)`,
+    v7_underlayer: Object.freeze({
+      id: 'v7_underlayer',
+      label: `${raceSpec.name} (Base Underlayer)`,
       isDefault: false,
-      buildVisual: (ctx = {}) => buildVisualFn({ ...ctx, styleVariant: 'modular_v2_base_body', showHat: false }),
-    }),
-    modular_v2_hat_off: Object.freeze({
-      id: 'modular_v2_hat_off',
-      label: `${raceSpec.name} (Hat Off)`,
-      isDefault: false,
-      buildVisual: (ctx = {}) => buildVisualFn({ ...ctx, styleVariant: 'modular_v2_hat_off', showHat: false }),
+      buildVisual: (ctx = {}) => buildVisualFn({ ...ctx, outfitMode: 'underlayer' }),
     }),
   });
 }

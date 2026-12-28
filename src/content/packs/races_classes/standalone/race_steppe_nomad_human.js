@@ -62,6 +62,14 @@ import {
   sculptDeelSash,
 } from '../../../../avatar/SteppeNomadDeel.js';
 import {
+  V7_BODY_PITCH_M,
+  V7_HAND_PITCH_M,
+  V7_HEAD_PITCH_M,
+  V7_STYLE_ID,
+  assembleV7PlayableRace,
+  createModularRaceContracts,
+} from '../modular_parts/_modular_race_runtime.js';
+import {
   FALCONER_CLOAK_XPBD_PARTS,
   STEPPE_FALCONER_OUTFIT_ID,
   STEPPE_FALCONER_PIECES,
@@ -134,94 +142,52 @@ export const ASSET_META = Object.freeze({
   refId: 'c7_face_human',
   name: 'Golden Tent Steppe Nomad Human',
   tier: 'C',
-  revision: 'Rev C3',
-  voxelSizeMeters: VOXEL_SIZE_METERS,
-  statureMeters: 1.78,
+  revision: 'v7 Option 3',
+  styleId: V7_STYLE_ID,
+  voxelSizeMeters: V7_HEAD_PITCH_M,
+  bodyPitchMeters: V7_BODY_PITCH_M,
+  handPitchMeters: V7_HAND_PITCH_M,
+  headPitchMeters: V7_HEAD_PITCH_M,
+  statureMeters: 1.714,
   footPlaneY: 0,
   fittedUnderTunic: true,
   hasWeldedGear: false,
-  defaultOutfitId: STEPPE_DEEL_OUTFIT_ID,
-  modularOutfits: Object.freeze([STEPPE_DEEL_OUTFIT_ID, STEPPE_FALCONER_OUTFIT_ID]),
+  defaultOutfitId: 'starter_steppe_nomad_wrap',
+  modularOutfits: Object.freeze(['starter_steppe_nomad_wrap', STEPPE_DEEL_OUTFIT_ID, STEPPE_FALCONER_OUTFIT_ID]),
   materialChannelRefs: Object.freeze({
     eyeCornea: 30,
     eyelidSkin: 31,
     skinLiving: 32,
   }),
   speciesTaxonomy: SPECIES_TAXONOMY,
-  tags: Object.freeze(['race', 'human', 'steppe_nomad', 'tier_c', 'rev_c3', 'standalone', 'modular_wearables']),
+  tags: Object.freeze(['race', 'human', 'steppe_nomad', 'tier_c', 'v7_option3', 'standalone', 'modular_wearables']),
 });
 
-// Pure-data canonical contracts (zero top-level voxel grid / mesh allocation)
+// Pure-data canonical v7 + Option-3 contracts (zero top-level voxel grid / mesh allocation)
 const _DEFAULT_BODY_CAGE = buildBodyCage({ raceId: STEPPE_NOMAD_RACE_ID, heightScale: 1.0 });
-
-// Synced head-local Option B eye sockets matching runtime HeadModule coordinates
-export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    id: 'eye_L',
-    side: 'L',
-    bone: 'head',
-    facing: Object.freeze([0, 0, 1]),
-    recessDepthV: 1,
-    eyeWidthV: 4,
-    eyeHeightV: 2,
-    irisHex: '#a16220',
-    eyelidHex: '#3b2920',
-    center: Object.freeze([-0.03, 0.12, 0.10]),
-    bounds: Object.freeze({
-      min: Object.freeze([-0.05, 0.11, 0.09]),
-      max: Object.freeze([-0.01, 0.13, 0.11]),
-      minX: -0.05,
-      maxX: -0.01,
-      minY: 0.11,
-      maxY: 0.13,
-      minZ: 0.09,
-      maxZ: 0.11,
-    }),
-  }),
-  Object.freeze({
-    id: 'eye_R',
-    side: 'R',
-    bone: 'head',
-    facing: Object.freeze([0, 0, 1]),
-    recessDepthV: 1,
-    eyeWidthV: 4,
-    eyeHeightV: 2,
-    irisHex: '#a16220',
-    eyelidHex: '#3b2920',
-    center: Object.freeze([0.04, 0.12, 0.10]),
-    bounds: Object.freeze({
-      min: Object.freeze([0.02, 0.11, 0.09]),
-      max: Object.freeze([0.06, 0.13, 0.11]),
-      minX: 0.02,
-      maxX: 0.06,
-      minY: 0.11,
-      maxY: 0.13,
-      minZ: 0.09,
-      maxZ: 0.11,
-    }),
-  }),
-]);
-
-export const EXPRESSION_SPEC = createHumanoid17ExpressionSpec({
+const _V7_STEPPE_CONTRACTS = createModularRaceContracts({
+  assetId: ASSET_ID,
   facePresetId: 'steppe_heroic_01',
-  voxelSizeMeters: VOXEL_SIZE_METERS,
+  statureMeters: 1.714,
+  irisHex: '#b8762a',
+  eyelidHex: '#a46f48',
+  pupilStyle: 'round',
+  archetype: 'agile_biped',
 });
 
-export const BONES = _DEFAULT_BODY_CAGE.skeletonBind;
+export const EYE_SOCKETS = _V7_STEPPE_CONTRACTS.eyeSockets;
+
+export const EXPRESSION_SPEC = _V7_STEPPE_CONTRACTS.expressionSpec;
+
+export const BONES = _V7_STEPPE_CONTRACTS.bones;
+export const BONES_27 = _V7_STEPPE_CONTRACTS.bones27;
+export const SKIRT_BONES = _V7_STEPPE_CONTRACTS.skirtBones;
+export const RACIAL_ANCHORS = _V7_STEPPE_CONTRACTS.racialAnchors;
 export const SOCKETS = _DEFAULT_BODY_CAGE.sockets;
 export const EXTENSION_ANCHORS = _DEFAULT_BODY_CAGE.extensionAnchors;
 export const BODY_MASK = _DEFAULT_BODY_CAGE.bodyMask;
 
-export const MOTION_FIT = Object.freeze({
-  preset: 'humanoid',
-  archetype: 'agile_biped',
-  statureMeters: 1.78,
-  strideLengthMeters: 0.74,
-  contacts: Object.freeze({
-    L: Object.freeze({ bone: 'foot.L', offset: Object.freeze([-0.106, 0, 0.02]) }),
-    R: Object.freeze({ bone: 'foot.R', offset: Object.freeze([0.106, 0, 0.02]) }),
-  }),
-});
+export const MOTION_FIT = _V7_STEPPE_CONTRACTS.motionFit;
 
 export const OUTFITS_MANIFEST = steppeOutfitsManifest;
 
@@ -767,12 +733,29 @@ export function assembleModularSteppeNomad(options = {}) {
 
 /**
  * Lazy showcase entry builder preserving `c2_rc_race_steppe_nomad_human` catalog contract.
+ * Default builds the locked v7 Teardown 3.125 cm Body + 1.5625 cm C-Grip Hands +
+ * Option-3 1.25 cm Head with Steppe Nomad wrap vest, sash, and riding boots
+ * (plus clean `outfitMode: 'underlayer'` / `'bare'` toggle).
+ * Explicit legacy Plan A/B modular piece loadouts (`steppe_deel_a`, `steppe_falconer_b`,
+ * `pieces: [...]`) continue routing to `assembleModularSteppeNomad`.
  */
 export function buildVisual(ctx = {}) {
   const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
-  const built = assembleModularSteppeNomad(safeCtx);
-  safeCtx?.inspectGrid?.(built.grid, 'root');
-  return built.toAssetHandle(safeCtx);
+  const explicitKey = String(safeCtx.outfitId ?? safeCtx.styleVariant ?? safeCtx.variant ?? '').trim().toLowerCase();
+  const isLegacyWardrobeRequest = Boolean(
+    safeCtx.legacy10mm === true ||
+    Array.isArray(safeCtx.pieces) ||
+    explicitKey === STEPPE_DEEL_OUTFIT_ID ||
+    explicitKey === STEPPE_FALCONER_OUTFIT_ID ||
+    explicitKey === 'steppe_deel_a_hat_off' ||
+    explicitKey === 'steppe_falconer_b_cap'
+  );
+  if (isLegacyWardrobeRequest) {
+    const built = assembleModularSteppeNomad(safeCtx);
+    safeCtx?.inspectGrid?.(built.grid, 'root');
+    return built.toAssetHandle(safeCtx);
+  }
+  return assembleV7PlayableRace({ assetId: ASSET_ID, speciesTaxonomy: SPECIES_TAXONOMY }, safeCtx);
 }
 
 export const STYLE_VARIANTS = Object.freeze({
@@ -823,6 +806,9 @@ export const ASSET_ENTRY = Object.freeze({
   speciesTaxonomy: SPECIES_TAXONOMY,
   bodyMask: BODY_MASK,
   bones: BONES,
+  bones27: BONES_27,
+  skirtBones: SKIRT_BONES,
+  racialAnchors: RACIAL_ANCHORS,
   sockets: SOCKETS,
   extensionAnchors: EXTENSION_ANCHORS,
   styleVariants: STYLE_VARIANTS,

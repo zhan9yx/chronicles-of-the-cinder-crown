@@ -1,8 +1,11 @@
 {
-  "schemaVersion": "voxel_v3_turn24_hero_routing_v1",
+  "schemaVersion": "voxel_v3_v7_option3_hero_routing_v2",
   "packId": "pack_fauna_hero_avatar_exemplars",
-  "baselineHead": "00598647ed3eebe462f87f26beb1d1d8dc729245",
-  "maxHeroHeadVoxelMeters": 0.020,
+  "styleId": "teardown_v7_option3",
+  "bodyPitchMeters": 0.03125,
+  "handNeckPitchMeters": 0.015625,
+  "headPitchMeters": 0.0125,
+  "maxHeroHeadVoxelMeters": 0.015,
   "canonicalHumanoidBones": [
     "pelvis",
     "spine",
@@ -27,7 +30,16 @@
     "shin_L",
     "shin_R",
     "foot_L",
-    "foot_R"
+    "foot_R",
+    "skirt_F",
+    "skirt_B"
+  ],
+  "racialAnchorBones": [
+    "ear.L",
+    "ear.R",
+    "horn.L",
+    "horn.R",
+    "tail"
   ],
   "semanticMaterials": {
     "eye_cornea": 30,
@@ -45,20 +57,28 @@
       "id": "hero_body_petite_088",
       "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_petite_088.js",
       "kind": "hero_body",
+      "styleId": "teardown_v7_option3",
       "bodyArchetype": "Petite",
       "heightScale": 0.88,
       "girthScale": 0.90,
-      "voxelSizeMeters": 0.018,
+      "voxelSizeMeters": 0.0125,
+      "bodyPitchMeters": 0.0275,
+      "handPitchMeters": 0.01375,
+      "headPitchMeters": 0.01165,
       "garmentValidation": false
     },
     {
       "id": "hero_body_standard_100",
       "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_standard_100.js",
       "kind": "hero_body_with_garment",
+      "styleId": "teardown_v7_option3",
       "bodyArchetype": "Standard",
       "heightScale": 1.00,
       "girthScale": 1.00,
-      "voxelSizeMeters": 0.018,
+      "voxelSizeMeters": 0.0125,
+      "bodyPitchMeters": 0.03125,
+      "handPitchMeters": 0.015625,
+      "headPitchMeters": 0.0125,
       "garmentValidation": true,
       "garmentClearanceVoxels": [1, 2]
     },
@@ -66,12 +86,16 @@
       "id": "hero_body_stout_114",
       "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_stout_114.js",
       "kind": "hero_body_with_garment",
+      "styleId": "teardown_v7_option3",
       "bodyArchetype": "Stout",
       "heightScale": 1.14,
       "girthScale": 1.16,
-      "voxelSizeMeters": 0.018,
+      "voxelSizeMeters": 0.0125,
+      "bodyPitchMeters": 0.03562,
+      "handPitchMeters": 0.01781,
+      "headPitchMeters": 0.01343,
       "garmentValidation": true,
-      "garmentClearanceVoxels": [2, 2]
+      "garmentClearanceVoxels": [1, 2]
     }
   ]
 }

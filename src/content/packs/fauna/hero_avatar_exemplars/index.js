@@ -1,11 +1,11 @@
 /**
  * @file src/content/packs/fauna/hero_avatar_exemplars/index.js
  * Sculpted Hero Avatar Exemplars Pack (`pack_hero_avatar_exemplars`).
- * Pure zero-Three.js lazy aggregation wrapper exposing the 3 Turn-24 sculpted
- * 0.018 m micro-voxel stature body calibration reference exemplars:
- *   - `hero_body_petite_088` 0.88 bare,
- *   - `hero_body_standard_100` 1.00 with per-bone tunic, and
- *   - `hero_body_stout_114` 1.14 with per-bone vanguard armor
+ * Pure zero-Three.js lazy aggregation wrapper exposing the 3 v7 Teardown 3.125 cm Body +
+ * 1.5625 cm C-Grip Hands + Option-3 1.25 cm Head stature body calibration exemplars:
+ *   - `hero_body_petite_088` 0.88 underlayer calibration base,
+ *   - `hero_body_standard_100` 1.00 with starter adventurer tunic, and
+ *   - `hero_body_stout_114` 1.14 with starter vanguard tunic/armor
  * These are anatomical calibration exemplars, NOT 3 full swappable heroes.
  */
 
@@ -60,26 +60,26 @@ export const HERO_APPEARANCE_PROFILES = deepFreeze(heroAppearanceProfilesData.ex
 const STATIC_EXEMPLAR_META = Object.freeze({
   hero_body_petite_088: Object.freeze({
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.189, y: 0, z: -0.117 }),
-      max: Object.freeze({ x: 0.189, y: 1.566, z: 0.117 }),
+      min: Object.freeze({ x: -0.198, y: 0, z: -0.135 }),
+      max: Object.freeze({ x: 0.198, y: 1.468, z: 0.122 }),
     }),
-    declaredPrimitives: 25,
+    declaredPrimitives: 27,
     declaredVertices: 2800,
   }),
   hero_body_standard_100: Object.freeze({
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.342, y: 0, z: -0.162 }),
-      max: Object.freeze({ x: 0.342, y: 1.764, z: 0.162 }),
+      min: Object.freeze({ x: -0.225, y: 0, z: -0.109 }),
+      max: Object.freeze({ x: 0.225, y: 1.745, z: 0.131 }),
     }),
-    declaredPrimitives: 25,
+    declaredPrimitives: 27,
     declaredVertices: 3000,
   }),
   hero_body_stout_114: Object.freeze({
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.279, y: 0, z: -0.126 }),
-      max: Object.freeze({ x: 0.279, y: 2.016, z: 0.126 }),
+      min: Object.freeze({ x: -0.292, y: 0, z: -0.125 }),
+      max: Object.freeze({ x: 0.292, y: 1.971, z: 0.140 }),
     }),
-    declaredPrimitives: 25,
+    declaredPrimitives: 27,
     declaredVertices: 3000,
   }),
 });

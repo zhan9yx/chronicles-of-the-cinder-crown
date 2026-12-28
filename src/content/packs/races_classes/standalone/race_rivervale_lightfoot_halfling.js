@@ -650,47 +650,12 @@ const _MOD_CONTRACTS = createModularRaceContracts({
   archetype: 'agile_biped',
 });
 
-const _EYE_LOCAL_Y = Number((0.4583 * (_MOD_CONTRACTS.bodyCage.landmarks.headCrownY - _MOD_CONTRACTS.bodyCage.landmarks.chinY) + 0.008).toFixed(4));
-
-export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    id: 'eye_L',
-    side: 'L',
-    bone: 'head',
-    facing: Object.freeze([0, 0, 1]),
-    recessDepthV: 1,
-    eyeWidthV: 4,
-    eyeHeightV: 2,
-    pupilStyle: 'round',
-    irisHex: '#16a34a',
-    eyelidHex: '#c4a47e',
-    center: Object.freeze([-0.03, _EYE_LOCAL_Y, 0.09]),
-    bounds: Object.freeze({
-      min: Object.freeze([-0.05, Number((_EYE_LOCAL_Y - 0.01).toFixed(4)), 0.08]),
-      max: Object.freeze([-0.01, Number((_EYE_LOCAL_Y + 0.01).toFixed(4)), 0.10]),
-    }),
-  }),
-  Object.freeze({
-    id: 'eye_R',
-    side: 'R',
-    bone: 'head',
-    facing: Object.freeze([0, 0, 1]),
-    recessDepthV: 1,
-    eyeWidthV: 4,
-    eyeHeightV: 2,
-    pupilStyle: 'round',
-    irisHex: '#16a34a',
-    eyelidHex: '#c4a47e',
-    center: Object.freeze([0.04, _EYE_LOCAL_Y, 0.09]),
-    bounds: Object.freeze({
-      min: Object.freeze([0.02, Number((_EYE_LOCAL_Y - 0.01).toFixed(4)), 0.08]),
-      max: Object.freeze([0.06, Number((_EYE_LOCAL_Y + 0.01).toFixed(4)), 0.10]),
-    }),
-  }),
-]);
-
+export const EYE_SOCKETS = _MOD_CONTRACTS.eyeSockets;
 export const EXPRESSION_SPEC = _MOD_CONTRACTS.expressionSpec;
 export const BONES = _MOD_CONTRACTS.bones;
+export const BONES_27 = _MOD_CONTRACTS.bones27;
+export const SKIRT_BONES = _MOD_CONTRACTS.skirtBones;
+export const RACIAL_ANCHORS = _MOD_CONTRACTS.racialAnchors;
 export const SOCKETS = _MOD_CONTRACTS.sockets;
 export const EXTENSION_ANCHORS = _MOD_CONTRACTS.extensionAnchors;
 export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
@@ -712,6 +677,9 @@ export const ASSET_ENTRY = Object.freeze({
   speciesTaxonomy: SPECIES_TAXONOMY,
   bodyMask: BODY_MASK,
   bones: BONES,
+  bones27: BONES_27,
+  skirtBones: SKIRT_BONES,
+  racialAnchors: RACIAL_ANCHORS,
   sockets: SOCKETS,
   extensionAnchors: EXTENSION_ANCHORS,
   styleVariants: STYLE_VARIANTS,

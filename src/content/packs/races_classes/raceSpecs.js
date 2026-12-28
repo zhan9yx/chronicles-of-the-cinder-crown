@@ -1248,10 +1248,29 @@ export const RACE_MODULARITY_STATUS = deepFreeze(
   )
 );
 
+export const V7_HUMANOID_STYLE_META = Object.freeze({
+  styleId: 'teardown_v7_option3',
+  bodyPitchMeters: 0.03125,
+  handNeckPitchMeters: 0.015625,
+  headPitchMeters: 0.0125,
+  headGrid: '16x20',
+  eyeGrid: '4x3_option_b_recessed',
+  eyeCatchlightCorner: 'upper_left',
+  hairShading: 'vertical_strand',
+  canonicalBaselineStatureM: Object.freeze({
+    maleBare: 1.714,
+    maleWithHair: 1.745,
+    femaleBare: 1.620,
+    femaleWithHair: 1.651,
+  }),
+});
+
 export const RACE_SPECS = Object.freeze(
   RAW_RACE_SPECS.map((spec) =>
     Object.freeze({
       ...spec,
+      v7Style: V7_HUMANOID_STYLE_META.styleId,
+      v7StyleMeta: V7_HUMANOID_STYLE_META,
       appearanceProfile: RACE_APPEARANCE_PROFILES[spec.id],
       modularityStatus: RACE_MODULARITY_STATUS[spec.id],
     })

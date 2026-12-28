@@ -499,6 +499,9 @@ const _MOD_CONTRACTS = createModularRaceContracts({
 export const EYE_SOCKETS = _MOD_CONTRACTS.eyeSockets;
 export const EXPRESSION_SPEC = _MOD_CONTRACTS.expressionSpec;
 export const BONES = _MOD_CONTRACTS.bones;
+export const BONES_27 = _MOD_CONTRACTS.bones27;
+export const SKIRT_BONES = _MOD_CONTRACTS.skirtBones;
+export const RACIAL_ANCHORS = _MOD_CONTRACTS.racialAnchors;
 export const SOCKETS = _MOD_CONTRACTS.sockets;
 export const EXTENSION_ANCHORS = _MOD_CONTRACTS.extensionAnchors;
 export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
@@ -520,6 +523,9 @@ export const ASSET_ENTRY = Object.freeze({
   speciesTaxonomy: SPECIES_TAXONOMY,
   bodyMask: BODY_MASK,
   bones: BONES,
+  bones27: BONES_27,
+  skirtBones: SKIRT_BONES,
+  racialAnchors: RACIAL_ANCHORS,
   sockets: SOCKETS,
   extensionAnchors: EXTENSION_ANCHORS,
   styleVariants: STYLE_VARIANTS,

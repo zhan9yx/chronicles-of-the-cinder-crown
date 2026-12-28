@@ -1,9 +1,69 @@
 {
   "schemaVersion": 1,
   "standardVersion": "1.0.0",
-  "ownerWp": "WP-AC07",
+  "ownerWp": "WP-AC07 + V7-CHAR-1",
   "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
-  "frozenAt": "2026-12-22",
+  "frozenAt": "2026-12-29",
+  "activeCanonicalStyleId": "teardown_v7_option3",
+  "v7Option3Standard": {
+    "styleId": "teardown_v7_option3",
+    "approvedAt": "2026-12-29",
+    "specDoc": "specs/assets/HUMANOID_V7_OPTION3_SPEC.md",
+    "bodyPitchMeters": 0.03125,
+    "handNeckPitchMeters": 0.015625,
+    "headPitchMeters": 0.0125,
+    "bodyGrammar": {
+      "thighGrid": "4x4",
+      "shinAndArmGrid": "3x3",
+      "bootWidthVoxels": 4,
+      "bootSymmetry": "bilateral_symmetric",
+      "chestAndPelvisWidthVoxels": 9,
+      "forbidUncannyMuscleSculpting": true,
+      "microValueVariation": "warm_subtle_per_voxel"
+    },
+    "handAndNeckGrammar": {
+      "pitchMeters": 0.015625,
+      "handStyle": "articulated_c_grip_thumb_split",
+      "forbidMinecraftBlockHands": true,
+      "neckStyle": "circular_chamfered_bridge"
+    },
+    "option3HeadAndFace": {
+      "faceTier": "option3_12p5mm",
+      "pitchMeters": 0.0125,
+      "skullGrid": "16x20x17",
+      "eyeGrid": "4x3_option_b_recessed",
+      "recessDepthV": 1,
+      "catchlightRule": "same_side_upper_left",
+      "forbidMirroredCrossEyedGlints": true,
+      "hairShading": "vertical_strand",
+      "forbidPolkaDotHairNoise": true,
+      "profileAngle": "clean_90deg_nose_chin",
+      "forbidSphereGeometryEyes": true
+    },
+    "canonicalHumanBaseline": {
+      "maleBareStatureMeters": 1.714,
+      "maleWithHairStatureMeters": 1.745,
+      "maleHeadRatio": 6.86,
+      "femaleBareStatureMeters": 1.620,
+      "femaleWithHairStatureMeters": 1.651,
+      "femaleHeadRatio": 6.48
+    },
+    "rigCompatibility": {
+      "canonicalCoreBones": 25,
+      "canonicalSkirtBones": ["skirt_F", "skirt_B"],
+      "canonicalTotalBones": 27,
+      "racialAnchorBones": ["ear.L", "ear.R", "horn.L", "horn.R", "tail"]
+    },
+    "materialDiscipline": {
+      "forbidMatteVoxel": true,
+      "eyeCorneaChannel": 30,
+      "eyelidSkinChannel": 31,
+      "skinLivingChannel": 32
+    },
+    "playableRaceCoverage": 17,
+    "heroExemplarCoverage": 3,
+    "starterOutfitToggleModes": ["starter", "underlayer"]
+  },
   "categories": [
     "humanoid_body",
     "humanoid_head",

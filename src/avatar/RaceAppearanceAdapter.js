@@ -39,9 +39,14 @@ import {
   HEIGHT_SCALE_MAX,
   HEIGHT_SCALE_MIN,
   RIG_VERSION,
+  V7_BODY_PITCH_M,
+  V7_HAND_PITCH_M,
+  V7_HEAD_PITCH_M,
+  V7_STYLE_ID,
   VOXEL_SIZE_METERS,
   buildBodyCage,
   resolveBodyProfile,
+  resolveV7BodyDimensions,
 } from './HumanoidBodyCage.js';
 import {
   BLINK_STATES,
@@ -83,6 +88,20 @@ import {
 
 export const RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION = 2;
 export const RACE_APPEARANCE_CATALOG_VERSION = raceAppearanceProfilesData.catalogVersion;
+
+export const V7_HUMANOID_PITCH_CONTRACT = Object.freeze({
+  styleId: V7_STYLE_ID,
+  bodyPitchMeters: V7_BODY_PITCH_M,
+  handNeckPitchMeters: V7_HAND_PITCH_M,
+  headPitchMeters: V7_HEAD_PITCH_M,
+  headFaceTier: 'option3_12p5mm',
+  headSkullGrid: '16x20',
+  eyeSocketGrid: '4x3',
+  catchlightCorner: 'upper_left',
+  hairShading: 'vertical_strand',
+  canonicalBoneCount: 27,
+  racialAnchorBones: Object.freeze(['ear.L', 'ear.R', 'horn.L', 'horn.R', 'tail']),
+});
 
 export const MODULARITY_TIERS = Object.freeze([
   'full_modular_v2',
@@ -1427,6 +1446,8 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     projectedRecipe,
     bodyProfile,
     bodyCage,
+    v7Style: V7_STYLE_ID,
+    v7PitchProfile: resolveV7BodyDimensions(bodyProfile),
     earHornAttachment: earHornAttachment ? deepFreeze(clonePlainData(earHornAttachment)) : null,
     palette: paletteSnapshot,
     schemaPaletteChannels,
@@ -1462,6 +1483,7 @@ export default Object.freeze({
   catalogVersion: RACE_APPEARANCE_CATALOG_VERSION,
   DEFAULT_FACE_STYLE,
   FACE_STYLE_IDS,
+  V7_HUMANOID_PITCH_CONTRACT,
   MODULARITY_TIERS,
   HERO_EXEMPLAR_ROLES,
   PLAYABLE_RACE_IDS,
