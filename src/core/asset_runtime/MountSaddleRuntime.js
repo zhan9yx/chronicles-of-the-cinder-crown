@@ -236,11 +236,27 @@ export function getAttachedMountSaddle(mountRoot) {
 }
 
 /**
+ * Hide any native decoupled-attachment saddle node (built by Track A/B mounts as
+ * `mount_saddle_attachment` / `userData.isMountSaddle`) so bare wild mode or a
+ * swappable runtime saddle never overlaps with a default tack mesh.
+ */
+function hideNativeMountSaddleAttachments(mountRoot) {
+  if (!mountRoot || typeof mountRoot.traverse !== 'function') return;
+  mountRoot.traverse((obj) => {
+    if (obj === mountRoot || obj.userData?.isDecoupledSaddle) return;
+    if (obj.userData?.isMountSaddle === true || obj.name === 'mount_saddle_attachment') {
+      obj.visible = false;
+    }
+  });
+}
+
+/**
  * Strip & cleanly dispose any attached decoupled saddle from `mountRoot`,
  * restoring the bare wild mount form (`saddleId: null`).
  */
 export function removeMountSaddle(mountRoot) {
   if (!mountRoot) return { ok: false, removed: false, reason: 'missing_mount_root' };
+  hideNativeMountSaddleAttachments(mountRoot);
   const existing = getAttachedMountSaddle(mountRoot);
   if (!existing) {
     if (mountRoot.userData) mountRoot.userData.decoupledSaddle = null;
