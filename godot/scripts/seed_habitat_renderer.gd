@@ -61,7 +61,141 @@ const DEFAULT_MIN_ROOT_EMBED_M: float = 0.08
 const DEFAULT_MAX_ROOT_EMBED_M: float = 0.20
 
 const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
+const DEMAND_PLANNER_SCRIPT: Script = preload("res://scripts/terrain_services/tile_demand_planner.gd")
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
+const WORLD_ATLAS_PATH: String = "res://data/world_atlas_v1.json"
+
+const MIDFIELD_CANOPY_INNER_M: float = 128.0
+const MIDFIELD_CANOPY_OUTER_M: float = 352.0
+const MIDFIELD_CANOPY_TRI_BUDGET_HIGH: int = 18000
+const GRASS_CARPET_CHUNK_M: float = 16.0
+const GRASS_CARPET_MAX_DIST_M: float = 65.0
+const GRASS_CARPET_DITHER_START_M: float = 55.0
+const GRASS_CARPET_DITHER_END_M: float = 68.0
+const GRASS_CARPET_TRI_BUDGET_HIGH: int = 24000
+
+const SUBBIOME_ECOLOGY_PROFILES: Dictionary = {
+	"birch_sunlit_grove": {
+		"canopy_color": Color(0.26, 0.50, 0.22, 1.0),
+		"canopy_alt_color": Color(0.46, 0.56, 0.20, 1.0),
+		"grass_color": Color(0.32, 0.52, 0.22, 1.0),
+		"grass_tip_color": Color(0.56, 0.68, 0.30, 1.0),
+		"canopy_density": 0.64,
+		"grass_density": 0.88,
+		"canopy_height_m": 10.6,
+		"card_form": 0,
+	},
+	"ancient_dense_pinewood": {
+		"canopy_color": Color(0.14, 0.34, 0.16, 1.0),
+		"canopy_alt_color": Color(0.19, 0.40, 0.20, 1.0),
+		"grass_color": Color(0.20, 0.38, 0.21, 1.0),
+		"grass_tip_color": Color(0.38, 0.54, 0.28, 1.0),
+		"canopy_density": 0.80,
+		"grass_density": 0.84,
+		"canopy_height_m": 12.2,
+		"card_form": 1,
+	},
+	"mistfen_willow_mire": {
+		"canopy_color": Color(0.18, 0.42, 0.26, 1.0),
+		"canopy_alt_color": Color(0.24, 0.48, 0.30, 1.0),
+		"grass_color": Color(0.22, 0.44, 0.28, 1.0),
+		"grass_tip_color": Color(0.42, 0.58, 0.34, 1.0),
+		"canopy_density": 0.56,
+		"grass_density": 0.90,
+		"canopy_height_m": 9.8,
+		"card_form": 2,
+	},
+	"highland_windswept_larch": {
+		"canopy_color": Color(0.24, 0.38, 0.20, 1.0),
+		"canopy_alt_color": Color(0.34, 0.44, 0.22, 1.0),
+		"grass_color": Color(0.32, 0.42, 0.22, 1.0),
+		"grass_tip_color": Color(0.54, 0.54, 0.30, 1.0),
+		"canopy_density": 0.44,
+		"grass_density": 0.72,
+		"canopy_height_m": 9.2,
+		"card_form": 0,
+	},
+	"alpine_frost_ridge": {
+		"canopy_color": Color(0.18, 0.34, 0.30, 1.0),
+		"canopy_alt_color": Color(0.26, 0.40, 0.36, 1.0),
+		"grass_color": Color(0.24, 0.38, 0.32, 1.0),
+		"grass_tip_color": Color(0.44, 0.52, 0.44, 1.0),
+		"canopy_density": 0.30,
+		"grass_density": 0.42,
+		"canopy_height_m": 8.6,
+		"card_form": 1,
+	},
+	"cinder_charred_thicket": {
+		"canopy_color": Color(0.22, 0.24, 0.18, 1.0),
+		"canopy_alt_color": Color(0.28, 0.26, 0.20, 1.0),
+		"grass_color": Color(0.28, 0.26, 0.20, 1.0),
+		"grass_tip_color": Color(0.46, 0.36, 0.22, 1.0),
+		"canopy_density": 0.24,
+		"grass_density": 0.28,
+		"canopy_height_m": 7.6,
+		"card_form": 0,
+	},
+	"coastal_saltmarsh_harbor": {
+		"canopy_color": Color(0.18, 0.38, 0.24, 1.0),
+		"canopy_alt_color": Color(0.24, 0.44, 0.26, 1.0),
+		"grass_color": Color(0.30, 0.44, 0.24, 1.0),
+		"grass_tip_color": Color(0.54, 0.56, 0.32, 1.0),
+		"canopy_density": 0.38,
+		"grass_density": 0.76,
+		"canopy_height_m": 9.4,
+		"card_form": 2,
+	},
+	"steppe_windgrass_plateau": {
+		"canopy_color": Color(0.30, 0.40, 0.18, 1.0),
+		"canopy_alt_color": Color(0.40, 0.44, 0.20, 1.0),
+		"grass_color": Color(0.42, 0.46, 0.20, 1.0),
+		"grass_tip_color": Color(0.68, 0.62, 0.30, 1.0),
+		"canopy_density": 0.26,
+		"grass_density": 0.94,
+		"canopy_height_m": 8.0,
+		"card_form": 0,
+	},
+	"amber_canyon_badlands": {
+		"canopy_color": Color(0.46, 0.40, 0.18, 1.0),
+		"canopy_alt_color": Color(0.32, 0.38, 0.18, 1.0),
+		"grass_color": Color(0.46, 0.38, 0.20, 1.0),
+		"grass_tip_color": Color(0.66, 0.54, 0.28, 1.0),
+		"canopy_density": 0.22,
+		"grass_density": 0.36,
+		"canopy_height_m": 7.8,
+		"card_form": 0,
+	},
+	"dawncrest_alluvial_farmland": {
+		"canopy_color": Color(0.24, 0.46, 0.20, 1.0),
+		"canopy_alt_color": Color(0.34, 0.52, 0.24, 1.0),
+		"grass_color": Color(0.34, 0.48, 0.20, 1.0),
+		"grass_tip_color": Color(0.58, 0.64, 0.30, 1.0),
+		"canopy_density": 0.36,
+		"grass_density": 0.92,
+		"canopy_height_m": 9.6,
+		"card_form": 0,
+	},
+	"underdark_mycelium_cavern": {
+		"canopy_color": Color(0.22, 0.44, 0.52, 1.0),
+		"canopy_alt_color": Color(0.34, 0.52, 0.62, 1.0),
+		"grass_color": Color(0.20, 0.46, 0.48, 1.0),
+		"grass_tip_color": Color(0.36, 0.68, 0.64, 1.0),
+		"canopy_density": 0.0,
+		"grass_density": 0.0,
+		"canopy_height_m": 8.0,
+		"card_form": 1,
+	},
+	"deepwell_salt_karst_darkriver": {
+		"canopy_color": Color(0.24, 0.36, 0.40, 1.0),
+		"canopy_alt_color": Color(0.30, 0.44, 0.46, 1.0),
+		"grass_color": Color(0.24, 0.38, 0.36, 1.0),
+		"grass_tip_color": Color(0.40, 0.54, 0.48, 1.0),
+		"canopy_density": 0.0,
+		"grass_density": 0.0,
+		"canopy_height_m": 7.0,
+		"card_form": 2,
+	},
+}
 
 const CARD_SWARD: int = 0
 const CARD_FERN: int = 1
@@ -90,15 +224,15 @@ const QUALITY_TIERS: Dictionary = {
 		"shrub_draw_dist_m": 64.0,
 		"boulder_near_dist_m": 32.0,
 		"boulder_draw_dist_m": 120.0,
-		"grass_draw_dist_m": 24.0,
+		"grass_draw_dist_m": 36.0,
 		"wildflower_near_dist_m": 14.0,
-		"wildflower_draw_dist_m": 32.0,
-		"grass_density_ratio": 0.35,
-		"wildflower_density_ratio": 0.45,
+		"wildflower_draw_dist_m": 34.0,
+		"grass_density_ratio": 0.45,
+		"wildflower_density_ratio": 0.48,
 		"near_tree_shadows": false,
 		"proxy_shadows": false,
 		"tri_budget": 110000,
-		"grass_tri_reserve": 8000,
+		"grass_tri_reserve": 12000,
 	},
 	"Medium": {
 		"tree_near_dist_m": 44.0,
@@ -109,15 +243,15 @@ const QUALITY_TIERS: Dictionary = {
 		"shrub_draw_dist_m": 82.0,
 		"boulder_near_dist_m": 48.0,
 		"boulder_draw_dist_m": 165.0,
-		"grass_draw_dist_m": 34.0,
+		"grass_draw_dist_m": 50.0,
 		"wildflower_near_dist_m": 18.0,
-		"wildflower_draw_dist_m": 42.0,
-		"grass_density_ratio": 0.60,
-		"wildflower_density_ratio": 0.70,
+		"wildflower_draw_dist_m": 46.0,
+		"grass_density_ratio": 0.72,
+		"wildflower_density_ratio": 0.74,
 		"near_tree_shadows": true,
 		"proxy_shadows": false,
 		"tri_budget": 165000,
-		"grass_tri_reserve": 14000,
+		"grass_tri_reserve": 18000,
 	},
 	"High": {
 		"tree_near_dist_m": 64.0,
@@ -128,15 +262,15 @@ const QUALITY_TIERS: Dictionary = {
 		"shrub_draw_dist_m": 100.0,
 		"boulder_near_dist_m": 64.0,
 		"boulder_draw_dist_m": 220.0,
-		"grass_draw_dist_m": 46.0,
+		"grass_draw_dist_m": 65.0,
 		"wildflower_near_dist_m": 24.0,
-		"wildflower_draw_dist_m": 54.0,
-		"grass_density_ratio": 0.85,
-		"wildflower_density_ratio": 0.90,
+		"wildflower_draw_dist_m": 58.0,
+		"grass_density_ratio": 0.92,
+		"wildflower_density_ratio": 0.92,
 		"near_tree_shadows": true,
 		"proxy_shadows": false,
 		"tri_budget": 244000,
-		"grass_tri_reserve": 20000,
+		"grass_tri_reserve": 24000,
 	},
 	"Ultra": {
 		"tree_near_dist_m": 88.0,
@@ -147,7 +281,7 @@ const QUALITY_TIERS: Dictionary = {
 		"shrub_draw_dist_m": 125.0,
 		"boulder_near_dist_m": 84.0,
 		"boulder_draw_dist_m": 300.0,
-		"grass_draw_dist_m": 60.0,
+		"grass_draw_dist_m": 68.0,
 		"wildflower_near_dist_m": 30.0,
 		"wildflower_draw_dist_m": 68.0,
 		"grass_density_ratio": 1.0,
@@ -180,13 +314,45 @@ var _catalog_override_dir: String = ""
 var _grass_blade_tex: ImageTexture = null
 var _grass_wind_mat: Material = null
 var _wildflower_wind_mat: Material = null
+var _grass_carpet_mat: Material = null
 var _proxy_foliage_mat: StandardMaterial3D = null
 var _proxy_rock_mat: StandardMaterial3D = null
+var _midfield_canopy_mat: StandardMaterial3D = null
 var _grass_card_mesh: ArrayMesh = null
 var _wildflower_card_mesh: ArrayMesh = null
+var _grass_carpet_mesh: ArrayMesh = null
+var _midfield_crown_mesh: ArrayMesh = null
 var _grass_card_tris: int = 0
 var _wildflower_card_tris: int = 0
+var _grass_carpet_mesh_tris: int = 0
+var _midfield_crown_tris: int = 0
 var _wind_time_s: float = 0.0
+var _player_trample_pos: Vector3 = Vector3(0.0, -10000.0, 0.0)
+var _has_explicit_trample_pos: bool = false
+
+# W2-05 Decoupled Mid-Field Canopy-Proxy Band (128..352 m) & Dense 0..65 m Grass Carpet
+var _atlas_exclusions: Dictionary = {}  # {settlements, roads, rivers, belts, loaded}
+var _midfield_enabled: bool = false
+var _midfield_sampler_fn: Callable = Callable()
+var _midfield_world_seed: int = 20261221
+var _midfield_root: Node3D = null
+var _midfield_tiles: Dictionary = {}  # "tx_tz" -> {node, instances, tris, dist_m}
+var _midfield_last_focus_tile: Vector2i = Vector2i(2147483647, 2147483647)
+var _midfield_last_tier: String = ""
+var _midfield_instance_count: int = 0
+var _midfield_triangles: int = 0
+var _midfield_excluded_count: int = 0
+
+var _grass_carpet_enabled: bool = false
+var _grass_carpet_sampler_fn: Callable = Callable()
+var _grass_carpet_world_seed: int = 20261221
+var _grass_carpet_root: Node3D = null
+var _grass_carpet_chunks: Dictionary = {}  # "cx_cz" -> {node, instances, tris}
+var _grass_carpet_last_chunk: Vector2i = Vector2i(2147483647, 2147483647)
+var _grass_carpet_last_tier: String = ""
+var _grass_carpet_instance_count: int = 0
+var _grass_carpet_triangles: int = 0
+var _grass_carpet_excluded_count: int = 0
 
 var _cached_stats: Dictionary = {}
 var _asset_defect_diagnostics: Array[Dictionary] = []
@@ -354,6 +520,22 @@ func set_wind_time(sim_time_s: float) -> void:
 		(_grass_wind_mat as ShaderMaterial).set_shader_parameter("sim_time", _wind_time_s)
 	if _wildflower_wind_mat is ShaderMaterial:
 		(_wildflower_wind_mat as ShaderMaterial).set_shader_parameter("sim_time", _wind_time_s)
+	if _grass_carpet_mat is ShaderMaterial:
+		(_grass_carpet_mat as ShaderMaterial).set_shader_parameter("sim_time", _wind_time_s)
+
+
+func set_player_trample_position(player_pos: Vector3) -> void:
+	if not player_pos.is_finite():
+		return
+	_player_trample_pos = player_pos
+	_has_explicit_trample_pos = true
+	_push_player_trample_uniforms(player_pos)
+
+
+func _push_player_trample_uniforms(pos: Vector3) -> void:
+	for mat_v: Variant in [_grass_wind_mat, _wildflower_wind_mat, _grass_carpet_mat]:
+		if mat_v is ShaderMaterial:
+			(mat_v as ShaderMaterial).set_shader_parameter("player_world_pos", pos)
 
 
 func set_camera_projection(fov_deg: float, viewport_h: float) -> void:
@@ -710,6 +892,49 @@ func _is_point_excluded_by_masks(world_pos: Vector3, clearance_r: float) -> Dict
 		if _point_in_or_near_poly_xz(world_pos.x, world_pos.z, poly, r):
 			return {"excluded": true, "reason": "cobble_paving"}
 
+	var building_fps: Array = _exclusion_masks.get("building_footprints", []) as Array
+	for bf_v: Variant in building_fps:
+		if bf_v is Array:
+			var bfa: Array = bf_v as Array
+			if bfa.size() == 4 and not (bfa[0] is Array):
+				if world_pos.x >= float(bfa[0]) - r and world_pos.x <= float(bfa[2]) + r and world_pos.z >= float(bfa[1]) - r and world_pos.z <= float(bfa[3]) + r:
+					return {"excluded": true, "reason": "building_footprint"}
+			elif _point_in_or_near_poly_xz(world_pos.x, world_pos.z, bfa, r):
+				return {"excluded": true, "reason": "building_footprint"}
+		elif bf_v is Dictionary:
+			var bfd: Dictionary = bf_v as Dictionary
+			if bfd.has("polygon_xz") and _point_in_or_near_poly_xz(world_pos.x, world_pos.z, bfd["polygon_xz"] as Array, r):
+				return {"excluded": true, "reason": "building_footprint"}
+			elif bfd.has("min_x") and bfd.has("max_x") and bfd.has("min_z") and bfd.has("max_z"):
+				if world_pos.x >= float(bfd["min_x"]) - r and world_pos.x <= float(bfd["max_x"]) + r and world_pos.z >= float(bfd["min_z"]) - r and world_pos.z <= float(bfd["max_z"]) + r:
+					return {"excluded": true, "reason": "building_footprint"}
+
+	var settlement_pads: Array = _exclusion_masks.get("settlement_pads", []) as Array
+	for sp_v: Variant in settlement_pads:
+		if sp_v is Dictionary:
+			var spd: Dictionary = sp_v as Dictionary
+			var rad: float = maxf(float(spd.get("radius_m", 0.0)), 0.0) + r
+			var c_v: Variant = spd.get("center_xz", null)
+			var cx: float = float(spd.get("x", 0.0))
+			var cz: float = float(spd.get("z", 0.0))
+			if c_v is Array and (c_v as Array).size() >= 2:
+				cx = float((c_v as Array)[0])
+				cz = float((c_v as Array)[1])
+			elif c_v is Vector2:
+				cx = (c_v as Vector2).x
+				cz = (c_v as Vector2).y
+			if Vector2(world_pos.x - cx, world_pos.z - cz).length_squared() <= rad * rad:
+				return {"excluded": true, "reason": "settlement_pad"}
+
+	var rivers_m: Array = _exclusion_masks.get("rivers", []) as Array
+	for rv_v: Variant in rivers_m:
+		if rv_v is Dictionary:
+			var rvd: Dictionary = rv_v as Dictionary
+			var pts: Array = rvd.get("polyline_xz", rvd.get("points", [])) as Array
+			var hw: float = maxf(float(rvd.get("half_width_m", float(rvd.get("width_m", 12.0)) * 0.5)), 1.0) + float(_exclusion_masks.get("shore_buffer_m", 0.5)) + r
+			if _point_near_polyline_xz(world_pos.x, world_pos.z, pts, hw):
+				return {"excluded": true, "reason": "river_channel"}
+
 	return {"excluded": false, "reason": ""}
 
 
@@ -779,6 +1004,13 @@ func update_focus_position(
 		_camera_fov_deg = clampf(fov_deg, 20.0, 140.0)
 	if not is_nan(viewport_h) and viewport_h > 0.0:
 		_viewport_height_px = clampf(viewport_h, 240.0, 4320.0)
+	if not _has_explicit_trample_pos:
+		_player_trample_pos = world_pos
+		_push_player_trample_uniforms(world_pos)
+	if _midfield_enabled and _midfield_sampler_fn.is_valid():
+		sync_midfield_canopy_band(world_pos, _quality_tier)
+	if _grass_carpet_enabled and _grass_carpet_sampler_fn.is_valid():
+		sync_grass_carpet(world_pos, _quality_tier)
 	if _live_budget_enabled and had_explicit_focus and old_focus == world_pos and old_fov == _camera_fov_deg and old_viewport == _viewport_height_px:
 		return
 	_refresh_quality_and_budget()
@@ -1319,6 +1551,8 @@ func get_active_stats() -> Dictionary:
 
 
 func clear_all() -> void:
+	clear_midfield_canopy_band()
+	clear_grass_carpet()
 	cancel_live_tile_install()
 	_cancel_budget_replan()
 	_live_budget_enabled = false
@@ -1339,6 +1573,7 @@ func clear_all() -> void:
 	_asset_defect_diagnostics.clear()
 	_asset_defect_keys.clear()
 	_exclusion_masks.clear()
+	_atlas_exclusions.clear()
 	_excluded_by_mask_count = 0
 	_current_revision = 0
 	_rejected_stale_count = 0
@@ -1349,12 +1584,24 @@ func clear_all() -> void:
 	_grass_blade_tex = null
 	_grass_wind_mat = null
 	_wildflower_wind_mat = null
+	_grass_carpet_mat = null
 	_proxy_foliage_mat = null
 	_proxy_rock_mat = null
+	_midfield_canopy_mat = null
 	_grass_card_mesh = null
 	_wildflower_card_mesh = null
+	_grass_carpet_mesh = null
+	_midfield_crown_mesh = null
 	_grass_card_tris = 0
 	_wildflower_card_tris = 0
+	_grass_carpet_mesh_tris = 0
+	_midfield_crown_tris = 0
+	_midfield_sampler_fn = Callable()
+	_grass_carpet_sampler_fn = Callable()
+	_midfield_enabled = false
+	_grass_carpet_enabled = false
+	_has_explicit_trample_pos = false
+	_player_trample_pos = Vector3(0.0, -10000.0, 0.0)
 	if _owned_hydrator != null:
 		if _owned_hydrator.has_method("clear_cache"):
 			_owned_hydrator.call("clear_cache")
@@ -3200,6 +3447,8 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 		+ lod_tri_totals[LOD_2]
 		+ lod_tri_totals[LOD_CROWN_PROXY]
 		+ grass_triangles
+		+ _midfield_triangles
+		+ _grass_carpet_triangles
 	)
 
 	# Aggregate authoritative counts & species catalog resolution census.
@@ -3278,7 +3527,16 @@ func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 		"near_glb_instance_count": near_glb_instances,
 		"crown_proxy_batch_count": proxy_batches,
 		"crown_proxy_count": proxy_instances,
-		"visible_grass_instance_count": visible_grass_instances,
+		"visible_grass_instance_count": visible_grass_instances + _grass_carpet_instance_count,
+		"grass_carpet_chunk_count": _grass_carpet_chunks.size(),
+		"grass_carpet_instance_count": _grass_carpet_instance_count,
+		"grass_carpet_triangles": _grass_carpet_triangles,
+		"grass_carpet_excluded_count": _grass_carpet_excluded_count,
+		"midfield_canopy_tile_count": _midfield_tiles.size(),
+		"midfield_canopy_instance_count": _midfield_instance_count,
+		"midfield_canopy_triangles": _midfield_triangles,
+		"midfield_canopy_excluded_count": _midfield_excluded_count,
+		"midfield_canopy_band_m": [MIDFIELD_CANOPY_INNER_M, DEMAND_PLANNER_SCRIPT.get_midfield_canopy_band_m(plan_tier).y],
 		"estimated_visible_triangles": final_visible_tris,
 		"triangle_budget": MAX_VISIBLE_FOLIAGE_TRIANGLES,
 		"tier_triangle_budget": tier_budget,
@@ -3385,11 +3643,18 @@ func _ensure_shared_resources() -> void:
 		_grass_wind_mat = _build_flora_wind_material(true, false)
 	if _wildflower_wind_mat == null:
 		_wildflower_wind_mat = _build_flora_wind_material(true, true)
+	if _grass_carpet_mat == null:
+		_grass_carpet_mat = _build_flora_wind_material(true, false)
 	if _proxy_foliage_mat == null:
 		_proxy_foliage_mat = StandardMaterial3D.new()
 		_proxy_foliage_mat.vertex_color_use_as_albedo = true
 		_proxy_foliage_mat.roughness = 0.88
 		_proxy_foliage_mat.metallic = 0.0
+	if _midfield_canopy_mat == null:
+		_midfield_canopy_mat = StandardMaterial3D.new()
+		_midfield_canopy_mat.vertex_color_use_as_albedo = true
+		_midfield_canopy_mat.roughness = 0.90
+		_midfield_canopy_mat.metallic = 0.0
 	if _proxy_rock_mat == null:
 		_proxy_rock_mat = StandardMaterial3D.new()
 		_proxy_rock_mat.vertex_color_use_as_albedo = true
@@ -3401,6 +3666,12 @@ func _ensure_shared_resources() -> void:
 	if _wildflower_card_mesh == null:
 		_wildflower_card_mesh = _build_botanical_grass_card_mesh(true)
 		_wildflower_card_tris = _count_mesh_triangles(_wildflower_card_mesh)
+	if _grass_carpet_mesh == null:
+		_grass_carpet_mesh = _build_grass_carpet_tuft_mesh()
+		_grass_carpet_mesh_tris = _count_mesh_triangles(_grass_carpet_mesh)
+	if _midfield_crown_mesh == null:
+		_midfield_crown_mesh = _build_midfield_multi_lobe_crown_mesh()
+		_midfield_crown_tris = _count_mesh_triangles(_midfield_crown_mesh)
 
 
 func _build_flora_wind_material(use_tex: bool, is_wildflower: bool) -> Material:
@@ -3430,6 +3701,14 @@ func _build_flora_wind_material(use_tex: bool, is_wildflower: bool) -> Material:
 			sm.set_shader_parameter("wind_gust_strength", 0.38)
 			sm.set_shader_parameter("flutter_amplitude_m", 0.042)
 			sm.set_shader_parameter("sim_time", _wind_time_s)
+			sm.set_shader_parameter("player_world_pos", _player_trample_pos)
+			sm.set_shader_parameter("player_trample_radius_m", 1.65)
+			sm.set_shader_parameter("player_trample_strength", 0.85)
+			sm.set_shader_parameter("terrain_normal_align", 0.70)
+			sm.set_shader_parameter("dither_fade_start_m", GRASS_CARPET_DITHER_START_M)
+			sm.set_shader_parameter("dither_fade_end_m", GRASS_CARPET_DITHER_END_M)
+			sm.set_shader_parameter("distance_dither_strength", 1.0)
+			sm.set_shader_parameter("biome_tint_variation", 0.14)
 			return sm
 	var fb: StandardMaterial3D = StandardMaterial3D.new()
 	fb.vertex_color_use_as_albedo = true
@@ -4285,3 +4564,810 @@ func _point_to_seg_dist_xz(px: float, pz: float, ax: float, az: float, bx: float
 		return Vector2(px - ax, pz - az).length()
 	var t: float = clampf(((px - ax) * vx + (pz - az) * vz) / len_sq, 0.0, 1.0)
 	return Vector2(px - (ax + t * vx), pz - (az + t * vz)).length()
+
+
+# ==============================================================================
+# W2-05: Decoupled Mid-Field Canopy-Proxy Band (128..352 m), Dense 0..65 m
+#        Grass Carpet & Strict Zero-Intrusion Exclusion Masks
+# ==============================================================================
+
+func configure_midfield_canopy_band(
+	sampler_fn: Callable,
+	atlas: Dictionary = {},
+	world_seed: int = 20261221,
+	enabled: bool = true
+) -> Dictionary:
+	_midfield_sampler_fn = sampler_fn
+	_midfield_world_seed = world_seed
+	_midfield_enabled = enabled and sampler_fn.is_valid()
+	_midfield_last_focus_tile = Vector2i(2147483647, 2147483647)
+	_midfield_last_tier = ""
+	if not atlas.is_empty() or _atlas_exclusions.is_empty():
+		_ensure_atlas_exclusions(atlas)
+	if not _midfield_enabled:
+		clear_midfield_canopy_band()
+	return {
+		"ok": true,
+		"enabled": _midfield_enabled,
+		"band_m": [MIDFIELD_CANOPY_INNER_M, DEMAND_PLANNER_SCRIPT.get_midfield_canopy_band_m(_quality_tier).y],
+		"atlas_settlements": (_atlas_exclusions.get("settlements", []) as Array).size(),
+		"atlas_road_segments": (_atlas_exclusions.get("roads", []) as Array).size(),
+		"atlas_river_segments": (_atlas_exclusions.get("rivers", []) as Array).size(),
+	}
+
+
+func clear_midfield_canopy_band() -> void:
+	for rec_v: Variant in _midfield_tiles.values():
+		var rec: Dictionary = rec_v as Dictionary
+		var mmi: Node = rec.get("node", null) as Node
+		if mmi != null and is_instance_valid(mmi):
+			if mmi.get_parent() != null:
+				mmi.get_parent().remove_child(mmi)
+			mmi.free()
+	_midfield_tiles.clear()
+	if _midfield_root != null and is_instance_valid(_midfield_root):
+		if _midfield_root.get_parent() == self:
+			remove_child(_midfield_root)
+		_midfield_root.free()
+	_midfield_root = null
+	_midfield_instance_count = 0
+	_midfield_triangles = 0
+	_midfield_excluded_count = 0
+	_midfield_last_focus_tile = Vector2i(2147483647, 2147483647)
+	_midfield_last_tier = ""
+
+
+func get_midfield_canopy_stats() -> Dictionary:
+	var band: Vector2 = DEMAND_PLANNER_SCRIPT.get_midfield_canopy_band_m(_quality_tier)
+	return {
+		"enabled": _midfield_enabled,
+		"tile_count": _midfield_tiles.size(),
+		"instance_count": _midfield_instance_count,
+		"triangles": _midfield_triangles,
+		"excluded_count": _midfield_excluded_count,
+		"inner_m": band.x,
+		"outer_m": band.y,
+		"crown_mesh_triangles": _midfield_crown_tris,
+	}
+
+
+func sync_midfield_canopy_band(focus_pos: Vector3, quality_tier: String = "") -> Dictionary:
+	if not focus_pos.is_finite() or not _midfield_sampler_fn.is_valid():
+		return get_midfield_canopy_stats()
+	var eff_tier: String = _normalize_quality_tier(quality_tier) if not quality_tier.strip_edges().is_empty() else _quality_tier
+	var focus_tile := Vector2i(floori(focus_pos.x / 32.0), floori(focus_pos.z / 32.0))
+	if focus_tile == _midfield_last_focus_tile and eff_tier == _midfield_last_tier and not _midfield_tiles.is_empty():
+		return get_midfield_canopy_stats()
+
+	_ensure_shared_resources()
+	_ensure_atlas_exclusions()
+	if _midfield_root == null or not is_instance_valid(_midfield_root):
+		_midfield_root = Node3D.new()
+		_midfield_root.name = "MidfieldCanopyProxyBand"
+		_midfield_root.set_meta("relief_category", "foliage")
+		_midfield_root.set_meta("canopy_band_m", "128_352")
+		add_child(_midfield_root)
+
+	var band: Vector2 = DEMAND_PLANNER_SCRIPT.get_midfield_canopy_band_m(eff_tier)
+	var planned: Array[Vector3i] = DEMAND_PLANNER_SCRIPT.plan_midfield_canopy_tiles(focus_tile, eff_tier)
+	var desired_keys: Dictionary = {}
+	for mc: Vector3i in planned:
+		desired_keys["%d_%d" % [mc.x, mc.y]] = mc
+
+	# Evict mid-field tiles outside the current annulus with zero orphan leaks.
+	for existing_k_v: Variant in _midfield_tiles.keys():
+		var ek: String = str(existing_k_v)
+		if not desired_keys.has(ek):
+			var old_rec: Dictionary = _midfield_tiles[ek] as Dictionary
+			var old_node: Node = old_rec.get("node", null) as Node
+			_midfield_tiles.erase(ek)
+			if old_node != null and is_instance_valid(old_node):
+				if old_node.get_parent() != null:
+					old_node.get_parent().remove_child(old_node)
+				old_node.free()
+
+	var tier_tri_cap: int = MIDFIELD_CANOPY_TRI_BUDGET_HIGH
+	match eff_tier:
+		"Low":
+			tier_tri_cap = 9000
+		"Medium":
+			tier_tri_cap = 13500
+		"Ultra":
+			tier_tri_cap = 22000
+
+	var current_tris: int = 0
+	var current_insts: int = 0
+	for rec_v: Variant in _midfield_tiles.values():
+		var rec: Dictionary = rec_v as Dictionary
+		current_tris += int(rec.get("tris", 0))
+		current_insts += int(rec.get("instances", 0))
+
+	var tri_per_crown: int = maxi(1, _midfield_crown_tris)
+	var excluded_delta: int = 0
+
+	for mc: Vector3i in planned:
+		var tkey: String = "%d_%d" % [mc.x, mc.y]
+		if _midfield_tiles.has(tkey):
+			continue
+		if current_tris + tri_per_crown > tier_tri_cap:
+			break
+		var tx: int = mc.x
+		var tz: int = mc.y
+		var ox: float = float(tx) * 32.0
+		var oz: float = float(tz) * 32.0
+		var xforms: Array = []
+		var cols := PackedColorArray()
+		var ids := PackedInt64Array()
+		var sub_biomes_seen: Dictionary = {}
+
+		# 2x2 sub-cells per 32 m tile (16 m spacing) with deterministic jitter
+		for sz_i: int in range(2):
+			for sx_i: int in range(2):
+				if current_tris + (xforms.size() + 1) * tri_per_crown > tier_tri_cap:
+					break
+				var gx: int = tx * 2 + sx_i
+				var gz: int = tz * 2 + sz_i
+				var h0: float = _w2_hash2(gx, gz, _midfield_world_seed + 311)
+				var h1: float = _w2_hash2(gx, gz, _midfield_world_seed + 547)
+				var h2: float = _w2_hash2(gx, gz, _midfield_world_seed + 787)
+				var wx: float = ox + (float(sx_i) + 0.16 + 0.68 * h0) * 16.0
+				var wz: float = oz + (float(sz_i) + 0.16 + 0.68 * h1) * 16.0
+				var d_focus: float = Vector2(wx - focus_pos.x, wz - focus_pos.z).length()
+				if d_focus < band.x - 4.0 or d_focus > band.y + 8.0:
+					continue
+
+				var samp: Dictionary = _eval_world_sample(_midfield_sampler_fn, wx, wz)
+				if not bool(samp.get("ok", false)):
+					continue
+				var wy: float = float(samp.get("height_m", 0.0))
+				if wy <= 1.2 or wy >= 265.0:
+					continue
+				var nrm: Vector3 = samp.get("normal", Vector3.UP) as Vector3
+				var slope_deg: float = float(samp.get("slope_deg", rad_to_deg(acos(clampf(nrm.y, -1.0, 1.0)))))
+				if slope_deg > 38.0 or nrm.y < 0.78:
+					continue
+
+				var pos3 := Vector3(wx, wy, wz)
+				var excl: Dictionary = _is_point_strictly_excluded(pos3, 2.2, samp)
+				if bool(excl.get("excluded", false)):
+					excluded_delta += 1
+					continue
+
+				var sb_id: String = _resolve_sub_biome_for_point(wx, wz, wy, samp)
+				var prof: Dictionary = SUBBIOME_ECOLOGY_PROFILES.get(sb_id, SUBBIOME_ECOLOGY_PROFILES["dawncrest_alluvial_farmland"]) as Dictionary
+				var base_dens: float = float(prof.get("canopy_density", 0.36))
+				if base_dens <= 0.01:
+					continue
+
+				# Cohesive grove modulation so wooded slopes read as rich belts rather than noise
+				var grove_n: float = clampf(0.5 + _ground_cover_noise.get_noise_2d(wx * 0.18, wz * 0.18) * 0.75, 0.0, 1.0)
+				var eff_prob: float = clampf(base_dens * lerpf(0.72, 1.38, grove_n), 0.14, 0.96)
+				if h2 > eff_prob:
+					continue
+
+				var yaw: float = _w2_hash2(gx, gz, _midfield_world_seed + 911) * TAU
+				var can_h: float = float(prof.get("canopy_height_m", 9.6)) * lerpf(0.78, 1.26, _w2_hash2(gx, gz, _midfield_world_seed + 1013))
+				var rad_s: float = clampf(can_h * 0.72, 4.4, 9.6) * lerpf(0.84, 1.20, h0)
+				var basis := Basis(Vector3.UP, yaw).scaled(Vector3(rad_s, can_h, rad_s))
+				xforms.append(Transform3D(basis, Vector3(wx, wy - 0.35, wz)))
+
+				var c0: Color = prof.get("canopy_color", Color(0.22, 0.42, 0.20, 1.0)) as Color
+				var c1: Color = prof.get("canopy_alt_color", c0) as Color
+				var tint: Color = c0.lerp(c1, clampf(h1 * 0.75 + grove_n * 0.25, 0.0, 1.0))
+				var shade: float = lerpf(0.86, 1.14, h2)
+				cols.append(Color(clampf(tint.r * shade, 0.04, 0.94), clampf(tint.g * shade, 0.06, 0.94), clampf(tint.b * shade, 0.04, 0.94), 1.0))
+				ids.append(((gx & 0xFFFFFFFF) << 20) ^ (gz & 0xFFFFF))
+				sub_biomes_seen[sb_id] = true
+
+		if xforms.is_empty():
+			continue
+
+		var mmi: MultiMeshInstance3D = _create_multimesh_node(
+			"MidfieldCanopy_%s" % tkey,
+			_midfield_crown_mesh,
+			_midfield_canopy_mat,
+			xforms,
+			Transform3D.IDENTITY,
+			ids,
+			"midfield_canopy_proxy",
+			"procedural_proxy",
+			"",
+			LAYER_CANOPY_TREE,
+			tkey,
+			"midfield_crown_proxy",
+			LOD_CROWN_PROXY,
+			true,
+			cols
+		)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_begin = maxf(0.0, band.x - 16.0)
+		mmi.visibility_range_end = band.y + 24.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mmi.set_meta("midfield_band_m", [band.x, band.y])
+		mmi.set_meta("sub_biomes", sub_biomes_seen.keys())
+		_midfield_root.add_child(mmi)
+
+		var t_tris: int = xforms.size() * tri_per_crown
+		_midfield_tiles[tkey] = {
+			"node": mmi,
+			"instances": xforms.size(),
+			"tris": t_tris,
+			"dist_m": sqrt(float(mc.z)) * 32.0,
+		}
+		current_tris += t_tris
+		current_insts += xforms.size()
+
+	_midfield_instance_count = current_insts
+	_midfield_triangles = current_tris
+	_midfield_excluded_count += excluded_delta
+	_midfield_last_focus_tile = focus_tile
+	_midfield_last_tier = eff_tier
+	return get_midfield_canopy_stats()
+
+
+func configure_grass_carpet(
+	sampler_fn: Callable,
+	atlas: Dictionary = {},
+	world_seed: int = 20261221,
+	enabled: bool = true
+) -> Dictionary:
+	_grass_carpet_sampler_fn = sampler_fn
+	_grass_carpet_world_seed = world_seed
+	_grass_carpet_enabled = enabled and sampler_fn.is_valid()
+	_grass_carpet_last_chunk = Vector2i(2147483647, 2147483647)
+	_grass_carpet_last_tier = ""
+	if not atlas.is_empty() or _atlas_exclusions.is_empty():
+		_ensure_atlas_exclusions(atlas)
+	if not _grass_carpet_enabled:
+		clear_grass_carpet()
+	return {
+		"ok": true,
+		"enabled": _grass_carpet_enabled,
+		"max_dist_m": float((QUALITY_TIERS.get(_quality_tier, QUALITY_TIERS["High"]) as Dictionary).get("grass_draw_dist_m", GRASS_CARPET_MAX_DIST_M)),
+		"chunk_size_m": GRASS_CARPET_CHUNK_M,
+	}
+
+
+func clear_grass_carpet() -> void:
+	for rec_v: Variant in _grass_carpet_chunks.values():
+		var rec: Dictionary = rec_v as Dictionary
+		var mmi: Node = rec.get("node", null) as Node
+		if mmi != null and is_instance_valid(mmi):
+			if mmi.get_parent() != null:
+				mmi.get_parent().remove_child(mmi)
+			mmi.free()
+	_grass_carpet_chunks.clear()
+	if _grass_carpet_root != null and is_instance_valid(_grass_carpet_root):
+		if _grass_carpet_root.get_parent() == self:
+			remove_child(_grass_carpet_root)
+		_grass_carpet_root.free()
+	_grass_carpet_root = null
+	_grass_carpet_instance_count = 0
+	_grass_carpet_triangles = 0
+	_grass_carpet_excluded_count = 0
+	_grass_carpet_last_chunk = Vector2i(2147483647, 2147483647)
+	_grass_carpet_last_tier = ""
+
+
+func get_grass_carpet_stats() -> Dictionary:
+	var qcfg: Dictionary = QUALITY_TIERS.get(_quality_tier, QUALITY_TIERS["High"]) as Dictionary
+	return {
+		"enabled": _grass_carpet_enabled,
+		"chunk_count": _grass_carpet_chunks.size(),
+		"instance_count": _grass_carpet_instance_count,
+		"triangles": _grass_carpet_triangles,
+		"excluded_count": _grass_carpet_excluded_count,
+		"draw_dist_m": float(qcfg.get("grass_draw_dist_m", GRASS_CARPET_MAX_DIST_M)),
+		"tuft_mesh_triangles": _grass_carpet_mesh_tris,
+		"all_shadows_off": _verify_grass_carpet_shadows_off(),
+	}
+
+
+func _verify_grass_carpet_shadows_off() -> bool:
+	for rec_v: Variant in _grass_carpet_chunks.values():
+		var mmi: MultiMeshInstance3D = (rec_v as Dictionary).get("node", null) as MultiMeshInstance3D
+		if mmi != null and is_instance_valid(mmi) and mmi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			return false
+	return true
+
+
+func sync_grass_carpet(focus_pos: Vector3, quality_tier: String = "") -> Dictionary:
+	if not focus_pos.is_finite() or not _grass_carpet_sampler_fn.is_valid():
+		return get_grass_carpet_stats()
+	var eff_tier: String = _normalize_quality_tier(quality_tier) if not quality_tier.strip_edges().is_empty() else _quality_tier
+	var focus_chunk := Vector2i(floori(focus_pos.x / GRASS_CARPET_CHUNK_M), floori(focus_pos.z / GRASS_CARPET_CHUNK_M))
+	if focus_chunk == _grass_carpet_last_chunk and eff_tier == _grass_carpet_last_tier and not _grass_carpet_chunks.is_empty():
+		return get_grass_carpet_stats()
+
+	_ensure_shared_resources()
+	_ensure_atlas_exclusions()
+	if _grass_carpet_root == null or not is_instance_valid(_grass_carpet_root):
+		_grass_carpet_root = Node3D.new()
+		_grass_carpet_root.name = "DenseGrassCarpetLayer"
+		_grass_carpet_root.set_meta("relief_category", "foliage")
+		_grass_carpet_root.set_meta("grass_carpet_range_m", [0.0, GRASS_CARPET_MAX_DIST_M])
+		add_child(_grass_carpet_root)
+
+	var qcfg: Dictionary = QUALITY_TIERS.get(eff_tier, QUALITY_TIERS["High"]) as Dictionary
+	var draw_dist_m: float = float(qcfg.get("grass_draw_dist_m", GRASS_CARPET_MAX_DIST_M))
+	var density_ratio: float = clampf(float(qcfg.get("grass_density_ratio", 0.92)), 0.1, 1.0)
+	var tri_cap: int = mini(int(qcfg.get("grass_tri_reserve", GRASS_CARPET_TRI_BUDGET_HIGH)), GRASS_CARPET_TRI_BUDGET_HIGH)
+	var chunk_r: int = ceili(draw_dist_m / GRASS_CARPET_CHUNK_M)
+	var desired_chunks: Array[Vector3i] = []
+	var desired_set: Dictionary = {}
+	for dz: int in range(-chunk_r, chunk_r + 1):
+		for dx: int in range(-chunk_r, chunk_r + 1):
+			var cx: int = focus_chunk.x + dx
+			var cz: int = focus_chunk.y + dz
+			var cc := Vector2((float(cx) + 0.5) * GRASS_CARPET_CHUNK_M, (float(cz) + 0.5) * GRASS_CARPET_CHUNK_M)
+			var dist_m: float = cc.distance_to(Vector2(focus_pos.x, focus_pos.z))
+			if dist_m <= draw_dist_m + GRASS_CARPET_CHUNK_M * 0.72:
+				desired_chunks.append(Vector3i(cx, cz, dx * dx + dz * dz))
+				desired_set["%d_%d" % [cx, cz]] = true
+
+	desired_chunks.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
+		if a.z != b.z:
+			return a.z < b.z
+		if a.x != b.x:
+			return a.x < b.x
+		return a.y < b.y
+	)
+
+	# Evict out-of-range carpet chunks cleanly (0 orphan nodes).
+	for ck_v: Variant in _grass_carpet_chunks.keys():
+		var ck: String = str(ck_v)
+		if not desired_set.has(ck):
+			var old_rec: Dictionary = _grass_carpet_chunks[ck] as Dictionary
+			var old_mmi: Node = old_rec.get("node", null) as Node
+			_grass_carpet_chunks.erase(ck)
+			if old_mmi != null and is_instance_valid(old_mmi):
+				if old_mmi.get_parent() != null:
+					old_mmi.get_parent().remove_child(old_mmi)
+				old_mmi.free()
+
+	var current_tris: int = 0
+	var current_insts: int = 0
+	for rec_v: Variant in _grass_carpet_chunks.values():
+		var rec: Dictionary = rec_v as Dictionary
+		current_tris += int(rec.get("tris", 0))
+		current_insts += int(rec.get("instances", 0))
+
+	var tri_per_tuft: int = maxi(1, _grass_carpet_mesh_tris)
+	var excluded_delta: int = 0
+	# 8x8 tuft clusters per 16 m chunk (2.0 m grid -> lush carpet within <= 24k tris)
+	var grid_n: int = 8
+	var cell_step: float = GRASS_CARPET_CHUNK_M / float(grid_n)
+
+	for cc_v: Vector3i in desired_chunks:
+		var ckey: String = "%d_%d" % [cc_v.x, cc_v.y]
+		if _grass_carpet_chunks.has(ckey):
+			continue
+		if current_tris + tri_per_tuft > tri_cap:
+			break
+
+		var ox: float = float(cc_v.x) * GRASS_CARPET_CHUNK_M
+		var oz: float = float(cc_v.y) * GRASS_CARPET_CHUNK_M
+		var xforms: Array = []
+		var cols := PackedColorArray()
+		var custom_arr := PackedColorArray()
+		var ids := PackedInt64Array()
+
+		for gz_i: int in range(grid_n):
+			for gx_i: int in range(grid_n):
+				if current_tris + (xforms.size() + 1) * tri_per_tuft > tri_cap:
+					break
+				var gx: int = cc_v.x * grid_n + gx_i
+				var gz: int = cc_v.y * grid_n + gz_i
+				var h0: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 131)
+				var h1: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 257)
+				var h2: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 401)
+				var wx: float = ox + (float(gx_i) + 0.12 + 0.76 * h0) * cell_step
+				var wz: float = oz + (float(gz_i) + 0.12 + 0.76 * h1) * cell_step
+				if Vector2(wx - focus_pos.x, wz - focus_pos.z).length() > draw_dist_m:
+					continue
+
+				var samp: Dictionary = _eval_world_sample(_grass_carpet_sampler_fn, wx, wz)
+				if not bool(samp.get("ok", false)):
+					continue
+				var wy: float = float(samp.get("height_m", 0.0))
+				if wy <= 0.8 or wy >= 225.0:
+					continue
+				var nrm: Vector3 = (samp.get("normal", Vector3.UP) as Vector3).normalized()
+				var slope_deg: float = float(samp.get("slope_deg", rad_to_deg(acos(clampf(nrm.y, -1.0, 1.0)))))
+				if slope_deg > 34.0 or nrm.y < 0.82:
+					continue
+
+				var pos3 := Vector3(wx, wy, wz)
+				var excl: Dictionary = _is_point_strictly_excluded(pos3, 0.45, samp)
+				if bool(excl.get("excluded", false)):
+					excluded_delta += 1
+					continue
+
+				var sb_id: String = _resolve_sub_biome_for_point(wx, wz, wy, samp)
+				var prof: Dictionary = SUBBIOME_ECOLOGY_PROFILES.get(sb_id, SUBBIOME_ECOLOGY_PROFILES["dawncrest_alluvial_farmland"]) as Dictionary
+				var g_dens: float = float(prof.get("grass_density", 0.80)) * density_ratio
+				if g_dens <= 0.01 or h2 > g_dens:
+					continue
+
+				var patch: float = clampf(0.5 + _ground_cover_noise.get_noise_2d(wx, wz) * 0.68, 0.0, 1.0)
+				var seed_u: float = clampf(_w2_hash2(gx, gz, _grass_carpet_world_seed + 613), 0.001, 0.999)
+				var yaw: float = _w2_hash2(gx, gz, _grass_carpet_world_seed + 733) * TAU
+				var w_sc: float = lerpf(1.15, 1.65, patch * 0.7 + h0 * 0.3)
+				var h_sc: float = lerpf(0.88, 1.42, patch * 0.65 + seed_u * 0.35)
+				var align_q := Quaternion(Vector3.UP, nrm)
+				var basis := Basis(align_q) * Basis(Vector3.UP, yaw).scaled(Vector3(w_sc, h_sc, w_sc))
+				xforms.append(Transform3D(basis, Vector3(wx, wy - 0.04, wz)))
+
+				var gc0: Color = prof.get("grass_color", Color(0.32, 0.48, 0.22, 1.0)) as Color
+				var gc1: Color = prof.get("grass_tip_color", Color(0.56, 0.64, 0.30, 1.0)) as Color
+				var shade_c: Color = gc0.lerp(gc1, patch * 0.80 + seed_u * 0.20)
+				cols.append(shade_c.srgb_to_linear())
+				var form_idx: int = int(prof.get("card_form", CARD_SWARD))
+				custom_arr.append(Color(float(form_idx) / float(CARD_ATLAS_COLUMNS), 0.0, 0.0, seed_u))
+				ids.append(((gx & 0xFFFFFFFF) << 20) ^ (gz & 0xFFFFF))
+
+		if xforms.is_empty():
+			continue
+
+		var mmi: MultiMeshInstance3D = _create_multimesh_node(
+			"GrassCarpet_%s" % ckey,
+			_grass_carpet_mesh,
+			_grass_carpet_mat,
+			xforms,
+			Transform3D.IDENTITY,
+			ids,
+			"grass_carpet_sward",
+			"procedural_carpet",
+			"",
+			LAYER_GRASS_CLUMP,
+			ckey,
+			"grass_carpet",
+			LOD_0,
+			true,
+			cols,
+			custom_arr
+		)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_begin = 0.0
+		mmi.visibility_range_end = GRASS_CARPET_DITHER_END_M
+		_grass_carpet_root.add_child(mmi)
+
+		var c_tris: int = xforms.size() * tri_per_tuft
+		_grass_carpet_chunks[ckey] = {
+			"node": mmi,
+			"instances": xforms.size(),
+			"tris": c_tris,
+		}
+		current_tris += c_tris
+		current_insts += xforms.size()
+
+	_grass_carpet_instance_count = current_insts
+	_grass_carpet_triangles = current_tris
+	_grass_carpet_excluded_count += excluded_delta
+	_grass_carpet_last_chunk = focus_chunk
+	_grass_carpet_last_tier = eff_tier
+	return get_grass_carpet_stats()
+
+
+func _ensure_atlas_exclusions(explicit_atlas: Dictionary = {}) -> void:
+	if explicit_atlas.is_empty() and bool(_atlas_exclusions.get("loaded", false)):
+		return
+	var atlas: Dictionary = explicit_atlas
+	if atlas.is_empty() and FileAccess.file_exists(WORLD_ATLAS_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORLD_ATLAS_PATH))
+		if parsed is Dictionary:
+			atlas = parsed as Dictionary
+
+	var settlements: Array[Dictionary] = []
+	var roads: Array[Dictionary] = []
+	var rivers: Array[Dictionary] = []
+	var belts: Array[Dictionary] = []
+
+	for site_v: Variant in (atlas.get("sites", []) as Array):
+		if not (site_v is Dictionary):
+			continue
+		var sd: Dictionary = site_v as Dictionary
+		var kind: String = str(sd.get("kind", ""))
+		var sx: float = float(sd.get("x", 0.0))
+		var sz: float = float(sd.get("z", 0.0))
+		var base_r: float = float(sd.get("radius_m", 100.0))
+		var pad: float = 32.0 if kind == "capital" else 14.0
+		var fnds: Array = []
+		var terr_v: Variant = sd.get("terrain", null)
+		if terr_v is Dictionary:
+			for f_v: Variant in ((terr_v as Dictionary).get("foundations", []) as Array):
+				if f_v is Array and (f_v as Array).size() >= 4:
+					var fa: Array = f_v as Array
+					fnds.append(Rect2(sx + float(fa[0]) - float(fa[2]), sz + float(fa[1]) - float(fa[3]), float(fa[2]) * 2.0, float(fa[3]) * 2.0))
+		settlements.append({
+			"id": str(sd.get("id", "")),
+			"kind": kind,
+			"center": Vector2(sx, sz),
+			"radius_m": base_r + pad,
+			"foundations": fnds,
+		})
+
+	for rd_v: Variant in (atlas.get("roads", []) as Array):
+		if not (rd_v is Dictionary):
+			continue
+		var rd: Dictionary = rd_v as Dictionary
+		var half_w: float = float(rd.get("width_m", 8.0)) * 0.5 + 3.0
+		var pts: Array = rd.get("points", []) as Array
+		for i: int in range(1, pts.size()):
+			var a := Vector2(float(pts[i - 1][0]), float(pts[i - 1][1]))
+			var b := Vector2(float(pts[i][0]), float(pts[i][1]))
+			roads.append({"bounds": Rect2(a, b - a).abs().grow(half_w + 4.0), "a": a, "b": b, "half_w": half_w})
+
+	for rv_v: Variant in (atlas.get("rivers", []) as Array):
+		if not (rv_v is Dictionary):
+			continue
+		var rv: Dictionary = rv_v as Dictionary
+		var half_w: float = float(rv.get("width_m", 32.0)) * 0.5 + 4.5
+		var pts: Array = rv.get("points", []) as Array
+		for i: int in range(1, pts.size()):
+			var a := Vector2(float(pts[i - 1][0]), float(pts[i - 1][1]))
+			var b := Vector2(float(pts[i][0]), float(pts[i][1]))
+			rivers.append({"bounds": Rect2(a, b - a).abs().grow(half_w + 4.0), "a": a, "b": b, "half_w": half_w})
+
+	for bl_v: Variant in (atlas.get("belts", []) as Array):
+		if not (bl_v is Dictionary):
+			continue
+		var bl: Dictionary = bl_v as Dictionary
+		var hw: float = float(bl.get("width_m", 1200.0)) * 0.5
+		var pts_raw: Array = bl.get("points", []) as Array
+		var pts_v2: Array[Vector2] = []
+		var mn := Vector2(INF, INF)
+		var mx := Vector2(-INF, -INF)
+		for pt_v: Variant in pts_raw:
+			if pt_v is Array and (pt_v as Array).size() >= 2:
+				var p := Vector2(float(pt_v[0]), float(pt_v[1]))
+				pts_v2.append(p)
+				mn = mn.min(p)
+				mx = mx.max(p)
+		if pts_v2.size() >= 2:
+			belts.append({
+				"id": str(bl.get("id", "")).to_lower(),
+				"biome_id": str(bl.get("biome_id", "")).to_lower(),
+				"half_w": hw,
+				"points": pts_v2,
+				"bounds": Rect2(mn, mx - mn).grow(hw),
+			})
+
+	_atlas_exclusions = {
+		"loaded": true,
+		"settlements": settlements,
+		"roads": roads,
+		"rivers": rivers,
+		"belts": belts,
+	}
+
+
+func _is_point_excluded_by_atlas(p: Vector2, clearance_r: float) -> Dictionary:
+	if _atlas_exclusions.is_empty():
+		return {"excluded": false, "reason": ""}
+	var r: float = maxf(clearance_r, 0.0)
+	for st: Dictionary in (_atlas_exclusions.get("settlements", []) as Array):
+		var c: Vector2 = st["center"] as Vector2
+		var lim: float = float(st["radius_m"]) + r
+		if p.distance_squared_to(c) <= lim * lim:
+			return {"excluded": true, "reason": "atlas_settlement"}
+		for frect: Rect2 in (st.get("foundations", []) as Array):
+			if frect.grow(r).has_point(p):
+				return {"excluded": true, "reason": "atlas_foundation"}
+	for seg: Dictionary in (_atlas_exclusions.get("roads", []) as Array):
+		var b: Rect2 = seg["bounds"] as Rect2
+		if not b.has_point(p):
+			continue
+		var hw: float = float(seg["half_w"]) + r
+		if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, seg["a"] as Vector2, seg["b"] as Vector2)) <= hw * hw:
+			return {"excluded": true, "reason": "atlas_road"}
+	for seg: Dictionary in (_atlas_exclusions.get("rivers", []) as Array):
+		var b: Rect2 = seg["bounds"] as Rect2
+		if not b.has_point(p):
+			continue
+		var hw: float = float(seg["half_w"]) + r
+		if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, seg["a"] as Vector2, seg["b"] as Vector2)) <= hw * hw:
+			return {"excluded": true, "reason": "atlas_river"}
+	return {"excluded": false, "reason": ""}
+
+
+func _is_point_strictly_excluded(world_pos: Vector3, clearance_r: float, sample: Dictionary = {}) -> Dictionary:
+	if bool(sample.get("in_capital_bounds", false)):
+		return {"excluded": true, "reason": "capital_bounds"}
+	if bool(sample.get("is_water", false)) or bool(sample.get("in_water", false)):
+		return {"excluded": true, "reason": "water_body"}
+	if bool(sample.get("is_road", false)) or bool(sample.get("is_paved", false)):
+		return {"excluded": true, "reason": "paved_or_road"}
+	var water_y: float = float(sample.get("water_surface_y_m", 0.0))
+	if world_pos.y <= maxf(water_y, 0.0) + 0.35:
+		return {"excluded": true, "reason": "water_level"}
+	var mask_res: Dictionary = is_point_excluded(world_pos, clearance_r)
+	if bool(mask_res.get("excluded", false)):
+		return mask_res
+	return _is_point_excluded_by_atlas(Vector2(world_pos.x, world_pos.z), clearance_r)
+
+
+func _eval_world_sample(cb: Callable, wx: float, wz: float) -> Dictionary:
+	if not cb.is_valid():
+		return {"ok": false}
+	var raw: Variant = cb.call(wx, wz)
+	if raw is Dictionary:
+		var d: Dictionary = raw as Dictionary
+		if d.has("ok") and not bool(d.get("ok", false)):
+			return {"ok": false}
+		var h: float = float(d.get("height_m", d.get("y_m", NAN)))
+		if is_nan(h) or is_inf(h):
+			return {"ok": false}
+		var out: Dictionary = d.duplicate(false)
+		out["ok"] = true
+		out["height_m"] = h
+		if not out.has("normal") or not (out["normal"] is Vector3):
+			out["normal"] = Vector3.UP
+		return out
+	elif raw is float or raw is int:
+		var fv: float = float(raw)
+		if is_finite(fv):
+			return {"ok": true, "height_m": fv, "normal": Vector3.UP}
+	return {"ok": false}
+
+
+func _resolve_sub_biome_for_point(wx: float, wz: float, wy: float, sample: Dictionary) -> String:
+	var explicit_sb: String = str(sample.get("sub_biome_id", "")).strip_edges().to_lower()
+	if not explicit_sb.is_empty() and SUBBIOME_ECOLOGY_PROFILES.has(explicit_sb):
+		return explicit_sb
+	var p := Vector2(wx, wz)
+	var best_belt_id: String = ""
+	var best_belt_dist: float = INF
+	for bl: Dictionary in (_atlas_exclusions.get("belts", []) as Array):
+		var brect: Rect2 = bl["bounds"] as Rect2
+		if not brect.has_point(p):
+			continue
+		var pts: Array = bl["points"] as Array
+		var min_d: float = INF
+		for i: int in range(1, pts.size()):
+			var d: float = p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[i - 1] as Vector2, pts[i] as Vector2))
+			min_d = minf(min_d, d)
+		if min_d <= float(bl["half_w"]) and min_d < best_belt_dist:
+			best_belt_dist = min_d
+			best_belt_id = str(bl["id"])
+
+	match best_belt_id:
+		"silverwoods":
+			return "birch_sunlit_grove"
+		"eastmere_woods":
+			return "ancient_dense_pinewood"
+		"mist_marsh":
+			return "mistfen_willow_mire"
+		"white_horn_foothills":
+			return "highland_windswept_larch"
+		"snow_divide", "white_horn_range":
+			return "alpine_frost_ridge"
+		"copper_uplands":
+			return "cinder_charred_thicket" if wy >= 118.0 else "amber_canyon_badlands"
+		"red_mesa":
+			return "amber_canyon_badlands"
+		"wind_grassland", "windscar_prairie":
+			return "steppe_windgrass_plateau"
+		"alluvial", "windward_meadows", "eastmere_lowlands":
+			return "dawncrest_alluvial_farmland"
+
+	var bid: String = str(sample.get("biome_id", "")).strip_edges().to_lower()
+	match bid:
+		"whispering_forest", "emerald_forest", "forest":
+			return "ancient_dense_pinewood" if wx > 4800.0 else "birch_sunlit_grove"
+		"marsh_fen", "marsh":
+			return "mistfen_willow_mire"
+		"alpine_snowpeak", "highland_alpine", "alpine":
+			return "alpine_frost_ridge" if wy >= 145.0 else "highland_windswept_larch"
+		"basalt_gorge", "volcanic_ash", "volcanic":
+			return "cinder_charred_thicket"
+		"terracotta_canyon", "arid_desert", "canyon":
+			return "amber_canyon_badlands"
+		"highland_steppe", "steppe_grassland", "steppe":
+			return "steppe_windgrass_plateau"
+		"coastal_bay", "coastal_harbor", "coastal":
+			return "coastal_saltmarsh_harbor"
+		_:
+			return "dawncrest_alluvial_farmland"
+
+
+func _build_midfield_multi_lobe_crown_mesh() -> ArrayMesh:
+	# Compact multi-lobe stepped voxel-crown cluster (~36 triangles) with a grounded skirt
+	# and upward-lit crown lobes so 128..352 m rolling hillsides read as lush continuous woods.
+	var pos: Array = []
+	var nrm: Array = []
+	var col: Array = []
+	var idx: Array = []
+	var lobes: Array[Dictionary] = [
+		{"off": Vector3(0.0, 0.0, 0.0), "h": 1.0, "rb": 0.42, "rt": 0.22, "dark": 0.72, "top": 1.04},
+		{"off": Vector3(-0.34, -0.06, -0.18), "h": 0.78, "rb": 0.36, "rt": 0.18, "dark": 0.68, "top": 0.96},
+		{"off": Vector3(0.32, -0.05, -0.22), "h": 0.86, "rb": 0.38, "rt": 0.20, "dark": 0.70, "top": 1.00},
+		{"off": Vector3(0.04, -0.08, 0.34), "h": 0.72, "rb": 0.36, "rt": 0.18, "dark": 0.66, "top": 0.94},
+	]
+	for lb: Dictionary in lobes:
+		var o: Vector3 = lb["off"] as Vector3
+		var h: float = float(lb["h"])
+		var rb: float = float(lb["rb"])
+		var rt: float = float(lb["rt"])
+		var cd: float = float(lb["dark"])
+		var ct: float = float(lb["top"])
+		_append_frustum_prism(
+			pos,
+			nrm,
+			col,
+			idx,
+			Vector3(o.x, -0.18, o.z),
+			h + 0.18,
+			rb,
+			rt,
+			4,
+			Color(cd, cd, cd, 1.0),
+			Color(ct, ct, ct, 1.0),
+			true
+		)
+	return _finalize_colored_array_mesh(pos, nrm, col, idx)
+
+
+func _build_grass_carpet_tuft_mesh() -> ArrayMesh:
+	# Ultra-lean 3-plane crossed tapered botanical star-tuft (6 triangles total) for the
+	# dense 0..65 m chunked grass carpet (keeps <= 24k tris across ~4,000 live tufts).
+	var pos: Array = []
+	var nrm: Array = []
+	var uv: Array = []
+	var col: Array = []
+	var idx: Array = []
+	var specs: Array[Dictionary] = [
+		{"ang": 0.22, "w": 0.66, "h": 0.46, "lean": 0.08, "taper": 0.68},
+		{"ang": 1.26, "w": 0.62, "h": 0.52, "lean": 0.10, "taper": 0.64},
+		{"ang": 2.31, "w": 0.64, "h": 0.42, "lean": 0.07, "taper": 0.70},
+	]
+	var base_c: Color = Color(0.84, 0.84, 0.84, 1.0)
+	var tip_c: Color = Color.WHITE
+	for sp: Dictionary in specs:
+		var ang: float = float(sp["ang"])
+		var wh: float = float(sp["w"]) * 0.5
+		var hc: float = float(sp["h"])
+		var lm: float = float(sp["lean"])
+		var tap: float = float(sp["taper"])
+		var right := Vector3(cos(ang), 0.0, sin(ang)) * wh
+		var lean := Vector3(-sin(ang) * lm, hc, cos(ang) * lm)
+		var n := Vector3(-sin(ang) * 0.20, 0.97, cos(ang) * 0.20).normalized()
+		var base: int = pos.size()
+		pos.append(-right + Vector3(0.0, -0.02, 0.0))
+		pos.append(right + Vector3(0.0, -0.02, 0.0))
+		pos.append(right * tap + lean)
+		pos.append(-right * tap + lean)
+		for _ni: int in range(4):
+			nrm.append(n)
+		uv.append(Vector2(0.0, 1.0))
+		uv.append(Vector2(1.0, 1.0))
+		uv.append(Vector2(1.0, 0.0))
+		uv.append(Vector2(0.0, 0.0))
+		col.append(base_c)
+		col.append(base_c)
+		col.append(tip_c)
+		col.append(tip_c)
+		idx.append(base)
+		idx.append(base + 1)
+		idx.append(base + 2)
+		idx.append(base)
+		idx.append(base + 2)
+		idx.append(base + 3)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(pos)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(nrm)
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(col)
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(idx)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _w2_hash2(ix: int, iz: int, seed_v: int) -> float:
+	var h: int = (ix * 374761393 + iz * 668265263 + seed_v * 1442695041) & 0x7FFFFFFF
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7FFFFFFF
+	h = (h ^ (h >> 16)) & 0x7FFFFFFF
+	return float(h) / float(0x7FFFFFFF)

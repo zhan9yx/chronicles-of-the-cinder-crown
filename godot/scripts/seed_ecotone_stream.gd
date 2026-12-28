@@ -1180,13 +1180,15 @@ func _batch_lod(batch: Dictionary, distance: float) -> int:
 
 
 func _visible_count(batch: Dictionary, distance: float, lod: int) -> int:
-	var habitat_budget := lerpf(1.0, 0.28, smoothstep(110.0, 460.0, distance))
+	# W2-05 softened mid-field culling curve: preserve lush 128-320 m silhouettes
+	# while keeping Low strictly lighter than High and honoring vertex ceilings.
+	var habitat_budget := lerpf(1.0, 0.56, smoothstep(145.0, 480.0, distance))
 	if _tier == "low" and not batch.cultivated and not batch.landmark:
-		habitat_budget *= 0.72
+		habitat_budget *= 0.68
 	var count := ceili(batch.poses.size() * habitat_budget)
 	var vertices: Array = batch.entry.lod_vertices
-	if distance > 125.0 and lod >= 0 and lod < vertices.size() and int(vertices[lod]) > 0:
-		var vertex_budget := lerpf(135000.0, 36000.0, smoothstep(125.0, 450.0, distance))
+	if distance > 145.0 and lod >= 0 and lod < vertices.size() and int(vertices[lod]) > 0:
+		var vertex_budget := lerpf(185000.0, 68000.0, smoothstep(145.0, 460.0, distance))
 		count = mini(count, floori(vertex_budget / float(vertices[lod])))
 	return maxi(1, count)
 
@@ -1225,7 +1227,8 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 	var target_parts: int = parts_list.size()
 	var pose_count: int = batch.poses.size()
 	var band_layer: int = batch.get("band_layer", -1)
-	var shadows := used < 2 and range_end > 200.0 and band_layer != Plan.Layer.GROUNDCOVER
+	var is_groundcover_role: bool = band_layer == Plan.Layer.GROUNDCOVER or str(batch.role) in ["grass", "fern", "reed", "wildflower", "groundcover"]
+	var shadows := used < 2 and range_end > 200.0 and not is_groundcover_role
 	var cast_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var eco_layer_name: String = Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else ""
 

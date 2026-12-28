@@ -51,6 +51,18 @@ uniform float wind_turbulence_hz : hint_range(0.5, 12.0) = 2.6;
 uniform float flutter_amplitude_m : hint_range(0.0, 0.25) = 0.055;
 uniform float sim_time = 0.0;
 
+// W2-05 (Internal MIT SimpleGrassTextured techniques):
+// Player-trample bend, terrain-normal alignment, distance-dither fade (55 -> 68 m), and biome tint variation
+uniform vec3 player_world_pos = vec3(0.0, -10000.0, 0.0);
+uniform float player_trample_radius_m : hint_range(0.0, 6.0) = 1.65;
+uniform float player_trample_strength : hint_range(0.0, 1.5) = 0.85;
+uniform float terrain_normal_align : hint_range(0.0, 1.0) = 0.65;
+uniform float dither_fade_start_m : hint_range(0.0, 250.0) = 55.0;
+uniform float dither_fade_end_m : hint_range(0.0, 300.0) = 68.0;
+uniform float distance_dither_strength : hint_range(0.0, 1.0) = 1.0;
+uniform vec4 biome_tint_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float biome_tint_variation : hint_range(0.0, 0.5) = 0.14;
+
 // Weather & rare anomalous atmosphere coupling
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float snow_dusting_01 : hint_range(0.0, 1.0) = 0.0;
@@ -61,8 +73,32 @@ global uniform vec3 seed_sun_dir;
 varying float v_tip_mask;
 varying float v_instance_seed;
 varying vec3 v_dome_normal_world;
+varying vec3 v_terrain_up_world;
+varying vec2 v_world_xz;
 varying float v_canopy_height;
 varying float v_cam_dist_m;
+
+float eval_bayer_4x4(vec2 frag_xy) {
+	int px = int(mod(floor(frag_xy.x), 4.0));
+	int py = int(mod(floor(frag_xy.y), 4.0));
+	int idx = py * 4 + px;
+	if (idx == 0) return 0.0 / 16.0;
+	if (idx == 1) return 8.0 / 16.0;
+	if (idx == 2) return 2.0 / 16.0;
+	if (idx == 3) return 10.0 / 16.0;
+	if (idx == 4) return 12.0 / 16.0;
+	if (idx == 5) return 4.0 / 16.0;
+	if (idx == 6) return 14.0 / 16.0;
+	if (idx == 7) return 6.0 / 16.0;
+	if (idx == 8) return 3.0 / 16.0;
+	if (idx == 9) return 11.0 / 16.0;
+	if (idx == 10) return 1.0 / 16.0;
+	if (idx == 11) return 9.0 / 16.0;
+	if (idx == 12) return 15.0 / 16.0;
+	if (idx == 13) return 7.0 / 16.0;
+	if (idx == 14) return 13.0 / 16.0;
+	return 5.0 / 16.0;
+}
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -150,7 +186,10 @@ void vertex() {
 	// Slight outward botanical arch strictly above the pinned root band
 	arched_pos -= dome_n * (tip_weight * tip_weight * sprig_arch_droop * 0.25);
 
-	// Upward-biased tuft shading normal blended toward +Y and optional canopy dome normal
+	// Upward-biased tuft shading normal blended toward terrain-aligned instance up & optional canopy dome normal
+	vec3 inst_up_world = (MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	v_terrain_up_world = length(inst_up_world) > 1e-4 ? normalize(inst_up_world) : vec3(0.0, 1.0, 0.0);
+	v_world_xz = inst_origin.xz;
 	vec3 up_biased_local = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), upward_normal_bias));
 	vec3 final_local_n = normalize(mix(up_biased_local, dome_n, clamp(dome_tilt_strength * 0.85, 0.0, 0.92)));
 	vec3 world_dome = normalize((MODEL_MATRIX * vec4(mix(vec3(0.0, 1.0, 0.0), dome_n, clamp(dome_tilt_strength, 0.25, 1.0)), 0.0)).xyz);
@@ -174,11 +213,25 @@ void vertex() {
 	float steady_lean = clamp(wind_speed * 0.032, 0.0, 0.42);
 	float sway_mag = (steady_lean + gust_wave * wind_gust_strength * clamp(0.25 + wind_speed * 0.08, 0.2, 1.8)) * bend_w;
 
-	vec3 world_disp = vec3(
+	// Player-trample radial bend (roots strictly pinned by tip_weight * root_anchor)
+	vec3 trample_disp = vec3(0.0);
+	if (player_trample_radius_m > 0.01 && player_trample_strength > 0.001) {
+		vec2 to_grass = inst_origin.xz - player_world_pos.xz;
+		float h_dist = length(to_grass);
+		float v_gate = 1.0 - smoothstep(1.2, 2.8, abs(inst_origin.y - player_world_pos.y));
+		if (h_dist < player_trample_radius_m && v_gate > 0.001) {
+			float radial_t = 1.0 - clamp(h_dist / player_trample_radius_m, 0.0, 1.0);
+			float trample_amt = pow(radial_t, 1.5) * player_trample_strength * v_gate * tip_weight;
+			vec2 push_dir = h_dist > 1e-4 ? (to_grass / h_dist) : vec2(cos(seed * 6.2831853), sin(seed * 6.2831853));
+			trample_disp = vec3(push_dir.x * trample_amt * 0.58, -trample_amt * 0.36, push_dir.y * trample_amt * 0.58);
+		}
+	}
+
+	vec3 world_disp = (vec3(
 		wind_dir.x * sway_mag + wind_perp.x * edge_flutter * tip_weight,
 		-abs(sway_mag) * 0.20 + edge_flutter * 0.24 * tip_weight,
 		wind_dir.y * sway_mag + wind_perp.y * edge_flutter * tip_weight
-	) * root_anchor;
+	) + trample_disp) * root_anchor;
 	vec3 local_disp = (inverse(MODEL_MATRIX) * vec4(world_disp, 0.0)).xyz;
 	VERTEX = arched_pos + local_disp;
 	v_cam_dist_m = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
@@ -207,15 +260,23 @@ void fragment() {
 	}
 
 	// Clean alpha-scissor cutout for crisp botanical silhouettes (zero rectangular solid cards)
+	if (distance_dither_strength > 0.001 && dither_fade_end_m > dither_fade_start_m + 0.01 && v_cam_dist_m > dither_fade_start_m) {
+		float fade_t = 1.0 - smoothstep(dither_fade_start_m, dither_fade_end_m, v_cam_dist_m);
+		float dither_cut = eval_bayer_4x4(FRAGCOORD.xy) * clamp(distance_dither_strength, 0.0, 1.0);
+		if (fade_t <= 0.001 || fade_t <= dither_cut) {
+			discard;
+		}
+	}
 	ALPHA = alpha_val;
 	ALPHA_SCISSOR_THRESHOLD = clamp(alpha_scissor, 0.1, 0.9);
 
-	// Upward-biased hemisphere shading on both front & back faces (prevents dead-black backlit grass slabs!)
-	vec3 world_up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	// Terrain-normal aligned upward-biased hemisphere shading on both front & back faces (prevents dead-black backlit grass slabs!)
+	vec3 aligned_up_world = normalize(mix(vec3(0.0, 1.0, 0.0), v_terrain_up_world, clamp(terrain_normal_align, 0.0, 1.0)));
+	vec3 world_up_view = normalize((VIEW_MATRIX * vec4(aligned_up_world, 0.0)).xyz);
 	vec3 oriented_n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = normalize(mix(oriented_n, world_up_view, clamp(upward_normal_bias * 0.68, 0.0, 0.88)));
 
-	// Botanical gradient from grounded root to sunlit outer tips + per-tuft variation
+	// Botanical gradient from grounded root to sunlit outer tips + per-tuft & world-patch biome tint variation
 	float hue_var = (v_instance_seed - 0.5) * 0.12;
 	float sunlit_grad = clamp(v_tip_mask * 0.60 + v_canopy_height * 0.40 + hue_var, 0.0, 1.0);
 	vec3 foliage_rgb = mix(leaf_base_color.rgb, leaf_tip_color.rgb, sunlit_grad);
@@ -225,6 +286,9 @@ void fragment() {
 		// Stay close to the authored patch or bloom albedo under both front and back lighting.
 		foliage_rgb = COLOR.rgb * mix(0.87, 1.15, sunlit_grad) * mix(0.87, 1.05, tex_rgb.r);
 	}
+	float patch_wave = sin(v_world_xz.x * 0.085 + v_world_xz.y * 0.045) * cos(v_world_xz.y * 0.075 - v_world_xz.x * 0.035);
+	float biome_var_scale = 1.0 + (patch_wave * 0.65 + (v_instance_seed - 0.5) * 0.70) * clamp(biome_tint_variation, 0.0, 0.5);
+	foliage_rgb *= biome_tint_color.rgb * clamp(biome_var_scale, 0.72, 1.28);
 
 	// Subtle ground-contact shading at base while lifting backfaces so backlit tufts never turn black
 	float root_ao = mix(0.80, 1.0, smoothstep(0.0, 0.35, v_tip_mask));

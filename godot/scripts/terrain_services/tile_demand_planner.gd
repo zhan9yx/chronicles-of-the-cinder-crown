@@ -11,9 +11,20 @@ extends "res://scripts/terrain_services/terrain_service_base.gd"
 
 const FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fallback.gd")
 
-# Keep one 49-tile local habitat window at every quality tier. Regional
-# ecotones and the Horizon canopy supply the outer landscape.
+# Keep one 49-tile local habitat window at every quality tier for full GLB
+# foliage (0..128 m), paired with a decoupled mid-field canopy-proxy annulus
+# (128..352 m) that permanently closes the 128-320 m bald donut before
+# Horizon Ring 1 takes over.
 const V5_HABITAT_RADIUS_TILES: int = 4
+const V5_MIDFIELD_CANOPY_INNER_TILES: int = V5_HABITAT_RADIUS_TILES
+const V5_MIDFIELD_CANOPY_INNER_M: float = 128.0
+const V5_MIDFIELD_CANOPY_OUTER_M: float = 352.0
+const V5_MIDFIELD_CANOPY_RADII: Dictionary = {
+	"Low": 6,
+	"Medium": 8,
+	"High": 11,
+	"Ultra": 12,
+}
 
 # Reserve the inner two rings for canonical collisions and hero refinement.
 # The 96 m mid ring keeps headroom for the 320 m High disk at cliff sites.
@@ -167,6 +178,18 @@ func plan_demand(focus_pos: Vector3, quality_tier: String, edit_revision: int) -
 			"edit_revision": edit_revision,
 		})
 
+	var midfield_band: Vector2 = get_midfield_canopy_band_m(_quality_tier)
+	var midfield_coords: Array[Vector3i] = plan_midfield_canopy_tiles(_focus_tile, _quality_tier)
+	var midfield_tiles: Array[Dictionary] = []
+	for mc: Vector3i in midfield_coords:
+		midfield_tiles.append({
+			"key": "%d,%d" % [mc.x, mc.y],
+			"tx": mc.x,
+			"tz": mc.y,
+			"dist_sq": mc.z,
+			"dist_m": sqrt(float(mc.z)) * FALLBACK.CHUNK_SIZE_M,
+		})
+
 	return {
 		"focus_tile": _focus_tile,
 		"quality_tier": _quality_tier,
@@ -174,6 +197,8 @@ func plan_demand(focus_pos: Vector3, quality_tier: String, edit_revision: int) -
 		"evict_radius_tiles": _evict_radius_tiles,
 		"max_resident_tiles": int(profile["max_resident"]),
 		"desired_tiles": _desired_tiles.duplicate(true),
+		"midfield_canopy_band_m": [midfield_band.x, midfield_band.y],
+		"midfield_canopy_tiles": midfield_tiles,
 	}
 
 
@@ -255,13 +280,65 @@ static func legacy_ring_coords(center: Vector2i, stream_r: int) -> Array[Vector3
 
 ## Relief (v5) quality ring configuration with per-caller overrides applied.
 static func resolve_relief_quality_config(tier: String, overrides: Dictionary) -> Dictionary:
-	var base: Dictionary = (V5_QUALITY_CONFIGS.get(tier, V5_QUALITY_CONFIGS["High"]) as Dictionary).duplicate()
+	var norm_tier: String = normalize_quality(tier)
+	var base: Dictionary = (V5_QUALITY_CONFIGS.get(norm_tier, V5_QUALITY_CONFIGS["High"]) as Dictionary).duplicate()
 	for k: String in overrides:
 		if base.has(k):
 			base[k] = overrides[k]
 	base["lod3_radius"] = clampi(int(base["lod3_radius"]), 1, 12)
 	base["habitat_radius"] = clampi(int(overrides.get("habitat_radius", V5_HABITAT_RADIUS_TILES)), 0, int(base["lod3_radius"]))
+	var default_midfield_outer: int = maxi(
+		int(V5_MIDFIELD_CANOPY_RADII.get(norm_tier, V5_MIDFIELD_CANOPY_RADII["High"])),
+		int(base["lod3_radius"])
+	)
+	var midfield_inner: int = int(base["habitat_radius"])
+	var midfield_outer: int = clampi(
+		int(overrides.get("midfield_canopy_outer_radius", default_midfield_outer)),
+		midfield_inner,
+		12
+	)
+	base["midfield_canopy_inner_radius"] = midfield_inner
+	base["midfield_canopy_outer_radius"] = midfield_outer
+	base["midfield_canopy_inner_m"] = float(midfield_inner) * FALLBACK.CHUNK_SIZE_M
+	base["midfield_canopy_outer_m"] = float(midfield_outer) * FALLBACK.CHUNK_SIZE_M
 	return base
+
+
+## Returns the `[inner_m, outer_m]` world-space distance band for the decoupled
+## mid-field canopy-proxy annulus (`128..352 m` on High, closing the bald donut).
+static func get_midfield_canopy_band_m(tier: String = "High", overrides: Dictionary = {}) -> Vector2:
+	var cfg: Dictionary = resolve_relief_quality_config(tier, overrides)
+	return Vector2(float(cfg["midfield_canopy_inner_m"]), float(cfg["midfield_canopy_outer_m"]))
+
+
+## Deterministic annulus of tile coordinates `(tx, tz, d2)` covering the decoupled
+## mid-field canopy-proxy band (`inner_r < dist <= outer_r`), sorted nearest-first.
+static func plan_midfield_canopy_tiles(
+	focus_tile: Vector2i,
+	quality_tier: String = "High",
+	overrides: Dictionary = {}
+) -> Array[Vector3i]:
+	var cfg: Dictionary = resolve_relief_quality_config(quality_tier, overrides)
+	var inner_r: int = int(cfg["midfield_canopy_inner_radius"])
+	var outer_r: int = int(cfg["midfield_canopy_outer_radius"])
+	if outer_r <= inner_r:
+		return []
+	var inner_sq: int = inner_r * inner_r
+	var outer_sq: int = outer_r * outer_r
+	var tiles: Array[Vector3i] = []
+	for dz: int in range(-outer_r, outer_r + 1):
+		for dx: int in range(-outer_r, outer_r + 1):
+			var d2: int = dx * dx + dz * dz
+			if d2 > inner_sq and d2 <= outer_sq:
+				tiles.append(Vector3i(focus_tile.x + dx, focus_tile.y + dz, d2))
+	tiles.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
+		if a.z != b.z:
+			return a.z < b.z
+		if a.x != b.x:
+			return a.x < b.x
+		return a.y < b.y
+	)
+	return tiles
 
 
 ## Full square immediate ring (x, z, d2) sorted by distance; used for synchronous support.

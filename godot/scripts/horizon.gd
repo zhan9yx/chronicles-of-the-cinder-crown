@@ -210,12 +210,136 @@ var _ring_job_focus := Vector3.ZERO
 var _ring_job_radius := 0.0
 var _forest_exclusions: Array[Rect2] = []
 var _forest_corridors: Array[Dictionary] = []
+var _forest_atlas_belts: Array[Dictionary] = []
 var _canopy_patches: Array[Dictionary] = []
 var _forest_belt_shader: Shader = null
 var _forest_belt_material: ShaderMaterial = null
 var _forest_crown_mesh: ArrayMesh = null
 var _last_hard_edge_stats: Dictionary = {}
 var _last_forest_belt_stats: Dictionary = {}
+
+const SUBBIOME_HORIZON_CANOPY_PROFILES: Dictionary = {
+	"birch_sunlit_grove": {
+		"color_a": Color(0.24, 0.48, 0.21, 1.0),
+		"color_b": Color(0.46, 0.56, 0.20, 1.0),
+		"density": 0.72,
+		"height_m": 11.4,
+		"age_variance": 0.36,
+		"species_id": "c10_bir_buttress_giant_whitebirch",
+		"max_elev_m": 180.0,
+		"max_snow": 0.18,
+	},
+	"ancient_dense_pinewood": {
+		"color_a": Color(0.12, 0.31, 0.15, 1.0),
+		"color_b": Color(0.18, 0.39, 0.18, 1.0),
+		"density": 0.86,
+		"height_m": 13.0,
+		"age_variance": 0.38,
+		"species_id": "c10_bir_mossy_old_beech_tree",
+		"max_elev_m": 195.0,
+		"max_snow": 0.18,
+	},
+	"mistfen_willow_mire": {
+		"color_a": Color(0.17, 0.42, 0.25, 1.0),
+		"color_b": Color(0.24, 0.49, 0.30, 1.0),
+		"density": 0.62,
+		"height_m": 10.4,
+		"age_variance": 0.34,
+		"species_id": "c10_bir_waterside_weeping_willow",
+		"max_elev_m": 120.0,
+		"max_snow": 0.18,
+	},
+	"highland_windswept_larch": {
+		"color_a": Color(0.22, 0.36, 0.19, 1.0),
+		"color_b": Color(0.36, 0.43, 0.20, 1.0),
+		"density": 0.48,
+		"height_m": 9.8,
+		"age_variance": 0.40,
+		"species_id": "c10_alp_windbent_slant_larch",
+		"max_elev_m": 225.0,
+		"max_snow": 0.30,
+	},
+	"alpine_frost_ridge": {
+		"color_a": Color(0.16, 0.32, 0.28, 1.0),
+		"color_b": Color(0.26, 0.40, 0.36, 1.0),
+		"density": 0.34,
+		"height_m": 9.0,
+		"age_variance": 0.42,
+		"species_id": "c5_flr_winter_rime_snow_spruce",
+		"max_elev_m": 255.0,
+		"max_snow": 0.36,
+	},
+	"cinder_charred_thicket": {
+		"color_a": Color(0.20, 0.23, 0.18, 1.0),
+		"color_b": Color(0.28, 0.26, 0.19, 1.0),
+		"density": 0.26,
+		"height_m": 8.0,
+		"age_variance": 0.44,
+		"species_id": "c10_dsv_ash_charred_snag_trunk",
+		"max_elev_m": 240.0,
+		"max_snow": 0.18,
+	},
+	"coastal_saltmarsh_harbor": {
+		"color_a": Color(0.17, 0.37, 0.22, 1.0),
+		"color_b": Color(0.23, 0.44, 0.25, 1.0),
+		"density": 0.44,
+		"height_m": 9.8,
+		"age_variance": 0.34,
+		"species_id": "c10_alp_cliff_welcome_pine",
+		"max_elev_m": 160.0,
+		"max_snow": 0.18,
+	},
+	"steppe_windgrass_plateau": {
+		"color_a": Color(0.28, 0.39, 0.17, 1.0),
+		"color_b": Color(0.40, 0.44, 0.19, 1.0),
+		"density": 0.28,
+		"height_m": 8.4,
+		"age_variance": 0.38,
+		"species_id": "eco_can_scots_pine_windswept_crown",
+		"max_elev_m": 195.0,
+		"max_snow": 0.22,
+	},
+	"amber_canyon_badlands": {
+		"color_a": Color(0.44, 0.38, 0.17, 1.0),
+		"color_b": Color(0.30, 0.37, 0.17, 1.0),
+		"density": 0.24,
+		"height_m": 8.2,
+		"age_variance": 0.40,
+		"species_id": "c10_dsv_twisted_golden_poplar",
+		"max_elev_m": 195.0,
+		"max_snow": 0.18,
+	},
+	"dawncrest_alluvial_farmland": {
+		"color_a": Color(0.22, 0.45, 0.19, 1.0),
+		"color_b": Color(0.32, 0.50, 0.22, 1.0),
+		"density": 0.42,
+		"height_m": 10.6,
+		"age_variance": 0.35,
+		"species_id": "c1_flora_summer_canopy_white_oak",
+		"max_elev_m": 175.0,
+		"max_snow": 0.18,
+	},
+	"underdark_mycelium_cavern": {
+		"color_a": Color(0.20, 0.44, 0.50, 1.0),
+		"color_b": Color(0.32, 0.52, 0.60, 1.0),
+		"density": 0.0,
+		"height_m": 8.0,
+		"age_variance": 0.30,
+		"species_id": "subterranean_mycelium",
+		"max_elev_m": 0.0,
+		"max_snow": 0.0,
+	},
+	"deepwell_salt_karst_darkriver": {
+		"color_a": Color(0.22, 0.36, 0.38, 1.0),
+		"color_b": Color(0.28, 0.42, 0.44, 1.0),
+		"density": 0.0,
+		"height_m": 7.0,
+		"age_variance": 0.30,
+		"species_id": "subterranean_karst",
+		"max_elev_m": 0.0,
+		"max_snow": 0.0,
+	},
+}
 
 # M2-04: Feature-preserving landform refinement (caldera inner+outer rims, cliff crests,
 # riverbanks/shorelines) and cross-ring seam continuity state.
@@ -999,6 +1123,14 @@ func get_forest_belt_material() -> ShaderMaterial:
 	return _forest_belt_material
 
 
+func get_forest_crown_mesh() -> ArrayMesh:
+	return _forest_crown_mesh
+
+
+func get_subbiome_horizon_profiles() -> Dictionary:
+	return SUBBIOME_HORIZON_CANOPY_PROFILES.duplicate(true)
+
+
 func is_single_pass_compositor_active() -> bool:
 	return _single_pass_compositor_active
 
@@ -1544,6 +1676,9 @@ func detach_from_world() -> void:
 	_v5_plan.clear()
 	_v5_options.clear()
 	_canopy_patches.clear()
+	_forest_exclusions.clear()
+	_forest_corridors.clear()
+	_forest_atlas_belts.clear()
 	_m2_landforms.clear()
 	_m2_last_refinement_stats.clear()
 	_m2_weather_state = {
@@ -2608,6 +2743,7 @@ func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
 		_ring_job._canopy_patches = _canopy_patches.duplicate(true)
 		_ring_job._forest_exclusions = _forest_exclusions.duplicate()
 		_ring_job._forest_corridors = _forest_corridors.duplicate(true)
+		_ring_job._forest_atlas_belts = _forest_atlas_belts.duplicate(true)
 		if _test_injected_failure_ring != 0:
 			_ring_job._test_injected_failure_ring = _test_injected_failure_ring
 			_ring_job._test_injected_failure_reason = _test_injected_failure_reason
@@ -3573,21 +3709,57 @@ void fragment() {
 		_forest_belt_material = fmat
 
 	if _forest_crown_mesh == null:
-		# Three unequal, offset conifer crowns share one 15-triangle mesh.
-		# Lower skirts sink into slopes to avoid floating on the downhill side.
+		# W2-05 Multi-Lobe Voxel-Canopy Cluster Mesh (5 overlapping stepped lobes,
+		# 60 triangles total, zero single narrow monochrome cones!).
+		# Each lobe features a grounded lower skirt sinking to y=-0.36 on slopes,
+		# a fuller mid-canopy shoulder ring, and a faceted sunlit dome cap in [0.68..1.00].
 		var v_pos := PackedVector3Array()
 		var v_idx := PackedInt32Array()
 		var v_nrm := PackedVector3Array()
-		for crown: Vector4 in [Vector4(-0.36, -0.16, 0.74, 0.35), Vector4(0.27, -0.27, 1.0, 0.37), Vector4(0.03, 0.31, 0.86, 0.39)]:
-			var start := v_pos.size()
-			v_pos.append(Vector3(crown.x, crown.z, crown.y))
+		var lobes: Array[Dictionary] = [
+			{"cx": 0.00, "cz": 0.00, "top": 1.00, "mid": 0.54, "rb": 0.36, "rm": 0.42, "rt": 0.16, "rot": 0.18},
+			{"cx": -0.34, "cz": -0.18, "top": 0.80, "mid": 0.42, "rb": 0.33, "rm": 0.38, "rt": 0.14, "rot": 0.72},
+			{"cx": 0.32, "cz": -0.22, "top": 0.88, "mid": 0.48, "rb": 0.34, "rm": 0.39, "rt": 0.15, "rot": 1.24},
+			{"cx": 0.06, "cz": 0.34, "top": 0.76, "mid": 0.40, "rb": 0.34, "rm": 0.38, "rt": 0.14, "rot": 1.86},
+			{"cx": -0.26, "cz": 0.24, "top": 0.68, "mid": 0.34, "rb": 0.30, "rm": 0.34, "rt": 0.13, "rot": 2.41},
+		]
+		for lb: Dictionary in lobes:
+			var cx: float = float(lb["cx"])
+			var cz: float = float(lb["cz"])
+			var y_top: float = float(lb["top"])
+			var y_mid: float = float(lb["mid"])
+			var y_bot: float = -0.36
+			var rb: float = float(lb["rb"])
+			var rm: float = float(lb["rm"])
+			var rt: float = float(lb["rt"])
+			var rot: float = float(lb["rot"])
+			var sides: int = 4
+			var base_ring_start: int = v_pos.size()
+			# Bottom skirt ring (sides verts), mid shoulder ring (sides verts), apex (1 vert)
+			for i: int in range(sides):
+				var theta: float = TAU * float(i) / float(sides) + rot
+				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
+				v_pos.append(Vector3(cx, y_bot, cz) + ax_v * rb)
+				v_nrm.append((ax_v * 0.92 + Vector3.UP * 0.24).normalized())
+			var mid_ring_start: int = v_pos.size()
+			for i: int in range(sides):
+				var theta: float = TAU * float(i) / float(sides) + rot + (PI / float(sides)) * 0.35
+				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
+				v_pos.append(Vector3(cx, y_mid, cz) + ax_v * rm)
+				v_nrm.append((ax_v * 0.72 + Vector3.UP * 0.68).normalized())
+			var apex_idx: int = v_pos.size()
+			v_pos.append(Vector3(cx + cos(rot) * rt * 0.25, y_top, cz + sin(rot) * rt * 0.25))
 			v_nrm.append(Vector3.UP)
-			for i: int in 5:
-				var theta := TAU * float(i) / 5.0 + crown.y
-				var axis := Vector3(cos(theta), 0.0, sin(theta))
-				v_pos.append(Vector3(crown.x, -0.34, crown.y) + axis * crown.w)
-				v_nrm.append((axis + Vector3.UP * 0.38).normalized())
-				v_idx.append_array(PackedInt32Array([start, start + 1 + i, start + 1 + (i + 1) % 5]))
+			for i: int in range(sides):
+				var ni: int = (i + 1) % sides
+				var b0: int = base_ring_start + i
+				var b1: int = base_ring_start + ni
+				var m0: int = mid_ring_start + i
+				var m1: int = mid_ring_start + ni
+				# Lower skirt quad (2 tris, CW front-facing)
+				v_idx.append_array(PackedInt32Array([b0, m0, m1, b0, m1, b1]))
+				# Upper stepped crown facet (1 tri to apex)
+				v_idx.append_array(PackedInt32Array([apex_idx, m0, m1]))
 		var arr: Array = []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = v_pos
@@ -5915,6 +6087,9 @@ func _normalize_canopy_patch_dict(raw: Dictionary) -> Dictionary:
 
 
 func _load_forest_exclusions(options: Dictionary) -> void:
+	_forest_exclusions.clear()
+	_forest_corridors.clear()
+	_forest_atlas_belts.clear()
 	var atlas: Dictionary = options.get("atlas", {})
 	if atlas.is_empty():
 		atlas = _read_json_file("res://data/world_atlas_v1.json")
@@ -5935,6 +6110,118 @@ func _load_forest_exclusions(options: Dictionary) -> void:
 				var b := Vector2(points[i][0], points[i][1])
 				var width := float(road.width_m) * 0.5 + 14.0
 				_forest_corridors.append({"bounds": Rect2(a, b - a).abs().grow(width), "a": a, "b": b, "width_sq": width * width})
+	for belt_v: Variant in atlas.get("belts", []):
+		if not (belt_v is Dictionary):
+			continue
+		var belt: Dictionary = belt_v as Dictionary
+		var half_w: float = float(belt.get("width_m", 1200.0)) * 0.5
+		var pts_raw: Array = belt.get("points", []) as Array
+		var pts_v2: Array[Vector2] = []
+		var mn := Vector2(INF, INF)
+		var mx := Vector2(-INF, -INF)
+		for pt_v: Variant in pts_raw:
+			if pt_v is Array and (pt_v as Array).size() >= 2:
+				var p := Vector2(float(pt_v[0]), float(pt_v[1]))
+				pts_v2.append(p)
+				mn = mn.min(p)
+				mx = mx.max(p)
+		if pts_v2.size() >= 2:
+			_forest_atlas_belts.append({
+				"id": str(belt.get("id", "")).to_lower(),
+				"biome_id": str(belt.get("biome_id", "")).to_lower(),
+				"half_w": half_w,
+				"points": pts_v2,
+				"bounds": Rect2(mn, mx - mn).grow(half_w),
+			})
+
+
+func _map_belt_to_horizon_subbiome(belt_id: String, wy: float) -> String:
+	match belt_id:
+		"silverwoods":
+			return "birch_sunlit_grove"
+		"eastmere_woods":
+			return "ancient_dense_pinewood"
+		"mist_marsh":
+			return "mistfen_willow_mire"
+		"white_horn_foothills":
+			return "highland_windswept_larch"
+		"snow_divide", "white_horn_range":
+			return "alpine_frost_ridge"
+		"copper_uplands":
+			return "cinder_charred_thicket" if wy >= 118.0 else "amber_canyon_badlands"
+		"red_mesa":
+			return "amber_canyon_badlands"
+		"wind_grassland", "windscar_prairie":
+			return "steppe_windgrass_plateau"
+		"alluvial", "windward_meadows", "eastmere_lowlands":
+			return "dawncrest_alluvial_farmland"
+		_:
+			return "coastal_saltmarsh_harbor" if wy < 28.0 else ("alpine_frost_ridge" if wy >= 150.0 else "dawncrest_alluvial_farmland")
+
+
+func _resolve_horizon_subbiome_canopy(wx: float, wz: float, wy: float, slope_grad: float, col_v: Color) -> Dictionary:
+	var p := Vector2(wx, wz)
+	var best_belt_id: String = ""
+	var best_d: float = INF
+	for bl: Dictionary in _forest_atlas_belts:
+		var brect: Rect2 = bl["bounds"] as Rect2
+		if not brect.has_point(p):
+			continue
+		var pts: Array = bl["points"] as Array
+		var min_d: float = INF
+		for i: int in range(1, pts.size()):
+			var d: float = p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[i - 1] as Vector2, pts[i] as Vector2))
+			min_d = minf(min_d, d)
+		if min_d <= float(bl["half_w"]) and min_d < best_d:
+			best_d = min_d
+			best_belt_id = str(bl["id"])
+
+	var sb_id: String = ""
+	if not best_belt_id.is_empty():
+		sb_id = _map_belt_to_horizon_subbiome(best_belt_id, wy)
+	else:
+		# Outside explicit atlas belts, infer rich biome stand from elevation + terrain albedo.
+		if wy >= 150.0:
+			sb_id = "alpine_frost_ridge"
+		elif wy >= 92.0 and col_v.r > col_v.g + 0.04:
+			sb_id = "amber_canyon_badlands"
+		elif wy <= 22.0 and wz > -600.0 and wx > -1600.0 and wx < 1800.0:
+			sb_id = "coastal_saltmarsh_harbor"
+		elif col_v.g > maxf(col_v.r, col_v.b) + 0.02:
+			sb_id = "birch_sunlit_grove" if wx > 1200.0 else "dawncrest_alluvial_farmland"
+		else:
+			sb_id = "steppe_windgrass_plateau"
+
+	var prof: Dictionary = SUBBIOME_HORIZON_CANOPY_PROFILES.get(sb_id, SUBBIOME_HORIZON_CANOPY_PROFILES["dawncrest_alluvial_farmland"]) as Dictionary
+	var max_elev: float = float(prof.get("max_elev_m", 205.0))
+	var max_snow: float = float(prof.get("max_snow", 0.18))
+	if wy > max_elev or col_v.a >= max_snow:
+		return {"active": false, "density": 0.0, "sub_biome_id": sb_id}
+
+	var base_dens: float = float(prof.get("density", 0.36))
+	if base_dens <= 0.01:
+		return {"active": false, "density": 0.0, "sub_biome_id": sb_id}
+
+	var macro_grove: float = _v5_vnoise(wx, wz, 220.0, _world_seed + 419)
+	var stand_wet: float = _v5_vnoise(wx, wz, 96.0, _world_seed + 651)
+	var grove_signal: float = 0.58 * macro_grove + 0.42 * stand_wet
+	var treeline_fade: float = 1.0 - _v5_smootherstep(max_elev - 48.0, max_elev, wy)
+	var slope_fade: float = 1.0 - _v5_smootherstep(0.42, 0.68, slope_grad)
+	var grove_gate: float = lerpf(0.35, 1.32, smoothstep(-0.42, 0.38, grove_signal))
+	var eff_dens: float = clampf(base_dens * grove_gate * treeline_fade * slope_fade, 0.0, 0.94)
+	var ca: Color = prof["color_a"] as Color
+	var cb: Color = prof["color_b"] as Color
+	var sp_col: Color = ca.lerp(cb, clampf(0.5 + grove_signal * 0.65, 0.0, 1.0))
+	var sp_id: String = str(prof.get("species_id", "c10_alp_cliff_welcome_pine"))
+	return {
+		"active": eff_dens >= 0.08,
+		"density": eff_dens,
+		"canopy_height_m": float(prof.get("height_m", 10.0)) * lerpf(0.76, 1.18, clampf(0.5 + grove_signal * 0.5, 0.0, 1.0)) * lerpf(0.68, 1.0, treeline_fade),
+		"dominant_species": _stable_species_code_v07(sp_id),
+		"age_variance": float(prof.get("age_variance", 0.38)),
+		"foliage_color": sp_col,
+		"sub_biome_id": sb_id,
+	}
 
 
 func _canopy_excluded(p: Vector2) -> bool:
@@ -6038,13 +6325,37 @@ func _build_v07_canopy_patches(plan_dict: Dictionary, options: Dictionary) -> vo
 		if not norm_rb.is_empty():
 			_canopy_patches.append(norm_rb)
 
+	# 3. Continent-wide canopy patches derived from all world_atlas_v1.json belts
+	#    (extends horizon woodlands beyond Greyharbor across all 12 sub-biomes).
+	for bl: Dictionary in _forest_atlas_belts:
+		var brect: Rect2 = bl["bounds"] as Rect2
+		var sb_id: String = _map_belt_to_horizon_subbiome(str(bl["id"]), 60.0)
+		var prof: Dictionary = SUBBIOME_HORIZON_CANOPY_PROFILES.get(sb_id, {}) as Dictionary
+		if prof.is_empty() or float(prof.get("density", 0.0)) <= 0.01:
+			continue
+		var norm_bl: Dictionary = _normalize_canopy_patch_dict({
+			"id": "atlas_belt_%s" % str(bl["id"]),
+			"bounds_xz": [brect.position.x, brect.position.y, brect.end.x, brect.end.y],
+			"density": float(prof["density"]),
+			"canopy_height_m": float(prof["height_m"]),
+			"species_id": str(prof["species_id"]),
+			"age_variance": float(prof["age_variance"]),
+			"foliage_color": prof["color_a"],
+		})
+		if not norm_bl.is_empty():
+			norm_bl["sub_biome_id"] = sb_id
+			norm_bl["is_atlas_belt"] = true
+			_canopy_patches.append(norm_bl)
+
 
 func _sample_v07_canopy_patch_at(wx: float, wz: float, y: float, slope_grad: float) -> Dictionary:
-	if y < 6.0 or y > 228.0 or slope_grad > 0.72:
+	if y < 6.0 or y > 252.0 or slope_grad > 0.72:
 		return {"active": false, "density": 0.0, "canopy_height_m": 0.0, "dominant_species": 0}
 	var best_p: Dictionary = {}
 	var best_d: float = 0.0
 	for p: Dictionary in _canopy_patches:
+		if bool(p.get("is_atlas_belt", false)):
+			continue
 		var b: Array = p["bounds_xz"] as Array
 		if wx >= float(b[0]) and wx <= float(b[2]) and wz >= float(b[1]) and wz <= float(b[3]):
 			var dens: float = float(p["density"])
@@ -6063,6 +6374,7 @@ func _sample_v07_canopy_patch_at(wx: float, wz: float, y: float, slope_grad: flo
 		"dominant_species": int(best_p["dominant_species"]),
 		"age_variance": float(best_p["age_variance"]),
 		"foliage_color": best_p["foliage_color"],
+		"sub_biome_id": str(best_p.get("sub_biome_id", "coastal_saltmarsh_harbor")),
 	}
 
 
@@ -6074,21 +6386,22 @@ func _prepare_forest_instances(
 	az: float,
 	ridx: int
 ) -> Dictionary:
-	if _canopy_patches.is_empty():
+	if _canopy_patches.is_empty() and _forest_atlas_belts.is_empty():
 		return {}
 
-	var max_instances: int = 720 if ridx == 1 else 1040
+	var max_instances: int = 920 if ridx == 1 else 1320
 	var transforms: Array[Transform3D] = []
 	var inst_cols: PackedColorArray = PackedColorArray()
 	var n_verts: int = positions.size()
 	var stride: int = maxi(1, n_verts / (max_instances * 4))
 	var used_cells: Dictionary = {}
-	var cell_size_m: float = 16.0 if ridx == 1 else 28.0
+	var cell_size_m: float = 14.0 if ridx == 1 else 24.0
 
 	var band_120_450: int = 0
 	var band_450_1400: int = 0
 	var h_sum: float = 0.0
 	var sp_seen: Dictionary = {}
+	var sb_seen: Dictionary = {}
 
 	# Native vertices arrive in quadtree order. A coprime stride distributes
 	# the instance cap over every compass sector instead of exhausting it
@@ -6111,7 +6424,7 @@ func _prepare_forest_instances(
 		var wx: float = ax + lp.x
 		var wz: float = az + lp.z
 		var wy: float = lp.y
-		if wy < 8.0 or wy > 218.0:
+		if wy < 7.0 or wy > 255.0:
 			vi += stride
 			continue
 
@@ -6128,31 +6441,18 @@ func _prepare_forest_instances(
 			vi += stride
 			continue
 		var col_v: Color = colors[sample_index] if sample_index < colors.size() else Color.BLACK
-		if col_v.a >= 0.18:
+		if col_v.a >= 0.36:
 			vi += stride
 			continue
 
 		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.1)
 		var cp: Dictionary = _sample_v07_canopy_patch_at(wx, wz, wy, slope_grad)
-		if cp.is_empty() and _native_atmosphere and slope_grad < 0.62 and wy < 205.0:
-			# Beyond the surveyed capital, follow the native field's turf and
-			# moss albedo. Form cohesive multi-tone conifer & broadleaf forest stands
-			# framing ~30% open sunlit meadow glades.
-			var green := smoothstep(-0.015, 0.085, col_v.g - maxf(col_v.r, col_v.b))
-			var macro_grove := _v5_vnoise(wx, wz, 220.0, _world_seed + 419)
-			var stand_wet := _v5_vnoise(wx, wz, 96.0, _world_seed + 651)
-			var grove_signal := 0.58 * macro_grove + 0.42 * stand_wet
-			var density := green * smoothstep(-0.34, 0.36, grove_signal) * (1.0 - smoothstep(148.0, 205.0, wy))
-			var sp_col: Color
-			if wy >= 105.0:
-				sp_col = Color(0.11, 0.25, 0.14)
-			elif macro_grove > 0.15:
-				sp_col = Color(0.14, 0.34, 0.13)
-			else:
-				sp_col = Color(0.22, 0.39, 0.14)
-			cp = {"active": density > 0.12, "density": clampf(density * 1.24, 0.0, 0.94), "age_variance": 0.42,
-				"canopy_height_m": 11.4 + 2.4 * grove_signal, "dominant_species": 1 if wy < 105.0 else 2,
-				"foliage_color": sp_col}
+		if cp.is_empty() and slope_grad < 0.68:
+			# Beyond Greyharbor's authored belts, resolve continent-wide sub-biome
+			# canopy stands across all 12 sub-biomes (Forest, Alpine, Canyon, Marsh, Steppe, etc.).
+			cp = _resolve_horizon_subbiome_canopy(wx, wz, wy, slope_grad, col_v)
+		elif not cp.is_empty() and col_v.a >= 0.18:
+			cp = {"active": false}
 		if not bool(cp.get("active", false)):
 			vi += stride
 			continue
@@ -6173,14 +6473,14 @@ func _prepare_forest_instances(
 		var can_h: float = float(cp["canopy_height_m"])
 		var age_v: float = float(cp["age_variance"])
 		var h_var: float = lerpf(1.0 - age_v * 0.35, 1.0 + age_v * 0.35, _v5_hash2(gx + 17, gz - 9, _world_seed + 919))
-		var final_h: float = clampf(can_h * h_var, 3.2, 16.0)
+		var final_h: float = clampf(can_h * h_var, 3.2, 16.5)
 		var safe_top: float = _enforce_v5_sightline_clearance(wx, wz, wy + final_h)
 		if safe_top < wy + final_h - 0.25:
 			vi += stride
 			continue
 
 		used_cells[ckey] = true
-		var radius_scale: float = clampf(final_h * 1.04, 6.8, 12.8) * lerpf(0.84, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
+		var radius_scale: float = clampf(final_h * 1.06, 6.8, 13.4) * lerpf(0.84, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
 		var yaw: float = _v5_hash2(gx + 3, gz + 7, _world_seed + 997) * TAU
 		var basis: Basis = Basis(Vector3.UP, yaw).scaled(Vector3(radius_scale, final_h, radius_scale))
 		transforms.append(Transform3D(basis, Vector3(lp.x, lp.y - 0.65, lp.z)))
@@ -6194,6 +6494,9 @@ func _prepare_forest_instances(
 			band_450_1400 += 1
 		h_sum += final_h
 		sp_seen[int(cp["dominant_species"])] = true
+		var sb_k: String = str(cp.get("sub_biome_id", ""))
+		if not sb_k.is_empty():
+			sb_seen[sb_k] = true
 		vi += stride
 
 	if transforms.is_empty():
@@ -6208,6 +6511,11 @@ func _prepare_forest_instances(
 		if not active_sp.has(int(sc_k)):
 			active_sp.append(int(sc_k))
 	_last_forest_belt_stats["species_codes_active"] = active_sp
+	var active_sb: Array = _last_forest_belt_stats.get("sub_biomes_active", []) as Array
+	for sb_item: Variant in sb_seen.keys():
+		if not active_sb.has(str(sb_item)):
+			active_sb.append(str(sb_item))
+	_last_forest_belt_stats["sub_biomes_active"] = active_sb
 	var by_ring: Dictionary = _last_forest_belt_stats.get("by_ring", {}) as Dictionary
 	by_ring["ring_%d" % ridx] = {
 		"instances": transforms.size(),

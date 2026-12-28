@@ -206,6 +206,16 @@ var _catalog_uses_direct_mesh: Dictionary = {}
 var _catalog_pool_variants: Dictionary = {}
 var _catalog_mesh_cache: Dictionary = {}
 var _foliage_sim_time_s: float = 0.0
+var _player_trample_pos: Vector3 = Vector3(0.0, -10000.0, 0.0)
+
+
+func set_player_trample_position(player_pos: Vector3) -> void:
+	if not player_pos.is_finite():
+		return
+	_player_trample_pos = player_pos
+	for sm: ShaderMaterial in _foliage_wind_materials:
+		if sm != null:
+			sm.set_shader_parameter("player_world_pos", _player_trample_pos)
 
 
 ## Releases every shared scatter resource; the catalog directory survives like before.
@@ -597,6 +607,14 @@ func _create_flora_wind_material(use_grass_tex: bool, fill: float = 1.16) -> Sha
 	sm.set_shader_parameter("wind_gust_strength", 0.42 if use_grass_tex else 0.28)
 	sm.set_shader_parameter("flutter_amplitude_m", 0.045 if use_grass_tex else 0.032)
 	sm.set_shader_parameter("sim_time", _foliage_sim_time_s)
+	sm.set_shader_parameter("player_world_pos", _player_trample_pos)
+	sm.set_shader_parameter("player_trample_radius_m", 1.65 if use_grass_tex else 0.0)
+	sm.set_shader_parameter("player_trample_strength", 0.85 if use_grass_tex else 0.0)
+	sm.set_shader_parameter("terrain_normal_align", 0.70 if use_grass_tex else 0.20)
+	sm.set_shader_parameter("dither_fade_start_m", 55.0)
+	sm.set_shader_parameter("dither_fade_end_m", 68.0)
+	sm.set_shader_parameter("distance_dither_strength", 1.0 if use_grass_tex else 0.0)
+	sm.set_shader_parameter("biome_tint_variation", 0.14)
 	_foliage_wind_materials.append(sm)
 	return sm
 
@@ -791,15 +809,19 @@ func build_chunk_scatter(
 
 			var idx: int = pz * stride + px
 			var y_top: float = padded_heights[idx]
-			if y_top <= 0.6 or y_top >= 182.0:
+			if y_top <= 1.2 or y_top >= 182.0:
 				continue
 
 			if not local_masks.is_empty() and _point_in_mask_list(wx, wz, local_masks, 2.0):
 				continue
 
+			var h_l: float = padded_heights[idx - 1]
+			var h_r: float = padded_heights[idx + 1]
+			var h_d: float = padded_heights[idx - stride]
+			var h_u: float = padded_heights[idx + stride]
 			var max_step: float = maxf(
-				maxf(absf(y_top - padded_heights[idx - 1]), absf(y_top - padded_heights[idx + 1])),
-				maxf(absf(y_top - padded_heights[idx - stride]), absf(y_top - padded_heights[idx + stride]))
+				maxf(absf(y_top - h_l), absf(y_top - h_r)),
+				maxf(absf(y_top - h_d), absf(y_top - h_u))
 			)
 			if max_step > 1.6:
 				continue
@@ -810,8 +832,11 @@ func build_chunk_scatter(
 			var sc: float = 0.80 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 163) * 0.52
 			var off_x: float = (FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 173) - 0.5) * 0.9
 			var off_z: float = (FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 181) - 0.5) * 0.9
+			if not local_masks.is_empty() and _point_in_mask_list(wx + off_x, wz + off_z, local_masks, 2.0):
+				continue
 			if coverage != null and coverage.is_excluded(Vector3(wx + off_x, y_top, wz + off_z), 0.5):
 				continue
+			var ground_nrm: Vector3 = Vector3(h_l - h_r, 2.0 * cs, h_d - h_u).normalized()
 			var xform: Transform3D = Transform3D(
 				Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)),
 				Vector3(local_x + off_x, y_top, local_z + off_z)
@@ -824,18 +849,39 @@ func build_chunk_scatter(
 				or biome == FALLBACK.BIOME_ALPINE_SNOWPEAK
 			)
 			var tree_chance: float = 0.0
-			if y_top > 3.2 and y_top < 142.0 and max_step <= 1.05:
+			if y_top > 3.2 and y_top < 156.0 and max_step <= 1.15:
 				if local_masks.is_empty() or not _point_in_mask_list(wx, wz, local_masks, 6.5):
 					if biome == FALLBACK.BIOME_WHISPERING_FOREST:
-						tree_chance = 0.042
+						tree_chance = 0.115
 					elif biome == FALLBACK.BIOME_WILDFLOWER_MEADOW or biome == FALLBACK.BIOME_MARSH_FEN:
-						tree_chance = 0.020
+						tree_chance = 0.056
 					elif biome == FALLBACK.BIOME_COASTAL_BAY or biome == FALLBACK.BIOME_HIGHLAND_STEPPE:
-						tree_chance = 0.015
+						tree_chance = 0.036
 					elif biome == FALLBACK.BIOME_TERRACOTTA_CANYON or biome == FALLBACK.BIOME_ALPINE_SNOWPEAK:
-						tree_chance = 0.009
+						tree_chance = 0.026
 					elif biome == FALLBACK.BIOME_BASALT_GORGE:
-						tree_chance = 0.005
+						tree_chance = 0.016
+
+			var shrub_span: float = 0.088
+			var grass_span: float = 0.52
+			if biome == FALLBACK.BIOME_WHISPERING_FOREST or biome == FALLBACK.BIOME_WILDFLOWER_MEADOW or biome == FALLBACK.BIOME_MARSH_FEN:
+				shrub_span = 0.105
+				grass_span = 0.58
+			elif biome == FALLBACK.BIOME_HIGHLAND_STEPPE:
+				shrub_span = 0.068
+				grass_span = 0.56
+			elif biome == FALLBACK.BIOME_TERRACOTTA_CANYON or biome == FALLBACK.BIOME_BASALT_GORGE:
+				shrub_span = 0.052
+				grass_span = 0.26
+			elif biome == FALLBACK.BIOME_ALPINE_SNOWPEAK:
+				shrub_span = 0.058
+				grass_span = 0.30
+
+			var tree_end: float = 0.016 + tree_chance
+			var boulder_end: float = tree_end + 0.036
+			var outcrop_end: float = boulder_end + 0.024
+			var shrub_end: float = outcrop_end + shrub_span
+			var grass_end: float = minf(0.96, shrub_end + grass_span)
 
 			if roll < 0.016 and (rocky_biome or max_step >= 0.85):
 				var ore_col: Color = Color(0.55, 0.64, 0.74, 1.0)
@@ -844,7 +890,7 @@ func build_chunk_scatter(
 				elif biome == FALLBACK.BIOME_BASALT_GORGE or biome == FALLBACK.BIOME_COASTAL_BAY:
 					ore_col = Color(0.36, 0.56, 0.62, 1.0)
 				ores.append({"xform": xform, "color": ore_col})
-			elif roll < 0.016 + tree_chance:
+			elif roll < tree_end:
 				var tkey: String = _resolve_tree_pool_key(biome)
 				var t_sc: float = 0.88 + FALLBACK.hash_2d(seed_lo, seed_hi, gx, gz, 197) * 0.58
 				var t_xf: Transform3D = Transform3D(
@@ -858,23 +904,28 @@ func build_chunk_scatter(
 					"xform": t_xf,
 					"color": FALLBACK.tree_canopy_color(biome, shade_v),
 				})
-			elif roll < 0.088:
+			elif roll < boulder_end:
 				var bkey: String = _resolve_boulder_pool_key(biome)
 				if not boulder_buckets.has(bkey):
 					boulder_buckets[bkey] = []
 				(boulder_buckets[bkey] as Array).append({"xform": xform, "color": FALLBACK.rock_color(biome)})
-			elif roll < 0.118:
+			elif roll < outcrop_end:
 				outcrops.append({"xform": xform, "color": FALLBACK.rock_color(biome).lightened(0.08)})
-			elif roll < 0.155 and y_top > 2.6 and y_top < 146.0:
+			elif roll < shrub_end and y_top > 2.4 and y_top < 152.0:
 				var skey: String = _resolve_shrub_pool_key(biome)
 				if not shrub_buckets.has(skey):
 					shrub_buckets[skey] = []
 				(shrub_buckets[skey] as Array).append({"xform": xform, "color": FALLBACK.tuft_color(biome).darkened(0.06)})
-			elif roll < 0.255 and y_top > 2.6 and y_top < 156.0:
+			elif roll < grass_end and y_top > 2.0 and y_top < 164.0 and max_step <= 1.2:
 				var gkey: String = _resolve_grass_pool_key(biome)
 				if not tuft_buckets.has(gkey):
 					tuft_buckets[gkey] = []
-				(tuft_buckets[gkey] as Array).append({"xform": xform, "color": FALLBACK.tuft_color(biome)})
+				var align_q := Quaternion(Vector3.UP, ground_nrm)
+				var g_xf: Transform3D = Transform3D(
+					Basis(align_q) * Basis(Vector3.UP, yaw).scaled(Vector3(sc * 1.18, sc * 1.05, sc * 1.18)),
+					Vector3(local_x + off_x, y_top - 0.03, local_z + off_z)
+				)
+				(tuft_buckets[gkey] as Array).append({"xform": g_xf, "color": FALLBACK.tuft_color(biome)})
 
 	var total_count: int = 0
 	for bkey_v: Variant in boulder_buckets.keys():
@@ -975,7 +1026,11 @@ func _attach_scatter_multimesh(
 	mmi.multimesh = mm
 	if _scatter_materials.has(mesh_key) and _scatter_materials[mesh_key] != null:
 		mmi.material_override = _scatter_materials[mesh_key] as Material
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mesh_key.begins_with("grass_") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var is_grass: bool = mesh_key.begins_with("grass_") or node_name.contains("Grass")
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_grass else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if is_grass:
+		mmi.visibility_range_begin = 0.0
+		mmi.visibility_range_end = 68.0
 	parent_node.add_child(mmi)
 	return items.size()
 
