@@ -41,7 +41,7 @@ const ASSET_NAME_EN = 'Meadow Wooly Bell Sheep';
 const ASSET_LORE_ZH =
   '漫步于晨星王国野花草甸间的温顺绒毛绵羊。蓬松卷曲的奶油云朵般羊毛衬托着炭褐脸庞与微弯象牙小角，绯红织带项圈下悬着一枚清脆的黄铜牧铃。';
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'brass', 'scale', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'brass', 'scale', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'caprid_ovid',
@@ -57,15 +57,16 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.88, 0.64, 0.22]),
 });
 
+// head pivot [0, 26, 14]; recessed Option-B cornea at x=±3 (brow at x=±4), y=30..31, z=24..25
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-5 * VS, 4 * VS, 10 * VS]),
-      max: Object.freeze([-3 * VS, 6 * VS, 12 * VS]),
+      min: Object.freeze([-3 * VS, 4 * VS, 10 * VS]),
+      max: Object.freeze([-2 * VS, 6 * VS, 12 * VS]),
     }),
-    center: Object.freeze([-4 * VS, 5 * VS, 11 * VS]),
+    center: Object.freeze([-2.5 * VS, 5 * VS, 11 * VS]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
@@ -78,9 +79,9 @@ export const EYE_SOCKETS = Object.freeze([
     bone: 'head',
     bounds: Object.freeze({
       min: Object.freeze([3 * VS, 4 * VS, 10 * VS]),
-      max: Object.freeze([5 * VS, 6 * VS, 12 * VS]),
+      max: Object.freeze([4 * VS, 6 * VS, 12 * VS]),
     }),
-    center: Object.freeze([4 * VS, 5 * VS, 11 * VS]),
+    center: Object.freeze([3.5 * VS, 5 * VS, 11 * VS]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
@@ -141,6 +142,14 @@ const SHEEP_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.18, 0.18], ry: [-0.2, 0.2], rz: [-0.12, 0.12], bend: 0.28 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.65], ry: [-0.46, 0.46], rz: [-0.2, 0.2], bend: 0.82 }),
   tail: jointLimits('tail', false, { rx: [-0.36, 0.42], ry: [-0.45, 0.45], rz: [-0.24, 0.24], bend: 0.58 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
 });
 
 export const VARIANT_MATRIX = Object.freeze([
@@ -331,8 +340,8 @@ export function buildMeadowWoolyBellSheepVisual(ctx = {}) {
         ellipsoid(0, 21.0, -21.8, 3.2, 3.2, 2.8, (x, y, z, _nx, ny) => woolTone(pal, x, y, z, ny), 'fur');
       });
 
-      // 3. Wool neck, dark charcoal face, cloud crown puff, ears, ivory hornlets & eyes (3 draws)
-      part('head', 'torso', [0, 26, 14], [-14, 18, 10], [14, 42, 34], 'fur', ({ sweep, ellipsoid, rod, point }) => {
+      // 3. Wool neck, dark charcoal face, cloud crown puff, ears, ivory hornlets & recessed Option-B eyes
+      part('head', 'torso', [0, 26, 14], [-14, 18, 10], [14, 42, 34], 'fur', ({ sweep, ellipsoid, rod, point, clear }) => {
         // Fluffy wool neck column joining solidly into torso collar
         sweep(
           [
@@ -384,34 +393,53 @@ export function buildMeadowWoolyBellSheepVisual(ctx = {}) {
           drawCurvedHornlet(rod, s, pal);
         }
 
-        // Symmetric bright amber horizontal-pupil eyes proud on dark face
-        drawSymmetricLateralEyes(point, {
-          xInner: 3,
-          xOuter: 5,
-          yEven: 30,
-          zEven: 24,
-          iris: pal.eyeIris,
-          pupil: pal.eyePupil,
-          glint: pal.eyeGlint,
-          mat: 'eye_cornea',
-        });
+        // Recessed brow-protected Option-B amber horizontal-pupil eyes (cornea at x=±3, brow overhang at x=±4)
+        for (const s of [-1, 1]) {
+          for (let dy = 0; dy <= 1; dy += 1) {
+            for (let dz = 0; dz <= 1; dz += 1) {
+              clear(s * 4, 30 + dy, 24 + dz);
+              clear(s * 5, 30 + dy, 24 + dz);
+              point(s * 2, 30 + dy, 24 + dz, 0x3b2f28, 'eyelid_skin');
+              const col = (dy === 1 && dz === 1) ? pal.eyeGlint : (dy === 0 && dz === 1) ? pal.eyePupil : pal.eyeIris;
+              point(s * 3, 30 + dy, 24 + dz, col, 'eye_cornea');
+            }
+          }
+          for (let dz = -1; dz <= 2; dz += 1) {
+            point(s * 3, 32, 24 + dz, 0x3b2f28, 'eyelid_skin');
+            point(s * 4, 32, 24 + dz, pal.faceDark, 'fur');
+            if (dz >= 0 && dz <= 1) {
+              point(s * 3, 29, 24 + dz, 0x3b2f28, 'eyelid_skin');
+              point(s * 4, 29, 24 + dz, pal.faceDark, 'fur');
+            }
+          }
+          for (let dy = 0; dy <= 1; dy += 1) {
+            point(s * 3, 30 + dy, 23, 0x3b2f28, 'eyelid_skin');
+            point(s * 3, 30 + dy, 26, 0x3b2f28, 'eyelid_skin');
+            point(s * 4, 30 + dy, 23, pal.faceDark, 'fur');
+          }
+        }
       });
 
-      // 4-7. Slender dark-charcoal sheep legs with fluffy upper fleece cuffs & cloven hooves (8 draws)
+      // 4-11. True 2-segment articulated sheep legs (`upper -> lower`) tucked cleanly inside fleece!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 11], [false, -11]]) {
+        for (const [front, zBase] of [[true, 10], [false, -11]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * 6;
+          const xHip = s * 5.2;
+          const pivotX = s * 5;
+          const kneeY = front ? 11 : 12;
+          const kneeZ = zBase + (front ? 0.3 : -0.8);
           const xLo = s < 0 ? -12 : 0;
           const xHi = s < 0 ? 0 : 12;
-          part(`leg_${tag}`, 'torso', [xHip, 19, zBase], [xLo, 0, zBase - 6], [xHi, 26, zBase + 6], 'fur', ({ limb, ellipsoid, point }) => {
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 19, zBase], [xLo, kneeY - 3, zBase - 6], [xHi, 23, zBase + 6], 'fur', ({ limb, ellipsoid }) => {
+            // Rounded shoulder/hip wool ball embedded cleanly inside fleece torso
+            ellipsoid(xHip, 19, zBase, 3.0, 3.0, 3.2, (x, y, z, _nx, ny) => woolTone(pal, x, y, z, ny), 'fur');
             limb(
               [
-                { x: xHip, y: 22, z: zBase, rxLat: 3.6, rxMed: 3.2, rFront: 3.8, rBack: 4.0 },
-                { x: xHip, y: 14, z: zBase + (front ? 0.4 : -1.2), rxLat: 2.5, rxMed: 2.3, rFront: 2.6, rBack: 2.8 },
-                { x: xHip, y: 8, z: zBase + (front ? 0.2 : -0.8), rxLat: 1.8, rxMed: 1.7, rFront: 1.9, rBack: 2.0 },
-                { x: xHip, y: 3, z: zBase, rxLat: 1.7, rxMed: 1.6, rFront: 1.8, rBack: 1.8 },
+                { x: xHip, y: 20, z: zBase, rxLat: 3.0, rxMed: 2.8, rFront: 3.1, rBack: 3.3 },
+                { x: xHip, y: 15, z: zBase + (front ? 0.2 : -0.4), rxLat: 2.5, rxMed: 2.4, rFront: 2.6, rBack: 2.7 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 1.9, rxMed: 1.8, rFront: 2.0, rBack: 2.1 },
               ],
               (x, y, z) => ({
                 color: y >= 14 ? woolTone(pal, x, y, z, 0.2) : pal.legDark(x, y, z),
@@ -419,8 +447,18 @@ export function buildMeadowWoolyBellSheepVisual(ctx = {}) {
               }),
               { sideSign: s, capStart: true, capEnd: true },
             );
-            // Fluffy rounded wool trouser cuff hugging upper knee
-            ellipsoid(xHip, 17.5, zBase, 3.6, 3.8, 3.6, (x, y, z, _nx, ny) => woolTone(pal, x, y, z, ny), 'fur');
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [xLo, 0, zBase - 6], [xHi, kneeY + 3, zBase + 6], 'fur', ({ limb, point }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 1.9, rxMed: 1.8, rFront: 2.0, rBack: 2.1 },
+                { x: xHip, y: 7, z: zBase + (front ? 0.1 : -0.6), rxLat: 1.7, rxMed: 1.6, rFront: 1.8, rBack: 1.9 },
+                { x: xHip, y: 3, z: zBase, rxLat: 1.7, rxMed: 1.6, rFront: 1.8, rBack: 1.8 },
+              ],
+              (x, y, z) => ({ color: pal.legDark(x, y, z), mat: 'fur' }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
             drawClovenHoof(point, xHip, zBase, {
               hoofDark: pal.hoofDark,
               hoofRim: pal.hoofRim,
@@ -562,7 +600,7 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VS,
     heightMeters: 0.836,
     bodyLengthMeters: 1.276,
-    liveRigDrawCalls: 15,
+    liveRigDrawCalls: 19,
     plainNamingVerified: true,
     sockets: SOCKETS,
     colliders: COLLIDERS,

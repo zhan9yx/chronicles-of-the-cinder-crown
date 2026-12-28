@@ -33,7 +33,7 @@ export const POLITY_ID = 'concord_emerald_bough';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'brass', 'ashlar', 'emissive_rune', 'eye_luminous']);
+const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'brass', 'ashlar', 'emissive_rune', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'cervidae_primordial_warden',
@@ -49,16 +49,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.28, 0.98, 0.68]),
 });
 
+// head pivot [0, 44, 22]; recessed Option-B lateral emerald eyes R x=4, L x=-5, y=58..59, z=32..33
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.204, 0.442, 0.34]),
-      max: Object.freeze([-0.136, 0.51, 0.476]),
+      min: Object.freeze([-5 * VS, 14 * VS, 10 * VS]),
+      max: Object.freeze([-4 * VS, 16 * VS, 12 * VS]),
     }),
-    center: Object.freeze([-0.17, 0.476, 0.408]),
-    facing: Object.freeze([-0.28, 0.05, 0.96]),
+    center: Object.freeze([-4.5 * VS, 15 * VS, 11 * VS]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Slit',
     irisHex: '#3bf09c',
@@ -69,11 +70,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.136, 0.442, 0.34]),
-      max: Object.freeze([0.204, 0.51, 0.476]),
+      min: Object.freeze([4 * VS, 14 * VS, 10 * VS]),
+      max: Object.freeze([5 * VS, 16 * VS, 12 * VS]),
     }),
-    center: Object.freeze([0.17, 0.476, 0.408]),
-    facing: Object.freeze([0.28, 0.05, 0.96]),
+    center: Object.freeze([4.5 * VS, 15 * VS, 11 * VS]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Slit',
     irisHex: '#3bf09c',
@@ -177,6 +178,14 @@ const WARDEN_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.18, 0.2], ry: [-0.2, 0.2], rz: [-0.12, 0.12], bend: 0.28 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.46], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.68 }),
   tail: jointLimits('tail', false, { rx: [-0.34, 0.34], ry: [-0.4, 0.4], rz: [-0.18, 0.18], bend: 0.52 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
 });
 
 function buildWardenProfile() {
@@ -238,13 +247,22 @@ function attachWardenMotion(handle) {
         r.x = 0.1 * Math.sin(t * 2.1);
         r.y = 0.2 * Math.sin(t * 1.7);
       } else if (name.startsWith('leg_')) {
+        const isLower = name.endsWith('_lower');
+        const isDiagA = name.startsWith('leg_FL') || name.startsWith('leg_BR');
+        const phase = isDiagA ? 0 : Math.PI;
         if (isMove) {
-          const phase = name === 'leg_FL' || name === 'leg_BR' ? 0 : Math.PI;
-          r.x = (clip === 'run' ? 0.42 : 0.24) * Math.sin(t * spd + phase);
+          const swing = Math.sin(t * spd + phase);
+          if (isLower) {
+            r.x = -(clip === 'run' || clip === 'attack_charge' ? 0.52 : 0.30) * Math.max(0, -swing);
+          } else {
+            r.x = (clip === 'run' || clip === 'attack_charge' ? 0.42 : 0.24) * swing;
+          }
         } else if (clip === 'attack') {
-          if (name.startsWith('leg_F')) r.x = -0.24 * Math.sin(actionT * 4.8);
+          if (name.startsWith('leg_F')) {
+            r.x = isLower ? -0.30 * Math.max(0, Math.sin(actionT * 4.8)) : -0.24 * Math.sin(actionT * 4.8);
+          }
         } else if (clip === 'sleep') {
-          r.x = name.startsWith('leg_F') ? 0.28 : -0.24;
+          r.x = isLower ? -0.42 : (name.startsWith('leg_F') ? 0.28 : -0.24);
         }
       }
 
@@ -341,8 +359,8 @@ export function buildEmeraldAntlerForestWardenVisual(ctx = {}) {
         );
       });
 
-      // 2. Proud ancient stag head centered on HC = -0.5 + towering golden-tipped antlers cradling emerald forest-heart rune (3 draws: timber, brass, emissive_rune)
-      part('head', 'torso', [0, 44, 22], [-34, 34, 10], [34, 98, 46], 'timber', ({ sweep, ellipsoid, rod, box, placeSymmetricEyePair }) => {
+      // 2. Proud ancient stag head centered on HC = -0.5 + towering golden-tipped antlers cradling emerald forest-heart rune
+      part('head', 'torso', [0, 44, 22], [-34, 34, 10], [34, 98, 46], 'timber', ({ sweep, ellipsoid, rod, box, recessedEyePair }) => {
         // Tall noble arched ironwood neck sweeping cleanly out of the silver foliage mane
         sweep(
           [
@@ -499,25 +517,20 @@ export function buildEmeraldAntlerForestWardenVisual(ctx = {}) {
         box(-4, 84, 27, 3, 85, 29, pal.antlerTip, 'brass');
         box(-3, 86, 27, 2, 86, 29, pal.antlerGold, 'brass');
 
-        // Sculpted dark ironwood brow arches framing deeply socketed jade eyes!
-        for (const s of [-1, 1]) {
-          ellipsoid(HC + s * 4.4, 60.8, 32.6, 2.2, 1.0, 2.0, pal.barkMoss, 'timber');
-        }
-
-        // Luminous symmetric jade eyes (`emissive_rune`, exact L/R mirror on x = -6..-5 and x = 4..5!)
-        placeSymmetricEyePair({
-          xEven: 4,
+        // Recessed brow-guarded Option-B lateral jade stag eyes (R x=4, L x=-5, y=58..59, z=32..33)
+        // Framed beneath dark mossy ironwood brow ridges so overhang == 0 vox and nocturnal blink is clean!
+        recessedEyePair({
+          xCorneaPos: 4,
           yEven: 58,
           zEven: 32,
-          width: 2,
-          height: 2,
-          depth: 4,
-          face: 'z',
-          mirrorAroundHalf: true,
+          face: 'x',
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'eye_luminous',
+          eyelidHex: 0x25382a,
+          browHex: pal.barkMoss,
+          browMat: 'timber',
+          mat: 'eye_cornea',
         });
       });
 
@@ -546,33 +559,49 @@ export function buildEmeraldAntlerForestWardenVisual(ctx = {}) {
         }
       });
 
-      // 4-7. Tall regal ironwood ungulate legs with flared moss fetlocks & cloven stone-keratin hooves at y = 0..2 (2 draws each: timber, ashlar)
+      // 4-11. True 2-segment articulated ironwood stag legs (`upper -> lower`) socketed deep INSIDE torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 17], [false, -17]]) {
+        for (const [front, zBase] of [[true, 16], [false, -16]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * 6.8;
-          part(`leg_${tag}`, 'torso', [xHip, 34, zBase], [xHip - 6, 0, zBase - 10], [xHip + 6, 46, zBase + 10], 'timber', ({ limb, ellipsoid, box }) => {
+          const xHip = s * 6.0;
+          const pivotX = s * 6;
+          const pivotY = front ? 38 : 37;
+          const kneeY = front ? 19 : 20;
+          const kneeZ = zBase + (front ? 0.6 : -3.4);
+          const xLo = Math.floor(xHip - 5);
+          const xHi = Math.ceil(xHip + 5);
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, pivotY, zBase], [xLo, kneeY - 3, zBase - 9], [xHi, pivotY + 5, zBase + 8], 'timber', ({ limb, ellipsoid }) => {
+            ellipsoid(xHip, pivotY, zBase, 3.6, 3.8, 4.2, (x, y, z) => pal.barkMoss(x, y, z), 'timber');
             limb(
               [
-                { x: xHip, y: front ? 38.5 : 40.5, z: zBase, rxLat: 4.8, rxMed: 4.0, rFront: 5.4, rBack: 6.2 },
-                { x: xHip, y: 27.5, z: zBase + (front ? 1.2 : -5.4), rxLat: 3.4, rxMed: 2.9, rFront: 3.8, rBack: 4.2 },
-                { x: xHip, y: 15.0, z: zBase + (front ? 0.6 : -3.4), rxLat: 2.5, rxMed: 2.3, rFront: 2.7, rBack: 3.0 },
-                { x: xHip, y: 5.5, z: zBase + (front ? 0.8 : -0.6), rxLat: 2.7, rxMed: 2.5, rFront: 2.9, rBack: 3.2 },
+                { x: xHip, y: pivotY + 1, z: zBase, rxLat: 3.6, rxMed: 3.3, rFront: 4.4, rBack: 4.8 },
+                { x: xHip, y: 28, z: zBase + (front ? 0.8 : -2.8), rxLat: 3.0, rxMed: 2.7, rFront: 3.4, rBack: 3.8 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 2.5, rxMed: 2.3, rFront: 2.7, rBack: 3.0 },
               ],
               (x, y, z) => ({
-                color: y >= 32
-                  ? pal.barkMoss(x, y, z)
-                  : y >= 18
-                    ? pal.barkMain(x, y, z)
-                    : lerpHex(0x261f1a, 0x66513c, y / 18),
+                color: y >= 32 ? pal.barkMoss(x, y, z) : pal.barkMain(x, y, z),
                 mat: 'timber',
               }),
               { sideSign: s, capStart: true, capEnd: true },
             );
-            // Flared mossy ironwood pastern/fetlock collar
-            ellipsoid(xHip, 4.4, zBase + 0.6, 3.3, 1.9, 3.5, pal.barkMoss, 'timber');
-            // Cloven stone-keratin armored hooves grounded solidly y = 0..2 for LOD1 minY === 0!
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [xLo, 0, zBase - 9], [xHi, kneeY + 4, zBase + 9], 'timber', ({ limb, ellipsoid, box }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 2.5, rxMed: 2.3, rFront: 2.7, rBack: 2.9 },
+                { x: xHip, y: 12, z: zBase + (front ? 0.5 : -2.2), rxLat: 2.4, rxMed: 2.2, rFront: 2.6, rBack: 2.8 },
+                { x: xHip, y: 5.5, z: zBase + (front ? 0.6 : -0.6), rxLat: 2.6, rxMed: 2.4, rFront: 2.8, rBack: 3.0 },
+              ],
+              (x, y, z) => ({
+                color: y >= 16 ? pal.barkMain(x, y, z) : lerpHex(0x261f1a, 0x66513c, y / 16),
+                mat: 'timber',
+              }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+            ellipsoid(xHip, 4.4, zBase + 0.6, 3.2, 1.9, 3.4, pal.barkMoss, 'timber');
             box(xHip - 3, 0, zBase - 2, xHip + 3, 2, zBase + 4, (x, y, z) => (
               y === 2 || z >= zBase + 3 ? pal.hoofRim(x, y, z) : pal.hoofDark(x, y, z)
             ), 'ashlar');
@@ -619,7 +648,7 @@ export const ASSET_ENTRY = buildPrimordialEntry({
   declaredPrimitives: 118,
   declaredVertices: 5900,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 14,
+  liveRigDrawCalls: 18,
   tags: ['fauna', 'monster', 'mini_boss', 'primordial', 'forest', 'stag', 'quadruped', BIOME_ID],
   discoveryMeta: Object.freeze({
     schemaVersion: 1,

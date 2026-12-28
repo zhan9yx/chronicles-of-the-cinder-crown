@@ -409,6 +409,58 @@ function createSculptHelpers(srcGrid, lo, defaultMat, allowedSet, assetId) {
     }
   };
 
+  // Recessed brow-protected Option-B lateral eyes mirrored around continuous x = 0.0 (SYM_CX = -0.5).
+  const recessedSymEyes = ({
+    xCorneaPos,
+    yEven,
+    zEven,
+    irisHex,
+    glintHex,
+    pupilHex = 0x120d0a,
+    eyelidHex = 0x2b1e17,
+    browHex = null,
+    browMat = 'fur',
+    mat = 'eye_cornea',
+    lidMat = 'eyelid_skin',
+  }) => {
+    const mk = checkMat(mat);
+    const lm = checkMat(lidMat);
+    const bm = browHex != null ? checkMat(browMat) : null;
+    const xR = Math.round(xCorneaPos);
+    const xL = mirrorX(xR);
+    for (const [xC, outDir] of [[xR, 1], [xL, -1]]) {
+      const xOut = xC + outDir;
+      const xBack = xC - outDir;
+      for (let dy = 0; dy <= 1; dy += 1) {
+        for (let dz = 0; dz <= 1; dz += 1) {
+          clearBox(xOut, yEven + dy, zEven + dz, xOut + outDir, yEven + dy, zEven + dz);
+          point(xBack, yEven + dy, zEven + dz, eyelidHex, lm);
+        }
+      }
+      for (let dy = 0; dy <= 1; dy += 1) {
+        for (let dz = 0; dz <= 1; dz += 1) {
+          let col = irisHex;
+          if (dy === 1 && dz === 1) col = glintHex;
+          else if (dy === 0 && dz === 1) col = pupilHex;
+          point(xC, yEven + dy, zEven + dz, col, mk);
+        }
+      }
+      for (let dz = -1; dz <= 2; dz += 1) {
+        point(xC, yEven + 2, zEven + dz, eyelidHex, lm);
+        point(xOut, yEven + 2, zEven + dz, browHex ?? eyelidHex, bm ?? lm);
+        if (dz >= 0 && dz <= 1) {
+          point(xC, yEven - 1, zEven + dz, eyelidHex, lm);
+          point(xOut, yEven - 1, zEven + dz, browHex ?? eyelidHex, bm ?? lm);
+        }
+      }
+      for (let dy = 0; dy <= 1; dy += 1) {
+        point(xC, yEven + dy, zEven - 1, eyelidHex, lm);
+        point(xC, yEven + dy, zEven + 2, eyelidHex, lm);
+        point(xOut, yEven + dy, zEven - 1, browHex ?? eyelidHex, bm ?? lm);
+      }
+    }
+  };
+
   // Exact symmetric X shifting so loftAnatomical spans mirror-symmetrically around x = 0.0.
   const shiftPoint = Object.assign(
     (x, y, z, col, mat, t) => {
@@ -466,6 +518,7 @@ function createSculptHelpers(srcGrid, lo, defaultMat, allowedSet, assetId) {
     rod,
     symRod,
     symEyes,
+    recessedSymEyes,
     mirrorX,
     loft,
     sweep,
@@ -541,6 +594,7 @@ export function buildMythicMountRig({
   limits,
   materialKeys,
   saddleSocket,
+  mountSaddleSocket = null,
   eyeSockets = null,
   expressionSpec = null,
   speciesTaxonomy = null,
@@ -623,13 +677,21 @@ export function buildMythicMountRig({
   handle.materialKeys = explicitKeys;
   handle.availableActions = availableActions;
   handle.saddleSocket = saddleSocket;
+  if (mountSaddleSocket) handle.mountSaddleSocket = mountSaddleSocket;
   if (eyeSockets) handle.eyeSockets = eyeSockets;
   if (expressionSpec) handle.expressionSpec = expressionSpec;
   if (speciesTaxonomy) handle.speciesTaxonomy = speciesTaxonomy;
+  if (handle.joints?.mount_saddle_attachment) {
+    handle.joints.mount_saddle_attachment.userData = {
+      ...(handle.joints.mount_saddle_attachment.userData || {}),
+      isMountSaddle: true,
+    };
+  }
   if (handle.object3D) {
     handle.object3D.userData = handle.object3D.userData || {};
     handle.object3D.userData.rawPruned = unionReport.floating;
     handle.object3D.userData.saddleSocket = saddleSocket;
+    if (mountSaddleSocket) handle.object3D.userData.mountSaddleSocket = mountSaddleSocket;
   }
   return handle;
 }
@@ -693,6 +755,7 @@ export function buildMythicMountEntry(cfg) {
     tags,
     combatStats,
     saddleSocket,
+    mountSaddleSocket = null,
     sockets,
     motionProfile,
     motionFit = undefined,
@@ -801,6 +864,13 @@ export function buildMythicMountEntry(cfg) {
     handle.speciesTaxonomy = speciesTaxonomy;
     handle.eyeSockets = eyeSockets;
     handle.saddleSocket = saddleSocket;
+    if (mountSaddleSocket) {
+      handle.mountSaddleSocket = mountSaddleSocket;
+      if (handle.object3D) {
+        handle.object3D.userData = handle.object3D.userData || {};
+        handle.object3D.userData.mountSaddleSocket = mountSaddleSocket;
+      }
+    }
     handle.discoveryMeta = discoveryMeta;
     return handle;
   };
@@ -834,6 +904,7 @@ export function buildMythicMountEntry(cfg) {
     i18nLoreKey: discoveryMeta.i18nLoreKey,
     iconRecipe,
     saddleSocket,
+    ...(mountSaddleSocket ? { mountSaddleSocket } : {}),
     creatureMeta: Object.freeze({
       rigCategory,
       sizeTier,
@@ -841,6 +912,7 @@ export function buildMythicMountEntry(cfg) {
       liveRigDrawCalls,
       plainNamingVerified: true,
       saddleSocket,
+      ...(mountSaddleSocket ? { mountSaddleSocket } : {}),
       sockets,
       colliders,
       animateStates: availableActions,

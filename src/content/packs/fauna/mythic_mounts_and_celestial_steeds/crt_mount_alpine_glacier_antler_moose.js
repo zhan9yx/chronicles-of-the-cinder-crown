@@ -31,7 +31,7 @@ export const BIOME_ID = 'alpine_frost_ridge';
 export const POLITY_ID = 'marches_ironthorn';
 const VS = 0.032;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'timber', 'brass', 'ice', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'timber', 'brass', 'ice', 'emissive_rune', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'cervid_alpine_bull_moose',
@@ -47,17 +47,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.92, 0.64, 0.2]),
 });
 
-// head pivot [0, 41, 17]; eye R at x=4..5, y=56..57, z=28..29 -> exact L mirror x=-6..-5
+// head pivot [0, 41, 17]; recessed Option-B cornea R at x=4, L at x=-5, y=56..57, z=28..29
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-6 * VS, 15 * VS, 11 * VS]),
+      min: Object.freeze([-5 * VS, 15 * VS, 11 * VS]),
       max: Object.freeze([-4 * VS, 17 * VS, 13 * VS]),
     }),
-    center: Object.freeze([-5 * VS, 16 * VS, 12 * VS]),
-    facing: Object.freeze([-0.82, 0.0, 0.57]),
+    center: Object.freeze([-4.5 * VS, 16 * VS, 12 * VS]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
     irisHex: '#e39a24',
@@ -69,10 +69,10 @@ export const EYE_SOCKETS = Object.freeze([
     bone: 'head',
     bounds: Object.freeze({
       min: Object.freeze([4 * VS, 15 * VS, 11 * VS]),
-      max: Object.freeze([6 * VS, 17 * VS, 13 * VS]),
+      max: Object.freeze([5 * VS, 17 * VS, 13 * VS]),
     }),
-    center: Object.freeze([5 * VS, 16 * VS, 12 * VS]),
-    facing: Object.freeze([0.82, 0.0, 0.57]),
+    center: Object.freeze([4.5 * VS, 16 * VS, 12 * VS]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
     irisHex: '#e39a24',
@@ -122,14 +122,32 @@ const MOOSE_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.18, 0.18], ry: [-0.2, 0.2], rz: [-0.12, 0.12], bend: 0.26 }),
   head: jointLimits('head', false, { rx: [-0.38, 0.54], ry: [-0.46, 0.46], rz: [-0.2, 0.2], bend: 0.74 }),
   tail: jointLimits('tail', false, { rx: [-0.32, 0.36], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.52 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  mount_saddle_attachment: jointLimits('mount_saddle_attachment', false, { rx: [0, 0], ry: [0, 0], rz: [0, 0] }),
 });
 
 export const SADDLE_SOCKET = createBoneAlignedSaddleSocket(
   'torso',
-  [0, 12 * VS, 0.5 * VS],
-  Number((49 * VS).toFixed(4)),
-  'Fur-trimmed Ironthorn carved timber pack-saddle seat nestled behind the massive bull shoulder hump.',
+  [0, 11.5 * VS, 0.5 * VS],
+  Number((47.5 * VS).toFixed(4)),
+  'Fur-trimmed Ironthorn contoured highland pack-saddle nestled flush behind the bull shoulder hump.',
 );
+
+export const MOUNT_SADDLE_SOCKET = Object.freeze({
+  anchorLocal: Object.freeze([0, Number((45.5 * VS).toFixed(4)), Number((-0.5 * VS).toFixed(4))]),
+  backLengthM: Number((16 * VS).toFixed(4)),
+  torsoWidthM: Number((21 * VS).toFixed(4)),
+  girthHeightM: Number((21 * VS).toFixed(4)),
+  mountClass: 'cervid',
+  humpType: 'shoulder_hump',
+});
 
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
@@ -236,12 +254,12 @@ export function buildAlpineGlacierAntlerMooseVisual(ctx = {}) {
     limits: MOOSE_LIMITS,
     materialKeys: MATERIAL_KEYS,
     saddleSocket: SADDLE_SOCKET,
+    mountSaddleSocket: MOUNT_SADDLE_SOCKET,
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: deep-umber bull moose + silver-wolf fur trim ('fur'), Ironthorn blanket ('fabric'),
-      //    carved timber pack-saddle frame ('timber'), hanging brass trail bell & stirrups ('brass') = 4 draws
-      part('torso', 'root', [0, 36, 0], [-16, 18, -28], [16, 62, 28], 'fur', ({ loft, symPoint, bridge, ring, point }) => {
+      // 1. Torso: 100% solid bare wild bull moose body + shaggy dorsal shoulder hump ('fur')
+      part('torso', 'root', [0, 36, 0], [-16, 18, -28], [16, 62, 28], 'fur', ({ loft, symPoint }) => {
         loft(
           profile,
           -22,
@@ -264,137 +282,143 @@ export function buildAlpineGlacierAntlerMooseVisual(ctx = {}) {
             }
           }
         }
-
-        // Ironthorn woven wool saddle-blanket draping over flanks with thick silver-wolf fur trim
-        for (let z = -18; z <= 12; z += 1) {
-          const sec = profile(z);
-          for (let px = 0; px <= 11; px += 1) {
-            const u = (px + 0.5) / (sec.rx + 1.2);
-            if (u > 1.04) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.06, 1 - u * u * 0.8)));
-            const isFurEdge = z <= -16 || z >= 10;
-            if (isFurEdge) {
-              symPoint(px, archY, z, (px + z) % 2 === 0 ? pal.furTrim : pal.furTrimShade, 'fur');
-              symPoint(px, archY - 1, z, pal.furTrimShade, 'fur');
-            } else {
-              const isStripe = z === -11 || z === 5 || z === -3;
-              symPoint(px, archY, z, isStripe ? pal.clothAccent : pal.clothMain, 'fabric');
-              symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
-            }
-          }
-          const skirtTop = Math.round(sec.cy + 4);
-          const skirtBot = Math.round(sec.cy - sec.ryBot + 1);
-          const xOuter = Math.round(sec.rx + 1);
-          for (let y = skirtTop; y >= skirtBot; y -= 1) {
-            const isBottomFur = y <= skirtBot + 2;
-            const isBorderFur = z <= -16 || z >= 10;
-            if (isBottomFur || isBorderFur) {
-              symPoint(xOuter, y, z, (y + z) % 2 === 0 ? pal.furTrim : pal.furTrimShade, 'fur');
-              symPoint(xOuter - 1, y, z, pal.furTrimShade, 'fur');
-            } else {
-              const isChevron = Math.abs(Math.abs(z + 3) - (y - skirtBot - 3)) <= 1 && y >= skirtBot + 4;
-              const col = isChevron ? pal.clothIvory : (z === -11 || z === 5 ? pal.clothAccent : pal.clothMain);
-              symPoint(xOuter, y, z, col, 'fabric');
-              symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
-            }
-          }
-        }
-
-        // Leather saddle seat pad nestled cleanly at y = 47..48 across z = -5..6 -> matches SADDLE_SOCKET
-        for (let z = -5; z <= 6; z += 1) {
-          for (let px = 0; px <= 5; px += 1) {
-            const seatY = 48 + Math.round((px * px) / 28);
-            symPoint(px, seatY - 1, z, pal.leatherStrap, 'fur');
-            symPoint(px, seatY, z, px <= 4 ? pal.leatherSeat : pal.leatherStrap, 'fur');
-          }
-        }
-
-        // Carved timber-framed Ironthorn pack-saddle: twin sturdy arched wooden bows + flank rail bars
-        for (let px = 0; px <= 8; px += 1) {
-          const arcH = Math.round(54 - (px * px) / 16);
-          for (let y = 46; y <= arcH; y += 1) {
-            const isCap = y === arcH;
-            symPoint(px, y, 8, isCap ? pal.brassLight : pal.timberLight, isCap ? 'brass' : 'timber');
-            symPoint(px, y, 7, pal.timberMid, 'timber');
-            symPoint(px, y, -6, isCap ? pal.brassLight : pal.timberLight, isCap ? 'brass' : 'timber');
-            symPoint(px, y, -7, pal.timberMid, 'timber');
-          }
-        }
-        // Crossed sawbuck timber horn peaks crowning the pack-saddle bows (6-connected)
-        for (const sz of [8, -6]) {
-          symPoint(1, 54, sz, pal.timberMid, 'timber');
-          symPoint(1, 55, sz, pal.timberLight, 'timber');
-          symPoint(2, 55, sz, pal.timberLight, 'timber');
-          symPoint(2, 56, sz, pal.brassMid, 'brass');
-          symPoint(1, 55, sz > 0 ? 7 : -7, pal.timberDark, 'timber');
-        }
-        // Side timber saddle-boards connecting front & rear bows + corner brass rivets
-        for (let z = -7; z <= 8; z += 1) {
-          symPoint(9, 44, z, z % 4 === 0 ? pal.brassMid : pal.timberMid, z % 4 === 0 ? 'brass' : 'timber');
-          symPoint(10, 44, z, pal.timberDark, 'timber');
-          symPoint(9, 43, z, pal.timberDark, 'timber');
-        }
-        // Compact carved timber rear pack-rack box strapped neatly behind cantle (clear of rider seat!)
-        for (let z = -14; z <= -8; z += 1) {
-          for (let px = 0; px <= 6; px += 1) {
-            for (let y = 46; y <= 50; y += 1) {
-              if (y === 50 && px === 6) continue;
-              const isBrass = (z === -14 || z === -8) && y === 48 && px >= 4;
-              symPoint(px, y, z, isBrass ? pal.brassMid : (y === 50 ? pal.timberLight : pal.timberMid), isBrass ? 'brass' : 'timber');
-            }
-          }
-        }
-
-        // Wide leather chest collar + prominent hanging brass TRAIL BELL suspended front-center!
-        for (let px = 0; px <= 9; px += 1) {
-          const zCol = Math.round(24.5 - (px * px) / 14);
-          for (let y = 35; y <= 37; y += 1) {
-            symPoint(px, y, zCol, y === 36 ? pal.brassMid : pal.leatherStrap, y === 36 ? 'brass' : 'fur');
-            symPoint(px, y, zCol - 1, pal.leatherStrap, 'fur');
-          }
-        }
-        // Bridge collar strap solidly backward into front timber saddle bow
-        bridge(9, 36, 19, 9, 44, 8, 'fur', pal.leatherStrap, 1);
-        bridge(-10, 36, 19, -10, 44, 8, 'fur', pal.leatherStrap, 1);
-        // Sculpted flared brass trail bell hanging beneath chest collar (6-connected solid chain)
-        for (let y = 35; y >= 32; y -= 1) {
-          symPoint(0, y, 25, pal.brassMid, 'brass');
-        }
-        for (let dx = -1; dx <= 2; dx += 1) {
-          for (let dz = 0; dz <= 2; dz += 1) {
-            point(dx - 1, 31, 24 + dz, pal.brassLight, 'brass');
-            point(dx - 1, 30, 24 + dz, pal.brassMid, 'brass');
-          }
-        }
-        symPoint(1, 29, 25, pal.brassLight, 'brass');
-        symPoint(0, 29, 25, pal.brassDark, 'brass');
-        symPoint(1, 29, 26, pal.brassMid, 'brass');
-        symPoint(0, 28, 25, pal.brassDark, 'brass');
-
-        // Girth belt + flush leather stirrup straps + brass highland stirrups
-        for (const gz of [0, 2]) {
-          ring(profile(gz), gz, 0.9, 'fur', () => pal.leatherStrap);
-        }
-        for (let y = 44; y >= 31; y -= 1) {
-          symPoint(10, y, 1, pal.leatherStrap, 'fur');
-        }
-        for (let z = -1; z <= 3; z += 1) {
-          symPoint(10, 29, z, pal.brassLight, 'brass');
-          symPoint(10, 30, z, pal.brassMid, 'brass');
-          if (z === -1 || z === 3) {
-            symPoint(10, 31, z, pal.brassMid, 'brass');
-            symPoint(10, 32, z, pal.brassDark, 'brass');
-          }
-        }
-        bridge(-11, 32, 1, -11, 32, -1, 'brass', pal.brassMid, 1);
-        bridge(10, 32, 1, 10, 32, -1, 'brass', pal.brassMid, 1);
-        bridge(-11, 32, 1, -11, 32, 3, 'brass', pal.brassMid, 1);
-        bridge(10, 32, 1, 10, 32, 3, 'brass', pal.brassMid, 1);
       });
+
+      // 1b. Decoupled swappable highland pack-saddle, Ironthorn blanket & trail bell (omitted when ctx.saddleMode === 'bare')
+      if (ctx?.saddleMode !== 'bare') {
+        part('mount_saddle_attachment', 'torso', [0, 36, 0], [-16, 18, -28], [16, 62, 28], 'fabric', ({ symPoint, bridge, ring, point }) => {
+          // Ironthorn woven wool saddle-blanket draping over flanks with thick silver-wolf fur trim
+          for (let z = -18; z <= 12; z += 1) {
+            const sec = profile(z);
+            for (let px = 0; px <= 11; px += 1) {
+              const u = (px + 0.5) / (sec.rx + 1.2);
+              if (u > 1.04) continue;
+              const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.06, 1 - u * u * 0.8)));
+              const isFurEdge = z <= -16 || z >= 10;
+              if (isFurEdge) {
+                symPoint(px, archY, z, (px + z) % 2 === 0 ? pal.furTrim : pal.furTrimShade, 'fur');
+                symPoint(px, archY - 1, z, pal.furTrimShade, 'fur');
+              } else {
+                const isStripe = z === -11 || z === 5 || z === -3;
+                symPoint(px, archY, z, isStripe ? pal.clothAccent : pal.clothMain, 'fabric');
+                symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
+              }
+            }
+            const skirtTop = Math.round(sec.cy + 4);
+            const skirtBot = Math.round(sec.cy - sec.ryBot + 1);
+            const xOuter = Math.round(sec.rx + 1);
+            for (let y = skirtTop; y >= skirtBot; y -= 1) {
+              const isBottomFur = y <= skirtBot + 2;
+              const isBorderFur = z <= -16 || z >= 10;
+              if (isBottomFur || isBorderFur) {
+                symPoint(xOuter, y, z, (y + z) % 2 === 0 ? pal.furTrim : pal.furTrimShade, 'fur');
+                symPoint(xOuter - 1, y, z, pal.furTrimShade, 'fur');
+              } else {
+                const isChevron = Math.abs(Math.abs(z + 3) - (y - skirtBot - 3)) <= 1 && y >= skirtBot + 4;
+                const col = isChevron ? pal.clothIvory : (z === -11 || z === 5 ? pal.clothAccent : pal.clothMain);
+                symPoint(xOuter, y, z, col, 'fabric');
+                symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
+              }
+            }
+          }
+
+          // Contoured fur-lined leather saddle seat nestled flush onto the moose's back contour
+          for (let z = -6; z <= 6; z += 1) {
+            const sec = profile(z);
+            const dish = Math.round(Math.pow(Math.abs(z) / 6.0, 2) * 1.6);
+            for (let px = 0; px <= 7; px += 1) {
+              const u = (px + 0.5) / (sec.rx + 1.1);
+              const archY = Math.round(sec.cy + (sec.ryTop + 0.7) * Math.sqrt(Math.max(0.14, 1 - u * u * 0.78)));
+              const seatY = Math.max(archY, 46 + dish - Math.round((px * px) / 18));
+              symPoint(px, seatY - 1, z, pal.leatherStrap, 'fur');
+              symPoint(px, seatY, z, px <= 4 ? pal.leatherSeat : (px === 7 ? pal.furTrim : pal.leatherStrap), 'fur');
+            }
+          }
+
+          // Low sculpted curved timber-and-brass saddle pommel (z=5..7) & wrap-around cantle (z=-7..-5)
+          for (let px = 0; px <= 7; px += 1) {
+            const zPom = 7 - Math.round(px * 0.3);
+            const hPom = Math.round(51.0 - (px * px) / 14);
+            for (let y = 46; y <= hPom; y += 1) {
+              const isCap = y === hPom || px === 7;
+              symPoint(px, y, zPom, isCap ? pal.brassLight : pal.timberLight, isCap ? 'brass' : 'timber');
+              symPoint(px, y, zPom - 1, isCap ? pal.brassMid : pal.timberMid, isCap ? 'brass' : 'timber');
+            }
+            const zCant = -7 + Math.round(px * 0.3);
+            const hCant = Math.round(50.5 - (px * px) / 14);
+            for (let y = 46; y <= hCant; y += 1) {
+              const isCap = y === hCant || px === 7;
+              symPoint(px, y, zCant, isCap ? pal.brassLight : pal.timberLight, isCap ? 'brass' : 'timber');
+              symPoint(px, y, zCant + 1, isCap ? pal.brassMid : pal.leatherSeat, isCap ? 'brass' : 'fur');
+            }
+          }
+          // Compact carved timber side bars + lashed rear bedroll sitting flush behind cantle
+          for (let z = -7; z <= 7; z += 1) {
+            symPoint(9, 44, z, z % 4 === 0 ? pal.brassMid : pal.timberMid, z % 4 === 0 ? 'brass' : 'timber');
+            symPoint(9, 43, z, pal.timberDark, 'timber');
+          }
+          for (let z = -13; z <= -8; z += 1) {
+            for (let px = 0; px <= 6; px += 1) {
+              const rollTop = Math.round(48.8 - (px * px) / 22);
+              for (let y = 45; y <= rollTop; y += 1) {
+                const isStrap = z === -10 || z === -11;
+                symPoint(px, y, z, isStrap ? pal.leatherStrap : (y === rollTop ? pal.furTrim : pal.timberMid), isStrap || y === rollTop ? 'fur' : 'timber');
+              }
+            }
+          }
+
+          // Wide leather chest collar + prominent hanging brass TRAIL BELL suspended front-center
+          for (let px = 0; px <= 9; px += 1) {
+            const zCol = Math.round(24.5 - (px * px) / 14);
+            for (let y = 35; y <= 37; y += 1) {
+              symPoint(px, y, zCol, y === 36 ? pal.brassMid : pal.leatherStrap, y === 36 ? 'brass' : 'fur');
+              symPoint(px, y, zCol - 1, pal.leatherStrap, 'fur');
+            }
+          }
+          // Bridge collar strap solidly backward into front timber saddle bow
+          bridge(9, 36, 19, 9, 44, 8, 'fur', pal.leatherStrap, 1);
+          bridge(-10, 36, 19, -10, 44, 8, 'fur', pal.leatherStrap, 1);
+          // Sculpted flared brass trail bell hanging beneath chest collar (6-connected solid chain)
+          for (let y = 35; y >= 32; y -= 1) {
+            symPoint(0, y, 25, pal.brassMid, 'brass');
+          }
+          for (let dx = -1; dx <= 2; dx += 1) {
+            for (let dz = 0; dz <= 2; dz += 1) {
+              point(dx - 1, 31, 24 + dz, pal.brassLight, 'brass');
+              point(dx - 1, 30, 24 + dz, pal.brassMid, 'brass');
+            }
+          }
+          symPoint(1, 29, 25, pal.brassLight, 'brass');
+          symPoint(0, 29, 25, pal.brassDark, 'brass');
+          symPoint(1, 29, 26, pal.brassMid, 'brass');
+          symPoint(0, 28, 25, pal.brassDark, 'brass');
+
+          // Girth belt + flush leather stirrup straps + brass highland stirrups
+          for (const gz of [0, 1]) {
+            ring(profile(gz), gz, 0.9, 'fur', () => pal.leatherStrap);
+          }
+          for (let y = 44; y >= 31; y -= 1) {
+            symPoint(10, y, 1, pal.leatherStrap, 'fur');
+            symPoint(10, y, 0, pal.leatherStrap, 'fur');
+          }
+          for (let z = -1; z <= 3; z += 1) {
+            symPoint(10, 29, z, pal.brassLight, 'brass');
+            symPoint(10, 30, z, pal.brassMid, 'brass');
+            if (z === -1 || z === 3) {
+              symPoint(10, 31, z, pal.brassMid, 'brass');
+              symPoint(10, 32, z, pal.brassDark, 'brass');
+            }
+          }
+          bridge(-11, 32, 1, -11, 32, -1, 'brass', pal.brassMid, 1);
+          bridge(10, 32, 1, 10, 32, -1, 'brass', pal.brassMid, 1);
+          bridge(-11, 32, 1, -11, 32, 3, 'brass', pal.brassMid, 1);
+          bridge(10, 32, 1, 10, 32, 3, 'brass', pal.brassMid, 1);
+        });
+      }
 
       // 2. Massive moose neck + throat dewlap bell + bulbous Roman snout + BROAD PALMATE frost-ivory
       //    antlers (`ice`) inlaid with glowing cyan frost glyphs (`emissive_rune`) + bright amber eyes = 4 draws
-      part('head', 'torso', [0, 41, 17], [-32, 28, -4], [32, 86, 48], 'fur', ({ sweep, symPoint, symRod, symEyes, bridge, point }) => {
+      part('head', 'torso', [0, 41, 17], [-32, 28, -4], [32, 86, 48], 'fur', ({ sweep, symPoint, symRod, recessedSymEyes, bridge, point }) => {
         // Thick muscular low-carried highland bull moose neck
         sweep(
           [
@@ -515,13 +539,18 @@ export function buildAlpineGlacierAntlerMooseVisual(ctx = {}) {
           );
         }
 
-        // Solid dark-umber socket backing strictly behind even-aligned bright amber eyes (R = 4..5, L = -6..-5)
-        for (let y = 56; y <= 57; y += 1) {
-          symPoint(3, y, 28, pal.coatDark, 'fur');
-          symPoint(4, y, 27, pal.coatDark, 'fur');
-          symPoint(5, y, 27, pal.coatDark, 'fur');
-        }
-        symEyes(4, 56, 28, pal.eyeIris, pal.eyeGlint, pal.eyePupil, 'eye_cornea');
+        // Recessed brow-guarded Option-B bright amber moose eyes (R = x 4, L = x -5, y=56..57, z=28..29)
+        recessedSymEyes({
+          xCorneaPos: 4,
+          yEven: 56,
+          zEven: 28,
+          irisHex: pal.eyeIris,
+          glintHex: pal.eyeGlint,
+          pupilHex: pal.eyePupil,
+          eyelidHex: 0x38281d,
+          browHex: pal.coatDark,
+          browMat: 'fur',
+        });
       });
 
       // 3. Short tufted deep-umber moose scut tail ('fur', 1 draw)
@@ -537,23 +566,40 @@ export function buildAlpineGlacierAntlerMooseVisual(ctx = {}) {
         );
       });
 
-      // 4-7. Tall sturdy highland moose legs with pale-ash frost-dusted lower legs & wide snowshoe hooves (4 draws)
+      // 4-11. True 2-segment sturdy highland moose legs (`upper -> lower`) socketed deep INSIDE torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 16], [false, -17]]) {
+        for (const [front, zBase] of [[true, 15], [false, -16]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xStart = s < 0 ? -13 : 7;
+          // Tucked cleanly inside broad bull moose torso: R xCenter=7.5 (x=5..10), L xCenter=-8.5 (x=-11..-6)
+          const xStart = s < 0 ? -11 : 5;
           const xCenter = xStart + 2.5;
-          const pivotX = s < 0 ? -10 : 9;
-          const xLo = s < 0 ? -16 : 4;
-          const xHi = s < 0 ? -4 : 16;
-          part(`leg_${tag}`, 'torso', [pivotX, 32, zBase], [xLo, 0, zBase - 8], [xHi, 41, zBase + 8], 'fur', ({ limb, point }) => {
+          const pivotX = s < 0 ? -8 : 7;
+          const pivotY = front ? 35 : 34;
+          const kneeY = front ? 18 : 19;
+          const kneeZ = zBase + (front ? 0.4 : -1.8);
+          const xLo = s < 0 ? -14 : 2;
+          const xHi = s < 0 ? -2 : 14;
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, pivotY, zBase], [xLo, kneeY - 3, zBase - 8], [xHi, pivotY + 5, zBase + 8], 'fur', ({ limb, ellipsoid }) => {
+            ellipsoid(xCenter, pivotY, zBase, 3.2, 3.3, 3.7, (x, y, z) => pal.coatMid(x, y, z), 'fur');
             limb(
               [
-                { x: xCenter, y: 37, z: zBase, rxLat: 4.1, rxMed: 3.7, rFront: 4.3, rBack: 4.6 },
-                { x: xCenter, y: 23, z: zBase + (front ? 0.5 : -2.2), rxLat: 3.0, rxMed: 2.8, rFront: 3.2, rBack: 3.4 },
-                { x: xCenter, y: 12, z: zBase + (front ? 0.0 : -1.5), rxLat: 2.4, rxMed: 2.4, rFront: 2.6, rBack: 2.8 },
-                { x: xCenter, y: 3, z: zBase, rxLat: 2.5, rxMed: 2.4, rFront: 2.6, rBack: 2.7 },
+                { x: xCenter, y: pivotY + 1, z: zBase, rxLat: 3.3, rxMed: 3.1, rFront: 3.8, rBack: 4.0 },
+                { x: xCenter, y: 26, z: zBase + (front ? 0.3 : -0.9), rxLat: 2.9, rxMed: 2.8, rFront: 3.2, rBack: 3.4 },
+                { x: xCenter, y: kneeY, z: kneeZ, rxLat: 2.5, rxMed: 2.5, rFront: 2.7, rBack: 2.9 },
+              ],
+              (x, y, z) => ({ color: pal.coatMid(x, y, z), mat: 'fur' }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [xLo, 0, zBase - 8], [xHi, kneeY + 4, zBase + 8], 'fur', ({ limb, point }) => {
+            limb(
+              [
+                { x: xCenter, y: kneeY + 2, z: kneeZ, rxLat: 2.5, rxMed: 2.5, rFront: 2.7, rBack: 2.8 },
+                { x: xCenter, y: 12, z: zBase + (front ? 0.0 : -1.3), rxLat: 2.3, rxMed: 2.3, rFront: 2.5, rBack: 2.7 },
+                { x: xCenter, y: 3, z: zBase, rxLat: 2.4, rxMed: 2.3, rFront: 2.5, rBack: 2.6 },
               ],
               (x, y, z) => {
                 if (y <= 15 && y >= 5) return { color: y >= 13 ? pal.furTrim(x, y, z) : pal.legAsh(x, y, z), mat: 'fur' };
@@ -635,6 +681,7 @@ export const ASSET_ENTRY = buildMythicMountEntry({
     xpReward: 740,
   },
   saddleSocket: SADDLE_SOCKET,
+  mountSaddleSocket: MOUNT_SADDLE_SOCKET,
   sockets: SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
@@ -655,7 +702,7 @@ export const ASSET_ENTRY = buildMythicMountEntry({
   },
   iconRecipeCfg: { azimuthDeg: 38, elevationDeg: 16, primary: 'fur', secondary: 'ice', fixed: 'timber' },
   extraMeta: { heightMeters: 2.72, bodyLengthMeters: 2.53 },
-  liveRigDrawCalls: 13,
+  liveRigDrawCalls: 17,
   buildVisual: buildAlpineGlacierAntlerMooseVisual,
 });
 

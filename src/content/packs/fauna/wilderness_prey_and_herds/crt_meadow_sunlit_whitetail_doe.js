@@ -45,16 +45,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.74, 0.44, 0.16]),
 });
 
+// head pivot [0, 34, 15]; recessed Option-B cornea at x=±3 (delicate brow overhang at x=±4), y=46..47, z=22..23
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.14, 0.196, 0.168]),
-      max: Object.freeze([-0.084, 0.252, 0.224]),
+      min: Object.freeze([-3 * VS, 12 * VS, 7 * VS]),
+      max: Object.freeze([-2 * VS, 14 * VS, 9 * VS]),
     }),
-    center: Object.freeze([-0.112, 0.224, 0.196]),
-    facing: Object.freeze([-0.86, 0, 0.51]),
+    center: Object.freeze([-2.5 * VS, 13 * VS, 8 * VS]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#9e5d20',
@@ -65,11 +66,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.084, 0.196, 0.168]),
-      max: Object.freeze([0.14, 0.252, 0.224]),
+      min: Object.freeze([3 * VS, 12 * VS, 7 * VS]),
+      max: Object.freeze([4 * VS, 14 * VS, 9 * VS]),
     }),
-    center: Object.freeze([0.112, 0.224, 0.196]),
-    facing: Object.freeze([0.86, 0, 0.51]),
+    center: Object.freeze([3.5 * VS, 13 * VS, 8 * VS]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#9e5d20',
@@ -161,16 +162,25 @@ const DOE_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.16, 0.16], ry: [-0.22, 0.22], rz: [-0.1, 0.1], bend: 0.28 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.56], ry: [-0.52, 0.52], rz: [-0.22, 0.22], bend: 0.74 }),
   tail: jointLimits('tail', false, { rx: [-0.36, 0.42], ry: [-0.48, 0.48], rz: [-0.2, 0.2], bend: 0.62 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
 });
 
 function buildDoeProfile() {
+  // Refined graceful sculpted cervid profile: rounded ribcage, smooth arched withers & muscular haunches
   return anatomicalProfile([
-    { z: -20, cy: 29.8, rx: 4.0, ryTop: 4.6, ryBot: 4.0, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -12, cy: 30.2, rx: 6.4, ryTop: 6.8, ryBot: 5.8, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -2, cy: 29.2, rx: 5.8, ryTop: 6.0, ryBot: 5.2, station: ANATOMY_STATIONS.tucked_flank },
-    { z: 8, cy: 29.6, rx: 6.5, ryTop: 6.8, ryBot: 6.6, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 15, cy: 30.8, rx: 6.0, ryTop: 7.4, ryBot: 6.4, station: ANATOMY_STATIONS.withers_crest },
-    { z: 20, cy: 30.2, rx: 4.8, ryTop: 5.4, ryBot: 5.2, station: ANATOMY_STATIONS.chest_keel },
+    { z: -20, cy: 30.0, rx: 4.5, ryTop: 5.0, ryBot: 4.4, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -12, cy: 30.6, rx: 7.0, ryTop: 7.2, ryBot: 6.4, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -2, cy: 29.6, rx: 6.4, ryTop: 6.4, ryBot: 5.8, station: ANATOMY_STATIONS.tucked_flank },
+    { z: 8, cy: 30.0, rx: 7.2, ryTop: 7.2, ryBot: 7.0, station: ANATOMY_STATIONS.deep_ribcage },
+    { z: 15, cy: 31.2, rx: 6.8, ryTop: 7.8, ryBot: 6.8, station: ANATOMY_STATIONS.withers_crest },
+    { z: 20, cy: 30.6, rx: 5.4, ryTop: 5.8, ryBot: 5.6, station: ANATOMY_STATIONS.chest_keel },
   ]);
 }
 
@@ -253,20 +263,20 @@ export function buildMeadowSunlitWhitetailDoeVisual(ctx = {}) {
     speciesTaxonomy: SPECIES_TAXONOMY,
     postComplete: attachDoeMotion,
     sculpt(part) {
-      // 1. Slender dappled warm-fawn meadow doe torso with cream belly & chest bib (1 draw: fur)
-      part('torso', 'root', [0, 30, 0], [-10, 20, -22], [10, 42, 22], 'fur', ({ loft }) => {
+      // 1. Refined dappled warm-fawn meadow doe torso with sculpted shoulders, haunches & cream chest bib
+      part('torso', 'root', [0, 30, 0], [-10, 20, -22], [10, 42, 22], 'fur', ({ loft, ellipsoid }) => {
         loft(
           profile,
           -19,
           19,
           (x, y, z, v) => {
-            if (y <= 25.6 || (z >= 15 && y <= 29.0 && Math.abs(x) <= 3.6)) {
+            if (y <= 25.4 || (z >= 15 && y <= 29.4 && Math.abs(x) <= 3.8)) {
               return { color: v < -0.5 ? pal.creamShade(x, y, z) : pal.creamLit(x, y, z), mat: 'fur' };
             }
-            if (z <= -15.5 && y <= 29.0) {
+            if (z <= -15.5 && y <= 29.5) {
               return { color: pal.creamLit(x, y, z), mat: 'fur' };
             }
-            if (v > 0.72 && Math.abs(x) <= 1.4) {
+            if (v > 0.72 && Math.abs(x) <= 1.3) {
               return { color: pal.dorsalDeep(x, y, z), mat: 'fur' };
             }
             if (isDappledSpot(x, y, z)) {
@@ -278,20 +288,24 @@ export function buildMeadowSunlitWhitetailDoeVisual(ctx = {}) {
           },
           { capStart: true, capEnd: true },
         );
+        // Smooth rounded chest brisket & sculpted athletic haunch curves
+        ellipsoid(0, 29.0, 18.8, 4.4, 4.4, 3.6, (x, y, z) => (
+          y <= 28.5 ? pal.creamLit(x, y, z) : pal.fawnLit(x, y, z)
+        ), 'fur');
       });
 
-      // 2. Graceful arched neck, cream throat patch, delicate doe head, tall perked ears & amber eyes (3 draws)
-      part('head', 'torso', [0, 34, 15], [-10, 28, 10], [10, 62, 38], 'fur', ({ sweep, ellipsoid, rod, placeSymmetricEyePair }) => {
-        // Slim graceful rising cervid neck with snowy-cream throat bib
+      // 2. Graceful arched neck, cream throat patch, refined sculpted doe head, cupped ears & recessed eyes
+      part('head', 'torso', [0, 34, 15], [-10, 28, 10], [10, 62, 38], 'fur', ({ sweep, ellipsoid, rod, recessedLateralEyes }) => {
+        // Slim graceful rising cervid neck rooted seamlessly into chest/withers
         sweep(
           [
-            { x: 0, y: 32.5, z: 14.5, rx: 4.5, ry: 5.0 },
-            { x: 0, y: 39.2, z: 17.5, rx: 3.6, ry: 4.2 },
-            { x: 0, y: 45.4, z: 19.6, rx: 3.1, ry: 3.5 },
-            { x: 0, y: 48.6, z: 21.0, rx: 3.0, ry: 3.2 },
+            { x: 0, y: 32.0, z: 14.0, rx: 5.0, ry: 5.4 },
+            { x: 0, y: 39.0, z: 17.2, rx: 3.9, ry: 4.5 },
+            { x: 0, y: 45.2, z: 19.6, rx: 3.3, ry: 3.7 },
+            { x: 0, y: 48.4, z: 21.2, rx: 3.2, ry: 3.4 },
           ],
           (x, y, z) => ({
-            color: z >= 20.5 && Math.abs(x) <= 2.4 && y <= 46.8
+            color: z >= 20.4 && Math.abs(x) <= 2.4 && y <= 46.8
               ? pal.creamLit(x, y, z)
               : y >= 42 && Math.abs(x) <= 1.2 && z <= 19.5
                 ? pal.dorsalDeep(x, y, z)
@@ -301,29 +315,24 @@ export function buildMeadowSunlitWhitetailDoeVisual(ctx = {}) {
           { capStart: true, capEnd: true },
         );
 
-        // Delicate oval deer cranium with wider orbital cheeks & cream throat under-jaw
-        ellipsoid(0, 48.6, 22.8, 4.35, 3.85, 4.35, (x, y, z) => (
-          y >= 51.0 && Math.abs(x) <= 1.4
+        // Refined oval deer cranium with sculpted orbital cheekbones & cream throat under-jaw
+        ellipsoid(0, 48.2, 22.8, 4.45, 3.9, 4.5, (x, y, z) => (
+          y >= 50.8 && Math.abs(x) <= 1.3
             ? pal.dorsalDeep(x, y, z)
-            : y <= 46.5 && z >= 23.2
+            : y <= 45.8 && z >= 23.0
               ? pal.creamLit(x, y, z)
               : pal.fawnMain(x, y, z)
         ), 'fur');
 
-        // Soft cheek eye-ring collars hugging the recessed lateral sockets
-        for (const s of [-1, 1]) {
-          ellipsoid(s * 3.55, 47.4, 22.8, 1.15, 1.75, 2.0, pal.creamShade, 'fur');
-        }
-
-        // Tapered graceful cervid snout angling slightly downward
+        // Smooth tapered graceful cervid snout angling softly downward
         sweep(
           [
-            { x: 0, y: 47.4, z: 25.0, rx: 2.7, ry: 2.6 },
-            { x: 0, y: 45.8, z: 28.6, rx: 2.1, ry: 2.1 },
-            { x: 0, y: 44.6, z: 31.6, rx: 1.75, ry: 1.7 },
+            { x: 0, y: 47.2, z: 25.0, rx: 2.9, ry: 2.8 },
+            { x: 0, y: 45.8, z: 28.6, rx: 2.25, ry: 2.2 },
+            { x: 0, y: 44.6, z: 31.6, rx: 1.85, ry: 1.8 },
           ],
           (x, y, z) => ({
-            color: y <= 44.4
+            color: y <= 44.3
               ? pal.creamLit(x, y, z)
               : Math.abs(x) <= 1.0 && y >= 46.6
                 ? pal.fawnShade(x, y, z)
@@ -334,18 +343,19 @@ export function buildMeadowSunlitWhitetailDoeVisual(ctx = {}) {
         );
 
         // Velvety dark deer nose pad & crisp nostril recesses (`eyelid_skin`)
-        ellipsoid(0, 44.4, 32.8, 1.75, 1.55, 1.4, (x, y, z) => (
-          z >= 33.6 && Math.abs(x) === 1 && y >= 44.5 ? pal.nostril(x, y, z) : pal.muzzleDark(x, y, z)
+        ellipsoid(0, 44.6, 32.6, 1.7, 1.45, 1.35, (x, y, z) => (
+          y <= 43.7 ? { color: pal.creamLit(x, y, z), mat: 'fur' }
+            : z >= 33.4 && Math.abs(x) === 1 && y >= 44.6 ? pal.nostril(x, y, z) : pal.muzzleDark(x, y, z)
         ), 'eyelid_skin');
 
         // Tall expressive leaf-shaped perked doe ears angled out & forward (thick for LOD1!)
         for (const s of [-1, 1]) {
           rod(
             [
-              [s * 2.4, 51.0, 20.6, 1.55],
-              [s * 4.8, 54.4, 21.0, 1.8, 2.0, 1.25],
-              [s * 6.4, 57.6, 21.6, 1.5, 1.8, 1.15],
-              [s * 7.2, 59.6, 22.0, 1.1, 1.2, 1.0],
+              [s * 2.4, 50.8, 20.6, 1.55],
+              [s * 4.8, 54.2, 21.0, 1.8, 2.0, 1.25],
+              [s * 6.4, 57.4, 21.6, 1.5, 1.8, 1.15],
+              [s * 7.2, 59.4, 22.0, 1.1, 1.2, 1.0],
             ],
             (_x, _y, z, t) => (
               t > 0.72
@@ -358,23 +368,17 @@ export function buildMeadowSunlitWhitetailDoeVisual(ctx = {}) {
           );
         }
 
-        // Subtle dark upper eyelid rim flush behind/above orbital curve (`eyelid_skin`)
-        for (const s of [-1, 1]) {
-          ellipsoid(s * 3.7, 48.9, 23.0, 0.9, 0.55, 1.35, pal.muzzleDark, 'eyelid_skin');
-        }
-
-        // Symmetric LOD1-locked bright dark-amber `eye_cornea` eyes nestled flush in orbital sockets
-        placeSymmetricEyePair({
-          xStart: 3,
+        // Recessed brow-guarded Option-B warm amber doe eyes (cornea at x=±3, delicate brow at x=±4, zero overhang!)
+        recessedLateralEyes({
+          xCornea: 3,
           yEven: 46,
           zEven: 22,
-          width: 2,
-          height: 2,
-          depth: 3,
           irisHex: pal.eyeIris,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          eyelidHex: 0x2e1d13,
+          browHex: pal.fawnShade,
+          browMat: 'fur',
         });
       });
 
@@ -392,32 +396,44 @@ export function buildMeadowSunlitWhitetailDoeVisual(ctx = {}) {
           ),
           'fur',
         );
-        // Fluffy bright white underside plume facing rear
         ellipsoid(0, 35.6, -22.4, 2.4, 3.2, 1.6, pal.creamLit, 'fur');
       });
 
-      // 4-7. Slender agile deer legs with cream inner sheen & compact cloven slate hooves (2 draws each)
+      // 4-11. True 2-segment graceful articulated deer legs (`upper -> lower`) socketed cleanly INSIDE torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
         for (const [front, zBase] of [[true, 13], [false, -14]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * (front ? 4.4 : 4.6);
-          part(`leg_${tag}`, 'torso', [xHip, 27, zBase], [xHip - 4, 0, zBase - 6], [xHip + 4, 34, zBase + 6], 'fur', ({ limb, point, cylinderY }) => {
+          const xHip = s * 4.2;
+          const pivotX = s * 4;
+          const kneeY = front ? 16 : 17;
+          const kneeZ = zBase + (front ? 0.4 : -2.2);
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 28, zBase], [pivotX - 4, kneeY - 3, zBase - 6], [pivotX + 4, 32, zBase + 6], 'fur', ({ limb, ellipsoid }) => {
+            ellipsoid(xHip, 28.0, zBase, front ? 2.4 : 2.8, 3.0, front ? 3.0 : 3.6, (x, y, z) => pal.fawnMain(x, y, z), 'fur');
             limb(
               [
-                { x: xHip, y: 30.0, z: zBase, rxLat: front ? 2.9 : 3.4, rxMed: 2.5, rFront: front ? 3.2 : 3.8, rBack: front ? 3.4 : 4.2 },
-                { x: xHip, y: 20.0, z: zBase + (front ? 0.5 : -2.8), rxLat: 1.9, rxMed: 1.7, rFront: 2.0, rBack: 2.2 },
-                { x: xHip, y: 10.5, z: zBase + (front ? 0.1 : -1.4), rxLat: 1.45, rxMed: 1.4, rFront: 1.55, rBack: 1.55 },
+                { x: xHip, y: 29.0, z: zBase, rxLat: front ? 2.4 : 2.8, rxMed: 2.3, rFront: front ? 2.9 : 3.4, rBack: front ? 3.1 : 3.8 },
+                { x: xHip, y: 22.0, z: zBase + (front ? 0.5 : -1.9), rxLat: 2.0, rxMed: 1.85, rFront: 2.2, rBack: 2.4 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 1.65, rxMed: 1.55, rFront: 1.8, rBack: 1.9 },
+              ],
+              (x, y, z) => ({
+                color: s * x < 0 && y >= 17 ? pal.creamLit(x, y, z) : y >= 22 ? pal.fawnMain(x, y, z) : pal.fawnLit(x, y, z),
+                mat: 'fur',
+              }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [pivotX - 4, 0, zBase - 6], [pivotX + 4, kneeY + 3, zBase + 6], 'fur', ({ limb, point, cylinderY }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 1.65, rxMed: 1.55, rFront: 1.8, rBack: 1.85 },
+                { x: xHip, y: 10.5, z: zBase + (front ? 0.1 : -1.2), rxLat: 1.45, rxMed: 1.4, rFront: 1.55, rBack: 1.55 },
                 { x: xHip, y: 4.5, z: zBase + 0.4, rxLat: 1.55, rxMed: 1.45, rFront: 1.6, rBack: 1.55 },
               ],
               (x, y, z) => ({
-                color: y <= 9.5
-                  ? pal.fawnShade(x, y, z)
-                  : s * x < 0 && y >= 14
-                    ? pal.creamLit(x, y, z)
-                    : y >= 21
-                      ? pal.fawnMain(x, y, z)
-                      : pal.fawnLit(x, y, z),
+                color: y <= 9.5 ? pal.fawnShade(x, y, z) : pal.fawnLit(x, y, z),
                 mat: 'fur',
               }),
               { sideSign: s, capStart: true, capEnd: true },
@@ -466,7 +482,7 @@ export const ASSET_ENTRY = buildWildernessHerdEntry({
   declaredPrimitives: 104,
   declaredVertices: 5100,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 13,
+  liveRigDrawCalls: 17,
   tags: ['fauna', 'creature', 'deer', 'doe', 'whitetail', 'herbivore', 'prey', 'herd', BIOME_ID],
   combatStats: {
     level: 1,

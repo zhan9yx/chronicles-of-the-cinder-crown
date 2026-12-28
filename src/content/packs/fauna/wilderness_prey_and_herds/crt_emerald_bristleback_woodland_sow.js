@@ -30,7 +30,7 @@ export const POLITY_ID = 'concord_emerald_bough';
 export const VOXEL_SIZE_METERS = 0.028;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'skin_living', 'glaze', 'ashlar', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'skin_living', 'glaze', 'ashlar', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'suid_woodland_rooter',
@@ -46,16 +46,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.64, 0.4, 0.16]),
 });
 
+// head pivot [0, 22, 20]; recessed Option-B cornea at x=±5 (overhanging bristled brow at x=±6), y=24..25, z=28..29
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.196, 0.056, 0.224]),
-      max: Object.freeze([-0.14, 0.112, 0.28]),
+      min: Object.freeze([-5 * VS, 2 * VS, 8 * VS]),
+      max: Object.freeze([-4 * VS, 4 * VS, 10 * VS]),
     }),
-    center: Object.freeze([-0.168, 0.084, 0.252]),
-    facing: Object.freeze([-0.82, 0, 0.57]),
+    center: Object.freeze([-4.5 * VS, 3 * VS, 9 * VS]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#8a5928',
@@ -66,11 +67,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.14, 0.056, 0.224]),
-      max: Object.freeze([0.196, 0.112, 0.28]),
+      min: Object.freeze([5 * VS, 2 * VS, 8 * VS]),
+      max: Object.freeze([6 * VS, 4 * VS, 10 * VS]),
     }),
-    center: Object.freeze([0.168, 0.084, 0.252]),
-    facing: Object.freeze([0.82, 0, 0.57]),
+    center: Object.freeze([5.5 * VS, 3 * VS, 9 * VS]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#8a5928',
@@ -167,16 +168,25 @@ const SOW_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.14, 0.14], ry: [-0.2, 0.2], rz: [-0.1, 0.1], bend: 0.25 }),
   head: jointLimits('head', false, { rx: [-0.32, 0.42], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.56 }),
   tail: jointLimits('tail', false, { rx: [-0.3, 0.35], ry: [-0.52, 0.52], rz: [-0.2, 0.2], bend: 0.62 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.52], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.82, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
 });
 
 function buildSowProfile() {
+  // Powerful large woodland wild sow: muscular arched shoulders tapering smoothly to compact rounded hams
   return anatomicalProfile([
-    { z: -20, cy: 19.5, rx: 5.5, ryTop: 6.2, ryBot: 5.5, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -12, cy: 20.5, rx: 8.8, ryTop: 9.0, ryBot: 8.4, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -1, cy: 21.0, rx: 9.6, ryTop: 9.6, ryBot: 9.2, station: ANATOMY_STATIONS.tucked_flank },
-    { z: 10, cy: 22.2, rx: 10.2, ryTop: 11.4, ryBot: 10.0, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 18, cy: 22.6, rx: 9.6, ryTop: 11.2, ryBot: 9.6, station: ANATOMY_STATIONS.withers_crest },
-    { z: 23, cy: 21.6, rx: 7.4, ryTop: 8.2, ryBot: 7.8, station: ANATOMY_STATIONS.chest_keel },
+    { z: -20, cy: 19.8, rx: 5.8, ryTop: 6.4, ryBot: 5.6, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -12, cy: 20.8, rx: 9.2, ryTop: 9.2, ryBot: 8.6, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -1, cy: 21.4, rx: 10.2, ryTop: 9.8, ryBot: 9.4, station: ANATOMY_STATIONS.deep_ribcage },
+    { z: 10, cy: 22.8, rx: 10.8, ryTop: 11.8, ryBot: 10.2, station: ANATOMY_STATIONS.deep_ribcage },
+    { z: 18, cy: 23.0, rx: 10.2, ryTop: 11.4, ryBot: 9.8, station: ANATOMY_STATIONS.withers_crest },
+    { z: 23, cy: 21.8, rx: 7.8, ryTop: 8.4, ryBot: 7.8, station: ANATOMY_STATIONS.chest_keel },
   ]);
 }
 
@@ -243,87 +253,93 @@ export function buildEmeraldBristlebackWoodlandSowVisual(ctx = {}) {
     speciesTaxonomy: SPECIES_TAXONOMY,
     postComplete: attachSowMotion,
     sculpt(part) {
-      // 1. Stocky barrel-chested wild sow torso with russet flank stripes & grizzled dorsal crest (1 draw: fur)
-      part('torso', 'root', [0, 21, 0], [-14, 10, -22], [14, 38, 26], 'fur', ({ loft, rod }) => {
+      // 1. Large muscular woodland wild sow torso with refined organic bristle coat & sculpted dorsal crest
+      part('torso', 'root', [0, 21, 0], [-14, 10, -22], [14, 40, 26], 'fur', ({ loft, rod, ellipsoid }) => {
         loft(
           profile,
           -19,
           22,
           (x, y, z, v) => {
             if (v < -0.52) return { color: pal.bellyMud(x, y, z), mat: 'fur' };
-            // Warm russet longitudinal flank stripes characteristic of woodland wild swine
-            const bandCoord = y + Math.sin(z * 0.14) * 1.1;
-            const inStripe = Math.abs(x) >= 4.2 && z >= -16 && z <= 14
-              && ((bandCoord >= 22.8 && bandCoord <= 24.4)
-                || (bandCoord >= 18.6 && bandCoord <= 20.1)
-                || (bandCoord >= 26.8 && bandCoord <= 28.0));
-            if (inStripe) return { color: bandCoord > 25 ? pal.russetWarm(x, y, z) : pal.russetStripe(x, y, z), mat: 'fur' };
-            const grain = Math.sin(z * 0.65 + y * 0.35);
-            if (v > 0.36) return { color: grain > 0.25 ? pal.bristleLit(x, y, z) : pal.bristleMain(x, y, z), mat: 'fur' };
-            return { color: grain > -0.1 ? pal.bristleMain(x, y, z) : pal.bristleDeep(x, y, z), mat: 'fur' };
+            // Subtle organic woodland russet flank mottling (no harsh blocky horizontal bars!)
+            const flow = Math.sin(z * 0.28 + y * 0.42 + Math.abs(x) * 0.25);
+            const bristle = Math.sin(z * 0.72 + y * 0.32 + x * 0.18);
+            const inRusset = Math.abs(x) >= 5.0 && z >= -15 && z <= 13 && y >= 17.5 && y <= 27.5 && flow > 0.42;
+            if (inRusset) return { color: v > 0.18 ? pal.russetWarm(x, y, z) : pal.russetStripe(x, y, z), mat: 'fur' };
+            if (v > 0.45) return { color: bristle > 0.15 ? pal.bristleLit(x, y, z) : pal.bristleMain(x, y, z), mat: 'fur' };
+            if (v > 0.12) return { color: bristle > 0.35 ? pal.bristleLit(x, y, z) : pal.bristleMain(x, y, z), mat: 'fur' };
+            return { color: bristle > -0.15 ? pal.bristleMain(x, y, z) : pal.bristleDeep(x, y, z), mat: 'fur' };
           },
           { capStart: true, capEnd: true },
         );
 
-        // Tall bristled grizzled mahogany dorsal mohawk crest with textured frosted tufts
+        // Muscular shoulder mantle & rounded ham contour pads
+        for (const s of [-1, 1]) {
+          ellipsoid(s * 7.2, 23.2, 13.5, 4.2, 6.2, 6.4, (x, y, z) => (
+            y >= 26 ? pal.bristleLit(x, y, z) : pal.bristleMain(x, y, z)
+          ), 'fur');
+          ellipsoid(s * 6.4, 21.8, -13.0, 4.0, 5.6, 5.8, (x, y, z) => pal.bristleMain(x, y, z), 'fur');
+        }
+
+        // Sculpted windswept layered dorsal bristle mane crest (smooth arch with grizzled tips)
         rod(
           [
-            [0, 32.8, 21.0, 2.4, 3.0, 2.5],
-            [0, 34.8, 14.0, 2.2, 3.3, 2.5],
-            [0, 33.4, 6.0, 2.0, 2.9, 2.3],
-            [0, 31.2, -3.0, 1.85, 2.6, 2.1],
-            [0, 28.2, -12.0, 1.6, 2.1, 2.0],
+            [0, 33.2, 20.5, 2.5, 2.8, 2.6],
+            [0, 35.6, 13.5, 2.2, 3.2, 2.6],
+            [0, 34.4, 5.5, 1.9, 2.8, 2.4],
+            [0, 31.8, -3.5, 1.65, 2.4, 2.1],
+            [0, 28.6, -12.5, 1.4, 1.9, 1.9],
           ],
           (x, y, z, t) => {
-            const tuftWave = Math.sin(z * 1.15 + x * 0.6);
-            if (tuftWave > 0.35 && t > 0.05 && t < 0.92) return pal.grizzleTip;
-            return y >= 34.0 ? pal.bristleLit : pal.bristleDeep;
+            const tuftWave = Math.sin(z * 0.95 + x * 0.5);
+            if (y >= 34.2 && tuftWave > 0.25 && t < 0.85) return pal.grizzleTip;
+            return y >= 33.5 ? pal.bristleLit : pal.bristleDeep;
           },
           'fur',
         );
       });
 
-      // 2. Wedge-shaped boar head, cheek whiskers, upturned rosy snout disc, ivory tushes & hazel eyes (4 draws)
-      part('head', 'torso', [0, 22, 20], [-14, 12, 16], [14, 38, 46], 'fur', ({ sweep, ellipsoid, rod, placeSymmetricEyePair }) => {
-        // Thick muscular low-slung suid neck joining shoulder hump cleanly
-        ellipsoid(0, 23.0, 22.0, 7.2, 7.8, 5.2, (x, y, z) => (
-          y >= 28.5 && Math.abs(x) <= 2.2 ? pal.grizzleTip(x, y, z) : pal.bristleMain(x, y, z)
+      // 2. Refined sculpted suid wedge head, jowl tufts, beveled snout disc, curved ivory tusks & recessed eyes
+      part('head', 'torso', [0, 22, 20], [-14, 12, 16], [14, 38, 46], 'fur', ({ sweep, ellipsoid, rod, recessedLateralEyes }) => {
+        // Thick muscular suid neck flowing seamlessly into arched shoulder hump
+        ellipsoid(0, 23.2, 21.8, 7.6, 8.2, 5.6, (x, y, z) => (
+          y >= 29.0 && Math.abs(x) <= 2.2 ? pal.grizzleTip(x, y, z) : pal.bristleMain(x, y, z)
         ), 'fur');
 
-        // Broad wedge cranium with bristled forehead crest
-        ellipsoid(0, 23.2, 27.6, 6.2, 6.2, 5.6, (x, y, z) => (
-          y >= 27.6 && Math.abs(x) <= 2.2 ? pal.bristleDeep(x, y, z) : pal.bristleMain(x, y, z)
+        // Sculpted broad wild-boar cranium with heavy bristled supraorbital brow
+        ellipsoid(0, 23.6, 27.6, 6.4, 6.4, 5.8, (x, y, z) => (
+          y >= 27.8 && Math.abs(x) <= 2.4 ? pal.bristleDeep(x, y, z) : pal.bristleMain(x, y, z)
         ), 'fur');
 
-        // Crown bristle tuft matching dorsal crest
+        // Crown bristle tuft matching dorsal mane
         rod(
           [
-            [0, 28.4, 22.8, 2.2],
-            [0, 29.8, 26.8, 1.9],
-            [0, 28.0, 30.2, 1.4],
+            [0, 28.8, 22.8, 2.3],
+            [0, 30.2, 26.8, 1.95],
+            [0, 28.2, 30.2, 1.45],
           ],
           (_x, _y, _z, t) => (t > 0.35 ? pal.grizzleTip : pal.bristleDeep),
           'fur',
         );
 
-        // Tufted bushy cheek whisker ruffs framing lower jaw
+        // Full layered cheek jowl tufts framing lower jaw smoothly
         for (const s of [-1, 1]) {
-          ellipsoid(s * 6.0, 20.6, 27.4, 2.2, 2.8, 3.0, (x, y, z) => (
-            y <= 19.6 ? pal.grizzleTip(x, y, z) : pal.bristleLit(x, y, z)
+          ellipsoid(s * 5.8, 20.4, 27.8, 2.5, 3.0, 3.4, (x, y, z) => (
+            y <= 19.2 ? pal.grizzleTip(x, y, z) : pal.bristleLit(x, y, z)
           ), 'fur');
         }
 
-        // Long sturdy tapered wild-boar snout sloping forward
+        // Smoothly tapered powerful wild-boar bridge & snout (zero blocky step!)
         sweep(
           [
-            { x: 0, y: 22.2, z: 30.6, rx: 4.5, ry: 4.2 },
-            { x: 0, y: 21.0, z: 35.6, rx: 3.4, ry: 3.3 },
-            { x: 0, y: 20.6, z: 40.0, rx: 2.85, ry: 2.85 },
+            { x: 0, y: 22.6, z: 30.4, rx: 4.8, ry: 4.5 },
+            { x: 0, y: 21.4, z: 34.8, rx: 3.7, ry: 3.5 },
+            { x: 0, y: 20.8, z: 39.2, rx: 2.95, ry: 2.9 },
           ],
           (x, y, z) => ({
             color: y >= 22.8 && Math.abs(x) <= 1.8
               ? pal.bristleDeep(x, y, z)
-              : y <= 19.0
+              : y <= 18.8
                 ? pal.bellyMud(x, y, z)
                 : pal.bristleMain(x, y, z),
             mat: 'fur',
@@ -331,51 +347,51 @@ export function buildEmeraldBristlebackWoodlandSowVisual(ctx = {}) {
           { capStart: true, capEnd: true },
         );
 
-        // Sculpted upturned rosy-brown leathery snuffling snout disc (`skin_living`)
-        ellipsoid(0, 21.0, 42.2, 2.9, 2.75, 1.75, (x, y, z) => {
-          if (z >= 42.9 && Math.abs(x) === 1 && (y === 21 || y === 22)) return pal.nostril(x, y, z);
-          if (Math.hypot(x, y - 21.0) >= 2.25) return pal.snoutRim(x, y, z);
+        // Sculpted beveled upturned rosy-umber snuffling snout disc (`skin_living`) with clean recessed nostrils
+        ellipsoid(0, 21.0, 41.6, 2.85, 2.7, 1.8, (x, y, z) => {
+          if (z >= 42.3 && Math.abs(x) === 1 && (y === 21 || y === 22)) return pal.nostril(x, y, z);
+          if (Math.hypot(x, y - 21.0) >= 2.2) return pal.snoutRim(x, y, z);
           return pal.snoutPink(x, y, z);
         }, 'skin_living');
 
-        // Small curving glossy ivory side-tushes rising neatly from mouth corners (`glaze`, LOD1-safe!)
+        // Sleek gracefully curved ivory wild-boar tusks sweeping outward & upward (`glaze`, LOD1-safe!)
         for (const s of [-1, 1]) {
           rod(
             [
-              [s * 2.5, 18.8, 37.8, 1.2],
-              [s * 4.5, 20.0, 39.2, 1.1],
-              [s * 5.0, 22.8, 39.6, 0.92],
+              [s * 2.4, 19.0, 36.8, 1.25],
+              [s * 4.4, 20.2, 38.4, 1.15],
+              [s * 5.2, 22.6, 39.2, 0.98],
+              [s * 4.8, 24.4, 39.0, 0.8],
             ],
-            (_x, _y, _z, t) => (t < 0.32 ? pal.tushBase : pal.tushIvory),
+            (_x, _y, _z, t) => (t < 0.28 ? pal.tushBase : pal.tushIvory),
             'glaze',
           );
         }
 
-        // Alert coarse hairy forward-folded ears flanking crown
+        // Expressive cupped hairy wild-boar ears with soft pink inner folds
         for (const s of [-1, 1]) {
           rod(
             [
-              [s * 4.4, 27.6, 25.4, 1.6],
-              [s * 7.2, 30.8, 25.2, 1.75, 1.65, 1.25],
-              [s * 8.6, 33.4, 25.8, 1.3, 1.25, 1.05],
+              [s * 4.4, 27.6, 25.4, 1.65],
+              [s * 7.0, 30.8, 25.4, 1.8, 1.7, 1.3],
+              [s * 8.4, 33.2, 26.2, 1.35, 1.3, 1.05],
             ],
-            (_x, _y, z, t) => (t > 0.72 ? pal.bristleDeep : z >= 25.6 ? pal.earInner : pal.bristleLit),
+            (_x, _y, z, t) => (t > 0.72 ? pal.bristleDeep : z >= 25.7 ? pal.earInner : pal.bristleLit),
             'fur',
           );
         }
 
-        // Symmetric LOD1-locked alert dark-hazel `eye_cornea` eyes (odd xStart=5, depth=3)
-        placeSymmetricEyePair({
-          xStart: 5,
+        // Recessed brow-guarded Option-B dark-hazel wild boar eyes (cornea at x=±5, bristled brow overhang at x=±6)
+        recessedLateralEyes({
+          xCornea: 5,
           yEven: 24,
           zEven: 28,
-          width: 2,
-          height: 2,
-          depth: 3,
           irisHex: pal.eyeIris,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          eyelidHex: 0x2a1a12,
+          browHex: pal.bristleDeep,
+          browMat: 'fur',
         });
       });
 
@@ -395,28 +411,40 @@ export function buildEmeraldBristlebackWoodlandSowVisual(ctx = {}) {
         ellipsoid(-0.8, 21.4, -25.2, 1.7, 2.0, 1.6, pal.bristleDeep, 'fur');
       });
 
-      // 4-7. Short sturdy forest-rooter legs with cloven trotter hooves & dewclaws (2 draws each)
+      // 4-11. True 2-segment sturdy trotter legs (`upper -> lower`) tucked cleanly INSIDE muscular torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 15], [false, -14]]) {
+        for (const [front, zBase] of [[true, 14], [false, -14]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * (front ? 6.8 : 6.4);
-          part(`leg_${tag}`, 'torso', [xHip, 19, zBase], [xHip - 5, 0, zBase - 6], [xHip + 5, 28, zBase + 6], 'fur', ({ limb, point, cylinderY }) => {
+          const xHip = s * 6.0;
+          const pivotX = s * 6;
+          const kneeY = front ? 10 : 11;
+          const kneeZ = zBase + (front ? 0.3 : -1.5);
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 20, zBase], [pivotX - 5, kneeY - 3, zBase - 6], [pivotX + 5, 25, zBase + 6], 'fur', ({ limb, ellipsoid }) => {
+            ellipsoid(xHip, 20.5, zBase, 3.2, 3.2, 3.6, (x, y, z) => pal.bristleMain(x, y, z), 'fur');
             limb(
               [
-                { x: xHip, y: 22.0, z: zBase, rxLat: front ? 4.2 : 4.5, rxMed: 3.4, rFront: front ? 4.2 : 4.6, rBack: front ? 4.4 : 4.8 },
-                { x: xHip, y: 13.5, z: zBase + (front ? 0.4 : -2.2), rxLat: 2.7, rxMed: 2.4, rFront: 2.8, rBack: 3.0 },
-                { x: xHip, y: 7.0, z: zBase + (front ? 0.1 : -1.0), rxLat: 2.05, rxMed: 1.9, rFront: 2.15, rBack: 2.15 },
-                { x: xHip, y: 3.2, z: zBase + 0.3, rxLat: 2.1, rxMed: 1.95, rFront: 2.2, rBack: 2.1 },
+                { x: xHip, y: 21.5, z: zBase, rxLat: 3.3, rxMed: 3.1, rFront: 3.6, rBack: 3.9 },
+                { x: xHip, y: 15.5, z: zBase + (front ? 0.3 : -1.0), rxLat: 2.7, rxMed: 2.5, rFront: 2.9, rBack: 3.1 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 2.2, rxMed: 2.1, rFront: 2.3, rBack: 2.4 },
               ],
               (x, y, z) => ({
-                color: y <= 9.0
-                  ? pal.bristleDeep(x, y, z)
-                  : y >= 15.0
-                    ? pal.bristleMain(x, y, z)
-                    : pal.bellyMud(x, y, z),
+                color: y >= 15 ? pal.bristleMain(x, y, z) : pal.bellyMud(x, y, z),
                 mat: 'fur',
               }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [pivotX - 5, 0, zBase - 6], [pivotX + 5, kneeY + 3, zBase + 6], 'fur', ({ limb, point, cylinderY }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 2.2, rxMed: 2.1, rFront: 2.3, rBack: 2.3 },
+                { x: xHip, y: 6.5, z: zBase + (front ? 0.1 : -0.8), rxLat: 2.0, rxMed: 1.9, rFront: 2.1, rBack: 2.1 },
+                { x: xHip, y: 3.2, z: zBase + 0.3, rxLat: 2.1, rxMed: 1.95, rFront: 2.2, rBack: 2.1 },
+              ],
+              (x, y, z) => ({ color: pal.bristleDeep(x, y, z), mat: 'fur' }),
               { sideSign: s, capStart: true, capEnd: true },
             );
             drawTrotterHoof(point, cylinderY, xHip, zBase, pal);
@@ -463,7 +491,7 @@ export const ASSET_ENTRY = buildWildernessHerdEntry({
   declaredPrimitives: 112,
   declaredVertices: 5400,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 14,
+  liveRigDrawCalls: 18,
   tags: ['fauna', 'creature', 'boar', 'sow', 'suid', 'forest', 'prey', 'herd', BIOME_ID],
   combatStats: {
     level: 2,

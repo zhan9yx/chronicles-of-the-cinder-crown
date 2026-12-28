@@ -40,7 +40,7 @@ const ASSET_NAME_EN = 'Rivervale Dappled Dairy Cow';
 const ASSET_LORE_ZH =
   '悠然栖息于晨星王国河谷牧场的暖栗花斑高地奶牛。宽阔的淡象牙弯角与柔和粉嫩鼻口透着温厚神采，深棕皮项圈下挂着一枚浑厚的黄铜牛铃，尾梢摇曳着蓬松棕穗。';
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'skin_living', 'brass', 'scale', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'skin_living', 'brass', 'scale', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'bovid_cattle',
@@ -56,15 +56,16 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.74, 0.48, 0.24]),
 });
 
+// head pivot [0, 35, 21]; recessed Option-B cornea at x=±5 (brow at x=±6), y=40..41, z=32..33
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-8 * VS, 5 * VS, 11 * VS]),
-      max: Object.freeze([-5 * VS, 7 * VS, 13 * VS]),
+      min: Object.freeze([-5 * VS, 5 * VS, 11 * VS]),
+      max: Object.freeze([-4 * VS, 7 * VS, 13 * VS]),
     }),
-    center: Object.freeze([-6.5 * VS, 6 * VS, 12 * VS]),
+    center: Object.freeze([-4.5 * VS, 6 * VS, 12 * VS]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
@@ -77,9 +78,9 @@ export const EYE_SOCKETS = Object.freeze([
     bone: 'head',
     bounds: Object.freeze({
       min: Object.freeze([5 * VS, 5 * VS, 11 * VS]),
-      max: Object.freeze([8 * VS, 7 * VS, 13 * VS]),
+      max: Object.freeze([6 * VS, 7 * VS, 13 * VS]),
     }),
-    center: Object.freeze([6.5 * VS, 6 * VS, 12 * VS]),
+    center: Object.freeze([5.5 * VS, 6 * VS, 12 * VS]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
@@ -140,6 +141,14 @@ const COW_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.15, 0.15], ry: [-0.16, 0.16], rz: [-0.1, 0.1], bend: 0.24 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.64], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.78 }),
   tail: jointLimits('tail', false, { rx: [-0.32, 0.38], ry: [-0.48, 0.48], rz: [-0.28, 0.28], bend: 0.6 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
 });
 
 export const VARIANT_MATRIX = Object.freeze([
@@ -340,8 +349,8 @@ export function buildRivervaleDappledDairyCowVisual(ctx = {}) {
         ), 'fur');
       });
 
-      // 3. Arched neck, dappled cow skull, wide pale horns, ears, pink muzzle & gentle eyes (4 draws)
-      part('head', 'torso', [0, 35, 21], [-22, 24, 14], [22, 58, 46], 'fur', ({ sweep, ellipsoid, rod, point }) => {
+      // 3. Arched neck, dappled cow skull, wide pale horns, ears, pink muzzle & recessed Option-B eyes
+      part('head', 'torso', [0, 35, 21], [-22, 24, 14], [22, 58, 46], 'fur', ({ sweep, ellipsoid, rod, point, clear }) => {
         // Thick muscular highland neck
         sweep(
           [
@@ -407,40 +416,75 @@ export function buildRivervaleDappledDairyCowVisual(ctx = {}) {
           drawWideCowHorn(rod, s, pal);
         }
 
-        // Symmetric gentle walnut-amber bovine eyes proud on lateral brow for LOD0 & LOD1 survival
-        drawSymmetricLateralEyes(point, {
-          xInner: 5,
-          xOuter: 8,
-          yEven: 40,
-          zEven: 32,
-          iris: pal.eyeIris,
-          pupil: pal.eyePupil,
-          glint: pal.eyeGlint,
-          mat: 'eye_cornea',
-        });
+        // Recessed brow-protected Option-B walnut-amber bovine eyes (cornea at x=±5, brow overhang at x=±6!)
+        for (const s of [-1, 1]) {
+          for (let dy = 0; dy <= 1; dy += 1) {
+            for (let dz = 0; dz <= 1; dz += 1) {
+              clear(s * 6, 40 + dy, 32 + dz);
+              clear(s * 7, 40 + dy, 32 + dz);
+              point(s * 4, 40 + dy, 32 + dz, 0x5c321a, 'eyelid_skin');
+              const col = (dy === 1 && dz === 1) ? pal.eyeGlint : (dy === 0 && dz === 1) ? pal.eyePupil : pal.eyeIris;
+              point(s * 5, 40 + dy, 32 + dz, col, 'eye_cornea');
+            }
+          }
+          // Overhanging bovine brow ridge & lower orbital rim
+          for (let dz = -1; dz <= 2; dz += 1) {
+            point(s * 5, 42, 32 + dz, 0x5c321a, 'eyelid_skin');
+            point(s * 6, 42, 32 + dz, pal.chestDeep, 'fur');
+            if (dz >= 0 && dz <= 1) {
+              point(s * 5, 39, 32 + dz, 0x5c321a, 'eyelid_skin');
+              point(s * 6, 39, 32 + dz, pal.chestMain, 'fur');
+            }
+          }
+          for (let dy = 0; dy <= 1; dy += 1) {
+            point(s * 5, 40 + dy, 31, 0x5c321a, 'eyelid_skin');
+            point(s * 5, 40 + dy, 34, 0x5c321a, 'eyelid_skin');
+            point(s * 6, 40 + dy, 31, pal.chestMain, 'fur');
+          }
+        }
       });
 
-      // 4-7. Sturdy dairy legs with dappled markings & wide cloven hooves (8 draws)
+      // 4-11. True 2-segment articulated dairy legs (`upper -> lower`) tucked cleanly inside torso flanks!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 18], [false, -18]]) {
+        for (const [front, zBase] of [[true, 17], [false, -17]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * 9;
-          const xLo = s < 0 ? -16 : 2;
-          const xHi = s < 0 ? -2 : 16;
-          part(`leg_${tag}`, 'torso', [xHip, 27, zBase], [xLo, 0, zBase - 8], [xHi, 36, zBase + 8], 'fur', ({ limb, point }) => {
-            const legSpot = (front && s < 0) || (!front && s > 0);
+          const xHip = s * 7.5;
+          const pivotX = s * 7;
+          const kneeY = front ? 15 : 16;
+          const kneeZ = zBase + (front ? 0.4 : -1.4);
+          const xLo = s < 0 ? -14 : 0;
+          const xHi = s < 0 ? 0 : 14;
+          const legSpot = (front && s < 0) || (!front && s > 0);
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 28, zBase], [xLo, kneeY - 3, zBase - 8], [xHi, 33, zBase + 8], 'fur', ({ limb, ellipsoid }) => {
+            // Rounded shoulder/thigh ball nested strictly inside torso silhouette (x <= ±11 vs torso ±12.8)
+            ellipsoid(xHip, 28, zBase, 3.2, 3.3, 3.8, (x, y, z) => (
+              legSpot ? pal.chestMain(x, y, z) : pal.ivoryMain(x, y, z)
+            ), 'fur');
             limb(
               [
-                { x: xHip, y: 31, z: zBase, rxLat: 5.2, rxMed: 4.5, rFront: 5.2, rBack: 5.6 },
-                { x: xHip, y: 19, z: zBase + (front ? 0.5 : -1.8), rxLat: 3.6, rxMed: 3.2, rFront: 3.7, rBack: 4.0 },
-                { x: xHip, y: 11, z: zBase + (front ? 0.2 : -1.2), rxLat: 2.7, rxMed: 2.5, rFront: 2.8, rBack: 2.9 },
-                { x: xHip, y: 3, z: zBase, rxLat: 2.5, rxMed: 2.3, rFront: 2.6, rBack: 2.6 },
+                { x: xHip, y: 29, z: zBase, rxLat: 3.3, rxMed: 3.2, rFront: 4.0, rBack: 4.2 },
+                { x: xHip, y: 22, z: zBase + (front ? 0.3 : -0.7), rxLat: 2.9, rxMed: 2.8, rFront: 3.3, rBack: 3.5 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 2.5, rxMed: 2.4, rFront: 2.6, rBack: 2.8 },
               ],
               (x, y, z) => ({
-                color: legSpot && y >= 15 && y <= 28
-                  ? pal.chestMain(x, y, z)
-                  : y <= 14 ? pal.ivoryShade(x, y, z) : pal.ivoryMain(x, y, z),
+                color: legSpot && y >= 17 && y <= 28 ? pal.chestMain(x, y, z) : pal.ivoryMain(x, y, z),
+                mat: 'fur',
+              }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [xLo, 0, zBase - 8], [xHi, kneeY + 4, zBase + 8], 'fur', ({ limb, point }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 2.5, rxMed: 2.4, rFront: 2.6, rBack: 2.7 },
+                { x: xHip, y: 10, z: zBase + (front ? 0.1 : -1.0), rxLat: 2.3, rxMed: 2.2, rFront: 2.4, rBack: 2.5 },
+                { x: xHip, y: 3, z: zBase, rxLat: 2.3, rxMed: 2.2, rFront: 2.4, rBack: 2.4 },
+              ],
+              (x, y, z) => ({
+                color: y <= 13 ? pal.ivoryShade(x, y, z) : pal.ivoryMain(x, y, z),
                 mat: 'fur',
               }),
               { sideSign: s, capStart: true, capEnd: true },
@@ -449,9 +493,9 @@ export function buildRivervaleDappledDairyCowVisual(ctx = {}) {
               hoofDark: pal.hoofDark,
               hoofRim: pal.hoofRim,
               mat: 'scale',
-              radiusX: 2.8,
-              radiusF: 3.3,
-              radiusB: 2.6,
+              radiusX: 2.6,
+              radiusF: 3.1,
+              radiusB: 2.4,
               height: 3,
               notch: true,
             });
@@ -586,7 +630,7 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VS,
     heightMeters: 1.54,
     bodyLengthMeters: 2.212,
-    liveRigDrawCalls: 16,
+    liveRigDrawCalls: 20,
     plainNamingVerified: true,
     sockets: SOCKETS,
     colliders: COLLIDERS,

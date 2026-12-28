@@ -30,7 +30,7 @@ export const BIOME_ID = 'whispering_forest';
 export const POLITY_ID = 'concord_emerald_bough';
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'foliage', 'brass', 'timber', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'foliage', 'brass', 'timber', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'cervid_royal_elk',
@@ -46,17 +46,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.36, 0.85, 0.56]),
 });
 
-// head pivot [0, 40, 17]; eye R at x=4..5, y=56..57, z=28..29 -> exact L mirror x=-6..-5
+// head pivot [0, 40, 17]; recessed Option-B cornea R at x=4, L at x=-5, y=56..57, z=28..29
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-6 * VS, 16 * VS, 11 * VS]),
+      min: Object.freeze([-5 * VS, 16 * VS, 11 * VS]),
       max: Object.freeze([-4 * VS, 18 * VS, 13 * VS]),
     }),
-    center: Object.freeze([-5 * VS, 17 * VS, 12 * VS]),
-    facing: Object.freeze([-0.82, 0.0, 0.57]),
+    center: Object.freeze([-4.5 * VS, 17 * VS, 12 * VS]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
     irisHex: '#4ec978',
@@ -68,10 +68,10 @@ export const EYE_SOCKETS = Object.freeze([
     bone: 'head',
     bounds: Object.freeze({
       min: Object.freeze([4 * VS, 16 * VS, 11 * VS]),
-      max: Object.freeze([6 * VS, 18 * VS, 13 * VS]),
+      max: Object.freeze([5 * VS, 18 * VS, 13 * VS]),
     }),
-    center: Object.freeze([5 * VS, 17 * VS, 12 * VS]),
-    facing: Object.freeze([0.82, 0.0, 0.57]),
+    center: Object.freeze([4.5 * VS, 17 * VS, 12 * VS]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'HorizontalRect',
     irisHex: '#4ec978',
@@ -121,14 +121,32 @@ const ELK_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.2, 0.2], ry: [-0.22, 0.22], rz: [-0.12, 0.12], bend: 0.28 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.56], ry: [-0.48, 0.48], rz: [-0.22, 0.22], bend: 0.78 }),
   tail: jointLimits('tail', false, { rx: [-0.34, 0.38], ry: [-0.44, 0.44], rz: [-0.24, 0.24], bend: 0.55 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.56, 0.56], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  mount_saddle_attachment: jointLimits('mount_saddle_attachment', false, { rx: [0, 0], ry: [0, 0], rz: [0, 0] }),
 });
 
 export const SADDLE_SOCKET = createBoneAlignedSaddleSocket(
   'torso',
-  [0, 14 * VS, 1 * VS],
-  Number((49 * VS).toFixed(4)),
-  'Elven emerald-and-silver leaf saddle nestled behind the mossy shoulder mantle.',
+  [0, 12.5 * VS, 0.5 * VS],
+  Number((47.5 * VS).toFixed(4)),
+  'Elven emerald-and-silver contoured leaf saddle nestled flush behind the mossy shoulder mantle.',
 );
+
+export const MOUNT_SADDLE_SOCKET = Object.freeze({
+  anchorLocal: Object.freeze([0, Number((45.5 * VS).toFixed(4)), Number((0.5 * VS).toFixed(4))]),
+  backLengthM: Number((16 * VS).toFixed(4)),
+  torsoWidthM: Number((18 * VS).toFixed(4)),
+  girthHeightM: Number((19 * VS).toFixed(4)),
+  mountClass: 'cervid',
+  humpType: 'withers',
+});
 
 export const VARIANT_MATRIX = Object.freeze([
   Object.freeze({
@@ -221,12 +239,12 @@ export function buildSilverwoodsRoyalElkVisual(ctx = {}) {
     limits: ELK_LIMITS,
     materialKeys: MATERIAL_KEYS,
     saddleSocket: SADDLE_SOCKET,
+    mountSaddleSocket: MOUNT_SADDLE_SOCKET,
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: noble elk coat ('fur') + emerald-silver saddle cloth ('fabric')
-      //    + mossy shoulder garland ('foliage') + silver-gold clasps & leaf saddle trim ('brass') = 4 draws
-      part('torso', 'root', [0, 35, 0], [-14, 18, -28], [14, 58, 28], 'fur', ({ loft, symPoint, bridge, ring }) => {
+      // 1. Torso: 100% solid bare wild royal elk body + silver-cream chest ruff ('fur')
+      part('torso', 'root', [0, 35, 0], [-14, 18, -28], [14, 58, 28], 'fur', ({ loft, symPoint }) => {
         loft(
           profile,
           -22,
@@ -248,117 +266,138 @@ export function buildSilverwoodsRoyalElkVisual(ctx = {}) {
             symPoint(px, y, zOut - 1, pal.coatLight, 'fur');
           }
         }
-
-        // Emerald-and-silver elven royal saddle cloth draping over barrel
-        for (let z = -19; z <= 13; z += 1) {
-          const sec = profile(z);
-          for (let px = 0; px <= 10; px += 1) {
-            const u = px / (sec.rx + 1.1);
-            if (u > 1.04) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.8)));
-            const isBorder = z <= -18 || z >= 12 || px >= 9;
-            const isLeaf = Math.abs(Math.sin(z * 0.45 + px * 0.55)) > 0.78;
-            const col = isBorder ? pal.clothSilver : (isLeaf ? pal.clothLeaf : (z % 5 === 0 ? pal.clothDeep : pal.clothMain));
-            symPoint(px, archY, z, col, 'fabric');
-            symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
-          }
-          // Tapered curved scalloped emerald side flaps
-          const xOuter = Math.round(sec.rx + 0.9);
-          const topY = Math.round(sec.cy + 4);
-          const botY = Math.round(sec.cy - 6 + Math.abs(z + 2) * 0.14);
-          for (let y = topY; y >= botY; y -= 1) {
-            const isHem = y <= botY + 1 || z <= -18 || z >= 12;
-            const isVein = Math.abs(z + 3) === Math.abs(y - (botY + 5));
-            const col = isHem ? pal.clothSilver : (isVein ? pal.clothLeaf : pal.clothMain);
-            symPoint(xOuter, y, z, col, 'fabric');
-            symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
-          }
-        }
-
-        // High curved elven leaf-crest pommel & cantle saddle seat (2 vox thick in Z for bold silhouette!)
-        for (let px = 0; px <= 6; px += 1) {
-          const arcH = Math.round(54 - (px * px) / 14);
-          for (let y = 47; y <= arcH; y += 1) {
-            const isRim = y === arcH || px === 6;
-            const mat = isRim ? 'brass' : 'fabric';
-            const col = isRim ? pal.goldLight : pal.clothDeep;
-            symPoint(px, y, 7, col, mat);
-            symPoint(px, y, 8, isRim ? pal.goldMid : pal.clothMain, mat);
-            symPoint(px, y, -6, col, mat);
-            symPoint(px, y, -7, isRim ? pal.goldMid : pal.clothMain, mat);
-          }
-        }
-        symPoint(0, 55, 7, pal.goldLight, 'brass');
-        symPoint(0, 55, 8, pal.goldMid, 'brass');
-        symPoint(0, 55, -6, pal.goldLight, 'brass');
-        symPoint(0, 55, -7, pal.goldMid, 'brass');
-
-        // Lush mossy forest shoulder garland wreath draped thickly over withers, flanks & chest ('foliage')
-        for (let a = -0.35; a <= Math.PI + 0.35; a += 0.06) {
-          const gz = Math.round(16 + Math.sin(a) * 6.5);
-          const gy = Math.round(42 - Math.cos(a) * 6.4);
-          const px = Math.round(1 + Math.sin(a * 0.9) * 9.2);
-          const isBlossom = Math.abs(a - 0.85) < 0.14 || Math.abs(a - 1.55) < 0.12 || Math.abs(a - 2.25) < 0.14;
-          const col = isBlossom ? pal.blossom : (hash3(px, gy, gz) > 0.45 ? pal.mossBright : pal.mossMid);
-          symPoint(px, gy, gz, col, 'foliage');
-          symPoint(px, gy + 1, gz, pal.mossBright, 'foliage');
-          symPoint(px, gy - 1, gz, pal.mossDark, 'foliage');
-          symPoint(px, gy, gz + 1, pal.mossMid, 'foliage');
-          symPoint(Math.max(0, px - 1), gy, gz, pal.mossDark, 'foliage');
-        }
-        // Rich mossy cascade draped over shoulder & upper flank edges
-        for (let z = 11; z <= 19; z += 1) {
-          const drop = 5 + ((z * 3) % 4);
-          for (let dy = 0; dy <= drop; dy += 1) {
-            const fy = 45 - dy;
-            const isBloom = dy % 4 === 1 && z % 4 === 0;
-            symPoint(9, fy, z, isBloom ? pal.blossom : (dy <= 2 ? pal.mossBright : pal.mossMid), 'foliage');
-            symPoint(10, fy, z, dy % 2 === 0 ? pal.mossBright : pal.mossDark, 'foliage');
-          }
-        }
-        // Rich mossy clusters hugging base of shoulder garland along back-edge of neck
-        for (let px = 0; px <= 7; px += 1) {
-          for (let z = 14; z <= 19; z += 1) {
-            const yTop = Math.round(49 - (px * px) / 14);
-            symPoint(px, yTop, z, (px + z) % 4 === 0 ? pal.blossom : pal.mossBright, 'foliage');
-            symPoint(px, yTop - 1, z, pal.mossDark, 'foliage');
-          }
-        }
-
-        // Gilded elven breast-clasp medallion & brass stirrups ('brass')
-        for (let dy = -2; dy <= 2; dy += 1) {
-          for (let px = 0; px <= 2; px += 1) {
-            if (Math.hypot(px, dy) <= 2.3) {
-              symPoint(px, 38 + dy, 24, dy === 0 ? pal.goldLight : pal.goldMid, 'brass');
-              symPoint(px, 38 + dy, 23, pal.goldDark, 'brass');
-            }
-          }
-        }
-        // Bridged gilded shoulder chain linking clasp to girth/stirrup
-        bridge(2, 38, 23, 9, 43, 14, 'brass', pal.goldMid, 1);
-        bridge(-3, 38, 23, -10, 43, 14, 'brass', pal.goldMid, 1);
-        for (const gz of [1, 3]) {
-          ring(profile(gz), gz, 0.9, 'fabric', () => pal.clothDeep);
-        }
-        for (let y = 46; y >= 31; y -= 1) {
-          symPoint(10, y, 2, pal.clothSilver, 'fabric');
-        }
-        for (let z = 0; z <= 4; z += 1) {
-          symPoint(10, 29, z, pal.goldLight, 'brass');
-          symPoint(10, 30, z, pal.goldMid, 'brass');
-          if (z === 0 || z === 4) {
-            symPoint(10, 31, z, pal.goldMid, 'brass');
-            symPoint(10, 32, z, pal.goldMid, 'brass');
-          }
-        }
-        bridge(-11, 32, 2, -11, 32, 0, 'brass', pal.goldMid, 1);
-        bridge(10, 32, 2, 10, 32, 0, 'brass', pal.goldMid, 1);
-        bridge(-11, 32, 2, -11, 32, 4, 'brass', pal.goldMid, 1);
-        bridge(10, 32, 2, 10, 32, 4, 'brass', pal.goldMid, 1);
       });
 
-      // 2. Graceful elk neck + head + broad 2-vox swept gilded-tip antlers + brow tiara + eyes = 4 draws
-      part('head', 'torso', [0, 40, 17], [-28, 34, -8], [28, 86, 44], 'fur', ({ sweep, symPoint, symRod, symEyes, bridge, point }) => {
+      // 1b. Decoupled swappable elven leaf-saddle, cloth & mossy shoulder garland (omitted when ctx.saddleMode === 'bare')
+      if (ctx?.saddleMode !== 'bare') {
+        part('mount_saddle_attachment', 'torso', [0, 35, 0], [-14, 18, -28], [14, 58, 28], 'fabric', ({ symPoint, bridge, ring }) => {
+          // Emerald-and-silver elven royal saddle cloth draping over barrel
+          for (let z = -19; z <= 13; z += 1) {
+            const sec = profile(z);
+            for (let px = 0; px <= 10; px += 1) {
+              const u = px / (sec.rx + 1.1);
+              if (u > 1.04) continue;
+              const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.8)));
+              const isBorder = z <= -18 || z >= 12 || px >= 9;
+              const isLeaf = Math.abs(Math.sin(z * 0.45 + px * 0.55)) > 0.78;
+              const col = isBorder ? pal.clothSilver : (isLeaf ? pal.clothLeaf : (z % 5 === 0 ? pal.clothDeep : pal.clothMain));
+              symPoint(px, archY, z, col, 'fabric');
+              symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
+            }
+            // Tapered curved scalloped emerald side flaps
+            const xOuter = Math.round(sec.rx + 0.9);
+            const topY = Math.round(sec.cy + 4);
+            const botY = Math.round(sec.cy - 6 + Math.abs(z + 2) * 0.14);
+            for (let y = topY; y >= botY; y -= 1) {
+              const isHem = y <= botY + 1 || z <= -18 || z >= 12;
+              const isVein = Math.abs(z + 3) === Math.abs(y - (botY + 5));
+              const col = isHem ? pal.clothSilver : (isVein ? pal.clothLeaf : pal.clothMain);
+              symPoint(xOuter, y, z, col, 'fabric');
+              symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
+            }
+          }
+
+          // Sculpted flush contoured elven leaf-saddle seat hugging the dorsal curve
+          for (let z = -6; z <= 6; z += 1) {
+            const sec = profile(z);
+            const dish = Math.round(Math.pow(Math.abs(z - 0.5) / 6.0, 2) * 1.6);
+            for (let px = 0; px <= 6; px += 1) {
+              const u = (px + 0.5) / (sec.rx + 1.0);
+              const archY = Math.round(sec.cy + (sec.ryTop + 0.8) * Math.sqrt(Math.max(0.14, 1 - u * u * 0.78)));
+              const seatY = Math.max(archY, 46 + dish - Math.round((px * px) / 16));
+              symPoint(px, seatY, z, px <= 4 ? pal.clothDeep : pal.clothSilver, 'fabric');
+              symPoint(px, seatY - 1, z, pal.clothDeep, 'fabric');
+            }
+          }
+          // Low swooping silver-and-gold elven leaf pommel (z=5..7) & curved cantle (z=-7..-5)
+          for (let px = 0; px <= 6; px += 1) {
+            const zPom = 7 - Math.round(px * 0.35);
+            const hPom = Math.round(50.2 - (px * px) / 12);
+            for (let y = 46; y <= hPom; y += 1) {
+              const isRim = y === hPom || px === 6;
+              symPoint(px, y, zPom, isRim ? pal.goldLight : pal.clothDeep, isRim ? 'brass' : 'fabric');
+              symPoint(px, y, zPom - 1, isRim ? pal.goldMid : pal.clothMain, isRim ? 'brass' : 'fabric');
+            }
+            const zCant = -7 + Math.round(px * 0.35);
+            const hCant = Math.round(50.8 - (px * px) / 13);
+            for (let y = 46; y <= hCant; y += 1) {
+              const isRim = y === hCant || px === 6;
+              symPoint(px, y, zCant, isRim ? pal.goldLight : pal.clothDeep, isRim ? 'brass' : 'fabric');
+              symPoint(px, y, zCant + 1, isRim ? pal.goldMid : pal.clothMain, isRim ? 'brass' : 'fabric');
+            }
+          }
+          symPoint(0, 51, 7, pal.goldLight, 'brass');
+          symPoint(0, 51, -7, pal.goldLight, 'brass');
+
+          // Lush mossy forest shoulder garland wreath draped thickly over withers, flanks & chest ('foliage')
+          for (let a = -0.35; a <= Math.PI + 0.35; a += 0.06) {
+            const gz = Math.round(16 + Math.sin(a) * 6.5);
+            const gy = Math.round(42 - Math.cos(a) * 6.4);
+            const px = Math.round(1 + Math.sin(a * 0.9) * 9.2);
+            const isBlossom = Math.abs(a - 0.85) < 0.14 || Math.abs(a - 1.55) < 0.12 || Math.abs(a - 2.25) < 0.14;
+            const col = isBlossom ? pal.blossom : (hash3(px, gy, gz) > 0.45 ? pal.mossBright : pal.mossMid);
+            symPoint(px, gy, gz, col, 'foliage');
+            symPoint(px, gy + 1, gz, pal.mossBright, 'foliage');
+            symPoint(px, gy - 1, gz, pal.mossDark, 'foliage');
+            symPoint(px, gy, gz + 1, pal.mossMid, 'foliage');
+            symPoint(Math.max(0, px - 1), gy, gz, pal.mossDark, 'foliage');
+          }
+          // Rich mossy cascade draped over shoulder & upper flank edges
+          for (let z = 11; z <= 19; z += 1) {
+            const drop = 5 + ((z * 3) % 4);
+            for (let dy = 0; dy <= drop; dy += 1) {
+              const fy = 45 - dy;
+              const isBloom = dy % 4 === 1 && z % 4 === 0;
+              symPoint(9, fy, z, isBloom ? pal.blossom : (dy <= 2 ? pal.mossBright : pal.mossMid), 'foliage');
+              symPoint(10, fy, z, dy % 2 === 0 ? pal.mossBright : pal.mossDark, 'foliage');
+            }
+          }
+          // Rich mossy clusters hugging base of shoulder garland along back-edge of neck
+          for (let px = 0; px <= 7; px += 1) {
+            for (let z = 13; z <= 19; z += 1) {
+              const yTop = Math.round(49 - (px * px) / 14);
+              symPoint(px, yTop, z, (px + z) % 4 === 0 ? pal.blossom : pal.mossBright, 'foliage');
+              symPoint(px, yTop - 1, z, pal.mossDark, 'foliage');
+            }
+          }
+
+          // Gilded elven breast-clasp medallion & brass stirrups ('brass')
+          for (let dy = -2; dy <= 2; dy += 1) {
+            for (let px = 0; px <= 2; px += 1) {
+              if (Math.hypot(px, dy) <= 2.3) {
+                symPoint(px, 38 + dy, 24, dy === 0 ? pal.goldLight : pal.goldMid, 'brass');
+                symPoint(px, 38 + dy, 23, pal.goldDark, 'brass');
+              }
+            }
+          }
+          // Bridged gilded shoulder chain linking clasp to garland/saddle cloth
+          bridge(2, 38, 23, 9, 43, 14, 'brass', pal.goldMid, 1);
+          bridge(-3, 38, 23, -10, 43, 14, 'brass', pal.goldMid, 1);
+          for (const gz of [1, 2]) {
+            ring(profile(gz), gz, 0.9, 'fabric', () => pal.clothDeep);
+            ring(profile(gz), gz, 0.1, 'fabric', () => pal.clothDeep);
+          }
+          for (let y = 46; y >= 31; y -= 1) {
+            symPoint(10, y, 2, pal.clothSilver, 'fabric');
+            symPoint(10, y, 1, pal.clothDeep, 'fabric');
+          }
+          for (let z = 0; z <= 4; z += 1) {
+            symPoint(10, 29, z, pal.goldLight, 'brass');
+            symPoint(10, 30, z, pal.goldMid, 'brass');
+            if (z === 0 || z === 4) {
+              symPoint(10, 31, z, pal.goldMid, 'brass');
+              symPoint(10, 32, z, pal.goldMid, 'brass');
+            }
+          }
+          bridge(-11, 32, 2, -11, 32, 0, 'brass', pal.goldMid, 1);
+          bridge(10, 32, 2, 10, 32, 0, 'brass', pal.goldMid, 1);
+          bridge(-11, 32, 2, -11, 32, 4, 'brass', pal.goldMid, 1);
+          bridge(10, 32, 2, 10, 32, 4, 'brass', pal.goldMid, 1);
+        });
+      }
+
+      // 2. Graceful elk neck + head + broad 2-vox swept gilded-tip antlers + brow tiara + recessed eyes
+      part('head', 'torso', [0, 40, 17], [-28, 34, -8], [28, 86, 44], 'fur', ({ sweep, symPoint, symRod, recessedSymEyes, bridge, point }) => {
         // Tall regal arched cervid neck
         sweep(
           [
@@ -462,13 +501,18 @@ export function buildSilverwoodsRoyalElkVisual(ctx = {}) {
           'timber',
         );
 
-        // Symmetric even-aligned emerald-gold luminous elk eyes (x R = 4..5, L = -6..-5, y=56..57, z=28..29)
-        for (let y = 56; y <= 57; y += 1) {
-          symPoint(3, y, 28, pal.coatDark, 'fur');
-          symPoint(4, y, 27, pal.coatDark, 'fur');
-          symPoint(5, y, 27, pal.coatDark, 'fur');
-        }
-        symEyes(4, 56, 28, pal.eyeIris, pal.eyeGlint, pal.eyePupil, 'eye_cornea');
+        // Recessed brow-guarded Option-B emerald-gold elk eyes (R = x 4, L = x -5, y=56..57, z=28..29)
+        recessedSymEyes({
+          xCorneaPos: 4,
+          yEven: 56,
+          zEven: 28,
+          irisHex: pal.eyeIris,
+          glintHex: pal.eyeGlint,
+          pupilHex: pal.eyePupil,
+          eyelidHex: 0x4a3f34,
+          browHex: pal.coatDark,
+          browMat: 'fur',
+        });
       });
 
       // 3. Pale cream tufted elk scut tail ('fur', 1 draw)
@@ -484,26 +528,41 @@ export function buildSilverwoodsRoyalElkVisual(ctx = {}) {
         );
       });
 
-      // 4-7. Tall slender agile elk legs + dark cloven hooves grounded at y = 0..1 ('fur', 4 draws)
+      // 4-11. True 2-segment slender agile elk legs (`upper -> lower`) socketed deep INSIDE torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 15], [false, -17]]) {
+        for (const [front, zBase] of [[true, 14], [false, -16]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xStart = s < 0 ? -12 : 6;
+          // Tucked cleanly inside ribcage & haunches: R xCenter=5.5 (x=3..8), L xCenter=-6.5 (x=-9..-4)
+          const xStart = s < 0 ? -9 : 3;
           const xCenter = xStart + 2.5;
-          const pivotX = s < 0 ? -9 : 8;
-          const xLo = s < 0 ? -14 : 4;
-          const xHi = s < 0 ? -4 : 14;
-          part(`leg_${tag}`, 'torso', [pivotX, 32, zBase], [xLo, 0, zBase - 8], [xHi, 40, zBase + 8], 'fur', ({ limb, point }) => {
+          const pivotX = s < 0 ? -6 : 5;
+          const kneeY = front ? 18 : 19;
+          const kneeZ = zBase + (front ? 0.4 : -1.8);
+          const xLo = s < 0 ? -12 : 1;
+          const xHi = s < 0 ? -2 : 11;
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 34, zBase], [xLo, kneeY - 3, zBase - 8], [xHi, 38, zBase + 8], 'fur', ({ limb, ellipsoid }) => {
+            ellipsoid(xCenter, 34, zBase, 2.9, 3.1, 3.4, (x, y, z) => pal.coatMid(x, y, z), 'fur');
             limb(
               [
-                { x: xCenter, y: 36, z: zBase, rxLat: 3.7, rxMed: 3.4, rFront: 4.0, rBack: 4.2 },
-                { x: xCenter, y: 22, z: zBase + (front ? 0.5 : -2.2), rxLat: 2.7, rxMed: 2.6, rFront: 2.9, rBack: 3.1 },
-                { x: xCenter, y: 12, z: zBase + (front ? 0.0 : -1.5), rxLat: 2.2, rxMed: 2.2, rFront: 2.4, rBack: 2.5 },
-                { x: xCenter, y: 3, z: zBase, rxLat: 2.2, rxMed: 2.2, rFront: 2.3, rBack: 2.4 },
+                { x: xCenter, y: 35, z: zBase, rxLat: 2.9, rxMed: 2.8, rFront: 3.3, rBack: 3.6 },
+                { x: xCenter, y: 27, z: zBase + (front ? 0.2 : -0.9), rxLat: 2.5, rxMed: 2.5, rFront: 2.9, rBack: 3.1 },
+                { x: xCenter, y: kneeY, z: kneeZ, rxLat: 2.2, rxMed: 2.2, rFront: 2.4, rBack: 2.6 },
+              ],
+              (x, y, z) => ({ color: pal.coatMid(x, y, z), mat: 'fur' }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [xLo, 0, zBase - 8], [xHi, kneeY + 4, zBase + 8], 'fur', ({ limb, point }) => {
+            limb(
+              [
+                { x: xCenter, y: kneeY + 2, z: kneeZ, rxLat: 2.2, rxMed: 2.2, rFront: 2.4, rBack: 2.5 },
+                { x: xCenter, y: 12, z: zBase + (front ? 0.0 : -1.3), rxLat: 2.0, rxMed: 2.0, rFront: 2.2, rBack: 2.3 },
+                { x: xCenter, y: 3, z: zBase, rxLat: 2.1, rxMed: 2.1, rFront: 2.2, rBack: 2.3 },
               ],
               (x, y, z) => {
-                // Emerald-silver decorative leg wraps mid-cannon
                 if (y >= 11 && y <= 16) return { color: y === 16 || y === 11 ? pal.clothSilver : pal.clothMain(x, y, z), mat: 'fur' };
                 return { color: y < 11 ? pal.legDark(x, y, z) : pal.coatMid(x, y, z), mat: 'fur' };
               },
@@ -583,6 +642,7 @@ export const ASSET_ENTRY = buildWarMountEntry({
     xpReward: 330,
   },
   saddleSocket: SADDLE_SOCKET,
+  mountSaddleSocket: MOUNT_SADDLE_SOCKET,
   sockets: SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
@@ -597,7 +657,7 @@ export const ASSET_ENTRY = buildWarMountEntry({
   variantMatrix: VARIANT_MATRIX,
   iconRecipeCfg: { azimuthDeg: 38, elevationDeg: 16, primary: 'fur', secondary: 'timber', fixed: 'fabric' },
   extraMeta: { heightMeters: 2.61, bodyLengthMeters: 2.16 },
-  liveRigDrawCalls: 13,
+  liveRigDrawCalls: 17,
   buildVisual: buildSilverwoodsRoyalElkVisual,
 });
 

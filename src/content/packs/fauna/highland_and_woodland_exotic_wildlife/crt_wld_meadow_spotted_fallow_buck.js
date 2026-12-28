@@ -58,15 +58,16 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 // Bone-local meter coordinates relative to head pivot [1, 33, 14]
+// Recessed Option-B cornea: R x=4 (local 3..4), L x=-3 (local -4..-3), y=48..49 (local 15..17), z=21..22 (local 7..9)
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.15, 0.375, 0.15]),
-      max: Object.freeze([-0.1, 0.425, 0.25]),
+      min: Object.freeze([-4 * VS, 15 * VS, 7 * VS]),
+      max: Object.freeze([-3 * VS, 17 * VS, 9 * VS]),
     }),
-    center: Object.freeze([-0.125, 0.4, 0.2]),
+    center: Object.freeze([-3.5 * VS, 16 * VS, 8 * VS]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
@@ -78,10 +79,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.1, 0.375, 0.15]),
-      max: Object.freeze([0.15, 0.425, 0.25]),
+      min: Object.freeze([3 * VS, 15 * VS, 7 * VS]),
+      max: Object.freeze([4 * VS, 17 * VS, 9 * VS]),
     }),
-    center: Object.freeze([0.125, 0.4, 0.2]),
+    center: Object.freeze([3.5 * VS, 16 * VS, 8 * VS]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
@@ -181,6 +182,14 @@ const BUCK_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.15, 0.15], ry: [-0.22, 0.22], rz: [-0.1, 0.1], bend: 0.26 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.56], ry: [-0.5, 0.5], rz: [-0.22, 0.22], bend: 0.72 }),
   tail: jointLimits('tail', false, { rx: [-0.36, 0.42], ry: [-0.48, 0.48], rz: [-0.2, 0.2], bend: 0.6 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
 });
 
 const FALLOW_SPOTS = Object.freeze([
@@ -398,8 +407,8 @@ export function buildMeadowSpottedFallowBuckVisual(ctx = {}) {
         }
       });
 
-      // 2. Proud arched fallow buck neck, folded leaf ears, amber eyes, dark muzzle & palmated ivory antlers (4 draws)
-      part('head', 'torso', [1, 33, 14], [-16, 26, 6], [17, 74, 38], 'fur', ({ rod, bridge, ellipsoid, placeSymmetricLateralEyePair }) => {
+      // 2. Proud arched fallow buck neck, folded leaf ears, recessed amber eyes, dark muzzle & palmated ivory antlers
+      part('head', 'torso', [1, 33, 14], [-16, 26, 6], [17, 74, 38], 'fur', ({ rod, bridge, ellipsoid, point, clearBox }) => {
         // Strong arched rutting buck neck with snowy throat bib
         rod(
           [
@@ -467,28 +476,32 @@ export function buildMeadowSpottedFallowBuckVisual(ctx = {}) {
           );
         }
 
-        // Subtle dark upper eyelid crest (`eyelid_skin`)
-        for (const s of [-1, 1]) {
-          ellipsoid(0.5 + s * 3.9, 50.1, 22.0, 0.9, 0.55, 1.5, pal.muzzleDark, 'eyelid_skin');
+        // Recessed brow-guarded Option-B lateral amber-chestnut deer eyes (R x=4, L x=-3, y=48..49, z=21..22)
+        for (const [xC, outDir] of [[4, 1], [-3, -1]]) {
+          const xOut = xC + outDir;
+          const xBack = xC - outDir;
+          for (let dy = 0; dy <= 1; dy += 1) {
+            for (let dz = 0; dz <= 1; dz += 1) {
+              clearBox(xOut, 48 + dy, 21 + dz, xOut + outDir, 48 + dy, 21 + dz);
+              point(xBack, 48 + dy, 21 + dz, 0x2f2017, 'eyelid_skin');
+              const col = (dy === 1 && dz === 1) ? pal.eyeGlint : (dy === 0 && dz === 1) ? pal.eyePupil : pal.eyeIris;
+              point(xC, 48 + dy, 21 + dz, col, 'eye_cornea');
+            }
+          }
+          for (let dz = -1; dz <= 2; dz += 1) {
+            point(xC, 50, 21 + dz, 0x2f2017, 'eyelid_skin');
+            point(xOut, 50, 21 + dz, pal.coatShade, 'fur');
+            if (dz >= 0 && dz <= 1) {
+              point(xC, 47, 21 + dz, 0x2f2017, 'eyelid_skin');
+              point(xOut, 47, 21 + dz, pal.coatMain, 'fur');
+            }
+          }
+          for (let dy = 0; dy <= 1; dy += 1) {
+            point(xC, 48 + dy, 20, 0x2f2017, 'eyelid_skin');
+            point(xC, 48 + dy, 23, 0x2f2017, 'eyelid_skin');
+            point(xOut, 48 + dy, 20, pal.coatMain, 'fur');
+          }
         }
-
-        // Symmetric cx=0.5 lateral bright amber-chestnut deer eyes (`eye_cornea`)
-        placeSymmetricLateralEyePair({
-          xInnerEven: 4,
-          yEven: 48,
-          zEven: 20,
-          width: 4,
-          height: 2,
-          depth: 2,
-          irisHex: pal.eyeIris,
-          irisLightHex: pal.eyeLight,
-          irisDarkHex: pal.eyeDark,
-          pupilHex: pal.eyePupil,
-          glintHex: pal.eyeGlint,
-          socketBackHex: 0x3b2214,
-          socketBackMat: 'fur',
-          mat: 'eye_cornea',
-        });
 
         // Broad iconic cupped PALMATED IVORY ANTLERS with fingered edge tines (`ashlar`)
         drawPalmatedAntlers(rod, bridge, ellipsoid, pal);
@@ -509,36 +522,42 @@ export function buildMeadowSpottedFallowBuckVisual(ctx = {}) {
         ellipsoid(0.5, 29.0, -19.6, 2.0, 2.0, 1.6, pal.creamLit, 'fur');
       });
 
-      // 4-7. Slender agile deer legs with muscular athletic thigh/shoulder taper & cloven slate hooves grounded at y = 0..2 (2 draws each)
+      // 4-11. True 2-segment slender articulated deer legs (`upper -> lower`) socketed cleanly INSIDE torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
         for (const [front, zBase] of [[true, 12], [false, -14]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = 0.5 + s * 4.5; // +5.0 (R) and -4.0 (L)
+          const xHip = 0.5 + s * 3.8; // +4.3 (R) and -3.3 (L) — snugly inside torso width [-6..7]!
           const pX = Math.round(xHip);
-          part(`leg_${tag}`, 'torso', [pX, 26, zBase], [pX - 4, 0, zBase - 7], [pX + 4, 35, zBase + 7], 'fur', ({ rod, ellipsoid, point, cylinderY }) => {
-            // Rounded shoulder/thigh muscle cap smoothly bridging torso flank to leg
-            ellipsoid(
-              xHip,
-              front ? 27.6 : 27.8,
-              zBase + (front ? 0.6 : -0.6),
-              front ? 2.8 : 3.3,
-              front ? 4.4 : 5.2,
-              front ? 3.8 : 4.8,
-              (x, y, z) => (y >= 29.5 ? pal.coatMain(x, y, z) : pal.coatLit(x, y, z)),
-              'fur',
-            );
+          const kneeY = front ? 15 : 16;
+          const kneeZ = zBase + (front ? 0.5 : -2.2);
+
+          part(`leg_${tag}_upper`, 'torso', [pX, 27, zBase], [pX - 4, kneeY - 3, zBase - 7], [pX + 4, 32, zBase + 6], 'fur', ({ rod, ellipsoid }) => {
+            // Rounded shoulder/haunch joint ball embedded cleanly inside torso flank
+            ellipsoid(xHip, 27.2, zBase + (front ? 0.3 : -0.4), front ? 2.4 : 2.7, 3.2, front ? 3.2 : 3.8, (x, y, z) => pal.coatMain(x, y, z), 'fur');
             rod(
               [
-                [xHip, 29.2, zBase, front ? 2.5 : 3.1, 3.0, front ? 3.1 : 4.0],
-                [xHip, 19.6, zBase + (front ? 0.6 : -2.8), 1.85, 2.0, 2.15],
-                [xHip, 10.6, zBase + (front ? 0.1 : -1.2), 1.45, 1.5, 1.55],
+                [xHip, 28.0, zBase, front ? 2.3 : 2.7, 2.6, front ? 2.8 : 3.4],
+                [xHip, 21.5, zBase + (front ? 0.5 : -1.8), 1.9, 2.0, 2.2],
+                [xHip, kneeY, kneeZ, 1.65, 1.7, 1.85],
+              ],
+              (x, y, z) => {
+                if (s * (x - 0.5) < 0 && y >= 15.5) return pal.creamLit(x, y, z);
+                return y >= 21 ? pal.coatMain(x, y, z) : pal.coatLit(x, y, z);
+              },
+              'fur',
+            );
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pX, kneeY, Math.round(kneeZ)], [pX - 4, 0, zBase - 7], [pX + 4, kneeY + 4, zBase + 6], 'fur', ({ rod, point, cylinderY }) => {
+            rod(
+              [
+                [xHip, kneeY + 2, kneeZ, 1.65, 1.7, 1.8],
+                [xHip, 10.2, zBase + (front ? 0.1 : -1.1), 1.45, 1.5, 1.55],
                 [xHip, 4.4, zBase + 0.4, 1.55, 1.55, 1.55],
               ],
               (x, y, z) => {
                 if (y <= 9.5) return pal.coatShade(x, y, z);
-                if (s * (x - 0.5) < 0 && y >= 13.5) return pal.creamLit(x, y, z);
-                if (y >= 20.5) return pal.coatMain(x, y, z);
                 return pal.coatLit(x, y, z);
               },
               'fur',
@@ -588,7 +607,7 @@ export const ASSET_ENTRY = buildExoticWildlifeEntry({
   declaredPrimitives: 112,
   declaredVertices: 5500,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 14,
+  liveRigDrawCalls: 18,
   tags: ['fauna', 'wildlife', 'deer', 'buck', 'fallow', 'antlers', 'herbivore', BIOME_ID, POLITY_ID],
   combatStats: {
     level: 2,

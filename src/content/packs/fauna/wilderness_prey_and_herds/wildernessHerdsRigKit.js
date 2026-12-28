@@ -434,6 +434,52 @@ function createSculptHelpers(srcGrid, lo, defaultMat, allowedSet, assetId) {
     }
   };
 
+  // Recessed brow-protected Option-B lateral eyes centered around x = 0.
+  const recessedLateralEyes = ({
+    xCornea,
+    yEven,
+    zEven,
+    irisHex,
+    pupilHex = 0x160f0a,
+    glintHex = 0xfff6e0,
+    eyelidHex = 0x2b1e17,
+    browHex = null,
+    browMat = 'fur',
+    mat = 'eye_cornea',
+    lidMat = 'eyelid_skin',
+  }) => {
+    const mk = checkMat(mat);
+    const lm = checkMat(lidMat);
+    const bm = browHex != null ? checkMat(browMat) : null;
+    const ax = Math.round(xCornea);
+    for (const s of [-1, 1]) {
+      const xC = s * ax;
+      const xOut = s * (ax + 1);
+      const xBack = s * (ax - 1);
+      for (let dy = 0; dy <= 1; dy += 1) {
+        for (let dz = 0; dz <= 1; dz += 1) {
+          clearBox(xOut, yEven + dy, zEven + dz, xOut + s, yEven + dy, zEven + dz);
+          point(xBack, yEven + dy, zEven + dz, eyelidHex, lm);
+          const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 1) ? pupilHex : irisHex;
+          point(xC, yEven + dy, zEven + dz, col, mk);
+        }
+      }
+      for (let dz = -1; dz <= 2; dz += 1) {
+        point(xC, yEven + 2, zEven + dz, eyelidHex, lm);
+        point(xOut, yEven + 2, zEven + dz, browHex ?? eyelidHex, bm ?? lm);
+        if (dz >= 0 && dz <= 1) {
+          point(xC, yEven - 1, zEven + dz, eyelidHex, lm);
+          point(xOut, yEven - 1, zEven + dz, browHex ?? eyelidHex, bm ?? lm);
+        }
+      }
+      for (let dy = 0; dy <= 1; dy += 1) {
+        point(xC, yEven + dy, zEven - 1, eyelidHex, lm);
+        point(xC, yEven + dy, zEven + 2, eyelidHex, lm);
+        point(xOut, yEven + dy, zEven - 1, browHex ?? eyelidHex, bm ?? lm);
+      }
+    }
+  };
+
   const loft = (profile, zStart, zEnd, shadeFn, opts = {}) =>
     loftAnatomical(point, profile, zStart, zEnd, shadeFn, opts);
 
@@ -452,6 +498,7 @@ function createSculptHelpers(srcGrid, lo, defaultMat, allowedSet, assetId) {
     cylinderY,
     rod,
     placeSymmetricEyePair,
+    recessedLateralEyes,
     loft,
     sweep,
     limb,

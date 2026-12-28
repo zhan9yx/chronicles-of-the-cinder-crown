@@ -44,16 +44,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.78, 0.48, 0.18]),
 });
 
+// head pivot [0, 38, 19]; recessed Option-B cornea at x=±3 (brow overhang at x=±4), y=54..55, z=28..29
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.18, 0.12, 0.18]),
-      max: Object.freeze([-0.12, 0.18, 0.24]),
+      min: Object.freeze([-3 * VS, 16 * VS, 9 * VS]),
+      max: Object.freeze([-2 * VS, 18 * VS, 11 * VS]),
     }),
-    center: Object.freeze([-0.15, 0.15, 0.21]),
-    facing: Object.freeze([-0.88, 0, 0.48]),
+    center: Object.freeze([-2.5 * VS, 17 * VS, 10 * VS]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#a36426',
@@ -64,11 +65,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.12, 0.12, 0.18]),
-      max: Object.freeze([0.18, 0.18, 0.24]),
+      min: Object.freeze([3 * VS, 16 * VS, 9 * VS]),
+      max: Object.freeze([4 * VS, 18 * VS, 11 * VS]),
     }),
-    center: Object.freeze([0.15, 0.15, 0.21]),
-    facing: Object.freeze([0.88, 0, 0.48]),
+    center: Object.freeze([3.5 * VS, 17 * VS, 10 * VS]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#a36426',
@@ -160,16 +161,35 @@ const MUSTANG_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.18, 0.18], ry: [-0.22, 0.22], rz: [-0.1, 0.1], bend: 0.28 }),
   head: jointLimits('head', false, { rx: [-0.45, 0.56], ry: [-0.48, 0.48], rz: [-0.2, 0.2], bend: 0.72 }),
   tail: jointLimits('tail', false, { rx: [-0.36, 0.44], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.68 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.58, 0.58], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.88, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+});
+
+// Standardized swappable saddle mount descriptor for bare wild mustang back
+export const MOUNT_SADDLE_SOCKET = Object.freeze({
+  anchorLocal: Object.freeze([0, Number((42.5 * VS).toFixed(4)), Number((1.0 * VS).toFixed(4))]),
+  backLengthM: Number((18 * VS).toFixed(4)),
+  torsoWidthM: Number((20.4 * VS).toFixed(4)),
+  girthHeightM: Number((18.5 * VS).toFixed(4)),
+  mountClass: 'equine',
+  humpType: 'none',
 });
 
 function buildMustangProfile() {
+  // Full athletic equine barrel: widened sprung ribcage, broad chest brisket & rounded muscular hindquarters
   return anatomicalProfile([
-    { z: -24, cy: 33.5, rx: 5.0, ryTop: 5.8, ryBot: 5.0, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -14, cy: 34.0, rx: 8.2, ryTop: 8.6, ryBot: 7.4, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -2, cy: 32.8, rx: 7.4, ryTop: 7.6, ryBot: 7.0, station: ANATOMY_STATIONS.tucked_flank },
-    { z: 10, cy: 33.5, rx: 8.2, ryTop: 8.8, ryBot: 8.8, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 18, cy: 35.0, rx: 8.4, ryTop: 9.8, ryBot: 8.6, station: ANATOMY_STATIONS.withers_crest },
-    { z: 24, cy: 34.2, rx: 6.4, ryTop: 7.0, ryBot: 6.8, station: ANATOMY_STATIONS.chest_keel },
+    { z: -24, cy: 33.8, rx: 6.2, ryTop: 6.4, ryBot: 5.6, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -14, cy: 34.4, rx: 10.2, ryTop: 9.6, ryBot: 8.6, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -2, cy: 33.2, rx: 9.6, ryTop: 8.6, ryBot: 8.4, station: ANATOMY_STATIONS.tucked_flank },
+    { z: 10, cy: 33.8, rx: 10.4, ryTop: 9.8, ryBot: 9.6, station: ANATOMY_STATIONS.deep_ribcage },
+    { z: 18, cy: 35.2, rx: 10.2, ryTop: 10.6, ryBot: 9.6, station: ANATOMY_STATIONS.withers_crest },
+    { z: 24, cy: 34.5, rx: 7.4, ryTop: 7.8, ryBot: 7.6, station: ANATOMY_STATIONS.chest_keel },
   ]);
 }
 
@@ -244,10 +264,17 @@ export function buildSteppePaintedMustangStallionVisual(ctx = {}) {
     materialKeys: MATERIAL_KEYS,
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
-    postComplete: attachMustangMotion,
+    postComplete: (handle) => {
+      attachMustangMotion(handle);
+      handle.mountSaddleSocket = MOUNT_SADDLE_SOCKET;
+      if (handle.object3D) {
+        handle.object3D.userData = handle.object3D.userData || {};
+        handle.object3D.userData.mountSaddleSocket = MOUNT_SADDLE_SOCKET;
+      }
+    },
     sculpt(part) {
-      // 1. Athletic pinto horse torso with sweeping chestnut, warm ochre & ivory blotches (1 draw: fur)
-      part('torso', 'root', [0, 34, 0], [-12, 22, -26], [12, 48, 26], 'fur', ({ loft }) => {
+      // 1. Full athletic pinto horse torso with widened sprung ribcage & rounded croup (1 draw: fur)
+      part('torso', 'root', [0, 34, 0], [-14, 22, -26], [14, 48, 26], 'fur', ({ loft }) => {
         loft(
           profile,
           -23,
@@ -264,15 +291,15 @@ export function buildSteppePaintedMustangStallionVisual(ctx = {}) {
         );
       });
 
-      // 2. Arched neck + wind-swept espresso mane + tapered equine head + blaze + velvety muzzle + eyes (3 draws)
-      part('head', 'torso', [0, 38, 19], [-12, 32, 12], [12, 68, 44], 'fur', ({ sweep, ellipsoid, rod, placeSymmetricEyePair }) => {
-        // Proud high-arched muscular stallion neck
+      // 2. Arched neck + wind-swept espresso mane + tapered equine head + blaze + velvety muzzle + recessed eyes
+      part('head', 'torso', [0, 38, 19], [-12, 32, 12], [12, 68, 44], 'fur', ({ sweep, ellipsoid, rod, recessedLateralEyes }) => {
+        // Proud high-arched muscular stallion neck rooted deeply into widened chest
         sweep(
           [
-            { x: 0, y: 36.5, z: 18.0, rx: 6.2, ry: 6.8 },
-            { x: 0, y: 44.0, z: 21.2, rx: 5.0, ry: 6.0 },
-            { x: 0, y: 51.5, z: 23.6, rx: 4.3, ry: 5.0 },
-            { x: 0, y: 55.5, z: 25.4, rx: 4.0, ry: 4.5 },
+            { x: 0, y: 36.2, z: 17.5, rx: 6.8, ry: 7.4 },
+            { x: 0, y: 44.0, z: 21.0, rx: 5.4, ry: 6.4 },
+            { x: 0, y: 51.5, z: 23.6, rx: 4.5, ry: 5.2 },
+            { x: 0, y: 55.5, z: 25.4, rx: 4.2, ry: 4.6 },
           ],
           (x, y, z) => ({
             color: y >= 47 && z >= 21.5
@@ -351,19 +378,17 @@ export function buildSteppePaintedMustangStallionVisual(ctx = {}) {
           );
         }
 
-        // Symmetric lateral amber-gold `eye_cornea` eyes (3 vox deep, proud of cheek for crisp LOD1!)
-        placeSymmetricEyePair({
-          xEven: 4,
+        // Recessed brow-guarded Option-B amber-gold eyes (cornea at x=±3, brow overhang at x=±4)
+        recessedLateralEyes({
+          xCornea: 3,
           yEven: 54,
           zEven: 28,
-          width: 2,
-          height: 2,
-          depth: 3,
-          face: 'x',
           irisHex: pal.eyeIris,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          eyelidHex: 0x2b1810,
+          browHex: pal.chestnutDeep,
+          browMat: 'fur',
         });
       });
 
@@ -395,34 +420,52 @@ export function buildSteppePaintedMustangStallionVisual(ctx = {}) {
         }
       });
 
-      // 4-7. Athletic equine legs with ivory stockings, fetlock tufts & multi-zone hooves (2 draws each: fur, ashlar)
+      // 4-11. True 2-segment articulated equine legs (`upper -> lower`) socketed cleanly INSIDE widened barrel!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 16], [false, -17]]) {
+        for (const [front, zBase] of [[true, 16], [false, -16]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * 5.6;
+          const xHip = s * 6.8;
+          const pivotX = s * 7;
+          const kneeY = front ? 17 : 18;
+          const kneeZ = zBase + (front ? 0.5 : -2.6);
           const isFrontStockingWhite = front;
-          part(`leg_${tag}`, 'torso', [xHip, 30, zBase], [xHip - 5, 0, zBase - 7], [xHip + 5, 38, zBase + 7], 'fur', ({ limb, point, cylinderY }) => {
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 32, zBase], [pivotX - 5, kneeY - 3, zBase - 7], [pivotX + 5, 36, zBase + 7], 'fur', ({ limb, ellipsoid }) => {
+            ellipsoid(xHip, 32.0, zBase, 3.2, 3.2, 3.6, (x, y, z) => (
+              front ? pal.chestnutMain(x, y, z) : pal.ochrePatch(x, y, z)
+            ), 'fur');
             limb(
               [
-                { x: xHip, y: 34.0, z: zBase, rxLat: 4.3, rxMed: 3.5, rFront: 4.4, rBack: 5.0 },
-                { x: xHip, y: 23.0, z: zBase + (front ? 0.8 : -3.4), rxLat: 2.7, rxMed: 2.4, rFront: 2.9, rBack: 3.2 },
-                { x: xHip, y: 12.0, z: zBase + (front ? 0.2 : -1.8), rxLat: 2.05, rxMed: 1.9, rFront: 2.2, rBack: 2.2 },
-                { x: xHip, y: 5.0, z: zBase + 0.6, rxLat: 2.05, rxMed: 1.95, rFront: 2.2, rBack: 2.1 },
+                { x: xHip, y: 33.0, z: zBase, rxLat: 3.3, rxMed: 3.1, rFront: 3.8, rBack: 4.2 },
+                { x: xHip, y: 24.5, z: zBase + (front ? 0.6 : -2.0), rxLat: 2.7, rxMed: 2.5, rFront: 3.0, rBack: 3.3 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 2.2, rxMed: 2.1, rFront: 2.4, rBack: 2.5 },
               ],
               (x, y, z) => ({
-                color: y <= 14 || (!isFrontStockingWhite && y <= 16)
-                  ? pal.ivoryLit(x, y, z)
-                  : y >= 24 && front
-                    ? pal.chestnutMain(x, y, z)
-                    : y >= 22
-                      ? pal.ochrePatch(x, y, z)
-                      : pal.ivoryShade(x, y, z),
+                color: y >= 24 && front
+                  ? pal.chestnutMain(x, y, z)
+                  : y >= 22
+                    ? pal.ochrePatch(x, y, z)
+                    : pal.ivoryShade(x, y, z),
                 mat: 'fur',
               }),
               { sideSign: s, capStart: true, capEnd: true },
             );
-            // Subtle rear fetlock tuft above coronet
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [pivotX - 5, 0, zBase - 7], [pivotX + 5, kneeY + 4, zBase + 7], 'fur', ({ limb, point, cylinderY }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 2.2, rxMed: 2.1, rFront: 2.4, rBack: 2.5 },
+                { x: xHip, y: 11.5, z: zBase + (front ? 0.2 : -1.4), rxLat: 2.05, rxMed: 1.9, rFront: 2.2, rBack: 2.2 },
+                { x: xHip, y: 5.0, z: zBase + 0.6, rxLat: 2.05, rxMed: 1.95, rFront: 2.2, rBack: 2.1 },
+              ],
+              (x, y, z) => ({
+                color: y <= 14 || (!isFrontStockingWhite && y <= 16) ? pal.ivoryLit(x, y, z) : pal.ivoryShade(x, y, z),
+                mat: 'fur',
+              }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
             point(xHip, 5, zBase - 1.6, pal.ivoryShade, 'fur');
             point(xHip, 4, zBase - 1.8, pal.ivoryShade, 'fur');
             drawEquineHoof(point, cylinderY, xHip, zBase, pal);
@@ -469,7 +512,7 @@ export const ASSET_ENTRY = buildSteppeBeastEntry({
   declaredPrimitives: 112,
   declaredVertices: 5400,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 13,
+  liveRigDrawCalls: 17,
   tags: ['fauna', 'creature', 'horse', 'mustang', 'pinto', 'steppe', 'ungulate', BIOME_ID],
   combatStats: {
     level: 4,

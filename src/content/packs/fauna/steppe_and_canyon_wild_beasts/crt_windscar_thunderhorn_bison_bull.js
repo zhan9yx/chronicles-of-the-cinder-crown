@@ -29,7 +29,7 @@ export const POLITY_ID = 'neutral_steppe_nomad_khanate';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'scale', 'ashlar', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'scale', 'ashlar', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'bovid_steppe_megafauna',
@@ -45,16 +45,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.88, 0.58, 0.18]),
 });
 
+// head pivot [0, 37, 24]; recessed Option-B cornea at x=±7 (heavy bison brow at x=±8), y=38..39, z=30..31
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.33, 0, 0.18]),
-      max: Object.freeze([-0.24, 0.06, 0.24]),
+      min: Object.freeze([-7 * VS, 1 * VS, 6 * VS]),
+      max: Object.freeze([-6 * VS, 3 * VS, 8 * VS]),
     }),
-    center: Object.freeze([-0.285, 0.03, 0.21]),
-    facing: Object.freeze([-0.86, 0, 0.5]),
+    center: Object.freeze([-6.5 * VS, 2 * VS, 7 * VS]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#f2ab2e',
@@ -65,11 +66,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.24, 0, 0.18]),
-      max: Object.freeze([0.33, 0.06, 0.24]),
+      min: Object.freeze([7 * VS, 1 * VS, 6 * VS]),
+      max: Object.freeze([8 * VS, 3 * VS, 8 * VS]),
     }),
-    center: Object.freeze([0.285, 0.03, 0.21]),
-    facing: Object.freeze([0.86, 0, 0.5]),
+    center: Object.freeze([7.5 * VS, 2 * VS, 7 * VS]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#f2ab2e',
@@ -162,6 +163,14 @@ const BISON_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.14, 0.14], ry: [-0.18, 0.18], rz: [-0.08, 0.08], bend: 0.24 }),
   head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.52 }),
   tail: jointLimits('tail', false, { rx: [-0.32, 0.36], ry: [-0.46, 0.46], rz: [-0.2, 0.2], bend: 0.54 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.48, 0.48], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.78, 0.0], ry: [-0.04, 0.04], rz: [-0.05, 0.05] }),
 });
 
 function buildBisonProfile() {
@@ -303,8 +312,8 @@ export function buildWindscarThunderhornBisonBullVisual(ctx = {}) {
         }
       });
 
-      // 2. Massive low-slung charging bison skull + curly forehead wool + beard + wide curved horns + eyes (3 draws)
-      part('head', 'torso', [0, 37, 24], [-26, 14, 18], [26, 56, 46], 'fur', ({ ellipsoid, rod, placeSymmetricEyePair }) => {
+      // 2. Massive low-slung charging bison skull + curly forehead wool + beard + wide curved horns + recessed eyes
+      part('head', 'torso', [0, 37, 24], [-26, 14, 18], [26, 56, 46], 'fur', ({ ellipsoid, rod, recessedLateralEyes }) => {
         // Thick muscular low-slung neck
         ellipsoid(0, 38.0, 24.5, 9.6, 10.6, 6.8, pal.ochreShade, 'fur');
         // Broad woolly dark bison cranium
@@ -350,19 +359,17 @@ export function buildWindscarThunderhornBisonBullVisual(ctx = {}) {
           );
         }
 
-        // Symmetric lateral amber-gold `eye_cornea` eyes shifted forward for clear LOD0/LOD1 silhouette
-        placeSymmetricEyePair({
-          xEven: 8,
+        // Recessed Option-B amber-gold bison eyes tucked deep beneath shaggy overhanging brow (x=±7, brow at x=±8)
+        recessedLateralEyes({
+          xCornea: 7,
           yEven: 38,
           zEven: 30,
-          width: 2,
-          height: 2,
-          depth: 3,
-          face: 'x',
           irisHex: pal.eyeIris,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          eyelidHex: 0x261810,
+          browHex: pal.umberAbyss,
+          browMat: 'fur',
         });
       });
 
@@ -380,24 +387,40 @@ export function buildWindscarThunderhornBisonBullVisual(ctx = {}) {
         ellipsoid(0, 18.0, -31.2, 2.4, 3.4, 2.2, pal.umberAbyss, 'fur');
       });
 
-      // 4-7. Shaggy front forearm pantaloons & sturdy hindlegs with cloven hooves (2 draws each: fur, ashlar)
+      // 4-11. True 2-segment articulated bison legs (`upper -> lower`) socketed deep INSIDE torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
         for (const [front, zBase] of [[true, 15], [false, -17]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * (front ? 8.2 : 7.0);
-          part(`leg_${tag}`, 'torso', [xHip, 30, zBase], [xHip - 7, 0, zBase - 8], [xHip + 7, 40, zBase + 8], 'fur', ({ limb, point, cylinderY }) => {
+          const xHip = s * (front ? 8.0 : 6.8);
+          const pivotX = s * (front ? 8 : 7);
+          const kneeY = front ? 16 : 17;
+          const kneeZ = zBase + (front ? 0.4 : -2.0);
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 31, zBase], [pivotX - 7, kneeY - 3, zBase - 8], [pivotX + 7, 36, zBase + 8], 'fur', ({ limb, ellipsoid }) => {
+            ellipsoid(xHip, 31.5, zBase, front ? 4.4 : 3.8, 4.0, 4.4, (x, y, z) => pal.umberDeep(x, y, z), 'fur');
             limb(
               [
-                { x: xHip, y: 36.0, z: zBase, rxLat: front ? 5.6 : 4.6, rxMed: 4.4, rFront: front ? 5.6 : 4.8, rBack: front ? 5.8 : 5.0 },
-                { x: xHip, y: 23.0, z: zBase + (front ? 0.5 : -2.6), rxLat: front ? 4.8 : 3.4, rxMed: front ? 4.0 : 2.9, rFront: front ? 4.8 : 3.5, rBack: front ? 5.0 : 3.6 },
-                { x: xHip, y: 12.0, z: zBase + (front ? 0.2 : -1.5), rxLat: 2.8, rxMed: 2.6, rFront: 2.9, rBack: 2.9 },
-                { x: xHip, y: 4.0, z: zBase + 0.4, rxLat: 2.9, rxMed: 2.7, rFront: 3.1, rBack: 2.9 },
+                { x: xHip, y: 32.5, z: zBase, rxLat: front ? 4.6 : 3.8, rxMed: 3.8, rFront: front ? 4.8 : 4.2, rBack: front ? 5.0 : 4.4 },
+                { x: xHip, y: 23.5, z: zBase + (front ? 0.5 : -1.8), rxLat: front ? 4.2 : 3.2, rxMed: front ? 3.6 : 2.8, rFront: front ? 4.2 : 3.4, rBack: front ? 4.4 : 3.5 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 2.9, rxMed: 2.7, rFront: 3.0, rBack: 3.1 },
               ],
               (x, y, z) => ({
                 color: front && y >= 18 ? pal.umberDeep(x, y, z) : y >= 22 ? pal.umberMain(x, y, z) : pal.umberAbyss(x, y, z),
                 mat: 'fur',
               }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [pivotX - 7, 0, zBase - 8], [pivotX + 7, kneeY + 4, zBase + 8], 'fur', ({ limb, point, cylinderY }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 2.9, rxMed: 2.7, rFront: 3.0, rBack: 3.0 },
+                { x: xHip, y: 10.5, z: zBase + (front ? 0.2 : -1.2), rxLat: 2.8, rxMed: 2.6, rFront: 2.9, rBack: 2.9 },
+                { x: xHip, y: 4.0, z: zBase + 0.4, rxLat: 2.9, rxMed: 2.7, rFront: 3.1, rBack: 2.9 },
+              ],
+              (x, y, z) => ({ color: pal.umberAbyss(x, y, z), mat: 'fur' }),
               { sideSign: s, capStart: true, capEnd: true },
             );
             drawClovenHoof(point, cylinderY, xHip, zBase, pal);
@@ -444,7 +467,7 @@ export const ASSET_ENTRY = buildSteppeBeastEntry({
   declaredPrimitives: 116,
   declaredVertices: 5700,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 13,
+  liveRigDrawCalls: 17,
   tags: ['fauna', 'creature', 'bison', 'bull', 'steppe', 'megafauna', 'ungulate', BIOME_ID],
   combatStats: {
     level: 6,

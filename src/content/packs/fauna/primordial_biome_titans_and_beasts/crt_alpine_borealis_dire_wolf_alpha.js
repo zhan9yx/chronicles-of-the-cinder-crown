@@ -33,7 +33,7 @@ export const POLITY_ID = 'marches_ironthorn';
 export const VOXEL_SIZE_METERS = 0.033;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'ice', 'snow', 'emissive_rune', 'eye_luminous']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'ice', 'snow', 'emissive_rune', 'eye_cornea', 'eyelid_skin']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'canidae_borealis_alpha',
@@ -50,16 +50,17 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.32, 0.9, 1.0]),
 });
 
+// head pivot [0, 34, 19]; recessed hooded Option-B predator eyes R x=4..5, L x=-6..-5, y=40..41, z=30
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.198, 0.231, 0.264]),
-      max: Object.freeze([-0.132, 0.297, 0.396]),
+      min: Object.freeze([-6 * VS, 6 * VS, 11 * VS]),
+      max: Object.freeze([-4 * VS, 8 * VS, 12 * VS]),
     }),
-    center: Object.freeze([-0.165, 0.264, 0.33]),
-    facing: Object.freeze([-0.24, 0.05, 0.97]),
+    center: Object.freeze([-5 * VS, 7 * VS, 11.5 * VS]),
+    facing: Object.freeze([0, 0, 1]),
     voxelSize: VS,
     pupilShape: 'Slit',
     irisHex: '#4ae8ff',
@@ -70,11 +71,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.132, 0.231, 0.264]),
-      max: Object.freeze([0.198, 0.297, 0.396]),
+      min: Object.freeze([4 * VS, 6 * VS, 11 * VS]),
+      max: Object.freeze([6 * VS, 8 * VS, 12 * VS]),
     }),
-    center: Object.freeze([0.165, 0.264, 0.33]),
-    facing: Object.freeze([0.24, 0.05, 0.97]),
+    center: Object.freeze([5 * VS, 7 * VS, 11.5 * VS]),
+    facing: Object.freeze([0, 0, 1]),
     voxelSize: VS,
     pupilShape: 'Slit',
     irisHex: '#4ae8ff',
@@ -173,17 +174,25 @@ const WOLF_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.2, 0.22], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.32 }),
   head: jointLimits('head', false, { rx: [-0.4, 0.44], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.7 }),
   tail: jointLimits('tail', false, { rx: [-0.36, 0.36], ry: [-0.46, 0.46], rz: [-0.2, 0.2], bend: 0.56 }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.08, 0.08], rz: [-0.1, 0.1] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.9, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.9, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.9, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.9, 0.0], ry: [-0.04, 0.04], rz: [-0.06, 0.06] }),
 });
 
 function buildWolfProfile() {
-  // Powerful alpha dire-wolf profile: broad deep chest & massive ruffed shoulders tapering smoothly to tucked flanks & strong croup.
+  // Powerful alpha dire-wolf profile: broad deep chest & massive ruffed shoulders tapering smoothly to strong muscular haunches.
   return anatomicalProfile([
-    { z: -24, cy: 29.0, rx: 5.4, ryTop: 6.2, ryBot: 5.2, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -14, cy: 29.5, rx: 8.6, ryTop: 8.4, ryBot: 7.4, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -2, cy: 28.0, rx: 7.8, ryTop: 7.6, ryBot: 6.8, station: ANATOMY_STATIONS.tucked_flank },
-    { z: 10, cy: 29.2, rx: 9.8, ryTop: 9.6, ryBot: 9.2, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 19, cy: 31.0, rx: 10.2, ryTop: 10.4, ryBot: 9.0, station: ANATOMY_STATIONS.withers_crest },
-    { z: 24, cy: 31.2, rx: 7.4, ryTop: 7.2, ryBot: 6.8, station: ANATOMY_STATIONS.chest_keel },
+    { z: -24, cy: 29.0, rx: 5.8, ryTop: 6.4, ryBot: 5.4, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -15, cy: 29.5, rx: 9.4, ryTop: 8.8, ryBot: 7.8, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -2, cy: 28.2, rx: 8.2, ryTop: 7.8, ryBot: 7.0, station: ANATOMY_STATIONS.tucked_flank },
+    { z: 10, cy: 29.2, rx: 10.0, ryTop: 9.8, ryBot: 9.4, station: ANATOMY_STATIONS.deep_ribcage },
+    { z: 19, cy: 31.0, rx: 10.4, ryTop: 10.4, ryBot: 9.2, station: ANATOMY_STATIONS.withers_crest },
+    { z: 24, cy: 31.2, rx: 7.6, ryTop: 7.4, ryBot: 6.8, station: ANATOMY_STATIONS.chest_keel },
   ]);
 }
 
@@ -228,13 +237,22 @@ function attachWolfMotion(handle) {
         r.x = 0.14 * Math.sin(t * 2.4);
         r.y = 0.26 * Math.sin(t * 2.0);
       } else if (name.startsWith('leg_')) {
+        const isLower = name.endsWith('_lower');
+        const isDiagA = name.startsWith('leg_FL') || name.startsWith('leg_BR');
+        const phase = isDiagA ? 0 : Math.PI;
         if (isMove) {
-          const phase = name === 'leg_FL' || name === 'leg_BR' ? 0 : Math.PI;
-          r.x = (clip === 'run' ? 0.44 : 0.26) * Math.sin(t * spd + phase);
+          const swing = Math.sin(t * spd + phase);
+          if (isLower) {
+            r.x = -(clip === 'run' || clip === 'attack_charge' ? 0.58 : 0.34) * Math.max(0, -swing);
+          } else {
+            r.x = (clip === 'run' || clip === 'attack_charge' ? 0.46 : 0.28) * swing;
+          }
         } else if (clip === 'attack') {
-          if (name.startsWith('leg_F')) r.x = -0.3 * Math.sin(actionT * 5.6);
+          if (name.startsWith('leg_F')) {
+            r.x = isLower ? -0.35 * Math.max(0, Math.sin(actionT * 5.6)) : -0.3 * Math.sin(actionT * 5.6);
+          }
         } else if (clip === 'sleep') {
-          r.x = name.startsWith('leg_F') ? 0.26 : -0.22;
+          r.x = isLower ? -0.45 : (name.startsWith('leg_F') ? 0.26 : -0.22);
         }
       }
 
@@ -345,8 +363,8 @@ export function buildAlpineBorealisDireWolfAlphaVisual(ctx = {}) {
         }
       });
 
-      // 2. Fierce noble dire-wolf head centered on HC = -0.5: white cheek ruffs, tall pointed ears, snarling fangs & symmetric cyan eyes (2 draws: fur, emissive_rune)
-      part('head', 'torso', [0, 34, 19], [-16, 26, 12], [16, 56, 42], 'fur', ({ sweep, ellipsoid, rod, placeSymmetricEyePair }) => {
+      // 2. Fierce noble dire-wolf head centered on HC = -0.5: white cheek ruffs, tall pointed ears, snarling fangs & recessed cyan eyes
+      part('head', 'torso', [0, 34, 19], [-16, 26, 12], [16, 56, 42], 'fur', ({ sweep, ellipsoid, rod, recessedEyePair }) => {
         // Powerful arched lupine neck
         sweep(
           [
@@ -415,21 +433,20 @@ export function buildAlpineBorealisDireWolfAlphaVisual(ctx = {}) {
           );
         }
 
-        // Fierce symmetric glowing cyan predator eyes (`eye_luminous` ID 33, exact L/R mirror on x = -6..-5 and x = 4..5!)
-        // Blinks cleanly via eye_blink_closed / eye_shutter_step while aurora ice-spine veins keep steady emissive_rune (ID 18).
-        placeSymmetricEyePair({
-          xEven: 4,
+        // Recessed hooded Option-B frost-cyan predator eyes (R x=4..5, L x=-6..-5, y=40..41, z=30)
+        // Sitting 1 full voxel inside the overhanging dark-indigo lupine brow ridge (zero protrusion!)
+        recessedEyePair({
+          xCorneaPos: 4,
           yEven: 40,
           zEven: 30,
-          width: 2,
-          height: 2,
-          depth: 4,
           face: 'z',
-          mirrorAroundHalf: true,
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'eye_luminous',
+          eyelidHex: 0x18223d,
+          browHex: pal.indigoDeep,
+          browMat: 'fur',
+          mat: 'eye_cornea',
         });
       });
 
@@ -448,42 +465,60 @@ export function buildAlpineBorealisDireWolfAlphaVisual(ctx = {}) {
         );
       });
 
-      // 4-7. Powerful muscular dire-wolf legs sheathed in crystalline glacial-blue frost-armored paws & ice claws at y = 0..2 (2 draws each: fur, ice)
+      // 4-11. True 2-segment articulated digitigrade dire-wolf legs (`upper -> lower`) tucked cleanly INSIDE torso!
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 16], [false, -15]]) {
+        for (const [front, zBase] of [[true, 15], [false, -15]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * 6.4;
-          part(`leg_${tag}`, 'torso', [xHip, 27, zBase], [xHip - 6, 0, zBase - 10], [xHip + 6, 38, zBase + 10], 'fur', ({ limb, ellipsoid, rod, box }) => {
+          // Tucked flush inside chest & haunches (outer x <= ±9.2 vs torso ±9.4..10.4, ZERO thigh overhang!)
+          const xHip = s * (front ? 5.8 : 5.4);
+          const pivotX = s * (front ? 6 : 5);
+          const kneeY = front ? 15 : 16;
+          const kneeZ = zBase + (front ? 0.6 : -3.2);
+          const xLo = Math.floor(xHip - 5);
+          const xHi = Math.ceil(xHip + 5);
+
+          part(`leg_${tag}_upper`, 'torso', [pivotX, 27, zBase], [xLo, kneeY - 3, zBase - 9], [xHi, 32, zBase + 8], 'fur', ({ limb, ellipsoid }) => {
+            // Rounded shoulder/hip joint ball deeply embedded inside chest/pelvis so ±40° run never detaches
+            ellipsoid(xHip, 27.5, zBase, 3.5, 3.6, 4.2, (x, y, z) => pal.indigoMain(x, y, z), 'fur');
             limb(
               [
-                { x: xHip, y: front ? 31.5 : 32.5, z: zBase, rxLat: 5.5, rxMed: 4.4, rFront: 5.8, rBack: 6.5 },
-                { x: xHip, y: 21.5, z: zBase + (front ? 1.2 : -4.8), rxLat: 4.1, rxMed: 3.4, rFront: 4.3, rBack: 4.9 },
-                { x: xHip, y: 11.5, z: zBase + (front ? 0.6 : -3.0), rxLat: 3.3, rxMed: 2.9, rFront: 3.4, rBack: 3.7 },
-                { x: xHip, y: 4.8, z: zBase + 0.6, rxLat: 3.4, rxMed: 3.0, rFront: 3.6, rBack: 3.5 },
+                { x: xHip, y: 28.5, z: zBase, rxLat: 3.5, rxMed: 3.3, rFront: 4.3, rBack: 4.8 },
+                { x: xHip, y: 21.5, z: zBase + (front ? 0.8 : -2.6), rxLat: 3.1, rxMed: 2.9, rFront: 3.5, rBack: 3.9 },
+                { x: xHip, y: kneeY, z: kneeZ, rxLat: 2.7, rxMed: 2.5, rFront: 2.9, rBack: 3.1 },
               ],
               (x, y, z) => ({
-                color: y >= 22
-                  ? pal.indigoMain(x, y, z)
-                  : y >= 10
-                    ? pal.frostMist(x, y, z)
-                    : lerpHex(0xb6cae3, 0xe8f1fa, y / 10),
+                color: y >= 21 ? pal.indigoMain(x, y, z) : pal.frostMist(x, y, z),
                 mat: 'fur',
               }),
               { sideSign: s, capStart: true, capEnd: true },
             );
-            // Translucent crystalline glacial-blue frost-armored paw gauntlet & splayed ice claws grounded y = 0..2!
-            ellipsoid(xHip, 3.2, zBase + 1.0, 3.6, 2.2, 3.8, (x, y, z) => (
+          });
+
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [pivotX, kneeY, Math.round(kneeZ)], [xLo, 0, zBase - 9], [xHi, kneeY + 4, zBase + 9], 'fur', ({ limb, ellipsoid, rod, box }) => {
+            limb(
+              [
+                { x: xHip, y: kneeY + 2, z: kneeZ, rxLat: 2.7, rxMed: 2.5, rFront: 2.9, rBack: 3.0 },
+                { x: xHip, y: 10.5, z: zBase + (front ? 0.4 : -2.0), rxLat: 2.6, rxMed: 2.4, rFront: 2.8, rBack: 3.0 },
+                { x: xHip, y: 4.8, z: zBase + 0.6, rxLat: 2.9, rxMed: 2.7, rFront: 3.1, rBack: 3.1 },
+              ],
+              (x, y, z) => ({
+                color: y >= 10 ? pal.frostMist(x, y, z) : lerpHex(0xb6cae3, 0xe8f1fa, y / 10),
+                mat: 'fur',
+              }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+            ellipsoid(xHip, 3.2, zBase + 1.0, 3.2, 2.2, 3.5, (x, y, z) => (
               y >= 4.2 ? pal.iceTip(x, y, z) : pal.iceMain(x, y, z)
             ), 'ice');
             box(xHip - 3, 0, zBase - 2, xHip + 3, 2, zBase + 4, (x, y, z) => (
               y === 2 || z >= zBase + 3 ? pal.iceTip(x, y, z) : pal.iceDeep(x, y, z)
             ), 'ice');
-            for (const dx of [-2.0, 0, 2.0]) {
+            for (const dx of [-1.8, 0, 1.8]) {
               rod(
                 [
-                  [xHip + dx, 1.4, zBase + 3.6, 1.05],
-                  [xHip + dx, 0.8, zBase + 6.0, 0.85],
+                  [xHip + dx, 1.4, zBase + 3.6, 1.0],
+                  [xHip + dx, 0.8, zBase + 5.8, 0.82],
                 ],
                 (_x, _y, _z, t) => (t > 0.5 ? pal.iceTip : pal.iceMain),
                 'ice',
@@ -532,7 +567,7 @@ export const ASSET_ENTRY = buildPrimordialEntry({
   declaredPrimitives: 118,
   declaredVertices: 5900,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 14,
+  liveRigDrawCalls: 18,
   tags: ['fauna', 'monster', 'mini_boss', 'primordial', 'alpine', 'wolf', 'dire_wolf', 'quadruped', BIOME_ID],
   discoveryMeta: Object.freeze({
     schemaVersion: 1,

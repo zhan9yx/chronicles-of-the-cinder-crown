@@ -443,6 +443,88 @@ function createSculptHelpers(srcGrid, lo, defaultMat, allowedSet, assetId) {
     }
   };
 
+  // Recessed brow-protected Option-B eye pair (supports face='z' forward predator or face='x' lateral ungulate)
+  // Mirrored around HC = -0.5 (`mirrorX(x) = -1 - x`) with zero overhang and exact LOD1 symmetry.
+  const recessedEyePair = ({
+    xCorneaPos,
+    yEven,
+    zEven,
+    face = 'x',
+    irisHex,
+    pupilHex,
+    glintHex,
+    eyelidHex = 0x1c2028,
+    browHex = null,
+    browMat = null,
+    mat = 'eye_cornea',
+    lidMat = 'eyelid_skin',
+  }) => {
+    const mk = checkMat(mat);
+    const lm = checkMat(lidMat);
+    const bm = browHex != null ? checkMat(browMat ?? defaultMat) : null;
+    if (face === 'z') {
+      // Forward-facing 2x2 eyes at R x=[xCorneaPos, xCorneaPos+1], L x=[-xCorneaPos-2, -xCorneaPos-1], z=zEven
+      const xR0 = Math.round(xCorneaPos);
+      const xL0 = -xR0 - 2;
+      for (const bx0 of [xL0, xR0]) {
+        const isRight = bx0 >= 0;
+        // Clear recess in front (zEven+1..zEven+2) & back socket (zEven-1)
+        for (let dy = 0; dy <= 1; dy += 1) {
+          for (let dx = 0; dx <= 1; dx += 1) {
+            clearBox(bx0 + dx, yEven + dy, zEven + 1, bx0 + dx, yEven + dy, zEven + 3);
+            point(bx0 + dx, yEven + dy, zEven - 1, eyelidHex, lm);
+            const isOuter = isRight ? dx === 1 : dx === 0;
+            const col = (dy === 1 && !isOuter) ? glintHex : (dy === 0 && isOuter) ? pupilHex : irisHex;
+            point(bx0 + dx, yEven + dy, zEven, col, mk);
+          }
+        }
+        // Overhanging brow ridge (yEven+2, zEven..zEven+1) & lower/outer orbital rim
+        for (let dx = -1; dx <= 2; dx += 1) {
+          point(bx0 + dx, yEven + 2, zEven, eyelidHex, lm);
+          point(bx0 + dx, yEven + 2, zEven + 1, browHex ?? eyelidHex, bm ?? lm);
+          if (dx >= 0 && dx <= 1) {
+            point(bx0 + dx, yEven - 1, zEven, eyelidHex, lm);
+            point(bx0 + dx, yEven - 1, zEven + 1, browHex ?? eyelidHex, bm ?? lm);
+          }
+        }
+        const outerEdge = isRight ? bx0 + 2 : bx0 - 1;
+        for (let dy = 0; dy <= 1; dy += 1) {
+          point(outerEdge, yEven + dy, zEven, eyelidHex, lm);
+          point(outerEdge, yEven + dy, zEven + 1, browHex ?? eyelidHex, bm ?? lm);
+        }
+      }
+      return;
+    }
+    // Lateral-facing 2x2 eyes at R x=xCorneaPos, L x=-1-xCorneaPos, y=yEven..yEven+1, z=zEven..zEven+1
+    const xR = Math.round(xCorneaPos);
+    const xL = -1 - xR;
+    for (const [xC, outDir] of [[xR, 1], [xL, -1]]) {
+      const xOut = xC + outDir;
+      const xBack = xC - outDir;
+      for (let dy = 0; dy <= 1; dy += 1) {
+        for (let dz = 0; dz <= 1; dz += 1) {
+          clearBox(xOut, yEven + dy, zEven + dz, xOut + outDir, yEven + dy, zEven + dz);
+          point(xBack, yEven + dy, zEven + dz, eyelidHex, lm);
+          const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 1) ? pupilHex : irisHex;
+          point(xC, yEven + dy, zEven + dz, col, mk);
+        }
+      }
+      for (let dz = -1; dz <= 2; dz += 1) {
+        point(xC, yEven + 2, zEven + dz, eyelidHex, lm);
+        point(xOut, yEven + 2, zEven + dz, browHex ?? eyelidHex, bm ?? lm);
+        if (dz >= 0 && dz <= 1) {
+          point(xC, yEven - 1, zEven + dz, eyelidHex, lm);
+          point(xOut, yEven - 1, zEven + dz, browHex ?? eyelidHex, bm ?? lm);
+        }
+      }
+      for (let dy = 0; dy <= 1; dy += 1) {
+        point(xC, yEven + dy, zEven - 1, eyelidHex, lm);
+        point(xC, yEven + dy, zEven + 2, eyelidHex, lm);
+        point(xOut, yEven + dy, zEven - 1, browHex ?? eyelidHex, bm ?? lm);
+      }
+    }
+  };
+
   const loft = (profile, zStart, zEnd, shadeFn, opts = {}) =>
     loftAnatomical(point, profile, zStart, zEnd, shadeFn, opts);
 
@@ -461,6 +543,7 @@ function createSculptHelpers(srcGrid, lo, defaultMat, allowedSet, assetId) {
     bridge,
     rod,
     placeSymmetricEyePair,
+    recessedEyePair,
     loft,
     sweep,
     limb,
