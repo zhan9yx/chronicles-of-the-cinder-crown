@@ -13,6 +13,9 @@
 2. **Humanoid Proportions & 8-Axis Customization**:
    - Standard adult humanoid calibration (`adult_78_80_v1`, explicitly host-enabled): `7.8–8.0` head-to-body ratio (`1.790 m` hero cage, `0.010 m` voxel pitch for flagship/player/companion models; `0.012 m` for crowd NPCs).
    - Face & eyes locked to **Rev C3 / Option B** (`4x2` eye opening, 2-voxel opaque backing, 1-voxel recess, single specular highlight, separated `eye_cornea` and `eyelid_skin`, 12 standalone expression presets, zero duplicate eyes or smooth spheres).
+   - **Dual-Style Creature Eye Standard**:
+     - **Style A (Natural Biological Wildlife & Humanoids)**: `eye_cornea` (`semantic_id = 30`) + `eyelid_skin` (`31`) — glossy wet cornea, sclera/iris/pupil, and quantized blink shutter.
+     - **Style B (Arcane, Glowing, Construct, Undead, Elemental & Mythic Beasts)**: `eye_luminous` (`semantic_id = 33`) — crisp glowing luminous eyes that blink cleanly through the shared `eye_blink_closed` / `eye_shutter_step` / `eye_eyelid_color` shutter pipeline (attenuating eye emission to `0.0` in the closed shutter region), while body/chest/weapon `emissive_rune` (`semantic_id = 18`) never blinks.
 3. **Architecture, Materials & Lighting Separation**:
    - Regular buildings fixed at `0.0625 m` with `ArchitecturalRelief` + per-voxel `paint()` (megastructures > 16 m follow Skill 21 Section 10 `MegaFacadeCraftV2`).
    - Explicit semantic material keys from [`docs/architecture_research/semantic_material_table.json`](../docs/architecture_research/semantic_material_table.json); lighting, weather, shadows, and liquid surfaces belong strictly to the runtime engine.

@@ -4454,7 +4454,7 @@ func _inspect_subtree_material_fidelity(root_n: Node3D, root_path: String) -> Di
 				var h: String = _classify_material_hint(mat, mi.mesh)
 				if h == "voxel_atlas" or h == "voxel_atlas_translucent":
 					has_voxel_atlas = true
-				elif h == "eye_cornea":
+				elif h == "eye_cornea" or h == "eye_luminous":
 					has_eye_cornea = true
 				elif h == "standard_pbr_textured":
 					has_textured = true
@@ -5473,9 +5473,11 @@ func _classify_material_hint(mat: Material, mesh: Mesh) -> String:
 		if spath.ends_with("voxel_atlas_translucent.gdshader"):
 			return "voxel_atlas_translucent"
 		if spath.ends_with("voxel_atlas.gdshader"):
+			if bool(sm.get_meta("has_eye_luminous", false)) and not bool(sm.get_meta("has_eye_cornea", false)):
+				return "eye_luminous"
 			return "voxel_atlas"
 		if spath.contains("eye"):
-			return "eye_cornea"
+			return "eye_luminous" if bool(sm.get_meta("has_eye_luminous", false)) else "eye_cornea"
 		if not spath.is_empty():
 			return spath.get_file().get_basename()
 		return "shader_material"

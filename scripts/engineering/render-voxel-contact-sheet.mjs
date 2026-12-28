@@ -918,6 +918,7 @@ const MAT_GLAZE = 2;
 const MAT_EMISSIVE = 3;
 const MAT_EYE_CORNEA = 4;
 const MAT_TRANSLUCENT = 5;
+const MAT_EYE_LUMINOUS = 6;
 
 const TRANSLUCENT_KEY_RE = /^(?:translucent(?:_.+)?|(?:slime_|ooze_)?gel|(?:ice_)?crystal|(?:emissive_|stained_)?glass|glass_window|water(?:_surface(?:_jet)?)?|amber_gem|frost_web)$/i;
 const EMISSIVE_KEY_RE = /(?:emissive|glow|lantern|rune|lava|flame|fire|beacon|plasma)/i;
@@ -926,6 +927,16 @@ const GLAZE_KEY_RE = /(?:glaze|ceramic|porcelain|lacquer|enamel|ivory|chitin|hor
 
 function classifyMaterial(materialKey, materialObj) {
   const key = String(materialKey || materialObj?.name || '').toLowerCase();
+  const isEyeLuminous =
+    key === 'eye_luminous' ||
+    key === 'luminous_eye' ||
+    key === 'glowing_eye' ||
+    key === 'arcane_eye' ||
+    key === 'eye_visor' ||
+    key === 'eye_glow';
+  if (isEyeLuminous) {
+    return { cls: MAT_EYE_LUMINOUS, translucent: false, opacity: 1.0, doubleSided: false };
+  }
   const isEyeCornea = key === 'eye_cornea' || key.includes('cornea');
   if (isEyeCornea) {
     return { cls: MAT_EYE_CORNEA, translucent: false, opacity: 1.0, doubleSided: false };
@@ -1027,6 +1038,7 @@ class PackedMeshBuilder {
     this.bounds = createEmptyBounds();
     this.eyeCorneaBounds = createEmptyBounds();
     this.hasEyeCorneaVoxels = false;
+    this.hasEyeLuminousVoxels = false;
   }
 
   addGeometry({
@@ -1137,8 +1149,9 @@ class PackedMeshBuilder {
 
         expandBounds(this.bounds, wx, wy, wz);
         if (nodeBoundsAcc) expandBounds(nodeBoundsAcc, wx, wy, wz);
-        if (matInfo.cls === MAT_EYE_CORNEA) {
+        if (matInfo.cls === MAT_EYE_CORNEA || matInfo.cls === MAT_EYE_LUMINOUS) {
           this.hasEyeCorneaVoxels = true;
+          if (matInfo.cls === MAT_EYE_LUMINOUS) this.hasEyeLuminousVoxels = true;
           expandBounds(this.eyeCorneaBounds, wx, wy, wz);
         }
         if (nrm) remap[srcVi] = outIdx;
@@ -1599,6 +1612,8 @@ function extractGeometryFromHandle(handle, mod, entry, lodLevel, options = {}) {
       center: wc,
       facing: wf,
       bounds: sb,
+      eyelidHex: sock.eyelidHex || null,
+      irisHex: sock.irisHex || null,
     });
   }
 
@@ -2412,9 +2427,15 @@ class SoftwareRenderer {
     return gridStep;
   }
 
-  transformAndShadeVertices(mesh, camera) {
+  transformAndShadeVertices(mesh, camera, shadeOpts = {}) {
     const { vertexCount, pos, nrm, col, vtxFlags } = mesh;
     this.ensureVertexCapacity(vertexCount);
+
+    const rawBlink = Number.isFinite(shadeOpts.eyeBlinkClosed) ? Math.max(0, Math.min(1, shadeOpts.eyeBlinkClosed)) : 0;
+    const quantizedBlink = rawBlink > 0.001 ? Math.floor(rawBlink * 4 + 0.5) / 4 : 0;
+    const lidRgb = Array.isArray(shadeOpts.eyeEyelidColor) ? shadeOpts.eyeEyelidColor : [0.35, 0.28, 0.24];
+    const eyeB = mesh.eyeCorneaBounds;
+    const hasEyeY = isBoundsValid(eyeB) && (eyeB.maxY - eyeB.minY) > 1e-5;
 
     const { camX, camY, camD, scrX, scrY, shR, shG, shB, rw, rh } = this;
     const [px, py, pz] = camera.pos;
@@ -2468,14 +2489,38 @@ class SoftwareRenderer {
       const fl = vtxFlags[i];
       const matCls = fl & 0x0f;
       const hasBaked = (fl & 32) !== 0;
-      const cr = col[i3];
-      const cg = col[i3 + 1];
-      const cb = col[i3 + 2];
+      let cr = col[i3];
+      let cg = col[i3 + 1];
+      let cb = col[i3 + 2];
 
       if (matCls === MAT_EMISSIVE) {
         shR[i] = softTone(cr * 1.18 + 0.06) * 255;
         shG[i] = softTone(cg * 1.14 + 0.04) * 255;
         shB[i] = softTone(cb * 1.06 + 0.01) * 255;
+        continue;
+      }
+
+      let eyeClosedHere = false;
+      if ((matCls === MAT_EYE_LUMINOUS || matCls === MAT_EYE_CORNEA) && quantizedBlink > 0.001) {
+        if (quantizedBlink >= 0.99) {
+          eyeClosedHere = true;
+        } else if (hasEyeY) {
+          const topFrac = (eyeB.maxY - pos[i3 + 1]) / (eyeB.maxY - eyeB.minY);
+          eyeClosedHere = topFrac <= quantizedBlink;
+        } else {
+          eyeClosedHere = quantizedBlink >= 0.5;
+        }
+        if (eyeClosedHere) {
+          cr = lidRgb[0];
+          cg = lidRgb[1];
+          cb = lidRgb[2];
+        }
+      }
+
+      if (matCls === MAT_EYE_LUMINOUS && !eyeClosedHere) {
+        shR[i] = softTone(cr * 1.24 + 0.07) * 255;
+        shG[i] = softTone(cg * 1.20 + 0.05) * 255;
+        shB[i] = softTone(cb * 1.14 + 0.03) * 255;
         continue;
       }
 
@@ -2516,7 +2561,7 @@ class SoftwareRenderer {
       outG += rim * (0.48 + cg * 0.52);
       outB += rim * (0.55 + cb * 0.45);
 
-      if (matCls === MAT_METAL || matCls === MAT_GLAZE || matCls === MAT_EYE_CORNEA || matCls === MAT_TRANSLUCENT) {
+      if (!eyeClosedHere && (matCls === MAT_METAL || matCls === MAT_GLAZE || matCls === MAT_EYE_CORNEA || matCls === MAT_TRANSLUCENT)) {
         const ndh = nx * hx + ny * hy + nz * hz;
         if (ndh > 0) {
           if (matCls === MAT_EYE_CORNEA) {
@@ -2797,7 +2842,7 @@ class SoftwareRenderer {
   renderPanel(asset, shadowMap, camera, opts = {}) {
     this.zBuf.fill(0);
     const gridStep = this.renderBackdropAndFloor(camera, asset.mesh.bounds, shadowMap);
-    this.transformAndShadeVertices(asset.mesh, camera);
+    this.transformAndShadeVertices(asset.mesh, camera, opts);
     this.renderMeshPass(asset.mesh.opaqueIdx, null, camera);
     if (asset.mesh.transIdx.length > 0) {
       this.renderMeshPass(asset.mesh.transIdx, asset.mesh.transAlpha, camera);
@@ -2926,6 +2971,12 @@ export async function renderAssetContactSheet(options) {
     );
   }
 
+  const defaultLidHex = asset.eyeSocketsWorld?.[0]?.eyelidHex ?? asset.mod?.EYE_SOCKETS?.[0]?.eyelidHex ?? null;
+  const resolvedLidRgb = options.eyelidColor
+    ? parseColorRgb01(options.eyelidColor, [0.35, 0.28, 0.24])
+    : (defaultLidHex ? parseColorRgb01(defaultLidHex, [0.35, 0.28, 0.24]) : [0.35, 0.28, 0.24]);
+  const panelBlink = Number.isFinite(options.blink) ? options.blink : 0;
+
   const badgeScale = size >= 320 ? 1 : 1;
   for (let i = 0; i < views.length; i += 1) {
     const colIdx = i % cols;
@@ -2935,6 +2986,8 @@ export async function renderAssetContactSheet(options) {
     const panelAsset = views[i].overrideAsset || asset;
     const { panel, gridStep } = renderer.renderPanel(panelAsset, shadowMap, views[i].camera, {
       drawEyeOverlay: Boolean(views[i].drawEyeOverlay),
+      eyeBlinkClosed: views[i].eyeBlinkClosed ?? panelBlink,
+      eyeEyelidColor: resolvedLidRgb,
     });
     blitPanel(sheet, sheetW, dstX, dstY, panel, size);
     drawBadge(sheet, sheetW, sheetH, dstX + 8, dstY + 8, views[i].label, badgeScale);
@@ -3119,16 +3172,35 @@ export async function renderCompareSheet(options) {
     );
   }
 
+  const defaultLidHexA = assetA.eyeSocketsWorld?.[0]?.eyelidHex ?? assetA.mod?.EYE_SOCKETS?.[0]?.eyelidHex ?? null;
+  const defaultLidHexB = assetB.eyeSocketsWorld?.[0]?.eyelidHex ?? assetB.mod?.EYE_SOCKETS?.[0]?.eyelidHex ?? null;
+  const lidRgbA = options.eyelidColor
+    ? parseColorRgb01(options.eyelidColor, [0.35, 0.28, 0.24])
+    : (defaultLidHexA ? parseColorRgb01(defaultLidHexA, [0.35, 0.28, 0.24]) : [0.35, 0.28, 0.24]);
+  const lidRgbB = options.eyelidColor
+    ? parseColorRgb01(options.eyelidColor, [0.35, 0.28, 0.24])
+    : (defaultLidHexB ? parseColorRgb01(defaultLidHexB, [0.35, 0.28, 0.24]) : [0.35, 0.28, 0.24]);
+  const effBlinkA = Number.isFinite(options.blinkA) ? options.blinkA : (Number.isFinite(options.blink) ? options.blink : 0);
+  const effBlinkB = Number.isFinite(options.blinkB) ? options.blinkB : (Number.isFinite(options.blink) ? options.blink : 0);
+
   for (let r = 0; r < rows; r += 1) {
     const spec = rowSpecs[r];
     const dstY = headerH + pad + r * (size + gap);
 
-    const resA = renderer.renderPanel(assetA, shadowA, spec.camA, { drawEyeOverlay: Boolean(spec.overlayA) });
+    const resA = renderer.renderPanel(assetA, shadowA, spec.camA, {
+      drawEyeOverlay: Boolean(spec.overlayA),
+      eyeBlinkClosed: effBlinkA,
+      eyeEyelidColor: lidRgbA,
+    });
     blitPanel(sheet, sheetW, pad, dstY, resA.panel, size);
     drawBadge(sheet, sheetW, sheetH, pad + 8, dstY + 8, `${labelA} | ${spec.name}`, 1);
 
     const xB = pad + size + gap;
-    const resB = renderer.renderPanel(assetB, shadowB, spec.camB, { drawEyeOverlay: Boolean(spec.overlayB) });
+    const resB = renderer.renderPanel(assetB, shadowB, spec.camB, {
+      drawEyeOverlay: Boolean(spec.overlayB),
+      eyeBlinkClosed: effBlinkB,
+      eyeEyelidColor: lidRgbB,
+    });
     blitPanel(sheet, sheetW, xB, dstY, resB.panel, size);
     drawBadge(sheet, sheetW, sheetH, xB + 8, dstY + 8, `${labelB} | ${spec.name}`, 1);
   }
@@ -3185,6 +3257,10 @@ function parseCliArgs(argv) {
     rawCloth: false,
     rawClothA: null,
     rawClothB: null,
+    blink: null,
+    blinkA: null,
+    blinkB: null,
+    eyelidColor: null,
     eyeOverlay: null,
     qaParity: false,
     liveEyes: false,
@@ -3206,6 +3282,10 @@ function parseCliArgs(argv) {
     else if (tok === '--raw-cloth') args.rawCloth = true;
     else if (tok === '--raw-cloth-a') args.rawClothA = true;
     else if (tok === '--raw-cloth-b') args.rawClothB = true;
+    else if (tok === '--blink') args.blink = Number(argv[++i]);
+    else if (tok === '--blink-a') args.blinkA = Number(argv[++i]);
+    else if (tok === '--blink-b') args.blinkB = Number(argv[++i]);
+    else if (tok === '--eyelid-color') args.eyelidColor = argv[++i] || null;
     else if (tok === '--file') args.file = argv[++i] || null;
     else if (tok === '--compare-a') args.compareA = argv[++i] || null;
     else if (tok === '--compare-b') args.compareB = argv[++i] || null;
@@ -3289,6 +3369,10 @@ async function main() {
       rawCloth: args.rawCloth,
       rawClothA: args.rawClothA,
       rawClothB: args.rawClothB,
+      blink: args.blink,
+      blinkA: args.blinkA,
+      blinkB: args.blinkB,
+      eyelidColor: args.eyelidColor,
       eyeOverlay: args.eyeOverlay,
       showStats: args.showStats,
     });
@@ -3303,6 +3387,8 @@ async function main() {
       ssaa: args.ssaa,
       entryId: args.entry,
       rawCloth: args.rawCloth,
+      blink: args.blink,
+      eyelidColor: args.eyelidColor,
       eyeOverlay: args.eyeOverlay,
       qaParity: args.qaParity,
       liveEyes: args.liveEyes,

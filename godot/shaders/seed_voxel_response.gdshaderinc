@@ -193,6 +193,11 @@ void seed_vr_semantic_profile(
 		out_pbr_bounds = vec4(0.62, 0.45, 0.76, 0.40);
 		out_phys = vec4(0.0, 0.28, 0.34, 0.25);
 		out_bevel_sc = 0.0;
+	} else if (semantic_id == 33) {
+		// eye_luminous (33): Style-B luminous arcane/construct/undead visor; bypass micro-voxel jitter/bevel
+		out_pbr_bounds = vec4(0.14, 0.10, 0.24, 0.86);
+		out_phys = vec4(0.0, 0.0, 0.10, 0.0);
+		out_bevel_sc = 0.0;
 	} else {
 		// unknown_solid (1) / matte_voxel (29) / fallback: calibrated mineral 0.60-0.78
 		out_pbr_bounds = vec4(0.69, 0.60, 0.78, 0.44);
@@ -258,6 +263,7 @@ SeedSurfaceResponse seed_surface_response(
 		&& semantic_id != 20
 		&& semantic_id != 25
 		&& semantic_id != 30
+		&& semantic_id != 33
 	);
 	float solid_wet_floor = max(seed_vr_wet_roughness_floor, 0.18);
 	float puddle_wet_floor = max(seed_vr_puddle_roughness_floor, 0.06);

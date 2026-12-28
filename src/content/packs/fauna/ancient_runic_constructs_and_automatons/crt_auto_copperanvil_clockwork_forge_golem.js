@@ -34,7 +34,7 @@ export const POLITY_ID = 'commonwealth_copperanvil';
 export const VOXEL_SIZE_METERS = 0.033;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['iron', 'brass', 'stone', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['iron', 'brass', 'stone', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'dwarven_clockwork_golem',
@@ -257,12 +257,13 @@ export function buildCopperanvilClockworkForgeGolemVisual(ctx = {}) {
         box(0, 55, 9, 1, 59, 12, pal.brassLit, 'brass');
         // Recessed dark-iron optic housing backing strictly behind zFront=11
         box(-6, 55, 6, 7, 58, 9, pal.ironDeep, 'iron');
-        // Twin symmetrical blazing amber optic lenses (`emissive_rune`, 4x2x4, y=56..57, zFront=11 odd!)
+        // Twin symmetrical blazing amber optic lenses (`eye_luminous` ID 33, 4x2x4, y=56..57, zFront=11 odd!)
+        // Blinks cleanly via eye_blink_closed / eye_shutter_step while torso furnace & hammer keep steady emissive_rune (ID 18).
         stampSymmetricGlowEyes(56, 11, 4, {
           width: 4,
           height: 2,
           innerGap: 2,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           coreHex: pal.glowCore,
           midHex: pal.glowMid,
           deepHex: pal.glowDeep,

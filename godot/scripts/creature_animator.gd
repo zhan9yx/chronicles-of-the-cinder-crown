@@ -4654,7 +4654,9 @@ func _cache_shader_materials(node: Node) -> void:
 func _apply_eye_state_to_materials(eye_state: Dictionary) -> void:
 	if _bound_shader_materials.is_empty():
 		return
-	var blink: float = float(eye_state.get("blink_closed", 0.0))
+	var blink: float = clampf(float(eye_state.get("blink_closed", 0.0)), 0.0, 1.0)
+	var shutter_steps: int = maxi(1, int(eye_state.get("shutter_steps", 4)))
+	var shutter_step: int = int(eye_state.get("shutter_step", int(round(blink * float(shutter_steps)))))
 	var dilation: float = float(eye_state.get("pupil_dilation", 0.5))
 	var tint: Color = eye_state.get("iris_tint", Color(0.85, 0.88, 0.86, 1.0)) as Color
 	var glow: float = float(eye_state.get("night_glow", 0.0))
@@ -4662,9 +4664,13 @@ func _apply_eye_state_to_materials(eye_state: Dictionary) -> void:
 	var p_shape_id: int = int(eye_state.get("pupil_shape_id", 0))
 	var rim_col: Color = eye_state.get("nocturnal_rim_color", Color(0.98, 0.78, 0.28, 1.0)) as Color
 	var rim_gain: float = float(eye_state.get("nocturnal_rim_gain", 0.0))
+	var has_eyelid_col: bool = eye_state.has("eyelid_color") and eye_state["eyelid_color"] is Color
+	var eyelid_col: Color = eye_state.get("eyelid_color", Color(0.45, 0.36, 0.30, 1.0)) as Color
 	for sm: ShaderMaterial in _bound_shader_materials:
 		if sm != null and is_instance_valid(sm):
 			sm.set_shader_parameter("eye_blink_closed", blink)
+			sm.set_shader_parameter("eye_shutter_steps", shutter_steps)
+			sm.set_shader_parameter("eye_shutter_step", shutter_step)
 			sm.set_shader_parameter("eye_pupil_dilation", dilation)
 			sm.set_shader_parameter("eye_tint_color", tint)
 			sm.set_shader_parameter("eye_night_glow", glow)
@@ -4672,6 +4678,8 @@ func _apply_eye_state_to_materials(eye_state: Dictionary) -> void:
 			sm.set_shader_parameter("eye_pupil_shape", p_shape_id)
 			sm.set_shader_parameter("eye_nocturnal_rim_color", rim_col)
 			sm.set_shader_parameter("eye_nocturnal_rim_gain", rim_gain)
+			if has_eyelid_col:
+				sm.set_shader_parameter("eye_eyelid_color", eyelid_col)
 
 
 func _find_skeleton(node: Node) -> Skeleton3D:

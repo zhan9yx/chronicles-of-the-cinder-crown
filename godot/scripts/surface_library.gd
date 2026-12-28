@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Pooled Forward+ Surface Material Library (M2 Wave 215B).
 ## Pre-allocates and caches ShaderMaterials for all 32 semantic materials (including Turn 24
-## IDs 30=eye_cornea, 31=eyelid_skin, 32=skin_living) plus stained glass, slime, and dynamic
+## IDs 30=eye_cornea, 31=eyelid_skin, 32=skin_living, 33=eye_luminous) plus stained glass, slime, and dynamic
 ## weather/thermal archetypes. Enforces STRICT ZERO PER-FRAME MATERIAL ALLOCATION: all state
 ## and RTX 30 quality-tier updates mutate pooled materials in-place.
 
@@ -293,6 +293,14 @@ func _apply_surface_params_in_place(mat: ShaderMaterial, cache: Dictionary, para
 		var eb: float = clampf(float(params["eye_blink_closed"]), 0.0, 1.0)
 		mat.set_shader_parameter("eye_blink_closed", eb)
 		cache["eye_blink_closed"] = eb
+	if params.has("eye_shutter_steps"):
+		var ess: int = clampi(int(params["eye_shutter_steps"]), 1, 8)
+		mat.set_shader_parameter("eye_shutter_steps", ess)
+		cache["eye_shutter_steps"] = ess
+	if params.has("eye_shutter_step"):
+		var est: int = clampi(int(params["eye_shutter_step"]), 0, 8)
+		mat.set_shader_parameter("eye_shutter_step", est)
+		cache["eye_shutter_step"] = est
 	if params.has("eye_pupil_dilation"):
 		var ep: float = clampf(float(params["eye_pupil_dilation"]), 0.0, 1.0)
 		mat.set_shader_parameter("eye_pupil_dilation", ep)
@@ -459,7 +467,7 @@ func _register_semantic(
 
 
 func _build_preset_tables() -> void:
-	# All 32 semantic materials aligned 1:1 with docs/architecture_research/semantic_material_table.json.
+	# All 33 semantic materials aligned 1:1 with docs/architecture_research/semantic_material_table.json.
 	_register_semantic(1, "unknown_solid", Color(0.50, 0.50, 0.52), 0.82, 0.0, 0.25)
 	_register_semantic(2, "stone", Color(0.46, 0.45, 0.44), 0.84, 0.0, 0.30)
 	_register_semantic(3, "ashlar", Color(0.58, 0.56, 0.52), 0.78, 0.0, 0.24)
@@ -516,6 +524,16 @@ func _build_preset_tables() -> void:
 	})
 	_register_semantic(32, "skin_living", Color(0.68, 0.52, 0.42), 0.60, 0.0, 0.22, {
 		"skin_subsurface_color": Color(0.86, 0.42, 0.30, 1.0),
+	})
+	_register_semantic(33, "eye_luminous", Color(0.92, 0.72, 0.28), 0.14, 0.0, 0.0, {
+		"base_specular": 0.86,
+		"emissive_01": 1.45,
+		"emissive_color": Color(0.98, 0.78, 0.32, 1.0),
+		"eye_blink_closed": 0.0,
+		"eye_shutter_steps": 4,
+		"eye_shutter_step": 0,
+		"eye_eyelid_color": Color(0.28, 0.24, 0.22, 1.0),
+		"eye_night_glow": 0.65,
 	})
 
 	# Named multi-state & glass archetypes pooled up front.

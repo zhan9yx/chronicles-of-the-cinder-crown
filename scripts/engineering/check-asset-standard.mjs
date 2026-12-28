@@ -1090,8 +1090,18 @@ export async function validateUnifiedStandardsSuite(options = {}) {
     const table = JSON.parse(fs.readFileSync(matTablePath, 'utf8'));
     const mats = Array.isArray(table.materials) ? table.materials : Object.values(table.materials || {});
     const byId = new Map(mats.map((m) => [m.id, m.key || m.name]));
-    const ok = byId.get(30) === 'eye_cornea' && byId.get(31) === 'eyelid_skin' && byId.get(32) === 'skin_living';
-    return { ok, channel30: byId.get(30), channel31: byId.get(31), channel32: byId.get(32) };
+    const ok =
+      byId.get(30) === 'eye_cornea' &&
+      byId.get(31) === 'eyelid_skin' &&
+      byId.get(32) === 'skin_living' &&
+      byId.get(33) === 'eye_luminous';
+    return {
+      ok,
+      channel30: byId.get(30),
+      channel31: byId.get(31),
+      channel32: byId.get(32),
+      channel33: byId.get(33),
+    };
   })();
   runCheck('semantic_material_channels_30_31_32', matTableOk.ok, matTableOk);
 

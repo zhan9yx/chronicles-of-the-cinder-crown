@@ -480,6 +480,21 @@
       "fluidPermeable": false,
       "isFluidPlaceholder": false,
       "soundGroup": "organic"
+    },
+    {
+      "id": 33,
+      "key": "eye_luminous",
+      "densityKgM3": 1080.0,
+      "flammability01": 0.0,
+      "burnTempC": 9999.0,
+      "conductivity01": 0.45,
+      "thermalConductivity": 2.4,
+      "hardness01": 0.52,
+      "buoyancyFactor": 0.0,
+      "absorbency01": 0.0,
+      "fluidPermeable": false,
+      "isFluidPlaceholder": false,
+      "soundGroup": "crystal"
     }
   ],
   "aliases": {
@@ -556,6 +571,11 @@
     "eye_lid": "eyelid_skin",
     "skin": "skin_living",
     "flesh_living": "skin_living",
-    "avatar_skin": "skin_living"
+    "avatar_skin": "skin_living",
+    "luminous_eye": "eye_luminous",
+    "glowing_eye": "eye_luminous",
+    "arcane_eye": "eye_luminous",
+    "eye_visor": "eye_luminous",
+    "eye_glow": "eye_luminous"
   }
 }

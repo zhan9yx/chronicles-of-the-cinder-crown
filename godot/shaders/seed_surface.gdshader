@@ -34,7 +34,7 @@ uniform vec4 emissive_color : source_color = vec4(1.0, 0.62, 0.22, 1.0);
 uniform float slime_01 : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 slime_color : source_color = vec4(0.24, 0.62, 0.28, 1.0);
 
-// Semantic material compatibility (docs/architecture_research/semantic_material_table.json IDs 1..32).
+// Semantic material compatibility (docs/architecture_research/semantic_material_table.json IDs 1..33).
 uniform int semantic_material_id : hint_range(0, 64) = 2;
 
 // Turn 24 living eye / eyelid / skin channels (aligned with voxel_atlas.gdshader).
@@ -145,7 +145,7 @@ void fragment() {
 	}
 
 	// Regional value harmony on non-character architectural/natural surfaces
-	bool is_living_channel = (semantic_material_id == 30 || semantic_material_id == 31 || semantic_material_id == 32);
+	bool is_living_channel = (semantic_material_id == 30 || semantic_material_id == 31 || semantic_material_id == 32 || semantic_material_id == 33);
 	if (!is_living_channel && metal < 0.5) {
 		albedo = seed_regional_apply_value_harmony(albedo, regional_style_preset, regional_harmony_strength * 0.60);
 	}
@@ -262,6 +262,24 @@ void fragment() {
 			clearcoat_rough = 0.04;
 		}
 		emission += eye_tint_color.rgb * eye_mood_tint.rgb * max(eye_night_glow, 0.0) * (1.0 - blink);
+	} else if (semantic_material_id == 33) {
+		// ID 33: eye_luminous (Style-B glowing/arcane/construct/undead eyes) with quantized eyelid shutter.
+		float steps_f = float(max(eye_shutter_steps, 1));
+		float quantized_blink = (eye_shutter_step > 0)
+			? clamp(float(eye_shutter_step) / steps_f, 0.0, 1.0)
+			: floor(clamp(eye_blink_closed, 0.0, 1.0) * steps_f + 0.5) / steps_f;
+		float blink = quantized_blink;
+		vec3 live_luminous = albedo * eye_mood_tint.rgb;
+		albedo = mix(live_luminous, eye_eyelid_color.rgb, blink);
+		rough = mix(0.14, 0.72, blink);
+		metal = 0.0;
+		spec = mix(0.86, 0.44, blink);
+		if (quality_tier >= 1) {
+			clearcoat_val = mix(0.55, 0.0, blink);
+			clearcoat_rough = 0.08;
+		}
+		float lum_emit = max(emissive_01, 1.35) + max(eye_night_glow, 0.0) * 0.55;
+		emission += live_luminous * lum_emit * (1.0 - blink);
 	} else if (semantic_material_id == 31) {
 		// ID 31: eyelid_skin - softer organic wrap roughness.
 		rough = clamp(mix(rough, 0.64, 0.5), 0.38, 0.78);
@@ -293,7 +311,7 @@ void fragment() {
 		emission += blackbody_ember_ramp(heat);
 	}
 	float emi = max(emissive_01, 0.0);
-	if (emi > 0.001) {
+	if (emi > 0.001 && semantic_material_id != 33) {
 		emission += emissive_color.rgb * emi;
 	}
 

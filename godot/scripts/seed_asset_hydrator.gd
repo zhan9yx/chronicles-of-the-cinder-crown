@@ -54,6 +54,7 @@ const SEARCH_SOURCES: Array = [
 ]
 
 const EYE_CORNEA_SEMANTIC_ID: int = 30
+const EYE_LUMINOUS_SEMANTIC_ID: int = 33
 const VOXEL_RENDER_MODE_OPAQUE: String = "render_mode cull_back, depth_draw_opaque;"
 const VOXEL_PASS_MODE_HOOK: String = "// VOXEL_PASS_MODE_HOOK"
 const MAX_VISUAL_LOADS := 3
@@ -99,6 +100,7 @@ var _voxel_shader: Shader = null
 var _voxel_cutout_shader: Shader = null
 var _voxel_translucent_shader: Shader = null
 var _eye_mat_id_tex: ImageTexture = null
+var _luminous_eye_mat_id_tex: ImageTexture = null
 var _white_albedo_ao_tex: ImageTexture = null
 var _hydration_counts: Dictionary = {
 	"catalog": 0,
@@ -1596,6 +1598,8 @@ static func _build_atlas_bundle_with_reader(
 		"pages": pages,
 		"semantic_materials_by_name": semantic_mats,
 		"meta_has_eye_cornea": _meta_has_semantic_id(meta, EYE_CORNEA_SEMANTIC_ID),
+		"meta_has_eye_luminous": _meta_has_semantic_id(meta, EYE_LUMINOUS_SEMANTIC_ID),
+		"meta_eyelid_color": _extract_meta_eyelid_color(meta),
 	}
 
 
@@ -1762,6 +1766,7 @@ static func _resolve_atlas_page_textures_static(
 		"mat_id": final_mat_id,
 		"texture_source": tex_source,
 		"has_eye_cornea": null,
+		"has_eye_luminous": null,
 	}
 
 
@@ -1857,14 +1862,28 @@ static func _meta_has_semantic_id(meta: Dictionary, target_id: int) -> bool:
 	return false
 
 
+static func _extract_meta_eyelid_color(meta: Dictionary) -> Variant:
+	var sockets_raw: Variant = meta.get("eyeSockets", meta.get("eye_sockets", null))
+	if sockets_raw is Array:
+		for s_raw: Variant in (sockets_raw as Array):
+			if s_raw is Dictionary:
+				var hex_str: String = str((s_raw as Dictionary).get("eyelidHex", "")).strip_edges()
+				if not hex_str.is_empty() and Color.html_is_valid(hex_str):
+					return Color.html(hex_str)
+	return null
+
+
 func _page_contains_eye_cornea(page_rec: Dictionary, meta_has_eye: bool) -> bool:
 	var cached_flag: Variant = page_rec.get("has_eye_cornea", null)
 	if cached_flag is bool:
-		return cached_flag as bool
+		return (cached_flag as bool) or bool(page_rec.get("has_eye_luminous", false))
 	if not meta_has_eye:
 		page_rec["has_eye_cornea"] = false
+		page_rec["has_eye_luminous"] = false
 		return false
 
+	var found_cornea: bool = false
+	var found_luminous: bool = false
 	var mat_rg8: Texture2D = page_rec.get("mat_rg8_ba", null) as Texture2D
 	if mat_rg8 != null:
 		var img: Image = mat_rg8.get_image()
@@ -1876,12 +1895,17 @@ func _page_contains_eye_cornea(page_rec: Dictionary, meta_has_eye: bool) -> bool
 			var n: int = data.size()
 			var idx: int = 0
 			while idx + 3 < n:
-				if data[idx] == EYE_CORNEA_SEMANTIC_ID and data[idx + 1] == 0:
-					page_rec["has_eye_cornea"] = true
-					return true
+				if data[idx + 1] == 0:
+					if data[idx] == EYE_CORNEA_SEMANTIC_ID:
+						found_cornea = true
+					elif data[idx] == EYE_LUMINOUS_SEMANTIC_ID:
+						found_luminous = true
+					if found_cornea and found_luminous:
+						break
 				idx += 4
-		page_rec["has_eye_cornea"] = false
-		return false
+		page_rec["has_eye_cornea"] = found_cornea
+		page_rec["has_eye_luminous"] = found_luminous
+		return found_cornea or found_luminous
 
 	var mat_id_t: Texture2D = page_rec.get("mat_id", null) as Texture2D
 	if mat_id_t != null:
@@ -1895,12 +1919,16 @@ func _page_contains_eye_cornea(page_rec: Dictionary, meta_has_eye: bool) -> bool
 			var idx2: int = 0
 			while idx2 + 3 < n2:
 				if data2[idx2] == EYE_CORNEA_SEMANTIC_ID:
-					page_rec["has_eye_cornea"] = true
-					return true
+					found_cornea = true
+				elif data2[idx2] == EYE_LUMINOUS_SEMANTIC_ID:
+					found_luminous = true
+				if found_cornea and found_luminous:
+					break
 				idx2 += 4
 
-	page_rec["has_eye_cornea"] = false
-	return false
+	page_rec["has_eye_cornea"] = found_cornea
+	page_rec["has_eye_luminous"] = found_luminous
+	return found_cornea or found_luminous
 
 
 func _extract_fallback_size(opts: Dictionary, meta: Dictionary, as_creature: bool) -> Vector3:
@@ -2114,12 +2142,12 @@ func _is_explicit_eye_cornea_surface(
 	# Strictly exclude eyelid_skin (ID 31) and skin_living (ID 32) so eyelids NEVER turn into glowing corneas!
 	if mat_extras.has("semanticMaterialId"):
 		var sid: int = int(mat_extras["semanticMaterialId"])
-		if sid == EYE_CORNEA_SEMANTIC_ID:
+		if sid == EYE_CORNEA_SEMANTIC_ID or sid == EYE_LUMINOUS_SEMANTIC_ID:
 			return true
 		if sid == 31 or sid == 32:
 			return false
 	var skey: String = str(mat_extras.get("semanticMaterialKey", "")).strip_edges().to_lower()
-	if skey == "eye_cornea":
+	if skey == "eye_cornea" or skey == "eye_luminous":
 		return true
 	if skey == "eyelid_skin" or skey == "skin_living":
 		return false
@@ -2131,6 +2159,8 @@ func _is_explicit_eye_cornea_surface(
 			return false
 		if (
 			token_src.contains("eye_cornea")
+			or token_src.contains("eye_luminous")
+			or token_src.contains("luminous_eye")
 			or token_src.contains("cornea")
 			or token_src.contains("iris")
 			or token_src.contains("eyeball")
@@ -2208,7 +2238,7 @@ func _normalize_single_material(
 ) -> Material:
 	if mat is ShaderMaterial:
 		var sm: ShaderMaterial = mat as ShaderMaterial
-		if is_eye_surface or (as_creature and bool(sm.get_meta("has_eye_cornea", false))):
+		if is_eye_surface or (as_creature and (bool(sm.get_meta("has_eye_cornea", false)) or bool(sm.get_meta("has_eye_luminous", false)))):
 			if as_creature:
 				sm = sm.duplicate(false) as ShaderMaterial
 			if not out_eye_materials.has(sm):
@@ -2216,7 +2246,13 @@ func _normalize_single_material(
 		return sm
 
 	if is_eye_surface:
-		var eye_sm: ShaderMaterial = _create_option_b_eye_shader_material(mat)
+		var eye_extras: Dictionary = _extract_material_extras(mat, atlas_bundle, surf_name)
+		var eye_sem_id: int = EYE_CORNEA_SEMANTIC_ID
+		var eye_skey: String = str(eye_extras.get("semanticMaterialKey", "")).strip_edges().to_lower()
+		var eye_mname: String = mat.resource_name.to_lower() if mat != null else ""
+		if int(eye_extras.get("semanticMaterialId", -1)) == EYE_LUMINOUS_SEMANTIC_ID or eye_skey == "eye_luminous" or eye_mname.contains("eye_luminous") or surf_name.to_lower().contains("eye_luminous"):
+			eye_sem_id = EYE_LUMINOUS_SEMANTIC_ID
+		var eye_sm: ShaderMaterial = _create_option_b_eye_shader_material(mat, eye_sem_id, atlas_bundle.get("meta_eyelid_color", null))
 		if not out_eye_materials.has(eye_sm):
 			out_eye_materials.append(eye_sm)
 		summary["eye_surfaces"] = int(summary["eye_surfaces"]) + 1
@@ -2325,8 +2361,9 @@ func _build_or_get_atlas_shader_material(
 	var cov_emi_tex: Texture2D = page_rec.get("coverage_emissive", null) as Texture2D
 	var mat_id_tex: Texture2D = page_rec.get("mat_id", null) as Texture2D
 
-	var meta_has_eye: bool = bool(atlas_bundle.get("meta_has_eye_cornea", false))
+	var meta_has_eye: bool = bool(atlas_bundle.get("meta_has_eye_cornea", false)) or bool(atlas_bundle.get("meta_has_eye_luminous", false))
 	var page_has_eye: bool = as_creature and _page_contains_eye_cornea(page_rec, meta_has_eye)
+	var page_has_luminous: bool = as_creature and bool(page_rec.get("has_eye_luminous", false))
 
 	var shader_res: Shader = get_voxel_shader_for_pass(pass_mode)
 	if shader_res == null:
@@ -2374,6 +2411,9 @@ func _build_or_get_atlas_shader_material(
 		template_sm.set_shader_parameter("use_vertex_ao4", false)
 		template_sm.set_shader_parameter("is_translucent", pass_mode == "translucent")
 		template_sm.set_shader_parameter("enable_eye_cornea", page_has_eye)
+		var meta_lid_col: Variant = atlas_bundle.get("meta_eyelid_color", null)
+		if page_has_eye and meta_lid_col is Color:
+			template_sm.set_shader_parameter("eye_eyelid_color", meta_lid_col as Color)
 		template_sm.set_shader_parameter("ao_strength", 0.78)
 		template_sm.set_shader_parameter("emissive_strength", 2.4 if bucket == "emissive" else 2.0)
 		template_sm.set_shader_parameter("wetness_factor", 0.0)
@@ -2384,6 +2424,7 @@ func _build_or_get_atlas_shader_material(
 		template_sm.set_meta("render_pass", pass_mode)
 		template_sm.set_meta("render_bucket", bucket)
 		template_sm.set_meta("has_eye_cornea", page_has_eye)
+		template_sm.set_meta("has_eye_luminous", page_has_luminous)
 		if not glb_path.is_empty():
 			_static_material_cache[cache_key] = template_sm
 
@@ -2396,6 +2437,7 @@ func _build_or_get_atlas_shader_material(
 		out_sm.set_meta("render_pass", pass_mode)
 		out_sm.set_meta("render_bucket", bucket)
 		out_sm.set_meta("has_eye_cornea", page_has_eye)
+		out_sm.set_meta("has_eye_luminous", page_has_luminous)
 		if page_has_eye and not out_eye_materials.has(out_sm):
 			out_eye_materials.append(out_sm)
 			summary["eye_surfaces"] = int(summary["eye_surfaces"]) + 1
@@ -2601,6 +2643,14 @@ func _get_eye_mat_id_texture() -> ImageTexture:
 	return _eye_mat_id_tex
 
 
+func _get_luminous_eye_mat_id_texture() -> ImageTexture:
+	if _luminous_eye_mat_id_tex == null:
+		var img: Image = Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		img.set_pixel(0, 0, Color(float(EYE_LUMINOUS_SEMANTIC_ID) / 255.0, 0.16, 0.0, 0.90))
+		_luminous_eye_mat_id_tex = ImageTexture.create_from_image(img)
+	return _luminous_eye_mat_id_tex
+
+
 func _get_white_albedo_ao_texture() -> ImageTexture:
 	if _white_albedo_ao_tex == null:
 		var img: Image = Image.create(1, 1, false, Image.FORMAT_RGBA8)
@@ -2609,22 +2659,28 @@ func _get_white_albedo_ao_texture() -> ImageTexture:
 	return _white_albedo_ao_tex
 
 
-func _create_option_b_eye_shader_material(base_mat: Material = null) -> ShaderMaterial:
+func _create_option_b_eye_shader_material(
+	base_mat: Material = null,
+	semantic_id: int = EYE_CORNEA_SEMANTIC_ID,
+	eyelid_override: Variant = null
+) -> ShaderMaterial:
 	var sm: ShaderMaterial = ShaderMaterial.new()
 	var shader: Shader = _get_voxel_shader()
 	if shader != null:
 		sm.shader = shader
 
+	var is_luminous: bool = (semantic_id == EYE_LUMINOUS_SEMANTIC_ID)
 	var albedo_tex: Texture2D = _get_white_albedo_ao_texture()
-	var tint: Color = Color(0.86, 0.88, 0.84, 1.0)
+	var tint: Color = Color(1.0, 1.0, 1.0, 1.0) if is_luminous else Color(0.86, 0.88, 0.84, 1.0)
 	if base_mat is BaseMaterial3D:
 		var bm: BaseMaterial3D = base_mat as BaseMaterial3D
 		if bm.albedo_texture != null:
 			albedo_tex = bm.albedo_texture
 		tint = bm.albedo_color
 
+	var lid_color: Color = eyelid_override as Color if eyelid_override is Color else Color(0.32, 0.26, 0.22, 1.0)
 	sm.set_shader_parameter("albedo_ao_tex", albedo_tex)
-	sm.set_shader_parameter("mat_id_tex", _get_eye_mat_id_texture())
+	sm.set_shader_parameter("mat_id_tex", _get_luminous_eye_mat_id_texture() if is_luminous else _get_eye_mat_id_texture())
 	sm.set_shader_parameter("use_mat_rg8_ba_tex", false)
 	sm.set_shader_parameter("use_ao4_tex", false)
 	sm.set_shader_parameter("use_coverage_emissive_tex", false)
@@ -2635,13 +2691,14 @@ func _create_option_b_eye_shader_material(base_mat: Material = null) -> ShaderMa
 	sm.set_shader_parameter("eye_blink_closed", 0.0)
 	sm.set_shader_parameter("eye_pupil_dilation", 0.5)
 	sm.set_shader_parameter("eye_tint_color", tint)
-	sm.set_shader_parameter("eye_eyelid_color", Color(0.32, 0.26, 0.22, 1.0))
-	sm.set_shader_parameter("eye_night_glow", 0.0)
+	sm.set_shader_parameter("eye_eyelid_color", lid_color)
+	sm.set_shader_parameter("eye_night_glow", 0.65 if is_luminous else 0.0)
 	sm.set_shader_parameter("eye_catchlight_gain", 0.92)
 	sm.set_shader_parameter("eye_shutter_steps", 4)
 	sm.set_shader_parameter("eye_shutter_step", 0)
 	sm.set_shader_parameter("eye_recess_depth_vox", 1.0)
-	sm.set_meta("has_eye_cornea", true)
+	sm.set_meta("has_eye_cornea", not is_luminous)
+	sm.set_meta("has_eye_luminous", is_luminous)
 	sm.set_meta("render_pass", "opaque")
 	return sm
 

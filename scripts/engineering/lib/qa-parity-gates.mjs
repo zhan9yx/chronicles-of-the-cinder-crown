@@ -120,7 +120,8 @@ function collectNodeGeometryArrays(node) {
 }
 
 /**
- * Extract baked `eye_cornea` connected clusters directly from pure-data buffers OR Three.js meshes
+ * Extract baked `eye_cornea` (Style A, ID 30) or `eye_luminous` (Style B, ID 33)
+ * connected clusters directly from pure-data buffers OR Three.js meshes
  * in each owning bone's local frame (works even without Three.js installed).
  */
 export function extractPureBakedCorneaClusters(handle, runtimeVs = null) {
@@ -140,7 +141,7 @@ export function extractPureBakedCorneaClusters(handle, runtimeVs = null) {
 
     const geoms = collectNodeGeometryArrays(node);
     for (const g of geoms) {
-      if (g.materialKey !== 'eye_cornea') continue;
+      if (g.materialKey !== 'eye_cornea' && g.materialKey !== 'eye_luminous') continue;
       const pos = g.positions;
       const nrm = g.normals;
       const idx = g.indices;
@@ -254,6 +255,7 @@ export function extractPureBakedCorneaClusters(handle, runtimeVs = null) {
         const side = center[0] < -step * 0.25 ? 'L' : center[0] > step * 0.25 ? 'R' : 'C';
         clusters.push({
           boneName: boneName || 'head',
+          channel: g.materialKey,
           side,
           min: [minX, minY, minZ],
           max: [maxX, maxY, maxZ],
@@ -294,8 +296,10 @@ export function buildLightweightThreeGroupFromHandle(handle, THREE) {
       name: k,
       color: 0xffffff,
       vertexColors: true,
-      roughness: k === 'eye_cornea' ? 0.06 : 0.78,
+      roughness: k === 'eye_cornea' ? 0.06 : (k === 'eye_luminous' ? 0.16 : 0.78),
       metalness: 0,
+      emissive: k === 'eye_luminous' ? new THREE.Color(0xffffff) : new THREE.Color(0x000000),
+      emissiveIntensity: k === 'eye_luminous' ? 0.85 : 0,
     });
     matCache.set(k, mat);
     mats.push(mat);

@@ -64,6 +64,23 @@ function buildMaterialSpec(materialKey) {
   const sem = resolveSemanticMaterial(rawKey, null, semTable);
   const semKey = sem.key;
 
+  if (semKey === 'eye_luminous') {
+    return {
+      name: rawKey,
+      pbrMetallicRoughness: {
+        baseColorFactor: [1, 1, 1, 1],
+        metallicFactor: 0.0,
+        roughnessFactor: 0.16,
+      },
+      emissiveFactor: [0.92, 0.92, 0.92],
+      doubleSided: false,
+      extras: {
+        semanticMaterialId: sem.id,
+        semanticMaterialKey: semKey,
+        unknownMaterial: sem.unknown,
+      },
+    };
+  }
   if (semKey === 'emissive_rune') {
     return {
       name: rawKey,

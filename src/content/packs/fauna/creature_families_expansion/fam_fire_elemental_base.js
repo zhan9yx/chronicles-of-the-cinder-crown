@@ -679,15 +679,15 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
       return [y >= 82 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'stone'];
     }, 'stone');
 
-    // Blazing white-hot incandescent eyes recessed 1 voxel at z = 6 behind z = 7 basalt mask
+    // Blazing white-hot incandescent Style-B eyes (`eye_luminous` ID 33) recessed 1 voxel at z = 6 behind z = 7 basalt mask
     for (const s of [-1, 1]) {
       const ex = s * 3;
       const xLo = Math.min(ex, ex - s);
       const xHi = Math.max(ex, ex - s);
       box(xLo, 79, 6, xHi, 79, 7, basaltEdge, 'eyelid_skin');
       box(xLo, 82, 6, xHi, 82, 7, basaltEdge, 'eyelid_skin');
-      box(ex, 80, 5, ex, 81, 6, hotPeak, 'eye_cornea');
-      box(ex - s, 80, 5, ex - s, 81, 6, flameBright, 'eye_cornea');
+      box(ex, 80, 5, ex, 81, 6, hotPeak, 'eye_luminous');
+      box(ex - s, 80, 5, ex - s, 81, 6, flameBright, 'eye_luminous');
     }
 
     // Towering flickering flame crown (`emissive_rune` inner spikes + `translucent_crystal` outer tongues)
@@ -978,7 +978,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 44000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['stone', 'emissive_rune', 'translucent_crystal', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['stone', 'emissive_rune', 'translucent_crystal', 'eye_luminous', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

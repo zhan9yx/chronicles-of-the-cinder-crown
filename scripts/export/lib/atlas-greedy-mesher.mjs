@@ -170,7 +170,13 @@ export function classifyAtlasMaterial(materialKey, semTable = loadSemanticMateri
   let emission = 0.0;
   let coverage = 1.0;
 
-  if (
+  if (semKey === 'eye_luminous') {
+    bucketCode = BUCKET_CODE_EMISSIVE;
+    roughness = 0.16;
+    metallic = 0.0;
+    emission = 0.90;
+    coverage = 1.0;
+  } else if (
     semKey === 'emissive_rune' ||
     lower.includes('emissive') ||
     lower.includes('glow') ||

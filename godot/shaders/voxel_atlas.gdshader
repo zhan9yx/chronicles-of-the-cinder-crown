@@ -59,7 +59,7 @@ uniform float default_roughness : hint_range(0.0, 1.0) = 0.70;
 uniform float default_metallic : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 albedo_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
-// Procedural living eye / eyelid / skin channels (semantic IDs 30=eye_cornea, 31=eyelid_skin, 32=skin_living).
+// Procedural living eye / eyelid / skin channels (semantic IDs 30=eye_cornea, 31=eyelid_skin, 32=skin_living, 33=eye_luminous).
 uniform float eye_blink_closed : hint_range(0.0, 1.0) = 0.0;
 uniform float eye_pupil_dilation : hint_range(0.0, 1.0) = 0.5;
 uniform vec4 eye_tint_color : source_color = vec4(0.85, 0.88, 0.86, 1.0);
@@ -162,7 +162,7 @@ void fragment() {
 		emission_mask = max(emission_mask, clamp(cov_emi.g, 0.0, 1.0));
 	}
 
-	// Unified v0.6 semantic PBR calibration aligned with regional_palette_v06.json (IDs 1..32).
+	// Unified v0.6 semantic PBR calibration aligned with regional_palette_v06.json (IDs 1..33).
 	vec2 cal_pbr = seed_calibrate_semantic_pbr(semantic_mat_id, roughness_val, specular_val, metallic_val);
 	roughness_val = cal_pbr.x;
 	specular_val = cal_pbr.y;
@@ -193,8 +193,11 @@ void fragment() {
 		clearcoat_val = 0.55;
 		clearcoat_rough = 0.10;
 	} else if (semantic_mat_id == 18) {
-		// emissive_rune (18): lanterns, glowing runes, warm lit windows
+		// emissive_rune (18): lanterns, glowing runes, warm lit windows (NEVER blinks)
 		emission_mask = max(emission_mask, 0.80);
+	} else if (semantic_mat_id == 33) {
+		// eye_luminous (33): Style-B glowing arcane/construct/undead/elemental eyes (attenuated during blink below)
+		emission_mask = max(emission_mask, 0.90);
 	} else if (semantic_mat_id == 19 || semantic_mat_id == 20) {
 		// water (19) / oil (20): specular liquid surface
 		clearcoat_val = 0.65;
@@ -214,7 +217,7 @@ void fragment() {
 	float wet = clamp(max(wetness_factor, instance_wetness), 0.0, 1.0);
 	float eff_exposure = clamp(exposure_factor * mix(0.26, 1.0, clamp(daylight_factor, 0.0, 1.0)), 0.12, 2.5);
 	float vr_ao_mul = 1.0;
-	bool is_living_eye_or_skin = (semantic_mat_id == 30 || semantic_mat_id == 31 || semantic_mat_id == 32);
+	bool is_living_eye_or_skin = (semantic_mat_id == 30 || semantic_mat_id == 31 || semantic_mat_id == 32 || semantic_mat_id == 33);
 	bool is_liquid_or_magma = (semantic_mat_id == 19 || semantic_mat_id == 20 || semantic_mat_id == 21);
 	bool is_arch_or_prop_voxel = (!is_living_eye_or_skin && !is_liquid_or_magma && emission_mask < 0.35);
 	bool is_arch_or_nature = (
@@ -424,6 +427,42 @@ void fragment() {
 		vec3 rim_emit = eye_nocturnal_rim_color.rgb * eye_mood_tint.rgb * rim_mask * rim_glow_strength;
 		vec3 base_emit = eye_tint_color.rgb * eye_mood_tint.rgb * max(eye_night_glow, 0.0) * (1.0 - pupil_mask * 0.72);
 		extra_emission = (rim_emit + base_emit * 0.45) * (1.0 - blink);
+	} else if (enable_eye_cornea && semantic_mat_id == 33) {
+		// Style-B luminous eye (ID 33): crisp arcane/construct/undead/elemental glow (no mammalian sclera/pupil override)
+		// sharing the exact quantized upper-down eyelid shutter pipeline; closed shutter drops emission to 0.0 while
+		// body/chest/weapon emissive_rune (ID 18) keeps glowing steadily.
+		float eye_cam_dist = length(VERTEX);
+		int eff_lod = eye_auto_distance_lod
+			? ((eye_cam_dist >= eye_lod_switch_dist_m) ? 1 : 0)
+			: clamp(eye_lod_mode, 0, 1);
+
+		float steps_f = float(max(eye_shutter_steps, 1));
+		float quantized_blink = (eye_shutter_step > 0)
+			? clamp(float(eye_shutter_step) / steps_f, 0.0, 1.0)
+			: floor(clamp(eye_blink_closed, 0.0, 1.0) * steps_f + 0.5) / steps_f;
+		if (eye_pupil_shape == 4) {
+			quantized_blink = 0.0;
+		}
+
+		vec2 cell_uv = fract(UV * 4.0);
+		float top_v = 1.0 - cell_uv.y;
+		float shutter_cover = step(top_v, quantized_blink) * step(0.001, quantized_blink);
+		float blink = max(step(0.99, quantized_blink), shutter_cover);
+		float is_lash_crease = (eff_lod == 0 && quantized_blink > 0.001)
+			? (1.0 - step(0.10, abs(top_v - min(quantized_blink, 0.56))))
+			: 0.0;
+
+		vec3 live_luminous = base_albedo * eye_mood_tint.rgb;
+		vec3 lid_col = mix(eye_eyelid_color.rgb, eye_lash_color.rgb, is_lash_crease);
+		base_albedo = mix(live_luminous, lid_col, blink);
+		roughness_val = mix(0.14, 0.72, blink);
+		metallic_val = 0.0;
+		specular_val = mix(0.86, 0.42, blink);
+		clearcoat_val = mix(0.55, 0.0, blink);
+		clearcoat_rough = 0.08;
+
+		emission_mask = max(emission_mask, 0.90) * (1.0 - blink);
+		extra_emission = live_luminous * max(eye_night_glow, 0.0) * 0.45 * (1.0 - blink);
 	} else if (semantic_mat_id == 31 || semantic_mat_id == 32) {
 		// Eyelid skin (31) and living avatar skin (32): softer organic wrap roughness.
 		roughness_val = clamp(mix(roughness_val, 0.62, 0.5), 0.38, 0.78);

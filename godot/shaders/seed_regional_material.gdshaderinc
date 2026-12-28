@@ -426,6 +426,10 @@ vec2 seed_calibrate_semantic_pbr(int semantic_mat_id, float in_rough, float in_s
 		// matte_voxel fallback: natural mineral 0.60-0.78 (no dead 0.94 clay)
 		r = clamp(mix(r, 0.70, 0.50), 0.60, 0.78);
 		s = 0.44;
+	} else if (semantic_mat_id == 33) {
+		// eye_luminous (33): Style-B crisp luminous visor 0.10-0.24
+		r = clamp(r, 0.10, 0.24);
+		s = 0.86;
 	} else if (in_metal > 0.5) {
 		r = clamp(r, 0.25, 0.42);
 		s = 0.68;
@@ -450,7 +454,7 @@ float seed_calibrate_semantic_metallic(int semantic_mat_id, float in_metal) {
 		semantic_mat_id == 12 || semantic_mat_id == 14 || semantic_mat_id == 15 ||
 		semantic_mat_id == 22 || semantic_mat_id == 23 || semantic_mat_id == 24 ||
 		semantic_mat_id == 26 || semantic_mat_id == 28 || semantic_mat_id == 29 ||
-		semantic_mat_id == 31 || semantic_mat_id == 32
+		semantic_mat_id == 31 || semantic_mat_id == 32 || semantic_mat_id == 33
 	) {
 		return 0.0;
 	}

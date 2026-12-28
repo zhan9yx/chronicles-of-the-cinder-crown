@@ -137,7 +137,7 @@ function measureGlobalConnectivity(entry, lodLevel = 0) {
 }
 
 function measureEyeGlowSymmetry(headJoint, vs, minZ = -Infinity) {
-  const buf = headJoint?.buffers?.find((b) => b.materialKey === 'emissive_rune');
+  const buf = headJoint?.buffers?.find((b) => b.materialKey === 'eye_luminous' || b.materialKey === 'emissive_rune');
   if (!buf) return null;
   let countL = 0;
   let countR = 0;
@@ -283,6 +283,13 @@ test('all 4 ancient constructs pass grounding, rawPruned=0, <=2% drift, drawCall
     }
     assert.ok(matKeys.size >= 4, `${entry.id} must use >= 4 canonical materials (got ${[...matKeys].join(', ')})`);
     assert.ok(matKeys.has('emissive_rune'), `${entry.id} must emit emissive_rune`);
+    if (entry.id === 'crt_auto_copperanvil_clockwork_forge_golem') {
+      assert.ok(matKeys.has('eye_luminous'), `${entry.id} must emit Style-B blinking eye_luminous (ID 33)`);
+      assert.ok(
+        h0.joints.head.buffers.some((b) => b.materialKey === 'eye_luminous'),
+        `${entry.id} head optics must use eye_luminous`,
+      );
+    }
 
     if (entry.id === 'crt_auto_sunspire_bronze_walker_turret') {
       const sym0 = measureEyeGlowSymmetry(h0.joints.head, vs);

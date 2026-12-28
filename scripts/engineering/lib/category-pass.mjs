@@ -267,14 +267,18 @@ function checkEyes(e, materials, errors) {
   const spec = species.optionBEyeContract;
   if (spec.honestlyEyelessEntryIds.includes(e.id)) {
     check(errors, Array.isArray(e.eyeSockets) && !eyes.length && name(a.eyelessReason) &&
-      !materials.has('eye_cornea'), 'eyeless: missing reason or spurious eye');
+      !materials.has('eye_cornea') && !materials.has('eye_luminous'), 'eyeless: missing reason or spurious eye');
     return;
   }
   const human = e.category === 'races_classes';
   const facing = human ? 'forward' : species.realWorldSpeciesScales[a.species]?.eyeFacing;
   const exposed = eyes.reduce((n, eye) => n + eye?.exposedCorneaVoxels, 0);
-  const corneaCount = array(e.metrics?.materials).find(row => row.material === 'eye_cornea')?.voxelCount;
-  check(errors, materials.has('eye_cornea') && materials.has('eyelid_skin') && eyes.length >= 2 && exposed <= corneaCount &&
+  const corneaCount = array(e.metrics?.materials)
+    .filter(row => row.material === 'eye_cornea' || (!human && row.material === 'eye_luminous'))
+    .reduce((sum, row) => sum + (Number(row.voxelCount) || 0), 0);
+  const hasStyleAEyes = materials.has('eye_cornea') && materials.has('eyelid_skin');
+  const hasStyleBEyes = !human && materials.has('eye_luminous');
+  check(errors, (hasStyleAEyes || hasStyleBEyes) && eyes.length >= 2 && exposed <= corneaCount &&
     uniqueIds(eyes) && new Set(eyes.map(v => array(v?.position).join(','))).size === eyes.length &&
     (!human || eyes.length === 2) && (facing !== 'lateral' || [-1, 1].every(s => eyes.some(v => v.facing?.[0] === s))) &&
     a.buriedEyes === 0 && a.duplicateEyes === 0 &&

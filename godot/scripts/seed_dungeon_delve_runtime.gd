@@ -1996,6 +1996,8 @@ func _sync_monster_eyes(monster: Dictionary, eye_state: Dictionary, ambient_ligh
 	var glow: float = maxf(float(eye_state.get("night_glow", 0.0)), 0.62 * darkness * (1.0 - blink))
 	var tint: Color = Color(1.0, 0.34, 0.16, 1.0) if (hostile_glow or bool(monster.get("is_boss", false))) else Color(0.95, 0.78, 0.26, 1.0)
 	var shutter_step: int = int(round(clampf(blink, 0.0, 1.0) * 4.0))
+	var has_eyelid_col: bool = eye_state.has("eyelid_color") and eye_state["eyelid_color"] is Color
+	var eyelid_col: Color = eye_state.get("eyelid_color", Color(0.32, 0.26, 0.22, 1.0)) as Color
 
 	for m_raw: Variant in (mats_raw as Array):
 		if m_raw is ShaderMaterial and is_instance_valid(m_raw):
@@ -2005,6 +2007,8 @@ func _sync_monster_eyes(monster: Dictionary, eye_state: Dictionary, ambient_ligh
 			sm.set_shader_parameter("eye_pupil_dilation", dilation)
 			sm.set_shader_parameter("eye_tint_color", tint)
 			sm.set_shader_parameter("eye_night_glow", glow)
+			if has_eyelid_col:
+				sm.set_shader_parameter("eye_eyelid_color", eyelid_col)
 
 
 func _settle_active_floor_clear() -> Dictionary:

@@ -2132,18 +2132,21 @@ export const CATEGORY_CHECK_HANDLERS = Object.freeze({
       return makeResult('failed', 0, 2, 'count', 'Sighted creature missing Option B eyeSockets.');
     }
 
-    // Verify real carved eye_cornea and eyelid_skin voxels if grid is provided
+    // Verify real carved Style A (eye_cornea + eyelid_skin) or Style B (eye_luminous) voxels if grid is provided
     if (ctx.grid) {
       const mats = inspectGridMaterials(ctx.grid) || {};
       const corneaCount = mats.eye_cornea || 0;
+      const luminousCount = mats.eye_luminous || 0;
       const eyelidCount = mats.eyelid_skin || 0;
-      if (corneaCount <= 0 || eyelidCount <= 0) {
+      const hasStyleA = corneaCount > 0 && eyelidCount > 0;
+      const hasStyleB = luminousCount > 0;
+      if (!hasStyleA && !hasStyleB) {
         return makeResult(
           'failed',
-          corneaCount,
+          corneaCount + luminousCount,
           1,
           'count',
-          `Metadata-only dummy eyes rejected: grid has eye_cornea=${corneaCount}, eyelid_skin=${eyelidCount}.`
+          `Metadata-only dummy eyes rejected: grid has eye_cornea=${corneaCount}, eye_luminous=${luminousCount}, eyelid_skin=${eyelidCount}.`
         );
       }
     } else if (ctx.creatureMetrics?.carvedCorneaVoxels === 0) {

@@ -256,11 +256,16 @@ test('all 4 primordial biome apex beasts pass grounding, rawPruned=0, <=2% drift
     }
     assert.ok(matKeys.size >= 4, `${entry.id} must use >= 4 canonical materials (got ${[...matKeys].join(', ')})`);
 
-    // Verify symmetric bilateral glowing eyes (`emissive_rune`) survive both LOD0 and LOD1 on `head`
+    // Verify symmetric bilateral glowing eyes (`eye_luminous` or `emissive_rune`) survive both LOD0 and LOD1 on `head`
+    const isGlowEyeMat = (mk) => mk === 'eye_luminous' || mk === 'emissive_rune';
+    if (entry.id === 'crt_alpine_borealis_dire_wolf_alpha') {
+      assert.ok(matKeys.has('eye_luminous'), `${entry.id} must emit Style-B blinking eye_luminous (ID 33)`);
+      assert.ok(matKeys.has('emissive_rune'), `${entry.id} must keep torso aurora veins on emissive_rune (ID 18)`);
+    }
     let eye0L = 0;
     let eye0R = 0;
     for (const b of ab.buffers) {
-      if (b.boneName === 'head' && b.materialKey === 'emissive_rune') {
+      if (b.boneName === 'head' && isGlowEyeMat(b.materialKey)) {
         for (let i = 0; i < b.positions.length; i += 3) {
           if (b.positions[i] < 0) eye0L += 1;
           else eye0R += 1;
@@ -272,7 +277,7 @@ test('all 4 primordial biome apex beasts pass grounding, rawPruned=0, <=2% drift
     const head1 = h1.joints.head;
     const head1Px = (head1.object3D?.position?.x ?? head1.pivotLocal.x) + (h1.joints.torso?.pivotLocal.x ?? 0);
     for (const b of head1.buffers) {
-      if (b.materialKey === 'emissive_rune') {
+      if (isGlowEyeMat(b.materialKey)) {
         for (let i = 0; i < b.positions.length; i += 3) {
           if (b.positions[i] + head1Px < 0) eye1L += 1;
           else eye1R += 1;

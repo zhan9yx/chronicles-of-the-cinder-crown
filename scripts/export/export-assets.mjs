@@ -2244,7 +2244,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     resolveSemantic(matKey, rgb) {
       const sem = resolveSemanticMaterial(matKey, rgb, semTable);
       let flags = 0;
-      if (sem.key === 'emissive_rune') flags |= 1;
+      if (sem.key === 'emissive_rune' || sem.key === 'eye_luminous') flags |= 1;
       if (sem.key === 'glass' || sem.key === 'ice') flags |= 2;
       return { id: sem.id, flags };
     },

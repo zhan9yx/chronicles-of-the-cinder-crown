@@ -33,7 +33,7 @@ export const POLITY_ID = 'marches_ironthorn';
 export const VOXEL_SIZE_METERS = 0.033;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'ice', 'snow', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'ice', 'snow', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'canidae_borealis_alpha',
@@ -415,7 +415,8 @@ export function buildAlpineBorealisDireWolfAlphaVisual(ctx = {}) {
           );
         }
 
-        // Fierce symmetric glowing cyan predator eyes (`emissive_rune`, exact L/R mirror on x = -6..-5 and x = 4..5!)
+        // Fierce symmetric glowing cyan predator eyes (`eye_luminous` ID 33, exact L/R mirror on x = -6..-5 and x = 4..5!)
+        // Blinks cleanly via eye_blink_closed / eye_shutter_step while aurora ice-spine veins keep steady emissive_rune (ID 18).
         placeSymmetricEyePair({
           xEven: 4,
           yEven: 40,
@@ -428,7 +429,7 @@ export function buildAlpineBorealisDireWolfAlphaVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

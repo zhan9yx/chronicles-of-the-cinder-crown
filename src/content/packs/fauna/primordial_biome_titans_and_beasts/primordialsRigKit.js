@@ -73,6 +73,7 @@ export const PRIMORDIAL_CANONICAL_MATERIAL_KEYS = Object.freeze([
   'eye_cornea',
   'eyelid_skin',
   'skin_living',
+  'eye_luminous',
 ]);
 
 const CANONICAL_SET = new Set(PRIMORDIAL_CANONICAL_MATERIAL_KEYS);
