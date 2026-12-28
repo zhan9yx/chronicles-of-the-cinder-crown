@@ -502,9 +502,14 @@ void fragment() {
 		surface_array_done = true;
 	} else if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
 		float eff_waterline_sa = max(waterline_height_m, v07_ground_waterline_y_m);
+		bool is_quay_sa = (v_surface_zone_id == SEED_SA_ZONE_QUAY || mat_id == 1 || mat_id == 8);
+		bool is_gutter_sa = (v_surface_zone_id == SEED_SA_ZONE_GUTTER);
 		float shore_wet_sa = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline_sa, 0.0)))
-			* weathering_strength * ((v_surface_zone_id == SEED_SA_ZONE_QUAY || mat_id == 1 || mat_id == 8) ? 1.0 : 0.0);
-		float local_wet_sa = clamp(max(clamp(v_custom0.y, 0.0, 1.0), shore_wet_sa * 0.72), 0.0, 1.0);
+			* weathering_strength * (is_quay_sa ? 1.0 : 0.0);
+		float night_dew_sa = smoothstep(0.45, 0.05, daylight_factor);
+		float v_wet_sa = clamp(v_custom0.y, 0.0, 1.0);
+		float local_wet_sa = clamp(max(v_wet_sa, shore_wet_sa * 0.78), 0.0, 1.0);
+		float eff_global_wet_sa = clamp(max(wetness_global, max(shore_wet_sa * 0.55, night_dew_sa * 0.24 * v_wet_sa)), 0.0, 1.0);
 		SeedSurfaceArrayResult sa_res = seed_sa_evaluate_v2(
 			v_world_pos,
 			wn,
@@ -515,7 +520,7 @@ void fragment() {
 			v_kit_layers,
 			v_vert_color,
 			local_wet_sa,
-			wetness_global,
+			eff_global_wet_sa,
 			geo_macro,
 			regional_style_preset,
 			regional_harmony_strength,
@@ -531,6 +536,34 @@ void fragment() {
 		final_ao_light_affect = sa_res.ao_light_affect;
 		clearcoat_val = sa_res.clearcoat;
 		clearcoat_rough = sa_res.clearcoat_roughness;
+
+		// Wave 6 Polish #5: Deepen wet-stone specular sheen & localized micro-puddle contrast
+		// strictly inside recessed drainage gutters, cobble wheel ruts, and harbor quay aprons
+		// under overcast/rain, night dew, or waterline dampness while keeping dry noon stone crisp
+		// and honoring V5-14 mirror-glaze floors (>= 0.18 non-puddle stone, >= 0.06 puddle water).
+		float wet_channel_gate = clamp(max(wetness_global, max(shore_wet_sa * 0.82, night_dew_sa * 0.36)), 0.0, 1.0);
+		bool is_rut_sa = (v_surface_zone_id == SEED_SA_ZONE_CARRIAGEWAY && v_wet_sa >= 0.35);
+		if (wet_channel_gate > 0.04 && (is_gutter_sa || is_rut_sa || is_quay_sa) && metal < 0.35) {
+			float zone_damp = is_gutter_sa
+				? clamp(v_wet_sa * 1.12, 0.0, 1.0)
+				: (is_quay_sa ? clamp(max(v_wet_sa, shore_wet_sa * 0.90), 0.0, 1.0) : clamp(v_wet_sa * 0.95, 0.0, 1.0));
+			float active_wet = clamp(zone_damp * wet_channel_gate * (is_gutter_sa ? 1.35 : 1.10), 0.0, 1.0);
+			if (active_wet > 0.03) {
+				float p_n = value_noise_2d(v_world_pos.xz * 0.58 + vec2(3.1, -1.7)) * 0.65
+					+ value_noise_2d(v_world_pos.xz * 1.95 + vec2(-7.4, 5.2)) * 0.35;
+				float puddle_bias = is_gutter_sa ? 0.22 : (is_rut_sa ? 0.12 : 0.04);
+				float micro_puddle = smoothstep(0.56 - puddle_bias, 0.80 - puddle_bias, p_n)
+					* smoothstep(0.18, 0.58, active_wet)
+					* smoothstep(0.75, 0.96, wn.y);
+				albedo *= mix(1.0, 0.78, active_wet * 0.65 + micro_puddle * 0.25);
+				float damp_rough = max(mix(rough, 0.20, active_wet * 0.72), 0.18);
+				float puddle_rough = max(mix(0.14, 0.07, micro_puddle), 0.06);
+				rough = mix(damp_rough, puddle_rough, micro_puddle);
+				spec = max(spec, mix(0.56, 0.80, clamp(active_wet * 0.65 + micro_puddle * 0.45, 0.0, 1.0)));
+				clearcoat_val = max(clearcoat_val, clamp(active_wet * 0.45 + micro_puddle * 0.52, 0.0, 0.92));
+				clearcoat_rough = min(clearcoat_rough, mix(0.18, 0.06, micro_puddle));
+			}
+		}
 		surface_array_done = true;
 	} else if (seed_sa_is_v1_array_active()) {
 		int cap_kit = seed_sa_map_capital_v1_kit(mat_id, role);
@@ -856,6 +889,22 @@ void fragment() {
 				spec = mix(wet_s_out, spec, metal * 0.50);
 				clearcoat_val = wet_cc * (1.0 - metal * 0.65);
 				clearcoat_rough = wet_cc_r;
+			}
+			// Localized gutter, wheel-rut & harbor-quay specular puddle contrast in procedural path
+			float proc_night_dew = smoothstep(0.45, 0.05, daylight_factor);
+			float proc_wet_gate = clamp(max(wetness_global, max(shore_wet * 0.80, proc_night_dew * 0.34)), 0.0, 1.0);
+			float proc_gutter_rut = clamp(max(dirty_edge * 0.90, rut_mask * 0.85), 0.0, 1.0);
+			if (proc_wet_gate > 0.04 && metal < 0.35 && (proc_gutter_rut > 0.20 || shore_exposure > 0.5)) {
+				float p_zone = max(proc_gutter_rut, shore_exposure * 0.80);
+				float p_act = clamp(p_zone * proc_wet_gate * 1.15, 0.0, 1.0);
+				float p_noise = value_noise_2d(v_world_pos.xz * 0.58 + vec2(3.1, -1.7)) * 0.65
+					+ value_noise_2d(v_world_pos.xz * 1.95 + vec2(-7.4, 5.2)) * 0.35;
+				float p_mask = smoothstep(0.46, 0.76, p_noise) * smoothstep(0.18, 0.58, p_act);
+				albedo *= mix(1.0, 0.80, p_act * 0.55 + p_mask * 0.25);
+				rough = mix(max(mix(rough, 0.20, p_act * 0.65), 0.18), max(mix(0.14, 0.07, p_mask), 0.06), p_mask);
+				spec = max(spec, mix(0.55, 0.78, clamp(p_act * 0.60 + p_mask * 0.45, 0.0, 1.0)));
+				clearcoat_val = max(clearcoat_val, clamp(p_act * 0.42 + p_mask * 0.48, 0.0, 0.90));
+				clearcoat_rough = min(clearcoat_rough, mix(0.18, 0.06, p_mask));
 			}
 			if (has_road_profile && mat_id == 7) {
 				seed_gnd_limit_porous_sheen(0.78, rough, spec, clearcoat_val);

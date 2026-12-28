@@ -145,7 +145,7 @@ const DUAL_BENCHMARK_WEATHER_SPECS: Dictionary = {
 		"time_of_day_h": 22.5,
 		"weather_id": "clear",
 		"cloud_cover": 0.16,
-		"wetness": 0.10,
+		"wetness": 0.22,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.02,
 		"overcast_window_emissive_boost": 0.0,
@@ -214,7 +214,7 @@ const V5_BASELINE_SPECS: Dictionary = {
 		"time_of_day_h": 22.5,
 		"weather_id": "clear",
 		"cloud_cover": 0.16,
-		"wetness": 0.10,
+		"wetness": 0.22,
 		"rain_intensity": 0.0,
 		"fog_bias": 0.02,
 		"requires_no_dusk_masking": false,
@@ -505,34 +505,34 @@ const PRESET_CONFIGS: Dictionary = {
 		"default_hour": 22.5,
 		"default_elevation_deg": -32.0,
 		"default_azimuth_deg": 215.0,
-		"sun_color": Color(0.56, 0.70, 0.96, 1.0),
-		"sun_energy": 0.28,
+		"sun_color": Color(0.46, 0.62, 0.94, 1.0),
+		"sun_energy": 0.20,
 		"sun_angular_distance_deg": 0.70,
-		"ambient_energy": 0.24,
-		"ambient_sky_contribution": 0.62,
-		"ambient_color": Color(0.18, 0.27, 0.48, 1.0),
-		"sky_top_color": Color(0.045, 0.085, 0.20, 1.0),
-		"sky_horizon_color": Color(0.13, 0.21, 0.37, 1.0),
-		"ground_bottom_color": Color(0.06, 0.08, 0.13, 1.0),
-		"ground_horizon_color": Color(0.11, 0.15, 0.25, 1.0),
-		"sky_energy_multiplier": 0.50,
+		"ambient_energy": 0.13,
+		"ambient_sky_contribution": 0.54,
+		"ambient_color": Color(0.11, 0.18, 0.36, 1.0),
+		"sky_top_color": Color(0.014, 0.030, 0.082, 1.0),
+		"sky_horizon_color": Color(0.042, 0.078, 0.165, 1.0),
+		"ground_bottom_color": Color(0.024, 0.036, 0.068, 1.0),
+		"ground_horizon_color": Color(0.045, 0.068, 0.130, 1.0),
+		"sky_energy_multiplier": 0.38,
 		"tonemap_exposure": 0.99,
 		"tonemap_white": 5.0,
 		"adjustment_brightness": 0.99,
-		"adjustment_contrast": 1.06,
-		"adjustment_saturation": 1.02,
+		"adjustment_contrast": 1.09,
+		"adjustment_saturation": 1.04,
 		"volumetric_fog_density": 0.0024,
-		"volumetric_fog_albedo": Color(0.24, 0.33, 0.50, 1.0),
+		"volumetric_fog_albedo": Color(0.12, 0.18, 0.32, 1.0),
 		"volumetric_fog_anisotropy": 0.50,
 		"god_ray_energy": 0.38,
 		"glow_bloom": 0.0,
-		"glow_hdr_threshold": 1.10,
-		"glow_intensity": 0.40,
+		"glow_hdr_threshold": 1.08,
+		"glow_intensity": 0.46,
 		"ssao_intensity_scale": 1.0,
-		"wetness_default": 0.14,
+		"wetness_default": 0.24,
 		"roughness_bias": 0.0,
-		"specular_scale": 1.0,
-		"lantern_lift_multiplier": 1.85,
+		"specular_scale": 1.15,
+		"lantern_lift_multiplier": 2.25,
 		"overcast_window_emissive_boost": 0.0,
 		"window_emissive_boost": 1.05,
 		"shopfront_emissive_boost": 1.12,
@@ -1811,24 +1811,26 @@ static func resolve_all_conditions_frame(
 			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
 			if is_night and condition_id == "night" and (use_preset_hour or preset_id == "wet_night"):
 				twilight = 0.0
-			var night_sun_e: float = 0.24 if is_wet_night_preset else 0.28
-			var night_sun_c: Color = Color(0.50, 0.66, 0.94, 1.0) if is_wet_night_preset else Color(0.56, 0.70, 0.96, 1.0)
-			var night_amb_e: float = 0.22 if is_wet_night_preset else 0.24
-			var night_amb_c: Color = Color(0.16, 0.25, 0.44, 1.0) if is_wet_night_preset else Color(0.18, 0.27, 0.48, 1.0)
-			var night_sky_top: Color = Color(0.04, 0.075, 0.17, 1.0) if is_wet_night_preset else Color(0.045, 0.085, 0.20, 1.0)
-			var night_sky_hor: Color = Color(0.12, 0.19, 0.33, 1.0) if is_wet_night_preset else Color(0.13, 0.21, 0.37, 1.0)
-			var night_lantern_lift: float = 2.05 if is_wet_night_preset else 1.85
+			var night_sun_e: float = 0.24 if is_wet_night_preset else 0.20
+			var night_sun_c: Color = Color(0.50, 0.66, 0.94, 1.0) if is_wet_night_preset else Color(0.46, 0.62, 0.94, 1.0)
+			var night_amb_e: float = 0.22 if is_wet_night_preset else 0.13
+			var night_amb_c: Color = Color(0.16, 0.25, 0.44, 1.0) if is_wet_night_preset else Color(0.11, 0.18, 0.36, 1.0)
+			var night_sky_top: Color = Color(0.04, 0.075, 0.17, 1.0) if is_wet_night_preset else Color(0.014, 0.030, 0.082, 1.0)
+			var night_sky_hor: Color = Color(0.12, 0.19, 0.33, 1.0) if is_wet_night_preset else Color(0.042, 0.078, 0.165, 1.0)
+			var night_gnd_bot: Color = Color(0.05, 0.07, 0.11, 1.0) if is_wet_night_preset else Color(0.024, 0.036, 0.068, 1.0)
+			var night_gnd_hor: Color = Color(0.10, 0.14, 0.22, 1.0) if is_wet_night_preset else Color(0.045, 0.068, 0.130, 1.0)
+			var night_lantern_lift: float = 2.05 if is_wet_night_preset else 2.25
 			sun_energy = lerpf(night_sun_e, sun_energy, twilight)
 			sun_color = night_sun_c.lerp(sun_color, twilight)
 			ambient_energy = lerpf(night_amb_e, ambient_energy, twilight)
 			ambient_color = night_amb_c.lerp(ambient_color, twilight)
-			ambient_sky_contrib = lerpf(0.64 if is_wet_night_preset else 0.62, ambient_sky_contrib, twilight)
+			ambient_sky_contrib = lerpf(0.64 if is_wet_night_preset else 0.54, ambient_sky_contrib, twilight)
 			sky_top = night_sky_top.lerp(sky_top, twilight)
 			sky_horizon = night_sky_hor.lerp(sky_horizon, sqrt(twilight))
-			ground_bottom = Color(0.06, 0.08, 0.13, 1.0).lerp(ground_bottom, twilight)
-			ground_horizon = Color(0.11, 0.15, 0.25, 1.0).lerp(ground_horizon, twilight)
-			sky_energy_mult = lerpf(0.46 if is_wet_night_preset else 0.50, sky_energy_mult, twilight)
-			vf_albedo = (Color(0.22, 0.30, 0.46, 1.0) if is_wet_night_preset else Color(0.24, 0.33, 0.50, 1.0)).lerp(vf_albedo, twilight)
+			ground_bottom = night_gnd_bot.lerp(ground_bottom, twilight)
+			ground_horizon = night_gnd_hor.lerp(ground_horizon, twilight)
+			sky_energy_mult = lerpf(0.46 if is_wet_night_preset else 0.38, sky_energy_mult, twilight)
+			vf_albedo = (Color(0.22, 0.30, 0.46, 1.0) if is_wet_night_preset else Color(0.12, 0.18, 0.32, 1.0)).lerp(vf_albedo, twilight)
 			vf_anisotropy = lerpf(0.56 if is_wet_night_preset else 0.50, vf_anisotropy, twilight)
 			god_ray_energy = lerpf(0.32 if is_wet_night_preset else 0.38, god_ray_energy, twilight)
 			lantern_lift = lerpf(night_lantern_lift, lantern_lift, twilight)
