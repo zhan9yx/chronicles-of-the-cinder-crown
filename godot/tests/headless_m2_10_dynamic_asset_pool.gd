@@ -103,18 +103,18 @@ func _picks(pool: WorldPool, query: Dictionary, slots: int, world_seed: int = 42
 
 
 # -----------------------------------------------------------------------------
-# 1. Indexing of the full 3,092-entry catalog
+# 1. Indexing of the full 3,074-entry catalog
 # -----------------------------------------------------------------------------
 
 func _test_indexing(pool: WorldPool) -> void:
 	var summary := pool.index_summary()
-	_check(summary.entries == 3092, "pool indexes 3,092 entries (got %d)" % summary.entries)
+	_check(summary.entries == 3074, "pool indexes 3,074 entries (got %d)" % summary.entries)
 	var categories: Dictionary = summary.fields.category
 	_check(categories.size() == 16, "16 categories indexed (got %d)" % categories.size())
 	var total := 0
 	for category: String in categories:
 		total += int(categories[category])
-	_check(total == 3092, "category buckets partition the catalog")
+	_check(total == 3074, "category buckets partition the catalog")
 	var packs: Dictionary = summary.fields.pack
 	for pair: Array in [["pack_urban_section_kit", 32], ["pack_foundation_edge_kit", 36],
 			["pack_streetwall_connectors", 24], ["pack_landform_local_details", 42],
@@ -611,8 +611,8 @@ func _test_coverage(shared: WorldPool) -> void:
 		live[id] = true
 	pool.set_runtime_resolver(func(id: String) -> bool: return live.has(id))
 	var report := pool.coverage_report()
-	_check(report.totals.registered == 3092 and report.totals.reviewed == 3092, "registered and reviewed cover the catalog")
-	_check(report.totals.compiled == 3088, "compiled = 2,849 meshes + 239 data routes (%d)" % report.totals.compiled)
+	_check(report.totals.registered == 3074 and report.totals.reviewed == 3074, "registered and reviewed cover the catalog")
+	_check(report.totals.compiled == 3071, "compiled = 2,849 meshes + 222 data routes (%d)" % report.totals.compiled)
 	_check(report.totals.runtime_resolvable == 32, "runtime_resolvable follows the resolver (%d)" % report.totals.runtime_resolvable)
 	_check((report.categories as Dictionary).size() == 16, "per-category ledger")
 	var urban: Array = live.keys()
@@ -636,5 +636,5 @@ func _test_coverage(shared: WorldPool) -> void:
 	var registry := Catalog.new()
 	registry.load_registry()
 	var world_report := registry.build_world_coverage_report()
-	_check(world_report.has("five_stage") and world_report.five_stage.totals.registered == 3092
+	_check(world_report.has("five_stage") and world_report.five_stage.totals.registered == 3074
 		and world_report.has("all_16_categories_covered"), "registry coverage report carries the five-stage ledger additively")

@@ -173,7 +173,7 @@ func _test_atlas_settlements_pool_hydrator() -> void:
 	var pool := WorldPool.shared()
 	_check(bool(pool.status().get("ok", false)), "native SeedWorldAssetIndex loaded")
 	var summary := pool.index_summary()
-	_check(int(summary.get("entries", 0)) == 3092, "asset pool indexes 3,092 entries", str(summary.get("entries")))
+	_check(int(summary.get("entries", 0)) == 3074, "asset pool indexes 3,074 entries", str(summary.get("entries")))
 	_check(int(summary.get("semantic_violations", -1)) == 0, "zero semantic purpose-rule violations")
 	_check(pool.world_mesh_route("c1_biome_astral_meteor_fulgurite_crater") == "landform_recipe",
 		"landform prototypes stay fenced as landform_recipe")

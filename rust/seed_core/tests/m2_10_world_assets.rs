@@ -91,12 +91,12 @@ fn ids_of(index: &WorldAssetIndex, q: &SlotQuery<'_>) -> Vec<String> {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn real_catalog_indexes_all_3092_entries_with_registry_traits() {
+fn real_catalog_indexes_all_3074_entries_with_registry_traits() {
     let index = real_index();
-    assert_eq!(index.len(), 3092);
+    assert_eq!(index.len(), 3074);
     assert!(index.has_registry_traits());
     let rows = registry_rows();
-    assert_eq!(rows.len(), 3092);
+    assert_eq!(rows.len(), 3074);
     let mut packs = BTreeMap::<String, usize>::new();
     for row in &rows {
         let id = row["id"].as_str().unwrap();
@@ -168,7 +168,7 @@ fn semantic_guards_keep_recipes_calibration_and_data_routes_out_of_mesh_placemen
     assert!(withheld
         .iter()
         .all(|route| matches!(route.as_str(), "calibration_only" | "avatar_expression" | "polity_ui" | "layout")));
-    assert_eq!(withheld.len(), 4 + 17 + 9 + 5);
+    assert_eq!(withheld.len(), 3 + 9 + 5);
     // The four new modular packs are all live static-placement candidates.
     for id in index.ids().filter(|id| {
         let pack = &index.traits(id).unwrap().pack_id;
@@ -660,11 +660,11 @@ fn coverage_ledger_audits_the_full_catalog_funnel() {
     let index = real_index();
     let mut ledger = index.coverage_ledger();
     let totals = ledger.totals();
-    assert_eq!(totals.registered, 3092);
-    assert_eq!(totals.reviewed, 3092);
+    assert_eq!(totals.registered, 3074);
+    assert_eq!(totals.reviewed, 3074);
     // 2,849 world meshes with a GLB path plus every data route except
-    // calibration bodies (4).
-    assert_eq!(totals.compiled, 3092 - 4);
+    // calibration bodies (3).
+    assert_eq!(totals.compiled, 3074 - 3);
     assert_eq!(totals.runtime_resolvable, 0);
     let rows = registry_rows();
     let live: BTreeSet<String> = rows
@@ -696,7 +696,7 @@ fn coverage_ledger_audits_the_full_catalog_funnel() {
     let by_category = ledger.category_counts();
     assert_eq!(
         by_category.values().map(|c| c.registered).sum::<usize>(),
-        3092
+        3074
     );
     for counts in by_category.values() {
         let funnel: Vec<_> = CoverageStage::ALL.iter().map(|s| counts.get(*s)).collect();
