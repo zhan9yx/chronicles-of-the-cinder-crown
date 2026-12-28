@@ -263,8 +263,8 @@ export const MOTION_PROFILE = Object.freeze({
   counter: 0.072,
   crestLag: 0.30,
   breathHz: 0.36,
-  breath: 0,
-  curiosity: 0.16,
+  breath: 0.016,
+  curiosity: 0.22,
   windup: 0.42,
   strike: 0.22,
   recovery: 0.54,
@@ -435,13 +435,44 @@ export const MOTION_FIT = Object.freeze(makeMotionFit());
 
 function applyTreantMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
+  const breath = Math.sin(t * 2.1);
 
-  // Gentle wind-swept bough sway across all living states
-  const sway = a === 'death' ? 0 : (a === 'sleep' ? 0.03 : 0.09) * Math.sin(t * 1.9);
+  // Gentle wind-swept bough canopy sway across all living states
+  const sway = a === 'death' ? 0 : (a === 'sleep' ? 0.03 : 0.12) * Math.sin(t * 1.9);
   if (n.name === 'bough_L') n.rotation.z -= sway;
   if (n.name === 'bough_R') n.rotation.z += sway;
 
-  if (a === 'sleep') {
+  if (a === 'idle' || a === 'guard') {
+    // Living breathing woodland treant poise: subtle trunk sway, relaxed branch-arm sway & bent elbows
+    if (n.name === 'torso') {
+      n.rotation.x += 0.025 * breath;
+      n.rotation.z += 0.022 * Math.sin(t * 0.95);
+    } else if (n.name === 'arm_L_upper') {
+      n.rotation.z -= 0.08 + 0.04 * breath;
+      n.rotation.x += -0.06 + 0.05 * Math.sin(t * 1.45);
+    } else if (n.name === 'arm_R_upper') {
+      n.rotation.z += 0.08 + 0.04 * breath;
+      n.rotation.x += -0.06 - 0.05 * Math.sin(t * 1.45);
+    } else if (n.name === 'arm_L_lower' || n.name === 'arm_R_lower') {
+      n.rotation.x -= 0.22 + 0.04 * breath;
+    }
+  } else if (a === 'walk' || a === 'run') {
+    // Reinforce heavy lumbering treant branch-arm swing & canopy counter-roll
+    const pace = a === 'run' ? 5.2 : 3.2;
+    const sw = Math.sin(t * pace);
+    if (n.name === 'torso') n.rotation.z += (a === 'run' ? 0.06 : 0.04) * sw;
+    if (n.name === 'arm_L_upper') {
+      n.rotation.z -= 0.08;
+      n.rotation.x += (a === 'run' ? 0.34 : 0.22) * sw;
+    } else if (n.name === 'arm_R_upper') {
+      n.rotation.z += 0.08;
+      n.rotation.x -= (a === 'run' ? 0.34 : 0.22) * sw;
+    } else if (n.name === 'arm_L_lower') {
+      n.rotation.x -= 0.24 + 0.16 * Math.max(0, sw);
+    } else if (n.name === 'arm_R_lower') {
+      n.rotation.x -= 0.24 + 0.16 * Math.max(0, -sw);
+    }
+  } else if (a === 'sleep') {
     // Disguised as an ancient slumbering oak: arms tucked vertically like boughs, head bowed
     if (n.name === 'head') n.rotation.x += 0.24;
     if (n.name === 'arm_L_upper') n.rotation.z -= 0.14;
@@ -451,12 +482,21 @@ function applyTreantMotion(n, t, clip) {
     if (n.name === 'torso') n.rotation.x -= 0.14 * surge;
     if (n.name === 'head') n.rotation.x -= 0.22 * surge;
     if (n.name === 'jaw') n.rotation.x += 0.44 * surge;
-    if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') n.rotation.x -= 0.68 * surge;
+    if (n.name === 'arm_L_upper') {
+      n.rotation.x -= 0.72 * surge;
+      n.rotation.z -= 0.26 * surge;
+    }
+    if (n.name === 'arm_R_upper') {
+      n.rotation.x -= 0.72 * surge;
+      n.rotation.z += 0.26 * surge;
+    }
   } else if (a === 'attack' || a === 'attack_stomp' || a === 'attack_charge') {
     const slam = Math.max(0, Math.sin(t * 5.2));
     if (n.name === 'arm_R_upper') n.rotation.x -= 1.02 * slam;
     if (n.name === 'arm_R_lower') n.rotation.x -= 0.36 * slam;
-    if (n.name === 'jaw') n.rotation.x += 0.24 * slam;
+    if (n.name === 'arm_L_upper') n.rotation.x -= 0.55 * slam;
+    if (n.name === 'arm_L_lower') n.rotation.x -= 0.28 * slam;
+    if (n.name === 'jaw') n.rotation.x += 0.28 * slam;
   }
 }
 
@@ -678,9 +718,15 @@ function buildTreantRig(id, ctx = {}) {
       }
     }
 
-    // Knotted overhanging mossy bark brow & carved wooden nose ridge
-    box(point, -6, 76, 7, 6, 79, 12, pal.barkDeep, 'timber');
-    box(point, -5, 79, 5, 5, 80, 11, pal.mossDeep, 'foliage');
+    // Sculpted arched gnarled bark brow ridge (beveled organically, no flat rectangular block!) & carved wooden nose ridge
+    box(point, -6, 76, 8, 6, 78, 11, (x, y, z) => {
+      if (Math.abs(x) === 6 && (y === 78 || z === 11)) return null;
+      if (y === 78 && z === 11 && Math.abs(x) >= 4) return null;
+      return pal.barkDeep(x, y, z);
+    }, 'timber');
+    box(point, -4, 78, 6, 4, 79, 10, (x, y, z) => (
+      Math.abs(x) === 4 && z === 10 ? null : [pal.mossDeep(x, y, z), 'foliage']
+    ), 'foliage');
     rod([[0, 76, 10, 1.8], [0, 73, 13, 1.5]], pal.barkHighlight, 'timber');
 
     // Option B in-place recessed bark eye sockets: clear old region, dark wood backing, 2-tall brow shutter & recessed glowing sap core
@@ -764,40 +810,40 @@ function buildTreantRig(id, ctx = {}) {
     box(point, -3, 64, 8, 3, 65, 11, (x, y, z) => (y === 64 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z)));
   });
 
-  // 7. GNARLED BRANCH ARMS & MULTI-TWIG HANDS (L = -X, R = +X)
+  // 7. GNARLED BRANCH ARMS & MULTI-TWIG HANDS (L = -X, R = +X, clearly articulated with natural shoulder poise!)
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
 
-    part(`arm_${side}_upper`, 'torso', [s * 14, 62, 0], [s * 14 - 7, 42, -7], [s * 14 + 7, 68, 7], ({ point, rod }) => {
+    part(`arm_${side}_upper`, 'torso', [s * 15, 62, 0], [s * 15 - 7, 42, -7], [s * 15 + 7, 68, 7], ({ point, rod }) => {
       rod(
         [
-          [s * 13.5, 62.5, 0.0, 4.6],
-          [s * 15.5, 53.0, 0.8, 3.8],
-          [s * 16.2, 44.0, 1.2, 3.4],
+          [s * 13.0, 62.5, 0.0, 4.6],
+          [s * 16.2, 53.0, 0.8, 3.8],
+          [s * 17.5, 44.0, 1.5, 3.4],
         ],
         barkShader,
       );
       // Mossy bark shoulder knot
-      box(point, s * 14 - 3, 62, -3, s * 14 + 3, 66, 3, pal.mossDeep);
+      box(point, s * 15 - 3, 62, -3, s * 15 + 3, 66, 3, pal.mossDeep);
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 16, 44, 1], [s * 16 - 7, 22, -6], [s * 16 + 7, 46, 11], ({ point, rod }) => {
-      // Heavy gnarled timber forearm expanding slightly toward woody claw hand
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 17, 44, 1], [s * 17 - 7, 22, -6], [s * 17 + 7, 46, 12], ({ point, rod }) => {
+      // Heavy gnarled timber forearm angling naturally forward into clawed branch hand
       rod(
         [
-          [s * 16.0, 44.0, 1.0, 3.4],
-          [s * 16.6, 34.5, 2.5, 3.6],
-          [s * 16.8, 27.5, 4.0, 3.8],
+          [s * 17.2, 44.0, 1.4, 3.4],
+          [s * 18.0, 34.5, 3.2, 3.6],
+          [s * 18.2, 27.5, 5.0, 3.8],
         ],
         barkShader,
       );
       // Spiraling green moss vine around forearm
-      rod([[s * 19.2, 40, 1, 1.0], [s * 16.5, 35, 5.5, 1.0], [s * 14.0, 30, 3, 1.0]], pal.mossBright);
+      rod([[s * 20.6, 40, 1.5, 1.0], [s * 17.8, 35, 6.2, 1.0], [s * 15.2, 30, 3.8, 1.0]], pal.mossBright);
       // Three thick gnarled branch-finger claws (open grip for hand.L / hand.R)
-      rod([[s * 14.8, 27, 5, 1.4], [s * 14.2, 23, 7, 1.1]], pal.barkDeep);
-      rod([[s * 16.8, 27, 6, 1.5], [s * 16.8, 22.5, 8, 1.1]], pal.barkDeep);
-      rod([[s * 18.8, 27, 5, 1.4], [s * 19.4, 23, 7, 1.1]], pal.barkDeep);
-      box(point, s * 16 - 2, 26, 2, s * 16 + 2, 29, 6, pal.heartwood);
+      rod([[s * 16.2, 27, 6, 1.4], [s * 15.6, 23, 8, 1.1]], pal.barkDeep);
+      rod([[s * 18.2, 27, 7, 1.5], [s * 18.2, 22.5, 9, 1.1]], pal.barkDeep);
+      rod([[s * 20.2, 27, 6, 1.4], [s * 20.8, 23, 8, 1.1]], pal.barkDeep);
+      box(point, s * 18 - 2, 26, 3, s * 18 + 2, 29, 7, pal.heartwood);
     });
   }
 

@@ -362,7 +362,27 @@ export function buildBrassClockworkAutomatonVisual(ctx = {}) {
     }, 'brass');
   }
 
-  return r.complete();
+  const handle = r.complete();
+  // Commit every articulated joint's position & rotation directly onto its bound Three.js object3D
+  // (assetViewerApp skips syncPose when rigSchema is set, so committing object3D here makes the
+  // Treant genuinely walk, swing branch arms, and sway live in the 3D showcase and game runtime!)
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (t = 0, clip = 'idle', params = {}) => {
+    const ok = baseAnimate(t, clip, params);
+    if (!ok) return false;
+    for (const joint of Object.values(handle.joints)) {
+      const o = joint?.object3D;
+      if (!o) continue;
+      if (o.position && typeof o.position.set === 'function') {
+        o.position.set(joint.position.x, joint.position.y, joint.position.z);
+      }
+      if (o.rotation && typeof o.rotation.set === 'function') {
+        o.rotation.set(joint.rotation.x, joint.rotation.y, joint.rotation.z);
+      }
+    }
+    return true;
+  };
+  return handle;
 }
 
 function superEllipHelm(ellipsoid, box) {
@@ -519,10 +539,10 @@ const TREANT_EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.15, 0.09, 0.21]),
-      max: Object.freeze([-0.06, 0.15, 0.33]),
+      min: Object.freeze([-0.15, 0.09, 0.15]),
+      max: Object.freeze([-0.06, 0.15, 0.24]),
     }),
-    center: Object.freeze([-0.105, 0.12, 0.27]),
+    center: Object.freeze([-0.105, 0.12, 0.195]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: VS,
     pupilShape: 'GlowingCore',
@@ -536,10 +556,10 @@ const TREANT_EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.06, 0.09, 0.21]),
-      max: Object.freeze([0.15, 0.15, 0.33]),
+      min: Object.freeze([0.06, 0.09, 0.15]),
+      max: Object.freeze([0.15, 0.15, 0.24]),
     }),
-    center: Object.freeze([0.105, 0.12, 0.27]),
+    center: Object.freeze([0.105, 0.12, 0.195]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: VS,
     pupilShape: 'GlowingCore',
@@ -565,11 +585,24 @@ export function buildLivingAmberTreantSentinelVisual(ctx = {}) {
     motionProfile: TREANT_MOTION_PROFILE,
     motionFit: TREANT_MOTION_FIT,
     solve(n, t, clip) {
-      if (clip === 'roar' || clip === 'special') {
+      const sway = Math.sin(t * 1.6);
+      if (clip === 'idle' || clip === 'guard') {
+        if (n.name === 'torso') {
+          n.rotation.z += 0.025 * sway;
+        } else if (n.name === 'head') {
+          n.rotation.y += 0.09 * Math.sin(t * 0.95);
+          n.rotation.z += 0.03 * Math.cos(t * 1.2);
+        } else if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
+          n.rotation.z += n.side * (0.05 + 0.035 * sway);
+          n.rotation.x += 0.05 * Math.sin(t * 1.3 + n.phase);
+        } else if (n.name === 'arm_L_lower' || n.name === 'arm_R_lower') {
+          n.rotation.x -= 0.06 * Math.cos(t * 1.3 + n.phase);
+        }
+      } else if (clip === 'roar' || clip === 'special') {
         const pulse = Math.sin(t * 4.2);
-        if (n.name === 'head') n.rotation.x -= 0.1 + 0.05 * pulse;
+        if (n.name === 'head') n.rotation.x -= 0.14 + 0.06 * pulse;
         if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
-          n.rotation.z += n.side * (0.24 + 0.08 * pulse);
+          n.rotation.z += n.side * (0.28 + 0.08 * pulse);
         }
       }
     },
@@ -658,22 +691,44 @@ export function buildLivingAmberTreantSentinelVisual(ctx = {}) {
     box(-6, 57, -5, 6, 65, 6, birchShade, 'timber');
   }, 'timber');
 
-  // 2. HEAD - Carved silver-birch spirit mask + beveled brow + SWEEPING MOSSY ANTLER-CROWN (`timber` + `emissive_rune` = 2)
-  r.part('head', 'torso', [0, 61, 2], [-22, 56, -12], [22, 84, 14], ({ box, ellipsoid, sweep }) => {
+  // 2. HEAD - Carved silver-birch spirit mask + deep-set recessed amber eye sockets + arched bark brows + SWEEPING MOSSY ANTLER-CROWN
+  r.part('head', 'torso', [0, 61, 2], [-22, 56, -12], [22, 84, 14], ({ box, clearBox, ellipsoid, sweep }) => {
     // Fluted neck & bark-mask cranium
     ellipsoid(0, 61, 2, 5.2, 5.4, 5.2, birchHeartwood, 'timber');
     ellipsoid(0, 66, 3, 6.8, 6.8, 6.4, birchBarkShade, 'timber');
-    // Organic arched elder-wood brow ridge & curved mossy crown cap (no flat visor bar!)
-    ellipsoid(0, 69.5, 5.2, 6.6, 2.2, 4.4, (x, y, z) => (y >= 70.5 ? mossTipBark(x, y, z) : birchLight(x, y, z)), 'timber');
-    // Tapered carved bark cheek-root curls framing spirit beard
-    sweep([[-5, 63, 7, 1.8, 1.8, 1.8], [-3.5, 58, 8.5, 1.4, 1.4, 1.4], [-1.5, 56, 9, 1.2, 1.2, 1.2]], birchMid, 'timber');
-    sweep([[5, 63, 7, 1.8, 1.8, 1.8], [3.5, 58, 8.5, 1.4, 1.4, 1.4], [1.5, 56, 9, 1.2, 1.2, 1.2]], birchMid, 'timber');
-    box(-3, 58, 7, 3, 62, 9, birchHeartwood, 'timber');
-    // Recessed hollow dark eye-cavities framing amber-emerald eyes
-    box(-6, 63, 7, 6, 67, 9, 0x241911, 'timber');
-    // Even-aligned glowing amber-emerald guardian eyes (2-vox deep in Z!)
-    box(-5, 64, 8, -2, 65, 11, (x, y) => (y === 65 && x === -4 ? 0xffffcc : 0xf5b832), 'eye_luminous');
-    box(2, 64, 8, 5, 65, 11, (x, y) => (y === 65 && x === 3 ? 0xffffcc : 0xf5b832), 'eye_luminous');
+    // Organic arched elder-wood brow ridges framing each socket separately (NO flat visor bar!)
+    ellipsoid(0, 69.2, 5.4, 6.4, 2.0, 4.4, (x, y, z) => (y >= 70.2 ? mossTipBark(x, y, z) : birchLight(x, y, z)), 'timber');
+    // Sculpted bark cheek-root curls & central carved birch nose bridge dividing the twin recessed eye hollows
+    sweep([[-5.2, 63.5, 7.2, 1.7, 1.7, 1.7], [-3.6, 58.2, 8.2, 1.4, 1.4, 1.4], [-1.4, 56.2, 8.6, 1.2, 1.2, 1.2]], birchMid, 'timber');
+    sweep([[5.2, 63.5, 7.2, 1.7, 1.7, 1.7], [3.6, 58.2, 8.2, 1.4, 1.4, 1.4], [1.4, 56.2, 8.6, 1.2, 1.2, 1.2]], birchMid, 'timber');
+    box(-3, 58, 7, 3, 63, 9, birchHeartwood, 'timber');
+
+    // Carve TWO distinct deep-set carved-bark eye hollows (NEVER a unibrow black rectangle or protruding headlights!)
+    for (const s of [-1, 1]) {
+      const xLo = s < 0 ? -5 : 2;
+      const xHi = s < 0 ? -2 : 5;
+      // Carve socket pocket into front of birch cranium
+      clearBox(xLo, 64, 7, xHi, 66, 11);
+      // Dark weathered heartwood socket backing behind eye (z = 6..7)
+      box(xLo, 63, 6, xHi, 66, 7, 0x241911, 'timber');
+      // Sculpted overhanging birch brow hood (y = 66..68, z = 7..10) & outer temple ridge (x = s*6)
+      box(xLo, 66, 7, xHi, 67, 10, (x, y, z) => (z === 10 ? birchLight(x, y, z) : birchShade(x, y, z)), 'timber');
+      box(s * 6, 63, 6, s * 6, 67, 9, birchMid, 'timber');
+      // Sculpted lower bark cheek rim cradling eye from below (y = 63, z = 7..9)
+      box(xLo, 63, 7, xHi, 63, 9, birchMid, 'timber');
+      // Deep-set RECESSED glowing amber-gold spirit eyes (`eye_luminous` ID 33, z = 7..9, flush inside brow at z=10!)
+      // 2-vox tall x 2-vox deep even-aligned for crisp LOD1 survival without protruding!
+      const ix0 = s < 0 ? -5 : 2;
+      const ix1 = s < 0 ? -2 : 5;
+      box(ix0, 64, 7, ix1, 65, 9, (x, y, z) => {
+        const isInner = Math.abs(x) === 2 || Math.abs(x) === 5;
+        if (isInner) return 0xc76e14; // warm deep amber outer socket rim
+        if (y === 65 && z === 9 && Math.abs(x) === 3) return 0xfff8c8; // glowing spirit catchlight
+        return y === 65 ? 0xffcf40 : 0xeb9b1e; // warm golden-amber glow core
+      }, 'eye_luminous');
+    }
+    // Proud central carved birch-wood nose bridge separating the two eyes cleanly!
+    box(-1, 62, 7, 1, 68, 10, (x, y, z) => (z === 10 ? birchLight(x, y, z) : birchMid(x, y, z)), 'timber');
 
     // Dramatic sweeping MOSSY ANTLER-CROWN rising cleanly to y = 84 (~2.52m tall!)
     for (const s of [-1, 1]) {
@@ -803,7 +858,27 @@ export function buildLivingAmberTreantSentinelVisual(ctx = {}) {
     }, 'timber');
   }
 
-  return r.complete();
+  const handle = r.complete();
+  // Commit every articulated joint's position & rotation directly onto its bound Three.js object3D
+  // (assetViewerApp skips syncPose when rigSchema is set, so committing object3D here makes the
+  // Treant genuinely walk, swing branch arms, and sway live in the 3D showcase and game runtime!)
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (t = 0, clip = 'idle', params = {}) => {
+    const ok = baseAnimate(t, clip, params);
+    if (!ok) return false;
+    for (const joint of Object.values(handle.joints)) {
+      const o = joint?.object3D;
+      if (!o) continue;
+      if (o.position && typeof o.position.set === 'function') {
+        o.position.set(joint.position.x, joint.position.y, joint.position.z);
+      }
+      if (o.rotation && typeof o.rotation.set === 'function') {
+        o.rotation.set(joint.rotation.x, joint.rotation.y, joint.rotation.z);
+      }
+    }
+    return true;
+  };
+  return handle;
 }
 
 export const TREANT_ENTRY = buildGuardianEntry({

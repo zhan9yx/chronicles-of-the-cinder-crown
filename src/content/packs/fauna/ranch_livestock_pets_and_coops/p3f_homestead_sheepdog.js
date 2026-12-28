@@ -440,10 +440,18 @@ function _w8aOrig_buildVisual(ctx = {}) {
     __w13aLoft(point, profile, 18, 30, dogBodySkin);
     neckBackPlug.draw(loft, pal.coatCharcoal);
     neckFrontPlug.draw(loft, pal.coatCharcoal);
-    // Red woven ranch collar encircling neck
-    box(point, -7, 34, 22, 7, 46, 25, pal.collarRed);
-    // Gleaming round brass ranch ID tag hanging below throat
-    box(point, -2, 31, 24, 2, 34, 27, pal.tagBrass);
+    // Contoured crimson woven ranch collar hugging the neck ellipse cleanly (no bulky brick!)
+    for (let z = 22; z <= 24; z += 1) {
+      const [cy, rx, ry] = profile(z);
+      for (let a = 0; a < 36; a += 1) {
+        const ang = (a / 36) * Math.PI * 2;
+        const cx = Math.round(Math.cos(ang) * (rx + 0.6));
+        const cyp = Math.round(cy + Math.sin(ang) * (ry + 0.6));
+        point(cx, cyp, z, pal.collarRed(cx, cyp, z));
+      }
+    }
+    // Gleaming compact brass ranch ID medallion hanging neatly below front throat
+    box(point, -1, 32, 24, 1, 34, 26, pal.tagBrass);
   });
 
   // 4. Head (OralSculpt upper mouth, floppy dark ears, white blaze, Option B Living Eyes & glossy black nose)
@@ -519,30 +527,27 @@ function _w8aOrig_buildVisual(ctx = {}) {
           [side * 8.2, 43.0, 34.5, 1.2],
         ], pal.coatBlack);
 
-        // Option B Living Eyes at exact original coords (side*4..side*5, y=44..46, z=35..37)
-        for (let y = 44; y <= 47; y += 1) {
+        // Recessed flush Option-B Living Eyes (side*4, y=44..45, z=35..36) — zero lateral step-out!
+        for (let y = 44; y <= 46; y += 1) {
           for (let z = 35; z <= 37; z += 1) {
-            for (let dx = 4; dx <= 6; dx += 1) g.clear(side * dx - a, y - b, z - c);
+            for (let dx = 5; dx <= 6; dx += 1) g.clear(side * dx - a, y - b, z - c);
           }
         }
-        for (let y = 43; y <= 47; y += 1) {
-          for (let z = 34; z <= 38; z += 1) g.set(side * 2 - a, y - b, z - c, 0x161210);
+        for (let y = 43; y <= 46; y += 1) {
+          for (let z = 34; z <= 37; z += 1) g.set(side * 3 - a, y - b, z - c, 0x161210);
         }
         for (let y = 44; y <= 45; y += 1) {
-          for (let z = 35; z <= 37; z += 1) {
-            for (const dx of [3, 4]) {
-              const col = dx === 4 && y === 45 && z === 37 ? 0xf6f2ea : y === 44 && z === 36 ? 0x161210 : 0x4a2c16;
-              g.set(side * dx - a, y - b, z - c, col, 'eye_cornea');
-            }
+          for (let z = 35; z <= 36; z += 1) {
+            const col = y === 45 && z === 36 ? 0xf6f2ea : y === 44 && z === 36 ? 0x161210 : 0xa86424;
+            g.set(side * 4 - a, y - b, z - c, col, 'eye_cornea');
           }
         }
-        for (let y = 46; y <= 47; y += 1) {
-          for (let z = 35; z <= 37; z += 1) {
-            for (const dx of [3, 4]) g.set(side * dx - a, y - b, z - c, 0x22201e, 'eyelid_skin');
-          }
+        for (let z = 35; z <= 36; z += 1) {
+          g.set(side * 4 - a, 46 - b, z - c, 0x22201e, 'eyelid_skin');
+          g.set(side * 4 - a, 43 - b, z - c, 0x22201e, 'eyelid_skin');
         }
-        // Sable eyebrow ridge above socket
-        for (let z = 35; z <= 37; z += 1) g.set(side * 5 - a, 48 - b, z - c, pal.coatSable(side * 5, 48, z));
+        // Subtle sable eyebrow pip flush above brow
+        for (let z = 35; z <= 36; z += 1) g.set(side * 4 - a, 47 - b, z - c, pal.coatSable(side * 4, 47, z));
       }
       box(point, -1, 40, 44, 1, 42, 45, pal.noseWet);
     });
@@ -609,30 +614,31 @@ function _w8aOrig_buildVisual(ctx = {}) {
     __w13aSweep(point, [[0, 31, -41, 3.0], [0, 36, -49, 2.2]], pal.coatWhite);
   });
 
-  // 7. Four Sturdy 3-Segment Canid Legs (white socks & padded paws flush at y = 0 on LOD0 & LOD1)
-  // Using even paw pivot Y = 6 and lo[1] = 0 ensures anchor[1] = 6 (even), so y = 0..1 maps to exact world y = 0 on both LOD0 & LOD1.
+  // 7. Four Sturdy 3-Segment Canid Legs Tucked Deeply Inside Torso/Pelvis Sockets (no pop-out in walk/run!)
   const legs = [
-    { key: 'FL', parent: 'torso', hip: [-7, 27, 13], knee: [-7, 15, 13], ankle: [-7, 6, 14], footZ: 15 },
-    { key: 'FR', parent: 'torso', hip: [7, 27, 13], knee: [7, 15, 13], ankle: [7, 6, 14], footZ: 15 },
-    { key: 'BL', parent: 'pelvis', hip: [-7, 28, -16], knee: [-7, 15, -20], ankle: [-7, 6, -18], footZ: -17 },
-    { key: 'BR', parent: 'pelvis', hip: [7, 28, -16], knee: [7, 15, -20], ankle: [7, 6, -18], footZ: -17 },
+    { key: 'FL', parent: 'torso', side: -1, hip: [-5, 28, 12], knee: [-5, 15, 12], ankle: [-5, 6, 13], footZ: 14 },
+    { key: 'FR', parent: 'torso', side: 1, hip: [5, 28, 12], knee: [5, 15, 12], ankle: [5, 6, 13], footZ: 14 },
+    { key: 'BL', parent: 'pelvis', side: -1, hip: [-5, 29, -15], knee: [-5, 15, -19], ankle: [-5, 6, -17], footZ: -16 },
+    { key: 'BR', parent: 'pelvis', side: 1, hip: [5, 29, -15], knee: [5, 15, -19], ankle: [5, 6, -17], footZ: -16 },
   ];
 
   for (const leg of legs) {
     const [hx, hy, hz] = leg.hip;
     const [kx, ky, kz] = leg.knee;
     const [ax, ay, az] = leg.ankle;
+    const s = leg.side;
 
     part(
       `leg_${leg.key}_upper`,
       leg.parent,
       leg.hip,
       [hx - 5, ky - 4, Math.min(hz, kz) - 5],
-      [hx + 5, hy + 5, Math.max(hz, kz) + 5],
-      ({ point, rod }) => {
-        __w13aSweep(point, [[hx, hy, hz, 3.6], [kx, ky, kz, 2.6]], pal.coatBlack);
+      [hx + 5, hy + 6, Math.max(hz, kz) + 5],
+      ({ point }) => {
+        // Medial socket plug nested deeply inside torso/pelvis so upper leg never detaches during stride
+        __w13aSweep(point, [[hx - s * 1.8, hy + 3.5, hz, 3.8], [hx, hy, hz, 3.4], [kx, ky, kz, 2.4]], pal.coatBlack);
         // Warm sable leg feathering
-        __w13aSweep(point, [[hx, hy - 3, hz - 1.5, 2.4], [kx, ky, kz - 1.2, 2.0]], pal.coatSable);
+        __w13aSweep(point, [[hx, hy - 2.5, hz - 1.2, 2.2], [kx, ky, kz - 1.0, 1.8]], pal.coatSable);
       },
     );
 
@@ -642,8 +648,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       leg.knee,
       [kx - 4, ay - 3, Math.min(kz, az) - 4],
       [kx + 4, ky + 3, Math.max(kz, az) + 4],
-      ({ point, rod }) => {
-        __w13aSweep(point, [[kx, ky, kz, 2.5], [ax, ay, az, 2.1]], pal.coatWhite);
+      ({ point }) => {
+        __w13aSweep(point, [[kx, ky, kz, 2.3], [ax, ay, az, 1.9]], pal.coatWhite);
       },
     );
 
@@ -653,11 +659,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
       leg.ankle,
       [ax - 4, 0, Math.min(az, leg.footZ) - 4],
       [ax + 4, ay + 3, Math.max(az, leg.footZ) + 4],
-      ({ point}) => {
-        __w13aSweep(point, [[ax, ay, az, 2.1], [ax, 3, leg.footZ, 2.4]], pal.coatWhite);
-        // Sturdy padded sheepdog paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
-        box(point, ax - 3, 0, leg.footZ - 2, ax + 3, 2, leg.footZ + 3, pal.coatWhite);
-        box(point, ax - 2, 0, leg.footZ - 1, ax + 2, 1, leg.footZ + 2, pal.pawPad);
+      ({ point }) => {
+        __w13aSweep(point, [[ax, ay, az, 1.9], [ax, 2.6, leg.footZ, 2.2]], pal.coatWhite);
+        // Compact rounded padded sheepdog paw strictly flush at y = 0..1 (survives LOD1 step=2)
+        box(point, ax - 2, 0, leg.footZ - 2, ax + 2, 2, leg.footZ + 2, pal.coatWhite);
+        box(point, ax - 1, 0, leg.footZ - 1, ax + 1, 1, leg.footZ + 3, pal.coatWhite);
+        box(point, ax - 2, 0, leg.footZ - 1, ax + 2, 0, leg.footZ + 2, pal.pawPad);
       },
     );
   }

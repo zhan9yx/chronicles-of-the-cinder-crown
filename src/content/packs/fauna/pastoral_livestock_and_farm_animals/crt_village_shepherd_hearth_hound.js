@@ -31,7 +31,7 @@ import {
 export const ASSET_ID = 'crt_village_shepherd_hearth_hound';
 export const BIOME_ID = 'wildflower_meadow';
 export const POLITY_ID = 'kingdom_morningstar';
-export const VOXEL_SIZE_METERS = 0.024;
+export const VOXEL_SIZE_METERS = 0.022;
 const VS = VOXEL_SIZE_METERS;
 
 const ASSET_NAME_ZH = '乡村暖炉牧羊犬';
@@ -60,11 +60,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-5 * VS, 2 * VS, 9 * VS]),
-      max: Object.freeze([-3 * VS, 4 * VS, 11 * VS]),
+      min: Object.freeze([-4.5 * VS, 3.5 * VS, 9.5 * VS]),
+      max: Object.freeze([-3.5 * VS, 5.5 * VS, 11.5 * VS]),
     }),
-    center: Object.freeze([-4 * VS, 3 * VS, 10 * VS]),
-    facing: Object.freeze([-1, 0, 0]),
+    center: Object.freeze([-4 * VS, 4.5 * VS, 10.5 * VS]),
+    facing: Object.freeze([-0.72, 0, 0.69]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#eba134',
@@ -75,11 +75,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([3 * VS, 2 * VS, 9 * VS]),
-      max: Object.freeze([5 * VS, 4 * VS, 11 * VS]),
+      min: Object.freeze([3.5 * VS, 3.5 * VS, 9.5 * VS]),
+      max: Object.freeze([4.5 * VS, 5.5 * VS, 11.5 * VS]),
     }),
-    center: Object.freeze([4 * VS, 3 * VS, 10 * VS]),
-    facing: Object.freeze([1, 0, 0]),
+    center: Object.freeze([4 * VS, 4.5 * VS, 10.5 * VS]),
+    facing: Object.freeze([0.72, 0, 0.69]),
     voxelSize: VS,
     pupilShape: 'Round',
     irisHex: '#eba134',
@@ -134,12 +134,35 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.36,
 });
 
-export const MOTION_FIT = undefined;
+const UP_AXIS = Object.freeze([0, 1, 0]);
+const FWD_AXIS = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']), at: Object.freeze([0, -12 * VS, 1 * VS]), up: UP_AXIS, forward: FWD_AXIS }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']), at: Object.freeze([0, -12 * VS, 1 * VS]), up: UP_AXIS, forward: FWD_AXIS }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']), at: Object.freeze([0, -12 * VS, 2 * VS]), up: UP_AXIS, forward: FWD_AXIS }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']), at: Object.freeze([0, -12 * VS, 2 * VS]), up: UP_AXIS, forward: FWD_AXIS }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, 2 * VS, 17 * VS]), up: UP_AXIS, forward: FWD_AXIS }),
+  ]),
+});
 
 const HOUND_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.34 }),
   head: jointLimits('head', false, { rx: [-0.46, 0.54], ry: [-0.54, 0.54], rz: [-0.26, 0.26], bend: 0.84 }),
   tail: jointLimits('tail', false, { rx: [-0.38, 0.42], ry: [-0.55, 0.55], rz: [-0.28, 0.28], bend: 0.68 }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.72, 0.72], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.72, 0.72], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [0, 0.88], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [0, 0.88], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-0.78, 0.78], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-0.78, 0.78], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.82, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.82, 0], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
 });
 
 export const VARIANT_MATRIX = Object.freeze([
@@ -214,20 +237,21 @@ function houndCoatColor(pal, x, y, z, ny = 0) {
 }
 
 function drawCanidPaw(point, cx, cz, pal) {
-  // Cushioned cream shepherd paw grounded strictly at y = 0..1 with sturdy 2-vox front claws surviving LOD1
+  // Cushioned cream shepherd paw grounded strictly at y = 0..1 with dark charcoal toe tips (single 'fur' mat so 2-seg legs fit drawCalls <= 14!)
   for (let y = 0; y <= 3; y += 1) {
-    const rX = y <= 1 ? 2.6 : 2.1;
-    const rF = y <= 1 ? 3.8 : 2.3;
-    const rB = 2.0;
+    const rX = y <= 1 ? 2.5 : 2.0;
+    const rF = y <= 1 ? 3.5 : 2.2;
+    const rB = 1.9;
     for (let z = Math.floor(cz - rB - 1); z <= Math.ceil(cz + rF + 1); z += 1) {
       const dz = z - cz;
       const rz = dz >= 0 ? rF : rB;
       for (let x = Math.floor(cx - rX - 1); x <= Math.ceil(cx + rX + 1); x += 1) {
         const dx = x - cx;
         if (Math.hypot(dx / rX, dz / rz) > 1.02) continue;
-        const isClaw = y <= 1 && dz >= 2.2 && Math.abs(Math.round(dx)) >= 1;
-        if (isClaw) {
-          point(x, y, z, pal.clawDark, 'scale');
+        const isClaw = y <= 1 && dz >= 2.1 && Math.abs(Math.round(dx)) >= 1;
+        const isPad = y === 0 && dz <= 1.5 && Math.abs(dx) <= 1.6;
+        if (isClaw || isPad) {
+          point(x, y, z, pal.clawDark, 'fur');
         } else {
           point(x, y, z, y === 0 ? pal.creamMain(x, y, z) : pal.creamBright(x, y, z), 'fur');
         }
@@ -333,43 +357,46 @@ export function buildVillageShepherdHearthHoundVisual(ctx = {}) {
         );
       });
 
-      // 3. Arched neck, sable-masked face, perky folded ears, glossy dark nose & warm eyes (3 draws)
-      part('head', 'torso', [0, 26, 15], [-12, 19, 10], [12, 42, 35], 'fur', ({ sweep, ellipsoid, rod, box, point }) => {
+      // 3. Arched neck, sable-masked face, perky folded ears, glossy dark nose & RECESSED flush Option-B eyes (3 draws)
+      part('head', 'torso', [0, 26, 15], [-12, 19, 10], [12, 43, 35], 'fur', ({ sweep, ellipsoid, rod, box, point, clear }) => {
         sweep(
           [
-            { x: 0, y: 23.5, z: 14.0, rx: 5.5, ry: 5.6 },
-            { x: 0, y: 26.8, z: 17.5, rx: 5.0, ry: 5.1 },
-            { x: 0, y: 29.5, z: 20.5, rx: 4.8, ry: 4.8 },
+            { x: 0, y: 23.2, z: 13.8, rx: 5.8, ry: 5.9 },
+            { x: 0, y: 26.8, z: 17.4, rx: 5.3, ry: 5.4 },
+            { x: 0, y: 30.0, z: 20.6, rx: 5.0, ry: 5.0 },
           ],
           (x, y, z) => ({
-            color: y <= 26.5 && z >= 15.5 ? pal.creamBright(x, y, z) : (y >= 29 ? pal.sableMain(x, y, z) : pal.tawnyMain(x, y, z)),
+            color: y <= 26.5 && z >= 15.5 ? pal.creamBright(x, y, z) : (y >= 29.2 ? pal.sableMain(x, y, z) : pal.tawnyMain(x, y, z)),
             mat: 'fur',
           }),
           { capStart: true, capEnd: true },
         );
 
-        // Rounded shepherd cranium with warm tawny cheeks & sable forehead mask
-        ellipsoid(0, 29.8, 22.2, 4.9, 4.6, 5.2, (x, y, z, _nx, ny) => {
-          if (y >= 31.5 && z >= 21) return pal.sableMain(x, y, z);
-          if (ny < -0.3) return pal.creamBright(x, y, z);
-          if (Math.abs(x) >= 3.4) return pal.tawnyBright(x, y, z);
+        // Fuller rounded shepherd cranium so recessed eyes sit cleanly inside the skull cheek/brow contour
+        ellipsoid(0, 30.4, 22.6, 5.4, 4.9, 5.6, (x, y, z, _nx, ny) => {
+          if (y >= 32.0 && z >= 21) return pal.sableMain(x, y, z);
+          if (ny < -0.28) return pal.creamBright(x, y, z);
+          if (Math.abs(x) >= 3.6) return pal.tawnyBright(x, y, z);
           return pal.tawnyMain(x, y, z);
         }, 'fur');
 
-        // Cute pale-cream eyebrow dots over expressive brows
+        // Sculpted overhanging sable brow ridges + warm pale-cream eyebrow pips framing eye sockets cleanly
         for (const s of [-1, 1]) {
-          box(s * 2, 32, 25, s * 2, 32, 26, pal.creamBright, 'fur');
+          ellipsoid(s * 3.6, 32.8, 25.0, 1.8, 1.0, 1.7, pal.sableDeep, 'fur');
+          box(s * 2, 33, 25, s * 3, 33, 26, pal.creamBright, 'fur');
+          // Plush lower cheek tufts cradling eye sockets from below
+          ellipsoid(s * 4.4, 28.4, 23.8, 1.7, 1.5, 2.0, pal.tawnyBright, 'fur');
         }
 
-        // Expressive dark-sable friendly muzzle with pale cream lower jaw
+        // Expressive dark-sable friendly muzzle with pale cream lower jaw & forehead blaze
         sweep(
           [
-            { x: 0, y: 28.4, z: 24.0, rx: 3.3, ry: 3.1 },
-            { x: 0, y: 27.6, z: 27.8, rx: 2.5, ry: 2.5 },
-            { x: 0, y: 27.2, z: 30.8, rx: 2.0, ry: 1.9 },
+            { x: 0, y: 28.8, z: 24.4, rx: 3.4, ry: 3.2 },
+            { x: 0, y: 27.9, z: 28.0, rx: 2.5, ry: 2.5 },
+            { x: 0, y: 27.5, z: 31.0, rx: 2.0, ry: 1.9 },
           ],
           (x, y, z) => ({
-            color: y <= 26.0 ? pal.creamMain(x, y, z) : pal.muzzleDark(x, y, z),
+            color: y <= 26.2 ? pal.creamMain(x, y, z) : pal.muzzleDark(x, y, z),
             mat: 'fur',
           }),
           { capStart: true, capEnd: true },
@@ -382,56 +409,88 @@ export function buildVillageShepherdHearthHoundVisual(ctx = {}) {
         for (const s of [-1, 1]) {
           rod(
             [
-              [s * 3.0, 32.2, 21.4, 2.2],
-              [s * 4.2, 35.6, 21.2, 1.8],
-              [s * 4.6, 37.2, 21.6, 1.65],
+              [s * 3.2, 32.8, 21.4, 2.2],
+              [s * 4.4, 36.2, 21.2, 1.8],
+              [s * 4.8, 37.8, 21.6, 1.65],
             ],
-            (wx, wy, wz) => (wz >= 22.0 && Math.abs(wx) <= 4.0 ? pal.innerEar(wx, wy, wz) : pal.sableMain(wx, wy, wz)),
+            (wx, wy, wz) => (wz >= 22.0 && Math.abs(wx) <= 4.2 ? pal.innerEar(wx, wy, wz) : pal.sableMain(wx, wy, wz)),
             'fur',
           );
           rod(
             [
-              [s * 4.4, 36.8, 21.6, 1.7],
-              [s * 5.2, 35.0, 23.6, 1.5],
+              [s * 4.6, 37.4, 21.6, 1.7],
+              [s * 5.4, 35.6, 23.6, 1.5],
             ],
             (wx, wy, wz) => pal.sableDeep(wx, wy, wz),
             'fur',
           );
         }
 
-        // Warm soulful honey-amber shepherd eyes snugly anchored into cheek skull (survives LOD1!)
-        drawSymmetricLateralEyes(point, {
-          xInner: 3,
-          xOuter: 5,
-          yEven: 28,
-          zEven: 24,
-          iris: pal.eyeIris,
-          pupil: pal.eyePupil,
-          glint: pal.eyeGlint,
-          mat: 'eye_cornea',
-        });
+        // RECESSED FLUSH Option-B honey-amber eyes strictly at x = ±4 (INSIDE skull width 5.4, ZERO protrusion!)
+        for (const s of [-1, 1]) {
+          // Clear any outer cheek voxels at x = ±5..±6 in front of the eye opening
+          for (let ey = 30; ey <= 31; ey += 1) {
+            for (let ez = 25; ez <= 27; ez += 1) {
+              clear(s * 5, ey, ez);
+              clear(s * 6, ey, ez);
+            }
+          }
+          // Solid dark recessed backing at x = ±3, z = 24..26
+          for (let ey = 29; ey <= 31; ey += 1) {
+            for (let ez = 24; ez <= 26; ez += 1) {
+              point(s * 3, ey, ez, 0x1a1410, 'fur');
+            }
+          }
+          // Even-aligned 2x2x2 recessed eye_cornea at x = ±4 (inner depth ±3..±4 so LOD1 survives cleanly!)
+          for (const ax of [3, 4]) {
+            for (let dy = 0; dy <= 1; dy += 1) {
+              for (let dz = 0; dz <= 1; dz += 1) {
+                const isGlint = ax === 4 && dy === 1 && dz === 0;
+                const isPupil = ax === 4 && dz === 1 && dy === 1;
+                const col = isGlint ? 0xf2dfc0 : isPupil ? pal.eyePupil : (dy === 0 ? pal.eyeIris : 0x8f561c);
+                point(s * ax, 30 + dy, 25 + dz, col, 'eye_cornea');
+              }
+            }
+          }
+        }
       });
 
-      // 4-7. Athletic feathered legs with subtle bend, cream socks, cushioned paws & dark front claws (8 draws)
+      // 4-11. REAL 2-SEGMENT ARTICULATED CANINE LEGS (upper + lower with knee/hock flexion & tucked torso sockets!)
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        for (const [front, zBase] of [[true, 14], [false, -14]]) {
+        for (const [front, zBase] of [[true, 13], [false, -14]]) {
           const tag = (front ? 'F' : 'B') + side;
-          const xHip = s * 6;
-          const xLo = s < 0 ? -12 : 1;
-          const xHi = s < 0 ? -1 : 12;
-          part(`leg_${tag}`, 'torso', [xHip, 19, zBase], [xLo, 0, zBase - 7], [xHi, 26, zBase + 7], 'fur', ({ limb, point }) => {
+          const xHip = s * 4.6;
+          const kneeZ = front ? zBase - 1 : zBase - 3;
+          const xLo = s < 0 ? -10 : 0;
+          const xHi = s < 0 ? 0 : 10;
+
+          // Upper limb: nestled deeply INSIDE torso ribcage/haunches (x = s*2.8 at y = 23) so it NEVER pops out!
+          part(`leg_${tag}_upper`, 'torso', [Math.round(xHip), 20, zBase], [xLo, 10, zBase - 7], [xHi, 26, zBase + 6], 'fur', ({ limb }) => {
             limb(
               [
-                { x: xHip, y: 22, z: zBase, rxLat: 3.1, rxMed: 2.7, rFront: 3.4, rBack: 3.6 },
-                { x: xHip, y: 13, z: zBase + (front ? -0.6 : -2.6), rxLat: 2.2, rxMed: 2.0, rFront: 2.4, rBack: 2.8 },
-                { x: xHip, y: 7, z: zBase + (front ? 0.2 : -1.8), rxLat: 1.8, rxMed: 1.7, rFront: 1.9, rBack: 2.0 },
-                { x: xHip, y: 3, z: zBase, rxLat: 1.7, rxMed: 1.6, rFront: 1.8, rBack: 1.8 },
+                { x: xHip - s * 1.6, y: 23.5, z: zBase, rxLat: 2.9, rxMed: 2.6, rFront: 3.4, rBack: 3.6 },
+                { x: xHip - s * 0.4, y: 19.5, z: zBase, rxLat: 2.7, rxMed: 2.4, rFront: 3.1, rBack: 3.3 },
+                { x: xHip, y: 12.0, z: kneeZ, rxLat: 2.1, rxMed: 2.0, rFront: 2.3, rBack: 2.5 },
               ],
               (x, y, z) => ({
-                color: y <= 7
-                  ? pal.creamBright(x, y, z)
-                  : (y >= 16 && z <= zBase - 1 ? pal.sableMain(x, y, z) : pal.tawnyMain(x, y, z)),
+                color: y >= 16 && z <= zBase - 1 ? pal.sableMain(x, y, z) : pal.tawnyMain(x, y, z),
+                mat: 'fur',
+              }),
+              { sideSign: s, capStart: true, capEnd: true },
+            );
+          });
+
+          // Lower limb: articulated elbow/hock knee -> slender cream sock -> grounded cushioned paw at y = 0..1!
+          part(`leg_${tag}_lower`, `leg_${tag}_upper`, [Math.round(xHip), 12, kneeZ], [xLo, 0, zBase - 7], [xHi, 15, zBase + 6], 'fur', ({ limb, point }) => {
+            limb(
+              [
+                { x: xHip, y: 13.0, z: kneeZ, rxLat: 2.1, rxMed: 2.0, rFront: 2.2, rBack: 2.4 },
+                { x: xHip, y: 7.0, z: (kneeZ + zBase) * 0.5, rxLat: 1.75, rxMed: 1.65, rFront: 1.85, rBack: 1.95 },
+                { x: xHip, y: 3.0, z: zBase, rxLat: 1.65, rxMed: 1.55, rFront: 1.75, rBack: 1.75 },
+              ],
+              (x, y, z) => ({
+                color: y <= 7.5 ? pal.creamBright(x, y, z) : pal.tawnyBright(x, y, z),
                 mat: 'fur',
               }),
               { sideSign: s, capStart: true, capEnd: true },
@@ -453,8 +512,8 @@ export function buildAtomicBuffers(ctx = {}) {
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.228, y: 0, z: -0.744 }),
-  max: Object.freeze({ x: 0.228, y: 0.936, z: 0.744 }),
+  min: Object.freeze({ x: -0.165, y: 0, z: -0.682 }),
+  max: Object.freeze({ x: 0.165, y: 0.88, z: 0.682 }),
 });
 
 export const COLLIDERS = Object.freeze([
@@ -468,8 +527,8 @@ export const COLLIDERS = Object.freeze([
     revision: 1,
     tag: 'pastoral_companion_hitbox',
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.23, y: 0, z: -0.73 }),
-      max: Object.freeze({ x: 0.23, y: 0.92, z: 0.73 }),
+      min: Object.freeze({ x: -0.165, y: 0, z: -0.68 }),
+      max: Object.freeze({ x: 0.165, y: 0.88, z: 0.68 }),
     }),
   }),
 ]);
@@ -566,8 +625,8 @@ export const ASSET_ENTRY = Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'pastoral_hearth_companion',
     voxelSizeMeters: VS,
-    heightMeters: 0.936,
-    bodyLengthMeters: 1.488,
+    heightMeters: 0.88,
+    bodyLengthMeters: 1.364,
     liveRigDrawCalls: 14,
     plainNamingVerified: true,
     sockets: SOCKETS,

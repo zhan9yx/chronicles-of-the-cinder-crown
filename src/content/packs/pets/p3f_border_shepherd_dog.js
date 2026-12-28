@@ -85,19 +85,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.055,
-        0,
-        0.088
+        0.0,
+        0.099
       ],
       "max": [
         -0.033,
         0.022,
-        0.099
+        0.121
       ]
     },
     "center": [
       -0.044,
       0.011,
-      0.099
+      0.11
     ],
     "facing": [
       0,
@@ -105,9 +105,9 @@ export const EYE_SOCKETS = Object.freeze([
       1
     ],
     "voxelSize": 0.011,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#f2b434",
-    "eyelidHex": "#222024",
+    "pupilShape": "Round",
+    "irisHex": "#c98842",
+    "eyelidHex": "#26282e",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
@@ -124,19 +124,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.033,
-        0,
-        0.088
+        0.0,
+        0.099
       ],
       "max": [
         0.055,
         0.022,
-        0.099
+        0.121
       ]
     },
     "center": [
       0.044,
       0.011,
-      0.099
+      0.11
     ],
     "facing": [
       0,
@@ -144,9 +144,9 @@ export const EYE_SOCKETS = Object.freeze([
       1
     ],
     "voxelSize": 0.011,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#f2b434",
-    "eyelidHex": "#222024",
+    "pupilShape": "Round",
+    "irisHex": "#c98842",
+    "eyelidHex": "#26282e",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
@@ -492,167 +492,212 @@ function _w7b_orig_buildVisual(ctx = {}) {
     availableActions,
   });
 
-  const jet = 0x1d1d21;
-  const jetHi = 0x32333a;
+  const jet = 0x1d1f24;
+  const jetHi = 0x33363f;
   const white = 0xf4f2ed;
-  const whiteShade = 0xd9d5cc;
+  const whiteShade = 0xddd9d0;
   const padDark = 0x262220;
+  const collarRed = 0x992e22;
+  const collarDark = 0x6b1e16;
+  const bellBrass = 0xe2b344;
+  const earPink = 0xd9a8a0;
 
   const dogProf = anatomicalProfile([
-    { z: -30, cy: 40, rx: 5.0, ryTop: 6.6, ryBot: 7.0, ...ANATOMY_STATIONS.muscular_croup },
-    { z: -20, cy: 42, rx: 10.2, ryTop: 11.2, ryBot: 11.8, ...ANATOMY_STATIONS.muscular_croup },
-    { z: -6, cy: 40, rx: 10.0, ryTop: 10.8, ryBot: 11.6, ...ANATOMY_STATIONS.tucked_flank },
-    { z: 8, cy: 40, rx: 11.6, ryTop: 13.0, ryBot: 15.2, ...ANATOMY_STATIONS.deep_ribcage },
-    { z: 19, cy: 41, rx: 11.8, ryTop: 14.8, ryBot: 15.4, ...ANATOMY_STATIONS.withers_crest },
-    { z: 27, cy: 40, rx: 7.8, ryTop: 9.6, ryBot: 10.4, ...ANATOMY_STATIONS.chest_keel },
+    { z: -29, cy: 39.5, rx: 4.6, ryTop: 6.0, ryBot: 6.4, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -20, cy: 41.2, rx: 9.6, ryTop: 10.4, ryBot: 10.8, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -6, cy: 39.8, rx: 9.0, ryTop: 9.8, ryBot: 10.2, ...ANATOMY_STATIONS.tucked_flank },
+    { z: 8, cy: 39.8, rx: 10.4, ryTop: 11.4, ryBot: 13.0, ...ANATOMY_STATIONS.deep_ribcage },
+    { z: 18, cy: 41.2, rx: 10.2, ryTop: 12.2, ryBot: 12.8, ...ANATOMY_STATIONS.withers_crest },
+    { z: 25, cy: 41.6, rx: 7.4, ryTop: 8.6, ryBot: 9.0, ...ANATOMY_STATIONS.chest_keel },
   ]);
 
   const dogShade = (x, y, z, vNorm) => {
-    if (z >= 14 && (vNorm < -0.25 || Math.abs(x) <= 3.5)) return { color: white, mat: 'fur' };
+    // Snow-white feathered chest bib & underbelly (strictly ventral/front brisket, never dorsal patch!)
+    if (z >= 14 && vNorm < 0.15) return { color: vNorm < -0.35 ? whiteShade : white, mat: 'fur' };
     if (vNorm < -0.45) return { color: whiteShade, mat: 'fur' };
-    const f = coatFlowRelief(x, y, z, 0.44, 0.14, 149);
-    return { color: f > 0.22 ? jetHi : jet, mat: 'fur' };
+    const f = coatFlowRelief(x, y, z, 0.32, 0.12, 149);
+    return { color: f > 0.28 ? jetHi : jet, mat: 'fur' };
   };
 
   const bone = createAnatomicalSculptor(model);
-  const HEAD_PIVOT = [0, 52, 29];
+  const HEAD_PIVOT = [0, 55, 28];
 
-  bone('torso', 'root', [0, 40, 0], [-18, 20, -36], [18, 62, 34], ({ loft }) => {
-    loft(dogProf, -30, 27, dogShade, { capStart: true, capEnd: true });
+  bone('torso', 'root', [0, 40, 0], [-16, 22, -34], [16, 58, 32], ({ loft }) => {
+    loft(dogProf, -29, 25, dogShade, { capStart: true, capEnd: true });
   });
 
-  bone('neck_0', 'torso', [0, 43, 21], [-12, 31, 13], [12, 62, 35], ({ sweep }) => {
+  // Proud arched border-collie neck smoothly joining chest & withers to raised head, with leather collar & brass bell
+  bone('neck_0', 'torso', [0, 43, 19], [-12, 30, 12], [12, 64, 34], ({ sweep, point }) => {
     sweep([
-      { x: 0, y: 43, z: 19, rx: 9.4, ryTop: 10.4, ryBot: 10.6 },
-      { x: 0, y: 48, z: 24, rx: 8.2, ryTop: 9.0, ryBot: 8.8 },
-      { x: 0, y: 52, z: 29, rx: 7.0, ryTop: 7.4, ryBot: 7.0 },
-    ], (x, y, z, vNorm) => ({ color: (vNorm < -0.15 || (z >= 21 && y < 49)) ? white : jet, mat: 'fur' }), { capStart: true, capEnd: true });
+      { x: 0, y: 42.0, z: 16.5, rx: 9.2, ryTop: 10.2, ryBot: 10.6 },
+      { x: 0, y: 46.8, z: 21.0, rx: 8.0, ryTop: 8.8, ryBot: 9.0 },
+      { x: 0, y: 51.6, z: 25.0, rx: 6.9, ryTop: 7.5, ryBot: 7.5 },
+      { x: 0, y: 55.2, z: 28.5, rx: 6.2, ryTop: 6.6, ryBot: 6.4 },
+    ], (x, y, z, vNorm) => {
+      // Stitched crimson leather companion collar wrapping cleanly perpendicular to the tilted neck axis
+      const collarAxis = (z - 22.5) * 0.74 + (y - 47.0) * 0.67;
+      if (Math.abs(collarAxis) <= 1.55) {
+        const isEdge = Math.abs(collarAxis) >= 1.05;
+        return { color: isEdge ? collarDark : collarRed, mat: 'fabric' };
+      }
+      // Crisp white border-collie ruff around throat & front chest, clean jet-black dorsal nape
+      if (vNorm < 0.12 && z <= 27.5) return { color: vNorm < -0.35 ? whiteShade : white, mat: 'fur' };
+      return { color: coatFlowRelief(x, y, z, 0.3, 0.1, 77) > 0.25 ? jetHi : jet, mat: 'fur' };
+    }, { capStart: true, capEnd: true });
+    // Gleaming brass collar bell hanging cleanly at front throat
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = 0; dz <= 1; dz++) {
+          if (Math.abs(dx) + Math.abs(dy) <= 2) {
+            point(dx, 39 + dy, 26 + dz, bellBrass, 'metal');
+          }
+        }
+      }
+    }
   });
 
   let eyeSocketsOut = EYE_SOCKETS;
-  bone('head', 'neck_0', HEAD_PIVOT, [-11, 42, 24], [11, 64, 50], ({ sweep, point, clear }) => {
+  bone('head', 'neck_0', HEAD_PIVOT, [-11, 44, 22], [11, 67, 52], ({ sweep, point, clear }) => {
+    // Overlap plug back into neck_0 so neck-to-head articulation never shows a seam gap
     sweep([
-      { x: 0, y: 52, z: 28, rx: 7.4, ryTop: 7.0, ryBot: 6.6 },
-      { x: 0, y: 52, z: 34, rx: 7.3, ryTop: 6.8, ryBot: 6.4 },
-      { x: 0, y: 50, z: 40, rx: 4.2, ryTop: 3.8, ryBot: 3.3 },
-      { x: 0, y: 48, z: 46, rx: 2.8, ryTop: 2.6, ryBot: 2.2 },
+      { x: 0, y: 54.0, z: 26.0, rx: 6.4, ryTop: 6.6, ryBot: 6.2 },
+      { x: 0, y: 56.0, z: 31.0, rx: 7.2, ryTop: 6.8, ryBot: 6.2 },
+      { x: 0, y: 56.0, z: 36.0, rx: 6.8, ryTop: 6.2, ryBot: 5.6 },
+      { x: 0, y: 53.6, z: 41.5, rx: 4.1, ryTop: 3.6, ryBot: 3.2 },
+      { x: 0, y: 52.4, z: 47.0, rx: 2.8, ryTop: 2.5, ryBot: 2.1 },
     ], (x, y, z, vNorm) => {
-      if (z >= 45) return { color: 0x181414, mat: 'hide' };
-      if (Math.abs(x) <= 1.6 && z >= 34 && vNorm > 0.2) return { color: white, mat: 'fur' };
-      if (vNorm < -0.25 && z >= 35) return { color: white, mat: 'fur' };
-      return { color: jet, mat: 'fur' };
+      if (z >= 46) return { color: 0x161314, mat: 'glaze' };
+      if (Math.abs(x) <= 1.5 && z >= 33 && vNorm > 0.15) return { color: white, mat: 'fur' };
+      if (vNorm < -0.22 && z >= 35) return { color: white, mat: 'fur' };
+      if (z <= 32 && vNorm < -0.18) return { color: whiteShade, mat: 'fur' };
+      return { color: coatFlowRelief(x, y, z, 0.35, 0.12, 91) > 0.3 ? jetHi : jet, mat: 'fur' };
     }, { capStart: true, capEnd: 'dome' });
+
+    // Recessed flush Option-B eye_cornea sockets framed cleanly inside skull slope
     const builtSockets = [];
     for (const [side, s] of [['L', -1], ['R', 1]]) {
       const ex = s * 4;
-      const ey = 53;
-      const ez = 38;
+      const ey = 56;
+      const ez = 39;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
           clear(ex + dx, ey + dy, ez + 2);
           clear(ex + dx, ey + dy, ez + 1);
-          clear(ex + dx, ey + dy, ez);
+          point(ex + dx, ey + dy, ez - 1, 0x111216, 'fur');
         }
       }
+      // Flush upper brow & lower rim eyelid_skin (never protruding past skull)
       for (let dx = -1; dx <= 1; dx++) {
-        point(ex + dx, ey + 1, ez, 0x32333a, 'eyelid_skin');
-        point(ex + dx, ey - 1, ez, 0x32333a, 'eyelid_skin');
+        point(ex + dx, ey + 1, ez, 0x26282e, 'eyelid_skin');
+        point(ex + dx, ey - 1, ez, 0x26282e, 'eyelid_skin');
       }
-      point(ex + s, ey, ez, 0x32333a, 'eyelid_skin');
-      point(ex - s, ey, ez, 0x7c4a21, 'eye_cornea');
+      point(ex + s, ey, ez, 0x26282e, 'eyelid_skin');
+      // Warm luminous amber iris, dark pupil & crisp catchlight strictly flush at ez
+      point(ex - s, ey, ez, 0xc98842, 'eye_cornea');
       point(ex, ey, ez, 0x0e1014, 'eye_cornea');
-      point(ex - s, ey - 1, ez, 0xc98842, 'eye_cornea');
-      point(ex, ey - 1, ez, 0x7c4a21, 'eye_cornea');
-      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
+      point(ex - s, ey + 1, ez, 0xf7fbff, 'eye_cornea');
+      point(ex, ey - 1, ez, 0x8f5624, 'eye_cornea');
       builtSockets.push({
         side, bone: 'head',
         center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
         facing: [0, 0, 1],
         bounds: {
           min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
-          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez + 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
         },
-        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#7c4a21', eyelidHex: '#32333a', nocturnal: false,
+        voxelSize: vs, pupilShape: 'Round', irisHex: '#c98842', eyelidHex: '#26282e', nocturnal: true,
       });
     }
     eyeSocketsOut = builtSockets;
   });
 
-  bone('jaw', 'head', [0, 48, 33], [-5, 43, 31], [5, 51, 46], ({ sweep }) => {
+  bone('jaw', 'head', [0, 51, 34], [-5, 46, 32], [5, 54, 47], ({ sweep }) => {
     sweep([
-      { x: 0, y: 48.5, z: 32, rx: 4.0, ryTop: 1.7, ryBot: 2.0 },
-      { x: 0, y: 47.4, z: 39, rx: 2.8, ryTop: 1.3, ryBot: 1.6 },
-      { x: 0, y: 46.6, z: 44, rx: 2.0, ryTop: 1.1, ryBot: 1.3 },
+      { x: 0, y: 51.4, z: 33, rx: 3.8, ryTop: 1.6, ryBot: 1.9 },
+      { x: 0, y: 50.4, z: 40, rx: 2.7, ryTop: 1.3, ryBot: 1.6 },
+      { x: 0, y: 49.8, z: 45, rx: 2.0, ryTop: 1.1, ryBot: 1.3 },
     ], () => ({ color: white, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  // Classic semi-flopped border collie ears
+  // Classic semi-flopped border collie ears with soft pink inner lining
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    bone(`ear_${tag}`, 'head', [s * 4.8, 57, 29], [s < 0 ? -12 : 2, 54, 25], [s < 0 ? -2 : 12, 68, 36], ({ sweep }) => {
+    bone(`ear_${tag}`, 'head', [s * 4.6, 60, 30], [s < 0 ? -12 : 1, 56, 26], [s < 0 ? -1 : 12, 71, 38], ({ sweep }) => {
       sweep([
-        { x: s * 4.8, y: 56, z: 29, rx: 2.2, ryTop: 2.1, ryBot: 2.1 },
-        { x: s * 6.4, y: 61, z: 29.5, rx: 2.0, ryTop: 1.7, ryBot: 1.6 },
-        { x: s * 7.8, y: 61, z: 32.5, rx: 1.3, ryTop: 1.1, ryBot: 1.1 },
-      ], () => ({ color: jetHi, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+        { x: s * 4.6, y: 59.5, z: 30, rx: 2.3, ryTop: 2.2, ryBot: 2.2 },
+        { x: s * 6.2, y: 65.0, z: 30.5, rx: 2.1, ryTop: 1.9, ryBot: 1.8 },
+        { x: s * 7.6, y: 64.5, z: 33.8, rx: 1.4, ryTop: 1.2, ryBot: 1.2 },
+      ], (x, y, z) => ({
+        color: z >= 31.4 && y < 64.5 && Math.abs(x) < 6.4 ? earPink : (y > 63.5 ? jet : jetHi),
+        mat: 'fur',
+      }), { capStart: true, capEnd: 'dome' });
     });
   }
 
   // Feathered white-tipped shepherd tail
-  bone('tail_0', 'torso', [0, 42, -28], [-7, 24, -56], [7, 48, -25], ({ sweep }) => {
+  bone('tail_0', 'torso', [0, 41, -27], [-7, 23, -55], [7, 47, -23], ({ sweep }) => {
     sweep([
-      { x: 0, y: 42, z: -27, rx: 3.2, ryTop: 3.2, ryBot: 3.2 },
-      { x: 0, y: 36, z: -36, rx: 4.2, ryTop: 3.8, ryBot: 4.0 },
-      { x: 0, y: 30, z: -45, rx: 3.8, ryTop: 3.5, ryBot: 3.6 },
-      { x: 0, y: 27, z: -52, rx: 2.2, ryTop: 2.0, ryBot: 2.0 },
-    ], (x, y, z) => ({ color: z <= -46 ? white : jet, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+      { x: 0, y: 41, z: -25.5, rx: 3.2, ryTop: 3.2, ryBot: 3.2 },
+      { x: 0, y: 35, z: -35, rx: 4.1, ryTop: 3.7, ryBot: 3.9 },
+      { x: 0, y: 29, z: -44, rx: 3.7, ryTop: 3.4, ryBot: 3.6 },
+      { x: 0, y: 27, z: -51, rx: 2.2, ryTop: 2.0, ryBot: 2.0 },
+    ], (x, y, z) => ({ color: z <= -45 ? white : jet, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
+  // Tucked athletic canine legs: upper sockets nestled deeply INSIDE ribcage & haunches so legs NEVER pop out!
   for (const [side, s] of [['L', -1], ['R', 1]]) {
-    const fx = s * 7.2;
-    const hx = s * 7.4;
-    bone(`leg_F${side}_upper`, 'torso', [fx, 34, 17], [fx - 8, 14, 8], [fx + 8, 46, 26], ({ limb }) => {
+    const fx = s * 5.6;
+    const hx = s * 5.8;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 34, 15], [fx - 7, 13, 6], [fx + 7, 45, 24], ({ limb }) => {
       limb([
-        { x: fx, y: 42, z: 15, rxLat: 4.4, rxMed: 4.4, rFront: 5.4, rBack: 5.2 },
-        { x: fx, y: 28, z: 17, rxLat: 3.8, rxMed: 3.8, rFront: 4.4, rBack: 4.6 },
-        { x: fx, y: 15, z: 17, rxLat: 3.4, rxMed: 3.4, rFront: 3.6, rBack: 3.8 },
-      ], (x, y) => ({ color: y < 22 ? white : jet, mat: 'fur' }), { sideSign: s });
+        { x: s * 3.8, y: 41.5, z: 13.5, rxLat: 4.0, rxMed: 3.2, rFront: 4.8, rBack: 4.6 },
+        { x: fx - s * 0.4, y: 34.0, z: 15.0, rxLat: 3.4, rxMed: 3.2, rFront: 4.2, rBack: 4.2 },
+        { x: fx, y: 25.0, z: 14.5, rxLat: 2.9, rxMed: 2.8, rFront: 3.4, rBack: 3.6 },
+        { x: fx, y: 15.0, z: 16.0, rxLat: 2.6, rxMed: 2.6, rFront: 2.8, rBack: 3.0 },
+      ], (x, y) => ({ color: y < 20 ? white : jet, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
-    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 15, 17], [fx - 7, 5, 10], [fx + 7, 18, 24], ({ limb }) => {
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 15, 16], [fx - 6, 4, 9], [fx + 6, 18, 23], ({ limb }) => {
       limb([
-        { x: fx, y: 16, z: 17, rxLat: 3.4, rxMed: 3.4, rFront: 3.6, rBack: 3.8 },
-        { x: fx, y: 10, z: 17, rxLat: 3.3, rxMed: 3.3, rFront: 3.4, rBack: 3.6 },
-        { x: fx, y: 5, z: 17.5, rxLat: 3.5, rxMed: 3.5, rFront: 3.5, rBack: 3.7 },
+        { x: fx, y: 16.0, z: 16.0, rxLat: 2.6, rxMed: 2.6, rFront: 2.8, rBack: 3.0 },
+        { x: fx, y: 10.0, z: 16.4, rxLat: 2.4, rxMed: 2.4, rFront: 2.6, rBack: 2.7 },
+        { x: fx, y: 5.0, z: 17.0, rxLat: 2.5, rxMed: 2.5, rFront: 2.6, rBack: 2.7 },
       ], () => ({ color: white, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
-    bone(`foot_F${side}`, `leg_F${side}_lower`, [fx, 5, 17.5], [fx - 7, 0, 10], [fx + 7, 7, 26], ({ point }) => {
+    bone(`foot_F${side}`, `leg_F${side}_lower`, [fx, 5, 17.0], [fx - 6, 0, 10], [fx + 6, 7, 25], ({ point }) => {
       for (let x = -3; x <= 3; x++) {
-        for (let z = -3; z <= 5; z++) {
-          if (x * x / 13 + z * z / 25 <= 1) {
-            for (let y = 0; y <= 5; y++) point(fx + x, y, 18 + z, y === 0 ? padDark : white, y === 0 ? 'hide' : 'fur');
+        for (let z = -2; z <= 4; z++) {
+          if (x * x / 9.5 + z * z / 18 <= 1) {
+            for (let y = 0; y <= 4; y++) {
+              if (y >= 3 && Math.abs(x) >= 3) continue;
+              point(fx + x, y, 17.5 + z, y === 0 ? padDark : white, y === 0 ? 'hide' : 'fur');
+            }
           }
         }
       }
     });
 
-    bone(`leg_B${side}_upper`, 'torso', [hx, 35, -18], [hx - 9, 14, -33], [hx + 9, 48, -7], ({ limb }) => {
+    bone(`leg_B${side}_upper`, 'torso', [hx, 35, -17], [hx - 8, 13, -31], [hx + 8, 46, -7], ({ limb }) => {
       limb([
-        { x: hx, y: 44, z: -17, rxLat: 5.0, rxMed: 5.0, rFront: 6.6, rBack: 6.2 },
-        { x: hx, y: 29, z: -21, rxLat: 4.1, rxMed: 4.1, rFront: 5.0, rBack: 5.0 },
-        { x: hx, y: 15, z: -22, rxLat: 3.4, rxMed: 3.4, rFront: 3.8, rBack: 4.0 },
-      ], (x, y) => ({ color: y < 22 ? white : jet, mat: 'fur' }), { sideSign: s });
+        { x: s * 4.0, y: 42.0, z: -16.0, rxLat: 4.4, rxMed: 3.4, rFront: 5.8, rBack: 5.4 },
+        { x: hx - s * 0.4, y: 34.5, z: -17.5, rxLat: 3.8, rxMed: 3.4, rFront: 4.8, rBack: 4.8 },
+        { x: hx, y: 26.0, z: -19.5, rxLat: 3.2, rxMed: 3.0, rFront: 4.0, rBack: 3.9 },
+        { x: hx, y: 15.0, z: -21.0, rxLat: 2.7, rxMed: 2.7, rFront: 3.0, rBack: 3.1 },
+      ], (x, y) => ({ color: y < 20 ? white : jet, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
-    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 15, -22], [hx - 7, 5, -29], [hx + 7, 18, -14], ({ limb }) => {
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 15, -21], [hx - 6, 4, -28], [hx + 6, 18, -13], ({ limb }) => {
       limb([
-        { x: hx, y: 16, z: -22, rxLat: 3.4, rxMed: 3.4, rFront: 3.8, rBack: 4.0 },
-        { x: hx, y: 10, z: -20.8, rxLat: 3.3, rxMed: 3.3, rFront: 3.4, rBack: 3.6 },
-        { x: hx, y: 5, z: -20.0, rxLat: 3.5, rxMed: 3.5, rFront: 3.5, rBack: 3.7 },
+        { x: hx, y: 16.0, z: -21.0, rxLat: 2.7, rxMed: 2.7, rFront: 3.0, rBack: 3.1 },
+        { x: hx, y: 10.0, z: -20.2, rxLat: 2.4, rxMed: 2.4, rFront: 2.6, rBack: 2.7 },
+        { x: hx, y: 5.0, z: -19.5, rxLat: 2.5, rxMed: 2.5, rFront: 2.6, rBack: 2.7 },
       ], () => ({ color: white, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
     });
-    bone(`foot_B${side}`, `leg_B${side}_lower`, [hx, 5, -20.0], [hx - 7, 0, -28], [hx + 7, 7, -12], ({ point }) => {
+    bone(`foot_B${side}`, `leg_B${side}_lower`, [hx, 5, -19.5], [hx - 6, 0, -27], [hx + 6, 7, -12], ({ point }) => {
       for (let x = -3; x <= 3; x++) {
-        for (let z = -3; z <= 5; z++) {
-          if (x * x / 13 + z * z / 25 <= 1) {
-            for (let y = 0; y <= 5; y++) point(hx + x, y, -19 + z, y === 0 ? padDark : white, y === 0 ? 'hide' : 'fur');
+        for (let z = -2; z <= 4; z++) {
+          if (x * x / 9.5 + z * z / 18 <= 1) {
+            for (let y = 0; y <= 4; y++) {
+              if (y >= 3 && Math.abs(x) >= 3) continue;
+              point(hx + x, y, -18.5 + z, y === 0 ? padDark : white, y === 0 ? 'hide' : 'fur');
+            }
           }
         }
       }

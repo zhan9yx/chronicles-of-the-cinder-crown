@@ -88,30 +88,30 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.06905,
+        -0.069,
         0.0115,
         0.069
       ],
       "max": [
-        -0.04605,
-        0.046,
-        0.1035
+        -0.046,
+        0.0345,
+        0.092
       ]
     },
     "center": [
-      -0.05755,
-      0.02875,
-      0.08625
+      -0.0575,
+      0.01725,
+      0.07475
     ],
     "facing": [
-      -1,
+      -0.78,
       0,
-      0
+      0.62
     ],
     "voxelSize": 0.0115,
     "pupilShape": "Round",
-    "irisHex": "#e0a438",
-    "eyelidHex": "#453d36",
+    "irisHex": "#d9922c",
+    "eyelidHex": "#3b4754",
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
@@ -127,30 +127,30 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.05745,
+        0.046,
         0.0115,
         0.069
       ],
       "max": [
-        0.08045,
-        0.046,
-        0.1035
+        0.069,
+        0.0345,
+        0.092
       ]
     },
     "center": [
-      0.06895,
-      0.02875,
-      0.08625
+      0.0575,
+      0.01725,
+      0.07475
     ],
     "facing": [
-      1,
+      0.78,
       0,
-      0
+      0.62
     ],
     "voxelSize": 0.0115,
     "pupilShape": "Round",
-    "irisHex": "#e0a438",
-    "eyelidHex": "#453d36",
+    "irisHex": "#d9922c",
+    "eyelidHex": "#3b4754",
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
@@ -416,25 +416,24 @@ const HEAD_PROFILE = axialProfile([
 ]);
 
 function sheepdogCoatShade(x, y, z, v = 0) {
-  const h = furHash(x, y, z);
+  const flow = Math.sin(z * 0.24 + y * 0.16) * 0.5 + Math.cos(x * 0.35 - z * 0.18) * 0.5;
   // Thick snowy white chest mane & underbelly
-  if (z > 8 && v < 0.25) return h < 5 ? PAL.ruffCream : PAL.ruffWhite;
-  if (v < -0.46) return h < 6 ? PAL.ruffCream : PAL.ruffWhite;
-  // Deep slate dorsal saddle along spine
-  if (v > 0.56 && Math.abs(x) <= 5) return h < 10 ? PAL.coatDark : PAL.coatSlate;
-  if (h < 6) return PAL.coatSlate;
-  if (h < 15) return PAL.coatBlueGrey;
-  return PAL.coatSilver;
+  if (z > 8 && v < 0.24) return flow < -0.35 ? PAL.ruffCream : PAL.ruffWhite;
+  if (v < -0.44) return flow < -0.2 ? PAL.ruffCream : PAL.ruffWhite;
+  // Smooth deep slate dorsal saddle along spine transitioning into blue-grey flanks
+  if (v > 0.50 && Math.abs(x) <= 6) return v > 0.72 || flow < -0.35 ? PAL.coatDark : PAL.coatSlate;
+  if (v > 0.12) return flow > 0.35 ? PAL.coatSilver : PAL.coatBlueGrey;
+  return flow > 0.05 ? PAL.coatSilver : PAL.coatBlueGrey;
 }
 
 function headCoatShade(x, y, z, v = 0) {
-  const h = furHash(x, y, z);
+  const flow = Math.sin(z * 0.28 + y * 0.22);
   // Classic white collie/sheepdog forehead blaze & white muzzle cheeks
-  if (Math.abs(x) <= 1.8 && z >= 25 && z <= 37 && v > -0.1) return PAL.ruffWhite;
-  if (z >= 33 && v < 0.35) return h < 4 ? PAL.ruffCream : PAL.ruffWhite;
-  if (v < -0.45) return PAL.ruffWhite;
-  if (v > 0.52) return h < 9 ? PAL.coatDark : PAL.coatSlate;
-  return h < 8 ? PAL.coatSlate : h < 16 ? PAL.coatBlueGrey : PAL.coatSilver;
+  if (Math.abs(x) <= 1.6 && z >= 25 && z <= 38 && v > -0.05) return PAL.ruffWhite;
+  if (z >= 33 && v < 0.32) return flow < -0.3 ? PAL.ruffCream : PAL.ruffWhite;
+  if (v < -0.42) return PAL.ruffWhite;
+  if (v > 0.48) return flow < -0.2 ? PAL.coatDark : PAL.coatSlate;
+  return flow > 0.25 ? PAL.coatBlueGrey : PAL.coatSlate;
 }
 
 function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
@@ -525,36 +524,32 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 49 + _oy, 30 + _oz);
-            stampSem(_es * 4, 49 + _oy, 30 + _oz, 0x111014, 1);
+      // Option B recessed flush eye socket cavity + solid dark backing (ZERO protruding bug-eyes!)
+      for (const s of [-1, 1]) {
+        // Clear any outer protruding fur/voxels at socket face (x = s*5..s*6)
+        for (let oy = 48; oy <= 52; oy++) {
+          for (let oz = 30; oz <= 32; oz++) {
+            clearSem(s * 6, oy, oz);
+            clearSem(s * 7, oy, oz);
           }
-          stampSem(_es * 5, 49 + _oy, 29, 0x111014, 1);
+        }
+        // Dark socket cavity backing behind eyeball (x = s*4)
+        for (let oy = 49; oy <= 51; oy++) {
+          for (let oz = 29; oz <= 31; oz++) {
+            stampSem(s * 4, oy, oz, 0x161418, 1);
+          }
+        }
+        // Flush recessed warm honey-amber eye_cornea strictly at x = s*5, y = 49..50, z = 30..31
+        stampSem(s * 5, 49, 30, 0xd9922c, 'eye_cornea');
+        stampSem(s * 5, 50, 30, 0xc27b20, 'eye_cornea');
+        stampSem(s * 5, 49, 31, 0x181412, 'eye_cornea'); // dark round pupil
+        stampSem(s * 5, 50, 31, 0xf7fbff, 'eye_cornea'); // crisp specular catchlight
+        // Flush subtle upper & lower eyelid_skin matching coat slate (strictly at x = s*5, never sticking out!)
+        for (let oz = 30; oz <= 31; oz++) {
+          stampSem(s * 5, 51, oz, 0x3b4754, 'eyelid_skin');
+          stampSem(s * 5, 48, oz, 0x5c6d7e, 'eyelid_skin');
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 2; oy++) {
-              for (let oz = 0; oz <= 2; oz++) {
-                const isCatchlight = oy === 2 && oz === 2;
-                const isPupil = oy === 1 && oz === 1;
-                const eyeCol = isCatchlight ? 0xf5f7fa : (isPupil ? 0x161210 : (oy === 2 ? 0xf5c84c : 0xebb63c));
-                stampSem(ex + s * ox, 49 + oy, 30 + oz, eyeCol, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 2; oz++) {
-              stampSem(ex + s * ox, 52, 30 + oz, 0x453d36, 'eyelid_skin');
-              stampSem(ex + s * ox, 53, 30 + oz, 0x453d36, 'eyelid_skin');
-              stampSem(ex + s * ox, 48, 30 + oz, 0x453d36, 'eyelid_skin');
-            }
-          }
-        }
     });
   };
 
@@ -636,15 +631,6 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
     fillBox(draw, -2, 46, 41, 2, 48, 43, (x, y, z) => (
       y === 48 && z === 43 && Math.abs(x) <= 1 ? PAL.noseShine : PAL.noseBlack
     ));
-
-    // Warm dark amber eyes with crisp white catchlight
-    for (const s of [-1, 1]) {
-      const ex = s * 5;
-      fillBox(draw, ex, 49, 30, ex + s, 51, 32, (x, y, z) => {
-        if (z === 32 && y === 51) return PAL.eyeGlint;
-        return y === 49 ? PAL.eyeAmber : PAL.eyeDark;
-      });
-    }
   });
 
   // 4. JAW: Articulated lower canine jaw carved by oralSculpt
@@ -732,22 +718,22 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 7. FOUR STURDY CANINE LEGS WITH SNOW-WHITE SOCKS & PAWS FLUSH AT y = 0
+  // 7. FOUR STURDY CANINE LEGS TUCKED SNUGLY INSIDE RIBCAGE & HAUNCHES (ZERO POP-OUT DURING WALK/RUN!)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 7.6;
-      const lz = front ? 12.0 : -16.5;
-      const kneeZ = front ? lz - 1.2 : lz - 3.2;
+      const lx = s * (front ? 5.2 : 5.4);
+      const lz = front ? 11.5 : -16.0;
+      const kneeZ = front ? lz - 1.2 : lz - 3.0;
 
-      part(`leg_${tag}_upper`, 'torso', [Math.round(lx), 26, Math.round(lz)], [Math.floor(lx - 5), 13, Math.floor(lz - 7)], [Math.ceil(lx + 5), 34, Math.ceil(lz + 6)], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [Math.round(lx), 27, Math.round(lz)], [Math.floor(lx - 6), 13, Math.floor(lz - 7)], [Math.ceil(lx + 6), 36, Math.ceil(lz + 6)], (draw) => {
         __w13aSweep(draw.point, 
           [
-            [lx - s * 2.2, 28.5, lz, front ? 4.2 : 5.0],
-            [lx, 28.0, lz, front ? 4.0 : 4.8],
-            [lx, 21.5, kneeZ, front ? 3.2 : 3.8],
-            [lx, 15.2, kneeZ, 2.8],
+            [lx - s * 2.2, 32.8, lz, front ? 4.2 : 4.8],
+            [lx - s * 0.8, 28.0, lz, front ? 3.8 : 4.4],
+            [lx, 21.5, kneeZ, front ? 2.9 : 3.4],
+            [lx, 15.2, kneeZ, 2.5],
           ],
           (x, y) => (y < 18 ? PAL.coatSilver : PAL.coatBlueGrey),
         );
@@ -756,16 +742,16 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
       part(`leg_${tag}_lower`, `leg_${tag}_upper`, [Math.round(lx), 15, Math.round(kneeZ)], [Math.floor(lx - 4), 3, Math.floor(lz - 6)], [Math.ceil(lx + 4), 18, Math.ceil(lz + 5)], (draw) => {
         __w13aSweep(draw.point, 
           [
-            [lx, 15.2, kneeZ, 2.6],
-            [lx, 9.2, (kneeZ + lz) * 0.5, 2.3],
-            [lx, 3.8, lz + 0.6, 2.2],
+            [lx, 15.2, kneeZ, 2.4],
+            [lx, 9.2, (kneeZ + lz) * 0.5, 2.1],
+            [lx, 3.8, lz + 0.5, 2.0],
           ],
           (x, y) => (y < 11 ? PAL.ruffWhite : PAL.coatSilver),
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 3.5, lz + 0.6], [Math.floor(lx - 4), 0, Math.floor(lz - 3)], [Math.ceil(lx + 4), 5, Math.ceil(lz + 6)], (draw) => {
-        // Sturdy snowy canine paw with dark paw pad underneath flush at y = 0
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [Math.round(lx), 3.5, Math.round(lz + 0.5)], [Math.floor(lx - 4), 0, Math.floor(lz - 3)], [Math.ceil(lx + 4), 5, Math.ceil(lz + 6)], (draw) => {
+        // Compact rounded snowy canine paw with dark paw pad underneath flush at y = 0
         fillBox(draw, lx - 2, 1, lz - 1, lx + 2, 3, lz + 3, PAL.ruffWhite);
         fillBox(draw, lx - 2, 0, lz - 1, lx + 2, 0, lz + 3, PAL.pawPad);
         for (const toe of [-1, 0, 1]) {

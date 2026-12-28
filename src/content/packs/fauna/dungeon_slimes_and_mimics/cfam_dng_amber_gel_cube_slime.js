@@ -200,11 +200,12 @@ const brassBright = paint('metal', 0xf7db72, { variance: 0.04 });
 
 function amberGelHex(x, y, z) {
   const hFrac = Math.max(0, Math.min(1, y / 52));
-  const wave = Math.sin(x * 0.28 + z * 0.24) * 0.5 + Math.cos(y * 0.35 + x * 0.2) * 0.5;
-  if (hFrac > 0.78 || wave > 0.75) return 0xffcc4d;
-  if (hFrac > 0.42) return 0xf29f1f;
-  if (hFrac > 0.16) return 0xd97312;
-  return 0xa84c0a;
+  const wave = Math.sin(x * 0.22 + z * 0.22) * 0.5 + Math.cos(y * 0.28 - x * 0.16) * 0.5;
+  // Juicy glossy translucent honey-amber jelly palette (sunlit golden meniscus -> rich honey mid -> warm amber base)
+  if (hFrac > 0.80 || (hFrac > 0.58 && wave > 0.65)) return 0xffd95c;
+  if (hFrac > 0.48) return 0xffb830;
+  if (hFrac > 0.18) return 0xf08c18;
+  return 0xc95e0c;
 }
 
 function amberRuneHex(x, y, z) {
@@ -364,124 +365,176 @@ const SOCKETS = Object.freeze([
   Object.freeze({ id: 'socket_crest_ooze', bone: 'crest_ooze', offset: Object.freeze({ x: 0, y: 0.22, z: 0 }) }),
 ]);
 
-// Draw calls: body_gel(2: glass,emissive_rune) + core_relic(4: plaster,iron,brass,emissive_rune)
-//   + pseudopod_l(2: glass,emissive_rune) + pseudopod_r(2: glass,emissive_rune) + crest_ooze(2: glass,emissive_rune) = 12 <= 18
+// Draw calls: base_skirt(2: glass,emissive_rune) + body_gel(2: glass,emissive_rune) + core_relic(4: plaster,iron,brass,eye_luminous)
+//   + pseudopod_l(2: glass,emissive_rune) + pseudopod_r(2: glass,emissive_rune) + crest_ooze(2: glass,emissive_rune) = 14 <= 18
 export function buildAmberGelCubeSlimeVisual(ctx = {}) {
-  const r = rig(ASSET_ID, VOXEL_SIZE_METERS, 'slime_elemental', ctx, {
+  const VS = VOXEL_SIZE_METERS;
+  const r = rig(ASSET_ID, VS, 'slime_elemental', ctx, {
     lodStep: 2,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     limits: {
-      body_gel: { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.2, 0.2], bend: 0.28 },
-      core_relic: { rx: [-0.3, 0.3], ry: [-0.45, 0.45], rz: [-0.25, 0.25], bend: 0.48 },
-      pseudopod_l: { rx: [-0.42, 0.42], ry: [-0.38, 0.38], rz: [-0.45, 0.35], bend: 0.52 },
-      pseudopod_r: { rx: [-0.42, 0.42], ry: [-0.38, 0.38], rz: [-0.35, 0.45], bend: 0.52 },
-      crest_ooze: { rx: [-0.26, 0.26], ry: [-0.22, 0.22], rz: [-0.24, 0.24], bend: 0.32 },
+      base_skirt: { rx: [-0.12, 0.12], ry: [-0.20, 0.20], rz: [-0.12, 0.12], bend: 0.18 },
+      body_gel: { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.26, 0.26], bend: 0.36 },
+      core_relic: { rx: [-0.36, 0.36], ry: [-0.55, 0.55], rz: [-0.32, 0.32], bend: 0.56 },
+      pseudopod_l: { rx: [-0.52, 0.52], ry: [-0.46, 0.46], rz: [-0.52, 0.42], bend: 0.60 },
+      pseudopod_r: { rx: [-0.52, 0.52], ry: [-0.46, 0.46], rz: [-0.42, 0.52], bend: 0.60 },
+      crest_ooze: { rx: [-0.34, 0.34], ry: [-0.28, 0.28], rz: [-0.32, 0.32], bend: 0.40 },
     },
     solve(n, t, clip) {
       const k = n.name;
-      if (k === 'body_gel') {
-        const pace = clip === 'run' ? 5.2 : clip === 'walk' ? 3.2 : 1.8;
-        if (clip === 'pulse' || clip === 'special') {
-          n.position.y = n.pivotLocal.y + VOXEL_SIZE_METERS * (1.8 + 1.4 * Math.sin(t * 4.4));
-          n.rotation.z = 0.08 * Math.sin(t * 3.0);
-        } else if (clip === 'attack') {
-          const lunge = Math.pow((1 - Math.cos(t * 4.6)) * 0.5, 1.8);
-          n.position.z = n.pivotLocal.z + VOXEL_SIZE_METERS * 3.6 * lunge;
-          n.rotation.x = 0.14 * lunge;
+      const isRun = clip === 'run';
+      const isWalk = clip === 'walk';
+      const isMove = isWalk || isRun;
+      const isAttack = clip === 'attack' || clip === 'attack_charge';
+      const isPulse = clip === 'pulse' || clip === 'special';
+      const pace = isRun ? 5.8 : isWalk ? 3.8 : 2.3;
+
+      if (k === 'base_skirt') {
+        if (clip === 'death') {
+          n.rotation.z = 0.06;
+        } else if (isMove) {
+          n.rotation.y = 0.08 * Math.sin(t * pace);
         } else {
-          n.position.y = n.pivotLocal.y + VOXEL_SIZE_METERS * (0.9 + 0.8 * Math.sin(t * pace));
-          n.rotation.x = 0.035 * Math.sin(t * pace * 0.85);
-          n.rotation.z = 0.04 * Math.cos(t * pace * 0.7);
+          n.rotation.y = 0.03 * Math.sin(t * 1.4);
+        }
+      } else if (k === 'body_gel') {
+        if (clip === 'death') {
+          n.position.y = n.pivotLocal.y - VS * 3.0;
+          n.rotation.z = 0.16;
+        } else if (isPulse) {
+          const hop = Math.max(0, Math.sin(t * 4.8));
+          n.position.y = n.pivotLocal.y + VS * (4.2 * hop);
+          n.rotation.z = 0.14 * Math.sin(t * 3.2);
+          n.rotation.x = 0.10 * Math.cos(t * 3.2);
+        } else if (isAttack) {
+          // Deep elastic crouch windup -> explosive forward jelly slam!
+          const cyc = ((t * 1.05) % 1 + 1) % 1;
+          const crouch = cyc < 0.35 ? Math.sin((cyc / 0.35) * Math.PI) : 0;
+          const lunge = cyc >= 0.35 && cyc < 0.75 ? Math.sin(((cyc - 0.35) / 0.40) * Math.PI) : 0;
+          n.position.z = n.pivotLocal.z + VS * (5.2 * lunge - 1.6 * crouch);
+          n.position.y = n.pivotLocal.y + VS * (3.2 * lunge - 1.2 * crouch);
+          n.rotation.x = 0.22 * lunge - 0.10 * crouch;
+          n.rotation.z = 0.08 * Math.sin(t * 7.0) * lunge;
+        } else if (isMove) {
+          // Lively Q-elastic slime bounce-hop cycle!
+          const ph = ((t * pace) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const hop = Math.pow(Math.max(0, Math.sin(ph)), 1.35);
+          const ring = Math.sin(ph * 3.0) * Math.exp(-Math.max(0, ph - Math.PI) * 1.2);
+          n.position.y = n.pivotLocal.y + VS * ((isRun ? 4.8 : 2.8) * hop);
+          n.rotation.x = (isRun ? 0.14 : 0.09) * Math.cos(ph) + 0.04 * ring;
+          n.rotation.z = (isRun ? 0.12 : 0.08) * Math.sin(ph * 0.5) + 0.05 * ring;
+        } else {
+          // Plump Q-elastic idle jiggle & jelly shear sway
+          n.position.y = n.pivotLocal.y + VS * 0.65 * Math.sin(t * 2.4);
+          n.rotation.x = 0.065 * Math.sin(t * 2.4);
+          n.rotation.z = 0.075 * Math.cos(t * 2.0);
         }
       } else if (k === 'core_relic') {
-        // Suspended ancient skull & broadsword gently drift inside the amber jelly!
-        n.position.y = n.pivotLocal.y + VOXEL_SIZE_METERS * 1.4 * Math.sin(t * 1.7 + 0.8);
-        n.rotation.y = 0.22 * Math.sin(t * 0.9);
-        n.rotation.z = 0.08 * Math.cos(t * 1.3);
-        n.rotation.x = 0.06 * Math.sin(t * 1.1);
+        // Suspended ancient skull & broadsword slosh with viscous phase lag inside the translucent cube!
+        const lagSpeed = isMove ? pace : isAttack ? 5.0 : 2.1;
+        n.position.y = n.pivotLocal.y + VS * (isMove ? 2.6 : 1.7) * Math.sin(t * lagSpeed - 0.95);
+        n.position.z = n.pivotLocal.z + VS * (isAttack ? 1.8 : 0.7) * Math.cos(t * lagSpeed - 0.85);
+        n.rotation.y = 0.30 * Math.sin(t * 1.15);
+        n.rotation.z = 0.14 * Math.cos(t * lagSpeed - 0.8);
+        n.rotation.x = 0.12 * Math.sin(t * lagSpeed - 0.9);
       } else if (k === 'pseudopod_l' || k === 'pseudopod_r') {
         const s = k === 'pseudopod_l' ? -1 : 1;
-        const speed = clip === 'attack' ? 5.4 : clip === 'run' ? 4.8 : 2.2;
-        n.rotation.y = s * (clip === 'attack' ? 0.32 : 0.14) * Math.sin(t * speed);
-        n.rotation.x = (clip === 'attack' ? -0.3 : -0.1) + 0.14 * Math.cos(t * speed + s);
-        n.rotation.z = s * (0.1 + 0.09 * Math.sin(t * speed * 0.8));
+        const speed = isAttack ? 6.0 : isRun ? 5.8 : isWalk ? 3.8 : 2.5;
+        n.rotation.y = s * (isAttack ? 0.42 : isMove ? 0.28 : 0.18) * Math.sin(t * speed - 0.35);
+        n.rotation.x = (isAttack ? -0.36 : -0.14) + 0.22 * Math.cos(t * speed + s * 0.8);
+        n.rotation.z = s * (0.14 + 0.16 * Math.sin(t * speed - 0.5));
       } else if (k === 'crest_ooze') {
-        n.position.y = n.pivotLocal.y + VOXEL_SIZE_METERS * 0.9 * Math.sin(t * 2.5 - 0.5);
-        n.rotation.x = 0.09 * Math.sin(t * 2.2);
-        n.rotation.z = 0.09 * Math.cos(t * 2.0);
+        // Secondary follow-through crown jelly jiggle lagging behind body_gel!
+        const speed = isMove ? pace : isPulse ? 4.8 : 2.6;
+        n.position.y = n.pivotLocal.y + VS * (isMove ? 1.8 : 1.1) * Math.sin(t * speed - 0.75);
+        n.rotation.x = (isMove ? 0.22 : 0.14) * Math.sin(t * speed - 0.75);
+        n.rotation.z = (isMove ? 0.22 : 0.14) * Math.cos(t * speed - 0.75);
       }
     },
   });
 
   const part = makeWorldSculptor(r.bone);
 
-  // 1. BODY GEL ([0, 24, 0]) - Hollow translucent amber gelatinous cube with grounded puddle skirt,
-  //    rounded corners, suspended bubble blisters, and luminous golden edge veins (`emissive_rune`).
-  part('body_gel', 'root', [0, 24, 0], [-29, 0, -29], [29, 52, 29], ({ box, clearBox, point, ellipsoid }) => {
-    // Solid rounded amber block footprint (x/z = -24..24 -> 1.25m core cube, flared to 1.50m at puddle!)
-    box(-24, 0, -24, 24, 50, 24, amberGelHex, 'glass');
-
-    // Grounded slumping ooze puddle skirt (y = 0..4, thick enough for rock-solid LOD0 & LOD1 minY === 0!)
-    box(-27, 0, -26, 27, 2, 26, amberGelHex, 'glass');
-    box(-25, 2, -25, 25, 5, 25, amberGelHex, 'glass');
-    // Organic oozing corner lobes around the base
+  // 1. BASE SKIRT ([0, 0, 0]) - Grounded plump translucent ooze cushion & organic corner droplets (y = 0..7)
+  part('base_skirt', 'root', [0, 0, 0], [-30, 0, -29], [30, 8, 29], ({ point, ellipsoid }) => {
+    // Organic undulating translucent amber puddle cushion strictly grounded at y = 0..2 (LOD0 & LOD1 minY === 0!)
+    for (let z = -27; z <= 27; z += 1) {
+      for (let x = -27; x <= 27; x += 1) {
+        const ax = Math.abs(x);
+        const az = Math.abs(z);
+        const ang = Math.atan2(z, x);
+        const wave = 1.4 * Math.sin(ang * 4.0 + 0.6) + 0.8 * Math.cos(ang * 6.0);
+        const pNorm = Math.pow(Math.pow(ax / (26.2 + wave), 3.6) + Math.pow(az / (25.4 + wave), 3.6), 1 / 3.6);
+        if (pNorm <= 1.0) {
+          const maxY = pNorm > 0.88 ? 2 : pNorm > 0.75 ? 4 : 6;
+          for (let y = 0; y <= maxY; y += 1) {
+            point(x, y, z, amberGelHex(x, y, z), 'glass');
+          }
+        }
+      }
+    }
+    // Soft glossy rounded corner jelly beads merged seamlessly into the undulating base cushion
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        ellipsoid(sx * 24, 2.2, sz * 24, 4.8, 2.6, 4.8, amberGelHex, 'glass');
+        ellipsoid(sx * 21.5, 2.5, sz * 20.8, 4.6, 2.8, 4.4, amberGelHex, 'glass');
+        ellipsoid(sx * 20.0, 2.6, sz * 19.5, 1.4, 1.3, 1.4, 0xffdf7a, 'emissive_rune');
+      }
+    }
+  }, 'glass');
+
+  // 2. BODY GEL ([0, 6, 0]) - Plump pillowy Q-elastic translucent amber jelly cube (convex bulging walls,
+  //    rounded meniscus shoulders, hollow clear interior & floating luminous glossy air-bubbles!)
+  part('body_gel', 'base_skirt', [0, 6, 0], [-28, 4, -28], [28, 51, 28], ({ point, ellipsoid }) => {
+    for (let y = 5; y <= 49; y += 1) {
+      const hT = (y - 5) / 44; // 0 at base -> 1 at crown
+      // Juicy pillowy Q-elastic profile: gentle belly bulge (+1.8 vox around hT=0.35), softly tapered meniscus crown
+      const bulge = 1.8 * Math.sin(Math.pow(hT, 0.75) * Math.PI);
+      const topRound = hT > 0.84 ? 5.2 * Math.pow((hT - 0.84) / 0.16, 1.75) : 0;
+      const halfW = 23.6 + bulge - topRound;
+      const halfD = 23.0 + bulge - topRound;
+      const pExp = 3.2 + 0.6 * (1 - Math.abs(hT - 0.45) * 2); // Smooth rounded jelly corners!
+      const innerW = Math.max(0, halfW - 3.2);
+      const innerD = Math.max(0, halfD - 3.2);
+      const isSolidFloorOrRoof = y <= 7 || y >= 47;
+
+      const xLim = Math.ceil(halfW + 1);
+      const zLim = Math.ceil(halfD + 1);
+      for (let z = -zLim; z <= zLim; z += 1) {
+        const az = Math.abs(z);
+        for (let x = -xLim; x <= xLim; x += 1) {
+          const ax = Math.abs(x);
+          const outer = Math.pow(ax / Math.max(1, halfW), pExp) + Math.pow(az / Math.max(1, halfD), pExp);
+          if (outer > 1.0) continue;
+          if (!isSolidFloorOrRoof && innerW > 4 && innerD > 4) {
+            const inner = Math.pow(ax / innerW, pExp) + Math.pow(az / innerD, pExp);
+            if (inner < 1.0) continue; // Wide clean hollow cavity so suspended skull & sword shine inside!
+          }
+          point(x, y, z, amberGelHex(x, y, z), 'glass');
+        }
       }
     }
 
-    // Soft bevel on the 4 vertical cube edges + top edges so silhouette reads glossy jelly, not rigid crate
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        clearBox(sx * 24, 5, sz * 24, sx * 24, 50, sz * 24);
-      }
-    }
-    clearBox(-24, 49, -24, 24, 50, -24);
-    clearBox(-24, 49, 24, 24, 50, 24);
-    clearBox(-24, 49, -24, -24, 50, 24);
-    clearBox(24, 49, -24, 24, 50, 24);
-
-    // Carve a wide clean HOLLOW interior cavity so the ancient sword & skull shine unmistakably inside!
-    clearBox(-21, 5, -21, 21, 46, 21);
-
-    // Subtle melting amber drip-ribs running down the outer upper corners (`glass`)
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        ellipsoid(sx * 22, 41, sz * 22, 2.2, 5.5, 2.2, amberGelHex, 'glass');
-        point(sx * 23, 47, sz * 23, amberRuneHex, 'emissive_rune');
-        point(sx * 23, 46, sz * 23, amberRuneHex, 'emissive_rune');
-      }
-    }
-    // Organic golden shimmer accents along the upper refracted edge rim
-    for (let i = -20; i <= 20; i += 4) {
-      point(i, 48, -23, amberRuneHex, 'emissive_rune');
-      point(i, 48, 23, amberRuneHex, 'emissive_rune');
-      point(-23, 48, i, amberRuneHex, 'emissive_rune');
-      point(23, 48, i, amberRuneHex, 'emissive_rune');
-    }
-
-    // Scattered glowing micro-bubbles clinging inside the walls for unmistakable translucent depth
+    // Glossy wet specular meniscus sheen & organic suspended golden bubbles nestled cleanly inside the jelly wall!
     const bubbles = [
-      [-18, 15, 22, 1.8],
-      [17, 21, 22, 2.2],
-      [-15, 37, 22, 2.0],
-      [14, 34, -22, 2.1],
-      [-22, 26, -12, 2.0],
-      [22, 15, 11, 1.9],
-      [-10, 42, -22, 1.7],
-      [19, 41, 10, 1.8],
-      [0, 11, 22, 1.6],
+      [-17, 16, 21.5, 2.0],
+      [16, 23, 21.8, 2.2],
+      [-14, 37, 21.0, 2.0],
+      [14, 35, -20.8, 2.0],
+      [-21.5, 27, -11, 1.9],
+      [21.5, 16, 11, 1.9],
+      [-9, 42, -20.0, 1.7],
+      [18, 40, 9, 1.8],
+      [1, 12, 22.0, 1.7],
+      [-6, 30, 21.8, 1.4],
+      [9, 41, 19.5, 1.6],
+      [-21.0, 14, 7, 1.6],
     ];
     for (const [bx, by, bz, br] of bubbles) {
-      ellipsoid(bx, by, bz, br, br, br, 0xffe48a, 'emissive_rune');
+      ellipsoid(bx, by, bz, br, br, br, (x, y) => (y > by + 0.5 ? 0xfff7c7 : 0xffe073), 'emissive_rune');
     }
-
-    // Subtle puddle glow streaks pooling along the base skirt
-    for (let i = -18; i <= 18; i += 6) {
-      point(i, 1, 26, 0xffc642, 'emissive_rune');
-      point(i, 1, -26, 0xffc642, 'emissive_rune');
-    }
+    // Smooth curved sunlit specular meniscus highlight arc across upper front-left rim
+    ellipsoid(-12, 45.0, 18.5, 4.2, 1.3, 1.5, 0xfff3b0, 'emissive_rune');
+    ellipsoid(13, 44.0, -18.0, 3.6, 1.2, 1.4, 0xffe484, 'emissive_rune');
   }, 'glass');
 
   // 2. CORE RELIC ([0, 26, 0]) - Suspended bleached-ivory skull impaled diagonally by an ancient
@@ -573,22 +626,79 @@ export function buildAmberGelCubeSlimeVisual(ctx = {}) {
     }, 'glass');
   }
 
-  // 4. CREST OOZE ([0, 49, 0]) - Smooth plump glossy amber crown domes crowning cube top
-  part('crest_ooze', 'body_gel', [0, 49, 0], [-24, 46, -24], [24, 58, 24], ({ ellipsoid, box }) => {
-    // Low connecting undulating amber ridge plate seated flush onto cube top
-    box(-19, 47, -19, 19, 50, 19, 0xf2a524, 'glass');
-    // Plump smooth glossy dome-droplets (solid uniform honey tone prevents stairstep ringing)
-    ellipsoid(-9, 52.2, -5, 8.2, 4.8, 7.6, 0xffc03a, 'glass');
-    ellipsoid(9, 51.6, 6, 7.6, 4.4, 7.2, 0xf5a928, 'glass');
-    ellipsoid(-1, 53.5, 4, 5.8, 4.6, 5.4, 0xffcc4c, 'glass');
-    ellipsoid(6, 51.8, -9, 5.4, 3.8, 5.6, 0xf5a928, 'glass');
+  // 4. CREST OOZE ([0, 48, 0]) - Soft rounded pillowy glossy amber crown domes crowning cube top (zero flat square lid!)
+  part('crest_ooze', 'body_gel', [0, 48, 0], [-22, 46, -22], [22, 58, 22], ({ ellipsoid }) => {
+    // Softly rounded pillow cushion seated organically onto the curved top meniscus of body_gel
+    ellipsoid(0, 49.0, 0, 17.5, 3.2, 17.0, 0xffbe36, 'glass');
+    // Plump smooth glossy dome-droplets
+    ellipsoid(-8, 52.0, -4, 7.8, 4.6, 7.2, 0xffca42, 'glass');
+    ellipsoid(8, 51.4, 5, 7.2, 4.2, 6.8, 0xffb830, 'glass');
+    ellipsoid(-1, 53.2, 4, 5.6, 4.5, 5.2, 0xffd656, 'glass');
+    ellipsoid(5, 51.5, -8, 5.2, 3.6, 5.4, 0xffb830, 'glass');
     // Rising luminous golden crown bubbles
-    ellipsoid(-9, 54.8, -5, 2.3, 2.2, 2.3, 0xffe994, 'emissive_rune');
-    ellipsoid(9, 53.2, 6, 2.0, 2.0, 2.0, 0xffd24d, 'emissive_rune');
-    ellipsoid(-1, 55.2, 4, 1.9, 1.9, 1.9, 0xfff3b5, 'emissive_rune');
+    ellipsoid(-8, 54.4, -4, 2.1, 2.0, 2.1, 0xffe994, 'emissive_rune');
+    ellipsoid(8, 53.0, 5, 1.9, 1.9, 1.9, 0xffd24d, 'emissive_rune');
+    ellipsoid(-1, 54.8, 4, 1.8, 1.8, 1.8, 0xfff3b5, 'emissive_rune');
   }, 'glass');
 
   const handle = r.complete();
+  // Volume-preserving Q-elastic jelly squash-and-stretch (`sx = sz = 1/sqrt(sy)`) with phase-lagged ripple!
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (t = 0, clip = 'idle', params = {}) => {
+    const ok = baseAnimate(t, clip, params);
+    const key = String(clip || 'idle').toLowerCase();
+    const isRun = key === 'run';
+    const isWalk = key === 'walk';
+    const isMove = isWalk || isRun;
+    const isAttack = key === 'attack' || key === 'attack_charge';
+    const isPulse = key === 'pulse' || key === 'special';
+    const pace = isRun ? 5.8 : isWalk ? 3.8 : 2.3;
+
+    let bodySy = 1.0;
+    let skirtSy = 1.0;
+    let crestSy = 1.0;
+    if (key === 'death') {
+      bodySy = 0.42;
+      skirtSy = 0.65;
+      crestSy = 0.50;
+    } else if (isAttack) {
+      const cyc = ((t * 1.05) % 1 + 1) % 1;
+      const crouch = cyc < 0.35 ? Math.sin((cyc / 0.35) * Math.PI) : 0;
+      const lunge = cyc >= 0.35 && cyc < 0.75 ? Math.sin(((cyc - 0.35) / 0.40) * Math.PI) : 0;
+      const rebound = cyc >= 0.75 ? Math.sin(((cyc - 0.75) / 0.25) * Math.PI * 2.0) * 0.14 : 0;
+      bodySy = 1.0 - 0.28 * crouch + 0.22 * lunge + rebound;
+      skirtSy = 1.0 - 0.18 * crouch + 0.08 * lunge;
+      crestSy = 1.0 - 0.18 * crouch + 0.28 * lunge - rebound * 0.9;
+    } else if (isMove) {
+      const ph = ((t * pace) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const stretch = Math.sin(ph);
+      const ring = Math.sin(ph * 3.0) * Math.exp(-Math.max(0, ph - Math.PI) * 1.1);
+      bodySy = 1.0 + (isRun ? 0.24 : 0.18) * stretch + 0.06 * ring;
+      skirtSy = 1.0 - (isRun ? 0.14 : 0.10) * Math.max(0, -stretch);
+      crestSy = 1.0 + (isRun ? 0.26 : 0.20) * Math.sin(ph - 0.65) - 0.07 * ring;
+    } else if (isPulse) {
+      bodySy = 1.0 + 0.24 * Math.sin(t * 4.8);
+      skirtSy = 1.0 - 0.12 * Math.sin(t * 4.8);
+      crestSy = 1.0 + 0.28 * Math.sin(t * 4.8 - 0.6);
+    } else {
+      bodySy = 1.0 + 0.095 * Math.sin(t * 2.4);
+      skirtSy = 1.0 - 0.05 * Math.sin(t * 2.4);
+      crestSy = 1.0 + 0.13 * Math.sin(t * 2.4 - 0.65);
+    }
+
+    const applyElastic = (jointName, sy) => {
+      const j = handle.joints?.[jointName];
+      if (!j) return;
+      const clampedSy = Math.max(0.38, Math.min(1.36, sy));
+      const sxz = 1 / Math.sqrt(clampedSy);
+      j.scale = { x: sxz, y: clampedSy, z: sxz };
+      j.object3D?.scale?.set?.(sxz, clampedSy, sxz);
+    };
+    applyElastic('base_skirt', skirtSy);
+    applyElastic('body_gel', bodySy);
+    applyElastic('crest_ooze', crestSy);
+    return ok;
+  };
   handle.expressionSpec = EXPRESSION_SPEC;
   handle.speciesTaxonomy = SPECIES_TAXONOMY;
   handle.eyeSockets = EYE_SOCKETS;

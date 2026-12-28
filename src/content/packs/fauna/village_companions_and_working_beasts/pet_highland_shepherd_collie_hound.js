@@ -63,16 +63,16 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.82, 0.52, 0.2]),
 });
 
-// Bone-local meter coordinates relative to head pivot [1, 18, 9]
+// Bone-local meter coordinates relative to head pivot [1, 19, 9]
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.1, 0.04, 0.16]),
-      max: Object.freeze([-0.02, 0.12, 0.2]),
+      min: Object.freeze([-0.08, 0.02, 0.1]),
+      max: Object.freeze([-0.02, 0.06, 0.16]),
     }),
-    center: Object.freeze([-0.06, 0.08, 0.18]),
+    center: Object.freeze([-0.05, 0.04, 0.14]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: VS,
     pupilShape: 'Round',
@@ -84,10 +84,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.02, 0.04, 0.16]),
-      max: Object.freeze([0.1, 0.12, 0.2]),
+      min: Object.freeze([0.02, 0.02, 0.1]),
+      max: Object.freeze([0.08, 0.06, 0.16]),
     }),
-    center: Object.freeze([0.06, 0.08, 0.18]),
+    center: Object.freeze([0.05, 0.04, 0.14]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: VS,
     pupilShape: 'Round',
@@ -194,9 +194,9 @@ function buildFoldedCollieEar(sideSign, rod, ellipsoid, pal) {
   const xBase = 0.5 + sideSign * 3.8;
   rod(
     [
-      [xBase, 24.4, 11.4, 1.95, 2.0, 1.85],
-      [xBase + sideSign * 0.9, 27.6, 11.2, 1.65, 1.7, 1.6],
-      [xBase + sideSign * 1.2, 29.8, 11.6, 1.35, 1.35, 1.35],
+      [xBase, 25.0, 11.4, 1.95, 2.0, 1.85],
+      [xBase + sideSign * 0.9, 28.0, 11.2, 1.65, 1.7, 1.6],
+      [xBase + sideSign * 1.2, 30.0, 11.6, 1.35, 1.35, 1.35],
     ],
     (x, y, z, t) => {
       const mx = x < 1 ? 1 - x : x;
@@ -209,14 +209,14 @@ function buildFoldedCollieEar(sideSign, rod, ellipsoid, pal) {
   // Softly drooping forward-folded ear tip
   rod(
     [
-      [xBase + sideSign * 1.2, 29.6, 11.9, 1.3, 1.25, 1.35],
-      [xBase + sideSign * 1.8, 28.4, 13.4, 1.15, 1.1, 1.2],
+      [xBase + sideSign * 1.2, 29.8, 11.9, 1.3, 1.25, 1.35],
+      [xBase + sideSign * 1.8, 28.6, 13.4, 1.15, 1.1, 1.2],
     ],
     (x, y, z) => pal.sableDeep(x < 1 ? 1 - x : x, y, z),
     'fur',
   );
   // Soft inner cream ear feathering at base
-  ellipsoid(xBase + sideSign * 0.1, 25.6, 12.1, 1.0, 1.4, 1.0, pal.creamWarm, 'fur');
+  ellipsoid(xBase + sideSign * 0.1, 26.0, 12.1, 1.0, 1.4, 1.0, pal.creamWarm, 'fur');
 }
 
 function attachCollieMotion(handle) {
@@ -225,10 +225,14 @@ function attachCollieMotion(handle) {
     if (!Number.isFinite(t)) throw new RangeError('Non-finite animation time');
     const clip = String(rawClip || 'idle').toLowerCase();
     const actionT = Number.isFinite(params?.actionElapsed) ? params.actionElapsed : t;
-    const isMove = clip === 'walk' || clip === 'run';
-    const isExcited = clip === 'special' || clip === 'attack';
+    const isRun = clip === 'run';
+    const isWalk = clip === 'walk';
+    const isMove = isWalk || isRun;
+    const isAttack = clip === 'attack';
+    const isExcited = clip === 'special';
     const isSleep = clip === 'sleep';
-    const freq = clip === 'run' ? 9.4 : isMove ? 5.6 : 1.8;
+    const isDeath = clip === 'death';
+    const freq = isRun ? 9.2 : isWalk ? 5.6 : 1.8;
 
     for (const [name, joint] of Object.entries(handle.joints)) {
       const p = joint.position;
@@ -238,29 +242,84 @@ function attachCollieMotion(handle) {
       r.x = 0; r.y = 0; r.z = 0;
 
       if (name === 'root') continue;
-      if (name === 'torso') {
-        p.y = b.y + (isMove ? 0.016 * Math.abs(Math.sin(t * freq)) : 0);
-        r.x = isSleep ? 0.12 : isMove ? 0.036 * Math.sin(t * freq * 2) : 0.014 * Math.sin(t * 1.5);
-        r.y = isMove ? 0.04 * Math.sin(t * freq) : 0.016 * Math.sin(t * 1.1);
+      if (isDeath) {
+        if (name === 'torso') {
+          r.z = 1.15;
+          p.y = b.y - 0.12;
+        } else if (name === 'head') {
+          r.x = 0.25;
+        }
+      } else if (name === 'torso') {
+        if (isAttack) {
+          const lunge = Math.pow(Math.max(0, Math.sin(actionT * 4.8)), 1.6);
+          p.y = b.y + 0.03 * lunge;
+          p.z = b.z + 0.08 * lunge;
+          r.x = -0.14 * lunge + 0.06;
+        } else if (isExcited) {
+          // Playful shepherd play-bow bounce!
+          const bow = 0.5 + 0.5 * Math.sin(actionT * 5.2);
+          p.y = b.y - 0.03 * bow;
+          r.x = 0.22 * bow;
+        } else if (isMove) {
+          const bounce = isRun ? 0.032 : 0.018;
+          p.y = b.y + bounce * Math.abs(Math.sin(t * freq));
+          r.x = (isRun ? 0.11 : 0.04) * Math.sin(t * freq * (isRun ? 1 : 2));
+          r.y = (isRun ? 0.06 : 0.045) * Math.sin(t * freq);
+          r.z = (isRun ? 0.045 : 0.028) * Math.cos(t * freq);
+        } else {
+          r.x = isSleep ? 0.10 : 0.016 * Math.sin(t * 1.6);
+          r.y = isSleep ? 0 : 0.018 * Math.sin(t * 1.1);
+        }
       } else if (name === 'head') {
-        r.y = isSleep ? 0.28 : isExcited ? 0.24 * Math.sin(actionT * 3.4) : 0.14 * Math.sin(t * 1.3);
-        r.x = isSleep ? 0.26 : isExcited ? -0.14 : 0.035 * Math.sin(t * 1.9);
-        r.z = isExcited ? 0.15 * Math.sin(actionT * 2.2) : 0.045 * Math.cos(t * 1.1);
+        if (isAttack) {
+          const snap = Math.sin(actionT * 4.8);
+          r.x = -0.18 + 0.24 * Math.max(0, snap);
+          r.y = 0.12 * Math.sin(actionT * 3.0);
+        } else if (isExcited) {
+          r.x = -0.22;
+          r.y = 0.24 * Math.sin(actionT * 4.0);
+          r.z = 0.16 * Math.cos(actionT * 2.4);
+        } else if (isMove) {
+          r.x = isRun ? -0.10 * Math.sin(t * freq) : -0.04 * Math.sin(t * freq * 2);
+          r.y = -0.05 * Math.sin(t * freq);
+          r.z = 0.03 * Math.cos(t * freq);
+        } else {
+          r.y = isSleep ? 0.26 : 0.15 * Math.sin(t * 1.3);
+          r.x = isSleep ? 0.24 : 0.04 * Math.sin(t * 1.9);
+          r.z = isSleep ? 0.06 : 0.05 * Math.cos(t * 1.1);
+        }
       } else if (name === 'ear_L' || name === 'ear_R') {
         const s = name === 'ear_L' ? -1 : 1;
-        const bounce = isMove ? 0.14 * Math.abs(Math.sin(t * freq)) : isExcited ? 0.22 * Math.sin(actionT * 6.0) : 0.05 * Math.sin(t * 2.0);
+        const bounce = isMove ? 0.16 * Math.abs(Math.sin(t * freq)) : (isExcited || isAttack) ? 0.24 * Math.sin(actionT * 6.0) : 0.06 * Math.sin(t * 2.0);
         r.x = 0.08 * Math.sin(t * (isExcited ? 5.5 : 2.0));
         r.z = s * bounce;
       } else if (name === 'tail_0') {
-        r.y = (isExcited ? 0.42 : isMove ? 0.3 : 0.24) * Math.sin(t * (isMove ? freq * 1.2 : 3.2));
-        r.x = isExcited ? 0.16 : 0.06 * Math.sin(t * 2.1);
+        r.y = (isExcited ? 0.48 : isMove ? 0.34 : 0.28) * Math.sin(t * (isMove ? freq * 1.1 : 3.8));
+        r.x = isExcited ? 0.20 : isAttack ? -0.14 : 0.06 * Math.sin(t * 2.1);
       } else if (name === 'tail_1') {
-        r.y = (isExcited ? 0.56 : isMove ? 0.38 : 0.32) * Math.sin(t * (isMove ? freq * 1.2 : 3.2) - 0.65);
-        r.x = isExcited ? 0.2 : 0.08 * Math.cos(t * 2.1);
+        r.y = (isExcited ? 0.62 : isMove ? 0.44 : 0.36) * Math.sin(t * (isMove ? freq * 1.1 : 3.8) - 0.65);
+        r.x = isExcited ? 0.24 : 0.08 * Math.cos(t * 2.1);
       } else if (name.startsWith('leg_')) {
-        const phase = name === 'leg_FL' || name === 'leg_BR' ? 0 : Math.PI;
-        if (isMove) r.x = (clip === 'run' ? 0.38 : 0.26) * Math.sin(t * freq + phase);
-        else r.x = isSleep ? 0.26 : 0.02 * Math.sin(t * 1.6 + phase);
+        const isFront = name.startsWith('leg_F');
+        const diagPhase = name === 'leg_FL' || name === 'leg_BR' ? 0 : Math.PI;
+        const gallopPhase = isFront ? (name === 'leg_FL' ? 0 : 0.45) : (name === 'leg_BL' ? Math.PI : Math.PI + 0.45);
+        if (isRun) {
+          const ph = t * freq + gallopPhase;
+          r.x = 0.48 * Math.sin(ph);
+          p.y = b.y + 0.018 * Math.max(0, Math.cos(ph));
+        } else if (isWalk) {
+          const ph = t * freq + diagPhase;
+          r.x = 0.34 * Math.sin(ph);
+          p.y = b.y + 0.012 * Math.max(0, Math.cos(ph));
+        } else if (isAttack) {
+          const lunge = Math.max(0, Math.sin(actionT * 4.8));
+          r.x = isFront ? -0.45 * lunge : 0.38 * lunge;
+        } else if (isExcited) {
+          const bow = 0.5 + 0.5 * Math.sin(actionT * 5.2);
+          r.x = isFront ? -0.32 * bow : 0.14 * bow;
+        } else {
+          r.x = isSleep ? 0.24 : 0;
+        }
       }
 
       if (joint.object3D) {
@@ -291,12 +350,12 @@ export function buildHighlandShepherdCollieVisual(ctx = {}) {
     postComplete: attachCollieMotion,
     sculpt(part) {
       // 1. Fluffy highland sheepdog trunk, overflowing cream chest ruff, red guild collar & brass tag (3 draws)
-      part('torso', 'root', [1, 13, 0], [-10, 6, -15], [11, 24, 15], 'fur', ({ ellipsoid, box }) => {
+      part('torso', 'root', [1, 14, 0], [-10, 8, -15], [11, 25, 15], 'fur', ({ ellipsoid, box }) => {
         for (let z = -12; z <= 10; z += 1) {
           const t = (z + 12) / 22;
-          const rx = 5.4 + Math.sin(t * Math.PI) * 1.45 + (t > 0.65 ? (t - 0.65) * 2.2 : 0);
-          const ry = 5.0 + Math.sin(t * Math.PI) * 1.15 + (t > 0.62 ? (t - 0.62) * 2.5 : 0);
-          const cy = 13.0 + (t > 0.65 ? (t - 0.65) * 2.2 : 0);
+          const rx = 5.2 + Math.sin(t * Math.PI) * 1.4 + (t > 0.65 ? (t - 0.65) * 1.8 : 0);
+          const ry = 4.6 + Math.sin(t * Math.PI) * 1.05 + (t > 0.62 ? (t - 0.62) * 2.2 : 0);
+          const cy = 14.0 + (t > 0.65 ? (t - 0.65) * 2.0 : 0);
           ellipsoid(0.5, cy, z, rx, ry, 1.05, (x, y, zz, nx, ny) => {
             const mx = x < 1 ? 1 - x : x;
             // Fluffy white belly skirt and feathered lower flanks
@@ -312,44 +371,44 @@ export function buildHighlandShepherdCollieVisual(ctx = {}) {
           }, 'fur');
         }
         // Signature plush scalloped cream-white lion ruff overflowing around chest & shoulders
-        ellipsoid(0.5, 14.2, 9.6, 6.6, 5.4, 3.5, (x, y, z, nx, ny) => {
+        ellipsoid(0.5, 15.0, 9.6, 6.2, 5.0, 3.4, (x, y, z, nx, ny) => {
           const curl = Math.sin(Math.atan2(ny, nx) * 8.0);
           if (ny > 0.62 && z < 10.2) return pal.sableMid(x, y, z);
           return curl > 0.1 || z >= 10.4 ? pal.creamWhite(x, y, z) : pal.creamWarm(x, y, z);
         }, 'fur');
         // Shaggy lower apron fringe hanging softly between front shoulders
-        ellipsoid(0.5, 10.4, 10.8, 4.4, 2.8, 2.4, (x, y, z, _nx, ny) => (
+        ellipsoid(0.5, 11.4, 10.6, 4.2, 2.5, 2.3, (x, y, z, _nx, ny) => (
           ny > -0.2 ? pal.creamWhite(x, y, z) : pal.creamWarm(x, y, z)
         ), 'fur');
 
         // Vibrant red leather guild collar encircling neck crest (sits proud & visible at LOD0 & LOD1!)
-        ellipsoid(0.5, 17.5, 8.8, 5.2, 2.3, 4.0, (x, y, z) => (
-          y <= 16.5 ? pal.collarDark(x, y, z) : pal.collarMain(x, y, z)
+        ellipsoid(0.5, 18.2, 8.8, 5.0, 2.2, 3.8, (x, y, z) => (
+          y <= 17.2 ? pal.collarDark(x, y, z) : pal.collarMain(x, y, z)
         ), 'fabric');
         // Front collar band wrapping proud around upper white ruff
-        box(-4, 16, 11, 5, 17, 13, (x, y, z) => (
-          y === 16 ? pal.collarDark(x, y, z) : pal.collarMain(x, y, z)
+        box(-4, 17, 11, 5, 18, 13, (x, y, z) => (
+          y === 17 ? pal.collarDark(x, y, z) : pal.collarMain(x, y, z)
         ), 'fabric');
 
         // Gleaming rounded brass guild medallion tag dangling proud at center chest (survives LOD1!)
-        ellipsoid(0.5, 14.5, 13.4, 2.2, 2.2, 1.8, (x, y, z) => (
-          y >= 15 || z >= 14 ? pal.brassBright(x, y, z) : pal.brassMid(x, y, z)
+        ellipsoid(0.5, 15.2, 13.3, 2.0, 2.0, 1.6, (x, y, z) => (
+          y >= 16 || z >= 14 ? pal.brassBright(x, y, z) : pal.brassMid(x, y, z)
         ), 'brass');
       });
 
-      // 2. Graceful collie head with cream nose blaze, glossy dark nose & warm espresso-amber 4x4x2 eyes (3 draws)
-      part('head', 'torso', [1, 18, 9], [-10, 14, 4], [11, 29, 25], 'fur', ({ ellipsoid, placeSymmetricEyePair }) => {
+      // 2. Graceful collie head with cream nose blaze, glossy dark nose & RECESSED warm expressive eyes (3 draws)
+      part('head', 'torso', [1, 19, 9], [-10, 15, 4], [11, 30, 25], 'fur', ({ ellipsoid, point, clearBox }) => {
         // Thick fluffy neck bridge into upper torso collar
-        ellipsoid(0.5, 18.2, 9.2, 4.6, 3.6, 3.4, (_x, y, z, _nx, ny) => (
+        ellipsoid(0.5, 19.0, 9.2, 4.8, 3.8, 3.6, (_x, y, z, _nx, ny) => (
           ny < -0.1 ? pal.creamWhite(0, y, z) : pal.sableMid(0, y, z)
         ), 'fur');
 
-        // Rounded highland collie cranium with sable crown & snowy cheek ruffs
-        ellipsoid(0.5, 22.0, 12.2, 5.9, 5.0, 5.6, (x, y, z, nx, ny) => {
+        // Fuller rounded highland collie cranium so eye sockets nestle cleanly inside skull contour
+        ellipsoid(0.5, 22.4, 12.6, 6.2, 5.2, 5.9, (x, y, z, nx, ny) => {
           const mx = x < 1 ? 1 - x : x;
           const n = hash3(mx, y, z);
           // Classic collie white blaze running vertically between eyes up forehead
-          if (z >= 14.5 && Math.abs(x - 0.5) <= 1.6 && ny > -0.35) {
+          if (z >= 14.5 && Math.abs(x - 0.5) <= 1.5 && ny > -0.35) {
             return pal.creamWhite(mx, y, z);
           }
           // Warm cream fluffy lower cheeks and chin
@@ -357,26 +416,28 @@ export function buildHighlandShepherdCollieVisual(ctx = {}) {
             return n > 0.4 ? pal.creamWhite(mx, y, z) : pal.creamWarm(mx, y, z);
           }
           // Tricolor tan eyebrow pips / sable warm brow
-          if (z >= 15.2 && ny > 0.36 && Math.abs(nx) >= 0.25 && Math.abs(nx) <= 0.62) {
+          if (z >= 15.4 && ny > 0.32 && Math.abs(nx) >= 0.25 && Math.abs(nx) <= 0.65) {
             return pal.sableGold(mx, y, z);
           }
-          if (ny > 0.34 && z < 16.0) return n > 0.5 ? pal.sableDeep(mx, y, z) : pal.sableMid(mx, y, z);
+          if (ny > 0.34 && z < 16.5) return n > 0.5 ? pal.sableDeep(mx, y, z) : pal.sableMid(mx, y, z);
           return n > 0.55 ? pal.sableGold(mx, y, z) : pal.sableMid(mx, y, z);
         }, 'fur');
 
         // Plush fluffy outward cheek fringes framing face gently
         for (const s of [-1, 1]) {
-          ellipsoid(0.5 + s * 5.2, 19.6, 12.0, 2.2, 2.1, 2.4, (x, y, z, _nx, ny) => (
+          ellipsoid(0.5 + s * 5.3, 20.0, 12.4, 2.2, 2.1, 2.4, (x, y, z, _nx, ny) => (
             ny > 0.35 ? pal.sableGold(x, y, z) : pal.creamWhite(x, y, z)
           ), 'fur');
+          // Soft overhanging sable brow ridge framing each recessed eye from above
+          ellipsoid(0.5 + s * 3.1, 23.6, 15.8, 2.2, 1.0, 1.5, pal.sableDeep, 'fur');
         }
 
-        // Graceful classic collie wedge muzzle (longer than cat/fox!) with white bridge & cream jaw
+        // Graceful classic collie wedge muzzle with white bridge & cream jaw
         for (let z = 15; z <= 22; z += 1) {
           const t = (z - 15) / 7;
           const rx = 3.2 - t * 1.15;
           const ry = 2.45 - t * 0.6;
-          const cy = 19.4 - t * 0.9;
+          const cy = 19.8 - t * 0.85;
           ellipsoid(0.5, cy, z, rx, ry, 0.95, (x, y, zz, _nx, ny) => {
             if (Math.abs(x - 0.5) <= 1.2 && ny > 0.1) return pal.creamWhite(x, y, zz);
             if (ny < -0.15) return pal.creamWhite(x, y, zz);
@@ -385,28 +446,49 @@ export function buildHighlandShepherdCollieVisual(ctx = {}) {
         }
 
         // Glossy dark button nose at muzzle tip (centered cx=0.5, even-bin aligned to survive LOD1!)
-        ellipsoid(0.5, 18.8, 22.8, 1.65, 1.35, 1.45, (_x, y) => (
-          y >= 19.3 ? pal.noseGloss(0, y, 23) : pal.noseDark(0, y, 23)
+        ellipsoid(0.5, 19.2, 22.8, 1.65, 1.35, 1.45, (_x, y) => (
+          y >= 19.7 ? pal.noseGloss(0, y, 23) : pal.noseDark(0, y, 23)
         ), 'glaze');
 
-        // Warm expressive espresso-amber 4x4x2 eyes (bilateral cx=0.5 even-bin aligned!)
-        placeSymmetricEyePair({
-          xInnerEven: 2,
-          yEven: 20,
-          zEven: 16,
-          width: 4,
-          height: 4,
-          depth: 2,
-          irisHex: pal.eyeIris,
-          irisLightHex: pal.eyeLight,
-          irisDarkHex: pal.eyeDark,
-          pupilHex: pal.eyePupil,
-          glintHex: pal.eyeGlint,
-          pupilShape: 'round',
-          socketBackHex: 0x291a10,
-          socketBackMat: 'fur',
-          mat: 'eye_cornea',
-        });
+        // Recessed flush Option-B 4x2x4 canine eyes (even-aligned y=20..21, z=14..17, brow overhanging y=23,
+        // downsamples to exact symmetric 2x1x2 = 4 LOD1 eye voxels per side with >= 32 visible LOD1 vertices!)
+        for (const s of [1, -1]) {
+          // Carve recessed brow/cheek socket opening right in front of the eye so front & inner bevels read crisply
+          for (let dy = 0; dy < 2; dy += 1) {
+            const y = 20 + dy;
+            for (let da = 0; da < 4; da += 1) {
+              const rx = 2 + da;
+              const x = s > 0 ? rx : 1 - rx;
+              // Clear outer cheek fur directly in front of the recessed eye opening
+              point(x, y, 13, 0x26170e, 'fur');
+              for (let dz = 0; dz < 4; dz += 1) {
+                const z = 14 + dz;
+                const isFront = dz === 3;
+                let col;
+                if (!isFront) {
+                  // Even-aligned LOD1 bin colors (2x1x2 = 4 bins per side, identical L & R!)
+                  col = da < 2 ? pal.eyePupil : pal.eyeIris;
+                } else {
+                  const isGlint = dy === 1 && da === 1;
+                  const isPupil = (da === 1 || da === 2) && !isGlint;
+                  const isInnerIris = da === 0;
+                  col = isGlint
+                    ? pal.eyeGlint
+                    : isPupil
+                      ? pal.eyePupil
+                      : isInnerIris
+                        ? (dy === 0 ? pal.eyeLight : pal.eyeIris)
+                        : (dy === 1 ? pal.eyeDark : pal.eyeIris);
+                }
+                point(x, y, z, col, 'eye_cornea');
+              }
+            }
+          }
+          // Carve crisp 1-voxel recessed step right in front of the eye (z = 18..19) so front & side faces stay unoccluded at LOD1
+          const xClear0 = s > 0 ? 2 : -4;
+          const xClear1 = s > 0 ? 5 : -1;
+          clearBox(xClear0, 20, 18, xClear1, 21, 19);
+        }
       });
 
       // 3-4. Semi-perked forward-folded shepherd ears mirrored around cx = 0.5 (2 draws)
@@ -418,17 +500,17 @@ export function buildHighlandShepherdCollieVisual(ctx = {}) {
       });
 
       // 5. Lush plumed tail base (1 draw)
-      part('tail_0', 'torso', [1, 13, -11], [-6, 6, -24], [7, 20, -8], 'fur', ({ rod }) => {
+      part('tail_0', 'torso', [1, 14, -11], [-6, 7, -24], [7, 21, -8], 'fur', ({ rod }) => {
         rod(
           [
-            [0.5, 13.0, -10.5, 2.8],
-            [0.5, 11.4, -15.5, 3.2, 2.9, 2.8],
-            [0.5, 12.2, -20.5, 3.4, 3.2, 2.8],
+            [0.5, 14.0, -10.5, 2.8],
+            [0.5, 12.2, -15.5, 3.2, 2.9, 2.8],
+            [0.5, 13.0, -20.5, 3.4, 3.2, 2.8],
           ],
           (x, y, z, t) => {
             const mx = x < 1 ? 1 - x : x;
-            if (y < 10.5) return pal.creamWarm(mx, y, z);
-            if (t > 0.65 && y >= 13.5) return pal.sableDeep(mx, y, z);
+            if (y < 11.2) return pal.creamWarm(mx, y, z);
+            if (t > 0.65 && y >= 14.2) return pal.sableDeep(mx, y, z);
             return pal.sableMid(mx, y, z);
           },
           'fur',
@@ -436,69 +518,71 @@ export function buildHighlandShepherdCollieVisual(ctx = {}) {
       });
 
       // 6. Sweeping fluffy wagging cream-tipped collie plume (1 draw)
-      part('tail_1', 'tail_0', [1, 12, -20], [-6, 8, -32], [7, 25, -16], 'fur', ({ rod, ellipsoid }) => {
+      part('tail_1', 'tail_0', [1, 13, -20], [-6, 9, -32], [7, 26, -16], 'fur', ({ rod, ellipsoid }) => {
         rod(
           [
-            [0.5, 12.2, -19.5, 3.2, 3.0, 2.8],
-            [0.5, 15.6, -24.5, 3.5, 3.4, 3.2],
-            [0.5, 19.8, -26.8, 3.0, 3.1, 2.8],
-            [0.5, 22.8, -25.8, 2.0, 2.2, 2.0],
+            [0.5, 13.0, -19.5, 3.2, 3.0, 2.8],
+            [0.5, 16.4, -24.5, 3.5, 3.4, 3.2],
+            [0.5, 20.4, -26.8, 3.0, 3.1, 2.8],
+            [0.5, 23.2, -25.8, 2.0, 2.2, 2.0],
           ],
           (x, y, z, t) => {
             const mx = x < 1 ? 1 - x : x;
             if (t >= 0.66) return pal.creamWhite(mx, y, z);
-            if (y < 14.5 || t >= 0.5) return pal.creamWarm(mx, y, z);
-            if (y >= 17.5 && t < 0.45) return pal.sableDeep(mx, y, z);
+            if (y < 15.2 || t >= 0.5) return pal.creamWarm(mx, y, z);
+            if (y >= 18.2 && t < 0.45) return pal.sableDeep(mx, y, z);
             return pal.sableGold(mx, y, z);
           },
           'fur',
         );
-        ellipsoid(0.5, 22.6, -25.8, 2.3, 2.4, 2.1, pal.creamWhite, 'fur');
+        ellipsoid(0.5, 23.0, -25.8, 2.3, 2.4, 2.1, pal.creamWhite, 'fur');
       });
 
-      // 7-10. Feathered highland shepherd legs with crisp white socks grounded flat at y = 0..1 (4 draws)
+      // 7-10. Feathered highland shepherd legs TUCKED SNUGLY INSIDE ribcage/haunches (no pop-out in walk/run!)
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        const fcx = 0.5 + s * 3.9;
-        const bcx = 0.5 + s * 4.1;
-        const xLo = s < 0 ? -8 : 1;
-        const xHi = s < 0 ? 0 : 9;
+        const fcx = 0.5 + s * 3.1;
+        const bcx = 0.5 + s * 3.2;
+        const xLo = s < 0 ? -8 : 0;
+        const xHi = s < 0 ? 1 : 9;
 
-        part(`leg_F${side}`, 'torso', [Math.round(fcx), 11, 6], [xLo, 0, 2], [xHi, 16, 12], 'fur', ({ ellipsoid, rod }) => {
-          ellipsoid(fcx, 11.4, 6.2, 2.5, 3.3, 2.7, (x, y, z) => (
-            y <= 10.5 ? pal.creamWhite(x, y, z) : pal.sableGold(x, y, z)
+        part(`leg_F${side}`, 'torso', [Math.round(fcx), 12, 6], [xLo, 0, 2], [xHi, 18, 12], 'fur', ({ ellipsoid, rod }) => {
+          // Deeply embedded rounded shoulder socket cap overlapping inside torso ribcage
+          ellipsoid(fcx - s * 0.6, 13.8, 6.0, 2.6, 3.6, 2.9, (x, y, z) => (
+            y <= 11.2 ? pal.creamWhite(x, y, z) : pal.sableGold(x, y, z)
           ), 'fur');
           rod(
             [
-              [fcx, 10.8, 6.2, 2.15],
-              [fcx, 6.0, 5.8, 1.85],
-              [fcx, 2.0, 6.4, 1.9],
+              [fcx - s * 0.4, 13.0, 6.0, 2.15],
+              [fcx, 7.2, 5.6, 1.8],
+              [fcx, 2.2, 6.3, 1.85],
             ],
-            (x, y, z) => (y <= 5.5 ? pal.creamWhite(x, y, z) : z <= 4.8 ? pal.creamWarm(x, y, z) : pal.sableGold(x, y, z)),
+            (x, y, z) => (y <= 6.2 ? pal.creamWhite(x, y, z) : z <= 4.7 ? pal.creamWarm(x, y, z) : pal.sableGold(x, y, z)),
             'fur',
           );
           // Feathered rear elbow fringe
-          ellipsoid(fcx, 7.6, 4.4, 1.5, 2.2, 1.5, pal.creamWarm, 'fur');
-          ellipsoid(fcx, 1.0, 7.0, 2.35, 1.4, 2.8, (x, y, z) => (
+          ellipsoid(fcx, 8.6, 4.4, 1.4, 2.2, 1.4, pal.creamWarm, 'fur');
+          ellipsoid(fcx, 1.0, 6.9, 2.2, 1.35, 2.6, (x, y, z) => (
             y === 0 ? pal.pawPad : pal.creamWhite(x, y, z)
           ), 'fur');
         });
 
-        part(`leg_B${side}`, 'torso', [Math.round(bcx), 12, -8], [xLo, 0, -14], [xHi, 17, -2], 'fur', ({ ellipsoid, rod }) => {
-          ellipsoid(bcx, 12.0, -8.2, 2.7, 3.8, 3.4, (x, y, z, _nx, ny) => (
+        part(`leg_B${side}`, 'torso', [Math.round(bcx), 13, -8], [xLo, 0, -14], [xHi, 19, -2], 'fur', ({ ellipsoid, rod }) => {
+          // Deeply embedded muscular haunch socket cap overlapping inside torso croup
+          ellipsoid(bcx - s * 0.6, 14.0, -8.0, 2.8, 4.0, 3.5, (x, y, z, _nx, ny) => (
             ny > 0.35 ? pal.sableDeep(x, y, z) : ny < -0.25 ? pal.creamWarm(x, y, z) : pal.sableMid(x, y, z)
           ), 'fur');
           rod(
             [
-              [bcx, 11.0, -7.8, 2.25],
-              [bcx, 7.4, -5.8, 1.95],
-              [bcx, 4.4, -9.2, 1.85],
-              [bcx, 1.8, -8.2, 1.85],
+              [bcx - s * 0.4, 12.6, -7.8, 2.25],
+              [bcx, 8.4, -6.0, 1.9],
+              [bcx, 4.8, -9.2, 1.75],
+              [bcx, 2.0, -8.2, 1.8],
             ],
-            (x, y, z) => (y <= 5.0 ? pal.creamWhite(x, y, z) : y <= 7.0 ? pal.creamWarm(x, y, z) : pal.sableMid(x, y, z)),
+            (x, y, z) => (y <= 5.5 ? pal.creamWhite(x, y, z) : y <= 7.8 ? pal.creamWarm(x, y, z) : pal.sableMid(x, y, z)),
             'fur',
           );
-          ellipsoid(bcx, 1.0, -7.6, 2.35, 1.4, 2.8, (x, y, z) => (
+          ellipsoid(bcx, 1.0, -7.6, 2.2, 1.35, 2.6, (x, y, z) => (
             y === 0 ? pal.pawPad : pal.creamWhite(x, y, z)
           ), 'fur');
         });
@@ -522,7 +606,7 @@ export const ASSET_ENTRY = buildVillageCompanionEntry({
   voxelSizeMeters: VS,
   bounds: Object.freeze({
     min: Object.freeze({ x: -0.14, y: 0, z: -0.54 }),
-    max: Object.freeze({ x: 0.14, y: 0.62, z: 0.54 }),
+    max: Object.freeze({ x: 0.14, y: 0.64, z: 0.54 }),
   }),
   colliders: Object.freeze([
     Object.freeze({

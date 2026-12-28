@@ -37,7 +37,7 @@ const ASSET_NAME_EN = 'Treasure Chest Mimic';
 const ASSET_LORE_ZH =
   '潜伏于地底遗迹与宝库暗角中的经典陷阱魔物，伪装作铁箍橡木宝箱，猎物靠近时弹开拱盖露出猩红肉腔与森白獠牙，卷舌骤袭，四角亦能钻出粗短肉足急掠追噬。';
 
-const VOXEL_SIZE_METERS = 0.025;
+const VOXEL_SIZE_METERS = 0.02;
 
 const CANONICAL_MATERIALS = new Set([
   'stone',
@@ -259,11 +259,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'lid_jaw',
     bounds: Object.freeze({
-      min: Object.freeze([-0.3, 0.25, 0.1]),
-      max: Object.freeze([-0.175, 0.35, 0.2]),
+      min: Object.freeze([-0.28, 0.24, 0.12]),
+      max: Object.freeze([-0.14, 0.36, 0.22]),
     }),
-    center: Object.freeze([-0.2375, 0.3, 0.15]),
-    facing: Object.freeze([0, -0.45, 0.89]),
+    center: Object.freeze([-0.21, 0.3, 0.17]),
+    facing: Object.freeze([0, -0.35, 0.94]),
     voxelSize: VOXEL_SIZE_METERS,
     pupilShape: 'Slit',
     irisHex: '#ffad1f',
@@ -276,11 +276,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'lid_jaw',
     bounds: Object.freeze({
-      min: Object.freeze([0.175, 0.25, 0.1]),
-      max: Object.freeze([0.3, 0.35, 0.2]),
+      min: Object.freeze([0.14, 0.24, 0.12]),
+      max: Object.freeze([0.28, 0.36, 0.22]),
     }),
-    center: Object.freeze([0.2375, 0.3, 0.15]),
-    facing: Object.freeze([0, -0.45, 0.89]),
+    center: Object.freeze([0.21, 0.3, 0.17]),
+    facing: Object.freeze([0, -0.35, 0.94]),
     voxelSize: VOXEL_SIZE_METERS,
     pupilShape: 'Slit',
     irisHex: '#ffad1f',
@@ -389,76 +389,132 @@ const SOCKETS = Object.freeze([
   Object.freeze({ id: 'socket_lid_crest', bone: 'lid_jaw', offset: Object.freeze({ x: 0, y: 0.5, z: 0.12 }) }),
 ]);
 
-// Draw calls: base_chest(5: timber,iron,brass,glaze,skin_living) + lid_jaw(6: timber,iron,brass,glaze,skin_living,eye_cornea)
+// Draw calls: base_chest(5: timber,iron,brass,glaze,skin_living) + lid_jaw(6: timber,iron,brass,glaze,skin_living,eye_luminous)
 //   + tongue_0(1: skin_living) + tongue_1(1: skin_living) + 4 pseudopod feet(4 x 1: skin_living) = 17 <= 18
 export function buildTreasureChestMimicVisual(ctx = {}) {
-  const r = rig(ASSET_ID, VOXEL_SIZE_METERS, 'quadruped', ctx, {
+  const VS = VOXEL_SIZE_METERS;
+  const r = rig(ASSET_ID, VS, 'quadruped', ctx, {
     lodStep: 2,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     limits: {
-      base_chest: { rx: [-0.22, 0.24], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.3 },
-      lid_jaw: { rx: [-0.72, 0.42], ry: [-0.08, 0.08], rz: [-0.06, 0.06], bend: 0.74 },
-      tongue_0: { rx: [-0.35, 0.45], ry: [-0.55, 0.55], rz: [-0.28, 0.28], bend: 0.6 },
-      tongue_1: { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.35, 0.35], bend: 0.72 },
-      leg_FL_lower: { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
-      leg_FR_lower: { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
-      leg_BL_lower: { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
-      leg_BR_lower: { rx: [-0.55, 0.55], ry: [-0.25, 0.25], rz: [-0.25, 0.25] },
+      base_chest: { rx: [-0.28, 0.28], ry: [-0.30, 0.30], rz: [-0.22, 0.22], bend: 0.34 },
+      lid_jaw: { rx: [-0.76, 0.46], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 0.78 },
+      tongue_0: { rx: [-0.42, 0.52], ry: [-0.62, 0.62], rz: [-0.32, 0.32], bend: 0.68 },
+      tongue_1: { rx: [-0.52, 0.62], ry: [-0.76, 0.76], rz: [-0.42, 0.42], bend: 0.80 },
+      leg_FL_lower: { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.34] },
+      leg_FR_lower: { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.34] },
+      leg_BL_lower: { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.34] },
+      leg_BR_lower: { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.34] },
     },
     solve(n, t, clip) {
       const k = n.name;
+      const isRun = clip === 'run';
+      const isWalk = clip === 'walk';
+      const isMove = isWalk || isRun;
+      const pace = isRun ? 8.8 : isWalk ? 5.4 : 2.3;
+
       if (k === 'base_chest') {
-        const pace = clip === 'run' ? 8.0 : clip === 'walk' ? 4.8 : 2.2;
         if (clip === 'attack') {
-          const lunge = Math.pow((1 - Math.cos(t * 5.6)) * 0.5, 2.0);
-          n.position.y = n.pivotLocal.y + VOXEL_SIZE_METERS * 2.2 * lunge;
-          n.position.z = n.pivotLocal.z + VOXEL_SIZE_METERS * 3.0 * lunge;
-          n.rotation.x = -0.14 * lunge;
+          // Crouch anticipation -> explosive ambush pounce lunge -> settle
+          const cyc = ((t * 1.15) % 1 + 1) % 1;
+          const crouch = cyc < 0.32 ? Math.sin((cyc / 0.32) * Math.PI) : 0;
+          const lunge = cyc >= 0.32 && cyc < 0.74 ? Math.sin(((cyc - 0.32) / 0.42) * Math.PI) : 0;
+          n.position.y = n.pivotLocal.y + VS * (3.6 * lunge - 1.4 * crouch);
+          n.position.z = n.pivotLocal.z + VS * (5.2 * lunge - 1.5 * crouch);
+          n.rotation.x = 0.16 * crouch - 0.22 * lunge;
+          n.rotation.z = 0.05 * Math.sin(t * 7.0) * lunge;
         } else if (clip === 'roar' || clip === 'special') {
-          n.rotation.x = -0.18 + 0.08 * Math.sin(t * 5.2);
-          n.rotation.z = 0.06 * Math.sin(t * 3.8);
-        } else if (clip === 'walk' || clip === 'run') {
-          n.position.y = n.pivotLocal.y + VOXEL_SIZE_METERS * Math.abs(Math.sin(t * pace)) * (clip === 'run' ? 2.0 : 1.1);
-          n.rotation.z = (clip === 'run' ? 0.11 : 0.065) * Math.sin(t * pace);
-          n.rotation.x = 0.04 * Math.cos(t * pace * 2.0);
+          const surge = 0.5 + 0.5 * Math.sin(t * 5.2);
+          n.position.y = n.pivotLocal.y + VS * 1.6 * surge;
+          n.rotation.x = -0.22 - 0.08 * surge;
+          n.rotation.z = 0.09 * Math.sin(t * 4.2);
+        } else if (isMove) {
+          // Frantic bouncy scuttling mimic waddle-hop!
+          const hop = Math.abs(Math.sin(t * pace));
+          n.position.y = n.pivotLocal.y + VS * hop * (isRun ? 3.2 : 1.8);
+          n.rotation.z = (isRun ? 0.14 : 0.085) * Math.sin(t * pace);
+          n.rotation.x = (isRun ? 0.09 : 0.05) * Math.cos(t * pace * 2.0) + 0.04;
+          n.rotation.y = (isRun ? 0.12 : 0.07) * Math.cos(t * pace);
+        } else if (clip === 'hit_flinch' || clip === 'stagger') {
+          const w = Math.sin(t * 7.6);
+          n.rotation.x = -0.18 + 0.08 * w;
+          n.rotation.z = 0.14 * w;
         } else if (clip === 'death') {
+          n.position.y = n.pivotLocal.y - VS * 1.6;
           n.rotation.x = 0.18;
-          n.rotation.z = 0.12;
+          n.rotation.z = 0.16;
         } else {
-          n.rotation.x = 0.028 * Math.sin(t * 2.1);
-          n.rotation.y = 0.03 * Math.sin(t * 1.1);
+          // Lurking ambush breathing & curious tilt
+          n.position.y = n.pivotLocal.y + VS * 0.55 * Math.sin(t * 2.2);
+          n.rotation.x = 0.045 * Math.sin(t * 2.2);
+          n.rotation.y = 0.065 * Math.sin(t * 1.15);
+          n.rotation.z = 0.03 * Math.cos(t * 1.6);
         }
       } else if (k === 'lid_jaw') {
         if (clip === 'attack') {
-          const chomp = Math.sin(t * 6.5);
-          n.rotation.x = 0.28 * chomp - 0.12;
+          // Wide-open ambush jaw flare -> violent razor-fang CHOMP slam!
+          const cyc = ((t * 1.15) % 1 + 1) % 1;
+          if (cyc < 0.38) {
+            n.rotation.x = -0.68 * Math.sin((cyc / 0.38) * Math.PI * 0.5);
+          } else if (cyc < 0.62) {
+            const p = (cyc - 0.38) / 0.24;
+            n.rotation.x = -0.68 + 1.06 * (p * p);
+          } else {
+            const p = (cyc - 0.62) / 0.38;
+            n.rotation.x = 0.38 * (1 - p) - 0.08 * p;
+          }
         } else if (clip === 'roar' || clip === 'special') {
-          n.rotation.x = -0.42 - 0.18 * Math.sin(t * 5.8);
+          n.rotation.x = -0.52 - 0.18 * Math.sin(t * 6.4);
+        } else if (isMove) {
+          // Rhythmic snapping chomp on every chase stride!
+          n.rotation.x = -0.14 + (isRun ? 0.34 : 0.24) * Math.sin(t * pace * 1.0 + 0.35);
         } else if (clip === 'hit_flinch' || clip === 'stagger') {
-          n.rotation.x = -0.24 * Math.sin(t * 7.2);
+          n.rotation.x = -0.34 * Math.abs(Math.sin(t * 6.8));
         } else if (clip === 'death') {
-          n.rotation.x = 0.36;
+          n.rotation.x = 0.42;
         } else {
-          n.rotation.x = -0.09 + 0.085 * Math.sin(t * 2.4);
+          // Nervous lurking creak-open & snap breath
+          n.rotation.x = -0.10 + 0.16 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.1);
         }
       } else if (k === 'tongue_0') {
-        const speed = clip === 'attack' ? 7.0 : clip === 'roar' || clip === 'special' ? 5.6 : 2.6;
-        n.rotation.y = (clip === 'attack' ? 0.38 : 0.24) * Math.sin(t * speed);
-        n.rotation.x = (clip === 'attack' ? 0.22 : 0.1) * Math.cos(t * speed * 1.2);
-      } else if (k === 'tongue_1') {
-        const speed = clip === 'attack' ? 7.5 : clip === 'roar' || clip === 'special' ? 6.0 : 2.8;
-        n.rotation.y = (clip === 'attack' ? 0.52 : 0.32) * Math.sin(t * speed - 0.7);
-        n.rotation.x = 0.26 * Math.sin(t * speed * 1.4 - 0.5);
-        n.rotation.z = 0.2 * Math.cos(t * speed * 0.9);
-      } else if (k.startsWith('leg_')) {
-        const speed = clip === 'run' ? 8.0 : clip === 'walk' ? 4.8 : 0;
-        if (speed > 0) {
-          n.rotation.x = (clip === 'run' ? 0.48 : 0.32) * Math.sin(t * speed + n.phase);
-          n.rotation.z = n.side * 0.09 * Math.cos(t * speed + n.phase);
-        } else if (clip === 'attack') {
-          n.rotation.x = k.includes('_F') ? -0.26 : 0.18;
+        if (clip === 'death') {
+          n.rotation.x = 0.35;
+          n.rotation.y = 0.2;
         } else {
-          n.rotation.x = 0.03 * Math.sin(t * 2.2 + n.phase);
+          const speed = clip === 'attack' ? 7.6 : isMove ? pace * 1.1 : clip === 'roar' || clip === 'special' ? 6.2 : 2.8;
+          n.rotation.y = (clip === 'attack' ? 0.48 : isMove ? 0.40 : 0.28) * Math.sin(t * speed);
+          n.rotation.x = (clip === 'attack' ? 0.32 : 0.14) * Math.cos(t * speed * 1.15);
+        }
+      } else if (k === 'tongue_1') {
+        if (clip === 'death') {
+          n.rotation.x = 0.4;
+          n.rotation.y = 0.3;
+        } else {
+          const speed = clip === 'attack' ? 8.2 : isMove ? pace * 1.1 : clip === 'roar' || clip === 'special' ? 6.8 : 3.1;
+          n.rotation.y = (clip === 'attack' ? 0.66 : isMove ? 0.54 : 0.38) * Math.sin(t * speed - 0.65);
+          n.rotation.x = (clip === 'attack' ? 0.36 : 0.24) * Math.sin(t * speed * 1.35 - 0.45);
+          n.rotation.z = 0.24 * Math.cos(t * speed * 0.9);
+        }
+      } else if (k.startsWith('leg_')) {
+        const isFront = k.includes('_F');
+        if (isMove) {
+          const ph = t * pace + n.phase;
+          const sw = Math.sin(ph);
+          const lift = Math.max(0, Math.cos(ph));
+          n.rotation.x = (isRun ? 0.62 : 0.44) * sw;
+          n.rotation.z = n.side * (0.14 + (isRun ? 0.16 : 0.10) * lift);
+          n.position.y = n.pivotLocal.y + VS * (isRun ? 1.8 : 1.0) * lift;
+        } else if (clip === 'attack') {
+          const cyc = ((t * 1.15) % 1 + 1) % 1;
+          const lunge = cyc >= 0.32 && cyc < 0.74 ? Math.sin(((cyc - 0.32) / 0.42) * Math.PI) : 0;
+          n.rotation.x = (isFront ? -0.48 : 0.38) * lunge;
+          n.rotation.z = n.side * 0.18 * lunge;
+        } else if (clip === 'death') {
+          n.rotation.z = n.side * 0.3;
+        } else {
+          // Subtle living toe-grip shift in idle
+          n.rotation.x = 0.05 * Math.sin(t * 2.2 + n.phase);
+          n.rotation.z = n.side * 0.04 * Math.cos(t * 1.8 + n.phase);
         }
       }
     },
@@ -466,107 +522,140 @@ export function buildTreasureChestMimicVisual(ctx = {}) {
 
   const part = makeWorldSculptor(r.bone);
 
-  // 1. BASE CHEST ([0, 12, 0]) - Iron-banded oak chest hull, brass lockplate, side rings,
-  //    hollow fleshy crimson gum cavity & upward-jutting carved ivory lower fangs!
-  part('base_chest', 'root', [0, 12, 0], [-25, 4, -18], [25, 29, 18], ({ box, cone, clearBox, ellipsoid }) => {
-    // Solid oak chest body (y = 5..21, x = -20..20, z = -15..14)
-    box(-20, 5, -15, 20, 21, 14, oakPlankColor, 'timber');
-    // Slight dark chamfer along underside apron
-    box(-19, 4, -14, 19, 5, 13, oakDeep, 'timber');
+  // 1. BASE CHEST ([0, 15, 0]) - High-detail beveled oak chest (vs = 0.020m), forged iron corner brackets,
+  //    studded straps, ornate gothic brass lockplate, drop-ring side handles, fleshy crimson gums & razor fangs!
+  part('base_chest', 'root', [0, 15, 0], [-32, 5, -23], [32, 37, 23], ({ box, cone, clearBox, ellipsoid, point }) => {
+    // Solid carved oak chest hull (x = -25..25, y = 7..27, z = -19..17) with recessed horizontal plank seams
+    box(-25, 7, -19, 25, 27, 17, (x, y, z) => {
+      const seam = (y - 7) % 5 === 0;
+      const vertJoint = (Math.abs(x) === 13 && ((Math.floor((y - 7) / 5) & 1) === 0));
+      if (seam || vertJoint) return oakDeep(x, y, z);
+      const row = Math.floor((y - 7) / 5);
+      return (row & 1) === 0 ? oakMid(x, y, z) : oakLight(x, y, z);
+    }, 'timber');
+    // Beveled lower oak plinth chamfer
+    box(-24, 5, -18, 24, 7, 16, oakDeep, 'timber');
 
-    // Forged dark-iron bottom rim, vertical reinforcing straps & corner braces
-    box(-21, 5, -16, 21, 8, 15, (x, y, z) => (y === 8 ? ironEdge(x, y, z) : ironDark(x, y, z)), 'iron');
-    box(-21, 18, -16, 21, 21, 15, (x, y, z) => (y === 21 ? ironEdge(x, y, z) : ironMid(x, y, z)), 'iron');
-    for (const bx0 of [-20, -10, 7, 17]) {
-      box(bx0, 5, -16, bx0 + 3, 21, 15, (x, y, z) => {
-        if (Math.abs(x) >= 19 && Math.abs(z) >= 14) return ironEdge(x, y, z);
-        return x === bx0 || x === bx0 + 3 ? ironDark(x, y, z) : ironMid(x, y, z);
+    // Forged dark-iron lower & upper rim rails with crisp metallic bevel edges
+    box(-26, 6, -20, 26, 10, 18, (x, y, z) => (y === 10 || Math.abs(x) === 26 ? ironEdge(x, y, z) : ironDark(x, y, z)), 'iron');
+    box(-26, 23, -20, 26, 27, 18, (x, y, z) => (y === 27 || y === 23 ? ironEdge(x, y, z) : ironMid(x, y, z)), 'iron');
+
+    // Reinforced vertical forged-iron straps & heavy corner L-brackets
+    for (const [bx0, bx1] of [[-26, -22], [-13, -9], [9, 13], [22, 26]]) {
+      box(bx0, 6, -20, bx1, 27, 18, (x, y, z) => {
+        if (Math.abs(x) >= 25 && (z >= 17 || z <= -19)) return ironEdge(x, y, z);
+        if (x === bx0 || x === bx1) return ironDark(x, y, z);
+        return ironMid(x, y, z);
       }, 'iron');
     }
-
-    // Hollow out the interior cavity so chest opens deep & dark crimson
-    clearBox(-16, 10, -11, 16, 21, 11);
-    // Re-floor interior with wet fleshy crimson gum floor & ribbed fleshy lip rims
-    box(-16, 9, -11, 16, 11, 11, gumDark, 'skin_living');
-    box(-16, 12, -11, 16, 18, -9, gumDark, 'skin_living');
-    box(-16, 12, -11, -13, 18, 10, gumMid, 'skin_living');
-    box(13, 12, -11, 16, 18, 10, gumMid, 'skin_living');
-    // Plump outer crimson lower gum ridge sitting on the iron rim
-    box(-17, 19, 10, 17, 22, 13, (x, y, z) => (y === 22 ? tongueMid(x, y, z) : gumMid(x, y, z)), 'skin_living');
-    box(-17, 19, -11, -14, 22, 11, gumMid, 'skin_living');
-    box(14, 19, -11, 17, 22, 11, gumMid, 'skin_living');
-    // Rear fleshy throat bridge into lid hinge
-    box(-16, 18, -13, 16, 23, -10, gumDark, 'skin_living');
-
-    // Forged heavy iron rear hinges connecting directly to lid_jaw
-    for (const hx of [-11, 8]) {
-      box(hx, 20, -17, hx + 3, 24, -13, ironEdge, 'iron');
-      box(hx + 1, 22, -16, hx + 2, 23, -14, brassBright, 'brass');
-    }
-
-    // Gleaming antique brass rivets on iron bands
-    for (const rx of [-18, -8, 9, 18]) {
-      for (const ry of [7, 13, 19]) {
-        box(rx, ry, 15, rx, ry, 15, brassBright, 'brass');
-        box(rx, ry, -16, rx, ry, -16, brassMid, 'brass');
+    // Decorative stepped forged-iron corner gusset plates along front & back corners
+    for (const s of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const zFace = sz > 0 ? 18 : -20;
+        const zIn = sz > 0 ? 16 : -18;
+        box(s * 21, 9, zIn, s * 26, 13, zFace, ironEdge, 'iron');
+        box(s * 21, 21, zIn, s * 26, 24, zFace, ironEdge, 'iron');
       }
     }
 
-    // Heavy antique brass front lock-escutcheon, keyhole recess & broken latch tongue
-    box(-5, 11, 14, 5, 20, 16, (x, y, z) => {
-      if (Math.abs(x) <= 1 && y >= 13 && y <= 17) return brassDeep(x, y, z);
-      if (Math.abs(x) === 5 || y === 20 || y === 11) return brassBright(x, y, z);
-      return brassMid(x, y, z);
-    }, 'brass');
-    // Dark keyhole slot inside escutcheon
-    box(-1, 15, 16, 1, 17, 16, ironDark, 'iron');
-    box(0, 13, 16, 0, 15, 16, ironDark, 'iron');
+    // Hollow out the interior cavity deeply for dark wet crimson maw
+    clearBox(-21, 12, -15, 21, 27, 13);
+    // Fleshy crimson inner throat walls, ribbed floor & plump upper gum ridge
+    box(-21, 11, -15, 21, 13, 13, (x, y, z) => ((x + z) % 4 === 0 ? gumMid(x, y, z) : gumDark(x, y, z)), 'skin_living');
+    box(-21, 14, -15, 21, 23, -12, gumDark, 'skin_living');
+    box(-21, 14, -15, -17, 23, 12, gumMid, 'skin_living');
+    box(17, 14, -15, 21, 23, 12, gumMid, 'skin_living');
+    // Plump scalloped crimson lower gum rim resting atop the iron chest rim
+    box(-21, 24, 12, 21, 28, 16, (x, y, z) => (y === 28 ? tongueMid(x, y, z) : gumMid(x, y, z)), 'skin_living');
+    box(-21, 24, -15, -17, 28, 14, gumMid, 'skin_living');
+    box(17, 24, -15, 21, 28, 14, gumMid, 'skin_living');
+    // Rear fleshy hinge sinew bridge connecting base maw into lid_jaw
+    box(-20, 22, -17, 20, 29, -13, gumDark, 'skin_living');
 
-    // Heavy forged iron side carry handles / rings giving crisp side silhouette
-    for (const s of [-1, 1]) {
-      box(s * 21, 13, -3, s * 22, 16, 3, ironDark, 'iron');
-      box(s * 22, 10, -4, s * 24, 15, -3, ironEdge, 'iron');
-      box(s * 22, 10, 3, s * 24, 15, 4, ironEdge, 'iron');
-      box(s * 23, 9, -3, s * 24, 10, 3, ironMid, 'iron');
-      // Small brass mounting boss
-      box(s * 21, 14, -1, s * 22, 15, 1, brassMid, 'brass');
+    // Heavy forged iron rear barrel hinges with gleaming brass pivot pins
+    for (const hx of [-15, 11]) {
+      box(hx, 25, -21, hx + 4, 30, -16, ironEdge, 'iron');
+      box(hx + 1, 27, -20, hx + 3, 29, -18, brassBright, 'brass');
     }
 
-    // Row of wicked carved ivory LOWER FANGS (`glaze`) bristling along front & side gums!
+    // Raised antique brass studs & rivets along all iron straps & corner gussets
+    for (const rx of [-24, -11, 11, 24]) {
+      for (const ry of [8, 15, 21, 25]) {
+        point(rx, ry, 19, brassBright, 'brass');
+        point(rx, ry, -21, brassMid, 'brass');
+      }
+    }
+    for (const s of [-1, 1]) {
+      for (const rz of [-15, -7, 1, 9, 14]) {
+        point(s * 27, 8, rz, brassBright, 'brass');
+        point(s * 27, 25, rz, brassBright, 'brass');
+      }
+    }
+
+    // Ornate multi-layered gothic brass front lock-escutcheon with filigree bevel & keyhole recess
+    box(-7, 13, 17, 7, 25, 19, (x, y, z) => {
+      if (Math.abs(x) === 7 || y === 25 || y === 13) return brassBright(x, y, z);
+      if (Math.abs(x) <= 2 && y >= 15 && y <= 22) return brassDeep(x, y, z);
+      return brassMid(x, y, z);
+    }, 'brass');
+    // Stepped gothic shield tip at bottom of escutcheon
+    box(-4, 11, 17, 4, 13, 19, brassBright, 'brass');
+    box(-2, 10, 18, 2, 11, 19, brassMid, 'brass');
+    // Recessed beveled keyhole slot
+    box(-1, 19, 19, 1, 21, 20, ironDark, 'iron');
+    box(0, 15, 19, 0, 19, 20, ironDark, 'iron');
+    // Corner brass bosses on lockplate
+    for (const [lx, ly] of [[-6, 24], [6, 24], [-6, 14], [6, 14]]) {
+      point(lx, ly, 20, brassBright, 'brass');
+    }
+
+    // Sculpted forged-iron side drop-ring carry handles mounted on antique brass rosette plates
+    for (const s of [-1, 1]) {
+      box(s * 26, 16, -4, s * 27, 20, 4, brassMid, 'brass');
+      box(s * 27, 17, -2, s * 28, 19, 2, brassBright, 'brass');
+      // Hanging forged drop-ring loop
+      box(s * 28, 12, -5, s * 30, 18, -4, ironEdge, 'iron');
+      box(s * 28, 12, 4, s * 30, 18, 5, ironEdge, 'iron');
+      box(s * 29, 11, -4, s * 30, 12, 4, ironMid, 'iron');
+      box(s * 28, 17, -4, s * 29, 18, 4, ironDark, 'iron');
+    }
+
+    // Staggered rows of razor-sharp carved ivory LOWER FANGS (`glaze`) curving slightly inward!
     const frontTeeth = [
-      [-14, 21, 12, -13.5, 28, 13.5, 1.8], // Huge left canine
-      [-10, 21, 12, -10, 26, 13, 1.3],
-      [-6, 21, 12, -6, 27, 13.5, 1.5],
-      [-2, 21, 12, -2, 25, 12.8, 1.2],
-      [2, 21, 12, 2, 25, 12.8, 1.2],
-      [6, 21, 12, 6, 27, 13.5, 1.5],
-      [10, 21, 12, 10, 26, 13, 1.3],
-      [14, 21, 12, 13.5, 28, 13.5, 1.8], // Huge right canine
+      [-18, 27, 15, -17.0, 36.5, 16.5, 2.2], // Colossal curved left lower canine
+      [-13, 27, 15, -13.0, 33.0, 15.8, 1.5],
+      [-8, 27, 15, -7.8, 34.8, 16.2, 1.8],
+      [-3, 27, 15, -3.0, 31.8, 15.5, 1.4],
+      [3, 27, 15, 3.0, 31.8, 15.5, 1.4],
+      [8, 27, 15, 7.8, 34.8, 16.2, 1.8],
+      [13, 27, 15, 13.0, 33.0, 15.8, 1.5],
+      [18, 27, 15, 17.0, 36.5, 16.5, 2.2], // Colossal curved right lower canine
     ];
     for (const [bx, by, bz, tx, ty, tz, rb] of frontTeeth) {
       cone(bx, by, bz, tx, ty, tz, rb, 0.45, fangColor, 'glaze');
     }
-    // Side rim lower fangs catching 3/4 and profile silhouettes
+    // Side-rim lower serrated fangs catching 3/4 and profile silhouettes
     for (const s of [-1, 1]) {
-      cone(s * 15, 21, 7, s * 15, 26, 7.5, 1.3, 0.45, fangColor, 'glaze');
-      cone(s * 15, 21, 2, s * 15, 25, 2.5, 1.2, 0.45, fangColor, 'glaze');
-      cone(s * 15, 21, -3, s * 15, 26, -3, 1.3, 0.45, fangColor, 'glaze');
+      cone(s * 19, 27, 10, s * 18.5, 33.5, 10.5, 1.6, 0.45, fangColor, 'glaze');
+      cone(s * 19, 27, 4, s * 18.5, 32.0, 4.5, 1.4, 0.45, fangColor, 'glaze');
+      cone(s * 19, 27, -2, s * 18.5, 33.0, -2.0, 1.5, 0.45, fangColor, 'glaze');
+      cone(s * 19, 27, -8, s * 18.5, 31.5, -8.0, 1.3, 0.45, fangColor, 'glaze');
     }
 
-    // Fleshy drool-bulges along base corners rooting down into pseudopod hips
+    // Fleshy muscular corner sockets erupting cleanly beneath iron chest base into the 4 pseudopod legs
     for (const s of [-1, 1]) {
-      for (const fz of [-10, 9]) {
-        ellipsoid(s * 18, 8, fz, 4.0, 3.6, 4.2, footDark, 'skin_living');
+      for (const fz of [-13, 11]) {
+        ellipsoid(s * 22, 10, fz, 4.8, 4.2, 4.8, footDark, 'skin_living');
       }
     }
   }, 'timber');
 
-  // 2. LID JAW ([0, 21, -13]) - Vaulted barrel-arch lid sprung open ~45 deg, lined inside
-  //    with crimson palate, twin glowing feral amber eyes (2 vox deep!), and hanging upper fangs!
-  part('lid_jaw', 'base_chest', [0, 21, -13], [-24, 18, -23], [24, 46, 14], ({ box, cone, point }) => {
-    const hingeY = 21;
-    const hingeZ = -13;
-    const alpha = 0.78; // ~45 deg sprung open facing front-downward cleanly
+  // 2. LID JAW ([0, 27, -17]) - Vaulted oak barrel lid sprung open ~46 deg, stepped iron hoops,
+  //    ornate brass clasp, ribbed crimson palate, deep-set lurking amber slit eyes & razor upper fangs!
+  part('lid_jaw', 'base_chest', [0, 27, -17], [-29, 23, -29], [29, 57, 18], ({ box, cone, point }) => {
+    const hingeY = 27;
+    const hingeZ = -17;
+    const alpha = 0.80; // ~46 deg sprung wide facing front-downward cleanly
     const cosA = Math.cos(alpha);
     const sinA = Math.sin(alpha);
     const toWorld = (u, v) => [
@@ -574,180 +663,194 @@ export function buildTreasureChestMimicVisual(ctx = {}) {
       hingeZ + u * cosA - v * sinA,
     ];
 
-    // Sculpt solid vaulted barrel lid across local lid length u in [0..26]
-    for (let u = 0; u <= 26; u += 0.5) {
-      const ut = u / 26;
-      const archH = 2.8 + 8.6 * Math.sin(Math.PI * ut); // Vaulted curved barrel top!
-      // Outer oak shell + iron end-bands + brass trim
-      for (let v = archH - 2.6; v <= archH; v += 0.6) {
+    // Sculpt solid vaulted barrel lid across local lid length u in [0..33]
+    for (let u = 0; u <= 33; u += 0.5) {
+      const ut = u / 33;
+      const archH = 3.2 + 10.8 * Math.sin(Math.PI * ut); // Sweeping curved gothic barrel arch
+      for (let v = archH - 3.0; v <= archH; v += 0.6) {
         const [wy, wz] = toWorld(u, v);
-        for (let x = -20; x <= 20; x += 1) {
-          const isSideBand = Math.abs(x) >= 17;
-          const isMidBand = Math.abs(x) >= 7 && Math.abs(x) <= 10;
-          const isEdgeTrim = u <= 2.2 || u >= 24.0;
+        for (let x = -25; x <= 25; x += 1) {
+          const isSideBand = Math.abs(x) >= 22;
+          const isMidBand = Math.abs(x) >= 9 && Math.abs(x) <= 13;
+          const isEdgeTrim = u <= 2.8 || u >= 30.2;
           if (isSideBand || isMidBand || isEdgeTrim) {
-            const c = isEdgeTrim || Math.abs(x) === 20 ? ironEdge(x, wy, wz) : ironMid(x, wy, wz);
-            point(x, wy, wz, c, 'iron');
+            const isRim = isEdgeTrim || Math.abs(x) === 25 || Math.abs(x) === 22 || Math.abs(x) === 9 || Math.abs(x) === 13;
+            point(x, wy, wz, isRim ? ironEdge(x, wy, wz) : ironMid(x, wy, wz), 'iron');
           } else {
-            const slat = Math.floor(u / 4.2) % 2 === 0 ? oakMid(x, wy, wz) : oakLight(x, wy, wz);
-            point(x, wy, wz, slat, 'timber');
+            const slatIdx = Math.floor(u / 4.5);
+            const isSeam = (u % 4.5) < 0.7;
+            const col = isSeam ? oakDeep(x, wy, wz) : ((slatIdx & 1) === 0 ? oakMid(x, wy, wz) : oakLight(x, wy, wz));
+            point(x, wy, wz, col, 'timber');
           }
         }
       }
 
-      // Vaulted arched side end-caps closing the barrel cheeks cleanly!
-      for (let v = 0; v <= archH - 0.5; v += 0.7) {
+      // Vaulted arched side end-caps closing the barrel cheeks cleanly with iron framing
+      for (let v = 0; v <= archH - 0.4; v += 0.7) {
         const [wy, wz] = toWorld(u, v);
         for (const s of [-1, 1]) {
-          const isBorder = v <= 1.2 || u <= 1.5 || u >= 24.5 || v >= archH - 2.0;
-          point(s * 20, wy, wz, isBorder ? ironDark(s * 20, wy, wz) : ironMid(s * 20, wy, wz), 'iron');
-          point(s * 19, wy, wz, isBorder ? ironMid(s * 19, wy, wz) : oakDeep(s * 19, wy, wz), 'timber');
-          point(s * 18, wy, wz, oakMid(s * 18, wy, wz), 'timber');
+          const isBorder = v <= 1.6 || u <= 2.0 || u >= 31.0 || v >= archH - 2.4;
+          point(s * 25, wy, wz, isBorder ? ironDark(s * 25, wy, wz) : ironMid(s * 25, wy, wz), 'iron');
+          point(s * 24, wy, wz, isBorder ? ironMid(s * 24, wy, wz) : oakDeep(s * 24, wy, wz), 'timber');
+          point(s * 23, wy, wz, oakMid(s * 23, wy, wz), 'timber');
         }
       }
 
-      // Deep crimson fleshy inner palate lining filling underside thickness v in [0..archH-2.4]
-      if (u >= 2 && u <= 25) {
-        const innerV = Math.max(0.5, archH - 3.6);
-        for (let v = innerV; v <= archH - 2.2; v += 0.7) {
+      // Deep ribbed crimson fleshy inner palate lining filling underside thickness
+      if (u >= 2 && u <= 32) {
+        const innerV = Math.max(0.6, archH - 4.4);
+        for (let v = innerV; v <= archH - 2.6; v += 0.7) {
           const [wy, wz] = toWorld(u, v);
-          for (let x = -17; x <= 17; x += 1) {
-            const c = v <= innerV + 1.0 && (Math.abs(x) % 5 === 0) ? gumMid(x, wy, wz) : gumDark(x, wy, wz);
-            point(x, wy, wz, c, 'skin_living');
+          for (let x = -21; x <= 21; x += 1) {
+            const isRib = v <= innerV + 1.1 && (Math.abs(x) % 5 === 0 || Math.floor(u) % 6 === 0);
+            point(x, wy, wz, isRib ? gumMid(x, wy, wz) : gumDark(x, wy, wz), 'skin_living');
           }
         }
       }
     }
 
-    // Thick crimson fleshy front inner rim lip along u = 24..26.5
-    for (let x = -17; x <= 17; x += 1) {
-      const [ly, lz] = toWorld(25.5, 1.4);
+    // Thick fleshy crimson front inner upper gum lip along u = 31..33.5
+    for (let x = -21; x <= 21; x += 1) {
+      const [ly, lz] = toWorld(32.2, 1.6);
       box(x, ly - 1, lz - 1, x, ly + 1, lz + 1, gumMid, 'skin_living');
     }
 
-    // Brass decorative top bands rivets + front hanging clasp tongue on the lid lip
-    for (const bx of [-18, -9, 9, 18]) {
-      for (const ru of [4, 13, 22]) {
-        const archR = 2.8 + 8.6 * Math.sin(Math.PI * (ru / 26));
-        const [ry, rz] = toWorld(ru, archR + 0.6);
+    // Raised antique brass rivets along top iron barrel hoops
+    for (const bx of [-23, -11, 11, 23]) {
+      for (const ru of [5, 12, 20, 28]) {
+        const archR = 3.2 + 10.8 * Math.sin(Math.PI * (ru / 33));
+        const [ry, rz] = toWorld(ru, archR + 0.7);
         point(bx, ry, rz, brassBright, 'brass');
       }
     }
-    // Front brass clasp lip overhanging the snout above the teeth
-    const [cy, cz] = toWorld(26.2, 3.6);
-    box(-4, cy - 1, cz, 4, cy + 2, cz + 2, brassMid, 'brass');
-    box(-2, cy - 3, cz + 1, 2, cy, cz + 2, brassBright, 'brass');
+    // Ornate front brass hasp clasp overhanging the upper snout lip
+    const [cy, cz] = toWorld(33.2, 4.2);
+    box(-5, cy - 1, cz, 5, cy + 3, cz + 2, (x, y, z) => (Math.abs(x) === 5 || y === cy + 3 ? brassBright(x, y, z) : brassMid(x, y, z)), 'brass');
+    box(-3, cy - 4, cz + 1, 3, cy, cz + 3, brassBright, 'brass');
+    box(-1, cy - 3, cz + 2, 1, cy - 1, cz + 3, brassDeep, 'brass');
 
-    // TWIN GLOWING FERAL AMBER EYES (`eye_cornea`, 2+ voxels deep in Z, even-aligned symmetric!)
-    // Tucked inside the shadowed vaulted upper lid facing straight out (+Z) with unobstructed sightline
+    // TWIN LURKING FERAL AMBER EYES (`eye_luminous`, 3+ voxels deep, even-aligned symmetric!)
+    // Deeply nestled beneath heavy furrowed crimson brow hoods inside the vaulted lid with unobstructed gaze!
     for (const s of [-1, 1]) {
-      const ex0 = s < 0 ? -11 : 7;
-      const ex1 = s < 0 ? -7 : 11;
-      // Heavy fleshy brow hood framing each glowing eye above & behind
-      box(ex0 - 1, 35, 0, ex1 + 1, 36, 4, gumDark, 'skin_living');
-      box(ex0 - 1, 30, -3, ex1 + 1, 35, 1, gumDark, 'skin_living');
-      // 3+ voxels deep luminous amber-gold iris & crisp vertical obsidian pupil slit
-      for (let ey = 31; ey <= 34; ey += 1) {
+      const ex0 = s < 0 ? -13 : 8;
+      const ex1 = s < 0 ? -8 : 13;
+      // Heavy furrowed fleshy brow hood & dark socket recess framing each lurking eye
+      box(ex0 - 1, 45, 0, ex1 + 1, 47, 5, gumDark, 'skin_living');
+      box(ex0 - 1, 39, -3, ex1 + 1, 45, 1, gumDark, 'skin_living');
+      box(ex0 - 1, 38, 0, ex1 + 1, 39, 4, gumMid, 'skin_living');
+      // 4-vox deep luminous amber-gold iris & razor-sharp vertical obsidian slit pupil + specular spark!
+      for (let ey = 40; ey <= 44; ey += 1) {
         for (let ex = ex0; ex <= ex1; ex += 1) {
           for (let ez = 1; ez <= 4; ez += 1) {
-            const isPupil = ex === s * 9 && ey >= 32 && ey <= 33;
-            const c = isPupil ? 0x1b0b02 : ey === 34 && ex === s * 8 ? 0xfff6b8 : ey >= 33 ? 0xffc633 : 0xe66f0c;
-            point(ex, ey, ez, c, 'eye_luminous');
+            const isSlit = (ex === s * 10 || ex === s * 11) && ey >= 41 && ey <= 43;
+            const isUpperLidShadow = ey === 44 && (ex === ex0 || ex === ex1);
+            const isGlint = ey === 43 && ex === s * 9 && ez === 4;
+            const c = isUpperLidShadow
+              ? 0x450b16
+              : isSlit
+                ? 0x160802
+                : isGlint
+                  ? 0xfff8c8
+                  : ey >= 43
+                    ? 0xffcf3d
+                    : 0xe6720c;
+            point(ex, ey, ez, c, isUpperLidShadow ? 'skin_living' : 'eye_luminous');
           }
         }
       }
     }
 
-    // Wicked hanging carved ivory UPPER FANGS (`glaze`) positioned to frame (never block!) the glowing eyes!
-    const [fyBase, fzBase] = toWorld(25.2, 0.8);
+    // Wicked hanging curved ivory UPPER FANGS (`glaze`) framing (never obscuring!) the lurking eyes!
+    const [fyBase, fzBase] = toWorld(32.0, 0.9);
     const upperTeeth = [
-      [-15, fyBase, fzBase, -15, fyBase - 9, fzBase + 1.5, 1.9], // Long left upper canine
-      [-12, fyBase, fzBase, -12, fyBase - 5, fzBase + 1.2, 1.3],
-      [-5, fyBase, fzBase, -5, fyBase - 8, fzBase + 1.5, 1.6],
-      [-2, fyBase, fzBase, -2, fyBase - 5, fzBase + 1.0, 1.2],
-      [2, fyBase, fzBase, 2, fyBase - 5, fzBase + 1.0, 1.2],
-      [5, fyBase, fzBase, 5, fyBase - 8, fzBase + 1.5, 1.6],
-      [12, fyBase, fzBase, 12, fyBase - 5, fzBase + 1.2, 1.3],
-      [15, fyBase, fzBase, 15, fyBase - 9, fzBase + 1.5, 1.9], // Long right upper canine
+      [-19, fyBase, fzBase, -18.5, fyBase - 11.5, fzBase + 1.8, 2.3], // Massive left upper canine
+      [-15, fyBase, fzBase, -15.0, fyBase - 6.5, fzBase + 1.4, 1.5],
+      [-6, fyBase, fzBase, -6.2, fyBase - 9.8, fzBase + 1.6, 1.8],
+      [-2, fyBase, fzBase, -2.0, fyBase - 6.2, fzBase + 1.2, 1.4],
+      [2, fyBase, fzBase, 2.0, fyBase - 6.2, fzBase + 1.2, 1.4],
+      [6, fyBase, fzBase, 6.2, fyBase - 9.8, fzBase + 1.6, 1.8],
+      [15, fyBase, fzBase, 15.0, fyBase - 6.5, fzBase + 1.4, 1.5],
+      [19, fyBase, fzBase, 18.5, fyBase - 11.5, fzBase + 1.8, 2.3], // Massive right upper canine
     ];
     for (const [bx, by, bz, tx, ty, tz, rb] of upperTeeth) {
       cone(bx, by, bz, tx, ty, tz, rb, 0.45, fangColor, 'glaze');
     }
-    // Upper side-rim fangs descending along the arched cheek edges
+    // Upper side-rim serrated fangs descending cleanly along the arched cheek edges
     for (const s of [-1, 1]) {
-      for (const su of [18, 12, 7]) {
-        const [sy, sz] = toWorld(su, 1.4);
-        cone(s * 16, sy, sz, s * 16, sy - 6, sz + 0.5, 1.3, 0.45, fangColor, 'glaze');
+      for (const su of [24, 18, 12, 7]) {
+        const [sy, sz] = toWorld(su, 1.6);
+        cone(s * 20, sy, sz, s * 19.5, sy - 7.5, sz + 0.6, 1.5, 0.45, fangColor, 'glaze');
       }
     }
   }, 'timber');
 
-  // 3. TONGUE_0 ([0, 12, -2]) - Thick muscular crimson tongue erupting over the lower fangs
-  part('tongue_0', 'base_chest', [0, 12, -2], [-9, 10, -7], [9, 25, 18], ({ sweep }) => {
+  // 3. TONGUE_0 ([0, 15, -3]) - Muscular ribbed crimson tongue erupting dramatically over the lower fangs
+  part('tongue_0', 'base_chest', [0, 15, -3], [-11, 12, -9], [11, 32, 23], ({ sweep }) => {
     sweep(
       [
-        [0, 12.5, -5, 6.2, 3.0, 4.5],
-        [0, 16.0, 2, 5.8, 2.8, 4.2],
-        [0.5, 20.5, 9, 5.2, 2.6, 3.8],
-        [1.2, 17.5, 16, 4.5, 2.2, 3.4],
+        [0, 15.5, -6, 7.6, 3.6, 5.4],
+        [0, 20.5, 2, 7.0, 3.3, 5.0],
+        [0.6, 26.2, 11, 6.2, 3.0, 4.6],
+        [1.6, 22.0, 20, 5.2, 2.6, 4.0],
       ],
       (x, y, z) => {
-        if (Math.abs(x - 0.5) <= 1.2 && y >= 17) return tongueDeep(x, y, z);
-        if (y >= 19.5) return tongueBright(x, y, z);
+        // Sculpted longitudinal central tongue groove & glossy top highlights
+        if (Math.abs(x - 0.6) <= 1.4 && y >= 21) return tongueDeep(x, y, z);
+        if (y >= 24.5 || (z >= 14 && y >= 22)) return tongueBright(x, y, z);
         return tongueMid(x, y, z);
       },
       'skin_living'
     );
   }, 'skin_living');
 
-  // 4. TONGUE_1 ([1, 17, 16]) - Curled whip-like glistening crimson tongue sweeping aside past keyhole
-  part('tongue_1', 'tongue_0', [1, 17, 16], [-4, 7, 13], [16, 24, 24], ({ sweep }) => {
+  // 4. TONGUE_1 ([2, 22, 20]) - Curled whip-like glistening crimson tongue coiling aside past lockplate
+  part('tongue_1', 'tongue_0', [2, 22, 20], [-5, 9, 16], [20, 31, 30], ({ sweep }) => {
     sweep(
       [
-        [1.2, 17.5, 15.5, 4.1, 2.2, 3.0],
-        [4.8, 12.2, 19.2, 3.4, 2.0, 2.8],
-        [9.6, 12.8, 21.0, 2.6, 1.8, 2.4],
-        [12.2, 17.8, 19.8, 2.0, 1.6, 2.0],
-        [10.2, 22.0, 18.2, 1.4, 1.3, 1.5],
+        [1.6, 22.0, 19.5, 4.8, 2.6, 3.6],
+        [6.0, 15.2, 24.2, 4.0, 2.3, 3.3],
+        [11.8, 16.0, 26.5, 3.1, 2.0, 2.8],
+        [15.2, 22.2, 25.0, 2.4, 1.8, 2.3],
+        [12.8, 27.6, 22.8, 1.6, 1.5, 1.7],
       ],
       (x, y, z) => {
-        if (z >= 19.5 && y >= 13.5) return tongueBright(x, y, z);
-        if (y <= 12.5) return tongueDeep(x, y, z);
+        if (z >= 24.5 && y >= 16.5) return tongueBright(x, y, z);
+        if (y <= 15.5) return tongueDeep(x, y, z);
         return tongueMid(x, y, z);
       },
       'skin_living'
     );
   }, 'skin_living');
 
-  // 5. FOUR SYMMETRIC STUBBY PSEUDOPOD FEET (robustly bridged to chest base + 3-vox grounded pads!)
+  // 5. FOUR SYMMETRIC ARTICULATED PSEUDOPOD FEET/TENDRILS (robustly bridged + 3-vox grounded clawed pads!)
   const feet = [
-    ['leg_FL_lower', -16, 10, -1, 1],
-    ['leg_FR_lower', 16, 10, 1, 1],
-    ['leg_BL_lower', -16, -10, -1, -1],
-    ['leg_BR_lower', 16, -10, 1, -1],
+    ['leg_FL_lower', -20, 12, -1, 1],
+    ['leg_FR_lower', 20, 12, 1, 1],
+    ['leg_BL_lower', -20, -13, -1, -1],
+    ['leg_BR_lower', 20, -13, 1, -1],
   ];
   for (const [fname, px, pz, sx, sz] of feet) {
-    const cx = px + sx * 2;
-    const cz = pz + sz * 1;
-    part(fname, 'base_chest', [px, 7, pz], [cx - 8, 0, cz - 8], [cx + 8, 11, cz + 8], ({ sweep, box }) => {
-      // Chunky fleshy mimic ankle bulging directly out of base_chest corner
+    const cx = px + sx * 3;
+    const cz = pz + sz * 2;
+    part(fname, 'base_chest', [px, 9, pz], [cx - 10, 0, cz - 10], [cx + 10, 14, cz + 10], ({ sweep, box }) => {
+      // Muscular fleshy mimic tendril-leg arching cleanly from base_chest corner recess down to floor
       sweep(
         [
-          [px, 9.5, pz, 4.0, 3.2, 4.0],
-          [px + sx * 1.8, 5.5, pz + sz * 1.0, 4.2, 3.0, 4.2],
-          [px + sx * 2.5, 2.2, pz + sz * 1.5, 4.4, 2.4, 4.4],
+          [px, 11.8, pz, 4.6, 3.8, 4.6],
+          [px + sx * 2.4, 7.0, pz + sz * 1.4, 4.8, 3.4, 4.8],
+          [px + sx * 3.4, 2.8, pz + sz * 2.0, 5.0, 2.8, 5.0],
         ],
-        (x, y, z) => (y <= 3 ? footDark(x, y, z) : footMid(x, y, z)),
+        (x, y, z) => (y <= 3.5 ? footDark(x, y, z) : footMid(x, y, z)),
         'skin_living'
       );
-      // Solid grounded fleshy palm pad centered at (px + sx*2.5, pz + sz*1.5), y = 0..2
-      const fx = Math.round(px + sx * 2.5);
-      const fz = Math.round(pz + sz * 1.5);
+      // Solid grounded fleshy palm pad centered at (px + sx*3.4, pz + sz*2.0), y = 0..2
+      const fx = Math.round(px + sx * 3.4);
+      const fz = Math.round(pz + sz * 2.0);
       box(fx - 4, 0, fz - 4, fx + 4, 2, fz + 4, footDark, 'skin_living');
-      // 3 symmetric splayed fleshy-clawed toes gripping the dungeon floor firmly
-      box(fx + sx * 3, 0, fz - 2, fx + sx * 5, 2, fz, footClaw, 'skin_living');
-      box(fx + sx * 2, 0, fz + sz * 2, fx + sx * 4, 2, fz + sz * 4, footClaw, 'skin_living');
-      box(fx - 1, 0, fz + sz * 3, fx + 1, 2, fz + sz * 5, footClaw, 'skin_living');
+      // 3 symmetric splayed fleshy-clawed gripping toes
+      box(fx + sx * 3, 0, fz - 2, fx + sx * 6, 2, fz, footClaw, 'skin_living');
+      box(fx + sx * 2, 0, fz + sz * 2, fx + sx * 5, 2, fz + sz * 5, footClaw, 'skin_living');
+      box(fx - 1, 0, fz + sz * 3, fx + 1, 2, fz + sz * 6, footClaw, 'skin_living');
     }, 'skin_living');
   }
 
