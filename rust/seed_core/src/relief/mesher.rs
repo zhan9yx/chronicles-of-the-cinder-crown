@@ -17,8 +17,6 @@
 //! - Deterministic Godot 4 clockwise front-face winding (`dot(cross(v1 - v0, v2 - v0), normal) < 0`)
 //!   and canonical SHA-256 [`MeshPacket`] digest sealing.
 
-use std::collections::BTreeMap;
-
 #[path = "refined_surface.rs"]
 pub mod refined_surface;
 
@@ -398,17 +396,12 @@ pub fn mesh_tile_with_options(
     // AO probe vertical thickness scales with cell size (at least 0.25 m).
     let ao_probe_q = Q(cell_q.0.max(500));
 
-    // Collect horizontal slices (`+Y` and `-Y`) keyed by quantized elevation `y_q` so greedy
-    // 2D merging operates deterministically across coplanar cells.
-    let mut top_slices: BTreeMap<i64, Vec<Option<HorizFaceCell>>> = BTreeMap::new();
-    let mut bot_slices: BTreeMap<i64, Vec<Option<HorizFaceCell>>> = BTreeMap::new();
-
-    // Collect vertical side-wall strips grouped by `(side_dir, plane_idx, lo_q, hi_q)` so
-    // coplanar adjacent wall segments merge horizontally into long crisp quads.
-    let mut side_slices: BTreeMap<(SideDir, u32, i64, i64), Vec<Option<SideFaceCell>>> =
-        BTreeMap::new();
-
+    // Collect horizontal slices (`+Y` and `-Y`) and vertical side strips in compact sparse Vecs
+    // (avoiding per-distinct-elevation dense `vec![None; n * n]` allocations on sloped terrain).
     let slice_len = (n as usize) * (n as usize);
+    let mut top_entries: Vec<SparseHorizEntry> = Vec::with_capacity(slice_len);
+    let mut bot_entries: Vec<SparseHorizEntry> = Vec::new();
+    let mut side_entries: Vec<SparseSideEntry> = Vec::with_capacity(slice_len);
 
     for lz in 0..n {
         for lx in 0..n {
@@ -449,15 +442,16 @@ pub fn mesh_tile_with_options(
                         ([0u8; 4], [1.0f32; 4])
                     };
                     let key = MergeKey::new(span.material, ao_levels, custom0, custom1);
-                    let entry = top_slices
-                        .entry(span.hi_q.0)
-                        .or_insert_with(|| vec![None; slice_len]);
-                    entry[idx] = Some(HorizFaceCell {
-                        key,
-                        material: span.material,
-                        ao_vals,
-                        custom0,
-                        custom1,
+                    top_entries.push(SparseHorizEntry {
+                        y_raw: span.hi_q.0,
+                        idx: idx as u32,
+                        cell: HorizFaceCell {
+                            key,
+                            material: span.material,
+                            ao_vals,
+                            custom0,
+                            custom1,
+                        },
                     });
                 }
 
@@ -486,15 +480,16 @@ pub fn mesh_tile_with_options(
                         ([0u8; 4], [1.0f32; 4])
                     };
                     let key = MergeKey::new(span.material, ao_levels, custom0, custom1);
-                    let entry = bot_slices
-                        .entry(span.lo_q.0)
-                        .or_insert_with(|| vec![None; slice_len]);
-                    entry[idx] = Some(HorizFaceCell {
-                        key,
-                        material: span.material,
-                        ao_vals,
-                        custom0,
-                        custom1,
+                    bot_entries.push(SparseHorizEntry {
+                        y_raw: span.lo_q.0,
+                        idx: idx as u32,
+                        cell: HorizFaceCell {
+                            key,
+                            material: span.material,
+                            ao_vals,
+                            custom0,
+                            custom1,
+                        },
                     });
                 }
             }
@@ -538,31 +533,49 @@ pub fn mesh_tile_with_options(
                         ([0u8; 4], [1.0f32; 4])
                     };
                     let key = MergeKey::new(exp.material, ao_levels, custom0, custom1);
-                    let row = side_slices
-                        .entry((dir, plane_idx, exp.lo_q.0, exp.hi_q.0))
-                        .or_insert_with(|| vec![None; n as usize]);
-                    row[run_idx as usize] = Some(SideFaceCell {
-                        key,
-                        material: exp.material,
-                        ao_vals,
-                        custom0,
-                        custom1,
+                    side_entries.push(SparseSideEntry {
+                        dir,
+                        plane_idx,
+                        lo_raw: exp.lo_q.0,
+                        hi_raw: exp.hi_q.0,
+                        run_idx,
+                        cell: SideFaceCell {
+                            key,
+                            material: exp.material,
+                            ao_vals,
+                            custom0,
+                            custom1,
+                        },
                     });
                 }
             }
         }
     }
 
+    // Sort sparse slices in canonical deterministic order matching `BTreeMap` elevation / plane keys.
+    sort_and_compact_horiz(&mut top_entries);
+    sort_and_compact_horiz(&mut bot_entries);
+    sort_and_compact_sides(&mut side_entries);
+
     // Emit merged quads into visual buffers AND single-source-of-truth `collider_tris`.
     let est_quads = (stats.raw_quad_count() / 2).max(16);
     let mut builder = MeshBuilder::with_capacity(est_quads);
+    // Single reusable horizontal slice scratch grid (allocated lazily only when a slice has >= 2 cells).
+    let mut horiz_scratch: Vec<Option<HorizFaceCell>> = Vec::new();
 
     // Emit +Y top slices.
-    for (y_raw, slice) in &top_slices {
-        let y = Q(*y_raw).to_meters_f32();
-        let emitted = emit_horizontal_slice(
+    let mut cursor = 0usize;
+    while cursor < top_entries.len() {
+        let y_raw = top_entries[cursor].y_raw;
+        let mut end = cursor + 1;
+        while end < top_entries.len() && top_entries[end].y_raw == y_raw {
+            end += 1;
+        }
+        let y = Q(y_raw).to_meters_f32();
+        let emitted = emit_horizontal_slice_sparse(
             &mut builder,
-            slice,
+            &top_entries[cursor..end],
+            &mut horiz_scratch,
             n,
             cs,
             y,
@@ -570,14 +583,22 @@ pub fn mesh_tile_with_options(
             options.greedy_merge,
         );
         stats.merged_top_quads += emitted;
+        cursor = end;
     }
 
     // Emit -Y underside slices.
-    for (y_raw, slice) in &bot_slices {
-        let y = Q(*y_raw).to_meters_f32();
-        let emitted = emit_horizontal_slice(
+    cursor = 0;
+    while cursor < bot_entries.len() {
+        let y_raw = bot_entries[cursor].y_raw;
+        let mut end = cursor + 1;
+        while end < bot_entries.len() && bot_entries[end].y_raw == y_raw {
+            end += 1;
+        }
+        let y = Q(y_raw).to_meters_f32();
+        let emitted = emit_horizontal_slice_sparse(
             &mut builder,
-            slice,
+            &bot_entries[cursor..end],
+            &mut horiz_scratch,
             n,
             cs,
             y,
@@ -585,23 +606,36 @@ pub fn mesh_tile_with_options(
             options.greedy_merge,
         );
         stats.merged_bottom_quads += emitted;
+        cursor = end;
     }
 
-    // Emit ±X / ±Z side wall slices.
-    for ((dir, plane_idx, lo_raw, hi_raw), row) in &side_slices {
-        let y_lo = Q(*lo_raw).to_meters_f32();
-        let y_hi = Q(*hi_raw).to_meters_f32();
-        let emitted = emit_side_row(
+    // Emit ±X / ±Z side wall slices directly from compact sorted sparse runs.
+    cursor = 0;
+    while cursor < side_entries.len() {
+        let head = side_entries[cursor];
+        let mut end = cursor + 1;
+        while end < side_entries.len()
+            && side_entries[end].dir == head.dir
+            && side_entries[end].plane_idx == head.plane_idx
+            && side_entries[end].lo_raw == head.lo_raw
+            && side_entries[end].hi_raw == head.hi_raw
+        {
+            end += 1;
+        }
+        let y_lo = Q(head.lo_raw).to_meters_f32();
+        let y_hi = Q(head.hi_raw).to_meters_f32();
+        let emitted = emit_side_row_sparse(
             &mut builder,
-            row,
-            *dir,
-            *plane_idx,
+            &side_entries[cursor..end],
+            head.dir,
+            head.plane_idx,
             cs,
             y_lo,
             y_hi,
             options.greedy_merge,
         );
         stats.merged_side_quads += emitted;
+        cursor = end;
     }
 
     stats.visual_triangles = builder.indices.len() / 3;
@@ -1101,12 +1135,72 @@ struct HorizFaceCell {
 }
 
 #[derive(Clone, Copy)]
+struct SparseHorizEntry {
+    y_raw: i64,
+    idx: u32,
+    cell: HorizFaceCell,
+}
+
+#[derive(Clone, Copy)]
 struct SideFaceCell {
     key: MergeKey,
     material: ReliefMaterialId,
     ao_vals: [f32; 4],
     custom0: [f32; 4],
     custom1: [f32; 4],
+}
+
+#[derive(Clone, Copy)]
+struct SparseSideEntry {
+    dir: SideDir,
+    plane_idx: u32,
+    lo_raw: i64,
+    hi_raw: i64,
+    run_idx: u32,
+    cell: SideFaceCell,
+}
+
+fn sort_and_compact_horiz(entries: &mut Vec<SparseHorizEntry>) {
+    if entries.len() <= 1 {
+        return;
+    }
+    entries.sort_by_key(|e| (e.y_raw, e.idx));
+    let mut write = 0usize;
+    for read in 1..entries.len() {
+        if entries[write].y_raw == entries[read].y_raw && entries[write].idx == entries[read].idx {
+            entries[write] = entries[read];
+        } else {
+            write += 1;
+            if write != read {
+                entries[write] = entries[read];
+            }
+        }
+    }
+    entries.truncate(write + 1);
+}
+
+fn sort_and_compact_sides(entries: &mut Vec<SparseSideEntry>) {
+    if entries.len() <= 1 {
+        return;
+    }
+    entries.sort_by_key(|e| (e.dir, e.plane_idx, e.lo_raw, e.hi_raw, e.run_idx));
+    let mut write = 0usize;
+    for read in 1..entries.len() {
+        let same = entries[write].dir == entries[read].dir
+            && entries[write].plane_idx == entries[read].plane_idx
+            && entries[write].lo_raw == entries[read].lo_raw
+            && entries[write].hi_raw == entries[read].hi_raw
+            && entries[write].run_idx == entries[read].run_idx;
+        if same {
+            entries[write] = entries[read];
+        } else {
+            write += 1;
+            if write != read {
+                entries[write] = entries[read];
+            }
+        }
+    }
+    entries.truncate(write + 1);
 }
 
 struct MeshBuilder {
@@ -1177,10 +1271,59 @@ impl MeshBuilder {
     }
 }
 
-/// Perform lossless 2D greedy quad merging over one horizontal elevation slice (`+Y` or `-Y`).
-fn emit_horizontal_slice(
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn push_horizontal_quad(
     builder: &mut MeshBuilder,
-    slice: &[Option<HorizFaceCell>],
+    cell: HorizFaceCell,
+    normal: [f32; 3],
+    x0: usize,
+    z0: usize,
+    w: usize,
+    h: usize,
+    cs: f32,
+    y: f32,
+    is_top: bool,
+) {
+    let px0 = (x0 as f32) * cs;
+    let px1 = ((x0 + w) as f32) * cs;
+    let pz0 = (z0 as f32) * cs;
+    let pz1 = ((z0 + h) as f32) * cs;
+
+    let (verts, uvs) = if is_top {
+        (
+            [
+                [px0, y, pz0],
+                [px1, y, pz0],
+                [px1, y, pz1],
+                [px0, y, pz1],
+            ],
+            [[px0, pz0], [px1, pz0], [px1, pz1], [px0, pz1]],
+        )
+    } else {
+        // Underside (-Y) CW winding when viewed from below.
+        (
+            [
+                [px0, y, pz0],
+                [px0, y, pz1],
+                [px1, y, pz1],
+                [px1, y, pz0],
+            ],
+            [[px0, pz0], [px0, pz1], [px1, pz1], [px1, pz0]],
+        )
+    };
+
+    let rgb = material_base_rgb(cell.material, normal);
+    builder.push_quad(verts, normal, uvs, rgb, cell.ao_vals, cell.custom0, cell.custom1);
+}
+
+/// Perform lossless 2D greedy quad merging over one horizontal elevation slice (`+Y` or `-Y`)
+/// using compact sparse entries and a single reused scratch grid (zero per-slice allocations).
+#[allow(clippy::too_many_arguments)]
+fn emit_horizontal_slice_sparse(
+    builder: &mut MeshBuilder,
+    group: &[SparseHorizEntry],
+    scratch: &mut Vec<Option<HorizFaceCell>>,
     n: u32,
     cs: f32,
     y: f32,
@@ -1188,108 +1331,90 @@ fn emit_horizontal_slice(
     greedy: bool,
 ) -> usize {
     let nu = n as usize;
-    let mut visited = vec![false; nu * nu];
     let normal = if is_top {
         [0.0, 1.0, 0.0]
     } else {
         [0.0, -1.0, 0.0]
     };
-    let mut quad_count = 0usize;
 
-    for z0 in 0..nu {
-        for x0 in 0..nu {
-            let start_idx = z0 * nu + x0;
-            if visited[start_idx] {
-                continue;
-            }
-            let Some(cell) = slice[start_idx] else {
-                continue;
-            };
-
-            let mut w = 1usize;
-            let mut h = 1usize;
-
-            if greedy {
-                if cell.key.ao_const_along_x(is_top) {
-                    while x0 + w < nu {
-                        let idx = z0 * nu + (x0 + w);
-                        if visited[idx] {
-                            break;
-                        }
-                        if let Some(next) = slice[idx] {
-                            if next.key == cell.key {
-                                w += 1;
-                                continue;
-                            }
-                        }
-                        break;
-                    }
-                }
-                if cell.key.ao_const_along_z(is_top) {
-                    'grow_z: while z0 + h < nu {
-                        for dx in 0..w {
-                            let idx = (z0 + h) * nu + (x0 + dx);
-                            if visited[idx] {
-                                break 'grow_z;
-                            }
-                            match slice[idx] {
-                                Some(next) if next.key == cell.key => {}
-                                _ => break 'grow_z,
-                            }
-                        }
-                        h += 1;
-                    }
-                }
-            }
-
-            for dz in 0..h {
-                for dx in 0..w {
-                    visited[(z0 + dz) * nu + (x0 + dx)] = true;
-                }
-            }
-
-            let px0 = (x0 as f32) * cs;
-            let px1 = ((x0 + w) as f32) * cs;
-            let pz0 = (z0 as f32) * cs;
-            let pz1 = ((z0 + h) as f32) * cs;
-
-            let (verts, uvs) = if is_top {
-                (
-                    [
-                        [px0, y, pz0],
-                        [px1, y, pz0],
-                        [px1, y, pz1],
-                        [px0, y, pz1],
-                    ],
-                    [[px0, pz0], [px1, pz0], [px1, pz1], [px0, pz1]],
-                )
-            } else {
-                // Underside (-Y) CW winding when viewed from below.
-                (
-                    [
-                        [px0, y, pz0],
-                        [px0, y, pz1],
-                        [px1, y, pz1],
-                        [px1, y, pz0],
-                    ],
-                    [[px0, pz0], [px0, pz1], [px1, pz1], [px1, pz0]],
-                )
-            };
-
-            let rgb = material_base_rgb(cell.material, normal);
-            builder.push_quad(verts, normal, uvs, rgb, cell.ao_vals, cell.custom0, cell.custom1);
-            quad_count += 1;
+    // Fast path: single-cell slices (common on sloped terrain) or non-greedy mode emit directly
+    // without touching the dense scratch grid.
+    if group.len() == 1 || !greedy {
+        for entry in group {
+            let idx = entry.idx as usize;
+            let z0 = idx / nu;
+            let x0 = idx % nu;
+            push_horizontal_quad(builder, entry.cell, normal, x0, z0, 1, 1, cs, y, is_top);
         }
+        return group.len();
+    }
+
+    let slice_len = nu * nu;
+    if scratch.len() < slice_len {
+        scratch.resize(slice_len, None);
+    }
+
+    for entry in group {
+        scratch[entry.idx as usize] = Some(entry.cell);
+    }
+
+    let mut quad_count = 0usize;
+    for entry in group {
+        let start_idx = entry.idx as usize;
+        let Some(cell) = scratch[start_idx] else {
+            continue;
+        };
+        let z0 = start_idx / nu;
+        let x0 = start_idx % nu;
+
+        let mut w = 1usize;
+        let mut h = 1usize;
+
+        if cell.key.ao_const_along_x(is_top) {
+            while x0 + w < nu {
+                let idx = z0 * nu + (x0 + w);
+                if let Some(next) = scratch[idx] {
+                    if next.key == cell.key {
+                        w += 1;
+                        continue;
+                    }
+                }
+                break;
+            }
+        }
+        if cell.key.ao_const_along_z(is_top) {
+            'grow_z: while z0 + h < nu {
+                for dx in 0..w {
+                    let idx = (z0 + h) * nu + (x0 + dx);
+                    match scratch[idx] {
+                        Some(next) if next.key == cell.key => {}
+                        _ => break 'grow_z,
+                    }
+                }
+                h += 1;
+            }
+        }
+
+        // Clearing consumed slots marks them visited AND leaves `scratch` all-`None` for the next slice.
+        for dz in 0..h {
+            for dx in 0..w {
+                scratch[(z0 + dz) * nu + (x0 + dx)] = None;
+            }
+        }
+
+        push_horizontal_quad(builder, cell, normal, x0, z0, w, h, cs, y, is_top);
+        quad_count += 1;
     }
 
     quad_count
 }
 
-/// Perform lossless 1D horizontal run merging along a coplanar vertical wall strip.
+/// Perform lossless 1D horizontal run merging along a coplanar vertical wall strip directly from
+/// sorted sparse entries (zero dense `vec![None; n]` allocations).
 #[allow(clippy::too_many_arguments)]
-fn emit_side_row(
+fn emit_side_row_sparse(
     builder: &mut MeshBuilder,
-    row: &[Option<SideFaceCell>],
+    group: &[SparseSideEntry],
     dir: SideDir,
     plane_idx: u32,
     cs: f32,
@@ -1297,33 +1422,29 @@ fn emit_side_row(
     y_hi: f32,
     greedy: bool,
 ) -> usize {
-    let n = row.len();
     let normal = dir.normal();
     let plane_coord = (plane_idx as f32) * cs;
     let mut quad_count = 0usize;
-    let mut i = 0usize;
+    let mut g = 0usize;
 
-    while i < n {
-        let Some(cell) = row[i] else {
-            i += 1;
-            continue;
-        };
+    while g < group.len() {
+        let start_run = group[g].run_idx as usize;
+        let cell = group[g].cell;
 
         let mut run = 1usize;
         if greedy && cell.key.ao_const_along_side_run() {
-            while i + run < n {
-                if let Some(next) = row[i + run] {
-                    if next.key == cell.key {
-                        run += 1;
-                        continue;
-                    }
+            while g + run < group.len() {
+                let next = group[g + run];
+                if next.run_idx as usize == start_run + run && next.cell.key == cell.key {
+                    run += 1;
+                } else {
+                    break;
                 }
-                break;
             }
         }
 
-        let r0 = (i as f32) * cs;
-        let r1 = ((i + run) as f32) * cs;
+        let r0 = (start_run as f32) * cs;
+        let r1 = ((start_run + run) as f32) * cs;
 
         let (verts, uvs) = match dir {
             SideDir::West => (
@@ -1367,7 +1488,7 @@ fn emit_side_row(
         let rgb = material_base_rgb(cell.material, normal);
         builder.push_quad(verts, normal, uvs, rgb, cell.ao_vals, cell.custom0, cell.custom1);
         quad_count += 1;
-        i += run;
+        g += run;
     }
 
     quad_count

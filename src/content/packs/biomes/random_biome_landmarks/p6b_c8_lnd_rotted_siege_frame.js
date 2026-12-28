@@ -15,7 +15,8 @@
  * - `crystal`      : warm scavenger lantern tucked beneath the suspended ram shelter (`emissive_rune`)
  */
 
-import { grid, paint, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c8_lnd_rotted_siege_frame';
 
@@ -162,17 +163,20 @@ function sculptSiegeWheel(g, cx, cy, cz, radius, brokenTop, pal) {
         const isHub = d <= 3.5;
         const isSpoke = Math.abs(dy) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 1.2;
         if (isTire || isHub) {
-          setV(g, cx + dx, y, cz + dz, isTire ? pal.rustIron : pal.darkIron, 'metallic_forged');
+          setV(g, cx + dx, y, cz + dz, isTire ? pal.rustIron : pal.darkIron, 'forged_metal');
         } else if (d >= radius - 4.0 || isSpoke) {
-          setV(g, cx + dx, y, cz + dz, pal.rottedOak, 1);
+          setV(g, cx + dx, y, cz + dz, pal.rottedOak, 'timber');
         }
       }
     }
   }
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(GRID_W, GRID_H, GRID_D, VS);
+export function build(idOrCtx = entryId, maybeCtx = {}) {
+  const isStr = typeof idOrCtx === 'string';
+  const id = isStr && idOrCtx.trim() ? idOrCtx : entryId;
+  const ctx = (isStr ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['timber'] });
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const isLod1 = lodLevel >= 1;
 
@@ -201,7 +205,7 @@ export function build(id = entryId, ctx = {}) {
       for (let y = 0; y <= moundH; y += 1) {
         const isTop = y === moundH;
         const isMoss = isTop && ((dx * 7 + dz * 11) & 7) === 0;
-        setV(g, CX + dx, y, CZ + dz, isMoss ? pal.mossGreen : (isTop ? pal.mudMid : pal.mudDark), 1);
+        setV(g, CX + dx, y, CZ + dz, isMoss ? pal.mossGreen : (isTop ? pal.mudMid : pal.mudDark), isMoss ? 'foliage' : 'soil');
       }
     }
   }
@@ -213,27 +217,27 @@ export function build(id = entryId, ctx = {}) {
   sculptSiegeWheel(g, 84, 12, 88, 12, false, pal);
 
   // Heavy oak axles & longitudinal chassis sill beams (y = 10..17)
-  fillBox(g, 18, 10, 26, 86, 15, 31, pal.rottedOak, 1);
-  fillBox(g, 18, 10, 85, 86, 15, 90, pal.rottedOak, 1);
-  fillBox(g, 24, 12, 16, 30, 18, 100, pal.weatheredBeam, 1);
-  fillBox(g, 74, 12, 16, 80, 18, 100, pal.weatheredBeam, 1);
+  fillBox(g, 18, 10, 26, 86, 15, 31, pal.rottedOak, 'timber');
+  fillBox(g, 18, 10, 85, 86, 15, 90, pal.rottedOak, 'timber');
+  fillBox(g, 24, 12, 16, 30, 18, 100, pal.weatheredBeam, 'timber');
+  fillBox(g, 74, 12, 16, 80, 18, 100, pal.weatheredBeam, 'timber');
   // Transverse oak deck beams & iron corner straps
   for (const tz of [20, 44, 68, 94]) {
-    fillBox(g, 24, 15, tz - 2, 80, 19, tz + 2, pal.rottedOak, 1);
-    fillBox(g, 23, 12, tz - 2, 31, 19, tz + 2, pal.rustIron, 'metallic_forged');
-    fillBox(g, 73, 12, tz - 2, 81, 19, tz + 2, pal.rustIron, 'metallic_forged');
+    fillBox(g, 24, 15, tz - 2, 80, 19, tz + 2, pal.rottedOak, 'timber');
+    fillBox(g, 23, 12, tz - 2, 31, 19, tz + 2, pal.rustIron, 'forged_metal');
+    fillBox(g, 73, 12, tz - 2, 81, 19, tz + 2, pal.rustIron, 'forged_metal');
   }
 
   // 3. Three pairs of slanted A-frame siege trestle posts & overhead ridge beam (y = 18..76)
   for (const pz of [24, 58, 90]) {
-    strand(g, [[27, 18, pz], [40, 56, pz], [CX, 74, pz]], pal.weatheredBeam, 2.8);
-    strand(g, [[77, 18, pz], [64, 56, pz], [CX, 74, pz]], pal.weatheredBeam, 2.8);
+    strand(g, [[27, 18, pz], [40, 56, pz], [CX, 74, pz]], pal.weatheredBeam, 2.8, 'timber');
+    strand(g, [[77, 18, pz], [64, 56, pz], [CX, 74, pz]], pal.weatheredBeam, 2.8, 'timber');
     // Horizontal collar tie & iron apex bracket
-    fillBox(g, 37, 50, pz - 2, 67, 54, pz + 2, pal.rottedOak, 1);
-    fillBox(g, CX - 4, 70, pz - 3, CX + 4, 77, pz + 3, pal.rustIron, 'metallic_forged');
+    fillBox(g, 37, 50, pz - 2, 67, 54, pz + 2, pal.rottedOak, 'timber');
+    fillBox(g, CX - 4, 70, pz - 3, CX + 4, 77, pz + 3, pal.rustIron, 'forged_metal');
   }
   // Heavy longitudinal oak ridge beam (y = 72..78, z = 18..96)
-  fillBox(g, CX - 3, 72, 18, CX + 3, 78, 96, pal.rottedOak, 1);
+  fillBox(g, CX - 3, 72, 18, CX + 3, 78, 96, pal.rottedOak, 'timber');
 
   // 4. Partially collapsed pitched oak pent-roof shelter planking (gaps & splintered boards)
   for (let z = 20; z <= 94; z += 1) {
@@ -244,19 +248,21 @@ export function build(id = entryId, ctx = {}) {
       const ry = 76 - step * 2;
       const rxOff = 4 + Math.round(step * 1.25);
       if (!westBreach || step < 5 || step > 15) {
-        const fn = (z % 7 === 0) ? pal.mossGreen : (step % 4 === 0 ? pal.paleSplinter : pal.rottedOak);
-        fillBox(g, CX - rxOff - 1, ry, z, CX - rxOff + 1, ry + 1, z, fn, 1);
+        const isMoss = z % 7 === 0;
+        const fn = isMoss ? pal.mossGreen : (step % 4 === 0 ? pal.paleSplinter : pal.rottedOak);
+        fillBox(g, CX - rxOff - 1, ry, z, CX - rxOff + 1, ry + 1, z, fn, isMoss ? 'foliage' : 'timber');
       }
       if (!eastBreach || step < 6) {
-        const fn = (z % 9 === 0) ? pal.mossGreen : (step % 5 === 0 ? pal.paleSplinter : pal.weatheredBeam);
-        fillBox(g, CX + rxOff - 1, ry, z, CX + rxOff + 1, ry + 1, z, fn, 1);
+        const isMoss = z % 9 === 0;
+        const fn = isMoss ? pal.mossGreen : (step % 5 === 0 ? pal.paleSplinter : pal.weatheredBeam);
+        fillBox(g, CX + rxOff - 1, ry, z, CX + rxOff + 1, ry + 1, z, fn, isMoss ? 'foliage' : 'timber');
       }
     }
   }
 
   // 5. Suspended iron-shod oak battering ram hanging crookedly from ridge chains
-  strand(g, [[CX, 72, 36], [CX, 38, 36]], pal.rustIron, 1.5, 'metallic_forged');
-  strand(g, [[CX, 72, 76], [CX, 32, 76]], pal.rustIron, 1.5, 'metallic_forged');
+  strand(g, [[CX, 72, 36], [CX, 38, 36]], pal.rustIron, 1.5, 'forged_metal');
+  strand(g, [[CX, 72, 76], [CX, 32, 76]], pal.rustIron, 1.5, 'forged_metal');
   // Massive slightly tilted oak ram timber log (z = 24..102)
   for (let z = 24; z <= 98; z += 1) {
     const t = (z - 24) / 74;
@@ -265,32 +271,34 @@ export function build(id = entryId, ctx = {}) {
     for (let dy = -5; dy <= 5; dy += 1) {
       for (let dx = -5; dx <= 5; dx += 1) {
         if (dx * dx + dy * dy <= 27) {
-          setV(g, CX + dx, ry + dy, z, isBand ? pal.rustIron : pal.weatheredBeam, isBand ? 'metallic_forged' : 1);
+          setV(g, CX + dx, ry + dy, z, isBand ? pal.rustIron : pal.weatheredBeam, isBand ? 'forged_metal' : 'timber');
         }
       }
     }
   }
   // Scarred cast-iron ram head capped onto front (+Z) nose (z = 97..106)
-  fillBox(g, CX - 6, 25, 97, CX + 6, 37, 105, pal.darkIron, 'metallic_forged');
-  fillBox(g, CX - 5, 27, 105, CX + 5, 35, 108, pal.rustIron, 'metallic_forged');
-  fillBox(g, CX - 2, 29, 108, CX + 2, 33, 109, pal.agedBrass, 'metallic_forged');
+  fillBox(g, CX - 6, 25, 97, CX + 6, 37, 105, pal.darkIron, 'iron');
+  fillBox(g, CX - 5, 27, 105, CX + 5, 35, 108, pal.rustIron, 'forged_metal');
+  fillBox(g, CX - 2, 29, 108, CX + 2, 33, 109, pal.agedBrass, 'brass');
 
   // 6. Creeping wild vine cords wrapping frame + scavenger salvage crate & small shelter lantern
   if (!isLod1) {
-    strand(g, [[26, 4, 24], [30, 26, 24], [36, 46, 26], [46, 68, 28]], pal.vineCord, 1.4);
-    strand(g, [[78, 4, 88], [72, 28, 86], [66, 52, 84], [54, 74, 80]], pal.vineCord, 1.4);
+    strand(g, [[26, 4, 24], [30, 26, 24], [36, 46, 26], [46, 68, 28]], pal.vineCord, 1.4, 'foliage');
+    strand(g, [[78, 4, 88], [72, 28, 86], [66, 52, 84], [54, 74, 80]], pal.vineCord, 1.4, 'foliage');
   }
   // Salvage iron-bound crate & warm lantern tucked under sheltered chassis
-  fillBox(g, 38, 6, 66, 48, 15, 76, pal.weatheredBeam, 1);
-  fillBox(g, 38, 9, 66, 48, 10, 76, pal.rustIron, 'metallic_forged');
-  fillBox(g, 41, 16, 69, 45, 17, 73, pal.darkIron, 'metallic_forged');
+  fillBox(g, 38, 6, 66, 48, 15, 76, pal.weatheredBeam, 'timber');
+  fillBox(g, 38, 9, 66, 48, 10, 76, pal.rustIron, 'forged_metal');
+  fillBox(g, 41, 16, 69, 45, 17, 73, pal.darkIron, 'iron');
   fillBox(g, 42, 18, 70, 44, 21, 72, pal.lanternGlow, 'emissive_rune');
-  fillBox(g, 41, 22, 69, 45, 23, 73, pal.darkIron, 'metallic_forged');
+  fillBox(g, 41, 22, 69, 45, 23, 73, pal.darkIron, 'iron');
 
   ctx?.inspectGrid?.(g, 'root');
 
-  return finish(id, __w25bTagGrid(g, __W25B_RULES),
-    { ...ctx, lodLevel },
+  return finish(
+    id,
+    g,
+    { ...ctx, lodLevel, inspectGrid: undefined },
     {
       roughness: 0.85,
       metalness: 0.25,
@@ -306,89 +314,3 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
-
-
-
-
-function __w25bClassifyColor(rgb, rules) {
-  const r = (rgb >> 16) & 255;
-  const g = (rgb >> 8) & 255;
-  const b = rgb & 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  const s = max === 0 ? 0 : d / max;
-  const v = max / 255;
-  let h = 0;
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
-  }
-  for (const rule of rules) {
-    if (rule(r, g, b, h, s, v)) return rule.key;
-  }
-  return rules.fallback;
-}
-function __w25bTagGrid(gridObj, rules) {
-  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
-  const newKeys = [];
-  const keyToId = new Map();
-  const getId = (k) => {
-    if (keyToId.has(k)) return keyToId.get(k);
-    newKeys.push(k);
-    const id = newKeys.length;
-    keyToId.set(k, id);
-    return id;
-  };
-  const cells = gridObj.cells;
-  for (let i = 0; i < cells.length; i++) {
-    const val = cells[i];
-    if (val === 0) continue;
-    const rgb = val & 0xffffff;
-    const key = __w25bClassifyColor(rgb, rules);
-    const mid = getId(key);
-    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
-  }
-  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
-  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
-  return gridObj;
-}
-function __w25bRule(key, fn) { fn.key = key; return fn; }
-function __w25bWrapHandle(buildFn, rules) {
-  return function(...args) {
-    let lastGrid = null;
-    const ctxIdx = args.length >= 2 ? 1 : (args.length === 1 && args[0] && typeof args[0] === 'object' ? 0 : -1);
-    if (ctxIdx >= 0 && args[ctxIdx] && typeof args[ctxIdx] === 'object') {
-      const origInspect = args[ctxIdx].inspectGrid;
-      args[ctxIdx] = {
-        ...args[ctxIdx],
-        inspectGrid: (g, name) => {
-          __w25bTagGrid(g, rules);
-          lastGrid = g;
-          if (typeof origInspect === 'function') origInspect(g, name);
-        },
-      };
-    }
-    const res = buildFn(...args);
-    if (res && res.object3D && lastGrid) {
-      const mKeys = lastGrid.materialKeys;
-      res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
-          node.userData.materialKey = mKeys[0] || rules.fallback;
-        }
-      });
-    }
-    return res;
-  };
-}
-
-const __W25B_RULES = (() => {
-      const rules = [
-        __w25bRule('emissive_rune', (r,g,b,h,s,v) => h >= 20 && h <= 55 && s > 0.58 && v > 0.72),
-        __w25bRule('brass', (r,g,b,h,s,v) => h >= 34 && h <= 56 && s > 0.40 && v > 0.45),
-        __w25bRule('foliage', (r,g,b,h,s,v) => h >= 68 && h <= 155 && s > 0.22),
-        __w25bRule('iron', (r,g,b,h,s,v) => v < 0.28 && s < 0.24),
-        __w25bRule('soil', (r,g,b,h,s,v) => h >= 15 && h <= 42 && s > 0.20 && v < 0.34),
-      ]; rules.fallback = 'timber'; return rules;
-    })();

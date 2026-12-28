@@ -19,7 +19,8 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_blp_renewed_stone_watchtower';
 
@@ -344,11 +345,12 @@ function addWallBrazier(g, cx, y, cz, P) {
   clampBox(g, cx - 2, y, cz - 2, cx + 2, y + 2, cz + 2, P.iron, 'forged_metal');
   clampBox(g, cx - 1, y - 3, cz - 1, cx + 1, y - 1, cz + 1, P.iron, 'forged_metal');
   clampBox(g, cx - 2, y + 3, cz - 2, cx + 2, y + 4, cz + 2, P.bronze, 'forged_metal');
-  clampBox(g, cx - 1, y + 4, cz - 1, cx + 1, y + 6, cz + 1, P.hearthGlow, 'emissive_glass');
+  clampBox(g, cx - 1, y + 4, cz - 1, cx + 1, y + 6, cz + 1, P.hearthGlow, 'emissive_rune');
 }
 
-function _buildRoomKitBase(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
+  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['ashlar'] });
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
@@ -393,6 +395,61 @@ function _buildRoomKitBase(ctx = {}) {
     ropeHemp: 0xc5aa78,
     parchment: 0xe8d9b4,
   };
+
+  const matMap = new Map([
+    [P.plinthDark, 'stone'],
+    [P.plinthStone, 'stone'],
+    [P.oldStone, 'stone'],
+    [P.oldStoneDark, 'stone'],
+    [P.oldStoneChar, 'stone'],
+    [P.oldStoneTrim, 'ashlar'],
+    [P.oldStoneLight, 'ashlar'],
+    [P.mortarDark, 'stone'],
+    [P.freshAshlar, 'ashlar'],
+    [P.freshAshlarBright, 'ashlar'],
+    [P.freshAshlarFlat, 'ashlar'],
+    [P.freshAshlarWarm, 'ashlar'],
+    [P.freshMortar, 'ashlar'],
+    [P.cobbleFloor, 'stone'],
+    [P.oakFresh, 'timber'],
+    [P.oakFreshFlat, 'timber'],
+    [P.oakLight, 'timber'],
+    [P.oakLightFlat, 'timber'],
+    [P.oakDark, 'timber'],
+    [P.oakDarkFlat, 'timber'],
+    [P.oakPlank, 'timber'],
+    [P.roofSlate, 'tile'],
+    [P.roofSlateAlt, 'tile'],
+    [P.roofOakTrim, 'timber'],
+    [P.iron, 'forged_metal'],
+    [P.ironLight, 'forged_metal'],
+    [P.bronze, 'brass'],
+    [P.bronzeDark, 'brass'],
+    [P.bronzeBright, 'brass'],
+    [P.verdigris, 'brass'],
+    [P.bannerBlue, 'fabric'],
+    [P.bannerCream, 'fabric'],
+    [P.bannerGold, 'fabric'],
+    [P.windowGlow, 'emissive_rune'],
+    [P.slitGlow, 'emissive_rune'],
+    [P.hearthGlow, 'emissive_rune'],
+    [P.mossA, 'foliage'],
+    [P.mossB, 'foliage'],
+    [P.ropeHemp, 'fabric'],
+    [P.parchment, 'fabric'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) {
+      if (mat === 'emissive_glass' || mat === 'emissive_lamp') return 'emissive_rune';
+      return mat;
+    }
+    if (matMap.has(col)) return matMap.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const glassSpecs = [];
   const clothSpecs = [];
@@ -985,7 +1042,7 @@ function _buildRoomKitBase(ctx = {}) {
   // 1F North-West Guard Hearth & True Hollow Flue (connecting to rear chimney stack)
   clampBox(g, 34, FLOOR1_Y + 1, 18, 52, 36, 30, P.oldStoneDark);
   g.clearBox(38, FLOOR1_Y + 2, 22, 48, 28, 32);
-  clampBox(g, 40, FLOOR1_Y + 2, 23, 46, FLOOR1_Y + 4, 26, P.hearthGlow, 'emissive_glass');
+  clampBox(g, 40, FLOOR1_Y + 2, 23, 46, FLOOR1_Y + 4, 26, P.hearthGlow, 'emissive_rune');
   clampBox(g, 33, 30, 20, 53, 33, 31, P.freshAshlarFlat);
   // Carve hollow flue channel continuously from hearth throat through chimney crown (y = 18..165)
   g.clearBox(41, 18, 14, 45, 166, 18);
@@ -1058,38 +1115,6 @@ function _buildRoomKitBase(ctx = {}) {
   );
 
 
-  // Remap any default matte_voxel cells to canonical semantic material keys (zero matte_voxel)
-  const _matteId = g?._matIndexByKey?.get('matte_voxel');
-  if (_matteId && g?.cells) {
-    const _getMat = (k) => {
-      if (!g._matIndexByKey.has(k)) {
-        g.materialKeys.push(k);
-        g._matIndexByKey.set(k, g.materialKeys.length);
-      }
-      return g._matIndexByKey.get(k);
-    };
-    const _ashlarId = _getMat('ashlar');
-    const _plasterId = _getMat('plaster');
-    const _timberId = _getMat('timber');
-    const _tileId = _getMat('tile');
-    const _foliageId = _getMat('foliage');
-    const _stoneId = _getMat('stone');
-    for (let i = 0; i < g.cells.length; i += 1) {
-      const cell = g.cells[i];
-      if (!cell || ((cell >>> 24) & 0xff) !== _matteId) continue;
-      const rgb = cell & 0xffffff;
-      const r = (rgb >> 16) & 255;
-      const gr = (rgb >> 8) & 255;
-      const b = rgb & 255;
-      let nextMat = _ashlarId;
-      if (gr > r + 14 && gr > b + 10) nextMat = _foliageId;
-      else if (r > 195 && gr > 180 && b > 150) nextMat = _plasterId;
-      else if (r > gr + 24 && gr > b + 12) nextMat = _timberId;
-      else if (r > gr + 28 && r > b + 28) nextMat = _tileId;
-      else if (r < 115 && gr < 115 && b < 120) nextMat = _stoneId;
-      g.cells[i] = ((nextMat << 24) | rgb) >>> 0;
-    }
-  }
   return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,

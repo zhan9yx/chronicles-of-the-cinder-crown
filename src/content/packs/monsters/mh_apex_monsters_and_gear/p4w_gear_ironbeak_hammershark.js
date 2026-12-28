@@ -87,7 +87,7 @@ const PAL = Object.freeze({
   abyssCore: 0xbae6fd,
 });
 
-const MAT_MATTE = 'matte_voxel';
+const MAT_MATTE = 'scale_chitin';
 const MAT_METAL = 'metallic_forged';
 const MAT_RUNE = 'emissive_rune';
 

@@ -441,12 +441,12 @@ function scaleShade(x, y, z) {
   return scaleMarshOlive(x, y, z);
 }
 
-function sealBoneConnected(g, ax, ay, az, coreColor) {
+function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'scale') {
   const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
   const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
   const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
   if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, 1);
+    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
   }
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -486,16 +486,16 @@ function sealBoneConnected(g, ax, ay, az, coreColor) {
 
 function makeBoneSculptor(rigInstance) {
   rigInstance.bone('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = scaleMarshOlive) {
+  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = scaleMarshOlive, defaultMat = 'scale') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     rigInstance.bone(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, mat = 1) => {
+      const set = (x, y, z, col, mat = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat);
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, mat = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
@@ -505,7 +505,7 @@ function makeBoneSculptor(rigInstance) {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat);
+        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat ?? defaultMat);
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
         const ax0 = Math.min(x0, x1);
@@ -516,13 +516,13 @@ function makeBoneSculptor(rigInstance) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = 1) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = defaultMat) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
       };
-      const spine = (nodes, col, mat = 1, stepsPerSeg = 30) => {
+      const spine = (nodes, col, mat = defaultMat, stepsPerSeg = 30) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : null;
@@ -536,23 +536,23 @@ function makeBoneSculptor(rigInstance) {
             rz,
           })),
           {
-            matKey: mat,
+            matKey: mat ?? defaultMat,
             stepsPerSeg,
             color: typeof col === 'number' ? col : 0x3b6344,
             colorFn: fn,
           }
         );
       };
-      const line = (points, col, r = 0, mat = 1) => {
+      const line = (points, col, r = 0, mat = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        strand(g, localPts, fn, r, mat);
+        strand(g, localPts, fn, r, mat ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
     });
   };
 }
@@ -595,6 +595,8 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
   const isVeteran = look.rank === 'veteran';
   const isBroadCrest = look.form === 'broad_crest';
   const hasReedFrill = look.regional === 'reed_frill';
+  const isMarshStalker = isVeteran && isBroadCrest && hasReedFrill;
+  const isReedBlowgunner = isVeteran && !isBroadCrest && hasReedFrill;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
@@ -698,10 +700,14 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
       ],
       scaleDeepTeal
     );
-    // Vertical swimming rudder fin keel
+    // Vertical swimming rudder fin keel (+ serrated bone tail blade on Marsh Stalker!)
     for (let z = -47; z >= -61; z -= 2) {
-      const finH = z > -55 ? 3 : 2;
-      box(0, 28, z - 1, 0, 28 + finH, z, scaleCrestAmber);
+      const finH = isMarshStalker ? (z > -57 ? 5 : 4) : (z > -55 ? 3 : 2);
+      box(0, 28, z - 1, 0, 28 + finH, z, isMarshStalker && z <= -53 ? boneIvory : scaleCrestAmber, isMarshStalker && z <= -53 ? 'ashlar' : 'scale');
+    }
+    if (isMarshStalker) {
+      // Serrated bone tail-slasher spur lashed to tail tip
+      box(-1, 23, -62, 1, 29, -56, boneIvory, 'ashlar');
     }
   });
 
@@ -768,6 +774,14 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
       }
       for (let x = -9; x <= 9; x += 3) {
         line([[x, 75, -7], [x, 64, -12], [x, 54, -13]], Math.abs(x) % 2 === 0 ? reedFrondGreen : reedDrySedge, 1.2);
+      }
+    }
+    if (isReedBlowgunner) {
+      // Woven reed dart-quiver across back with glowing venom-tipped blowgun darts
+      spine([[-3, 55, -10, 2.8, 2.6, 2.8], [5, 72, -13, 3.0, 2.8, 3.0]], reedDrySedge);
+      for (const [dx, dy] of [[4, 78], [7, 77], [1, 79]]) {
+        line([[dx, dy - 5, -13], [dx + 1, dy, -14]], boneIvory, 0.7);
+        box(dx, dy, -15, dx + 2, dy + 2, -13, 0x86f034, 'emissive_rune');
       }
     }
   });
@@ -940,6 +954,11 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
         line([[s * 7, 87, 2], [s * 13, 88, -3]], reedDrySedge, 1.1);
       }
     }
+    if (isReedBlowgunner) {
+      // Woven sedge ambush hood cowl draping over skull & nape
+      ellipsoid(0, 96, 3, 9.2, 4.4, 9.2, reedDrySedge);
+      line([[0, 98, -3], [0, 96, -9]], reedFrondGreen, 1.8);
+    }
   });
 
   // 8. JAW ([0, 86, 9]) - Concealed condyle, elongated U-trough mandible, grooved tongue & serrated teeth
@@ -1022,7 +1041,9 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
     // Lower Arm & Clawed Reptilian Hand ([s * 18, 56, 2] -> wrist/hand [s * 19, 41, 6])
     const armLoX = s < 0 ? -25 : 12;
     const armHiX = s < 0 ? -12 : 25;
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 18, 56, 2], [armLoX, 34, -5], [armHiX, 62, 13], ({ set, box, ellipsoid, spine }) => {
+    const armHiZ = (isMarshStalker || isReedBlowgunner) && s > 0 ? 34 : 13;
+    const armLoZ = (isMarshStalker || isReedBlowgunner) && s > 0 ? -16 : -5;
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 18, 56, 2], [armLoX, 34, armLoZ], [armHiX, 62, armHiZ], ({ set, box, ellipsoid, spine, line }) => {
       ellipsoid(s * 18, 56, 2, 4.3, 4.3, 4.3, scaleDeepTeal);
       spine(
         [
@@ -1048,6 +1069,17 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
       for (const fz of [5, 7, 9]) {
         box(s * 19, 36, fz, s * 21, 39, fz + 1, scaleMarshOlive);
         box(s * 20, 35, fz + 1, s * 20, 36, fz + 2, boneIvory);
+      }
+      if (isMarshStalker && s > 0) {
+        // Barbed bone-tipped marsh harpoon spear gripped in right claw
+        line([[19, 40, -14], [19, 40, 26]], wovenSinew, 1.1, 'timber');
+        spine([[19, 40, 24, 2.0], [19, 40, 32, 0.7]], boneIvory, 'ashlar');
+        line([[19, 40, 27], [17, 42, 24]], boneIvory, 0.8, 'ashlar');
+        line([[19, 40, 27], [21, 38, 24]], boneIvory, 0.8, 'ashlar');
+      } else if (isReedBlowgunner && s > 0) {
+        // Long hollow reed blowgun tube wrapped with sinew rings & poison muzzle ring
+        line([[19, 40, -10], [19, 40, 32]], reedDrySedge, 1.15, 'timber');
+        box(18, 39, 30, 20, 41, 32, 0x86f034, 'emissive_rune');
       }
     });
 
@@ -1212,8 +1244,8 @@ export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
     );
     g.box(11, 33, 11, 15, 39, 15, swampHideDark);
     g.ellipsoid(13, 72, 14, 4.8, 4.4, 5.8, boneIvory);
-    g.box(11, 72, 19, 12, 73, 20, marshAmberGlow, 'emissive_eye');
-    g.box(14, 72, 19, 15, 73, 20, marshAmberGlow, 'emissive_eye');
+    g.box(11, 72, 19, 12, 73, 20, marshAmberGlow, 'emissive_rune');
+    g.box(14, 72, 19, 15, 73, 20, marshAmberGlow, 'emissive_rune');
     strand(g, [[8, 72, 13], [3, 79, 11]], reedFrondGreen, 1.3);
     strand(g, [[18, 72, 13], [23, 79, 11]], reedFrondGreen, 1.3);
     strand(g, [[13, 76, 12], [13, 84, 10]], reedDrySedge, 1.4);
@@ -1357,7 +1389,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['scale', 'ashlar', 'timber', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

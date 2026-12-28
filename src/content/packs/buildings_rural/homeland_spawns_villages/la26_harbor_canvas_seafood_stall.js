@@ -183,12 +183,12 @@ function fillRegion(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
   const az = Math.max(0, Math.min(z0, z1));
   const bz = Math.min(g.dimZ - 1, Math.max(z0, z1));
   const isFn = typeof colorFn === 'function';
+  const effMat = mat || (isFn && colorFn._matKey ? colorFn._matKey : 'timber');
   for (let y = ay; y <= by; y += 1) {
     for (let z = az; z <= bz; z += 1) {
       for (let x = ax; x <= bx; x += 1) {
         const hex = isFn ? colorFn(x, y, z) : colorFn;
-        if (mat) g.set(x, y, z, hex, mat);
-        else g.set(x, y, z, hex);
+        g.set(x, y, z, hex, effMat);
       }
     }
   }
@@ -662,29 +662,33 @@ function buildShellSpec(mapper) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const isFar = (ctx.lodLevel ?? 0) >= 1;
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
 
-  // 1-voxel paint() semantic materials: ashlar, plaster, timber, thatch, fabric, forged_metal, brass
+  const tagMat = (fn, matKey) => {
+    fn._matKey = matKey;
+    return fn;
+  };
+  // 1-voxel paint() semantic materials: ashlar, plaster, timber, thatch, fabric, ice, scale, iron, brass
   const pal = {
-    wetQuayStone: paint('ashlar', 0x454c52),
-    quayAshlar: paint('ashlar', 0x656c72),
-    quayTrim: paint('ashlar', 0x83898f),
-    plasterBoard: paint('plaster', 0xd2cab7),
-    deckPlank: paint('timber', 0x7c5f42),
-    darkTimber: makeBandTimber(0x493524),
-    shipTimber: paint('timber', 0x6e4e34),
-    ropeTrim: paint('thatch', 0xb49664),
-    bambooBasket: paint('thatch', 0xc4a26a),
-    sailBlue: paint('silk', 0x2f688a),
-    stripedRoof: makeStripedSailRoof(0x2f688a, 0xe8e0cc),
-    crushedIce: paint('plaster', 0xddebf1),
-    mackerelSilver: makeBandStone(0x7d92a2, 0x5d7284),
-    driedShrimp: makeBandTimber(0xc86442),
-    driedFishTail: makeBandTimber(0x9a8262),
-    scallopPearl: makeBandStone(0xede6d8, 0xd8c8b6),
-    darkIron: makeBandTimber(0x32363c),
-    brass: paint('metal', 0xcfa044),
-    lamp: () => 0xffda86,
+    wetQuayStone: tagMat(paint('ashlar', 0x454c52), 'stone'),
+    quayAshlar: tagMat(paint('ashlar', 0x656c72), 'ashlar'),
+    quayTrim: tagMat(paint('ashlar', 0x83898f), 'ashlar'),
+    plasterBoard: tagMat(paint('plaster', 0xd2cab7), 'plaster'),
+    deckPlank: tagMat(paint('timber', 0x7c5f42), 'timber'),
+    darkTimber: tagMat(makeBandTimber(0x493524), 'timber'),
+    shipTimber: tagMat(paint('timber', 0x6e4e34), 'timber'),
+    ropeTrim: tagMat(paint('thatch', 0xb49664), 'thatch'),
+    bambooBasket: tagMat(paint('thatch', 0xc4a26a), 'thatch'),
+    sailBlue: tagMat(paint('silk', 0x2f688a), 'fabric'),
+    stripedRoof: tagMat(makeStripedSailRoof(0x2f688a, 0xe8e0cc), 'fabric'),
+    crushedIce: tagMat(paint('plaster', 0xddebf1), 'ice'),
+    mackerelSilver: tagMat(makeBandStone(0x7d92a2, 0x5d7284), 'scale'),
+    driedShrimp: tagMat(makeBandTimber(0xc86442), 'scale'),
+    driedFishTail: tagMat(makeBandTimber(0x9a8262), 'scale'),
+    scallopPearl: tagMat(makeBandStone(0xede6d8, 0xd8c8b6), 'glaze'),
+    darkIron: tagMat(makeBandTimber(0x32363c), 'iron'),
+    brass: tagMat(paint('metal', 0xcfa044), 'brass'),
+    lamp: tagMat(() => 0xffda86, 'emissive_rune'),
   };
 
   const glassSpecs = [];

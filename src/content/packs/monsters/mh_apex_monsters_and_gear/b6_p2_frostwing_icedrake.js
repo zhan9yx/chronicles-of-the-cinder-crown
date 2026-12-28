@@ -556,7 +556,17 @@ function buildFrostwingIcedrakeRig(assetId, options = {}) {
       },
     }
   );
-  const part = sculptor(kernel);
+  const semKernel = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return kernel.bone(name, parent, pivot);
+      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(x, y, z, col, typeof mat === 'string' && mat.length > 0 ? mat : 'scale');
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor(semKernel);
 
   // 1. Muscular wyvern pelvis & dorsal glacial spines (z = -22..0)
   part('pelvis', 'root', [0, 23, -10], [-14, 12, -24], [14, 38, 4], (draw) => {
@@ -632,24 +642,27 @@ function buildFrostwingIcedrakeRig(assetId, options = {}) {
 
   // 5. Ice-crowned wyvern head, swept bifurcated glacial horns & upper frost-breath jaw
 
-function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw, defaultMat = 'scale') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const resolveMat = (mat) => (typeof mat === 'string' && mat.length > 0 ? mat : defaultMat);
     const clear = (x, y, z) => {
       if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
       else g.set(x - a, y - b, z - c, 0);
     };
-    const point = (x, y, z, color, mat = 1) => {
-      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    const point = (x, y, z, color, mat = defaultMat) => {
+      if (color != null) g.set(x - a, y - b, z - c, color, resolveMat(mat));
     };
-    const rod = (nodes, color, mat = 1) => {
+    const rod = (nodes, color, mat = defaultMat) => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 },
+        { color, matKey: resolveMat(mat), stepsPerSeg: 44 },
       );
     };
-    const loft = (profile, from, to, colorFn, mat = 1) => {
+    const loft = (profile, from, to, colorFn, mat = defaultMat) => {
+      const resolvedMat = resolveMat(mat);
+      const onlyEmpty = Boolean(mat && typeof mat === 'object' && mat.onlyEmpty);
       const z0 = Math.min(from, to);
       const z1 = Math.max(from, to);
       for (let z = z0; z <= z1; z++) {
@@ -662,10 +675,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
             const y = Math.round(cy) + dy;
             const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
             if (d > 1) continue;
+            if (onlyEmpty && g.isSolid(x - a, y - b, z - c)) continue;
             const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
             if (res == null) continue;
-            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
-            else g.set(x - a, y - b, z - c, res, mat);
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], resolveMat(res[1]));
+            else g.set(x - a, y - b, z - c, res, resolvedMat);
           }
         }
       }
@@ -708,7 +722,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       for (const dz of [27, 28]) {
         for (const dy of [35, 36]) {
           draw.clear(sx * 6, dy, dz);
-          draw.point(sx * 4, dy, dz, PAL.eyePupil, 1);
+          draw.point(sx * 4, dy, dz, PAL.eyePupil, 'scale');
           const col = (dy === 36 && dz === 28) ? PAL.eyeCore : (dy === 35 && dz === 28) ? PAL.eyePupil : PAL.eyeGold;
           draw.point(sx * 5, dy, dz, col, 'eye_cornea');
         }
@@ -1063,7 +1077,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 184,
     maxPrimitives: 256,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glacial_scale', 'frost_membrane', 'ice_crystal']),
+    sharedMaterialKeys: Object.freeze(['bone_horn', 'glacial_scale', 'frost_membrane', 'ice_crystal']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -16,7 +16,11 @@ import {
 
 export { MASTER };
 
-const VS = 1 / 32; // 0.03125m/体素
+const VS = 0.02; // 0.02m/体素（严格满足室内外设施 0.02m 上限）
+const DESIGN_VS = 1 / 32; // 原设计步长 0.03125m
+const VSCALE = DESIGN_VS / VS; // 1.5625
+const sLo = (v) => Math.round(v * VSCALE);
+const sHi = (v) => Math.max(sLo(v), Math.round((v + 1) * VSCALE) - 1);
 const DEFAULT_ID = 'c10_rdw_shaded_traveler_bench';
 
 // 实际占位外包尺寸（米，构建后与实测边界严格对齐）
@@ -105,19 +109,41 @@ const PAL = Object.freeze({
 });
 
 function setV(g, x, y, z, color, mat = MAT_TIMBER) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  const iz = Math.round(z);
-  if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
-  g.set(ix, iy, iz, color, mat);
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rz = Math.round(z);
+  const ax = Math.max(0, sLo(rx));
+  const bx = Math.min(g.dimX - 1, sHi(rx));
+  const ay = Math.max(0, sLo(ry));
+  const by = Math.min(g.dimY - 1, sHi(ry));
+  const az = Math.max(0, sLo(rz));
+  const bz = Math.min(g.dimZ - 1, sHi(rz));
+  for (let iy = ay; iy <= by; iy += 1) {
+    for (let iz = az; iz <= bz; iz += 1) {
+      for (let ix = ax; ix <= bx; ix += 1) {
+        g.set(ix, iy, iz, color, mat);
+      }
+    }
+  }
 }
 
 function clearV(g, x, y, z) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  const iz = Math.round(z);
-  if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
-  g.clear(ix, iy, iz);
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rz = Math.round(z);
+  const ax = Math.max(0, sLo(rx));
+  const bx = Math.min(g.dimX - 1, sHi(rx));
+  const ay = Math.max(0, sLo(ry));
+  const by = Math.min(g.dimY - 1, sHi(ry));
+  const az = Math.max(0, sLo(rz));
+  const bz = Math.min(g.dimZ - 1, sHi(rz));
+  for (let iy = ay; iy <= by; iy += 1) {
+    for (let iz = az; iz <= bz; iz += 1) {
+      for (let ix = ax; ix <= bx; ix += 1) {
+        g.clear(ix, iy, iz);
+      }
+    }
+  }
 }
 
 function hash2(a, b) {
@@ -466,7 +492,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = grid(82, 82, 54, VS);
+  const g = grid(Math.round(82 * VSCALE), Math.round(82 * VSCALE), Math.round(54 * VSCALE), VS);
   const cx = 41;
   const cz = 27;
 

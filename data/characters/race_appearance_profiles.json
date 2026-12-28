@@ -5,6 +5,11 @@
   "rigVersion": "avatar20_face5_v2",
   "voxelSizeMeters": 0.01,
   "playableRaceCount": 17,
+  "defaultFaceStyle": "sculpted_c3",
+  "supportedFaceStyles": [
+    "sculpted_c3",
+    "planar_noir"
+  ],
   "description": "Authoritative declarative appearance profile mapping, allowed palette policies, cultural wardrobe pools, and honest modularity gap classification for all 17 playable races (WP-AC26).",
   "modularityTiers": {
     "full_modular_v2": {
@@ -42,7 +47,11 @@
       "dwarf_sturdy_01",
       "orc_tusk_ear_01",
       "tiefling_swept_horns_01",
-      "draconic_crest_horns_01"
+      "draconic_crest_horns_01",
+      "aasimar_halo_01",
+      "dragonborn_crest_horns_02",
+      "bladekin_fin_ears_01",
+      "myconid_spore_cap_01"
     ],
     "reservedFutureSpeciesAttachments": [
       "beastkin_cat_ear_01",
@@ -80,21 +89,97 @@
       "rigProfileId": "human_morningstar",
       "bodyProfileRef": "c2_rc_race_morningstar_human",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "heartland_oval_03",
-      "allowedFacePresetIds": ["heartland_oval_03", "steppe_heroic_01", "steppe_face_02", "nordic_square_04", "hearth_broad_06"],
+      "allowedFacePresetIds": [
+        "heartland_oval_03",
+        "steppe_heroic_01",
+        "steppe_face_02",
+        "nordic_square_04",
+        "hearth_broad_06",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "human_balanced",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 7,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "short_crop_01",
-      "allowedHairstyleIds": ["short_crop_01", "high_ponytail_02", "steppe_braid_03", "shoulder_waves_04", "topknot_bun_05", "twin_braids_06", "shaved_close_07"],
+      "allowedHairstyleIds": [
+        "short_crop_01",
+        "high_ponytail_02",
+        "steppe_braid_03",
+        "shoulder_waves_04",
+        "topknot_bun_05",
+        "twin_braids_06",
+        "shaved_close_07",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "coiled_afro_10",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "straight_02",
-      "allowedEyebrowIds": ["straight_02", "arched_refined_01", "thick_veteran_03", "stern_angled_04", "soft_slender_05"],
+      "allowedEyebrowIds": [
+        "straight_02",
+        "arched_refined_01",
+        "thick_veteran_03",
+        "stern_angled_04",
+        "soft_slender_05",
+        "bushy_sage_06",
+        "scar_split_07",
+        "sharp_elven_08"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "short_trimmed_01", "steppe_mustache_goatee_02", "full_ranger_03", "stubble_shadow_04"],
+      "allowedBeardIds": [
+        null,
+        "short_trimmed_01",
+        "steppe_mustache_goatee_02",
+        "full_ranger_03",
+        "stubble_shadow_04",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
+      ],
       "defaultEarHornAttachmentId": "human_default",
-      "allowedEarHornAttachmentIds": ["human_default"],
+      "allowedEarHornAttachmentIds": [
+        "human_default"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["human_ears"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "human_ears"
+      ],
       "requiredAccommodations": [],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_warm_ochre_04",
@@ -168,7 +253,10 @@
         "defaultCultureId": "morningstar",
         "factionId": "kingdom_morningstar",
         "defaultRole": "civilian",
-        "poolRoles": ["civilian", "chancellor"],
+        "poolRoles": [
+          "civilian",
+          "chancellor"
+        ],
         "defaultOutfitId": "freeport_civilian_linen_tunic",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -208,8 +296,34 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P3_standard_humanoid_split",
-        "recommendedFutureBatch": "web_batch_standard_humanoid_races"
-      }
+        "recommendedFutureBatch": "web_batch_standard_humanoid_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "freckle_bridge_01",
+        "tattoo_sun_forehead_01",
+        "tattoo_rune_temple_02",
+        "mark_frostbite_blush_01",
+        "mark_astral_starchart_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_steppe_nomad_human": {
       "raceId": "c2_rc_race_steppe_nomad_human",
@@ -222,21 +336,96 @@
       "rigProfileId": "steppe_standard",
       "bodyProfileRef": "c2_rc_race_steppe_nomad_human",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "steppe_heroic_01",
-      "allowedFacePresetIds": ["steppe_heroic_01", "steppe_face_02", "heartland_oval_03", "nordic_square_04", "hearth_broad_06"],
+      "allowedFacePresetIds": [
+        "steppe_heroic_01",
+        "steppe_face_02",
+        "heartland_oval_03",
+        "nordic_square_04",
+        "hearth_broad_06",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "human_heroic",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 7,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "steppe_braid_03",
-      "allowedHairstyleIds": ["steppe_braid_03", "short_crop_01", "high_ponytail_02", "shoulder_waves_04", "topknot_bun_05", "twin_braids_06", "shaved_close_07"],
+      "allowedHairstyleIds": [
+        "steppe_braid_03",
+        "short_crop_01",
+        "high_ponytail_02",
+        "shoulder_waves_04",
+        "topknot_bun_05",
+        "twin_braids_06",
+        "shaved_close_07",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "coiled_afro_10",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "straight_02",
-      "allowedEyebrowIds": ["straight_02", "arched_refined_01", "thick_veteran_03", "stern_angled_04", "soft_slender_05"],
+      "allowedEyebrowIds": [
+        "straight_02",
+        "arched_refined_01",
+        "thick_veteran_03",
+        "stern_angled_04",
+        "soft_slender_05",
+        "bushy_sage_06",
+        "scar_split_07",
+        "sharp_elven_08"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "short_trimmed_01", "steppe_mustache_goatee_02", "full_ranger_03", "stubble_shadow_04"],
+      "allowedBeardIds": [
+        null,
+        "short_trimmed_01",
+        "steppe_mustache_goatee_02",
+        "full_ranger_03",
+        "stubble_shadow_04",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
+      ],
       "defaultEarHornAttachmentId": "human_default",
-      "allowedEarHornAttachmentIds": ["human_default"],
+      "allowedEarHornAttachmentIds": [
+        "human_default"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["human_ears"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "human_ears"
+      ],
       "requiredAccommodations": [],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_sun_tanned_06",
@@ -309,9 +498,17 @@
         "defaultCultureId": "steppe_nomad",
         "factionId": "neutral_steppe_nomad_khanate",
         "defaultRole": "scout",
-        "poolRoles": ["scout", "falconer", "civilian", "merchant"],
+        "poolRoles": [
+          "scout",
+          "falconer",
+          "civilian",
+          "merchant"
+        ],
         "defaultOutfitId": "steppe_deel_a",
-        "availableModularOutfitIds": ["steppe_deel_a", "steppe_falconer_b"],
+        "availableModularOutfitIds": [
+          "steppe_deel_a",
+          "steppe_falconer_b"
+        ],
         "culturalOutfitPoolIds": [
           "steppe_deel_a",
           "steppe_falconer_b",
@@ -336,8 +533,34 @@
         "weldedGearReason": null,
         "missingSplitParts": [],
         "resculptPriority": "completed",
-        "recommendedFutureBatch": null
-      }
+        "recommendedFutureBatch": null,
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "tattoo_steppe_chevron_01",
+        "paint_hunt_stripes_01",
+        "tattoo_sun_forehead_01",
+        "mark_frostbite_blush_01",
+        "freckle_bridge_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_wood_elf": {
       "raceId": "c2_rc_race_wood_elf",
@@ -350,22 +573,83 @@
       "rigProfileId": "elf_wood",
       "bodyProfileRef": "c2_rc_race_wood_elf",
       "defaultBuildId": "petite",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "elven_refined_05",
-      "allowedFacePresetIds": ["elven_refined_05", "steppe_face_02", "heartland_oval_03"],
+      "allowedFacePresetIds": [
+        "elven_refined_05",
+        "steppe_face_02",
+        "heartland_oval_03",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "elf_slender",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "high_ponytail_02",
-      "allowedHairstyleIds": ["high_ponytail_02", "shoulder_waves_04", "steppe_braid_03", "twin_braids_06", "short_crop_01", "topknot_bun_05"],
+      "allowedHairstyleIds": [
+        "high_ponytail_02",
+        "shoulder_waves_04",
+        "steppe_braid_03",
+        "twin_braids_06",
+        "short_crop_01",
+        "topknot_bun_05",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "arched_refined_01",
-      "allowedEyebrowIds": ["arched_refined_01", "soft_slender_05", "straight_02", "stern_angled_04"],
+      "allowedEyebrowIds": [
+        "arched_refined_01",
+        "soft_slender_05",
+        "straight_02",
+        "stern_angled_04",
+        "sharp_elven_08",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null],
+      "allowedBeardIds": [
+        null
+      ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
-      "allowedEarHornAttachmentIds": ["elf_pointed_01"],
+      "allowedEarHornAttachmentIds": [
+        "elf_pointed_01"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["elf_long_ears"],
-      "requiredAccommodations": ["ear_slit_hood_or_helm"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "elf_long_ears"
+      ],
+      "requiredAccommodations": [
+        "ear_slit_hood_or_helm"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_sylvan_bark_01",
         "allowedSkinPaletteIds": [
@@ -410,7 +694,10 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "emerald_moss_green",
-        "allowedRegionalDyePaletteIds": ["emerald_moss_green", "emerald_birch_bark"],
+        "allowedRegionalDyePaletteIds": [
+          "emerald_moss_green",
+          "emerald_birch_bark"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#d6aa84",
           "hairColorHex": "#3f6212",
@@ -422,7 +709,9 @@
         "defaultCultureId": "emerald_bough",
         "factionId": "concord_emerald_bough",
         "defaultRole": "ranger",
-        "poolRoles": ["ranger"],
+        "poolRoles": [
+          "ranger"
+        ],
         "defaultOutfitId": "emerald_starweave_ranger",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -457,8 +746,31 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P3_standard_humanoid_split",
-        "recommendedFutureBatch": "web_batch_standard_humanoid_races"
-      }
+        "recommendedFutureBatch": "web_batch_standard_humanoid_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_druid_vine_tattoo_01",
+        "paint_hunt_stripes_01",
+        "freckle_bridge_01",
+        "tattoo_rune_temple_02",
+        "scar_brow_slash_01",
+        "mark_frostbite_blush_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_astral_high_elf": {
       "raceId": "c2_rc_race_astral_high_elf",
@@ -471,22 +783,81 @@
       "rigProfileId": "elf_astral_high",
       "bodyProfileRef": "c2_rc_race_astral_high_elf",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "elven_refined_05",
-      "allowedFacePresetIds": ["elven_refined_05", "steppe_face_02", "heartland_oval_03"],
+      "allowedFacePresetIds": [
+        "elven_refined_05",
+        "steppe_face_02",
+        "heartland_oval_03",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "elf_regal",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
-      "allowedHairstyleIds": ["shoulder_waves_04", "high_ponytail_02", "topknot_bun_05", "twin_braids_06", "short_crop_01"],
+      "allowedHairstyleIds": [
+        "shoulder_waves_04",
+        "high_ponytail_02",
+        "topknot_bun_05",
+        "twin_braids_06",
+        "short_crop_01",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "arched_refined_01",
-      "allowedEyebrowIds": ["arched_refined_01", "soft_slender_05", "straight_02", "stern_angled_04"],
+      "allowedEyebrowIds": [
+        "arched_refined_01",
+        "soft_slender_05",
+        "straight_02",
+        "stern_angled_04",
+        "sharp_elven_08",
+        "bushy_sage_06"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null],
+      "allowedBeardIds": [
+        null
+      ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
-      "allowedEarHornAttachmentIds": ["elf_pointed_01"],
+      "allowedEarHornAttachmentIds": [
+        "elf_pointed_01"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round", "glowing_core"],
-      "anatomicalTraits": ["elf_long_ears"],
-      "requiredAccommodations": ["ear_slit_hood_or_helm"],
+      "allowedEyePupilStyles": [
+        "round",
+        "glowing_core"
+      ],
+      "anatomicalTraits": [
+        "elf_long_ears"
+      ],
+      "requiredAccommodations": [
+        "ear_slit_hood_or_helm"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_starlight_alabaster_02",
         "allowedSkinPaletteIds": [
@@ -531,7 +902,12 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "astral_midnight_indigo",
-        "allowedRegionalDyePaletteIds": ["astral_midnight_indigo", "astral_parchment_plum", "freeport_slate_wool", "freeport_gilded_teal"],
+        "allowedRegionalDyePaletteIds": [
+          "astral_midnight_indigo",
+          "astral_parchment_plum",
+          "freeport_slate_wool",
+          "freeport_gilded_teal"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#f1dcc9",
           "hairColorHex": "#e2e8f0",
@@ -543,7 +919,9 @@
         "defaultCultureId": "freeport",
         "factionId": "neutral_astral_monastic_order",
         "defaultRole": "scholar",
-        "poolRoles": ["scholar"],
+        "poolRoles": [
+          "scholar"
+        ],
         "defaultOutfitId": "freeport_scholar_constellation_vestment",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -580,8 +958,30 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P3_standard_humanoid_split",
-        "recommendedFutureBatch": "web_batch_standard_humanoid_races"
-      }
+        "recommendedFutureBatch": "web_batch_standard_humanoid_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "tattoo_sun_forehead_01",
+        "mark_druid_vine_tattoo_01",
+        "scar_left_cheek_02"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_underdark_drow": {
       "raceId": "c2_rc_race_underdark_drow",
@@ -594,22 +994,82 @@
       "rigProfileId": "elf_drow",
       "bodyProfileRef": "c2_rc_race_underdark_drow",
       "defaultBuildId": "petite",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "elven_refined_05",
-      "allowedFacePresetIds": ["elven_refined_05", "steppe_face_02"],
+      "allowedFacePresetIds": [
+        "elven_refined_05",
+        "steppe_face_02",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "elf_drow",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
-      "allowedHairstyleIds": ["shoulder_waves_04", "high_ponytail_02", "twin_braids_06", "topknot_bun_05", "short_crop_01"],
+      "allowedHairstyleIds": [
+        "shoulder_waves_04",
+        "high_ponytail_02",
+        "twin_braids_06",
+        "topknot_bun_05",
+        "short_crop_01",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "drow_silver_braids_14",
+        "asymmetric_undercut_12",
+        "noble_ringlets_11",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "stern_angled_04",
-      "allowedEyebrowIds": ["stern_angled_04", "arched_refined_01", "soft_slender_05", "straight_02"],
+      "allowedEyebrowIds": [
+        "stern_angled_04",
+        "arched_refined_01",
+        "soft_slender_05",
+        "straight_02",
+        "sharp_elven_08",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null],
+      "allowedBeardIds": [
+        null
+      ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
-      "allowedEarHornAttachmentIds": ["elf_pointed_01"],
+      "allowedEarHornAttachmentIds": [
+        "elf_pointed_01"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round", "glowing_core"],
-      "anatomicalTraits": ["drow_long_ears"],
-      "requiredAccommodations": ["ear_slit_hood_or_helm"],
+      "allowedEyePupilStyles": [
+        "round",
+        "glowing_core"
+      ],
+      "anatomicalTraits": [
+        "drow_long_ears"
+      ],
+      "requiredAccommodations": [
+        "ear_slit_hood_or_helm"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_drow_slate_01",
         "allowedSkinPaletteIds": [
@@ -634,7 +1094,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "mistfen_indigo_batik",
-        "allowedRegionalDyePaletteIds": ["mistfen_indigo_batik", "astral_midnight_indigo", "astral_parchment_plum"],
+        "allowedRegionalDyePaletteIds": [
+          "mistfen_indigo_batik",
+          "astral_midnight_indigo",
+          "astral_parchment_plum"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#524c63",
           "hairColorHex": "#f1f5f9",
@@ -646,7 +1110,9 @@
         "defaultCultureId": "mistfen",
         "factionId": "neutral_mistfen_apothecary_coven",
         "defaultRole": "alchemist",
-        "poolRoles": ["alchemist"],
+        "poolRoles": [
+          "alchemist"
+        ],
         "defaultOutfitId": "mistfen_batik_apothecary",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -680,8 +1146,31 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P3_standard_humanoid_split",
-        "recommendedFutureBatch": "web_batch_standard_humanoid_races"
-      }
+        "recommendedFutureBatch": "web_batch_standard_humanoid_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_drow_house_sigil_01",
+        "tattoo_rune_temple_02",
+        "mark_astral_starchart_01",
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "paint_hunt_stripes_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_copperanvil_shield_dwarf": {
       "raceId": "c2_rc_race_copperanvil_shield_dwarf",
@@ -694,22 +1183,91 @@
       "rigProfileId": "dwarf_shield",
       "bodyProfileRef": "c2_rc_race_copperanvil_shield_dwarf",
       "defaultBuildId": "stout",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "hearth_broad_06",
-      "allowedFacePresetIds": ["hearth_broad_06", "nordic_square_04", "steppe_heroic_01"],
+      "allowedFacePresetIds": [
+        "hearth_broad_06",
+        "nordic_square_04",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "rugged_frontier_11"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "dwarf_broad",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 9,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "wideNose": true
+      },
       "defaultHairstyleId": "twin_braids_06",
-      "allowedHairstyleIds": ["twin_braids_06", "short_crop_01", "topknot_bun_05", "shaved_close_07", "shoulder_waves_04"],
+      "allowedHairstyleIds": [
+        "twin_braids_06",
+        "short_crop_01",
+        "topknot_bun_05",
+        "shaved_close_07",
+        "shoulder_waves_04",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "orc_bone_topknot_13",
+        "elder_receding_15",
+        "coiled_afro_10",
+        "asymmetric_undercut_12"
+      ],
       "defaultEyebrowId": "thick_veteran_03",
-      "allowedEyebrowIds": ["thick_veteran_03", "stern_angled_04", "straight_02"],
+      "allowedEyebrowIds": [
+        "thick_veteran_03",
+        "stern_angled_04",
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
+      ],
       "defaultBeardId": "dwarf_braided_beard_01",
-      "allowedBeardIds": ["dwarf_braided_beard_01", "full_ranger_03", "short_trimmed_01", "stubble_shadow_04", null],
+      "allowedBeardIds": [
+        "dwarf_braided_beard_01",
+        "full_ranger_03",
+        "short_trimmed_01",
+        "stubble_shadow_04",
+        null,
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "sage_long_beard_09",
+        "alpine_hermit_11"
+      ],
       "defaultEarHornAttachmentId": "dwarf_sturdy_01",
-      "allowedEarHornAttachmentIds": ["dwarf_sturdy_01"],
+      "allowedEarHornAttachmentIds": [
+        "dwarf_sturdy_01"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["dwarf_stout_proportions", "braided_beard_clearance"],
-      "requiredAccommodations": ["beard_collar_clearance"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "dwarf_stout_proportions",
+        "braided_beard_clearance"
+      ],
+      "requiredAccommodations": [
+        "beard_collar_clearance"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_warm_ochre_04",
         "allowedSkinPaletteIds": [
@@ -748,7 +1306,12 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "copperanvil_soot_iron",
-        "allowedRegionalDyePaletteIds": ["copperanvil_soot_iron", "copperanvil_forge_amber", "freeport_copper_rust", "freeport_slate_wool"],
+        "allowedRegionalDyePaletteIds": [
+          "copperanvil_soot_iron",
+          "copperanvil_forge_amber",
+          "freeport_copper_rust",
+          "freeport_slate_wool"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#d4a07a",
           "hairColorHex": "#9a3412",
@@ -760,7 +1323,9 @@
         "defaultCultureId": "copperanvil",
         "factionId": "commonwealth_copperanvil",
         "defaultRole": "smith",
-        "poolRoles": ["smith"],
+        "poolRoles": [
+          "smith"
+        ],
         "defaultOutfitId": "freeport_smith_riveted_forgecoat",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -796,8 +1361,32 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P2_stature_variant_humanoid",
-        "recommendedFutureBatch": "web_batch_stature_variant_races"
-      }
+        "recommendedFutureBatch": "web_batch_stature_variant_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "mark_goliath_lithic_bands_01",
+        "mark_frostbite_blush_01",
+        "tattoo_rune_temple_02"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_deepforge_gold_dwarf": {
       "raceId": "c2_rc_race_deepforge_gold_dwarf",
@@ -810,22 +1399,93 @@
       "rigProfileId": "dwarf_gold",
       "bodyProfileRef": "c2_rc_race_deepforge_gold_dwarf",
       "defaultBuildId": "stout",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "hearth_broad_06",
-      "allowedFacePresetIds": ["hearth_broad_06", "nordic_square_04", "steppe_heroic_01"],
+      "allowedFacePresetIds": [
+        "hearth_broad_06",
+        "nordic_square_04",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "dwarf_broad",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 9,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "wideNose": true
+      },
       "defaultHairstyleId": "twin_braids_06",
-      "allowedHairstyleIds": ["twin_braids_06", "short_crop_01", "topknot_bun_05", "shaved_close_07", "shoulder_waves_04"],
+      "allowedHairstyleIds": [
+        "twin_braids_06",
+        "short_crop_01",
+        "topknot_bun_05",
+        "shaved_close_07",
+        "shoulder_waves_04",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "elder_receding_15",
+        "orc_bone_topknot_13",
+        "coiled_afro_10"
+      ],
       "defaultEyebrowId": "thick_veteran_03",
-      "allowedEyebrowIds": ["thick_veteran_03", "stern_angled_04", "straight_02"],
+      "allowedEyebrowIds": [
+        "thick_veteran_03",
+        "stern_angled_04",
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
+      ],
       "defaultBeardId": "dwarf_braided_beard_01",
-      "allowedBeardIds": ["dwarf_braided_beard_01", "full_ranger_03", "short_trimmed_01", "stubble_shadow_04", null],
+      "allowedBeardIds": [
+        "dwarf_braided_beard_01",
+        "full_ranger_03",
+        "short_trimmed_01",
+        "stubble_shadow_04",
+        null,
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
+      ],
       "defaultEarHornAttachmentId": "dwarf_sturdy_01",
-      "allowedEarHornAttachmentIds": ["dwarf_sturdy_01"],
+      "allowedEarHornAttachmentIds": [
+        "dwarf_sturdy_01"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["dwarf_stout_proportions", "braided_beard_clearance"],
-      "requiredAccommodations": ["beard_collar_clearance"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "dwarf_stout_proportions",
+        "braided_beard_clearance"
+      ],
+      "requiredAccommodations": [
+        "beard_collar_clearance"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_steppe_bronze_07",
         "allowedSkinPaletteIds": [
@@ -864,7 +1524,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "copperanvil_forge_amber",
-        "allowedRegionalDyePaletteIds": ["copperanvil_forge_amber", "copperanvil_soot_iron", "freeport_copper_rust"],
+        "allowedRegionalDyePaletteIds": [
+          "copperanvil_forge_amber",
+          "copperanvil_soot_iron",
+          "freeport_copper_rust"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#c28a5e",
           "hairColorHex": "#27221f",
@@ -876,7 +1540,9 @@
         "defaultCultureId": "copperanvil",
         "factionId": "commonwealth_copperanvil",
         "defaultRole": "smith",
-        "poolRoles": ["smith"],
+        "poolRoles": [
+          "smith"
+        ],
         "defaultOutfitId": "freeport_smith_runesmith_coat",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -912,8 +1578,32 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P2_stature_variant_humanoid",
-        "recommendedFutureBatch": "web_batch_stature_variant_races"
-      }
+        "recommendedFutureBatch": "web_batch_stature_variant_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "tattoo_sun_forehead_01",
+        "tattoo_rune_temple_02",
+        "mark_goliath_lithic_bands_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_rivervale_lightfoot_halfling": {
       "raceId": "c2_rc_race_rivervale_lightfoot_halfling",
@@ -926,22 +1616,87 @@
       "rigProfileId": "halfling_lightfoot",
       "bodyProfileRef": "c2_rc_race_rivervale_lightfoot_halfling",
       "defaultBuildId": "petite",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "heartland_oval_03",
-      "allowedFacePresetIds": ["heartland_oval_03", "steppe_heroic_01", "hearth_broad_06"],
+      "allowedFacePresetIds": [
+        "heartland_oval_03",
+        "steppe_heroic_01",
+        "hearth_broad_06",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "halfling_compact",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "compactCranium": true
+      },
       "defaultHairstyleId": "short_crop_01",
-      "allowedHairstyleIds": ["short_crop_01", "shoulder_waves_04", "twin_braids_06", "high_ponytail_02", "topknot_bun_05"],
+      "allowedHairstyleIds": [
+        "short_crop_01",
+        "shoulder_waves_04",
+        "twin_braids_06",
+        "high_ponytail_02",
+        "topknot_bun_05",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "coiled_afro_10",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "soft_slender_05",
-      "allowedEyebrowIds": ["soft_slender_05", "arched_refined_01", "straight_02"],
+      "allowedEyebrowIds": [
+        "soft_slender_05",
+        "arched_refined_01",
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "stubble_shadow_04", "short_trimmed_01"],
+      "allowedBeardIds": [
+        null,
+        "stubble_shadow_04",
+        "short_trimmed_01",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "noble_vandyke_10",
+        "sage_long_beard_09"
+      ],
       "defaultEarHornAttachmentId": "human_default",
-      "allowedEarHornAttachmentIds": ["human_default"],
+      "allowedEarHornAttachmentIds": [
+        "human_default"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["small_stature_proportions"],
-      "requiredAccommodations": ["small_hem_taper"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "small_stature_proportions"
+      ],
+      "requiredAccommodations": [
+        "small_hem_taper"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_peach_03",
         "allowedSkinPaletteIds": [
@@ -985,7 +1740,12 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "morningstar_harvest_wheat",
-        "allowedRegionalDyePaletteIds": ["morningstar_harvest_wheat", "morningstar_cobalt", "freeport_ochre_linen", "freeport_tar_olive"],
+        "allowedRegionalDyePaletteIds": [
+          "morningstar_harvest_wheat",
+          "morningstar_cobalt",
+          "freeport_ochre_linen",
+          "freeport_tar_olive"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#e4b892",
           "hairColorHex": "#784421",
@@ -997,7 +1757,9 @@
         "defaultCultureId": "morningstar",
         "factionId": "kingdom_morningstar",
         "defaultRole": "civilian",
-        "poolRoles": ["civilian"],
+        "poolRoles": [
+          "civilian"
+        ],
         "defaultOutfitId": "freeport_civilian_linen_tunic",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1034,8 +1796,30 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P2_stature_variant_humanoid",
-        "recommendedFutureBatch": "web_batch_stature_variant_races"
-      }
+        "recommendedFutureBatch": "web_batch_stature_variant_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "freckle_bridge_01",
+        "mark_frostbite_blush_01",
+        "mark_druid_vine_tattoo_01",
+        "scar_left_cheek_02",
+        "tattoo_sun_forehead_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_clockwork_rock_gnome": {
       "raceId": "c2_rc_race_clockwork_rock_gnome",
@@ -1048,22 +1832,90 @@
       "rigProfileId": "gnome_rock",
       "bodyProfileRef": "c2_rc_race_clockwork_rock_gnome",
       "defaultBuildId": "petite",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "heartland_oval_03",
-      "allowedFacePresetIds": ["heartland_oval_03", "hearth_broad_06", "steppe_face_02"],
+      "allowedFacePresetIds": [
+        "heartland_oval_03",
+        "hearth_broad_06",
+        "steppe_face_02",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "gnome_compact",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true,
+        "compactCranium": true
+      },
       "defaultHairstyleId": "short_crop_01",
-      "allowedHairstyleIds": ["short_crop_01", "topknot_bun_05", "shoulder_waves_04", "shaved_close_07"],
+      "allowedHairstyleIds": [
+        "short_crop_01",
+        "topknot_bun_05",
+        "shoulder_waves_04",
+        "shaved_close_07",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "coiled_afro_10",
+        "asymmetric_undercut_12",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "thick_veteran_03",
-      "allowedEyebrowIds": ["thick_veteran_03", "arched_refined_01", "straight_02"],
+      "allowedEyebrowIds": [
+        "thick_veteran_03",
+        "arched_refined_01",
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
+      ],
       "defaultBeardId": "steppe_mustache_goatee_02",
-      "allowedBeardIds": [null, "steppe_mustache_goatee_02", "short_trimmed_01", "stubble_shadow_04"],
+      "allowedBeardIds": [
+        null,
+        "steppe_mustache_goatee_02",
+        "short_trimmed_01",
+        "stubble_shadow_04",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "sage_long_beard_09",
+        "noble_vandyke_10",
+        "alpine_hermit_11"
+      ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
-      "allowedEarHornAttachmentIds": ["elf_pointed_01", "dwarf_sturdy_01"],
+      "allowedEarHornAttachmentIds": [
+        "elf_pointed_01",
+        "dwarf_sturdy_01"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["small_stature_proportions", "gnomish_ears"],
-      "requiredAccommodations": ["small_hem_taper", "ear_slit_hood_or_helm"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "small_stature_proportions",
+        "gnomish_ears"
+      ],
+      "requiredAccommodations": [
+        "small_hem_taper",
+        "ear_slit_hood_or_helm"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_warm_ochre_04",
         "allowedSkinPaletteIds": [
@@ -1100,7 +1952,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "clockwork_brass_umber",
-        "allowedRegionalDyePaletteIds": ["clockwork_brass_umber", "copperanvil_forge_amber", "freeport_gilded_teal"],
+        "allowedRegionalDyePaletteIds": [
+          "clockwork_brass_umber",
+          "copperanvil_forge_amber",
+          "freeport_gilded_teal"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#dfb28f",
           "hairColorHex": "#d97706",
@@ -1112,7 +1968,11 @@
         "defaultCultureId": "freeport",
         "factionId": "commonwealth_copperanvil",
         "defaultRole": "smith",
-        "poolRoles": ["smith", "scholar", "merchant"],
+        "poolRoles": [
+          "smith",
+          "scholar",
+          "merchant"
+        ],
         "defaultOutfitId": "clockwork_artificer_vest",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1149,8 +2009,30 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P2_stature_variant_humanoid",
-        "recommendedFutureBatch": "web_batch_stature_variant_races"
-      }
+        "recommendedFutureBatch": "web_batch_stature_variant_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "freckle_bridge_01",
+        "mark_forge_burn_scar_01",
+        "mark_frostbite_blush_01",
+        "tattoo_rune_temple_02",
+        "mark_astral_starchart_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_diplomat_half_elf": {
       "raceId": "c2_rc_race_diplomat_half_elf",
@@ -1163,21 +2045,87 @@
       "rigProfileId": "half_elf_diplomat",
       "bodyProfileRef": "c2_rc_race_diplomat_half_elf",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "elven_refined_05",
-      "allowedFacePresetIds": ["elven_refined_05", "heartland_oval_03", "steppe_face_02", "steppe_heroic_01"],
+      "allowedFacePresetIds": [
+        "elven_refined_05",
+        "heartland_oval_03",
+        "steppe_face_02",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "half_elf_balanced",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 1,
+        "glowingEyes": false,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
-      "allowedHairstyleIds": ["shoulder_waves_04", "short_crop_01", "high_ponytail_02", "topknot_bun_05", "twin_braids_06", "steppe_braid_03"],
+      "allowedHairstyleIds": [
+        "shoulder_waves_04",
+        "short_crop_01",
+        "high_ponytail_02",
+        "topknot_bun_05",
+        "twin_braids_06",
+        "steppe_braid_03",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "coiled_afro_10",
+        "noble_ringlets_11",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "arched_refined_01",
-      "allowedEyebrowIds": ["arched_refined_01", "straight_02", "soft_slender_05", "stern_angled_04"],
+      "allowedEyebrowIds": [
+        "arched_refined_01",
+        "straight_02",
+        "soft_slender_05",
+        "stern_angled_04",
+        "sharp_elven_08",
+        "scar_split_07",
+        "bushy_sage_06"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "stubble_shadow_04", "short_trimmed_01"],
+      "allowedBeardIds": [
+        null,
+        "stubble_shadow_04",
+        "short_trimmed_01",
+        "noble_vandyke_10"
+      ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
-      "allowedEarHornAttachmentIds": ["elf_pointed_01", "human_default"],
+      "allowedEarHornAttachmentIds": [
+        "elf_pointed_01",
+        "human_default"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["half_elf_ears"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "half_elf_ears"
+      ],
       "requiredAccommodations": [],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_peach_03",
@@ -1233,7 +2181,12 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "freeport_gilded_teal",
-        "allowedRegionalDyePaletteIds": ["freeport_gilded_teal", "freeport_harbor_navy", "freeport_merchant_burgundy", "freeport_ochre_linen"],
+        "allowedRegionalDyePaletteIds": [
+          "freeport_gilded_teal",
+          "freeport_harbor_navy",
+          "freeport_merchant_burgundy",
+          "freeport_ochre_linen"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#e3b896",
           "hairColorHex": "#6b4423",
@@ -1245,7 +2198,12 @@
         "defaultCultureId": "freeport",
         "factionId": "kingdom_greyharbor_south",
         "defaultRole": "merchant",
-        "poolRoles": ["merchant", "harbor", "scholar", "civilian"],
+        "poolRoles": [
+          "merchant",
+          "harbor",
+          "scholar",
+          "civilian"
+        ],
         "defaultOutfitId": "freeport_merchant_caravan_waistcoat",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1282,8 +2240,34 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P3_standard_humanoid_split",
-        "recommendedFutureBatch": "web_batch_standard_humanoid_races"
-      }
+        "recommendedFutureBatch": "web_batch_standard_humanoid_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "freckle_bridge_01",
+        "tattoo_sun_forehead_01",
+        "tattoo_rune_temple_02",
+        "mark_druid_vine_tattoo_01",
+        "mark_astral_starchart_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_ironthorn_half_orc": {
       "raceId": "c2_rc_race_ironthorn_half_orc",
@@ -1296,22 +2280,90 @@
       "rigProfileId": "half_orc_ironthorn",
       "bodyProfileRef": "c2_rc_race_ironthorn_half_orc",
       "defaultBuildId": "stout",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "nordic_square_04",
-      "allowedFacePresetIds": ["nordic_square_04", "hearth_broad_06", "steppe_heroic_01"],
+      "allowedFacePresetIds": [
+        "nordic_square_04",
+        "hearth_broad_06",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "rugged_frontier_11"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "orc_rugged",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 9,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "browRidge": true,
+        "wideNose": true
+      },
       "defaultHairstyleId": "topknot_bun_05",
-      "allowedHairstyleIds": ["topknot_bun_05", "shaved_close_07", "short_crop_01", "high_ponytail_02", "steppe_braid_03"],
+      "allowedHairstyleIds": [
+        "topknot_bun_05",
+        "shaved_close_07",
+        "short_crop_01",
+        "high_ponytail_02",
+        "steppe_braid_03",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "orc_bone_topknot_13",
+        "coiled_afro_10",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "thick_veteran_03",
-      "allowedEyebrowIds": ["thick_veteran_03", "stern_angled_04", "straight_02"],
+      "allowedEyebrowIds": [
+        "thick_veteran_03",
+        "stern_angled_04",
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "stubble_shadow_04", "short_trimmed_01"],
+      "allowedBeardIds": [
+        null,
+        "stubble_shadow_04",
+        "short_trimmed_01",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "alpine_hermit_11"
+      ],
       "defaultEarHornAttachmentId": "orc_tusk_ear_01",
-      "allowedEarHornAttachmentIds": ["orc_tusk_ear_01"],
+      "allowedEarHornAttachmentIds": [
+        "orc_tusk_ear_01"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round"],
-      "anatomicalTraits": ["orc_tusks", "broad_shoulders"],
-      "requiredAccommodations": ["jaw_tusk_mask_clearance"],
+      "allowedEyePupilStyles": [
+        "round"
+      ],
+      "anatomicalTraits": [
+        "orc_tusks",
+        "broad_shoulders"
+      ],
+      "requiredAccommodations": [
+        "jaw_tusk_mask_clearance"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_orc_sage_01",
         "allowedSkinPaletteIds": [
@@ -1336,7 +2388,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "ironthorn_frost_charcoal",
-        "allowedRegionalDyePaletteIds": ["ironthorn_frost_charcoal", "ironthorn_pine_fur", "copperanvil_soot_iron"],
+        "allowedRegionalDyePaletteIds": [
+          "ironthorn_frost_charcoal",
+          "ironthorn_pine_fur",
+          "copperanvil_soot_iron"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#7c9070",
           "hairColorHex": "#1c1917",
@@ -1348,7 +2404,9 @@
         "defaultCultureId": "ironthorn",
         "factionId": "marches_ironthorn",
         "defaultRole": "guard",
-        "poolRoles": ["guard"],
+        "poolRoles": [
+          "guard"
+        ],
         "defaultOutfitId": "ironthorn_frostwolf_marchwarden",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1382,8 +2440,32 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P2_stature_variant_humanoid",
-        "recommendedFutureBatch": "web_batch_stature_variant_races"
-      }
+        "recommendedFutureBatch": "web_batch_stature_variant_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "paint_hunt_stripes_01",
+        "tattoo_steppe_chevron_01",
+        "mark_goliath_lithic_bands_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_dawn_aasimar": {
       "raceId": "c2_rc_race_dawn_aasimar",
@@ -1396,22 +2478,87 @@
       "rigProfileId": "aasimar_dawn",
       "bodyProfileRef": "c2_rc_race_dawn_aasimar",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "steppe_face_02",
-      "allowedFacePresetIds": ["steppe_face_02", "elven_refined_05", "heartland_oval_03", "steppe_heroic_01"],
+      "allowedFacePresetIds": [
+        "steppe_face_02",
+        "elven_refined_05",
+        "heartland_oval_03",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "aasimar_radiant",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 2,
+        "glowingEyes": true,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
-      "allowedHairstyleIds": ["shoulder_waves_04", "high_ponytail_02", "topknot_bun_05", "short_crop_01", "twin_braids_06"],
+      "allowedHairstyleIds": [
+        "shoulder_waves_04",
+        "high_ponytail_02",
+        "topknot_bun_05",
+        "short_crop_01",
+        "twin_braids_06",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "drow_silver_braids_14",
+        "coiled_afro_10",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "arched_refined_01",
-      "allowedEyebrowIds": ["arched_refined_01", "straight_02", "soft_slender_05"],
+      "allowedEyebrowIds": [
+        "arched_refined_01",
+        "straight_02",
+        "soft_slender_05",
+        "sharp_elven_08",
+        "bushy_sage_06",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "short_trimmed_01", "stubble_shadow_04"],
+      "allowedBeardIds": [
+        null,
+        "short_trimmed_01",
+        "stubble_shadow_04",
+        "noble_vandyke_10",
+        "sage_long_beard_09"
+      ],
       "defaultEarHornAttachmentId": "human_default",
-      "allowedEarHornAttachmentIds": ["human_default"],
+      "allowedEarHornAttachmentIds": [
+        "human_default",
+        "aasimar_halo_01"
+      ],
       "defaultEyePupilStyle": "glowing_core",
-      "allowedEyePupilStyles": ["glowing_core", "round"],
-      "anatomicalTraits": ["aasimar_halo"],
-      "requiredAccommodations": ["halo_crown_offset"],
+      "allowedEyePupilStyles": [
+        "glowing_core",
+        "round"
+      ],
+      "anatomicalTraits": [
+        "aasimar_halo"
+      ],
+      "requiredAccommodations": [
+        "halo_crown_offset"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_aasimar_dawn_01",
         "allowedSkinPaletteIds": [
@@ -1436,7 +2583,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "morningstar_ivory_gold",
-        "allowedRegionalDyePaletteIds": ["morningstar_ivory_gold", "morningstar_cobalt", "astral_midnight_indigo"],
+        "allowedRegionalDyePaletteIds": [
+          "morningstar_ivory_gold",
+          "morningstar_cobalt",
+          "astral_midnight_indigo"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#f3e5d8",
           "hairColorHex": "#e8cf68",
@@ -1448,7 +2599,10 @@
         "defaultCultureId": "morningstar",
         "factionId": "kingdom_morningstar",
         "defaultRole": "chancellor",
-        "poolRoles": ["chancellor", "civilian"],
+        "poolRoles": [
+          "chancellor",
+          "civilian"
+        ],
         "defaultOutfitId": "morningstar_chancellor_regalia",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1483,8 +2637,30 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P1_species_unique_head_or_limb",
-        "recommendedFutureBatch": "web_batch_species_unique_races"
-      }
+        "recommendedFutureBatch": "web_batch_species_unique_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "tattoo_sun_forehead_01",
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "scar_brow_slash_01",
+        "freckle_bridge_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_cinder_tiefling": {
       "raceId": "c2_rc_race_cinder_tiefling",
@@ -1497,22 +2673,87 @@
       "rigProfileId": "tiefling_cinder",
       "bodyProfileRef": "c2_rc_race_cinder_tiefling",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "elven_refined_05",
-      "allowedFacePresetIds": ["elven_refined_05", "steppe_face_02", "heartland_oval_03"],
+      "allowedFacePresetIds": [
+        "elven_refined_05",
+        "steppe_face_02",
+        "heartland_oval_03",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "tiefling_horned",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 2,
+        "glowingEyes": true,
+        "trimJawCorner": true
+      },
       "defaultHairstyleId": "shoulder_waves_04",
-      "allowedHairstyleIds": ["shoulder_waves_04", "short_crop_01", "high_ponytail_02", "topknot_bun_05", "shaved_close_07"],
+      "allowedHairstyleIds": [
+        "shoulder_waves_04",
+        "short_crop_01",
+        "high_ponytail_02",
+        "topknot_bun_05",
+        "shaved_close_07",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "noble_ringlets_11",
+        "orc_bone_topknot_13"
+      ],
       "defaultEyebrowId": "stern_angled_04",
-      "allowedEyebrowIds": ["stern_angled_04", "arched_refined_01", "straight_02"],
+      "allowedEyebrowIds": [
+        "stern_angled_04",
+        "arched_refined_01",
+        "straight_02",
+        "sharp_elven_08",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "steppe_mustache_goatee_02", "stubble_shadow_04"],
+      "allowedBeardIds": [
+        null,
+        "steppe_mustache_goatee_02",
+        "stubble_shadow_04",
+        "noble_vandyke_10"
+      ],
       "defaultEarHornAttachmentId": "tiefling_swept_horns_01",
-      "allowedEarHornAttachmentIds": ["tiefling_swept_horns_01"],
+      "allowedEarHornAttachmentIds": [
+        "tiefling_swept_horns_01"
+      ],
       "defaultEyePupilStyle": "vertical_slit",
-      "allowedEyePupilStyles": ["vertical_slit", "glowing_core"],
-      "anatomicalTraits": ["tiefling_swept_horns", "elf_long_ears", "tiefling_tail"],
-      "requiredAccommodations": ["horn_cutout_helm", "tail_hem_vent"],
+      "allowedEyePupilStyles": [
+        "vertical_slit",
+        "glowing_core"
+      ],
+      "anatomicalTraits": [
+        "tiefling_swept_horns",
+        "elf_long_ears",
+        "tiefling_tail"
+      ],
+      "requiredAccommodations": [
+        "horn_cutout_helm",
+        "tail_hem_vent"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_tiefling_cinder_01",
         "allowedSkinPaletteIds": [
@@ -1534,7 +2775,12 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "freeport_merchant_burgundy",
-        "allowedRegionalDyePaletteIds": ["freeport_merchant_burgundy", "freeport_harbor_navy", "freeport_slate_wool", "astral_parchment_plum"],
+        "allowedRegionalDyePaletteIds": [
+          "freeport_merchant_burgundy",
+          "freeport_harbor_navy",
+          "freeport_slate_wool",
+          "astral_parchment_plum"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#b84a4a",
           "hairColorHex": "#1e1b24",
@@ -1546,7 +2792,10 @@
         "defaultCultureId": "freeport",
         "factionId": "kingdom_greyharbor_south",
         "defaultRole": "harbor",
-        "poolRoles": ["harbor", "civilian"],
+        "poolRoles": [
+          "harbor",
+          "civilian"
+        ],
         "defaultOutfitId": "freeport_harbor_squall_reefer",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1583,8 +2832,33 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P1_species_unique_head_or_limb",
-        "recommendedFutureBatch": "web_batch_species_unique_races"
-      }
+        "recommendedFutureBatch": "web_batch_species_unique_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "tattoo_rune_temple_02",
+        "mark_drow_house_sigil_01",
+        "paint_hunt_stripes_01",
+        "tattoo_sun_forehead_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_ancient_dragonborn": {
       "raceId": "c2_rc_race_ancient_dragonborn",
@@ -1597,22 +2871,75 @@
       "rigProfileId": "dragonborn_ancient",
       "bodyProfileRef": "c2_rc_race_ancient_dragonborn",
       "defaultBuildId": "stout",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "nordic_square_04",
-      "allowedFacePresetIds": ["nordic_square_04", "hearth_broad_06"],
+      "allowedFacePresetIds": [
+        "nordic_square_04",
+        "hearth_broad_06",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "rugged_frontier_11"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "dragonborn_reptilian",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 6,
+        "noseMacroH": 0,
+        "glowingEyes": true,
+        "trimJawCorner": false,
+        "reptilianSnout": true
+      },
       "defaultHairstyleId": "shaved_close_07",
-      "allowedHairstyleIds": ["shaved_close_07"],
+      "allowedHairstyleIds": [
+        "shaved_close_07"
+      ],
       "defaultEyebrowId": "stern_angled_04",
-      "allowedEyebrowIds": ["stern_angled_04", "thick_veteran_03"],
+      "allowedEyebrowIds": [
+        "stern_angled_04",
+        "thick_veteran_03",
+        "scar_split_07",
+        "bushy_sage_06"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null],
+      "allowedBeardIds": [
+        null
+      ],
       "defaultEarHornAttachmentId": "draconic_crest_horns_01",
-      "allowedEarHornAttachmentIds": ["draconic_crest_horns_01"],
+      "allowedEarHornAttachmentIds": [
+        "draconic_crest_horns_01",
+        "dragonborn_crest_horns_02"
+      ],
       "defaultEyePupilStyle": "vertical_slit",
-      "allowedEyePupilStyles": ["vertical_slit", "glowing_core"],
-      "anatomicalTraits": ["draconic_snout", "dragon_crest_horns", "scaled_hide"],
-      "requiredAccommodations": ["snout_open_visor", "horn_cutout_helm"],
+      "allowedEyePupilStyles": [
+        "vertical_slit",
+        "glowing_core"
+      ],
+      "anatomicalTraits": [
+        "draconic_snout",
+        "dragon_crest_horns",
+        "scaled_hide"
+      ],
+      "requiredAccommodations": [
+        "snout_open_visor",
+        "horn_cutout_helm"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_dragon_bronze_01",
         "allowedSkinPaletteIds": [
@@ -1635,7 +2962,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "ironthorn_frost_charcoal",
-        "allowedRegionalDyePaletteIds": ["ironthorn_frost_charcoal", "ironthorn_pine_fur", "copperanvil_forge_amber"],
+        "allowedRegionalDyePaletteIds": [
+          "ironthorn_frost_charcoal",
+          "ironthorn_pine_fur",
+          "copperanvil_forge_amber"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#b07d48",
           "hairColorHex": "#85582c",
@@ -1647,7 +2978,9 @@
         "defaultCultureId": "ironthorn",
         "factionId": "marches_ironthorn",
         "defaultRole": "guard",
-        "poolRoles": ["guard"],
+        "poolRoles": [
+          "guard"
+        ],
         "defaultOutfitId": "ironthorn_frostwolf_marchwarden",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1682,8 +3015,33 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P1_species_unique_head_or_limb",
-        "recommendedFutureBatch": "web_batch_species_unique_races"
-      }
+        "recommendedFutureBatch": "web_batch_species_unique_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "mark_goliath_lithic_bands_01",
+        "paint_hunt_stripes_01",
+        "tattoo_rune_temple_02",
+        "tattoo_sun_forehead_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_frostspine_goliath": {
       "raceId": "c2_rc_race_frostspine_goliath",
@@ -1696,22 +3054,90 @@
       "rigProfileId": "goliath_frostspine",
       "bodyProfileRef": "c2_rc_race_frostspine_goliath",
       "defaultBuildId": "stout",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "nordic_square_04",
-      "allowedFacePresetIds": ["nordic_square_04", "hearth_broad_06", "steppe_heroic_01"],
+      "allowedFacePresetIds": [
+        "nordic_square_04",
+        "hearth_broad_06",
+        "steppe_heroic_01",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "rugged_frontier_11"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "goliath_chiseled",
+        "halfWidthV": 10,
+        "chinHalfWidthV": 8,
+        "noseMacroH": 2,
+        "glowingEyes": false,
+        "trimJawCorner": false,
+        "browRidge": true,
+        "tallCranium": true
+      },
       "defaultHairstyleId": "shaved_close_07",
-      "allowedHairstyleIds": ["shaved_close_07", "short_crop_01", "topknot_bun_05"],
+      "allowedHairstyleIds": [
+        "shaved_close_07",
+        "short_crop_01",
+        "topknot_bun_05",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "orc_bone_topknot_13",
+        "asymmetric_undercut_12",
+        "drow_silver_braids_14",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "thick_veteran_03",
-      "allowedEyebrowIds": ["thick_veteran_03", "stern_angled_04", "straight_02"],
+      "allowedEyebrowIds": [
+        "thick_veteran_03",
+        "stern_angled_04",
+        "straight_02",
+        "bushy_sage_06",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null, "stubble_shadow_04", "short_trimmed_01", "full_ranger_03"],
+      "allowedBeardIds": [
+        null,
+        "stubble_shadow_04",
+        "short_trimmed_01",
+        "full_ranger_03",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "dwarf_twin_braids_08",
+        "alpine_hermit_11",
+        "sage_long_beard_09"
+      ],
       "defaultEarHornAttachmentId": "dwarf_sturdy_01",
-      "allowedEarHornAttachmentIds": ["dwarf_sturdy_01", "human_default"],
+      "allowedEarHornAttachmentIds": [
+        "dwarf_sturdy_01",
+        "human_default"
+      ],
       "defaultEyePupilStyle": "round",
-      "allowedEyePupilStyles": ["round", "glowing_core"],
-      "anatomicalTraits": ["giant_kin_broad_frame"],
-      "requiredAccommodations": ["heavy_frame_shoulder_expansion"],
+      "allowedEyePupilStyles": [
+        "round",
+        "glowing_core"
+      ],
+      "anatomicalTraits": [
+        "giant_kin_broad_frame"
+      ],
+      "requiredAccommodations": [
+        "heavy_frame_shoulder_expansion"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_goliath_granite_01",
         "allowedSkinPaletteIds": [
@@ -1735,7 +3161,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "ironthorn_frost_charcoal",
-        "allowedRegionalDyePaletteIds": ["ironthorn_frost_charcoal", "ironthorn_pine_fur", "freeport_slate_wool"],
+        "allowedRegionalDyePaletteIds": [
+          "ironthorn_frost_charcoal",
+          "ironthorn_pine_fur",
+          "freeport_slate_wool"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#94a3b8",
           "hairColorHex": "#334155",
@@ -1747,7 +3177,9 @@
         "defaultCultureId": "ironthorn",
         "factionId": "marches_ironthorn",
         "defaultRole": "guard",
-        "poolRoles": ["guard"],
+        "poolRoles": [
+          "guard"
+        ],
         "defaultOutfitId": "ironthorn_frostwolf_marchwarden",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1781,8 +3213,33 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P2_stature_variant_humanoid",
-        "recommendedFutureBatch": "web_batch_stature_variant_races"
-      }
+        "recommendedFutureBatch": "web_batch_stature_variant_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_goliath_lithic_bands_01",
+        "mark_frostbite_blush_01",
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "mark_forge_burn_scar_01",
+        "paint_hunt_stripes_01",
+        "tattoo_steppe_chevron_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_astral_bladekin": {
       "raceId": "c2_rc_race_astral_bladekin",
@@ -1795,22 +3252,82 @@
       "rigProfileId": "astral_bladekin",
       "bodyProfileRef": "c2_rc_race_astral_bladekin",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "elven_refined_05",
-      "allowedFacePresetIds": ["elven_refined_05", "steppe_face_02"],
+      "allowedFacePresetIds": [
+        "elven_refined_05",
+        "steppe_face_02",
+        "coastal_angular_07",
+        "noble_chiseled_08",
+        "veteran_weathered_09",
+        "noble_aquiline_10",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "bladekin_angular",
+        "halfWidthV": 8,
+        "chinHalfWidthV": 5,
+        "noseMacroH": 1,
+        "glowingEyes": true,
+        "trimJawCorner": true,
+        "sharpChinBevel": true
+      },
       "defaultHairstyleId": "topknot_bun_05",
-      "allowedHairstyleIds": ["topknot_bun_05", "high_ponytail_02", "short_crop_01", "shaved_close_07"],
+      "allowedHairstyleIds": [
+        "topknot_bun_05",
+        "high_ponytail_02",
+        "short_crop_01",
+        "shaved_close_07",
+        "ranger_swept_08",
+        "braided_crown_09",
+        "drow_silver_braids_14",
+        "asymmetric_undercut_12",
+        "noble_ringlets_11",
+        "elder_receding_15"
+      ],
       "defaultEyebrowId": "stern_angled_04",
-      "allowedEyebrowIds": ["stern_angled_04", "straight_02", "arched_refined_01"],
+      "allowedEyebrowIds": [
+        "stern_angled_04",
+        "straight_02",
+        "arched_refined_01",
+        "sharp_elven_08",
+        "scar_split_07"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null],
+      "allowedBeardIds": [
+        null
+      ],
       "defaultEarHornAttachmentId": "elf_pointed_01",
-      "allowedEarHornAttachmentIds": ["elf_pointed_01"],
+      "allowedEarHornAttachmentIds": [
+        "elf_pointed_01",
+        "bladekin_fin_ears_01"
+      ],
       "defaultEyePupilStyle": "glowing_core",
-      "allowedEyePupilStyles": ["glowing_core", "round"],
-      "anatomicalTraits": ["elf_long_ears", "astral_psionic_brow"],
-      "requiredAccommodations": ["ear_slit_hood_or_helm"],
+      "allowedEyePupilStyles": [
+        "glowing_core",
+        "round"
+      ],
+      "anatomicalTraits": [
+        "elf_long_ears",
+        "astral_psionic_brow"
+      ],
+      "requiredAccommodations": [
+        "ear_slit_hood_or_helm"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_astral_olive_01",
         "allowedSkinPaletteIds": [
@@ -1831,7 +3348,11 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "astral_midnight_indigo",
-        "allowedRegionalDyePaletteIds": ["astral_midnight_indigo", "astral_parchment_plum", "freeport_slate_wool"],
+        "allowedRegionalDyePaletteIds": [
+          "astral_midnight_indigo",
+          "astral_parchment_plum",
+          "freeport_slate_wool"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#b5b867",
           "hairColorHex": "#3f2e21",
@@ -1843,7 +3364,9 @@
         "defaultCultureId": "freeport",
         "factionId": "neutral_astral_monastic_order",
         "defaultRole": "scholar",
-        "poolRoles": ["scholar"],
+        "poolRoles": [
+          "scholar"
+        ],
         "defaultOutfitId": "freeport_scholar_constellation_vestment",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1878,8 +3401,30 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P1_species_unique_head_or_limb",
-        "recommendedFutureBatch": "web_batch_species_unique_races"
-      }
+        "recommendedFutureBatch": "web_batch_species_unique_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "mark_drow_house_sigil_01",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     },
     "c2_rc_race_sporelight_myconid_kin": {
       "raceId": "c2_rc_race_sporelight_myconid_kin",
@@ -1892,22 +3437,72 @@
       "rigProfileId": "myconid_sporelight",
       "bodyProfileRef": "c2_rc_race_sporelight_myconid_kin",
       "defaultBuildId": "standard",
-      "allowedBuildIds": ["petite", "standard", "stout", "tall"],
-      "heightPermilleRange": [880, 1140],
+      "allowedBuildIds": [
+        "petite",
+        "standard",
+        "stout",
+        "tall"
+      ],
+      "heightPermilleRange": [
+        880,
+        1140
+      ],
       "defaultFacePresetId": "hearth_broad_06",
-      "allowedFacePresetIds": ["hearth_broad_06", "heartland_oval_03"],
+      "allowedFacePresetIds": [
+        "hearth_broad_06",
+        "heartland_oval_03",
+        "steppe_heroic_01",
+        "elven_refined_05",
+        "steppe_face_02",
+        "veteran_weathered_09",
+        "rugged_frontier_11",
+        "ethereal_serene_12"
+      ],
+      "defaultFaceStyle": "sculpted_c3",
+      "supportedFaceStyles": [
+        "sculpted_c3",
+        "planar_noir"
+      ],
+      "planarNoirHeadProfile": {
+        "headArchetype": "myconid_fungal",
+        "halfWidthV": 9,
+        "chinHalfWidthV": 7,
+        "noseMacroH": 0,
+        "glowingEyes": true,
+        "trimJawCorner": true,
+        "fungalCapCrown": true
+      },
       "defaultHairstyleId": null,
-      "allowedHairstyleIds": [null],
+      "allowedHairstyleIds": [
+        null
+      ],
       "defaultEyebrowId": "soft_slender_05",
-      "allowedEyebrowIds": ["soft_slender_05", "straight_02"],
+      "allowedEyebrowIds": [
+        "soft_slender_05",
+        "straight_02",
+        "bushy_sage_06",
+        "sharp_elven_08"
+      ],
       "defaultBeardId": null,
-      "allowedBeardIds": [null],
+      "allowedBeardIds": [
+        null
+      ],
       "defaultEarHornAttachmentId": null,
-      "allowedEarHornAttachmentIds": [null],
+      "allowedEarHornAttachmentIds": [
+        null,
+        "myconid_spore_cap_01"
+      ],
       "defaultEyePupilStyle": "glowing_core",
-      "allowedEyePupilStyles": ["glowing_core"],
-      "anatomicalTraits": ["fungal_cap_crown", "bioluminescent_spores"],
-      "requiredAccommodations": ["fungal_cap_crown_adapter"],
+      "allowedEyePupilStyles": [
+        "glowing_core"
+      ],
+      "anatomicalTraits": [
+        "fungal_cap_crown",
+        "bioluminescent_spores"
+      ],
+      "requiredAccommodations": [
+        "fungal_cap_crown_adapter"
+      ],
       "palettePolicy": {
         "defaultSkinPaletteId": "skin_myconid_pearl_01",
         "allowedSkinPaletteIds": [
@@ -1927,7 +3522,10 @@
         ],
         "defaultBrowPaletteId": "brow_match_hair",
         "defaultRegionalDyePaletteId": "mistfen_indigo_batik",
-        "allowedRegionalDyePaletteIds": ["mistfen_indigo_batik", "emerald_moss_green"],
+        "allowedRegionalDyePaletteIds": [
+          "mistfen_indigo_batik",
+          "emerald_moss_green"
+        ],
         "canonicalDefaultHex": {
           "skinToneHex": "#cbd5e1",
           "hairColorHex": "#0f766e",
@@ -1939,7 +3537,9 @@
         "defaultCultureId": "mistfen",
         "factionId": "neutral_mistfen_apothecary_coven",
         "defaultRole": "alchemist",
-        "poolRoles": ["alchemist"],
+        "poolRoles": [
+          "alchemist"
+        ],
         "defaultOutfitId": "mistfen_batik_apothecary",
         "availableModularOutfitIds": [],
         "culturalOutfitPoolIds": [
@@ -1974,8 +3574,31 @@
           "expressions_17_upgrade"
         ],
         "resculptPriority": "P1_species_unique_head_or_limb",
-        "recommendedFutureBatch": "web_batch_species_unique_races"
-      }
+        "recommendedFutureBatch": "web_batch_species_unique_races",
+        "assemblerMounted": true,
+        "assemblerProjectionWired": true,
+        "modular8AxisEditable": true
+      },
+      "defaultTattooScarId": null,
+      "allowedTattooScarIds": [
+        null,
+        "mark_druid_vine_tattoo_01",
+        "mark_astral_starchart_01",
+        "tattoo_rune_temple_02",
+        "mark_drow_house_sigil_01",
+        "mark_goliath_lithic_bands_01",
+        "mark_frostbite_blush_01"
+      ],
+      "defaultFaceAccessoryId": null,
+      "allowedFaceAccessoryIds": [
+        null,
+        "acc_monocle_brass_01",
+        "acc_eyepatch_left_01",
+        "acc_tinker_goggles_01",
+        "acc_forehead_chain_01",
+        "acc_iron_halfmask_01",
+        "acc_scholar_spectacles_01"
+      ]
     }
   }
 }

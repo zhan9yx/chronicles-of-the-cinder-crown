@@ -911,6 +911,23 @@ pub struct PaletteIdBundle {
     pub brow: String,
 }
 
+/// Default head and face aesthetic paradigm used when omitted by legacy v1/v2 recipes.
+pub const DEFAULT_FACE_STYLE: &str = "sculpted_c3";
+/// Allowed parallel face styles (`sculpted_c3` default Rev C3 or `planar_noir` Option A).
+pub const FACE_STYLE_ALLOWLIST_2: [&str; 2] = ["sculpted_c3", "planar_noir"];
+
+/// Serde default helper ensuring legacy saves without `faceStyle` decode cleanly to `"sculpted_c3"`.
+pub fn default_face_style() -> String {
+    DEFAULT_FACE_STYLE.to_string()
+}
+
+/// Default eye shape ID used when omitted by legacy v1/v2 recipes.
+pub const DEFAULT_EYE_SHAPE_ID: &str = "almond_neutral_01";
+/// Default nose style ID used when omitted by legacy v1/v2 recipes.
+pub const DEFAULT_NOSE_STYLE_ID: &str = "straight_classic_01";
+/// Default mouth style ID used when omitted by legacy v1/v2 recipes.
+pub const DEFAULT_MOUTH_STYLE_ID: &str = "balanced_neutral_01";
+
 /// Complete, persistent, cross-engine character appearance recipe (`schemaVersion = 2`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -927,9 +944,19 @@ pub struct AppearanceRecipeV2 {
     pub height_scale: f32,
     pub height_cm: u16,
     pub face_preset_id: String,
+    #[serde(default = "default_face_style")]
+    pub face_style: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eye_shape_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nose_style_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mouth_style_id: Option<String>,
     pub hairstyle_id: String,
     pub eyebrow_id: String,
     pub beard_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face_accessory_id: Option<String>,
     pub ear_horn_attachment_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub species_attachments: Vec<SpeciesAttachmentSpec>,
@@ -950,6 +977,40 @@ pub struct AppearanceRecipeV2 {
     pub cultural_wardrobe_seed: u64,
     pub generator_version: u32,
     pub revision: u64,
+}
+
+impl AppearanceRecipeV2 {
+    /// Returns the resolved face style (`"sculpted_c3"` or `"planar_noir"`), defaulting to [`DEFAULT_FACE_STYLE`].
+    pub fn effective_face_style(&self) -> &str {
+        let trimmed = self.face_style.trim();
+        if trimmed.is_empty() {
+            DEFAULT_FACE_STYLE
+        } else {
+            trimmed
+        }
+    }
+
+    /// Returns the resolved eye shape ID, defaulting to [`DEFAULT_EYE_SHAPE_ID`].
+    pub fn effective_eye_shape_id(&self) -> &str {
+        self.eye_shape_id.as_deref().unwrap_or(DEFAULT_EYE_SHAPE_ID)
+    }
+
+    /// Returns the resolved nose style ID, defaulting to [`DEFAULT_NOSE_STYLE_ID`].
+    pub fn effective_nose_style_id(&self) -> &str {
+        self.nose_style_id.as_deref().unwrap_or(DEFAULT_NOSE_STYLE_ID)
+    }
+
+    /// Returns the resolved mouth style ID, defaulting to [`DEFAULT_MOUTH_STYLE_ID`].
+    pub fn effective_mouth_style_id(&self) -> &str {
+        self.mouth_style_id
+            .as_deref()
+            .unwrap_or(DEFAULT_MOUTH_STYLE_ID)
+    }
+
+    /// Returns the optional facial accessory ID (`None` when omitted).
+    pub fn effective_face_accessory_id(&self) -> Option<&str> {
+        self.face_accessory_id.as_deref()
+    }
 }
 
 /// Hair coexistence runtime state ensuring headwear never mutates `recipe.hairstyle_id`.
@@ -1303,6 +1364,8 @@ pub enum CharacterContractError {
     UnsupportedSchemaVersion { found: u32, expected: u32 },
     #[error("unsupported rigVersion '{found}'; expected '{expected}'")]
     UnsupportedRigVersion { found: String, expected: String },
+    #[error("unsupported faceStyle '{found}'; expected 'sculpted_c3' or 'planar_noir'")]
+    InvalidFaceStyle { found: String },
     #[error("invalid slug identifier at '{path}': '{value}'")]
     InvalidSlug { path: String, value: String },
     #[error("invalid #rrggbb hex color at '{path}': '{value}'")]

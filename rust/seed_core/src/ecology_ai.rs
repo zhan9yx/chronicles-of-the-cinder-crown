@@ -5,7 +5,7 @@
 //! zero-side-effect causal tracing.
 
 use crate::acoustics::Heard;
-use crate::action_vocab::{ActionCue, ActionVocabulary, CreatureClade};
+use crate::action_vocab::{ActionChannel, ActionCue, ActionVocabulary, CreatureClade};
 use crate::causal_trace::{CausalTrace, CausalTraceCandidate, CausalTraceRecorder};
 use crate::daily_jobs::{
     InterruptStack, JobOffer, SavedJobOrder, INTERRUPT_ALARM, INTERRUPT_FROST, INTERRUPT_INJURY,
@@ -19,6 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Environmental and physiological context sampled for a single ecology decision tick.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EcologyContext {
     pub tick: u64,
     pub day_phase01: f32,
@@ -71,6 +72,21 @@ pub enum EcologyIntent {
     SeekShelterRain,
     InfightOrCooperate,
     SleepRest,
+    // BotW-style emergent monster camp-life intents
+    RoastFoodAtFire,
+    WarmHandsAtFire,
+    CampfireBanter,
+    InspectBaitFood,
+    SentryLookoutScan,
+    SentryDozeNod,
+    BlowAlarmHorn,
+    GrabWeaponRack,
+    PointAndTaunt,
+    ImprovisedRockToss,
+    CowerInRainShelter,
+    PanicFireScatter,
+    CelebrateChestBeat,
+    RetreatToBurrow,
 }
 
 impl EcologyIntent {
@@ -94,8 +110,295 @@ impl EcologyIntent {
             Self::SeekShelterRain => "seek_shelter_rain",
             Self::InfightOrCooperate => "infight_or_cooperate",
             Self::SleepRest => "sleep_rest",
+            Self::RoastFoodAtFire => "roast_food_at_fire",
+            Self::WarmHandsAtFire => "warm_hands_at_fire",
+            Self::CampfireBanter => "campfire_banter",
+            Self::InspectBaitFood => "inspect_bait_food",
+            Self::SentryLookoutScan => "sentry_lookout_scan",
+            Self::SentryDozeNod => "sentry_doze_nod",
+            Self::BlowAlarmHorn => "blow_alarm_horn",
+            Self::GrabWeaponRack => "grab_weapon_rack",
+            Self::PointAndTaunt => "point_and_taunt",
+            Self::ImprovisedRockToss => "improvised_rock_toss",
+            Self::CowerInRainShelter => "cower_in_rain_shelter",
+            Self::PanicFireScatter => "panic_fire_scatter",
+            Self::CelebrateChestBeat => "celebrate_chest_beat",
+            Self::RetreatToBurrow => "retreat_to_burrow",
         }
     }
+
+    /// Returns `true` if this intent belongs to the BotW emergent camp-life repertoire.
+    pub fn is_camp_life_intent(self) -> bool {
+        matches!(
+            self,
+            Self::RoastFoodAtFire
+                | Self::WarmHandsAtFire
+                | Self::CampfireBanter
+                | Self::InspectBaitFood
+                | Self::SentryLookoutScan
+                | Self::SentryDozeNod
+                | Self::BlowAlarmHorn
+                | Self::GrabWeaponRack
+                | Self::PointAndTaunt
+                | Self::ImprovisedRockToss
+                | Self::CowerInRainShelter
+                | Self::PanicFireScatter
+                | Self::CelebrateChestBeat
+                | Self::RetreatToBurrow
+        )
+    }
+}
+
+/// Tactical camp roster roles including high-tier emergent variants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CampRole {
+    Grunt,
+    Scout,
+    Lookout,
+    HornBlower,
+    FireBomber,
+    Shaman,
+    Chief,
+    Sapper,
+    Drummer,
+    Alpha,
+    DenMother,
+    Ambusher,
+}
+
+impl CampRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Grunt => "grunt",
+            Self::Scout => "scout",
+            Self::Lookout => "lookout",
+            Self::HornBlower => "horn_blower",
+            Self::FireBomber => "fire_bomber",
+            Self::Shaman => "shaman",
+            Self::Chief => "chief",
+            Self::Sapper => "sapper",
+            Self::Drummer => "drummer",
+            Self::Alpha => "alpha",
+            Self::DenMother => "den_mother",
+            Self::Ambusher => "ambusher",
+        }
+    }
+
+    pub fn is_sentry_role(self) -> bool {
+        matches!(self, Self::Lookout | Self::HornBlower | Self::Scout | Self::Drummer)
+    }
+
+    pub fn can_sound_camp_alarm(self) -> bool {
+        matches!(self, Self::HornBlower | Self::Lookout | Self::Drummer | Self::Alpha)
+    }
+
+    /// Resolve snake_case or PascalCase camp role strings into `CampRole`.
+    pub fn from_id(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "scout" => Self::Scout,
+            "lookout" => Self::Lookout,
+            "horn_blower" | "hornblower" => Self::HornBlower,
+            "fire_bomber" | "firebomber" => Self::FireBomber,
+            "shaman" => Self::Shaman,
+            "chief" => Self::Chief,
+            "sapper" => Self::Sapper,
+            "drummer" => Self::Drummer,
+            "alpha" => Self::Alpha,
+            "den_mother" | "denmother" => Self::DenMother,
+            "ambusher" => Self::Ambusher,
+            _ => Self::Grunt,
+        }
+    }
+}
+
+impl Default for CampRole {
+    fn default() -> Self {
+        Self::Grunt
+    }
+}
+
+/// Six-state deterministic monster camp alert state machine shared with Godot runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CampState {
+    CalmRoutine,
+    CuriousInvestigate,
+    HornAlarmRally,
+    CoordinatedEngage,
+    RetreatBurrow,
+    VictoryCelebrate,
+}
+
+impl CampState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CalmRoutine => "calm_routine",
+            Self::CuriousInvestigate => "curious_investigate",
+            Self::HornAlarmRally => "horn_alarm_rally",
+            Self::CoordinatedEngage => "coordinated_engage",
+            Self::RetreatBurrow => "retreat_burrow",
+            Self::VictoryCelebrate => "victory_celebrate",
+        }
+    }
+
+    pub fn alert_level(self) -> u8 {
+        match self {
+            Self::CalmRoutine | Self::VictoryCelebrate => 0,
+            Self::CuriousInvestigate => 1,
+            Self::HornAlarmRally => 2,
+            Self::CoordinatedEngage | Self::RetreatBurrow => 3,
+        }
+    }
+
+    /// Deterministic camp FSM transition mirroring Godot's WorldSocietyService state machine.
+    pub fn next_state(
+        self,
+        suspicion01: f32,
+        horn_blown: bool,
+        rally_complete: bool,
+        bait_active: bool,
+        casualty_rout: bool,
+        intruders_defeated: bool,
+        search_expired: bool,
+    ) -> Self {
+        let susp = clamp01(suspicion01);
+        if casualty_rout {
+            return Self::RetreatBurrow;
+        }
+        if intruders_defeated && matches!(self, Self::CoordinatedEngage | Self::HornAlarmRally) {
+            return Self::VictoryCelebrate;
+        }
+        match self {
+            Self::CalmRoutine => {
+                if horn_blown {
+                    Self::HornAlarmRally
+                } else if susp >= 0.80 {
+                    Self::CoordinatedEngage
+                } else if susp >= 0.25 || bait_active {
+                    Self::CuriousInvestigate
+                } else {
+                    Self::CalmRoutine
+                }
+            }
+            Self::CuriousInvestigate => {
+                if horn_blown {
+                    Self::HornAlarmRally
+                } else if susp >= 0.80 {
+                    Self::CoordinatedEngage
+                } else if search_expired && susp < 0.20 && !bait_active {
+                    Self::CalmRoutine
+                } else {
+                    Self::CuriousInvestigate
+                }
+            }
+            Self::HornAlarmRally => {
+                if rally_complete || susp >= 0.90 {
+                    Self::CoordinatedEngage
+                } else {
+                    Self::HornAlarmRally
+                }
+            }
+            Self::CoordinatedEngage => {
+                if search_expired && susp < 0.25 {
+                    Self::CalmRoutine
+                } else {
+                    Self::CoordinatedEngage
+                }
+            }
+            Self::RetreatBurrow => {
+                if search_expired && susp < 0.15 {
+                    Self::CalmRoutine
+                } else {
+                    Self::RetreatBurrow
+                }
+            }
+            Self::VictoryCelebrate => {
+                if horn_blown {
+                    Self::HornAlarmRally
+                } else if susp >= 0.35 {
+                    Self::CuriousInvestigate
+                } else if search_expired {
+                    Self::CalmRoutine
+                } else {
+                    Self::VictoryCelebrate
+                }
+            }
+        }
+    }
+}
+
+impl Default for CampState {
+    fn default() -> Self {
+        Self::CalmRoutine
+    }
+}
+
+/// Extended stimuli for BotW-style monster camp routines, shift rotation, and reactive improvisation.
+/// Wrapped around `EcologyContext` to preserve 100% struct-literal compatibility for existing callers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CampLifeContext {
+    pub base: EcologyContext,
+    pub family_id: String,
+    pub role: CampRole,
+    pub is_cold: bool,
+    pub is_unarmed: bool,
+    pub has_weapon_rack_nearby: bool,
+    pub has_burrow_nearby: bool,
+    pub has_lookout_post: bool,
+    pub has_horn: bool,
+    pub health_ratio01: f32,
+    pub outnumbered_ratio: f32,
+    pub fatigue01: f32,
+    pub camp_alert_level: u8,
+    pub is_nocturnal_species: bool,
+    pub is_rain_exposed: bool,
+    pub victory_achieved: bool,
+    pub bait_food_nearby: bool,
+    pub startled_by_fire: bool,
+    pub is_dozing: bool,
+    pub has_thrown_rock_ammo: bool,
+}
+
+impl Default for CampLifeContext {
+    fn default() -> Self {
+        Self {
+            base: EcologyContext::default(),
+            family_id: "goblin".to_string(),
+            role: CampRole::Grunt,
+            is_cold: false,
+            is_unarmed: false,
+            has_weapon_rack_nearby: false,
+            has_burrow_nearby: false,
+            has_lookout_post: false,
+            has_horn: false,
+            health_ratio01: 1.0,
+            outnumbered_ratio: 1.0,
+            fatigue01: 0.2,
+            camp_alert_level: 0,
+            is_nocturnal_species: false,
+            is_rain_exposed: true,
+            victory_achieved: false,
+            bait_food_nearby: false,
+            startled_by_fire: false,
+            is_dozing: false,
+            has_thrown_rock_ammo: true,
+        }
+    }
+}
+
+/// Deterministic decision emitted by [`EcologyPlanner::decide_camp_life`] including
+/// its resolved `ActionVocabulary` cue, camp alarm emission, and startled wake flag.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampDecision {
+    pub actor_id: String,
+    pub tick: u64,
+    pub intent: EcologyIntent,
+    pub score: f32,
+    pub action_cue: ActionCue,
+    pub camp_alert_emission: u8,
+    pub startled_wake: bool,
+    pub score_breakdown: BTreeMap<String, f32>,
+    pub reason_tags: Vec<String>,
 }
 
 /// Result of a single deterministic ecology utility evaluation.
@@ -355,6 +658,303 @@ impl EcologyPlanner {
             );
         }
 
+        decision
+    }
+
+    /// Evaluates BotW-style emergent monster camp decisions (campfire food/banter/warmth,
+    /// sentry lookout/dozing with instant startled wake, alarm horn rally, weapon-rack rush,
+    /// rock toss improvisation, rain shelter cowering, fire panic scatter, victory chest-beat,
+    /// and burrow retreat) and resolves a concrete non-Additive `ActionCue`.
+    pub fn decide_camp_life(
+        actor_id: &str,
+        personality: &PersonalityProfile,
+        habits: &HabitFlags,
+        ctx: &CampLifeContext,
+        trace: Option<&mut CausalTrace>,
+    ) -> CampDecision {
+        let p = personality.clamped();
+        let base = &ctx.base;
+        let threat = clamp01(base.threat_level01);
+        let hunger = clamp01(base.hunger01);
+        let hp = clamp01(ctx.health_ratio01);
+        let fatigue = clamp01(ctx.fatigue01);
+        let outnumbered = if ctx.outnumbered_ratio.is_finite() {
+            ctx.outnumbered_ratio.max(0.0)
+        } else {
+            1.0
+        };
+        let daytime = HabitFlags::is_daytime(base.day_phase01);
+        let evening_or_night = base.day_phase01 >= 0.70 || base.day_phase01 < 0.25;
+        let late_night = base.day_phase01 >= 0.88 || base.day_phase01 < 0.22;
+        let startled_wake = ctx.is_dozing && threat >= 0.35;
+
+        let mut scores: Vec<(EcologyIntent, f32)> = Vec::with_capacity(14);
+        let mut reason_tags: Vec<String> = Vec::new();
+        if startled_wake {
+            reason_tags.push("startled_wake".to_string());
+        }
+
+        // 1. PanicFireScatter: sudden fire shock or fire-fearing near active flames.
+        let fire_panic = if ctx.startled_by_fire || (base.nearby_fire && habits.fire_fearing) {
+            reason_tags.push("fire_panic".to_string());
+            1.28 + (1.0 - p.courage) * 0.22
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::PanicFireScatter, fire_panic));
+
+        // 2. RetreatToBurrow: low HP, heavily outnumbered, or nocturnal species during calm daylight.
+        let retreat_burrow = if ctx.has_burrow_nearby {
+            if hp <= 0.30 {
+                reason_tags.push("low_hp_retreat".to_string());
+                1.18 + (1.0 - hp) * 0.30
+            } else if outnumbered >= 2.0 && p.courage < 0.85 {
+                reason_tags.push("outnumbered_retreat".to_string());
+                1.08 + (outnumbered - 2.0).min(2.0) * 0.10
+            } else if ctx.is_nocturnal_species && daytime && threat < 0.50 {
+                reason_tags.push("nocturnal_dawn_retreat".to_string());
+                0.92 + (1.0 - fatigue * 0.2) * 0.12
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::RetreatToBurrow, retreat_burrow));
+
+        // 3. BlowAlarmHorn: unalerted camp sentry/horn-blower rallies allies on intruder sighting.
+        let blow_horn = if threat >= 0.40
+            && ctx.camp_alert_level < 2
+            && (ctx.has_horn || ctx.role.can_sound_camp_alarm())
+        {
+            reason_tags.push("camp_alarm_horn".to_string());
+            1.14 + p.loyalty * 0.20 + if ctx.role == CampRole::HornBlower { 0.16 } else { 0.0 }
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::BlowAlarmHorn, blow_horn));
+
+        // 4. GrabWeaponRack: unarmed fighter sprints to nearby weapon rack under threat.
+        let grab_weapon = if ctx.is_unarmed && ctx.has_weapon_rack_nearby && threat >= 0.30 {
+            reason_tags.push("unarmed_weapon_rack".to_string());
+            1.02 + p.intelligence * 0.18 + p.aggression * 0.10
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::GrabWeaponRack, grab_weapon));
+
+        // 5. ImprovisedRockToss: unarmed fallback when no weapon rack is reachable.
+        let rock_toss = if ctx.is_unarmed
+            && !ctx.has_weapon_rack_nearby
+            && ctx.has_thrown_rock_ammo
+            && threat >= 0.35
+        {
+            reason_tags.push("improvised_rock".to_string());
+            0.94 + p.aggression * 0.20
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::ImprovisedRockToss, rock_toss));
+
+        // 6. PointAndTaunt: alerted camp fighter calls out intruder & taunts allies forward.
+        let point_taunt = if threat >= 0.30 && !ctx.is_unarmed && hp > 0.30 {
+            let alerted_bonus = if ctx.camp_alert_level >= 2 { 0.16 } else { 0.06 };
+            0.76 + threat * 0.28 + p.aggression * 0.18 + p.courage * 0.14 + alerted_bonus
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::PointAndTaunt, point_taunt));
+
+        // 7. CelebrateChestBeat: post-victory celebration when threat clears.
+        let celebrate = if ctx.victory_achieved && threat < 0.25 {
+            reason_tags.push("victory_celebrate".to_string());
+            0.98 + p.aggression * 0.16 + p.sociability * 0.12
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::CelebrateChestBeat, celebrate));
+
+        // 8. CowerInRainShelter: exposed non-aquatic monsters huddle away from rain.
+        let cower_rain = if base.is_raining && ctx.is_rain_exposed && !habits.aquatic && threat < 0.35 {
+            reason_tags.push("rain_cower".to_string());
+            0.86 + (1.0 - p.courage) * 0.18 + if base.nearby_fire { -0.06 } else { 0.08 }
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::CowerInRainShelter, cower_rain.max(0.0)));
+
+        // 9. InspectBaitFood: dropped bait food lures calm hungry/curious monsters off routine.
+        let inspect_bait = if ctx.bait_food_nearby && threat < 0.35 && !ctx.startled_by_fire {
+            reason_tags.push("bait_food_stimulus".to_string());
+            0.84 + hunger * 0.28 + p.curiosity * 0.20 + p.greed * 0.12
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::InspectBaitFood, inspect_bait));
+
+        // 10. SentryDozeNod: late-night fatigued sentry nods off until startled awake.
+        let doze_nod = if late_night
+            && fatigue >= 0.55
+            && threat < 0.30
+            && !base.is_raining
+            && (ctx.role.is_sentry_role() || ctx.role == CampRole::Grunt)
+        {
+            reason_tags.push("late_night_doze".to_string());
+            0.80 + fatigue * 0.26 + (1.0 - p.loyalty) * 0.10
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::SentryDozeNod, doze_nod));
+
+        // 11. SentryLookoutScan: alert lookout patrols watchtower rim during calm shifts.
+        let lookout_scan = if ctx.has_lookout_post
+            && ctx.role.is_sentry_role()
+            && threat < 0.35
+            && fatigue < 0.72
+        {
+            0.70 + p.loyalty * 0.20 + (1.0 - fatigue) * 0.16
+        } else {
+            0.0
+        };
+        scores.push((EcologyIntent::SentryLookoutScan, lookout_scan));
+
+        // 12-14. Campfire social & food trio (when fire nearby, calm, non-fire-fearing).
+        let (roast_food, warm_hands, banter) = if base.nearby_fire && !habits.fire_fearing && threat < 0.35 {
+            let phase_bonus = if evening_or_night { 0.18 } else { 0.04 };
+            let roast = if base.nearby_food {
+                0.62 + hunger * 0.36 + phase_bonus + (1.0 - p.sociability) * 0.08
+            } else {
+                0.0
+            };
+            let warm = if ctx.is_cold || (evening_or_night && base.nearby_allies == 0) {
+                0.60 + if ctx.is_cold { 0.28 } else { 0.08 } + (1.0 - p.sociability) * 0.16
+            } else {
+                0.0
+            };
+            let social = if base.nearby_allies > 0 && !base.nearby_food && !ctx.is_cold {
+                0.58 + p.sociability * 0.34 + phase_bonus
+            } else if base.nearby_allies > 0 {
+                0.44 + p.sociability * 0.26 + phase_bonus * 0.5
+            } else {
+                0.0
+            };
+            (roast, warm, social)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        scores.push((EcologyIntent::RoastFoodAtFire, roast_food));
+        scores.push((EcologyIntent::WarmHandsAtFire, warm_hands));
+        scores.push((EcologyIntent::CampfireBanter, banter));
+
+        let mut best_intent = EcologyIntent::SentryLookoutScan;
+        let mut best_score = 0.0_f32;
+        let mut score_breakdown = BTreeMap::new();
+        for (intent, raw_score) in scores {
+            let s = if raw_score.is_finite() {
+                raw_score.max(0.0)
+            } else {
+                0.0
+            };
+            score_breakdown.insert(intent.as_str().to_string(), round4(s));
+            if s > best_score {
+                best_score = s;
+                best_intent = intent;
+            }
+        }
+
+        // Fall back to the classic 17-intent planner when no camp-life intent fired strongly.
+        if best_score <= 0.01 {
+            let fallback = Self::decide(actor_id, personality, habits, base, None);
+            best_intent = fallback.intent;
+            best_score = fallback.score;
+            for (k, v) in fallback.score_breakdown {
+                score_breakdown.entry(k).or_insert(v);
+            }
+            for tag in fallback.reason_tags {
+                if !reason_tags.contains(&tag) {
+                    reason_tags.push(tag);
+                }
+            }
+        }
+
+        let camp_alert_emission = match best_intent {
+            EcologyIntent::BlowAlarmHorn | EcologyIntent::SoundAlarmHowl => 2,
+            EcologyIntent::PointAndTaunt | EcologyIntent::GrabWeaponRack | EcologyIntent::ImprovisedRockToss => {
+                ctx.camp_alert_level.max(2)
+            }
+            EcologyIntent::InspectBaitFood => ctx.camp_alert_level.max(1),
+            _ => ctx.camp_alert_level,
+        };
+
+        let cue_seed = base.tick ^ stable_str_hash(actor_id);
+        let action_cue =
+            ActionVocabulary::resolve_activity(&ctx.family_id, best_intent.as_str(), cue_seed);
+
+        if let Some(causal_trace) = trace {
+            causal_trace.record(
+                base.tick,
+                actor_id,
+                "ecology_camp_life",
+                best_intent.as_str(),
+                score_breakdown.clone(),
+                reason_tags.clone(),
+                format!("camp_selected:{}", best_intent.as_str()),
+            );
+        }
+
+        CampDecision {
+            actor_id: actor_id.to_string(),
+            tick: base.tick,
+            intent: best_intent,
+            score: round4(best_score),
+            action_cue,
+            camp_alert_emission,
+            startled_wake,
+            score_breakdown,
+            reason_tags,
+        }
+    }
+
+    /// Evaluates species-authentic wild & camp monster behavior for any of the 35 canonical
+    /// monster families, resolving a non-`Additive` [`ActionCue`] via `ActionVocabulary` and
+    /// optionally recording a zero-side-effect [`CausalTrace`] entry.
+    pub fn decide_species_behavior(
+        actor_id: &str,
+        species: WildMonsterSpecies,
+        ctx: &WildMonsterContext,
+        trace: Option<&mut CausalTrace>,
+    ) -> WildMonsterDecision {
+        let decision = evaluate_species_decision(actor_id, species, ctx);
+        if let Some(causal_trace) = trace {
+            let mut breakdown = BTreeMap::new();
+            breakdown.insert(decision.behavior.as_str().to_string(), 1.0);
+            let mut tags = vec![
+                format!("species:{}", species.as_str()),
+                format!("habit:{}", decision.habit),
+                format!("clip:{}", decision.clip),
+            ];
+            if decision.rally_allies {
+                tags.push("rally_allies".to_string());
+            }
+            if decision.aversion_retreat {
+                tags.push("aversion_retreat".to_string());
+            }
+            if decision.triggers_split {
+                tags.push("triggers_split".to_string());
+            }
+            if decision.triggers_regen {
+                tags.push("triggers_regen".to_string());
+            }
+            causal_trace.record(
+                ctx.tick,
+                actor_id,
+                "ecology_species_ai",
+                decision.behavior.as_str(),
+                breakdown,
+                tags,
+                decision.reason.clone(),
+            );
+        }
         decision
     }
 }
@@ -912,4 +1512,3109 @@ fn stable_str_hash(input: &str) -> u64 {
         h = h.wrapping_mul(0x100000001b3);
     }
     h
+}
+
+// ============================================================================
+// Species-Authentic Wild & Camp Monster AI Doctrines (35 Families + 4 Spiders)
+// ============================================================================
+
+/// All 35 canonical wild, camp, elemental, and arachnid monster species with
+/// dedicated authoritative AI doctrines shared 1:1 with JS `SpeciesEcology.js`
+/// and Godot `SeedNpcAgentNode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum WildMonsterSpecies {
+    // 15 Original Wave 9 Wild & Camp Doctrines
+    Wolf,
+    Bear,
+    WildBoar,
+    Slime,
+    CaveSpider,
+    GiantBat,
+    Lizardfolk,
+    Zombie,
+    Ghoul,
+    Ogre,
+    Troll,
+    Bandit,
+    GiantRat,
+    Goatman,
+    Werewolf,
+    // 5 Wave 5 Camp Races
+    Goblin,
+    Kobold,
+    Orc,
+    Boarfolk,
+    Skeleton,
+    // 14 Expansion & Elemental Families
+    Antfolk,
+    Dragonkin,
+    Dryad,
+    Ghost,
+    Griffin,
+    Harpy,
+    ManEatingPlant,
+    SnowLeopard,
+    Treant,
+    Vampire,
+    WindSprite,
+    Crow,
+    FireElemental,
+    IceElemental,
+    // 35th Standalone Spider Family (covering Silversilk, Biolume Venomsilk, Umbral Scythe)
+    SilversilkSpider,
+}
+
+/// Complete ordered list of all 35 species with dedicated authoritative AI doctrines.
+pub const ALL_WILD_MONSTER_SPECIES: [WildMonsterSpecies; 35] = [
+    WildMonsterSpecies::Wolf,
+    WildMonsterSpecies::Bear,
+    WildMonsterSpecies::WildBoar,
+    WildMonsterSpecies::Slime,
+    WildMonsterSpecies::CaveSpider,
+    WildMonsterSpecies::GiantBat,
+    WildMonsterSpecies::Lizardfolk,
+    WildMonsterSpecies::Zombie,
+    WildMonsterSpecies::Ghoul,
+    WildMonsterSpecies::Ogre,
+    WildMonsterSpecies::Troll,
+    WildMonsterSpecies::Bandit,
+    WildMonsterSpecies::GiantRat,
+    WildMonsterSpecies::Goatman,
+    WildMonsterSpecies::Werewolf,
+    WildMonsterSpecies::Goblin,
+    WildMonsterSpecies::Kobold,
+    WildMonsterSpecies::Orc,
+    WildMonsterSpecies::Boarfolk,
+    WildMonsterSpecies::Skeleton,
+    WildMonsterSpecies::Antfolk,
+    WildMonsterSpecies::Dragonkin,
+    WildMonsterSpecies::Dryad,
+    WildMonsterSpecies::Ghost,
+    WildMonsterSpecies::Griffin,
+    WildMonsterSpecies::Harpy,
+    WildMonsterSpecies::ManEatingPlant,
+    WildMonsterSpecies::SnowLeopard,
+    WildMonsterSpecies::Treant,
+    WildMonsterSpecies::Vampire,
+    WildMonsterSpecies::WindSprite,
+    WildMonsterSpecies::Crow,
+    WildMonsterSpecies::FireElemental,
+    WildMonsterSpecies::IceElemental,
+    WildMonsterSpecies::SilversilkSpider,
+];
+
+impl WildMonsterSpecies {
+    /// Canonical snake_case family identifier shared 1:1 with JS `SpeciesEcology.js` and Godot.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Wolf => "wolf",
+            Self::Bear => "bear",
+            Self::WildBoar => "wild_boar",
+            Self::Slime => "slime",
+            Self::CaveSpider => "cave_spider",
+            Self::GiantBat => "giant_bat",
+            Self::Lizardfolk => "lizardfolk",
+            Self::Zombie => "zombie",
+            Self::Ghoul => "ghoul",
+            Self::Ogre => "ogre",
+            Self::Troll => "troll",
+            Self::Bandit => "bandit",
+            Self::GiantRat => "giant_rat",
+            Self::Goatman => "goatman",
+            Self::Werewolf => "werewolf",
+            Self::Goblin => "goblin",
+            Self::Kobold => "kobold",
+            Self::Orc => "orc",
+            Self::Boarfolk => "boarfolk",
+            Self::Skeleton => "skeleton",
+            Self::Antfolk => "antfolk",
+            Self::Dragonkin => "dragonkin",
+            Self::Dryad => "dryad",
+            Self::Ghost => "ghost",
+            Self::Griffin => "griffin",
+            Self::Harpy => "harpy",
+            Self::ManEatingPlant => "man_eating_plant",
+            Self::SnowLeopard => "snow_leopard",
+            Self::Treant => "treant",
+            Self::Vampire => "vampire",
+            Self::WindSprite => "wind_sprite",
+            Self::Crow => "crow",
+            Self::FireElemental => "fire_elemental",
+            Self::IceElemental => "ice_elemental",
+            Self::SilversilkSpider => "silversilk_spider",
+        }
+    }
+
+    /// Resolve a canonical species ID, catalog entry ID, or camp archetype into `WildMonsterSpecies`.
+    pub fn from_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "wolf"
+            | "grey_wolf"
+            | "direwolf"
+            | "tempest_direwolf"
+            | "tundra_wolf"
+            | "frost_wolf_alpha"
+            | "cfam_wolf_grey_pack"
+            | "c11_mhb_mon_frostfang_tundra_wolf"
+            | "wolf_icebone_den" => Some(Self::Wolf),
+            "bear"
+            | "mossback_bear"
+            | "grizzly"
+            | "cfam_bear_mossback_wild"
+            | "c11_mhb_mon_mossback_maul_bear"
+            | "c6_mhe_shadow_strigibear" => Some(Self::Bear),
+            "wild_boar"
+            | "boar"
+            | "cfam_boar_bramble_wild"
+            | "ironmane_boar"
+            | "c11_mhb_mon_ironmane_splitwood_boar" => Some(Self::WildBoar),
+            "slime"
+            | "mire_slime"
+            | "ooze"
+            | "cfam_slime_mire_gel"
+            | "c2_mon_stalactite_amber_gel_slime" => Some(Self::Slime),
+            "cave_spider" | "spider" | "cfam_spider_cave_weaver" => Some(Self::CaveSpider),
+            "silversilk_spider"
+            | "c6_mhe_silversilk_spider"
+            | "biolume_venomsilk_spider"
+            | "c11_mhb_mon_biolume_venomsilk_spider"
+            | "venomsilk_spider"
+            | "biolume_spider"
+            | "umbral_scythe_spider"
+            | "c11_mhb_mon_umbral_scythe_spider"
+            | "spider_cocoon_hollow" => Some(Self::SilversilkSpider),
+            "giant_bat" | "bat" | "cave_bat" | "cfam_bat_echo_giant" => Some(Self::GiantBat),
+            "lizardfolk"
+            | "lizardfolk_stalker"
+            | "cfam_lizardfolk_marsh_stalker"
+            | "cfam_lizardfolk_marsh_hierarchy" => Some(Self::Lizardfolk),
+            "zombie" | "cfam_zombie_crypt_shambler" => Some(Self::Zombie),
+            "ghoul" | "cfam_ghoul_base" | "cfam_ghoul_elite" => Some(Self::Ghoul),
+            "ogre" | "ogre_brute" | "cfam_ogre_crag_brute" => Some(Self::Ogre),
+            "troll"
+            | "crag_troll"
+            | "slag_troll_chief"
+            | "cfam_troll_base"
+            | "cfam_troll_elite"
+            | "troll_slag_roost" => Some(Self::Troll),
+            "bandit"
+            | "bandit_lookout"
+            | "bandit_ambusher"
+            | "bandit_captain"
+            | "cfam_bandit_base"
+            | "cfam_bandit_elite"
+            | "bandit_ruined_watchpost" => Some(Self::Bandit),
+            "giant_rat" | "rat" | "cfam_giant_rat_base" | "cfam_giant_rat_elite" => {
+                Some(Self::GiantRat)
+            }
+            "goatman" | "cfam_goatman_base" | "cfam_goatman_elite" => Some(Self::Goatman),
+            "werewolf" | "cfam_werewolf_base" | "cfam_werewolf_elite" => Some(Self::Werewolf),
+            "goblin"
+            | "goblin_scavenger"
+            | "hobgoblin"
+            | "hobgoblin_captain"
+            | "cfam_goblin_base"
+            | "cfam_goblin_elite"
+            | "goblin_watchtower_camp" => Some(Self::Goblin),
+            "kobold"
+            | "kobold_scout"
+            | "cfam_kobold_tunnel_scout"
+            | "cfam_kobold_base"
+            | "cfam_kobold_elite"
+            | "kobold_sunken_warren" => Some(Self::Kobold),
+            "orc"
+            | "orc_raider"
+            | "cfam_orc_camp_raider"
+            | "cfam_orc_warband_hierarchy"
+            | "cfam_orc_base"
+            | "cfam_orc_elite"
+            | "orc_rib_palisade_warcamp" => Some(Self::Orc),
+            "boarfolk" | "cfam_boarfolk_base" | "cfam_boarfolk_elite" => Some(Self::Boarfolk),
+            "skeleton"
+            | "skeleton_warden"
+            | "cfam_skeleton_crypt_warden"
+            | "cfam_skeleton_base"
+            | "cfam_skeleton_elite" => Some(Self::Skeleton),
+            "antfolk" | "cfam_antfolk_base" | "cfam_antfolk_elite" => Some(Self::Antfolk),
+            "dragonkin"
+            | "dragonkin_warden"
+            | "cfam_dragonkin_base"
+            | "cfam_dragonkin_elite" => Some(Self::Dragonkin),
+            "dryad" | "cfam_dryad_base" | "cfam_dryad_elite" => Some(Self::Dryad),
+            "ghost" | "wraith" | "specter" | "cfam_ghost_base" | "cfam_ghost_elite" => {
+                Some(Self::Ghost)
+            }
+            "griffin" | "gryphon" | "cfam_griffin_base" | "cfam_griffin_elite" => {
+                Some(Self::Griffin)
+            }
+            "harpy" | "cfam_harpy_base" | "cfam_harpy_elite" => Some(Self::Harpy),
+            "man_eating_plant"
+            | "plant"
+            | "cfam_man_eating_plant_base"
+            | "cfam_man_eating_plant_elite" => Some(Self::ManEatingPlant),
+            "snow_leopard"
+            | "leopard"
+            | "cfam_snow_leopard_base"
+            | "cfam_snow_leopard_elite" => Some(Self::SnowLeopard),
+            "treant" | "cfam_treant_base" | "cfam_treant_elite" => Some(Self::Treant),
+            "vampire" | "cfam_vampire_base" | "cfam_vampire_elite" => Some(Self::Vampire),
+            "wind_sprite"
+            | "cfam_wind_sprite_base"
+            | "zephyr_tempest_archsprite" => Some(Self::WindSprite),
+            "crow" | "raven" | "cfam_crow_base" => Some(Self::Crow),
+            "fire_elemental"
+            | "cfam_fire_elemental_base"
+            | "cfam_fire_elemental_elite" => Some(Self::FireElemental),
+            "ice_elemental"
+            | "cfam_ice_elemental_base"
+            | "cfam_ice_elemental_elite" => Some(Self::IceElemental),
+            _ => None,
+        }
+    }
+}
+
+/// Social grouping structure used by species AI doctrines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MonsterSocialStructure {
+    Pack,
+    Solitary,
+    Herd,
+    Colony,
+    Camp,
+}
+
+impl MonsterSocialStructure {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pack => "pack",
+            Self::Solitary => "solitary",
+            Self::Herd => "herd",
+            Self::Colony => "colony",
+            Self::Camp => "camp",
+        }
+    }
+}
+
+/// Circadian rhythm of a wild or camp monster species.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MonsterCircadian {
+    Diurnal,
+    Nocturnal,
+    Crepuscular,
+    Tireless,
+}
+
+impl MonsterCircadian {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Diurnal => "diurnal",
+            Self::Nocturnal => "nocturnal",
+            Self::Crepuscular => "crepuscular",
+            Self::Tireless => "tireless",
+        }
+    }
+}
+
+/// Observable species-authentic combat or ecological behavior emitted by the planner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MonsterBehaviorKind {
+    // 15 Original Species Behaviors
+    WolfPackHowlRally,
+    WolfEncircleFlank,
+    WolfScentTrack,
+    WolfAlphaFallRetreat,
+    BearTerritorialRearRoar,
+    BearRiverBerryForage,
+    BearSolitaryMaul,
+    BoarMudWallow,
+    BoarSnoutRootSoil,
+    BoarCorneredTuskCharge,
+    SlimeSplitPulse,
+    SlimeScavengeAbsorb,
+    SlimeFireSaltRetreat,
+    SlimePuddleAmbush,
+    SpiderWebWeave,
+    SpiderOverheadWebDrop,
+    SpiderThreatRear,
+    SpiderVenomBite,
+    SpiderFireRetreat,
+    BatDiurnalRoostFold,
+    BatEchoScreech,
+    BatSwoopDive,
+    BatFlashScatter,
+    LizardSunBaskFlat,
+    LizardSwimAmbush,
+    LizardTailLashDisengage,
+    LizardRangedSkirmish,
+    UndeadShambleLunge,
+    UndeadCorpseFeast,
+    BruteBoulderHeave,
+    BruteHeavySlam,
+    TrollRegenCrouch,
+    BanditWhistleAlert,
+    BanditParleyRansom,
+    BanditLootStealRetreat,
+    BanditTacticalFlank,
+    RatBurrowScurry,
+    RatPackSwarmAttack,
+    RatIsolatedPanicScatter,
+    GoatmanCliffRamButt,
+    GoatmanHerdHornRally,
+    WerewolfLunarHowlFrenzy,
+    WerewolfBleedPounce,
+    WerewolfFrenzyStalk,
+    WerewolfDaylightStalk,
+    // 5 Wave 5 Camp Races
+    GoblinChiefFallFlee,
+    GoblinAlarmHorn,
+    GoblinGrabWeapon,
+    GoblinRockToss,
+    GoblinPointTaunt,
+    GoblinRainCower,
+    GoblinCampfireRoast,
+    GoblinWarmFire,
+    GoblinCampfireBanter,
+    KoboldFireLanternRetreat,
+    KoboldAlarmHorn,
+    KoboldPackFlank,
+    KoboldTrapRockToss,
+    OrcVictoryCelebrate,
+    OrcGrabWeapon,
+    OrcWarbandTaunt,
+    OrcFrontalCharge,
+    BoarfolkVictoryCelebrate,
+    BoarfolkBerserkCharge,
+    BoarfolkCleaverWedge,
+    BoarfolkCampfireRoast,
+    SkeletonChokepointHold,
+    SkeletonSentinelAdvance,
+    SkeletonCryptGuard,
+    // 14 Expansion & Elemental Families
+    AntfolkColonyBrace,
+    AntfolkMandibleSnap,
+    AntfolkPheromoneWatch,
+    DragonkinTerritorialIntimidate,
+    DragonkinBreathFlare,
+    DragonkinScalePhalanx,
+    DryadFirePanic,
+    DryadVineWeave,
+    GhostLightRecoil,
+    GhostPhaseWail,
+    GriffinWingMantleWarn,
+    GriffinPounceRend,
+    HarpySoloKite,
+    HarpyShriekDive,
+    PlantSnapLunge,
+    PlantRootedLure,
+    SnowLeopardCragPounce,
+    SnowLeopardCragStalk,
+    TreantFireAversion,
+    TreantRootStomp,
+    TreantDormantGuard,
+    VampireDawnShelterRetreat,
+    VampireBatBlinkFlank,
+    WindSpriteGaleKnockback,
+    WindSpriteDartSkirmish,
+    CrowFlockAlarmCaw,
+    CrowCarrionScavenge,
+    FireElementalWaterHissRecoil,
+    FireElementalIncandescentBurst,
+    IceElementalHeatRecoil,
+    IceElementalGlacialFrostRing,
+    // Baseline fallback
+    PatrolTerritory,
+}
+
+impl MonsterBehaviorKind {
+    /// Canonical snake_case behavior identifier shared across Rust, JS `SpeciesEcology.js`, and Godot.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::WolfPackHowlRally => "wolf_pack_howl_rally",
+            Self::WolfEncircleFlank => "wolf_encircle_flank",
+            Self::WolfScentTrack => "wolf_scent_track",
+            Self::WolfAlphaFallRetreat => "wolf_alpha_fall_retreat",
+            Self::BearTerritorialRearRoar => "bear_territorial_rear_roar",
+            Self::BearRiverBerryForage => "bear_river_berry_forage",
+            Self::BearSolitaryMaul => "bear_solitary_maul",
+            Self::BoarMudWallow => "boar_mud_wallow",
+            Self::BoarSnoutRootSoil => "boar_snout_root_soil",
+            Self::BoarCorneredTuskCharge => "boar_tusk_charge",
+            Self::SlimeSplitPulse => "slime_split_pulse",
+            Self::SlimeScavengeAbsorb => "slime_scavenge_absorb",
+            Self::SlimeFireSaltRetreat => "slime_fire_salt_retreat",
+            Self::SlimePuddleAmbush => "slime_puddle_ambush",
+            Self::SpiderWebWeave => "spider_web_weave",
+            Self::SpiderOverheadWebDrop => "spider_web_drop",
+            Self::SpiderThreatRear => "spider_threat_rear",
+            Self::SpiderVenomBite => "spider_venom_bite",
+            Self::SpiderFireRetreat => "spider_fire_retreat",
+            Self::BatDiurnalRoostFold => "bat_roost_fold",
+            Self::BatEchoScreech => "bat_echo_screech",
+            Self::BatSwoopDive => "bat_swoop_dive",
+            Self::BatFlashScatter => "bat_flash_scatter",
+            Self::LizardSunBaskFlat => "lizard_sun_bask_flat",
+            Self::LizardSwimAmbush => "lizard_swim_ambush",
+            Self::LizardTailLashDisengage => "lizard_tail_lash_disengage",
+            Self::LizardRangedSkirmish => "lizard_ranged_skirmish",
+            Self::UndeadShambleLunge => "undead_shamble_lunge",
+            Self::UndeadCorpseFeast => "undead_corpse_feast",
+            Self::BruteBoulderHeave => "brute_boulder_heave",
+            Self::BruteHeavySlam => "brute_heavy_slam",
+            Self::TrollRegenCrouch => "troll_regen_crouch",
+            Self::BanditWhistleAlert => "bandit_whistle_signal",
+            Self::BanditParleyRansom => "bandit_parley_ransom",
+            Self::BanditLootStealRetreat => "bandit_loot_steal_retreat",
+            Self::BanditTacticalFlank => "bandit_tactical_flank",
+            Self::RatBurrowScurry => "rat_burrow_scurry_raid",
+            Self::RatPackSwarmAttack => "rat_pack_swarm_attack",
+            Self::RatIsolatedPanicScatter => "rat_isolated_panic_scatter",
+            Self::GoatmanCliffRamButt => "goatman_cliff_ram_butt",
+            Self::GoatmanHerdHornRally => "goatman_herd_horn_rally",
+            Self::WerewolfLunarHowlFrenzy => "werewolf_lunar_howl_frenzy",
+            Self::WerewolfBleedPounce => "werewolf_bleed_pounce",
+            Self::WerewolfFrenzyStalk => "werewolf_frenzy_stalk",
+            Self::WerewolfDaylightStalk => "werewolf_daylight_cautious_stalk",
+            Self::GoblinChiefFallFlee => "goblin_chief_fall_flee",
+            Self::GoblinAlarmHorn => "goblin_alarm_horn",
+            Self::GoblinGrabWeapon => "goblin_grab_weapon",
+            Self::GoblinRockToss => "goblin_rock_toss",
+            Self::GoblinPointTaunt => "goblin_point_taunt",
+            Self::GoblinRainCower => "goblin_rain_cower",
+            Self::GoblinCampfireRoast => "goblin_campfire_roast",
+            Self::GoblinWarmFire => "goblin_warm_fire",
+            Self::GoblinCampfireBanter => "goblin_campfire_banter",
+            Self::KoboldFireLanternRetreat => "kobold_fire_lantern_retreat",
+            Self::KoboldAlarmHorn => "kobold_alarm_horn",
+            Self::KoboldPackFlank => "kobold_pack_flank",
+            Self::KoboldTrapRockToss => "kobold_trap_rock_toss",
+            Self::OrcVictoryCelebrate => "orc_victory_celebrate",
+            Self::OrcGrabWeapon => "orc_grab_weapon",
+            Self::OrcWarbandTaunt => "orc_warband_taunt",
+            Self::OrcFrontalCharge => "orc_frontal_charge",
+            Self::BoarfolkVictoryCelebrate => "boarfolk_victory_celebrate",
+            Self::BoarfolkBerserkCharge => "boarfolk_berserk_charge",
+            Self::BoarfolkCleaverWedge => "boarfolk_cleaver_wedge",
+            Self::BoarfolkCampfireRoast => "boarfolk_campfire_roast",
+            Self::SkeletonChokepointHold => "skeleton_chokepoint_hold",
+            Self::SkeletonSentinelAdvance => "skeleton_sentinel_advance",
+            Self::SkeletonCryptGuard => "skeleton_crypt_guard",
+            Self::AntfolkColonyBrace => "antfolk_colony_brace",
+            Self::AntfolkMandibleSnap => "antfolk_mandible_snap",
+            Self::AntfolkPheromoneWatch => "antfolk_pheromone_watch",
+            Self::DragonkinTerritorialIntimidate => "dragonkin_territorial_intimidate",
+            Self::DragonkinBreathFlare => "dragonkin_breath_flare",
+            Self::DragonkinScalePhalanx => "dragonkin_scale_phalanx",
+            Self::DryadFirePanic => "dryad_fire_panic",
+            Self::DryadVineWeave => "dryad_vine_weave",
+            Self::GhostLightRecoil => "ghost_light_recoil",
+            Self::GhostPhaseWail => "ghost_phase_wail",
+            Self::GriffinWingMantleWarn => "griffin_wing_mantle_warn",
+            Self::GriffinPounceRend => "griffin_pounce_rend",
+            Self::HarpySoloKite => "harpy_solo_kite",
+            Self::HarpyShriekDive => "harpy_shriek_dive",
+            Self::PlantSnapLunge => "plant_snap_lunge",
+            Self::PlantRootedLure => "plant_rooted_lure",
+            Self::SnowLeopardCragPounce => "snow_leopard_crag_pounce",
+            Self::SnowLeopardCragStalk => "snow_leopard_crag_stalk",
+            Self::TreantFireAversion => "treant_fire_aversion",
+            Self::TreantRootStomp => "treant_root_stomp",
+            Self::TreantDormantGuard => "treant_dormant_guard",
+            Self::VampireDawnShelterRetreat => "vampire_dawn_shelter_retreat",
+            Self::VampireBatBlinkFlank => "vampire_bat_blink_flank",
+            Self::WindSpriteGaleKnockback => "wind_sprite_gale_knockback",
+            Self::WindSpriteDartSkirmish => "wind_sprite_dart_skirmish",
+            Self::CrowFlockAlarmCaw => "crow_flock_alarm_caw",
+            Self::CrowCarrionScavenge => "crow_carrion_scavenge",
+            Self::FireElementalWaterHissRecoil => "fire_elemental_water_hiss_recoil",
+            Self::FireElementalIncandescentBurst => "fire_elemental_incandescent_burst",
+            Self::IceElementalHeatRecoil => "ice_elemental_heat_recoil",
+            Self::IceElementalGlacialFrostRing => "ice_elemental_glacial_frost_ring",
+            Self::PatrolTerritory => "patrol_territory",
+        }
+    }
+}
+
+/// Pure-data species AI doctrine mirrored across Rust `seed_core`, JS `SpeciesEcology.js`, and Godot.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpeciesAiDoctrine {
+    pub species: WildMonsterSpecies,
+    pub social: MonsterSocialStructure,
+    pub circadian: MonsterCircadian,
+    pub fearless: bool,
+    pub needs_food: bool,
+    pub needs_sleep: bool,
+    pub combat_style: String,
+    pub preferred_role: String,
+    pub primary_clip: String,
+    pub secondary_clip: String,
+    pub fallback_clip: String,
+    pub signal_clip: String,
+    pub engage_clip: String,
+    pub retreat_clip: String,
+    pub parley_ransom: bool,
+    pub alert_radius_m: f32,
+    pub split_hp_threshold: f32,
+    pub regen_hp_threshold: f32,
+    pub fire_blocks_regen_sec: f32,
+    pub swarm_courage_min: u32,
+    pub aversion_fire: bool,
+    pub aversion_light: bool,
+    pub aversion_salt: bool,
+}
+
+/// Authoritative input context for evaluating a wild or camp monster's species AI doctrine.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WildMonsterContext {
+    pub tick: u64,
+    pub day_phase01: f32,
+    pub is_night: bool,
+    pub is_moonlight: bool,
+    pub is_raining: bool,
+    pub hp_ratio: f32,
+    pub morale: u32,
+    pub target_distance_m: Option<f32>,
+    pub target_hp_ratio: f32,
+    pub pack_count: u32,
+    pub enemy_count: u32,
+    pub alpha_alive: bool,
+    pub has_warned: bool,
+    pub has_rallied: bool,
+    pub provoked: bool,
+    pub cornered: bool,
+    pub protecting_young: bool,
+    pub fire_nearby: bool,
+    pub torch_nearby: bool,
+    pub salt_nearby: bool,
+    pub bright_flash: bool,
+    pub in_sunlight: bool,
+    pub heat_nearby: bool,
+    pub recent_fire_hit_sec: Option<f32>,
+    pub in_water_or_marsh: bool,
+    pub in_puddle: bool,
+    pub on_ceiling_or_web: bool,
+    pub ambush_spent: bool,
+    pub has_high_ground: bool,
+    pub ram_spent: bool,
+    pub has_fallen_corpse: bool,
+    pub scavenge_item_nearby: bool,
+    pub mud_nearby: bool,
+    pub soil_nearby: bool,
+    pub river_or_berry_nearby: bool,
+    pub flat_rock_nearby: bool,
+    pub scent_trail_active: bool,
+    pub target_disoriented: bool,
+    pub is_lookout: bool,
+    pub camp_alarmed: bool,
+    pub can_parley_ransom: bool,
+    pub damaged: bool,
+    pub carrying_loot: bool,
+    pub can_split: bool,
+    pub is_unarmed: bool,
+    pub has_weapon_rack_nearby: bool,
+    pub has_horn: bool,
+    pub campfire_nearby: bool,
+    pub food_nearby: bool,
+    pub is_cold: bool,
+    pub victory_achieved: bool,
+    pub near_chokepoint_or_crypt: bool,
+    pub nest_or_grove_threatened: bool,
+}
+
+impl Default for WildMonsterContext {
+    fn default() -> Self {
+        Self {
+            tick: 0,
+            day_phase01: 0.5,
+            is_night: false,
+            is_moonlight: false,
+            is_raining: false,
+            hp_ratio: 1.0,
+            morale: 100,
+            target_distance_m: None,
+            target_hp_ratio: 1.0,
+            pack_count: 1,
+            enemy_count: 0,
+            alpha_alive: true,
+            has_warned: false,
+            has_rallied: false,
+            provoked: false,
+            cornered: false,
+            protecting_young: false,
+            fire_nearby: false,
+            torch_nearby: false,
+            salt_nearby: false,
+            bright_flash: false,
+            in_sunlight: false,
+            heat_nearby: false,
+            recent_fire_hit_sec: None,
+            in_water_or_marsh: false,
+            in_puddle: false,
+            on_ceiling_or_web: false,
+            ambush_spent: false,
+            has_high_ground: false,
+            ram_spent: false,
+            has_fallen_corpse: false,
+            scavenge_item_nearby: false,
+            mud_nearby: false,
+            soil_nearby: false,
+            river_or_berry_nearby: false,
+            flat_rock_nearby: false,
+            scent_trail_active: false,
+            target_disoriented: false,
+            is_lookout: false,
+            camp_alarmed: false,
+            can_parley_ransom: false,
+            damaged: false,
+            carrying_loot: false,
+            can_split: true,
+            is_unarmed: false,
+            has_weapon_rack_nearby: false,
+            has_horn: false,
+            campfire_nearby: false,
+            food_nearby: false,
+            is_cold: false,
+            victory_achieved: false,
+            near_chokepoint_or_crypt: false,
+            nest_or_grove_threatened: false,
+        }
+    }
+}
+
+/// Deterministic species behavior decision returned by [`decide_species_behavior`]
+/// and [`EcologyPlanner::decide_species_behavior`], including its canonical non-`Additive`
+/// [`ActionCue`] resolved through `ActionVocabulary::resolve_activity`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WildMonsterDecision {
+    pub species: WildMonsterSpecies,
+    pub behavior: MonsterBehaviorKind,
+    pub clip: String,
+    pub fallback_clip: String,
+    pub habit: String,
+    pub action_cue: ActionCue,
+    pub alert_radius_m: f32,
+    pub rally_allies: bool,
+    pub triggers_split: bool,
+    pub triggers_regen: bool,
+    pub regen_blocked_by_fire: bool,
+    pub aversion_retreat: bool,
+    pub morale_break_immune: bool,
+    pub knockback: bool,
+    pub disorient: bool,
+    pub bleed: bool,
+    pub parley_ransom: bool,
+    pub swarm_courage: bool,
+    pub frenzy: bool,
+    pub cautious: bool,
+    pub reason: String,
+}
+
+fn canonical_vocab_activity(clip: &str, habit: &str, fallback_clip: &str) -> &'static str {
+    match clip {
+        "wolf_snarl_stalk" => "stalk",
+        "bear_rear_roar" => "bipedal_stand_roar",
+        "boar_mud_wallow" => "wallow",
+        "slime_absorb" => "adhere",
+        "slime_split_pulse" => "gather",
+        "spider_web_drop" => "ambush",
+        "spider_threat_rear" => "threat_display",
+        "bat_echo_screech" => "roar",
+        "bat_swoop_dive" => "attack_pounce",
+        "lizard_swim_ambush" => "swim",
+        "shamble_lunge" => "attack_bite",
+        "corpse_feast" => "feed",
+        "boulder_heave" => "attack_stomp",
+        "troll_regen_crouch" => "sleep",
+        "bandit_whistle_signal" => "signal",
+        "rat_burrow_scurry" => "dig",
+        "goatman_ram_butt" => "attack_charge",
+        "antfolk_mandible_rally" => "attack_bite",
+        "dragonkin_flame_roar" => "attack_breath",
+        "dryad_vine_bloom" => "weave",
+        "ghost_phase_wail" => "roar",
+        "griffin_sky_pounce" => "attack_pounce",
+        "harpy_shriek_gust" => "attack_wing_gust",
+        "plant_tendril_snap" => "attack_bite",
+        "leopard_stalk_pounce" => "attack_pounce",
+        "treant_root_slam" => "attack_stomp",
+        "vampire_cape_stalk" => "flank",
+        "werewolf_moon_howl" => "pack_howl",
+        "elemental_core_surge" => "attack_breath",
+        "prowl" => "stalk",
+        "special" => "brace",
+        _ => match habit {
+            "roost_fold" => "roost",
+            "sun_bask_flat" => "sun_bask",
+            "tail_lash" => "attack_tail_sweep",
+            "aversion_retreat" => "flee_panic",
+            "loot_retreat" => "retreat",
+            "ranged_skirmish" => "flank",
+            "swarm_bite" => "attack_bite",
+            "bleed_pounce" => "attack_pounce",
+            _ => match fallback_clip {
+                "prowl" => "stalk",
+                "special" => "brace",
+                "swim" => "swim",
+                "fly_flap" => "fly_flap",
+                "sleep" => "sleep",
+                "graze" => "graze",
+                "roar" => "roar",
+                "run" => "run",
+                "backstep" => "backstep",
+                "attack_bite" => "attack_bite",
+                "attack_charge" => "attack_charge",
+                "attack_stomp" => "attack_stomp",
+                "attack_pounce" => "attack_pounce",
+                _ => "patrol",
+            },
+        },
+    }
+}
+
+fn resolve_species_action_cue(
+    species: WildMonsterSpecies,
+    clip: &str,
+    habit: &str,
+    fallback_clip: &str,
+    seed: u64,
+) -> ActionCue {
+    let family = species.as_str();
+    let direct = ActionVocabulary::resolve_activity(family, clip, seed);
+    if direct.channel != ActionChannel::Additive {
+        return direct;
+    }
+    let from_habit = ActionVocabulary::resolve_activity(family, habit, seed);
+    if from_habit.channel != ActionChannel::Additive {
+        return from_habit;
+    }
+    let mapped = canonical_vocab_activity(clip, habit, fallback_clip);
+    ActionVocabulary::resolve_activity(family, mapped, seed)
+}
+
+impl WildMonsterDecision {
+    #[allow(clippy::too_many_arguments)]
+    fn base(
+        actor_id: &str,
+        tick: u64,
+        doctrine: &SpeciesAiDoctrine,
+        behavior: MonsterBehaviorKind,
+        clip: &str,
+        fallback_clip: &str,
+        habit: &str,
+        reason: &str,
+    ) -> Self {
+        let seed = tick ^ stable_str_hash(actor_id) ^ stable_str_hash(doctrine.species.as_str());
+        let action_cue =
+            resolve_species_action_cue(doctrine.species, clip, habit, fallback_clip, seed);
+        Self {
+            species: doctrine.species,
+            behavior,
+            clip: clip.to_string(),
+            fallback_clip: fallback_clip.to_string(),
+            habit: habit.to_string(),
+            action_cue,
+            alert_radius_m: doctrine.alert_radius_m,
+            rally_allies: false,
+            triggers_split: false,
+            triggers_regen: false,
+            regen_blocked_by_fire: false,
+            aversion_retreat: false,
+            morale_break_immune: doctrine.fearless,
+            knockback: false,
+            disorient: false,
+            bleed: false,
+            parley_ransom: false,
+            swarm_courage: false,
+            frenzy: false,
+            cautious: false,
+            reason: reason.to_string(),
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn make_doctrine(
+    species: WildMonsterSpecies,
+    social: MonsterSocialStructure,
+    circadian: MonsterCircadian,
+    fearless: bool,
+    needs_food: bool,
+    needs_sleep: bool,
+    combat_style: &str,
+    preferred_role: &str,
+    primary_clip: &str,
+    secondary_clip: &str,
+    fallback_clip: &str,
+    signal_clip: &str,
+    engage_clip: &str,
+    retreat_clip: &str,
+    parley_ransom: bool,
+    alert_radius_m: f32,
+    split_hp_threshold: f32,
+    regen_hp_threshold: f32,
+    fire_blocks_regen_sec: f32,
+    swarm_courage_min: u32,
+    aversion_fire: bool,
+    aversion_light: bool,
+    aversion_salt: bool,
+) -> SpeciesAiDoctrine {
+    SpeciesAiDoctrine {
+        species,
+        social,
+        circadian,
+        fearless,
+        needs_food,
+        needs_sleep,
+        combat_style: combat_style.to_string(),
+        preferred_role: preferred_role.to_string(),
+        primary_clip: primary_clip.to_string(),
+        secondary_clip: secondary_clip.to_string(),
+        fallback_clip: fallback_clip.to_string(),
+        signal_clip: signal_clip.to_string(),
+        engage_clip: engage_clip.to_string(),
+        retreat_clip: retreat_clip.to_string(),
+        parley_ransom,
+        alert_radius_m,
+        split_hp_threshold,
+        regen_hp_threshold,
+        fire_blocks_regen_sec,
+        swarm_courage_min,
+        aversion_fire,
+        aversion_light,
+        aversion_salt,
+    }
+}
+
+/// Return the canonical [`SpeciesAiDoctrine`] for any of the 35 [`WildMonsterSpecies`].
+pub fn species_ai_doctrine(species: WildMonsterSpecies) -> SpeciesAiDoctrine {
+    match species {
+        WildMonsterSpecies::Wolf => make_doctrine(
+            species, MonsterSocialStructure::Pack, MonsterCircadian::Crepuscular,
+            false, true, true, "pack_encirclement", "flank",
+            "wolf_snarl_stalk", "roar", "prowl",
+            "pack_howl", "wolf_snarl_stalk", "run", false,
+            44.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::Bear => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Nocturnal,
+            false, true, true, "territorial_solitary", "pin",
+            "bear_rear_roar", "attack_claw_r", "roar",
+            "bear_rear_roar", "attack_claw_r", "run", false,
+            28.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::WildBoar => make_doctrine(
+            species, MonsterSocialStructure::Herd, MonsterCircadian::Nocturnal,
+            false, true, true, "cornered_tusk_charge", "pin",
+            "boar_mud_wallow", "attack_charge", "graze",
+            "roar", "attack_charge", "run", false,
+            24.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::Slime => make_doctrine(
+            species, MonsterSocialStructure::Colony, MonsterCircadian::Tireless,
+            false, false, false, "mitotic_engulf", "sapper",
+            "slime_absorb", "slime_split_pulse", "graze",
+            "slime_split_pulse", "slime_absorb", "backstep", false,
+            18.0, 0.45, 0.0, 0.0, 1, true, false, true,
+        ),
+        WildMonsterSpecies::CaveSpider => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Nocturnal,
+            false, true, true, "nocturnal_web_ambush", "flank",
+            "spider_web_drop", "spider_threat_rear", "prowl",
+            "spider_threat_rear", "spider_web_drop", "run", false,
+            38.0, 0.0, 0.0, 0.0, 1, true, true, false,
+        ),
+        WildMonsterSpecies::SilversilkSpider => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Nocturnal,
+            false, true, true, "nocturnal_silversilk_ambush", "flank",
+            "spider_web_drop", "spider_threat_rear", "prowl",
+            "spider_threat_rear", "spider_web_drop", "run", false,
+            42.0, 0.0, 0.0, 0.0, 1, true, true, false,
+        ),
+        WildMonsterSpecies::GiantBat => make_doctrine(
+            species, MonsterSocialStructure::Colony, MonsterCircadian::Nocturnal,
+            false, true, true, "echolocation_swoop", "flank",
+            "bat_echo_screech", "bat_swoop_dive", "fly_flap",
+            "bat_echo_screech", "bat_swoop_dive", "fly_flap", false,
+            42.0, 0.0, 0.0, 0.0, 2, false, true, false,
+        ),
+        WildMonsterSpecies::Lizardfolk => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Crepuscular,
+            false, true, true, "marsh_skirmish_ambush", "cover",
+            "lizard_swim_ambush", "attack_tail_sweep", "swim",
+            "roar", "lizard_swim_ambush", "backstep", false,
+            40.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::Zombie => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Tireless,
+            true, false, false, "relentless_undead_swarm", "pin",
+            "shamble_lunge", "corpse_feast", "attack_bite",
+            "shamble_lunge", "shamble_lunge", "shamble_lunge", false,
+            26.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::Ghoul => make_doctrine(
+            species, MonsterSocialStructure::Pack, MonsterCircadian::Nocturnal,
+            true, false, false, "relentless_undead_swarm", "flank",
+            "shamble_lunge", "corpse_feast", "attack_bite",
+            "shamble_lunge", "shamble_lunge", "shamble_lunge", false,
+            32.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::Ogre => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Crepuscular,
+            false, true, true, "heavy_territorial_brute", "pin",
+            "boulder_heave", "attack_stomp", "attack_charge",
+            "roar", "boulder_heave", "walk", false,
+            46.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::Troll => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Nocturnal,
+            false, true, true, "regenerating_brute", "pin",
+            "troll_regen_crouch", "boulder_heave", "attack_stomp",
+            "boulder_heave", "boulder_heave", "troll_regen_crouch", false,
+            56.0, 0.0, 0.40, 8.0, 1, true, false, false,
+        ),
+        WildMonsterSpecies::Bandit => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Diurnal,
+            false, true, true, "roadblock_raider", "cover",
+            "bandit_whistle_signal", "prowl", "roar",
+            "bandit_whistle_signal", "prowl", "run", true,
+            50.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::GiantRat => make_doctrine(
+            species, MonsterSocialStructure::Colony, MonsterCircadian::Nocturnal,
+            false, true, true, "swarm_rodent_raider", "flank",
+            "rat_burrow_scurry", "attack_bite", "prowl",
+            "rat_burrow_scurry", "attack_bite", "rat_burrow_scurry", false,
+            22.0, 0.0, 0.0, 0.0, 4, false, false, false,
+        ),
+        WildMonsterSpecies::Goatman => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Crepuscular,
+            false, true, true, "highground_ram_raider", "pin",
+            "goatman_ram_butt", "roar", "attack_charge",
+            "horn", "goatman_ram_butt", "run", false,
+            44.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::Werewolf => make_doctrine(
+            species, MonsterSocialStructure::Pack, MonsterCircadian::Nocturnal,
+            false, true, true, "lunar_frenzy_predator", "flank",
+            "werewolf_moon_howl", "wolf_snarl_stalk", "prowl",
+            "werewolf_moon_howl", "attack_pounce", "run", false,
+            48.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        // 5 Wave 5 Camp Races
+        WildMonsterSpecies::Goblin => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Diurnal,
+            false, true, true, "camp_raider_opportunist", "flank",
+            "blow_alarm_horn", "roast_food", "prowl",
+            "blow_alarm_horn", "point_taunt", "run", false,
+            46.0, 0.0, 0.0, 0.0, 3, false, false, false,
+        ),
+        WildMonsterSpecies::Kobold => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Nocturnal,
+            false, true, true, "trap_sapper_skirmisher", "sapper",
+            "blow_alarm_horn", "rock_toss", "prowl",
+            "blow_alarm_horn", "rock_toss", "run", false,
+            40.0, 0.0, 0.0, 0.0, 3, true, true, false,
+        ),
+        WildMonsterSpecies::Orc => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Diurnal,
+            false, true, true, "warband_frontal_charge", "pin",
+            "attack_charge", "celebrate_beat", "roar",
+            "blow_alarm_horn", "attack_charge", "run", false,
+            52.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::Boarfolk => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Diurnal,
+            false, true, true, "heavy_cleaver_wedge", "pin",
+            "attack_charge", "roast_food", "roar",
+            "celebrate_beat", "attack_charge", "run", false,
+            46.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::Skeleton => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Tireless,
+            true, false, false, "crypt_chokepoint_sentinel", "pin",
+            "attack_charge", "roar", "walk",
+            "roar", "attack_charge", "walk", false,
+            36.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        // 14 Expansion & Elemental Families
+        WildMonsterSpecies::Antfolk => make_doctrine(
+            species, MonsterSocialStructure::Colony, MonsterCircadian::Diurnal,
+            false, true, true, "colony_pheromone_phalanx", "pin",
+            "antfolk_mandible_rally", "roar", "prowl",
+            "antfolk_mandible_rally", "antfolk_mandible_rally", "run", false,
+            42.0, 0.0, 0.0, 0.0, 3, false, false, false,
+        ),
+        WildMonsterSpecies::Dragonkin => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Diurnal,
+            false, true, true, "disciplined_scale_phalanx", "pin",
+            "dragonkin_flame_roar", "attack_tail_sweep", "prowl",
+            "roar", "dragonkin_flame_roar", "backstep", false,
+            52.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::Dryad => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Diurnal,
+            false, false, true, "grove_vine_protector", "cover",
+            "dryad_vine_bloom", "roar", "prowl",
+            "roar", "dryad_vine_bloom", "run", false,
+            40.0, 0.0, 0.0, 0.0, 1, true, false, false,
+        ),
+        WildMonsterSpecies::Ghost => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Nocturnal,
+            true, false, false, "nocturnal_phase_haunt", "flank",
+            "ghost_phase_wail", "backstep", "walk",
+            "ghost_phase_wail", "ghost_phase_wail", "backstep", false,
+            38.0, 0.0, 0.0, 0.0, 1, false, true, false,
+        ),
+        WildMonsterSpecies::Griffin => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Diurnal,
+            false, true, true, "aerial_nest_guardian", "flank",
+            "griffin_sky_pounce", "roar", "prowl",
+            "roar", "griffin_sky_pounce", "run", false,
+            54.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::Harpy => make_doctrine(
+            species, MonsterSocialStructure::Pack, MonsterCircadian::Diurnal,
+            false, true, true, "cliff_flock_harassment", "flank",
+            "harpy_shriek_gust", "roar", "walk",
+            "roar", "harpy_shriek_gust", "backstep", false,
+            50.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::ManEatingPlant => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Tireless,
+            true, true, false, "rooted_lure_ambush", "pin",
+            "plant_tendril_snap", "special", "special",
+            "roar", "plant_tendril_snap", "special", false,
+            14.0, 0.0, 0.0, 0.0, 1, true, false, false,
+        ),
+        WildMonsterSpecies::SnowLeopard => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Crepuscular,
+            false, true, true, "crag_ambush_predator", "flank",
+            "leopard_stalk_pounce", "wolf_snarl_stalk", "prowl",
+            "roar", "leopard_stalk_pounce", "run", false,
+            48.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::Treant => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Diurnal,
+            true, false, true, "dormant_grove_colossus", "pin",
+            "treant_root_slam", "roar", "sleep",
+            "roar", "treant_root_slam", "backstep", false,
+            36.0, 0.0, 0.0, 0.0, 1, true, false, false,
+        ),
+        WildMonsterSpecies::Vampire => make_doctrine(
+            species, MonsterSocialStructure::Camp, MonsterCircadian::Nocturnal,
+            false, true, true, "nocturnal_blink_ambush", "flank",
+            "vampire_cape_stalk", "attack_bite", "prowl",
+            "roar", "vampire_cape_stalk", "run", false,
+            52.0, 0.0, 0.0, 0.0, 2, false, true, false,
+        ),
+        WildMonsterSpecies::WindSprite => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Diurnal,
+            false, false, true, "agile_gale_skirmisher", "cover",
+            "elemental_core_surge", "backstep", "walk",
+            "roar", "elemental_core_surge", "backstep", false,
+            44.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::Crow => make_doctrine(
+            species, MonsterSocialStructure::Herd, MonsterCircadian::Diurnal,
+            false, true, true, "aerial_carrion_alarm", "cover",
+            "harpy_shriek_gust", "roar", "walk",
+            "harpy_shriek_gust", "harpy_shriek_gust", "run", false,
+            56.0, 0.0, 0.0, 0.0, 2, false, false, false,
+        ),
+        WildMonsterSpecies::FireElemental => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Tireless,
+            true, false, false, "incandescent_burst", "sapper",
+            "elemental_core_surge", "roar", "walk",
+            "roar", "elemental_core_surge", "backstep", false,
+            36.0, 0.0, 0.0, 0.0, 1, false, false, false,
+        ),
+        WildMonsterSpecies::IceElemental => make_doctrine(
+            species, MonsterSocialStructure::Solitary, MonsterCircadian::Tireless,
+            true, false, false, "glacial_frost_ring", "sapper",
+            "elemental_core_surge", "attack_stomp", "walk",
+            "roar", "elemental_core_surge", "backstep", false,
+            36.0, 0.0, 0.0, 0.0, 1, true, false, false,
+        ),
+    }
+}
+
+/// Return all 35 canonical species AI doctrines in deterministic order.
+pub fn all_species_ai_doctrines() -> Vec<SpeciesAiDoctrine> {
+    ALL_WILD_MONSTER_SPECIES
+        .iter()
+        .map(|&sp| species_ai_doctrine(sp))
+        .collect()
+}
+
+/// Evaluate deterministic species-authentic behavior for any of the 35 monster families.
+pub fn decide_species_behavior(
+    species: WildMonsterSpecies,
+    ctx: &WildMonsterContext,
+) -> WildMonsterDecision {
+    evaluate_species_decision(species.as_str(), species, ctx)
+}
+
+fn evaluate_species_decision(
+    actor_id: &str,
+    species: WildMonsterSpecies,
+    ctx: &WildMonsterContext,
+) -> WildMonsterDecision {
+    let doc = species_ai_doctrine(species);
+    let hp = ctx.hp_ratio.clamp(0.0, 1.0);
+    let has_target = ctx.target_distance_m.is_some();
+    let d = ctx.target_distance_m.unwrap_or(f32::INFINITY);
+    let night =
+        ctx.is_night || ctx.is_moonlight || ctx.day_phase01 < 0.22 || ctx.day_phase01 >= 0.78;
+    let pack = ctx.pack_count.max(1);
+    let enemies = ctx.enemy_count.max(u32::from(has_target));
+    let mk = |behavior, clip, fb, habit, reason| {
+        WildMonsterDecision::base(actor_id, ctx.tick, &doc, behavior, clip, fb, habit, reason)
+    };
+
+    match species {
+        WildMonsterSpecies::Wolf => {
+            if !ctx.alpha_alive && hp < 0.45 {
+                return mk(
+                    MonsterBehaviorKind::WolfAlphaFallRetreat,
+                    "run",
+                    "run",
+                    "retreat",
+                    "alpha_fallen_low_hp",
+                );
+            }
+            if has_target && !ctx.has_rallied && (pack >= 2 || ctx.target_hp_ratio <= 0.65) {
+                let mut out = mk(
+                    MonsterBehaviorKind::WolfPackHowlRally,
+                    "roar",
+                    "roar",
+                    "pack_howl",
+                    if ctx.target_hp_ratio <= 0.65 {
+                        "target_wounded_howl"
+                    } else {
+                        "pack_rally_howl"
+                    },
+                );
+                out.rally_allies = true;
+                return out;
+            }
+            if has_target && pack >= 2 {
+                return mk(
+                    MonsterBehaviorKind::WolfEncircleFlank,
+                    "wolf_snarl_stalk",
+                    "prowl",
+                    "wolf_snarl_stalk",
+                    "pack_encirclement_flank",
+                );
+            }
+            if !has_target && ctx.scent_trail_active {
+                return mk(
+                    MonsterBehaviorKind::WolfScentTrack,
+                    "wolf_snarl_stalk",
+                    "prowl",
+                    "wolf_snarl_stalk",
+                    "scent_trail_tracking",
+                );
+            }
+        }
+        WildMonsterSpecies::Bear => {
+            if has_target && (5.0..=14.0).contains(&d) && !ctx.has_warned && !ctx.provoked {
+                return mk(
+                    MonsterBehaviorKind::BearTerritorialRearRoar,
+                    "bear_rear_roar",
+                    "roar",
+                    "bear_rear_roar",
+                    "territorial_medium_distance_warning",
+                );
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::BearSolitaryMaul,
+                    "attack_claw_r",
+                    "attack",
+                    "attack_claw_r",
+                    "solitary_territorial_engage",
+                );
+            }
+            if ctx.river_or_berry_nearby {
+                return mk(
+                    MonsterBehaviorKind::BearRiverBerryForage,
+                    "graze",
+                    "graze",
+                    "forage",
+                    "river_berry_foraging",
+                );
+            }
+        }
+        WildMonsterSpecies::WildBoar => {
+            if has_target && (ctx.cornered || ctx.protecting_young) {
+                let mut out = mk(
+                    MonsterBehaviorKind::BoarCorneredTuskCharge,
+                    "attack_charge",
+                    "attack_charge",
+                    "attack_charge",
+                    if ctx.protecting_young {
+                        "protecting_piglets_tusk_charge"
+                    } else {
+                        "cornered_tusk_charge"
+                    },
+                );
+                out.knockback = true;
+                return out;
+            }
+            if !has_target && ctx.mud_nearby {
+                return mk(
+                    MonsterBehaviorKind::BoarMudWallow,
+                    "boar_mud_wallow",
+                    "graze",
+                    "boar_mud_wallow",
+                    "mud_wallow_routine",
+                );
+            }
+            if !has_target && ctx.soil_nearby {
+                return mk(
+                    MonsterBehaviorKind::BoarSnoutRootSoil,
+                    "graze",
+                    "graze",
+                    "snout_root_soil",
+                    "snout_root_soil_routine",
+                );
+            }
+        }
+        WildMonsterSpecies::Slime => {
+            if ctx.fire_nearby || ctx.salt_nearby {
+                let mut out = mk(
+                    MonsterBehaviorKind::SlimeFireSaltRetreat,
+                    "backstep",
+                    "run",
+                    "aversion_retreat",
+                    if ctx.salt_nearby {
+                        "salt_aversion_retreat"
+                    } else {
+                        "fire_aversion_retreat"
+                    },
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if hp > 0.0 && hp < doc.split_hp_threshold && ctx.can_split {
+                let mut out = mk(
+                    MonsterBehaviorKind::SlimeSplitPulse,
+                    "slime_split_pulse",
+                    "special",
+                    "slime_split_pulse",
+                    "low_hp_mitotic_split",
+                );
+                out.triggers_split = true;
+                return out;
+            }
+            if has_target && ctx.in_puddle && d <= 4.5 {
+                return mk(
+                    MonsterBehaviorKind::SlimePuddleAmbush,
+                    "slime_absorb",
+                    "attack",
+                    "slime_absorb",
+                    "translucent_puddle_ambush",
+                );
+            }
+            if ctx.scavenge_item_nearby {
+                return mk(
+                    MonsterBehaviorKind::SlimeScavengeAbsorb,
+                    "slime_absorb",
+                    "graze",
+                    "slime_absorb",
+                    "scavenge_item_absorb",
+                );
+            }
+        }
+        WildMonsterSpecies::CaveSpider | WildMonsterSpecies::SilversilkSpider => {
+            if ctx.fire_nearby || ctx.torch_nearby {
+                let mut out = mk(
+                    MonsterBehaviorKind::SpiderFireRetreat,
+                    "run",
+                    "backstep",
+                    "aversion_retreat",
+                    if ctx.torch_nearby {
+                        "torch_light_aversion"
+                    } else {
+                        "fire_aversion"
+                    },
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target && ctx.on_ceiling_or_web && !ctx.ambush_spent && (3.0..=9.0).contains(&d)
+            {
+                return mk(
+                    MonsterBehaviorKind::SpiderOverheadWebDrop,
+                    "spider_web_drop",
+                    "prowl",
+                    "spider_web_drop",
+                    "overhead_web_drop_opener",
+                );
+            }
+            if has_target && !ctx.has_warned && d <= 5.5 {
+                return mk(
+                    MonsterBehaviorKind::SpiderThreatRear,
+                    "spider_threat_rear",
+                    "roar",
+                    "spider_threat_rear",
+                    "threat_rear_before_venom_bite",
+                );
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::SpiderVenomBite,
+                    "attack_bite",
+                    "attack_bite",
+                    "attack_bite",
+                    "venomous_bite_followup",
+                );
+            }
+            if night {
+                return mk(
+                    MonsterBehaviorKind::SpiderWebWeave,
+                    "spider_web_drop",
+                    "prowl",
+                    "web_weave",
+                    "nocturnal_web_weave",
+                );
+            }
+        }
+        WildMonsterSpecies::GiantBat => {
+            if ctx.bright_flash {
+                let mut out = mk(
+                    MonsterBehaviorKind::BatFlashScatter,
+                    "fly_flap",
+                    "takeoff",
+                    "aversion_retreat",
+                    "bright_flash_colony_scatter",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if !has_target && !night {
+                return mk(
+                    MonsterBehaviorKind::BatDiurnalRoostFold,
+                    "sleep",
+                    "sleep",
+                    "roost_fold",
+                    "diurnal_cavern_roost_fold",
+                );
+            }
+            if has_target && !ctx.target_disoriented && (3.0..=14.0).contains(&d) {
+                let mut out = mk(
+                    MonsterBehaviorKind::BatEchoScreech,
+                    "bat_echo_screech",
+                    "roar",
+                    "bat_echo_screech",
+                    "nocturnal_echo_screech_disorient",
+                );
+                out.disorient = true;
+                return out;
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::BatSwoopDive,
+                    "bat_swoop_dive",
+                    "fly_flap",
+                    "bat_swoop_dive",
+                    "disoriented_swoop_dive_strike",
+                );
+            }
+        }
+        WildMonsterSpecies::Lizardfolk => {
+            if has_target && ctx.in_water_or_marsh && d <= 8.5 {
+                return mk(
+                    MonsterBehaviorKind::LizardSwimAmbush,
+                    "lizard_swim_ambush",
+                    "swim",
+                    "lizard_swim_ambush",
+                    "marsh_water_swim_ambush",
+                );
+            }
+            if has_target && d <= 2.8 {
+                let mut out = mk(
+                    MonsterBehaviorKind::LizardTailLashDisengage,
+                    "attack_tail_sweep",
+                    "backstep",
+                    "tail_lash",
+                    "close_range_tail_lash_disengage",
+                );
+                out.knockback = true;
+                return out;
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::LizardRangedSkirmish,
+                    "prowl",
+                    "walk",
+                    "ranged_skirmish",
+                    "ranged_skirmish_spacing",
+                );
+            }
+            if !night && ctx.flat_rock_nearby {
+                return mk(
+                    MonsterBehaviorKind::LizardSunBaskFlat,
+                    "sleep",
+                    "sleep",
+                    "sun_bask_flat",
+                    "daytime_flat_rock_sun_bask",
+                );
+            }
+        }
+        WildMonsterSpecies::Zombie | WildMonsterSpecies::Ghoul => {
+            if !has_target && ctx.has_fallen_corpse {
+                return mk(
+                    MonsterBehaviorKind::UndeadCorpseFeast,
+                    "corpse_feast",
+                    "attack_bite",
+                    "corpse_feast",
+                    "corpse_feast_around_fallen",
+                );
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::UndeadShambleLunge,
+                    "shamble_lunge",
+                    "attack_bite",
+                    "shamble_lunge",
+                    "fearless_relentless_swarm_lunge",
+                );
+            }
+        }
+        WildMonsterSpecies::Ogre | WildMonsterSpecies::Troll => {
+            let mut regen_blocked = false;
+            if species == WildMonsterSpecies::Troll && hp > 0.0 && hp < doc.regen_hp_threshold {
+                let blocked = ctx
+                    .recent_fire_hit_sec
+                    .map(|sec| sec.is_finite() && sec < doc.fire_blocks_regen_sec)
+                    .unwrap_or(false);
+                if blocked {
+                    regen_blocked = true;
+                } else {
+                    let mut out = mk(
+                        MonsterBehaviorKind::TrollRegenCrouch,
+                        "troll_regen_crouch",
+                        "sleep",
+                        "troll_regen_crouch",
+                        "low_hp_regeneration_crouch",
+                    );
+                    out.triggers_regen = true;
+                    return out;
+                }
+            }
+            if has_target && (4.5..=14.0).contains(&d) {
+                let mut out = mk(
+                    MonsterBehaviorKind::BruteBoulderHeave,
+                    "boulder_heave",
+                    "attack_stomp",
+                    "boulder_heave",
+                    if regen_blocked {
+                        "fire_blocked_regen_boulder_heave"
+                    } else {
+                        "mid_range_territorial_boulder_heave"
+                    },
+                );
+                out.regen_blocked_by_fire = regen_blocked;
+                out.knockback = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::BruteHeavySlam,
+                    "attack_stomp",
+                    "attack_charge",
+                    "attack_stomp",
+                    if regen_blocked {
+                        "fire_blocked_regen_heavy_slam"
+                    } else {
+                        "heavy_territorial_slam"
+                    },
+                );
+                out.regen_blocked_by_fire = regen_blocked;
+                out.knockback = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::Bandit => {
+            if ctx.is_lookout && has_target && !ctx.camp_alarmed {
+                let mut out = mk(
+                    MonsterBehaviorKind::BanditWhistleAlert,
+                    "bandit_whistle_signal",
+                    "roar",
+                    "bandit_whistle_signal",
+                    "roadblock_lookout_whistle_rally",
+                );
+                out.rally_allies = true;
+                return out;
+            }
+            if has_target && (enemies as f32) >= (pack as f32) * 1.5 {
+                let mut out = mk(
+                    MonsterBehaviorKind::BanditLootStealRetreat,
+                    "run",
+                    "backstep",
+                    "loot_retreat",
+                    if ctx.carrying_loot {
+                        "outnumbered_loot_steal_retreat"
+                    } else {
+                        "outnumbered_tactical_retreat"
+                    },
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target && ctx.can_parley_ransom && !ctx.damaged {
+                let mut out = mk(
+                    MonsterBehaviorKind::BanditParleyRansom,
+                    "special",
+                    "special",
+                    "parley",
+                    "roadblock_parley_ransom",
+                );
+                out.parley_ransom = true;
+                return out;
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::BanditTacticalFlank,
+                    "prowl",
+                    "walk",
+                    "flank",
+                    "tactical_cover_flank",
+                );
+            }
+        }
+        WildMonsterSpecies::GiantRat => {
+            if has_target && pack <= 1 {
+                let mut out = mk(
+                    MonsterBehaviorKind::RatIsolatedPanicScatter,
+                    "rat_burrow_scurry",
+                    "run",
+                    "rat_burrow_scurry",
+                    "isolated_panic_scatter",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target && pack >= doc.swarm_courage_min {
+                let mut out = mk(
+                    MonsterBehaviorKind::RatPackSwarmAttack,
+                    "attack_bite",
+                    "attack_pounce",
+                    "swarm_bite",
+                    "swarm_courage_pack_attack",
+                );
+                out.swarm_courage = true;
+                return out;
+            }
+            if !has_target && ctx.scavenge_item_nearby {
+                return mk(
+                    MonsterBehaviorKind::RatBurrowScurry,
+                    "rat_burrow_scurry",
+                    "prowl",
+                    "rat_burrow_scurry",
+                    "burrow_scurry_food_raid",
+                );
+            }
+        }
+        WildMonsterSpecies::Goatman => {
+            if has_target && (ctx.has_high_ground || (2.5..=9.0).contains(&d)) && !ctx.ram_spent {
+                let mut out = mk(
+                    MonsterBehaviorKind::GoatmanCliffRamButt,
+                    "goatman_ram_butt",
+                    "attack_charge",
+                    "goatman_ram_butt",
+                    if ctx.has_high_ground {
+                        "high_ground_cliff_leap_ram_butt"
+                    } else {
+                        "ram_butt_knockback_opener"
+                    },
+                );
+                out.knockback = true;
+                return out;
+            }
+            if has_target && pack >= 2 && !ctx.has_rallied {
+                let mut out = mk(
+                    MonsterBehaviorKind::GoatmanHerdHornRally,
+                    "roar",
+                    "roar",
+                    "horn",
+                    "herd_horn_rally",
+                );
+                out.rally_allies = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::Werewolf => {
+            if night {
+                if has_target && !ctx.has_rallied {
+                    let mut out = mk(
+                        MonsterBehaviorKind::WerewolfLunarHowlFrenzy,
+                        "werewolf_moon_howl",
+                        "roar",
+                        "pack_howl",
+                        "nocturnal_moonlight_frenzy_howl",
+                    );
+                    out.rally_allies = true;
+                    out.frenzy = true;
+                    return out;
+                }
+                if has_target && d <= 7.5 {
+                    let mut out = mk(
+                        MonsterBehaviorKind::WerewolfBleedPounce,
+                        "attack_pounce",
+                        "attack_bite",
+                        "bleed_pounce",
+                        "nocturnal_frenzy_bleed_pounce",
+                    );
+                    out.frenzy = true;
+                    out.bleed = true;
+                    return out;
+                }
+                if has_target {
+                    let mut out = mk(
+                        MonsterBehaviorKind::WerewolfFrenzyStalk,
+                        "wolf_snarl_stalk",
+                        "prowl",
+                        "wolf_snarl_stalk",
+                        "nocturnal_high_aggression_stalk",
+                    );
+                    out.frenzy = true;
+                    return out;
+                }
+            } else if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::WerewolfDaylightStalk,
+                    "wolf_snarl_stalk",
+                    "prowl",
+                    "wolf_snarl_stalk",
+                    "daylight_cautious_stalk",
+                );
+                out.cautious = true;
+                return out;
+            }
+        }
+        // 5 Wave 5 Camp Races
+        WildMonsterSpecies::Goblin => {
+            if !ctx.alpha_alive && (has_target || hp < 0.70) {
+                let mut out = mk(
+                    MonsterBehaviorKind::GoblinChiefFallFlee,
+                    "run",
+                    "backstep",
+                    "retreat",
+                    "chief_fallen_flee",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target && !ctx.camp_alarmed && (ctx.is_lookout || ctx.has_horn) {
+                let mut out = mk(
+                    MonsterBehaviorKind::GoblinAlarmHorn,
+                    "blow_alarm_horn",
+                    "roar",
+                    "blow_alarm_horn",
+                    "camp_lookout_alarm_horn",
+                );
+                out.rally_allies = true;
+                return out;
+            }
+            if has_target && ctx.is_unarmed && ctx.has_weapon_rack_nearby {
+                return mk(
+                    MonsterBehaviorKind::GoblinGrabWeapon,
+                    "grab_weapon",
+                    "special",
+                    "grab_weapon",
+                    "unarmed_rush_weapon_rack",
+                );
+            }
+            if has_target && ctx.is_unarmed {
+                return mk(
+                    MonsterBehaviorKind::GoblinRockToss,
+                    "rock_toss",
+                    "attack",
+                    "rock_toss",
+                    "unarmed_improvised_rock_toss",
+                );
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::GoblinPointTaunt,
+                    "point_taunt",
+                    "roar",
+                    "point_taunt",
+                    "camp_point_taunt_engage",
+                );
+            }
+            if ctx.is_raining {
+                return mk(
+                    MonsterBehaviorKind::GoblinRainCower,
+                    "cower_rain",
+                    "backstep",
+                    "cower_rain",
+                    "rain_shelter_cower",
+                );
+            }
+            if ctx.campfire_nearby && ctx.food_nearby {
+                return mk(
+                    MonsterBehaviorKind::GoblinCampfireRoast,
+                    "roast_food",
+                    "graze",
+                    "roast_food",
+                    "campfire_roast_food",
+                );
+            }
+            if ctx.campfire_nearby && ctx.is_cold {
+                return mk(
+                    MonsterBehaviorKind::GoblinWarmFire,
+                    "warm_fire",
+                    "special",
+                    "warm_fire",
+                    "campfire_warm_hands",
+                );
+            }
+            if ctx.campfire_nearby && pack >= 2 {
+                return mk(
+                    MonsterBehaviorKind::GoblinCampfireBanter,
+                    "campfire_banter",
+                    "special",
+                    "campfire_banter",
+                    "campfire_social_banter",
+                );
+            }
+        }
+        WildMonsterSpecies::Kobold => {
+            if ctx.fire_nearby || ctx.torch_nearby || ctx.bright_flash {
+                let mut out = mk(
+                    MonsterBehaviorKind::KoboldFireLanternRetreat,
+                    "run",
+                    "backstep",
+                    "aversion_retreat",
+                    "fire_or_lantern_retreat",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target && !ctx.camp_alarmed && (ctx.is_lookout || ctx.has_horn) {
+                let mut out = mk(
+                    MonsterBehaviorKind::KoboldAlarmHorn,
+                    "blow_alarm_horn",
+                    "roar",
+                    "blow_alarm_horn",
+                    "warren_bell_horn_alarm",
+                );
+                out.rally_allies = true;
+                return out;
+            }
+            if has_target && pack >= doc.swarm_courage_min {
+                let mut out = mk(
+                    MonsterBehaviorKind::KoboldPackFlank,
+                    "prowl",
+                    "attack_bite",
+                    "flank",
+                    "pack_tunnel_flank",
+                );
+                out.swarm_courage = true;
+                return out;
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::KoboldTrapRockToss,
+                    "rock_toss",
+                    "attack",
+                    "rock_toss",
+                    "sapper_skirmish_rock_toss",
+                );
+            }
+        }
+        WildMonsterSpecies::Orc => {
+            if !has_target && ctx.victory_achieved {
+                return mk(
+                    MonsterBehaviorKind::OrcVictoryCelebrate,
+                    "celebrate_beat",
+                    "roar",
+                    "celebrate_beat",
+                    "warband_victory_chest_beat",
+                );
+            }
+            if has_target && ctx.is_unarmed && ctx.has_weapon_rack_nearby {
+                return mk(
+                    MonsterBehaviorKind::OrcGrabWeapon,
+                    "grab_weapon",
+                    "special",
+                    "grab_weapon",
+                    "warband_grab_weapon_rack",
+                );
+            }
+            if has_target && !ctx.has_rallied && d >= 6.0 {
+                let mut out = mk(
+                    MonsterBehaviorKind::OrcWarbandTaunt,
+                    "point_taunt",
+                    "roar",
+                    "point_taunt",
+                    "warband_challenge_taunt",
+                );
+                out.rally_allies = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::OrcFrontalCharge,
+                    "attack_charge",
+                    "attack",
+                    "attack_charge",
+                    "high_morale_warband_charge",
+                );
+                out.knockback = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::Boarfolk => {
+            if !has_target && ctx.victory_achieved {
+                return mk(
+                    MonsterBehaviorKind::BoarfolkVictoryCelebrate,
+                    "celebrate_beat",
+                    "roar",
+                    "celebrate_beat",
+                    "camp_victory_celebrate_beat",
+                );
+            }
+            if has_target && hp < 0.50 {
+                let mut out = mk(
+                    MonsterBehaviorKind::BoarfolkBerserkCharge,
+                    "attack_charge",
+                    "attack",
+                    "attack_charge",
+                    "low_hp_berserk_tusk_charge",
+                );
+                out.frenzy = true;
+                out.knockback = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::BoarfolkCleaverWedge,
+                    "attack_charge",
+                    "attack",
+                    "attack_charge",
+                    "heavy_cleaver_wedge_advance",
+                );
+                out.knockback = true;
+                return out;
+            }
+            if ctx.campfire_nearby && ctx.food_nearby {
+                return mk(
+                    MonsterBehaviorKind::BoarfolkCampfireRoast,
+                    "roast_food",
+                    "graze",
+                    "roast_food",
+                    "campfire_roast_feast",
+                );
+            }
+        }
+        WildMonsterSpecies::Skeleton => {
+            if has_target && (ctx.near_chokepoint_or_crypt || d <= 5.0) {
+                return mk(
+                    MonsterBehaviorKind::SkeletonChokepointHold,
+                    "attack_charge",
+                    "attack",
+                    "brace",
+                    "fearless_crypt_chokepoint_hold",
+                );
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::SkeletonSentinelAdvance,
+                    "walk",
+                    "attack",
+                    "guard",
+                    "relentless_sentinel_advance",
+                );
+            }
+            return mk(
+                MonsterBehaviorKind::SkeletonCryptGuard,
+                "walk",
+                "walk",
+                "bone_rattle_idle",
+                "tireless_crypt_sentinel_watch",
+            );
+        }
+        // 14 Expansion & Elemental Families
+        WildMonsterSpecies::Antfolk => {
+            if ctx.nest_or_grove_threatened && !ctx.camp_alarmed {
+                let mut out = mk(
+                    MonsterBehaviorKind::AntfolkColonyBrace,
+                    "antfolk_mandible_rally",
+                    "roar",
+                    "brace",
+                    "colony_pheromone_danger_brace",
+                );
+                out.rally_allies = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::AntfolkMandibleSnap,
+                    "antfolk_mandible_rally",
+                    "attack_bite",
+                    "attack_bite",
+                    "colony_mandible_rally_strike",
+                );
+                out.swarm_courage = pack >= doc.swarm_courage_min;
+                return out;
+            }
+            return mk(
+                MonsterBehaviorKind::AntfolkPheromoneWatch,
+                "prowl",
+                "walk",
+                "guard",
+                "pheromone_watch_rotation",
+            );
+        }
+        WildMonsterSpecies::Dragonkin => {
+            if has_target && !ctx.has_warned && (6.0..=14.0).contains(&d) {
+                return mk(
+                    MonsterBehaviorKind::DragonkinTerritorialIntimidate,
+                    "roar",
+                    "roar",
+                    "warn",
+                    "territorial_draconic_intimidate",
+                );
+            }
+            if has_target && d <= 9.0 {
+                let mut out = mk(
+                    MonsterBehaviorKind::DragonkinBreathFlare,
+                    "dragonkin_flame_roar",
+                    "attack_breath",
+                    "attack_breath",
+                    "disciplined_flame_roar",
+                );
+                out.knockback = true;
+                return out;
+            }
+            if has_target {
+                return mk(
+                    MonsterBehaviorKind::DragonkinScalePhalanx,
+                    "prowl",
+                    "walk",
+                    "brace",
+                    "disciplined_scale_phalanx_march",
+                );
+            }
+        }
+        WildMonsterSpecies::Dryad => {
+            if ctx.fire_nearby || ctx.torch_nearby {
+                let mut out = mk(
+                    MonsterBehaviorKind::DryadFirePanic,
+                    "run",
+                    "backstep",
+                    "flee_panic",
+                    "severe_open_fire_panic",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target || ctx.nest_or_grove_threatened {
+                return mk(
+                    MonsterBehaviorKind::DryadVineWeave,
+                    "dryad_vine_bloom",
+                    "special",
+                    "weave",
+                    "forest_grove_vine_bloom_protect",
+                );
+            }
+        }
+        WildMonsterSpecies::Ghost => {
+            if ctx.bright_flash || ctx.torch_nearby || ctx.in_sunlight || !night {
+                let mut out = mk(
+                    MonsterBehaviorKind::GhostLightRecoil,
+                    "backstep",
+                    "run",
+                    "avoid_light",
+                    "bright_light_or_sunlight_recoil",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::GhostPhaseWail,
+                    "ghost_phase_wail",
+                    "roar",
+                    "roar",
+                    "nocturnal_phase_wail_haunt",
+                );
+                out.disorient = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::Griffin => {
+            if (has_target || ctx.nest_or_grove_threatened)
+                && !ctx.has_warned
+                && (!has_target || d >= 5.5)
+            {
+                return mk(
+                    MonsterBehaviorKind::GriffinWingMantleWarn,
+                    "roar",
+                    "roar",
+                    "threat_display",
+                    "territorial_wing_mantle_warning",
+                );
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::GriffinPounceRend,
+                    "griffin_sky_pounce",
+                    "attack_pounce",
+                    "attack_pounce",
+                    "aerial_dive_sky_pounce",
+                );
+                out.bleed = true;
+                out.knockback = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::Harpy => {
+            if has_target && pack <= 1 && d <= 6.0 {
+                let mut out = mk(
+                    MonsterBehaviorKind::HarpySoloKite,
+                    "backstep",
+                    "run",
+                    "retreat",
+                    "solitary_cliff_kite_spacing",
+                );
+                out.cautious = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::HarpyShriekDive,
+                    "harpy_shriek_gust",
+                    "attack_wing_gust",
+                    "attack_wing_gust",
+                    "flock_cliff_shriek_gust",
+                );
+                out.disorient = true;
+                out.swarm_courage = pack >= doc.swarm_courage_min;
+                return out;
+            }
+        }
+        WildMonsterSpecies::ManEatingPlant => {
+            if has_target && d <= 4.5 {
+                let mut out = mk(
+                    MonsterBehaviorKind::PlantSnapLunge,
+                    "plant_tendril_snap",
+                    "attack_bite",
+                    "attack_bite",
+                    "close_range_rooted_tendril_snap",
+                );
+                out.knockback = true;
+                return out;
+            }
+            return mk(
+                MonsterBehaviorKind::PlantRootedLure,
+                "special",
+                "special",
+                "ambush",
+                "rooted_motionless_lure",
+            );
+        }
+        WildMonsterSpecies::SnowLeopard => {
+            if has_target && (ctx.has_high_ground || d <= 7.0) {
+                let mut out = mk(
+                    MonsterBehaviorKind::SnowLeopardCragPounce,
+                    "leopard_stalk_pounce",
+                    "attack_pounce",
+                    "attack_pounce",
+                    "high_crag_ambush_pounce",
+                );
+                out.bleed = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::SnowLeopardCragStalk,
+                    "prowl",
+                    "walk",
+                    "stalk",
+                    "solitary_crag_stalk_approach",
+                );
+                out.cautious = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::Treant => {
+            if ctx.fire_nearby || ctx.torch_nearby {
+                let mut out = mk(
+                    MonsterBehaviorKind::TreantFireAversion,
+                    "backstep",
+                    "run",
+                    "aversion_retreat",
+                    "severe_fire_aversion_recoil",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target || ctx.nest_or_grove_threatened {
+                let mut out = mk(
+                    MonsterBehaviorKind::TreantRootStomp,
+                    "treant_root_slam",
+                    "attack_stomp",
+                    "attack_stomp",
+                    "grove_guardian_root_slam",
+                );
+                out.knockback = true;
+                return out;
+            }
+            return mk(
+                MonsterBehaviorKind::TreantDormantGuard,
+                "sleep",
+                "sleep",
+                "dormant",
+                "slow_dormant_grove_guardian",
+            );
+        }
+        WildMonsterSpecies::Vampire => {
+            if ctx.in_sunlight || (!night && (0.25..=0.72).contains(&ctx.day_phase01)) {
+                let mut out = mk(
+                    MonsterBehaviorKind::VampireDawnShelterRetreat,
+                    "run",
+                    "backstep",
+                    "avoid_light",
+                    "dawn_sunlight_shelter_retreat",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::VampireBatBlinkFlank,
+                    "vampire_cape_stalk",
+                    "prowl",
+                    "flank",
+                    "nocturnal_cape_stalk_ambush_flank",
+                );
+                out.bleed = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::WindSprite => {
+            if has_target && d <= 4.5 {
+                let mut out = mk(
+                    MonsterBehaviorKind::WindSpriteGaleKnockback,
+                    "elemental_core_surge",
+                    "special",
+                    "attack_wing_gust",
+                    "agile_gale_knockback_surge",
+                );
+                out.knockback = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::WindSpriteDartSkirmish,
+                    "backstep",
+                    "walk",
+                    "flank",
+                    "agile_darting_skirmish",
+                );
+                out.cautious = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::Crow => {
+            if has_target && !ctx.camp_alarmed {
+                let mut out = mk(
+                    MonsterBehaviorKind::CrowFlockAlarmCaw,
+                    "harpy_shriek_gust",
+                    "roar",
+                    "signal",
+                    "aerial_alarm_alerting_camps",
+                );
+                out.rally_allies = true;
+                return out;
+            }
+            if !has_target && (ctx.has_fallen_corpse || ctx.food_nearby || ctx.scavenge_item_nearby)
+            {
+                return mk(
+                    MonsterBehaviorKind::CrowCarrionScavenge,
+                    "graze",
+                    "walk",
+                    "scavenge",
+                    "carrion_flock_scavenge",
+                );
+            }
+        }
+        WildMonsterSpecies::FireElemental => {
+            if ctx.is_raining || ctx.in_water_or_marsh {
+                let mut out = mk(
+                    MonsterBehaviorKind::FireElementalWaterHissRecoil,
+                    "backstep",
+                    "run",
+                    "aversion_retreat",
+                    "water_or_rain_hiss_recoil",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::FireElementalIncandescentBurst,
+                    "elemental_core_surge",
+                    "special",
+                    "attack_breath",
+                    "incandescent_core_surge",
+                );
+                out.knockback = true;
+                return out;
+            }
+        }
+        WildMonsterSpecies::IceElemental => {
+            if ctx.fire_nearby || ctx.heat_nearby {
+                let mut out = mk(
+                    MonsterBehaviorKind::IceElementalHeatRecoil,
+                    "backstep",
+                    "run",
+                    "avoid_heat",
+                    "intense_heat_or_fire_recoil",
+                );
+                out.aversion_retreat = true;
+                return out;
+            }
+            if has_target {
+                let mut out = mk(
+                    MonsterBehaviorKind::IceElementalGlacialFrostRing,
+                    "elemental_core_surge",
+                    "attack_stomp",
+                    "attack_stomp",
+                    "glacial_core_surge",
+                );
+                out.disorient = true;
+                return out;
+            }
+        }
+    }
+
+    mk(
+        MonsterBehaviorKind::PatrolTerritory,
+        &doc.fallback_clip,
+        &doc.fallback_clip,
+        "patrol",
+        "baseline_territory_patrol",
+    )
+}
+
+// ============================================================================
+// Wave 1C: Collective Monster Lair, Cross-Lair Relay & Pack Coordination AI
+// ============================================================================
+
+impl CampState {
+    /// Resolve snake_case or PascalCase camp state strings into [`CampState`].
+    pub fn from_id(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "curious_investigate" | "curiousinvestigate" => Self::CuriousInvestigate,
+            "horn_alarm_rally" | "hornalarmrally" => Self::HornAlarmRally,
+            "coordinated_engage" | "coordinatedengage" => Self::CoordinatedEngage,
+            "retreat_burrow" | "retreatburrow" => Self::RetreatBurrow,
+            "victory_celebrate" | "victorycelebrate" => Self::VictoryCelebrate,
+            _ => Self::CalmRoutine,
+        }
+    }
+}
+
+fn default_hp_ratio_one() -> f32 {
+    1.0
+}
+
+fn default_true_flag() -> bool {
+    true
+}
+
+fn default_lair_tier_one() -> u8 {
+    1
+}
+
+fn default_time_of_day_noon() -> f32 {
+    12.0
+}
+
+fn default_species_goblin() -> String {
+    "goblin".to_string()
+}
+
+/// Snapshot of a single camp member fed into [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CampMemberSnapshot {
+    pub actor_id: String,
+    pub species_id: String,
+    pub role: CampRole,
+    pub hp_ratio: f32,
+    pub pos: [f32; 3],
+    pub has_weapon: bool,
+}
+
+impl Default for CampMemberSnapshot {
+    fn default() -> Self {
+        Self {
+            actor_id: String::new(),
+            species_id: default_species_goblin(),
+            role: CampRole::Grunt,
+            hp_ratio: default_hp_ratio_one(),
+            pos: [0.0, 0.0, 0.0],
+            has_weapon: default_true_flag(),
+        }
+    }
+}
+
+/// Collective camp coordination input consumed by [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CollectiveCampInput {
+    pub camp_id: String,
+    pub camp_species_id: String,
+    pub lair_tier: u8,
+    pub camp_state: CampState,
+    pub members: Vec<CampMemberSnapshot>,
+    /// Optional original roster size for surviving-ratio morale checks when dead
+    /// members have already been removed from `members`. If `0`, uses `members.len()`.
+    pub initial_member_count: usize,
+    pub intruder_pos: Option<[f32; 3]>,
+    pub alpha_alive: bool,
+    pub weapon_rack_pos: [f32; 3],
+    pub burrow_entry_pos: [f32; 3],
+    pub nearby_camp_ids: Vec<String>,
+    /// Optional distance map in meters for neighboring camps. IDs absent from this map
+    /// are treated as already within relay range by the caller.
+    pub nearby_camp_distances_m: BTreeMap<String, f32>,
+    /// Optional explicit relay range override in meters (`<= 0.0` uses tier default: 90m T2, 130m T3).
+    pub alarm_relay_range_m: f32,
+    pub time_of_day_h: f32,
+    pub weather_rain: bool,
+    pub elapsed_alarm_s: f32,
+}
+
+impl Default for CollectiveCampInput {
+    fn default() -> Self {
+        Self {
+            camp_id: String::new(),
+            camp_species_id: String::new(),
+            lair_tier: default_lair_tier_one(),
+            camp_state: CampState::CalmRoutine,
+            members: Vec::new(),
+            initial_member_count: 0,
+            intruder_pos: None,
+            alpha_alive: true,
+            weapon_rack_pos: [0.0, 0.0, 0.0],
+            burrow_entry_pos: [0.0, 0.0, 0.0],
+            nearby_camp_ids: Vec::new(),
+            nearby_camp_distances_m: BTreeMap::new(),
+            alarm_relay_range_m: 0.0,
+            time_of_day_h: default_time_of_day_noon(),
+            weather_rain: false,
+            elapsed_alarm_s: 0.0,
+        }
+    }
+}
+
+/// Deterministic per-member tactical order emitted by [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampMemberOrder {
+    pub actor_id: String,
+    pub role: CampRole,
+    pub intent: EcologyIntent,
+    pub order_kind: String,
+    pub target_pos: [f32; 3],
+    pub formation_slot_index: Option<usize>,
+    pub support_target_actor_id: Option<String>,
+    pub species_clip: String,
+    pub reason: String,
+}
+
+/// Collective coordination output emitted by [`decide_collective_camp_behavior`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CollectiveCampDecision {
+    pub camp_id: String,
+    pub lair_tier: u8,
+    pub camp_state: CampState,
+    pub member_orders: Vec<CampMemberOrder>,
+    pub relay_alarm_to_camps: Vec<String>,
+    pub spawn_burrow_reinforcements: u8,
+    pub formation_kind: String,
+    pub raid_pressure_delta: f32,
+}
+
+fn camp_role_requires_weapon(role: CampRole) -> bool {
+    matches!(
+        role,
+        CampRole::Grunt
+            | CampRole::Scout
+            | CampRole::Lookout
+            | CampRole::HornBlower
+            | CampRole::Chief
+            | CampRole::Sapper
+            | CampRole::Ambusher
+            | CampRole::Alpha
+            | CampRole::DenMother
+    )
+}
+
+fn camp_role_is_backline_ranged(role: CampRole) -> bool {
+    matches!(
+        role,
+        CampRole::FireBomber | CampRole::Scout | CampRole::Lookout | CampRole::HornBlower
+    )
+}
+
+fn camp_role_to_combat_role(role: CampRole) -> crate::taxonomy::CombatRole {
+    use crate::taxonomy::CombatRole;
+    match role {
+        CampRole::Chief | CampRole::Alpha | CampRole::DenMother => CombatRole::Tank,
+        CampRole::Grunt | CampRole::Sapper => CombatRole::Warrior,
+        CampRole::Ambusher => CombatRole::Assassin,
+        CampRole::FireBomber | CampRole::Scout | CampRole::Lookout | CampRole::HornBlower => {
+            CombatRole::Ranger
+        }
+        CampRole::Shaman => CombatRole::Healer,
+        CampRole::Drummer => CombatRole::Mage,
+    }
+}
+
+fn is_morale_immune_species(raw_species: &str) -> bool {
+    if let Some(sp) = WildMonsterSpecies::from_id(raw_species) {
+        if species_ai_doctrine(sp).fearless {
+            return true;
+        }
+    }
+    let key = raw_species.trim().to_ascii_lowercase();
+    key.contains("undead")
+        || key.contains("construct")
+        || key.contains("golem")
+        || key.contains("skeleton")
+        || key.contains("zombie")
+        || key.contains("ghoul")
+        || key.contains("ghost")
+        || key.contains("elemental")
+}
+
+fn normalize_xz_dir(dx: f32, dz: f32) -> [f32; 2] {
+    let x = if dx.is_finite() { dx } else { 0.0 };
+    let z = if dz.is_finite() { dz } else { 1.0 };
+    let len = (x * x + z * z).sqrt();
+    if len <= 1e-5 {
+        [0.0, 1.0]
+    } else {
+        [x / len, z / len]
+    }
+}
+
+fn compute_batched_formation_slots(
+    kind: crate::formation::FormationKind,
+    origin: [f32; 3],
+    facing_xz: [f32; 2],
+    spacing_m: f32,
+    specs: &[crate::formation::FormationMemberSpec],
+    target_pos: Option<[f32; 3]>,
+) -> BTreeMap<String, (usize, [f32; 3])> {
+    use crate::formation::{compute_squad_formation, FormationAnchor};
+    use crate::raid_seats::{SEATS_PER_SQUAD, SQUAD_COUNT};
+
+    let mut out = BTreeMap::new();
+    if specs.is_empty() {
+        return out;
+    }
+    let anchor = FormationAnchor {
+        origin,
+        facing_xz,
+        spacing_m: spacing_m.max(1.0),
+    };
+    let mut slot_offset = 0usize;
+    for (chunk_idx, chunk) in specs.chunks(SEATS_PER_SQUAD).enumerate() {
+        let sq_idx = chunk_idx.min(SQUAD_COUNT.saturating_sub(1));
+        let rank_anchor = FormationAnchor {
+            origin: [
+                origin[0] - facing_xz[0] * (chunk_idx as f32) * spacing_m,
+                origin[1],
+                origin[2] - facing_xz[1] * (chunk_idx as f32) * spacing_m,
+            ],
+            facing_xz: anchor.facing_xz,
+            spacing_m: anchor.spacing_m,
+        };
+        if let Ok(layout) =
+            compute_squad_formation(kind, sq_idx, &rank_anchor, chunk, &[], target_pos)
+        {
+            for slot in layout.slots {
+                out.insert(
+                    slot.member_id,
+                    (slot_offset + slot.seat_index, slot.world_pos),
+                );
+            }
+        }
+        slot_offset += chunk.len();
+    }
+    out
+}
+
+fn resolve_camp_clip(species_id: &str, fallback_clip: &str) -> String {
+    if let Some(sp) = WildMonsterSpecies::from_id(species_id) {
+        let doc = species_ai_doctrine(sp);
+        if fallback_clip == "retreat" {
+            return doc.retreat_clip;
+        }
+        if fallback_clip == "signal" {
+            return doc.signal_clip;
+        }
+        if fallback_clip == "engage" {
+            return doc.engage_clip;
+        }
+        if !doc.primary_clip.is_empty() {
+            return doc.primary_clip;
+        }
+    }
+    match fallback_clip {
+        "retreat" => "run".to_string(),
+        "signal" => "blow_alarm_horn".to_string(),
+        "engage" => "attack".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// Pure deterministic collective monster lair & pack coordinator combining:
+/// 1. Unarmed weapon-rack retrieval before engaging.
+/// 2. Cross-lair alarm relay for T2/T3 camps when a HornBlower, Lookout, or Drummer sounds alarm.
+/// 3. Pack pincer/wedge frontline (`crate::formation`), `KiteStagger` ranged backline,
+///    `Shaman` heal/buff tether on lowest-HP ally (`hp_ratio < 0.65`), and `Drummer` cadence aura.
+/// 4. Alpha-fall morale break (`alpha_alive == false` and surviving ratio `< 0.45`) for non-immune species.
+/// 5. T2/T3 burrow reinforcements under sustained alarm (`elapsed_alarm_s >= 6.0`).
+pub fn decide_collective_camp_behavior(input: &CollectiveCampInput) -> CollectiveCampDecision {
+    use crate::formation::{FormationKind, FormationMemberSpec};
+
+    let lair_tier = input.lair_tier.clamp(1, 3);
+    let hour = if input.time_of_day_h.is_finite() {
+        input.time_of_day_h.rem_euclid(24.0)
+    } else {
+        12.0
+    };
+    let elapsed_alarm_s = if input.elapsed_alarm_s.is_finite() {
+        input.elapsed_alarm_s.max(0.0)
+    } else {
+        0.0
+    };
+    let is_night = !(5.0..22.0).contains(&hour);
+
+    let living: Vec<&CampMemberSnapshot> = input
+        .members
+        .iter()
+        .filter(|m| m.hp_ratio.is_finite() && m.hp_ratio > 0.0)
+        .collect();
+
+    let total_roster = input.initial_member_count.max(input.members.len()).max(1);
+    let surviving_ratio = (living.len() as f32) / (total_roster as f32);
+
+    let primary_species = if !input.camp_species_id.trim().is_empty() {
+        input.camp_species_id.as_str()
+    } else {
+        living
+            .first()
+            .copied()
+            .or_else(|| input.members.first())
+            .map(|m| m.species_id.as_str())
+            .unwrap_or("goblin")
+    };
+    let morale_immune = is_morale_immune_species(primary_species)
+        || (!living.is_empty()
+            && living
+                .iter()
+                .all(|m| is_morale_immune_species(&m.species_id)));
+
+    let has_alarm_caller = living.iter().any(|m| {
+        matches!(
+            m.role,
+            CampRole::HornBlower | CampRole::Lookout | CampRole::Drummer
+        )
+    });
+    let has_chief_or_alpha = living
+        .iter()
+        .any(|m| matches!(m.role, CampRole::Chief | CampRole::Alpha));
+
+    // Average living position for formation anchor fallback.
+    let avg_pos = if living.is_empty() {
+        input.weapon_rack_pos
+    } else {
+        let mut sx = 0.0_f32;
+        let mut sy = 0.0_f32;
+        let mut sz = 0.0_f32;
+        for m in &living {
+            sx += if m.pos[0].is_finite() { m.pos[0] } else { 0.0 };
+            sy += if m.pos[1].is_finite() { m.pos[1] } else { 0.0 };
+            sz += if m.pos[2].is_finite() { m.pos[2] } else { 0.0 };
+        }
+        let inv = 1.0 / (living.len() as f32);
+        [round4(sx * inv), round4(sy * inv), round4(sz * inv)]
+    };
+
+    // 4. Alpha-Fall Morale Break takes priority over combat engagement.
+    let morale_break = !input.alpha_alive && surviving_ratio < 0.45 && !morale_immune;
+    let next_state = if morale_break {
+        CampState::RetreatBurrow
+    } else {
+        match input.camp_state {
+            CampState::RetreatBurrow => CampState::RetreatBurrow,
+            CampState::VictoryCelebrate => {
+                if input.intruder_pos.is_some() && has_alarm_caller {
+                    CampState::HornAlarmRally
+                } else {
+                    CampState::VictoryCelebrate
+                }
+            }
+            CampState::CalmRoutine | CampState::CuriousInvestigate => {
+                if input.intruder_pos.is_some() {
+                    if has_alarm_caller {
+                        CampState::HornAlarmRally
+                    } else {
+                        CampState::CoordinatedEngage
+                    }
+                } else {
+                    input.camp_state
+                }
+            }
+            CampState::HornAlarmRally => {
+                if elapsed_alarm_s >= 1.4 && input.intruder_pos.is_some() {
+                    CampState::CoordinatedEngage
+                } else {
+                    CampState::HornAlarmRally
+                }
+            }
+            CampState::CoordinatedEngage => CampState::CoordinatedEngage,
+        }
+    };
+
+    // 2. Cross-Lair Alert Relay when HornBlower / Lookout / Drummer sounds alarm in T2/T3.
+    let mut relay_alarm_to_camps: Vec<String> = Vec::new();
+    let in_alarm_rally = matches!(input.camp_state, CampState::HornAlarmRally)
+        || matches!(next_state, CampState::HornAlarmRally);
+    if !morale_break && in_alarm_rally && lair_tier >= 2 && has_alarm_caller {
+        let relay_range = if input.alarm_relay_range_m.is_finite() && input.alarm_relay_range_m > 0.0
+        {
+            input.alarm_relay_range_m
+        } else if lair_tier >= 3 {
+            130.0
+        } else {
+            90.0
+        };
+        let mut seen = BTreeSet::new();
+        for raw_cid in &input.nearby_camp_ids {
+            let cid = raw_cid.trim();
+            if cid.is_empty() || cid == input.camp_id.trim() || !seen.insert(cid.to_string()) {
+                continue;
+            }
+            let in_range = match input.nearby_camp_distances_m.get(cid) {
+                Some(&dist) => dist.is_finite() && dist <= relay_range,
+                None => true,
+            };
+            if in_range {
+                relay_alarm_to_camps.push(cid.to_string());
+            }
+        }
+        relay_alarm_to_camps.sort();
+    }
+
+    // 5. T2/T3 Burrow Reinforcements under sustained alarm.
+    let spawn_burrow_reinforcements: u8 = if !morale_break
+        && lair_tier >= 2
+        && elapsed_alarm_s >= 6.0
+        && matches!(
+            next_state,
+            CampState::HornAlarmRally | CampState::CoordinatedEngage
+        ) {
+        if lair_tier == 2 {
+            1
+        } else {
+            2
+        }
+    } else {
+        0
+    };
+
+    // Compute facing and formation slots for combat engagement/rally.
+    let target_pos = input.intruder_pos;
+    let facing_xz = if let Some(intruder) = target_pos {
+        normalize_xz_dir(intruder[0] - avg_pos[0], intruder[2] - avg_pos[2])
+    } else {
+        [0.0, 1.0]
+    };
+
+    let melee_formation_kind = if lair_tier >= 3 && has_chief_or_alpha {
+        FormationKind::Wedge
+    } else {
+        FormationKind::FlankPincer
+    };
+
+    let formation_kind = match next_state {
+        CampState::RetreatBurrow => "scatter_retreat".to_string(),
+        CampState::VictoryCelebrate => "victory_circle".to_string(),
+        CampState::CoordinatedEngage | CampState::HornAlarmRally => {
+            melee_formation_kind.as_str().to_string()
+        }
+        _ => "camp_routine".to_string(),
+    };
+
+    let mut melee_specs: Vec<FormationMemberSpec> = Vec::new();
+    let mut ranged_specs: Vec<FormationMemberSpec> = Vec::new();
+    if matches!(
+        next_state,
+        CampState::CoordinatedEngage | CampState::HornAlarmRally
+    ) {
+        for m in &living {
+            if !m.has_weapon && camp_role_requires_weapon(m.role) {
+                continue;
+            }
+            if matches!(m.role, CampRole::Shaman | CampRole::Drummer) {
+                continue;
+            }
+            if matches!(next_state, CampState::HornAlarmRally)
+                && matches!(m.role, CampRole::HornBlower | CampRole::Lookout)
+            {
+                continue;
+            }
+            let spec = FormationMemberSpec {
+                member_id: m.actor_id.clone(),
+                role: camp_role_to_combat_role(m.role),
+                alive: true,
+                legs_intact: true,
+            };
+            if camp_role_is_backline_ranged(m.role) {
+                ranged_specs.push(spec);
+            } else {
+                melee_specs.push(spec);
+            }
+        }
+    }
+
+    let melee_origin = if let Some(intruder) = target_pos {
+        [
+            round4(intruder[0] - facing_xz[0] * 3.5),
+            round4(intruder[1]),
+            round4(intruder[2] - facing_xz[1] * 3.5),
+        ]
+    } else {
+        avg_pos
+    };
+    let ranged_origin = [
+        round4(melee_origin[0] - facing_xz[0] * 6.5),
+        round4(melee_origin[1]),
+        round4(melee_origin[2] - facing_xz[1] * 6.5),
+    ];
+
+    let melee_slots = compute_batched_formation_slots(
+        melee_formation_kind,
+        melee_origin,
+        facing_xz,
+        2.6,
+        &melee_specs,
+        target_pos,
+    );
+    let ranged_slots = compute_batched_formation_slots(
+        FormationKind::KiteStagger,
+        ranged_origin,
+        facing_xz,
+        3.0,
+        &ranged_specs,
+        target_pos,
+    );
+
+    // Precompute chief/alpha anchor for Drummer and lowest-HP wounded ally for Shaman.
+    let leader_ref: Option<&CampMemberSnapshot> = living
+        .iter()
+        .copied()
+        .find(|m| m.role == CampRole::Chief)
+        .or_else(|| living.iter().copied().find(|m| m.role == CampRole::Alpha))
+        .or_else(|| {
+            living
+                .iter()
+                .copied()
+                .find(|m| m.role == CampRole::DenMother)
+        })
+        .or_else(|| living.first().copied());
+
+    let lowest_wounded_ally: Option<&CampMemberSnapshot> = living
+        .iter()
+        .copied()
+        .filter(|m| m.hp_ratio < 0.65)
+        .min_by(|a, b| {
+            a.hp_ratio
+                .total_cmp(&b.hp_ratio)
+                .then_with(|| a.actor_id.cmp(&b.actor_id))
+        });
+
+    let mut member_orders: Vec<CampMemberOrder> = Vec::with_capacity(living.len());
+    for m in living {
+        let sp_id = if m.species_id.trim().is_empty() {
+            primary_species
+        } else {
+            m.species_id.as_str()
+        };
+
+        // 4. Alpha-fall morale break rout.
+        if next_state == CampState::RetreatBurrow {
+            member_orders.push(CampMemberOrder {
+                actor_id: m.actor_id.clone(),
+                role: m.role,
+                intent: EcologyIntent::RetreatToBurrow,
+                order_kind: "retreat_burrow".to_string(),
+                target_pos: input.burrow_entry_pos,
+                formation_slot_index: None,
+                support_target_actor_id: None,
+                species_clip: resolve_camp_clip(sp_id, "retreat"),
+                reason: if morale_break {
+                    "alpha_fall_morale_break".to_string()
+                } else {
+                    "camp_retreat_burrow".to_string()
+                },
+            });
+            continue;
+        }
+
+        // Victory celebration.
+        if next_state == CampState::VictoryCelebrate {
+            member_orders.push(CampMemberOrder {
+                actor_id: m.actor_id.clone(),
+                role: m.role,
+                intent: EcologyIntent::CelebrateChestBeat,
+                order_kind: "victory_celebrate".to_string(),
+                target_pos: avg_pos,
+                formation_slot_index: None,
+                support_target_actor_id: None,
+                species_clip: "celebrate_beat".to_string(),
+                reason: "victory_celebrate".to_string(),
+            });
+            continue;
+        }
+
+        // 1. Unarmed Grab-Weapon before engaging (Calm or Alert).
+        if !m.has_weapon && camp_role_requires_weapon(m.role) {
+            member_orders.push(CampMemberOrder {
+                actor_id: m.actor_id.clone(),
+                role: m.role,
+                intent: EcologyIntent::GrabWeaponRack,
+                order_kind: "grab_weapon_rack".to_string(),
+                target_pos: input.weapon_rack_pos,
+                formation_slot_index: None,
+                support_target_actor_id: None,
+                species_clip: "grab_weapon".to_string(),
+                reason: "unarmed_grab_weapon_rack".to_string(),
+            });
+            continue;
+        }
+
+        // 2 & 3. HornAlarmRally and CoordinatedEngage collective orders.
+        if matches!(
+            next_state,
+            CampState::HornAlarmRally | CampState::CoordinatedEngage
+        ) {
+            if next_state == CampState::HornAlarmRally
+                && matches!(
+                    m.role,
+                    CampRole::HornBlower | CampRole::Lookout | CampRole::Drummer
+                )
+            {
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::BlowAlarmHorn,
+                    order_kind: "blow_alarm_horn".to_string(),
+                    target_pos: m.pos,
+                    formation_slot_index: None,
+                    support_target_actor_id: None,
+                    species_clip: resolve_camp_clip(sp_id, "signal"),
+                    reason: if !relay_alarm_to_camps.is_empty() {
+                        "horn_alarm_relay_t2_t3".to_string()
+                    } else {
+                        "horn_alarm_rally".to_string()
+                    },
+                });
+                continue;
+            }
+
+            if m.role == CampRole::Shaman {
+                if let Some(wounded) = lowest_wounded_ally {
+                    member_orders.push(CampMemberOrder {
+                        actor_id: m.actor_id.clone(),
+                        role: m.role,
+                        intent: EcologyIntent::GreetAlly,
+                        order_kind: "shaman_heal_tether".to_string(),
+                        target_pos: wounded.pos,
+                        formation_slot_index: None,
+                        support_target_actor_id: Some(wounded.actor_id.clone()),
+                        species_clip: "special".to_string(),
+                        reason: "shaman_tether_lowest_hp_ally".to_string(),
+                    });
+                } else {
+                    let buff_target = leader_ref.filter(|l| l.actor_id != m.actor_id);
+                    member_orders.push(CampMemberOrder {
+                        actor_id: m.actor_id.clone(),
+                        role: m.role,
+                        intent: EcologyIntent::PointAndTaunt,
+                        order_kind: "shaman_buff_tether".to_string(),
+                        target_pos: buff_target.map(|l| l.pos).unwrap_or(ranged_origin),
+                        formation_slot_index: None,
+                        support_target_actor_id: buff_target.map(|l| l.actor_id.clone()),
+                        species_clip: "special".to_string(),
+                        reason: "shaman_buff_pack_backline".to_string(),
+                    });
+                }
+                continue;
+            }
+
+            if m.role == CampRole::Drummer {
+                let anchor_leader = leader_ref.filter(|l| l.actor_id != m.actor_id);
+                let aura_pos = anchor_leader
+                    .map(|l| {
+                        [
+                            round4(l.pos[0] - facing_xz[0] * 2.2),
+                            round4(l.pos[1]),
+                            round4(l.pos[2] - facing_xz[1] * 2.2),
+                        ]
+                    })
+                    .unwrap_or(ranged_origin);
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::PointAndTaunt,
+                    order_kind: "drummer_cadence_aura".to_string(),
+                    target_pos: aura_pos,
+                    formation_slot_index: None,
+                    support_target_actor_id: anchor_leader.map(|l| l.actor_id.clone()),
+                    species_clip: resolve_camp_clip(sp_id, "signal"),
+                    reason: "drummer_cadence_aura_near_chief".to_string(),
+                });
+                continue;
+            }
+
+            if let Some((slot_idx, slot_pos)) = ranged_slots.get(&m.actor_id) {
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::PointAndTaunt,
+                    order_kind: "kite_stagger_backline".to_string(),
+                    target_pos: *slot_pos,
+                    formation_slot_index: Some(*slot_idx),
+                    support_target_actor_id: None,
+                    species_clip: resolve_camp_clip(sp_id, "engage"),
+                    reason: "kite_stagger_ranged_backline".to_string(),
+                });
+                continue;
+            }
+
+            if let Some((slot_idx, slot_pos)) = melee_slots.get(&m.actor_id) {
+                let kind_tag = if melee_formation_kind == FormationKind::Wedge {
+                    "wedge_charge_slot"
+                } else {
+                    "flank_pincer_slot"
+                };
+                member_orders.push(CampMemberOrder {
+                    actor_id: m.actor_id.clone(),
+                    role: m.role,
+                    intent: EcologyIntent::PointAndTaunt,
+                    order_kind: kind_tag.to_string(),
+                    target_pos: *slot_pos,
+                    formation_slot_index: Some(*slot_idx),
+                    support_target_actor_id: None,
+                    species_clip: resolve_camp_clip(sp_id, "engage"),
+                    reason: format!("formation_{}", melee_formation_kind.as_str()),
+                });
+                continue;
+            }
+        }
+
+        // Calm / Curious routine orders.
+        let (intent, order_kind, tgt, reason) = if next_state == CampState::CuriousInvestigate {
+            (
+                EcologyIntent::SentryLookoutScan,
+                "investigate_intruder",
+                target_pos.unwrap_or(avg_pos),
+                "curious_investigate_stimulus",
+            )
+        } else if input.weather_rain {
+            (
+                EcologyIntent::CowerInRainShelter,
+                "shelter_from_rain",
+                input.burrow_entry_pos,
+                "weather_rain_shelter",
+            )
+        } else if m.role.is_sentry_role() {
+            if is_night {
+                (
+                    EcologyIntent::SentryDozeNod,
+                    "sentry_doze_watch",
+                    m.pos,
+                    "night_sentry_doze",
+                )
+            } else {
+                (
+                    EcologyIntent::SentryLookoutScan,
+                    "sentry_patrol_scan",
+                    m.pos,
+                    "active_sentry_scan",
+                )
+            }
+        } else {
+            (
+                EcologyIntent::CampfireBanter,
+                "camp_routine_idle",
+                avg_pos,
+                "calm_campfire_routine",
+            )
+        };
+        member_orders.push(CampMemberOrder {
+            actor_id: m.actor_id.clone(),
+            role: m.role,
+            intent,
+            order_kind: order_kind.to_string(),
+            target_pos: tgt,
+            formation_slot_index: None,
+            support_target_actor_id: None,
+            species_clip: resolve_camp_clip(sp_id, intent.as_str()),
+            reason: reason.to_string(),
+        });
+    }
+
+    let raid_pressure_delta = match next_state {
+        CampState::RetreatBurrow => -0.35,
+        CampState::VictoryCelebrate => 0.10,
+        CampState::CoordinatedEngage => {
+            let reinf_bonus = if spawn_burrow_reinforcements > 0 {
+                0.15
+            } else {
+                0.0
+            };
+            round4((0.20 + 0.10 * (lair_tier as f32) + reinf_bonus).clamp(0.0, 1.0))
+        }
+        CampState::HornAlarmRally => {
+            let relay_bonus = if !relay_alarm_to_camps.is_empty() {
+                0.10
+            } else {
+                0.0
+            };
+            round4((0.15 + 0.05 * (lair_tier as f32) + relay_bonus).clamp(0.0, 1.0))
+        }
+        CampState::CuriousInvestigate => 0.05,
+        CampState::CalmRoutine => {
+            if (hour >= 18.5 || hour < 5.0) && !input.weather_rain {
+                0.05
+            } else {
+                0.0
+            }
+        }
+    };
+
+    CollectiveCampDecision {
+        camp_id: input.camp_id.clone(),
+        lair_tier,
+        camp_state: next_state,
+        member_orders,
+        relay_alarm_to_camps,
+        spawn_burrow_reinforcements,
+        formation_kind,
+        raid_pressure_delta,
+    }
 }

@@ -13,11 +13,14 @@
 export function sculptAstralBrowCrest(brush, lm, opts = {}) {
   const vs = 0.01;
   const silverHex = opts.trimHex ?? 0xe2e8f0;
+  const silverEdge = 0xcbd5e1;
   const runeCyan = opts.eyeIrisHex ?? 0x38bdf8;
-  const runeBright = 0x7dd3fc;
+  const runeBright = 0x99f6ff;
+  const runeGlaze = 0x0ea5e9;
   const grid = opts.grid;
   const cx = grid ? Math.floor(grid.dimX / 2) : 0;
   const cz = grid ? Math.floor(grid.dimZ / 2) : 0;
+  const glazeMat = grid?._matIndexByKey?.has('glaze') ? 'glaze' : 'glaze_gem';
 
   const findFrontZ = (ix, iy, zStart = 18, zEnd = 4) => {
     if (!grid) return Math.round((lm.faceFrontZ ?? 0.105) / vs);
@@ -42,7 +45,7 @@ export function sculptAstralBrowCrest(brush, lm, opts = {}) {
   };
 
   const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
-  const eyeY = lm.eyeCenterY ?? (lm.chinY + headH * 0.50);
+  const eyeY = opts.eyeCenterY ?? lm.eyeCenterY ?? (lm.chinY + headH * 0.50);
   const baseIY = Math.round((eyeY + 0.045) / vs);
 
   const diamondRows = [
@@ -57,12 +60,21 @@ export function sculptAstralBrowCrest(brush, lm, opts = {}) {
     const fz = findFrontZ(0, iy, 16, 6);
     const pz = (fz != null ? fz : 10) + 1;
     for (let ix = -row.w; ix <= row.w; ix += 1) {
-      const isCenter = row.core && Math.abs(ix) === 0;
-      const isInner = row.core && row.dy === 2 && Math.abs(ix) === 1;
-      const col = isCenter ? runeBright : isInner ? runeCyan : silverHex;
-      const mat = (isCenter || isInner) ? 'glaze_gem' : 'forged_metal';
+      const adx = Math.abs(ix);
+      let col = adx % 2 === 0 ? silverHex : silverEdge;
+      let mat = 'forged_metal';
+      if (row.core && adx === 0) {
+        col = row.dy === 2 ? runeBright : runeCyan;
+        mat = 'glaze_gem';
+      } else if (row.core && row.dy === 2 && adx === 1) {
+        col = runeGlaze;
+        mat = glazeMat;
+      } else if (row.core && adx === 1) {
+        col = runeGlaze;
+        mat = glazeMat;
+      }
       const localFz = findFrontZ(ix, iy, 16, 6);
-      const zOut = Math.max(pz - (Math.abs(ix) === 2 ? 1 : 0), localFz != null ? localFz + 1 : pz);
+      const zOut = Math.max(pz - (adx === 2 ? 1 : 0), localFz != null ? localFz + 1 : pz);
       setIfEmpty(ix, iy, zOut, col, mat);
     }
   }
@@ -80,7 +92,7 @@ export function sculptAstralBrowCrest(brush, lm, opts = {}) {
       const iy = baseIY + pt.dy;
       const fz = findFrontZ(ix, iy, 16, 2);
       if (fz != null) {
-        setIfEmpty(ix, iy, fz + 1, pt.accent ? runeCyan : silverHex, pt.accent ? 'glaze_gem' : 'forged_metal');
+        setIfEmpty(ix, iy, fz + 1, pt.accent ? runeCyan : (pt.ix % 2 === 0 ? silverHex : silverEdge), pt.accent ? 'glaze_gem' : 'forged_metal');
       }
     }
   }

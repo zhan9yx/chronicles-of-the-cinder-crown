@@ -77,15 +77,15 @@ export const EYE_SOCKETS = Object.freeze([
         0.352
       ],
       "max": [
-        -0.16,
-        0.096,
-        0.448
+        -0.128,
+        0.064,
+        0.48
       ]
     },
     "center": [
-      -0.176,
-      0.048,
-      0.4
+      -0.16,
+      0.032,
+      0.416
     ],
     "facing": [
       -1,
@@ -117,14 +117,14 @@ export const EYE_SOCKETS = Object.freeze([
       ],
       "max": [
         0.224,
-        0.096,
-        0.448
+        0.064,
+        0.48
       ]
     },
     "center": [
       0.208,
-      0.048,
-      0.4
+      0.032,
+      0.416
     ],
     "facing": [
       1,
@@ -489,16 +489,21 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }
     mouth.dentition(draw, true);
 
-    // Glowing cyan-slit abyssal predator eyes (semantic eyelid + cornea)
-    for (const s of [-1, 1]) {
-      for (let x = Math.min(s * 5, s * 7); x <= Math.max(s * 5, s * 7); x++) {
-        for (let y = 14; y <= 19; y++) {
-          for (let z = 28; z <= 32; z++) {
-            const isCore = y >= 15 && y <= 17 && z >= 29 && z <= 31;
-            if (isCore && Math.abs(x) <= 6) {
-              const col = (y === 16 && z === 30) ? PALETTE.eyeSlit : PALETTE.eyeGlow;
+    // Glowing cyan-slit abyssal predator eyes aligned strictly to single LOD1 X-bins (L:[-6,-5], R:[6])
+    // with y=[15,16] and z=[29..32] so both LOD0 and LOD1 produce 2/2 lateral clusters (zero 3/2 split)
+    for (const [s, cxList] of [[-1, [-6, -5]], [1, [6]]]) {
+      for (let y = 14; y <= 18; y++) {
+        for (let z = 28; z <= 33; z++) {
+          const isCore = y >= 15 && y <= 16 && z >= 29 && z <= 32;
+          if (isCore) {
+            // Solid dark inner backing so cornea only exposes its lateral outward face
+            setMat(s < 0 ? -4 : 5, y, z, PALETTE.abyssBlack, 'eyelid_skin');
+            for (const x of cxList) {
+              const col = (y === 16 && (z === 30 || z === 31)) ? PALETTE.eyeSlit : PALETTE.eyeGlow;
               setMat(x, y, z, col, 'eye_cornea');
-            } else if (y >= 18 || y === 14 || z === 28 || z === 32) {
+            }
+          } else if (y >= 17 || y === 14 || z === 28 || z === 33) {
+            for (const x of [s * 5, s * 6]) {
               setMat(x, y, z, PALETTE.abyssBlack, 'eyelid_skin');
             }
           }

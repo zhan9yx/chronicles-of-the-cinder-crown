@@ -99,6 +99,38 @@
       "axis": [0.015, 0.025, -1.0],
       "face": [0.0, 1.0, 0.0],
       "scale": 0.76
+    },
+    "axe": {
+      "hand_pose": "weapon_grip",
+      "grip_socket": "weapon_grip_R",
+      "position": [0.255, -0.225, -0.51],
+      "axis": [0.34, 0.92, -0.18],
+      "face": [0.06, 0.0, -1.0],
+      "scale": 0.82
+    },
+    "mace": {
+      "hand_pose": "pickaxe_grip",
+      "grip_socket": "pickaxe_grip_R",
+      "position": [0.252, -0.228, -0.51],
+      "axis": [0.30, 0.94, -0.16],
+      "face": [0.04, 0.0, -1.0],
+      "scale": 0.82
+    },
+    "whip": {
+      "hand_pose": "weapon_grip",
+      "grip_socket": "weapon_grip_R",
+      "position": [0.265, -0.22, -0.49],
+      "axis": [0.46, 0.84, -0.26],
+      "face": [0.12, 0.0, -1.0],
+      "scale": 0.80
+    },
+    "staff_melee": {
+      "hand_pose": "staff_channel",
+      "grip_socket": "staff_grip_R",
+      "position": [0.225, -0.24, -0.55],
+      "axis": [-0.30, 0.88, -0.36],
+      "face": [0.04, 0.05, -1.0],
+      "scale": 0.78
     }
   },
   "asset_variant_overrides": {
@@ -408,6 +440,118 @@
             "follow_through_pos": [-0.120, 0.070, -0.052],
             "follow_through_rot_deg": [8.0, 36.0, 48.0],
             "hand_curl_delta": 0.10
+          },
+          "slash_1": {
+            "total_duration_sec": 0.28,
+            "windup_sec": 0.05,
+            "strike_sec": 0.09,
+            "follow_through_sec": 0.06,
+            "recovery_sec": 0.08,
+            "frame0_pos": [-0.072, 0.042, -0.052],
+            "frame0_rot_deg": [14.0, -16.0, -26.0],
+            "windup_pos": [0.058, 0.086, 0.036],
+            "windup_rot_deg": [26.0, -24.0, -34.0],
+            "strike_pos": [-0.215, -0.070, -0.155],
+            "strike_rot_deg": [-52.0, 46.0, 58.0],
+            "follow_through_pos": [-0.245, -0.052, -0.108],
+            "follow_through_rot_deg": [-62.0, 56.0, 68.0],
+            "hand_curl_delta": 0.08
+          },
+          "slash_2": {
+            "total_duration_sec": 0.28,
+            "windup_sec": 0.05,
+            "strike_sec": 0.09,
+            "follow_through_sec": 0.06,
+            "recovery_sec": 0.08,
+            "frame0_pos": [0.052, 0.026, -0.048],
+            "frame0_rot_deg": [10.0, 18.0, 22.0],
+            "windup_pos": [-0.095, 0.040, 0.042],
+            "windup_rot_deg": [14.0, 30.0, 28.0],
+            "strike_pos": [0.145, 0.032, -0.138],
+            "strike_rot_deg": [-18.0, -42.0, -44.0],
+            "follow_through_pos": [0.165, 0.045, -0.096],
+            "follow_through_rot_deg": [-22.0, -48.0, -52.0],
+            "hand_curl_delta": 0.09
+          },
+          "slash_3": {
+            "total_duration_sec": 0.36,
+            "windup_sec": 0.08,
+            "strike_sec": 0.10,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.10,
+            "frame0_pos": [0.038, 0.088, 0.028],
+            "frame0_rot_deg": [28.0, -12.0, -18.0],
+            "windup_pos": [0.072, 0.148, 0.064],
+            "windup_rot_deg": [46.0, -18.0, -24.0],
+            "strike_pos": [-0.185, -0.105, -0.178],
+            "strike_rot_deg": [-58.0, 38.0, 48.0],
+            "follow_through_pos": [-0.205, -0.125, -0.132],
+            "follow_through_rot_deg": [-66.0, 44.0, 56.0],
+            "hand_curl_delta": 0.12
+          },
+          "heavy": {
+            "total_duration_sec": 0.44,
+            "windup_sec": 0.12,
+            "strike_sec": 0.10,
+            "follow_through_sec": 0.09,
+            "recovery_sec": 0.13,
+            "frame0_pos": [0.048, 0.110, 0.045],
+            "frame0_rot_deg": [36.0, -10.0, -14.0],
+            "windup_pos": [0.075, 0.175, 0.075],
+            "windup_rot_deg": [58.0, -14.0, -18.0],
+            "strike_pos": [-0.155, -0.125, -0.185],
+            "strike_rot_deg": [-64.0, 26.0, 34.0],
+            "follow_through_pos": [-0.175, -0.140, -0.142],
+            "follow_through_rot_deg": [-70.0, 30.0, 40.0],
+            "hand_curl_delta": 0.14
+          },
+          "thrust": {
+            "total_duration_sec": 0.28,
+            "windup_sec": 0.06,
+            "strike_sec": 0.08,
+            "follow_through_sec": 0.05,
+            "recovery_sec": 0.09,
+            "frame0_pos": [0.022, -0.008, 0.062],
+            "frame0_rot_deg": [4.0, -8.0, -4.0],
+            "windup_pos": [0.032, -0.014, 0.118],
+            "windup_rot_deg": [6.0, -10.0, -6.0],
+            "strike_pos": [-0.042, 0.020, -0.265],
+            "strike_rot_deg": [-6.0, 8.0, 6.0],
+            "follow_through_pos": [-0.036, 0.014, -0.205],
+            "follow_through_rot_deg": [-4.0, 6.0, 4.0],
+            "hand_curl_delta": 0.10
+          },
+          "parry": {
+            "total_duration_sec": 0.26,
+            "windup_sec": 0.04,
+            "strike_sec": 0.08,
+            "follow_through_sec": 0.06,
+            "recovery_sec": 0.08,
+            "frame0_pos": [-0.065, 0.052, -0.042],
+            "frame0_rot_deg": [6.0, 14.0, 20.0],
+            "windup_pos": [-0.095, 0.078, -0.052],
+            "windup_rot_deg": [10.0, 22.0, 32.0],
+            "strike_pos": [0.048, 0.102, -0.088],
+            "strike_rot_deg": [-8.0, -24.0, -28.0],
+            "follow_through_pos": [0.036, 0.085, -0.064],
+            "follow_through_rot_deg": [-6.0, -18.0, -20.0],
+            "hand_curl_delta": 0.12
+          },
+          "bash": {
+            "total_duration_sec": 0.32,
+            "windup_sec": 0.07,
+            "strike_sec": 0.09,
+            "follow_through_sec": 0.06,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.078, -0.012, 0.042],
+            "frame0_rot_deg": [6.0, -16.0, 8.0],
+            "windup_pos": [-0.105, -0.018, 0.072],
+            "windup_rot_deg": [8.0, -24.0, 12.0],
+            "strike_pos": [0.082, 0.022, -0.235],
+            "strike_rot_deg": [-8.0, 14.0, -8.0],
+            "follow_through_pos": [0.065, 0.016, -0.175],
+            "follow_through_rot_deg": [-6.0, 10.0, -6.0],
+            "hand_curl_delta": 0.12
           }
         }
       }
@@ -1066,6 +1210,22 @@
             "follow_through_pos": [0.010, 0.004, -0.026],
             "follow_through_rot_deg": [-3.0, -3.0, 2.0],
             "hand_curl_delta": -0.25
+          },
+          "aim": {
+            "total_duration_sec": 0.30,
+            "windup_sec": 0.08,
+            "strike_sec": 0.10,
+            "follow_through_sec": 0.06,
+            "recovery_sec": 0.06,
+            "frame0_pos": [0.032, 0.028, -0.028],
+            "frame0_rot_deg": [2.0, 4.0, -2.0],
+            "windup_pos": [0.058, 0.048, -0.054],
+            "windup_rot_deg": [3.0, 6.0, -3.0],
+            "strike_pos": [0.068, 0.056, -0.068],
+            "strike_rot_deg": [3.0, 6.0, -3.0],
+            "follow_through_pos": [0.052, 0.042, -0.052],
+            "follow_through_rot_deg": [2.0, 4.0, -2.0],
+            "hand_curl_delta": 0.06
           }
         }
       }

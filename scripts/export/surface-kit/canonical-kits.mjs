@@ -62,6 +62,89 @@ function periodicFbm(x, z, seed) {
   );
 }
 
+function periodicRidged(x, z, freqX, freqZ, seed) {
+  const n = periodicNoise(x, z, freqX, freqZ, seed) * 2 - 1;
+  return 1 - Math.abs(n);
+}
+
+function periodicVoronoi(uRaw, vRaw, freqX, freqZ, jitter, seed, hexStagger = false) {
+  // Caller passes continuous periodic coordinates (e.g. (x + warpX) / W * freqX).
+  // hexStagger requires even freqZ so stagger wraps identically across Z=0/D.
+  const u = uRaw;
+  const v = vRaw;
+  const cx = Math.floor(u);
+  const cz = Math.floor(v);
+
+  let d1 = 1e9;
+  let d2 = 1e9;
+  let d3 = 1e9;
+  let p1x = 0;
+  let p1z = 0;
+  let p2x = 0;
+  let p2z = 0;
+  let bestCellX = 0;
+  let bestCellZ = 0;
+  let bestId = 0;
+  let secondId = 0;
+
+  for (let dz = -1; dz <= 1; dz += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const gx = cx + dx;
+      const gz = cz + dz;
+      const wx = ((gx % freqX) + freqX) % freqX;
+      const wz = ((gz % freqZ) + freqZ) % freqZ;
+      const rowShift = hexStagger ? ((wz & 1) === 1 ? 0.25 : -0.25) : 0;
+      const px = gx + 0.5 + rowShift + (hash2i(wx, wz, seed) - 0.5) * jitter;
+      const pz = gz + 0.5 + (hash2i(wx, wz, seed + 29) - 0.5) * jitter;
+      const dist = Math.hypot(px - u, pz - v);
+      if (dist < d1) {
+        d3 = d2;
+        d2 = d1;
+        p2x = p1x;
+        p2z = p1z;
+        secondId = bestId;
+        d1 = dist;
+        p1x = px;
+        p1z = pz;
+        bestCellX = wx;
+        bestCellZ = wz;
+        bestId = hash2i(wx, wz, seed + 61);
+      } else if (dist < d2) {
+        d3 = d2;
+        d2 = dist;
+        p2x = px;
+        p2z = pz;
+        secondId = hash2i(wx, wz, seed + 61);
+      } else if (dist < d3) {
+        d3 = dist;
+      }
+    }
+  }
+
+  // Exact Euclidean distance to the perpendicular bisector between the 2 nearest sites
+  const mx = (p1x + p2x) * 0.5;
+  const mz = (p1z + p2z) * 0.5;
+  const nx = p2x - p1x;
+  const nz = p2z - p1z;
+  const nLen = Math.hypot(nx, nz) || 1;
+  const edge = Math.abs(((mx - u) * nx + (mz - v) * nz) / nLen);
+
+  return {
+    d1,
+    d2,
+    d3,
+    edge,
+    triple: d3 - d1,
+    cellX: bestCellX,
+    cellZ: bestCellZ,
+    cellId: bestId,
+    secondId,
+    rx: u - p1x,
+    rz: v - p1z,
+  };
+}
+
+
 function rgbHex(r, g, b) {
   const cr = clamp(Math.round(r), 0, 255);
   const cg = clamp(Math.round(g), 0, 255);
@@ -798,6 +881,542 @@ function buildTreePitMulchSoil() {
   return snapshotGrid(g);
 }
 
+/**
+ * Layer Ext: surf_underdark_mycelium_basalt — Fractured hexagonal dark-basalt
+ * cave floor slabs separated by recessed damp mineral crevices threaded with
+ * branching bioluminescent cyan-lilac mycelium filaments and tiny micro-cap
+ * fungal clusters (world_xz, exact tile_xz wrap).
+ */
+function buildUnderdarkMyceliumBasalt() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const basaltAbyss = 0x1a1e26;
+  const basaltDeep = 0x252b36;
+  const basaltMid = 0x323947;
+  const basaltCrown = 0x424a5a;
+  const basaltRim = 0x4e586a;
+  const basaltSlate = 0x3d4452;
+  const basaltMineral = 0x3d4e5d;
+
+  const siltDark = 0x191e26;
+  const siltDamp = 0x242e39;
+  const siltCalcite = 0x425160;
+
+  const hyphaCyanDim = 0x2d6470;
+  const hyphaLilacDim = 0x493f70;
+  const myceCyan = 0x46bcc6;
+  const myceCyanBright = 0x78e2df;
+  const myceLilac = 0x8a70ca;
+  const myceLilacBright = 0xb89aed;
+
+  const capCyan = 0x52c4cd;
+  const capCyanTip = 0x84eae4;
+  const capLilac = 0x947bd6;
+  const capLilacTip = 0xc3a8f0;
+  const capUnderCyan = 0x2d535f;
+  const capUnderLilac = 0x423560;
+
+  const freqX = 5;
+  const freqZ = 6; // even so hexagonal row stagger wraps seamlessly along Z
+  const topYBuf = new Int16Array(W * D);
+  const colBuf = new Uint32Array(W * D);
+  const matBuf = new Array(W * D);
+  const pocketScore = new Float32Array(W * D);
+  const pocketPhase = new Float32Array(W * D);
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const idx = z * W + x;
+      const warpX = (periodicFbm(x, z, 4103) - 0.5) * 4.2;
+      const warpZ = (periodicFbm(x, z, 4127) - 0.5) * 4.2;
+      // +0.5 cell shift centers hex slabs across x=0/79 and z=0/79 so seams never lie on a continuous crack
+      const u = ((x + warpX) / W) * freqX + 0.5;
+      const v = ((z + warpZ) / D) * freqZ + 0.5;
+
+      const vor = periodicVoronoi(u, v, freqX, freqZ, 0.28, 4153, true);
+      const subCrack = periodicVoronoi(
+        ((x + warpX * 0.4) / W) * 10 + 0.5,
+        ((z + warpZ * 0.4) / D) * 12 + 0.5,
+        10,
+        12,
+        0.34,
+        4177,
+        true
+      );
+
+      const macro = periodicFbm(x, z, 4211);
+      const detail = periodicNoise(x, z, 20, 20, 4229);
+      const micro = periodicNoise(x, z, 40, 40, 4243);
+      const grain = hash2i(x, z, 4261);
+
+      // Multi-scale branching mycelium filaments threading crevices with colony modulation
+      const colony = periodicFbm(x, z, 4283);
+      const huePhase = periodicNoise(x, z, 4, 4, 4297);
+      const wxF = x + (periodicNoise(x, z, 8, 8, 4327) - 0.5) * 7.5;
+      const wzF = z + (periodicNoise(x, z, 8, 8, 4339) - 0.5) * 7.5;
+      const ridgeA = periodicRidged(wxF, wzF, 8, 8, 4357);
+      const ridgeB = periodicRidged(wxF + 13, wzF - 9, 16, 16, 4373);
+      const veinField = ridgeA * 0.58 + ridgeB * 0.42;
+      // Blend smoothly cyan <-> periwinkle <-> lilac instead of hard hue cutoff
+      const lilacT = clamp((huePhase - 0.34) / 0.32, 0, 1);
+
+      const isTriplePocket = vor.triple < 0.22 && vor.edge < 0.125;
+      const isCrevice = vor.edge < 0.088 || isTriplePocket;
+      const isShoulder = !isCrevice && vor.edge < 0.165;
+      const isHairline = !isCrevice && subCrack.edge < 0.036 && vor.cellId > 0.44;
+
+      pocketScore[idx] = isCrevice ? clamp((0.23 - vor.triple) * 4.5, 0, 1) * (0.45 + colony * 0.55) : 0;
+      pocketPhase[idx] = lilacT;
+
+      // Height discipline: crevice floor y=5 (rare triple pocket center y=4),
+      // slab rim shoulder y=6, slab interior crown y=6..7 -> strictly <= 2 vox step everywhere
+      const slabCrownElev = vor.cellId > 0.56 ? 7 : 6;
+      const tilt = (vor.rx * (hash2i(vor.cellX, vor.cellZ, 4391) - 0.5) + vor.rz * (hash2i(vor.cellX, vor.cellZ, 4397) - 0.5)) * 0.9;
+      let topY = clamp(Math.round(slabCrownElev + tilt), 6, 7);
+      let mat = 'stone';
+      let col;
+
+      if (isCrevice) {
+        topY = (isTriplePocket && vor.edge < 0.05) ? 4 : 5;
+        mat = 'soil';
+        const dampMix = clamp(detail * 0.55 + macro * 0.45, 0, 1);
+        col = mixHex(siltDark, siltDamp, dampMix);
+        if (vor.edge > 0.05 && micro > 0.62) {
+          col = mixHex(col, siltCalcite, 0.34 + grain * 0.2);
+        }
+
+        // Delicate branching filaments (1-2 vox bright core flanked by dim hyphae sheath)
+        const branchStrength = (colony > 0.32 ? 1.0 : 0.52) * veinField;
+        const coreThresh = isTriplePocket ? 0.845 : 0.87;
+        const sheathThresh = coreThresh - 0.095;
+        const threadCore = vor.edge < 0.024 && colony > 0.46 && ridgeA > 0.74;
+        if (colony > 0.30 && (branchStrength > coreThresh || threadCore)) {
+          mat = 'emissive_rune';
+          const intensity = clamp((Math.max(branchStrength, 0.84) - coreThresh + 0.08) * 5.0, 0, 1);
+          const baseGlow = mixHex(myceCyan, myceLilac, lilacT);
+          const peakGlow = mixHex(myceCyanBright, myceLilacBright, lilacT);
+          col = mixHex(baseGlow, peakGlow, intensity * 0.72 + grain * 0.28);
+        } else if (colony > 0.25 && branchStrength > sheathThresh) {
+          mat = 'foliage';
+          const dimH = mixHex(hyphaCyanDim, hyphaLilacDim, lilacT);
+          const midH = mixHex(myceCyan, myceLilac, lilacT);
+          col = mixHex(dimH, midH, 0.28 + grain * 0.22);
+        }
+      } else {
+        // Fractured hexagonal dark-basalt slab surface
+        const slabShade = clamp(vor.cellId * 0.40 + detail * 0.36 + micro * 0.24, 0, 1);
+        col = mixHex(basaltDeep, basaltCrown, slabShade);
+        if (vor.cellId < 0.32) {
+          col = mixHex(col, basaltSlate, 0.38);
+        }
+        if (isShoulder) {
+          topY = 6;
+          col = mixHex(col, basaltRim, clamp((0.165 - vor.edge) * 6.0, 0, 0.48));
+          if (detail > 0.56) {
+            col = mixHex(col, basaltMineral, 0.34);
+          }
+          // Fine wispy mycelium filament creeping slightly onto the damp inner bevel
+          if (colony > 0.48 && veinField > 0.905 && vor.edge < 0.13) {
+            mat = 'emissive_rune';
+            col = mixHex(myceCyan, myceLilac, lilacT);
+          } else if (colony > 0.42 && veinField > 0.835 && vor.edge < 0.145) {
+            mat = 'foliage';
+            col = mixHex(hyphaCyanDim, hyphaLilacDim, lilacT);
+          }
+        } else if (isHairline) {
+          topY = 5;
+          col = mixHex(basaltAbyss, basaltDeep, grain * 0.45);
+          if (colony > 0.54 && veinField > 0.895) {
+            mat = 'emissive_rune';
+            col = mixHex(myceCyan, myceLilac, lilacT);
+          }
+        } else if (micro > 0.84) {
+          col = mixHex(col, basaltRim, 0.40);
+        } else if (micro < 0.14) {
+          col = mixHex(col, basaltAbyss, 0.36);
+        }
+      }
+
+      topYBuf[idx] = topY;
+      colBuf[idx] = scaleHex(col, mat === 'emissive_rune' ? (0.94 + grain * 0.10) : (0.92 + grain * 0.16));
+      matBuf[idx] = mat;
+    }
+  }
+
+  // Stamp sparse tiny micro-cap fungal clusters strictly inside damp triple-junction pockets
+  // using exact periodic wrapping (mod W/D) so seams stay continuous.
+  const clusterSpacing = 12;
+  for (let bz = 0; bz < D; bz += clusterSpacing) {
+    for (let bx = 0; bx < W; bx += clusterSpacing) {
+      let bestX = -1;
+      let bestZ = -1;
+      let bestS = 0.46;
+      for (let dz = 0; dz < clusterSpacing; dz += 1) {
+        const z = (bz + dz) % D;
+        for (let dx = 0; dx < clusterSpacing; dx += 1) {
+          const x = (bx + dx) % W;
+          const s = pocketScore[z * W + x];
+          if (s > bestS) {
+            bestS = s;
+            bestX = x;
+            bestZ = z;
+          }
+        }
+      }
+      if (bestX < 0 || hash2i(bx, bz, 4421) > 0.56) continue;
+
+      const lilacT = pocketPhase[bestZ * W + bestX];
+      const capMain = mixHex(capCyan, capLilac, lilacT);
+      const capTip = mixHex(capCyanTip, capLilacTip, lilacT);
+      const capUnder = mixHex(capUnderCyan, capUnderLilac, lilacT);
+
+      const baseH = topYBuf[bestZ * W + bestX];
+      const capH = clamp(baseH + 1, 5, 6);
+      // Crisp micro-cap rosette + optional tiny companion cap
+      const stamps = [
+        [0, 0, 'core'],
+        [-1, 0, 'rim'],
+        [1, 0, 'rim'],
+        [0, -1, 'rim'],
+        [0, 1, 'rim'],
+      ];
+      if (hash2i(bestX, bestZ, 4447) > 0.38) {
+        const sx = hash2i(bestX, bestZ, 4451) > 0.5 ? 2 : -2;
+        const sz = hash2i(bestX, bestZ, 4457) > 0.5 ? 1 : -1;
+        stamps.push([sx, sz, 'sat']);
+      }
+      for (const [ox, oz, role] of stamps) {
+        const tx = ((bestX + ox) % W + W) % W;
+        const tz = ((bestZ + oz) % D + D) % D;
+        const tIdx = tz * W + tx;
+        if (topYBuf[tIdx] > 6) continue;
+        const gVar = hash2i(tx, tz, 4481);
+        if (role === 'core') {
+          topYBuf[tIdx] = Math.max(topYBuf[tIdx], capH);
+          matBuf[tIdx] = 'emissive_rune';
+          colBuf[tIdx] = scaleHex(capTip, 0.94 + gVar * 0.08);
+        } else if (role === 'sat') {
+          topYBuf[tIdx] = Math.max(topYBuf[tIdx], Math.max(5, capH - 1));
+          matBuf[tIdx] = 'foliage';
+          colBuf[tIdx] = scaleHex(mixHex(capMain, capTip, 0.36), 0.92 + gVar * 0.14);
+        } else {
+          topYBuf[tIdx] = Math.max(topYBuf[tIdx], capH);
+          matBuf[tIdx] = 'foliage';
+          colBuf[tIdx] = scaleHex(mixHex(capUnder, capMain, 0.55 + gVar * 0.30), 0.92 + gVar * 0.14);
+        }
+      }
+    }
+  }
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const idx = z * W + x;
+      fillColumn(g, x, z, topYBuf[idx], colBuf[idx], matBuf[idx], basaltAbyss, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer Ext: surf_karst_salt_flagstone — Pale salt-crusted karst limestone
+ * flagstones with eroded bedding ridges, shallow dry mineral brine channels
+ * following widened solution joints, and bright crystalline salt-evaporite rims
+ * along flagstone seams (tile_xz). Zero fluid placeholders.
+ */
+function buildKarstSaltFlagstone() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const limestoneBright = 0xd6cfc0;
+  const limestoneMid = 0xc1b8a5;
+  const limestoneWarm = 0xb9aa92;
+  const limestoneCool = 0xa9aeb0;
+  const limestoneShade = 0x908c82;
+
+  const saltChalk = 0xddddd2;
+  const saltBright = 0xe8ebe7;
+  const saltCrystal = 0xf0f2ef;
+  const saltBlueWhite = 0xdce6e7;
+
+  const channelStoneDark = 0x5c696d;
+  const channelStoneMid = 0x717f82;
+  const channelSiltPale = 0xaba99c;
+  const channelSiltMid = 0x92948b;
+
+  // Periodic channel-width modulation for each of the 4 courses / vertical joints
+  const mainRunnelCourse = 1; // solution-widened brine channel follows course seam 1->2
+  const crossRunnelCols = [1, 3];
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const warpX = (periodicFbm(x, z, 5107) - 0.5) * 4.4;
+      const warpZ = (periodicFbm(x, z, 5119) - 0.5) * 4.4;
+
+      // Phase-shift both X and Z so tile seams cut cleanly across limestone slabs, never down a joint
+      const rz = (((z + 10 + warpZ * 0.78) % D) + D) % D;
+      const course = Math.floor(rz / 20);
+      const lz = rz - course * 20;
+      const courseDistZ = Math.min(lz, 20 - lz);
+      const nearCourseIdx = lz < 10 ? course : (course + 1) % 4;
+
+      // Asymmetric running-bond offsets break rigid checkerboard repetition
+      const rowOffsets = [0, 9, 4, 13];
+      const rx = (((x + 7 + rowOffsets[course] + warpX * 0.82) % W) + W) % W;
+      const slabCol = Math.floor(rx / 20);
+      const lx = rx - slabCol * 20;
+      const courseDistX = Math.min(lx, 20 - lx);
+      const nearColIdx = lx < 10 ? slabCol : (slabCol + 1) % 4;
+
+      // Rounded eroded flagstone corner distance (karst clint softening)
+      const cornerFactor = Math.max(0, 3.0 - courseDistX) * Math.max(0, 3.0 - courseDistZ) * 0.24;
+      const jointDist = Math.min(courseDistX, courseDistZ) - cornerFactor;
+
+      const slabId = hash2i(slabCol, course, 5147);
+      const slabTone = hash2i(slabCol + 13, course + 7, 5171);
+      const macro = periodicFbm(x, z, 5197);
+      const detail = periodicNoise(x, z, 20, 20, 5209);
+      const crustNoise = periodicNoise(x, z, 40, 40, 5227);
+      const grain = hash2i(x, z, 5233);
+
+      // Solution-widened shallow dry brine channels strictly aligned along tectonic flagstone joints
+      const isMainZChannel = nearCourseIdx === mainRunnelCourse || (nearCourseIdx === 3 && macro < 0.42);
+      const isMainXChannel = crossRunnelCols.includes(nearColIdx) && (nearCourseIdx === mainRunnelCourse || macro < 0.48);
+      const localWidening = (isMainZChannel || isMainXChannel) ? (0.72 + (1 - macro) * 0.95) : 0.0;
+      const channelHalfW = 0.88 + localWidening;
+      // Guarantee >= 1.55 vox evaporite salt lip so warped coords never skip from channel (y=4) to ridge (y=7)
+      const rimOuterW = channelHalfW + 1.55 + (crustNoise - 0.45) * 0.45;
+      const shelfOuterW = rimOuterW + 1.05 + (detail - 0.5) * 0.75;
+
+      // Subtle directional karst bedding ridges (rillenkarren), exact periodic frequencies on 80x80
+      const dipFreq = slabId > 0.5 ? 2 : 1;
+      const dipPhase = ((x * dipFreq + z) / W) * TWO_PI * 2 + slabId * 4.5 + macro * 1.6;
+      const beddingWave = Math.sin(dipPhase) * 0.5 + 0.5;
+      const microPore = Math.sin(((x - z * 2) / W) * TWO_PI * 6 + detail * 1.8) * 0.5 + 0.5;
+
+      const isBrineChannel = jointDist < channelHalfW;
+      const isSaltLip = !isBrineChannel && jointDist < rimOuterW;
+      const isSaltShelf = !isBrineChannel && !isSaltLip && jointDist < shelfOuterW && (detail > 0.46 || crustNoise > 0.56);
+
+      let topY;
+      let mat;
+      let col;
+
+      if (isBrineChannel) {
+        topY = 4;
+        const siltPatch = clamp(detail * 0.56 + macro * 0.44, 0, 1);
+        if (siltPatch > 0.52) {
+          mat = 'sand';
+          col = mixHex(channelSiltMid, channelSiltPale, clamp((siltPatch - 0.52) * 2.0, 0, 1));
+          if (crustNoise > 0.80) {
+            col = mixHex(col, saltChalk, 0.42);
+          }
+        } else {
+          mat = 'stone';
+          col = mixHex(channelStoneDark, channelStoneMid, clamp(siltPatch * 1.45 + microPore * 0.16, 0, 1));
+        }
+        // Sparse evaporite crystal flecks stranded in drying brine channel banks
+        if (jointDist > channelHalfW - 0.55 && crustNoise > 0.74) {
+          mat = 'glaze';
+          col = mixHex(saltBlueWhite, saltBright, grain * 0.55);
+        }
+      } else if (isSaltLip) {
+        // Always step cleanly through y=5 on the immediate brine bank -> strictly <= 2 vox max step
+        topY = jointDist < channelHalfW + 1.05 ? 5 : 6;
+        if (crustNoise > 0.42) {
+          mat = 'glaze';
+          col = mixHex(saltBlueWhite, saltCrystal, clamp(crustNoise * 0.72 + grain * 0.28, 0, 1));
+        } else {
+          mat = 'plaster';
+          col = mixHex(saltChalk, saltBright, 0.30 + detail * 0.45);
+        }
+      } else {
+        // Dominant pale karst limestone flagstones with subtle eroded bedding relief
+        const distCenter = Math.hypot((lx - 10) / 10, (lz - 10) / 10);
+        const centerDish = distCenter < 0.40 && slabId < 0.44;
+        const safeFromChannel = jointDist > rimOuterW + 1.45;
+        const ridgeLift = (beddingWave > 0.68 && !centerDish && safeFromChannel) ? 7 : 6;
+        topY = ridgeLift;
+
+        mat = beddingWave < 0.22 ? 'stone' : 'ashlar';
+        col = mixHex(limestoneMid, limestoneBright, clamp(slabTone * 0.54 + beddingWave * 0.28 + microPore * 0.18, 0, 1));
+        if (slabId > 0.62) {
+          col = mixHex(col, limestoneWarm, 0.28);
+        } else if (slabId < 0.30) {
+          col = mixHex(col, limestoneCool, 0.30);
+        }
+
+        if (beddingWave < 0.18) {
+          topY = 6;
+          col = mixHex(col, limestoneShade, 0.20 + (0.18 - beddingWave) * 0.85);
+        } else if (isSaltShelf) {
+          mat = 'plaster';
+          col = mixHex(col, saltChalk, 0.36 + crustNoise * 0.26);
+        } else if (centerDish && crustNoise > 0.68) {
+          mat = crustNoise > 0.85 ? 'glaze' : 'plaster';
+          col = mixHex(saltChalk, saltBright, grain * 0.50);
+        }
+      }
+
+      col = scaleHex(col, mat === 'glaze' ? (0.95 + grain * 0.06) : (0.93 + grain * 0.14));
+      fillColumn(g, x, z, topY, col, mat, limestoneShade, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
+/**
+ * Layer Ext: surf_cinder_scoria_ashfloor — Charred porous volcanic scoria basalt
+ * blocks interspersed with wind-drifted ash hollows and rare deep-fissure
+ * smoldering ember-amber glints (restrained realistic volcanic floor, tile_xz).
+ * Zero magma/lava fluid placeholders (uses stone, sand, soil, emissive_rune).
+ */
+function buildCinderScoriaAshfloor() {
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VOXEL_SIZE_M });
+  const scoriaPore = 0x18171a;
+  const scoriaChar = 0x252224;
+  const scoriaMid = 0x353133;
+  const scoriaRidge = 0x474242;
+  const scoriaRustDark = 0x4c2d25;
+  const scoriaRustMid = 0x693b2e;
+  const slagHotWall = 0x703221;
+
+  const cinderDark = 0x302c2b;
+  const cinderMid = 0x423b39;
+  const ashDark = 0x524e4c;
+  const ashMid = 0x67635f;
+  const ashLight = 0x7b7772;
+  const ashDriftCrest = 0x88837d;
+
+  const emberCherry = 0x9b3b1b;
+  const emberOrange = 0xc95e1f;
+  const emberAmber = 0xe38a2e;
+  const emberCore = 0xefa944;
+
+  for (let z = 0; z < D; z += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const warpX = (periodicFbm(x, z, 6101) - 0.5) * 5.0;
+      const warpZ = (periodicFbm(x, z, 6113) - 0.5) * 5.0;
+
+      // +0.5 cell offset centers scoria blocks over tile edges so seams cross solid stone/ash cleanly
+      const vor = periodicVoronoi(
+        ((x + warpX) / W) * 4 + 0.5,
+        ((z + warpZ) / D) * 4 + 0.5,
+        4,
+        4,
+        0.34,
+        6131,
+        false
+      );
+      const subVor = periodicVoronoi(
+        ((x + warpX * 0.5) / W) * 8 + 0.5,
+        ((z + warpZ * 0.5) / D) * 8 + 0.5,
+        8,
+        8,
+        0.36,
+        6151,
+        true
+      );
+
+      // Periodic windward ash-drift vector aligned smoothly across (2*x - z)
+      const windMacro = periodicFbm(x, z, 6173);
+      const windDrift = periodicNoise(x, z, 4, 4, 6187) * 0.55 + windMacro * 0.45;
+      const windRipple = Math.sin(((x + z * 2) / W) * TWO_PI * 5 + windMacro * 1.8) * 0.5 + 0.5;
+      const leeward = Math.sin(((x * 2 - z) / W) * TWO_PI * 2 + windMacro * 2.4) * 0.5 + 0.5;
+      const rustPatch = periodicNoise(x, z, 8, 8, 6197);
+      const vesicle = periodicNoise(x, z, 40, 40, 6211);
+      // Higher-frequency periodic ember envelope produces 3-4 small varied glints instead of 1 repeating spot
+      const heatPocket = periodicNoise(x, z, 6, 6, 6229) * 0.65 + periodicNoise(x, z, 12, 12, 6239) * 0.35;
+      const emberPulse = periodicNoise(x, z, 20, 20, 6247);
+      const grain = hash2i(x, z, 6263);
+
+      // Ash hollows flow smoothly across low wind-scoured basins, lapping over block edges
+      const isDeepFissure = vor.edge < 0.050 && windDrift > 0.36;
+      const isSubCrack = !isDeepFissure && subVor.edge < 0.040 && vor.cellId > 0.36;
+      const basinField = windDrift + (leeward - 0.5) * 0.22 + (vor.edge < 0.14 ? -0.10 : 0.04);
+      const isAshHollow = !isDeepFissure && basinField < 0.45;
+      const isAshRim = !isDeepFissure && !isAshHollow && (basinField < 0.52 || (vor.edge < 0.095 && leeward < 0.58));
+
+      let topY;
+      let mat;
+      let col;
+
+      if (isDeepFissure) {
+        topY = 4; // max step <= 2 from neighboring scoria rims (y=5..6)
+        const hotMask = heatPocket > 0.61 && emberPulse > 0.50 && vor.edge < 0.032;
+        const glowEdge = heatPocket > 0.58 && emberPulse > 0.40 && vor.edge < 0.046;
+        if (hotMask) {
+          mat = 'emissive_rune';
+          const coreT = clamp((heatPocket - 0.61) * 4.0 + (emberPulse - 0.50) * 2.0, 0, 1);
+          col = coreT > 0.72
+            ? mixHex(emberAmber, emberCore, (coreT - 0.72) * 3.0)
+            : mixHex(emberOrange, emberAmber, coreT * 1.25);
+        } else if (glowEdge) {
+          if (emberPulse > 0.64 && vor.edge < 0.036) {
+            mat = 'emissive_rune';
+            col = mixHex(emberCherry, emberOrange, grain * 0.65);
+          } else {
+            mat = 'stone';
+            col = mixHex(scoriaPore, slagHotWall, 0.50 + grain * 0.26);
+          }
+        } else {
+          mat = grain < 0.58 ? 'soil' : 'stone';
+          col = mixHex(scoriaPore, cinderDark, grain * 0.65);
+        }
+      } else if (isAshHollow) {
+        topY = (basinField < 0.34 && windRipple < 0.35) ? 4 : 5;
+        mat = 'sand';
+        // Soft natural wind-ripple modulation (avoids harsh zebra stripes)
+        const rippleMix = clamp(windRipple * 0.28 + (0.45 - basinField) * 1.85 + grain * 0.14, 0, 1);
+        col = mixHex(ashDark, ashLight, rippleMix);
+        if (windRipple > 0.74 && basinField < 0.40) {
+          col = mixHex(col, ashDriftCrest, 0.36);
+        }
+        // Dark volcanic cinder grit blown into ash pockets
+        if (vesicle < 0.12) {
+          mat = 'soil';
+          col = mixHex(cinderDark, cinderMid, grain * 0.62);
+        }
+      } else if (isAshRim) {
+        topY = 5;
+        mat = 'soil';
+        col = mixHex(cinderDark, ashMid, clamp(leeward * 0.48 + (0.52 - basinField) * 2.6 + grain * 0.18, 0, 1));
+      } else {
+        // Raised charred porous volcanic scoria basalt blocks (y=6 interior, y=7 far from cracks, y=5..6 at rims)
+        const rimDrop = vor.edge < 0.11 ? -1 : 0;
+        const crownLift = (vor.cellId > 0.64 && vor.edge > 0.16 && vesicle > 0.30) ? 1 : 0;
+        topY = clamp(6 + crownLift + rimDrop, 5, 7);
+        mat = 'stone';
+
+        const blockShade = clamp(vor.cellId * 0.42 + subVor.cellId * 0.26 + grain * 0.32, 0, 1);
+        col = mixHex(scoriaChar, scoriaRidge, blockShade);
+
+        // Iron-oxidized dark maroon/rust scoria weathering patches
+        if (rustPatch > 0.62) {
+          const rustAmt = clamp((rustPatch - 0.62) * 2.1, 0, 0.72);
+          col = mixHex(col, mixHex(scoriaRustDark, scoriaRustMid, subVor.cellId), rustAmt);
+        }
+
+        // Vesicular porous slag pitting
+        if (vesicle < 0.24) {
+          topY = Math.max(5, topY - 1);
+          col = mixHex(scoriaPore, scoriaChar, grain * 0.48);
+        } else if (isSubCrack) {
+          topY = Math.max(5, topY - 1);
+          col = mixHex(scoriaPore, scoriaMid, 0.28);
+        } else if (vesicle > 0.84) {
+          col = mixHex(col, scoriaRidge, 0.46);
+        }
+
+        // Subtle wind-blown ash dusting on upper leeward ledges
+        if (leeward < 0.30 && vesicle > 0.66 && vor.edge > 0.13) {
+          col = mixHex(col, ashDark, 0.36);
+        }
+      }
+
+      col = scaleHex(col, mat === 'emissive_rune' ? (0.94 + grain * 0.08) : (0.92 + grain * 0.16));
+      fillColumn(g, x, z, topY, col, mat, scoriaPore, 'stone');
+    }
+  }
+  return snapshotGrid(g);
+}
+
 export const CANONICAL_KIT_BUILDERS = Object.freeze({
   natural_soil: buildNaturalSoil,
   natural_rock: buildNaturalRock,
@@ -811,6 +1430,9 @@ export const CANONICAL_KIT_BUILDERS = Object.freeze({
   bridge_deck_masonry: buildBridgeDeckMasonry,
   gravel_shoulder: buildGravelShoulder,
   tree_pit_mulch_soil: buildTreePitMulchSoil,
+  surf_underdark_mycelium_basalt: buildUnderdarkMyceliumBasalt,
+  surf_karst_salt_flagstone: buildKarstSaltFlagstone,
+  surf_cinder_scoria_ashfloor: buildCinderScoriaAshfloor,
 });
 
 export function buildCanonicalKitGrid(kitId) {

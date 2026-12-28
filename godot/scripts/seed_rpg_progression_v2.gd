@@ -20,6 +20,8 @@ extends Node
 ## - Optional untyped Rust SeedSubsystemHubNode sync + atomic F5/F9 persistence.
 
 signal sub_profession_changed(sub_id: String, details: Dictionary)
+signal canonical_profession_changed(profession_id: String, details: Dictionary)
+signal canonical_profession_xp_awarded(profession_id: String, xp: int, rank: int)
 signal skill_executed(result: Dictionary)
 signal elemental_synergy_triggered(synergy_id: String, target_id: String, bonus_damage: int)
 signal equipment_changed(slot: String, item_id: String, stats: Dictionary)
@@ -90,6 +92,167 @@ const SUB_PROFESSIONS: Dictionary = {
 		"recipes": ["caravan_ledger", "weighted_coin_pouch", "customs_seal"],
 		"active_skill": "coin_bribe_distract",
 	},
+}
+
+# Canonical 21 professions reconciled with src/domain/professions/ProfessionCatalog.js
+const CANONICAL_PROFESSIONS_21: Dictionary = {
+	"alchemy": {
+		"id": "alchemy", "rust_id": "alchemy", "name_zh": "炼金", "category": "craft",
+		"sub_group": "Alchemist", "station_type": "alchemy_bench",
+		"passive_bonus": {"mag": 4, "mana": 12, "elem_bonus_pct": 8},
+		"recipes": ["healing_draught", "frost_resist_elixir", "ember_oil", "prof_alchemy_panacea"],
+		"active_skill": "oil_flask_toss",
+	},
+	"baking": {
+		"id": "baking", "rust_id": "baking", "name_zh": "烘焙", "category": "culinary",
+		"sub_group": "Chef", "station_type": "cooking_hearth",
+		"passive_bonus": {"hp": 12, "stamina": 12, "food_duration_pct": 15},
+		"recipes": ["hearth_bread", "prof_baking_rye_loaf"],
+		"active_skill": "field_feast_aura",
+	},
+	"brewing": {
+		"id": "brewing", "rust_id": "brewing", "name_zh": "陈酿", "category": "culinary",
+		"sub_group": "Chef", "station_type": "cooking_hearth",
+		"passive_bonus": {"hp": 10, "stamina": 15, "cold_resist_add": 6},
+		"recipes": ["warm_spiced_broth", "prof_brewing_harbor_ale"],
+		"active_skill": "field_feast_aura",
+	},
+	"butchery": {
+		"id": "butchery", "rust_id": "butchery", "name_zh": "屠宰", "category": "processing",
+		"sub_group": "Chef", "station_type": "cooking_hearth",
+		"passive_bonus": {"atk": 3, "hp": 10, "trophy_yield_pct": 10},
+		"recipes": ["venison_stew", "prof_butchery_smoked_cuts"],
+		"active_skill": "dawn_cleave",
+	},
+	"carpentry": {
+		"id": "carpentry", "rust_id": "carpentry", "name_zh": "木工", "category": "craft",
+		"sub_group": "Blacksmith", "station_type": "forge_anvil",
+		"passive_bonus": {"def": 3, "stamina": 10, "build_discount_pct": 10},
+		"recipes": ["reinforced_bucket", "quiver_arrows", "prof_carpentry_oak_crate"],
+		"active_skill": "forge_temper_strike",
+	},
+	"cooking": {
+		"id": "cooking", "rust_id": "cooking", "name_zh": "庖厨", "category": "culinary",
+		"sub_group": "Chef", "station_type": "cooking_hearth",
+		"passive_bonus": {"hp": 18, "stamina": 15, "food_duration_pct": 25},
+		"recipes": ["hearth_bread", "venison_stew", "warm_spiced_broth", "prof_cooking_spiced_pottage"],
+		"active_skill": "field_feast_aura",
+	},
+	"dyeing": {
+		"id": "dyeing", "rust_id": "dyeing", "name_zh": "印染", "category": "textile",
+		"sub_group": "Alchemist", "station_type": "alchemy_bench",
+		"passive_bonus": {"mana": 12, "mag": 3, "dye_efficiency_pct": 15},
+		"recipes": ["prof_dyeing_verdigris_vat"],
+		"active_skill": "rune_overcharge",
+	},
+	"farming": {
+		"id": "farming", "rust_id": "farming", "name_zh": "农艺", "category": "gathering",
+		"sub_group": "Merchant", "station_type": "market_ledger",
+		"passive_bonus": {"hp": 14, "stamina": 14, "harvest_yield_pct": 12},
+		"recipes": ["prof_farming_seed_bundle"],
+		"active_skill": "tide_surge_step",
+	},
+	"fishing": {
+		"id": "fishing", "rust_id": "fishing", "name_zh": "垂钓", "category": "gathering",
+		"sub_group": "Navigator", "station_type": "market_ledger",
+		"passive_bonus": {"stamina": 16, "mana": 8, "catch_bonus_pct": 15},
+		"recipes": ["prof_fishing_salted_catch"],
+		"active_skill": "tide_surge_step",
+	},
+	"herbalism": {
+		"id": "herbalism", "rust_id": "herbalism", "name_zh": "草药", "category": "gathering",
+		"sub_group": "Alchemist", "station_type": "alchemy_bench",
+		"passive_bonus": {"mana": 14, "hp": 8, "herb_yield_pct": 15},
+		"recipes": ["prof_herbalism_dried_salve"],
+		"active_skill": "oil_flask_toss",
+	},
+	"hunting": {
+		"id": "hunting", "rust_id": "hunting", "name_zh": "狩猎", "category": "gathering",
+		"sub_group": "BeastTamer", "station_type": "market_ledger",
+		"passive_bonus": {"atk": 4, "stamina": 12, "trophy_drop_pct": 15},
+		"recipes": ["prof_hunting_field_snare"],
+		"active_skill": "pack_flank_command",
+	},
+	"masonry": {
+		"id": "masonry", "rust_id": "masonry", "name_zh": "石工", "category": "craft",
+		"sub_group": "Blacksmith", "station_type": "forge_anvil",
+		"passive_bonus": {"def": 5, "hp": 12, "fortify_bonus_pct": 12},
+		"recipes": ["prof_masonry_dressed_ashlar"],
+		"active_skill": "forge_temper_strike",
+	},
+	"metallurgy": {
+		"id": "metallurgy", "rust_id": "metallurgy", "name_zh": "冶炼", "category": "craft",
+		"sub_group": "Blacksmith", "station_type": "forge_anvil",
+		"passive_bonus": {"atk": 4, "def": 3, "smelt_yield_pct": 14},
+		"recipes": ["quenched_steel_edge", "prof_metallurgy_refined_ingot"],
+		"active_skill": "forge_temper_strike",
+	},
+	"milling": {
+		"id": "milling", "rust_id": "milling", "name_zh": "磨面", "category": "processing",
+		"sub_group": "Chef", "station_type": "cooking_hearth",
+		"passive_bonus": {"stamina": 12, "hp": 8, "hydro_efficiency_pct": 12},
+		"recipes": ["prof_milling_fine_flour"],
+		"active_skill": "tide_surge_step",
+	},
+	"mining": {
+		"id": "mining", "rust_id": "mining", "name_zh": "采矿", "category": "gathering",
+		"sub_group": "Blacksmith", "station_type": "forge_anvil",
+		"passive_bonus": {"stamina": 16, "def": 3, "ore_yield_pct": 15},
+		"recipes": ["prof_mining_assay_pickhead"],
+		"active_skill": "forge_temper_strike",
+	},
+	"music": {
+		"id": "music", "rust_id": "music", "name_zh": "乐艺", "category": "arts",
+		"sub_group": "Scribe", "station_type": "market_ledger",
+		"passive_bonus": {"mana": 16, "mag": 4, "cd_reduction_pct": 8},
+		"recipes": ["prof_music_lute_strings"],
+		"active_skill": "rune_overcharge",
+	},
+	"salt_making": {
+		"id": "salt_making", "rust_id": "salt_making", "name_zh": "晒盐", "category": "processing",
+		"sub_group": "Navigator", "station_type": "cooking_hearth",
+		"passive_bonus": {"hp": 10, "stamina": 10, "preservation_pct": 20},
+		"recipes": ["prof_salt_making_sea_salt"],
+		"active_skill": "tide_surge_step",
+	},
+	"smithing": {
+		"id": "smithing", "rust_id": "smithing", "name_zh": "锻冶", "category": "craft",
+		"sub_group": "Blacksmith", "station_type": "forge_anvil",
+		"passive_bonus": {"atk": 5, "def": 4, "stamina": 10},
+		"recipes": ["iron_blade", "quenched_steel_edge", "copper_lantern", "prof_smithing_riveted_buckler"],
+		"active_skill": "forge_temper_strike",
+	},
+	"tailoring": {
+		"id": "tailoring", "rust_id": "tailoring", "name_zh": "裁织", "category": "textile",
+		"sub_group": "Merchant", "station_type": "market_ledger",
+		"passive_bonus": {"def": 4, "mana": 10, "cold_resist_add": 10},
+		"recipes": ["prof_tailoring_travel_cloak"],
+		"active_skill": "coin_bribe_distract",
+	},
+	"tinkering": {
+		"id": "tinkering", "rust_id": "tinkering", "name_zh": "制表", "category": "craft",
+		"sub_group": "Scribe", "station_type": "forge_anvil",
+		"passive_bonus": {"mag": 4, "stamina": 10, "trade_discount_pct": 8},
+		"recipes": ["copper_lantern", "quiver_bolts", "prof_tinkering_brass_gearset"],
+		"active_skill": "rune_overcharge",
+	},
+	"veterinary": {
+		"id": "veterinary", "rust_id": "veterinary", "name_zh": "兽医", "category": "care",
+		"sub_group": "BeastTamer", "station_type": "alchemy_bench",
+		"passive_bonus": {"hp": 14, "mana": 10, "naming_affinity": 1},
+		"recipes": ["prof_veterinary_packbeast_balm"],
+		"active_skill": "pack_flank_command",
+	},
+}
+
+const SUB_TO_CANONICAL_PROF: Dictionary = {
+	"Blacksmith": "smithing",
+	"Alchemist": "alchemy",
+	"Chef": "cooking",
+	"Scribe": "music",
+	"Navigator": "fishing",
+	"BeastTamer": "hunting",
+	"Merchant": "tailoring",
 }
 
 const SKILLS: Dictionary = {
@@ -271,6 +434,9 @@ var _main_class: String = "cinder_warden"
 var _sub_profession: String = "Blacksmith"
 var _sub_prof_xp: Dictionary = {}
 var _sub_prof_rank: Dictionary = {}
+var _active_profession_21: String = "smithing"
+var _prof21_xp: Dictionary = {}
+var _prof21_rank: Dictionary = {}
 var _equipped: Dictionary = {}
 var _cooldowns_s: Dictionary = {}
 var _encounters: Dictionary = {} # unit_id -> Dictionary
@@ -335,11 +501,17 @@ func get_npc_appearance_presenter() -> NpcAppearancePresenter:
 func _reset_defaults() -> void:
 	_main_class = "cinder_warden"
 	_sub_profession = "Blacksmith"
+	_active_profession_21 = "smithing"
 	_sub_prof_xp.clear()
 	_sub_prof_rank.clear()
 	for sp in SUB_PROFESSIONS.keys():
 		_sub_prof_xp[sp] = 0
 		_sub_prof_rank[sp] = 1
+	_prof21_xp.clear()
+	_prof21_rank.clear()
+	for cp in CANONICAL_PROFESSIONS_21.keys():
+		_prof21_xp[cp] = 0
+		_prof21_rank[cp] = 1
 	_equipped = {
 		"main_hand": "c9_wpn_dawn_giltridge_longsword",
 		"torso": "c3_ms_garment_suncrest_chancellor_surcoat",
@@ -394,15 +566,22 @@ func set_main_class(class_id: String) -> Dictionary:
 
 
 func select_sub_profession(sub_id: String) -> Dictionary:
+	var norm_lower: String = sub_id.strip_edges().to_lower()
+	if CANONICAL_PROFESSIONS_21.has(norm_lower) and not SUB_PROFESSIONS.has(sub_id):
+		return select_profession(norm_lower)
 	if not SUB_PROFESSIONS.has(sub_id):
 		return {"ok": false, "reason": "unknown_sub_profession"}
 	_sub_profession = sub_id
+	var linked_cp: String = str(SUB_TO_CANONICAL_PROF.get(sub_id, _active_profession_21))
+	if CANONICAL_PROFESSIONS_21.has(linked_cp):
+		_active_profession_21 = linked_cp
 	var spec: Dictionary = SUB_PROFESSIONS[sub_id]
 	if _subsystem_hub != null and _subsystem_hub.has_method("select_sub_profession"):
 		_subsystem_hub.call("select_sub_profession", str(spec["rust_id"]))
 	var details: Dictionary = {
 		"ok": true,
 		"sub_profession": sub_id,
+		"canonical_profession": _active_profession_21,
 		"name_zh": str(spec["name_zh"]),
 		"rank": int(_sub_prof_rank.get(sub_id, 1)),
 		"xp": int(_sub_prof_xp.get(sub_id, 0)),
@@ -414,6 +593,44 @@ func select_sub_profession(sub_id: String) -> Dictionary:
 	return details
 
 
+func select_profession(profession_id: String) -> Dictionary:
+	var norm_id: String = profession_id.strip_edges().to_lower()
+	if norm_id == "blacksmithing" or norm_id == "blacksmith":
+		norm_id = "smithing"
+	elif norm_id == "alchemist":
+		norm_id = "alchemy"
+	elif norm_id == "chef":
+		norm_id = "cooking"
+	elif norm_id == "merchant" or norm_id == "mercantile":
+		norm_id = "tailoring"
+	if not CANONICAL_PROFESSIONS_21.has(norm_id):
+		return {"ok": false, "reason": "unknown_profession", "profession_id": profession_id}
+	_active_profession_21 = norm_id
+	var spec: Dictionary = CANONICAL_PROFESSIONS_21[norm_id] as Dictionary
+	var sub_group: String = str(spec.get("sub_group", "Blacksmith"))
+	if SUB_PROFESSIONS.has(sub_group):
+		_sub_profession = sub_group
+	if _subsystem_hub != null and _subsystem_hub.has_method("select_sub_profession"):
+		var rust_key: String = str((SUB_PROFESSIONS.get(_sub_profession, {}) as Dictionary).get("rust_id", norm_id))
+		_subsystem_hub.call("select_sub_profession", rust_key)
+	var details: Dictionary = {
+		"ok": true,
+		"profession_id": norm_id,
+		"sub_profession": _sub_profession,
+		"name_zh": str(spec["name_zh"]),
+		"category": str(spec["category"]),
+		"station_type": str(spec["station_type"]),
+		"rank": int(_prof21_rank.get(norm_id, 1)),
+		"xp": int(_prof21_xp.get(norm_id, 0)),
+		"recipes": (spec["recipes"] as Array).duplicate(),
+		"active_skill": str(spec["active_skill"]),
+		"stats": compute_hero_stats(),
+	}
+	canonical_profession_changed.emit(norm_id, details)
+	sub_profession_changed.emit(_sub_profession, details)
+	return details
+
+
 func award_sub_profession_xp(delta_xp: int) -> Dictionary:
 	if delta_xp <= 0:
 		return {"ok": false, "reason": "non_positive_xp"}
@@ -421,14 +638,96 @@ func award_sub_profession_xp(delta_xp: int) -> Dictionary:
 	_sub_prof_xp[_sub_profession] = cur_xp
 	var new_rank: int = 1 + int(cur_xp / 100)
 	_sub_prof_rank[_sub_profession] = new_rank
+	if CANONICAL_PROFESSIONS_21.has(_active_profession_21):
+		var cp_xp: int = int(_prof21_xp.get(_active_profession_21, 0)) + delta_xp
+		_prof21_xp[_active_profession_21] = cp_xp
+		_prof21_rank[_active_profession_21] = 1 + int(cp_xp / 100)
+		canonical_profession_xp_awarded.emit(_active_profession_21, cp_xp, int(_prof21_rank[_active_profession_21]))
 	if _subsystem_hub != null and _subsystem_hub.has_method("award_sub_profession_xp"):
 		_subsystem_hub.call("award_sub_profession_xp", delta_xp)
 	return {
 		"ok": true,
 		"sub_profession": _sub_profession,
+		"canonical_profession": _active_profession_21,
 		"xp": cur_xp,
 		"rank": new_rank,
 	}
+
+
+func award_profession_xp(profession_id: String, delta_xp: int) -> Dictionary:
+	if delta_xp <= 0:
+		return {"ok": false, "reason": "non_positive_xp"}
+	var norm_id: String = profession_id.strip_edges().to_lower()
+	if norm_id == "blacksmithing" or norm_id == "blacksmith":
+		norm_id = "smithing"
+	elif norm_id == "alchemist":
+		norm_id = "alchemy"
+	elif norm_id == "chef":
+		norm_id = "cooking"
+	if not CANONICAL_PROFESSIONS_21.has(norm_id):
+		return {"ok": false, "reason": "unknown_profession", "profession_id": profession_id}
+	var next_xp: int = int(_prof21_xp.get(norm_id, 0)) + delta_xp
+	var next_rank: int = 1 + int(next_xp / 100)
+	_prof21_xp[norm_id] = next_xp
+	_prof21_rank[norm_id] = next_rank
+	var sub_group: String = str((CANONICAL_PROFESSIONS_21[norm_id] as Dictionary).get("sub_group", _sub_profession))
+	if SUB_PROFESSIONS.has(sub_group):
+		var sg_xp: int = int(_sub_prof_xp.get(sub_group, 0)) + delta_xp
+		_sub_prof_xp[sub_group] = sg_xp
+		_sub_prof_rank[sub_group] = 1 + int(sg_xp / 100)
+	if _subsystem_hub != null and _subsystem_hub.has_method("award_sub_profession_xp"):
+		_subsystem_hub.call("award_sub_profession_xp", delta_xp)
+	canonical_profession_xp_awarded.emit(norm_id, next_xp, next_rank)
+	return {
+		"ok": true,
+		"profession_id": norm_id,
+		"name_zh": str((CANONICAL_PROFESSIONS_21[norm_id] as Dictionary)["name_zh"]),
+		"xp": next_xp,
+		"rank": next_rank,
+	}
+
+
+func get_canonical_profession_catalog() -> Dictionary:
+	return CANONICAL_PROFESSIONS_21.duplicate(true)
+
+
+func get_all_profession_states() -> Dictionary:
+	var out: Dictionary = {}
+	var keys: Array = CANONICAL_PROFESSIONS_21.keys()
+	keys.sort()
+	for k: Variant in keys:
+		var pid: String = str(k)
+		var spec: Dictionary = CANONICAL_PROFESSIONS_21[pid] as Dictionary
+		out[pid] = {
+			"id": pid,
+			"name_zh": str(spec["name_zh"]),
+			"category": str(spec["category"]),
+			"station_type": str(spec["station_type"]),
+			"sub_group": str(spec["sub_group"]),
+			"xp": int(_prof21_xp.get(pid, 0)),
+			"rank": int(_prof21_rank.get(pid, 1)),
+			"active": pid == _active_profession_21,
+		}
+	return out
+
+
+func get_profession_receipt_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var states: Dictionary = get_all_profession_states()
+	var keys: Array = states.keys()
+	keys.sort()
+	for k: Variant in keys:
+		var st: Dictionary = states[str(k)] as Dictionary
+		rows.append({
+			"id": str(st["id"]),
+			"name_zh": str(st["name_zh"]),
+			"tier": int(st["rank"]),
+			"xp": int(st["xp"]),
+			"active": bool(st["active"]),
+			"station_type": str(st["station_type"]),
+			"audience_scope": "public",
+		})
+	return rows
 
 
 func equip_item(item_id: String) -> Dictionary:
@@ -697,9 +996,17 @@ func compute_hero_stats() -> Dictionary:
 			def_val += int(eq.get("def", 0))
 			mag += int(eq.get("mag", 0))
 
+	var cp_rank: int = int(_prof21_rank.get(_active_profession_21, 1))
+	if cp_rank > 1:
+		max_hp += (cp_rank - 1) * 2
+		max_stamina += (cp_rank - 1) * 2
+
 	return {
 		"main_class": _main_class,
 		"sub_profession": _sub_profession,
+		"active_profession_21": _active_profession_21,
+		"profession_21_rank": cp_rank,
+		"profession_21_count": CANONICAL_PROFESSIONS_21.size(),
 		"max_hp": max_hp,
 		"max_mana": max_mana,
 		"max_stamina": max_stamina,
@@ -946,6 +1253,9 @@ func export_state() -> Dictionary:
 		"sub_profession": _sub_profession,
 		"sub_prof_xp": _sub_prof_xp.duplicate(true),
 		"sub_prof_rank": _sub_prof_rank.duplicate(true),
+		"active_profession_21": _active_profession_21,
+		"prof21_xp": _prof21_xp.duplicate(true),
+		"prof21_rank": _prof21_rank.duplicate(true),
 		"equipped": _equipped.duplicate(true),
 		"cooldowns_s": _cooldowns_s.duplicate(true),
 		"encounters": _encounters.duplicate(true),
@@ -972,6 +1282,16 @@ func import_state(data: Dictionary) -> bool:
 		_sub_prof_xp = (data["sub_prof_xp"] as Dictionary).duplicate(true)
 	if data.has("sub_prof_rank") and data["sub_prof_rank"] is Dictionary:
 		_sub_prof_rank = (data["sub_prof_rank"] as Dictionary).duplicate(true)
+	_active_profession_21 = str(data.get("active_profession_21", SUB_TO_CANONICAL_PROF.get(_sub_profession, "smithing")))
+	if data.has("prof21_xp") and data["prof21_xp"] is Dictionary:
+		_prof21_xp = (data["prof21_xp"] as Dictionary).duplicate(true)
+	if data.has("prof21_rank") and data["prof21_rank"] is Dictionary:
+		_prof21_rank = (data["prof21_rank"] as Dictionary).duplicate(true)
+	for cp in CANONICAL_PROFESSIONS_21.keys():
+		if not _prof21_xp.has(cp):
+			_prof21_xp[cp] = 0
+		if not _prof21_rank.has(cp):
+			_prof21_rank[cp] = 1
 	if data.has("equipped") and data["equipped"] is Dictionary:
 		_equipped = (data["equipped"] as Dictionary).duplicate(true)
 	if data.has("cooldowns_s") and data["cooldowns_s"] is Dictionary:

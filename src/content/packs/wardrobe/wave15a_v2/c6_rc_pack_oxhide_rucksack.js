@@ -159,11 +159,13 @@ function constructRucksack(cfg) {
     }
   }
 
-  // Rolled olive canvas bedroll lashed horizontally atop sack (y=141..149, x=-15..14, z=-25..-15)
+  // Rolled olive canvas bedroll lashed horizontally atop sack (y=139..147, x=-15..14, z=-26..-16)
+  // Tucked cleanly behind the dorsal crest to clear tilted head & myconid fungal_cap
   for (let x = -15; x <= 14; x += 1) {
-    for (let y = 141; y <= 149; y += 1) {
-      for (let z = -25; z <= -15; z += 1) {
-        const rad = Math.hypot(y - 145, z + 20);
+    for (let y = 139; y <= 147; y += 1) {
+      for (let z = -26; z <= -16; z += 1) {
+        if (y >= 146 && z >= -19) continue;
+        const rad = Math.hypot(y - 143, z + 21);
         if (rad > 4.4) continue;
         const lash = Math.abs(x + 7) <= 1 || Math.abs(x - 6) <= 1;
         const endCap = (x <= -14 || x >= 13) && rad < 3.0;
@@ -178,11 +180,11 @@ function constructRucksack(cfg) {
     }
   }
 
-  // Chevron oiled-canvas trailing weather flap hanging beneath rucksack base (cloth: true, z <= -14)
+  // Chevron oiled-canvas trailing weather flap hanging beneath rucksack base (cloth: true, z <= -22)
   for (let y = 72; y <= 104; y += 1) {
     const drop = Math.max(0, (99 - y) / 27);
     const hw = Math.max(4, Math.round(11 - drop * 3.5));
-    const pz = -21 - Math.round(Math.sin(drop * Math.PI) * 1.0);
+    const pz = -24 - Math.round(Math.sin(drop * Math.PI) * 1.0);
     for (let x = -hw; x <= hw - 1; x += 1) {
       const bottomEdge = y <= 75;
       const sidePiping = x === -hw || x === hw - 1;
@@ -205,46 +207,78 @@ function constructRucksack(cfg) {
     }
   }
 
-  // Twin shoulder harness straps over shoulders to upper front chest (y=135..152)
-  for (const sgn of [-1, 1]) {
-    const sx = sgn * 10;
-    for (let y = 130; y <= 150; y += 1) {
-      for (let dx = -1; dx <= 1; dx += 1) {
-        plot(sx + dx, y, -14, mottleHex(strapDark, sx + dx, y, -14), 'timber', false);
-        if (y <= 145) {
-          plot(sx + dx, y, -15, mottleHex(strapDark, sx + dx, y, -15), 'timber', false);
-          plot(sx + dx, y, -16, mottleHex(oxShade, sx + dx, y, -16), 'timber', false);
-        }
-      }
+  // Rear-upper shoulder harness risers seated into pack lip (left & right dorsal straps)
+  for (let y = 130; y <= 146; y += 1) {
+    for (let z = -16; z <= -14; z += 1) {
+      plot(8, y, z, mottleHex(strapDark, 8, y, z), 'timber', false);
+      plot(7, y, z, mottleHex(oxShade, 7, y, z), 'timber', false);
+      plot(-10, y, z, mottleHex(strapDark, -10, y, z), 'timber', false);
+      plot(-9, y, z, mottleHex(oxShade, -9, y, z), 'timber', false);
     }
-    for (let z = -14; z <= 12; z += 1) {
-      const sy = z >= -6 && z <= 4 ? 151 : (z > 4 ? Math.max(148, 151 - Math.floor((z - 4) * 0.35)) : 150);
-      for (let dx = -1; dx <= 1; dx += 1) {
-        plot(sx + dx, sy, z, mottleHex(strapDark, sx + dx, sy, z), 'timber', false);
-        plot(sx + dx, sy + 1, z, mottleHex(oxShade, sx + dx, sy + 1, z), 'timber', false);
+  }
+  // Rear-left trapezius harness bolster tucked clear of left arm sweep and twisted beard
+  for (let z = -14; z <= -2; z += 1) {
+    const yL = z <= -6 ? 145 : 146;
+    plot(-10, yL, z, mottleHex(oxShade, -10, yL, z), 'timber', false);
+    if (z === -6) plot(-10, 146, -6, mottleHex(oxShade, -10, 146, -6), 'timber', false);
+    if (z <= -6) plot(-9, yL, z, mottleHex(strapDark, -9, yL, z), 'timber', false);
+  }
+
+  // Continuous 6-connected right inner-collarbone harness strap clearing all 10 poses across all races
+  const rightBridge = [
+    [8, 146, -14], [7, 146, -14], [7, 145, -14],
+    [7, 144, -14], [7, 144, -13], [7, 144, -12], [7, 144, -11], [7, 144, -10],
+    [7, 144, -9], [7, 144, -8], [7, 144, -7], [7, 144, -6], [7, 144, -5], [7, 144, -4], [7, 144, -3],
+    [7, 145, -3], [7, 146, -3], [7, 147, -3], [7, 147, -2], [7, 147, -1], [7, 147, 0], [7, 147, 1],
+    [6, 147, 1], [6, 147, 2], [6, 146, 2], [6, 145, 2], [6, 145, 3], [5, 145, 3], [4, 145, 3],
+    [4, 145, 4], [4, 144, 4], [3, 145, 4], [3, 144, 4], [3, 144, 5], [3, 143, 5],
+    [2, 144, 5], [2, 143, 5], [2, 143, 6], [2, 142, 6], [1, 142, 6], [0, 142, 6],
+    [2, 142, 7], [2, 141, 7], [2, 140, 7], [3, 140, 7], [3, 140, 8], [3, 139, 8],
+    [3, 139, 9], [3, 138, 9], [3, 138, 10], [3, 138, 11], [3, 137, 9], [3, 137, 10],
+  ];
+  for (let i = 0; i < rightBridge.length; i += 1) {
+    const [bx, by, bz] = rightBridge[i];
+    plot(bx, by, bz, mottleHex(i % 2 === 0 ? oxShade : strapDark, bx, by, bz), 'timber', false);
+  }
+
+  // Right front vertical chest strap (y=128..137, x=3..5, z=11..12)
+  for (let y = 128; y <= 137; y += 1) {
+    for (let x = 3; x <= 5; x += 1) {
+      if (y >= 129 || x >= 5) {
+        plot(x, y, 11, mottleHex(strapDark, x, y, 11), 'timber', false);
       }
+      plot(x, y, 12, mottleHex(oxhide, x, y, 12), 'timber', false);
     }
-    for (let y = 135; y <= 149; y += 1) {
-      for (let dx = -1; dx <= 1; dx += 1) {
-        plot(sx + dx, y, 11, mottleHex(strapDark, sx + dx, y, 11), 'timber', false);
-        plot(sx + dx, y, 12, mottleHex(oxhide, sx + dx, y, 12), 'timber', false);
+  }
+
+  // Iron chest cross-strap & brass buckle seated cleanly below beard sweep (y=128..130, z=12..13)
+  for (let x = -10; x <= 5; x += 1) {
+    const ironBuckle = Math.abs(x + 1) <= 2;
+    for (let y = 128; y <= 130; y += 1) {
+      plot(
+        x,
+        y,
+        13,
+        mottleHex(ironBuckle ? ironTone : strapDark, x, y, 13),
+        ironBuckle ? 'iron' : 'timber',
+        false,
+      );
+      if (ironBuckle && y === 129 && Math.abs(x + 1) <= 1) {
+        plot(x, y, 13, brassTone, 'brass', false);
+      }
+      if (x <= -4 || x >= 3) {
+        plot(x, y, 12, mottleHex(oxShade, x, y, 12), 'timber', false);
       }
     }
   }
 
-  // Iron chest cross-strap & buckle connecting front straps (y=139..141, z=12..13)
-  for (let x = -10; x <= 10; x += 1) {
-    const ironBuckle = Math.abs(x) <= 2;
-    for (let y = 139; y <= 141; y += 1) {
-      plot(
-        x,
-        y,
-        12,
-        mottleHex(ironBuckle ? ironTone : strapDark, x, y, 12),
-        ironBuckle ? 'iron' : 'timber',
-        false,
-      );
-      if (ironBuckle) plot(x, y, 13, brassTone, 'brass', false);
+  // Left front oxhide chest strap & iron buckle ring (x=-10..-8, y=128..145, z=9..12)
+  for (let y = 128; y <= 145; y += 1) {
+    const zF = y >= 142 ? 9 : (y >= 138 ? 10 : 11);
+    for (let x = -10; x <= -8; x += 1) {
+      const isRing = y >= 143 && y <= 145 && x === -9;
+      plot(x, y, zF, mottleHex(isRing ? ironTone : strapDark, x, y, zF), isRing ? 'iron' : 'timber', false);
+      plot(x, y, zF + 1, mottleHex(isRing ? brassTone : oxhide, x, y, zF + 1), isRing ? 'brass' : 'timber', false);
     }
   }
 

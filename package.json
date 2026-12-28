@@ -32,6 +32,7 @@
     "eng:pose-sample": "node scripts/engineering/inspect-pose-contact.mjs",
     "eng:fleet": "node scripts/engineering/check-astra-fleet.mjs",
     "eng:debt": "node scripts/engineering/check-production-debt.mjs",
+    "eng:ssot-governance": "node scripts/engineering/check-repo-ssot-governance.mjs",
     "eng:routes": "node scripts/engineering/check-asset-routes.mjs",
     "eng:health": "node scripts/engineering/audit-project.mjs",
     "eng:fused": "node scripts/engineering/inspect-fused-assets.mjs",

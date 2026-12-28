@@ -49,7 +49,7 @@ export const atomicSpec = Object.freeze({
       kind: 'surface',
       socket: 'pet_surface_socket',
       at: Object.freeze([0.1, 0.16, 0.08]),
-      accepts: Object.freeze(['toy', 'blanket']),
+      accepts: Object.freeze(['toy', 'blanket', 'rope_coil', 'tassel', 'small_parcel']),
       clearanceM: Object.freeze([0.3, 0.2, 0.3]),
     }),
   ]),

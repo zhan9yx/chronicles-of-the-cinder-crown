@@ -594,7 +594,7 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
           const isInner = Math.abs(x) <= 1 && y >= 78 && y <= 79;
           return {
             color: isInner ? PAL.rubyBrooch : silverFiligree(qx(x), qy(y), qx(z)),
-            mat: 'iron',
+            mat: 'silk',
           };
         }
         return { color: deepCoat(qx(x), qy(y), qx(z)), mat: 'silk' };
@@ -622,7 +622,7 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
           const pleat = Math.sin(Math.atan2(z, x) * 6);
           const isTrim = y <= 55 || (z >= 3 && Math.abs(Math.abs(x) - frontSplitW) <= 1.1);
           if (isTrim) {
-            point(x, y, z, silverDark(qx(x), qy(y), qx(z)), 'iron');
+            point(x, y, z, silverDark(qx(x), qy(y), qx(z)), 'silk');
           } else {
             point(x, y, z, coatShade(x, y, z, pleat), 'silk');
           }
@@ -1473,8 +1473,8 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredPrimitives: 19,
     maxVertices: 80000,
     declaredVertices: 58000,
-    maxDrawCalls: 30,
-    declaredDrawCalls: 25,
+    maxDrawCalls: 24,
+    declaredDrawCalls: 24,
     sharedMaterialKeys: Object.freeze(['skin_living', 'silk', 'fabric', 'fur', 'iron', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,

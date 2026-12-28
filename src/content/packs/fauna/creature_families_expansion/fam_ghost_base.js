@@ -334,7 +334,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat = 'opaque_voxel') {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat = 'fabric') {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -455,12 +455,12 @@ function makeMaterialSculptor(boneFn) {
     if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
     boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 'opaque_voxel') => {
+      const point = (x, y, z, color, matKey = 'fabric') => {
         if (color == null || color === 0) return;
         const col = typeof color === 'function' ? color(x, y, z) : color;
         if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
       };
-      const rod = (nodes, color, matKey = 'opaque_voxel') => {
+      const rod = (nodes, color, matKey = 'fabric') => {
         const colorFn = typeof color === 'function'
           ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
           : null;
@@ -469,7 +469,7 @@ function makeMaterialSculptor(boneFn) {
           { color: typeof color === 'number' ? color : 0x62d2e8, colorFn, matKey, stepsPerSeg: 44 },
         );
       };
-      function loft(profile, start, end, shade, matKey = 'opaque_voxel') {
+      function loft(profile, start, end, shade, matKey = 'fabric') {
         for (let z = start; z <= end; z += 1) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x += 1) {
@@ -554,21 +554,25 @@ function buildGhostRig(id, ctx = {}) {
   part('pelvis', 'root', [0, 32, 0], [-12, 24, -10], [12, 40, 10], ({ point, rod }) => {
     // Core translucent spectral waist (`translucent_crystal`)
     rod([[0, 28, 0, 7.2], [0, 38, 0, 7.8]], ectoShader, 'translucent_crystal');
-    // Tattered burial-robe waist sash & hanging ragged strips (`opaque_voxel`)
+    // Tattered burial-robe waist sash & hanging ragged strips (`fabric`)
     box(point, -9, 32, -7, 9, 36, 7, (x, y, z) => {
       if (Math.hypot(x * 0.85, z * 0.95) < 6.4 || Math.hypot(x * 0.85, z * 0.95) > 8.6) return null;
       return shroudShader(x, y, z);
-    }, 'opaque_voxel');
+    }, 'fabric');
     for (let x = -7; x <= 7; x += 2) {
       const drop = 25 + (Math.abs(x) % 4);
-      box(point, x, drop, 6, x + 1, 33, 7, shroudShader, 'opaque_voxel');
-      box(point, x, drop + 1, -7, x + 1, 33, -6, shroudShader, 'opaque_voxel');
+      box(point, x, drop, 6, x + 1, 33, 7, shroudShader, 'fabric');
+      box(point, x, drop + 1, -7, x + 1, 33, -6, shroudShader, 'fabric');
     }
     if (isShackled) {
       box(point, -9, 33, -8, 9, 35, 8, (x, y, z) => {
         if (Math.abs(x) < 8 && Math.abs(z) < 7) return null;
         return ((x + z) & 1) === 0 ? pal.ironChain(x, y, z) : pal.ironRust(x, y, z);
-      }, 'opaque_voxel');
+      }, 'iron');
+      // Dangling rusted chain tail links at sides
+      for (const s of [-1, 1]) {
+        box(point, s * 9, 25, -1, s * 10, 33, 1, (x, y, z) => (y % 2 === 0 ? pal.ironChain(x, y, z) : pal.ironRust(x, y, z)), 'iron');
+      }
     }
   });
 
@@ -635,16 +639,35 @@ function buildGhostRig(id, ctx = {}) {
       return [pal.soulTeal(x, y, z), 'translucent_crystal'];
     }, 'emissive_rune');
 
-    // Tattered dark burial-shroud cape & hunched shoulder mantle (`opaque_voxel`)
+    // Tattered dark burial-shroud cape & hunched shoulder mantle (`fabric`)
     box(point, -14, 54, -10, 14, 65, 5, (x, y, z) => {
       if (y < 60 && z > -2) return null;
       if (Math.hypot(x * 0.72, z * 0.95) > 10.6) return null;
       return shroudShader(x, y, z);
-    }, 'opaque_voxel');
+    }, 'fabric');
     // Hanging ragged cloak back panels
     for (let x = -10; x <= 10; x += 2) {
       const drop = 39 + ((Math.abs(x) * 3) % 6);
-      box(point, x, drop, -10, x + 1, 57, -8, shroudShader, 'opaque_voxel');
+      box(point, x, drop, -10, x + 1, 57, -8, shroudShader, 'fabric');
+    }
+    // Wraith rank: flared jagged spectral shoulder horns & high upturned burial collar
+    if (isWraith) {
+      for (const s of [-1, 1]) {
+        rod(
+          [
+            [s * 10, 62, -2, 2.2],
+            [s * 13, 66, -4, 1.8],
+            [s * 15, 70, -6, 1.2],
+          ],
+          shroudShader,
+          'fabric',
+        );
+        box(point, s * 13, 68, -7, s * 15, 70, -5, pal.soulCore, 'emissive_rune');
+      }
+      box(point, -8, 63, -9, 8, 68, -6, (x, y, z) => {
+        if (Math.abs(x) < 5 && y > 66) return null;
+        return y === 68 ? [pal.soulCore(x, y, z), 'emissive_rune'] : [shroudShader(x, y, z), 'fabric'];
+      }, 'fabric');
     }
   });
 
@@ -664,11 +687,11 @@ function buildGhostRig(id, ctx = {}) {
       return col;
     }, 'translucent_crystal');
 
-    // Shadowed inner cowl face void framing the glowing eyes (`opaque_voxel`)
+    // Shadowed inner cowl face void framing the glowing eyes (`fabric`)
     box(point, -5, 70, 6, 5, 75, 10, (x, y, z) => {
       if (z < 8 && Math.abs(x) < 4) return null;
       return pal.voidShadow(x, y, z);
-    }, 'opaque_voxel');
+    }, 'fabric');
 
     // Interior-only vaulted spectral palate roof (z = 5..9): palate strictly at x = 0, z = 8 behind spectral lip
     for (let z = 5; z <= 9; z += 1) {
@@ -693,7 +716,7 @@ function buildGhostRig(id, ctx = {}) {
         for (let y = 71; y <= 73; y += 1) {
           clearPt(x, y, 10);
           clearPt(x, y, 11);
-          point(x, y, 7, pal.voidShadow(x, y, 7), 'opaque_voxel');
+          point(x, y, 7, pal.voidShadow(x, y, 7), 'fabric');
         }
       }
       box(point, xLo, 74, 9, xHi, 74, 10, pal.voidShadow, 'eyelid_skin');
@@ -705,7 +728,7 @@ function buildGhostRig(id, ctx = {}) {
       }, 'eye_cornea');
     }
 
-    // Tall tattered pointed burial cowl hood draping over skull & tapering back (`opaque_voxel`)
+    // Tall tattered pointed burial cowl hood draping over skull & tapering back (`fabric`)
     rod(
       [
         [0, 72, 2, 7.4],
@@ -714,12 +737,18 @@ function buildGhostRig(id, ctx = {}) {
         [0, 83, -8, 2.2],
       ],
       shroudShader,
-      'opaque_voxel',
+      'fabric',
     );
     // Overhanging hood visor brow framing the shadowy face
-    box(point, -7, 74, 6, 7, 77, 11, shroudShader, 'opaque_voxel');
+    box(point, -7, 74, 6, 7, 77, 11, shroudShader, 'fabric');
     for (const s of [-1, 1]) {
-      box(point, s * 6, 65, 1, s * 8, 76, 9, shroudShader, 'opaque_voxel');
+      box(point, s * 6, 65, 1, s * 8, 76, 9, shroudShader, 'fabric');
+    }
+    // Wraith rank: spectral frost-crown crest tines rising above the burial cowl
+    if (isWraith) {
+      for (const [cx, cz, ch] of [[0, 6, 5], [-4, 4, 4], [4, 4, 4]]) {
+        box(point, cx, 78, cz, cx, 78 + ch, cz + 1, pal.soulBright, 'emissive_rune');
+      }
     }
     // Re-stamp recessed glowing soul-fire cornea at z = 8..9 AFTER cowl hood rod so hood never overwrites z = 8 (preserves LOD1)
     for (const s of [-1, 1]) {
@@ -773,11 +802,11 @@ function buildGhostRig(id, ctx = {}) {
     part(`arm_${side}_upper`, 'torso', [s * 13, 60, 1], [s * 13 - 6, 42, -6], [s * 13 + 6, 66, 7], ({ point, rod }) => {
       // Translucent ectoplasmic upper arm core (`translucent_crystal`)
       rod([[s * 13, 60, 1, 3.2], [s * 14.5, 44, 2, 2.6]], ectoShader, 'translucent_crystal');
-      // Draped ragged burial-shroud sleeve (`opaque_voxel`)
+      // Draped ragged burial-shroud sleeve (`fabric`)
       box(point, s * 13 - 4, 48, -4, s * 13 + 4, 64, 5, (x, y, z) => {
         if (Math.hypot(x - s * 13, z - 1) < 2.8) return null;
         return shroudShader(x, y, z);
-      }, 'opaque_voxel');
+      }, 'fabric');
     });
 
     part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 15, 44, 2], [s * 15 - 6, 24, -4], [s * 15 + 6, 46, 12], ({ point, rod }) => {
@@ -795,7 +824,7 @@ function buildGhostRig(id, ctx = {}) {
       box(point, s * 15 - 2, 31, 0, s * 15 + 2, 42, 3, shroudShader, 'translucent_crystal');
       // Optional rusted dungeon wrist shackle
       if (isShackled) {
-        box(point, s * 15 - 3, 32, 3, s * 15 + 3, 34, 7, pal.ironChain, 'translucent_crystal');
+        box(point, s * 15 - 3, 32, 3, s * 15 + 3, 34, 7, pal.ironChain, 'iron');
       }
       // Three slender reaching spectral claw fingers tipped with glowing soul-fire (`emissive_rune`)
       for (const dx of [-2, 0, 2]) {
@@ -1010,7 +1039,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 6400,
     maxDrawCalls: 6,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'translucent_crystal', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['fabric', 'translucent_crystal', 'emissive_rune', 'iron', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

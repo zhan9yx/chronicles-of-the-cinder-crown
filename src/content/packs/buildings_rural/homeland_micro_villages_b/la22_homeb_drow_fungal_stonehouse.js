@@ -25,17 +25,33 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_drow_fungal_stonehouse';
 
 const VS = 1 / 16; // 0.0625m human-scale voxel grain
-const GRADE = 16; // 16 * 0.0625m = 1.00m solid basalt foundation skirt -> minY = -1.0m
+const GRADE = 16; // 16 * 0.0625m = 1.00m solid basalt foundation skirt
 const ORIGIN_Y = 0;
 
+const MAT_ASHLAR = 'ashlar';
+const MAT_STONE = 'stone';
+const MAT_TIMBER = 'timber';
+const MAT_FOLIAGE = 'foliage';
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_BRASS = 'brass';
+const MAT_LAMP = 'emissive_rune';
+
+const MATERIAL_KEYS = Object.freeze([
+  MAT_ASHLAR,
+  MAT_STONE,
+  MAT_TIMBER,
+  MAT_FOLIAGE,
+  MAT_METAL,
+  MAT_BRASS,
+  MAT_LAMP,
+]);
 
 const DIM_X = 160;
 const DIM_Y = 152;
@@ -190,7 +206,54 @@ const PAL = Object.freeze({
   lampWarm: 0xffd28a,
 });
 
-const obsidianBasalt = paint('ashlar', PAL.basaltMid);
+// Orthogonal face-tangent procedural painters (zero diagonal stripes, zero large flat boxes)
+const obsidianBasaltXY = paint('ashlar', PAL.basaltMid, { plane: 'xy', courseH: 6, blockW: 14, variance: 0.045, mortar: false });
+const obsidianBasaltZY = paint('ashlar', PAL.basaltMid, { plane: 'zy', courseH: 6, blockW: 14, variance: 0.045, mortar: false });
+const obsidianBasaltXZ = paint('ashlar', PAL.basaltMid, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: false });
+const basaltDeepXZ = paint('ashlar', PAL.basaltDeep, { plane: 'xz', blockW: 12, blockD: 12, variance: 0.04, mortar: false });
+const obsidianFloorXZ = paint('ashlar', PAL.obsidianTile, { plane: 'xz', blockW: 8, blockD: 8, variance: 0.04, mortar: true });
+const slateTrimXY = paint('ashlar', PAL.slateTrim, { plane: 'xy', courseH: 4, blockW: 12, variance: 0.035, mortar: false });
+const slateTrimXZ = paint('ashlar', PAL.slateTrim, { plane: 'xz', blockW: 10, blockD: 10, variance: 0.035, mortar: false });
+const silverVeinXY = paint('ashlar', PAL.silverVein, { plane: 'xy', courseH: 4, blockW: 10, variance: 0.035, mortar: false });
+const darkWoodXZ = paint('timber', PAL.darkWood, { plane: 'xz', plankW: 4, plankLen: 16, variance: 0.045 });
+const silverWoodXZ = paint('timber', PAL.silverWood, { plane: 'xz', plankW: 4, plankLen: 16, variance: 0.045 });
+const capVioletPaint = paint('plaster', PAL.capViolet, { plane: 'xz', variance: 0.05 });
+
+function semanticWallFrame(g, face, plane, defaultMat = MAT_ASHLAR) {
+  const base = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, col, mat) => base(u0, v0, d0, u1, v1, d1, col, mat || defaultMat);
+}
+
+function measureOccupied(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / g._strideY);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
 
 function fungalCapColor(x, y, z) {
   const dx = x - MID_X;
@@ -203,13 +266,13 @@ function fungalCapColor(x, y, z) {
 }
 
 /**
- * 1. Deep Solid Obsidian-Basalt Foundation (`minY = -1.0m`) & Polished Slate Floor.
+ * 1. Deep Solid Obsidian-Basalt Foundation & Polished Slate Floor.
  */
 function buildFoundation(g) {
-  g.box(14, 0, 14, DIM_X - 14, 11, DIM_Z - 14, PAL.basaltDeep);
-  g.box(14, 12, 14, DIM_X - 14, 15, DIM_Z - 14, obsidianBasalt);
-  g.box(16, 16, 16, DIM_X - 16, 17, DIM_Z - 16, PAL.slateTrim);
-  g.box(PLAN_A, 18, PLAN_C, PLAN_B, 18, PLAN_D, PAL.obsidianTile);
+  g.box(14, 0, 14, DIM_X - 14, 11, DIM_Z - 14, basaltDeepXZ, MAT_STONE);
+  g.box(14, 12, 14, DIM_X - 14, 15, DIM_Z - 14, obsidianBasaltXZ, MAT_ASHLAR);
+  g.box(16, 16, 16, DIM_X - 16, 17, DIM_Z - 16, slateTrimXZ, MAT_ASHLAR);
+  g.box(PLAN_A, 18, PLAN_C, PLAN_B, 18, PLAN_D, obsidianFloorXZ, MAT_ASHLAR);
 }
 
 /**
@@ -218,14 +281,14 @@ function buildFoundation(g) {
  */
 function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   // Main faceted dark-basalt walls (`4 voxels thick`, `y = 18..PLATE`)
-  g.box(PLAN_A, 18, PLAN_C, PLAN_B, PLATE, PLAN_C + 3, obsidianBasalt);
-  g.box(PLAN_A, 18, PLAN_D - 3, PLAN_B, PLATE, PLAN_D, obsidianBasalt);
-  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, PLATE, PLAN_D, obsidianBasalt);
-  g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, PLATE, PLAN_D, obsidianBasalt);
+  g.box(PLAN_A, 18, PLAN_C, PLAN_B, PLATE, PLAN_C + 3, obsidianBasaltXY, MAT_ASHLAR);
+  g.box(PLAN_A, 18, PLAN_D - 3, PLAN_B, PLATE, PLAN_D, obsidianBasaltXY, MAT_ASHLAR);
+  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, PLATE, PLAN_D, obsidianBasaltZY, MAT_ASHLAR);
+  g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, PLATE, PLAN_D, obsidianBasaltZY, MAT_ASHLAR);
 
   // Sculpted silver-veined horizontal stringcourse belts (`y = 54..56` & `y = 88..91`)
-  g.box(PLAN_A - 2, 54, PLAN_C - 2, PLAN_B + 2, 56, PLAN_D + 2, PAL.slateTrim);
-  g.box(PLAN_A - 2, 88, PLAN_C - 2, PLAN_B + 2, 91, PLAN_D + 2, PAL.slateTrim);
+  g.box(PLAN_A - 2, 54, PLAN_C - 2, PLAN_B + 2, 56, PLAN_D + 2, slateTrimXY, MAT_ASHLAR);
+  g.box(PLAN_A - 2, 88, PLAN_C - 2, PLAN_B + 2, 91, PLAN_D + 2, slateTrimXY, MAT_ASHLAR);
 
   // Hollow out interior living hall
   g.clearBox(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
@@ -241,12 +304,12 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // Front Projecting Web-Tracery Pointed-Arch Portico (`x = 60..100, z = PLAN_D..PLAN_D + 11, y = 18..68`)
-  g.box(60, 18, PLAN_D, 66, 64, PLAN_D + 10, obsidianBasalt);
-  g.box(94, 18, PLAN_D, 100, 64, PLAN_D + 10, obsidianBasalt);
-  g.box(58, 62, PLAN_D - 1, 102, 68, PLAN_D + 12, PAL.slateTrim);
-  g.box(60, 68, PLAN_D, 100, 72, PLAN_D + 10, PAL.capViolet); // miniature fungal portico brow
+  g.box(60, 18, PLAN_D, 66, 64, PLAN_D + 10, obsidianBasaltXY, MAT_ASHLAR);
+  g.box(94, 18, PLAN_D, 100, 64, PLAN_D + 10, obsidianBasaltXY, MAT_ASHLAR);
+  g.box(58, 62, PLAN_D - 1, 102, 68, PLAN_D + 12, slateTrimXY, MAT_ASHLAR);
+  g.box(60, 68, PLAN_D, 100, 72, PLAN_D + 10, capVioletPaint, MAT_FOLIAGE); // miniature fungal portico brow
   // Stepped obsidian threshold stairs & clear doorway (`x = 68..92, y = 19..58`)
-  g.box(64, 18, PLAN_D + 1, 96, 19, PLAN_D + 13, PAL.slateTrim);
+  g.box(64, 18, PLAN_D + 1, 96, 19, PLAN_D + 13, slateTrimXZ, MAT_ASHLAR);
   g.clearBox(68, 19, PLAN_D - 5, 92, 57, PLAN_D + 12);
   archRing(frames.front, { center: MID_X, spring: 44, radius: 13, thickness: 3, depth: 3, stone: PAL.silverVein, joint: PAL.basaltDeep });
   g.clearBox(MID_X - 10, 19, PLAN_D - 8, MID_X + 10, 48, PLAN_D + 8);
@@ -263,45 +326,49 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
     g.box(lx, 54, PLAN_D + 9, lx + 2, 63, PLAN_D + 11, PAL.silverFiligree, MAT_METAL);
     g.box(lx + 1, 55, PLAN_D + 10, lx + 1, 59, PLAN_D + 10, PAL.lampCyan, MAT_LAMP);
     if (!isLod1) {
-      panesRaw.push({ position: [toX(lx + 1), toY(57), toZ(PLAN_D + 11.4)], rotation: [0, 0, 0], size: [0.18, 0.28], tint: 0x8ae8ff });
-      panesRaw.push({ position: [toX(lx - 0.3), toY(57), toZ(PLAN_D + 10)], rotation: [0, Math.PI * 0.5, 0], size: [0.18, 0.28], tint: 0x8ae8ff });
+      panesRaw.push({ gx: lx + 1.5, gy: 57.5, gz: PLAN_D + 12.1, rot: [0, 0, 0], size: [0.18, 0.28], tint: 0x8ae8ff });
+      panesRaw.push({ gx: lx - 0.6, gy: 57.5, gz: PLAN_D + 10.5, rot: [0, Math.PI * 0.5, 0], size: [0.18, 0.28], tint: 0x8ae8ff });
     }
   }
 
   // Deep-Recessed Pointed-Arch Gothic Stained Windows on All 4 Facades (`glassPanes`)
-  // 1) Front flanking lancet windows (`x = 42, 118`, `y = 32..54` & upper `y = 64..82`)
+  // 1) Front flanking lancet windows (`x = 42, 118`, `y = 32..52` & upper `y = 64..82`)
   for (const wx of [42, 118]) {
     for (const [y0, y1] of [[32, 52], [64, 82]]) {
       g.clearBox(wx - 5, y0, PLAN_D - 4, wx + 5, y1, PLAN_D + 3);
-      g.box(wx - 7, y0 - 2, PLAN_D - 2, wx + 7, y0, PLAN_D + 3, PAL.silverVein);
-      g.box(wx - 7, y1, PLAN_D - 2, wx + 7, y1 + 2, PLAN_D + 3, PAL.slateTrim);
-      g.box(wx - 4, y1 + 2, PLAN_D, wx + 4, y1 + 4, PLAN_D + 3, PAL.silverVein); // pointed hood peak
-      g.box(wx - 4, y0 + 1, PLAN_D - 2, wx + 4, y1 - 1, PLAN_D - 2, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
+      g.box(wx - 7, y0 - 2, PLAN_D - 5, wx + 7, y0 - 1, PLAN_D + 3, silverVeinXY, MAT_ASHLAR);
+      g.box(wx - 7, y1 + 1, PLAN_D - 3, wx + 7, y1 + 2, PLAN_D + 3, slateTrimXY, MAT_ASHLAR);
+      g.box(wx - 4, y1 + 3, PLAN_D, wx + 4, y1 + 4, PLAN_D + 3, silverVeinXY, MAT_ASHLAR);
+      g.box(wx - 4, y0, PLAN_D - 5, wx + 4, y1, PLAN_D - 5, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
       g.box(wx, y0, PLAN_D - 1, wx, y1, PLAN_D, PAL.silverFiligree, MAT_METAL);
       if (!isLod1) {
         panesRaw.push({
-          position: [toX(wx), toY((y0 + y1) * 0.5), toZ(PLAN_D - 0.5)],
-          rotation: [0, 0, 0],
-          size: [0.58, +((y1 - y0) * VS).toFixed(4)],
+          gx: wx + 0.5,
+          gy: (y0 + y1 + 1) * 0.5,
+          gz: PLAN_D + 0.5 - 3.0,
+          rot: [0, 0, 0],
+          size: [0.56, +((y1 - y0 - 1) * VS).toFixed(4)],
           tint: y0 > 55 ? 0x9b7cff : 0x70d8ff,
         });
       }
     }
   }
-  // 2) Rear gothic windows (`x = 42, 80, 118`, `y = 34..54` & `y = 64..82`) + blind arch relief
+  // 2) Rear gothic windows (`x = 42, 80`, `y = 34..52` & `y = 64..82`)
   for (const rx of [42, 80]) {
     for (const [y0, y1] of [[34, 52], [64, 82]]) {
       g.clearBox(rx - 5, y0, PLAN_C - 3, rx + 5, y1, PLAN_C + 4);
-      g.box(rx - 7, y0 - 2, PLAN_C - 3, rx + 7, y0, PLAN_C + 2, PAL.silverVein);
-      g.box(rx - 7, y1, PLAN_C - 3, rx + 7, y1 + 2, PLAN_C + 2, PAL.slateTrim);
-      g.box(rx - 4, y1 + 2, PLAN_C - 3, rx + 4, y1 + 4, PLAN_C, PAL.silverVein);
-      g.box(rx - 4, y0 + 1, PLAN_C + 2, rx + 4, y1 - 1, PLAN_C + 2, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
+      g.box(rx - 7, y0 - 2, PLAN_C - 3, rx + 7, y0 - 1, PLAN_C + 5, silverVeinXY, MAT_ASHLAR);
+      g.box(rx - 7, y1 + 1, PLAN_C - 3, rx + 7, y1 + 2, PLAN_C + 3, slateTrimXY, MAT_ASHLAR);
+      g.box(rx - 4, y1 + 3, PLAN_C - 3, rx + 4, y1 + 4, PLAN_C, silverVeinXY, MAT_ASHLAR);
+      g.box(rx - 4, y0, PLAN_C + 5, rx + 4, y1, PLAN_C + 5, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
       g.box(rx, y0, PLAN_C, rx, y1, PLAN_C + 1, PAL.silverFiligree, MAT_METAL);
       if (!isLod1) {
         panesRaw.push({
-          position: [toX(rx), toY((y0 + y1) * 0.5), toZ(PLAN_C + 0.8)],
-          rotation: [0, 0, 0],
-          size: [0.58, +((y1 - y0) * VS).toFixed(4)],
+          gx: rx + 0.5,
+          gy: (y0 + y1 + 1) * 0.5,
+          gz: PLAN_C + 0.5 + 3.0,
+          rot: [0, Math.PI, 0],
+          size: [0.56, +((y1 - y0 - 1) * VS).toFixed(4)],
           tint: 0x8ae8ff,
         });
       }
@@ -309,37 +376,39 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   }
   // 3) West & East gothic windows (`z = 48, 92`)
   for (const wz of [48, 92]) {
-    // West windows (`x = PLAN_A`)
     for (const [y0, y1] of [[34, 52], [64, 82]]) {
       g.clearBox(PLAN_A - 3, y0, wz - 5, PLAN_A + 4, y1, wz + 5);
-      g.box(PLAN_A - 3, y0 - 2, wz - 7, PLAN_A + 2, y0, wz + 7, PAL.silverVein);
-      g.box(PLAN_A - 3, y1, wz - 7, PLAN_A + 2, y1 + 2, wz + 7, PAL.slateTrim);
-      g.box(PLAN_A - 3, y1 + 2, wz - 4, PLAN_A, y1 + 4, wz + 4, PAL.silverVein);
-      g.box(PLAN_A + 2, y0 + 1, wz - 4, PLAN_A + 2, y1 - 1, wz + 4, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
+      g.box(PLAN_A - 3, y0 - 2, wz - 7, PLAN_A + 5, y0 - 1, wz + 7, silverVeinXY, MAT_ASHLAR);
+      g.box(PLAN_A - 3, y1 + 1, wz - 7, PLAN_A + 3, y1 + 2, wz + 7, slateTrimXY, MAT_ASHLAR);
+      g.box(PLAN_A - 3, y1 + 3, wz - 4, PLAN_A, y1 + 4, wz + 4, silverVeinXY, MAT_ASHLAR);
+      g.box(PLAN_A + 5, y0, wz - 4, PLAN_A + 5, y1, wz + 4, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
       g.box(PLAN_A, y0, wz, PLAN_A + 1, y1, wz, PAL.silverFiligree, MAT_METAL);
       if (!isLod1) {
         panesRaw.push({
-          position: [toX(PLAN_A + 0.8), toY((y0 + y1) * 0.5), toZ(wz)],
-          rotation: [0, Math.PI * 0.5, 0],
-          size: [0.58, +((y1 - y0) * VS).toFixed(4)],
+          gx: PLAN_A + 0.5 + 3.0,
+          gy: (y0 + y1 + 1) * 0.5,
+          gz: wz + 0.5,
+          rot: [0, -Math.PI * 0.5, 0],
+          size: [0.56, +((y1 - y0 - 1) * VS).toFixed(4)],
           tint: 0x9b7cff,
         });
       }
     }
-    // East window on south bay (`z = 92`)
     if (wz === 92) {
       for (const [y0, y1] of [[34, 52], [64, 82]]) {
         g.clearBox(PLAN_B - 4, y0, wz - 5, PLAN_B + 3, y1, wz + 5);
-        g.box(PLAN_B - 2, y0 - 2, wz - 7, PLAN_B + 3, y0, wz + 7, PAL.silverVein);
-        g.box(PLAN_B - 2, y1, wz - 7, PLAN_B + 3, y1 + 2, wz + 7, PAL.slateTrim);
-        g.box(PLAN_B, y1 + 2, wz - 4, PLAN_B + 3, y1 + 4, wz + 4, PAL.silverVein);
-        g.box(PLAN_B - 2, y0 + 1, wz - 4, PLAN_B - 2, y1 - 1, wz + 4, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
+        g.box(PLAN_B - 5, y0 - 2, wz - 7, PLAN_B + 3, y0 - 1, wz + 7, silverVeinXY, MAT_ASHLAR);
+        g.box(PLAN_B - 3, y1 + 1, wz - 7, PLAN_B + 3, y1 + 2, wz + 7, slateTrimXY, MAT_ASHLAR);
+        g.box(PLAN_B, y1 + 3, wz - 4, PLAN_B + 3, y1 + 4, wz + 4, silverVeinXY, MAT_ASHLAR);
+        g.box(PLAN_B - 5, y0, wz - 4, PLAN_B - 5, y1, wz + 4, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
         g.box(PLAN_B - 1, y0, wz, PLAN_B, y1, wz, PAL.silverFiligree, MAT_METAL);
         if (!isLod1) {
           panesRaw.push({
-            position: [toX(PLAN_B - 0.8), toY((y0 + y1) * 0.5), toZ(wz)],
-            rotation: [0, Math.PI * 0.5, 0],
-            size: [0.58, +((y1 - y0) * VS).toFixed(4)],
+            gx: PLAN_B + 0.5 - 3.0,
+            gy: (y0 + y1 + 1) * 0.5,
+            gz: wz + 0.5,
+            rot: [0, Math.PI * 0.5, 0],
+            size: [0.56, +((y1 - y0 - 1) * VS).toFixed(4)],
             tint: 0x70d8ff,
           });
         }
@@ -348,54 +417,118 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // Side Geothermal Incense & Hearth Stone Turret (`x = 117..139, z = 33..43, y = 18..140`)
-  g.box(117, 18, 33, 139, 56, 43, obsidianBasalt);
-  g.box(116, 55, 32, 140, 57, 44, PAL.silverVein);
+  g.box(117, 18, 33, 139, 56, 43, obsidianBasaltXY, MAT_ASHLAR);
+  g.box(116, 55, 32, 140, 57, 44, silverVeinXY, MAT_ASHLAR);
   // Hearth firebox opening facing into living hall (`x = 116..123, y = 19..34`)
   g.clearBox(116, 19, 36, 124, 34, 40);
   g.box(120, 20, 36, 124, 23, 40, PAL.incenseEmber, MAT_LAMP);
   // Rising octagonal-faceted stone incense flue tower (`y = 57..140`)
-  g.box(INCENSE_FLUE.x0 - 3, 57, INCENSE_FLUE.z0 - 3, INCENSE_FLUE.x1 + 3, INCENSE_FLUE.topY - 6, INCENSE_FLUE.z1 + 3, obsidianBasalt);
-  g.box(INCENSE_FLUE.x0 - 4, 88, INCENSE_FLUE.z0 - 4, INCENSE_FLUE.x1 + 4, 90, INCENSE_FLUE.z1 + 4, PAL.silverVein);
+  g.box(INCENSE_FLUE.x0 - 3, 57, INCENSE_FLUE.z0 - 3, INCENSE_FLUE.x1 + 3, INCENSE_FLUE.topY - 6, INCENSE_FLUE.z1 + 3, obsidianBasaltXY, MAT_ASHLAR);
+  g.box(INCENSE_FLUE.x0 - 4, 88, INCENSE_FLUE.z0 - 4, INCENSE_FLUE.x1 + 4, 90, INCENSE_FLUE.z1 + 4, silverVeinXY, MAT_ASHLAR);
   // Sculpted gothic flue crown (`y = 134..140`)
-  g.box(INCENSE_FLUE.x0 - 4, INCENSE_FLUE.topY - 6, INCENSE_FLUE.z0 - 4, INCENSE_FLUE.x1 + 4, INCENSE_FLUE.topY - 3, INCENSE_FLUE.z1 + 4, PAL.slateTrim);
-  g.box(INCENSE_FLUE.x0 - 3, INCENSE_FLUE.topY - 2, INCENSE_FLUE.z0 - 3, INCENSE_FLUE.x1 + 3, INCENSE_FLUE.topY, INCENSE_FLUE.z1 + 3, PAL.silverVein);
+  g.box(INCENSE_FLUE.x0 - 4, INCENSE_FLUE.topY - 6, INCENSE_FLUE.z0 - 4, INCENSE_FLUE.x1 + 4, INCENSE_FLUE.topY - 3, INCENSE_FLUE.z1 + 4, slateTrimXY, MAT_ASHLAR);
+  g.box(INCENSE_FLUE.x0 - 3, INCENSE_FLUE.topY - 2, INCENSE_FLUE.z0 - 3, INCENSE_FLUE.x1 + 3, INCENSE_FLUE.topY, INCENSE_FLUE.z1 + 3, silverVeinXY, MAT_ASHLAR);
 
   // Interior Ground Living Hall Furnishings & Mezzanine Loft (`y = 19..94`)
   // Central Obsidian Herbal Alchemy Table (`x = 68..92, z = 64..78, y = 19..30`)
-  g.box(68, 19, 64, 92, 29, 78, PAL.darkWood);
-  g.box(67, 29, 63, 93, 30, 79, PAL.slateTrim);
+  g.box(68, 19, 64, 92, 29, 78, darkWoodXZ, MAT_TIMBER);
+  g.box(67, 29, 63, 93, 30, 79, slateTrimXZ, MAT_ASHLAR);
   g.box(74, 31, 68, 78, 34, 72, PAL.lampCyan, MAT_LAMP); // glowing alchemy specimen jar
   // Solid Stepped Obsidian-and-Silverwood Interior Staircase along West Wall (`x = 29..39, z = 54..92`)
   for (let s = 0; s < 24; s++) {
     const sy = 19 + s * 2;
     const sz = 92 - Math.round(s * 1.5);
-    g.box(29, Math.max(18, sy - 4), sz - 1, 39, sy, sz + 1, PAL.darkWood);
-    g.box(29, sy, sz - 1, 39, sy + 1, sz + 1, PAL.silverWood);
+    g.box(29, Math.max(18, sy - 4), sz - 1, 39, sy, sz + 1, darkWoodXZ, MAT_TIMBER);
+    g.box(29, sy, sz - 1, 39, sy + 1, sz + 1, silverWoodXZ, MAT_TIMBER);
   }
   // Mezzanine Sleeping Loft Deck (`y = 65..66, x = 28..116, z = 28..64`) + Balustrade
-  g.box(28, 65, 28, 116, LOFT_Y, 64, PAL.silverWood);
+  g.box(28, 65, 28, 116, LOFT_Y, 64, silverWoodXZ, MAT_TIMBER);
   g.clearBox(29, 64, 52, 40, 68, 64); // stairwell hatch
-  g.box(40, 76, 63, 116, 78, 64, PAL.silverVein);
+  g.box(40, 76, 63, 116, 78, 64, silverVeinXY, MAT_ASHLAR);
   for (let bx = 42; bx <= 114; bx += 6) {
-    g.box(bx, 67, 63, bx + 1, 76, 64, PAL.darkWood);
+    g.box(bx, 67, 63, bx + 1, 76, 64, PAL.darkWood, MAT_TIMBER);
   }
 
-  // Dark-Violet Silver-Threaded Silk Banners & Drapes (`8 clothParts`)
+  // Dark-Violet Silver-Threaded Silk Banners mounted on solid stepped piers with brass pin collars (`8 clothParts`)
   if (!isLod1) {
-    clothRaw.push({ position: [toX(56), toY(72), toZ(PLAN_D + 2.4)], rotation: [0, 0, 0], size: [0.44, 1.2], tint: PAL.silkDeep, pin: 'top', amplitude: 0.04, phase: 0.2 });
-    clothRaw.push({ position: [toX(104), toY(72), toZ(PLAN_D + 2.4)], rotation: [0, 0, 0], size: [0.44, 1.2], tint: PAL.silkViolet, pin: 'top', amplitude: 0.04, phase: 1.0 });
-    clothRaw.push({ position: [toX(56), toY(72), toZ(PLAN_C - 2.4)], rotation: [0, 0, 0], size: [0.44, 1.2], tint: PAL.silkViolet, pin: 'top', amplitude: 0.04, phase: 1.7 });
-    clothRaw.push({ position: [toX(104), toY(72), toZ(PLAN_C - 2.4)], rotation: [0, 0, 0], size: [0.44, 1.2], tint: PAL.silkDeep, pin: 'top', amplitude: 0.04, phase: 2.3 });
-    clothRaw.push({ position: [toX(PLAN_A - 2.4), toY(72), toZ(70)], rotation: [0, Math.PI * 0.5, 0], size: [0.46, 1.2], tint: PAL.silkSilver, pin: 'top', amplitude: 0.04, phase: 0.6 });
-    clothRaw.push({ position: [toX(PLAN_B + 2.4), toY(72), toZ(70)], rotation: [0, Math.PI * 0.5, 0], size: [0.46, 1.2], tint: PAL.silkSilver, pin: 'top', amplitude: 0.04, phase: 1.9 });
-    clothRaw.push({ position: [toX(MID_X), toY(64), toZ(PLAN_D + 12.2)], rotation: [0, 0, 0], size: [1.15, 0.55], tint: PAL.silkDeep, pin: 'top', amplitude: 0.035, phase: 0.8 });
-    clothRaw.push({ position: [toX(122), toY(112), toZ(31.8)], rotation: [0, 0, 0], size: [0.4, 1.0], tint: PAL.silkViolet, pin: 'top', amplitude: 0.04, phase: 2.7 });
+    const addPierBanner = (face, plane, cu, rodY, wVox, hVox, tint, kind = 'banner') => {
+      const halfU = Math.floor(wVox * 0.5);
+      const isSide = face === 'left' || face === 'right';
+      const dir = face === 'front' || face === 'right' ? 1 : -1;
+      const barOut = plane + dir * 5;
+      const rodZ0 = Math.min(plane + dir * 2, barOut);
+      const rodZ1 = Math.max(plane + dir * 2, barOut);
+      if (isSide) {
+        g.box(rodZ0, rodY, cu - halfU, rodZ1, rodY + 1, cu + halfU, PAL.silverFiligree, MAT_METAL);
+        for (const t of [-0.4, 0, 0.4]) {
+          const pz = Math.round(cu + t * wVox);
+          g.set(barOut, rodY, pz, PAL.lampWarm, MAT_BRASS);
+        }
+        clothRaw.push({
+          gx: barOut + (dir > 0 ? 1.05 : 0.05),
+          gy: rodY - hVox * 0.5,
+          gz: cu + 0.5,
+          rot: [0, dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
+          size: [+(wVox * VS).toFixed(4), +(hVox * VS).toFixed(4)],
+          tint,
+          kind,
+        });
+      } else {
+        g.box(cu - halfU, rodY, rodZ0, cu + halfU, rodY + 1, rodZ1, PAL.silverFiligree, MAT_METAL);
+        for (const t of [-0.4, 0, 0.4]) {
+          const px = Math.round(cu + t * wVox);
+          g.set(px, rodY, barOut, PAL.lampWarm, MAT_BRASS);
+        }
+        clothRaw.push({
+          gx: cu + 0.5,
+          gy: rodY - hVox * 0.5,
+          gz: barOut + (dir > 0 ? 1.05 : 0.05),
+          rot: [0, dir > 0 ? 0 : Math.PI, 0],
+          size: [+(wVox * VS).toFixed(4), +(hVox * VS).toFixed(4)],
+          tint,
+          kind,
+        });
+      }
+    };
+    addPierBanner('front', PLAN_D, 56, 82, 6, 18, PAL.silkDeep);
+    addPierBanner('front', PLAN_D, 104, 82, 6, 18, PAL.silkViolet);
+    addPierBanner('rear', PLAN_C, 56, 82, 6, 18, PAL.silkViolet);
+    addPierBanner('rear', PLAN_C, 104, 82, 6, 18, PAL.silkDeep);
+    addPierBanner('left', PLAN_A, 70, 82, 6, 18, PAL.silkSilver);
+    addPierBanner('right', PLAN_B, 70, 82, 6, 18, PAL.silkSilver);
+    // Front portico awning valance (`kind: 'awning'`)
+    const valY = 62;
+    const valZ = PLAN_D + 12;
+    g.box(MID_X - 8, valY, valZ, MID_X + 8, valY + 1, valZ, PAL.silverFiligree, MAT_METAL);
+    for (const dx of [-6, 0, 6]) g.set(MID_X + dx, valY, valZ, PAL.lampWarm, MAT_BRASS);
+    clothRaw.push({
+      gx: MID_X + 0.5,
+      gy: valY - 4,
+      gz: valZ + 1.05,
+      rot: [0, 0, 0],
+      size: [+(15 * VS).toFixed(4), +(8 * VS).toFixed(4)],
+      tint: PAL.silkDeep,
+      kind: 'awning',
+    });
+    // Incense turret upper banner
+    const tBarZ = INCENSE_FLUE.z0 - 4;
+    g.box(119, 122, tBarZ, 125, 123, tBarZ + 1, PAL.silverFiligree, MAT_METAL);
+    for (const px of [120, 122, 124]) g.set(px, 122, tBarZ, PAL.lampWarm, MAT_BRASS);
+    clothRaw.push({
+      gx: 122.5,
+      gy: 122 - 8,
+      gz: tBarZ + 0.05,
+      rot: [0, Math.PI, 0],
+      size: [+(6 * VS).toFixed(4), +(16 * VS).toFixed(4)],
+      tint: PAL.silkViolet,
+      kind: 'banner',
+    });
   }
 }
 
 /**
  * 3. Multi-Tiered Bioluminescent Giant Fungal-Cap Roof (`y = 88..148`),
- *    Side Shelf-Fungi Canopies, and Final Unobstructed Incense Flue Carve.
+ *    and Final Unobstructed Incense Flue Carve.
  */
 function buildFungalCapRoofAndCarveFlue(g) {
   // Primary Sweeping Giant Umbrella Mushroom Cap (`center = (MID_X, MID_Z)`, `y = 88..130`)
@@ -416,16 +549,16 @@ function buildFungalCapRoofAndCarveFlue(g) {
         const dOut = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
         if (dOut > 1.0) continue;
         const dIn = innerRx > 0 && innerRz > 0 ? (dx * dx) / (innerRx * innerRx) + (dz * dz) / (innerRz * innerRz) : 2;
-        if (t < 0.86 && dIn < 0.92) continue; // hollow underside for crisp gills & low vertex count!
+        if (t < 0.86 && dIn < 0.92) continue; // hollow underside for crisp gills & low vertex count
 
         const gx = MID_X + dx;
         const gz = MID_Z + dz;
         if (gx < 2 || gx >= DIM_X - 2 || gz < 2 || gz >= DIM_Z - 2) continue;
 
         if (s <= 2) {
-          g.box(gx, y, gz, gx + 1, y + 1, gz + 1, PAL.capRim);
+          g.box(gx, y, gz, gx + 1, y + 1, gz + 1, PAL.capRim, MAT_FOLIAGE);
         } else {
-          g.box(gx, y, gz, gx + 1, y + 1, gz + 1, fungalCapColor);
+          g.box(gx, y, gz, gx + 1, y + 1, gz + 1, fungalCapColor, MAT_FOLIAGE);
         }
       }
     }
@@ -446,7 +579,7 @@ function buildFungalCapRoofAndCarveFlue(g) {
   // Secondary Tiered Crown Mushroom Cap (`center = (MID_X - 8, MID_Z - 4)`, `y = 124..148`)
   const cX = MID_X - 8;
   const cZ = MID_Z - 4;
-  g.box(cX - 5, 118, cZ - 5, cX + 5, 127, cZ + 5, PAL.slateTrim); // thick stem anchored into main dome
+  g.box(cX - 5, 118, cZ - 5, cX + 5, 127, cZ + 5, slateTrimXY, MAT_FOLIAGE); // thick stem anchored into main dome
   for (let s = 0; s <= 22; s++) {
     const t = s / 22;
     const y = 126 + s;
@@ -456,25 +589,26 @@ function buildFungalCapRoofAndCarveFlue(g) {
         if (dx * dx + dz * dz > r * r) continue;
         const gx = cX + dx;
         const gz = cZ + dz;
-        g.box(gx, y, gz, gx + 1, y + 1, gz + 1, s <= 2 ? PAL.gillGlow : fungalCapColor, s <= 2 ? MAT_LAMP : undefined);
+        g.box(gx, y, gz, gx + 1, y + 1, gz + 1, s <= 2 ? PAL.gillGlow : fungalCapColor, s <= 2 ? MAT_LAMP : MAT_FOLIAGE);
       }
     }
   }
 
-  // Side shelf-fungi caps removed to eliminate floating protrusion artifacts
-
-  // FINAL PASS: Carve the Geothermal Incense Flue 100% unobstructed from hearth to open sky!
+  // FINAL PASS: Carve the Geothermal Incense Flue 100% unobstructed from hearth to open sky
   g.clearBox(INCENSE_FLUE.x0, 24, INCENSE_FLUE.z0, INCENSE_FLUE.x1, INCENSE_FLUE.topY + 4, INCENSE_FLUE.z1);
 }
 
 export function build(id = entryId, ctx = {}) {
-  const isLod1 = ctx.lod === 1;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const isLod1 = (ctx.lodLevel ?? ctx.lod ?? 0) >= 1;
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: MATERIAL_KEYS,
+  });
   const frames = {
-    front: wallFrame(g, 'front', PLAN_D),
-    rear: wallFrame(g, 'rear', PLAN_C),
-    left: wallFrame(g, 'left', PLAN_A),
-    right: wallFrame(g, 'right', PLAN_B),
+    front: semanticWallFrame(g, 'front', PLAN_D, MAT_ASHLAR),
+    rear: semanticWallFrame(g, 'rear', PLAN_C, MAT_ASHLAR),
+    left: semanticWallFrame(g, 'left', PLAN_A, MAT_ASHLAR),
+    right: semanticWallFrame(g, 'right', PLAN_B, MAT_ASHLAR),
   };
 
   const panesRaw = [];
@@ -484,7 +618,28 @@ export function build(id = entryId, ctx = {}) {
   buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw);
   buildFungalCapRoofAndCarveFlue(g);
 
-  ctx.inspectGrid?.(g, 'root');
+  const occ = measureOccupied(g);
+  const lx = (gx) => +((gx - occ.cx) * VS).toFixed(4);
+  const ly = (gy) => +((gy - occ.minY) * VS + ORIGIN_Y).toFixed(4);
+  const lz = (gz) => +((gz - occ.cz) * VS).toFixed(4);
+
+  const glassPanes = panesRaw.map((p) => ({
+    position: [lx(p.gx), ly(p.gy), lz(p.gz)],
+    rotation: p.rot,
+    size: p.size,
+    tint: p.tint,
+  }));
+
+  const clothParts = clothRaw.map((cp, idx) => ({
+    position: [lx(cp.gx), ly(cp.gy), lz(cp.gz)],
+    rotation: cp.rot,
+    size: cp.size,
+    tint: cp.tint,
+    kind: cp.kind || 'banner',
+    pin: 'top',
+    amplitude: cp.kind === 'awning' ? 0.035 : 0.04,
+    phase: +(idx * 0.65).toFixed(2),
+  }));
 
   const h = finish(id, g, ctx, {
     interiorMeta,
@@ -496,24 +651,12 @@ export function build(id = entryId, ctx = {}) {
       solidSkirt: true,
     },
     groundOffsetY: 0,
-    glassPanes: panesRaw,
-    clothParts: clothRaw,
+    glassPanes,
+    clothParts,
   });
 
-  // Direct Y-shift of every vertex buffer by ORIGIN_Y so bufMinY === bounds.min.y === -1.0m
-  if (h?.object3D?.buffers) {
-    for (let bi = 0; bi < h.object3D.buffers.length; bi++) {
-      const pos = h.object3D.buffers[bi]?.positions;
-      if (!pos) continue;
-      for (let i = 1; i < pos.length; i += 3) {
-        pos[i] += ORIGIN_Y;
-      }
-    }
-  }
   if (h?.bounds) {
     h.groundOffsetY = 0;
-    h.bounds.min.y = ORIGIN_Y;
-    h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
     if (h.object3D) h.object3D.bounds = h.bounds;
   }
 

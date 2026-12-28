@@ -5,18 +5,53 @@ extends SubViewportContainer
 const Room := preload("res://scripts/studio_stage_set.gd")
 const Actor := preload("res://scripts/studio_stage_avatar.gd")
 const ThirdArmory := preload("res://scripts/seed_third_armory.gd")
+const FacialChannelsScript := preload("res://scripts/facial_channels.gd")
 const FRAMES := {
 	"full": Vector2(0.515, 1.23),
 	"half": Vector2(0.764, 0.64),
 	"face": Vector2(0.927, 0.29),
 }
 const ACTIONS := {
-	"idle": "idle", "walk": "walk", "run": "run",
-	"sword_draw": "1h_sword", "bow": "bow_ranged", "cast": "magic_hands",
+	"idle": "idle",
+	"walk": "walk",
+	"run": "run",
+	"combo_slash_1": "combo_slash_1",
+	"bow_draw": "bow_draw",
+	"cast_channel": "cast_channel",
+	"wave_greet": "wave_greet",
+	"sit_chair": "sit_chair",
+	"smith_hammer": "smith_hammer",
+	"play_lute": "play_lute",
+	"sword_draw": "1h_sword",
+	"bow": "bow_ranged",
+	"cast": "magic_hands",
 }
 const PROPS := {
 	"sword_draw": "c9_wpn_dawn_giltridge_longsword",
+	"combo_slash_1": "c9_wpn_dawn_giltridge_longsword",
 	"bow": "c2_wep_steppe_horn_cavalry_recurve_bow",
+	"bow_draw": "c2_wep_steppe_horn_cavalry_recurve_bow",
+	"smith_hammer": "c2_wep_copperanvil_runic_warhammer",
+}
+const EXPRESSIONS := [
+	"neutral",
+	"happy",
+	"angry",
+	"determined",
+	"surprised",
+	"talking",
+	"blink_closed",
+	"sleepy",
+]
+const EXPRESSION_CONFIG := {
+	"neutral": {"expression": "neutral", "eye_state": "normal", "cue": "idle", "lid_bias": 0.0, "brow_pitch_rad": 0.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0},
+	"happy": {"expression": "happy", "eye_state": "normal", "cue": "idle", "lid_bias": 0.12, "brow_pitch_rad": -0.14, "jaw_mode": "closed", "jaw_amp_rad": 0.0},
+	"angry": {"expression": "angry", "eye_state": "hostile", "cue": "roar", "lid_bias": 0.0, "brow_pitch_rad": 0.24, "jaw_mode": "exert", "jaw_amp_rad": 0.10},
+	"determined": {"expression": "alert", "eye_state": "normal", "cue": "idle", "lid_bias": 0.04, "brow_pitch_rad": 0.18, "jaw_mode": "closed", "jaw_amp_rad": 0.0},
+	"surprised": {"expression": "fear", "eye_state": "normal", "cue": "idle", "lid_bias": 0.0, "brow_pitch_rad": -0.22, "jaw_mode": "gasp", "jaw_amp_rad": 0.20},
+	"talking": {"expression": "speak", "eye_state": "normal", "cue": "speak", "lid_bias": 0.0, "brow_pitch_rad": -0.04, "jaw_mode": "speak", "jaw_amp_rad": 0.18},
+	"blink_closed": {"expression": "sleeping", "eye_state": "blink", "cue": "idle", "lid_bias": 1.0, "brow_pitch_rad": 0.0, "jaw_mode": "closed", "jaw_amp_rad": 0.0},
+	"sleepy": {"expression": "sleepy", "eye_state": "normal", "cue": "idle", "lid_bias": 0.50, "brow_pitch_rad": -0.05, "jaw_mode": "closed", "jaw_amp_rad": 0.0},
 }
 
 var viewport_3d := SubViewport.new()
@@ -28,11 +63,14 @@ var _actor := Actor.new()
 var _pivot := Node3D.new()
 var _armory := ThirdArmory.new()
 var _hydrator := SeedAssetHydrator.new()
+var _facial: RefCounted = FacialChannelsScript.new()
 var _mount := {}
 var _recipe := {}
 var _outfit := true
 var _hide_helmet := false
 var _pose := "idle"
+var _expression := "neutral"
+var _facial_sample := {}
 var _lighting := "candle"
 var _framing := "full"
 var _manual := false
@@ -137,6 +175,42 @@ func set_pose(id: String) -> bool:
 	return _pose_ok
 
 
+func set_expression(id: String) -> bool:
+	var clean := id.strip_edges().to_lower()
+	if not EXPRESSION_CONFIG.has(clean):
+		return false
+	_expression = clean
+	_apply_expression(_clock)
+	return true
+
+
+func get_expression() -> String:
+	return _expression
+
+
+func _apply_expression(t: float) -> void:
+	if rig == null or rig.skeleton == null:
+		return
+	var cfg: Dictionary = EXPRESSION_CONFIG.get(_expression, EXPRESSION_CONFIG["neutral"])
+	var sample: Dictionary = _facial.call(
+		"sample",
+		str(cfg.get("expression", "neutral")),
+		t,
+		str(cfg.get("eye_state", "normal")),
+		str(cfg.get("cue", "idle")),
+		1.2
+	)
+	_facial_sample = sample
+	var rots: Dictionary = FacialChannelsScript.compute_facial_bone_rotations(sample, cfg, t)
+	for bone_name_v: Variant in rots.keys():
+		var bone_name: String = str(bone_name_v)
+		var b_idx: int = rig.skeleton.find_bone(bone_name)
+		if b_idx >= 0:
+			var euler: Vector3 = rots[bone_name_v] as Vector3
+			rig.skeleton.set_bone_pose_rotation(b_idx, Quaternion.from_euler(euler))
+			rig.bone_pose_eulers[bone_name] = euler
+
+
 func _release_prop() -> void:
 	if not _mount.is_empty():
 		_hydrator.release_hydrated_hierarchy(_mount.node)
@@ -151,11 +225,20 @@ func _exit_tree() -> void:
 
 func _evaluate_pose(delta: float) -> void:
 	# Explicit loop prevents combat previews from freezing in cancel_window.
-	var result := rig.apply_action_pose(ACTIONS[_pose], _time * (0.56 if _pose in ["sword_draw", "bow", "cast"] else 1.0),
-		{"loop_combat": true})
+	var speed := 1.0
+	if _pose in ["sword_draw", "bow", "cast"]:
+		speed = 0.56
+	elif _pose in ["combo_slash_1", "bow_draw", "cast_channel"]:
+		speed = 0.72
+	var result := rig.blend_action_pose(
+		ACTIONS[_pose],
+		_time * speed,
+		maxf(delta, 0.0),
+		{"loop_combat": true}
+	)
 	_pose_ok = result.get("ok", true)
 	if not _mount.is_empty():
-		if _pose == "bow":
+		if _pose == "bow" or _pose == "bow_draw":
 			_armory.play("draw", smoothstep(-0.8, 0.8, -cos(TAU * _time / 2.4)))
 			_armory.step({"main": _mount}, delta)
 		elif _pose == "sword_draw":
@@ -166,6 +249,7 @@ func _evaluate_pose(delta: float) -> void:
 			var grip := Vector3(-0.11, 1.02, 0.2).lerp(Vector3(0.38, 1.38, 0.43), lift)
 			var blade := Basis.from_euler(Vector3(1.97 - lift * 1.74, -0.58 + lift * 0.75, 0.72 - lift * 1.1))
 			rig.pose_grip_targets({"R": Transform3D(blade * _mount.rest_pitch.inverse(), grip)}, false)
+	_apply_expression(_clock)
 	assembler.step(minf(delta, 0.033), Vector3.ZERO, Vector3(0.4, 0.0, -0.8))
 
 
@@ -248,9 +332,10 @@ func _gui_input(event: InputEvent) -> void:
 func snapshot() -> Dictionary:
 	return {
 		"pose": _pose, "pose_ok": _pose_ok, "lighting": _lighting, "framing": _framing,
+		"expression": _expression, "facial_sample": _facial_sample.duplicate(true),
 		"manual": _manual, "yaw": _pivot.rotation.y, "camera_goal": _camera_goal,
 		"outfit_visible": _outfit, "helmet_hidden": _hide_helmet,
-		"race_id": _recipe.get("raceId", ""), "height_m": _height,
+		"race_id": _recipe.get("raceId", ""), "face_style": str(_recipe.get("faceStyle", "sculpted_c3")), "height_m": _height,
 		"prop_id": _mount.get("profile", {}).get("id", ""),
 		"body": _actor.receipt.duplicate(true), "assembly": assembler.get_assembly_snapshot(),
 	}

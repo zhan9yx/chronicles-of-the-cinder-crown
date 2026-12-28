@@ -1,7 +1,7 @@
 /**
  * @file src/core/creature_motion/FamilyBindings.js
  * Pure-data, deeply frozen production body-binding definitions for all 8
- * locomotor archetypes and all 49 creature families (30 legacy + 19 expansion,
+ * locomotor archetypes and all 51 creature families (30 legacy + 21 expansion,
  * keyed by world registry card ID).
  *
  * Passed as the default input to `compileBodyBindings(familyBindings)` in
@@ -352,7 +352,7 @@ const LEGACY_FAMILIES = [
   }),
 ];
 
-// Expansion 19 families (5 camp, 14 wild).
+// Expansion 21 families (5 camp, 16 wild).
 // Note: dragonkin never infers wings from horns; griffin wings are verified
 // strictly from instantiated wing_L/wing_R bones; harpy and man_eating_plant
 // never bind handheld slots onto wing/vine/foot bones.
@@ -375,6 +375,7 @@ const EXPANSION_FAMILIES = [
     horn: true,
     weaponClasses: ['unarmed', 'shield', 'bow', 'spear', 'axe', 'sword', 'dagger', 'staff'],
   }),
+  familyDef('crow', 'avian_winged', { weaponClasses: ['bite'] }),
   campBiped('dragonkin', {
     bow: true,
     shield: true,
@@ -446,11 +447,16 @@ const EXPANSION_FAMILIES = [
     horn: false,
     weaponClasses: ['unarmed', 'claw', 'bite'],
   }),
+  familyDef('wind_sprite', 'floating_ethereal', {
+    weaponClasses: ['unarmed'],
+    orientedTorso: true,
+    equipmentSlots: { core: CORE_SLOT },
+  }),
 ];
 
 /**
  * Frozen pure-data array of production body-binding definitions consumed by
- * `compileBodyBindings(familyBindings)` (8 archetypes + 49 families).
+ * `compileBodyBindings(familyBindings)` (8 archetypes + 51 families).
  *
  * @type {ReadonlyArray<Readonly<object>>}
  */

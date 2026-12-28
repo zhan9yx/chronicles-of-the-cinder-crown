@@ -242,8 +242,17 @@ function shadeBronze(x, y, z, veteran = false) {
 
 export const CREATURE_FAMILY = Object.freeze({
   id: 'skeleton',
-  ranks: Object.freeze(['common', 'veteran']),
-  forms: Object.freeze(['base', 'cracked_rib']),
+  ranks: Object.freeze(['common', 'veteran', 'specialist', 'warden']),
+  forms: Object.freeze(['base', 'broken_rib', 'bell_chanter', 'ash_archer']),
+});
+
+export const VARIANT_MATRIX = Object.freeze({
+  familyId: 'skeleton',
+  assetId: ASSET_ID,
+  ranks: Object.freeze(['common', 'veteran', 'specialist', 'warden']),
+  forms: Object.freeze(['base', 'broken_rib', 'bell_chanter', 'ash_archer']),
+  specialties: Object.freeze(['archer', 'heavy']),
+  regional: Object.freeze([null, 'mineral_crust']),
 });
 
 // Valid action keys verified against CreatureActions.js
@@ -314,23 +323,22 @@ export const SKELETON_MOTION_PROFILE = Object.freeze({
 });
 export const MOTION_PROFILE = SKELETON_MOTION_PROFILE;
 
-function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn, defaultMat = 'ashlar') {
   const [a, b, c] = lo;
   const dims = [hi[0] - a + 1, hi[1] - b + 1, hi[2] - c + 1];
   const origin = [pivot[0] - a, pivot[1] - b, pivot[2] - c];
   model.bone(name, parent, pivot, dims, origin, (g) => {
-    const setMat = (x, y, z, color, matKey) => {
+    const setMat = (x, y, z, color, matKey = defaultMat) => {
       if (color == null) return;
-      if (matKey != null) g.set(x - a, y - b, z - c, color, matKey);
-      else g.set(x - a, y - b, z - c, color);
+      g.set(x - a, y - b, z - c, color, matKey ?? defaultMat);
     };
-    const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
+    const point = (x, y, z, color, matKey = defaultMat) => setMat(x, y, z, color, matKey);
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    const rod = (nodes, color) => g.sculptTaperedSpine(
+    const rod = (nodes, color, matKey = defaultMat) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 32 },
+      { color, matKey: matKey ?? defaultMat, stepsPerSeg: 32 },
     );
-    const loft = (sections, zFrom, zTo, shadeFn, matKey) => {
+    const loft = (sections, zFrom, zTo, shadeFn, matKey = defaultMat) => {
       const z0 = Math.round(Math.min(zFrom, zTo));
       const z1 = Math.round(Math.max(zFrom, zTo));
       for (let z = z0; z <= z1; z++) {
@@ -552,8 +560,20 @@ function wrapSkeletonHandle(handle) {
 }
 
 function _w8aOrig_buildVisual(ctx = {}) {
-  const veteran = ctx.rank === 'veteran';
-  const crackedRib = ctx.form === 'cracked_rib';
+  const rawLook = ctx.look && typeof ctx.look === 'object' ? ctx.look : {};
+  const rawRank = typeof rawLook.rank === 'string' ? rawLook.rank.trim().toLowerCase() : 'common';
+  const rawSpec = typeof rawLook.specialty === 'string' ? rawLook.specialty.trim().toLowerCase() : '';
+  const rank = ['common', 'veteran', 'specialist', 'warden'].includes(rawRank) ? rawRank : 'common';
+  const specialty = rank === 'specialist' && (rawSpec === 'archer' || rawSpec === 'heavy') ? rawSpec : null;
+  const veteran = rank === 'veteran' || rank === 'warden';
+  const isCaptain = rank === 'warden';
+  const isMarksman = rank === 'specialist' && specialty === 'archer';
+  const isHeavy = rank === 'specialist' && specialty === 'heavy';
+  const isHornBlower = rank === 'veteran';
+  const crackedRib = rawLook.form === 'broken_rib';
+  const isBellChanter = rawLook.form === 'bell_chanter';
+  const isAshArcher = rawLook.form === 'ash_archer';
+  const hasMineral = rawLook.regional === 'mineral_crust';
 
   const jawHinge = [0, 95, -1];
   const mouth = oralSculpt(SKULL_ORAL_PROFILE, {
@@ -575,7 +595,9 @@ function _w8aOrig_buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? SKELETON_AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
+  sculptor(rigHandle);
+  const part = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'ashlar') =>
+    sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, drawFn, defaultMat);
   const skullPlug = loftSocketPlug(SKULL_ORAL_PROFILE, -1, -1, 0.32, 2);
 
   // 1. PELVIS: Sculpted iliac basin + sacrum + corroded crypt belt & waist fauld
@@ -605,13 +627,17 @@ function _w8aOrig_buildVisual(ctx = {}) {
     // Tattered dark burial-shroud side faulds
     for (const s of [-1, 1]) {
       fillBox(point, s * 9, 50, -3, s * 10, 58, 3, (x, y, z) =>
-        (y + z) % 3 === 0 ? PAL.clothMid : PAL.clothDark
+        (y + z) % 3 === 0 ? PAL.clothMid : PAL.clothDark, 'fabric'
       );
+    }
+    if (isCaptain || isHeavy) {
+      // Burial war-tabard hanging at front pelvic center
+      fillBox(point, -3, 49, 5, 3, 59, 6, (x, y) => (y <= 50 && Math.abs(x) === 0 ? null : Math.abs(x) === 3 ? PAL.verdigris : PAL.clothMid), 'fabric');
     }
   });
 
   // 2. TORSO: Lumbar & thoracic spine, hollow sculpted ribcage, clavicles, scapulae & crypt remnant armor
-  part('torso', 'pelvis', [0, 62, 0], [evenLo(-16), evenLo(60), evenLo(-11)], [16, 86, 10], ({ point, loft, rod }) => {
+  part('torso', 'pelvis', [0, 62, 0], [evenLo(-17), evenLo(48), evenLo(-14)], [17, 94, 11], ({ point, loft, rod }) => {
     // Central dorsal vertebral column from lumbar (y=61) through upper thoracic (y=85)
     rod(
       [
@@ -656,13 +682,94 @@ function _w8aOrig_buildVisual(ctx = {}) {
       // Scapula wing plate on upper back
       fillBox(point, s * 3, 75, -7, s * 9, 82, -5, shadeBone);
       // Weathered bronze crypt shoulder pauldron cap
-      fillEllipsoid(point, s * 13, 83, 0, 3.6, 2.6, 4.2, (x, y, z) =>
-        shadeBronze(x, y, z, veteran)
+      fillEllipsoid(point, s * 13, 83, 0, veteran || isHeavy ? 4.2 : 3.6, veteran || isHeavy ? 3.2 : 2.6, veteran || isHeavy ? 4.8 : 4.2, (x, y, z) =>
+        shadeBronze(x, y, z, veteran || isHeavy)
       );
     }
 
     // Cracked bronze gorget/chest remnant across upper collarbone
-    fillBox(point, -5, 81, 3, 5, 83, 5, (x, y, z) => shadeBronze(x, y, z, veteran));
+    fillBox(point, -5, 81, 3, 5, 83, 5, (x, y, z) => shadeBronze(x, y, z, veteran || isHeavy), 'brass');
+
+    if (isCaptain) {
+      // Glowing cyan soul-fire heart core suspended inside hollow ribcage
+      fillBox(point, -2, 72, -1, 2, 77, 2, PAL.soulCyan, 'emissive_rune');
+      fillBox(point, -1, 74, 0, 1, 76, 1, PAL.soulGlow, 'emissive_rune');
+      // Layered spiked bronze-and-bone pauldrons + tall tattered burial war-banner & cloak
+      for (const s of [-1, 1]) {
+        rod([[s * 14, 84, 0, 1.5], [s * 16, 88, 0, 0.9]], PAL.boneLight);
+      }
+      // Dorsal tattered indigo/slate burial war-cloak
+      for (let x = -8; x <= 8; x += 1) {
+        const drop = 52 + (Math.abs(x * 3) % 5);
+        for (let y = drop; y <= 82; y += 1) {
+          const zCloak = -8 - Math.round(((82 - y) / 30) * 3.0);
+          const col = Math.abs(x) >= 7 || y <= drop + 1 ? PAL.verdigris : (x + y) % 5 === 0 ? PAL.clothDark : PAL.clothMid;
+          point(x, y, zCloak, col, 'fabric');
+        }
+      }
+      // Left-shoulder ragged crypt-captain pennant rising behind collar
+      rod([[-10, 76, -6, 1.1], [-12, 92, -10, 0.9]], PAL.bronzeMid, 'brass');
+      for (let y = 80; y <= 92; y += 1) {
+        const reach = y > 87 ? 3 : 5;
+        for (let x = -16; x <= -12; x += 1) {
+          if (x < -12 - reach) continue;
+          point(x, y, -10, y === 92 || x === -12 ? PAL.bronzeBright : PAL.verdigris, 'fabric');
+        }
+      }
+    }
+    if (isMarksman) {
+      // Diagonal crypt quiver packed with bone-fletched cyan soul-arrows
+      rod([[-5, 65, -7, 2.2], [5, 81, -9, 2.5]], PAL.leatherDark, 'fabric');
+      for (const [ax, az] of [[4, -9], [7, -8], [6, -11]]) {
+        rod([[ax, 78, az, 0.7], [ax + 2, 88, az - 2, 0.6]], PAL.boneLight);
+        point(ax + 2, 89, az - 2, PAL.soulGlow, 'emissive_rune');
+      }
+    }
+    if (isHeavy) {
+      // Bolted heavy crypt sternum cuirass
+      fillBox(point, -7, 68, 5, 7, 81, 8, (x, y, z) => (y % 4 === 0 ? PAL.bronzeBright : shadeBronze(x, y, z, true)), 'brass');
+    }
+    if (isHornBlower) {
+      // Slung curved crypt signaling horn across sternum
+      rod([[-9, 79, 5, 1.3], [-1, 72, 7, 1.5], [7, 69, 6, 1.9]], PAL.boneAged);
+      fillBox(point, 5, 68, 5, 9, 72, 8, PAL.bronzeBright, 'brass');
+    }
+    if (hasMineral) {
+      // Subterranean mineral_crust calcite clusters jutting from shoulders and spine
+      for (const s of [-1, 1]) {
+        rod([[s * 12, 84, -2, 1.6], [s * 14, 88, -3, 1.1]], PAL.verdigris, 'ashlar');
+        point(s * 14, 89, -3, PAL.soulGlow, 'emissive_rune');
+      }
+      rod([[0, 77, -7, 1.5], [0, 81, -10, 1.0]], PAL.verdigris, 'ashlar');
+    }
+    if (isBellChanter) {
+      // Hovering pale-teal rune sigil suspended inside hollow ribcage + abbey bell-medallion stole
+      fillBox(point, -2, 71, -1, 2, 78, 2, 0x48f0d8, 'emissive_rune');
+      fillBox(point, -1, 73, 0, 1, 76, 2, 0xc8fff8, 'emissive_rune');
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 5 - 1, 56, 5, s * 5 + 1, 83, 6, 0x2c3b38, 'fabric');
+        fillBox(point, s * 5, 56, 6, s * 5, 83, 6, 0x589482, 'brass');
+        fillBox(point, s * 5 - 1, 60, -8, s * 5 + 1, 83, -7, 0x2c3b38, 'fabric');
+      }
+      // Sculpted verdigris bronze bell-medallion hanging over sternum
+      fillBox(point, -3, 66, 6, 3, 71, 8, 0x589482, 'brass');
+      fillBox(point, -1, 64, 7, 1, 66, 8, PAL.bronzeBright, 'brass');
+    } else if (isAshArcher) {
+      // Ragged cinder-stained surcoat + diagonal spine quiver with ember-tipped arrows
+      for (let x = -8; x <= 8; x += 1) {
+        const drop = 54 + (Math.abs(x * 3 + 1) % 5);
+        for (let y = drop; y <= 82; y += 1) {
+          const isTrim = Math.abs(x) >= 7 || y <= drop + 1;
+          point(x, y, 6, isTrim ? 0x843524 : 0x3b3130, 'fabric');
+          if (y >= 60) point(x, y, -8, isTrim ? 0x843524 : 0x3b3130, 'fabric');
+        }
+      }
+      rod([[-6, 62, -9, 2.3], [5, 82, -10, 2.6]], PAL.leatherDark, 'fabric');
+      for (const [ax, az] of [[3, -10], [6, -9], [5, -12]]) {
+        rod([[ax, 79, az, 0.7], [ax + 2, 89, az - 2, 0.6]], PAL.boneLight);
+        point(ax + 2, 90, az - 2, 0xff7b28, 'emissive_rune');
+      }
+    }
   });
 
   // 3. NECK_0: Stacked cervical vertebrae column
@@ -682,8 +789,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
     fillBox(point, -4, 84, -3, 4, 85, 3, (x, y, z) => shadeBronze(x, y, z, veteran));
   });
 
-  // 4. HEAD: Compact rounded humanoid crypt skull with sunken soul-fire sockets & bronze brow circlet
-  sculptBoneWithMat(rigHandle, 'head', 'neck_0', [0, 92, 0], [evenLo(-11), evenLo(88), evenLo(-11)], [11, 113, 12], ({ point, loft, clear }) => {
+  // 4. HEAD: Compact rounded humanoid crypt skull with sunken soul-fire sockets & bronze brow circlet / winged helm
+  sculptBoneWithMat(rigHandle, 'head', 'neck_0', [0, 92, 0], [evenLo(-13), evenLo(88), evenLo(-11)], [13, 117, 12], ({ point, loft, clear, rod }) => {
     skullPlug.draw(loft, PAL.boneShadow);
 
     // Compact interior cranial core strictly inside skull (zero purple protrusion)
@@ -717,6 +824,36 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
       return shadeBone(x, y, z);
     });
+    if (isCaptain) {
+      // Winged/crested tarnished bronze crypt-captain helm with verdigris crest plume & flared nasal guard
+      fillEllipsoid(point, 0, 108, -1, 9.2, 4.8, 8.8, (x, y, z) => (y < 106 ? null : shadeBronze(x, y, z, true)), 'brass');
+      fillBox(point, -1, 100, 8, 1, 109, 10, PAL.bronzeBright, 'brass');
+      fillBox(point, -1, 111, -7, 1, 115, 3, PAL.verdigris, 'brass');
+      for (const s of [-1, 1]) {
+        rod([[s * 8, 107, -1, 1.6], [s * 11, 111, -3, 1.2], [s * 12, 115, -5, 0.9]], PAL.bronzeBright, 'brass');
+      }
+    } else if (isHeavy) {
+      // Riveted crypt-iron kettle-helm
+      fillEllipsoid(point, 0, 108, -1, 9.6, 4.6, 9.2, (x, y, z) => (y < 106 ? null : shadeBronze(x, y, z, true)), 'brass');
+      fillBox(point, -10, 106, -9, 10, 107, 9, PAL.bronzeDark, 'brass');
+    } else if (isMarksman) {
+      // Pointed bronze-trimmed crypt archer skull-cap seated cleanly over cranium crown
+      fillEllipsoid(point, 0, 108.2, -1.5, 9.2, 4.8, 8.8, (x, y, z) => (y < 106 ? null : PAL.clothDark), 'brass');
+      fillBox(point, -7, 105, 5, 7, 107, 8, PAL.bronzeMid, 'brass');
+    }
+    if (isBellChanter) {
+      // Hooded verdigris-trimmed abbey cowl draping cleanly over cranium while leaving sockets clear
+      fillEllipsoid(point, 0, 106, -2.5, 10.2, 8.2, 9.8, (x, y, z) => (z > 4 && y < 106 && Math.abs(x) < 6 ? null : 0x2c3b38), 'fabric');
+      fillBox(point, -7, 105, 4, 7, 107, 6, 0x589482, 'brass');
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 7, 96, 2, s * 8, 105, 5, 0x589482, 'brass');
+      }
+    } else if (isAshArcher) {
+      // Charred bronze kettle-sallet helm with broad sloped brim
+      fillEllipsoid(point, 0, 108, -1, 9.6, 5.0, 9.4, (x, y, z) => (y < 105 ? null : 0x5c4732), 'brass');
+      fillBox(point, -11, 105, -10, 11, 106, 10, 0x5c4732, 'brass');
+      fillBox(point, -1, 101, 8, 1, 106, 10, 0x453a34, 'forged_metal');
+    }
 
     // Strictly enclosed internal throat bulkhead (z=-1..2) inside skull cavity
     for (let z = -1; z <= 2; z++) {
@@ -751,8 +888,9 @@ function _w8aOrig_buildVisual(ctx = {}) {
           clear(s * dx, dy, 8);
           clear(s * dx, dy, 9);
           point(s * dx, dy, 4, 0x101014);
-          point(s * dx, dy, 5, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
-          point(s * dx, dy, 6, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
+          const eyeCore = isBellChanter ? (dy === 102 && dx === 3 ? 0xc8fff8 : 0x48f0d8) : (dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan);
+          point(s * dx, dy, 5, eyeCore, 'eye_cornea');
+          point(s * dx, dy, 6, eyeCore, 'eye_cornea');
         }
       }
       // Flush contoured upper & lower orbital rims strictly inside the rounded skull profile

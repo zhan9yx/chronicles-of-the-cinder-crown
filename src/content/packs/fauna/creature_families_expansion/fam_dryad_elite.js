@@ -347,8 +347,6 @@ const DRYAD_ELITE_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.30, 0.36], ry: [-0.42, 0.42], rz: [-0.24, 0.24], bend: 0.44 }),
   neck_0: jointLimits('neck', false, { rx: [-0.42, 0.44], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.54 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.44], ry: [-0.58, 0.58], rz: [-0.28, 0.28], bend: 0.58 }),
-  ear_L: jointLimits('ear', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.18, 0.14] }),
-  ear_R: jointLimits('ear', false, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.14, 0.18] }),
   hair_0: jointLimits('tail', false, { rx: [-0.16, 0.44], ry: [-0.26, 0.26], rz: [-0.20, 0.20], bend: 0.44 }),
   hair_1: jointLimits('tail', false, { rx: [-0.20, 0.48], ry: [-0.30, 0.30], rz: [-0.22, 0.22], bend: 0.48 }),
   tail_0: jointLimits('tail', false, { rx: [-0.22, 0.32], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.36 }),
@@ -438,7 +436,8 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const isElder = look.rank === 'elder_dryad';
   const isSanctum = look.rank === 'sanctum_keeper';
-  const extraBlossoms = look.form === 'blossom_antlers' || isElder;
+  const isBlossomAntlers = look.form === 'blossom_antlers';
+  const extraBlossoms = isBlossomAntlers || isElder;
   const isAutumn = look.regional === 'autumn_amber';
   const isRiver = look.regional === 'river_moss';
 
@@ -600,7 +599,7 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
   };
 
   // 1. PELVIS ([0, 88, 0]): Regal hips, braided heartwood sash & helical bark-and-petal royal gown
-  // Materials: foliage, silk, timber (3 drawCalls)
+  // Materials: foliage, silk (2 drawCalls)
   partMat('pelvis', 'root', [0, 88, 0], [-20, 36, -18], [20, 102, 18], ({ point, sweepY }) => {
     // Solid inner structural hip & upper-skirt core (y = 64..100) — cuts internal back-face verts cleanly!
     sweepY([
@@ -619,10 +618,10 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
           if (dC <= 1.3) return { color: PAL.coreGlow, mat: 'silk' };
           if (dC <= 2.9) return { color: dC > 2.1 ? petalIvory(x, y, z) : primaryPetal(x, y, z), mat: 'silk' };
         }
-        return { color: helixRib > 0.25 ? heartwoodWarm(x, y, z) : heartwoodDark(x, y, z), mat: 'timber' };
+        return { color: helixRib > 0.25 ? heartwoodWarm(x, y, z) : heartwoodDark(x, y, z), mat: 'foliage' };
       }
       if (y <= 67) return { color: (isElder || extraBlossoms) ? primaryPetal(x, y, z) : brightLeaf(x, y, z), mat: (isElder || extraBlossoms) ? 'silk' : 'foliage' };
-      if (helixRib > 0.78) return { color: heartwoodWarm(x, y, z), mat: 'timber' };
+      if (helixRib > 0.78) return { color: heartwoodWarm(x, y, z), mat: 'foliage' };
       return leafShading(x, y, z, y > 80 ? 0.45 : 0);
     }, { pow: 2.1 });
 
@@ -711,7 +710,7 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
 
   // 3. TORSO ([0, 99, 0]): Sculpted birch waist/clavicles, helical leaf-bark bodice,
   // luminous emerald heartwood sternum core sigil & organic blossoming shoulder garlands
-  // Materials: skin_living, foliage, timber, emissive_rune, silk (5 drawCalls)
+  // Materials: skin_living, foliage, emissive_rune (3 drawCalls)
   partMat('torso', 'pelvis', [0, 99, 0], [-22, 96, -13], [22, 150, 14], ({ point, sweepY, branchRod }) => {
     sweepY([
       [98, 0, 0, 9.0, 6.2, 6.6],
@@ -727,11 +726,11 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       const neckCurve = 132 + Math.min(5.5, absX * 0.44) - (v > 0 ? Math.max(0, 3.6 - absX * 0.55) : 0);
       const isVineStrap = y >= neckCurve && y <= 140 && Math.abs(absX - 7.2) <= 1.3 && Math.abs(z) >= 3;
       if (isVineStrap) {
-        return { color: heartwoodWarm(x, y, z), mat: 'timber' };
+        return { color: heartwoodWarm(x, y, z), mat: 'foliage' };
       }
       if (y <= neckCurve && y >= 98) {
         const helix = Math.sin(y * 0.24 + angle * 3.0);
-        if (helix > 0.76) return { color: isElder ? heartwoodGold(x, y, z) : heartwoodDark(x, y, z), mat: 'timber' };
+        if (helix > 0.76) return { color: isElder ? heartwoodGold(x, y, z) : heartwoodDark(x, y, z), mat: 'foliage' };
         return leafShading(x, y, z, v > 0.2 ? 0.5 : -0.1);
       }
       if (y === 138 && v > 0.5 && absX >= 2 && absX <= 9) {
@@ -746,7 +745,7 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
         const md = Math.abs(x) * 1.15 + Math.abs(y - 124) * 0.72;
         if (md <= 4.6) {
           if (md >= 3.2) {
-            point(x, y, 9, heartwoodDark(x, y, 9), 'timber');
+            point(x, y, 9, heartwoodDark(x, y, 9), 'foliage');
           } else {
             const isCore = md <= 1.5;
             point(x, y, 9, isCore ? PAL.dewPale : PAL.coreBright, 'emissive_rune');
@@ -764,10 +763,19 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
         [s * 18.0, 139.0, -0.5, 2.2],
         [s * 20.0, 142.0, -1.6, 1.2],
       ], (x, y, z) => {
-        if (y <= 137.5) return { color: heartwoodDark(x & ~1, y & ~1, z & ~1), mat: 'timber' };
+        if (y <= 137.5) return { color: heartwoodDark(x & ~1, y & ~1, z & ~1), mat: 'foliage' };
         return leafShading(x, y, z, 0.7);
       }, 'foliage');
       paintBlossom(point, s * 14, 143, 3, 'foliage', true);
+      if (isSanctum) {
+        // Sanctum Keeper: arching vine lantern-crooks suspending glowing emerald spirit-dew orbs above shoulders
+        branchRod([[s * 16, 141, -1, 1.3], [s * 20, 148, -3, 0.9]], (x, y, z) => heartwoodWarm(x, y, z), 'foliage');
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            point(s * 20 + dx, 146 + dy, -3, dx === 0 && dy === 0 ? PAL.dewPale : PAL.coreGlow, 'emissive_rune');
+          }
+        }
+      }
       if (extraBlossoms || isSanctum) {
         paintBlossom(point, s * 18, 142, 0, 'foliage', false);
       }
@@ -776,7 +784,7 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
     // Arched living-heartwood dorsal collar curving smoothly behind neck base
     for (let x = -11; x <= 11; x += 1) {
       const yArch = Math.round(140 + 3.5 * Math.cos((x / 11) * Math.PI * 0.5));
-      point(x, yArch, -7, heartwoodWarm(x, yArch, -7), 'timber');
+      point(x, yArch, -7, heartwoodWarm(x, yArch, -7), 'foliage');
       point(x, yArch + 1, -7, brightLeaf(x, yArch + 1, -7), 'foliage');
     }
   });
@@ -897,7 +905,7 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       // Solid dark orbital backing strictly behind BOTH cornea Z layers (z = 7)
       for (let x = xLo; x <= xHi; x += 1) {
         for (let y = 163; y <= 166; y += 1) {
-          point(x, y, 7, heartwoodDark(x, y, 7), 'timber');
+          point(x, y, 7, heartwoodDark(x, y, 7), 'eyelid_skin');
         }
       }
       // Flush upper vine-lash (y = 166, z = 8..9 — NEVER overhangs +1 Z over iris!) & lower rim (y = 163)
@@ -922,7 +930,7 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Woven arched heartwood & blossom circlet crown around brow (with glowing central emerald seed gem!)
+    // Woven arched heartwood & blossom circlet crown around brow (with luminous central emerald seed gem!)
     for (let deg = 0; deg < 360; deg += 6) {
       const rad = (deg * Math.PI) / 180;
       const cxC = Math.round(Math.cos(rad) * 8.4);
@@ -931,13 +939,27 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       point(cxC, archY, czC, deg % 12 === 0 ? heartwoodDark(cxC, archY, czC) : heartwoodWarm(cxC, archY, czC), 'timber');
       point(cxC, archY + 1, czC, vineStem(cxC, archY + 1, czC), 'timber');
       if (deg % 30 === 0 && deg !== 90) {
-        point(cxC, archY + 2, czC, deg % 60 === 0 ? primaryPetal(cxC, archY + 2, czC) : petalIvory(cxC, archY + 2, czC), 'silk');
+        point(cxC, archY + 2, czC, deg % 60 === 0 ? primaryPetal(cxC, archY + 2, czC) : petalIvory(cxC, archY + 2, czC), 'foliage');
       }
     }
-    // Central brow blossom & glowing emerald seed-gem
-    paintBlossom(point, 0, 176, 10, 'silk', true);
-    point(0, 174, 10, PAL.coreGlow, 'emissive_rune');
-    point(0, 175, 11, PAL.dewPale, 'emissive_rune');
+    // Central brow blossom & luminous emerald seed-gem
+    paintBlossom(point, 0, 176, 10, 'foliage', true);
+    point(0, 174, 10, PAL.coreGlow, 'foliage');
+    point(0, 175, 11, PAL.dewPale, 'foliage');
+
+    // Slender swept pointed sylvan ears sculpted seamlessly onto head (`L = -X, R = +X`)
+    for (const s of [-1, 1]) {
+      branchRod([
+        [s * 7.6, 164.5, 0.5, 1.55],
+        [s * 10.8, 166.2, -1.0, 1.30],
+        [s * 14.0, 168.4, -2.6, 0.92],
+        [s * 16.4, 170.5, -4.0, 0.58],
+      ], (x, y, z) => ({
+        color: z >= -0.5 && Math.abs(x) >= 9 && Math.abs(x) <= 13 ? PAL.earConcha : skinBirch(x, y, z),
+        mat: 'skin_living',
+      }), 'skin_living');
+      point(s * 17, 171, -4, skinBirchWarm(s * 17, 171, -4), 'skin_living');
+    }
 
     // Soaring Royal Living-Heartwood Antler & Blossom Crown!
     // Spans x = ±44 vox (width ~1.06m), y up to 205 vox (height = 2.46m), z strictly >= -8 vox (safe for sleep!)
@@ -963,6 +985,23 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
         [s * 17.0, 198.0, 33.0, 0.65],
       ], (x, y, z) => woodShade(heartwoodWarm, x, y, z), 'timber');
 
+      // Unconditional blossom_antlers form: lush multi-tiered rose & ivory blossoms crowning every antler fork!
+      if (isBlossomAntlers) {
+        paintBlossom(point, s * 19, 190, 22, 'silk', true);
+        paintBlossom(point, s * 17, 199, 33, 'silk', false);
+        paintBlossom(point, s * 32, 196, -1, 'silk', true);
+        paintBlossom(point, s * 42, 204, -5, 'silk', false);
+      }
+      if (isElder) {
+        // Elder Dryad: radiant emerald-gold living heartwood halo arc spanning inner antler spires
+        branchRod([
+          [s * 8, 181, 4, 1.0],
+          [s * 14, 192, 4, 0.9],
+          [s * 6, 201, 4, 0.85],
+        ], (x, y, z) => woodShade(heartwoodGold, x, y, z), 'timber');
+        point(s * 6, 202, 4, PAL.dewPale, 'emissive_rune');
+      }
+
       // Tall regal upright inner crown spire (peaks at y = 205 = 2.46m!)
       branchRod([
         [s * 22.0, 186.5, 3.0, 1.12],
@@ -977,14 +1016,14 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       ], (x, y, z) => woodShade(heartwoodWarm, x, y, z), 'timber');
 
       // Lush wild rose blossoms, ivory buds, emerald leaves & luminous dew pearls across the antlers
-      paintBlossom(point, s * 15, 182, 6, 'silk', true);
-      paintBlossom(point, s * 26, 191, 3, 'silk', false);
-      paintBlossom(point, s * 19, 194, 29, 'silk', true);
-      paintBlossom(point, s * 43, 204, -5, 'silk', false);
-      paintBlossom(point, s * 21, 204, 7, 'silk', true);
+      paintBlossom(point, s * 15, 182, 6, 'foliage', true);
+      paintBlossom(point, s * 26, 191, 3, 'foliage', false);
+      paintBlossom(point, s * 19, 194, 29, 'foliage', true);
+      paintBlossom(point, s * 43, 204, -5, 'foliage', false);
+      paintBlossom(point, s * 21, 204, 7, 'foliage', true);
       if (extraBlossoms) {
-        paintBlossom(point, s * 38, 193, 6, 'silk', true);
-        paintBlossom(point, s * 34, 199, -1, 'silk', false);
+        paintBlossom(point, s * 38, 193, 6, 'foliage', true);
+        paintBlossom(point, s * 34, 199, -1, 'foliage', false);
       }
       // Emerald leaf sprigs & glowing dew droplets nestled at branch forks
       for (const [lx, ly, lz] of [
@@ -994,9 +1033,9 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
         point(lx + s, ly + 1, lz, primaryLeaf(lx + s, ly + 1, lz), 'foliage');
         point(lx, ly + 1, lz + 1, brightLeaf(lx, ly + 1, lz + 1), 'foliage');
       }
-      point(s * 25, 188, 3, PAL.dewAqua, 'emissive_rune');
-      point(s * 36, 196, -1, PAL.coreGlow, 'emissive_rune');
-      point(s * 17, 197, 33, PAL.dewPale, 'emissive_rune');
+      point(s * 25, 188, 3, PAL.dewAqua, 'foliage');
+      point(s * 36, 196, -1, PAL.coreGlow, 'foliage');
+      point(s * 17, 197, 33, PAL.dewPale, 'foliage');
     }
   });
 
@@ -1043,24 +1082,6 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
   });
-
-  // 7. SLENDER SWEPT POINTED SYLVAN EARS (`ear_L`, `ear_R`)
-  // Materials: skin_living (1 drawCall each -> 2 total)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    partMat(`ear_${side}`, 'head', [s * 7.8, 165, 0.5], [s < 0 ? -18 : 6, 161, -6], [s < 0 ? -6 : 18, 174, 4], ({ branchRod, point }) => {
-      branchRod([
-        [s * 7.6, 164.5, 0.5, 1.55],
-        [s * 10.8, 166.2, -1.0, 1.30],
-        [s * 14.0, 168.4, -2.6, 0.92],
-        [s * 16.4, 170.5, -4.0, 0.58],
-      ], (x, y, z) => ({
-        color: z >= -0.5 && Math.abs(x) >= 9 && Math.abs(x) <= 13 ? PAL.earConcha : skinBirch(x, y, z),
-        mat: 'skin_living',
-      }), 'skin_living');
-      point(s * 17, 171, -4, skinBirchWarm(s * 17, 171, -4), 'skin_living');
-    });
-  }
 
   // 8. GRACEFUL BIRCH ARMS, HELICAL HEARTWOOD BRACERS & SCULPTED 5-FINGER HANDS (`L = -X, R = +X`)
   // Materials: arm_upper -> skin_living (1 each), arm_lower -> skin_living + timber (2 each) = 6 total
@@ -1560,12 +1581,12 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     category: 'creature',
     geometryMode: 'greedy_micro_voxel',
     usesSmoothPrimitives: false,
-    declaredPrimitives: 21,
+    declaredPrimitives: 18,
     maxPrimitives: 180,
     maxVertices: 80000,
     declaredVertices: 74000,
-    maxDrawCalls: 36,
-    declaredDrawCalls: 34,
+    maxDrawCalls: 24,
+    declaredDrawCalls: 24,
     sharedMaterialKeys: Object.freeze([
       'skin_living',
       'foliage',

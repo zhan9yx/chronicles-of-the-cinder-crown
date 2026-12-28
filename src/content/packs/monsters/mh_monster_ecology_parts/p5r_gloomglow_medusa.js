@@ -625,7 +625,7 @@ function __w25bWrapHandle(buildFn, rules) {
     if (res && res.object3D && lastGrid) {
       const mKeys = lastGrid.materialKeys;
       res.object3D.traverse?.((node) => {
-        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
+        if (node && node.userData && (!node.userData.materialKey || /^matte(?:_|$)/.test(node.userData.materialKey))) {
           node.userData.materialKey = mKeys[0] || rules.fallback;
         }
       });

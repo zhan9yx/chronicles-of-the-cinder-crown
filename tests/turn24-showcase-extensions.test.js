@@ -136,11 +136,23 @@ test('Turn-24 IntelligenceTier gating exposes 5 extended cues selectively and av
     ]
   );
 
-  // High / Medium intelligent social families get all 5 including dance (plants/treants/dryads now forbid tantrum!)
-  const intelligentIds = [
+  // Camp-social intelligent families get all 5 including dance
+  const campSocialIds = [
     'cfam_goblin_camp_scavenger',
     'cfam_orc_camp_raider',
     'cfam_kobold_tunnel_scout',
+  ];
+  for (const id of campSocialIds) {
+    const tier = resolveFamilyIntelligenceTier(id);
+    assert.ok(
+      INTELLIGENCE_TIERS[tier] >= INTELLIGENCE_TIERS.Medium,
+      `${id} must be High or Medium intelligence (got ${tier})`
+    );
+    const keys = getEligibleExtendedActions(id).map((a) => a.key);
+    assert.deepEqual(keys, ['doze', 'sleep', 'dance', 'tantrum', 'flee_panic'], id);
+  }
+  // Non-camp intelligent families keep Medium/High intelligence without goblin celebrate_camp_dance
+  const intelligentNonCampIds = [
     'cfam_lizardfolk_marsh_stalker',
     'cfam_ogre_brute',
     'cfam_antfolk_worker',
@@ -154,14 +166,17 @@ test('Turn-24 IntelligenceTier gating exposes 5 extended cues selectively and av
     'cfam_troll_berserker',
     'humanoid_guard',
   ];
-  for (const id of intelligentIds) {
+  for (const id of intelligentNonCampIds) {
     const tier = resolveFamilyIntelligenceTier(id);
     assert.ok(
       INTELLIGENCE_TIERS[tier] >= INTELLIGENCE_TIERS.Medium,
       `${id} must be High or Medium intelligence (got ${tier})`
     );
     const keys = getEligibleExtendedActions(id).map((a) => a.key);
-    assert.deepEqual(keys, ['doze', 'sleep', 'dance', 'tantrum', 'flee_panic'], id);
+    assert.equal(keys.includes('doze') && keys.includes('sleep') && keys.includes('flee_panic'), true, id);
+    if (['cfam_dragonkin_sentinel', 'cfam_lizardfolk_marsh_stalker', 'humanoid_guard'].includes(id)) {
+      assert.equal(keys.includes('dance'), false, `${id} must NOT inherit goblin celebrate_camp_dance`);
+    }
   }
   // Botanical treant/dryad keep Medium/High intelligence without blind tantrum routing
   for (const id of ['cfam_treant_elder', 'cfam_dryad_warden']) {
@@ -608,11 +623,13 @@ test('AssetMuseumViewer integrates Turn-24 extended actions, eye chips, light-pr
   viewer._configurePreview(goblinHandle, false);
   const clipKeys = stageBar.state.items.map((it) => it.clipKey);
   const labels = stageBar.state.items.map((it) => it.label);
-  // All 5 extended emergent keys plus goblin clade life/social/combat keys are present without duplication
-  for (const key of ['doze', 'sleep', 'dance', 'tantrum', 'flee_panic', 'loot_rummage', 'cackle_taunt', 'bicker_quarrel', 'cower_beg', 'nimble_stab']) {
+  // Deduplicated goblin life/social/combat keys: one sleep/rest (no duplicate doze+sleep) and vivid nimble_stab
+  for (const key of ['sleep', 'dance', 'tantrum', 'flee_panic', 'loot_rummage', 'cackle_taunt', 'bicker_quarrel', 'cower_beg', 'nimble_stab']) {
     assert.ok(clipKeys.includes(key), `Goblin StageActionBar must include clipKey ${key}`);
   }
-  for (const expected of ['翻找战利品', '怪笑挑衅', '推搡争吵', '畏缩求饶', '刁钻低刺', '瞌睡', '篝火蹦跳', '气急败坏', '落荒而逃']) {
+  assert.equal(clipKeys.includes('doze') && clipKeys.includes('sleep'), false, 'doze and sleep must deduplicate into one sleep/rest button');
+  assert.ok(clipKeys.length <= 18, `Goblin StageActionBar must stay compact (got ${clipKeys.length})`);
+  for (const expected of ['翻找战利品', '怪笑挑衅', '推搡争吵', '畏缩求饶', '刁钻低刺', '篝火蹦跳', '气急败坏', '落荒而逃']) {
     assert.ok(labels.includes(expected), `Goblin StageActionBar must include ${expected}`);
   }
   assert.ok(viewer._anatomicalStabilizer instanceof ShowcaseAnatomicalStabilizer);

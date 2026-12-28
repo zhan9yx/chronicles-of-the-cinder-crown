@@ -419,21 +419,36 @@ impl LandformField {
 
         // Collect neighboring instance indices once so any secondary apron smoothly yields
         // when approaching another primary landform's inner edifice/rim (`r <= 0.54 R -> 0.0`).
-        let mut nearby_indices = [0usize; 32];
-        let mut nearby_len = 0usize;
+        // Stay allocation-free up to 32 nearby instances, spilling into a deterministic `Vec`
+        // with no cap so dense overlapping geological features are never silently truncated.
+        const INLINE_NEARBY_CAP: usize = 32;
+        let mut inline_indices = [0usize; INLINE_NEARBY_CAP];
+        let mut inline_len = 0usize;
+        let mut overflow_indices: Vec<usize> = Vec::new();
         for neighbor in neighbors(region) {
             let Some(indices) = self.by_region.get(&neighbor) else {
                 continue;
             };
             for &index in indices {
-                if nearby_len < nearby_indices.len() {
-                    nearby_indices[nearby_len] = index;
-                    nearby_len += 1;
+                if overflow_indices.is_empty() && inline_len < INLINE_NEARBY_CAP {
+                    inline_indices[inline_len] = index;
+                    inline_len += 1;
+                } else {
+                    if overflow_indices.is_empty() {
+                        overflow_indices.reserve(inline_len + indices.len());
+                        overflow_indices.extend_from_slice(&inline_indices[..inline_len]);
+                    }
+                    overflow_indices.push(index);
                 }
             }
         }
+        let nearby_indices: &[usize] = if overflow_indices.is_empty() {
+            &inline_indices[..inline_len]
+        } else {
+            &overflow_indices
+        };
 
-        for &index in &nearby_indices[..nearby_len] {
+        for &index in nearby_indices {
             let instance = &self.instances[index];
             let Some((w_raw, mut s)) = eval_instance_secondary_geomorphology(instance, at_xz_m) else {
                 continue;
@@ -441,7 +456,7 @@ impl LandformField {
             // Damp this instance's secondary apron smoothly to 0 inside any OTHER primary
             // landform's core (`r <= 0.54 R`), protecting every caldera/crater rim cleanly.
             let mut foreign_clear = 1.0_f64;
-            for &other_idx in &nearby_indices[..nearby_len] {
+            for &other_idx in nearby_indices {
                 if other_idx == index {
                     continue;
                 }

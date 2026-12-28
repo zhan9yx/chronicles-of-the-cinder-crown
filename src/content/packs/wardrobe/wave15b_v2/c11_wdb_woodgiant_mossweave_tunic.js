@@ -11,7 +11,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const MOSS_ID = 'c11_wdb_woodgiant_mossweave_tunic';
 const U = 0.01;
 const MOSS_MATS = Object.freeze(['fabric', 'timber', 'foliage', 'silk']);
-const MOSS_BONES = Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']);
+const MOSS_BONES = Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']);
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -37,7 +37,7 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: MOSS_BONES,
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
@@ -61,10 +61,52 @@ function barkShade(x, y, z) {
   return 0.86 + k * 0.07;
 }
 
+// Reference HeroBody torso rings (cm): [y, cz, bodyRx, bodyFront, bodyBack]
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0.0, 15.9, 8.4, 9.7],
+  [94, -0.1, 17.1, 8.9, 10.0],
+  [99, -0.5, 15.4, 9.0, 8.7],
+  [104, -0.6, 14.1, 8.6, 7.8],
+  [110, -1.0, 14.7, 9.4, 8.1],
+  [117, -1.3, 16.5, 10.4, 8.5],
+  [126, -1.4, 18.7, 12.1, 9.5],
+  [134, -1.5, 19.2, 12.0, 10.0],
+  [140, -1.2, 18.6, 10.7, 9.1],
+  [144, -1.3, 16.05, 8.8, 7.9],
+  [147, -1.5, 10.3, 6.9, 6.0],
+]);
+
+// Right-side (+X) reference HeroBody arm rings (cm): [y, cxR, cz, armRx, armFront, armBack]
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  for (let i = 1; i < rings.length; i += 1) {
+    const b = rings[i];
+    if (cy <= b[0]) {
+      const a = rings[i - 1];
+      const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+      return a.map((v, idx) => (idx === 0 ? cy : v + (b[idx] - v) * t));
+    }
+  }
+  return rings[rings.length - 1];
+}
+
 function buildMossVoxels(moss, lichen, bark, bloom) {
   const mossDeep = adjustTone(moss, 0.72);
-  const cx = -0.5;
-  const cz = -1.0;
+  const cxAnchor = -0.5;
+  const czAnchor = -1.0;
   const dict = new Map();
 
   const record = (x, y, z, col, material, bone, region) => {
@@ -83,57 +125,106 @@ function buildMossVoxels(moss, lichen, bark, bloom) {
     });
   };
 
-  for (let y = 94; y <= 148; y += 1) {
+  const torsoPow = 2.42;
+  const armPow = 2.25;
+
+  // Tailored mossweave tunic bodice (y=94..145) with vine sash, bark rib plates & serrated leaf hem
+  for (let y = 94; y <= 145; y += 1) {
+    const [, cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
     const isSkirt = y <= 101;
     const isBelt = y >= 102 && y <= 106;
-    let rx = 19.6;
-    let rz = 11.8;
-    if (isSkirt) {
-      const f = (101 - y) / 7;
-      rx = 20.8 + f * 2.8;
-      rz = 12.8 + f * 2.2;
-    } else if (isBelt) {
-      rx = 20.0;
-      rz = 12.5;
-    } else if (y >= 140) {
-      const f = (y - 140) / 8;
-      rx = 22.0 - f * 7.2;
-      rz = 14.2 - f * 3.4;
+    const bone = y <= 115 ? 'spine' : 'chest';
+
+    let clearX = 1.15;
+    let clearF = 1.25;
+    let clearB = 1.30;
+    const wall = isBelt ? 1.15 : 1.04;
+
+    if (y <= 95) {
+      clearX = 2.15;
+      clearF = 1.40;
+      clearB = 2.55;
+    } else if (y <= 98) {
+      clearX = 1.85;
+      clearF = 1.40;
+      clearB = 2.25;
+    } else if (y <= 115) {
+      clearX = 1.68;
+      clearF = 1.55;
+      clearB = 1.65;
+    } else if (y <= 128) {
+      clearX = 1.12;
+      clearF = 1.28;
+      clearB = 1.35;
     } else {
-      const f = (y - 106) / 34;
-      rx = 20.2 + f * 2.6;
-      rz = 12.8 + f * 1.8;
+      clearX = 1.02;
+      clearF = 1.05;
+      clearB = 1.20;
     }
 
-    const wall = 2.0;
-    const bone = y <= 115 ? 'spine' : 'chest';
-    for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
-      for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
+    const rxIn = bodyRx + clearX;
+    const rxOut = rxIn + wall;
+    const baseInF = bodyFront + clearF;
+    const baseInB = bodyBack + clearB;
+
+    for (let x = Math.floor(-rxOut - 1); x <= Math.ceil(rxOut + 1); x += 1) {
+      const dx = x + 0.5;
+      const ax = Math.abs(dx);
+      const spineW = Math.max(0, 1 - (ax / 21.5) ** 2);
+      const chestW = Math.max(0, 1 - (ax / 17.5) ** 2);
+
+      const isMidBelly = y >= 99 && y <= 107;
+      const frontBoost = (y <= 115)
+        ? (isMidBelly ? 3.5 : y >= 108 ? 2.45 : 1.5) * spineW
+        : (y <= 125 ? 1.5 * chestW : 0);
+      const backBoost = (y <= 115)
+        ? (y <= 98 ? 2.4 : y <= 107 ? 2.6 : 2.35) * spineW
+        : (y <= 129 ? 2.0 * chestW : y <= 138 ? 1.5 * chestW : 0);
+
+      const inF = baseInF + frontBoost;
+      const outF = inF + wall;
+      const inB = baseInB + backBoost;
+      const outB = inB + wall;
+
+      for (let z = Math.floor(cz - outB - 1); z <= Math.ceil(cz + outF + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const rInZ = dz >= 0 ? inF : inB;
+        const rOutZ = dz >= 0 ? outF : outB;
+
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+        if ((ax / rxOut) ** torsoPow + nzO ** torsoPow > 1.0) continue;
+        if ((ax / rxIn) ** torsoPow + nzI ** torsoPow < 1.0) continue;
+
+        // Serrated leaf-petal hem at lower edge (y=94..95) + arched rear vent for Tiefling/pelvis clearance
         const ang = Math.atan2(dz, dx);
-        const rib = Math.sin(ang * 12) * 0.4;
-        const out = (dx / (rx + rib)) ** 2 + (dz / (rz + rib * 0.6)) ** 2;
-        const inn = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
-        if (out > 1.0 || inn < 1.0) continue;
+        const petalNotch = Math.abs(Math.sin(ang * 6)) > 0.72;
+        if (y === 94 && petalNotch) continue;
+        if (y <= 95 && dz < -6.0 && ax <= (y === 94 ? 13.0 : 10.0)) continue;
+        if (y <= 98 && dz < -6.0 && ax <= 3.6) continue;
+        // Wide armholes & lower waist arm channels clearing all 12 races + 4 poses
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 131) / 16);
+          const zLoArm = -8.5 - armArch * 1.4;
+          const zHiArm = 7.0 + armArch * 1.5;
+          const maxSideX = y <= 122 ? 15.2 : (y >= 143 ? 13.8 : Math.min(16.2, bodyRx - 2.4));
+          if (ax > maxSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        if (y >= 94 && y <= 115 && ax > 15.2 && dz > -7.2 && dz < 3.6) continue;
+        // Deep scoop neck clearing throat & jaw
+        if (y >= 141 && ax < 8.6 && dz > -5.5 && dz < 6.5) continue;
+        if (y >= 136 && dz > 3.0 && ax < (y - 134) * 0.85) continue;
 
-        // Serrated hanging leaf-petal hem
-        const petalFloor = 80 + Math.abs(Math.sin(ang * 6)) * 6.5;
-        if (isSkirt && y < petalFloor) continue;
-        // Wide sleeveless armholes
-        if (y >= 115 && y <= 144 && Math.abs(dx) > 15.0 && z >= -10 && z <= 7) continue;
-        // Deep scoop neck
-        if (y >= 142 && Math.abs(dx) < 17.5 && z >= -8 && z <= 5) continue;
-
-        const reg = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        const reg = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : 'ABDOMEN';
         if (isBelt) {
-          const clasp = dz > 7 && Math.abs(dx) <= 2.4;
+          const clasp = dz > 6 && ax <= 2.4;
           record(x, y, z, clasp ? bloom : bark, clasp ? 'silk' : 'timber', bone, reg);
           continue;
         }
         const isVine = !isSkirt && Math.abs((y - 126) - dx * 0.6) <= 1.7;
-        const isBarkPlate = y >= 116 && y <= 134 && Math.abs(dx) > 11 && (y % 4 !== 0);
-        const isLichenEdge = y <= petalFloor + 2.5 || Math.sin(x * 0.7 + y * 0.5) > 0.62;
+        const isBarkPlate = y >= 116 && y <= 134 && ax > 11 && (y % 4 !== 0);
+        const isLichenEdge = y <= 96 || Math.sin(x * 0.7 + y * 0.5) > 0.62;
 
         if (isVine) {
           const isBlossom = (Math.round(x) + y) % 5 === 0;
@@ -149,83 +240,117 @@ function buildMossVoxels(moss, lichen, bark, bloom) {
     }
   }
 
-  // Layered leaf-cap shoulder mantles arching cleanly above both deltoids
+  // Chest-bound layered leaf-cap shoulder mantles (y=146..147) + fitted mossweave sleeves
   for (const side of [-1, 1]) {
     const tag = side < 0 ? 'L' : 'R';
-    for (let y = 146; y <= 150; y += 1) {
-      const f = (150 - y) / 6;
-      const sx = cx + side * (17.5 + f * 6.5);
-      for (let dz = -6; dz <= 5; dz += 1) {
-        if (dz * dz > (6.5 - f * 1.2) ** 2 + 8) continue;
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const px = Math.round(sx + dx);
-          const pz = Math.round(cz + dz);
-          // Skip interior body overlap on lower cap rim
-          if (y === 144 && Math.abs(px - cx) < 20.5 && pz >= -7 && pz <= 4) continue;
-          const isVeined = Math.abs(dz) <= 1 || y === 144;
-          const bone = Math.abs(px - cx) <= 17.5 ? 'chest' : `shoulder.${tag}`;
-          const reg = bone === 'chest' ? (pz < -1 ? 'BACK' : 'CHEST') : `UPPER_ARM_${tag}`;
-          record(px, y, pz, isVeined ? lichen : bark, isVeined ? 'foliage' : 'timber', bone, reg);
+    for (let k = 0; k <= 5; k += 1) {
+      const px = Math.round(cxAnchor + side * (12.8 + k * 0.95));
+      for (let dz = -5; dz <= 3; dz += 1) {
+        const pz = Math.round(czAnchor + dz);
+        const topY = Math.abs(dz) <= 2 ? 147 : 146;
+        for (let py = 146; py <= topY; py += 1) {
+          const isVeined = Math.abs(dz) <= 1 || py === 147;
+          record(px, py, pz, isVeined ? lichen : bark, isVeined ? 'foliage' : 'timber', 'chest', pz < -1 ? 'BACK' : 'CHEST');
         }
       }
     }
-    // Anchor shoulder leaf mantle cleanly onto outer front/back torso shell (outside chest/arm bounds)
-    for (let ay = 136; ay <= 145; ay += 1) {
-      for (const tx of [14, 15, 16]) {
-        record(cx + side * tx, ay, 8, bark, 'timber', 'chest', 'CHEST');
-        record(cx + side * tx, ay, 9, lichen, 'foliage', 'chest', 'CHEST');
-        record(cx + side * tx, ay, -11, bark, 'timber', 'chest', 'BACK');
-        record(cx + side * tx, ay, -12, lichen, 'foliage', 'chest', 'BACK');
-      }
-    }
-    for (let az = -11; az <= 8; az += 1) {
-      record(cx + side * 16, 145, az, bark, 'timber', 'chest', az < -1 ? 'BACK' : 'CHEST');
-      record(cx + side * 17, 145, az, lichen, 'foliage', 'chest', az < -1 ? 'BACK' : 'CHEST');
-    }
-    for (let xAbs = 16; xAbs <= 20; xAbs += 1) {
-      record(cx + side * xAbs, 145, -1, bark, 'timber', 'chest', 'CHEST');
-      record(cx + side * xAbs, 145, -2, bark, 'timber', 'chest', 'BACK');
-    }
-    for (const zf of [8, 9, 10]) {
-      record(cx + side * 14, 136, zf, bark, 'timber', 'chest', 'CHEST');
-    }
-    for (const zb of [-10, -11, -12, -13]) {
-      record(cx + side * 14, 136, zb, bark, 'timber', 'chest', 'BACK');
+    // Anchor leaf mantle cleanly to outer front/back chest rim (outside HeroBody chest & armhole)
+    for (let ay = 142; ay <= 145; ay += 1) {
+      record(cxAnchor + side * 14, ay, 6, bark, 'timber', 'chest', 'CHEST');
+      record(cxAnchor + side * 14, ay, -9, bark, 'timber', 'chest', 'BACK');
     }
 
-    // Fitted mossweave sleeves on upperArm and forearm with bark/lichen wrist cuffs
+    // Fitted mossweave sleeves on upperArm (y=113..139) and forearm with bark cuffs (y=103..112)
     const uBone = `upperArm.${tag}`;
     const fBone = `forearm.${tag}`;
     const uReg = `UPPER_ARM_${tag}`;
     const fReg = `FOREARM_${tag}`;
-    for (let y = 112; y <= 138; y += 1) {
-      const t = (138 - y) / 26;
-      const sx = side < 0 ? -23.0 - t * 4.8 : 22.0 + t * 4.8;
-      const sz = -2.0;
-      const rIn = 7.4;
-      const rOut = 9.0;
-      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x += 1) {
-        if (side < 0 && x > -22) continue;
-        if (side > 0 && x < 21) continue;
-        for (let z = -12; z <= 10; z += 1) {
-          const d = Math.hypot(x - sx, z - sz);
-          if (d > rOut || d < rIn) continue;
-          const isBand = (y === 138 || y === 126 || y === 112);
+
+    for (let y = 113; y <= 139; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * side;
+      const cz = armCz;
+
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const midArmEase = (y >= 124 && y <= 132) ? 0.35 : 0;
+      const inRxLatBase = armRx + 1.85 + elbowEase * 0.35;
+      const inRxLatRear = armRx + 2.02 + elbowEase + midArmEase;
+      const inRxMed = armRx + 1.00;
+      const inFront = armFront + 0.90;
+      const inBackBase = armBack + 1.65;
+      const inBackOuter = armBack + 2.00 + elbowEase * 0.45 + midArmEase * 0.5;
+      const wall = 1.02;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * side >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          if ((worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0) continue;
+          if (dx * side < -armRx * 0.35 && worldAbsX < 22.6) continue;
+          if (worldAbsX < torsoRx + 2.3 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+
+          const isBand = (y === 138 || y === 126 || y === 113);
           record(x, y, z, isBand ? lichen : moss, isBand ? 'foliage' : 'fabric', uBone, uReg);
         }
       }
     }
-    for (let y = 102; y <= 111; y += 1) {
-      const t = (111 - y) / 9;
-      const sx = side < 0 ? -27.5 - t * 1.5 : 26.5 + t * 1.5;
-      const sz = -2.0 + t * 2.0;
-      const isCuff = y <= 104;
-      const rIn = 6.2;
-      const rOut = isCuff ? 7.9 : 7.6;
-      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x += 1) {
-        for (let z = -11; z <= 10; z += 1) {
-          const d = Math.hypot(x - sx, z - sz);
-          if (d > rOut || d < rIn) continue;
+
+    for (let y = 103; y <= 112; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const tLow = (112 - y) / 9;
+      const elbowTop = y >= 110 ? 0.65 : 0;
+      const cx = (armCxR + tLow * 0.35) * side;
+      const cz = armCz + tLow * 1.1;
+
+      const isCuff = y <= 105;
+      const npcAntSweep = tLow * tLow * 1.1 + tLow * 1.25;
+      const inRxLatBase = armRx + 1.95 + elbowTop + tLow * 0.35;
+      const inRxLatRear = armRx + 2.15 + elbowTop + tLow * 0.35;
+      const inRxMed = armRx + 1.25;
+      const inFront = armFront + 1.25 + elbowTop * 0.9 + npcAntSweep;
+      const inBackBase = armBack + 1.80;
+      const inBackOuter = armBack + 2.05;
+      const wall = isCuff ? 1.10 : 1.02;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * side >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+          if (Math.abs(x + 0.5) < 23.5) continue;
+
           record(x, y, z, isCuff ? bark : mossDeep, isCuff ? 'timber' : 'fabric', fBone, fReg);
         }
       }

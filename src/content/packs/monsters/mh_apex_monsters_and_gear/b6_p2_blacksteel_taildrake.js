@@ -262,8 +262,9 @@ export const APEX_DRAKE_MOTION_PROFILE = Object.freeze({
   windup: 0.38,
   strike: 0.15,
   recovery: 0.42,
-  anatomicalPreset: 'digitigrade_biped',
-  bendSign: -1,
+  anatomicalPreset: 'humanoid',
+  speciesId: 'humanoid_standard',
+  bendSign: 1,
   eyeProfile: EYE_PROFILE,
   intelligenceTier: INTELLIGENCE_TIER,
   attackStyle: ATTACK_STYLE,
@@ -293,6 +294,12 @@ export const APEX_DRAKE_JOINT_LIMITS = Object.freeze({
   tail_2: jointLimits('tail_2', false, { rx: [-0.24, 0.28], ry: [-0.34, 0.34], rz: [-0.12, 0.12] }),
   arm_L: jointLimits('arm_L', false, { rx: [-0.48, 0.52], ry: [-0.3, 0.3], rz: [-0.3, 0.3] }),
   arm_R: jointLimits('arm_R', false, { rx: [-0.48, 0.52], ry: [-0.3, 0.3], rz: [-0.3, 0.3] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.72, 0.68], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.96], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.72, 0.68], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.96], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
 });
 
 // Apex bipedal brute-wyvern axial profile [z, centreY, rx, ry] from high-cocked clubtail (-56) to jaw (+44)
@@ -317,7 +324,8 @@ const FIT_FRAME = Object.freeze({
 
 export const APEX_DRAKE_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'digitigrade_biped',
+  preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -540,20 +548,31 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const resolveMat = (matOrOpts, fallback = 'scale') => {
+      if (typeof matOrOpts === 'string') return matOrOpts;
+      if (typeof matOrOpts === 'number' && matOrOpts !== 1) return matOrOpts;
+      if (matOrOpts && typeof matOrOpts === 'object') {
+        const inner = matOrOpts.material ?? matOrOpts.mat;
+        if (typeof inner === 'string') return inner;
+        if (typeof inner === 'number' && inner !== 1) return inner;
+      }
+      return fallback;
+    };
     const clear = (x, y, z) => {
       if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
       else g.set(x - a, y - b, z - c, 0);
     };
-    const point = (x, y, z, color, mat = 1) => {
-      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    const point = (x, y, z, color, mat = 'scale') => {
+      if (color != null) g.set(x - a, y - b, z - c, color, resolveMat(mat, 'scale'));
     };
-    const rod = (nodes, color, mat = 1) => {
+    const rod = (nodes, color, mat = 'scale') => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 },
+        { color, material: resolveMat(mat, 'scale'), stepsPerSeg: 44 },
       );
     };
-    const loft = (profile, from, to, colorFn, mat = 1) => {
+    const loft = (profile, from, to, colorFn, matOrOpts = 'scale') => {
+      const mat = resolveMat(matOrOpts, 'scale');
       const z0 = Math.min(from, to);
       const z1 = Math.max(from, to);
       for (let z = z0; z <= z1; z++) {
@@ -568,7 +587,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
             if (d > 1) continue;
             const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
             if (res == null) continue;
-            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], resolveMat(res[1], mat));
             else g.set(x - a, y - b, z - c, res, mat);
           }
         }
@@ -697,22 +716,22 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // --------------------------------------------------------------------------
   for (const [side, s] of [['L', -1], ['R', 1]]) {
     const sx = s * 11;
-    const zHip = -5;
-    const zKnee = -8;
-    const zFoot = -3;
+    const zHip = -6;
+    const zKnee = -3;
+    const zFoot = -6;
 
-    // Massive armored brute-wyvern thigh
+    // Massive armored brute-wyvern thigh angling forward into +Z knee
     part(
       `leg_${side}_upper`,
       'pelvis',
       [sx, 27, zHip],
-      [evenLo(sx - 6), evenLo(13), evenLo(zKnee - 6)],
-      [sx + 6, 34, zHip + 6],
+      [evenLo(sx - 6), evenLo(13), evenLo(zHip - 6)],
+      [sx + 6, 34, zKnee + 6],
       ({ rod }) => {
         rod(
           [
             [sx, 28, zHip, 5.4],
-            [sx + s, 21, zHip - 1, 4.6],
+            [sx + s, 21, zHip + 1.5, 4.6],
             [sx + s, 15, zKnee, 3.8],
           ],
           (x, y) => (y >= 22 ? PAL.steelBlack : PAL.steelDark)
@@ -720,13 +739,13 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       }
     );
 
-    // Steel-plated lower shin & ankle greave
+    // Steel-plated lower shin & ankle greave sweeping cleanly down from forward knee to foot
     part(
       `leg_${side}_lower`,
       `leg_${side}_upper`,
       [sx + s, 15, zKnee],
-      [evenLo(sx + s - 5), evenLo(4), evenLo(zKnee - 5)],
-      [sx + s + 5, 19, zFoot + 5],
+      [evenLo(sx + s - 5), evenLo(4), evenLo(zFoot - 5)],
+      [sx + s + 5, 19, zKnee + 5],
       ({ rod }) => {
         rod(
           [

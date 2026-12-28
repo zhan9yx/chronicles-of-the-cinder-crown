@@ -1742,3 +1742,298 @@ fn flatten_bone_quats(quats: &BTreeMap<String, [f32; 4]>) -> (Vec<String>, Vec<[
     }
     (names, rots)
 }
+
+// ============================================================================
+// W6-2: Humanoid Life, Craft & Social Posture Transition Specs
+// ============================================================================
+
+const SUPPRESS_BASE_LOCO: &[&str] = &["base_locomotion"];
+const SUPPRESS_COMBAT_UPPER: &[&str] = &["upper_combat_weapon", "upper_combat_magic"];
+const SUPPRESS_LOCO_AND_COMBAT: &[&str] = &[
+    "base_locomotion",
+    "upper_combat_weapon",
+    "upper_combat_magic",
+];
+const SUPPRESS_NONE: &[&str] = &[];
+
+/// Safe transition durations, blend masks, and ROM-clamped joint targets for 8 core
+/// humanoid life/craft/social postures.
+pub const HUMANOID_LIFE_POSTURE_SPECS: [crate::motion_v2::types::HumanoidLifePostureSpec; 8] = [
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "sit_chair",
+        blend_in_ms: 360,
+        blend_out_ms: 320,
+        interruptible: true,
+        required_anchor: Some("seat"),
+        mask: crate::motion_v2::types::HumanoidPostureMask::FullBody,
+        pelvis_drop_m: 0.42,
+        pelvis_pitch_rad: 0.04,
+        spine_pitch_rad: -0.02,
+        knee_rx_rad: 1.48,
+        elbow_l_rx_rad: -0.62,
+        elbow_r_rx_rad: -0.62,
+        suppressed_layers: SUPPRESS_LOCO_AND_COMBAT,
+    },
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "sit_ground",
+        blend_in_ms: 480,
+        blend_out_ms: 420,
+        interruptible: true,
+        required_anchor: None,
+        mask: crate::motion_v2::types::HumanoidPostureMask::FullBody,
+        pelvis_drop_m: 0.78,
+        pelvis_pitch_rad: 0.10,
+        spine_pitch_rad: 0.08,
+        knee_rx_rad: 1.88,
+        elbow_l_rx_rad: -0.46,
+        elbow_r_rx_rad: -0.46,
+        suppressed_layers: SUPPRESS_LOCO_AND_COMBAT,
+    },
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "lean_wall",
+        blend_in_ms: 340,
+        blend_out_ms: 280,
+        interruptible: true,
+        required_anchor: Some("wall"),
+        mask: crate::motion_v2::types::HumanoidPostureMask::StandingLean,
+        pelvis_drop_m: 0.05,
+        pelvis_pitch_rad: -0.10,
+        spine_pitch_rad: -0.06,
+        knee_rx_rad: 0.22,
+        elbow_l_rx_rad: -1.12,
+        elbow_r_rx_rad: -1.06,
+        suppressed_layers: SUPPRESS_BASE_LOCO,
+    },
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "sleep_bed",
+        blend_in_ms: 620,
+        blend_out_ms: 520,
+        interruptible: true,
+        required_anchor: Some("bed"),
+        mask: crate::motion_v2::types::HumanoidPostureMask::RecumbentBed,
+        pelvis_drop_m: 0.74,
+        pelvis_pitch_rad: -1.50,
+        spine_pitch_rad: 0.02,
+        knee_rx_rad: 0.22,
+        elbow_l_rx_rad: -0.42,
+        elbow_r_rx_rad: -0.38,
+        suppressed_layers: SUPPRESS_LOCO_AND_COMBAT,
+    },
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "smith_hammer",
+        blend_in_ms: 240,
+        blend_out_ms: 240,
+        interruptible: true,
+        required_anchor: Some("anvil"),
+        mask: crate::motion_v2::types::HumanoidPostureMask::UpperBodyOnly,
+        pelvis_drop_m: 0.06,
+        pelvis_pitch_rad: 0.08,
+        spine_pitch_rad: 0.16,
+        knee_rx_rad: 0.18,
+        elbow_l_rx_rad: -0.94,
+        elbow_r_rx_rad: -1.28,
+        suppressed_layers: SUPPRESS_COMBAT_UPPER,
+    },
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "cook_stir",
+        blend_in_ms: 260,
+        blend_out_ms: 240,
+        interruptible: true,
+        required_anchor: Some("hearth"),
+        mask: crate::motion_v2::types::HumanoidPostureMask::UpperBodyOnly,
+        pelvis_drop_m: 0.03,
+        pelvis_pitch_rad: 0.05,
+        spine_pitch_rad: 0.14,
+        knee_rx_rad: 0.08,
+        elbow_l_rx_rad: -0.78,
+        elbow_r_rx_rad: -1.10,
+        suppressed_layers: SUPPRESS_COMBAT_UPPER,
+    },
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "play_lute",
+        blend_in_ms: 280,
+        blend_out_ms: 260,
+        interruptible: true,
+        required_anchor: None,
+        mask: crate::motion_v2::types::HumanoidPostureMask::SeatedUpperOverlay,
+        pelvis_drop_m: 0.0,
+        pelvis_pitch_rad: 0.02,
+        spine_pitch_rad: 0.06,
+        knee_rx_rad: 0.06,
+        elbow_l_rx_rad: -1.42,
+        elbow_r_rx_rad: -1.26,
+        suppressed_layers: SUPPRESS_NONE,
+    },
+    crate::motion_v2::types::HumanoidLifePostureSpec {
+        action_id: "carry_crate",
+        blend_in_ms: 260,
+        blend_out_ms: 220,
+        interruptible: true,
+        required_anchor: None,
+        mask: crate::motion_v2::types::HumanoidPostureMask::UpperBodyOnly,
+        pelvis_drop_m: 0.04,
+        pelvis_pitch_rad: 0.04,
+        spine_pitch_rad: -0.06,
+        knee_rx_rad: 0.12,
+        elbow_l_rx_rad: -1.36,
+        elbow_r_rx_rad: -1.36,
+        suppressed_layers: SUPPRESS_COMBAT_UPPER,
+    },
+];
+
+/// Return all 8 canonical humanoid life, craft, and social posture transition specs.
+pub fn humanoid_life_posture_specs()
+-> &'static [crate::motion_v2::types::HumanoidLifePostureSpec] {
+    &HUMANOID_LIFE_POSTURE_SPECS
+}
+
+/// Look up a humanoid life/craft/social posture transition spec by canonical action ID.
+pub fn resolve_humanoid_life_posture(
+    action_id: &str,
+) -> Option<crate::motion_v2::types::HumanoidLifePostureSpec> {
+    let key = action_id.trim().to_ascii_lowercase();
+    HUMANOID_LIFE_POSTURE_SPECS
+        .iter()
+        .copied()
+        .find(|s| s.action_id == key)
+}
+
+/// Evaluate a humanoid life/craft/social posture into a validated `MotionPoseFrameV2`
+/// honoring smooth blend-in envelopes and strict elbow (`<= 0`) / knee (`>= 0`) ROM bounds.
+pub fn evaluate_humanoid_life_posture(
+    action_id: &str,
+    sim_ms: u64,
+    ground_y_m: f32,
+    anchor_y_m: Option<f32>,
+) -> Result<MotionPoseFrameV2, MotionV2Error> {
+    let spec = resolve_humanoid_life_posture(action_id)
+        .ok_or_else(|| MotionV2Error::UnknownActivity(action_id.to_string()))?;
+    if !ground_y_m.is_finite() {
+        return Err(MotionV2Error::InvalidVector {
+            field: "ground_y_m".to_string(),
+        });
+    }
+    let blend_ms = spec.blend_in_ms.max(1) as f32;
+    let w = smoothstep((sim_ms as f32 / blend_ms).min(1.0));
+    let t_sec = sim_ms as f32 / 1000.0;
+    let breath = (t_sec * 0.30 * 2.0 * PI).sin() * 0.015;
+    let work_osc = match spec.action_id {
+        "smith_hammer" => (t_sec * 1.8 * 2.0 * PI).sin() * 0.28,
+        "cook_stir" => (t_sec * 1.1 * 2.0 * PI).sin() * 0.14,
+        "play_lute" => (t_sec * 2.2 * 2.0 * PI).sin() * 0.10,
+        _ => 0.0,
+    };
+
+    let base_hip_y = 0.90_f32;
+    let target_pelvis_y = match anchor_y_m {
+        Some(ay) if ay.is_finite() && matches!(spec.action_id, "sit_chair" | "sleep_bed") => ay,
+        _ => ground_y_m + (base_hip_y - spec.pelvis_drop_m),
+    };
+    let dy = (target_pelvis_y - base_hip_y) * w;
+    let root_delta_m = [0.0, dy, 0.0];
+
+    let knee_rx = (spec.knee_rx_rad * w).clamp(0.0, 2.3038);
+    let thigh_rx = match spec.action_id {
+        "sit_chair" | "sit_ground" => (-knee_rx * 0.96).clamp(-1.75, 0.85),
+        "sleep_bed" => -0.12 * w,
+        _ => -0.52 * knee_rx,
+    };
+    let elbow_l_rx = (spec.elbow_l_rx_rad * w).clamp(-2.3562, 0.0);
+    let elbow_r_rx = ((spec.elbow_r_rx_rad + work_osc) * w).clamp(-2.3562, 0.0);
+
+    let mut eulers = BTreeMap::new();
+    eulers.insert("pelvis".to_string(), [spec.pelvis_pitch_rad * w, 0.0, 0.0]);
+    eulers.insert(
+        "spine".to_string(),
+        [spec.spine_pitch_rad * w + breath * 0.4, 0.0, 0.0],
+    );
+    eulers.insert("chest".to_string(), [breath, 0.0, 0.0]);
+    eulers.insert("neck".to_string(), [0.04 * w, 0.0, 0.0]);
+    eulers.insert("head".to_string(), [0.02 * w, 0.0, 0.0]);
+    eulers.insert("upperArm.L".to_string(), [-0.36 * w, 0.0, -0.12 * w]);
+    eulers.insert("upperArm.R".to_string(), [-0.36 * w + work_osc * 0.4, 0.0, 0.12 * w]);
+    eulers.insert("forearm.L".to_string(), [elbow_l_rx, 0.0, 0.0]);
+    eulers.insert("forearm.R".to_string(), [elbow_r_rx, 0.0, 0.0]);
+    for side in ["L", "R"] {
+        eulers.insert(format!("thigh.{side}"), [thigh_rx, 0.0, 0.0]);
+        eulers.insert(format!("shin.{side}"), [knee_rx, 0.0, 0.0]);
+        let foot_rx = if spec.action_id == "sleep_bed" {
+            0.18 * w
+        } else {
+            (-(thigh_rx + knee_rx)).clamp(-0.85, 0.85)
+        };
+        eulers.insert(format!("foot.{side}"), [foot_rx, 0.0, 0.0]);
+    }
+
+    let quats = eulers_to_quaternions(&eulers);
+    let (bone_names, local_rotations) = flatten_bone_quats(&quats);
+    let support_y = target_pelvis_y;
+    let contacts = vec![
+        ContactResult {
+            contact_id: "foot_L_sole".to_string(),
+            bone_name: "foot.L".to_string(),
+            grounded: spec.action_id != "sleep_bed",
+            weight: if spec.action_id == "sleep_bed" { 0.0 } else { 1.0 },
+            target_world_m: [-0.10, ground_y_m, 0.0],
+            solved_world_m: [-0.10, ground_y_m, 0.0],
+            residual_m: 0.0,
+            slip_m: 0.0,
+        },
+        ContactResult {
+            contact_id: "foot_R_sole".to_string(),
+            bone_name: "foot.R".to_string(),
+            grounded: spec.action_id != "sleep_bed",
+            weight: if spec.action_id == "sleep_bed" { 0.0 } else { 1.0 },
+            target_world_m: [0.10, ground_y_m, 0.0],
+            solved_world_m: [0.10, ground_y_m, 0.0],
+            residual_m: 0.0,
+            slip_m: 0.0,
+        },
+        ContactResult {
+            contact_id: spec.required_anchor.unwrap_or("pelvis_support").to_string(),
+            bone_name: "pelvis".to_string(),
+            grounded: w >= 0.999,
+            weight: w,
+            target_world_m: [0.0, support_y, 0.0],
+            solved_world_m: [0.0, base_hip_y + dy, 0.0],
+            residual_m: if w >= 0.999 {
+                (base_hip_y + dy - support_y).abs()
+            } else {
+                0.0
+            },
+            slip_m: 0.0,
+        },
+    ];
+
+    let max_contact_residual_m = contacts
+        .iter()
+        .map(|c| c.residual_m)
+        .fold(0.0_f32, f32::max);
+    let frame = MotionPoseFrameV2 {
+        schema_version: MOTION_V2_SCHEMA_VERSION,
+        sim_ms,
+        root_delta_m,
+        bone_names,
+        local_rotations,
+        contacts,
+        events: vec![MotionEvent {
+            kind: "humanoid_life_posture".to_string(),
+            sim_ms,
+            channel: spec.action_id.to_string(),
+            payload: Some(format!("{:?}", spec.mask)),
+        }],
+        diagnostics: PoseDiagnostics {
+            resolved_activity: spec.action_id.to_string(),
+            resolved_topology: RigTopologyId::Humanoid,
+            active_layers: vec!["posture_rest".to_string()],
+            rom_clamped_bones: Vec::new(),
+            max_contact_residual_m,
+            inversion_detected: false,
+            fk_revalidated: true,
+            commit_order_verified: true,
+        },
+    };
+    frame.validate()?;
+    Ok(frame)
+}
+

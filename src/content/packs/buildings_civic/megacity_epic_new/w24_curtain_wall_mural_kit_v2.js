@@ -33,7 +33,7 @@ const MATERIAL_KEYS = Object.freeze([
   'basalt',
   'stone',
   'plaster',
-  'terracotta',
+  'tile',
   'slate',
   'bronze',
   'iron',
@@ -147,7 +147,7 @@ function drawArchVoussoirsFront(g, cx, springY, zBack, zFront, innerR, outerR, s
       const isKey = Math.abs(ang) < 0.11;
       const seg = Math.floor((ang + 1.6) / 0.28);
       const hex = isKey ? keystoneHex : (seg & 1) === 0 ? stoneHex : accentHex;
-      const mat = isKey ? 'bronze' : (seg & 1) === 0 ? 'ashlar' : 'terracotta';
+      const mat = isKey ? 'bronze' : (seg & 1) === 0 ? 'ashlar' : 'tile';
       const zOut = isKey ? Math.min(95, zFront + 2) : zFront;
       g.box(cx + dx, springY + dy, zBack, cx + dx, springY + dy, zOut, hex, mat);
     }
@@ -337,7 +337,7 @@ function buildTier1ColonnadeMural(P, options) {
         const isTerra = (r + c) % 2 === 0;
         // Coffer recessed frame
         g.box(cx - 9, cy - 11, 67, cx + 9, cy + 11, 69, PAL.travertineLight, 'ashlar');
-        g.box(cx - 7, cy - 9, 66, cx + 7, cy + 9, 68, isTerra ? PAL.terracottaDeep : PAL.slateDark, isTerra ? 'terracotta' : 'slate');
+        g.box(cx - 7, cy - 9, 66, cx + 7, cy + 9, 68, isTerra ? PAL.terracottaDeep : PAL.slateDark, isTerra ? 'tile' : 'slate');
         // Sculpted central bronze frieze medallion
         drawBronzeMedallionFront(g, cx, cy, 67, 70, 5);
       }
@@ -356,7 +356,7 @@ function buildTier1ColonnadeMural(P, options) {
 
   // Classical entablature architrave & projecting cornice capping Tier 1
   g.box(0, 115, 8, 255, 119, 93, PAL.travertineMain, 'ashlar');
-  g.box(0, 120, 7, 255, 123, 94, PAL.terracottaDeep, 'terracotta');
+  g.box(0, 120, 7, 255, 123, 94, PAL.terracottaDeep, 'tile');
   g.box(0, 124, 5, 255, 127, 95, PAL.travertineLight, 'ashlar');
 
   // BACK (-Z): Continuing counterfort buttresses + recessed vaulted arrow-slit bays + service stair
@@ -412,7 +412,7 @@ function buildTier2ParapetGallery(P, options) {
   g.box(2, 0, 12, 253, 44, 84, P.travXY, 'ashlar');
 
   // Sculpted frieze band with terracotta metopes & raised bronze medallions (y = 4..26)
-  g.box(1, 4, 11, 254, 26, 85, PAL.terracottaDeep, 'terracotta');
+  g.box(1, 4, 11, 254, 26, 85, PAL.terracottaDeep, 'tile');
   for (const px of PIER_CENTERS) {
     // Triglyph-like travertine divider blocks
     g.box(px - 10, 2, 85, px + 10, 28, 89, PAL.travertineLight, 'ashlar');
@@ -461,7 +461,7 @@ function buildTier2ParapetGallery(P, options) {
   // Terracotta accent panel centered inside each merlon
   for (const [mx0, mx1] of merlons) {
     const cx = Math.floor((mx0 + mx1) / 2);
-    g.box(cx - 5, 70, 91, cx + 5, 82, 93, PAL.terracottaDeep, 'terracotta');
+    g.box(cx - 5, 70, 91, cx + 5, 82, 93, PAL.terracottaDeep, 'tile');
   }
 
   // BACK (-Z): Articulated vaulted parapet gallery / corbeled rear parapet
@@ -488,7 +488,7 @@ function buildTier2ParapetGallery(P, options) {
     g.box(px - 4, 99, 82, px + 4, 106, 88, PAL.ironDark, 'iron');
     g.box(px - 6, 107, 80, px + 6, 118, 90, PAL.bronzeAged, 'bronze');
     // Inner glowing warm terracotta/amber lantern core
-    g.box(px - 4, 109, 82, px + 4, 116, 88, PAL.terracottaWarm, 'terracotta');
+    g.box(px - 4, 109, 82, px + 4, 116, 88, PAL.terracottaWarm, 'tile');
     // Bronze pyramidal finial cap peaking cleanly at y = 127
     g.box(px - 7, 119, 79, px + 7, 121, 91, PAL.bronzeBright, 'bronze');
     g.box(px - 4, 122, 82, px + 4, 124, 88, PAL.bronzeAged, 'bronze');

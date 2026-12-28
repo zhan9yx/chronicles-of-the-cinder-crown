@@ -249,8 +249,11 @@ func action(event: String) -> Dictionary:
 	var forward: Vector3 = _world._get_player_forward() if _kind in ["bow","crossbow","staff","wand"] else _world._get_combat_aim_forward(origin)
 	var result: Dictionary = _combat.call("handle_weapon_action", event, origin, forward, _world.player, _world._hero_avatar_rig_v2)
 	if result.get("ok", false):
-		if event in ["primary_press", "heavy"] and _kind not in ["bow", "crossbow", "staff", "wand", "shield", "tool", "instrument"]:
-			_world._trigger_swing_arc_fx(origin, forward)
+		var profile: Dictionary = Armory.profile(_active_id)
+		var combat_svc: Variant = _world.get_combat_service() if _world.has_method("get_combat_service") else null
+		if combat_svc != null and combat_svc.has_method("dispatch_weapon_action_feedback"):
+			if event in ["primary_press", "primary_release", "alternate_press", "heavy", "thrust", "bash", "reload"]:
+				combat_svc.call("dispatch_weapon_action_feedback", event, profile, result, origin, forward)
 	elif event in ["primary_press", "primary_release", "reload"] and is_instance_valid(_world.hud):
 		var code := str(result.get("reason", result.get("code", "")))
 		if code in ["no_ammo", "out_of_ammo", "insufficient_ammo"]:

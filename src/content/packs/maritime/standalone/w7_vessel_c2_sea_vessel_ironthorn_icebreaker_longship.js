@@ -146,7 +146,7 @@ export const atomicSpec = Object.freeze({
       socket: 'longship_cargo_hatch',
       node: 'kp_longship_hatch',
       at: Object.freeze([0, 0.75, 3.8]),
-      accepts: Object.freeze(['ore_crate', 'timber_bundle', 'supply_crate', 'coal_sack']),
+      accepts: Object.freeze(['ore_crate', 'timber_bundle', 'supply_crate', 'coal_sack', 'cargo_crate', 'crate', 'grain_sack', 'burlap_sack', 'barrel', 'ale_cask', 'rope_coil']),
       clearanceM: Object.freeze([3.0, 1.3, 4.2]),
     }),
     Object.freeze({
@@ -288,7 +288,7 @@ function buildSegment(segName, zOffsetM, P, options) {
       if (zM <= -10.5 || zM >= -3.8) {
         g.box(CX - cw, DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz, P.main, 'timber');
         if (zM >= -3.8) {
-          g.box(CX - 12, DECK_Y + 1, lz, CX + 12, DECK_Y + 34, lz, 0, 'air');
+          g.clearBox(CX - 12, DECK_Y + 1, lz, CX + 12, DECK_Y + 34, lz);
         }
       } else {
         g.box(CX - cw, DECK_Y + 1, lz, CX - cw + 3, CABIN_CEIL_Y, lz, P.main, 'timber');

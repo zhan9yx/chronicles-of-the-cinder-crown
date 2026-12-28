@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>烬冠之门 | 战斗与法术特效实验室</title>
+  <link rel="stylesheet" href="/src/dev/showcase/showcaseShared.css" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0e1720;
+      color: #f3f6f8;
+      font-family: var(--mg-font-copy, "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif);
+    }
+    .cvl-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #cvl-canvas-host {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #cvl-canvas-host canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .cvl-topbar {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .cvl-nav-card,
+    .cvl-toolbar-card {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background-color: rgba(11, 20, 29, 0.78);
+      border: 1px solid rgba(164, 196, 214, 0.22);
+      backdrop-filter: blur(10px);
+    }
+    .cvl-back {
+      color: #9ad8d2;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .cvl-back:hover {
+      color: #ffffff;
+    }
+    .cvl-sep {
+      width: 1px;
+      height: 16px;
+      background-color: rgba(164, 196, 214, 0.26);
+    }
+    .cvl-title {
+      margin: 0;
+      font-family: var(--mg-font-display, Georgia, "Noto Serif SC", serif);
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+    .cvl-btn {
+      appearance: none;
+      border: 1px solid rgba(164, 196, 214, 0.26);
+      background-color: rgba(24, 39, 53, 0.86);
+      color: #e8f0f4;
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .cvl-btn:hover {
+      border-color: #79d2c9;
+      color: #ffffff;
+    }
+    .cvl-btn[aria-pressed="true"],
+    .cvl-btn.is-active {
+      background-color: #165f68;
+      border-color: #7de2d8;
+      color: #ffffff;
+    }
+    .cvl-btn--accent {
+      background-color: #8f3b22;
+      border-color: #e08d63;
+      color: #fffaf5;
+    }
+    .cvl-dock {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .cvl-row {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background-color: rgba(11, 20, 29, 0.82);
+      border: 1px solid rgba(164, 196, 214, 0.22);
+      backdrop-filter: blur(10px);
+      max-width: min(96vw, 1280px);
+    }
+    .cvl-grid-overlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .cvl-grid-overlay[hidden] {
+      display: none;
+    }
+    .cvl-grid-cell {
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .cvl-grid-badge {
+      position: absolute;
+      left: 10px;
+      top: 8px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      background-color: rgba(9, 17, 25, 0.72);
+      color: #f4f7f9;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    body.is-headless-capture .cvl-topbar,
+    body.is-headless-capture .cvl-dock {
+      display: none;
+    }
+    .cvl-fatal {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(10, 18, 25, 0.94);
+      z-index: 40;
+      padding: 24px;
+    }
+    .cvl-fatal[hidden] {
+      display: none;
+    }
+    .cvl-fatal-card {
+      max-width: 460px;
+      padding: 24px 28px;
+      border-radius: 10px;
+      background-color: #13212d;
+      border: 1px solid rgba(224, 141, 99, 0.45);
+    }
+    .cvl-fatal-card h2 {
+      margin: 0 0 10px;
+      font-family: var(--mg-font-display, Georgia, "Noto Serif SC", serif);
+      font-size: 1.25rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="cvl-shell">
+    <main id="cvl-canvas-host" role="img" aria-label="战斗与法术特效 WebGL2 实时展台"></main>
+    <div id="cvl-grid-overlay" class="cvl-grid-overlay" hidden></div>
+
+    <header class="cvl-topbar">
+      <nav class="cvl-nav-card" aria-label="返回展馆">
+        <a class="cvl-back" href="./preview-portal.html">展馆大厅</a>
+        <span class="cvl-sep" aria-hidden="true"></span>
+        <a class="cvl-back" href="./material-lab.html">材质气象室</a>
+        <span class="cvl-sep" aria-hidden="true"></span>
+        <h1 class="cvl-title">战斗与法术特效实验室</h1>
+      </nav>
+
+      <div class="cvl-toolbar-card" role="toolbar" aria-label="播放与光照">
+        <button id="cvl-btn-replay" class="cvl-btn cvl-btn--accent" type="button">重放</button>
+        <button id="cvl-btn-pause" class="cvl-btn" type="button" aria-pressed="false">暂停</button>
+        <button id="cvl-btn-step" class="cvl-btn" type="button">+16ms</button>
+        <button id="cvl-btn-slow" class="cvl-btn" type="button" aria-pressed="false">0.2x</button>
+        <span class="cvl-sep" aria-hidden="true"></span>
+        <button class="cvl-btn" type="button" data-lighting="day" aria-pressed="true">晴昼</button>
+        <button class="cvl-btn" type="button" data-lighting="dusk" aria-pressed="false">黄昏</button>
+        <button class="cvl-btn" type="button" data-lighting="night" aria-pressed="false">夜幕</button>
+        <span class="cvl-sep" aria-hidden="true"></span>
+        <button id="cvl-btn-grid" class="cvl-btn" type="button" aria-pressed="false">全览网格</button>
+      </div>
+    </header>
+
+    <div class="cvl-dock" role="region" aria-label="武器与法术预设">
+      <div id="cvl-melee-row" class="cvl-row" role="toolbar" aria-label="近战与弓箭招式"></div>
+      <div id="cvl-spell-row" class="cvl-row" role="toolbar" aria-label="九系法术"></div>
+    </div>
+
+    <div id="cvl-fatal" class="cvl-fatal" role="alert" hidden>
+      <div class="cvl-fatal-card">
+        <h2>无法初始化 WebGL2 视口</h2>
+        <p id="cvl-fatal-msg">当前浏览器未能创建 WebGL2 渲染上下文。</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/dev/combatVfxLabApp.js"></script>
+</body>
+</html>

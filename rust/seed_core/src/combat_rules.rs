@@ -659,6 +659,12 @@ pub struct UnifiedWeaponProfile {
     pub can_be_blocked_by_cover: bool,
     #[serde(default = "default_true_rule")]
     pub interruptible_during_windup: bool,
+    #[serde(default)]
+    pub swing_archetype: String,
+    #[serde(default)]
+    pub vfx_school: String,
+    #[serde(default)]
+    pub delivery_shape: String,
 }
 
 fn default_hitstop_ms() -> u64 {

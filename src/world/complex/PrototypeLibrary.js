@@ -1551,13 +1551,20 @@ function assignRoomPortNames(portals, isStreetCell) {
   });
 }
 
-function findSeamStance(ws, pair, sideSign, centerU, halfWidth, cellM) {
+function findSeamStance(ws, pair, sideSign, centerU, halfWidth, cellM, spanV = null, vWindow = null) {
   const tanAxis = pair.axis === 0 ? 2 : 0;
   const normCoord = sideSign > 0 ? pair.atM - 0.5 * cellM : pair.atM + 0.5 * cellM;
   const uStart = centerU - halfWidth;
   const uEnd = centerU + halfWidth;
+  const yCeiling = spanV && vWindow
+    ? Math.min(spanV[1], vWindow[1])
+    : spanV
+      ? spanV[1]
+      : vWindow
+        ? vWindow[1]
+        : Infinity;
   let best = null;
-  let bestDist = Infinity;
+  let bestScore = Infinity;
   const maxSteps = Math.max(1, Math.ceil((uEnd - uStart) / cellM));
   for (let i = 0; i <= maxSteps; i += 1) {
     const u = Math.min(uEnd, uStart + i * cellM);
@@ -1566,12 +1573,16 @@ function findSeamStance(ws, pair, sideSign, centerU, halfWidth, cellM) {
     probe[tanAxis] = u;
     for (let y = 1; y < 128; y += 1) {
       probe[1] = ws.origin[1] + y * cellM;
+      if (spanV && (probe[1] < spanV[0] - EPS || probe[1] > yCeiling + EPS)) continue;
       const node = ws.locate(ws.toCell(probe));
       if (node < 0) continue;
       const at = ws.at(node);
+      if (spanV && (at[1] < spanV[0] - EPS || at[1] > yCeiling + EPS)) continue;
       const d = Math.abs(at[tanAxis] - centerU);
-      if (d < bestDist) {
-        bestDist = d;
+      const vPenalty = vWindow ? Math.max(0, vWindow[0] - at[1], at[1] - vWindow[1]) : 0;
+      const score = d + vPenalty;
+      if (score < bestScore) {
+        bestScore = score;
         best = Object.freeze({ node, at: Object.freeze([...at]) });
       }
     }
@@ -2650,7 +2661,10 @@ export class PrototypeLibrary {
       const faceA = pair.axis === 0 ? '+X' : '+Z';
       const faceB = pair.axis === 0 ? '-X' : '-Z';
       const tanAxis = pair.axis === 0 ? 2 : 0;
-      const spanU = pair.spanM[0];
+      // BoundaryPairs orders pair.spanM by `[0, 1, 2].filter(k => k !== pair.axis)`:
+      // axis 0 (+X/-X) -> spanM = [Y, Z]; axis 2 (+Z/-Z) -> spanM = [X, Y].
+      const spanU = pair.axis === 0 ? pair.spanM[1] : pair.spanM[0];
+      const spanV = pair.axis === 0 ? pair.spanM[0] : pair.spanM[1];
 
       const portsA = infoA.namedPortals.filter((np) => rotateFace(np.portal.face, infoA.turn) === faceA);
       const portsB = infoB.namedPortals.filter((np) => rotateFace(np.portal.face, infoB.turn) === faceB);
@@ -2658,6 +2672,8 @@ export class PrototypeLibrary {
         const wCenterA = sitePoint({ at: infoA.wCell.position, turn: infoA.turn }, npA.portal.centerM);
         const loA = wCenterA[tanAxis] - npA.portal.widthM * 0.5;
         const hiA = wCenterA[tanAxis] + npA.portal.widthM * 0.5;
+        const vLoA = wCenterA[1] - npA.portal.heightM * 0.5;
+        const vHiA = wCenterA[1] + npA.portal.heightM * 0.5;
         for (const npB of portsB) {
           const wCenterB = sitePoint({ at: infoB.wCell.position, turn: infoB.turn }, npB.portal.centerM);
           const loB = wCenterB[tanAxis] - npB.portal.widthM * 0.5;
@@ -2665,10 +2681,16 @@ export class PrototypeLibrary {
           const lo = Math.max(loA, loB, spanU[0]);
           const hi = Math.min(hiA, hiB, spanU[1]);
           if (hi - lo < 2 * profile.radiusM - EPS) continue;
+          const vLoB = wCenterB[1] - npB.portal.heightM * 0.5;
+          const vHiB = wCenterB[1] + npB.portal.heightM * 0.5;
+          const vLo = Math.max(vLoA, vLoB, spanV[0]);
+          const vHi = Math.min(vHiA, vHiB, spanV[1]);
+          if (vHi - vLo <= EPS) continue;
           const midU = (lo + hi) * 0.5;
           const halfW = (hi - lo) * 0.5;
-          const stA = findSeamStance(surfA.ws, pair, 1, midU, halfW, surfA.vs);
-          const stB = findSeamStance(surfB.ws, pair, -1, midU, halfW, surfB.vs);
+          const vWindow = [vLo, vHi];
+          const stA = findSeamStance(surfA.ws, pair, 1, midU, halfW, surfA.vs, spanV, vWindow);
+          const stB = findSeamStance(surfB.ws, pair, -1, midU, halfW, surfB.vs, spanV, vWindow);
           if (!stA || !stB) {
             findings.push(makeFinding('missing_portal_sample', pair.a, 'unverified', {
               detail: `${npA.port}<->${npB.port}`,

@@ -22,6 +22,8 @@ const SCHEMA_VERSION: int = 1
 const BPS_DENOMINATOR: int = 10000
 const BASE_TAX_BPS: int = 500
 const BUYBACK_SPREAD_BPS: int = 1500
+const TROPHY_CATALOG_PATH: String = "res://data/trophy_catalog_v1.json"
+const WORLD_ATLAS_PATH: String = "res://data/world_atlas_v1.json"
 
 const STATION_FORGE: String = "forge_anvil"
 const STATION_ALCHEMY: String = "alchemy_bench"
@@ -482,9 +484,261 @@ const INGREDIENT_ALIASES: Dictionary = {
 	"iron_ore": ["iron_ore", "iron_ingots"],
 }
 
+# Canonical 21 professions reconciled with src/domain/professions/ProfessionCatalog.js
+const CANONICAL_PROFESSIONS: Dictionary = {
+	"alchemy": {"id": "alchemy", "label_zh": "炼金", "station_type": STATION_ALCHEMY, "category": "craft", "live_xp": true},
+	"baking": {"id": "baking", "label_zh": "烘焙", "station_type": STATION_COOKING, "category": "culinary", "live_xp": true},
+	"brewing": {"id": "brewing", "label_zh": "陈酿", "station_type": STATION_COOKING, "category": "culinary", "live_xp": true},
+	"butchery": {"id": "butchery", "label_zh": "屠宰", "station_type": STATION_COOKING, "category": "processing", "live_xp": true},
+	"carpentry": {"id": "carpentry", "label_zh": "木工", "station_type": STATION_FORGE, "category": "craft", "live_xp": true},
+	"cooking": {"id": "cooking", "label_zh": "庖厨", "station_type": STATION_COOKING, "category": "culinary", "live_xp": true},
+	"dyeing": {"id": "dyeing", "label_zh": "印染", "station_type": STATION_ALCHEMY, "category": "textile", "live_xp": true},
+	"farming": {"id": "farming", "label_zh": "农艺", "station_type": STATION_MARKET, "category": "gathering", "live_xp": true},
+	"fishing": {"id": "fishing", "label_zh": "垂钓", "station_type": STATION_MARKET, "category": "gathering", "live_xp": true},
+	"herbalism": {"id": "herbalism", "label_zh": "草药", "station_type": STATION_ALCHEMY, "category": "gathering", "live_xp": true},
+	"hunting": {"id": "hunting", "label_zh": "狩猎", "station_type": STATION_MARKET, "category": "gathering", "live_xp": true},
+	"masonry": {"id": "masonry", "label_zh": "石工", "station_type": STATION_FORGE, "category": "craft", "live_xp": true},
+	"metallurgy": {"id": "metallurgy", "label_zh": "冶炼", "station_type": STATION_FORGE, "category": "craft", "live_xp": true},
+	"milling": {"id": "milling", "label_zh": "磨面", "station_type": STATION_COOKING, "category": "processing", "live_xp": true},
+	"mining": {"id": "mining", "label_zh": "采矿", "station_type": STATION_FORGE, "category": "gathering", "live_xp": true},
+	"music": {"id": "music", "label_zh": "乐艺", "station_type": STATION_MARKET, "category": "arts", "live_xp": true},
+	"salt_making": {"id": "salt_making", "label_zh": "晒盐", "station_type": STATION_COOKING, "category": "processing", "live_xp": true},
+	"smithing": {"id": "smithing", "label_zh": "锻冶", "station_type": STATION_FORGE, "category": "craft", "live_xp": true},
+	"tailoring": {"id": "tailoring", "label_zh": "裁织", "station_type": STATION_MARKET, "category": "textile", "live_xp": true},
+	"tinkering": {"id": "tinkering", "label_zh": "制表", "station_type": STATION_FORGE, "category": "craft", "live_xp": true},
+	"veterinary": {"id": "veterinary", "label_zh": "兽医", "station_type": STATION_ALCHEMY, "category": "care", "live_xp": true},
+}
+
+const PROFESSION_ALIASES: Dictionary = {
+	"blacksmithing": "smithing",
+	"blacksmith": "smithing",
+	"smith": "smithing",
+	"alchemist": "alchemy",
+	"chef": "cooking",
+	"merchant": "tinkering",
+	"mercantile": "tinkering",
+}
+
+# Non-free recipes covering all 21 canonical professions
+const PROFESSION_RECIPES: Dictionary = {
+	"prof_alchemy_panacea": {
+		"recipe_id": "prof_alchemy_panacea", "station_type": STATION_ALCHEMY, "profession": "alchemy",
+		"name_en": "Refined Panacea", "name_zh": "精炼回春灵剂",
+		"inputs": {"herbs": 2, "water_vials": 1}, "output_item": "refined_panacea", "output_qty": 1,
+		"coin_fee": 6, "tool_wear": 2, "xp_reward": 28, "effect": {"hp_restore": 65.0},
+	},
+	"prof_baking_rye_loaf": {
+		"recipe_id": "prof_baking_rye_loaf", "station_type": STATION_COOKING, "profession": "baking",
+		"name_en": "Stone-Oven Rye Loaf", "name_zh": "石窑黑麦硬包",
+		"inputs": {"flour": 2, "water_vials": 1}, "output_item": "stone_oven_rye_loaf", "output_qty": 2,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 20, "effect": {"stamina_bonus_pct": 15},
+	},
+	"prof_brewing_harbor_ale": {
+		"recipe_id": "prof_brewing_harbor_ale", "station_type": STATION_COOKING, "profession": "brewing",
+		"name_en": "Harbor Amber Ale", "name_zh": "灰帆琥珀麦酒",
+		"inputs": {"flour": 1, "herbs": 1, "water_vials": 1}, "output_item": "harbor_amber_ale", "output_qty": 2,
+		"coin_fee": 2, "tool_wear": 1, "xp_reward": 24, "effect": {"cold_resist_add": 12.0},
+	},
+	"prof_butchery_smoked_cuts": {
+		"recipe_id": "prof_butchery_smoked_cuts", "station_type": STATION_COOKING, "profession": "butchery",
+		"name_en": "Smoked Venison Cuts", "name_zh": "熏制鹿肉厚切",
+		"inputs": {"venison": 1, "timber": 1}, "output_item": "smoked_venison_cuts", "output_qty": 2,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 22, "effect": {"hp_restore": 30.0},
+	},
+	"prof_carpentry_oak_crate": {
+		"recipe_id": "prof_carpentry_oak_crate", "station_type": STATION_FORGE, "profession": "carpentry",
+		"name_en": "Banded Oak Crate", "name_zh": "铁箍橡木货箱",
+		"inputs": {"timber": 3, "iron_ore": 1}, "output_item": "banded_oak_crate", "output_qty": 1,
+		"coin_fee": 3, "tool_wear": 2, "xp_reward": 24, "effect": {"storage_slots_add": 4},
+	},
+	"prof_cooking_spiced_pottage": {
+		"recipe_id": "prof_cooking_spiced_pottage", "station_type": STATION_COOKING, "profession": "cooking",
+		"name_en": "Spiced Harbor Pottage", "name_zh": "港湾香料浓粥",
+		"inputs": {"flour": 1, "herbs": 1}, "output_item": "spiced_harbor_pottage", "output_qty": 1,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 20, "effect": {"stamina_bonus_pct": 12},
+	},
+	"prof_dyeing_verdigris_vat": {
+		"recipe_id": "prof_dyeing_verdigris_vat", "station_type": STATION_ALCHEMY, "profession": "dyeing",
+		"name_en": "Verdigris Dye Vat", "name_zh": "青铜绿草木染膏",
+		"inputs": {"herbs": 2, "copper_ore": 1, "water_vials": 1}, "output_item": "verdigris_dye_pigment", "output_qty": 2,
+		"coin_fee": 4, "tool_wear": 2, "xp_reward": 26, "effect": {"dye_charges": 2},
+	},
+	"prof_farming_seed_bundle": {
+		"recipe_id": "prof_farming_seed_bundle", "station_type": STATION_MARKET, "profession": "farming",
+		"name_en": "Prepared Grain Seed Bundle", "name_zh": "精筛麦种农袋",
+		"inputs": {"flour": 1, "water_vials": 1}, "output_item": "grain_seed_bundle", "output_qty": 2,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 20, "effect": {"yield_bonus_pct": 10},
+	},
+	"prof_fishing_salted_catch": {
+		"recipe_id": "prof_fishing_salted_catch", "station_type": STATION_MARKET, "profession": "fishing",
+		"name_en": "Salted Harbor Line Bait", "name_zh": "海湾盐渍钓饵",
+		"inputs": {"herbs": 1, "water_vials": 1}, "output_item": "salted_harbor_bait", "output_qty": 3,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 20, "effect": {"catch_rate_pct": 15},
+	},
+	"prof_herbalism_dried_salve": {
+		"recipe_id": "prof_herbalism_dried_salve", "station_type": STATION_ALCHEMY, "profession": "herbalism",
+		"name_en": "Dried Highland Poultice", "name_zh": "高地干草敷膏",
+		"inputs": {"herbs": 2}, "output_item": "highland_herb_poultice", "output_qty": 2,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 22, "effect": {"hp_restore": 25.0},
+	},
+	"prof_hunting_field_snare": {
+		"recipe_id": "prof_hunting_field_snare", "station_type": STATION_MARKET, "profession": "hunting",
+		"name_en": "Ironwire Hunting Snare", "name_zh": "铁丝林地猎套",
+		"inputs": {"timber": 1, "iron_ore": 1}, "output_item": "ironwire_hunting_snare", "output_qty": 2,
+		"coin_fee": 2, "tool_wear": 2, "xp_reward": 24, "effect": {"trophy_drop_pct": 12},
+	},
+	"prof_masonry_dressed_ashlar": {
+		"recipe_id": "prof_masonry_dressed_ashlar", "station_type": STATION_FORGE, "profession": "masonry",
+		"name_en": "Dressed Ashlar Block", "name_zh": "精凿方石砌块",
+		"inputs": {"cut_stone": 2, "water_vials": 1}, "output_item": "dressed_ashlar_block", "output_qty": 2,
+		"coin_fee": 3, "tool_wear": 2, "xp_reward": 25, "effect": {"estate_repair_pts": 20},
+	},
+	"prof_metallurgy_refined_ingot": {
+		"recipe_id": "prof_metallurgy_refined_ingot", "station_type": STATION_FORGE, "profession": "metallurgy",
+		"name_en": "Smelted Steel Ingot", "name_zh": "精炼百炼钢锭",
+		"inputs": {"iron_ore": 2, "ember_shards": 1}, "output_item": "refined_steel_ingot", "output_qty": 1,
+		"coin_fee": 5, "tool_wear": 3, "xp_reward": 32, "effect": {"smelt_purity_pct": 18},
+	},
+	"prof_milling_fine_flour": {
+		"recipe_id": "prof_milling_fine_flour", "station_type": STATION_COOKING, "profession": "milling",
+		"name_en": "Double-Sifted Mill Flour", "name_zh": "双筛精磨雪面",
+		"inputs": {"flour": 2}, "output_item": "fine_sifted_flour", "output_qty": 2,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 20, "effect": {"food_quality_bonus": 1},
+	},
+	"prof_mining_assay_pickhead": {
+		"recipe_id": "prof_mining_assay_pickhead", "station_type": STATION_FORGE, "profession": "mining",
+		"name_en": "Tempered Assay Pickhead", "name_zh": "淬钢勘矿镐头",
+		"inputs": {"iron_ore": 2, "cut_stone": 1}, "output_item": "assay_pickhead", "output_qty": 1,
+		"coin_fee": 4, "tool_wear": 3, "xp_reward": 26, "effect": {"ore_yield_pct": 15},
+	},
+	"prof_music_lute_strings": {
+		"recipe_id": "prof_music_lute_strings", "station_type": STATION_MARKET, "profession": "music",
+		"name_en": "Resonant Lute Strings", "name_zh": "共振琉特琴弦",
+		"inputs": {"timber": 1, "copper_ore": 1}, "output_item": "resonant_lute_strings", "output_qty": 1,
+		"coin_fee": 3, "tool_wear": 1, "xp_reward": 24, "effect": {"morale_bonus_pct": 10},
+	},
+	"prof_salt_making_sea_salt": {
+		"recipe_id": "prof_salt_making_sea_salt", "station_type": STATION_COOKING, "profession": "salt_making",
+		"name_en": "Evaporated Bay Sea Salt", "name_zh": "日晒粗海盐包",
+		"inputs": {"water_vials": 2, "timber": 1}, "output_item": "bay_sea_salt", "output_qty": 3,
+		"coin_fee": 1, "tool_wear": 1, "xp_reward": 20, "effect": {"preservation_days": 7},
+	},
+	"prof_smithing_riveted_buckler": {
+		"recipe_id": "prof_smithing_riveted_buckler", "station_type": STATION_FORGE, "profession": "smithing",
+		"name_en": "Riveted Iron Buckler", "name_zh": "铆钉玄铁圆盾",
+		"inputs": {"iron_ore": 2, "timber": 1}, "output_item": "riveted_iron_buckler", "output_qty": 1,
+		"coin_fee": 6, "tool_wear": 3, "xp_reward": 28, "effect": {"armor_def_add": 6},
+	},
+	"prof_tailoring_travel_cloak": {
+		"recipe_id": "prof_tailoring_travel_cloak", "station_type": STATION_MARKET, "profession": "tailoring",
+		"name_en": "Lined Travel Cloak", "name_zh": "夹绒行旅斗篷",
+		"inputs": {"pelts": 2, "herbs": 1}, "output_item": "lined_travel_cloak", "output_qty": 1,
+		"coin_fee": 5, "tool_wear": 2, "xp_reward": 28, "effect": {"cold_resist_add": 14.0},
+	},
+	"prof_tinkering_brass_gearset": {
+		"recipe_id": "prof_tinkering_brass_gearset", "station_type": STATION_FORGE, "profession": "tinkering",
+		"name_en": "Calibrated Brass Gearset", "name_zh": "精密校时铜齿轮组",
+		"inputs": {"copper_ore": 2, "iron_ore": 1}, "output_item": "calibrated_brass_gearset", "output_qty": 1,
+		"coin_fee": 7, "tool_wear": 2, "xp_reward": 30, "effect": {"clockwork_efficiency_pct": 15},
+	},
+	"prof_veterinary_packbeast_balm": {
+		"recipe_id": "prof_veterinary_packbeast_balm", "station_type": STATION_ALCHEMY, "profession": "veterinary",
+		"name_en": "Packbeast Hoof Balm", "name_zh": "驮兽护蹄药膏",
+		"inputs": {"herbs": 1, "pelts": 1, "water_vials": 1}, "output_item": "packbeast_hoof_balm", "output_qty": 2,
+		"coin_fee": 3, "tool_wear": 1, "xp_reward": 24, "effect": {"caravan_speed_pct": 12},
+	},
+}
+
+# All 14 world_atlas_v1.json settlement market & workstation hubs (5 capitals + 9 anchored towns)
+const REGIONAL_SETTLEMENT_HUBS: Dictionary = {
+	"pilot_port_hydro_megacity": {
+		"site_id": "pilot_port_hydro_megacity", "name_zh": "灰帆港", "kind": "capital", "biome_id": "coastal_bay",
+		"pos": Vector3(0.0, 34.0, -520.0), "price_mul": 1.00, "specialty": ["flour", "water_vials", "pelts"],
+		"stations": [STATION_FORGE, STATION_ALCHEMY, STATION_COOKING, STATION_MARKET],
+	},
+	"capital_morningstar_dawncrest": {
+		"site_id": "capital_morningstar_dawncrest", "name_zh": "晨辉城", "kind": "capital", "biome_id": "wildflower_meadow",
+		"pos": Vector3(4020.0, 18.0, 880.0), "price_mul": 0.94, "specialty": ["flour", "herbs", "venison"],
+		"stations": [STATION_FORGE, STATION_ALCHEMY, STATION_COOKING, STATION_MARKET],
+	},
+	"capital_emeraldbough_whitebirch": {
+		"site_id": "capital_emeraldbough_whitebirch", "name_zh": "白桦城", "kind": "capital", "biome_id": "whispering_forest",
+		"pos": Vector3(4360.0, 52.0, -2020.0), "price_mul": 0.92, "specialty": ["timber", "herbs", "venison"],
+		"stations": [STATION_ALCHEMY, STATION_COOKING, STATION_MARKET],
+	},
+	"capital_copperanvil_ironvein": {
+		"site_id": "capital_copperanvil_ironvein", "name_zh": "铁脉城", "kind": "capital", "biome_id": "terracotta_canyon",
+		"pos": Vector3(-4370.0, 128.0, -1790.0), "price_mul": 0.88, "specialty": ["iron_ore", "copper_ore", "cut_stone", "ember_shards"],
+		"stations": [STATION_FORGE, STATION_ALCHEMY, STATION_MARKET],
+	},
+	"capital_ironthorn_frostgate": {
+		"site_id": "capital_ironthorn_frostgate", "name_zh": "霜关城", "kind": "capital", "biome_id": "alpine_snowpeak",
+		"pos": Vector3(-950.0, 208.0, -5440.0), "price_mul": 1.08, "specialty": ["frost_crystals", "pelts", "iron_ore"],
+		"stations": [STATION_FORGE, STATION_COOKING, STATION_MARKET],
+	},
+	"town_caravan_crossing": {
+		"site_id": "town_caravan_crossing", "name_zh": "风帆驿镇", "kind": "town", "biome_id": "wildflower_meadow",
+		"pos": Vector3(-1660.0, 32.0, -590.0), "price_mul": 0.98, "specialty": ["flour", "timber"],
+		"stations": [STATION_COOKING, STATION_MARKET],
+	},
+	"town_silver_claim": {
+		"site_id": "town_silver_claim", "name_zh": "青纹银镇", "kind": "town", "biome_id": "terracotta_canyon",
+		"pos": Vector3(-3030.0, 76.0, -1060.0), "price_mul": 0.91, "specialty": ["copper_ore", "iron_ore"],
+		"stations": [STATION_FORGE, STATION_MARKET],
+	},
+	"town_steppe": {
+		"site_id": "town_steppe", "name_zh": "苍风集", "kind": "town", "biome_id": "highland_steppe",
+		"pos": Vector3(-3200.0, 112.0, -2600.0), "price_mul": 0.96, "specialty": ["pelts", "venison"],
+		"stations": [STATION_COOKING, STATION_MARKET],
+	},
+	"town_observatory": {
+		"site_id": "town_observatory", "name_zh": "云顶镇", "kind": "town", "biome_id": "alpine_snowpeak",
+		"pos": Vector3(-2670.0, 178.0, -4090.0), "price_mul": 1.06, "specialty": ["frost_crystals", "healing_draught"],
+		"stations": [STATION_ALCHEMY, STATION_MARKET],
+	},
+	"town_mistfen": {
+		"site_id": "town_mistfen", "name_zh": "雾泽寨", "kind": "town", "biome_id": "marsh_fen",
+		"pos": Vector3(1580.0, 14.0, -515.0), "price_mul": 0.93, "specialty": ["herbs", "water_vials", "healing_draught"],
+		"stations": [STATION_ALCHEMY, STATION_MARKET],
+	},
+	"town_oak_ring": {
+		"site_id": "town_oak_ring", "name_zh": "古橡镇", "kind": "town", "biome_id": "whispering_forest",
+		"pos": Vector3(2960.0, 36.0, -1360.0), "price_mul": 0.95, "specialty": ["timber", "herbs"],
+		"stations": [STATION_COOKING, STATION_MARKET],
+	},
+	"town_copper_springs": {
+		"site_id": "town_copper_springs", "name_zh": "铜泉关", "kind": "town", "biome_id": "terracotta_canyon",
+		"pos": Vector3(-8020.0, 145.0, -3780.0), "price_mul": 0.89, "specialty": ["copper_ore", "ember_shards"],
+		"stations": [STATION_FORGE, STATION_MARKET],
+	},
+	"town_white_horn": {
+		"site_id": "town_white_horn", "name_zh": "白角哨镇", "kind": "town", "biome_id": "alpine_snowpeak",
+		"pos": Vector3(-3150.0, 264.0, -10500.0), "price_mul": 1.14, "specialty": ["frost_crystals", "pelts"],
+		"stations": [STATION_FORGE, STATION_MARKET],
+	},
+	"town_eastmere": {
+		"site_id": "town_eastmere", "name_zh": "东丘驿", "kind": "town", "biome_id": "whispering_forest",
+		"pos": Vector3(8600.0, 132.0, -3220.0), "price_mul": 1.04, "specialty": ["timber", "venison"],
+		"stations": [STATION_COOKING, STATION_MARKET],
+	},
+}
+
+const INTER_REGIONAL_TRADE_ROUTES: Array[Dictionary] = [
+	{"route_id": "atlas_west_trade", "road_id": "west_trade", "name_zh": "铜砧商道", "from": "pilot_port_hydro_megacity", "to": "capital_copperanvil_ironvein", "via": ["town_caravan_crossing", "town_silver_claim"], "goods": ["iron_ore", "copper_ore", "flour"], "base_delay_ticks": 3600, "storm_delay_ticks": 1800},
+	{"route_id": "atlas_north_pass", "road_id": "north_pass", "name_zh": "断戟山道", "from": "town_silver_claim", "to": "capital_ironthorn_frostgate", "via": ["town_steppe", "town_observatory"], "goods": ["pelts", "frost_crystals", "iron_ore"], "base_delay_ticks": 4200, "storm_delay_ticks": 3000},
+	{"route_id": "atlas_east_forest", "road_id": "east_forest", "name_zh": "白桦林道", "from": "pilot_port_hydro_megacity", "to": "capital_emeraldbough_whitebirch", "via": ["town_mistfen", "town_oak_ring"], "goods": ["timber", "herbs", "healing_draught"], "base_delay_ticks": 3000, "storm_delay_ticks": 1400},
+	{"route_id": "atlas_grain_road", "road_id": "grain_road", "name_zh": "晨星粮道", "from": "town_mistfen", "to": "capital_morningstar_dawncrest", "via": [], "goods": ["flour", "herbs", "water_vials"], "base_delay_ticks": 3200, "storm_delay_ticks": 1600},
+	{"route_id": "atlas_copper_crest_road", "road_id": "copper_crest_road", "name_zh": "铜泉脊道", "from": "capital_copperanvil_ironvein", "to": "town_copper_springs", "via": [], "goods": ["copper_ore", "ember_shards", "cut_stone"], "base_delay_ticks": 3400, "storm_delay_ticks": 2200},
+	{"route_id": "atlas_white_horn_pass", "road_id": "white_horn_pass", "name_zh": "白角山道", "from": "capital_ironthorn_frostgate", "to": "town_white_horn", "via": [], "goods": ["frost_crystals", "pelts", "venison"], "base_delay_ticks": 4600, "storm_delay_ticks": 3600},
+	{"route_id": "atlas_east_mere_road", "road_id": "east_mere_road", "name_zh": "东丘驿道", "from": "capital_emeraldbough_whitebirch", "to": "town_eastmere", "via": [], "goods": ["timber", "venison", "herbs"], "base_delay_ticks": 3800, "storm_delay_ticks": 2000},
+]
+
 var _stations_root: Node3D = null
 var _station_nodes: Dictionary = {}
+var _regional_station_nodes: Dictionary = {}
 var _shared_materials: Dictionary = {}
+var _trophy_recipes: Dictionary = {}
+var _trophy_catalog_loaded: bool = false
 
 # Stateful crafting, dining, market, and estate ledgers
 var _tool_states: Dictionary = {}
@@ -493,6 +747,7 @@ var _active_food_buffs: Dictionary = {}
 var _dining_command_index: Dictionary = {}
 var _dining_serving_index: Dictionary = {}
 var _market_book: Dictionary = {}
+var _regional_market_book: Dictionary = {}
 var _estate_tier: int = 1
 var _current_day: int = 1
 var _current_weather: String = "clear"
@@ -607,9 +862,14 @@ func open_station(
 			"effect": (rec.get("effect", {}) as Dictionary).duplicate(true),
 		})
 
+	_ensure_trophy_recipe_registry()
+	var extended_recipes: Array[Dictionary] = get_extended_recipes_for_station(norm_type, inventory, coins)
+
 	var market_board: Array[Dictionary] = []
+	var regional_board: Array[Dictionary] = []
 	if norm_type == STATION_MARKET:
 		market_board = get_market_board(_current_day, _current_weather)
+		regional_board = get_regional_market_board(_current_day, _current_weather)
 
 	return {
 		"ok": true,
@@ -624,10 +884,16 @@ func open_station(
 		"day": _current_day,
 		"weather": _current_weather,
 		"recipes": available_recipes,
+		"extended_recipes": extended_recipes,
+		"profession_catalog_count": CANONICAL_PROFESSIONS.size(),
+		"trophy_recipe_count": _trophy_recipes.size(),
+		"regional_hub_count": REGIONAL_SETTLEMENT_HUBS.size(),
 		"active_food_buffs": get_active_food_buffs(),
 		"market_board": market_board,
+		"regional_market_board": regional_board,
 		"estate": get_estate_status(),
 		"trade_routes": _build_trade_route_status(_current_day, _current_weather),
+		"inter_regional_routes": get_inter_regional_trade_routes(_current_day, _current_weather),
 	}
 
 
@@ -637,11 +903,18 @@ func execute_recipe(
 	coins: int,
 	runtime_node: Object
 ) -> Dictionary:
+	_ensure_trophy_recipe_registry()
 	var norm_id: String = recipe_id.strip_edges().to_lower()
-	if not RECIPES.has(norm_id):
+	var rec: Dictionary = {}
+	if RECIPES.has(norm_id):
+		rec = RECIPES[norm_id] as Dictionary
+	elif PROFESSION_RECIPES.has(norm_id):
+		rec = PROFESSION_RECIPES[norm_id] as Dictionary
+	elif _trophy_recipes.has(norm_id):
+		rec = _trophy_recipes[norm_id] as Dictionary
+	else:
 		return {"ok": false, "reason": "unknown_recipe", "recipe_id": recipe_id, "coins": coins}
 
-	var rec: Dictionary = RECIPES[norm_id] as Dictionary
 	var inputs: Dictionary = rec["inputs"] as Dictionary
 	if inputs.is_empty():
 		# Enforce anti-exploit FreeRecipeRejected invariant from rust/seed_core/src/production.rs
@@ -693,7 +966,12 @@ func execute_recipe(
 	inventory[out_item] = int(inventory.get(out_item, 0)) + out_qty
 
 	var prof_key: String = str(rec["profession"])
-	_profession_xp[prof_key] = int(_profession_xp.get(prof_key, 0)) + int(rec["xp_reward"])
+	var xp_gain: int = int(rec["xp_reward"])
+	_profession_xp[prof_key] = int(_profession_xp.get(prof_key, 0)) + xp_gain
+	if PROFESSION_ALIASES.has(prof_key):
+		var canon_prof: String = str(PROFESSION_ALIASES[prof_key])
+		if canon_prof != prof_key:
+			_profession_xp[canon_prof] = int(_profession_xp.get(canon_prof, 0)) + xp_gain
 
 	_job_seq += 1
 	var tick_now: int = _query_runtime_tick(runtime_node)
@@ -1098,11 +1376,19 @@ func get_station_nodes() -> Array[Dictionary]:
 
 
 func get_economy_stats() -> Dictionary:
+	_ensure_trophy_recipe_registry()
 	return {
 		"recipe_count": RECIPES.size(),
+		"profession_recipe_count": PROFESSION_RECIPES.size(),
+		"trophy_recipe_count": _trophy_recipes.size(),
+		"total_recipe_count": RECIPES.size() + PROFESSION_RECIPES.size() + _trophy_recipes.size(),
+		"canonical_profession_count": CANONICAL_PROFESSIONS.size(),
 		"commodity_count": COMMODITY_CATALOG.size(),
 		"district_count": TRADE_DISTRICTS.size(),
+		"regional_hub_count": REGIONAL_SETTLEMENT_HUBS.size(),
+		"inter_regional_route_count": INTER_REGIONAL_TRADE_ROUTES.size(),
 		"station_nodes": _station_nodes.size(),
+		"regional_station_nodes": _regional_station_nodes.size(),
 		"estate_tier": _estate_tier,
 		"effective_tax_bps": _get_effective_tax_bps(),
 		"active_food_buff_count": _active_food_buffs.size(),
@@ -1116,6 +1402,346 @@ func get_economy_stats() -> Dictionary:
 		"day": _current_day,
 		"weather": _current_weather,
 	}
+
+
+func get_canonical_professions() -> Dictionary:
+	return CANONICAL_PROFESSIONS.duplicate(true)
+
+
+func get_trophy_recipe_registry() -> Dictionary:
+	_ensure_trophy_recipe_registry()
+	return _trophy_recipes.duplicate(true)
+
+
+func get_trophy_recipe_count() -> int:
+	_ensure_trophy_recipe_registry()
+	return _trophy_recipes.size()
+
+
+func get_all_economy_recipes() -> Dictionary:
+	_ensure_trophy_recipe_registry()
+	var merged: Dictionary = {}
+	for k: Variant in RECIPES.keys():
+		merged[str(k)] = (RECIPES[k] as Dictionary).duplicate(true)
+	for k: Variant in PROFESSION_RECIPES.keys():
+		merged[str(k)] = (PROFESSION_RECIPES[k] as Dictionary).duplicate(true)
+	for k: Variant in _trophy_recipes.keys():
+		merged[str(k)] = (_trophy_recipes[k] as Dictionary).duplicate(true)
+	return merged
+
+
+func get_recipes_for_profession(profession_id: String) -> Array[Dictionary]:
+	_ensure_trophy_recipe_registry()
+	var target: String = profession_id.strip_edges().to_lower()
+	if PROFESSION_ALIASES.has(target):
+		target = str(PROFESSION_ALIASES[target])
+	var out: Array[Dictionary] = []
+	var all_recs: Dictionary = get_all_economy_recipes()
+	var keys: Array = all_recs.keys()
+	keys.sort()
+	for rk: Variant in keys:
+		var rec: Dictionary = all_recs[str(rk)] as Dictionary
+		var rprof: String = str(rec.get("profession", "")).strip_edges().to_lower()
+		var mapped: String = str(PROFESSION_ALIASES.get(rprof, rprof))
+		if rprof == target or mapped == target:
+			out.append(rec)
+	return out
+
+
+func get_extended_recipes_for_station(
+	station_type: String,
+	inventory: Dictionary,
+	coins: int
+) -> Array[Dictionary]:
+	_ensure_trophy_recipe_registry()
+	var norm_type: String = _normalize_station_type(station_type)
+	var out: Array[Dictionary] = []
+	var sources: Array[Dictionary] = [PROFESSION_RECIPES, _trophy_recipes]
+	for src: Dictionary in sources:
+		var keys: Array = src.keys()
+		keys.sort()
+		for rk: Variant in keys:
+			var rec: Dictionary = src[str(rk)] as Dictionary
+			if str(rec.get("station_type", "")) != norm_type:
+				continue
+			var check_res: Dictionary = _check_recipe_requirements(rec, inventory, coins)
+			out.append({
+				"recipe_id": str(rec["recipe_id"]),
+				"profession": str(rec.get("profession", "")),
+				"name_en": str(rec.get("name_en", rec["recipe_id"])),
+				"name_zh": str(rec.get("name_zh", rec["recipe_id"])),
+				"inputs": (rec["inputs"] as Dictionary).duplicate(true),
+				"output_item": str(rec["output_item"]),
+				"output_qty": int(rec["output_qty"]),
+				"coin_fee": int(rec.get("coin_fee", 0)),
+				"can_craft": bool(check_res["ok"]),
+				"source": str(rec.get("source", "profession_catalog")),
+			})
+	return out
+
+
+func open_profession_station(
+	profession_id: String,
+	inventory: Dictionary,
+	coins: int,
+	sim_state: Dictionary = {}
+) -> Dictionary:
+	var norm_prof: String = profession_id.strip_edges().to_lower()
+	if PROFESSION_ALIASES.has(norm_prof):
+		norm_prof = str(PROFESSION_ALIASES[norm_prof])
+	if not CANONICAL_PROFESSIONS.has(norm_prof):
+		return {"ok": false, "reason": "unknown_profession", "profession_id": profession_id}
+	var pmeta: Dictionary = CANONICAL_PROFESSIONS[norm_prof] as Dictionary
+	var stype: String = str(pmeta["station_type"])
+	var base: Dictionary = open_station(stype, inventory, coins, sim_state)
+	if not bool(base.get("ok", false)):
+		return base
+	var prof_xp: int = int(_profession_xp.get(norm_prof, 0))
+	base["profession"] = norm_prof
+	base["profession_label_zh"] = str(pmeta["label_zh"])
+	base["profession_xp"] = prof_xp
+	base["profession_level"] = 1 + (prof_xp / 100)
+	base["profession_recipes"] = get_recipes_for_profession(norm_prof)
+	return base
+
+
+func populate_regional_stations(world_atlas: Dictionary = {}) -> Dictionary:
+	_clear_regional_stations()
+	_ensure_root()
+	var hubs: Dictionary = REGIONAL_SETTLEMENT_HUBS.duplicate(true)
+	if world_atlas.has("sites") and world_atlas["sites"] is Array:
+		for raw_s: Variant in (world_atlas["sites"] as Array):
+			if not (raw_s is Dictionary):
+				continue
+			var sd: Dictionary = raw_s as Dictionary
+			var sid: String = str(sd.get("id", "")).strip_edges()
+			if sid.is_empty():
+				continue
+			var pos := Vector3(float(sd.get("x", 0.0)), float(sd.get("elevation_m", 34.0)), float(sd.get("z", 0.0)))
+			if hubs.has(sid):
+				(hubs[sid] as Dictionary)["pos"] = pos
+	var spawned: Array[String] = []
+	var hub_keys: Array = hubs.keys()
+	hub_keys.sort()
+	for hk: Variant in hub_keys:
+		var sid: String = str(hk)
+		var hrec: Dictionary = hubs[sid] as Dictionary
+		var hpos: Vector3 = hrec.get("pos", Vector3.ZERO) as Vector3
+		var st_list: Array = hrec.get("stations", [STATION_MARKET]) as Array
+		for idx: int in range(st_list.size()):
+			var stype: String = str(st_list[idx])
+			if not STATION_SPECS.has(stype):
+				continue
+			var base_spec: Dictionary = (STATION_SPECS[stype] as Dictionary).duplicate(true)
+			base_spec["district"] = sid
+			base_spec["name_zh"] = "%s%s" % [str(hrec.get("name_zh", sid)), str(base_spec["name_zh"])]
+			var offset := Vector3(float(idx - 1) * 4.2, 0.0, 4.5)
+			var pos_w: Vector3 = hpos + offset
+			var key_id: String = "%s::%s" % [sid, stype]
+			var snode: Node3D = _build_station_node(base_spec, pos_w)
+			snode.name = "RegionalStation_%s_%s" % [sid, stype]
+			snode.set_meta("settlement_site_id", sid)
+			_stations_root.add_child(snode)
+			_regional_station_nodes[key_id] = {
+				"id": key_id,
+				"site_id": sid,
+				"site_name_zh": str(hrec.get("name_zh", sid)),
+				"kind": str(hrec.get("kind", "town")),
+				"station_type": stype,
+				"pos": pos_w,
+				"node": snode,
+			}
+			spawned.append(key_id)
+	return {
+		"ok": true,
+		"hub_count": hubs.size(),
+		"regional_station_count": _regional_station_nodes.size(),
+		"stations": spawned,
+	}
+
+
+func get_regional_station_nodes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var keys: Array = _regional_station_nodes.keys()
+	keys.sort()
+	for k: Variant in keys:
+		var rec: Dictionary = _regional_station_nodes[str(k)] as Dictionary
+		out.append({
+			"id": str(rec["id"]),
+			"site_id": str(rec["site_id"]),
+			"site_name_zh": str(rec["site_name_zh"]),
+			"kind": str(rec["kind"]),
+			"station_type": str(rec["station_type"]),
+			"pos": rec["pos"] as Vector3,
+			"node": rec.get("node", null),
+		})
+	return out
+
+
+func get_regional_market_board(day: int, weather: String, site_id: String = "") -> Array[Dictionary]:
+	_current_day = maxi(1, day)
+	var norm_weather: String = weather.strip_edges().to_lower()
+	if norm_weather.is_empty():
+		norm_weather = "clear"
+	_current_weather = norm_weather
+	var eff_tax_bps: int = _get_effective_tax_bps()
+
+	var target_sites: Array[String] = []
+	var clean_site: String = site_id.strip_edges()
+	if not clean_site.is_empty() and REGIONAL_SETTLEMENT_HUBS.has(clean_site):
+		target_sites.append(clean_site)
+	else:
+		var keys: Array = REGIONAL_SETTLEMENT_HUBS.keys()
+		keys.sort()
+		for k: Variant in keys:
+			target_sites.append(str(k))
+
+	var out: Array[Dictionary] = []
+	for sid: String in target_sites:
+		var hub: Dictionary = REGIONAL_SETTLEMENT_HUBS[sid] as Dictionary
+		var quotes: Dictionary = {}
+		var item_ids: Array = COMMODITY_CATALOG.keys()
+		item_ids.sort()
+		for raw_id: Variant in item_ids:
+			var item_id: String = str(raw_id)
+			quotes[item_id] = _quote_item_in_settlement(item_id, sid, _current_day, norm_weather)
+		out.append({
+			"site_id": sid,
+			"name_zh": str(hub["name_zh"]),
+			"kind": str(hub["kind"]),
+			"biome_id": str(hub["biome_id"]),
+			"day": _current_day,
+			"weather": norm_weather,
+			"tax_bps": eff_tax_bps,
+			"quotes": quotes,
+		})
+	return out
+
+
+func execute_regional_trade(
+	item_id: String,
+	qty: int,
+	is_buy: bool,
+	inventory: Dictionary,
+	coins: int,
+	runtime_node: Object,
+	site_id: String
+) -> Dictionary:
+	var norm_item: String = item_id.strip_edges().to_lower()
+	if norm_item == "flour_sacks" and COMMODITY_CATALOG.has("flour"):
+		norm_item = "flour"
+	if not COMMODITY_CATALOG.has(norm_item):
+		return {"ok": false, "reason": "unknown_item", "item_id": item_id, "coins": coins}
+	if qty <= 0:
+		return {"ok": false, "reason": "invalid_quantity", "item_id": norm_item, "coins": coins}
+	if not REGIONAL_SETTLEMENT_HUBS.has(site_id):
+		return {"ok": false, "reason": "unknown_settlement_hub", "site_id": site_id, "coins": coins}
+
+	var slot: Dictionary = _get_regional_slot(site_id, norm_item)
+	var q: Dictionary = _quote_item_in_settlement(norm_item, site_id, _current_day, _current_weather)
+	var tax_bps: int = _get_effective_tax_bps()
+	var new_coins: int = coins
+	var unit_price: int = 0
+	var subtotal: int = 0
+	var tax_coins: int = 0
+	var freight_coins: int = 0
+	var total_coins: int = 0
+
+	if is_buy:
+		if int(slot["stock"]) < qty:
+			return {"ok": false, "reason": "insufficient_stock", "site_id": site_id, "item_id": norm_item, "coins": coins}
+		unit_price = int(q["buy_price"])
+		subtotal = unit_price * qty
+		tax_coins = int((subtotal * tax_bps) / BPS_DENOMINATOR)
+		freight_coins = int(q["freight_fee"]) * qty
+		total_coins = subtotal + tax_coins + freight_coins
+		if coins < total_coins:
+			return {"ok": false, "reason": "insufficient_funds", "site_id": site_id, "required_coins": total_coins, "coins": coins}
+		new_coins = coins - total_coins
+		_merchant_vault_coins += subtotal
+		_tax_vault_coins += tax_coins
+		_freight_vault_coins += freight_coins
+		slot["stock"] = int(slot["stock"]) - qty
+		slot["stock_rev"] = int(slot["stock_rev"]) + 1
+		inventory[norm_item] = int(inventory.get(norm_item, 0)) + qty
+	else:
+		var inv_key: String = _find_inventory_key(inventory, norm_item)
+		var avail_inv: int = int(inventory.get(inv_key, 0))
+		if avail_inv < qty:
+			return {"ok": false, "reason": "insufficient_inventory", "site_id": site_id, "item_id": norm_item, "coins": coins}
+		unit_price = int(q["sell_price"])
+		subtotal = unit_price * qty
+		tax_coins = int((subtotal * tax_bps) / BPS_DENOMINATOR)
+		total_coins = maxi(1, subtotal - tax_coins)
+		if _merchant_vault_coins < subtotal:
+			return {"ok": false, "reason": "merchant_insufficient_funds", "site_id": site_id, "coins": coins}
+		_merchant_vault_coins -= subtotal
+		_tax_vault_coins += (subtotal - total_coins)
+		new_coins = coins + total_coins
+		var rem_inv: int = avail_inv - qty
+		if rem_inv <= 0:
+			inventory.erase(inv_key)
+		else:
+			inventory[inv_key] = rem_inv
+		slot["stock"] = int(slot["stock"]) + qty
+		slot["stock_rev"] = int(slot["stock_rev"]) + 1
+
+	_set_regional_slot(site_id, norm_item, slot)
+	_trade_seq += 1
+	var receipt: Dictionary = {
+		"receipt_id": "rtrd_%s_%05d" % [site_id, _trade_seq],
+		"site_id": site_id,
+		"item_id": norm_item,
+		"side": "buy" if is_buy else "sell",
+		"qty": qty,
+		"unit_price": unit_price,
+		"subtotal": subtotal,
+		"tax_coins": tax_coins,
+		"freight_coins": freight_coins,
+		"total_coins": total_coins,
+		"stock_rev": int(slot["stock_rev"]),
+		"cash_conserved": true,
+	}
+	var sync_res: Dictionary = _submit_runtime_command(runtime_node, "world_patch", {
+		"source": "seed_station_craft_economy",
+		"action": "regional_market_trade",
+		"receipt": receipt,
+	})
+	return {
+		"ok": true,
+		"site_id": site_id,
+		"item_id": norm_item,
+		"is_buy": is_buy,
+		"qty": qty,
+		"unit_price": unit_price,
+		"total_coins": total_coins,
+		"coins": new_coins,
+		"stock_remaining": int(slot["stock"]),
+		"stock_rev": int(slot["stock_rev"]),
+		"receipt": receipt,
+		"runtime_synced": bool(sync_res.get("ok", false)),
+		"updated_inventory": inventory,
+	}
+
+
+func get_inter_regional_trade_routes(day: int, weather: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var stormy: bool = weather in ["storm", "ash_storm", "blizzard"]
+	for r: Dictionary in INTER_REGIONAL_TRADE_ROUTES:
+		var delay_ticks: int = int(r["storm_delay_ticks"]) if stormy else (int(r["storm_delay_ticks"]) / 3 if weather == "rain" else 0)
+		out.append({
+			"route_id": str(r["route_id"]),
+			"road_id": str(r["road_id"]),
+			"from_site": str(r["from"]),
+			"to_site": str(r["to"]),
+			"via": (r["via"] as Array).duplicate(),
+			"goods": (r["goods"] as Array).duplicate(),
+			"day": day,
+			"weather": weather,
+			"status": "delayed" if stormy else ("caution" if delay_ticks > 0 else "active"),
+			"transit_ticks": int(r["base_delay_ticks"]) + delay_ticks,
+		})
+	return out
 
 
 func serialize_state_json() -> String:
@@ -1137,6 +1763,7 @@ func serialize_state_json() -> String:
 		"dining_command_index": _dining_command_index.duplicate(true),
 		"dining_serving_index": _dining_serving_index.duplicate(true),
 		"market_book": _market_book.duplicate(true),
+		"regional_market_book": _regional_market_book.duplicate(true),
 	}
 	return JSON.stringify(payload)
 
@@ -1180,15 +1807,21 @@ func restore_state_json(json: String) -> bool:
 		_tool_states = (data["tool_states"] as Dictionary).duplicate(true)
 	if data.get("profession_xp", null) is Dictionary:
 		_profession_xp = (data["profession_xp"] as Dictionary).duplicate(true)
+		for cp_key: Variant in CANONICAL_PROFESSIONS.keys():
+			if not _profession_xp.has(str(cp_key)):
+				_profession_xp[str(cp_key)] = 0
 	if data.get("active_food_buffs", null) is Dictionary:
 		_active_food_buffs = (data["active_food_buffs"] as Dictionary).duplicate(true)
 	_dining_command_index = cmd_idx.duplicate(true)
 	_dining_serving_index = srv_idx.duplicate(true)
 	_market_book = (data["market_book"] as Dictionary).duplicate(true)
+	if data.get("regional_market_book", null) is Dictionary:
+		_regional_market_book = (data["regional_market_book"] as Dictionary).duplicate(true)
 	return true
 
 
 func clear_stations() -> void:
+	_clear_regional_stations()
 	for stype_raw: Variant in _station_nodes.keys():
 		var entry: Dictionary = _station_nodes[str(stype_raw)] as Dictionary
 		var snode: Node3D = entry.get("node", null) as Node3D
@@ -1206,10 +1839,22 @@ func clear_stations() -> void:
 	_shared_materials.clear()
 
 
+func _clear_regional_stations() -> void:
+	for rkey: Variant in _regional_station_nodes.keys():
+		var entry: Dictionary = _regional_station_nodes[str(rkey)] as Dictionary
+		var snode: Node3D = entry.get("node", null) as Node3D
+		if snode != null and is_instance_valid(snode):
+			if snode.get_parent() != null:
+				snode.get_parent().remove_child(snode)
+			snode.free()
+	_regional_station_nodes.clear()
+
+
 func get_resource_audit() -> Dictionary:
 	return {
 		"station_root_children": _stations_root.get_child_count() if (_stations_root != null and is_instance_valid(_stations_root)) else 0,
 		"tracked_stations": _station_nodes.size(),
+		"tracked_regional_stations": _regional_station_nodes.size(),
 		"shared_materials": _shared_materials.size(),
 	}
 
@@ -1227,6 +1872,8 @@ func _reset_ledgers() -> void:
 		"cooking": 0,
 		"mercantile": 0,
 	}
+	for cp_key: Variant in CANONICAL_PROFESSIONS.keys():
+		_profession_xp[str(cp_key)] = 0
 	_active_food_buffs.clear()
 	_dining_command_index.clear()
 	_dining_serving_index.clear()
@@ -1258,6 +1905,97 @@ func _reset_ledgers() -> void:
 				"supply_units": init_stock,
 			}
 		_market_book[dist_id] = dist_book
+
+	_regional_market_book.clear()
+	for site_key: Variant in REGIONAL_SETTLEMENT_HUBS.keys():
+		var sid: String = str(site_key)
+		var hub: Dictionary = REGIONAL_SETTLEMENT_HUBS[sid] as Dictionary
+		var hmul: float = float(hub.get("price_mul", 1.0))
+		var specs: Array = hub.get("specialty", []) as Array
+		var sbook: Dictionary = {}
+		for raw_id: Variant in COMMODITY_CATALOG.keys():
+			var item_id: String = str(raw_id)
+			var cat: Dictionary = COMMODITY_CATALOG[item_id] as Dictionary
+			var base_stock: int = int(cat["target_stock"])
+			var spec_boost: float = 1.35 if specs.has(item_id) else 1.0
+			var init_stock: int = maxi(4, int(round(float(base_stock) * spec_boost / maxf(0.5, hmul))))
+			sbook[item_id] = {
+				"stock": init_stock,
+				"target_stock": base_stock,
+				"stock_rev": 1,
+				"demand_units": 0,
+				"supply_units": init_stock,
+			}
+		_regional_market_book[sid] = sbook
+	_ensure_trophy_recipe_registry()
+
+
+func _ensure_trophy_recipe_registry() -> void:
+	if _trophy_catalog_loaded:
+		return
+	_trophy_catalog_loaded = true
+	_trophy_recipes.clear()
+	if not FileAccess.file_exists(TROPHY_CATALOG_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TROPHY_CATALOG_PATH))
+	if not (parsed is Dictionary):
+		return
+	var raw_recipes: Array = (parsed as Dictionary).get("recipes", []) as Array
+	for raw_r: Variant in raw_recipes:
+		if not (raw_r is Dictionary):
+			continue
+		var r: Dictionary = raw_r as Dictionary
+		var rid: String = str(r.get("id", "")).strip_edges().to_lower()
+		if rid.is_empty():
+			continue
+		var inputs_dict: Dictionary = {}
+		for inp_v: Variant in (r.get("inputs", []) as Array):
+			if inp_v is Dictionary:
+				var ind: Dictionary = inp_v as Dictionary
+				var iid: String = str(ind.get("item_id", "")).strip_edges()
+				var iqty: int = int(ind.get("quantity", 1))
+				if not iid.is_empty() and iqty > 0:
+					inputs_dict[iid] = int(inputs_dict.get(iid, 0)) + iqty
+		if inputs_dict.is_empty():
+			continue
+		var raw_station: String = str(r.get("station", "forge")).strip_edges().to_lower()
+		var stype: String = STATION_COOKING if raw_station == "cooking" else STATION_FORGE
+		var kind: String = str(r.get("kind", "weapon")).strip_edges().to_lower()
+		var prof: String = "cooking" if kind == "dish" else ("tailoring" if kind == "armor" else "smithing")
+		var output_d: Dictionary = r.get("output", {}) as Dictionary
+		var out_item: String = str(output_d.get("item_id", r.get("asset_id", rid)))
+		var out_qty: int = maxi(1, int(output_d.get("quantity", 1)))
+		var eff_val: int = maxi(1, int(r.get("effect", 10)))
+		var entry: Dictionary = {
+			"recipe_id": rid,
+			"station_type": stype,
+			"profession": prof,
+			"name_en": rid,
+			"name_zh": str(r.get("name", rid)),
+			"inputs": inputs_dict,
+			"output_item": out_item,
+			"output_qty": out_qty,
+			"coin_fee": 0,
+			"tool_wear": 2 if stype == STATION_FORGE else 1,
+			"xp_reward": 24 + mini(36, eff_val / 2),
+			"effect": {"trophy_effect_value": eff_val, "kind": kind, "asset_id": str(r.get("asset_id", out_item))},
+			"source": "trophy_catalog_v1",
+		}
+		if kind == "dish":
+			entry["food_buff"] = {
+				"buff_id": "trophy_feast_" + rid,
+				"label": "Trophy Feast +%d HP" % eff_val,
+				"label_zh": "%s (+%d 生命)" % [str(r.get("name", rid)), eff_val],
+				"runtime_status_id": "warm_meal",
+				"stamina_bonus_pct": 15,
+				"stamina_regen_mul": 1.18,
+				"cold_resist_add": 10.0,
+				"max_hp_bonus": float(eff_val),
+				"hp_restore": float(eff_val),
+				"duration_ticks": 720,
+				"potency": 1.25,
+			}
+		_trophy_recipes[rid] = entry
 
 
 func _ensure_root() -> void:
@@ -1578,6 +2316,56 @@ func _set_market_slot(district_id: String, item_id: String, slot: Dictionary) ->
 	var dbook: Dictionary = _market_book[district_id] as Dictionary
 	dbook[item_id] = slot
 	_market_book[district_id] = dbook
+
+
+func _get_regional_slot(site_id: String, item_id: String) -> Dictionary:
+	var sbook: Dictionary = _regional_market_book.get(site_id, {}) as Dictionary
+	if sbook.has(item_id):
+		return sbook[item_id] as Dictionary
+	return {"stock": 12, "target_stock": 20, "stock_rev": 1, "demand_units": 0, "supply_units": 12}
+
+
+func _set_regional_slot(site_id: String, item_id: String, slot: Dictionary) -> void:
+	if not _regional_market_book.has(site_id):
+		_regional_market_book[site_id] = {}
+	var sbook: Dictionary = _regional_market_book[site_id] as Dictionary
+	sbook[item_id] = slot
+	_regional_market_book[site_id] = sbook
+
+
+func _quote_item_in_settlement(item_id: String, site_id: String, day: int, weather: String) -> Dictionary:
+	var cat: Dictionary = COMMODITY_CATALOG[item_id] as Dictionary
+	var hub: Dictionary = REGIONAL_SETTLEMENT_HUBS.get(site_id, REGIONAL_SETTLEMENT_HUBS["pilot_port_hydro_megacity"]) as Dictionary
+	var slot: Dictionary = _get_regional_slot(site_id, item_id)
+	var base_p: float = float(cat["base_price"])
+	var min_p: int = int(cat["min_price"])
+	var max_p: int = int(cat["max_price"])
+	var specs: Array = hub.get("specialty", []) as Array
+	var hub_mul: float = float(hub.get("price_mul", 1.0)) * (0.86 if specs.has(item_id) else 1.04)
+	var target_stock: float = maxf(float(slot.get("target_stock", 20)), 1.0)
+	var cur_stock: float = float(slot.get("stock", 0))
+	var stock_ratio: float = clampf(cur_stock / target_stock, 0.0, 2.0)
+	var scarcity_mul: float = 1.0 + (1.0 - stock_ratio) * 0.35 if stock_ratio < 1.0 else maxf(0.84, 1.0 - (stock_ratio - 1.0) * 0.14)
+	var phase: float = float(day) * 0.85 + float(absi((site_id + ":" + item_id).hash()) % 17) * 0.41
+	var day_mul: float = 1.0 + sin(phase) * 0.10
+	var wx_info: Dictionary = _weather_route_shift(item_id, "harbor_quay" if site_id == "pilot_port_hydro_megacity" else "market_plaza", weather)
+	var wx_mul: float = float(wx_info["price_mul"])
+	var raw_buy: float = base_p * hub_mul * scarcity_mul * day_mul * wx_mul
+	var buy_price: int = clampi(int(round(raw_buy)), maxi(min_p, 2), max_p)
+	var spread_disc: int = maxi(1, int(ceil(float(buy_price * BUYBACK_SPREAD_BPS) / float(BPS_DENOMINATOR))))
+	var sell_price: int = maxi(1, mini(buy_price - 1, buy_price - spread_disc))
+	var hub_pos: Vector3 = hub.get("pos", Vector3.ZERO) as Vector3
+	var dist_freight: int = clampi(int(round(hub_pos.distance_to(Vector3(0.0, 34.0, -520.0)) / 3000.0)), 0, 4)
+	return {
+		"site_id": site_id,
+		"buy_price": buy_price,
+		"sell_price": sell_price,
+		"stock": int(slot["stock"]),
+		"stock_rev": int(slot["stock_rev"]),
+		"demand_ratio": snapped(hub_mul * scarcity_mul * day_mul * wx_mul, 0.001),
+		"freight_fee": int(cat["freight"]) + int(wx_info["extra_freight"]) + dist_freight,
+		"route_status": str(wx_info["route_status"]),
+	}
 
 
 func _get_estate_tier_cfg(tier: int) -> Dictionary:

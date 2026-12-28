@@ -29,7 +29,7 @@ const MATERIAL_KEYS = Object.freeze([
   'basalt',
   'stone',
   'plaster',
-  'terracotta',
+  'tile',
   'bronze',
   'iron',
   'moss',
@@ -110,7 +110,7 @@ export const buildingMeta = Object.freeze({
     baseHexRange: Object.freeze(['0x3f4145', '0x4f5256']),
     walls: 'ashlar',
     wallsHexRange: Object.freeze(['0xb2a182', '0xd6c7ab']),
-    trim: 'terracotta',
+    trim: 'tile',
     roof: 'ashlar',
     roofHexRange: Object.freeze(['0xc4b393', '0xd6c7ab']),
     hardware: Object.freeze(['bronze', 'iron']),
@@ -538,7 +538,7 @@ function buildMc09SubFlightHalf(P, options) {
   g.box(0, 32, 86, 8, 52, 100, PAL.travertineLight, 'ashlar');
   g.box(1, 53, 88, 7, 56, 98, PAL.ironDark, 'iron');
   g.box(0, 57, 87, 8, 60, 99, PAL.bronzeBright, 'bronze');
-  g.box(2, 61, 89, 6, 63, 97, PAL.terracottaBand, 'terracotta');
+  g.box(2, 61, 89, 6, 63, 97, PAL.terracottaBand, 'tile');
 
   if (options?.inspectGrid && !options._rootInspected) {
     options._rootInspected = true;
@@ -564,7 +564,7 @@ function buildOverlookPlazaQuad(P, options) {
   // Solid masonry deck plinth up to y = 64 (4.0m)
   g.box(0, 0, 0, 127, 8, 127, PAL.basaltBase, 'basalt');
   g.box(0, 9, 0, 127, 56, 127, PAL.travertineMain, 'ashlar');
-  g.box(0, 57, 0, 127, 60, 127, PAL.terracottaBand, 'terracotta');
+  g.box(0, 57, 0, 127, 60, 127, PAL.terracottaBand, 'tile');
   g.box(0, 61, 0, 127, 64, 127, P.travLightXZ, 'ashlar');
 
   // Carve cross-street underpass vault along X (z = 64..127 -> half of 8m wide underpass)
@@ -621,7 +621,7 @@ function buildFlankArcadeModule(P, options) {
   // Grounded basalt footing + warm travertine body + terracotta stringcourse + clean top deck
   g.box(0, 0, 0, 127, 10, 127, PAL.basaltBase, 'basalt');
   g.box(0, 11, 0, 127, 64, 127, PAL.travertineMain, 'ashlar');
-  g.box(0, 65, 0, 127, 69, 127, PAL.terracottaBand, 'terracotta');
+  g.box(0, 65, 0, 127, 69, 127, PAL.terracottaBand, 'tile');
   g.box(0, 70, 0, 127, 74, 127, P.travXZ, 'ashlar');
 
   // Subtle moss along lower outer footing
@@ -699,7 +699,7 @@ function buildVaultedSubstructure(P, options) {
   // Solid load-bearing core
   g.box(0, 0, 0, 127, 9, 127, PAL.basaltBase, 'basalt');
   g.box(0, 10, 0, 127, 56, 127, PAL.travertineMain, 'ashlar');
-  g.box(0, 57, 0, 127, 60, 127, PAL.terracottaBand, 'terracotta');
+  g.box(0, 57, 0, 127, 60, 127, PAL.terracottaBand, 'tile');
   g.box(0, 61, 0, 127, 63, 127, PAL.travertineLight, 'ashlar');
 
   // Deep curved vaulted under-arch on FRONT (+Z) face (no flat rectangle cutout!)
@@ -780,7 +780,7 @@ function buildHalfSubstructure(P, options) {
   });
   g.box(0, 0, 0, 127, 7, 127, PAL.basaltBase, 'basalt');
   g.box(0, 8, 0, 127, 26, 127, PAL.travertineMain, 'ashlar');
-  g.box(0, 27, 0, 127, 29, 127, PAL.terracottaBand, 'terracotta');
+  g.box(0, 27, 0, 127, 29, 127, PAL.terracottaBand, 'tile');
   g.box(0, 30, 0, 127, 31, 127, PAL.travertineLight, 'ashlar');
   // Projecting vertical buttress pilasters breaking up horizontal bands on front & side
   g.box(0, 0, 121, 20, 31, 127, PAL.travertineLight, 'ashlar');
@@ -832,7 +832,7 @@ function buildInnerTerraceCap(P, options) {
   });
   g.box(0, 0, 0, 127, 8, 127, PAL.basaltBase, 'basalt');
   g.box(0, 9, 0, 127, 56, 127, PAL.travertineMain, 'ashlar');
-  g.box(0, 57, 0, 127, 60, 127, PAL.terracottaBand, 'terracotta');
+  g.box(0, 57, 0, 127, 60, 127, PAL.terracottaBand, 'tile');
   g.box(0, 61, 0, 127, 63, 127, P.travXZ, 'ashlar');
   // Recessed coffered paving border & curb relief on upper terrace deck (y = 63)
   g.box(10, 63, 10, 117, 63, 18, PAL.ashlarDark, 'ashlar');

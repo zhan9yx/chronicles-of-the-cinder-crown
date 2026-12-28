@@ -4289,7 +4289,18 @@ impl SeedSession {
                     vec![canonical.to_string()],
                 ))
             }
-            "cast_spell" | "hydro_spell" | "fire_spell" | "ice_spell" => Ok((
+            "cast_spell"
+            | "hydro_spell"
+            | "fire_spell"
+            | "ice_spell"
+            | "frost_spell"
+            | "lightning_spell"
+            | "arcane_spell"
+            | "earth_spell"
+            | "nature_spell"
+            | "heal_spell"
+            | "shadow_spell"
+            | "holy_spell" => Ok((
                 vec![TxOp {
                     slice: "magic".to_string(),
                     kind: canonical.to_string(),
@@ -5300,12 +5311,24 @@ impl SeedSession {
             "hydro_spell" => "hydro",
             "fire_spell" => "fire",
             "ice_spell" => "ice",
+            "frost_spell" => "frost",
+            "lightning_spell" => "lightning",
+            "arcane_spell" => "arcane",
+            "earth_spell" => "earth",
+            "nature_spell" | "heal_spell" => "nature",
+            "shadow_spell" => "shadow",
+            "holy_spell" => "holy",
             _ => payload
-                .get("element")
+                .get("school")
+                .or_else(|| payload.get("element"))
                 .or_else(|| payload.get("spell_kind"))
                 .and_then(Value::as_str)
                 .unwrap_or("hydro"),
         };
+        let school_meta = resolve_canonical_spell_school(
+            element,
+            payload.get("delivery_shape").and_then(Value::as_str),
+        );
         let node_id = payload
             .get("node_id")
             .and_then(Value::as_str)
@@ -5336,9 +5359,11 @@ impl SeedSession {
         let mut seeded_fire_cells: Vec<u64> = Vec::new();
         let mut quenched_fire_cells: usize = 0;
         let mut steam_evap_mg = 0.0_f64;
+        let mut healing_applied = 0.0_f32;
+        let mut applied_school_status: Option<&'static str> = None;
 
-        match element.to_ascii_lowercase().as_str() {
-            "fire" | "ignite" => {
+        match school_meta.school {
+            "fire" => {
                 let heat = payload
                     .get("temp_c")
                     .and_then(Value::as_f64)
@@ -5365,9 +5390,10 @@ impl SeedSession {
                         1.0,
                         None,
                     );
+                    applied_school_status = Some("burning");
                 }
             }
-            "ice" | "freeze" => {
+            "frost" => {
                 if let Ok(frozen) = self.fluid_ledger.freeze(container_id, liters) {
                     phase_liters = frozen;
                     self.sync_water_budget_with_fluid_ledger();
@@ -5388,9 +5414,10 @@ impl SeedSession {
                         1.0,
                         None,
                     );
+                    applied_school_status = Some("frozen");
                 }
             }
-            _ => {
+            "water" => {
                 // Hydro / water spell: draw mass-conserving water if source/target specified,
                 // wet chemistry node, and actively douse burning fire_front cells into steam!
                 if let (Some(src), Some(dst)) = (
@@ -5432,7 +5459,69 @@ impl SeedSession {
                         1.0,
                         None,
                     );
+                    applied_school_status = Some("wet");
                 }
+            }
+            "lightning" => {
+                reaction_events = Vec::new();
+                if let Some(eid) = entity_id {
+                    if self.status_registry.contains("shocked") {
+                        let _ = self.status_store.apply(
+                            &self.status_registry,
+                            TargetRef::Entity(EntityId(eid)),
+                            "shocked",
+                            self.clock.tick,
+                            Some(50),
+                            1.0,
+                            None,
+                        );
+                    }
+                    applied_school_status = Some("shocked");
+                }
+            }
+            "arcane" => {
+                reaction_events = Vec::new();
+                applied_school_status = Some("arcane_resonance");
+            }
+            "earth" => {
+                reaction_events = Vec::new();
+                applied_school_status = Some("staggered");
+            }
+            "nature" => {
+                reaction_events = Vec::new();
+                healing_applied = payload
+                    .get("heal_amount")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(18.0) as f32;
+                if let Some(eid) = entity_id {
+                    if self.status_registry.contains("well_fed") {
+                        let _ = self.status_store.apply(
+                            &self.status_registry,
+                            TargetRef::Entity(EntityId(eid)),
+                            "well_fed",
+                            self.clock.tick,
+                            Some(80),
+                            1.0,
+                            None,
+                        );
+                    }
+                }
+                applied_school_status = Some("rejuvenating");
+            }
+            "shadow" => {
+                reaction_events = Vec::new();
+                applied_school_status = Some("cursed");
+            }
+            "holy" => {
+                reaction_events = Vec::new();
+                healing_applied = payload
+                    .get("heal_amount")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(8.0) as f32;
+                applied_school_status = Some("sanctified");
+            }
+            _ => {
+                reaction_events = Vec::new();
             }
         }
 
@@ -5456,6 +5545,17 @@ impl SeedSession {
 
         let val = json!({
             "element": element,
+            "school": school_meta.school,
+            "vfx_school": school_meta.school,
+            "delivery_shape": school_meta.delivery_shape,
+            "stage_cues": {
+                "charge": "spell_sigil",
+                "delivery": school_meta.delivery_shape,
+                "detonation": school_meta.detonation_shape,
+            },
+            "cast_seq": self.hydro_caster.active_cast_seq,
+            "healing_applied": healing_applied,
+            "applied_school_status": applied_school_status,
             "node_id": node_id,
             "container_id": container_id,
             "phase_or_transfer_liters": phase_liters,
@@ -5556,27 +5656,73 @@ impl SeedSession {
                 if !self.combat.is_active() {
                     self.ensure_default_combat_encounter("enc_skirmish_01", CombatMode::Realtime);
                 }
+                let weapon_class = payload
+                    .get("combat_set_id")
+                    .or_else(|| payload.get("weapon_class"))
+                    .or_else(|| payload.get("weapon"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let swing_override = payload
+                    .get("swing_archetype")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let element = payload
+                    .get("element")
+                    .and_then(Value::as_str)
+                    .unwrap_or("physical");
+                let resolved = resolve_session_weapon_attack_spec(
+                    skill_id,
+                    weapon_class,
+                    swing_override,
+                    element,
+                );
+                let windup_ticks = payload
+                    .get("windup_ticks")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(resolved.windup_ticks);
+                let active_ticks = payload
+                    .get("active_ticks")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(resolved.active_ticks);
+                let recovery_ticks = payload
+                    .get("recovery_ticks")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(resolved.recovery_ticks);
+                let stamina_cost = payload
+                    .get("stamina_cost")
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .unwrap_or(resolved.stamina_cost);
+                let poise_damage = payload
+                    .get("poise_damage")
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .unwrap_or(resolved.poise_damage);
+                let range_m = payload
+                    .get("range_m")
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .unwrap_or(resolved.range_m);
                 let skill = SkillDef {
                     skill_id: skill_id.to_string(),
                     name: skill_id.to_string(),
-                    stamina_cost: 5.0,
-                    mana_cost: 0.0,
+                    stamina_cost,
+                    mana_cost: payload
+                        .get("mana_cost")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(0.0) as f32,
                     cooldown_ticks: 0,
                     base_damage: payload
                         .get("base_damage")
                         .and_then(Value::as_f64)
                         .unwrap_or(18.0) as f32,
-                    poise_damage: 10.0,
-                    element: payload
-                        .get("element")
-                        .and_then(Value::as_str)
-                        .unwrap_or("physical")
-                        .to_string(),
-                    swing_archetype: WeaponSwingArchetype::SwordSlash,
-                    windup_ticks: 0,
-                    active_ticks: 0,
-                    recovery_ticks: 0,
-                    range_m: 10.0,
+                    poise_damage,
+                    element: element.to_string(),
+                    swing_archetype: resolved.swing_archetype.clone(),
+                    windup_ticks,
+                    active_ticks,
+                    recovery_ticks,
+                    range_m,
                 };
                 let outcome = self
                     .combat
@@ -5596,7 +5742,16 @@ impl SeedSession {
                     let dmg_frac = (outcome.damage_dealt / 100.0).clamp(0.0, 1.0);
                     creature.hp01 = (creature.hp01 - dmg_frac).max(0.0);
                 }
-                let val = serde_json::to_value(&outcome).unwrap_or(Value::Null);
+                let mut val = serde_json::to_value(&outcome).unwrap_or(Value::Null);
+                if let Value::Object(ref mut m) = val {
+                    m.insert("weapon_class".to_string(), json!(resolved.weapon_class));
+                    m.insert("swing_archetype".to_string(), json!(resolved.archetype_label));
+                    m.insert("delivery_shape".to_string(), json!(resolved.delivery_shape));
+                    m.insert("vfx_school".to_string(), json!(resolved.vfx_school));
+                    m.insert("windup_ticks".to_string(), json!(windup_ticks));
+                    m.insert("active_ticks".to_string(), json!(active_ticks));
+                    m.insert("recovery_ticks".to_string(), json!(recovery_ticks));
+                }
                 let patch = DeltaPatch {
                     domain: "combat".to_string(),
                     key: format!("hit:{caster}:{target}"),
@@ -7816,6 +7971,317 @@ fn canonical_command_kind(kind: &str) -> &str {
     }
 }
 
+struct CanonicalSpellSchoolMeta {
+    school: &'static str,
+    delivery_shape: &'static str,
+    detonation_shape: &'static str,
+}
+
+fn resolve_canonical_spell_school(
+    raw_school: &str,
+    delivery_override: Option<&str>,
+) -> CanonicalSpellSchoolMeta {
+    let norm = raw_school.trim().to_ascii_lowercase();
+    let (school, default_delivery, detonation_shape) = match norm.as_str() {
+        "fire" | "ignite" | "cinder" | "flame" => ("fire", "spell_orb", "spell_nova"),
+        "frost" | "ice" | "freeze" | "cold" => ("frost", "spell_cone", "spell_nova"),
+        "lightning" | "electric" | "shock" | "storm" => {
+            ("lightning", "spell_lightning_chain", "spell_lightning_chain")
+        }
+        "water" | "hydro" | "tidal" | "splash" => ("water", "spell_orb", "spell_zone"),
+        "arcane" | "mana" | "force" | "wind" => ("arcane", "spell_beam", "spell_nova"),
+        "earth" | "stone" | "quake" | "geo" => ("earth", "spell_pillar", "overhead_slam"),
+        "nature" | "heal" | "life" | "mend" | "thorn" => ("nature", "spell_zone", "spell_zone"),
+        "shadow" | "dark" | "void" | "curse" | "necrotic" => ("shadow", "spell_nova", "spell_zone"),
+        "holy" | "radiant" | "light" | "smite" | "sanctify" => ("holy", "spell_pillar", "spell_nova"),
+        _ => ("water", "spell_orb", "spell_zone"),
+    };
+    let delivery_shape = match delivery_override
+        .map(|s| s.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("spell_orb") => "spell_orb",
+        Some("spell_beam") => "spell_beam",
+        Some("spell_lightning_chain") => "spell_lightning_chain",
+        Some("spell_cone") => "spell_cone",
+        Some("spell_nova") => "spell_nova",
+        Some("spell_pillar") => "spell_pillar",
+        Some("spell_zone") => "spell_zone",
+        _ => default_delivery,
+    };
+    CanonicalSpellSchoolMeta {
+        school,
+        delivery_shape,
+        detonation_shape,
+    }
+}
+
+struct SessionWeaponAttackSpec {
+    weapon_class: &'static str,
+    archetype_label: &'static str,
+    delivery_shape: &'static str,
+    vfx_school: &'static str,
+    swing_archetype: WeaponSwingArchetype,
+    windup_ticks: u64,
+    active_ticks: u64,
+    recovery_ticks: u64,
+    stamina_cost: f32,
+    poise_damage: f32,
+    range_m: f32,
+}
+
+fn resolve_session_weapon_attack_spec(
+    skill_id: &str,
+    weapon_class: &str,
+    swing_override: &str,
+    element: &str,
+) -> SessionWeaponAttackSpec {
+    let probe = format!(
+        "{} {} {}",
+        swing_override.trim().to_ascii_lowercase(),
+        weapon_class.trim().to_ascii_lowercase(),
+        skill_id.trim().to_ascii_lowercase()
+    );
+    let vfx_school = match element.trim().to_ascii_lowercase().as_str() {
+        "fire" | "ignite" => "fire",
+        "ice" | "frost" | "cold" => "frost",
+        "lightning" | "electric" | "shock" => "lightning",
+        "water" | "hydro" => "water",
+        "arcane" => "arcane",
+        "earth" => "earth",
+        "nature" | "heal" => "nature",
+        "shadow" => "shadow",
+        "holy" => "holy",
+        _ => "physical",
+    };
+
+    if probe.contains("crossbow") || probe.contains("bolt") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "crossbow",
+            archetype_label: "crossbow_bolt",
+            delivery_shape: "bolt_streak",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("crossbow_bolt".to_string()),
+            windup_ticks: 2,
+            active_ticks: 1,
+            recovery_ticks: 5,
+            stamina_cost: 6.0,
+            poise_damage: 14.0,
+            range_m: 22.0,
+        };
+    }
+    if probe.contains("bow") || probe.contains("arrow") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "bow_ranged",
+            archetype_label: "bow_shot",
+            delivery_shape: "bow_trail",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::BowShot,
+            windup_ticks: 4,
+            active_ticks: 1,
+            recovery_ticks: 3,
+            stamina_cost: 8.0,
+            poise_damage: 10.0,
+            range_m: 24.0,
+        };
+    }
+    if probe.contains("2h_hammer")
+        || probe.contains("warhammer")
+        || probe.contains("hammer")
+        || probe.contains("maul")
+        || probe.contains("slam")
+        || probe.contains("pickaxe")
+    {
+        return SessionWeaponAttackSpec {
+            weapon_class: "2h_hammer",
+            archetype_label: "overhead_slam",
+            delivery_shape: "overhead_slam",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::HammerSlam,
+            windup_ticks: 6,
+            active_ticks: 3,
+            recovery_ticks: 7,
+            stamina_cost: 16.0,
+            poise_damage: 34.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("2h_greatsword")
+        || probe.contains("greatsword")
+        || probe.contains("greataxe")
+        || probe.contains("cleave")
+        || probe.contains("heavy")
+    {
+        return SessionWeaponAttackSpec {
+            weapon_class: "2h_greatsword",
+            archetype_label: "heavy_cleave",
+            delivery_shape: "heavy_cleave",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::SwordCleave,
+            windup_ticks: 5,
+            active_ticks: 3,
+            recovery_ticks: 6,
+            stamina_cost: 14.0,
+            poise_damage: 26.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("polearm")
+        || probe.contains("spear")
+        || probe.contains("halberd")
+        || probe.contains("lance")
+        || probe.contains("thrust")
+        || probe.contains("rapier")
+    {
+        return SessionWeaponAttackSpec {
+            weapon_class: "polearm_spear",
+            archetype_label: "thrust_lance",
+            delivery_shape: "thrust_lance",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::SwordThrust,
+            windup_ticks: 2,
+            active_ticks: 2,
+            recovery_ticks: 3,
+            stamina_cost: 9.0,
+            poise_damage: 14.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("dagger") || probe.contains("flurry") || probe.contains("knife") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "dagger_dual",
+            archetype_label: "dual_flurry",
+            delivery_shape: "dual_flurry_x",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("dual_flurry".to_string()),
+            windup_ticks: 1,
+            active_ticks: 2,
+            recovery_ticks: 2,
+            stamina_cost: 5.0,
+            poise_damage: 8.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("shield") || probe.contains("bash") || probe.contains("riposte") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "sword_shield",
+            archetype_label: "shield_bash",
+            delivery_shape: "shield_bash",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("shield_bash".to_string()),
+            windup_ticks: 2,
+            active_ticks: 2,
+            recovery_ticks: 4,
+            stamina_cost: 10.0,
+            poise_damage: 24.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("1h_axe") || probe.contains("axe") || probe.contains("mace") {
+        return SessionWeaponAttackSpec {
+            weapon_class: if probe.contains("mace") { "1h_mace" } else { "1h_axe" },
+            archetype_label: "axe_chop",
+            delivery_shape: "heavy_cleave",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("axe_chop".to_string()),
+            windup_ticks: 3,
+            active_ticks: 2,
+            recovery_ticks: 4,
+            stamina_cost: 10.0,
+            poise_damage: 18.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("whip") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "whip",
+            archetype_label: "whip_lash",
+            delivery_shape: "slash_arc",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("whip_lash".to_string()),
+            windup_ticks: 3,
+            active_ticks: 2,
+            recovery_ticks: 4,
+            stamina_cost: 8.0,
+            poise_damage: 12.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("staff_melee") || probe.contains("quarterstaff") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "staff_melee",
+            archetype_label: "staff_sweep",
+            delivery_shape: "slash_arc",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("staff_sweep".to_string()),
+            windup_ticks: 3,
+            active_ticks: 2,
+            recovery_ticks: 4,
+            stamina_cost: 9.0,
+            poise_damage: 15.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("staff") || probe.contains("wand") || probe.contains("spell") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "magic_staff",
+            archetype_label: "staff_cast",
+            delivery_shape: "spell_orb",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::StaffCast,
+            windup_ticks: 4,
+            active_ticks: 2,
+            recovery_ticks: 4,
+            stamina_cost: 4.0,
+            poise_damage: 12.0,
+            range_m: 18.0,
+        };
+    }
+    if probe.contains("unarmed") || probe.contains("fist") || probe.contains("jab") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "unarmed",
+            archetype_label: "unarmed_strike",
+            delivery_shape: "slash_arc",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("unarmed_strike".to_string()),
+            windup_ticks: 1,
+            active_ticks: 2,
+            recovery_ticks: 2,
+            stamina_cost: 5.0,
+            poise_damage: 9.0,
+            range_m: 10.0,
+        };
+    }
+    if probe.contains("spellsword") || probe.contains("hybrid") {
+        return SessionWeaponAttackSpec {
+            weapon_class: "hybrid_spellsword",
+            archetype_label: "spellsword_arc",
+            delivery_shape: "slash_arc",
+            vfx_school,
+            swing_archetype: WeaponSwingArchetype::Custom("spellsword_arc".to_string()),
+            windup_ticks: 2,
+            active_ticks: 2,
+            recovery_ticks: 3,
+            stamina_cost: 8.0,
+            poise_damage: 14.0,
+            range_m: 10.0,
+        };
+    }
+    SessionWeaponAttackSpec {
+        weapon_class: "1h_sword",
+        archetype_label: "sword_slash",
+        delivery_shape: "slash_arc",
+        vfx_school,
+        swing_archetype: WeaponSwingArchetype::SwordSlash,
+        windup_ticks: 2,
+        active_ticks: 2,
+        recovery_ticks: 3,
+        stamina_cost: 5.0,
+        poise_damage: 10.0,
+        range_m: 10.0,
+    }
+}
+
 fn normalize_status_id(raw: &str) -> String {
     let norm = raw
         .trim()
@@ -8751,6 +9217,167 @@ mod json_safe_serde {
                 }),
                 other => Err(SafeErr(format!("expected struct variant map, got {other:?}"))),
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod combat_feel_and_spell_tests {
+    use super::*;
+    use crate::combat::SwingPhase;
+    use crate::combat_rules::UnifiedWeaponProfile;
+    use crate::encounter::default_archetype_weapons;
+
+    fn dispatch_ok(session: &mut SeedSession, id: &str, cmd: Value) -> Value {
+        let raw = session.dispatch_command_with_id(id, &cmd.to_string());
+        match serde_json::from_str::<Value>(&raw) {
+            Ok(v) => v,
+            Err(e) => panic!("invalid JSON response for {id}: {e}"),
+        }
+    }
+
+    #[test]
+    fn unified_weapon_profile_defaults_and_archetype_metadata_are_backward_compatible() {
+        let legacy_json = json!({
+            "weapon_id": "legacy_blade",
+            "skill_id": "legacy_blade",
+            "name": "Legacy Blade",
+            "range_m": 3.0,
+            "stamina_cost": 12.0,
+            "mana_cost": 0.0,
+            "ap_cost": 1,
+            "cooldown_ms": 800,
+            "windup_ms": 180,
+            "active_ms": 100,
+            "recovery_ms": 200,
+            "base_damage": 20.0,
+            "poise_damage": 15.0,
+            "element": "physical"
+        });
+        let parsed: UnifiedWeaponProfile = match serde_json::from_value(legacy_json) {
+            Ok(p) => p,
+            Err(e) => panic!("legacy UnifiedWeaponProfile must deserialize cleanly: {e}"),
+        };
+        assert!(parsed.swing_archetype.is_empty());
+        assert!(parsed.vfx_school.is_empty());
+        assert!(parsed.delivery_shape.is_empty());
+
+        let weapons = default_archetype_weapons();
+        assert_eq!(weapons.len(), 14);
+        for (wid, profile) in &weapons {
+            assert!(
+                !profile.swing_archetype.is_empty(),
+                "weapon {wid} missing swing_archetype"
+            );
+            assert!(
+                !profile.vfx_school.is_empty(),
+                "weapon {wid} missing vfx_school"
+            );
+            assert!(
+                !profile.delivery_shape.is_empty(),
+                "weapon {wid} missing delivery_shape"
+            );
+        }
+    }
+
+    #[test]
+    fn session_combat_attack_resolves_real_weapon_archetype_and_swing_ticks() {
+        let cases: &[(&str, &str, WeaponSwingArchetype, u64)] = &[
+            ("polearm_spear", "spear_thrust", WeaponSwingArchetype::SwordThrust, 2),
+            ("2h_greatsword", "heavy_cleave", WeaponSwingArchetype::SwordCleave, 5),
+            ("2h_hammer", "overhead_slam", WeaponSwingArchetype::HammerSlam, 6),
+            ("bow_ranged", "longbow_release", WeaponSwingArchetype::BowShot, 4),
+            (
+                "dagger_dual",
+                "dual_flurry",
+                WeaponSwingArchetype::Custom("dual_flurry".to_string()),
+                1,
+            ),
+            ("1h_sword", "longsword_slash", WeaponSwingArchetype::SwordSlash, 2),
+        ];
+
+        for (idx, (weapon_class, skill_id, expected_arch, expected_windup)) in
+            cases.iter().enumerate()
+        {
+            let mut session = SeedSession::new_from_seed(90_000 + idx as u64);
+            session.bootstrap_playable_world(None);
+            let resp = dispatch_ok(
+                &mut session,
+                &format!("atk_{idx}"),
+                json!({
+                    "cmd": "combat_attack",
+                    "caster_id": "hero",
+                    "target_id": "dummy_raider",
+                    "weapon_class": weapon_class,
+                    "skill_id": skill_id,
+                    "base_damage": 18.0
+                }),
+            );
+            assert_eq!(resp["ok"], Value::Bool(true), "attack failed for {weapon_class}: {resp}");
+            assert_eq!(resp["result"]["weapon_class"], json!(weapon_class));
+            assert_eq!(resp["result"]["windup_ticks"], json!(expected_windup));
+            assert!(resp["result"]["active_ticks"].as_u64().unwrap_or(0) >= 1);
+            assert!(resp["result"]["recovery_ticks"].as_u64().unwrap_or(0) >= 2);
+            assert_eq!(session.combat.active_swing_archetype("hero"), Some(expected_arch));
+            if let Some(hero) = session.combat.combatant("hero") {
+                assert_eq!(hero.swing_phase, SwingPhase::Windup);
+            } else {
+                panic!("missing hero combatant");
+            }
+
+            // Stepping beyond windup + active + recovery returns hero to Idle.
+            session.step(2000);
+            if let Some(hero) = session.combat.combatant("hero") {
+                assert_eq!(hero.swing_phase, SwingPhase::Idle);
+            }
+        }
+    }
+
+    #[test]
+    fn session_cast_spell_supports_all_9_canonical_schools_and_aliases() {
+        let mut session = SeedSession::new_from_seed(91_000);
+        session.bootstrap_playable_world(None);
+
+        let school_inputs = [
+            ("fire", "fire", "spell_orb"),
+            ("frost", "frost", "spell_cone"),
+            ("ice", "frost", "spell_cone"),
+            ("lightning", "lightning", "spell_lightning_chain"),
+            ("water", "water", "spell_orb"),
+            ("arcane", "arcane", "spell_beam"),
+            ("earth", "earth", "spell_pillar"),
+            ("nature", "nature", "spell_zone"),
+            ("heal", "nature", "spell_zone"),
+            ("shadow", "shadow", "spell_nova"),
+            ("holy", "holy", "spell_pillar"),
+        ];
+
+        for (idx, (input_elem, expected_school, expected_delivery)) in
+            school_inputs.iter().enumerate()
+        {
+            let resp = dispatch_ok(
+                &mut session,
+                &format!("spell_{idx}_{input_elem}"),
+                json!({
+                    "cmd": "cast_spell",
+                    "element": input_elem,
+                    "mana_cost": 4.0,
+                    "liters": 1.0,
+                    "entity_id": 1
+                }),
+            );
+            assert_eq!(
+                resp["ok"],
+                Value::Bool(true),
+                "spell {input_elem} failed: {resp}"
+            );
+            assert_eq!(resp["result"]["school"], json!(expected_school));
+            assert_eq!(resp["result"]["vfx_school"], json!(expected_school));
+            assert_eq!(resp["result"]["delivery_shape"], json!(expected_delivery));
+            assert_eq!(
+                resp["result"]["stage_cues"]["charge"],
+                json!("spell_sigil")
+            );
         }
     }
 }

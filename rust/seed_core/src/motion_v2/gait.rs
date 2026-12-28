@@ -1484,3 +1484,297 @@ fn smoothstep(x: f64) -> f64 {
     let t = x.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
+
+// ============================================================================
+// W6-2: Humanoid Bipedal Foot-Roll Phase Refinement & Cadence Profiles
+// ============================================================================
+
+/// Sub-phase of a bipedal foot roll across one stride cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BipedalFootRollPhase {
+    HeelStrike,
+    Midstance,
+    ToeOff,
+    Swing,
+}
+
+/// Calibrated humanoid bipedal cadence presets including crouch-walk and jog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HumanoidCadencePreset {
+    CrouchWalk,
+    Walk,
+    Jog,
+    Run,
+    Sprint,
+}
+
+impl HumanoidCadencePreset {
+    pub const ALL: [Self; 5] = [
+        Self::CrouchWalk,
+        Self::Walk,
+        Self::Jog,
+        Self::Run,
+        Self::Sprint,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::CrouchWalk => "crouch_walk",
+            Self::Walk => "walk",
+            Self::Jog => "jog",
+            Self::Run => "run",
+            Self::Sprint => "sprint",
+        }
+    }
+
+    pub const fn base_gait_kind(self) -> GaitKind {
+        match self {
+            Self::CrouchWalk | Self::Walk => GaitKind::Walk,
+            Self::Jog | Self::Run | Self::Sprint => GaitKind::Run,
+        }
+    }
+}
+
+/// Biomechanical cadence and foot-roll profile for a humanoid locomotion preset.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HumanoidCadenceProfile {
+    pub preset: HumanoidCadencePreset,
+    pub nominal_speed_mps: f64,
+    pub stride_length_m: f64,
+    pub duty_factor: f64,
+    pub crouch_pelvis_drop_m: f64,
+    /// Additional knee flexion bias in radians (`bendSign = +1`, strictly `>= 0.0`).
+    pub crouch_knee_bias_rad: f64,
+    pub torso_lean_rad: f64,
+    /// Dorsiflexion pitch at initial heel contact (`< 0.0` lifts toes).
+    pub heel_strike_pitch_rad: f64,
+    /// Plantarflexion pitch during push-off (`> 0.0` lifts heel).
+    pub toe_off_pitch_rad: f64,
+    pub arm_swing_gain: f64,
+}
+
+/// Evaluated bipedal foot-roll contact and ankle articulation sample.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BipedalFootRollSample {
+    pub phase_kind: BipedalFootRollPhase,
+    /// Local ankle pitch clamped to humanoid ROM `[-0.85, 0.85]` radians.
+    pub ankle_pitch_rad: f64,
+    pub heel_contact_weight: f64,
+    pub ball_contact_weight: f64,
+    pub toe_contact_weight: f64,
+    /// Loading-response knee flexion bias (`bendSign = +1`, strictly `>= 0.0`).
+    pub knee_flex_bias_rad: f64,
+}
+
+/// Return calibrated biomechanical cadence parameters for `preset`.
+pub fn humanoid_cadence_profile(preset: HumanoidCadencePreset) -> HumanoidCadenceProfile {
+    match preset {
+        HumanoidCadencePreset::CrouchWalk => HumanoidCadenceProfile {
+            preset,
+            nominal_speed_mps: 1.05,
+            stride_length_m: 0.92,
+            duty_factor: 0.70,
+            crouch_pelvis_drop_m: 0.24,
+            crouch_knee_bias_rad: 0.58,
+            torso_lean_rad: 0.26,
+            heel_strike_pitch_rad: -0.06,
+            toe_off_pitch_rad: 0.16,
+            arm_swing_gain: 0.45,
+        },
+        HumanoidCadencePreset::Walk => HumanoidCadenceProfile {
+            preset,
+            nominal_speed_mps: 1.45,
+            stride_length_m: 1.32,
+            duty_factor: 0.62,
+            crouch_pelvis_drop_m: 0.0,
+            crouch_knee_bias_rad: 0.0,
+            torso_lean_rad: 0.03,
+            heel_strike_pitch_rad: -0.18,
+            toe_off_pitch_rad: 0.28,
+            arm_swing_gain: 0.85,
+        },
+        HumanoidCadencePreset::Jog => HumanoidCadenceProfile {
+            preset,
+            nominal_speed_mps: 2.85,
+            stride_length_m: 1.85,
+            duty_factor: 0.46,
+            crouch_pelvis_drop_m: 0.03,
+            crouch_knee_bias_rad: 0.08,
+            torso_lean_rad: 0.10,
+            heel_strike_pitch_rad: -0.12,
+            toe_off_pitch_rad: 0.36,
+            arm_swing_gain: 1.15,
+        },
+        HumanoidCadencePreset::Run => HumanoidCadenceProfile {
+            preset,
+            nominal_speed_mps: 4.40,
+            stride_length_m: 2.40,
+            duty_factor: 0.36,
+            crouch_pelvis_drop_m: 0.04,
+            crouch_knee_bias_rad: 0.10,
+            torso_lean_rad: 0.16,
+            heel_strike_pitch_rad: -0.06,
+            toe_off_pitch_rad: 0.42,
+            arm_swing_gain: 1.35,
+        },
+        HumanoidCadencePreset::Sprint => HumanoidCadenceProfile {
+            preset,
+            nominal_speed_mps: 6.20,
+            stride_length_m: 2.95,
+            duty_factor: 0.28,
+            crouch_pelvis_drop_m: 0.06,
+            crouch_knee_bias_rad: 0.12,
+            torso_lean_rad: 0.24,
+            heel_strike_pitch_rad: 0.02,
+            toe_off_pitch_rad: 0.48,
+            arm_swing_gain: 1.55,
+        },
+    }
+}
+
+/// Evaluate bipedal heel-strike, midstance, toe-off, and swing foot-roll articulation
+/// from normalized limb-local phase `local_phase in [0, 1)`.
+pub fn evaluate_bipedal_foot_roll(
+    local_phase: f64,
+    duty_factor: f64,
+    preset: HumanoidCadencePreset,
+) -> BipedalFootRollSample {
+    let profile = humanoid_cadence_profile(preset);
+    let q = if local_phase.is_finite() {
+        local_phase.rem_euclid(1.0)
+    } else {
+        0.0
+    };
+    let duty = if duty_factor.is_finite() {
+        duty_factor.clamp(0.15, 0.90)
+    } else {
+        profile.duty_factor
+    };
+
+    if q < duty {
+        let u = (q / duty).clamp(0.0, 1.0);
+        if u < 0.22 {
+            // Heel strike -> loading response down to flat sole.
+            let s = smoothstep(u / 0.22);
+            let ankle_pitch_rad = mix(profile.heel_strike_pitch_rad, 0.0, s).clamp(-0.85, 0.85);
+            let loading_knee = 0.14 * (PI * (u / 0.22)).sin();
+            BipedalFootRollSample {
+                phase_kind: BipedalFootRollPhase::HeelStrike,
+                ankle_pitch_rad,
+                heel_contact_weight: 1.0 - 0.15 * s,
+                ball_contact_weight: s * 0.95,
+                toe_contact_weight: s * 0.35,
+                knee_flex_bias_rad: loading_knee.max(0.0),
+            }
+        } else if u < 0.68 {
+            // Midstance: grounded flat sole transitioning smoothly into slight forward ankle rocker.
+            let s = smoothstep((u - 0.22) / 0.46);
+            let ankle_pitch_rad = mix(0.0, 0.08 * profile.toe_off_pitch_rad, s).clamp(-0.85, 0.85);
+            BipedalFootRollSample {
+                phase_kind: BipedalFootRollPhase::Midstance,
+                ankle_pitch_rad,
+                heel_contact_weight: 1.0 - 0.65 * s,
+                ball_contact_weight: 1.0,
+                toe_contact_weight: mix(0.35, 0.85, s),
+                knee_flex_bias_rad: 0.0,
+            }
+        } else {
+            // Toe-off push-off: heel lifts cleanly while ball and toe drive propulsion.
+            let s = smoothstep((u - 0.68) / 0.32);
+            let ankle_pitch_rad = mix(0.08 * profile.toe_off_pitch_rad, profile.toe_off_pitch_rad, s)
+                .clamp(-0.85, 0.85);
+            BipedalFootRollSample {
+                phase_kind: BipedalFootRollPhase::ToeOff,
+                ankle_pitch_rad,
+                heel_contact_weight: (0.35 * (1.0 - s)).max(0.0),
+                ball_contact_weight: mix(1.0, 0.45, s),
+                toe_contact_weight: 1.0,
+                knee_flex_bias_rad: 0.06 * s,
+            }
+        }
+    } else {
+        // Swing clearance: zero ground contact weights, ankle recovers smoothly toward heel strike.
+        let u = ((q - duty) / (1.0 - duty).max(1e-6)).clamp(0.0, 1.0);
+        let clear = (PI * u).sin();
+        let recover = smoothstep(u);
+        let raw_ankle = mix(profile.toe_off_pitch_rad * 0.5, profile.heel_strike_pitch_rad, recover)
+            - 0.08 * clear;
+        BipedalFootRollSample {
+            phase_kind: BipedalFootRollPhase::Swing,
+            ankle_pitch_rad: raw_ankle.clamp(-0.85, 0.85),
+            heel_contact_weight: 0.0,
+            ball_contact_weight: 0.0,
+            toe_contact_weight: 0.0,
+            knee_flex_bias_rad: 0.0,
+        }
+    }
+}
+
+/// Evaluate refined humanoid bipedal locomotion layered cleanly atop `evaluate_gait_sample`
+/// so existing golden stride tolerances remain untouched.
+pub fn evaluate_humanoid_refined_gait(
+    profile: &SpeciesGaitProfile,
+    input: &GaitSampleInput,
+    preset: HumanoidCadencePreset,
+) -> Result<(GaitSampleOutput, BTreeMap<String, BipedalFootRollSample>), MotionV2Error> {
+    if profile.topology != RigTopologyId::Humanoid {
+        return Err(MotionV2Error::InvalidActivityRule {
+            activity_id: preset.as_str().to_string(),
+            reason: format!(
+                "evaluate_humanoid_refined_gait requires humanoid topology, got {:?}",
+                profile.topology
+            ),
+        });
+    }
+    let cadence = humanoid_cadence_profile(preset);
+    let mut adjusted_input = input.clone();
+    adjusted_input.gait = preset.base_gait_kind();
+    if adjusted_input.stride_length_m.is_none() {
+        adjusted_input.stride_length_m = Some(cadence.stride_length_m);
+    }
+    let mut sample = evaluate_gait_sample(profile, &adjusted_input)?;
+    let drive = sample.drive;
+
+    // Apply crouch pelvis drop and subtle forward trunk lean scaled by locomotion drive.
+    sample.pelvis_delta_m[1] -= cadence.crouch_pelvis_drop_m;
+    if let Some(spine) = sample.rotations_euler_rad.get_mut("spine") {
+        spine[0] = (spine[0] + cadence.torso_lean_rad * 0.55).clamp(-0.55, 0.65);
+    }
+    if let Some(chest) = sample.rotations_euler_rad.get_mut("chest") {
+        chest[0] = (chest[0] + cadence.torso_lean_rad * 0.45).clamp(-0.65, 0.75);
+    }
+
+    let mut rolls = BTreeMap::new();
+    for foot in &mut sample.feet {
+        let roll = evaluate_bipedal_foot_roll(foot.local_phase, sample.duty_factor, preset);
+        let flex_range = profile.limb_flexion_range(&foot.contact_id);
+        let knee_extra = cadence.crouch_knee_bias_rad + roll.knee_flex_bias_rad * drive;
+        let new_knee = (foot.lower_euler_rad[0] + knee_extra).clamp(flex_range[0], flex_range[1]);
+        foot.lower_euler_rad[0] = new_knee;
+        // Compensate thigh pitch slightly when crouching so hip/knee alignment stays natural.
+        foot.upper_euler_rad[0] =
+            (foot.upper_euler_rad[0] - 0.52 * cadence.crouch_knee_bias_rad).clamp(-1.75, 0.85);
+        sample
+            .rotations_euler_rad
+            .insert(foot.upper_bone.clone(), foot.upper_euler_rad);
+        sample
+            .rotations_euler_rad
+            .insert(foot.lower_bone.clone(), foot.lower_euler_rad);
+
+        if let Some(ref f_bone) = foot.foot_bone {
+            let ankle_rx = (roll.ankle_pitch_rad * drive).clamp(-0.85, 0.85);
+            let mut fe = foot.foot_euler_rad.unwrap_or([0.0, 0.0, 0.0]);
+            fe[0] = (fe[0] + ankle_rx).clamp(-0.85, 0.85);
+            foot.foot_euler_rad = Some(fe);
+            sample.rotations_euler_rad.insert(f_bone.clone(), fe);
+        }
+        rolls.insert(foot.contact_id.clone(), roll);
+    }
+
+    Ok((sample, rolls))
+}
+

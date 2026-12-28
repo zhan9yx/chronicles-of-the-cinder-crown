@@ -472,19 +472,22 @@ function evalColor(shader, x, y, z) {
 }
 
 function makePartBuilder(r) {
-  return (name, parent, pivot, lo, hi, drawFn) => {
+  return (name, parent, pivot, lo, hi, drawFn, defaultMat) => {
+    const boneDefault = defaultMat ?? (name.endsWith('_lower') && name.startsWith('leg_') ? 'scale' : 'feather');
+    const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : boneDefault);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => {
+      const point = (x, y, z, color, matKey = boneDefault) => {
         const gx = Math.round(x) - a;
         const gy = Math.round(y) - b;
         const gz = Math.round(z) - c;
         if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) {
-          g.set(gx, gy, gz, evalColor(color, x, y, z), matKey);
+          g.set(gx, gy, gz, evalColor(color, x, y, z), safeMat(matKey));
         }
       };
-      const rod = (nodes, color, matKey = 1) => {
+      const rod = (nodes, color, matKey = boneDefault) => {
+        const mk = safeMat(matKey);
         for (let i = 0; i < nodes.length - 1; i++) {
           const [x0, y0, z0, r0] = nodes[i];
           const [x1, y1, z1, r1] = nodes[i + 1];
@@ -505,14 +508,15 @@ function makePartBuilder(r) {
                   const vy = Math.round(cy + dy);
                   const vz = Math.round(cz + dz);
                   const col = typeof color === 'function' ? color(vx, vy, vz, t) : color;
-                  if (col != null) point(vx, vy, vz, col, matKey);
+                  if (col != null) point(vx, vy, vz, col, mk);
                 }
               }
             }
           }
         }
       };
-      const loft = (profile, start, end, shade, matKey = 1) => {
+      const loft = (profile, start, end, shade, matKey = boneDefault) => {
+        const mk = safeMat(matKey);
         const z0 = Math.round(Math.min(start, end));
         const z1 = Math.round(Math.max(start, end));
         for (let z = z0; z <= z1; z++) {
@@ -528,7 +532,7 @@ function makePartBuilder(r) {
               const q = nx * nx + ny * ny;
               if (q > 1) continue;
               const col = typeof shade === 'function' ? shade(x, y, z, ny, nx, 1 - Math.sqrt(q)) : shade;
-              if (col != null) point(x, y, z, col, matKey);
+              if (col != null) point(x, y, z, col, mk);
             }
           }
         }
@@ -544,6 +548,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const look = resolveLook(ctx.look ?? DEFAULT_LOOK);
   const pal = makePalette(look);
   const isRuffled = look.form === 'ruffled';
+  const isElder = look.rank === 'flock_elder';
+  const isFrost = look.regional === 'frost_carrion';
 
   const jawHinge = [0, 33, 11];
   const mouth = oralSculpt(HEAD_PROFILE, {
@@ -603,6 +609,16 @@ function _w8aOrig_buildVisual(ctx = {}) {
       // Puffed chest hackle ruff
       rod([[0, 22.0, 5.5, 4.4], [0, 25.5, 8.2, 3.6]], (x, y, z) => pal.hackleFrost(x, y, z));
     }
+    if (isElder) {
+      // Raven-elder broadened dorsal shoulder mantle plumes
+      for (const s of [-1, 1]) {
+        rod([[s * 3.8, 26.2, 4.5, 2.2], [s * 5.8, 28.0, 0.5, 1.5]], pal.plumageVioletSheen);
+      }
+    }
+    if (isFrost) {
+      // Frost-carrion pale rime-frosted collar tufts
+      rod([[0, 27.6, 5.5, 2.0], [0, 29.0, 2.5, 1.4]], pal.hackleFrost);
+    }
   });
 
   // 3. Neck (sleek glossy crow neck with subtle iridescent collar hackles)
@@ -637,14 +653,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
       return c;
     });
 
-    // Subtle alert crown crest ridge
+    // Subtle alert crown crest ridge (elevated sweeping raven-elder crest on flock_elder)
     rod(
       [
         [0, 39.2, 10.5, 1.4],
-        [0, 39.8, 8.2, isRuffled ? 1.5 : 1.0],
+        [0, isElder ? 41.2 : 39.8, isElder ? 6.8 : 8.2, isRuffled ? 1.5 : 1.0],
       ],
       pal.plumageVioletSheen,
     );
+    if (isElder) {
+      for (const s of [-1, 1]) {
+        rod([[s * 2.2, 39.0, 10.0, 1.1], [s * 3.4, 41.0, 7.2, 0.8]], pal.hackleFrost);
+      }
+    }
 
     // Exact lodStep:2-aligned mirror-symmetric amber eyes (head lo=[-8,30,6] even):
     // L bin x=[-4,-3] <-> R bin x=[2,3], y=[36,37], z=[12,15] (uniform iris, zero competing pupil/glint in same bin!)
@@ -667,13 +688,26 @@ function _w8aOrig_buildVisual(ctx = {}) {
       point(s * 1, 36, 17, pal.beakRidge);
     }
 
-    // Seal throat wall strictly interior behind beak gape (x=-1..1, y=34..35 at z=15) and wrap lower beak hinge/chin cleanly in black plumage
+    // Seal interior pharynx wall across full 5x5 oral probe (x=-2..2, y=31..35 at z=12) strictly enclosed inside
+    // obsidian head/chin plumage (y=30 underside, x=+/-3 flanks, z=11 rear, z=14..15 chin/cheek wrap) so zero
+    // throat color bleeds externally while open beak gape (x=-1..1, y=34..35 at z=15) remains dark interior throat.
     for (let x = -2; x <= 2; x++) {
       for (let y = 31; y <= 35; y++) {
         const isInteriorThroat = Math.abs(x) <= 1 && y >= 34 && y <= 35;
         point(x, y, 15, isInteriorThroat ? mouth.meta.throat : pal.plumageJet(x, y, 15));
-        if (Math.abs(x) <= 1 || y <= 33) {
-          point(x, y, 14, pal.plumageJet(x, y, 14));
+        point(x, y, 14, pal.plumageJet(x, y, 14));
+        point(x, y, 13, pal.plumageJet(x, y, 13));
+        point(x, y, 12, mouth.meta.throat);
+        point(x, y, 11, pal.plumageJet(x, y, 11));
+      }
+      for (let z = 11; z <= 13; z++) {
+        point(x, 30, z, pal.plumageJet(x, 30, z));
+      }
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 31; y <= 35; y++) {
+        for (let z = 11; z <= 13; z++) {
+          point(s * 3, y, z, pal.plumageJet(s * 3, y, z));
         }
       }
     }

@@ -57,20 +57,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.03395,
-        0,
-        0.068
+        -0.034,
+        0.0085,
+        0.0595
       ],
       "max": [
-        -0.01695,
+        -0.017,
         0.0255,
-        0.0765
+        0.068
       ]
     },
     "center": [
-      -0.02545,
-      0.01275,
-      0.07225
+      -0.0255,
+      0.017,
+      0.06375
     ],
     "facing": [
       0,
@@ -78,15 +78,15 @@ export const EYE_SOCKETS = Object.freeze([
       1
     ],
     "voxelSize": 0.0085,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#f0b848",
-    "eyelidHex": 14267266,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#e0a438",
+    "eyelidHex": "#6e5032",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#f0b848",
+      "ringHex": "#e0a438",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -96,20 +96,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.02555,
-        0,
-        0.068
+        0.017,
+        0.0085,
+        0.0595
       ],
       "max": [
-        0.04255,
+        0.034,
         0.0255,
-        0.0765
+        0.068
       ]
     },
     "center": [
-      0.03405,
-      0.01275,
-      0.07225
+      0.0255,
+      0.017,
+      0.06375
     ],
     "facing": [
       0,
@@ -117,15 +117,15 @@ export const EYE_SOCKETS = Object.freeze([
       1
     ],
     "voxelSize": 0.0085,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#f0b848",
-    "eyelidHex": 14267266,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#e0a438",
+    "eyelidHex": "#6e5032",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#f0b848",
+      "ringHex": "#e0a438",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -188,36 +188,36 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
 const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.0425, -0.0085, 0.0255]),
-      max: Object.freeze([-0.0255, 0.034, 0.068]),
+      min: Object.freeze([-0.034, 0.0085, 0.0595]),
+      max: Object.freeze([-0.017, 0.0255, 0.068]),
     }),
-    center: Object.freeze([-0.034, 0.01275, 0.04675]),
+    center: Object.freeze([-0.0255, 0.017, 0.06375]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0085,
-    pupilShape: 'HorizontalRect',
-    irisHex: 0x1d1614,
-    eyelidHex: 0xd9b382,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe0a438,
+    eyelidHex: 0x6e5032,
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.034, -0.0085, 0.0255]),
-      max: Object.freeze([0.051, 0.034, 0.068]),
+      min: Object.freeze([0.017, 0.0085, 0.0595]),
+      max: Object.freeze([0.034, 0.0255, 0.068]),
     }),
-    center: Object.freeze([0.0425, 0.01275, 0.04675]),
+    center: Object.freeze([0.0255, 0.017, 0.06375]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0085,
-    pupilShape: 'HorizontalRect',
-    irisHex: 0x1d1614,
-    eyelidHex: 0xd9b382,
+    pupilShape: 'VerticalSlit',
+    irisHex: 0xe0a438,
+    eyelidHex: 0x6e5032,
     nocturnal: true,
   }),
 ]);

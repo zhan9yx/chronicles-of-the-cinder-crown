@@ -100,6 +100,36 @@ const RESTING_STANCE_CLIPS = new Set([
   'draconic_smoke_exhale',
   'neck_coil_intimidate',
   'draconic_neck_coil',
+  'snout_root_soil',
+  'forage_snout_root',
+  'drink_lap_water',
+  'ear_flick_listen',
+  'tusk_scrape',
+  'boar_mud_wallow',
+  'snarl_warning',
+  'play_bow',
+  'upright_sniff_alert',
+  'nibble_hold_food',
+  'groom_paw_lick',
+  'paw_lick_groom',
+  'hiss_arch_back',
+  'back_scratch_tree',
+  'salmon_scoop',
+  'bipedal_stand_roar',
+  'chest_beat_roar',
+  'bicker_quarrel',
+  'bicker_quarrel_point',
+  'cackle_taunt',
+  'loot_rummage',
+  'fire_huddle_warm',
+  'horn_alarm_blow',
+  'spore_shriek_pulse',
+  'root_anchor_sway',
+  'canopy_rustle',
+  'throat_sac_croak',
+  'rear_fang_threat',
+  'web_weave',
+  'web_weave_abdomen',
 ]);
 
 function clamp(v, lo, hi) {
@@ -776,6 +806,10 @@ export class ShowcaseSoftIkRig {
     this.lastReport = null;
     this.v2BypassActive = false;
     this.v2BypassSkipCount = 0;
+    this._prevLegPose = new Map();
+    this._lastIkClip = null;
+    this._lastIkPhase = -Infinity;
+    this._lastWasSoftIkFallback = false;
     this._disposed = false;
 
     if (rootGroup) {
@@ -966,6 +1000,35 @@ export class ShowcaseSoftIkRig {
         chains: [],
       };
     }
+    if (options?.drivenByCueDriver === true || options?.isCuratedOverride === true) {
+      // Respect ExtendedCreatureCueDriver / curatedOverrides articulated pose:
+      // enforce anatomical bend polarity only without snapping knees via second IK pass.
+      for (let i = 0; i < this.armChains.length; i += 1) {
+        const arm = this.armChains[i];
+        if (arm.lower?.rotation && arm.lower.rotation.x > 0) arm.lower.rotation.x = 0;
+      }
+      for (let i = 0; i < this.legChains.length; i += 1) {
+        const ch = this.legChains[i];
+        if (!ch.lower?.rotation) continue;
+        if (ch.bendSign > 0) ch.lower.rotation.x = clamp(Math.max(0, ch.lower.rotation.x), 0, 1.55);
+        else ch.lower.rotation.x = clamp(Math.min(0, ch.lower.rotation.x), -1.55, 0);
+      }
+      this.lastReport = {
+        ok: true,
+        skipped: true,
+        reason: 'cue_driver_authoritative_pose',
+        clip: String(clipName || 'idle').trim().toLowerCase(),
+        phase,
+        dt,
+        groundedCount: 0,
+        maxGroundResidualM: 0,
+        maxPelvisDropM: 0,
+        kneeInversions: 0,
+        bellyClips: 0,
+        chains: [],
+      };
+      return this.lastReport;
+    }
     if (root && root !== this.rootGroup) {
       this._bindRoot(root);
     }
@@ -1033,6 +1096,51 @@ export class ShowcaseSoftIkRig {
         };
       });
       if (contacts.every(Boolean)) {
+        const canBlendBack =
+          this._lastWasSoftIkFallback &&
+          !isResting &&
+          dt > 0 &&
+          dt <= 0.12 &&
+          clip === this._lastIkClip &&
+          phase >= this._lastIkPhase &&
+          phase - this._lastIkPhase <= 0.25;
+        let stillBlending = false;
+        for (let i = 0; i < this.legChains.length; i += 1) {
+          const ch = this.legChains[i];
+          const prev = canBlendBack ? this._prevLegPose.get(ch.id) : null;
+          if (prev) {
+            const maxStep = 10.5 * dt;
+            const blendBack = (cur, p) => {
+              if (Math.abs(cur - p) > maxStep) {
+                stillBlending = true;
+                return clamp(cur, p - maxStep, p + maxStep);
+              }
+              return cur;
+            };
+            if (ch.upper?.rotation) {
+              ch.upper.rotation.x = blendBack(ch.upper.rotation.x, prev.ux);
+              ch.upper.rotation.z = blendBack(ch.upper.rotation.z, prev.uz);
+            }
+            if (ch.lower?.rotation) {
+              const sm = blendBack(ch.lower.rotation.x, prev.lx);
+              ch.lower.rotation.x = ch.bendSign > 0 ? clamp(Math.max(0, sm), 0, 1.55) : clamp(Math.min(0, sm), -1.55, 0);
+            }
+            if (ch.end?.rotation) {
+              ch.end.rotation.x = blendBack(ch.end.rotation.x, prev.ex);
+              ch.end.rotation.z = blendBack(ch.end.rotation.z, prev.ez);
+            }
+          }
+          this._prevLegPose.set(ch.id, {
+            ux: Number(ch.upper?.rotation?.x || 0),
+            uz: Number(ch.upper?.rotation?.z || 0),
+            lx: Number(ch.lower?.rotation?.x || 0),
+            ex: Number(ch.end?.rotation?.x || 0),
+            ez: Number(ch.end?.rotation?.z || 0),
+          });
+        }
+        this._lastIkClip = clip;
+        this._lastIkPhase = phase;
+        this._lastWasSoftIkFallback = stillBlending;
         const clearance = this._clearActionFloor(clip, safeGroundY, skipGrounding,
           Math.max(...contacts.map(contact => contact.residualM)));
         this.lastReport = {
@@ -1074,6 +1182,37 @@ export class ShowcaseSoftIkRig {
           const inward = ch.sideSign * ch.upper.rotation.z;
           if (inward < 0) ch.upper.rotation.z = 0;
         }
+        const isMonotonicSwing =
+          !isResting &&
+          dt > 0 &&
+          dt <= 0.12 &&
+          clip === this._lastIkClip &&
+          phase >= this._lastIkPhase &&
+          phase - this._lastIkPhase <= 0.25;
+        const prevSwing = isMonotonicSwing ? this._prevLegPose.get(ch.id) : null;
+        if (prevSwing) {
+          const maxStep = 10.5 * dt;
+          const stepAngle = (cur, prev) => clamp(cur, prev - maxStep, prev + maxStep);
+          if (ch.upper?.rotation) {
+            ch.upper.rotation.x = stepAngle(ch.upper.rotation.x, prevSwing.ux);
+            ch.upper.rotation.z = stepAngle(ch.upper.rotation.z, prevSwing.uz);
+          }
+          if (ch.lower?.rotation) {
+            const sm = stepAngle(ch.lower.rotation.x, prevSwing.lx);
+            ch.lower.rotation.x = ch.bendSign > 0 ? clamp(Math.max(0, sm), 0, 1.55) : clamp(Math.min(0, sm), -1.55, 0);
+          }
+          if (ch.end?.rotation) {
+            ch.end.rotation.x = stepAngle(ch.end.rotation.x, prevSwing.ex);
+            ch.end.rotation.z = stepAngle(ch.end.rotation.z, prevSwing.ez);
+          }
+        }
+        this._prevLegPose.set(ch.id, {
+          ux: Number(ch.upper?.rotation?.x || 0),
+          uz: Number(ch.upper?.rotation?.z || 0),
+          lx: Number(ch.lower?.rotation?.x || 0),
+          ex: Number(ch.end?.rotation?.x || 0),
+          ez: Number(ch.end?.rotation?.z || 0),
+        });
         chainReports.push({
           id: ch.id,
           grounded: false,
@@ -1149,24 +1288,68 @@ export class ShowcaseSoftIkRig {
           ch.end.rotation.z = ch.restEndRot.z;
         }
       } else {
-        if (ch.upper?.rotation) {
-          const safeAbduction =
-            ch.sideSign > 0 ? Math.max(0, ik.upperEuler.z) : Math.min(0, ik.upperEuler.z);
-          ch.upper.rotation.x = clamp(ik.upperEuler.x, -1.65, 1.65);
-          ch.upper.rotation.z = safeAbduction;
-        }
-        if (ch.lower?.rotation) {
-          const safeLowerX =
-            ch.bendSign > 0
-              ? clamp(Math.max(0, ik.lowerEuler.x), 0, 2.05)
-              : clamp(Math.min(0, ik.lowerEuler.x), -2.05, 0);
-          ch.lower.rotation.x = safeLowerX;
-        }
-        if (ch.end?.rotation) {
-          ch.end.rotation.x = ik.ankleEuler.x;
-          ch.end.rotation.z = ik.ankleEuler.z;
+        const distRatio = ik.rawDistM / Math.max(0.05, ik.totalLenM);
+        if (distRatio < 0.42) {
+          // Extreme crouch/lunge near hip origin would collapse 2-bone acos into jackknife bend; keep safe pose.
+          if (ch.lower?.rotation) {
+            ch.lower.rotation.x = ch.bendSign > 0
+              ? clamp(Math.max(0, ch.lower.rotation.x), 0, 1.55)
+              : clamp(Math.min(0, ch.lower.rotation.x), -1.55, 0);
+          }
+        } else {
+          if (ch.upper?.rotation) {
+            const safeAbduction =
+              ch.sideSign > 0 ? Math.max(0, ik.upperEuler.z) : Math.min(0, ik.upperEuler.z);
+            ch.upper.rotation.x = clamp(ik.upperEuler.x, -1.55, 1.55);
+            ch.upper.rotation.z = safeAbduction;
+          }
+          if (ch.lower?.rotation) {
+            const safeLowerX =
+              ch.bendSign > 0
+                ? clamp(Math.max(0, ik.lowerEuler.x), 0, 1.55)
+                : clamp(Math.min(0, ik.lowerEuler.x), -1.55, 0);
+            ch.lower.rotation.x = safeLowerX;
+          }
+          if (ch.end?.rotation) {
+            ch.end.rotation.x = ik.ankleEuler.x;
+            ch.end.rotation.z = ik.ankleEuler.z;
+          }
         }
       }
+
+      // Smooth stance <-> swing and distRatio < 0.42 transitions during monotonic playback
+      // to prevent single-frame 1.55 rad knee/ankle pops while keeping rests and seeks exact.
+      const isMonotonicStep =
+        !isResting &&
+        dt > 0 &&
+        dt <= 0.12 &&
+        clip === this._lastIkClip &&
+        phase >= this._lastIkPhase &&
+        phase - this._lastIkPhase <= 0.25;
+      const prevPose = isMonotonicStep ? this._prevLegPose.get(ch.id) : null;
+      if (prevPose) {
+        const maxStep = 10.5 * dt;
+        const stepAngle = (cur, prev) => clamp(cur, prev - maxStep, prev + maxStep);
+        if (ch.upper?.rotation) {
+          ch.upper.rotation.x = stepAngle(ch.upper.rotation.x, prevPose.ux);
+          ch.upper.rotation.z = stepAngle(ch.upper.rotation.z, prevPose.uz);
+        }
+        if (ch.lower?.rotation) {
+          const sm = stepAngle(ch.lower.rotation.x, prevPose.lx);
+          ch.lower.rotation.x = ch.bendSign > 0 ? clamp(Math.max(0, sm), 0, 1.55) : clamp(Math.min(0, sm), -1.55, 0);
+        }
+        if (ch.end?.rotation) {
+          ch.end.rotation.x = stepAngle(ch.end.rotation.x, prevPose.ex);
+          ch.end.rotation.z = stepAngle(ch.end.rotation.z, prevPose.ez);
+        }
+      }
+      this._prevLegPose.set(ch.id, {
+        ux: Number(ch.upper?.rotation?.x || 0),
+        uz: Number(ch.upper?.rotation?.z || 0),
+        lx: Number(ch.lower?.rotation?.x || 0),
+        ex: Number(ch.end?.rotation?.x || 0),
+        ez: Number(ch.end?.rotation?.z || 0),
+      });
 
       // Verify zero knee inversion & zero inward belly clip
       const finalLowerX = Number(ch.lower?.rotation?.x || 0);
@@ -1197,6 +1380,9 @@ export class ShowcaseSoftIkRig {
       });
     }
 
+    this._lastIkClip = clip;
+    this._lastIkPhase = phase;
+    this._lastWasSoftIkFallback = !isResting;
     this.rootGroup.updateMatrixWorld?.(true);
 
     const clearance = this._clearActionFloor(clip, safeGroundY, skipGrounding, maxGroundResidualM);
@@ -1242,6 +1428,10 @@ export class ShowcaseSoftIkRig {
     if (this._disposed) return;
     this._disposed = true;
     this.v2BypassActive = false;
+    this._prevLegPose.clear();
+    this._lastIkClip = null;
+    this._lastIkPhase = -Infinity;
+    this._lastWasSoftIkFallback = false;
     this.legChains.length = 0;
     this.armChains.length = 0;
     this.pelvisNode = null;

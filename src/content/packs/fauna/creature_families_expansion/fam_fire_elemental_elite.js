@@ -383,18 +383,24 @@ const NECK_PROFILE = axialProfile([
   [7, 84.5, 4.8, 4.8],
 ]);
 
-// Material-aware bone sculptor: binds Skill 13 materials directly into compiled mesh buffers
+// Material-aware bone sculptor: binds canonical semantic materials directly into compiled mesh buffers
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'ashlar') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
-        const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+      const safeMat = (m) => {
+        if (typeof m === 'string' && m.length > 0) {
+          return m === 'metallic_forged' ? 'forged_metal' : m;
+        }
+        return defaultMat;
       };
-      const rod = (nodes, color, mat = 1) => {
+      const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
+      const point = (x, y, z, color, mat = defaultMat) => {
+        const hex = evalCol(color, x, y, z);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
+      };
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -403,12 +409,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0xf97316,
             colorFn: fn,
-            matKey: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 36,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -417,7 +424,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx);
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -427,7 +434,7 @@ function createMaterialPart(rigHandle) {
   };
 }
 
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
+function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 'ashlar') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   const r = Math.ceil(radius);
   const r2 = radius * radius;
@@ -454,7 +461,10 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
   const isPlasma = look.regional === 'blue_plasma';
   const isAsh = look.regional === 'ash_caldera';
-  const grandCorona = look.form === 'solar_corona' || look.rank === 'solar_lord';
+  const isCinderWarden = look.rank === 'cinder_warden';
+  const isSolarLord = look.rank === 'solar_lord';
+  const isSolarCorona = look.form === 'solar_corona';
+  const grandCorona = isSolarCorona || isSolarLord;
 
   const shadeObsidian = (x, y, z) => (isAsh ? basaltAshPaint(x, y, z) : obsidianDarkPaint(x, y, z));
 
@@ -504,7 +514,7 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
           if (dist <= rCore) {
             point(x, y, z, shadeMagma(x, y, z), 'emissive_rune');
           } else if (spiralBand > 0.35 && y >= 4 && y <= 40) {
-            point(x, y, z, basaltCharPaint(x, y, z), 1);
+            point(x, y, z, basaltCharPaint(x, y, z), 'ashlar');
           } else {
             point(x, y, z, shadeFlameCrystal(x, y, z), 'translucent_crystal');
           }
@@ -515,7 +525,7 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
 
   // 2. TORSO: Towering cracked volcanic obsidian-basalt heavy chestplate & colossal pauldrons
   //    with incandescent white-hot magma fissures (`metallic_forged` + `emissive_rune` + `translucent_crystal`)
-  partMat('torso', 'pelvis', [0, 46, 0], [-24, 42, -14], [24, 86, 15], ({ point, rod }) => {
+  partMat('torso', 'pelvis', [0, 46, 0], [-26, 42, -16], [26, 98, 16], ({ point, rod }) => {
     for (let y = 43; y <= 78; y++) {
       const t = (y - 43) / 35;
       const rx = 10.0 + 9.2 * Math.pow(t, 0.72) * (1 - 0.12 * Math.max(0, t - 0.85) * 6);
@@ -525,7 +535,6 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
           const d = (x * x) / (rx * rx) + (z * z) / (rz * rz);
           if (d > 1.0) continue;
 
-          // Deep glowing lava fissures cracking across the black obsidian chestplate
           const isFissure =
             (Math.abs(x) <= 2 && y >= 50 && y <= 74 && z >= 4)
             || (Math.abs(Math.abs(x) - Math.round((y - 48) * 0.45)) <= 1 && y >= 50 && y <= 72 && z >= 2)
@@ -535,20 +544,18 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
           if (isFissure) {
             point(x, y, z, shadeMagma(x, y, z), 'emissive_rune');
           } else {
-            point(x, y, z, shadeObsidian(x, y, z), 'metallic_forged');
+            point(x, y, z, shadeObsidian(x, y, z), 'forged_metal');
           }
         }
       }
     }
 
-    // Blazing molten core furnace heart protruding at the sternum (y = 58..69, z = 11..14)
-    fillSphere(point, 0, 63, 12, 3.6, (x, y, z) => {
+    fillSphere(point, 0, 63, 12, isSolarLord ? 4.4 : 3.6, (x, y, z) => {
       const d = Math.hypot(x, y - 63, z - 12);
-      if (d <= 2.3) return [PAL.magmaWhite, 'emissive_rune'];
+      if (d <= (isSolarLord ? 2.8 : 2.3)) return [PAL.magmaWhite, 'emissive_rune'];
       return [shadeFlameCrystal(x, y, z), 'translucent_crystal'];
     });
 
-    // Colossal jagged cracked-obsidian shoulder pauldrons with blazing magma vents (`L` = -X, `R` = +X)
     for (const s of [-1, 1]) {
       rod(
         [
@@ -557,9 +564,8 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 22.0, 81.5, -2.5, 3.4],
         ],
         (x, y, z) => shadeObsidian(x, y, z),
-        'metallic_forged'
+        'forged_metal'
       );
-      // Flame-jet vent erupting out of the pauldron crown
       rod(
         [
           [s * 18.5, 78.5, -1.5, 2.2],
@@ -568,6 +574,20 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => shadeFlameCrystal(x, y, z),
         'translucent_crystal'
       );
+      if (isCinderWarden) {
+        // Cinder Warden: towering forged-obsidian battlement shoulder-shield plates & twin back furnace stacks
+        rod([[s * 18, 78, 2, 2.8], [s * 23, 88, 2, 2.0]], shadeObsidian, 'forged_metal');
+        rod([[s * 10, 76, -11, 2.2], [s * 13, 89, -14, 1.6]], shadeObsidian, 'forged_metal');
+        fillSphere(point, s * 13, 90, -14, 1.8, shadeMagma, 'emissive_rune');
+      } else if (isSolarLord) {
+        // Solar Lord: blazing circular solar-flare halo ring arching behind shoulders and head
+        for (let deg = 10; deg <= 170; deg += 10) {
+          const rad = (deg * Math.PI) / 180;
+          const hx = Math.round(Math.cos(rad) * 20);
+          const hy = Math.round(77 + Math.sin(rad) * 19);
+          fillSphere(point, hx, hy, -12, 1.4, shadeMagma, 'emissive_rune');
+        }
+      }
     }
   });
 
@@ -661,6 +681,11 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => shadeFlameCrystal(x, y, z),
         'translucent_crystal'
       );
+      if (isSolarCorona) {
+        // Unconditional solar_corona radiating plasma spikes distinct across all 3 ranks
+        rod([[s * 8, 97, 3, 1.4], [s * 16, 102, 5, 1.0]], shadeMagma, 'emissive_rune');
+        rod([[s * 6, 99, 1, 1.3], [s * 12, 111, 2, 0.9]], shadeMagma, 'emissive_rune');
+      }
     }
   });
 

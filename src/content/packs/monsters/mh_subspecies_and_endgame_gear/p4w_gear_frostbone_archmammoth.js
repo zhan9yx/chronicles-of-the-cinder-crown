@@ -88,7 +88,7 @@ const PAL = Object.freeze({
   iceCore: 0xe0f2fe,
 });
 
-const MAT_MATTE = 'matte_voxel';
+const MAT_MATTE = 'bone_horn';
 const MAT_METAL = 'metallic_forged';
 const MAT_RUNE = 'emissive_rune';
 

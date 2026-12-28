@@ -85,7 +85,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const CREST_IVORY = paint('ashlar', 0xe8d9b5)(0, 0, 0);
   const CREST_WARM = paint('ashlar', 0xc7ae7c)(0, 0, 0);
 
-  const MAT_CHITIN = 'matte_voxel';
+  const MAT_CHITIN = 'scale_chitin';
   const MAT_GOLD = 'metallic_forged';
   const MAT_RUNE = 'emissive_rune';
 

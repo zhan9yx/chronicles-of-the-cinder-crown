@@ -303,7 +303,7 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'fle
 
 export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'humanoid',
-  bendSign: -1,
+  bendSign: 1,
   attackStyle: 'horn_butt',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -390,10 +390,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.44, 0.44], rz: [-0.32, 0.54] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.34, 0.24], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.04], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.04], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -401,6 +401,7 @@ export const JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -440,17 +441,18 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -459,12 +461,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x5c4b3f,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -473,7 +476,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -541,8 +544,16 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
   const look = normalizeLook(ctx.look);
+  const isLord = look.rank === 'lord';
+  const isSpecialist = look.rank === 'specialist';
   const isAshCoat = look.regional === 'ash_crag';
-  const isQuadBoost = look.form === 'quad_horns' || look.rank === 'lord';
+  const specRole = look['specialty'];
+  const isHexShaman = isSpecialist && specRole === 'hex_shaman';
+  const isCragStalker = isSpecialist && specRole === 'crag_stalker';
+  const isHornlord = isSpecialist && specRole === 'hornlord';
+  const isCliffShaman = isLord || isHexShaman;
+  const isQuadHorns = look.form === 'quad_horns';
+  const isQuadBoost = isLord || isHornlord || isQuadHorns;
 
   const shadeGoatFur = (x, y, z, v = 0) => {
     if (z >= 5 && Math.abs(x) <= 6 && v < 0.25) return paintFurBelly(x, y, z);
@@ -562,7 +573,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
 
   const rigHandle = rig(id, VOXEL_SIZE, 'biped', normalizedCtx, {
     motionProfile: MOTION_PROFILE,
-  eyeSockets: EYE_SOCKETS,
+    eyeSockets: EYE_SOCKETS,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
@@ -570,8 +581,22 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const origBone = rigHandle.bone.bind(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origBone(name, parent, pivot, dims, anchor);
+      return origBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          mat === 'metallic_forged' ? 'forged_metal' : (typeof mat === 'string' && mat.length > 0 ? mat : 'fur'),
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor(semRig);
+  const partMat = createMaterialPart(semRig);
 
   const plugHead = loftSocketPlug(HEAD_PROFILE, -1, -1, 0.34, 2);
 
@@ -680,6 +705,37 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     for (const s of [-1, 1]) {
       fillBox(point, s * 7, 73, -14, s * 8, 78, -13, [PAL.hexJadeGlow, 'emissive_rune']);
     }
+    if (isCliffShaman) {
+      // Glowing jade shaman totem crown orb & dual suspended hex-jade talismans
+      fillBox(point, -2, 82, -15, 2, 86, -11, [PAL.hexJadeBright, 'emissive_rune']);
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 10, 76, -15, s * 11, 80, -12, [PAL.hexJadeGlow, 'emissive_rune']);
+      }
+    }
+    if (isLord) {
+      // Sovereign Lord extended curved antler-rack crown finials rising above shaman totem
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 11, 80, -15, s * 14, 86, -12, (x, y, z) => paintBoneLight(x, y, z));
+        fillBox(point, s * 13, 85, -14, s * 15, 87, -13, [PAL.hexJadeBright, 'emissive_rune']);
+      }
+    }
+    if (isCragStalker) {
+      // Crag-stalker riveted iron chest-plate guards & mountain-hunter steel shoulder plates
+      fillBox(point, -7, 62, 11, 7, 71, 13, (x, y, z) => (y === 66 ? paintIronBright(x, y, z) : paintIronGreave(x, y, z)));
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 14, 73, -5, s * 20, 77, 5, (x, y, z) => paintIronGreave(x, y, z));
+      }
+    }
+    if (isHornlord) {
+      // Hornlord twin bronze-banded trophy horn-spires mounted on upper back & forged bronze chest gorget
+      fillBox(point, -8, 69, 10, 8, 74, 13, (x, y, z) => paintBronzeBell(x, y, z));
+      for (const s of [-1, 1]) {
+        for (let i = 0; i <= 7; i++) {
+          const t = i / 7;
+          fillSphere(point, s * (9 + t * 8), 75 + t * 9, -12 - t * 2, Math.max(1.0, 2.0 - t * 0.8), i === 3 ? PAL.hornGroove : PAL.hornLight);
+        }
+      }
+    }
   });
 
   // 3. NECK_0: Sinewy furred goatman neck
@@ -783,6 +839,16 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         const rad = Math.max(0.9, (1 - t * 0.62) * 1.9);
         const col = t > 0.78 ? PAL.hornTip : i % 3 === 0 ? PAL.hornGroove : PAL.hornLight;
         fillSphere(point, hx, hy, hz, rad, col);
+      }
+      if (isQuadHorns) {
+        // Unconditional quad_horns form: twin forward-curved lower cheek-temple battle horns (distinct on all 5 roles!)
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10;
+          const qx = s * (6.2 + t * 7.8);
+          const qy = 85.0 - t * 2.0 + Math.sin(t * Math.PI) * 2.5;
+          const qz = 7.0 + t * 8.5;
+          fillSphere(point, qx, qy, qz, Math.max(0.85, 1.6 - t * 0.7), t > 0.75 ? PAL.hornTip : PAL.hornMid);
+        }
       }
     }
   });
@@ -904,26 +970,26 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     const hipX = s * 8;
 
-    // Furred muscular caprine thigh angling forward-then-back into hock (socket-plugged into pelvis)
+    // Furred muscular caprine thigh angling forward into knee (socket-plugged into pelvis)
     partMat(`leg_${side}_upper`, 'pelvis', [hipX, 38, 0], [hipX - 6, 18, -8], [hipX + 6, 46, 9], ({ rod }) => {
       rod(
         [
           [hipX, 42.5, 0, 5.2],
           [hipX, 38, 0, 5.0],
-          [hipX, 30, 3, 4.4],
-          [hipX, 20.5, -2, 3.7],
+          [hipX, 30, 2.5, 4.4],
+          [hipX, 20.5, 1, 3.7],
         ],
         (x, y, z) => shadeGoatFur(x, y, z, 0)
       );
     });
 
-    // Reverse-angled lower hock shin armored in riveted iron greaves (`metallic_forged`)
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, -2], [hipX - 6, 3, -8], [hipX + 6, 27, 7], ({ point, rod }) => {
+    // Armored lower shin in riveted iron greaves (`metallic_forged`) aligned to forward knee pivot
+    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, 1], [hipX - 6, 3, -8], [hipX + 6, 27, 7], ({ point, rod }) => {
       rod(
         [
-          [hipX, 25, -2, 3.7],
-          [hipX, 22, -2, 3.6],
-          [hipX, 13, -3, 3.2],
+          [hipX, 25, 1, 3.7],
+          [hipX, 22, 1, 3.6],
+          [hipX, 13, -1, 3.2],
           [hipX, 4, 1, 3.2],
         ],
         (x, y, z) => (y >= 7 && y <= 18 ? paintIronGreave(x, y, z) : paintFurDark(x, y, z))

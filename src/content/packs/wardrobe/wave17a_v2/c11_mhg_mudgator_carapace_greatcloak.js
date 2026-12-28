@@ -112,13 +112,15 @@ function stampScuteTile(put, sw, cx, cy, baseZ, hw, hh) {
         const keel = Math.abs(dx) <= 1 && Math.abs(dy) <= hh - 1;
         const rim = dNorm > 0.94;
         for (let t = 0; t <= bulge; t += 1) {
+          const pz = Math.max(-20, baseZ - t);
+          const grain = ((cx + dx + cy + dy) & 1) === 0;
           const col = keel
-            ? (dy === 0 ? sw.ridgeHi : sw.ridge)
-            : (rim ? sw.scuteDark : (t === bulge ? sw.scuteHi : sw.scute));
-          put(cx + dx, cy + dy, baseZ - t, col, 'scale', 'chest', 'BACK', true);
+            ? (dy === 0 ? sw.ridgeHi : (grain ? sw.ridge : sw.scuteHi))
+            : (rim ? sw.scuteDark : (t === bulge ? (grain ? sw.scuteHi : sw.scute) : (grain ? sw.scute : sw.scuteDark)));
+          put(cx + dx, cy + dy, pz, col, 'scale', 'chest', 'BACK', true);
         }
         if (keel && dy === 0) {
-          put(cx, cy, baseZ - bulge - 1, cx === 0 ? sw.studHi : sw.stud, 'scale', 'chest', 'BACK', true);
+          put(cx, cy, Math.max(-20, baseZ - bulge - 1), cx === 0 ? sw.studHi : sw.stud, 'scale', 'chest', 'BACK', true);
         }
       }
       dx += 1;
@@ -140,45 +142,59 @@ function buildGreatcloak(options) {
     map.set(`${ix},${iy},${iz}`, node);
   };
 
-  // Heavy swamp-fabric trailing mantle backing (y=76..140, cloth: true, z <= -14)
+  // Heavy swamp-fabric trailing mantle backing (y=76..139, cloth: true, z=-20..-16, Gnome pelvis + Myconid clearance)
   let row = 76;
-  while (row <= 140) {
-    const u = (140 - row) / 64;
-    const hw = Math.round(17 + u * 5 - (u > 0.8 ? (u - 0.8) * 10 : 0));
-    const backZ = -14 - Math.round(u * 2.0);
-    const chainRow = (row >= 106 && row <= 109) || (row >= 134 && row <= 137);
+  while (row <= 139) {
+    const u = (139 - row) / 63;
+    const hw = Math.round(17 + u * 5 - (u > 0.72 ? (u - 0.72) * 14 : 0));
+    const backZ = -16 - Math.round(u * 2.5);
+    const chainRow = (row >= 106 && row <= 109) || (row >= 133 && row <= 136) || (row >= 88 && row <= 90);
     let dx = -hw;
     while (dx <= hw) {
       const x = -0.5 + dx;
-      const curveZ = backZ - (Math.abs(dx) > hw - 3 ? 1 : 0);
-      const ironLink = chainRow && Math.abs(dx) % 4 < 2;
-      const hemTrim = row <= 78 && Math.abs(dx) % 3 === 0;
+      const nx = dx / Math.max(1, hw);
+      const centerBow = (1 - nx * nx) > 0.45 && row <= 134 ? 1 : 0;
+      const curveZ = Math.max(-19, backZ - centerBow);
+      const ironLink = chainRow && Math.abs(dx) % 3 < 2;
+      const hemTrim = row <= 79 && Math.abs(dx) % 2 === 0;
+      const weave = ((Math.abs(dx) + row) % 3);
       if (ironLink) {
-        put(x, row, curveZ, row % 2 === 0 ? sw.forged : sw.ironDark, 'forged_metal', 'chest', 'BACK', true);
+        put(x, row, curveZ, (row + dx) % 2 === 0 ? sw.forged : sw.ironDark, 'forged_metal', 'chest', 'BACK', true);
       } else if (hemTrim) {
-        put(x, row, curveZ, row === 76 ? sw.brassHi : sw.brass, 'brass', 'chest', 'BACK', true);
+        put(x, row, curveZ, (row + dx) % 2 === 0 ? sw.brassHi : sw.brass, 'brass', 'chest', 'BACK', true);
       } else {
-        put(x, row, curveZ, (dx + row) % 5 === 0 ? sw.mudDark : (u < 0.35 ? sw.mudMid : sw.mud), 'fabric', 'chest', 'BACK', true);
+        const clothCol = weave === 0 ? sw.mudDark : (weave === 1 ? sw.mudMid : sw.mud);
+        put(x, row, curveZ, clothCol, 'fabric', 'chest', 'BACK', true);
       }
-      put(x, row, curveZ - 1, sw.mudDark, 'fabric', 'chest', 'BACK', true);
+      const outerCol = (Math.abs(dx) + row) % 2 === 0 ? sw.mudDark : sw.mud;
+      put(x, row, Math.max(-20, curveZ - 1), outerCol, 'fabric', 'chest', 'BACK', true);
       dx += 1;
     }
     row += 1;
   }
 
   // Three heavy interlocking columns of beveled mudgator carapace scutes across upper back
-  const plateRows = [132, 121, 110, 99];
+  const plateRows = [131, 120, 109, 98];
   let rIdx = 0;
   while (rIdx < plateRows.length) {
     const py = plateRows[rIdx];
-    const baseZ = -15 - (rIdx >= 2 ? 1 : 0);
+    const baseZ = -17 - (rIdx >= 1 ? 1 : 0) - (rIdx >= 3 ? 1 : 0);
     stampScuteTile(put, sw, 0, py, baseZ, 5, 4);
     stampScuteTile(put, sw, -11, py, baseZ, 4, 4);
     stampScuteTile(put, sw, 11, py, baseZ, 4, 4);
     rIdx += 1;
   }
 
-  // Iron-riveted shoulder yoke arch anchored strictly at y=139..145
+  // Myconid-safe nape cradle ceiling on iron shoulder yoke (clears fungal_cap in both native_fit & adapted_fit)
+  const gatorYokeMaxY = (ax) => {
+    if (ax <= 5.5) return 139;
+    if (ax <= 8.5) return 140;
+    if (ax <= 11.5) return 141;
+    if (ax <= 14.5) return 143;
+    return 145;
+  };
+
+  // Iron-riveted shoulder yoke arch dipping cleanly behind nape (y=136..145, |x|<=18, z=-15..-13)
   let idx = 0;
   while (idx <= 38) {
     const a = (idx / 38) * Math.PI;
@@ -186,10 +202,12 @@ function buildGreatcloak(options) {
     const z = Math.round(-13.0 - Math.sin(a) * 2.0);
     const bone = x <= -16 ? 'shoulder.L' : (x >= 16 ? 'shoulder.R' : 'chest');
     const region = bone === 'chest' ? 'BACK' : (x < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R');
-    let y = 139;
-    while (y <= 145) {
-      const rivet = idx % 6 === 0 && y === 142;
-      put(x, y, z, rivet ? sw.stud : (y === 145 ? sw.forged : sw.iron), rivet ? 'scale' : 'forged_metal', bone, region, false);
+    const yTop = gatorYokeMaxY(Math.abs(x + 0.5));
+    const yBot = Math.min(139, yTop - 3);
+    let y = yBot;
+    while (y <= yTop) {
+      const rivet = idx % 5 === 0 && y === yTop - 1;
+      put(x, y, z, rivet ? sw.stud : (y === yTop ? sw.forged : (y % 2 === 0 ? sw.iron : sw.ironDark)), rivet ? 'scale' : 'forged_metal', bone, region, false);
       y += 1;
     }
     idx += 1;
@@ -200,9 +218,9 @@ function buildGreatcloak(options) {
     const sb = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
     const sr = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const bx = sgn < 0 ? -17 : 16;
-    for (let y = 139; y <= 142; y += 1) {
-      for (let z = -15; z <= -13; z += 1) {
-        put(bx, y, z, sw.iron, 'forged_metal', sb, sr, false);
+    for (let y = 138; y <= 142; y += 1) {
+      for (let z = -16; z <= -13; z += 1) {
+        put(bx, y, z, (y + z) % 2 === 0 ? sw.forged : sw.iron, 'forged_metal', sb, sr, false);
       }
     }
   }

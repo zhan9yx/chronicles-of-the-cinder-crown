@@ -256,17 +256,53 @@ export class StageActionBarController {
     this._extraToggleButtons = [];
 
     const doc = this.chipsEl.ownerDocument;
+    const hasGroups = this.state.items.some((it) => Boolean(it && it.group));
+
+    let currentGroupKey = null;
+    let currentGroupEl = null;
+
     this.state.items.forEach((item, idx) => {
       const btn = doc.createElement('button');
       btn.type = 'button';
       btn.className = 'sab-chip';
       btn.dataset.actionIdx = String(idx);
+      if (item.group) btn.dataset.actionGroup = String(item.group);
+      if (item.clipKey) btn.dataset.clipKey = String(item.clipKey);
       btn.textContent = item.label;
       btn.setAttribute('aria-pressed', String(idx === this.state.activeIndex));
       btn.addEventListener('click', () => this.selectIndex(idx, { trigger: true, scrollChip: true }));
-      this.chipsEl.appendChild(btn);
+
+      if (hasGroups && item.group) {
+        if (item.group !== currentGroupKey || !currentGroupEl) {
+          currentGroupKey = item.group;
+          currentGroupEl = doc.createElement('div');
+          currentGroupEl.className = 'sab-group';
+          currentGroupEl.dataset.actionGroup = String(item.group);
+          currentGroupEl.setAttribute('role', 'group');
+          const gLabel = String(item.groupLabel || item.group);
+          currentGroupEl.setAttribute('aria-label', gLabel);
+          const lbl = doc.createElement('span');
+          lbl.className = 'sab-group-label';
+          lbl.textContent = gLabel;
+          currentGroupEl.appendChild(lbl);
+          this.chipsEl.appendChild(currentGroupEl);
+        }
+        currentGroupEl.appendChild(btn);
+      } else {
+        currentGroupKey = null;
+        currentGroupEl = null;
+        this.chipsEl.appendChild(btn);
+      }
       this._chipButtons.push(btn);
     });
+
+    if (this.state.extraToggles.length > 0 && this._chipButtons.length > 0) {
+      const div = doc.createElement('span');
+      div.className = 'sab-group-sep';
+      div.setAttribute('role', 'separator');
+      div.setAttribute('aria-orientation', 'vertical');
+      this.chipsEl.appendChild(div);
+    }
 
     for (const extra of this.state.extraToggles) {
       const btn = doc.createElement('button');

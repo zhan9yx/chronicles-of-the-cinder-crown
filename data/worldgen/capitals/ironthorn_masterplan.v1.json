@@ -1175,8 +1175,8 @@
       "yawDeg": 180,
       "footprintM": [
         12.1875,
-        11.25,
-        11.0625
+        11.4375,
+        11.25
       ],
       "streetFrontageEdge": "road_it_outer_west_patrol",
       "frontageSide": "north",
@@ -1203,7 +1203,7 @@
       "footprintM": [
         11.8125,
         7.8125,
-        12
+        11.6875
       ],
       "streetFrontageEdge": "road_it_outer_east_patrol",
       "frontageSide": "north",
@@ -1256,7 +1256,7 @@
       "yawDeg": 180,
       "footprintM": [
         14.625,
-        9.1875,
+        9.25,
         9.5625
       ],
       "streetFrontageEdge": "road_it_outer_east_patrol",
@@ -1340,7 +1340,7 @@
       "footprintM": [
         11.1875,
         8.3125,
-        10.25
+        10.375
       ],
       "streetFrontageEdge": "road_it_supply_street",
       "frontageSide": "south",
@@ -1393,7 +1393,7 @@
       "yawDeg": 0,
       "footprintM": [
         10,
-        7.75,
+        7.8125,
         8
       ],
       "streetFrontageEdge": "road_it_supply_street",
@@ -1583,7 +1583,7 @@
       "footprintM": [
         12.4375,
         9.3125,
-        11.375
+        11.25
       ],
       "streetFrontageEdge": "road_it_supply_street",
       "frontageSide": "north",
@@ -1771,7 +1771,7 @@
       "yawDeg": 0,
       "footprintM": [
         10,
-        7.75,
+        7.8125,
         8
       ],
       "streetFrontageEdge": "road_it_supply_street",
@@ -1799,7 +1799,7 @@
       "footprintM": [
         12.75,
         10,
-        9.125
+        9.5625
       ],
       "streetFrontageEdge": "road_it_supply_street",
       "frontageSide": "south",
@@ -1826,7 +1826,7 @@
       "footprintM": [
         11.8125,
         7.8125,
-        12
+        11.6875
       ],
       "streetFrontageEdge": "road_it_supply_street",
       "frontageSide": "south",
@@ -1845,20 +1845,20 @@
       "district": "frostgate_supply_street",
       "lotId": "lot_it_030",
       "posM": [
-        -930.59,
+        -931.35,
         208,
-        -5365.28
+        -5365.15
       ],
       "yawDeg": 180,
       "footprintM": [
-        8.8125,
-        8.4375,
-        10.6875
+        10.3125,
+        8.6875,
+        9.6875
       ],
       "streetFrontageEdge": "road_it_supply_street",
       "frontageSide": "north",
       "entranceWorldPos": [
-        -930.59,
+        -931.35,
         208,
         -5369.65
       ],
@@ -2118,7 +2118,7 @@
       "posM": [
         -924.97,
         208,
-        -5454.47
+        -5455.22
       ],
       "yawDeg": -90,
       "footprintM": [
@@ -2131,7 +2131,7 @@
       "entranceWorldPos": [
         -929.65,
         208,
-        -5454.47
+        -5455.22
       ],
       "facadeBindingLayer": 11,
       "role": "civic_landmark",
@@ -2144,15 +2144,15 @@
       "district": "frostgate_muster_plaza",
       "lotId": "lot_it_041",
       "posM": [
-        -925.28,
+        -925.15,
         208,
         -5445.03
       ],
       "yawDeg": -90,
       "footprintM": [
-        8.8125,
-        8.4375,
-        10.6875
+        10.3125,
+        8.6875,
+        9.6875
       ],
       "streetFrontageEdge": "it_muster_east_edge",
       "frontageSide": "west",
@@ -2173,7 +2173,7 @@
       "posM": [
         -924.03,
         208,
-        -5434.09
+        -5433.34
       ],
       "yawDeg": -90,
       "footprintM": [
@@ -2186,7 +2186,7 @@
       "entranceWorldPos": [
         -929.65,
         208,
-        -5434.09
+        -5433.34
       ],
       "facadeBindingLayer": 8,
       "role": "civic_landmark",
@@ -2262,7 +2262,7 @@
       "footprintM": [
         11.1875,
         8.3125,
-        10.25
+        10.375
       ],
       "streetFrontageEdge": "road_it_hunters_terrace_ave",
       "frontageSide": "south",
@@ -2397,7 +2397,7 @@
       "footprintM": [
         7.0625,
         7.0625,
-        9.9375
+        10.1875
       ],
       "streetFrontageEdge": "road_it_hunters_terrace_ave",
       "frontageSide": "south",
@@ -2477,9 +2477,9 @@
       ],
       "yawDeg": 0,
       "footprintM": [
-        8.8125,
-        8.4375,
-        10.6875
+        10.3125,
+        8.6875,
+        9.6875
       ],
       "streetFrontageEdge": "road_it_barracks_terrace_ave",
       "frontageSide": "south",
@@ -2668,7 +2668,7 @@
       "yawDeg": 0,
       "footprintM": [
         14.6875,
-        6.5625,
+        6.4375,
         14.0625
       ],
       "streetFrontageEdge": "road_it_citadel_parade_west",
@@ -2887,7 +2887,7 @@
       "footprintM": [
         10.3125,
         7.0625,
-        12.1875
+        12.125
       ],
       "streetFrontageEdge": "road_it_citadel_parade_east",
       "frontageSide": "south",

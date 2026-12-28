@@ -276,33 +276,9 @@ function sculptCrystallineAccentsAndForearmChannels(grid, lm, em) {
   const starlightCore = 0x38bdf8;
   const starlightBright = 0x99f6ff;
 
-  // 1. Refine brow/temple crystalline facets cleanly (enrich glaze + forged_metal + emissive_rune, zero detached shards!)
+  // 1. Flush crystalline temple inlays curving gracefully toward the pointed astral ears (zero protrusion!)
   if (em) {
     const { yTop, fz } = em;
-    // Upgrade existing brow diamond voxels to crisp layered silver/glaze/emissive-rune
-    for (let y = yTop + 3; y <= yTop + 10; y += 1) {
-      for (let z = cz + 2; z <= fz + 3; z += 1) {
-        for (let x = cx - 9; x <= cx + 9; x += 1) {
-          if (!grid.inBounds(x, y, z)) continue;
-          const v = grid.get(x, y, z);
-          if (!v) continue;
-          const mid = (v >>> 24) & 0xff;
-          if (mid === metalId || mid === gemId) {
-            const adx = Math.abs(x - cx);
-            if (adx === 0) {
-              grid.set(x, y, z, y === yTop + 6 ? starlightBright : starlightCore, 'glaze_gem');
-            } else if (adx === 1) {
-              grid.set(x, y, z, 0x0ea5e9, 'glaze');
-            } else if (adx === 4) {
-              grid.set(x, y, z, starlightCore, 'glaze_gem');
-            } else {
-              grid.set(x, y, z, adx % 2 === 0 ? silverFacet : silverEdge, 'forged_metal');
-            }
-          }
-        }
-      }
-    }
-    // Add flush crystalline temple inlays curving gracefully toward the pointed astral ears (zero protrusion!)
     for (const sgn of [-1, 1]) {
       for (let k = 0; k < 5; k += 1) {
         const ix = cx + sgn * (6 + Math.min(3, k));
@@ -476,17 +452,16 @@ function refineAstralMartialTunicAndBoots(grid, lm) {
 }
 
 function sculptAstralBladekinSpeciesParts(brush, lm, opts = {}) {
-  const baseMeta = sculptAstralBladekinParts(brush, lm, opts);
   const grid = opts.grid;
-  if (!grid) return baseMeta;
+  if (!grid) return sculptAstralBladekinParts(brush, lm, opts);
 
-  // Register canonical 'glaze' slot alongside emissive_rune / forged_metal
+  // Register canonical 'glaze' slot BEFORE modular sculpt so brow crest can write glaze directly
   registerExtraMaterialSlots(grid, ['glaze']);
 
   // 1. Cool astral-silver face, symmetric LOD0/LOD1 cyan eyes, silver topknot hairpins
   const em = refineAstralFaceEyesAndTopknot(grid, lm, opts.eyeIrisHex ?? 0x38bdf8, opts.skinToneHex ?? 0xdbeafe);
 
-  // 2. Faceted crystalline brow/temple accents & flush forearm starlight channels (0 floating voxels!)
+  // 2. Flush temple crystalline inlays & forearm starlight channels (0 floating voxels!)
   sculptCrystallineAccentsAndForearmChannels(grid, lm, em);
 
   // 3. Tailored martial tunic with metallic edge-piping & astral-slate boots (!isBaseBody)
@@ -494,7 +469,16 @@ function sculptAstralBladekinSpeciesParts(brush, lm, opts = {}) {
     refineAstralMartialTunicAndBoots(grid, lm);
   }
 
-  // 4. 100% canonical semantic materials (0 matte_voxel, 0 undeclared keys)
+  // 4. Delegate brow crest + forearm rune overlay metadata to astral_bladekin_parts.js (zero overwrites!)
+  const vs = VOXEL_SIZE_METERS;
+  const baseMeta = sculptAstralBladekinParts(brush, lm, {
+    ...opts,
+    grid,
+    eyeCenterY: em ? 0.5 * (em.yBot + em.yTop) * vs : undefined,
+    faceFrontZ: em ? em.corneaZ * vs : undefined,
+  });
+
+  // 5. 100% canonical semantic materials (remaps keys in place, preserves packed cell IDs)
   canonicalizeGridMaterials(grid);
   return baseMeta;
 }

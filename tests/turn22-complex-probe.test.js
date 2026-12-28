@@ -926,3 +926,201 @@ test('targeted single real module (palace_precinct/wall) enforces filter isolati
     assert.ok(!lod2.findings.some((f) => f.code === 'voxel_size_exceeds_kernel_clamp'));
   }
 });
+
+test('measureAddress pairs +X/-X seams using spanM[1] (Z) and +Z/-Z seams using spanM[0] (X) with spanV filtering', (t) => {
+  // 1. +X/-X (pair.axis === 0) placed at Z = -6 (spanZ = [-8, -4], completely disjoint from spanY = [0, 3]).
+  // Before the Turn 22AK fix, reading pair.spanM[0] (Y) clipped [-6.8, -5.2] against [0, 3] and dropped the seam.
+  const makeXSeamPlan = (planId, zOffset, yOffset = 0) => readComplexPlan(makeSmallRoomPlan(
+    planId,
+    [
+      { id: 'west_bay', interfaceId: 'west', sizeM: [4, 3, 4] },
+      { id: 'east_bay', interfaceId: 'east', sizeM: [4, 3, 4] },
+    ],
+    [
+      { id: 'west', atM: [0, yOffset, zOffset], repeat: [1, 1, 1], choices: ['west_bay'], turn: 0 },
+      { id: 'east', atM: [4, yOffset, zOffset], repeat: [1, 1, 1], choices: ['east_bay'], turn: 0 },
+    ],
+    [{ group: 'west', index: [0, 0, 0], port: 'street' }],
+  ));
+
+  for (const [planId, zOffset] of [['x_seam_neg_z', -6], ['x_seam_pos_z', 8]]) {
+    const plan = makeXSeamPlan(planId, zOffset);
+    const alignedLib = new PrototypeLibrary({
+      entries: [
+        makeRoomEntry({
+          id: `cx_${planId}_west`,
+          planId,
+          moduleId: 'west_bay',
+          interfaceId: 'west',
+          floorHeightM: 0.2,
+          portals: [
+            { face: '+Z', centerM: [0, 1.35, 2], widthM: 1.6, heightM: 2.2, role: 'street' },
+            { face: '+X', centerM: [2, 1.35, 0], widthM: 1.6, heightM: 2.2, role: 'hall_link' },
+          ],
+        }),
+        makeRoomEntry({
+          id: `cx_${planId}_east`,
+          planId,
+          moduleId: 'east_bay',
+          interfaceId: 'east',
+          floorHeightM: 0.2,
+          portals: [
+            { face: '-X', centerM: [-2, 1.35, 0], widthM: 1.6, heightM: 2.2, role: 'hall_link' },
+            { face: '+Z', centerM: [0, 1.35, 2], widthM: 1.6, heightM: 2.2, role: 'east_alcove' },
+          ],
+        }),
+      ],
+    });
+    t.after(() => alignedLib.dispose());
+    const aligned = alignedLib.measureAddress({
+      plan,
+      siteId: `site_${planId}`,
+      seed: 1,
+      group: 'west',
+      index: [0, 0, 0],
+      neighbors: [{ group: 'east', index: [0, 0, 0] }],
+      sample: FLAT_SAMPLE,
+    });
+    assert.equal(aligned.ok, true, `${planId} aligned failed: ${JSON.stringify(aligned.findings)}`);
+    assert.equal(aligned.travel?.status, 'passed', `${planId} travel status`);
+    assert.equal(aligned.travel?.proofs?.length, 1, `${planId} must pair and prove 1 seam portal across +X/-X`);
+
+    // Misaligned floor rise (0.8m vs 0.2m) at Z = -6 / +8 must be caught at the seam, not silently skipped.
+    const stepLib = new PrototypeLibrary({
+      entries: [
+        makeRoomEntry({
+          id: `cx_${planId}_west_step`,
+          planId,
+          moduleId: 'west_bay',
+          interfaceId: 'west',
+          floorHeightM: 0.2,
+          portals: [
+            { face: '+Z', centerM: [0, 1.35, 2], widthM: 1.6, heightM: 2.2, role: 'street' },
+            { face: '+X', centerM: [2, 1.35, 0], widthM: 1.6, heightM: 2.2, role: 'hall_link' },
+          ],
+        }),
+        makeRoomEntry({
+          id: `cx_${planId}_east_step`,
+          planId,
+          moduleId: 'east_bay',
+          interfaceId: 'east',
+          floorHeightM: 0.8,
+          portals: [
+            { face: '-X', centerM: [-2, 1.5, 0], widthM: 1.6, heightM: 2.0, role: 'hall_link' },
+          ],
+        }),
+      ],
+    });
+    t.after(() => stepLib.dispose());
+    const stepped = stepLib.measureAddress({
+      plan,
+      siteId: `site_${planId}_step`,
+      seed: 1,
+      group: 'west',
+      index: [0, 0, 0],
+      neighbors: [{ group: 'east', index: [0, 0, 0] }],
+      sample: FLAT_SAMPLE,
+    });
+    assert.equal(stepped.ok, false, `${planId} high step must not pass`);
+    assert.ok(
+      stepped.findings.some((f) => f.code === 'missing_portal_sample' || f.code === 'high_step'),
+      `${planId} high step must report seam finding: ${JSON.stringify(stepped.findings)}`,
+    );
+  }
+
+  // 2. +Z/-Z (pair.axis === 2) placed at X = -6 (spanX = [-8, -4], disjoint from spanY = [0, 3]).
+  const zPlan = readComplexPlan(makeSmallRoomPlan(
+    'z_seam_neg_x',
+    [
+      { id: 'north_bay', interfaceId: 'north', sizeM: [4, 3, 4] },
+      { id: 'south_bay', interfaceId: 'south', sizeM: [4, 3, 4] },
+    ],
+    [
+      { id: 'north', atM: [-6, 0, 0], repeat: [1, 1, 1], choices: ['north_bay'], turn: 0 },
+      { id: 'south', atM: [-6, 0, 4], repeat: [1, 1, 1], choices: ['south_bay'], turn: 0 },
+    ],
+    [{ group: 'south', index: [0, 0, 0], port: 'street' }],
+  ));
+  const zLib = new PrototypeLibrary({
+    entries: [
+      makeRoomEntry({
+        id: 'cx_z_seam_north',
+        planId: 'z_seam_neg_x',
+        moduleId: 'north_bay',
+        interfaceId: 'north',
+        floorHeightM: 0.2,
+        portals: [
+          { face: '+Z', centerM: [0, 1.35, 2], widthM: 1.6, heightM: 2.2, role: 'hall_link' },
+          { face: '-Z', centerM: [0, 1.35, -2], widthM: 1.6, heightM: 2.2, role: 'rear_alcove' },
+        ],
+      }),
+      makeRoomEntry({
+        id: 'cx_z_seam_south',
+        planId: 'z_seam_neg_x',
+        moduleId: 'south_bay',
+        interfaceId: 'south',
+        floorHeightM: 0.2,
+        portals: [
+          { face: '+Z', centerM: [0, 1.35, 2], widthM: 1.6, heightM: 2.2, role: 'street' },
+          { face: '-Z', centerM: [0, 1.35, -2], widthM: 1.6, heightM: 2.2, role: 'hall_link' },
+        ],
+      }),
+    ],
+  });
+  t.after(() => zLib.dispose());
+  const zRes = zLib.measureAddress({
+    plan: zPlan,
+    siteId: 'site_z_seam_neg_x',
+    seed: 1,
+    group: 'south',
+    index: [0, 0, 0],
+    neighbors: [{ group: 'north', index: [0, 0, 0] }],
+    sample: FLAT_SAMPLE,
+  });
+  assert.equal(zRes.ok, true, `z_seam_neg_x failed: ${JSON.stringify(zRes.findings)}`);
+  assert.equal(zRes.travel?.status, 'passed');
+  assert.equal(zRes.travel?.proofs?.length, 1, 'z_seam_neg_x must pair and prove 1 seam portal across +Z/-Z');
+
+  // 3. Elevated +X/-X seam at Y = 4, Z = -6 (spanV = [4, 7], spanU = [-8, -4]) verifies spanV and spanU together.
+  const elevPlan = makeXSeamPlan('x_seam_elevated', -6, 4);
+  const elevLib = new PrototypeLibrary({
+    entries: [
+      makeRoomEntry({
+        id: 'cx_x_seam_elev_west',
+        planId: 'x_seam_elevated',
+        moduleId: 'west_bay',
+        interfaceId: 'west',
+        floorHeightM: 0.2,
+        portals: [
+          { face: '+Z', centerM: [0, 1.35, 2], widthM: 1.6, heightM: 2.2, role: 'street' },
+          { face: '+X', centerM: [2, 1.35, 0], widthM: 1.6, heightM: 2.2, role: 'hall_link' },
+        ],
+      }),
+      makeRoomEntry({
+        id: 'cx_x_seam_elev_east',
+        planId: 'x_seam_elevated',
+        moduleId: 'east_bay',
+        interfaceId: 'east',
+        floorHeightM: 0.2,
+        portals: [
+          { face: '-X', centerM: [-2, 1.35, 0], widthM: 1.6, heightM: 2.2, role: 'hall_link' },
+          { face: '+Z', centerM: [0, 1.35, 2], widthM: 1.6, heightM: 2.2, role: 'east_alcove' },
+        ],
+      }),
+    ],
+  });
+  t.after(() => elevLib.dispose());
+  const elevRes = elevLib.measureAddress({
+    plan: elevPlan,
+    siteId: 'site_x_seam_elevated',
+    seed: 1,
+    group: 'west',
+    index: [0, 0, 0],
+    neighbors: [{ group: 'east', index: [0, 0, 0] }],
+    sample: () => ({ heightM: 4, waterY: null, material: 'cobble' }),
+  });
+  assert.equal(elevRes.ok, true, `x_seam_elevated failed: ${JSON.stringify(elevRes.findings)}`);
+  assert.equal(elevRes.travel?.status, 'passed');
+  assert.equal(elevRes.travel?.proofs?.length, 1, 'x_seam_elevated must pair and prove 1 seam portal at Y=4, Z=-6');
+});
+

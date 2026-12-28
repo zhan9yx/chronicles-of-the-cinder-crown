@@ -20,7 +20,8 @@
  *   `waterFeatures`, and `kineticMetadata` (raft bob, lantern sway, current ripple).
  */
 
-import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c7_dw_dark_river_ferry_crossing';
 export const entryId = ITEM_ID;
@@ -207,7 +208,7 @@ function buildBioFungiCluster(g, cx, cy, cz, count = 4, scale = 1) {
             capY,
             mz + dz,
             isRim ? bioGlowCyan : bioGlowTeal,
-            'emissive_glass',
+            'emissive_rune',
           );
           if (d2 <= capR * capR * 0.45) {
             g.set(mx + dx, capY + 1, mz + dz, fungiCap(mx + dx, capY + 1, mz + dz), 1);
@@ -441,8 +442,8 @@ function buildHangingLanternPost(g) {
   g.ellipsoid(lx, 77, lz, 4.2, 0.8, 4.2, forgedIron, 'forged_metal');
 
   // Glowing warm amber lantern crystal/glass chamber (y = 69..76) - NO static fire/smoke voxels
-  g.box(lx - 2, 69, lz - 2, lx + 2, 76, lz + 2, lanternAmber, 'emissive_glass');
-  g.box(lx - 1, 70, lz - 1, lx + 1, 75, lz + 1, lanternCore, 'emissive_glass');
+  g.box(lx - 2, 69, lz - 2, lx + 2, 76, lz + 2, lanternAmber, 'emissive_rune');
+  g.box(lx - 1, 70, lz - 1, lx + 1, 75, lz + 1, lanternCore, 'emissive_rune');
 
   // Corner wrought-iron cage mullions around the amber glass
   for (const [ox, oz] of [[-3, -2], [-3, 2], [3, -2], [3, 2], [0, -3], [0, 3]]) {
@@ -569,7 +570,7 @@ function buildLashedLogFerryRaft(g) {
   g.box(104, 22, 69, 111, 22, 76, wetTimber);
   // Small glowing stern lantern resting on crate
   g.box(106, 23, 71, 109, 23, 74, forgedIron, 'forged_metal');
-  g.box(107, 24, 72, 108, 26, 73, lanternAmber, 'emissive_glass');
+  g.box(107, 24, 72, 108, 26, 73, lanternAmber, 'emissive_rune');
   g.box(106, 27, 71, 109, 27, 74, agedBronze, 'forged_metal');
 
   // 7. Long wooden punting pole resting diagonally across the raft deck
@@ -679,7 +680,7 @@ export const fluidContainers = Object.freeze([
 ]);
 
 function _buildDryRaw(options = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   buildRiverbedAndCavernBank(g);
   buildTerracedStoneQuay(g);
@@ -690,7 +691,6 @@ function _buildDryRaw(options = {}) {
   buildBioluminescentClusters(g);
 
   // Live shader subterranean river surface (strictly NO static flat water voxels)
-  
 
   const kineticMetadata = Object.freeze({
     raftBob: Object.freeze({
@@ -714,12 +714,11 @@ function _buildDryRaw(options = {}) {
     }),
   });
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (b > r + 30 && gr > r + 30) return 'crystal';
-    if (gr > r + 10 && gr > b + 6) return 'moss';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (b > r + 30 && gr > r + 30) return 'translucent_crystal';
+    if (gr > r + 10 && gr > b + 6) return 'foliage';
     if (r > gr + 14 && r > 70 && b < 80) return 'timber';
-    if (r > 150 && gr > 135 && b > 110 && y > 16) return 'cloth';
-    if (r < 72 && gr < 75 && b < 85) return 'basalt';
+    if (r > 150 && gr > 135 && b > 110 && y > 16) return 'fabric';
     return 'stone';
   });
   return finish(ITEM_ID, g, options, {
@@ -817,10 +816,7 @@ export function build(...args) {
 }
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -840,7 +836,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

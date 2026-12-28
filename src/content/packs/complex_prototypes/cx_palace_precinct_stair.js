@@ -11,8 +11,8 @@
  * - True 3-tier LODs (0.10m / 0.20m / 0.25m) preserving exact 8x4x8m outer envelope
  */
 
-import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
 import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_palace_precinct_stair';
@@ -51,7 +51,7 @@ function makeMeterHelpers(g, vs, dimX, dimY, dimZ) {
   const toVY = (my) => Math.round(my / vs);
   const toVZ = (mz) => Math.round((mz + 4.0) / vs);
 
-  function boxM(x0, y0, z0, x1, y1, z1, brush, mat = 'matte_voxel') {
+  function boxM(x0, y0, z0, x1, y1, z1, brush, mat = 'ashlar') {
     const vx0 = clampVoxel(toVX(Math.min(x0, x1)), dimX - 1);
     const vx1 = clampVoxel(toVX(Math.max(x0, x1)) - 1, dimX - 1);
     const vy0 = clampVoxel(toVY(Math.min(y0, y1)), dimY - 1);
@@ -98,17 +98,17 @@ function buildTerraceBaseAndFlanks(m, pal, lod) {
   const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
 
   // 1. Full 8m x 8m granite foundation slab
-  boxM(-4.0, 0.0, -4.0, 4.0, yApron, 4.0, pal.graniteDark);
+  boxM(-4.0, 0.0, -4.0, 4.0, yApron, 4.0, pal.graniteDark, 'stone');
 
   // 2. +Z lower ceremonial approach apron (z = +3.0..+4.0, flush at y = yApron)
   boxM(-4.0, Math.max(0.0, yApron - vs), 3.0, 4.0, yApron, 4.0, (x, y, z) => {
     const seam = x % 4 === 0 || z % 4 === 0;
     return seam ? pal.graniteDark(x, y, z) : pal.bluestoneLight(x, y, z);
-  });
+  }, 'tile');
 
   // 3. -Z upper hall terrace platform (z = -4.0..-3.0, y = yApron..4.0 aligning with 2F hall floor)
-  boxM(-4.0, yApron, -4.0, 4.0, 0.9, -3.0, pal.graniteMid);
-  boxM(-4.0, 0.9, -4.0, 4.0, 3.8, -3.0, pal.sandstoneAshlar);
+  boxM(-4.0, yApron, -4.0, 4.0, 0.9, -3.0, pal.graniteMid, 'stone');
+  boxM(-4.0, 0.9, -4.0, 4.0, 3.8, -3.0, pal.sandstoneAshlar, 'ashlar');
   // Dressed bluestone & white-jade terrace paving at y = 3.8..4.0
   const halfX = Math.round(4.0 / vs);
   const runnerHalf = Math.round(1.2 / vs);
@@ -116,7 +116,7 @@ function buildTerraceBaseAndFlanks(m, pal, lod) {
     const seam = x % 4 === 0 || z % 4 === 0;
     if (seam) return pal.graniteDark(x, y, z);
     return Math.abs(x - halfX) < runnerHalf ? pal.jadeMarble(x, y, z) : pal.bluestoneLight(x, y, z);
-  });
+  }, 'tile');
 
   // 4. Stepped structural stone sub-body beneath the stair climb (z = -3.0..+3.0)
   // Keep each sub-body slice strictly under the quantized 19-step stair soffit so it never pokes through a tread.
@@ -127,9 +127,9 @@ function buildTerraceBaseAndFlanks(m, pal, lod) {
     const yStepTop = 0.2 + (i + 1) * 0.2;
     const yTop = Math.max(yApron, yStepTop - vs);
     if (yTop > yApron) {
-      boxM(-4.0, yApron, zBack, 4.0, Math.min(0.9, yTop), zFront, pal.graniteMid);
+      boxM(-4.0, yApron, zBack, 4.0, Math.min(0.9, yTop), zFront, pal.graniteMid, 'stone');
       if (yTop > 0.9) {
-        boxM(-4.0, 0.9, zBack, 4.0, yTop, zFront, pal.sandstoneAshlar);
+        boxM(-4.0, 0.9, zBack, 4.0, yTop, zFront, pal.sandstoneSide, 'ashlar');
       }
     }
   }
@@ -142,7 +142,11 @@ function buildTerraceBaseAndFlanks(m, pal, lod) {
       clearM(x0, 0.5, -3.4, x1, 2.2, -2.2);
       clearM(x0, 0.5, -1.6, x1, 1.5, -0.6);
       // Molded white-jade cornice trim along the top of the flank cheek
-      boxM(x0, 2.6, -4.0, x1, 2.85, -2.8, pal.jadeMarble);
+      boxM(x0, 2.6, -4.0, x1, 2.85, -2.8, pal.jadeMarble, 'ashlar');
+      if (lod === 0) {
+        boxM(x0, 0.2, -3.5, x1, 0.45, -2.1, pal.graniteDark, 'stone');
+        boxM(x0, 0.2, -1.7, x1, 0.45, -0.5, pal.graniteDark, 'stone');
+      }
     }
   }
 }
@@ -175,16 +179,16 @@ function buildCeremonialStairFlights(m, pal, lod) {
     ]) {
       // Bluestone step riser
       if (yCapBot > yBot) {
-        boxM(x0, yBot, zBack, x1, yCapBot, zFront, pal.bluestoneDark);
+        boxM(x0, yBot, zBack, x1, yCapBot, zFront, pal.bluestoneDark, 'stone');
       }
       // Pale white-marble / bluestone tread cap
       boxM(x0, yCapBot, zBack, x1, yTop, zFront, (x, y, z) => {
         const edge = i % 2 === 0;
         return edge ? pal.jadeMarble(x, y, z) : pal.bluestoneLight(x, y, z);
-      });
+      }, 'tile');
       // Gilded bronze nosing inlay on ceremonial quarter-landing steps (LOD0/1)
       if (lod <= 1 && (i === 0 || i === Math.floor(steps / 2) || i === steps - 1)) {
-        boxM(x0 + 0.2, yCapBot, zFront - vs, x1 - 0.2, yTop, zFront, pal.bronzeTrim, 'gilded_trim');
+        boxM(x0 + 0.2, yCapBot, zFront - vs, x1 - 0.2, yTop, zFront, pal.bronzeTrim, 'bronze');
       }
     }
   }
@@ -207,28 +211,28 @@ function buildCentralDanbiRamp(m, pal, lod) {
     const ySurf = Math.min(3.85, 0.28 + t1 * 3.57);
 
     // Raised white-jade curbing rails framing both sides of the Danbi stone (x = +/-0.85..+/-1.1)
-    boxM(-1.1, ySurf - 0.25, zBack, -0.85, ySurf + 0.22, zFront, pal.jadeMarbleLight);
-    boxM(0.85, ySurf - 0.25, zBack, 1.1, ySurf + 0.22, zFront, pal.jadeMarbleLight);
+    boxM(-1.1, ySurf - 0.25, zBack, -0.85, ySurf + 0.22, zFront, pal.jadeMarbleLight, 'ashlar');
+    boxM(0.85, ySurf - 0.25, zBack, 1.1, ySurf + 0.22, zFront, pal.jadeMarbleLight, 'ashlar');
 
     // Recessed bluestone-shadow relief bed of the Danbi slab (x = -0.85..+0.85)
-    boxM(-0.85, ySurf - 0.2, zBack, 0.85, ySurf + 0.04, zFront, pal.jadeShadow);
+    boxM(-0.85, ySurf - 0.2, zBack, 0.85, ySurf + 0.04, zFront, pal.jadeShadow, 'ashlar');
 
     // Sculpted proud white-jade cloud & imperial wave relief pattern
     const waveOffset = Math.sin(t1 * Math.PI * 5.0) * 0.35;
-    boxM(waveOffset - 0.28, ySurf + 0.04, zBack, waveOffset + 0.28, ySurf + 0.14, zFront, pal.jadeMarbleLight);
+    boxM(waveOffset - 0.28, ySurf + 0.04, zBack, waveOffset + 0.28, ySurf + 0.14, zFront, pal.jadeMarbleLight, 'ashlar');
     if (lod <= 1) {
       // Border scroll relief strips along left & right edges of the Danbi slab
-      boxM(-0.82, ySurf + 0.04, zBack, -0.66, ySurf + 0.12, zFront, pal.jadeMarble);
-      boxM(0.66, ySurf + 0.04, zBack, 0.82, ySurf + 0.12, zFront, pal.jadeMarble);
+      boxM(-0.82, ySurf + 0.04, zBack, -0.66, ySurf + 0.12, zFront, pal.jadeMarble, 'ashlar');
+      boxM(0.66, ySurf + 0.04, zBack, 0.82, ySurf + 0.12, zFront, pal.jadeMarble, 'ashlar');
     }
   }
 
   // Three ceremonial bronze royal sun/cloud medallions inlaid along the Danbi centerline
   for (const zm of [1.8, 0.0, -1.8]) {
     const ym = rampElevationAtZ(zm);
-    boxM(-0.32, ym + 0.05, zm - 0.28, 0.32, ym + 0.2, zm + 0.28, pal.bronzeTrim, 'gilded_trim');
+    boxM(-0.32, ym + 0.05, zm - 0.28, 0.32, ym + 0.2, zm + 0.28, pal.bronzeTrim, 'bronze');
     if (lod === 0) {
-      boxM(-0.16, ym + 0.16, zm - 0.14, 0.16, ym + 0.25, zm + 0.14, pal.jadeMarbleLight);
+      boxM(-0.16, ym + 0.16, zm - 0.14, 0.16, ym + 0.25, zm + 0.14, pal.jadeMarbleLight, 'ashlar');
     }
   }
 }
@@ -258,12 +262,12 @@ function buildJadeMarbleBalustrades(m, pal, lod) {
       const yCurbTop = Math.min(4.0, yBase + 0.2);
       const yRailBot = Math.min(3.84, yBase + 0.72);
       const yRailTop = Math.min(4.0, yBase + 0.88);
-      boxM(xMin + 0.08, yBase, zBack, xMax - 0.08, yCurbTop, zFront, pal.jadeMarble);
+      boxM(xMin + 0.08, yBase, zBack, xMax - 0.08, yCurbTop, zFront, pal.jadeMarble, 'ashlar');
       if (yRailTop > yCurbTop + 0.05) {
-        boxM(xMin + 0.05, yRailBot, zBack, xMax - 0.05, yRailTop, zFront, pal.jadeMarbleLight);
-        boxM(xMid - 0.18, yCurbTop, zBack, xMid + 0.18, yRailBot, zFront, pal.jadeShadow);
+        boxM(xMin + 0.05, yRailBot, zBack, xMax - 0.05, yRailTop, zFront, pal.jadeMarbleLight, 'ashlar');
+        boxM(xMid - 0.18, yCurbTop, zBack, xMid + 0.18, yRailBot, zFront, pal.jadeShadow, 'ashlar');
         if (lod === 0 && yRailBot - yCurbTop > 0.3) {
-          boxM(xMid - 0.22, yCurbTop + 0.12, zBack + 0.08, xMid + 0.22, yRailBot - 0.12, zFront - 0.08, pal.jadeMarbleLight);
+          boxM(xMid - 0.22, yCurbTop + 0.12, zBack + 0.08, xMid + 0.22, yRailBot - 0.12, zFront - 0.08, pal.jadeMarbleLight, 'ashlar');
         }
       }
     }
@@ -280,22 +284,22 @@ function buildJadeMarbleBalustrades(m, pal, lod) {
       // Square carved marble pillar shaft (top pillar reaches exact y = 4.0m and z = -4.0..-3.2)
       const pz0 = isTop ? -4.0 : pz - zHalf;
       const pz1 = isTop ? -3.2 : pz + zHalf;
-      boxM(xMin, yBase, pz0, xMax, yTop - 0.2, pz1, pal.jadeMarbleLight);
+      boxM(xMin, yBase, pz0, xMax, yTop - 0.2, pz1, pal.jadeMarbleLight, 'ashlar');
       // Bronze lotus collar ring
       if (lod <= 1) {
-        boxM(xMin + 0.06, yTop - 0.22, pz0 + 0.06, xMax - 0.06, yTop - 0.14, pz1 - 0.06, pal.bronzeTrim, 'gilded_trim');
+        boxM(xMin + 0.06, yTop - 0.22, pz0 + 0.06, xMax - 0.06, yTop - 0.14, pz1 - 0.06, pal.bronzeTrim, 'bronze');
       }
       // Tapered white-jade lotus-bud finial cap reaching yTop (exact 4.0m on top newel!)
-      boxM(xMin + 0.1, yTop - 0.16, pz0 + 0.1, xMax - 0.1, yTop, pz1 - 0.1, pal.jadeMarbleLight);
+      boxM(xMin + 0.1, yTop - 0.16, pz0 + 0.1, xMax - 0.1, yTop, pz1 - 0.1, pal.jadeMarbleLight, 'ashlar');
     }
 
     // 3. Carved drum-stone plinths (抱鼓石) anchoring the +Z foot of both balustrades
-    boxM(xMin, 0.25, 3.2, xMax, 1.15, 4.0, pal.jadeMarble);
-    boxM(xMin + 0.08, 1.15, 3.3, xMax - 0.08, 1.38, 3.9, pal.jadeMarbleLight);
+    boxM(xMin, 0.25, 3.2, xMax, 1.15, 4.0, pal.jadeMarble, 'ashlar');
+    boxM(xMin + 0.08, 1.15, 3.3, xMax - 0.08, 1.38, 3.9, pal.jadeMarbleLight, 'ashlar');
     if (lod <= 1) {
       // Bronze spiral boss on the front of the drum stone & iron banner socket
-      boxM(xMid - 0.16, 0.55, 3.9, xMid + 0.16, 0.9, 4.0, pal.bronzeTrim, 'gilded_trim');
-      boxM(xMid - 0.1, 1.38, 3.5, xMid + 0.1, 1.62, 3.7, pal.ironSocket, 'hammered_iron');
+      boxM(xMid - 0.16, 0.55, 3.9, xMid + 0.16, 0.9, 4.0, pal.bronzeTrim, 'bronze');
+      boxM(xMid - 0.1, 1.38, 3.5, xMid + 0.1, 1.62, 3.7, pal.ironSocket, 'blackiron');
     }
   }
 }
@@ -309,19 +313,20 @@ function build(options = {}) {
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
-  const g = grid(dimX, dimY, dimZ, vs);
+  const g = new VoxelCraftGrid(dimX, dimY, dimZ, { voxelSizeMeters: vs, materialKeys: ['ashlar'] });
 
   const pal = {
-    graniteDark: paint('ashlar', 0x4f4e4c),
-    graniteMid: paint('ashlar', 0x6e6c68),
-    sandstoneAshlar: paint('ashlar', 0xc2ab8c),
+    graniteDark: paint('ashlar', 0x4f4e4c, { plane: 'xy', courseH: 3, blockW: 8 }),
+    graniteMid: paint('ashlar', 0x6e6c68, { plane: 'zy', courseH: 4, blockW: 10 }),
+    sandstoneAshlar: paint('ashlar', 0xc2ab8c, { plane: 'xy', courseH: 4, blockW: 10 }),
+    sandstoneSide: paint('ashlar', 0xbca586, { plane: 'zy', courseH: 4, blockW: 10 }),
 
-    bluestoneDark: paint('tile', 0x636c73),
-    bluestoneLight: paint('tile', 0x879199),
+    bluestoneDark: paint('tile', 0x636c73, { plane: 'xz' }),
+    bluestoneLight: paint('tile', 0x879199, { plane: 'xz' }),
 
-    jadeShadow: paint('ashlar', 0xbab7ad),
-    jadeMarble: paint('plaster', 0xd9d5c9),
-    jadeMarbleLight: paint('plaster', 0xebe8df),
+    jadeShadow: paint('ashlar', 0xbab7ad, { plane: 'xz' }),
+    jadeMarble: paint('plaster', 0xd9d5c9, { plane: 'xz' }),
+    jadeMarbleLight: paint('plaster', 0xebe8df, { plane: 'xy' }),
 
     ironSocket: paint('metal', 0x2c3036),
     bronzeTrim: paint('metal', 0xcfa042),
@@ -334,7 +339,7 @@ function build(options = {}) {
     // 15 equal 0.25m risers from y = 0.25m apron to y = 4.00m terrace over z = +3.0..-3.0m
     // (24 Z voxels; every step rises 0.25m <= maxStepUp = 0.30m).
     const { boxM } = m;
-    boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x4f4e4c);
+    boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x4f4e4c, 'stone');
     const steps = 15;
     const runVoxels = 24;
     const startVZ = 28; // z = +3.0m
@@ -344,17 +349,17 @@ function build(options = {}) {
       const zFront = vzFront * 0.25 - 4.0;
       const zBack = vzBack * 0.25 - 4.0;
       const yTop = 0.25 + (i + 1) * 0.25;
-      boxM(-4.0, 0.25, zBack, 4.0, yTop, zFront, i % 2 === 0 ? 0xc2ab8c : 0x879199);
-      boxM(-1.0, Math.max(0.25, yTop - 0.25), zBack, 1.0, yTop, zFront, 0xebe8df);
+      boxM(-4.0, 0.25, zBack, 4.0, yTop, zFront, i % 2 === 0 ? 0xc2ab8c : 0x879199, 'ashlar');
+      boxM(-1.0, Math.max(0.25, yTop - 0.25), zBack, 1.0, yTop, zFront, 0xebe8df, 'ashlar');
       if (yTop < 4.0) {
-        boxM(-4.0, yTop, zBack, -3.25, Math.min(4.0, yTop + 0.5), zFront, 0xd9d5c9);
-        boxM(3.25, yTop, zBack, 4.0, Math.min(4.0, yTop + 0.5), zFront, 0xd9d5c9);
+        boxM(-4.0, yTop, zBack, -3.25, Math.min(4.0, yTop + 0.5), zFront, 0xd9d5c9, 'ashlar');
+        boxM(3.25, yTop, zBack, 4.0, Math.min(4.0, yTop + 0.5), zFront, 0xd9d5c9, 'ashlar');
       }
     }
-    boxM(-4.0, 0.25, -4.0, 4.0, 4.0, -3.0, 0xc2ab8c);
-    boxM(-4.0, 3.75, -4.0, 4.0, 4.0, -3.0, 0xd9d5c9);
-    boxM(-4.0, 0.25, 3.25, -3.25, 1.25, 4.0, 0xebe8df);
-    boxM(3.25, 0.25, 3.25, 4.0, 1.25, 4.0, 0xebe8df);
+    boxM(-4.0, 0.25, -4.0, 4.0, 4.0, -3.0, 0xc2ab8c, 'ashlar');
+    boxM(-4.0, 3.75, -4.0, 4.0, 4.0, -3.0, 0xd9d5c9, 'tile');
+    boxM(-4.0, 0.25, 3.25, -3.25, 1.25, 4.0, 0xebe8df, 'ashlar');
+    boxM(3.25, 0.25, 3.25, 4.0, 1.25, 4.0, 0xebe8df, 'ashlar');
   } else {
     // 1. Full 8m x 8m granite base, +Z approach apron, -Z upper terrace & stepped flanks
     buildTerraceBaseAndFlanks(m, pal, lod);
@@ -371,7 +376,7 @@ function build(options = {}) {
 
   if (lod === 0) {
     const rawRear = wallFrame(g, 'rear', 4);
-    const stampRear = (u0, v0, d0, u1, v1, d1, color) => rawRear(u0, v0, d0, u1, v1, d1, color, 1);
+    const stampRear = (u0, v0, d0, u1, v1, d1, color, mat) => rawRear(u0, v0, d0, u1, v1, d1, color, mat || 'ashlar');
     steppedPier(stampRear, { center: 6, base: 4, spring: 34, half: 2, stone: pal.sandstoneAshlar, trim: pal.jadeMarble });
     steppedPier(stampRear, { center: 73, base: 4, spring: 34, half: 2, stone: pal.sandstoneAshlar, trim: pal.jadeMarble });
   }

@@ -115,67 +115,102 @@ function buildFrillMantle(opts = {}) {
     voxels.set(key, entry);
   };
 
-  // 1. Compact armored rear yoke (chest/BACK, x[-13,12], y=139..144, z=-16..-14) clear of arms & head
+  // Myconid-safe nape cradle ceiling (y <= 139 at center, rising smoothly laterally clear of fungal_cap)
+  const frillMaxY = (ax) => {
+    if (ax <= 5.5) return 139;
+    if (ax <= 8.5) return 140;
+    if (ax <= 11.5) return 141;
+    if (ax <= 13.5) return 143;
+    if (ax <= 15.5) return 145;
+    if (ax <= 17.5) return 147;
+    if (ax <= 19.5) return 149;
+    return 151;
+  };
+
+  // 1. Compact armored rear yoke (chest/BACK, x[-13,12], y=138..142, z=-16..-14) with central nape cradle
   for (let x = -13; x <= 12; x += 1) {
-    for (let y = 139; y <= 144; y += 1) {
-      if (y === 144 && Math.abs(x) > 10) continue;
-      record(x, y, -14, y === 143 ? pal.brass : pal.terraDark, y === 143 ? 'brass' : 'scale', 'chest', 'BACK', false);
-      record(x, y, -15, y === 142 ? pal.flare : pal.rib, y === 142 ? 'scale' : 'timber', 'chest', 'BACK', false);
-      if (Math.abs(x) <= 3 && y >= 140 && y <= 143) {
+    const ax = Math.abs(x + 0.5);
+    const yTop = Math.min(142, frillMaxY(ax));
+    for (let y = 138; y <= yTop; y += 1) {
+      record(x, y, -14, y === yTop ? pal.brass : pal.terraDark, y === yTop ? 'brass' : 'scale', 'chest', 'BACK', false);
+      record(x, y, -15, y === yTop - 1 ? pal.flare : pal.rib, y === yTop - 1 ? 'scale' : 'timber', 'chest', 'BACK', false);
+      if (Math.abs(x) <= 3 && y >= 138 && y <= 139) {
         record(x, y, -16, pal.brassHi, 'brass', 'chest', 'BACK', false);
       }
     }
   }
 
-  // 2. Scalloped Frilldrake sun-fan crest radiating strictly rearward behind back yoke (y=137..152, z<=-16)
-  const fanR = 14.5;
-  const fanArcSteps = 96;
-  for (let i = 0; i <= fanArcSteps; i += 1) {
-    const frac = i / fanArcSteps;
-    const ang = Math.PI * 0.05 + frac * Math.PI * 0.90;
-    const ca = Math.cos(ang);
-    const sa = Math.sin(ang);
-    const ribHere = (i % 16 <= 2);
-    const scallop = 0.85 + Math.abs(Math.sin(frac * Math.PI * 6)) * 0.15;
-    const rMax = fanR * scallop;
-    for (let r = 3.5; r <= rMax; r += 0.85) {
-      const px = ca * r * 0.95;
-      const py = 137 + sa * r;
-      if (py < 138 || py > 152) continue;
-      const pz = -16.0 - (r - 3.5) * 0.30 + (ribHere ? 0.5 : 0);
-      const outerBand = r > rMax - 2.4;
-      const midBand = r > rMax - 5.2;
-      let col = pal.terra;
-      let mat = 'scale';
-      if (ribHere) {
-        col = r > rMax - 3 ? pal.ribLight : pal.rib;
-        mat = 'timber';
-      } else if (outerBand) {
-        col = frac > 0.3 && frac < 0.7 ? pal.flareHot : pal.flare;
-        mat = 'scale';
-      } else if (midBand) {
-        col = (Math.round(r) % 2 === 0) ? pal.sandLight : pal.sand;
-        mat = 'fabric';
-      } else if (r < 7.0) {
-        col = pal.terraDeep;
+  // 2. Paired bi-lobed Frilldrake sun-fan crests flanking the nape (y=138..151, z=-23..-16)
+  // Deep central V-cradle keeps |x|<=6 strictly <= 139 while lateral scalloped fans sweep up to y=151 behind shoulders
+  for (const sgn of [-1, 1]) {
+    const hubX = sgn * 8.5;
+    const hubY = 138.0;
+    const fanR = 15.2;
+    const fanArcSteps = 64;
+    for (let i = 0; i <= fanArcSteps; i += 1) {
+      const frac = i / fanArcSteps;
+      const ang = -0.02 * Math.PI + frac * 0.46 * Math.PI;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const ribHere = (i % 13 <= 1);
+      const scallop = 0.86 + Math.abs(Math.sin(frac * Math.PI * 5)) * 0.14;
+      const rMax = fanR * scallop;
+      for (let r = 2.0; r <= rMax; r += 0.75) {
+        const px = hubX + sgn * ca * r * 0.96;
+        const py = hubY + sa * r * 0.96;
+        const ax = Math.abs(px);
+        if (ax > 22.5 || py < 138 || py > frillMaxY(ax)) continue;
+        const pz = Math.max(-22, -16.0 - (r - 2.0) * 0.44 + (ribHere ? 0.5 : 0));
+        const outerBand = r > rMax - 2.5;
+        const midBand = r > rMax - 5.4;
+        let col = pal.terra;
+        let mat = 'scale';
+        if (ribHere) {
+          col = r > rMax - 3 ? pal.ribLight : pal.rib;
+          mat = 'timber';
+        } else if (outerBand) {
+          col = frac > 0.25 && frac < 0.8 ? pal.flareHot : pal.flare;
+          mat = 'scale';
+        } else if (midBand) {
+          col = (Math.round(r) % 2 === 0) ? pal.sandLight : pal.sand;
+          mat = 'fabric';
+        } else if (r < 6.0) {
+          col = pal.terraDeep;
+        }
+        record(px, py, pz, col, mat, 'chest', 'BACK', false);
+        record(px, py, Math.max(-23, pz - 1), pal.terraDark, 'scale', 'chest', 'BACK', false);
       }
-      record(px, py, pz, col, mat, 'chest', 'BACK', false);
-      record(px, py, pz - 1, pal.terraDark, 'scale', 'chest', 'BACK', false);
     }
   }
 
-  // Solid bridge connecting yoke directly into the rear cloth drape top row at z=-15..-14, y=138..141
+  // Sculpted low central spine crest linking both lateral sun-fans across the nape cradle (y=138..139)
+  for (let x = -9; x <= 8; x += 1) {
+    const ax = Math.abs(x + 0.5);
+    const yHi = Math.min(139, frillMaxY(ax));
+    for (let y = 138; y <= yHi; y += 1) {
+      const isBoss = ax <= 3;
+      const isTrim = y === yHi;
+      for (let z = -18; z <= -16; z += 1) {
+        if (z === -18 && ax > 5) continue;
+        const col = isBoss ? pal.brassHi : (isTrim ? pal.flare : (z === -16 ? pal.rib : pal.terraDark));
+        const mat = isBoss ? 'brass' : (isTrim ? 'scale' : (z === -16 ? 'timber' : 'scale'));
+        record(x, y, z, col, mat, 'chest', 'BACK', false);
+      }
+    }
+  }
+
+  // Solid bridge connecting yoke directly into the rear cloth drape top row at z=-16..-14, y=138..139
   for (let x = -13; x <= 12; x += 1) {
-    for (let y = 138; y <= 141; y += 1) {
+    for (let y = 138; y <= 139; y += 1) {
       for (let z = -16; z <= -14; z += 1) {
-        record(x, y, z, y === 141 ? pal.brass : pal.rib, y === 141 ? 'brass' : 'timber', 'chest', 'BACK', false);
+        record(x, y, z, y === 139 ? pal.brass : pal.rib, y === 139 ? 'brass' : 'timber', 'chest', 'BACK', false);
       }
     }
   }
 
-  // 3. Rear forked swallowtail heat-baffle drape (cloth: true, chest / BACK, strictly z <= -15)
-  for (let y = 84; y <= 140; y += 1) {
-    const f = (140 - y) / 56;
+  // 3. Rear forked swallowtail heat-baffle drape (cloth: true, chest / BACK, strictly y <= 139, z <= -15)
+  for (let y = 84; y <= 139; y += 1) {
+    const f = (139 - y) / 55;
     const halfW = 13.0 + Math.sin(f * Math.PI * 0.85) * 9.5;
     const zBase = -15.5 - f * 4.5;
     for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
@@ -183,7 +218,7 @@ function buildFrillMantle(opts = {}) {
       if (y < 100 && Math.abs(x) < (100 - y) * 0.82) continue;
       const nx = x / Math.max(1, halfW);
       const baffle = (y % 6 < 3) ? -0.8 : 0.0;
-      const pzFront = Math.min(-15, Math.round(zBase - (1 - nx * nx) * 1.6 + baffle));
+      const pzFront = Math.max(-22, Math.min(-15, Math.round(zBase - (1 - nx * nx) * 1.6 + baffle)));
       const isSpine = Math.abs(x) <= 1;
       const isBaffleRib = (y % 6 === 0);
       const isEdge = Math.abs(Math.abs(x) - halfW) <= 1.8 || (y < 101 && Math.abs(Math.abs(x) - (100 - y) * 0.82) <= 1.8);

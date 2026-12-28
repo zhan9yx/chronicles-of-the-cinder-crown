@@ -316,7 +316,8 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'fle
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
-  bendSign: -1,
+  speciesId: 'humanoid_standard',
+  bendSign: 1,
   attackStyle: 'bear_maul',
   intelligenceTier: INTELLIGENCE_TIER,
   eyeProfile: EYE_PROFILE,
@@ -400,10 +401,10 @@ export const JOINT_LIMITS = Object.freeze({
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.56, 1.0], ry: [-0.46, 0.46], rz: [-0.32, 0.58] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.06], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.96, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.06], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
 });
 
@@ -411,6 +412,7 @@ export const JOINT_LIMITS = Object.freeze({
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
+  bendSign: Object.freeze({ L: 1, R: 1 }),
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
@@ -450,19 +452,20 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -471,12 +474,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x3b4452,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -485,7 +489,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -555,17 +559,21 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const isBloodMane = look.form === 'bloodmoon_mane';
   const isSnowCoat = look.regional === 'snow_pass';
+  const isBloodmoonAlpha = isBloodMane && !isSnowCoat;
+  const isFrostStalker = !isBloodMane && isSnowCoat;
+  const isChainbreaker = isBloodMane && isSnowCoat;
+  const isPackAlpha = false;
 
   const shadeWolfFur = (x, y, z, v = 0) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
     if (z >= 6 && Math.abs(x) <= 6 && v < 0.2) return paintBellyAsh(x, y, z);
-    if (isSnowCoat && n > 0.42) return paintManeSilver(x, y, z);
+    if (isSnowCoat && n > (isFrostStalker ? 0.28 : 0.42)) return paintManeSilver(x, y, z);
     return n > 0.52 ? paintFurDarkSlate(x, y, z) : n > 0.2 ? paintFurCharcoal(x, y, z) : paintFurSteel(x, y, z);
   };
 
   const shadeFrostMane = (x, y, z) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
-    if (isBloodMane && n > 0.68) return paintManeBlood(x, y, z);
+    if (isBloodMane && n > (isBloodmoonAlpha ? 0.45 : 0.68)) return paintManeBlood(x, y, z);
     return n > 0.56 ? paintManeFrost(x, y, z) : n > 0.24 ? paintManeSilver(x, y, z) : paintFurCharcoal(x, y, z);
   };
 
@@ -589,8 +597,22 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const origBone = rigHandle.bone.bind(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origBone(name, parent, pivot, dims, anchor);
+      return origBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          mat === 'metallic_forged' ? 'forged_metal' : (typeof mat === 'string' && mat.length > 0 ? mat : 'fur'),
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor(semRig);
+  const partMat = createMaterialPart(semRig);
 
   const plugHead = loftSocketPlug(HEAD_PROFILE, 0, -1, 0.34, 2);
 
@@ -644,6 +666,36 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
     fillSphere(point, 0, 75.5, -5, 8.6, shadeFrostMane);
+    if (isBloodmoonAlpha) {
+      // Towering jagged blood-frosted dorsal alpha spine hackles along upper back & shoulders
+      for (const [hx, hy, hz, hr] of [[0, 81, -8, 2.2], [0, 77, -12, 2.0], [0, 71, -13, 1.8], [-15, 79, -4, 2.2], [15, 79, -4, 2.2]]) {
+        fillSphere(point, hx, hy, hz, hr, paintManeBlood);
+      }
+    } else if (isPackAlpha) {
+      // Pack Alpha: tall silver-frost spine crest & twin bleached bone shoulder fang trophies
+      for (const [hx, hy, hz, hr] of [[0, 81, -8, 2.2], [0, 76, -12, 2.0], [0, 70, -13, 1.8]]) {
+        fillSphere(point, hx, hy, hz, hr, paintManeFrost);
+      }
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 14, 73, 4, s * 18, 79, 8, (x, y, z) => paintBonePlate(x, y, z));
+      }
+    } else if (isFrostStalker) {
+      // Frost Stalker: rime-frosted silver dorsal hackle ridges sweeping back over spine
+      for (const [hx, hy, hz, hr] of [[-7, 79, -9, 2.0], [7, 79, -9, 2.0], [-10, 74, -12, 1.8], [10, 74, -12, 1.8]]) {
+        fillSphere(point, hx, hy, hz, hr, paintManeFrost);
+      }
+    } else if (isChainbreaker) {
+      // Chainbreaker: heavy shattered silver-iron chest chain harness & broken shoulder manacles
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18;
+        const cx = Math.round(-13 + t * 26);
+        const cy = Math.round(73 - t * 21);
+        fillBox(point, cx - 1, cy - 1, 10, cx + 1, cy + 1, 13, (x, y, z) => (i % 2 === 0 ? paintSilverShackle(x, y, z) : paintSilverDark(x, y, z)));
+      }
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 14, 70, -5, s * 20, 75, 5, (x, y, z) => paintSilverShackle(x, y, z));
+      }
+    }
   });
 
   // 3. NECK_0: Thick ruffed wolf alpha neck with jagged frost-silver dorsal hackles
@@ -696,11 +748,11 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       }
       // Solid dark orbital backing wall (z = 10)
       fillBox(point, x0, 80, 10, x1, 84, 10, (x, y, z) => [paintFurCharcoal(x, y, z), 1]);
-      // Recessed moon-gold cornea with dark vertical slit pupil (z = 11..13, y = 81..83)
+      // Recessed moon-gold (or blazing bloodmoon crimson / frost-cyan) cornea with dark vertical slit pupil
       fillBox(point, x0, 81, 11, x1, 83, 13, (x, y, z) => {
         if (z === 13 && x === s * 5 && (y === 81 || y === 82)) return [PAL.noseWet, 'eye_cornea'];
-        if (z === 13 && x === s * 5 && y === 83) return [PAL.eyeMoonBright, 'eye_cornea'];
-        return [PAL.eyeMoonGold, 'eye_cornea'];
+        if (z === 13 && x === s * 5 && y === 83) return [isBloodmoonAlpha ? 0xff949a : isFrostStalker ? 0xe0f8ff : PAL.eyeMoonBright, 'eye_cornea'];
+        return [isBloodmoonAlpha ? 0xff2838 : isFrostStalker ? 0x6ce8ff : PAL.eyeMoonGold, 'eye_cornea'];
       });
       // Lower eyelid rim (y = 80) & 2-voxel overhanging alpha brow shutter (y = 84..85, z = 11..14)
       fillBox(point, x0, 80, 11, x1, 80, 13, (x, y, z) => [paintFurDarkSlate(x, y, z), 'eyelid_skin']);
@@ -860,18 +912,18 @@ function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
       rod(
         [
           [hipX, 38, 0, 5.2],
-          [hipX, 30, 3, 4.6],
-          [hipX, 22, -2, 3.8],
+          [hipX, 30, 2.5, 4.6],
+          [hipX, 22, 1, 3.8],
         ],
         (x, y, z) => shadeWolfFur(x, y, z, 0)
       );
     });
 
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, -2], [hipX - 6, 4, -8], [hipX + 6, 25, 7], ({ rod }) => {
+    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, 1], [hipX - 6, 4, -8], [hipX + 6, 25, 7], ({ rod }) => {
       rod(
         [
-          [hipX, 22, -2, 3.8],
-          [hipX, 13, -3, 3.4],
+          [hipX, 22, 1, 3.8],
+          [hipX, 13, -1, 3.4],
           [hipX, 5, 1, 3.3],
         ],
         (x, y, z) => (y <= 9 ? paintManeSilver(x, y, z) : shadeWolfFur(x, y, z, -0.1))

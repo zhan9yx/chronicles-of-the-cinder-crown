@@ -457,7 +457,7 @@ function resolveLook(rawLook) {
   return {
     familyId: rawLook.familyId ?? 'goblin',
     rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
-    specialty: rawLook.specialty ?? null,
+    specialty: null,
     form: rawLook.form === 'short_ear' ? 'short_ear' : 'base',
     regional: rawLook.regional === 'dust_coat' ? 'dust_coat' : null,
   };
@@ -465,41 +465,34 @@ function resolveLook(rawLook) {
 
 function makeBoneSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn) {
+  return function part(name, parent, pivot, lo, hi, drawFn, defaultMat = 'skin_living') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, matKey) => {
+      const set = (x, y, z, col, matKey = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) {
-          if (matKey === undefined) g.set(x - ox, y - oy, z - oz, c);
-          else g.set(x - ox, y - oy, z - oz, c, matKey);
-        }
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, matKey) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, matKey = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
         const ay1 = Math.max(y0, y1);
         const az0 = Math.min(z0, z1);
         const az1 = Math.max(z0, z1);
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           for (let y = ay0; y <= ay1; y += 1) {
             for (let z = az0; z <= az1; z += 1) {
               for (let x = ax0; x <= ax1; x += 1) {
                 const c = col(x, y, z);
-                if (c != null) {
-                  if (matKey === undefined) g.set(x - ox, y - oy, z - oz, c);
-                  else g.set(x - ox, y - oy, z - oz, c, matKey);
-                }
+                if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
               }
             }
           }
-        } else if (matKey === undefined) {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col);
         } else {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, matKey);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, mk);
         }
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
@@ -511,7 +504,8 @@ function makeBoneSculptor(boneFn) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, matKey = defaultMat) => {
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           const ix = Math.ceil(rx);
           const iy = Math.ceil(ry);
@@ -525,28 +519,29 @@ function makeBoneSculptor(boneFn) {
                   const y = Math.round(cy + dy);
                   const z = Math.round(cz + dz);
                   const c = col(x, y, z);
-                  if (c != null) g.set(x - ox, y - oy, z - oz, c);
+                  if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
                 }
               }
             }
           }
         } else {
-          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col);
+          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col, mk);
         }
       };
-      const spine = (nodes, col, stepsPerSeg = 36) => {
+      const spine = (nodes, col, stepsPerSeg = 36, matKey = defaultMat) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - ox, y: y - oy, z: z - oz, r })),
           {
+            matKey: matKey ?? defaultMat,
             color: typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col,
             stepsPerSeg,
           }
         );
       };
-      const line = (points, col, r = 0) => {
+      const line = (points, col, r = 0, matKey = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const localCol = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
-        strand(g, localPts, localCol, r);
+        strand(g, localPts, localCol, r, matKey ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
@@ -570,6 +565,8 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
   const isVeteran = look.rank === 'veteran';
   const isShortEar = look.form === 'short_ear';
   const hasDustCoat = look.regional === 'dust_coat';
+  const isHornLookout = isVeteran && !isShortEar;
+  const isFireAlchemist = isVeteran && isShortEar;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
@@ -604,7 +601,7 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
 
   const part = makeBoneSculptor(r.bone);
 
-  // 1. PELVIS ([0, 31, 0]) - Hip basin, asymmetrical loin-wrap, belt pouch & veteran sentry bone-whistle
+  // 1. PELVIS ([0, 31, 0]) - Hip basin, asymmetrical loin-wrap, belt pouch & veteran sentry bone-whistle / alarm horn
   part('pelvis', 'root', [0, 31, 0], [-14, 21, -12], [14, 43, 13], ({ box, ellipsoid, line }) => {
     ellipsoid(0, 31, 0, 8.6, 5.4, 6.6, scavengerHide);
     ellipsoid(0, 38, 0, 6.6, 5.2, 5.6, skinShade);
@@ -629,17 +626,25 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
     box(-11, 32, -2, -7, 34, 4, darkLeather);
     box(-12, 30, 0, -11, 32, 2, scrapIron);
 
-    if (isVeteran) {
+    if (isVeteran || isHornLookout) {
       for (const s of [-1, 1]) {
         box(s * 8, 25, -4, s * 10, 32, 4, darkLeather);
         box(s * 10, 26, -3, s * 11, 31, 3, rustIron);
         box(s * 11, 28, -1, s * 11, 29, 1, tarnishedBrass);
       }
-      line([[8, 33, 3], [11, 31, 4], [12, 26, 5]], agedBone, 1.6);
+      // Curved signaling horn slung at right hip with brass lip & collar
+      line([[8, 34, 2], [11, 31, 4], [13, 25, 5], [12, 23, 8]], agedBone, 1.8);
       box(10, 29, 3, 12, 31, 5, tarnishedBrass);
-      box(11, 25, 4, 13, 27, 6, darkLeather);
+      box(11, 22, 6, 13, 25, 9, tarnishedBrass);
     }
-  });
+    if (isFireAlchemist) {
+      // Belt ember grenades & oil phials
+      for (const sx of [9, 12]) {
+        box(sx - 1, 27, -2, sx + 1, 32, 2, 0xff7020);
+        box(sx, 32, -1, sx, 34, 1, agedBone);
+      }
+    }
+  }, 'fur');
 
   // 2. TORSO ([0, 39, 0]) - Hunched wiry goblin ribcage, scapulae, veteran pauldron harness & ruin dust_coat
   part('torso', 'pelvis', [0, 39, 0], [-19, 33, -16], [19, 62, 14], ({ set, box, ellipsoid, spine, line }) => {
@@ -706,21 +711,41 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
 
     if (isVeteran) {
       line([[10, 55, 4], [2, 49, 7], [-6, 42, 6]], darkLeather, 1.6);
-      box(-3, 47, 6, 3, 52, 9, scrapIron);
-      box(-1, 49, 8, 1, 50, 9, tarnishedBrass);
+      box(-3, 47, 6, 3, 52, 9, scrapIron, 'forged_metal');
+      box(-1, 49, 8, 1, 50, 9, tarnishedBrass, 'forged_metal');
+      // Tribal crimson war-paint stripes across right chest
+      line([[4, 53, 8], [8, 49, 7]], 0xb83424);
+      line([[6, 54, 7], [10, 50, 6]], 0xb83424);
 
       for (let z = -7; z <= 7; z += 1) {
         for (let x = -17; x <= -8; x += 1) {
           const dome = 57 - Math.round(0.28 * Math.abs(x + 12) + 0.18 * Math.abs(z));
-          box(x, dome - 2, z, x, dome, z, x <= -15 || Math.abs(z) >= 6 ? scrapIron : darkLeather);
+          box(x, dome - 2, z, x, dome, z, x <= -15 || Math.abs(z) >= 6 ? scrapIron : darkLeather, 'forged_metal');
         }
       }
-      box(-16, 57, -2, -9, 60, 1, scrapIron);
+      box(-16, 57, -2, -9, 60, 1, scrapIron, 'forged_metal');
+      line([[-15, 59, 0], [-18, 62, 1]], agedBone, 1.2);
       for (const rz of [-4, 0, 4]) {
-        box(-14, 57, rz, -13, 59, rz + 1, tarnishedBrass);
+        box(-14, 57, rz, -13, 59, rz + 1, tarnishedBrass, 'forged_metal');
       }
     }
-  });
+    if (isHornLookout) {
+      // Slung curved bone signaling horn across chest strap
+      line([[-10, 54, 7], [-3, 48, 9], [5, 45, 9], [10, 48, 8]], agedBone, 1.7);
+      box(-5, 47, 8, -2, 50, 11, tarnishedBrass, 'forged_metal');
+      box(7, 45, 7, 11, 49, 10, tarnishedBrass, 'forged_metal');
+    }
+    if (isFireAlchemist) {
+      // Dorsal wicker-and-iron ember pack with twin glowing orange potion vials
+      box(-7, 41, -13, 7, 54, -8, weatheredWood);
+      box(-8, 43, -12, 8, 45, -8, scrapIron);
+      box(-8, 51, -12, 8, 53, -8, scrapIron);
+      for (const vx of [-4, 4]) {
+        box(vx - 2, 46, -15, vx + 2, 55, -11, 0xff6e1a, 'emissive_rune');
+        box(vx - 1, 55, -14, vx + 1, 58, -12, agedBone);
+      }
+    }
+  }, 'skin_living');
 
   // 3. NECK_0 ([0, 56, 0])
   part('neck_0', 'torso', [0, 56, 0], [-8, 50, -8], [8, 67, 8], ({ ellipsoid, spine }) => {
@@ -738,7 +763,7 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
   });
 
   // 4. HEAD ([0, 62, 0]) - Vaulted upper oral cavity, sealed dark pharynx, fierce brow & veteran scar/hoop
-  part('head', 'neck_0', [0, 62, 0], [-13, 56, -10], [13, 81, 19], ({ set, box, clear, ellipsoid, spine }) => {
+  part('head', 'neck_0', [0, 62, 0], [-13, 56, -10], [13, 82, 19], ({ set, box, clear, ellipsoid, spine, line }) => {
     ellipsoid(0, 62, 0, 5.4, 4.8, 5.2, skinShade);
 
     ellipsoid(0, 71, -0.5, 8.6, 8.2, 8.6, skinShade);
@@ -827,6 +852,9 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
         ],
         goblinScarTint
       );
+      // Crimson tribal cheek war-paint stripes
+      line([[-7, 70, 9], [-4, 68, 12]], 0xb83424);
+      line([[7, 70, 9], [4, 68, 12]], 0xb83424);
       for (let z = -7; z <= 8; z += 1) {
         for (let x = -8; x <= 8; x += 1) {
           const r = Math.hypot(x / 8.4, (z + 0.5) / 8.2);
@@ -837,9 +865,28 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
       }
       box(-3, 75, 7, 3, 78, 9, scrapIron);
       box(-1, 76, 9, 1, 77, 10, tarnishedBrass);
+      // Small forged horn-stubs on veteran scrap brow-band
+      for (const s of [-1, 1]) {
+        line([[s * 6, 76, 4], [s * 9, 79, 5], [s * 10, 81, 7]], agedBone, 1.1);
+      }
       box(3, 67, 15, 4, 70, 17, tarnishedBrass);
     }
-  });
+    if (isHornLookout) {
+      // Feathered lookout brow-band & crest plume
+      ellipsoid(0, 76, 0, 9.0, 1.6, 8.8, darkLeather);
+      box(-2, 75, 8, 2, 78, 10, tarnishedBrass);
+      line([[0, 77, -3], [0, 81, -7]], 0xb83424, 1.3);
+      line([[3, 77, -2], [6, 81, -6]], agedBone, 1.0);
+    }
+    if (isFireAlchemist) {
+      // Brass fire-alchemist brow goggles with glowing ember lenses
+      box(-7, 74, 7, 7, 77, 10, darkLeather);
+      for (const s of [-1, 1]) {
+        box(s < 0 ? -6 : 2, 74, 10, s < 0 ? -2 : 6, 77, 12, tarnishedBrass);
+        box(s < 0 ? -5 : 3, 75, 12, s < 0 ? -3 : 5, 76, 12, 0xff8428);
+      }
+    }
+  }, 'skin_living');
 
   // 5. JAW ([0, 65, 3]) - Concealed condyle, U-shaped trough, grooved tongue & underbite tusks
   part('jaw', 'head', [0, 65, 3], [-8, 59, 1], [8, 69, 18], ({ set, box, ellipsoid }) => {
@@ -1097,7 +1144,7 @@ function buildGoblinCampScavengerRig(id, ctx = {}) {
         box(tx - 1, 0, 4, tx + 1, 1, reach - 1, goblinMossSkin);
         box(tx, 0, reach - 1, tx, 1, reach, agedBone);
       }
-    });
+    }, 'fur');
   }
 
   const handle = r.complete();

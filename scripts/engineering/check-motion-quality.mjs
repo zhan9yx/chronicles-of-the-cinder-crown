@@ -843,10 +843,10 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
   const preset = handle.motionFit?.preset ?? null;
   const heightM = Math.max(0.05, Number(handle.bounds?.max?.y ?? 1.0) - Number(handle.bounds?.min?.y ?? 0.0));
   const lengthM = Math.max(0.05, Number(handle.bounds?.max?.z ?? 1.0) - Number(handle.bounds?.min?.z ?? 0.0));
-  // W500A: Upright bipeds have narrow sagittal chest depth along Z (~0.15-0.25 H);
-  // normalize horizontal lunge reference to max(lengthM, 0.60 * heightM) without altering quadrupeds or other clades.
-  const lungeRefM = archetype === 'biped' && heightM > lengthM * 1.5
-    ? Math.max(lengthM, 0.6 * heightM)
+  // W500A / W6-3: Upright bipeds (H / L > 1.8) have narrow sagittal chest depth along Z (~0.15-0.25 H);
+  // normalize horizontal lunge reference to standing stature/stride scale without altering quadrupeds or other clades.
+  const lungeRefM = archetype === 'biped' && heightM / lengthM > 1.8
+    ? Math.max(lengthM, 0.45 * heightM)
     : lengthM;
   const windupSec = Number(handle.motionProfile?.windup ?? 0.40);
   const available = new Set(Array.isArray(handle.availableActions) ? handle.availableActions : []);

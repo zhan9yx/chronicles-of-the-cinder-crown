@@ -22,7 +22,8 @@ import {
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { grid, paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const ASSET_ID = 'c11_trp_triband_concentric_dial';
 export const entryId = ASSET_ID;
@@ -145,7 +146,7 @@ function buildBasaltPedestal(g, pal) {
         const col = isEdge
           ? pal.basaltDark(x, y, z)
           : (hash3(x >> 1, y, z >> 1) > 0.65 ? pal.basaltLight(x, y, z) : pal.basaltBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone');
       }
     }
   }
@@ -208,7 +209,7 @@ function buildTripleConcentricDials(g, pal) {
         32,
         z,
         isTrack ? pal.bronzeAged(x, 32, z) : pal.basaltDark(x, 32, z),
-        isTrack ? 'metallic_forged' : 'matte_voxel',
+        isTrack ? 'metallic_forged' : 'stone',
       );
     }
   }
@@ -278,7 +279,7 @@ function buildTripleConcentricDials(g, pal) {
             const col = y === rg.yTop
               ? (hash3(x, y, z) > 0.62 ? pal.dialLight(x, y, z) : pal.dialBase(x, y, z))
               : pal.basaltDark(x, y, z);
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'ashlar');
           }
         }
       }
@@ -334,7 +335,7 @@ export function build(id = ASSET_ID, ctx = {}) {
     id = ASSET_ID;
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
-  const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['stone'] });
 
   const pal = {
     basaltBase: paint('plaster', 0x3b414a),
@@ -429,7 +430,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_rune', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone', 'ashlar', 'metallic_forged', 'emissive_rune', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

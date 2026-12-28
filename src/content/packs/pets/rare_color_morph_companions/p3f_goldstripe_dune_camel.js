@@ -231,16 +231,6 @@ export function buildVisual(ctx = {}) {
       pupilHex: CML.pupil, scleraHex: CML.sclera, catchlightHex: CML.catchlight,
       eyelidHex: CML.eyelid, browHex: CML.sandDark, nocturnal: false,
     });
-    // Mirror-symmetric lodStep:2-aligned eye read in +Z and 3/4 views
-    for (const [x0, x1] of [[-10, -9], [8, 9]]) {
-      for (let x = x0; x <= x1; x++) {
-        for (let z = 68; z <= 71; z++) {
-          point(x, 111, z, CML.pupil, 'cornea');
-          point(x, 112, z, CML.pupil, 'cornea');
-          point(x, 113, z, CML.eyelid, 'eyelid');
-        }
-      }
-    }
   });
 
   part('jaw', 'head', jawPivot, [-6, 95, 60], [6, 105, 84], ({ sweep }) => {

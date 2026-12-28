@@ -570,20 +570,31 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
+    const resolveMat = (matOrOpts, fallback = 'feather') => {
+      if (typeof matOrOpts === 'string') return matOrOpts;
+      if (typeof matOrOpts === 'number' && matOrOpts !== 1) return matOrOpts;
+      if (matOrOpts && typeof matOrOpts === 'object') {
+        const inner = matOrOpts.material ?? matOrOpts.mat;
+        if (typeof inner === 'string') return inner;
+        if (typeof inner === 'number' && inner !== 1) return inner;
+      }
+      return fallback;
+    };
     const clear = (x, y, z) => {
       if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
       else g.set(x - a, y - b, z - c, 0);
     };
-    const point = (x, y, z, color, mat = 1) => {
-      if (color != null) g.set(x - a, y - b, z - c, color, mat);
+    const point = (x, y, z, color, mat = 'feather') => {
+      if (color != null) g.set(x - a, y - b, z - c, color, resolveMat(mat, 'feather'));
     };
-    const rod = (nodes, color, mat = 1) => {
+    const rod = (nodes, color, mat = 'feather') => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 },
+        { color, material: resolveMat(mat, 'feather'), stepsPerSeg: 44 },
       );
     };
-    const loft = (profile, from, to, colorFn, mat = 1) => {
+    const loft = (profile, from, to, colorFn, matOrOpts = 'feather') => {
+      const mat = resolveMat(matOrOpts, 'feather');
       const z0 = Math.min(from, to);
       const z1 = Math.max(from, to);
       for (let z = z0; z <= z1; z++) {
@@ -598,7 +609,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
             if (d > 1) continue;
             const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
             if (res == null) continue;
-            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
+            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], resolveMat(res[1], mat));
             else g.set(x - a, y - b, z - c, res, mat);
           }
         }
@@ -610,6 +621,8 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   sculptBoneWithMat(kernel, 'head', 'neck_1', [0, 81, 21], [-7, 74, plugHeadNeck1.from], [7, 98, 44], (draw) => {
     plugHeadNeck1.draw(draw.loft, PAL.plumageMain);
+    // 6-connected occipital socket collar overlapping neck_1 top at LOD0 and LOD1
+    draw.rod([[0, 77.5, 20.8, 3.8], [0, 81.5, 21.6, 4.4]], PAL.plumageMain, 'feather');
     draw.loft(head, 20, 41, (x, y, z, ny) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 3 && (z - 26) ** 2 + (y - 83) ** 2 <= 2.2) return null;

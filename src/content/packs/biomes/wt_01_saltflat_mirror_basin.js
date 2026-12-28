@@ -14,7 +14,8 @@
  *   surface sheets using standard array vectors (`position`, `size`, `rotation`).
  */
 
-import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_biome_saltflat_mirror_prism_basin';
 
@@ -127,7 +128,7 @@ function addHalitePrismSpire(g, px, yBase, pz, radius, height, tiltX, tiltZ, bod
           const isEdge = hd > r - 1.3;
           const isTip = tipT > 0.35;
           const col = isTip ? coreCol : (isEdge ? facetCol : bodyCol);
-          const mat = isTip ? 'emissive_glass' : 1;
+          const mat = isTip ? 'emissive_rune' : 1;
           clampBox(g, cx + dx, yBase + dy, cz + dz, cx + dx, yBase + dy, cz + dz, col, mat);
         }
       }
@@ -149,7 +150,7 @@ function addDriftwoodStake(g, sx, yBase, sz, height, leanX, P) {
 }
 
 export function build(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   const P = {
     bedrockDark: coarsePaint('ashlar', 0x6f685d, 5),
@@ -296,10 +297,9 @@ export function build(ctx = {}) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 185 && gr > 185 && b > 180) return 'crystal';
-    if (b > r + 10 && b > 150) return 'crystal';
-    if (r > gr + 14 && r > 120) return 'sandstone';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (r > 185 && gr > 185 && b > 180) return 'translucent_crystal';
+    if (b > r + 10 && b > 150) return 'translucent_crystal';
     if (y <= 5 && r < 110) return 'soil';
     return 'stone';
   });
@@ -395,10 +395,7 @@ export default Object.freeze({
 });
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -418,7 +415,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

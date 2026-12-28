@@ -6,8 +6,8 @@
  * Read-only consumer of:
  * - src/core/creature_motion/CreatureVocabulary.js (86 keys, 14 channels, 43 primitives, 7 wrappers)
  * - src/core/creature_motion/BodyBindings.js
- * - src/core/creature_motion/FamilyBindings.js (49 families + 8 archetype baselines)
- * - src/ai/ecology/families/ActivityMatrix.js (49 families)
+ * - src/core/creature_motion/FamilyBindings.js (51 families + 8 archetype baselines)
+ * - src/ai/ecology/families/ActivityMatrix.js (51 families)
  * - src/registry/ReviewedMotionFits.js
  * - src/content/packs/** (read-only scan for motionProfile & motionFit contracts)
  */
@@ -25,7 +25,7 @@ import { reviewedMotionFit } from '../../../src/registry/ReviewedMotionFits.js';
 export const VOCABULARY_KEY_COUNT = 86;
 export const BODY_CHANNEL_COUNT = 14;
 export const EMERGENT_PRIMITIVE_COUNT = 43;
-export const FAMILY_CARD_COUNT = 49;
+export const FAMILY_CARD_COUNT = 51;
 
 export const LEGACY_WRAPPER_KEYS = Object.freeze([
   'dash',
@@ -113,10 +113,11 @@ function defaultAttackStyleForFamily(familyId, archetype) {
   if (f.includes('wolf') || f.includes('hound') || f.includes('fox') || f.includes('werewolf')) return 'canid_lunge_bite';
   if (f.includes('cat') || f.includes('leopard')) return 'feline_pounce_rake';
   if (f.includes('boar') || f.includes('pig')) return 'tusk_gore';
-  if (f.includes('chicken') || f.includes('duck') || f.includes('sparrow')) return 'beak_peck_spur';
+  if (f.includes('chicken') || f.includes('duck') || f.includes('sparrow') || f.includes('crow')) return 'beak_peck_spur';
   if (f.includes('griffin') || f.includes('harpy') || f.includes('bat') || a === 'avian_winged') return 'raptor_talon_dive';
   if (f.includes('spider') || f.includes('crab') || f.includes('antfolk')) return 'spider_fang_stab';
   if (f.includes('frog')) return 'tongue_snap';
+  if (f.includes('wind_sprite')) return 'nimble_stab';
   if (f.includes('slime') || f.includes('elemental') || f.includes('ghost')) return 'slime_body_slam';
   if (f.includes('lizard') || f.includes('dragon') || f.includes('fish')) return 'tail_whip';
   if (f.includes('ogre') || f.includes('troll') || f.includes('treant') || f.includes('orc')) return 'club_overhead';
@@ -755,7 +756,7 @@ export function resolveMotionActivity(motionSet, activity, context = {}) {
 }
 
 /**
- * Builds the full deterministic 311B motion export bundle across all 49 families,
+ * Builds the full deterministic 311B motion export bundle across all 51 families,
  * real pack Turn 25 motionProfile/motionFit contracts, and positive + negative vectors.
  */
 export function buildMotionExportBundle(repoRoot) {
@@ -2222,6 +2223,99 @@ export function validateActivityMappingContract(doc, topologiesDoc, layersDoc, j
           field,
           message: `topology '${topo.id}' ${field}='${actId}' does not exist or does not allow '${topo.id}'`,
         }));
+      }
+    }
+  }
+
+  if (doc.speciesActionClips !== undefined) {
+    if (!Array.isArray(doc.speciesActionClips)) {
+      errors.push(createMotionDiagnostic({
+        code: C.INVALID_ACTIVITY_RULE,
+        source: src,
+        subject: 'speciesActionClips',
+        field: 'speciesActionClips',
+        message: 'speciesActionClips must be an array when present',
+      }));
+    } else {
+      const validGroups = new Set(['wild_species', 'botw_camp', 'expansion_species']);
+      const seenClips = new Set();
+      for (const clip of doc.speciesActionClips) {
+        if (!clip?.clipId || typeof clip.clipId !== 'string') {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: 'speciesActionClips',
+            message: 'speciesActionClips entry missing string clipId',
+          }));
+          continue;
+        }
+        if (seenClips.has(clip.clipId)) {
+          errors.push(createMotionDiagnostic({
+            code: C.DUPLICATE_IDENTIFIER,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            message: `duplicate speciesActionClip clipId '${clip.clipId}'`,
+          }));
+          continue;
+        }
+        seenClips.add(clip.clipId);
+        if (!validGroups.has(clip.group)) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'group',
+            message: `speciesActionClip '${clip.clipId}' has invalid group '${clip.group}'`,
+          }));
+        }
+        if (!Array.isArray(clip.allowedTopologies) || clip.allowedTopologies.length === 0) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'allowedTopologies',
+            message: `speciesActionClip '${clip.clipId}' must allow at least one topology`,
+          }));
+        } else {
+          for (const topo of clip.allowedTopologies) {
+            if (!validTopos.has(topo)) {
+              errors.push(createMotionDiagnostic({
+                code: C.UNKNOWN_TOPOLOGY,
+                source: src,
+                subject: `speciesActionClip:${clip.clipId}`,
+                field: 'allowedTopologies',
+                message: `speciesActionClip '${clip.clipId}' references unknown topology '${topo}'`,
+              }));
+            }
+          }
+        }
+        if (!validLayers.has(clip.layerId)) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'layerId',
+            message: `speciesActionClip '${clip.clipId}' references unknown layer '${clip.layerId}'`,
+          }));
+        }
+        if (typeof clip.durationMs !== 'number' || !Number.isFinite(clip.durationMs) || clip.durationMs < 200 || clip.durationMs > 10000) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'durationMs',
+            message: `speciesActionClip '${clip.clipId}' has invalid durationMs ${clip.durationMs}`,
+          }));
+        }
+        if (typeof clip.fallback !== 'string' || !clip.fallback.trim()) {
+          errors.push(createMotionDiagnostic({
+            code: C.INVALID_ACTIVITY_RULE,
+            source: src,
+            subject: `speciesActionClip:${clip.clipId}`,
+            field: 'fallback',
+            message: `speciesActionClip '${clip.clipId}' must specify a non-empty fallback`,
+          }));
+        }
       }
     }
   }

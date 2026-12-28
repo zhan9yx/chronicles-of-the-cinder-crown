@@ -29,6 +29,7 @@ export const ASSET_ENTRY = Object.freeze({
   labelZh: '龙裔鳞纹织袍',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 2,
   layerToken: 'L2',
@@ -44,7 +45,6 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
     'spine', 'chest',
-    'shoulder.L', 'shoulder.R',
     'upperArm.L', 'upperArm.R',
     'forearm.L', 'forearm.R',
   ]),
@@ -89,31 +89,47 @@ function dragonbornDyeSet(opts) {
   };
 }
 
-function robeEnvelope(y) {
-  if (y < 96) {
-    const t = (96 - y) / 14;
-    return { rx: 19.8 + t * 3.0, rz: 12.6 + t * 4.8, cz: -1.0, bone: 'spine', p: 2.6 };
+// Reference HeroBody torso rings (cm): [y, cz, bodyRx, bodyFront, bodyBack]
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0.0, 15.9, 8.4, 9.7],
+  [94, -0.1, 17.1, 8.9, 10.0],
+  [99, -0.5, 15.4, 9.0, 8.7],
+  [104, -0.6, 14.1, 8.6, 7.8],
+  [110, -1.0, 14.7, 9.4, 8.1],
+  [117, -1.3, 16.5, 10.4, 8.5],
+  [126, -1.4, 18.7, 12.1, 9.5],
+  [134, -1.5, 19.2, 12.0, 10.0],
+  [140, -1.2, 18.6, 10.7, 9.1],
+  [144, -1.3, 16.05, 8.8, 7.9],
+  [147, -1.5, 10.3, 6.9, 6.0],
+  [150, -1.8, 6.05, 4.8, 5.0],
+  [155, -1.8, 6.05, 4.8, 5.0],
+]);
+
+// Right-side (+X) reference HeroBody arm rings (cm): [y, cxR, cz, armRx, armFront, armBack]
+const HERO_ARM_RINGS = Object.freeze([
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  for (let i = 1; i < rings.length; i += 1) {
+    const b = rings[i];
+    if (cy <= b[0]) {
+      const a = rings[i - 1];
+      const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+      return a.map((v, idx) => (idx === 0 ? cy : v + (b[idx] - v) * t));
+    }
   }
-  if (y <= 102) {
-    return { rx: 19.6, rz: 12.4, cz: -1.0, bone: 'spine', p: 2.6 };
-  }
-  if (y <= 115) {
-    const t = (y - 103) / 12;
-    return { rx: 18.8 + t * 1.4, rz: 12.0 + t * 0.8, cz: -1.0, bone: 'spine', p: 2.6 };
-  }
-  if (y <= 141) {
-    const t = (y - 116) / 25;
-    return { rx: 20.6 + Math.sin(t * Math.PI * 0.85) * 0.8, rz: 13.0 + Math.sin(t * Math.PI * 0.85) * 0.6, cz: -0.6, bone: 'chest', p: 2.7 };
-  }
-  if (y <= 144) {
-    const t = (y - 142) / 2;
-    return { rx: 18.8 - t * 1.2, rz: 11.4 - t * 1.0, cz: -1.4, bone: 'chest', p: 2.6 };
-  }
-  if (y <= 147) {
-    const t = (y - 145) / 2;
-    return { rx: 16.0 - t * 2.5, rz: 9.8 - t * 1.2, cz: -2.0, bone: 'chest', p: 2.5 };
-  }
-  return { rx: 10.2, rz: 8.4, cz: -2.0, bone: 'chest', p: 2.5 };
+  return rings[rings.length - 1];
 }
 
 function generateRobe(options = {}) {
@@ -136,36 +152,107 @@ function generateRobe(options = {}) {
     });
   };
 
-  const cx = -0.5;
+  const torsoPow = 2.42;
+  const armPow = 2.25;
 
-  // Hollow ceremonial dragonborn torso + flared lower edge + standing collar (y=95..154)
+  // Tailored ceremonial scaleweave robe (y=95..146) + standing mandarin collar (y=147..154)
   for (let y = 95; y <= 154; y += 1) {
-    const { rx, rz, cz, bone, p } = robeEnvelope(y);
-    const isCollar = y >= 148;
-    const isObi = y >= 97 && y <= 102;
-    const isScaleYoke = y >= 132 && y <= 146;
+    const [, cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
+    const isCollar = y >= 147;
+    const isObi = y >= 98 && y <= 103;
+    const isScaleYoke = y >= 132 && y <= 145;
+    const bone = y <= 115 ? 'spine' : 'chest';
 
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const outer = Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p;
-        const inner = Math.abs(dx / Math.max(2, rx - 1.5)) ** p + Math.abs(dz / Math.max(2, rz - 1.5)) ** p;
-        if (outer > 1.0 || inner < 1.0) continue;
+    let clearX = 1.15;
+    let clearF = 1.25;
+    let clearB = 1.30;
+    let wall = isObi ? 1.08 : isCollar ? 1.08 : 1.02;
 
-        if (isCollar && dz > 2 && Math.abs(dx) < 2.6) continue;
-        // Side vents at lower robe hem so thigh swing stays crisp in step pose
-        if (y <= 92 && Math.abs(dz) < 3.5 && Math.abs(dx) > rx - 6.0) continue;
-        if (y >= 116 && y <= 144 && Math.abs(dx) >= 17.5 && z >= -9 && z <= 6) continue;
-        if (y >= 143 && y <= 144 && Math.abs(dx) >= 15.0 && z >= -7 && z <= 3) continue;
+    if (y <= 95) {
+      clearX = 2.25;
+      clearF = 1.40;
+      clearB = 2.60;
+    } else if (y <= 98) {
+      clearX = 1.90;
+      clearF = 1.40;
+      clearB = 2.30;
+    } else if (y <= 115) {
+      clearX = 1.68;
+      clearF = 1.55;
+      clearB = 1.65;
+    } else if (y <= 128) {
+      clearX = 1.12;
+      clearF = 1.28;
+      clearB = 1.35;
+    } else if (y <= 146) {
+      clearX = 1.02;
+      clearF = 1.05;
+      clearB = 1.20;
+    } else {
+      clearX = 1.85;
+      clearF = 1.35;
+      clearB = 2.05;
+    }
 
-        const region = bone === 'neck' ? 'NECK' : bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : (dz < -1 ? 'BACK' : 'CHEST');
-        const lapelLine = z > 7 && y >= 103 && y <= 146 && Math.abs(dx - (142 - y) * 0.25) <= 1.4;
+    const rxIn = isCollar ? Math.max(8.2, bodyRx + clearX) : bodyRx + clearX;
+    const rxOut = rxIn + wall;
+    const baseInF = bodyFront + clearF;
+    const baseInB = bodyBack + clearB;
+
+    for (let x = Math.floor(-rxOut - 1); x <= Math.ceil(rxOut + 1); x += 1) {
+      const dx = x + 0.5;
+      const ax = Math.abs(dx);
+      const spineW = Math.max(0, 1 - (ax / 21.5) ** 2);
+      const chestW = Math.max(0, 1 - (ax / 17.5) ** 2);
+
+      const isMidBelly = y >= 99 && y <= 107;
+      // Keep outer Z strictly within [-14..+14] (<=0.29m, +7.4% <= 8% of 0.27m baseline)
+      const frontBoost = (y <= 115)
+        ? (isMidBelly ? 3.55 : y >= 108 ? 2.45 : 1.5) * spineW
+        : (y <= 125 ? 1.5 * chestW : 0);
+      const backBoost = (y <= 115)
+        ? (y <= 98 ? 2.55 : y <= 107 ? 2.60 : 2.35) * spineW
+        : (y <= 129 ? 2.0 * chestW : y <= 138 ? 1.5 * chestW : 0);
+
+      const inF = Math.min(13.40 - cz, baseInF + frontBoost);
+      const outF = Math.min(14.42 - cz, inF + wall);
+      const inB = Math.min(13.45 + cz, baseInB + backBoost);
+      const outB = Math.min(14.42 + cz, inB + wall);
+
+      for (let z = Math.floor(cz - outB - 1); z <= Math.ceil(cz + outF + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const rInZ = dz >= 0 ? inF : inB;
+        const rOutZ = dz >= 0 ? outF : outB;
+
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+        if ((ax / rxOut) ** torsoPow + nzO ** torsoPow > 1.0) continue;
+        if ((ax / rxIn) ** torsoPow + nzI ** torsoPow < 1.0) continue;
+
+        // Open front mandarin collar notch clearing chin/jaw/ears across all 12 races
+        if (isCollar && dz > (y >= 154 ? 0.5 : 1.5) && ax <= (y >= 154 ? 8.6 : 6.8)) continue;
+        if (y === 146 && dz > 2.0 && ax <= 4.6) continue;
+        // Clean armholes & lateral waist arm channels clearing all 12 races + 4 poses
+        if (y >= 116 && y <= 146) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 131) / 16);
+          const zLoArm = -8.5 - armArch * 1.4;
+          const zHiArm = 7.0 + armArch * 1.5;
+          const maxSideX = y <= 122 ? 15.2 : (y >= 143 ? 13.8 : Math.min(16.2, bodyRx - 2.4));
+          if (ax > maxSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        if (y >= 95 && y <= 115 && ax > 15.2 && dz > -7.2 && dz < 3.6) continue;
+        // Arched rear hem slit & tail-vent keyhole clearing lower pelvis back & Tiefling tail
+        if (y === 95 && dz < -6.0 && ax <= 12.0) continue;
+        if (y <= 98 && dz < -6.0 && ax <= 3.6) continue;
+
+        const region = bone === 'spine' ? 'ABDOMEN' : (dz < -1 ? 'BACK' : 'CHEST');
+        const lapelLine = z > 6 && y >= 104 && y <= 145 && Math.abs(dx - (142 - y) * 0.25) <= 1.4;
         const scaleDiamond = isScaleYoke && (((Math.abs(Math.round(dx)) + y) % 4 === 0) || (Math.abs(Math.round(dx) - y) % 4 === 0));
-        const hemTrim = y <= 84 || y === 154;
+        const hemTrim = y === 95 || y === 154;
 
         if (isObi) {
-          const clasp = z > 7 && Math.abs(dx) <= 2.4 && y >= 98 && y <= 101;
+          const clasp = z > 6 && ax <= 2.4 && y >= 99 && y <= 102;
           write(x, y, z, dragonShade(clasp ? pal.raw.goldTrim : pal.raw.sashTrim, x, y, z), clasp ? 'brass' : 'timber', bone, region);
         } else if (lapelLine || hemTrim) {
           write(x, y, z, dragonShade(pal.raw.goldTrim, x, y, z), 'brass', bone, region);
@@ -178,60 +265,108 @@ function generateRobe(options = {}) {
     }
   }
 
-  // Wide flared ceremonial bell sleeves with scaleweave shoulders and brass cuff bands
+  // Wide flared ceremonial bell sleeves with scaleweave upper bands & brass cuffs (y=102..140)
   for (const side of [-1, 1]) {
     const isL = side < 0;
-    const shBone = isL ? 'shoulder.L' : 'shoulder.R';
     const upBone = isL ? 'upperArm.L' : 'upperArm.R';
     const foBone = isL ? 'forearm.L' : 'forearm.R';
     const upReg = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const foReg = isL ? 'FOREARM_L' : 'FOREARM_R';
 
-    for (let y = 145; y <= 146; y += 1) {
-      for (let z = -6; z <= 3; z += 1) {
-        const xStart = isL ? -22 : 16;
-        const xEnd = isL ? -17 : 21;
-        for (let x = xStart; x <= xEnd; x += 1) {
-          if (y === 144 && Math.abs(x) < 20.5) continue;
-          write(x, y, z, dragonShade(pal.raw.obsidianScale, x, y, z), 'scale', shBone, upReg);
+    for (let y = 113; y <= 139; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * side;
+      const cz = armCz;
+      const drop = (139 - y) / 26;
+
+      const elbowEase = y <= 122 ? (123 - y) * 0.15 : 0;
+      const midArmEase = (y >= 124 && y <= 130) ? 0.35 : 0;
+      const inRxLatBase = armRx + 1.85 + drop * 1.0 + elbowEase * 0.35;
+      const inRxLatRear = armRx + 2.05 + drop * 1.0 + elbowEase + midArmEase;
+      const inRxMed = armRx + 1.05;
+      const inFront = armFront + 1.00 + drop * 0.25;
+      const inBackBase = armBack + 1.70 + drop * 0.25;
+      const inBackOuter = armBack + 2.05 + drop * 0.35 + elbowEase * 0.45 + midArmEase * 0.4;
+      const wall = 1.04;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * side >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          if ((worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0) continue;
+          if (dx * side < -armRx * 0.35 && worldAbsX < 22.6) continue;
+          if (worldAbsX < torsoRx + 2.3 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+
+          const isScaleBand = y >= 126 && y <= 139 && (((Math.abs(x) + y + Math.abs(z)) % 4) < 2 || y >= 137);
+          const base = isScaleBand ? pal.raw.obsidianScale : pal.raw.crimson;
+          const mat = isScaleBand ? 'scale' : 'silk';
+          write(x, y, z, dragonShade(base, x, y, z), mat, upBone, upReg);
         }
       }
     }
 
-    for (let y = 100; y <= 144; y += 1) {
-      const f = (144 - y) / 44;
-      let sx = isL ? -22.8 - f * 7.0 : 21.8 + f * 7.0;
-      let sz = -2.0 + (y < 116 ? ((116 - y) / 16) * 3.0 : 0);
-      let rx = 7.4 + f * 2.2;
-      let rz = 8.4 + f * 1.8;
-      if (y <= 111) {
-        const u = (111 - y) / 11;
-        sx = isL ? -28.0 - u * 2.5 : 27.0 + u * 2.5;
-        sz = -1.2 + u * 3.0;
-        rx = 6.8 + u * 2.4;
-        rz = 6.8 + u * 2.2;
-      } else if (y >= 140) {
-        rx = 6.2;
-        rz = 7.4;
-        sx = isL ? -22.8 : 21.8;
-      }
-      const bone = y >= 112 ? upBone : foBone;
-      const region = y >= 112 ? upReg : foReg;
-      const isCuff = y <= 103;
-      const isScaleBand = y >= 126 && y <= 136;
+    // Flared brass-trimmed bell forearm sleeves (y=102..112) with anterior sweep & medial clearance
+    for (let y = 102; y <= 112; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const tLow = (112 - y) / 10;
+      const elbowTop = y >= 110 ? 0.55 : 0;
+      const cx = (armCxR + tLow * 0.65) * side;
+      const cz = armCz + tLow * 1.1;
 
-      for (let a = 0; a < 60; a += 1) {
-        const theta = (a / 60) * Math.PI * 2;
-        const c = Math.cos(theta);
-        const s = Math.sin(theta);
-        const px = Math.round(sx + Math.sign(c) * Math.pow(Math.abs(c), 0.78) * rx);
-        const pz = Math.round(sz + Math.sign(s) * Math.pow(Math.abs(s), 0.78) * rz);
-        if (y >= 116 && Math.abs(px) < 20) continue;
-        if (y >= 136 && Math.abs(px) < 23 && pz >= -8 && pz <= 6) continue;
-        const useScale = isScaleBand && (a % 6 < 3);
-        const base = isCuff ? pal.raw.goldTrim : (useScale ? pal.raw.obsidianScale : pal.raw.crimson);
-        const mat = isCuff ? 'brass' : (useScale ? 'scale' : 'silk');
-        write(px, y, pz, dragonShade(base, px, y, pz), mat, bone, region);
+      const isCuff = y <= 104;
+      const bellFlare = tLow * 1.8;
+      const npcAntSweep = tLow * tLow * 1.1 + tLow * 1.25;
+      const inRxLatBase = armRx + 2.15 + elbowTop + bellFlare;
+      const inRxLatRear = armRx + 2.35 + elbowTop + bellFlare;
+      const inRxMed = armRx + 1.45;
+      const inFront = armFront + 1.50 + elbowTop * 0.8 + npcAntSweep;
+      const inBackBase = armBack + 1.90 + bellFlare * 0.2;
+      const inBackOuter = armBack + 2.15 + bellFlare * 0.25;
+      const wall = isCuff ? 1.12 : 1.03;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * side >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+          if (Math.abs(x + 0.5) < 23.5) continue;
+
+          const base = isCuff ? pal.raw.goldTrim : pal.raw.crimson;
+          const mat = isCuff ? 'brass' : 'silk';
+          write(x, y, z, dragonShade(base, x, y, z), mat, foBone, foReg);
+        }
       }
     }
   }

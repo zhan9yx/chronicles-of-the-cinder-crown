@@ -58,12 +58,113 @@ const VOLUMETRIC_FOG_DENSITY_CLEAR_MIN: float = 0.0018
 const VOLUMETRIC_FOG_DENSITY_CLEAR_MAX: float = 0.0025
 const VOLUMETRIC_FOG_DENSITY_MIN: float = 0.0018
 const VOLUMETRIC_FOG_DENSITY_MAX: float = 0.0085
+const ASHFALL_WEATHER_CURTAIN_ASSET_ID: String = "w16_volcanic_ashfall_curtain"
 
 ## V5-14 wet-surface mirror-glaze prevention floors (non-puddle wet stone never collapses to 0.0 roughness).
 const WET_SURFACE_ROUGHNESS_FLOOR: float = 0.18
 const PUDDLE_WATER_ROUGHNESS_FLOOR: float = 0.06
 const MAX_WET_ROUGHNESS_DROP: float = 0.30
 const PUDDLE_MASK_THRESHOLD: float = 0.58
+
+## Dual-benchmark parity constants (Teardown micro-voxel PBR + Shadows of Doubt all-weather readability).
+const TEARDOWN_VOXEL_AO_LIGHT_AFFECT_MAX: float = 0.24
+const TEARDOWN_VOXEL_ALBEDO_JITTER_MIN: float = 0.06
+const TEARDOWN_VOXEL_ALBEDO_JITTER_MAX: float = 0.09
+const TEARDOWN_VOXEL_ROUGHNESS_JITTER: float = 0.07
+const OVERCAST_WINDOW_EMISSIVE_BOOST: float = 0.42
+const OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST: float = 0.72
+const WET_NIGHT_SPECULAR_BALANCE: float = 1.24
+
+## Six canonical dual-benchmark weather/time presets covering dry/wet day, overcast, dusk, and dry/wet night.
+const DUAL_BENCHMARK_WEATHER_IDS: Array[String] = [
+	"noon_clear",
+	"overcast",
+	"overcast_rain",
+	"dusk",
+	"night",
+	"wet_night",
+]
+
+const DUAL_BENCHMARK_WEATHER_SPECS: Dictionary = {
+	"noon_clear": {
+		"weather_preset_id": "noon_clear",
+		"preset_id": "noon_clear",
+		"condition_id": "noon_clear",
+		"time_of_day_h": 12.5,
+		"weather_id": "clear",
+		"cloud_cover": 0.12,
+		"wetness": 0.0,
+		"rain_intensity": 0.0,
+		"fog_bias": 0.0,
+		"overcast_window_emissive_boost": 0.0,
+		"requires_no_dusk_masking": true,
+	},
+	"overcast": {
+		"weather_preset_id": "overcast",
+		"preset_id": "overcast",
+		"condition_id": "overcast",
+		"time_of_day_h": 13.5,
+		"weather_id": "overcast",
+		"cloud_cover": 0.78,
+		"wetness": 0.18,
+		"rain_intensity": 0.0,
+		"fog_bias": 0.06,
+		"overcast_window_emissive_boost": OVERCAST_WINDOW_EMISSIVE_BOOST,
+		"requires_no_dusk_masking": true,
+	},
+	"overcast_rain": {
+		"weather_preset_id": "overcast_rain",
+		"preset_id": "overcast_rain",
+		"condition_id": "rain",
+		"time_of_day_h": 14.0,
+		"weather_id": "rain",
+		"cloud_cover": 0.88,
+		"wetness": 0.84,
+		"rain_intensity": 0.78,
+		"fog_bias": 0.12,
+		"overcast_window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
+		"requires_no_dusk_masking": true,
+	},
+	"dusk": {
+		"weather_preset_id": "dusk",
+		"preset_id": "dusk",
+		"condition_id": "dusk",
+		"time_of_day_h": 17.5,
+		"weather_id": "clear",
+		"cloud_cover": 0.22,
+		"wetness": 0.05,
+		"rain_intensity": 0.0,
+		"fog_bias": 0.04,
+		"overcast_window_emissive_boost": 0.0,
+		"requires_no_dusk_masking": false,
+	},
+	"night": {
+		"weather_preset_id": "night",
+		"preset_id": "night",
+		"condition_id": "night",
+		"time_of_day_h": 22.5,
+		"weather_id": "clear",
+		"cloud_cover": 0.16,
+		"wetness": 0.10,
+		"rain_intensity": 0.0,
+		"fog_bias": 0.02,
+		"overcast_window_emissive_boost": 0.0,
+		"requires_no_dusk_masking": false,
+	},
+	"wet_night": {
+		"weather_preset_id": "wet_night",
+		"preset_id": "wet_night",
+		"condition_id": "night",
+		"time_of_day_h": 22.5,
+		"weather_id": "rain",
+		"cloud_cover": 0.84,
+		"wetness": 0.88,
+		"rain_intensity": 0.68,
+		"fog_bias": 0.14,
+		"overcast_window_emissive_boost": 0.0,
+		"requires_no_dusk_masking": false,
+	},
+}
 
 ## V5-14 canonical 4 all-weather environment baselines (bright noon & overcast/rain stand on their own).
 const V5_BASELINE_IDS: Array[String] = [
@@ -180,6 +281,13 @@ const PRESET_CONFIGS: Dictionary = {
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
 		"lantern_lift_multiplier": 1.15,
+		"overcast_window_emissive_boost": 0.0,
+		"window_emissive_boost": 0.24,
+		"shopfront_emissive_boost": 0.30,
+		"lantern_emissive_boost": 0.22,
+		"fixture_light_power": 0.22,
+		"fixture_volumetric_energy": 0.65,
+		"requires_no_dusk_masking": false,
 	},
 	"noon_clear": {
 		"preset_id": "noon_clear",
@@ -215,6 +323,13 @@ const PRESET_CONFIGS: Dictionary = {
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
 		"lantern_lift_multiplier": 0.0,
+		"overcast_window_emissive_boost": 0.0,
+		"window_emissive_boost": 0.10,
+		"shopfront_emissive_boost": 0.14,
+		"lantern_emissive_boost": 0.0,
+		"fixture_light_power": 0.0,
+		"fixture_volumetric_energy": 0.0,
+		"requires_no_dusk_masking": true,
 	},
 	"overcast": {
 		"preset_id": "overcast",
@@ -250,6 +365,13 @@ const PRESET_CONFIGS: Dictionary = {
 		"roughness_bias": -0.06,
 		"specular_scale": 1.08,
 		"lantern_lift_multiplier": 0.35,
+		"overcast_window_emissive_boost": OVERCAST_WINDOW_EMISSIVE_BOOST,
+		"window_emissive_boost": OVERCAST_WINDOW_EMISSIVE_BOOST,
+		"shopfront_emissive_boost": 0.58,
+		"lantern_emissive_boost": 0.26,
+		"fixture_light_power": 0.26,
+		"fixture_volumetric_energy": 0.70,
+		"requires_no_dusk_masking": true,
 	},
 	"rain": {
 		"preset_id": "rain",
@@ -285,6 +407,55 @@ const PRESET_CONFIGS: Dictionary = {
 		"roughness_bias": -0.28,
 		"specular_scale": 1.40,
 		"lantern_lift_multiplier": 0.85,
+		"overcast_window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
+		"window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
+		"shopfront_emissive_boost": 0.86,
+		"lantern_emissive_boost": 0.74,
+		"fixture_light_power": 0.72,
+		"fixture_volumetric_energy": 0.88,
+		"requires_no_dusk_masking": true,
+	},
+	"overcast_rain": {
+		"preset_id": "overcast_rain",
+		"condition_id": "rain",
+		"default_hour": 14.0,
+		"default_elevation_deg": 33.0,
+		"default_azimuth_deg": 226.0,
+		"sun_color": Color(0.74, 0.83, 0.94, 1.0),
+		"sun_energy": 0.82,
+		"sun_angular_distance_deg": 2.7,
+		"ambient_energy": 0.48,
+		"ambient_sky_contribution": 0.85,
+		"ambient_color": Color(0.35, 0.45, 0.59, 1.0),
+		"sky_top_color": Color(0.21, 0.27, 0.36, 1.0),
+		"sky_horizon_color": Color(0.45, 0.52, 0.60, 1.0),
+		"ground_bottom_color": Color(0.09, 0.10, 0.12, 1.0),
+		"ground_horizon_color": Color(0.31, 0.35, 0.40, 1.0),
+		"sky_energy_multiplier": 0.74,
+		"tonemap_exposure": 1.01,
+		"tonemap_white": 5.2,
+		"adjustment_brightness": 0.99,
+		"adjustment_contrast": 1.07,
+		"adjustment_saturation": 0.95,
+		"volumetric_fog_density": 0.0050,
+		"volumetric_fog_albedo": Color(0.65, 0.72, 0.81, 1.0),
+		"volumetric_fog_anisotropy": 0.45,
+		"god_ray_energy": 0.36,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.16,
+		"glow_intensity": 0.34,
+		"ssao_intensity_scale": 1.18,
+		"wetness_default": 0.84,
+		"roughness_bias": -0.26,
+		"specular_scale": 1.34,
+		"lantern_lift_multiplier": 0.88,
+		"overcast_window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
+		"window_emissive_boost": OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST,
+		"shopfront_emissive_boost": 0.86,
+		"lantern_emissive_boost": 0.74,
+		"fixture_light_power": 0.72,
+		"fixture_volumetric_energy": 0.88,
+		"requires_no_dusk_masking": true,
 	},
 	"dusk": {
 		"preset_id": "dusk",
@@ -320,6 +491,13 @@ const PRESET_CONFIGS: Dictionary = {
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
 		"lantern_lift_multiplier": 1.25,
+		"overcast_window_emissive_boost": 0.0,
+		"window_emissive_boost": 0.78,
+		"shopfront_emissive_boost": 0.88,
+		"lantern_emissive_boost": 0.86,
+		"fixture_light_power": 0.78,
+		"fixture_volumetric_energy": 0.82,
+		"requires_no_dusk_masking": false,
 	},
 	"night": {
 		"preset_id": "night",
@@ -349,12 +527,61 @@ const PRESET_CONFIGS: Dictionary = {
 		"god_ray_energy": 0.38,
 		"glow_bloom": 0.0,
 		"glow_hdr_threshold": 1.10,
-		"glow_intensity": 0.44,
+		"glow_intensity": 0.40,
 		"ssao_intensity_scale": 1.0,
 		"wetness_default": 0.14,
 		"roughness_bias": 0.0,
 		"specular_scale": 1.0,
 		"lantern_lift_multiplier": 1.85,
+		"overcast_window_emissive_boost": 0.0,
+		"window_emissive_boost": 1.05,
+		"shopfront_emissive_boost": 1.12,
+		"lantern_emissive_boost": 1.18,
+		"fixture_light_power": 1.0,
+		"fixture_volumetric_energy": 0.90,
+		"requires_no_dusk_masking": false,
+	},
+	"wet_night": {
+		"preset_id": "wet_night",
+		"condition_id": "night",
+		"default_hour": 22.5,
+		"default_elevation_deg": -34.0,
+		"default_azimuth_deg": 215.0,
+		"sun_color": Color(0.50, 0.66, 0.94, 1.0),
+		"sun_energy": 0.24,
+		"sun_angular_distance_deg": 1.4,
+		"ambient_energy": 0.22,
+		"ambient_sky_contribution": 0.64,
+		"ambient_color": Color(0.16, 0.25, 0.44, 1.0),
+		"sky_top_color": Color(0.04, 0.075, 0.17, 1.0),
+		"sky_horizon_color": Color(0.12, 0.19, 0.33, 1.0),
+		"ground_bottom_color": Color(0.05, 0.07, 0.11, 1.0),
+		"ground_horizon_color": Color(0.10, 0.14, 0.22, 1.0),
+		"sky_energy_multiplier": 0.46,
+		"tonemap_exposure": 1.00,
+		"tonemap_white": 5.0,
+		"adjustment_brightness": 0.99,
+		"adjustment_contrast": 1.07,
+		"adjustment_saturation": 1.01,
+		"volumetric_fog_density": 0.0044,
+		"volumetric_fog_albedo": Color(0.22, 0.30, 0.46, 1.0),
+		"volumetric_fog_anisotropy": 0.56,
+		"god_ray_energy": 0.32,
+		"glow_bloom": 0.0,
+		"glow_hdr_threshold": 1.12,
+		"glow_intensity": 0.41,
+		"ssao_intensity_scale": 1.10,
+		"wetness_default": 0.88,
+		"roughness_bias": -0.26,
+		"specular_scale": WET_NIGHT_SPECULAR_BALANCE,
+		"lantern_lift_multiplier": 2.05,
+		"overcast_window_emissive_boost": 0.0,
+		"window_emissive_boost": 1.18,
+		"shopfront_emissive_boost": 1.28,
+		"lantern_emissive_boost": 1.32,
+		"fixture_light_power": 1.0,
+		"fixture_volumetric_energy": 1.02,
+		"requires_no_dusk_masking": false,
 	},
 	# Legacy aliases preserved for backwards-compatibility with v0.6 / v0.7 callers
 	"dawn_golden": {
@@ -633,6 +860,107 @@ static func resolve_v5_baseline_frame(
 	return frame
 
 
+static func get_dual_benchmark_weather_names() -> Array[String]:
+	return DUAL_BENCHMARK_WEATHER_IDS.duplicate()
+
+
+static func normalize_dual_benchmark_weather_id(raw_id: String) -> String:
+	var clean: String = raw_id.strip_edges().to_lower()
+	match clean:
+		"noon_clear", "bright_noon", "clear_noon", "day_clear", "noon", "midday", "day", "clear", "dawn_clear":
+			return "noon_clear"
+		"overcast", "cloudy", "dry_overcast":
+			return "overcast"
+		"overcast_rain", "rain", "wet_overcast", "storm", "drizzle", "rainstorm":
+			return "overcast_rain"
+		"dusk", "golden_dusk", "sundown_golden", "sunset", "evening", "twilight":
+			return "dusk"
+		"wet_night", "rain_night", "rainy_night", "wet_night_storm", "storm_night":
+			return "wet_night"
+		"night", "night_lanterns", "midnight", "nocturnal":
+			return "night"
+		_:
+			return "noon_clear"
+
+
+## Resolves any of the 6 dual-benchmark weather/time presets (`noon_clear`, `overcast`,
+## `overcast_rain`, `dusk`, `night`, `wet_night`) with strict Teardown + Shadows of Doubt
+## parity guarantees (independent noon/overcast readability, wet roughness floors,
+## overcast daytime window glow lift, and balanced wet-night streetlamp specular).
+static func resolve_dual_benchmark_frame(
+	weather_preset_id: String,
+	quality_tier: String = "High",
+	overrides: Dictionary = {}
+) -> Dictionary:
+	var norm_id: String = normalize_dual_benchmark_weather_id(weather_preset_id)
+	var spec: Dictionary = (DUAL_BENCHMARK_WEATHER_SPECS[norm_id] as Dictionary).duplicate(true)
+	var clock_state: Dictionary = {
+		"condition_id": str(spec["condition_id"]),
+		"time_of_day_h": float(overrides.get("time_of_day_h", spec["time_of_day_h"])),
+	}
+	if overrides.has("sun_azimuth_degrees"):
+		clock_state["sun_azimuth_degrees"] = float(overrides["sun_azimuth_degrees"])
+	var weather_state: Dictionary = {
+		"preset": str(spec["preset_id"]),
+		"weather_id": str(overrides.get("weather_id", spec["weather_id"])),
+		"cloud_cover": float(overrides.get("cloud_cover", spec["cloud_cover"])),
+		"wetness": float(overrides.get("wetness", spec["wetness"])),
+		"rain_intensity": float(overrides.get("rain_intensity", spec["rain_intensity"])),
+		"fog_bias": float(overrides.get("fog_bias", spec["fog_bias"])),
+	}
+	var biome_atmo: Dictionary = (overrides.get("biome_atmo", {"biome_id": "temperate_coastal"}) as Dictionary).duplicate(true)
+	var interior_exposure: Dictionary = (overrides.get("interior_exposure", {"is_indoors": false}) as Dictionary).duplicate(true)
+	var opts: Dictionary = {
+		"preset": str(spec["preset_id"]),
+		"use_preset_sun_elevation": not overrides.has("solar_elevation_rad"),
+		"unified_aerial_active": bool(overrides.get("unified_aerial_active", true)),
+	}
+	if overrides.has("sdfgi_mode"):
+		opts["sdfgi_mode"] = overrides["sdfgi_mode"]
+	if overrides.has("scaling_3d_scale"):
+		opts["scaling_3d_scale"] = float(overrides["scaling_3d_scale"])
+	var frame: Dictionary = resolve_all_conditions_frame(
+		quality_tier,
+		clock_state,
+		weather_state,
+		biome_atmo,
+		interior_exposure,
+		opts
+	)
+	frame["dual_benchmark_weather_id"] = norm_id
+	frame["frame_signature"] = _compute_frame_signature(frame)
+	return frame
+
+
+## Authoritative all-weather emissive boost profile consumed by capital masterplan
+## streetlamps, shopfronts, and windows across all 6 weather/time presets.
+static func get_all_weather_emissive_profile(
+	preset_or_condition_id: String,
+	weather_state: Dictionary = {}
+) -> Dictionary:
+	var norm_id: String = normalize_dual_benchmark_weather_id(preset_or_condition_id)
+	var cfg: Dictionary = get_preset_config(norm_id)
+	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", 0.78 if norm_id == "overcast" else (0.88 if norm_id in ["overcast_rain", "wet_night"] else 0.16))), 0.0, 1.0)
+	var rain_01: float = clampf(float(weather_state.get("rain_intensity", 0.78 if norm_id == "overcast_rain" else (0.68 if norm_id == "wet_night" else 0.0))), 0.0, 1.0)
+	var overcast_win: float = float(cfg.get("overcast_window_emissive_boost", 0.0))
+	if norm_id == "overcast":
+		overcast_win = clampf(OVERCAST_WINDOW_EMISSIVE_BOOST * lerpf(0.85, 1.15, cloud_cover), 0.32, 0.56)
+	elif norm_id == "overcast_rain":
+		overcast_win = clampf(OVERCAST_RAIN_WINDOW_EMISSIVE_BOOST * lerpf(0.90, 1.12, rain_01), 0.58, 0.85)
+	return {
+		"weather_preset_id": norm_id,
+		"preset_id": str(cfg.get("preset_id", norm_id)),
+		"overcast_window_emissive_boost": snappedf(overcast_win, 0.001),
+		"window_emissive_boost": snappedf(maxf(float(cfg.get("window_emissive_boost", 0.10)), overcast_win), 0.001),
+		"shopfront_emissive_boost": snappedf(float(cfg.get("shopfront_emissive_boost", 0.14)), 0.001),
+		"lantern_emissive_boost": snappedf(float(cfg.get("lantern_emissive_boost", 0.0)), 0.001),
+		"fixture_light_power": snappedf(float(cfg.get("fixture_light_power", 0.0)), 0.001),
+		"fixture_volumetric_energy": snappedf(float(cfg.get("fixture_volumetric_energy", 0.0)), 0.001),
+		"lantern_lift_multiplier": snappedf(float(cfg.get("lantern_lift_multiplier", 1.0)), 0.001),
+		"wet_night_specular_balance": snappedf(WET_NIGHT_SPECULAR_BALANCE if norm_id == "wet_night" else float(cfg.get("specular_scale", 1.0)), 0.001),
+	}
+
+
 ## Evaluates physically bounded wet-surface roughness with strict roughness floor
 ## and puddle-mask modulation (prevents uniform 0.0 mirror-glaze across wet streets).
 static func evaluate_wet_surface_roughness(
@@ -687,7 +1015,7 @@ static func normalize_condition_id(raw_id: String) -> String:
 			return "rain"
 		"dusk", "sundown_golden", "sunset", "evening":
 			return "dusk"
-		"night", "midnight", "nocturnal":
+		"night", "wet_night", "rainy_night", "rain_night", "storm_night", "midnight", "nocturnal":
 			return "night"
 		_:
 			return ""
@@ -881,6 +1209,8 @@ static func normalize_weather_id(raw_weather: Variant) -> String:
 			return "valley_mist"
 		"ash_storm", "ashstorm", "ash":
 			return "ash_storm"
+		"ashfall", "volcanic_ashfall", "volcanic_cinder_ashfall":
+			return "ashfall"
 		_:
 			return "clear"
 
@@ -1030,6 +1360,219 @@ static func resolve_lighting_frame(
 	return resolve_all_conditions_frame(tier_in, clock_leg, weather_in, biome_leg, interior_leg, opts_in)
 
 
+const SUB_BIOME_LIGHTING_MOODS: Dictionary = {
+	"birch_sunlit_grove": {
+		"fog_density_mult": 1.05,
+		"sky_tint": Color(0.84, 0.92, 0.98, 1.0),
+		"sky_tint_weight": 0.12,
+		"ambient_tint": Color(0.56, 0.66, 0.48, 1.0),
+		"ambient_tint_weight": 0.14,
+		"under_canopy_dim": 0.88,
+	},
+	"ancient_dense_pinewood": {
+		"fog_density_mult": 1.32,
+		"sky_tint": Color(0.56, 0.68, 0.64, 1.0),
+		"sky_tint_weight": 0.18,
+		"ambient_tint": Color(0.24, 0.40, 0.30, 1.0),
+		"ambient_tint_weight": 0.28,
+		"under_canopy_dim": 0.62,
+	},
+	"mistfen_willow_mire": {
+		"fog_density_mult": 1.65,
+		"sky_tint": Color(0.64, 0.76, 0.72, 1.0),
+		"sky_tint_weight": 0.24,
+		"ambient_tint": Color(0.28, 0.44, 0.40, 1.0),
+		"ambient_tint_weight": 0.26,
+		"under_canopy_dim": 0.74,
+	},
+	"highland_windswept_larch": {
+		"fog_density_mult": 0.90,
+		"sky_tint": Color(0.76, 0.86, 0.98, 1.0),
+		"sky_tint_weight": 0.16,
+		"ambient_tint": Color(0.40, 0.54, 0.72, 1.0),
+		"ambient_tint_weight": 0.16,
+		"under_canopy_dim": 0.86,
+	},
+	"alpine_frost_ridge": {
+		"fog_density_mult": 0.70,
+		"sky_tint": Color(0.66, 0.82, 1.0, 1.0),
+		"sky_tint_weight": 0.22,
+		"ambient_tint": Color(0.36, 0.56, 0.88, 1.0),
+		"ambient_tint_weight": 0.22,
+		"under_canopy_dim": 0.92,
+	},
+	"cinder_charred_thicket": {
+		"fog_density_mult": 1.38,
+		"sky_tint": Color(0.76, 0.50, 0.36, 1.0),
+		"sky_tint_weight": 0.22,
+		"ambient_tint": Color(0.54, 0.34, 0.26, 1.0),
+		"ambient_tint_weight": 0.22,
+		"under_canopy_dim": 0.82,
+	},
+	"coastal_saltmarsh_harbor": {
+		"fog_density_mult": 1.12,
+		"sky_tint": Color(0.74, 0.88, 0.96, 1.0),
+		"sky_tint_weight": 0.14,
+		"ambient_tint": Color(0.46, 0.62, 0.76, 1.0),
+		"ambient_tint_weight": 0.14,
+		"under_canopy_dim": 0.92,
+	},
+	"steppe_windgrass_plateau": {
+		"fog_density_mult": 0.88,
+		"sky_tint": Color(0.88, 0.86, 0.76, 1.0),
+		"sky_tint_weight": 0.12,
+		"ambient_tint": Color(0.60, 0.58, 0.46, 1.0),
+		"ambient_tint_weight": 0.10,
+		"under_canopy_dim": 0.98,
+	},
+	"amber_canyon_badlands": {
+		"fog_density_mult": 1.16,
+		"sky_tint": Color(0.95, 0.72, 0.46, 1.0),
+		"sky_tint_weight": 0.24,
+		"ambient_tint": Color(0.76, 0.56, 0.36, 1.0),
+		"ambient_tint_weight": 0.22,
+		"under_canopy_dim": 0.96,
+	},
+	"dawncrest_alluvial_farmland": {
+		"fog_density_mult": 0.96,
+		"sky_tint": Color(0.92, 0.89, 0.78, 1.0),
+		"sky_tint_weight": 0.10,
+		"ambient_tint": Color(0.62, 0.60, 0.48, 1.0),
+		"ambient_tint_weight": 0.08,
+		"under_canopy_dim": 0.95,
+	},
+	"underdark_mycelium_cavern": {
+		"fog_density_mult": 1.58,
+		"sky_tint": Color(0.16, 0.38, 0.52, 1.0),
+		"sky_tint_weight": 0.32,
+		"ambient_tint": Color(0.18, 0.44, 0.56, 1.0),
+		"ambient_tint_weight": 0.32,
+		"under_canopy_dim": 0.48,
+	},
+	"deepwell_salt_karst_darkriver": {
+		"fog_density_mult": 1.45,
+		"sky_tint": Color(0.18, 0.30, 0.46, 1.0),
+		"sky_tint_weight": 0.28,
+		"ambient_tint": Color(0.20, 0.34, 0.50, 1.0),
+		"ambient_tint_weight": 0.28,
+		"under_canopy_dim": 0.56,
+	},
+}
+
+
+## Resolve sub-biome and under-canopy lighting modulation without perturbing default
+## calibration frames when biome_atmo omits sub-biome, canopy, and elevation hints.
+static func resolve_sub_biome_lighting_mood(biome_atmo: Dictionary) -> Dictionary:
+	var biome_id: String = str(biome_atmo.get("biome_id", "temperate_coastal")).strip_edges().to_lower()
+	var sub_biome_id: String = str(biome_atmo.get("sub_biome_id", "")).strip_edges().to_lower()
+	var belt_id: String = str(biome_atmo.get("belt_id", "")).strip_edges().to_lower()
+	var canopy_band: String = str(biome_atmo.get("canopy_band", "")).strip_edges()
+	var canopy_norm: String = canopy_band.to_lower().replace("_", "")
+	var canopy_density: float = clampf(float(biome_atmo.get("canopy_density", 0.0)), 0.0, 1.0)
+	if not is_finite(canopy_density):
+		canopy_density = 0.0
+	var elev_m: float = clampf(float(biome_atmo.get("elevation_m", biome_atmo.get("altitude_m", 0.0))), -250.0, 4000.0)
+	if not is_finite(elev_m):
+		elev_m = 0.0
+
+	var has_explicit_fog: bool = biome_atmo.has("fog_density_mult")
+	var has_explicit_sky: bool = biome_atmo.has("sky_tint") and float(biome_atmo.get("sky_tint_weight", 0.0)) > 0.0
+	var has_explicit_amb: bool = biome_atmo.has("ambient_tint") and float(biome_atmo.get("ambient_tint_weight", 0.0)) > 0.0
+	var has_explicit_dim: bool = biome_atmo.has("under_canopy_dim")
+
+	var fog_mult: float = 1.0
+	var sky_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+	var sky_w: float = 0.0
+	var amb_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+	var amb_w: float = 0.0
+	var canopy_dim: float = 1.0
+	var has_mood: bool = has_explicit_fog or has_explicit_sky or has_explicit_amb or has_explicit_dim
+
+	if SUB_BIOME_LIGHTING_MOODS.has(sub_biome_id):
+		var preset: Dictionary = SUB_BIOME_LIGHTING_MOODS[sub_biome_id] as Dictionary
+		fog_mult = float(preset["fog_density_mult"])
+		sky_tint = preset["sky_tint"] as Color
+		sky_w = float(preset["sky_tint_weight"])
+		amb_tint = preset["ambient_tint"] as Color
+		amb_w = float(preset["ambient_tint_weight"])
+		canopy_dim = float(preset["under_canopy_dim"])
+		has_mood = true
+	elif biome_id in ["whispering_forest", "emerald_forest"] and (canopy_density >= 0.6 or canopy_norm == "forestinterior"):
+		fog_mult = 1.24
+		sky_tint = Color(0.58, 0.72, 0.66, 1.0)
+		sky_w = 0.14
+		amb_tint = Color(0.24, 0.42, 0.30, 1.0)
+		amb_w = 0.24
+		canopy_dim = 0.68
+		has_mood = true
+	elif biome_id in ["alpine_snowpeak", "highland_alpine"] or elev_m >= 120.0:
+		var alpine_t: float = clampf((elev_m - 90.0) / 140.0, 0.25 if biome_id in ["alpine_snowpeak", "highland_alpine"] else 0.0, 1.0)
+		if alpine_t > 0.01:
+			fog_mult = lerpf(1.0, 0.72, alpine_t)
+			sky_tint = Color(0.66, 0.82, 1.0, 1.0)
+			sky_w = 0.20 * alpine_t
+			amb_tint = Color(0.36, 0.56, 0.88, 1.0)
+			amb_w = 0.18 * alpine_t
+			has_mood = true
+	elif biome_id in ["terracotta_canyon", "arid_desert"]:
+		fog_mult = 1.12
+		sky_tint = Color(0.95, 0.72, 0.46, 1.0)
+		sky_w = 0.18
+		amb_tint = Color(0.76, 0.56, 0.36, 1.0)
+		amb_w = 0.16
+		has_mood = true
+	elif biome_id in ["deepwell_subterranean", "underdark"]:
+		fog_mult = 1.50
+		sky_tint = Color(0.16, 0.36, 0.50, 1.0)
+		sky_w = 0.30
+		amb_tint = Color(0.18, 0.42, 0.54, 1.0)
+		amb_w = 0.30
+		canopy_dim = 0.52
+		has_mood = true
+
+	# Dense canopy shade & emerald/moss mist lift whenever canopy_density >= 0.6 or ForestInterior
+	if canopy_density >= 0.60 or canopy_norm == "forestinterior":
+		var dense_t: float = clampf((maxf(canopy_density, 0.62) - 0.50) / 0.42, 0.25, 1.0)
+		canopy_dim = minf(canopy_dim, lerpf(0.84, 0.58, dense_t))
+		var moss_mist := Color(0.24, 0.42, 0.30, 1.0)
+		if amb_w <= 0.001:
+			amb_tint = moss_mist
+			amb_w = 0.26 * dense_t
+		else:
+			amb_tint = amb_tint.lerp(moss_mist, 0.45 * dense_t)
+			amb_w = maxf(amb_w, 0.24 * dense_t)
+		fog_mult = maxf(fog_mult, lerpf(1.08, 1.30, dense_t))
+		has_mood = true
+
+	# Respect explicit caller overrides in biome_atmo
+	if has_explicit_fog:
+		fog_mult = float(biome_atmo["fog_density_mult"])
+	if has_explicit_sky:
+		sky_tint = _extract_color(biome_atmo["sky_tint"], sky_tint)
+		sky_w = float(biome_atmo["sky_tint_weight"])
+	if has_explicit_amb:
+		amb_tint = _extract_color(biome_atmo["ambient_tint"], amb_tint)
+		amb_w = float(biome_atmo["ambient_tint_weight"])
+	if has_explicit_dim:
+		canopy_dim = float(biome_atmo["under_canopy_dim"])
+
+	return {
+		"has_mood": has_mood,
+		"biome_id": biome_id,
+		"sub_biome_id": sub_biome_id,
+		"belt_id": belt_id,
+		"canopy_band": canopy_band,
+		"canopy_density": canopy_density,
+		"elevation_m": elev_m,
+		"fog_density_mult": clampf(fog_mult, 0.5, 2.0),
+		"sky_tint": sky_tint,
+		"sky_tint_weight": clampf(sky_w, 0.0, 0.35),
+		"ambient_tint": amb_tint,
+		"ambient_tint_weight": clampf(amb_w, 0.0, 0.35),
+		"under_canopy_dim": clampf(canopy_dim, 0.35, 1.0),
+	}
+
+
 ## Pure deterministic M1-02 all-conditions resolver:
 ## QualityProfile + WorldClock + WeatherState + BiomeAtmosphere + InteriorExposure
 ## -> ResolvedLightingFrame
@@ -1082,12 +1625,16 @@ static func resolve_all_conditions_frame(
 	var tod_h: float = float(preset_cfg["default_hour"]) if use_preset_hour else fposmod(raw_time_h, 24.0)
 	var day_phase01: float = fposmod(tod_h / 24.0, 1.0)
 
-	var default_weather_for_cond: String = "rain" if condition_id == "rain" else ("overcast" if condition_id == "overcast" else "clear")
+	var default_weather_for_cond: String = "rain" if (condition_id == "rain" or preset_id == "wet_night" or preset_id == "overcast_rain") else ("overcast" if condition_id == "overcast" else "clear")
 	var weather_id: String = normalize_weather_id(weather_state.get("weather_id", weather_state.get("everyday_weather", default_weather_for_cond)))
+	var weather_curtain_id: String = str(weather_state.get("weather_curtain_id", "")).strip_edges()
+	if weather_curtain_id.is_empty() and weather_id == "ashfall":
+		weather_curtain_id = ASHFALL_WEATHER_CURTAIN_ASSET_ID
 	var default_wet: float = float(preset_cfg.get("wetness_default", 0.0))
 	var wetness: float = clampf(float(weather_state.get("wetness", weather_state.get("wet_gloss_01", default_wet))), 0.0, 1.0)
-	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", 0.75 if weather_id in ["rain", "storm"] else (float(weather_state.get("rain_flux_mm_h", 0.0)) / 10.0))), 0.0, 1.0)
-	var default_cloud: float = 0.85 if condition_id == "rain" else (0.72 if condition_id == "overcast" else 0.16)
+	var default_rain_for_preset: float = 0.68 if preset_id == "wet_night" else (0.78 if preset_id == "overcast_rain" else (0.75 if weather_id in ["rain", "storm"] else (float(weather_state.get("rain_flux_mm_h", 0.0)) / 10.0)))
+	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", default_rain_for_preset)), 0.0, 1.0)
+	var default_cloud: float = 0.84 if preset_id == "wet_night" else (0.88 if (condition_id == "rain" or preset_id == "overcast_rain") else (0.72 if condition_id == "overcast" else 0.16))
 	var cloud_cover: float = clampf(float(weather_state.get("cloud_cover", weather_state.get("cloud_cover_01", default_cloud))), 0.0, 1.0)
 	var fog_bias: float = clampf(float(weather_state.get("fog_bias", 0.0)), -0.5, 1.0)
 	var temperature_c: float = float(weather_state.get("temperature_c", biome_atmo.get("temperature_c", 16.0)))
@@ -1105,13 +1652,19 @@ static func resolve_all_conditions_frame(
 	var interior_ssao_scale: float = clampf(float(interior_exposure.get("ssao_scale", lerpf(1.0, 1.12, enclosure_01))), 0.75, 1.35)
 	var voxel_gi_preferred: bool = bool(interior_exposure.get("voxel_gi_preferred", enclosure_01 >= 0.5 and bool(tier_profile.get("voxel_gi_indoor_candidate", false))))
 
-	# BiomeAtmosphere resolution
-	var biome_id: String = str(biome_atmo.get("biome_id", "temperate_coastal")).strip_edges().to_lower()
-	var biome_fog_mult: float = clampf(float(biome_atmo.get("fog_density_mult", 1.0)), 0.5, 2.0)
-	var biome_altitude_m: float = clampf(float(biome_atmo.get("altitude_m", 0.0)), -100.0, 4000.0)
+	# BiomeAtmosphere + Sub-Biome / Under-Canopy mood resolution
+	var biome_mood: Dictionary = resolve_sub_biome_lighting_mood(biome_atmo)
+	var biome_id: String = str(biome_mood["biome_id"])
+	var biome_sub_id: String = str(biome_mood["sub_biome_id"])
+	var biome_belt_id: String = str(biome_mood["belt_id"])
+	var biome_canopy_band: String = str(biome_mood["canopy_band"])
+	var biome_canopy_density: float = float(biome_mood["canopy_density"])
+	var biome_fog_mult: float = float(biome_mood["fog_density_mult"])
+	var biome_altitude_m: float = float(biome_mood["elevation_m"])
 	var altitude_clarity: float = clampf(1.0 - maxf(biome_altitude_m - 200.0, 0.0) / 6000.0, 0.72, 1.0)
-	var biome_sky_tint_w: float = clampf(float(biome_atmo.get("sky_tint_weight", 0.0)), 0.0, 0.35)
-	var biome_amb_tint_w: float = clampf(float(biome_atmo.get("ambient_tint_weight", 0.0)), 0.0, 0.35)
+	var biome_sky_tint_w: float = float(biome_mood["sky_tint_weight"])
+	var biome_amb_tint_w: float = float(biome_mood["ambient_tint_weight"])
+	var biome_canopy_dim: float = float(biome_mood["under_canopy_dim"])
 
 	var wind_vec: Vector3 = _extract_vector3(weather_state.get("wind_vec", weather_state.get("wind_vector", Vector3(3.2, 0.0, -1.2))))
 	var anomalous_mode: String = normalize_anomalous_mode(weather_state.get("anomalous_mode", "none"))
@@ -1210,6 +1763,25 @@ static func resolve_all_conditions_frame(
 				elif hot_w > 0.0:
 					sky_horizon = sky_horizon.lerp(Color(0.98, 0.76, 0.52, 1.0), hot_w)
 
+			if weather_id == "ashfall":
+				# Charred tephra haze + darkened basalt-ash sky zenith + warm ember rim bounce
+				# matching w16_volcanic_ashfall_curtain.js atmosphereProfile without blowing highlights.
+				sun_color = sun_color.lerp(Color(0.96, 0.72, 0.50, 1.0), 0.42)
+				sun_energy = minf(sun_energy * 0.78, 0.92)
+				ambient_color = ambient_color.lerp(Color(0.56, 0.34, 0.22, 1.0), 0.38)
+				sky_top = sky_top.lerp(Color(0.188, 0.161, 0.153, 1.0), 0.62)
+				sky_horizon = sky_horizon.lerp(Color(0.451, 0.365, 0.322, 1.0), 0.58)
+				ground_bottom = ground_bottom.lerp(Color(0.106, 0.094, 0.094, 1.0), 0.52)
+				ground_horizon = ground_horizon.lerp(Color(0.32, 0.24, 0.20, 1.0), 0.48)
+				sky_energy_mult = minf(sky_energy_mult, 0.68)
+				vf_albedo = Color(0.361, 0.310, 0.286, 1.0)
+				vf_emission = Color(0.231, 0.094, 0.043, 1.0)
+				vf_emission_energy = 0.06
+				vf_anisotropy = 0.44
+				glow_intensity = minf(glow_intensity, 0.32)
+				lantern_lift = maxf(lantern_lift, 1.15)
+				effective_daylight = minf(effective_daylight, raw_daylight * 0.58)
+
 			# Weather-driven volumetric fog density:
 			# - Clear midday stays ultra-crisp in [0.0018, 0.0025] (zero milky washout).
 			# - Overcast, rain, and valley mist scale cleanly via WeatherState & BiomeAtmosphere.
@@ -1217,6 +1789,9 @@ static func resolve_all_conditions_frame(
 			var weather_vf_mult: float = 1.0 + clampf(fog_bias, -0.35, 0.65) * 0.45
 			if weather_id == "valley_mist":
 				base_vf_density = maxf(base_vf_density, 0.0056)
+			elif weather_id == "ashfall":
+				base_vf_density = maxf(base_vf_density, 0.0064)
+				weather_vf_mult = maxf(weather_vf_mult, 1.08)
 			elif condition_id == "rain":
 				weather_vf_mult += rain_intensity * 0.25 + wetness * 0.12
 			elif condition_id == "overcast":
@@ -1231,24 +1806,32 @@ static func resolve_all_conditions_frame(
 
 		# Smooth dusk-to-night twilight endpoints so solar elevation crossing -0.05 has zero flash
 		# while keeping moonlit twilight streets and skyline clearly readable (never crushed #000000).
+		var is_wet_night_preset: bool = (preset_id == "wet_night") or (is_night and (weather_id in ["rain", "storm"] or rain_intensity >= 0.25))
 		if is_night or (sun_height < 0.17 and not has_explicit_preset):
 			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
-			if is_night and condition_id == "night" and use_preset_hour:
+			if is_night and condition_id == "night" and (use_preset_hour or preset_id == "wet_night"):
 				twilight = 0.0
-			sun_energy = lerpf(0.28, sun_energy, twilight)
-			sun_color = Color(0.56, 0.70, 0.96, 1.0).lerp(sun_color, twilight)
-			ambient_energy = lerpf(0.24, ambient_energy, twilight)
-			ambient_color = Color(0.18, 0.27, 0.48, 1.0).lerp(ambient_color, twilight)
-			ambient_sky_contrib = lerpf(0.62, ambient_sky_contrib, twilight)
-			sky_top = Color(0.045, 0.085, 0.20, 1.0).lerp(sky_top, twilight)
-			sky_horizon = Color(0.13, 0.21, 0.37, 1.0).lerp(sky_horizon, sqrt(twilight))
+			var night_sun_e: float = 0.24 if is_wet_night_preset else 0.28
+			var night_sun_c: Color = Color(0.50, 0.66, 0.94, 1.0) if is_wet_night_preset else Color(0.56, 0.70, 0.96, 1.0)
+			var night_amb_e: float = 0.22 if is_wet_night_preset else 0.24
+			var night_amb_c: Color = Color(0.16, 0.25, 0.44, 1.0) if is_wet_night_preset else Color(0.18, 0.27, 0.48, 1.0)
+			var night_sky_top: Color = Color(0.04, 0.075, 0.17, 1.0) if is_wet_night_preset else Color(0.045, 0.085, 0.20, 1.0)
+			var night_sky_hor: Color = Color(0.12, 0.19, 0.33, 1.0) if is_wet_night_preset else Color(0.13, 0.21, 0.37, 1.0)
+			var night_lantern_lift: float = 2.05 if is_wet_night_preset else 1.85
+			sun_energy = lerpf(night_sun_e, sun_energy, twilight)
+			sun_color = night_sun_c.lerp(sun_color, twilight)
+			ambient_energy = lerpf(night_amb_e, ambient_energy, twilight)
+			ambient_color = night_amb_c.lerp(ambient_color, twilight)
+			ambient_sky_contrib = lerpf(0.64 if is_wet_night_preset else 0.62, ambient_sky_contrib, twilight)
+			sky_top = night_sky_top.lerp(sky_top, twilight)
+			sky_horizon = night_sky_hor.lerp(sky_horizon, sqrt(twilight))
 			ground_bottom = Color(0.06, 0.08, 0.13, 1.0).lerp(ground_bottom, twilight)
 			ground_horizon = Color(0.11, 0.15, 0.25, 1.0).lerp(ground_horizon, twilight)
-			sky_energy_mult = lerpf(0.50, sky_energy_mult, twilight)
-			vf_albedo = Color(0.24, 0.33, 0.50, 1.0).lerp(vf_albedo, twilight)
-			vf_anisotropy = lerpf(0.50, vf_anisotropy, twilight)
-			god_ray_energy = lerpf(0.38, god_ray_energy, twilight)
-			lantern_lift = lerpf(1.85, lantern_lift, twilight)
+			sky_energy_mult = lerpf(0.46 if is_wet_night_preset else 0.50, sky_energy_mult, twilight)
+			vf_albedo = (Color(0.22, 0.30, 0.46, 1.0) if is_wet_night_preset else Color(0.24, 0.33, 0.50, 1.0)).lerp(vf_albedo, twilight)
+			vf_anisotropy = lerpf(0.56 if is_wet_night_preset else 0.50, vf_anisotropy, twilight)
+			god_ray_energy = lerpf(0.32 if is_wet_night_preset else 0.38, god_ray_energy, twilight)
+			lantern_lift = lerpf(night_lantern_lift, lantern_lift, twilight)
 	else:
 		# Opt 3 Rare Anomalous Event Overlay (strictly gated, bounded contrast)
 		var an: Dictionary = ANOMALOUS_PROFILES[anomalous_mode] as Dictionary
@@ -1274,16 +1857,32 @@ static func resolve_all_conditions_frame(
 
 	if is_night and not anomalous_active:
 		var night_scale: float = float(tier_profile["volumetric_fog_density_scale"])
-		var night_vf: float = 0.0024 * night_scale * biome_fog_mult * altitude_clarity * interior_fog_damp
+		var night_base_vf: float = 0.0044 if (preset_id == "wet_night" or weather_id in ["rain", "storm"] or rain_intensity >= 0.25) else 0.0024
+		var night_vf: float = night_base_vf * night_scale * biome_fog_mult * altitude_clarity * interior_fog_damp
 		base_vf_density = clampf(night_vf, 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
+		if weather_id == "ashfall":
+			sky_top = sky_top.lerp(Color(0.106, 0.094, 0.094, 1.0), 0.50)
+			sky_horizon = sky_horizon.lerp(Color(0.32, 0.21, 0.16, 1.0), 0.45)
+			ambient_color = ambient_color.lerp(Color(0.46, 0.26, 0.16, 1.0), 0.32)
+			vf_albedo = Color(0.28, 0.22, 0.20, 1.0)
+			vf_emission = Color(0.231, 0.094, 0.043, 1.0)
+			vf_emission_energy = 0.05
+			vf_anisotropy = 0.44
+			base_vf_density = clampf(maxf(base_vf_density, 0.0056), 0.0004 if is_indoors else VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
 
-	# Apply optional BiomeAtmosphere tints
-	if biome_sky_tint_w > 0.0 and biome_atmo.has("sky_tint"):
-		var b_sky: Color = _extract_color(biome_atmo["sky_tint"], sky_horizon)
+	# Apply BiomeAtmosphere + sub-biome + under-canopy tints and canopy dimming
+	if biome_sky_tint_w > 0.0:
+		var b_sky: Color = biome_mood["sky_tint"] as Color
 		sky_horizon = sky_horizon.lerp(b_sky, biome_sky_tint_w)
-	if biome_amb_tint_w > 0.0 and biome_atmo.has("ambient_tint"):
-		var b_amb: Color = _extract_color(biome_atmo["ambient_tint"], ambient_color)
+		if biome_sub_id == "alpine_frost_ridge" or biome_altitude_m >= 120.0:
+			sky_top = sky_top.lerp(b_sky, biome_sky_tint_w * 0.45)
+	if biome_amb_tint_w > 0.0:
+		var b_amb: Color = biome_mood["ambient_tint"] as Color
 		ambient_color = ambient_color.lerp(b_amb, biome_amb_tint_w)
+	if bool(biome_mood["has_mood"]) and biome_canopy_dim < 0.999 and not anomalous_active:
+		sun_energy *= lerpf(1.0, biome_canopy_dim, 0.85)
+		ambient_energy *= lerpf(1.0, biome_canopy_dim, 0.55)
+		vf_albedo = vf_albedo.lerp(biome_mood["ambient_tint"] as Color, clampf(biome_amb_tint_w * 0.65, 0.0, 0.25))
 
 	# Apply InteriorExposure modulation cleanly
 	ambient_energy = maxf(ambient_energy * interior_amb_scale, 0.05)
@@ -1305,9 +1904,22 @@ static func resolve_all_conditions_frame(
 	var unified_aerial_active: bool = bool(options.get("unified_aerial_active", weather_state.get("unified_aerial_active", true)))
 	var legacy_fog_enabled: bool = (not unified_aerial_active) and (not (vf_enabled and base_vf_density > 0.0))
 	var v5_baseline_id: String = normalize_v5_baseline_id(condition_id)
-	var clamped_roughness_bias: float = clampf(float(preset_cfg.get("roughness_bias", 0.0)), -MAX_WET_ROUGHNESS_DROP, 0.25)
-	var clamped_spec_scale: float = clampf(float(preset_cfg.get("specular_scale", 1.0)), 0.25, 1.45)
-	var puddle_mask_strength: float = clampf(wetness * (0.85 if condition_id == "rain" else 0.25), 0.0, 0.85)
+	var is_rainy_wet: bool = (
+		condition_id == "rain"
+		or preset_id == "wet_night"
+		or preset_id == "overcast_rain"
+		or weather_id in ["rain", "storm"]
+		or rain_intensity >= 0.25
+	)
+	var clamped_roughness_bias: float = clampf(float(preset_cfg.get("roughness_bias", -0.26 if is_rainy_wet else 0.0)), -MAX_WET_ROUGHNESS_DROP, 0.25)
+	var clamped_spec_scale: float = clampf(float(preset_cfg.get("specular_scale", WET_NIGHT_SPECULAR_BALANCE if (is_night and is_rainy_wet) else 1.0)), 0.25, 1.45)
+	var puddle_mask_strength: float = clampf(wetness * (0.85 if is_rainy_wet else 0.25), 0.0, 0.85)
+	var dual_weather_key: String = "wet_night" if (is_night and is_rainy_wet) else normalize_dual_benchmark_weather_id(preset_id if PRESET_CONFIGS.has(preset_id) else condition_id)
+	var emissive_profile: Dictionary = get_all_weather_emissive_profile(dual_weather_key, {
+		"cloud_cover": cloud_cover,
+		"rain_intensity": rain_intensity,
+	})
+	var overcast_win_boost: float = float(emissive_profile.get("overcast_window_emissive_boost", 0.0))
 
 	var tonemap_mode: int = get_preferred_tonemap_mode()
 	var tonemap_name: String = get_tonemap_mode_name(tonemap_mode)
@@ -1464,8 +2076,14 @@ static func resolve_all_conditions_frame(
 		},
 		"biome_atmo": {
 			"biome_id": biome_id,
+			"sub_biome_id": biome_sub_id,
+			"belt_id": biome_belt_id,
+			"canopy_band": biome_canopy_band,
+			"canopy_density": biome_canopy_density,
+			"elevation_m": biome_altitude_m,
 			"fog_density_mult": biome_fog_mult,
 			"altitude_m": biome_altitude_m,
+			"under_canopy_dim": biome_canopy_dim,
 			"temperature_c": temperature_c,
 		},
 		"interior_exposure": {
@@ -1483,6 +2101,7 @@ static func resolve_all_conditions_frame(
 			"cloud_shadow_quality": int(tier_profile["cloud_shadow_quality"]),
 			"secondary_god_rays_enabled": bool(tier_profile["secondary_god_rays_enabled"]),
 		},
+		"emissive": emissive_profile,
 		"metrics": {
 			"sun_to_ambient_ratio": snappedf(ratio, 0.001),
 			"daylight_factor": snappedf(effective_daylight, 0.0001),
@@ -1491,7 +2110,9 @@ static func resolve_all_conditions_frame(
 			"anomalous_mode": anomalous_mode,
 			"weather_id": weather_id,
 			"condition_id": condition_id,
+			"dual_benchmark_weather_id": dual_weather_key,
 			"lantern_lift_multiplier": lantern_lift,
+			"overcast_window_emissive_boost": overcast_win_boost,
 			"fog_transmittance_150m": snappedf(transmittance_150m, 0.0001),
 		},
 		"intent": {
@@ -1540,6 +2161,12 @@ static func resolve_all_conditions_frame(
 				"puddle_mask_strength": snappedf(puddle_mask_strength, 0.001),
 				"puddle_mask_threshold": PUDDLE_MASK_THRESHOLD,
 				"global_mirror_glaze_prevented": true,
+				"overcast_window_emissive_boost": overcast_win_boost,
+				"wet_night_specular_balance": snappedf(WET_NIGHT_SPECULAR_BALANCE if (is_night and is_rainy_wet) else clamped_spec_scale, 0.001),
+				"ao_light_affect_max": TEARDOWN_VOXEL_AO_LIGHT_AFFECT_MAX,
+				"voxel_albedo_jitter_range": [TEARDOWN_VOXEL_ALBEDO_JITTER_MIN, TEARDOWN_VOXEL_ALBEDO_JITTER_MAX],
+				"voxel_roughness_jitter": TEARDOWN_VOXEL_ROUGHNESS_JITTER,
+				"no_dusk_masking_required": bool(preset_cfg.get("requires_no_dusk_masking", false)),
 			},
 			"aerial_calibration": {
 				"beta0_scale": 1.0,
@@ -1547,6 +2174,9 @@ static func resolve_all_conditions_frame(
 			},
 		},
 	}
+	if not weather_curtain_id.is_empty():
+		(frame["metrics"] as Dictionary)["weather_curtain_id"] = weather_curtain_id
+		(frame["intent"] as Dictionary)["weather_curtain_id"] = weather_curtain_id
 	frame["frame_signature"] = _compute_frame_signature(frame)
 	return frame
 
@@ -3371,8 +4001,10 @@ static func submit_producer_intent(
 	if update_weather:
 		# WeatherFrame flux is valid only for the matching time and weather.
 		merged.erase("measured_optics")
+		merged.erase("weather_curtain_id")
 		for k: String in [
 			"weather_id",
+			"weather_curtain_id",
 			"measured_optics",
 			"wetness",
 			"wind_vec",
@@ -3386,6 +4018,8 @@ static func submit_producer_intent(
 		]:
 			if intent.has(k):
 				merged[k] = intent[k]
+		if intent.has("biome_atmo") and intent["biome_atmo"] is Dictionary:
+			merged["biome_atmo"] = (intent["biome_atmo"] as Dictionary).duplicate(true)
 
 	if update_anomalous:
 		if intent.has("anomalous_mode"):
@@ -3984,12 +4618,14 @@ static func _compute_frame_signature(frame: Dictionary) -> String:
 	var fx_d: Dictionary = frame.get("post_fx", {}) as Dictionary
 	var vp_d: Dictionary = frame.get("viewport", {}) as Dictionary
 	var cal_d: Dictionary = frame.get("calibration", {}) as Dictionary
+	var surf_cal: Dictionary = cal_d.get("surface_calibration", {}) as Dictionary
+	var em_d: Dictionary = frame.get("emissive", {}) as Dictionary
 	var srot: Vector3 = _extract_vector3(sun_d.get("rotation_degrees", Vector3.ZERO))
 	var scol: Color = sun_d.get("color", Color.WHITE) as Color
 	var acol: Color = amb_d.get("color", Color.WHITE) as Color
 	var stop: Color = sky_d.get("top_color", Color.BLACK) as Color
 	var shor: Color = sky_d.get("horizon_color", Color.BLACK) as Color
-	return "%s|%s|%s|cal=%s,%s,%s|rot=%.3f,%.3f|se=%.3f,%.3f|sc=%.3f,%.3f,%.3f|ae=%.3f,%.3f|ac=%.3f,%.3f,%.3f|sky=%.3f,%.3f,%.3f/%.3f,%.3f,%.3f/%.3f|tm=%d,%.3f,%.2f,%.3f,%.3f|fog=%d|vf=%d,%.5f,%.1f,%.2f,%.2f|gl=%d,%.3f,%.3f,%.3f|fx=%d,%.3f,%.3f,%.3f,%.3f|%d,%.3f|%d,%s,%.3f|%d,%d|mao=%d|sh=%d,%.1f,%d,%d,%.4f,%.4f,%.4f,%.3f,%.3f|cs=%d,%.1f|vp=%.3f,%d,%d,%d,%d" % [
+	return "%s|%s|%s|cal=%s,%s,%s|rot=%.3f,%.3f|se=%.3f,%.3f|sc=%.3f,%.3f,%.3f|ae=%.3f,%.3f|ac=%.3f,%.3f,%.3f|sky=%.3f,%.3f,%.3f/%.3f,%.3f,%.3f/%.3f|tm=%d,%.3f,%.2f,%.3f,%.3f|fog=%d|vf=%d,%.5f,%.1f,%.2f,%.2f|gl=%d,%.3f,%.3f,%.3f|fx=%d,%.3f,%.3f,%.3f,%.3f|%d,%.3f|%d,%s,%.3f|%d,%d|mao=%d|sh=%d,%.1f,%d,%d,%.4f,%.4f,%.4f,%.3f,%.3f|cs=%d,%.1f|vp=%.3f,%d,%d,%d,%d|wet=%.2f,%.2f|em=%.2f,%.2f" % [
 		str(frame.get("preset_id", "")),
 		str(frame.get("condition_id", "")),
 		str(frame.get("quality_tier", "")),
@@ -4059,6 +4695,10 @@ static func _compute_frame_signature(frame: Dictionary) -> String:
 		1 if bool(vp_d.get("use_taa", false)) else 0,
 		int(vp_d.get("screen_space_aa", 0)),
 		int(vp_d.get("msaa_3d", 0)),
+		float(surf_cal.get("wetness_bias", 0.0)),
+		float(surf_cal.get("puddle_mask_strength", 0.0)),
+		float(em_d.get("overcast_window_emissive_boost", 0.0)),
+		float(em_d.get("lantern_emissive_boost", 0.0)),
 	]
 
 

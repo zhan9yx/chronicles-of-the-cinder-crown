@@ -198,7 +198,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnal
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   anatomicalPreset: 'heavy',
-  wingBind: 'folded',
   idle: 'guard',
   strideHz: 1.12,
   wingLag: 0.66,
@@ -594,7 +593,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 2. Lion-Lord Head with Cinder Crown, Twin Blazing Horns, Oral Upper Cavity and Fangs
   partEye('head', 'neck_1', [0, 88, 63], [-22, 74, 45], [22, 122, 98], ({ loft, rod, point }, setMat) => {
     loftSocketPlug(spineProfile, 63, -1, 0.45).draw(loft, PALETTE.hideCharcoal);
-    __w17cSweep(point, [[0, 88, 63, 9.0], [0, 87, 62, 8.2]], PALETTE.hideCharcoal);
+    __w17cSweep((x, y, z, col) => setMat(x, y, z, col, 'scale'), [[0, 86, 58, 9.2], [0, 87, 61, 9.2], [0, 88, 64, 9.2]], PALETTE.hideCharcoal);
     loft(spineProfile, 63, 96, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c === mouth.meta.throat && y < 83) return shadeChimeraBody(x, y, z, v, u, depth);

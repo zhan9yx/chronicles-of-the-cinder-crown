@@ -707,32 +707,33 @@ export function buildVisual(ctx = {}) {
         setJ(leg, 0, 0, 0);
       }
     } else if (key === 'attack') {
-      // Authentic bovine head-lowered horn gore / sweeping headbutt: heavy muscular forequarters
-      // stay solidly grounded while neck & horned head dip low then whip sharply upward & across!
-      const u = Math.max(0, Math.min(1, elapsed / 1.07));
+      // Authentic heavy bull lateral horn-hook & snort: slower 1.32s heavy weight shift
+      // with deep left-hook shoulder/neck twist, open snort jaw, and braced foreleg drive.
+      const u = Math.max(0, Math.min(1, elapsed / 1.32));
       const env = Math.sin(u * Math.PI);
-      const windup = Math.sin(Math.min(1, u / 0.44) * Math.PI) * (u < 0.44 ? 1 : 0);
-      const gore = Math.sin(Math.min(1, Math.max(0, (u - 0.22) / 0.56)) * Math.PI);
-      setJ('pelvis', 0.032 * windup - 0.024 * gore, 0.06 * gore, 0.025 * env, -0.018 * env, 0.045 * gore);
-      setJ('torso', 0.028 * windup - 0.028 * gore, 0.05 * gore, 0);
-      setJ('neck_0', 0.54 * windup + 0.18 * env - 0.36 * gore, -0.16 * windup + 0.24 * gore, 0.06 * gore);
-      setJ('neck_1', 0.38 * windup - 0.30 * gore, -0.12 * windup + 0.20 * gore, 0.05 * gore);
-      setJ('head', 0.26 * windup - 0.34 * gore, 0.16 * gore, -0.10 * gore);
-      setJ('ear_L', -0.22 * env, 0, -0.18 * env);
-      setJ('ear_R', -0.22 * env, 0, 0.18 * env);
-      setJ('tail_0', 0.36 * env, 0.24 * gore, 0);
-      setJ('leg_FL_upper', 0.12 * env, 0, 0);
-      setJ('leg_FL_lower', 0.14 * env, 0, 0);
-      setJ('hoof_FL', -0.10 * env, 0, 0);
-      setJ('leg_FR_upper', -0.14 * gore + 0.08 * windup, 0, 0);
-      setJ('leg_FR_lower', 0.16 * gore, 0, 0);
-      setJ('hoof_FR', -0.10 * gore, 0, 0);
-      setJ('leg_BL_upper', -0.10 * env, 0, 0);
-      setJ('leg_BL_lower', -0.12 * env, 0, 0);
-      setJ('hoof_BL', 0.10 * env, 0, 0);
-      setJ('leg_BR_upper', -0.09 * env, 0, 0);
-      setJ('leg_BR_lower', -0.11 * env, 0, 0);
-      setJ('hoof_BR', 0.09 * env, 0, 0);
+      const windup = u < 0.48 ? Math.sin((u / 0.48) * Math.PI) : 0;
+      const hook = u >= 0.34 && u <= 0.92 ? Math.sin(((u - 0.34) / 0.58) * Math.PI) : 0;
+      setJ('pelvis', 0.042 * windup - 0.032 * hook, -0.14 * hook + 0.06 * windup, -0.035 * hook, -0.022 * env, -0.018 * windup + 0.075 * hook);
+      setJ('torso', 0.048 * windup - 0.038 * hook, -0.18 * hook + 0.08 * windup, -0.028 * hook);
+      setJ('neck_0', 0.62 * windup - 0.46 * hook, 0.28 * windup - 0.44 * hook, -0.12 * hook);
+      setJ('neck_1', 0.44 * windup - 0.40 * hook, 0.22 * windup - 0.36 * hook, -0.10 * hook);
+      setJ('head', 0.36 * windup - 0.48 * hook, -0.28 * hook, 0.14 * hook);
+      setJ('jaw', 0.04 + 0.24 * hook, 0, 0);
+      setJ('ear_L', -0.24 * env, 0, -0.22 * env);
+      setJ('ear_R', -0.24 * env, 0, 0.22 * env);
+      setJ('tail_0', 0.28 * env, -0.38 * hook + 0.14 * windup, 0);
+      setJ('leg_FL_upper', -0.22 * hook + 0.08 * windup, 0, 0);
+      setJ('leg_FL_lower', 0.20 * hook, 0, 0);
+      setJ('hoof_FL', -0.12 * hook, 0, 0);
+      setJ('leg_FR_upper', 0.16 * env, 0, 0);
+      setJ('leg_FR_lower', 0.14 * env, 0, 0);
+      setJ('hoof_FR', -0.10 * env, 0, 0);
+      setJ('leg_BL_upper', -0.14 * hook, 0, 0);
+      setJ('leg_BL_lower', -0.14 * hook, 0, 0);
+      setJ('hoof_BL', 0.12 * hook, 0, 0);
+      setJ('leg_BR_upper', -0.12 * env, 0, 0);
+      setJ('leg_BR_lower', -0.12 * env, 0, 0);
+      setJ('hoof_BR', 0.10 * env, 0, 0);
     } else if (key === 'backstep') {
       // Deliberate heavy C1 diagonal-pair bovine retreat (eliminates 8 SoftIK pops)
       const w = (t / 0.9) * Math.PI * 2.0;

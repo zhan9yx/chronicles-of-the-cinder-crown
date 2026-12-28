@@ -313,7 +313,7 @@ function makeHeadProfile() {
   ]);
 }
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey = 1) {
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey) {
   const sx = Math.floor(Math.min(x0, x1));
   const ex = Math.ceil(Math.max(x0, x1));
   const sy = Math.floor(Math.min(y0, y1));
@@ -420,6 +420,9 @@ function buildBoarfolkRig(id, ctx = {}) {
   const isVeteran = look.rank === 'veteran';
   const isLongTusks = look.form === 'long_tusks';
   const isMudBristle = look.regional === 'mud_bristle';
+  const isButcher = isVeteran && isLongTusks;
+  const isHornBlower = isVeteran && !isLongTusks;
+  const isBannerChief = isVeteran && isMudBristle;
 
   const pal = makePalette();
   const headProfile = makeHeadProfile();
@@ -471,7 +474,37 @@ function buildBoarfolkRig(id, ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+  sculptor({ bone: r.bone });
+  const part = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'fur') => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, matKey = defaultMat) => {
+        const hex = typeof color === 'function' ? color(x, y, z) : color;
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, matKey ?? defaultMat);
+      };
+      const rod = (nodes, color, matKey = defaultMat) => {
+        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
+          { color: typeof color === 'number' && color !== 0 ? color : 0x6e4a34, colorFn: fn, matKey: matKey ?? defaultMat, stepsPerSeg: 42 },
+        );
+      };
+      const loft = (profile, start, end, shade, matKey = defaultMat) => {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (col != null) point(x, y, z, col, matKey ?? defaultMat);
+            }
+          }
+        }
+      };
+      drawFn({ point, rod, loft });
+    });
+  };
 
   // 1. PELVIS ([0, 36, 0]) - Broad hips, coarse hemp rope belt, raw hide loin-apron & tuber pouch
   part('pelvis', 'root', [0, 36, 0], [-15, 24, -12], [15, 45, 13], ({ point, rod }) => {
@@ -546,9 +579,25 @@ function buildBoarfolkRig(id, ctx = {}) {
     rod([[-13, 66, 6, 1.6], [-3, 56, 12, 1.6], [8, 46, 10, 1.6]], pal.hempRope);
     rod([[-13, 66, -6, 1.6], [-2, 55, -11, 1.6], [9, 45, -9, 1.6]], pal.hempRope);
     if (isVeteran) {
-      // Veteran reinforced hide shoulder wrap on L (-X) shoulder
-      box(point, -18, 63, -7, -8, 70, 7, pal.hideApron);
-      box(point, -4, 54, 11, 0, 58, 13, pal.ironRing);
+      // Veteran reinforced hide shoulder wrap on L (-X) shoulder + iron plate rim
+      box(point, -18, 63, -7, -8, 70, 7, pal.hideApron, 'forged_metal');
+      box(point, -4, 54, 11, 0, 58, 13, pal.ironRing, 'forged_metal');
+      rod([[4, 62, 10, 1.0], [10, 56, 11, 1.0]], 0xa83828);
+    }
+    if (isButcher) {
+      // Stained butcher bib apron & dorsal iron meat-hooks
+      box(point, -7, 43, 10, 7, 57, 12, 0x7c2620);
+      for (const hx of [-6, 0, 6]) {
+        rod([[hx, 64, -10, 1.1], [hx, 58, -13, 0.9], [hx, 55, -11, 0.8]], pal.ironRing, 'forged_metal');
+      }
+    }
+    if (isHornBlower) {
+      rod([[-12, 65, 7, 1.5], [-2, 56, 13, 1.7], [9, 53, 11, 2.0]], pal.ivoryTusk);
+      box(point, 7, 51, 10, 11, 56, 13, 0xd6893e, 'forged_metal');
+    }
+    if (isBannerChief) {
+      rod([[-10, 58, -9, 1.1], [-12, 73, -12, 0.9]], pal.ironRing, 'forged_metal');
+      box(point, -17, 62, -13, -12, 72, -11, 0x8a2a22);
     }
   });
 
@@ -569,14 +618,14 @@ function buildBoarfolkRig(id, ctx = {}) {
     const headLocalPivot = headPivot.map((v, i) => v - headLo[i]);
     r.bone('head', 'neck', headPivot, headDims, headLocalPivot, (g) => {
       const [a, b, c] = headLo;
-      const point = (x, y, z, color, matKey = 1) => {
+      const point = (x, y, z, color, matKey = 'skin_living') => {
         const hex = typeof color === 'function' ? color(x, y, z) : color;
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, matKey);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, matKey ?? 'skin_living');
       };
       const clearPt = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, matKey = 1) => {
+      const rod = (nodes, color, matKey = 'skin_living') => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
           : null;
@@ -585,19 +634,19 @@ function buildBoarfolkRig(id, ctx = {}) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x6e4a34,
             colorFn: fn,
-            material: matKey,
+            matKey: matKey ?? 'skin_living',
             stepsPerSeg: 42,
           },
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, matKey = 'skin_living') => {
         for (let z = start; z <= end; z += 1) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x += 1) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
               const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (col != null) point(x, y, z, col);
+              if (col != null) point(x, y, z, col, matKey ?? 'skin_living');
             }
           }
         }

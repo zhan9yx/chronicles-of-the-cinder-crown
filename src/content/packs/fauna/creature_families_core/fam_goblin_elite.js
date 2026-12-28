@@ -20,6 +20,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -288,10 +289,21 @@ const FEATHER_TOTEM = paint('feather', 0x8c3a2b);
 
 function normalizeLook(raw) {
   if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty)
-    ? raw.specialty
-    : null;
+  const rawSpec = typeof raw.specialty === 'string' ? raw.specialty.trim().toLowerCase() : '';
+  const aliasMap = {
+    horn_lookout: 'archer',
+    horn_blower: 'archer',
+    lookout: 'archer',
+    fire_alchemist: 'mage',
+    fire_bomber: 'mage',
+    bone_shaman: 'shaman',
+    scrap_warlord: 'lord',
+  };
+  let rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
+  let specialty = SPECIALTIES.includes(rawSpec) ? rawSpec : (aliasMap[rawSpec] ?? null);
+  if (rawSpec === 'scrap_warlord') { rank = 'lord'; specialty = null; }
+  else if (specialty && rank !== 'specialist') rank = 'specialist';
+  if (rank !== 'specialist') specialty = null;
   const form = FORMS.includes(raw.form) ? raw.form : 'base';
   const regional = raw.regional === 'dust_coat' ? 'dust_coat' : null;
   return { familyId: 'goblin', rank, specialty, form, regional };
@@ -325,12 +337,12 @@ const CREATURE_SOCKETS = Object.freeze([
 /**
  * Enforce single 6-connected component per bone anchored at the joint pivot.
  */
-function sealBoneConnected(g, ax, ay, az, coreColor) {
+function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'skin_living') {
   const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
   const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
   const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
   if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, 1);
+    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
   }
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -388,36 +400,36 @@ function sealBoneConnected(g, ax, ay, az, coreColor) {
 
 function createWorldPartBuilder(rigInstance) {
   rigInstance.bone('root', null, [0, 0, 0]);
-  return function buildBone(name, parent, pivot, lo, hi, drawFn, coreColor = SKIN_BASE) {
+  return function buildBone(name, parent, pivot, lo, hi, drawFn, coreColor = SKIN_BASE, defaultMat = 'skin_living') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     rigInstance.bone(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
       const api = {
         g,
-        set(x, y, z, col, mat = 1) {
+        set(x, y, z, col, mat = defaultMat) {
           const c = typeof col === 'function' ? col(x, y, z) : col;
-          g.set(x - ox, y - oy, z - oz, c, mat);
+          g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
         },
         clear(x, y, z) {
           g.clear(x - ox, y - oy, z - oz);
         },
-        box(x0, y0, z0, x1, y1, z1, col, mat = 1) {
+        box(x0, y0, z0, x1, y1, z1, col, mat = defaultMat) {
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : col;
-          g.box(x0 - ox, y0 - oy, z0 - oz, x1 - ox, y1 - oy, z1 - oz, fn, mat);
+          g.box(x0 - ox, y0 - oy, z0 - oz, x1 - ox, y1 - oy, z1 - oz, fn, mat ?? defaultMat);
         },
         clearBox(x0, y0, z0, x1, y1, z1) {
           g.clearBox(x0 - ox, y0 - oy, z0 - oz, x1 - ox, y1 - oy, z1 - oz);
         },
-        lobe(cx, cy, cz, rx, ry, rz, col, mat = 1) {
+        lobe(cx, cy, cz, rx, ry, rz, col, mat = defaultMat) {
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : col;
-          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
         },
-        spine(nodes, col, mat = 1, stepsPerSeg = 26) {
+        spine(nodes, col, mat = defaultMat, stepsPerSeg = 26) {
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : null;
@@ -431,23 +443,23 @@ function createWorldPartBuilder(rigInstance) {
               rz,
             })),
             {
-              matKey: mat,
+              matKey: mat ?? defaultMat,
               stepsPerSeg,
               color: typeof col === 'number' ? col : 0x6b7c45,
               colorFn: fn,
             }
           );
         },
-        line(pts, col, r = 0, mat = 1) {
+        line(pts, col, r = 0, mat = defaultMat) {
           const localPts = pts.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
           const fn = typeof col === 'function'
             ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
             : col;
-          strand(g, localPts, fn, r, mat);
+          strand(g, localPts, fn, r, mat ?? defaultMat);
         },
       };
       drawFn(api);
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
     });
   };
 }
@@ -662,7 +674,7 @@ function buildGoblinEliteRig(id, ctx = {}) {
         b.lobe(0, 50, 0, 12.0, 7.4, 9.0, CLOTH_ARCANE);
         b.line([[-11, 57, 7], [10, 44, 9]], LEATHER_WARM, 1.8);
         for (const [vx, vy, vz] of [[-5, 53, 9], [0, 50, 10], [5, 47, 9]]) {
-          b.box(vx - 1, vy - 2, vz, vx + 1, vy + 2, vz + 2, 0xff7a2e, 'emissive_eye');
+          b.box(vx - 1, vy - 2, vz, vx + 1, vy + 2, vz + 2, 0xff7a2e, 'emissive_rune');
         }
         b.spine([[-8, 54, -10, 2.4], [8, 54, -10, 2.4]], BONE_AGED);
         b.spine([[-6, 47, -10, 2.2], [6, 47, -10, 2.2]], LEATHER_WARM);
@@ -884,7 +896,7 @@ function buildGoblinEliteRig(id, ctx = {}) {
           CLOTH_ARCANE
         );
         b.lobe(0, 75, 4, 8.6, 1.4, 6.2, BRONZE_WAR, 'forged_metal');
-        b.box(-1, 75, 8, 1, 80, 10, 0xff5e1a, 'emissive_eye');
+        b.box(-1, 75, 8, 1, 80, 10, 0xff5e1a, 'emissive_rune');
       } else if (specialty === 'shaman') {
         b.lobe(0, 77, 1, 9.4, 5.4, 9.6, BONE_AGED);
         b.spine(
@@ -925,7 +937,7 @@ function buildGoblinEliteRig(id, ctx = {}) {
         b.line([[0, 77, 8], [0, 92, 10]], IRON_CINDER, 1.6, 'forged_metal');
         b.line([[-4, 77, 7], [-6, 89, 8]], BRONZE_WAR, 1.4, 'forged_metal');
         b.line([[4, 77, 7], [6, 89, 8]], BRONZE_WAR, 1.4, 'forged_metal');
-        b.box(-1, 77, 9, 1, 81, 11, 0xff4d14, 'emissive_eye');
+        b.box(-1, 77, 9, 1, 81, 11, 0xff4d14, 'emissive_rune');
         for (const s of [-1, 1]) {
           b.spine(
             [
@@ -1256,8 +1268,8 @@ export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
     );
     g.box(10, 31, 10, 14, 37, 14, LEATHER_WARM);
     g.ellipsoid(12, 71, 13, 5.0, 4.6, 5.4, BONE_AGED);
-    g.box(10, 71, 17, 11, 72, 18, 0xff6a1a, 'emissive_eye');
-    g.box(13, 71, 17, 14, 72, 18, 0xff6a1a, 'emissive_eye');
+    g.box(10, 71, 17, 11, 72, 18, 0xff6a1a, 'emissive_rune');
+    g.box(13, 71, 17, 14, 72, 18, 0xff6a1a, 'emissive_rune');
     strand(g, [[8, 73, 12], [3, 78, 10], [2, 82, 13]], BONE_AGED, 1.4);
     strand(g, [[16, 73, 12], [21, 78, 10], [22, 82, 13]], BONE_AGED, 1.4);
     strand(g, [[7, 67, 12], [4, 58, 11]], FEATHER_TOTEM, 1.2);
@@ -1316,7 +1328,7 @@ export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
     for (const [x0, y0, z0, x1, y1, z1] of crownSpikes) {
       strand(g, [[x0, y0, z0], [x1, y1, z1]], BRONZE_WAR, 1.2, 'forged_metal');
     }
-    g.box(12, 6, 22, 14, 9, 24, 0xff5518, 'emissive_eye');
+    g.box(12, 6, 22, 14, 9, 24, 0xff5518, 'emissive_rune');
     sealBoneConnected(g, anchor[0], anchor[1], anchor[2], BRONZE_WAR);
   } else {
     return null;
@@ -1452,7 +1464,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 128,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'forged_metal', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'fur', 'forged_metal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

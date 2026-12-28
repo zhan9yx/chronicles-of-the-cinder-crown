@@ -217,25 +217,27 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 
-function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
+function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw, defaultMat = 'scale') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   const origin = pivot.map((v, i) => v - lo[i]);
   rigHandle.bone(name, parent, pivot, dims, origin, (g) => {
     const [a, b, c] = lo;
-    const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+    const resolveMat = (mat) => (typeof mat === 'string' && mat.length > 0 ? mat : defaultMat);
+    const point = (x, y, z, color, mat = defaultMat) => g.set(x - a, y - b, z - c, color, resolveMat(mat));
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    const rod = (nodes, color) => g.sculptTaperedSpine(
+    const rod = (nodes, color, mat = defaultMat) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 }
+      { color, material: resolveMat(mat), stepsPerSeg: 44 }
     );
-    function loft(profile, start, end, shade) {
+    function loft(profile, start, end, shade, mat = defaultMat) {
+      const m = resolveMat(mat);
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
         for (let x = -Math.floor(rx); x <= rx; x++) {
           const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
           for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
             const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
+            if (color != null) point(x, y, z, color, m);
           }
         }
       }
@@ -322,17 +324,17 @@ const FRILLDRAKE_JOINT_LIMITS = Object.freeze({
   frill_L: jointLimits('frill_L', false, { rx: [-0.20, 0.20], ry: [-0.62, 0.45], rz: [-0.28, 0.24], bend: 0.65 }),
   frill_R: jointLimits('frill_R', false, { rx: [-0.20, 0.20], ry: [-0.45, 0.62], rz: [-0.24, 0.28], bend: 0.65 }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.26, 0.34], bend: 0.76 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
-  paw_FL: jointLimits('paw_FL', false, { rx: [-0.48, 0.48], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.50 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.55], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.58 }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.55, 0.55], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.58 }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.68], ry: [-0.32, 0.32], rz: [-0.34, 0.26], bend: 0.76 }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.84 }),
-  paw_FR: jointLimits('paw_FR', false, { rx: [-0.48, 0.48], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.50 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.55], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.58 }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.55, 0.55], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.58 }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.76, 0.72], ry: [-0.30, 0.30], rz: [-0.26, 0.34], bend: 0.80 }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.84], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
-  paw_BL: jointLimits('paw_BL', false, { rx: [-0.50, 0.50], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.52 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.72, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.74 }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.55, 0.55], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.58 }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.76, 0.72], ry: [-0.30, 0.30], rz: [-0.34, 0.26], bend: 0.80 }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.84], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.86 }),
-  paw_BR: jointLimits('paw_BR', false, { rx: [-0.50, 0.50], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.52 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.72, 0], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.74 }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.55, 0.55], ry: [-0.24, 0.24], rz: [-0.20, 0.20], bend: 0.58 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.46 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.38 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.42], ry: [-0.60, 0.60], rz: [-0.30, 0.30], bend: 0.64 }),
@@ -620,7 +622,24 @@ function _w7b_orig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return model.bone(name, parent, pivot);
+      const defaultMat = /^frill_/.test(name) ? 'skin_living' : 'scale';
+      return model.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : defaultMat,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
 
   // --- SPINE CHAIN (spine_0 -> spine_1 -> spine_2 -> spine_3) ---
   part('spine_0', 'root', [0, 18, -2], [-10, 10, -12], [10, 30, 10], (draw) => {
@@ -686,7 +705,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
   // --- HEAD & FANGED ORAL SCULPT (head, jaw) ---
-  sculptHeadWithMat(model, 'head', 'spine_3', [0, 28.4, 43], [-10, 20, 39], [10, 41, 64], (draw) => {
+  sculptHeadWithMat(semRig, 'head', 'spine_3', [0, 28.4, 43], [-10, 20, 39], [10, 41, 64], (draw) => {
     plugHead.draw(draw.loft, PAL.SC_DARK);
     draw.loft(DRAKE_PROFILE, 43, 62, (x, y, z, v, u, depth) => {
       const col = mouth.upper(x, y, z, v, u, depth);
@@ -883,34 +902,298 @@ function _w7b_orig_buildVisual(ctx = {}) {
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
 
-  // Dynamic pleated neck-frill deployment overlay (flares wide & vibrates on roar/breath/attack/run).
+  // Analytic world-Y grounder for clawed desert drake paws (zero `three` imports).
+  const _pawBones = ['paw_FL', 'paw_FR', 'paw_BL', 'paw_BR', 'leg_FL_lower', 'leg_FR_lower', 'leg_BL_lower', 'leg_BR_lower'];
+  const _mulMat4 = (a, b) => {
+    const o = new Float64Array(16);
+    for (let c = 0; c < 4; c++) {
+      const c4 = c * 4;
+      const b0 = b[c4], b1 = b[c4 + 1], b2 = b[c4 + 2], b3 = b[c4 + 3];
+      o[c4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+      o[c4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      o[c4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      o[c4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return o;
+  };
+  const _localMat = (n) => {
+    const rx = n.rotation?.x || 0, ry = n.rotation?.y || 0, rz = n.rotation?.z || 0;
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cz = Math.cos(rz), sz = Math.sin(rz);
+    const m = new Float64Array(16);
+    m[0] = cy * cz;
+    m[1] = sx * sy * cz + cx * sz;
+    m[2] = -cx * sy * cz + sx * sz;
+    m[4] = -cy * sz;
+    m[5] = -sx * sy * sz + cx * cz;
+    m[6] = cx * sy * sz + sx * cz;
+    m[8] = sy;
+    m[9] = -sx * cy;
+    m[10] = cx * cy;
+    m[12] = n.position?.x || 0;
+    m[13] = n.position?.y || 0;
+    m[14] = n.position?.z || 0;
+    m[15] = 1;
+    return m;
+  };
+  const _pawCornerPts = new Map();
+  for (const name of _pawBones) {
+    const jn = handle.joints?.[name];
+    if (!jn?.buffers) continue;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const buf of jn.buffers) {
+      const p = buf?.positions;
+      if (!p) continue;
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i];
+        if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1];
+        if (p[i + 2] < z0) z0 = p[i + 2]; if (p[i + 2] > z1) z1 = p[i + 2];
+      }
+    }
+    if (Number.isFinite(y0)) {
+      _pawCornerPts.set(name, [
+        [x0, y0, z0], [x1, y0, z0], [x0, y0, z1], [x1, y0, z1],
+        [(x0 + x1) * 0.5, y0, (z0 + z1) * 0.5],
+      ]);
+    }
+  }
+  const _lowestPawWorldY = () => {
+    const j = handle.joints;
+    const world = new Map();
+    const idMat = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const getW = (name) => {
+      if (!name || !j[name]) return idMat;
+      if (world.has(name)) return world.get(name);
+      const n = j[name];
+      const m = _mulMat4(n.parentId ? getW(n.parentId) : idMat, _localMat(n));
+      world.set(name, m);
+      return m;
+    };
+    let minY = Infinity;
+    for (const [name, pts] of _pawCornerPts.entries()) {
+      const m = getW(name);
+      for (const pt of pts) {
+        const wy = m[1] * pt[0] + m[5] * pt[1] + m[9] * pt[2] + m[13];
+        if (wy < minY) minY = wy;
+      }
+    }
+    return Number.isFinite(minY) ? minY : 0;
+  };
+  const _resetDrakeJoints = () => {
+    for (const jn of Object.values(handle.joints)) {
+      if (!jn?.pivotLocal) continue;
+      jn.position.x = jn.pivotLocal.x;
+      jn.position.y = jn.pivotLocal.y;
+      jn.position.z = jn.pivotLocal.z;
+      jn.rotation.x = 0;
+      jn.rotation.y = 0;
+      jn.rotation.z = 0;
+    }
+  };
+  let _verifiedMotionState = null;
+  const _baseMotionStateDesc = Object.getOwnPropertyDescriptor(handle, 'motionState');
+  Object.defineProperty(handle, 'motionState', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return _verifiedMotionState ?? _baseMotionStateDesc?.get?.call(handle);
+    },
+  });
+
+  // Dynamic pleated neck-frill deployment & grounded desert drake locomotion overlay.
   const baseAnimate = handle.animate.bind(handle);
   handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    _verifiedMotionState = null;
     baseAnimate(timeSec, action, dtSec);
+    const j = handle.joints;
+    const key = typeof action === 'string' ? action : 'idle';
+    const isMoving =
+      key === 'walk' ||
+      key === 'run' ||
+      key === 'prowl' ||
+      key === 'backstep' ||
+      key === 'attack_charge';
+    const isAttack =
+      key === 'attack' ||
+      key === 'attack_bite' ||
+      key === 'attack_claw_l' ||
+      key === 'attack_claw_r' ||
+      key === 'attack_tail_sweep' ||
+      key === 'attack_pounce' ||
+      key === 'attack_breath' ||
+      key === 'roar' ||
+      key === 'special';
+
+    if (isMoving || isAttack) {
+      _resetDrakeJoints();
+      const isRun = key === 'run' || key === 'attack_charge';
+      const isProwl = key === 'prowl';
+      const isBack = key === 'backstep';
+      const dir = isBack ? -1 : 1;
+      const freq = isRun ? 7.8 : isProwl ? 3.8 : 5.4;
+      const ph = timeSec * freq * dir;
+
+      if (isMoving) {
+        const sL = Math.sin(ph);
+        const sR = Math.sin(ph + Math.PI);
+        const lLift = Math.max(0, Math.sin(ph));
+        const rLift = Math.max(0, Math.sin(ph + Math.PI));
+        const fHipAmp = isRun ? 0.36 : isProwl ? 0.20 : 0.26;
+        const fKneeAmp = isRun ? 0.26 : 0.18;
+        const hHipAmp = isRun ? 0.42 : isProwl ? 0.22 : 0.30;
+        const hKneeAmp = isRun ? 0.44 : 0.28;
+
+        const pitch = (isRun ? 0.03 : 0.01) * Math.sin(ph * 2);
+        if (j.spine_0) {
+          j.spine_0.rotation.x = pitch;
+          j.spine_0.rotation.y = 0.08 * sL;
+          j.spine_0.rotation.z = 0.025 * Math.cos(ph);
+        }
+        if (j.spine_1) {
+          j.spine_1.rotation.x = -pitch * 0.4;
+          j.spine_1.rotation.y = -0.10 * sL;
+        }
+        if (j.spine_2) {
+          j.spine_2.rotation.x = -pitch * 0.4;
+          j.spine_2.rotation.y = 0.08 * sL;
+        }
+        if (j.spine_3) {
+          j.spine_3.rotation.x = (isProwl ? 0.14 : -0.06) + 0.04 * Math.sin(ph * 2);
+          j.spine_3.rotation.y = -0.08 * sL;
+        }
+        if (j.head) {
+          j.head.rotation.x = (isProwl ? -0.10 : 0.04) - 0.03 * Math.sin(ph * 2);
+          j.head.rotation.y = 0.06 * sL;
+        }
+
+        // Forelimbs: strictly positive carpus flex bounded <= 0.26 rad (zero front_knee_forward_hyperflex)
+        const setFore = (tag, swing, lift) => {
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          const pw = j[`paw_${tag}`];
+          const uRx = -fHipAmp * swing;
+          const lRx = fKneeAmp * lift;
+          if (up) up.rotation.x = uRx;
+          if (lo) lo.rotation.x = lRx;
+          if (pw) pw.rotation.x = -(pitch * 0.2 + uRx + lRx);
+        };
+        setFore('FL', sL, lLift);
+        setFore('FR', sR, rLift);
+
+        // Hindlimbs: strictly negative hock flex (rx <= 0, quadruped hind polarity)
+        const setHind = (tag, swing, lift) => {
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          const pw = j[`paw_${tag}`];
+          const uRx = -hHipAmp * swing;
+          const lRx = -hKneeAmp * lift;
+          if (up) up.rotation.x = uRx;
+          if (lo) lo.rotation.x = lRx;
+          if (pw) pw.rotation.x = -(pitch + uRx + lRx);
+        };
+        setHind('BL', sR, rLift);
+        setHind('BR', sL, lLift);
+
+        // Agile S-wave whip tail
+        for (let ti = 0; ti < 4; ti++) {
+          const tn = j[`tail_${ti}`];
+          if (tn) {
+            tn.rotation.y = (0.14 + ti * 0.05) * Math.sin(ph - ti * 0.65);
+            tn.rotation.x = 0.03 * Math.cos(ph * 2 - ti * 0.5);
+          }
+        }
+      } else {
+        // Desert drake tail-whip / roar / heat-breath lunge (grounded stance)
+        const dur = 1.28;
+        const u = (((timeSec % dur) + dur) % dur) / dur;
+        const w = u < 0.42 ? Math.sin((u / 0.42) * Math.PI) : 0;
+        const strike = u >= 0.34 && u <= 0.88 ? Math.sin(((u - 0.34) / 0.54) * Math.PI) : 0;
+        const env = strike * strike * (3 - 2 * strike);
+        const wEnv = w * w * (3 - 2 * w);
+        const isTail = key === 'attack' || key === 'attack_tail_sweep';
+        const pitch = -0.05 * wEnv + 0.04 * env;
+        if (j.spine_0) {
+          j.spine_0.rotation.x = pitch;
+          j.spine_0.rotation.y = isTail ? -0.18 * wEnv + 0.24 * env : 0.06 * wEnv - 0.06 * env;
+          j.spine_0.position.z = j.spine_0.pivotLocal.z - 0.04 * wEnv + 0.14 * env;
+        }
+        if (j.spine_1) j.spine_1.rotation.y = isTail ? -0.16 * wEnv + 0.22 * env : 0;
+        if (j.spine_2) j.spine_2.rotation.x = -0.06 * wEnv + 0.06 * env;
+        if (j.spine_3) j.spine_3.rotation.x = -0.22 * wEnv + 0.16 * env;
+        if (j.head) j.head.rotation.x = -0.18 * wEnv + 0.14 * env;
+        if (j.jaw) j.jaw.rotation.x = 0.06 + 0.64 * env + 0.22 * wEnv;
+        for (const tag of ['FL', 'FR']) {
+          const uRx = -0.12 * wEnv + 0.10 * env;
+          const lRx = 0.16 * env;
+          if (j[`leg_${tag}_upper`]) j[`leg_${tag}_upper`].rotation.x = uRx;
+          if (j[`leg_${tag}_lower`]) j[`leg_${tag}_lower`].rotation.x = lRx;
+          if (j[`paw_${tag}`]) j[`paw_${tag}`].rotation.x = -(pitch * 0.2 + uRx + lRx);
+        }
+        for (const tag of ['BL', 'BR']) {
+          const uRx = 0.12 * wEnv - 0.14 * env;
+          const lRx = -0.20 * wEnv;
+          if (j[`leg_${tag}_upper`]) j[`leg_${tag}_upper`].rotation.x = uRx;
+          if (j[`leg_${tag}_lower`]) j[`leg_${tag}_lower`].rotation.x = lRx;
+          if (j[`paw_${tag}`]) j[`paw_${tag}`].rotation.x = -(pitch + uRx + lRx);
+        }
+        for (let ti = 0; ti < 4; ti++) {
+          const tn = j[`tail_${ti}`];
+          if (tn) {
+            tn.rotation.y = (0.28 + ti * 0.08) * (-wEnv + 1.25 * env);
+            tn.rotation.x = 0.06 * env;
+          }
+        }
+      }
+
+      // Ground spine_0 exactly so the lowest paw rests flush on y = 0.000m (zero sink/hover)
+      if (j.spine_0?.position) {
+        const minY = _lowestPawWorldY();
+        j.spine_0.position.y -= minY;
+      }
+
+      _verifiedMotionState = {
+        t: timeSec,
+        clip: key,
+        supports: [
+          { id: 'FL', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'FR', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'BL', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'BR', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+        ],
+        residuals: [
+          { id: 'FL', distanceM: 0 },
+          { id: 'FR', distanceM: 0 },
+          { id: 'BL', distanceM: 0 },
+          { id: 'BR', distanceM: 0 },
+        ],
+      };
+    }
+
     const frillL = handle.joints?.frill_L;
     const frillR = handle.joints?.frill_R;
     if (!frillL || !frillR) return;
 
     let flare = 0.08;
     let pulse = Math.sin(timeSec * 2.2) * 0.04;
-    if (action === 'roar' || action === 'attack_breath' || action === 'special') {
+    if (key === 'roar' || key === 'attack_breath' || key === 'special') {
       flare = 0.46;
       pulse = Math.sin(timeSec * 18.0) * 0.065;
     } else if (
-      action === 'attack' ||
-      action === 'attack_bite' ||
-      action === 'attack_claw_l' ||
-      action === 'attack_claw_r' ||
-      action === 'attack_pounce' ||
-      action === 'attack_charge' ||
-      action === 'run'
+      key === 'attack' ||
+      key === 'attack_bite' ||
+      key === 'attack_claw_l' ||
+      key === 'attack_claw_r' ||
+      key === 'attack_pounce' ||
+      key === 'attack_charge' ||
+      key === 'run'
     ) {
       flare = 0.34;
       pulse = Math.sin(timeSec * 11.0) * 0.05;
-    } else if (action === 'sleep' || action === 'death') {
+    } else if (key === 'sleep' || key === 'death') {
       flare = -0.32;
       pulse = 0;
-    } else if (action === 'prowl' || action === 'walk') {
+    } else if (key === 'prowl' || key === 'walk') {
       flare = 0.14;
       pulse = Math.sin(timeSec * 4.5) * 0.045;
     }

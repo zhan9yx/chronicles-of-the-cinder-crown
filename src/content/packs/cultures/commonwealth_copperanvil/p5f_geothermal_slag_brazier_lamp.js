@@ -142,13 +142,23 @@ export const atomicSpec = Object.freeze({
 // DETERMINISTIC VOXEL SCULPTING HELPERS
 // =============================================================================
 
-function setPainted(g, x, y, z, surface, baseHex, mat = 'default') {
-    if (x < 0 || y < 0 || z < 0 || x >= g.dimX || y >= g.dimY || z >= g.dimZ) return;
-    g.set(x, y, z, paint(surface, baseHex)(x, y, z), mat);
+function resolveCanonicalMat(surface, mat) {
+    if (mat && mat !== 'default') return mat;
+    if (surface === 'metal') return 'forged_metal';
+    if (surface === 'ashlar' || surface === 'tile' || surface === 'stone' || surface === 'iron' || surface === 'brass' || surface === 'timber') {
+        return surface;
+    }
+    return 'stone';
 }
 
-function fillPaintedBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, mat = 'default') {
+function setPainted(g, x, y, z, surface, baseHex, mat = null) {
+    if (x < 0 || y < 0 || z < 0 || x >= g.dimX || y >= g.dimY || z >= g.dimZ) return;
+    g.set(x, y, z, paint(surface, baseHex)(x, y, z), resolveCanonicalMat(surface, mat));
+}
+
+function fillPaintedBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, mat = null) {
     const painter = paint(surface, baseHex);
+    const resolvedMat = resolveCanonicalMat(surface, mat);
     const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
     const ix1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const iy0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -158,7 +168,7 @@ function fillPaintedBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, mat = 'defa
     for (let y = iy0; y <= iy1; y++) {
         for (let z = iz0; z <= iz1; z++) {
             for (let x = ix0; x <= ix1; x++) {
-                g.set(x, y, z, painter(x, y, z), mat);
+                g.set(x, y, z, painter(x, y, z), resolvedMat);
             }
         }
     }
@@ -181,7 +191,7 @@ function buildBasaltDwarvenRuneBase(g, isLod1) {
                 const isRim = Math.abs(dx) === rad || Math.abs(dz) === rad || (Math.abs(dx) + Math.abs(dz)) >= cut - 1;
                 const isJoint = !isLod1 && (y === 3 || (Math.abs(dx) % 7 === 0 && y === 6));
                 const hex = isJoint ? PALETTE.basaltJoint : (isRim && y >= 5 ? PALETTE.basaltLight : (y % 2 === 0 ? PALETTE.basaltDeep : PALETTE.basaltMid));
-                setPainted(g, CX + dx, y, CZ + dz, 'ashlar', hex, 'default');
+                setPainted(g, CX + dx, y, CZ + dz, 'ashlar', hex, 'ashlar');
             }
         }
     }
@@ -199,7 +209,7 @@ function buildBasaltDwarvenRuneBase(g, isLod1) {
                 if (!inOctagon(dx, dz, 16, 22)) continue;
                 const isCornerTrim = Math.abs(dx) + Math.abs(dz) >= 21 && (y === 8 || y === 19);
                 const hex = isCornerTrim ? PALETTE.basaltLight : (y % 4 === 0 ? PALETTE.basaltDeep : PALETTE.basaltMid);
-                setPainted(g, CX + dx, y, CZ + dz, 'ashlar', hex, 'default');
+                setPainted(g, CX + dx, y, CZ + dz, 'ashlar', hex, 'ashlar');
             }
         }
     }
@@ -237,7 +247,7 @@ function buildBasaltDwarvenRuneBase(g, isLod1) {
                     CZ + dz,
                     isBrass ? 'metal' : 'ashlar',
                     isBrass ? PALETTE.brassGold : PALETTE.basaltLight,
-                    isBrass ? 'forged_metal' : 'default',
+                    isBrass ? 'forged_metal' : 'ashlar',
                 );
             }
         }
@@ -315,7 +325,7 @@ function buildBrassGrilleBrazierAndSlagCore(g) {
     for (let dz = -11; dz <= 11; dz++) {
         for (let dx = -11; dx <= 11; dx++) {
             if (Math.hypot(dx, dz) <= 11.2) {
-                setPainted(g, CX + dx, 62, CZ + dz, 'ashlar', PALETTE.slagCrust, 'default');
+                setPainted(g, CX + dx, 62, CZ + dz, 'ashlar', PALETTE.slagCrust, 'stone');
             }
         }
     }
@@ -331,7 +341,7 @@ function buildBrassGrilleBrazierAndSlagCore(g) {
                 // Dark slag crust flakes only near very bottom outer rim; vivid glowing magma core everywhere else
                 const isCrust = y <= 65 && r >= 8.2 && ((dx + dz + y) % 3 === 0);
                 if (isCrust) {
-                    setPainted(g, CX + dx, y, CZ + dz, 'ashlar', PALETTE.slagCrust, 'default');
+                    setPainted(g, CX + dx, y, CZ + dz, 'ashlar', PALETTE.slagCrust, 'stone');
                 } else {
                     const glowHex = (y >= 73 && r <= 5.5)
                         ? PALETTE.emberCore

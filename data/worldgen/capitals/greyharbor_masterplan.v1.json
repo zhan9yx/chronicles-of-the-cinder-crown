@@ -1462,7 +1462,7 @@
       "footprintM": [
         12.875,
         9,
-        10.25
+        10.1875
       ],
       "streetFrontageEdge": "road_west_wharf_promenade",
       "frontageSide": "east",
@@ -1680,7 +1680,7 @@
       "footprintM": [
         12.875,
         9,
-        10.25
+        10.1875
       ],
       "streetFrontageEdge": "road_east_customs_quay",
       "frontageSide": "west",
@@ -1786,8 +1786,8 @@
       ],
       "yawDeg": 0,
       "footprintM": [
-        10.9375,
-        7.8125,
+        11,
+        8.125,
         11.5625
       ],
       "streetFrontageEdge": "road_commercial_boulevard",
@@ -1948,9 +1948,9 @@
       ],
       "yawDeg": 0,
       "footprintM": [
-        10.6875,
-        9.0625,
-        11.1875
+        10.625,
+        8.8125,
+        11.4375
       ],
       "streetFrontageEdge": "road_commercial_boulevard",
       "frontageSide": "south",
@@ -2003,7 +2003,7 @@
       "yawDeg": 0,
       "footprintM": [
         9.9375,
-        8.625,
+        8.6875,
         11.75
       ],
       "streetFrontageEdge": "road_commercial_boulevard",
@@ -2813,7 +2813,7 @@
       "yawDeg": 180,
       "footprintM": [
         10.6875,
-        9.5625,
+        10.125,
         10.875
       ],
       "streetFrontageEdge": "road_commercial_boulevard",
@@ -3381,9 +3381,9 @@
       ],
       "yawDeg": 90,
       "footprintM": [
-        10.3125,
-        7.9375,
-        9.1875
+        11,
+        8.3125,
+        9.5625
       ],
       "streetFrontageEdge": "road_hydromill_gorge_way",
       "frontageSide": "east",
@@ -3572,9 +3572,9 @@
       ],
       "yawDeg": 0,
       "footprintM": [
-        10.1875,
-        9.1875,
-        11.6875
+        10.125,
+        9.375,
+        11.4375
       ],
       "streetFrontageEdge": "road_guild_terrace_boulevard",
       "frontageSide": "south",
@@ -3655,7 +3655,7 @@
       "footprintM": [
         10.4375,
         8.75,
-        9.6875
+        9.8125
       ],
       "streetFrontageEdge": "road_guild_terrace_boulevard",
       "frontageSide": "north",
@@ -3984,7 +3984,7 @@
       "yawDeg": 0,
       "footprintM": [
         10.875,
-        8,
+        7.9375,
         9.6875
       ],
       "streetFrontageEdge": "road_rampart_to_acropolis_ascent",

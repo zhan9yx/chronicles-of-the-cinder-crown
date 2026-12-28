@@ -259,7 +259,272 @@ const SPELL_KEYWORDS_SET = new Set([
   'poison_spray',
   'acid_splash',
   'fog_cloud',
+  'water_surge',
+  'hydro_orb',
+  'tidal_wave',
+  'earth_tremor',
+  'stone_spike',
+  'gale_push',
+  'wind_gust',
 ]);
+
+/**
+ * Canonical 14 physical & hybrid combat_set presentation profiles aligned 1:1 with
+ * Godot SeedCombatEcologyLoop.WEAPON_CLASS_COMBAT_PROFILES and CombatVfxActors.
+ */
+export const CANONICAL_COMBAT_SET_IDS = Object.freeze([
+  '1h_sword',
+  'sword_shield',
+  '2h_greatsword',
+  '2h_hammer',
+  'polearm_spear',
+  '1h_axe',
+  'dagger_dual',
+  'bow_ranged',
+  'magic_staff',
+  'staff_melee',
+  'magic_wand',
+  'magic_hands',
+  'hybrid_spellsword',
+  'unarmed',
+]);
+
+export const COMBAT_SET_PRESENTATION_PROFILES = Object.freeze({
+  '1h_sword': Object.freeze({
+    combatSetId: '1h_sword',
+    actionCategory: 'melee_attack',
+    animPose: 'melee_slash',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'blade_slash',
+    vfxCue: 'steel_slash_arc',
+    godotActorKind: 'slash_arc',
+    audioCue: 'sword_swing',
+  }),
+  sword_shield: Object.freeze({
+    combatSetId: 'sword_shield',
+    actionCategory: 'melee_attack',
+    animPose: 'sword_shield_slash',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'blade_slash',
+    vfxCue: 'steel_slash_arc',
+    godotActorKind: 'slash_arc',
+    guardActorKind: 'parry_dome',
+    bashActorKind: 'shield_bash',
+    audioCue: 'sword_swing',
+  }),
+  '2h_greatsword': Object.freeze({
+    combatSetId: '2h_greatsword',
+    actionCategory: 'melee_attack',
+    animPose: 'heavy_overhead_cleave',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'heavy_cleave',
+    vfxCue: 'heavy_cleave_arc',
+    godotActorKind: 'heavy_cleave',
+    audioCue: 'heavy_swing',
+  }),
+  '2h_hammer': Object.freeze({
+    combatSetId: '2h_hammer',
+    actionCategory: 'melee_attack',
+    animPose: 'blunt_crush_swing',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'blunt_slam',
+    vfxCue: 'blunt_shock_ring',
+    godotActorKind: 'overhead_slam',
+    audioCue: 'heavy_swing',
+  }),
+  polearm_spear: Object.freeze({
+    combatSetId: 'polearm_spear',
+    actionCategory: 'melee_attack',
+    animPose: 'piercing_lunge_thrust',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'piercing_thrust',
+    vfxCue: 'piercing_thrust_streak',
+    godotActorKind: 'thrust_lance',
+    audioCue: 'thrust_whoosh',
+  }),
+  '1h_axe': Object.freeze({
+    combatSetId: '1h_axe',
+    actionCategory: 'melee_attack',
+    animPose: 'heavy_chop_cleave',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'heavy_cleave',
+    vfxCue: 'axe_cleave_arc',
+    godotActorKind: 'heavy_cleave',
+    audioCue: 'heavy_swing',
+  }),
+  dagger_dual: Object.freeze({
+    combatSetId: 'dagger_dual',
+    actionCategory: 'melee_attack',
+    animPose: 'dual_flurry_cross',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'piercing_thrust',
+    vfxCue: 'dual_flurry_x_arc',
+    godotActorKind: 'dual_flurry_x',
+    audioCue: 'dagger_slash',
+  }),
+  bow_ranged: Object.freeze({
+    combatSetId: 'bow_ranged',
+    actionCategory: 'ranged_attack',
+    animPose: 'shoot_bow_release',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'ranged_arrow',
+    vfxCue: 'bow_arrow_streak',
+    godotActorKind: 'bow_trail',
+    crossbowActorKind: 'bolt_streak',
+    audioCue: 'bow_string_release',
+  }),
+  magic_staff: Object.freeze({
+    combatSetId: 'magic_staff',
+    actionCategory: 'spell',
+    animPose: 'cast_arcane_weave',
+    vfxSchoolId: 'arcane_astral',
+    vfxVariant: 'spell_arcane',
+    vfxCue: 'astral_sigil_bolt',
+    godotActorKind: 'spell_orb',
+    audioCue: 'spell_arcane_cast',
+  }),
+  staff_melee: Object.freeze({
+    combatSetId: 'staff_melee',
+    actionCategory: 'melee_attack',
+    animPose: 'quarterstaff_sweep',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'blunt_slam',
+    vfxCue: 'staff_sweep_arc',
+    godotActorKind: 'slash_arc',
+    audioCue: 'heavy_swing',
+  }),
+  magic_wand: Object.freeze({
+    combatSetId: 'magic_wand',
+    actionCategory: 'spell',
+    animPose: 'cast_wand_flick',
+    vfxSchoolId: 'arcane_astral',
+    vfxVariant: 'spell_arcane',
+    vfxCue: 'wand_arcane_bolt',
+    godotActorKind: 'spell_beam',
+    audioCue: 'spell_arcane_cast',
+  }),
+  magic_hands: Object.freeze({
+    combatSetId: 'magic_hands',
+    actionCategory: 'spell',
+    animPose: 'cast_hand_channel',
+    vfxSchoolId: 'arcane_astral',
+    vfxVariant: 'spell_arcane',
+    vfxCue: 'astral_sigil_bolt',
+    godotActorKind: 'spell_orb',
+    audioCue: 'spell_charge',
+  }),
+  hybrid_spellsword: Object.freeze({
+    combatSetId: 'hybrid_spellsword',
+    actionCategory: 'melee_attack',
+    animPose: 'spellsword_imbued_slash',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'blade_slash',
+    vfxCue: 'imbued_slash_arc',
+    godotActorKind: 'slash_arc',
+    audioCue: 'sword_swing',
+  }),
+  unarmed: Object.freeze({
+    combatSetId: 'unarmed',
+    actionCategory: 'melee_attack',
+    animPose: 'blunt_crush_swing',
+    vfxSchoolId: 'martial_steel',
+    vfxVariant: 'blunt_slam',
+    vfxCue: 'unarmed_shock_ring',
+    godotActorKind: 'shield_bash',
+    audioCue: 'hit_impact',
+  }),
+});
+
+/**
+ * Canonical 9 magic spell schools (preserving the 8 canonical VFX_SCHOOLS while
+ * exposing explicit `water_hydro` and `earth_gale` sub-signatures for JS/Godot parity).
+ */
+export const CANONICAL_NINE_SPELL_SCHOOL_IDS = Object.freeze([
+  'fire',
+  'frost',
+  'lightning',
+  'water',
+  'arcane',
+  'earth',
+  'nature',
+  'shadow',
+  'holy',
+]);
+
+export const CANONICAL_NINE_SPELL_SCHOOLS = Object.freeze({
+  fire: Object.freeze({
+    schoolId: 'fire',
+    vfxSchoolId: 'fire_cinder',
+    vfxSubSchoolId: 'fire_cinder',
+    defaultDelivery: 'projectile',
+    godotActorKind: 'spell_orb',
+    audioCue: 'spell_fire',
+  }),
+  frost: Object.freeze({
+    schoolId: 'frost',
+    vfxSchoolId: 'frost_glacier',
+    vfxSubSchoolId: 'frost_glacier',
+    defaultDelivery: 'cone',
+    godotActorKind: 'spell_cone',
+    audioCue: 'spell_ice',
+  }),
+  lightning: Object.freeze({
+    schoolId: 'lightning',
+    vfxSchoolId: 'storm_lightning',
+    vfxSubSchoolId: 'storm_lightning',
+    defaultDelivery: 'beam_chain',
+    godotActorKind: 'spell_lightning_chain',
+    audioCue: 'spell_lightning',
+  }),
+  water: Object.freeze({
+    schoolId: 'water',
+    vfxSchoolId: 'frost_glacier',
+    vfxSubSchoolId: 'water_hydro',
+    defaultDelivery: 'projectile',
+    godotActorKind: 'spell_orb',
+    audioCue: 'spell_water',
+  }),
+  arcane: Object.freeze({
+    schoolId: 'arcane',
+    vfxSchoolId: 'arcane_astral',
+    vfxSubSchoolId: 'arcane_astral',
+    defaultDelivery: 'beam_chain',
+    godotActorKind: 'spell_beam',
+    audioCue: 'spell_arcane',
+  }),
+  earth: Object.freeze({
+    schoolId: 'earth',
+    vfxSchoolId: 'nature_sylvan',
+    vfxSubSchoolId: 'earth_gale',
+    defaultDelivery: 'zone',
+    godotActorKind: 'spell_zone',
+    audioCue: 'spell_earth',
+  }),
+  nature: Object.freeze({
+    schoolId: 'nature',
+    vfxSchoolId: 'nature_sylvan',
+    vfxSubSchoolId: 'nature_sylvan',
+    defaultDelivery: 'heal_aura',
+    godotActorKind: 'spell_nova',
+    audioCue: 'spell_nature',
+  }),
+  shadow: Object.freeze({
+    schoolId: 'shadow',
+    vfxSchoolId: 'shadow_necrotic',
+    vfxSubSchoolId: 'shadow_necrotic',
+    defaultDelivery: 'nova',
+    godotActorKind: 'spell_nova',
+    audioCue: 'spell_shadow',
+  }),
+  holy: Object.freeze({
+    schoolId: 'holy',
+    vfxSchoolId: 'radiant_holy',
+    vfxSubSchoolId: 'radiant_holy',
+    defaultDelivery: 'pillar',
+    godotActorKind: 'spell_pillar',
+    audioCue: 'spell_holy',
+  }),
+});
 
 const RANGED_WEAPON_FAMILIES = new Set([
   'bow',
@@ -321,7 +586,8 @@ export function resolveActionPresentationSignature(descriptor = {}) {
   const actionId = normalizeToken(descriptor.actionId);
   const rawCat = normalizeToken(descriptor.actionCategory || descriptor.category);
   const weaponFamily = normalizeToken(descriptor.weaponFamily || descriptor.weaponType);
-  const spellSchool = normalizeToken(descriptor.spellSchool || descriptor.school);
+  const combatSetId = normalizeToken(descriptor.combatSet || descriptor.combatSetId);
+  const spellSchool = normalizeToken(descriptor.spellSchool || descriptor.school || descriptor.element);
   const damageType = normalizeToken(descriptor.damageType);
 
   const isMovement =
@@ -338,32 +604,122 @@ export function resolveActionPresentationSignature(descriptor = {}) {
       actionCategory: 'movement',
       animPose: isDash ? 'locomotion_sprint' : 'locomotion_tactical_move',
       vfxSchoolId: null,
+      vfxSubSchoolId: null,
+      canonicalSpellSchool: null,
       vfxVariant: 'footstep',
       vfxCue: 'footstep_dust',
+      godotActorKind: null,
       audioCue: isDash ? 'footstep_sprint' : 'footstep_move',
       isFakeMeleeFallback: false,
     });
   }
 
+  const isSpellCombatSet =
+    combatSetId === 'magic_staff' || combatSetId === 'magic_wand' || combatSetId === 'magic_hands';
+
   const isSpell =
     rawCat === 'spell' ||
     rawCat === 'cantrip' ||
     rawCat === 'magic' ||
+    isSpellCombatSet ||
     Boolean(spellSchool) ||
     SPELL_KEYWORDS_SET.has(actionId) ||
-    ['fire', 'cold', 'frost', 'lightning', 'thunder', 'necrotic', 'radiant', 'force', 'acid', 'psychic'].includes(
-      damageType
-    ) && !weaponFamily;
+    ([
+      'fire',
+      'cold',
+      'frost',
+      'water',
+      'hydro',
+      'earth',
+      'wind',
+      'gale',
+      'lightning',
+      'thunder',
+      'necrotic',
+      'radiant',
+      'force',
+      'acid',
+      'psychic',
+    ].includes(damageType) &&
+      !weaponFamily &&
+      !combatSetId);
 
   if (isSpell) {
+    // 1. Water / Hydro sub-signature (maps to canonical frost_glacier in 8-school table + water_hydro sub-signature)
+    if (
+      actionId.includes('water') ||
+      actionId.includes('hydro') ||
+      actionId.includes('tidal') ||
+      actionId.includes('aqua') ||
+      actionId.includes('nautilus') ||
+      spellSchool.includes('water') ||
+      spellSchool.includes('hydro') ||
+      damageType === 'water' ||
+      damageType === 'hydro'
+    ) {
+      return Object.freeze({
+        actionCategory: 'spell',
+        animPose: 'cast_hydro_surge',
+        vfxSchoolId: 'frost_glacier',
+        vfxSubSchoolId: 'water_hydro',
+        canonicalSpellSchool: 'water',
+        vfxVariant: 'spell_water',
+        vfxCue: 'hydro_surge_orb',
+        godotActorKind: 'spell_orb',
+        audioCue: 'spell_water',
+        isFakeMeleeFallback: false,
+      });
+    }
+    // 2. Earth / Gale / Wind sub-signature (maps to canonical nature_sylvan in 8-school table + earth_gale sub-signature)
+    if (
+      actionId.includes('earth') ||
+      actionId.includes('stone') ||
+      actionId.includes('quake') ||
+      actionId.includes('tremor') ||
+      actionId.includes('seismic') ||
+      actionId.includes('gale') ||
+      actionId.includes('wind') ||
+      actionId.includes('gust') ||
+      spellSchool.includes('earth') ||
+      spellSchool.includes('wind') ||
+      spellSchool.includes('gale') ||
+      damageType === 'earth' ||
+      damageType === 'wind' ||
+      damageType === 'gale'
+    ) {
+      const isWind =
+        actionId.includes('wind') ||
+        actionId.includes('gale') ||
+        actionId.includes('gust') ||
+        spellSchool.includes('wind') ||
+        spellSchool.includes('gale') ||
+        damageType === 'wind' ||
+        damageType === 'gale';
+      return Object.freeze({
+        actionCategory: 'spell',
+        animPose: isWind ? 'cast_gale_cone' : 'cast_earth_tremor',
+        vfxSchoolId: 'nature_sylvan',
+        vfxSubSchoolId: 'earth_gale',
+        canonicalSpellSchool: 'earth',
+        vfxVariant: isWind ? 'spell_gale' : 'spell_earth',
+        vfxCue: isWind ? 'gale_tempest_cone' : 'earth_seismic_zone',
+        godotActorKind: isWind ? 'spell_cone' : 'spell_zone',
+        audioCue: 'spell_earth',
+        isFakeMeleeFallback: false,
+      });
+    }
+    // 3. Nature / Sylvan / Poison / Grease
     if (
       actionId.includes('grease') ||
       actionId.includes('oil') ||
       actionId.includes('entangle') ||
       actionId.includes('vine') ||
       actionId.includes('poison') ||
+      actionId.includes('venom') ||
       actionId.includes('acid') ||
       spellSchool.includes('nature') ||
+      spellSchool.includes('poison') ||
+      spellSchool.includes('venom') ||
       spellSchool.includes('conjuration_ground') ||
       damageType === 'poison' ||
       damageType === 'acid'
@@ -373,12 +729,16 @@ export function resolveActionPresentationSignature(descriptor = {}) {
         actionCategory: 'spell',
         animPose: 'cast_conjure_ground',
         vfxSchoolId: 'nature_sylvan',
+        vfxSubSchoolId: 'nature_sylvan',
+        canonicalSpellSchool: 'nature',
         vfxVariant: isGrease ? 'grease_slick' : 'sylvan_conjure',
         vfxCue: isGrease ? 'grease_slick_conjure' : 'sylvan_thorn_surge',
+        godotActorKind: isGrease ? 'spell_zone' : 'spell_nova',
         audioCue: isGrease ? 'spell_grease_splash' : 'spell_nature_cast',
         isFakeMeleeFallback: false,
       });
     }
+    // 4. Fire / Cinder
     if (
       actionId.includes('fire') ||
       actionId.includes('burn') ||
@@ -391,36 +751,47 @@ export function resolveActionPresentationSignature(descriptor = {}) {
         actionCategory: 'spell',
         animPose: 'cast_evocation_hurl',
         vfxSchoolId: 'fire_cinder',
+        vfxSubSchoolId: 'fire_cinder',
+        canonicalSpellSchool: 'fire',
         vfxVariant: 'spell_fire',
         vfxCue: 'cinder_fire_burst',
+        godotActorKind: 'spell_orb',
         audioCue: 'spell_fire_cast',
         isFakeMeleeFallback: false,
       });
     }
+    // 5. Frost / Glacier
     if (
       actionId.includes('frost') ||
       actionId.includes('ice') ||
       actionId.includes('cold') ||
       actionId.includes('glacial') ||
       spellSchool.includes('frost') ||
-      damageType.includes('cold')
+      spellSchool.includes('ice') ||
+      damageType.includes('cold') ||
+      damageType.includes('frost')
     ) {
       return Object.freeze({
         actionCategory: 'spell',
         animPose: 'cast_frost_channel',
         vfxSchoolId: 'frost_glacier',
+        vfxSubSchoolId: 'frost_glacier',
+        canonicalSpellSchool: 'frost',
         vfxVariant: 'spell_frost',
         vfxCue: 'glacier_shard_burst',
+        godotActorKind: 'spell_cone',
         audioCue: 'spell_frost_cast',
         isFakeMeleeFallback: false,
       });
     }
+    // 6. Lightning / Storm
     if (
       actionId.includes('lightning') ||
       actionId.includes('thunder') ||
       actionId.includes('shock') ||
       actionId.includes('storm') ||
       spellSchool.includes('storm') ||
+      spellSchool.includes('lightning') ||
       damageType.includes('lightning') ||
       damageType.includes('thunder')
     ) {
@@ -428,12 +799,16 @@ export function resolveActionPresentationSignature(descriptor = {}) {
         actionCategory: 'spell',
         animPose: 'cast_storm_arc',
         vfxSchoolId: 'storm_lightning',
+        vfxSubSchoolId: 'storm_lightning',
+        canonicalSpellSchool: 'lightning',
         vfxVariant: 'spell_storm',
         vfxCue: 'storm_arc_strike',
+        godotActorKind: 'spell_lightning_chain',
         audioCue: 'spell_lightning_cast',
         isFakeMeleeFallback: false,
       });
     }
+    // 7. Shadow / Necrotic
     if (
       actionId.includes('dark') ||
       actionId.includes('shadow') ||
@@ -442,6 +817,7 @@ export function resolveActionPresentationSignature(descriptor = {}) {
       actionId.includes('hex') ||
       actionId.includes('chill') ||
       spellSchool.includes('necromancy') ||
+      spellSchool.includes('necrotic') ||
       spellSchool.includes('shadow') ||
       damageType.includes('necrotic')
     ) {
@@ -449,40 +825,109 @@ export function resolveActionPresentationSignature(descriptor = {}) {
         actionCategory: 'spell',
         animPose: 'cast_shadow_domain',
         vfxSchoolId: 'shadow_necrotic',
+        vfxSubSchoolId: 'shadow_necrotic',
+        canonicalSpellSchool: 'shadow',
         vfxVariant: 'spell_shadow',
         vfxCue: 'umbral_miasma_pulse',
+        godotActorKind: 'spell_nova',
         audioCue: 'spell_shadow_cast',
         isFakeMeleeFallback: false,
       });
     }
+    // 8. Holy / Radiant / Healing Prayer
     if (
       actionId.includes('heal') ||
       actionId.includes('cure') ||
       actionId.includes('radiant') ||
+      actionId.includes('holy') ||
       actionId.includes('guiding') ||
       actionId.includes('sacred') ||
       actionId.includes('bless') ||
       spellSchool.includes('radiant') ||
+      spellSchool.includes('holy') ||
       spellSchool.includes('divine') ||
+      spellSchool.includes('heal') ||
       damageType.includes('radiant')
     ) {
       return Object.freeze({
         actionCategory: 'spell',
         animPose: 'cast_divine_prayer',
         vfxSchoolId: 'radiant_holy',
+        vfxSubSchoolId: 'radiant_holy',
+        canonicalSpellSchool: 'holy',
         vfxVariant: 'spell_radiant',
         vfxCue: 'radiant_grace_pillar',
+        godotActorKind: 'spell_pillar',
         audioCue: 'spell_radiant_cast',
         isFakeMeleeFallback: false,
       });
     }
+    // 9. Arcane / Force (also covers magic_wand / magic_staff / magic_hands default)
+    const wandOrHands = combatSetId === 'magic_wand' ? 'spell_beam' : 'spell_orb';
     return Object.freeze({
       actionCategory: 'spell',
-      animPose: 'cast_arcane_weave',
+      animPose: combatSetId === 'magic_wand' ? 'cast_wand_flick' : 'cast_arcane_weave',
       vfxSchoolId: 'arcane_astral',
+      vfxSubSchoolId: 'arcane_astral',
+      canonicalSpellSchool: 'arcane',
       vfxVariant: 'spell_arcane',
       vfxCue: 'astral_sigil_bolt',
+      godotActorKind: wandOrHands,
       audioCue: 'spell_arcane_cast',
+      isFakeMeleeFallback: false,
+    });
+  }
+
+  // Direct physical combat_set resolution across all 14 canonical combat sets
+  if (combatSetId && COMBAT_SET_PRESENTATION_PROFILES[combatSetId]) {
+    const cs = COMBAT_SET_PRESENTATION_PROFILES[combatSetId];
+    const isCrossbowAction =
+      weaponFamily.includes('crossbow') ||
+      weaponFamily.includes('arbalest') ||
+      actionId.includes('crossbow') ||
+      actionId.includes('bolt');
+    if (combatSetId === 'bow_ranged' && isCrossbowAction) {
+      return Object.freeze({
+        actionCategory: 'ranged_attack',
+        combatSetId,
+        animPose: 'shoot_crossbow_snap',
+        vfxSchoolId: 'martial_steel',
+        vfxSubSchoolId: 'martial_steel',
+        canonicalSpellSchool: null,
+        vfxVariant: 'ranged_arrow',
+        vfxCue: 'crossbow_bolt_streak',
+        godotActorKind: 'bolt_streak',
+        audioCue: 'crossbow_snap',
+        isFakeMeleeFallback: false,
+      });
+    }
+    if (combatSetId === 'sword_shield' && (actionId.includes('bash') || actionId.includes('parry'))) {
+      const isParry = actionId.includes('parry');
+      return Object.freeze({
+        actionCategory: 'melee_attack',
+        combatSetId,
+        animPose: isParry ? 'shield_parry_deflect' : 'shield_bash_slam',
+        vfxSchoolId: 'martial_steel',
+        vfxSubSchoolId: 'martial_steel',
+        canonicalSpellSchool: null,
+        vfxVariant: 'blunt_slam',
+        vfxCue: isParry ? 'parry_hex_dome' : 'shield_bash_shockwave',
+        godotActorKind: isParry ? 'parry_dome' : 'shield_bash',
+        audioCue: isParry ? 'parry_ring' : 'shield_block',
+        isFakeMeleeFallback: false,
+      });
+    }
+    return Object.freeze({
+      actionCategory: cs.actionCategory,
+      combatSetId: cs.combatSetId,
+      animPose: cs.animPose,
+      vfxSchoolId: cs.vfxSchoolId,
+      vfxSubSchoolId: cs.vfxSchoolId,
+      canonicalSpellSchool: null,
+      vfxVariant: cs.vfxVariant,
+      vfxCue: cs.vfxCue,
+      godotActorKind: cs.godotActorKind,
+      audioCue: cs.audioCue,
       isFakeMeleeFallback: false,
     });
   }
@@ -515,8 +960,11 @@ export function resolveActionPresentationSignature(descriptor = {}) {
         actionCategory: 'ranged_attack',
         animPose: 'throw_overhand_release',
         vfxSchoolId: 'martial_steel',
+        vfxSubSchoolId: 'martial_steel',
+        canonicalSpellSchool: null,
         vfxVariant: 'ranged_arrow',
         vfxCue: 'thrown_projectile_streak',
+        godotActorKind: 'bow_trail',
         audioCue: 'thrown_weapon_whoosh',
         isFakeMeleeFallback: false,
       });
@@ -525,8 +973,11 @@ export function resolveActionPresentationSignature(descriptor = {}) {
       actionCategory: 'ranged_attack',
       animPose: isCrossbow ? 'shoot_crossbow_snap' : 'shoot_bow_release',
       vfxSchoolId: 'martial_steel',
+      vfxSubSchoolId: 'martial_steel',
+      canonicalSpellSchool: null,
       vfxVariant: 'ranged_arrow',
       vfxCue: isCrossbow ? 'crossbow_bolt_streak' : 'bow_arrow_streak',
+      godotActorKind: isCrossbow ? 'bolt_streak' : 'bow_trail',
       audioCue: isCrossbow ? 'crossbow_snap' : 'bow_string_release',
       isFakeMeleeFallback: false,
     });
@@ -538,8 +989,11 @@ export function resolveActionPresentationSignature(descriptor = {}) {
       actionCategory: 'melee_attack',
       animPose: 'heavy_overhead_cleave',
       vfxSchoolId: 'martial_steel',
+      vfxSubSchoolId: 'martial_steel',
+      canonicalSpellSchool: null,
       vfxVariant: 'heavy_cleave',
       vfxCue: 'heavy_cleave_arc',
+      godotActorKind: 'heavy_cleave',
       audioCue: 'heavy_blade_impact',
       isFakeMeleeFallback: false,
     });
@@ -549,20 +1003,27 @@ export function resolveActionPresentationSignature(descriptor = {}) {
       actionCategory: 'melee_attack',
       animPose: 'blunt_crush_swing',
       vfxSchoolId: 'martial_steel',
+      vfxSubSchoolId: 'martial_steel',
+      canonicalSpellSchool: null,
       vfxVariant: 'blunt_slam',
       vfxCue: 'blunt_shock_ring',
+      godotActorKind: 'overhead_slam',
       audioCue: 'blunt_mace_crush',
       isFakeMeleeFallback: false,
     });
   }
   if (PIERCING_MELEE_FAMILIES.has(weaponFamily) || damageType === 'piercing') {
+    const isDualDagger = weaponFamily.includes('dagger') && (actionId.includes('dual') || actionId.includes('flurry'));
     return Object.freeze({
       actionCategory: 'melee_attack',
-      animPose: 'piercing_lunge_thrust',
+      animPose: isDualDagger ? 'dual_flurry_cross' : 'piercing_lunge_thrust',
       vfxSchoolId: 'martial_steel',
+      vfxSubSchoolId: 'martial_steel',
+      canonicalSpellSchool: null,
       vfxVariant: 'piercing_thrust',
-      vfxCue: 'piercing_thrust_streak',
-      audioCue: 'blade_thrust',
+      vfxCue: isDualDagger ? 'dual_flurry_x_arc' : 'piercing_thrust_streak',
+      godotActorKind: isDualDagger ? 'dual_flurry_x' : 'thrust_lance',
+      audioCue: isDualDagger ? 'dagger_slash' : 'blade_thrust',
       isFakeMeleeFallback: false,
     });
   }
@@ -571,8 +1032,11 @@ export function resolveActionPresentationSignature(descriptor = {}) {
     actionCategory: 'melee_attack',
     animPose: 'melee_slash',
     vfxSchoolId: 'martial_steel',
+    vfxSubSchoolId: 'martial_steel',
+    canonicalSpellSchool: null,
     vfxVariant: 'blade_slash',
     vfxCue: 'steel_slash_arc',
+    godotActorKind: 'slash_arc',
     audioCue: 'sword_slash',
     isFakeMeleeFallback: false,
   });
@@ -1113,7 +1577,8 @@ export class CombatPresentationDirector {
           ? 'movement'
           : (pres.actionCategory || res.actionCategory),
       weaponFamily: pres.weaponFamily || res.weaponFamily,
-      spellSchool: pres.spellSchool || res.spellSchool,
+      combatSetId: pres.combatSetId || pres.combatSet || res.combatSetId || res.combatSet,
+      spellSchool: pres.spellSchool || res.spellSchool || pres.element || res.element,
       damageType: pres.damageType || res.damageType || res.damageRolls?.[0]?.damageType,
       isMoveOnly: event.type === COMBAT_EVENT_TYPES.MOVEMENT_RESOLVED,
     });
@@ -1210,8 +1675,12 @@ export class CombatPresentationDirector {
       cueId: `cue_${eventId}`,
       eventType: event.type,
       actionCategory: signature.actionCategory,
+      combatSetId: signature.combatSetId || pres.combatSetId || null,
       vfxCue: missProfile ? missProfile.vfxCue : signature.vfxCue,
       vfxSchoolId: missProfile ? null : signature.vfxSchoolId,
+      vfxSubSchoolId: missProfile ? null : (signature.vfxSubSchoolId || signature.vfxSchoolId || null),
+      canonicalSpellSchool: missProfile ? null : (signature.canonicalSpellSchool || null),
+      godotActorKind: missProfile ? null : (signature.godotActorKind || null),
       vfxVariant: signature.vfxVariant,
       hostileSkillId: pres.hostileSkillId || null,
       utilityItemId: pres.utilityItemId || null,

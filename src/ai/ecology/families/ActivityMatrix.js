@@ -1,8 +1,8 @@
 /**
  * @file src/ai/ecology/families/ActivityMatrix.js
- * Pure, deeply frozen 49-family activity-to-primitive matrix keyed by world registry card ID.
+ * Pure, deeply frozen 51-family activity-to-primitive matrix keyed by world registry card ID.
  * Maps every legacy 30-family animationMap pair (86 unique activities, 370 pairs), camp/wild/bond
- * duties and stimuli, and all 19 expansion families without emitting authority events or importing
+ * duties and stimuli, and all 21 expansion families without emitting authority events or importing
  * catalogs or motion drivers.
  */
 
@@ -530,9 +530,18 @@ function legacySpeciesRoutines(opts) {
 // Legacy HostileFamilies candidate defaults (11 base keys):
 // guard, shelter, patrol, return, sleep, guard_food, muster, maintain_bell, lurk, wander, forage
 function legacyHostileRoutines(opts) {
-  const { eats = true, canSignal = false, canProwl = false, fallbackPrim = 'scan' } = opts;
+  const {
+    eats = true,
+    canSignal = false,
+    canProwl = false,
+    fallbackPrim = 'scan',
+    guardLegacyClip = 'special',
+    guardFoodLegacyClip = 'special',
+    maintainBellLegacyClip = 'special',
+    lurkLegacyClip = 'special',
+  } = opts;
   return [
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', fallbackPrim: 'look' }),
+    guardEntry({ legacyClip: guardLegacyClip, primitive: 'scan', fallbackPrim: 'look' }),
     shelterEntry({ legacyClip: 'walk' }),
     moveEntry('patrol', { baseClip: canProwl ? 'prowl' : 'walk', legacyClip: canProwl ? 'prowl' : 'walk', primary: 'route', fallbacks: ['lookout'], exitOn: LEGACY_EXIT }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', primary: 'den', fallbacks: ['shelter', 'route'], exitOn: LEGACY_EXIT }),
@@ -540,7 +549,7 @@ function legacyHostileRoutines(opts) {
     entry({
       activity: 'guard_food',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: guardFoodLegacyClip,
       primitive: 'claim',
       trigger: trLegacy('guard_food'),
       anchor: an('stores', ['fire', 'den'], true, true),
@@ -563,7 +572,7 @@ function legacyHostileRoutines(opts) {
     entry({
       activity: 'maintain_bell',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: maintainBellLegacyClip,
       primitive: 'check',
       trigger: trLegacy('maintain_bell'),
       anchor: an('bell', ['route', 'lookout'], true, true),
@@ -574,7 +583,7 @@ function legacyHostileRoutines(opts) {
     entry({
       activity: 'lurk',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: lurkLegacyClip,
       primitive: 'settle',
       trigger: trLegacy('lurk'),
       anchor: an('alcove', ['shelter', 'den'], false, true),
@@ -1383,7 +1392,7 @@ const orc = row({
     entry({
       activity: 'guard_food',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'roar',
       primitive: 'claim',
       signature: true,
       scheduled: true,
@@ -1395,8 +1404,8 @@ const orc = row({
     }),
     moveEntry('patrol', { baseClip: 'walk', legacyClip: 'walk', phases: ['morning', 'afternoon'], primary: 'route', fallbacks: ['lookout'] }),
     sleepEntry({ phases: ['night', 'midnight'], primary: 'bed', fallbacks: ['shelter'], legacyClip: 'sleep' }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head', 'watch_post'], fallbackPrim: 'look' }),
-  ], legacyHostileRoutines({ eats: true, canSignal: true })),
+    guardEntry({ legacyClip: 'prowl', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head', 'watch_post'], fallbackPrim: 'look' }),
+  ], legacyHostileRoutines({ eats: true, canSignal: true, guardLegacyClip: 'prowl', guardFoodLegacyClip: 'roar', maintainBellLegacyClip: 'special', lurkLegacyClip: 'prowl' })),
   reactions: mergeReactions([
     moveEntry('regroup', {
       baseClip: 'run',
@@ -1454,7 +1463,7 @@ const kobold = row({
     entry({
       activity: 'maintain_bell',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'special',
       primitive: 'check',
       signature: true,
       scheduled: true,
@@ -1478,8 +1487,8 @@ const kobold = row({
     }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', phases: ['dawn', 'midnight'], primary: 'den', fallbacks: ['shelter'] }),
     sleepEntry({ phases: ['morning', 'noon'], primary: 'den', fallbacks: ['bed'], legacyClip: 'sleep' }),
-    guardEntry({ legacyClip: 'idle', primitive: 'listen', primary: 'lookout', fallbacks: ['route'], requires: ['ear_pair', 'head', 'watch_post'], fallbackPrim: 'look' }),
-  ], legacyHostileRoutines({ eats: true, canSignal: true, canProwl: true })),
+    guardEntry({ legacyClip: 'prowl', primitive: 'listen', primary: 'lookout', fallbacks: ['route'], requires: ['ear_pair', 'head', 'watch_post'], fallbackPrim: 'look' }),
+  ], legacyHostileRoutines({ eats: true, canSignal: true, canProwl: true, guardLegacyClip: 'prowl', guardFoodLegacyClip: 'prowl', maintainBellLegacyClip: 'special', lurkLegacyClip: 'prowl' })),
   reactions: mergeReactions([
     entry({
       activity: 'investigate_track',
@@ -1550,7 +1559,7 @@ const zombie = row({
     entry({
       activity: 'lurk',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'prowl',
       primitive: 'settle',
       signature: true,
       scheduled: true,
@@ -1560,8 +1569,8 @@ const zombie = row({
       fallback: fb(null, 'idle', 'source_lost'),
       exit: ex(ROUTINE_EXIT),
     }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['torso'], fallbackPrim: null, fallbackReason: 'source_lost' }),
-  ], legacyHostileRoutines({ eats: false, canSignal: false, fallbackPrim: 'look' })),
+    guardEntry({ legacyClip: 'stagger', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['torso'], fallbackPrim: null, fallbackReason: 'source_lost' }),
+  ], legacyHostileRoutines({ eats: false, canSignal: false, fallbackPrim: 'look', guardLegacyClip: 'stagger', guardFoodLegacyClip: 'stagger', maintainBellLegacyClip: 'stagger', lurkLegacyClip: 'prowl' })),
   reactions: mergeReactions([
     moveEntry('follow_sound', {
       baseClip: 'walk',
@@ -1621,7 +1630,7 @@ const ogre = row({
     entry({
       activity: 'guard_food',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'roar',
       primitive: 'claim',
       signature: true,
       scheduled: true,
@@ -1635,7 +1644,7 @@ const ogre = row({
     entry({
       activity: 'lurk',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'backstep',
       primitive: 'settle',
       scheduled: true,
       trigger: trSchedule(['afternoon', 'night']),
@@ -1644,8 +1653,8 @@ const ogre = row({
       fallback: fb('look', 'idle', 'missing_cover'),
       exit: ex(ROUTINE_EXIT),
     }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: 'look' }),
-  ], legacyHostileRoutines({ eats: true, canSignal: false, fallbackPrim: 'look' })),
+    guardEntry({ legacyClip: 'special', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: 'look' }),
+  ], legacyHostileRoutines({ eats: true, canSignal: false, fallbackPrim: 'look', guardLegacyClip: 'special', guardFoodLegacyClip: 'roar', maintainBellLegacyClip: 'special', lurkLegacyClip: 'backstep' })),
   reactions: mergeReactions([
     entry({
       activity: 'feed',
@@ -1727,7 +1736,7 @@ const wolf = row({
       phases: ['morning'],
       primary: 'spring',
       fallbacks: ['den'],
-      legacyClip: 'idle',
+      legacyClip: 'special',
       signature: true,
       fallbackPrim: 'scan',
       fallbackReason: 'missing_water',
@@ -1737,7 +1746,7 @@ const wolf = row({
     entry({
       activity: 'rest',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'sleep',
       primitive: 'settle',
       scheduled: true,
       trigger: trSchedule(['afternoon']),
@@ -1747,7 +1756,7 @@ const wolf = row({
       exit: ex(ROUTINE_EXIT),
     }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', phases: ['night'], primary: 'den', fallbacks: ['route'] }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head', 'neck'], fallbackPrim: 'look' }),
+    guardEntry({ legacyClip: 'prowl', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head', 'neck'], fallbackPrim: 'look' }),
     shelterEntry({ legacyClip: 'walk' }),
   ],
   reactions: mergeReactions([
@@ -1911,7 +1920,7 @@ const wild_boar = row({
     entry({
       activity: 'wallow',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'special',
       primitive: 'settle',
       signature: true,
       scheduled: true,
@@ -1921,11 +1930,11 @@ const wild_boar = row({
       fallback: fb('sniff', 'idle', 'missing_mud'),
       exit: ex(ROUTINE_EXIT),
     }),
-    drinkEntry({ phases: ['dawn'], primary: 'spring', fallbacks: ['grove'], legacyClip: 'idle', fallbackPrim: 'sniff' }),
+    drinkEntry({ phases: ['dawn'], primary: 'spring', fallbacks: ['grove'], legacyClip: 'graze', fallbackPrim: 'sniff' }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', phases: ['morning'], primary: 'den', fallbacks: ['grove'] }),
     sleepEntry({ phases: ['noon'], primary: 'den', fallbacks: ['shelter'], legacyClip: 'sleep' }),
     moveEntry('forage', { baseClip: 'walk', legacyClip: 'walk', primitive: 'sniff', phases: ['dusk'], primary: 'grove', fallbacks: ['route'], requires: ['eats', 'muzzle', 'walkable_surface'], fallbackPrim: 'look', fallbackReason: 'missing_forage' }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: 'look' }),
+    guardEntry({ legacyClip: 'prowl', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: 'look' }),
     shelterEntry({ legacyClip: 'walk' }),
   ],
   reactions: mergeReactions([
@@ -1943,7 +1952,7 @@ const wild_boar = row({
     entry({
       activity: 'protect',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'roar',
       primitive: 'brace',
       trigger: trStimulus('cub'),
       anchor: an('den', ['grove'], false, true),
@@ -2007,7 +2016,7 @@ const deer = row({
       phases: ['morning', 'golden_hour'],
       primary: 'spring',
       fallbacks: ['meadow'],
-      legacyClip: 'idle',
+      legacyClip: 'graze',
       signature: true,
       fallbackPrim: 'look',
     }),
@@ -2015,7 +2024,7 @@ const deer = row({
     entry({
       activity: 'rest',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'sleep',
       primitive: 'settle',
       scheduled: true,
       trigger: trSchedule(['noon']),
@@ -2026,7 +2035,7 @@ const deer = row({
     }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', phases: ['night'], primary: 'grove', fallbacks: ['shelter'] }),
     guardEntry({
-      legacyClip: 'idle',
+      legacyClip: 'walk',
       primitive: 'listen',
       variant: 'alert',
       primary: 'lookout',
@@ -2105,7 +2114,7 @@ const hare = row({
     entry({
       activity: 'listen',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'graze',
       primitive: 'listen',
       variant: 'alert',
       scheduled: true,
@@ -2117,7 +2126,7 @@ const hare = row({
     }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', phases: ['noon', 'night'], primary: 'burrow', fallbacks: ['grass'] }),
     guardEntry({
-      legacyClip: 'idle',
+      legacyClip: 'walk',
       primitive: 'listen',
       variant: 'alert',
       primary: 'lookout',
@@ -2132,7 +2141,7 @@ const hare = row({
     entry({
       activity: 'listen',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'graze',
       primitive: 'listen',
       variant: 'alert',
       signature: true,
@@ -2197,7 +2206,7 @@ const red_fox = row({
     }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', phases: ['morning'], primary: 'den', fallbacks: ['brush'] }),
     sleepEntry({ phases: ['noon', 'afternoon'], primary: 'den', fallbacks: ['shelter', 'brush'], legacyClip: 'sleep' }),
-    guardEntry({ legacyClip: 'idle', primitive: 'listen', primary: 'lookout', fallbacks: ['route'], requires: ['ear_pair', 'head', 'neck'], fallbackPrim: 'scan' }),
+    guardEntry({ legacyClip: 'prowl', primitive: 'listen', primary: 'lookout', fallbacks: ['route'], requires: ['ear_pair', 'head', 'neck'], fallbackPrim: 'scan' }),
     shelterEntry({ legacyClip: 'walk' }),
   ],
   reactions: mergeReactions([
@@ -2241,7 +2250,7 @@ const sparrow = row({
     entry({
       activity: 'rest',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'sleep',
       primitive: 'settle',
       signature: true,
       scheduled: true,
@@ -2277,7 +2286,7 @@ const sparrow = row({
       fallbackReason: 'missing_perch',
     }),
     moveEntry('return', { baseClip: 'fly_flap', legacyClip: 'fly_flap', primary: 'branch', fallbacks: ['perch'], requires: ['flight_capable', 'wing_chain'], fallbackClip: 'walk', fallbackReason: 'missing_wing_chain' }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: 'look' }),
+    guardEntry({ legacyClip: 'land', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: 'look' }),
     shelterEntry({ legacyClip: 'walk' }),
   ],
   reactions: mergeReactions([
@@ -2314,7 +2323,7 @@ const frog = row({
     entry({
       activity: 'wait',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'walk',
       primitive: 'settle',
       signature: true,
       scheduled: true,
@@ -2340,7 +2349,7 @@ const frog = row({
     entry({
       activity: 'hide',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'swim',
       primitive: 'settle',
       scheduled: true,
       trigger: trSchedule(['midnight', 'noon', 'night']),
@@ -2351,7 +2360,7 @@ const frog = row({
     }),
     moveEntry('return', { baseClip: 'swim', legacyClip: 'swim', primary: 'water', fallbacks: ['reeds'], requires: ['swim_capable', 'water_surface'], fallbackClip: 'walk', fallbackReason: 'missing_water' }),
     sleepEntry({ legacyClip: 'sleep', primary: 'reeds', fallbacks: ['bank'] }),
-    guardEntry({ legacyClip: 'idle', primitive: 'look', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: null }),
+    guardEntry({ legacyClip: 'walk', primitive: 'look', primary: 'lookout', fallbacks: ['route'], requires: ['head'], fallbackPrim: null }),
     shelterEntry({ legacyClip: 'walk' }),
   ],
   reactions: mergeReactions([
@@ -2426,7 +2435,7 @@ const brook_fish = row({
     entry({
       activity: 'rest',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'sleep',
       primitive: 'drift',
       scheduled: true,
       trigger: trSchedule(['midnight', 'noon', 'night']),
@@ -2437,7 +2446,7 @@ const brook_fish = row({
     }),
     moveEntry('return', { baseClip: 'swim', legacyClip: 'swim', primary: 'deep_water', fallbacks: ['water'], requires: ['swim_capable', 'tail_chain'], fallbackClip: 'idle', exitTo: 'swim' }),
     sleepEntry({ legacyClip: 'sleep', primary: 'deep_water', fallbacks: ['water'], requires: ['deep_water'] }),
-    guardEntry({ legacyClip: 'idle', primitive: 'turn', primary: 'lookout', fallbacks: ['route'], requires: ['tail_chain'], fallbackPrim: null, fallbackClip: 'swim', exitTo: 'swim' }),
+    guardEntry({ legacyClip: 'swim', primitive: 'turn', primary: 'lookout', fallbacks: ['route'], requires: ['tail_chain'], fallbackPrim: null, fallbackClip: 'swim', exitTo: 'swim' }),
     shelterEntry({ baseClip: 'dive', legacyClip: 'dive', primary: 'deep_water', fallbacks: ['water'], requires: ['deep_water', 'swim_capable'], fallbackClip: 'swim', exitTo: 'swim' }),
   ],
   reactions: mergeReactions([
@@ -2507,7 +2516,7 @@ const sand_crab = row({
     entry({
       activity: 'molt',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'graze',
       primitive: 'shed',
       signature: true,
       trigger: trStimulus('molt_cycle', { conditional: true, proxy: 'high_tide' }),
@@ -2519,7 +2528,7 @@ const sand_crab = row({
     entry({
       activity: 'burrow',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'sleep',
       primitive: 'dig',
       scheduled: true,
       trigger: trSchedule(['morning', 'noon', 'afternoon']),
@@ -2531,7 +2540,7 @@ const sand_crab = row({
     moveEntry('patrol', { baseClip: 'walk', legacyClip: 'walk', phases: ['dawn', 'golden_hour'], primary: 'sand', fallbacks: ['burrow'], requires: ['articulated_legs', 'walkable_surface'] }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', primary: 'burrow', fallbacks: ['sand'], requires: ['articulated_legs', 'walkable_surface'] }),
     sleepEntry({ legacyClip: 'sleep', primary: 'burrow', fallbacks: ['sand'] }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['pincer_chain'], fallbackPrim: 'settle' }),
+    guardEntry({ legacyClip: 'walk', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['pincer_chain'], fallbackPrim: 'settle' }),
     shelterEntry({ legacyClip: 'walk' }),
   ],
   reactions: mergeReactions([
@@ -2549,7 +2558,7 @@ const sand_crab = row({
     entry({
       activity: 'burrow',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'sleep',
       primitive: 'dig',
       trigger: trWeather(['high_tide']),
       anchor: an('sand', ['burrow'], true, true),
@@ -2674,7 +2683,7 @@ const cave_spider = row({
     entry({
       activity: 'weave',
       baseClip: 'idle',
-      legacyClip: 'idle',
+      legacyClip: 'special',
       primitive: 'weave',
       signature: true,
       scheduled: true,
@@ -2699,7 +2708,7 @@ const cave_spider = row({
     }),
     moveEntry('return', { baseClip: 'walk', legacyClip: 'walk', phases: ['morning'], primary: 'nest', fallbacks: ['alcove'], requires: ['articulated_legs', 'walkable_surface'] }),
     sleepEntry({ phases: ['noon', 'afternoon'], primary: 'nest', fallbacks: ['alcove'], legacyClip: 'sleep' }),
-    guardEntry({ legacyClip: 'idle', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['articulated_legs'], fallbackPrim: 'look' }),
+    guardEntry({ legacyClip: 'prowl', primitive: 'scan', primary: 'lookout', fallbacks: ['route'], requires: ['articulated_legs'], fallbackPrim: 'look' }),
     shelterEntry({ legacyClip: 'walk' }),
   ],
   reactions: mergeReactions([
@@ -2786,7 +2795,7 @@ const giant_bat = row({
       fallbackReason: 'missing_wing_chain',
     }),
     sleepEntry({ legacyClip: 'sleep', primary: 'roost', fallbacks: ['ceiling'], fallbackClip: 'fly_flap', fallbackReason: 'missing_ceiling' }),
-    guardEntry({ legacyClip: 'idle', primitive: 'listen', primary: 'lookout', fallbacks: ['route'], requires: ['ear_pair', 'head'], fallbackPrim: 'scan' }),
+    guardEntry({ legacyClip: 'roar', primitive: 'listen', primary: 'lookout', fallbacks: ['route'], requires: ['ear_pair', 'head'], fallbackPrim: 'scan' }),
     shelterEntry({ baseClip: 'fly_flap', legacyClip: 'fly_flap', primary: 'roost', fallbacks: ['ceiling'], requires: ['flight_capable', 'wing_chain'], fallbackClip: 'idle' }),
   ],
   reactions: mergeReactions([
@@ -4549,6 +4558,119 @@ const werewolf = row({
   ], wildReactions({ hasProwl: true, hasRoar: true, home: 'den', soundPrim: 'glance', soundFallback: 'scan' })),
 });
 
+const crow = row({
+  familyId: 'crow',
+  group: 'wild',
+  cohort: 'expansion',
+  archetype: 'avian_winged',
+  social: 'herd',
+  speciesId: 'crow',
+  routines: [
+    moveEntry('forage', {
+      baseClip: 'walk',
+      primitive: 'peck',
+      signature: true,
+      phases: ['dawn', 'morning', 'afternoon'],
+      primary: 'grove',
+      fallbacks: ['ruin', 'route'],
+      requires: ['beak', 'eats', 'foot_chain', 'neck'],
+      fallbackPrim: 'scan',
+      fallbackReason: 'missing_forage',
+    }),
+    entry({
+      activity: 'preen',
+      baseClip: 'idle',
+      primitive: 'preen',
+      signature: true,
+      scheduled: true,
+      trigger: trSchedule(['noon']),
+      anchor: an('perch', ['branch'], true),
+      requires: ['beak', 'perch_surface', 'wing_chain'],
+      fallback: fb('settle', 'idle', 'missing_support'),
+      exit: ex(ROUTINE_EXIT),
+    }),
+    moveEntry('patrol', { baseClip: 'walk', primary: 'route', fallbacks: ['perch'] }),
+    moveEntry('return', { baseClip: 'walk', primary: 'branch', fallbacks: ['shelter'] }),
+    sleepEntry({ primary: 'branch', fallbacks: ['shelter'] }),
+    guardEntry({ watch: true, primitive: 'scan', primary: 'perch', fallbacks: ['branch'], requires: ['head'], fallbackPrim: 'look' }),
+    shelterEntry({ primary: 'branch', fallbacks: ['shelter'] }),
+  ],
+  reactions: mergeReactions([
+    entry({
+      activity: 'inspect_bright',
+      baseClip: 'idle',
+      primitive: 'look',
+      signature: true,
+      trigger: trStimulus('bright_object', { conditional: true, proxy: 'sight' }),
+      anchor: an('perch', ['route'], false, true),
+      requires: ['head', 'neck', 'visible_item'],
+      fallback: fb('settle', 'idle', 'missing_support'),
+      exit: ex(TARGET_EXIT),
+    }),
+  ], wildReactions({ hasProwl: true, hasRoar: true, home: 'perch', soundPrim: 'glance', soundFallback: 'scan' })),
+});
+
+const wind_sprite = row({
+  familyId: 'wind_sprite',
+  group: 'wild',
+  cohort: 'expansion',
+  archetype: 'floating_ethereal',
+  social: 'solitary',
+  speciesId: 'wind_sprite',
+  routines: [
+    moveEntry('drift', {
+      baseClip: 'walk',
+      primitive: 'drift',
+      signature: true,
+      phases: ['dawn', 'morning', 'afternoon'],
+      primary: 'grove',
+      fallbacks: ['cliff', 'route'],
+      requires: ['core', 'wing_chain'],
+      fallbackPrim: 'settle',
+      fallbackReason: 'missing_core',
+    }),
+    moveEntry('wander', {
+      baseClip: 'walk',
+      primitive: 'glance',
+      signature: true,
+      phases: ['golden_hour'],
+      primary: 'route',
+      fallbacks: ['grove'],
+      requires: ['core', 'head'],
+      fallbackPrim: 'drift',
+      fallbackReason: 'missing_core',
+    }),
+    entry({
+      activity: 'rest',
+      baseClip: 'idle',
+      primitive: 'settle',
+      scheduled: true,
+      trigger: trSchedule(['noon']),
+      anchor: an('grove', ['branch'], false, true),
+      requires: ['core'],
+      fallback: fb(null, 'idle', 'missing_core'),
+      exit: ex(ROUTINE_EXIT),
+    }),
+    moveEntry('return', { baseClip: 'walk', primary: 'branch', fallbacks: ['shelter'] }),
+    sleepEntry({ primary: 'branch', fallbacks: ['shelter'] }),
+    guardEntry({ watch: true, primitive: 'scan', primary: 'grove', fallbacks: ['branch'], requires: ['core', 'head'], fallbackPrim: 'drift' }),
+    shelterEntry({ primary: 'branch', fallbacks: ['shelter'], requires: ['core'], fallbackPrim: 'drift' }),
+  ],
+  reactions: mergeReactions([
+    entry({
+      activity: 'greet',
+      baseClip: 'idle',
+      primitive: 'nod',
+      signature: true,
+      trigger: trStimulus('music_or_magic', { conditional: true, proxy: 'sound' }),
+      anchor: an('grove', ['route'], false, true),
+      requires: ['audio_source', 'core', 'non_hostile_visitor', 'visible_visitor'],
+      fallback: fb('drift', 'idle', 'missing_core'),
+      exit: ex(TARGET_EXIT),
+    }),
+  ], wildReactions({ eats: false, home: 'grove', soundPrim: 'listen', soundReq: ['audio_source', 'core'], soundFallback: 'drift' })),
+});
+
 export const activityMatrix = freeze({
   // Legacy 7 camp families
   goblin,
@@ -4583,10 +4705,11 @@ export const activityMatrix = freeze({
   pig,
   chicken,
   duck,
-  // Expansion 19 families (5 camp + 14 wild)
+  // Expansion 21 families (5 camp + 16 wild)
   antfolk,
   bandit,
   boarfolk,
+  crow,
   dragonkin,
   dryad,
   fire_elemental,
@@ -4603,4 +4726,5 @@ export const activityMatrix = freeze({
   troll,
   vampire,
   werewolf,
+  wind_sprite,
 });

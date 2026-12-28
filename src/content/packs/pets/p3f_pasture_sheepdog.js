@@ -109,9 +109,9 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.0115,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#f0b848",
-    "eyelidHex": 4537654,
+    "pupilShape": "Round",
+    "irisHex": "#e0a438",
+    "eyelidHex": "#453d36",
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
@@ -148,9 +148,9 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.0115,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#f0b848",
-    "eyelidHex": 4537654,
+    "pupilShape": "Round",
+    "irisHex": "#e0a438",
+    "eyelidHex": "#453d36",
     "nocturnal": false,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
@@ -220,7 +220,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const EYE_PROFILE = Object.freeze({
-  pupilShape: "HorizontalRect",
+  pupilShape: "Round",
   nocturnalDilate: 0.35,
   nightGlow: 0.12,
   moodTint: "warm_amber",
@@ -237,7 +237,7 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
     center: Object.freeze([-0.0575, 0.02875, 0.08625]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0115,
-    pupilShape: 'HorizontalRect',
+    pupilShape: 'Round',
     irisHex: 0xc97e24,
     eyelidHex: 0x453d36,
     nocturnal: false,
@@ -252,7 +252,7 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
     center: Object.freeze([0.069, 0.02875, 0.08625]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0115,
-    pupilShape: 'HorizontalRect',
+    pupilShape: 'Round',
     irisHex: 0xc97e24,
     eyelidHex: 0x453d36,
     nocturnal: false,

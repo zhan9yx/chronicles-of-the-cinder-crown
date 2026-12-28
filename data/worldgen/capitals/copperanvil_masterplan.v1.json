@@ -1086,7 +1086,7 @@
       "footprintM": [
         11.8125,
         8.8125,
-        10.625
+        10.5
       ],
       "streetFrontageEdge": "road_ca_canyon_causeway",
       "frontageSide": "south",
@@ -1167,7 +1167,7 @@
       "footprintM": [
         13.0625,
         9.3125,
-        10.875
+        10.8125
       ],
       "streetFrontageEdge": "road_ca_south_kiln_road",
       "frontageSide": "west",
@@ -1193,7 +1193,7 @@
       "yawDeg": 180,
       "footprintM": [
         10.4375,
-        9.1875,
+        9.125,
         10.1875
       ],
       "streetFrontageEdge": "road_ca_south_kiln_road",
@@ -1438,7 +1438,7 @@
       "footprintM": [
         12.75,
         10,
-        9.125
+        9.5625
       ],
       "streetFrontageEdge": "road_ca_blast_forge_street",
       "frontageSide": "south",
@@ -1573,7 +1573,7 @@
       "footprintM": [
         13.8125,
         10.5625,
-        9.1875
+        9.25
       ],
       "streetFrontageEdge": "road_ca_blast_forge_street",
       "frontageSide": "north",
@@ -1760,9 +1760,9 @@
       ],
       "yawDeg": 0,
       "footprintM": [
-        9.8125,
-        6.8125,
-        11.75
+        10.0625,
+        7,
+        12.3125
       ],
       "streetFrontageEdge": "road_ca_blast_forge_street",
       "frontageSide": "south",
@@ -2061,7 +2061,7 @@
       "footprintM": [
         13.0625,
         9.3125,
-        10.875
+        10.8125
       ],
       "streetFrontageEdge": "ca_assay_south_edge",
       "frontageSide": "north",
@@ -2249,8 +2249,8 @@
       ],
       "yawDeg": 180,
       "footprintM": [
-        9.5,
-        9.125,
+        9.5625,
+        9.3125,
         10.3125
       ],
       "streetFrontageEdge": "road_ca_railworks_east_loop",
@@ -2305,7 +2305,7 @@
       "footprintM": [
         11.8125,
         8.8125,
-        10.625
+        10.5
       ],
       "streetFrontageEdge": "road_ca_railworks_east_loop",
       "frontageSide": "east",
@@ -2495,7 +2495,7 @@
       "yawDeg": 180,
       "footprintM": [
         11.4375,
-        9.5,
+        9,
         14
       ],
       "streetFrontageEdge": "road_ca_mint_terrace_east",
@@ -2551,7 +2551,7 @@
       "footprintM": [
         9.8125,
         8.3125,
-        9.625
+        10.0625
       ],
       "streetFrontageEdge": "road_ca_mint_terrace_west",
       "frontageSide": "south",
@@ -2660,7 +2660,7 @@
       "footprintM": [
         13.125,
         9.0625,
-        13.6875
+        14
       ],
       "streetFrontageEdge": "road_ca_mint_terrace_west",
       "frontageSide": "north",

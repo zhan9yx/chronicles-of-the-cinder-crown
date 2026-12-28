@@ -57,8 +57,8 @@ export const ATOMIC_SPEC = Object.freeze({
       kind: 'surface',
       socket: 'sock_dice_surface',
       at: Object.freeze([-0.14, 0.08, 0.06]),
-      accepts: Object.freeze(['dice', 'coin']),
-      clearanceM: Object.freeze([0.4, 0.2, 0.4]),
+      accepts: Object.freeze(['dice', 'coin', 'coin_pouch', 'ancient_coins', 'tally_chips', 'parlor_game']),
+      clearanceM: Object.freeze([0.5, 0.25, 0.5]),
     }),
     Object.freeze({
       id: 'counter_peddler_crate',

@@ -311,7 +311,110 @@ export const motionFit = Object.freeze({
   anchors: Object.freeze([]),
 });
 
-function makePalette(isVeteran, isDenseCore) {
+function resolveSlimeVariant(ctx = {}) {
+  const look = ctx.look ?? {};
+  const rank = look.rank === 'small' || look.rank === 'massive' ? look.rank : 'mature';
+  const form = look.form === 'double_lobe' ? 'double_lobe' : 'base';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  if (form === 'double_lobe') return 'split_gel_brood';
+  if (rank === 'massive') return biomeId === 'subterranean' ? 'magma_core' : 'acid_mire';
+  if (biomeId === 'subterranean') return 'crystal_spire';
+  return null;
+}
+
+function makePalette(isVeteran, isDenseCore, variantId = null) {
+  if (variantId === 'acid_mire') {
+    return Object.freeze({
+      gelDeep: 0x2d5e18,
+      gelMid: 0x4b9420,
+      gelBright: 0x76c92c,
+      gelRim: 0xaef044,
+      gelSheen: 0xdfffa0,
+      skirtDark: 0x1d4010,
+      mossStrand: 0x2f521a,
+      mossTip: 0x9ae83a,
+      bubbleLight: 0xeaff9e,
+      bubbleMid: 0xa8e84a,
+      dewDrop: 0xd8ff84,
+      coreOuter: 0x264a16,
+      coreHeart: 0xbef538,
+      coreFacet: 0xf4ff9c,
+      coreShard: 0xd9d2b8,
+      eyeDark: 0x16260c,
+      eyeIris: 0xb6ff3b,
+      eyeIrisBright: 0xe2ff94,
+      eyeGlow: 0xfaffea,
+    });
+  }
+  if (variantId === 'magma_core') {
+    return Object.freeze({
+      gelDeep: 0x4f1a12,
+      gelMid: 0x8c2a16,
+      gelBright: 0xcc4a1a,
+      gelRim: 0xf27b26,
+      gelSheen: 0xffc668,
+      skirtDark: 0x2c1412,
+      mossStrand: 0x262226,
+      mossTip: 0x453d42,
+      bubbleLight: 0xffe49c,
+      bubbleMid: 0xff8c30,
+      dewDrop: 0xffa83e,
+      coreOuter: 0xb83610,
+      coreHeart: 0xff9a24,
+      coreFacet: 0xfff0b0,
+      coreShard: 0x282328,
+      eyeDark: 0x220c08,
+      eyeIris: 0xffb22e,
+      eyeIrisBright: 0xffe27a,
+      eyeGlow: 0xfff8e2,
+    });
+  }
+  if (variantId === 'crystal_spire') {
+    return Object.freeze({
+      gelDeep: 0x1a4678,
+      gelMid: 0x2972b3,
+      gelBright: 0x4ca6e8,
+      gelRim: 0x86d5ff,
+      gelSheen: 0xd6f4ff,
+      skirtDark: 0x123056,
+      mossStrand: 0x3b76b0,
+      mossTip: 0x9ce2ff,
+      bubbleLight: 0xeaf9ff,
+      bubbleMid: 0x99dcff,
+      dewDrop: 0xd8f5ff,
+      coreOuter: 0x286eb8,
+      coreHeart: 0x70d8ff,
+      coreFacet: 0xeafaff,
+      coreShard: 0x52a6e8,
+      eyeDark: 0x0c1f38,
+      eyeIris: 0x78e8ff,
+      eyeIrisBright: 0xc2f6ff,
+      eyeGlow: 0xf5fbff,
+    });
+  }
+  if (variantId === 'split_gel_brood') {
+    return Object.freeze({
+      gelDeep: 0x1b5c62,
+      gelMid: 0x2a8f8c,
+      gelBright: 0x47bfa9,
+      gelRim: 0x7ee6cc,
+      gelSheen: 0xc6faea,
+      skirtDark: 0x123e44,
+      mossStrand: 0x2a664b,
+      mossTip: 0x59b882,
+      bubbleLight: 0xe2fff6,
+      bubbleMid: 0x8eead4,
+      dewDrop: 0xd2fbf0,
+      coreOuter: 0x1a4c56,
+      coreHeart: 0x6ef0b4,
+      coreFacet: 0xd8ffe6,
+      coreShard: 0x3d8278,
+      eyeDark: 0x0e282c,
+      eyeIris: 0x76f5ca,
+      eyeIrisBright: 0xb6fce2,
+      eyeGlow: 0xf4fffa,
+    });
+  }
   return Object.freeze({
     gelDeep: isVeteran ? 0x1e5c46 : 0x246b4f,
     gelMid: isVeteran ? 0x2f8564 : 0x38966f,
@@ -436,20 +539,23 @@ function sculptBasalSkirt(draw, pal) {
   }
 }
 
-function sculptSurfaceDetails(draw, pal) {
-  // Subtle suspended moss strands draping down the lower gel flank
+function sculptSurfaceDetails(draw, pal, variantId = null) {
+  // Draped moss strands (or charred volcanic basalt slag flakes on Magma Core / crystal ribs on Crystal-Spire)
+  const strandMat = variantId === 'magma_core' ? 'stone' : variantId === 'crystal_spire' ? 'ice_crystal' : 'foliage';
   for (const [sx, sz, h] of [[-18, 8, 12], [17, -10, 11], [-12, -16, 10], [19, 6, 13]]) {
     draw.rod(
       [
-        [sx, h, sz, 1.1],
-        [sx * 1.04, h * 0.55, sz * 1.03, 0.95],
+        [sx, h, sz, variantId === 'magma_core' ? 1.8 : 1.1],
+        [sx * 1.04, h * 0.55, sz * 1.03, variantId === 'magma_core' ? 1.5 : 0.95],
         [sx * 1.08, 2.5, sz * 1.06, 0.85],
       ],
       pal.mossStrand,
+      strandMat,
     );
-    draw.point(Math.round(sx), Math.round(h), Math.round(sz), pal.mossTip);
+    draw.point(Math.round(sx), Math.round(h), Math.round(sz), pal.mossTip, strandMat);
   }
-  // Translucent surface dew droplets and rising gel blisters
+  // Translucent surface dew droplets / fizzing acid blisters / ember sparks
+  const dropMat = variantId === 'acid_mire' || variantId === 'magma_core' ? 'emissive_rune' : 'glass';
   for (const [bx, by, bz] of [
     [-15, 22, 11],
     [14, 24, 12],
@@ -458,9 +564,51 @@ function sculptSurfaceDetails(draw, pal) {
     [6, 29, 13],
     [-8, 28, -12],
   ]) {
-    draw.rod([[bx, by, bz, 1.35], [bx, by + 1.0, bz, 0.95]], pal.dewDrop);
+    draw.rod([[bx, by, bz, variantId === 'acid_mire' ? 1.75 : 1.35], [bx, by + 1.2, bz, 0.95]], pal.dewDrop, dropMat);
   }
-  // Option B bioluminescent eyespots flush within the curved front (+Z) gel dome: clear outer recess at z=19..20, dark backing at z=16, 3x3x2 luminous emerald-mint iris ring (#7ef0a8) at z=17..18, crisp center pupil & catchlight, overhanging gel brow rims
+  if (variantId === 'magma_core') {
+    // Floating cooled obsidian basalt crust plates hugging the magma dome flanks
+    for (const [px, py, pz] of [[-17, 16, 8], [17, 15, 7], [-14, 24, -8], [15, 22, -9], [0, 26, -15]]) {
+      draw.rod([[px, py - 2, pz, 2.2], [px * 0.94, py + 3, pz * 0.94, 1.8]], pal.mossStrand, 'stone');
+    }
+  } else if (variantId === 'acid_mire') {
+    // Corrosive acid foam blisters along upper rim
+    for (const [fx, fy, fz] of [[-11, 28, 7], [11, 27, 8], [0, 31, -9], [-9, 25, -12], [12, 26, -7]]) {
+      draw.rod([[fx, fy, fz, 1.8], [fx, fy + 2.2, fz, 1.1]], pal.coreHeart, 'emissive_rune');
+    }
+  } else if (variantId === 'crystal_spire') {
+    // Flanking hexagonal sapphire crystal shards piercing out of the translucent gel shell
+    for (const [cx, cy, cz, tx, ty, tz] of [
+      [-14, 18, 6, -20, 29, 8],
+      [14, 19, 5, 20, 30, 7],
+      [-10, 22, -10, -15, 33, -14],
+      [11, 21, -10, 16, 32, -14],
+    ]) {
+      draw.rod([[cx, cy, cz, 2.3], [tx, ty, tz, 0.85]], pal.coreFacet, 'ice_crystal');
+    }
+  } else if (variantId === 'split_gel_brood') {
+    // Budding secondary satellite mini-slime lobe tethered via translucent fission bridge on +X!
+    for (let z = -10; z <= 10; z++) {
+      for (let x = 16; x <= 29; x++) {
+        const dx = (x - 23.0) / 6.2;
+        const dz = z / 6.8;
+        const r2 = dx * dx + dz * dz;
+        if (r2 > 1.0) continue;
+        const h = Math.max(2, Math.round(16 * Math.sqrt(Math.max(0, 1 - r2))));
+        for (let y = 0; y <= h; y++) {
+          const c = y <= 1 ? pal.skirtDark : y >= h - 2 ? pal.gelRim : pal.gelBright;
+          draw.point(x, y, z, c, 'glass');
+        }
+      }
+    }
+    // Translucent fission gel strands linking mother dome & budding brood lobe
+    draw.rod([[14, 10, 2, 2.8], [19, 9, 1, 2.2], [23, 8, 0, 2.6]], pal.gelBright, 'glass');
+    draw.rod([[14, 16, -2, 1.8], [19, 13, -1, 1.4], [23, 11, 0, 1.8]], pal.gelRim, 'glass');
+    // Glowing secondary budding mini-nucleus visible inside the brood lobe
+    draw.rod([[23, 5, 0, 2.4], [23, 9, 0, 2.0]], pal.coreHeart, 'emissive_rune');
+  }
+
+  // Option B bioluminescent eyespots flush within the curved front (+Z) gel dome
   for (const s of [-1, 1]) {
     for (const dx of [5, 6, 7]) {
       for (const dy of [14, 15, 16]) {
@@ -468,7 +616,7 @@ function sculptSurfaceDetails(draw, pal) {
           draw.clear(s * dx, dy, 19);
           draw.clear(s * dx, dy, 20);
         }
-        draw.point(s * dx, dy, 16, 0x101812);
+        draw.point(s * dx, dy, 16, 0x101812, 'eyelid_skin');
         const isPupil = dx === 6 && dy === 15;
         const isCatchlight = dx === 5 && dy === 16;
         const eyeCol = isCatchlight
@@ -479,7 +627,7 @@ function sculptSurfaceDetails(draw, pal) {
         draw.point(s * dx, dy, 17, eyeCol, 'eye_cornea');
         draw.point(s * dx, dy, 18, eyeCol, 'eye_cornea');
       }
-      // Overhanging upper brow rim following the curved dome contour (z=17..18 at y=18, z=17..19 at y=17)
+      // Overhanging upper brow rim following the curved dome contour
       draw.point(s * dx, 18, 17, pal.gelRim, 'eyelid_skin');
       draw.point(s * dx, 18, 18, pal.gelRim, 'eyelid_skin');
       draw.point(s * dx, 17, 17, pal.gelRim, 'eyelid_skin');
@@ -544,9 +692,10 @@ function applyMireGelMotion(n, t, clip) {
 
 function _w8aOrig_buildVisual(ctx = {}) {
   const look = ctx.look ?? {};
-  const isVeteran = look.rank === 'veteran';
-  const isDenseCore = look.form === 'dense_core';
-  const pal = makePalette(isVeteran, isDenseCore);
+  const variantId = resolveSlimeVariant(ctx);
+  const isVeteran = Boolean(variantId) || look.rank === 'massive';
+  const isDenseCore = Boolean(variantId) || look.rank === 'massive' || look.form === 'double_lobe';
+  const pal = makePalette(isVeteran, isDenseCore, variantId);
 
   const rawProfile = ctx.motionProfile ?? motionProfile;
   const kernelMotionProfile = Object.freeze({
@@ -560,49 +709,96 @@ function _w8aOrig_buildVisual(ctx = {}) {
     availableActions: RIG_DECLARED_ACTIONS,
     solve: applyMireGelMotion,
   });
-  const part = sculptor(model);
+  // Initialize canonical root bone before custom semantic-material bone sculpting
+  sculptor(model);
 
-  // 1. Main Gel Membrane (`torso`, pivot at exact ground y = 0 for gel squash/stretch)
-  sculptBoneWithMat(model, 'torso', 'root', [0, 0, 0], [-25, 0, -24], [25, 36, 24], (draw) => {
+  const torsoHiX = variantId === 'split_gel_brood' ? 31 : 25;
+  const torsoLoX = variantId === 'crystal_spire' ? -26 : -25;
+  // 1. Main Translucent Gel Membrane (`torso`, canonical `'glass'` -> true translucent gel + 0 matte_voxel!)
+  sculptBoneWithMat(model, 'torso', 'root', [0, 0, 0], [torsoLoX, 0, -24], [torsoHiX, 36, 24], (draw) => {
     sculptBasalSkirt(draw, pal);
     draw.loft(domeProfile, -21, 21, shadeDome(pal));
-    sculptSurfaceDetails(draw, pal);
-  });
+    sculptSurfaceDetails(draw, pal, variantId);
+  }, 'glass');
 
-  // 2. Enclosed Marsh Mineral & Gel Core (`core`, child of `torso`, never pokes out of dome)
-  part('core', 'torso', [0, 16, 0], [-10, 7, -10], [10, 25, 10], (draw) => {
-    draw.loft(coreProfile, -8, 8, shadeCore(pal, isDenseCore));
-    // Suspended inner micro-bubbles orbiting the nucleus well inside the gel cavity
+  // 2. Enclosed Glowing Core & Suspended Items (`core`, child of `torso`, visible through translucent `'glass'` gel!)
+  sculptBoneWithMat(model, 'core', 'torso', [0, 16, 0], [-12, 6, -12], [12, 26, 12], (draw) => {
+    draw.loft(coreProfile, -8, 8, shadeCore(pal, isDenseCore), 'emissive_rune');
+    // Suspended inner luminous micro-bubbles orbiting the nucleus inside the translucent gel cavity
     for (const [bx, by, bz] of [[-6, 20, 4], [6, 19, -4], [4, 12, 6], [-5, 13, -5]]) {
-      draw.point(bx, by, bz, pal.bubbleLight);
-      draw.point(bx, by + 1, bz, pal.bubbleMid);
+      draw.point(bx, by, bz, pal.bubbleLight, 'emissive_rune');
+      draw.point(bx, by + 1, bz, pal.bubbleMid, 'glass');
     }
-    if (isDenseCore) {
-      draw.rod([[0, 12.5, 0, 2.2], [0, 20.5, 0, 1.4]], pal.coreFacet);
+    if (variantId === 'acid_mire') {
+      // Suspended half-dissolved bleached skull & rib shards floating inside acid gel
+      draw.rod([[-5, 18, 2, 2.4], [-3, 19, 3, 2.2]], pal.coreShard, 'ashlar');
+      draw.rod([[3, 12, -3, 1.3], [7, 15, -2, 1.1], [6, 19, -3, 1.0]], pal.coreShard, 'ashlar');
+    } else if (variantId === 'magma_core') {
+      // Suspended charred volcanic basalt chunks orbiting incandescent magma heart
+      for (const [sx, sy, sz] of [[-6, 15, 3], [6, 18, -2], [2, 11, 5]]) {
+        draw.rod([[sx, sy, sz, 1.8], [sx + 1, sy + 2, sz, 1.3]], pal.coreShard, 'stone');
+      }
+      draw.rod([[0, 10, 0, 3.2], [0, 22, 0, 2.4]], pal.coreFacet, 'emissive_rune');
+    } else if (variantId === 'crystal_spire') {
+      // Faceted inner crystal prism cluster feeding the erupting crown spire
+      draw.rod([[0, 9, 0, 3.2], [0, 24, 0, 2.2]], pal.coreFacet, 'ice_crystal');
+      draw.rod([[-4, 12, 2, 2.0], [-7, 21, 3, 1.2]], pal.coreHeart, 'ice_crystal');
+      draw.rod([[4, 13, -2, 2.0], [7, 22, -3, 1.2]], pal.coreHeart, 'ice_crystal');
+    } else if (variantId === 'split_gel_brood') {
+      // Twin dividing glowing nuclei linked by pulsing energy filament
+      draw.rod([[-4, 15, 0, 3.4], [5, 16, 0, 3.0]], pal.coreHeart, 'emissive_rune');
+      draw.rod([[-4, 17, 0, 2.2], [5, 18, 0, 1.9]], pal.coreFacet, 'emissive_rune');
+    } else if (isDenseCore) {
+      draw.rod([[0, 12.5, 0, 2.2], [0, 20.5, 0, 1.4]], pal.coreFacet, 'emissive_rune');
+    } else {
+      // Subtle suspended drowned iron arrowhead / bog relic inside mire gel cavity
+      draw.rod([[-4, 14, 2, 1.1], [-1, 17, 3, 0.9]], 0x7a6552, 'forged_metal');
     }
-  });
+  }, 'emissive_rune');
 
-  // 3. Sculpted Gel Wave-Crown (`crest`, child of `torso`, sitting cleanly on dome apex)
-  part('crest', 'torso', [0, 33, 0], [-9, 31, -10], [9, 43, 10], (draw) => {
-    draw.loft(crestProfile, -8, 8, shadeCrest(pal));
-    // Twin sweeping gel wave tendril tips on the crown
-    draw.rod(
-      [
-        [-2.0, 37.0, -1.0, 1.8],
-        [-3.2, 39.8, -2.5, 1.2],
-        [-3.8, 41.5, -3.5, 0.7],
-      ],
-      pal.gelRim,
-    );
-    draw.rod(
-      [
-        [2.2, 36.8, 1.5, 1.6],
-        [3.4, 39.4, 0.2, 1.1],
-        [3.8, 40.8, -0.8, 0.7],
-      ],
-      pal.gelSheen,
-    );
-  });
+  // 3. Sculpted Gel Wave-Crown / Erupting Crystal Spire (`crest`, child of `torso`, canonical `'glass'` / `'ice_crystal'`!)
+  const crestHiY = variantId === 'crystal_spire' ? 49 : 43;
+  const crestLoX = variantId === 'crystal_spire' ? -12 : -9;
+  const crestHiX = variantId === 'crystal_spire' ? 12 : 9;
+  sculptBoneWithMat(model, 'crest', 'torso', [0, 33, 0], [crestLoX, 31, -10], [crestHiX, crestHiY, 10], (draw) => {
+    draw.loft(crestProfile, -8, 8, shadeCrest(pal), 'glass');
+    if (variantId === 'crystal_spire') {
+      // Towering central hexagonal glacier-crystal spire + twin flanking shards erupting through apex!
+      draw.rod([[0, 32, 0, 3.6], [0, 41, 0, 2.6], [0, 48, 0, 1.0]], pal.coreFacet, 'ice_crystal');
+      draw.rod([[-4, 32, 1, 2.2], [-8, 42, 2, 0.9]], pal.coreHeart, 'ice_crystal');
+      draw.rod([[4, 32, -1, 2.2], [8, 41, -2, 0.9]], pal.coreHeart, 'ice_crystal');
+    } else if (variantId === 'magma_core') {
+      // Blazing molten flame-crest & jagged obsidian horn ridge
+      draw.rod([[0, 34, 0, 3.0], [-1, 41, -1, 1.2]], pal.coreFacet, 'emissive_rune');
+      draw.rod([[-4, 34, 1, 1.8], [-6, 40, -1, 0.9]], pal.mossStrand, 'stone');
+      draw.rod([[4, 34, -1, 1.8], [6, 40, 1, 0.9]], pal.mossStrand, 'stone');
+    } else if (variantId === 'acid_mire') {
+      // Towering foaming acid-bubble burst crown
+      draw.rod([[-3, 35, 0, 2.2], [-4, 41, -1, 1.4]], pal.coreHeart, 'emissive_rune');
+      draw.rod([[3, 35, 1, 2.4], [4, 42, 0, 1.5]], pal.coreFacet, 'emissive_rune');
+      draw.rod([[0, 36, -2, 1.9], [0, 40, -3, 1.2]], pal.gelSheen, 'glass');
+    } else {
+      // Twin sweeping translucent gel wave tendril tips on the crown
+      draw.rod(
+        [
+          [-2.0, 37.0, -1.0, 1.8],
+          [-3.2, 39.8, -2.5, 1.2],
+          [-3.8, 41.5, -3.5, 0.7],
+        ],
+        pal.gelRim,
+        'glass',
+      );
+      draw.rod(
+        [
+          [2.2, 36.8, 1.5, 1.6],
+          [3.4, 39.4, 0.2, 1.1],
+          [3.8, 40.8, -0.8, 0.7],
+        ],
+        pal.gelSheen,
+        'glass',
+      );
+    }
+  }, 'glass');
 
   const handle = model.complete();
   handle.availableActions = availableActions;
@@ -617,24 +813,24 @@ function _w8aOrig_buildVisual(ctx = {}) {
   return handle;
 }
 
-function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
+function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw, defaultMat = 'glass') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
   model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
-    const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+    const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, matKey ?? defaultMat);
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+    const rod = (nodes, color, matKey = defaultMat) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44, matKey },
+      { color, stepsPerSeg: 44, matKey: matKey ?? defaultMat },
     );
-    function loft(profile, start, end, shade) {
+    function loft(profile, start, end, shade, matKey = defaultMat) {
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
         for (let x = -Math.floor(rx); x <= rx; x++) {
           const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
           for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
             const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
+            if (color != null) point(x, y, z, color, matKey ?? defaultMat);
           }
         }
       }

@@ -286,6 +286,115 @@ const COMBAT_INTENT_SPECS: Dictionary = {
 	"dodge_roll": {"stamina": 0.0, "recovery_s": 0.0, "hitstop_s": 0.0, "shake": 0.10, "motion": "dodge", "catalog": ""},
 }
 
+const PLAYER_MOVEMENT_ACTIONS: Array[String] = [
+	"idle",
+	"walk",
+	"jog",
+	"run",
+	"sprint",
+	"crouch",
+	"crouch_walk",
+	"jump",
+	"fall",
+	"land",
+	"climb",
+	"swim",
+	"dodge",
+	"backstep",
+]
+
+const PLAYER_COMBAT_ACTIONS: Array[String] = [
+	"weapon_draw",
+	"weapon_sheathe",
+	"combo_slash_1",
+	"combo_slash_2",
+	"combo_slash_3",
+	"heavy_cleave",
+	"shield_block",
+	"parry",
+	"bow_draw",
+	"bow_release",
+	"cast_channel",
+	"dual_flurry",
+	"potion_drink",
+	"hit_react",
+	"stagger",
+	"knockdown",
+	"get_up",
+]
+
+const PLAYER_INTERACTION_ACTIONS: Array[String] = [
+	"open_chest",
+	"pour_bucket",
+	"pull_lever",
+	"sit_chair",
+	"eat_seated",
+	"drink_mug",
+	"smith_hammer",
+	"cook_stir",
+	"chop_wood",
+	"mine_pickaxe",
+	"fish_cast",
+	"harvest_gather",
+	"inspect_clue",
+	"pick_lock",
+]
+
+const PLAYER_EMOTE_ACTIONS: Array[String] = [
+	"wave_greet",
+	"bow_courtesy",
+	"salute_guard",
+	"cheer_celebrate",
+	"sit_ground",
+	"play_lute",
+	"warm_hands_fire",
+]
+
+const PLAYER_UPPER_OVERLAY_SAFE_ACTIONS: Array[String] = [
+	"potion_drink",
+	"drink_mug",
+	"wave_greet",
+	"salute_guard",
+	"cheer_celebrate",
+	"point_direction",
+	"beckon_follow",
+	"nod_agree",
+	"shake_head",
+	"shrug",
+	"talk_gesture",
+	"talk_emphatic",
+	"shield_block",
+	"guard",
+]
+
+const PLAYER_ACTION_DURATIONS_S: Dictionary = {
+	"weapon_draw": 0.45,
+	"weapon_sheathe": 0.45,
+	"combo_slash_1": 0.42,
+	"combo_slash_2": 0.42,
+	"combo_slash_3": 0.56,
+	"heavy_cleave": 0.68,
+	"shield_block": 0.45,
+	"parry": 0.36,
+	"bow_draw": 0.65,
+	"bow_release": 0.35,
+	"cast_channel": 0.72,
+	"dual_flurry": 0.52,
+	"potion_drink": 1.10,
+	"hit_react": 0.28,
+	"hit_flinch": 0.24,
+	"stagger": 0.62,
+	"knockdown": 0.95,
+	"get_up": 0.85,
+	"open_chest": 0.90,
+	"pour_bucket": 1.05,
+	"pull_lever": 0.75,
+	"wave_greet": 1.40,
+	"bow_courtesy": 1.50,
+	"salute_guard": 1.25,
+	"cheer_celebrate": 1.60,
+}
+
 const VIEWMODEL_SLOT_ITEMS: Dictionary = {
 	0: {"id": "empty", "name_zh": "空手"},
 	1: {"id": "sword", "name_zh": "晨曦长剑"},
@@ -296,6 +405,7 @@ const VIEWMODEL_SLOT_ITEMS: Dictionary = {
 	6: {"id": "ration", "name_zh": "热麦饼干粮"},
 	7: {"id": "lantern", "name_zh": "烬火提灯"},
 	8: {"id": "map", "name_zh": "王城舆图"},
+	9: {"id": "bow", "name_zh": "灰帆长弓"},
 }
 
 @onready var spring_arm: SpringArm3D = get_node_or_null("SpringArm3D") as SpringArm3D
@@ -364,6 +474,10 @@ var _spring_arm_collision_ready: bool = false
 var _walk_bob_phase: float = 0.0
 var _walk_bob_offset_y: float = 0.0
 var _walk_bob_offset_x: float = 0.0
+var _bow_draw_fov_offset: float = 0.0
+var _bow_tremor_strength: float = 0.0
+var _bow_tremor_phase: float = 0.0
+var _combat_recoil_offset: Vector3 = Vector3.ZERO
 
 # First-Person Real-Asset Held Viewmodel Rig state (V03-JO + V06-FP-HANDS-FULL-POSES)
 var _fp_viewmodel_root: Node3D = null
@@ -442,6 +556,22 @@ var _buffered_combat_action: String = ""
 var _buffered_combat_target: String = ""
 var _crossbow_loaded: bool = false
 var _last_combat_intent: Dictionary = {}
+
+# Player humanoid action state machine (movement, combat combos, interactions, emotes, upper overlay)
+var _player_action_name: String = "idle"
+var _player_action_timer: float = 0.0
+var _player_action_duration: float = 0.0
+var _player_upper_action: String = ""
+var _player_upper_weight: float = 0.0
+var _player_upper_timer: float = 0.0
+var _player_combo_step: int = 0
+var _player_combo_reset_timer: float = 0.0
+var _player_is_crouching: bool = false
+var _player_land_timer: float = 0.0
+var _player_was_airborne: bool = false
+var _player_action_elapsed: float = 0.0
+var _player_is_backstepping: bool = false
+var _player_blend_s: float = 0.18
 
 
 func _ready() -> void:
@@ -767,6 +897,39 @@ func add_fov_kick(delta_fov: float) -> void:
 	_fov_kick_deg = clampf(_fov_kick_deg + delta_fov, -6.0, 14.0)
 
 
+func set_bow_draw_feel(draw_fraction_01: float, full_draw_hold_s: float = 0.0) -> void:
+	var f: float = clampf(draw_fraction_01, 0.0, 1.0)
+	_bow_draw_fov_offset = lerpf(0.0, -6.0, f)
+	if f >= 0.92:
+		_bow_tremor_strength = clampf((f - 0.92) / 0.08 * 0.55 + clampf(full_draw_hold_s * 0.25, 0.0, 0.45), 0.0, 1.0)
+	else:
+		_bow_tremor_strength = 0.0
+	if _combat_camera != null and _combat_camera.has_method("set_draw_zoom"):
+		_combat_camera.call("set_draw_zoom", f, -6.0, _bow_tremor_strength)
+
+
+func apply_combat_recoil_offset(recoil_world: Vector3) -> void:
+	if recoil_world.length_squared() <= 1e-8:
+		_combat_recoil_offset = Vector3.ZERO
+		return
+	var local_r: Vector3 = Basis(Vector3.UP, -_yaw_rad) * recoil_world
+	_combat_recoil_offset = Vector3(
+		clampf(local_r.x * 0.025, -0.04, 0.04),
+		clampf(local_r.y * 0.020, -0.03, 0.03),
+		clampf(local_r.z * 0.045, -0.06, 0.06)
+	)
+	if _combat_camera != null and _combat_camera.has_method("apply_recoil_impulse"):
+		_combat_camera.call("apply_recoil_impulse", recoil_world)
+
+
+func get_bow_draw_feel_state() -> Dictionary:
+	return {
+		"fov_offset_deg": _bow_draw_fov_offset,
+		"tremor_strength": _bow_tremor_strength,
+		"recoil_offset": _combat_recoil_offset,
+	}
+
+
 func set_lock_on_target(target_id: String, target_node: Node3D) -> bool:
 	if target_id.strip_edges().is_empty() or target_node == null or not is_instance_valid(target_node):
 		clear_lock_on_target()
@@ -821,6 +984,8 @@ func get_feel_telemetry() -> Dictionary:
 		"shake_intensity": _shake_intensity,
 		"current_fov": _current_fov_deg,
 		"fov_kick_deg": _fov_kick_deg,
+		"bow_draw_fov_offset": _bow_draw_fov_offset,
+		"bow_tremor_strength": _bow_tremor_strength,
 		"is_first_person": is_first_person(),
 		"eye_height_m": get_eye_height(),
 		"walk_bob_offset_y": _walk_bob_offset_y,
@@ -1052,7 +1217,11 @@ func play_catalog_action(action: String, amount: float = 1.0) -> void:
 			kind = "guard"
 		"channel":
 			kind = "cast"
-	if not kind in ["draw", "aim", "guard", "reload", "unload", "release", "fire", "cancel", "light", "heavy", "thrust", "bash", "parry", "cast", "mine"]:
+	if not kind in [
+		"draw", "aim", "guard", "reload", "unload", "release", "fire", "cancel",
+		"light", "heavy", "thrust", "bash", "parry", "riposte", "cast", "mine",
+		"slash_1", "slash_2", "slash_3", "cleave", "slam", "flurry", "whip_lash", "staff_sweep",
+	]:
 		return
 	var strength := clampf(amount, 0.0, 1.0) if is_finite(amount) else 0.0
 	var timeline := _fp_armory.action(kind, strength)
@@ -1134,7 +1303,7 @@ func _bind_fp_catalog_hands() -> void:
 
 
 func set_viewmodel_slot(slot_index: int) -> Dictionary:
-	var clamped: int = clampi(slot_index, 0, 8)
+	var clamped: int = clampi(slot_index, 0, 9)
 	_fp_active_slot = clamped
 	var spec: Dictionary = VIEWMODEL_SLOT_ITEMS.get(clamped, VIEWMODEL_SLOT_ITEMS[0]) as Dictionary
 	return set_viewmodel_item(str(spec.get("id", "empty")))
@@ -1969,6 +2138,7 @@ func trigger_roll(move_dir: Vector3) -> bool:
 	add_fov_kick(7.5)
 	add_camera_shake(0.10, _roll_dir)
 	_set_locomotion_state(LocomotionState.ROLLING)
+	clear_player_action()
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 	return true
 
@@ -3671,7 +3841,11 @@ func _apply_viewmodel_transform_now() -> void:
 	var sprint_rot := Vector3(deg_to_rad(-10.0), deg_to_rad(14.0), deg_to_rad(10.0)) * _fp_sprint_blend
 
 	var sway_rot := Vector3(_fp_look_sway.y * 2.0, _fp_look_sway.x * 2.4, -_walk_bob_offset_x * 1.2) if _fp_viewmodel_bob_enabled else Vector3.ZERO
-	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + breath_pos + sprint_pos
+	var tremor_pos := Vector3.ZERO
+	if _bow_tremor_strength > 0.01:
+		var ta: float = _bow_tremor_strength * 0.0024
+		tremor_pos = Vector3(sin(_bow_tremor_phase) * ta, cos(_bow_tremor_phase * 1.37) * ta, 0.0)
+	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + breath_pos + sprint_pos + tremor_pos + _combat_recoil_offset
 	_fp_viewmodel_rig.rotation = sprint_rot + sway_rot
 	if _fp_armory == null:
 		_fp_viewmodel_rig.position += act_pos
@@ -3836,9 +4010,9 @@ func _physics_process(delta: float) -> void:
 	if (grounded_now or _coyote_timer > 0.0) and Vector2(velocity.x, velocity.z).length() > 0.25 and velocity.y <= 0.1:
 		_try_auto_step_up(delta)
 
-	# Dynamic sprint FOV target (72 deg base in 1P, 60 deg base in 3P chase cam)
-	var desired_fov: float = base_camera_fov + (sprint_fov_bonus if wants_sprint else 0.0) + _fov_kick_deg
-	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 50.0, 92.0), clampf(delta * 12.0, 0.0, 1.0))
+	# Dynamic sprint + bow draw FOV target (72 deg base in 1P, 60 deg base in 3P chase cam)
+	var desired_fov: float = base_camera_fov + (sprint_fov_bonus if wants_sprint else 0.0) + _fov_kick_deg + _bow_draw_fov_offset
+	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 48.0, 92.0), clampf(delta * 12.0, 0.0, 1.0))
 	if camera != null:
 		camera.fov = _current_fov_deg
 
@@ -3870,10 +4044,16 @@ func _physics_process(delta: float) -> void:
 
 	if _locomotion_state != LocomotionState.ROLLING and _locomotion_state != LocomotionState.CLIMBING and _locomotion_state != LocomotionState.SWIMMING and _locomotion_state != LocomotionState.DIVING:
 		if is_on_floor():
+			if _player_was_airborne:
+				_player_land_timer = 0.22
+				_player_was_airborne = false
 			var f_angle: float = rad_to_deg(get_floor_angle())
 			_set_locomotion_state(LocomotionState.SLOPE if f_angle > 2.5 else LocomotionState.GROUNDED)
 		else:
+			_player_was_airborne = true
 			_set_locomotion_state(LocomotionState.AIRBORNE)
+	_player_is_backstepping = (input_vec.y > 0.25 and absf(input_vec.x) < 0.35 and is_on_floor())
+	step_player_action_state(delta)
 
 
 func _try_auto_step_up(delta: float) -> bool:
@@ -3971,16 +4151,28 @@ func _tick_camera_juice(delta: float) -> void:
 	_apply_viewmodel_transform_now()
 	_sync_fp_focal_lights()
 
+	if _bow_tremor_strength > 0.01:
+		_bow_tremor_phase += maxf(0.0, delta) * 44.0
+	if _combat_recoil_offset != Vector3.ZERO:
+		_combat_recoil_offset = _combat_recoil_offset.lerp(Vector3.ZERO, clampf(delta * 14.0, 0.0, 1.0))
+		if _combat_recoil_offset.length_squared() < 1e-6:
+			_combat_recoil_offset = Vector3.ZERO
+	var cam_h: float = 0.0
+	var cam_v: float = 0.0
 	if _shake_intensity > 0.0:
 		_shake_phase += delta * 58.0
 		_shake_intensity = maxf(0.0, _shake_intensity - delta * 1.9)
-		if camera != null:
-			var amp: float = _shake_intensity * 0.085
-			camera.h_offset = (sin(_shake_phase) * 0.65 + _shake_dir.x * 0.35) * amp
-			camera.v_offset = (cos(_shake_phase * 1.3) * 0.65 + _shake_dir.y * 0.35) * amp
-	elif camera != null and (absf(camera.h_offset) > 1e-4 or absf(camera.v_offset) > 1e-4):
-		camera.h_offset = 0.0
-		camera.v_offset = 0.0
+		var amp: float = _shake_intensity * 0.085
+		cam_h += (sin(_shake_phase) * 0.65 + _shake_dir.x * 0.35) * amp
+		cam_v += (cos(_shake_phase * 1.3) * 0.65 + _shake_dir.y * 0.35) * amp
+	if _bow_tremor_strength > 0.01:
+		var t_amp: float = _bow_tremor_strength * 0.006
+		cam_h += sin(_bow_tremor_phase) * t_amp
+		cam_v += cos(_bow_tremor_phase * 1.37) * t_amp
+	if camera != null:
+		if absf(cam_h) > 1e-5 or absf(cam_v) > 1e-5 or absf(camera.h_offset) > 1e-4 or absf(camera.v_offset) > 1e-4:
+			camera.h_offset = cam_h
+			camera.v_offset = cam_v
 
 
 func _get_forward_xz() -> Vector3:
@@ -4146,6 +4338,7 @@ func request_combat_action(action: String, target_id: String = "") -> Dictionary
 	var catalog_action: String = str(spec["catalog"])
 	if not catalog_action.is_empty():
 		play_catalog_action(catalog_action)
+	_sync_action_state_from_combat_intent(spec)
 	_emit_motion_v2_combat_hint(str(spec["motion"]))
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 	return _issue_combat_intent(spec, target_id)
@@ -4344,7 +4537,192 @@ func apply_damage(amount: float) -> void:
 		return
 	_hp = clampf(_hp - maxf(0.0, amount), 0.0, _max_hp)
 	add_camera_shake(0.28)
+	if amount > 0.0:
+		trigger_player_action("hit_react", 0.28, false)
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
+
+
+## ============================================================================
+## Humanoid Player Action State Machine (Movement, Combat, Life, Emotes)
+## ============================================================================
+
+func set_crouching(crouching: bool) -> void:
+	_player_is_crouching = crouching
+	_active_capsule_height = crouch_roll_capsule_height if crouching else standing_capsule_height
+
+
+func is_crouching() -> bool:
+	return _player_is_crouching
+
+
+func _is_known_player_action(action_name: String) -> bool:
+	var a: String = action_name.strip_edges().to_lower()
+	return (
+		PLAYER_MOVEMENT_ACTIONS.has(a)
+		or PLAYER_COMBAT_ACTIONS.has(a)
+		or PLAYER_INTERACTION_ACTIONS.has(a)
+		or PLAYER_EMOTE_ACTIONS.has(a)
+		or a in ["guard", "cast", "hit_flinch", "death", "sword_swing", "raise_arms", "talk_gesture", "talk_emphatic", "laugh_hearty", "nod_agree", "shake_head", "point_direction", "beckon_follow", "shrug", "cower_rain", "read_book", "sleep_bed", "lean_wall", "sweep_broom", "carry_crate"]
+	)
+
+
+func trigger_player_action(
+	action_name: String,
+	duration_sec: float = -1.0,
+	upper_overlay: bool = false
+) -> Dictionary:
+	var act: String = action_name.strip_edges().to_lower()
+	if not _is_known_player_action(act):
+		return {"ok": false, "reason": "unknown_player_action", "action": act}
+	var dur: float = duration_sec if duration_sec >= 0.0 else float(PLAYER_ACTION_DURATIONS_S.get(act, 1.8))
+	var blend_s: float = 0.08 if act in ["hit_react", "hit_flinch", "stagger", "knockdown", "parry", "dodge", "backstep", "shield_block"] else 0.18
+	if upper_overlay:
+		_player_upper_action = act
+		_player_upper_weight = 0.92
+		_player_upper_timer = dur
+	else:
+		_player_action_name = act
+		_player_action_duration = dur
+		_player_action_timer = dur
+		_player_action_elapsed = 0.0
+		_player_blend_s = blend_s
+	return {
+		"ok": true,
+		"action": act,
+		"upper_overlay": upper_overlay,
+		"duration_s": dur,
+		"blend_s": blend_s,
+	}
+
+
+func trigger_player_emote(emote_name: String, duration_sec: float = -1.0) -> Dictionary:
+	var em: String = emote_name.strip_edges().to_lower()
+	if not PLAYER_EMOTE_ACTIONS.has(em) and not _is_known_player_action(em):
+		return {"ok": false, "reason": "unknown_emote", "emote": em}
+	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
+	var can_overlay: bool = horiz_spd > 0.35 and PLAYER_UPPER_OVERLAY_SAFE_ACTIONS.has(em)
+	return trigger_player_action(em, duration_sec, can_overlay)
+
+
+func clear_player_action() -> void:
+	_player_action_name = "idle"
+	_player_action_timer = 0.0
+	_player_action_duration = 0.0
+	_player_upper_action = ""
+	_player_upper_weight = 0.0
+	_player_upper_timer = 0.0
+
+
+func _sync_action_state_from_combat_intent(spec: Dictionary) -> void:
+	var intent_id: String = str(spec.get("intent_id", ""))
+	var set_id: String = str(spec.get("set_id", ""))
+	match intent_id:
+		"melee_slash":
+			if set_id == "dagger_dual":
+				trigger_player_action("dual_flurry", 0.52, false)
+			else:
+				_player_combo_step = (_player_combo_step % 3) + 1
+				_player_combo_reset_timer = 1.15
+				trigger_player_action("combo_slash_%d" % _player_combo_step, 0.44 if _player_combo_step < 3 else 0.58, false)
+		"melee_thrust":
+			if set_id == "dagger_dual":
+				trigger_player_action("dual_flurry", 0.52, false)
+			else:
+				trigger_player_action("combo_slash_1", 0.42, false)
+		"melee_heavy_smash":
+			trigger_player_action("heavy_cleave", 0.68, false)
+		"shield_block":
+			trigger_player_action("shield_block", 0.45, Vector2(velocity.x, velocity.z).length() > 0.35)
+		"shield_parry":
+			trigger_player_action("parry", 0.36, false)
+		"shield_bash":
+			trigger_player_action("shield_block", 0.40, false)
+		"bow_draw":
+			trigger_player_action("bow_draw", 0.65, false)
+		"bow_release", "crossbow_fire":
+			trigger_player_action("bow_release", 0.35, false)
+		"staff_spellcast":
+			trigger_player_action("cast_channel", 0.72, false)
+
+
+func _resolve_base_locomotion_action() -> String:
+	match _locomotion_state:
+		LocomotionState.ROLLING:
+			return "dodge"
+		LocomotionState.CLIMBING:
+			return "climb"
+		LocomotionState.SWIMMING, LocomotionState.DIVING:
+			return "swim"
+		LocomotionState.AIRBORNE:
+			return "jump" if velocity.y > 0.35 else "fall"
+	if _player_land_timer > 0.0:
+		return "land"
+	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
+	if _player_is_crouching:
+		return "crouch_walk" if horiz_spd > 0.25 else "crouch"
+	if _player_is_backstepping and horiz_spd > 0.35 and horiz_spd <= walk_speed * 1.05:
+		return "backstep"
+	if horiz_spd > 7.2:
+		return "sprint"
+	if horiz_spd > 5.0:
+		return "run"
+	if horiz_spd > 3.2:
+		return "jog"
+	if horiz_spd > 0.35:
+		return "walk"
+	return "idle"
+
+
+func step_player_action_state(delta: float) -> Dictionary:
+	var dt: float = maxf(0.0, delta)
+	_player_action_elapsed += dt
+	if _player_land_timer > 0.0:
+		_player_land_timer = maxf(0.0, _player_land_timer - dt)
+	if _player_combo_reset_timer > 0.0:
+		_player_combo_reset_timer = maxf(0.0, _player_combo_reset_timer - dt)
+		if _player_combo_reset_timer <= 0.0:
+			_player_combo_step = 0
+	if _player_action_timer > 0.0:
+		_player_action_timer = maxf(0.0, _player_action_timer - dt)
+		if _player_action_timer <= 0.0:
+			_player_action_name = "idle"
+	if _player_upper_timer > 0.0:
+		_player_upper_timer = maxf(0.0, _player_upper_timer - dt)
+		if _player_upper_timer <= 0.0:
+			_player_upper_action = ""
+			_player_upper_weight = 0.0
+	return resolve_player_action_state()
+
+
+func resolve_player_action_state() -> Dictionary:
+	var base_loco: String = _resolve_base_locomotion_action()
+	var active_act: String = base_loco
+	var eff_blend: float = 0.18
+	if _player_action_timer > 0.0 and _player_action_name != "idle":
+		var is_emote_or_sit: bool = PLAYER_EMOTE_ACTIONS.has(_player_action_name) or _player_action_name in ["sit_chair", "eat_seated", "drink_mug", "read_book", "sleep_bed"]
+		var moving_fast: bool = Vector2(velocity.x, velocity.z).length() > 1.2 or _locomotion_state == LocomotionState.ROLLING
+		if is_emote_or_sit and moving_fast:
+			if PLAYER_UPPER_OVERLAY_SAFE_ACTIONS.has(_player_action_name):
+				_player_upper_action = _player_action_name
+				_player_upper_weight = 0.88
+				_player_upper_timer = _player_action_timer
+			_player_action_timer = 0.0
+			_player_action_name = "idle"
+		else:
+			active_act = _player_action_name
+			eff_blend = _player_blend_s
+	elif base_loco in ["dodge", "backstep", "land"]:
+		eff_blend = 0.08
+	return {
+		"action": active_act,
+		"base_locomotion": base_loco,
+		"upper_action": _player_upper_action if _player_upper_timer > 0.0 else "",
+		"upper_weight": _player_upper_weight if _player_upper_timer > 0.0 else 0.0,
+		"combo_step": _player_combo_step,
+		"blend_s": eff_blend,
+		"is_crouching": _player_is_crouching,
+		"locomotion_state": _locomotion_state,
+	}
 
 
 func restore_vitals(hp_delta: float, stamina_delta: float) -> void:

@@ -171,10 +171,10 @@ function addSentryWindowZ(g, x0, x1, y0, y1, wallZ, outDir, glassPanes) {
   const zIn = outDir > 0 ? wallZ - 3 : wallZ;
   const zOut = outDir > 0 ? wallZ : wallZ - 3;
   g.clear(x0 + 1, y0 + 1, zIn, x1 - 1, y1 - 1, zOut + (outDir > 0 ? 1 : -1));
-  g.box(x0, y0, zIn, x0 + 1, y1, wallZ + outDir, PAL.timberDark);
-  g.box(x1 - 1, y0, zIn, x1, y1, wallZ + outDir, PAL.timberDark);
-  g.box(x0, y1 - 1, zIn, x1, y1, wallZ + outDir, PAL.timberDark);
-  g.box(x0 - 1, y0 - 1, zIn, x1 + 1, y0, wallZ + outDir, PAL.quoin);
+  g.box(x0, y0, zIn, x0 + 1, y1, wallZ + outDir, PAL.timberDark, 'timber');
+  g.box(x1 - 1, y0, zIn, x1, y1, wallZ + outDir, PAL.timberDark, 'timber');
+  g.box(x0, y1 - 1, zIn, x1, y1, wallZ + outDir, PAL.timberDark, 'timber');
+  g.box(x0 - 1, y0 - 1, zIn, x1 + 1, y0, wallZ + outDir, PAL.quoin, 'ashlar');
   const midU = Math.floor((x0 + x1) * 0.5);
   g.box(midU, y0 + 1, wallZ - outDir, midU, y1 - 1, wallZ - outDir, PAL.iron, MAT_METAL);
   const paneZ = wallZ - outDir;
@@ -191,10 +191,10 @@ function addSentryWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes) {
   const xIn = outDir > 0 ? wallX - 3 : wallX;
   const xOut = outDir > 0 ? wallX : wallX - 3;
   g.clear(xIn, y0 + 1, z0 + 1, xOut + (outDir > 0 ? 1 : -1), y1 - 1, z1 - 1);
-  g.box(xIn, y0, z0, wallX + outDir, y1, z0 + 1, PAL.timberDark);
-  g.box(xIn, y0, z1 - 1, wallX + outDir, y1, z1, PAL.timberDark);
-  g.box(xIn, y1 - 1, z0, wallX + outDir, y1, z1, PAL.timberDark);
-  g.box(xIn, y0 - 1, z0 - 1, wallX + outDir, y0, z1 + 1, PAL.quoin);
+  g.box(xIn, y0, z0, wallX + outDir, y1, z0 + 1, PAL.timberDark, 'timber');
+  g.box(xIn, y0, z1 - 1, wallX + outDir, y1, z1, PAL.timberDark, 'timber');
+  g.box(xIn, y1 - 1, z0, wallX + outDir, y1, z1, PAL.timberDark, 'timber');
+  g.box(xIn, y0 - 1, z0 - 1, wallX + outDir, y0, z1 + 1, PAL.quoin, 'ashlar');
   const midU = Math.floor((z0 + z1) * 0.5);
   g.box(wallX - outDir, y0 + 1, midU, wallX - outDir, y1 - 1, midU, PAL.iron, MAT_METAL);
   const paneX = wallX - outDir;
@@ -209,15 +209,17 @@ function addSentryWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes) {
 
 function buildStoneWallT2Voxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
   const glassPanes = [];
   const clothParts = [];
 
   // =========================================================================
   // 1. HEAVY GRANITE BATTERED GLACIS FOUNDATION (y = 0..GRADE+20)
   // =========================================================================
-  g.box(A - 4, 0, C - 16, B + 4, GRADE - 1, D + 14, PAL.stoneDeep);
-  g.box(A - 2, GRADE, C - 14, B + 2, GRADE + 3, D + 12, PAL.plinth);
-  g.box(A, GRADE + 4, C - 12, B, GRADE + 4, C - 1, PAL.paving);
+  g.box(A - 4, 0, C - 16, B + 4, GRADE - 1, D + 14, PAL.stoneDeep, 'stone');
+  g.box(A - 2, GRADE, C - 14, B + 2, GRADE + 3, D + 12, PAL.plinth, 'ashlar');
+  g.box(A, GRADE + 4, C - 12, B, GRADE + 4, C - 1, PAL.paving, 'tile');
 
   // Outer (+Z) battered glacis talus slope tapering upward from z = D + 12 to D + 2
   for (let s = 0; s < 5; s++) {
@@ -240,7 +242,7 @@ function buildStoneWallT2Voxels() {
   for (let y = GRADE + 16; y < WALK_Y - 4; y += 12) {
     g.box(A, y, C, B, y + 1, D, PAL.bluestoneDark);
   }
-  g.box(A, WALK_Y, C + 2, B, WALK_Y, D + 4, PAL.paving);
+  g.box(A, WALK_Y, C + 2, B, WALK_Y, D + 4, PAL.paving, 'tile');
 
   // =========================================================================
   // 3. OUTER (+Z) BUTTRESSES, ARROW SLITS, MACHICOLATIONS & CRENELLATIONS
@@ -371,11 +373,11 @@ function buildStoneWallT2Voxels() {
       joint: PAL.bluestoneDark,
       key: PAL.bronze,
     });
-    g.box(ax - 16, GRADE + 4, C, ax + 16, GRADE + 4, C + 28, PAL.paving);
-    g.box(ax - 12, GRADE + 5, C + 18, ax + 12, GRADE + 13, C + 26, PAL.plankDark);
+    g.box(ax - 16, GRADE + 4, C, ax + 16, GRADE + 4, C + 28, PAL.paving, 'tile');
+    g.box(ax - 12, GRADE + 5, C + 18, ax + 12, GRADE + 13, C + 26, PAL.plankDark, 'timber');
     g.box(ax - 10, GRADE + 14, C + 20, ax - 2, GRADE + 19, C + 25, PAL.iron, MAT_METAL);
     for (let sx = ax + 4; sx <= ax + 12; sx += 4) {
-      g.box(sx, GRADE + 5, C + 22, sx, GRADE + 30, C + 22, PAL.timber);
+      g.box(sx, GRADE + 5, C + 22, sx, GRADE + 30, C + 22, PAL.timber, 'timber');
       g.box(sx, GRADE + 31, C + 22, sx, GRADE + 35, C + 22, PAL.iron, MAT_METAL);
     }
   }
@@ -427,7 +429,7 @@ function buildStoneWallT2Voxels() {
   g.clear(SH_X0 + 4, WALK_Y + 1, SH_Z0 + 4, SH_X1 - 4, SH_TOP - 2, SH_Z1 - 4);
   g.clear(SH_X0 - 1, WALK_Y + 1, SH_Z0 + 10, SH_X0 + 5, WALK_Y + 26, SH_Z1 - 10);
   g.clear(SH_X1 - 5, WALK_Y + 1, SH_Z0 + 10, SH_X1 + 1, WALK_Y + 26, SH_Z1 - 10);
-  g.box(SH_X0 - 1, SH_TOP - 2, SH_Z0 - 1, SH_X1 + 1, SH_TOP, SH_Z1 + 1, PAL.timberDark);
+  g.box(SH_X0 - 1, SH_TOP - 2, SH_Z0 - 1, SH_X1 + 1, SH_TOP, SH_Z1 + 1, PAL.timberDark, 'timber');
   lockRoof(g, {
     x0: SH_X0,
     x1: SH_X1,

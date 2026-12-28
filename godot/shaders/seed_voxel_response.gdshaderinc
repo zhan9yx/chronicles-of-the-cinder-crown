@@ -35,13 +35,17 @@ uniform float seed_vr_bevel_strength : hint_range(0.0, 0.65) = 0.24;
 uniform float seed_vr_bevel_width : hint_range(0.03, 0.28) = 0.13;
 uniform float seed_vr_bevel_fade_start_m : hint_range(4.0, 40.0) = 18.0;
 uniform float seed_vr_bevel_fade_end_m : hint_range(10.0, 64.0) = 28.0;
-uniform float seed_vr_edge_highlight : hint_range(0.0, 0.25) = 0.065;
+uniform float seed_vr_edge_highlight : hint_range(0.0, 0.25) = 0.068;
 uniform float seed_vr_wall_base_height_m : hint_range(0.2, 4.0) = 1.35;
 uniform float seed_vr_wall_grime_strength : hint_range(0.0, 1.0) = 0.42;
 uniform float seed_vr_rain_streak_strength : hint_range(0.0, 1.0) = 0.48;
 uniform float seed_vr_waterline_y_m : hint_range(-16.0, 64.0) = 2.4;
 uniform float seed_vr_ao_crevice_strength : hint_range(0.0, 0.55) = 0.18;
 uniform float seed_vr_exposure_ref : hint_range(0.05, 3.0) = 1.0;
+uniform float seed_vr_wet_roughness_floor : hint_range(0.14, 0.40) = 0.18;
+uniform float seed_vr_puddle_roughness_floor : hint_range(0.05, 0.20) = 0.06;
+uniform float seed_vr_ao_light_affect_max : hint_range(0.0, 0.24) = 0.24;
+uniform float seed_vr_wet_night_spec_balance : hint_range(0.5, 1.45) = 1.18;
 
 // -----------------------------------------------------------------------------
 // 2. Public Surface Response Struct (Exact Blueprint Section 4.2 E Contract)
@@ -204,6 +208,21 @@ float seed_vr_distance_bevel_fade(float cam_dist_m) {
 	return 1.0 - smoothstep(d_start, d_end, max(cam_dist_m, 0.0));
 }
 
+// Single-pass AO light affect helper strictly capped <= 0.24 (zero double-baked dark AO).
+float seed_vr_ao_light_affect(float ao_weight) {
+	float max_affect = clamp(seed_vr_ao_light_affect_max, 0.0, 0.24);
+	return clamp(clamp(ao_weight, 0.0, 1.0) * max_affect, 0.0, 0.24);
+}
+
+// Shadows-of-Doubt wet/puddle roughness resolver (non-puddle >= 0.18, puddle >= 0.06, zero mirror-glaze).
+float seed_vr_resolve_puddle_roughness(float damp_rough, float wet_01, float puddle_mask_01) {
+	float solid_floor = max(seed_vr_wet_roughness_floor, 0.18);
+	float puddle_floor = max(seed_vr_puddle_roughness_floor, 0.06);
+	float safe_damp = clamp(damp_rough, solid_floor, 0.92);
+	float puddle_w = clamp(puddle_mask_01, 0.0, 1.0) * clamp(wet_01, 0.0, 1.0);
+	return clamp(mix(safe_damp, puddle_floor, puddle_w), puddle_floor, 0.92);
+}
+
 // -----------------------------------------------------------------------------
 // 4. Unified Micro-Voxel Material Response Function
 // -----------------------------------------------------------------------------
@@ -233,6 +252,17 @@ SeedSurfaceResponse seed_surface_response(
 	float wet_rough_target = phys.z;
 	float jitter_sc = phys.w;
 
+	bool is_non_liquid_solid = (
+		semantic_id != 17
+		&& semantic_id != 19
+		&& semantic_id != 20
+		&& semantic_id != 25
+		&& semantic_id != 30
+	);
+	float solid_wet_floor = max(seed_vr_wet_roughness_floor, 0.18);
+	float puddle_wet_floor = max(seed_vr_puddle_roughness_floor, 0.06);
+	float eff_wet_floor = is_non_liquid_solid ? solid_wet_floor : puddle_wet_floor;
+
 	SeedSurfaceResponse resp;
 	resp.albedo_mul = vec3(1.0);
 	resp.roughness = base_rough;
@@ -241,7 +271,7 @@ SeedSurfaceResponse seed_surface_response(
 	resp.normal_bevel = vec3(0.0);
 	resp.ao_mul = 1.0;
 	resp.wet_darken = mix(1.0, mix(0.92, 0.52, porosity), w_in);
-	resp.wet_roughness = mix(base_rough, min(base_rough, wet_rough_target), w_in);
+	resp.wet_roughness = clamp(mix(base_rough, max(min(base_rough, wet_rough_target), eff_wet_floor), w_in), eff_wet_floor, 0.88);
 
 	if (!seed_vr_enabled) {
 		return resp;
@@ -355,13 +385,22 @@ SeedSurfaceResponse seed_surface_response(
 		1.0
 	);
 
+	// Crisp wet-night streetlamp specular reflection balance without uniform plastic mirror glare
 	float low_exp_clarity = 1.0 - smoothstep(0.30, 0.90, exp_norm);
+	float voxel_spec_var = mix(0.90, 1.12, h.z);
+	float wet_night_spec_gain = mix(
+		1.0,
+		clamp(seed_vr_wet_night_spec_balance, 0.5, 1.45) * (0.86 + 0.14 * max(n.y, 0.0)),
+		low_exp_clarity * eff_wet
+	);
+	float wet_spec_target = clamp(max(base_spec, 0.76) * voxel_spec_var * wet_night_spec_gain, base_spec, 0.88);
+	float spec_cap = is_non_liquid_solid ? (base_metal > 0.5 ? 0.94 : 0.88) : 0.96;
 	float spec_out = clamp(
-		mix(base_spec, max(base_spec, 0.82), eff_wet * (1.0 - base_metal * 0.6))
+		mix(base_spec, wet_spec_target, eff_wet * (1.0 - base_metal * 0.55))
 		+ edge_eff * edge_hi_gain * 0.85
 		+ low_exp_clarity * 0.03 * (1.0 - base_metal),
 		0.24,
-		0.96
+		spec_cap
 	);
 
 	// 5. Single-pass micro-crevice, wall-base contact & eave underside AO (NEVER in albedo_mul)
@@ -370,12 +409,16 @@ SeedSurfaceResponse seed_surface_response(
 	float eave_ao = is_eave_under * 0.16;
 	float ao_mul = clamp(1.0 - clamp(seam_ao + base_contact_ao + eave_ao, 0.0, 0.42), 0.58, 1.0);
 
+	// Enforce strict wet roughness floor (>= 0.18 non-puddle solid, >= 0.06 liquid/puddle)
+	float target_wet_r = max(min(dry_rough, wet_rough_target), eff_wet_floor);
+	float wet_rough_out = clamp(mix(dry_rough, target_wet_r, eff_wet), eff_wet_floor, 0.85);
+
 	resp.albedo_mul = voxel_albedo_mul;
 	resp.roughness = dry_rough;
 	resp.specular = spec_out;
 	resp.metallic = base_metal;
 	resp.ao_mul = ao_mul;
 	resp.wet_darken = mix(1.0, mix(0.92, 0.52, porosity), eff_wet);
-	resp.wet_roughness = clamp(mix(dry_rough, min(dry_rough, wet_rough_target), eff_wet), 0.06, 0.85);
+	resp.wet_roughness = wet_rough_out;
 	return resp;
 }

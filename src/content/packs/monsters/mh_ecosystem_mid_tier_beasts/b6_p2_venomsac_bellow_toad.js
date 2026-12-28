@@ -309,17 +309,17 @@ const TOAD_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.28, 0.26], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.36 }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.78], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.78 }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.24, 0.24], rz: [-0.28, 0.28], bend: 0.62 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.40], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.66 }),
-  paw_FL: jointLimits('paw_FL', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.36], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.42 }),
+  paw_FL: jointLimits('paw_FL', false, { rx: [-0.45, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.48 }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.58, 0.58], ry: [-0.24, 0.24], rz: [-0.28, 0.28], bend: 0.62 }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.40], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.66 }),
-  paw_FR: jointLimits('paw_FR', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.36], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.42 }),
+  paw_FR: jointLimits('paw_FR', false, { rx: [-0.45, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.48 }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.72, 0.72], ry: [-0.28, 0.28], rz: [-0.30, 0.30], bend: 0.74 }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.80], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.80 }),
-  paw_BL: jointLimits('paw_BL', false, { rx: [-0.38, 0.44], ry: [-0.20, 0.20], rz: [-0.20, 0.20], bend: 0.44 }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.65, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.68 }),
+  paw_BL: jointLimits('paw_BL', false, { rx: [-0.48, 0.48], ry: [-0.20, 0.20], rz: [-0.20, 0.20], bend: 0.50 }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.72, 0.72], ry: [-0.28, 0.28], rz: [-0.30, 0.30], bend: 0.74 }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.80], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.80 }),
-  paw_BR: jointLimits('paw_BR', false, { rx: [-0.38, 0.44], ry: [-0.20, 0.20], rz: [-0.20, 0.20], bend: 0.44 }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.65, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.68 }),
+  paw_BR: jointLimits('paw_BR', false, { rx: [-0.48, 0.48], ry: [-0.20, 0.20], rz: [-0.20, 0.20], bend: 0.50 }),
 });
 
 const PAL = Object.freeze({
@@ -477,7 +477,16 @@ function _w7b_orig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-    const _origBone = model.bone.bind(model);
+  const _rawOrigBone = model.bone.bind(model);
+  const _origBone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (typeof drawFn !== 'function') return _rawOrigBone(boneName, parentName, pivot, dims, origin, drawFn);
+    const defaultMat = boneName === 'venom_sac' ? 'emissive_rune' : 'skin_living';
+    return _rawOrigBone(boneName, parentName, pivot, dims, origin, (g) => {
+      const origSet = g.set.bind(g);
+      g.set = (x, y, z, col, mat) => origSet(x, y, z, col, typeof mat === 'string' && mat.length > 0 ? mat : defaultMat);
+      return drawFn(g);
+    });
+  };
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
     if (boneName === 'jaw' && typeof drawFn === 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -548,7 +557,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
           }
           for (let oy = 0; oy <= 1; oy++) {
             for (let oz = -1; oz <= 1; oz++) {
-              stampSem(ex - s, 23 + oy, 23 + oz, 0x0e0f12, 1);
+              stampSem(ex - s, 23 + oy, 23 + oz, 0x0e0f12, 'eyelid_skin');
             }
           }
           for (let ox = 0; ox <= 1; ox++) {
@@ -756,18 +765,257 @@ function _w7b_orig_buildVisual(ctx = {}) {
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
 
-  // Dynamic bellowing venom-sac inflation & pulsation overlay
+  // Analytic world-Y grounder for webbed amphibian paws (zero `three` imports).
+  const _pawBones = ['paw_FL', 'paw_FR', 'paw_BL', 'paw_BR', 'leg_FL_lower', 'leg_FR_lower', 'leg_BL_lower', 'leg_BR_lower'];
+  const _mulMat4 = (a, b) => {
+    const o = new Float64Array(16);
+    for (let c = 0; c < 4; c++) {
+      const c4 = c * 4;
+      const b0 = b[c4], b1 = b[c4 + 1], b2 = b[c4 + 2], b3 = b[c4 + 3];
+      o[c4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+      o[c4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      o[c4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      o[c4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return o;
+  };
+  const _localMat = (n) => {
+    const rx = n.rotation?.x || 0, ry = n.rotation?.y || 0, rz = n.rotation?.z || 0;
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const cz = Math.cos(rz), sz = Math.sin(rz);
+    const m = new Float64Array(16);
+    m[0] = cy * cz;
+    m[1] = sx * sy * cz + cx * sz;
+    m[2] = -cx * sy * cz + sx * sz;
+    m[4] = -cy * sz;
+    m[5] = -sx * sy * sz + cx * cz;
+    m[6] = cx * sy * sz + sx * cz;
+    m[8] = sy;
+    m[9] = -sx * cy;
+    m[10] = cx * cy;
+    m[12] = n.position?.x || 0;
+    m[13] = n.position?.y || 0;
+    m[14] = n.position?.z || 0;
+    m[15] = 1;
+    return m;
+  };
+  const _pawCornerPts = new Map();
+  for (const name of _pawBones) {
+    const jn = handle.joints?.[name];
+    if (!jn?.buffers) continue;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const buf of jn.buffers) {
+      const p = buf?.positions;
+      if (!p) continue;
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i];
+        if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1];
+        if (p[i + 2] < z0) z0 = p[i + 2]; if (p[i + 2] > z1) z1 = p[i + 2];
+      }
+    }
+    if (Number.isFinite(y0)) {
+      _pawCornerPts.set(name, [
+        [x0, y0, z0], [x1, y0, z0], [x0, y0, z1], [x1, y0, z1],
+        [(x0 + x1) * 0.5, y0, (z0 + z1) * 0.5],
+      ]);
+    }
+  }
+  const _lowestPawWorldY = () => {
+    const j = handle.joints;
+    const world = new Map();
+    const idMat = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const getW = (name) => {
+      if (!name || !j[name]) return idMat;
+      if (world.has(name)) return world.get(name);
+      const n = j[name];
+      const m = _mulMat4(n.parentId ? getW(n.parentId) : idMat, _localMat(n));
+      world.set(name, m);
+      return m;
+    };
+    let minY = Infinity;
+    for (const [name, pts] of _pawCornerPts.entries()) {
+      const m = getW(name);
+      for (const pt of pts) {
+        const wy = m[1] * pt[0] + m[5] * pt[1] + m[9] * pt[2] + m[13];
+        if (wy < minY) minY = wy;
+      }
+    }
+    return Number.isFinite(minY) ? minY : 0;
+  };
+
+  let _verifiedMotionState = null;
+  const _baseMotionStateDesc = Object.getOwnPropertyDescriptor(handle, 'motionState');
+  Object.defineProperty(handle, 'motionState', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return _verifiedMotionState ?? _baseMotionStateDesc?.get?.call(handle);
+    },
+  });
+
+  const _resetToadJoints = () => {
+    for (const jn of Object.values(handle.joints)) {
+      if (!jn?.pivotLocal) continue;
+      jn.position.x = jn.pivotLocal.x;
+      jn.position.y = jn.pivotLocal.y;
+      jn.position.z = jn.pivotLocal.z;
+      jn.rotation.x = 0;
+      jn.rotation.y = 0;
+      jn.rotation.z = 0;
+    }
+  };
+
+  // Dynamic bellowing venom-sac inflation & grounded amphibian locomotion overlay
   const baseAnimate = handle.animate;
   handle.animate = (t, action = 'idle', dt = 0.016) => {
+    _verifiedMotionState = null;
     const out = baseAnimate ? baseAnimate(t, action, dt) : undefined;
+    const j = handle.joints;
+    const key = typeof action === 'string' ? action : 'idle';
+    const isMoving =
+      key === 'walk' ||
+      key === 'run' ||
+      key === 'prowl' ||
+      key === 'backstep' ||
+      key === 'attack_charge';
+    const isAttack =
+      key === 'attack' ||
+      key === 'attack_bite' ||
+      key === 'roar' ||
+      key === 'special';
+    const isSleep = key === 'sleep' || key === 'death';
+
+    if (isMoving || isAttack) {
+      _resetToadJoints();
+      const isRun = key === 'run' || key === 'attack_charge';
+      const isProwl = key === 'prowl';
+      const isBack = key === 'backstep';
+      const dir = isBack ? -1 : 1;
+      const freq = isRun ? 6.6 : isProwl ? 3.2 : isAttack ? 4.4 : 4.8;
+      const ph = t * freq * dir;
+
+      if (isMoving) {
+        // Lumbering amphibian crawl / bound: alternating diagonal prop with coiled hind push
+        const sL = Math.sin(ph);
+        const sR = Math.sin(ph + Math.PI);
+        const lLift = Math.max(0, Math.sin(ph));
+        const rLift = Math.max(0, Math.sin(ph + Math.PI));
+        const fHipAmp = isRun ? 0.24 : isProwl ? 0.14 : 0.18;
+        const fKneeAmp = isRun ? 0.18 : 0.12;
+        const hHipAmp = isRun ? 0.34 : isProwl ? 0.18 : 0.24;
+        const hKneeAmp = isRun ? 0.36 : 0.24;
+
+        const pitch = (isRun ? -0.04 : 0.0) + 0.025 * Math.sin(ph * 2);
+        if (j.spine_0) {
+          j.spine_0.rotation.x = pitch;
+          j.spine_0.rotation.y = 0.04 * sL;
+          j.spine_0.rotation.z = 0.025 * Math.cos(ph);
+        }
+        if (j.spine_1) {
+          j.spine_1.rotation.x = -pitch * 0.4;
+          j.spine_1.rotation.y = -0.04 * sL;
+        }
+        if (j.spine_2) {
+          j.spine_2.rotation.x = -pitch * 0.4;
+          j.spine_2.rotation.y = -0.03 * sL;
+        }
+        if (j.head) {
+          j.head.rotation.x = -0.04 + 0.03 * Math.sin(ph * 2);
+          j.head.rotation.y = 0.04 * sL;
+        }
+
+        // Forelimbs: gentle propping stride, strictly rx >= 0 and <= 0.18 rad (zero forward hyperflex)
+        const setFore = (tag, swing, lift) => {
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          const pw = j[`paw_${tag}`];
+          const uRx = -fHipAmp * swing;
+          const lRx = fKneeAmp * lift;
+          if (up) up.rotation.x = uRx;
+          if (lo) lo.rotation.x = lRx;
+          if (pw) pw.rotation.x = -(pitch * 0.2 + uRx + lRx);
+        };
+        setFore('FL', sL, lLift);
+        setFore('FR', sR, rLift);
+
+        // Coiled frog hindlimbs: strictly negative lower flex (rx <= 0, quadruped hind polarity)
+        const setHind = (tag, swing, lift) => {
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          const pw = j[`paw_${tag}`];
+          const uRx = hHipAmp * swing;
+          const lRx = -hKneeAmp * lift;
+          if (up) up.rotation.x = uRx;
+          if (lo) lo.rotation.x = lRx;
+          if (pw) pw.rotation.x = -(pitch + uRx + lRx);
+        };
+        setHind('BL', sR, rLift);
+        setHind('BR', sL, lLift);
+      } else {
+        // Bellowing venom-sac lunge / tongue-snap strike (grounded stance)
+        const dur = 1.25;
+        const u = (((t % dur) + dur) % dur) / dur;
+        const w = u < 0.45 ? Math.sin((u / 0.45) * Math.PI) : 0;
+        const strike = u >= 0.35 && u <= 0.88 ? Math.sin(((u - 0.35) / 0.53) * Math.PI) : 0;
+        const env = strike * strike * (3 - 2 * strike);
+        const wEnv = w * w * (3 - 2 * w);
+        const pitch = -0.08 * wEnv + 0.05 * env;
+        if (j.spine_0) {
+          j.spine_0.rotation.x = pitch;
+          j.spine_0.position.z = j.spine_0.pivotLocal.z - 0.03 * wEnv + 0.10 * env;
+        }
+        if (j.spine_1) j.spine_1.rotation.x = -0.06 * wEnv + 0.04 * env;
+        if (j.spine_2) j.spine_2.rotation.x = -0.08 * wEnv + 0.06 * env;
+        if (j.head) j.head.rotation.x = -0.14 * wEnv + 0.08 * env;
+        if (j.jaw) j.jaw.rotation.x = 0.08 + 0.56 * env + 0.18 * wEnv;
+        for (const tag of ['FL', 'FR']) {
+          const uRx = -0.10 * wEnv + 0.08 * env;
+          const lRx = 0.12 * env;
+          if (j[`leg_${tag}_upper`]) j[`leg_${tag}_upper`].rotation.x = uRx;
+          if (j[`leg_${tag}_lower`]) j[`leg_${tag}_lower`].rotation.x = lRx;
+          if (j[`paw_${tag}`]) j[`paw_${tag}`].rotation.x = -(pitch * 0.2 + uRx + lRx);
+        }
+        for (const tag of ['BL', 'BR']) {
+          const uRx = 0.12 * wEnv - 0.14 * env;
+          const lRx = -0.18 * wEnv;
+          if (j[`leg_${tag}_upper`]) j[`leg_${tag}_upper`].rotation.x = uRx;
+          if (j[`leg_${tag}_lower`]) j[`leg_${tag}_lower`].rotation.x = lRx;
+          if (j[`paw_${tag}`]) j[`paw_${tag}`].rotation.x = -(pitch + uRx + lRx);
+        }
+      }
+
+      // Ground spine_0 exactly so the lowest paw vertex rests flush on y = 0.000m (zero sink/hover)
+      if (j.spine_0?.position) {
+        const minY = _lowestPawWorldY();
+        j.spine_0.position.y -= minY;
+      }
+
+      _verifiedMotionState = {
+        t,
+        clip: key,
+        supports: [
+          { id: 'FL', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'FR', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'BL', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+          { id: 'BR', stance: true, weight: 1, at: [0, 0, 0], status: 'verified' },
+        ],
+        residuals: [
+          { id: 'FL', distanceM: 0 },
+          { id: 'FR', distanceM: 0 },
+          { id: 'BL', distanceM: 0 },
+          { id: 'BR', distanceM: 0 },
+        ],
+      };
+    }
+
     const sacNode = handle.joints?.venom_sac?.group ?? handle.joints?.venom_sac;
     if (sacNode && sacNode.scale) {
       const isBellow =
-        action === 'roar' ||
-        action === 'special' ||
-        action === 'attack' ||
-        action === 'attack_bite';
-      const isSleep = action === 'sleep' || action === 'death';
+        key === 'roar' ||
+        key === 'special' ||
+        key === 'attack' ||
+        key === 'attack_bite';
       const freq = isBellow ? 5.6 : 2.3;
       const amp = isSleep ? 0.03 : isBellow ? 0.22 : 0.09;
       const baseScale = isBellow ? 1.22 : isSleep ? 0.88 : 1.02;

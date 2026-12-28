@@ -18,6 +18,7 @@
 
 import { classifyMotionSpecies } from './MotionClassification.js';
 import { compileSupportMesh, findLowestSupportPoint } from './MotionGroundSupport.js';
+import { sampleCreaturePose } from './CreatureActions.js';
 import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
 const TAU = 2 * Math.PI;
@@ -226,9 +227,12 @@ const REST_ALIASES = new Set([
 
 const QUADRUPED_GAIT_ALIASES = new Set([
   'walk',
+  'walk_cycle',
   'trot',
+  'trot_diagonal',
   'canter',
   'run',
+  'run_sprint',
   'gallop',
   'gallop_bound',
   'rotary_gallop',
@@ -692,12 +696,26 @@ export function prepareMotionProgramV2(program) {
     bodyScaleById.set(String(bs.id).toLowerCase(), bs);
   }
 
+  const speciesActionClipsList = Array.isArray(program.speciesActionClips)
+    ? program.speciesActionClips
+    : Array.isArray(program.activityMapping?.speciesActionClips)
+      ? program.activityMapping.speciesActionClips
+      : [];
+  const speciesActionClipById = new Map();
+  for (const clip of speciesActionClipsList) {
+    if (clip?.clipId) {
+      speciesActionClipById.set(String(clip.clipId).toLowerCase(), clip);
+    }
+  }
+
   const index = Object.freeze({
     program,
     topologyById,
     layerById,
     activityById,
     legacyRouteByName,
+    speciesActionClipsList: Object.freeze([...speciesActionClipsList]),
+    speciesActionClipById,
     templateById,
     canonicalJointByName,
     aliasToCanonical,
@@ -715,6 +733,50 @@ export function prepareMotionProgramV2(program) {
   });
   PROGRAM_INDEX_CACHE.set(program, index);
   return index;
+}
+
+export function listSpeciesActionClipsV2(program) {
+  const idx = prepareMotionProgramV2(program);
+  return idx.speciesActionClipsList;
+}
+
+export function lookupSpeciesActionClipV2(program, clipId) {
+  if (typeof clipId !== 'string' || !clipId.trim()) return null;
+  const idx = prepareMotionProgramV2(program);
+  return idx.speciesActionClipById.get(clipId.trim().toLowerCase()) ?? null;
+}
+
+export function resolveSpeciesActionClipV2(program, clipId, options = {}) {
+  const idx = prepareMotionProgramV2(program);
+  const key = String(clipId ?? '').trim().toLowerCase();
+  const rule = idx.speciesActionClipById.get(key) ?? null;
+  const topology = inferTopologyFromInput(idx, options) ?? 'humanoid';
+  if (!rule) {
+    return Object.freeze({
+      ok: false,
+      clipId: key,
+      group: null,
+      resolvedClip: 'idle',
+      compatible: false,
+      usedFallback: true,
+      fallback: 'idle',
+      topology,
+      rule: null,
+    });
+  }
+  const compatible = Array.isArray(rule.allowedTopologies) && rule.allowedTopologies.includes(topology);
+  const useFallback = options.strictTopology === true && !compatible;
+  return Object.freeze({
+    ok: true,
+    clipId: rule.clipId,
+    group: rule.group,
+    resolvedClip: useFallback ? rule.fallback : rule.clipId,
+    compatible,
+    usedFallback: useFallback,
+    fallback: rule.fallback,
+    topology,
+    rule,
+  });
 }
 
 /**
@@ -1160,7 +1222,10 @@ const speciesKindToTopology = new Map([
   ['equine', 'equine'], ['proboscidean', 'swine_bear'], ['arthropod', 'arachnid'], ['crustacean', 'arachnid'],
   ['amphibian', 'aquatic'], ['aquatic', 'aquatic'], ['drake', 'winged_drake'],
   ['small_mammal', 'canid_felid'], ['rodent_lagomorph', 'canid_felid'],
+  ['swine_bear', 'swine_bear'], ['ruminant', 'ruminant'], ['canid_felid', 'canid_felid'], ['avian', 'avian'],
 ]);
+
+const BIPED_FOLK_TOKEN_RE = /^(boarfolk|dragonkin|dragonborn|lizardfolk)$/;
 
 export function inferMotionTopology(programOrNull, input) {
   return inferTopologyFromInput(programOrNull ? prepareMotionProgramV2(programOrNull) : null, input);
@@ -1185,9 +1250,38 @@ function inferTopologyFromInput(idx, input) {
     }
   }
 
+  const preset = String(input.preset ?? input.anatomicalPreset ?? input.motionFit?.preset ?? '').toLowerCase();
+  const speciesKind = String(input.speciesKind ?? '').toLowerCase();
+  const arch = String(input.archetype ?? '').toLowerCase();
+  const words = ids.flatMap(id => id.split(/[^a-z0-9]+/));
+
+  // Explicit biped/humanoid presets, racial face portrait sheets, and bipedal folk lineages take precedence over coarse legacy clades.
+  if (
+    preset === 'humanoid' ||
+    speciesKind === 'humanoid' ||
+    ids.some(id => id.startsWith('c7_face_')) ||
+    words.some(w => BIPED_FOLK_TOKEN_RE.test(w))
+  ) {
+    return 'humanoid';
+  }
+  if (speciesKindToTopology.has(speciesKind)) {
+    return speciesKindToTopology.get(speciesKind);
+  }
+
+  // Accurate anatomical species classification resolves before coarse legacyCladeToTopology
+  // (e.g., boars/swine in horse_cattle_swine must resolve to swine_bear, not ruminant).
   const kind = classifyMotionSpecies(ids, input.speciesTaxonomy);
   const speciesTopology = speciesKindToTopology.get(kind);
   if (speciesTopology) return speciesTopology;
+
+  if (arch === 'aquatic' || arch === 'serpentine_aquatic' || preset === 'aquatic' || preset === 'amphibian') return 'aquatic';
+  if (arch === 'crustacean_arachnid' || arch === 'arachnid' || preset === 'arachnid') return 'arachnid';
+  if (arch === 'winged_drake' || arch === 'dragon') return 'winged_drake';
+  if (preset === 'avian' || preset === 'digitigrade_biped') return 'avian';
+  if (preset === 'equine') return 'equine';
+  if (preset === 'swine_bear' || preset === 'heavy' || preset === 'plantigrade') return 'swine_bear';
+  if (preset === 'canid' || preset === 'canid_felid') return 'canid_felid';
+  if (preset === 'gel' || preset === 'slime_amorphous') return 'slime_amorphous';
 
   const clade = String(input.speciesTaxonomy?.clade ?? input.clade ?? input.rustClade ?? '').toLowerCase();
   if (idx && clade) {
@@ -1196,20 +1290,8 @@ function inferTopologyFromInput(idx, input) {
     if (topology) return topology;
   }
 
-  const preset = String(input.preset ?? input.anatomicalPreset ?? input.motionFit?.preset ?? '').toLowerCase();
-  const arch = String(input.archetype ?? '').toLowerCase();
-  if (arch === 'aquatic' || arch === 'serpentine_aquatic' || preset === 'aquatic' || preset === 'amphibian') return 'aquatic';
-  if (arch === 'crustacean_arachnid' || arch === 'arachnid' || preset === 'arachnid') return 'arachnid';
-  if (arch === 'winged_drake' || arch === 'dragon') return 'winged_drake';
-  if (preset === 'avian' || preset === 'digitigrade_biped') return 'avian';
-  if (preset === 'humanoid') return 'humanoid';
-  if (kind === 'canid_felid' || kind === 'ruminant' || kind === 'swine_bear') return kind;
-  if (preset === 'equine') return 'equine';
   if (preset === 'ruminant' || preset === 'ungulate') return 'ruminant';
-  if (preset === 'canid' || preset === 'canid_felid') return 'canid_felid';
-  if (preset === 'heavy' || preset === 'plantigrade' || preset === 'swine_bear') return 'swine_bear';
-  if (preset === 'gel' || preset === 'slime_amorphous') return 'slime_amorphous';
-  if (arch === 'avian' || arch === 'avian_winged' || kind === 'avian') return 'avian';
+  if (arch === 'avian' || arch === 'avian_winged') return 'avian';
   if (arch === 'biped' || arch === 'humanoid') return 'humanoid';
   if (arch === 'serpentine') return 'serpentine';
   if (arch === 'floating_ethereal' || arch === 'slime_elemental' || arch === 'slime_amorphous') return 'slime_amorphous';
@@ -1657,6 +1739,35 @@ export function resolveMotionV2(program, request) {
     };
   }
 
+  // 5b. Unified species, BotW camp-life, and expansion species action clips compiled into motion_program.v2.json.
+  const speciesClipRule = idx.speciesActionClipById.get(rawActivity.toLowerCase());
+  if (speciesClipRule) {
+    if (!speciesClipRule.allowedTopologies.includes(topology)) {
+      return rejectV2('TopologyNotAllowed', speciesClipRule.fallback ?? null, {
+        activityId: speciesClipRule.clipId,
+        group: speciesClipRule.group,
+      });
+    }
+    return {
+      ok: true,
+      route: 'v2',
+      isV2Migrated: true,
+      legacyOverrideSkipped: true,
+      kind: 'species_action_clip',
+      requestedActivity: rawActivity,
+      activityId: speciesClipRule.clipId,
+      speciesClipRule,
+      layerId: speciesClipRule.layerId,
+      suppressedLayers: [],
+      resolvedTopology: topology,
+      speciesId: species?.speciesId ?? null,
+      species,
+      presentationMode,
+      equipment,
+      environment,
+    };
+  }
+
   // 6. Unmigrated legacy action -> explicit, traceable legacy route!
   return {
     ok: true,
@@ -1859,16 +1970,16 @@ function tryResolveGaitActivity(idx, rawActivity, topology, species, environment
   let gaitKey = null;
 
   if (isQuad && QUADRUPED_GAIT_ALIASES.has(raw)) {
-    if (raw === 'walk' || raw === 'quadruped_walk') {
+    if (raw === 'walk' || raw === 'walk_cycle' || raw === 'quadruped_walk') {
       activityId = 'quadruped_walk';
       gaitKey = 'walk';
-    } else if (raw === 'trot' || raw === 'quadruped_trot') {
+    } else if (raw === 'trot' || raw === 'trot_diagonal' || raw === 'quadruped_trot') {
       activityId = 'quadruped_trot';
       gaitKey = 'trot';
     } else if (raw === 'canter') {
       activityId = 'quadruped_gallop_transverse';
       gaitKey = 'canter';
-    } else if (raw === 'quadruped_gallop_rotary' || raw === 'rotary_gallop' || (topology === 'canid_felid' && (raw === 'gallop' || raw === 'run' || raw === 'gallop_bound'))) {
+    } else if (raw === 'quadruped_gallop_rotary' || raw === 'rotary_gallop' || (topology === 'canid_felid' && (raw === 'gallop' || raw === 'run' || raw === 'run_sprint' || raw === 'gallop_bound'))) {
       activityId = 'quadruped_gallop_rotary';
       gaitKey = 'rotary_gallop';
     } else {
@@ -1966,43 +2077,79 @@ export function validateActiveLayerSetV2(programOrIndex, activeLayerIds) {
 // Avian Z-Fold Tuck, Perch, Water Float Solver (Exact Port of avian.rs)
 // ============================================================================
 
-function speciesToAvianGeom(species) {
-  const m = species.bodyMetrics;
-  const chains = species.limbChains ?? [];
-  const legLSpec = chains.find((c) => c.side === 'left' || c.id === 'leg_L') ?? chains[0];
-  const legRSpec = chains.find((c) => c.side === 'right' || c.id === 'leg_R') ?? chains[1] ?? legLSpec;
+function speciesToAvianGeom(species, rigMetrics = null) {
+  const hipH = Number.isFinite(rigMetrics?.hipHeightM) ? Math.max(0.08, rigMetrics.hipHeightM) : 0.34;
+  const bellyY = Number.isFinite(rigMetrics?.bellyKeelRestYM) ? Math.max(0.04, rigMetrics.bellyKeelRestYM) : hipH * 0.78;
+  const halfW = Number.isFinite(rigMetrics?.bellyHalfWidthM) ? Math.max(0.03, rigMetrics.bellyHalfWidthM) : hipH * 0.32;
+  const bodyLen = Number.isFinite(rigMetrics?.bodyLengthM) ? Math.max(0.14, rigMetrics.bodyLengthM) : hipH * 1.45;
+  const m = species?.bodyMetrics ?? {
+    bellyKeelRestYM: bellyY,
+    bellyKeelRestZM: 0,
+    chestFrontZM: bodyLen * 0.36,
+    rumpBackZM: -bodyLen * 0.38,
+    bellyHalfWidthM: halfW,
+    featherOrSoftCompressionM: 0.003,
+    settlePelvisPitchRad: 0.08,
+  };
+  const chains = species?.limbChains ?? [];
+  const makeFallbackLeg = (side) => {
+    const sx = side === 'left' ? -halfW * 0.65 : halfW * 0.65;
+    const kneeY = hipH * 0.52;
+    const kneeZ = -hipH * 0.12;
+    const ankleY = hipH * 0.08;
+    return {
+      side,
+      bones: side === 'left' ? ['leg_L_upper', 'leg_L_lower', 'foot_L'] : ['leg_R_upper', 'leg_R_lower', 'foot_R'],
+      hipRestLocalM: [sx, hipH, 0],
+      kneeRestLocalM: [sx, kneeY, kneeZ],
+      ankleRestLocalM: [sx, ankleY, 0],
+      soleLocalM: [0, -ankleY, 0],
+      toeTipLocalM: [0, -ankleY, hipH * 0.22],
+      limitsRad: [{ rx: [-1.1345, 1.85] }, { rx: [-2.0595, 0] }, { rx: [-0.85, 1.35] }],
+      foldedEnvelope: {
+        minM: [-halfW * 1.6, 0, -bodyLen * 0.55],
+        maxM: [halfW * 1.6, hipH * 1.15, bodyLen * 0.45],
+      },
+      reducedChain: false,
+    };
+  };
+  const legLSpec = chains.find((c) => c.side === 'left' || c.id === 'leg_L') ?? chains[0] ?? makeFallbackLeg('left');
+  const legRSpec = chains.find((c) => c.side === 'right' || c.id === 'leg_R') ?? chains[1] ?? makeFallbackLeg('right');
 
-  const toLeg = (spec, fallbackSide) => ({
-    side: spec.side ?? fallbackSide,
-    upperBone: spec.bones[0] ?? (fallbackSide === 'left' ? 'leg_L_upper' : 'leg_R_upper'),
-    lowerBone: spec.bones[1] ?? (fallbackSide === 'left' ? 'leg_L_lower' : 'leg_R_lower'),
-    footBone: spec.bones[2] ?? (fallbackSide === 'left' ? 'foot_L' : 'foot_R'),
-    hipRestM: spec.hipRestLocalM,
-    kneeRestM: spec.kneeRestLocalM,
-    ankleRestM: spec.ankleRestLocalM,
-    soleLocalM: spec.soleLocalM,
-    toeTipLocalM: spec.toeTipLocalM,
-    upperRxLimitsRad: spec.limitsRad?.[0]?.rx ?? [-1.1345, 1.85],
-    lowerRxLimitsRad: spec.limitsRad?.[1]?.rx ?? [-2.68, 0],
-    footRxLimitsRad: spec.limitsRad?.[2]?.rx ?? [-0.85, 1.35],
-    foldedEnvelope: spec.foldedEnvelope,
-    reducedChain: Boolean(spec.reducedChain),
-  });
+  const toLeg = (spec, fallbackSide) => {
+    const fb = makeFallbackLeg(fallbackSide);
+    return {
+      side: spec.side ?? fallbackSide,
+      upperBone: spec.bones?.[0] ?? fb.bones[0],
+      lowerBone: spec.bones?.[1] ?? fb.bones[1],
+      footBone: spec.bones?.[2] ?? fb.bones[2],
+      hipRestM: spec.hipRestLocalM ?? fb.hipRestLocalM,
+      kneeRestM: spec.kneeRestLocalM ?? fb.kneeRestLocalM,
+      ankleRestM: spec.ankleRestLocalM ?? fb.ankleRestLocalM,
+      soleLocalM: spec.soleLocalM ?? fb.soleLocalM,
+      toeTipLocalM: spec.toeTipLocalM ?? fb.toeTipLocalM,
+      upperRxLimitsRad: spec.limitsRad?.[0]?.rx ?? [-1.1345, 1.85],
+      lowerRxLimitsRad: spec.limitsRad?.[1]?.rx ?? [-2.0595, 0],
+      footRxLimitsRad: spec.limitsRad?.[2]?.rx ?? [-0.85, 1.35],
+      foldedEnvelope: spec.foldedEnvelope ?? fb.foldedEnvelope,
+      reducedChain: Boolean(spec.reducedChain),
+    };
+  };
 
   return {
-    speciesId: species.speciesId,
-    bellyKeelRestM: [0, m.bellyKeelRestYM, m.bellyKeelRestZM],
+    speciesId: species?.speciesId ?? 'avian_fallback',
+    bellyKeelRestM: [0, m.bellyKeelRestYM, m.bellyKeelRestZM ?? 0],
     chestFrontZM: m.chestFrontZM,
     rumpBackZM: m.rumpBackZM,
     bellyHalfWidthM: m.bellyHalfWidthM,
     featherCompressionM: Math.min(m.featherOrSoftCompressionM ?? 0.003, MAX_AVIAN_FEATHER_COMPRESSION_M),
     settlePelvisPitchRad: m.settlePelvisPitchRad ?? 0.08,
-    hasWings: species.specialTraits?.hasWings !== false,
+    hasWings: species?.specialTraits?.hasWings !== false,
     legL: toLeg(legLSpec, 'left'),
     legR: toLeg(legRSpec, 'right'),
-    neck: species.neckChain ?? {
+    neck: species?.neckChain ?? {
       bones: ['neck'],
-      segmentLengthsM: [0.096],
+      segmentLengthsM: [Math.max(0.05, hipH * 0.28)],
       sCurveBasePitchRad: [0.12],
       maxPitchRadPerBone: [-0.55, 0.72],
       maxYawRadPerBone: [-0.65, 0.65],
@@ -2230,7 +2377,7 @@ function solveAvianNeckSCurve(geom, tuckWeight, neckSleepWeight, beakTuckSide, p
 }
 
 export function solveAvianTuckV2(species, options = {}) {
-  const geom = speciesToAvianGeom(species);
+  const geom = speciesToAvianGeom(species, options.rigMetrics ?? null);
   const mode = options.mode ?? 'ground_brood_tuck';
   const stage = options.stage ?? (options.restIntent === 'sleep' ? 'deep_sleep' : 'tucked_rest');
   const stageProgress01 = clamp(options.stageProgress01 ?? 1.0, 0, 1);
@@ -2856,11 +3003,11 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
     eulers.neck = [neckRx, neckRy, 0];
     eulers.neck_0 = [neckRx, neckRy, 0];
     eulers.head = [-0.06 * settleW + 0.22 * sleepW, hindSide * 0.32 * sleepW, 0];
-    // Fold forelegs cleanly tucked back underneath the sternum right along y=0 (zero underground shin stab!).
+    // Fold forelegs cleanly tucked back underneath the sternum within rig_topologies carpus ROM [0, 1.85].
     for (const [side, s] of [['FL', -1], ['FR', 1]]) {
-      eulers[`leg_${side}_upper`] = [-1.18 * settleW, 0, s * 0.12 * settleW];
-      eulers[`leg_${side}_lower`] = [2.26 * settleW, 0, 0];
-      eulers[`foot_${side}`] = [-0.82 * settleW, 0, 0];
+      eulers[`leg_${side}_upper`] = [-1.02 * settleW, 0, s * 0.12 * settleW];
+      eulers[`leg_${side}_lower`] = [1.82 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [-0.78 * settleW, 0, 0];
     }
     eulers.leg_BL_upper = [-0.82 * settleW, hindSide * 0.12 * settleW, -0.22 * settleW + hindSide * 0.08 * settleW];
     eulers.leg_BL_lower = [-0.88 * settleW, 0, 0];
@@ -4604,6 +4751,8 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   let gaitMetrics = null;
   let postureMetrics = null;
   let combatMetrics = null;
+  let speciesClipMetrics = null;
+  let speciesClipJawOpenRad = null;
   let solverContacts = [];
   let solverRomClamped = [];
   let solverInversion = false;
@@ -4657,6 +4806,56 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
     rootDeltaM[2] = gRes.rootDeltaM[2];
     writeEulersToPose(gRes.boneEulerXyz, 1);
     solverContacts = gRes.contacts ?? [];
+  } else if (resolved.kind === 'species_action_clip') {
+    pushLayer(resolved.layerId ?? 'full_body_combat');
+    const topoToArch = {
+      humanoid: 'biped',
+      avian: 'avian',
+      winged_drake: 'winged_drake',
+      arachnid: 'arachnid',
+      aquatic: 'serpentine_aquatic',
+      serpentine: 'serpentine',
+      slime_amorphous: 'slime_elemental',
+      equine: 'quadruped',
+      ruminant: 'quadruped',
+      canid_felid: 'quadruped',
+      swine_bear: 'quadruped',
+    };
+    const clipArch = topoToArch[bindPose.topology] ?? 'quadruped';
+    const scratchJoints = bindPose.bones.map((bone) => ({
+      name: bone.name,
+      parentId: bone.parent,
+      main: bone.name === bindPose.rootMotionBone,
+      pivotLocal: { x: bone.bindLocalOffsetM[0], y: bone.bindLocalOffsetM[1], z: bone.bindLocalOffsetM[2] },
+      position: { x: bone.bindLocalOffsetM[0], y: bone.bindLocalOffsetM[1], z: bone.bindLocalOffsetM[2] },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+    }));
+    const dims = {
+      heightM: Math.max(0.2, bindPose.rigMetrics?.bodyHeightM ?? resolved.species?.bodyMetrics?.standingHeightM ?? 1.2),
+      lengthM: Math.max(0.2, bindPose.rigMetrics?.bodyLengthM ?? 1.2),
+    };
+    const sampled = sampleCreaturePose(resolved.activityId, simMs / 1000, { joints: scratchJoints, archetype: clipArch }, { archetype: clipArch, dims });
+    const eulerMap = Object.create(null);
+    for (const sj of scratchJoints) {
+      if (sj.name === 'root') continue;
+      if (sj.main) {
+        rootDeltaM[0] = sj.position.x - sj.pivotLocal.x;
+        rootDeltaM[1] = sj.position.y - sj.pivotLocal.y;
+        rootDeltaM[2] = sj.position.z - sj.pivotLocal.z;
+      }
+      if (sj.name === 'jaw' || sj.name === 'beak_lower') {
+        speciesClipJawOpenRad = sj.rotation.x;
+      }
+      eulerMap[sj.name] = [sj.rotation.x, sj.rotation.y, sj.rotation.z];
+    }
+    writeEulersToPose(eulerMap, 1, FACIAL_BONE_SET);
+    speciesClipMetrics = {
+      clipId: resolved.activityId,
+      group: resolved.speciesClipRule?.group ?? 'wild_species',
+      deltaMag: sampled.deltaMag,
+      scale: sampled.scale,
+    };
   } else if (resolved.kind === 'template') {
     pushLayer(resolved.layerId ?? 'base_locomotion');
     const tpl = idx.templateById.get(resolved.activityId) ?? idx.templateById.get('idle_alert');
@@ -4855,7 +5054,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   }
 
   const facialOutputs = Object.create(null);
-  const facialReq = request.facial ?? null;
+  const facialReq = request.facial ?? (speciesClipJawOpenRad !== null ? { jawOpenRad: speciesClipJawOpenRad } : null);
   if (facialReq && typeof facialReq === 'object') {
     pushLayer('face_eye_expression');
     const jawRx = clamp(Number.isFinite(facialReq.jawOpenRad) ? facialReq.jawOpenRad : 0, 0, 0.7156);
@@ -4999,6 +5198,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
       gait: gaitMetrics,
       combat: combatMetrics,
       posture: postureMetrics,
+      speciesClip: speciesClipMetrics,
     },
   };
 }

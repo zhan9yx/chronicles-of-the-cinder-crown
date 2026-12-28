@@ -471,7 +471,7 @@ export const ASSET_ENTRY = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   speciesTaxonomy: SPECIES_TAXONOMY,
-  jointLimits: JOINT_LIMITS,
+  limits: JOINT_LIMITS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

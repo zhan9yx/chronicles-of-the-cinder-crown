@@ -308,6 +308,11 @@ pub fn validate_appearance_recipe(
     }
 
     check_slug("facePresetId", &recipe.face_preset_id, &mut errors);
+    if !FACE_STYLE_ALLOWLIST_2.contains(&recipe.face_style.as_str()) {
+        errors.push(CharacterContractError::InvalidFaceStyle {
+            found: recipe.face_style.clone(),
+        });
+    }
     check_slug("hairstyleId", &recipe.hairstyle_id, &mut errors);
     check_slug("eyebrowId", &recipe.eyebrow_id, &mut errors);
     if let Some(beard) = &recipe.beard_id {
@@ -1259,9 +1264,14 @@ mod tests {
             height_scale: 1.0,
             height_cm: 176,
             face_preset_id: "steppe_face_02".to_string(),
+            face_style: default_face_style(),
+            eye_shape_id: None,
+            nose_style_id: None,
+            mouth_style_id: None,
             hairstyle_id: "c6_rc_hair_twin_braids".to_string(),
             eyebrow_id: "straight_02".to_string(),
             beard_id: None,
+            face_accessory_id: None,
             ear_horn_attachment_id: Some("human_default".to_string()),
             species_attachments: vec![],
             skin_tone_hex: "#dca57c".to_string(),

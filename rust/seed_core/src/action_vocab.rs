@@ -344,6 +344,58 @@ pub const EXTENDED_EMERGENT_PRIMITIVES: [&str; 5] = [
     "flee_panic",
 ];
 
+/// Ten BotW-style emergent monster camp expressiveness primitives mapped directly
+/// onto dedicated Godot `creature_animator.gd` handlers with zero `Additive` leaks.
+pub const BOTW_CAMP_PRIMITIVES: [&str; 10] = [
+    "roast_food",
+    "warm_fire",
+    "doze_nod",
+    "blow_alarm_horn",
+    "point_taunt",
+    "rock_toss",
+    "cower_rain",
+    "campfire_banter",
+    "celebrate_beat",
+    "grab_weapon",
+];
+
+/// Seventeen race-authentic wild monster signature action primitives mirrored 1:1 with JS and Godot.
+pub const SPECIES_AUTHENTIC_PRIMITIVES: [&str; 17] = [
+    "wolf_snarl_stalk",
+    "bear_rear_roar",
+    "boar_mud_wallow",
+    "slime_split_pulse",
+    "slime_absorb",
+    "spider_web_drop",
+    "spider_threat_rear",
+    "bat_echo_screech",
+    "bat_swoop_dive",
+    "lizard_swim_ambush",
+    "shamble_lunge",
+    "corpse_feast",
+    "boulder_heave",
+    "troll_regen_crouch",
+    "goatman_ram_butt",
+    "rat_burrow_scurry",
+    "bandit_whistle_signal",
+];
+
+/// Twelve Wave 11 expansion monster and fauna signature action primitives mirrored 1:1 with JS and Godot.
+pub const EXPANSION_SPECIES_PRIMITIVES: [&str; 12] = [
+    "dragonkin_flame_roar",
+    "griffin_sky_pounce",
+    "harpy_shriek_gust",
+    "dryad_vine_bloom",
+    "treant_root_slam",
+    "vampire_cape_stalk",
+    "werewolf_moon_howl",
+    "ghost_phase_wail",
+    "elemental_core_surge",
+    "plant_tendril_snap",
+    "antfolk_mandible_rally",
+    "leopard_stalk_pounce",
+];
+
 /// Full 25 clade-specific life, social, grooming, display, and emotion cues across all 17 clades.
 pub const CLADE_LIFE_CUES: [&str; 25] = [
     "preen",
@@ -599,6 +651,11 @@ impl ActionVocabulary {
     /// Returns all 127 unique activities from `ActivityMatrix.js`.
     pub fn activity_matrix_activities() -> &'static [&'static str] {
         &ACTIVITY_MATRIX_ACTIVITIES
+    }
+
+    /// Returns the 10 BotW-style emergent camp-life expressiveness primitives.
+    pub fn botw_camp_primitives() -> &'static [&'static str] {
+        &BOTW_CAMP_PRIMITIVES
     }
 
     /// Computes normalized mass scale `(height_m * length_m).powf(0.28)` clamped to `[0.5, 2.2]`.
@@ -2094,6 +2151,116 @@ fn lookup_primitive(key: &str, family_id: &str) -> Option<PrimitiveSpec> {
         "groom_shake_water" => PrimitiveSpec { primitive: "groom", channel: ActionChannel::Posture, intensity: 0.78, loop_mode: "once" },
         "sound_alarm_howl" => PrimitiveSpec { primitive: "horn", channel: ActionChannel::Jaw, intensity: 0.95, loop_mode: "once" },
         "infight_or_cooperate" => PrimitiveSpec { primitive: "parley", channel: ActionChannel::Social, intensity: 0.80, loop_mode: "hold" },
+
+        // BotW emergent camp-life primitives and EcologyIntent aliases (0 Additive leaks)
+        "roast_food" | "roast_food_at_fire" => PrimitiveSpec { primitive: "roast_food", channel: ActionChannel::Forage, intensity: 0.72, loop_mode: "loop" },
+        "warm_fire" | "warm_hands_at_fire" => PrimitiveSpec { primitive: "warm_fire", channel: ActionChannel::Environment, intensity: 0.58, loop_mode: "loop" },
+        "doze_nod" | "sentry_doze_nod" => PrimitiveSpec { primitive: "doze_nod", channel: ActionChannel::Posture, intensity: 0.38, loop_mode: "loop" },
+        "blow_alarm_horn" => PrimitiveSpec { primitive: "blow_alarm_horn", channel: ActionChannel::UpperBody, intensity: 0.96, loop_mode: "once" },
+        "point_taunt" | "point_and_taunt" => PrimitiveSpec { primitive: "point_taunt", channel: ActionChannel::Social, intensity: 0.86, loop_mode: "once" },
+        "rock_toss" | "improvised_rock_toss" => PrimitiveSpec { primitive: "rock_toss", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "cower_rain" | "cower_in_rain_shelter" => PrimitiveSpec { primitive: "cower_rain", channel: ActionChannel::Environment, intensity: 0.64, loop_mode: "hold" },
+        "campfire_banter" => PrimitiveSpec { primitive: "campfire_banter", channel: ActionChannel::Social, intensity: 0.76, loop_mode: "loop" },
+        "celebrate_beat" | "celebrate_chest_beat" => PrimitiveSpec { primitive: "celebrate_beat", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "loop" },
+        "grab_weapon" | "grab_weapon_rack" => PrimitiveSpec { primitive: "grab_weapon", channel: ActionChannel::UpperBody, intensity: 0.84, loop_mode: "once" },
+        "inspect_bait_food" => PrimitiveSpec { primitive: "sniff", channel: ActionChannel::HeadLook, intensity: 0.78, loop_mode: "loop" },
+        "sentry_lookout_scan" => PrimitiveSpec { primitive: "scan", channel: ActionChannel::HeadLook, intensity: 0.74, loop_mode: "loop" },
+        "panic_fire_scatter" | "retreat_to_burrow" => PrimitiveSpec { primitive: "flee_panic", channel: ActionChannel::Locomotion, intensity: 0.95, loop_mode: "loop" },
+
+        // 17 species-authentic wild monster clips (0 Additive leaks)
+        "wolf_snarl_stalk" => PrimitiveSpec { primitive: "wolf_snarl_stalk", channel: ActionChannel::Locomotion, intensity: 0.84, loop_mode: "loop" },
+        "bear_rear_roar" => PrimitiveSpec { primitive: "bear_rear_roar", channel: ActionChannel::Social, intensity: 0.94, loop_mode: "once" },
+        "boar_mud_wallow" => PrimitiveSpec { primitive: "boar_mud_wallow", channel: ActionChannel::Environment, intensity: 0.72, loop_mode: "loop" },
+        "slime_split_pulse" => PrimitiveSpec { primitive: "slime_split_pulse", channel: ActionChannel::Combat, intensity: 0.86, loop_mode: "loop" },
+        "slime_absorb" => PrimitiveSpec { primitive: "slime_absorb", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "spider_web_drop" => PrimitiveSpec { primitive: "spider_web_drop", channel: ActionChannel::Locomotion, intensity: 0.86, loop_mode: "loop" },
+        "spider_threat_rear" => PrimitiveSpec { primitive: "spider_threat_rear", channel: ActionChannel::Social, intensity: 0.90, loop_mode: "loop" },
+        "bat_echo_screech" => PrimitiveSpec { primitive: "bat_echo_screech", channel: ActionChannel::HeadLook, intensity: 0.88, loop_mode: "loop" },
+        "bat_swoop_dive" => PrimitiveSpec { primitive: "bat_swoop_dive", channel: ActionChannel::Combat, intensity: 0.95, loop_mode: "once" },
+        "lizard_swim_ambush" => PrimitiveSpec { primitive: "lizard_swim_ambush", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "shamble_lunge" => PrimitiveSpec { primitive: "shamble_lunge", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "corpse_feast" => PrimitiveSpec { primitive: "corpse_feast", channel: ActionChannel::Forage, intensity: 0.78, loop_mode: "loop" },
+        "boulder_heave" => PrimitiveSpec { primitive: "boulder_heave", channel: ActionChannel::Combat, intensity: 0.96, loop_mode: "once" },
+        "troll_regen_crouch" => PrimitiveSpec { primitive: "troll_regen_crouch", channel: ActionChannel::Posture, intensity: 0.68, loop_mode: "loop" },
+        "goatman_ram_butt" => PrimitiveSpec { primitive: "goatman_ram_butt", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "rat_burrow_scurry" => PrimitiveSpec { primitive: "rat_burrow_scurry", channel: ActionChannel::Forage, intensity: 0.82, loop_mode: "loop" },
+        "bandit_whistle_signal" => PrimitiveSpec { primitive: "bandit_whistle_signal", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "once" },
+
+        // 12 Wave 11 expansion monster and fauna signature clips (0 Additive leaks)
+        "dragonkin_flame_roar" => PrimitiveSpec { primitive: "dragonkin_flame_roar", channel: ActionChannel::Combat, intensity: 0.96, loop_mode: "once" },
+        "griffin_sky_pounce" => PrimitiveSpec { primitive: "griffin_sky_pounce", channel: ActionChannel::Combat, intensity: 0.95, loop_mode: "once" },
+        "harpy_shriek_gust" => PrimitiveSpec { primitive: "harpy_shriek_gust", channel: ActionChannel::Wing, intensity: 0.94, loop_mode: "once" },
+        "dryad_vine_bloom" => PrimitiveSpec { primitive: "dryad_vine_bloom", channel: ActionChannel::Social, intensity: 0.80, loop_mode: "loop" },
+        "treant_root_slam" => PrimitiveSpec { primitive: "treant_root_slam", channel: ActionChannel::Combat, intensity: 0.98, loop_mode: "once" },
+        "vampire_cape_stalk" => PrimitiveSpec { primitive: "vampire_cape_stalk", channel: ActionChannel::Locomotion, intensity: 0.82, loop_mode: "loop" },
+        "werewolf_moon_howl" => PrimitiveSpec { primitive: "werewolf_moon_howl", channel: ActionChannel::Jaw, intensity: 0.94, loop_mode: "once" },
+        "ghost_phase_wail" => PrimitiveSpec { primitive: "ghost_phase_wail", channel: ActionChannel::Social, intensity: 0.86, loop_mode: "loop" },
+        "elemental_core_surge" => PrimitiveSpec { primitive: "elemental_core_surge", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "loop" },
+        "plant_tendril_snap" => PrimitiveSpec { primitive: "plant_tendril_snap", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "antfolk_mandible_rally" => PrimitiveSpec { primitive: "antfolk_mandible_rally", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "loop" },
+        "leopard_stalk_pounce" => PrimitiveSpec { primitive: "leopard_stalk_pounce", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+
+        // W6-2: Expanded humanoid traversal, combat, craft, life, and social actions (0 Additive leaks)
+        "idle" => PrimitiveSpec { primitive: "idle", channel: ActionChannel::Posture, intensity: 0.30, loop_mode: "loop" },
+        "jog" => PrimitiveSpec { primitive: "jog", channel: ActionChannel::Locomotion, intensity: 0.72, loop_mode: "loop" },
+        "run" => PrimitiveSpec { primitive: "run", channel: ActionChannel::Locomotion, intensity: 0.84, loop_mode: "loop" },
+        "sprint" => PrimitiveSpec { primitive: "sprint", channel: ActionChannel::Locomotion, intensity: 0.96, loop_mode: "loop" },
+        "backstep" => PrimitiveSpec { primitive: "backstep", channel: ActionChannel::Locomotion, intensity: 0.76, loop_mode: "once" },
+        "crouch_walk" => PrimitiveSpec { primitive: "crouch_walk", channel: ActionChannel::Locomotion, intensity: 0.62, loop_mode: "loop" },
+        "fall" => PrimitiveSpec { primitive: "fall", channel: ActionChannel::Locomotion, intensity: 0.80, loop_mode: "loop" },
+        "mount_ride" => PrimitiveSpec { primitive: "mount_ride", channel: ActionChannel::Locomotion, intensity: 0.68, loop_mode: "loop" },
+        "dodge" => PrimitiveSpec { primitive: "dodge", channel: ActionChannel::Locomotion, intensity: 0.94, loop_mode: "once" },
+        "weapon_draw" => PrimitiveSpec { primitive: "weapon_draw", channel: ActionChannel::Combat, intensity: 0.78, loop_mode: "once" },
+        "weapon_sheathe" => PrimitiveSpec { primitive: "weapon_sheathe", channel: ActionChannel::Combat, intensity: 0.68, loop_mode: "once" },
+        "combo_slash_1" => PrimitiveSpec { primitive: "combo_slash_1", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "combo_slash_2" => PrimitiveSpec { primitive: "combo_slash_2", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "combo_slash_3" => PrimitiveSpec { primitive: "combo_slash_3", channel: ActionChannel::Combat, intensity: 0.97, loop_mode: "once" },
+        "heavy_cleave" => PrimitiveSpec { primitive: "heavy_cleave", channel: ActionChannel::Combat, intensity: 0.99, loop_mode: "once" },
+        "shield_block" => PrimitiveSpec { primitive: "shield_block", channel: ActionChannel::Combat, intensity: 0.86, loop_mode: "hold" },
+        "parry" => PrimitiveSpec { primitive: "parry", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "bow_release" => PrimitiveSpec { primitive: "bow_release", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "cast_channel" => PrimitiveSpec { primitive: "cast_channel", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "loop" },
+        "dual_flurry" => PrimitiveSpec { primitive: "dual_flurry", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "potion_drink" => PrimitiveSpec { primitive: "potion_drink", channel: ActionChannel::UpperBody, intensity: 0.70, loop_mode: "once" },
+        "hit_react" => PrimitiveSpec { primitive: "hit_react", channel: ActionChannel::FullBody, intensity: 0.88, loop_mode: "once" },
+        "stagger" => PrimitiveSpec { primitive: "stagger", channel: ActionChannel::FullBody, intensity: 0.90, loop_mode: "once" },
+        "knockdown" => PrimitiveSpec { primitive: "knockdown", channel: ActionChannel::FullBody, intensity: 0.96, loop_mode: "once" },
+        "get_up" => PrimitiveSpec { primitive: "get_up", channel: ActionChannel::FullBody, intensity: 0.82, loop_mode: "once" },
+        "death" => PrimitiveSpec { primitive: "death", channel: ActionChannel::FullBody, intensity: 1.00, loop_mode: "hold" },
+        "sit_chair" => PrimitiveSpec { primitive: "sit_chair", channel: ActionChannel::Posture, intensity: 0.42, loop_mode: "hold" },
+        "sit_ground" => PrimitiveSpec { primitive: "sit_ground", channel: ActionChannel::Posture, intensity: 0.40, loop_mode: "hold" },
+        "eat_seated" => PrimitiveSpec { primitive: "eat_seated", channel: ActionChannel::Forage, intensity: 0.62, loop_mode: "loop" },
+        "drink_mug" => PrimitiveSpec { primitive: "drink_mug", channel: ActionChannel::Forage, intensity: 0.58, loop_mode: "once" },
+        "read_book" => PrimitiveSpec { primitive: "read_book", channel: ActionChannel::UpperBody, intensity: 0.50, loop_mode: "loop" },
+        "sleep_bed" => PrimitiveSpec { primitive: "sleep_bed", channel: ActionChannel::FullBody, intensity: 0.20, loop_mode: "hold" },
+        "lean_wall" => PrimitiveSpec { primitive: "lean_wall", channel: ActionChannel::Posture, intensity: 0.38, loop_mode: "hold" },
+        "smith_hammer" => PrimitiveSpec { primitive: "smith_hammer", channel: ActionChannel::UpperBody, intensity: 0.92, loop_mode: "loop" },
+        "cook_stir" => PrimitiveSpec { primitive: "cook_stir", channel: ActionChannel::UpperBody, intensity: 0.68, loop_mode: "loop" },
+        "chop_wood" => PrimitiveSpec { primitive: "chop_wood", channel: ActionChannel::FullBody, intensity: 0.90, loop_mode: "loop" },
+        "mine_pickaxe" => PrimitiveSpec { primitive: "mine_pickaxe", channel: ActionChannel::FullBody, intensity: 0.92, loop_mode: "loop" },
+        "fish_cast" => PrimitiveSpec { primitive: "fish_cast", channel: ActionChannel::UpperBody, intensity: 0.74, loop_mode: "once" },
+        "harvest_gather" => PrimitiveSpec { primitive: "harvest_gather", channel: ActionChannel::Forage, intensity: 0.70, loop_mode: "loop" },
+        "sweep_broom" => PrimitiveSpec { primitive: "sweep_broom", channel: ActionChannel::UpperBody, intensity: 0.66, loop_mode: "loop" },
+        "carry_crate" => PrimitiveSpec { primitive: "carry_crate", channel: ActionChannel::UpperBody, intensity: 0.80, loop_mode: "loop" },
+        "inspect_clue" => PrimitiveSpec { primitive: "inspect_clue", channel: ActionChannel::HeadLook, intensity: 0.68, loop_mode: "loop" },
+        "pick_lock" => PrimitiveSpec { primitive: "pick_lock", channel: ActionChannel::UpperBody, intensity: 0.74, loop_mode: "loop" },
+        "play_lute" => PrimitiveSpec { primitive: "play_lute", channel: ActionChannel::Social, intensity: 0.72, loop_mode: "loop" },
+        "open_chest" => PrimitiveSpec { primitive: "open_chest", channel: ActionChannel::UpperBody, intensity: 0.76, loop_mode: "once" },
+        "pour_bucket" => PrimitiveSpec { primitive: "pour_bucket", channel: ActionChannel::UpperBody, intensity: 0.74, loop_mode: "once" },
+        "pull_lever" => PrimitiveSpec { primitive: "pull_lever", channel: ActionChannel::UpperBody, intensity: 0.80, loop_mode: "once" },
+        "wave_greet" => PrimitiveSpec { primitive: "wave_greet", channel: ActionChannel::Social, intensity: 0.72, loop_mode: "once" },
+        "bow_courtesy" => PrimitiveSpec { primitive: "bow_courtesy", channel: ActionChannel::Social, intensity: 0.70, loop_mode: "once" },
+        "salute_guard" => PrimitiveSpec { primitive: "salute_guard", channel: ActionChannel::Social, intensity: 0.82, loop_mode: "once" },
+        "talk_gesture" => PrimitiveSpec { primitive: "talk_gesture", channel: ActionChannel::Social, intensity: 0.68, loop_mode: "loop" },
+        "talk_emphatic" => PrimitiveSpec { primitive: "talk_emphatic", channel: ActionChannel::Social, intensity: 0.86, loop_mode: "loop" },
+        "laugh_hearty" => PrimitiveSpec { primitive: "laugh_hearty", channel: ActionChannel::Social, intensity: 0.88, loop_mode: "once" },
+        "nod_agree" => PrimitiveSpec { primitive: "nod_agree", channel: ActionChannel::HeadLook, intensity: 0.62, loop_mode: "once" },
+        "shake_head" => PrimitiveSpec { primitive: "shake_head", channel: ActionChannel::HeadLook, intensity: 0.66, loop_mode: "once" },
+        "point_direction" => PrimitiveSpec { primitive: "point_direction", channel: ActionChannel::Social, intensity: 0.78, loop_mode: "hold" },
+        "beckon_follow" => PrimitiveSpec { primitive: "beckon_follow", channel: ActionChannel::Social, intensity: 0.74, loop_mode: "once" },
+        "cheer_celebrate" => PrimitiveSpec { primitive: "cheer_celebrate", channel: ActionChannel::Social, intensity: 0.92, loop_mode: "once" },
+        "shrug" => PrimitiveSpec { primitive: "shrug", channel: ActionChannel::Social, intensity: 0.64, loop_mode: "once" },
+        "warm_hands_fire" => PrimitiveSpec { primitive: "warm_hands_fire", channel: ActionChannel::Environment, intensity: 0.56, loop_mode: "loop" },
         _ => return None,
     };
     Some(spec)
@@ -2927,4 +3094,322 @@ impl ActionVocabulary {
         )?;
         Ok(Self::resolve_activity(family_id, &binding.set_id, seed))
     }
+
+    /// Returns all 68 canonical humanoid player and NPC action IDs.
+    pub fn humanoid_action_ids() -> &'static [&'static str] {
+        &HUMANOID_ACTION_IDS
+    }
+
+    /// Returns all 68 canonical humanoid action specifications.
+    pub fn humanoid_action_specs() -> &'static [HumanoidActionSpec] {
+        &HUMANOID_ACTION_SPECS
+    }
+
+    /// Returns all 17 canonical wild monster species-authentic primitives.
+    pub fn species_authentic_primitives() -> &'static [&'static str] {
+        &SPECIES_AUTHENTIC_PRIMITIVES
+    }
+
+    /// Returns all 12 Wave 11 expansion monster and fauna signature primitives.
+    pub fn expansion_species_primitives() -> &'static [&'static str] {
+        &EXPANSION_SPECIES_PRIMITIVES
+    }
+
+    /// Resolves a humanoid action ID into its pure deterministic specification.
+    pub fn resolve_humanoid_action(action_id: &str) -> Option<HumanoidActionSpec> {
+        resolve_humanoid_action(action_id)
+    }
+}
+
+// ============================================================================
+// W6-2: Humanoid Player & NPC Action Repertoire (68 Actions, Zero Additive Leaks)
+// ============================================================================
+
+/// High-level semantic category for humanoid actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HumanoidActionCategory {
+    Traversal,
+    Combat,
+    EverydayLife,
+    Social,
+}
+
+/// Hand occupancy requirement gating overlays, props, and dual-wield compatibility.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HumanoidHandRequirement {
+    None,
+    LeftHand,
+    RightHand,
+    EitherOneHand,
+    BothHands,
+    ShieldOffhand,
+    BowRig,
+}
+
+/// Facial expression tokens coupled directly to humanoid actions and NPC moods.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HumanoidFacialExpression {
+    Neutral,
+    Calm,
+    Focused,
+    Alert,
+    Hostile,
+    Victory,
+    Curious,
+    Fear,
+    Pain,
+    Speak,
+    Happy,
+    Stern,
+    Drowsy,
+    Sleeping,
+}
+
+impl HumanoidFacialExpression {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Neutral => "neutral",
+            Self::Calm => "calm",
+            Self::Focused => "focused",
+            Self::Alert => "alert",
+            Self::Hostile => "hostile",
+            Self::Victory => "victory",
+            Self::Curious => "curious",
+            Self::Fear => "fear",
+            Self::Pain => "pain",
+            Self::Speak => "speak",
+            Self::Happy => "happy",
+            Self::Stern => "stern",
+            Self::Drowsy => "drowsy",
+            Self::Sleeping => "sleeping",
+        }
+    }
+}
+
+/// Head look-at policy emitted alongside humanoid actions and NPC choreography plans.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HeadLookMode {
+    Free,
+    TrackPlayer,
+    TrackTarget,
+    FocusHands,
+    ScanHorizon,
+    Downcast,
+    Locked,
+}
+
+/// Pure deterministic metadata descriptor for a single humanoid action.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HumanoidActionSpec {
+    pub action_id: &'static str,
+    pub category: HumanoidActionCategory,
+    pub primary_channel: ActionChannel,
+    pub allows_upper_overlay: bool,
+    pub default_facial_expression: HumanoidFacialExpression,
+    pub blend_in_ms: u32,
+    pub blend_out_ms: u32,
+    pub hand_requirement: HumanoidHandRequirement,
+    pub locomotion_speed_cap_mps: f32,
+    pub loop_mode: &'static str,
+    pub requires_intact_arms: bool,
+    pub requires_intact_legs: bool,
+    pub preferred_anchor: Option<&'static str>,
+}
+
+/// Complete 68-entry ordered list of canonical humanoid player and NPC actions.
+pub const HUMANOID_ACTION_IDS: [&str; 68] = [
+    // Traversal / Locomotion (15)
+    "idle",
+    "walk",
+    "jog",
+    "run",
+    "sprint",
+    "backstep",
+    "crouch",
+    "crouch_walk",
+    "jump",
+    "fall",
+    "land",
+    "climb",
+    "swim",
+    "mount_ride",
+    "dodge",
+    // Combat & Recovery (18)
+    "weapon_draw",
+    "weapon_sheathe",
+    "combo_slash_1",
+    "combo_slash_2",
+    "combo_slash_3",
+    "heavy_cleave",
+    "shield_block",
+    "parry",
+    "bow_draw",
+    "bow_release",
+    "cast_channel",
+    "dual_flurry",
+    "potion_drink",
+    "hit_react",
+    "stagger",
+    "knockdown",
+    "get_up",
+    "death",
+    // Everyday Life / Craft / Interaction (21)
+    "sit_chair",
+    "sit_ground",
+    "eat_seated",
+    "drink_mug",
+    "read_book",
+    "sleep_bed",
+    "lean_wall",
+    "smith_hammer",
+    "cook_stir",
+    "chop_wood",
+    "mine_pickaxe",
+    "fish_cast",
+    "harvest_gather",
+    "sweep_broom",
+    "carry_crate",
+    "inspect_clue",
+    "pick_lock",
+    "play_lute",
+    "open_chest",
+    "pour_bucket",
+    "pull_lever",
+    // Social & Emotes (14)
+    "wave_greet",
+    "bow_courtesy",
+    "salute_guard",
+    "talk_gesture",
+    "talk_emphatic",
+    "laugh_hearty",
+    "nod_agree",
+    "shake_head",
+    "point_direction",
+    "beckon_follow",
+    "cheer_celebrate",
+    "shrug",
+    "cower_rain",
+    "warm_hands_fire",
+];
+
+const fn hspec(
+    action_id: &'static str,
+    category: HumanoidActionCategory,
+    primary_channel: ActionChannel,
+    allows_upper_overlay: bool,
+    default_facial_expression: HumanoidFacialExpression,
+    blend_in_ms: u32,
+    blend_out_ms: u32,
+    hand_requirement: HumanoidHandRequirement,
+    locomotion_speed_cap_mps: f32,
+    loop_mode: &'static str,
+    requires_intact_arms: bool,
+    requires_intact_legs: bool,
+    preferred_anchor: Option<&'static str>,
+) -> HumanoidActionSpec {
+    HumanoidActionSpec {
+        action_id,
+        category,
+        primary_channel,
+        allows_upper_overlay,
+        default_facial_expression,
+        blend_in_ms,
+        blend_out_ms,
+        hand_requirement,
+        locomotion_speed_cap_mps,
+        loop_mode,
+        requires_intact_arms,
+        requires_intact_legs,
+        preferred_anchor,
+    }
+}
+
+/// Canonical specifications for all 68 humanoid player and NPC actions.
+pub const HUMANOID_ACTION_SPECS: [HumanoidActionSpec; 68] = [
+    // Traversal / Locomotion (15)
+    hspec("idle", HumanoidActionCategory::Traversal, ActionChannel::Posture, true, HumanoidFacialExpression::Calm, 200, 180, HumanoidHandRequirement::None, 0.0, "loop", false, true, None),
+    hspec("walk", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, true, HumanoidFacialExpression::Calm, 180, 180, HumanoidHandRequirement::None, 1.45, "loop", false, true, None),
+    hspec("jog", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, true, HumanoidFacialExpression::Focused, 170, 170, HumanoidHandRequirement::None, 2.85, "loop", false, true, None),
+    hspec("run", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, true, HumanoidFacialExpression::Focused, 150, 160, HumanoidHandRequirement::None, 4.40, "loop", false, true, None),
+    hspec("sprint", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, false, HumanoidFacialExpression::Alert, 130, 180, HumanoidHandRequirement::None, 6.20, "loop", false, true, None),
+    hspec("backstep", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, true, HumanoidFacialExpression::Alert, 120, 150, HumanoidHandRequirement::None, 2.40, "once", false, true, None),
+    hspec("crouch", HumanoidActionCategory::Traversal, ActionChannel::Posture, true, HumanoidFacialExpression::Focused, 220, 200, HumanoidHandRequirement::None, 0.0, "hold", false, true, None),
+    hspec("crouch_walk", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, true, HumanoidFacialExpression::Focused, 200, 200, HumanoidHandRequirement::None, 1.05, "loop", false, true, None),
+    hspec("jump", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, false, HumanoidFacialExpression::Alert, 100, 140, HumanoidHandRequirement::None, 4.50, "once", false, true, None),
+    hspec("fall", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, false, HumanoidFacialExpression::Fear, 120, 120, HumanoidHandRequirement::None, 4.00, "loop", false, false, None),
+    hspec("land", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, false, HumanoidFacialExpression::Focused, 90, 160, HumanoidHandRequirement::None, 1.80, "once", false, true, None),
+    hspec("climb", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, false, HumanoidFacialExpression::Focused, 180, 180, HumanoidHandRequirement::BothHands, 1.10, "loop", true, true, Some("wall")),
+    hspec("swim", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, false, HumanoidFacialExpression::Focused, 240, 240, HumanoidHandRequirement::BothHands, 1.85, "loop", true, true, None),
+    hspec("mount_ride", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, true, HumanoidFacialExpression::Calm, 300, 280, HumanoidHandRequirement::EitherOneHand, 8.50, "loop", false, false, Some("saddle")),
+    hspec("dodge", HumanoidActionCategory::Traversal, ActionChannel::Locomotion, false, HumanoidFacialExpression::Alert, 90, 160, HumanoidHandRequirement::None, 5.20, "once", false, true, None),
+    // Combat & Recovery (18)
+    hspec("weapon_draw", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Focused, 120, 140, HumanoidHandRequirement::RightHand, 1.80, "once", true, false, None),
+    hspec("weapon_sheathe", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Calm, 140, 160, HumanoidHandRequirement::RightHand, 1.80, "once", true, false, None),
+    hspec("combo_slash_1", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Stern, 90, 150, HumanoidHandRequirement::RightHand, 1.80, "once", true, false, None),
+    hspec("combo_slash_2", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Hostile, 80, 150, HumanoidHandRequirement::RightHand, 1.90, "once", true, false, None),
+    hspec("combo_slash_3", HumanoidActionCategory::Combat, ActionChannel::Combat, false, HumanoidFacialExpression::Hostile, 110, 210, HumanoidHandRequirement::RightHand, 0.90, "once", true, true, None),
+    hspec("heavy_cleave", HumanoidActionCategory::Combat, ActionChannel::Combat, false, HumanoidFacialExpression::Hostile, 160, 260, HumanoidHandRequirement::BothHands, 0.50, "once", true, true, None),
+    hspec("shield_block", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Stern, 110, 140, HumanoidHandRequirement::ShieldOffhand, 1.60, "hold", true, false, None),
+    hspec("parry", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Alert, 80, 150, HumanoidHandRequirement::EitherOneHand, 1.20, "once", true, false, None),
+    hspec("bow_draw", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Focused, 150, 140, HumanoidHandRequirement::BowRig, 1.20, "hold", true, false, None),
+    hspec("bow_release", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Focused, 70, 160, HumanoidHandRequirement::BowRig, 1.10, "once", true, false, None),
+    hspec("cast_channel", HumanoidActionCategory::Combat, ActionChannel::Combat, true, HumanoidFacialExpression::Focused, 180, 200, HumanoidHandRequirement::BothHands, 1.20, "loop", true, false, None),
+    hspec("dual_flurry", HumanoidActionCategory::Combat, ActionChannel::Combat, false, HumanoidFacialExpression::Hostile, 90, 180, HumanoidHandRequirement::BothHands, 2.20, "once", true, true, None),
+    hspec("potion_drink", HumanoidActionCategory::Combat, ActionChannel::UpperBody, true, HumanoidFacialExpression::Calm, 160, 180, HumanoidHandRequirement::LeftHand, 1.60, "once", true, false, None),
+    hspec("hit_react", HumanoidActionCategory::Combat, ActionChannel::FullBody, false, HumanoidFacialExpression::Pain, 60, 180, HumanoidHandRequirement::None, 0.60, "once", false, false, None),
+    hspec("stagger", HumanoidActionCategory::Combat, ActionChannel::FullBody, false, HumanoidFacialExpression::Pain, 80, 220, HumanoidHandRequirement::None, 0.40, "once", false, true, None),
+    hspec("knockdown", HumanoidActionCategory::Combat, ActionChannel::FullBody, false, HumanoidFacialExpression::Pain, 110, 260, HumanoidHandRequirement::None, 0.0, "once", false, false, None),
+    hspec("get_up", HumanoidActionCategory::Combat, ActionChannel::FullBody, false, HumanoidFacialExpression::Stern, 180, 200, HumanoidHandRequirement::None, 0.0, "once", false, true, None),
+    hspec("death", HumanoidActionCategory::Combat, ActionChannel::FullBody, false, HumanoidFacialExpression::Sleeping, 140, 0, HumanoidHandRequirement::None, 0.0, "hold", false, false, None),
+    // Everyday Life / Craft / Interaction (21)
+    hspec("sit_chair", HumanoidActionCategory::EverydayLife, ActionChannel::Posture, true, HumanoidFacialExpression::Calm, 360, 320, HumanoidHandRequirement::None, 0.0, "hold", false, false, Some("seat")),
+    hspec("sit_ground", HumanoidActionCategory::EverydayLife, ActionChannel::Posture, true, HumanoidFacialExpression::Calm, 440, 380, HumanoidHandRequirement::None, 0.0, "hold", false, false, None),
+    hspec("eat_seated", HumanoidActionCategory::EverydayLife, ActionChannel::Forage, false, HumanoidFacialExpression::Happy, 220, 200, HumanoidHandRequirement::EitherOneHand, 0.0, "loop", true, false, Some("seat")),
+    hspec("drink_mug", HumanoidActionCategory::EverydayLife, ActionChannel::Forage, false, HumanoidFacialExpression::Happy, 200, 180, HumanoidHandRequirement::RightHand, 0.80, "once", true, false, None),
+    hspec("read_book", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Curious, 240, 220, HumanoidHandRequirement::BothHands, 0.0, "loop", true, false, None),
+    hspec("sleep_bed", HumanoidActionCategory::EverydayLife, ActionChannel::FullBody, false, HumanoidFacialExpression::Sleeping, 580, 520, HumanoidHandRequirement::None, 0.0, "hold", false, false, Some("bed")),
+    hspec("lean_wall", HumanoidActionCategory::EverydayLife, ActionChannel::Posture, true, HumanoidFacialExpression::Calm, 340, 280, HumanoidHandRequirement::None, 0.0, "hold", false, true, Some("wall")),
+    hspec("smith_hammer", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Focused, 240, 220, HumanoidHandRequirement::RightHand, 0.0, "loop", true, true, Some("anvil")),
+    hspec("cook_stir", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Calm, 240, 220, HumanoidHandRequirement::RightHand, 0.0, "loop", true, true, Some("hearth")),
+    hspec("chop_wood", HumanoidActionCategory::EverydayLife, ActionChannel::FullBody, false, HumanoidFacialExpression::Focused, 220, 220, HumanoidHandRequirement::BothHands, 0.0, "loop", true, true, Some("stump")),
+    hspec("mine_pickaxe", HumanoidActionCategory::EverydayLife, ActionChannel::FullBody, false, HumanoidFacialExpression::Focused, 220, 220, HumanoidHandRequirement::BothHands, 0.0, "loop", true, true, Some("ore_vein")),
+    hspec("fish_cast", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Calm, 260, 240, HumanoidHandRequirement::BothHands, 0.0, "once", true, true, Some("dock")),
+    hspec("harvest_gather", HumanoidActionCategory::EverydayLife, ActionChannel::Forage, false, HumanoidFacialExpression::Calm, 240, 220, HumanoidHandRequirement::EitherOneHand, 0.0, "loop", true, true, None),
+    hspec("sweep_broom", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Calm, 240, 220, HumanoidHandRequirement::BothHands, 0.85, "loop", true, true, None),
+    hspec("carry_crate", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Focused, 260, 220, HumanoidHandRequirement::BothHands, 1.25, "loop", true, true, None),
+    hspec("inspect_clue", HumanoidActionCategory::EverydayLife, ActionChannel::HeadLook, true, HumanoidFacialExpression::Curious, 240, 200, HumanoidHandRequirement::None, 0.0, "loop", false, true, None),
+    hspec("pick_lock", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Focused, 220, 200, HumanoidHandRequirement::BothHands, 0.0, "loop", true, true, Some("chest")),
+    hspec("play_lute", HumanoidActionCategory::EverydayLife, ActionChannel::Social, false, HumanoidFacialExpression::Happy, 280, 260, HumanoidHandRequirement::BothHands, 0.0, "loop", true, false, None),
+    hspec("open_chest", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Curious, 200, 200, HumanoidHandRequirement::EitherOneHand, 0.0, "once", true, true, Some("chest")),
+    hspec("pour_bucket", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Calm, 220, 200, HumanoidHandRequirement::BothHands, 0.0, "once", true, true, None),
+    hspec("pull_lever", HumanoidActionCategory::EverydayLife, ActionChannel::UpperBody, false, HumanoidFacialExpression::Focused, 180, 180, HumanoidHandRequirement::EitherOneHand, 0.0, "once", true, true, Some("lever")),
+    // Social & Emotes (14)
+    hspec("wave_greet", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Happy, 180, 180, HumanoidHandRequirement::RightHand, 1.20, "once", true, false, None),
+    hspec("bow_courtesy", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Calm, 240, 240, HumanoidHandRequirement::None, 0.0, "once", false, true, None),
+    hspec("salute_guard", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Stern, 160, 180, HumanoidHandRequirement::RightHand, 0.0, "once", true, false, None),
+    hspec("talk_gesture", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Speak, 180, 180, HumanoidHandRequirement::None, 1.10, "loop", false, false, None),
+    hspec("talk_emphatic", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Speak, 160, 180, HumanoidHandRequirement::None, 0.60, "loop", false, false, None),
+    hspec("laugh_hearty", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Victory, 160, 220, HumanoidHandRequirement::None, 0.0, "once", false, false, None),
+    hspec("nod_agree", HumanoidActionCategory::Social, ActionChannel::HeadLook, false, HumanoidFacialExpression::Calm, 120, 140, HumanoidHandRequirement::None, 1.45, "once", false, false, None),
+    hspec("shake_head", HumanoidActionCategory::Social, ActionChannel::HeadLook, false, HumanoidFacialExpression::Stern, 120, 140, HumanoidHandRequirement::None, 1.45, "once", false, false, None),
+    hspec("point_direction", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Alert, 160, 160, HumanoidHandRequirement::RightHand, 1.00, "hold", true, false, None),
+    hspec("beckon_follow", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Happy, 170, 180, HumanoidHandRequirement::RightHand, 1.20, "once", true, false, None),
+    hspec("cheer_celebrate", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Victory, 170, 220, HumanoidHandRequirement::BothHands, 0.0, "once", true, true, None),
+    hspec("shrug", HumanoidActionCategory::Social, ActionChannel::Social, false, HumanoidFacialExpression::Curious, 160, 180, HumanoidHandRequirement::BothHands, 0.80, "once", true, false, None),
+    hspec("cower_rain", HumanoidActionCategory::Social, ActionChannel::Environment, false, HumanoidFacialExpression::Fear, 220, 220, HumanoidHandRequirement::None, 1.20, "hold", false, true, None),
+    hspec("warm_hands_fire", HumanoidActionCategory::Social, ActionChannel::Environment, true, HumanoidFacialExpression::Calm, 260, 240, HumanoidHandRequirement::BothHands, 0.0, "loop", true, false, Some("campfire")),
+];
+
+/// Deterministically resolves a humanoid action ID (case-insensitive, hyphen/space tolerant)
+/// into its pure [`HumanoidActionSpec`]. Never returns `ActionChannel::Additive`.
+pub fn resolve_humanoid_action(action_id: &str) -> Option<HumanoidActionSpec> {
+    let key = normalize_token(action_id);
+    HUMANOID_ACTION_SPECS
+        .iter()
+        .copied()
+        .find(|spec| spec.action_id == key)
 }

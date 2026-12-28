@@ -268,14 +268,14 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower', 'leg_L1_foot']),
       at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower', 'leg_R1_foot']),
       at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
@@ -322,12 +322,12 @@ const BUTTERFLY_JOINT_LIMITS = Object.freeze({
   wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.28, 0.28], ry: [-0.25, 0.25], rz: [-0.75, 0.85] }),
   wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.25, 0.25], ry: [-0.22, 0.22], rz: [-0.65, 0.65] }),
   wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.22, 0.22], ry: [-0.2, 0.2], rz: [-0.55, 0.55] }),
-  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
-  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
-  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
-  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_L1_upper: jointLimits('leg_L1_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_L1_foot: jointLimits('leg_L1_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R1_upper: jointLimits('leg_R1_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R1_foot: jointLimits('leg_R1_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
 });
 
 const PAL = Object.freeze({
@@ -490,9 +490,26 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return kernel.bone(name, parent, pivot);
+      const defaultMat = /^wing_/.test(name) ? 'glaze' : 'scale';
+      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : defaultMat,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
   const partEye = (name, parent, pivot, lo, hi, fn) =>
-    kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
       const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
       const setMat = (x, y, z, col, mat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
@@ -573,7 +590,7 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
         for (let y = 17; y <= 21; y++) {
           for (let z = 10; z <= 13; z++) {
             clearMat(x, y, z);
-            setMat(x, y, z, 0x161414, 1);
+            setMat(x, y, z, 0x161414, 'eyelid_skin');
             const isCore = Math.abs(x) >= 3 && y >= 18 && y <= 20 && z >= 11 && z <= 13;
             if (isCore) {
               const col = (Math.abs(x) === 4 && y === 19 && z === 13) ? PAL.eyeGlint : PAL.eyeAmber;
@@ -680,17 +697,17 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
     const lLoX = s < 0 ? -7 : 0;
     const lHiX = s < 0 ? 0 : 7;
 
-    part(`leg_${side}_upper`, 'torso', [s * 2, 16, 2], [uLoX, 7, -3], [uHiX, 20, 7], (draw) => {
+    part(`leg_${side}1_upper`, 'torso', [s * 2, 16, 2], [uLoX, 7, -3], [uHiX, 20, 7], (draw) => {
       draw.rod([[s * 1.0, 18.0, 2.0, 1.8], [lx, 14.5, 2.0, 1.3], [lx + s * 1.4, 9.0, 2.6, 1.0]], PAL.obsidian);
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4, 9, 3], [lLoX, 2, -2], [lHiX, 12, 7], (draw) => {
+    part(`leg_${side}1_lower`, `leg_${side}1_upper`, [s * 4, 9, 3], [lLoX, 2, -2], [lHiX, 12, 7], (draw) => {
       draw.rod([[lx + s * 1.2, 10.2, 2.5, 1.0], [lx + s * 1.4, 9.2, 2.6, 0.9], [lx + s * 2.0, 3.0, 3.0, 0.85]], PAL.chitinDark);
     });
 
     const fLoX = s < 0 ? -8 : 0;
     const fHiX = s < 0 ? 0 : 8;
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [s * 5, 3, 3], [fLoX, 0, -2], [fHiX, 6, 8], (draw) => {
+    part(`leg_${side}1_foot`, `leg_${side}1_lower`, [s * 5, 3, 3], [fLoX, 0, -2], [fHiX, 6, 8], (draw) => {
       // Slender dark chitin tarsus & twin delicate insect claws flush at y = 0..1 (survives LOD1 step=2)
       draw.rod([[lx + s * 2.0, 4.5, 3.0, 0.95], [lx + s * 2.0, 3.0, 3.0, 0.85], [lx + s * 2.0, 1.0, 3.8, 0.85]], PAL.obsidian);
       draw.rod([[lx + s * 2.0, 0.8, 3.4, 0.8], [lx + s * 1.4, 0.5, 5.2, 0.65]], PAL.chitinDark);
@@ -706,10 +723,10 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = AVAILABLE_ACTIONS;
 
-  // Tag Skill 13 iridescent_scale channel onto all 8 butterfly wing segments
+  // Tag Skill 13 glossy glaze channel onto all 8 butterfly wing segments
   for (const side of ['L', 'R']) {
     for (const seg of ['shoulder', 'inner', 'wrist', 'tip']) {
-      applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'iridescent_scale');
+      applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'glaze');
     }
   }
 
@@ -738,8 +755,12 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
       if (inn) { inn.rotation.y = 0; inn.rotation.z = s * 0.46 * Math.sin(phase - 0.35); touched.push(inn); }
       if (wr) { wr.rotation.y = 0; wr.rotation.z = s * 0.34 * Math.sin(phase - 0.65); touched.push(wr); }
       if (tp) { tp.rotation.y = 0; tp.rotation.z = s * 0.26 * Math.sin(phase - 0.90); touched.push(tp); }
-      const lu = jmap[`leg_${side}_upper`];
-      if (lu) { lu.rotation.x = 0.34 + 0.14 * wave; touched.push(lu); }
+      const lu = jmap[`leg_${side}1_upper`];
+      const ll = jmap[`leg_${side}1_lower`];
+      const lf = jmap[`leg_${side}1_foot`];
+      if (lu) { lu.rotation.x = 0.28 + 0.10 * wave; touched.push(lu); }
+      if (ll) { ll.rotation.x = 0.34 + 0.10 * Math.abs(wave); touched.push(ll); }
+      if (lf) { lf.rotation.x = -0.18; touched.push(lf); }
     }
     for (const k of ['tail_0', 'tail_1', 'ear_L', 'ear_R']) {
       if (jmap[k]) { jmap[k].rotation.x += 0.12 * wave; touched.push(jmap[k]); }

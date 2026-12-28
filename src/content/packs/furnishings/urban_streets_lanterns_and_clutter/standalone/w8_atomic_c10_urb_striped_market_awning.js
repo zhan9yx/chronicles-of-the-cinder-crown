@@ -61,7 +61,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_awning_display',
       at: Object.freeze([0.0, 1.56, 0.46]),
-      accepts: Object.freeze(['goods', 'sign']),
+      accepts: Object.freeze(['goods', 'sign', 'produce_basket', 'wine_barrel', 'ale_cask', 'apothecary_jar', 'lantern', 'herb_bundle']),
       clearanceM: Object.freeze([0.8, 0.6, 0.5]),
     }),
   ]),

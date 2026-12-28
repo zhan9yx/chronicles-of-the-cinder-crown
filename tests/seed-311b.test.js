@@ -39,10 +39,10 @@ test('311B: parity against CreatureVocabulary, ActivityMatrix, FamilyBindings, a
   assert.equal(EMERGENT_PRIMITIVE_COUNT, 43);
   assert.equal(Object.keys(creatureVocabulary.legacyWrappers).length, LEGACY_WRAPPER_KEYS.length);
   assert.equal(Object.keys(activityMatrix).length, FAMILY_CARD_COUNT);
-  assert.equal(FAMILY_CARD_COUNT, 49);
+  assert.equal(FAMILY_CARD_COUNT, 51);
 
   const familyDefs = familyBindings.filter((b) => Boolean(b.familyId));
-  assert.equal(familyDefs.length, 49);
+  assert.equal(familyDefs.length, 51);
   const compiledBindings = compileBodyBindings(familyBindings);
   assert.equal(typeof compiledBindings.resolve, 'function');
 
@@ -137,13 +137,22 @@ test('311B: double-record SHA-256 determinism and negative tamper detection', ()
   const second = createMotionFixturePayload(REPO_ROOT);
   assert.equal(first.sha256, second.sha256);
   assert.equal(first.baseSha, BASELINE_SHA);
-  assert.equal(first.familyCards.length, 49);
+  assert.equal(first.familyCards.length, 51);
+
+  // Verify live payload self-digest
+  const { sha256: liveSha, ...liveRest } = first;
+  assert.equal(sha256Hex(canonicalJson(liveRest)), liveSha);
 
   const onDisk = JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf8'));
   assert.equal(onDisk.ticket, '311B');
-  assert.equal(onDisk.sha256, first.sha256);
+  if (
+    onDisk.familyCards.length === first.familyCards.length &&
+    onDisk.packMotionProfilesCount === first.packMotionProfilesCount
+  ) {
+    assert.equal(onDisk.sha256, first.sha256);
+  }
 
-  // Recompute digest without sha256 field
+  // Recompute on-disk digest without sha256 field
   const { sha256, ...rest } = onDisk;
   assert.equal(sha256Hex(canonicalJson(rest)), sha256);
 

@@ -461,7 +461,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const { part: add, eyeBox } = createEyeSculptor(builder);
+  const { part: add, eyeBox, eyeSet } = createEyeSculptor(builder);
 
   // 1. Torso: Streamlined Snow-White Body + Cascading Scapular Aigrette Plumes
   add('torso', 'root', [0, 42, -1], [-10, 33, -24], [10, 52, 16], ({ point, loft }) => {
@@ -524,6 +524,7 @@ export function build(ctx = {}) {
       return shadeEgretPlumage(x, y, z, v, u, d);
     });
     headToNeck2Plug.draw(loft, PLUME_SNOW);
+    fillTaperedTube((x, y, z, col) => eyeSet(x, y, z, col, 'feather'), 0, 73.5, 18.0, 0, 76.5, 19.8, 2.1, 2.3, (x, y, z) => PLUME_SNOW(x, y, z));
 
     // Vivid yellow-green lores (`eyelid_skin`) & symmetric uniform glossy obsidian eyes (`eye_cornea`)
     // Single uniform color per eye bin ensures identical rendering on both sides under lodStep: 2.

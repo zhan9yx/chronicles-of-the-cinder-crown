@@ -424,6 +424,73 @@ const PALETTES = Object.freeze({
     tongue: 0xd66a76,
     fangIvory: 0xf0deb6,
   }),
+  mossback_bruin: Object.freeze({
+    umberDeep: qPaint('fur', 0x261d14),
+    walnutSaddle: qPaint('fur', 0x3b2d1f),
+    chestnutFlank: qPaint('fur', 0x523f2b),
+    cinnamonHump: qPaint('fur', 0x625036),
+    tawnyMuzzle: qPaint('fur', 0x8e7758),
+    russetBelly: qPaint('fur', 0x3e3122),
+    grizzleRuff: qPaint('fur', 0x76855b),
+    mossDeep: qPaint('fur', 0x24461c),
+    mossCanopy: qPaint('fur', 0x3f782b),
+    lichenTip: qPaint('fur', 0x89b84e),
+    limbDark: qPaint('fur', 0x291f17),
+    limbUmber: qPaint('fur', 0x413224),
+    barkNod: qPaint('timber', 0x4d3a28),
+    padLeather: 0x1d1b19,
+    clawHorn: 0xbcb092,
+    clawMid: 0x706554,
+    clawTip: 0x28231e,
+    noseBlack: 0x171516,
+    nostrilDeep: 0x0c0a0b,
+    eyeAmber: 0xd4b634,
+    eyeBright: 0xf4df62,
+    eyePupil: 0x120e0b,
+    eyeGlint: 0xffffff,
+    eyeRim: 0x231d17,
+    innerEar: 0x79644c,
+    scarTissue: 0x998074,
+    underCore: 0x33261b,
+    gum: 0x2e211a,
+    palate: 0x803744,
+    tongue: 0xd66a76,
+    fangIvory: 0xf2e1b9,
+  }),
+  rime_claw: Object.freeze({
+    umberDeep: qPaint('fur', 0x435163),
+    walnutSaddle: qPaint('fur', 0x6c7e94),
+    chestnutFlank: qPaint('fur', 0x9eb0c4),
+    cinnamonHump: qPaint('fur', 0xc9d7e6),
+    tawnyMuzzle: qPaint('fur', 0xdde7f0),
+    russetBelly: qPaint('fur', 0x8699ae),
+    grizzleRuff: qPaint('fur', 0xeaf2f8),
+    mossDeep: qPaint('fur', 0x5c8db8),
+    mossCanopy: qPaint('fur', 0x89c7eb),
+    lichenTip: qPaint('fur', 0xdcf6ff),
+    limbDark: qPaint('fur', 0x4c5d72),
+    limbUmber: qPaint('fur', 0x7c90a8),
+    rimeIce: 0x8be2ff,
+    rimeCore: 0xe6f9ff,
+    padLeather: 0x202733,
+    clawHorn: 0x6ab4e2,
+    clawMid: 0xa0e4ff,
+    clawTip: 0xe8fbff,
+    noseBlack: 0x1b212b,
+    nostrilDeep: 0x0d1118,
+    eyeAmber: 0x6ce8ff,
+    eyeBright: 0xbaf6ff,
+    eyePupil: 0x0c1824,
+    eyeGlint: 0xffffff,
+    eyeRim: 0x263547,
+    innerEar: 0xb5c6d8,
+    scarTissue: 0x8cb3cf,
+    underCore: 0x5d6e82,
+    gum: 0x2a3140,
+    palate: 0x6c425c,
+    tongue: 0xc26c84,
+    fangIvory: 0xe2f7ff,
+  }),
 });
 
 const evenLo = (n) => (Math.floor(n) % 2 === 0 ? Math.floor(n) : Math.floor(n) - 1);
@@ -432,10 +499,25 @@ function resolveBearMorph(ctx = {}) {
   const look = ctx.look ?? DEFAULT_LOOK;
   const elder = look.rank === 'elder';
   const broadBack = look.form === 'broad_back';
+  const biomeId = ctx.appearance?.biomeId ?? null;
+  const rimeClaw = elder && biomeId === 'alpine_pine_ridge';
+  const mossbackBruin = elder && broadBack && !rimeClaw;
+  const elderGrizzly = elder && !broadBack && !rimeClaw;
+  const pal = mossbackBruin
+    ? PALETTES.mossback_bruin
+    : rimeClaw
+      ? PALETTES.rime_claw
+      : elder
+        ? PALETTES.elder
+        : PALETTES.adult;
   return {
     elder,
     broadBack,
-    pal: elder ? PALETTES.elder : PALETTES.adult,
+    elderGrizzly,
+    mossbackBruin,
+    rimeClaw,
+    variantId: elderGrizzly ? 'elder_grizzly' : mossbackBruin ? 'mossback_bruin' : rimeClaw ? 'rime_claw_matriarch' : null,
+    pal,
   };
 }
 
@@ -774,7 +856,9 @@ function sculptPlantigradeBearLimb(model, s, side, front, morph, sections) {
         }
       }
 
-      // Five splayed muscular bear toes + 5 heavy curved keratin digging claws (`scale`)
+      // Five splayed muscular bear toes + 5 heavy curved digging claws
+      const clawMat = morph.rimeClaw ? 'ice_crystal' : 'fur';
+      const clawExtra = morph.elderGrizzly || morph.rimeClaw ? 1 : 0;
       for (const [toeDx, dzOff, reach] of [
         [-6, 4, 2],
         [-3, 6, 3],
@@ -789,14 +873,28 @@ function sculptPlantigradeBearLimb(model, s, side, front, morph, sections) {
         point(tx, 1, tz, pal.limbDark(tx, 1, tz), 'fur');
         point(tx, 2, tz, pal.limbUmber(tx, 2, tz), 'fur');
         point(tx, 3, tz - 1, pal.limbUmber(tx, 3, tz - 1), 'fur');
-        // Curved pale-horn / dark-tip keratin claw (crisp contrast colors, grouped into paw fur buffer -> total rig = 30 drawCalls!)
-        point(tx, 2, tz + 1, pal.clawHorn, 'fur');
-        point(tx, 1, tz + 1, pal.clawHorn, 'fur');
-        point(tx, 2, tz + 2, pal.clawMid, 'fur');
-        point(tx, 1, tz + 2, reach === 3 ? pal.clawMid : pal.clawTip, 'fur');
-        if (reach === 3) {
-          point(tx, 1, tz + 3, pal.clawTip, 'fur');
+        // Curved pale-horn / dark-tip keratin (or crystalline ice on Rime-Claw Matriarch) digging claws
+        point(tx, 2, tz + 1, pal.clawHorn, clawMat);
+        point(tx, 1, tz + 1, pal.clawHorn, clawMat);
+        point(tx, 2, tz + 2, pal.clawMid, clawMat);
+        point(tx, 1, tz + 2, reach === 3 ? pal.clawMid : pal.clawTip, clawMat);
+        if (reach === 3 || clawExtra > 0) {
+          point(tx, 1, tz + 3, pal.clawTip, clawMat);
+          if (clawExtra > 0 && reach === 3) {
+            point(tx, 0, tz + 3, pal.clawTip, clawMat);
+          }
         }
+      }
+      if (morph.mossbackBruin && front) {
+        // Bark-crusted moss wrist nodules on Mossback Bruin forepaws
+        rod(
+          [
+            [xMid + s * 4, 5, pawZ - 1, 2.2],
+            [xMid + s * 5, 8, pawZ - 2, 1.8],
+          ],
+          pal.mossCanopy,
+          'foliage',
+        );
       }
     },
   );
@@ -804,7 +902,7 @@ function sculptPlantigradeBearLimb(model, s, side, front, morph, sections) {
 
 export function buildMossbackBearVisual(ctx = {}) {
   const morph = resolveBearMorph(ctx);
-  const { elder, broadBack, pal } = morph;
+  const { elder, broadBack, elderGrizzly, mossbackBruin, rimeClaw, pal } = morph;
   const sections = buildBearSections(morph);
   const coat = makeBearCoatShader(pal, morph);
   const coatColorOnly = (x, y, z, v, u) => coat(x, y, z, v, u).color;
@@ -963,21 +1061,26 @@ export function buildMossbackBearVisual(ctx = {}) {
             'fur',
           );
 
-          // Sculpted prominent ursine shoulder hump fur-and-moss mantle peaking cleanly around y = 70 (1.26m!)
+          // Sculpted prominent ursine shoulder hump fur-and-moss (or rime-ice) mantle peaking cleanly around y = 70
+          const humpMat = rimeClaw ? 'ice_crystal' : 'foliage';
           for (let z = -4; z <= 24; z += 5) {
             const [cy, rx, ry] = sections(z);
             const isPeak = z >= 10 && z <= 22;
-            const humpBoost = isPeak ? (broadBack ? 1.8 : 1.1) : 0.6;
+            const humpBoost = isPeak
+              ? (mossbackBruin ? 4.2 : rimeClaw ? 4.8 : elderGrizzly ? 3.2 : broadBack ? 1.8 : 1.1)
+              : (mossbackBruin || rimeClaw ? 2.4 : 0.6);
             rod(
               [
-                [0, cy + ry - 1.8, z + 1, isPeak ? 4.0 : 3.0],
-                [0, cy + ry + humpBoost, z - 2, isPeak ? 2.5 : 1.8],
+                [0, cy + ry - 1.8, z + 1, isPeak ? (mossbackBruin ? 5.2 : 4.0) : 3.0],
+                [0, cy + ry + humpBoost, z - 2, isPeak ? (rimeClaw ? 1.4 : 2.8) : 1.8],
               ],
               (x, y, zv) => ({
-                color: y >= cy + ry + 0.5 ? pal.lichenTip(x, y, zv) : (isPeak ? pal.mossCanopy(x, y, zv) : pal.mossDeep(x, y, zv)),
-                mat: 'foliage',
+                color: rimeClaw
+                  ? (y >= cy + ry + 1.5 ? pal.rimeCore : pal.rimeIce)
+                  : (y >= cy + ry + 0.5 ? pal.lichenTip(x, y, zv) : (isPeak ? pal.mossCanopy(x, y, zv) : pal.mossDeep(x, y, zv))),
+                mat: humpMat,
               }),
-              'foliage',
+              humpMat,
             );
             for (const s of [-1, 1]) {
               rod(
@@ -985,14 +1088,53 @@ export function buildMossbackBearVisual(ctx = {}) {
                   [s * 6, cy + ry - 2.2, z + 1, broadBack ? 3.4 : 2.6],
                   [s * (rx * 0.62), cy + ry * 0.60, z - 2, broadBack ? 2.4 : 1.8],
                 ],
-                isPeak ? pal.mossCanopy : pal.mossDeep,
+                rimeClaw ? pal.mossCanopy : (isPeak ? pal.mossCanopy : pal.mossDeep),
+                humpMat,
+              );
+            }
+          }
+
+          if (mossbackBruin) {
+            // Sprouting gnarled ancient bark & fern nodules along the towering mossback hump
+            for (const [bx, bz, topY] of [[-5, 16, 73], [5, 14, 72], [0, 8, 71]]) {
+              rod(
+                [
+                  [bx, 63, bz, 2.0],
+                  [bx * 1.15, topY, bz - 2, 1.1],
+                ],
+                pal.barkNod,
+                'timber',
+              );
+              rod(
+                [
+                  [bx * 1.1, topY - 2, bz - 1, 2.4],
+                  [bx * 1.25, topY + 1, bz - 3, 1.6],
+                ],
+                pal.lichenTip,
                 'foliage',
               );
             }
           }
 
+          if (rimeClaw) {
+            // Jagged glacial icicle spikes jutting back from the Rime-Claw Matriarch shoulder crest
+            for (const s of [-1, 1]) {
+              for (const z of [8, 17]) {
+                const [cy, , ry] = sections(z);
+                rod(
+                  [
+                    [s * 7.5, cy + ry - 3, z, 2.1],
+                    [s * 12.5, cy + ry + 3.5, z - 4, 0.9],
+                  ],
+                  pal.rimeCore,
+                  'ice_crystal',
+                );
+              }
+            }
+          }
+
           if (elder) {
-            // Battle-scarred left shoulder ridge on elder monarch bear
+            // Battle-scarred left shoulder ridge on elder monarch / elder grizzly bear
             const [scCy, scRx] = sections(16);
             rod(
               [
@@ -1002,6 +1144,26 @@ export function buildMossbackBearVisual(ctx = {}) {
               pal.scarTissue,
               'fur',
             );
+            if (elderGrizzly) {
+              // Twin parallel old claw-rake scars across right shoulder & raised silver hump ruff
+              rod(
+                [
+                  [Math.round(scRx - 1.5), scCy + 6, 18, 1.5],
+                  [Math.round(scRx - 0.8), scCy - 1, 10, 1.4],
+                ],
+                pal.scarTissue,
+                'fur',
+              );
+              rod(
+                [
+                  [0, 62, 22, 5.2],
+                  [0, 68, 16, 4.4],
+                  [0, 65, 8, 3.6],
+                ],
+                pal.grizzleRuff,
+                'fur',
+              );
+            }
           }
         }
 
@@ -1571,7 +1733,16 @@ export function buildMossbackBearVisual(ctx = {}) {
     } else if (key === 'idle') {
       const b = Math.sin(t * 2.0);
       const lookSway = Math.sin(t * 0.9);
-      setGroundedBear({ t, clipKey: key, pRx: 0, tRx: 0.012 * b, fl: [0, 0, 0], fr: [0, 0, 0], bl: [0, 0, 0], br: [0, 0, 0] });
+      const breathTorsoRx = 0.003 * b;
+      setGroundedBear({
+        t, clipKey: key,
+        pRx: 0,
+        tRx: breathTorsoRx,
+        fl: [-breathTorsoRx, 0, 0],
+        fr: [-breathTorsoRx, 0, 0],
+        bl: [0, 0, 0],
+        br: [0, 0, 0],
+      });
       setJ('neck_0', 0.08 + 0.03 * b, 0.08 * lookSway, 0);
       setJ('head', 0.04 + 0.02 * b, 0.10 * lookSway, 0);
       setJ('jaw', 0.03 + 0.02 * Math.max(0, b), 0, 0);

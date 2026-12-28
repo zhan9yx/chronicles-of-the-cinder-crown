@@ -1,5 +1,6 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_orcish_subterranean_granary_cabin';
 
@@ -45,6 +46,9 @@ const PALETTE = Object.freeze({
   sackLinen: paint('plaster', 0xc9ba95),
   sackDark: paint('plaster', 0xa69672),
   grainGold: paint('ashlar', 0xdeb854),
+  mossDark: paint('plaster', 0x3b522c),
+  mossLight: paint('plaster', 0x557038),
+  brassRing: 0xc29240,
   lampOil: 0xffc663,
 });
 
@@ -194,10 +198,10 @@ function buildIronHoopedWindow(g, { face, plane, centerU, y0, halfW, height, pan
 }
 
 function buildIronCageLantern(g, cx, cy, cz) {
-  g.box(cx, cy + 4, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
-  g.box(cx - 2, cy + 3, cz - 2, cx + 2, cy + 3, cz + 2, PALETTE.ironDark, 'metal');
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, PALETTE.lampOil, 'emissive_lamp');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
+  g.box(cx, cy + 4, cz, cx, cy + 8, cz, PALETTE.ironDark, 'iron');
+  g.box(cx - 2, cy + 3, cz - 2, cx + 2, cy + 3, cz + 2, PALETTE.ironDark, 'iron');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, PALETTE.lampOil, 'emissive_rune');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'iron');
 }
 
 export const kineticParts = Object.freeze([]);
@@ -232,7 +236,43 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 
 function _buildRoomKitBase(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
-  const g = grid(W, H, D, VS);
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
+  const matMap = new Map([
+    [PALETTE.stoneMegalith, 'stone'],
+    [PALETTE.stoneMid, 'ashlar'],
+    [PALETTE.stoneLight, 'ashlar'],
+    [PALETTE.logDark, 'timber'],
+    [PALETTE.logMid, 'timber'],
+    [PALETTE.logWarm, 'timber'],
+    [PALETTE.plankDeck, 'timber'],
+    [PALETTE.shingleDark, 'tile'],
+    [PALETTE.shingleMid, 'tile'],
+    [PALETTE.ironDark, 'iron'],
+    [PALETTE.ironRivet, 'forged_metal'],
+    [PALETTE.tuskIvory, 'ashlar'],
+    [PALETTE.clanRed, 'fabric'],
+    [PALETTE.clanOchre, 'fabric'],
+    [PALETTE.sackLinen, 'fabric'],
+    [PALETTE.sackDark, 'fabric'],
+    [PALETTE.grainGold, 'thatch'],
+    [PALETTE.mossDark, 'foliage'],
+    [PALETTE.mossLight, 'foliage'],
+    [PALETTE.brassRing, 'brass'],
+    [PALETTE.lampOil, 'emissive_rune'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) {
+      if (mat === 'emissive_lamp' || mat === 'emissive_glass') return 'emissive_rune';
+      return mat;
+    }
+    if (matMap.has(col)) return matMap.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat) => origSet(x, y, z, col, resolveMat(col, mat));
+
   const paneRecords = [];
   const clothRecords = [];
 
@@ -490,7 +530,31 @@ function _buildRoomKitBase(id, ctx = {}) {
       h: +(ch * VS).toFixed(4),
       tint,
     });
+    // Forged-iron mounting bar & brass pin collars cleanly anchoring hanging hides/banners
+    const topY = Math.round(cy + ch * 0.5);
+    const hw = Math.floor(cw * 0.5);
+    if (cz > D_WALL || cz < C) {
+      g.box(cx - hw - 1, topY, cz - 1, cx + hw + 1, topY + 1, cz, PALETTE.ironDark, 'iron');
+      g.box(cx - hw, topY, cz, cx - hw + 1, topY + 1, cz, PALETTE.brassRing, 'brass');
+      g.box(cx + hw - 1, topY, cz, cx + hw, topY + 1, cz, PALETTE.brassRing, 'brass');
+    } else {
+      g.box(cx - 1, topY, cz - hw - 1, cx, topY + 1, cz + hw + 1, PALETTE.ironDark, 'iron');
+    }
   }
+
+  // Subterranean cave-moss & earthen root weathering clinging to lower megalith piers
+  for (const [mx, mz, mh] of [
+    [A - 4, D_WALL + 2, 16], [B + 3, D_WALL + 2, 14], [A - 4, C - 2, 18], [B + 3, C - 2, 15],
+    [62, D_WALL + 4, 12], [134, D_WALL + 4, 11], [62, C - 4, 15], [134, C - 4, 14],
+  ]) {
+    g.box(mx - 1, GRADE, mz - 1, mx + 2, GRADE + mh, mz + 1, PALETTE.mossDark, 'foliage');
+    g.box(mx, GRADE + mh - 3, mz - 1, mx + 1, GRADE + mh + 2, mz + 1, PALETTE.mossLight, 'foliage');
+  }
+  // Stacked loot barrel & linen grain sacks flanking the front loading ramp
+  g.box(MID_X - 24, FLOOR_Y + 1, D_WALL + 3, MID_X - 18, FLOOR_Y + 9, D_WALL + 9, PALETTE.logWarm, 'timber');
+  g.box(MID_X - 24, FLOOR_Y + 3, D_WALL + 3, MID_X - 18, FLOOR_Y + 4, D_WALL + 9, PALETTE.ironDark, 'iron');
+  g.box(MID_X + 16, FLOOR_Y + 1, D_WALL + 3, MID_X + 23, FLOOR_Y + 7, D_WALL + 10, PALETTE.sackLinen, 'fabric');
+  g.box(MID_X + 17, FLOOR_Y + 8, D_WALL + 4, MID_X + 22, FLOOR_Y + 11, D_WALL + 9, PALETTE.sackDark, 'fabric');
 
   // 7. Walkable Granary Interior: Rows of Grain-Ration Sack Stacks, Timber Grain Bins & Weighing Balance Bar
   // Rows of stacked burlap grain sacks along West inner wall

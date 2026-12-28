@@ -184,6 +184,17 @@ const marshReed = paint('thatch', 0x5f6e3c);
 const bogVine = paint('fur', 0x3c4d29);
 const peatMoss = paint('scale', 0x4a5735);
 
+const verdigrisBell = paint('metal', 0x5a7e6e);
+const bellBronzeDark = paint('metal', 0x4a3e2c);
+const knightRustPlate = paint('metal', 0x4d3f3b);
+const knightSteelEdge = paint('metal', 0x626770);
+const funeraryCape = paint('silk', 0x2b2633);
+const marshShroud = paint('silk', 0x414a39);
+const PLAGUE_SPORE_HEX = 0xa8f038;
+const PLAGUE_CORE_HEX = 0xd2ff64;
+const SOUL_FLAME_HEX = 0x42e0ff;
+const SOUL_CORE_HEX = 0xbef8ff;
+
 const THROAT_HEX = 0x26151c;
 const PALATE_HEX = 0x6e3a42;
 const GUM_HEX = 0x4f2a30;
@@ -211,8 +222,8 @@ const ORAL_META = Object.freeze({
  * ========================================================================== */
 
 const FAMILY_ID = 'zombie';
-const RANKS = Object.freeze(['common', 'veteran']);
-const FORMS = Object.freeze(['base', 'sunken_jaw']);
+const RANKS = Object.freeze(['common', 'veteran', 'elite']);
+const FORMS = Object.freeze(['base', 'sunken_jaw', 'plague_bearer', 'crypt_knight']);
 const REGIONAL_COATS = Object.freeze([null, 'reed_tangles']);
 
 function freezeLook(rank, form, regional) {
@@ -351,6 +362,10 @@ export const CREATURE_FAMILY = Object.freeze({
     freezeLook('common', 'sunken_jaw', 'reed_tangles'),
     freezeLook('veteran', 'base', 'reed_tangles'),
     freezeLook('veteran', 'sunken_jaw', 'reed_tangles'),
+    freezeLook('elite', 'plague_bearer', null),
+    freezeLook('elite', 'crypt_knight', null),
+    freezeLook('elite', 'plague_bearer', 'reed_tangles'),
+    freezeLook('elite', 'crypt_knight', 'reed_tangles'),
   ]),
 });
 
@@ -359,7 +374,7 @@ export const VARIANT_MATRIX = Object.freeze({
   familyId: FAMILY_ID,
   speciesId: 'zombie',
   assetId: ASSET_ID,
-  coveredCount: 8,
+  coveredCount: 12,
   looks: Object.freeze([
     Object.freeze({
       key: 'common_base_plain',
@@ -401,16 +416,38 @@ export const VARIANT_MATRIX = Object.freeze({
       look: freezeLook('veteran', 'sunken_jaw', 'reed_tangles'),
       structuralSummary: 'Veteran sunken-jaw crypt-risen combining hollowed drooping mandible, broken rusted chains, heavy burial mantle, and draped swamp marsh-reeds and bog-vines.',
     }),
+    Object.freeze({
+      key: 'elite_plague_bearer_plain',
+      look: freezeLook('elite', 'plague_bearer', null),
+      structuralSummary: 'Sunken Bell Plague Bearer elite with bloated glowing-spore pustule shoulder growths, cracked verdigris abbey bell-collar, tattered marsh shroud, and dripping miasma lantern-cage.',
+    }),
+    Object.freeze({
+      key: 'elite_crypt_knight_plain',
+      look: freezeLook('elite', 'crypt_knight', null),
+      structuralSummary: 'Crypt Knight Revenant elite clad in shattered rusted cuirass plates, horned visored half-helm, tattered funerary cape, and cold soul-flame eye sockets.',
+    }),
+    Object.freeze({
+      key: 'elite_plague_bearer_reed_tangles',
+      look: freezeLook('elite', 'plague_bearer', 'reed_tangles'),
+      structuralSummary: 'Marsh-overgrown Sunken Bell Plague Bearer combining spore pustules, verdigris bell-collar, miasma lantern-cage, tattered shroud, and clinging swamp reeds.',
+    }),
+    Object.freeze({
+      key: 'elite_crypt_knight_reed_tangles',
+      look: freezeLook('elite', 'crypt_knight', 'reed_tangles'),
+      structuralSummary: 'Bog-draped Crypt Knight Revenant pairing shattered rusted cuirass, horned visored half-helm, funerary cape, and soul-flame sockets with clinging swamp reeds and vines.',
+    }),
   ]),
 });
 
 function resolveLook(rawLook) {
   if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  const rank = RANKS.includes(rawLook.rank) ? rawLook.rank : 'common';
+  const form = FORMS.includes(rawLook.form) ? rawLook.form : 'base';
   return {
     familyId: FAMILY_ID,
-    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
+    rank,
     specialty: null,
-    form: rawLook.form === 'sunken_jaw' ? 'sunken_jaw' : 'base',
+    form,
     regional: rawLook.regional === 'reed_tangles' ? 'reed_tangles' : null,
   };
 }
@@ -419,7 +456,7 @@ function resolveLook(rawLook) {
  * 3. BOUNDED BONE LATTICE SCULPTING & 6-CONNECTIVITY HELPERS
  * ========================================================================== */
 
-function ensureSixConnected(g, ax, ay, az, fallbackColor) {
+function ensureSixConnected(g, ax, ay, az, fallbackColor, matKey = 'skin_living') {
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
   const sx = Math.max(0, Math.min(X - 1, Math.round(ax)));
@@ -427,7 +464,7 @@ function ensureSixConnected(g, ax, ay, az, fallbackColor) {
   const sz = Math.max(0, Math.min(Z - 1, Math.round(az)));
   const seedIdx = sy * S + sz * X + sx;
   if (!cells[seedIdx]) {
-    g.set(sx, sy, sz, fallbackColor, 1);
+    g.set(sx, sy, sz, fallbackColor, matKey);
   }
 
   const visited = new Uint8Array(cells.length);
@@ -475,7 +512,7 @@ function ensureSixConnected(g, ax, ay, az, fallbackColor) {
 
 function makeBoneSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn) {
+  return function part(name, parent, pivot, lo, hi, drawFn, defaultMat = 'skin_living') {
     const padLo = [
       Math.min(lo[0], pivot[0] - 5),
       Math.min(lo[1], pivot[1] - 5),
@@ -501,31 +538,32 @@ function makeBoneSculptor(boneFn) {
     ];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = padLo;
-      const set = (x, y, z, col, matKey = 1) => {
+      const set = (x, y, z, col, matKey = defaultMat) => {
         const ix = Math.round(x);
         const iy = Math.round(y);
         const iz = Math.round(z);
         const c = typeof col === 'function' ? col(ix, iy, iz) : col;
-        if (c != null) g.set(ix - ox, iy - oy, iz - oz, c, matKey);
+        if (c != null) g.set(ix - ox, iy - oy, iz - oz, c, matKey ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, matKey = 1) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, matKey = defaultMat) => {
         const ax0 = Math.round(Math.min(x0, x1));
         const ax1 = Math.round(Math.max(x0, x1));
         const ay0 = Math.round(Math.min(y0, y1));
         const ay1 = Math.round(Math.max(y0, y1));
         const az0 = Math.round(Math.min(z0, z1));
         const az1 = Math.round(Math.max(z0, z1));
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           for (let y = ay0; y <= ay1; y += 1) {
             for (let z = az0; z <= az1; z += 1) {
               for (let x = ax0; x <= ax1; x += 1) {
                 const c = col(x, y, z);
-                if (c != null) g.set(x - ox, y - oy, z - oz, c, matKey);
+                if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
               }
             }
           }
         } else {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, matKey);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, mk);
         }
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
@@ -537,7 +575,8 @@ function makeBoneSculptor(boneFn) {
         const az1 = Math.round(Math.max(z0, z1));
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, matKey = defaultMat) => {
+        const mk = matKey ?? defaultMat;
         if (typeof col === 'function') {
           const ix = Math.ceil(rx);
           const iy = Math.ceil(ry);
@@ -551,32 +590,34 @@ function makeBoneSculptor(boneFn) {
                   const y = Math.round(cy + dy);
                   const z = Math.round(cz + dz);
                   const c = col(x, y, z);
-                  if (c != null) g.set(x - ox, y - oy, z - oz, c);
+                  if (c != null) g.set(x - ox, y - oy, z - oz, c, mk);
                 }
               }
             }
           }
         } else {
-          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col);
+          g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, col, mk);
         }
       };
-      const spine = (nodes, col, stepsPerSeg = 32) => {
+      const spine = (nodes, col, stepsPerSeg = 32, matKey = defaultMat) => {
+        const mk = matKey ?? defaultMat;
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - ox, y: y - oy, z: z - oz, r })),
           {
             color: typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col,
+            matKey: mk,
             stepsPerSeg,
           }
         );
       };
-      const line = (points, col, r = 0) => {
+      const line = (points, col, r = 0, matKey = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const localCol = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
-        strand(g, localPts, localCol, r);
+        strand(g, localPts, localCol, r, matKey ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
-      ensureSixConnected(g, anchor[0], anchor[1], anchor[2], fleshBruise(pivot[0], pivot[1], pivot[2]));
+      ensureSixConnected(g, anchor[0], anchor[1], anchor[2], fleshBruise(pivot[0], pivot[1], pivot[2]), defaultMat);
     });
   };
 }
@@ -693,9 +734,16 @@ function solveZombiePose(node, t, clip) {
 
 function buildZombieCryptShamblerRig(id, ctx = {}) {
   const look = resolveLook(ctx.look);
-  const isVeteran = look.rank === 'veteran';
+  const isElite = look.rank === 'elite';
+  const isPlagueBearer = look.form === 'plague_bearer';
+  const isCryptKnight = look.form === 'crypt_knight';
+  const isVeteran = look.rank === 'veteran' || isElite;
   const isSunkenJaw = look.form === 'sunken_jaw';
   const hasReeds = look.regional === 'reed_tangles';
+  const isGraveCrawler = look.rank === 'common' && isSunkenJaw && hasReeds;
+  const isPlagueHulk = look.rank === 'veteran' && hasReeds;
+  const isCryptGrappler = look.rank === 'veteran' && isSunkenJaw && !hasReeds;
+  const isMilitiaRevenant = look.rank === 'veteran' && !isSunkenJaw && !hasReeds;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
@@ -746,8 +794,8 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
     }
   });
 
-  // 2. TORSO ([0, 59, 0]) - Hunched shambling ribcage, partial exposed bone/sinew, burial rags, reeds & veteran chains
-  part('torso', 'pelvis', [0, 59, 0], [-18, 53, -15], [18, 92, 13], ({ set, box, clear, ellipsoid, spine, line }) => {
+  // 2. TORSO ([0, 59, 0]) - Hunched shambling ribcage, partial exposed bone/sinew, burial rags, reeds & veteran/elite gear
+  part('torso', 'pelvis', [0, 59, 0], [isPlagueBearer || isCryptKnight ? -21 : -18, isCryptKnight || isPlagueBearer ? 50 : 53, isPlagueBearer || isCryptKnight ? -18 : -15], [isPlagueBearer || isCryptKnight ? 21 : 18, isPlagueBearer || isCryptKnight ? 94 : 92, isPlagueBearer || isCryptKnight ? 15 : 13], ({ set, box, clear, ellipsoid, spine, line }) => {
     // Waist, neck, and asymmetric shambling shoulder condyles
     ellipsoid(0, 59, 0, 5.2, 5.0, 5.0, fleshShade);
     ellipsoid(0, 85, 2, 4.8, 4.6, 4.6, fleshShade);
@@ -848,6 +896,100 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
         set(x, 83, -6, peatMoss);
       }
     }
+    if (isGraveCrawler) {
+      // Clumped grave-earth & tangled dark graveyard roots bursting over hunched back
+      ellipsoid(-4, 83, -5, 5.2, 3.6, 4.4, 0x4b3b2c, 'soil');
+      ellipsoid(5, 80, -6, 4.4, 3.2, 3.8, 0x3f3226, 'soil');
+      line([[-6, 84, -4], [-11, 89, -8]], 0x4f3c28, 1.3, 'timber');
+      line([[5, 83, -5], [10, 90, -9]], 0x4f3c28, 1.2, 'timber');
+    } else if (isPlagueHulk) {
+      // Bloated asymmetrical toxic-bile pustules & distended festering abdomen
+      ellipsoid(-7, 79, 5, 6.4, 5.6, 5.4, fleshBruise);
+      ellipsoid(0, 65, 8, 9.2, 6.2, 5.6, fleshNecrotic);
+      for (const [px, py, pz, pr] of [[-9, 82, 6, 3.0], [-5, 76, 9, 2.4], [8, 80, -4, 3.2], [4, 66, 11, 2.6], [-4, 64, 11, 2.2]]) {
+        ellipsoid(px, py, pz, pr, pr * 0.9, pr, 0x9cf038, 'emissive_rune');
+      }
+    } else if (isMilitiaRevenant) {
+      // Corroded dented iron garrison breastplate & split rusted pauldron + lodged arrow
+      box(-9, 64, 7, 9, 81, 10, chainShade, 'forged_metal');
+      box(-14, 78, -5, -8, 86, 5, chainShade, 'forged_metal');
+      box(-4, 62, 10, 4, 78, 11, 0x6e2b28, 'fabric');
+      line([[4, 76, 10], [8, 80, 13]], 0x6b4f34, 0.9, 'timber');
+    } else if (isPlagueBearer) {
+      // Sunken Bell Plague Bearer: bloated spore-sack abdomen, cracked verdigris abbey bell-collar, marsh shroud & miasma lantern-cage
+      ellipsoid(0, 66, 8, 10.6, 6.8, 6.2, fleshNecrotic);
+      ellipsoid(-10, 82, 2, 6.2, 5.2, 5.8, fleshBruise);
+      ellipsoid(10, 81, 1, 5.6, 4.8, 5.4, fleshBruise);
+      for (const [px, py, pz, pr] of [
+        [-13, 86, 3, 3.2], [-9, 84, 7, 2.5], [13, 85, 2, 3.0],
+        [8, 80, 6, 2.2], [-5, 67, 12, 2.6], [5, 65, 12, 2.4], [0, 83, -9, 3.0],
+      ]) {
+        ellipsoid(px, py, pz, pr, pr * 0.9, pr, PLAGUE_SPORE_HEX, 'emissive_rune');
+        set(Math.round(px), Math.round(py + pr * 0.4), Math.round(pz + 1), PLAGUE_CORE_HEX, 'emissive_rune');
+      }
+      // Cracked verdigris abbey bell-collar encircling neck & upper sternum
+      for (let ang = 0; ang < 16; ang += 1) {
+        const a = (ang * Math.PI) / 8;
+        const rx = Math.round(7.4 * Math.cos(a));
+        const rz = Math.round(1.5 + 6.4 * Math.sin(a));
+        if (Math.abs(rx) === 0 && rz > 4) continue;
+        box(rx - 1, 82, rz - 1, rx + 1, 87, rz + 1, ang % 3 === 0 ? bellBronzeDark : verdigrisBell, 'brass');
+      }
+      // Flared abbey bell rim hanging over chest with vertical crack & iron clapper
+      box(-5, 76, 8, -2, 82, 11, verdigrisBell, 'brass');
+      box(1, 76, 8, 5, 82, 11, verdigrisBell, 'brass');
+      box(-3, 75, 9, 3, 77, 12, bellBronzeDark, 'brass');
+      box(-1, 72, 10, 1, 76, 11, cryptIron, 'forged_metal');
+      // Tapered, pleated tattered marsh shroud draping organically down upper back
+      for (let y = 52; y <= 84; y += 1) {
+        const dropFrac = (84 - y) / 32;
+        const halfW = Math.max(7, Math.round(12 - 3.5 * dropFrac));
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const jagHem = 52 + (Math.abs(x * 5 + 2) % 8);
+          if (y < jagHem) continue;
+          const pleat = Math.round(1.1 * Math.sin(x * 0.65));
+          const zBack = -11 - Math.round(dropFrac * 2.8) + pleat;
+          const col = y <= jagHem + 1 || (Math.abs(x) + y) % 7 === 0 ? peatMoss : marshShroud;
+          box(x, y, zBack, x, y, zBack + 1, col, 'fabric');
+        }
+      }
+      // Dripping miasma lantern-cage slung high off left shoulder blade
+      line([[-11, 85, -4], [-15, 91, -10], [-16, 87, -13]], cryptIron, 1.3, 'forged_metal');
+      box(-19, 77, -16, -13, 86, -10, (x, y, z) => {
+        const edge = x === -19 || x === -13 || z === -16 || z === -10 || y === 77 || y === 86;
+        return edge ? cryptIron(x, y, z) : null;
+      }, 'forged_metal');
+      box(-17, 79, -14, -15, 84, -12, PLAGUE_SPORE_HEX, 'emissive_rune');
+      line([[-16, 77, -13], [-16, 72, -13], [-15, 68, -12]], PLAGUE_CORE_HEX, 0.8, 'emissive_rune');
+    } else if (isCryptKnight) {
+      // Crypt Knight Revenant: shattered rusted cuirass plates, cold soul-flame core, spiked pauldrons & funerary cape
+      box(-10, 64, 7, 10, 83, 11, knightRustPlate, 'forged_metal');
+      clear(-2, 70, 8, 2, 78, 13);
+      box(-1, 71, 7, 1, 77, 9, SOUL_FLAME_HEX, 'emissive_rune');
+      set(0, 74, 9, SOUL_CORE_HEX, 'emissive_rune');
+      box(-10, 67, -8, 10, 83, -5, knightRustPlate, 'forged_metal');
+      for (const sx of [-7, 7]) {
+        box(sx - 1, 66, 10, sx + 1, 81, 12, knightSteelEdge, 'forged_metal');
+      }
+      // Shattered jagged shoulder cuirass pauldrons with upward rusted iron fins
+      for (const s of [-1, 1]) {
+        ellipsoid(s * 14, 82, 0, 5.8, 4.4, 6.2, knightRustPlate, 'forged_metal');
+        box(s < 0 ? -19 : 13, 84, -2, s < 0 ? -14 : 19, 89, 2, knightSteelEdge, 'forged_metal');
+        line([[s * 15, 86, 0], [s * 18, 92, -1]], chainShade, 1.3, 'forged_metal');
+      }
+      // Tattered funerary cape cascading down dorsal spine to pelvis hem
+      for (let x = -11; x <= 11; x += 1) {
+        const pleat = Math.round(Math.sin(x * 0.55));
+        const hem = 51 + (Math.abs(x * 5 + 1) % 6);
+        for (let y = hem; y <= 84; y += 1) {
+          const zBack = -10 - Math.round(((84 - y) / 33) * 3.8) + pleat;
+          const col = Math.abs(x) >= 9 || y <= hem + 1 ? verdigrisBell : funeraryCape;
+          box(x, y, zBack - 1, x, y, zBack, col, 'fabric');
+        }
+      }
+      // Rusted gorget collar framing neck
+      box(-6, 83, 4, 6, 86, 7, knightSteelEdge, 'forged_metal');
+    }
   });
 
   // 3. NECK_0 ([0, 85, 2]) - Forward-craned gaunt necrotic neck with exposed tendons
@@ -870,7 +1012,7 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
   });
 
   // 4. HEAD ([0, 91, 4]) - Gaunt undead cranium, vaulted oral cavity, sealed dark pharynx, sunken cheeks
-  part('head', 'neck_0', [0, 91, 4], [-12, 86, -8], [12, 108, 17], ({ set, box, clear, ellipsoid, spine }) => {
+  part('head', 'neck_0', [0, 91, 4], [isCryptKnight ? -15 : -12, 86, -10], [isCryptKnight ? 15 : 12, isCryptKnight ? 116 : 108, isCryptKnight ? 18 : 17], ({ set, box, clear, ellipsoid, spine, line }) => {
     // Neck condyle overlap at [0, 91, 4]
     ellipsoid(0, 91, 4, 4.6, 4.5, 4.5, fleshShade);
 
@@ -917,7 +1059,11 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
       const x1 = s < 0 ? -3 : 3;
       clear(x0, 98, 11, x1, 99, 16);
       box(x0, 98, 10, x1, 99, 11, EYE_HOLLOW_HEX);
-      box(x0, 98, 12, x1, 99, 13, EYE_CLOUD_HEX, 'eye_cornea');
+      const eyeHex = isCryptKnight ? SOUL_FLAME_HEX : isPlagueBearer ? PLAGUE_SPORE_HEX : EYE_CLOUD_HEX;
+      box(x0, 98, 12, x1, 99, 13, eyeHex, 'eye_cornea');
+      if (isCryptKnight || isPlagueBearer) {
+        set(s < 0 ? -3 : 2, 99, 13, isCryptKnight ? SOUL_CORE_HEX : PLAGUE_CORE_HEX, 'eye_cornea');
+      }
       box(x0, 100, 11, x1, 100, 13, fleshNecrotic, 'eyelid_skin');
       box(x0, 97, 11, x1, 97, 13, fleshNecrotic, 'eyelid_skin');
     }
@@ -972,6 +1118,35 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
 
     // Sealed dark pharyngeal throat back-wall for z <= back (back = 6)
     box(-4, 88, 1, 4, 96, 6, THROAT_HEX);
+    if (isMilitiaRevenant) {
+      // Dented corroded iron kettle-helm with brim & lodged broken arrow shaft
+      ellipsoid(0, 103, 2, 9.2, 4.6, 9.8, chainShade, 'forged_metal');
+      box(-10, 101, -7, 10, 102, 12, chainShade, 'forged_metal');
+      line([[-5, 105, 8], [-9, 107, 13]], 0x6b4f34, 0.9, 'timber');
+    } else if (isCryptGrappler) {
+      // Torn dark executioner burial cowl shrouding upper skull
+      ellipsoid(0, 102, 1, 8.8, 5.6, 9.2, burialMantle, 'fabric');
+    } else if (isPlagueHulk) {
+      // Glowing toxic plague boil erupting on left temple
+      ellipsoid(-6, 102, 6, 3.0, 2.8, 2.8, 0x9cf038, 'emissive_rune');
+    } else if (isPlagueBearer) {
+      // Tattered marsh shroud cowl & glowing fungal spore cluster crowning brow/temple
+      ellipsoid(0, 103, 0, 8.8, 5.2, 9.2, marshShroud, 'fabric');
+      ellipsoid(-7, 102, 5, 2.8, 2.6, 2.6, PLAGUE_SPORE_HEX, 'emissive_rune');
+      ellipsoid(6, 104, 4, 2.4, 2.2, 2.2, PLAGUE_CORE_HEX, 'emissive_rune');
+    } else if (isCryptKnight) {
+      // Horned visored half-helm leaving soul-flame eye sockets clearly visible
+      ellipsoid(0, 103, 2, 9.2, 5.2, 9.8, knightRustPlate, 'forged_metal');
+      box(-8, 101, 11, 8, 103, 14, knightSteelEdge, 'forged_metal');
+      // Vertical nasal guard & cheek flanges stopping outside eye sockets [-4..-3, 2..3]
+      box(-1, 97, 14, 1, 102, 16, knightSteelEdge, 'forged_metal');
+      for (const s of [-1, 1]) {
+        box(s < 0 ? -9 : 6, 94, 5, s < 0 ? -6 : 9, 101, 12, knightRustPlate, 'forged_metal');
+        // Swept rusted iron horns curving upward from temple crests
+        line([[s * 8, 104, 3], [s * 12, 109, 4], [s * 13, 114, 2]], knightSteelEdge, 1.5, 'forged_metal');
+      }
+      box(-1, 107, -4, 1, 109, 8, verdigrisBell, 'brass');
+    }
   });
 
   // 5. JAW ([0, 92, 1]) - Articulated mandible, tucked rear condyles, U-shaped trough & sunken_jaw variant
@@ -1061,13 +1236,14 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
 
     const armLoX = s < 0 ? -21 : 9;
     const armHiX = s < 0 ? -9 : 21;
-    part(`arm_${side}_lower`, `arm_${side}_upper`, elbow, [armLoX, 38, -2], [armHiX, 68, 18], ({ set, box, ellipsoid, spine, line }) => {
+    const armHiZ = isMilitiaRevenant && s > 0 ? 31 : 18;
+    part(`arm_${side}_lower`, `arm_${side}_upper`, elbow, [armLoX, 38, -2], [armHiX, 68, armHiZ], ({ set, box, ellipsoid, spine, line }) => {
       ellipsoid(elbow[0], elbow[1], elbow[2], 4.2, 4.2, 4.2, fleshShade);
       spine(
         [
-          [elbow[0], elbow[1], elbow[2], 3.6],
-          [s * 14, 55, 8.5, 3.1],
-          [wrist[0], wrist[1], wrist[2], 3.0],
+          [elbow[0], elbow[1], elbow[2], isPlagueHulk && s < 0 ? 4.8 : 3.6],
+          [s * 14, 55, 8.5, isPlagueHulk && s < 0 ? 4.4 : 3.1],
+          [wrist[0], wrist[1], wrist[2], isPlagueHulk && s < 0 ? 4.2 : 3.0],
         ],
         fleshShade
       );
@@ -1077,10 +1253,10 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
         line([[15, 58, 7], [15, 53, 10]], boneWeathered, 0.9);
       }
 
-      // Tattered wrist wrap or veteran rusted broken shackle links
-      if (isVeteran && s < 0) {
-        ellipsoid(wrist[0], wrist[1] + 2, wrist[2] - 1, 3.6, 2.2, 3.6, chainShade);
-        line([[-16, 48, 11], [-17, 43, 10], [-16, 39, 10]], chainShade, 1.2);
+      // Tattered wrist wrap or veteran/Crypt-Grappler rusted broken shackle links on BOTH wrists!
+      if ((isVeteran && s < 0) || isCryptGrappler) {
+        ellipsoid(wrist[0], wrist[1] + 2, wrist[2] - 1, 3.8, 2.4, 3.8, chainShade, 'forged_metal');
+        line([[s * 16, 48, 11], [s * 18, 43, 10], [s * 17, 39, 10]], chainShade, 1.3, 'forged_metal');
       } else {
         ellipsoid(wrist[0], wrist[1] + 2, wrist[2] - 1, 3.4, 1.8, 3.4, shroudShade);
       }
@@ -1091,20 +1267,21 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
         line([[s * 14, 53, 10], [s * 15, 45, 11], [s * 14, 40, 10]], bogVine, 1.0);
       }
 
-      // Slack reaching palm & curled grasping fingers (zero baked weapons)
+      // Slack reaching palm & curled grasping fingers (+ elongated claws on Grave-Crawler / Crypt-Grappler)
       ellipsoid(wrist[0], wrist[1] - 2, wrist[2] + 1.5, 2.8, 2.4, 2.6, fleshBruise);
+      const clawReach = isGraveCrawler || isCryptGrappler ? 2 : 0;
       for (const dx of [-1.5, 0, 1.5]) {
         const fx = Math.round(wrist[0] + dx);
         line(
           [
             [fx, wrist[1] - 3, wrist[2] + 2],
-            [fx, wrist[1] - 6, wrist[2] + 4],
-            [fx, wrist[1] - 8, wrist[2] + 3],
+            [fx, wrist[1] - 6 - clawReach * 0.5, wrist[2] + 4 + clawReach * 0.5],
+            [fx, wrist[1] - 8 - clawReach, wrist[2] + 3 + clawReach],
           ],
           fleshShade,
           0.95
         );
-        set(fx, wrist[1] - 8, wrist[2] + 3, boneGrime);
+        set(fx, wrist[1] - 8 - clawReach, wrist[2] + 3 + clawReach, boneGrime);
       }
       // Thumb
       line(
@@ -1115,6 +1292,16 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
         fleshShade,
         0.9
       );
+      if (isMilitiaRevenant && s > 0) {
+        // Notched rusted militia shortsword gripped in right hand
+        box(13, 46, 12, 15, 51, 14, chainShade, 'forged_metal');
+        box(12, 47, 14, 16, 50, 15, chainShade, 'forged_metal');
+        line([[14, 48, 15], [14, 48, 29]], chainShade, 1.2, 'forged_metal');
+      } else if (isCryptKnight && s < 0) {
+        // Rusted iron knight gauntlet bracer on left forearm
+        ellipsoid(wrist[0], wrist[1] + 3, wrist[2] - 2, 4.0, 3.4, 4.0, knightRustPlate, 'forged_metal');
+        box(-18, 48, 7, -11, 55, 13, knightSteelEdge, 'forged_metal');
+      }
     });
   }
 
@@ -1423,7 +1610,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'fabric', 'forged_metal', 'soil', 'timber', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

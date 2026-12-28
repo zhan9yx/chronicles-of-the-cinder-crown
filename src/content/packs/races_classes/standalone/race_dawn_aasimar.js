@@ -362,12 +362,16 @@ function sculptDawnLaurelDiademAndHalo(grid, lm, em, opts) {
     const iz = Math.round(cz + zm / vs);
     if (!grid.inBounds(ix, iy + 1, iz)) continue;
     const isFacet = i % 6 === 0;
-    // 2-voxel vertical bevel so LOD1 downsample(2) never fractures the golden ring
-    grid.set(ix, iy, iz, isFacet ? dawnCore : brightGold, 'glaze_gem');
-    grid.set(ix, iy + 1, iz, isFacet ? brightGold : dawnGold, 'brass_metal');
+    // 2-voxel vertical bevel so LOD1 downsample(2) never fractures the golden ring (preserve base halo writes!)
+    if (!grid.isSolid(ix, iy, iz)) {
+      grid.set(ix, iy, iz, isFacet ? dawnCore : brightGold, 'glaze_gem');
+    }
+    if (!grid.isSolid(ix, iy + 1, iz)) {
+      grid.set(ix, iy + 1, iz, isFacet ? brightGold : dawnGold, 'brass_metal');
+    }
     const ixIn = Math.round(cx + (xm * 0.92) / vs);
     const izIn = Math.round(cz + (haloCz + Math.sin(a) * rz * 0.85) / vs);
-    if (grid.inBounds(ixIn, iy, izIn)) {
+    if (grid.inBounds(ixIn, iy, izIn) && !grid.isSolid(ixIn, iy, izIn)) {
       grid.set(ixIn, iy, izIn, antiqueGold, 'brass_metal');
     }
   }
@@ -382,7 +386,7 @@ function sculptDawnLaurelDiademAndHalo(grid, lm, em, opts) {
       const ix = Math.round(cx + (bx * (1 + r * 0.02)) / vs);
       const iy = Math.round((by + r * 0.010) / vs);
       const iz = Math.round(cz + bz / vs);
-      if (grid.inBounds(ix, iy, iz)) {
+      if (grid.inBounds(ix, iy, iz) && !grid.isSolid(ix, iy, iz)) {
         const isTip = r >= rayH - 2;
         grid.set(ix, iy, iz, isTip ? dawnCore : brightGold, isTip ? 'glaze_gem' : 'brass_metal');
       }

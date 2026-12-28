@@ -146,7 +146,7 @@ test('gallery shortcuts use controlled tags for all enabled packs without mutati
   assert.equal(parseViewerUrlParams('?category=unknown').category, null);
 
   const counts = { buildings: 0, characters: 0, props: 0, gear: 0, nature: 0 };
-  const worldTagsById = readGalleryWorldTags(REPO_ROOT);
+  const worldTagsById = readGalleryWorldTags(REPO_ROOT, { includeWaveExpansion: true });
   const sampleItems = [];
   let total = 0;
 

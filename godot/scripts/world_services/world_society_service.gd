@@ -6,8 +6,24 @@ extends "res://scripts/world_services/world_service_base.gd"
 ## crafting stations, inventory, and player estate progression.
 
 const LivingSocietyV2 = preload("res://scripts/seed_living_society_v2.gd")
+const CapitalInteriorAndPatrol = preload("res://scripts/seed_capital_interior_and_patrol.gd")
 const TRACK_B8_STATION_ECONOMY_PATH: String = "res://scripts/seed_station_craft_economy.gd"
 const TRACK_B9_SOCIETY_DIRECTOR_PATH: String = "res://scripts/seed_society_dialogue_director.gd"
+
+const CAMP_STATES: Array[String] = [
+	"calm_routine",
+	"curious_investigate",
+	"horn_alarm_rally",
+	"coordinated_engage",
+	"retreat_burrow",
+	"victory_celebrate",
+]
+const CAMP_ALARM_CHANNEL_SEC: float = 1.4
+const CAMP_SEARCH_DECAY_SEC: float = 12.0
+const CAMP_BAIT_RADIUS_M: float = 12.0
+
+## Authoritative 35-species camp & wild monster AI doctrines live in Rust `seed_core::ecology_ai`
+## and are queried through `SeedNpcAgentNode` (zero duplicated GDScript AI tables).
 
 # M1-11 canonical state keys
 var _npc_schedules: Dictionary = {} # npc_id -> Dictionary{role, district, last_tick}
@@ -18,7 +34,19 @@ var _trade_count: int = 0
 
 # M3-04 SeedLivingSocietyV2 + M3-11 regional market disruption ledger
 var _living_society_v2: SeedLivingSocietyV2 = null
+var _settlement_node: Node = null # untyped SeedSettlementNode (zero static GDExt type)
+var _rust_npc_agent: Node = null # untyped SeedNpcAgentNode (zero static GDExt type)
+var _owns_rust_npc_agent: bool = false
 var _market_disruptions: Dictionary = {} # "region_id:item_id" -> Dictionary
+var _npc_population_active: bool = false
+var _npc_population_quality: String = "High"
+var _npc_population_count: int = 0
+var _region_proximity_accum: float = 0.0
+var _last_proximity_pos: Vector3 = Vector3(INF, INF, INF)
+var _current_weather_id: String = "clear"
+var _last_pop_dialogue_focus_id: String = ""
+var _active_station_action: String = ""
+var _npc_station_action_map: Dictionary = {}
 
 # Track A3/B8/B9 single-owner society, economy & inventory state
 var _npc_ecology: Node = null
@@ -38,6 +66,22 @@ var _last_society_factions: Dictionary = {}
 var _last_society_rumors: Array = []
 var _active_dialogue_npc: Dictionary = {}
 var _rust_milled_flour_qty: int = 0
+var _monster_camps: Dictionary = {} # camp_id -> Dictionary runtime state
+var _active_camp_raid_pressures: Array[Dictionary] = []
+var _camp_sim_accum: float = 0.0
+var _guard_intercept_accum: float = 0.0
+var _last_guard_intercept_plan: Dictionary = {}
+var _last_civic_cluster_actions: Dictionary = {}
+var _town_crowd_sim_accum: float = 0.0
+var _last_town_crowd_snapshots: Dictionary = {} # settlement_id -> Dictionary
+var _last_caravan_convoy_layouts: Dictionary = {} # corridor_id -> Dictionary
+var _active_world_events: Array = [] # ActiveWorldEvent dictionaries
+var _world_event_cooldowns: Dictionary = {} # kind_str -> remaining_s (float)
+var _world_event_war_alert: String = "peace"
+var _last_world_event_decision: Dictionary = {}
+var _last_world_event_tick: Dictionary = {}
+var _current_sub_biome_id: String = "dawncrest_alluvial_farmland"
+var _world_event_sim_accum: float = 0.0
 var _inventory: Dictionary = {
 	"arrow": 36,
 	"bolt": 18,
@@ -161,9 +205,66 @@ func get_effective_market_quotes(region_id: String = "") -> Dictionary:
 
 
 func notify_weather_changed(weather_id: String, region_id: String = "") -> bool:
+	var clean_wx: String = weather_id.strip_edges().to_lower()
+	if not clean_wx.is_empty():
+		if region_id.strip_edges().is_empty() or region_id.strip_edges() == "market_plaza":
+			_current_weather_id = clean_wx
+		var pop: Node = _get_live_npc_population()
+		if pop != null and pop.has_method("set_weather"):
+			pop.call("set_weather", clean_wx)
 	if is_living_society_v2_active():
 		return _living_society_v2.on_weather_changed(weather_id, region_id)
 	return false
+
+
+func _get_live_npc_population() -> Node:
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npc_population"):
+		var pop_v: Variant = _npc_ecology.call("get_npc_population")
+		if pop_v is Node and is_instance_valid(pop_v):
+			return pop_v as Node
+	return null
+
+
+func _station_type_to_action(station_type: String) -> String:
+	match station_type.strip_edges().to_lower():
+		"forge_anvil", "forge", "blacksmith":
+			return "smith_hammer"
+		"cooking_hearth", "cooking", "tavern":
+			return "cook_stir"
+		"alchemy_bench", "alchemy":
+			return "inspect_clue"
+		"market_ledger":
+			return "read_book"
+		_:
+			return "talk_gesture"
+
+
+func get_active_station_action() -> String:
+	return _active_station_action
+
+
+func get_npc_action_diversity() -> Dictionary:
+	var pop: Node = _get_live_npc_population()
+	if pop != null and pop.has_method("get_active_action_diversity"):
+		var div: Dictionary = (pop.call("get_active_action_diversity") as Dictionary).duplicate(true)
+		div["dialogue_focus_npc_id"] = _last_pop_dialogue_focus_id
+		div["active_station_type"] = _active_station_type
+		div["active_station_action"] = _active_station_action
+		return div
+	var fallback_counts: Dictionary = {}
+	for npc_id_v: Variant in _npc_schedules.keys():
+		var rec: Dictionary = _npc_schedules[npc_id_v] as Dictionary
+		var act_s: String = str(rec.get("action", "idle"))
+		fallback_counts[act_s] = int(fallback_counts.get(act_s, 0)) + 1
+	return {
+		"active_npc_count": _npc_schedules.size(),
+		"unique_action_count": fallback_counts.size(),
+		"action_counts": fallback_counts,
+		"weather_id": _current_weather_id,
+		"dialogue_focus_npc_id": _last_pop_dialogue_focus_id,
+		"active_station_type": _active_station_type,
+		"active_station_action": _active_station_action,
+	}
 
 
 func notify_warfront_changed(region_id: String, alert: String) -> bool:
@@ -176,6 +277,4515 @@ func notify_quest_flag_changed(flag_id: String, enabled: bool) -> bool:
 	if is_living_society_v2_active():
 		return _living_society_v2.on_quest_flag_changed(flag_id, enabled)
 	return false
+
+
+func _quality_to_settlement_code(tier: String) -> int:
+	match tier.strip_edges().to_lower():
+		"low":
+			return 0
+		"medium", "med":
+			return 1
+		"ultra":
+			return 3
+		_:
+			return 2
+
+
+func _build_population_anchors() -> Dictionary:
+	var freeport_anchor: Vector3 = _npc_station_anchors.get("market_plaza", Vector3(68.0, 12.0, -438.0)) as Vector3
+	return {
+		"freeport": freeport_anchor,
+		"morningstar": Vector3(4020.0, 18.0, 880.0),
+		"emerald_bough": Vector3(4360.0, 52.0, -2020.0),
+		"copperanvil": Vector3(-4370.0, 128.0, -1790.0),
+		"ironthorn": Vector3(-950.0, 208.0, -5440.0),
+		"steppe_nomad": Vector3(-3200.0, 112.0, -2600.0),
+		"mistfen": Vector3(1580.0, 14.0, -515.0),
+	}
+
+
+func activate_npc_population_crowd(count: int = 1000, options: Dictionary = {}) -> Dictionary:
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("spawn_npc_population"):
+		return {"ok": false, "reason": "npc_ecology_unavailable"}
+	var w: Variant = _world()
+	var seed_val: int = int(options.get("world_seed", int(w._world_seed) if w != null else (_context.world_seed if _context != null else 20261221)))
+	var quality_tier: String = str(options.get("quality", str(w._quality_tier) if w != null else (_context.quality_tier if _context != null else "High")))
+	var hour_f: float = float(options.get("world_hours", float(w._world_minutes) / 60.0 if w != null else 8.5))
+	var spawn_opts: Dictionary = {
+		"world_seed": seed_val,
+		"quality": quality_tier,
+		"world_hours": hour_f,
+		"hours_per_second": 0.0,
+		"district_anchors": _build_population_anchors(),
+	}
+	for k: Variant in options.keys():
+		spawn_opts[k] = options[k]
+	var res: Variant = _npc_ecology.call("spawn_npc_population", maxi(1, count), spawn_opts)
+	if res is Dictionary and bool((res as Dictionary).get("ok", false)):
+		_npc_population_active = true
+		_npc_population_quality = quality_tier
+		var summary: Dictionary = (res as Dictionary).get("summary", {}) as Dictionary
+		_npc_population_count = int(summary.get("resident_count", count))
+		if _context != null:
+			_context.emit_domain_event(&"society.npc_population_activated", {
+				"resident_count": _npc_population_count,
+				"quality": _npc_population_quality,
+				"world_seed": seed_val,
+			}, _last_tick)
+		return res as Dictionary
+	_npc_population_active = false
+	_npc_population_count = 0
+	return res as Dictionary if res is Dictionary else {"ok": false, "reason": "spawn_failed"}
+
+
+func set_npc_population_quality(tier: String) -> bool:
+	var clean: String = tier.strip_edges()
+	if clean.is_empty():
+		return false
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("set_npc_population_quality"):
+		if bool(_npc_ecology.call("set_npc_population_quality", clean)):
+			_npc_population_quality = clean
+			return true
+	return false
+
+
+func get_npc_population_summary() -> Dictionary:
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npc_population"):
+		var pop: Variant = _npc_ecology.call("get_npc_population")
+		if pop != null and is_instance_valid(pop) and pop.has_method("get_summary"):
+			return pop.call("get_summary") as Dictionary
+	return {}
+
+
+func get_world_settlement_summary() -> Dictionary:
+	var summary: Dictionary = _living_society_v2.get_world_settlement_summary() if is_living_society_v2_active() else {}
+	summary["npc_population_active"] = _npc_population_active
+	summary["npc_population_count"] = _npc_population_count
+	summary["npc_population_quality"] = _npc_population_quality
+	summary["native_settlement_node"] = _settlement_node != null and is_instance_valid(_settlement_node)
+	return summary
+
+
+func get_trade_caravan_statuses() -> Array[Dictionary]:
+	if is_living_society_v2_active():
+		return _living_society_v2.get_trade_caravan_statuses()
+	return []
+
+
+func dispatch_regional_caravan(corridor_id: String, stormy: bool = false) -> Dictionary:
+	if not is_living_society_v2_active():
+		return {"ok": false, "reason": "living_society_inactive"}
+	return _living_society_v2.dispatch_trade_caravan_now(corridor_id, stormy)
+
+
+func get_regional_faction_standing(region_id: String) -> Dictionary:
+	if not is_living_society_v2_active():
+		return {"ok": false, "reason": "living_society_inactive"}
+	var fid: String = _living_society_v2.get_region_controlling_faction(region_id)
+	return {
+		"ok": true,
+		"region_id": region_id,
+		"faction_id": fid,
+		"standing": _living_society_v2.get_faction_standing(fid),
+		"price_multiplier": _living_society_v2.get_faction_price_multiplier(fid),
+	}
+
+
+func execute_regional_trade(region_id: String, item_id: String, qty: int, is_buy: bool) -> Dictionary:
+	if not is_living_society_v2_active():
+		return {"ok": false, "reason": "living_society_inactive"}
+	var res: Dictionary = _living_society_v2.execute_regional_market_trade(region_id, item_id, qty, is_buy)
+	if bool(res.get("ok", false)):
+		_trade_count += 1
+		if _context != null:
+			_context.emit_domain_event(&"society.regional_trade_settled", res, _last_tick)
+	return res
+
+
+# ------------------------------------------------------------------------------
+# BotW-Style Monster Camp State Machine, Alarm Propagation & Raid Pressure API
+# ------------------------------------------------------------------------------
+
+static func _day_phase_slot(hour_f: float) -> String:
+	var h: float = fposmod(hour_f, 24.0)
+	if h >= 5.0 and h < 7.5:
+		return "dawn"
+	if h >= 7.5 and h < 12.0:
+		return "morning"
+	if h >= 12.0 and h < 17.5:
+		return "afternoon"
+	if h >= 17.5 and h < 20.0:
+		return "dusk"
+	if h >= 20.0 and h < 23.0:
+		return "night"
+	return "midnight"
+
+
+func register_monster_camp(camp_meta: Dictionary) -> Dictionary:
+	var camp_id: String = str(camp_meta.get("camp_id", "")).strip_edges()
+	if camp_id.is_empty():
+		return {"ok": false, "reason": "invalid_camp_id"}
+	if _monster_camps.has(camp_id):
+		return {"ok": true, "camp_id": camp_id, "already_registered": true}
+	var roster_runtime: Array[Dictionary] = []
+	for r_v: Variant in (camp_meta.get("roster", []) as Array):
+		if not (r_v is Dictionary):
+			continue
+		var r: Dictionary = r_v as Dictionary
+		roster_runtime.append({
+			"actor_id": str(r.get("actor_id", "")),
+			"species": str(r.get("species", "goblin_scavenger")),
+			"role": str(r.get("role", "grunt")),
+			"tier": str(r.get("tier", "T0")),
+			"anchor": str(r.get("anchor", "campfire")),
+			"pos": r.get("anchor_pos", camp_meta.get("center", Vector3.ZERO)),
+			"hp_ratio": clampf(float(r.get("hp_ratio", 1.0)), 0.0, 1.0),
+			"has_weapon": bool(r.get("has_weapon", true)),
+			"intent": "sentry_lookout_scan" if str(r.get("role", "")) in ["lookout", "horn_blower", "scout"] else "roast_food_at_fire",
+			"order_kind": "",
+			"alerted": false,
+			"is_dozing": false,
+			"distracted_by_bait": false,
+		})
+	var arch_s: String = str(camp_meta.get("archetype", "goblin_watchtower_camp"))
+	var doc: Dictionary = get_camp_species_doctrine(arch_s)
+	var inferred_tier: int = _infer_camp_lair_tier(arch_s, int(camp_meta.get("lair_tier", 0)), roster_runtime.size())
+	var nearby_raw: Array = camp_meta.get("nearby_camp_ids", []) as Array if camp_meta.get("nearby_camp_ids", []) is Array else []
+	var nearby_ids: Array[String] = []
+	for n_v: Variant in nearby_raw:
+		var nid: String = str(n_v).strip_edges()
+		if not nid.is_empty() and nid != camp_id:
+			nearby_ids.append(nid)
+	var rec: Dictionary = {
+		"camp_id": camp_id,
+		"archetype": arch_s,
+		"faction": str(camp_meta.get("faction", "goblin_raiders")),
+		"biome_id": str(camp_meta.get("biome_id", "wildflower_meadow")),
+		"diurnal_type": str(camp_meta.get("diurnal_type", "diurnal")),
+		"lair_tier": inferred_tier,
+		"initial_member_count": maxi(roster_runtime.size(), int(camp_meta.get("initial_member_count", roster_runtime.size()))),
+		"alpha_alive": bool(camp_meta.get("alpha_alive", true)),
+		"center": camp_meta.get("center", Vector3.ZERO),
+		"alarm_radius_m": float(camp_meta.get("alarm_radius_m", 46.0)),
+		"leash_radius_m": float(camp_meta.get("leash_radius_m", 72.0)),
+		"campfire_pos": camp_meta.get("campfire_pos", camp_meta.get("center", Vector3.ZERO)),
+		"lookout_pos": camp_meta.get("lookout_pos", camp_meta.get("center", Vector3.ZERO)),
+		"weapon_rack_pos": camp_meta.get("weapon_rack_pos", camp_meta.get("center", Vector3.ZERO)),
+		"burrow_entry_pos": camp_meta.get("burrow_entry_pos", camp_meta.get("center", Vector3.ZERO)),
+		"loot_chest_pos": camp_meta.get("loot_chest_pos", camp_meta.get("center", Vector3.ZERO)),
+		"nearby_camp_ids": nearby_ids,
+		"day_night_schedule": (camp_meta.get("day_night_schedule", {}) as Dictionary).duplicate(true),
+		"species_doctrine": doc,
+		"species_signal_clip": str(doc.get("signal_clip", "blow_alarm_horn")),
+		"species_engage_clip": str(doc.get("engage_clip", "attack")),
+		"state": "calm_routine",
+		"alert_level": 0,
+		"suspicion_01": 0.0,
+		"state_timer_s": 0.0,
+		"elapsed_alarm_s": 0.0,
+		"alarm_propagated": false,
+		"bait_active": false,
+		"bait_pos": Vector3.ZERO,
+		"last_intruder_pos": null,
+		"raid_pressure_active": false,
+		"formation_kind": "camp_routine",
+		"burrow_reinforcements_spawned": 0,
+		"last_collective_decision": {},
+		"last_phase_slot": "",
+		"roster": roster_runtime,
+	}
+	_monster_camps[camp_id] = rec
+	return {"ok": true, "camp_id": camp_id, "member_count": roster_runtime.size(), "lair_tier": inferred_tier}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _owns_rust_npc_agent and _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		if _rust_npc_agent.get_parent() != null:
+			_rust_npc_agent.get_parent().remove_child(_rust_npc_agent)
+		_rust_npc_agent.free()
+		_rust_npc_agent = null
+		_owns_rust_npc_agent = false
+
+
+func _ensure_rust_npc_agent() -> Node:
+	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		return _rust_npc_agent
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("ensure_rust_npc_agent"):
+		var shared: Variant = _npc_ecology.call("ensure_rust_npc_agent")
+		if shared is Node and is_instance_valid(shared):
+			_rust_npc_agent = shared as Node
+			_owns_rust_npc_agent = false
+			return _rust_npc_agent
+	if ClassDB.class_exists(&"SeedNpcAgentNode") and ClassDB.can_instantiate(&"SeedNpcAgentNode"):
+		var inst: Variant = ClassDB.instantiate(&"SeedNpcAgentNode")
+		if inst is Node:
+			_rust_npc_agent = inst as Node
+			_rust_npc_agent.name = "SocietySeedNpcAgentNode"
+			var parent_node: Node = _context.world_root if _context != null else null
+			if parent_node != null and is_instance_valid(parent_node):
+				attach_owned_node(_rust_npc_agent, parent_node)
+				_owns_rust_npc_agent = false
+			else:
+				_owns_rust_npc_agent = true
+			return _rust_npc_agent
+	return null
+
+
+func get_camp_species_doctrine(archetype: String) -> Dictionary:
+	var clean: String = archetype.strip_edges().to_lower()
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("species_ai_doctrine_json"):
+		var raw_doc: String = str(agent.call("species_ai_doctrine_json", clean))
+		var parsed: Variant = JSON.parse_string(raw_doc)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			return parsed as Dictionary
+	return {
+		"species_id": clean if not clean.is_empty() else "goblin",
+		"signal_clip": "blow_alarm_horn",
+		"engage_clip": "attack",
+		"retreat_clip": "run",
+		"parley_ransom": false,
+		"backend": "gdscript_minimal_fallback",
+	}
+
+
+func evaluate_camp_member_ai(camp: Dictionary, member: Dictionary, camp_ctx: Dictionary = {}) -> Dictionary:
+	var agent: Node = _ensure_rust_npc_agent()
+	var species_id: String = str(member.get("species", camp.get("archetype", "goblin")))
+	var payload: Dictionary = camp_ctx.duplicate(true)
+	if not payload.has("family_id"):
+		payload["family_id"] = species_id
+	if not payload.has("role"):
+		payload["role"] = str(member.get("role", "grunt"))
+	if not payload.has("tick"):
+		payload["tick"] = maxi(0, _last_tick)
+	var out: Dictionary = {"ok": false, "backend": "gdscript_minimal_fallback"}
+	if agent != null and agent.has_method("decide_camp_life_json"):
+		var raw_camp: String = str(agent.call("decide_camp_life_json", JSON.stringify(payload)))
+		var parsed_camp: Variant = JSON.parse_string(raw_camp)
+		if parsed_camp is Dictionary and bool((parsed_camp as Dictionary).get("ok", false)):
+			out = parsed_camp as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+	if agent != null and agent.has_method("decide_species_behavior_json"):
+		var raw_sp: String = str(agent.call("decide_species_behavior_json", species_id, JSON.stringify(payload)))
+		var parsed_sp: Variant = JSON.parse_string(raw_sp)
+		if parsed_sp is Dictionary and bool((parsed_sp as Dictionary).get("ok", false)):
+			out["species_behavior"] = parsed_sp
+			out["species_clip"] = str((parsed_sp as Dictionary).get("clip", ""))
+	return out
+
+
+func _infer_camp_lair_tier(archetype: String, explicit_tier: int, member_count: int) -> int:
+	if explicit_tier >= 1 and explicit_tier <= 3:
+		return explicit_tier
+	var lower: String = archetype.strip_edges().to_lower()
+	if lower.contains("stronghold") or lower.contains("citadel") or lower.contains("keep") or member_count >= 6:
+		return 3
+	if lower.contains("watchtower") or lower.contains("warband") or lower.contains("den") or lower.contains("lair") or member_count >= 4:
+		return 2
+	return 1
+
+
+func _vec3_to_arr(v: Variant) -> Array:
+	if v is Vector3:
+		var p: Vector3 = v as Vector3
+		return [p.x, p.y, p.z]
+	if v is Array and (v as Array).size() >= 3:
+		return [float((v as Array)[0]), float((v as Array)[1]), float((v as Array)[2])]
+	return [0.0, 0.0, 0.0]
+
+
+func _arr_to_vec3(v: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if v is Vector3:
+		return v as Vector3
+	if v is Array and (v as Array).size() >= 3:
+		var a: Array = v as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return fallback
+
+
+func _gather_nearby_camp_refs(camp_id: String, camp: Dictionary, lair_tier: int) -> Dictionary:
+	var ids: Array[String] = []
+	var dists: Dictionary = {}
+	var center: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+	var relay_range: float = 130.0 if lair_tier >= 3 else (90.0 if lair_tier == 2 else 0.0)
+	var explicit_ids: Array = camp.get("nearby_camp_ids", []) as Array if camp.get("nearby_camp_ids", []) is Array else []
+	if not explicit_ids.is_empty():
+		for nid_v: Variant in explicit_ids:
+			var nid: String = str(nid_v).strip_edges()
+			if nid.is_empty() or nid == camp_id:
+				continue
+			ids.append(nid)
+			if _monster_camps.has(nid):
+				var other_center: Vector3 = (_monster_camps[nid] as Dictionary).get("center", Vector3.ZERO) as Vector3
+				dists[nid] = center.distance_to(other_center)
+		return {"ids": ids, "dists": dists, "relay_range_m": relay_range}
+	if relay_range > 0.0:
+		for other_v: Variant in _monster_camps.keys():
+			var other_id: String = str(other_v)
+			if other_id == camp_id:
+				continue
+			var other_center: Vector3 = (_monster_camps[other_id] as Dictionary).get("center", Vector3.ZERO) as Vector3
+			var d: float = center.distance_to(other_center)
+			if d <= relay_range:
+				ids.append(other_id)
+				dists[other_id] = d
+	return {"ids": ids, "dists": dists, "relay_range_m": relay_range}
+
+
+func decide_camp_collective(camp: Dictionary, hour_f: float, weather_id: String, intruder_pos: Variant = null) -> Dictionary:
+	var cid: String = str(camp.get("camp_id", ""))
+	var lair_tier: int = _infer_camp_lair_tier(str(camp.get("archetype", "")), int(camp.get("lair_tier", 0)), (camp.get("roster", []) as Array).size())
+	var nearby_refs: Dictionary = _gather_nearby_camp_refs(cid, camp, lair_tier)
+	var roster_payload: Array = []
+	for m_v: Variant in (camp.get("roster", []) as Array):
+		if not (m_v is Dictionary):
+			continue
+		var m: Dictionary = m_v as Dictionary
+		roster_payload.append({
+			"actor_id": str(m.get("actor_id", "")),
+			"species_id": str(m.get("species", camp.get("archetype", "goblin"))),
+			"role": str(m.get("role", "grunt")),
+			"hp_ratio": clampf(float(m.get("hp_ratio", 1.0)), 0.0, 1.0),
+			"pos": _vec3_to_arr(m.get("pos", camp.get("center", Vector3.ZERO))),
+			"has_weapon": bool(m.get("has_weapon", true)),
+		})
+	var payload: Dictionary = {
+		"camp_id": cid,
+		"camp_species_id": str(camp.get("archetype", "goblin")),
+		"lair_tier": lair_tier,
+		"camp_state": str(camp.get("state", "calm_routine")),
+		"members": roster_payload,
+		"initial_member_count": int(camp.get("initial_member_count", roster_payload.size())),
+		"intruder_pos": _vec3_to_arr(intruder_pos) if intruder_pos != null else null,
+		"alpha_alive": bool(camp.get("alpha_alive", true)),
+		"weapon_rack_pos": _vec3_to_arr(camp.get("weapon_rack_pos", camp.get("center", Vector3.ZERO))),
+		"burrow_entry_pos": _vec3_to_arr(camp.get("burrow_entry_pos", camp.get("center", Vector3.ZERO))),
+		"nearby_camp_ids": nearby_refs["ids"],
+		"nearby_camp_distances_m": nearby_refs["dists"],
+		"alarm_relay_range_m": float(nearby_refs["relay_range_m"]),
+		"time_of_day_h": hour_f,
+		"weather_rain": weather_id in ["rain", "storm", "heavy_rain"],
+		"elapsed_alarm_s": float(camp.get("elapsed_alarm_s", 0.0)),
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("decide_camp_collective_json"):
+		var raw: String = str(agent.call("decide_camp_collective_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var res: Dictionary = parsed as Dictionary
+			res["backend"] = "SeedNpcAgentNode"
+			return res
+	# Minimal deterministic fallback when native SeedNpcAgentNode is unloaded.
+	var st: String = str(camp.get("state", "calm_routine"))
+	var relay_list: Array[String] = []
+	if st == "horn_alarm_rally" and lair_tier >= 2:
+		for nid_v: Variant in (nearby_refs["ids"] as Array):
+			relay_list.append(str(nid_v))
+	var reinf: int = (1 if lair_tier == 2 else 2) if (lair_tier >= 2 and float(camp.get("elapsed_alarm_s", 0.0)) >= 6.0 and st in ["horn_alarm_rally", "coordinated_engage"]) else 0
+	var fallback_orders: Array = []
+	for rm_v: Variant in roster_payload:
+		var rm: Dictionary = rm_v as Dictionary
+		var unarmed: bool = not bool(rm.get("has_weapon", true))
+		fallback_orders.append({
+			"actor_id": str(rm.get("actor_id", "")),
+			"role": str(rm.get("role", "grunt")),
+			"intent": "grab_weapon_rack" if unarmed else ("point_and_taunt" if st == "coordinated_engage" else "campfire_banter"),
+			"order_kind": "grab_weapon_rack" if unarmed else ("flank_pincer_slot" if st == "coordinated_engage" else "camp_routine_idle"),
+			"target_pos": payload["weapon_rack_pos"] if unarmed else rm.get("pos", [0.0, 0.0, 0.0]),
+			"formation_slot_index": null,
+			"support_target_actor_id": null,
+			"species_clip": "grab_weapon" if unarmed else "attack",
+			"reason": "gdscript_minimal_fallback",
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"camp_id": cid,
+		"lair_tier": lair_tier,
+		"camp_state": st,
+		"member_orders": fallback_orders,
+		"relay_alarm_to_camps": relay_list,
+		"spawn_burrow_reinforcements": reinf,
+		"formation_kind": "flank_pincer" if st in ["horn_alarm_rally", "coordinated_engage"] else "camp_routine",
+		"raid_pressure_delta": 0.25 if st == "coordinated_engage" else (0.15 if st == "horn_alarm_rally" else 0.0),
+	}
+
+
+func _apply_collective_camp_orders_to_runtime(camp: Dictionary, decision: Dictionary) -> void:
+	camp["formation_kind"] = str(decision.get("formation_kind", "camp_routine"))
+	camp["last_collective_decision"] = decision.duplicate(true)
+	var orders_by_id: Dictionary = {}
+	for ov: Variant in (decision.get("member_orders", []) as Array):
+		if ov is Dictionary:
+			var od: Dictionary = ov as Dictionary
+			var aid: String = str(od.get("actor_id", ""))
+			if not aid.is_empty():
+				orders_by_id[aid] = od
+	var can_sync_eco: bool = _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override") and _npc_ecology.has_method("get_creature_by_id")
+	for m_v: Variant in (camp.get("roster", []) as Array):
+		if not (m_v is Dictionary):
+			continue
+		var m: Dictionary = m_v as Dictionary
+		var mid: String = str(m.get("actor_id", ""))
+		if not orders_by_id.has(mid):
+			continue
+		var ord: Dictionary = orders_by_id[mid] as Dictionary
+		m["intent"] = str(ord.get("intent", m.get("intent", "campfire_banter")))
+		m["order_kind"] = str(ord.get("order_kind", ""))
+		m["target_pos"] = _arr_to_vec3(ord.get("target_pos", null), m.get("pos", camp.get("center", Vector3.ZERO)) as Vector3)
+		m["formation_slot_index"] = ord.get("formation_slot_index", null)
+		m["support_target_actor_id"] = ord.get("support_target_actor_id", null)
+		var sclip: String = str(ord.get("species_clip", ""))
+		if not sclip.is_empty():
+			m["species_clip"] = sclip
+		if can_sync_eco:
+			var existing: Variant = _npc_ecology.call("get_creature_by_id", mid)
+			if existing is Dictionary and not (existing as Dictionary).is_empty():
+				_npc_ecology.call("apply_creature_state_override", mid, {
+					"tactical_order": str(ord.get("order_kind", "")),
+					"emergent_state": str(ord.get("species_clip", ord.get("intent", ""))),
+					"override_ai_ttl_s": 1.0,
+				})
+
+
+func resolve_civic_npc_cluster_step(
+	profession: String,
+	phase: String,
+	weather: String = "clear",
+	war_alert: String = "peace",
+	extra_ctx: Dictionary = {}
+) -> Dictionary:
+	var payload: Dictionary = extra_ctx.duplicate(true)
+	payload["profession"] = profession.strip_edges().to_lower()
+	payload["schedule_phase"] = phase.strip_edges().to_lower()
+	payload["weather"] = weather.strip_edges().to_lower()
+	payload["war_alert"] = war_alert.strip_edges().to_lower()
+	var out: Dictionary = {}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("choreograph_npc_daily_json"):
+		var raw: String = str(agent.call("choreograph_npc_daily_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			out = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+	if out.is_empty():
+		var is_raid: bool = payload["war_alert"] == "raid"
+		var is_guard: bool = payload["profession"] == "guard"
+		out = {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"profession": payload["profession"],
+			"schedule_phase": payload["schedule_phase"],
+			"weather": payload["weather"],
+			"war_alert": payload["war_alert"],
+			"daily_activity": "respond_to_alert" if (is_guard and is_raid) else ("evacuate" if is_raid else "work"),
+			"primary_action": "salute_guard" if is_guard else "walk",
+			"upper_overlay": null,
+			"facial_expression": "alert" if is_raid else "calm",
+			"head_look_mode": "scan_horizon" if is_guard else "free",
+			"transition_blend_ms": 240,
+		}
+	var cache_key: String = "%s:%s" % [payload["profession"], payload["schedule_phase"]]
+	_last_civic_cluster_actions[cache_key] = out.duplicate(true)
+	return out
+
+
+func resolve_guard_raid_intercept(
+	guard_ids: Array,
+	raid_origin: Vector3,
+	vip_pos: Vector3,
+	options: Dictionary = {}
+) -> Dictionary:
+	if guard_ids.is_empty():
+		return {"ok": false, "reason": "no_guards_available", "slots": [], "squad_directives": []}
+	var protect_vip: bool = bool(options.get("protect_vip", vip_pos.distance_to(raid_origin) > 3.0))
+	var formation_kind: String = "ProtectiveRing" if protect_vip else "Phalanx"
+	var anchor_pos: Vector3 = vip_pos if protect_vip else (raid_origin.lerp(vip_pos, 0.5))
+	var diff_xz: Vector2 = Vector2(raid_origin.x - anchor_pos.x, raid_origin.z - anchor_pos.z)
+	var facing_xz: Array = [diff_xz.x, diff_xz.y] if diff_xz.length() > 0.01 else [0.0, 1.0]
+	var spacing_m: float = maxf(1.2, float(options.get("spacing_m", 2.4)))
+	var commander_id: String = str(options.get("commander_id", str(guard_ids[0])))
+	var vip_ally_id: String = str(options.get("vip_ally_id", "vip_merchant"))
+	var primary_target_id: String = str(options.get("primary_target_id", "raid_leader"))
+	var agent: Node = _ensure_rust_npc_agent()
+
+	var all_slots: Array = []
+	var squads_brief: Array = []
+	var backend: String = "gdscript_minimal_fallback"
+	var batch_size: int = 6
+	var squad_count: int = mini(4, int(ceili(float(guard_ids.size()) / float(batch_size))))
+	for sq_idx: int in range(squad_count):
+		var start_i: int = sq_idx * batch_size
+		var end_i: int = mini(guard_ids.size(), start_i + batch_size)
+		var members_payload: Array = []
+		var member_ids: Array[String] = []
+		for gi: int in range(start_i, end_i):
+			var gid: String = str(guard_ids[gi])
+			member_ids.append(gid)
+			members_payload.append({
+				"member_id": gid,
+				"role": "tank" if (gi == start_i) else "warrior",
+				"alive": true,
+				"legs_intact": true,
+			})
+		squads_brief.append({
+			"squad_index": sq_idx,
+			"member_ids": member_ids,
+			"living_count": member_ids.size(),
+			"has_healer": false,
+			"has_tank": true,
+			"avg_hp_ratio01": 1.0,
+			"reachable_to_primary": true,
+			"flank_corridor_open": sq_idx >= 1,
+			"trap_hazard_available": false,
+			"friendly_fire_safe": true,
+		})
+		var slot_parsed: Dictionary = {}
+		if agent != null and agent.has_method("compute_formation_slots_json"):
+			var f_payload: Dictionary = {
+				"formation_kind": formation_kind,
+				"squad_index": sq_idx,
+				"origin": [anchor_pos.x, anchor_pos.y, anchor_pos.z],
+				"facing_xz": facing_xz,
+				"spacing_m": spacing_m,
+				"members": members_payload,
+				"target_pos": [raid_origin.x, raid_origin.y, raid_origin.z],
+			}
+			var raw_f: String = str(agent.call("compute_formation_slots_json", JSON.stringify(f_payload)))
+			var pf: Variant = JSON.parse_string(raw_f)
+			if pf is Dictionary and bool((pf as Dictionary).get("ok", false)):
+				slot_parsed = pf as Dictionary
+				backend = "SeedNpcAgentNode"
+		if not slot_parsed.is_empty():
+			for sv: Variant in (slot_parsed.get("slots", []) as Array):
+				all_slots.append(sv)
+		else:
+			for mi: int in range(member_ids.size()):
+				var ang: float = TAU * float(mi) / float(maxi(1, member_ids.size()))
+				var off_x: float = cos(ang) * spacing_m
+				var off_z: float = sin(ang) * spacing_m
+				all_slots.append({
+					"seat_index": mi,
+					"member_id": member_ids[mi],
+					"role": "tank" if mi == 0 else "warrior",
+					"world_pos": [anchor_pos.x + off_x, anchor_pos.y, anchor_pos.z + off_z],
+					"offset_xz": [off_x, off_z],
+					"is_frontline": true,
+					"path_clear": true,
+					"line_of_fire_clear": true,
+				})
+
+	var plan_parsed: Dictionary = {}
+	if agent != null and agent.has_method("plan_squad_tactics_json"):
+		var t_payload: Dictionary = {
+			"encounter_id": str(options.get("encounter_id", "guard_raid_intercept")),
+			"tick": maxi(0, _last_tick),
+			"primary_target_id": primary_target_id,
+			"vip_ally_id": vip_ally_id if protect_vip else "",
+			"commander": {
+				"commander_id": commander_id,
+				"present_in_encounter": true,
+				"alive": true,
+				"authorized": true,
+				"squad_index": 0,
+			},
+			"squads": squads_brief,
+		}
+		var raw_t: String = str(agent.call("plan_squad_tactics_json", JSON.stringify(t_payload)))
+		var pt: Variant = JSON.parse_string(raw_t)
+		if pt is Dictionary and bool((pt as Dictionary).get("ok", false)):
+			plan_parsed = pt as Dictionary
+			backend = "SeedNpcAgentNode"
+	if plan_parsed.is_empty():
+		var fb_dirs: Array = []
+		for sb_v: Variant in squads_brief:
+			var sb: Dictionary = sb_v as Dictionary
+			fb_dirs.append({
+				"squad_index": int(sb.get("squad_index", 0)),
+				"directive": "protect_vip" if protect_vip else "focus_target",
+				"tactics_order": "protect_ally" if protect_vip else "focus_healer",
+				"target_unit_id": primary_target_id if not protect_vip else null,
+				"protect_unit_id": vip_ally_id if protect_vip else null,
+				"issued_by_commander": commander_id,
+				"reason": "gdscript_minimal_fallback",
+			})
+		plan_parsed = {
+			"ok": true,
+			"commander_active": true,
+			"commander_id": commander_id,
+			"squad_directives": fb_dirs,
+			"warnings": [],
+		}
+
+	var result: Dictionary = {
+		"ok": true,
+		"backend": backend,
+		"formation_kind": formation_kind,
+		"anchor_pos": anchor_pos,
+		"raid_origin": raid_origin,
+		"slots": all_slots,
+		"raid_plan": plan_parsed,
+		"squad_directives": plan_parsed.get("squad_directives", []),
+	}
+	_last_guard_intercept_plan = result.duplicate(true)
+	return result
+
+
+func get_last_guard_intercept_plan() -> Dictionary:
+	return _last_guard_intercept_plan.duplicate(true)
+
+
+# ------------------------------------------------------------------------------
+# Living Town Collective NPC Crowd & Caravan Convoy Bridges (npc_social_group)
+# ------------------------------------------------------------------------------
+
+static func _hour_to_social_phase(hour_f: float) -> String:
+	var h: float = fposmod(hour_f, 24.0)
+	if h >= 5.0 and h < 7.5:
+		return "dawn"
+	if h >= 7.5 and h < 12.0:
+		return "morning"
+	if h >= 12.0 and h < 17.5:
+		return "midday"
+	if h >= 17.5 and h < 21.0:
+		return "evening"
+	return "night"
+
+
+static func _normalize_social_phase(raw_phase: String) -> String:
+	match raw_phase.strip_edges().to_lower():
+		"dawn":
+			return "dawn"
+		"morning":
+			return "morning"
+		"midday", "afternoon":
+			return "midday"
+		"evening", "dusk":
+			return "evening"
+		"night", "midnight":
+			return "night"
+		_:
+			return "morning"
+
+
+static func _normalize_social_weather(raw_weather: String) -> Dictionary:
+	match raw_weather.strip_edges().to_lower():
+		"rain", "heavy_rain", "drizzle":
+			return {"weather": "rain", "is_ashfall": false, "is_foggy": false}
+		"storm", "thunderstorm":
+			return {"weather": "storm", "is_ashfall": false, "is_foggy": false}
+		"snow", "blizzard", "frost":
+			return {"weather": "snow", "is_ashfall": false, "is_foggy": false}
+		"ashfall", "ash":
+			return {"weather": "clear", "is_ashfall": true, "is_foggy": false}
+		"fog", "foggy", "mist", "misty":
+			return {"weather": "clear", "is_ashfall": false, "is_foggy": true}
+		_:
+			return {"weather": "clear", "is_ashfall": false, "is_foggy": false}
+
+
+static func _normalize_social_alert(raw_alert: String) -> String:
+	match raw_alert.strip_edges().to_lower():
+		"alert", "caution", "elevated":
+			return "alert"
+		"raid", "war", "siege":
+			return "raid"
+		_:
+			return "peace"
+
+
+static func _normalize_social_profession(raw_prof: String) -> String:
+	match raw_prof.strip_edges().to_lower():
+		"blacksmith", "smith":
+			return "blacksmith"
+		"cook", "chef":
+			return "cook"
+		"woodcutter", "lumberjack":
+			return "woodcutter"
+		"miner":
+			return "miner"
+		"fisher", "fisherman":
+			return "fisher"
+		"farmer":
+			return "farmer"
+		"scholar", "scribe":
+			return "scholar"
+		"bard", "minstrel":
+			return "bard"
+		"guard", "warden", "soldier":
+			return "guard"
+		"merchant", "trader", "vendor":
+			return "merchant"
+		"innkeeper", "bartender":
+			return "innkeeper"
+		"sweeper":
+			return "sweeper"
+		"courier", "messenger", "traveler":
+			return "courier"
+		"alchemist":
+			return "alchemist"
+		"healer", "cleric":
+			return "healer"
+		_:
+			return "townsfolk"
+
+
+static func _normalize_social_mood(raw_mood: String) -> String:
+	match raw_mood.strip_edges().to_lower():
+		"friendly":
+			return "friendly"
+		"cheerful", "happy":
+			return "cheerful"
+		"focused":
+			return "focused"
+		"stern":
+			return "stern"
+		"suspicious", "alert":
+			return "suspicious"
+		"tired", "drowsy":
+			return "tired"
+		"fearful", "fear":
+			return "fearful"
+		"pained", "pain":
+			return "pained"
+		"reverent":
+			return "reverent"
+		_:
+			return "neutral"
+
+
+static func _normalize_social_anchor_kind(raw_kind: String) -> String:
+	match raw_kind.strip_edges().to_lower():
+		"market_stall", "market":
+			return "market_stall"
+		"town_well", "well":
+			return "town_well"
+		"bard_stage", "stage":
+			return "bard_stage"
+		"tavern_hearth", "tavern", "hearth":
+			return "tavern_hearth"
+		"awning":
+			return "awning"
+		"inn_shelter", "inn":
+			return "inn_shelter"
+		"keep_shelter", "keep":
+			return "keep_shelter"
+		"shop_shutter", "shutter":
+			return "shop_shutter"
+		"gate_muster", "gate":
+			return "gate_muster"
+		"plaza_muster", "plaza":
+			return "plaza_muster"
+		_:
+			return "market_stall"
+
+
+func _normalize_social_members(actors: Array) -> Array:
+	var out: Array = []
+	for idx: int in range(actors.size()):
+		var raw: Variant = actors[idx]
+		if not (raw is Dictionary):
+			continue
+		var a: Dictionary = raw as Dictionary
+		var aid: String = str(a.get("actor_id", a.get("id", "actor_%d" % idx))).strip_edges()
+		if aid.is_empty():
+			continue
+		var rec: Dictionary = {
+			"actor_id": aid,
+			"profession": _normalize_social_profession(str(a.get("profession", a.get("role", "townsfolk")))),
+			"pos": _vec3_to_arr(a.get("pos", a.get("position", Vector3.ZERO))),
+			"mood": _normalize_social_mood(str(a.get("mood", "neutral"))),
+			"is_on_duty": bool(a.get("is_on_duty", false)),
+			"is_exposed": bool(a.get("is_exposed", true)),
+			"injured": bool(a.get("injured", false)),
+		}
+		var pref_id: Variant = a.get("preferred_anchor_id", null)
+		if pref_id != null and not str(pref_id).strip_edges().is_empty():
+			rec["preferred_anchor_id"] = str(pref_id).strip_edges()
+		out.append(rec)
+	return out
+
+
+func _normalize_social_anchors(anchors: Array) -> Array:
+	var out: Array = []
+	for idx: int in range(anchors.size()):
+		var raw: Variant = anchors[idx]
+		if not (raw is Dictionary):
+			continue
+		var a: Dictionary = raw as Dictionary
+		var aid: String = str(a.get("anchor_id", a.get("id", "anchor_%d" % idx))).strip_edges()
+		if aid.is_empty():
+			continue
+		var kind_s: String = _normalize_social_anchor_kind(str(a.get("kind", "market_stall")))
+		var is_covered_default: bool = kind_s in ["awning", "inn_shelter", "keep_shelter", "tavern_hearth"]
+		var is_indoor_default: bool = kind_s in ["inn_shelter", "keep_shelter", "tavern_hearth"]
+		out.append({
+			"anchor_id": aid,
+			"kind": kind_s,
+			"pos": _vec3_to_arr(a.get("pos", a.get("position", Vector3.ZERO))),
+			"radius_m": maxf(0.0, float(a.get("radius_m", 0.0))),
+			"capacity": maxi(0, int(a.get("capacity", 0))),
+			"facing_yaw_rad": float(a.get("facing_yaw_rad", 0.0)),
+			"is_covered": bool(a.get("is_covered", is_covered_default)),
+			"is_indoor": bool(a.get("is_indoor", is_indoor_default)),
+		})
+	return out
+
+
+func _collect_live_town_crowd_actors() -> Array:
+	var out: Array = []
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npcs"):
+		var npcs: Array = _npc_ecology.call("get_npcs") as Array
+		for npc_v: Variant in npcs:
+			if not (npc_v is Dictionary):
+				continue
+			var npc: Dictionary = npc_v as Dictionary
+			var aid: String = str(npc.get("id", npc.get("actor_id", ""))).strip_edges()
+			if aid.is_empty():
+				continue
+			var n_pos: Vector3 = Vector3.ZERO
+			var n_node: Variant = npc.get("node", null)
+			if n_node is Node3D and is_instance_valid(n_node):
+				n_pos = (n_node as Node3D).position
+			else:
+				n_pos = _arr_to_vec3(npc.get("pos", Vector3.ZERO))
+			out.append({
+				"actor_id": aid,
+				"profession": str(npc.get("profession", npc.get("role", "townsfolk"))),
+				"pos": n_pos,
+				"mood": str(npc.get("mood", "neutral")),
+				"is_on_duty": bool(npc.get("is_on_duty", false)),
+				"is_exposed": bool(npc.get("is_exposed", true)),
+				"injured": bool(npc.get("injured", false)),
+			})
+	if out.is_empty() and not _npc_schedules.is_empty():
+		var fallback_pos: Vector3 = _npc_station_anchors.get("market_plaza", Vector3.ZERO) as Vector3
+		for npc_id_v: Variant in _npc_schedules.keys():
+			var rec: Dictionary = _npc_schedules[npc_id_v] as Dictionary
+			out.append({
+				"actor_id": str(npc_id_v),
+				"profession": str(rec.get("profession", rec.get("role", "townsfolk"))),
+				"pos": rec.get("pos", fallback_pos),
+				"is_on_duty": bool(rec.get("is_on_duty", false)),
+				"is_exposed": bool(rec.get("is_exposed", true)),
+				"injured": bool(rec.get("injured", false)),
+			})
+	return out
+
+
+func _collect_live_town_crowd_anchors() -> Array:
+	var out: Array = []
+	for key_v: Variant in _npc_station_anchors.keys():
+		var key_s: String = str(key_v).strip_edges()
+		if key_s.is_empty():
+			continue
+		var pos_v: Variant = _npc_station_anchors[key_v]
+		if not (pos_v is Vector3):
+			continue
+		var lower: String = key_s.to_lower()
+		var kind_s: String = "market_stall"
+		var cap: int = 12
+		if lower.contains("tavern") or lower.contains("hearth"):
+			kind_s = "tavern_hearth"
+		elif lower.contains("bard") or lower.contains("stage"):
+			kind_s = "bard_stage"
+		elif lower.contains("well"):
+			kind_s = "town_well"
+		elif lower.contains("awning"):
+			kind_s = "awning"
+		elif lower.contains("keep") or lower.contains("citadel"):
+			kind_s = "keep_shelter"
+		elif lower.contains("inn"):
+			kind_s = "inn_shelter"
+		elif lower.contains("shutter") or lower.contains("forge") or lower.contains("smithy"):
+			kind_s = "shop_shutter"
+		elif lower.contains("gate"):
+			kind_s = "gate_muster"
+		elif lower.contains("plaza"):
+			kind_s = "market_stall"
+		out.append({
+			"anchor_id": key_s,
+			"kind": kind_s,
+			"pos": pos_v as Vector3,
+			"radius_m": 2.2 if kind_s in ["tavern_hearth", "bard_stage"] else 1.5,
+			"capacity": cap,
+		})
+	return out
+
+
+func step_town_social_crowd(
+	settlement_id: String,
+	phase_id: String,
+	weather_id: String,
+	war_alert_id: String,
+	actors: Array,
+	anchors: Array,
+	tick_index: int = -1,
+	extra_opts: Dictionary = {}
+) -> Dictionary:
+	var clean_settlement: String = settlement_id.strip_edges().to_lower()
+	if clean_settlement.is_empty():
+		clean_settlement = "freeport"
+	var phase_norm: String = _normalize_social_phase(phase_id)
+	var wx_info: Dictionary = _normalize_social_weather(weather_id)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(wx_info["is_ashfall"])
+	var alert_norm: String = _normalize_social_alert(war_alert_id)
+	var eff_tick: int = tick_index if tick_index >= 0 else maxi(0, _last_tick)
+	var members_norm: Array = _normalize_social_members(actors)
+	var anchors_norm: Array = _normalize_social_anchors(anchors)
+	var inclement: bool = is_ashfall or (weather_norm in ["rain", "storm", "snow"])
+
+	var mode: String = "social_clusters"
+	var solver_method: String = "evaluate_social_clusters_json"
+	var payload: Dictionary = {}
+
+	if alert_norm in ["alert", "raid"]:
+		mode = "raid_response"
+		solver_method = "compute_raid_civilian_response_json"
+		payload = {
+			"members": members_norm,
+			"anchors": anchors_norm,
+			"war_alert": alert_norm,
+		}
+		if extra_opts.has("threat_origin") and extra_opts["threat_origin"] != null:
+			payload["threat_origin"] = _vec3_to_arr(extra_opts["threat_origin"])
+		if extra_opts.has("militia_actor_ids") and extra_opts["militia_actor_ids"] is Array:
+			payload["militia_actor_ids"] = extra_opts["militia_actor_ids"]
+		if extra_opts.has("min_muster_spacing_m"):
+			payload["min_muster_spacing_m"] = float(extra_opts["min_muster_spacing_m"])
+		if extra_opts.has("min_shelter_spacing_m"):
+			payload["min_shelter_spacing_m"] = float(extra_opts["min_shelter_spacing_m"])
+	elif inclement:
+		mode = "shelter_migration"
+		solver_method = "compute_shelter_migration_json"
+		payload = {
+			"members": members_norm,
+			"shelters": anchors_norm,
+			"weather": weather_norm,
+			"is_ashfall": is_ashfall,
+		}
+		if extra_opts.has("min_spacing_m"):
+			payload["min_spacing_m"] = float(extra_opts["min_spacing_m"])
+	elif phase_norm in ["evening", "night"]:
+		mode = "tavern_hearth"
+		solver_method = "assign_tavern_hearth_seats_json"
+		payload = {
+			"members": members_norm,
+			"hearths": anchors_norm,
+			"schedule_phase": phase_norm,
+			"weather": weather_norm,
+			"is_ashfall": is_ashfall,
+			"war_alert": alert_norm,
+		}
+		if extra_opts.has("ring_radius_m"):
+			payload["ring_radius_m"] = float(extra_opts["ring_radius_m"])
+		if extra_opts.has("min_spacing_m"):
+			payload["min_spacing_m"] = float(extra_opts["min_spacing_m"])
+	else:
+		payload = {
+			"members": members_norm,
+			"anchors": anchors_norm,
+			"schedule_phase": phase_norm,
+			"weather": weather_norm,
+			"is_ashfall": is_ashfall,
+			"war_alert": alert_norm,
+			"tick": eff_tick,
+		}
+		if extra_opts.has("gather_radius_m"):
+			payload["gather_radius_m"] = float(extra_opts["gather_radius_m"])
+		if extra_opts.has("turn_duration_ticks"):
+			payload["turn_duration_ticks"] = maxi(1, int(extra_opts["turn_duration_ticks"]))
+
+	var solver_res: Dictionary = {}
+	var backend: String = "gdscript_minimal_fallback"
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method(solver_method):
+		var raw_res: String = str(agent.call(solver_method, JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary:
+			solver_res = parsed as Dictionary
+			backend = "SeedNpcAgentNode"
+
+	if solver_res.is_empty():
+		solver_res = _fallback_town_crowd_solve(mode, alert_norm, members_norm, anchors_norm)
+
+	var snapshot: Dictionary = {
+		"ok": bool(solver_res.get("ok", false)),
+		"settlement_id": clean_settlement,
+		"mode": mode,
+		"solver_method": solver_method,
+		"backend": backend,
+		"phase_id": phase_norm,
+		"weather_id": weather_norm,
+		"is_ashfall": is_ashfall,
+		"war_alert_id": alert_norm,
+		"tick": eff_tick,
+		"result": solver_res,
+	}
+	_last_town_crowd_snapshots[clean_settlement] = snapshot.duplicate(true)
+	return snapshot
+
+
+func _fallback_town_crowd_solve(mode: String, alert_norm: String, members_norm: Array, anchors_norm: Array) -> Dictionary:
+	match mode:
+		"raid_response":
+			var orders: Array = []
+			var evac_n: int = 0
+			var barr_n: int = 0
+			var def_n: int = 0
+			var bell: bool = alert_norm == "raid"
+			var urg: float = 1.0 if bell else 0.65
+			for mv: Variant in members_norm:
+				var m: Dictionary = mv as Dictionary
+				var prof: String = str(m.get("profession", "townsfolk"))
+				var inj: bool = bool(m.get("injured", false))
+				var role_s: String = "evacuate_shelter"
+				if not inj and prof == "guard":
+					role_s = "muster_defense"
+					def_n += 1
+				elif not inj and prof in ["blacksmith", "alchemist", "innkeeper"]:
+					role_s = "barricade_shop"
+					barr_n += 1
+				else:
+					evac_n += 1
+				orders.append({
+					"actor_id": str(m.get("actor_id", "")),
+					"profession": prof,
+					"response": role_s,
+					"target_anchor_id": null,
+					"target_pos": m.get("pos", [0.0, 0.0, 0.0]),
+					"safe_direction_xz": [0.0, 1.0],
+					"facing_yaw_rad": 0.0,
+					"urgency01": urg,
+					"activity_hint": "salute_guard" if role_s == "muster_defense" else ("pull_lever" if role_s == "barricade_shop" else "run"),
+				})
+			return {
+				"ok": true,
+				"war_alert": alert_norm,
+				"alert_active": true,
+				"bell_rung": bell,
+				"orders": orders,
+				"evacuee_count": evac_n,
+				"barricade_count": barr_n,
+				"defender_count": def_n,
+				"overflow_shelter_actor_ids": [],
+			}
+		"shelter_migration":
+			var s_assign: Array = []
+			var guard_n: int = 0
+			var shelt_n: int = 0
+			var overflow_s: Array = []
+			var has_shelter: bool = not anchors_norm.is_empty()
+			for mv: Variant in members_norm:
+				var m: Dictionary = mv as Dictionary
+				var prof: String = str(m.get("profession", "townsfolk"))
+				var inj: bool = bool(m.get("injured", false))
+				var exposed: bool = bool(m.get("is_exposed", true))
+				var dir_s: String = "await_overflow"
+				var cloak: bool = false
+				if prof == "guard" and not inj:
+					dir_s = "patrol_in_cloak"
+					cloak = true
+					guard_n += 1
+				elif not exposed:
+					dir_s = "already_sheltered"
+					shelt_n += 1
+				elif has_shelter:
+					dir_s = "seek_shelter"
+					shelt_n += 1
+				else:
+					overflow_s.append(str(m.get("actor_id", "")))
+				s_assign.append({
+					"actor_id": str(m.get("actor_id", "")),
+					"profession": prof,
+					"directive": dir_s,
+					"target_shelter_id": null,
+					"target_pos": m.get("pos", [0.0, 0.0, 0.0]),
+					"facing_yaw_rad": 0.0,
+					"cloak_raised": cloak,
+					"distance_m": 0.0,
+					"activity_hint": "patrol_cloak" if cloak else "seek_shelter",
+				})
+			return {
+				"ok": true,
+				"shelter_active": true,
+				"assignments": s_assign,
+				"sheltered_count": shelt_n,
+				"guard_patrol_count": guard_n,
+				"overflow_actor_ids": overflow_s,
+			}
+		"tavern_hearth":
+			var t_assign: Array = []
+			var on_duty: Array = []
+			var overflow_t: Array = []
+			var total_cap: int = 0
+			var hearth_id: String = ""
+			for av: Variant in anchors_norm:
+				var a: Dictionary = av as Dictionary
+				if str(a.get("kind", "")) in ["tavern_hearth", "bard_stage"]:
+					total_cap += maxi(0, int(a.get("capacity", 0)))
+					if hearth_id.is_empty():
+						hearth_id = str(a.get("anchor_id", ""))
+			for mv: Variant in members_norm:
+				var m: Dictionary = mv as Dictionary
+				var aid: String = str(m.get("actor_id", ""))
+				if bool(m.get("is_on_duty", false)):
+					on_duty.append(aid)
+				elif t_assign.size() < total_cap and not hearth_id.is_empty():
+					t_assign.append({
+						"actor_id": aid,
+						"profession": str(m.get("profession", "townsfolk")),
+						"anchor_id": hearth_id,
+						"slot_kind": "seated_hearth",
+						"slot_index": t_assign.size(),
+						"ring_layer": 1,
+						"world_pos": m.get("pos", [0.0, 0.0, 0.0]),
+						"facing_yaw_rad": 0.0,
+						"activity_hint": "warm_hands_fire",
+					})
+				else:
+					overflow_t.append(aid)
+			return {
+				"ok": true,
+				"is_active": true,
+				"assignments": t_assign,
+				"overflow_actor_ids": overflow_t,
+				"on_duty_actor_ids": on_duty,
+			}
+		_:
+			var unassigned: Array = []
+			for mv: Variant in members_norm:
+				unassigned.append(str((mv as Dictionary).get("actor_id", "")))
+			return {
+				"ok": true,
+				"clusters": [],
+				"unassigned_actor_ids": unassigned,
+			}
+
+
+func compute_corridor_caravan_convoy(
+	corridor_id: String,
+	waypoints: Array,
+	progress_m: float,
+	members: Array,
+	options: Dictionary = {}
+) -> Dictionary:
+	var clean_corridor: String = corridor_id.strip_edges()
+	if clean_corridor.is_empty():
+		return {"ok": false, "error": "empty_corridor_id"}
+	if waypoints.size() < 2:
+		return {"ok": false, "error": "insufficient_corridor_points"}
+
+	var corridor_pts: Array = []
+	for wp_v: Variant in waypoints:
+		corridor_pts.append(_vec3_to_arr(wp_v))
+
+	var member_specs: Array = []
+	for idx: int in range(members.size()):
+		var mv: Variant = members[idx]
+		if not (mv is Dictionary):
+			continue
+		var m: Dictionary = mv as Dictionary
+		var aid: String = str(m.get("actor_id", m.get("id", "caravan_member_%d" % idx))).strip_edges()
+		if aid.is_empty():
+			continue
+		var spec: Dictionary = {
+			"actor_id": aid,
+			"profession": _normalize_social_profession(str(m.get("profession", m.get("role", "guard")))),
+			"alive": bool(m.get("alive", true)),
+		}
+		var pref_role: Variant = m.get("preferred_role", null)
+		if pref_role != null and not str(pref_role).strip_edges().is_empty():
+			spec["preferred_role"] = str(pref_role).strip_edges().to_lower()
+		member_specs.append(spec)
+
+	var payload: Dictionary = {
+		"caravan_id": clean_corridor,
+		"corridor_points": corridor_pts,
+		"progress_distance_m": progress_m,
+		"members": member_specs,
+	}
+	for opt_key: String in ["wagon_count", "spacing_m", "flank_offset_m", "vanguard_offset_m", "rearguard_offset_m"]:
+		if options.has(opt_key):
+			payload[opt_key] = options[opt_key]
+
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("compute_caravan_convoy_slots_json"):
+		var raw_convoy: String = str(agent.call("compute_caravan_convoy_slots_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_convoy)
+		if parsed is Dictionary:
+			var out_rust: Dictionary = parsed as Dictionary
+			out_rust["backend"] = "SeedNpcAgentNode"
+			if bool(out_rust.get("ok", false)):
+				_last_caravan_convoy_layouts[clean_corridor] = out_rust.duplicate(true)
+			return out_rust
+
+	# Lightweight fallback when native SeedNpcAgentNode is unloaded in headless mocks.
+	var p0: Vector3 = _arr_to_vec3(corridor_pts[0])
+	var p1: Vector3 = _arr_to_vec3(corridor_pts[corridor_pts.size() - 1])
+	var total_len: float = maxf(0.0, Vector2(p1.x - p0.x, p1.z - p0.z).length())
+	var t: float = clampf(progress_m / maxf(0.001, total_len), 0.0, 1.0)
+	var center_v: Vector3 = p0.lerp(p1, t)
+	var inactive_ids: Array = []
+	var member_slots: Array = []
+	for sv: Variant in member_specs:
+		var sp: Dictionary = sv as Dictionary
+		if not bool(sp.get("alive", true)):
+			inactive_ids.append(str(sp.get("actor_id", "")))
+			continue
+		var slot_role: String = str(sp.get("preferred_role", "merchant_lead" if str(sp.get("profession", "")) == "merchant" else "vanguard_scout"))
+		member_slots.append({
+			"actor_id": str(sp.get("actor_id", "")),
+			"profession": str(sp.get("profession", "guard")),
+			"role": slot_role,
+			"arc_distance_m": clampf(progress_m, 0.0, total_len),
+			"longitudinal_offset_m": 0.0,
+			"lateral_offset_m": 0.0,
+			"world_pos": [center_v.x, center_v.y, center_v.z],
+			"heading_yaw_rad": atan2(p1.x - p0.x, p1.z - p0.z),
+		})
+	var fallback_out: Dictionary = {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"caravan_id": clean_corridor,
+		"corridor_length_m": total_len,
+		"progress_distance_m": clampf(progress_m, 0.0, total_len),
+		"center_pos": [center_v.x, center_v.y, center_v.z],
+		"center_heading_yaw_rad": atan2(p1.x - p0.x, p1.z - p0.z),
+		"wagon_slots": [{
+			"wagon_index": 0,
+			"arc_distance_m": clampf(progress_m, 0.0, total_len),
+			"world_pos": [center_v.x, center_v.y, center_v.z],
+			"heading_yaw_rad": atan2(p1.x - p0.x, p1.z - p0.z),
+		}],
+		"member_slots": member_slots,
+		"inactive_actor_ids": inactive_ids,
+	}
+	_last_caravan_convoy_layouts[clean_corridor] = fallback_out.duplicate(true)
+	return fallback_out
+
+
+func get_last_town_crowd_snapshot(settlement_id: String = "freeport") -> Dictionary:
+	var key: String = settlement_id.strip_edges().to_lower()
+	if key.is_empty():
+		key = "freeport"
+	if not _last_town_crowd_snapshots.has(key):
+		return {}
+	return (_last_town_crowd_snapshots[key] as Dictionary).duplicate(true)
+
+
+# ------------------------------------------------------------------------------
+# Regional World Event Scheduler Bridges (world_event_scheduler)
+# ------------------------------------------------------------------------------
+
+static func _war_alert_rank(alert_id: String) -> int:
+	match _normalize_social_alert(alert_id):
+		"raid":
+			return 2
+		"alert":
+			return 1
+		_:
+			return 0
+
+
+func _compute_aggregate_lair_raid_pressure() -> float:
+	var max_p: float = 0.0
+	for rp_v: Variant in _active_camp_raid_pressures:
+		if rp_v is Dictionary:
+			var intensity: float = float((rp_v as Dictionary).get("intensity_01", 0.0))
+			if is_finite(intensity):
+				max_p = maxf(max_p, clampf(intensity, 0.0, 1.0))
+	return max_p
+
+
+func _sync_world_event_alert(target_region: String, next_alert: String) -> void:
+	var norm_next: String = _normalize_social_alert(next_alert)
+	if norm_next == _world_event_war_alert:
+		return
+	var prev_alert: String = _world_event_war_alert
+	_world_event_war_alert = norm_next
+	var region_key: String = target_region.strip_edges()
+	if region_key.is_empty():
+		region_key = _current_sub_biome_id
+	notify_warfront_changed(region_key, norm_next)
+	if _context != null:
+		_context.emit_domain_event(&"society.world_event_alert_changed", {
+			"region_id": region_key,
+			"prev_alert": prev_alert,
+			"war_alert": norm_next,
+		}, _last_tick)
+
+
+func _compute_active_events_war_alert() -> String:
+	var best_alert: String = "peace"
+	var best_rank: int = 0
+	for ev_v: Variant in _active_world_events:
+		if not (ev_v is Dictionary):
+			continue
+		var ev: Dictionary = ev_v as Dictionary
+		var st: String = str(ev.get("state", "spawning"))
+		if st == "expired":
+			continue
+		var rec_alert: String = _normalize_social_alert(str(ev.get("recommended_war_alert", "peace")))
+		if st == "resolving" and rec_alert == "raid":
+			rec_alert = "alert"
+		var r: int = _war_alert_rank(rec_alert)
+		if r > best_rank:
+			best_rank = r
+			best_alert = rec_alert
+	return best_alert
+
+
+func _active_event_from_scheduled(ev: Dictionary) -> Dictionary:
+	var raw_dur: float = float(ev.get("duration_s", 180.0))
+	var total: float = raw_dur if (is_finite(raw_dur) and raw_dur > 0.0) else 180.0
+	var spawning: float = maxf(1.0, minf(15.0, total * 0.25))
+	var resolving: float = maxf(1.0, minf(20.0, total * 0.25))
+	var active: float = maxf(10.0, total - spawning - resolving)
+	var raw_cd: float = float(ev.get("cooldown_s", 0.0))
+	var cd: float = raw_cd if (is_finite(raw_cd) and raw_cd > 0.0) else 0.0
+	return {
+		"event_id": str(ev.get("event_id", "")),
+		"kind": str(ev.get("kind", "caravan_ambush")),
+		"state": "spawning",
+		"recommended_war_alert": _normalize_social_alert(str(ev.get("recommended_war_alert", "peace"))),
+		"elapsed_s": 0.0,
+		"spawning_duration_s": snappedf(spawning, 0.01),
+		"active_duration_s": snappedf(active, 0.01),
+		"resolving_duration_s": snappedf(resolving, 0.01),
+		"resolved_early": false,
+		"cooldown_s": snappedf(cd, 0.01),
+	}
+
+
+func schedule_regional_world_events(context: Dictionary, max_concurrent: int = 2) -> Dictionary:
+	var eff_max: int = clampi(max_concurrent, 0, 16)
+	var raw_weather: String = str(context.get("weather_id", context.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_weather)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(context.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	var is_foggy: bool = bool(context.get("is_foggy", false)) or bool(wx_info["is_foggy"])
+	var phase_norm: String = _normalize_social_phase(str(context.get("phase", context.get("schedule_phase", "midday"))))
+	if not context.has("phase") and not context.has("schedule_phase") and context.has("hour"):
+		phase_norm = _hour_to_social_phase(float(context["hour"]))
+	var sub_biome: String = str(context.get("sub_biome_id", _current_sub_biome_id)).strip_edges().to_lower()
+	if sub_biome.is_empty():
+		sub_biome = "dawncrest_alluvial_farmland"
+	elif context.has("sub_biome_id"):
+		_current_sub_biome_id = sub_biome
+	var danger_tier: int = clampi(int(context.get("danger_tier", 1)), 1, 5)
+	var pressure: float = _compute_aggregate_lair_raid_pressure()
+	if context.has("lair_raid_pressure"):
+		var raw_p: float = float(context["lair_raid_pressure"])
+		pressure = clampf(raw_p, 0.0, 1.0) if is_finite(raw_p) else 0.0
+	var seed_val: int = maxi(0, int(context.get("seed", 0)))
+	var day_index: int = maxi(0, int(context.get("day_index", 0)))
+	var nearby_settlement: String = str(context.get("nearby_settlement_id", "")).strip_edges()
+
+	var active_ids: Array = []
+	if context.has("active_event_ids") and context["active_event_ids"] is Array:
+		for aid_v: Variant in (context["active_event_ids"] as Array):
+			var aid_s: String = str(aid_v).strip_edges()
+			if not aid_s.is_empty():
+				active_ids.append(aid_s)
+	else:
+		for ev_v: Variant in _active_world_events:
+			if ev_v is Dictionary and str((ev_v as Dictionary).get("state", "")) != "expired":
+				active_ids.append(str((ev_v as Dictionary).get("event_id", "")))
+
+	var cooldowns_arr: Array = []
+	if context.has("cooldowns") and context["cooldowns"] is Array:
+		cooldowns_arr = (context["cooldowns"] as Array).duplicate(true)
+	else:
+		for kind_k: Variant in _world_event_cooldowns.keys():
+			var rem_s: float = float(_world_event_cooldowns[kind_k])
+			if is_finite(rem_s) and rem_s > 0.0:
+				cooldowns_arr.append({"kind": str(kind_k), "remaining_s": rem_s})
+
+	var payload: Dictionary = {
+		"seed": seed_val,
+		"day_index": day_index,
+		"phase": phase_norm,
+		"weather": weather_norm,
+		"is_ashfall": is_ashfall,
+		"is_foggy": is_foggy,
+		"sub_biome_id": sub_biome,
+		"danger_tier": danger_tier,
+		"lair_raid_pressure": pressure,
+		"active_event_ids": active_ids,
+		"cooldowns": cooldowns_arr,
+	}
+	if not nearby_settlement.is_empty():
+		payload["nearby_settlement_id"] = nearby_settlement
+
+	var decision: Dictionary = {}
+	var backend: String = "gdscript_minimal_fallback"
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("schedule_regional_world_events_json"):
+		var raw_res: String = str(agent.call("schedule_regional_world_events_json", JSON.stringify(payload), eff_max))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			decision = parsed as Dictionary
+			backend = "SeedNpcAgentNode"
+
+	if decision.is_empty():
+		decision = _fallback_schedule_regional_world_events(payload, eff_max)
+
+	var existing_ids: Dictionary = {}
+	for ev_v: Variant in _active_world_events:
+		if ev_v is Dictionary:
+			existing_ids[str((ev_v as Dictionary).get("event_id", ""))] = true
+
+	for sched_v: Variant in (decision.get("scheduled", []) as Array):
+		if not (sched_v is Dictionary):
+			continue
+		var sd: Dictionary = sched_v as Dictionary
+		var eid: String = str(sd.get("event_id", ""))
+		if not eid.is_empty() and not existing_ids.has(eid):
+			_active_world_events.append(_active_event_from_scheduled(sd))
+			existing_ids[eid] = true
+
+	var agg_alert: String = _normalize_social_alert(str(decision.get("aggregate_war_alert", "peace")))
+	var active_alert: String = _compute_active_events_war_alert()
+	var effective_alert: String = agg_alert if _war_alert_rank(agg_alert) >= _war_alert_rank(active_alert) else active_alert
+	_sync_world_event_alert(nearby_settlement if not nearby_settlement.is_empty() else sub_biome, effective_alert)
+
+	decision["ok"] = bool(decision.get("ok", true))
+	decision["backend"] = backend
+	decision["is_ashfall"] = is_ashfall
+	decision["is_foggy"] = is_foggy
+	decision["lair_raid_pressure"] = pressure
+	decision["recommended_war_alert"] = _world_event_war_alert
+	_last_world_event_decision = decision.duplicate(true)
+	return decision
+
+
+func advance_world_event_lifecycle(dt_s: float) -> Dictionary:
+	var dt: float = dt_s if (is_finite(dt_s) and dt_s > 0.0) else 0.0
+	var expired_cds: Array[String] = []
+	for kind_k: Variant in _world_event_cooldowns.keys():
+		var rem: float = float(_world_event_cooldowns[kind_k]) - dt
+		if not is_finite(rem) or rem <= 0.0:
+			expired_cds.append(str(kind_k))
+		else:
+			_world_event_cooldowns[kind_k] = rem
+	for ek: String in expired_cds:
+		_world_event_cooldowns.erase(ek)
+
+	if _active_world_events.is_empty():
+		_sync_world_event_alert(_current_sub_biome_id, "peace")
+		var empty_res: Dictionary = {
+			"ok": true,
+			"backend": "SeedNpcAgentNode" if (_ensure_rust_npc_agent() != null and _ensure_rust_npc_agent().has_method("advance_world_event_lifecycle_json")) else "gdscript_minimal_fallback",
+			"events": [],
+			"transitions": [],
+			"expired_event_ids": [],
+			"newly_started_cooldowns": [],
+			"settlement_war_alert": "peace",
+			"recommended_war_alert": "peace",
+		}
+		_last_world_event_tick = empty_res.duplicate(true)
+		return empty_res
+
+	var tick_res: Dictionary = {}
+	var backend: String = "gdscript_minimal_fallback"
+	var agent = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("advance_world_event_lifecycle_json"):
+		var raw_tick: String = str(agent.call("advance_world_event_lifecycle_json", JSON.stringify(_active_world_events), dt))
+		var parsed: Variant = JSON.parse_string(raw_tick)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			tick_res = parsed as Dictionary
+			backend = "SeedNpcAgentNode"
+
+	if tick_res.is_empty():
+		tick_res = _fallback_advance_world_event_lifecycle(_active_world_events, dt)
+
+	for cd_v: Variant in (tick_res.get("newly_started_cooldowns", []) as Array):
+		if not (cd_v is Dictionary):
+			continue
+		var cd_rec: Dictionary = cd_v as Dictionary
+		var kind_s: String = str(cd_rec.get("kind", "")).strip_edges()
+		var cd_s: float = float(cd_rec.get("cooldown_s", 0.0))
+		if not kind_s.is_empty() and is_finite(cd_s) and cd_s > 0.0:
+			_world_event_cooldowns[kind_s] = maxf(float(_world_event_cooldowns.get(kind_s, 0.0)), cd_s)
+
+	var next_active: Array = []
+	for ev_v: Variant in (tick_res.get("events", []) as Array):
+		if ev_v is Dictionary and str((ev_v as Dictionary).get("state", "")) != "expired":
+			next_active.append((ev_v as Dictionary).duplicate(true))
+	_active_world_events = next_active
+
+	var next_alert: String = _normalize_social_alert(str(tick_res.get("settlement_war_alert", "peace")))
+	_sync_world_event_alert(_current_sub_biome_id, next_alert)
+
+	tick_res["ok"] = bool(tick_res.get("ok", true))
+	tick_res["backend"] = backend
+	tick_res["recommended_war_alert"] = next_alert
+	_last_world_event_tick = tick_res.duplicate(true)
+	return tick_res
+
+
+func get_active_world_events() -> Array:
+	return _active_world_events.duplicate(true)
+
+
+func _fallback_schedule_regional_world_events(payload: Dictionary, max_concurrent: int) -> Dictionary:
+	var sub_biome: String = str(payload.get("sub_biome_id", "unknown")).strip_edges().to_lower()
+	if sub_biome.is_empty():
+		sub_biome = "unknown"
+	var active_set: Dictionary = {}
+	for aid_v: Variant in (payload.get("active_event_ids", []) as Array):
+		var s: String = str(aid_v).strip_edges().to_lower()
+		if not s.is_empty():
+			active_set[s] = true
+	var active_count: int = active_set.size()
+	var available_slots: int = maxi(0, max_concurrent - active_count)
+	if available_slots == 0:
+		return {
+			"ok": true,
+			"scheduled": [],
+			"normalized_sub_biome": sub_biome,
+			"active_count": active_count,
+			"available_slots": 0,
+			"skipped_duplicate_count": 0,
+			"skipped_cooldown_count": 0,
+			"aggregate_war_alert": "peace",
+		}
+	var cd_kinds: Dictionary = {}
+	for cd_v: Variant in (payload.get("cooldowns", []) as Array):
+		if cd_v is Dictionary:
+			var rem: float = float((cd_v as Dictionary).get("remaining_s", 0.0))
+			if is_finite(rem) and rem > 0.0:
+				cd_kinds[str((cd_v as Dictionary).get("kind", ""))] = true
+
+	var pressure: float = clampf(float(payload.get("lair_raid_pressure", 0.0)), 0.0, 1.0)
+	var danger: int = clampi(int(payload.get("danger_tier", 1)), 1, 5)
+	var phase: String = str(payload.get("phase", "midday"))
+	var weather: String = str(payload.get("weather", "clear"))
+	var is_ashfall: bool = bool(payload.get("is_ashfall", false))
+	var is_foggy: bool = bool(payload.get("is_foggy", false))
+	var day_i: int = int(payload.get("day_index", 0))
+	var seed_i: int = int(payload.get("seed", 0))
+	var settle: String = str(payload.get("nearby_settlement_id", "")).strip_edges().to_lower()
+	var is_sub: bool = sub_biome in ["underdark_mycelium_cavern", "deepwell_salt_karst_darkriver"]
+	var is_trade: bool = sub_biome in ["dawncrest_alluvial_farmland", "steppe_windgrass_plateau", "amber_canyon_badlands", "birch_sunlit_grove", "coastal_saltmarsh_harbor", "ancient_dense_pinewood"]
+	var is_clear_day: bool = weather == "clear" and not is_ashfall and phase in ["dawn", "morning", "midday"]
+	var is_night_dusk: bool = phase in ["evening", "night"]
+
+	var specs: Array = []
+	if pressure >= 0.70:
+		specs.append(["warband_raid_march", "raid", 3 if (danger >= 3 or pressure >= 0.88) else 2, ("%s_outer_gate" % settle) if not settle.is_empty() else "frontier_warband_corridor", 240.0, 600.0, 1.45 + (pressure - 0.70) * 0.8, "orc"])
+	if (sub_biome == "cinder_charred_thicket" and (is_ashfall or is_night_dusk or weather == "storm")) or (is_ashfall and is_night_dusk and not is_sub):
+		var calert: String = "raid" if (danger >= 3 and pressure >= 0.65) else "alert"
+		specs.append(["cinder_cult_ritual_surge", calert, clampi(danger, 1, 3), "geo_cinder_obsidian_fumarole_spire", 210.0, 540.0, 1.08 if (sub_biome == "cinder_charred_thicket" and is_ashfall) else 0.74, "fire_elemental"])
+	if (sub_biome == "mistfen_willow_mire" and (phase == "night" or is_foggy or (phase == "evening" and weather == "rain"))) or (sub_biome == "coastal_saltmarsh_harbor" and phase == "night" and is_foggy):
+		specs.append(["sunken_bell_mist_procession", "alert", clampi(danger, 1, 3), "labyrinth_03_sunken_bell_black_marsh_aqueduct", 220.0, 480.0, 1.04, "ghost"])
+	if is_sub:
+		specs.append(["side_well_deep_breach", "raid" if (pressure >= 0.70 or danger >= 4) else "alert", clampi(danger, 2, 3), "labyrinth_07_dwarven_geothermal_fissure" if sub_biome == "deepwell_salt_karst_darkriver" else "labyrinth_02_emerald_giant_root_cavern", 240.0, 540.0, 0.98 + float(danger) * 0.04, "kobold"])
+	if danger >= 3:
+		specs.append(["apex_beast_territory_hunt", "raid" if pressure >= 0.70 else "alert", 3, "frontier_apex_den", 300.0, 720.0, 0.72 + float(danger - 2) * 0.10, "troll"])
+	if is_clear_day and is_trade and not is_foggy and pressure < 0.70:
+		specs.append(["wayfarer_merchant_bivouac", "peace", 0, ("%s_road_bivouac" % settle) if not settle.is_empty() else "grain_road_camp", 300.0, 420.0, 0.78 - pressure * 0.28, null])
+	if (is_trade and (is_clear_day or phase == "evening")) or (not is_sub and pressure >= 0.35):
+		specs.append(["caravan_ambush", "raid" if pressure >= 0.70 else "alert", clampi(danger, 1, 3), ("%s_approach_road" % settle) if not settle.is_empty() else "grain_road_bridge", 180.0, 360.0, 0.70 + pressure * 0.35, "bandit"])
+
+	var candidates: Array = []
+	for sp_v: Variant in specs:
+		var sp: Array = sp_v as Array
+		var kind_s: String = str(sp[0])
+		var h: int = absi(("%d:%d:%s:%s:%s" % [seed_i, day_i, phase, sub_biome, kind_s]).hash())
+		var eid: String = "evt:%s:%s:d%03d:%s:%08x" % [kind_s, sub_biome, day_i, phase, h]
+		candidates.append({
+			"event_id": eid,
+			"kind": kind_s,
+			"sub_biome_id": sub_biome,
+			"recommended_war_alert": str(sp[1]),
+			"hostile_species_hint": sp[7],
+			"recommended_lair_tier": int(sp[2]),
+			"landmark_anchor_hint": str(sp[3]),
+			"duration_s": float(sp[4]),
+			"reward_tier": maxi(1, int(sp[2])),
+			"spawn_budget": 3 if int(sp[2]) == 0 else (3 + int(sp[2])),
+			"cooldown_s": float(sp[5]),
+			"priority_score": snappedf(float(sp[6]), 0.0001),
+		})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var sa: float = float(a["priority_score"])
+		var sb: float = float(b["priority_score"])
+		if sa != sb:
+			return sa > sb
+		return str(a["event_id"]) < str(b["event_id"])
+	)
+
+	var scheduled: Array = []
+	var skip_dup: int = 0
+	var skip_cd: int = 0
+	var agg_alert: String = "peace"
+	for cand_v: Variant in candidates:
+		if scheduled.size() >= available_slots:
+			break
+		var cand: Dictionary = cand_v as Dictionary
+		var kind_c: String = str(cand["kind"])
+		var prefix: String = "evt:%s:%s:" % [kind_c, sub_biome]
+		var is_dup: bool = active_set.has(str(cand["event_id"]).to_lower()) or active_set.has(kind_c)
+		if not is_dup:
+			for ak_v: Variant in active_set.keys():
+				if str(ak_v).begins_with(prefix):
+					is_dup = true
+					break
+		if is_dup:
+			skip_dup += 1
+			continue
+		if cd_kinds.has(kind_c):
+			skip_cd += 1
+			continue
+		scheduled.append(cand)
+		var ca: String = str(cand["recommended_war_alert"])
+		if _war_alert_rank(ca) > _war_alert_rank(agg_alert):
+			agg_alert = ca
+
+	return {
+		"ok": true,
+		"scheduled": scheduled,
+		"normalized_sub_biome": sub_biome,
+		"active_count": active_count,
+		"available_slots": available_slots,
+		"skipped_duplicate_count": skip_dup,
+		"skipped_cooldown_count": skip_cd,
+		"aggregate_war_alert": agg_alert,
+	}
+
+
+func _fallback_advance_world_event_lifecycle(events: Array, dt_s: float) -> Dictionary:
+	var dt: float = dt_s if (is_finite(dt_s) and dt_s > 0.0) else 0.0
+	var by_id: Dictionary = {}
+	for ev_v: Variant in events:
+		if ev_v is Dictionary:
+			var ev: Dictionary = (ev_v as Dictionary).duplicate(true)
+			var eid: String = str(ev.get("event_id", "")).strip_edges()
+			if eid.is_empty():
+				eid = "evt:unnamed:%s" % str(ev.get("kind", "caravan_ambush"))
+			if not by_id.has(eid):
+				ev["event_id"] = eid
+				by_id[eid] = ev
+	var sorted_ids: Array = by_id.keys()
+	sorted_ids.sort()
+
+	var updated: Array = []
+	var transitions: Array = []
+	var expired_ids: Array = []
+	var started_cds: Array = []
+	var settle_alert: String = "peace"
+	for id_v: Variant in sorted_ids:
+		var ev: Dictionary = by_id[id_v] as Dictionary
+		var t_spawn: float = maxf(0.0, float(ev.get("spawning_duration_s", 15.0)))
+		var t_act: float = maxf(0.0, float(ev.get("active_duration_s", 120.0)))
+		var t_res: float = maxf(0.0, float(ev.get("resolving_duration_s", 20.0)))
+		var t_resolving: float = t_spawn + t_act
+		var t_expired: float = t_resolving + t_res
+		var cur_st: String = str(ev.get("state", "spawning"))
+		var started_exp: bool = cur_st == "expired"
+		var elapsed: float = maxf(0.0, float(ev.get("elapsed_s", 0.0))) + dt
+		var kind_s: String = str(ev.get("kind", "caravan_ambush"))
+		var eid_s: String = str(ev["event_id"])
+		if bool(ev.get("resolved_early", false)) and cur_st in ["spawning", "active"]:
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": cur_st, "to": "resolving"})
+			cur_st = "resolving"
+			elapsed = maxf(elapsed, t_resolving)
+		if cur_st == "spawning" and elapsed >= t_spawn and (dt > 0.0 or t_spawn > 0.0):
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": "spawning", "to": "active"})
+			cur_st = "active"
+		if cur_st == "active" and elapsed >= t_resolving and (dt > 0.0 or t_resolving > 0.0):
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": "active", "to": "resolving"})
+			cur_st = "resolving"
+		if cur_st == "resolving" and elapsed >= t_expired and (dt > 0.0 or t_expired > 0.0):
+			transitions.append({"event_id": eid_s, "kind": kind_s, "from": "resolving", "to": "expired"})
+			cur_st = "expired"
+		ev["state"] = cur_st
+		ev["elapsed_s"] = snappedf(elapsed, 0.0001)
+		var rec_a: String = _normalize_social_alert(str(ev.get("recommended_war_alert", "peace")))
+		if cur_st in ["spawning", "active"]:
+			if _war_alert_rank(rec_a) > _war_alert_rank(settle_alert):
+				settle_alert = rec_a
+		elif cur_st == "resolving":
+			var capped: String = "alert" if rec_a == "raid" else rec_a
+			if _war_alert_rank(capped) > _war_alert_rank(settle_alert):
+				settle_alert = capped
+		else:
+			expired_ids.append(eid_s)
+			if not started_exp:
+				started_cds.append({"event_id": eid_s, "kind": kind_s, "cooldown_s": maxf(0.0, float(ev.get("cooldown_s", 0.0)))})
+		updated.append(ev)
+
+	return {
+		"ok": true,
+		"events": updated,
+		"transitions": transitions,
+		"expired_event_ids": expired_ids,
+		"newly_started_cooldowns": started_cds,
+		"settlement_war_alert": settle_alert,
+	}
+
+
+# ------------------------------------------------------------------------------
+# Living Ecosystem Food-Chain & Migration Bridges (ecosystem_migration)
+# ------------------------------------------------------------------------------
+
+static func _ecosystem_trophic_rank(tier_id: String) -> int:
+	match tier_id.strip_edges().to_lower():
+		"ambient_prey":
+			return 0
+		"forager_herd":
+			return 1
+		"camp_raider":
+			return 2
+		"pack_predator", "nocturnal_stalker":
+			return 3
+		"apex_territorial":
+			return 5
+		_:
+			return 0
+
+
+static func _ecosystem_is_prey(tier_id: String) -> bool:
+	var norm: String = tier_id.strip_edges().to_lower()
+	return norm == "ambient_prey" or norm == "forager_herd"
+
+
+static func _ecosystem_sub_biome_profiles() -> Dictionary:
+	return {
+		"birch_sunlit_grove": {"shelter": 0.72, "forage": 0.85, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["ancient_dense_pinewood", "dawncrest_alluvial_farmland", "highland_windswept_larch", "mistfen_willow_mire"]},
+		"ancient_dense_pinewood": {"shelter": 0.86, "forage": 0.68, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["birch_sunlit_grove", "highland_windswept_larch", "mistfen_willow_mire", "underdark_mycelium_cavern"]},
+		"mistfen_willow_mire": {"shelter": 0.70, "forage": 0.76, "volcanic": false, "subterranean": false, "trade": false, "neighbors": ["ancient_dense_pinewood", "birch_sunlit_grove", "coastal_saltmarsh_harbor", "underdark_mycelium_cavern"]},
+		"highland_windswept_larch": {"shelter": 0.56, "forage": 0.52, "volcanic": false, "subterranean": false, "trade": false, "neighbors": ["alpine_frost_ridge", "ancient_dense_pinewood", "birch_sunlit_grove", "cinder_charred_thicket", "steppe_windgrass_plateau"]},
+		"alpine_frost_ridge": {"shelter": 0.42, "forage": 0.25, "volcanic": false, "subterranean": false, "trade": false, "neighbors": ["cinder_charred_thicket", "deepwell_salt_karst_darkriver", "highland_windswept_larch"]},
+		"cinder_charred_thicket": {"shelter": 0.35, "forage": 0.22, "volcanic": true, "subterranean": false, "trade": false, "neighbors": ["alpine_frost_ridge", "amber_canyon_badlands", "deepwell_salt_karst_darkriver", "highland_windswept_larch"]},
+		"coastal_saltmarsh_harbor": {"shelter": 0.60, "forage": 0.72, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["amber_canyon_badlands", "dawncrest_alluvial_farmland", "mistfen_willow_mire"]},
+		"steppe_windgrass_plateau": {"shelter": 0.32, "forage": 0.80, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["amber_canyon_badlands", "dawncrest_alluvial_farmland", "highland_windswept_larch"]},
+		"amber_canyon_badlands": {"shelter": 0.50, "forage": 0.38, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["cinder_charred_thicket", "coastal_saltmarsh_harbor", "deepwell_salt_karst_darkriver", "steppe_windgrass_plateau"]},
+		"dawncrest_alluvial_farmland": {"shelter": 0.64, "forage": 0.94, "volcanic": false, "subterranean": false, "trade": true, "neighbors": ["birch_sunlit_grove", "coastal_saltmarsh_harbor", "steppe_windgrass_plateau"]},
+		"underdark_mycelium_cavern": {"shelter": 0.96, "forage": 0.48, "volcanic": false, "subterranean": true, "trade": false, "neighbors": ["ancient_dense_pinewood", "deepwell_salt_karst_darkriver", "mistfen_willow_mire"]},
+		"deepwell_salt_karst_darkriver": {"shelter": 0.94, "forage": 0.34, "volcanic": false, "subterranean": true, "trade": false, "neighbors": ["alpine_frost_ridge", "amber_canyon_badlands", "cinder_charred_thicket", "underdark_mycelium_cavern"]},
+	}
+
+
+func resolve_diurnal_lair_shift(request: Dictionary) -> Dictionary:
+	var species_id: String = str(request.get("species", request.get("species_id", ""))).strip_edges()
+	if species_id.is_empty():
+		return {"ok": false, "error": "missing_species", "backend": "gdscript_minimal_fallback"}
+	var tier_id: String = str(request.get("tier", "forager_herd")).strip_edges().to_lower()
+	if tier_id.is_empty():
+		tier_id = "forager_herd"
+	var phase_norm: String = _normalize_social_phase(str(request.get("phase", request.get("schedule_phase", "midday"))))
+	if not request.has("phase") and not request.has("schedule_phase") and request.has("hour"):
+		phase_norm = _hour_to_social_phase(float(request["hour"]))
+	var raw_weather: String = str(request.get("weather_id", request.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_weather)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(request.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	var payload: Dictionary = {
+		"species": species_id,
+		"tier": tier_id,
+		"phase": phase_norm,
+		"weather": weather_norm,
+		"is_ashfall": is_ashfall,
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("resolve_diurnal_lair_shift_json"):
+		var raw_res: String = str(agent.call("resolve_diurnal_lair_shift_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_resolve_diurnal_lair_shift(payload)
+
+
+func _fallback_resolve_diurnal_lair_shift(payload: Dictionary) -> Dictionary:
+	var species_id: String = str(payload.get("species", ""))
+	var species_l: String = species_id.to_lower()
+	var tier_id: String = str(payload.get("tier", "forager_herd")).to_lower()
+	var phase: String = str(payload.get("phase", "midday")).to_lower()
+	var weather: String = str(payload.get("weather", "clear")).to_lower()
+	var is_ashfall: bool = bool(payload.get("is_ashfall", false))
+	var severe: bool = weather == "storm" or is_ashfall
+	var mild_inclement: bool = weather == "rain" or weather == "snow"
+	var mode: String = "active_patrol"
+	var vis: float = 0.72
+	var cover: float = 16.0
+	if species_l == "fire_elemental" and (weather == "rain" or weather == "storm"):
+		mode = "storm_sheltering"
+		vis = 0.28
+		cover = 3.0
+	elif species_l == "ice_elemental" and is_ashfall:
+		mode = "storm_sheltering"
+		vis = 0.24
+		cover = 3.0
+	elif _ecosystem_is_prey(tier_id):
+		if severe or (tier_id == "ambient_prey" and weather == "snow"):
+			mode = "storm_sheltering"
+			vis = 0.14 if tier_id == "ambient_prey" else 0.20
+			cover = 1.8 if tier_id == "ambient_prey" else 2.8
+		elif phase == "night":
+			mode = "lair_resting"
+			vis = 0.15 if tier_id == "ambient_prey" else 0.22
+			cover = 2.2 if tier_id == "ambient_prey" else 3.5
+		else:
+			mode = "foraging_open"
+			vis = 0.90 if (tier_id == "forager_herd" and phase == "morning") else (0.56 if phase == "evening" else 0.76)
+			cover = 24.0 if (tier_id == "forager_herd" and phase == "morning") else (11.0 if phase == "evening" else 15.0)
+			if mild_inclement:
+				vis *= 0.82
+				cover *= 0.75
+	elif severe:
+		mode = "storm_sheltering"
+		vis = 0.22
+		cover = 3.2
+	elif tier_id == "nocturnal_stalker":
+		if phase == "evening" or phase == "night":
+			mode = "nocturnal_prowl"
+			vis = 0.90 if phase == "night" else 0.74
+			cover = 22.0 if phase == "night" else 15.0
+		else:
+			mode = "lair_resting"
+			vis = 0.14 if phase == "midday" else 0.24
+			cover = 1.8 if phase == "midday" else 3.2
+	elif phase == "night":
+		mode = "lair_resting"
+		vis = 0.24
+		cover = 3.6
+	else:
+		mode = "active_patrol"
+		vis = 0.88 if tier_id == "apex_territorial" else 0.80
+		cover = 26.0 if tier_id == "apex_territorial" else 18.0
+		if mild_inclement:
+			vis *= 0.85
+			cover *= 0.78
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"species": species_id,
+		"mode": mode,
+		"visibility_weight_01": snappedf(clampf(vis, 0.0, 1.0), 0.0001),
+		"preferred_cover_distance_m": snappedf(maxf(1.5, cover), 0.01),
+	}
+
+
+func resolve_predator_prey_encounter(request: Dictionary) -> Dictionary:
+	var predator: String = str(request.get("predator", request.get("predator_species", ""))).strip_edges()
+	var prey: String = str(request.get("prey", request.get("prey_species", ""))).strip_edges()
+	if predator.is_empty() or prey.is_empty():
+		return {"ok": false, "error": "missing_species", "backend": "gdscript_minimal_fallback"}
+	var pred_tier: String = str(request.get("predator_tier", "pack_predator")).strip_edges().to_lower()
+	var prey_tier: String = str(request.get("prey_tier", "ambient_prey")).strip_edges().to_lower()
+	var group_size: int = maxi(0, int(request.get("prey_group_size", 1)))
+	var raw_wind: float = float(request.get("wind_dir_deg", 0.0))
+	var wind_dir: float = raw_wind if is_finite(raw_wind) else 0.0
+	var raw_dist: float = float(request.get("distance_m", 0.0))
+	var seed_val: int = maxi(0, int(request.get("seed", 0)))
+	if not is_finite(raw_dist):
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"outcome": "ignore",
+			"flee_bearing_deg": 0.0,
+			"alert_radius_m": snappedf(clampf(28.0 + float(mini(group_size, 12)) * 0.75, 10.0, 96.0), 0.01),
+			"pursuit_duration_s": 0.0,
+		}
+	var payload: Dictionary = {
+		"predator": predator,
+		"predator_tier": pred_tier,
+		"prey": prey,
+		"prey_tier": prey_tier,
+		"prey_group_size": group_size,
+		"wind_dir_deg": wind_dir,
+		"distance_m": maxf(0.0, raw_dist),
+		"seed": seed_val,
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("resolve_predator_prey_encounter_json"):
+		var raw_res: String = str(agent.call("resolve_predator_prey_encounter_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_resolve_predator_prey_encounter(payload)
+
+
+func _fallback_resolve_predator_prey_encounter(payload: Dictionary) -> Dictionary:
+	var predator: String = str(payload.get("predator", "")).to_lower()
+	var pred_tier: String = str(payload.get("predator_tier", "pack_predator")).to_lower()
+	var prey: String = str(payload.get("prey", "")).to_lower()
+	var prey_tier: String = str(payload.get("prey_tier", "ambient_prey")).to_lower()
+	var group_size: int = maxi(0, int(payload.get("prey_group_size", 1)))
+	var wind_dir: float = float(payload.get("wind_dir_deg", 0.0))
+	var dist: float = maxf(0.0, float(payload.get("distance_m", 0.0)))
+	var seed_val: int = int(payload.get("seed", 0))
+	var alert_r: float = snappedf(clampf(28.0 + float(mini(group_size, 12)) * 0.75, 10.0, 96.0), 0.01)
+	if group_size == 0 or dist > alert_r:
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "ignore", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": 0.0}
+	var h: int = absi(("%d:%s:%s:%s:%s:%d" % [seed_val, predator, pred_tier, prey, prey_tier, group_size]).hash())
+	var jitter_unit: float = float(h % 10000) / 10000.0
+	var downwind: float = snappedf(fposmod(wind_dir + (jitter_unit - 0.5) * 16.0, 360.0), 0.01)
+	if downwind >= 360.0:
+		downwind = 0.0
+	if pred_tier == "apex_territorial" and prey_tier == "apex_territorial":
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "apex_territorial_clash", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(25.0 + jitter_unit * 20.0, 0.01)}
+	if predator == prey or (_ecosystem_is_prey(pred_tier) and _ecosystem_is_prey(prey_tier)):
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "ignore", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": 0.0}
+	var pred_rank: int = _ecosystem_trophic_rank(pred_tier)
+	var prey_rank: int = _ecosystem_trophic_rank(prey_tier)
+	if pred_rank < prey_rank:
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "scavenge_retreat", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(10.0 + jitter_unit * 10.0, 0.01)}
+	var is_stalker_or_pack: bool = pred_tier == "pack_predator" or pred_tier == "nocturnal_stalker"
+	if prey_tier == "forager_herd":
+		if group_size >= 10 and pred_tier != "apex_territorial":
+			return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "defensive_circle", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(12.0 + jitter_unit * 8.0, 0.01)}
+		if is_stalker_or_pack and dist <= alert_r * 0.60:
+			return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "pack_ambush_hunt", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(18.0 + jitter_unit * 14.0, 0.01)}
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "herd_flee_downwind", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(14.0 + jitter_unit * 12.0, 0.01)}
+	if prey_tier == "ambient_prey":
+		if is_stalker_or_pack and dist <= alert_r * 0.70:
+			return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "pack_ambush_hunt", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(12.0 + jitter_unit * 10.0, 0.01)}
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "herd_flee_downwind", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(10.0 + jitter_unit * 8.0, 0.01)}
+	if is_stalker_or_pack and prey_tier == "camp_raider":
+		return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "pack_ambush_hunt", "flee_bearing_deg": 0.0, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(16.0 + jitter_unit * 12.0, 0.01)}
+	return {"ok": true, "backend": "gdscript_minimal_fallback", "outcome": "scavenge_retreat", "flee_bearing_deg": downwind, "alert_radius_m": alert_r, "pursuit_duration_s": snappedf(8.0 + jitter_unit * 8.0, 0.01)}
+
+
+func step_biome_ecosystem_migration(populations: Array, context: Dictionary = {}) -> Dictionary:
+	var raw_weather: String = str(context.get("weather_id", context.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_weather)
+	var weather_norm: String = str(wx_info["weather"])
+	var is_ashfall: bool = bool(context.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	var active_event_v: Variant = context.get("active_event", null)
+	var active_event: Variant = null
+	if active_event_v != null:
+		var ev_s: String = str(active_event_v).strip_edges().to_lower()
+		if not ev_s.is_empty():
+			active_event = ev_s
+	var day_index: int = maxi(0, int(context.get("day_index", 0)))
+	var seed_val: int = maxi(0, int(context.get("seed", 0)))
+	var sanitized_pops: Array = []
+	for item_v: Variant in populations:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var sub_biome_id: String = str(item.get("sub_biome_id", "")).strip_edges().to_lower()
+		var species_id: String = str(item.get("species", item.get("species_id", ""))).strip_edges()
+		var tier_id: String = str(item.get("tier", "forager_herd")).strip_edges().to_lower()
+		if sub_biome_id.is_empty() or species_id.is_empty():
+			continue
+		var raw_hunger: float = float(item.get("hunger_01", 0.0))
+		var raw_threat: float = float(item.get("threat_pressure_01", 0.0))
+		sanitized_pops.append({
+			"sub_biome_id": sub_biome_id,
+			"species": species_id,
+			"tier": tier_id if not tier_id.is_empty() else "forager_herd",
+			"headcount": maxi(0, int(item.get("headcount", 0))),
+			"hunger_01": clampf(raw_hunger, 0.0, 1.0) if is_finite(raw_hunger) else 0.0,
+			"threat_pressure_01": clampf(raw_threat, 0.0, 1.0) if is_finite(raw_threat) else 0.0,
+			"home_lair_tier": clampi(int(item.get("home_lair_tier", 1)), 0, 3),
+		})
+	var payload: Dictionary = {
+		"populations": sanitized_pops,
+		"weather": weather_norm,
+		"is_ashfall": is_ashfall,
+		"active_event": active_event,
+		"day_index": day_index,
+		"seed": seed_val,
+	}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("step_biome_ecosystem_migration_json"):
+		var raw_res: String = str(agent.call("step_biome_ecosystem_migration_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_step_biome_ecosystem_migration(payload)
+
+
+func _fallback_step_biome_ecosystem_migration(payload: Dictionary) -> Dictionary:
+	var profiles: Dictionary = _ecosystem_sub_biome_profiles()
+	var pops: Array = payload.get("populations", []) as Array
+	var weather: String = str(payload.get("weather", "clear")).to_lower()
+	var is_ashfall: bool = bool(payload.get("is_ashfall", false))
+	var active_event: String = str(payload.get("active_event", "")) if payload.get("active_event", null) != null else ""
+	var biome_totals: Dictionary = {}
+	var biome_prey: Dictionary = {}
+	for pv: Variant in pops:
+		if not (pv is Dictionary):
+			continue
+		var p: Dictionary = pv as Dictionary
+		var bid: String = str(p.get("sub_biome_id", "")).to_lower()
+		var hc: int = maxi(0, int(p.get("headcount", 0)))
+		if not profiles.has(bid) or hc == 0:
+			continue
+		biome_totals[bid] = int(biome_totals.get(bid, 0)) + hc
+		if _ecosystem_is_prey(str(p.get("tier", ""))):
+			biome_prey[bid] = int(biome_prey.get(bid, 0)) + hc
+
+	var decisions: Array = []
+	for pv: Variant in pops:
+		if not (pv is Dictionary):
+			continue
+		var p: Dictionary = pv as Dictionary
+		var from_id: String = str(p.get("sub_biome_id", "")).to_lower()
+		var hc: int = maxi(0, int(p.get("headcount", 0)))
+		if not profiles.has(from_id) or hc == 0:
+			continue
+		var origin: Dictionary = profiles[from_id] as Dictionary
+		var tier_id: String = str(p.get("tier", "forager_herd")).to_lower()
+		var species_id: String = str(p.get("species", ""))
+		var hunger: float = clampf(float(p.get("hunger_01", 0.0)), 0.0, 1.0)
+		var threat: float = clampf(float(p.get("threat_pressure_01", 0.0)), 0.0, 1.0)
+		var is_prey: bool = _ecosystem_is_prey(tier_id)
+		var reason: String = ""
+		var urgency: float = 0.0
+		if is_ashfall and not bool(origin["subterranean"]):
+			reason = "storm_ashfall_refuge"
+			urgency = 0.86 if bool(origin["volcanic"]) else 0.68
+		elif weather == "storm" and not bool(origin["subterranean"]) and float(origin["shelter"]) < 0.70:
+			reason = "storm_ashfall_refuge"
+			urgency = 0.56 + (0.75 - float(origin["shelter"])) * 0.45 + (0.14 if is_prey else 0.0)
+		if active_event == "warband_raid_march" and tier_id == "camp_raider" and hc >= 2 and 0.80 > urgency:
+			reason = "raid_staging_advance"
+			urgency = 0.80
+		elif active_event == "side_well_deep_breach" and bool(origin["subterranean"]) and not is_prey and 0.78 > urgency:
+			reason = "event_pressure_shift"
+			urgency = 0.78
+		var threat_gate: float = 0.85 if tier_id == "apex_territorial" else 0.60
+		if threat >= threat_gate:
+			var tu: float = 0.60 + ((threat - threat_gate) / maxf(0.05, 1.0 - threat_gate)) * 0.36
+			if tu > urgency:
+				reason = "threat_evacuation"
+				urgency = tu
+		if hunger >= 0.65:
+			var hu: float = 0.58 + ((hunger - 0.65) / 0.35) * 0.34
+			if hu > urgency:
+				reason = "hunger_forage_push"
+				urgency = hu
+		var b_total: int = int(biome_totals.get(from_id, 0))
+		if hc >= 16 or b_total >= 28:
+			var cr: float = maxf(float(hc) / 16.0, float(b_total) / 28.0)
+			var ou: float = clampf(0.48 + (cr - 1.0) * 0.30, 0.48, 0.85)
+			if ou > urgency:
+				reason = "overcrowding_dispersal"
+				urgency = ou
+		if reason.is_empty():
+			continue
+		var best_to: String = ""
+		var best_score: float = -9999.0
+		for n_v: Variant in (origin["neighbors"] as Array):
+			var nid: String = str(n_v)
+			var dest: Dictionary = profiles[nid] as Dictionary
+			var d_total: float = float(biome_totals.get(nid, 0))
+			var d_prey: float = float(biome_prey.get(nid, 0))
+			var crowd_pen: float = minf(1.0, d_total / 30.0)
+			var score: float = 0.0
+			if reason == "storm_ashfall_refuge":
+				score = float(dest["shelter"]) * 1.15 + (0.25 if bool(dest["subterranean"]) else 0.0) - (0.60 if bool(dest["volcanic"]) else 0.0) - crowd_pen * 0.15
+			elif reason == "hunger_forage_push":
+				score = (minf(1.0, d_prey / 12.0) * 0.85 + float(dest["forage"]) * 0.40) if not is_prey else (float(dest["forage"]) * 1.05)
+			elif reason == "raid_staging_advance":
+				score = (0.55 if bool(dest["trade"]) else 0.0) + float(dest["forage"]) * 0.35 - (0.35 if bool(dest["subterranean"]) else 0.0)
+			elif reason == "overcrowding_dispersal":
+				score = (1.0 - crowd_pen) * 0.90 + float(dest["forage"]) * 0.30
+			else:
+				score = float(dest["shelter"]) * 0.70 - crowd_pen * 0.20
+			if best_to.is_empty() or score > best_score or (score == best_score and nid < best_to):
+				best_to = nid
+				best_score = score
+		if best_to.is_empty():
+			continue
+		var frac: float = (0.25 + urgency * 0.20) if reason == "overcrowding_dispersal" else (0.30 + urgency * 0.30 if reason == "raid_staging_advance" else 0.20 + urgency * 0.45)
+		var count: int = clampi(int(round(float(hc) * frac)), 1, hc)
+		decisions.append({
+			"from_sub_biome": from_id,
+			"to_sub_biome": best_to,
+			"species": species_id,
+			"migrating_count": count,
+			"reason": reason,
+			"urgency_01": snappedf(clampf(urgency, 0.0, 1.0), 0.0001),
+		})
+	decisions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ua: float = float(a["urgency_01"])
+		var ub: float = float(b["urgency_01"])
+		if ua != ub:
+			return ua > ub
+		if str(a["from_sub_biome"]) != str(b["from_sub_biome"]):
+			return str(a["from_sub_biome"]) < str(b["from_sub_biome"])
+		return str(a["to_sub_biome"]) < str(b["to_sub_biome"])
+	)
+	return {"ok": true, "backend": "gdscript_minimal_fallback", "decisions": decisions}
+
+
+# ------------------------------------------------------------------------------
+# Faction Diplomacy, Trade Route Economy & Bounty Board Bridges
+# ------------------------------------------------------------------------------
+
+static func _faction_economy_polities() -> Dictionary:
+	return {
+		"commonwealth_copperanvil": {
+			"short_code": "cpa",
+			"home_sub_biome": "amber_canyon_badlands",
+			"surplus": ["iron_ore", "mithril_ingot", "arcane_crystal"],
+			"imports": ["salted_cod", "sun_spices", "moon_silk"],
+		},
+		"concord_emerald_bough": {
+			"short_code": "emb",
+			"home_sub_biome": "birch_sunlit_grove",
+			"surplus": ["timber", "moon_silk"],
+			"imports": ["iron_ore", "mithril_ingot", "salted_cod"],
+		},
+		"kingdom_greyharbor_south": {
+			"short_code": "grh",
+			"home_sub_biome": "coastal_saltmarsh_harbor",
+			"surplus": ["salted_cod", "sun_spices"],
+			"imports": ["timber", "iron_ore", "mithril_ingot"],
+		},
+		"kingdom_morningstar": {
+			"short_code": "msr",
+			"home_sub_biome": "dawncrest_alluvial_farmland",
+			"surplus": ["timber", "highland_wool"],
+			"imports": ["arcane_crystal", "mithril_ingot", "sun_spices"],
+		},
+		"marches_ironthorn": {
+			"short_code": "irt",
+			"home_sub_biome": "alpine_frost_ridge",
+			"surplus": ["highland_wool", "iron_ore"],
+			"imports": ["sun_spices", "salted_cod", "timber", "arcane_crystal"],
+		},
+		"neutral_steppe_nomad_khanate": {
+			"short_code": "snk",
+			"home_sub_biome": "steppe_windgrass_plateau",
+			"surplus": ["highland_wool", "sun_spices", "moon_silk"],
+			"imports": ["iron_ore", "mithril_ingot", "timber"],
+		},
+	}
+
+
+static func _faction_economy_commodities() -> Dictionary:
+	return {
+		"timber": {"base_price": 12.0, "danger_sens": 0.72, "source_biome": "birch_sunlit_grove"},
+		"iron_ore": {"base_price": 18.0, "danger_sens": 0.90, "source_biome": "amber_canyon_badlands"},
+		"mithril_ingot": {"base_price": 68.0, "danger_sens": 1.25, "source_biome": "deepwell_salt_karst_darkriver"},
+		"sun_spices": {"base_price": 24.0, "danger_sens": 1.05, "source_biome": "coastal_saltmarsh_harbor"},
+		"moon_silk": {"base_price": 42.0, "danger_sens": 1.10, "source_biome": "underdark_mycelium_cavern"},
+		"salted_cod": {"base_price": 9.0, "danger_sens": 0.85, "source_biome": "coastal_saltmarsh_harbor"},
+		"arcane_crystal": {"base_price": 54.0, "danger_sens": 1.20, "source_biome": "cinder_charred_thicket"},
+		"highland_wool": {"base_price": 16.0, "danger_sens": 0.80, "source_biome": "highland_windswept_larch"},
+	}
+
+
+static func _faction_economy_corridors() -> Array:
+	return [
+		{"corridor_id": "east_forest", "polity_a": "concord_emerald_bough", "polity_b": "kingdom_greyharbor_south", "sub_biome_id": "birch_sunlit_grove", "distance_m": 4600, "base_hazard_01": 0.20, "base_transit_hours": 18},
+		{"corridor_id": "frost_caravan_trail", "polity_a": "marches_ironthorn", "polity_b": "neutral_steppe_nomad_khanate", "sub_biome_id": "alpine_frost_ridge", "distance_m": 3650, "base_hazard_01": 0.34, "base_transit_hours": 22},
+		{"corridor_id": "grain_road", "polity_a": "kingdom_greyharbor_south", "polity_b": "kingdom_morningstar", "sub_biome_id": "dawncrest_alluvial_farmland", "distance_m": 4200, "base_hazard_01": 0.14, "base_transit_hours": 14},
+		{"corridor_id": "north_pass", "polity_a": "commonwealth_copperanvil", "polity_b": "marches_ironthorn", "sub_biome_id": "steppe_windgrass_plateau", "distance_m": 5200, "base_hazard_01": 0.36, "base_transit_hours": 28},
+		{"corridor_id": "silverwood_grain_link", "polity_a": "concord_emerald_bough", "polity_b": "kingdom_morningstar", "sub_biome_id": "birch_sunlit_grove", "distance_m": 2950, "base_hazard_01": 0.18, "base_transit_hours": 12},
+		{"corridor_id": "south_bay_charter", "polity_a": "kingdom_greyharbor_south", "polity_b": "neutral_steppe_nomad_khanate", "sub_biome_id": "coastal_saltmarsh_harbor", "distance_m": 3900, "base_hazard_01": 0.26, "base_transit_hours": 19},
+		{"corridor_id": "steppe_spur", "polity_a": "commonwealth_copperanvil", "polity_b": "neutral_steppe_nomad_khanate", "sub_biome_id": "steppe_windgrass_plateau", "distance_m": 1450, "base_hazard_01": 0.22, "base_transit_hours": 9},
+		{"corridor_id": "west_trade", "polity_a": "commonwealth_copperanvil", "polity_b": "kingdom_greyharbor_south", "sub_biome_id": "amber_canyon_badlands", "distance_m": 4800, "base_hazard_01": 0.24, "base_transit_hours": 20},
+	]
+
+
+static func _faction_normalize_polity_id(raw_id: String) -> String:
+	var norm: String = raw_id.strip_edges().to_lower()
+	match norm:
+		"hub_grand_freeport", "pilot_port_hydro_megacity":
+			return "kingdom_greyharbor_south"
+		"capital_morningstar_dawncrest":
+			return "kingdom_morningstar"
+		"capital_emeraldbough_whitebirch":
+			return "concord_emerald_bough"
+		"capital_copperanvil_ironvein":
+			return "commonwealth_copperanvil"
+		"capital_ironthorn_frostgate":
+			return "marches_ironthorn"
+		"town_steppe":
+			return "neutral_steppe_nomad_khanate"
+		_:
+			return norm
+
+
+static func _faction_canonical_pair(raw_a: String, raw_b: String, polities: Dictionary) -> String:
+	var a: String = _faction_normalize_polity_id(raw_a)
+	var b: String = _faction_normalize_polity_id(raw_b)
+	if a == b or not polities.has(a) or not polities.has(b):
+		return ""
+	return "%s::%s" % [a, b] if a < b else "%s::%s" % [b, a]
+
+
+static func _faction_baseline_relation(a: String, b: String) -> float:
+	var key: String = "%s::%s" % [a, b] if a < b else "%s::%s" % [b, a]
+	match key:
+		"commonwealth_copperanvil::concord_emerald_bough":
+			return -0.35
+		"commonwealth_copperanvil::marches_ironthorn":
+			return 0.34
+		"commonwealth_copperanvil::kingdom_greyharbor_south":
+			return 0.12
+		"commonwealth_copperanvil::kingdom_morningstar":
+			return 0.10
+		"commonwealth_copperanvil::neutral_steppe_nomad_khanate":
+			return 0.22
+		"concord_emerald_bough::kingdom_morningstar":
+			return 0.32
+		"concord_emerald_bough::kingdom_greyharbor_south":
+			return 0.26
+		"concord_emerald_bough::marches_ironthorn":
+			return -0.08
+		"concord_emerald_bough::neutral_steppe_nomad_khanate":
+			return 0.04
+		"kingdom_morningstar::marches_ironthorn":
+			return -0.18
+		"kingdom_greyharbor_south::kingdom_morningstar":
+			return 0.08
+		"kingdom_greyharbor_south::marches_ironthorn":
+			return 0.16
+		"kingdom_greyharbor_south::neutral_steppe_nomad_khanate":
+			return 0.30
+		"kingdom_morningstar::neutral_steppe_nomad_khanate":
+			return 0.14
+		"marches_ironthorn::neutral_steppe_nomad_khanate":
+			return 0.18
+		_:
+			return 0.0
+
+
+static func _faction_pair_stance(score: float) -> String:
+	var s: float = clampf(score, -1.0, 1.0)
+	if s >= 0.65:
+		return "allied"
+	if s >= 0.25:
+		return "friendly"
+	if s >= -0.20:
+		return "neutral"
+	if s >= -0.50:
+		return "tense"
+	if s >= -0.80:
+		return "embargoed"
+	return "at_war"
+
+
+static func _faction_tariff_multiplier(stance: String, score: float) -> float:
+	var s: float = clampf(score, -1.0, 1.0)
+	var raw: float = 1.29
+	match stance:
+		"allied":
+			raw = clampf(0.93 - (s - 0.65) * 0.22, 0.85, 0.95)
+		"friendly":
+			raw = clampf(1.10 - (s - 0.25) * 0.35, 0.96, 1.10)
+		"neutral":
+			raw = clampf(1.29 - (s + 0.20) * 0.35, 1.13, 1.29)
+		"tense":
+			raw = clampf(1.48 - (s + 0.50) * 0.35, 1.37, 1.48)
+		"embargoed":
+			raw = clampf(1.62 - (s + 0.80) * 0.25, 1.54, 1.62)
+		"at_war":
+			raw = 1.65
+	return snappedf(clampf(raw, 0.85, 1.65), 0.0001)
+
+
+static func _faction_caravan_safety(stance: String, score: float) -> float:
+	var s: float = clampf(score, -1.0, 1.0)
+	var adj: float = 0.0
+	match stance:
+		"allied":
+			adj = 0.07
+		"friendly":
+			adj = 0.03
+		"tense":
+			adj = -0.05
+		"embargoed":
+			adj = -0.10
+		"at_war":
+			adj = -0.15
+	return snappedf(clampf(0.72 + s * 0.46 + adj, 0.25, 1.25), 0.0001)
+
+
+static func _faction_stable_hash(world_seed: int, day_index: int, tag: String) -> int:
+	var h: int = (world_seed * 1103515245 + day_index * 12345 + 2166136261) & 0x7FFFFFFF
+	for i: int in range(tag.length()):
+		h = ((h ^ tag.unicode_at(i)) * 16777619) & 0x7FFFFFFF
+	return absi(h)
+
+
+func evaluate_polity_diplomacy(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("evaluate_polity_diplomacy_json"):
+		var raw_res: String = str(agent.call("evaluate_polity_diplomacy_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_evaluate_polity_diplomacy(payload)
+
+
+func _fallback_evaluate_polity_diplomacy(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var ids: Array = polities.keys()
+	ids.sort()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var prior_map: Dictionary = {}
+	for entry_v: Variant in (payload.get("prior_relations", []) as Array if payload.get("prior_relations", []) is Array else []):
+		if entry_v is Dictionary:
+			var e: Dictionary = entry_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(e.get("polity_a", "")), str(e.get("polity_b", "")), polities)
+			if not pk.is_empty():
+				prior_map[pk] = clampf(float(e.get("relation_score", 0.0)), -1.0, 1.0)
+	var incident_map: Dictionary = {}
+	for inc_v: Variant in (payload.get("border_incidents", []) as Array if payload.get("border_incidents", []) is Array else []):
+		if inc_v is Dictionary:
+			var inc: Dictionary = inc_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(inc.get("polity_a", "")), str(inc.get("polity_b", "")), polities)
+			if pk.is_empty():
+				continue
+			var sev: float = clampf(float(inc.get("severity_01", 0.0)), 0.0, 1.0)
+			var cnt: int = maxi(1, int(inc.get("incident_count", 1)))
+			var acc: Dictionary = incident_map.get(pk, {"w": 0.0, "c": 0}) as Dictionary
+			acc["w"] = minf(12.0, float(acc["w"]) + sev * float(mini(cnt, 10)))
+			acc["c"] = int(acc["c"]) + cnt
+			incident_map[pk] = acc
+	var trade_map: Dictionary = {}
+	for tv_v: Variant in (payload.get("trade_volumes", []) as Array if payload.get("trade_volumes", []) is Array else []):
+		if tv_v is Dictionary:
+			var tv: Dictionary = tv_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(tv.get("polity_a", "")), str(tv.get("polity_b", "")), polities)
+			if pk.is_empty():
+				continue
+			var acc_t: Dictionary = trade_map.get(pk, {"c": 0, "g": 0.0}) as Dictionary
+			acc_t["c"] = int(acc_t["c"]) + maxi(0, int(tv.get("completed_caravans", 0)))
+			acc_t["g"] = float(acc_t["g"]) + maxf(0.0, float(tv.get("gold_volume", 0.0)))
+			trade_map[pk] = acc_t
+	var treaty_map: Dictionary = {}
+	for tr_v: Variant in (payload.get("active_treaties", []) as Array if payload.get("active_treaties", []) is Array else []):
+		if tr_v is Dictionary:
+			var tr: Dictionary = tr_v as Dictionary
+			var pk: String = _faction_canonical_pair(str(tr.get("polity_a", "")), str(tr.get("polity_b", "")), polities)
+			if not pk.is_empty():
+				treaty_map[pk] = minf(1.0, float(treaty_map.get(pk, 0.0)) + clampf(float(tr.get("treaty_bonus_01", 0.0)), 0.0, 1.0))
+	var threat_map: Dictionary = {}
+	var raw_threats: Dictionary = payload.get("shared_monster_threat_01", {}) as Dictionary if payload.get("shared_monster_threat_01", {}) is Dictionary else {}
+	for rk: Variant in raw_threats.keys():
+		var np: String = _faction_normalize_polity_id(str(rk))
+		if polities.has(np):
+			threat_map[np] = maxf(float(threat_map.get(np, 0.0)), clampf(float(raw_threats[rk]), 0.0, 1.0))
+	var relations: Array = []
+	var tariff_sum: float = 0.0
+	var most_hostile_pair: String = ""
+	var most_hostile_score: float = 9.0
+	var strongest_ally_pair: String = ""
+	var strongest_ally_score: float = -9.0
+	for i: int in range(ids.size()):
+		for j: int in range(i + 1, ids.size()):
+			var a: String = str(ids[i])
+			var b: String = str(ids[j])
+			var pk: String = "%s::%s" % [a, b]
+			var prev_score: float = float(prior_map.get(pk, _faction_baseline_relation(a, b)))
+			var prev_stance: String = _faction_pair_stance(prev_score)
+			var inc_acc: Dictionary = incident_map.get(pk, {"w": 0.0, "c": 0}) as Dictionary
+			var inc_pen: float = 0.0 if int(inc_acc["c"]) == 0 else minf(1.25, float(inc_acc["w"]) * 0.14 + float(mini(int(inc_acc["c"]), 10)) * 0.03)
+			var trd_acc: Dictionary = trade_map.get(pk, {"c": 0, "g": 0.0}) as Dictionary
+			var trd_bonus: float = minf(0.58, float(mini(int(trd_acc["c"]), 24)) * 0.02 + minf(0.28, float(trd_acc["g"]) / 6000.0))
+			var threat_bonus: float = minf(float(threat_map.get(a, 0.0)), float(threat_map.get(b, 0.0))) * 0.28
+			var treaty_bonus: float = float(treaty_map.get(pk, 0.0)) * 0.45
+			var h: int = _faction_stable_hash(world_seed, day_index, "dip:" + pk)
+			var drift: float = ((float(h % 1000) / 1000.0) - 0.5) * 0.03
+			var score: float = snappedf(clampf(prev_score + trd_bonus + threat_bonus + treaty_bonus - inc_pen + drift, -1.0, 1.0), 0.0001)
+			var stance: String = _faction_pair_stance(score)
+			var tariff: float = _faction_tariff_multiplier(stance, score)
+			var safety: float = _faction_caravan_safety(stance, score)
+			var embargo: bool = stance == "embargoed" or stance == "at_war"
+			var alert_hint: String = "raid" if stance == "at_war" else ("alert" if (embargo or stance == "tense") else "peace")
+			tariff_sum += tariff
+			if most_hostile_pair.is_empty() or score < most_hostile_score:
+				most_hostile_pair = pk
+				most_hostile_score = score
+			if strongest_ally_pair.is_empty() or score > strongest_ally_score:
+				strongest_ally_pair = pk
+				strongest_ally_score = score
+			relations.append({
+				"polity_a": a,
+				"polity_b": b,
+				"previous_stance": prev_stance,
+				"stance": stance,
+				"relation_score": score,
+				"relation_delta": snappedf(score - prev_score, 0.0001),
+				"tariff_multiplier": tariff,
+				"caravan_safety_modifier": safety,
+				"border_incident_penalty": snappedf(inc_pen, 0.0001),
+				"shared_threat_bonus": snappedf(threat_bonus, 0.0001),
+				"trade_trust_bonus": snappedf(trd_bonus, 0.0001),
+				"embargo_active": embargo,
+				"war_alert_hint": alert_hint,
+			})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"polities": ids,
+		"relations": relations,
+		"most_hostile_pair": most_hostile_pair if not most_hostile_pair.is_empty() else null,
+		"strongest_ally_pair": strongest_ally_pair if not strongest_ally_pair.is_empty() else null,
+		"average_tariff_multiplier": snappedf(tariff_sum / float(relations.size()), 0.0001) if not relations.is_empty() else 1.0,
+	}
+
+
+func solve_trade_route_prices(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	var raw_wx: String = str(payload.get("weather_id", payload.get("weather", _current_weather_id)))
+	var wx_info: Dictionary = _normalize_social_weather(raw_wx)
+	payload["weather"] = str(wx_info["weather"])
+	payload["is_ashfall"] = bool(payload.get("is_ashfall", false)) or bool(wx_info["is_ashfall"])
+	payload["is_foggy"] = bool(payload.get("is_foggy", false)) or bool(wx_info["is_foggy"])
+	payload.erase("weather_id")
+	if payload.has("diplomacy"):
+		var dip_v: Variant = payload["diplomacy"]
+		if not (dip_v is Dictionary) or not (dip_v as Dictionary).has("relations"):
+			payload.erase("diplomacy")
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("solve_trade_route_prices_json"):
+		var raw_res: String = str(agent.call("solve_trade_route_prices_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_solve_trade_route_prices(payload)
+
+
+func _fallback_solve_trade_route_prices(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var commodities: Dictionary = _faction_economy_commodities()
+	var corridors: Array = _faction_economy_corridors()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var wx: String = str(payload.get("weather", "clear")).to_lower()
+	var is_ash: bool = bool(payload.get("is_ashfall", false))
+	var is_fog: bool = bool(payload.get("is_foggy", false))
+	var dip: Dictionary = payload["diplomacy"] as Dictionary if (payload.has("diplomacy") and payload["diplomacy"] is Dictionary) else _fallback_evaluate_polity_diplomacy({"world_seed": world_seed, "day_index": day_index})
+	var rel_map: Dictionary = {}
+	for rv: Variant in (dip.get("relations", []) as Array if dip.get("relations", []) is Array else []):
+		if rv is Dictionary:
+			var r: Dictionary = rv as Dictionary
+			var pk: String = _faction_canonical_pair(str(r.get("polity_a", "")), str(r.get("polity_b", "")), polities)
+			if not pk.is_empty():
+				rel_map[pk] = r
+	var disrupt_map: Dictionary = {}
+	for dv: Variant in (payload.get("route_disruptions", []) as Array if payload.get("route_disruptions", []) is Array else []):
+		if dv is Dictionary:
+			var d: Dictionary = dv as Dictionary
+			var cid: String = str(d.get("corridor_id", "")).strip_edges().to_lower()
+			if not cid.is_empty():
+				disrupt_map[cid] = minf(1.0, float(disrupt_map.get(cid, 0.0)) + clampf(float(d.get("severity_01", 0.0)), 0.0, 1.0))
+	var stock_map: Dictionary = {}
+	if payload.has("local_stock_ratios") and payload["local_stock_ratios"] is Dictionary:
+		var raw_stocks: Dictionary = payload["local_stock_ratios"] as Dictionary
+		for sp_k: Variant in raw_stocks.keys():
+			if raw_stocks[sp_k] is Dictionary:
+				stock_map[_faction_normalize_polity_id(str(sp_k))] = raw_stocks[sp_k] as Dictionary
+	var wx_haz: float = (0.24 if wx == "storm" else (0.14 if wx == "snow" else (0.06 if wx == "rain" else 0.0))) + (0.18 if is_ash else 0.0) + (0.08 if is_fog else 0.0)
+	var wx_prem: float = (0.16 if wx == "storm" else (0.10 if wx == "snow" else (0.04 if wx == "rain" else 0.0))) + (0.14 if is_ash else 0.0) + (0.05 if is_fog else 0.0)
+	var corridor_statuses: Array = []
+	var p_tariffs: Dictionary = {}
+	var p_hazards: Dictionary = {}
+	var p_disrupts: Dictionary = {}
+	var haz_sum: float = 0.0
+	var disrupted_count: int = 0
+	for c_v: Variant in corridors:
+		var c: Dictionary = c_v as Dictionary
+		var cid: String = str(c["corridor_id"])
+		var pa: String = str(c["polity_a"])
+		var pb: String = str(c["polity_b"])
+		var pk: String = _faction_canonical_pair(pa, pb, polities)
+		var rel: Dictionary = rel_map.get(pk, {}) as Dictionary
+		var stance: String = str(rel.get("stance", "neutral"))
+		var tariff: float = float(rel.get("tariff_multiplier", _faction_tariff_multiplier(stance, _faction_baseline_relation(pa, pb))))
+		var safety: float = float(rel.get("caravan_safety_modifier", _faction_caravan_safety(stance, _faction_baseline_relation(pa, pb))))
+		var dis_v: float = float(disrupt_map.get(cid, 0.0))
+		var eff_haz: float = snappedf(clampf(float(c["base_hazard_01"]) + dis_v * 0.55 + wx_haz + (1.0 - safety) * 0.35, 0.0, 1.0), 0.0001)
+		var st: String = "suspended" if (stance == "embargoed" or stance == "at_war" or eff_haz >= 0.85) else ("delayed" if eff_haz >= 0.62 else ("escorted" if eff_haz >= 0.38 else "active"))
+		if dis_v >= 0.25 or st == "suspended":
+			disrupted_count += 1
+		haz_sum += eff_haz
+		for pid: String in [pa, pb]:
+			var ta: Array = p_tariffs.get(pid, []) as Array
+			ta.append(tariff)
+			p_tariffs[pid] = ta
+			var ha: Array = p_hazards.get(pid, []) as Array
+			ha.append(eff_haz)
+			p_hazards[pid] = ha
+			var da: Array = p_disrupts.get(pid, []) as Array
+			da.append(dis_v)
+			p_disrupts[pid] = da
+		corridor_statuses.append({
+			"corridor_id": cid,
+			"polity_a": pa,
+			"polity_b": pb,
+			"sub_biome_id": str(c["sub_biome_id"]),
+			"distance_m": int(c["distance_m"]),
+			"stance": stance,
+			"tariff_multiplier": snappedf(tariff, 0.0001),
+			"effective_hazard_01": eff_haz,
+			"disruption_01": snappedf(dis_v, 0.0001),
+			"status": st,
+		})
+	var pids: Array = polities.keys()
+	pids.sort()
+	var cids: Array = commodities.keys()
+	cids.sort()
+	var markets: Array = []
+	var price_lookup: Dictionary = {}
+	for pid_v: Variant in pids:
+		var pid: String = str(pid_v)
+		var prof: Dictionary = polities[pid] as Dictionary
+		var t_arr: Array = p_tariffs.get(pid, [1.15]) as Array
+		var h_arr: Array = p_hazards.get(pid, [0.22]) as Array
+		var d_arr: Array = p_disrupts.get(pid, [0.0]) as Array
+		var t_sum: float = 0.0
+		for v: Variant in t_arr:
+			t_sum += float(v)
+		var h_sum: float = 0.0
+		for v: Variant in h_arr:
+			h_sum += float(v)
+		var d_sum: float = 0.0
+		for v: Variant in d_arr:
+			d_sum += float(v)
+		var avg_t: float = t_sum / float(maxi(1, t_arr.size()))
+		var mean_h: float = h_sum / float(maxi(1, h_arr.size()))
+		var mean_d: float = d_sum / float(maxi(1, d_arr.size()))
+		var prices: Array = []
+		for comm_v: Variant in cids:
+			var comm: String = str(comm_v)
+			var cdef: Dictionary = commodities[comm] as Dictionary
+			var is_surplus: bool = (prof["surplus"] as Array).has(comm)
+			var is_import: bool = (prof["imports"] as Array).has(comm)
+			var spec: float = 0.82 if is_surplus else (1.22 if is_import else 1.0)
+			var stock_ratio: float = 1.0
+			if stock_map.has(pid):
+				var p_stock: Dictionary = stock_map[pid] as Dictionary
+				if p_stock.has(comm):
+					stock_ratio = clampf(float(p_stock[comm]), 0.50, 2.20)
+			var scarcity_mul: float = (1.0 + (1.0 - stock_ratio) * 0.72) if stock_ratio < 1.0 else (1.0 - minf(1.0, stock_ratio - 1.0) * 0.22)
+			var supply_demand: float = clampf(scarcity_mul, 0.65, 2.40)
+			var iw: float = 1.0 if is_import else (0.22 if is_surplus else 0.55)
+			var tf: float = 1.0 + (avg_t - 1.0) * (0.48 * iw + 0.14)
+			var rdp: float = mean_h * 0.42 * float(cdef["danger_sens"]) * iw
+			var dp: float = mean_d * 0.36 * float(cdef["danger_sens"]) * iw
+			var noise: float = ((float(_faction_stable_hash(world_seed, day_index, pid + ":" + comm) % 1000) / 1000.0) - 0.5) * 0.08
+			var base_p: float = float(cdef["base_price"])
+			var unit_p: float = snappedf(maxf(1.0, base_p * spec * supply_demand * tf * (1.0 + rdp + dp + wx_prem) * (1.0 + noise)), 0.01)
+			price_lookup[pid + ":" + comm] = unit_p
+			prices.append({
+				"commodity": comm,
+				"base_price_gold": base_p,
+				"unit_price_gold": unit_p,
+				"supply_demand_factor": snappedf(supply_demand, 0.0001),
+				"tariff_factor": snappedf(tf, 0.0001),
+				"road_danger_premium": snappedf(rdp, 0.0001),
+				"disruption_premium": snappedf(dp, 0.0001),
+				"is_surplus_export": is_surplus,
+			})
+		markets.append({
+			"polity_id": pid,
+			"home_sub_biome": str(prof["home_sub_biome"]),
+			"prices": prices,
+			"average_tariff_multiplier": snappedf(avg_t, 0.0001),
+			"mean_corridor_hazard_01": snappedf(mean_h, 0.0001),
+		})
+	var caravans: Array = []
+	for idx: int in range(corridors.size()):
+		var c: Dictionary = corridors[idx] as Dictionary
+		var cs: Dictionary = corridor_statuses[idx] as Dictionary
+		var cid: String = str(c["corridor_id"])
+		var h: int = _faction_stable_hash(world_seed, day_index, "crv:" + cid)
+		var orig: String = str(c["polity_a"]) if (h % 2 == 0) else str(c["polity_b"])
+		var dest: String = str(c["polity_b"]) if (h % 2 == 0) else str(c["polity_a"])
+		var manifest: Array = []
+		var profit: float = 0.0
+		var escort: int = 0
+		if str(cs["status"]) != "suspended":
+			var best_comm: String = str((polities[orig]["surplus"] as Array)[0])
+			var p_o: float = float(price_lookup.get(orig + ":" + best_comm, 12.0))
+			var p_d: float = float(price_lookup.get(dest + ":" + best_comm, 16.0))
+			var units: int = 6 + (h % 13)
+			profit = snappedf((p_d - p_o) * float(units), 0.01)
+			manifest.append({"commodity": best_comm, "units": units, "origin_unit_price_gold": p_o, "destination_unit_price_gold": p_d})
+			escort = clampi(int(ceil(float(cs["effective_hazard_01"]) * 8.0)) + (2 if profit > 180.0 else 1), 1, 10)
+		var transit_h: int = maxi(1, int(round(float(c["base_transit_hours"]) * (1.0 + wx_haz * 1.4 + float(cs["disruption_01"]) * 0.9))))
+		caravans.append({
+			"caravan_id": "crv:%s:d%03d:%08x" % [cid, day_index, h],
+			"corridor_id": cid,
+			"origin_polity_id": orig,
+			"destination_polity_id": dest,
+			"sub_biome_id": str(c["sub_biome_id"]),
+			"status": str(cs["status"]),
+			"effective_hazard_01": float(cs["effective_hazard_01"]),
+			"tariff_multiplier": float(cs["tariff_multiplier"]),
+			"escort_strength": escort,
+			"estimated_transit_hours": transit_h,
+			"cargo_manifest": manifest,
+			"expected_profit_gold": profit,
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"weather": wx,
+		"markets": markets,
+		"corridor_statuses": corridor_statuses,
+		"caravans": caravans,
+		"average_route_hazard_01": snappedf(haz_sum / float(maxi(1, corridors.size())), 0.0001),
+		"disrupted_corridor_count": disrupted_count,
+	}
+
+
+func generate_bounty_board_contracts(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	if not payload.has("polity_id") or str(payload.get("polity_id", "")).strip_edges().is_empty():
+		payload["polity_id"] = "kingdom_greyharbor_south"
+	if not payload.has("region_sub_biome_id") or str(payload.get("region_sub_biome_id", "")).strip_edges().is_empty():
+		payload["region_sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "coastal_saltmarsh_harbor"
+	if not payload.has("danger_tier"):
+		payload["danger_tier"] = 1
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("generate_bounty_board_contracts_json"):
+		var raw_res: String = str(agent.call("generate_bounty_board_contracts_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_generate_bounty_board_contracts(payload)
+
+
+func _fallback_generate_bounty_board_contracts(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var biomes: Dictionary = _ecosystem_sub_biome_profiles()
+	var commodities: Dictionary = _faction_economy_commodities()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var pid: String = _faction_normalize_polity_id(str(payload.get("polity_id", "kingdom_greyharbor_south")))
+	if not polities.has(pid):
+		pid = "kingdom_greyharbor_south"
+	var prof: Dictionary = polities[pid] as Dictionary
+	var region_biome: String = str(payload.get("region_sub_biome_id", prof["home_sub_biome"])).strip_edges().to_lower()
+	if not biomes.has(region_biome):
+		region_biome = str(prof["home_sub_biome"])
+	var danger: int = clampi(int(payload.get("danger_tier", 1)), 1, 5)
+	var desired: int = clampi(int(payload["desired_count"]), 3, 6) if (payload.has("desired_count") and payload["desired_count"] != null) else 4
+	var tier_name: String = "boss" if danger >= 4 else ("t3" if danger >= 3 else ("t2" if danger == 2 else "t1"))
+	var kinds: Array[String] = ["monster_lair_cull", "caravan_escort", "bandit_bounty", "rare_harvest", "relic_recovery", "beast_hunt"]
+	var reward_base: Dictionary = {"t1": 45, "t2": 115, "t3": 240, "boss": 500}
+	var rep_base: Dictionary = {"t1": 12, "t2": 24, "t3": 40, "boss": 70}
+	var exp_days: Dictionary = {"t1": 6, "t2": 5, "t3": 4, "boss": 3}
+	var contracts: Array = []
+	var imp_list: Array = prof["imports"] as Array
+	for i: int in range(desired):
+		var kind: String = kinds[i % kinds.size()]
+		var h: int = _faction_stable_hash(world_seed, day_index, "%s:%s:%d" % [pid, kind, i])
+		var target_comm: Variant = null
+		var target_biome: String = region_biome
+		var target_family: String = "bandit" if kind == "bandit_bounty" else ("wolf" if kind == "beast_hunt" else "goblin")
+		var title: String = "Clear Frontier Threat"
+		if kind == "rare_harvest" and not imp_list.is_empty():
+			var comm_s: String = str(imp_list[h % imp_list.size()])
+			target_comm = comm_s
+			if commodities.has(comm_s):
+				target_biome = str((commodities[comm_s] as Dictionary)["source_biome"])
+			title = "Harvest %s Stock" % comm_s.replace("_", " ").capitalize()
+		elif kind == "caravan_escort":
+			title = "Escort Frontier Convoy"
+		elif kind == "relic_recovery":
+			target_biome = "underdark_mycelium_cavern"
+			target_family = "kobold"
+			title = "Recover Survey Relic"
+		elif kind == "bandit_bounty":
+			title = "Subdue Highway Outlaws"
+		elif kind == "beast_hunt":
+			title = "Track Predator Threat"
+		else:
+			title = "Cull Monster Lair"
+		contracts.append({
+			"contract_id": "bty:%s:%s:d%03d:%08x" % [str(prof["short_code"]), kind, day_index, h],
+			"issuer_polity_id": pid,
+			"kind": kind,
+			"tier": tier_name,
+			"title": title,
+			"target_biome_id": target_biome,
+			"target_family_id": target_family,
+			"target_count": 1 if kind == "caravan_escort" or kind == "relic_recovery" else 3,
+			"target_commodity": target_comm,
+			"corridor_id": null,
+			"reward_gold": int(reward_base.get(tier_name, 45)) + (h % 15),
+			"reputation_delta": int(rep_base.get(tier_name, 12)),
+			"expires_day": day_index + int(exp_days.get(tier_name, 5)),
+			"urgency_01": snappedf(0.32 + float(h % 50) / 100.0, 0.0001),
+			"source_reason": "frontier_patrol",
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"polity_id": pid,
+		"region_sub_biome_id": region_biome,
+		"contracts": contracts,
+		"refresh_day": day_index + 1,
+		"highest_tier": tier_name,
+	}
+
+
+# ------------------------------------------------------------------------------
+# World Quest Chain, Dungeon Delve & Exploration Discovery Bridges
+# ------------------------------------------------------------------------------
+
+static func _quest_delve_sub_biome_meta() -> Dictionary:
+	return {
+		"birch_sunlit_grove": {"default_theme": "fey_root_hollow", "megalith_id": "megalith_emerald_stag_waystone", "megalith_label": "Emerald Stag Waystone", "landmark_id": "mon_emeraldbough_stag_spirit_shrine", "side_shaft": "labyrinth_02_emerald_giant_root_cavern"},
+		"ancient_dense_pinewood": {"default_theme": "ancient_crypt", "megalith_id": "megalith_silverwood_barrow_stele", "megalith_label": "Silverwood Barrow Stele", "landmark_id": "ruin_forest_broken_aqueduct_arch", "side_shaft": "labyrinth_01_old_capital_sunken_necropolis"},
+		"mistfen_willow_mire": {"default_theme": "sunken_abbey", "megalith_id": "megalith_mistfen_drowned_obelisk", "megalith_label": "Mistfen Drowned Obelisk", "landmark_id": "cry_sunken_bell_weathered_mausoleum_tomb", "side_shaft": "labyrinth_03_sunken_bell_black_marsh_aqueduct"},
+		"highland_windswept_larch": {"default_theme": "sunspire_tomb", "megalith_id": "megalith_highland_standing_dolmen", "megalith_label": "Highland Standing Dolmen", "landmark_id": "ruin_highland_standing_stone_dolmen", "side_shaft": "labyrinth_09_faulted_plateau_golden_ancient_well"},
+		"alpine_frost_ridge": {"default_theme": "ancient_crypt", "megalith_id": "megalith_frostspine_granite_stele", "megalith_label": "Frostspine Granite Stele", "landmark_id": "c10_alp_snowclad_granite_megalith", "side_shaft": "labyrinth_06_frostspine_avalanche_ice_crevasse"},
+		"cinder_charred_thicket": {"default_theme": "cinder_vault", "megalith_id": "megalith_cindercrown_obsidian_spire", "megalith_label": "Cindercrown Obsidian Spire", "landmark_id": "dng_volcanic_abyssal_gate_maw", "side_shaft": "labyrinth_12_cindercrown_volcanic_mana_abyss"},
+		"coastal_saltmarsh_harbor": {"default_theme": "sunken_abbey", "megalith_id": "megalith_greysail_beacon_monolith", "megalith_label": "Greysail Beacon Monolith", "landmark_id": "ruin_coastal_broken_beacon_tower", "side_shaft": "labyrinth_04_greysail_sea_cave_smuggler_shaft"},
+		"steppe_windgrass_plateau": {"default_theme": "sunspire_tomb", "megalith_id": "megalith_steppe_watch_cairn", "megalith_label": "Steppe Watch Cairn", "landmark_id": "ruin_steppe_crumbled_watch_minaret", "side_shaft": "labyrinth_08_ironthorn_border_sunken_redoubt"},
+		"amber_canyon_badlands": {"default_theme": "sunspire_tomb", "megalith_id": "megalith_red_mesa_astrolabe_pillar", "megalith_label": "Red Mesa Astrolabe Pillar", "landmark_id": "des_sun_carved_canyon_sphinx_gate", "side_shaft": "labyrinth_11_starfall_mesa_astrolabe_chasm"},
+		"dawncrest_alluvial_farmland": {"default_theme": "ancient_crypt", "megalith_id": "megalith_dawncrest_cenotaph_stone", "megalith_label": "Dawncrest Cenotaph Stone", "landmark_id": "cry_runic_hero_cenotaph_obelisk", "side_shaft": "labyrinth_10_ravencrown_sealed_bronze_catacomb"},
+		"underdark_mycelium_cavern": {"default_theme": "fey_root_hollow", "megalith_id": "megalith_mycelium_ward_obelisk", "megalith_label": "Mycelium Ward Obelisk", "landmark_id": "dng_chained_obsidian_ward_pillar", "side_shaft": "labyrinth_05_mistfen_geothermal_glass_sinkhole"},
+		"deepwell_salt_karst_darkriver": {"default_theme": "deepwell_mine", "megalith_id": "megalith_deepwell_seal_obelisk", "megalith_label": "Deepwell Seal Obelisk", "landmark_id": "mc_wild_deepwell_dungeon_gate", "side_shaft": "labyrinth_07_dwarven_geothermal_fissure"},
+	}
+
+
+static func _quest_delve_theme_meta(theme_id: String) -> Dictionary:
+	match theme_id:
+		"deepwell_mine":
+			return {"label": "Deepwell Mine", "entrance": "dng_canyon_dwarven_sealed_vault_door", "setpiece": "dng_dwarven_pressure_plate_treasure_pedestal", "boss": "troll", "minion": "kobold"}
+		"sunken_abbey":
+			return {"label": "Sunken Abbey", "entrance": "dng_mire_sunken_cathedral_stair_portal", "setpiece": "dng_sunken_bell_reliquary_altar", "boss": "vampire", "minion": "ghoul"}
+		"cinder_vault":
+			return {"label": "Cinder Vault", "entrance": "dng_volcanic_abyssal_gate_maw", "setpiece": "dng_iron_gibbet_prisoner_cage", "boss": "dragonkin", "minion": "fire_elemental"}
+		"fey_root_hollow":
+			return {"label": "Fey Root Hollow", "entrance": "dng_forest_mossy_barrow_crypt_gate", "setpiece": "dng_chained_obsidian_ward_pillar", "boss": "treant", "minion": "cave_spider"}
+		"sunspire_tomb":
+			return {"label": "Sunspire Tomb", "entrance": "dng_canyon_dwarven_sealed_vault_door", "setpiece": "dng_dwarven_pressure_plate_treasure_pedestal", "boss": "griffin", "minion": "orc"}
+		_:
+			return {"label": "Ancient Crypt", "entrance": "dng_forest_mossy_barrow_crypt_gate", "setpiece": "dng_runic_summoning_circle_dais", "boss": "skeleton", "minion": "skeleton"}
+
+
+static func _quest_delve_tier_index(tier_id: String) -> int:
+	match tier_id:
+		"t2":
+			return 1
+		"t3":
+			return 2
+		"boss":
+			return 3
+		_:
+			return 0
+
+
+static func _quest_delve_polity_hub(polity_id: String) -> String:
+	match polity_id:
+		"commonwealth_copperanvil":
+			return "capital_copperanvil_ironvein"
+		"concord_emerald_bough":
+			return "capital_emeraldbough_whitebirch"
+		"kingdom_morningstar":
+			return "capital_morningstar_dawncrest"
+		"marches_ironthorn":
+			return "capital_ironthorn_frostgate"
+		"neutral_steppe_nomad_khanate":
+			return "town_steppe"
+		_:
+			return "hub_grand_freeport"
+
+
+static func _quest_delve_clean_tier(raw_tier: Variant) -> String:
+	var t: String = str(raw_tier).strip_edges().to_lower()
+	if t in ["t1", "t2", "t3", "boss"]:
+		return t
+	return ""
+
+
+func generate_dungeon_delve_plan(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("sub_biome_id") or str(payload.get("sub_biome_id", "")).strip_edges().is_empty():
+		payload["sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "ancient_dense_pinewood"
+	if payload.has("tier"):
+		var ct: String = _quest_delve_clean_tier(payload["tier"])
+		if ct.is_empty():
+			payload["tier"] = "t1"
+		else:
+			payload["tier"] = ct
+	else:
+		payload["tier"] = "t1"
+	if not payload.has("include_shortcut"):
+		payload["include_shortcut"] = true
+	for opt_k: String in ["theme_override", "active_event"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("generate_dungeon_delve_plan_json"):
+		var raw_res: String = str(agent.call("generate_dungeon_delve_plan_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_generate_dungeon_delve_plan(payload)
+
+
+func _fallback_generate_dungeon_delve_plan(payload: Dictionary) -> Dictionary:
+	var metas: Dictionary = _quest_delve_sub_biome_meta()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var biome: String = str(payload.get("sub_biome_id", "ancient_dense_pinewood")).strip_edges().to_lower()
+	if not metas.has(biome):
+		biome = "ancient_dense_pinewood"
+	var meta: Dictionary = metas[biome] as Dictionary
+	var tier: String = _quest_delve_clean_tier(payload.get("tier", "t1"))
+	if tier.is_empty():
+		tier = "t1"
+	var tier_idx: int = _quest_delve_tier_index(tier)
+	var theme: String = str(payload.get("theme_override", meta["default_theme"])).strip_edges().to_lower()
+	if not (theme in ["ancient_crypt", "deepwell_mine", "sunken_abbey", "cinder_vault", "fey_root_hollow", "sunspire_tomb"]):
+		theme = str(meta["default_theme"])
+	var tmeta: Dictionary = _quest_delve_theme_meta(theme)
+	var base_h: int = _faction_stable_hash(world_seed, tier_idx, "dlv:%s:%s:%s" % [theme, biome, tier])
+	var count: int = clampi(int(payload["desired_chambers"]), 5, 9) if (payload.has("desired_chambers") and payload["desired_chambers"] != null) else clampi(5 + tier_idx + (base_h % 2), 5, 9)
+	var include_shortcut: bool = bool(payload.get("include_shortcut", true))
+	var roles: Array[String] = ["entrance_portal", "trap_corridor", "barracks_encounter", "puzzle_seal_gate", "boss_sanctum"]
+	if count >= 6:
+		roles.append("treasure_vault")
+	if count >= 7:
+		roles.insert(4, "barracks_encounter")
+	if count >= 8:
+		roles.insert(3, "trap_corridor")
+	if count >= 9:
+		roles.insert(6, "puzzle_seal_gate")
+	var boss_sp: String = str(tmeta["boss"]) if tier_idx >= 2 else str(tmeta["minion"])
+	var boss_title: String = "%s of the %s" % [boss_sp.replace("_", " ").capitalize(), str(tmeta["label"])]
+	var delve_id: String = "dlv:%s:%s:%s:%08x" % [theme, biome, tier, base_h]
+	var chambers: Array = []
+	var traps: int = 0
+	var seals: int = 0
+	var boss_id: String = ""
+	var vault_id: Variant = null
+	for i: int in range(roles.size()):
+		var role: String = roles[i]
+		var cid: String = "chm_%02d_%s" % [i, role]
+		var pack_id: String = "pack_dungeon_entrances_and_portals" if role == "entrance_portal" else ("pack_dungeon_relics_and_chests" if role == "treasure_vault" else ("pack_dungeon_delver_and_traps" if (role == "trap_corridor" or role == "puzzle_seal_gate") else "pack_dungeon_chamber_setpieces"))
+		if role == "trap_corridor":
+			traps += 1 + int(tier_idx / 2)
+		elif role == "puzzle_seal_gate":
+			seals += 1
+		elif role == "boss_sanctum":
+			boss_id = cid
+		elif role == "treasure_vault":
+			vault_id = cid
+		chambers.append({
+			"chamber_id": cid,
+			"index": i,
+			"depth": i,
+			"role": role,
+			"label": "%s %s %d" % [str(tmeta["label"]), role.replace("_", " ").capitalize(), i],
+			"pack_id": pack_id,
+			"setpiece_asset_ids": [str(tmeta["entrance"]) if role == "entrance_portal" else str(tmeta["setpiece"])],
+			"mechanism_tags": ["attune_fast_travel_waystone"] if role == "entrance_portal" else (["solve_runic_seal_gate"] if role == "puzzle_seal_gate" else (["disarm_pressure_plate"] if role == "trap_corridor" else (["open_reward_chest"] if role == "treasure_vault" else ["clear_chamber_patrol"]))),
+			"guardian_species": null if (role == "entrance_portal" or role == "treasure_vault") else (boss_sp if role == "boss_sanctum" else str(tmeta["minion"])),
+			"encounter_count": 0 if (role == "entrance_portal" or role == "treasure_vault") else (1 + tier_idx if role == "boss_sanctum" else 2 + tier_idx),
+			"hazard_rating_01": snappedf(clampf(0.10 + float(i) * 0.12 + float(tier_idx) * 0.06, 0.05, 0.99), 0.0001),
+			"has_healing_shrine": role == "entrance_portal" and tier_idx >= 1,
+			"loot_cache_present": role == "treasure_vault" or (role == "boss_sanctum" and count == 5),
+		})
+	var corridors: Array = []
+	for i: int in range(chambers.size() - 1):
+		corridors.append({
+			"from_chamber_id": str((chambers[i] as Dictionary)["chamber_id"]),
+			"to_chamber_id": str((chambers[i + 1] as Dictionary)["chamber_id"]),
+			"is_shortcut": false,
+			"locked_by_seal": str((chambers[i] as Dictionary)["role"]) == "puzzle_seal_gate",
+			"mechanism_tag": "dng_dlv_ancient_seal_obelisk_gate" if str((chambers[i] as Dictionary)["role"]) == "puzzle_seal_gate" else null,
+			"traversal_m": 18 + ((base_h + i * 7) % 24),
+		})
+	var has_shortcut: bool = include_shortcut and chambers.size() >= 5
+	if has_shortcut:
+		corridors.append({
+			"from_chamber_id": str((chambers[1] as Dictionary)["chamber_id"]),
+			"to_chamber_id": str((chambers[3] as Dictionary)["chamber_id"]),
+			"is_shortcut": true,
+			"locked_by_seal": false,
+			"mechanism_tag": "pull_dungeon_rune_lever",
+			"traversal_m": 14,
+		})
+	var base_gold: int = [90, 220, 460, 920][tier_idx]
+	var base_xp: int = [140, 290, 540, 980][tier_idx]
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"delve_id": delve_id,
+		"world_seed": world_seed,
+		"sub_biome_id": biome,
+		"theme": theme,
+		"tier": tier,
+		"entrance_pack_id": "pack_dungeon_entrances_and_portals",
+		"entrance_asset_id": str(tmeta["entrance"]),
+		"linked_side_shaft_id": str(meta["side_shaft"]),
+		"boss_species": boss_sp,
+		"boss_title": boss_title,
+		"referenced_packs": ["pack_dungeon_chamber_setpieces", "pack_dungeon_delver_and_traps", "pack_dungeon_entrances_and_portals", "pack_dungeon_relics_and_chests"],
+		"entrance_chamber_id": str((chambers[0] as Dictionary)["chamber_id"]),
+		"boss_chamber_id": boss_id,
+		"treasure_vault_chamber_id": vault_id,
+		"chambers": chambers,
+		"corridors": corridors,
+		"recommended_party_size": tier_idx + 1,
+		"estimated_duration_min": count * 4 + tier_idx * 6 + (0 if has_shortcut else 3),
+		"treasure_hoard": {
+			"gold_reward": base_gold + (count - 5) * 18,
+			"xp_reward": base_xp + (count - 5) * 24,
+			"relic_tier": tier,
+			"chest_asset_ids": ["rel_chest_ironbound_raider_hoard", "rel_chest_drow_obsidian_strongbox"] if tier_idx >= 2 else ["rel_chest_ironbound_raider_hoard"],
+			"loot_tags": [theme, "tier_" + tier, "delve_completion_cache"],
+		},
+		"has_shortcut_edge": has_shortcut,
+		"total_traps": traps,
+		"total_seal_puzzles": seals,
+	}
+
+
+func compose_regional_quest_chain(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	if not payload.has("polity_id") or str(payload.get("polity_id", "")).strip_edges().is_empty():
+		payload["polity_id"] = "kingdom_greyharbor_south"
+	if not payload.has("sub_biome_id") or str(payload.get("sub_biome_id", "")).strip_edges().is_empty():
+		payload["sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "coastal_saltmarsh_harbor"
+	if not payload.has("danger_tier"):
+		payload["danger_tier"] = 1
+	if payload.has("tier"):
+		var ct: String = _quest_delve_clean_tier(payload["tier"])
+		if ct.is_empty():
+			payload.erase("tier")
+		else:
+			payload["tier"] = ct
+	for opt_k: String in ["active_event", "landmark_hint", "delve_theme_override"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("compose_regional_quest_chain_json"):
+		var raw_res: String = str(agent.call("compose_regional_quest_chain_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_compose_regional_quest_chain(payload)
+
+
+func _fallback_compose_regional_quest_chain(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var metas: Dictionary = _quest_delve_sub_biome_meta()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var pid: String = _faction_normalize_polity_id(str(payload.get("polity_id", "kingdom_greyharbor_south")))
+	if not polities.has(pid):
+		pid = "kingdom_greyharbor_south"
+	var prof: Dictionary = polities[pid] as Dictionary
+	var biome: String = str(payload.get("sub_biome_id", prof["home_sub_biome"])).strip_edges().to_lower()
+	if not metas.has(biome):
+		biome = str(prof["home_sub_biome"])
+	var meta: Dictionary = metas[biome] as Dictionary
+	var danger: int = clampi(int(payload.get("danger_tier", 1)), 1, 5)
+	var tier: String = _quest_delve_clean_tier(payload.get("tier", ""))
+	if tier.is_empty():
+		tier = "boss" if danger >= 4 else ("t3" if danger == 3 else ("t2" if danger == 2 else "t1"))
+	var tier_idx: int = _quest_delve_tier_index(tier)
+	var stage_count: int = clampi(int(payload["desired_stages"]), 3, 5) if (payload.has("desired_stages") and payload["desired_stages"] != null) else clampi(3 + mini(tier_idx, 2), 3, 5)
+	var h: int = _faction_stable_hash(world_seed, day_index, "qch:%s:%s:%s" % [pid, biome, tier])
+	var delve: Dictionary = _fallback_generate_dungeon_delve_plan({
+		"world_seed": world_seed + day_index * 31 + 17,
+		"sub_biome_id": biome,
+		"tier": tier,
+		"theme_override": payload.get("delve_theme_override", meta["default_theme"]),
+		"include_shortcut": true,
+	})
+	var hub_id: String = _quest_delve_polity_hub(pid)
+	var landmark: String = str(payload.get("landmark_hint", meta["landmark_id"])).strip_edges().to_lower()
+	if landmark.is_empty():
+		landmark = str(meta["landmark_id"])
+	var chain_id: String = "qch:%s:%s:%s:%08x" % [str(prof["short_code"]), biome, tier, h]
+	var kinds: Array[String] = ["investigate_landmark", "defeat_boss", "report_to_guild"] if stage_count == 3 else (["investigate_landmark", "clear_outpost", "defeat_boss", "report_to_guild"] if stage_count == 4 else ["investigate_landmark", "clear_outpost", "solve_runic_seal", "defeat_boss", "report_to_guild"])
+	var mult: float = [1.0, 1.75, 2.85, 4.25][tier_idx]
+	var stages: Array = []
+	var total_xp: int = 0
+	var total_gold: int = 0
+	var total_rep: int = 0
+	for i: int in range(kinds.size()):
+		var k: String = kinds[i]
+		var xp: int = int(round((135.0 if k == "defeat_boss" else (70.0 if (k == "clear_outpost" or k == "solve_runic_seal") else 45.0)) * mult))
+		var gold: int = int(round((92.0 if k == "defeat_boss" else (40.0 if (k == "clear_outpost" or k == "solve_runic_seal") else 26.0)) * mult))
+		var rep: int = int(round((26.0 if k == "defeat_boss" else (14.0 if (k == "clear_outpost" or k == "solve_runic_seal") else 10.0)) * (1.0 + float(tier_idx) * 0.45)))
+		total_xp += xp
+		total_gold += gold
+		total_rep += rep
+		var tgt_lm: String = landmark if k == "investigate_landmark" else (str(meta["megalith_id"]) if k == "solve_runic_seal" else (str(delve["boss_chamber_id"]) if k == "defeat_boss" else (hub_id if k == "report_to_guild" else str(delve["linked_side_shaft_id"]))))
+		stages.append({
+			"stage_index": i,
+			"stage_id": "%s:s%d" % [chain_id, i],
+			"kind": k,
+			"title": k.replace("_", " ").capitalize(),
+			"objective_text": "Complete %s in %s." % [k.replace("_", " "), biome.replace("_", " ")],
+			"target_sub_biome_id": biome,
+			"target_landmark_id": tgt_lm,
+			"target_species": str(delve["boss_species"]) if (k == "defeat_boss" or k == "clear_outpost") else null,
+			"target_count": 3 + tier_idx if k == "clear_outpost" else 1,
+			"reward_xp": xp,
+			"reward_gold": gold,
+			"reward_reputation": rep,
+			"unlocks_delve_id": str(delve["delve_id"]) if (k == "investigate_landmark" or k == "solve_runic_seal") else null,
+			"required_mechanism_tag": "attune_fast_travel_waystone" if k == "solve_runic_seal" else ("open_boss_reliquary" if k == "defeat_boss" else null),
+		})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"chain_id": chain_id,
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"polity_id": pid,
+		"hub_landmark_id": hub_id,
+		"sub_biome_id": biome,
+		"tier": tier,
+		"active_event": payload.get("active_event", null),
+		"title": "Charter of %s" % biome.replace("_", " ").capitalize(),
+		"summary_hook": "Survey %s and secure delve %s." % [str(meta["megalith_label"]), str(delve["delve_id"])],
+		"linked_delve_id": str(delve["delve_id"]),
+		"linked_delve_theme": str(delve["theme"]),
+		"linked_megalith_id": str(meta["megalith_id"]),
+		"antagonist_species": str(delve["boss_species"]),
+		"stages": stages,
+		"total_xp_reward": total_xp,
+		"total_gold_reward": total_gold,
+		"total_reputation_reward": total_rep,
+		"recommended_level": [2, 8, 15, 24][tier_idx] + danger,
+	}
+
+
+func evaluate_exploration_discovery(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	for arr_k: String in ["explored_sub_biomes", "activated_megaliths", "cleared_delves", "slain_apex_species", "milestones_already_claimed"]:
+		if not payload.has(arr_k) or not (payload[arr_k] is Array):
+			payload[arr_k] = []
+	if not payload.has("polity_reputation") or not (payload["polity_reputation"] is Dictionary):
+		payload["polity_reputation"] = {}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("evaluate_exploration_discovery_json"):
+		var raw_res: String = str(agent.call("evaluate_exploration_discovery_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_evaluate_exploration_discovery(payload)
+
+
+func _fallback_evaluate_exploration_discovery(payload: Dictionary) -> Dictionary:
+	var metas: Dictionary = _quest_delve_sub_biome_meta()
+	var eco_profiles: Dictionary = _ecosystem_sub_biome_profiles()
+	var polities: Dictionary = _faction_economy_polities()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var explored: Dictionary = {}
+	for b_v: Variant in (payload.get("explored_sub_biomes", []) as Array):
+		var bid: String = str(b_v).strip_edges().to_lower()
+		if metas.has(bid):
+			explored[bid] = true
+	var meg_to_biome: Dictionary = {}
+	for bid_v: Variant in metas.keys():
+		var bid_s: String = str(bid_v)
+		meg_to_biome[str((metas[bid_s] as Dictionary)["megalith_id"])] = bid_s
+	var activated: Dictionary = {}
+	for m_v: Variant in (payload.get("activated_megaliths", []) as Array):
+		var mid: String = str(m_v).strip_edges().to_lower()
+		if meg_to_biome.has(mid):
+			activated[mid] = true
+	var unique_delves: Dictionary = {}
+	var cleared_themes: Dictionary = {}
+	var biome_delve_counts: Dictionary = {}
+	var biome_high_tier: Dictionary = {}
+	for d_v: Variant in (payload.get("cleared_delves", []) as Array):
+		if not (d_v is Dictionary):
+			continue
+		var d: Dictionary = d_v as Dictionary
+		var db: String = str(d.get("sub_biome_id", "")).strip_edges().to_lower()
+		if not metas.has(db):
+			continue
+		var dt: String = str(d.get("theme", (metas[db] as Dictionary)["default_theme"])).strip_edges().to_lower()
+		var dr: String = _quest_delve_clean_tier(d.get("tier", "t1"))
+		if dr.is_empty():
+			dr = "t1"
+		var did: String = str(d.get("delve_id", "")).strip_edges().to_lower()
+		if did.is_empty():
+			did = "unnamed:%s:%s" % [db, dt]
+		var uk: String = "%s|%s|%s|%s" % [did, db, dt, dr]
+		if not unique_delves.has(uk):
+			unique_delves[uk] = true
+			cleared_themes[dt] = true
+			biome_delve_counts[db] = int(biome_delve_counts.get(db, 0)) + 1
+			var prev_r: String = str(biome_high_tier.get(db, ""))
+			if prev_r.is_empty() or _quest_delve_tier_index(dr) > _quest_delve_tier_index(prev_r):
+				biome_high_tier[db] = dr
+	var rep_norm: Dictionary = {}
+	for rk: Variant in (payload.get("polity_reputation", {}) as Dictionary).keys():
+		var np: String = _faction_normalize_polity_id(str(rk))
+		if polities.has(np):
+			var sc: int = int((payload["polity_reputation"] as Dictionary)[rk])
+			if not rep_norm.has(np) or sc > int(rep_norm[np]):
+				rep_norm[np] = sc
+	var rep_pts: int = 0
+	var ranked_cnt: int = 0
+	for pk_v: Variant in rep_norm.keys():
+		var sc: int = int(rep_norm[pk_v])
+		var rnk: int = 4 if sc >= 800 else (3 if sc >= 500 else (2 if sc >= 250 else (1 if sc >= 100 else 0)))
+		if rnk > 0:
+			ranked_cnt += 1
+		rep_pts += rnk
+	var apex_allow: Array[String] = ["bear", "dragonkin", "fire_elemental", "griffin", "ice_elemental", "ogre", "snow_leopard", "treant", "troll", "vampire"]
+	var apex_set: Dictionary = {}
+	for a_v: Variant in (payload.get("slain_apex_species", []) as Array):
+		var sp: String = str(a_v).strip_edges().to_lower()
+		if sp in apex_allow:
+			apex_set[sp] = true
+	var claimed_set: Dictionary = {}
+	for c_v: Variant in (payload.get("milestones_already_claimed", []) as Array):
+		claimed_set[str(c_v).strip_edges().to_lower()] = true
+	var mastery: float = snappedf(clampf(float(explored.size()) * 3.0 + float(activated.size()) * 2.0 + float(cleared_themes.size()) * 2.0 + float(biome_delve_counts.size()) * 0.5 + float(rep_pts) * 0.5 + float(apex_set.size()) * 1.0, 0.0, 100.0), 0.01)
+	var rank_lbl: String = "Crown Chronicler" if mastery >= 90.0 else ("Realm Warden" if mastery >= 65.0 else ("Grand Cartographer" if mastery >= 40.0 else ("Pathfinder" if mastery >= 18.0 else "Wayfarer")))
+	var biome_ids: Array = metas.keys()
+	biome_ids.sort()
+	var codex: Array = []
+	var shrines: Array = []
+	var hints: Array = []
+	for b_id_v: Variant in biome_ids:
+		var bid: String = str(b_id_v)
+		var m: Dictionary = metas[bid] as Dictionary
+		var is_exp: bool = explored.has(bid)
+		var is_meg: bool = activated.has(str(m["megalith_id"]))
+		var d_cnt: int = int(biome_delve_counts.get(bid, 0))
+		var ws_ok: bool = is_meg or (is_exp and d_cnt > 0)
+		if ws_ok:
+			shrines.append({
+				"shrine_id": "waystone:" + bid,
+				"sub_biome_id": bid,
+				"label": str(m["megalith_label"]),
+				"asset_id": "rel_shrine_astral_fasttravel_obelisk",
+				"unlock_reason": "megalith_attuned" if is_meg else "biome_delve_cleared",
+			})
+		var nbrs: Array = (eco_profiles.get(bid, {}) as Dictionary).get("neighbors", []) as Array
+		codex.append({
+			"sub_biome_id": bid,
+			"megalith_id": str(m["megalith_id"]),
+			"explored": is_exp,
+			"megalith_activated": is_meg,
+			"waystone_unlocked": ws_ok,
+			"delves_cleared_count": d_cnt,
+			"highest_delve_tier": biome_high_tier.get(bid, null),
+			"completion_pct": snappedf(minf(100.0, (40.0 if is_exp else 0.0) + (35.0 if is_meg else 0.0) + (25.0 if d_cnt > 0 else 0.0)), 0.01),
+			"recommended_theme": str(m["default_theme"]),
+			"neighbor_sub_biomes": nbrs.duplicate(),
+		})
+		if not is_exp and hints.size() < 4:
+			hints.append({
+				"priority": 1,
+				"sub_biome_id": bid,
+				"action_kind": "sub_biome_explored",
+				"target_id": bid,
+				"hint_text": "Explore " + bid.replace("_", " ").capitalize(),
+				"estimated_mastery_gain_pct": 3.0,
+			})
+	var milestones: Array = []
+	var specs: Array = [
+		["sub_biome_explored", "ms_sub_biome_pioneer", "Charted Frontiers", explored.size(), 3],
+		["runic_megalith_activated", "ms_megalith_attuned", "Waystone Resonance", activated.size(), 3],
+		["delve_cleared", "ms_delve_conqueror", "Sanctum Delver", unique_delves.size(), 2],
+		["polity_reputation_rank", "ms_polity_envoy", "Chartered Envoy", ranked_cnt, 2],
+		["apex_beast_slain", "ms_apex_hunter", "Apex Trophy Bearer", apex_set.size(), 1],
+	]
+	for sp_v: Variant in specs:
+		var sp: Array = sp_v as Array
+		if int(sp[3]) >= int(sp[4]):
+			milestones.append({
+				"kind": str(sp[0]),
+				"milestone_id": str(sp[1]),
+				"title": str(sp[2]),
+				"achieved_count": int(sp[3]),
+				"target_count": int(sp[4]),
+				"already_claimed": claimed_set.has(str(sp[0])),
+			})
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"region_mastery_pct": mastery,
+		"mastery_rank": rank_lbl,
+		"explored_biome_count": explored.size(),
+		"total_canonical_biomes": 12,
+		"activated_megalith_count": activated.size(),
+		"total_canonical_megaliths": 12,
+		"cleared_delve_count": unique_delves.size(),
+		"unique_themes_cleared": cleared_themes.size(),
+		"slain_apex_count": apex_set.size(),
+		"polities_ranked_count": ranked_cnt,
+		"unlocked_waystone_shrines": shrines,
+		"sub_biome_codex": codex,
+		"milestones": milestones,
+		"frontier_hints": hints,
+	}
+
+
+# ------------------------------------------------------------------------------
+# Wave 17A-1 Seasonal Weather Fronts, Hazards & Harvest Yield Bridges
+# ------------------------------------------------------------------------------
+
+static func _weather_sub_biome_climates() -> Dictionary:
+	return {
+		"birch_sunlit_grove": {"base_temp_c": 14.0, "is_subterranean": false, "wind_exposure": 0.75, "base_moisture_01": 0.45},
+		"ancient_dense_pinewood": {"base_temp_c": 9.0, "is_subterranean": false, "wind_exposure": 0.65, "base_moisture_01": 0.58},
+		"mistfen_willow_mire": {"base_temp_c": 14.0, "is_subterranean": false, "wind_exposure": 0.70, "base_moisture_01": 0.88},
+		"highland_windswept_larch": {"base_temp_c": 7.0, "is_subterranean": false, "wind_exposure": 1.25, "base_moisture_01": 0.48},
+		"alpine_frost_ridge": {"base_temp_c": -6.0, "is_subterranean": false, "wind_exposure": 1.40, "base_moisture_01": 0.62},
+		"cinder_charred_thicket": {"base_temp_c": 25.0, "is_subterranean": false, "wind_exposure": 1.05, "base_moisture_01": 0.22},
+		"coastal_saltmarsh_harbor": {"base_temp_c": 13.0, "is_subterranean": false, "wind_exposure": 1.30, "base_moisture_01": 0.78},
+		"steppe_windgrass_plateau": {"base_temp_c": 16.0, "is_subterranean": false, "wind_exposure": 1.28, "base_moisture_01": 0.30},
+		"amber_canyon_badlands": {"base_temp_c": 28.0, "is_subterranean": false, "wind_exposure": 1.00, "base_moisture_01": 0.14},
+		"dawncrest_alluvial_farmland": {"base_temp_c": 15.0, "is_subterranean": false, "wind_exposure": 0.85, "base_moisture_01": 0.50},
+		"underdark_mycelium_cavern": {"base_temp_c": 13.0, "is_subterranean": true, "wind_exposure": 0.20, "base_moisture_01": 0.72},
+		"deepwell_salt_karst_darkriver": {"base_temp_c": 10.0, "is_subterranean": true, "wind_exposure": 0.26, "base_moisture_01": 0.68},
+	}
+
+
+static func _weather_normalize_season(raw_season: Variant) -> String:
+	match str(raw_season).strip_edges().to_lower():
+		"high_summer", "summer":
+			return "high_summer"
+		"harvest_autumn", "autumn", "fall":
+			return "harvest_autumn"
+		"deep_winter", "winter":
+			return "deep_winter"
+		_:
+			return "spring_bloom"
+
+
+static func _weather_normalize_front(raw_front: Variant) -> String:
+	match str(raw_front).strip_edges().to_lower():
+		"gentle_rain", "rain", "heavy_rain", "drizzle":
+			return "gentle_rain"
+		"coastal_gale", "gale", "storm", "thunderstorm":
+			return "coastal_gale"
+		"alpine_blizzard", "blizzard", "snow", "frost":
+			return "alpine_blizzard"
+		"canyon_heatwave", "heatwave", "heat":
+			return "canyon_heatwave"
+		"mire_fog", "fog", "foggy", "mist", "misty":
+			return "mire_fog"
+		"volcanic_ashfall", "ashfall", "ash":
+			return "volcanic_ashfall"
+		_:
+			return "clear_sky"
+
+
+static func _weather_front_to_society_weather(front: String) -> String:
+	match front:
+		"gentle_rain":
+			return "rain"
+		"coastal_gale", "volcanic_ashfall":
+			return "storm"
+		"alpine_blizzard":
+			return "snow"
+		_:
+			return "clear"
+
+
+static func _weather_front_default_hazard(front: String) -> String:
+	match front:
+		"coastal_gale":
+			return "gale_visibility"
+		"alpine_blizzard":
+			return "hypothermia_cold"
+		"canyon_heatwave":
+			return "desert_heatstroke"
+		"mire_fog":
+			return "mire_miasma"
+		"volcanic_ashfall":
+			return "ash_choke"
+		_:
+			return "none"
+
+
+static func _weather_normalize_shelter(raw_shelter: Variant) -> String:
+	match str(raw_shelter).strip_edges().to_lower():
+		"campfire_tarp":
+			return "campfire_tarp"
+		"roadside_waystation":
+			return "roadside_waystation"
+		"cavern_outpost":
+			return "cavern_outpost"
+		"town_inn_hearth":
+			return "town_inn_hearth"
+		_:
+			return "open_wilderness"
+
+
+static func _weather_shelter_relief(shelter: String, hazard: String) -> float:
+	if hazard == "none":
+		return 0.0
+	match hazard:
+		"hypothermia_cold":
+			match shelter:
+				"campfire_tarp": return 0.38
+				"roadside_waystation": return 0.72
+				"cavern_outpost": return 0.76
+				"town_inn_hearth": return 0.95
+				_: return 0.0
+		"desert_heatstroke":
+			match shelter:
+				"campfire_tarp": return 0.26
+				"roadside_waystation": return 0.68
+				"cavern_outpost": return 0.84
+				"town_inn_hearth": return 0.90
+				_: return 0.0
+		"ash_choke":
+			match shelter:
+				"campfire_tarp": return 0.28
+				"roadside_waystation": return 0.64
+				"cavern_outpost": return 0.80
+				"town_inn_hearth": return 0.92
+				_: return 0.0
+		"gale_visibility":
+			match shelter:
+				"campfire_tarp": return 0.32
+				"roadside_waystation": return 0.70
+				"cavern_outpost": return 0.86
+				"town_inn_hearth": return 0.96
+				_: return 0.0
+		"mire_miasma":
+			match shelter:
+				"campfire_tarp": return 0.24
+				"roadside_waystation": return 0.60
+				"cavern_outpost": return 0.62
+				"town_inn_hearth": return 0.90
+				_: return 0.0
+		_:
+			return 0.0
+
+
+static func _weather_shelter_thermal_stab(shelter: String) -> float:
+	match shelter:
+		"campfire_tarp": return 0.28
+		"roadside_waystation": return 0.64
+		"cavern_outpost": return 0.74
+		"town_inn_hearth": return 0.92
+		_: return 0.0
+
+
+static func _weather_ambient_temp_c(climate: Dictionary, season: String, front: String, is_night: bool, elevation_m: float) -> float:
+	var s_delta: float = 0.0
+	match season:
+		"high_summer": s_delta = 10.0
+		"harvest_autumn": s_delta = -1.5
+		"deep_winter": s_delta = -12.0
+	var f_delta: float = 1.5
+	match front:
+		"gentle_rain": f_delta = -2.0
+		"coastal_gale": f_delta = -4.0
+		"alpine_blizzard": f_delta = -13.0
+		"canyon_heatwave": f_delta = 12.0
+		"mire_fog": f_delta = -1.0
+		"volcanic_ashfall": f_delta = 5.0
+	var n_delta: float = -5.0 if is_night else 0.0
+	var is_sub: bool = bool(climate.get("is_subterranean", false))
+	var damping: float = 0.15 if is_sub else 1.0
+	var lapse: float = 0.0 if is_sub else -0.006 * elevation_m
+	return float(climate.get("base_temp_c", 15.0)) + (s_delta + f_delta + n_delta) * damping + lapse
+
+
+static func _weather_front_metrics(front: String, climate: Dictionary, intensity: float, severity_boost: float, local_roll: float) -> Dictionary:
+	var i: float = clampf(intensity, 0.0, 1.0)
+	var base_wind: float = 2.8 + i * 3.5
+	var base_precip: float = 0.0
+	var base_vis: float = 0.98 - i * 0.04
+	var base_sev: float = 0.0
+	match front:
+		"gentle_rain":
+			base_wind = 4.5 + i * 5.0
+			base_precip = 0.35 + i * 0.40
+			base_vis = 0.80 - i * 0.14
+		"coastal_gale":
+			base_wind = 14.0 + i * 12.0
+			base_precip = 0.55 + i * 0.40
+			base_vis = 0.54 - i * 0.24
+			base_sev = 0.48 + i * 0.34
+		"alpine_blizzard":
+			base_wind = 15.5 + i * 13.5
+			base_precip = 0.65 + i * 0.35
+			base_vis = 0.38 - i * 0.20
+			base_sev = 0.62 + i * 0.32
+		"canyon_heatwave":
+			base_wind = 6.0 + i * 7.5
+			base_precip = 0.02
+			base_vis = 0.84 - i * 0.16
+			base_sev = 0.52 + i * 0.36
+		"mire_fog":
+			base_wind = 2.0 + i * 3.5
+			base_precip = 0.18 + i * 0.26
+			base_vis = 0.34 - i * 0.17
+			base_sev = 0.36 + i * 0.32
+		"volcanic_ashfall":
+			base_wind = 8.5 + i * 10.5
+			base_precip = 0.45 + i * 0.45
+			base_vis = 0.36 - i * 0.19
+			base_sev = 0.58 + i * 0.36
+	var is_sub: bool = bool(climate.get("is_subterranean", false))
+	var moisture: float = float(climate.get("base_moisture_01", 0.5))
+	var wind_speed: float = maxf(0.4, base_wind * float(climate.get("wind_exposure", 1.0)) + (local_roll - 0.5) * 1.6)
+	var precip: float = clampf(base_precip * (0.35 if is_sub else (0.75 + moisture * 0.35)), 0.0, 1.0)
+	var vis: float = clampf(base_vis - (0.08 if severity_boost > 0.0 else 0.0), 0.15, 1.0)
+	var sev: float = clampf(base_sev + severity_boost, 0.0, 1.0) if _weather_front_default_hazard(front) != "none" else 0.0
+	return {"wind_speed_mps": wind_speed, "precipitation_01": precip, "visibility_factor": vis, "hazard_severity_01": sev}
+
+
+static func _weather_effective_hazard(front: String, biome_id: String, season: String, is_night: bool) -> String:
+	if front == "clear_sky":
+		return "hypothermia_cold" if (biome_id == "alpine_frost_ridge" and (season == "deep_winter" or is_night)) else "none"
+	if front == "gentle_rain":
+		return "hypothermia_cold" if (biome_id == "alpine_frost_ridge" or (season == "deep_winter" and is_night)) else "none"
+	return _weather_front_default_hazard(front)
+
+
+static func _weather_seasonal_commodity_mult(season: String, commodity: String) -> float:
+	match season:
+		"high_summer":
+			match commodity:
+				"timber": return 1.06
+				"iron_ore": return 0.96
+				"mithril_ingot": return 0.98
+				"sun_spices": return 1.30
+				"moon_silk": return 0.96
+				"salted_cod": return 1.04
+				"arcane_crystal": return 0.92
+				"highland_wool": return 0.94
+		"harvest_autumn":
+			match commodity:
+				"timber": return 1.18
+				"iron_ore": return 1.08
+				"mithril_ingot": return 1.05
+				"sun_spices": return 1.12
+				"moon_silk": return 1.10
+				"salted_cod": return 1.20
+				"arcane_crystal": return 1.08
+				"highland_wool": return 1.16
+		"deep_winter":
+			match commodity:
+				"timber": return 0.76
+				"iron_ore": return 0.90
+				"mithril_ingot": return 0.96
+				"sun_spices": return 0.62
+				"moon_silk": return 0.68
+				"salted_cod": return 0.78
+				"arcane_crystal": return 1.18
+				"highland_wool": return 0.72
+		_:
+			match commodity:
+				"timber": return 1.16
+				"iron_ore": return 1.04
+				"mithril_ingot": return 1.00
+				"sun_spices": return 0.94
+				"moon_silk": return 1.22
+				"salted_cod": return 1.10
+				"arcane_crystal": return 0.96
+				"highland_wool": return 1.24
+	return 1.0
+
+
+static func _weather_front_commodity_mod(front: String, commodity: String, home_sub_biome: String) -> float:
+	match front:
+		"clear_sky":
+			if commodity == "salted_cod": return 0.06
+			if commodity == "sun_spices": return 0.05
+			return 0.02
+		"gentle_rain":
+			if commodity == "timber": return 0.06
+			if commodity == "moon_silk": return 0.04
+			if commodity == "iron_ore": return -0.04
+			if commodity == "sun_spices": return -0.06
+			return 0.0
+		"coastal_gale":
+			if commodity == "salted_cod": return -0.32
+			if commodity == "timber": return -0.18
+			if commodity == "sun_spices": return -0.16
+			if commodity == "mithril_ingot": return -0.06
+			return -0.12
+		"alpine_blizzard":
+			match commodity:
+				"sun_spices": return -0.32
+				"moon_silk": return -0.30
+				"timber": return -0.24
+				"salted_cod": return -0.22
+				"highland_wool": return -0.20
+				"iron_ore": return -0.16
+				"mithril_ingot": return -0.10
+				"arcane_crystal": return 0.06
+		"canyon_heatwave":
+			match commodity:
+				"sun_spices": return 0.06
+				"highland_wool": return -0.16
+				"iron_ore": return -0.12
+				"salted_cod": return -0.14
+				"timber": return -0.10
+				_: return -0.06
+		"mire_fog":
+			match commodity:
+				"moon_silk": return 0.05
+				"arcane_crystal": return -0.08
+				"salted_cod": return -0.10
+				"sun_spices": return -0.12
+				_: return -0.04
+		"volcanic_ashfall":
+			match commodity:
+				"arcane_crystal":
+					return 0.10 if (home_sub_biome == "cinder_charred_thicket" or home_sub_biome == "amber_canyon_badlands") else 0.02
+				"sun_spices": return -0.34
+				"moon_silk": return -0.32
+				"timber": return -0.26
+				"highland_wool": return -0.22
+				"salted_cod": return -0.20
+				"iron_ore": return -0.10
+				"mithril_ingot": return -0.08
+	return 0.0
+
+
+static func _weather_event_targets_and_front(event_id: String, biome_id: String, season: String) -> String:
+	match event_id:
+		"cinder_cult_ritual_surge":
+			if biome_id in ["cinder_charred_thicket", "amber_canyon_badlands", "highland_windswept_larch", "steppe_windgrass_plateau"]:
+				return "volcanic_ashfall"
+		"sunken_bell_mist_procession":
+			if biome_id in ["mistfen_willow_mire", "coastal_saltmarsh_harbor"]:
+				return "mire_fog"
+		"side_well_deep_breach":
+			if biome_id == "deepwell_salt_karst_darkriver":
+				return "volcanic_ashfall"
+			if biome_id == "underdark_mycelium_cavern":
+				return "mire_fog"
+		"apex_beast_territory_hunt":
+			if biome_id in ["alpine_frost_ridge", "highland_windswept_larch"]:
+				return "alpine_blizzard" if (biome_id == "alpine_frost_ridge" or season == "deep_winter") else "coastal_gale"
+		"warband_raid_march":
+			if biome_id in ["steppe_windgrass_plateau", "highland_windswept_larch", "ancient_dense_pinewood"]:
+				return "alpine_blizzard" if season == "deep_winter" else "coastal_gale"
+		"caravan_ambush":
+			if biome_id in ["dawncrest_alluvial_farmland", "ancient_dense_pinewood", "steppe_windgrass_plateau"]:
+				return "mire_fog"
+		"wayfarer_merchant_bivouac":
+			if biome_id in ["dawncrest_alluvial_farmland", "birch_sunlit_grove"]:
+				return "clear_sky"
+	return ""
+
+
+static func _weather_select_front(biome_id: String, climate: Dictionary, season: String, intensity: float, local_roll: float, synoptic_wave: float) -> String:
+	if bool(climate.get("is_subterranean", false)):
+		return "mire_fog" if (intensity >= 0.62 or float(climate.get("base_moisture_01", 0.5)) * local_roll >= 0.45) else "clear_sky"
+	match biome_id:
+		"alpine_frost_ridge":
+			return "alpine_blizzard" if (season == "deep_winter" or intensity >= 0.56) else ("coastal_gale" if intensity >= 0.36 else "clear_sky")
+		"cinder_charred_thicket":
+			if intensity >= 0.60 or (season == "harvest_autumn" and local_roll >= 0.52):
+				return "volcanic_ashfall"
+			if season == "high_summer" and synoptic_wave >= 0.42:
+				return "canyon_heatwave"
+			return "volcanic_ashfall" if local_roll >= 0.78 else "clear_sky"
+		"amber_canyon_badlands":
+			if season == "high_summer" or (season != "deep_winter" and local_roll >= 0.48):
+				return "canyon_heatwave"
+			if intensity >= 0.68:
+				return "coastal_gale"
+			return "gentle_rain" if (intensity >= 0.55 and local_roll < 0.25) else "clear_sky"
+		"mistfen_willow_mire":
+			if intensity >= 0.78:
+				return "coastal_gale"
+			if local_roll >= 0.30 or season == "harvest_autumn":
+				return "mire_fog"
+			return "gentle_rain" if intensity >= 0.44 else "mire_fog"
+		"coastal_saltmarsh_harbor":
+			if intensity >= 0.64:
+				return "coastal_gale"
+			if season == "deep_winter" and intensity >= 0.52:
+				return "alpine_blizzard"
+			if intensity >= 0.42:
+				return "gentle_rain"
+			return "mire_fog" if local_roll >= 0.66 else "clear_sky"
+		"highland_windswept_larch":
+			if season == "deep_winter" and intensity >= 0.48:
+				return "alpine_blizzard"
+			if intensity >= 0.62:
+				return "coastal_gale"
+			return "gentle_rain" if intensity >= 0.44 else "clear_sky"
+		"steppe_windgrass_plateau":
+			if season == "deep_winter" and intensity >= 0.58:
+				return "alpine_blizzard"
+			if season == "high_summer" and local_roll >= 0.55:
+				return "canyon_heatwave"
+			if intensity >= 0.62:
+				return "coastal_gale"
+			return "gentle_rain" if intensity >= 0.48 else "clear_sky"
+		"ancient_dense_pinewood":
+			if season == "deep_winter" and intensity >= 0.50:
+				return "alpine_blizzard"
+			if intensity >= 0.58:
+				return "gentle_rain"
+			return "mire_fog" if local_roll >= 0.70 else "clear_sky"
+		_:
+			if season == "deep_winter" and intensity >= 0.68:
+				return "alpine_blizzard"
+			if intensity >= 0.76:
+				return "coastal_gale"
+			if intensity >= 0.50 or (season == "spring_bloom" and local_roll >= 0.52):
+				return "gentle_rain"
+			return "mire_fog" if (season == "harvest_autumn" and local_roll >= 0.72) else "clear_sky"
+
+
+func forecast_regional_weather_front(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	for opt_k: String in ["active_event", "active_event_sub_biome_id"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	if payload.has("storm_intensity_bias_01") and payload["storm_intensity_bias_01"] == null:
+		payload.erase("storm_intensity_bias_01")
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("forecast_regional_weather_front_json"):
+		var raw_res: String = str(agent.call("forecast_regional_weather_front_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_forecast_regional_weather_front(payload)
+
+
+func _fallback_forecast_regional_weather_front(payload: Dictionary) -> Dictionary:
+	var climates: Dictionary = _weather_sub_biome_climates()
+	var biome_ids: Array = climates.keys()
+	biome_ids.sort()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var start_day: int = maxi(0, int(payload.get("day_index", 0)))
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var active_event: String = str(payload.get("active_event", "")).strip_edges().to_lower() if payload.has("active_event") else ""
+	var explicit_biome: String = str(payload.get("active_event_sub_biome_id", "")).strip_edges().to_lower() if payload.has("active_event_sub_biome_id") else ""
+	var has_bias: bool = payload.has("storm_intensity_bias_01")
+	var bias_v: float = clampf(float(payload.get("storm_intensity_bias_01", 0.5)), 0.0, 1.0)
+	var days: Array = []
+	for offset: int in range(3):
+		var day_idx: int = start_day + offset
+		var base_wave: float = float(_faction_stable_hash(world_seed, day_idx, "syn:" + season) % 10000) / 10000.0
+		var cycle_wave: float = sin(float(day_idx) * 0.62) * 0.14 + 0.50
+		var wave: float = clampf(base_wave * 0.68 + cycle_wave * 0.32, 0.0, 1.0)
+		if has_bias:
+			wave = clampf(wave * 0.45 + bias_v * 0.55, 0.0, 1.0)
+		var pressure_hpa: float = snappedf(1030.0 - wave * 56.0, 0.01)
+		var front_counts: Dictionary = {}
+		var biomes_out: Array = []
+		for bid_v: Variant in biome_ids:
+			var bid: String = str(bid_v)
+			var climate: Dictionary = climates[bid] as Dictionary
+			var local_roll: float = float(_faction_stable_hash(world_seed, day_idx, "wx:%s:%s" % [season, bid]) % 10000) / 10000.0
+			var local_intensity: float = clampf(wave * 0.62 + local_roll * 0.38, 0.0, 1.0)
+			var front: String = _weather_select_front(bid, climate, season, local_intensity, local_roll, wave)
+			var overridden: bool = false
+			if not active_event.is_empty():
+				var ev_front: String = _weather_event_targets_and_front(active_event, bid, season)
+				if ev_front.is_empty() and bid == explicit_biome:
+					ev_front = "volcanic_ashfall" if active_event == "cinder_cult_ritual_surge" else ("mire_fog" if active_event == "sunken_bell_mist_procession" else ("clear_sky" if active_event == "wayfarer_merchant_bivouac" else "coastal_gale"))
+				if not ev_front.is_empty():
+					front = ev_front
+					overridden = true
+			var sev_boost: float = 0.22 if (overridden and _weather_front_default_hazard(front) != "none") else 0.0
+			var metrics: Dictionary = _weather_front_metrics(front, climate, local_intensity, sev_boost, local_roll)
+			var hazard: String = _weather_effective_hazard(front, bid, season, false)
+			var temp_c: float = _weather_ambient_temp_c(climate, season, front, false, 0.0)
+			front_counts[front] = int(front_counts.get(front, 0)) + 1
+			biomes_out.append({
+				"sub_biome_id": bid,
+				"day_index": day_idx,
+				"front": front,
+				"society_weather": _weather_front_to_society_weather(front),
+				"hazard_kind": hazard,
+				"hazard_severity_01": snappedf(float(metrics["hazard_severity_01"]), 0.0001) if hazard != "none" else 0.0,
+				"wind_speed_mps": snappedf(float(metrics["wind_speed_mps"]), 0.01),
+				"precipitation_01": snappedf(float(metrics["precipitation_01"]), 0.0001),
+				"visibility_factor": snappedf(float(metrics["visibility_factor"]), 0.0001),
+				"ambient_temp_c": snappedf(temp_c, 0.01),
+				"is_ashfall_overlay": front == "volcanic_ashfall",
+				"is_foggy_overlay": front == "mire_fog",
+				"event_overridden": overridden,
+			})
+		var dom_front: String = "clear_sky"
+		var dom_count: int = 0
+		var fc_keys: Array = front_counts.keys()
+		fc_keys.sort()
+		for fk_v: Variant in fc_keys:
+			var fk: String = str(fk_v)
+			if int(front_counts[fk]) > dom_count:
+				dom_count = int(front_counts[fk])
+				dom_front = fk
+		days.append({
+			"day_offset": offset,
+			"day_index": day_idx,
+			"synoptic_pressure_hpa": pressure_hpa,
+			"front_wave_01": snappedf(wave, 0.0001),
+			"dominant_front": dom_front,
+			"biomes": biomes_out,
+		})
+	var day0: Dictionary = days[0] as Dictionary
+	var severe_cnt: int = 0
+	for bv: Variant in (day0["biomes"] as Array):
+		if str((bv as Dictionary).get("hazard_kind", "none")) != "none":
+			severe_cnt += 1
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"start_day_index": start_day,
+		"horizon_days": 3,
+		"sub_biome_count": biome_ids.size(),
+		"season": season,
+		"active_event": active_event if not active_event.is_empty() else null,
+		"regional_pressure_hpa": float(day0["synoptic_pressure_hpa"]),
+		"dominant_front": str(day0["dominant_front"]),
+		"severe_front_biome_count": severe_cnt,
+		"days": days,
+	}
+
+
+func evaluate_environmental_hazard_and_shelter(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("sub_biome_id") or str(payload.get("sub_biome_id", "")).strip_edges().is_empty():
+		payload["sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "dawncrest_alluvial_farmland"
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	payload["weather_front"] = _weather_normalize_front(payload.get("weather_front", "clear_sky"))
+	payload["shelter"] = _weather_normalize_shelter(payload.get("shelter", "open_wilderness"))
+	if not payload.has("exposure_minutes"):
+		payload["exposure_minutes"] = 30.0
+	for opt_k: String in ["hazard_kind", "mantle_kind", "active_event"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	for num_k: String in ["wind_speed_mps", "precipitation_01", "visibility_factor"]:
+		if payload.has(num_k) and payload[num_k] == null:
+			payload.erase(num_k)
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("evaluate_environmental_hazard_and_shelter_json"):
+		var raw_res: String = str(agent.call("evaluate_environmental_hazard_and_shelter_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_evaluate_environmental_hazard_and_shelter(payload)
+
+
+func _fallback_evaluate_environmental_hazard_and_shelter(payload: Dictionary) -> Dictionary:
+	var climates: Dictionary = _weather_sub_biome_climates()
+	var bid: String = str(payload.get("sub_biome_id", "dawncrest_alluvial_farmland")).strip_edges().to_lower()
+	if not climates.has(bid):
+		bid = "dawncrest_alluvial_farmland"
+	var climate: Dictionary = climates[bid] as Dictionary
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var front: String = _weather_normalize_front(payload.get("weather_front", "clear_sky"))
+	var shelter: String = _weather_normalize_shelter(payload.get("shelter", "open_wilderness"))
+	var is_night: bool = bool(payload.get("is_night", false))
+	var elevation_m: float = clampf(float(payload.get("elevation_m", 0.0)), 0.0, 4000.0)
+	var lantern_lit: bool = bool(payload.get("lantern_lit", false))
+	var mantle_equipped: bool = bool(payload.get("mantle_equipped", false))
+	var mantle_tag: String = str(payload.get("mantle_kind", "")).strip_edges().to_lower()
+	var gear_insulation: float = clampf(float(payload.get("gear_insulation_01", 0.0)), 0.0, 1.0)
+	var near_hearth: bool = bool(payload.get("near_hearth_or_fire", false))
+	var wet: float = clampf(float(payload.get("wet_factor_01", 0.0)), 0.0, 1.0)
+	var exposure_min: float = clampf(float(payload.get("exposure_minutes", 30.0)), 0.0, 1440.0)
+	var has_event: bool = payload.has("active_event") and payload["active_event"] != null and not str(payload["active_event"]).strip_edges().is_empty()
+	var ambient_temp: float = _weather_ambient_temp_c(climate, season, front, is_night, elevation_m)
+	var def_metrics: Dictionary = _weather_front_metrics(front, climate, 0.65, 0.14 if has_event else 0.0, 0.50)
+	var wind_speed: float = clampf(float(payload.get("wind_speed_mps", def_metrics["wind_speed_mps"])), 0.0, 60.0)
+	var precip: float = clampf(float(payload.get("precipitation_01", def_metrics["precipitation_01"])), 0.0, 1.0)
+	var base_vis: float = clampf(float(payload.get("visibility_factor", def_metrics["visibility_factor"])), 0.15, 1.0)
+	var hazard: String = str(payload.get("hazard_kind", "")).strip_edges().to_lower() if payload.has("hazard_kind") else ""
+	if not (hazard in ["none", "hypothermia_cold", "desert_heatstroke", "ash_choke", "gale_visibility", "mire_miasma"]):
+		hazard = _weather_effective_hazard(front, bid, season, is_night)
+	var raw_sev: float = 0.0
+	if hazard != "none":
+		var dur_f: float = clampf(0.80 + (exposure_min / 90.0) * 0.22, 0.72, 1.15)
+		var ev_boost: float = 0.10 if has_event else 0.0
+		var night_boost: float = 0.08 if is_night else 0.0
+		var base_s: float = 0.0
+		match hazard:
+			"hypothermia_cold":
+				base_s = 0.22 + clampf((8.0 - ambient_temp) / 30.0, 0.0, 1.0) * 0.56 + clampf(wind_speed / 28.0, 0.0, 1.0) * 0.24 + wet * 0.22 + night_boost
+			"desert_heatstroke":
+				base_s = 0.24 + clampf((ambient_temp - 26.0) / 22.0, 0.0, 1.0) * 0.62 + (-0.18 if is_night else 0.14)
+			"ash_choke":
+				base_s = 0.26 + precip * 0.42 + (1.0 - base_vis) * 0.36 + clampf(wind_speed / 30.0, 0.0, 1.0) * 0.12
+			"gale_visibility":
+				base_s = 0.18 + clampf(wind_speed / 26.0, 0.0, 1.0) * 0.50 + (1.0 - base_vis) * 0.38 + night_boost * 0.75
+			"mire_miasma":
+				base_s = 0.20 + (1.0 - base_vis) * 0.42 + precip * 0.22 + night_boost * 1.10
+		raw_sev = clampf((base_s + ev_boost) * dur_f, 0.0, 1.0)
+	var shelter_relief: float = _weather_shelter_relief(shelter, hazard)
+	var after_shelter: float = raw_sev * (1.0 - shelter_relief)
+	var lantern_bonus: float = 0.0
+	if lantern_lit and hazard != "none":
+		var base_l: float = 0.14 if hazard == "hypothermia_cold" else (0.34 if hazard == "gale_visibility" else (0.24 if hazard == "mire_miasma" else (0.16 if hazard == "ash_choke" else 0.04)))
+		lantern_bonus = clampf(base_l * (1.15 if is_night else 1.0), 0.0, 0.45)
+	var after_lantern: float = after_shelter * (1.0 - lantern_bonus)
+	var mantle_bonus: float = 0.0
+	if hazard != "none":
+		var m_base: float = 0.0
+		var m_syn: float = 0.0
+		if mantle_equipped:
+			match hazard:
+				"hypothermia_cold":
+					m_base = 0.36
+					if mantle_tag.contains("frost") or mantle_tag.contains("fur") or mantle_tag.contains("wool"): m_syn = 0.18
+				"ash_choke":
+					m_base = 0.32
+					if mantle_tag.contains("ash") or mantle_tag.contains("cinder") or mantle_tag.contains("veil"): m_syn = 0.20
+				"desert_heatstroke":
+					m_base = 0.30
+					if mantle_tag.contains("sun") or mantle_tag.contains("linen") or mantle_tag.contains("sand"): m_syn = 0.18
+				"mire_miasma":
+					m_base = 0.26
+					if mantle_tag.contains("mire") or mantle_tag.contains("wax") or mantle_tag.contains("moss"): m_syn = 0.16
+				"gale_visibility":
+					m_base = 0.22
+					if mantle_tag.contains("gale") or mantle_tag.contains("storm") or mantle_tag.contains("wool"): m_syn = 0.14
+		mantle_bonus = clampf(m_base + m_syn + gear_insulation * 0.25, 0.0, 0.72)
+	var after_mantle: float = after_lantern * (1.0 - mantle_bonus)
+	var hearth_bonus: float = 0.0
+	if near_hearth and hazard != "none":
+		match hazard:
+			"hypothermia_cold": hearth_bonus = 0.30
+			"mire_miasma": hearth_bonus = 0.16
+			"gale_visibility": hearth_bonus = 0.12
+			"ash_choke": hearth_bonus = 0.06
+	var eff_sev: float = snappedf(clampf(after_mantle * (1.0 - hearth_bonus), 0.0, 1.0), 0.0001)
+	var comfort: float = 20.0
+	var stab: float = _weather_shelter_thermal_stab(shelter)
+	var eff_temp: float = ambient_temp + (comfort - ambient_temp) * stab
+	if mantle_equipped:
+		if eff_temp < comfort:
+			eff_temp += (comfort - eff_temp) * 0.25
+		elif hazard == "desert_heatstroke":
+			eff_temp -= (eff_temp - comfort) * 0.22
+	if gear_insulation > 0.0 and eff_temp < comfort:
+		eff_temp += (comfort - eff_temp) * gear_insulation * 0.20
+	if near_hearth and eff_temp < comfort + 2.0:
+		eff_temp += 8.0 * (1.0 - stab * 0.45)
+	if lantern_lit and eff_temp < comfort:
+		eff_temp += 1.5
+	eff_temp = clampf(eff_temp, -45.0, 58.0)
+	var vis_out: float = snappedf(clampf(base_vis + ((0.26 if is_night else 0.16) if lantern_lit else 0.0) + shelter_relief * 0.22, 0.15, 1.0), 0.0001)
+	var stamina_mul: float = snappedf(clampf(1.0 + eff_sev * 1.65 + (0.20 if (wind_speed > 12.0 and shelter == "open_wilderness") else 0.0), 1.0, 2.85), 0.0001)
+	var chip: float = snappedf((eff_sev - 0.55) * 20.0, 0.01) if eff_sev >= 0.55 else 0.0
+	var hypo_risk: float = eff_sev if hazard == "hypothermia_cold" else (snappedf(clampf((2.0 - eff_temp) / 28.0, 0.0, 1.0) * (1.0 - shelter_relief), 0.0001) if eff_temp < 2.0 else 0.0)
+	var heat_risk: float = eff_sev if hazard == "desert_heatstroke" else (snappedf(clampf((eff_temp - 33.0) / 18.0, 0.0, 1.0) * (1.0 - shelter_relief), 0.0001) if eff_temp > 33.0 else 0.0)
+	var choke_risk: float = eff_sev if (hazard == "ash_choke" or hazard == "mire_miasma") else 0.0
+	var is_safe: bool = (hazard == "none") or (eff_sev <= 0.18)
+	var rating: String = "sheltered" if is_safe else ("tolerable" if eff_sev < 0.35 else ("straining" if eff_sev < 0.55 else ("severe" if eff_sev < 0.80 else "lethal")))
+	var mits: Array[String] = []
+	if shelter != "open_wilderness":
+		mits.append("shelter_" + shelter)
+	if lantern_lit:
+		mits.append("offhand_lantern")
+	if mantle_equipped:
+		mits.append("cultural_mantle")
+		if not mantle_tag.is_empty():
+			mits.append("mantle_tag_" + mantle_tag)
+	if gear_insulation > 0.01:
+		mits.append("insulated_gear")
+	if near_hearth:
+		mits.append("hearth_fire_warmth")
+	mits.sort()
+	var note: String = "Conditions are mild; travel freely." if hazard == "none" else (("Refuge shields against " + hazard.replace("_", " ") + ".") if is_safe else (("Severe " + hazard.replace("_", " ") + ": seek roadside waystation or town inn hearth.") if eff_sev >= 0.55 else ("Active " + hazard.replace("_", " ") + ": keep mantle equipped and lantern ready.")))
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"sub_biome_id": bid,
+		"season": season,
+		"weather_front": front,
+		"society_weather": _weather_front_to_society_weather(front),
+		"hazard_kind": hazard,
+		"shelter": shelter,
+		"ambient_temp_c": snappedf(ambient_temp, 0.01),
+		"effective_temp_c": snappedf(eff_temp, 0.01),
+		"raw_hazard_severity_01": snappedf(raw_sev, 0.0001),
+		"shelter_relief_01": snappedf(shelter_relief, 0.0001),
+		"lantern_bonus_01": snappedf(lantern_bonus, 0.0001),
+		"mantle_bonus_01": snappedf(mantle_bonus, 0.0001),
+		"hearth_bonus_01": snappedf(hearth_bonus, 0.0001),
+		"effective_hazard_severity_01": eff_sev,
+		"stamina_drain_multiplier": stamina_mul,
+		"visibility_factor": vis_out,
+		"health_chip_per_min": chip,
+		"hypothermia_risk_01": hypo_risk,
+		"heatstroke_risk_01": heat_risk,
+		"choke_miasma_risk_01": choke_risk,
+		"shelter_recommended": eff_sev >= 0.35,
+		"is_safe_refuge": is_safe,
+		"comfort_rating": rating,
+		"active_mitigations": mits,
+		"survival_note": note,
+	}
+
+
+func compute_seasonal_harvest_yields(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	if not payload.has("day_index"):
+		payload["day_index"] = 0
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	for opt_k: String in ["active_event", "weather_front_override"]:
+		if payload.has(opt_k) and (payload[opt_k] == null or str(payload[opt_k]).strip_edges().is_empty()):
+			payload.erase(opt_k)
+	if payload.has("weather_front_override"):
+		payload["weather_front_override"] = _weather_normalize_front(payload["weather_front_override"])
+	if not payload.has("biome_weather_overrides") or not (payload["biome_weather_overrides"] is Dictionary):
+		payload["biome_weather_overrides"] = {}
+	if not payload.has("polity_soil_quality_bias") or not (payload["polity_soil_quality_bias"] is Dictionary):
+		payload["polity_soil_quality_bias"] = {}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("compute_seasonal_harvest_yields_json"):
+		var raw_res: String = str(agent.call("compute_seasonal_harvest_yields_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_compute_seasonal_harvest_yields(payload)
+
+
+func _fallback_compute_seasonal_harvest_yields(payload: Dictionary) -> Dictionary:
+	var polities: Dictionary = _faction_economy_polities()
+	var commodities: Dictionary = _faction_economy_commodities()
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var day_index: int = maxi(0, int(payload.get("day_index", 0)))
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var forecast: Dictionary = _fallback_forecast_regional_weather_front({
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"season": season,
+		"active_event": payload.get("active_event", null),
+	})
+	var day0_fronts: Dictionary = {}
+	for bv: Variant in (((forecast["days"] as Array)[0] as Dictionary)["biomes"] as Array):
+		var b: Dictionary = bv as Dictionary
+		day0_fronts[str(b["sub_biome_id"])] = str(b["front"])
+	var biome_ov: Dictionary = {}
+	for bk: Variant in (payload.get("biome_weather_overrides", {}) as Dictionary).keys():
+		biome_ov[str(bk).strip_edges().to_lower()] = _weather_normalize_front((payload["biome_weather_overrides"] as Dictionary)[bk])
+	var soil_bias_map: Dictionary = {}
+	for sk: Variant in (payload.get("polity_soil_quality_bias", {}) as Dictionary).keys():
+		soil_bias_map[str(sk).strip_edges().to_lower()] = clampf(float((payload["polity_soil_quality_bias"] as Dictionary)[sk]), -0.25, 0.25)
+	var global_override: String = _weather_normalize_front(payload["weather_front_override"]) if payload.has("weather_front_override") else ""
+	var pids: Array = polities.keys()
+	pids.sort()
+	var cids: Array = commodities.keys()
+	cids.sort()
+	var polities_out: Array = []
+	var comm_sums: Dictionary = {}
+	var rec_ratios: Dictionary = {}
+	for pid_v: Variant in pids:
+		var pid: String = str(pid_v)
+		var prof: Dictionary = polities[pid] as Dictionary
+		var home_biome: String = str(prof["home_sub_biome"])
+		var front: String = str(biome_ov[home_biome]) if biome_ov.has(home_biome) else (global_override if not global_override.is_empty() else str(day0_fronts.get(home_biome, "clear_sky")))
+		var soil_b: float = float(soil_bias_map.get(pid, 0.0))
+		var p_yields: Array = []
+		var p_ratios: Dictionary = {}
+		var p_sum: float = 0.0
+		for comm_v: Variant in cids:
+			var comm: String = str(comm_v)
+			var is_surplus: bool = (prof["surplus"] as Array).has(comm)
+			var is_import: bool = (prof["imports"] as Array).has(comm)
+			var base_s: float = _weather_seasonal_commodity_mult(season, comm)
+			var wx_mod: float = _weather_front_commodity_mod(front, comm, home_biome)
+			var spec_b: float = 0.14 if is_surplus else (-0.08 if is_import else 0.0)
+			var jitter: float = ((float(_faction_stable_hash(world_seed, day_index, "hrv:%s:%s" % [pid, comm]) % 1000) / 1000.0) - 0.5) * 0.12
+			var mul: float = snappedf(clampf(base_s + wx_mod + spec_b + soil_b + jitter, 0.45, 1.65), 0.0001)
+			var grade: String = "blighted" if mul < 0.65 else ("poor" if mul < 0.85 else ("normal" if mul <= 1.15 else ("abundant" if mul <= 1.38 else "bumper")))
+			var wnote: String = ("Favorable front boosts " + comm + " output") if wx_mod > 0.04 else (("Severe front reduces " + comm + " yield") if wx_mod < -0.18 else (("Front slows " + comm + " harvest") if wx_mod < -0.02 else ("Front leaves " + comm + " output steady")))
+			comm_sums[comm] = float(comm_sums.get(comm, 0.0)) + mul
+			p_sum += mul
+			p_ratios[comm] = mul
+			p_yields.append({
+				"commodity": comm,
+				"is_home_surplus": is_surplus,
+				"base_seasonal_multiplier": snappedf(base_s, 0.0001),
+				"weather_modifier": snappedf(wx_mod, 0.0001),
+				"polity_specialty_bonus": snappedf(spec_b, 0.0001),
+				"yield_multiplier": mul,
+				"stock_ratio_hint": mul,
+				"harvest_grade": grade,
+				"weather_impact_note": wnote,
+			})
+		rec_ratios[pid] = p_ratios
+		polities_out.append({
+			"polity_id": pid,
+			"home_sub_biome": home_biome,
+			"active_front": front,
+			"society_weather": _weather_front_to_society_weather(front),
+			"yields": p_yields,
+			"polity_average_multiplier": snappedf(p_sum / float(maxi(1, cids.size())), 0.0001),
+		})
+	var global_avgs: Dictionary = {}
+	var scarce: Array[String] = []
+	var bumper: Array[String] = []
+	for comm_v: Variant in cids:
+		var comm: String = str(comm_v)
+		var avg: float = snappedf(float(comm_sums.get(comm, 0.0)) / float(maxi(1, pids.size())), 0.0001)
+		global_avgs[comm] = avg
+		if avg < 0.85:
+			scarce.append(comm)
+		elif avg > 1.15:
+			bumper.append(comm)
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"world_seed": world_seed,
+		"day_index": day_index,
+		"season": season,
+		"active_event": payload.get("active_event", null),
+		"polities": polities_out,
+		"commodity_global_averages": global_avgs,
+		"recommended_stock_ratios": rec_ratios,
+		"scarce_commodities": scarce,
+		"bumper_commodities": bumper,
+	}
+
+
+func solve_seasonal_trade_route_prices(request: Dictionary = {}) -> Dictionary:
+	var season: String = _weather_normalize_season(request.get("season", "spring_bloom"))
+	var forecast_req: Dictionary = {
+		"world_seed": maxi(0, int(request.get("world_seed", int(_context.world_seed) if _context != null else 0))),
+		"day_index": maxi(0, int(request.get("day_index", 0))),
+		"season": season,
+	}
+	var harvest_req: Dictionary = forecast_req.duplicate(true)
+	if request.has("active_event") and request["active_event"] != null and not str(request["active_event"]).strip_edges().is_empty():
+		forecast_req["active_event"] = request["active_event"]
+		harvest_req["active_event"] = request["active_event"]
+	for opt_k: String in ["weather_front_override", "biome_weather_overrides", "polity_soil_quality_bias"]:
+		if request.has(opt_k):
+			harvest_req[opt_k] = request[opt_k]
+	var forecast: Dictionary = forecast_regional_weather_front(forecast_req)
+	var harvest: Dictionary = compute_seasonal_harvest_yields(harvest_req)
+	var trade_req: Dictionary = request.duplicate(true)
+	for wx_only_k: String in ["season", "weather_front_override", "biome_weather_overrides", "polity_soil_quality_bias", "active_event"]:
+		trade_req.erase(wx_only_k)
+	if not trade_req.has("local_stock_ratios") or not (trade_req["local_stock_ratios"] is Dictionary) or (trade_req["local_stock_ratios"] as Dictionary).is_empty():
+		trade_req["local_stock_ratios"] = (harvest.get("recommended_stock_ratios", {}) as Dictionary).duplicate(true)
+	if not trade_req.has("weather") and not trade_req.has("weather_id"):
+		var dom_front: String = str(forecast.get("dominant_front", "clear_sky"))
+		trade_req["weather"] = _weather_front_to_society_weather(dom_front)
+		trade_req["is_ashfall"] = bool(trade_req.get("is_ashfall", false)) or (dom_front == "volcanic_ashfall")
+		trade_req["is_foggy"] = bool(trade_req.get("is_foggy", false)) or (dom_front == "mire_fog")
+	var priced: Dictionary = solve_trade_route_prices(trade_req)
+	priced["season"] = season
+	priced["recommended_stock_ratios"] = (harvest.get("recommended_stock_ratios", {}) as Dictionary).duplicate(true)
+	priced["weather_forecast_dominant_front"] = str(forecast.get("dominant_front", "clear_sky"))
+	priced["seasonal_harvest_snapshot"] = harvest
+	return priced
+
+
+func unregister_monster_camp(camp_id: String) -> bool:
+	return _monster_camps.erase(camp_id.strip_edges())
+
+
+func get_monster_camps() -> Dictionary:
+	return _monster_camps.duplicate(true)
+
+
+func get_monster_camp_state(camp_id: String) -> Dictionary:
+	if not _monster_camps.has(camp_id):
+		return {}
+	return (_monster_camps[camp_id] as Dictionary).duplicate(true)
+
+
+func get_active_camp_raid_pressures() -> Array[Dictionary]:
+	return _active_camp_raid_pressures.duplicate(true)
+
+
+func trigger_camp_intruder_sighting(camp_id: String, spotter_role: String, intruder_pos: Vector3,
+		suspicion_01: float = 0.85) -> Dictionary:
+	if not _monster_camps.has(camp_id):
+		return {"ok": false, "reason": "unknown_camp"}
+	var camp: Dictionary = _monster_camps[camp_id] as Dictionary
+	var prev_state: String = str(camp.get("state", "calm_routine"))
+	var susp: float = clampf(suspicion_01, 0.0, 1.0)
+	camp["suspicion_01"] = maxf(float(camp.get("suspicion_01", 0.0)), susp)
+	camp["state_timer_s"] = 0.0
+
+	var woke_dozers: int = 0
+	var rallied_count: int = 0
+	var is_alarm_role: bool = spotter_role in ["lookout", "horn_blower", "drummer", "alpha"]
+	var center: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+	var alarm_r: float = float(camp.get("alarm_radius_m", 46.0))
+	var roster: Array = camp.get("roster", []) as Array
+
+	for m_v: Variant in roster:
+		if not (m_v is Dictionary):
+			continue
+		var m: Dictionary = m_v as Dictionary
+		if bool(m.get("is_dozing", false)):
+			m["is_dozing"] = false
+			woke_dozers += 1
+
+	var triggered_horn: bool = false
+	var sp_signal: String = str(camp.get("species_signal_clip", "blow_alarm_horn"))
+	var sp_engage: String = str(camp.get("species_engage_clip", "attack"))
+	if is_alarm_role and not bool(camp.get("alarm_propagated", false)) and susp >= 0.40:
+		camp["state"] = "horn_alarm_rally"
+		camp["alert_level"] = 2
+		camp["alarm_propagated"] = true
+		camp["elapsed_alarm_s"] = 0.0
+		camp["last_intruder_pos"] = intruder_pos
+		triggered_horn = true
+		for m_v: Variant in roster:
+			if not (m_v is Dictionary):
+				continue
+			var m: Dictionary = m_v as Dictionary
+			var mp: Vector3 = m.get("pos", center) as Vector3
+			if mp.distance_to(center) <= alarm_r:
+				m["alerted"] = true
+				m["distracted_by_bait"] = false
+				var is_spotter: bool = str(m.get("role", "")) == spotter_role
+				var rust_dec: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"threat_level01": susp,
+					"camp_alert_level": 0 if is_spotter else 2,
+					"has_horn": is_spotter,
+					"is_lookout": is_spotter,
+					"is_unarmed": not is_spotter,
+					"has_weapon_rack_nearby": not is_spotter,
+					"camp_alarmed": not is_spotter,
+					"target_distance_m": mp.distance_to(intruder_pos),
+				})
+				m["intent"] = str(rust_dec.get("intent", "blow_alarm_horn" if is_spotter else "grab_weapon_rack")) if bool(rust_dec.get("ok", false)) else ("blow_alarm_horn" if is_spotter else "grab_weapon_rack")
+				m["species_clip"] = sp_signal if is_spotter else str(rust_dec.get("species_clip", sp_engage))
+				rallied_count += 1
+		if _context != null:
+			_context.emit_domain_event(&"society.camp_horn_alarm", {
+				"camp_id": camp_id,
+				"spotter_role": spotter_role,
+				"species_signal_clip": sp_signal,
+				"rallied_count": rallied_count,
+				"alarm_radius_m": alarm_r,
+				"intruder_pos": [intruder_pos.x, intruder_pos.y, intruder_pos.z],
+			}, _last_tick)
+	elif susp >= 0.80:
+		camp["state"] = "coordinated_engage"
+		camp["alert_level"] = 3
+		camp["last_intruder_pos"] = intruder_pos
+		for m_v: Variant in roster:
+			if m_v is Dictionary:
+				var m: Dictionary = m_v as Dictionary
+				var mp: Vector3 = m.get("pos", center) as Vector3
+				m["alerted"] = true
+				var rust_eng: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"threat_level01": susp,
+					"camp_alert_level": 3,
+					"camp_alarmed": true,
+					"target_distance_m": mp.distance_to(intruder_pos),
+				})
+				m["intent"] = str(rust_eng.get("intent", "point_and_taunt")) if bool(rust_eng.get("ok", false)) else "point_and_taunt"
+				m["species_clip"] = str(rust_eng.get("species_clip", sp_engage))
+				rallied_count += 1
+	elif susp >= 0.25 and prev_state == "calm_routine":
+		camp["state"] = "curious_investigate"
+		camp["alert_level"] = 1
+
+	return {
+		"ok": true,
+		"camp_id": camp_id,
+		"prev_state": prev_state,
+		"state": str(camp["state"]),
+		"species_signal_clip": sp_signal,
+		"horn_alarm_triggered": triggered_horn,
+		"woke_dozers": woke_dozers,
+		"rallied_count": rallied_count,
+	}
+
+
+func drop_camp_food_bait(bait_pos: Vector3, bait_item_id: String = "roast_meat") -> Dictionary:
+	var lured_camps: Array[String] = []
+	var lured_actors: int = 0
+	for cid_v: Variant in _monster_camps.keys():
+		var cid: String = str(cid_v)
+		var camp: Dictionary = _monster_camps[cid] as Dictionary
+		if int(camp.get("alert_level", 0)) >= 2:
+			continue
+		var center: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+		var fire_pos: Vector3 = camp.get("campfire_pos", center) as Vector3
+		if minf(center.distance_to(bait_pos), fire_pos.distance_to(bait_pos)) > CAMP_BAIT_RADIUS_M + 18.0:
+			continue
+		var camp_hit: bool = false
+		for m_v: Variant in (camp.get("roster", []) as Array):
+			if not (m_v is Dictionary):
+				continue
+			var m: Dictionary = m_v as Dictionary
+			var mp: Vector3 = m.get("pos", center) as Vector3
+			if mp.distance_to(bait_pos) <= CAMP_BAIT_RADIUS_M + 12.0:
+				m["distracted_by_bait"] = true
+				m["is_dozing"] = false
+				var rust_bait: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"bait_food_nearby": true,
+					"hunger01": 0.80,
+					"threat_level01": 0.05,
+				})
+				m["intent"] = str(rust_bait.get("intent", "inspect_bait_food")) if bool(rust_bait.get("ok", false)) else "inspect_bait_food"
+				lured_actors += 1
+				camp_hit = true
+		if camp_hit:
+			camp["bait_active"] = true
+			camp["bait_pos"] = bait_pos
+			camp["state"] = "curious_investigate"
+			camp["alert_level"] = 1
+			camp["state_timer_s"] = 0.0
+			lured_camps.append(cid)
+			if _context != null:
+				_context.emit_domain_event(&"society.camp_bait_distracted", {
+					"camp_id": cid,
+					"bait_item_id": bait_item_id,
+					"lured_actors": lured_actors,
+				}, _last_tick)
+	return {"ok": true, "lured_camps": lured_camps, "lured_actors": lured_actors}
+
+
+func report_camp_casualty_or_victory(camp_id: String, remaining_allies: int,
+		leader_hp_ratio01: float, intruders_defeated: bool = false) -> Dictionary:
+	if not _monster_camps.has(camp_id):
+		return {"ok": false, "reason": "unknown_camp"}
+	var camp: Dictionary = _monster_camps[camp_id] as Dictionary
+	camp["state_timer_s"] = 0.0
+	if intruders_defeated:
+		camp["state"] = "victory_celebrate"
+		camp["alert_level"] = 0
+		camp["alarm_propagated"] = false
+		camp["suspicion_01"] = 0.0
+		for m_v: Variant in (camp.get("roster", []) as Array):
+			if m_v is Dictionary:
+				var m: Dictionary = m_v as Dictionary
+				m["alerted"] = false
+				var rust_win: Dictionary = evaluate_camp_member_ai(camp, m, {"victory_achieved": true})
+				m["intent"] = str(rust_win.get("intent", "celebrate_chest_beat")) if bool(rust_win.get("ok", false)) else "celebrate_chest_beat"
+	elif remaining_allies <= 1 or leader_hp_ratio01 <= 0.30:
+		camp["state"] = "retreat_burrow"
+		camp["alert_level"] = 3
+		for m_v: Variant in (camp.get("roster", []) as Array):
+			if m_v is Dictionary:
+				var m: Dictionary = m_v as Dictionary
+				var rust_ret: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"health_ratio01": leader_hp_ratio01,
+					"hp_ratio": leader_hp_ratio01,
+					"has_burrow_nearby": true,
+					"threat_level01": 0.85,
+				})
+				m["intent"] = str(rust_ret.get("intent", "retreat_to_burrow")) if bool(rust_ret.get("ok", false)) else "retreat_to_burrow"
+	return {"ok": true, "camp_id": camp_id, "state": str(camp["state"])}
+
+
+func step_monster_camps(delta: float, hour_f: float, weather_id: String = "clear") -> Dictionary:
+	var dt: float = maxf(0.0, delta)
+	var phase_slot: String = _day_phase_slot(hour_f)
+	var is_raining: bool = weather_id in ["rain", "storm", "heavy_rain"]
+	var is_raid_window: bool = hour_f >= 18.5 or hour_f < 5.0
+	_active_camp_raid_pressures.clear()
+
+	var relay_queue: Array[Dictionary] = []
+	for cid_v: Variant in _monster_camps.keys():
+		var cid: String = str(cid_v)
+		var camp: Dictionary = _monster_camps[cid] as Dictionary
+		var st: String = str(camp.get("state", "calm_routine"))
+		var timer_s: float = float(camp.get("state_timer_s", 0.0)) + dt
+		camp["state_timer_s"] = timer_s
+		if st in ["horn_alarm_rally", "coordinated_engage"]:
+			camp["elapsed_alarm_s"] = float(camp.get("elapsed_alarm_s", 0.0)) + dt
+		else:
+			camp["elapsed_alarm_s"] = 0.0
+
+		if st == "horn_alarm_rally" and timer_s >= CAMP_ALARM_CHANNEL_SEC:
+			camp["state"] = "coordinated_engage"
+			camp["alert_level"] = 3
+			camp["state_timer_s"] = 0.0
+			st = "coordinated_engage"
+			for m_v: Variant in (camp.get("roster", []) as Array):
+				if m_v is Dictionary:
+					(m_v as Dictionary)["intent"] = "point_and_taunt"
+		elif st in ["curious_investigate", "victory_celebrate", "retreat_burrow", "coordinated_engage"] and timer_s >= CAMP_SEARCH_DECAY_SEC:
+			camp["suspicion_01"] = maxf(0.0, float(camp.get("suspicion_01", 0.0)) - 0.35)
+			if float(camp["suspicion_01"]) < 0.20:
+				camp["state"] = "calm_routine"
+				camp["alert_level"] = 0
+				camp["alarm_propagated"] = false
+				camp["bait_active"] = false
+				camp["elapsed_alarm_s"] = 0.0
+				camp["last_intruder_pos"] = null
+				camp["state_timer_s"] = 0.0
+				st = "calm_routine"
+
+		var sched: Dictionary = camp.get("day_night_schedule", {}) as Dictionary
+		var base_intent: String = str(sched.get(phase_slot, "campfire_banter"))
+		if is_raining and sched.has("weather_rain"):
+			base_intent = str(sched.get("weather_storm" if weather_id == "storm" else "weather_rain", "cower_in_rain_shelter"))
+
+		if st == "calm_routine" and str(camp.get("last_phase_slot", "")) != phase_slot:
+			camp["last_phase_slot"] = phase_slot
+			var roster: Array = camp.get("roster", []) as Array
+			for idx: int in range(roster.size()):
+				var m: Dictionary = roster[idx] as Dictionary
+				if bool(m.get("distracted_by_bait", false)):
+					continue
+				var role: String = str(m.get("role", "grunt"))
+				var is_sentry: bool = role in ["lookout", "horn_blower", "scout", "drummer"]
+				var rust_step: Dictionary = evaluate_camp_member_ai(camp, m, {
+					"hour": hour_f,
+					"is_raining": is_raining,
+					"is_rain_exposed": is_raining,
+					"nearby_fire": true,
+					"campfire_nearby": true,
+					"has_lookout_post": is_sentry,
+					"has_horn": is_sentry,
+					"fatigue01": 0.85 if (is_sentry and phase_slot in ["midnight", "night"] and idx % 2 == 0) else 0.25,
+				})
+				if bool(rust_step.get("ok", false)):
+					var r_intent: String = str(rust_step.get("intent", base_intent))
+					m["intent"] = r_intent
+					m["is_dozing"] = (r_intent == "sentry_doze_nod")
+				else:
+					m["intent"] = base_intent
+					m["is_dozing"] = (base_intent == "sentry_doze_nod")
+
+		var collective: Dictionary = decide_camp_collective(camp, hour_f, weather_id, camp.get("last_intruder_pos", null))
+		var next_st: String = str(collective.get("camp_state", st))
+		if next_st in CAMP_STATES and next_st != st:
+			camp["state"] = next_st
+			st = next_st
+			if st == "retreat_burrow":
+				camp["alert_level"] = 3
+		_apply_collective_camp_orders_to_runtime(camp, collective)
+
+		var reinf_count: int = int(collective.get("spawn_burrow_reinforcements", 0))
+		if reinf_count > 0 and int(camp.get("burrow_reinforcements_spawned", 0)) < reinf_count:
+			var delta_spawn: int = reinf_count - int(camp.get("burrow_reinforcements_spawned", 0))
+			camp["burrow_reinforcements_spawned"] = reinf_count
+			if _context != null:
+				_context.emit_domain_event(&"society.camp_burrow_reinforcement", {
+					"camp_id": cid,
+					"spawn_count": delta_spawn,
+					"lair_tier": int(camp.get("lair_tier", 1)),
+					"burrow_entry_pos": _vec3_to_arr(camp.get("burrow_entry_pos", camp.get("center", Vector3.ZERO))),
+				}, _last_tick)
+
+		for relay_v: Variant in (collective.get("relay_alarm_to_camps", []) as Array):
+			var target_cid: String = str(relay_v).strip_edges()
+			if not target_cid.is_empty() and target_cid != cid and _monster_camps.has(target_cid):
+				var t_camp: Dictionary = _monster_camps[target_cid] as Dictionary
+				if not bool(t_camp.get("alarm_propagated", false)) and int(t_camp.get("alert_level", 0)) < 2:
+					var intr_pos: Vector3 = _arr_to_vec3(camp.get("last_intruder_pos", null), camp.get("center", Vector3.ZERO) as Vector3)
+					relay_queue.append({"target_camp_id": target_cid, "source_camp_id": cid, "intruder_pos": intr_pos})
+
+		var diurnal: String = str(camp.get("diurnal_type", "diurnal"))
+		var pressure_delta: float = float(collective.get("raid_pressure_delta", 0.0))
+		var raiding_now: bool = ((is_raid_window and diurnal in ["nocturnal", "crepuscular"]) or st in ["horn_alarm_rally", "coordinated_engage"]) and st != "retreat_burrow"
+		camp["raid_pressure_active"] = raiding_now
+		if raiding_now:
+			var cp: Vector3 = camp.get("center", Vector3.ZERO) as Vector3
+			var base_intensity: float = 0.85 if st == "coordinated_engage" else 0.45
+			_active_camp_raid_pressures.append({
+				"camp_id": cid,
+				"archetype": str(camp.get("archetype", "")),
+				"faction": str(camp.get("faction", "")),
+				"lair_tier": int(camp.get("lair_tier", 1)),
+				"center": cp,
+				"alarm_radius_m": float(camp.get("alarm_radius_m", 46.0)),
+				"state": st,
+				"formation_kind": str(camp.get("formation_kind", "camp_routine")),
+				"intensity_01": clampf(base_intensity + maxf(0.0, pressure_delta) * 0.25, 0.1, 1.0),
+			})
+
+	var relayed_count: int = 0
+	for rq: Dictionary in relay_queue:
+		var r_res: Dictionary = trigger_camp_intruder_sighting(
+			str(rq["target_camp_id"]),
+			"lookout",
+			rq["intruder_pos"] as Vector3,
+			0.75
+		)
+		if bool(r_res.get("ok", false)):
+			relayed_count += 1
+
+	return {
+		"camp_count": _monster_camps.size(),
+		"phase_slot": phase_slot,
+		"raid_pressure_count": _active_camp_raid_pressures.size(),
+		"relayed_alarms": relayed_count,
+	}
+
+
+func get_patrol_and_caravan_plan(corridor_id: String, atlas: Dictionary = {}, escort_strength: int = 1) -> Dictionary:
+	var eff_atlas: Dictionary = atlas
+	if eff_atlas.is_empty():
+		var stream_svc: Variant = _peer(&"world_streaming")
+		if stream_svc != null and stream_svc.has_method("wilderness_atlas"):
+			eff_atlas = stream_svc.call("wilderness_atlas") as Dictionary
+	var camp_list: Array = []
+	for cv: Variant in _monster_camps.values():
+		if cv is Dictionary:
+			camp_list.append(cv)
+	return CapitalInteriorAndPatrol.plan_caravan_route(corridor_id, eff_atlas, camp_list, escort_strength)
 
 
 # ------------------------------------------------------------------------------
@@ -227,6 +4837,10 @@ func get_society_summary() -> Dictionary:
 		"npc_count": _npc_schedules.size(),
 		"living_society_v2_active": is_living_society_v2_active(),
 		"living_society_v2_npcs": _living_society_v2.get_npc_count() if is_living_society_v2_active() else 0,
+		"living_society_v2_regional_npcs": _living_society_v2.get_regional_resident_count() if is_living_society_v2_active() else 0,
+		"living_society_v2_total_named_npcs": _living_society_v2.get_total_named_npc_count() if is_living_society_v2_active() else 0,
+		"npc_population_active": _npc_population_active,
+		"npc_population_count": _npc_population_count,
 		"dialogue_flag_count": _dialogue_flags.size(),
 		"estate_level": _estate_level,
 		"trade_count": _trade_count,
@@ -282,8 +4896,30 @@ func init_society_director() -> void:
 		if sched is Dictionary:
 			_npc_schedule_targets = sched as Dictionary
 	_using_track_b9_society = true
-	if is_living_society_v2_active() and w._subsystem_hub != null and is_instance_valid(w._subsystem_hub):
-		_living_society_v2.bind_subsystem_hub(w._subsystem_hub)
+	if is_living_society_v2_active():
+		if w._subsystem_hub != null and is_instance_valid(w._subsystem_hub):
+			if w._subsystem_hub.has_method("bind_living_society"):
+				w._subsystem_hub.call("bind_living_society", _living_society_v2)
+			var rust_hub: Variant = w._subsystem_hub.call("get_rust_hub_node") if w._subsystem_hub.has_method("get_rust_hub_node") else w._subsystem_hub
+			if rust_hub is Node and is_instance_valid(rust_hub):
+				_living_society_v2.bind_subsystem_hub(rust_hub as Node)
+		if _settlement_node == null and ClassDB.class_exists(&"SeedSettlementNode") and ClassDB.can_instantiate(&"SeedSettlementNode"):
+			var sn_inst: Variant = ClassDB.instantiate(&"SeedSettlementNode")
+			if sn_inst is Node:
+				_settlement_node = sn_inst as Node
+				_settlement_node.name = "SeedSettlementNode"
+				attach_owned_node(_settlement_node, _context.world_root if _context != null else w)
+		_living_society_v2.register_world_settlement_hierarchy(
+			_settlement_node,
+			int(w._world_seed),
+			_quality_to_settlement_code(str(w._quality_tier))
+		)
+	if not _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
+		activate_npc_population_crowd(1000, {
+			"world_seed": int(w._world_seed),
+			"quality": str(w._quality_tier),
+			"world_hours": float(w._world_minutes) / 60.0,
+		})
 
 
 func build_npc_station_anchors() -> void:
@@ -317,6 +4953,83 @@ func step_society_schedules(delta: float) -> void:
 	var w_id: String = str(w.WEATHER_MODES[w._weather_index]["id"])
 	if is_living_society_v2_active():
 		_living_society_v2.step_society(clampf(delta, 0.0, 0.1), hour_f, w_id)
+
+	_camp_sim_accum += delta
+	if _camp_sim_accum >= 0.25 and not _monster_camps.is_empty():
+		step_monster_camps(_camp_sim_accum, hour_f, w_id)
+		_camp_sim_accum = 0.0
+
+	_guard_intercept_accum += delta
+	if _guard_intercept_accum >= 1.0 and not _active_camp_raid_pressures.is_empty():
+		_guard_intercept_accum = 0.0
+		var top_raid: Dictionary = _active_camp_raid_pressures[0]
+		var raid_pos: Vector3 = top_raid.get("center", Vector3.ZERO) as Vector3
+		var vip_anchor: Vector3 = _npc_station_anchors.get("market_plaza", raid_pos) as Vector3
+		resolve_guard_raid_intercept(["guard_01", "guard_02", "guard_03", "guard_04"], raid_pos, vip_anchor)
+
+	_world_event_sim_accum += delta
+	if _world_event_sim_accum >= 1.0:
+		var ev_dt: float = _world_event_sim_accum
+		_world_event_sim_accum = 0.0
+		if not _active_world_events.is_empty() or not _world_event_cooldowns.is_empty():
+			advance_world_event_lifecycle(ev_dt)
+		var eff_pressure: float = _compute_aggregate_lair_raid_pressure()
+		if eff_pressure > 0.0 or not _active_world_events.is_empty():
+			schedule_regional_world_events({
+				"seed": int(w._world_seed),
+				"day_index": maxi(0, int(w._world_day)),
+				"phase": _hour_to_social_phase(hour_f),
+				"weather_id": w_id,
+				"sub_biome_id": _current_sub_biome_id,
+				"danger_tier": 2 if eff_pressure >= 0.4 else 1,
+				"lair_raid_pressure": eff_pressure,
+				"nearby_settlement_id": "freeport",
+			}, 2)
+
+	_town_crowd_sim_accum += delta
+	if _town_crowd_sim_accum >= 1.0:
+		_town_crowd_sim_accum = 0.0
+		var crowd_phase: String = _hour_to_social_phase(hour_f)
+		var crowd_alert: String = "raid" if (not _active_camp_raid_pressures.is_empty() or _world_event_war_alert == "raid") else _world_event_war_alert
+		var crowd_actors: Array = _collect_live_town_crowd_actors()
+		var crowd_anchors: Array = _collect_live_town_crowd_anchors()
+		if not crowd_actors.is_empty() and not crowd_anchors.is_empty():
+			step_town_social_crowd("freeport", crowd_phase, w_id, crowd_alert, crowd_actors, crowd_anchors, maxi(0, _last_tick))
+
+	_current_weather_id = w_id.strip_edges().to_lower()
+	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
+		var cur_q: String = str(w._quality_tier)
+		if cur_q != _npc_population_quality:
+			set_npc_population_quality(cur_q)
+		var pop: Node = _get_live_npc_population()
+		if pop != null:
+			pop.set("world_hours", hour_f)
+			if pop.has_method("set_weather"):
+				pop.call("set_weather", _current_weather_id)
+			var dlg_open_pop: bool = w.hud != null and w.hud.is_npc_dialogue_open()
+			var next_focus_id: String = str(_active_dialogue_npc.get("npc_id", "")) if dlg_open_pop else ""
+			if next_focus_id != _last_pop_dialogue_focus_id:
+				if not _last_pop_dialogue_focus_id.is_empty() and pop.has_method("clear_focus"):
+					pop.call("clear_focus", _last_pop_dialogue_focus_id)
+				_last_pop_dialogue_focus_id = ""
+				if not next_focus_id.is_empty() and pop.has_method("set_focus"):
+					if bool(pop.call("set_focus", next_focus_id, "dialogue")):
+						_last_pop_dialogue_focus_id = next_focus_id
+			if pop.has_method("set_station_context") and not _active_station_action.is_empty() and not next_focus_id.is_empty():
+				pop.call("set_station_context", next_focus_id, _active_station_action)
+				_npc_station_action_map[next_focus_id] = _active_station_action
+
+	_region_proximity_accum += delta
+	if w.player != null and is_instance_valid(w.player):
+		var p_pos: Vector3 = w.player.global_position
+		var moved_far: bool = not _last_proximity_pos.is_finite() or p_pos.distance_to(_last_proximity_pos) >= 48.0
+		if _region_proximity_accum >= 1.0 or moved_far:
+			_region_proximity_accum = 0.0
+			_last_proximity_pos = p_pos
+			if is_living_society_v2_active() and _living_society_v2.is_regional_world_active():
+				_living_society_v2.update_region_proximity_tiers(p_pos)
+			if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("update_biome_ecology_streaming"):
+				_npc_ecology.call("update_biome_ecology_streaming", w._hydrator, p_pos, str(w._quality_tier))
 
 	if _society_director == null or not is_instance_valid(_society_director):
 		return
@@ -389,6 +5102,7 @@ func open_world_station(station_type: String) -> Dictionary:
 	var st_res: Dictionary = _station_economy.call("open_station", norm_st, _inventory, int(_inventory.get("copper", 0)), sim_ctx) as Dictionary
 	if bool(st_res.get("ok", false)):
 		_active_station_type = str(st_res.get("station_type", norm_st))
+		_active_station_action = _station_type_to_action(_active_station_type)
 		_last_station_payload = st_res.duplicate(true)
 		w.call("_play_sfx", "ui_click")
 		if w.hud != null:
@@ -902,30 +5616,89 @@ func cleanup_society_runtime() -> void:
 	if _living_society_v2 != null and is_instance_valid(_living_society_v2):
 		if _living_society_v2.caravan_arrived.is_connected(_on_living_caravan_arrived):
 			_living_society_v2.caravan_arrived.disconnect(_on_living_caravan_arrived)
+		if _living_society_v2.regional_caravan_disrupted.is_connected(_on_regional_caravan_disrupted):
+			_living_society_v2.regional_caravan_disrupted.disconnect(_on_regional_caravan_disrupted)
 		if _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
 			_living_society_v2.rumor_propagated.disconnect(_on_living_rumor_propagated)
 		_living_society_v2.cleanup()
 	_living_society_v2 = null
+	_settlement_node = null
+	if _owns_rust_npc_agent and _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		if _rust_npc_agent.get_parent() != null:
+			_rust_npc_agent.get_parent().remove_child(_rust_npc_agent)
+		_rust_npc_agent.free()
+	_rust_npc_agent = null
+	_owns_rust_npc_agent = false
+	_npc_population_active = false
+	_npc_population_count = 0
+	_region_proximity_accum = 0.0
+	_last_proximity_pos = Vector3(INF, INF, INF)
+	_current_weather_id = "clear"
+	_last_pop_dialogue_focus_id = ""
+	_active_station_action = ""
+	_npc_station_action_map.clear()
 	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("clear_stations"):
 		_station_economy.call("clear_stations")
 	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):
 		_society_director.call("clear_director")
-	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("clear_actors"):
-		_npc_ecology.call("clear_actors")
+	if _npc_ecology != null and is_instance_valid(_npc_ecology):
+		if _npc_ecology.has_method("clear_npc_population"):
+			_npc_ecology.call("clear_npc_population")
+		if _npc_ecology.has_method("clear_actors"):
+			_npc_ecology.call("clear_actors")
 	_active_dialogue_npc.clear()
 	_npc_station_anchors.clear()
 	_npc_schedule_targets.clear()
 	_last_station_payload.clear()
 	_last_society_factions.clear()
 	_last_society_rumors.clear()
+	_monster_camps.clear()
+	_active_camp_raid_pressures.clear()
+	_camp_sim_accum = 0.0
+	_guard_intercept_accum = 0.0
+	_last_guard_intercept_plan.clear()
+	_last_civic_cluster_actions.clear()
+	_town_crowd_sim_accum = 0.0
+	_last_town_crowd_snapshots.clear()
+	_last_caravan_convoy_layouts.clear()
+	_active_world_events.clear()
+	_world_event_cooldowns.clear()
+	_world_event_war_alert = "peace"
+	_last_world_event_decision.clear()
+	_last_world_event_tick.clear()
+	_world_event_sim_accum = 0.0
+	_current_sub_biome_id = "dawncrest_alluvial_farmland"
 
 
 func _on_living_caravan_arrived(caravan_id: String, destination_district: String, trip_count: int) -> void:
+	# Relieve active supply disruptions at the destination when a trade caravan delivers cargo.
+	var cleared_keys: Array[String] = []
+	for dk_v: Variant in _market_disruptions.keys():
+		var dk: String = str(dk_v)
+		var rec: Dictionary = _market_disruptions[dk] as Dictionary
+		if str(rec.get("region_id", "")) == destination_district:
+			var next_bps: int = int(rec.get("price_bps", 0)) - 1000
+			if next_bps <= 0:
+				cleared_keys.append(dk)
+			else:
+				rec["price_bps"] = next_bps
+	for ck: String in cleared_keys:
+		_market_disruptions.erase(ck)
 	if _context != null:
 		_context.emit_domain_event(&"society.caravan_arrived", {
 			"caravan_id": caravan_id,
 			"destination_district": destination_district,
 			"trip_count": trip_count,
+			"disruptions_relieved": cleared_keys.size(),
+		}, _last_tick)
+
+
+func _on_regional_caravan_disrupted(corridor_id: String, reason: String, region_id: String) -> void:
+	if _context != null:
+		_context.emit_domain_event(&"society.caravan_disrupted", {
+			"corridor_id": corridor_id,
+			"reason": reason,
+			"region_id": region_id,
 		}, _last_tick)
 
 
@@ -962,6 +5735,8 @@ func _on_configure(context: WorldContext) -> Error:
 		_living_society_v2.initialize(null, null)
 		if not _living_society_v2.caravan_arrived.is_connected(_on_living_caravan_arrived):
 			_living_society_v2.caravan_arrived.connect(_on_living_caravan_arrived)
+		if not _living_society_v2.regional_caravan_disrupted.is_connected(_on_regional_caravan_disrupted):
+			_living_society_v2.regional_caravan_disrupted.connect(_on_regional_caravan_disrupted)
 		if not _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
 			_living_society_v2.rumor_propagated.connect(_on_living_rumor_propagated)
 	return OK
@@ -971,11 +5746,14 @@ func _on_tick_simulation(tick: int) -> void:
 	for npc_id: String in _npc_schedules.keys():
 		var rec: Dictionary = _npc_schedules[npc_id] as Dictionary
 		rec["last_tick"] = tick
-	if is_living_society_v2_active() and _world() == null:
+	if _world() == null:
 		var dt_s: float = 1.0 / float(maxi(1, _context.fixed_tick_rate_hz if _context != null else 20))
 		var clock_svc: Variant = _peer(&"world_clock")
 		var hour_f: float = float(clock_svc.call("get_world_hour")) if (clock_svc != null and clock_svc.has_method("get_world_hour")) else 9.5
-		_living_society_v2.step_society(dt_s, hour_f, "clear")
+		if is_living_society_v2_active():
+			_living_society_v2.step_society(dt_s, hour_f, _current_weather_id)
+		if not _monster_camps.is_empty():
+			step_monster_camps(dt_s, hour_f, _current_weather_id)
 
 
 func _on_capture_state() -> Dictionary:
@@ -989,6 +5767,19 @@ func _on_capture_state() -> Dictionary:
 	}
 	if is_living_society_v2_active():
 		out["living_society_v2"] = _living_society_v2.capture_society_state()
+	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("export_npc_population"):
+		var pop_snap: Variant = _npc_ecology.call("export_npc_population")
+		if pop_snap is Dictionary and not (pop_snap as Dictionary).is_empty():
+			out["npc_population"] = (pop_snap as Dictionary).duplicate(true)
+	if not _monster_camps.is_empty():
+		out["monster_camps"] = _monster_camps.duplicate(true)
+	if not _active_world_events.is_empty() or not _world_event_cooldowns.is_empty() or _world_event_war_alert != "peace":
+		out["world_events"] = {
+			"active_events": _active_world_events.duplicate(true),
+			"cooldowns": _world_event_cooldowns.duplicate(true),
+			"war_alert": _world_event_war_alert,
+			"sub_biome_id": _current_sub_biome_id,
+		}
 	return out
 
 
@@ -1003,6 +5794,21 @@ func _on_restore_state(data: Dictionary) -> Error:
 	if is_living_society_v2_active() and ls_v is Dictionary and not (ls_v as Dictionary).is_empty():
 		if not _living_society_v2.restore_society_state(ls_v as Dictionary):
 			return ERR_INVALID_DATA
+	var pop_v: Variant = data.get("npc_population", null)
+	if pop_v is Dictionary and not (pop_v as Dictionary).is_empty() and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("restore_npc_population"):
+		if bool(_npc_ecology.call("restore_npc_population", pop_v as Dictionary)):
+			_npc_population_active = true
+			_npc_population_count = int((pop_v as Dictionary).get("count", _npc_population_count))
+	var camps_v: Variant = data.get("monster_camps", null)
+	if camps_v is Dictionary:
+		_monster_camps = (camps_v as Dictionary).duplicate(true)
+	var wev_v: Variant = data.get("world_events", null)
+	if wev_v is Dictionary:
+		var wev: Dictionary = wev_v as Dictionary
+		_active_world_events = (wev.get("active_events", []) as Array).duplicate(true)
+		_world_event_cooldowns = (wev.get("cooldowns", {}) as Dictionary).duplicate(true)
+		_world_event_war_alert = _normalize_social_alert(str(wev.get("war_alert", "peace")))
+		_current_sub_biome_id = str(wev.get("sub_biome_id", _current_sub_biome_id))
 	return OK
 
 

@@ -330,8 +330,8 @@ test('HeadModule enforces Rev C3 4x2 Option B eyes, 3-state flush shutter blink 
   assert.equal(pupilHashes.size, 4, 'All 4 eyePupilStyle modes must produce distinct cornea patterns');
 });
 
-test('HeadModule provides 6 distinct swappable facePresetId shapes sharing canonical neckSeamRing and hairlineAnchor', () => {
-  assert.equal(FACE_PRESET_IDS.length, 6);
+test('HeadModule provides 8 distinct swappable facePresetId shapes sharing canonical neckSeamRing and hairlineAnchor', () => {
+  assert.equal(FACE_PRESET_IDS.length, 8);
   const shapeHashes = new Set();
   let refNeck = null;
   let refHairline = null;
@@ -357,7 +357,7 @@ test('HeadModule provides 6 distinct swappable facePresetId shapes sharing canon
     shapeHashes.add(computeColorBlindOccupancyHash(occ).relativeShapeHash);
   }
 
-  assert.equal(shapeHashes.size, 6, 'All 6 facePresetId head shapes must have distinct 3D geometry');
+  assert.equal(shapeHashes.size, 8, 'All 8 facePresetId head shapes must have distinct 3D geometry');
 });
 
 // ============================================================================

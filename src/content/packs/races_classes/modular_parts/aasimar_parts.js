@@ -13,6 +13,8 @@ export function sculptAasimarCelestialHalo(brush, lm, opts = {}) {
   const rx = 0.145;
   const rz = 0.145;
   const steps = 96;
+  let haloWrites = 0;
+  let claspWrites = 0;
 
   // Hovering luminous ring tilted gently behind crown
   for (let i = 0; i < steps; i++) {
@@ -24,6 +26,7 @@ export function sculptAasimarCelestialHalo(brush, lm, opts = {}) {
     brush.setM(x, y, z, col, 'gem_emissive');
     brush.setM(x, y + 0.008, z, haloGold, 'metal_gold');
     brush.setM(x * 0.94, y, z, haloGold, 'metal_gold');
+    haloWrites += 3;
   }
   // Radiant crest rays pointing up along rear arc
   for (let k = -3; k <= 3; k++) {
@@ -34,6 +37,7 @@ export function sculptAasimarCelestialHalo(brush, lm, opts = {}) {
     const rayH = k === 0 ? 4 : Math.abs(k) === 1 ? 3 : 2;
     for (let r = 0; r < rayH; r++) {
       brush.setM(bx * (1 + r * 0.02), by + r * 0.008, bz, r === rayH - 1 ? haloCore : haloGold, 'gem_emissive');
+      haloWrites += 1;
     }
   }
   // Shoulder dawn-light filigree clasps (attached cleanly to shoulders)
@@ -44,12 +48,34 @@ export function sculptAasimarCelestialHalo(brush, lm, opts = {}) {
       for (let dz = -0.02; dz <= 0.02; dz += 0.01) {
         brush.setM(s * sx, sy, dz, haloGold, 'metal_gold');
         brush.setM(s * sx, sy + 0.01, dz, haloCore, 'gem_emissive');
+        claspWrites += 2;
       }
     }
+  }
+  const modularParts = [
+    {
+      partId: 'species_module_aasimar_celestial_halo',
+      bone: 'head',
+      intentionalFloat: true,
+      seam: 'detached_hovering_halo',
+      placedVoxels: haloWrites,
+      offsetY: Number((cy - lm.chinY - headH).toFixed(3)),
+    },
+  ];
+  if (!opts.isBaseBody) {
+    modularParts.push({
+      partId: 'species_module_aasimar_shoulder_clasps',
+      bone: 'shoulder.L',
+      secondaryBones: ['shoulder.R'],
+      intentionalFloat: false,
+      seam: 'shoulder_top_flush',
+      placedVoxels: claspWrites,
+    });
   }
   return {
     floatingAccentParts: [
       { id: 'aasimar_celestial_halo', bone: 'head', intentionalFloat: true, offsetY: Number((cy - lm.chinY - headH).toFixed(3)) },
     ],
+    modularParts,
   };
 }

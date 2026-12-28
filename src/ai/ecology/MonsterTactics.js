@@ -1,4 +1,9 @@
-import { actionNames } from '../../core/creature_motion/CreatureActions.js';
+import { SPECIES_AUTHENTIC_CLIPS, actionNames, allActionNames } from '../../core/creature_motion/CreatureActions.js';
+import {
+  SPECIES_DOCTRINE_CLIP_FALLBACKS,
+  evaluateSpeciesBehavior,
+  getSpeciesDoctrine,
+} from './SpeciesEcology.js';
 import { selectMove } from './MoveRepertoire.js';
 import { openParley } from './MonsterParley.js';
 import { decisionSelf } from '../ActorDisposition.js';
@@ -334,13 +339,14 @@ export function assignRoles(members, observations = [], selections = null) {
     if (!unused.size) roles.forEach(r => unused.add(r));
     const sel = selectionForActor(selections, a.actorId);
     const hasSelRole = sel && typeof sel.roleId === 'string';
+    const doctrine = getSpeciesDoctrine(a.speciesId ?? a.species);
     const preferred = hasSelRole
       ? (sel.roleId !== 'none' && hasOwn(ROLE_TACTICAL_PREF, sel.roleId)
         ? ROLE_TACTICAL_PREF[sel.roleId]
-        : (observations.some(o => o.kind === 'cover') || a.equippedIds.includes('bow') ? 'cover' : 'flank'))
+        : (observations.some(o => o.kind === 'cover') || a.equippedIds.includes('bow') ? 'cover' : (doctrine?.preferredRole ?? 'flank')))
       : (a.role === 'TANK' ? 'pin' : a.role === 'CC' ? 'sapper'
         : a.role === 'HEALER' || a.role === 'SUPPORT' ? 'reinforce'
-        : observations.some(o => o.kind === 'cover') || a.equippedIds.includes('bow') ? 'cover' : 'flank');
+        : observations.some(o => o.kind === 'cover') || a.equippedIds.includes('bow') ? 'cover' : (doctrine?.preferredRole ?? 'flank'));
     const role = unused.has(preferred) ? preferred : unused.values().next().value;
     unused.delete(role);
     return [a.actorId, role];
@@ -351,11 +357,24 @@ export function decideMonster(actor, context) {
   const { frame, ready, moves, target, role, morale = 100, casualtyRatio = 0 } = context;
   const { actorId, int = 1 } = actor;
   const available = Array.isArray(actor.availableActions) ? actor.availableActions : [];
-  const validClip = name => typeof name === 'string' && hasOwn(actionNames, name) && available.includes(name);
+  const validClip = name => typeof name === 'string' &&
+    (hasOwn(allActionNames, name) || hasOwn(SPECIES_DOCTRINE_CLIP_FALLBACKS, name)) &&
+    available.includes(name);
   const pickClip = spec => {
     const list = Array.isArray(spec) ? spec : [spec];
     for (const name of list) {
       if (validClip(name)) return name;
+      if (typeof name === 'string' && hasOwn(SPECIES_AUTHENTIC_CLIPS, name)) {
+        const fb = SPECIES_AUTHENTIC_CLIPS[name].fallback;
+        if (validClip(fb)) return fb;
+      }
+      if (typeof name === 'string' && hasOwn(SPECIES_DOCTRINE_CLIP_FALLBACKS, name)) {
+        const fb = SPECIES_DOCTRINE_CLIP_FALLBACKS[name];
+        if (validClip(fb)) return fb;
+        if (hasOwn(SPECIES_AUTHENTIC_CLIPS, fb) && validClip(SPECIES_AUTHENTIC_CLIPS[fb].fallback)) {
+          return SPECIES_AUTHENTIC_CLIPS[fb].fallback;
+        }
+      }
     }
     return validClip('idle') ? 'idle' : null;
   };
@@ -395,6 +414,11 @@ export function decideMonster(actor, context) {
   const emitCues = context.emitCues === true;
   const selection = context.selection ?? null;
   const isTactician = hasTag(selection, 'tactician');
+  const speciesKey = actor.speciesId ?? actor.species ?? context.speciesId ?? null;
+  const doctrine = context.speciesDoctrine === false
+    ? null
+    : getSpeciesDoctrine(speciesKey ?? (context.speciesDoctrine === true ? context.spec : null));
+  const isFearless = Boolean(actor.fearless || doctrine?.fearless);
   if (!actor.alive) return decision('idle', 'death');
   if (context.hazard) return moveTo(context.escape, ['run', 'walk'], emitCues ? { activity: 'evade' } : null);
   if (context.signalling) {
@@ -415,8 +439,60 @@ export function decideMonster(actor, context) {
     };
   }
   if (context.hold) return decision('idle', 'idle', null, null, emitCues ? { activity: 'hold' } : null);
+  if (doctrine && (speciesKey !== null || context.speciesDoctrine === true)) {
+    const spBehavior = evaluateSpeciesBehavior(actor, context);
+    if (spBehavior) {
+      const spMeta = {
+        activity: spBehavior.activity,
+        habit: spBehavior.habit,
+        speciesDoctrine: spBehavior.doctrineId,
+        behaviorId: spBehavior.behaviorId,
+        reason: spBehavior.reason,
+        rallyAllies: spBehavior.rallyAllies,
+        triggersSplit: spBehavior.triggersSplit,
+        triggersRegen: spBehavior.triggersRegen,
+        regenBlockedByFire: spBehavior.regenBlockedByFire,
+        aversionRetreat: spBehavior.aversionRetreat,
+        moraleBreakImmune: spBehavior.moraleBreakImmune,
+        knockback: spBehavior.knockback,
+        disorient: spBehavior.disorient,
+        bleed: spBehavior.bleed,
+        parleyRansom: spBehavior.parleyRansom,
+        swarmCourage: spBehavior.swarmCourage,
+        frenzy: spBehavior.frenzy,
+        cautious: spBehavior.cautious,
+      };
+      const clips = [spBehavior.clip, spBehavior.fallbackClip];
+      if (spBehavior.kind === 'move') {
+        if (spBehavior.destination) {
+          return moveTo(spBehavior.destination, clips, spMeta, true);
+        }
+        return decision('move', clips, null, null, spMeta);
+      }
+      if (spBehavior.kind === 'combat' && target && frame && ready) {
+        const move = selectMove({ actor, target, moves, ready, role: role ?? doctrine.preferredRole, ...(selection ? { selection } : {}) });
+        if (move) {
+          const { simMs, revision } = frame;
+          return {
+            ...decision('combat', clips, null, null, spMeta),
+            action: {
+              commandId: JSON.stringify(['camp', actorId, frame.tick, simMs]),
+              actorId,
+              skillId: move.skillId,
+              targetIds: [target.actorId],
+              targetPoint: null,
+              simMs,
+              priority: spBehavior.priority,
+              expectedRevision: revision,
+            },
+          };
+        }
+      }
+      return decision(spBehavior.kind, clips, spBehavior.destination, null, spMeta);
+    }
+  }
   let stance = role;
-  if (!actor.fearless && int <= 5 && morale < 25) {
+  if (!isFearless && int <= 5 && morale < 25) {
     if ((context.nestDistanceM ?? Infinity) >= 12 && context.escape) {
       const flee = moveTo(context.escape, actor.hpRatio < 0.25 ? ['walk'] : ['run', 'walk']);
       if (flee.kind === 'move') return flee;
@@ -424,7 +500,7 @@ export function decideMonster(actor, context) {
     stance = 'cornered';
     if (!target) return decision('idle', 'roar');
   }
-  if (int >= 6 && int <= 11 && ((!actor.fearless && morale < 30) || casualtyRatio >= 0.4)) {
+  if (int >= 6 && int <= 11 && ((!isFearless && morale < 30) || (!doctrine?.fearless && casualtyRatio >= 0.4))) {
     return moveTo(context.regroup ?? context.home, ['run', 'walk']);
   }
   const canRoar = validClip('roar') &&

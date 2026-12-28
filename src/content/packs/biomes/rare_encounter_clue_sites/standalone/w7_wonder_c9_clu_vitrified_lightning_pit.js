@@ -156,7 +156,7 @@ function buildGrid() {
               : hash3i(Math.round(sx + ox), y, Math.round(sz + oz), 13351) > 0.52
                 ? PAL.glassMid
                 : PAL.glassDark;
-        g.set(Math.round(sx + ox), y, Math.round(sz + oz), c, isVein || t > 0.72 ? 'emissive_lamp' : 'crystal');
+        g.set(Math.round(sx + ox), y, Math.round(sz + oz), c, isVein || t > 0.72 ? 'emissive_lamp' : 'glass');
       }
     }
   }
@@ -168,8 +168,8 @@ function buildGrid() {
     [[cx - 1, 44, cz + 1], [cx + 5, 54, cz + 6], [cx + 7, 61, cz + 7]],
   ];
   for (const pts of forks) {
-    strand(g, pts.slice(0, 2), (x, y) => (y > 42 ? PAL.glassBright : PAL.glassMid), 2.1, 'crystal');
-    strand(g, pts.slice(1, 3), (x, y) => (y > 52 ? PAL.arcGold : PAL.glassBright), 1.6, 'crystal');
+    strand(g, pts.slice(0, 2), (x, y) => (y > 42 ? PAL.glassBright : PAL.glassMid), 2.1, 'glass');
+    strand(g, pts.slice(1, 3), (x, y) => (y > 52 ? PAL.arcGold : PAL.glassBright), 1.6, 'glass');
   }
 
   // 3. Thick radiating branched glass lightning-root veins anchored across the crater floor and rim
@@ -185,8 +185,8 @@ function buildGrid() {
         cz + Math.sin(a) * dist + Math.cos(a) * wob,
       ]);
     }
-    strand(g, pts.slice(0, 3), (x, y) => (y < 10 ? PAL.arcGold : PAL.glassBright), 2.4, 'crystal');
-    strand(g, pts.slice(2, 5), (x, y) => (y > 16 ? PAL.glassDark : PAL.glassMid), 1.7, 'crystal');
+    strand(g, pts.slice(0, 3), (x, y) => (y < 10 ? PAL.arcGold : PAL.glassBright), 2.4, 'glass');
+    strand(g, pts.slice(2, 5), (x, y) => (y > 16 ? PAL.glassDark : PAL.glassMid), 1.7, 'glass');
   }
 
   return g;

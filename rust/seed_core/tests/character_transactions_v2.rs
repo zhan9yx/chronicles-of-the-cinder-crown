@@ -26,10 +26,11 @@ use seed_core::character_v2::transactions::{
     AppearanceEditOp, AppearancePatch, EquipmentTransactionManager, TxError,
 };
 use seed_core::character_v2::{
-    AppearanceRecipeV2, BodyArchetypeV2, BodyMaskRegion, BodyProfileRecipe, CosmeticOverrideSpec,
-    EquipTransactionState, EyePupilStyle, FitReport, GarmentDescriptorV2, GarmentPartRigidity,
-    GarmentPartSpec, GloveStyle, HairInteractionSpec, HairRenderVariant, HostSlot, MountSlot,
-    OptTier, PaletteIdBundle, ShellLayer, CANONICAL_RIG_VERSION_V2, CHARACTER_V2_SCHEMA_VERSION,
+    AppearanceRecipeV2, BodyArchetypeV2, BodyMaskRegion, BodyProfileRecipe, CharacterContractError,
+    CosmeticOverrideSpec, EquipTransactionState, EyePupilStyle, FitReport, GarmentDescriptorV2,
+    GarmentPartRigidity, GarmentPartSpec, GloveStyle, HairInteractionSpec, HairRenderVariant,
+    HostSlot, MountSlot, OptTier, PaletteIdBundle, ShellLayer, CANONICAL_RIG_VERSION_V2,
+    CHARACTER_V2_SCHEMA_VERSION,
 };
 
 fn sample_recipe(actor_id: &str, hairstyle_id: &str) -> AppearanceRecipeV2 {
@@ -52,9 +53,14 @@ fn sample_recipe(actor_id: &str, hairstyle_id: &str) -> AppearanceRecipeV2 {
         height_scale: 1.0,
         height_cm: 176,
         face_preset_id: "steppe_face_02".to_string(),
+        face_style: seed_core::character_v2::default_face_style(),
+        eye_shape_id: None,
+        nose_style_id: None,
+        mouth_style_id: None,
         hairstyle_id: hairstyle_id.to_string(),
         eyebrow_id: "straight_02".to_string(),
         beard_id: None,
+        face_accessory_id: None,
         ear_horn_attachment_id: Some("human_default".to_string()),
         species_attachments: Vec::new(),
         skin_tone_hex: "#dca57c".to_string(),
@@ -2131,3 +2137,170 @@ fn detects_out_of_band_divergence_enforces_anatomy_accommodations_and_cosmetic_h
     let pub_state = rec.public_appearance_state("2026.12.22-v2");
     assert!(!pub_state.visible_equipment_ids.contains_key(&MountSlot::Helmet));
 }
+
+#[test]
+fn appearance_patch_updates_face_style_and_facial_axes_and_rejects_invalid_fail_closed() {
+    let mut store = setup_store_with_actor("player_hero", "c6_rc_hair_twin_braids");
+    let mut tx_mgr = EquipmentTransactionManager::new();
+
+    // 1. Patch switches faceStyle sculpted_c3 -> planar_noir and updates all 4 facial axes.
+    let prep_planar = tx_mgr
+        .prepare_appearance_tx(
+            "cmd_patch_planar_axes_01",
+            "player_hero",
+            Some(1),
+            AppearanceEditOp::Patch(AppearancePatch {
+                face_style: Some("planar_noir".to_string()),
+                eye_shape_id: Some("phoenix_upturned_02".to_string()),
+                nose_style_id: Some("aquiline_bridge_02".to_string()),
+                mouth_style_id: Some("slight_smirk_04".to_string()),
+                face_accessory_id: Some(Some("acc_monocle_brass_01".to_string())),
+                ..Default::default()
+            }),
+            &store,
+        )
+        .expect("prepare planar_noir + 4 facial axes patch");
+    let rcpt_planar = tx_mgr
+        .commit_appearance_tx(&prep_planar.tx_id, "player_hero", &mut store)
+        .expect("commit planar_noir + 4 facial axes patch");
+    assert_eq!(rcpt_planar.previous_revision, 1);
+    assert_eq!(rcpt_planar.committed_revision, 2);
+
+    {
+        let rec = store.get("player_hero").expect("actor");
+        assert_eq!(rec.appearance_recipe.face_style, "planar_noir");
+        assert_eq!(
+            rec.appearance_recipe.eye_shape_id.as_deref(),
+            Some("phoenix_upturned_02")
+        );
+        assert_eq!(
+            rec.appearance_recipe.nose_style_id.as_deref(),
+            Some("aquiline_bridge_02")
+        );
+        assert_eq!(
+            rec.appearance_recipe.mouth_style_id.as_deref(),
+            Some("slight_smirk_04")
+        );
+        assert_eq!(
+            rec.appearance_recipe.face_accessory_id.as_deref(),
+            Some("acc_monocle_brass_01")
+        );
+    }
+
+    // 2. JSON camelCase patch switches planar_noir -> sculpted_c3, clears faceAccessoryId via null,
+    //    and leaves omitted facial axes untouched.
+    let clear_op: AppearanceEditOp = serde_json::from_str(
+        r#"{"op":"patch","faceStyle":"sculpted_c3","faceAccessoryId":null}"#,
+    )
+    .expect("deserialize camelCase patch json with null faceAccessoryId");
+    let prep_clear = tx_mgr
+        .prepare_appearance_tx(
+            "cmd_patch_back_to_c3_02",
+            "player_hero",
+            Some(2),
+            clear_op,
+            &store,
+        )
+        .expect("prepare back to sculpted_c3 + clear faceAccessoryId");
+    let rcpt_clear = tx_mgr
+        .commit_appearance_tx(&prep_clear.tx_id, "player_hero", &mut store)
+        .expect("commit back to sculpted_c3");
+    assert_eq!(rcpt_clear.committed_revision, 3);
+
+    {
+        let rec = store.get("player_hero").expect("actor");
+        assert_eq!(rec.appearance_recipe.face_style, "sculpted_c3");
+        assert_eq!(rec.appearance_recipe.face_accessory_id, None);
+        assert_eq!(
+            rec.appearance_recipe.eye_shape_id.as_deref(),
+            Some("phoenix_upturned_02")
+        );
+        assert_eq!(
+            rec.appearance_recipe.nose_style_id.as_deref(),
+            Some("aquiline_bridge_02")
+        );
+        assert_eq!(
+            rec.appearance_recipe.mouth_style_id.as_deref(),
+            Some("slight_smirk_04")
+        );
+    }
+
+    let before_digest = store.compute_store_digest().expect("digest before invalid patches");
+
+    // 3. Invalid faceStyle values fail closed with zero state mutation.
+    for (idx, bad_style) in ["", "planar", "SCULPTED_C3", "option_a"].iter().enumerate() {
+        let err = tx_mgr
+            .prepare_appearance_tx(
+                &format!("cmd_patch_bad_face_style_{idx}"),
+                "player_hero",
+                Some(3),
+                AppearanceEditOp::Patch(AppearancePatch {
+                    face_style: Some((*bad_style).to_string()),
+                    ..Default::default()
+                }),
+                &store,
+            )
+            .unwrap_err();
+        match err {
+            TxError::AppearanceContract(errs) => assert!(
+                errs.iter()
+                    .any(|e| matches!(e, CharacterContractError::InvalidFaceStyle { found } if found == bad_style)),
+                "missing InvalidFaceStyle for '{bad_style}': {errs:?}"
+            ),
+            other => panic!("expected AppearanceContract error for '{bad_style}', got {other:?}"),
+        }
+        assert_eq!(store.compute_store_digest().expect("digest"), before_digest);
+        assert_eq!(tx_mgr.pending_appearance_count(), 0);
+    }
+
+    // 4. Invalid facial axis IDs fail closed with zero state mutation.
+    let invalid_axis_patches = [
+        (
+            "cmd_patch_bad_eye",
+            AppearancePatch {
+                eye_shape_id: Some("laser_eyes_99".to_string()),
+                ..Default::default()
+            },
+        ),
+        (
+            "cmd_patch_bad_nose",
+            AppearancePatch {
+                nose_style_id: Some("clown_nose_99".to_string()),
+                ..Default::default()
+            },
+        ),
+        (
+            "cmd_patch_bad_mouth",
+            AppearancePatch {
+                mouth_style_id: Some("zipper_mouth_99".to_string()),
+                ..Default::default()
+            },
+        ),
+        (
+            "cmd_patch_bad_acc",
+            AppearancePatch {
+                face_accessory_id: Some(Some("vr_headset_99".to_string())),
+                ..Default::default()
+            },
+        ),
+    ];
+
+    for (cmd_id, patch) in invalid_axis_patches {
+        let err = tx_mgr
+            .prepare_appearance_tx(
+                cmd_id,
+                "player_hero",
+                Some(3),
+                AppearanceEditOp::Patch(patch),
+                &store,
+            )
+            .unwrap_err();
+        assert!(
+            matches!(err, TxError::AppearanceContract(_)),
+            "expected AppearanceContract for {cmd_id}, got {err:?}"
+        );
+        assert_eq!(store.compute_store_digest().expect("digest"), before_digest);
+        assert_eq!(tx_mgr.pending_appearance_count(), 0);
+    }
+}
+

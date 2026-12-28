@@ -152,7 +152,7 @@ export function build(opts = {}) {
   // Small interior dry work props on workbench (y = 19, z = 4..8)
   g.box(15, 19, 5, 19, 21, 7, TIMBER_LIGHT, 'timber');
   g.box(23, 19, 4, 25, 20, 6, BRASS_MID, 'brass');
-  g.box(42, 19, 5, 48, 21, 8, BRICK_LIGHT, 'terracotta');
+  g.box(42, 19, 5, 48, 21, 8, BRICK_LIGHT, 'tile');
 
   // Interior warm workshop lantern hung from ceiling beam
   g.box(31, 35, 6, 32, 39, 6, IRON_DARK, 'forged_metal');

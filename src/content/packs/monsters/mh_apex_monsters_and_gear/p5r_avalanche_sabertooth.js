@@ -85,7 +85,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const STEEL_MID = paint('metal', 0x7b8b99)(0, 0, 0);
   const STEEL_DARK = paint('metal', 0x495561)(0, 0, 0);
 
-  const MAT_BONE = 'matte_voxel';
+  const MAT_BONE = 'bone_horn';
   const MAT_STEEL = 'metallic_forged';
   const MAT_FROST = 'emissive_rune';
 

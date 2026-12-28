@@ -89,7 +89,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.017,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#2a1814",
     "nocturnal": false,
@@ -122,7 +122,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.017,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#2a1814",
     "nocturnal": false,
@@ -224,7 +224,7 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'nimble_stab',
   intelligenceTier: 'Medium',
   emergentActions: Object.freeze(['groom', 'doze', 'flee_panic']),
-  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
+  eyeProfile: Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -496,16 +496,33 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return kernel.bone(name, parent, pivot);
+      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'scale') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
-      const rod = (nodes, color) =>
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
+      const rod = (nodes, color, matKey = defaultMat) =>
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, stepsPerSeg: 44 },
+          { color, matKey: safeMat(matKey), stepsPerSeg: 44 },
         );
       draw({ point, rod });
     });
@@ -590,9 +607,15 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
       );
     }
 
-    // Dorsal segmented thorax carapace ridge
+    // Dorsal segmented thorax carapace ridge & veteran horned pronotum collar
     for (let y = 53; y <= 71; y += 5) {
       fillBox(draw, -3, y, -10, 3, y + 2, -8, chitinBlack);
+    }
+    if (isVeteran) {
+      for (const s of [-1, 1]) {
+        draw.rod([[s * 11, 69, -1, 1.8], [s * 14, 74, -4, 1.1]], bronzePin);
+      }
+      fillBox(draw, -4, 71, -11, 4, 74, -9, bronzePin);
     }
   });
 

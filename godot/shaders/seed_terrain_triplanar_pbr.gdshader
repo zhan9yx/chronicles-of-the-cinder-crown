@@ -45,6 +45,11 @@ uniform float semantic_moss_strength : hint_range(0.0, 1.5) = 1.0;
 uniform float semantic_contact_ao_strength : hint_range(0.0, 1.0) = 0.78;
 uniform float alpine_snowline_m : hint_range(80.0, 320.0) = 178.0;
 
+// Wave 1A Sub-Biome & Canopy Floor Coupling (zero-drift defaults: 0.0 / (1, 1, 1))
+uniform float u_canopy_density : hint_range(0.0, 1.0) = 0.0;
+uniform float u_ground_duff_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 u_sub_biome_tint : source_color = vec3(1.0, 1.0, 1.0);
+
 global uniform vec3 seed_sun_dir;
 
 // Legacy snapshot and tooling parameters. Native fog owns terrain atmosphere.
@@ -1610,6 +1615,24 @@ void fragment() {
 			final_ao_light_affect = min(mix(final_ao_light_affect, fa_res.ao_light_affect, cliff_fa_w), 0.24);
 			final_clearcoat = mix(final_clearcoat, fa_res.clearcoat, cliff_fa_w);
 			final_clearcoat_rough = mix(final_clearcoat_rough, fa_res.clearcoat_roughness, cliff_fa_w);
+		}
+	}
+
+	// Wave 1A Sub-Biome floor coupling: shift sunlit turf into leaf-litter/pine-needle duff + damp moss under canopies
+	if (u_canopy_density > 0.001 || u_ground_duff_strength > 0.001 || length(u_sub_biome_tint - vec3(1.0)) > 0.002) {
+		float sb_floor_w = smoothstep(0.55, 0.85, wn.y);
+		if (sb_floor_w > 0.001) {
+			float sb_patch = fbm2_fast(v_world_pos.xz * 0.19 + vec2(11.3, -7.7));
+			float sb_duff_drive = clamp(max(u_ground_duff_strength, u_canopy_density * 0.85), 0.0, 1.0);
+			float sb_duff_mask = clamp(smoothstep(0.18, 0.82, sb_patch * 0.65 + sb_duff_drive * 0.55) * sb_duff_drive * sb_floor_w, 0.0, 0.88);
+			float sb_moss_mask = clamp(smoothstep(0.42, 0.86, value_noise(v_world_pos.xz * 0.31 + vec2(-19.1, 23.4))) * u_canopy_density * 0.62 * sb_floor_w, 0.0, 0.55);
+			vec3 sb_duff_lin = srgb_to_linear(vec3(0.28, 0.21, 0.14)) * mix(vec3(1.0), u_sub_biome_tint, 0.45);
+			vec3 sb_moss_lin = srgb_to_linear(vec3(0.17, 0.28, 0.15)) * mix(vec3(1.0), u_sub_biome_tint, 0.30);
+			final_albedo = mix(final_albedo, sb_duff_lin, sb_duff_mask * 0.68);
+			final_albedo = mix(final_albedo, sb_moss_lin, sb_moss_mask * 0.52);
+			final_albedo *= mix(vec3(1.0), u_sub_biome_tint, 0.32 * sb_floor_w);
+			final_albedo *= mix(1.0, 0.84, clamp(u_canopy_density * sb_floor_w, 0.0, 1.0));
+			final_rough = mix(final_rough, 0.84, sb_duff_mask * 0.35);
 		}
 	}
 

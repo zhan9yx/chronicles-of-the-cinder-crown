@@ -99,21 +99,26 @@ function cobbleBand(baseA, baseB, tile = 8) {
   };
 }
 
+function tagBrush(fn, matKey) {
+  if (typeof fn === 'function') fn._matKey = matKey;
+  return fn;
+}
+
 function createPalette(lodLevel) {
   const coarse = lodLevel >= 1;
   return {
     // Grounded cobblestone & dressed stone terrace
     plinthDark: 0x54514b,
-    plinthMid: coarse ? 0x6c6860 : cobbleBand(0x6c6860, 0x605c55, 10),
-    cobbleMain: coarse ? 0x888379 : cobbleBand(0x888379, 0x7b766d, 8),
-    cobblePath: coarse ? 0x9c9588 : cobbleBand(0x9c9588, 0x8f887b, 10),
+    plinthMid: coarse ? 0x6c6860 : tagBrush(cobbleBand(0x6c6860, 0x605c55, 10), 'stone'),
+    cobbleMain: coarse ? 0x888379 : tagBrush(cobbleBand(0x888379, 0x7b766d, 8), 'stone'),
+    cobblePath: coarse ? 0x9c9588 : tagBrush(cobbleBand(0x9c9588, 0x8f887b, 10), 'ashlar'),
     stoneTrim: 0xb0a898,
 
     // Warm stall timber frames, counters & crates
     oakDark: 0x472f1d,
     oakMid: 0x6b472b,
     oakLight: 0x8f633e,
-    cratePine: coarse ? 0xa67c4e : paint('timber', 0xa67c4e),
+    cratePine: coarse ? 0xa67c4e : tagBrush(paint('timber', 0xa67c4e), 'timber'),
     wickerTan: 0xc29e68,
 
     // Colorful striped market awnings & cloth bolts
@@ -125,9 +130,9 @@ function createPalette(lodLevel) {
     plum: 0x763b66,
 
     // Market goods: sacks, produce, pottery & parchment
-    burlap: coarse ? 0xbda57c : paint('silk', 0xbda57c),
-    terracotta: coarse ? 0xa85233 : paint('plaster', 0xa85233),
-    glazedBlue: coarse ? 0x49768c : paint('glaze', 0x49768c),
+    burlap: coarse ? 0xbda57c : tagBrush(paint('silk', 0xbda57c), 'fabric'),
+    terracotta: coarse ? 0xa85233 : tagBrush(paint('plaster', 0xa85233), 'tile'),
+    glazedBlue: coarse ? 0x49768c : tagBrush(paint('glaze', 0x49768c), 'glaze'),
     appleRed: 0xc93b2b,
     melonGold: 0xdeaa38,
     leafGreen: 0x4f8239,
@@ -136,7 +141,7 @@ function createPalette(lodLevel) {
     // Forged iron scale hardware, brass pans & warm lantern glow
     ironDark: 0x2c3036,
     ironMid: 0x474d56,
-    brassGold: coarse ? 0xcfa042 : paint('metal', 0xcfa042),
+    brassGold: coarse ? 0xcfa042 : tagBrush(paint('metal', 0xcfa042), 'brass'),
     amberGlow: 0xffcc6e,
   };
 }
@@ -205,6 +210,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? 0;
   const P = createPalette(lodLevel);
   const g = grid(184, 136, 152, VS);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
+  const hexMat = new Map([
+    [0x54514b, 'stone'], [0x6c6860, 'stone'], [0x888379, 'stone'],
+    [0x9c9588, 'ashlar'], [0xb0a898, 'ashlar'],
+    [0x472f1d, 'timber'], [0x6b472b, 'timber'], [0x8f633e, 'timber'], [0xa67c4e, 'timber'],
+    [0xc29e68, 'thatch'],
+    [0xa63129, 'fabric'], [0xe8dac0, 'fabric'], [0x2f5a87, 'fabric'],
+    [0xd1942e, 'fabric'], [0x3b6e42, 'fabric'], [0x763b66, 'fabric'],
+    [0xbda57c, 'fabric'], [0xeadfc4, 'fabric'],
+    [0xa85233, 'tile'], [0x49768c, 'glaze'],
+    [0xc93b2b, 'foliage'], [0xdeaa38, 'foliage'], [0x4f8239, 'foliage'],
+    [0x2c3036, 'iron'], [0x474d56, 'iron'], [0xcfa042, 'brass'], [0xffcc6e, 'emissive_rune'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'timber';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const a = PLAN_A; // 18
   const b = PLAN_B; // 166

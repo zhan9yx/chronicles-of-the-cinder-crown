@@ -15,7 +15,8 @@
  *   `interiorMeta.waterCavities` (zero flat painted water planes).
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_rdw_caravan_campfire_laager';
@@ -555,8 +556,9 @@ function addWatchtower(g, cx, cz, P, glassSpecs, clothSpecs) {
   });
 }
 
-function _buildRoomKitBase(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
+  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['ashlar'] });
 
   const P = {
     earthDark: 0x4b4036,
@@ -588,7 +590,54 @@ function _buildRoomKitBase(ctx = {}) {
     bannerCrimson: 0x8f342a,
     bannerOchre: 0xb37e2e,
     bannerTeal: 0x2e5e68,
+    charLog: 0x28211d,
+    sackLinen: 0xbda982,
+    ropeCoil: 0x997c52,
   };
+
+  const matMap = new Map([
+    [P.earthDark, 'soil'],
+    [P.earthMid, 'soil'],
+    [P.cobbleBody, 'ashlar'],
+    [P.cobbleTrim, 'ashlar'],
+    [P.stoneDark, 'stone'],
+    [P.stoneMid, 'ashlar'],
+    [P.stoneLight, 'ashlar'],
+    [P.ashBed, 'soil'],
+    [P.oakDeep, 'timber'],
+    [P.oakDark, 'timber'],
+    [P.oakDarkFlat, 'timber'],
+    [P.oakBody, 'timber'],
+    [P.oakBodyFlat, 'timber'],
+    [P.oakTrim, 'timber'],
+    [P.oakLight, 'timber'],
+    [P.crateDark, 'timber'],
+    [P.crateLight, 'timber'],
+    [P.canvasBody, 'fabric'],
+    [P.canvasRib, 'timber'],
+    [P.canvasTrim, 'fabric'],
+    [P.shingleDark, 'tile'],
+    [P.shingleMid, 'tile'],
+    [P.iron, 'forged_metal'],
+    [P.bronze, 'brass'],
+    [P.bronzeBright, 'brass'],
+    [P.lanternGlow, 'emissive_rune'],
+    [P.charLog, 'timber'],
+    [P.sackLinen, 'fabric'],
+    [P.ropeCoil, 'fabric'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) {
+      if (mat === 'emissive_glass' || mat === 'emissive_lamp') return 'emissive_rune';
+      return mat;
+    }
+    if (matMap.has(col)) return matMap.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const glassSpecs = [];
   const clothSpecs = [];
@@ -738,6 +787,12 @@ function _buildRoomKitBase(ctx = {}) {
   clampBox(g, CX - 5, 14, CZ - 5, CX + 5, 15, CZ + 5, P.iron, 'forged_metal');
   g.clearBox(CX - 3, 13, CZ - 3, CX + 3, 15, CZ + 3);
 
+  // Unlit charred crossed split logs resting inside the ash hearth pit (zero static fire or smoke)
+  clampBox(g, CX - 8, 2, CZ - 1, CX + 8, 3, CZ + 1, P.charLog, 'timber');
+  clampBox(g, CX - 1, 2, CZ - 8, CX + 1, 3, CZ + 8, P.charLog, 'timber');
+  clampBox(g, CX - 6, 3, CZ - 6, CX - 4, 4, CZ - 4, P.oakTrim, 'timber');
+  clampBox(g, CX + 4, 3, CZ + 4, CX + 6, 4, CZ + 6, P.oakTrim, 'timber');
+
   // Stacked unlit firewood cordwood rack neatly beside the hearth (x = 84..94, z = 72..82)
   for (let rz = 73; rz <= 81; rz += 2) {
     clampBox(g, 84, 3, rz, 93, 4, rz + 1, rz % 4 === 1 ? P.oakBody : P.oakDark);
@@ -745,6 +800,10 @@ function _buildRoomKitBase(ctx = {}) {
   for (let rz = 74; rz <= 80; rz += 2) {
     clampBox(g, 85, 5, rz, 92, 6, rz + 1, P.oakTrim);
   }
+  // Stacked linen supply sacks & coiled rope next to west cargo cluster
+  clampBox(g, 68, 3, 52, 74, 8, 60, P.sackLinen, 'fabric');
+  clampBox(g, 69, 9, 53, 73, 12, 59, P.sackLinen, 'fabric');
+  clampBox(g, 76, 3, 54, 81, 6, 59, P.ropeCoil, 'fabric');
 
   // Four heavy hewn-log seating benches around the central campfire hearth
   // North & South benches
@@ -831,6 +890,7 @@ function _buildRoomKitBase(ctx = {}) {
     })
   );
 
+  ctx.inspectGrid?.(g, 'root');
   const h = finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,

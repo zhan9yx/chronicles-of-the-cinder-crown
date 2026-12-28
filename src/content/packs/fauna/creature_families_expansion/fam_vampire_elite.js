@@ -310,7 +310,6 @@ export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: INTELLIGENCE_TIER,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  eyeSockets: EYE_SOCKETS,
   emergentActions: EMERGENT_PRIMITIVES,
   idle: 'guard',
   strideHz: 1.54,
@@ -493,7 +492,9 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const rigCtx = { ...ctx, lodLevel };
   const { shadeRobe, shadeSkin, shadeCloak } = makeGothicShaders(look);
-  const isDiadem = look.form === 'bone_diadem' || look.rank === 'blood_archon';
+  const isCrimsonLord = look.rank === 'crimson_lord';
+  const isBloodArchon = look.rank === 'blood_archon';
+  const isBoneDiadem = look.form === 'bone_diadem';
 
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 0, -1, 0.32, 3);
   const tail0Plug = loftSocketPlug(CLOAK_PROFILE, -9, 1, 0.34, 2);
@@ -508,7 +509,28 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const rawPart = sculptor(model);
+  const partMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'silk') => {
+    rawPart(name, parent, pivot, lo, hi, (raw) => {
+      const point = (x, y, z, col, mat = defaultMat) => raw.point(x, y, z, col, mat);
+      const rod = (nodes, col, mat = defaultMat) => raw.rod(nodes, col, mat);
+      const loft = (profile, start, end, shade, opts = {}) => {
+        const mat = opts.mat ?? defaultMat;
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) raw.point(x, y, z, color, mat);
+            }
+          }
+        }
+      };
+      drawFn({ point, rod, loft });
+    });
+  };
+  const part = partMat;
 
   // 1. PELVIS (tailored obsidian-gold sash waist & split Gothic crimson-lined robe skirts, y = 30..54)
   part('pelvis', 'root', [0, 46, 0], [-14, 29, -11], [14, 56, 11], (draw) => {
@@ -549,8 +571,8 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 2. TORSO (ornate Gothic black-gold-crimson war robe, towering bat-wing high collar & blood-crystal brooch, y = 52..105)
-  part('torso', 'pelvis', [0, 54, 0], [-18, 50, -16], [18, 106, 13], (draw) => {
+  // 2. TORSO (ornate Gothic black-gold-crimson war robe, rank-distinct high collar & blood-crystal reliquary)
+  part('torso', 'pelvis', [0, 54, 0], [-21, 50, -17], [21, 114, 14], (draw) => {
     for (let y = 52; y <= 85; y++) {
       const t = (y - 52) / 33;
       const rx = 10.2 + 5.6 * Math.pow(t, 0.72) * (1 - 0.14 * Math.max(0, t - 0.82) * 5);
@@ -567,52 +589,78 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Glowing dark-red blood-crystal chest brooch framed in gilded gold (x = -3..3, y = 74..81, z = 9..11)
-    for (let x = -3; x <= 3; x++) {
-      for (let y = 74; y <= 81; y++) {
+    const trimMat = isBloodArchon || isCrimsonLord ? 'gold' : 'silk';
+    const broochSpan = isBloodArchon ? 4 : 3;
+    for (let x = -broochSpan; x <= broochSpan; x++) {
+      for (let y = 73; y <= 82; y++) {
         const md = Math.abs(x) + Math.abs(y - 77.5);
-        if (md <= 3.6) {
-          const isFrame = md >= 2.5;
+        if (md <= (isBloodArchon ? 4.6 : 3.6)) {
+          const isFrame = md >= (isBloodArchon ? 3.2 : 2.5);
           const isCore = Math.abs(x) <= 1 && (y === 77 || y === 78);
           const col = isFrame ? goldFiligreePaint(x, y, 10) : isCore ? PAL.bloodCore : PAL.bloodGlow;
-          draw.point(x, y, 10, col);
-          if (!isFrame) draw.point(x, y, 11, isCore ? PAL.bloodGlow : PAL.bloodGem);
+          const mat = isFrame ? trimMat : 'emissive_rune';
+          draw.point(x, y, 10, col, mat);
+          if (!isFrame) draw.point(x, y, 11, isCore ? PAL.bloodGlow : PAL.bloodGem, 'emissive_rune');
+          if (isBloodArchon && isCore) draw.point(x, y, 12, PAL.bloodCore, 'emissive_rune');
         }
       }
     }
 
-    // Towering flared Gothic bat-wing high collar framing the vampire lord's head (y = 82..105, z = -14..-4)
-    for (let y = 82; y <= 104; y++) {
-      const t = (y - 82) / 22;
-      const halfSpan = Math.round(9 + t * 8);
+    // Towering flared Gothic bat-wing high collar framing the vampire lord's head
+    const collarTop = isBloodArchon ? 110 : isCrimsonLord ? 107 : 104;
+    for (let y = 82; y <= collarTop; y++) {
+      const t = (y - 82) / (collarTop - 82);
+      const halfSpan = Math.round(9 + t * (isBloodArchon ? 11 : isCrimsonLord ? 9.5 : 8));
       for (let x = -halfSpan; x <= halfSpan; x++) {
         const ax = Math.abs(x);
-        // Bat-wing scalloped crown silhouette at top edge
         const wingNotch = Math.round(Math.sin((ax / Math.max(1, halfSpan)) * Math.PI) * 3.0);
-        if (y > 101 + wingNotch && ax < halfSpan - 2) continue;
+        if (y > collarTop - 3 + wingNotch && ax < halfSpan - 2) continue;
         const zCurve = Math.round(-10 - t * 3.5 + (ax * ax) / (halfSpan * halfSpan + 1) * 5.5);
-        const isEdge = ax >= halfSpan - 1 || y >= 101 + wingNotch;
+        const isEdge = ax >= halfSpan - 1 || y >= collarTop - 3 + wingNotch;
         const colOut = isEdge ? goldFiligreePaint(x, y, zCurve) : robeObsidianPaint(x, y, zCurve);
         const colIn = isEdge ? goldFiligreePaint(x, y, zCurve + 1) : crimsonVelvetPaint(x, y, zCurve + 1);
-        draw.point(x, y, zCurve, colOut);
-        draw.point(x, y, zCurve + 1, colIn);
-        draw.point(x, y, zCurve - 1, robeObsidianPaint(x, y, zCurve - 1));
+        draw.point(x, y, zCurve, colOut, isEdge ? trimMat : 'silk');
+        draw.point(x, y, zCurve + 1, colIn, isEdge ? trimMat : 'silk');
+        draw.point(x, y, zCurve - 1, robeObsidianPaint(x, y, zCurve - 1), 'silk');
       }
     }
-  });
+
+    if (isCrimsonLord) {
+      // Crimson Lord flanking ruby-medallion chest baldric & twin gilded shoulder-mantle wings
+      for (const s of [-1, 1]) {
+        draw.point(s * 6, 75, 11, PAL.bloodGlow, 'emissive_rune');
+        draw.point(s * 6, 76, 11, PAL.bloodCore, 'emissive_rune');
+        draw.rod([[s * 12, 85, -8, 1.6], [s * 17, 94, -10, 1.2]], (x, y, z) => goldFiligreePaint(x, y, z), 'gold');
+      }
+    } else if (isBloodArchon) {
+      // Blood Archon: glowing crimson blood-crystal shards mounted flush along the sovereign collar rim!
+      for (const [bx, by, bz] of [[-17, 96, -10], [17, 96, -10], [-15, 106, -11], [15, 106, -11], [0, 108, -13]]) {
+        for (let dy = -2; dy <= 2; dy++) {
+          const r = 2 - Math.abs(dy);
+          for (let dx = -r; dx <= r; dx++) {
+            draw.point(bx + dx, by + dy, bz, Math.abs(dx) === 0 && dy === 0 ? PAL.bloodCore : PAL.bloodGlow, 'emissive_rune');
+          }
+        }
+      }
+      // Sculpted gilded Gothic rib struts supporting the towering Blood Archon collar
+      for (const s of [-1, 1]) {
+        draw.rod([[s * 10, 84, -10, 1.5], [s * 18, 102, -13, 1.1]], (x, y, z) => goldFiligreePaint(x, y, z), 'gold');
+      }
+    }
+  }, 'silk');
 
   // 3. NECK_0 (slender aristocratic pale neck rising from crimson cravat, z = 0..6)
   part('neck_0', 'torso', [0, 85, 1], [-7, 80, neck0Plug.from - 2], [7, 96, 9], (draw) => {
     neck0Plug.draw(draw.loft, () => crimsonDeepPaint(0, 85, 1));
     draw.loft(NECK_PROFILE, 0, 6, shadeSkin);
-  });
+  }, 'skin_living');
 
   // 4. HEAD (pale moonlit aristocratic vampire face, glowing crimson pupils ['eye_cornea'/'eyelid_skin'], fangs & crown)
   const headMat = (name, parent, pivot, lo, hi, fn) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     const [a, b, c] = lo;
     model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const point = (x, y, z, col, mat = 1) => {
+      const point = (x, y, z, col, mat = 'skin_living') => {
         const ix = Math.round(x) - a;
         const iy = Math.round(y) - b;
         const iz = Math.round(z) - c;
@@ -622,7 +670,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
       const clear = (x, y, z) => {
         g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
       };
-      const rod = (pts, colFn, mat = 1) => {
+      const rod = (pts, colFn, mat = 'skin_living') => {
         for (let i = 0; i < pts.length - 1; i++) {
           const [x0, y0, z0, r0] = pts[i];
           const [x1, y1, z1, r1] = pts[i + 1];
@@ -650,8 +698,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
     });
   };
 
-  headMat('head', 'neck_0', [0, 91, 3], [-10, 88, -8], [10, 117, 15], (draw) => {
-    // Sculpted aristocratic head & sharp jawline (y = 89..106, z = -4..12)
+  headMat('head', 'neck_0', [0, 91, 3], [-12, 88, -8], [12, 121, 16], (draw) => {
     for (let y = 89; y <= 106; y++) {
       const ty = (y - 89) / 17;
       const rx = (5.4 + 1.8 * Math.sin(ty * Math.PI)) * (y < 93 ? 0.78 + (y - 89) * 0.06 : 1.0);
@@ -667,12 +714,11 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
                 ? PAL.hairHighlight
                 : hairSilverBlackPaint(x, y, z)
               : shadeSkin(x, y, z);
-            draw.point(x, y, z, col);
+            draw.point(x, y, z, col, isHair ? 'fur' : 'skin_living');
           }
         }
       }
     }
-    // Swept-back aristocratic dark-silver hair waves at the nape
     draw.rod(
       [
         [0, 102.0, -3.0, 5.2],
@@ -680,8 +726,8 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         [0, 91.0, -5.5, 3.6],
       ],
       (x, y, z) => ((x + y) % 3 === 0 ? PAL.hairHighlight : hairSilverBlackPaint(x, y, z)),
+      'fur',
     );
-    // Sharp aristocratic nose bridge, dark crimson lips & twin ivory vampire fangs (z = 11..12)
     draw.point(0, 97, 11, paleSkinPaint(0, 97, 11));
     draw.point(0, 96, 12, paleSkinPaint(0, 96, 12));
     for (let x = -2; x <= 2; x++) {
@@ -690,7 +736,6 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
     draw.point(-2, 92, 11, PAL.fangWhite);
     draw.point(2, 92, 11, PAL.fangWhite);
 
-    // Option B in-place recessed vampire lord sockets: clear old region, dark backing, 2-tall brow shutter & 3x2x2 crimson cornea (survives LOD1)
     for (const s of [-1, 1]) {
       const ex = s * 3;
       const x0 = Math.min(ex - 1, ex + 1);
@@ -700,11 +745,9 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
           for (let z = 9; z <= 12; z++) draw.clear(x, y, z);
         }
       }
-      // Solid dark orbital backing wall (z = 9)
       for (let x = x0; x <= x1; x++) {
-        for (let y = 98; y <= 101; y++) draw.point(x, y, 9, PAL.bootBlack, 1);
+        for (let y = 98; y <= 101; y++) draw.point(x, y, 9, PAL.bootBlack, 'eyelid_skin');
       }
-      // Recessed glowing crimson cornea (z = 10..11, y = 99..100, width 3)
       for (let x = x0; x <= x1; x++) {
         for (let y = 99; y <= 100; y++) {
           for (let z = 10; z <= 11; z++) {
@@ -713,7 +756,6 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
-      // Lower eyelid rim (y = 98) & 2-voxel overhanging upper brow shutter (y = 101..102, z = 10..12)
       for (let x = x0; x <= x1; x++) {
         for (let z = 10; z <= 11; z++) draw.point(x, 98, z, paleShadePaint(x, 98, z), 'eyelid_skin');
         for (let y = 101; y <= 102; y++) {
@@ -722,31 +764,50 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Spired Gothic ivory-bone & gold crown headdress atop the brow (y = 105..116)
+    // Spired Gothic ivory-bone & gold crown headdress atop the brow
+    const crownGoldMat = isBloodArchon || isCrimsonLord ? 'gold' : 'ashlar';
+    const crownGemMat = isBloodArchon || isCrimsonLord || isBoneDiadem ? 'emissive_rune' : 'ashlar';
     for (let a = 0; a < 36; a++) {
       const ang = (a / 36) * Math.PI * 2;
       const cx = Math.round(Math.cos(ang) * 7.2);
       const cz = Math.round(3.5 + Math.sin(ang) * 7.2);
-      draw.point(cx, 105, cz, goldFiligreePaint(cx, 105, cz));
-      draw.point(cx, 106, cz, boneCrownPaint(cx, 106, cz));
+      draw.point(cx, 105, cz, goldFiligreePaint(cx, 105, cz), crownGoldMat);
+      draw.point(cx, 106, cz, boneCrownPaint(cx, 106, cz), 'ashlar');
     }
-    // Five towering bone-crown spires around the diadem (highest spire at front center with blood gem)
     const spireAngles = [
-      [0, 115, 10, true],
-      [-5, 113, 8, false],
-      [5, 113, 8, false],
-      [-7, 111, 3, false],
-      [7, 111, 3, false],
+      [0, isBloodArchon ? 119 : isCrimsonLord ? 117 : 115, 10, true],
+      [-5, isBloodArchon ? 116 : 113, 8, isBloodArchon],
+      [5, isBloodArchon ? 116 : 113, 8, isBloodArchon],
+      [-7, isBloodArchon ? 114 : 111, 3, false],
+      [7, isBloodArchon ? 114 : 111, 3, false],
     ];
-    for (const [sx, syTop, sz, isCenter] of spireAngles) {
-      const top = isDiadem ? syTop + 1 : syTop;
+    if (isBloodArchon) {
+      spireAngles.push([-4, 114, -3, false], [4, 114, -3, false]);
+    }
+    for (const [sx, syTop, sz, hasGem] of spireAngles) {
+      const top = isBoneDiadem ? syTop + 1 : syTop;
       for (let y = 106; y <= top; y++) {
-        const col = isCenter && y === 108 ? PAL.bloodGlow : y === top ? goldFiligreePaint(sx, y, sz) : boneCrownPaint(sx, y, sz);
-        draw.point(sx, y, sz, col);
+        const isGem = hasGem && (y === 108 || y === 109);
+        const col = isGem ? PAL.bloodGlow : y === top ? goldFiligreePaint(sx, y, sz) : boneCrownPaint(sx, y, sz);
+        draw.point(sx, y, sz, col, isGem ? crownGemMat : y === top ? crownGoldMat : 'ashlar');
         if (y <= 109) {
-          draw.point(sx + (sx < 0 ? 1 : sx > 0 ? -1 : 0), y, sz, boneCrownPaint(sx, y, sz));
+          draw.point(sx + (sx < 0 ? 1 : sx > 0 ? -1 : 0), y, sz, boneCrownPaint(sx, y, sz), 'ashlar');
         }
       }
+    }
+    if (isBoneDiadem) {
+      // Sculpted carved bone crescent forehead diadem & curved temple bone-horns (distinct on all 3 ranks!)
+      for (const s of [-1, 1]) {
+        draw.rod(
+          [[s * 6, 106, 9, 1.1], [s * 10, 111, 7, 0.9], [s * 11, 116, 4, 0.7]],
+          (x, y, z) => boneCrownPaint(x, y, z),
+          'ashlar',
+        );
+      }
+      for (let x = -4; x <= 4; x++) {
+        draw.point(x, 104, 11, boneCrownPaint(x, 104, 11), 'ashlar');
+      }
+      draw.point(0, 105, 12, PAL.bloodGlow, 'emissive_rune');
     }
   });
 
@@ -763,24 +824,34 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         ],
         shadeSkin,
       );
-    });
+    }, 'skin_living');
   }
 
   // 7-9. BROAD SWEEPING FLOOR-LENGTH SHADOW CLOAK (`tail_0` -> `tail_1` -> `tail_2`)
-  part('tail_0', 'pelvis', [0, 50, -9], [-14, 34, -17], [14, 57, tail0Plug.to + 2], (draw) => {
+  part('tail_0', 'pelvis', [0, 50, -9], [-14, 34, -17], [14, 57, Math.max(-2, tail0Plug.to + 2)], (draw) => {
     tail0Plug.draw(draw.loft, () => robeObsidianPaint(0, 50, -9));
+    // Solid horizontal proximal socket core buried strictly inside pelvis (y = 48..52, z = -9..-4)
+    // Guarantees >= 2.5 LOD1 supercells of lateral overlap across all 8 extreme joint-limit angles!
+    for (let z = -9; z <= -4; z++) {
+      for (let x = -9; x <= 9; x++) {
+        if (z >= -7 && (x * x) / (10.6 * 10.6) + (z * z) / (8.4 * 8.4) > 0.94) continue;
+        for (let y = 48; y <= 52; y++) {
+          draw.point(x, y, z, robeObsidianPaint(x, y, z));
+        }
+      }
+    }
     draw.loft(CLOAK_PROFILE, -15, -9, shadeCloak);
-  });
+  }, 'silk');
 
   part('tail_1', 'tail_0', [0, 34, -15], [-15, 19, -22], [15, 39, tail1Plug.to + 2], (draw) => {
     tail1Plug.draw(draw.loft, () => robeObsidianPaint(0, 34, -15));
     draw.loft(CLOAK_PROFILE, -20, -15, shadeCloak);
-  });
+  }, 'silk');
 
   part('tail_2', 'tail_1', [0, 19, -20], [-16, 5, -26], [16, 24, tail2Plug.to + 2], (draw) => {
     tail2Plug.draw(draw.loft, () => robeObsidianPaint(0, 19, -20));
     draw.loft(CLOAK_PROFILE, -24, -20, shadeCloak);
-  });
+  }, 'silk');
 
   // 10-19. PAIRED GILDED PAULDRON ARMS, CLAWED HANDS & GOTHIC BOOTS FLUSH AT y = 0 (strict L = -X, R = +X)
   for (const [side, s] of [['L', -1], ['R', 1]]) {
@@ -805,11 +876,11 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         ],
         (x, y, z) => (y >= 83 || Math.abs(x) >= 24 ? goldFiligreePaint(x, y, z) : robeShadowPaint(x, y, z)),
       );
-      // Sweeping gilded wing-fin rising from outer pauldron crest
+      // Sweeping gilded wing-fin rising from outer pauldron crest (extended sovereign blades on blood_archon/crimson_lord)
       draw.rod(
         [
           [s * 22.0, 82.0, 0.5, 1.4],
-          [s * 26.0, 87.5, -1.5, 1.0],
+          [s * 26.0, isBloodArchon ? 91.5 : isCrimsonLord ? 89.5 : 87.5, -1.5, 1.0],
         ],
         (x, y, z) => goldFiligreePaint(x, y, z),
       );
@@ -861,7 +932,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
         ],
         (x, y, z) => robeShadowPaint(x, y, z),
       );
-    });
+    }, 'fabric');
 
     // Tall black leather Gothic boot shaft with gilded knee-plate & trim (y = 5..27)
     part(`leg_${side}_lower`, `leg_${side}_upper`, [xKnee, 25, 1], [xLegLo, 4, -8], [xLegHi, 29, 9], (draw) => {
@@ -877,7 +948,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
       for (let y = 9; y <= 23; y++) {
         draw.point(xFoot, y, 4, goldFiligreePaint(xFoot, y, 4));
       }
-    });
+    }, 'fur');
 
     // Pointed gilded Gothic noble boot resting strictly flush at y = 0 (y = 0..7)
     part(`foot_${side}`, `leg_${side}_lower`, [xFoot, 6, 0], [xLegLo, 0, -7], [xLegHi, 9, 13], (draw) => {
@@ -902,7 +973,7 @@ function buildVampireEliteRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
-    });
+    }, 'fur');
   }
 
   const handle = model.complete();
@@ -1045,7 +1116,9 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 142,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'gothic_velvet', 'gilded_gold']),
+    maxDrawCalls: 24,
+    declaredDrawCalls: 23,
+    sharedMaterialKeys: Object.freeze(['silk', 'skin_living', 'fur', 'fabric', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),

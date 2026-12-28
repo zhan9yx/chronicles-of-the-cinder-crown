@@ -50,6 +50,52 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0, 0.0, 15.9, 8.4, 9.7],
+  [94, 0, -0.1, 17.1, 8.9, 10.0],
+  [99, 0, -0.5, 15.4, 9.0, 8.7],
+  [104, 0, -0.6, 14.1, 8.6, 7.8],
+  [110, 0, -1.0, 14.7, 9.4, 8.1],
+  [117, 0, -1.3, 16.5, 10.4, 8.5],
+  [126, 0, -1.4, 18.7, 12.1, 9.5],
+  [134, 0, -1.5, 19.2, 12.0, 10.0],
+  [140, 0, -1.2, 18.6, 10.7, 9.1],
+  [144, 0, -1.3, 16.05, 8.8, 7.9],
+  [147, 0, -1.5, 10.3, 6.9, 6.0],
+  [150, 0, -1.8, 6.05, 4.8, 5.0],
+]);
+
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+  [143, 18.4, -1.5, 3.35, 3.9, 3.9],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  let idx = 0;
+  while (idx < rings.length - 2 && cy > rings[idx + 1][0]) idx += 1;
+  const a = rings[idx];
+  const b = rings[idx + 1];
+  const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [
+    cy,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    a[3] + (b[3] - a[3]) * t,
+    a[4] + (b[4] - a[4]) * t,
+    a[5] + (b[5] - a[5]) * t,
+  ];
+}
+
 function pickClerkColors(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const wool = normalizeHexNumber(s.primary, 0x344c3a);
@@ -61,6 +107,13 @@ function pickClerkColors(opts) {
     secondary: hexNumberToString(satin),
     accent: hexNumberToString(pipe),
     metal: hexNumberToString(brass),
+    wool,
+    satin,
+    pipeBase: pipe,
+    brassBase: brass,
+    shirt: 0xdcd4c0,
+    shirtShade: 0xc2b9a4,
+    cuff: 0x3a404a,
     front: [scaleLinearHex(wool, 0.72), wool, scaleLinearHex(wool, 1.18), scaleLinearHex(wool, 0.88)],
     back: [scaleLinearHex(satin, 0.75), satin, scaleLinearHex(satin, 1.32)],
     brass: [scaleLinearHex(brass, 0.78), brass, scaleLinearHex(brass, 1.20)],
@@ -68,10 +121,12 @@ function pickClerkColors(opts) {
   };
 }
 
-function stripeShade(x, y, z, ramp) {
-  const band = Math.floor((x + 64) / 2) % ramp.length;
-  const shift = Math.floor((y + z + 128) / 4) % 2;
-  return ramp[(band + shift) % ramp.length];
+function woolWeaveTone(hex, x, y, z, stripe = false) {
+  const h = (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 9;
+  const micro = 1 + ((h - 4) / 4) * 0.048;
+  const pin = stripe && (Math.abs(x) % 3 === 0) ? 1.10 : 0.98;
+  const fold = 1 + 0.03 * Math.sin(x * 0.55 + y * 0.16);
+  return scaleLinearHex(hex, micro * pin * fold) & 0xffffff;
 }
 
 function generateVestVoxels(opts) {
@@ -86,70 +141,126 @@ function generateVestVoxels(opts) {
     const key = `${ix},${iy},${iz}`;
     if (seen.has(key) || iy < 0) return;
     seen.add(key);
-    const region = bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (iz >= 0 ? 'CHEST' : 'BACK'));
-    cells.push({ x: ix, y: iy, z: iz, color, material, bone, region });
+    const region = bone === 'spine' ? 'ABDOMEN' : (iz >= -1 ? 'CHEST' : 'BACK');
+    cells.push({ x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 
-  const se = (dx, dz, rx, rz, p = 2.8) => (Math.abs(dx) / Math.max(1, rx)) ** p + (Math.abs(dz) / Math.max(1, rz)) ** p;
-
+  // 1) Tailored merchant clerk waistcoat (y = 90..146)
+  // Superellipse p = 2.40 matching HeroBody with zero pelvis voxels (all waist/points bound to spine)
+  // and crisp Z envelope (z in [-14..+13] = 0.28m, within +/-8% of baseline 0.27m).
+  const torsoPow = 2.4;
   for (let y = 90; y <= 146; y += 1) {
-    let rx = 18.6;
-    let rz = 11.4;
-    let cz = -1.0;
-    if (y <= 98) {
-      rx = 19.4;
-      rz = 11.6;
+    const [, , cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
+    const bone = y <= 115 ? 'spine' : 'chest';
+
+    let clearX = 1.05;
+    let clearF = 1.18;
+    let clearB = 1.18;
+    let wall = 1.04;
+
+    if (y <= 97) {
+      clearX = 1.15;
+      clearF = 1.45;
+      clearB = 1.25;
+      wall = 1.00;
     } else if (y <= 115) {
-      const f = (y - 99) / 16;
-      rx = 18.2 + f * 1.4;
-      rz = 11.0 + f * 1.0;
-    } else if (y <= 126) {
-      const f = (y - 116) / 10;
-      rx = 19.4 + f * 1.8;
-      rz = 11.8 + f * 1.5;
-      cz = -0.8 + f * 0.3;
-    } else if (y <= 138) {
-      const f = (y - 126) / 12;
-      rx = 21.2 - f * 1.4;
-      rz = 13.3 - f * 0.4;
-      cz = -0.5 - f * 0.5;
+      clearX = 1.35;
+      clearF = 1.50;
+      clearB = 1.18;
+      wall = 1.00;
+    } else if (y <= 128) {
+      clearX = 1.05;
+      clearF = 1.45;
+      clearB = 1.16;
+      wall = 1.00;
+    } else if (y <= 139) {
+      clearX = 0.96;
+      clearF = 1.08;
+      clearB = 1.05;
+      wall = 1.00;
     } else {
-      const f = (y - 138) / 8;
-      rx = 20.6 - f * 4.4;
-      rz = 13.4 - f * 2.2;
-      cz = -1.0 - f * 0.8;
+      clearX = 0.96;
+      clearF = 0.98;
+      clearB = 1.02;
+      wall = 1.00;
     }
 
-    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
-    const wall = 1.6;
+    const inRx = bodyRx + clearX;
+    const inFront = bodyFront + clearF;
+    const inBack = bodyBack + clearB;
+    const outRx = inRx + wall;
+    const outFront = inFront + wall;
+    const outBack = inBack + wall;
 
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(-rx - 1); x <= Math.ceil(rx + 1); x += 1) {
+    const zLo = Math.floor(cz - outBack - 5);
+    const zHi = Math.ceil(cz + outFront + 5);
+    const xLo = Math.floor(-outRx - 1);
+    const xHi = Math.ceil(outRx + 1);
+
+    for (let z = zLo; z <= zHi; z += 1) {
+      if (z < -14 || z > 14) continue;
+      const dz = z + 0.5 - cz;
+      for (let x = xLo; x <= xHi; x += 1) {
         const dx = x + 0.5;
-        const dz = z - cz;
-        const outer = se(dx, dz, rx, rz, 2.8);
-        const inner = se(dx, dz, rx - wall, rz - wall, 2.8);
-        if (outer > 1.0 || inner < 1.0) continue;
+        const ax = Math.abs(dx);
+        const spineW = Math.max(0, 1 - (ax / 18.0) ** 2);
+        const spineBackW = Math.max(0.65, 1 - (ax / 27.0) ** 2);
+        const chestW = Math.max(0, 1 - (ax / 15.5) ** 2);
+        const chestBackW = Math.max(0.62, 1 - (ax / 22.0) ** 2);
 
-        // Pointed waistcoat front hem (front drops to y=90, sides/back end at y=96)
-        if (y < 96 && dz < 3.5) continue;
-        if (y < 95 && Math.abs(dx) > (y - 89) * 2.1) continue;
-        // Center notch at very tip of pointed front hem
-        if (y <= 92 && dz > 3 && Math.abs(dx) < 1.2) continue;
+        const isMidBelly = y >= 99 && y <= 107;
+        const bellyBoostF = y <= 115
+          ? (isMidBelly ? 3.55 : (y <= 97 ? 1.50 : 2.35)) * spineW
+          : (y <= 125 ? 1.55 * chestW : 0);
+        const backBoostB = y <= 115
+          ? (y <= 103 ? 2.55 : 2.15) * spineBackW
+          : (y <= 132 ? 1.32 * chestBackW : (y <= 139 ? 0.85 * chestBackW : 0));
 
-        // Deep V-neck front opening
-        if (dz > 1.5 && y > 122 && Math.abs(dx) < (y - 122) * 0.42) continue;
+        const effInX = (y >= 98 && y <= 103 && dz < -4.0) ? inRx + 0.55 : inRx;
+        const effOutX = effInX + wall;
+        const effInF = inFront + bellyBoostF;
+        const effOutF = outFront + bellyBoostF;
+        const effInB = inBack + backBoostB;
+        const effOutB = outBack + backBoostB;
+
+        const rOutZ = dz >= 0 ? effOutF : effOutB;
+        const rInZ = dz >= 0 ? effInF : effInB;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+
+        const qO = (ax / effOutX) ** torsoPow + nzO ** torsoPow;
+        if (qO > 1.0) continue;
+        const qI = (ax / effInX) ** torsoPow + nzI ** torsoPow;
+        if (qI < 1.0) continue;
+
+        // Pointed waistcoat front hem (front points drop to y = 90; sides/back cleanly end at y = 98)
+        if (y <= 97 && dz < 4.0) continue;
+        if (y <= 96 && ax > (y - 89) * 2.0 + 1.5) continue;
+        // Center notch at tip of twin pointed front waistcoat hem
+        if (y <= 93 && dz > 3.0 && ax < 1.8) continue;
+
+        // Deep merchant V-neck front opening
+        if (dz > 1.5 && y > 122 && ax < (y - 122) * 0.42) continue;
         // Open rear neck curve at shoulders
-        if (y >= 142 && Math.abs(dx) < 6.5) continue;
+        if (y >= 142 && ax < 6.8 && dz > -6.5) continue;
+        if (y >= 145 && dz > 1.5) continue;
 
-        // Clean sleeveless armholes leaving inner upperArm and shoulder clear
-        if (y >= 120 && y <= 144 && Math.abs(dx) >= (y >= 139 ? 15.0 : 16.5) && z >= -8 && z <= 5) continue;
+        // Clean sleeveless waistcoat armholes & lateral arm channels (y = 98..145)
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 132) / 15);
+          const zLoArm = -7.0 - armArch * 1.4;
+          const zHiArm = 6.8 + armArch * 1.6;
+          const maxChestSideX = y <= 122 ? 15.5 : (y >= 141 ? 13.6 : bodyRx - 2.6);
+          if (ax > maxChestSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        if (y >= 98 && y <= 115 && ax > 15.2 && dz > -6.5 && dz < 4.5) continue;
 
-        const isLapelEdge = dz > 2.5 && y >= 122 && Math.abs(Math.abs(dx) - (y - 122) * 0.42) <= 1.8;
-        const isRearCinch = dz < -6.0 && y >= 107 && y <= 109 && Math.abs(dx) <= 9.0;
-        const isRearBuckle = isRearCinch && Math.abs(dx) <= 1.5;
+        const isLapelEdge = dz > 2.5 && y >= 122 && Math.abs(ax - (y - 122) * 0.42) <= 1.8;
+        const isRearCinch = dz < -6.0 && y >= 107 && y <= 109 && ax <= 9.0;
+        const isRearBuckle = isRearCinch && ax <= 1.6;
         const isSatinBack = dz < -1.5;
-        const isBrassBtn = dz > 6.5 && y >= 99 && y <= 121 && (y % 4 === 1) && (Math.abs(Math.abs(dx) - 2.8) <= 0.85);
+        const isBrassBtn = dz > 6.5 && y >= 99 && y <= 121 && (y % 4 === 1) && (Math.abs(ax - 2.9) <= 0.9);
         const isWeltPocket = dz > 6.0 && y >= 102 && y <= 103 && dx >= 5 && dx <= 11;
         const isWatchChain = dz > 7.0 && y >= 104 && y <= 111 && dx >= 2 && dx <= 9 &&
           Math.abs(y - (108 - Math.sin(((dx - 2) / 7) * Math.PI) * 3.2)) <= 0.85;
@@ -157,18 +268,18 @@ function generateVestVoxels(opts) {
         let color;
         let material = 'fabric';
         if (isBrassBtn || isWatchChain || isRearBuckle) {
-          color = pal.brass[Math.abs(x + y) % pal.brass.length];
+          color = woolWeaveTone(pal.brassBase, x, y, z, false);
           material = 'brass';
-        } else if (isLapelEdge || isWeltPocket) {
-          color = pal.pipe[Math.abs(x + y) % pal.pipe.length];
+        } else if (isLapelEdge || isWeltPocket || y === 90 || y === 98 && isSatinBack) {
+          color = woolWeaveTone(pal.pipeBase, x, y, z, false);
           material = 'silk';
         } else if (isSatinBack) {
           color = isRearCinch
-            ? pal.front[Math.abs(x + y) % pal.front.length]
-            : stripeShade(x, y, z, pal.back);
+            ? woolWeaveTone(pal.wool, x, y, z, true)
+            : woolWeaveTone(pal.satin, x, y, z, false);
           material = 'silk';
         } else {
-          color = stripeShade(x, y, z, pal.front);
+          color = woolWeaveTone(pal.wool, x, y, z, true);
           material = 'fabric';
         }
         add(x, y, z, color, material, bone);
@@ -176,11 +287,14 @@ function generateVestVoxels(opts) {
     }
   }
 
-  // Group into bone buckets
-  const grouped = {};
+  // Group torso waistcoat cells by bone
+  const grouped = new Map();
   for (const c of cells) {
-    (grouped[c.bone] ||= []).push(c);
+    if (!grouped.has(c.bone)) grouped.set(c.bone, []);
+    grouped.get(c.bone).push(c);
   }
+  appendTailoredClerkSleeves(grouped, pal);
+
   const wearable = {
     id: VEST_ID,
     name: 'Trade Multibutton Clerk Vest',
@@ -191,11 +305,7 @@ function generateVestVoxels(opts) {
     mountSlot: 'outer_top',
     layer: 2,
     occludesBodyRegions: [],
-    wearableParts: (() => {
-      const bm = new Map(Object.entries(grouped).filter(([b]) => b !== 'pelvis'));
-      appendSleeveCuffs(bm, { upperColor: 0xdcd4c0, cuffColor: 0x3a404a, material: 'fabric', includeUpper: true });
-      return [...bm.entries()].map(([bone, voxels]) => ({ bone, voxels }));
-    })(),
+    wearableParts: [...grouped.entries()].map(([bone, voxels]) => ({ bone, voxels })),
   };
   return { wearable, pal, cells };
 }
@@ -267,40 +377,127 @@ export function build(options = {}) {
 export const buildVisual = build;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
 
-
-
-function appendSleeveCuffs(buckets, { upperColor, cuffColor, material = 'fabric', includeUpper = true }) {
-  const push = (bone, voxels) => {
-    if (!buckets.has(bone)) buckets.set(bone, []);
-    buckets.get(bone).push(...voxels);
-  };
+function appendTailoredClerkSleeves(buckets, pal) {
   const occupied = new Set();
   for (const list of buckets.values()) {
     for (const v of list) occupied.add(`${v.x},${v.y},${v.z}`);
   }
-  const ringFor = (yMin, yMax, cxFn, czFn, rx, rz, bone, region, colFn, minAbsX = 0) => {
-    const out = [];
-    for (let y = yMin; y <= yMax; y += 1) {
-      const cx = cxFn(y);
-      const cz = czFn(y);
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        if (Math.abs(x) < minAbsX) continue;
-        for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-          const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
-          if (d < 0.88 || d > 1.12) continue;
-          const key = `${x},${y},${z}`;
-          if (occupied.has(key)) continue;
-          occupied.add(key);
-          out.push({ x, y, z, color: colFn(x, y, z), material, bone, region });
+  const pushCell = (x, y, z, color, material, bone, region) => {
+    const key = `${x},${y},${z}`;
+    if (occupied.has(key)) return;
+    occupied.add(key);
+    if (!buckets.has(bone)) buckets.set(bone, []);
+    buckets.get(bone).push({ x, y, z, color: color & 0xffffff, material, bone, region });
+  };
+
+  const torsoPow = 2.4;
+  const armPow = 2.25;
+  for (const sgn of [-1, 1]) {
+    const side = sgn < 0 ? 'L' : 'R';
+    const uaBone = `upperArm.${side}`;
+    const faBone = `forearm.${side}`;
+    const uaReg = `UPPER_ARM_${side}`;
+    const faReg = `FOREARM_${side}`;
+
+    // Crisp cream linen clerk shirt sleeves (y = 113..139) with sleeve garter band at y = 119..120
+    for (let y = 113; y <= 139; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, , torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
+
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const inRxLatBase = armRx + 2.02 + elbowEase * 0.35;
+      const inRxLatRear = armRx + 2.38 + elbowEase;
+      const inRxMed = armRx + 0.98;
+      const inFront = armFront + 0.92;
+      const inBackBase = armBack + 1.62;
+      const inBackOuter = armBack + 2.08 + elbowEase * 0.45;
+      const wall = 1.00;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          if ((worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0) continue;
+          if (dx * sgn < -armRx * 0.4 && worldAbsX < 21.8) continue;
+          if (y >= 113 && y <= 139 && worldAbsX < torsoRx + 2.2 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+          if (y >= 138 && dz > 3.5 && worldAbsX < 22.0) continue;
+
+          const isGarter = y === 119 || y === 120;
+          const col = isGarter
+            ? woolWeaveTone(pal.pipeBase, x, y, z, false)
+            : woolWeaveTone(y % 5 === 0 ? pal.shirtShade : pal.shirt, x, y, z, false);
+          pushCell(x, y, z, col, isGarter ? 'silk' : 'fabric', uaBone, uaReg);
         }
       }
     }
-    return out;
-  };
-  if (includeUpper) {
-    push('upperArm.L', ringFor(116, 134, (y) => -26.5 + (y - 116) * 0.05, () => -2.0, 7.8, 8.6, 'upperArm.L', 'UPPER_ARM_L', (_x, y) => (y <= 117 ? cuffColor : upperColor), 23));
-    push('upperArm.R', ringFor(116, 134, (y) => 25.5 - (y - 116) * 0.05, () => -2.0, 7.8, 8.6, 'upperArm.R', 'UPPER_ARM_R', (_x, y) => (y <= 117 ? cuffColor : upperColor), 23));
+
+    // Rolled merchant clerk forearm cuffs (y = 104..112) with NPC anterior sweep & sleek rear taper
+    for (let y = 104; y <= 112; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const tLow = Math.max(0, (112 - y) / 8);
+      const tHigh = 1 - tLow;
+      const npcAntSweep = tLow * tLow * 1.15 + tLow * 0.95;
+      const cx = armCxR * sgn;
+      const cz = armCz;
+
+      const isTurnedCuff = y <= 107;
+      const inRxLatBase = armRx + (y >= 109 ? 2.38 : 1.95);
+      const inRxLatRear = armRx + (y >= 109 ? 2.48 : 2.05);
+      const inRxMed = armRx + 1.05;
+      const inFront = armFront + (y >= 107 ? 2.12 : 1.75) + npcAntSweep;
+      const inBackBase = armBack + 0.92 + tHigh * 0.85;
+      const inBackOuter = armBack + 1.08 + tHigh * 1.12;
+      const wall = isTurnedCuff ? 1.08 : 1.00;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+
+          if (Math.abs(x + 0.5) < 23.6 && dx * sgn < -armRx * 0.20) continue;
+
+          const isCufflink = isTurnedCuff && y === 105 && isOuter && Math.abs(dz) <= 1.2;
+          const col = isCufflink
+            ? woolWeaveTone(pal.brassBase, x, y, z, false)
+            : isTurnedCuff
+              ? woolWeaveTone(pal.cuff, x, y, z, false)
+              : woolWeaveTone(pal.shirt, x, y, z, false);
+          const mat = isCufflink ? 'brass' : 'fabric';
+          pushCell(x, y, z, col, mat, faBone, faReg);
+        }
+      }
+    }
   }
-  push('forearm.L', ringFor(96, 108, () => -28.5, () => 0.0, 7.0, 7.6, 'forearm.L', 'FOREARM_L', (_x, y) => (y <= 98 || y >= 107 ? cuffColor : upperColor), 23));
-  push('forearm.R', ringFor(96, 108, () => 27.5, () => 0.0, 7.0, 7.6, 'forearm.R', 'FOREARM_R', (_x, y) => (y <= 98 || y >= 107 ? cuffColor : upperColor), 23));
 }

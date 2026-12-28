@@ -61,6 +61,9 @@ var _impostors: Node3D
 var _pool: Node3D
 var _appearance: NpcAppearancePresenter
 var _appearance_cache: Dictionary = {}
+var _weather_id: String = "clear"
+var _station_context: Dictionary = {} # npc_id -> action_name
+var _active_action_by_id: Dictionary = {} # live rigged npc_id -> active action key
 
 
 func setup(world_seed: int, count: int = Registry.DEFAULT_COUNT, options: Dictionary = {}) -> bool:
@@ -121,6 +124,9 @@ func teardown() -> void:
 	_focus.clear()
 	_appearance_cache.clear()
 	_appearance = null
+	_station_context.clear()
+	_active_action_by_id.clear()
+	_weather_id = "clear"
 	registry = Registry.new()
 	_sim.resize(0)
 	_vis.resize(0)
@@ -164,6 +170,33 @@ func set_focus(npc_id: String, reason: String = "dialogue") -> bool:
 func clear_focus(npc_id: String) -> void:
 	if _focus.erase(npc_id):
 		_dirty = true
+
+
+func set_weather(weather_id: String) -> void:
+	var clean: String = weather_id.strip_edges().to_lower()
+	_weather_id = "clear" if clean.is_empty() else clean
+
+
+func get_weather() -> String:
+	return _weather_id
+
+
+func set_station_context(npc_id: String, station_action: String) -> void:
+	var clean_id: String = npc_id.strip_edges()
+	var clean_act: String = station_action.strip_edges().to_lower()
+	if clean_id.is_empty():
+		return
+	if clean_act.is_empty():
+		_station_context.erase(clean_id)
+	else:
+		_station_context[clean_id] = clean_act
+
+
+func clear_station_context(npc_id: String = "") -> void:
+	if npc_id.is_empty():
+		_station_context.clear()
+	else:
+		_station_context.erase(npc_id.strip_edges())
 
 
 func authoritative_position(i: int) -> Vector3:
@@ -346,6 +379,7 @@ func _apply_vis(i: int, tier: int) -> void:
 		root.set_meta("vis_tier", tier)
 		handle.anim_accum = OutfitLOD.REDUCED_ANIM_STEP_S
 	elif previous <= Tier.Vis.REDUCED_OUTFIT:
+		_active_action_by_id.erase(id)
 		_pool.release(id)
 	tier_changed.emit(id, _sim[i], tier)
 
@@ -385,8 +419,28 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 			return
 		step_dt = minf(handle.anim_accum, 0.25)
 		handle.anim_accum = 0.0
-	var action := "walk" if Schedule.is_moving(schedule_phase(i)) else "idle"
-	_pool.step(registry.ids[i], step_dt, action, wind)
+	var phase: int = schedule_phase(i)
+	var npc_id: String = registry.ids[i]
+	var profession: String = registry.occupation_of(i)
+	var focus_reason: String = str(_focus.get(npc_id, ""))
+	var near_player: bool = (_pos[i].distance_to(_player) <= FACE_PLAYER_M)
+	var local_h: float = Schedule.local_hour(world_hours, registry.schedule_offset_h[i])
+	var choreo: Dictionary = Schedule.resolve_scheduled_action(
+		phase, profession, i, local_h, _weather_id, near_player, focus_reason
+	)
+	if _station_context.has(npc_id) and focus_reason.is_empty():
+		var st_act: String = str(_station_context[npc_id]).strip_edges().to_lower()
+		if not st_act.is_empty():
+			choreo["action"] = st_act
+			choreo["upper_action"] = ""
+			choreo["upper_weight"] = 0.0
+	var action: String = str(choreo.get("action", "walk" if Schedule.is_moving(phase) else "idle"))
+	var upper_action: String = str(choreo.get("upper_action", ""))
+	var upper_weight: float = float(choreo.get("upper_weight", 0.0))
+	var expression: String = str(choreo.get("expression", ""))
+	var blend_s: float = float(choreo.get("blend_s", -1.0))
+	_active_action_by_id[npc_id] = action if upper_action.is_empty() else "%s+%s" % [action, upper_action]
+	_pool.step(npc_id, step_dt, action, wind, upper_action, upper_weight, expression, blend_s)
 
 
 func _publish_impostors() -> void:
@@ -556,6 +610,19 @@ func get_summary() -> Dictionary:
 		"mount_failures": (_pool.mount_failures.duplicate() if _pool != null else []),
 		"sim_transitions": sim_transitions, "vis_transitions": vis_transitions,
 		"world_hours": world_hours,
+	}
+
+
+func get_active_action_diversity() -> Dictionary:
+	var counts: Dictionary = {}
+	for id_v: Variant in _active_action_by_id.keys():
+		var act_key: String = str(_active_action_by_id[id_v])
+		counts[act_key] = int(counts.get(act_key, 0)) + 1
+	return {
+		"active_npc_count": _active_action_by_id.size(),
+		"unique_action_count": counts.size(),
+		"action_counts": counts,
+		"weather_id": _weather_id,
 	}
 
 

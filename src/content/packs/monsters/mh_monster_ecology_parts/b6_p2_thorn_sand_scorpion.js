@@ -260,12 +260,13 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 ]);
 
 export const motionProfile = Object.freeze({
-  anatomicalPreset: 'plantigrade',
+  anatomicalPreset: 'arachnid',
+  bendSign: 1,
   intelligenceTier: 'Instinct',
   attackStyle: 'spider_fang_stab',
   emergentActions: Object.freeze(['doze', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
-  archetype: 'quadruped',
+  archetype: 'crustacean_arachnid',
   idle: 'prowl',
   strideHz: 1.85,
   tailLag: 0.72,
@@ -284,32 +285,32 @@ const FWD_VEC = Object.freeze([0, 0, 1]);
 // Primary 4 support walking legs have tarsus pivots at y = 3 voxels; tips rest flush at y = 0.
 export const motionFit = Object.freeze({
   version: 1,
-  preset: 'plantigrade',
+  preset: 'arachnid',
   contacts: Object.freeze([
     Object.freeze({
       id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
+      chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower', 'paw_L1']),
       at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
+      chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower', 'paw_R1']),
       at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
+      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower', 'paw_L3']),
       at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
+      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower', 'paw_R3']),
       at: Object.freeze([0, -3 * VOXEL_SIZE_M, 0]),
       up: UP_VEC,
       forward: FWD_VEC,
@@ -324,6 +325,10 @@ const SCORPION_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [0, 0.46], ry: [0, 0], rz: [0, 0] }),
   arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.36, 0.36], ry: [-0.45, 0.45], rz: [-0.30, 0.30] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.36, 0.36], ry: [-0.45, 0.45], rz: [-0.30, 0.30] }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
+  leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.68], ry: [-0.20, 0.20], rz: [-0.24, 0.24] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.36 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.36, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.40 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.40], ry: [-0.36, 0.36], rz: [-0.20, 0.20], bend: 0.44 }),
@@ -508,7 +513,23 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return model.bone(name, parent, pivot);
+      return model.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
 
   const drawExtraLeg = (draw, s, hipZ, kneeZ, footZ) => {
     const hipX = s * 10;
@@ -559,7 +580,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 3. HEAD (anterior prosoma visor, median & lateral scorpion ocelli, upper chelicerae)
-  sculptMatBone(model, 'head', 'torso', [0, 13, 13], [-8, 7, 7], [8, 19, 23], (draw) => {
+  sculptMatBone(semRig, 'head', 'torso', [0, 13, 13], [-8, 7, 7], [8, 19, 23], (draw) => {
     plugHead.draw(draw.loft, PALETTE.ochreDark);
     draw.loft(headProfile, 11, 21, mouth.upper);
     mouth.dentition(draw, true);
@@ -621,7 +642,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 4. JAW (articulated lower serrated chelicerae mandibles via oralSculpt)
-  sculptMatBone(model, 'jaw', 'head', hinge, [-6, 7, 11], [6, 14, 23], (draw) => {
+  sculptMatBone(semRig, 'jaw', 'head', hinge, [-6, 7, 11], [6, 14, 23], (draw) => {
     draw.loft(headProfile, 12, 22, mouth.lower);
     mouth.dentition(draw, false);
     // Solid ventral chin shell + strictly interior tongue trough (z=18..19, x=-2..2)
@@ -668,12 +689,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
   }
 
-  // 9-20. FOUR PRIMARY MOTIONFIT WALKING LEGS (`FL`, `FR`, `BL`, `BR`) grounded flush at y = 0
+  // 9-20. FOUR PRIMARY MOTIONFIT WALKING LEGS (`L1`, `R1`, `L3`, `R3`) grounded flush at y = 0
   const primaryLegs = [
-    { id: 'FL', s: -1, parent: 'torso', hipZ: 8, kneeZ: 10, footZ: 12 },
-    { id: 'FR', s: 1, parent: 'torso', hipZ: 8, kneeZ: 10, footZ: 12 },
-    { id: 'BL', s: -1, parent: 'pelvis', hipZ: -11, kneeZ: -14, footZ: -16 },
-    { id: 'BR', s: 1, parent: 'pelvis', hipZ: -11, kneeZ: -14, footZ: -16 },
+    { id: 'L1', s: -1, parent: 'torso', hipZ: 8, kneeZ: 10, footZ: 12 },
+    { id: 'R1', s: 1, parent: 'torso', hipZ: 8, kneeZ: 10, footZ: 12 },
+    { id: 'L3', s: -1, parent: 'pelvis', hipZ: -11, kneeZ: -14, footZ: -16 },
+    { id: 'R3', s: 1, parent: 'pelvis', hipZ: -11, kneeZ: -14, footZ: -16 },
   ];
 
   for (const { id, s, parent, hipZ, kneeZ, footZ } of primaryLegs) {
@@ -817,6 +838,48 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const handle = model.complete();
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    baseAnimate(timeSec, action, dtSec);
+    const j = handle.joints;
+    const key = typeof action === 'string' ? action : 'idle';
+    const isMoving = key === 'walk' || key === 'run' || key === 'prowl' || key === 'backstep' || key === 'attack_charge';
+    const isSleep = key === 'sleep' || key === 'death';
+    if (!isSleep) {
+      if (j.pelvis) {
+        if (j.pelvis.position && j.pelvis.pivotLocal) {
+          j.pelvis.position.y = j.pelvis.pivotLocal.y + (isMoving ? Math.max(0, Math.sin(timeSec * (key === 'run' ? 9.5 : 5.8)) * 0.01) : 0);
+        }
+        j.pelvis.rotation.x = 0;
+        j.pelvis.rotation.z = Math.max(-0.02, Math.min(0.02, j.pelvis.rotation.z));
+      }
+      if (j.torso) j.torso.rotation.x = 0;
+      if (j.arm_L_upper) j.arm_L_upper.rotation.x = Math.min(-0.06, j.arm_L_upper.rotation.x);
+      if (j.arm_R_upper) j.arm_R_upper.rotation.x = Math.min(-0.06, j.arm_R_upper.rotation.x);
+      if (isMoving) {
+        const isFast = key === 'run' || key === 'attack_charge';
+        const spd = isFast ? 9.5 : key === 'prowl' ? 4.2 : 5.8;
+        for (const [tag, xSign, zSign, phOff] of [['L1', -1, -1, 0], ['R1', 1, -1, Math.PI], ['L3', -1, 1, Math.PI], ['R3', 1, 1, 0]]) {
+          const ph = timeSec * spd + phOff;
+          const sw = Math.max(0, Math.sin(ph));
+          const swp = Math.cos(ph);
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          const pw = j[`paw_${tag}`];
+          if (up) { up.rotation.x = zSign * (isFast ? 0.24 : 0.16) * sw; up.rotation.y = xSign * (isFast ? 0.22 : 0.15) * swp; up.rotation.z = xSign * (isFast ? 0.18 : 0.12) * sw; }
+          if (lo) { lo.rotation.x = (isFast ? 0.34 : 0.22) * sw; lo.rotation.y = 0; lo.rotation.z = -xSign * (isFast ? 0.10 : 0.06) * sw; }
+          if (pw) { pw.rotation.x = 0; pw.rotation.y = 0; pw.rotation.z = 0; }
+        }
+      } else {
+        for (const tag of ['L1', 'R1', 'L3', 'R3']) {
+          for (const k of [`leg_${tag}_upper`, `leg_${tag}_lower`, `paw_${tag}`]) {
+            if (j[k]) { j[k].rotation.x = 0; j[k].rotation.y = 0; j[k].rotation.z = 0; }
+          }
+        }
+      }
+    }
+  };
 
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);

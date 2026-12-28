@@ -20,6 +20,10 @@ var _uploaded_meta: Dictionary = {}   # tile_key -> Dictionary{lod, triangle_cou
 var _tile_nodes: Dictionary = {}      # tile_key -> Node3D (transient scene nodes; rebuilt on restore)
 var _total_triangles: int = 0
 var _commit_count: int = 0
+var _sub_biome_canopy_density: float = 0.0
+var _sub_biome_duff_strength: float = 0.0
+var _sub_biome_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+var _managed_terrain_materials: Array[WeakRef] = []
 
 
 func get_service_id() -> StringName:
@@ -83,6 +87,78 @@ func get_total_triangles() -> int:
 
 func get_commit_count() -> int:
 	return _commit_count
+
+
+func register_terrain_material(mat: Material) -> void:
+	if not (mat is ShaderMaterial):
+		return
+	var sm: ShaderMaterial = mat as ShaderMaterial
+	var target_id: int = sm.get_instance_id()
+	for ref: WeakRef in _managed_terrain_materials:
+		var obj: Object = ref.get_ref()
+		if obj != null and obj.get_instance_id() == target_id:
+			apply_sub_biome_params_to_material(sm, _sub_biome_canopy_density, _sub_biome_duff_strength, _sub_biome_tint)
+			return
+	_managed_terrain_materials.append(weakref(sm))
+	apply_sub_biome_params_to_material(sm, _sub_biome_canopy_density, _sub_biome_duff_strength, _sub_biome_tint)
+
+
+## Apply live canopy density, ground leaf-litter/duff blend, and sub-biome tint
+## to all registered and mounted terrain ShaderMaterials.
+func set_sub_biome_surface_params(canopy_density: float, duff_strength: float, tint: Color) -> void:
+	_sub_biome_canopy_density = clampf(canopy_density, 0.0, 1.0) if is_finite(canopy_density) else 0.0
+	_sub_biome_duff_strength = clampf(duff_strength, 0.0, 1.0) if is_finite(duff_strength) else 0.0
+	_sub_biome_tint = tint
+
+	var alive_refs: Array[WeakRef] = []
+	var seen_ids: Dictionary = {}
+	for ref: WeakRef in _managed_terrain_materials:
+		var obj: Object = ref.get_ref()
+		if obj is ShaderMaterial:
+			var sm: ShaderMaterial = obj as ShaderMaterial
+			seen_ids[sm.get_instance_id()] = true
+			apply_sub_biome_params_to_material(sm, _sub_biome_canopy_density, _sub_biome_duff_strength, _sub_biome_tint)
+			alive_refs.append(ref)
+	_managed_terrain_materials = alive_refs
+
+	if _mesh_root != null and is_instance_valid(_mesh_root):
+		_apply_sub_biome_params_recursive(_mesh_root, seen_ids)
+
+
+static func apply_sub_biome_params_to_material(
+	mat: Material,
+	canopy_density: float,
+	duff_strength: float,
+	tint: Color
+) -> void:
+	if not (mat is ShaderMaterial):
+		return
+	var sm: ShaderMaterial = mat as ShaderMaterial
+	if sm.shader == null:
+		return
+	sm.set_shader_parameter("u_canopy_density", clampf(canopy_density, 0.0, 1.0) if is_finite(canopy_density) else 0.0)
+	sm.set_shader_parameter("u_ground_duff_strength", clampf(duff_strength, 0.0, 1.0) if is_finite(duff_strength) else 0.0)
+	sm.set_shader_parameter("u_sub_biome_tint", tint)
+
+
+func _apply_sub_biome_params_recursive(node: Node, seen_ids: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.material_override is ShaderMaterial:
+			var ov_id: int = mi.material_override.get_instance_id()
+			if not seen_ids.has(ov_id):
+				seen_ids[ov_id] = true
+				apply_sub_biome_params_to_material(mi.material_override, _sub_biome_canopy_density, _sub_biome_duff_strength, _sub_biome_tint)
+		if mi.mesh != null:
+			for s_idx: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.get_active_material(s_idx)
+				if smat is ShaderMaterial:
+					var sid: int = smat.get_instance_id()
+					if not seen_ids.has(sid):
+						seen_ids[sid] = true
+						apply_sub_biome_params_to_material(smat, _sub_biome_canopy_density, _sub_biome_duff_strength, _sub_biome_tint)
+	for child: Node in node.get_children():
+		_apply_sub_biome_params_recursive(child, seen_ids)
 
 
 func _replace_tile_node(tile_key: String, tx: int, tz: int) -> void:
@@ -152,6 +228,10 @@ func _on_restore_state(data: Dictionary) -> Error:
 func _on_shutdown() -> void:
 	_clear_all_tile_nodes()
 	_uploaded_meta.clear()
+	_managed_terrain_materials.clear()
+	_sub_biome_canopy_density = 0.0
+	_sub_biome_duff_strength = 0.0
+	_sub_biome_tint = Color(1.0, 1.0, 1.0, 1.0)
 	_mesh_root = null
 
 

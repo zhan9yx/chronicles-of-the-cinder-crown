@@ -45,15 +45,22 @@ import {
 } from './HumanoidBodyCage.js';
 import {
   BLINK_STATES,
+  DEFAULT_FACE_STYLE,
   EXPRESSIONS_17_ORDER,
   EYE_PUPIL_STYLES,
+  EYE_SHAPE_IDS,
   FACE_PRESET_IDS,
+  FACE_STYLE_IDS,
+  MOUTH_STYLE_IDS,
+  NOSE_STYLE_IDS,
   REV_C3_EYE_SPEC,
+  resolveFaceStyle,
 } from './HeadModule.js';
 import {
   BEARD_IDS,
   EAR_HORN_ATTACHMENT_IDS,
   EYEBROW_IDS,
+  FACE_ACCESSORY_IDS,
   HAIR_RENDER_VARIANTS,
   HAIRSTYLE_IDS,
   TATTOO_SCAR_IDS,
@@ -115,6 +122,398 @@ import {
   createAppearancePalette,
   normalizeStrictHex,
 } from './AppearancePalette.js';
+import { sculptAasimarCelestialHalo } from '../content/packs/races_classes/modular_parts/aasimar_parts.js';
+import {
+  sculptTieflingTail,
+  sculptTieflingTailAndAccents,
+} from '../content/packs/races_classes/modular_parts/tiefling_parts.js';
+import {
+  sculptDragonbornDorsalScales,
+  sculptDragonbornParts,
+  sculptDragonbornTailPiece,
+} from '../content/packs/races_classes/modular_parts/dragonborn_parts.js';
+import {
+  sculptAstralBladekinParts,
+  sculptAstralForearmRunes,
+} from '../content/packs/races_classes/modular_parts/astral_bladekin_parts.js';
+import {
+  sculptMyconidGillCapParts,
+  sculptMyconidShoulderSpores,
+} from '../content/packs/races_classes/modular_parts/myconid_kin_parts.js';
+import { sculptHalfOrcParts } from '../content/packs/races_classes/modular_parts/half_orc_parts.js';
+import { sculptUnderdarkDrowParts } from '../content/packs/races_classes/modular_parts/underdark_drow_parts.js';
+import {
+  sculptHighElfStarEars,
+  sculptWoodElfLeafEars,
+} from '../content/packs/races_classes/modular_parts/elven_ears_parts.js';
+import { sculptGnomeClockworkParts } from '../content/packs/races_classes/modular_parts/gnome_clockwork_parts.js';
+import { sculptDwarvenBraidParts } from '../content/packs/races_classes/modular_parts/dwarven_braid_parts.js';
+
+const SPECIES_PART_MAT_ALIAS = Object.freeze({
+  cloth_matte: 'woven_cloth',
+  metal_gold: 'brass_metal',
+  metal_steel: 'forged_metal',
+  gem_emissive: 'glaze_gem',
+  leather_matte: 'tanned_leather',
+  leather_trim: 'tanned_leather',
+  horn_keratin: 'bone_horn',
+  glaze: 'glaze_gem',
+  foliage: 'wood_bow',
+  timber: 'wood_bow',
+  ashlar: 'linen_cloth',
+});
+
+function sculptPlanarNoirAasimarParts(brush, lm, opts = {}) {
+  const vs = brush.vs || 0.01;
+  const fm = opts.faceMetrics || {};
+  const crownV = fm.planarCrownV ?? Math.round((lm.headCrownY || 1.74) / vs);
+  const haloGold = opts.haloGoldHex ?? 0xffd454;
+  const haloCore = opts.haloCoreHex ?? 0xfff6d1;
+  const cy = crownV + 9;
+  const czOff = -4;
+  const rx = 13;
+  const rz = 12;
+  let haloWrites = 0;
+
+  // Clean 26-connected planar geometric golden celestial halo hovering above crown
+  const steps = 96;
+  let prev = null;
+  for (let i = 0; i <= steps; i += 1) {
+    const a = (i / steps) * Math.PI * 2;
+    const gx = Math.round(Math.cos(a) * rx);
+    const gz = Math.round(czOff + Math.sin(a) * rz);
+    const gy = Math.round(cy + Math.sin(a) * 2);
+    const isCore = i % 6 === 0;
+    const col = isCore ? haloCore : haloGold;
+    const mat = isCore ? 'glaze_gem' : 'brass_metal';
+    brush.boxV(gx, gy, gz, gx + (gx < 0 ? 1 : -1), gy + 1, gz, col, mat);
+    haloWrites += 4;
+    if (prev && (Math.abs(gx - prev[0]) > 1 || Math.abs(gz - prev[2]) > 1)) {
+      brush.boxV(prev[0], gy, prev[2], gx, gy + 1, gz, haloGold, 'brass_metal');
+      haloWrites += 2;
+    }
+    prev = [gx, gy, gz];
+  }
+  // Crisp geometric rear sunburst crown rays
+  for (let k = -2; k <= 2; k += 1) {
+    const a = -Math.PI * 0.5 + k * 0.26;
+    const gx = Math.round(Math.cos(a) * rx);
+    const gz = Math.round(czOff + Math.sin(a) * rz);
+    const gy = Math.round(cy + Math.sin(a) * 2);
+    const rayH = k === 0 ? 4 : Math.abs(k) === 1 ? 3 : 2;
+    brush.boxV(gx, gy + 2, gz, gx, gy + 1 + rayH, gz, haloCore, 'glaze_gem');
+    haloWrites += rayH;
+  }
+
+  let claspWrites = 0;
+  if (!opts.isBaseBody) {
+    const sy = lm.shoulderY + 0.01;
+    const sx = Math.max(0.14, (lm.shoulderHalfWidth || 0.2) * 0.85);
+    for (const s of [-1, 1]) {
+      for (let dz = -0.02; dz <= 0.02; dz += 0.01) {
+        brush.setM(s * sx, sy, dz, haloGold, 'brass_metal');
+        brush.setM(s * sx, sy + 0.01, dz, haloCore, 'glaze_gem');
+        claspWrites += 2;
+      }
+    }
+  }
+
+  const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
+  const offsetY = Number(((cy * vs) - lm.chinY - headH).toFixed(3));
+  const modularParts = [
+    {
+      partId: 'species_module_aasimar_celestial_halo',
+      bone: 'head',
+      intentionalFloat: true,
+      seam: 'detached_hovering_halo',
+      placedVoxels: haloWrites,
+      offsetY,
+    },
+  ];
+  if (!opts.isBaseBody) {
+    modularParts.push({
+      partId: 'species_module_aasimar_shoulder_clasps',
+      bone: 'shoulder.L',
+      secondaryBones: ['shoulder.R'],
+      intentionalFloat: false,
+      seam: 'shoulder_top_flush',
+      placedVoxels: claspWrites,
+    });
+  }
+  return {
+    floatingAccentParts: [{ id: 'aasimar_celestial_halo', bone: 'head', intentionalFloat: true, offsetY }],
+    modularParts,
+  };
+}
+
+function sculptPlanarNoirTieflingParts(brush, lm, opts = {}) {
+  const tailPart = sculptTieflingTail(brush, lm, opts);
+  const dualSlotCoexistence = {
+    hornsAnchor: ['head.horn.L', 'head.horn.R'],
+    earsAnchor: ['head.ear.L', 'head.ear.R'],
+    compatiblePresets: ['tiefling_swept_horns_01', 'elf_pointed_01'],
+    slotCollision: false,
+  };
+  return {
+    modularParts: [
+      tailPart,
+      {
+        partId: 'species_module_tiefling_horn_accents',
+        bone: 'head',
+        seam: 'planar_noir_integrated_horns',
+        placedVoxels: 1,
+      },
+      {
+        partId: 'dual_ear_horn_slot_coexistence',
+        bone: 'head',
+        seam: 'planar_noir_dual_slot',
+        placedVoxels: 1,
+      },
+    ],
+    floatingAccentParts: [],
+    dualSlotCoexistence,
+  };
+}
+
+function sculptPlanarNoirDragonbornParts(brush, lm, opts = {}) {
+  const tailPart = sculptDragonbornTailPiece(brush, lm, opts);
+  const dorsalPart = sculptDragonbornDorsalScales(brush, lm, opts);
+  return {
+    modularParts: [
+      {
+        partId: 'species_head_module_draconic_snout',
+        bone: 'head',
+        seam: 'planar_noir_reptilian_wedge_head',
+        placedVoxels: 1,
+      },
+      tailPart,
+      dorsalPart,
+      {
+        partId: 'species_surface_scaled_hide',
+        bone: 'head',
+        seam: 'planar_noir_scaled_surface',
+        placedVoxels: 1,
+      },
+    ],
+    floatingAccentParts: [],
+    surfaceMaterialOverlays: [
+      {
+        partId: 'species_surface_scaled_hide',
+        materialKey: 'scale',
+        bones: ['head', 'neck', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R', 'tail.root'],
+      },
+    ],
+  };
+}
+
+function sculptPlanarNoirBladekinParts(brush, lm, opts = {}) {
+  const fm = opts.faceMetrics || {};
+  const browBaseY = fm.browBaseY ?? 163;
+  const fzV = fm.fzV ?? 9;
+  const silverHex = opts.trimHex ?? 0xe2e8f0;
+  const runeCyan = opts.eyeIrisHex ?? 0x38bdf8;
+  const runeBright = 0x99f6ff;
+
+  // Crisp planar geometric diamond psionic brow crest anchored flush onto flat forehead
+  const cy = browBaseY + 3;
+  brush.boxV(-2, cy, fzV + 1, 2, cy + 1, fzV + 1, silverHex, 'forged_metal');
+  brush.boxV(-1, cy - 1, fzV + 1, 1, cy + 2, fzV + 1, silverHex, 'forged_metal');
+  brush.boxV(0, cy, fzV + 1, 0, cy + 1, fzV + 1, runeBright, 'glaze_gem');
+  brush.setV(-1, cy, fzV + 1, runeCyan, 'glaze_gem');
+  brush.setV(1, cy, fzV + 1, runeCyan, 'glaze_gem');
+  brush.boxV(-5, cy, fzV + 1, -3, cy, fzV + 1, silverHex, 'forged_metal');
+  brush.boxV(3, cy, fzV + 1, 5, cy, fzV + 1, silverHex, 'forged_metal');
+
+  const forearmMeta = sculptAstralForearmRunes(brush, lm, opts);
+  return {
+    modularParts: [
+      {
+        partId: 'species_module_astral_psionic_brow_crest',
+        bone: 'head',
+        overlay: true,
+        seam: 'planar_forehead_flush',
+        placedVoxels: 24,
+      },
+      {
+        partId: 'mark_overlay_astral_forearm_runes',
+        bone: 'forearm.L',
+        secondaryBones: ['forearm.R'],
+        overlay: true,
+        placedVoxels: 0,
+      },
+    ],
+    floatingAccentParts: [],
+    surfaceMaterialOverlays: forearmMeta ? [forearmMeta] : [],
+  };
+}
+
+function sculptPlanarNoirMyconidParts(brush, lm, opts = {}) {
+  const vs = brush.vs || 0.01;
+  const fm = opts.faceMetrics || {};
+  const chinV = Math.round((fm.chinY ?? lm.chinY) / vs);
+  const hw = fm.planarHalfW ?? 9;
+  const crownV = fm.planarCrownV ?? (chinV + 18);
+  const capDeep = 0x2e1a5e;
+  const capMid = 0x3b2d75;
+  const capTeal = 0x165e63;
+  const gillCream = 0xd9d2c5;
+  const sporeCyan = opts.eyeIrisHex ?? 0x2dd4bf;
+  const sporeAmber = 0xf5b942;
+
+  // Crisp Option A architectural tiered planar mushroom cap crown fused solidly onto head!
+  const baseY = crownV - 2;
+  // Underside pale cream + bioluminescent radial gill layer (100% solid anchor into skull!)
+  brush.boxV(-16, baseY, -16, 16, baseY + 1, 16, gillCream, 'linen_cloth');
+  for (const sgn of [-1, 1]) {
+    brush.boxV(sgn * 12, baseY, -4, sgn * 15, baseY, 4, sporeCyan, 'glaze_gem');
+    brush.boxV(-4, baseY, sgn * 12, 4, baseY, sgn * 15, sporeCyan, 'glaze_gem');
+  }
+  // Broad flat planar octagonal outer cap rim
+  brush.boxV(-18, baseY + 2, -16, 18, baseY + 5, 16, capTeal, 'wood_bow');
+  brush.boxV(-16, baseY + 2, -18, 16, baseY + 5, 18, capTeal, 'wood_bow');
+  // Mid stepped planar dome
+  brush.boxV(-14, baseY + 6, -12, 14, baseY + 9, 12, capMid, 'wood_bow');
+  brush.boxV(-12, baseY + 6, -14, 12, baseY + 9, 14, capMid, 'wood_bow');
+  // Top deep violet planar crown plateau
+  brush.boxV(-8, baseY + 10, -8, 8, baseY + 12, 8, capDeep, 'wood_bow');
+
+  // Crisp glowing macro-voxel spore spot blocks across front & upper planar cap
+  const spots = [
+    [-11, baseY + 4, 15, sporeCyan],
+    [11, baseY + 4, 15, sporeAmber],
+    [0, baseY + 4, 17, sporeCyan],
+    [-8, baseY + 7, 13, sporeAmber],
+    [8, baseY + 7, 13, sporeCyan],
+    [-12, baseY + 4, -10, sporeAmber],
+    [12, baseY + 4, -10, sporeCyan],
+    [-15, baseY + 4, 2, sporeCyan],
+    [15, baseY + 4, -2, sporeCyan],
+    [0, baseY + 11, 7, sporeCyan],
+    [-4, baseY + 12, -4, sporeAmber],
+  ];
+  for (const [sx, sy, sz, scol] of spots) {
+    brush.boxV(sx - 1, sy, sz - 1, sx + 1, sy + 1, sz + 1, scol, 'glaze_gem');
+  }
+
+  // Planar pleated fungal ear frills anchored cleanly at sides of planar head
+  for (const sgn of [-1, 1]) {
+    const x0 = sgn < 0 ? -(hw + 4) : hw + 1;
+    const x1 = sgn < 0 ? -(hw + 1) : hw + 4;
+    brush.boxV(x0, chinV + 6, -2, x1, chinV + 11, 2, gillCream, 'linen_cloth');
+    brush.boxV(sgn * (hw + 5), chinV + 7, -2, sgn * (hw + 5), chinV + 10, 1, capTeal, 'wood_bow');
+    brush.boxV(sgn * (hw + 6), chinV + 8, -1, sgn * (hw + 6), chinV + 9, 0, sporeCyan, 'glaze_gem');
+  }
+
+  const sporesPart = sculptMyconidShoulderSpores(brush, lm, opts);
+  return {
+    modularParts: [
+      {
+        partId: 'species_head_module_myconid_gill_cap',
+        bone: 'head',
+        seam: 'planar_crown_flush',
+        placedVoxels: 1,
+      },
+      {
+        partId: 'species_module_fungal_ear_frills',
+        bone: 'head',
+        seam: 'planar_temple_flush',
+        placedVoxels: 1,
+      },
+      sporesPart,
+    ],
+    floatingAccentParts: [],
+    surfaceMaterialOverlays: [],
+  };
+}
+
+const SPECIES_MODULAR_CONFIG = Object.freeze({
+  c2_rc_race_dawn_aasimar: Object.freeze({
+    sculpt: sculptAasimarCelestialHalo,
+    planarNoirSculpt: sculptPlanarNoirAasimarParts,
+    extraHeadroomM: 0.34,
+    extraHalfXM: 0.28,
+    extraHalfZM: 0.56,
+    skipAuraIds: Object.freeze(['aasimar_halo_01']),
+  }),
+  c2_rc_race_cinder_tiefling: Object.freeze({
+    sculpt: sculptTieflingTailAndAccents,
+    planarNoirSculpt: sculptPlanarNoirTieflingParts,
+    extraHeadroomM: 0.34,
+    extraHalfXM: 0.28,
+    extraHalfZM: 0.64,
+    skipAuraIds: Object.freeze([]),
+  }),
+  c2_rc_race_ancient_dragonborn: Object.freeze({
+    sculpt: sculptDragonbornParts,
+    planarNoirSculpt: sculptPlanarNoirDragonbornParts,
+    extraHeadroomM: 0.36,
+    extraHalfXM: 0.30,
+    extraHalfZM: 0.64,
+    skipAuraIds: Object.freeze([]),
+  }),
+  c2_rc_race_astral_bladekin: Object.freeze({
+    sculpt: sculptAstralBladekinParts,
+    planarNoirSculpt: sculptPlanarNoirBladekinParts,
+    extraHeadroomM: 0.30,
+    extraHalfXM: 0.26,
+    extraHalfZM: 0.54,
+    skipAuraIds: Object.freeze([]),
+  }),
+  c2_rc_race_sporelight_myconid_kin: Object.freeze({
+    sculpt: sculptMyconidGillCapParts,
+    planarNoirSculpt: sculptPlanarNoirMyconidParts,
+    extraHeadroomM: 0.34,
+    extraHalfXM: 0.32,
+    extraHalfZM: 0.56,
+    skipAuraIds: Object.freeze(['myconid_spore_cap_01']),
+  }),
+});
+
+const MODULAR_RACE_OVERLAY_CONFIG = Object.freeze({
+  c2_rc_race_ironthorn_half_orc: Object.freeze({
+    sculpt: sculptHalfOrcParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_underdark_drow: Object.freeze({
+    sculpt: sculptUnderdarkDrowParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_astral_high_elf: Object.freeze({
+    sculpt: (brush, lm, opts) => ({
+      floatingAccentParts: [],
+      modularParts: [sculptHighElfStarEars(brush, lm, opts)],
+      surfaceMaterialOverlays: [],
+    }),
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_wood_elf: Object.freeze({
+    sculpt: (brush, lm, opts) => ({
+      floatingAccentParts: [],
+      modularParts: [sculptWoodElfLeafEars(brush, lm, opts)],
+      surfaceMaterialOverlays: [],
+    }),
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_clockwork_rock_gnome: Object.freeze({
+    sculpt: sculptGnomeClockworkParts,
+    defaultOpts: Object.freeze({}),
+    respectsHideWithHat: true,
+  }),
+  c2_rc_race_copperanvil_shield_dwarf: Object.freeze({
+    sculpt: sculptDwarvenBraidParts,
+    defaultOpts: Object.freeze({ metalVariant: 'copperanvil_bronze' }),
+    respectsHideWithHat: false,
+  }),
+  c2_rc_race_deepforge_gold_dwarf: Object.freeze({
+    sculpt: sculptDwarvenBraidParts,
+    defaultOpts: Object.freeze({ metalVariant: 'deepforge_gold' }),
+    respectsHideWithHat: false,
+  }),
+});
 
 export const CHARACTER_ASSEMBLER_SCHEMA_VERSION = 2;
 
@@ -1115,6 +1514,19 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
     if (!earCheck.ok) return earCheck;
     const markCheck = checkStrictPreset('tattooScarId', input.tattooScarId, TATTOO_SCAR_IDS, true);
     if (!markCheck.ok) return markCheck;
+    const eyeShapeCheck = checkStrictPreset('eyeShapeId', input.eyeShapeId, EYE_SHAPE_IDS, false);
+    if (!eyeShapeCheck.ok) return eyeShapeCheck;
+    const noseStyleCheck = checkStrictPreset('noseStyleId', input.noseStyleId, NOSE_STYLE_IDS, false);
+    if (!noseStyleCheck.ok) return noseStyleCheck;
+    const mouthStyleCheck = checkStrictPreset('mouthStyleId', input.mouthStyleId, MOUTH_STYLE_IDS, false);
+    if (!mouthStyleCheck.ok) return mouthStyleCheck;
+    const faceAccCheck = checkStrictPreset('faceAccessoryId', input.faceAccessoryId, FACE_ACCESSORY_IDS, true);
+    if (!faceAccCheck.ok) return faceAccCheck;
+    if (input.faceStyle !== undefined) {
+      if (typeof input.faceStyle !== 'string' || !FACE_STYLE_IDS.includes(input.faceStyle.trim().toLowerCase())) {
+        return { ok: false, code: 'INVALID_FACE_STYLE', reason: `Unknown faceStyle '${String(input.faceStyle)}'` };
+      }
+    }
     if (input.eyePupilStyle !== undefined && !EYE_PUPIL_STYLES.includes(input.eyePupilStyle)) {
       return { ok: false, code: 'INVALID_EYE_PUPIL_STYLE', reason: `Unknown eyePupilStyle '${String(input.eyePupilStyle)}'` };
     }
@@ -1159,10 +1571,28 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
     ...(input.raceId && !input.eyePupilStyle && !prev.eyePupilStyle
       ? { eyePupilStyle: raceDefaults?.defaultEyePupilStyle || 'round' }
       : {}),
+    ...(raceId === 'c2_rc_race_sporelight_myconid_kin' && input.hairstyleId === undefined && prev.hairstyleId === undefined
+      ? { hairstyleId: null }
+      : {}),
   };
 
   // Resolve cleanly via SteppeNomadBody's recipe resolver + bodyProfile
   const resolved = resolveSteppeAppearanceRecipe(mergedInput);
+  const faceStyle = resolveFaceStyle(mergedInput.faceStyle ?? prev.faceStyle ?? DEFAULT_FACE_STYLE);
+  const rawEyeShapeId = mergedInput.eyeShapeId ?? prev.eyeShapeId ?? 'almond_neutral_01';
+  const eyeShapeId = EYE_SHAPE_IDS.includes(rawEyeShapeId) ? rawEyeShapeId : 'almond_neutral_01';
+  const rawNoseStyleId = mergedInput.noseStyleId ?? prev.noseStyleId ?? 'straight_classic_01';
+  const noseStyleId = NOSE_STYLE_IDS.includes(rawNoseStyleId) ? rawNoseStyleId : 'straight_classic_01';
+  const rawMouthStyleId = mergedInput.mouthStyleId ?? prev.mouthStyleId ?? 'balanced_neutral_01';
+  const mouthStyleId = MOUTH_STYLE_IDS.includes(rawMouthStyleId) ? rawMouthStyleId : 'balanced_neutral_01';
+  const rawFaceAccessoryId =
+    mergedInput.faceAccessoryId !== undefined
+      ? mergedInput.faceAccessoryId
+      : (prev.faceAccessoryId !== undefined ? prev.faceAccessoryId : null);
+  const faceAccessoryId =
+    rawFaceAccessoryId && FACE_ACCESSORY_IDS.includes(rawFaceAccessoryId)
+      ? rawFaceAccessoryId
+      : null;
   const actorId =
     (typeof mergedInput.actorId === 'string' && mergedInput.actorId.trim())
       ? mergedInput.actorId.trim()
@@ -1179,6 +1609,7 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
       heightScale: resolved.heightScale,
       heightCm: resolved.bodyProfile.heightCm,
       bodyProfile: resolved.bodyProfile,
+      faceStyle,
       facePresetId: resolved.facePresetId,
       hairstyleId: resolved.hairstyleId,
       eyebrowId: resolved.eyebrowId,
@@ -1187,6 +1618,10 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
       tattooScarId: resolved.tattooScarId,
       marks: resolved.marks,
       eyePupilStyle: resolved.eyePupilStyle,
+      eyeShapeId,
+      noseStyleId,
+      mouthStyleId,
+      faceAccessoryId,
       skinToneHex: resolved.skinToneHex,
       hairColorHex: resolved.hairColorHex,
       eyeIrisHex: resolved.eyeIrisHex,
@@ -1198,6 +1633,7 @@ function validateAndNormalizeRecipe(rawRecipe = {}, baseRecipe = null, options =
       blinkState: resolved.blinkState ?? 'open',
       open01: resolved.open01,
       talkAmplitude01: resolved.talkAmplitude01,
+      ...(mergedInput.hideWithHat !== undefined ? { hideWithHat: Boolean(mergedInput.hideWithHat) } : {}),
     }),
   };
 }
@@ -1444,7 +1880,19 @@ function rebuildCharacterVisuals(handle) {
   const bodyProfile = recipe.bodyProfile;
   const bodyCage = buildBodyCage(bodyProfile);
   const lm = bodyCage.landmarks;
-  const layout = computeSteppeCanvasLayout(bodyProfile, { voxelSizeMeters: VOXEL_SIZE_METERS });
+  const speciesCfg = hasOwn(SPECIES_MODULAR_CONFIG, recipe.raceId)
+    ? SPECIES_MODULAR_CONFIG[recipe.raceId]
+    : null;
+  const layout = computeSteppeCanvasLayout(bodyProfile, {
+    voxelSizeMeters: VOXEL_SIZE_METERS,
+    ...(speciesCfg
+      ? {
+          extraHeadroomM: speciesCfg.extraHeadroomM,
+          extraHalfXM: speciesCfg.extraHalfXM,
+          extraHalfZM: speciesCfg.extraHalfZM,
+        }
+      : {}),
+  });
 
   const hairCoexistence = computeHairCoexistenceForLoadout(
     recipe.hairstyleId,
@@ -1457,6 +1905,16 @@ function rebuildCharacterVisuals(handle) {
     materialKeys: [...HUMANOID_MATERIAL_KEYS],
   });
   const brush = createMeterVoxelBrush(grid, layout.cx, layout.cz, layout.voxelSizeMeters);
+  const validMatSet = new Set(HUMANOID_MATERIAL_KEYS);
+  brush.setM = (xm, ym, zm, col, mat = 'woven_cloth') => {
+    const ix = Math.round(layout.cx + xm / layout.voxelSizeMeters);
+    const iy = Math.round(ym / layout.voxelSizeMeters);
+    const iz = Math.round(layout.cz + zm / layout.voxelSizeMeters);
+    if (!grid.inBounds(ix, iy, iz)) return;
+    const mapped = SPECIES_PART_MAT_ALIAS[mat] || mat;
+    const safeMat = (validMatSet.has(mapped) || grid._matIndexByKey?.has(mapped)) ? mapped : 'woven_cloth';
+    grid.set(ix, iy, iz, col, safeMat);
+  };
 
   const palOpts = palette.toSculptorOptions();
   const equippedSorted = [...handle._equippedById.values()].sort((a, b) => {
@@ -1466,7 +1924,12 @@ function rebuildCharacterVisuals(handle) {
 
   const hasOuterGarments = equippedSorted.length > 0;
   const hasBoots = equippedSorted.some((r) => r.hostSlot === 'footwear_shoes');
-  const hasHatOrHelmet = hairCoexistence.renderVariant === 'hair.under_hat' || hairCoexistence.renderVariant === 'hair.under_helmet';
+  const hasHatOrHelmet =
+    hairCoexistence.renderVariant === 'hair.under_hat' ||
+    hairCoexistence.renderVariant === 'hair.under_helmet' ||
+    hairCoexistence.headwearMountSlot === 'hat' ||
+    hairCoexistence.headwearMountSlot === 'helmet' ||
+    equippedSorted.some((r) => r.mountSlots.includes('hat') || r.mountSlots.includes('helmet'));
   const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
   const hatBrimY = lm.chinY + 0.725 * headH;
 
@@ -1493,11 +1956,14 @@ function rebuildCharacterVisuals(handle) {
     },
   });
 
-  // 1. Sculpt clean modular body + Rev C3 head + appearance components
+  // 1. Sculpt clean modular body + dual-style head ('sculpted_c3' or 'planar_noir') + appearance components
+  const faceStyle = resolveFaceStyle(recipe.faceStyle);
   const bodySculptOpts = {
     bodyProfile,
     bodyCage,
     landmarks: lm,
+    raceId: recipe.raceId,
+    faceStyle,
     attireMode: hasOuterGarments ? 'under_layer' : 'base_anatomy',
     hideBaseBoots: hasBoots,
     facePresetId: recipe.facePresetId,
@@ -1508,6 +1974,13 @@ function rebuildCharacterVisuals(handle) {
     tattooScarId: recipe.tattooScarId,
     marks: recipe.marks,
     eyePupilStyle: recipe.eyePupilStyle,
+    eyeShapeId: recipe.eyeShapeId ?? 'almond_neutral_01',
+    noseStyleId: recipe.noseStyleId ?? 'straight_classic_01',
+    mouthStyleId: recipe.mouthStyleId ?? 'balanced_neutral_01',
+    faceAccessoryId: recipe.faceAccessoryId ?? null,
+    skipAuraIfSpeciesMounted: Boolean(
+      speciesCfg && recipe.earHornAttachmentId && speciesCfg.skipAuraIds.includes(recipe.earHornAttachmentId)
+    ),
     skinToneHex: palOpts.skinToneHex,
     hairColorHex: palOpts.hairColorHex,
     eyebrowColorHex: palOpts.eyebrowColorHex,
@@ -1534,9 +2007,90 @@ function rebuildCharacterVisuals(handle) {
       : {}),
   };
 
-  const sculptedBody = isSteppe
-    ? sculptSteppeNomadBody(brush, bodySculptOpts)
-    : sculptReusableHumanoidCore(brush, bodySculptOpts);
+  // Call sculptReusableHumanoidCore directly for ALL 17 races (including Steppe Nomad)
+  // so every new optional 8-axis sculpting parameter flows cleanly without dropping fields.
+  const sculptedBody = sculptReusableHumanoidCore(brush, bodySculptOpts);
+
+  // 1b. Mount separated zero-three species modular split parts for the 5 species-unique races
+  const modularParts = [];
+  const floatingAccentParts = [];
+  const surfaceMaterialOverlays = [];
+  let dualSlotCoexistence = null;
+  if (speciesCfg) {
+    const fm = sculptedBody.headMeta.faceMetrics;
+    const vs = layout.voxelSizeMeters;
+    const speciesLm = {
+      ...lm,
+      shoulderHalfWidth: Math.abs(lm.arm.shoulder[0]),
+      eyeCenterY: fm.eyeCenterY,
+      faceFrontZ: fm.fzV * vs,
+    };
+    const speciesSculptFn =
+      faceStyle === 'planar_noir' && typeof speciesCfg.planarNoirSculpt === 'function'
+        ? speciesCfg.planarNoirSculpt
+        : speciesCfg.sculpt;
+    const partMeta = speciesSculptFn(brush, speciesLm, {
+      isBaseBody: !hasOuterGarments,
+      faceStyle,
+      faceMetrics: fm,
+      skinToneHex: parseInt(String(palOpts.skinToneHex || '#dca57c').replace(/^#/, ''), 16),
+      hairColorHex: parseInt(String(palOpts.hairColorHex || '#201916').replace(/^#/, ''), 16),
+      eyeIrisHex: parseInt(String(palOpts.eyeIrisHex || '#a16220').replace(/^#/, ''), 16),
+      trimHex: parseInt(String(dyePal.metal || '#e0ae4b').replace(/^#/, ''), 16),
+      earHornAttachmentId: recipe.earHornAttachmentId ?? 'human_default',
+      skipInlinePointedEars: Boolean(
+        recipe.raceId === 'c2_rc_race_cinder_tiefling' &&
+        recipe.earHornAttachmentId &&
+        recipe.earHornAttachmentId !== 'tiefling_swept_horns_01'
+      ),
+      eyeCenterY: fm.eyeCenterY,
+      eyeTopY: fm.yTop * vs,
+      faceFrontZ: fm.fzV * vs,
+      grid,
+    });
+    if (partMeta && Array.isArray(partMeta.modularParts)) modularParts.push(...partMeta.modularParts);
+    if (partMeta && Array.isArray(partMeta.floatingAccentParts)) floatingAccentParts.push(...partMeta.floatingAccentParts);
+    if (partMeta && Array.isArray(partMeta.surfaceMaterialOverlays)) surfaceMaterialOverlays.push(...partMeta.surfaceMaterialOverlays);
+    if (partMeta && partMeta.dualSlotCoexistence) dualSlotCoexistence = Object.freeze({ ...partMeta.dualSlotCoexistence });
+  }
+
+  // 1c. Mount non-destructive Wave 3B modular race anatomy & ornament overlays (both sculpted_c3 & planar_noir)
+  const overlayCfg = hasOwn(MODULAR_RACE_OVERLAY_CONFIG, recipe.raceId)
+    ? MODULAR_RACE_OVERLAY_CONFIG[recipe.raceId]
+    : null;
+  if (overlayCfg) {
+    const fm = sculptedBody.headMeta.faceMetrics;
+    const vs = layout.voxelSizeMeters;
+    const overlayLm = {
+      ...lm,
+      shoulderHalfWidth: Math.abs(lm.arm.shoulder[0]),
+      eyeCenterY: fm.eyeCenterY,
+      faceFrontZ: fm.fzV * vs,
+    };
+    const hideWithHat = overlayCfg.respectsHideWithHat
+      ? Boolean(hasHatOrHelmet || recipe.hideWithHat)
+      : false;
+    const overlayMeta = overlayCfg.sculpt(brush, overlayLm, {
+      ...overlayCfg.defaultOpts,
+      raceId: recipe.raceId,
+      isBaseBody: !hasOuterGarments,
+      showHat: !hasHatOrHelmet,
+      hideWithHat,
+      faceStyle,
+      faceMetrics: fm,
+      skinToneHex: parseInt(String(palOpts.skinToneHex || '#dca57c').replace(/^#/, ''), 16),
+      hairColorHex: parseInt(String(palOpts.hairColorHex || '#201916').replace(/^#/, ''), 16),
+      eyeIrisHex: parseInt(String(palOpts.eyeIrisHex || '#a16220').replace(/^#/, ''), 16),
+      earHornAttachmentId: recipe.earHornAttachmentId ?? 'human_default',
+      eyeCenterY: fm.eyeCenterY,
+      eyeTopY: fm.yTop * vs,
+      faceFrontZ: fm.fzV * vs,
+      grid,
+    });
+    if (overlayMeta && Array.isArray(overlayMeta.modularParts)) modularParts.push(...overlayMeta.modularParts);
+    if (overlayMeta && Array.isArray(overlayMeta.floatingAccentParts)) floatingAccentParts.push(...overlayMeta.floatingAccentParts);
+    if (overlayMeta && Array.isArray(overlayMeta.surfaceMaterialOverlays)) surfaceMaterialOverlays.push(...overlayMeta.surfaceMaterialOverlays);
+  }
 
   // 2. Layer all equipped garments strictly in concentric shell layer order (L1 -> L2 -> L3 -> L4)
   const clothParts = [];
@@ -1591,6 +2145,10 @@ function rebuildCharacterVisuals(handle) {
     hairCoexistence,
     expressionCollision: sculptedBody.expressionCollision,
     connectivity26,
+    modularParts: Object.freeze(modularParts),
+    floatingAccentParts: Object.freeze(floatingAccentParts),
+    surfaceMaterialOverlays: Object.freeze(surfaceMaterialOverlays),
+    dualSlotCoexistence,
     equippedPieces: Object.freeze(equippedSorted.map((r) => r.itemId)),
     clothParts: Object.freeze(clothParts),
     protectedRegions: PROTECTED_BODY_REGIONS,
@@ -1618,6 +2176,7 @@ function rebuildCharacterVisuals(handle) {
 
   handle._headNode.userData = {
     ...handle._headNode.userData,
+    faceStyle,
     facePresetId: recipe.facePresetId,
     hairstyleId: recipe.hairstyleId,
     hairRenderVariant: hairCoexistence.renderVariant,
@@ -1625,6 +2184,10 @@ function rebuildCharacterVisuals(handle) {
     beardId: recipe.beardId,
     earHornAttachmentId: recipe.earHornAttachmentId,
     tattooScarId: recipe.tattooScarId,
+    eyeShapeId: recipe.eyeShapeId,
+    noseStyleId: recipe.noseStyleId,
+    mouthStyleId: recipe.mouthStyleId,
+    faceAccessoryId: recipe.faceAccessoryId,
     expression: recipe.expression,
     blinkState: recipe.blinkState,
   };
@@ -1691,6 +2254,10 @@ function rebuildCharacterVisuals(handle) {
   handle.hairCoexistence = hairCoexistence;
   handle.bodyMask = bodyMaskSnapshot;
   handle.connectivity26 = connectivity26;
+  handle.modularParts = Object.freeze(modularParts);
+  handle.floatingAccentParts = Object.freeze(floatingAccentParts);
+  handle.surfaceMaterialOverlays = Object.freeze(surfaceMaterialOverlays);
+  handle.dualSlotCoexistence = dualSlotCoexistence;
   handle.contracts = contracts;
   handle.grid = grid;
   handle.cx = layout.cx;
@@ -2365,13 +2932,19 @@ export {
   BLINK_STATES,
   BODY_BUILD_IDS,
   CANONICAL_BODY_REGION_IDS,
+  DEFAULT_FACE_STYLE,
   EAR_HORN_ATTACHMENT_IDS,
   EXPRESSIONS_17_ORDER,
   EYEBROW_IDS,
   EYE_PUPIL_STYLES,
+  EYE_SHAPE_IDS,
+  FACE_ACCESSORY_IDS,
   FACE_PRESET_IDS,
+  FACE_STYLE_IDS,
   HAIR_RENDER_VARIANTS,
   HAIRSTYLE_IDS,
+  MOUTH_STYLE_IDS,
+  NOSE_STYLE_IDS,
   PALETTE_CHANNEL_NAMES,
   PLAYABLE_RACE_IDS,
   PROTECTED_BODY_REGIONS,
@@ -2383,6 +2956,7 @@ export {
   TATTOO_SCAR_IDS,
   VOXEL_SIZE_METERS,
   createAppearancePalette,
+  resolveFaceStyle,
 };
 
 export default Object.freeze({

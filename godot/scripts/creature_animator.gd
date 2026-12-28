@@ -130,6 +130,202 @@ const ATTACK_STYLES: Array = [
 	"shield_bash",
 ]
 
+const BOTW_CAMP_PRIMITIVES: Array = [
+	"roast_food",
+	"warm_fire",
+	"doze_nod",
+	"blow_alarm_horn",
+	"point_taunt",
+	"rock_toss",
+	"cower_rain",
+	"campfire_banter",
+	"celebrate_beat",
+	"grab_weapon",
+]
+
+const SPECIES_AUTHENTIC_CLIPS: Array = [
+	"wolf_snarl_stalk",
+	"bear_rear_roar",
+	"boar_mud_wallow",
+	"slime_split_pulse",
+	"slime_absorb",
+	"spider_web_drop",
+	"spider_threat_rear",
+	"bat_echo_screech",
+	"bat_swoop_dive",
+	"lizard_swim_ambush",
+	"shamble_lunge",
+	"corpse_feast",
+	"boulder_heave",
+	"troll_regen_crouch",
+	"goatman_ram_butt",
+	"rat_burrow_scurry",
+	"bandit_whistle_signal",
+]
+
+const SPECIES_CLIP_METADATA: Dictionary = {
+	"wolf_snarl_stalk": {"duration": 1.2, "loop": true, "fallback": "prowl", "archetypes": ["quadruped"], "layer": "locomotion", "category": "predatory_stalk", "uses_gel_deform": false},
+	"bear_rear_roar": {"duration": 1.5, "loop": false, "fallback": "roar", "archetypes": ["quadruped", "biped"], "layer": "social", "category": "intimidation", "uses_gel_deform": false},
+	"boar_mud_wallow": {"duration": 1.4, "loop": true, "fallback": "graze", "archetypes": ["quadruped"], "layer": "contact", "category": "habit_forage", "uses_gel_deform": false},
+	"slime_split_pulse": {"duration": 1.2, "loop": true, "fallback": "special", "archetypes": ["gel", "floating_ethereal"], "layer": "combat", "category": "species_signature", "uses_gel_deform": true},
+	"slime_absorb": {"duration": 1.3, "loop": false, "fallback": "attack", "archetypes": ["gel", "floating_ethereal"], "layer": "combat", "category": "combat_special", "uses_gel_deform": true},
+	"spider_web_drop": {"duration": 1.4, "loop": true, "fallback": "prowl", "archetypes": ["crustacean_arachnid"], "layer": "locomotion", "category": "ambush", "uses_gel_deform": false},
+	"spider_threat_rear": {"duration": 1.3, "loop": true, "fallback": "roar", "archetypes": ["crustacean_arachnid"], "layer": "social", "category": "intimidation", "uses_gel_deform": false},
+	"bat_echo_screech": {"duration": 1.2, "loop": true, "fallback": "roar", "archetypes": ["avian_winged"], "layer": "perception", "category": "perception_combat", "uses_gel_deform": false},
+	"bat_swoop_dive": {"duration": 1.3, "loop": false, "fallback": "fly_flap", "archetypes": ["avian_winged"], "layer": "combat", "category": "aerial_combat", "uses_gel_deform": false},
+	"lizard_swim_ambush": {"duration": 1.3, "loop": false, "fallback": "swim", "archetypes": ["aquatic", "serpentine", "biped", "quadruped"], "layer": "combat", "category": "ambush", "uses_gel_deform": false},
+	"shamble_lunge": {"duration": 1.35, "loop": false, "fallback": "attack", "archetypes": ["biped"], "layer": "combat", "category": "combat_locomotion", "uses_gel_deform": false},
+	"corpse_feast": {"duration": 1.4, "loop": true, "fallback": "graze", "archetypes": ["biped", "quadruped"], "layer": "contact", "category": "habit_forage", "uses_gel_deform": false},
+	"boulder_heave": {"duration": 1.5, "loop": false, "fallback": "attack_stomp", "archetypes": ["biped"], "layer": "combat", "category": "combat_heavy", "uses_gel_deform": false},
+	"troll_regen_crouch": {"duration": 1.6, "loop": true, "fallback": "sleep", "archetypes": ["biped"], "layer": "contact", "category": "habit_recovery", "uses_gel_deform": false},
+	"goatman_ram_butt": {"duration": 1.35, "loop": false, "fallback": "attack_charge", "archetypes": ["biped", "quadruped"], "layer": "combat", "category": "combat_charge", "uses_gel_deform": false},
+	"rat_burrow_scurry": {"duration": 1.1, "loop": true, "fallback": "prowl", "archetypes": ["quadruped"], "layer": "contact", "category": "habit_forage", "uses_gel_deform": false},
+	"bandit_whistle_signal": {"duration": 1.45, "loop": false, "fallback": "signal", "archetypes": ["biped"], "layer": "social", "category": "social_tactical", "uses_gel_deform": false},
+}
+
+const EXPANSION_SPECIES_CLIPS: Array = [
+	"dragonkin_flame_roar",
+	"griffin_sky_pounce",
+	"harpy_shriek_gust",
+	"dryad_vine_bloom",
+	"treant_root_slam",
+	"vampire_cape_stalk",
+	"werewolf_moon_howl",
+	"ghost_phase_wail",
+	"elemental_core_surge",
+	"plant_tendril_snap",
+	"antfolk_mandible_rally",
+	"leopard_stalk_pounce",
+]
+
+const BOTW_CAMP_CLIP_METADATA: Dictionary = {
+	"roast_food": {"duration": 1.5, "loop": true, "fallback": "graze", "archetypes": ["biped"], "layer": "contact", "category": "camp_forage", "uses_gel_deform": false},
+	"warm_fire": {"duration": 1.6, "loop": true, "fallback": "idle", "archetypes": ["biped"], "layer": "contact", "category": "camp_rest", "uses_gel_deform": false},
+	"doze_nod": {"duration": 1.5, "loop": true, "fallback": "sleep", "archetypes": ["biped"], "layer": "base", "category": "camp_watch", "uses_gel_deform": false},
+	"blow_alarm_horn": {"duration": 1.4, "loop": false, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_alert", "uses_gel_deform": false},
+	"point_taunt": {"duration": 1.3, "loop": false, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_social", "uses_gel_deform": false},
+	"rock_toss": {"duration": 1.8, "loop": false, "fallback": "attack", "archetypes": ["biped"], "layer": "combat", "category": "camp_combat", "uses_gel_deform": false},
+	"cower_rain": {"duration": 1.4, "loop": true, "fallback": "idle", "archetypes": ["biped"], "layer": "contact", "category": "camp_weather", "uses_gel_deform": false},
+	"campfire_banter": {"duration": 1.6, "loop": true, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_social", "uses_gel_deform": false},
+	"celebrate_beat": {"duration": 1.3, "loop": true, "fallback": "roar", "archetypes": ["biped"], "layer": "social", "category": "camp_social", "uses_gel_deform": false},
+	"grab_weapon": {"duration": 1.6, "loop": false, "fallback": "attack", "archetypes": ["biped"], "layer": "combat", "category": "camp_combat", "uses_gel_deform": false},
+}
+
+const EXPANSION_SPECIES_CLIP_METADATA: Dictionary = {
+	"dragonkin_flame_roar": {"duration": 1.45, "loop": false, "fallback": "attack_breath", "archetypes": ["biped", "avian_winged"], "layer": "combat", "category": "combat_breath", "uses_gel_deform": false},
+	"griffin_sky_pounce": {"duration": 1.35, "loop": false, "fallback": "attack_pounce", "archetypes": ["quadruped", "avian_winged"], "layer": "combat", "category": "aerial_combat", "uses_gel_deform": false},
+	"harpy_shriek_gust": {"duration": 1.3, "loop": false, "fallback": "attack_wing_gust", "archetypes": ["avian_winged", "biped"], "layer": "combat", "category": "aerial_combat", "uses_gel_deform": false},
+	"dryad_vine_bloom": {"duration": 1.5, "loop": true, "fallback": "special", "archetypes": ["biped"], "layer": "social", "category": "nature_cast", "uses_gel_deform": false},
+	"treant_root_slam": {"duration": 1.55, "loop": false, "fallback": "attack_stomp", "archetypes": ["biped"], "layer": "combat", "category": "combat_heavy", "uses_gel_deform": false},
+	"vampire_cape_stalk": {"duration": 1.4, "loop": true, "fallback": "prowl", "archetypes": ["biped"], "layer": "locomotion", "category": "predatory_stalk", "uses_gel_deform": false},
+	"werewolf_moon_howl": {"duration": 1.6, "loop": false, "fallback": "roar", "archetypes": ["biped", "quadruped"], "layer": "social", "category": "intimidation", "uses_gel_deform": false},
+	"ghost_phase_wail": {"duration": 1.45, "loop": true, "fallback": "drift", "archetypes": ["floating_ethereal", "gel"], "layer": "social", "category": "ethereal_wail", "uses_gel_deform": true},
+	"elemental_core_surge": {"duration": 1.35, "loop": true, "fallback": "special", "archetypes": ["floating_ethereal", "gel"], "layer": "combat", "category": "elemental_combat", "uses_gel_deform": true},
+	"plant_tendril_snap": {"duration": 1.3, "loop": false, "fallback": "attack_bite", "archetypes": ["serpentine", "gel", "floating_ethereal"], "layer": "combat", "category": "ambush", "uses_gel_deform": false},
+	"antfolk_mandible_rally": {"duration": 1.25, "loop": true, "fallback": "signal", "archetypes": ["biped", "crustacean_arachnid"], "layer": "social", "category": "social_tactical", "uses_gel_deform": false},
+	"leopard_stalk_pounce": {"duration": 1.4, "loop": false, "fallback": "attack_pounce", "archetypes": ["quadruped"], "layer": "combat", "category": "predatory_stalk", "uses_gel_deform": false},
+}
+
+const ARCHETYPE_ACTION_CATALOG: Dictionary = {
+	"quadruped": {
+		"aliases": ["quadruped"],
+		"locomotion": ["idle", "walk", "trot", "run", "gallop", "prowl", "backstep", "hop", "turn"],
+		"combat": ["attack", "attack_bite", "attack_charge", "attack_pounce", "attack_stomp", "attack_tail_sweep"],
+		"habit_forage": ["graze", "sleep", "sip", "chew", "ruminate", "root", "wake", "settle", "bask", "groom", "scratch", "startle", "relax", "brace", "huddle", "pull", "unload", "refuse", "dig"],
+		"social_alert": ["roar", "alert", "look", "scan", "listen", "sniff", "nod", "claim", "yield", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
+		"species_signature": ["wolf_snarl_stalk", "bear_rear_roar", "boar_mud_wallow", "lizard_swim_ambush", "corpse_feast", "goatman_ram_butt", "rat_burrow_scurry", "griffin_sky_pounce", "werewolf_moon_howl", "leopard_stalk_pounce"],
+	},
+	"biped": {
+		"aliases": ["biped", "colossal_boss"],
+		"locomotion": ["idle", "walk", "run", "backstep", "crouch", "sit", "lie_down", "turn"],
+		"combat": ["attack", "attack_charge", "attack_stomp", "attack_claw_l", "attack_claw_r", "attack_tail_sweep", "attack_thrust", "attack_sweep", "attack_cleave", "attack_smash", "attack_cast", "draw_bow", "guard_shield"],
+		"habit_forage": ["sleep", "crouch", "sit", "lie_down", "sip", "chew", "wake", "settle", "bask", "groom", "scratch", "startle", "relax", "brace", "huddle", "pull", "unload", "refuse", "dig"],
+		"social_alert": ["roar", "look", "scan", "listen", "sniff", "speak", "nod", "offer", "claim", "yield", "signal", "horn", "check", "parley", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": ["roast_food", "warm_fire", "doze_nod", "blow_alarm_horn", "point_taunt", "rock_toss", "cower_rain", "campfire_banter", "celebrate_beat", "grab_weapon"],
+		"species_signature": ["bear_rear_roar", "lizard_swim_ambush", "shamble_lunge", "corpse_feast", "boulder_heave", "troll_regen_crouch", "goatman_ram_butt", "bandit_whistle_signal", "dragonkin_flame_roar", "harpy_shriek_gust", "dryad_vine_bloom", "treant_root_slam", "vampire_cape_stalk", "werewolf_moon_howl", "antfolk_mandible_rally"],
+	},
+	"avian_winged": {
+		"aliases": ["avian_winged", "avian", "winged_drake"],
+		"locomotion": ["idle", "walk", "run", "backstep", "takeoff", "fly_flap", "fly_glide", "land", "bank", "hang", "turn"],
+		"combat": ["attack", "attack_bite", "attack_claw_l", "attack_claw_r", "attack_pounce", "attack_wing_gust", "attack_breath", "attack_tail_sweep"],
+		"habit_forage": ["graze", "sleep", "preen", "sip", "peck", "wake", "settle", "bask", "groom", "startle", "relax", "brace", "huddle", "nest", "hang", "fan"],
+		"social_alert": ["roar", "look", "scan", "listen", "nod", "claim", "yield", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
+		"species_signature": ["bat_echo_screech", "bat_swoop_dive", "dragonkin_flame_roar", "griffin_sky_pounce", "harpy_shriek_gust"],
+	},
+	"crustacean_arachnid": {
+		"aliases": ["crustacean_arachnid", "arachnid"],
+		"locomotion": ["idle", "walk", "run", "prowl", "backstep", "turn"],
+		"combat": ["attack", "attack_bite", "attack_claw_l", "attack_claw_r", "attack_charge"],
+		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "dig", "shed", "weave"],
+		"social_alert": ["look", "scan", "listen", "sniff", "signal", "claim", "yield", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
+		"species_signature": ["spider_web_drop", "spider_threat_rear", "antfolk_mandible_rally"],
+	},
+	"aquatic": {
+		"aliases": ["aquatic", "serpentine_aquatic"],
+		"locomotion": ["idle", "swim", "dive", "surface", "bank", "turn"],
+		"combat": ["attack", "attack_bite", "attack_charge", "attack_tail_sweep", "attack_breach_slam"],
+		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "nest"],
+		"social_alert": ["roar", "look", "scan", "listen", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
+		"species_signature": ["lizard_swim_ambush"],
+	},
+	"serpentine": {
+		"aliases": ["serpentine"],
+		"locomotion": ["idle", "walk", "run", "prowl", "coil", "turn"],
+		"combat": ["attack", "attack_bite", "attack_charge", "attack_tail_sweep", "attack_breath"],
+		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "shed", "coil"],
+		"social_alert": ["roar", "look", "scan", "listen", "sniff", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
+		"species_signature": ["lizard_swim_ambush", "plant_tendril_snap"],
+	},
+	"gel": {
+		"aliases": ["gel", "slime", "slime_elemental"],
+		"locomotion": ["idle", "walk", "run", "prowl", "backstep", "drift"],
+		"combat": ["attack", "attack_charge", "attack_pounce", "special"],
+		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "drift"],
+		"social_alert": ["look", "scan", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
+		"species_signature": ["slime_split_pulse", "slime_absorb", "ghost_phase_wail", "elemental_core_surge", "plant_tendril_snap"],
+	},
+	"floating_ethereal": {
+		"aliases": ["floating_ethereal"],
+		"locomotion": ["idle", "walk", "run", "bank", "drift", "turn"],
+		"combat": ["attack", "attack_breath", "attack_cast", "special"],
+		"habit_forage": ["sleep", "wake", "settle", "bask", "startle", "relax", "brace", "huddle", "drift"],
+		"social_alert": ["roar", "look", "scan", "listen", "speak", "signal", "glance"],
+		"reactions": ["hit_flinch", "stagger", "death"],
+		"camp_life": [],
+		"species_signature": ["slime_split_pulse", "slime_absorb", "ghost_phase_wail", "elemental_core_surge", "plant_tendril_snap"],
+	},
+}
+
+const HUMANOID_ACTION_MIRROR: Array = [
+	"idle", "walk", "jog", "run", "sprint", "backstep", "crouch", "crouch_walk",
+	"jump", "fall", "land", "climb", "swim", "raise_arms", "mount_ride",
+	"dodge", "sword_swing", "weapon_draw", "weapon_sheathe",
+	"combo_slash_1", "combo_slash_2", "combo_slash_3", "heavy_cleave",
+	"shield_block", "guard", "parry", "bow_draw", "bow_release",
+	"cast", "cast_channel", "dual_flurry", "potion_drink",
+	"hit_react", "hit_flinch", "stagger", "knockdown", "get_up", "death",
+	"sit_chair", "sit_ground", "eat_seated", "drink_mug", "read_book",
+	"sleep_bed", "lean_wall", "smith_hammer", "cook_stir", "chop_wood",
+	"mine_pickaxe", "fish_cast", "harvest_gather", "sweep_broom", "carry_crate",
+	"inspect_clue", "pick_lock", "play_lute", "open_chest", "pour_bucket", "pull_lever",
+	"wave_greet", "bow_courtesy", "salute_guard", "talk_gesture", "talk_emphatic",
+	"laugh_hearty", "nod_agree", "shake_head", "point_direction", "beckon_follow",
+	"cheer_celebrate", "shrug", "cower_rain", "warm_hands_fire",
+]
+
 @export var auto_step: bool = true
 
 var _target_root: Node3D = null
@@ -286,9 +482,20 @@ const _V2_ELBOW_RX_MAX_RAD: float = 0.0
 const _V2_KNEE_RX_MIN_RAD: float = 0.0
 const _V2_KNEE_RX_MAX_RAD: float = 2.3038
 
+const MONSTER_WEAPON_VARIANT_IDS: Array[String] = [
+	"goblin_shiv_flurry",
+	"orc_greataxe_cleave",
+	"kobold_pick_thrust",
+	"boarfolk_spear_charge",
+	"skeleton_halberd_sweep",
+	"drow_crossbow_snap",
+	"troll_greatclub_overhead",
+]
+
 # Runtime data/motion_library/** state (auto-loaded from res://data/motion_library/*.json).
 static var _shared_library_cache: Dictionary = {}
 static var _shared_v2_program_cache: Dictionary = {}
+static var _shared_monster_weapon_variants_cache: Dictionary = {}
 
 const _MOTION_LIBRARY_LEGACY_TO_CANONICAL: Dictionary = {
 	"idle": "idle_alert",
@@ -443,6 +650,7 @@ var _v2_canonical_rom_keys: Dictionary = {}
 var _v2_layer_masks: Dictionary = {}
 var _v2_commit_order: PackedStringArray = PackedStringArray()
 var _v2_activities: Dictionary = {}
+var _v2_species_action_clips: Dictionary = {}
 var _v2_legacy_activity_routes: Dictionary = {}
 var _v2_species_by_id: Dictionary = {}
 var _v2_species_by_asset: Dictionary = {}
@@ -470,6 +678,17 @@ var _v2_last_pre_ik_snapshot: Dictionary = {}
 var _v2_crossfade_from: Dictionary = {}
 var _v2_crossfade_duration: float = 0.0
 var _v2_crossfade_elapsed: float = 0.0
+
+# Lazy-loaded monsterWeaponVariants state from combat_sets.json (kept separate from 14 canonical combatSets).
+var _monster_weapon_variants_loaded: bool = false
+var _monster_weapon_variants_by_id: Dictionary = {}
+var _active_weapon_id: String = ""
+var _active_combat_set: String = ""
+var _active_monster_weapon_variant_id: String = ""
+var _cue_has_weapon_id: bool = false
+var _cue_has_combat_set: bool = false
+var _cue_weapon_id: String = ""
+var _cue_combat_set: String = ""
 
 
 func _init() -> void:
@@ -1281,6 +1500,13 @@ func bind_target(target_root: Node3D) -> void:
 	_clear_skeleton_groups()
 	_applied_bone_eulers.clear()
 	_has_explicit_dimensions = false
+	_cue_has_weapon_id = false
+	_cue_has_combat_set = false
+	_cue_weapon_id = ""
+	_cue_combat_set = ""
+	_active_weapon_id = ""
+	_active_combat_set = ""
+	_active_monster_weapon_variant_id = ""
 	if _target_root == null:
 		return
 
@@ -1304,6 +1530,7 @@ func bind_target(target_root: Node3D) -> void:
 	_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
+	_sync_active_monster_weapon_context()
 
 	_bound_shader_materials.clear()
 	_cache_shader_materials(_target_root)
@@ -1326,6 +1553,7 @@ func set_creature_context(family_id: String, ambient_light: float = 0.75, alertn
 	_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
+	_sync_active_monster_weapon_context()
 
 
 func set_archetype_context(
@@ -1404,15 +1632,45 @@ func get_body_dimensions() -> Dictionary:
 
 
 func get_attack_timing(style_override: String = "") -> Dictionary:
+	_sync_active_monster_weapon_context()
 	var style: String = style_override.strip_edges().to_lower()
+	var variant_id: String = ""
 	if style.is_empty():
 		style = _attack_style
+		variant_id = _active_monster_weapon_variant_id
+	elif MONSTER_WEAPON_VARIANT_IDS.has(style):
+		variant_id = style
 	var kin: Dictionary = _attack_style_kinematics(style)
+	var lunge_m: float = clampf(float(kin["lunge_frac"]) * _body_length_m, 0.02, 2.40)
+	var drop_m: float = clampf(float(kin["drop_frac"]) * _body_height_m, 0.0, 0.14 * _body_height_m)
+	if not variant_id.is_empty():
+		var mv: Dictionary = get_monster_weapon_variant(variant_id)
+		if not mv.is_empty():
+			var td: Dictionary = mv.get("timingDefaultsMs", {}) as Dictionary
+			var windup_v: float = clampf(float(td.get("windupMs", 240)) / 1000.0, 0.08, 1.85)
+			var strike_v: float = clampf(float(td.get("activeMs", 160)) / 1000.0, 0.08, 0.80)
+			var recovery_v: float = clampf(float(td.get("recoveryMs", 240)) / 1000.0, 0.10, 1.80)
+			var cancel_v: float = clampf(
+				float(td.get("cancelAfterMs", int((windup_v + strike_v + recovery_v * 0.6) * 1000.0))) / 1000.0,
+				windup_v + strike_v,
+				windup_v + strike_v + recovery_v
+			)
+			return {
+				"attack_style": style,
+				"monster_weapon_variant": variant_id,
+				"cadence_scale": float(mv.get("cadenceScale", 1.0)),
+				"mass_scale": _mass_scale,
+				"windup_sec": windup_v,
+				"strike_sec": strike_v,
+				"recovery_sec": recovery_v,
+				"cancel_after_sec": cancel_v,
+				"total_sec": windup_v + strike_v + recovery_v,
+				"lunge_m": lunge_m,
+				"max_drop_m": drop_m,
+			}
 	var windup_sec: float = clampf(float(kin["windup"]) * _mass_scale, 0.14, 1.85)
 	var strike_sec: float = clampf(float(kin["strike"]) * pow(_mass_scale, 0.65), 0.09, 0.70)
 	var recovery_sec: float = clampf(float(kin["recovery"]) * _mass_scale, 0.18, 1.80)
-	var lunge_m: float = clampf(float(kin["lunge_frac"]) * _body_length_m, 0.02, 2.40)
-	var drop_m: float = clampf(float(kin["drop_frac"]) * _body_height_m, 0.0, 0.14 * _body_height_m)
 	return {
 		"attack_style": style,
 		"mass_scale": _mass_scale,
@@ -1431,7 +1689,7 @@ func used_generic_fallback() -> bool:
 
 func has_explicit_primitive(prim: String) -> bool:
 	var p: String = prim.strip_edges().to_lower()
-	if ACTIVITY_MATRIX_PRIMITIVES.has(p) or CLADE_LIFE_CUES.has(p):
+	if ACTIVITY_MATRIX_PRIMITIVES.has(p) or CLADE_LIFE_CUES.has(p) or BOTW_CAMP_PRIMITIVES.has(p) or SPECIES_AUTHENTIC_CLIPS.has(p) or EXPANSION_SPECIES_CLIPS.has(p):
 		return true
 	if p == "idle" or p == "walk" or p == "run" or p == "prowl" or p == "backstep":
 		return true
@@ -1443,7 +1701,7 @@ func has_explicit_primitive(prim: String) -> bool:
 		return true
 	if p == "roar" or p == "graze" or p == "hit_flinch" or p == "stagger" or p == "death":
 		return true
-	if p == "attack" or p.begins_with("attack_") or ATTACK_STYLES.has(p):
+	if p == "attack" or p.begins_with("attack_") or ATTACK_STYLES.has(p) or MONSTER_WEAPON_VARIANT_IDS.has(p):
 		return true
 	if p in [
 		"forage", "drink", "howl", "sound_alarm_howl", "shake_water", "groom_shake_water",
@@ -1456,6 +1714,8 @@ func has_explicit_primitive(prim: String) -> bool:
 	]:
 		return true
 	if _motion_library_templates.has(p):
+		return true
+	if _is_humanoid_topology() and HUMANOID_ACTION_MIRROR.has(p):
 		return true
 	return false
 
@@ -1492,6 +1752,11 @@ func apply_action_cue(cue: Dictionary) -> bool:
 
 	_last_cue_blocked = false
 	_last_block_reason = ""
+	_cue_has_weapon_id = cue.has("weapon_id")
+	_cue_weapon_id = str(cue.get("weapon_id", "")).strip_edges() if _cue_has_weapon_id else ""
+	_cue_has_combat_set = cue.has("combat_set")
+	_cue_combat_set = str(cue.get("combat_set", "")).strip_edges() if _cue_has_combat_set else ""
+	_sync_active_monster_weapon_context(cue)
 
 	if _should_use_motion_v2(prim, cue):
 		_active_primitive = prim
@@ -1651,6 +1916,8 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	var core_bob: float = 0.0
 	var grounded_legs_locked: bool = false
 	var is_attack_clip: bool = false
+	var gel_scale: Vector3 = Vector3.ONE
+	var atk_extra: Dictionary = {}
 
 	var s: float = sin(ph)
 	var c: float = cos(ph)
@@ -1666,8 +1933,8 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		if tpl_direct.has("channels") and tpl_direct["channels"] is Dictionary:
 			return _evaluate_motion_library_template_pose(prim, tpl_direct, chan, inten, ph)
 
-	# Dispatch morphological attack styles & generic attack
-	if prim == "attack" or prim.begins_with("attack_") or ATTACK_STYLES.has(prim):
+	# Dispatch morphological attack styles, armed monster weapon variants & generic attack
+	if prim == "attack" or prim.begins_with("attack_") or ATTACK_STYLES.has(prim) or MONSTER_WEAPON_VARIANT_IDS.has(prim):
 		is_attack_clip = true
 		var atk: Dictionary = _evaluate_attack_pose(prim, inten, ph)
 		root_offset = atk["root_offset"] as Vector3
@@ -1687,6 +1954,9 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		wing_unfold = float(atk["wing_unfold"])
 		ear_twitch = float(atk["ear_twitch"])
 		core_bob = float(atk["core_bob"])
+		for extra_k: String in ["arm_euler_l", "arm_euler_r", "forearm_euler_l", "forearm_euler_r", "monster_weapon_variant", "weapon_phase"]:
+			if atk.has(extra_k):
+				atk_extra[extra_k] = atk[extra_k]
 	else:
 		match prim:
 			"idle":
@@ -2758,6 +3028,140 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				elbow_flex_l = -1.08 * inten
 				elbow_flex_r = -1.08 * inten
 				tail_pitch = -0.52 * inten
+			"roast_food":
+				# Leaning over hearth turning a roasting skewer slowly with eager sniffing bob
+				grounded_legs_locked = false
+				root_offset = Vector3(0.0, -0.09 * h * inten + 0.012 * h * breath_wave, 0.03 * l * inten)
+				torso_euler = Vector3((0.24 + 0.04 * s) * inten, 0.08 * c * inten, 0.03 * s * inten)
+				head_pitch = (0.30 + 0.06 * sin(ph * 1.8)) * inten
+				head_yaw = 0.14 * c * inten
+				jaw_open = 0.16 * maxf(0.0, sin(ph * 2.1)) * inten
+				arm_raise_r = (-0.72 + 0.14 * s) * inten
+				arm_raise_l = (-0.54 - 0.10 * s) * inten
+				elbow_flex_r = (-0.98 + 0.16 * c) * inten
+				elbow_flex_l = -0.82 * inten
+				leg_knee_flex = 0.42 * inten
+				tail_wag = 0.24 * s * inten
+			"warm_fire":
+				# Crouched close to embers extending both hands forward with slow comfort sway
+				grounded_legs_locked = false
+				var ease_sway: float = sin(ph * 1.2)
+				root_offset = Vector3(0.0, -0.11 * h * inten + 0.008 * h * breath_wave, 0.0)
+				torso_euler = Vector3(0.20 * inten, 0.05 * ease_sway * inten, 0.04 * ease_sway * inten)
+				head_pitch = 0.14 * inten
+				arm_raise_l = (-0.82 + 0.06 * s2) * inten
+				arm_raise_r = (-0.82 - 0.06 * s2) * inten
+				elbow_flex_l = -0.68 * inten
+				elbow_flex_r = -0.68 * inten
+				leg_knee_flex = 0.50 * inten
+				ear_twitch = 0.14 * ease_sway * inten
+			"doze_nod":
+				# Heavy drooping head dip while perched on watch, ending in sudden startled snap-back
+				grounded_legs_locked = false
+				var d_cyc: float = fposmod(ph * 1.15, TAU) / TAU
+				var d_snap: float = 1.0 if d_cyc > 0.72 else 0.0
+				root_offset = Vector3(0.0, lerpf(-0.07, 0.04, d_snap) * h * inten, 0.0)
+				torso_euler = Vector3(lerpf(0.26, -0.22, d_snap) * inten, 0.0, lerpf(0.08 * s, 0.0, d_snap) * inten)
+				head_pitch = lerpf(0.58 * (0.65 + 0.35 * d_cyc), -0.44, d_snap) * inten
+				head_roll = lerpf(0.28, 0.0, d_snap) * inten
+				arm_raise_l = lerpf(0.18, -0.46, d_snap) * inten
+				arm_raise_r = lerpf(0.18, -0.46, d_snap) * inten
+				elbow_flex_l = -0.32 * inten
+				elbow_flex_r = -0.32 * inten
+				ear_twitch = lerpf(-0.26, 0.78, d_snap) * inten
+			"blow_alarm_horn":
+				# Deep inhale lean-back with horn hand clamped near mouth and wide warning call
+				var blast: float = _smooth01(sin(ph * 1.6) * 0.5 + 0.5)
+				root_offset = Vector3(0.0, 0.04 * h * blast * inten, -0.05 * l * blast * inten)
+				torso_euler = Vector3((-0.18 - 0.18 * blast) * inten, 0.12 * blast * inten, 0.0)
+				head_pitch = (-0.28 - 0.26 * blast) * inten
+				jaw_open = 0.62 * blast * inten
+				arm_raise_r = (-1.18 - 0.16 * blast) * inten
+				arm_raise_l = (-0.52 + 0.18 * blast) * inten
+				elbow_flex_r = -1.42 * inten
+				elbow_flex_l = -0.78 * inten
+				leg_knee_flex = 0.28 * inten
+				ear_twitch = 0.54 * blast * inten
+			"point_taunt":
+				# Aggressive jabbing callout arm toward intruder with mocking torso twist and cackle
+				var jab: float = maxf(0.0, sin(ph * 2.6))
+				root_offset = Vector3(0.0, -0.04 * h * inten + 0.05 * h * jab * inten, 0.06 * l * jab * inten)
+				torso_euler = Vector3(0.16 * inten, (-0.26 + 0.42 * jab) * inten, 0.06 * s * inten)
+				head_pitch = -0.18 * inten
+				head_yaw = 0.18 * s * inten
+				jaw_open = 0.52 * absf(sin(ph * 3.8)) * inten
+				arm_raise_r = (-1.22 - 0.18 * jab) * inten
+				arm_raise_l = (0.28 - 0.22 * s) * inten
+				elbow_flex_r = -0.18 * inten
+				elbow_flex_l = -0.84 * inten
+				tail_wag = 0.48 * s2 * inten
+			"rock_toss":
+				# Windup coil twist -> rapid overhead improvised throw -> follow-through lunge
+				var t_cyc: float = fposmod(ph, TAU) / TAU
+				var wind: float = _smooth01(t_cyc / 0.42) * (1.0 - _smooth01((t_cyc - 0.42) / 0.18))
+				var throw_f: float = _smooth01((t_cyc - 0.42) / 0.18) * (1.0 - _smooth01((t_cyc - 0.60) / 0.40))
+				root_offset = Vector3(0.0, -0.06 * h * wind * inten, (0.14 * throw_f - 0.06 * wind) * l * inten)
+				torso_euler = Vector3((-0.26 * wind + 0.34 * throw_f) * inten, (0.48 * wind - 0.52 * throw_f) * inten, 0.0)
+				head_pitch = (-0.18 * wind + 0.22 * throw_f) * inten
+				arm_raise_r = (-1.48 * wind - 0.46 * throw_f) * inten
+				arm_raise_l = (-0.42 * wind + 0.32 * throw_f) * inten
+				elbow_flex_r = (-1.12 * wind - 0.12 * throw_f) * inten
+				elbow_flex_l = -0.58 * inten
+				limb_stride = (0.48 * throw_f - 0.24 * wind) * inten
+				leg_knee_flex = (0.64 * wind + 0.36 * throw_f) * inten
+			"cower_rain":
+				# Hunched low under rain with both forearms raised to shield crown and quick chills
+				var chill: float = sin(ph * 7.5)
+				root_offset = Vector3(0.0, -0.14 * h * inten, -0.02 * l * inten)
+				torso_euler = Vector3(0.28 * inten, 0.0, 0.12 * chill * inten)
+				head_pitch = 0.34 * inten
+				head_roll = 0.18 * s * inten
+				arm_raise_l = -1.16 * inten
+				arm_raise_r = -1.16 * inten
+				elbow_flex_l = -1.52 * inten
+				elbow_flex_r = -1.52 * inten
+				leg_knee_flex = 0.68 * inten
+				ear_twitch = -0.52 * inten
+			"campfire_banter":
+				# Lively conversational gestures, alternating hand sweeps, chuckles, and head nods
+				var talk_w: float = sin(ph * 2.2)
+				root_offset = Vector3(0.02 * l * s * inten, -0.03 * h * inten + 0.02 * h * absf(talk_w) * inten, 0.0)
+				torso_euler = Vector3((0.08 + 0.08 * c) * inten, 0.22 * talk_w * inten, 0.08 * s * inten)
+				head_pitch = 0.18 * s2 * inten
+				head_yaw = 0.26 * c * inten
+				jaw_open = 0.34 * absf(sin(ph * 3.4)) * inten
+				arm_raise_l = (-0.64 + 0.34 * talk_w) * inten
+				arm_raise_r = (-0.64 - 0.34 * talk_w) * inten
+				elbow_flex_l = (-0.92 + 0.22 * c) * inten
+				elbow_flex_r = (-0.92 - 0.22 * c) * inten
+				tail_wag = 0.36 * talk_w * inten
+			"celebrate_beat":
+				# Alternating rhythmic chest-drum beat and joyful bounce hops around camp fire
+				var beat: float = sin(ph * 3.2)
+				var b_hop: float = maxf(0.0, s2)
+				root_offset = Vector3(0.0, 0.12 * h * b_hop * inten, 0.0)
+				torso_euler = Vector3(-0.20 * inten, 0.16 * beat * inten, 0.08 * s * inten)
+				head_pitch = -0.26 * inten
+				jaw_open = 0.44 * absf(beat) * inten
+				arm_raise_l = (-0.88 + 0.38 * beat) * inten
+				arm_raise_r = (-0.88 - 0.38 * beat) * inten
+				elbow_flex_l = -1.28 * inten
+				elbow_flex_r = -1.28 * inten
+				leg_knee_flex = (0.28 + 0.42 * (1.0 - b_hop)) * inten
+				ear_twitch = 0.30 * inten
+			"grab_weapon":
+				# Rapid stoop down to weapon rack followed by sweeping draw-up into guard stance
+				var g_cyc: float = fposmod(ph * 1.1, TAU) / TAU
+				var stoop: float = _smooth01(g_cyc / 0.40) * (1.0 - _smooth01((g_cyc - 0.40) / 0.25))
+				var rise: float = _smooth01((g_cyc - 0.45) / 0.25)
+				root_offset = Vector3(0.0, (-0.16 * stoop + 0.02 * rise) * h * inten, 0.08 * l * stoop * inten)
+				torso_euler = Vector3((0.46 * stoop - 0.08 * rise) * inten, (-0.18 * stoop + 0.20 * rise) * inten, 0.0)
+				head_pitch = (0.34 * stoop - 0.14 * rise) * inten
+				arm_raise_r = (-0.64 * stoop - 0.92 * rise) * inten
+				arm_raise_l = (-0.42 * stoop - 0.24 * rise) * inten
+				elbow_flex_r = (-0.36 * stoop - 0.98 * rise) * inten
+				elbow_flex_l = -0.52 * inten
+				leg_knee_flex = (0.96 * stoop + 0.32 * rise) * inten
 			"hop":
 				var hop_arc: float = maxf(0.0, s)
 				root_offset = Vector3(0.0, 0.22 * h * hop_arc * inten, 0.10 * l * hop_arc * inten)
@@ -2900,6 +3304,43 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				root_euler = Vector3(0.0, 0.0, 1.42 * ease_fall)
 				head_pitch = 0.30 * ease_fall
 				jaw_open = 0.18 * ease_fall
+			"wolf_snarl_stalk", "bear_rear_roar", "boar_mud_wallow", \
+			"slime_split_pulse", "slime_absorb", "spider_web_drop", \
+			"spider_threat_rear", "bat_echo_screech", "bat_swoop_dive", \
+			"lizard_swim_ambush", "shamble_lunge", "corpse_feast", \
+			"boulder_heave", "troll_regen_crouch", "goatman_ram_butt", \
+			"rat_burrow_scurry", "bandit_whistle_signal", \
+			"dragonkin_flame_roar", "griffin_sky_pounce", "harpy_shriek_gust", \
+			"dryad_vine_bloom", "treant_root_slam", "vampire_cape_stalk", \
+			"werewolf_moon_howl", "ghost_phase_wail", "elemental_core_surge", \
+			"plant_tendril_snap", "antfolk_mandible_rally", "leopard_stalk_pounce":
+				var sp: Dictionary = _evaluate_species_authentic_pose(prim, inten, _action_elapsed, ph, h, l)
+				root_offset = sp["root_offset"] as Vector3
+				root_euler = sp["root_euler"] as Vector3
+				torso_euler = sp["torso_euler"] as Vector3
+				spine_wave = float(sp["spine_wave"])
+				head_pitch = float(sp["head_pitch"])
+				head_yaw = float(sp["head_yaw"])
+				head_roll = float(sp["head_roll"])
+				jaw_open = float(sp["jaw_open"])
+				tail_wag = float(sp["tail_wag"])
+				tail_pitch = float(sp["tail_pitch"])
+				limb_stride = float(sp["limb_stride"])
+				leg_knee_flex = maxf(0.0, float(sp["leg_knee_flex"]))
+				leg_splay = float(sp["leg_splay"])
+				arm_swing = float(sp["arm_swing"])
+				arm_raise_l = float(sp["arm_raise_l"])
+				arm_raise_r = float(sp["arm_raise_r"])
+				elbow_flex_l = minf(float(sp["elbow_flex_l"]), 0.0)
+				elbow_flex_r = minf(float(sp["elbow_flex_r"]), 0.0)
+				wing_flap = float(sp["wing_flap"])
+				wing_asym_l = float(sp["wing_asym_l"])
+				wing_asym_r = float(sp["wing_asym_r"])
+				wing_unfold = float(sp["wing_unfold"])
+				ear_twitch = float(sp["ear_twitch"])
+				core_bob = float(sp["core_bob"])
+				grounded_legs_locked = bool(sp["grounded_legs_locked"])
+				gel_scale = sp["gel_scale"] as Vector3
 			_:
 				if _motion_library_templates.has(prim):
 					# Consume parametric template from loaded data/motion_library/templates_72.json
@@ -2916,6 +3357,25 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 					leg_knee_flex = float(tpl.get("leg_knee_flex", 0.0)) * inten
 					wing_flap = float(tpl.get("wing_flap", 0.0)) * s * inten
 					tail_wag = float(tpl.get("tail_wag", 0.0)) * s * inten
+				elif _is_humanoid_topology() and HUMANOID_ACTION_MIRROR.has(prim):
+					var hm: Dictionary = _evaluate_humanoid_mirror_pose(prim, inten, ph, h, l)
+					root_offset = hm["root_offset"] as Vector3
+					root_euler = hm["root_euler"] as Vector3
+					torso_euler = hm["torso_euler"] as Vector3
+					spine_wave = float(hm["spine_wave"])
+					head_pitch = float(hm["head_pitch"])
+					head_yaw = float(hm["head_yaw"])
+					head_roll = float(hm["head_roll"])
+					jaw_open = float(hm["jaw_open"])
+					limb_stride = float(hm["limb_stride"])
+					leg_knee_flex = maxf(0.0, float(hm["leg_knee_flex"]))
+					leg_splay = float(hm["leg_splay"])
+					arm_swing = float(hm["arm_swing"])
+					arm_raise_l = float(hm["arm_raise_l"])
+					arm_raise_r = float(hm["arm_raise_r"])
+					elbow_flex_l = minf(float(hm["elbow_flex_l"]), 0.0)
+					elbow_flex_r = minf(float(hm["elbow_flex_r"]), 0.0)
+					grounded_legs_locked = bool(hm["grounded_legs_locked"])
 				else:
 					_used_generic_fallback = true
 					grounded_legs_locked = not _is_floating_or_aquatic()
@@ -2972,7 +3432,7 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		limb_stride = 0.0
 		leg_knee_flex = 0.0
 
-	return {
+	var pose_out: Dictionary = {
 		"primitive": prim,
 		"channel": chan,
 		"intensity": inten,
@@ -3005,7 +3465,12 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		"shell_pulse": shell_pulse,
 		"core_bob": core_bob,
 		"grounded_legs_locked": grounded_legs_locked,
+		"gel_scale": gel_scale,
 	}
+	if not atk_extra.is_empty():
+		for ek: Variant in atk_extra.keys():
+			pose_out[ek] = atk_extra[ek]
+	return pose_out
 
 
 func _evaluate_motion_library_template_pose(
@@ -3110,8 +3575,11 @@ func _evaluate_motion_library_template_pose(
 
 
 func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
+	_sync_active_monster_weapon_context()
+	var mv_id: String = prim if MONSTER_WEAPON_VARIANT_IDS.has(prim) else _active_monster_weapon_variant_id
+	var mv_def: Dictionary = get_monster_weapon_variant(mv_id) if not mv_id.is_empty() else {}
 	var style: String = _resolve_attack_style_from_primitive(prim)
-	var timing: Dictionary = get_attack_timing(style)
+	var timing: Dictionary = get_attack_timing(mv_id if not mv_def.is_empty() else style)
 	var w: float = float(timing["windup_sec"])
 	var s_dur: float = float(timing["strike_sec"])
 	var r_dur: float = float(timing["recovery_sec"])
@@ -3142,6 +3610,9 @@ func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
 	var wing_unfold: float = 0.0
 	var ear_twitch: float = -0.25 * inten
 	var core_bob: float = 0.0
+
+	if not mv_def.is_empty() and (prim == "attack" or prim == mv_id or prim in ["attack_charge", "attack_cleave", "attack_thrust", "attack_sweep", "attack_smash"]):
+		return _evaluate_monster_weapon_attack_pose(mv_id, mv_def, prim, inten, ph, timing, t_atk, load_w, strike_f)
 
 	if prim == "attack_charge":
 		# Active running leg drive during charge (NEVER frozen legs!)
@@ -3320,8 +3791,14 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 	_applied_bone_eulers.clear()
 	var root_offset: Vector3 = pose["root_offset"] as Vector3
 	var root_euler: Vector3 = pose["root_euler"] as Vector3
+	var gel_scale: Vector3 = pose.get("gel_scale", Vector3.ONE) as Vector3
 	_target_root.position = _base_root_pos + root_offset
 	_target_root.rotation = _base_root_rot + root_euler
+	_target_root.scale = Vector3(
+		clampf(gel_scale.x, 0.65, 1.48),
+		clampf(gel_scale.y, 0.65, 1.48),
+		clampf(gel_scale.z, 0.65, 1.48)
+	)
 
 	var torso_euler: Vector3 = pose.get("torso_euler", Vector3.ZERO) as Vector3
 	var spine_wave: float = float(pose.get("spine_wave", 0.0))
@@ -3406,10 +3883,15 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 			var is_left: bool = side_key == "L"
 			var upper_rx: float = (arm_raise_l + arm_swing) if is_left else (arm_raise_r - arm_swing)
 			var lower_rx: float = minf(elbow_flex_l if is_left else elbow_flex_r, 0.0)
+			var upper_k: String = "arm_euler_l" if is_left else "arm_euler_r"
+			var lower_k: String = "forearm_euler_l" if is_left else "forearm_euler_r"
+			var upper_euler: Vector3 = (pose[upper_k] as Vector3) if pose.has(upper_k) else Vector3(upper_rx, 0.0, 0.0)
+			var lower_euler: Vector3 = (pose[lower_k] as Vector3) if pose.has(lower_k) else Vector3(lower_rx, 0.0, 0.0)
+			lower_euler.x = clampf(lower_euler.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
 			if not str(ac.get("upper", "")).is_empty():
-				_apply_bone_euler(str(ac["upper"]), Vector3(upper_rx, 0.0, 0.0))
+				_apply_bone_euler(str(ac["upper"]), upper_euler)
 			if not str(ac.get("lower", "")).is_empty():
-				_apply_bone_euler(str(ac["lower"]), Vector3(lower_rx, 0.0, 0.0))
+				_apply_bone_euler(str(ac["lower"]), lower_euler)
 
 		# 7. Legs (ZERO jitter in grounded idle; STRICT same-sign anatomical knee/intertarsal polarity!)
 		for leg_id: Variant in _leg_chains.keys():
@@ -3650,6 +4132,317 @@ func _apply_part_euler(part_key: String, euler: Vector3) -> void:
 		(part_obj as Node3D).rotation = euler
 
 
+func _is_humanoid_topology() -> bool:
+	var topo_l: String = _v2_topology_id.strip_edges().to_lower()
+	if topo_l == "humanoid":
+		return true
+	var clade_l: String = _resolved_clade_id.strip_edges().to_lower()
+	if clade_l == "humanoid":
+		return true
+	var arch_l: String = _archetype.strip_edges().to_lower()
+	if arch_l == "humanoid":
+		return true
+	if arch_l == "biped" and not (clade_l in ["goblin", "ogre_troll", "skeleton_undead", "botanical_treant_mandrake", "construct_golem", "lizardfolk_reptile"]):
+		return true
+	return false
+
+
+func _evaluate_humanoid_mirror_pose(
+	prim: String,
+	inten: float,
+	ph: float,
+	h: float,
+	l: float
+) -> Dictionary:
+	var s: float = sin(ph)
+	var c: float = cos(ph)
+	var s2: float = sin(ph * 2.0)
+	var root_offset: Vector3 = Vector3.ZERO
+	var root_euler: Vector3 = Vector3.ZERO
+	var torso_euler: Vector3 = Vector3.ZERO
+	var spine_wave: float = 0.0
+	var head_pitch: float = 0.0
+	var head_yaw: float = 0.0
+	var head_roll: float = 0.0
+	var jaw_open: float = 0.0
+	var limb_stride: float = 0.0
+	var leg_knee_flex: float = 0.08
+	var leg_splay: float = 0.0
+	var arm_swing: float = 0.0
+	var arm_raise_l: float = 0.0
+	var arm_raise_r: float = 0.0
+	var elbow_flex_l: float = -0.18
+	var elbow_flex_r: float = -0.18
+	var grounded_legs_locked: bool = false
+
+	match prim:
+		"jog":
+			limb_stride = 0.62 * s * inten
+			leg_knee_flex = 0.62 * inten
+			arm_swing = 0.56 * s * inten
+			elbow_flex_l = -0.68
+			elbow_flex_r = -0.68
+			torso_euler = Vector3(0.11 * inten, -0.10 * s * inten, 0.0)
+			root_offset = Vector3(0.0, 0.03 * h * absf(s2), 0.0)
+		"sprint":
+			limb_stride = 0.88 * s * inten
+			leg_knee_flex = 0.86 * inten
+			arm_swing = 0.82 * s * inten
+			elbow_flex_l = -1.05
+			elbow_flex_r = -1.05
+			torso_euler = Vector3(0.24 * inten, -0.14 * s * inten, 0.0)
+			root_offset = Vector3(0.0, 0.04 * h * absf(s2), 0.0)
+		"crouch_walk":
+			limb_stride = 0.42 * s * inten
+			leg_knee_flex = 0.96 * inten
+			arm_swing = 0.24 * s * inten
+			elbow_flex_l = -0.82
+			elbow_flex_r = -0.82
+			torso_euler = Vector3(0.32 * inten, -0.08 * s * inten, 0.0)
+			root_offset = Vector3(0.0, -0.14 * h * inten, 0.0)
+		"jump":
+			root_offset = Vector3(0.0, 0.14 * h * absf(s) * inten, 0.0)
+			leg_knee_flex = 0.68 * inten
+			arm_raise_l = -1.05 * inten
+			arm_raise_r = -0.82 * inten
+			elbow_flex_l = -0.52
+			elbow_flex_r = -0.64
+		"fall":
+			root_offset = Vector3(0.0, 0.05 * h, 0.0)
+			leg_knee_flex = 0.42 * inten
+			leg_splay = 0.16
+			arm_raise_l = -0.82 * inten
+			arm_raise_r = -0.82 * inten
+			elbow_flex_l = -0.38
+			elbow_flex_r = -0.38
+		"weapon_draw", "weapon_sheathe":
+			grounded_legs_locked = true
+			var lift: float = clampf(0.5 + 0.5 * s, 0.0, 1.0)
+			torso_euler = Vector3(0.05, 0.22 * (lift - 0.5) * inten, 0.0)
+			arm_raise_r = lerpf(-0.55, -1.08, lift)
+			elbow_flex_r = lerpf(-1.22, -0.66, lift)
+			arm_raise_l = -0.30
+			elbow_flex_l = -0.80
+		"sword_swing", "combo_slash_1", "combo_slash_2", "combo_slash_3", "heavy_cleave":
+			grounded_legs_locked = true
+			var heavy: bool = (prim == "heavy_cleave" or prim == "combo_slash_3")
+			var ds: float = -1.0 if prim == "combo_slash_2" else 1.0
+			torso_euler = Vector3(0.18 if heavy else 0.12, 0.42 * s * ds * inten, 0.0)
+			arm_raise_r = (-1.95 if heavy else -1.25) + 1.25 * s * ds
+			elbow_flex_r = -0.45 - 0.30 * absf(s)
+			arm_raise_l = (-1.55 + 1.0 * s) if heavy else -0.52
+			elbow_flex_l = -0.60 if heavy else -0.92
+			jaw_open = 0.16 * maxf(0.0, s) if heavy else 0.08 * maxf(0.0, s)
+			root_offset = Vector3(0.0, -0.06 * h * inten, -0.04 * l * inten)
+		"shield_block", "guard", "parry":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.10, -0.36 * s * inten if prim == "parry" else 0.22 * inten, 0.0)
+			arm_raise_l = -1.02 if prim != "guard" else -0.68
+			elbow_flex_l = -1.28 if prim == "shield_block" else -1.02
+			arm_raise_r = -0.96 if prim == "parry" else -0.52
+			elbow_flex_r = -0.88 if prim == "parry" else -1.10
+		"bow_draw", "bow_release":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.04, -0.44 * inten, 0.0)
+			head_yaw = 0.40 * inten
+			arm_raise_l = -1.42
+			elbow_flex_l = -0.14
+			arm_raise_r = -1.32 if prim == "bow_draw" else -1.16
+			elbow_flex_r = -1.66 if prim == "bow_draw" else -0.46
+		"cast", "cast_channel":
+			grounded_legs_locked = true
+			torso_euler = Vector3(-0.08, 0.08 * s, 0.0)
+			arm_raise_l = -1.30 + 0.16 * s
+			arm_raise_r = -1.34 - 0.16 * s
+			elbow_flex_l = -0.62 - 0.16 * absf(s)
+			elbow_flex_r = -0.58 - 0.16 * absf(s)
+			jaw_open = 0.12 * absf(s)
+		"dual_flurry":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.18, 0.34 * s * inten, 0.0)
+			arm_raise_l = -1.04 - 0.80 * s
+			arm_raise_r = -1.04 + 0.80 * s
+			elbow_flex_l = -0.78 - 0.38 * maxf(0.0, -s)
+			elbow_flex_r = -0.78 - 0.38 * maxf(0.0, s)
+		"potion_drink", "drink_mug":
+			grounded_legs_locked = true
+			head_pitch = -0.28 * absf(s) * inten
+			arm_raise_r = -1.08
+			elbow_flex_r = -1.66
+			jaw_open = 0.10 * absf(s)
+		"hit_react", "hit_flinch", "stagger", "knockdown", "get_up":
+			grounded_legs_locked = prim in ["hit_react", "hit_flinch"]
+			if prim == "knockdown":
+				root_offset = Vector3(0.0, -0.20 * h, 0.0)
+				root_euler = Vector3(-1.10, 0.0, 0.16)
+			else:
+				torso_euler = Vector3(-0.22 * inten if prim != "get_up" else 0.34 * absf(s), 0.16 * s, 0.0)
+				arm_raise_l = -0.45
+				arm_raise_r = -0.36
+				elbow_flex_l = -0.72
+				elbow_flex_r = -0.64
+		"sit_chair", "sit_ground", "eat_seated", "sleep_bed", "lean_wall":
+			grounded_legs_locked = true
+			if prim == "sleep_bed":
+				root_offset = Vector3(0.0, -0.20 * h, 0.0)
+				root_euler = Vector3(-1.42, 0.0, 0.0)
+			elif prim == "lean_wall":
+				torso_euler = Vector3(-0.12, -0.08, 0.0)
+				arm_raise_l = -0.34
+				arm_raise_r = -0.34
+				elbow_flex_l = -1.32
+				elbow_flex_r = -1.32
+			else:
+				root_offset = Vector3(0.0, -0.18 * h, 0.0)
+				torso_euler = Vector3(0.10 if prim == "eat_seated" else 0.04, 0.0, 0.0)
+				arm_raise_l = -0.48
+				elbow_flex_l = -0.96
+				arm_raise_r = (-0.76 - 0.32 * absf(s)) if prim == "eat_seated" else -0.48
+				elbow_flex_r = (-1.26 - 0.38 * absf(s)) if prim == "eat_seated" else -0.96
+				jaw_open = 0.14 * absf(s) if prim == "eat_seated" else 0.0
+		"smith_hammer", "chop_wood", "mine_pickaxe":
+			grounded_legs_locked = true
+			torso_euler = Vector3(0.24 + 0.18 * s, 0.14 * s, 0.0)
+			head_pitch = 0.24
+			arm_raise_r = -1.78 + 1.32 * s
+			elbow_flex_r = -0.58 - 0.28 * maxf(0.0, -s)
+			arm_raise_l = -0.74 if prim == "smith_hammer" else (-1.62 + 1.18 * s)
+			elbow_flex_l = -1.00 if prim == "smith_hammer" else -0.58
+		"cook_stir", "sweep_broom", "carry_crate", "read_book", "play_lute", "pour_bucket", "pull_lever", "fish_cast", "harvest_gather", "inspect_clue", "pick_lock", "open_chest":
+			grounded_legs_locked = true
+			if prim == "harvest_gather" or prim == "inspect_clue" or prim == "pick_lock" or prim == "open_chest":
+				root_offset = Vector3(0.0, -0.16 * h, 0.0)
+				torso_euler = Vector3(0.42, 0.08 * s, 0.0)
+				head_pitch = 0.24
+				arm_raise_l = -0.82 - 0.14 * s
+				arm_raise_r = -0.82 + 0.14 * s
+				elbow_flex_l = -0.78
+				elbow_flex_r = -0.78
+			elif prim == "carry_crate":
+				torso_euler = Vector3(-0.08, 0.0, 0.0)
+				arm_raise_l = -0.68
+				arm_raise_r = -0.68
+				elbow_flex_l = -1.32
+				elbow_flex_r = -1.32
+			elif prim == "read_book":
+				head_pitch = 0.30
+				arm_raise_l = -0.78
+				arm_raise_r = -0.78
+				elbow_flex_l = -1.24
+				elbow_flex_r = -1.24
+			elif prim == "play_lute":
+				head_pitch = 0.18
+				arm_raise_l = -0.82
+				elbow_flex_l = -1.16
+				arm_raise_r = -0.56 + 0.08 * s
+				elbow_flex_r = -1.24 - 0.14 * absf(s)
+			else:
+				torso_euler = Vector3(0.16, 0.18 * s, 0.0)
+				head_pitch = 0.20
+				arm_raise_l = -0.72 + 0.16 * s
+				arm_raise_r = -0.86 + 0.32 * s
+				elbow_flex_l = -0.88
+				elbow_flex_r = -0.92 - 0.16 * absf(s)
+		"wave_greet", "salute_guard", "point_direction", "beckon_follow", "cheer_celebrate", "raise_arms":
+			grounded_legs_locked = true
+			if prim == "wave_greet":
+				arm_raise_r = -1.66 + 0.12 * s
+				elbow_flex_r = -0.56 - 0.22 * absf(s)
+				jaw_open = 0.10 * absf(s)
+			elif prim == "salute_guard":
+				arm_raise_r = -1.18
+				elbow_flex_r = -1.72
+			elif prim == "point_direction":
+				torso_euler = Vector3(0.05, -0.16, 0.0)
+				arm_raise_r = -1.44
+				elbow_flex_r = -0.12
+			elif prim == "beckon_follow":
+				arm_raise_r = -1.10
+				elbow_flex_r = -0.46 - 0.78 * (0.5 + 0.5 * s)
+			else:
+				torso_euler = Vector3(-0.12, 0.0, 0.05 * s)
+				arm_raise_l = -1.96 + 0.26 * s
+				arm_raise_r = -1.96 - 0.26 * s
+				elbow_flex_l = -0.32
+				elbow_flex_r = -0.32
+				jaw_open = 0.16 * absf(s)
+		"bow_courtesy", "talk_gesture", "talk_emphatic", "laugh_hearty", "nod_agree", "shake_head", "shrug", "warm_hands_fire", "cower_rain", "mount_ride":
+			grounded_legs_locked = true
+			match prim:
+				"bow_courtesy":
+					torso_euler = Vector3(0.42 * absf(s) + 0.10, 0.0, 0.0)
+					head_pitch = 0.20
+					arm_raise_r = -0.52
+					elbow_flex_r = -1.32
+				"laugh_hearty":
+					torso_euler = Vector3(-0.18 + 0.10 * s, 0.0, 0.0)
+					head_pitch = -0.22 + 0.08 * s
+					arm_raise_l = -0.46
+					arm_raise_r = -0.46
+					elbow_flex_l = -1.30
+					elbow_flex_r = -1.30
+					jaw_open = 0.24 * (0.5 + 0.5 * absf(s))
+				"nod_agree":
+					head_pitch = 0.24 * s
+				"shake_head":
+					head_yaw = 0.34 * s
+				"shrug":
+					head_roll = 0.12 * absf(s)
+					arm_raise_l = -0.32
+					arm_raise_r = -0.32
+					elbow_flex_l = -1.04
+					elbow_flex_r = -1.04
+				"warm_hands_fire":
+					torso_euler = Vector3(0.20, 0.0, 0.0)
+					arm_raise_l = -0.86 + 0.06 * s
+					arm_raise_r = -0.86 - 0.06 * s
+					elbow_flex_l = -1.04 - 0.10 * s
+					elbow_flex_r = -1.04 + 0.10 * s
+				"cower_rain":
+					torso_euler = Vector3(0.26, 0.0, 0.03 * s2)
+					head_pitch = 0.28
+					arm_raise_l = -1.38
+					arm_raise_r = -1.38
+					elbow_flex_l = -1.52
+					elbow_flex_r = -1.52
+				"mount_ride":
+					root_offset = Vector3(0.0, -0.10 * h + 0.02 * absf(s), 0.0)
+					arm_raise_l = -0.55
+					arm_raise_r = -0.55
+					elbow_flex_l = -0.68
+					elbow_flex_r = -0.68
+				_:
+					var emph: float = 1.4 if prim == "talk_emphatic" else 1.0
+					torso_euler = Vector3(0.04 * emph, 0.08 * s * emph, 0.0)
+					head_pitch = 0.08 * c
+					head_yaw = 0.10 * s
+					arm_raise_l = -0.48 * emph + 0.16 * s
+					arm_raise_r = -0.54 * emph - 0.16 * s
+					elbow_flex_l = -0.92 - 0.22 * maxf(0.0, s)
+					elbow_flex_r = -0.94 - 0.22 * maxf(0.0, -s)
+					jaw_open = 0.18 * absf(s)
+
+	return {
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"spine_wave": spine_wave,
+		"head_pitch": head_pitch,
+		"head_yaw": head_yaw,
+		"head_roll": head_roll,
+		"jaw_open": jaw_open,
+		"limb_stride": limb_stride,
+		"leg_knee_flex": maxf(0.0, leg_knee_flex),
+		"leg_splay": leg_splay,
+		"arm_swing": arm_swing,
+		"arm_raise_l": arm_raise_l,
+		"arm_raise_r": arm_raise_r,
+		"elbow_flex_l": minf(elbow_flex_l, 0.0),
+		"elbow_flex_r": minf(elbow_flex_r, 0.0),
+		"grounded_legs_locked": grounded_legs_locked,
+	}
+
+
 func _resolve_frequency(prim: String, chan: String) -> float:
 	var tempo_scale: float = 1.0 / clampf(pow(_mass_scale, 0.45), 0.72, 1.55)
 	match prim:
@@ -3733,6 +4526,7 @@ func _lerp_pose(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 	var out: Dictionary = b.duplicate(true)
 	for vkey: String in ["root_offset", "root_euler", "torso_euler"]:
 		out[vkey] = (a.get(vkey, Vector3.ZERO) as Vector3).lerp(b.get(vkey, Vector3.ZERO) as Vector3, w)
+	out["gel_scale"] = (a.get("gel_scale", Vector3.ONE) as Vector3).lerp(b.get("gel_scale", Vector3.ONE) as Vector3, w)
 	for key: String in [
 		"spine_wave", "head_pitch", "head_yaw", "head_roll", "jaw_open", "jaw_lateral",
 		"tail_wag", "tail_pitch", "limb_stride", "leg_knee_flex", "leg_splay",
@@ -3741,6 +4535,22 @@ func _lerp_pose(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 		"ear_twitch", "shell_pulse", "core_bob",
 	]:
 		out[key] = lerpf(float(a.get(key, 0.0)), float(b.get(key, 0.0)), w)
+	for pair: Array in [
+		["arm_euler_l", "arm_raise_l", false],
+		["arm_euler_r", "arm_raise_r", false],
+		["forearm_euler_l", "elbow_flex_l", true],
+		["forearm_euler_r", "elbow_flex_r", true],
+	]:
+		var e_key: String = str(pair[0])
+		var f_key: String = str(pair[1])
+		var is_elbow: bool = bool(pair[2])
+		if a.has(e_key) or b.has(e_key):
+			var va: Vector3 = (a[e_key] as Vector3) if a.has(e_key) else Vector3(float(a.get(f_key, 0.0)), 0.0, 0.0)
+			var vb: Vector3 = (b[e_key] as Vector3) if b.has(e_key) else Vector3(float(b.get(f_key, 0.0)), 0.0, 0.0)
+			var vm: Vector3 = va.lerp(vb, w)
+			if is_elbow:
+				vm.x = clampf(vm.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+			out[e_key] = vm
 	return out
 
 
@@ -3801,7 +4611,7 @@ func _evaluate_eye_state(family_id: String, prim: String, ambient: float, alert:
 		night_glow = 0.08
 
 	var open_factor: float = clampf(1.0 - blink_closed, 0.0, 1.0)
-	var is_compound: bool = _has_any_word_or_substr(family_id, ["spider", "crab", "scorpion", "beetle", "mantis", "butterfly", "firefl", "honeybee"], ["bee", "wasp", "ant"])
+	var is_compound: bool = _has_any_word_or_substr(family_id, ["spider", "crab", "scorpion", "beetle", "mantis", "butterfly", "firefl", "honeybee", "shrimp", "prawn", "squid", "scythebug", "dragonfly"], ["bee", "wasp", "ant", "moth"])
 	var is_slit: bool = _has_any_word_or_substr(family_id, ["leopard", "tiger", "lizard", "dragon", "wyvern", "drake", "snake", "vampire"], ["cat", "fox"])
 	var is_horiz: bool = _has_any_word_or_substr(family_id, ["deer", "goat", "sheep", "horse", "cattle", "camel"], ["cow", "ox", "ram"])
 	var p_shape: String = "Compound" if is_compound else ("VerticalSlit" if is_slit else ("HorizontalRect" if is_horiz else "Round"))
@@ -4309,6 +5119,7 @@ func load_motion_program_v2(program_path: String = "res://data/motion_library/mo
 	_v2_layer_masks = {}
 	_v2_commit_order = _V2_COMMIT_ORDER_CANONICAL.duplicate()
 	_v2_activities = {}
+	_v2_species_action_clips = {}
 	_v2_legacy_activity_routes = {}
 	_v2_species_by_id = {}
 	_v2_species_by_asset = {}
@@ -4386,6 +5197,7 @@ func _index_v2_program_dict(source_path: String, raw: Dictionary) -> Dictionary:
 		commit_order = _V2_COMMIT_ORDER_CANONICAL.duplicate()
 
 	var activities: Dictionary = {}
+	var species_action_clips: Dictionary = {}
 	var am_doc: Dictionary = raw.get("activityMapping", {}) as Dictionary
 	for a_v: Variant in am_doc.get("activities", []) as Array:
 		if a_v is Dictionary:
@@ -4393,6 +5205,14 @@ func _index_v2_program_dict(source_path: String, raw: Dictionary) -> Dictionary:
 			var aid: String = str(ad.get("activityId", "")).strip_edges().to_lower()
 			if not aid.is_empty():
 				activities[aid] = ad
+	var raw_sac: Variant = raw.get("speciesActionClips", am_doc.get("speciesActionClips", []))
+	if raw_sac is Array:
+		for sc_v: Variant in raw_sac as Array:
+			if sc_v is Dictionary:
+				var scd: Dictionary = sc_v as Dictionary
+				var cid: String = str(scd.get("clipId", "")).strip_edges().to_lower()
+				if not cid.is_empty():
+					species_action_clips[cid] = scd
 	var legacy_routes: Dictionary = {}
 	var raw_lr: Variant = am_doc.get("legacyActivityRoutes", mappings.get("legacyActivityRoutes", []))
 	if raw_lr is Dictionary:
@@ -4497,6 +5317,7 @@ func _index_v2_program_dict(source_path: String, raw: Dictionary) -> Dictionary:
 		"layer_masks": layer_masks,
 		"commit_order": commit_order,
 		"activities": activities,
+		"species_action_clips": species_action_clips,
 		"legacy_routes": legacy_routes,
 		"species_by_id": species_by_id,
 		"species_by_asset": species_by_asset,
@@ -4524,6 +5345,7 @@ func _apply_v2_program_bundle(bundle: Dictionary) -> void:
 	_v2_layer_masks = bundle.get("layer_masks", {}) as Dictionary
 	_v2_commit_order = bundle.get("commit_order", _V2_COMMIT_ORDER_CANONICAL) as PackedStringArray
 	_v2_activities = bundle.get("activities", {}) as Dictionary
+	_v2_species_action_clips = bundle.get("species_action_clips", {}) as Dictionary
 	_v2_legacy_activity_routes = bundle.get("legacy_routes", {}) as Dictionary
 	_v2_species_by_id = bundle.get("species_by_id", {}) as Dictionary
 	_v2_species_by_asset = bundle.get("species_by_asset", {}) as Dictionary
@@ -4552,13 +5374,14 @@ func get_motion_program_v2_status() -> Dictionary:
 		"body_scales_loaded": _v2_body_scales_by_id.size(),
 		"layers_loaded": _v2_layer_masks.size(),
 		"activities_loaded": _v2_activities.size(),
+		"species_action_clips_loaded": _v2_species_action_clips.size(),
 		"commit_stages": _v2_commit_order.size(),
 	}
 
 
 func has_motion_v2_activity(action_id: String) -> bool:
 	var k: String = action_id.strip_edges().to_lower()
-	return _v2_activities.has(k) or _v2_postures_by_id.has(k) or _v2_combat_by_token.has(k)
+	return _v2_activities.has(k) or _v2_species_action_clips.has(k) or _v2_postures_by_id.has(k) or _v2_combat_by_token.has(k)
 
 
 func has_combat_set_v2(token: String) -> bool:
@@ -4620,6 +5443,10 @@ func resolve_combat_set_v2(token: String, equipment: Dictionary = {}) -> Diction
 		return _v2_combat_by_id[key] as Dictionary
 	if _v2_combat_by_token.has(key):
 		return _v2_combat_by_token[key] as Dictionary
+	if MONSTER_WEAPON_VARIANT_IDS.has(key):
+		var mv: Dictionary = get_monster_weapon_variant(key)
+		if not mv.is_empty():
+			return mv
 	var wclass: String = str(equipment.get("weapon_class", "")).strip_edges().to_lower()
 	if not wclass.is_empty():
 		for cid_v: Variant in _v2_combat_by_id.keys():
@@ -4627,6 +5454,279 @@ func resolve_combat_set_v2(token: String, equipment: Dictionary = {}) -> Diction
 			if _v2_combat_accepts_weapon(cs, wclass):
 				return cs
 	return {}
+
+
+# ============================================================================
+# Monster Weapon-Holding Variants (combat_sets.json -> monsterWeaponVariants)
+# Kept separate from _v2_combat_by_id so combat_sets_loaded remains 14.
+# ============================================================================
+
+static func _load_monster_weapon_variants_dict(combat_sets_path: String = "res://data/motion_library/v2/combat_sets.json") -> Dictionary:
+	var candidates: Array[String] = [combat_sets_path]
+	if combat_sets_path == "res://data/motion_library/v2/combat_sets.json":
+		candidates.append("res://../data/motion_library/v2/combat_sets.json")
+	var chosen: String = ""
+	for cand: String in candidates:
+		if FileAccess.file_exists(cand):
+			chosen = cand
+			break
+	if chosen.is_empty():
+		return {}
+	if _shared_monster_weapon_variants_cache.has(chosen):
+		return _shared_monster_weapon_variants_cache[chosen] as Dictionary
+	var txt: String = FileAccess.get_file_as_string(chosen)
+	if txt.is_empty():
+		return {}
+	var parsed: Variant = JSON.parse_string(txt)
+	if not (parsed is Dictionary):
+		return {}
+	var raw: Dictionary = parsed as Dictionary
+	var raw_variants: Variant = raw.get("monsterWeaponVariants", [])
+	if not (raw_variants is Array):
+		return {}
+	var indexed: Dictionary = {}
+	for entry_v: Variant in raw_variants as Array:
+		if entry_v is Dictionary:
+			var entry: Dictionary = entry_v as Dictionary
+			var vid: String = str(entry.get("variantId", entry.get("setId", ""))).strip_edges().to_lower()
+			if not vid.is_empty():
+				indexed[vid] = entry
+	if not indexed.is_empty():
+		_shared_monster_weapon_variants_cache[chosen] = indexed
+	return indexed
+
+
+func load_monster_weapon_variants(combat_sets_path: String = "res://data/motion_library/v2/combat_sets.json") -> Dictionary:
+	_monster_weapon_variants_loaded = true
+	_monster_weapon_variants_by_id = _load_monster_weapon_variants_dict(combat_sets_path)
+	return _monster_weapon_variants_by_id.duplicate(true)
+
+
+func _ensure_monster_weapon_variants_loaded() -> void:
+	if not _monster_weapon_variants_loaded:
+		load_monster_weapon_variants("res://data/motion_library/v2/combat_sets.json")
+
+
+func get_monster_weapon_variant(variant_id: String) -> Dictionary:
+	_ensure_monster_weapon_variants_loaded()
+	var key: String = variant_id.strip_edges().to_lower()
+	if _monster_weapon_variants_by_id.has(key):
+		return (_monster_weapon_variants_by_id[key] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_monster_weapon_variant_ids() -> PackedStringArray:
+	_ensure_monster_weapon_variants_loaded()
+	var out := PackedStringArray()
+	for k: Variant in _monster_weapon_variants_by_id.keys():
+		out.append(str(k))
+	out.sort()
+	return out
+
+
+func get_active_monster_weapon_variant() -> String:
+	_sync_active_monster_weapon_context()
+	return _active_monster_weapon_variant_id
+
+
+static func _tokenize_id_words(raw: String) -> PackedStringArray:
+	return raw.strip_edges().to_lower().replace("-", "_").replace(" ", "_").replace(".", "_").split("_", false)
+
+
+static func _has_any_token_or_substr(raw: String, tokens: PackedStringArray, substrs: Array, words: Array) -> bool:
+	for sub: Variant in substrs:
+		if raw.contains(str(sub)):
+			return true
+	for w: Variant in words:
+		if tokens.has(str(w)):
+			return true
+	return false
+
+
+static func resolve_monster_weapon_variant(species_id: String, combat_set: String = "", weapon_id: String = "") -> String:
+	var sp: String = species_id.strip_edges().to_lower()
+	var cs: String = combat_set.strip_edges().to_lower()
+	var wid: String = weapon_id.strip_edges().to_lower()
+	if cs.is_empty() and wid.is_empty():
+		return ""
+	if cs == "unarmed" or cs == "none" or wid == "unarmed" or wid == "none":
+		return ""
+	if MONSTER_WEAPON_VARIANT_IDS.has(cs):
+		return cs
+	if MONSTER_WEAPON_VARIANT_IDS.has(wid):
+		return wid
+
+	var sp_tokens: PackedStringArray = _tokenize_id_words(sp)
+	var weapon_str: String = (cs + " " + wid).strip_edges()
+	var weapon_tokens: PackedStringArray = _tokenize_id_words(weapon_str)
+
+	if _has_any_token_or_substr(sp, sp_tokens, ["goblin"], ["goblin", "goblins", "goblinoid"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["dagger", "shiv", "knife", "dirk", "stiletto", "dual_blade", "1h_", "sword_shield"], ["dagger", "shiv", "knife", "dirk", "stiletto", "1h"]):
+			return "goblin_shiv_flurry"
+	if _has_any_token_or_substr(sp, sp_tokens, ["cfam_orc", "orc_"], ["orc", "orcs", "orcish", "uruk"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["2h_", "greataxe", "battleaxe", "greatsword", "claymore", "zweihander", "executionaxe", "cleave"], ["2h", "axe", "greataxe", "battleaxe", "greatsword"]):
+			return "orc_greataxe_cleave"
+	if _has_any_token_or_substr(sp, sp_tokens, ["kobold"], ["kobold", "kobolds"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["spear", "polearm", "pickaxe", "war_pick", "miner_pick", "1h_axe", "axe_1h"], ["spear", "polearm", "pike", "lance", "pick", "pickaxe"]):
+			return "kobold_pick_thrust"
+	if _has_any_token_or_substr(sp, sp_tokens, ["boarfolk", "boar_folk", "swinefolk"], ["boarfolk", "swinefolk"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["spear", "polearm", "trident", "harpoon", "halberd"], ["spear", "polearm", "pike", "lance", "trident", "harpoon", "halberd"]):
+			return "boarfolk_spear_charge"
+	if _has_any_token_or_substr(sp, sp_tokens, ["skeleton", "skeletal", "undead_guard"], ["skeleton", "skeletal"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["polearm", "halberd", "glaive", "bardiche", "scythe", "spear"], ["polearm", "halberd", "glaive", "bardiche", "scythe", "pike", "spear"]):
+			return "skeleton_halberd_sweep"
+	if _has_any_token_or_substr(sp, sp_tokens, ["dark_elf", "drow_"], ["drow"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["crossbow", "arbalest", "bow_ranged"], ["bow", "crossbow", "arbalest"]):
+			return "drow_crossbow_snap"
+	if _has_any_token_or_substr(sp, sp_tokens, ["cfam_troll", "cfam_ogre", "troll_", "ogre_"], ["troll", "trolls", "ogre", "ogres"]):
+		if _has_any_token_or_substr(weapon_str, weapon_tokens, ["warhammer", "greatmaul", "greatclub", "2h_hammer", "hammer", "club"], ["hammer", "warhammer", "maul", "greatmaul", "club", "greatclub", "mace"]):
+			return "troll_greatclub_overhead"
+	return ""
+
+
+func _sync_active_monster_weapon_context(cue: Dictionary = {}) -> void:
+	var w_id: String = ""
+	var c_set: String = ""
+	if cue.has("weapon_id"):
+		w_id = str(cue.get("weapon_id", "")).strip_edges()
+	elif _cue_has_weapon_id:
+		w_id = _cue_weapon_id
+	elif has_meta("active_weapon_id"):
+		w_id = str(get_meta("active_weapon_id", "")).strip_edges()
+	elif _target_root != null and is_instance_valid(_target_root) and _target_root.has_meta("weapon_id"):
+		w_id = str(_target_root.get_meta("weapon_id", "")).strip_edges()
+
+	if cue.has("combat_set"):
+		c_set = str(cue.get("combat_set", "")).strip_edges()
+	elif _cue_has_combat_set:
+		c_set = _cue_combat_set
+	elif has_meta("active_combat_set"):
+		c_set = str(get_meta("active_combat_set", "")).strip_edges()
+	elif _target_root != null and is_instance_valid(_target_root) and _target_root.has_meta("combat_set"):
+		c_set = str(_target_root.get_meta("combat_set", "")).strip_edges()
+
+	var sp_id: String = _family_id
+	if sp_id.is_empty() and _target_root != null and is_instance_valid(_target_root) and _target_root.has_meta("family_id"):
+		sp_id = str(_target_root.get_meta("family_id", "")).strip_edges().to_lower()
+	if sp_id.is_empty():
+		sp_id = _v2_profile_id
+
+	_active_weapon_id = w_id
+	_active_combat_set = c_set
+	_active_monster_weapon_variant_id = resolve_monster_weapon_variant(sp_id, c_set, w_id)
+
+
+func _evaluate_monster_weapon_attack_pose(
+	mv_id: String,
+	mv_def: Dictionary,
+	prim: String,
+	inten: float,
+	ph: float,
+	timing: Dictionary,
+	t_atk: float,
+	load_w: float,
+	strike_f: float
+) -> Dictionary:
+	var w: float = float(timing["windup_sec"])
+	var s_dur: float = float(timing["strike_sec"])
+	var r_dur: float = float(timing["recovery_sec"])
+	var total: float = maxf(0.05, w + s_dur + r_dur)
+	var cancel_after: float = clampf(
+		float(timing.get("cancel_after_sec", w + s_dur + r_dur * 0.6)),
+		w + s_dur + 0.01,
+		total
+	)
+	var c_phase: String = "cancel_window"
+	var c_u: float = 1.0
+	if t_atk < w:
+		c_phase = "windup"
+		c_u = clampf(t_atk / maxf(0.01, w), 0.0, 1.0)
+	elif t_atk < w + s_dur * 0.5:
+		c_phase = "active"
+		c_u = clampf((t_atk - w) / maxf(0.01, s_dur * 0.5), 0.0, 1.0)
+	elif t_atk < w + s_dur:
+		c_phase = "release"
+		c_u = clampf((t_atk - w - s_dur * 0.5) / maxf(0.01, s_dur * 0.5), 0.0, 1.0)
+	elif t_atk < cancel_after:
+		c_phase = "recovery"
+		c_u = clampf((t_atk - w - s_dur) / maxf(0.01, cancel_after - w - s_dur), 0.0, 1.0)
+	else:
+		c_phase = "cancel_window"
+		c_u = clampf((t_atk - cancel_after) / maxf(0.01, total - cancel_after), 0.0, 1.0)
+
+	var kfs: Dictionary = mv_def.get("phaseKeyframes", {}) as Dictionary
+	var two_hand_ready: bool = str(mv_def.get("grip", "one_hand")) == "two_hand"
+	var inten_w: float = clampf(inten, 0.25, 1.0)
+
+	var upper_l_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "upperArm.L", c_phase, c_u, two_hand_ready) * inten_w
+	var upper_r_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "upperArm.R", c_phase, c_u, two_hand_ready) * inten_w
+	var forearm_l_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "forearm.L", c_phase, c_u, two_hand_ready) * inten_w
+	var forearm_r_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "forearm.R", c_phase, c_u, two_hand_ready) * inten_w
+	forearm_l_e.x = clampf(forearm_l_e.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+	forearm_r_e.x = clampf(forearm_r_e.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+
+	var h: float = _body_height_m
+	var lunge_m: float = float(timing["lunge_m"])
+	var drop_m: float = float(timing["max_drop_m"])
+	var root_offset := Vector3.ZERO
+	var root_euler := Vector3.ZERO
+	var torso_euler := Vector3.ZERO
+	var head_pitch: float = 0.0
+	var head_yaw: float = 0.0
+	var jaw_open: float = 0.0
+	var tail_wag: float = 0.0
+	var limb_stride: float = 0.0
+	var leg_knee_flex: float = 0.25 * inten_w
+
+	if prim == "attack_charge":
+		var gallop_wave: float = sin(ph * 2.4)
+		root_offset = Vector3(0.0, 0.05 * h * absf(gallop_wave) - drop_m * 0.5 * load_w, lunge_m * (strike_f - 0.30 * load_w))
+		torso_euler = Vector3((0.28 * load_w + 0.16 * strike_f) * inten_w, 0.0, 0.05 * gallop_wave * inten_w)
+		head_pitch = (0.36 * load_w + 0.20 * strike_f) * inten_w
+		limb_stride = 0.78 * gallop_wave * inten_w
+		leg_knee_flex = 0.88 * inten_w
+		jaw_open = 0.32 * (load_w + strike_f) * inten_w
+		tail_wag = 0.24 * cos(ph * 2.4) * inten_w
+	else:
+		var spine_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "spine", c_phase, c_u, two_hand_ready) * inten_w
+		var chest_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "chest", c_phase, c_u, two_hand_ready) * inten_w
+		var head_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "head", c_phase, c_u, two_hand_ready) * inten_w
+		var thigh_l_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "thigh.L", c_phase, c_u, two_hand_ready) * inten_w
+		var thigh_r_e: Vector3 = _v2_sample_combat_keyframe_bone(kfs, "thigh.R", c_phase, c_u, two_hand_ready) * inten_w
+		var shin_l_x: float = maxf(0.0, _v2_sample_combat_keyframe_bone(kfs, "shin.L", c_phase, c_u, two_hand_ready).x * inten_w)
+		var shin_r_x: float = maxf(0.0, _v2_sample_combat_keyframe_bone(kfs, "shin.R", c_phase, c_u, two_hand_ready).x * inten_w)
+		torso_euler = spine_e + chest_e * 0.65
+		head_pitch = head_e.x
+		head_yaw = head_e.y
+		root_offset = Vector3(0.0, maxf(-0.14 * h, -drop_m * 0.65 * load_w), lunge_m * (strike_f - 0.22 * load_w))
+		limb_stride = clampf((thigh_l_e.x - thigh_r_e.x) * 0.5, -0.75, 0.75)
+		leg_knee_flex = clampf(maxf(shin_l_x, shin_r_x), 0.18 * inten_w, 1.35)
+
+	return {
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"head_pitch": head_pitch,
+		"head_yaw": head_yaw,
+		"jaw_open": jaw_open,
+		"tail_wag": tail_wag,
+		"limb_stride": limb_stride,
+		"leg_knee_flex": leg_knee_flex,
+		"arm_raise_l": upper_l_e.x,
+		"arm_raise_r": upper_r_e.x,
+		"elbow_flex_l": forearm_l_e.x,
+		"elbow_flex_r": forearm_r_e.x,
+		"arm_euler_l": upper_l_e,
+		"arm_euler_r": upper_r_e,
+		"forearm_euler_l": forearm_l_e,
+		"forearm_euler_r": forearm_r_e,
+		"monster_weapon_variant": mv_id,
+		"weapon_phase": c_phase,
+		"wing_flap": 0.0,
+		"wing_unfold": 0.0,
+		"ear_twitch": -0.20 * inten_w,
+		"core_bob": 0.0,
+	}
 
 
 func set_motion_v2_enabled(enabled: bool) -> void:
@@ -6379,7 +7479,18 @@ func _v2_combat_accepts_weapon(cs: Dictionary, weapon_token: String) -> bool:
 
 func _v2_check_combat_capability(cs: Dictionary, topology_id: String, context: Dictionary) -> Dictionary:
 	var set_id: String = str(cs.get("setId", ""))
-	if topology_id != "humanoid":
+	var is_monster_variant: bool = cs.has("variantId")
+	var cap_sp: String = _family_id if not _family_id.is_empty() else str(context.get("profile_id", _v2_profile_id))
+	var allow_semi_humanoid_variant: bool = (
+		is_monster_variant
+		and (cs.get("bodyPlans", []) as Array).has("semi_humanoid")
+		and resolve_monster_weapon_variant(
+			cap_sp,
+			str(cs.get("baseCombatSetId", "")),
+			str(cs.get("weaponClass", ""))
+		) == set_id
+	)
+	if topology_id != "humanoid" and not allow_semi_humanoid_variant:
 		return {"ok": false, "reject_reason": "TopologyNotAllowed", "detail": "Combat set '%s' requires humanoid topology" % set_id}
 
 	var layer_id: String = str(cs.get("layerId", "upper_combat_weapon"))
@@ -6526,8 +7637,20 @@ func _v2_evaluate_combat(
 ) -> Dictionary:
 	var eq: Dictionary = context.get("equipment", {}) as Dictionary
 	var initial_set: Dictionary = resolve_combat_set_v2(token, eq)
+	var eff_body_scale: Dictionary = body_scale_profile
+	var sp_hint: String = _family_id if not _family_id.is_empty() else str(context.get("profile_id", _v2_profile_id))
+	var wid_hint: String = str(context.get("weapon_id", _active_weapon_id))
+	var mv_id: String = resolve_monster_weapon_variant(sp_hint, token, wid_hint)
+	if not mv_id.is_empty():
+		var mv_def: Dictionary = get_monster_weapon_variant(mv_id)
+		if not mv_def.is_empty():
+			initial_set = mv_def
 	if initial_set.is_empty():
 		return {"ok": false, "reject_reason": "UnknownActivity", "detail": "Unknown combat set '%s'" % token}
+	if initial_set.has("variantId") and not context.has("body_scale"):
+		var v_bs_id: String = str(initial_set.get("bodyScaleProfileId", "")).strip_edges().to_lower()
+		if not v_bs_id.is_empty() and _v2_body_scales_by_id.has(v_bs_id):
+			eff_body_scale = _v2_body_scales_by_id[v_bs_id] as Dictionary
 
 	var active_set: Dictionary = initial_set
 	var fallback_applied: bool = false
@@ -6560,8 +7683,8 @@ func _v2_evaluate_combat(
 	var bone_weights: Dictionary = layer_spec.get("boneWeights", {}) as Dictionary
 	var kfs: Dictionary = active_set.get("phaseKeyframes", {}) as Dictionary
 	var two_hand_ik: bool = bool(active_set.get("requiresSecondaryGripIk", false))
-	var hunch_rad: float = float(body_scale_profile.get("forwardHunchRad", 0.0))
-	var girth_abd: float = float(body_scale_profile.get("girthAbductionRad", 0.0))
+	var hunch_rad: float = float(eff_body_scale.get("forwardHunchRad", 0.0))
+	var girth_abd: float = float(eff_body_scale.get("girthAbductionRad", 0.0))
 	var scale_blend: float = _smooth01(c_u) if c_phase == "windup" else (1.0 if c_phase in ["active", "release"] else (1.0 - 0.4 * _smooth01(c_u)))
 
 	var rom_clamped: Array[String] = []
@@ -6609,8 +7732,8 @@ func _v2_evaluate_combat(
 		primary_sock = _v2_mirror_humanoid_bone(primary_sock)
 	var primary_hand_bone: String = "hand.L" if primary_sock.ends_with(".L") else "hand.R"
 	var offhand_is_left: bool = (primary_hand_bone == "hand.R")
-	var hand_grip_len: float = float(body_scale_profile.get("handGripLenM", 0.07))
-	var arm_reach: float = float(body_scale_profile.get("upperArmLenM", 0.30)) + float(body_scale_profile.get("forearmLenM", 0.27)) + hand_grip_len
+	var hand_grip_len: float = float(eff_body_scale.get("handGripLenM", 0.07))
+	var arm_reach: float = float(eff_body_scale.get("upperArmLenM", 0.30)) + float(eff_body_scale.get("forearmLenM", 0.27)) + hand_grip_len
 	var arm_scale: float = arm_reach / 0.64
 
 	var secondary_contact: Dictionary = {}
@@ -6679,6 +7802,8 @@ func _v2_evaluate_combat(
 		"inversion_detected": inv_det,
 		"events": out_events,
 		"bone_eulers_rad": combat_eulers,
+		"monster_weapon_variant": str(active_set.get("variantId", "")),
+		"cadence_scale": float(active_set.get("cadenceScale", 1.0)),
 	}
 
 
@@ -7016,3 +8141,693 @@ func _v2_compute_secondary_follows(
 		if combat_eval.has("secondary_grip_solved_world_m"):
 			out["secondary_grip_world_m"] = combat_eval["secondary_grip_solved_world_m"]
 	return out
+
+
+func normalize_creature_archetype(archetype_str: String) -> String:
+	var k: String = archetype_str.strip_edges().to_lower()
+	match k:
+		"quadruped":
+			return "quadruped"
+		"biped", "colossal_boss":
+			return "biped"
+		"avian", "avian_winged", "winged_drake":
+			return "avian_winged"
+		"arachnid", "crustacean_arachnid":
+			return "crustacean_arachnid"
+		"aquatic", "serpentine_aquatic":
+			return "aquatic"
+		"serpentine":
+			return "serpentine"
+		"gel", "slime", "slime_elemental":
+			return "gel"
+		"floating_ethereal":
+			return "floating_ethereal"
+		_:
+			return "quadruped"
+
+
+func get_archetype_action_catalog(archetype_str: String) -> Dictionary:
+	var canon: String = normalize_creature_archetype(archetype_str)
+	if ARCHETYPE_ACTION_CATALOG.has(canon):
+		return (ARCHETYPE_ACTION_CATALOG[canon] as Dictionary).duplicate(true)
+	return (ARCHETYPE_ACTION_CATALOG["quadruped"] as Dictionary).duplicate(true)
+
+
+func _lookup_extended_clip_metadata(key: String) -> Dictionary:
+	if SPECIES_CLIP_METADATA.has(key):
+		return SPECIES_CLIP_METADATA[key] as Dictionary
+	if BOTW_CAMP_CLIP_METADATA.has(key):
+		return BOTW_CAMP_CLIP_METADATA[key] as Dictionary
+	if EXPANSION_SPECIES_CLIP_METADATA.has(key):
+		return EXPANSION_SPECIES_CLIP_METADATA[key] as Dictionary
+	return {}
+
+
+func resolve_species_action_pose(clip_name: String, archetype_str: String = "", strict_archetype: bool = false) -> Dictionary:
+	var key: String = clip_name.strip_edges().to_lower()
+	var arch_in: String = archetype_str if not archetype_str.is_empty() else _archetype
+	var canon_arch: String = normalize_creature_archetype(arch_in)
+	var meta: Dictionary = _lookup_extended_clip_metadata(key)
+	if not meta.is_empty():
+		var allowed: Array = meta.get("archetypes", []) as Array
+		var compatible: bool = allowed.has(canon_arch)
+		var use_fallback: bool = strict_archetype and not compatible
+		var fallback: String = str(meta.get("fallback", "idle"))
+		return {
+			"ok": true,
+			"key": key,
+			"resolved_clip": fallback if use_fallback else key,
+			"archetype": canon_arch,
+			"compatible": compatible,
+			"fallback": fallback,
+			"used_fallback": use_fallback,
+			"duration": float(meta.get("duration", 1.2)),
+			"loop": bool(meta.get("loop", true)),
+			"uses_gel_deform": bool(meta.get("uses_gel_deform", false)),
+		}
+	return {
+		"ok": false,
+		"key": key,
+		"resolved_clip": "idle",
+		"archetype": canon_arch,
+		"compatible": false,
+		"fallback": "idle",
+		"used_fallback": true,
+		"duration": 1.0,
+		"loop": true,
+		"uses_gel_deform": false,
+	}
+
+
+func _sp_smooth(v: float) -> float:
+	if v <= 0.0:
+		return 0.0
+	if v >= 1.0:
+		return 1.0
+	return v * v * (3.0 - 2.0 * v)
+
+
+func _sp_bell(u: float, start_u: float, end_u: float) -> float:
+	if u <= start_u or u >= end_u:
+		return 0.0
+	return sin(PI * ((u - start_u) / (end_u - start_u)))
+
+
+func _evaluate_species_authentic_pose(
+	prim: String,
+	inten: float,
+	elapsed_sec: float,
+	ph: float,
+	h: float,
+	l: float
+) -> Dictionary:
+	var meta: Dictionary = _lookup_extended_clip_metadata(prim)
+	var dur: float = maxf(0.2, float(meta.get("duration", 1.25)))
+	var t_eff: float = elapsed_sec if elapsed_sec > 0.0001 else (ph / TAU) * dur
+	var u: float = fposmod(t_eff, dur) / dur
+	var phi: float = u * TAU
+	var gain: float = clampf(inten, 0.1, 1.35)
+	var lunge_l: float = maxf(l, 0.45 * h) if _archetype == "biped" else l
+
+	var root_offset: Vector3 = Vector3.ZERO
+	var root_euler: Vector3 = Vector3.ZERO
+	var torso_euler: Vector3 = Vector3.ZERO
+	var spine_wave: float = 0.0
+	var head_pitch: float = 0.0
+	var head_yaw: float = 0.0
+	var head_roll: float = 0.0
+	var jaw_open: float = 0.0
+	var tail_wag: float = 0.0
+	var tail_pitch: float = 0.0
+	var limb_stride: float = 0.0
+	var leg_knee_flex: float = 0.0
+	var leg_splay: float = 0.0
+	var arm_swing: float = 0.0
+	var arm_raise_l: float = 0.0
+	var arm_raise_r: float = 0.0
+	var elbow_flex_l: float = -0.18
+	var elbow_flex_r: float = -0.18
+	var wing_flap: float = 0.0
+	var wing_asym_l: float = 0.0
+	var wing_asym_r: float = 0.0
+	var wing_unfold: float = 0.0
+	var ear_twitch: float = 0.0
+	var core_bob: float = 0.0
+	var grounded_legs_locked: bool = false
+	var gel_scale: Vector3 = Vector3.ONE
+
+	match prim:
+		"wolf_snarl_stalk":
+			var snarl: float = 0.5 + 0.5 * sin(2.0 * phi - 0.4)
+			root_offset = Vector3(0.0, -minf(0.06, 0.08 * h) * (0.85 + 0.15 * cos(2.0 * phi)), 0.045 * l * sin(phi))
+			root_euler = Vector3(0.10 + 0.04 * cos(2.0 * phi), 0.11 * sin(phi), 0.05 * cos(phi))
+			torso_euler = Vector3(-0.09 - 0.04 * snarl, -0.14 * sin(phi), -0.05 * cos(phi))
+			spine_wave = 0.16 * sin(phi)
+			head_pitch = (0.10 - 0.08 * snarl) * gain
+			head_yaw = 0.14 * sin(phi + 0.3) * gain
+			head_roll = 0.06 * cos(2.0 * phi) * gain
+			jaw_open = (0.16 + 0.24 * snarl) * gain
+			ear_twitch = (0.32 + 0.08 * snarl) * gain
+			limb_stride = 0.28 * sin(phi) * gain
+			leg_knee_flex = (0.38 + 0.16 * maxf(0.0, -sin(phi))) * gain
+			tail_pitch = 0.14 + 0.05 * snarl
+			tail_wag = 0.24 * sin(phi) * gain
+		"bear_rear_roar":
+			var rear: float = 0.20 + 0.80 * pow(sin(PI * u), 0.78)
+			var bellow: float = sin(6.0 * PI * u) * rear
+			var swipe: float = sin(4.0 * PI * u) * rear
+			root_offset = Vector3(0.0, (-minf(0.025, 0.02 * h) if _archetype != "biped" else 0.0) * rear, -0.06 * l * rear)
+			root_euler = Vector3((-0.22 if _archetype == "biped" else -0.62) * rear, 0.14 * swipe, 0.06 * bellow)
+			torso_euler = Vector3(-0.32 * rear, 0.16 * swipe, 0.0)
+			head_pitch = -0.34 * rear * gain
+			head_yaw = 0.18 * bellow * gain
+			jaw_open = clampf(0.15 + 0.54 * rear * (0.86 + 0.14 * sin(10.0 * PI * u)), 0.0, 0.72) * gain
+			ear_twitch = 0.24 * rear
+			arm_raise_l = (-1.05 * rear - 0.22 * swipe) * gain
+			arm_raise_r = (-1.05 * rear + 0.22 * swipe) * gain
+			elbow_flex_l = -0.58 * rear * gain
+			elbow_flex_r = -0.58 * rear * gain
+			leg_knee_flex = 0.32 * rear * gain
+			leg_splay = 0.18 * rear
+			tail_pitch = 0.24 * rear
+		"boar_mud_wallow":
+			var roll: float = sin(phi)
+			var shake: float = sin(3.0 * phi)
+			var bob: float = sin(2.0 * phi)
+			root_offset = Vector3(0.0, -minf(0.08, 0.10 * h) * (0.68 + 0.32 * (0.5 + 0.5 * bob)), 0.0)
+			root_euler = Vector3(0.16 + 0.08 * bob, 0.14 * cos(phi), 0.24 * roll)
+			torso_euler = Vector3(0.12, 0.16 * cos(phi), 0.18 * sin(phi + 0.4))
+			head_pitch = (0.34 + 0.14 * bob) * gain
+			head_yaw = 0.30 * shake * gain
+			head_roll = 0.18 * cos(3.0 * phi) * gain
+			jaw_open = (0.08 + 0.17 * (0.5 + 0.5 * shake)) * gain
+			ear_twitch = 0.24 * sin(3.0 * phi + 0.5)
+			limb_stride = 0.22 * bob * gain
+			leg_knee_flex = 0.46 * gain
+			leg_splay = 0.16 * (0.5 + 0.5 * roll)
+			tail_wag = 0.42 * sin(4.0 * phi) * gain
+			tail_pitch = 0.18
+		"slime_split_pulse":
+			var sx: float = 1.0
+			var sy: float = 1.0
+			var sz: float = 1.0
+			var oy: float = 0.0
+			var rz: float = 0.0
+			if u < 0.36:
+				var k: float = _sp_smooth(u / 0.36)
+				sx = 1.0 + 0.36 * k
+				sy = 1.0 - 0.25 * k
+				sz = 1.0 - 0.08 * k
+				rz = 0.08 * sin(PI * k)
+			elif u < 0.62:
+				var k: float = _sp_smooth((u - 0.36) / 0.26)
+				sx = 1.36 - 0.54 * k
+				sy = 0.75 + 0.51 * k
+				sz = 0.92 + 0.08 * k
+				oy = 0.045 * h * sin(PI * k)
+				rz = -0.10 * sin(PI * k)
+			else:
+				var k: float = (u - 0.62) / 0.38
+				var damp: float = (1.0 - k) * sin(4.0 * PI * k)
+				sx = 0.82 + 0.18 * _sp_smooth(k) + 0.14 * damp
+				sy = 1.26 - 0.26 * _sp_smooth(k) - 0.12 * damp
+				sz = 1.0 + 0.05 * damp
+				rz = 0.12 * damp
+			gel_scale = Vector3(clampf(sx, 0.65, 1.48), clampf(sy, 0.65, 1.48), clampf(sz, 0.65, 1.48))
+			root_offset = Vector3(0.0, maxf(0.0, oy), 0.0)
+			root_euler = Vector3(0.0, 0.18 * sin(phi), rz)
+			core_bob = 0.42 * sin(phi)
+		"slime_absorb":
+			var sx: float = 1.0
+			var sy: float = 1.0
+			var sz: float = 1.0
+			var oy: float = 0.0
+			var oz: float = 0.0
+			var rx: float = 0.0
+			if u < 0.32:
+				var k: float = _sp_smooth(u / 0.32)
+				sx = 1.0 + 0.08 * k
+				sy = 1.0 - 0.22 * k
+				sz = 1.0 + 0.30 * k
+				oz = 0.18 * h * k
+				rx = 0.26 * k
+			elif u < 0.70:
+				var k: float = _sp_smooth((u - 0.32) / 0.38)
+				sx = 1.08 + 0.10 * sin(PI * k)
+				sy = 0.78 + 0.54 * sin(PI * (0.2 + 0.8 * k))
+				sz = 1.30 - 0.16 * k
+				oz = 0.18 * h * (1.0 - 0.35 * k)
+				oy = 0.035 * h * sin(PI * k)
+				rx = 0.26 - 0.38 * k
+			else:
+				var k: float = (u - 0.70) / 0.30
+				var rip: float = (1.0 - k) * sin(5.0 * PI * k)
+				sx = 1.08 - 0.08 * _sp_smooth(k) + 0.09 * rip
+				sy = 1.08 - 0.08 * _sp_smooth(k) - 0.09 * rip
+				sz = 1.14 - 0.14 * _sp_smooth(k) + 0.07 * rip
+				oz = 0.117 * h * (1.0 - _sp_smooth(k))
+				rx = -0.12 * (1.0 - _sp_smooth(k)) + 0.08 * rip
+			gel_scale = Vector3(clampf(sx, 0.65, 1.48), clampf(sy, 0.65, 1.48), clampf(sz, 0.65, 1.48))
+			root_offset = Vector3(0.0, maxf(0.0, oy), oz)
+			root_euler = Vector3(rx, 0.12 * sin(2.0 * phi), 0.0)
+			core_bob = 0.55 * sin(phi)
+		"spider_web_drop":
+			var drop_bob: float = 0.5 + 0.5 * cos(phi)
+			var twist: float = sin(phi)
+			var strike: float = sin(2.0 * phi)
+			root_offset = Vector3(0.0, (0.12 + 0.14 * drop_bob) * h, 0.0)
+			root_euler = Vector3(0.26 + 0.10 * sin(phi), 0.24 * twist, 0.08 * cos(phi))
+			torso_euler = Vector3(0.12 * sin(phi), -0.10 * twist, 0.0)
+			head_pitch = (0.14 + 0.08 * strike) * gain
+			head_yaw = 0.12 * twist * gain
+			jaw_open = (0.18 + 0.30 * (0.5 + 0.5 * strike)) * gain
+			arm_raise_l = (-0.48 - 0.22 * strike) * gain
+			arm_raise_r = (-0.48 - 0.22 * strike) * gain
+			elbow_flex_l = -0.32 * gain
+			elbow_flex_r = -0.32 * gain
+			leg_splay = 0.32 + 0.14 * maxf(0.0, strike)
+			leg_knee_flex = 0.30 * gain
+			tail_pitch = -0.28 - 0.10 * sin(phi)
+		"spider_threat_rear":
+			var rear: float = 0.35 + 0.65 * (0.5 + 0.5 * sin(phi - 0.4))
+			var wave_l: float = sin(2.0 * phi)
+			var wave_r: float = sin(2.0 * phi + 1.15)
+			root_offset = Vector3(0.0, minf(0.08, 0.11 * h) * rear, 0.0)
+			root_euler = Vector3(-0.44 * rear, 0.12 * sin(phi), 0.0)
+			torso_euler = Vector3(-0.15 * rear, 0.0, 0.0)
+			head_pitch = -0.18 * rear * gain
+			head_yaw = 0.14 * sin(2.0 * phi) * gain
+			jaw_open = (0.30 + 0.30 * (0.5 + 0.5 * sin(3.0 * phi))) * gain
+			arm_raise_l = (-0.68 * rear - 0.22 * wave_l) * gain
+			arm_raise_r = (-0.68 * rear - 0.22 * wave_r) * gain
+			elbow_flex_l = -0.30 * gain
+			elbow_flex_r = -0.30 * gain
+			leg_splay = 0.56 * rear
+			leg_knee_flex = 0.35 * rear * gain
+			tail_pitch = 0.24 * rear
+		"bat_echo_screech":
+			var flare: float = 0.35 + 0.65 * (0.5 + 0.5 * sin(phi))
+			var sonar: float = sin(3.0 * phi)
+			root_offset = Vector3(0.0, (0.10 + 0.05 * sin(2.0 * phi)) * h, 0.0)
+			root_euler = Vector3(-0.14 - 0.08 * flare, 0.0, 0.08 * sin(phi))
+			torso_euler = Vector3(-0.10 * flare, 0.10 * cos(phi), 0.0)
+			wing_unfold = 0.85 * flare
+			wing_flap = (0.42 + 0.38 * sin(phi)) * gain
+			head_pitch = (-0.18 * flare + 0.06 * sonar) * gain
+			head_yaw = 0.26 * cos(phi) * gain
+			head_roll = 0.20 * sin(phi) * gain
+			jaw_open = (0.20 + 0.48 * (0.5 + 0.5 * sonar)) * gain
+			ear_twitch = (-0.22 + 0.24 * sin(4.0 * phi)) * gain
+			leg_knee_flex = 0.42 * gain
+			tail_pitch = 0.18 * flare
+		"bat_swoop_dive":
+			var plunge: float = _sp_bell(u, 0.08, 0.64)
+			var flare: float = _sp_bell(u, 0.54, 1.0)
+			var alt: float = 0.28 * (1.0 - 0.72 * plunge) + 0.10 * flare
+			root_offset = Vector3(0.0, maxf(0.06, alt) * h, 0.24 * l * sin(PI * u))
+			root_euler = Vector3(0.52 * plunge - 0.44 * flare, 0.0, 0.22 * sin(2.0 * PI * u))
+			torso_euler = Vector3(0.16 * plunge - 0.18 * flare, 0.0, 0.0)
+			wing_unfold = clampf(0.15 * plunge + 0.95 * flare, 0.0, 1.0)
+			wing_flap = (-0.24 * plunge + 0.78 * flare + 0.12 * sin(2.0 * phi)) * gain
+			head_pitch = (-0.24 * plunge + 0.18 * flare) * gain
+			jaw_open = (0.10 + 0.45 * flare) * gain
+			ear_twitch = 0.36 * plunge - 0.18 * flare
+			leg_knee_flex = (0.22 * plunge + 0.48 * flare) * gain
+			tail_pitch = -0.26 * plunge + 0.34 * flare
+		"lizard_swim_ambush":
+			var lunge: float = _sp_bell(u, 0.52, 0.88)
+			var glide: float = 1.0 - 0.65 * lunge
+			var sw: float = sin(2.0 * phi)
+			root_offset = Vector3(0.0, -minf(0.08, 0.08 * h) * glide, 0.26 * lunge_l * lunge)
+			root_euler = Vector3((0.24 if _archetype == "biped" else 0.10) * glide + 0.14 * lunge, 0.24 * sw * glide, 0.08 * cos(2.0 * phi) * glide)
+			torso_euler = Vector3(0.18 * glide - 0.08 * lunge, 0.26 * sin(2.0 * phi - 0.75) * glide - 0.18 * lunge, 0.0)
+			spine_wave = 0.36 * sw * glide
+			head_pitch = (-0.12 * glide + 0.26 * lunge) * gain
+			head_yaw = -0.20 * sw * glide * gain
+			jaw_open = (0.08 + 0.56 * _sp_bell(u, 0.50, 0.86)) * gain
+			arm_raise_l = (0.44 * glide - 1.15 * lunge) * gain
+			arm_raise_r = (0.44 * glide - 1.15 * lunge) * gain
+			elbow_flex_l = -(0.45 * glide + 0.24 * lunge) * gain
+			elbow_flex_r = -(0.45 * glide + 0.24 * lunge) * gain
+			limb_stride = 0.28 * sw * glide * gain
+			leg_knee_flex = (0.48 * glide + 0.32 * lunge) * gain
+			tail_wag = (0.42 + 0.20 * lunge) * sin(2.0 * phi - 0.85) * gain
+		"shamble_lunge":
+			var lunge: float = _sp_bell(u, 0.48, 0.88)
+			var limp: float = 1.0 - lunge
+			var stag: float = sin(phi)
+			root_offset = Vector3(0.0, -minf(0.022, 0.015 * h) * (0.4 + 0.6 * absf(stag)), 0.24 * lunge_l * lunge)
+			root_euler = Vector3(0.12 * limp + 0.18 * lunge, 0.14 * stag * limp, 0.14 * limp * (0.5 + 0.5 * stag) - 0.05 * lunge)
+			torso_euler = Vector3(0.18 * limp + 0.18 * lunge, 0.20 * stag * limp, 0.18 * limp)
+			head_pitch = (0.16 * limp - 0.18 * lunge) * gain
+			head_yaw = -0.14 * stag * gain
+			head_roll = -0.22 * (1.0 - 0.5 * lunge) * gain
+			jaw_open = (0.18 + 0.44 * _sp_bell(u, 0.44, 0.90)) * gain
+			arm_raise_l = (-0.70 * limp - 1.24 * lunge) * gain
+			arm_raise_r = (-0.32 * limp - 1.24 * lunge) * gain
+			elbow_flex_l = -(0.62 * limp + 0.24 * lunge) * gain
+			elbow_flex_r = -(0.62 * limp + 0.24 * lunge) * gain
+			limb_stride = (0.26 * limp + 0.36 * lunge) * gain
+			leg_knee_flex = (0.26 + 0.44 * lunge) * gain
+		"corpse_feast":
+			var chk: float = _sp_bell(u, 0.62, 0.88)
+			var gnaw: float = sin(4.0 * phi) * (1.0 - chk)
+			var tear: float = cos(4.0 * phi) * (1.0 - chk)
+			root_offset = Vector3(0.0, -minf(0.075, 0.065 * h) * (1.0 - 0.25 * chk), 0.0)
+			root_euler = Vector3((0.24 if _archetype == "biped" else 0.16) * (1.0 - 0.35 * chk), 0.10 * tear, 0.0)
+			torso_euler = Vector3(0.26 * (1.0 - 0.45 * chk), 0.14 * tear + 0.18 * chk, 0.0)
+			head_pitch = (0.34 + 0.16 * gnaw - 0.48 * chk) * gain
+			head_yaw = (0.18 * tear + 0.44 * chk) * gain
+			head_roll = (0.10 * tear + 0.16 * chk) * gain
+			jaw_open = (0.14 + 0.38 * (0.5 + 0.5 * sin(4.0 * phi))) * (1.0 - 0.65 * chk) * gain
+			arm_raise_l = (-0.74 * (1.0 - 0.35 * chk) - 0.24 * gnaw) * gain
+			arm_raise_r = (-0.74 * (1.0 - 0.35 * chk) + 0.24 * gnaw) * gain
+			elbow_flex_l = -(0.62 + 0.22 * absf(gnaw)) * gain
+			elbow_flex_r = -(0.62 + 0.22 * absf(gnaw)) * gain
+			leg_knee_flex = (0.74 if _archetype == "biped" else 0.38) * gain
+			tail_wag = 0.22 * tear * gain
+		"boulder_heave":
+			var pickup: float = (1.0 - _sp_smooth((u - 0.22) / 0.12)) if u < 0.34 else 0.0
+			var lift: float = _sp_bell(u, 0.24, 0.70)
+			var throw_w: float = _sp_bell(u, 0.58, 1.0)
+			root_offset = Vector3(0.0, -minf(0.045, 0.022 * h) * pickup - minf(0.025, 0.015 * h) * throw_w, -0.06 * lunge_l * lift + 0.22 * lunge_l * throw_w)
+			root_euler = Vector3(0.18 * pickup - 0.14 * lift + 0.20 * throw_w, 0.18 * lift - 0.32 * throw_w, 0.0)
+			torso_euler = Vector3(0.20 * pickup - 0.22 * lift + 0.20 * throw_w, 0.20 * lift - 0.34 * throw_w, 0.0)
+			head_pitch = (0.24 * pickup - 0.28 * lift + 0.14 * throw_w) * gain
+			head_yaw = (-0.12 * lift + 0.20 * throw_w) * gain
+			jaw_open = (0.12 + 0.44 * _sp_bell(u, 0.34, 0.92)) * gain
+			var arm_rx: float = -0.58 * pickup - 1.50 * lift + (-0.28 + 0.36 * _sp_smooth((u - 0.65) / 0.30)) * throw_w
+			var elbow_mag: float = 0.44 * pickup + 0.82 * lift + 0.26 * throw_w
+			arm_raise_l = arm_rx * gain
+			arm_raise_r = arm_rx * gain
+			elbow_flex_l = -elbow_mag * gain
+			elbow_flex_r = -elbow_mag * gain
+			limb_stride = 0.30 * throw_w * gain
+			leg_knee_flex = (0.78 * pickup + 0.16 * lift + 0.48 * throw_w) * gain
+		"troll_regen_crouch":
+			var breath: float = sin(phi)
+			var pulse: float = 0.5 + 0.5 * breath
+			var shudder: float = sin(12.0 * PI * u) * exp(-pow((u - 0.5) * 3.8, 2.0))
+			root_offset = Vector3(0.0, -minf(0.065, 0.045 * h) * (0.90 + 0.10 * (1.0 - pulse)), 0.0)
+			root_euler = Vector3(0.20 - 0.05 * pulse, 0.0, 0.07 * shudder)
+			torso_euler = Vector3(0.26 - 0.10 * breath, 0.06 * shudder, 0.10 * shudder)
+			head_pitch = (0.28 - 0.10 * breath) * gain
+			head_yaw = 0.12 * shudder * gain
+			head_roll = 0.08 * shudder * gain
+			jaw_open = (0.10 + 0.22 * pulse) * gain
+			ear_twitch = -0.18 + 0.16 * shudder
+			arm_raise_l = (-0.72 - 0.12 * breath) * gain
+			arm_raise_r = (-0.72 - 0.12 * breath) * gain
+			elbow_flex_l = -(1.10 + 0.14 * pulse) * gain
+			elbow_flex_r = -(1.10 + 0.14 * pulse) * gain
+			leg_knee_flex = (0.74 + 0.08 * (1.0 - pulse)) * gain
+		"goatman_ram_butt":
+			var windup: float = (1.0 - _sp_smooth((u - 0.28) / 0.10)) if u < 0.38 else 0.0
+			var charge: float = _sp_bell(u, 0.32, 0.78)
+			var recoil: float = _sp_bell(u, 0.70, 1.0)
+			var scrape: float = sin(6.0 * PI * clampf(u / 0.38, 0.0, 1.0)) * windup
+			root_offset = Vector3(0.0, -minf(0.02, 0.015 * h) * (0.6 * windup + 0.8 * charge), -0.10 * lunge_l * windup + 0.32 * lunge_l * charge - 0.08 * lunge_l * recoil)
+			root_euler = Vector3(0.12 * windup + 0.14 * charge - 0.14 * recoil, 0.0, 0.0)
+			torso_euler = Vector3(0.24 * windup + 0.34 * charge - 0.18 * recoil, 0.0, 0.0)
+			head_pitch = (0.34 * windup + 0.44 * charge - 0.28 * recoil) * gain
+			head_yaw = 0.20 * sin(8.0 * PI * u) * recoil * gain
+			jaw_open = (0.08 + 0.30 * _sp_bell(u, 0.66, 0.98)) * gain
+			arm_raise_l = (0.42 * windup + 0.56 * charge - 0.32 * recoil) * gain
+			arm_raise_r = (0.42 * windup + 0.56 * charge - 0.32 * recoil) * gain
+			elbow_flex_l = -(0.72 * windup + 0.48 * charge + 0.34 * recoil) * gain
+			elbow_flex_r = -(0.72 * windup + 0.48 * charge + 0.34 * recoil) * gain
+			limb_stride = (0.32 * scrape + 0.36 * charge) * gain
+			leg_knee_flex = (0.32 * windup + 0.52 * charge + 0.28 * recoil) * gain
+			tail_pitch = -0.24 * charge + 0.22 * recoil
+		"rat_burrow_scurry":
+			var look_w: float = _sp_bell(u, 0.64, 1.0)
+			var dig_w: float = 1.0 - look_w
+			var dig_cyc: float = sin(6.0 * phi)
+			root_offset = Vector3(0.0, -minf(0.04, 0.07 * h) * dig_w, 0.04 * l * sin(2.0 * phi) * dig_w)
+			root_euler = Vector3(0.16 * dig_w - 0.18 * look_w, 0.10 * sin(3.0 * phi) * dig_w, 0.0)
+			torso_euler = Vector3(0.20 * dig_w - 0.16 * look_w, 0.14 * cos(3.0 * phi) * dig_w + 0.18 * sin(4.0 * phi) * look_w, 0.0)
+			head_pitch = (0.30 * dig_w - 0.32 * look_w) * gain
+			head_yaw = (0.14 * sin(6.0 * phi) * dig_w + 0.42 * sin(6.0 * phi) * look_w) * gain
+			ear_twitch = (0.18 * dig_w - 0.30 * look_w) * gain
+			limb_stride = 0.40 * dig_cyc * dig_w * gain
+			leg_knee_flex = (0.36 * dig_w + 0.46 * look_w) * gain
+			tail_wag = (0.42 * sin(4.0 * phi) * dig_w + 0.16 * sin(2.0 * phi) * look_w) * gain
+			tail_pitch = 0.14 * dig_w - 0.10 * look_w
+		"bandit_whistle_signal":
+			var whistle: float = (1.0 - _sp_smooth((u - 0.36) / 0.12)) if u < 0.48 else 0.0
+			var rally: float = _sp_bell(u, 0.42, 1.0)
+			var rally_u: float = clampf((u - 0.42) / 0.58, 0.0, 1.0)
+			var rally_wave: float = sin(3.0 * PI * rally_u)
+			root_euler = Vector3(0.0, -0.10 * whistle + 0.22 * (1.0 - 2.0 * rally_u) * rally, 0.0)
+			torso_euler = Vector3(-0.08 * whistle + 0.08 * rally, -0.14 * whistle + 0.26 * rally_wave * rally, 0.0)
+			head_pitch = (-0.16 * whistle - 0.06 * rally) * gain
+			head_yaw = (-0.22 * sin(2.0 * PI * u) * whistle + 0.34 * rally_wave * rally) * gain
+			jaw_open = 0.16 * _sp_bell(u, 0.02, 0.48) * gain
+			arm_raise_r = (-1.08 * whistle + (-1.12 + 0.38 * rally_wave) * rally) * gain
+			elbow_flex_r = -(1.18 * whistle + 0.28 * rally) * gain
+			arm_raise_l = (-0.22 * whistle - 0.82 * rally) * gain
+			elbow_flex_l = -(0.46 * whistle + 0.38 * rally) * gain
+			limb_stride = 0.16 * rally * gain
+			leg_knee_flex = (0.08 * whistle + 0.24 * rally) * gain
+		"dragonkin_flame_roar":
+			var inhale: float = (1.0 - _sp_smooth((u - 0.26) / 0.12)) if u < 0.38 else 0.0
+			var blast: float = _sp_bell(u, 0.28, 0.84)
+			var tremor: float = sin(10.0 * PI * u) * blast
+			root_offset = Vector3(0.0, -minf(0.04, 0.025 * h) * inhale, -0.07 * lunge_l * inhale + 0.16 * lunge_l * blast)
+			root_euler = Vector3(-0.16 * inhale + 0.14 * blast, 0.10 * sin(2.0 * PI * u) * blast, 0.0)
+			torso_euler = Vector3(-0.26 * inhale + 0.20 * blast, 0.16 * sin(2.0 * PI * u) * blast, 0.0)
+			head_pitch = (-0.28 * inhale + 0.18 * blast + 0.06 * tremor) * gain
+			head_yaw = 0.22 * sin(2.0 * PI * u) * blast * gain
+			jaw_open = (0.10 + 0.60 * blast * (0.88 + 0.12 * sin(12.0 * PI * u))) * gain
+			wing_unfold = clampf(0.52 * inhale + 0.88 * blast, 0.0, 1.0)
+			wing_flap = (0.52 * inhale + 0.88 * blast) * gain
+			arm_raise_l = (-0.54 * inhale - 0.72 * blast) * gain
+			arm_raise_r = (-0.54 * inhale - 0.72 * blast) * gain
+			elbow_flex_l = -(0.74 * inhale + 0.48 * blast) * gain
+			elbow_flex_r = -(0.74 * inhale + 0.48 * blast) * gain
+			limb_stride = 0.26 * blast * gain
+			leg_knee_flex = (0.36 * inhale + 0.44 * blast) * gain
+			tail_pitch = -0.20 * inhale + 0.26 * blast
+			tail_wag = (0.36 * blast + 0.18 * inhale) * sin(2.0 * phi) * gain
+		"griffin_sky_pounce":
+			var crouch: float = (1.0 - _sp_smooth((u - 0.20) / 0.10)) if u < 0.30 else 0.0
+			var leap: float = _sp_bell(u, 0.22, 0.72)
+			var land: float = _sp_bell(u, 0.64, 1.0)
+			root_offset = Vector3(0.0, -minf(0.055, 0.05 * h) * crouch + 0.22 * h * leap - minf(0.06, 0.05 * h) * land, -0.06 * l * crouch + 0.26 * l * leap + 0.10 * l * land)
+			root_euler = Vector3(0.18 * crouch - 0.26 * leap + 0.16 * land, 0.0, 0.0)
+			torso_euler = Vector3(0.16 * crouch - 0.20 * leap + 0.14 * land, 0.0, 0.0)
+			head_pitch = (0.24 * crouch + 0.18 * leap - 0.12 * land) * gain
+			wing_unfold = clampf(0.74 * crouch + 0.92 * leap + 0.38 * land, 0.0, 1.0)
+			wing_flap = (0.74 * crouch + (0.65 + 0.42 * sin(2.0 * phi)) * leap + 0.38 * land) * gain
+			limb_stride = (0.58 * leap - 0.20 * crouch) * gain
+			leg_knee_flex = (0.46 * crouch + 0.26 * leap + 0.46 * land) * gain
+			tail_pitch = -0.18 * crouch + 0.42 * leap - 0.16 * land
+			tail_wag = 0.30 * sin(2.0 * phi) * gain
+		"harpy_shriek_gust":
+			var draw_back: float = (1.0 - _sp_smooth((u - 0.24) / 0.12)) if u < 0.36 else 0.0
+			var gust: float = _sp_bell(u, 0.26, 0.84)
+			var wing_clap: float = sin(4.0 * PI * u) * gust
+			root_offset = Vector3(0.0, (0.06 + 0.10 * gust + 0.04 * draw_back) * h, 0.0)
+			root_euler = Vector3(-0.18 * draw_back + 0.14 * gust, 0.0, 0.08 * sin(2.0 * phi))
+			torso_euler = Vector3(-0.22 * draw_back + 0.20 * gust, 0.0, 0.0)
+			head_pitch = (-0.30 * draw_back + 0.24 * gust) * gain
+			head_yaw = 0.22 * sin(3.0 * phi) * gust * gain
+			jaw_open = (0.14 + 0.54 * gust * (0.86 + 0.14 * sin(14.0 * PI * u))) * gain
+			ear_twitch = (-0.24 * draw_back + 0.28 * gust) * gain
+			wing_unfold = clampf(0.82 * draw_back + 0.90 * gust, 0.0, 1.0)
+			wing_flap = (0.82 * draw_back + (0.35 + 0.68 * wing_clap) * gust) * gain
+			arm_raise_l = (-0.92 * draw_back - 0.68 * gust + 0.32 * wing_clap) * gain
+			arm_raise_r = (-0.92 * draw_back - 0.68 * gust + 0.32 * wing_clap) * gain
+			elbow_flex_l = -(0.46 * draw_back + 0.34 * gust) * gain
+			elbow_flex_r = -(0.46 * draw_back + 0.34 * gust) * gain
+			leg_knee_flex = (0.44 * draw_back + 0.62 * gust) * gain
+			tail_pitch = -0.24 * draw_back + 0.36 * gust
+		"dryad_vine_bloom":
+			var gather: float = 0.5 - 0.5 * cos(phi)
+			var bloom: float = 0.5 + 0.5 * sin(phi - 0.6)
+			var sway: float = sin(phi)
+			root_offset = Vector3(0.0, -minf(0.04, 0.03 * h) * (1.0 - bloom), 0.0)
+			root_euler = Vector3(0.06 * (1.0 - bloom) - 0.06 * bloom, 0.14 * sway, 0.0)
+			torso_euler = Vector3(0.14 * (1.0 - bloom) - 0.18 * bloom, 0.18 * sway, 0.08 * cos(phi))
+			head_pitch = (0.12 * (1.0 - bloom) - 0.24 * bloom) * gain
+			head_yaw = -0.14 * sway * gain
+			head_roll = 0.10 * sway * gain
+			ear_twitch = 0.14 * bloom * gain
+			arm_raise_l = (-0.68 * gather - 1.38 * bloom - 0.14 * sway) * gain
+			arm_raise_r = (-0.68 * gather - 1.38 * bloom + 0.14 * sway) * gain
+			elbow_flex_l = -(0.96 * (1.0 - bloom) + 0.34 * bloom) * gain
+			elbow_flex_r = -(0.96 * (1.0 - bloom) + 0.34 * bloom) * gain
+			leg_knee_flex = (0.44 * (1.0 - bloom) + 0.14 * bloom) * gain
+			tail_wag = 0.26 * sway * gain
+		"treant_root_slam":
+			var heave: float = (1.0 - _sp_smooth((u - 0.32) / 0.12)) if u < 0.44 else 0.0
+			var slam: float = _sp_bell(u, 0.36, 0.76)
+			var quake: float = _sp_bell(u, 0.68, 1.0) * sin(12.0 * PI * u)
+			root_offset = Vector3(0.0, minf(0.04, 0.02 * h) * heave - minf(0.085, 0.045 * h) * slam, -0.05 * lunge_l * heave + 0.14 * lunge_l * slam)
+			root_euler = Vector3(-0.14 * heave + 0.22 * slam, 0.0, 0.05 * quake)
+			torso_euler = Vector3(-0.28 * heave + 0.36 * slam, 0.0, 0.08 * quake)
+			head_pitch = (-0.26 * heave + 0.32 * slam) * gain
+			jaw_open = (0.08 + 0.38 * slam) * gain
+			arm_raise_l = (-1.46 * heave + 0.22 * slam) * gain
+			arm_raise_r = (-1.46 * heave + 0.22 * slam) * gain
+			elbow_flex_l = -(0.62 * heave + 0.26 * slam + 0.20 * absf(quake)) * gain
+			elbow_flex_r = -(0.62 * heave + 0.26 * slam + 0.20 * absf(quake)) * gain
+			limb_stride = 0.28 * heave * gain
+			leg_knee_flex = (0.38 * heave + 0.68 * slam) * gain
+		"vampire_cape_stalk":
+			var stride: float = sin(phi)
+			var glide: float = cos(phi)
+			root_offset = Vector3(0.0, -minf(0.05, 0.035 * h) * (0.85 + 0.15 * cos(2.0 * phi)), 0.05 * lunge_l * stride)
+			root_euler = Vector3(0.10, -0.18 + 0.14 * stride, 0.0)
+			torso_euler = Vector3(0.14, -0.22 + 0.18 * stride, 0.06 * glide)
+			head_pitch = -0.12 * gain
+			head_yaw = (0.28 - 0.12 * stride) * gain
+			head_roll = -0.08 * gain
+			ear_twitch = -0.12 * gain
+			arm_raise_l = (-1.08 + 0.10 * glide) * gain
+			elbow_flex_l = -1.24 * gain
+			arm_raise_r = (-0.34 - 0.22 * stride) * gain
+			elbow_flex_r = -(0.58 + 0.14 * absf(stride)) * gain
+			limb_stride = 0.34 * stride * gain
+			leg_knee_flex = (0.34 + 0.26 * maxf(0.0, -stride)) * gain
+			tail_pitch = 0.24 + 0.16 * sin(2.0 * phi)
+			tail_wag = 0.28 * glide * gain
+		"werewolf_moon_howl":
+			var crouch: float = (1.0 - _sp_smooth((u - 0.16) / 0.10)) if u < 0.26 else 0.0
+			var howl: float = _sp_bell(u, 0.18, 0.88)
+			var vibrato: float = sin(10.0 * PI * u) * howl
+			root_offset = Vector3(0.0, -minf(0.055, 0.04 * h) * crouch, 0.0)
+			root_euler = Vector3(0.18 * crouch - 0.18 * howl, 0.0, 0.0)
+			torso_euler = Vector3(0.24 * crouch - 0.34 * howl, 0.0, 0.05 * vibrato)
+			head_pitch = (0.28 * crouch - 0.54 * howl + 0.05 * vibrato) * gain
+			head_yaw = 0.10 * sin(2.0 * PI * u) * howl * gain
+			jaw_open = (0.12 + 0.58 * howl * (0.90 + 0.10 * sin(10.0 * PI * u))) * gain
+			ear_twitch = 0.26 * howl * gain
+			arm_raise_l = (-0.64 * crouch - 0.86 * howl) * gain
+			arm_raise_r = (-0.64 * crouch - 0.86 * howl) * gain
+			elbow_flex_l = -(0.96 * crouch + 0.44 * howl) * gain
+			elbow_flex_r = -(0.96 * crouch + 0.44 * howl) * gain
+			leg_knee_flex = (0.68 * crouch + 0.24 * howl) * gain
+			tail_pitch = -0.16 * crouch + 0.30 * howl
+			tail_wag = 0.24 * sin(2.0 * phi) * gain
+		"ghost_phase_wail":
+			var wail: float = 0.5 + 0.5 * sin(phi - 0.3)
+			var sway: float = sin(phi)
+			var shimmer: float = sin(3.0 * phi)
+			var g_sx: float = clampf(0.94 - 0.08 * wail + 0.05 * shimmer, 0.65, 1.48)
+			var g_sy: float = clampf(1.04 + 0.18 * wail, 0.65, 1.48)
+			var g_sz: float = clampf(0.96 + 0.06 * cos(2.0 * phi), 0.65, 1.48)
+			gel_scale = Vector3(g_sx, g_sy, g_sz)
+			root_offset = Vector3(0.0, (0.04 + 0.06 * wail) * h, 0.0)
+			root_euler = Vector3(-0.14 * wail + 0.06 * cos(phi), 0.16 * sway, 0.10 * cos(phi))
+			torso_euler = Vector3(-0.20 * wail + 0.08 * cos(phi), 0.18 * sway, 0.12 * cos(phi))
+			head_pitch = (-0.34 * wail + 0.08 * shimmer) * gain
+			head_yaw = 0.20 * sway * gain
+			head_roll = 0.14 * cos(phi) * gain
+			jaw_open = (0.20 + 0.48 * (0.5 + 0.5 * sin(2.0 * phi - 0.3))) * gain
+			arm_raise_l = (-0.96 - 0.34 * wail - 0.18 * sway) * gain
+			arm_raise_r = (-0.96 - 0.34 * wail + 0.18 * sway) * gain
+			elbow_flex_l = -(0.42 + 0.28 * (1.0 - wail)) * gain
+			elbow_flex_r = -(0.42 + 0.28 * (1.0 - wail)) * gain
+			tail_pitch = 0.22 * wail + 0.18 * sin(2.0 * phi)
+			tail_wag = 0.34 * sway * gain
+			core_bob = 0.36 * sway
+		"elemental_core_surge":
+			var charge: float = (1.0 - _sp_smooth((u - 0.28) / 0.10)) if u < 0.38 else 0.0
+			var burst: float = _sp_bell(u, 0.30, 0.78)
+			var ripple: float = ((1.0 - u) * sin(6.0 * PI * u)) if u > 0.65 else 0.0
+			var e_sx: float = clampf(1.0 + 0.14 * charge - 0.10 * burst + 0.08 * ripple, 0.65, 1.48)
+			var e_sy: float = clampf(1.0 - 0.14 * charge + 0.24 * burst - 0.06 * ripple, 0.65, 1.48)
+			var e_sz: float = clampf(1.0 + 0.12 * charge - 0.08 * burst + 0.06 * ripple, 0.65, 1.48)
+			gel_scale = Vector3(e_sx, e_sy, e_sz)
+			root_offset = Vector3(0.0, (0.02 * charge + 0.11 * burst) * h, 0.0)
+			root_euler = Vector3(0.14 * charge - 0.22 * burst, 0.22 * sin(phi), 0.08 * sin(2.0 * phi))
+			torso_euler = Vector3(0.22 * charge - 0.28 * burst, 0.22 * sin(phi), 0.0)
+			head_pitch = (0.20 * charge - 0.34 * burst) * gain
+			head_yaw = -0.16 * sin(phi) * gain
+			arm_raise_l = (-0.66 * charge - 1.24 * burst) * gain
+			arm_raise_r = (-0.66 * charge - 1.24 * burst) * gain
+			elbow_flex_l = -(1.08 * charge + 0.28 * burst) * gain
+			elbow_flex_r = -(1.08 * charge + 0.28 * burst) * gain
+			tail_pitch = -0.18 * charge + 0.32 * burst
+			tail_wag = 0.36 * sin(3.0 * phi) * gain
+			core_bob = 0.62 * sin(2.0 * phi)
+		"plant_tendril_snap":
+			var coil: float = (1.0 - _sp_smooth((u - 0.30) / 0.12)) if u < 0.42 else 0.0
+			var snap: float = _sp_bell(u, 0.34, 0.74)
+			var gape: float = _sp_bell(u, 0.06, 0.48)
+			var chomp: float = _sp_bell(u, 0.44, 0.72)
+			root_euler = Vector3(-0.22 * coil + 0.24 * snap, 0.16 * sin(phi), 0.0)
+			torso_euler = Vector3(-0.32 * coil + 0.42 * snap, 0.14 * sin(2.0 * phi) * (1.0 - snap), 0.0)
+			head_pitch = (-0.30 * coil + 0.44 * snap) * gain
+			head_yaw = -0.18 * sin(phi) * gain
+			jaw_open = clampf(0.08 + 0.60 * gape - 0.30 * chomp, 0.03, 0.72) * gain
+			arm_raise_l = (-0.58 * coil + 0.48 * snap) * gain
+			arm_raise_r = (-0.58 * coil + 0.48 * snap) * gain
+			elbow_flex_l = -0.34 * coil * gain
+			elbow_flex_r = -0.34 * coil * gain
+			tail_pitch = -0.18 * coil + 0.22 * snap
+			tail_wag = 0.30 * sin(2.0 * phi) * gain
+		"antfolk_mandible_rally":
+			var clack: float = sin(4.0 * phi)
+			var rally: float = 0.5 + 0.5 * sin(phi)
+			var sway: float = sin(2.0 * phi)
+			root_offset = Vector3(0.0, -minf(0.03, 0.025 * h) * (1.0 - rally), 0.0)
+			root_euler = Vector3(0.06 - 0.10 * rally, 0.12 * sin(phi), 0.0)
+			torso_euler = Vector3(-0.12 * rally, 0.18 * sin(phi), 0.0)
+			head_pitch = (-0.16 * rally + 0.06 * clack) * gain
+			head_yaw = 0.22 * cos(phi) * gain
+			ear_twitch = (-0.22 + 0.26 * sin(3.0 * phi)) * gain
+			arm_raise_r = (-1.18 - 0.24 * rally + 0.16 * sway) * gain
+			elbow_flex_r = -(0.34 + 0.20 * (1.0 - rally)) * gain
+			arm_raise_l = (-0.56 - 0.16 * sway) * gain
+			elbow_flex_l = -0.78 * gain
+			limb_stride = 0.20 * rally * gain
+			leg_knee_flex = (0.24 + 0.16 * (1.0 - rally)) * gain
+			tail_pitch = 0.20 + 0.16 * absf(clack)
+			tail_wag = 0.20 * sway * gain
+		"leopard_stalk_pounce":
+			var stalk: float = (1.0 - _sp_smooth((u - 0.28) / 0.10)) if u < 0.38 else 0.0
+			var leap: float = _sp_bell(u, 0.30, 0.74)
+			var land: float = _sp_bell(u, 0.68, 1.0)
+			var wiggle: float = sin(6.0 * PI * clampf(u / 0.38, 0.0, 1.0)) * stalk
+			root_offset = Vector3(0.0, -minf(0.08, 0.095 * h) * stalk + 0.22 * h * leap - minf(0.055, 0.065 * h) * land, -0.05 * l * stalk + 0.32 * l * leap + 0.10 * l * land)
+			root_euler = Vector3(0.14 * stalk - 0.28 * leap + 0.16 * land, 0.14 * wiggle, 0.0)
+			torso_euler = Vector3(0.16 * stalk - 0.22 * leap + 0.14 * land, -0.12 * wiggle, 0.0)
+			head_pitch = (-0.14 * stalk + 0.18 * leap) * gain
+			jaw_open = (0.06 + 0.48 * _sp_bell(u, 0.34, 0.78)) * gain
+			limb_stride = (0.62 * leap - 0.24 * stalk) * gain
+			leg_knee_flex = (0.50 * stalk + 0.22 * leap + 0.42 * land) * gain
+			leg_splay = 0.12 * stalk
+			tail_pitch = -0.12 * stalk + 0.34 * leap - 0.10 * land
+			tail_wag = (0.44 * sin(3.0 * phi) * stalk + 0.24 * sin(2.0 * phi) * leap) * gain
+
+	return {
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"spine_wave": spine_wave,
+		"head_pitch": head_pitch,
+		"head_yaw": head_yaw,
+		"head_roll": head_roll,
+		"jaw_open": clampf(jaw_open, 0.0, 0.72),
+		"tail_wag": tail_wag,
+		"tail_pitch": tail_pitch,
+		"limb_stride": limb_stride,
+		"leg_knee_flex": maxf(0.0, leg_knee_flex),
+		"leg_splay": leg_splay,
+		"arm_swing": arm_swing,
+		"arm_raise_l": arm_raise_l,
+		"arm_raise_r": arm_raise_r,
+		"elbow_flex_l": minf(elbow_flex_l, 0.0),
+		"elbow_flex_r": minf(elbow_flex_r, 0.0),
+		"wing_flap": wing_flap,
+		"wing_asym_l": wing_asym_l,
+		"wing_asym_r": wing_asym_r,
+		"wing_unfold": wing_unfold,
+		"ear_twitch": ear_twitch,
+		"core_bob": core_bob,
+		"grounded_legs_locked": grounded_legs_locked,
+		"gel_scale": gel_scale,
+	}
+

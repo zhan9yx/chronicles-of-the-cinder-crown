@@ -458,7 +458,7 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions,
   motionProfile,
   motionFit,
-  jointLimits: CAMEL_JOINT_LIMITS,
+  limits: CAMEL_JOINT_LIMITS,
   buildVisual,
   build,
   createInstance,

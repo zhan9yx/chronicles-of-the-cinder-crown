@@ -9,7 +9,10 @@ use thiserror::Error;
 
 use crate::resident_protocol::{canonical_json, sha256_hex};
 
-use super::appearance::AppearanceDraft;
+use super::appearance::{
+    AppearanceDraft, EYE_SHAPE_ALLOWLIST_6, FACE_ACCESSORY_ALLOWLIST_6, MOUTH_STYLE_ALLOWLIST_6,
+    NOSE_STYLE_ALLOWLIST_6,
+};
 use super::identity_store::{
     CharacterIdentityStore, CharacterRecord, IdentityStoreError, StoredCommandKind,
     StoredCommandReceipt,
@@ -121,6 +124,14 @@ pub struct AbortedTxReceipt {
     pub preserved_state_digest: String,
 }
 
+fn deserialize_nullable_patch<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    Ok(Some(Option::<T>::deserialize(deserializer)?))
+}
+
 /// Targeted field patch for player character creator appearance edits (`AppearanceEditTx`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -128,11 +139,25 @@ pub struct AppearancePatch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub face_preset_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eye_shape_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nose_style_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mouth_style_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hairstyle_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub eyebrow_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub beard_id: Option<Option<String>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_nullable_patch"
+    )]
+    pub face_accessory_id: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ear_horn_attachment_id: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -864,6 +889,7 @@ impl EquipmentTransactionManager {
         let candidate_recipe =
             build_candidate_appearance_recipe(actor_id, &record.appearance_recipe, op)?;
         validate_appearance_recipe(&candidate_recipe).map_err(TxError::AppearanceContract)?;
+        validate_candidate_facial_axes(&candidate_recipe)?;
 
         let pre_state_digest = record.compute_record_digest()?;
         let tx_id = derive_tx_id("aptx", cmd_id, actor_id, record.appearance_revision);
@@ -1203,6 +1229,18 @@ fn build_candidate_appearance_recipe(
             if let Some(v) = patch.face_preset_id {
                 next.face_preset_id = v;
             }
+            if let Some(v) = patch.face_style {
+                next.face_style = v;
+            }
+            if let Some(v) = patch.eye_shape_id {
+                next.eye_shape_id = Some(v);
+            }
+            if let Some(v) = patch.nose_style_id {
+                next.nose_style_id = Some(v);
+            }
+            if let Some(v) = patch.mouth_style_id {
+                next.mouth_style_id = Some(v);
+            }
             if let Some(v) = patch.hairstyle_id {
                 next.hairstyle_id = v;
             }
@@ -1211,6 +1249,9 @@ fn build_candidate_appearance_recipe(
             }
             if let Some(v) = patch.beard_id {
                 next.beard_id = v;
+            }
+            if let Some(v) = patch.face_accessory_id {
+                next.face_accessory_id = v;
             }
             if let Some(v) = patch.ear_horn_attachment_id {
                 next.ear_horn_attachment_id = v;
@@ -1276,5 +1317,41 @@ fn build_candidate_appearance_recipe(
             next.revision = current.revision.saturating_add(1);
             Ok(next)
         }
+    }
+}
+
+fn validate_candidate_facial_axes(recipe: &AppearanceRecipeV2) -> Result<(), TxError> {
+    let mut errors = Vec::new();
+    let mut check_axis = |path: &str, value: &str, allowlist: &[&str]| {
+        if contains_forbidden_text_hygiene(value) {
+            errors.push(CharacterContractError::ForbiddenTextHygiene {
+                path: path.to_string(),
+            });
+        }
+        if !allowlist.contains(&value) {
+            errors.push(CharacterContractError::InvalidSlug {
+                path: path.to_string(),
+                value: value.to_string(),
+            });
+        }
+    };
+
+    if let Some(eye) = &recipe.eye_shape_id {
+        check_axis("eyeShapeId", eye, &EYE_SHAPE_ALLOWLIST_6);
+    }
+    if let Some(nose) = &recipe.nose_style_id {
+        check_axis("noseStyleId", nose, &NOSE_STYLE_ALLOWLIST_6);
+    }
+    if let Some(mouth) = &recipe.mouth_style_id {
+        check_axis("mouthStyleId", mouth, &MOUTH_STYLE_ALLOWLIST_6);
+    }
+    if let Some(acc) = &recipe.face_accessory_id {
+        check_axis("faceAccessoryId", acc, &FACE_ACCESSORY_ALLOWLIST_6);
+    }
+
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(TxError::AppearanceContract(errors))
     }
 }

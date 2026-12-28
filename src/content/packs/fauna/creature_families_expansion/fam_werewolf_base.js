@@ -252,6 +252,7 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'fle
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
+  speciesId: 'humanoid_standard',
   bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: INTELLIGENCE_TIER,
@@ -410,6 +411,7 @@ function makeMotionFit() {
   return {
     version: 1,
     preset: 'humanoid',
+    bendSign: { L: 1, R: 1 },
     contacts: [
       { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -20 * vs, 7 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -20 * vs, 7 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -457,6 +459,8 @@ function buildWerewolfRig(id, ctx = {}) {
   const isAlpha = look.rank === 'alpha';
   const isHeavyMane = look.form === 'heavy_mane';
   const isFrostPelt = look.regional === 'frost_pelt';
+  const isBloodmoon = isAlpha && isHeavyMane && !isFrostPelt;
+  const isPackRender = isAlpha && isHeavyMane && isFrostPelt;
 
   const pal = makePalette();
   const headProfile = makeHeadProfile();
@@ -508,12 +512,26 @@ function buildWerewolfRig(id, ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
-  const partMat = (name, parent, pivot, lo, hi, drawFn) => {
+  const origRBone = r.bone.bind(r);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origRBone(name, parent, pivot, dims, anchor);
+      return origRBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'fur',
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, matKey ?? defaultMat);
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color) => g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -605,6 +623,19 @@ function buildWerewolfRig(id, ctx = {}) {
       // Battle scar slash across right chest
       rod([[3, 66, 12, 0.9], [7, 60, 11, 0.9]], pal.scarPink);
     }
+    if (isBloodmoon) {
+      // Crimson-streaked bristling bloodmoon dorsal hackles across upper spine & shoulders
+      for (const s of [-1, 1]) {
+        rod([[s * 12, 71, -2, 3.0], [s * 17, 75, -6, 1.5]], 0x7c1d26);
+      }
+      for (let y = 58; y <= 74; y += 4) {
+        box(point, -2, y, -14, 2, y + 2, -10, 0x8f202c);
+      }
+    } else if (isPackRender) {
+      // Towering frosted silver alpha shoulder-mane & triple claw-rake chest scars
+      rod([[-16, 70, 0, 5.4], [0, 75, -5, 6.2], [16, 70, 0, 5.4]], pal.peltBelly);
+      rod([[-7, 68, 12, 1.0], [-2, 61, 13, 1.0]], pal.scarPink);
+    }
   });
 
   // 4. NECK ([0, 72, 3]) - Powerful forward-thrusting wolf neck wrapped in plush ruff
@@ -634,12 +665,12 @@ function buildWerewolfRig(id, ctx = {}) {
         }
       }
       // Solid dark orbital backing wall (z = 12)
-      box(point, x0, 79, 12, x1, 82, 12, pal.peltDark, 1);
-      // Recessed golden-amber cornea + dark vertical slit pupil (z = 13..15, y = 80..81)
+      box(point, x0, 79, 12, x1, 82, 12, pal.peltDark, 'fur');
+      // Recessed golden-amber (or blazing crimson on Bloodmoon Stalker) cornea + vertical slit pupil
       for (let x = 4; x <= 5; x += 1) {
         for (let y = 80; y <= 81; y += 1) {
           for (let z = 13; z <= 15; z += 1) {
-            point(s * x, y, z, pal.eyeAmber(s * x, y, z), 'eye_cornea');
+            point(s * x, y, z, isBloodmoon ? 0xff2e38 : pal.eyeAmber(s * x, y, z), 'eye_cornea');
           }
         }
       }
@@ -712,11 +743,12 @@ function buildWerewolfRig(id, ctx = {}) {
         ],
         wolfSkin,
       );
-      // Tattered hunter rope & leather wrist wrap
+      // Tattered hunter rope & leather wrist wrap (+ shattered iron alpha shackles on Pack-Render Alpha!)
       box(point, s * 18 - 4, 35, 2, s * 18 + 4, 40, 8, (x, y, z) => {
         if (Math.hypot(x - s * 18.3, z - 5) > 3.7) return null;
+        if (isPackRender) return y % 2 === 0 ? 0x9aa4b2 : 0x4b535e;
         return y % 2 === 0 ? pal.hempRope(x, y, z) : pal.tatteredLeather(x, y, z);
-      });
+      }, isPackRender ? 'forged_metal' : 'fur');
       // Clawed wolf hand (open grip ready for hand.L / hand.R sockets)
       box(point, s * 18 - 3, 27, 4, s * 18 + 3, 31, 9, pal.peltDark);
       // Long curved black lupine claws
@@ -894,7 +926,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7400,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['fur', 'forged_metal', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

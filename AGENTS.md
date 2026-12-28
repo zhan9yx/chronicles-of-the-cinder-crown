@@ -176,3 +176,11 @@
 - **主城严禁随机生成（严格按建筑规划图落位）**：五大主城（首城灰帆港 [`data/worldgen/capitals/greyharbor_masterplan.v1.json`](data/worldgen/capitals/greyharbor_masterplan.v1.json) 及注册表 [`data/worldgen/capitals/capitals_registry.v1.json`](data/worldgen/capitals/capitals_registry.v1.json)）在 `masterplanBoundsXZ` 边界内**严禁启用随机生成或随机散点**（`proceduralFallbackAllowed: false`、`randomScatterAllowed: false`）。每条道路横断面、广场环带、建筑地块、挡土台地、路灯、长椅、商摊、树冠与道具均须由规划图 JSON 显式声明并通过 [`scripts/engineering/check-capital-masterplan.mjs`](scripts/engineering/check-capital-masterplan.mjs) 与 `rust/seed_core/src/urban_grammar/capital_masterplan.rs` / `godot/scripts/v5_capital_masterplan_loader.gd` 硬校验（0 碰撞、0 活动环侵入、0 缺失资产）。主城边界外的野外区域继续保持确定性种子程序化生成。
 - **无头离线审图机位必须整洁可读（禁拍怪异/贴地/遮挡角度）**：凡执行无头世界快照或离线 PBR 回放审图时，**严禁**产出贴地路缘角落、直视空墙、树冠/立柱遮挡或穿模切地机位。所有检查机位必须经过视线/碰撞自检（`1.65m` 玩家平视街景或明确建筑全景构图，如 `masterplan_cameras[]`），直接、清晰地呈现主城地标、连续街墙、广场生活组团、道路边界衔接与宏观山脉地形。
 - **本地精修闭环持续沉淀 Skill 24**：本地 subagent 精修核心建筑、独立种族、核心生物与微体素材质套件时，持续执行 [`docs/voxel_v3_skills/24_LOCAL_SUBAGENT_DEEP_POLISH_LOOP.md`](docs/voxel_v3_skills/24_LOCAL_SUBAGENT_DEEP_POLISH_LOOP.md) 闭环（改前出图 -> 数值诊断 -> 原地单版精雕 -> 改后识图 -> 严烘与零回归门禁 -> 追加经验至 Skill 24 演进日志），与云端 `qa-1225`/`builder-1225` 保持严格零重叠。
+
+---
+
+## 8. Reuse-First & Single Source of Truth (SSOT) Governance
+- **Authoritative Registry**: Every orchestrator and subagent must read [`docs/REUSE_AND_SSOT_REGISTRY.md`](docs/REUSE_AND_SSOT_REGISTRY.md) and grep existing code before creating any new helper, shader, data mirror, or preview page.
+- **Zero Parallel Reinvention**: Extend canonical pipelines instead of duplicating them: `godot/data/armory_v1.json` (`grip_m`/`tip_m`/`axis_m`), Godot `CombatVfxActors` + `seed_combat_vfx.gdshader` (zero `ParticleProcessMaterial`, no duplicate `StandardMaterial3D` ribbons), WebGL2 `KinematicCombatAndSpellVfx3D.js` + `combat-vfx-lab.html` (no CPU software-rasterizer mockups), `compile-motion-program.mjs` -> `motion_program.v2.json` (1:1 with `CreatureVocabulary.v2MigratedActions.canonical`), `FamilyVisuals.js` `look` tuple, Rust `ecology_ai.rs` + `SeedNpcAgentNode` (zero monster AI in `world_life.rs`).
+- **Mandatory Gate**: Run `npm run eng:ssot-governance` (supports `--json`, `--strict`, `--sync`) before serial integration/commit. Always edit canonical `data/` sources and sync mirrors via scripts.
+

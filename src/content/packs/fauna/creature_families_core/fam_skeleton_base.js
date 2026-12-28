@@ -193,13 +193,22 @@ const PALATE_HEX = 0x8d7166;
 const GUM_HEX = 0x6e544c;
 const SUBLINGUAL_HEX = 0x5c3f45;
 
+const ABBEY_COWL = paint('silk', 0x2c3b38);
+const ABBEY_TRIM = paint('metal', 0x589482);
+const ASH_SURCOAT = paint('silk', 0x3b3130);
+const ASH_EMBER_TRIM = paint('silk', 0x843524);
+const CHARRED_BRONZE = paint('metal', 0x5c4732);
+const TEAL_RUNE_HEX = 0x4af0dc;
+const TEAL_CORE_HEX = 0xc2fff8;
+const ASH_ARROW_TIP_HEX = 0xff7b28;
+
 /* ============================================================================
  * 2. Exact FamilyCatalog Contract (20 of 20 Skeleton Looks) & Motion DNA
  * ========================================================================== */
 
 const FAMILY_ID = 'skeleton';
 const RANKS = Object.freeze(['common', 'veteran', 'specialist', 'warden']);
-const FORMS = Object.freeze(['base', 'broken_rib']);
+const FORMS = Object.freeze(['base', 'broken_rib', 'bell_chanter', 'ash_archer']);
 const SPECIALIST_ROLES = Object.freeze(['archer', 'heavy']);
 const REGIONAL_COATS = Object.freeze([null, 'mineral_crust']);
 
@@ -218,12 +227,13 @@ const ALL_VARIANT_LOOKS = [];
 
 for (const rank of RANKS) {
   const roles = rank === 'specialist' ? SPECIALIST_ROLES : [null];
+  const rankForms = rank === 'common' ? ['base', 'broken_rib'] : FORMS;
   for (const specialty of roles) {
-    for (const form of FORMS) {
+    for (const form of rankForms) {
       for (const regional of REGIONAL_COATS) {
         const tuple = freezeLook(rank, specialty, form, regional);
         ALL_VARIANT_LOOKS.push(tuple);
-        if (specialty !== null || regional !== null) {
+        if (specialty !== null || regional !== null || form === 'bell_chanter' || form === 'ash_archer') {
           EXPLICIT_LOOKS_LIST.push(tuple);
         }
       }
@@ -526,6 +536,8 @@ function solveSkeletonPose(node, t, clip) {
 export function buildSkeletonCryptWarden(ctx = {}) {
   const look = resolveLook(ctx.look);
   const isBrokenRib = look.form === 'broken_rib';
+  const isBellChanter = look.form === 'bell_chanter';
+  const isAshArcher = look.form === 'ash_archer';
   const isVeteran = look.rank === 'veteran';
   const isArcher = look.rank === 'specialist' && look.specialty === 'archer';
   const isHeavy = look.rank === 'specialist' && look.specialty === 'heavy';
@@ -868,6 +880,27 @@ export function buildSkeletonCryptWarden(ctx = {}) {
         [2, 6, -4, 1.6, 0.8],
       ]);
     }
+    if (isBellChanter) {
+      // Hovering pale-teal rune sigil inside hollow ribcage + bronze bell-medallion abbey stole
+      w.box(-2, 77, 0, 2, 83, 2, TEAL_RUNE_HEX, 'emissive_rune');
+      w.box(-1, 79, 1, 1, 81, 3, TEAL_CORE_HEX, 'emissive_rune');
+      for (const s of [-1, 1]) {
+        w.box(s * 5 - 1, 68, 6, s * 5 + 1, 90, 7, ABBEY_COWL, 'fabric');
+        w.box(s * 5, 68, 7, s * 5, 90, 7, ABBEY_TRIM, 'brass');
+        w.box(s * 5 - 1, 68, -7, s * 5 + 1, 90, -6, ABBEY_COWL, 'fabric');
+      }
+      w.box(-2, 72, 6, 2, 76, 8, ABBEY_TRIM, 'brass');
+      w.box(-1, 70, 7, 1, 72, 8, BRONZE_TARNISH, 'brass');
+    } else if (isAshArcher) {
+      // Ragged cinder-stained surcoat + diagonal spine quiver with ember-tipped arrows
+      w.box(-8, 67, 6, 8, 88, 7, (x, y) => (Math.abs(x) >= 7 || y <= 69 ? ASH_EMBER_TRIM(x, y, 6) : ASH_SURCOAT(x, y, 6)), 'fabric');
+      w.box(-8, 68, -7, 8, 88, -6, ASH_SURCOAT, 'fabric');
+      w.box(-4, 72, -11, 2, 89, -7, LEATHER_STRAP, 'fabric');
+      for (const [ax, az, ayTop] of [[-3, -9, 96], [-1, -8, 97], [1, -9, 95]]) {
+        w.path([[ax, 88, az], [ax - 1, ayTop, az - 1]], BONE_BLEACH);
+        w.box(ax - 1, ayTop - 1, az - 1, ax, ayTop, az, ASH_ARROW_TIP_HEX, 'emissive_rune');
+      }
+    }
   });
 
   // 3. NECK_0: Cervical vertebrae C1-C7 with overlapping condyle plugs
@@ -944,9 +977,9 @@ export function buildSkeletonCryptWarden(ctx = {}) {
       const xCoreHi = s < 0 ? -3 : 4;
       w.clearBox(xIn, 103, 9, xOut, 105, 11);
       w.box(xIn, 103, 8, xOut, 105, 8, ORBIT_VOID);
-      w.box(xCoreLo, 103, 9, xCoreHi, 104, 10, 0xa8f058, 'eye_cornea');
-      w.set(s * 3, 104, 10, 0xf0ffd0, 'eye_cornea');
-      w.set(s * 4, 103, 10, 0x3b7a1e, 'eye_cornea');
+      w.box(xCoreLo, 103, 9, xCoreHi, 104, 10, isBellChanter ? TEAL_RUNE_HEX : 0xa8f058, 'eye_cornea');
+      w.set(s * 3, 104, 10, isBellChanter ? TEAL_CORE_HEX : 0xf0ffd0, 'eye_cornea');
+      w.set(s * 4, 103, 10, isBellChanter ? 0x186e68 : 0x3b7a1e, 'eye_cornea');
     }
 
     // Recessed piriform nasal aperture at z = 10..11 with dark vomer septum
@@ -987,6 +1020,19 @@ export function buildSkeletonCryptWarden(ctx = {}) {
         [4, 5, 1, 1.8, 0.8],
         [3, 3, -2, 1.5, 0.8],
       ]);
+    }
+    if (isBellChanter) {
+      // Hooded verdigris-trimmed abbey cowl framing skull while leaving sockets clear
+      w.ellipsoid(0, 108, -2, 9.2, 7.6, 9.6, ABBEY_COWL, 'fabric');
+      w.clearBox(-6, 98, 4, 6, 106, 13);
+      w.box(-7, 106, 5, 7, 108, 7, ABBEY_TRIM, 'brass');
+      w.box(-8, 99, -2, -6, 107, 6, ABBEY_TRIM, 'brass');
+      w.box(6, 99, -2, 8, 107, 6, ABBEY_TRIM, 'brass');
+    } else if (isAshArcher) {
+      // Charred bronze kettle-sallet helm with broad sloped brim
+      w.ellipsoid(0, 109, -1, 8.8, 5.4, 9.2, CHARRED_BRONZE, 'brass');
+      w.box(-10, 107, -10, 10, 108, 10, CHARRED_BRONZE, 'brass');
+      w.box(-1, 103, 9, 1, 107, 11, CRYPT_IRON, 'forged_metal');
     }
   });
 

@@ -74,32 +74,6 @@ export const ASSET_META = Object.freeze({
   tags: Object.freeze(['race', 'myconid_kin', 'sporelight', 'under_river', 'rev_c3', 'tier_c']),
 });
 
-// Organic varied bioluminescent spore spots across dome (theta, phi, radiusM, amber?)
-const CAP_SPORE_SPOTS = Object.freeze([
-  { th: 0.05, ph: 0.10, r: 0.028, amber: false },
-  { th: 0.72, ph: 0.34, r: 0.024, amber: true },
-  { th: 2.08, ph: 0.31, r: 0.026, amber: false },
-  { th: 3.48, ph: 0.36, r: 0.021, amber: false },
-  { th: 4.95, ph: 0.33, r: 0.025, amber: true },
-  { th: 0.18, ph: 0.58, r: 0.026, amber: false },
-  { th: 0.92, ph: 0.56, r: 0.019, amber: false },
-  { th: 1.62, ph: 0.61, r: 0.028, amber: true },
-  { th: 2.34, ph: 0.54, r: 0.020, amber: false },
-  { th: 3.02, ph: 0.60, r: 0.025, amber: false },
-  { th: 3.74, ph: 0.57, r: 0.023, amber: true },
-  { th: 4.44, ph: 0.62, r: 0.020, amber: false },
-  { th: 5.16, ph: 0.55, r: 0.027, amber: false },
-  { th: 5.84, ph: 0.59, r: 0.021, amber: true },
-  { th: 0.46, ph: 0.80, r: 0.021, amber: false },
-  { th: 1.22, ph: 0.82, r: 0.019, amber: true },
-  { th: 1.98, ph: 0.80, r: 0.022, amber: false },
-  { th: 2.74, ph: 0.82, r: 0.019, amber: false },
-  { th: 3.52, ph: 0.80, r: 0.023, amber: true },
-  { th: 4.28, ph: 0.82, r: 0.020, amber: false },
-  { th: 5.04, ph: 0.80, r: 0.022, amber: false },
-  { th: 5.78, ph: 0.82, r: 0.020, amber: true },
-]);
-
 function registerExtraMaterialSlots(grid, extras) {
   let slot = 12;
   for (const key of extras) {
@@ -291,230 +265,6 @@ function refineMyconidFaceAndBiolumEyes(grid, lm, irisHex, skinToneHex) {
   return em;
 }
 
-function sculptOrganicMultiLayerMushroomCap(grid, lm, em, opts) {
-  const cx = Math.floor(grid.dimX / 2);
-  const cz = Math.floor(grid.dimZ / 2);
-  const vs = VOXEL_SIZE_METERS;
-  const clothId = grid._matIndexByKey?.get('woven_cloth') ?? 1;
-  const gemId = grid._matIndexByKey?.get('glaze_gem') ?? 11;
-  const skinId = grid._matIndexByKey?.get('skin_living') ?? 32;
-
-  const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
-  const capBaseY = lm.chinY + headH * 0.72;
-  const capBaseIY = Math.round(capBaseY / vs);
-
-  // 1. Clear old flat-bottomed woven_cloth saucer & scattered pimple shoulder spores cleanly
-  for (let y = capBaseIY - 2; y < grid.dimY; y += 1) {
-    for (let z = cz - 26; z <= cz + 26; z += 1) {
-      for (let x = cx - 26; x <= cx + 26; x += 1) {
-        if (!grid.inBounds(x, y, z)) continue;
-        const v = grid.get(x, y, z);
-        if (!v) continue;
-        const mid = (v >>> 24) & 0xff;
-        if (mid === clothId || mid === gemId) {
-          grid.clear(x, y, z);
-        }
-      }
-    }
-  }
-  // Remove loose pimple shoulder dots placed above shoulder top surface
-  if (!opts.isBaseBody) {
-    const shY = Math.round((lm.shoulderY ?? 1.3) / vs);
-    for (let y = shY - 4; y <= shY + 14; y += 1) {
-      for (let z = cz - 14; z <= cz + 14; z += 1) {
-        for (let x = cx - 18; x <= cx + 18; x += 1) {
-          if (!grid.inBounds(x, y, z)) continue;
-          const v = grid.get(x, y, z);
-          if (!v) continue;
-          const mid = (v >>> 24) & 0xff;
-          // Clear isolated 1-vox protruding pimple nodes sitting above collar/shoulders
-          if (mid === gemId || (mid === clothId && !grid.isSolid(x, y + 1, z) && !grid.isSolid(x + 1, y, z) && !grid.isSolid(x - 1, y, z))) {
-            grid.clear(x, y, z);
-          }
-        }
-      }
-    }
-  }
-
-  // 2. Sculpt rich multi-layered organic spotted bioluminescent mushroom cap + radial under-cap gills!
-  // Palette: velvety twilight-indigo -> deep river-teal dome, creamy ashlar radial gills, glowing cyan & amber spores
-  const capDeep = 0x2e1a5e;
-  const capMid = 0x3b2d75;
-  const capTeal = 0x165e63;
-  const capRim = 0x267a73;
-  const capMoss = 0x2b5948;
-  const gillCream = 0xd9d2c5;
-  const gillShade = 0x5c4d7a;
-  const sporeCyan = 0x2dd4bf;
-  const sporeBright = 0x99f6e4;
-  const sporeAmber = 0xf5b942;
-
-  const capRx = 0.235;
-  const capRz = 0.235;
-  const capH = 0.146;
-  const capHIdx = Math.round(capH / vs);
-
-  const spotCenters = CAP_SPORE_SPOTS.map((sp) => {
-    const phiAngle = sp.ph * (Math.PI * 0.48);
-    const rHoriz = Math.sin(phiAngle);
-    const yNorm = Math.cos(phiAngle);
-    return {
-      x: Math.cos(sp.th) * capRx * rHoriz,
-      z: Math.sin(sp.th) * capRz * rHoriz,
-      y: capH * yNorm,
-      r: sp.r,
-      rCore: sp.r * 0.50,
-      amber: sp.amber,
-    };
-  });
-
-  for (let iy = 0; iy <= capHIdx + 2; iy += 1) {
-    const dyM = iy * vs;
-    for (let iz = -24; iz <= 24; iz += 1) {
-      const zm = iz * vs;
-      for (let ix = -24; ix <= 24; ix += 1) {
-        const xm = ix * vs;
-        const radial = Math.hypot(xm / capRx, zm / capRz);
-        if (radial > 1.00) continue;
-
-        const ang = Math.atan2(zm, xm);
-        // Organic scalloped rim strictly >= capBaseY (0.0m floor) so hood/eyepatch wearables NEVER regress!
-        const frontArch = Math.max(0, (zm / capRz) * 0.018);
-        const scallop = Math.max(0, radial - 0.55) * (0.008 * (1 + Math.sin(ang * 5.0)) + 0.004 * (1 + Math.cos(ang * 3.0 + 0.6)));
-        const rimBotM = Math.max(0.0, frontArch + scallop * 0.65);
-        // Bell-curved organic mushroom crown silhouette (slightly steeper apex, gentle flaring eaves)
-        const domeTopM = capH * Math.pow(Math.max(0, 1.0 - radial * radial * 0.90), 0.58) + 0.005 * Math.cos(ang * 5.0) * radial;
-
-        if (dyM < rimBotM || dyM > domeTopM) continue;
-
-        const gx = cx + ix;
-        const gy = capBaseIY + iy;
-        const gz = cz + iz;
-        if (!grid.inBounds(gx, gy, gz)) continue;
-        // Never overwrite face/eye skin inside upper forehead
-        if (grid.isSolid(gx, gy, gz) && ((grid.get(gx, gy, gz) >>> 24) & 0xff) === skinId && gy < capBaseIY + 3) {
-          continue;
-        }
-
-        const distFromTop = domeTopM - dyM;
-        const distFromBot = dyM - rimBotM;
-        const isRim = radial >= 0.90 && distFromBot <= 0.015;
-        const isUnderGill = distFromBot <= 0.022 && radial >= 0.34 && !isRim;
-        const isCapShell = distFromTop <= 0.024 || isRim;
-        const isStemCore = radial <= 0.48 && distFromBot <= 0.045;
-
-        if (!isCapShell && !isUnderGill && !isStemCore) continue;
-
-        if (isStemCore && !isCapShell) {
-          // Solid fibrous mycelial neck-to-cap stipe union (guarantees 0 floating voxels!)
-          grid.set(gx, gy, gz, gillShade, 'timber');
-        } else if (isUnderGill) {
-          // 20-blade radial under-cap gill lamellae with bioluminescent spore grooves!
-          const gillWave = Math.cos(ang * 20.0);
-          if (gillWave > 0.25) {
-            grid.set(gx, gy, gz, gillCream, 'ashlar');
-          } else if (gillWave < -0.50) {
-            grid.set(gx, gy, gz, sporeCyan, 'glaze_gem');
-          } else {
-            grid.set(gx, gy, gz, gillShade, 'timber');
-          }
-        } else {
-          // Outer bioluminescent spotted cap dome
-          let hitGlow = 0;
-          let hitAmber = false;
-          for (let s = 0; s < spotCenters.length; s += 1) {
-            const sc = spotCenters[s];
-            const d2 = (xm - sc.x) ** 2 + (dyM - sc.y) ** 2 + (zm - sc.z) ** 2;
-            if (d2 <= sc.r * sc.r) {
-              hitGlow = d2 <= sc.rCore * sc.rCore ? 2 : 1;
-              hitAmber = sc.amber;
-              break;
-            }
-          }
-
-          if (hitGlow === 2) {
-            grid.set(gx, gy, gz, hitAmber ? 0xfde68a : sporeBright, 'glaze_gem');
-          } else if (hitGlow === 1) {
-            grid.set(gx, gy, gz, hitAmber ? sporeAmber : sporeCyan, 'glaze_gem');
-          } else if (isRim) {
-            const rimGlow = Math.cos(ang * 10.0) > 0.65;
-            grid.set(gx, gy, gz, rimGlow ? sporeCyan : capRim, rimGlow ? 'glaze_gem' : 'foliage');
-          } else {
-            // Smooth radial gradient from deep twilight-indigo apex to teal-moss rim
-            const mossPatch = Math.sin(ang * 3.0 + radial * 4.5) > 0.55 && radial > 0.52;
-            const col = mossPatch
-              ? capMoss
-              : radial > 0.72
-                ? capTeal
-                : radial > 0.42
-                  ? capMid
-                  : capDeep;
-            grid.set(gx, gy, gz, col, mossPatch ? 'foliage' : 'timber');
-          }
-        }
-      }
-    }
-  }
-
-  // 3. Secondary layered shelf-cap tier fused solidly onto upper-left rear slope (authentic multi-layered fungal crown!)
-  const shelfCxM = -0.105;
-  const shelfCzM = -0.065;
-  const shelfBaseY = capBaseIY + 8;
-  const shelfRx = 0.088;
-  const shelfRz = 0.078;
-  const shelfH = 0.048;
-  for (let iy = 0; iy <= Math.round(shelfH / vs); iy += 1) {
-    const dyM = iy * vs;
-    const t = Math.min(1, dyM / shelfH);
-    const rScale = Math.sqrt(Math.max(0.05, 1 - t * t * 0.92));
-    for (let iz = -9; iz <= 9; iz += 1) {
-      const zm = iz * vs;
-      for (let ix = -9; ix <= 9; ix += 1) {
-        const xm = ix * vs;
-        const r2 = (xm / (shelfRx * rScale)) ** 2 + (zm / (shelfRz * rScale)) ** 2;
-        if (r2 > 1.0) continue;
-        const gx = Math.round(cx + (shelfCxM + xm) / vs);
-        const gy = shelfBaseY + iy;
-        const gz = Math.round(cz + (shelfCzM + zm) / vs);
-        if (!grid.inBounds(gx, gy, gz)) continue;
-        if (iy === 0 && r2 > 0.25) {
-          const gill = Math.cos(Math.atan2(zm, xm) * 12) > 0;
-          grid.set(gx, gy, gz, gill ? gillCream : sporeCyan, gill ? 'ashlar' : 'glaze_gem');
-        } else {
-          const isSpot = r2 < 0.14 && iy >= 3;
-          const isRim = r2 > 0.78 && iy <= 1;
-          grid.set(
-            gx,
-            gy,
-            gz,
-            isSpot ? sporeBright : isRim ? sporeAmber : (iy <= 2 ? capTeal : capMid),
-            isSpot || isRim ? 'glaze_gem' : 'foliage'
-          );
-        }
-      }
-    }
-  }
-
-  // 4. Recolor fungal ear-frills to canonical organic bark/ashlar/emissive_rune & root solidly into temples
-  const earY = Math.round((lm.chinY + headH * 0.46) / vs);
-  for (let y = earY - 4; y <= earY + 5; y += 1) {
-    for (let z = cz - 5; z <= cz + 4; z += 1) {
-      for (const sgn of [-1, 1]) {
-        for (let ox = 9; ox <= 17; ox += 1) {
-          const gx = cx + sgn * ox;
-          if (!grid.inBounds(gx, y, z)) continue;
-          const v = grid.get(gx, y, z);
-          if (!v) continue;
-          const mid = (v >>> 24) & 0xff;
-          if (mid === clothId) {
-            grid.set(gx, y, z, ox >= 13 ? capRim : gillCream, ox >= 13 ? 'foliage' : 'ashlar');
-          }
-        }
-      }
-    }
-  }
-}
-
 function refineMycelialLimbsTunicAndRootFeet(grid, lm, opts) {
   const cx = Math.floor(grid.dimX / 2);
   const cz = Math.floor(grid.dimZ / 2);
@@ -673,23 +423,23 @@ function refineMycelialLimbsTunicAndRootFeet(grid, lm, opts) {
 }
 
 function sculptSporelightMyconidSpeciesParts(brush, lm, opts = {}) {
-  const baseMeta = sculptMyconidGillCapParts(brush, lm, opts);
   const grid = opts.grid;
-  if (!grid) return baseMeta;
+  if (!grid) return sculptMyconidGillCapParts(brush, lm, opts);
 
-  // Register canonical organic fungal/botanical material slots (foliage, timber, ashlar)
+  // Register canonical organic fungal/botanical material slots BEFORE modular cap/frill/spore sculpt
   registerExtraMaterialSlots(grid, ['foliage', 'timber', 'ashlar']);
 
   // 1. Authentic mycelial face shading + mirror-symmetric LOD0/LOD1 bioluminescent eyes
-  const em = refineMyconidFaceAndBiolumEyes(grid, lm, opts.eyeIrisHex ?? 0x2dd4bf, opts.skinToneHex ?? 0xc6bde0);
+  refineMyconidFaceAndBiolumEyes(grid, lm, opts.eyeIrisHex ?? 0x2dd4bf, opts.skinToneHex ?? 0xc6bde0);
 
-  // 2. Multi-layered organic spotted mushroom cap crown + 20-blade radial under-cap gills (0 floating voxels!)
-  sculptOrganicMultiLayerMushroomCap(grid, lm, em, opts);
-
-  // 3. Fibrous mycelial bark/moss neck & limbs + botanical tunic + grounded root-feet (minY === 0)
+  // 2. Fibrous mycelial bark/moss neck & limbs + botanical tunic + grounded root-feet (minY === 0)
   refineMycelialLimbsTunicAndRootFeet(grid, lm, opts);
 
-  // 4. 100% canonical semantic materials (0 matte_voxel, 0 undeclared keys)
+  // 3. Delegate multi-layered mushroom gill cap, ear frills & shoulder spores directly to myconid_kin_parts.js
+  //    (zero subsequent clearing or recoloring!)
+  const baseMeta = sculptMyconidGillCapParts(brush, lm, { ...opts, grid });
+
+  // 4. 100% canonical semantic materials (remaps keys in place, preserves packed cell IDs)
   canonicalizeGridMaterials(grid);
   return { ...baseMeta, floatingAccentParts: [] };
 }

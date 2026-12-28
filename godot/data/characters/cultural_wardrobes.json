@@ -342,8 +342,9 @@
       "compatibleRigProfiles": ["*"],
       "excludedTraits": [],
       "pieces": [
-        { "garmentId": "c11_wda_dwf_thick_forge_apron", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c7_wzone_forge_heatguard_shirt", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 3 },
         { "garmentId": "c5_wrd_lower_wrapped_puttee_artisan_trousers", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c11_wda_dwf_thick_forge_apron", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 3 },
         { "garmentId": "shoe_dwarf_steeltoe_riveted_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
       ]
     },
@@ -359,7 +360,7 @@
       "pieces": [
         { "garmentId": "c5_wrd_upper_pauldron_belted_adventurer_doublet", "hostSlot": "upper_outfit", "mountSlots": ["armor_chest"], "layer": 3 },
         { "garmentId": "c5_wrd_lower_buckled_knee_riding_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
-        { "garmentId": "c6_rc_hem_trimmed_tabard", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c6_rc_hem_trimmed_tabard", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 3 },
         { "garmentId": "c2_ward_shoe_morningstar_buckled_cavalier_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
         { "garmentId": "cloak_maritime_watch_short_oilcape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
       ]

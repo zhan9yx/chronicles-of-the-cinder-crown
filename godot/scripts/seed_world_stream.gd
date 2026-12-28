@@ -22,6 +22,10 @@ const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
 const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
 const MasterplanLoaderScript = preload("res://scripts/v5_capital_masterplan_loader.gd")
+const StreamingGovernorScript = preload("res://scripts/performance/streaming_governor.gd")
+
+const POSTROAD_MAX_CHUNKS_PER_FRAME: int = 2
+const POSTROAD_FRAME_BUDGET_MS: float = 2.5
 
 const COPLANAR_TERRACE_LIFT_M: float = 0.025
 ## Visual wearing course above the solved, walkable datum. The relief mesh and
@@ -145,6 +149,12 @@ var _v6_street_relief_mat: ShaderMaterial = null
 var _live_urban_street_relief_metrics: Dictionary = {}
 var _live_postroad_relief_metrics: Dictionary = {}
 var _last_postroad_focus_xz: Vector2 = Vector2(1e9, 1e9)
+var _postroad_pending_enter_count: int = 0
+var _postroad_builds_last_frame: int = 0
+var _postroad_deferred_total: int = 0
+var _streaming_governor: SeedStreamingGovernor = null
+var _regional_stream_ref: Node = null
+var _suppressed_regional_roads: Dictionary = {} # instance_id -> MeshInstance3D
 
 const V05_LOCKED_LANDMARK_IDS: Array[String] = [
 	"L05",
@@ -237,6 +247,8 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_borders_root = null
 	_border_collision_body = null
 	_street_relief_root = null
+	_restore_all_suppressed_regional_roads()
+	_regional_stream_ref = null
 	_postroad_relief_root = null
 	_postroad_chunks.clear()
 	_postroad_chunk_index.clear()
@@ -245,6 +257,9 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_live_urban_street_relief_metrics.clear()
 	_live_postroad_relief_metrics.clear()
 	_last_postroad_focus_xz = Vector2(1e9, 1e9)
+	_postroad_pending_enter_count = 0
+	_postroad_builds_last_frame = 0
+	_postroad_deferred_total = 0
 
 	_terraces_cache.clear()
 	_connectors_cache.clear()
@@ -527,6 +542,43 @@ func get_postroad_capital_bounds() -> Array:
 
 func ensure_postroad_relief_around(world_pos: Vector3, radius_m: float = 240.0) -> Dictionary:
 	return _update_wilderness_postroad_relief_streaming(world_pos, true, radius_m)
+
+
+func set_streaming_governor(governor: SeedStreamingGovernor) -> void:
+	_streaming_governor = governor
+	if _streaming_governor != null:
+		_streaming_governor.set_quality_tier(_active_quality_tier)
+
+
+func get_streaming_governor() -> SeedStreamingGovernor:
+	return _ensure_streaming_governor()
+
+
+func _ensure_streaming_governor() -> SeedStreamingGovernor:
+	if _streaming_governor == null:
+		_streaming_governor = StreamingGovernorScript.new()
+		_streaming_governor.configure(_active_quality_tier)
+	return _streaming_governor
+
+
+func bind_regional_stream(regional_stream: Node) -> void:
+	if _regional_stream_ref != regional_stream:
+		_restore_all_suppressed_regional_roads()
+	_regional_stream_ref = regional_stream if (regional_stream != null and is_instance_valid(regional_stream)) else null
+
+
+func get_postroad_streaming_telemetry() -> Dictionary:
+	return {
+		"active_chunks": _postroad_chunks.size(),
+		"indexed_chunks": _postroad_chunk_index.size(),
+		"pending_enter_chunks": _postroad_pending_enter_count,
+		"builds_last_frame": _postroad_builds_last_frame,
+		"deferred_total": _postroad_deferred_total,
+		"suppressed_regional_flat_roads": _suppressed_regional_roads.size(),
+		"max_chunks_per_frame": POSTROAD_MAX_CHUNKS_PER_FRAME,
+		"frame_budget_ms": POSTROAD_FRAME_BUDGET_MS,
+		"governor": _ensure_streaming_governor().get_frame_budget_status(),
+	}
 
 
 func get_streaming_metrics() -> Dictionary:
@@ -1188,11 +1240,14 @@ func update_around(player_pos: Vector3, quality_tier: String = "", delta: float 
 
 
 func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -> void:
+	var tier_changed: bool = false
 	if not quality_tier.strip_edges().is_empty() and quality_tier != _active_quality_tier:
 		_apply_quality_tier(quality_tier)
+		_ensure_streaming_governor().set_quality_tier(_active_quality_tier)
+		tier_changed = true
 
 	if _hlod != null and is_instance_valid(_hlod):
-		_hlod.update_for_camera(camera_pos)
+		_hlod.update_for_camera(camera_pos, tier_changed or delta <= 0.0)
 		for landmark_id: String in _landmarks_map:
 			var lm: Dictionary = _landmarks_map[landmark_id]
 			var lpos: Vector3 = lm["pos"]
@@ -5873,11 +5928,79 @@ func _index_wilderness_postroad_chunks() -> void:
 	add_child(_postroad_relief_root)
 
 
+func _resolve_regional_stream_node() -> Node:
+	if _regional_stream_ref != null and is_instance_valid(_regional_stream_ref):
+		return _regional_stream_ref
+	var p: Node = get_parent()
+	if p != null and is_instance_valid(p):
+		var sibling: Node = p.get_node_or_null("RegionalStream")
+		if sibling != null and is_instance_valid(sibling):
+			_regional_stream_ref = sibling
+			return _regional_stream_ref
+	return null
+
+
+func _restore_all_suppressed_regional_roads() -> void:
+	for iid_v: Variant in _suppressed_regional_roads.keys():
+		var road_v: Variant = _suppressed_regional_roads[iid_v]
+		if road_v is MeshInstance3D and is_instance_valid(road_v):
+			(road_v as MeshInstance3D).visible = true
+	_suppressed_regional_roads.clear()
+
+
+func _deduplicate_regional_flat_roads() -> void:
+	var reg: Node = _resolve_regional_stream_node()
+	if reg == null or not is_instance_valid(reg):
+		if not _suppressed_regional_roads.is_empty():
+			_restore_all_suppressed_regional_roads()
+		return
+	var groups_v: Variant = reg.get("_groups")
+	if not (groups_v is Dictionary):
+		return
+	var groups: Dictionary = groups_v as Dictionary
+	var desired_suppressed: Dictionary = {}
+	for g_v: Variant in groups.values():
+		if not (g_v is Dictionary):
+			continue
+		var grp: Dictionary = g_v as Dictionary
+		if str(grp.get("kind", "")) != "road":
+			continue
+		var surf_v: Variant = grp.get("surface", null)
+		if not (surf_v is MeshInstance3D) or not is_instance_valid(surf_v):
+			continue
+		var flat_mesh: MeshInstance3D = surf_v as MeshInstance3D
+		var route_id: String = str(flat_mesh.get_meta("route", ""))
+		var gmid: Vector2 = grp.get("mid", Vector2.ZERO) as Vector2
+		var overlaps_relief: bool = false
+		for rec_v: Variant in _postroad_chunks.values():
+			var rec: Dictionary = rec_v as Dictionary
+			var r_id: String = str(rec.get("road_id", ""))
+			if not route_id.is_empty() and not r_id.is_empty() and route_id != r_id:
+				continue
+			var cmid: Vector2 = rec["mid_xz"] as Vector2
+			var reach: float = float(rec["half_len"]) + 28.0
+			if gmid.distance_squared_to(cmid) <= reach * reach:
+				overlaps_relief = true
+				break
+		if overlaps_relief:
+			var fid: int = flat_mesh.get_instance_id()
+			desired_suppressed[fid] = flat_mesh
+			if flat_mesh.visible:
+				flat_mesh.visible = false
+	for prev_id_v: Variant in _suppressed_regional_roads.keys():
+		if not desired_suppressed.has(prev_id_v):
+			var prev_v: Variant = _suppressed_regional_roads[prev_id_v]
+			if prev_v is MeshInstance3D and is_instance_valid(prev_v):
+				(prev_v as MeshInstance3D).visible = true
+	_suppressed_regional_roads = desired_suppressed
+
+
 func _update_wilderness_postroad_relief_streaming(
 	camera_pos: Vector3,
 	force: bool = false,
 	radius_m: float = 240.0
 ) -> Dictionary:
+	_postroad_builds_last_frame = 0
 	if _postroad_relief_root == null or not is_instance_valid(_postroad_relief_root):
 		return _live_postroad_relief_metrics
 	if _postroad_chunk_index.is_empty():
@@ -5887,10 +6010,12 @@ func _update_wilderness_postroad_relief_streaming(
 		return _live_postroad_relief_metrics
 
 	var focus_xz := Vector2(camera_pos.x, camera_pos.z)
-	if (not force) and focus_xz.distance_squared_to(_last_postroad_focus_xz) < 24.0 * 24.0:
+	if (not force) and _postroad_pending_enter_count == 0 and focus_xz.distance_squared_to(_last_postroad_focus_xz) < 24.0 * 24.0:
 		return _live_postroad_relief_metrics
-	_last_postroad_focus_xz = focus_xz
 
+	var t0_usec: int = Time.get_ticks_usec()
+	var gov: SeedStreamingGovernor = _ensure_streaming_governor()
+	var gov_state: Dictionary = gov.get_throttle_state()
 	var mat: ShaderMaterial = _ensure_v6_street_relief_material()
 	var sample_cb := Callable(self, "_sample_wilderness_postroad_terrain_y")
 	var leave_pad: float = 140.0
@@ -5902,7 +6027,8 @@ func _update_wilderness_postroad_relief_streaming(
 		var rec: Dictionary = _postroad_chunks[ckey_v] as Dictionary
 		var mid: Vector2 = rec["mid_xz"] as Vector2
 		var hl: float = float(rec["half_len"])
-		if focus_xz.distance_to(mid) > radius_m + hl + leave_pad:
+		var evict_r: float = radius_m + hl + leave_pad
+		if focus_xz.distance_squared_to(mid) > evict_r * evict_r:
 			evict_keys.append(ckey)
 	for ckey: String in evict_keys:
 		var rec: Dictionary = _postroad_chunks[ckey] as Dictionary
@@ -5913,21 +6039,58 @@ func _update_wilderness_postroad_relief_streaming(
 			node.free()
 		_postroad_chunks.erase(ckey)
 
-	# 2. Hydrate nearby wilderness post-road chunks strictly outside all 5 capital masterplan bounds
+	# 2. Gather entering chunks strictly outside all 5 capital bounds, nearest-first
+	var entering: Array[Dictionary] = []
 	for chunk: Dictionary in _postroad_chunk_index:
 		var ckey: String = str(chunk["key"])
 		if _postroad_chunks.has(ckey):
 			continue
 		var mid: Vector2 = chunk["mid_xz"] as Vector2
 		var hl: float = float(chunk["half_len"])
-		if focus_xz.distance_to(mid) > radius_m + hl:
+		var enter_r: float = radius_m + hl
+		var dist_sq: float = focus_xz.distance_squared_to(mid)
+		if dist_sq > enter_r * enter_r:
 			continue
+		entering.append({"chunk": chunk, "dist_sq": dist_sq})
+
+	entering.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["dist_sq"]) < float(b["dist_sq"])
+	)
+
+	# 3. Enforce SeedStreamingGovernor per-frame build cap to prevent >16.6ms spikes
+	var chunk_cap: int = entering.size()
+	var frame_budget_ms: float = POSTROAD_FRAME_BUDGET_MS
+	if not force:
+		var gov_promos: int = int(gov_state.get("max_promotions_per_frame", POSTROAD_MAX_CHUNKS_PER_FRAME))
+		chunk_cap = mini(POSTROAD_MAX_CHUNKS_PER_FRAME, maxi(1, gov_promos))
+		if not gov.is_priority_allowed_under_throttle(SeedStreamingGovernor.PRIORITY_VISIBLE_FOREGROUND):
+			chunk_cap = 0
+		var gov_eff_ms: float = float(gov_state.get("effective_cpu_budget_ms", POSTROAD_FRAME_BUDGET_MS))
+		frame_budget_ms = minf(POSTROAD_FRAME_BUDGET_MS, maxf(0.5, gov_eff_ms))
+
+	var built_now: int = 0
+	var deferred_now: int = 0
+	for item: Dictionary in entering:
+		if not force:
+			var elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
+			if built_now >= chunk_cap or (built_now > 0 and elapsed_ms >= frame_budget_ms):
+				deferred_now += 1
+				continue
+			if built_now > 0 and not gov.can_spend(SeedStreamingGovernor.PRIORITY_VISIBLE_FOREGROUND, 0.75):
+				deferred_now += 1
+				continue
+		var chunk: Dictionary = item["chunk"] as Dictionary
+		var ckey: String = str(chunk["key"])
+		var mid: Vector2 = chunk["mid_xz"] as Vector2
+		var hl: float = float(chunk["half_len"])
+		var b0_usec: int = Time.get_ticks_usec()
 		var built: Dictionary = StreetReliefBuilder.build_wilderness_postroad_relief_buffer(
 			chunk,
 			sample_cb,
 			_postroad_capital_bounds,
 			_postroad_exclusions
 		)
+		var build_ms: float = float(Time.get_ticks_usec() - b0_usec) / 1000.0
 		var buf: StreetReliefBuilder.V2ReliefBuffer = built["buffer"] as StreetReliefBuilder.V2ReliefBuffer
 		var m: Dictionary = built["metrics"] as Dictionary
 		if buf.idx.is_empty():
@@ -5951,12 +6114,28 @@ func _update_wilderness_postroad_relief_streaming(
 		_postroad_relief_root.add_child(mi)
 		_postroad_chunks[ckey] = {
 			"node": mi,
+			"road_id": str(chunk["road_id"]),
 			"mid_xz": mid,
 			"half_len": hl,
 			"metrics": m,
 		}
+		built_now += 1
+		if not force:
+			gov.record_spend(SeedStreamingGovernor.PRIORITY_VISIBLE_FOREGROUND, build_ms)
 
-	# 3. Recompute active streamed wilderness post-road metrics
+	_postroad_builds_last_frame = built_now
+	_postroad_pending_enter_count = deferred_now
+	if deferred_now > 0:
+		_postroad_deferred_total += deferred_now
+		gov.record_deferred()
+	else:
+		_last_postroad_focus_xz = focus_xz
+
+	# 4. Suppress overlapping flat SeedRegionalStream GradedRoad strips to avoid duplicate roads
+	if built_now > 0 or not evict_keys.is_empty() or not _suppressed_regional_roads.is_empty():
+		_deduplicate_regional_flat_roads()
+
+	# 5. Recompute active streamed wilderness post-road metrics
 	var active_totals: Dictionary = StreetReliefBuilder.empty_postroad_metrics()
 	for rec_v: Variant in _postroad_chunks.values():
 		var rec: Dictionary = rec_v as Dictionary

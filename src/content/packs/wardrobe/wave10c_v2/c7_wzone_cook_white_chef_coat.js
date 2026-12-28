@@ -36,9 +36,9 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: STEP,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R']),
+  requiredBones: Object.freeze(['spine', 'chest', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
   occludesBodyRegions: Object.freeze([]),
   preserveMask: KEEP_MASK,
   declaredOpenings: Object.freeze(['neck_window', 'sleeve.L', 'sleeve.R', 'waist_open']),
@@ -50,6 +50,52 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
+const HERO_TORSO_RINGS = Object.freeze([
+  [89, 0, 0.0, 15.9, 8.4, 9.7],
+  [94, 0, -0.1, 17.1, 8.9, 10.0],
+  [99, 0, -0.5, 15.4, 9.0, 8.7],
+  [104, 0, -0.6, 14.1, 8.6, 7.8],
+  [110, 0, -1.0, 14.7, 9.4, 8.1],
+  [117, 0, -1.3, 16.5, 10.4, 8.5],
+  [126, 0, -1.4, 18.7, 12.1, 9.5],
+  [134, 0, -1.5, 19.2, 12.0, 10.0],
+  [140, 0, -1.2, 18.6, 10.7, 9.1],
+  [144, 0, -1.3, 16.05, 8.8, 7.9],
+  [147, 0, -1.5, 10.3, 6.9, 6.0],
+  [150, 0, -1.8, 6.05, 4.8, 5.0],
+]);
+
+const HERO_ARM_RINGS = Object.freeze([
+  [97, 29.8, 2.9, 2.8, 3.3, 3.2],
+  [103, 28.9, 1.4, 3.4, 3.8, 3.7],
+  [108, 27.7, -0.3, 4.2, 5.0, 4.4],
+  [112, 26.7, -1.4, 4.1, 4.7, 4.7],
+  [120, 25.0, -2.1, 4.5, 5.1, 5.3],
+  [129, 23.1, -1.9, 5.1, 6.7, 5.5],
+  [136, 20.9, -1.3, 5.9, 6.5, 6.3],
+  [141, 19.5, -1.1, 5.2, 5.9, 5.6],
+  [143, 18.4, -1.5, 3.35, 3.9, 3.9],
+]);
+
+function sampleRings(rings, y) {
+  const cy = y + 0.5;
+  if (cy <= rings[0][0]) return rings[0];
+  if (cy >= rings[rings.length - 1][0]) return rings[rings.length - 1];
+  let idx = 0;
+  while (idx < rings.length - 2 && cy > rings[idx + 1][0]) idx += 1;
+  const a = rings[idx];
+  const b = rings[idx + 1];
+  const t = (cy - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [
+    cy,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+    a[3] + (b[3] - a[3]) * t,
+    a[4] + (b[4] - a[4]) * t,
+    a[5] + (b[5] - a[5]) * t,
+  ];
+}
+
 function chefPalette(cfg) {
   const s = cfg?.dyePalette && typeof cfg.dyePalette === 'object' ? cfg.dyePalette : {};
   const cotton = normalizeHexNumber(s.primary, 0xebe7de);
@@ -60,6 +106,9 @@ function chefPalette(cfg) {
     secondary: hexNumberToString(piping),
     accent: hexNumberToString(brass),
     metal: hexNumberToString(brass),
+    cotton,
+    piping,
+    brass,
     cottonRamp: [
       scaleLinearHex(cotton, 0.78),
       scaleLinearHex(cotton, 0.86),
@@ -83,58 +132,17 @@ function chefPalette(cfg) {
   };
 }
 
-function shadeBand(ramp, x, y, z) {
-  const u = Math.floor((x + 100) / 3);
-  const v = Math.floor((y + 100) / 4);
-  const w = Math.floor((z + 100) / 3);
-  const k = Math.abs((u * 17 + v * 31 + w * 13) ^ (v * 7));
-  return ramp[k % ramp.length];
-}
-
-function chefTorsoRadii(y) {
-  const stops = [
-    [94, 18.6, 10.6, 11.4],
-    [98, 17.6, 10.4, 10.8],
-    [104, 16.2, 9.6, 10.4],
-    [110, 17.0, 10.4, 10.6],
-    [116, 18.4, 11.2, 11.4],
-    [122, 19.6, 11.8, 12.2],
-    [126, 20.6, 12.6, 12.6],
-    [132, 20.0, 12.4, 12.6],
-    [138, 18.8, 11.8, 12.2],
-    [142, 18.6, 10.8, 11.8],
-    [145, 14.8, 8.6, 10.0],
-    [148, 10.6, 7.6, 9.6],
-  ];
-  if (y <= stops[0][0]) return { rx: stops[0][1], rzF: stops[0][2], rzB: stops[0][3] };
-  if (y >= stops[stops.length - 1][0]) {
-    const l = stops[stops.length - 1];
-    return { rx: l[1], rzF: l[2], rzB: l[3] };
-  }
-  for (let i = 0; i < stops.length - 1; i += 1) {
-    const a = stops[i];
-    const b = stops[i + 1];
-    if (y >= a[0] && y <= b[0]) {
-      const t = (y - a[0]) / (b[0] - a[0]);
-      return {
-        rx: a[1] + (b[1] - a[1]) * t,
-        rzF: a[2] + (b[2] - a[2]) * t,
-        rzB: a[3] + (b[3] - a[3]) * t,
-      };
-    }
-  }
-  return { rx: 19.0, rzF: 11.5, rzB: 11.5 };
-}
-
-function seMetric(dx, dz, rx, rz, p = 2.8) {
-  return (Math.abs(dx) / rx) ** p + (Math.abs(dz) / rz) ** p;
+function cottonWeave(hex, x, y, z, amp = 0.045) {
+  const h = (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 9;
+  const micro = 1 + ((h - 4) / 4) * amp;
+  const fold = 1 + 0.025 * Math.sin(x * 0.45 + y * 0.16);
+  return scaleLinearHex(hex, micro * fold) & 0xffffff;
 }
 
 function boneRegion(bone, z) {
-  if (bone === 'pelvis') return 'PELVIS';
   if (bone === 'spine') return 'ABDOMEN';
-  if (bone === 'upperArm.L' || bone === 'shoulder.L') return 'UPPER_ARM_L';
-  if (bone === 'upperArm.R' || bone === 'shoulder.R') return 'UPPER_ARM_R';
+  if (bone === 'upperArm.L') return 'UPPER_ARM_L';
+  if (bone === 'upperArm.R') return 'UPPER_ARM_R';
   if (bone === 'forearm.L') return 'FOREARM_L';
   if (bone === 'forearm.R') return 'FOREARM_R';
   return z >= -1 ? 'CHEST' : 'BACK';
@@ -151,133 +159,244 @@ function sculptChefCoat(pal) {
       x: ix,
       y: iy,
       z: iz,
-      color: color >>> 0,
+      color: (color & 0xffffff) >>> 0,
       material,
       bone,
       region: boneRegion(bone, iz),
     });
   };
 
+  // 1) Crisp ivory double-breasted cotton chef coat (y = 95..148)
+  const torsoPow = 2.4;
   for (let y = 95; y <= 148; y += 1) {
-    const r = chefTorsoRadii(y);
+    const [, , cz, bodyRx, bodyFront, bodyBack] = sampleRings(HERO_TORSO_RINGS, y);
     const bone = y <= 115 ? 'spine' : 'chest';
-    const wall = 2.0;
     const isCollar = y >= 145;
-    const cz = isCollar ? -2.0 : -0.5;
+    const isLowerHem = y <= 98;
 
-    for (let z = -17; z <= 17; z += 1) {
-      const dz = z - cz;
-      const rz = dz >= 0 ? r.rzF : r.rzB;
-      for (let x = -23; x <= 22; x += 1) {
+    let clearX = 1.15;
+    let clearF = 1.35;
+    let clearB = 1.38;
+    let wall = 1.12;
+
+    if (isLowerHem) {
+      clearX = 1.30;
+      clearF = 1.50;
+      clearB = 1.62;
+      wall = 1.12;
+    } else if (y <= 115) {
+      clearX = 1.38;
+      clearF = 1.42;
+      clearB = 1.44;
+      wall = 1.12;
+    } else if (y <= 128) {
+      clearX = 1.12;
+      clearF = 1.42;
+      clearB = 1.44;
+      wall = 1.14;
+    } else if (y <= 139) {
+      clearX = 1.02;
+      clearF = 1.08;
+      clearB = 1.14;
+      wall = 1.12;
+    } else if (y <= 144) {
+      clearX = 1.00;
+      clearF = 1.02;
+      clearB = 1.08;
+      wall = 1.12;
+    } else {
+      // Standing mandarin collar (y = 145..148)
+      clearX = 1.08;
+      clearF = 1.05;
+      clearB = 1.18;
+      wall = 1.20;
+    }
+
+    const inRx = Math.max(bodyRx + clearX, isLowerHem ? 18.4 : 0);
+    const inFront = bodyFront + clearF;
+    const inBack = bodyBack + clearB;
+
+    const zLo = Math.floor(cz - inBack - wall - 6);
+    const zHi = Math.ceil(cz + inFront + wall + 5);
+    const xLo = Math.floor(-inRx - wall - 3);
+    const xHi = Math.ceil(inRx + wall + 3);
+
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = z + 0.5 - cz;
+      for (let x = xLo; x <= xHi; x += 1) {
         const dx = x + 0.5;
-        if (seMetric(dx, dz, r.rx, rz, 2.8) < 1.0) continue;
-        if (seMetric(dx, dz, r.rx + wall, rz + wall, 2.8) > 1.0) continue;
+        const ax = Math.abs(dx);
+        const spineW = Math.max(0, 1 - (ax / 18.0) ** 2);
+        const spineBackW = Math.max(0.70, 1 - (ax / 28.0) ** 2);
+        const chestW = Math.max(0, 1 - (ax / 15.5) ** 2);
 
-        if (isCollar && z > -1 && Math.abs(dx) < 2.8) continue;
-        if (y >= 112 && y <= 145 && Math.abs(dx) >= 16.0 && z >= -10 && z <= 7) continue;
+        const isMidBelly = y >= 99 && y <= 107;
+        const bellyBoostF = y <= 115
+          ? (isMidBelly ? 3.45 : (isLowerHem ? 1.65 : 2.30)) * spineW
+          : (y <= 125 ? 1.50 * chestW : 0);
+        const backBoostB = isLowerHem
+          ? (3.45 + (98 - y) * 0.08) * spineBackW
+          : (y <= 115
+            ? (y <= 103 ? 3.10 : 2.40) * spineBackW
+            : (y <= 132 ? 1.50 * chestW : (y <= 139 ? 0.85 * chestW : 0)));
 
-        const isHemPipe = y <= 96;
-        const isCollarPipe = y === 148 || (isCollar && z > -2 && Math.abs(Math.abs(dx) - 3.0) <= 0.8);
-        const isFrontOverlap = z > 8 && y >= 100 && y <= 144 && Math.abs(dx - 2.5) <= 0.9;
-        const isPocketTop = z > 8 && y === 131 && dx >= -11 && dx <= -5;
-        const isPocketPatch = z > 8 && y >= 125 && y <= 130 && dx >= -11 && dx <= -5;
-        const isBackBelt = z < -9 && y >= 108 && y <= 110 && Math.abs(dx) <= 10;
+        const effInX = (isLowerHem && dz < -4.0) ? Math.max(inRx + 1.45, 19.9) : (y >= 99 && y <= 103 && dz < -4.0 ? inRx + 0.55 : inRx);
+        const effOutX = effInX + wall;
+        const effInF = inFront + bellyBoostF;
+        const effOutF = effInF + wall;
+        const effInB = inBack + backBoostB;
+        const effOutB = effInB + wall;
 
-        if (isHemPipe || isCollarPipe || isFrontOverlap || isPocketTop) {
-          add(x, y, z, shadeBand(pal.pipingRamp, x, y, z), 'silk', bone);
+        const rOutZ = dz >= 0 ? effOutF : effOutB;
+        const rInZ = dz >= 0 ? effInF : effInB;
+        const nzO = Math.abs(dz) / rOutZ;
+        if (nzO > 1.0) continue;
+        const nzI = Math.abs(dz) / rInZ;
+
+        if ((ax / effOutX) ** torsoPow + nzO ** torsoPow > 1.0) continue;
+        if ((ax / effInX) ** torsoPow + nzI ** torsoPow < 1.0) continue;
+
+        // Open throat notch at mandarin collar
+        if (y >= 143 && ax < 7.2 && dz > -6.0 && dz < 4.5) continue;
+        if (isCollar && dz > 1.8 && ax < 3.6) continue;
+        if (y >= 146 && ax > 10.5) continue;
+
+        // Widened armholes & waist arm channels (clearing hanging & swinging arms across all races/poses)
+        if (y >= 116 && y <= 145) {
+          const armArch = Math.max(0, 1 - Math.abs(y - 132) / 15);
+          const zLoArm = -7.0 - armArch * 1.4;
+          const zHiArm = 6.8 + armArch * 1.6;
+          const maxChestSideX = y <= 122 ? 15.6 : (y >= 143 ? 13.8 : bodyRx - 2.6);
+          if (ax > maxChestSideX && dz > zLoArm && dz < zHiArm) continue;
+        }
+        if (y >= 98 && y <= 115 && ax > 15.2 && dz > -6.5 && dz < 4.5) continue;
+        if (isLowerHem && ax > 14.8 && dz > -7.5 && dz < 5.5) continue;
+        // Rear tail vent keyhole (y <= 96)
+        if (y <= 96 && dz < -4.0 && ax < 4.4) continue;
+
+        const isHemPipe = y <= 96 || (y <= 96 && dz < -4 && ax < 5.3);
+        const isCollarPipe = y === 148 || (isCollar && dz > 0 && Math.abs(ax - 3.8) <= 0.9);
+        const isFrontOverlap = dz > 5.5 && y >= 100 && y <= 144 && Math.abs(dx - 2.4) <= 0.95;
+        const isBrassBtn = dz > 6.5 && y >= 106 && y <= 138 && (y % 6 === 2) && Math.abs(ax - 4.4) <= 0.95;
+        const isPocketTop = dz > 6.0 && y === 131 && dx >= -11 && dx <= -5;
+        const isPocketPatch = dz > 6.0 && y >= 125 && y <= 130 && dx >= -11 && dx <= -5;
+        const isBackBelt = dz < -7.0 && y >= 108 && y <= 110 && ax <= 10.0;
+
+        if (isBrassBtn) {
+          add(x, y, z, cottonWeave(pal.brass, x, y, z, 0.04), 'brass', bone);
+        } else if (isHemPipe || isCollarPipe || isFrontOverlap || isPocketTop) {
+          add(x, y, z, cottonWeave(pal.piping, x, y, z, 0.05), 'silk', bone);
         } else if (isBackBelt) {
-          const isBackBtn = Math.abs(Math.abs(dx) - 7) <= 0.8 && y === 109;
-          add(x, y, z, isBackBtn ? shadeBand(pal.brassRamp, x, y, z) : shadeBand(pal.pipingRamp, x, y, z), isBackBtn ? 'brass' : 'silk', bone);
-        } else if (isPocketPatch && dx === -8 && y === 128) {
+          const isBackBtn = Math.abs(ax - 7.0) <= 0.9 && y === 109;
+          add(x, y, z, cottonWeave(isBackBtn ? pal.brass : pal.piping, x, y, z, 0.04), isBackBtn ? 'brass' : 'silk', bone);
+        } else if (isPocketPatch && Math.abs(dx + 8) <= 0.8 && y === 128) {
           add(x, y, z, pal.badge, 'silk', bone);
         } else {
-          add(x, y, z, shadeBand(pal.cottonRamp, x, y, z), 'fabric', bone);
+          add(x, y, z, cottonWeave(isPocketPatch ? pal.cottonRamp[2] : pal.cotton, x, y, z, 0.048), 'fabric', bone);
         }
       }
     }
   }
 
-  // Welded collar base ring at y=145 connecting mandarin collar to shoulder yoke
-  for (let z = -14; z <= 9; z += 1) {
-    for (let x = -17; x <= 16; x += 1) {
-      const dx = x + 0.5;
-      const dz = z + 1.5;
-      const d = Math.hypot(dx / 12.2, dz / 8.8);
-      if (d >= 1.10 && d <= 1.28 && !(z > -1 && Math.abs(dx) < 2.8)) {
-        add(x, 145, z, shadeBand(pal.cottonRamp, x, 145, z), 'fabric', 'chest');
-      }
-    }
-  }
+  // 2) Rolled elbow-length chef sleeves (`upperArm.L/R` y = 117..139) & turned wrist cuffs (`forearm.L/R` y = 104..112)
+  const armPow = 2.25;
+  for (const sgn of [-1, 1]) {
+    const uaBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const faBone = sgn < 0 ? 'forearm.L' : 'forearm.R';
 
-  // Twin double-breasted brass button columns & raised overlap seam
-  for (let y = 104; y <= 140; y += 1) {
-    const r = chefTorsoRadii(y);
-    const bone = y <= 115 ? 'spine' : 'chest';
-    const zSurf = Math.ceil(r.rzF + 1.8);
-    if (y >= 108 && y <= 138 && y % 6 === 2) {
-      for (const bx of [-4, 4]) {
-        add(bx, y, zSurf, shadeBand(pal.brassRamp, bx, y, zSurf), 'brass', bone);
-        add(bx, y, zSurf - 1, shadeBand(pal.brassRamp, bx, y, zSurf - 1), 'brass', bone);
-      }
-    }
-    if (y >= 102 && y <= 142) {
-      add(2, y, zSurf - 1, shadeBand(pal.pipingRamp, 2, y, zSurf), 'silk', bone);
-    }
-  }
+    for (let y = 117; y <= 139; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const [, , torsoCz, torsoRx, torsoFront, torsoBack] = sampleRings(HERO_TORSO_RINGS, y);
+      const cx = armCxR * sgn;
+      const cz = armCz;
 
-  // Rolled elbow-length chef sleeves strictly outside arm envelope
-  for (const side of [-1, 1]) {
-    const armBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
-    const forearmBone = side < 0 ? 'forearm.L' : 'forearm.R';
-    for (let y = 119; y <= 141; y += 1) {
-      const f = (141 - y) / 22;
-      const sx = side < 0 ? (-22.5 - (141 - y) * 0.16) : (21.5 + (141 - y) * 0.16);
-      const sz = -1.9;
-      const isRoll = y <= 122;
-      const rxIn = y >= 134 ? 6.0 : 5.6;
-      const rzIn = y >= 134 ? 8.4 : 7.8;
-      const rxOut = rxIn + (isRoll ? 2.2 : 1.7);
-      const rzOut = rzIn + (isRoll ? 2.2 : 1.7);
-      for (let z = -12; z <= 10; z += 1) {
-        for (let x = -36; x <= 35; x += 1) {
-          if (side < 0 && x > -21) continue;
-          if (side > 0 && x < 20) continue;
-          const dx = x - sx;
-          const dz = z - sz;
-          if (seMetric(dx, dz, rxIn, rzIn, 2.2) < 1.0) continue;
-          if (seMetric(dx, dz, rxOut, rzOut, 2.2) > 1.0) continue;
+      const isRoll = y <= 121;
+      const elbowEase = y <= 122 ? (123 - y) * 0.14 : 0;
+      const rollBump = isRoll ? 0.35 : 0;
+      const inRxLatBase = armRx + 2.02 + elbowEase * 0.35 + rollBump * 0.3;
+      const inRxLatRear = armRx + 2.38 + elbowEase + rollBump * 0.3;
+      const inRxMed = armRx + 0.98;
+      const inFront = armFront + 0.92 + rollBump * 0.25;
+      const inBackBase = armBack + 1.62 + rollBump * 0.25;
+      const inBackOuter = armBack + 2.08 + elbowEase * 0.45 + rollBump * 0.25;
+      const wall = isRoll ? 1.24 : 1.08;
 
-          if (y === 122) {
-            add(x, y, z, shadeBand(pal.pipingRamp, x, y, z), 'silk', armBone);
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+
+          const worldAbsX = Math.abs(x + 0.5);
+          const torsoDz = z + 0.5 - torsoCz;
+          const torsoRz = torsoDz >= 0 ? torsoFront : torsoBack;
+          if ((worldAbsX / (torsoRx + 2.6)) ** torsoPow + (Math.abs(torsoDz) / (torsoRz + 2.4)) ** torsoPow < 1.0) continue;
+          if (dx * sgn < -armRx * 0.4 && worldAbsX < 21.8) continue;
+          if (y >= 117 && y <= 139 && worldAbsX < torsoRx + 2.2 && Math.abs(torsoDz) < torsoRz + 1.6) continue;
+          if (y >= 138 && dz > 3.5 && worldAbsX < 22.0) continue;
+
+          if (y === 121) {
+            add(x, y, z, cottonWeave(pal.piping, x, y, z, 0.04), 'silk', uaBone);
           } else if (isRoll) {
-            add(x, y, z, pal.cottonRamp[0], 'fabric', armBone);
+            add(x, y, z, cottonWeave(pal.cottonRamp[1], x, y, z, 0.04), 'fabric', uaBone);
           } else {
-            add(x, y, z, shadeBand(pal.cottonRamp, x, y, z), 'fabric', armBone);
+            add(x, y, z, cottonWeave(pal.cotton, x, y, z, 0.048), 'fabric', uaBone);
           }
         }
       }
     }
-    const bx = side < 0 ? -19 : 18;
-    for (let z = 5; z <= 6; z += 1) {
-      add(bx + side, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
-      add(bx, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
-      add(bx - side, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
-      add(bx - side * 2, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
-      add(bx - side * 3, 141, z, pal.cottonRamp[1], 'fabric', 'chest');
-    }
 
-    // Crisp turned-up chef wrist cuffs (forearm.L / forearm.R, y=95..100)
-    const fx = side < 0 ? -28.5 : 27.5;
-    const fz = 0.0;
-    for (let y = 95; y <= 100; y += 1) {
-      for (let z = -9; z <= 9; z += 1) {
-        for (let x = Math.floor(fx - 8); x <= Math.ceil(fx + 8); x += 1) {
-          const dx = x - fx;
-          const dz = z - fz;
-          if (seMetric(dx, dz, 5.8, 7.2, 2.4) < 1.0) continue;
-          if (seMetric(dx, dz, 7.4, 8.8, 2.4) > 1.0) continue;
-          const isTrim = y === 95 || y === 100;
-          add(x, y, z, isTrim ? shadeBand(pal.pipingRamp, x, y, z) : shadeBand(pal.cottonRamp, x, y, z), isTrim ? 'silk' : 'fabric', forearmBone);
+    // Crisp turned-up chef forearm cuffs (y = 104..112) with NPC anterior sweep & sleek rear taper
+    for (let y = 104; y <= 112; y += 1) {
+      const [, armCxR, armCz, armRx, armFront, armBack] = sampleRings(HERO_ARM_RINGS, y);
+      const tLow = Math.max(0, (112 - y) / 8);
+      const tHigh = 1 - tLow;
+      const npcAntSweep = tLow * tLow * 1.15 + tLow * 0.95;
+      const cx = armCxR * sgn;
+      const cz = armCz;
+
+      const isTrim = y === 104 || y === 112;
+      const inRxLatBase = armRx + (y >= 109 ? 2.38 : 1.95);
+      const inRxLatRear = armRx + (y >= 109 ? 2.48 : 2.05);
+      const inRxMed = armRx + 1.05;
+      const inFront = armFront + (y >= 107 ? 2.12 : 1.75) + npcAntSweep;
+      const inBackBase = armBack + 0.92 + tHigh * 0.85;
+      const inBackOuter = armBack + 1.08 + tHigh * 1.12;
+      const wall = isTrim ? 1.18 : 1.06;
+
+      const maxX = Math.max(inRxLatRear, inRxMed) + wall;
+      const maxB = inBackOuter + wall;
+      for (let z = Math.floor(cz - maxB - 1); z <= Math.ceil(cz + inFront + wall + 1); z += 1) {
+        const dz = z + 0.5 - cz;
+        const isRear = dz < 0;
+        for (let x = Math.floor(cx - maxX - 1); x <= Math.ceil(cx + maxX + 1); x += 1) {
+          const dx = x + 0.5 - cx;
+          const isOuter = dx * sgn >= 0;
+          const rInX = isOuter ? (isRear ? inRxLatRear : inRxLatBase) : inRxMed;
+          const rOutX = rInX + wall;
+          const rInZ = isRear ? (isOuter ? inBackOuter : inBackBase) : inFront;
+          const rOutZ = rInZ + wall;
+          const nzO = Math.abs(dz) / rOutZ;
+          if (nzO > 1.0) continue;
+          const nzI = Math.abs(dz) / rInZ;
+          if ((Math.abs(dx) / rOutX) ** armPow + nzO ** armPow > 1.0) continue;
+          if ((Math.abs(dx) / rInX) ** armPow + nzI ** armPow < 1.0) continue;
+
+          if (Math.abs(x + 0.5) < 23.6 && dx * sgn < -armRx * 0.20) continue;
+
+          add(x, y, z, cottonWeave(isTrim ? pal.piping : pal.cotton, x, y, z, 0.045), isTrim ? 'silk' : 'fabric', faBone);
         }
       }
     }

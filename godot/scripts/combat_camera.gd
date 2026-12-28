@@ -82,6 +82,16 @@ var _tactical_arm_length: float = 7.6
 var _tactical_focus: Vector3 = Vector3.ZERO
 var _tactical_restore: Dictionary = {}
 
+# Weapon-feel camera response (progressive bow draw zoom, release kick, recoil, tremor)
+var _draw_fov_offset_deg: float = 0.0
+var _fov_kick_deg: float = 0.0
+var _recoil_punch: Vector3 = Vector3.ZERO
+var _shake_intensity: float = 0.0
+var _shake_phase: float = 0.0
+var _shake_dir: Vector3 = Vector3.ZERO
+var _tremor_strength: float = 0.0
+var _tremor_phase: float = 0.0
+
 
 func set_mode(new_mode: int) -> Dictionary:
 	var clamped: int = clampi(new_mode, CameraMode.FIRST_PERSON, CameraMode.TACTICAL)
@@ -150,6 +160,10 @@ func get_camera_state() -> Dictionary:
 		"tactical_overhead": _tactical_active,
 		"tactical_arm_length": _tactical_arm_length,
 		"tactical_focus": _tactical_focus,
+		"draw_fov_offset_deg": _draw_fov_offset_deg,
+		"fov_kick_deg": _fov_kick_deg,
+		"recoil_punch": _recoil_punch,
+		"tremor_strength": _tremor_strength,
 	}
 
 
@@ -301,13 +315,69 @@ func step_framing(
 		_smoothed_arm_length = desired
 	else:
 		_smoothed_arm_length = lerpf(_smoothed_arm_length, desired, clampf(dt * framing_arm_rate, 0.0, 1.0))
-	_smoothed_fov = lerpf(_smoothed_fov, float(preset.get("fov", 68.0)), clampf(dt * framing_fov_rate, 0.0, 1.0))
+	if _fov_kick_deg != 0.0:
+		_fov_kick_deg = lerpf(_fov_kick_deg, 0.0, clampf(dt * 11.0, 0.0, 1.0))
+		if absf(_fov_kick_deg) < 0.02:
+			_fov_kick_deg = 0.0
+	if _recoil_punch != Vector3.ZERO:
+		_recoil_punch = _recoil_punch * maxf(0.0, 1.0 - 14.0 * dt)
+		if _recoil_punch.length_squared() < 1e-6:
+			_recoil_punch = Vector3.ZERO
+	if _shake_intensity > 0.0:
+		_shake_phase += dt * 56.0
+		_shake_intensity = maxf(0.0, _shake_intensity - dt * 2.1)
+	if _tremor_strength > 0.0:
+		_tremor_phase += dt * 42.0
+	var target_fov: float = clampf(
+		float(preset.get("fov", 68.0)) + _draw_fov_offset_deg + _fov_kick_deg,
+		46.0,
+		94.0
+	)
+	_smoothed_fov = lerpf(_smoothed_fov, target_fov, clampf(dt * framing_fov_rate, 0.0, 1.0))
 	if has_target and not _tactical_active and not _locked_target_id.is_empty():
 		var d: Vector3 = target_pos - actor_pos
 		d.y = 0.0
 		if d.length_squared() > 0.0001:
 			_yaw_rad = lerp_angle(_yaw_rad, atan2(-d.x, -d.z), clampf(dt * lock_bias_rate, 0.0, 1.0))
 	return _smoothed_arm_length
+
+
+## Progressive bow/aim zoom (e.g. -6 deg at full draw) plus optional full-draw tremor.
+func set_draw_zoom(fraction_01: float, max_zoom_deg: float = -6.0, full_draw_tremor: float = 0.0) -> void:
+	var f: float = clampf(fraction_01, 0.0, 1.0)
+	_draw_fov_offset_deg = lerpf(0.0, clampf(max_zoom_deg, -12.0, 0.0), f)
+	_tremor_strength = clampf(full_draw_tremor, 0.0, 1.0)
+
+
+func trigger_fov_kick(delta_deg: float) -> void:
+	_fov_kick_deg = clampf(_fov_kick_deg + delta_deg, -8.0, 14.0)
+
+
+func apply_recoil_impulse(world_recoil: Vector3) -> void:
+	_recoil_punch = world_recoil.limit_length(0.35)
+
+
+func add_combat_shake(intensity: float, world_dir: Vector3 = Vector3.ZERO) -> void:
+	_shake_intensity = maxf(_shake_intensity, clampf(intensity, 0.0, 1.5))
+	if world_dir.length_squared() > 1e-6:
+		_shake_dir = world_dir.normalized()
+
+
+func get_effective_fov() -> float:
+	return _smoothed_fov
+
+
+func get_combat_camera_offset() -> Vector3:
+	var off: Vector3 = _recoil_punch * 0.14
+	if _shake_intensity > 0.0:
+		var amp: float = _shake_intensity * 0.065
+		off.x += sin(_shake_phase) * amp + _shake_dir.x * amp * 0.35
+		off.y += cos(_shake_phase * 1.27) * amp
+	if _tremor_strength > 0.0:
+		var t_amp: float = _tremor_strength * 0.009
+		off.x += sin(_tremor_phase) * t_amp
+		off.y += cos(_tremor_phase * 1.37) * t_amp
+	return off
 
 
 func is_tactical_overhead() -> bool:

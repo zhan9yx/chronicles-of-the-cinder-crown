@@ -3,6 +3,7 @@ extends RefCounted
 const Layout = preload("res://scripts/seed_ecotone_layout.gd")
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
+const RULES_PATH := "res://data/full_catalog_biome_rules.json"
 const ENTER_M := [460.0, 155.0]
 const LEAVE_M := [548.0, 220.0]
 const TIER_LODS := {"low": 2, "medium": 1, "high": 0, "ultra": 0}
@@ -48,6 +49,15 @@ var _layer_live := [false, false]
 var _lattices: Dictionary = {}
 var _source := EcoSource.new()
 var _telemetry: Dictionary = {}
+var _active_batch_nodes: Dictionary = {} # instance_id: int -> MultiMeshInstance3D
+var _active_macro_batch_ids: Dictionary = {} # instance_id: int -> true
+var _store_headless_transform_meta: bool = false
+var _sub_biomes: Dictionary = {}
+var _belt_to_sub_biomes: Dictionary = {}
+var _biome_aliases: Dictionary = {}
+var _atlas_belts: Array = []
+var _belt_cell_cache: Dictionary = {}
+var _sub_biomes_loaded: bool = false
 
 
 ## Terrain and clearance facts for the band planner, read from the streamed
@@ -159,13 +169,26 @@ class EcoSource extends RefCounted:
 
 
 func _init() -> void:
+	_store_headless_transform_meta = _detect_headless_dummy_renderer()
 	_reset_telemetry()
+
+
+static func _detect_headless_dummy_renderer() -> bool:
+	return (
+		RenderingServer.get_rendering_device() == null
+		and (OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless")
+	)
+
+
+func set_store_headless_transform_meta(enabled: bool) -> void:
+	_store_headless_transform_meta = enabled
 
 
 func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCounted,
 		ground: Callable, outside: Callable, blocked: Callable, climate: Callable,
 		plantings: Array[Dictionary], pool: WorldPool = null) -> void:
 	clear()
+	_store_headless_transform_meta = _detect_headless_dummy_renderer()
 	_host = host
 	_hydrator = hydrator
 	_asset_pool = pool if pool != null else WorldPool.shared()
@@ -185,6 +208,9 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 	_detail_ids.clear()
 	_lattices.clear()
 	_towns.clear()
+	_atlas_belts = (atlas.get("belts", []) as Array).duplicate(true)
+	_belt_cell_cache.clear()
+	_load_sub_biome_rules()
 	_reset_telemetry()
 	for site: Dictionary in atlas.get("sites", []):
 		if site.kind == "town":
@@ -205,12 +231,131 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 				_layer_live[layer] = true
 
 
+func _load_sub_biome_rules() -> void:
+	if _sub_biomes_loaded:
+		return
+	_sub_biomes_loaded = true
+	_sub_biomes.clear()
+	_belt_to_sub_biomes.clear()
+	_biome_aliases.clear()
+	if not FileAccess.file_exists(RULES_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH))
+	if not (parsed is Dictionary):
+		return
+	var doc: Dictionary = parsed as Dictionary
+	var aliases_v: Variant = doc.get("biome_aliases", {})
+	if aliases_v is Dictionary:
+		_biome_aliases = (aliases_v as Dictionary).duplicate(true)
+	var subs_v: Variant = doc.get("sub_biomes", {})
+	if not (subs_v is Dictionary):
+		return
+	_sub_biomes = (subs_v as Dictionary).duplicate(true)
+	for sb_k: Variant in _sub_biomes.keys():
+		var sb_id: String = str(sb_k)
+		var sb: Dictionary = _sub_biomes[sb_k] as Dictionary
+		for belt_v: Variant in (sb.get("belt_ids", []) as Array):
+			var belt_id: String = str(belt_v).strip_edges().to_lower()
+			if belt_id.is_empty():
+				continue
+			if not _belt_to_sub_biomes.has(belt_id):
+				_belt_to_sub_biomes[belt_id] = []
+			(_belt_to_sub_biomes[belt_id] as Array).append(sb_id)
+
+
+func resolve_sub_biome_id(belt_id: String, biome_id: String, elevation_m: float = 0.0, canopy_density: float = 0.0) -> String:
+	_load_sub_biome_rules()
+	if _sub_biomes.is_empty():
+		return ""
+	var norm_belt: String = belt_id.strip_edges().to_lower()
+	var norm_biome: String = biome_id.strip_edges().to_lower()
+	var macro_biome: String = str(_biome_aliases.get(norm_biome, norm_biome))
+	var candidates: Array = []
+	if not norm_belt.is_empty() and _belt_to_sub_biomes.has(norm_belt):
+		candidates = (_belt_to_sub_biomes[norm_belt] as Array).duplicate()
+	for sb_k: Variant in _sub_biomes.keys():
+		var sb_id: String = str(sb_k)
+		if sb_id in candidates:
+			continue
+		var sb: Dictionary = _sub_biomes[sb_k] as Dictionary
+		if str(sb.get("macro_biome", "")) == macro_biome:
+			candidates.append(sb_id)
+	if candidates.is_empty():
+		return ""
+	var best_id: String = ""
+	var best_score: float = -1000.0
+	for sb_id_v: Variant in candidates:
+		var sb_id: String = str(sb_id_v)
+		var sb: Dictionary = _sub_biomes[sb_id] as Dictionary
+		var score: float = 0.0
+		var belts: Array = sb.get("belt_ids", []) as Array
+		if not norm_belt.is_empty() and norm_belt in belts:
+			score += 10.0
+		if str(sb.get("macro_biome", "")) == macro_biome:
+			score += 4.0
+		var elev_band: Array = sb.get("elevation_band_m", []) as Array
+		if elev_band.size() >= 2:
+			var lo_e: float = float(elev_band[0])
+			var hi_e: float = float(elev_band[1])
+			if elevation_m >= lo_e and elevation_m <= hi_e:
+				score += 2.0
+			else:
+				score -= minf(minf(absf(elevation_m - lo_e), absf(elevation_m - hi_e)) / 80.0, 2.5)
+		var c_band: Array = sb.get("canopy_density_range", []) as Array
+		if c_band.size() >= 2:
+			var lo_c: float = float(c_band[0])
+			var hi_c: float = float(c_band[1])
+			if canopy_density >= lo_c and canopy_density <= hi_c:
+				score += 1.5
+			else:
+				score -= minf(absf(canopy_density - lo_c), absf(canopy_density - hi_c)) * 2.0
+		if score > best_score:
+			best_score = score
+			best_id = sb_id
+	return best_id
+
+
+func get_sub_biome_profile(sub_biome_id: String) -> Dictionary:
+	_load_sub_biome_rules()
+	if not _sub_biomes.has(sub_biome_id):
+		return {}
+	return (_sub_biomes[sub_biome_id] as Dictionary).duplicate(true)
+
+
+func _resolve_belt_id_at(point: Vector2) -> String:
+	if _atlas_belts.is_empty():
+		return ""
+	var cell := Vector2i((point / 32.0).floor())
+	if _belt_cell_cache.has(cell):
+		return str(_belt_cell_cache[cell])
+	if _belt_cell_cache.size() > 10000:
+		_belt_cell_cache.clear()
+	var belt_info: Dictionary = Plan.resolve_biome_belt(point, {"belts": _atlas_belts}, "")
+	var belt_id: String = str(belt_info.get("belt_id", "")).strip_edges().to_lower()
+	_belt_cell_cache[cell] = belt_id
+	return belt_id
+
+
+func _band_canopy_density_hint(band_id: int) -> float:
+	match band_id:
+		Plan.Band.FOREST_INTERIOR:
+			return 0.78
+		Plan.Band.RIPARIAN:
+			return 0.48
+		Plan.Band.WOODLAND_EDGE:
+			return 0.36
+		Plan.Band.TREELINE:
+			return 0.24
+		_:
+			return 0.12
+
+
 func _reset_telemetry() -> void:
 	_telemetry = {"placed_by_layer": [0, 0, 0, 0, 0, 0], "slots_by_layer": [0, 0, 0, 0, 0, 0], "bands": {},
-		"habitats": {}, "unadmitted": {}, "rejected": {"paved": 0, "blocked": 0, "unadmitted": 0, "spacing": 0, "dry_site": 0,
+		"habitats": {}, "sub_biomes": {}, "unadmitted": {}, "rejected": {"paved": 0, "blocked": 0, "unadmitted": 0, "spacing": 0, "dry_site": 0,
 			"floating": 0, "wet": 0, "plan_floating": 0, "plan_slope": 0, "plan_wet": 0},
 		"chunks_planned": 0, "max_base_gap_m": -INF, "max_slope_deg": 0.0, "macro_rows_rejected": 0,
-		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "patches_unloaded": 0}
+		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "multimesh_reused": 0, "patches_unloaded": 0}
 
 
 func _read_world_pool() -> void:
@@ -390,13 +535,45 @@ func clear() -> void:
 		_root.free()
 	_root = null
 	_patches.clear()
+	_active_batch_nodes.clear()
+	_active_macro_batch_ids.clear()
+	_belt_cell_cache.clear()
 	_queue.clear()
 	_revision = -1
 
 
 func _release_batches(patch: Dictionary) -> void:
 	for batch: Dictionary in patch.batches.values():
+		for node_v: Variant in batch.nodes:
+			if node_v is MultiMeshInstance3D:
+				_unregister_batch_node(node_v as MultiMeshInstance3D)
 		_telemetry.multimesh_freed += batch.nodes.size()
+
+
+func _register_batch_node(node: MultiMeshInstance3D, entry_id: String) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var iid: int = node.get_instance_id()
+	_active_batch_nodes[iid] = node
+	var row: Dictionary = _band_entries.get(entry_id, {}).get("row", {})
+	if row.is_empty() and _asset_pool != null:
+		row = _asset_pool.get_entry(entry_id)
+	var is_macro: bool = (
+		Plan.eco_catalog_class(row) == "macro_diorama"
+		or (_asset_pool != null and _asset_pool.world_mesh_route(entry_id) == "landform_recipe")
+	)
+	if is_macro:
+		_active_macro_batch_ids[iid] = true
+	else:
+		_active_macro_batch_ids.erase(iid)
+
+
+func _unregister_batch_node(node: MultiMeshInstance3D) -> void:
+	if node == null:
+		return
+	var iid: int = node.get_instance_id()
+	_active_batch_nodes.erase(iid)
+	_active_macro_batch_ids.erase(iid)
 
 
 func _patch_distance(key: Vector3i) -> float:
@@ -729,14 +906,25 @@ func _take(patch: Dictionary, point: Vector2, spacing: float) -> void:
 
 
 ## Deterministic species palette for a slot: admissible rows ranked by a
-## weighted rendezvous over a stable clump key, independent of visit order.
+## weighted rendezvous over a stable clump key, biased by active sub-biome
+## tree_species_weights and regional_buildings with macro-biome fallback.
 func _pick_band_entry(slot: Dictionary) -> Dictionary:
 	var layer: int = slot.layer
 	var ids: PackedStringArray = _band_rows.get(layer, {}).get(slot.role, PackedStringArray())
 	if ids.is_empty():
 		return {}
-	var clump := Vector2i((Vector2(slot.x, slot.z) / float(CLUMP_M[layer])).floor())
-	var palette_key := "%d/%s/%s/%d/%s/%d/%d" % [layer, slot.role, slot.catalog_biome, slot.size,
+	var pos_xz := Vector2(slot.x, slot.z)
+	var belt_id: String = _resolve_belt_id_at(pos_xz)
+	var canopy_hint: float = _band_canopy_density_hint(int(slot.band))
+	var sub_biome_id: String = resolve_sub_biome_id(belt_id, str(slot.catalog_biome), float(slot.get("y", 0.0)), canopy_hint)
+	if not sub_biome_id.is_empty():
+		_telemetry.sub_biomes[sub_biome_id] = int(_telemetry.sub_biomes.get(sub_biome_id, 0)) + 1
+	var sb_profile: Dictionary = _sub_biomes.get(sub_biome_id, {}) as Dictionary
+	var sb_tree_weights: Dictionary = sb_profile.get("tree_species_weights", {}) as Dictionary
+	var sb_buildings: Array = sb_profile.get("regional_buildings", []) as Array
+
+	var clump := Vector2i((pos_xz / float(CLUMP_M[layer])).floor())
+	var palette_key := "%d/%s/%s/%s/%d/%s/%d/%d" % [layer, slot.role, slot.catalog_biome, sub_biome_id, slot.size,
 		slot.detail_family, clump.x, clump.y]
 	if not _band_palettes.has(palette_key):
 		var probe := slot.duplicate()
@@ -746,11 +934,15 @@ func _pick_band_entry(slot: Dictionary) -> Dictionary:
 			var record: Dictionary = _band_entries[id]
 			if not Plan.eco_admit_row(probe, record.row).is_empty():
 				continue
-			var weight := int(record.weight)
-			if str(slot.catalog_biome) in record.row.world.get("biomes", []):
-				weight *= 2
+			var weight: float = float(record.weight)
+			if sb_tree_weights.has(id):
+				weight *= maxf(float(sb_tree_weights[id]), 0.1) * 2.5
+			elif id in sb_buildings:
+				weight *= 2.5
+			elif str(slot.catalog_biome) in record.row.world.get("biomes", []):
+				weight *= 2.0
 			var u := maxf(Plan.eco_unit(_world_seed, id.hash(), palette_key.hash(), 977), 1.0e-7)
-			ranked.append([-log(u) / float(weight), id])
+			ranked.append([-log(u) / maxf(weight, 0.05), id])
 		ranked.sort_custom(func(a: Array, b: Array) -> bool:
 			return a[0] < b[0] or (a[0] == b[0] and str(a[1]) < str(b[1])))
 		_band_palettes[palette_key] = ranked.map(func(item: Array) -> String: return item[1])
@@ -882,9 +1074,12 @@ func _advance_group(patch: Dictionary) -> void:
 	patch.group_index += 1
 
 
-func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: String) -> Dictionary:
+func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: String, elevation_m: float = 0.0) -> Dictionary:
 	var local := Vector2i((point / Layout.CLIMATE_STEP_M).floor())
-	var key := "%s/%d/%d/%s" % [group.key, local.x, local.y, biome]
+	var belt_id: String = _resolve_belt_id_at(point)
+	var canopy_hint: float = 0.72 if int(group.layer) == 0 and biome == "emerald_forest" else 0.25
+	var sub_biome_id: String = resolve_sub_biome_id(belt_id, biome, elevation_m, canopy_hint)
+	var key := "%s/%d/%d/%s/%s" % [group.key, local.x, local.y, biome, sub_biome_id]
 	if not patch.palettes.has(key):
 		var ids: PackedStringArray = group.biomes.get(biome, PackedStringArray())
 		if biome != "universal":
@@ -893,8 +1088,16 @@ func _pick_entry(group: Dictionary, patch: Dictionary, point: Vector2, biome: St
 		if ids.is_empty():
 			patch.palettes[key] = {}
 		else:
+			var sb_profile: Dictionary = _sub_biomes.get(sub_biome_id, {}) as Dictionary
+			var sb_tree_weights: Dictionary = sb_profile.get("tree_species_weights", {}) as Dictionary
+			var sb_buildings: Array = sb_profile.get("regional_buildings", []) as Array
+			var favored_ids := PackedStringArray()
+			if not sb_tree_weights.is_empty() or not sb_buildings.is_empty():
+				for cand_id: String in ids:
+					if sb_tree_weights.has(cand_id) or cand_id in sb_buildings:
+						favored_ids.append(cand_id)
 			var query: Dictionary = group.query.duplicate()
-			query.candidate_ids = ids
+			query.candidate_ids = favored_ids if not favored_ids.is_empty() else ids
 			if not biome.is_empty():
 				query.preferred_biome = biome
 			var selected := _asset_pool.select_candidate(query, _world_seed, "ecotone/" + key)
@@ -1018,51 +1221,154 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		return
 	var used := wanted
 	var count := _visible_count(batch, distance, used)
-	_telemetry.multimesh_freed += batch.nodes.size()
-	for node: MultiMeshInstance3D in batch.nodes:
-		node.free()
-	batch.nodes = []
-	var part_idx := 0
+	var parts_list: Array = data.levels[used]
+	var target_parts: int = parts_list.size()
+	var pose_count: int = batch.poses.size()
 	var band_layer: int = batch.get("band_layer", -1)
-	for part: Dictionary in data.levels[used]:
+	var shadows := used < 2 and range_end > 200.0 and band_layer != Plan.Layer.GROUNDCOVER
+	var cast_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var eco_layer_name: String = Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else ""
+
+	# Reuse existing MultiMesh / MultiMeshInstance3D nodes across LOD transitions;
+	# only free excess tail nodes when the new LOD has fewer sub-parts.
+	var existing_nodes: Array = batch.nodes
+	if existing_nodes.size() > target_parts:
+		for ex_i: int in range(target_parts, existing_nodes.size()):
+			var ex_node: MultiMeshInstance3D = existing_nodes[ex_i] as MultiMeshInstance3D
+			if ex_node != null and is_instance_valid(ex_node):
+				_unregister_batch_node(ex_node)
+				if ex_node.get_parent() != null:
+					ex_node.get_parent().remove_child(ex_node)
+				ex_node.free()
+			_telemetry.multimesh_freed += 1
+		existing_nodes.resize(target_parts)
+
+	var part_xfs: Dictionary = batch.get("part_transforms", {}) as Dictionary
+	batch["part_transforms"] = part_xfs
+
+	for part_idx: int in range(target_parts):
+		var part: Dictionary = parts_list[part_idx]
 		var mesh: Mesh = part.mesh
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var part_xf: Transform3D = part.transform
+		var mesh_aabb: AABB = mesh.get_aabb()
+		var instance: MultiMeshInstance3D = null
+		var mm: MultiMesh = null
+		var reused: bool = false
+
+		if part_idx < existing_nodes.size() and is_instance_valid(existing_nodes[part_idx]):
+			instance = existing_nodes[part_idx] as MultiMeshInstance3D
+			mm = instance.multimesh
+			if mm == null:
+				mm = MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				instance.multimesh = mm
+			reused = true
+			_telemetry.multimesh_reused += 1
+		else:
+			mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			instance = MultiMeshInstance3D.new()
+			instance.name = "%s_%d" % [id, part_idx]
+			instance.multimesh = mm
+			instance.visibility_range_end = range_end
+			instance.visibility_range_end_margin = 20.0
+			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			instance.set_meta("entry_id", id)
+			instance.set_meta("regional_role", batch.role)
+			instance.set_meta("asset_category", batch.entry.category)
+			instance.set_meta("hydrated_from", data.source)
+			instance.set_meta("glb_path", data.path)
+			instance.set_meta("ecology_layer", eco_layer_name)
+			patch.root.add_child(instance)
+			existing_nodes.append(instance)
+			_telemetry.multimesh_created += 1
+			_register_batch_node(instance, id)
+
 		mm.mesh = mesh
-		mm.instance_count = batch.poses.size()
+		var count_changed: bool = (mm.instance_count != pose_count)
+		if count_changed:
+			mm.instance_count = pose_count
 		mm.visible_instance_count = count
-		var transforms: Array[Transform3D] = []
+
+		var prev_xf: Variant = part_xfs.get(part_idx, null)
+		var need_xform_upload: bool = (
+			not reused
+			or count_changed
+			or not (prev_xf is Transform3D)
+			or not (prev_xf as Transform3D).is_equal_approx(part_xf)
+		)
 		var boundary := AABB()
-		for i in batch.poses.size():
-			var pose: Transform3D = batch.poses[i].pose * part.transform
-			var bounds: AABB = pose * mesh.get_aabb()
-			boundary = bounds if i == 0 else boundary.merge(bounds)
-			mm.set_instance_transform(i, pose)
-			transforms.append(pose)
+		if need_xform_upload:
+			for i: int in range(pose_count):
+				var pose: Transform3D = batch.poses[i].pose * part_xf
+				var bounds: AABB = pose * mesh_aabb
+				boundary = bounds if i == 0 else boundary.merge(bounds)
+				mm.set_instance_transform(i, pose)
+			part_xfs[part_idx] = part_xf
+		else:
+			for i: int in range(pose_count):
+				var pose: Transform3D = batch.poses[i].pose * part_xf
+				var bounds: AABB = pose * mesh_aabb
+				boundary = bounds if i == 0 else boundary.merge(bounds)
 		mm.custom_aabb = boundary
-		var instance := MultiMeshInstance3D.new()
-		instance.name = "%s_%d" % [id, part_idx]
-		instance.multimesh = mm
-		instance.visibility_range_end = range_end
-		instance.visibility_range_end_margin = 20.0
-		instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		var shadows := used < 2 and range_end > 200.0 and band_layer != Plan.Layer.GROUNDCOVER
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		instance.set_meta("entry_id", id)
-		instance.set_meta("regional_role", batch.role)
-		instance.set_meta("asset_category", batch.entry.category)
-		instance.set_meta("hydrated_from", data.source)
-		instance.set_meta("glb_path", data.path)
+		instance.cast_shadow = cast_mode
 		instance.set_meta("lod_level", used)
-		instance.set_meta("instance_transforms", transforms)
-		instance.set_meta("ecology_layer", Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else "")
-		patch.root.add_child(instance)
-		batch.nodes.append(instance)
-		_telemetry.multimesh_created += 1
-		part_idx += 1
+		if _store_headless_transform_meta:
+			if need_xform_upload:
+				_store_headless_dummy_transforms(instance, batch.poses, part_xf)
+		elif instance.has_meta("instance_transforms"):
+			instance.remove_meta("instance_transforms")
+
+	for excess_k_v: Variant in part_xfs.keys():
+		if int(excess_k_v) >= target_parts:
+			part_xfs.erase(excess_k_v)
+
+	batch.nodes = existing_nodes
 	batch.lod = wanted
 	batch.active_lod = used
 	batch.visible_count = count
+
+
+func _store_headless_dummy_transforms(instance: MultiMeshInstance3D, poses: Array, part_xf: Transform3D) -> void:
+	# Only invoked when running under the headless dummy renderer (which discards
+	# MultiMesh GPU buffers). Live GPU runs never duplicate transforms in metadata.
+	var transforms: Array[Transform3D] = []
+	transforms.resize(poses.size())
+	for i: int in range(poses.size()):
+		transforms[i] = poses[i].pose * part_xf
+	instance.set_meta("instance_transforms", transforms)
+
+
+func get_active_batch_nodes() -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	var stale_ids: Array[int] = []
+	for iid_v: Variant in _active_batch_nodes.keys():
+		var iid: int = int(iid_v)
+		var node_v: Variant = _active_batch_nodes[iid_v]
+		if node_v is MultiMeshInstance3D and is_instance_valid(node_v):
+			out.append(node_v as MultiMeshInstance3D)
+		else:
+			stale_ids.append(iid)
+	for iid: int in stale_ids:
+		_active_batch_nodes.erase(iid)
+		_active_macro_batch_ids.erase(iid)
+	return out
+
+
+func _count_active_batch_nodes() -> int:
+	var live_count: int = 0
+	var stale_ids: Array[int] = []
+	for iid_v: Variant in _active_batch_nodes.keys():
+		var iid: int = int(iid_v)
+		var node_v: Variant = _active_batch_nodes[iid_v]
+		if node_v is MultiMeshInstance3D and is_instance_valid(node_v):
+			live_count += 1
+		else:
+			stale_ids.append(iid)
+	for iid: int in stale_ids:
+		_active_batch_nodes.erase(iid)
+		_active_macro_batch_ids.erase(iid)
+	return live_count
 
 
 func status() -> Dictionary:
@@ -1085,25 +1391,27 @@ func status() -> Dictionary:
 		"range_m": ENTER_M[0], "instances_by_role": roles, "selected_instances": visible, "batches": draws,
 		"missing": _missing.keys(), "missing_reasons": _missing.duplicate(), "instances_by_layer": layers,
 		"bands": _telemetry.bands.duplicate(), "macro_diorama_instantiations": _macro_instantiations(),
-		"multimesh_live": int(_telemetry.multimesh_created) - int(_telemetry.multimesh_freed)}
+		"multimesh_live": int(_telemetry.multimesh_created) - int(_telemetry.multimesh_freed),
+		"multimesh_reused": int(_telemetry.get("multimesh_reused", 0))}
 
 
 func _macro_instantiations() -> int:
-	var count := 0
-	if not is_instance_valid(_root):
+	if not is_instance_valid(_root) or _active_macro_batch_ids.is_empty():
 		return 0
-	for node: Node in _root.find_children("*", "MultiMeshInstance3D", true, false):
-		var id := str(node.get_meta("entry_id", ""))
-		var row: Dictionary = _band_entries.get(id, {}).get("row", {})
-		if row.is_empty():
-			row = _asset_pool.get_entry(id)
-		if Plan.eco_catalog_class(row) == "macro_diorama" or _asset_pool.world_mesh_route(id) == "landform_recipe":
-			count += 1
-	return count
+	var stale_ids: Array[int] = []
+	for iid_v: Variant in _active_macro_batch_ids.keys():
+		var iid: int = int(iid_v)
+		var node_v: Variant = _active_batch_nodes.get(iid, null)
+		if not (node_v is MultiMeshInstance3D and is_instance_valid(node_v)):
+			stale_ids.append(iid)
+	for iid: int in stale_ids:
+		_active_macro_batch_ids.erase(iid)
+		_active_batch_nodes.erase(iid)
+	return _active_macro_batch_ids.size()
 
 
 ## Detailed ecology evidence: band layer consumption, catalog intake, support
-## rejections and the MultiMesh lifecycle (live, created and freed batches).
+## rejections and the MultiMesh lifecycle (live, created, reused and freed batches).
 func get_ecotone_telemetry() -> Dictionary:
 	var base := status()
 	var catalog := {}
@@ -1117,20 +1425,22 @@ func get_ecotone_telemetry() -> Dictionary:
 	for layer in Plan.LAYER_NAMES.size():
 		placed[Plan.LAYER_NAMES[layer]] = _telemetry.placed_by_layer[layer]
 		slots[Plan.LAYER_NAMES[layer]] = _telemetry.slots_by_layer[layer]
-	var nodes := 0
-	var multimesh_nodes := 0
+	var multimesh_nodes := _count_active_batch_nodes() if is_instance_valid(_root) else 0
+	var patch_roots := 0
 	if is_instance_valid(_root):
-		for node: Node in _root.find_children("*", "", true, false):
-			nodes += 1
-			if node is MultiMeshInstance3D:
-				multimesh_nodes += 1
+		for patch: Dictionary in _patches.values():
+			if is_instance_valid(patch.get("root")):
+				patch_roots += 1
+	var nodes := patch_roots + multimesh_nodes
 	base.merge({"catalog": catalog, "placed_by_layer": placed, "slots_by_layer": slots,
-		"habitats": _telemetry.habitats.duplicate(), "unadmitted": _telemetry.unadmitted.duplicate(),
+		"habitats": _telemetry.habitats.duplicate(), "sub_biomes": _telemetry.sub_biomes.duplicate(),
+		"unadmitted": _telemetry.unadmitted.duplicate(),
 		"rejected": _telemetry.rejected.duplicate(),
 		"chunks_planned": _telemetry.chunks_planned, "lattices_cached": _lattices.size(),
 		"max_base_gap_m": _telemetry.max_base_gap_m, "max_slope_deg": _telemetry.max_slope_deg,
 		"macro_rows_rejected": _telemetry.macro_rows_rejected, "macro_diorama_blocked": _telemetry.macro_diorama_blocked,
 		"multimesh_created": _telemetry.multimesh_created, "multimesh_freed": _telemetry.multimesh_freed,
+		"multimesh_reused": _telemetry.multimesh_reused,
 		"multimesh_nodes": multimesh_nodes, "nodes": nodes, "patches_unloaded": _telemetry.patches_unloaded,
 		"band_missing": _band_missing.duplicate(), "root_alive": is_instance_valid(_root)})
 	return base

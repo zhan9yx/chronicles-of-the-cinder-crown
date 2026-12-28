@@ -134,18 +134,29 @@ function buildPackWearable(opts) {
       }
     }
   }
+  // Lower leather lumbar pad tucked beneath pack base (y=102..105, x=-9..8, z=-24..-14)
+  for (let y = 102; y <= 105; y += 1) {
+    for (let z = -24; z <= -14; z += 1) {
+      for (let x = -9; x <= 8; x += 1) {
+        const edge = x === -9 || x === 8 || y === 102;
+        add(x, y, z, grainTone(edge ? saddleDk : saddle, x, y, z), 'timber', false);
+      }
+    }
+  }
 
-  // Cylindrical tartan wool bedroll strapped atop the pack (y=139..150, x=-17..16, z=-24..-14)
-  const rollY = 144.5;
-  const rollZ = -19;
+  // Cylindrical tartan wool bedroll strapped atop the pack (y=138..147, x=-17..16, z=-26..-16)
+  // Seated snugly behind the dorsal crest so tilted head & myconid fungal_cap clear in crouch_stealth
+  const rollY = 142.5;
+  const rollZ = -21.0;
   for (let x = -17; x <= 16; x += 1) {
     const isEnd = x <= -15 || x >= 14;
     const isLash = Math.abs(x + 8) <= 1 || Math.abs(x - 8) <= 1;
-    for (let y = 139; y <= 150; y += 1) {
-      for (let z = -25; z <= -14; z += 1) {
+    for (let y = 138; y <= 147; y += 1) {
+      for (let z = -26; z <= -16; z += 1) {
+        if (y >= 146 && z >= -19) continue;
         const d = Math.hypot(y - rollY, z - rollZ);
-        if (d > 5.4) continue;
-        if (isLash && d > 3.9) {
+        if (d > 4.9) continue;
+        if (isLash && d > 3.5) {
           add(x, y, z, grainTone(saddleDk, x, y, z), 'timber', false);
         } else if (isEnd) {
           const spiral = Math.floor(d) % 2 === 0;
@@ -170,12 +181,12 @@ function buildPackWearable(opts) {
   }
 
   // Rear fluttering canvas rain-flap / bedroll sash hanging beneath pack (cloth: true, z <= -14)
-  for (let y = 78; y <= 107; y += 1) {
-    const f = (107 - y) / 29;
+  for (let y = 76; y <= 107; y += 1) {
+    const f = (107 - y) / 31;
     const hw = 9 + Math.round(f * 2);
     const zWave = -24 + Math.round(Math.sin(f * Math.PI * 2.5) * 1.1);
     for (let x = -hw; x <= hw - 1; x += 1) {
-      const hemBand = y <= 81;
+      const hemBand = y <= 79;
       const sideEdge = x === -hw || x === hw - 1;
       const col = (hemBand || sideEdge) ? saddleDk : (Math.abs(x + 0.5) < 3 ? blanket : canvas);
       const mat = hemBand ? 'timber' : 'fabric';
@@ -184,38 +195,67 @@ function buildPackWearable(opts) {
     }
   }
 
-  // Continuous twin shoulder harness straps arching from bedroll/pack top over shoulders to front chest
-  for (const side of [-1, 1]) {
-    const sx = side * 11;
-    // Bridge back into pack upper lip at z=-16..-14
-    for (let y = 138; y <= 150; y += 1) {
-      for (let dx = -1; dx <= 1; dx += 1) {
-        add(sx + dx, y, -14, grainTone(saddleDk, sx + dx, y, -14), 'timber', false);
-      }
+  // Rear-upper shoulder harness risers seated into pack lip (left & right dorsal straps)
+  for (let y = 138; y <= 146; y += 1) {
+    for (let z = -16; z <= -14; z += 1) {
+      add(8, y, z, grainTone(saddleDk, 8, y, z), 'timber', false);
+      add(7, y, z, grainTone(saddle, 7, y, z), 'timber', false);
+      add(-10, y, z, grainTone(saddleDk, -10, y, z), 'timber', false);
+      add(-9, y, z, grainTone(saddle, -9, y, z), 'timber', false);
     }
-    // Over-shoulder arch (y=150..152, z=-14..12)
-    for (let z = -14; z <= 12; z += 1) {
-      const sy = z >= -6 && z <= 4 ? 151 : 150;
-      for (let dx = -1; dx <= 1; dx += 1) {
-        add(sx + dx, sy, z, grainTone(saddle, sx + dx, sy, z), 'timber', false);
-        add(sx + dx, sy + 1, z, grainTone(saddleDk, sx + dx, sy + 1, z), 'timber', false);
+  }
+  // Rear-left trapezius harness bolster tucked clear of left arm sweep and twisted beard
+  for (let z = -14; z <= -2; z += 1) {
+    const yL = z <= -6 ? 145 : 146;
+    add(-10, yL, z, grainTone(saddle, -10, yL, z), 'timber', false);
+    if (z === -6) add(-10, 146, -6, grainTone(saddle, -10, 146, -6), 'timber', false);
+    if (z <= -6) add(-9, yL, z, grainTone(saddleDk, -9, yL, z), 'timber', false);
+  }
+
+  // Continuous 6-connected right inner-collarbone harness strap clearing all 10 poses across all races
+  const rightBridge = [
+    [8, 146, -14], [7, 146, -14], [7, 145, -14],
+    [7, 144, -14], [7, 144, -13], [7, 144, -12], [7, 144, -11], [7, 144, -10],
+    [7, 144, -9], [7, 144, -8], [7, 144, -7], [7, 144, -6], [7, 144, -5], [7, 144, -4], [7, 144, -3],
+    [7, 145, -3], [7, 146, -3], [7, 147, -3], [7, 147, -2], [7, 147, -1], [7, 147, 0], [7, 147, 1],
+    [6, 147, 1], [6, 147, 2], [6, 146, 2], [6, 145, 2], [6, 145, 3], [5, 145, 3], [4, 145, 3],
+    [4, 145, 4], [4, 144, 4], [3, 145, 4], [3, 144, 4], [3, 144, 5], [3, 143, 5],
+    [2, 144, 5], [2, 143, 5], [2, 143, 6], [2, 142, 6], [1, 142, 6], [0, 142, 6],
+    [2, 142, 7], [2, 141, 7], [2, 140, 7], [3, 140, 7], [3, 140, 8], [3, 139, 8],
+    [3, 139, 9], [3, 138, 9], [3, 138, 10], [3, 138, 11], [3, 137, 9], [3, 137, 10],
+  ];
+  for (let i = 0; i < rightBridge.length; i += 1) {
+    const [bx, by, bz] = rightBridge[i];
+    add(bx, by, bz, grainTone(i % 2 === 0 ? saddle : saddleDk, bx, by, bz), 'timber', false);
+  }
+  // Right front vertical chest strap (y=128..137, x=3..5, z=11..12; y=128 clears torso at z=12)
+  for (let y = 128; y <= 137; y += 1) {
+    for (let x = 3; x <= 5; x += 1) {
+      if (y >= 129 || x >= 5) {
+        add(x, y, 11, grainTone(saddleDk, x, y, 11), 'timber', false);
       }
+      add(x, y, 12, grainTone(saddle, x, y, 12), 'timber', false);
     }
-    // Front vertical chest straps (y=134..150, z=11..12)
-    for (let y = 134; y <= 150; y += 1) {
-      for (let dx = -1; dx <= 1; dx += 1) {
-        add(sx + dx, y, 11, grainTone(saddleDk, sx + dx, y, 11), 'timber', false);
-        add(sx + dx, y, 12, grainTone(saddle, sx + dx, y, 12), 'timber', false);
+  }
+
+  // Mid-sternum cross-strap with brass buckle seated cleanly below beard sweep (y=128..130, z=12..13)
+  for (let x = -10; x <= 5; x += 1) {
+    const isBuckle = Math.abs(x + 1) <= 2;
+    for (let y = 128; y <= 130; y += 1) {
+      add(x, y, 13, grainTone(isBuckle ? brass : saddleDk, x, y, 13), isBuckle ? 'brass' : 'timber', false);
+      if (x <= -4 || x >= 3) {
+        add(x, y, 12, grainTone(saddle, x, y, 12), 'timber', false);
       }
     }
   }
 
-  // Sternum cross-strap with brass buckle linking left & right shoulder straps
-  for (let x = -11; x <= 11; x += 1) {
-    const isBuckle = Math.abs(x) <= 2;
-    for (let y = 137; y <= 139; y += 1) {
-      add(x, y, 12, grainTone(isBuckle ? brass : saddleDk, x, y, 12), isBuckle ? 'brass' : 'timber', false);
-      if (isBuckle) add(x, y, 13, grainTone(brass, x, y, 13), 'brass', false);
+  // Left front chest harness strap & brass shoulder-ring anchor (x=-10..-8, y=128..145, z=9..12)
+  for (let y = 128; y <= 145; y += 1) {
+    const zF = y >= 142 ? 9 : (y >= 138 ? 10 : 11);
+    for (let x = -10; x <= -8; x += 1) {
+      const isRing = y >= 143 && y <= 145 && x === -9;
+      add(x, y, zF, grainTone(isRing ? brass : saddleDk, x, y, zF), isRing ? 'brass' : 'timber', false);
+      add(x, y, zF + 1, grainTone(isRing ? brass : saddle, x, y, zF + 1), isRing ? 'brass' : 'timber', false);
     }
   }
 

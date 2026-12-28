@@ -45,14 +45,21 @@ import {
 } from './HumanoidBodyCage.js';
 import {
   BLINK_STATES,
+  DEFAULT_FACE_STYLE,
   EXPRESSIONS_17_ORDER,
   EYE_PUPIL_STYLES,
+  EYE_SHAPE_IDS,
   FACE_PRESET_IDS,
+  FACE_STYLE_IDS,
+  MOUTH_STYLE_IDS,
+  NOSE_STYLE_IDS,
+  resolveFaceStyle,
 } from './HeadModule.js';
 import {
   BEARD_IDS,
   EAR_HORN_ATTACHMENT_IDS,
   EYEBROW_IDS,
+  FACE_ACCESSORY_IDS,
   HAIRSTYLE_IDS,
   TATTOO_SCAR_IDS,
   getEarHornPreset,
@@ -220,6 +227,294 @@ const OUTFIT_DEF_BY_ID = new Map(
 const CULTURAL_POOLS = culturalWardrobesData.culturalPools || [];
 const ACCESSORY_POOLS = culturalWardrobesData.accessoryPools || {};
 
+/**
+ * Authoritative registry of the 5 species-unique modular part suites wired into
+ * both their standalone builders (`src/content/packs/races_classes/modular_parts/*`)
+ * AND `CharacterAssembler.js` projected modular assembly.
+ */
+export const SPECIES_SCULPT_SPLIT_MODULES = deepFreeze({
+  c2_rc_race_dawn_aasimar: {
+    raceId: 'c2_rc_race_dawn_aasimar',
+    modulePath: 'src/content/packs/races_classes/modular_parts/aasimar_parts.js',
+    sculptorExport: 'sculptAasimarCelestialHalo',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_dawn_aasimar.js',
+    splitPartIds: ['species_module_aasimar_celestial_halo'],
+    optionalPartIds: ['species_module_aasimar_shoulder_clasps'],
+    boneBindings: {
+      species_module_aasimar_celestial_halo: 'head',
+      species_module_aasimar_shoulder_clasps: ['shoulder.L', 'shoulder.R'],
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R'],
+    protectedTraits: ['aasimar_halo'],
+    floatingAccentIds: ['aasimar_celestial_halo'],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: [],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_cinder_tiefling: {
+    raceId: 'c2_rc_race_cinder_tiefling',
+    modulePath: 'src/content/packs/races_classes/modular_parts/tiefling_parts.js',
+    sculptorExport: 'sculptTieflingTailAndAccents',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_cinder_tiefling.js',
+    splitPartIds: ['species_module_tiefling_tail_pelvis', 'dual_ear_horn_slot_coexistence'],
+    optionalPartIds: ['species_module_tiefling_horn_accents'],
+    boneBindings: {
+      species_module_tiefling_tail_pelvis: 'tail.root',
+      species_module_tiefling_horn_accents: 'head',
+      dual_ear_horn_slot_coexistence: 'head',
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R', 'PELVIS'],
+    protectedTraits: ['tiefling_swept_horns', 'elf_long_ears', 'tiefling_tail'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: {
+      hornsAnchor: ['head.horn.L', 'head.horn.R'],
+      earsAnchor: ['head.ear.L', 'head.ear.R'],
+      compatiblePresets: ['tiefling_swept_horns_01', 'elf_pointed_01'],
+      slotCollision: false,
+    },
+    surfaceMaterialOverlays: [],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_ancient_dragonborn: {
+    raceId: 'c2_rc_race_ancient_dragonborn',
+    modulePath: 'src/content/packs/races_classes/modular_parts/dragonborn_parts.js',
+    sculptorExport: 'sculptDragonbornParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_ancient_dragonborn.js',
+    splitPartIds: [
+      'species_head_module_draconic_snout',
+      'species_module_draconic_tail',
+      'species_surface_scaled_hide',
+    ],
+    optionalPartIds: ['species_surface_dorsal_scales'],
+    boneBindings: {
+      species_head_module_draconic_snout: 'head',
+      species_module_draconic_tail: 'tail.root',
+      species_surface_dorsal_scales: 'spine',
+      species_surface_scaled_hide: ['head', 'neck', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R', 'tail.root'],
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R', 'PELVIS'],
+    protectedTraits: ['draconic_snout', 'dragon_crest_horns', 'scaled_hide'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: ['species_surface_scaled_hide'],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_astral_bladekin: {
+    raceId: 'c2_rc_race_astral_bladekin',
+    modulePath: 'src/content/packs/races_classes/modular_parts/astral_bladekin_parts.js',
+    sculptorExport: 'sculptAstralBladekinParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_astral_bladekin.js',
+    splitPartIds: ['species_module_astral_psionic_brow_crest'],
+    optionalPartIds: ['mark_overlay_astral_forearm_runes'],
+    boneBindings: {
+      species_module_astral_psionic_brow_crest: 'head',
+      mark_overlay_astral_forearm_runes: ['forearm.L', 'forearm.R'],
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R'],
+    protectedTraits: ['elf_long_ears', 'astral_psionic_brow'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: ['mark_overlay_astral_forearm_runes'],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_sporelight_myconid_kin: {
+    raceId: 'c2_rc_race_sporelight_myconid_kin',
+    modulePath: 'src/content/packs/races_classes/modular_parts/myconid_kin_parts.js',
+    sculptorExport: 'sculptMyconidGillCapParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_sporelight_myconid_kin.js',
+    splitPartIds: [
+      'species_head_module_myconid_gill_cap',
+      'species_module_fungal_ear_frills',
+      'species_surface_bioluminescent_spores',
+    ],
+    optionalPartIds: [],
+    boneBindings: {
+      species_head_module_myconid_gill_cap: 'head',
+      species_module_fungal_ear_frills: 'head',
+      species_surface_bioluminescent_spores: 'clavicle',
+    },
+    protectedRegions: ['HEAD', 'NECK', 'HAND_L', 'HAND_R'],
+    protectedTraits: ['fungal_cap_crown', 'bioluminescent_spores'],
+    floatingAccentIds: [],
+    dualSlotCoexistence: null,
+    surfaceMaterialOverlays: [],
+    standaloneSplitWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+});
+
+/**
+ * Returns the frozen species sculpt split specification for one of the 5
+ * species-unique playable races, or `null` if the race does not require one.
+ */
+export function getSpeciesSculptSplitSpec(raceIdOrAlias) {
+  const canonical = resolveRaceId(raceIdOrAlias);
+  return canonical && hasOwn(SPECIES_SCULPT_SPLIT_MODULES, canonical)
+    ? SPECIES_SCULPT_SPLIT_MODULES[canonical]
+    : null;
+}
+
+/**
+ * Inspects standalone split-module wiring and honest projection parity status
+ * across all 5 species-unique races.
+ */
+export function inspectSpeciesSculptSplitParity() {
+  const raceIds = Object.keys(SPECIES_SCULPT_SPLIT_MODULES);
+  const races = raceIds.map((id) => clonePlainData(SPECIES_SCULPT_SPLIT_MODULES[id]));
+  const standaloneWiredCount = races.filter((r) => r.standaloneSplitWired === true).length;
+  const assemblerProjectionWiredCount = races.filter((r) => r.assemblerProjectionWired === true).length;
+  const totalSplitPartIds = races.reduce((acc, r) => acc + r.splitPartIds.length, 0);
+  return deepFreeze({
+    schemaVersion: RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION,
+    totalSpeciesSplitRaces: races.length,
+    standaloneWiredCount,
+    assemblerProjectionWiredCount,
+    totalSplitPartIds,
+    races,
+  });
+}
+
+/**
+ * Authoritative registry of the 7 Wave 3B modular race anatomy and ornament
+ * overlay suites wired non-destructively into both `_modular_race_runtime.js`
+ * and `CharacterAssembler.js` for both `sculpted_c3` and `planar_noir` styles.
+ * Kept separate from `SPECIES_SCULPT_SPLIT_MODULES` (which strictly tracks the
+ * 5 `needs_sculpt_split` species).
+ */
+export const MODULAR_RACE_OVERLAY_MODULES = deepFreeze({
+  c2_rc_race_ironthorn_half_orc: {
+    raceId: 'c2_rc_race_ironthorn_half_orc',
+    modulePath: 'src/content/packs/races_classes/modular_parts/half_orc_parts.js',
+    sculptorExport: 'sculptHalfOrcParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_ironthorn_half_orc.js',
+    overlayPartIds: ['species_module_half_orc_tusks', 'species_module_half_orc_brow_scars'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_underdark_drow: {
+    raceId: 'c2_rc_race_underdark_drow',
+    modulePath: 'src/content/packs/races_classes/modular_parts/underdark_drow_parts.js',
+    sculptorExport: 'sculptUnderdarkDrowParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_underdark_drow.js',
+    overlayPartIds: ['species_module_drow_swept_ears', 'species_module_drow_house_ear_cuffs'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_astral_high_elf: {
+    raceId: 'c2_rc_race_astral_high_elf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/elven_ears_parts.js',
+    sculptorExport: 'sculptHighElfStarEars',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_astral_high_elf.js',
+    overlayPartIds: ['species_module_high_elf_star_ears'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_wood_elf: {
+    raceId: 'c2_rc_race_wood_elf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/elven_ears_parts.js',
+    sculptorExport: 'sculptWoodElfLeafEars',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_wood_elf.js',
+    overlayPartIds: ['species_module_wood_elf_leaf_ears'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_clockwork_rock_gnome: {
+    raceId: 'c2_rc_race_clockwork_rock_gnome',
+    modulePath: 'src/content/packs/races_classes/modular_parts/gnome_clockwork_parts.js',
+    sculptorExport: 'sculptGnomeClockworkParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_clockwork_rock_gnome.js',
+    overlayPartIds: ['species_module_gnome_rounded_point_ears', 'species_module_gnome_forehead_goggles'],
+    defaultOpts: {},
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: true,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_copperanvil_shield_dwarf: {
+    raceId: 'c2_rc_race_copperanvil_shield_dwarf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/dwarven_braid_parts.js',
+    sculptorExport: 'sculptDwarvenBraidParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_copperanvil_shield_dwarf.js',
+    overlayPartIds: ['species_module_dwarven_beard_clasps', 'species_module_dwarven_rune_brow_beads'],
+    defaultOpts: { metalVariant: 'copperanvil_bronze' },
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+  c2_rc_race_deepforge_gold_dwarf: {
+    raceId: 'c2_rc_race_deepforge_gold_dwarf',
+    modulePath: 'src/content/packs/races_classes/modular_parts/dwarven_braid_parts.js',
+    sculptorExport: 'sculptDwarvenBraidParts',
+    standaloneModulePath: 'src/content/packs/races_classes/standalone/race_deepforge_gold_dwarf.js',
+    overlayPartIds: ['species_module_dwarven_beard_clasps', 'species_module_dwarven_rune_brow_beads'],
+    defaultOpts: { metalVariant: 'deepforge_gold' },
+    supportedFaceStyles: ['sculpted_c3', 'planar_noir'],
+    respectsHideWithHat: false,
+    standaloneRuntimeHookWired: true,
+    assemblerProjectionWired: true,
+    parityStatus: 'standalone_and_assembler_wired',
+  },
+});
+
+/**
+ * Returns the frozen modular race overlay specification for one of the 7
+ * Wave 3B overlay-enabled playable races, or `null` if none is registered.
+ */
+export function getModularRaceOverlaySpec(raceIdOrAlias) {
+  const canonical = resolveRaceId(raceIdOrAlias);
+  return canonical && hasOwn(MODULAR_RACE_OVERLAY_MODULES, canonical)
+    ? MODULAR_RACE_OVERLAY_MODULES[canonical]
+    : null;
+}
+
+/**
+ * Inspects standalone runtime and CharacterAssembler wiring status across all
+ * 7 Wave 3B modular race anatomy and ornament overlay races.
+ */
+export function inspectModularRaceOverlayParity() {
+  const raceIds = Object.keys(MODULAR_RACE_OVERLAY_MODULES);
+  const races = raceIds.map((id) => clonePlainData(MODULAR_RACE_OVERLAY_MODULES[id]));
+  const standaloneRuntimeWiredCount = races.filter((r) => r.standaloneRuntimeHookWired === true).length;
+  const assemblerProjectionWiredCount = races.filter((r) => r.assemblerProjectionWired === true).length;
+  const totalOverlayPartIds = races.reduce((acc, r) => acc + r.overlayPartIds.length, 0);
+  return deepFreeze({
+    schemaVersion: RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION,
+    totalOverlayRaces: races.length,
+    standaloneRuntimeWiredCount,
+    assemblerProjectionWiredCount,
+    totalOverlayPartIds,
+    races,
+  });
+}
+
 // ============================================================================
 // Pure Profile Getters & Resolvers
 // ============================================================================
@@ -319,6 +614,7 @@ export function resolveRaceCulturalWardrobe(raceIdOrAlias, roleOverride = null) 
 
 function buildGapEntryForRace(profile) {
   const mod = profile.modularity;
+  const splitSpec = getSpeciesSculptSplitSpec(profile.raceId);
   const requiresSpeciesSculptModules = mod.missingSplitParts.filter(
     (part) => part.startsWith('species_') || part.startsWith('dual_ear_horn_')
   );
@@ -342,6 +638,10 @@ function buildGapEntryForRace(profile) {
     weldedGearReason: mod.weldedGearReason,
     missingSplitParts: [...mod.missingSplitParts],
     requiresSpeciesSculptModules,
+    standaloneSplitWired: Boolean(splitSpec?.standaloneSplitWired),
+    standaloneSplitModulePath: splitSpec?.modulePath ?? null,
+    assemblerProjectionWired: Boolean(splitSpec?.assemblerProjectionWired),
+    speciesSplitParityStatus: splitSpec?.parityStatus ?? 'not_required',
     anatomicalTraits: [...profile.anatomicalTraits],
     requiredAccommodations: [...profile.requiredAccommodations],
     currentStandaloneVoxelSizeMeters: VOXEL_SIZE_METERS,
@@ -680,18 +980,26 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
   const modularity = profile.modularity;
   const isFullModular = modularity.modularityTier === 'full_modular_v2';
   const isNeedsSculptSplit = modularity.modularityTier === 'needs_sculpt_split';
+  const speciesSplitSpec = getSpeciesSculptSplitSpec(canonicalRaceId);
+  const modularOverlaySpec = getModularRaceOverlaySpec(canonicalRaceId);
   const gapEntry = isFullModular ? null : buildGapEntryForRace(profile);
 
-  // Strict species fidelity guard for species-unique races when caller forbids humanoid projection fallback
-  if (opts.strictSpeciesFidelity === true && isNeedsSculptSplit) {
+  // Strict species fidelity guard applies only if a species-unique race lacks wired modular parts
+  if (opts.strictSpeciesFidelity === true && isNeedsSculptSplit && !speciesSplitSpec?.assemblerProjectionWired) {
     return failAdapt(
       'SPECIES_SCULPT_SPLIT_REQUIRED',
-      `Race '${canonicalRaceId}' requires dedicated species modular sculpts before strict lossless composition`,
+      speciesSplitSpec?.standaloneSplitWired
+        ? `Race '${canonicalRaceId}' has standalone split modules wired (${speciesSplitSpec.modulePath}) but CharacterAssembler projection still uses the shared humanoid cage`
+        : `Race '${canonicalRaceId}' requires dedicated species modular sculpts before strict lossless composition`,
       opts,
       {
         raceId: canonicalRaceId,
         modularityTier: modularity.modularityTier,
         requiresSpeciesSculptModules: gapEntry.requiresSpeciesSculptModules,
+        standaloneSplitWired: Boolean(speciesSplitSpec?.standaloneSplitWired),
+        assemblerProjectionWired: Boolean(speciesSplitSpec?.assemblerProjectionWired),
+        speciesSplitParityStatus: speciesSplitSpec?.parityStatus ?? 'parity_unverified',
+        speciesSplitSpec,
         gapEntry,
       }
     );
@@ -732,6 +1040,13 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
   }
 
   // Validate explicit component overrides fail-closed
+  if (input.faceStyle !== undefined) {
+    if (typeof input.faceStyle !== 'string' || !FACE_STYLE_IDS.includes(input.faceStyle.trim().toLowerCase())) {
+      return failAdapt('INVALID_FACE_STYLE', `Unknown faceStyle '${String(input.faceStyle)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
   if (input.facePresetId !== undefined) {
     if (typeof input.facePresetId !== 'string' || !FACE_PRESET_IDS.includes(input.facePresetId.trim())) {
       return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown facePresetId '${String(input.facePresetId)}'`, opts, {
@@ -784,6 +1099,34 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     return failAdapt('INVALID_EYE_PUPIL_STYLE', `Unknown eyePupilStyle '${String(input.eyePupilStyle)}'`, opts, {
       raceId: canonicalRaceId,
     });
+  }
+  if (input.eyeShapeId !== undefined) {
+    if (typeof input.eyeShapeId !== 'string' || !EYE_SHAPE_IDS.includes(input.eyeShapeId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown eyeShapeId '${String(input.eyeShapeId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
+  if (input.noseStyleId !== undefined) {
+    if (typeof input.noseStyleId !== 'string' || !NOSE_STYLE_IDS.includes(input.noseStyleId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown noseStyleId '${String(input.noseStyleId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
+  if (input.mouthStyleId !== undefined) {
+    if (typeof input.mouthStyleId !== 'string' || !MOUTH_STYLE_IDS.includes(input.mouthStyleId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown mouthStyleId '${String(input.mouthStyleId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+  }
+  if (input.faceAccessoryId !== undefined && input.faceAccessoryId !== null) {
+    if (typeof input.faceAccessoryId !== 'string' || !FACE_ACCESSORY_IDS.includes(input.faceAccessoryId.trim())) {
+      return failAdapt('UNKNOWN_COMPONENT_ID', `Unknown faceAccessoryId '${String(input.faceAccessoryId)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
   }
   if (input.blinkState !== undefined && !BLINK_STATES.includes(input.blinkState)) {
     return failAdapt('INVALID_BLINK_STATE', `Unknown blinkState '${String(input.blinkState)}'`, opts, {
@@ -964,6 +1307,7 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     ? loadout
     : (isFullModular ? STEPPE_DEEL_OUTFIT_ID : 'bare');
 
+  const faceStyle = resolveFaceStyle(input.faceStyle ?? profile.defaultFaceStyle ?? DEFAULT_FACE_STYLE);
   const projectedRecipe = deepFreeze({
     schemaVersion: 2,
     actorId: paletteSnapshot.actorId,
@@ -973,6 +1317,7 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     buildId: bodyProfile.buildId,
     heightScale: bodyProfile.heightScale,
     heightCm: bodyProfile.heightCm,
+    faceStyle,
     facePresetId,
     hairstyleId,
     eyebrowId,
@@ -980,6 +1325,13 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     earHornAttachmentId,
     tattooScarId,
     eyePupilStyle,
+    eyeShapeId: input.eyeShapeId ? input.eyeShapeId.trim() : 'almond_neutral_01',
+    noseStyleId: input.noseStyleId ? input.noseStyleId.trim() : 'straight_classic_01',
+    mouthStyleId: input.mouthStyleId ? input.mouthStyleId.trim() : 'balanced_neutral_01',
+    faceAccessoryId:
+      input.faceAccessoryId !== undefined
+        ? (input.faceAccessoryId === null ? null : input.faceAccessoryId.trim())
+        : null,
     skinPaletteId,
     hairPaletteId,
     eyePaletteId,
@@ -996,16 +1348,26 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     blinkState: input.blinkState ?? 'open',
   });
 
-  // Assemble honest projection warnings for legacy non-modular races
+  // Assemble honest projection warnings for legacy non-modular standalone files
   const projectionWarnings = [];
   if (modularity.modularityTier === 'adapter_projected') {
     projectionWarnings.push(
-      `Legacy standalone file '${profile.standaloneModulePath}' is a monolithic welded sculpt; modular composition projects '${canonicalRaceId}' onto CharacterAssembler/HumanoidBodyCage until the future resculpt batch lands.`
+      `Legacy standalone file '${profile.standaloneModulePath}' is a monolithic welded sculpt; CharacterAssembler mounts an editable 8-axis Rev C3 modular body for '${canonicalRaceId}'.`
     );
   } else if (modularity.modularityTier === 'needs_sculpt_split') {
-    projectionWarnings.push(
-      `Race '${canonicalRaceId}' has species-unique anatomy (${gapEntry.requiresSpeciesSculptModules.join(', ')}) not yet split into standalone modular sculpt modules; adapter projection uses the shared humanoid cage with explicit species fidelity gap tracking.`
-    );
+    if (speciesSplitSpec?.assemblerProjectionWired) {
+      projectionWarnings.push(
+        `Race '${canonicalRaceId}' mounts separated species-unique modular parts (${speciesSplitSpec.splitPartIds.join(', ')}) alongside an editable 8-axis Rev C3 head in CharacterAssembler; legacy standalone file metadata remains tracked in the gap inventory.`
+      );
+    } else if (speciesSplitSpec?.standaloneSplitWired) {
+      projectionWarnings.push(
+        `Race '${canonicalRaceId}' delegates species-unique anatomy (${speciesSplitSpec.splitPartIds.join(', ')}) to '${speciesSplitSpec.modulePath}' in standalone builds; CharacterAssembler projection still uses the shared humanoid cage until direct species module mounting lands.`
+      );
+    } else {
+      projectionWarnings.push(
+        `Race '${canonicalRaceId}' has species-unique anatomy (${gapEntry.requiresSpeciesSculptModules.join(', ')}) not yet split into standalone modular sculpt modules; adapter projection uses the shared humanoid cage with explicit species fidelity gap tracking.`
+      );
+    }
   }
 
   const route = isFullModular
@@ -1074,6 +1436,10 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     anatomicalTraits: profile.anatomicalTraits,
     requiredAccommodations: profile.requiredAccommodations,
     requiresSpeciesSculptModules: gapEntry ? gapEntry.requiresSpeciesSculptModules : Object.freeze([]),
+    speciesSplitSpec,
+    speciesSplitParityStatus: speciesSplitSpec?.parityStatus ?? 'not_required',
+    modularOverlaySpec,
+    modularOverlayParityStatus: modularOverlaySpec?.parityStatus ?? 'not_required',
     projectionWarnings: Object.freeze(projectionWarnings),
     gapEntry,
     characterHandle,
@@ -1082,22 +1448,34 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
 }
 
 export {
+  DEFAULT_FACE_STYLE,
+  FACE_STYLE_IDS,
   STEPPE_DEEL_OUTFIT_ID,
   STEPPE_FALCONER_OUTFIT_ID,
   STEPPE_NOMAD_RACE_ID,
   disposeCharacter,
+  resolveFaceStyle,
 };
 
 export default Object.freeze({
   schemaVersion: RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION,
   catalogVersion: RACE_APPEARANCE_CATALOG_VERSION,
+  DEFAULT_FACE_STYLE,
+  FACE_STYLE_IDS,
   MODULARITY_TIERS,
   HERO_EXEMPLAR_ROLES,
   PLAYABLE_RACE_IDS,
   HERO_EXEMPLAR_IDS,
+  SPECIES_SCULPT_SPLIT_MODULES,
+  MODULAR_RACE_OVERLAY_MODULES,
   resolveRaceId,
+  resolveFaceStyle,
   getRaceAppearanceProfile,
   getHeroAppearanceProfile,
+  getSpeciesSculptSplitSpec,
+  inspectSpeciesSculptSplitParity,
+  getModularRaceOverlaySpec,
+  inspectModularRaceOverlayParity,
   resolveRaceCulturalWardrobe,
   adaptRaceAppearance,
   inspectAllRaceModularity,

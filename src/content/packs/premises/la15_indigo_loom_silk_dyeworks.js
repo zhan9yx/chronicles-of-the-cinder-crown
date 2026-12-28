@@ -1,6 +1,6 @@
-import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { MASTER, finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { MASTER, finish, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c5_prem_indigo_loom_silk_dyeworks';
 
@@ -340,13 +340,7 @@ export const atomicSpec = Object.freeze({
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.1876,9.875,8.875],"options":["plan_primary","plan_alt"]},{"id":"dyeworks_stair","kind":"stair","at":[-3,0,0],"yaw":0,"sizeM":[1.5,3.5,4.5],"options":["stair_oak"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_timber","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"silk_brocade_showroom_counter","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.125,"hz":3,"floorY":0,"ceiling":3.0625},{"roomId":"jacquard_loom_weaving_workshop","floorId":1,"kind":"gallery","x":0,"z":0,"hx":4.125,"hz":3,"floorY":3.25,"ceiling":2.9375}],"connectors":[{"id":"dyeworks_stair","kind":"stair","from":"silk_brocade_showroom_counter","to":"jacquard_loom_weaving_workshop"}],"targets":[{"id":"showroom_focus","kind":"room","at":[0,0,0]},{"id":"loom_workshop_focus","kind":"room","at":[0,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"silk_brocade_showroom_counter"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"silk_brocade_showroom_counter","floorId":0,"kind":"hall","x":0,"z":0,"hx":4,"hz":3,"floorY":0,"ceiling":3.0625},{"roomId":"jacquard_loom_weaving_workshop","floorId":1,"kind":"gallery","x":0,"z":0,"hx":4.125,"hz":3,"floorY":3.25,"ceiling":2.9375}],"connectors":[{"id":"dyeworks_stair","kind":"stair","from":"silk_brocade_showroom_counter","to":"jacquard_loom_weaving_workshop"}],"targets":[{"id":"showroom_focus","kind":"room","at":[0.25,0,0]},{"id":"loom_workshop_focus","kind":"room","at":[0,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"silk_brocade_showroom_counter"}]},{"id":"stair_oak","kind":"stair","widthM":0.75,"points":[[0,0,-1.75],[0,3.25,1.75]]},{"id":"trim_timber","kind":"wall","material":"timber"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
-  const g = grid(236, 190, 186, VS);
-  // Replace default non-canonical 'matte_voxel' slot with canonical 'ashlar'.
-  g.materialKeys[0] = 'ashlar';
-  if (g._matIndexByKey) {
-    g._matIndexByKey.delete('matte_voxel');
-    g._matIndexByKey.set('ashlar', 1);
-  }
+  const g = new VoxelCraftGrid(236, 190, 186, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
 
   const mat = {
     plinth: paint('ashlar', 0x525761),
@@ -442,6 +436,18 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 2. MAIN 2-STORY STONE & HALF-TIMBER SILK DYEWORKS SHELL + FLOOR SLABS
   // =========================================================================
   g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, FLOOR_2, PLAN_D, mat.stone, 'ashlar');
+  // Dressed limestone corner quoins on all 4 corners of the 1F stone shop storey
+  for (let yq = GRADE + 4; yq <= FLOOR_2 - 8; yq += 8) {
+    const qw = (yq / 8) % 2 === 0 ? 5 : 3;
+    g.box(PLAN_A - 1, yq, PLAN_C - 1, PLAN_A + qw, yq + 4, PLAN_C + 4, mat.trim, 'ashlar');
+    g.box(PLAN_B - qw, yq, PLAN_C - 1, PLAN_B + 1, yq + 4, PLAN_C + 4, mat.trim, 'ashlar');
+    g.box(PLAN_A - 1, yq, PLAN_D - 4, PLAN_A + qw, yq + 4, PLAN_D + 1, mat.trim, 'ashlar');
+    g.box(PLAN_B - qw, yq, PLAN_D - 4, PLAN_B + 1, yq + 4, PLAN_D + 1, mat.trim, 'ashlar');
+  }
+  // Subtle damp moss tufts hugging the stone dye-basin courtyard plinth
+  const dyeMoss = paint('plaster', 0x4b6340, { variance: 0.08 });
+  g.box(BASIN_X0 - 5, GRADE - 2, BASIN_Z0 + 6, BASIN_X0 - 4, GRADE + 1, BASIN_Z0 + 22, dyeMoss, 'foliage');
+  g.box(BASIN_X0 - 5, GRADE - 2, BASIN_Z1 - 22, BASIN_X0 - 4, GRADE + 1, BASIN_Z1 - 6, dyeMoss, 'foliage');
   g.box(PLAN_A, FLOOR_2 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.plaster, 'plaster');
 
   g.clearBox(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);

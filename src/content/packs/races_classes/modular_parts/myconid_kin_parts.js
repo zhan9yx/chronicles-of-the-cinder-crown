@@ -13,47 +13,35 @@
 
 // Evenly spaced varied-size spore spots across the dome (theta in [0, 2pi), phi = 0 crown -> 1 rim)
 const SPORE_SPOTS = Object.freeze([
-  // Crown apex & upper ring (5 spots)
-  { th: 0.00, ph: 0.08, r: 0.026 },
-  { th: 0.65, ph: 0.34, r: 0.022 },
-  { th: 2.02, ph: 0.31, r: 0.025 },
-  { th: 3.45, ph: 0.36, r: 0.019 },
-  { th: 4.92, ph: 0.32, r: 0.024 },
-  // Mid dome ring (9 spots, staggered)
-  { th: 0.12, ph: 0.58, r: 0.025 },
-  { th: 0.85, ph: 0.56, r: 0.017 },
-  { th: 1.54, ph: 0.61, r: 0.027 },
-  { th: 2.26, ph: 0.54, r: 0.018 },
-  { th: 2.94, ph: 0.60, r: 0.024 },
-  { th: 3.66, ph: 0.57, r: 0.022 },
-  { th: 4.35, ph: 0.62, r: 0.018 },
-  { th: 5.08, ph: 0.55, r: 0.026 },
-  { th: 5.76, ph: 0.59, r: 0.020 },
-  // Lower rim band (12 spots, varied small/medium)
-  { th: 0.42, ph: 0.82, r: 0.020 },
-  { th: 0.96, ph: 0.85, r: 0.015 },
-  { th: 1.44, ph: 0.80, r: 0.022 },
-  { th: 1.96, ph: 0.84, r: 0.016 },
-  { th: 2.50, ph: 0.81, r: 0.021 },
-  { th: 3.04, ph: 0.85, r: 0.015 },
-  { th: 3.55, ph: 0.82, r: 0.023 },
-  { th: 4.08, ph: 0.84, r: 0.017 },
-  { th: 4.62, ph: 0.80, r: 0.022 },
-  { th: 5.14, ph: 0.85, r: 0.015 },
-  { th: 5.66, ph: 0.81, r: 0.020 },
-  { th: 6.12, ph: 0.84, r: 0.016 },
-  // Small accent speckles nestled in gaps (6 spots)
-  { th: 1.24, ph: 0.44, r: 0.013 },
-  { th: 2.68, ph: 0.44, r: 0.014 },
-  { th: 4.10, ph: 0.45, r: 0.013 },
-  { th: 5.45, ph: 0.43, r: 0.014 },
-  { th: 0.32, ph: 0.68, r: 0.013 },
-  { th: 3.24, ph: 0.69, r: 0.013 },
+  { th: 0.05, ph: 0.10, r: 0.028, amber: false },
+  { th: 0.72, ph: 0.34, r: 0.024, amber: true },
+  { th: 2.08, ph: 0.31, r: 0.026, amber: false },
+  { th: 3.48, ph: 0.36, r: 0.021, amber: false },
+  { th: 4.95, ph: 0.33, r: 0.025, amber: true },
+  { th: 0.18, ph: 0.58, r: 0.026, amber: false },
+  { th: 0.92, ph: 0.56, r: 0.019, amber: false },
+  { th: 1.62, ph: 0.61, r: 0.028, amber: true },
+  { th: 2.34, ph: 0.54, r: 0.020, amber: false },
+  { th: 3.02, ph: 0.60, r: 0.025, amber: false },
+  { th: 3.74, ph: 0.57, r: 0.023, amber: true },
+  { th: 4.44, ph: 0.62, r: 0.020, amber: false },
+  { th: 5.16, ph: 0.55, r: 0.027, amber: false },
+  { th: 5.84, ph: 0.59, r: 0.021, amber: true },
+  { th: 0.46, ph: 0.80, r: 0.021, amber: false },
+  { th: 1.22, ph: 0.82, r: 0.019, amber: true },
+  { th: 1.98, ph: 0.80, r: 0.022, amber: false },
+  { th: 2.74, ph: 0.82, r: 0.019, amber: false },
+  { th: 3.52, ph: 0.80, r: 0.023, amber: true },
+  { th: 4.28, ph: 0.82, r: 0.020, amber: false },
+  { th: 5.04, ph: 0.80, r: 0.022, amber: false },
+  { th: 5.78, ph: 0.82, r: 0.020, amber: true },
 ]);
 
 function makeGridHelpers(grid, vs = 0.01) {
   const cx = grid ? Math.floor(grid.dimX / 2) : 0;
   const cz = grid ? Math.floor(grid.dimZ / 2) : 0;
+  const resolveMat = (preferred, fallback = 'woven_cloth') =>
+    grid?._matIndexByKey?.has(preferred) ? preferred : fallback;
 
   const setIfEmpty = (brush, xm, ym, zm, col, mat) => {
     if (grid) {
@@ -80,25 +68,32 @@ function makeGridHelpers(grid, vs = 0.01) {
     return null;
   };
 
-  return { cx, cz, setIfEmpty, findTopSurfaceY };
+  return { cx, cz, resolveMat, setIfEmpty, findTopSurfaceY };
 }
 
 export function sculptMyconidGillCapHead(brush, lm, opts = {}, helpers = null) {
   const vs = 0.01;
-  const { setIfEmpty } = helpers ?? makeGridHelpers(opts.grid, vs);
-  const capHex = opts.capHex ?? 0x4c1d95;
-  const capMidHex = 0x5b21b6;
-  const capRimHex = opts.capRimHex ?? 0x7c3aed;
-  const gillHex = opts.gillHex ?? 0xc4b5fd;
-  const gillShadow = 0x8b5cf6;
-  const sporeGlow = opts.eyeIrisHex ?? 0x2dd4bf;
-  const sporeCore = 0x99f6e4;
+  const { resolveMat, setIfEmpty } = helpers ?? makeGridHelpers(opts.grid, vs);
+  const foliageMat = resolveMat('foliage');
+  const timberMat = resolveMat('timber');
+  const ashlarMat = resolveMat('ashlar');
+
+  const capDeep = 0x2e1a5e;
+  const capMid = 0x3b2d75;
+  const capTeal = 0x165e63;
+  const capRim = 0x267a73;
+  const capMoss = 0x2b5948;
+  const gillCream = 0xd9d2c5;
+  const gillShade = 0x5c4d7a;
+  const sporeCyan = opts.eyeIrisHex ?? 0x2dd4bf;
+  const sporeBright = 0x99f6e4;
+  const sporeAmber = 0xf5b942;
 
   const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
   const capBaseY = lm.chinY + headH * 0.72;
-  const capRx = 0.24;
-  const capRz = 0.24;
-  const capH = 0.148;
+  const capRx = 0.235;
+  const capRz = 0.235;
+  const capH = 0.146;
   const capHIdx = Math.round(capH / vs);
 
   const spotCenters = SPORE_SPOTS.map((sp) => {
@@ -110,64 +105,103 @@ export function sculptMyconidGillCapHead(brush, lm, opts = {}, helpers = null) {
       z: Math.sin(sp.th) * capRz * rHoriz,
       y: capH * yNorm,
       r: sp.r,
-      rCore: sp.r * 0.48,
+      rCore: sp.r * 0.50,
+      amber: sp.amber,
     };
   });
 
   let placed = 0;
-  for (let iy = 0; iy <= capHIdx; iy += 1) {
-    const dy = iy * vs;
-    const t = Math.min(1.0, dy / capH);
-    const rScale = Math.sqrt(Math.max(0.0, 1 - t * t * 0.94));
-    const rx = capRx * rScale;
-    const rz = capRz * rScale;
-    const ixMax = Math.ceil(rx / vs);
-    const izMax = Math.ceil(rz / vs);
+  for (let iy = 0; iy <= capHIdx + 2; iy += 1) {
+    const dyM = iy * vs;
+    for (let iz = -24; iz <= 24; iz += 1) {
+      const zm = iz * vs;
+      for (let ix = -24; ix <= 24; ix += 1) {
+        const xm = ix * vs;
+        const radial = Math.hypot(xm / capRx, zm / capRz);
+        if (radial > 1.00) continue;
 
-    for (let ix = -ixMax; ix <= ixMax; ix += 1) {
-      const xm = ix * vs;
-      for (let iz = -izMax; iz <= izMax; iz += 1) {
-        const zm = iz * vs;
-        const d2 = (xm / Math.max(vs, rx)) ** 2 + (zm / Math.max(vs, rz)) ** 2;
-        if (d2 > 1.0) continue;
+        const ang = Math.atan2(zm, xm);
+        const frontArch = Math.max(0, (zm / capRz) * 0.018);
+        const scallop = Math.max(0, radial - 0.55) * (0.008 * (1 + Math.sin(ang * 5.0)) + 0.004 * (1 + Math.cos(ang * 3.0 + 0.6)));
+        const rimBotM = Math.max(0.0, frontArch + scallop * 0.65);
+        const domeTopM = capH * Math.pow(Math.max(0, 1.0 - radial * radial * 0.90), 0.58) + 0.005 * Math.cos(ang * 5.0) * radial;
 
-        if (iy <= 1 && d2 > 0.28) {
-          const ang = Math.atan2(zm, xm);
-          const wave = Math.cos(ang * 16);
-          if (iy === 0 && d2 > 0.90) {
-            if (setIfEmpty(brush, xm, capBaseY + dy, zm, wave > 0 ? capRimHex : sporeGlow, wave > 0 ? 'woven_cloth' : 'glaze_gem')) placed += 1;
-          } else if (wave > 0.15) {
-            if (setIfEmpty(brush, xm, capBaseY + dy, zm, gillHex, 'woven_cloth')) placed += 1;
-          } else if (wave < -0.55) {
-            if (setIfEmpty(brush, xm, capBaseY + dy, zm, sporeGlow, 'glaze_gem')) placed += 1;
-          } else if (iy === 1) {
-            if (setIfEmpty(brush, xm, capBaseY + dy, zm, gillShadow, 'woven_cloth')) placed += 1;
+        if (dyM < rimBotM || dyM > domeTopM) continue;
+
+        const distFromTop = domeTopM - dyM;
+        const distFromBot = dyM - rimBotM;
+        const isRim = radial >= 0.90 && distFromBot <= 0.015;
+        const isUnderGill = distFromBot <= 0.022 && radial >= 0.34 && !isRim;
+        const isCapShell = distFromTop <= 0.024 || isRim;
+        const isStemCore = radial <= 0.48 && distFromBot <= 0.045;
+
+        if (!isCapShell && !isUnderGill && !isStemCore) continue;
+
+        if (isStemCore && !isCapShell) {
+          if (setIfEmpty(brush, xm, capBaseY + dyM, zm, gillShade, timberMat)) placed += 1;
+        } else if (isUnderGill) {
+          const gillWave = Math.cos(ang * 20.0);
+          if (gillWave > 0.25) {
+            if (setIfEmpty(brush, xm, capBaseY + dyM, zm, gillCream, ashlarMat)) placed += 1;
+          } else if (gillWave < -0.50) {
+            if (setIfEmpty(brush, xm, capBaseY + dyM, zm, sporeCyan, 'glaze_gem')) placed += 1;
+          } else {
+            if (setIfEmpty(brush, xm, capBaseY + dyM, zm, gillShade, timberMat)) placed += 1;
           }
-          continue;
-        }
-
-        if (d2 > 0.72 || iy >= capHIdx - 1) {
+        } else {
           let hitGlow = 0;
+          let hitAmber = false;
           for (let s = 0; s < spotCenters.length; s += 1) {
             const sc = spotCenters[s];
-            const ex = xm - sc.x;
-            const ey = dy - sc.y;
-            const ez = zm - sc.z;
-            const distSq = ex * ex + ey * ey + ez * ez;
-            if (distSq <= sc.r * sc.r) {
-              hitGlow = distSq <= sc.rCore * sc.rCore ? 2 : 1;
+            const d2 = (xm - sc.x) ** 2 + (dyM - sc.y) ** 2 + (zm - sc.z) ** 2;
+            if (d2 <= sc.r * sc.r) {
+              hitGlow = d2 <= sc.rCore * sc.rCore ? 2 : 1;
+              hitAmber = sc.amber;
               break;
             }
           }
 
           if (hitGlow === 2) {
-            if (setIfEmpty(brush, xm, capBaseY + dy, zm, sporeCore, 'glaze_gem')) placed += 1;
+            if (setIfEmpty(brush, xm, capBaseY + dyM, zm, hitAmber ? 0xfde68a : sporeBright, 'glaze_gem')) placed += 1;
           } else if (hitGlow === 1) {
-            if (setIfEmpty(brush, xm, capBaseY + dy, zm, sporeGlow, 'glaze_gem')) placed += 1;
+            if (setIfEmpty(brush, xm, capBaseY + dyM, zm, hitAmber ? sporeAmber : sporeCyan, 'glaze_gem')) placed += 1;
+          } else if (isRim) {
+            const rimGlow = Math.cos(ang * 10.0) > 0.65;
+            if (setIfEmpty(brush, xm, capBaseY + dyM, zm, rimGlow ? sporeCyan : capRim, rimGlow ? 'glaze_gem' : foliageMat)) placed += 1;
           } else {
-            const col = iy <= 2 ? capRimHex : (iy <= 6 ? capMidHex : capHex);
-            if (setIfEmpty(brush, xm, capBaseY + dy, zm, col, 'woven_cloth')) placed += 1;
+            const mossPatch = Math.sin(ang * 3.0 + radial * 4.5) > 0.55 && radial > 0.52;
+            const col = mossPatch ? capMoss : radial > 0.72 ? capTeal : radial > 0.42 ? capMid : capDeep;
+            if (setIfEmpty(brush, xm, capBaseY + dyM, zm, col, mossPatch ? foliageMat : timberMat)) placed += 1;
           }
+        }
+      }
+    }
+  }
+
+  // Secondary layered shelf-cap tier fused solidly onto upper-left rear slope
+  const shelfCxM = -0.105;
+  const shelfCzM = -0.065;
+  const shelfBaseYM = capBaseY + 0.08;
+  const shelfRx = 0.088;
+  const shelfRz = 0.078;
+  const shelfH = 0.048;
+  for (let iy = 0; iy <= Math.round(shelfH / vs); iy += 1) {
+    const dyM = iy * vs;
+    const t = Math.min(1, dyM / shelfH);
+    const rScale = Math.sqrt(Math.max(0.05, 1 - t * t * 0.92));
+    for (let iz = -9; iz <= 9; iz += 1) {
+      const zm = iz * vs;
+      for (let ix = -9; ix <= 9; ix += 1) {
+        const xm = ix * vs;
+        const r2 = (xm / (shelfRx * rScale)) ** 2 + (zm / (shelfRz * rScale)) ** 2;
+        if (r2 > 1.0) continue;
+        if (iy === 0 && r2 > 0.25) {
+          const gill = Math.cos(Math.atan2(zm, xm) * 12) > 0;
+          if (setIfEmpty(brush, shelfCxM + xm, shelfBaseYM + dyM, shelfCzM + zm, gill ? gillCream : sporeCyan, gill ? ashlarMat : 'glaze_gem')) placed += 1;
+        } else {
+          const isSpot = r2 < 0.14 && iy >= 3;
+          const isRim = r2 > 0.78 && iy <= 1;
+          if (setIfEmpty(brush, shelfCxM + xm, shelfBaseYM + dyM, shelfCzM + zm, isSpot ? sporeBright : isRim ? sporeAmber : (iy <= 2 ? capTeal : capMid), isSpot || isRim ? 'glaze_gem' : foliageMat)) placed += 1;
         }
       }
     }
@@ -183,10 +217,11 @@ export function sculptMyconidGillCapHead(brush, lm, opts = {}, helpers = null) {
 
 export function sculptMyconidEarFrills(brush, lm, opts = {}, helpers = null) {
   const vs = 0.01;
-  const { setIfEmpty } = helpers ?? makeGridHelpers(opts.grid, vs);
-  const capRimHex = opts.capRimHex ?? 0x7c3aed;
-  const gillHex = opts.gillHex ?? 0xc4b5fd;
-  const gillShadow = 0x8b5cf6;
+  const { resolveMat, setIfEmpty } = helpers ?? makeGridHelpers(opts.grid, vs);
+  const foliageMat = resolveMat('foliage');
+  const ashlarMat = resolveMat('ashlar');
+  const capRimHex = opts.capRimHex ?? 0x267a73;
+  const gillCream = opts.gillHex ?? 0xd9d2c5;
   const sporeGlow = opts.eyeIrisHex ?? 0x2dd4bf;
 
   const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
@@ -204,12 +239,13 @@ export function sculptMyconidEarFrills(brush, lm, opts = {}, helpers = null) {
         const xm = s * (0.095 + k * vs);
         const ym = earY + lobe.dyOff + (k >= 2 ? vs * Math.floor(k / 3) : 0);
         const isTip = k === lobe.reach - 1;
-        const isEdge = k === lobe.reach - 2;
+        const isOuter = k >= 4;
         for (let iz = -2; iz <= 1; iz += 1) {
           const zm = lobe.zShift + iz * vs;
           if (k >= 4 && iz === 1) continue;
-          const col = isTip ? sporeGlow : isEdge ? capRimHex : (iz === -2 ? gillShadow : gillHex);
-          if (setIfEmpty(brush, xm, ym, zm, col, isTip ? 'glaze_gem' : 'woven_cloth')) placed += 1;
+          const col = isTip ? sporeGlow : isOuter ? capRimHex : gillCream;
+          const mat = isTip ? 'glaze_gem' : isOuter ? foliageMat : ashlarMat;
+          if (setIfEmpty(brush, xm, ym, zm, col, mat)) placed += 1;
         }
       }
     }
@@ -226,23 +262,33 @@ export function sculptMyconidEarFrills(brush, lm, opts = {}, helpers = null) {
 
 export function sculptMyconidShoulderSpores(brush, lm, opts = {}, helpers = null) {
   const vs = 0.01;
-  const { setIfEmpty, findTopSurfaceY } = helpers ?? makeGridHelpers(opts.grid, vs);
-  const capRimHex = opts.capRimHex ?? 0x7c3aed;
+  const { resolveMat, setIfEmpty, findTopSurfaceY } = helpers ?? makeGridHelpers(opts.grid, vs);
+  const foliageMat = resolveMat('foliage');
+  const capRimHex = opts.capRimHex ?? 0x267a73;
   const sporeGlow = opts.eyeIrisHex ?? 0x2dd4bf;
+  const sporeAmber = 0xf5b942;
   let placed = 0;
 
   if (!opts.isBaseBody) {
     const shoulderY = lm.shoulderY ?? 1.3;
-    for (let a = 0; a < 12; a += 1) {
-      const ang = (a / 12) * Math.PI * 2;
+    for (let a = 0; a < 10; a += 1) {
+      const ang = (a / 10) * Math.PI * 2;
       const px = Math.cos(ang) * 0.14;
       const pz = Math.sin(ang) * 0.11;
-      // Probe the real exterior shoulder top surface so spores sit visibly ABOVE the collar
+      // Probe the real exterior shoulder top surface so every spore node sits flush on collar
       const topY = findTopSurfaceY(px, pz, shoulderY + 0.14, shoulderY - 0.08);
-      const sy = (topY != null ? topY : shoulderY + 0.04) + vs;
+      if (topY == null) continue;
+      const sy = topY + vs;
       const isGlow = a % 2 === 0;
-      if (setIfEmpty(brush, px, sy, pz, isGlow ? sporeGlow : capRimHex, isGlow ? 'glaze_gem' : 'woven_cloth')) {
+      const isAmber = a % 4 === 0;
+      if (setIfEmpty(brush, px, sy, pz, isGlow ? (isAmber ? sporeAmber : sporeGlow) : capRimHex, isGlow ? 'glaze_gem' : foliageMat)) {
         placed += 1;
+      }
+      // Root a 1-voxel moss collar seat directly adjacent on the top plane so clusters read organic & anchored
+      const sxAdj = px + (px >= 0 ? -vs : vs);
+      const topAdj = findTopSurfaceY(sxAdj, pz, shoulderY + 0.14, shoulderY - 0.08);
+      if (topAdj != null && Math.abs(topAdj - topY) <= vs) {
+        if (setIfEmpty(brush, sxAdj, topAdj + vs, pz, capRimHex, foliageMat)) placed += 1;
       }
     }
   }

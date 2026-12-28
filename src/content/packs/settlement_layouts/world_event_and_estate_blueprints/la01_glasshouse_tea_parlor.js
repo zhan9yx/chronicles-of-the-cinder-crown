@@ -21,8 +21,8 @@
  *    preserving clear street sightlines into the terraced brick camellia nursery racks.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_glasshouse_tea_parlor';
@@ -93,37 +93,42 @@ function slateTileBand(baseHex, altHex = null) {
   };
 }
 
+function tagBrush(fn, semanticMat) {
+  if (typeof fn === 'function') fn._semanticMat = semanticMat;
+  return fn;
+}
+
 function makeTeaParlorPalette() {
   return {
-    plinth: stoneCourseBand(0x58635e, 0x47514c, 19, 22),
-    plinthDark: stoneCourseBand(0x434d49, 0x37403c, 19, 22),
-    wainscot: stoneCourseBand(0x915544, 0x7a4536, 19, 22),
-    quoin: stoneCourseBand(0x88948d, 0x9aa69e, 18, 21),
-    trimStone: stoneCourseBand(0xd5ccb8, 0xc0b6a0, 18, 21),
-    wall: stoneCourseBand(0xefe9da, 0xe1d9c6, 19, 22),
-    wallWarm: stoneCourseBand(0xe3dac6, 0xd4c9b2, 19, 22),
-    brick: stoneCourseBand(0x9b5240, 0x804132, 17, 21),
-    brickDark: stoneCourseBand(0x783d2f, 0x633126, 17, 21),
-    cobble: stoneCourseBand(0x707973, 0x5d6660, 18, 21),
-    flagstone: stoneCourseBand(0x8d948c, 0x788078, 18, 21),
-    wetStone: stoneCourseBand(0x3b4441, 0x2e3633, 16, 18),
-    timber: timberGrainBand(0x4d3829, 18, 22),
-    timberDark: timberGrainBand(0x3a291d, 18, 21),
-    plank: timberGrainBand(0x9c754e, 18, 22),
-    cedar: timberGrainBand(0x855a3c, 18, 21),
-    floor1: timberGrainBand(0x8a6745, 19, 22),
-    floor2: timberGrainBand(0x987450, 19, 22),
-    roof: slateTileBand(0x38756d, 0x2b5b54),
-    roofAlt: slateTileBand(0x2c5c55, 0x224842),
-    shutter: timberGrainBand(0x39746c, 16, 19),
-    iron: timberGrainBand(0x323941, 18, 21),
-    copper: timberGrainBand(0x528273, 18, 21),
-    copperAged: timberGrainBand(0x659987, 18, 21),
-    brass: timberGrainBand(0xc99b45, 18, 21),
-    soil: stoneCourseBand(0x4b382a, 0x3d2c20, 14, 16),
-    foliageA: timberGrainBand(0x3c6e35, 7, 8),
-    foliageB: timberGrainBand(0x588b44, 7, 8),
-    vineLeaf: timberGrainBand(0x487d3d, 7, 8),
+    plinth: tagBrush(stoneCourseBand(0x58635e, 0x47514c, 19, 22), 'stone'),
+    plinthDark: tagBrush(stoneCourseBand(0x434d49, 0x37403c, 19, 22), 'stone'),
+    wainscot: tagBrush(stoneCourseBand(0x915544, 0x7a4536, 19, 22), 'ashlar'),
+    quoin: tagBrush(stoneCourseBand(0x88948d, 0x9aa69e, 18, 21), 'ashlar'),
+    trimStone: tagBrush(stoneCourseBand(0xd5ccb8, 0xc0b6a0, 18, 21), 'ashlar'),
+    wall: tagBrush(stoneCourseBand(0xefe9da, 0xe1d9c6, 19, 22), 'plaster'),
+    wallWarm: tagBrush(stoneCourseBand(0xe3dac6, 0xd4c9b2, 19, 22), 'plaster'),
+    brick: tagBrush(stoneCourseBand(0x9b5240, 0x804132, 17, 21), 'ashlar'),
+    brickDark: tagBrush(stoneCourseBand(0x783d2f, 0x633126, 17, 21), 'ashlar'),
+    cobble: tagBrush(stoneCourseBand(0x707973, 0x5d6660, 18, 21), 'stone'),
+    flagstone: tagBrush(stoneCourseBand(0x8d948c, 0x788078, 18, 21), 'stone'),
+    wetStone: tagBrush(stoneCourseBand(0x3b4441, 0x2e3633, 16, 18), 'stone'),
+    timber: tagBrush(timberGrainBand(0x4d3829, 18, 22), 'timber'),
+    timberDark: tagBrush(timberGrainBand(0x3a291d, 18, 21), 'timber'),
+    plank: tagBrush(timberGrainBand(0x9c754e, 18, 22), 'timber'),
+    cedar: tagBrush(timberGrainBand(0x855a3c, 18, 21), 'timber'),
+    floor1: tagBrush(timberGrainBand(0x8a6745, 19, 22), 'timber'),
+    floor2: tagBrush(timberGrainBand(0x987450, 19, 22), 'timber'),
+    roof: tagBrush(slateTileBand(0x38756d, 0x2b5b54), 'tile'),
+    roofAlt: tagBrush(slateTileBand(0x2c5c55, 0x224842), 'tile'),
+    shutter: tagBrush(timberGrainBand(0x39746c, 16, 19), 'timber'),
+    iron: tagBrush(timberGrainBand(0x323941, 18, 21), 'forged_metal'),
+    copper: tagBrush(timberGrainBand(0x528273, 18, 21), 'brass'),
+    copperAged: tagBrush(timberGrainBand(0x659987, 18, 21), 'brass'),
+    brass: tagBrush(timberGrainBand(0xc99b45, 18, 21), 'brass'),
+    soil: tagBrush(stoneCourseBand(0x4b382a, 0x3d2c20, 14, 16), 'soil'),
+    foliageA: tagBrush(timberGrainBand(0x3c6e35, 7, 8), 'foliage'),
+    foliageB: tagBrush(timberGrainBand(0x588b44, 7, 8), 'foliage'),
+    vineLeaf: tagBrush(timberGrainBand(0x487d3d, 7, 8), 'foliage'),
     bloomPink: 0xe36681,
     bloomCream: 0xf2c957,
     bloomLilac: 0xc97ab8,
@@ -132,12 +137,20 @@ function makeTeaParlorPalette() {
   };
 }
 
+function resolveSemanticMat(colFn, mat) {
+  if (typeof mat === 'string' && mat.length > 0) return mat;
+  if (typeof colFn === 'function' && colFn._semanticMat) return colFn._semanticMat;
+  if (colFn === 0xe36681 || colFn === 0xf2c957 || colFn === 0xc97ab8) return 'foliage';
+  return 'ashlar';
+}
+
 function fillSpanX(g, x0, x1, y, z, colFn, mat = 1) {
   const lo = Math.max(0, x0);
   const hi = Math.min(g.dimX - 1, x1);
   if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
+  const resolvedMat = resolveSemanticMat(colFn, mat);
   for (let x = lo; x <= hi; x += 1) {
-    g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, mat);
+    g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, resolvedMat);
   }
 }
 
@@ -174,13 +187,14 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 function fillCylinderY(g, cx, cz, y0, y1, radius, colFn, mat = 1) {
   const rCeil = Math.ceil(radius);
   const r2 = radius * radius;
+  const resolvedMat = resolveSemanticMat(colFn, mat);
   for (let y = y0; y <= y1; y += 1) {
     for (let dz = -rCeil; dz <= rCeil; dz += 1) {
       for (let dx = -rCeil; dx <= rCeil; dx += 1) {
         if (dx * dx + dz * dz <= r2) {
           const x = Math.round(cx + dx);
           const z = Math.round(cz + dz);
-          g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, mat);
+          g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, resolvedMat);
         }
       }
     }
@@ -223,13 +237,15 @@ function sculptHippedRoof(g, { x0, x1, z0, z1, plate, rise, kick = 4, over = 5, 
         z <= z1 &&
         Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
       if (edge) {
+        const wallMat = resolveSemanticMat(wall, 'plaster');
         for (let y = Math.min(plate - 2, low); y <= Math.max(plate + 1, low); y += 1) {
-          g.set(x, y, z, typeof wall === 'function' ? wall(x, y, z) : wall);
+          g.set(x, y, z, typeof wall === 'function' ? wall(x, y, z) : wall, wallMat);
         }
         (g.roofSeams ??= []).push([x, z, plate, h]);
       }
+      const coverMat = resolveSemanticMat(cover, 'tile');
       for (let y = low; y <= h; y += 1) {
-        g.set(x, y, z, typeof cover === 'function' ? cover(x, y, z) : cover);
+        g.set(x, y, z, typeof cover === 'function' ? cover(x, y, z) : cover, coverMat);
       }
     }
   }
@@ -1533,7 +1549,7 @@ function buildShellSpecAndFoundation(plan, core, occ) {
 
 function _buildRoomKitBase(id = ID, ctx = {}) {
   const isLod1 = Number(ctx?.lodLevel) >= 1;
-  const g = grid(248, 184, 180, VS);
+  const g = new VoxelCraftGrid(248, 184, 180, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
   const m = makeTeaParlorPalette();
   const plan = {
     a: PLAN_A,
@@ -1554,6 +1570,18 @@ function _buildRoomKitBase(id = ID, ctx = {}) {
   buildSteppedConservatoryAndNursery(g, plan, core, m, rawPanes, isLod1);
   buildShadedTeaPergola(g, plan, m, isLod1);
   buildEaveGuttersAndRainwaterCisterns(g, plan, m, isLod1);
+
+  // Subtle botanical craft elevation: brass hip-roof ridge finials & damp moss hugging the stone plinth
+  if (!isLod1) {
+    for (const fx of [PLAN_A + 28, PLAN_B - 28]) {
+      fillBox(g, fx - 1, PLATE + 31, Math.round((PLAN_C + PLAN_D) * 0.5) - 1, fx + 1, PLATE + 36, Math.round((PLAN_C + PLAN_D) * 0.5) + 1, m.brass, 'brass');
+      fillBox(g, fx, PLATE + 37, Math.round((PLAN_C + PLAN_D) * 0.5), fx, PLATE + 39, Math.round((PLAN_C + PLAN_D) * 0.5), m.brass, 'brass');
+    }
+    for (let mx = PLAN_A + 8; mx <= PLAN_B - 12; mx += 28) {
+      fillBox(g, mx, GRADE - 2, PLAN_D + 2, mx + 6, GRADE, PLAN_D + 3, m.foliageA, 'foliage');
+      fillBox(g, mx, GRADE - 2, PLAN_C - 3, mx + 6, GRADE, PLAN_C - 2, m.foliageA, 'foliage');
+    }
+  }
 
   fillBox(g, plan.mid - core.doorHalf, 0, plan.d - 6, plan.mid + core.doorHalf, GRADE - 1, plan.d + 4, m.cobble);
   clearBox(g, plan.mid - core.doorHalf, GRADE, plan.d - 6, plan.mid + core.doorHalf, core.doorTopY, plan.d + 4);
@@ -1614,38 +1642,6 @@ function _buildRoomKitBase(id = ID, ctx = {}) {
   };
 
 
-  // Remap any default matte_voxel cells to canonical semantic material keys (zero matte_voxel)
-  const _matteId = g?._matIndexByKey?.get('matte_voxel');
-  if (_matteId && g?.cells) {
-    const _getMat = (k) => {
-      if (!g._matIndexByKey.has(k)) {
-        g.materialKeys.push(k);
-        g._matIndexByKey.set(k, g.materialKeys.length);
-      }
-      return g._matIndexByKey.get(k);
-    };
-    const _ashlarId = _getMat('ashlar');
-    const _plasterId = _getMat('plaster');
-    const _timberId = _getMat('timber');
-    const _tileId = _getMat('tile');
-    const _foliageId = _getMat('foliage');
-    const _stoneId = _getMat('stone');
-    for (let i = 0; i < g.cells.length; i += 1) {
-      const cell = g.cells[i];
-      if (!cell || ((cell >>> 24) & 0xff) !== _matteId) continue;
-      const rgb = cell & 0xffffff;
-      const r = (rgb >> 16) & 255;
-      const gr = (rgb >> 8) & 255;
-      const b = rgb & 255;
-      let nextMat = _ashlarId;
-      if (gr > r + 14 && gr > b + 10) nextMat = _foliageId;
-      else if (r > 195 && gr > 180 && b > 150) nextMat = _plasterId;
-      else if (r > gr + 24 && gr > b + 12) nextMat = _timberId;
-      else if (r > gr + 28 && r > b + 28) nextMat = _tileId;
-      else if (r < 115 && gr < 115 && b < 120) nextMat = _stoneId;
-      g.cells[i] = ((nextMat << 24) | rgb) >>> 0;
-    }
-  }
   const handle = finish(id, g, ctx, {
     interiorMeta,
     interiorMode: 'procedural',

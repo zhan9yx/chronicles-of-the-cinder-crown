@@ -71,18 +71,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.2,
+        -0.16,
         0.04,
         0.08
       ],
       "max": [
-        -0.16,
+        -0.12,
         0.12,
         0.16
       ]
     },
     "center": [
-      -0.18,
+      -0.14,
       0.08,
       0.12
     ],
@@ -92,7 +92,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.02,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#261410",
     "nocturnal": false,
@@ -104,18 +104,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.18,
+        0.12,
         0.04,
         0.08
       ],
       "max": [
-        0.22,
+        0.16,
         0.12,
         0.16
       ]
     },
     "center": [
-      0.2,
+      0.14,
       0.08,
       0.12
     ],
@@ -125,7 +125,7 @@ export const EYE_SOCKETS = Object.freeze([
       0
     ],
     "voxelSize": 0.02,
-    "pupilShape": "Round",
+    "pupilShape": "Compound",
     "irisHex": "#d48b28",
     "eyelidHex": "#261410",
     "nocturnal": false,
@@ -270,7 +270,7 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'shield_bash',
   intelligenceTier: 'Medium',
   emergentActions: Object.freeze(['groom', 'doze']),
-  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
+  eyeProfile: Object.freeze({ pupilShape: 'Compound', nocturnalDilate: 0.25, nightGlow: 0.0, moodTint: 'amber' }),
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -483,7 +483,9 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const rigCtx = { ...ctx, lodLevel };
   const { shadeCarapace, shadeGaster, shadeLimb } = makeChitinShaders(look);
-  const isSpiked = look.form === 'spiked_crest' || look.rank === 'broodwarden';
+  const isNestguard = look.rank === 'nestguard';
+  const isBroodwarden = look.rank === 'broodwarden';
+  const isSpikedCrest = look.form === 'spiked_crest';
 
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 0, -1, 0.32, 3);
   const tail0Plug = loftSocketPlug(GASTER_PROFILE, -10, 1, 0.4, 3);
@@ -498,17 +500,36 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return model.bone(name, parent, pivot);
+      return model.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'scale') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
-      const rod = (nodes, color) =>
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
+      const rod = (nodes, color, matKey = defaultMat) => {
+        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, stepsPerSeg: 44 },
+          { color: typeof color === 'number' ? color : 0x261511, colorFn: fn, matKey: safeMat(matKey), stepsPerSeg: 44 },
         );
+      };
       draw({ point, rod });
     });
   };
@@ -546,8 +567,8 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 2. TORSO (heavy spiked obsidian-copper thorax carapace, dorsal spines & glowing amber pheromone glands, y = 51..86)
-  part('torso', 'pelvis', [0, 53, 0], [-20, 49, -18], [20, 91, 15], (draw) => {
+  // 2. TORSO (heavy spiked obsidian-copper thorax carapace, dorsal spines & rank-distinct shield/gland regalia)
+  partMat('torso', 'pelvis', [0, 53, 0], [-21, 49, -19], [21, 95, 16], (draw) => {
     for (let y = 51; y <= 85; y++) {
       const t = (y - 51) / 34;
       const rx = 11.2 + 7.2 * Math.pow(t, 0.7) * (1 - 0.16 * Math.max(0, t - 0.82) * 5);
@@ -560,12 +581,11 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
           if (d <= 1.0) {
             const ny = (y - 68) / 17;
             const nx = x / Math.max(1, rx);
-            draw.point(x, y, z, shadeCarapace(x, y, z, ny, nx));
+            draw.point(x, y, z, shadeCarapace(x, y, z, ny, nx), 'scale');
           }
         }
       }
     }
-    // High spiked dorsal carapace collar & twin glowing amber pheromone gland sacs on upper back
     for (const s of [-1, 1]) {
       drawChitinSpike(draw, s * 6, 82, -10, s * 3, 7, -5, 2.0);
       drawChitinSpike(draw, s * 5, 72, -11, s * 2, 5, -5, 1.8);
@@ -573,13 +593,38 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
       // Glowing amber pheromone gland nodules flanking the dorsal ridge
       for (let y = 74; y <= 79; y++) {
         for (let dx = -1; dx <= 1; dx++) {
-          draw.point(s * 9 + dx, y, -10, y === 76 || y === 77 ? PAL.amberCore : PAL.amberGlow);
-          draw.point(s * 9 + dx, y, -11, PAL.amberDeep);
+          draw.point(s * 9 + dx, y, -10, y === 76 || y === 77 ? PAL.amberCore : PAL.amberGlow, 'emissive_rune');
+          draw.point(s * 9 + dx, y, -11, PAL.amberDeep, 'emissive_rune');
+        }
+      }
+      if (isNestguard) {
+        // Heavy vaulted copper-trimmed pronotum shield-collar plates over upper shoulders
+        draw.rod([[s * 9, 82, -4, 2.8], [s * 16, 86, -6, 2.4], [s * 18, 91, -8, 1.6]], (x, y, z) => copperBrightPaint(x, y, z), 'brass');
+      } else if (isBroodwarden) {
+        // Enlarged glowing amber pheromone crown sacs & queen dorsal spines rising behind shoulders
+        draw.rod([[s * 8, 84, -10, 2.2], [s * 14, 92, -14, 1.8]], (x, y, z) => chitinObsidianPaint(x, y, z), 'scale');
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            if (dx * dx + dy * dy <= 4) {
+              draw.point(s * 14 + dx, 92 + dy, -14, Math.abs(dx) <= 1 ? PAL.amberCore : PAL.amberGlow, 'emissive_rune');
+            }
+          }
+        }
+      }
+    }
+    if (isNestguard) {
+      // Heavy copper-rimmed frontal sternum carapace buckler plate
+      for (let x = -7; x <= 7; x++) {
+        for (let y = 66; y <= 76; y++) {
+          if (Math.abs(x) + Math.abs(y - 71) <= 8) {
+            const isRim = Math.abs(x) + Math.abs(y - 71) >= 7;
+            draw.point(x, y, 14, isRim ? copperBrightPaint(x, y, 14) : chitinObsidianPaint(x, y, 14), isRim ? 'brass' : 'scale');
+          }
         }
       }
     }
     drawChitinSpike(draw, 0, 84, -9, 0, 6, -4, 2.2);
-  });
+  }, 'scale');
 
   // 3. NECK_0 (armored segmented insectoid neck, z = 0..9)
   part('neck_0', 'torso', [0, 84, 1], [-8, 78, neck0Plug.from - 2], [8, 96, 12], (draw) => {
@@ -618,33 +663,47 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
         draw.point(1, py, z, col);
       }
     }
-    if (isSpiked) {
-      drawChitinSpike(draw, -7, 102, 2, -4, 8, -3, 1.6);
-      drawChitinSpike(draw, 7, 102, 2, 4, 8, -3, 1.6);
+    if (isBroodwarden) {
+      // Broodwarden sovereign copper-and-amber horned crown arch
+      for (const s of [-1, 1]) {
+        draw.rod([[s * 4, 104, 4, 1.5], [s * 9, 111, 0, 1.1]], (x, y, z) => copperBrightPaint(x, y, z), 'brass');
+        draw.point(s * 9, 112, 0, PAL.amberCore, 'emissive_rune');
+      }
+    }
+    if (isSpikedCrest) {
+      // Unconditional spiked_crest lateral temple crown horns (distinct on all 3 ranks!)
+      drawChitinSpike(draw, -7, 102, 2, -5, 9, -3, 1.8);
+      drawChitinSpike(draw, 7, 102, 2, 5, 9, -3, 1.8);
+      drawChitinSpike(draw, 0, 106, 9, 0, 6, 3, 1.4);
     }
 
-    // Multifaceted glowing amber compound eyes & heavy direct-voxel upper soldier-ant mandibles
-    for (const s of [-1, 1]) {
-      // Compound eye dome on outer/forward brow (x = s * 7..9, y = 93..98, z = 10..15)
-      // Orbital rim written with 'eyelid_skin', compound eye cornea written with 'eye_cornea'
+    // Multifaceted glowing amber compound eyes seated flush into lateral head temples
+    // Aligned strictly to lodStep:2 bins (L: [-8,-7], R: [6,7], y: [94..97], z: [10..13])
+    for (const [s, x0, x1] of [[-1, -8, -7], [1, 6, 7]]) {
+      // Solid chitin backing + orbital collar framing all sides except outward lateral face
       for (let y = 93; y <= 98; y++) {
-        for (let z = 10; z <= 15; z++) {
-          const isRim = y === 93 || y === 98 || z === 10 || z === 15;
-          const isGlint = (y === 96 && (z === 13 || z === 14)) || (y === 95 && z === 13);
+        for (let z = 9; z <= 14; z++) {
+          draw.point(s < 0 ? -6 : 5, y, z, chitinObsidianPaint(s < 0 ? -6 : 5, y, z));
+          const isRim = y === 93 || y === 98 || z === 9 || z === 14;
           if (isRim) {
-            if (y === 98 && z >= 11 && z <= 14) {
-              draw.point(s * 7, y, z, PAL.eyeFacetDark, 'eyelid_skin');
-              draw.point(s * 8, y, z, PAL.eyeFacetDark, 'eyelid_skin');
-              draw.point(s * 9, y, z, PAL.eyeFacetDark, 'eyelid_skin');
+            for (let x = x0; x <= x1; x++) {
+              draw.point(x, y, z, PAL.eyeFacetDark, 'eyelid_skin');
             }
-          } else {
-            const col = isGlint ? PAL.amberCore : PAL.amberGlow;
-            draw.point(s * 7, y, z, col, 'eye_cornea');
-            draw.point(s * 8, y, z, col, 'eye_cornea');
-            draw.point(s * 9, y, z, PAL.amberDeep, 'eye_cornea');
           }
         }
       }
+      // Flush lateral compound eye cornea (2x4x4 = 4 clean 2x2x2 LOD1 bins per eye)
+      for (let y = 94; y <= 97; y++) {
+        for (let z = 10; z <= 13; z++) {
+          const isGlint = (y === 96 && (z === 12 || z === 13)) || (y === 95 && z === 12);
+          const col = isGlint ? PAL.amberCore : ((y + z) & 1) === 0 ? PAL.amberGlow : PAL.amberDeep;
+          for (let x = x0; x <= x1; x++) {
+            draw.point(x, y, z, col, 'eye_cornea');
+          }
+        }
+      }
+    }
+    for (const s of [-1, 1]) {
 
       // Reinforced chitin mandible socket buttress on lower cheek
       draw.rod(

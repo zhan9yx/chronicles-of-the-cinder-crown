@@ -18,6 +18,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { commitJoint } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -424,12 +425,12 @@ function resolveLook(rawLook) {
   };
 }
 
-function sealBoneConnected(g, ax, ay, az, coreColor) {
+function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'scale') {
   const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
   const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
   const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
   if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, 1);
+    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
   }
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -469,16 +470,16 @@ function sealBoneConnected(g, ax, ay, az, coreColor) {
 
 function makeBoneSculptor(boneFn) {
   boneFn('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = koboldOchreHide) {
+  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = koboldOchreHide, defaultMat = 'scale') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, mat = 1) => {
+      const set = (x, y, z, col, mat = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat);
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, mat = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
@@ -488,7 +489,7 @@ function makeBoneSculptor(boneFn) {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat);
+        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat ?? defaultMat);
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
         const ax0 = Math.min(x0, x1);
@@ -499,30 +500,30 @@ function makeBoneSculptor(boneFn) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = 1) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = defaultMat) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
       };
-      const spine = (nodes, col, stepsPerSeg = 30, mat = 1) => {
+      const spine = (nodes, col, stepsPerSeg = 30, mat = defaultMat) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - ox, y: y - oy, z: z - oz, r })),
           {
-            matKey: mat,
+            matKey: mat ?? defaultMat,
             color: typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col,
             stepsPerSeg,
           }
         );
       };
-      const line = (points, col, r = 0, mat = 1) => {
+      const line = (points, col, r = 0, mat = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const localCol = typeof col === 'function' ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz) : col;
-        strand(g, localPts, localCol, r, mat);
+        strand(g, localPts, localCol, r, mat ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
     });
   };
 }
@@ -542,6 +543,8 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
   const isVeteran = look.rank === 'veteran';
   const isSplitEar = look.form === 'split_ear';
   const isLargeEars = look.regional === 'large_ears';
+  const isSapper = isVeteran && isSplitEar;
+  const isHornLookout = isVeteran && !isSplitEar;
 
   const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
     lodStep: 2,
@@ -698,6 +701,18 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
       }
       box(-3, 47, 9, 3, 51, 11, rustIron);
       box(-1, 48, 10, 1, 50, 11, mineCopper);
+    }
+    if (isSapper) {
+      // Glowing powder/ember keg pack on back with sputtering fuse ember
+      box(-6, 41, -11, 6, 54, -5, wornTimber);
+      box(-7, 43, -10, 7, 45, -6, scrapIron);
+      box(-7, 50, -10, 7, 52, -6, scrapIron);
+      box(-2, 54, -10, 2, 59, -6, 0xff7b22, 'emissive_rune');
+    }
+    if (isHornLookout) {
+      // Slung curved copper-ringed cavern alarm horn
+      line([[-9, 54, 6], [-2, 48, 9], [6, 45, 9], [10, 48, 7]], clawBone, 1.7);
+      box(6, 44, 7, 10, 48, 10, mineCopper, 'brass');
     }
   }, koboldOchreHide);
 
@@ -1213,6 +1228,7 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
       if (j.tail_0) j.tail_0.rotation.y = 0.14 * sL;
       if (j.tail_1) j.tail_1.rotation.y = 0.16 * Math.sin(ph - 0.6);
       if (j.tail_2) j.tail_2.rotation.y = 0.18 * Math.sin(ph - 1.2);
+      for (const jn of Object.values(j)) { if (jn?.isBone) commitJoint(jn); }
       _groundPelvis(true);
       _publishFittedState(t, key);
       return;
@@ -1279,6 +1295,7 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
         if (j.tail_0) j.tail_0.rotation.y = -0.14 * sEnv;
         _plantDigitigradeLegs(j, -0.16, 0.28, 0.14 * sEnv);
       }
+      for (const jn of Object.values(j)) { if (jn?.isBone) commitJoint(jn); }
       _groundPelvis(true);
       _publishFittedState(t, key);
       return;
@@ -1289,19 +1306,20 @@ function buildKoboldTunnelScoutRig(id, ctx = {}) {
       const breath = Math.sin((t * 2 * Math.PI) / 4.0);
       const deep = 0.5 + 0.5 * breath;
       if (j.pelvis) j.pelvis.rotation.x = 0.08;
-      if (j.torso) j.torso.rotation.x = 0.22 + 0.055 * breath;
-      if (j.neck_0) j.neck_0.rotation.x = 0.16 + 0.03 * breath;
+      if (j.torso) { j.torso.rotation.x = 0.14 + 0.04 * breath; commitJoint(j.torso); }
+      if (j.neck_0) { j.neck_0.rotation.x = 0.16 + 0.03 * breath; commitJoint(j.neck_0); }
       if (j.head) {
         j.head.rotation.x = 0.20 + 0.04 * breath;
         j.head.rotation.z = 0.06 * Math.sin((t * 2 * Math.PI) / 8.0);
+        commitJoint(j.head);
       }
-      if (j.jaw) j.jaw.rotation.x = 0.08 + 0.06 * deep;
-      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_L_upper.rotation.z = -0.10; }
-      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_R_upper.rotation.z = 0.10; }
-      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.40;
-      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.40;
-      if (j.tail_0) j.tail_0.rotation.y = 0.12 * Math.sin((t * 2 * Math.PI) / 4.0);
-      if (j.tail_1) j.tail_1.rotation.y = 0.16 * Math.sin((t * 2 * Math.PI) / 4.0 - 0.5);
+      if (j.jaw) { j.jaw.rotation.x = 0.08 + 0.06 * deep; commitJoint(j.jaw); }
+      if (j.arm_L_upper) { j.arm_L_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_L_upper.rotation.z = -0.10; commitJoint(j.arm_L_upper); }
+      if (j.arm_R_upper) { j.arm_R_upper.rotation.x = 0.18 + 0.04 * breath; j.arm_R_upper.rotation.z = 0.10; commitJoint(j.arm_R_upper); }
+      if (j.arm_L_lower) { j.arm_L_lower.rotation.x = -0.40; commitJoint(j.arm_L_lower); }
+      if (j.arm_R_lower) { j.arm_R_lower.rotation.x = -0.40; commitJoint(j.arm_R_lower); }
+      if (j.tail_0) { j.tail_0.rotation.y = 0.12 * Math.sin((t * 2 * Math.PI) / 4.0); commitJoint(j.tail_0); }
+      if (j.tail_1) { j.tail_1.rotation.y = 0.16 * Math.sin((t * 2 * Math.PI) / 4.0 - 0.5); commitJoint(j.tail_1); }
       _plantDigitigradeLegs(j, -0.28, 0.48, 0);
       _groundPelvis(true);
       _publishFittedState(t, key);
@@ -1540,7 +1558,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['scale', 'brass', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

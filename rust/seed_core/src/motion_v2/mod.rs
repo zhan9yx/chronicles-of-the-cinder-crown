@@ -22,19 +22,31 @@ pub mod solver;
 pub mod stride;
 pub mod types;
 
+pub use evaluator::{
+    ExtendedCreaturePoseSample, SpeciesPoseSample, evaluate_extended_creature_pose,
+    evaluate_extended_creature_pose_by_name, evaluate_species_authentic_pose,
+    evaluate_species_authentic_pose_by_name,
+};
 pub use types::{
-    ActionTimelineView, ActivityCapabilityRule, ActivityCategory, ActivityMappingCatalog,
-    BendSignLaw, BodyPlan, CanonicalJointSpec, CapabilityRejectReason, CombatDeliveryKind,
-    CombatMotionKey, ContactResult, CoordinateSystemSpec, DisallowedAnchorAlias, DominantHand,
-    EquipmentView, ForbiddenCollapseRule, JointAliasTable, LayerBlendMode, LayerMaskCatalog,
-    LayerMaskSpec, LayerStageGroup, LegacyActivityRoute, LimbChainSpec, LimbRole, LimbSide,
-    MAX_CONTACT_RESIDUAL_M, MAX_CROSS_ENGINE_ANGLE_DIFF_DEG, MAX_REPEATED_EVAL_DRIFT_M,
-    MAX_STANCE_SLIP_M, MOTION_V2_SCHEMA_VERSION, MotionContractBundle, MotionEvent,
-    MotionPoseFrameV2, MotionRequestV2, MotionV2Error, MotionV2Units, PoseCommitStageId,
-    PoseCommitStageSpec, PoseDiagnostics, QUAT_NORM_EPSILON, REQUIRED_CORE_LAYER_IDS,
-    RestIntent, RigBindingSummary, RigTopologyCatalog, RigTopologyId, RigTopologySpec,
-    SupportAnchorTarget, SupportContext, SurfaceSupportKind, WeaponGripMode,
-    downward_segment_pitch_vec,
+    ARCHETYPE_ACTION_CATALOG, ActionTimelineView, ActivityCapabilityRule, ActivityCategory,
+    ActivityMappingCatalog, ArchetypeActionCatalogEntry, BOTW_CAMP_CLIPS, BendSignLaw, BodyPlan,
+    BotwCampClipId, CanonicalJointSpec, CapabilityRejectReason, CombatDeliveryKind,
+    CombatMotionKey, ContactResult, CoordinateSystemSpec, CreatureArchetypeKey,
+    DisallowedAnchorAlias, DominantHand, EXPANSION_SPECIES_CLIPS, EquipmentView,
+    ExpansionSpeciesClipId, ExtendedCreatureClipGroup, ExtendedCreatureClipId,
+    ExtendedCreatureClipSpec, ForbiddenCollapseRule, JointAliasTable, LayerBlendMode,
+    LayerMaskCatalog, LayerMaskSpec, LayerStageGroup, LegacyActivityRoute, LimbChainSpec,
+    LimbRole, LimbSide, MAX_CONTACT_RESIDUAL_M, MAX_CROSS_ENGINE_ANGLE_DIFF_DEG,
+    MAX_REPEATED_EVAL_DRIFT_M, MAX_STANCE_SLIP_M, MOTION_V2_SCHEMA_VERSION, MotionContractBundle,
+    MotionEvent, MotionPoseFrameV2, MotionRequestV2, MotionV2Error, MotionV2Units,
+    PoseCommitStageId, PoseCommitStageSpec, PoseDiagnostics, QUAT_NORM_EPSILON,
+    REQUIRED_CORE_LAYER_IDS, RestIntent, RigBindingSummary, RigTopologyCatalog, RigTopologyId,
+    RigTopologySpec, SPECIES_AUTHENTIC_CLIPS, SpeciesActionClipRule, SpeciesAuthenticClipId,
+    SpeciesAuthenticClipSpec, SpeciesPoseResolution, SupportAnchorTarget, SupportContext,
+    SurfaceSupportKind, WeaponGripMode, archetype_action_catalog,
+    archetype_action_catalog_by_str, downward_segment_pitch_vec, extended_clip_spec,
+    lookup_extended_clip_spec, lookup_species_clip_spec, resolve_extended_action_pose,
+    resolve_species_action_pose, species_clip_spec,
 };
 
 #[cfg(test)]
@@ -499,4 +511,241 @@ mod tests {
             Err(MotionV2Error::InvalidQuaternion { .. })
         ));
     }
+
+    #[test]
+    fn species_authentic_17_clips_and_8_archetype_catalog_match_3engine_parity() {
+        assert_eq!(SpeciesAuthenticClipId::ALL.len(), 17);
+        assert_eq!(SPECIES_AUTHENTIC_CLIPS.len(), 17);
+        assert_eq!(CreatureArchetypeKey::ALL.len(), 8);
+        assert_eq!(ARCHETYPE_ACTION_CATALOG.len(), 8);
+
+        for arch in CreatureArchetypeKey::ALL {
+            let entry = archetype_action_catalog(arch);
+            assert_eq!(entry.archetype, arch);
+            assert!(!entry.locomotion.is_empty());
+            assert!(!entry.combat.is_empty());
+            assert!(!entry.habit_forage.is_empty());
+            assert!(!entry.social_alert.is_empty());
+            assert!(!entry.species_signature.is_empty());
+        }
+        assert_eq!(
+            archetype_action_catalog_by_str("slime_elemental").archetype,
+            CreatureArchetypeKey::Gel
+        );
+        assert_eq!(
+            archetype_action_catalog_by_str("avian").archetype,
+            CreatureArchetypeKey::AvianWinged
+        );
+        assert_eq!(
+            archetype_action_catalog_by_str("arachnid").archetype,
+            CreatureArchetypeKey::CrustaceanArachnid
+        );
+
+        let sample_times = [0.0_f32, 0.25, 0.5, 0.75];
+        for spec in &SPECIES_AUTHENTIC_CLIPS {
+            assert_eq!(SpeciesAuthenticClipId::from_str_id(spec.key), Some(spec.id));
+            assert!(spec.duration_sec > 0.5 && spec.duration_sec <= 2.5);
+            let target_arch = spec.archetypes[0];
+            let mut samples = Vec::with_capacity(sample_times.len());
+            let mut max_delta = 0.0_f32;
+            for &t in &sample_times {
+                let pose = evaluate_species_authentic_pose(spec.id, t, target_arch, 1.4, 1.2);
+                assert!(pose.finite, "{}@{} produced non-finite pose", spec.key, t);
+                assert!(pose.elbow_l_rx_rad <= 0.0 && pose.elbow_r_rx_rad <= 0.0);
+                assert!(pose.leg_lower_flex_rad >= 0.0);
+                assert!(pose.jaw_open_rad >= 0.0 && pose.jaw_open_rad <= 0.72 + 1e-4);
+                assert!(pose.pelvis_offset_m[1] >= -0.14 * 1.4 - 1e-4);
+                for sc in pose.gel_scale {
+                    assert!(sc >= 0.65 && sc <= 1.48);
+                }
+                max_delta = max_delta.max(pose.delta_magnitude());
+                samples.push(pose);
+            }
+            assert!(
+                max_delta >= 0.20,
+                "{} delta magnitude {} too small",
+                spec.key,
+                max_delta
+            );
+            let mut max_step = 0.0_f32;
+            for i in 0..samples.len() {
+                for j in (i + 1)..samples.len() {
+                    max_step = max_step.max(samples[i].distance_to(&samples[j]));
+                }
+            }
+            assert!(
+                max_step >= 0.12,
+                "{} stayed static across sample timestamps (max_step={})",
+                spec.key,
+                max_step
+            );
+        }
+
+        // Signature biomechanical cues match JS & Godot
+        let bear = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::BearRearRoar,
+            0.5,
+            CreatureArchetypeKey::Quadruped,
+            1.3,
+            2.1,
+        );
+        assert!(bear.pelvis_euler_rad[0] < -0.35 && bear.jaw_open_rad > 0.35);
+
+        let slime_stretch = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::SlimeSplitPulse,
+            0.35,
+            CreatureArchetypeKey::Gel,
+            0.65,
+            0.69,
+        );
+        let slime_pinch = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::SlimeSplitPulse,
+            0.72,
+            CreatureArchetypeKey::Gel,
+            0.65,
+            0.69,
+        );
+        assert!(slime_stretch.gel_scale[0] > 1.15);
+        assert!(slime_pinch.gel_scale[0] < 0.96 && slime_pinch.gel_scale[1] > 1.12);
+
+        let ogre_lift = evaluate_species_authentic_pose(
+            SpeciesAuthenticClipId::BoulderHeave,
+            0.70,
+            CreatureArchetypeKey::Biped,
+            2.58,
+            0.93,
+        );
+        assert!(ogre_lift.arm_l_upper_rx_rad < -1.0 && ogre_lift.arm_r_upper_rx_rad < -1.0);
+
+        let strict_fallback = resolve_species_action_pose("bat_swoop_dive", "quadruped", true);
+        assert!(strict_fallback.ok);
+        assert!(!strict_fallback.compatible);
+        assert!(strict_fallback.used_fallback);
+        assert_eq!(strict_fallback.resolved_clip, "fly_flap");
+    }
+
+    #[test]
+    fn unified_39_creature_clips_and_activity_mapping_v2_schema_enforce_strict_biomechanics() {
+        let bundle = load_bundle();
+        assert_eq!(bundle.activity_mapping.activities.len(), 40);
+        assert_eq!(bundle.activity_mapping.species_action_clips.len(), 39);
+        assert_eq!(BotwCampClipId::ALL.len(), 10);
+        assert_eq!(BOTW_CAMP_CLIPS.len(), 10);
+        assert_eq!(ExpansionSpeciesClipId::ALL.len(), 12);
+        assert_eq!(EXPANSION_SPECIES_CLIPS.len(), 12);
+        assert_eq!(ExtendedCreatureClipId::ALL.len(), 39);
+
+        let biped_cat = archetype_action_catalog(CreatureArchetypeKey::Biped);
+        assert_eq!(biped_cat.camp_life.len(), 10);
+        assert!(biped_cat.species_signature.contains(&"dragonkin_flame_roar"));
+        assert!(biped_cat.species_signature.contains(&"treant_root_slam"));
+        assert!(biped_cat.species_signature.contains(&"vampire_cape_stalk"));
+
+        let sample_times = [0.0_f32, 0.25, 0.5, 0.75];
+        for clip in ExtendedCreatureClipId::ALL {
+            let spec = extended_clip_spec(clip);
+            assert_eq!(ExtendedCreatureClipId::from_str_id(spec.key), Some(clip));
+            let json_rule = bundle.activity_mapping.get_species_action_clip(spec.key);
+            assert!(
+                json_rule.is_some(),
+                "activity_mapping.json missing speciesActionClip '{}'",
+                spec.key
+            );
+            if let Some(rule) = json_rule {
+                assert_eq!(rule.group, spec.group.as_str());
+                assert_eq!(rule.fallback, spec.fallback);
+                assert_eq!(rule.is_loop, spec.is_loop);
+                assert_eq!(rule.uses_gel_deform, spec.uses_gel_deform);
+                assert!(!rule.allowed_topologies.is_empty());
+            }
+
+            let target_arch = spec.archetypes[0];
+            let mut samples = Vec::with_capacity(sample_times.len());
+            let mut max_delta = 0.0_f32;
+            for &t in &sample_times {
+                let pose = evaluate_extended_creature_pose(clip, t, target_arch, 1.8, 1.2);
+                assert!(pose.finite, "{}@{} produced non-finite pose", spec.key, t);
+                assert!(
+                    pose.elbow_l_rx_rad <= 0.0 && pose.elbow_r_rx_rad <= 0.0,
+                    "{}@{} backward elbow",
+                    spec.key,
+                    t
+                );
+                assert!(pose.leg_lower_flex_rad >= 0.0);
+                assert!(pose.jaw_open_rad >= 0.0 && pose.jaw_open_rad <= 0.72 + 1e-4);
+                assert!(pose.pelvis_offset_m[1] >= -0.14 * 1.8 - 1e-4);
+                for sc in pose.gel_scale {
+                    assert!(sc >= 0.65 && sc <= 1.48);
+                }
+                max_delta = max_delta.max(pose.delta_magnitude());
+                samples.push(pose);
+            }
+            assert!(
+                max_delta >= 0.20,
+                "{} delta magnitude {} too small",
+                spec.key,
+                max_delta
+            );
+            let mut max_step = 0.0_f32;
+            for i in 0..samples.len() {
+                for j in (i + 1)..samples.len() {
+                    max_step = max_step.max(samples[i].distance_to(&samples[j]));
+                }
+            }
+            assert!(
+                max_step >= 0.12,
+                "{} stayed static across sample timestamps (max_step={})",
+                spec.key,
+                max_step
+            );
+        }
+
+        // Signature biomechanical cues for Wave 11 expansion clips & BotW camp clips
+        let dragon_roar = evaluate_extended_creature_pose(
+            ExtendedCreatureClipId::Expansion(ExpansionSpeciesClipId::DragonkinFlameRoar),
+            0.78,
+            CreatureArchetypeKey::Biped,
+            2.4,
+            1.2,
+        );
+        assert!(dragon_roar.jaw_open_rad > 0.45 && dragon_roar.wing_unfold > 0.50);
+
+        let treant_heave = evaluate_extended_creature_pose(
+            ExtendedCreatureClipId::Expansion(ExpansionSpeciesClipId::TreantRootSlam),
+            0.25,
+            CreatureArchetypeKey::Biped,
+            2.5,
+            1.1,
+        );
+        let treant_slam = evaluate_extended_creature_pose(
+            ExtendedCreatureClipId::Expansion(ExpansionSpeciesClipId::TreantRootSlam),
+            0.85,
+            CreatureArchetypeKey::Biped,
+            2.5,
+            1.1,
+        );
+        assert!(treant_heave.arm_l_upper_rx_rad < -1.0 && treant_slam.torso_euler_rad[0] > 0.20);
+
+        let ghost_wail = evaluate_extended_creature_pose(
+            ExtendedCreatureClipId::Expansion(ExpansionSpeciesClipId::GhostPhaseWail),
+            0.45,
+            CreatureArchetypeKey::FloatingEthereal,
+            1.8,
+            0.9,
+        );
+        assert!(ghost_wail.gel_scale[1] > 1.12 && ghost_wail.jaw_open_rad > 0.30);
+
+        let strict_camp_on_quad = resolve_extended_action_pose("roast_food", "quadruped", true);
+        assert!(strict_camp_on_quad.ok);
+        assert!(!strict_camp_on_quad.compatible);
+        assert!(strict_camp_on_quad.used_fallback);
+        assert_eq!(strict_camp_on_quad.resolved_clip, "graze");
+
+        let strict_exp_on_quad = resolve_extended_action_pose("dryad_vine_bloom", "quadruped", true);
+        assert!(strict_exp_on_quad.ok);
+        assert!(!strict_exp_on_quad.compatible);
+        assert!(strict_exp_on_quad.used_fallback);
+        assert_eq!(strict_exp_on_quad.resolved_clip, "special");
+    }
 }
+

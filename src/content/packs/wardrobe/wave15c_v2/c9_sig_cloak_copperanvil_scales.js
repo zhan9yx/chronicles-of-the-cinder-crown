@@ -129,17 +129,17 @@ function isInsideAnvilMask(dx, y) {
 }
 
 function layScaleCourse(ledger, sw) {
-  // Staggered overlapping forged copper & iron scale drape across upper cape (y=114..142)
-  for (let y = 114; y <= 142; y += 1) {
-    const rise = (y - 114) / 28;
-    const halfSpan = Math.round(20 - rise * 7);
-    const baseZ = Math.round(-16 - (1 - rise) * 2);
+  // Staggered overlapping forged copper & iron scale drape across upper cape (y=114..138)
+  // Smooth cliff-free A-line concentric inner arc (halfSpan=13..16.5, z=-18 center curving to -16 sides)
+  for (let y = 114; y <= 138; y += 1) {
+    const rise = (y - 114) / 24;
+    const halfSpan = Math.round(16.5 - rise * 3.5);
+    const zCenter = -18 + rise * 0.8;
     const rowIdx = Math.floor(y / 3);
     const stagger = (rowIdx % 2) * 2;
     for (let x = -halfSpan; x <= halfSpan; x += 1) {
       const edgeNorm = Math.abs(x) / Math.max(1, halfSpan);
-      const curveZ = baseZ + Math.floor(Math.pow(edgeNorm, 2.2) * 2);
-      const safeZ = Math.min(-15, curveZ);
+      const innerZ = Math.min(-16, Math.round(zCenter + edgeNorm * edgeNorm * 2.4));
       const cellX = (x + stagger + 40) % 4;
       const cellY = y % 3;
       const isScaleLip = cellY === 0 || cellX === 0;
@@ -157,12 +157,15 @@ function layScaleCourse(ledger, sw) {
         col = sw.copperBurnished;
       }
 
-      ledger.put(x, y, safeZ, col, mat, 'chest', 'BACK', true);
-      if (y % 3 === 2 && !isScaleLip && edgeNorm < 0.85) {
-        ledger.put(x, y, safeZ - 1, isSpinePlate ? sw.ironLight : sw.copperBright, mat, 'chest', 'BACK', true);
+      ledger.put(x, y, innerZ, col, mat, 'chest', 'BACK', true);
+      if ((cellY === 2 || cellX === 2) && !isScaleLip && edgeNorm < 0.92) {
+        ledger.put(x, y, innerZ - 1, isSpinePlate ? sw.ironLight : sw.copperBright, mat, 'chest', 'BACK', true);
       }
-      if (isSpinePlate && y >= 118) {
-        ledger.put(x, y, safeZ - 1, sw.brassBright, 'brass', 'chest', 'BACK', true);
+      if (isSpinePlate && y >= 116) {
+        ledger.put(x, y, innerZ - 1, sw.brassBright, 'brass', 'chest', 'BACK', true);
+        if (y % 2 === 0) {
+          ledger.put(x, y, innerZ - 2, sw.ironLight, 'forged_metal', 'chest', 'BACK', true);
+        }
       }
     }
   }
@@ -170,22 +173,24 @@ function layScaleCourse(ledger, sw) {
 
 function forgeLowerCape(ledger, sw) {
   // Heavy angular soot-black fabric cape with ember chevron border and raised copper anvil crest
-  for (let y = 48; y <= 114; y += 1) {
-    const drop = (114 - y) / 66;
-    const halfW = Math.round(20 + drop * 5);
-    const hemFloor = 48 + Math.floor((Math.abs(drop - 0.5) < 1 ? 1 : 0) * 0);
-    const baseZ = Math.round(-18 - drop * 4);
+  // Smooth cliff-free A-line concentric quadratic inner arc clears gnome long_ears, halfling upperArm & dwarf/orc legs
+  for (let y = 49; y <= 114; y += 1) {
+    const drop = (114 - y) / 65;
+    const baseHalfW = 16.5 + drop * 6.0;
+    const hemTrim = y < 60 ? (60 - y) * 0.45 : 0;
+    const halfW = Math.round(baseHalfW - hemTrim);
+    const zCenter = y >= 112 ? -18 : (y >= 74 ? -20 : -20.5);
 
     for (let x = -halfW; x <= halfW; x += 1) {
       const nx = Math.abs(x) / Math.max(1, halfW);
-      const chevronFloor = 48 + Math.floor(nx * 7);
+      const chevronFloor = 49 + Math.floor(nx * 2);
       if (y < chevronFloor) continue;
 
-      const waveZ = Math.round(Math.cos(nx * Math.PI * 3) * 0.7);
-      const zOut = Math.min(-15, baseZ + Math.floor(Math.pow(nx, 2.0) * 3) + waveZ);
+      const innerZ = Math.min(-16, Math.round(zCenter + nx * nx * 3.2));
+
       const isEdge = Math.abs(x) >= halfW - 1;
       const isHem = y <= chevronFloor + 2;
-      const isRib = Math.abs(x) === 11 || Math.abs(x) === 12;
+      const isRib = Math.abs(x) === 10 || Math.abs(x) === 11;
       const isAnvil = isInsideAnvilMask(x, y);
 
       let col = sw.sootMid;
@@ -194,7 +199,10 @@ function forgeLowerCape(ledger, sw) {
         const inner = isInsideAnvilMask(x, y - 1) && isInsideAnvilMask(x, y + 1) && isInsideAnvilMask(x - 1, y) && isInsideAnvilMask(x + 1, y);
         col = inner ? sw.copperBright : sw.brassDark;
         mat = inner ? 'scale' : 'brass';
-        ledger.put(x, y, zOut - 1, inner ? sw.emberCore : sw.copperMid, inner ? 'scale' : 'brass', 'chest', 'BACK', true);
+        ledger.put(x, y, innerZ - 1, inner ? sw.emberCore : sw.copperMid, inner ? 'scale' : 'brass', 'chest', 'BACK', true);
+        if (inner) {
+          ledger.put(x, y, innerZ - 2, sw.emberCore, 'scale', 'chest', 'BACK', true);
+        }
       } else if (isHem) {
         col = (y === chevronFloor || y === chevronFloor + 1) ? sw.emberCore : sw.emberRim;
         mat = 'scale';
@@ -210,19 +218,34 @@ function forgeLowerCape(ledger, sw) {
         col = sw.sootDeep;
       }
 
-      ledger.put(x, y, zOut, col, mat, 'chest', 'BACK', true);
-      if (y >= hemFloor + 4 && y <= 112 && (isRib || (Math.abs(x) < halfW - 2 && ((x + 100) % 2 === 0)))) {
-        ledger.put(x, y, zOut + 1, isRib ? sw.ironShadow : sw.sootDeep, isRib ? 'forged_metal' : 'fabric', 'chest', 'BACK', true);
+      // Smooth concentric inner cloth plane (smallest-r) with fluted 3D outer relief ribs & embossed rivets
+      ledger.put(x, y, innerZ, col, mat, 'chest', 'BACK', true);
+      if (!isAnvil) {
+        const fluted = (Math.abs(x) % 2 === 0) && ((y % 3) !== 1);
+        const texturedBack = isRib || isEdge || isHem || fluted;
+        if (texturedBack && y <= 113) {
+          const zOuter = (y <= chevronFloor + 2 && Math.abs(x) <= 7) ? Math.min(innerZ - 1, -23) : innerZ - 1;
+          const outCol = isRib
+            ? ((y % 2 === 0) ? sw.ironLight : sw.ironShadow)
+            : (isHem ? sw.emberCore : (isEdge ? (y % 2 === 0 ? sw.copperBright : sw.copperBurnished) : ((x + y) % 2 === 0 ? sw.sootLight : sw.sootDeep)));
+          const outMat = isRib ? 'forged_metal' : (isHem ? 'scale' : (isEdge ? 'forged_metal' : 'fabric'));
+          for (let z = innerZ - 1; z >= zOuter; z -= 1) {
+            ledger.put(x, y, z, outCol, outMat, 'chest', 'BACK', true);
+          }
+          if ((isRib || (isEdge && y % 4 === 0)) && y % 3 === 0 && zOuter > -23) {
+            ledger.put(x, y, zOuter - 1, isRib ? sw.brassBright : sw.emberCore, isRib ? 'brass' : 'scale', 'chest', 'BACK', true);
+          }
+        }
       }
     }
   }
 }
 
 function linkForgeCollar(ledger, sw) {
-  // Compact rear dwarven gorget collar (x[-12,11], y=140..145, z=-17..-14) clear of upperArm/head/fungal_cap
+  // Compact rear dwarven gorget collar (x[-12,11], y=134..139, z=-17..-15) clear of upperArm/head/fungal_cap
   for (let x = -12; x <= 11; x += 1) {
-    const archY = 144 + (Math.abs(x + 0.5) <= 6 ? 1 : 0);
-    for (let y = 140; y <= archY; y += 1) {
+    const archY = 138 + (Math.abs(x + 0.5) <= 6 ? 1 : 0);
+    for (let y = 134; y <= archY; y += 1) {
       for (let z = -17; z <= -15; z += 1) {
         const ridge = y === archY;
         ledger.put(
@@ -239,26 +262,26 @@ function linkForgeCollar(ledger, sw) {
     }
   }
 
-  // Twin rear copper-and-ember anvil clasp medallions on upper back yoke (y=136..141, z=-17..-18)
+  // Twin rear copper-and-ember anvil clasp medallions on upper back yoke (y=131..136, z=-17..-19)
   for (const side of [-1, 1]) {
     const mxCenter = side < 0 ? -8 : 7;
-    for (let y = 136; y <= 141; y += 1) {
+    for (let y = 131; y <= 136; y += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         const px = mxCenter + dx;
-        const border = Math.abs(dx) === 2 || y === 136 || y === 141;
-        ledger.put(px, y, -17, border ? sw.brassDark : sw.copperBright, border ? 'brass' : 'scale', 'chest', 'BACK', false);
-        if (Math.abs(dx) <= 1 && y >= 137 && y <= 140) {
-          ledger.put(px, y, -18, sw.emberCore, 'scale', 'chest', 'BACK', false);
+        const border = Math.abs(dx) === 2 || y === 131 || y === 136;
+        ledger.put(px, y, -18, border ? sw.brassDark : sw.copperBright, border ? 'brass' : 'scale', 'chest', 'BACK', false);
+        if (Math.abs(dx) <= 1 && y >= 132 && y <= 135) {
+          ledger.put(px, y, -19, sw.emberCore, 'scale', 'chest', 'BACK', false);
         }
       }
     }
   }
 
-  // Chain-link forged iron bar joining rear left & right clasps (y=138..139, z=-18)
+  // Chain-link forged iron bar joining rear left & right clasps (y=133..134, z=-18..-19)
   for (let x = -6; x <= 5; x += 1) {
     const linkUp = ((x + 20) % 2 === 0);
-    ledger.put(x, 138, -17, sw.ironShadow, 'forged_metal', 'chest', 'BACK', false);
-    ledger.put(x, linkUp ? 139 : 138, -18, linkUp ? sw.ironLight : sw.brassBright, linkUp ? 'forged_metal' : 'brass', 'chest', 'BACK', false);
+    ledger.put(x, 133, -18, sw.ironShadow, 'forged_metal', 'chest', 'BACK', false);
+    ledger.put(x, linkUp ? 134 : 133, -19, linkUp ? sw.ironLight : sw.brassBright, linkUp ? 'forged_metal' : 'brass', 'chest', 'BACK', false);
   }
 }
 

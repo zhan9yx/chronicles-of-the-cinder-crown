@@ -320,10 +320,12 @@ function hash3(x, y, z) {
 
 function normalizeLook(raw) {
   if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty) ? raw.specialty : null;
-  const form = FORMS.includes(raw.form) ? raw.form : 'base';
-  const regional = raw.regional === 'mud_bristle' ? 'mud_bristle' : null;
+  const rank = RANKS.includes(raw.rank) ? raw.rank : DEFAULT_LOOK.rank;
+  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty)
+    ? raw.specialty
+    : null;
+  const form = FORMS.includes(raw.form) ? raw.form : DEFAULT_LOOK.form;
+  const regional = REGIONAL_COATS.includes(raw.regional) ? raw.regional : DEFAULT_LOOK.regional;
   return { familyId: 'boarfolk', rank, specialty, form, regional };
 }
 
@@ -402,19 +404,20 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete hex ints before g.set
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const safeMat = (m) => (typeof m === 'string' || typeof m === 'number' ? m : defaultMat);
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clearPt = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -423,12 +426,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x7b5646,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -437,7 +441,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -447,7 +451,7 @@ function createMaterialPart(rigHandle) {
   };
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   for (let z = z0; z <= z1; z++) {
     for (let y = y0; y <= y1; y++) {
@@ -461,7 +465,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
+function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat) {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   const r = Math.ceil(radius);
   const r2 = radius * radius;
@@ -509,6 +513,11 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
   const isBroadTusks = look.form === 'broad_tusks';
   const isMudCoat = look.regional === 'mud_bristle';
   const isLord = look.rank === 'lord';
+  const isChief = look.rank === 'chief';
+  const isSpecialist = look.rank === 'specialist';
+  const isButcher = isSpecialist && !isBroadTusks && !isMudCoat;
+  const isRamcharger = isSpecialist && isBroadTusks && !isMudCoat;
+  const isBristleWarden = isSpecialist && isMudCoat;
 
   const shadePigskin = (x, y, z, v = 0) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
@@ -560,20 +569,20 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       const r = Math.hypot(x / 14.8, z / 10.8);
       if (r < 0.85 || r > 1.05) return null;
       if (y === 46 && (Math.abs(x) === 11 || Math.abs(x) === 7)) {
-        return [paintIronBright(x, y, z), 'metallic_forged'];
+        return [paintIronBright(x, y, z), 'forged_metal'];
       }
       return paintLeatherDark(x, y, z);
     });
     // Central forged copper-bronze clan medallion buckle
     fillBox(point, -4, 43, 10, 4, 50, 13, (x, y, z) => {
       if (Math.abs(x) === 4 && (y === 43 || y === 50)) return null;
-      if (Math.abs(x) <= 2 && y >= 45 && y <= 48 && z === 13) return [paintIronPlate(x, y, z), 'metallic_forged'];
-      return [paintCopperRing(x, y, z), 'metallic_forged'];
+      if (Math.abs(x) <= 2 && y >= 45 && y <= 48 && z === 13) return [paintIronPlate(x, y, z), 'forged_metal'];
+      return [paintCopperRing(x, y, z), 'forged_metal'];
     });
     // Crimson mud-palisade clan front tabard & side leather hip tassets
     fillBox(point, -6, 30, 9, 6, 43, 11, (x, y, z) => {
       if (y === 30 && Math.abs(x) >= 5) return null;
-      if (y <= 32) return [paintCopperRing(x, y, z), 'metallic_forged'];
+      if (y <= 32) return [paintCopperRing(x, y, z), 'forged_metal'];
       return paintClanCloth(x, y, z);
     });
     for (const s of [-1, 1]) {
@@ -582,15 +591,15 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       fillBox(point, tx0, 33, -7, tx1, 45, 7, (x, y, z) => {
         if (Math.abs(z) === 7 && y === 33) return null;
         if (y === 39 && Math.abs(x) >= 16 && Math.abs(z) <= 3) {
-          return [paintIronPlate(x, y, z), 'metallic_forged'];
+          return [paintIronPlate(x, y, z), 'forged_metal'];
         }
         return paintLeatherThick(x, y, z);
       });
     }
   });
 
-  // 2. TORSO: Towering broad-shouldered boarfolk chest, dorsal bristle ridge, chest war-straps & iron-riveted pauldrons
-  partMat('torso', 'pelvis', [0, 49, 0], [-26, 46, -16], [26, 84, 17], ({ point, loft }) => {
+  // 2. TORSO: Towering broad-shouldered boarfolk chest, dorsal bristle ridge, chest war-straps, pauldrons & BotW war-banner
+  partMat('torso', 'pelvis', [0, 49, 0], [-26, 46, -18], [26, 95, 17], ({ point, loft, rod }) => {
     loft(TORSO_PROFILE, -13, 14, (x, y, z, v) => {
       if (y < 47) return null;
       return shadePigskin(x, y, z, v);
@@ -610,7 +619,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       const sx2 = Math.round(13 - t * 26);
       for (const sx of [sx1, sx2]) {
         fillBox(point, sx - 2, y, 12, sx + 2, y, 14, (x, yy, z) => {
-          if (Math.abs(x - sx) === 0 && y % 6 === 0) return [paintIronBright(x, yy, z), 'metallic_forged'];
+          if (Math.abs(x - sx) === 0 && y % 6 === 0) return [paintIronBright(x, yy, z), 'forged_metal'];
           return paintLeatherDark(x, yy, z);
         });
         fillBox(point, sx - 2, y, -13, sx + 2, y, -11, (x, yy, z) => paintLeatherDark(x, yy, z));
@@ -620,9 +629,9 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -9, 60, 12, 9, 71, 15, (x, y, z) => {
       if (Math.abs(x) === 9 && (y === 60 || y === 71)) return null;
       if (z === 15 && (Math.abs(x) === 7 || x === 0) && (y === 62 || y === 69)) {
-        return [isLord ? paintCopperRing(x, y, z) : paintIronBright(x, y, z), 'metallic_forged'];
+        return [isLord ? paintCopperRing(x, y, z) : paintIronBright(x, y, z), 'forged_metal'];
       }
-      return z === 15 ? [paintIronPlate(x, y, z), 'metallic_forged'] : paintLeatherThick(x, y, z);
+      return z === 15 ? [paintIronPlate(x, y, z), 'forged_metal'] : paintLeatherThick(x, y, z);
     });
 
     // ELITE-TIER IRON-RIVETED HEAVY LEATHER PAULDRONS (strictly L = -X, R = +X)
@@ -636,9 +645,9 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
         const d = dx * dx + dy * dy + dz * dz;
         if (d > 1.0 || d < 0.42 || y < 68) return null;
         // Forged iron rim & rivets along outer pauldron arc
-        if (y <= 70 || Math.abs(z) >= 8) return [paintIronPlate(x, y, z), 'metallic_forged'];
+        if (y <= 70 || Math.abs(z) >= 8) return [paintIronPlate(x, y, z), 'forged_metal'];
         if (Math.abs(x - s * 22) <= 1 && (z === -4 || z === 0 || z === 4) && y >= 73 && y <= 76) {
-          return [paintIronBright(x, y, z), 'metallic_forged'];
+          return [paintIronBright(x, y, z), 'forged_metal'];
         }
         return paintLeatherThick(x, y, z);
       });
@@ -646,8 +655,52 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
       for (const sz of [-3, 3]) {
         fillBox(point, s * 20 - 1, 79, sz - 1, s * 20 + 1, 83, sz + 1, (x, y, z) => {
           if (y >= 82 && (Math.abs(x - s * 20) === 1 || Math.abs(z - sz) === 1)) return null;
-          return [y >= 82 ? paintIronBright(x, y, z) : paintIronPlate(x, y, z), 'metallic_forged'];
+          return [y >= 82 ? paintIronBright(x, y, z) : paintIronPlate(x, y, z), 'forged_metal'];
         });
+      }
+    }
+
+    // Role-specific BotW high-tier silhouettes
+    if (isChief) {
+      // Banner-Chief: tall ragged crimson clan war-banner rising behind left shoulder + slung curved horn
+      rod([[-12, 62, -11, 1.3], [-15, 92, -15, 1.1]], paintIronPlate, 'forged_metal');
+      rod([[-22, 87, -15, 0.9], [-9, 87, -15, 0.9]], paintCopperRing, 'forged_metal');
+      for (let x = -21; x <= -10; x += 1) {
+        const drop = 56 + Math.abs(x % 3);
+        for (let y = drop; y <= 86; y += 1) {
+          point(x, y, -16, Math.abs(x + 15.5) > 4.5 || y === drop ? paintCopperRing(x, y, -16) : paintClanCloth(x, y, -16), 'fabric');
+        }
+      }
+      // Slung curved signaling war-horn across chest strap
+      rod([[-12, 69, 13, 1.5], [-1, 61, 16, 1.8], [9, 58, 14, 2.1]], paintIvoryTusk);
+      fillBox(point, 7, 56, 13, 11, 61, 16, paintCopperRing, 'forged_metal');
+    } else if (isLord) {
+      // Iron-Tusk Warlord: layered banded chest ribs + twin forked crimson war-banners with tusk finials
+      for (const ry of [62, 66, 70]) {
+        fillBox(point, -10, ry, 15, 10, ry + 1, 16, paintCopperRing, 'forged_metal');
+      }
+      for (const s of [-1, 1]) {
+        rod([[s * 12, 64, -11, 1.3], [s * 15, 93, -15, 1.1]], paintIronPlate, 'forged_metal');
+        rod([[s * 15, 91, -15, 1.6], [s * 18, 94, -14, 0.9]], paintIvoryTusk);
+      }
+      for (let x = -14; x <= 14; x += 1) {
+        const drop = 50 + Math.abs(x % 4) + (Math.abs(x) <= 3 ? 5 : 0);
+        for (let y = drop; y <= 88; y += 1) {
+          point(x, y, -16, Math.abs(x) >= 13 || y === drop ? paintCopperRing(x, y, -16) : y % 5 === 0 ? 0x5c1a16 : paintClanCloth(x, y, -16), 'fabric');
+        }
+      }
+    } else if (isButcher) {
+      // Heavy crimson-stained butcher bib & iron meat-hook rack behind shoulders
+      fillBox(point, -8, 49, 13, 8, 63, 15, 0x7d231e, 'fabric');
+      for (const hx of [-7, 0, 7]) {
+        rod([[hx, 74, -12, 1.2], [hx, 64, -16, 1.0], [hx, 60, -13, 0.9]], paintIronBright, 'forged_metal');
+      }
+    } else if (isBristleWarden) {
+      // Towering dorsal bone-fetish totem rack
+      rod([[0, 62, -13, 1.5], [0, 91, -16, 1.2]], paintLeatherDark);
+      rod([[-11, 84, -16, 1.1], [11, 84, -16, 1.1]], paintIvoryTusk);
+      for (const sx of [-9, 9]) {
+        rod([[sx, 83, -16, 1.0], [sx, 71, -17, 1.0]], paintClanCloth, 'fabric');
       }
     }
   });
@@ -666,7 +719,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Broad boarfolk skull, vaulted oral palate, sealed throat, flat snout disc, copper nose ring & semantic eyes
-  partMat('head', 'neck_0', [0, 80, 3], [-16, 72, -6], [16, 97, 24], ({ point, clearPt, loft }) => {
+  partMat('head', 'neck_0', [0, 80, 3], [-16, 72, -6], [16, 97, 24], ({ point, clearPt, loft, rod }) => {
     plugHead.draw(loft, (x, y, z) => shadePigskin(x, y, z, 0));
     loft(HEAD_PROFILE, -4, 21, (x, y, z, v, u, depth) => {
       if (z >= 9) {
@@ -698,7 +751,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -2, 74, 21, 2, 77, 23, (x, y, z) => {
       if (Math.abs(x) <= 1 && y >= 75 && y <= 76 && z >= 21 && z <= 22) return null;
       if (Math.abs(x) === 2 && (y === 74 || y === 77)) return null;
-      return [paintCopperRing(x, y, z), 'metallic_forged'];
+      return [paintCopperRing(x, y, z), 'forged_metal'];
     });
 
     // Coarse dark boar bristle mohawk crest with crimson clan cord bindings
@@ -731,8 +784,19 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
         if (y === 83 && z === 12 && Math.abs(x) === 6) return PAL.eyePupil;
         return PAL.eyeAmber;
       }, 'eye_cornea');
+      if (isChief || isLord) {
+        rod([[s * 8, 80, 12, 0.9], [s * 5, 78, 16, 0.9]], paintClanCloth);
+      }
     }
-  });
+    // Horned bronze/iron brow-crown for Chief, Lord, and Ramcharger
+    if (isChief || isLord || isRamcharger) {
+      fillBox(point, -9, 86, 6, 9, 88, 13, (x, y, z) => (Math.abs(x) <= 2 && z >= 12 ? paintIronBright(x, y, z) : paintCopperRing(x, y, z)), 'forged_metal');
+      for (const s of [-1, 1]) {
+        const reach = isRamcharger ? 15 : 13;
+        rod([[s * 8, 87, 9, 2.0], [s * (reach - 1), 90, 11, 1.5], [s * reach, 94, 14, 1.0]], isLord ? paintIronBright : paintIvoryTusk);
+      }
+    }
+  }, 'skin_living');
 
   // 5. JAW: Heavy articulated boar jaw with contoured tongue trough & massive double-tier ivory tusks
   partMat('jaw', 'head', [0, 76.2, 9], [-15, 70, 8], [15, 86, 23], ({ point, clearPt, rod, loft }) => {
@@ -1083,7 +1147,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
   variantMatrix: VARIANT_MATRIX,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  jointLimits: JOINT_LIMITS,
+  limits: JOINT_LIMITS,
   availableActions: AVAILABLE_ACTIONS,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   buildVisual,

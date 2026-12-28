@@ -20,6 +20,741 @@ extends RefCounted
 
 const Outfit = preload("res://scripts/seed_npc_outfit.gd")
 const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
+const Armory = preload("res://scripts/seed_armory.gd")
+const FpGrip = preload("res://scripts/seed_fp_grip.gd")
+const ToolInstrumentMotion = preload("res://scripts/motion/npc_tool_instrument_motion.gd")
+
+const PROFESSION_ARMORY_WEAPONS: Dictionary = {
+	"guard": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"spear": "c9_wpn_frostpass_armorbreak_pike",
+		"off_hand": "c9_wpn_holycrest_gilt_towershield",
+		"regional_variants": {
+			"frostgate": {"main_hand": "rga_frostgate_blueflame_halberd", "spear": "rga_frostgate_blueflame_halberd", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"desert": {"main_hand": "rga_desert_scimitar_sunblade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+			"steppe": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
+			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"silverwoods": {"main_hand": "c9_wpn_silvermoon_birch_spear", "spear": "c9_wpn_silvermoon_birch_spear", "off_hand": "shd_silverwoods_living_oak_kite_shield"},
+			"drow": {"main_hand": "mra_drow_t2_venom_curved_sabre", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "spear": "rng_ironthorn_barbed_frost_javelin", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+			"deepwell": {"main_hand": "wpn_deepwell_amethyst_runeblade", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"greyharbor": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"morningstar_arming": {"main_hand": "swd_morningstar_dawnbreaker_arming_sword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn_broadsword": {"main_hand": "swd_ironthorn_frostbite_broadsword", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil_gladius": {"main_hand": "swd_copperanvil_runed_shortsword_gladius", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"sunspire_saber": {"main_hand": "swd_sunspire_crescent_shamshir_saber", "off_hand": ""},
+			"silverwoods_rapier": {"main_hand": "swd_silverwoods_moonleaf_estoc_rapier", "off_hand": ""},
+		},
+	},
+	"paladin": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+		"regional_variants": {
+			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"crusader": {"main_hand": "wpn_morningstar_sunburst_flail", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"silverwoods": {"main_hand": "c9_wpn_silvermoon_birch_spear", "off_hand": "shd_silverwoods_living_oak_kite_shield"},
+			"sunburst_mace": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"dawnbreaker_sword": {"main_hand": "swd_morningstar_dawnbreaker_arming_sword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn": {"main_hand": "mce_ironthorn_glacier_spiked_morningstar", "off_hand": "rga_frostgate_glacier_tower_shield"},
+		},
+	},
+	"town_guard": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"spear": "c9_wpn_frostpass_armorbreak_pike",
+		"off_hand": "c9_wpn_holycrest_gilt_towershield",
+		"regional_variants": {
+			"frostgate": {"main_hand": "rga_frostgate_blueflame_halberd", "spear": "rga_frostgate_blueflame_halberd", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"desert": {"main_hand": "rga_desert_scimitar_sunblade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+			"steppe": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
+		},
+	},
+	"blacksmith": {
+		"main_hand": "c2_wep_copperanvil_runic_warhammer",
+		"tool": "tl_dwf_copperanvil_runic_tongs",
+		"off_hand": "",
+		"regional_variants": {
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+			"copperanvil_warhammer": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": ""},
+		},
+	},
+	"smith": {
+		"main_hand": "c2_wep_copperanvil_runic_warhammer",
+		"tool": "tl_dwf_copperanvil_runic_tongs",
+		"off_hand": "",
+		"regional_variants": {
+			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+			"copperanvil_warhammer": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": ""},
+		},
+	},
+	"hunter": {
+		"main_hand": "c2_wep_emeraldbough_heartwood_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
+			"underdark": {"main_hand": "mra_drow_t3_spidersilk_hand_crossbow", "off_hand": ""},
+			"silverwoods": {"main_hand": "rng_silverwoods_starbough_longbow", "off_hand": ""},
+			"copperanvil": {"main_hand": "rng_copperanvil_geared_heavy_arbalest", "off_hand": ""},
+			"blacksail": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "off_hand": ""},
+		},
+	},
+	"ranger": {
+		"main_hand": "c4_eb_wep_yew_heart_recurve_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
+			"underdark": {"main_hand": "mra_drow_t3_spidersilk_hand_crossbow", "off_hand": ""},
+			"silverwoods": {"main_hand": "rng_silverwoods_starbough_longbow", "off_hand": ""},
+			"copperanvil": {"main_hand": "rng_copperanvil_geared_heavy_arbalest", "off_hand": ""},
+			"steppe_nomad": {"main_hand": "rng_steppe_composite_horse_bow", "off_hand": ""},
+			"blacksail": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+			"drow": {"main_hand": "rng_drow_hand_spider_crossbow", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "off_hand": ""},
+		},
+	},
+	"archer": {
+		"main_hand": "rng_silverwoods_starbough_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"silverwoods": {"main_hand": "rng_silverwoods_starbough_longbow", "off_hand": ""},
+			"copperanvil": {"main_hand": "rng_copperanvil_geared_heavy_arbalest", "off_hand": ""},
+			"steppe": {"main_hand": "rng_steppe_composite_horse_bow", "off_hand": ""},
+			"blacksail": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+			"drow": {"main_hand": "rng_drow_hand_spider_crossbow", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "off_hand": ""},
+		},
+	},
+	"scout": {
+		"main_hand": "c2_wep_emeraldbough_heartwood_longbow",
+		"off_hand": "",
+		"regional_variants": {
+			"steppe": {"main_hand": "rga_steppe_khan_compound_bow", "off_hand": ""},
+			"underdark": {"main_hand": "rga_underdark_drow_twin_daggers", "off_hand": ""},
+			"morningstar": {"main_hand": "c9_wpn_dawn_giltridge_longsword", "off_hand": "off_morningstar_dawn_storm_lantern", "sidearm_weapon_id": "skm_morningstar_sunburst_main_gauche"},
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
+			"silverwoods": {"main_hand": "skm_silverwoods_leafguard_sai_blade", "off_hand": ""},
+			"sunspire": {"main_hand": "skm_sunspire_curved_jambiya_dagger", "off_hand": ""},
+			"copperanvil": {"main_hand": "skm_copperanvil_runed_miners_hatchet", "off_hand": "off_copperanvil_deepdelve_miners_lamp"},
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+		},
+	},
+	"mage": {
+		"main_hand": "c9_wpn_astrolabe_brasshoop_staff",
+		"off_hand": "shd_scholar_chained_astral_grimoire",
+		"arcane_variants": {
+			"fire": "arc_wep_pyroclasm_ember_wand",
+			"frost": "arc_wep_glacier_prism_staff",
+			"lightning": "arc_wep_tempest_copper_coil_staff",
+			"arcane": "arc_wep_astral_orrery_scepter",
+			"shadow": "arc_wep_void_obsidian_wand",
+			"nature": "arc_wep_emerald_briar_heart_staff",
+			"holy": "arc_wep_dawn_sunburst_scepter_mace",
+			"earth": "arc_wep_runestone_basalt_greatstaff",
+		},
+		"regional_variants": {
+			"mistfen": {"main_hand": "rga_mistfen_willow_druid_staff", "off_hand": ""},
+			"underdark": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": "off_drow_abyssal_soul_chalice"},
+			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
+			"academy_astral": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
+			"cinder_abyss": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": "grm_cinder_pyromancy_ember_codex"},
+			"frostpeak": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": "grm_frostpeak_cryomancy_rime_tome"},
+			"copperanvil": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": "grm_copperanvil_stormcall_coil_folio"},
+			"emerald_archdruid": {"main_hand": "arc_wep_emerald_briar_heart_staff", "off_hand": "grm_silverwoods_verdant_bloom_codex"},
+			"drow_eclipse": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": "grm_drow_umbral_eclipse_grimoire"},
+			"silver_spire_archmage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "grm_silver_spire_astral_starchart_folio"},
+		},
+	},
+	"scholar": {
+		"main_hand": "c9_wpn_astrolabe_brasshoop_staff",
+		"tool": "tl_ast_scholar_brass_dividers",
+		"off_hand": "shd_scholar_chained_astral_grimoire",
+		"arcane_variants": {
+			"arcane": "arc_wep_astral_orrery_scepter",
+			"frost": "arc_wep_glacier_prism_staff",
+			"lightning": "arc_wep_tempest_copper_coil_staff",
+			"holy": "arc_wep_dawn_sunburst_scepter_mace",
+			"fire": "arc_wep_pyroclasm_ember_wand",
+			"shadow": "arc_wep_void_obsidian_wand",
+			"nature": "arc_wep_emerald_briar_heart_staff",
+			"earth": "arc_wep_runestone_basalt_greatstaff",
+		},
+		"regional_variants": {
+			"silver_spire": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "shd_scholar_chained_astral_grimoire"},
+			"academy_astral": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
+			"silver_spire_archmage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "grm_silver_spire_astral_starchart_folio"},
+		},
+	},
+	"cleric": {
+		"main_hand": "arc_wep_dawn_sunburst_scepter_mace",
+		"off_hand": "",
+		"regional_variants": {
+			"mistfen": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
+			"sunken_bell": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
+			"morningstar": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"sunspire": {"main_hand": "mce_sunspire_solar_lotus_scepter", "off_hand": ""},
+			"ironthorn": {"main_hand": "mce_ironthorn_glacier_spiked_morningstar", "off_hand": ""},
+		},
+	},
+	"druid": {
+		"main_hand": "rga_mistfen_willow_druid_staff",
+		"off_hand": "off_emeraldbough_spirit_bloom_totem",
+		"arcane_variants": {
+			"nature": "arc_wep_emerald_briar_heart_staff",
+		},
+		"regional_variants": {
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
+			"sunken_bell": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
+			"verdant_bloom": {"main_hand": "arc_wep_emerald_briar_heart_staff", "off_hand": "grm_silverwoods_verdant_bloom_codex"},
+			"ironwood_shillelagh": {"main_hand": "mce_silverwoods_ironwood_druid_shillelagh", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
+		},
+	},
+	"merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
+	"harbor_merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
+	"harbor": {
+		"main_hand": "c2_wep_greyharbor_brass_guard_cutlass",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"sidearm_weapon_id": "skm_greyharbor_boarding_parrying_dirk",
+		"regional_variants": {
+			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+			"admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"bosun": {"main_hand": "mce_greyharbor_boarding_belaying_maul", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+		},
+	},
+	"sailor": {
+		"main_hand": "mce_greyharbor_boarding_belaying_maul",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"regional_variants": {
+			"greyharbor": {"main_hand": "mce_greyharbor_boarding_belaying_maul", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+		},
+	},
+	"frostgate_guard": {"main_hand": "rga_frostgate_blueflame_halberd", "spear": "rga_frostgate_blueflame_halberd", "off_hand": "rga_frostgate_glacier_tower_shield"},
+	"desert_guard": {"main_hand": "rga_desert_scimitar_sunblade", "off_hand": "rga_desert_caravan_bronze_buckler"},
+	"steppe_rider": {"main_hand": "rga_steppe_nomad_lance_pennant", "spear": "rga_steppe_nomad_lance_pennant", "off_hand": ""},
+	"copperanvil_smith": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+	"myconid_adept": {"main_hand": "rga_underdark_myconid_spore_wand", "off_hand": ""},
+	"pirate": {
+		"main_hand": "mra_pirate_t1_boarding_cutlass",
+		"off_hand": "mra_pirate_t2_barnacle_buckler",
+		"regional_variants": {
+			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "shd_blacksail_studded_buckler_and_hook"},
+			"blacksail_gunner": {"main_hand": "rng_blacksail_flintlock_boarding_blunderbuss", "off_hand": ""},
+		},
+	},
+	"pyromancer": {"main_hand": "arc_wep_pyroclasm_ember_wand", "off_hand": "grm_cinder_pyromancy_ember_codex"},
+	"frost_mage": {"main_hand": "arc_wep_glacier_prism_staff", "off_hand": "grm_frostpeak_cryomancy_rime_tome"},
+	"storm_artificer": {"main_hand": "arc_wep_tempest_copper_coil_staff", "off_hand": "grm_copperanvil_stormcall_coil_folio"},
+	"astral_sage": {"main_hand": "arc_wep_astral_orrery_scepter", "off_hand": "off_silver_spire_astral_armillary_orb"},
+	"void_warlock": {"main_hand": "arc_wep_void_obsidian_wand", "off_hand": "off_drow_abyssal_soul_chalice"},
+	"geomancer": {"main_hand": "arc_wep_runestone_basalt_greatstaff", "off_hand": ""},
+	"bard": {
+		"main_hand": "ins_elv_silverwoods_star_lyre",
+		"off_hand": "",
+		"regional_variants": {
+			"desert": {"main_hand": "ins_des_oasis_carved_oud", "off_hand": ""},
+			"oasis_caravan": {"main_hand": "ins_des_oasis_carved_oud", "off_hand": ""},
+			"frostgate": {"main_hand": "ins_alp_frostgate_curved_bugle", "off_hand": ""},
+			"silverwoods": {"main_hand": "ins_elv_silverwoods_star_lyre", "off_hand": ""},
+			"copperanvil": {"main_hand": "ins_dwf_copperanvil_brass_hunt_horn", "off_hand": ""},
+			"steppe": {"main_hand": "ins_stp_nomad_frame_tambourine", "off_hand": ""},
+			"underdark": {"main_hand": "ins_udk_myconid_chime_kalimba", "off_hand": ""},
+		},
+	},
+	"alchemist": {
+		"main_hand": "tl_mir_mistfen_herbal_sickle",
+		"tool": "tl_mir_mistfen_herbal_sickle",
+		"off_hand": "",
+		"regional_variants": {
+			"mistfen": {"main_hand": "tl_mir_mistfen_herbal_sickle", "off_hand": ""},
+		},
+	},
+	"woodcutter": {
+		"main_hand": "tl_for_emerald_lumber_felling_axe",
+		"tool": "tl_for_emerald_lumber_felling_axe",
+		"off_hand": "",
+		"regional_variants": {
+			"emerald_bough": {"main_hand": "tl_for_emerald_lumber_felling_axe", "off_hand": ""},
+		},
+	},
+	"miner": {
+		"main_hand": "tl_udk_deepwell_crystal_pickaxe",
+		"tool": "tl_udk_deepwell_crystal_pickaxe",
+		"off_hand": "",
+		"regional_variants": {
+			"underdark": {"main_hand": "tl_udk_deepwell_crystal_pickaxe", "off_hand": ""},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": "off_copperanvil_deepdelve_miners_lamp", "sidearm_weapon_id": "skm_copperanvil_runed_miners_hatchet"},
+		},
+	},
+	"cook": {
+		"main_hand": "tl_tvn_master_cook_copper_ladle",
+		"tool": "tl_tvn_master_cook_copper_ladle",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar_capital": {"main_hand": "tl_tvn_master_cook_copper_ladle", "off_hand": ""},
+		},
+	},
+	"guard_halberdier": {
+		"main_hand": "pol_morningstar_sunblade_halberd",
+		"spear": "pol_morningstar_sunblade_halberd",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "pol_morningstar_sunblade_halberd", "spear": "pol_morningstar_sunblade_halberd", "off_hand": ""},
+			"copperanvil": {"main_hand": "pol_copperanvil_runic_forge_bardiche", "spear": "pol_copperanvil_runic_forge_bardiche", "off_hand": ""},
+			"silverwoods": {"main_hand": "pol_silverwoods_moonleaf_glaive", "spear": "pol_silverwoods_moonleaf_glaive", "off_hand": ""},
+			"blacksail": {"main_hand": "pol_blacksail_boarding_harpoon_pike", "spear": "pol_blacksail_boarding_harpoon_pike", "off_hand": ""},
+			"ironthorn": {"main_hand": "pol_ironthorn_glacial_partisan_spear", "spear": "pol_ironthorn_glacial_partisan_spear", "off_hand": ""},
+			"drow": {"main_hand": "pol_drow_obsidian_trident_scourge", "spear": "pol_drow_obsidian_trident_scourge", "off_hand": ""},
+		},
+	},
+	"rogue": {
+		"main_hand": "bld_morningstar_gilded_parrying_dagger",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "bld_morningstar_gilded_parrying_dagger", "off_hand": "", "sidearm_weapon_id": "skm_morningstar_sunburst_main_gauche"},
+			"steppe": {"main_hand": "bld_desert_curved_sun_scimitar", "off_hand": ""},
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "", "sidearm_weapon_id": "skm_silverwoods_leafguard_sai_blade"},
+			"blacksail": {"main_hand": "bld_blacksail_basket_boarding_cutlass", "off_hand": ""},
+			"drow": {"main_hand": "bld_drow_serpentine_venom_kris", "off_hand": ""},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": "", "sidearm_weapon_id": "skm_copperanvil_runed_miners_hatchet"},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": "", "sidearm_weapon_id": "skm_sunspire_curved_jambiya_dagger"},
+			"emerald_bough": {"main_hand": "wpn_emerald_moonleaf_war_chakram", "off_hand": ""},
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
+		},
+	},
+	"assassin": {
+		"main_hand": "bld_drow_serpentine_venom_kris",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "bld_morningstar_gilded_parrying_dagger", "off_hand": ""},
+			"copperanvil": {"main_hand": "bld_copperanvil_runic_masterwork_dirk", "off_hand": ""},
+			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": ""},
+			"drow": {"main_hand": "bld_drow_serpentine_venom_kris", "off_hand": ""},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": ""},
+		},
+	},
+	"champion": {
+		"main_hand": "hvy_morningstar_dawnbreaker_claymore",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "hvy_morningstar_dawnbreaker_claymore", "off_hand": ""},
+			"copperanvil": {"main_hand": "hvy_copperanvil_furnace_greatmaul", "off_hand": ""},
+			"ironthorn": {"main_hand": "hvy_ironthorn_glacier_cleaver_greataxe", "off_hand": ""},
+			"steppe": {"main_hand": "hvy_steppe_nomad_curved_nodachi_saber", "off_hand": ""},
+			"cinder": {"main_hand": "hvy_cinder_obsidian_executioner_blade", "off_hand": ""},
+			"silverwoods": {"main_hand": "hvy_silverwoods_heartwood_warstaff_maul", "off_hand": ""},
+			"crusader": {"main_hand": "wpn_morningstar_sunburst_flail", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"vanguard": {"main_hand": "wpn_ironthorn_spiked_morningstar", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": ""},
+			"deepwell": {"main_hand": "wpn_deepwell_amethyst_runeblade", "off_hand": ""},
+			"morningstar_sun_paladin": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn_glacier_warden": {"main_hand": "mce_ironthorn_glacier_spiked_morningstar", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil_hearth_breaker": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"sunspire_solar_vizier": {"main_hand": "mce_sunspire_solar_lotus_scepter", "off_hand": ""},
+			"silverwoods_thorn_druid": {"main_hand": "mce_silverwoods_ironwood_druid_shillelagh", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
+			"greyharbor_deck_bosun": {"main_hand": "mce_greyharbor_boarding_belaying_maul", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"greyharbor_admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+		},
+	},
+	"captain": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"spear": "pol_morningstar_sunblade_halberd",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+		"sidearm_weapon_id": "std_morningstar_sunburst_warhorn",
+		"regional_variants": {
+			"morningstar": {"main_hand": "hvy_morningstar_dawnbreaker_claymore", "spear": "pol_morningstar_sunblade_halberd", "off_hand": "", "sidearm_weapon_id": "std_morningstar_sunburst_warhorn"},
+			"copperanvil": {"main_hand": "pol_copperanvil_runic_forge_bardiche", "spear": "pol_copperanvil_runic_forge_bardiche", "off_hand": "", "sidearm_weapon_id": "std_copperanvil_bronze_signal_trumpet"},
+			"silverwoods": {"main_hand": "pol_silverwoods_moonleaf_glaive", "spear": "pol_silverwoods_moonleaf_glaive", "off_hand": ""},
+			"blacksail": {"main_hand": "bld_blacksail_basket_boarding_cutlass", "spear": "pol_blacksail_boarding_harpoon_pike", "off_hand": "shd_blacksail_studded_buckler_and_hook"},
+			"greyharbor": {"main_hand": "c2_wep_greyharbor_brass_guard_cutlass", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"steppe": {"main_hand": "bld_desert_curved_sun_scimitar", "off_hand": ""},
+			"sunspire": {"main_hand": "bld_desert_curved_sun_scimitar", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"ironthorn": {"main_hand": "pol_ironthorn_glacial_partisan_spear", "spear": "pol_ironthorn_glacial_partisan_spear", "off_hand": "", "sidearm_weapon_id": "std_ironthorn_frost_ram_warhorn"},
+			"drow": {"main_hand": "pol_drow_obsidian_trident_scourge", "spear": "pol_drow_obsidian_trident_scourge", "off_hand": ""},
+			"greyharbor_admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"sunspire_saber": {"main_hand": "swd_sunspire_crescent_shamshir_saber", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"silverwoods_estoc": {"main_hand": "swd_silverwoods_moonleaf_estoc_rapier", "spear": "pol_silverwoods_moonleaf_glaive", "off_hand": ""},
+			"ironthorn_broadsword": {"main_hand": "swd_ironthorn_frostbite_broadsword", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil_hearth_breaker": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"morningstar_sun_paladin": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+		},
+	},
+	"berserker": {
+		"main_hand": "hvy_ironthorn_glacier_cleaver_greataxe",
+		"off_hand": "",
+		"regional_variants": {
+			"ironthorn": {"main_hand": "hvy_ironthorn_glacier_cleaver_greataxe", "off_hand": ""},
+			"copperanvil": {"main_hand": "hvy_copperanvil_furnace_greatmaul", "off_hand": ""},
+			"steppe": {"main_hand": "hvy_steppe_nomad_curved_nodachi_saber", "off_hand": ""},
+			"cinder": {"main_hand": "hvy_cinder_obsidian_executioner_blade", "off_hand": ""},
+			"silverwoods": {"main_hand": "hvy_silverwoods_heartwood_warstaff_maul", "off_hand": ""},
+			"copperanvil_sapper": {"main_hand": "wpn_copperanvil_runed_war_pick", "off_hand": ""},
+		},
+	},
+	"gatewatch_scout": {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"off_hand": "off_morningstar_dawn_storm_lantern",
+	},
+	"plague_friar": {
+		"main_hand": "rga_mistfen_abbey_bell_flail",
+		"off_hand": "off_sunken_bell_plague_censer",
+	},
+	"astromancer": {
+		"main_hand": "arc_wep_astral_orrery_scepter",
+		"off_hand": "off_silver_spire_astral_armillary_orb",
+	},
+	"deep_delver": {
+		"main_hand": "bld_copperanvil_runic_masterwork_dirk",
+		"tool": "tl_udk_deepwell_crystal_pickaxe",
+		"off_hand": "off_copperanvil_deepdelve_miners_lamp",
+	},
+	"drow_arcanist": {
+		"main_hand": "arc_wep_void_obsidian_wand",
+		"off_hand": "off_drow_abyssal_soul_chalice",
+	},
+	"morningstar_crusader_paladin": {
+		"main_hand": "wpn_morningstar_sunburst_flail",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"copperanvil_ironbreaker_captain": {
+		"main_hand": "wpn_copperanvil_runed_war_pick",
+		"off_hand": "",
+	},
+	"ironthorn_trench_vanguard": {
+		"main_hand": "wpn_ironthorn_spiked_morningstar",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"emerald_bough_gale_dancer": {
+		"main_hand": "wpn_emerald_moonleaf_war_chakram",
+		"off_hand": "",
+	},
+	"sunspire_citadel_duelist": {
+		"main_hand": "wpn_sunspire_gilded_katar_blade",
+		"off_hand": "",
+	},
+	"deepwell_rift_warden": {
+		"main_hand": "wpn_deepwell_amethyst_runeblade",
+		"off_hand": "",
+	},
+	"herald": {
+		"main_hand": "std_morningstar_sunburst_warhorn",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+		"regional_variants": {
+			"morningstar": {"main_hand": "std_morningstar_sunburst_warhorn", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn": {"main_hand": "std_ironthorn_frost_ram_warhorn", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil": {"main_hand": "std_copperanvil_bronze_signal_trumpet", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"silverwoods": {"main_hand": "std_silverwoods_living_antler_standard", "spear": "std_silverwoods_living_antler_standard", "off_hand": ""},
+			"sunspire": {"main_hand": "std_sunspire_crescent_horse_tail_tugh", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"greyharbor": {"main_hand": "std_greyharbor_admiralty_ensign_pike", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": ""},
+		},
+	},
+	"horn_blower": {
+		"main_hand": "std_ironthorn_frost_ram_warhorn",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "std_morningstar_sunburst_warhorn", "off_hand": ""},
+			"ironthorn": {"main_hand": "std_ironthorn_frost_ram_warhorn", "off_hand": ""},
+			"copperanvil": {"main_hand": "std_copperanvil_bronze_signal_trumpet", "off_hand": ""},
+		},
+	},
+	"standard_bearer": {
+		"main_hand": "std_silverwoods_living_antler_standard",
+		"spear": "std_silverwoods_living_antler_standard",
+		"off_hand": "",
+		"regional_variants": {
+			"silverwoods": {"main_hand": "std_silverwoods_living_antler_standard", "spear": "std_silverwoods_living_antler_standard", "off_hand": ""},
+			"sunspire": {"main_hand": "std_sunspire_crescent_horse_tail_tugh", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"greyharbor": {"main_hand": "std_greyharbor_admiralty_ensign_pike", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": ""},
+		},
+	},
+	"morningstar_vanguard_herald": {
+		"main_hand": "std_morningstar_sunburst_warhorn",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"ironthorn_march_horn_blower": {
+		"main_hand": "std_ironthorn_frost_ram_warhorn",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"copperanvil_shieldwall_trumpeter": {
+		"main_hand": "std_copperanvil_bronze_signal_trumpet",
+		"off_hand": "shd_copperanvil_riveted_tower_bulwark",
+	},
+	"silverwoods_glade_standard_bearer": {
+		"main_hand": "std_silverwoods_living_antler_standard",
+		"spear": "std_silverwoods_living_antler_standard",
+		"off_hand": "",
+	},
+	"sunspire_emirate_captain": {
+		"main_hand": "std_sunspire_crescent_horse_tail_tugh",
+		"spear": "std_sunspire_crescent_horse_tail_tugh",
+		"off_hand": "",
+	},
+	"greyharbor_flagship_ensign": {
+		"main_hand": "std_greyharbor_admiralty_ensign_pike",
+		"spear": "std_greyharbor_admiralty_ensign_pike",
+		"off_hand": "",
+	},
+	"skirmisher": {
+		"main_hand": "skm_ironthorn_frost_francisca_axe",
+		"off_hand": "",
+		"regional_variants": {
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
+			"silverwoods": {"main_hand": "skm_silverwoods_leafguard_sai_blade", "off_hand": ""},
+			"sunspire": {"main_hand": "skm_sunspire_curved_jambiya_dagger", "off_hand": ""},
+			"copperanvil": {"main_hand": "skm_copperanvil_runed_miners_hatchet", "off_hand": "off_copperanvil_deepdelve_miners_lamp"},
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"morningstar": {"main_hand": "skm_morningstar_sunburst_main_gauche", "off_hand": ""},
+		},
+	},
+	"duelist": {
+		"main_hand": "skm_morningstar_sunburst_main_gauche",
+		"off_hand": "",
+		"regional_variants": {
+			"morningstar": {"main_hand": "skm_morningstar_sunburst_main_gauche", "off_hand": ""},
+			"silverwoods": {"main_hand": "skm_silverwoods_leafguard_sai_blade", "off_hand": ""},
+			"sunspire": {"main_hand": "skm_sunspire_curved_jambiya_dagger", "off_hand": ""},
+			"silverwoods_estoc": {"main_hand": "swd_silverwoods_moonleaf_estoc_rapier", "off_hand": ""},
+			"sunspire_shamshir": {"main_hand": "swd_sunspire_crescent_shamshir_saber", "off_hand": ""},
+			"greyharbor_admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+		},
+	},
+	"corsair": {
+		"main_hand": "skm_greyharbor_boarding_parrying_dirk",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"regional_variants": {
+			"greyharbor": {"main_hand": "skm_greyharbor_boarding_parrying_dirk", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"ironthorn": {"main_hand": "skm_ironthorn_frost_francisca_axe", "off_hand": ""},
+		},
+	},
+	"ironthorn_frost_skirmisher": {
+		"main_hand": "skm_ironthorn_frost_francisca_axe",
+		"sidearm_weapon_id": "rng_ironthorn_barbed_frost_javelin",
+		"off_hand": "",
+	},
+	"silverwoods_glade_shadow": {
+		"main_hand": "skm_silverwoods_leafguard_sai_blade",
+		"off_hand": "",
+	},
+	"sunspire_dune_assassin": {
+		"main_hand": "skm_sunspire_curved_jambiya_dagger",
+		"off_hand": "",
+	},
+	"copperanvil_tunnel_ranger": {
+		"main_hand": "skm_copperanvil_runed_miners_hatchet",
+		"off_hand": "off_copperanvil_deepdelve_miners_lamp",
+	},
+	"greyharbor_marine_corsair": {
+		"main_hand": "skm_greyharbor_boarding_parrying_dirk",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+	},
+	"morningstar_court_duelist": {
+		"main_hand": "skm_morningstar_sunburst_main_gauche",
+		"off_hand": "",
+	},
+	"cinder_cult_pyromancer": {
+		"main_hand": "arc_wep_pyroclasm_ember_wand",
+		"off_hand": "grm_cinder_pyromancy_ember_codex",
+	},
+	"frostpeak_rime_weaver": {
+		"main_hand": "arc_wep_glacier_prism_staff",
+		"off_hand": "grm_frostpeak_cryomancy_rime_tome",
+	},
+	"copperanvil_storm_artificer": {
+		"main_hand": "arc_wep_tempest_copper_coil_staff",
+		"off_hand": "grm_copperanvil_stormcall_coil_folio",
+	},
+	"silverwoods_archdruid": {
+		"main_hand": "arc_wep_emerald_briar_heart_staff",
+		"off_hand": "grm_silverwoods_verdant_bloom_codex",
+	},
+	"drow_eclipse_arcanist": {
+		"main_hand": "arc_wep_void_obsidian_wand",
+		"off_hand": "grm_drow_umbral_eclipse_grimoire",
+	},
+	"silver_spire_archmage": {
+		"main_hand": "arc_wep_astral_orrery_scepter",
+		"off_hand": "grm_silver_spire_astral_starchart_folio",
+	},
+	"morningstar_dawnbreaker_knight": {
+		"main_hand": "swd_morningstar_dawnbreaker_arming_sword",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"ironthorn_frostbite_warden": {
+		"main_hand": "swd_ironthorn_frostbite_broadsword",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"copperanvil_gladius_legionnaire": {
+		"main_hand": "swd_copperanvil_runed_shortsword_gladius",
+		"off_hand": "shd_copperanvil_riveted_tower_bulwark",
+	},
+	"sunspire_crescent_cavalier": {
+		"main_hand": "swd_sunspire_crescent_shamshir_saber",
+		"off_hand": "",
+	},
+	"silverwoods_moonleaf_duelist": {
+		"main_hand": "swd_silverwoods_moonleaf_estoc_rapier",
+		"off_hand": "",
+	},
+	"greyharbor_admiral_captain": {
+		"main_hand": "swd_greyharbor_admiral_basket_cutlass",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+	},
+	"morningstar_sun_paladin": {
+		"main_hand": "mce_morningstar_sunburst_flanged_mace",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"ironthorn_glacier_warden": {
+		"main_hand": "mce_ironthorn_glacier_spiked_morningstar",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"copperanvil_hearth_breaker": {
+		"main_hand": "mce_copperanvil_runed_forge_warhammer",
+		"off_hand": "shd_copperanvil_riveted_tower_bulwark",
+	},
+	"sunspire_solar_vizier": {
+		"main_hand": "mce_sunspire_solar_lotus_scepter",
+		"off_hand": "",
+	},
+	"silverwoods_thorn_druid": {
+		"main_hand": "mce_silverwoods_ironwood_druid_shillelagh",
+		"off_hand": "off_emeraldbough_spirit_bloom_totem",
+	},
+	"greyharbor_deck_bosun": {
+		"main_hand": "mce_greyharbor_boarding_belaying_maul",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+	},
+}
+
+const CULTURAL_BARD_INSTRUMENTS: Dictionary = {
+	"desert_oasis": "ins_des_oasis_carved_oud",
+	"alpine_frostgate": "ins_alp_frostgate_curved_bugle",
+	"elven_silverwoods": "ins_elv_silverwoods_star_lyre",
+	"dwarven_copperanvil": "ins_dwf_copperanvil_brass_hunt_horn",
+	"steppe_nomad": "ins_stp_nomad_frame_tambourine",
+	"underdark_myconid": "ins_udk_myconid_chime_kalimba",
+}
+
+const ARTISAN_GUILD_TOOLS: Dictionary = {
+	"blacksmith": "tl_dwf_copperanvil_runic_tongs",
+	"alchemist": "tl_mir_mistfen_herbal_sickle",
+	"woodcutter": "tl_for_emerald_lumber_felling_axe",
+	"miner": "tl_udk_deepwell_crystal_pickaxe",
+	"scholar": "tl_ast_scholar_brass_dividers",
+	"cook": "tl_tvn_master_cook_copper_ladle",
+}
+
+const REGIONAL_OFFHAND_SHIELDS: Dictionary = {
+	"morningstar": "shd_morningstar_suncrest_heater_shield",
+	"copperanvil": "shd_copperanvil_riveted_tower_bulwark",
+	"silverwoods": "shd_silverwoods_living_oak_kite_shield",
+	"blacksail": "shd_blacksail_studded_buckler_and_hook",
+	"drow": "shd_drow_chitin_crescent_targe",
+	"silver_spire": "shd_scholar_chained_astral_grimoire",
+}
+
+const REGIONAL_RANGED_ARMS: Dictionary = {
+	"silverwoods": "rng_silverwoods_starbough_longbow",
+	"copperanvil": "rng_copperanvil_geared_heavy_arbalest",
+	"steppe": "rng_steppe_composite_horse_bow",
+	"blacksail": "rng_blacksail_flintlock_boarding_blunderbuss",
+	"drow": "rng_drow_hand_spider_crossbow",
+	"ironthorn": "rng_ironthorn_barbed_frost_javelin",
+}
+
+const REGIONAL_POLEARM_WEAPONS: Dictionary = {
+	"morningstar": "pol_morningstar_sunblade_halberd",
+	"copperanvil": "pol_copperanvil_runic_forge_bardiche",
+	"silverwoods": "pol_silverwoods_moonleaf_glaive",
+	"blacksail": "pol_blacksail_boarding_harpoon_pike",
+	"ironthorn": "pol_ironthorn_glacial_partisan_spear",
+	"drow": "pol_drow_obsidian_trident_scourge",
+}
+
+const REGIONAL_AGILE_BLADES: Dictionary = {
+	"morningstar": "bld_morningstar_gilded_parrying_dagger",
+	"steppe": "bld_desert_curved_sun_scimitar",
+	"silverwoods": "bld_silverwoods_twin_vine_leafblade",
+	"blacksail": "bld_blacksail_basket_boarding_cutlass",
+	"drow": "bld_drow_serpentine_venom_kris",
+	"copperanvil": "bld_copperanvil_runic_masterwork_dirk",
+}
+
+const REGIONAL_HEAVY_GREATWEAPONS: Dictionary = {
+	"morningstar": "hvy_morningstar_dawnbreaker_claymore",
+	"copperanvil": "hvy_copperanvil_furnace_greatmaul",
+	"ironthorn": "hvy_ironthorn_glacier_cleaver_greataxe",
+	"steppe": "hvy_steppe_nomad_curved_nodachi_saber",
+	"cinder": "hvy_cinder_obsidian_executioner_blade",
+	"silverwoods": "hvy_silverwoods_heartwood_warstaff_maul",
+}
+
+const REGIONAL_OFFHAND_RELICS: Dictionary = {
+	"morningstar": "off_morningstar_dawn_storm_lantern",
+	"sunken_bell": "off_sunken_bell_plague_censer",
+	"silver_spire": "off_silver_spire_astral_armillary_orb",
+	"silverwoods": "off_emeraldbough_spirit_bloom_totem",
+	"copperanvil": "off_copperanvil_deepdelve_miners_lamp",
+	"drow": "off_drow_abyssal_soul_chalice",
+}
+
+const REGIONAL_EXOTIC_MARTIAL_WEAPONS: Dictionary = {
+	"morningstar": "wpn_morningstar_sunburst_flail",
+	"copperanvil": "wpn_copperanvil_runed_war_pick",
+	"ironthorn": "wpn_ironthorn_spiked_morningstar",
+	"silverwoods": "wpn_emerald_moonleaf_war_chakram",
+	"sunspire": "wpn_sunspire_gilded_katar_blade",
+	"deepwell": "wpn_deepwell_amethyst_runeblade",
+}
+
+const REGIONAL_WARHORNS_AND_STANDARDS: Dictionary = {
+	"morningstar": "std_morningstar_sunburst_warhorn",
+	"ironthorn": "std_ironthorn_frost_ram_warhorn",
+	"copperanvil": "std_copperanvil_bronze_signal_trumpet",
+	"silverwoods": "std_silverwoods_living_antler_standard",
+	"sunspire": "std_sunspire_crescent_horse_tail_tugh",
+	"greyharbor": "std_greyharbor_admiralty_ensign_pike",
+}
+
+const REGIONAL_SKIRMISHER_ARMS: Dictionary = {
+	"ironthorn": "skm_ironthorn_frost_francisca_axe",
+	"silverwoods": "skm_silverwoods_leafguard_sai_blade",
+	"sunspire": "skm_sunspire_curved_jambiya_dagger",
+	"copperanvil": "skm_copperanvil_runed_miners_hatchet",
+	"greyharbor": "skm_greyharbor_boarding_parrying_dirk",
+	"morningstar": "skm_morningstar_sunburst_main_gauche",
+}
+
+const REGIONAL_ELEMENTAL_GRIMOIRES: Dictionary = {
+	"cinder_abyss": "grm_cinder_pyromancy_ember_codex",
+	"frostpeak": "grm_frostpeak_cryomancy_rime_tome",
+	"copperanvil": "grm_copperanvil_stormcall_coil_folio",
+	"silverwoods": "grm_silverwoods_verdant_bloom_codex",
+	"underdark": "grm_drow_umbral_eclipse_grimoire",
+	"silver_spire": "grm_silver_spire_astral_starchart_folio",
+}
+
+const REGIONAL_LONGSWORDS_AND_BLADES: Dictionary = {
+	"morningstar": "swd_morningstar_dawnbreaker_arming_sword",
+	"ironthorn": "swd_ironthorn_frostbite_broadsword",
+	"copperanvil": "swd_copperanvil_runed_shortsword_gladius",
+	"sunspire": "swd_sunspire_crescent_shamshir_saber",
+	"silverwoods": "swd_silverwoods_moonleaf_estoc_rapier",
+	"greyharbor": "swd_greyharbor_admiral_basket_cutlass",
+}
+
+const REGIONAL_MACES_AND_WARHAMMERS: Dictionary = {
+	"morningstar": "mce_morningstar_sunburst_flanged_mace",
+	"ironthorn": "mce_ironthorn_glacier_spiked_morningstar",
+	"copperanvil": "mce_copperanvil_runed_forge_warhammer",
+	"sunspire": "mce_sunspire_solar_lotus_scepter",
+	"silverwoods": "mce_silverwoods_ironwood_druid_shillelagh",
+	"greyharbor": "mce_greyharbor_boarding_belaying_maul",
+}
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
 const MAX_SAFE_SEED_INT: int = 9007199254740991
@@ -240,8 +975,15 @@ const VALID_PUPIL_STYLES: Array[String] = [
 	"glowing_core",
 ]
 
+const DEFAULT_FACE_STYLE: String = "sculpted_c3"
+const VALID_FACE_STYLES: Array[String] = [
+	"sculpted_c3",
+	"planar_noir",
+]
+
 var _subsystem_hub: Node = null
 var _world_seed: int = DEFAULT_WORLD_SEED
+var _default_face_style: String = DEFAULT_FACE_STYLE
 var _catalogs_loaded: bool = false
 
 var _outfit_defs_by_id: Dictionary = {}
@@ -256,6 +998,11 @@ var _iris_palettes: Array = []
 var _brow_palettes: Array = []
 var _dye_palettes_by_id: Dictionary = {}
 var _face_presets: Array = []
+var _eye_shapes: Array = []
+var _nose_styles: Array = []
+var _mouth_styles: Array = []
+var _face_accessories_3d: Array = []
+var _ear_horns: Dictionary = {}
 var _hairstyles: Array = []
 var _eyebrows: Array = []
 var _beards: Array = []
@@ -281,6 +1028,20 @@ func set_world_seed(world_seed: int) -> void:
 		_outfits.clear()
 		_identities.clear()
 		_world_seed = world_seed
+
+
+func set_default_face_style(style_id: String) -> bool:
+	var clean: String = style_id.strip_edges().to_lower()
+	if not VALID_FACE_STYLES.has(clean):
+		return false
+	if _default_face_style != clean:
+		_default_face_style = clean
+		_identities.clear()
+	return true
+
+
+func get_default_face_style() -> String:
+	return _default_face_style
 
 
 func export_npc_outfits() -> Dictionary:
@@ -395,6 +1156,11 @@ func get_npc_loadout_summary(npc_id: String) -> Dictionary:
 		"outfit_plan": str(identity.get("outfit_plan", "")),
 		"dye_palette_id": str(identity.get("dye_palette_id", "")),
 		"face_preset_id": str(identity.get("face_preset_id", "")),
+		"eye_shape_id": str(identity.get("eye_shape_id", "almond_neutral_01")),
+		"nose_style_id": str(identity.get("nose_style_id", "straight_classic_01")),
+		"mouth_style_id": str(identity.get("mouth_style_id", "balanced_neutral_01")),
+		"face_accessory_3d_id": str(identity.get("face_accessory_3d_id", "")),
+		"ear_horn_attachment_id": str(identity.get("ear_horn_attachment_id", "")),
 		"hairstyle_id": str(identity.get("hairstyle_id", "")),
 		"height_cm": int(identity.get("height_cm", 176)),
 		"visual_signature": str(actor.get("visual_signature", identity.get("visual_signature", ""))),
@@ -426,6 +1192,10 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 	var general_chancellor_surcoat_count: int = 0
 	var unique_signatures: Dictionary = {}
 	var unique_faces: Dictionary = {}
+	var unique_eye_shapes: Dictionary = {}
+	var unique_nose_styles: Dictionary = {}
+	var unique_mouth_styles: Dictionary = {}
+	var unique_face_accessories: Dictionary = {}
 	var unique_hairs: Dictionary = {}
 	var unique_heights: Dictionary = {}
 	var unique_dyes: Dictionary = {}
@@ -450,6 +1220,12 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 				general_chancellor_surcoat_count += 1
 		unique_signatures[str(summary.get("visual_signature", ""))] = true
 		unique_faces[str(identity.get("face_preset_id", ""))] = true
+		unique_eye_shapes[str(identity.get("eye_shape_id", "almond_neutral_01"))] = true
+		unique_nose_styles[str(identity.get("nose_style_id", "straight_classic_01"))] = true
+		unique_mouth_styles[str(identity.get("mouth_style_id", "balanced_neutral_01"))] = true
+		var fa3d: String = str(identity.get("face_accessory_3d_id", ""))
+		if not fa3d.is_empty():
+			unique_face_accessories[fa3d] = true
 		unique_hairs[str(identity.get("hairstyle_id", ""))] = true
 		unique_heights[int(identity.get("height_cm", 176))] = true
 		unique_dyes[str(identity.get("dye_palette_id", ""))] = true
@@ -471,6 +1247,10 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 		"unique_visual_signatures": unique_signatures.size(),
 		"all_signatures_unique": unique_signatures.size() == total_actors,
 		"unique_faces": unique_faces.size(),
+		"unique_eye_shapes": unique_eye_shapes.size(),
+		"unique_nose_styles": unique_nose_styles.size(),
+		"unique_mouth_styles": unique_mouth_styles.size(),
+		"unique_face_accessories": unique_face_accessories.size(),
 		"unique_hairstyles": unique_hairs.size(),
 		"unique_heights": unique_heights.size(),
 		"unique_dye_palettes": unique_dyes.size(),
@@ -683,6 +1463,58 @@ func resolve_npc_identity(
 	var picked_mark: Dictionary = _pick_weighted_dict(_surface_marks, "weight", "%s|face|mark" % master_key)
 	var m_raw: Variant = picked_mark.get("id", null)
 	var surface_mark_id: String = str(m_raw).strip_edges() if m_raw != null else ""
+
+	var eye_shape_id: String = str(story_pin.get("eye_shape_id", "")).strip_edges()
+	if eye_shape_id.is_empty():
+		var picked_eye_shape: Dictionary = _pick_weighted_dict(_eye_shapes, "weight", "%s|face|eye_shape" % master_key)
+		eye_shape_id = str(picked_eye_shape.get("id", "almond_neutral_01"))
+
+	var nose_style_id: String = str(story_pin.get("nose_style_id", "")).strip_edges()
+	if nose_style_id.is_empty():
+		var picked_nose: Dictionary = _pick_weighted_dict(_nose_styles, "weight", "%s|face|nose_style" % master_key)
+		nose_style_id = str(picked_nose.get("id", "straight_classic_01"))
+
+	var mouth_style_id: String = str(story_pin.get("mouth_style_id", "")).strip_edges()
+	if mouth_style_id.is_empty():
+		var weighted_mouths: Array = []
+		for ms_raw: Variant in _mouth_styles:
+			if not (ms_raw is Dictionary):
+				continue
+			var ms_copy: Dictionary = (ms_raw as Dictionary).duplicate()
+			var mw: int = int(ms_copy.get("weight", 10))
+			if str(ms_copy.get("id", "")) == "fanged_orcish_05":
+				mw = 28 if parent_race_id == "half_orc" else 2
+			ms_copy["_eff_w"] = mw
+			weighted_mouths.append(ms_copy)
+		var picked_mouth: Dictionary = _pick_weighted_dict(weighted_mouths, "_eff_w", "%s|face|mouth_style" % master_key)
+		mouth_style_id = str(picked_mouth.get("id", "balanced_neutral_01"))
+
+	var ear_horn_attachment_id: String = str(story_pin.get("ear_horn_attachment_id", "")).strip_edges()
+	if ear_horn_attachment_id.is_empty():
+		var def_ear_raw: Variant = race_prof.get("defaultEarHornAttachmentId", "human_default")
+		ear_horn_attachment_id = str(def_ear_raw).strip_edges() if def_ear_raw != null else ""
+		if race_id == "c2_rc_race_sporelight_myconid_kin":
+			ear_horn_attachment_id = "myconid_spore_cap_01"
+			if not story_pin.has("hairstyle_id"):
+				hairstyle_id = "shaved_close_07"
+		elif race_id == "c2_rc_race_ancient_dragonborn":
+			var db_horns: Array = ["draconic_crest_horns_01", "dragonborn_crest_horns_02"]
+			ear_horn_attachment_id = str(db_horns[_hash_range_int("%s|ear_horn" % master_key, 0, db_horns.size() - 1)])
+		elif race_id == "c2_rc_race_astral_bladekin":
+			var bk_ears: Array = ["elf_pointed_01", "bladekin_fin_ears_01"]
+			ear_horn_attachment_id = str(bk_ears[_hash_range_int("%s|ear_horn" % master_key, 0, bk_ears.size() - 1)])
+		elif race_id == "c2_rc_race_dawn_aasimar":
+			var aa_opts: Array = ["human_default", "aasimar_halo_01"]
+			ear_horn_attachment_id = str(aa_opts[_hash_range_int("%s|ear_horn" % master_key, 0, aa_opts.size() - 1)])
+	if not ear_horn_attachment_id.is_empty() and not _ear_horns.is_empty() and not _ear_horns.has(ear_horn_attachment_id):
+		ear_horn_attachment_id = "human_default"
+
+	var face_accessory_3d_id: String = str(story_pin.get("face_accessory_3d_id", "")).strip_edges()
+	if face_accessory_3d_id.is_empty() and not _face_accessories_3d.is_empty():
+		var acc_roll: int = _hash_range_int("%s|face|acc3d_roll" % master_key, 0, 99)
+		if acc_roll < 20:
+			var picked_acc3d: Dictionary = _pick_weighted_dict(_face_accessories_3d, "weight", "%s|face|acc3d" % master_key)
+			face_accessory_3d_id = str(picked_acc3d.get("id", "")).strip_edges()
 
 	# 3. Skin, hair, iris & brow palettes
 	var eligible_skins: Array = _filter_by_parent_race(_skin_palettes, parent_race_id)
@@ -957,6 +1789,9 @@ func resolve_npc_identity(
 	if not beard_id.is_empty():
 		palette_channels["beard"] = beard_color_hex
 
+	var raw_face_style: String = str(story_pin.get("face_style", spec.get("face_style", spec.get("faceStyle", _default_face_style)))).strip_edges().to_lower()
+	var face_style: String = raw_face_style if VALID_FACE_STYLES.has(raw_face_style) else _default_face_style
+
 	var appearance_recipe: Dictionary = {
 		"schemaVersion": 2,
 		"actorId": actor_slug,
@@ -975,15 +1810,20 @@ func resolve_npc_identity(
 		"heightScale": height_scale,
 		"heightCm": height_cm,
 		"facePresetId": _sanitize_slug(face_preset_id, "face_oval_balanced_01"),
+		"faceStyle": face_style,
+		"eyeShapeId": _sanitize_slug(eye_shape_id, "almond_neutral_01"),
+		"noseStyleId": _sanitize_slug(nose_style_id, "straight_classic_01"),
+		"mouthStyleId": _sanitize_slug(mouth_style_id, "balanced_neutral_01"),
 		"hairstyleId": _sanitize_slug(hairstyle_id, "c6_rc_hair_wavy_short"),
 		"eyebrowId": _sanitize_slug(eyebrow_id, "brow_straight_02"),
-		"earHornAttachmentId": _sanitize_slug(str(race_prof.get("defaultEarHornAttachmentId", "human_default")), "human_default"),
+		"earHornAttachmentId": null if ear_horn_attachment_id.is_empty() else _sanitize_slug(ear_horn_attachment_id, "human_default"),
 		"speciesAttachments": [],
 		"skinToneHex": skin_tone_hex,
 		"hairColorHex": hair_color_hex,
 		"eyeIrisHex": eye_iris_hex,
 		"eyePupilStyle": eye_pupil_style,
 		"eyebrowColorHex": eyebrow_color_hex,
+		"tattooScarId": null if surface_mark_id.is_empty() else _sanitize_slug(surface_mark_id, "scar_left_cheek_02"),
 		"marks": [],
 		"paletteIds": {
 			"skin": _sanitize_slug(skin_palette_id, "skin_warm_ochre_04"),
@@ -999,6 +1839,8 @@ func resolve_npc_identity(
 	if not beard_id.is_empty():
 		appearance_recipe["beardId"] = _sanitize_slug(beard_id, "beard_neat_trimmed")
 		appearance_recipe["beardColorHex"] = beard_color_hex
+	if not face_accessory_3d_id.is_empty():
+		appearance_recipe["faceAccessoryId"] = _sanitize_slug(face_accessory_3d_id, "acc_monocle_brass_01")
 
 	# Per-actor Godot shader palette overrides (isolated per instance!)
 	var palette_overrides: Dictionary = {
@@ -1015,9 +1857,12 @@ func resolve_npc_identity(
 		piece_ids_sorted.append(str(p_item.get("garment_id", "")))
 	piece_ids_sorted.sort()
 
-	var visual_signature: String = "%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s" % [
+	var visual_signature: String = "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
 		race_id,
 		face_preset_id,
+		eye_shape_id,
+		nose_style_id,
+		mouth_style_id,
 		hairstyle_id,
 		height_cm,
 		skin_palette_id,
@@ -1027,6 +1872,7 @@ func resolve_npc_identity(
 		dye_palette_id,
 		headwear_id,
 		beard_id,
+		face_accessory_3d_id,
 		",".join(piece_ids_sorted),
 	]
 
@@ -1059,6 +1905,12 @@ func resolve_npc_identity(
 		"hip_permille": hip_permille,
 		"muscle_permille": muscle_permille,
 		"face_preset_id": face_preset_id,
+		"face_style": face_style,
+		"eye_shape_id": eye_shape_id,
+		"nose_style_id": nose_style_id,
+		"mouth_style_id": mouth_style_id,
+		"ear_horn_attachment_id": ear_horn_attachment_id,
+		"face_accessory_3d_id": face_accessory_3d_id,
 		"hairstyle_id": hairstyle_id,
 		"eyebrow_id": eyebrow_id,
 		"beard_id": beard_id,
@@ -2220,44 +3072,65 @@ func _mount_weapon_on_socket(
 	w_root.set_meta("weapon_id", weapon_id)
 	w_root.set_meta("weapon_slot", weapon_slot)
 
-	var dye_pal: Dictionary = (actor.get("identity", {}) as Dictionary).get("dye_palette", {}) as Dictionary
-	var metal_col: Color = Color.html(_ensure_hex(str(dye_pal.get("metal", "#b8bfc9")), "#b8bfc9"))
-	var leather_col: Color = Color.html(_ensure_hex(str(dye_pal.get("leather", "#593b25")), "#593b25"))
+	var ident: Dictionary = actor.get("identity", {}) as Dictionary
+	var prof_role: String = str(ident.get("story_role", ident.get("pool_role", "")))
+	var armory_res: Dictionary = _resolve_armory_weapon_mesh(weapon_id, prof_role, weapon_slot)
+	var eff_weapon_id: String = str(armory_res.get("weapon_id", weapon_id))
+	w_root.set_meta("weapon_id", eff_weapon_id)
+	w_root.set_meta("armory_glb_path", str(armory_res.get("glb_path", "")))
+	w_root.set_meta("grip_m", armory_res.get("grip_m", Vector3.ZERO))
+	w_root.set_meta("tip_m", armory_res.get("tip_m", Vector3.ZERO))
+	w_root.set_meta("combat_set", str(armory_res.get("combat_set", "")))
+	w_root.set_meta("weapon_source", str(armory_res.get("source", "headless_fallback")))
 
-	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	mesh_inst.name = "WeaponMesh"
-	var is_hammer: bool = weapon_id.to_lower().contains("hammer") or weapon_id.to_lower().contains("mace")
-	mesh_inst.mesh = _build_sculpted_weapon_mesh(is_hammer)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = metal_col if not is_hammer else metal_col.lerp(leather_col, 0.25)
-	mat.metallic = 0.72
-	mat.roughness = 0.34
-	mesh_inst.material_override = mat
-	w_root.add_child(mesh_inst)
+	if bool(armory_res.get("ok", false)) and armory_res.get("node", null) is Node3D:
+		var glb_node: Node3D = armory_res["node"] as Node3D
+		glb_node.name = "ArmoryWeaponMesh"
+		w_root.add_child(glb_node)
+	else:
+		var dye_pal: Dictionary = ident.get("dye_palette", {}) as Dictionary
+		var metal_col: Color = Color.html(_ensure_hex(str(dye_pal.get("metal", "#b8bfc9")), "#b8bfc9"))
+		var leather_col: Color = Color.html(_ensure_hex(str(dye_pal.get("leather", "#593b25")), "#593b25"))
+		var mesh_inst: MeshInstance3D = MeshInstance3D.new()
+		mesh_inst.name = "WeaponMesh"
+		var is_hammer: bool = eff_weapon_id.to_lower().contains("hammer") or eff_weapon_id.to_lower().contains("mace")
+		mesh_inst.mesh = _build_sculpted_weapon_mesh(is_hammer)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = metal_col if not is_hammer else metal_col.lerp(leather_col, 0.25)
+		mat.metallic = 0.72
+		mat.roughness = 0.34
+		mesh_inst.material_override = mat
+		w_root.add_child(mesh_inst)
 	sock_node.add_child(w_root)
 
 	var safe_dur: int = maxi(1, max_durability)
 	mounted_weapons[weapon_slot] = {
 		"item_instance_id": inst_id,
-		"item_id": weapon_id,
+		"item_id": eff_weapon_id,
 		"weapon_slot": weapon_slot,
 		"socket_id": socket_id,
+		"combat_set": str(armory_res.get("combat_set", "")),
+		"glb_path": str(armory_res.get("glb_path", "")),
+		"weapon_source": str(armory_res.get("source", "headless_fallback")),
 		"pinned": pinned,
 		"node": w_root,
 	}
 	(actor.get("item_durability", {}) as Dictionary)[inst_id] = {
 		"current": safe_dur,
 		"max": safe_dur,
-		"garment_id": weapon_id,
+		"garment_id": eff_weapon_id,
 		"host_slot": weapon_slot,
 	}
 
 	return {
 		"ok": true,
 		"item_instance_id": inst_id,
-		"item_id": weapon_id,
+		"item_id": eff_weapon_id,
 		"weapon_slot": weapon_slot,
 		"socket_id": socket_id,
+		"combat_set": str(armory_res.get("combat_set", "")),
+		"glb_path": str(armory_res.get("glb_path", "")),
+		"weapon_source": str(armory_res.get("source", "headless_fallback")),
 	}
 
 
@@ -3060,6 +3933,384 @@ func _build_sculpted_panel_mesh(width_x: float, height_y: float, depth_z: float)
 	return st.commit()
 
 
+static func resolve_cultural_bard_instrument(culture_or_region: String) -> String:
+	var key: String = culture_or_region.strip_edges().to_lower()
+	if CULTURAL_BARD_INSTRUMENTS.has(key):
+		return str(CULTURAL_BARD_INSTRUMENTS[key])
+	if key.contains("desert") or key.contains("oasis"):
+		return str(CULTURAL_BARD_INSTRUMENTS["desert_oasis"])
+	if key.contains("frostgate") or key.contains("alpine"):
+		return str(CULTURAL_BARD_INSTRUMENTS["alpine_frostgate"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("dwf"):
+		return str(CULTURAL_BARD_INSTRUMENTS["dwarven_copperanvil"])
+	if key.contains("steppe") or key.contains("nomad"):
+		return str(CULTURAL_BARD_INSTRUMENTS["steppe_nomad"])
+	if key.contains("underdark") or key.contains("myconid"):
+		return str(CULTURAL_BARD_INSTRUMENTS["underdark_myconid"])
+	return str(CULTURAL_BARD_INSTRUMENTS["elven_silverwoods"])
+
+
+static func resolve_artisan_guild_tool(profession: String) -> String:
+	var key: String = profession.strip_edges().to_lower()
+	if ARTISAN_GUILD_TOOLS.has(key):
+		return str(ARTISAN_GUILD_TOOLS[key])
+	match key:
+		"smith", "forge", "armorer", "weaponsmith":
+			return str(ARTISAN_GUILD_TOOLS["blacksmith"])
+		"herbalist", "apothecary":
+			return str(ARTISAN_GUILD_TOOLS["alchemist"])
+		"lumberjack", "forester", "logger":
+			return str(ARTISAN_GUILD_TOOLS["woodcutter"])
+		"prospector", "quarryman":
+			return str(ARTISAN_GUILD_TOOLS["miner"])
+		"scribe", "archivist", "cartographer":
+			return str(ARTISAN_GUILD_TOOLS["scholar"])
+		"chef", "baker", "innkeeper", "tavern_cook":
+			return str(ARTISAN_GUILD_TOOLS["cook"])
+		_:
+			return ""
+
+
+static func resolve_regional_offhand_shield(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_OFFHAND_SHIELDS.has(key):
+		return str(REGIONAL_OFFHAND_SHIELDS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("dwf"):
+		return str(REGIONAL_OFFHAND_SHIELDS["copperanvil"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf"):
+		return str(REGIONAL_OFFHAND_SHIELDS["silverwoods"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("corsair"):
+		return str(REGIONAL_OFFHAND_SHIELDS["blacksail"])
+	if key.contains("drow") or key.contains("underdark"):
+		return str(REGIONAL_OFFHAND_SHIELDS["drow"])
+	if key.contains("silver_spire") or key.contains("scholar") or key.contains("astral") or key.contains("academy") or key.contains("mage"):
+		return str(REGIONAL_OFFHAND_SHIELDS["silver_spire"])
+	return str(REGIONAL_OFFHAND_SHIELDS["morningstar"])
+
+
+static func resolve_regional_ranged_weapon(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_RANGED_ARMS.has(key):
+		return str(REGIONAL_RANGED_ARMS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("arbalest"):
+		return str(REGIONAL_RANGED_ARMS["copperanvil"])
+	if key.contains("steppe") or key.contains("nomad") or key.contains("khan"):
+		return str(REGIONAL_RANGED_ARMS["steppe"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("corsair"):
+		return str(REGIONAL_RANGED_ARMS["blacksail"])
+	if key.contains("drow") or key.contains("underdark"):
+		return str(REGIONAL_RANGED_ARMS["drow"])
+	if key.contains("ironthorn") or key.contains("alpine") or key.contains("frost") or key.contains("javelin"):
+		return str(REGIONAL_RANGED_ARMS["ironthorn"])
+	return str(REGIONAL_RANGED_ARMS["silverwoods"])
+
+
+static func resolve_regional_polearm(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_POLEARM_WEAPONS.has(key):
+		return str(REGIONAL_POLEARM_WEAPONS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("bardiche"):
+		return str(REGIONAL_POLEARM_WEAPONS["copperanvil"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf") or key.contains("glaive"):
+		return str(REGIONAL_POLEARM_WEAPONS["silverwoods"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("harpoon"):
+		return str(REGIONAL_POLEARM_WEAPONS["blacksail"])
+	if key.contains("ironthorn") or key.contains("alpine") or key.contains("frost") or key.contains("partisan"):
+		return str(REGIONAL_POLEARM_WEAPONS["ironthorn"])
+	if key.contains("drow") or key.contains("underdark") or key.contains("trident"):
+		return str(REGIONAL_POLEARM_WEAPONS["drow"])
+	return str(REGIONAL_POLEARM_WEAPONS["morningstar"])
+
+
+static func resolve_regional_agile_blade(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_AGILE_BLADES.has(key):
+		return str(REGIONAL_AGILE_BLADES[key])
+	if key.contains("steppe") or key.contains("desert") or key.contains("nomad") or key.contains("khan") or key.contains("scimitar"):
+		return str(REGIONAL_AGILE_BLADES["steppe"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf") or key.contains("leafblade"):
+		return str(REGIONAL_AGILE_BLADES["silverwoods"])
+	if key.contains("blacksail") or key.contains("black_sail") or key.contains("greyharbor") or key.contains("pirate") or key.contains("cutlass"):
+		return str(REGIONAL_AGILE_BLADES["blacksail"])
+	if key.contains("drow") or key.contains("underdark") or key.contains("kris"):
+		return str(REGIONAL_AGILE_BLADES["drow"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("dirk"):
+		return str(REGIONAL_AGILE_BLADES["copperanvil"])
+	return str(REGIONAL_AGILE_BLADES["morningstar"])
+
+
+static func resolve_regional_heavy_greatweapon(culture_or_polity: String) -> String:
+	var key: String = culture_or_polity.strip_edges().to_lower()
+	if REGIONAL_HEAVY_GREATWEAPONS.has(key):
+		return str(REGIONAL_HEAVY_GREATWEAPONS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("greatmaul"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["copperanvil"])
+	if key.contains("ironthorn") or key.contains("alpine") or key.contains("frost") or key.contains("greataxe"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["ironthorn"])
+	if key.contains("steppe") or key.contains("nomad") or key.contains("khan") or key.contains("nodachi"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["steppe"])
+	if key.contains("cinder") or key.contains("abyss") or key.contains("executioner"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["cinder"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf") or key.contains("heartwood"):
+		return str(REGIONAL_HEAVY_GREATWEAPONS["silverwoods"])
+	return str(REGIONAL_HEAVY_GREATWEAPONS["morningstar"])
+
+
+static func resolve_regional_offhand_relic(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_OFFHAND_RELICS.has(key):
+		return str(REGIONAL_OFFHAND_RELICS[key])
+	if key.contains("sunken_bell") or key.contains("mistfen") or key.contains("censer") or key.contains("friar") or key.contains("plague"):
+		return str(REGIONAL_OFFHAND_RELICS["sunken_bell"])
+	if key.contains("silver_spire") or key.contains("astral") or key.contains("armillary") or key.contains("astromancer") or key.contains("academy") or key.contains("orb"):
+		return str(REGIONAL_OFFHAND_RELICS["silver_spire"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("druid") or key.contains("totem") or key.contains("bloom"):
+		return str(REGIONAL_OFFHAND_RELICS["silverwoods"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("miner") or key.contains("delver") or key.contains("lamp"):
+		return str(REGIONAL_OFFHAND_RELICS["copperanvil"])
+	if key.contains("drow") or key.contains("underdark") or key.contains("chalice") or key.contains("warlock") or key.contains("cultist"):
+		return str(REGIONAL_OFFHAND_RELICS["drow"])
+	return str(REGIONAL_OFFHAND_RELICS["morningstar"])
+
+
+static func resolve_regional_exotic_weapon(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_EXOTIC_MARTIAL_WEAPONS.has(key):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS[key])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("war_pick") or key.contains("warpick") or key.contains("ironbreaker"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["copperanvil"])
+	if key.contains("ironthorn") or key.contains("trench") or key.contains("vanguard") or key.contains("spiked_morningstar") or key.contains("spiked_mace"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["ironthorn"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("chakram") or key.contains("moonleaf") or key.contains("gale_dancer") or key.contains("elf"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["silverwoods"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("desert") or key.contains("katar") or key.contains("push_dagger") or key.contains("duelist"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["sunspire"])
+	if key.contains("deepwell") or key.contains("underdark") or key.contains("drow") or key.contains("amethyst") or key.contains("runeblade") or key.contains("rift_warden"):
+		return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["deepwell"])
+	return str(REGIONAL_EXOTIC_MARTIAL_WEAPONS["morningstar"])
+
+
+static func resolve_regional_warhorn_or_standard(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_WARHORNS_AND_STANDARDS.has(key):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS[key])
+	if key.contains("ironthorn") or key.contains("frost_ram") or key.contains("ram_warhorn") or key.contains("horn_blower"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["ironthorn"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("signal_trumpet") or key.contains("trumpeter") or key.contains("shieldwall"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["copperanvil"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("antler") or key.contains("glade") or key.contains("elf"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["silverwoods"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("tugh") or key.contains("horse_tail") or key.contains("emirate"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["sunspire"])
+	if key.contains("greyharbor") or key.contains("admiralty") or key.contains("ensign_pike") or key.contains("ensign") or key.contains("flagship"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["greyharbor"])
+	if key.contains("morningstar") or key.contains("sunburst_warhorn") or key.contains("oliphant") or key.contains("vanguard_herald") or key.contains("warhorn") or key.contains("herald"):
+		return str(REGIONAL_WARHORNS_AND_STANDARDS["morningstar"])
+	return str(REGIONAL_WARHORNS_AND_STANDARDS["morningstar"])
+
+
+static func resolve_regional_skirmisher_arm(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_SKIRMISHER_ARMS.has(key):
+		return str(REGIONAL_SKIRMISHER_ARMS[key])
+	if key.contains("ironthorn") or key.contains("francisca") or key.contains("throwing_axe") or key.contains("frost_skirmisher"):
+		return str(REGIONAL_SKIRMISHER_ARMS["ironthorn"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("sai_blade") or key.contains("leafguard") or key.contains("glade_shadow"):
+		return str(REGIONAL_SKIRMISHER_ARMS["silverwoods"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("jambiya") or key.contains("dune_assassin"):
+		return str(REGIONAL_SKIRMISHER_ARMS["sunspire"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("miners_hatchet") or key.contains("tunnel_ranger"):
+		return str(REGIONAL_SKIRMISHER_ARMS["copperanvil"])
+	if key.contains("greyharbor") or key.contains("boarding_dirk") or key.contains("parrying_dirk") or key.contains("corsair") or key.contains("naval"):
+		return str(REGIONAL_SKIRMISHER_ARMS["greyharbor"])
+	if key.contains("morningstar") or key.contains("main_gauche") or key.contains("sunburst") or key.contains("court_duelist") or key.contains("duelist"):
+		return str(REGIONAL_SKIRMISHER_ARMS["morningstar"])
+	return str(REGIONAL_SKIRMISHER_ARMS["morningstar"])
+
+
+static func resolve_regional_elemental_grimoire(school_or_culture: String) -> String:
+	var key: String = school_or_culture.strip_edges().to_lower()
+	if REGIONAL_ELEMENTAL_GRIMOIRES.has(key):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES[key])
+	if key.contains("fire") or key.contains("pyromancy") or key.contains("pyromancer") or key.contains("ember_codex") or key.contains("cinder"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["cinder_abyss"])
+	if key.contains("frost") or key.contains("cryomancy") or key.contains("rime_tome") or key.contains("rime_weaver") or key.contains("ironthorn"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["frostpeak"])
+	if key.contains("lightning") or key.contains("stormcall") or key.contains("coil_folio") or key.contains("storm_artificer") or key.contains("copperanvil") or key.contains("dwarf"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["copperanvil"])
+	if key.contains("nature") or key.contains("verdant") or key.contains("bloom_codex") or key.contains("archdruid") or key.contains("druid") or key.contains("silverwoods") or key.contains("emerald_bough"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["silverwoods"])
+	if key.contains("shadow") or key.contains("umbral") or key.contains("eclipse") or key.contains("drow") or key.contains("underdark"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["underdark"])
+	if key.contains("arcane") or key.contains("astral") or key.contains("starchart") or key.contains("silver_spire") or key.contains("archmage"):
+		return str(REGIONAL_ELEMENTAL_GRIMOIRES["silver_spire"])
+	return str(REGIONAL_ELEMENTAL_GRIMOIRES["silver_spire"])
+
+
+static func resolve_regional_sword(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_LONGSWORDS_AND_BLADES.has(key):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES[key])
+	if key.contains("ironthorn") or key.contains("frostbite") or key.contains("broadsword") or key.contains("antler_quillon"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["ironthorn"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("gladius") or key.contains("shortsword") or key.contains("leaf_blade"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["copperanvil"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("shamshir") or key.contains("saber") or key.contains("cavalier") or key.contains("desert"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["sunspire"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("estoc") or key.contains("rapier") or key.contains("moonleaf") or key.contains("elf"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["silverwoods"])
+	if key.contains("greyharbor") or key.contains("admiral") or key.contains("basket_cutlass") or key.contains("cutlass") or key.contains("sailor") or key.contains("naval"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["greyharbor"])
+	if key.contains("morningstar") or key.contains("dawnbreaker") or key.contains("arming_sword") or key.contains("sunburst"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["morningstar"])
+	return str(REGIONAL_LONGSWORDS_AND_BLADES["morningstar"])
+
+
+static func resolve_regional_mace_or_hammer(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_MACES_AND_WARHAMMERS.has(key):
+		return str(REGIONAL_MACES_AND_WARHAMMERS[key])
+	if key.contains("ironthorn") or key.contains("glacier_spiked") or key.contains("glacier_warden") or key.contains("glacier_morningstar") or key.contains("spiked_morningstar"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["ironthorn"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("forge_warhammer") or key.contains("crowbeak") or key.contains("hearth_breaker") or key.contains("warhammer"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["copperanvil"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("solar_lotus") or key.contains("lotus_scepter") or key.contains("solar_vizier") or key.contains("scepter") or key.contains("desert"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["sunspire"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("shillelagh") or key.contains("ironwood") or key.contains("thorn_druid") or key.contains("druid") or key.contains("elf"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["silverwoods"])
+	if key.contains("greyharbor") or key.contains("belaying_maul") or key.contains("belaying") or key.contains("boarding_maul") or key.contains("deck_bosun") or key.contains("bosun") or key.contains("sailor") or key.contains("naval"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["greyharbor"])
+	if key.contains("morningstar") or key.contains("flanged_mace") or key.contains("sun_paladin") or key.contains("sunburst_flanged") or key.contains("paladin") or key.contains("mace"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["morningstar"])
+	return str(REGIONAL_MACES_AND_WARHAMMERS["morningstar"])
+
+
+static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
+	var clean_item: String = item_id.strip_edges()
+	if not clean_item.is_empty():
+		var item_clip: String = ToolInstrumentMotion.resolve_clip_id_for_item(clean_item)
+		if not item_clip.is_empty():
+			return item_clip
+	var clean_fallback: String = fallback_action.strip_edges()
+	if not clean_fallback.is_empty():
+		return ToolInstrumentMotion.resolve_clip_id_for_item(clean_fallback)
+	return ""
+
+
+static func apply_equipped_tool_or_instrument_motion(
+	avatar_rig: Object,
+	item_id: String,
+	phase_t: float,
+	weight: float = 1.0
+) -> Dictionary:
+	if avatar_rig == null or not is_instance_valid(avatar_rig) or not (avatar_rig is Node):
+		return {"ok": false, "reason": "invalid_avatar_rig"}
+	var clip_id: String = resolve_equipped_motion_clip(item_id)
+	if clip_id.is_empty():
+		return {"ok": false, "reason": "unknown_motion_clip", "item_id": item_id}
+	return ToolInstrumentMotion.apply_to_avatar_rig(avatar_rig as Node, clip_id, phase_t, weight)
+
+
+func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = "", weapon_slot: String = "main_hand") -> Dictionary:
+	var clean_id: String = weapon_id.strip_edges()
+	var profile: Dictionary = Armory.profile(clean_id) if not clean_id.is_empty() else {}
+	if profile.is_empty():
+		var role_l: String = profession_role.strip_edges().to_lower()
+		var id_l: String = clean_id.to_lower()
+		var role_map: Dictionary = PROFESSION_ARMORY_WEAPONS.get(role_l, {}) as Dictionary
+		var mapped_id: String = ""
+		if id_l.contains("warhorn") or id_l.contains("signal_trumpet") or id_l.contains("tugh") or id_l.contains("ensign_pike") or id_l.contains("battle_standard"):
+			mapped_id = resolve_regional_warhorn_or_standard(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("spear") or id_l.contains("pike") or id_l.contains("halberd"):
+			mapped_id = str(role_map.get("spear", "c9_wpn_frostpass_armorbreak_pike"))
+		elif id_l.contains("censer") or id_l.contains("armillary") or id_l.contains("totem") or id_l.contains("chalice") or id_l.contains("miners_lamp"):
+			mapped_id = resolve_regional_offhand_relic(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("pyromancy") or id_l.contains("ember_codex") or id_l.contains("cryomancy") or id_l.contains("rime_tome") or id_l.contains("stormcall") or id_l.contains("coil_folio") or id_l.contains("bloom_codex") or id_l.contains("eclipse_grimoire") or id_l.contains("starchart_folio") or ((id_l.contains("grimoire") or id_l.contains("codex") or id_l.contains("tome") or id_l.contains("folio")) and (role_l.contains("pyromancer") or role_l.contains("frost") or role_l.contains("storm") or role_l.contains("druid") or role_l.contains("drow") or role_l.contains("archmage") or id_l.contains("fire") or id_l.contains("frost") or id_l.contains("lightning") or id_l.contains("nature") or id_l.contains("shadow") or id_l.contains("arcane"))):
+			mapped_id = resolve_regional_elemental_grimoire(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("grimoire") or id_l.contains("focus"):
+			mapped_id = resolve_regional_offhand_shield("silver_spire")
+		elif id_l.contains("shield") or weapon_slot == "off_hand":
+			mapped_id = str(role_map.get("off_hand", "c9_wpn_holycrest_gilt_towershield"))
+		elif id_l.contains("crossbow") or id_l.contains("blunderbuss") or id_l.contains("javelin"):
+			mapped_id = resolve_regional_ranged_weapon(id_l)
+		elif id_l.contains("flail") or id_l.contains("war_pick") or id_l.contains("warpick") or id_l.contains("spiked_morningstar") or id_l.contains("chakram") or id_l.contains("katar") or id_l.contains("runeblade") or id_l.contains("exotic"):
+			mapped_id = resolve_regional_exotic_weapon(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("flanged_mace") or id_l.contains("glacier_morningstar") or id_l.contains("forge_warhammer") or id_l.contains("lotus_scepter") or id_l.contains("shillelagh") or id_l.contains("belaying_maul") or id_l.contains("scepter") or ((id_l.contains("mace") or id_l.contains("warhammer") or id_l.contains("maul")) and (id_l.contains("morningstar") or id_l.contains("ironthorn") or id_l.contains("copperanvil") or id_l.contains("sunspire") or id_l.contains("silverwoods") or id_l.contains("greyharbor") or role_l.contains("paladin") or role_l.contains("warden") or role_l.contains("vizier") or role_l.contains("druid") or role_l.contains("bosun") or role_l.contains("sailor"))):
+			mapped_id = resolve_regional_mace_or_hammer(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("hammer") or id_l.contains("mace"):
+			mapped_id = "c2_wep_copperanvil_runic_warhammer"
+		elif id_l.contains("bow"):
+			mapped_id = "c2_wep_emeraldbough_heartwood_longbow"
+		elif id_l.contains("staff"):
+			mapped_id = "c9_wpn_astrolabe_brasshoop_staff"
+		elif id_l.contains("lantern"):
+			mapped_id = resolve_regional_offhand_relic("morningstar") if weapon_slot == "off_hand" else "c6_mhg_wep_lantern_shark_staff"
+		elif (weapon_slot == "tool" or id_l.contains("tool")) and not resolve_artisan_guild_tool(role_l).is_empty():
+			mapped_id = resolve_artisan_guild_tool(role_l)
+		elif (id_l.contains("instrument") or role_l == "bard") and role_map.has("main_hand"):
+			mapped_id = str(role_map.get("main_hand", ""))
+		elif id_l.contains("bardiche") or id_l.contains("glaive") or id_l.contains("partisan") or id_l.contains("trident") or id_l.contains("polearm"):
+			mapped_id = resolve_regional_polearm(id_l)
+		elif id_l.contains("francisca") or id_l.contains("sai_blade") or id_l.contains("jambiya") or id_l.contains("miners_hatchet") or id_l.contains("boarding_dirk") or id_l.contains("parrying_dirk") or id_l.contains("main_gauche") or id_l.contains("throwing_axe") or id_l.contains("skirmisher"):
+			mapped_id = resolve_regional_skirmisher_arm(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("arming_sword") or id_l.contains("broadsword") or id_l.contains("gladius") or id_l.contains("shortsword") or id_l.contains("shamshir") or id_l.contains("estoc") or id_l.contains("rapier") or id_l.contains("admiral_basket_cutlass") or id_l.contains("admiral_cutlass") or id_l.contains("dawnbreaker_arming") or id_l.contains("frostbite_broadsword") or (id_l.contains("saber") and not id_l.contains("nodachi")) or ((id_l.contains("sword") or id_l.contains("cutlass")) and (id_l.contains("greyharbor") or id_l.contains("sunspire") or id_l.contains("ironthorn") or id_l.contains("copperanvil") or id_l.contains("silverwoods") or id_l.contains("morningstar"))):
+			mapped_id = resolve_regional_sword(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("dagger") or id_l.contains("kris") or id_l.contains("dirk") or id_l.contains("scimitar") or id_l.contains("cutlass") or id_l.contains("leafblade"):
+			mapped_id = resolve_regional_agile_blade(id_l)
+		elif id_l.contains("claymore") or id_l.contains("greatmaul") or id_l.contains("greataxe") or id_l.contains("nodachi") or id_l.contains("greatblade") or id_l.contains("greatweapon"):
+			mapped_id = resolve_regional_heavy_greatweapon(id_l)
+		elif not role_map.is_empty():
+			mapped_id = str(role_map.get(weapon_slot, role_map.get("main_hand", "")))
+		if not mapped_id.is_empty():
+			profile = Armory.profile(mapped_id)
+			if not profile.is_empty():
+				clean_id = mapped_id
+	if profile.is_empty():
+		return {
+			"ok": false,
+			"source": "headless_fallback",
+			"weapon_id": clean_id,
+			"glb_path": "",
+			"grip_m": Vector3.ZERO,
+			"tip_m": Vector3.ZERO,
+			"combat_set": "",
+		}
+	var glb_path: String = str(profile.get("glb_path", ""))
+	var grip_v: Vector3 = FpGrip.vec3(profile.get("grip_m"), Vector3.ZERO)
+	var axis_v: Vector3 = FpGrip.vec3(profile.get("axis_m"), Vector3.UP)
+	var face_v: Vector3 = FpGrip.vec3(profile.get("face_m"), Vector3.BACK)
+	var tip_raw: Variant = profile.get("tip_m", [])
+	var tip_v: Vector3 = FpGrip.vec3(tip_raw, Vector3.ZERO) if (tip_raw is Array and (tip_raw as Array).size() >= 3) else Vector3.ZERO
+	var combat_set: String = str(profile.get("combat_set", ""))
+	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+		var res: Resource = ResourceLoader.load(glb_path)
+		if res is PackedScene:
+			var inst: Node = (res as PackedScene).instantiate()
+			if inst is Node3D:
+				var glb_node: Node3D = inst as Node3D
+				var basis: Basis = FpGrip.axes_basis(axis_v, face_v).inverse()
+				glb_node.transform = FpGrip.at_contact(basis, grip_v, Vector3.ZERO)
+				return {
+					"ok": true,
+					"source": "armory_glb",
+					"node": glb_node,
+					"weapon_id": clean_id,
+					"glb_path": glb_path,
+					"grip_m": grip_v,
+					"tip_m": tip_v,
+					"combat_set": combat_set,
+				}
+	return {
+		"ok": false,
+		"source": "headless_fallback",
+		"weapon_id": clean_id,
+		"glb_path": glb_path,
+		"grip_m": grip_v,
+		"tip_m": tip_v,
+		"combat_set": combat_set,
+	}
+
+
 func _build_sculpted_weapon_mesh(is_hammer: bool) -> ArrayMesh:
 	if is_hammer:
 		return _build_sculpted_shell_mesh(0.085, 0.34, 0.065, 10)
@@ -3276,6 +4527,7 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		host_node.set_meta("outfit_plan", str(identity.get("outfit_plan", "")))
 		host_node.set_meta("dye_palette_id", str(identity.get("dye_palette_id", "")))
 		host_node.set_meta("face_preset_id", str(identity.get("face_preset_id", "")))
+		host_node.set_meta("face_style", str(identity.get("face_style", DEFAULT_FACE_STYLE)))
 		host_node.set_meta("hairstyle_id", str(identity.get("hairstyle_id", "")))
 		host_node.set_meta("height_cm", int(identity.get("height_cm", 176)))
 		host_node.set_meta("visual_signature", sig)
@@ -3319,6 +4571,17 @@ func _ensure_catalogs_loaded() -> void:
 	_beards = (ps.get("beards", []) as Array).duplicate(true)
 	_surface_marks = (ps.get("surfaceMarks", []) as Array).duplicate(true)
 
+	var fp: Dictionary = _load_character_json("face_profiles.json")
+	_ear_horns = (fp.get("earHornAttachments", {}) as Dictionary).duplicate(true)
+	_eye_shapes = _dict_to_weighted_pool(fp.get("eyeShapes", {}) as Dictionary, 10)
+	_nose_styles = _dict_to_weighted_pool(fp.get("noseStyles", {}) as Dictionary, 10)
+	_mouth_styles = _dict_to_weighted_pool(fp.get("mouthStyles", {}) as Dictionary, 10)
+	_face_accessories_3d = _dict_to_weighted_pool(fp.get("faceAccessories", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_face_presets, fp.get("facePresets", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_hairstyles, fp.get("hairstyles", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_beards, fp.get("beards", {}) as Dictionary, 8)
+	_append_missing_pool_entries(_surface_marks, fp.get("tattooScars", {}) as Dictionary, 6)
+
 	var so: Dictionary = _load_character_json("steppe_outfits.json")
 	_steppe_outfits = (so.get("outfitPresets", {}) as Dictionary).duplicate(true)
 	_steppe_wearables = (so.get("wearablePieces", {}) as Dictionary).duplicate(true)
@@ -3353,6 +4616,43 @@ func _load_character_json(filename: String) -> Dictionary:
 			if parsed is Dictionary:
 				return parsed as Dictionary
 	return {}
+
+
+static func _dict_to_weighted_pool(source: Dictionary, default_weight: int = 10) -> Array:
+	var out: Array = []
+	var keys: Array = source.keys()
+	keys.sort()
+	for k_raw: Variant in keys:
+		var k: String = str(k_raw).strip_edges()
+		if k.is_empty():
+			continue
+		var entry: Dictionary = {}
+		if source[k_raw] is Dictionary:
+			entry = (source[k_raw] as Dictionary).duplicate(true)
+		entry["id"] = k
+		entry["weight"] = int(entry.get("weight", default_weight))
+		out.append(entry)
+	return out
+
+
+static func _append_missing_pool_entries(target: Array, source: Dictionary, default_weight: int = 10) -> void:
+	var existing: Dictionary = {}
+	for item_raw: Variant in target:
+		if item_raw is Dictionary and (item_raw as Dictionary).get("id", null) != null:
+			existing[str((item_raw as Dictionary)["id"])] = true
+	var keys: Array = source.keys()
+	keys.sort()
+	for k_raw: Variant in keys:
+		var k: String = str(k_raw).strip_edges()
+		if k.is_empty() or existing.has(k):
+			continue
+		var entry: Dictionary = {}
+		if source[k_raw] is Dictionary:
+			entry = (source[k_raw] as Dictionary).duplicate(true)
+		entry["id"] = k
+		entry["weight"] = int(entry.get("weight", default_weight))
+		target.append(entry)
+		existing[k] = true
 
 
 func _extract_stable_id(spec: Dictionary) -> String:

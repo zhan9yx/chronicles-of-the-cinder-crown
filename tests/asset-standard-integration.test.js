@@ -19,6 +19,9 @@ import {
   evaluateBatchQueueFreezeGate,
   evaluateProductionFreezeGate,
   evaluateUnifiedAsset,
+  inferCategoryFromPath,
+  inspectAssetFileUnified,
+  isPackAggregatorOrRouter,
   runUnifiedSelfCheck,
   validateUnifiedStandardsSuite,
 } from '../scripts/engineering/check-asset-standard.mjs';
@@ -510,3 +513,97 @@ test('Wave 0..5 unified suite, CI workflow, and synchronized docs pass all hygie
   assert.ok(workflowMd.includes('Session 0'));
   assert.ok(workflowMd.includes('<a id="turn-20"></a>'));
 });
+
+test('Classifier & hydrated file audit distinguish pack coordinators, land vehicles, market stalls, non-table furnishings, and creatures', async () => {
+  // 1. Pack coordinators & legacy multi-entry upgrade routers route to hygiene-only (never leaf building/creature)
+  const aggregatorFiles = [
+    'src/content/packs/buildings_civic/streetwall_connectors/index.js',
+    'src/content/packs/premises/interior_shops_and_guild_rooms/index.js',
+    'src/content/packs/settlement_layouts/living_town_streets_and_squares/index.js',
+    'src/content/packs/settlement_layouts/living_town_streets_and_squares/mastercraftPart1.js',
+    'src/content/packs/settlement_layouts/territory_town_building_kits/index.js',
+    'src/content/packs/settlement_layouts/world_event_and_estate_blueprints/index.js',
+    'src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js',
+    'src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js',
+    'src/content/packs/fauna/creature_families_expansion/index.js',
+  ];
+  for (const rel of aggregatorFiles) {
+    assert.equal(isPackAggregatorOrRouter(rel), true, `${rel} must be detected as aggregator/router`);
+    assert.equal(inferCategoryFromPath(rel), null, `${rel} must infer null category`);
+    const rep = await inspectAssetFileUnified(rel);
+    assert.equal(rep.mode, 'hygiene-only', `${rel} must run hygiene-only`);
+    assert.equal(rep.ok, true, `${rel} hygiene failed: ${JSON.stringify(rep.errors)}`);
+  }
+
+  // Real leaf buildings under settlement_layouts still classify as 'building'
+  assert.equal(
+    inferCategoryFromPath('src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_vineyard_estate_manor.js'),
+    'building'
+  );
+
+  // 2. Wheeled land minecart under maritime/carriages_ships_and_airships/ classifies as 'vehicle' (not 'vessel'),
+  // while actual ships under maritime/ remain 'vessel'.
+  assert.equal(
+    inferCategoryFromPath('src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_dwarven_armored_orecart.js'),
+    'vehicle'
+  );
+  assert.equal(
+    inferCategoryFromPath('src/content/packs/maritime/carriages_ships_and_airships/c2_sea_vessel_brigantine.js'),
+    'vessel'
+  );
+  const orecartRep = await inspectAssetFileUnified('src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_dwarven_armored_orecart.js');
+  assert.equal(orecartRep.category, 'vehicle');
+  assert.equal(orecartRep.ok, true, `orecart failed: ${JSON.stringify(orecartRep.evaluation?.diagnostics?.filter((d) => d.status === 'failed'))}`);
+
+  // 3. Market stalls, roadside shaded bench, bollard, planter, pallet, and plaza noticeboard classify as 'furnishing' and pass
+  const furnishingFiles = [
+    'src/content/packs/furnishings/hub_social_exhibits_and_life/p3a_parasol_cafe_table_set.js',
+    'src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_herb_wood_planter.js',
+    'src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_bamboo_redfruit_stand.js',
+    'src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_burlap_grain_pallet.js',
+    'src/content/packs/furnishings/urban_streets_lanterns_and_clutter/at4_p2_c10_urb_slanted_veggie_stall.js',
+    'src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_bluestone_low_bollard.js',
+    'src/content/packs/quests_factions/p6a_c5_qf_quest_guild_roofed_bounty_noticeboard.js',
+    'src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_dawn_veggie_stalls.js',
+    'src/content/packs/settlement_layouts/living_town_streets_and_squares/at4_p2_c8_str_pottery_wicker_stall.js',
+    'src/content/packs/settlement_layouts/roads_bridges_and_waystations/p5p_shaded_traveler_bench.js',
+  ];
+  for (const rel of furnishingFiles) {
+    const rep = await inspectAssetFileUnified(rel);
+    assert.equal(rep.category, 'furnishing', `${rel} expected category furnishing, got ${rep.category}`);
+    assert.equal(
+      rep.ok,
+      true,
+      `${rel} failed: ${JSON.stringify(rep.evaluation?.diagnostics?.filter((d) => d.status === 'failed' || d.status === 'blocked'))}`
+    );
+  }
+
+  // Real giant dining table STILL fails FURNISHING.TABLE_SURFACE_HEIGHT (gate is never weakened)
+  const giantTable = evaluateUnifiedAsset({
+    id: 'f_giant_dining_table',
+    category: 'furnishing',
+    furnishingMeta: {
+      role: 'table',
+      surfaceTopY: 1.15,
+      supportRects: [{ x: 0, z: 0, hx: 0.4, hz: 0.4 }],
+      interactionSockets: [{ approachLocal: [0, 0, 0.8], contactLocal: [0, 1.15, 0], exitLocal: [0, 0, 0.9] }],
+    },
+    voxelSizeMeters: 0.02,
+  });
+  assert.equal(giantTable.ok, false);
+  assert.ok(giantTable.diagnostics.some((d) => d.rule === 'FURNISHING.TABLE_SURFACE_HEIGHT' && d.status === 'failed'));
+
+  // 4. Sighted creatures hydrate static Option B eyeSockets and pass unified audit
+  for (const rel of [
+    'src/content/packs/fauna/b6_p2_pond_green_frog.js',
+    'src/content/packs/fauna/creature_families_expansion/fam_crow.js',
+  ]) {
+    const rep = await inspectAssetFileUnified(rel);
+    assert.equal(
+      rep.ok,
+      true,
+      `${rel} failed: ${JSON.stringify(rep.evaluation?.diagnostics?.filter((d) => d.status === 'failed' || d.status === 'blocked'))}`
+    );
+  }
+});
+

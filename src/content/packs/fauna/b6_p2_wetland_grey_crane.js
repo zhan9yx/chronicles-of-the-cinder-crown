@@ -624,6 +624,10 @@ function _w7b_orig_build(ctx = {}) {
   addEye('head', 'neck_2', [0, 105, 25], [-6, 100, 21], [6, 112, 45], ({ point, loft }, setMat, clearMat) => {
     loft(BODY_PROFILE, 25, 44, mouth.upper);
     headToNeck2Plug.draw(loft, FEATHER_DARK);
+    // 6-connected solid occipital collar overlapping neck_2 top across LOD0/LOD1 (semantic feather)
+    fillTaperedTube((x, y, z, col) => setMat(x, y, z, col, 'feather'), 0, 101.5, 23.5, 0, 105.5, 25.5, 2.9, 3.1, (x, y, z) =>
+      Math.abs(x) >= 2 ? FEATHER_WHITE(x, y, z) : FEATHER_DARK(x, y, z),
+    );
 
     // Strictly enclosed internal throat bulkhead (z=29..30) behind closed mouth, wrapped by dark neck/head plumage
     for (let z = 29; z <= 30; z++) {

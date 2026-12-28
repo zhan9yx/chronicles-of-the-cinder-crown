@@ -13,6 +13,7 @@ const StudioActor := preload("res://scripts/studio_stage_avatar.gd")
 const WardrobeRuntime := preload("res://scripts/seed_wardrobe_runtime.gd")
 
 const PLAYABLE_RACES: Array[Dictionary] = [
+	# Original 6 legacy playable races preserved first for save & index compatibility
 	{
 		"id": "race_morningstar_human",
 		"name_en": "Morningstar Human",
@@ -27,6 +28,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.24, 0.34, 0.50, 1.0),
 		"trouser_color": Color(0.22, 0.21, 0.20, 1.0),
 		"boot_color": Color(0.30, 0.20, 0.13, 1.0),
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "capital_morningstar_dawncrest",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
+		"origin_id": "pilgrim",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "morningstar",
 	},
 	{
 		"id": "race_shield_dwarf",
@@ -42,6 +49,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.46, 0.27, 0.18, 1.0),
 		"trouser_color": Color(0.24, 0.20, 0.18, 1.0),
 		"boot_color": Color(0.26, 0.18, 0.14, 1.0),
+		"default_polity_id": "commonwealth_copperanvil",
+		"homeland_site_id": "capital_copperanvil_ironvein",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "copperanvil_ironvein",
+		"starter_preset": "guild_artisan",
+		"culture_id": "copperanvil",
 	},
 	{
 		"id": "race_clockwork_gnome",
@@ -57,6 +70,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.34, 0.42, 0.30, 1.0),
 		"trouser_color": Color(0.26, 0.23, 0.19, 1.0),
 		"boot_color": Color(0.32, 0.22, 0.14, 1.0),
+		"default_polity_id": "neutral_clockwork_relic_expedition",
+		"homeland_site_id": "town_silver_claim",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "copperanvil_ironvein",
+		"starter_preset": "guild_artisan",
+		"culture_id": "freeport",
 	},
 	{
 		"id": "race_rivervale_halfling",
@@ -72,6 +91,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.22, 0.38, 0.34, 1.0),
 		"trouser_color": Color(0.28, 0.24, 0.18, 1.0),
 		"boot_color": Color(0.34, 0.22, 0.14, 1.0),
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "town_caravan_crossing",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
+		"origin_id": "harbor",
+		"starter_preset": "harbor_mariner",
+		"culture_id": "morningstar",
 	},
 	{
 		"id": "race_ironthorn_half_orc",
@@ -87,6 +112,12 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.30, 0.26, 0.22, 1.0),
 		"trouser_color": Color(0.20, 0.19, 0.18, 1.0),
 		"boot_color": Color(0.24, 0.16, 0.12, 1.0),
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "capital_ironthorn_frostgate",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "ironthorn_frostgate",
+		"starter_preset": "frostpeak_warden",
+		"culture_id": "ironthorn",
 	},
 	{
 		"id": "race_dawn_aasimar",
@@ -102,6 +133,244 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 		"tunic_color": Color(0.62, 0.54, 0.36, 1.0),
 		"trouser_color": Color(0.28, 0.28, 0.32, 1.0),
 		"boot_color": Color(0.36, 0.26, 0.16, 1.0),
+		"default_polity_id": "kingdom_morningstar",
+		"homeland_site_id": "capital_morningstar_dawncrest",
+		"homeland_capital_id": "capital_morningstar_dawncrest",
+		"origin_id": "morningstar_dawncrest",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "morningstar",
+	},
+	# Additional 11 canonical races from data/characters/race_appearance_profiles.json
+	{
+		"id": "race_steppe_nomad_human",
+		"name_en": "Golden Tent Steppe Nomad Human",
+		"name_zh": "草原游牧人类",
+		"label": "草原游牧人类 (Steppe Nomad Human)",
+		"entry_id": "c2_rc_race_steppe_nomad_human",
+		"family_id": "human",
+		"archetype": "standard",
+		"eye_scale": 1.01,
+		"upper_garment": "steppe_deel_outer",
+		"cloak_garment": "steppe_falconer_halfcape",
+		"tunic_color": Color(0.28, 0.44, 0.56, 1.0),
+		"trouser_color": Color(0.26, 0.22, 0.18, 1.0),
+		"boot_color": Color(0.32, 0.22, 0.14, 1.0),
+		"default_polity_id": "neutral_steppe_nomad_khanate",
+		"homeland_site_id": "town_steppe",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "caravan",
+		"starter_preset": "steppe_deel_a",
+		"culture_id": "steppe_nomad",
+	},
+	{
+		"id": "race_wood_elf",
+		"name_en": "Emerald Bough Wood Elf",
+		"name_zh": "林地精灵",
+		"label": "林地精灵 (Wood Elf)",
+		"entry_id": "c2_rc_race_wood_elf",
+		"family_id": "elf",
+		"archetype": "petite",
+		"eye_scale": 0.98,
+		"upper_garment": "c2_ward_upper_emeraldbough_leafvein_tunic",
+		"cloak_garment": "c11_wda_elf_herb_gauze_mantle",
+		"tunic_color": Color(0.22, 0.44, 0.30, 1.0),
+		"trouser_color": Color(0.24, 0.28, 0.20, 1.0),
+		"boot_color": Color(0.28, 0.20, 0.14, 1.0),
+		"default_polity_id": "concord_emerald_bough",
+		"homeland_site_id": "capital_emeraldbough_whitebirch",
+		"homeland_capital_id": "capital_emeraldbough_whitebirch",
+		"origin_id": "emeraldbough_whitebirch",
+		"starter_preset": "emerald_ranger",
+		"culture_id": "emerald_bough",
+	},
+	{
+		"id": "race_astral_high_elf",
+		"name_en": "Astral Observatory High Elf",
+		"name_zh": "星穹高精灵",
+		"label": "星穹高精灵 (Astral High Elf)",
+		"entry_id": "c2_rc_race_astral_high_elf",
+		"family_id": "elf",
+		"archetype": "standard",
+		"eye_scale": 1.04,
+		"upper_garment": "c3_as_garment_indigo_constellation_vestment",
+		"cloak_garment": "c2_ward_cloak_astral_nebula_mantle",
+		"tunic_color": Color(0.20, 0.28, 0.48, 1.0),
+		"trouser_color": Color(0.18, 0.22, 0.30, 1.0),
+		"boot_color": Color(0.26, 0.24, 0.32, 1.0),
+		"default_polity_id": "neutral_astral_monastic_order",
+		"homeland_site_id": "town_observatory",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "astral_observatory",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_underdark_drow",
+		"name_en": "Underdark Obsidian Drow",
+		"name_zh": "幽暗卓尔",
+		"label": "幽暗卓尔 (Underdark Drow)",
+		"entry_id": "c2_rc_race_underdark_drow",
+		"family_id": "elf",
+		"archetype": "petite",
+		"eye_scale": 0.96,
+		"upper_garment": "c11_wdb_drow_nightcap_tunic",
+		"cloak_garment": "c11_wdb_drow_spidersilk_mantle",
+		"tunic_color": Color(0.22, 0.18, 0.30, 1.0),
+		"trouser_color": Color(0.16, 0.15, 0.20, 1.0),
+		"boot_color": Color(0.18, 0.16, 0.22, 1.0),
+		"default_polity_id": "neutral_mistfen_apothecary_coven",
+		"homeland_site_id": "town_mistfen",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "mistfen_coven",
+		"starter_preset": "bare_traveler",
+		"culture_id": "mistfen",
+	},
+	{
+		"id": "race_deepforge_gold_dwarf",
+		"name_en": "Deepforge Geothermal Gold Dwarf",
+		"name_zh": "深炉金矮人",
+		"label": "深炉金矮人 (Deepforge Gold Dwarf)",
+		"entry_id": "c2_rc_race_deepforge_gold_dwarf",
+		"family_id": "dwarf",
+		"archetype": "stout",
+		"eye_scale": 0.86,
+		"upper_garment": "c3_ca_garment_runesmith_leather_apron_coat",
+		"cloak_garment": "c11_wda_dwf_highland_wool_cloak",
+		"tunic_color": Color(0.56, 0.38, 0.18, 1.0),
+		"trouser_color": Color(0.26, 0.22, 0.18, 1.0),
+		"boot_color": Color(0.28, 0.20, 0.14, 1.0),
+		"default_polity_id": "commonwealth_copperanvil",
+		"homeland_site_id": "capital_copperanvil_ironvein",
+		"homeland_capital_id": "capital_copperanvil_ironvein",
+		"origin_id": "copperanvil_ironvein",
+		"starter_preset": "guild_artisan",
+		"culture_id": "copperanvil",
+	},
+	{
+		"id": "race_diplomat_half_elf",
+		"name_en": "Free Concord Diplomat Half-Elf",
+		"name_zh": "使节半精灵",
+		"label": "使节半精灵 (Diplomat Half-Elf)",
+		"entry_id": "c2_rc_race_diplomat_half_elf",
+		"family_id": "half_elf",
+		"archetype": "standard",
+		"eye_scale": 1.00,
+		"upper_garment": "c11_wda_helf_caravan_clerk_waistcoat",
+		"cloak_garment": "c2_ward_cloak_greyharbor_storm_oilskin_cape",
+		"tunic_color": Color(0.24, 0.38, 0.44, 1.0),
+		"trouser_color": Color(0.22, 0.24, 0.26, 1.0),
+		"boot_color": Color(0.28, 0.20, 0.15, 1.0),
+		"default_polity_id": "kingdom_greyharbor_south",
+		"homeland_site_id": "pilot_port_hydro_megacity",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "harbor",
+		"starter_preset": "harbor_mariner",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_cinder_tiefling",
+		"name_en": "Cinder Crown Flameblood Tiefling",
+		"name_zh": "余烬提夫林",
+		"label": "余烬提夫林 (Cinder Tiefling)",
+		"entry_id": "c2_rc_race_cinder_tiefling",
+		"family_id": "tiefling",
+		"archetype": "standard",
+		"eye_scale": 1.02,
+		"upper_garment": "c11_wdb_tiefling_starbias_waycoat",
+		"cloak_garment": "c2_ward_cloak_greyharbor_storm_oilskin_cape",
+		"tunic_color": Color(0.46, 0.20, 0.18, 1.0),
+		"trouser_color": Color(0.20, 0.18, 0.20, 1.0),
+		"boot_color": Color(0.24, 0.16, 0.14, 1.0),
+		"default_polity_id": "kingdom_greyharbor_south",
+		"homeland_site_id": "pilot_port_hydro_megacity",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "harbor",
+		"starter_preset": "harbor_mariner",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_ancient_dragonborn",
+		"name_en": "Ancient Bronze and Frost-Silver Dragonborn",
+		"name_zh": "古裔龙人",
+		"label": "古裔龙人 (Ancient Dragonborn)",
+		"entry_id": "c2_rc_race_ancient_dragonborn",
+		"family_id": "dragonborn",
+		"archetype": "stout",
+		"eye_scale": 1.12,
+		"upper_garment": "c11_wdb_dragonborn_scaleweave_robe",
+		"cloak_garment": "c11_wdb_dragonborn_brasscrest_mantle",
+		"tunic_color": Color(0.48, 0.34, 0.22, 1.0),
+		"trouser_color": Color(0.24, 0.22, 0.20, 1.0),
+		"boot_color": Color(0.26, 0.20, 0.16, 1.0),
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "capital_ironthorn_frostgate",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "ironthorn_frostgate",
+		"starter_preset": "frostpeak_warden",
+		"culture_id": "ironthorn",
+	},
+	{
+		"id": "race_frostspine_goliath",
+		"name_en": "Frostspine Peak Goliath",
+		"name_zh": "霜脊歌利亚",
+		"label": "霜脊歌利亚 (Frostspine Goliath)",
+		"entry_id": "c2_rc_race_frostspine_goliath",
+		"family_id": "goliath",
+		"archetype": "stout",
+		"eye_scale": 1.14,
+		"upper_garment": "c11_wda_horc_fur_jerkin_vest",
+		"cloak_garment": "c11_wdb_ridgeborn_snowpeak_furmantle",
+		"tunic_color": Color(0.36, 0.40, 0.44, 1.0),
+		"trouser_color": Color(0.24, 0.25, 0.28, 1.0),
+		"boot_color": Color(0.26, 0.22, 0.20, 1.0),
+		"default_polity_id": "marches_ironthorn",
+		"homeland_site_id": "town_white_horn",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "ironthorn_frostgate",
+		"starter_preset": "frostpeak_warden",
+		"culture_id": "ironthorn",
+	},
+	{
+		"id": "race_astral_bladekin",
+		"name_en": "Astral Silver-Blade Kin",
+		"name_zh": "星刃眷族",
+		"label": "星刃眷族 (Astral Bladekin)",
+		"entry_id": "c2_rc_race_astral_bladekin",
+		"family_id": "astral_bladekin",
+		"archetype": "standard",
+		"eye_scale": 1.03,
+		"upper_garment": "c3_as_garment_indigo_constellation_vestment",
+		"cloak_garment": "c2_ward_cloak_astral_nebula_mantle",
+		"tunic_color": Color(0.24, 0.34, 0.46, 1.0),
+		"trouser_color": Color(0.20, 0.24, 0.30, 1.0),
+		"boot_color": Color(0.26, 0.24, 0.28, 1.0),
+		"default_polity_id": "neutral_astral_monastic_order",
+		"homeland_site_id": "town_observatory",
+		"homeland_capital_id": "capital_ironthorn_frostgate",
+		"origin_id": "astral_observatory",
+		"starter_preset": "royal_morningstar",
+		"culture_id": "freeport",
+	},
+	{
+		"id": "race_sporelight_myconid_kin",
+		"name_en": "Sporelight Under-River Myconid Kin",
+		"name_zh": "孢光菌裔",
+		"label": "孢光菌裔 (Sporelight Myconid Kin)",
+		"entry_id": "c2_rc_race_sporelight_myconid_kin",
+		"family_id": "myconid_kin",
+		"archetype": "standard",
+		"eye_scale": 0.96,
+		"upper_garment": "c11_wdb_woodgiant_mossweave_tunic",
+		"cloak_garment": "c11_wdb_woodgiant_vineblossom_cape",
+		"tunic_color": Color(0.24, 0.46, 0.42, 1.0),
+		"trouser_color": Color(0.22, 0.28, 0.26, 1.0),
+		"boot_color": Color(0.26, 0.24, 0.20, 1.0),
+		"default_polity_id": "neutral_mistfen_apothecary_coven",
+		"homeland_site_id": "town_mistfen",
+		"homeland_capital_id": "pilot_port_hydro_megacity",
+		"origin_id": "mistfen_coven",
+		"starter_preset": "bare_traveler",
+		"culture_id": "mistfen",
 	},
 ]
 
@@ -109,6 +378,17 @@ const LEGACY_CHARACTER_RACE_MAP: Dictionary = {
 	"char_cinder": "race_morningstar_human",
 	"char_artisan": "race_shield_dwarf",
 	"char_ranger": "race_rivervale_halfling",
+	"human": "race_morningstar_human",
+	"dwarf": "race_shield_dwarf",
+	"gnome": "race_clockwork_gnome",
+	"halfling": "race_rivervale_halfling",
+	"half_orc": "race_ironthorn_half_orc",
+	"aasimar": "race_dawn_aasimar",
+	"elf": "race_wood_elf",
+	"drow": "race_underdark_drow",
+	"tiefling": "race_cinder_tiefling",
+	"dragonborn": "race_ancient_dragonborn",
+	"goliath": "race_frostspine_goliath",
 }
 
 
@@ -202,6 +482,10 @@ var _hero_wearable_count: int = 0
 var _hero_garment_ids: Array[String] = []
 var _hero_hydrated_from: String = "fallback"
 var _hero_anim_primitive: String = "idle"
+var _hero_action_time_sec: float = 0.0
+var _hero_active_action: String = "idle"
+var _hero_upper_action: String = ""
+var _hero_upper_weight: float = 0.0
 var _hero_xpbd_collider_script: Script = null
 var _hero_cape_sheet: Dictionary = {}
 var _hero_xpbd_last_audit: Dictionary = {}
@@ -233,6 +517,7 @@ var _character_v2_rebind_rev: int = 0
 var _loaded_character_zones: Dictionary = {}
 var _zone_character_specs_cache: Dictionary = {}
 var _zone_character_signatures_cache: Dictionary = {}
+var _active_origin_spawn: Dictionary = {}
 
 
 func get_service_id() -> StringName:
@@ -377,12 +662,28 @@ func get_playable_races() -> Array[Dictionary]:
 	return PLAYABLE_RACES.duplicate(true)
 
 
+func get_homeland_spawn_for_race(
+	race_id: String,
+	origin_id: String = "",
+	prefer_homeland: bool = false
+) -> Dictionary:
+	var spec: Dictionary = get_race_spec(race_id)
+	var canon_entry: String = str(spec.get("entry_id", race_id))
+	return StudioSites.resolve_origin_spawn(canon_entry, origin_id, prefer_homeland)
+
+
+func get_active_origin_spawn() -> Dictionary:
+	return _active_origin_spawn.duplicate(true)
+
+
 func get_active_race_info() -> Dictionary:
 	var spec: Dictionary = get_race_spec(_active_race_id)
 	var out: Dictionary = spec.duplicate(true)
 	out["wearable_count"] = _hero_wearable_count
 	out["garment_ids"] = _hero_garment_ids.duplicate()
 	out["hydrated_from"] = _hero_hydrated_from
+	if not _active_origin_spawn.is_empty():
+		out["origin_spawn"] = _active_origin_spawn.duplicate(true)
 	return out
 
 
@@ -574,32 +875,158 @@ func init_hero_xpbd_cloth() -> void:
 		_using_v02_xpbd_cloth = true
 
 
+func trigger_player_action(action_name: String, context: Dictionary = {}) -> Dictionary:
+	var clean_act: String = action_name.strip_edges().to_lower()
+	if clean_act.is_empty():
+		return {"ok": false, "reason": "empty_action"}
+	var w: Variant = _world()
+	var dur: float = float(context.get("duration_s", -1.0))
+	var upper_only: bool = bool(context.get("upper_overlay", false))
+	var res: Dictionary = {"ok": true, "action": clean_act, "upper_overlay": upper_only}
+	if w != null and w.player != null and w.player.has_method("trigger_player_action"):
+		res = w.player.call("trigger_player_action", clean_act, dur, upper_only) as Dictionary
+		if not bool(res.get("ok", false)):
+			return res
+	if upper_only:
+		_hero_upper_action = clean_act
+		_hero_upper_weight = clampf(float(context.get("upper_weight", 0.92)), 0.0, 1.0)
+	else:
+		_hero_active_action = clean_act
+	var expr_meta: Dictionary = _apply_hero_action_facial_sync(clean_act, _hero_action_time_sec)
+	if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2):
+		var pose_ctx: Dictionary = context.duplicate(true)
+		if upper_only:
+			pose_ctx["upper_action"] = clean_act
+			pose_ctx["upper_weight"] = _hero_upper_weight
+		_hero_avatar_rig_v2.blend_action_pose(_hero_active_action, _hero_action_time_sec, 0.016, pose_ctx)
+	res["expression"] = str(expr_meta.get("expression", "neutral"))
+	res["upper_action"] = _hero_upper_action
+	res["upper_weight"] = _hero_upper_weight
+	return res
+
+
+func trigger_player_emote(emote_name: String, context: Dictionary = {}) -> Dictionary:
+	var clean_em: String = emote_name.strip_edges().to_lower()
+	var w: Variant = _world()
+	if w != null and w.player != null and w.player.has_method("trigger_player_emote"):
+		var dur: float = float(context.get("duration_s", -1.0))
+		var p_res: Dictionary = w.player.call("trigger_player_emote", clean_em, dur) as Dictionary
+		if not bool(p_res.get("ok", false)):
+			return p_res
+		var is_overlay: bool = bool(p_res.get("upper_overlay", false))
+		if is_overlay:
+			_hero_upper_action = clean_em
+			_hero_upper_weight = clampf(float(context.get("upper_weight", 0.92)), 0.0, 1.0)
+		else:
+			_hero_active_action = clean_em
+		var expr_meta: Dictionary = _apply_hero_action_facial_sync(clean_em, _hero_action_time_sec)
+		if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2):
+			var pose_ctx: Dictionary = context.duplicate(true)
+			if is_overlay:
+				pose_ctx["upper_action"] = clean_em
+				pose_ctx["upper_weight"] = _hero_upper_weight
+			_hero_avatar_rig_v2.blend_action_pose(_hero_active_action, _hero_action_time_sec, 0.016, pose_ctx)
+		p_res["expression"] = str(expr_meta.get("expression", "neutral"))
+		p_res["upper_action"] = _hero_upper_action
+		p_res["upper_weight"] = _hero_upper_weight
+		return p_res
+	return trigger_player_action(clean_em, context)
+
+
+func get_hero_action_state() -> Dictionary:
+	return {
+		"action": _hero_active_action,
+		"upper_action": _hero_upper_action,
+		"upper_weight": _hero_upper_weight,
+		"anim_time_s": _hero_action_time_sec,
+		"expression": str(_hero_expression_state.get("expression", "neutral")),
+	}
+
+
+func _apply_hero_action_facial_sync(action_name: String, t_val: float) -> Dictionary:
+	var expr_meta: Dictionary = FacialChannels.resolve_expression_for_humanoid_action(action_name)
+	var expr: String = str(expr_meta.get("expression", "neutral"))
+	var estate: String = str(expr_meta.get("eye_state", "normal"))
+	if _hero_facial_channels == null:
+		_hero_facial_channels = FacialChannels.new()
+	var sampled: Dictionary = _hero_facial_channels.sample(expr, t_val, estate, action_name, 1.8)
+	if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2) and _hero_avatar_rig_v2.skeleton != null:
+		var f_rots: Dictionary = FacialChannels.compute_facial_bone_rotations(sampled, expr_meta, t_val)
+		for bn_v: Variant in f_rots.keys():
+			var bn: String = str(bn_v)
+			var bidx: int = _hero_avatar_rig_v2.skeleton.find_bone(bn)
+			if bidx >= 0:
+				_hero_avatar_rig_v2.skeleton.set_bone_pose_rotation(bidx, Quaternion.from_euler(f_rots[bn] as Vector3))
+	for sm: ShaderMaterial in _hero_eye_materials_v2:
+		if sm != null and is_instance_valid(sm):
+			_hero_facial_channels.apply_to_shader_material(sm)
+	_hero_expression_state["expression"] = str(sampled.get("expression", expr))
+	_hero_expression_state["eye_state"] = estate
+	_hero_expression_state["jaw_open_rad"] = snappedf(float(sampled.get("jaw_open_rad", 0.0)), 0.001)
+	_hero_expression_state["shutter_step"] = int(sampled.get("shutter_step", 0))
+	_hero_expression_state["blink_closed"] = snappedf(float(sampled.get("blink_closed", 0.0)), 0.001)
+	_hero_expression_state["pupil_dilation"] = snappedf(float(sampled.get("pupil_dilation", 0.45)), 0.001)
+	return expr_meta
+
+
 func step_hero_animation_and_cloth(delta: float) -> void:
 	var w: Variant = _world()
 	if w == null or w.player == null:
 		return
+	var dt: float = maxf(0.0, delta)
+	_hero_action_time_sec += dt
 	var horiz_speed: float = Vector2(w.player.velocity.x, w.player.velocity.z).length()
 	var desired_prim: String = "idle"
-	if w.player.get_locomotion_state() == PlayerController.LocomotionState.ROLLING:
+	var upper_act: String = ""
+	var upper_w: float = 0.0
+	var blend_s: float = 0.18
+
+	if w.player.has_method("resolve_player_action_state"):
+		var astate: Dictionary = w.player.call("resolve_player_action_state") as Dictionary
+		desired_prim = str(astate.get("action", "idle"))
+		upper_act = str(astate.get("upper_action", ""))
+		upper_w = clampf(float(astate.get("upper_weight", 0.0)), 0.0, 1.0)
+		blend_s = float(astate.get("blend_s", 0.18))
+	elif w.player.get_locomotion_state() == PlayerController.LocomotionState.ROLLING:
+		desired_prim = "dodge"
+		blend_s = 0.08
+	elif horiz_speed > 7.2:
+		desired_prim = "sprint"
+	elif horiz_speed > 5.0:
 		desired_prim = "run"
-	elif horiz_speed > 6.5:
-		desired_prim = "run"
+	elif horiz_speed > 3.2:
+		desired_prim = "jog"
 	elif horiz_speed > 0.45:
 		desired_prim = "walk"
 
+	_hero_active_action = desired_prim
+	_hero_upper_action = upper_act
+	_hero_upper_weight = upper_w
+
 	if _hero_animator != null and is_instance_valid(_hero_animator):
-		if desired_prim != _hero_anim_primitive:
-			_hero_anim_primitive = desired_prim
+		var anim_prim: String = upper_act if (not upper_act.is_empty() and upper_w >= 0.55 and desired_prim == "idle") else desired_prim
+		if anim_prim != _hero_anim_primitive:
+			_hero_anim_primitive = anim_prim
 			_hero_animator.transition_to_cue({
-				"primitive": desired_prim,
-				"channel": "locomotion" if desired_prim != "idle" else "posture",
-				"intensity": 0.85 if desired_prim == "run" else 0.55,
+				"primitive": anim_prim,
+				"channel": "locomotion" if anim_prim in ["walk", "jog", "run", "sprint", "crouch_walk", "swim", "climb"] else "posture",
+				"intensity": 0.85 if anim_prim in ["run", "sprint", "heavy_cleave", "combo_slash_3"] else 0.55,
 				"loop_mode": "loop",
 				"variant_seed": 1,
-			}, 0.14)
-		_hero_animator.step_animation(delta)
+			}, blend_s)
+		_hero_animator.step_animation(dt)
+
+	if _hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2):
+		var pose_ctx: Dictionary = {"blend_s": blend_s}
+		if not upper_act.is_empty() and upper_w > 0.001:
+			pose_ctx["upper_action"] = upper_act
+			pose_ctx["upper_weight"] = upper_w
+		_hero_avatar_rig_v2.blend_action_pose(desired_prim, _hero_action_time_sec, dt, pose_ctx)
+		var expr_src: String = upper_act if (not upper_act.is_empty() and upper_w >= 0.45) else desired_prim
+		_apply_hero_action_facial_sync(expr_src, _hero_action_time_sec)
+
 	if is_instance_valid(_wardrobe_1p_sync):
-		_wardrobe_1p_sync.call("step_catalog_action", delta)
+		_wardrobe_1p_sync.call("step_catalog_action", dt)
 
 	if _hero_wearable_fitter != null and is_instance_valid(_hero_wearable_fitter):
 		var weather_id: String = str(w.WEATHER_MODES[w._weather_index]["id"])
@@ -1065,9 +1492,14 @@ func build_default_hero_recipe_v2(race_spec: Dictionary) -> Dictionary:
 		"heightScale": snappedf(float(h_permille) / 1000.0, 0.001),
 		"heightCm": h_cm,
 		"facePresetId": "face_default_01",
+		"faceStyle": CharacterSaveAdapter.DEFAULT_FACE_STYLE,
+		"eyeShapeId": CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID,
+		"noseStyleId": CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID,
+		"mouthStyleId": CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID,
 		"hairstyleId": "c6_rc_hair_wavy_short",
 		"eyebrowId": "brow_natural_01",
 		"beardId": null,
+		"faceAccessoryId": null,
 		"earHornAttachmentId": null,
 		"skinToneHex": "#dca57c",
 		"hairColorHex": "#2b211a",
@@ -1142,6 +1574,21 @@ func normalize_hero_recipe_v2(raw_recipe: Dictionary, bump_revision: bool = fals
 			for pk: Variant in (raw_recipe[k] as Dictionary).keys():
 				pc[str(pk)] = str((raw_recipe[k] as Dictionary)[pk])
 			merged["paletteChannels"] = pc
+		elif ks == "face_style":
+			if not raw_recipe.has("faceStyle"):
+				merged["faceStyle"] = raw_recipe[k]
+		elif ks == "eye_shape_id":
+			if not raw_recipe.has("eyeShapeId"):
+				merged["eyeShapeId"] = raw_recipe[k]
+		elif ks == "nose_style_id":
+			if not raw_recipe.has("noseStyleId"):
+				merged["noseStyleId"] = raw_recipe[k]
+		elif ks == "mouth_style_id":
+			if not raw_recipe.has("mouthStyleId"):
+				merged["mouthStyleId"] = raw_recipe[k]
+		elif ks == "face_accessory_id":
+			if not raw_recipe.has("faceAccessoryId"):
+				merged["faceAccessoryId"] = raw_recipe[k]
 		else:
 			merged[ks] = raw_recipe[k]
 
@@ -1194,6 +1641,7 @@ func normalize_hero_recipe_v2(raw_recipe: Dictionary, bump_revision: bool = fals
 	if not CharacterSaveAdapter.VALID_EYE_PUPIL_STYLES.has(pupil_s):
 		pupil_s = "round"
 	merged["eyePupilStyle"] = pupil_s
+	_normalize_dual_face_and_8axis_fields(merged)
 	merged["generatorVersion"] = maxi(1, int(merged.get("generatorVersion", 1)))
 
 	var prev_rev: int = int(base.get("revision", 1))
@@ -1261,12 +1709,22 @@ func finalize_character_v2_boot() -> void:
 		w.hud.set_character_race_locked(bool(w._studio_embarked))
 	if not bool(w._launch_config.get("load_save", false)):
 		var launch_recipe: Variant = w._launch_config.get("appearance_recipe", null)
+		var race_for_spawn: String = str(w._launch_config.get("character_entry_id", _active_race_id))
 		if launch_recipe is Dictionary and not (launch_recipe as Dictionary).is_empty():
 			var committed := (launch_recipe as Dictionary).duplicate(true)
 			committed.erase("wardrobe")
+			race_for_spawn = str(committed.get("raceId", race_for_spawn))
 			apply_player_appearance_recipe_v2(committed, {"source": "launch_config", "replace_recipe": bool(w._studio_embarked), "bump_revision": not bool(w._studio_embarked)})
 			if bool(w._studio_embarked):
 				grant_origin_outfit(committed)
+		var launch_origin_id: String = str(w._launch_config.get("starting_origin_id", ""))
+		var use_homeland: bool = bool(w._launch_config.get("use_homeland_spawn", false))
+		_active_origin_spawn = get_homeland_spawn_for_race(race_for_spawn, launch_origin_id, use_homeland)
+		if use_homeland and bool(_active_origin_spawn.get("use_homeland_spawn", false)) and is_instance_valid(w.player):
+			var sp_v: Variant = _active_origin_spawn.get("spawn_pos", Vector3.ZERO)
+			if sp_v is Vector3 and (sp_v as Vector3).is_finite():
+				w.player.global_position = sp_v as Vector3
+				w._active_district_id = str(_active_origin_spawn.get("district_id", w._active_district_id))
 		var launch_legacy: Variant = w._launch_config.get("legacy_character_save", null)
 		if launch_legacy is Dictionary and not (launch_legacy as Dictionary).is_empty():
 			restore_legacy_character_save(launch_legacy as Dictionary, "launch_legacy")
@@ -1276,8 +1734,11 @@ func grant_origin_outfit(recipe: Dictionary) -> void:
 	var w: Variant = _world()
 	if w == null:
 		return
-	var origin: String = str(recipe.get("originId", "harbor"))
-	var preset: String = str(StudioSites.STARTER_PRESETS.get(origin, "harbor_mariner"))
+	var origin: String = str(recipe.get("originId", w._launch_config.get("starting_origin_id", "harbor")))
+	var race_id: String = str(recipe.get("raceId", _active_race_id))
+	var preset: String = StudioSites.resolve_starter_preset(origin, race_id)
+	if not SeedWardrobe1pSync.OUTFIT_PRESETS.has(preset):
+		preset = "harbor_mariner"
 	if is_instance_valid(_wardrobe_1p_sync):
 		_wardrobe_1p_sync.equip_outfit_preset(preset, false)
 	for item: String in SeedWardrobe1pSync.OUTFIT_PRESETS[preset].values():
@@ -1563,9 +2024,58 @@ func normalize_npc_recipe_for_adapter(
 		r[hk] = hv if CharacterSaveAdapter.is_valid_hex_color(hv) else "#554433"
 	var pstyle: String = str(r.get("eyePupilStyle", identity.get("eye_pupil_style", "round"))).strip_edges().to_lower()
 	r["eyePupilStyle"] = pstyle if CharacterSaveAdapter.VALID_EYE_PUPIL_STYLES.has(pstyle) else "round"
+	_normalize_dual_face_and_8axis_fields(r, identity)
 	r["generatorVersion"] = maxi(1, int(r.get("generatorVersion", 1)))
 	r["revision"] = maxi(1, int(r.get("revision", 1)))
 	return CharacterSaveAdapter.canonicalize_json(r) as Dictionary
+
+
+func _normalize_dual_face_and_8axis_fields(recipe: Dictionary, fallback: Dictionary = {}) -> void:
+	var raw_fs: Variant = recipe.get("faceStyle", null)
+	if raw_fs == null or str(raw_fs).strip_edges().is_empty():
+		raw_fs = recipe.get("face_style", fallback.get("face_style", fallback.get("faceStyle", CharacterSaveAdapter.DEFAULT_FACE_STYLE)))
+	var fs_s: String = str(raw_fs).strip_edges().to_lower() if raw_fs != null else CharacterSaveAdapter.DEFAULT_FACE_STYLE
+	recipe["faceStyle"] = fs_s if CharacterSaveAdapter.VALID_FACE_STYLES.has(fs_s) else CharacterSaveAdapter.DEFAULT_FACE_STYLE
+	recipe.erase("face_style")
+
+	var raw_es: Variant = recipe.get("eyeShapeId", null)
+	if raw_es == null or str(raw_es).strip_edges().is_empty():
+		raw_es = recipe.get("eye_shape_id", fallback.get("eye_shape_id", fallback.get("eyeShapeId", CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID)))
+	var es_s: String = str(raw_es).strip_edges() if raw_es != null else CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID
+	recipe["eyeShapeId"] = es_s if CharacterSaveAdapter.VALID_EYE_SHAPE_IDS.has(es_s) else CharacterSaveAdapter.DEFAULT_EYE_SHAPE_ID
+	recipe.erase("eye_shape_id")
+
+	var raw_ns: Variant = recipe.get("noseStyleId", null)
+	if raw_ns == null or str(raw_ns).strip_edges().is_empty():
+		raw_ns = recipe.get("nose_style_id", fallback.get("nose_style_id", fallback.get("noseStyleId", CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID)))
+	var ns_s: String = str(raw_ns).strip_edges() if raw_ns != null else CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID
+	recipe["noseStyleId"] = ns_s if CharacterSaveAdapter.VALID_NOSE_STYLE_IDS.has(ns_s) else CharacterSaveAdapter.DEFAULT_NOSE_STYLE_ID
+	recipe.erase("nose_style_id")
+
+	var raw_ms: Variant = recipe.get("mouthStyleId", null)
+	if raw_ms == null or str(raw_ms).strip_edges().is_empty():
+		raw_ms = recipe.get("mouth_style_id", fallback.get("mouth_style_id", fallback.get("mouthStyleId", CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID)))
+	var ms_s: String = str(raw_ms).strip_edges() if raw_ms != null else CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID
+	recipe["mouthStyleId"] = ms_s if CharacterSaveAdapter.VALID_MOUTH_STYLE_IDS.has(ms_s) else CharacterSaveAdapter.DEFAULT_MOUTH_STYLE_ID
+	recipe.erase("mouth_style_id")
+
+	var raw_fa: Variant = recipe.get("faceAccessoryId", null)
+	if raw_fa == null:
+		if recipe.has("face_accessory_id"):
+			raw_fa = recipe.get("face_accessory_id", null)
+		elif fallback.has("face_accessory_3d_id") and not str(fallback.get("face_accessory_3d_id", "")).strip_edges().is_empty():
+			raw_fa = fallback.get("face_accessory_3d_id", null)
+		elif fallback.has("faceAccessoryId"):
+			raw_fa = fallback.get("faceAccessoryId", null)
+		elif fallback.has("face_accessory_id"):
+			raw_fa = fallback.get("face_accessory_id", null)
+	var fa_out: Variant = null
+	if raw_fa != null:
+		var fa_s: String = str(raw_fa).strip_edges()
+		if not fa_s.is_empty() and fa_s.to_lower() != "none" and CharacterSaveAdapter.VALID_FACE_ACCESSORY_IDS.has(fa_s):
+			fa_out = fa_s
+	recipe["faceAccessoryId"] = fa_out
+	recipe.erase("face_accessory_id")
 
 
 func has_active_rust_character_bridge() -> bool:
@@ -1662,16 +2172,64 @@ func create_new_game_character_via_customizer(edits: Dictionary, commit: bool = 
 		)
 	if edits.has("face_preset_id"):
 		cust.select_face_preset(str(edits["face_preset_id"]))
+	elif edits.has("facePresetId"):
+		cust.select_face_preset(str(edits["facePresetId"]))
+	if edits.has("face_style"):
+		cust.select_face_style(str(edits["face_style"]))
+	elif edits.has("faceStyle"):
+		cust.select_face_style(str(edits["faceStyle"]))
+	if edits.has("eye_shape_id"):
+		cust.select_eye_shape(str(edits["eye_shape_id"]))
+	elif edits.has("eyeShapeId"):
+		cust.select_eye_shape(str(edits["eyeShapeId"]))
+	if edits.has("eye_pupil_style"):
+		cust.select_eye_pupil_style(str(edits["eye_pupil_style"]))
+	elif edits.has("eyePupilStyle"):
+		cust.select_eye_pupil_style(str(edits["eyePupilStyle"]))
+	if edits.has("nose_style_id"):
+		cust.select_nose_style(str(edits["nose_style_id"]))
+	elif edits.has("noseStyleId"):
+		cust.select_nose_style(str(edits["noseStyleId"]))
+	if edits.has("mouth_style_id"):
+		cust.select_mouth_style(str(edits["mouth_style_id"]))
+	elif edits.has("mouthStyleId"):
+		cust.select_mouth_style(str(edits["mouthStyleId"]))
 	if edits.has("hairstyle_id"):
 		cust.select_hairstyle(str(edits["hairstyle_id"]))
+	elif edits.has("hairstyleId"):
+		cust.select_hairstyle(str(edits["hairstyleId"]))
 	if edits.has("eyebrow_id"):
 		cust.select_eyebrow(str(edits["eyebrow_id"]))
+	elif edits.has("eyebrowId"):
+		cust.select_eyebrow(str(edits["eyebrowId"]))
+	if edits.has("beard_id"):
+		cust.select_beard(edits["beard_id"])
+	elif edits.has("beardId"):
+		cust.select_beard(edits["beardId"])
+	if edits.has("face_accessory_id"):
+		cust.select_face_accessory(edits["face_accessory_id"])
+	elif edits.has("faceAccessoryId"):
+		cust.select_face_accessory(edits["faceAccessoryId"])
+	if edits.has("ear_horn_attachment_id"):
+		cust.select_ear_horn(edits["ear_horn_attachment_id"])
+	elif edits.has("earHornAttachmentId"):
+		cust.select_ear_horn(edits["earHornAttachmentId"])
+	if edits.has("tattoo_scar_id"):
+		cust.select_tattoo_scar(edits["tattoo_scar_id"])
+	elif edits.has("tattooScarId"):
+		cust.select_tattoo_scar(edits["tattooScarId"])
 	if edits.has("skin_color"):
 		cust.select_skin_color(str(edits["skin_color"]))
+	elif edits.has("skinToneHex"):
+		cust.select_skin_color(str(edits["skinToneHex"]))
 	if edits.has("hair_color"):
 		cust.select_hair_color(str(edits["hair_color"]))
+	elif edits.has("hairColorHex"):
+		cust.select_hair_color(str(edits["hairColorHex"]))
 	if edits.has("eye_iris_color"):
 		cust.select_eye_iris_color(str(edits["eye_iris_color"]))
+	elif edits.has("eyeIrisHex"):
+		cust.select_eye_iris_color(str(edits["eyeIrisHex"]))
 
 	if not commit:
 		var cancel_res: Dictionary = cust.cancel_changes()

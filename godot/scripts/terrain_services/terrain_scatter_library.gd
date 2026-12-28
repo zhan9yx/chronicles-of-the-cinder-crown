@@ -12,9 +12,10 @@ const MESH_UPLOADER = preload("res://scripts/terrain_services/terrain_mesh_uploa
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
 
-# Ordered real-catalog GLB pools (res://assets/catalog/<id>.glb) aligned 1:1 with
-# WP-V03-CATALOG's verified 72-asset bake. All present GLBs in each pool are extracted
-# automatically into multi-species MultiMeshInstance3D batches at runtime.
+# Ordered real-catalog GLB pools (res://assets/catalog/<id>.glb) verified against
+# godot/data/full_catalog_registry.json (worldBakeRoute == "world_glb", glbRelPath != "").
+# All present GLBs in each pool are extracted once into the shared per-asset-ID LOD0 cache
+# and batched into multi-species MultiMeshInstance3D draws at runtime.
 const CATALOG_SCATTER_POOLS: Dictionary = {
 	"tree_meadow": [
 		"c1_flora_summer_canopy_white_oak",
@@ -22,6 +23,9 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c5_flr_spring_blossom_cherry_tree",
 		"c5_flr_golden_ginkgo_fan_canopy",
 		"c10_bir_waterside_weeping_willow",
+		"c6_home_red_apple_tree",
+		"c10_bir_fruited_wild_cherry_tree",
+		"eco_can_orchard_apple_tree_gnarled",
 	],
 	"tree_forest": [
 		"c10_bir_buttress_giant_whitebirch",
@@ -29,11 +33,18 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c5_flr_autumn_crimson_maple_tree",
 		"c10_bir_golden_autumn_sugar_maple",
 		"c10_bir_tiered_canopy_ancient_oak",
+		"c10_bir_twin_trunk_silverbirch",
+		"c10_bir_crimson_five_lobe_maple",
+		"c10_bir_vine_draped_ancient_elm",
+		"eco_can_birch_grove_slender_clump",
 	],
 	"tree_coastal": [
 		"c10_alp_cliff_welcome_pine",
 		"c10_bir_waterside_weeping_willow",
 		"c1_flora_summer_canopy_white_oak",
+		"c10_cst_windbent_coastal_palm",
+		"c10_cst_mangrove_stilted_grove",
+		"eco_can_scots_pine_windswept_crown",
 	],
 	"tree_alpine": [
 		"c1_flora_winter_snowladen_larch",
@@ -41,29 +52,112 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_alp_heavy_snow_tower_fir",
 		"c10_alp_snowcap_ironthorn_cypress",
 		"c10_alp_cliff_welcome_pine",
+		"c10_alp_rime_silver_spruce",
+		"c10_alp_twin_trunk_black_pine",
+		"c10_alp_windbent_slant_larch",
+		"eco_can_snow_laden_fir_boughs",
 	],
 	"tree_canyon": [
 		"c10_alp_cliff_welcome_pine",
+		"c10_dsv_twisted_golden_poplar",
+		"c10_dsv_fruiting_date_palm_clump",
 		"c5_flr_golden_ginkgo_fan_canopy",
-		"c5_flr_autumn_crimson_maple_tree",
+		"c10_bir_woodedge_crooked_locust",
+		"eco_can_mossy_deadwood_snag_tall",
+	],
+	"tree_marsh": [
+		"c10_bir_waterside_weeping_willow",
+		"eco_can_wetland_willow_roots_dry_bank",
+		"c10_bir_verdant_tulip_poplar",
+		"c10_bir_towering_silver_poplar",
+		"c10_bir_vine_draped_ancient_elm",
+	],
+	"tree_steppe": [
+		"eco_can_scots_pine_windswept_crown",
+		"c10_bir_woodedge_crooked_locust",
+		"c10_alp_wind_twisted_ermans_birch",
+		"c10_dsv_twisted_golden_poplar",
+		"eco_can_broadleaf_edge_sapling_trio",
+	],
+	"tree_basalt": [
+		"c10_dsv_ash_charred_snag_trunk",
+		"eco_can_volcanic_ash_charred_snag",
+		"eco_can_mossy_deadwood_snag_tall",
+		"c10_alp_ridge_lightning_pine",
 	],
 	"shrub": [
 		"c1_flora_dawn_briar_rose_bush",
 		"c10_bir_hydrangea_bloom_shrub",
 		"c10_bir_broadleaf_wood_fern_clump",
 		"c5_flr_streamside_cattail_reed_bed",
+		"c10_bir_amber_barberry_thicket",
+		"c10_bir_blueberry_fruiting_bush",
+		"c10_bir_hazelnut_broadleaf_shrub",
+		"c10_bir_purple_elderberry_thicket",
+		"c10_bir_red_twig_dogwood_shrub",
+		"eco_can_hawthorn_hedgerow_dense",
+	],
+	"shrub_alpine": [
+		"c10_alp_hardy_thorn_scrub",
+		"c10_alp_highland_rhododendron",
+		"c10_alp_snow_redberry_shrub",
+		"c10_alp_tundra_purple_heather",
+		"eco_can_alpine_krummholz_dwarf_pine",
+		"eco_can_highland_heather_gorse_patch",
+	],
+	"shrub_arid": [
+		"c10_dsv_camelthorn_scrub_patch",
+		"c10_dsv_cliff_draped_bramble_bush",
+		"c10_dsv_desert_tamarisk_thicket",
+		"c10_dsv_dune_columnar_cactus",
+		"eco_can_steppe_sagebrush_tussock_group",
+		"eco_can_juniper_low_rock_shrub",
+	],
+	"shrub_coastal": [
+		"eco_can_coastal_sea_buckthorn_windbent",
+		"c10_cst_saltbush_scrub_ledge",
+		"c10_cst_swaying_seareed_clump",
+		"eco_can_bramble_blackberry_thicket",
 	],
 	"boulder": [
 		"c10_alp_red_moss_boulder_pile",
 		"c8_lnd_boulder_windbreak_hollow",
+		"mc_wild_granite_boulder_cluster_mossy",
+		"c10_bir_forest_floor_moss_boulder",
+		"lf_det_erosion_alluvial_boulder_fan",
+		"lf_det_glacial_crescent_moraine_boulder_pile",
+		"c10_alp_snowclad_granite_megalith",
+	],
+	"boulder_volcanic": [
+		"lf_det_volcanic_scoria_boulder_field",
+		"c10_dsv_fire_moss_basalt_boulder",
+		"c10_dsv_porous_pumice_scree_heap",
+		"c10_dsv_obsidian_blade_cluster",
+		"lf_det_impact_terraced_ejecta_boulder",
+	],
+	"boulder_coastal": [
+		"lf_det_coastal_driftwood_tide_line_boulders",
+		"lf_det_coastal_intertidal_barnacle_bench",
+		"lf_det_coastal_salt_pitted_honeycomb_rock",
+		"c10_cst_whitesand_conch_bank",
 	],
 	"outcrop": [
 		"c10_alp_wind_eroded_shale_outcrop",
 		"c8_lnd_basalt_pillar_cluster",
-		"c8_lnd_windcarved_natural_arch",
-		"c1_biome_greyharbor_tidal_coral_arch",
+		"mc_wild_limestone_outcrop_cliff_spur",
+		"c10_dsv_basalt_hex_column_cluster",
+		"c10_dsv_wind_honeycomb_tafoni",
+		"lf_det_volcanic_obsidian_dyke_outcrop",
+		"lf_det_coastal_sea_stack_pillar_base",
+		"lf_det_karst_dry_sinkhole_rim_rock",
+		"lf_det_impact_shatter_cone_outcrop",
 	],
 	"ore_vein": [
+		"mc_node_copper_ore_vein",
+		"mc_node_iron_ore_vein",
+		"mc_node_coal_vein",
+		"mc_node_silver_ore_vein",
+		"c10_dsv_hematite_vein_outcrop",
 		"c8_lnd_basalt_pillar_cluster",
 		"c10_alp_wind_eroded_shale_outcrop",
 	],
@@ -72,8 +166,32 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_bir_bluebell_meadow_tuft",
 		"c5_flr_streamside_cattail_reed_bed",
 		"c10_bir_broadleaf_wood_fern_clump",
+		"c10_bir_fiddlehead_plume_fern",
+		"c10_bir_glade_white_daisy_patch",
+		"c10_bir_marigold_dandelion_tuft",
+		"c10_bir_creekbank_sweetflag_clump",
+		"eco_can_woodland_fern_moss_mound",
+		"eco_can_cattail_sedge_reed_clump",
+	],
+	"grass_alpine": [
+		"c10_alp_highland_red_moss_meadow",
+		"c10_alp_snowmelt_green_moss_pad",
+		"c10_alp_iceedge_globeflower",
+		"c1_flora_frostspine_edelweiss_tuft",
+		"c5_flr_alpine_edelweiss_moss_outcrop",
+	],
+	"grass_coastal": [
+		"eco_can_dune_marram_grass_tuft_cluster",
+		"c10_cst_dune_marram_tuft",
+		"c1_flora_mistfen_glow_cattail_reed",
+		"c3_mf_flora_ghost_orchid_indigo_cluster",
 	],
 }
+
+# Shared per-asset-ID LOD0 extraction cache so GLTFDocument.append_from_buffer()
+# is never invoked redundantly across pools, chunks, or streamer instances.
+static var _lod0_asset_mesh_cache: Dictionary = {}
+
 var _scatter_meshes: Dictionary = {}
 var _scatter_materials: Dictionary = {}
 var _foliage_wind_materials: Array[ShaderMaterial] = []
@@ -95,7 +213,28 @@ func clear() -> void:
 	_catalog_uses_direct_mesh.clear()
 	_catalog_pool_variants.clear()
 	_catalog_mesh_cache.clear()
+	_lod0_asset_mesh_cache.clear()
 	_grass_blade_tex = null
+
+
+static func clear_lod0_mesh_cache() -> void:
+	_lod0_asset_mesh_cache.clear()
+
+
+static func get_lod0_mesh_cache_size() -> int:
+	return _lod0_asset_mesh_cache.size()
+
+
+static func _derive_catalog_asset_id(glb_path: String, explicit_asset_id: String = "") -> String:
+	var clean_id: String = explicit_asset_id.strip_edges()
+	if not clean_id.is_empty():
+		return clean_id
+	var base: String = glb_path.get_file().get_basename().strip_edges()
+	if base == "model":
+		var parent_name: String = glb_path.get_base_dir().get_file().strip_edges()
+		if not parent_name.is_empty():
+			return parent_name
+	return base
 
 
 func set_catalog_dir(dir_path: String) -> void:
@@ -140,9 +279,20 @@ func _resolve_catalog_glb_path(entry_id: String) -> String:
 
 
 ## Extract LOD0 sculpted mesh & active material from a real catalog `.glb` file
-## directly via runtime-safe GLTFDocument, freeing the temporary scene immediately
-## with strictly 0 orphan node leaks.
-static func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
+## directly via runtime-safe GLTFDocument, caching per asset ID so
+## GLTFDocument.append_from_buffer() is never called redundantly and freeing
+## the temporary scene immediately with strictly 0 orphan node leaks.
+static func extract_catalog_lod0_mesh(glb_path: String, asset_id: String = "") -> Dictionary:
+	var cache_id: String = _derive_catalog_asset_id(glb_path, asset_id)
+	if not cache_id.is_empty() and _lod0_asset_mesh_cache.has(cache_id):
+		var cached: Dictionary = _lod0_asset_mesh_cache[cache_id] as Dictionary
+		if bool(cached.get("ok", false)) and cached.get("mesh", null) != null:
+			var hit: Dictionary = cached.duplicate(false)
+			hit["cache_hit"] = true
+			return hit
+		if str(cached.get("path", "")) == glb_path:
+			return cached.duplicate(false)
+
 	if glb_path.is_empty() or not _path_exists_any(glb_path):
 		return {"ok": false, "error": "glb_not_found", "path": glb_path}
 
@@ -159,7 +309,10 @@ static func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
 	var base_dir: String = ProjectSettings.globalize_path(glb_path.get_base_dir())
 	var err: Error = gltf_doc.append_from_buffer(raw_bytes, base_dir, gltf_state)
 	if err != OK:
-		return {"ok": false, "error": "gltf_parse_failed", "code": int(err), "path": glb_path}
+		var parse_fail := {"ok": false, "error": "gltf_parse_failed", "code": int(err), "path": glb_path}
+		if not cache_id.is_empty():
+			_lod0_asset_mesh_cache[cache_id] = parse_fail
+		return parse_fail
 
 	var root_node: Node = gltf_doc.generate_scene(gltf_state)
 	if root_node == null:
@@ -201,15 +354,23 @@ static func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
 	root_node.free()
 
 	if extracted_mesh == null or extracted_mesh.get_surface_count() == 0:
-		return {"ok": false, "error": "no_lod0_mesh_surface", "path": glb_path}
+		var empty_res := {"ok": false, "error": "no_lod0_mesh_surface", "path": glb_path}
+		if not cache_id.is_empty():
+			_lod0_asset_mesh_cache[cache_id] = empty_res
+		return empty_res
 
-	return {
+	var ok_res: Dictionary = {
 		"ok": true,
+		"asset_id": cache_id,
 		"path": glb_path,
 		"mesh": extracted_mesh,
 		"material": extracted_mat,
 		"vertex_count": total_verts,
+		"cache_hit": false,
 	}
+	if not cache_id.is_empty():
+		_lod0_asset_mesh_cache[cache_id] = ok_res
+	return ok_res.duplicate(false)
 
 
 static func _collect_lod0_meshes_recursive(
@@ -326,7 +487,7 @@ func _try_load_catalog_pool_variants(pool_key: String) -> Array[Dictionary]:
 		var glb_path: String = _resolve_catalog_glb_path(cid)
 		if glb_path.is_empty():
 			continue
-		var res: Dictionary = extract_catalog_lod0_mesh(glb_path)
+		var res: Dictionary = extract_catalog_lod0_mesh(glb_path, cid)
 		if bool(res.get("ok", false)):
 			res["entry_id"] = cid
 			_catalog_mesh_cache[cid] = res
@@ -472,6 +633,12 @@ func ensure_scatter_resources(foliage_sim_time_s: float) -> void:
 		_scatter_materials["boulder"] = rock_pbr_mat
 		_catalog_uses_direct_mesh["boulder"] = false
 
+	for bsub: String in ["boulder_volcanic", "boulder_coastal"]:
+		if not _register_catalog_variants(bsub, _try_load_catalog_pool_variants(bsub), rock_pbr_mat):
+			_scatter_meshes[bsub] = _scatter_meshes["boulder"]
+			_scatter_materials[bsub] = _scatter_materials["boulder"]
+			_catalog_uses_direct_mesh[bsub] = false
+
 	if not _register_catalog_variants("outcrop", _try_load_catalog_pool_variants("outcrop"), rock_pbr_mat):
 		_scatter_meshes["outcrop"] = _create_sculpted_outcrop_mesh()
 		_scatter_materials["outcrop"] = rock_pbr_mat
@@ -488,11 +655,23 @@ func ensure_scatter_resources(foliage_sim_time_s: float) -> void:
 		_scatter_materials["grass_tuft"] = grass_wind_mat
 		_catalog_uses_direct_mesh["grass_tuft"] = false
 
+	for gsub: String in ["grass_alpine", "grass_coastal"]:
+		if not _register_catalog_variants(gsub, _try_load_catalog_pool_variants(gsub), grass_wind_mat):
+			_scatter_meshes[gsub] = _scatter_meshes["grass_tuft"]
+			_scatter_materials[gsub] = _scatter_materials["grass_tuft"]
+			_catalog_uses_direct_mesh[gsub] = false
+
 	# 3. Layered micro-voxel botanical shrubs (multi-variant real catalog GLBs when baked on disk)
 	if not _register_catalog_variants("shrub", _try_load_catalog_pool_variants("shrub"), shrub_wind_mat):
 		_scatter_meshes["shrub"] = _create_botanical_shrub_mesh()
 		_scatter_materials["shrub"] = shrub_wind_mat
 		_catalog_uses_direct_mesh["shrub"] = false
+
+	for ssub: String in ["shrub_alpine", "shrub_arid", "shrub_coastal"]:
+		if not _register_catalog_variants(ssub, _try_load_catalog_pool_variants(ssub), shrub_wind_mat):
+			_scatter_meshes[ssub] = _scatter_meshes["shrub"]
+			_scatter_materials[ssub] = _scatter_materials["shrub"]
+			_catalog_uses_direct_mesh[ssub] = false
 
 	# 4. Biome trees: multi-variant real catalog GLB pools when present, else gnarled trunks + 3D sprig canopies (ZERO stacked cones!)
 	var tree_styles: Dictionary = {
@@ -501,6 +680,9 @@ func ensure_scatter_resources(foliage_sim_time_s: float) -> void:
 		"tree_coastal": "coastal",
 		"tree_alpine": "conifer",
 		"tree_canyon": "coastal",
+		"tree_marsh": "broadleaf",
+		"tree_steppe": "coastal",
+		"tree_basalt": "conifer",
 	}
 	var trunk_cache: Dictionary = {}
 	var canopy_cache: Dictionary = {}
@@ -524,12 +706,50 @@ static func _resolve_tree_pool_key(biome: int) -> String:
 			return "tree_forest"
 		FALLBACK.BIOME_COASTAL_BAY:
 			return "tree_coastal"
-		FALLBACK.BIOME_ALPINE_SNOWPEAK, FALLBACK.BIOME_HIGHLAND_STEPPE:
+		FALLBACK.BIOME_ALPINE_SNOWPEAK:
 			return "tree_alpine"
+		FALLBACK.BIOME_HIGHLAND_STEPPE:
+			return "tree_steppe"
 		FALLBACK.BIOME_TERRACOTTA_CANYON:
 			return "tree_canyon"
+		FALLBACK.BIOME_BASALT_GORGE:
+			return "tree_basalt"
+		FALLBACK.BIOME_MARSH_FEN:
+			return "tree_marsh"
 		_:
 			return "tree_meadow"
+
+
+static func _resolve_shrub_pool_key(biome: int) -> String:
+	match biome:
+		FALLBACK.BIOME_ALPINE_SNOWPEAK:
+			return "shrub_alpine"
+		FALLBACK.BIOME_TERRACOTTA_CANYON, FALLBACK.BIOME_BASALT_GORGE, FALLBACK.BIOME_HIGHLAND_STEPPE:
+			return "shrub_arid"
+		FALLBACK.BIOME_COASTAL_BAY:
+			return "shrub_coastal"
+		_:
+			return "shrub"
+
+
+static func _resolve_boulder_pool_key(biome: int) -> String:
+	match biome:
+		FALLBACK.BIOME_BASALT_GORGE, FALLBACK.BIOME_TERRACOTTA_CANYON:
+			return "boulder_volcanic"
+		FALLBACK.BIOME_COASTAL_BAY:
+			return "boulder_coastal"
+		_:
+			return "boulder"
+
+
+static func _resolve_grass_pool_key(biome: int) -> String:
+	match biome:
+		FALLBACK.BIOME_ALPINE_SNOWPEAK:
+			return "grass_alpine"
+		FALLBACK.BIOME_COASTAL_BAY, FALLBACK.BIOME_MARSH_FEN:
+			return "grass_coastal"
+		_:
+			return "grass_tuft"
 
 
 func build_chunk_scatter(
@@ -547,10 +767,10 @@ func build_chunk_scatter(
 ) -> Dictionary:
 	var stride: int = cells + 2
 	var cell_step: int = maxi(1, int(round(2.0 / cs)))
-	var boulders: Array[Dictionary] = []
+	var boulder_buckets: Dictionary = {}
 	var outcrops: Array[Dictionary] = []
-	var tufts: Array[Dictionary] = []
-	var shrubs: Array[Dictionary] = []
+	var tuft_buckets: Dictionary = {}
+	var shrub_buckets: Dictionary = {}
 	var ores: Array[Dictionary] = []
 	var tree_buckets: Dictionary = {}
 
@@ -610,6 +830,8 @@ func build_chunk_scatter(
 						tree_chance = 0.015
 					elif biome == FALLBACK.BIOME_TERRACOTTA_CANYON or biome == FALLBACK.BIOME_ALPINE_SNOWPEAK:
 						tree_chance = 0.009
+					elif biome == FALLBACK.BIOME_BASALT_GORGE:
+						tree_chance = 0.005
 
 			if roll < 0.016 and (rocky_biome or max_step >= 0.85):
 				var ore_col: Color = Color(0.55, 0.64, 0.74, 1.0)
@@ -633,19 +855,46 @@ func build_chunk_scatter(
 					"color": FALLBACK.tree_canopy_color(biome, shade_v),
 				})
 			elif roll < 0.088:
-				boulders.append({"xform": xform, "color": FALLBACK.rock_color(biome)})
+				var bkey: String = _resolve_boulder_pool_key(biome)
+				if not boulder_buckets.has(bkey):
+					boulder_buckets[bkey] = []
+				(boulder_buckets[bkey] as Array).append({"xform": xform, "color": FALLBACK.rock_color(biome)})
 			elif roll < 0.118:
 				outcrops.append({"xform": xform, "color": FALLBACK.rock_color(biome).lightened(0.08)})
 			elif roll < 0.155 and y_top > 2.6 and y_top < 146.0:
-				shrubs.append({"xform": xform, "color": FALLBACK.tuft_color(biome).darkened(0.06)})
+				var skey: String = _resolve_shrub_pool_key(biome)
+				if not shrub_buckets.has(skey):
+					shrub_buckets[skey] = []
+				(shrub_buckets[skey] as Array).append({"xform": xform, "color": FALLBACK.tuft_color(biome).darkened(0.06)})
 			elif roll < 0.255 and y_top > 2.6 and y_top < 156.0:
-				tufts.append({"xform": xform, "color": FALLBACK.tuft_color(biome)})
+				var gkey: String = _resolve_grass_pool_key(biome)
+				if not tuft_buckets.has(gkey):
+					tuft_buckets[gkey] = []
+				(tuft_buckets[gkey] as Array).append({"xform": xform, "color": FALLBACK.tuft_color(biome)})
 
 	var total_count: int = 0
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterBoulders", "boulder", boulders)
+	for bkey_v: Variant in boulder_buckets.keys():
+		var bkey: String = str(bkey_v)
+		var b_items: Array[Dictionary] = []
+		for it_v: Variant in (boulder_buckets[bkey] as Array):
+			b_items.append(it_v as Dictionary)
+		var b_name: String = "ScatterBoulders" if bkey == "boulder" else "ScatterBoulders_%s" % bkey
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, b_name, bkey, b_items)
 	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOutcrops", "outcrop", outcrops)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterGrassTufts", "grass_tuft", tufts)
-	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterShrubs", "shrub", shrubs)
+	for gkey_v: Variant in tuft_buckets.keys():
+		var gkey: String = str(gkey_v)
+		var g_items: Array[Dictionary] = []
+		for it_v: Variant in (tuft_buckets[gkey] as Array):
+			g_items.append(it_v as Dictionary)
+		var g_name: String = "ScatterGrassTufts" if gkey == "grass_tuft" else "ScatterGrassTufts_%s" % gkey
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, g_name, gkey, g_items)
+	for skey_v: Variant in shrub_buckets.keys():
+		var skey: String = str(skey_v)
+		var s_items: Array[Dictionary] = []
+		for it_v: Variant in (shrub_buckets[skey] as Array):
+			s_items.append(it_v as Dictionary)
+		var s_name: String = "ScatterShrubs" if skey == "shrub" else "ScatterShrubs_%s" % skey
+		total_count += _attach_pool_or_fallback_scatter(chunk_node, s_name, skey, s_items)
 	total_count += _attach_pool_or_fallback_scatter(chunk_node, "ScatterOreVeins", "ore_vein", ores)
 
 	for tkey_v: Variant in tree_buckets.keys():
@@ -722,7 +971,7 @@ func _attach_scatter_multimesh(
 	mmi.multimesh = mm
 	if _scatter_materials.has(mesh_key) and _scatter_materials[mesh_key] != null:
 		mmi.material_override = _scatter_materials[mesh_key] as Material
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mesh_key == "grass_tuft" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mesh_key.begins_with("grass_") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	parent_node.add_child(mmi)
 	return items.size()
 

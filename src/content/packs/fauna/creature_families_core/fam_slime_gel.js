@@ -165,9 +165,9 @@ const ASSET_LORE_ZH =
   '栖息于湿洼与岩洞的半透明胶体魔物，外膜包裹悬浮魔力内核与气泡，雨季常成群聚集吸附矿屑杂物，受击向后回弹，畏惧干旱暴晒并具双叶分裂形态。';
 const VOXEL_SIZE_M = 0.015;
 
-const MAT_GEL = 'translucent_gel';
+const MAT_GEL = 'glass';
 const MAT_CORE = 'emissive_rune';
-const MAT_DETAIL = 'opaque_voxel';
+const MAT_DETAIL = 'ashlar';
 
 const MOTION_PROFILE = Object.freeze({
   archetype: 'floating_ethereal',

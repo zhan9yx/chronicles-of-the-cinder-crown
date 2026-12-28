@@ -446,19 +446,20 @@ const HEAD_PROFILE = axialProfile([
 
 // Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'skin_living') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const rod = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -467,12 +468,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0x4c615b,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -481,7 +483,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -560,8 +562,14 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
   const look = normalizeLook(ctx.look);
+  const isLord = look.rank === 'lord';
+  const isSpecialist = look.rank === 'specialist';
   const isCavern = look.regional === 'cavern_slate';
-  const isSpineBoost = look.form === 'crag_spines' || look.rank === 'lord';
+  const isFrostscarBrute = isSpecialist && look.form === 'crag_spines' && !isCavern;
+  const isBogRegenerator = isSpecialist && isCavern;
+  const isChainBreaker = isSpecialist && look.form === 'base' && !isCavern;
+  const isCavernWar = isLord;
+  const isSpineBoost = isLord || isFrostscarBrute || look.form === 'crag_spines';
 
   const shadeTrollHide = (x, y, z, v = 0) => {
     const n = hash3(x >> 1, y >> 1, z >> 1);
@@ -591,8 +599,22 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const origBone = rigHandle.bone.bind(rigHandle);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origBone(name, parent, pivot, dims, anchor);
+      return origBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          mat === 'metallic_forged' ? 'forged_metal' : (typeof mat === 'string' && mat.length > 0 ? mat : 'skin_living'),
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor(semRig);
+  const partMat = createMaterialPart(semRig);
 
   const plugHead = loftSocketPlug(HEAD_PROFILE, 1, -1, 0.34, 2);
 
@@ -686,8 +708,34 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
         return y >= 72 ? paintBoneLight(x, y, z) : paintBoneStone(x, y, z);
       });
       // Sweeping trophy skull horns rising from each pauldron
-      drawBoneSpike(point, s * 21, 75, -2, s * 0.65, 0.72, -0.25, 7, 2.2);
-      drawBoneSpike(point, s * 17, 76, 3, s * 0.35, 0.85, 0.38, 5, 1.8);
+      drawBoneSpike(point, s * 21, 75, -2, s * 0.65, 0.72, -0.25, isCavernWar ? 9 : 7, 2.2);
+      drawBoneSpike(point, s * 17, 76, 3, s * 0.35, 0.85, 0.38, isCavernWar ? 7 : 5, 1.8);
+    }
+    if (isCavernWar) {
+      // Glowing regeneration core fissure & extra riveted war-troll iron shoulder collar
+      fillBox(point, -4, 52, 11, 4, 62, 13, (x, y) => (Math.abs(x) <= 1 ? [PAL.regenBright, 'emissive_rune'] : null));
+    } else if (isFrostscarBrute) {
+      // Frostscar Brute: frost-rimed heavy iron shoulder plates & twin extra dorsal crag bone-spikes
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 13, 61, 8, s * 22, 68, 12, (x, y, z) => [y === 65 ? paintHideFrost(x, y, z) : paintIronDark(x, y, z), 'forged_metal']);
+        drawBoneSpike(point, s * 10, 74, -10, s * 0.45, 0.72, -0.52, 8, 2.2);
+      }
+    } else if (isBogRegenerator) {
+      // Bog Regenerator: blazing toxic-emerald sternum & spine regeneration fissures
+      fillBox(point, -5, 50, 12, 5, 65, 14, (x, y) => ((Math.abs(x) <= 1 || y === 57) ? [PAL.regenBright, 'emissive_rune'] : null));
+      fillBox(point, -3, 56, -15, 3, 72, -13, (x, y) => (Math.abs(x) <= 1 ? [PAL.regenGlow, 'emissive_rune'] : null));
+    } else if (isChainBreaker) {
+      // Chain Breaker: second heavy crossed rusted-iron breaker chain & shattered collar shackle
+      for (let i = 0; i <= 26; i++) {
+        const t = i / 26;
+        const cx = Math.round(15 - t * 30);
+        const cy = Math.round(73 - t * 25);
+        const isLinkEdge = i % 2 === 0;
+        fillBox(point, cx - 1, cy - 1, 13, cx + 1, cy + 1, 16, (x, y, z) => {
+          if (x === cx && y === cy && isLinkEdge) return null;
+          return [isLinkEdge ? paintIronDark(x, y, z) : paintRustIron(x, y, z), 'forged_metal'];
+        });
+      }
     }
   });
 
@@ -999,8 +1047,8 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       const ru = j.leg_R_upper, rl = j.leg_R_lower, rf = j.leg_R_foot;
       lu.rotation.x = -hipAmp * sL;
       ru.rotation.x = -hipAmp * sR;
-      ll.rotation.x = kneeAmp * _smoothPos(Math.sin(ph + 0.55));
-      rl.rotation.x = kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55));
+      ll.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + 0.55)));
+      rl.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55)));
       lf.rotation.x = -0.55 * (lu.rotation.x + ll.rotation.x);
       rf.rotation.x = -0.55 * (ru.rotation.x + rl.rotation.x);
 
@@ -1029,50 +1077,59 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sL);
       if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sR);
       _groundPelvis(true);
-      return;
+      return true;
     }
 
     if (key === 'attack') {
       _resetJointsToBind();
-      const dur = 1.07;
+      const dur = 1.42;
       const u = ((t % dur) + dur) % dur / dur;
-      // Smooth C1/C2 windup -> strike -> recovery envelope
-      const windup = Math.sin(Math.min(1, u / 0.42) * Math.PI) * (u < 0.42 ? 1 : 0);
-      const strike = u >= 0.30 && u <= 0.78 ? Math.sin(((u - 0.30) / 0.48) * Math.PI) : 0;
+      // Towering slow brute overhead roar-windup (0..0.54) -> crushing two-handed slam (0.44..0.92)
+      const windup = u < 0.54 ? Math.sin((u / 0.54) * Math.PI) : 0;
+      const strike = u >= 0.44 && u <= 0.92 ? Math.sin(((u - 0.44) / 0.48) * Math.PI) : 0;
       const env = strike * strike * (3 - 2 * strike);
       const wEnv = windup * windup * (3 - 2 * windup);
 
       if (j.pelvis) {
-        j.pelvis.rotation.x = -0.05 * wEnv + 0.09 * env;
-        j.pelvis.rotation.y = -0.08 * wEnv + 0.10 * env;
+        j.pelvis.rotation.x = -0.12 * wEnv + 0.16 * env;
+        j.pelvis.rotation.y = 0.14 * wEnv - 0.18 * env;
       }
       if (j.torso) {
-        j.torso.rotation.x = -0.10 * wEnv + 0.22 * env;
-        j.torso.rotation.y = -0.14 * wEnv + 0.18 * env;
+        j.torso.rotation.x = -0.15 * wEnv + 0.18 * env;
+        j.torso.rotation.y = 0.14 * wEnv - 0.15 * env;
       }
-      if (j.neck_0) j.neck_0.rotation.x = 0.04 * wEnv - 0.08 * env;
-      if (j.head) j.head.rotation.x = 0.04 * wEnv - 0.10 * env;
-      if (j.jaw) j.jaw.rotation.x = 0.06 + 0.38 * Math.max(wEnv, env);
+      if (j.neck_0) {
+        j.neck_0.rotation.x = -0.26 * wEnv + 0.24 * env;
+        j.neck_0.rotation.y = 0.16 * wEnv - 0.18 * env;
+      }
+      if (j.head) {
+        j.head.rotation.x = -0.24 * wEnv + 0.26 * env;
+        j.head.rotation.y = 0.20 * wEnv - 0.20 * env;
+      }
+      if (j.jaw) j.jaw.rotation.x = 0.04 + 0.50 * wEnv + 0.06 * env;
       if (j.arm_R_upper) {
-        j.arm_R_upper.rotation.x = -0.78 * wEnv + 0.38 * env - 0.16;
-        j.arm_R_upper.rotation.z = 0.14 + 0.12 * wEnv;
+        j.arm_R_upper.rotation.x = -1.32 * wEnv + 0.58 * env - 0.12;
+        j.arm_R_upper.rotation.z = 0.22 * wEnv + 0.08;
       }
-      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.52 * wEnv - 0.24 * (1 - env);
+      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.44 * wEnv - 0.18 * env - 0.10;
       if (j.arm_L_upper) {
-        j.arm_L_upper.rotation.x = -0.32 * wEnv - 0.44 * env;
-        j.arm_L_upper.rotation.z = -0.12;
+        j.arm_L_upper.rotation.x = -1.26 * wEnv + 0.54 * env - 0.12;
+        j.arm_L_upper.rotation.z = -0.22 * wEnv - 0.08;
       }
-      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.30 - 0.22 * env;
-      // Planted wide-ish knee flex during heavy maul strike (no foot pop)
-      const knee = 0.14 + 0.22 * env;
-      if (j.leg_L_upper) j.leg_L_upper.rotation.x = -0.10 - 0.16 * env;
+      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.42 * wEnv - 0.18 * env - 0.10;
+      // Planted wide-stance crouch on heavy slam impact (strictly >= 0 knee bend, zero foot pop)
+      const knee = 0.08 + 0.34 * env;
+      if (j.leg_L_upper) j.leg_L_upper.rotation.x = 0.10 * wEnv - 0.28 * env;
       if (j.leg_L_lower) j.leg_L_lower.rotation.x = knee;
       if (j.leg_L_foot) j.leg_L_foot.rotation.x = -(j.leg_L_upper.rotation.x + knee);
-      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.08 + 0.12 * env;
-      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.85;
-      if (j.leg_R_foot) j.leg_R_foot.rotation.x = -(j.leg_R_upper.rotation.x + knee * 0.85);
+      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.08 * wEnv - 0.22 * env;
+      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.90;
+      if (j.leg_R_foot) j.leg_R_foot.rotation.x = -(j.leg_R_upper.rotation.x + knee * 0.90);
       _groundPelvis(true);
-      return;
+      if (j.pelvis && j.pelvis.position && j.pelvis.pivotLocal) {
+        j.pelvis.position.z = j.pelvis.pivotLocal.z - 0.04 * wEnv + 0.14 * env;
+      }
+      return true;
     }
 
     if (key === 'sleep') {
@@ -1098,10 +1155,12 @@ function buildTrollEliteRig(id = ASSET_ID, ctx = {}) {
       if (j.leg_R_lower) j.leg_R_lower.rotation.x = 0.34;
       if (j.leg_R_foot) j.leg_R_foot.rotation.x = -0.16;
       _groundPelvis(true);
-      return;
+      return true;
     }
 
     const res = _origAnimate(t, clip, params);
+    if (j.leg_L_lower && j.leg_L_lower.rotation.x < 0) j.leg_L_lower.rotation.x = 0;
+    if (j.leg_R_lower && j.leg_R_lower.rotation.x < 0) j.leg_R_lower.rotation.x = 0;
     if (key === 'crouch') {
       _groundPelvis(true);
     } else {

@@ -100,104 +100,6 @@ const BUCKET_BENCH_SIZE: Vector3 = Vector3(1.24, 0.56, 0.84)
 const BUCKET_WATERFALL_LOCAL_POS: Vector3 = Vector3(-0.42, 0.92, 0.0)
 const BUCKET_CARRY_LOCAL_POS: Vector3 = Vector3(2.35, 1.72, 0.98)
 
-const PLAYABLE_RACES: Array[Dictionary] = [
-	{
-		"id": "race_morningstar_human",
-		"name_en": "Morningstar Human",
-		"name_zh": "晨星人类",
-		"label": "晨星人类 (Morningstar Human)",
-		"entry_id": "c2_rc_race_morningstar_human",
-		"family_id": "human",
-		"archetype": "standard",
-		"eye_scale": 1.00,
-		"upper_garment": "c3_ms_garment_suncrest_chancellor_surcoat",
-		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
-		"tunic_color": Color(0.24, 0.34, 0.50, 1.0),
-		"trouser_color": Color(0.22, 0.21, 0.20, 1.0),
-		"boot_color": Color(0.30, 0.20, 0.13, 1.0),
-	},
-	{
-		"id": "race_shield_dwarf",
-		"name_en": "Shield Dwarf",
-		"name_zh": "铜砧盾矮人",
-		"label": "铜砧盾矮人 (Shield Dwarf)",
-		"entry_id": "c2_rc_race_copperanvil_shield_dwarf",
-		"family_id": "dwarf",
-		"archetype": "stout",
-		"eye_scale": 0.86,
-		"upper_garment": "c2_ward_upper_copperanvil_riveted_forgecoat",
-		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
-		"tunic_color": Color(0.46, 0.27, 0.18, 1.0),
-		"trouser_color": Color(0.24, 0.20, 0.18, 1.0),
-		"boot_color": Color(0.26, 0.18, 0.14, 1.0),
-	},
-	{
-		"id": "race_clockwork_gnome",
-		"name_en": "Clockwork Gnome",
-		"name_zh": "发条岩侏儒",
-		"label": "发条岩侏儒 (Clockwork Gnome)",
-		"entry_id": "c2_rc_race_clockwork_rock_gnome",
-		"family_id": "gnome",
-		"archetype": "petite",
-		"eye_scale": 0.78,
-		"upper_garment": "c3_ca_garment_runesmith_leather_apron_coat",
-		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
-		"tunic_color": Color(0.34, 0.42, 0.30, 1.0),
-		"trouser_color": Color(0.26, 0.23, 0.19, 1.0),
-		"boot_color": Color(0.32, 0.22, 0.14, 1.0),
-	},
-	{
-		"id": "race_rivervale_halfling",
-		"name_en": "Rivervale Halfling",
-		"name_zh": "河谷轻足半身人",
-		"label": "河谷轻足半身人 (Rivervale Halfling)",
-		"entry_id": "c2_rc_race_rivervale_lightfoot_halfling",
-		"family_id": "halfling",
-		"archetype": "petite",
-		"eye_scale": 0.80,
-		"upper_garment": "c3_gh_garment_corsair_admiral_sea_coat",
-		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
-		"tunic_color": Color(0.22, 0.38, 0.34, 1.0),
-		"trouser_color": Color(0.28, 0.24, 0.18, 1.0),
-		"boot_color": Color(0.34, 0.22, 0.14, 1.0),
-	},
-	{
-		"id": "race_ironthorn_half_orc",
-		"name_en": "Ironthorn Half-Orc",
-		"name_zh": "铁棘半兽人",
-		"label": "铁棘半兽人 (Ironthorn Half-Orc)",
-		"entry_id": "c2_rc_race_ironthorn_half_orc",
-		"family_id": "half_orc",
-		"archetype": "stout",
-		"eye_scale": 1.08,
-		"upper_garment": "c2_ward_upper_copperanvil_riveted_forgecoat",
-		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
-		"tunic_color": Color(0.30, 0.26, 0.22, 1.0),
-		"trouser_color": Color(0.20, 0.19, 0.18, 1.0),
-		"boot_color": Color(0.24, 0.16, 0.12, 1.0),
-	},
-	{
-		"id": "race_dawn_aasimar",
-		"name_en": "Dawn Aasimar",
-		"name_zh": "晨曦阿斯莫",
-		"label": "晨曦阿斯莫 (Dawn Aasimar)",
-		"entry_id": "c2_rc_race_dawn_aasimar",
-		"family_id": "human",
-		"archetype": "standard",
-		"eye_scale": 1.02,
-		"upper_garment": "c3_ms_garment_suncrest_chancellor_surcoat",
-		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
-		"tunic_color": Color(0.62, 0.54, 0.36, 1.0),
-		"trouser_color": Color(0.28, 0.28, 0.32, 1.0),
-		"boot_color": Color(0.36, 0.26, 0.16, 1.0),
-	},
-]
-
-const LEGACY_CHARACTER_RACE_MAP: Dictionary = {
-	"char_cinder": "race_morningstar_human",
-	"char_artisan": "race_shield_dwarf",
-	"char_ranger": "race_rivervale_halfling",
-}
 
 const DISTRICT_BIOMES: Dictionary = {
 	"hydro_mill": {"name": "水磨坊峡谷", "base_temp_c": 16.5},
@@ -258,6 +160,9 @@ const WorldSaveServiceScript = preload("res://scripts/world_services/world_save_
 const WorldPresentationServiceScript = preload("res://scripts/world_services/world_presentation_service.gd")
 const WorldDiagnosticsScript = preload("res://scripts/world_services/world_diagnostics.gd")
 
+const PLAYABLE_RACES: Array[Dictionary] = WorldCharacterServiceScript.PLAYABLE_RACES
+const LEGACY_CHARACTER_RACE_MAP: Dictionary = WorldCharacterServiceScript.LEGACY_CHARACTER_RACE_MAP
+
 var _world_service_registry: WorldServiceRegistry = null
 var _world_context: WorldContext = null
 var _services_root: Node3D = null
@@ -276,6 +181,8 @@ var _svc_diagnostics: WorldDiagnostics = null
 
 var _cleaned_up: bool = false
 var _last_service_tick: int = 0
+var _mounted_wilderness_stamp_chunks: Dictionary = {}
+var _last_wilderness_stamp_sync_sig: int = -1
 
 
 func _init() -> void:
@@ -1247,11 +1154,11 @@ func _ready() -> void:
 	if bool(_launch_config.get("load_save", false)):
 		var load_res: Dictionary = quick_load(_save_path)
 		if not bool(load_res.get("ok", false)):
-			_place_player_at_district("hydro_mill", false)
+			_svc_bootstrap.apply_initial_spawn_placement()
 			if hud != null:
 				hud.show_toast("未找到有效存档, 已启动全新世界")
 	else:
-		_place_player_at_district("hydro_mill", false)
+		_svc_bootstrap.apply_initial_spawn_placement()
 	_v5_init_order_trace.append("quests_characters_edits_restored")
 
 	if _v5_relief_active:
@@ -1297,6 +1204,8 @@ func cleanup() -> void:
 	if chunk_builder != null and is_instance_valid(chunk_builder):
 		chunk_builder.clear_chunks()
 
+	_mounted_wilderness_stamp_chunks.clear()
+	_last_wilderness_stamp_sync_sig = -1
 	if _world_service_registry != null:
 		_world_service_registry.shutdown_all()
 
@@ -1836,6 +1745,42 @@ func _update_hud_live() -> void:
 
 func _refresh_hud_panels() -> void:
 	_svc_presentation.refresh_hud_panels()
+	sync_life_panels_and_party()
+
+
+func sync_life_panels_and_party() -> Dictionary:
+	var companions_synced: int = 0
+	if _svc_combat != null and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+		companions_synced = _svc_combat.sync_companions_from_dungeon_party()
+	if hud == null or not is_instance_valid(hud):
+		return {"ok": false, "reason": "hud_unavailable", "companions_synced": companions_synced}
+	var rpg: Node = null
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_rpg_progression"):
+		var raw_rpg: Variant = _subsystem_hub.call("get_rpg_progression")
+		if raw_rpg is Node and is_instance_valid(raw_rpg):
+			rpg = raw_rpg as Node
+	var factions: Dictionary = _last_society_factions.duplicate(true)
+	if factions.is_empty() and _svc_society != null and _svc_society.is_living_society_v2_active():
+		var living: SeedLivingSocietyV2 = _svc_society.get_living_society_v2()
+		for fid: String in ["harbor_merchants", "iron_anvil_guild", "morningstar_guild", "cinder_garrison"]:
+			var standing: int = living.get_faction_standing(fid)
+			factions[fid] = {"name_zh": fid, "standing": standing, "tier_zh": "友善" if standing >= 20 else "中立"}
+	var applied: Dictionary = {}
+	if hud.has_method("sync_life_panels_from_runtime"):
+		applied = hud.call(
+			"sync_life_panels_from_runtime",
+			rpg,
+			_station_economy,
+			_dungeon_delve,
+			factions,
+			_inventory,
+			"player_hero"
+		) as Dictionary
+	return {
+		"ok": bool(applied.get("ok", true)),
+		"companions_synced": companions_synced,
+		"life_panels": applied,
+	}
 
 func _refresh_field_book() -> void:
 	_svc_presentation.refresh_field_book()
@@ -2524,9 +2469,16 @@ func _bind_surface_detail() -> void:
 	_svc_streaming.bind_surface_detail()
 
 func _cleanup_prop_dresser_and_wilderness() -> void:
+	var local_detail: Node3D = get_local_detail_node()
+	if local_detail != null and local_detail.has_method("clear_wilderness_stamps"):
+		local_detail.call("clear_wilderness_stamps", false)
+	_mounted_wilderness_stamp_chunks.clear()
+	_last_wilderness_stamp_sync_sig = -1
 	_svc_streaming.cleanup_prop_dresser_and_wilderness()
 
 func _init_v07_prop_dresser_and_wilderness() -> void:
+	_mounted_wilderness_stamp_chunks.clear()
+	_last_wilderness_stamp_sync_sig = -1
 	_svc_streaming.init_v07_prop_dresser_and_wilderness()
 
 func _spawn_capital_surface_loot_chests(host: Node3D) -> void:
@@ -2534,6 +2486,7 @@ func _spawn_capital_surface_loot_chests(host: Node3D) -> void:
 
 func _step_prop_dresser_and_wilderness(delta: float) -> void:
 	_svc_streaming.step_prop_dresser_and_wilderness(delta)
+	_sync_wilderness_local_detail_stamps(false)
 
 func is_outside_capital_for_wilderness(world_xz: Vector2) -> bool:
 	return _svc_streaming.is_outside_capital_for_wilderness(world_xz)
@@ -2566,10 +2519,13 @@ func _sample_wilderness_point(wx: float, wz: float, streamed: bool = false) -> D
 	return _svc_streaming.sample_wilderness_point(wx, wz, streamed)
 
 func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int = 1) -> Dictionary:
-	return _svc_streaming.update_wilderness_chunk_dressing(viewer_pos, max_new_chunks)
+	var res: Dictionary = _svc_streaming.update_wilderness_chunk_dressing(viewer_pos, max_new_chunks)
+	_sync_wilderness_local_detail_stamps(false)
+	return res
 
 func _dehydrate_wilderness_chunk_key(ckey: String) -> void:
 	_svc_streaming.dehydrate_wilderness_chunk_key(ckey)
+	_sync_wilderness_local_detail_stamps(true)
 
 func _hydrate_single_wilderness_chunk(
 	cx: int,
@@ -2615,3 +2571,136 @@ func get_capital_masterplan_status() -> Dictionary:
 
 func get_capital_masterplan_cameras() -> Array[Dictionary]:
 	return _svc_diagnostics.get_capital_masterplan_cameras()
+
+func get_local_detail_node() -> Node3D:
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		var ld: Node = _micro_landscape.get_node_or_null("LocalDetailsV6")
+		if ld is Node3D and is_instance_valid(ld):
+			return ld as Node3D
+	return null
+
+func _sync_wilderness_local_detail_stamps(force: bool = false) -> Dictionary:
+	var sig: int = _svc_streaming._wilderness_chunks_hydrated_total * 1000003 + _svc_streaming._wilderness_chunks_dehydrated_total * 9176 + _svc_streaming._wilderness_dressed_chunks.size()
+	if not force and sig == _last_wilderness_stamp_sync_sig:
+		return {"ok": true, "skipped": true, "mounted_chunks": _mounted_wilderness_stamp_chunks.size()}
+	_last_wilderness_stamp_sync_sig = sig
+	var local_detail: Node3D = get_local_detail_node()
+	if local_detail == null or not local_detail.has_method("mount_wilderness_chunk_stamps"):
+		return {"ok": false, "reason": "local_detail_unavailable", "mounted_chunks": 0}
+	var active_chunks: Dictionary = _svc_streaming._wilderness_dressed_chunks
+	var unmounted: int = 0
+	var mounted: int = 0
+	for ckey_v: Variant in _mounted_wilderness_stamp_chunks.keys():
+		var ckey: String = str(ckey_v)
+		if not active_chunks.has(ckey):
+			var coord: Vector2i = _mounted_wilderness_stamp_chunks[ckey] as Vector2i
+			if local_detail.has_method("unmount_wilderness_chunk_stamps"):
+				local_detail.call("unmount_wilderness_chunk_stamps", coord, true)
+			_mounted_wilderness_stamp_chunks.erase(ckey)
+			unmounted += 1
+	for ckey_v: Variant in active_chunks.keys():
+		var ckey: String = str(ckey_v)
+		if _mounted_wilderness_stamp_chunks.has(ckey):
+			continue
+		var rec: Dictionary = active_chunks[ckey] as Dictionary
+		var coord := Vector2i(int(rec.get("cx", 0)), int(rec.get("cz", 0)))
+		var mres: Variant = local_detail.call(
+			"mount_wilderness_chunk_stamps",
+			coord,
+			_world_seed,
+			_wilderness_atlas,
+			Callable(self, "_wilderness_ground"),
+			_surface_patches,
+			{
+				"outside_fn": Callable(self, "is_outside_capital_for_wilderness"),
+				"allow_metadata_only": false,
+			}
+		)
+		if mres is Dictionary and bool((mres as Dictionary).get("ok", false)):
+			_mounted_wilderness_stamp_chunks[ckey] = coord
+			mounted += 1
+	return {"ok": true, "mounted": mounted, "unmounted": unmounted, "mounted_chunks": _mounted_wilderness_stamp_chunks.size()}
+
+func get_wilderness_local_detail_summary() -> Dictionary:
+	var local_detail: Node3D = get_local_detail_node()
+	if local_detail != null and local_detail.has_method("get_wilderness_stamp_summary"):
+		return local_detail.call("get_wilderness_stamp_summary") as Dictionary
+	return {"ok": false, "chunk_count": 0, "placed_count": 0, "stamp_catalog_size": 0}
+
+func get_living_society_v2() -> SeedLivingSocietyV2:
+	return _svc_society.get_living_society_v2()
+
+func get_world_settlement_summary() -> Dictionary:
+	return _svc_society.get_world_settlement_summary()
+
+func get_npc_population_summary() -> Dictionary:
+	return _svc_society.get_npc_population_summary()
+
+func get_trade_caravan_statuses() -> Array[Dictionary]:
+	return _svc_society.get_trade_caravan_statuses()
+
+func dispatch_regional_caravan(corridor_id: String, stormy: bool = false) -> Dictionary:
+	return _svc_society.dispatch_regional_caravan(corridor_id, stormy)
+
+func execute_regional_trade(region_id: String, item_id: String, qty: int, is_buy: bool) -> Dictionary:
+	return _svc_society.execute_regional_trade(region_id, item_id, qty, is_buy)
+
+func get_streaming_governor() -> SeedStreamingGovernor:
+	return _svc_streaming.get_streaming_governor()
+
+func get_active_origin_spawn() -> Dictionary:
+	return _svc_character.get_active_origin_spawn()
+
+func get_homeland_spawn_for_race(race_id: String = "", origin_id: String = "", prefer_homeland: bool = false) -> Dictionary:
+	return _svc_character.get_homeland_spawn_for_race(race_id, origin_id, prefer_homeland)
+
+func recruit_combat_companion(spec: Dictionary) -> Dictionary:
+	var res: Dictionary = _svc_combat.recruit_combat_companion(spec)
+	sync_life_panels_and_party()
+	return res
+
+func dismiss_combat_companion(companion_id: String) -> bool:
+	var ok: bool = _svc_combat.dismiss_combat_companion(companion_id)
+	sync_life_panels_and_party()
+	return ok
+
+func set_party_companion_stance(companion_id: String, stance: String, hold_pos: Vector3 = Vector3.ZERO) -> Dictionary:
+	return _svc_combat.set_party_companion_stance(companion_id, stance, hold_pos)
+
+func get_party_companions() -> Array[Dictionary]:
+	return _svc_combat.get_party_companions()
+
+func sync_companions_from_dungeon_party() -> int:
+	return _svc_combat.sync_companions_from_dungeon_party()
+
+func get_regional_quest_board(site_or_district_id: String = "", actor_id: int = 201, context: Dictionary = {}) -> Dictionary:
+	var target: String = site_or_district_id if not site_or_district_id.strip_edges().is_empty() else _active_district_id
+	return _svc_quest.get_regional_quest_board(actor_id, target, context)
+
+func get_wave2_integration_status() -> Dictionary:
+	var living: SeedLivingSocietyV2 = _svc_society.get_living_society_v2()
+	var hub_soc: Variant = _subsystem_hub.call("get_living_society") if (_subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_living_society")) else null
+	var ts_edits: Variant = _terrain_streamer.call("get_terrain_edits_node") if (_terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_terrain_edits_node")) else null
+	var inter_edits: Variant = _svc_interaction.get_terrain_edits_node()
+	var life_snap: Dictionary = {}
+	if hud != null and is_instance_valid(hud) and hud.has_method("get_life_panels"):
+		var lp: Variant = hud.call("get_life_panels")
+		if lp != null and is_instance_valid(lp) and lp.has_method("get_panel_snapshot"):
+			life_snap = lp.call("get_panel_snapshot") as Dictionary
+	return {
+		"ok": true,
+		"playable_race_count": PLAYABLE_RACES.size(),
+		"single_living_society": (living != null and hub_soc == living),
+		"living_society_summary": get_world_settlement_summary(),
+		"npc_population_summary": get_npc_population_summary(),
+		"shared_terrain_edits_unified": (ts_edits == inter_edits),
+		"streaming_governor_active": get_streaming_governor() != null,
+		"wilderness_hydrate_radius_chunks": _svc_streaming.get_wilderness_hydrate_radius_chunks(),
+		"regional_station_count": (_station_economy.call("get_regional_station_nodes") as Array).size() if (_station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("get_regional_station_nodes")) else 0,
+		"local_detail_summary": get_wilderness_local_detail_summary(),
+		"origin_spawn": get_active_origin_spawn(),
+		"party_companions": get_party_companions(),
+		"life_panels_revision": int(life_snap.get("revision", 0)),
+		"quest_settlement_count": _svc_quest.get_all_settlement_quest_profiles().size(),
+		"bootstrap_wiring": _svc_bootstrap.get_wave2_wiring_report(),
+	}

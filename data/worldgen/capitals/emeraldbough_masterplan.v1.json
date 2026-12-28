@@ -1194,8 +1194,8 @@
       "yawDeg": 180,
       "footprintM": [
         11.9375,
-        10.25,
-        11.0625
+        10.125,
+        10.9375
       ],
       "streetFrontageEdge": "road_eb_south_glade_walk",
       "frontageSide": "north",
@@ -1222,7 +1222,7 @@
       "footprintM": [
         11.4375,
         10.125,
-        14.1875
+        14.125
       ],
       "streetFrontageEdge": "road_eb_south_glade_walk",
       "frontageSide": "east",
@@ -1303,7 +1303,7 @@
       "yawDeg": 0,
       "footprintM": [
         9.8125,
-        8.3125,
+        8.375,
         9.8125
       ],
       "streetFrontageEdge": "road_eb_herbarium_promenade",
@@ -1384,7 +1384,7 @@
       "yawDeg": 0,
       "footprintM": [
         11.4375,
-        8.875,
+        8.9375,
         11.25
       ],
       "streetFrontageEdge": "road_eb_herbarium_promenade",
@@ -1520,7 +1520,7 @@
       "footprintM": [
         10.4375,
         8.75,
-        9.6875
+        9.8125
       ],
       "streetFrontageEdge": "road_eb_herbarium_promenade",
       "frontageSide": "north",
@@ -1601,7 +1601,7 @@
       "footprintM": [
         11.0625,
         10.4375,
-        10.4375
+        10.8125
       ],
       "streetFrontageEdge": "road_eb_herbarium_promenade",
       "frontageSide": "north",
@@ -1844,7 +1844,7 @@
       "footprintM": [
         8.0625,
         8.0625,
-        9.5625
+        9.75
       ],
       "streetFrontageEdge": "eb_mkt_east_row",
       "frontageSide": "west",
@@ -1870,7 +1870,7 @@
       "yawDeg": -90,
       "footprintM": [
         9.8125,
-        8.3125,
+        8.375,
         9.8125
       ],
       "streetFrontageEdge": "eb_mkt_east_row",
@@ -2036,7 +2036,7 @@
       "footprintM": [
         13,
         12,
-        8.5
+        8.625
       ],
       "streetFrontageEdge": "road_eb_canopy_bridge_span",
       "frontageSide": "east",
@@ -2172,7 +2172,7 @@
       "yawDeg": 0,
       "footprintM": [
         11.4375,
-        8.875,
+        8.9375,
         11.25
       ],
       "streetFrontageEdge": "road_eb_conservatory_terrace_ave",
@@ -2417,7 +2417,7 @@
       "footprintM": [
         12,
         7.8125,
-        8.9375
+        9.1875
       ],
       "streetFrontageEdge": "eb_lyric_north_edge",
       "frontageSide": "south",
@@ -2524,7 +2524,7 @@
       "yawDeg": 180,
       "footprintM": [
         9.8125,
-        8.3125,
+        8.375,
         9.8125
       ],
       "streetFrontageEdge": "road_eb_lyric_terrace_ave",

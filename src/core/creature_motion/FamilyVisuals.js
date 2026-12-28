@@ -7,6 +7,7 @@ import { ResourceScope } from '../ResourceScope.js';
 import { copyVoxelGeometry, SpecialMaterialChannels, voxelSurfaceChannel }
   from '../asset_runtime/SpecialMaterialChannels.js';
 import { motionDNA, phaseFor } from './CreatureMotionDNA.js';
+import { EXTENDED_CREATURE_CLIPS } from './CreatureActions.js';
 import { resolveMotionClip } from './MotionVariants.js';
 import { declaredLooks } from './FamilyCoverage.js';
 import {
@@ -981,7 +982,11 @@ export class FamilyVisuals {
       let hadActiveCue = false;
       const animate = (seconds, clip = 'idle', params = EMPTY_OBJECT) => {
         if (scope.disposed) return false;
-        if (!availableActions.includes(clip)) throw RangeError('Unsupported creature action ' + clip);
+        const isExtendedClip = hasOwn(EXTENDED_CREATURE_CLIPS, clip) ||
+          hasOwn(creatureVocabulary.extendedSpeciesClips, clip);
+        if (!availableActions.includes(clip) && !isExtendedClip) {
+          throw RangeError('Unsupported creature action ' + clip);
+        }
         const safeParams = params && typeof params === 'object' ? params : EMPTY_OBJECT;
         if (ownsChannels) channels.update(seconds, safeParams.hour, safeParams.focus);
         let nextParams = safeParams;
@@ -1087,8 +1092,10 @@ export class FamilyVisuals {
           });
           group.userData.cueFallbacks = lastCueReport.fallbacks;
         }
-        group.userData.clip = Object.hasOwn(bodyBinding?.actions?.mappings ?? EMPTY_OBJECT, clip) &&
+        group.userData.clip = isExtendedClip || (
+          Object.hasOwn(bodyBinding?.actions?.mappings ?? EMPTY_OBJECT, clip) &&
           (!driver?.actionBindings || driver.actionBindings.has(clip))
+        )
           ? clip
           : resolveMotionClip(clip, motion.variants, nextParams);
         for (const frame of rigid) compensateMountedNodeRigidWorldMatrix(frame);

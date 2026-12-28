@@ -12,8 +12,8 @@
  * - True 3-tier LODs (0.10m / 0.20m / 0.25m) preserving exact 8x4x8m outer envelope
  */
 
-import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
 import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_courtyard_hotel_suite';
@@ -45,7 +45,7 @@ function makeMeterHelpers(g, vs, dimX, dimY, dimZ) {
   const toVY = (my) => Math.round(my / vs);
   const toVZ = (mz) => Math.round((mz + 4.0) / vs);
 
-  function boxM(x0, y0, z0, x1, y1, z1, brush, mat = 'matte_voxel') {
+  function boxM(x0, y0, z0, x1, y1, z1, brush, mat = 'ashlar') {
     const vx0 = clampVoxel(toVX(Math.min(x0, x1)), dimX - 1);
     const vx1 = clampVoxel(toVX(Math.max(x0, x1)) - 1, dimX - 1);
     const vy0 = clampVoxel(toVY(Math.min(y0, y1)), dimY - 1);
@@ -74,7 +74,7 @@ function buildParquetFloorAndRugs(m, pal, lod) {
   const { boxM } = m;
 
   // Full 8m x 8m subfloor slab (y = 0..0.2)
-  boxM(-4.0, 0.0, -4.0, 4.0, 0.2, 4.0, pal.graniteDark);
+  boxM(-4.0, 0.0, -4.0, 4.0, 0.2, 4.0, pal.graniteDark, 'stone');
 
   // Interior parquet floor (basketweave oak & walnut panels, y = 0.2..0.3)
   boxM(-3.6, 0.2, -3.6, 3.6, 0.3, 3.2, (x, y, z) => {
@@ -84,28 +84,28 @@ function buildParquetFloorAndRugs(m, pal, lod) {
     const seam = x % 3 === 0 && z % 3 === 0;
     if (seam) return pal.walnutDark(x, y, z);
     return alt ? pal.oakParquet(x, y, z) : pal.walnutFloor(x, y, z);
-  });
+  }, 'timber');
 
   // Exterior +Z Juliet balcony stone deck (y = 0.2..0.35, z = 3.2..4.0)
-  boxM(-4.0, 0.2, 3.2, 4.0, 0.35, 4.0, pal.limestoneLight);
+  boxM(-4.0, 0.2, 3.2, 4.0, 0.35, 4.0, pal.limestoneLight, 'ashlar');
 
   // Tiled wet-zone corner floor
   boxM(-3.6, 0.2, -3.6, -1.3, 0.3, -1.7, (x, y, z) => {
     const chk = ((Math.floor(x / 2) + Math.floor(z / 2)) & 1) === 0;
     return chk ? pal.floorTileWarm(x, y, z) : pal.floorSlate(x, y, z);
-  });
+  }, 'tile');
 
   // Parlor area rug
-  boxM(0.8, 0.2, -1.6, 3.3, 0.3, 1.5, pal.velvetBurgundy);
-  boxM(0.9, 0.2, -1.5, 3.2, 0.3, -1.35, pal.rugGold);
-  boxM(0.9, 0.2, 1.35, 3.2, 0.3, 1.5, pal.rugGold);
-  boxM(0.8, 0.2, -1.5, 0.95, 0.3, 1.4, pal.rugGold);
-  boxM(3.15, 0.2, -1.5, 3.3, 0.3, 1.4, pal.rugGold);
+  boxM(0.8, 0.2, -1.6, 3.3, 0.3, 1.5, pal.velvetBurgundy, 'silk');
+  boxM(0.9, 0.2, -1.5, 3.2, 0.3, -1.35, pal.rugGold, 'fabric');
+  boxM(0.9, 0.2, 1.35, 3.2, 0.3, 1.5, pal.rugGold, 'fabric');
+  boxM(0.8, 0.2, -1.5, 0.95, 0.3, 1.4, pal.rugGold, 'fabric');
+  boxM(3.15, 0.2, -1.5, 3.3, 0.3, 1.4, pal.rugGold, 'fabric');
 
   // Bedside runner rug
-  boxM(-3.3, 0.2, -0.8, -0.7, 0.3, 2.0, pal.velvetSage);
+  boxM(-3.3, 0.2, -0.8, -0.7, 0.3, 2.0, pal.velvetSage, 'silk');
   if (lod <= 1) {
-    boxM(-0.8, 0.2, -0.8, -0.7, 0.3, 2.0, pal.rugGold);
+    boxM(-0.8, 0.2, -0.8, -0.7, 0.3, 2.0, pal.rugGold, 'fabric');
   }
 }
 
@@ -120,29 +120,34 @@ function buildShellWindowAndBalcony(m, pal, lod) {
     [3.3, 4.0, 3.2, 4.0],
   ];
   for (const [x0, x1, z0, z1] of corners) {
-    boxM(x0, 0.2, z0, x1, 4.0, z1, pal.pierStone);
-    boxM(x0, 0.2, z0, x1, 0.6, z1, pal.graniteDark);
+    boxM(x0, 0.2, z0, x1, 4.0, z1, pal.pierStone, 'ashlar');
+    boxM(x0, 0.2, z0, x1, 0.6, z1, pal.graniteDark, 'stone');
+    if (lod === 0) {
+      for (const yq of [1.1, 1.8, 2.5, 3.2]) {
+        boxM(x0, yq, z0, x1, yq + 0.25, z1, pal.graniteDark, 'stone');
+      }
+    }
   }
 
   // 2. West & East party walls
-  boxM(-4.0, 0.3, -3.5, -3.55, 3.7, 3.3, pal.plasterWall);
-  boxM(3.55, 0.3, -3.5, 4.0, 3.7, 3.3, pal.plasterWall);
-  boxM(-3.6, 0.3, -3.4, -3.5, 1.1, 3.0, pal.oakParquet);
-  boxM(3.5, 0.3, -3.4, 3.6, 1.1, 3.0, pal.oakParquet);
-  boxM(-3.6, 1.1, -3.4, -3.45, 1.2, 3.0, pal.walnutDark);
-  boxM(3.45, 1.1, -3.4, 3.6, 1.2, 3.0, pal.walnutDark);
+  boxM(-4.0, 0.3, -3.5, -3.55, 3.7, 3.3, pal.plasterWall, 'plaster');
+  boxM(3.55, 0.3, -3.5, 4.0, 3.7, 3.3, pal.plasterWall, 'plaster');
+  boxM(-3.6, 0.3, -3.4, -3.5, 1.1, 3.0, pal.oakParquet, 'timber');
+  boxM(3.5, 0.3, -3.4, 3.6, 1.1, 3.0, pal.oakParquet, 'timber');
+  boxM(-3.6, 1.1, -3.4, -3.45, 1.2, 3.0, pal.walnutDark, 'timber');
+  boxM(3.45, 1.1, -3.4, 3.6, 1.2, 3.0, pal.walnutDark, 'timber');
 
   // 3. Back (-Z) corridor wall with standard 1.2m x 2.3m corridor_door portal
-  boxM(-3.5, 0.3, -4.0, 3.5, 3.7, -3.5, pal.plasterWall);
-  boxM(-3.5, 0.3, -3.55, 3.5, 1.1, -3.45, pal.oakParquet);
-  boxM(-0.8, 0.3, -3.7, -0.6, 2.75, -3.35, pal.walnutDark);
-  boxM(0.6, 0.3, -3.7, 0.8, 2.75, -3.35, pal.walnutDark);
-  boxM(-0.9, 2.6, -3.75, 0.9, 2.9, -3.3, pal.limestoneLight);
-  boxM(-0.6, 0.2, -3.9, 0.6, 0.3, -3.5, pal.brassTrim, 'gilded_trim');
+  boxM(-3.5, 0.3, -4.0, 3.5, 3.7, -3.5, pal.plasterWall, 'plaster');
+  boxM(-3.5, 0.3, -3.55, 3.5, 1.1, -3.45, pal.oakParquet, 'timber');
+  boxM(-0.8, 0.3, -3.7, -0.6, 2.75, -3.35, pal.walnutDark, 'timber');
+  boxM(0.6, 0.3, -3.7, 0.8, 2.75, -3.35, pal.walnutDark, 'timber');
+  boxM(-0.9, 2.6, -3.75, 0.9, 2.9, -3.3, pal.limestoneLight, 'ashlar');
+  boxM(-0.6, 0.2, -3.9, 0.6, 0.3, -3.5, pal.brassTrim, 'bronze');
   clearM(-0.6, 0.3, -4.0, 0.6, 2.6, -3.3);
 
   // 4. Exterior (+Z) facade wall with grand floor-to-ceiling arched window
-  boxM(-3.5, 0.3, 2.8, 3.5, 3.7, 3.3, pal.ashlarWall);
+  boxM(-3.5, 0.3, 2.8, 3.5, 3.7, 3.3, pal.ashlarWall, 'ashlar');
   const winHalfW = 2.4;
   const springY = 2.2;
   const archH = 1.25;
@@ -159,52 +164,56 @@ function buildShellWindowAndBalcony(m, pal, lod) {
     clearM(-halfW, yA, 2.7, halfW, yB, 3.4);
   }
 
-  boxM(-2.6, 0.3, 2.7, -2.4, 2.4, 3.4, pal.limestoneLight);
-  boxM(2.4, 0.3, 2.7, 2.6, 2.4, 3.4, pal.limestoneLight);
-  boxM(-0.2, 3.35, 2.7, 0.2, 3.7, 3.4, pal.limestoneLight);
-  boxM(-0.9, 0.35, 2.9, -0.7, 3.3, 3.2, pal.limestoneLight);
-  boxM(0.7, 0.35, 2.9, 0.9, 3.3, 3.2, pal.limestoneLight);
-  boxM(-2.4, 2.1, 2.9, 2.4, 2.3, 3.2, pal.limestoneLight);
+  boxM(-2.6, 0.3, 2.7, -2.4, 2.4, 3.4, pal.limestoneLight, 'ashlar');
+  boxM(2.4, 0.3, 2.7, 2.6, 2.4, 3.4, pal.limestoneLight, 'ashlar');
+  boxM(-0.2, 3.35, 2.7, 0.2, 3.7, 3.4, pal.limestoneLight, 'ashlar');
+  boxM(-0.9, 0.35, 2.9, -0.7, 3.3, 3.2, pal.limestoneLight, 'ashlar');
+  boxM(0.7, 0.35, 2.9, 0.9, 3.3, 3.2, pal.limestoneLight, 'ashlar');
+  boxM(-2.4, 2.1, 2.9, 2.4, 2.3, 3.2, pal.limestoneLight, 'ashlar');
   if (lod === 0) {
-    boxM(-0.1, 2.3, 2.95, 0.1, 3.4, 3.15, pal.limestoneLight);
+    boxM(-0.1, 2.3, 2.95, 0.1, 3.4, 3.15, pal.limestoneLight, 'ashlar');
+    // Exterior cornice dentils above the +Z balcony bay
+    for (let dx = -3.4; dx <= 3.4; dx += 0.6) {
+      boxM(dx - 0.1, 3.55, 3.25, dx + 0.1, 3.7, 3.45, pal.limestoneLight, 'ashlar');
+    }
   }
 
   // 5. Projecting Juliet balcony (+Z, z = 3.3..4.0)
-  boxM(-3.3, 0.35, 3.8, 3.3, 0.5, 4.0, pal.pierStone);
-  boxM(-3.3, 1.15, 3.8, 3.3, 1.25, 4.0, pal.ironRail, 'hammered_iron');
+  boxM(-3.3, 0.35, 3.8, 3.3, 0.5, 4.0, pal.pierStone, 'stone');
+  boxM(-3.3, 1.15, 3.8, 3.3, 1.25, 4.0, pal.ironRail, 'blackiron');
   const railPickets = 13;
   for (let i = 0; i < railPickets; i += 1) {
     const px = -3.0 + (i / (railPickets - 1)) * 6.0;
-    boxM(px - 0.06, 0.5, 3.85, px + 0.06, 1.15, 3.98, pal.ironRail, 'hammered_iron');
+    boxM(px - 0.06, 0.5, 3.85, px + 0.06, 1.15, 3.98, pal.ironRail, 'blackiron');
   }
   for (const fx of [-3.1, -0.8, 0.8, 3.1]) {
-    boxM(fx - 0.1, 1.25, 3.82, fx + 0.1, 1.4, 4.0, pal.brassTrim, 'gilded_trim');
+    boxM(fx - 0.1, 1.25, 3.82, fx + 0.1, 1.4, 4.0, pal.brassTrim, 'bronze');
   }
 
   // 6. Full 8m x 8m top ceiling slab & coffered walnut ceiling beams
-  boxM(-4.0, 3.7, -4.0, 4.0, 4.0, 4.0, pal.ashlarWall);
-  boxM(-3.6, 3.5, -3.5, 3.6, 3.7, -3.1, pal.walnutDark);
-  boxM(-3.6, 3.5, 2.5, 3.6, 3.7, 2.9, pal.walnutDark);
-  boxM(-0.2, 3.5, -3.5, 0.2, 3.7, 2.9, pal.walnutDark);
-  boxM(-3.6, 3.5, -0.2, 3.6, 3.7, 0.2, pal.walnutDark);
+  boxM(-4.0, 3.7, -4.0, 4.0, 4.0, 4.0, pal.deckStone, 'ashlar');
+  boxM(-3.6, 3.5, -3.5, 3.6, 3.7, -3.1, pal.walnutDark, 'timber');
+  boxM(-3.6, 3.5, 2.5, 3.6, 3.7, 2.9, pal.walnutDark, 'timber');
+  boxM(-0.2, 3.5, -3.5, 0.2, 3.7, 2.9, pal.walnutDark, 'timber');
+  boxM(-3.6, 3.5, -0.2, 3.6, 3.7, 0.2, pal.walnutDark, 'timber');
 
-  boxM(-0.1, 3.15, -0.1, 0.1, 3.65, 0.1, pal.ironRail, 'hammered_iron');
-  boxM(-0.55, 3.05, -0.55, 0.55, 3.18, 0.55, pal.brassTrim, 'gilded_trim');
+  boxM(-0.1, 3.15, -0.1, 0.1, 3.65, 0.1, pal.ironRail, 'blackiron');
+  boxM(-0.55, 3.05, -0.55, 0.55, 3.18, 0.55, pal.brassTrim, 'bronze');
   clearM(-0.35, 3.05, -0.35, 0.35, 3.18, 0.35);
 }
 
 function buildFourPosterBed(m, pal, lod) {
   const { boxM } = m;
 
-  boxM(-3.4, 0.3, -0.3, -1.0, 0.7, 1.7, pal.walnutDark);
-  boxM(-3.5, 0.3, -0.3, -3.3, 1.9, 1.7, pal.walnutDark);
-  boxM(-3.35, 0.9, 0.0, -3.25, 1.7, 1.4, pal.oakParquet);
+  boxM(-3.4, 0.3, -0.3, -1.0, 0.7, 1.7, pal.walnutDark, 'timber');
+  boxM(-3.5, 0.3, -0.3, -3.3, 1.9, 1.7, pal.walnutDark, 'timber');
+  boxM(-3.35, 0.9, 0.0, -3.25, 1.7, 1.4, pal.oakParquet, 'timber');
 
-  boxM(-3.3, 0.7, -0.2, -1.1, 0.98, 1.6, pal.linenCream);
-  boxM(-2.7, 0.92, -0.22, -1.08, 1.12, 1.62, pal.velvetBurgundy);
-  boxM(-2.9, 0.95, -0.15, -2.65, 1.1, 1.55, pal.linenCream);
-  boxM(-3.3, 0.98, 0.0, -2.9, 1.25, 0.65, pal.linenCream);
-  boxM(-3.3, 0.98, 0.75, -2.9, 1.25, 1.4, pal.linenCream);
+  boxM(-3.3, 0.7, -0.2, -1.1, 0.98, 1.6, pal.linenCream, 'fabric');
+  boxM(-2.7, 0.92, -0.22, -1.08, 1.12, 1.62, pal.velvetBurgundy, 'silk');
+  boxM(-2.9, 0.95, -0.15, -2.65, 1.1, 1.55, pal.linenCream, 'fabric');
+  boxM(-3.3, 0.98, 0.0, -2.9, 1.25, 0.65, pal.linenCream, 'fabric');
+  boxM(-3.3, 0.98, 0.75, -2.9, 1.25, 1.4, pal.linenCream, 'fabric');
 
   const posts = [
     [-3.4, -0.3],
@@ -213,57 +222,57 @@ function buildFourPosterBed(m, pal, lod) {
     [-1.15, 1.55],
   ];
   for (const [px, pz] of posts) {
-    boxM(px, 0.3, pz, px + 0.16, 2.7, pz + 0.16, pal.walnutDark);
-    boxM(px, 2.7, pz, px + 0.16, 2.85, pz + 0.16, pal.brassTrim, 'gilded_trim');
+    boxM(px, 0.3, pz, px + 0.16, 2.7, pz + 0.16, pal.walnutDark, 'timber');
+    boxM(px, 2.7, pz, px + 0.16, 2.85, pz + 0.16, pal.brassTrim, 'bronze');
   }
-  boxM(-3.4, 2.55, -0.3, -1.0, 2.72, -0.14, pal.walnutDark);
-  boxM(-3.4, 2.55, 1.54, -1.0, 2.72, 1.7, pal.walnutDark);
-  boxM(-3.4, 2.55, -0.3, -3.24, 2.72, 1.7, pal.walnutDark);
-  boxM(-1.16, 2.55, -0.3, -1.0, 2.72, 1.7, pal.walnutDark);
+  boxM(-3.4, 2.55, -0.3, -1.0, 2.72, -0.14, pal.walnutDark, 'timber');
+  boxM(-3.4, 2.55, 1.54, -1.0, 2.72, 1.7, pal.walnutDark, 'timber');
+  boxM(-3.4, 2.55, -0.3, -3.24, 2.72, 1.7, pal.walnutDark, 'timber');
+  boxM(-1.16, 2.55, -0.3, -1.0, 2.72, 1.7, pal.walnutDark, 'timber');
 
-  boxM(-3.35, 2.38, -0.25, -1.05, 2.55, 1.65, pal.velvetSage);
+  boxM(-3.35, 2.38, -0.25, -1.05, 2.55, 1.65, pal.velvetSage, 'silk');
   for (const [px, pz] of posts) {
-    boxM(px - 0.02, 1.1, pz - 0.02, px + 0.24, 2.55, pz + 0.24, pal.linenCream);
+    boxM(px - 0.02, 1.1, pz - 0.02, px + 0.24, 2.55, pz + 0.24, pal.linenCream, 'fabric');
     if (lod === 0) {
-      boxM(px - 0.04, 1.35, pz - 0.04, px + 0.26, 1.45, pz + 0.26, pal.rugGold);
+      boxM(px - 0.04, 1.35, pz - 0.04, px + 0.26, 1.45, pz + 0.26, pal.rugGold, 'fabric');
     }
   }
 
-  boxM(-3.4, 0.3, 1.9, -2.8, 0.85, 2.5, pal.walnutDark);
-  boxM(-3.2, 0.85, 2.1, -3.0, 1.15, 2.3, pal.brassTrim, 'gilded_trim');
+  boxM(-3.4, 0.3, 1.9, -2.8, 0.85, 2.5, pal.walnutDark, 'timber');
+  boxM(-3.2, 0.85, 2.1, -3.0, 1.15, 2.3, pal.brassTrim, 'bronze');
 }
 
 function buildSittingParlor(m, pal, lod) {
   const { boxM } = m;
 
-  boxM(1.4, 0.65, -0.5, 2.4, 0.76, 0.7, pal.walnutDark);
+  boxM(1.4, 0.65, -0.5, 2.4, 0.76, 0.7, pal.walnutDark, 'timber');
   for (const [lx, lz] of [
     [1.45, -0.45],
     [2.25, -0.45],
     [1.45, 0.55],
     [2.25, 0.55],
   ]) {
-    boxM(lx, 0.3, lz, lx + 0.12, 0.65, lz + 0.12, pal.walnutDark);
+    boxM(lx, 0.3, lz, lx + 0.12, 0.65, lz + 0.12, pal.walnutDark, 'timber');
   }
-  boxM(1.6, 0.76, -0.2, 2.2, 0.82, 0.4, pal.brassTrim, 'gilded_trim');
-  boxM(1.8, 0.82, 0.0, 2.0, 1.0, 0.2, pal.linenCream);
+  boxM(1.6, 0.76, -0.2, 2.2, 0.82, 0.4, pal.brassTrim, 'bronze');
+  boxM(1.8, 0.82, 0.0, 2.0, 1.0, 0.2, pal.linenCream, 'glaze');
 
-  boxM(2.6, 0.3, -0.4, 3.4, 0.62, 0.6, pal.walnutDark);
-  boxM(2.65, 0.62, -0.3, 3.3, 0.82, 0.5, pal.velvetEmerald);
-  boxM(3.15, 0.62, -0.4, 3.4, 1.35, 0.6, pal.velvetEmerald);
-  boxM(2.6, 0.62, -0.4, 3.35, 0.98, -0.25, pal.walnutDark);
-  boxM(2.6, 0.62, 0.45, 3.35, 0.98, 0.6, pal.walnutDark);
+  boxM(2.6, 0.3, -0.4, 3.4, 0.62, 0.6, pal.walnutDark, 'timber');
+  boxM(2.65, 0.62, -0.3, 3.3, 0.82, 0.5, pal.velvetEmerald, 'silk');
+  boxM(3.15, 0.62, -0.4, 3.4, 1.35, 0.6, pal.velvetEmerald, 'silk');
+  boxM(2.6, 0.62, -0.4, 3.35, 0.98, -0.25, pal.walnutDark, 'timber');
+  boxM(2.6, 0.62, 0.45, 3.35, 0.98, 0.6, pal.walnutDark, 'timber');
 
-  boxM(1.4, 0.3, -1.7, 2.4, 0.62, -0.9, pal.walnutDark);
-  boxM(1.5, 0.62, -1.6, 2.3, 0.82, -0.95, pal.velvetEmerald);
-  boxM(1.4, 0.62, -1.7, 2.4, 1.35, -1.45, pal.velvetEmerald);
-  boxM(1.4, 0.62, -1.65, 1.55, 0.98, -0.9, pal.walnutDark);
-  boxM(2.25, 0.62, -1.65, 2.4, 0.98, -0.9, pal.walnutDark);
+  boxM(1.4, 0.3, -1.7, 2.4, 0.62, -0.9, pal.walnutDark, 'timber');
+  boxM(1.5, 0.62, -1.6, 2.3, 0.82, -0.95, pal.velvetEmerald, 'silk');
+  boxM(1.4, 0.62, -1.7, 2.4, 1.35, -1.45, pal.velvetEmerald, 'silk');
+  boxM(1.4, 0.62, -1.65, 1.55, 0.98, -0.9, pal.walnutDark, 'timber');
+  boxM(2.25, 0.62, -1.65, 2.4, 0.98, -0.9, pal.walnutDark, 'timber');
 
-  boxM(2.95, 0.3, 1.2, 3.5, 1.1, 2.5, pal.walnutDark);
+  boxM(2.95, 0.3, 1.2, 3.5, 1.1, 2.5, pal.walnutDark, 'timber');
   if (lod === 0) {
-    boxM(2.92, 0.6, 1.4, 3.0, 0.72, 1.6, pal.brassTrim, 'gilded_trim');
-    boxM(2.92, 0.6, 2.1, 3.0, 0.72, 2.3, pal.brassTrim, 'gilded_trim');
+    boxM(2.92, 0.6, 1.4, 3.0, 0.72, 1.6, pal.brassTrim, 'bronze');
+    boxM(2.92, 0.6, 2.1, 3.0, 0.72, 2.3, pal.brassTrim, 'bronze');
   }
 }
 
@@ -276,49 +285,49 @@ function buildWetZoneScreenAndVanity(m, pal) {
     [-2.15, -1.45, -1.75],
   ];
   for (const [lx0, lx1, lz] of leaves) {
-    boxM(lx0, 0.3, lz, lx1, 0.85, lz + 0.14, pal.walnutDark);
-    boxM(lx0, 0.85, lz, lx0 + 0.1, 2.35, lz + 0.14, pal.walnutDark);
-    boxM(lx1 - 0.1, 0.85, lz, lx1, 2.35, lz + 0.14, pal.walnutDark);
-    boxM(lx0, 2.25, lz, lx1, 2.38, lz + 0.14, pal.walnutDark);
+    boxM(lx0, 0.3, lz, lx1, 0.85, lz + 0.14, pal.walnutDark, 'timber');
+    boxM(lx0, 0.85, lz, lx0 + 0.1, 2.35, lz + 0.14, pal.walnutDark, 'timber');
+    boxM(lx1 - 0.1, 0.85, lz, lx1, 2.35, lz + 0.14, pal.walnutDark, 'timber');
+    boxM(lx0, 2.25, lz, lx1, 2.38, lz + 0.14, pal.walnutDark, 'timber');
     boxM(lx0 + 0.1, 0.85, lz + 0.03, lx1 - 0.1, 2.25, lz + 0.11, (x, y, z) => {
       const bar = x % 2 === 0 || y % 3 === 0;
       return bar ? pal.oakParquet(x, y, z) : pal.linenCream(x, y, z);
-    });
+    }, 'fabric');
   }
 
-  boxM(-3.3, 0.3, -3.45, -1.8, 0.95, -2.75, pal.walnutDark);
-  boxM(-3.35, 0.95, -3.48, -1.75, 1.08, -2.7, pal.limestoneLight);
-  boxM(-2.62, 1.08, -3.35, -2.48, 1.32, -3.15, pal.brassTrim, 'gilded_trim');
-  boxM(-3.1, 1.4, -3.48, -2.0, 2.3, -3.38, pal.brassTrim, 'gilded_trim');
-  boxM(-3.0, 1.5, -3.44, -2.1, 2.2, -3.36, pal.floorSlate);
+  boxM(-3.3, 0.3, -3.45, -1.8, 0.95, -2.75, pal.walnutDark, 'timber');
+  boxM(-3.35, 0.95, -3.48, -1.75, 1.08, -2.7, pal.limestoneLight, 'glaze');
+  boxM(-2.62, 1.08, -3.35, -2.48, 1.32, -3.15, pal.brassTrim, 'bronze');
+  boxM(-3.1, 1.4, -3.48, -2.0, 2.3, -3.38, pal.brassTrim, 'bronze');
+  boxM(-3.0, 1.5, -3.44, -2.1, 2.2, -3.36, pal.floorSlate, 'glaze');
 }
 
 function buildLod2Shell(m) {
   const { boxM, clearM } = m;
-  // Clean single-draw LOD2 architectural shell (0.25m grid, 32x16x32 -> exact 8m x 4m x 8m)
-  boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x7a4e2a);
-  boxM(-4.0, 0.0, 3.25, 4.0, 0.25, 4.0, 0xd6ccb8);
+  // Clean single-channel LOD2 architectural shell (0.25m grid, 32x16x32 -> exact 8m x 4m x 8m)
+  boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x7a4e2a, 'timber');
+  boxM(-4.0, 0.0, 3.25, 4.0, 0.25, 4.0, 0xd6ccb8, 'ashlar');
   // Perimeter walls (0.50m thick, aligned to 0.25m cells)
-  boxM(-4.0, 0.25, -4.0, -3.5, 3.75, 3.25, 0xcfc5b0);
-  boxM(3.5, 0.25, -4.0, 4.0, 3.75, 3.25, 0xcfc5b0);
-  boxM(-4.0, 0.25, -4.0, 4.0, 3.75, -3.5, 0xcfc5b0);
-  boxM(-4.0, 0.25, 2.75, 4.0, 3.75, 3.25, 0xb8ad9b);
+  boxM(-4.0, 0.25, -4.0, -3.5, 3.75, 3.25, 0xcfc5b0, 'plaster');
+  boxM(3.5, 0.25, -4.0, 4.0, 3.75, 3.25, 0xcfc5b0, 'plaster');
+  boxM(-4.0, 0.25, -4.0, 4.0, 3.75, -3.5, 0xcfc5b0, 'plaster');
+  boxM(-4.0, 0.25, 2.75, 4.0, 3.75, 3.25, 0xb8ad9b, 'ashlar');
   // Four corner stone piers to full 4.0m (0.75m x 0.75m)
   for (const [x0, x1] of [[-4.0, -3.25], [3.25, 4.0]]) {
     for (const [z0, z1] of [[-4.0, -3.25], [3.25, 4.0]]) {
-      boxM(x0, 0.25, z0, x1, 4.0, z1, 0x9c9180);
+      boxM(x0, 0.25, z0, x1, 4.0, z1, 0x9c9180, 'ashlar');
     }
   }
   // Solid ceiling slab (y = 3.75..4.0)
-  boxM(-4.0, 3.75, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b);
-  // Simplified Juliet balcony curb & rail on +Z (matte_voxel so draws === 1)
-  boxM(-3.25, 0.25, 3.75, 3.25, 0.5, 4.0, 0x9c9180);
-  boxM(-3.25, 0.5, 3.75, 3.25, 1.25, 4.0, 0x2b2e33);
+  boxM(-4.0, 3.75, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b, 'ashlar');
+  // Simplified Juliet balcony curb & rail on +Z (single-channel opaque)
+  boxM(-3.25, 0.25, 3.75, 3.25, 0.5, 4.0, 0x9c9180, 'stone');
+  boxM(-3.25, 0.5, 3.75, 3.25, 1.25, 4.0, 0x2b2e33, 'blackiron');
   // Clear -Z corridor_door (1.50m x 2.50m, cleanly enclosing declared 1.2m x 2.3m portal)
   clearM(-0.75, 0.25, -4.0, 0.75, 2.75, -3.5);
-  boxM(-1.0, 0.25, -4.0, -0.75, 2.75, -3.5, 0x4b2c19);
-  boxM(0.75, 0.25, -4.0, 1.0, 2.75, -3.5, 0x4b2c19);
-  boxM(-1.0, 2.75, -4.0, 1.0, 3.0, -3.5, 0xd6ccb8);
+  boxM(-1.0, 0.25, -4.0, -0.75, 2.75, -3.5, 0x4b2c19, 'timber');
+  boxM(0.75, 0.25, -4.0, 1.0, 2.75, -3.5, 0x4b2c19, 'timber');
+  boxM(-1.0, 2.75, -4.0, 1.0, 3.0, -3.5, 0xd6ccb8, 'ashlar');
   // Clear +Z grand window (5.00m x 3.00m)
   clearM(-2.5, 0.25, 2.75, 2.5, 3.25, 3.25);
 }
@@ -330,7 +339,7 @@ function build(options = {}) {
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
-  const g = grid(dimX, dimY, dimZ, vs);
+  const g = new VoxelCraftGrid(dimX, dimY, dimZ, { voxelSizeMeters: vs, materialKeys: ['ashlar'] });
 
   const m = makeMeterHelpers(g, vs, dimX, dimY, dimZ);
 
@@ -338,18 +347,19 @@ function build(options = {}) {
     buildLod2Shell(m);
   } else {
     const pal = {
-      ashlarWall: paint('ashlar', 0xb8ad9b),
-      pierStone: paint('ashlar', 0x9c9180),
-      limestoneLight: paint('plaster', 0xd6ccb8),
-      plasterWall: paint('plaster', 0xcfc5b0),
-      graniteDark: paint('ashlar', 0x5c5852),
+      ashlarWall: paint('ashlar', 0xb8ad9b, { plane: 'xy', courseH: 4, blockW: 10 }),
+      pierStone: paint('ashlar', 0x9c9180, { plane: 'xy', courseH: 4, blockW: 8 }),
+      deckStone: paint('ashlar', 0xb6aa96, { plane: 'xz', blockW: 8, blockD: 8 }),
+      limestoneLight: paint('plaster', 0xd6ccb8, { plane: 'xy' }),
+      plasterWall: paint('plaster', 0xcfc5b0, { plane: 'xy' }),
+      graniteDark: paint('ashlar', 0x5c5852, { plane: 'xy', courseH: 3, blockW: 8 }),
 
-      floorSlate: paint('tile', 0x6b6d70),
-      floorTileWarm: paint('tile', 0xb09f84),
+      floorSlate: paint('tile', 0x6b6d70, { plane: 'xz' }),
+      floorTileWarm: paint('tile', 0xb09f84, { plane: 'xz' }),
 
-      oakParquet: paint('timber', 0xa67442),
-      walnutFloor: paint('timber', 0x7a4e2a),
-      walnutDark: paint('timber', 0x4b2c19),
+      oakParquet: paint('timber', 0xa67442, { plane: 'xz' }),
+      walnutFloor: paint('timber', 0x7a4e2a, { plane: 'xz' }),
+      walnutDark: paint('timber', 0x4b2c19, { plane: 'xy' }),
 
       velvetBurgundy: paint('silk', 0x7d2128),
       velvetEmerald: paint('silk', 0x245947),
@@ -367,7 +377,8 @@ function build(options = {}) {
     buildSittingParlor(m, pal, lod);
     buildWetZoneScreenAndVanity(m, pal);
     if (lod === 0) {
-      const frontRelief = wallFrame(g, 'front', 70);
+      const rawFront = wallFrame(g, 'front', 70);
+      const frontRelief = (u0, v0, d0, u1, v1, d1, col, mat) => rawFront(u0, v0, d0, u1, v1, d1, col, mat || 'ashlar');
       steppedPier(frontRelief, { center: 11, base: 4, spring: 22, half: 2, stone: pal.pierStone, trim: pal.limestoneLight });
       steppedPier(frontRelief, { center: 69, base: 4, spring: 22, half: 2, stone: pal.pierStone, trim: pal.limestoneLight });
     }

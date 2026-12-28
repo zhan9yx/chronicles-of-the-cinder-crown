@@ -173,25 +173,31 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
+function mpaint(kind, base, matKey = kind) {
+  const fn = paint(kind, base);
+  fn._matKey = matKey;
+  return fn;
+}
+
 const PAL = Object.freeze({
-  flagDark: paint('ashlar', 0x6d685f),
-  flagLight: paint('ashlar', 0x9a9283),
-  limestone: paint('ashlar', 0xb8afa0),
-  stoneWeathered: paint('ashlar', 0x8c8476),
-  sandstone: paint('ashlar', 0xc6ab84),
-  slate: paint('tile', 0x495664),
-  slateDark: paint('tile', 0x343e48),
-  oak: paint('timber', 0x5c3c28),
-  oakDark: paint('timber', 0x3e2719),
-  plank: paint('timber', 0x8d623f),
-  bronze: paint('metal', 0x4b8e7b),
-  brass: paint('metal', 0xc6983e),
-  iron: paint('metal', 0x453b38),
-  turf: paint('plaster', 0x3a6136),
-  mossMid: paint('plaster', 0x557f3d),
-  mossLight: paint('plaster', 0x76a145),
-  flowerGold: paint('plaster', 0xe6be46),
-  flowerViolet: paint('plaster', 0x9f7ec8),
+  flagDark: mpaint('ashlar', 0x6d685f, 'stone'),
+  flagLight: mpaint('ashlar', 0x9a9283, 'ashlar'),
+  limestone: mpaint('ashlar', 0xb8afa0, 'ashlar'),
+  stoneWeathered: mpaint('ashlar', 0x8c8476, 'stone'),
+  sandstone: mpaint('ashlar', 0xc6ab84, 'ashlar'),
+  slate: mpaint('tile', 0x495664, 'tile'),
+  slateDark: mpaint('tile', 0x343e48, 'tile'),
+  oak: mpaint('timber', 0x5c3c28, 'timber'),
+  oakDark: mpaint('timber', 0x3e2719, 'timber'),
+  plank: mpaint('timber', 0x8d623f, 'timber'),
+  bronze: mpaint('metal', 0x4b8e7b, 'brass'),
+  brass: mpaint('metal', 0xc6983e, 'brass'),
+  iron: mpaint('metal', 0x453b38, 'iron'),
+  turf: mpaint('plaster', 0x3a6136, 'foliage'),
+  mossMid: mpaint('plaster', 0x557f3d, 'foliage'),
+  mossLight: mpaint('plaster', 0x76a145, 'foliage'),
+  flowerGold: mpaint('plaster', 0xe6be46, 'foliage'),
+  flowerViolet: mpaint('plaster', 0x9f7ec8, 'foliage'),
   lanternGlow: 0xffc864,
   emberGlow: 0xff7b28,
 });
@@ -281,6 +287,22 @@ function drawIvyTendril(g, x0, y0, z0, dy, dxStep, dzStep, steps) {
 
 function buildVineBrokenBelfryVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
+  const hexMat = new Map([
+    [PAL.lanternGlow, 'emissive_rune'],
+    [PAL.emberGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
   const glassPanes = [];
   const clothParts = [];
 

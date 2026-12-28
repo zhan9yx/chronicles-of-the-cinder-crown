@@ -59,6 +59,7 @@ var _hydrator: RefCounted = null
 var _rust_hub_node: Node = null
 var _character_motion_node: Node = null
 var _living_society: Node = null
+var _owns_living_society: bool = false
 var _rpg_progression: Node = null
 var _node_subsystems: Dictionary = {} # key -> Node
 var _ref_subsystems: Dictionary = {} # key -> RefCounted
@@ -94,6 +95,9 @@ func _exit_tree() -> void:
 func rebind_context(seed_runtime: Node, hydrator: RefCounted) -> void:
 	_seed_runtime = seed_runtime
 	_hydrator = hydrator
+	var external_society: Node = _resolve_external_living_society()
+	if external_society != null and external_society != _living_society:
+		bind_living_society(external_society)
 	if _living_society != null and is_instance_valid(_living_society):
 		_living_society.call("bind_subsystem_hub", _rust_hub_node)
 	if _rpg_progression != null and is_instance_valid(_rpg_progression):
@@ -102,6 +106,48 @@ func rebind_context(seed_runtime: Node, hydrator: RefCounted) -> void:
 		var ns: Node = _node_subsystems["net_session"]
 		if is_instance_valid(ns) and ns.has_method("bind_runtime_node"):
 			ns.call("bind_runtime_node", _seed_runtime)
+
+
+func _resolve_external_living_society() -> Node:
+	var host: Node = get_parent()
+	if host == null or not is_instance_valid(host):
+		return null
+	if host.has_method("get_society_service"):
+		var soc_svc: Variant = host.call("get_society_service")
+		if soc_svc != null and soc_svc.has_method("get_living_society_v2"):
+			var candidate: Variant = soc_svc.call("get_living_society_v2")
+			if candidate is Node and is_instance_valid(candidate):
+				return candidate as Node
+	return null
+
+
+func bind_living_society(external_society: Node) -> bool:
+	if external_society == null or not is_instance_valid(external_society):
+		return false
+	if _living_society == external_society:
+		_owns_living_society = false
+		if _rust_hub_node != null and is_instance_valid(_rust_hub_node) and _living_society.has_method("bind_subsystem_hub"):
+			_living_society.call("bind_subsystem_hub", _rust_hub_node)
+		return true
+	if _owns_living_society and _living_society != null and is_instance_valid(_living_society):
+		if _living_society.has_method("cleanup"):
+			_living_society.call("cleanup")
+		if _living_society.get_parent() == self:
+			remove_child(_living_society)
+		_living_society.free()
+	_living_society = external_society
+	_owns_living_society = false
+	if _rust_hub_node != null and is_instance_valid(_rust_hub_node) and _living_society.has_method("bind_subsystem_hub"):
+		_living_society.call("bind_subsystem_hub", _rust_hub_node)
+	return true
+
+
+func owns_living_society() -> bool:
+	return _owns_living_society
+
+
+func is_living_society_shared() -> bool:
+	return _living_society != null and is_instance_valid(_living_society) and not _owns_living_society
 
 
 func _initialize_subsystems(seed_runtime: Node, hydrator: RefCounted) -> void:
@@ -134,15 +180,24 @@ func _initialize_subsystems(seed_runtime: Node, hydrator: RefCounted) -> void:
 			if _rust_hub_node != null and is_instance_valid(_rust_hub_node) and _character_motion_node.has_method("bind_subsystem_hub"):
 				_character_motion_node.call("bind_subsystem_hub", _rust_hub_node)
 
-	# 2. Attach Expanded Living Society v2 (26 living NPCs across all 6 districts)
-	var soc_script: Script = load(LIVING_SOCIETY_SCRIPT_PATH) as Script
-	if soc_script != null:
-		var soc_obj: Variant = soc_script.new()
-		if soc_obj is Node:
-			_living_society = soc_obj as Node
-			_living_society.name = "SeedLivingSocietyV2"
-			add_child(_living_society)
-			_living_society.call("initialize", _rust_hub_node, _hydrator)
+	# 2. Bind single authoritative Living Society v2 from WorldSocietyService when present;
+	#    otherwise create an owned instance for standalone SeedSubsystemHub usage.
+	var shared_society: Node = _resolve_external_living_society()
+	if shared_society != null:
+		_living_society = shared_society
+		_owns_living_society = false
+		if _rust_hub_node != null and is_instance_valid(_rust_hub_node) and _living_society.has_method("bind_subsystem_hub"):
+			_living_society.call("bind_subsystem_hub", _rust_hub_node)
+	else:
+		var soc_script: Script = load(LIVING_SOCIETY_SCRIPT_PATH) as Script
+		if soc_script != null:
+			var soc_obj: Variant = soc_script.new()
+			if soc_obj is Node:
+				_living_society = soc_obj as Node
+				_living_society.name = "SeedLivingSocietyV2"
+				_owns_living_society = true
+				add_child(_living_society)
+				_living_society.call("initialize", _rust_hub_node, _hydrator)
 
 	# 3. Attach Deepened RPG Progression v2
 	var rpg_script: Script = load(RPG_PROGRESSION_SCRIPT_PATH) as Script
@@ -214,7 +269,7 @@ func step_all(dt_s: float, time_of_day_hours: float = -1.0, weather_id: String =
 	if _rust_hub_node != null and is_instance_valid(_rust_hub_node) and _rust_hub_node.has_method("step_subsystems"):
 		var dt_subticks: int = maxi(0, int(round(dt_s * 720000000.0)))
 		out["rust_step"] = _rust_hub_node.call("step_subsystems", dt_subticks)
-	if _living_society != null and is_instance_valid(_living_society):
+	if _living_society != null and is_instance_valid(_living_society) and _owns_living_society:
 		out["society_step"] = _living_society.call("step_society", dt_s, time_of_day_hours, weather_id)
 	if _rpg_progression != null and is_instance_valid(_rpg_progression):
 		_rpg_progression.call("step_rpg", dt_s)
@@ -440,6 +495,7 @@ func get_activated_rust_module_count() -> int:
 
 
 func get_diagnostics() -> Dictionary:
+	var has_soc: bool = _living_society != null and is_instance_valid(_living_society)
 	return {
 		"attached": _is_attached,
 		"rust_hub_loaded": _rust_hub_node != null and is_instance_valid(_rust_hub_node),
@@ -447,7 +503,10 @@ func get_diagnostics() -> Dictionary:
 		"activated_rust_module_count": get_activated_rust_module_count(),
 		"activated_godot_script_count": _activated_godot_scripts.size(),
 		"activated_godot_scripts": _activated_godot_scripts.duplicate(),
-		"living_npc_count": int(_living_society.call("get_npc_count")) if (_living_society != null and is_instance_valid(_living_society)) else 0,
+		"living_npc_count": int(_living_society.call("get_npc_count")) if has_soc else 0,
+		"living_regional_npc_count": int(_living_society.call("get_regional_resident_count")) if (has_soc and _living_society.has_method("get_regional_resident_count")) else 0,
+		"living_society_shared": has_soc and not _owns_living_society,
+		"living_society_instance_id": _living_society.get_instance_id() if has_soc else 0,
 		"node_subsystem_count": _node_subsystems.size(),
 		"ref_subsystem_count": _ref_subsystems.size(),
 	}
@@ -473,7 +532,7 @@ func cleanup() -> void:
 		if ns is Node and is_instance_valid(ns) and ns.has_method("leave_session"):
 			ns.call("leave_session")
 
-	if _living_society != null and is_instance_valid(_living_society):
+	if _owns_living_society and _living_society != null and is_instance_valid(_living_society):
 		_living_society.call("cleanup")
 
 	for key in _node_subsystems.keys():
@@ -497,6 +556,7 @@ func cleanup() -> void:
 	_rust_hub_node = null
 	_character_motion_node = null
 	_living_society = null
+	_owns_living_society = false
 	_rpg_progression = null
 	_seed_runtime = null
 	_hydrator = null

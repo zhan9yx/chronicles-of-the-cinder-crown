@@ -280,6 +280,7 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.2,
   recovery: 0.5,
   anatomicalPreset: 'humanoid',
+  speciesId: 'humanoid_standard',
   bendSign: 1,
   attackStyle: 'tail_whip',
   intelligenceTier: 'High',
@@ -513,8 +514,9 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
   const look = normalizeLook(ctx.look);
   const rigCtx = { ...ctx, lodLevel };
   const { shadeBody, shadeHead, shadeTail, shadeLimb } = makeScaleShaders(look);
-  const isLord = look.rank === 'drakelord' || look.rank === 'pyroarch';
-  const hasCrownedHorns = look.form === 'crowned_horns' || isLord;
+  const isDrakelord = look.rank === 'drakelord';
+  const isPyroarch = look.rank === 'pyroarch';
+  const isCrownedHorns = look.form === 'crowned_horns';
 
   // Articulated draconic mouth with sharp fangs & ember tongue via oralSculpt
   const hinge = [0, 94, 12];
@@ -543,24 +545,45 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
-  const partWithMat = (name, parent, pivot, lo, hi, drawFn) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return model.bone(name, parent, pivot);
+      return model.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partWithMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'scale') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
-      const rod = (nodes, color) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, stepsPerSeg: 44 },
-      );
-      function loft(profile, start, end, shade) {
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
+      const rod = (nodes, color, matKey = defaultMat) => {
+        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color: typeof color === 'number' ? color : 0x5c191f, colorFn: fn, matKey: safeMat(matKey), stepsPerSeg: 44 },
+        );
+      };
+      function loft(profile, start, end, shade, matKey = defaultMat) {
+        const mk = safeMat(matKey);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
               const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
+              if (color != null) point(x, y, z, color, mk);
             }
           }
         }
@@ -599,11 +622,10 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 2. TORSO (towering broad-shouldered obsidian-crimson ribcage, molten-gold chest scutes, dorsal spines, y = 52..89)
-  part('torso', 'pelvis', [0, 54, 0], [-20, 50, -16], [20, 91, 15], (draw) => {
+  // 2. TORSO (towering broad-shouldered obsidian-crimson ribcage, molten-gold chest scutes, dorsal spines, y = 52..96)
+  partWithMat('torso', 'pelvis', [0, 54, 0], [-21, 50, -18], [21, 96, 16], (draw) => {
     for (let y = 52; y <= 88; y++) {
       const t = (y - 52) / 36;
-      // Broad heroic V-taper dragonkin chest
       const rx = 11.8 + 6.8 * Math.pow(t, 0.72) * (1 - 0.14 * Math.max(0, t - 0.8) * 5);
       const rz = 9.2 + 3.4 * Math.sin(t * Math.PI * 0.85);
       const zShift = t * 1.8;
@@ -614,24 +636,57 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           if (d <= 1.0) {
             const ny = (y - 70) / 18;
             const nx = x / Math.max(1, rx);
-            draw.point(x, y, z, shadeBody(x, y, z, ny, nx));
+            const col = shadeBody(x, y, z, ny, nx);
+            const isEmber = col === PAL.emberCore || col === PAL.emberGlow;
+            draw.point(x, y, z, col, isEmber ? 'emissive_rune' : 'scale');
           }
         }
       }
     }
     // Heavy molten-gold collarbone gorget & obsidian ridge plates
+    const gorgetMat = isDrakelord || isPyroarch ? 'gold' : 'scale';
     for (let x = -13; x <= 13; x++) {
       const yArch = Math.round(85 - Math.abs(x) * 0.25);
       for (let dy = -1; dy <= 1; dy++) {
-        draw.point(x, yArch + dy, 9, Math.abs(x) <= 2 ? PAL.emberCore : bellyGoldPaint(x, yArch + dy, 9));
-        draw.point(x, yArch + dy, 10, Math.abs(x) <= 1 ? PAL.emberGlow : bellyBrassPaint(x, yArch + dy, 10));
+        const isCore = Math.abs(x) <= 2;
+        draw.point(x, yArch + dy, 9, isCore ? PAL.emberCore : bellyGoldPaint(x, yArch + dy, 9), isCore ? 'emissive_rune' : gorgetMat);
+        draw.point(x, yArch + dy, 10, Math.abs(x) <= 1 ? PAL.emberGlow : bellyBrassPaint(x, yArch + dy, 10), Math.abs(x) <= 1 ? 'emissive_rune' : gorgetMat);
       }
     }
     // Dorsal volcanic vertebral spines down the back (z = -11..-15)
     for (const sy of [60, 68, 76, 84]) {
       drawDragonSpineRidge(draw, 0, sy, -11, 2, -4, PAL.hornDark, PAL.emberGlow);
     }
-  });
+    if (isDrakelord) {
+      // Drakelord gilded chest war-crest & elevated gilded nape-shield collar
+      for (let x = -11; x <= 11; x++) {
+        for (let y = 71; y <= 76; y++) {
+          if (Math.abs(x) + Math.abs(y - 73.5) <= 6) {
+            draw.point(x, y, 13, Math.abs(x) <= 2 ? PAL.emberGlow : bellyGoldPaint(x, y, 13), Math.abs(x) <= 2 ? 'emissive_rune' : 'gold');
+          }
+        }
+      }
+      for (const s of [-1, 1]) {
+        draw.rod([[s * 9, 86, -8, 1.8], [s * 13, 93, -11, 1.3]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
+      }
+    } else if (isPyroarch) {
+      // Pyroarch blazing volcanic chest furnace & soaring back magma-vent solar plumes
+      for (let x = -5; x <= 5; x++) {
+        for (let y = 68; y <= 79; y++) {
+          const r = Math.hypot(x / 4.8, (y - 73.5) / 5.4);
+          if (r <= 1.0) {
+            draw.point(x, y, 13, r < 0.55 ? PAL.emberCore : PAL.emberGlow, 'emissive_rune');
+            if (r < 0.7) draw.point(x, y, 14, PAL.emberCore, 'emissive_rune');
+          }
+        }
+      }
+      for (const s of [-1, 1]) {
+        // Volcanic obsidian magma-stacks & blazing ember jets rising behind shoulders
+        draw.rod([[s * 9, 83, -10, 2.4], [s * 14, 90, -14, 1.9]], (x, y, z) => scaleObsidianPaint(x, y, z), 'scale');
+        draw.rod([[s * 14, 90, -14, 1.8], [s * 17, 95, -16, 1.1]], () => PAL.emberCore, 'emissive_rune');
+      }
+    }
+  }, 'scale');
 
   // 3. NECK_0 (muscular scaled dragon neck with glowing ember throat ridges, z = 0..11)
   part('neck_0', 'torso', [0, 86, 2], [-9, 80, neck0Plug.from - 2], [9, 101, 14], (draw) => {
@@ -641,14 +696,12 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
     drawDragonSpineRidge(draw, 0, 91, -4, 3, -3, PAL.hornDark, PAL.hornTip);
   });
 
-  // 4. HEAD (fierce dragonkin skull, towering forked crown dragon horns, glowing volcanic eyes, oralSculpt upper jaw)
-  partWithMat('head', 'neck_0', [0, 96, 8], [-18, 82, -16], [18, 122, 36], (draw) => {
-    // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-6.6, 94.5, 10.0, 4.4], [6.6, 94.5, 10.0, 4.4]], () => scaleCrimsonDeepPaint(0, 94, 10));
+  // 4. HEAD (fierce dragonkin skull, rank/form-distinct crown dragon horns, glowing volcanic eyes, oralSculpt upper jaw)
+  partWithMat('head', 'neck_0', [0, 96, 8], [-20, 82, -16], [20, 128, 36], (draw) => {
+    draw.rod([[-6.6, 94.5, 10.0, 4.4], [6.6, 94.5, 10.0, 4.4]], () => scaleCrimsonDeepPaint(0, 94, 10), 'scale');
     headPlug.draw(draw.loft, () => scaleCrimsonDeepPaint(0, 96, 8));
     draw.loft(HEAD_PROFILE, 4, 34, mouth.upper);
 
-    // Fierce glowing volcanic slit-pupil eyes ('eye_cornea') framed by 'eyelid_skin' orbital rim
     for (const s of [-1, 1]) {
       const ex = s * 7;
       for (const ez of [13, 14, 15, 16]) {
@@ -664,7 +717,6 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(ex, 99, 14, PAL.eyeSlit, 'eye_cornea');
       draw.point(ex, 99, 15, PAL.eyeEmber, 'eye_cornea');
     }
-    // Mirror-symmetric lodStep:2-aligned amber eye read in +Z and 3/4 views
     for (const [x0, x1] of [[-8, -7], [6, 7]]) {
       for (let x = x0; x <= x1; x++) {
         for (let z = 14; z <= 16; z++) {
@@ -675,7 +727,6 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
       }
     }
     for (const s of [-1, 1]) {
-      // Heavy sweeping obsidian brow horn-ridge
       draw.rod(
         [
           [s * 5.0, 101.0, 17.0, 1.5],
@@ -683,8 +734,8 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 7.5, 102.0, 9.0, 1.6],
         ],
         (x, y, z) => scaleObsidianPaint(x, y, z),
+        'scale',
       );
-      // Towering forked crown dragon horns sweeping backward & skyward (y = 102..119)
       draw.rod(
         [
           [s * 4.5, 102.5, 8.0, 2.2],
@@ -693,8 +744,8 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 14.5, 119.5, -10.5, 1.0],
         ],
         (x, y, z) => (y > 115 ? PAL.hornTip : y > 109 ? hornBonePaint(x, y, z) : PAL.hornDark),
+        'scale',
       );
-      // Upper crown fork tine for elite drakelord silhouette
       draw.rod(
         [
           [s * 9.5, 109.0, 0.0, 1.4],
@@ -702,8 +753,8 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 13.5, 120.0, 4.0, 0.8],
         ],
         (x, y) => (y >= 117 ? PAL.hornTip : PAL.hornMid),
+        'scale',
       );
-      // Secondary lower cheek-frill horn swept backward
       draw.rod(
         [
           [s * 7.2, 95.0, 7.0, 1.5],
@@ -711,14 +762,40 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 13.0, 96.5, -3.5, 0.8],
         ],
         (x, y, z) => (z < 0 ? PAL.hornTip : PAL.hornDark),
+        'scale',
       );
-      if (hasCrownedHorns) {
-        // Molten-gold drakelord horn rings
-        draw.point(s * 7, 106, 4, bellyGoldPaint(s * 7, 106, 4));
-        draw.point(s * 8, 107, 3, bellyGoldPaint(s * 8, 107, 3));
+      if (isDrakelord) {
+        // Drakelord forged golden war-crest outer horn tines & plated brow spurs
+        draw.rod([[s * 10, 110, -2, 1.4], [s * 16, 116, -6, 1.0], [s * 18, 122, -9, 0.8]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
+      } else if (isPyroarch) {
+        // Pyroarch blazing solar-ember third horn fork & magma flame crown halo
+        draw.rod([[s * 11, 112, -2, 1.5], [s * 16, 121, 1, 1.1], [s * 17, 126, 3, 0.8]], () => PAL.emberCore, 'emissive_rune');
+        draw.rod([[s * 6, 104, 10, 1.2], [s * 11, 109, 13, 0.9]], () => PAL.emberGlow, 'emissive_rune');
+      }
+      if (isCrownedHorns) {
+        // Crowned Horns form: molten-gold royal forehead diadem & twin forward brow crown spikes
+        draw.rod([[s * 1, 103, 15, 1.3], [s * 6, 104, 13, 1.2]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
+        draw.rod([[s * 5, 104, 13, 1.2], [s * 8, 111, 15, 0.8]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
       }
     }
-    // Central obsidian nasal ridge & crown crest
+    if (isPyroarch) {
+      // Blazing Pyroarch volcanic halo arc welded solidly into both blazing solar horn forks
+      draw.rod(
+        [
+          [-15, 119, 1, 1.3],
+          [-9, 123, 0, 1.2],
+          [0, 125, 0, 1.3],
+          [9, 123, 0, 1.2],
+          [15, 119, 1, 1.3],
+        ],
+        (x, y) => (Math.abs(x) <= 5 || y >= 124 ? PAL.emberCore : PAL.emberGlow),
+        'emissive_rune',
+      );
+    }
+    if (isCrownedHorns) {
+      // Central molten-gold diadem spire on forehead
+      draw.rod([[0, 103, 15, 1.4], [0, 111, 16, 0.9]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
+    }
     draw.rod(
       [
         [0, 103.5, 9.0, 1.5],
@@ -726,8 +803,9 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
         [0, 104.5, -1.0, 1.1],
       ],
       () => PAL.hornDark,
+      'scale',
     );
-  });
+  }, 'scale');
 
   // 5. JAW (articulated draconic lower jaw with sharp fangs & ember tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 81, 8], [9, 98, 33], (draw) => {
@@ -744,8 +822,7 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
   for (const [side, s] of [['L', -1], ['R', 1]]) {
     const xLo = s < 0 ? -24 : 5;
     const xHi = s < 0 ? -5 : 24;
-    part(`wing_${side}`, 'torso', [s * 8, 76, -8], [xLo, 46, -34], [xHi, 102, -4], (draw) => {
-      // Solid shoulder-blade wing socket plug embedded cleanly into upper back
+    partWithMat(`wing_${side}`, 'torso', [s * 8, 76, -8], [xLo, 46, -34], [xHi, 106, -4], (draw) => {
       draw.rod(
         [
           [s * 7.5, 76.0, -7.5, 3.2],
@@ -754,16 +831,16 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 17.5, 99.0, -26.0, 1.6],
         ],
         (x, y, z) => scaleObsidianPaint(x, y, z),
+        'scale',
       );
-      // Prominent golden-ivory wing-wrist claw hook at the folded wing apex
       draw.rod(
         [
           [s * 15.0, 96.0, -21.5, 1.5],
-          [s * 16.0, 100.5, -18.5, 1.1],
+          [s * 16.0, isPyroarch ? 104.5 : 100.5, -18.5, 1.1],
         ],
-        () => PAL.hornTip,
+        () => (isPyroarch ? PAL.emberCore : PAL.hornTip),
+        isPyroarch ? 'emissive_rune' : 'scale',
       );
-      // Secondary folded wing finger strut sweeping downward along `-Z`
       draw.rod(
         [
           [s * 14.5, 94.0, -21.0, 2.0],
@@ -771,8 +848,8 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 20.5, 60.0, -31.5, 1.4],
         ],
         (x, y, z) => scaleObsidianPaint(x, y, z),
+        'scale',
       );
-      // Inner lower wing finger strut anchoring folded membrane back toward lower back
       draw.rod(
         [
           [s * 14.0, 90.0, -20.0, 1.7],
@@ -780,11 +857,11 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           [s * 13.5, 54.0, -25.0, 1.2],
         ],
         (x, y, z) => scaleCrimsonDeepPaint(x, y, z),
+        'scale',
       );
 
-      // Solid 3-voxel thick folded draconic wing membrane oriented along `-Z` with glowing ember veins
       for (let i = 0; i <= 26; i++) {
-        const u = i / 26; // 0 = upper apex near wrist, 1 = lower trailing edge
+        const u = i / 26;
         const yTop = 95 - u * 41;
         const xOuter = s * (14.5 + u * 5.8);
         const zOuter = -21.0 - u * 10.2;
@@ -796,15 +873,14 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
           const px = Math.round(xInner + (xOuter - xInner) * v);
           const py = Math.round(yTop - Math.sin(v * Math.PI) * 2.5);
           const pz = Math.round(zInner + (zOuter - zInner) * v);
-          const isVein = (i % 6 === 0 && v > 0.15 && v < 0.88) || (j === 5 && i > 4 && i < 22);
-          const col = isVein ? PAL.emberGlow : wingMembranePaint(px, py, pz);
-          // 2-3 voxel solid thickness in X/Z so wing is never a paper-thin sheet
-          draw.point(px, py, pz, col);
-          draw.point(px, py, pz + 1, isVein ? PAL.emberDeep : wingMembranePaint(px, py, pz + 1));
-          draw.point(px - s, py, pz, wingMembranePaint(px - s, py, pz));
+          const isVein = (i % (isPyroarch ? 4 : 6) === 0 && v > 0.15 && v < 0.88) || (j === 5 && i > 4 && i < 22);
+          const col = isVein ? (isPyroarch ? PAL.emberCore : PAL.emberGlow) : wingMembranePaint(px, py, pz);
+          draw.point(px, py, pz, col, isVein && isPyroarch ? 'emissive_rune' : 'scale');
+          draw.point(px, py, pz + 1, isVein ? PAL.emberDeep : wingMembranePaint(px, py, pz + 1), 'scale');
+          draw.point(px - s, py, pz, wingMembranePaint(px - s, py, pz), 'scale');
         }
       }
-    });
+    }, 'scale');
   }
 
   // 8-10. STRONG 3-SEGMENT SPINED DRAGON TAIL (`tail_0` -> `tail_1` -> `tail_2`)
@@ -859,13 +935,13 @@ function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
         ],
         (x, y, z) => (y >= 83 ? bellyGoldPaint(x, y, z) : scaleObsidianPaint(x, y, z)),
       );
-      // Upward shoulder ridge spike
+      // Upward shoulder ridge spike (reinforced on drakelord, blazing magma crest on pyroarch)
       draw.rod(
         [
           [s * 23.5, 83.5, 1.0, 1.8],
-          [s * 27.5, 88.5, 0.0, 1.0],
+          [s * 27.5, isDrakelord || isPyroarch ? 91.5 : 88.5, 0.0, 1.0],
         ],
-        () => PAL.hornTip,
+        () => (isPyroarch ? PAL.emberCore : isDrakelord ? bellyGoldPaint(s * 25, 88, 0) : PAL.hornTip),
       );
     });
 

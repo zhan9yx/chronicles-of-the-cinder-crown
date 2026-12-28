@@ -14,8 +14,8 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { drape, finish, grid, strand, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { drape, finish, strand, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const VS = 1 / 16;
 const GRADE = 14;
@@ -24,7 +24,7 @@ const ORIGIN_Y = -(GRADE * VS);
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
 const MAT_RUNE = 'emissive_rune';
-const MAT_ROTOR = 'granary_rotor';
+const MAT_ROTOR = 'plank';
 
 const PLAN_BOUNDS = Object.freeze([14, 146, 28, 146]);
 const PLATE_Y = 110;
@@ -63,32 +63,43 @@ function roofBand(baseHex, altHex = null) {
   };
 }
 
+function tagBrush(fn, semanticMat) {
+  if (typeof fn === 'function') fn._semanticMat = semanticMat;
+  return fn;
+}
+
 function makePalette() {
   return {
-    plinth: stoneBand(0x5a554d, 0x4b463f),
-    wainscot: stoneBand(0x7c7366, 0x6b6357),
-    quoin: stoneBand(0x9a8f7e, 0xa89d8b),
-    trim: stoneBand(0xc8bba3, 0xb5a78e),
-    wall: stoneBand(0xe6dcc6, 0xd8cdb5),
-    wallAlt: stoneBand(0xd6cab2, 0xc4b79e),
-    timber: timberBand(0x4e3522),
-    timberDark: timberBand(0x3b2718),
-    plank: timberBand(0x946b42),
-    plankWear: timberBand(0xa88258),
-    floor1: timberBand(0x7c5736),
-    floor2: timberBand(0x88613d),
-    roof: roofBand(0xa64e34, 0x873d27),
-    roofAlt: roofBand(0x843b25, 0x6e301d),
-    shutter: timberBand(0x395c4e),
-    louver: timberBand(0x63452c),
-    brick: stoneBand(0x8c4937, 0x753c2d),
-    cobble: stoneBand(0x6b655c, 0x5c564e),
-    cobbleWear: stoneBand(0x837b6f, 0x746c61),
-    iron: timberBand(0x363c45),
-    brass: timberBand(0xc69844),
-    silkA: timberBand(0xb85233),
-    silkB: timberBand(0xf0d699),
+    plinth: tagBrush(stoneBand(0x5a554d, 0x4b463f), 'stone'),
+    wainscot: tagBrush(stoneBand(0x7c7366, 0x6b6357), 'ashlar'),
+    quoin: tagBrush(stoneBand(0x9a8f7e, 0xa89d8b), 'ashlar'),
+    trim: tagBrush(stoneBand(0xc8bba3, 0xb5a78e), 'ashlar'),
+    wall: tagBrush(stoneBand(0xe6dcc6, 0xd8cdb5), 'plaster'),
+    wallAlt: tagBrush(stoneBand(0xd6cab2, 0xc4b79e), 'plaster'),
+    timber: tagBrush(timberBand(0x4e3522), 'timber'),
+    timberDark: tagBrush(timberBand(0x3b2718), 'timber'),
+    plank: tagBrush(timberBand(0x946b42), 'timber'),
+    plankWear: tagBrush(timberBand(0xa88258), 'timber'),
+    floor1: tagBrush(timberBand(0x7c5736), 'timber'),
+    floor2: tagBrush(timberBand(0x88613d), 'timber'),
+    roof: tagBrush(roofBand(0xa64e34, 0x873d27), 'tile'),
+    roofAlt: tagBrush(roofBand(0x843b25, 0x6e301d), 'tile'),
+    shutter: tagBrush(timberBand(0x395c4e), 'timber'),
+    louver: tagBrush(timberBand(0x63452c), 'timber'),
+    brick: tagBrush(stoneBand(0x8c4937, 0x753c2d), 'ashlar'),
+    cobble: tagBrush(stoneBand(0x6b655c, 0x5c564e), 'stone'),
+    cobbleWear: tagBrush(stoneBand(0x837b6f, 0x746c61), 'stone'),
+    iron: tagBrush(timberBand(0x363c45), 'forged_metal'),
+    brass: tagBrush(timberBand(0xc69844), 'brass'),
+    silkA: tagBrush(timberBand(0xb85233), 'silk'),
+    silkB: tagBrush(timberBand(0xf0d699), 'silk'),
   };
+}
+
+function resolveSemanticMat(colFn, mat) {
+  if (typeof mat === 'string' && mat.length > 0) return mat;
+  if (typeof colFn === 'function' && colFn._semanticMat) return colFn._semanticMat;
+  return 'ashlar';
 }
 
 function fillSpanX(g, x0, x1, y, z, colFn, mat = 1) {
@@ -96,8 +107,9 @@ function fillSpanX(g, x0, x1, y, z, colFn, mat = 1) {
   const hi = Math.min(g.dimX - 1, x1);
   if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
   const isFn = typeof colFn === 'function';
+  const resolvedMat = resolveSemanticMat(colFn, mat);
   for (let x = lo; x <= hi; x += 1) {
-    g.set(x, y, z, isFn ? colFn(x, y, z) : colFn, mat);
+    g.set(x, y, z, isFn ? colFn(x, y, z) : colFn, resolvedMat);
   }
 }
 
@@ -159,15 +171,17 @@ function sculptGableRoof(g, { x0, x1, z0, z1, plate, rise, over = 5, cover, wall
         z <= z1 &&
         Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
       if (edge) {
+        const wallMat = resolveSemanticMat(wall, 'plaster');
         for (let y = Math.min(plate - 2, low); y <= Math.max(plate + 1, low); y += 1) {
-          g.set(x, y, z, wall(x, y, z));
+          g.set(x, y, z, wall(x, y, z), wallMat);
         }
         (g.roofSeams ??= []).push([x, z, plate, h]);
       }
       const isBarge = x <= x0 - over + 1 || x >= x1 + over - 1;
       const colFn = isBarge ? timber : cover;
+      const roofMat = resolveSemanticMat(colFn, isBarge ? 'timber' : 'tile');
       for (let y = low; y <= h; y += 1) {
-        g.set(x, y, z, colFn(x, y, z));
+        g.set(x, y, z, colFn(x, y, z), roofMat);
       }
     }
   }
@@ -404,7 +418,7 @@ function computeOccupiedBounds(g) {
 }
 
 function _buildRoomKitBase(id = 'c9_blp_windmill_granary_estate', ctx = {}) {
-  const g = grid(252, 224, 184, VS);
+  const g = new VoxelCraftGrid(252, 224, 184, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
   const m = makePalette();
   const isDistant = Number(ctx.lodLevel) >= 1;
 
@@ -1104,38 +1118,6 @@ function _buildRoomKitBase(id = 'c9_blp_windmill_granary_estate', ctx = {}) {
   };
 
 
-  // Remap any default matte_voxel cells to canonical semantic material keys (zero matte_voxel)
-  const _matteId = g?._matIndexByKey?.get('matte_voxel');
-  if (_matteId && g?.cells) {
-    const _getMat = (k) => {
-      if (!g._matIndexByKey.has(k)) {
-        g.materialKeys.push(k);
-        g._matIndexByKey.set(k, g.materialKeys.length);
-      }
-      return g._matIndexByKey.get(k);
-    };
-    const _ashlarId = _getMat('ashlar');
-    const _plasterId = _getMat('plaster');
-    const _timberId = _getMat('timber');
-    const _tileId = _getMat('tile');
-    const _foliageId = _getMat('foliage');
-    const _stoneId = _getMat('stone');
-    for (let i = 0; i < g.cells.length; i += 1) {
-      const cell = g.cells[i];
-      if (!cell || ((cell >>> 24) & 0xff) !== _matteId) continue;
-      const rgb = cell & 0xffffff;
-      const r = (rgb >> 16) & 255;
-      const gr = (rgb >> 8) & 255;
-      const b = rgb & 255;
-      let nextMat = _ashlarId;
-      if (gr > r + 14 && gr > b + 10) nextMat = _foliageId;
-      else if (r > 195 && gr > 180 && b > 150) nextMat = _plasterId;
-      else if (r > gr + 24 && gr > b + 12) nextMat = _timberId;
-      else if (r > gr + 28 && r > b + 28) nextMat = _tileId;
-      else if (r < 115 && gr < 115 && b < 120) nextMat = _stoneId;
-      g.cells[i] = ((nextMat << 24) | rgb) >>> 0;
-    }
-  }
   const h = finish(id, g, ctx, {
     interiorMeta,
     interiorMode: 'procedural',

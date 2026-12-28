@@ -23,7 +23,8 @@ import {
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { grid, paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const ASSET_ID = 'c11_trp_interfloor_beacon_save_pillar';
 export const entryId = ASSET_ID;
@@ -126,7 +127,7 @@ function buildOctagonalBasaltPlinth(g, pal) {
           const col = y === 0
             ? pal.basaltDeep(gx, y, gz)
             : (isSeam ? pal.basaltSeam(gx, y, gz) : (isOuterBevel ? pal.basaltEdge(gx, y, gz) : pal.basaltMain(gx, y, gz)));
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'stone');
         }
       }
     }
@@ -181,7 +182,7 @@ function buildOctagonalShaftAndNameplate(g, pal) {
           const col = isBlockLine
             ? pal.basaltSeam(gx, y, gz)
             : (onSkin && (ax + az) >= octLim - 1.0 ? pal.basaltEdge(gx, y, gz) : pal.basaltMain(gx, y, gz));
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'ashlar');
         }
       }
     }
@@ -236,7 +237,7 @@ function buildBronzeLanternAndCrystalCore(g, pal) {
           y,
           gz,
           isBronzeDeck ? (y === 50 ? pal.bronzeBright(gx, y, gz) : pal.bronzeMain(gx, y, gz)) : pal.basaltEdge(gx, y, gz),
-          isBronzeDeck ? 'metallic_forged' : 'matte_voxel',
+          isBronzeDeck ? 'metallic_forged' : 'ashlar',
         );
       }
     }
@@ -331,7 +332,7 @@ export function build(id = ASSET_ID, ctx = {}) {
     id = ASSET_ID;
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
-  const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['stone'] });
 
   const pal = {
     basaltDeep: paint('ashlar', 0x24282e),
@@ -428,7 +429,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['stone', 'ashlar', 'metallic_forged', 'emissive_glow', 'translucent_crystal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

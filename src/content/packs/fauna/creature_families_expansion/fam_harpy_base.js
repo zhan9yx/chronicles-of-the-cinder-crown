@@ -28,7 +28,8 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -50,7 +51,7 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
       eyelidHex: '#4a3c30',
     },
     mouth: {
-      bone: 'head',
+      bone: 'jaw',
       lipHex: '#a85a52',
       backingHex: '#2b1a16',
     },
@@ -313,6 +314,7 @@ function makeLimits() {
     torso: jointLimits('torso', false, { rx: [-0.32, 0.36], ry: [-0.42, 0.42], rz: [-0.26, 0.26], bend: 0.48 }),
     neck: jointLimits('neck', false, { rx: [-0.42, 0.46], ry: [-0.54, 0.54], rz: [-0.26, 0.26], bend: 0.58 }),
     head: jointLimits('head', false, { rx: [-0.44, 0.48], ry: [-0.62, 0.62], rz: [-0.28, 0.28], bend: 0.66 }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.58], ry: [0, 0], rz: [0, 0], bend: 0.60 }),
     ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.40 }),
     ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.28], ry: [-0.32, 0.32], rz: [-0.34, 0.34], bend: 0.40 }),
     wing_L_upper: jointLimits('wing_L_upper', false, { rx: [-0.72, 0.72], ry: [-0.60, 0.60], rz: [-0.95, 0.70], bend: 0.85 }),
@@ -351,16 +353,19 @@ function makeMotionFit() {
 
 export const MOTION_FIT = Object.freeze(makeMotionFit());
 
-const ORAL_META = Object.freeze({
-  back: 4,
-  tip: 10,
-  lipY: 110,
-  throat: 0x3b2220,
+const HARPY_HEAD_SECTIONS = Object.freeze([
+  [-6, 115.5, 4.2, 5.2],
+  [-2, 115.5, 6.8, 8.8],
+  [2, 115.5, 7.4, 9.6],
+  [6, 115.2, 6.4, 8.8],
+  [10, 114.6, 4.2, 6.4],
+]);
+const HARPY_JAW_HINGE = Object.freeze([0, 108, -2]);
+const HARPY_LIP_FN = (z) => 110.2 - (z + 2) * 0.04;
+const ORAL_PAL = Object.freeze({
   palate: 0x7c363e,
   tongue: 0xc8646c,
   gum: 0x863a42,
-  teeth: 0xf4eee4,
-  baleen: false,
 });
 
 function buildHarpyRig(id, ctx = {}) {
@@ -407,6 +412,18 @@ function buildHarpyRig(id, ctx = {}) {
     return pat > 0.62 ? pal.verdigris(qx(x), qy(y), qx(z)) : pal.copperLoot(qx(x), qy(y), qx(z));
   };
 
+  const headProfile = axialProfile(HARPY_HEAD_SECTIONS);
+  const mouth = oralSculpt(headProfile, {
+    hinge: HARPY_JAW_HINGE,
+    lip: HARPY_LIP_FN,
+    tip: 10,
+    baleen: false,
+    skin: (x, y, z, v, u) => skinShade(x, y, z, u, v),
+    gum: ORAL_PAL.gum,
+    palate: ORAL_PAL.palate,
+    tongue: ORAL_PAL.tongue,
+  });
+
   const limits = makeLimits();
   const motionFit = makeMotionFit();
 
@@ -417,7 +434,7 @@ function buildHarpyRig(id, ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: ORAL_META,
+      oral: mouth.meta,
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -505,7 +522,22 @@ function buildHarpyRig(id, ctx = {}) {
           }
         }
       };
-      drawFn({ point, clear, sweepY, rod });
+      const loft = (profile, start, end, shade, defaultMat = 'skin_living') => {
+        const safeDefault = typeof defaultMat === 'string' ? defaultMat : 'skin_living';
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (res == null) continue;
+              if (typeof res === 'object') point(x, y, z, res.color, res.mat);
+              else point(x, y, z, res, safeDefault);
+            }
+          }
+        }
+      };
+      drawFn({ point, clear, sweepY, rod, loft });
     });
   };
 
@@ -662,11 +694,11 @@ function buildHarpyRig(id, ctx = {}) {
       const cx = Math.round(Math.cos(rad) * 6.4);
       const cz = Math.round(0.6 + Math.sin(rad) * 5.6);
       if (cz < -4) continue;
-      point(cx, 96, cz, copperShade(cx, 96, cz), 'brass');
-      point(cx, 95, cz, copperShade(cx, 95, cz), 'brass');
+      point(cx, 96, cz, copperShade(cx, 96, cz), 'feather');
+      point(cx, 95, cz, copperShade(cx, 95, cz), 'feather');
       if (isMatriarch && cz >= 4 && Math.abs(cx) <= 3) {
-        point(cx, 94, cz + 1, copperShade(cx, 94, cz + 1), 'brass');
-        point(cx, 93, cz + 1, copperShade(cx, 93, cz + 1), 'brass');
+        point(cx, 94, cz + 1, copperShade(cx, 94, cz + 1), 'feather');
+        point(cx, 93, cz + 1, copperShade(cx, 93, cz + 1), 'feather');
       }
     }
     // Feathered epaulette tufts bridging into wing shoulders
@@ -678,24 +710,31 @@ function buildHarpyRig(id, ctx = {}) {
     }
   });
 
-  // 4. NECK ([0, 99, 1]): Slender feminine bronze neck with layered feathered nape
+  // 4. NECK ([0, 99, 1]): Slender feminine bronze neck with layered feathered nape (single material bucket)
   partMat('neck', 'torso', [0, 99, 1], [-6, 96, -7], [6, 109, 7], ({ sweepY }) => {
     sweepY([
       [97, 0, 0.5, 4.6, 4.1, 4.6],
       [102, 0, 1.0, 3.9, 3.7, 4.2],
       [107, 0, 1.4, 3.9, 3.8, 4.1],
     ], 97, 107, (x, y, z, u, v) => {
-      if (z <= -1) return { color: plumeShade(x, y, z, -0.35), mat: 'feather' };
+      if (z <= -1) return { color: plumeShade(x, y, z, -0.35), mat: 'skin_living' };
       return { color: skinShade(x, y, z, u, v), mat: 'skin_living' };
     }, { pow: 2.05 });
   });
 
-  // 5. HEAD ([0, 106, 2]): Rev C3 feminine harpy face, mirror-symmetric LOD0/LOD1 Option B
-  // golden raptor eyes, windswept feather-hair & dramatic swept raptor crest!
+  // 5. HEAD ([0, 106, 2]): Rev C3 feminine harpy face, real oralSculpt upper cavity,
+  // mirror-symmetric LOD0/LOD1 Option B golden raptor eyes, windswept feather-hair & crest!
   // ALL-EVEN lo = [-14, 102, -16] guarantees exact downsample(2) supercell parity!
-  partMat('head', 'neck', [0, 106, 2], [-14, 102, -16], [14, 132, 14], ({ point, clear, rod }) => {
+  partMat('head', 'neck', [0, 106, 2], [-14, 102, -16], [14, 132, 14], ({ point, clear, rod, loft }) => {
     const cy = 115.5;
     const cz = 2.0;
+
+    // Seed continuous oralSculpt upper skull & throat cavity via headProfile
+    loft(headProfile, -6, 10, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return { color: c, mat: 'skin_living' };
+    }, 'skin_living');
 
     // Dual-exponent Rev C3 feminine facial skull (expFront = 3.55 crisp facial planes, expBack = 2.05 cranium)
     for (let y = 105; y <= 125; y += 1) {
@@ -717,6 +756,8 @@ function buildHarpyRig(id, ctx = {}) {
         for (let x = Math.floor(-rx - 1); x <= Math.ceil(rx + 1); x += 1) {
           const nx = Math.abs(x) / Math.max(0.4, rx);
           if (nx ** pExp + nz ** pExp > 1.0) continue;
+          // Leave articulated lower jaw & interior mouth cavity clear forward of z = 4
+          if (z >= 4 && y < 110 && Math.abs(x) <= 5) continue;
 
           // Wild swept feather-hair crown & framing temple cheek-plumes (kept >= +2 vox above brow!)
           const isBackHair = z <= 0 && y >= 109;
@@ -735,13 +776,40 @@ function buildHarpyRig(id, ctx = {}) {
       }
     }
 
+    // Sealed interior throat bulkhead (z = -2..3) & vaulted upper palate cavity (z = 4..9)
+    // Keeps 0 see-through leaks, >= 0.85 palate roof relief sigma, and crisp open-jaw aperture!
+    for (let z = -2; z <= 3; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        for (let y = 105; y <= 111; y += 1) {
+          point(x, y, z, mouth.meta.throat, 'skin_living');
+        }
+      }
+    }
+    for (let z = 4; z <= 9; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = z <= 8 ? (ax === 0 ? 113 : ax === 1 ? 112 : ax === 2 ? 110 : 110) : 110;
+        for (let y = 104; y < roofY; y += 1) clear(x, y, z);
+        if (z <= 8 && ax <= 2) {
+          point(x, roofY, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum, 'skin_living');
+        }
+      }
+    }
+    // Keep front-lower aperture clear at z = 9..10 below upper lip (articulated jaw closes it in bind pose)
+    for (let x = -3; x <= 3; x += 1) {
+      for (let y = 104; y <= 109; y += 1) {
+        clear(x, y, 9);
+        clear(x, y, 10);
+      }
+    }
+
     // Sculpted delicate aquiline nose bridge & tip at z = 10..11
     point(0, 116, 10, pal.skinBronze(0, 116, 10), 'skin_living');
     point(0, 115, 10, pal.skinBronze(0, 115, 10), 'skin_living');
     point(0, 114, 11, pal.skinBronze(0, 114, 11), 'skin_living');
     point(0, 113, 11, pal.skinWarm(0, 113, 11), 'skin_living');
 
-    // Refined 1-vox fierce rose lips STRICTLY on y_even = 110 with 2 clean bronze skin rows below (108..109) -> ZERO LOD1 chin bleed!
+    // Refined 1-vox fierce rose upper lip STRICTLY on y_even = 110 (lower chin lives on jaw!)
     point(-2, 110, 9, pal.lipShade, 'skin_living');
     point(-1, 110, 9, pal.lipRose, 'skin_living');
     point(0, 110, 9, pal.lipRose, 'skin_living');
@@ -750,9 +818,14 @@ function buildHarpyRig(id, ctx = {}) {
     point(-1, 110, 10, pal.lipRose, 'skin_living');
     point(0, 110, 10, pal.lipRose, 'skin_living');
     point(1, 110, 10, pal.lipRose, 'skin_living');
-    for (let x = -2; x <= 2; x += 1) {
-      point(x, 109, 9, pal.skinBronze(qx(x), 108, 8), 'skin_living');
-      point(x, 108, 9, pal.skinBronze(qx(x), 108, 8), 'skin_living');
+
+    // Matriarch rank: scavenged hammered copper brow circlet
+    if (isMatriarch) {
+      for (let x = -5; x <= 5; x += 1) {
+        const zc = Math.abs(x) <= 2 ? 10 : Math.abs(x) <= 4 ? 9 : 8;
+        point(x, 120, zc, copperShade(x, 120, zc), 'brass');
+        if (Math.abs(x) <= 1) point(x, 121, zc, copperShade(x, 121, zc), 'brass');
+      }
     }
 
     // Option B Mirror-Symmetric Golden Raptor Eyes (y = 116..117, z = 8..9 -> 2-vox-deep cornea!)
@@ -850,6 +923,39 @@ function buildHarpyRig(id, ctx = {}) {
         [s * 8.2, 113, -3.5, 2.0],
         [s * 7.2, 106, -9.5, 1.6],
       ], (x, y, z) => ({ color: plumeShade(x, y, z, -0.25), mat: 'feather' }), 'feather');
+    }
+  });
+
+  // 5B. ARTICULATED LOWER JAW (jaw, parented to head at HARPY_JAW_HINGE = [0, 108, -2])
+  // ALL-EVEN lo = [-8, 104, -2] guarantees exact LOD1 downsample(2) alignment with head!
+  partMat('jaw', 'head', [...HARPY_JAW_HINGE], [-8, 104, -2], [8, 112, 12], ({ point, clear, loft }) => {
+    // Loft lower mandible via oralSculpt on headProfile
+    loft(headProfile, -2, 10, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return { color: c, mat: 'skin_living' };
+    }, 'skin_living');
+    // Recessed sculpted tongue trough (y=106 center, y=107 inner, y=109 gum ridge) for sigma >= 1.0
+    for (let z = 4; z <= 8; z += 1) {
+      for (let x = -3; x <= 3; x += 1) {
+        const ax = Math.abs(x);
+        const topY = ax === 0 ? 106 : ax === 1 ? 107 : ax === 2 ? 109 : 109;
+        for (let y = topY + 1; y <= 111; y += 1) clear(x, y, z);
+        point(x, 105, z, pal.skinShadow(qx(x), 105, qx(z)), 'skin_living');
+        if (ax <= 1) {
+          point(x, topY, z, mouth.meta.tongue, 'skin_living');
+        } else if (ax === 2) {
+          for (let y = 106; y < topY; y += 1) point(x, y, z, pal.skinWarm(qx(x), qy(y), qx(z)), 'skin_living');
+          point(x, topY, z, mouth.meta.gum, 'skin_living');
+        }
+      }
+    }
+    // Clean sculpted bronze feminine chin closing beneath rose lips (z = 8..9)
+    for (let x = -2; x <= 2; x += 1) {
+      point(x, 109, 9, pal.skinBronze(qx(x), 108, 8), 'skin_living');
+      point(x, 108, 9, pal.skinBronze(qx(x), 108, 8), 'skin_living');
+      point(x, 107, 9, pal.skinWarm(qx(x), 108, 8), 'skin_living');
+      point(x, 106, 8, pal.skinShadow(qx(x), 105, 8), 'skin_living');
     }
   });
 
@@ -1265,13 +1371,14 @@ function buildHarpyRig(id, ctx = {}) {
       setJ('leg_R_lower', rHock, 0, 0);
       setJ('foot_R', rFoot, 0, 0);
       publishState(t, key, sMinL <= sMinR + 0.012, sMinR <= sMinL + 0.012);
-    } else if (key === 'fly') {
+    } else if (key === 'fly' || key === 'fly_flap' || key === 'fly_glide') {
       // Majestic airborne harpy flight cycle: strictly airborne (minPawY >= +0.16m, ZERO ground penetration!)
-      const w = (t / 1.0) * Math.PI * 2.0;
-      const flap = Math.sin(w);
-      const flapLag = Math.sin(w - 0.55);
-      const tipLag = Math.sin(w - 1.05);
-      const pRx = 0.22 + 0.04 * Math.cos(w);
+      const isGlide = key === 'fly_glide';
+      const w = (t / (isGlide ? 1.8 : 1.0)) * Math.PI * 2.0;
+      const flap = isGlide ? 0.14 * Math.sin(w) : Math.sin(w);
+      const flapLag = isGlide ? 0.10 * Math.sin(w - 0.5) : Math.sin(w - 0.55);
+      const tipLag = isGlide ? 0.08 * Math.sin(w - 1.0) : Math.sin(w - 1.05);
+      const pRx = (isGlide ? 0.28 : 0.22) + 0.04 * Math.cos(w);
       const hip = 0.42 + 0.08 * Math.cos(w);
       const hock = -0.68 - 0.08 * Math.cos(w);
       const foot = 0.36;
@@ -1283,13 +1390,14 @@ function buildHarpyRig(id, ctx = {}) {
       setJ('torso', 0.14 + 0.04 * Math.cos(w), 0, 0);
       setJ('neck', -0.18, 0, 0);
       setJ('head', -0.14, 0.05 * Math.sin(w * 0.5), 0);
+      setJ('jaw', 0, 0, 0);
       setJ('tail_0', -0.14 + 0.10 * flap, 0, 0);
-      setJ('wing_L_upper', -0.22 + 0.24 * flap, -0.16, -0.44 - 0.38 * flap);
-      setJ('wing_L_lower', -0.16 + 0.18 * flapLag, 0, -0.26 - 0.28 * flapLag);
-      setJ('wing_L_tip', -0.10 + 0.14 * tipLag, 0, -0.16 - 0.22 * tipLag);
-      setJ('wing_R_upper', -0.22 + 0.24 * flap, 0.16, 0.44 + 0.38 * flap);
-      setJ('wing_R_lower', -0.16 + 0.18 * flapLag, 0, 0.26 + 0.28 * flapLag);
-      setJ('wing_R_tip', -0.10 + 0.14 * tipLag, 0, 0.16 + 0.22 * tipLag);
+      setJ('wing_L_upper', -0.22 + 0.24 * flap, -0.16, -(isGlide ? 0.62 : 0.44) - 0.38 * flap);
+      setJ('wing_L_lower', -0.16 + 0.18 * flapLag, 0, -(isGlide ? 0.34 : 0.26) - 0.28 * flapLag);
+      setJ('wing_L_tip', -0.10 + 0.14 * tipLag, 0, -(isGlide ? 0.20 : 0.16) - 0.22 * tipLag);
+      setJ('wing_R_upper', -0.22 + 0.24 * flap, 0.16, (isGlide ? 0.62 : 0.44) + 0.38 * flap);
+      setJ('wing_R_lower', -0.16 + 0.18 * flapLag, 0, (isGlide ? 0.34 : 0.26) + 0.28 * flapLag);
+      setJ('wing_R_tip', -0.10 + 0.14 * tipLag, 0, (isGlide ? 0.20 : 0.16) + 0.22 * tipLag);
       setJ('leg_L_upper', hip, 0, -0.04);
       setJ('leg_L_lower', hock, 0, 0);
       setJ('foot_L', foot, 0, 0);
@@ -1297,12 +1405,21 @@ function buildHarpyRig(id, ctx = {}) {
       setJ('leg_R_lower', hock, 0, 0);
       setJ('foot_R', foot, 0, 0);
       publishState(t, key, false, false);
-    } else if (key === 'roar' || key === 'special' || key === 'attack' || key === 'attack_charge' || key === 'attack_bite') {
+    } else if (
+      key === 'roar' ||
+      key === 'special' ||
+      key === 'attack' ||
+      key === 'attack_charge' ||
+      key === 'attack_bite' ||
+      key === 'attack_wing_gust' ||
+      key === 'attack_claw_l' ||
+      key === 'attack_claw_r'
+    ) {
       const dur = key === 'attack_charge' ? 1.19 : key === 'attack' ? 1.07 : key === 'attack_bite' ? 0.95 : 1.0;
       const u = Math.max(0, Math.min(1, elapsed / dur));
       const env = Math.sin(u * Math.PI);
       const strike = Math.sin(Math.max(0, Math.min(1, (u - 0.20) / 0.58)) * Math.PI);
-      const isRoar = key === 'roar' || key === 'special';
+      const isRoar = key === 'roar' || key === 'special' || key === 'attack_wing_gust';
       const isCharge = key === 'attack_charge';
       const isBite = key === 'attack_bite';
 
@@ -1316,6 +1433,7 @@ function buildHarpyRig(id, ctx = {}) {
         setJ('torso', -0.18 * env, 0, 0);
         setJ('neck', -0.26 * env, 0, 0);
         setJ('head', -0.28 * env, 0, 0);
+        setJ('jaw', 0.46 * env, 0, 0);
         setJ('tail_0', 0.20 * env, 0, 0);
         setJ('wing_L_upper', -0.42 * env, -0.20 * env, -0.68 * env);
         setJ('wing_L_lower', -0.28 * env, 0, -0.34 * env);
@@ -1348,6 +1466,7 @@ function buildHarpyRig(id, ctx = {}) {
         setJ('torso', 0.28 * env, -0.10 * Math.sin(w), 0);
         setJ('neck', -0.22 * env, 0, 0);
         setJ('head', -0.20 * env, 0, 0);
+        setJ('jaw', 0.24 * env, 0, 0);
         setJ('tail_0', -0.26 * env, 0.12 * Math.sin(w), 0);
         setJ('wing_L_upper', 0.38 * env, 0.24 * env, -0.78 * strike);
         setJ('wing_L_lower', 0.24 * env, 0, -0.38 * strike);
@@ -1373,6 +1492,7 @@ function buildHarpyRig(id, ctx = {}) {
         setJ('torso', 0.20 * strike, 0, 0);
         setJ('neck', 0.38 * strike - 0.18 * env, 0, 0);
         setJ('head', 0.34 * strike - 0.14 * env, 0, 0);
+        setJ('jaw', 0.44 * strike, 0, 0);
         setJ('tail_0', -0.18 * env, 0, 0);
         setJ('wing_L_upper', 0.28 * strike, 0.18 * env, -0.48 * env);
         setJ('wing_L_lower', 0.18 * strike, 0, -0.22 * env);
@@ -1452,16 +1572,17 @@ function buildHarpyRig(id, ctx = {}) {
       const isPreen = key === 'preen';
       const b = Math.sin(t * 2.6);
       const lookYaw = isPreen ? 0.34 * Math.sin(t * 2.2) : 0.16 * Math.sin(t * 1.1);
-      const pRx = 0.03 + 0.015 * b;
-      const hip = 0.04;
-      const hock = -0.08;
-      const foot = -(pRx + hip + hock);
+      const pRx = isPreen ? 0.03 + 0.015 * b : 0;
+      const hip = isPreen ? 0.04 : 0;
+      const hock = isPreen ? -0.08 : 0;
+      const foot = isPreen ? -(pRx + hip + hock) : 0;
       const pelvisDy = -(pelvisPivotY + avianSoleMinYRel(pRx, hip, hock, foot));
 
       setJ('pelvis', pRx, 0, 0, pelvisDy, 0);
       setJ('torso', 0.03 * b + (isPreen ? 0.12 : 0), isPreen ? 0.10 * Math.sin(t * 2.2) : 0, 0);
       setJ('neck', (isPreen ? 0.22 : -0.02) + 0.03 * b, lookYaw * 0.6, 0);
       setJ('head', (isPreen ? 0.24 : -0.02) + 0.04 * Math.sin(t * 1.7), lookYaw, 0.04 * Math.sin(t * 1.3));
+      setJ('jaw', 0, 0, 0);
       setJ('ear_L', 0, 0, -0.08 * Math.sin(t * 2.2));
       setJ('ear_R', 0, 0, 0.08 * Math.sin(t * 2.2));
       setJ('tail_0', 0.06 * Math.sin(t * 2.1), 0.05 * Math.sin(t * 1.4), 0);

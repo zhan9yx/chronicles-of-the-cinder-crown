@@ -1223,7 +1223,7 @@
       "footprintM": [
         10.4375,
         7,
-        9.3125
+        8.6875
       ],
       "streetFrontageEdge": "road_ms_riverbank_west",
       "frontageSide": "north",
@@ -1250,7 +1250,7 @@
       "footprintM": [
         11.4375,
         8.9375,
-        10.125
+        10.3125
       ],
       "streetFrontageEdge": "road_ms_rivergate_approach",
       "frontageSide": "east",
@@ -1439,7 +1439,7 @@
       "yawDeg": 0,
       "footprintM": [
         9.9375,
-        8.625,
+        8.6875,
         11.75
       ],
       "streetFrontageEdge": "road_ms_auction_promenade",
@@ -1494,7 +1494,7 @@
       "footprintM": [
         13.125,
         9.0625,
-        13.6875
+        14
       ],
       "streetFrontageEdge": "road_ms_auction_promenade",
       "frontageSide": "south",
@@ -1575,7 +1575,7 @@
       "footprintM": [
         10.3125,
         8.875,
-        11.5625
+        11.625
       ],
       "streetFrontageEdge": "road_ms_auction_promenade",
       "frontageSide": "north",
@@ -1955,7 +1955,7 @@
       "footprintM": [
         9.4375,
         10.3125,
-        8.8125
+        9.375
       ],
       "streetFrontageEdge": "ms_mkt_west_colonnade",
       "frontageSide": "east",
@@ -2144,7 +2144,7 @@
       "yawDeg": 90,
       "footprintM": [
         11.4375,
-        9.5,
+        9,
         14
       ],
       "streetFrontageEdge": "road_ms_chancery_boulevard",
@@ -2226,7 +2226,7 @@
       "footprintM": [
         11.5,
         9,
-        9.625
+        9.75
       ],
       "streetFrontageEdge": "road_ms_auction_promenade",
       "frontageSide": "south",
@@ -2307,7 +2307,7 @@
       "yawDeg": 0,
       "footprintM": [
         10.875,
-        8,
+        7.9375,
         9.6875
       ],
       "streetFrontageEdge": "road_ms_diplomatic_avenue",
@@ -2500,7 +2500,7 @@
       "footprintM": [
         13.75,
         9.25,
-        9.1875
+        9.3125
       ],
       "streetFrontageEdge": "road_ms_diplomatic_avenue",
       "frontageSide": "north",
@@ -2527,7 +2527,7 @@
       "footprintM": [
         10.3125,
         8.875,
-        11.5625
+        11.625
       ],
       "streetFrontageEdge": "road_ms_sanctuary_west_climb",
       "frontageSide": "east",
@@ -2553,7 +2553,7 @@
       "yawDeg": 90,
       "footprintM": [
         10.125,
-        10.25,
+        10.375,
         11.0625
       ],
       "streetFrontageEdge": "road_ms_sanctuary_west_climb",
@@ -2609,7 +2609,7 @@
       "footprintM": [
         9.5625,
         8.8125,
-        11.25
+        10.75
       ],
       "streetFrontageEdge": "road_ms_concord_avenue",
       "frontageSide": "south",

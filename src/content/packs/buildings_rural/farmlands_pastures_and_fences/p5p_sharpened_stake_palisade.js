@@ -98,8 +98,13 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_TIMBER = 'timber';
+const MAT_ENDGRAIN = 'endgrain';
+const MAT_SOIL = 'soil';
+const MAT_STONE = 'stone';
+const MAT_FORGED = 'forged_metal';
+const MAT_ROPE = 'fabric';
+const MAT_BONE = 'ashlar';
 
 const PAL = Object.freeze({
   // Weathered rough pine/oak log bark & split timber
@@ -119,6 +124,15 @@ const PAL = Object.freeze({
   charSoot: 0x2e2722,
   charScorch: 0x4a382b,
 
+  // Hemp rope lashings
+  ropeLight: 0xb89a67,
+  ropeDark: 0x856a41,
+
+  // Bleached bone/skull warning charm
+  boneLight: 0xe6decb,
+  boneShade: 0xbcb196,
+  boneHollow: 0x26211d,
+
   // Compacted earth embankment & fieldstones
   earthDark: 0x523e2c,
   earthMid: 0x6b523b,
@@ -127,14 +141,14 @@ const PAL = Object.freeze({
   stoneGrey: 0x686d75,
   stoneDark: 0x474b52,
 
-  // Forged-iron strapping bands, rivets & heavy spikes (metallic_forged)
+  // Forged-iron strapping bands, rivets & heavy spikes (forged_metal)
   ironDark: 0x262a30,
   ironMid: 0x444b57,
   ironSpec: 0x768094,
   ironRust: 0x6b4531,
 });
 
-function setV(g, x, y, z, colorHex, mat = MAT_SOLID) {
+function setV(g, x, y, z, colorHex, mat = MAT_TIMBER) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -192,6 +206,7 @@ function buildSharpenedStakes(g, isLod1, barkPaintA, barkPaintB, sapPaint) {
           const pz = zCenter + dz;
 
           let col;
+          let mat = MAT_TIMBER;
           if (y >= charStart) {
             // Fire-hardened charred tip gradient
             const charFrac = (y - charStart) / Math.max(1, st.h - charStart);
@@ -205,6 +220,7 @@ function buildSharpenedStakes(g, isLod1, barkPaintA, barkPaintB, sapPaint) {
                 : facetDist > rad - 0.75
                   ? PAL.sapWarm
                   : sapPaint(px, y, pz);
+              mat = y >= charStart - 2 ? MAT_TIMBER : MAT_ENDGRAIN;
             } else {
               col = bPaint(px, y, pz);
             }
@@ -214,7 +230,7 @@ function buildSharpenedStakes(g, isLod1, barkPaintA, barkPaintB, sapPaint) {
             col = groove ? PAL.barkDark : bPaint(px, y, pz);
           }
 
-          setV(g, px, y, pz, col, MAT_SOLID);
+          setV(g, px, y, pz, col, mat);
         }
       }
     }
@@ -230,7 +246,7 @@ function buildSharpenedStakes(g, isLod1, barkPaintA, barkPaintB, sapPaint) {
 }
 
 /**
- * 2. Three forward-raking cheval-de-frise (拒马) defense spears braced through the palisade toward +Z.
+ * 2. Three forward-raking cheval-de-frise defense spears braced through the palisade toward +Z.
  */
 function buildForwardRakingSpears(g, barkPaintA, sapPaint, ironPaint) {
   const spearXs = [15, 40, 65];
@@ -255,24 +271,35 @@ function buildForwardRakingSpears(g, barkPaintA, sapPaint, ironPaint) {
         for (let dy = -span; dy <= span; dy += 1) {
           if (Math.hypot(dx, dy) > rad) continue;
           let col;
+          let mat = MAT_TIMBER;
           if (isChar) {
-            col = t > 0.95 ? PAL.charBlack : PAL.charSoot;
+            col = t > 0.94 ? PAL.ironSpec : PAL.ironDark;
+            mat = MAT_FORGED;
           } else if (isBevel) {
             col = t > 0.86 ? PAL.charScorch : sapPaint(sx + dx, py + dy, pz);
+            mat = t > 0.86 ? MAT_TIMBER : MAT_ENDGRAIN;
           } else {
             col = barkPaintA(sx + dx, py + dy, pz);
           }
-          setV(g, sx + dx, py + dy, pz, col, MAT_SOLID);
+          setV(g, sx + dx, py + dy, pz, col, mat);
         }
       }
     }
+
+    // Crude forged-iron spear barb collar near tip
+    const barbY = startY + (endY - startY) * 0.86;
+    const barbZ = startZ + (endZ - startZ) * 0.86;
+    setV(g, sx - 2, barbY, barbZ, PAL.ironDark, MAT_FORGED);
+    setV(g, sx + 2, barbY, barbZ, PAL.ironDark, MAT_FORGED);
+    setV(g, sx - 1, barbY, barbZ, PAL.ironRust, MAT_FORGED);
+    setV(g, sx + 1, barbY, barbZ, PAL.ironRust, MAT_FORGED);
 
     // Grounded rear anchor block pinning the spear heel at y = 0..9
     for (let y = 0; y <= 9; y += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         for (let dz = -2; dz <= 2; dz += 1) {
           if (Math.hypot(dx, dz) > 2.2) continue;
-          setV(g, sx + dx, y, startZ + dz, y <= 2 ? PAL.barkDark : barkPaintA(sx + dx, y, startZ + dz), MAT_SOLID);
+          setV(g, sx + dx, y, startZ + dz, y <= 2 ? PAL.barkDark : barkPaintA(sx + dx, y, startZ + dz), MAT_TIMBER);
         }
       }
     }
@@ -295,7 +322,7 @@ function buildForwardRakingSpears(g, barkPaintA, sapPaint, ironPaint) {
 
 /**
  * 3. Two heavy rear reinforcing horizontal crossbeams + diagonal rear buttress struts
- * + forged-iron strapping bands and heavy square-headed spikes (metallic_forged).
+ * + forged-iron strapping bands, hemp rope lashings, and warning skull/bone charm.
  */
 function buildRearBeamsAndIronwork(g, isLod1, beamPaint, barkPaintB, ironPaint) {
   const beamYs = [18, 37];
@@ -316,19 +343,19 @@ function buildRearBeamsAndIronwork(g, isLod1, beamPaint, barkPaintB, ironPaint) 
             : dy === 2
               ? PAL.beamLight
               : beamPaint(x, by + dy, beamZ + dz);
-          setV(g, x, by + dy, beamZ + dz, col, MAT_SOLID);
+          setV(g, x, by + dy, beamZ + dz, col, edge === 0 ? MAT_ENDGRAIN : MAT_TIMBER);
         }
       }
     }
 
-    // Forged-iron strapping bands & bolt spikes lashing every main stake to the rear crossbeam
+    // Forged-iron strapping bands & criss-crossed hemp rope lashings at every stake junction
     for (let si = 0; si < MAIN_STAKES.length; si += 1) {
       const st = MAIN_STAKES[si];
       const strapFrontZ = Math.round(CZ + st.zOff + by * st.leanZ + st.r);
       const strapBackZ = beamZ - 2;
 
-      // Iron band wrapping sides & back of crossbeam at each stake junction
-      if (si % 2 === 0 || !isLod1) {
+      if (si % 2 === 0) {
+        // Forged iron strap band
         for (let z = strapBackZ; z <= strapFrontZ; z += 1) {
           setV(g, st.x - 2, by, z, ironPaint(st.x - 2, by, z), MAT_FORGED);
           setV(g, st.x + 2, by, z, ironPaint(st.x + 2, by, z), MAT_FORGED);
@@ -336,6 +363,20 @@ function buildRearBeamsAndIronwork(g, isLod1, beamPaint, barkPaintB, ironPaint) 
         for (let dx = -2; dx <= 2; dx += 1) {
           setV(g, st.x + dx, by, strapFrontZ, dx === 0 ? PAL.ironSpec : ironPaint(st.x + dx, by, strapFrontZ), MAT_FORGED);
           setV(g, st.x + dx, by, strapBackZ, ironPaint(st.x + dx, by, strapBackZ), MAT_FORGED);
+        }
+      } else {
+        // Thick diagonal hemp rope cross-lashing wrapping front & back
+        for (let k = -2; k <= 2; k += 1) {
+          const rCol = (k & 1) === 0 ? PAL.ropeLight : PAL.ropeDark;
+          setV(g, st.x + k, by + k, strapFrontZ, rCol, MAT_ROPE);
+          setV(g, st.x + k, by - k, strapFrontZ, rCol, MAT_ROPE);
+          setV(g, st.x + k, by + 1, strapFrontZ, rCol, MAT_ROPE);
+          setV(g, st.x + k, by - 1, strapBackZ, rCol, MAT_ROPE);
+        }
+        for (let z = strapBackZ; z <= strapFrontZ; z += 1) {
+          const rCol = (z & 1) === 0 ? PAL.ropeLight : PAL.ropeDark;
+          setV(g, st.x - 2, by + 2, z, rCol, MAT_ROPE);
+          setV(g, st.x + 2, by - 2, z, rCol, MAT_ROPE);
         }
       }
 
@@ -347,6 +388,35 @@ function buildRearBeamsAndIronwork(g, isLod1, beamPaint, barkPaintB, ironPaint) 
       setV(g, st.x + 1, by, strapBackZ - 1, PAL.ironMid, MAT_FORGED);
     }
   }
+
+  // Hanging warning bone/skull charm tied with hemp cord on tall central stake (x=32, front +Z)
+  const skX = 32;
+  const skY = 42;
+  const skZ = Math.round(CZ + MAIN_STAKES[3].zOff + 48 * MAIN_STAKES[3].leanZ + 4);
+  for (let y = 46; y <= 50; y += 1) {
+    setV(g, skX, y, skZ - 1, PAL.ropeLight, MAT_ROPE);
+  }
+  setV(g, skX - 2, 48, skZ - 2, PAL.ropeDark, MAT_ROPE);
+  setV(g, skX + 2, 48, skZ - 2, PAL.ropeDark, MAT_ROPE);
+  setV(g, skX - 1, 47, skZ - 1, PAL.ropeLight, MAT_ROPE);
+  setV(g, skX + 1, 47, skZ - 1, PAL.ropeLight, MAT_ROPE);
+  // Bleached miniature beast skull trophy
+  for (let dy = -2; dy <= 3; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      if (Math.abs(dx) === 2 && (dy === -2 || dy === 3)) continue;
+      if (dy === 0 && Math.abs(dx) === 1) {
+        setV(g, skX + dx, skY + dy, skZ, PAL.boneHollow, MAT_STONE);
+        continue;
+      }
+      setV(g, skX + dx, skY + dy, skZ - 1, PAL.boneShade, MAT_BONE);
+      setV(g, skX + dx, skY + dy, skZ, dy >= 1 ? PAL.boneLight : PAL.boneShade, MAT_BONE);
+    }
+  }
+  // Curved miniature horns flanking trophy skull
+  setV(g, skX - 3, skY + 3, skZ - 1, PAL.boneLight, MAT_BONE);
+  setV(g, skX + 3, skY + 3, skZ - 1, PAL.boneLight, MAT_BONE);
+  setV(g, skX - 3, skY + 4, skZ - 1, PAL.boneShade, MAT_BONE);
+  setV(g, skX + 3, skY + 4, skZ - 1, PAL.boneShade, MAT_BONE);
 
   // Two sturdy rear diagonal timber buttress struts braced down to y = 0 at -Z
   for (const bx of [21, 59]) {
@@ -360,14 +430,14 @@ function buildRearBeamsAndIronwork(g, isLod1, beamPaint, barkPaintB, ironPaint) 
       ],
       barkPaintB,
       2.1,
-      MAT_SOLID,
+      MAT_TIMBER,
     );
 
     // Grounded timber foot block & forged-iron anchor cleat at y = 0..3
     for (let y = 0; y <= 2; y += 1) {
       for (let dx = -3; dx <= 3; dx += 1) {
         for (let dz = -2; dz <= 2; dz += 1) {
-          setV(g, bx + dx, y, footZ + dz, y === 0 ? PAL.barkDark : beamPaint(bx + dx, y, footZ + dz), MAT_SOLID);
+          setV(g, bx + dx, y, footZ + dz, y === 0 ? PAL.barkDark : beamPaint(bx + dx, y, footZ + dz), MAT_TIMBER);
         }
       }
     }
@@ -401,13 +471,12 @@ function buildEarthAndStoneBerm(g, isLod1, earthPaint, stoneWarmPaint, stoneGrey
       if (slopeH < 0) continue;
 
       for (let y = 0; y <= slopeH; y += 1) {
-        // Keep base flush on y = 0 and leave natural rocky texture on top
         const col = y === 0
           ? PAL.earthDark
           : y === slopeH
             ? PAL.earthLight
             : earthPaint(x, y, z);
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_SOIL);
       }
     }
   }
@@ -443,7 +512,7 @@ function buildEarthAndStoneBerm(g, isLod1, earthPaint, stoneWarmPaint, stoneGrey
         for (let y = 0; y <= y1; y += 1) {
           const dy = (y - st.ry * 0.5) / (st.ry * 1.15);
           if (dx * dx + dy * dy + dz * dz <= 1.0) {
-            setV(g, x, y, z, y === 0 ? PAL.stoneDark : sPaint(x, y, z), MAT_SOLID);
+            setV(g, x, y, z, y === 0 ? PAL.stoneDark : sPaint(x, y, z), MAT_STONE);
           }
         }
       }
@@ -460,9 +529,9 @@ function buildEarthAndStoneBerm(g, isLod1, earthPaint, stoneWarmPaint, stoneGrey
       [58, CZ + 8],
       [66, CZ + 9],
     ]) {
-      setV(g, cx, 0, cz, PAL.stoneDark, MAT_SOLID);
-      setV(g, cx, 1, cz, PAL.stoneGrey, MAT_SOLID);
-      setV(g, cx + 1, 0, cz, PAL.stoneWarm, MAT_SOLID);
+      setV(g, cx, 0, cz, PAL.stoneDark, MAT_STONE);
+      setV(g, cx, 1, cz, PAL.stoneGrey, MAT_STONE);
+      setV(g, cx + 1, 0, cz, PAL.stoneWarm, MAT_STONE);
     }
   }
 }
@@ -489,7 +558,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   buildEarthAndStoneBerm(g, isLod1, earthPaint, stoneWarmPaint, stoneGreyPaint);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
-  typeof ctx.inspectGrid === "function" && ctx.inspectGrid(g, 'root');
+  typeof ctx.inspectGrid === 'function' && ctx.inspectGrid(g, 'root');
 
   return finish(resolvedId, g, ctx, {
     spec,

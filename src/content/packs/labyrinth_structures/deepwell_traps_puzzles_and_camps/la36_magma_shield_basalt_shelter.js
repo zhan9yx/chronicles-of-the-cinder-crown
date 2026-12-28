@@ -12,8 +12,8 @@
  * gear racks, and a central ventilation cooling station.
  */
 
-import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { finish, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c11_trp_magma_shield_basalt_shelter';
@@ -89,21 +89,27 @@ export const spec = Object.freeze({
   }),
 });
 
-// Calm volcanic basalt ashlar and ribbed thermal vault shaders.
+// Layered volcanic basalt ashlar and bronze-ribbed thermal vault shaders (rich micro-voxel grain).
 function basaltAshlar(lowHex, highHex) {
-  const midHex = shadeColorHex(highHex, 0.92);
-  return (x, y, z) => {
+  const fnLo = paint('ashlar', lowHex, { courseH: 6, blockW: 14, variance: 0.09 });
+  const fnHi = paint('ashlar', highHex, { courseH: 6, blockW: 14, variance: 0.09 });
+  const out = (x, y, z) => {
     const row = y >> 4;
     const col = ((x >> 5) + (z >> 5) + (row & 1)) & 1;
-    return (row & 1) ? (col ? highHex : midHex) : (col ? midHex : lowHex);
+    const c = (row & 1) ? (col ? fnHi(x, y, z) : fnLo(x, y, z)) : (col ? fnLo(x, y, z) : fnHi(x, y, z));
+    if (y <= GRADE + 4) return shadeColorHex(c, 0.84);
+    if (y >= PLATE - 5 && y <= PLATE) return shadeColorHex(c, 0.9);
+    return c;
   };
+  return out;
 }
 
 function vaultBasaltRoof(baseHex, ribHex) {
-  const loHex = shadeColorHex(baseHex, 0.88);
+  const fnTile = paint('tile', baseHex, { courseH: 5, blockW: 10, variance: 0.08 });
+  const fnRib = paint('metal', ribHex, { variance: 0.06 });
   return (x, y, z = 0) => {
-    if ((x % 16) === 0 || (x % 16) === 1) return ribHex;
-    return ((y >> 3) & 1) ? baseHex : loHex;
+    if ((x % 16) === 0 || (x % 16) === 1) return fnRib(x, y, z);
+    return fnTile(x, y, z);
   };
 }
 
@@ -375,7 +381,7 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const detail = (ctx.lodLevel ?? 0) === 0;
-  const g = grid(W, H, D, VS);
+  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
 
   // Magma-layer basalt & bronze heat-sink palette
   const BASALT_DEEP = 0x22252b;
@@ -391,6 +397,39 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const plinthShader = basaltAshlar(BASALT_DEEP, BASALT_DARK);
   const wallShader = basaltAshlar(BASALT_DARK, BASALT_MID);
   const roofShader = vaultBasaltRoof(BASALT_DARK, BRONZE_DARK);
+  const floorTileA = paint('ashlar', 0x3a3f4a, { courseH: 8, blockW: 12, variance: 0.07 });
+  const floorTileB = paint('ashlar', 0x2e323c, { courseH: 8, blockW: 12, variance: 0.07 });
+  const slagAccent = 0x734d34;
+
+  const matMap = new Map([
+    [BASALT_DEEP, 'stone'],
+    [BASALT_DARK, 'ashlar'],
+    [BASALT_MID, 'ashlar'],
+    [BASALT_TRIM, 'ashlar'],
+    [0x353942, 'ashlar'],
+    [0x2c3038, 'ashlar'],
+    [BRONZE_FIN, 'brass'],
+    [BRONZE_DARK, 'brass'],
+    [IRON_FRAME, 'forged_metal'],
+    [BEDROLL_CLOTH, 'fabric'],
+    [AMBER_GLOW, 'emissive_rune'],
+    [slagAccent, 'forged_metal'],
+    [floorTileA, 'ashlar'],
+    [floorTileB, 'ashlar'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) {
+      if (mat === 'emissive_lamp' || mat === 'emissive_glass') return 'emissive_rune';
+      return mat;
+    }
+    if (matMap.has(col)) return matMap.get(col);
+    if (col === roofShader) return 'tile';
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -451,9 +490,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // Interior Basalt Flagstone Floor
   for (let z = C + WALL_T; z <= D_WALL - WALL_T; z += 1) {
     for (let x = A + WALL_T; x <= B - WALL_T; x += 1) {
-      const tile = (((x >> 3) + (z >> 3)) & 1) ? 0x353942 : 0x2c3038;
-      g.set(x, GRADE - 1, z, tile);
-      g.set(x, GRADE, z, tile);
+      const tile = (((x >> 3) + (z >> 3)) & 1) ? floorTileA : floorTileB;
+      g.set(x, GRADE - 1, z, tile, 'ashlar');
+      g.set(x, GRADE, z, tile, 'ashlar');
     }
   }
 
@@ -469,6 +508,24 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const pz of sidePiersZ) {
     steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: BASALT_TRIM });
     steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 4, half: 4, stone: BASALT_DARK, trim: BASALT_TRIM });
+  }
+  // Dressed basalt corner quoin courses & riveted bronze thermal clamp bands on the 4 corner piers
+  for (const [qx, sx] of [[A, -1], [B, 1]]) {
+    for (const [qz, sz] of [[C, -1], [D_WALL, 1]]) {
+      for (let yq = GRADE + 12; yq <= PLATE - 10; yq += 10) {
+        const isBronzeClamp = yq === GRADE + 32 || yq === GRADE + 62;
+        g.box(
+          Math.min(qx, qx + sx * 4),
+          yq,
+          Math.min(qz, qz + sz * 4),
+          Math.max(qx, qx + sx * 4),
+          yq + (isBronzeClamp ? 2 : 4),
+          Math.max(qz, qz + sz * 4),
+          isBronzeClamp ? BRONZE_FIN : BASALT_TRIM,
+          isBronzeClamp ? 'brass' : 'ashlar',
+        );
+      }
+    }
   }
 
   // Vertical bronze heat-sink cooling fins projecting 6 cells out on all 4 facades
@@ -580,9 +637,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let z = D_WALL; z <= PORCH_Z1 + 3; z += 1) {
       for (let x = PORCH_X0 - 2; x <= PORCH_X1 + 2; x += 1) {
         const isBronzePlate = y >= PLATE - 16;
-        g.set(x, y, z, isBronzePlate ? BRONZE_FIN : BASALT_DARK, isBronzePlate ? 'forged_metal' : undefined);
+        g.set(x, y, z, isBronzePlate ? BRONZE_FIN : BASALT_DARK, isBronzePlate ? 'brass' : 'ashlar');
       }
     }
+  }
+  // Slag-iron trophy rack & horned shield emblems flanking front porch piers
+  for (const tx of [PORCH_X0 - 3, PORCH_X1 + 3]) {
+    g.box(tx - 1, GRADE, D_WALL + 4, tx + 1, GRADE + 26, D_WALL + 6, IRON_FRAME, 'forged_metal');
+    g.box(tx - 2, GRADE + 18, D_WALL + 6, tx + 2, GRADE + 24, D_WALL + 7, slagAccent, 'forged_metal');
+    g.box(tx, GRADE + 24, D_WALL + 7, tx, GRADE + 29, D_WALL + 7, BRONZE_FIN, 'brass');
   }
   // Carve main 1F blast-lock doorway through South wall
   for (let y = GRADE + 1; y <= GRADE + 38; y += 1) {

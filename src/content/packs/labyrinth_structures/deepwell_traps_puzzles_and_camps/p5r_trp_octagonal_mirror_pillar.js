@@ -15,7 +15,8 @@
  *   alignment pips (`emissive_rune`).
  */
 
-import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
@@ -118,7 +119,7 @@ function downsampleGrid2x(src) {
   const dw = Math.ceil(src.dimX / 2);
   const dh = Math.ceil(src.dimY / 2);
   const dd = Math.ceil(src.dimZ / 2);
-  const dg = grid(dw, dh, dd, src.voxelSizeMeters * 2);
+  const dg = new VoxelCraftGrid(dw, dh, dd, { voxelSizeMeters: src.voxelSizeMeters * 2, materialKeys: ['stone'] });
 
   for (let dy = 0; dy < dh; dy += 1) {
     const sy0 = dy * 2;
@@ -127,7 +128,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'stone';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -144,7 +145,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = (matId > 0 ? src.materialKeys[matId - 1] : null) || 'stone';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'emissive_rune') score += 16;
@@ -186,7 +187,7 @@ function buildOctagonalRatchetBase(g, pal) {
         const isEdge = od >= maxOct - 1.1;
         const col = isEdge ? pal.basaltLight(x, y, z)
           : (y <= 1 ? pal.basaltDeep(x, y, z) : pal.basaltMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone');
       }
     }
   }
@@ -280,7 +281,7 @@ function buildOctagonalColumn(g, pal) {
         const onShaft = !isRing && !isCapital && y >= 15 && y <= 33;
         const isFlute = onShaft && od >= maxOct - 1.0 && ((Math.abs(dx) <= 1) || (Math.abs(dz) <= 1));
         if (isFlute) {
-          g.set(x, y, z, pal.basaltMid(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.basaltMid(x, y, z), 'ashlar');
           continue;
         }
 
@@ -434,7 +435,7 @@ export function build(id = ASSET_ID, ctx = {}) {
     id = ASSET_ID;
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
-  const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['stone'] });
 
   const pal = {
     basaltDeep: paint('ashlar', 0x20242b),

@@ -15,7 +15,8 @@
  *   yellow marsh marigolds blooming along the wet bank margins.
  */
 
-import { finish, grid, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c5_bio_brook_stepping_stones_driftwood';
 export const entryId = ITEM_ID;
@@ -447,7 +448,7 @@ function organicMineralPaint(baseHex, scale = 4.2, seed = 0) {
 }
 
 export function build(options = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: ['stone'] });
 
   const P = {
     riverClay: organicMineralPaint(0x45413a, 5.5, 11),
@@ -676,10 +677,10 @@ export function build(options = {}) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 175 && b > 130 && r > gr + 15) return 'blossom';
-    if (gr > r + 8 && gr > b + 6) return y <= 12 ? 'moss' : 'foliage';
-    if (r > gr + 14 && r > 80 && r < 155 && b < 95) return 'bark';
+  assignSemanticMaterials(g, (x, y, z, r, gr, b) => {
+    if (r > 175 && b > 130 && r > gr + 15) return 'foliage';
+    if (gr > r + 8 && gr > b + 6) return 'foliage';
+    if (r > gr + 14 && r > 80 && r < 155 && b < 95) return 'timber';
     if (y <= 5 && r < 95 && gr < 82) return 'soil';
     return 'stone';
   });
@@ -701,10 +702,7 @@ export function build(options = {}) {
 export default build;
 
 
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
+function assignSemanticMaterials(g, classify) {
   const oldKeys = g.materialKeys;
   const newKeys = [];
   const newIndex = new Map();
@@ -724,7 +722,7 @@ function _w22aRetagMatte(g, classify) {
     const oldId = (v >>> 24) & 0xff;
     const rgb = v & 0xffffff;
     let key;
-    if (oldId === matteId) {
+    if (oldId === 1) {
       const y = (idx / _strideY) | 0;
       const rem = idx - y * _strideY;
       const z = (rem / _strideZ) | 0;

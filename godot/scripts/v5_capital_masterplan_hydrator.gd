@@ -27,6 +27,7 @@ const AssetHydratorScript = preload("res://scripts/seed_asset_hydrator.gd")
 const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
 const FacadeBindingScript = preload("res://scripts/v5_facade_material_binding.gd")
 const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
+const LightingFrame = preload("res://scripts/seed_lighting_frame.gd")
 
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
@@ -52,12 +53,68 @@ const PLAZA_RING_SEGMENTS: int = 64
 const DEFAULT_TERRACE_DROP_M: float = 16.0
 const HARBOR_WATER_Y_M: float = -0.35
 
+const DEFAULT_PROP_INSTANCING_ENABLED: bool = true
+const DEFAULT_PROP_INSTANCING_MIN_COUNT: int = 2
+
+const NON_INSTANCED_INTERACTIVE_ROLES: Array[String] = [
+	"door",
+	"lever",
+	"chest",
+	"npc_station",
+	"quest_trigger",
+	"interactive_kiosk",
+]
+
+const EMISSIVE_LANTERN_ROLES: Array[String] = [
+	"streetlamp",
+	"gate_brazier",
+	"harbor_beacon",
+]
+
+const EMISSIVE_SHOPFRONT_ROLES: Array[String] = [
+	"shopfront_display",
+	"market_stall",
+]
+
+const PROP_ROLE_VISIBILITY_RANGE_M: Dictionary = {
+	"tree_canopy": 260.0,
+	"harbor_beacon": 260.0,
+	"civic_statue": 240.0,
+	"market_stall": 230.0,
+	"striped_awning": 220.0,
+	"dry_fountain": 220.0,
+	"streetlamp": 195.0,
+	"gate_brazier": 195.0,
+	"banner": 190.0,
+	"flag": 190.0,
+	"pennant": 190.0,
+	"signpost": 180.0,
+	"tree_pit_collar": 180.0,
+	"planter": 175.0,
+	"bench": 155.0,
+	"seating_table": 155.0,
+	"shopfront_display": 155.0,
+	"bollard": 145.0,
+	"cargo_crate": 145.0,
+	"barrel_cask": 145.0,
+}
+
+const DEFAULT_PROP_VISIBILITY_RANGE_M: float = 180.0
+const DEFAULT_PROP_VISIBILITY_MARGIN_M: float = 16.0
+const MAX_BEACON_BRAZIER_LIGHTS: int = 16
+const MAX_STREETLAMP_LIGHTS: int = 20
+const MAX_SHOPFRONT_LIGHTS: int = 8
+const STREETLAMP_LIGHT_MIN_SPACING_M: float = 18.0
+
+var enable_prop_instancing: bool = DEFAULT_PROP_INSTANCING_ENABLED
 var _asset_hydrator: RefCounted = null
 var _surface_loader: RefCounted = null
 var _facade_binding: RefCounted = null
 var _terrain_shader: Shader = null
 var _surface_materials: Dictionary = {}
 var _water_material: Material = null
+var _emissive_material_pool: Dictionary = {}
+var _emissive_bindings: Array[Dictionary] = []
 var _mesh_local_bounds_cache: Dictionary = {}
 var _mounted_roots: Array[Node3D] = []
 var _last_report: Dictionary = {}
@@ -201,6 +258,12 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	var with_collision: bool = bool(options.get("with_collision", false))
 	var with_lighting: bool = bool(options.get("with_lighting", true))
 	var with_fixture_lights: bool = bool(options.get("with_fixture_lights", true))
+	var use_prop_instancing: bool = bool(options.get("enable_prop_instancing", enable_prop_instancing))
+	var prop_instancing_min_count: int = maxi(2, int(options.get("prop_instancing_min_count", DEFAULT_PROP_INSTANCING_MIN_COUNT)))
+	var keep_prop_anchors: bool = bool(options.get("keep_prop_anchors", true))
+	var weather_condition: String = LightingFrame.normalize_dual_benchmark_weather_id(str(options.get("weather_condition", "noon_clear")))
+	var quality_tier: String = LightingFrame.normalize_quality_tier(str(options.get("quality_tier", "High")))
+	var lighting_frame: Dictionary = LightingFrame.resolve_dual_benchmark_frame(weather_condition, quality_tier)
 
 	var root_node := Node3D.new()
 	root_node.name = "CapitalMasterplanLive_%s" % city_id
@@ -210,11 +273,14 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	root_node.set_meta("random_scatter_allowed", false)
 	root_node.set_meta("procedural_fallback_used", false)
 	root_node.set_meta("random_scatter_used", false)
+	root_node.set_meta("weather_condition", weather_condition)
+	root_node.set_meta("quality_tier", quality_tier)
+	root_node.set_meta("prop_instancing_enabled", use_prop_instancing)
 	root_node.set_meta("masterplan_bounds_xz", (masterplan.get("masterplanBoundsXZ", []) as Array).duplicate())
 
-	# 1. Daylight V5-14 Lighting & Atmosphere Rig
+	# 1. Daylight V5-14 Lighting & Atmosphere Rig (configurable across all 6 weather presets)
 	if with_lighting:
-		var lighting_root := _build_lighting_rig(masterplan)
+		var lighting_root := _build_lighting_rig(masterplan, weather_condition, quality_tier, lighting_frame, options)
 		root_node.add_child(lighting_root)
 
 	# 2. Harbor Sea / Coastal Water Plane (built deterministically for coastal capitals)
@@ -264,23 +330,39 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		errors
 	)
 
-	# 8. Hydrate ALL Authored Props from REAL Baked `.glb` Files (Zero Fallback!)
+	# 8. Hydrate ALL Authored Props from REAL Baked `.glb` Files with Automatic MultiMeshInstance3D Instancing
 	var props_root := Node3D.new()
 	props_root.name = "Props"
 	root_node.add_child(props_root)
-	var prop_stats: Dictionary = _hydrate_entries(
+	var instanced_props_root := Node3D.new()
+	instanced_props_root.name = "InstancedProps"
+	root_node.add_child(instanced_props_root)
+	var prop_stats: Dictionary = _hydrate_props_with_instancing(
 		masterplan.get("props", []) as Array,
 		props_root,
-		"prop",
+		instanced_props_root,
 		with_collision,
+		use_prop_instancing,
+		prop_instancing_min_count,
+		keep_prop_anchors,
 		errors
 	)
+	if instanced_props_root.get_child_count() == 0:
+		root_node.remove_child(instanced_props_root)
+		instanced_props_root.free()
+		instanced_props_root = null
 
-	# 9. Optional bounded warm accent lights on authored braziers / beacons
+	# 9. Bounded warm street-lantern, brazier, beacon & shopfront accent lights synced to SeedLightingFrame
+	var fixture_stats: Dictionary = {"count": 0, "shadow_casters": 0, "streetlamp_lights": 0, "beacon_brazier_lights": 0, "shopfront_lights": 0}
 	if with_lighting and with_fixture_lights:
-		var fixtures_root := _build_accent_fixture_lights(masterplan)
+		var fixtures_res: Dictionary = _build_accent_fixture_lights(masterplan, lighting_frame, quality_tier)
+		var fixtures_root: Node3D = fixtures_res.get("root", null) as Node3D
+		fixture_stats = fixtures_res.get("stats", fixture_stats) as Dictionary
 		if fixtures_root != null:
 			root_node.add_child(fixtures_root)
+
+	# Sync all-weather emissive boost (streetlamps, shopfronts, windows) and surface wetness to initial weather
+	var emissive_sync: Dictionary = _apply_emissive_and_surface_weather(root_node, lighting_frame)
 
 	# 10. Mount ALL Curated Unobstructed Masterplan Cameras
 	var cams_root := Node3D.new()
@@ -336,6 +418,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	StreetReliefBuilder.merge_metrics(street_relief_metrics, road_stats.get("street_relief", {}) as Dictionary)
 	StreetReliefBuilder.merge_metrics(street_relief_metrics, plaza_stats.get("plaza_relief", {}) as Dictionary)
 
+	var prop_instancing_report: Dictionary = prop_stats.get("prop_instancing", {}) as Dictionary
 	var report: Dictionary = {
 		"ok": all_ok,
 		"city_id": city_id,
@@ -347,6 +430,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"hydrated_buildings": hydrated_buildings,
 		"expected_props": expected_props,
 		"hydrated_props": hydrated_props,
+		"prop_instancing": prop_instancing_report,
 		"unique_glb_assets": unique_assets.size(),
 		"missing_glbs": missing_glbs,
 		"missing_glb_count": missing_glbs.size(),
@@ -360,6 +444,10 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"plaza_rings": int(plaza_stats.get("plaza_rings", 0)),
 		"retaining_wall_meshes": int(retaining_stats.get("wall_meshes", 0)),
 		"street_relief": street_relief_metrics,
+		"weather_condition": weather_condition,
+		"quality_tier": quality_tier,
+		"fixture_lights": fixture_stats,
+		"all_weather_emissive": emissive_sync,
 		"cameras": cam_list.size(),
 		"max_grounding_error_m": maxf(
 			float(bld_stats.get("max_grounding_error_m", 0.0)),
@@ -371,6 +459,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 
 	root_node.set_meta("hydration_report", report)
 	root_node.set_meta("street_relief_metrics", street_relief_metrics)
+	root_node.set_meta("prop_instancing_report", prop_instancing_report)
 	_mounted_roots.append(root_node)
 	_last_report = report
 	return report
@@ -396,6 +485,8 @@ func cleanup() -> void:
 		teardown_scene(rn)
 	_mounted_roots.clear()
 	_surface_materials.clear()
+	_emissive_material_pool.clear()
+	_emissive_bindings.clear()
 	_water_material = null
 	_mesh_local_bounds_cache.clear()
 	if _asset_hydrator != null:
@@ -416,10 +507,16 @@ func cleanup() -> void:
 
 
 # ============================================================================
-# 1. Lighting & Atmosphere Rig (Mediterranean Clear Daylight V5-14 Baseline)
+# 1. Lighting & Atmosphere Rig (Dual-Benchmark 6-Weather + Emissive Hooks)
 # ============================================================================
 
-func _build_lighting_rig(_masterplan: Dictionary) -> Node3D:
+func _build_lighting_rig(
+	_masterplan: Dictionary,
+	weather_condition: String = "noon_clear",
+	quality_tier: String = "High",
+	lighting_frame: Dictionary = {},
+	options: Dictionary = {}
+) -> Node3D:
 	var lighting := Node3D.new()
 	lighting.name = "Lighting"
 
@@ -464,39 +561,334 @@ func _build_lighting_rig(_masterplan: Dictionary) -> Node3D:
 	wenv.environment = env
 	lighting.add_child(wenv)
 
+	# When an explicit non-default weather preset or SeedLightingFrame sync is requested,
+	# drive DirectionalLight3D + WorldEnvironment directly through SeedLightingFrame.
+	var use_frame_sync: bool = (weather_condition != "noon_clear") or bool(options.get("use_lighting_frame", false))
+	if use_frame_sync:
+		var eff_frame: Dictionary = lighting_frame if not lighting_frame.is_empty() else LightingFrame.resolve_dual_benchmark_frame(weather_condition, quality_tier)
+		LightingFrame.apply_lighting_frame(eff_frame, sun, wenv, lighting, true)
+	lighting.set_meta("weather_condition", weather_condition)
+	lighting.set_meta("quality_tier", quality_tier)
 	return lighting
 
 
-func _build_accent_fixture_lights(masterplan: Dictionary) -> Node3D:
+## Applies any of the 6 dual-benchmark weather/time presets (`noon_clear`, `overcast`,
+## `overcast_rain`, `dusk`, `night`, `wet_night`) to a hydrated capital scene, updating
+## SunLight, WorldEnvironment, V2 surface wetness/roughness floors, lantern/shopfront
+## emissive materials, and selective streetlamp/beacon point lights cohesively.
+func apply_lighting_condition(
+	scene_root: Node3D,
+	weather_preset_id: String,
+	quality_tier: String = "High",
+	overrides: Dictionary = {}
+) -> Dictionary:
+	if scene_root == null or not is_instance_valid(scene_root):
+		return {"ok": false, "error": "invalid_scene_root"}
+	var norm_weather: String = LightingFrame.normalize_dual_benchmark_weather_id(weather_preset_id)
+	var norm_tier: String = LightingFrame.normalize_quality_tier(quality_tier)
+	var frame: Dictionary = LightingFrame.resolve_dual_benchmark_frame(norm_weather, norm_tier, overrides)
+
+	var lighting_root: Node = scene_root.get_node_or_null("Lighting")
+	var lighting_applied: bool = false
+	if lighting_root != null:
+		var sun: DirectionalLight3D = lighting_root.get_node_or_null("SunLight") as DirectionalLight3D
+		var wenv: WorldEnvironment = lighting_root.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if sun != null and wenv != null:
+			var res: Dictionary = LightingFrame.apply_lighting_frame(frame, sun, wenv, lighting_root, true)
+			lighting_applied = bool(res.get("ok", false))
+		lighting_root.set_meta("weather_condition", norm_weather)
+		lighting_root.set_meta("quality_tier", norm_tier)
+
+	scene_root.set_meta("weather_condition", norm_weather)
+	scene_root.set_meta("quality_tier", norm_tier)
+	var sync_res: Dictionary = _apply_emissive_and_surface_weather(scene_root, frame)
+	return {
+		"ok": true,
+		"weather_preset_id": norm_weather,
+		"quality_tier": norm_tier,
+		"lighting_applied": lighting_applied,
+		"emissive": frame.get("emissive", {}),
+		"surface_calibration": (frame.get("calibration", {}) as Dictionary).get("surface_calibration", {}),
+		"sync": sync_res,
+		"frame_signature": str(frame.get("frame_signature", "")),
+	}
+
+
+func _build_accent_fixture_lights(
+	masterplan: Dictionary,
+	lighting_frame: Dictionary = {},
+	quality_tier: String = "High"
+) -> Dictionary:
 	var fixtures := Node3D.new()
 	fixtures.name = "AccentFixtures"
-	var count: int = 0
+	var em_prof: Dictionary = lighting_frame.get("emissive", LightingFrame.get_all_weather_emissive_profile("noon_clear")) as Dictionary
+	var light_power: float = float(em_prof.get("fixture_light_power", 0.0))
+	var vol_energy: float = float(em_prof.get("fixture_volumetric_energy", 0.0))
+	var lift_mult: float = clampf(float(em_prof.get("lantern_lift_multiplier", 1.0)), 0.0, 2.2)
+	var qp: Dictionary = SeedQualityProfile.get_profile(quality_tier)
+	var shadow_cap: int = clampi(int(qp.get("fixture_shadow_lights_max", 0)), 0, 4)
+
+	var primary_center := Vector3.ZERO
+	var plazas: Array = masterplan.get("plazas", []) as Array
+	if not plazas.is_empty() and plazas[0] is Dictionary:
+		var c_arr: Array = (plazas[0] as Dictionary).get("centerXYZ", [0.0, 0.0, 0.0]) as Array
+		if c_arr.size() >= 3:
+			primary_center = Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
+
+	var beacon_count: int = 0
+	var lamp_count: int = 0
+	var shop_count: int = 0
+	var placed_lamp_xz: Array[Vector2] = []
+	var primary_lights: Array[OmniLight3D] = []
+
 	for p_raw: Variant in (masterplan.get("props", []) as Array):
 		if not (p_raw is Dictionary):
 			continue
 		var p: Dictionary = p_raw as Dictionary
 		var role: String = str(p.get("propRole", ""))
-		if role != "gate_brazier" and role != "harbor_beacon":
-			continue
-		if count >= 24:
-			break
 		var pos: Array = p.get("posM", [0.0, 0.0, 0.0]) as Array
+		if pos.size() < 3:
+			continue
 		var fp: Array = p.get("footprintM", [1.0, 1.0, 2.0]) as Array
-		var omni := OmniLight3D.new()
-		omni.name = "Fixture_%s" % str(p.get("id", "light_%d" % count))
-		omni.position = Vector3(float(pos[0]), float(pos[1]) + float(fp[2]) + 0.35, float(pos[2]))
-		omni.light_color = Color(1.0, 0.74, 0.38)
-		omni.light_energy = 1.8 if role == "harbor_beacon" else 1.4
-		omni.omni_range = 12.0 if role == "harbor_beacon" else 8.5
-		omni.shadow_enabled = false
-		omni.set_meta("fixture_id", str(p.get("id", "")))
-		omni.set_meta("fixture_socket_id", "flame_core")
-		fixtures.add_child(omni)
-		count += 1
-	if count == 0:
+		var h_m: float = float(fp[2]) if fp.size() >= 3 else 2.0
+		var pid: String = str(p.get("id", "light_%d" % (beacon_count + lamp_count + shop_count)))
+		var wpos := Vector3(float(pos[0]), float(pos[1]) + h_m + 0.35, float(pos[2]))
+
+		if role == "gate_brazier" or role == "harbor_beacon":
+			if beacon_count >= MAX_BEACON_BRAZIER_LIGHTS:
+				continue
+			var base_e: float = 1.85 if role == "harbor_beacon" else 1.45
+			var base_r: float = 12.5 if role == "harbor_beacon" else 9.0
+			var omni := _make_capital_fixture_omni(
+				"Fixture_%s" % pid,
+				wpos,
+				Color(1.0, 0.74, 0.38),
+				base_e,
+				base_r,
+				pid,
+				"flame_core",
+				"primary_street",
+				light_power,
+				vol_energy,
+				lift_mult
+			)
+			fixtures.add_child(omni)
+			primary_lights.append(omni)
+			beacon_count += 1
+		elif role == "streetlamp":
+			if lamp_count >= MAX_STREETLAMP_LIGHTS:
+				continue
+			var p2 := Vector2(wpos.x, wpos.z)
+			var too_close: bool = false
+			for existing_p: Vector2 in placed_lamp_xz:
+				if p2.distance_squared_to(existing_p) < STREETLAMP_LIGHT_MIN_SPACING_M * STREETLAMP_LIGHT_MIN_SPACING_M:
+					too_close = true
+					break
+			if too_close:
+				continue
+			placed_lamp_xz.append(p2)
+			var lamp_pos := Vector3(float(pos[0]), float(pos[1]) + maxf(h_m - 0.15, 2.35), float(pos[2]))
+			var omni_l := _make_capital_fixture_omni(
+				"StreetLamp_%s" % pid,
+				lamp_pos,
+				Color(1.0, 0.78, 0.44),
+				1.65,
+				11.0,
+				pid,
+				"lantern_wick",
+				"primary_street",
+				light_power,
+				vol_energy,
+				lift_mult
+			)
+			fixtures.add_child(omni_l)
+			primary_lights.append(omni_l)
+			lamp_count += 1
+		elif role == "shopfront_display":
+			if shop_count >= MAX_SHOPFRONT_LIGHTS:
+				continue
+			var shop_pos := Vector3(float(pos[0]), float(pos[1]) + clampf(h_m + 0.4, 1.4, 2.4), float(pos[2]))
+			var shop_power: float = maxf(light_power, float(em_prof.get("shopfront_emissive_boost", 0.0)) * 0.65)
+			var omni_s := _make_capital_fixture_omni(
+				"ShopfrontGlow_%s" % pid,
+				shop_pos,
+				Color(1.0, 0.72, 0.34),
+				1.10,
+				7.5,
+				pid,
+				"shopfront_spill",
+				"shopfront_window",
+				shop_power,
+				0.0,
+				1.0
+			)
+			fixtures.add_child(omni_s)
+			shop_count += 1
+
+	# Enforce selective dual-paraboloid shadows strictly within quality-tier budget
+	var shadow_casters: int = 0
+	if shadow_cap > 0 and not primary_lights.is_empty():
+		primary_lights.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
+			return a.position.distance_squared_to(primary_center) < b.position.distance_squared_to(primary_center)
+		)
+		for idx: int in range(mini(shadow_cap, primary_lights.size())):
+			var sl: OmniLight3D = primary_lights[idx]
+			sl.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+			sl.shadow_enabled = (sl.visible and sl.light_energy > 0.01)
+			sl.set_meta("selective_shadow_slot", true)
+			if sl.shadow_enabled:
+				shadow_casters += 1
+
+	var total_lights: int = beacon_count + lamp_count + shop_count
+	if total_lights == 0:
 		fixtures.free()
-		return null
-	return fixtures
+		return {
+			"root": null,
+			"stats": {
+				"count": 0,
+				"shadow_casters": 0,
+				"shadow_cap": shadow_cap,
+				"streetlamp_lights": 0,
+				"beacon_brazier_lights": 0,
+				"shopfront_lights": 0,
+			},
+		}
+	return {
+		"root": fixtures,
+		"stats": {
+			"count": total_lights,
+			"shadow_casters": shadow_casters,
+			"shadow_cap": shadow_cap,
+			"streetlamp_lights": lamp_count,
+			"beacon_brazier_lights": beacon_count,
+			"shopfront_lights": shop_count,
+		},
+	}
+
+
+static func _make_capital_fixture_omni(
+	node_name: String,
+	pos: Vector3,
+	col: Color,
+	base_energy: float,
+	base_range: float,
+	fixture_id: String,
+	socket_id: String,
+	hierarchy_role: String,
+	power_01: float,
+	vol_energy: float,
+	lift_mult: float
+) -> OmniLight3D:
+	var omni := OmniLight3D.new()
+	omni.name = node_name
+	omni.position = pos
+	omni.light_color = col
+	omni.omni_range = base_range
+	omni.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	omni.shadow_enabled = false
+	var eff_power: float = clampf(power_01, 0.0, 1.5)
+	var is_active: bool = eff_power > 0.05
+	omni.visible = is_active
+	omni.light_energy = base_energy * eff_power * maxf(lift_mult * 0.65, 0.55) if is_active else 0.0
+	omni.light_volumetric_fog_energy = clampf(vol_energy, 0.0, 1.10) if (is_active and hierarchy_role == "primary_street") else 0.0
+	omni.set_meta("fixture_id", fixture_id)
+	omni.set_meta("fixture_socket_id", socket_id)
+	omni.set_meta("fixture_socket_key", "masterplan/%s/%s" % [fixture_id, socket_id])
+	omni.set_meta("fixture_hierarchy_role", hierarchy_role)
+	omni.set_meta("fixture_base_energy", base_energy)
+	omni.set_meta("fixture_base_range", base_range)
+	return omni
+
+
+func _apply_emissive_and_surface_weather(scene_root: Node3D, lighting_frame: Dictionary) -> Dictionary:
+	var em_prof: Dictionary = lighting_frame.get("emissive", LightingFrame.get_all_weather_emissive_profile("noon_clear")) as Dictionary
+	var intent_d: Dictionary = lighting_frame.get("intent", {}) as Dictionary
+	var cal_d: Dictionary = lighting_frame.get("calibration", {}) as Dictionary
+	var surf_cal: Dictionary = cal_d.get("surface_calibration", {}) as Dictionary
+	var metrics_d: Dictionary = lighting_frame.get("metrics", {}) as Dictionary
+
+	var wetness_01: float = clampf(float(intent_d.get("wetness", 0.0)), 0.0, 1.0)
+	var rain_01: float = clampf(float(intent_d.get("rain_intensity", 0.0)), 0.0, 1.0)
+	var puddle_01: float = clampf(float(surf_cal.get("puddle_mask_strength", 0.0)), 0.0, 0.85)
+	var day_fac: float = clampf(float(metrics_d.get("daylight_factor", 1.0)), 0.0, 1.0)
+	var exposure_v: float = clampf(float((lighting_frame.get("tonemap", {}) as Dictionary).get("exposure", 1.0)), 0.2, 2.5)
+	var lantern_boost: float = float(em_prof.get("lantern_emissive_boost", 0.0))
+	var shop_boost: float = float(em_prof.get("shopfront_emissive_boost", 0.14))
+	var win_boost: float = float(em_prof.get("window_emissive_boost", 0.10))
+	var overcast_win_boost: float = float(em_prof.get("overcast_window_emissive_boost", 0.0))
+	var light_power: float = float(em_prof.get("fixture_light_power", 0.0))
+	var vol_energy: float = float(em_prof.get("fixture_volumetric_energy", 0.0))
+	var lift_mult: float = clampf(float(em_prof.get("lantern_lift_multiplier", 1.0)), 0.0, 2.2)
+
+	# 1. Sync V2 surface ShaderMaterials (wetness, puddle fill, non-puddle/puddle roughness floors)
+	var surfaces_updated: int = 0
+	for mat_v: Variant in _surface_materials.values():
+		if mat_v is ShaderMaterial:
+			var sm: ShaderMaterial = mat_v as ShaderMaterial
+			sm.set_shader_parameter("wetness_global", wetness_01)
+			sm.set_shader_parameter("puddle_fill_01", puddle_01)
+			sm.set_shader_parameter("rain_intensity_01", rain_01)
+			sm.set_shader_parameter("seed_vr_wet_roughness_floor", LightingFrame.WET_SURFACE_ROUGHNESS_FLOOR)
+			sm.set_shader_parameter("seed_vr_puddle_roughness_floor", LightingFrame.PUDDLE_WATER_ROUGHNESS_FLOOR)
+			sm.set_shader_parameter("seed_vr_ao_light_affect_max", LightingFrame.TEARDOWN_VOXEL_AO_LIGHT_AFFECT_MAX)
+			surfaces_updated += 1
+
+	# 2. Sync pooled street-lantern & shopfront emissive materials
+	var emissives_updated: int = 0
+	for rec: Dictionary in _emissive_bindings:
+		var group_kind: String = str(rec.get("group", "lantern"))
+		var base_strength: float = float(rec.get("base_strength", 2.0))
+		var mult: float = lantern_boost if group_kind == "lantern" else maxf(shop_boost, win_boost)
+		var mat_obj: Variant = rec.get("material", null)
+		if mat_obj is ShaderMaterial:
+			var shm: ShaderMaterial = mat_obj as ShaderMaterial
+			shm.set_shader_parameter("emissive_strength", base_strength * mult)
+			shm.set_shader_parameter("wetness_factor", wetness_01)
+			shm.set_shader_parameter("daylight_factor", day_fac)
+			shm.set_shader_parameter("exposure_factor", exposure_v)
+			shm.set_shader_parameter("seed_vr_wet_roughness_floor", LightingFrame.WET_SURFACE_ROUGHNESS_FLOOR)
+			shm.set_shader_parameter("seed_vr_puddle_roughness_floor", LightingFrame.PUDDLE_WATER_ROUGHNESS_FLOOR)
+			emissives_updated += 1
+		elif mat_obj is StandardMaterial3D:
+			var stdm: StandardMaterial3D = mat_obj as StandardMaterial3D
+			stdm.emission_enabled = mult > 0.02
+			stdm.emission_energy_multiplier = base_strength * mult
+			emissives_updated += 1
+
+	# 3. Sync mounted AccentFixtures OmniLight3D intensities & selective shadows
+	var active_lights: int = 0
+	var active_shadows: int = 0
+	var fixtures_root: Node = scene_root.get_node_or_null("AccentFixtures") if scene_root != null else null
+	if fixtures_root != null:
+		for ch: Node in fixtures_root.get_children():
+			if not (ch is OmniLight3D):
+				continue
+			var omni: OmniLight3D = ch as OmniLight3D
+			var hrole: String = str(omni.get_meta("fixture_hierarchy_role", "primary_street"))
+			var base_e: float = float(omni.get_meta("fixture_base_energy", 1.5))
+			var eff_p: float = light_power if hrole == "primary_street" else maxf(light_power, shop_boost * 0.65)
+			var on: bool = eff_p > 0.05
+			omni.visible = on
+			omni.light_energy = base_e * eff_p * (maxf(lift_mult * 0.65, 0.55) if hrole == "primary_street" else 1.0) if on else 0.0
+			omni.light_volumetric_fog_energy = clampf(vol_energy, 0.0, 1.10) if (on and hrole == "primary_street") else 0.0
+			var has_shadow_slot: bool = bool(omni.get_meta("selective_shadow_slot", false))
+			omni.shadow_enabled = on and has_shadow_slot and (hrole == "primary_street")
+			if on:
+				active_lights += 1
+			if omni.shadow_enabled:
+				active_shadows += 1
+
+	return {
+		"weather_preset_id": str(em_prof.get("weather_preset_id", "noon_clear")),
+		"overcast_window_emissive_boost": overcast_win_boost,
+		"lantern_emissive_boost": lantern_boost,
+		"shopfront_emissive_boost": shop_boost,
+		"fixture_light_power": light_power,
+		"surfaces_updated": surfaces_updated,
+		"emissive_materials_updated": emissives_updated,
+		"active_fixture_lights": active_lights,
+		"active_fixture_shadows": active_shadows,
+	}
 
 
 # ============================================================================
@@ -1856,6 +2248,416 @@ func _hydrate_entries(
 		"unique_assets": unique_assets,
 		"max_grounding_error_m": snappedf(max_grounding_err, 0.0001),
 	}
+
+
+## Hydrates authored capital props with automatic MultiMeshInstance3D batching for
+## repeated non-interactive props (count >= min_instancing_count), computing exact
+## union custom_aabb and role-tuned visibility_range_end while preserving strict GLB
+## provenance and SeedSceneSnapshotExporter compatibility.
+func _hydrate_props_with_instancing(
+	items: Array,
+	props_parent: Node3D,
+	instanced_parent: Node3D,
+	with_collision: bool,
+	use_instancing: bool,
+	min_instancing_count: int,
+	keep_prop_anchors: bool,
+	out_errors: Array[String]
+) -> Dictionary:
+	if not use_instancing:
+		var plain: Dictionary = _hydrate_entries(items, props_parent, "prop", with_collision, out_errors)
+		for ch: Node in props_parent.get_children():
+			if ch is Node3D:
+				var egroup: String = _classify_prop_emissive_group(str(ch.get_meta("prop_role", "")))
+				if not egroup.is_empty():
+					_bind_individual_prop_emissive_materials(ch as Node3D, str(ch.get_meta("entry_id", ch.name)), egroup)
+		plain["prop_instancing"] = {
+			"enabled": false,
+			"min_count": min_instancing_count,
+			"batches_created": 0,
+			"multimesh_nodes": 0,
+			"instanced_props": 0,
+			"individual_props": int(plain.get("hydrated", 0)),
+			"draw_calls_saved": 0,
+			"visibility_ranges_applied": 0,
+		}
+		return plain
+
+	# Group eligible non-interactive props by assetId (count >= min_instancing_count)
+	var eligible_groups: Dictionary = {}
+	var individual_items: Array = []
+	for raw_item: Variant in items:
+		if not (raw_item is Dictionary):
+			continue
+		var item: Dictionary = raw_item as Dictionary
+		var asset_id: String = str(item.get("assetId", "")).strip_edges()
+		if asset_id.is_empty() or not _is_prop_item_instancing_eligible(item):
+			individual_items.append(item)
+			continue
+		if not eligible_groups.has(asset_id):
+			eligible_groups[asset_id] = []
+		(eligible_groups[asset_id] as Array).append(item)
+
+	var batched_assets: Array[String] = []
+	for aid_v: Variant in eligible_groups.keys():
+		var aid: String = str(aid_v)
+		var grp: Array = eligible_groups[aid] as Array
+		if grp.size() >= min_instancing_count:
+			batched_assets.append(aid)
+		else:
+			for it: Variant in grp:
+				individual_items.append(it)
+	batched_assets.sort()
+
+	var hydrated: int = 0
+	var missing: Array[String] = []
+	var unique_assets: Dictionary = {}
+	var max_grounding_err: float = 0.0
+	var batches_created: int = 0
+	var multimesh_nodes: int = 0
+	var instanced_props: int = 0
+	var draw_calls_saved: int = 0
+	var visibility_ranges_applied: int = 0
+	var store_headless_xforms: bool = (RenderingServer.get_rendering_device() == null)
+
+	for asset_id: String in batched_assets:
+		var group_items: Array = eligible_groups[asset_id] as Array
+		var first_item: Dictionary = group_items[0] as Dictionary
+		var first_id: String = str(first_item.get("id", asset_id))
+		var h_opts: Dictionary = {
+			"node_name": "Proto_%s" % asset_id.validate_node_name(),
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"collision": with_collision,
+		}
+		var hres: Dictionary = _asset_hydrator.call("hydrate_asset", asset_id, null, Transform3D.IDENTITY, h_opts) as Dictionary
+		var proto: Node3D = hres.get("node", null) as Node3D
+		var hfrom: String = str(hres.get("hydrated_from", "fallback"))
+		var used_fb: bool = bool(hres.get("used_temp_fallback", false)) or bool(hres.get("fallback_resolved", false))
+		var glb_path: String = str(hres.get("glb_path", ""))
+
+		if not bool(hres.get("ok", false)) or proto == null or hfrom == "fallback" or hfrom == "catalog_fallback" or used_fb or glb_path.is_empty():
+			if proto != null and is_instance_valid(proto):
+				proto.free()
+			for g_raw: Variant in group_items:
+				var g_it: Dictionary = g_raw as Dictionary
+				var g_id: String = str(g_it.get("id", first_id))
+				missing.append("%s:%s" % [g_id, asset_id])
+				out_errors.append("Failed strict GLB hydration for prop %s (%s): %s" % [g_id, asset_id, str(hres.get("error", hfrom))])
+			continue
+
+		# Skip instancing if the hydrated GLB contains dynamic skeletons/animations/lights
+		if not _is_proto_node_instancing_safe(proto):
+			proto.free()
+			for g_raw: Variant in group_items:
+				individual_items.append(g_raw)
+			continue
+
+		var mesh_parts: Array[Dictionary] = _collect_proto_mesh_parts(proto)
+		if mesh_parts.is_empty():
+			proto.free()
+			for g_raw: Variant in group_items:
+				individual_items.append(g_raw)
+			continue
+
+		var local_aabb: AABB = _get_or_compute_local_mesh_aabb(asset_id, proto)
+		var lift_y: float = -local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
+		var proto_colliders: Array[StaticBody3D] = _collect_proto_static_bodies(proto) if with_collision else []
+
+		# Compute exact grounded root transforms for all valid instances in this batch first
+		var valid_entries: Array[Dictionary] = []
+		var root_xforms: Array[Transform3D] = []
+		var group_role: String = str(first_item.get("propRole", ""))
+		var vis_end_m: float = _resolve_prop_visibility_range_m(group_role)
+		for g_raw: Variant in group_items:
+			var item: Dictionary = g_raw as Dictionary
+			var item_id: String = str(item.get("id", ""))
+			var pos_arr: Array = item.get("posM", [0.0, 0.0, 0.0]) as Array
+			var yaw_deg: float = float(item.get("yawDeg", 0.0))
+			if pos_arr.size() < 3:
+				out_errors.append("prop %s missing posM" % item_id)
+				continue
+			var role_i: String = str(item.get("propRole", group_role))
+			vis_end_m = maxf(vis_end_m, _resolve_prop_visibility_range_m(role_i))
+			var target_pos := Vector3(float(pos_arr[0]), float(pos_arr[1]) + lift_y, float(pos_arr[2]))
+			var inst_root_xf := Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), target_pos)
+			var grounded_min_y: float = target_pos.y + local_aabb.position.y
+			max_grounding_err = maxf(max_grounding_err, absf(grounded_min_y - float(pos_arr[1])))
+			root_xforms.append(inst_root_xf)
+			valid_entries.append({"item": item, "role": role_i, "xform": inst_root_xf})
+
+		var inst_count: int = root_xforms.size()
+		if inst_count < min_instancing_count:
+			proto.free()
+			for ve: Dictionary in valid_entries:
+				individual_items.append(ve["item"])
+			continue
+
+		if keep_prop_anchors or with_collision:
+			for ve: Dictionary in valid_entries:
+				var item: Dictionary = ve["item"] as Dictionary
+				var item_id: String = str(item.get("id", ""))
+				var anchor := Node3D.new()
+				anchor.name = item_id
+				anchor.transform = ve["xform"] as Transform3D
+				anchor.set_meta("entry_id", asset_id)
+				anchor.set_meta("hydrated_from", hfrom)
+				anchor.set_meta("glb_path", glb_path)
+				anchor.set_meta("is_snapshot_anchor", true)
+				anchor.set_meta("batched_into_multimesh", true)
+				anchor.set_meta("masterplan_item_id", item_id)
+				anchor.set_meta("masterplan_kind", "prop")
+				anchor.set_meta("district", str(item.get("district", "")))
+				anchor.set_meta("owner_id", "prop:%s" % item_id)
+				anchor.set_meta("cluster_id", str(item.get("clusterId", "")))
+				anchor.set_meta("prop_role", str(ve["role"]))
+				anchor.set_meta("surface_zone", str(item.get("surfaceZone", "")))
+				if with_collision and not proto_colliders.is_empty():
+					for sb: StaticBody3D in proto_colliders:
+						var dup_sb: Node = sb.duplicate()
+						if dup_sb != null:
+							anchor.add_child(dup_sb)
+				props_parent.add_child(anchor)
+
+		var emissive_group: String = _classify_prop_emissive_group(group_role)
+		var part_idx: int = 0
+		for part: Dictionary in mesh_parts:
+			var part_mesh: Mesh = part["mesh"] as Mesh
+			var part_xform: Transform3D = part["local_xform"] as Transform3D
+			var part_mat: Material = part["material"] as Material
+			var mesh_aabb: AABB = part_mesh.get_aabb()
+
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part_mesh
+			mm.instance_count = inst_count
+			mm.visible_instance_count = inst_count
+
+			var combined_aabb := AABB()
+			var packed_12 := PackedFloat32Array()
+			if store_headless_xforms:
+				packed_12.resize(inst_count * 12)
+			for i: int in range(inst_count):
+				var rxf: Transform3D = root_xforms[i]
+				var full_xf: Transform3D = rxf * part_xform
+				mm.set_instance_transform(i, full_xf)
+				var b_aabb: AABB = _xform_aabb(full_xf, mesh_aabb)
+				combined_aabb = b_aabb if i == 0 else combined_aabb.merge(b_aabb)
+				if store_headless_xforms:
+					var exp_xf: Transform3D = rxf if part_idx == 0 else full_xf
+					var base_o: int = i * 12
+					packed_12[base_o + 0] = exp_xf.basis.x.x
+					packed_12[base_o + 1] = exp_xf.basis.x.y
+					packed_12[base_o + 2] = exp_xf.basis.x.z
+					packed_12[base_o + 3] = exp_xf.basis.y.x
+					packed_12[base_o + 4] = exp_xf.basis.y.y
+					packed_12[base_o + 5] = exp_xf.basis.y.z
+					packed_12[base_o + 6] = exp_xf.basis.z.x
+					packed_12[base_o + 7] = exp_xf.basis.z.y
+					packed_12[base_o + 8] = exp_xf.basis.z.z
+					packed_12[base_o + 9] = exp_xf.origin.x
+					packed_12[base_o + 10] = exp_xf.origin.y
+					packed_12[base_o + 11] = exp_xf.origin.z
+			mm.custom_aabb = combined_aabb
+
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "MM_%s_p%d" % [asset_id.validate_node_name(), part_idx]
+			mmi.multimesh = mm
+			mmi.custom_aabb = combined_aabb
+			mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+			mmi.visibility_range_end = vis_end_m
+			mmi.visibility_range_end_margin = DEFAULT_PROP_VISIBILITY_MARGIN_M
+			if part_mat != null:
+				if not emissive_group.is_empty():
+					var pooled_mat: Material = _get_or_register_pooled_emissive_material(
+						"%s|p%d|%s" % [asset_id, part_idx, emissive_group],
+						part_mat,
+						emissive_group
+					)
+					mmi.material_override = pooled_mat
+				else:
+					mmi.material_override = part_mat
+			mmi.set_meta("entry_id", asset_id)
+			mmi.set_meta("hydrated_from", hfrom)
+			mmi.set_meta("glb_path", glb_path)
+			mmi.set_meta("masterplan_prop_batch", true)
+			mmi.set_meta("prop_role", group_role)
+			mmi.set_meta("part_index", part_idx)
+			mmi.set_meta("instanced_count", inst_count)
+			mmi.set_meta("surface_zone", str(first_item.get("surfaceZone", "prop")))
+			if store_headless_xforms:
+				mmi.set_meta("instance_transforms_12", packed_12)
+			instanced_parent.add_child(mmi)
+			multimesh_nodes += 1
+			visibility_ranges_applied += 1
+			part_idx += 1
+
+		proto.free()
+		batches_created += 1
+		instanced_props += inst_count
+		hydrated += inst_count
+		draw_calls_saved += maxi(0, (inst_count - 1) * mesh_parts.size())
+		unique_assets[asset_id] = true
+
+	# Hydrate remaining unique (count < min_instancing_count) or interactive props individually
+	var indiv_stats: Dictionary = _hydrate_entries(individual_items, props_parent, "prop", with_collision, out_errors)
+	hydrated += int(indiv_stats.get("hydrated", 0))
+	for m_v: Variant in (indiv_stats.get("missing", []) as Array):
+		missing.append(str(m_v))
+	for k_v: Variant in (indiv_stats.get("unique_assets", {}) as Dictionary).keys():
+		unique_assets[str(k_v)] = true
+	max_grounding_err = maxf(max_grounding_err, float(indiv_stats.get("max_grounding_error_m", 0.0)))
+
+	# Bind emissive materials on individual lantern/shopfront props too
+	for ch: Node in props_parent.get_children():
+		if ch is Node3D and not bool(ch.get_meta("batched_into_multimesh", false)):
+			var egroup: String = _classify_prop_emissive_group(str(ch.get_meta("prop_role", "")))
+			if not egroup.is_empty():
+				_bind_individual_prop_emissive_materials(ch as Node3D, str(ch.get_meta("entry_id", ch.name)), egroup)
+
+	return {
+		"hydrated": hydrated,
+		"missing": missing,
+		"unique_assets": unique_assets,
+		"max_grounding_error_m": snappedf(max_grounding_err, 0.0001),
+		"prop_instancing": {
+			"enabled": true,
+			"min_count": min_instancing_count,
+			"batches_created": batches_created,
+			"multimesh_nodes": multimesh_nodes,
+			"instanced_props": instanced_props,
+			"individual_props": int(indiv_stats.get("hydrated", 0)),
+			"draw_calls_saved": draw_calls_saved,
+			"visibility_ranges_applied": visibility_ranges_applied,
+		},
+	}
+
+
+static func _is_prop_item_instancing_eligible(item: Dictionary) -> bool:
+	if bool(item.get("interactive", false)) or bool(item.get("interactable", false)):
+		return false
+	if not str(item.get("interactableId", item.get("interactable_id", ""))).strip_edges().is_empty():
+		return false
+	if bool(item.get("skipMultiMeshBatch", item.get("skip_multimesh_batch", false))):
+		return false
+	var role: String = str(item.get("propRole", "")).strip_edges().to_lower()
+	if NON_INSTANCED_INTERACTIVE_ROLES.has(role):
+		return false
+	return true
+
+
+static func _is_proto_node_instancing_safe(proto: Node3D) -> bool:
+	if proto.has_meta("interactable_id") or proto.has_meta("skip_multimesh_batch"):
+		return false
+	var stack: Array[Node] = [proto]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Skeleton3D or cur is AnimationPlayer or cur is GPUParticles3D or cur is CPUParticles3D or cur is Light3D:
+			return false
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return true
+
+
+static func _collect_proto_mesh_parts(proto: Node3D) -> Array[Dictionary]:
+	var parts: Array[Dictionary] = []
+	var stack: Array[Dictionary] = [{"node": proto, "xform": Transform3D.IDENTITY}]
+	while not stack.is_empty():
+		var entry: Dictionary = stack.pop_back() as Dictionary
+		var cur: Node = entry["node"] as Node
+		var xf: Transform3D = entry["xform"] as Transform3D
+		if cur != proto and cur is Node3D:
+			var n3: Node3D = cur as Node3D
+			if not n3.visible:
+				continue
+			xf = xf * n3.transform
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				var mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(0)
+				parts.append({
+					"mesh": mi.mesh,
+					"material": mat,
+					"local_xform": xf,
+					"cast_shadow": int(mi.cast_shadow),
+				})
+		for ch: Node in cur.get_children():
+			stack.append({"node": ch, "xform": xf})
+	return parts
+
+
+static func _collect_proto_static_bodies(proto: Node3D) -> Array[StaticBody3D]:
+	var bodies: Array[StaticBody3D] = []
+	var stack: Array[Node] = [proto]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is StaticBody3D:
+			bodies.append(cur as StaticBody3D)
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return bodies
+
+
+static func _resolve_prop_visibility_range_m(prop_role: String) -> float:
+	var key: String = prop_role.strip_edges().to_lower()
+	if PROP_ROLE_VISIBILITY_RANGE_M.has(key):
+		return float(PROP_ROLE_VISIBILITY_RANGE_M[key])
+	return DEFAULT_PROP_VISIBILITY_RANGE_M
+
+
+static func _classify_prop_emissive_group(prop_role: String) -> String:
+	var key: String = prop_role.strip_edges().to_lower()
+	if EMISSIVE_LANTERN_ROLES.has(key):
+		return "lantern"
+	if EMISSIVE_SHOPFRONT_ROLES.has(key):
+		return "shopfront"
+	return ""
+
+
+func _get_or_register_pooled_emissive_material(pool_key: String, src_mat: Material, group_kind: String) -> Material:
+	if _emissive_material_pool.has(pool_key):
+		return _emissive_material_pool[pool_key] as Material
+	var dup: Material = src_mat.duplicate() as Material
+	if dup == null:
+		return src_mat
+	var base_strength: float = 2.0
+	if dup is ShaderMaterial:
+		var shm: ShaderMaterial = dup as ShaderMaterial
+		var cur_em: Variant = shm.get_shader_parameter("emissive_strength")
+		if cur_em is float or cur_em is int:
+			base_strength = maxf(float(cur_em), 0.5)
+	elif dup is StandardMaterial3D:
+		var stdm: StandardMaterial3D = dup as StandardMaterial3D
+		base_strength = maxf(stdm.emission_energy_multiplier, 0.8) if stdm.emission_enabled else 1.4
+	dup.set_meta("emissive_group", group_kind)
+	dup.set_meta("base_emissive_strength", base_strength)
+	_emissive_material_pool[pool_key] = dup
+	_emissive_bindings.append({
+		"pool_key": pool_key,
+		"group": group_kind,
+		"base_strength": base_strength,
+		"material": dup,
+	})
+	return dup
+
+
+func _bind_individual_prop_emissive_materials(prop_root: Node3D, asset_id: String, group_kind: String) -> void:
+	var stack: Array[Node] = [prop_root]
+	var idx: int = 0
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			var mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(0)
+			if mat != null:
+				mi.material_override = _get_or_register_pooled_emissive_material(
+					"%s|indiv_%d|%s" % [asset_id, idx, group_kind],
+					mat,
+					group_kind
+				)
+				idx += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
 
 
 func _get_or_compute_local_mesh_aabb(asset_id: String, asset_root: Node3D) -> AABB:

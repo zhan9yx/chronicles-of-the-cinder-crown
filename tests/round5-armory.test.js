@@ -4,10 +4,16 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { readArmoryGeometry } from '../scripts/export/round5-armory-geometry.mjs';
+import { WAVE26_PACKS } from '../scripts/export/sync-wave2-6-armory.mjs';
 
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const armory = read('../godot/data/armory_v1.json');
 const records = read('../godot/data/full_catalog_registry.json').entries.filter(({ category }) => category === 'weapon_tool');
+const expansionRecords = WAVE26_PACKS.flatMap(({ packId, entries }) =>
+  entries.map(({ id }) => ({ id, packId }))
+);
+const baselineIds = new Set(records.map(({ id }) => id));
+const expansionIds = new Set(expansionRecords.map(({ id }) => id));
 const { combatSets } = read('../data/motion_library/v2/combat_sets.json');
 const bakeDir = fileURLToPath(new URL('../godot/assets/catalog/', import.meta.url));
 const hasBake = records.some(({ id }) => [
@@ -36,12 +42,20 @@ function assertSolid(geometry, point, label) {
   assert.ok(geometry.occupied.some((cell) => point.every((n, i) => Math.abs(n - cell.point[i]) <= halfVoxel)), label);
 }
 
-test('armory covers the exact weapon_tool registry IDs and live pack paths', () => {
+test('armory preserves all 190 baseline weapon_tool registry IDs plus synced Wave 2-12 expansion entries', () => {
   assert.equal(armory.schemaVersion, 1);
   assert.equal(armory.coordinateSpace, 'gltf_local_meters');
-  assert.equal(armory.count, records.length);
-  assert.deepEqual(Object.keys(armory.entries), records.map(({ id }) => id).sort());
-  for (const { id, packId } of records) {
+  assert.equal(records.length, 190);
+  const expectedExpansionCount = WAVE26_PACKS.reduce((sum, pack) => sum + pack.entries.length, 0);
+  assert.equal(expansionRecords.length, expectedExpansionCount);
+  assert.ok(expansionRecords.length >= 92, `Expected >= 92 synced expansion entries, got ${expansionRecords.length}`);
+  for (const { id } of expansionRecords) {
+    assert.equal(baselineIds.has(id), false, `Expansion ID collides with baseline registry: ${id}`);
+  }
+  const allExpected = [...records, ...expansionRecords];
+  assert.equal(armory.count, allExpected.length);
+  assert.deepEqual(Object.keys(armory.entries), allExpected.map(({ id }) => id).sort());
+  for (const { id, packId } of allExpected) {
     const profile = armory.entries[id];
     assert.equal(profile.id, id);
     assert.equal(profile.pack_id, packId, id);
@@ -52,9 +66,19 @@ test('armory covers the exact weapon_tool registry IDs and live pack paths', () 
 
 test('instruments and artisan tools have no combat set, and conflicting IDs follow the active sculpt', () => {
   const profiles = Object.values(armory.entries);
+  const baselineProfiles = profiles.filter(({ id }) => baselineIds.has(id));
+  const expansionProfiles = profiles.filter(({ id }) => expansionIds.has(id));
   const setIds = new Set(combatSets.map(({ setId }) => setId));
-  assert.equal(profiles.filter(({ kind }) => kind === 'instrument').length, 46);
-  assert.equal(profiles.filter(({ kind }) => kind === 'tool').length, 12);
+  const baselineInstruments = baselineProfiles.filter(({ kind }) => kind === 'instrument').length;
+  const baselineTools = baselineProfiles.filter(({ kind }) => kind === 'tool').length;
+  const expansionInstruments = expansionProfiles.filter(({ kind }) => kind === 'instrument').length;
+  const expansionTools = expansionProfiles.filter(({ kind }) => kind === 'tool').length;
+  assert.equal(baselineInstruments, 46);
+  assert.equal(baselineTools, 12);
+  assert.ok(expansionInstruments >= 9, `Expected >= 9 expansion instruments, got ${expansionInstruments}`);
+  assert.ok(expansionTools >= 6, `Expected >= 6 expansion tools, got ${expansionTools}`);
+  assert.equal(profiles.filter(({ kind }) => kind === 'instrument').length, baselineInstruments + expansionInstruments);
+  assert.equal(profiles.filter(({ kind }) => kind === 'tool').length, baselineTools + expansionTools);
   for (const { id, kind, combat_set: set } of profiles) {
     if (kind === 'instrument' || kind === 'tool') assert.equal(set, '', id);
     else assert.ok(setIds.has(set), id);

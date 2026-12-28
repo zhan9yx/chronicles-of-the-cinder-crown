@@ -377,38 +377,1188 @@ static func is_cluster_cell(cell: Vector2i, seed_value: int) -> bool:
 	return _cluster_mix(cell, seed_value) >= 0
 
 
-static func wild_cluster(cell: Vector2i, seed_value: int, biome: String) -> Array[Dictionary]:
+const WILD_BIOME_BELT_IDS: Array[String] = [
+	"red_mesa",
+	"wind_grassland",
+	"snow_divide",
+	"silverwoods",
+	"mist_marsh",
+	"alluvial",
+	"windward_meadows",
+	"copper_uplands",
+	"windscar_prairie",
+	"white_horn_foothills",
+	"white_horn_range",
+	"eastmere_woods",
+	"eastmere_lowlands",
+]
+
+const WILD_POI_ARCHETYPES: Array[String] = [
+	"ruined_watchtower",
+	"abandoned_camp",
+	"wayshrine",
+	"rocky_cairn",
+	"herb_glade",
+	"standing_stones",
+	"weathered_ruins",
+]
+
+const WILD_POI_LAYOUTS: Dictionary = {
+	"ruined_watchtower": [Vector2(0.0, 0.0), Vector2(6.5, -4.0), Vector2(-6.0, 4.5), Vector2(4.5, 6.5)],
+	"abandoned_camp": [Vector2(-4.5, -2.5), Vector2(1.5, 1.5), Vector2(6.5, -3.5), Vector2(-3.0, 6.5)],
+	"wayshrine": [Vector2(0.0, 0.0), Vector2(4.5, 2.5), Vector2(-5.5, -3.5), Vector2(-3.5, 5.5)],
+	"rocky_cairn": [Vector2(0.0, 0.0), Vector2(-5.5, -4.0), Vector2(6.0, -2.5), Vector2(2.5, 6.0)],
+	"herb_glade": [Vector2(-2.0, -1.5), Vector2(4.5, -4.5), Vector2(3.5, 4.0), Vector2(-5.5, 4.5)],
+	"standing_stones": [Vector2(0.0, 0.0), Vector2(-6.5, -2.0), Vector2(6.0, 3.5), Vector2(-2.0, 6.5)],
+	"weathered_ruins": [Vector2(-3.5, -2.5), Vector2(7.0, -4.5), Vector2(2.5, 5.5), Vector2(-6.5, 6.5)],
+}
+
+# Verified world_glb catalog POI templates across all 13 authored biome belts
+# plus all 8 MultiBiomeId fallbacks. Static creature/deer props are excluded so
+# wilderness wildlife is driven exclusively by live ecology actors.
+const WILD_POI_TEMPLATES: Dictionary = {
+	"red_mesa": [
+		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "c10_rdw_broken_ancient_parapet", "c10_dsv_hematite_vein_outcrop", "c10_dsv_camelthorn_scrub_patch"]},
+		{"archetype": "rocky_cairn", "entries": ["c10_run_traveler_prayer_cairn", "c10_dsv_wind_honeycomb_tafoni", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_desert_rose_gypsum_cluster"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_explorer_canvas_tent", "c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart", "c10_dsv_twisted_golden_poplar"]},
+		{"archetype": "standing_stones", "entries": ["c8_chr_solar_almanac_stele", "c10_dsv_basalt_hex_column_cluster", "c10_dsv_bleached_bone_sand_mound", "c10_dsv_dune_columnar_cactus"]},
+	],
+	"copper_uplands": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_abandoned_minecart_track", "c10_dsv_hematite_vein_outcrop", "mc_node_copper_ore_vein", "c10_dsv_cliff_draped_bramble_bush"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_magma_shield_basalt_shelter", "c11_trp_portable_whetstone_forge", "c11_trp_expedition_two_wheel_cart", "c10_rdw_mountain_windbreak_hearth"]},
+		{"archetype": "ruined_watchtower", "entries": ["c8_lnd_collapsed_beacon_mound", "c10_alp_wind_eroded_shale_outcrop", "c10_run_stone_hand_brazier", "c10_dsv_red_earth_white_thorn"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_roadside_earth_shrine", "c10_rdw_night_guide_stone_lantern", "c10_dsv_twisted_golden_poplar", "c10_dsv_camelthorn_scrub_patch"]},
+	],
+	"wind_grassland": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_run_weathered_saint_statue", "c10_bir_golden_autumn_sugar_maple", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "abandoned_camp", "entries": ["c9_clu_snapped_banner_camp", "mc_wild_campfire_log_ring_kit", "c9_clu_arrow_riddled_signpost", "eco_can_scots_pine_windswept_crown"]},
+		{"archetype": "standing_stones", "entries": ["c10_run_giant_sundial_monolith_arc", "c10_run_crossroad_windward_stele", "c8_lnd_boulder_windbreak_hollow", "eco_can_highland_heather_gorse_patch"]},
+		{"archetype": "wayshrine", "entries": ["c5_bio_roadside_moss_cairn_wayshrine", "mc_lit_wilderness_trail_cairn_lantern", "c10_bir_woodedge_crooked_locust", "c10_bir_marigold_dandelion_tuft"]},
+	],
+	"windscar_prairie": [
+		{"archetype": "standing_stones", "entries": ["c9_clu_vitrified_lightning_pit", "c8_lnd_battlefield_stele_grove", "c10_alp_wind_eroded_shale_outcrop", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "ruined_watchtower", "entries": ["mc_wild_wooden_watchtower_post", "c9_clu_arrow_riddled_signpost", "c10_rdw_mountain_windbreak_hearth", "eco_can_juniper_low_rock_shrub"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_heraldic_field_pavilion_tent", "c11_trp_expedition_two_wheel_cart", "c9_clu_warm_unattended_hearth", "c10_dsv_twisted_golden_poplar"]},
+		{"archetype": "rocky_cairn", "entries": ["c10_run_fallen_sword_obelisk", "c10_run_traveler_prayer_cairn", "mc_wild_granite_boulder_cluster_mossy", "eco_can_highland_heather_gorse_patch"]},
+	],
+	"white_horn_foothills": [
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "c10_alp_red_moss_boulder_pile", "c10_alp_wind_twisted_ermans_birch", "c10_alp_tundra_purple_heather"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_explorer_canvas_tent", "c10_rdw_mountain_windbreak_hearth", "c11_trp_wounded_rest_field_cot", "c10_alp_cliff_welcome_pine"]},
+		{"archetype": "standing_stones", "entries": ["c9_clu_glowing_fissure_stele", "c10_alp_snowclad_granite_megalith", "c10_alp_hardy_thorn_scrub", "c10_alp_highland_red_moss_meadow"]},
+		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "c10_rdw_broken_ancient_parapet", "c10_alp_ridge_lightning_pine", "c10_alp_snow_redberry_shrub"]},
+	],
+	"snow_divide": [
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_icecavern_stove_felt_tent", "c10_alp_heavy_snow_tower_fir", "c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart"]},
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "c10_alp_snowclad_granite_megalith", "c10_alp_rime_silver_spruce", "c10_alp_iceedge_globeflower"]},
+		{"archetype": "ruined_watchtower", "entries": ["c10_run_castle_turret_ruin", "c10_run_stone_hand_brazier", "c10_alp_snowcap_ironthorn_cypress", "c1_flora_frostspine_edelweiss_tuft"]},
+		{"archetype": "standing_stones", "entries": ["c8_fest_winter_ice_glazed_pillar", "c10_alp_icicle_draped_pillar", "eco_can_alpine_krummholz_dwarf_pine", "c10_alp_snowmelt_green_moss_pad"]},
+	],
+	"white_horn_range": [
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "lf_det_glacial_crescent_moraine_boulder_pile", "c10_alp_windbent_slant_larch", "c5_flr_alpine_edelweiss_moss_outcrop"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_icecavern_stove_felt_tent", "c10_rdw_mountain_windbreak_hearth", "mc_lit_camp_stake_oil_lantern", "eco_can_snow_laden_fir_boughs"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_traveler_prayer_cairn", "c10_run_stone_hand_brazier", "c10_alp_twin_trunk_black_pine", "c10_alp_highland_rhododendron"]},
+		{"archetype": "standing_stones", "entries": ["c9_clu_glowing_fissure_stele", "c10_alp_snowclad_granite_megalith", "c10_alp_hoarfrost_jade_white_pine", "c10_alp_tundra_purple_heather"]},
+	],
+	"silverwoods": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_forester_antler_shrine", "c6_homeland_elf_moss_waystone", "c10_bir_buttress_giant_whitebirch", "c10_bir_bluebell_meadow_tuft"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c1_flora_amber_chanterelle_cluster", "c10_bir_mossy_fallen_birch_log", "c10_bir_fiddlehead_plume_fern"]},
+		{"archetype": "abandoned_camp", "entries": ["c8_lnd_woodland_hunter_lean_to", "c9_clu_warm_unattended_hearth", "c10_bir_mossy_old_beech_tree", "c10_bir_fungi_rotting_wood_stump"]},
+	],
+	"eastmere_woods": [
+		{"archetype": "weathered_ruins", "entries": ["c9_clu_bell_hung_withered_altar", "c9_clu_faceless_moss_statues", "c10_bir_vine_draped_ancient_elm", "c10_bir_broadleaf_wood_fern_clump"]},
+		{"archetype": "herb_glade", "entries": ["mc_node_luminous_herb_cluster", "c5_flr_mossy_buttress_ancient_stump", "c5_flr_hollow_fallen_log_bracket_fungi", "c10_bir_hydrangea_bloom_shrub"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_moss_roof_prayer_pavilion", "c9_clu_snuffed_stone_lanterns", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_amber_barberry_thicket"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_moss_stone_refuge_hut", "mc_wild_campfire_log_ring_kit", "c10_bir_golden_autumn_sugar_maple", "c10_bir_blueberry_fruiting_bush"]},
+	],
+	"mist_marsh": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_ancient_aqueduct_pier", "c10_bir_waterside_weeping_willow", "c1_flora_mistfen_glow_cattail_reed", "c10_bir_broadleaf_wood_fern_clump"]},
+		{"archetype": "herb_glade", "entries": ["c3_mf_flora_ghost_orchid_indigo_cluster", "c1_flora_apothecary_sage_herb_bed", "eco_can_wetland_willow_roots_dry_bank", "c10_bir_creekbank_sweetflag_clump"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_mossy_sacred_altar", "c10_run_spring_bamboo_water_basin", "c10_bir_verdant_tulip_poplar", "c5_flr_streamside_cattail_reed_bed"]},
+		{"archetype": "standing_stones", "entries": ["c8_lnd_moss_stone_colossus", "c10_run_half_sunken_stone_gate", "eco_can_cattail_sedge_reed_clump", "c10_bir_bluebell_meadow_tuft"]},
+	],
+	"alluvial": [
+		{"archetype": "wayshrine", "entries": ["mc_wild_wayside_shrine_kiosk", "c10_rdw_roadside_blessing_shrine", "c1_flora_summer_canopy_white_oak", "c10_bir_clover_wildflower_sward"]},
+		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c5_flr_golden_ginkgo_fan_canopy", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_marigold_dandelion_tuft", "c5_flr_spring_blossom_cherry_tree", "c1_flora_dawn_briar_rose_bush"]},
+		{"archetype": "abandoned_camp", "entries": ["mc_wild_explorer_canvas_tent", "c5_bio_harvest_golden_haystack_fork", "c10_rdw_shaded_traveler_bench", "c6_home_red_apple_tree"]},
+	],
+	"windward_meadows": [
+		{"archetype": "ruined_watchtower", "entries": ["mc_wild_wooden_watchtower_post", "c8_lnd_overgrown_boundary_kiosk", "c10_alp_cliff_welcome_pine", "c10_bir_clover_wildflower_sward"]},
+		{"archetype": "wayshrine", "entries": ["c5_bio_roadside_moss_cairn_wayshrine", "c10_run_red_ribbon_wishing_stone", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_bluebell_meadow_tuft"]},
+		{"archetype": "abandoned_camp", "entries": ["c9_clu_overturned_gilded_coach", "c9_clu_warm_unattended_hearth", "c11_trp_expedition_two_wheel_cart", "c10_bir_wild_briar_rose_hedge"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_glade_white_daisy_patch", "c10_bir_fruited_wild_cherry_tree", "c10_bir_hydrangea_bloom_shrub"]},
+	],
+	"eastmere_lowlands": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_half_collapsed_cloister", "c10_run_weathered_relief_wall", "c10_bir_towering_silver_poplar", "c10_bir_clover_wildflower_sward"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c10_bir_marigold_dandelion_tuft", "c10_bir_fruited_wild_cherry_tree", "c10_bir_viburnum_white_bloom_shrub"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_bluestone_fruit_altar", "c10_rdw_roadside_blessing_shrine", "c5_flr_spring_blossom_cherry_tree", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_boulder_windbreak_hollow", "mc_wild_granite_boulder_cluster_mossy", "c10_bir_woodedge_crooked_locust", "eco_can_hawthorn_hedgerow_dense"]},
+	],
+	"coastal_bay": [
+		{"archetype": "ruined_watchtower", "entries": ["c10_run_coastal_beacon_stump", "c6_homeland_harbor_bronze_anchor_stele", "c10_cst_windbent_coastal_palm", "eco_can_dune_marram_grass_tuft_cluster"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_pearl_diver_shell_shrine", "c8_chr_salt_road_milestone", "c10_alp_cliff_welcome_pine", "c10_cst_saltbush_scrub_ledge"]},
+		{"archetype": "rocky_cairn", "entries": ["lf_det_coastal_sea_stack_pillar_base", "lf_det_coastal_driftwood_tide_line_boulders", "eco_can_coastal_sea_buckthorn_windbent", "c10_cst_dune_marram_tuft"]},
+		{"archetype": "abandoned_camp", "entries": ["c10_cst_saltworker_thatch_shade", "c10_cst_ironpan_salt_hearth", "c10_cst_burlap_salt_barrow", "c10_cst_swaying_seareed_clump"]},
+	],
+	"basalt_gorge": [
+		{"archetype": "standing_stones", "entries": ["c9_clu_lodestone_hover_array", "c8_lnd_basalt_pillar_cluster", "c10_dsv_ash_charred_snag_trunk", "c10_dsv_obsidian_blade_cluster"]},
+		{"archetype": "rocky_cairn", "entries": ["lf_det_volcanic_obsidian_dyke_outcrop", "lf_det_volcanic_scoria_boulder_field", "c10_dsv_hematite_vein_outcrop", "c10_dsv_fire_moss_basalt_boulder"]},
+		{"archetype": "weathered_ruins", "entries": ["c10_run_headless_shield_colossus", "c8_lnd_collapsed_beacon_mound", "eco_can_volcanic_ash_charred_snag", "c10_dsv_porous_pumice_scree_heap"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_magma_shield_basalt_shelter", "c10_run_stone_hand_brazier", "c10_dsv_basalt_hex_column_cluster", "c10_alp_wind_eroded_shale_outcrop"]},
+	],
+	"alpine_snowpeak": [
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_icecavern_stove_felt_tent", "c10_alp_heavy_snow_tower_fir", "c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart"]},
+		{"archetype": "rocky_cairn", "entries": ["c8_lnd_snowridge_wayfinder_cairn", "c10_alp_snowclad_granite_megalith", "c10_alp_rime_silver_spruce", "c1_flora_frostspine_edelweiss_tuft"]},
+		{"archetype": "ruined_watchtower", "entries": ["c10_run_castle_turret_ruin", "c10_run_stone_hand_brazier", "c10_alp_snowcap_ironthorn_cypress", "c10_alp_tundra_purple_heather"]},
+	],
+	"highland_steppe": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_bir_golden_autumn_sugar_maple", "c10_run_weathered_saint_statue", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "abandoned_camp", "entries": ["c9_clu_snapped_banner_camp", "mc_wild_campfire_log_ring_kit", "c9_clu_arrow_riddled_signpost", "eco_can_scots_pine_windswept_crown"]},
+		{"archetype": "standing_stones", "entries": ["c10_run_giant_sundial_monolith_arc", "c10_run_crossroad_windward_stele", "c8_lnd_boulder_windbreak_hollow", "eco_can_highland_heather_gorse_patch"]},
+	],
+	"terracotta_canyon": [
+		{"archetype": "ruined_watchtower", "entries": ["c9_clu_star_chart_ruined_tower", "c8_lnd_basalt_pillar_cluster", "c10_dsv_hematite_vein_outcrop", "c10_alp_wind_eroded_shale_outcrop"]},
+		{"archetype": "rocky_cairn", "entries": ["c10_run_traveler_prayer_cairn", "c10_dsv_wind_honeycomb_tafoni", "c10_dsv_desert_tamarisk_thicket", "c10_dsv_camelthorn_scrub_patch"]},
+		{"archetype": "standing_stones", "entries": ["c8_chr_solar_almanac_stele", "c10_dsv_basalt_hex_column_cluster", "c10_dsv_twisted_golden_poplar", "c10_dsv_dune_columnar_cactus"]},
+	],
+	"whispering_forest": [
+		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_forester_antler_shrine", "c6_homeland_elf_moss_waystone", "c10_bir_buttress_giant_whitebirch", "c10_bir_bluebell_meadow_tuft"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c1_flora_amber_chanterelle_cluster", "c10_bir_mossy_fallen_birch_log", "c10_bir_fiddlehead_plume_fern"]},
+	],
+	"marsh_fen": [
+		{"archetype": "weathered_ruins", "entries": ["c10_bir_waterside_weeping_willow", "c10_run_ancient_aqueduct_pier", "c10_bir_bluebell_meadow_tuft", "c10_bir_broadleaf_wood_fern_clump"]},
+		{"archetype": "herb_glade", "entries": ["c3_mf_flora_ghost_orchid_indigo_cluster", "c1_flora_mistfen_glow_cattail_reed", "eco_can_wetland_willow_roots_dry_bank", "c10_bir_creekbank_sweetflag_clump"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_mossy_sacred_altar", "c10_run_spring_bamboo_water_basin", "c10_bir_verdant_tulip_poplar", "c5_flr_streamside_cattail_reed_bed"]},
+	],
+	"wildflower_meadow": [
+		{"archetype": "wayshrine", "entries": ["mc_wild_wayside_shrine_kiosk", "c10_alp_cliff_welcome_pine", "c10_bir_clover_wildflower_sward", "c10_rdw_roadside_blessing_shrine"]},
+		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c5_flr_golden_ginkgo_fan_canopy", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_marigold_dandelion_tuft", "c1_flora_summer_canopy_white_oak", "c1_flora_dawn_briar_rose_bush"]},
+	],
+}
+
+
+## Resolve the owning authored biome belt (from atlas.belts) and canonical biome_id
+## for any world XZ coordinate without blocking on terrain queries.
+static func resolve_biome_belt(point: Vector2, atlas: Dictionary, fallback_biome: String = "wildflower_meadow") -> Dictionary:
+	var best_belt: String = ""
+	var best_biome: String = fallback_biome if not fallback_biome.is_empty() else "wildflower_meadow"
+	var best_ratio: float = INF
+	for belt_v: Variant in (atlas.get("belts", []) as Array):
+		if not (belt_v is Dictionary):
+			continue
+		var belt: Dictionary = belt_v as Dictionary
+		var pts: Array = belt.get("points", []) as Array
+		var half_w: float = maxf(float(belt.get("width_m", 1000.0)) * 0.5, 64.0)
+		var min_d: float = INF
+		if pts.size() == 1:
+			var p0_a: Array = pts[0] as Array
+			min_d = point.distance_to(Vector2(float(p0_a[0]), float(p0_a[1])))
+		else:
+			for i: int in range(1, pts.size()):
+				var pa_a: Array = pts[i - 1] as Array
+				var pb_a: Array = pts[i] as Array
+				var pa := Vector2(float(pa_a[0]), float(pa_a[1]))
+				var pb := Vector2(float(pb_a[0]), float(pb_a[1]))
+				var closest := Geometry2D.get_closest_point_to_segment(point, pa, pb)
+				min_d = minf(min_d, point.distance_to(closest))
+		var ratio: float = min_d / half_w
+		if ratio < best_ratio:
+			best_ratio = ratio
+			best_belt = str(belt.get("id", ""))
+			var b_biome: String = str(belt.get("biome_id", ""))
+			if not b_biome.is_empty():
+				best_biome = b_biome
+	if best_ratio <= 1.35 and not best_belt.is_empty():
+		return {"belt_id": best_belt, "biome_id": best_biome}
+	var nearest_d2: float = INF
+	for site_v: Variant in (atlas.get("sites", []) as Array):
+		if not (site_v is Dictionary):
+			continue
+		var site: Dictionary = site_v as Dictionary
+		var d2: float = point.distance_squared_to(Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))))
+		if d2 < nearest_d2:
+			nearest_d2 = d2
+			var s_biome: String = str(site.get("biome_id", ""))
+			if not s_biome.is_empty():
+				best_biome = s_biome
+	return {"belt_id": "", "biome_id": best_biome}
+
+
+static func wild_cluster(cell: Vector2i, seed_value: int, biome: String, belt_id: String = "") -> Array[Dictionary]:
 	var mix := _cluster_mix(cell, seed_value)
 	if mix < 0:
 		return []
 	var anchor := (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
 	var angle := float((mix >> 2) % 360) * PI / 180.0
-	var entries: Array[String]
-	match biome:
-		"alpine_snowpeak":
-			entries = ["c11_trp_icecavern_stove_felt_tent", "c10_alp_heavy_snow_tower_fir",
-				"c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart"]
-		"highland_steppe":
-			entries = ["c10_run_broken_pillar_colonnade", "c10_bir_golden_autumn_sugar_maple",
-				"c4_wildlife_deer", "c10_run_weathered_saint_statue"]
-		"terracotta_canyon", "basalt_gorge":
-			entries = ["c8_lnd_windcarved_natural_arch", "c8_lnd_basalt_pillar_cluster",
-				"c10_dsv_hematite_vein_outcrop", "c10_alp_wind_eroded_shale_outcrop"]
-		"whispering_forest":
-			entries = ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch",
-				"c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]
-		"marsh_fen", "coastal_bay":
-			entries = ["c10_bir_waterside_weeping_willow", "c10_run_ancient_aqueduct_pier",
-				"c10_bir_bluebell_meadow_tuft", "c10_bir_broadleaf_wood_fern_clump"]
-		_:
-			entries = ["c1_biome_morningstar_chalk_escarpment", "c10_alp_cliff_welcome_pine",
-				"c10_bir_clover_wildflower_sward", "c2_fauna_forest_sika_deer"]
-	var positions := [Vector2(-4, -3), Vector2(8, -5), Vector2(2, 6), Vector2(-7, 8)]
+	var pool_key: String = ""
+	if not belt_id.is_empty() and WILD_POI_TEMPLATES.has(belt_id):
+		pool_key = belt_id
+	elif WILD_POI_TEMPLATES.has(biome):
+		pool_key = biome
+	else:
+		pool_key = "wildflower_meadow"
+	var templates: Array = WILD_POI_TEMPLATES[pool_key] as Array
+	var tmpl: Dictionary = templates[posmod(mix >> 9, templates.size())] as Dictionary
+	var archetype: String = str(tmpl.get("archetype", "weathered_ruins"))
+	var entries: Array = tmpl.get("entries", []) as Array
+	var positions: Array = WILD_POI_LAYOUTS.get(archetype, [Vector2(-4, -3), Vector2(8, -5), Vector2(2, 6), Vector2(-7, 8)]) as Array
 	var lots: Array[Dictionary] = []
 	for i in entries.size():
-		var point := anchor + (positions[i] as Vector2).rotated(angle)
-		lots.append(_lot(entries[i], point.x, point.y, -angle + i * 0.23, "wilderness"))
+		var local_pos: Vector2 = positions[i % positions.size()] as Vector2
+		var point := anchor + local_pos.rotated(angle)
+		var lot := _lot(str(entries[i]), point.x, point.y, -angle + float(i) * 0.23, "wilderness")
+		lot["poi_archetype"] = archetype
+		lot["biome_belt"] = pool_key
+		lots.append(lot)
 	return lots
+
+
+# ---------------------------------------------------------------------------
+# BotW-Style Inhabited Monster Camps, Burrows, Dens & Lairs (11 Archetypes)
+# All prop/building/furnishing IDs are strictly verified world_glb entries in
+# both godot/data/world_asset_pool_v1.json and godot/data/full_catalog_registry.json.
+# Roster entries use semantic species tokens so live ecology drives all creatures
+# (zero static wildlife meshes). Tier scaling (T1..T3) is driven by biome
+# danger_tier_weights baselines and distance from sanctuary settlements.
+# ---------------------------------------------------------------------------
+
+const MONSTER_CAMP_ARCHETYPES: Array[String] = [
+	"goblin_watchtower_camp",
+	"kobold_sunken_warren",
+	"orc_rib_palisade_warcamp",
+	"bandit_ruined_watchpost",
+	"wolf_icebone_den",
+	"spider_cocoon_hollow",
+	"troll_slag_roost",
+	"boarfolk_mud_stockade",
+	"lizardfolk_fen_shrine_camp",
+	"skeleton_sunken_crypt_camp",
+	"drow_underdark_watch_camp",
+]
+
+const BIOME_DANGER_TIER_DEFAULTS: Dictionary = {
+	"coastal_bay": 1,
+	"wildflower_meadow": 1,
+	"alluvial": 1,
+	"whispering_forest": 2,
+	"marsh_fen": 2,
+	"mist_marsh": 2,
+	"windward_meadows": 2,
+	"eastmere_lowlands": 2,
+	"silverwoods": 2,
+	"eastmere_woods": 2,
+	"highland_steppe": 3,
+	"wind_grassland": 3,
+	"windscar_prairie": 3,
+	"terracotta_canyon": 3,
+	"red_mesa": 3,
+	"copper_uplands": 3,
+	"basalt_gorge": 4,
+	"alpine_snowpeak": 4,
+	"snow_divide": 4,
+	"white_horn_foothills": 4,
+	"white_horn_range": 5,
+	"deepwell": 5,
+	"deepwell_subterranean": 5,
+}
+
+const LAIR_TIER_SPECS: Dictionary = {
+	"T1_outpost": {
+		"tier_index": 1,
+		"label": "Outpost",
+		"footprint_radius_m": 10.0,
+		"prop_scale_factor": 0.94,
+		"min_roster": 2,
+		"max_roster": 3,
+		"weapon_tiers": ["T0", "T1"],
+		"alarm_prop_min": 1,
+		"extra_props": [
+			{"entry": "c9_clu_arrow_riddled_signpost", "offset": Vector2(0.0, 9.2), "yaw": 0.25, "role": "lookout_alarm"},
+			{"entry": "mc_lit_camp_stake_oil_lantern", "offset": Vector2(-4.5, 6.2), "yaw": 0.0, "role": "perimeter_lamp"},
+		],
+		"extra_roster": [],
+	},
+	"T2_camp": {
+		"tier_index": 2,
+		"label": "Warband Camp",
+		"footprint_radius_m": 16.0,
+		"prop_scale_factor": 1.0,
+		"min_roster": 4,
+		"max_roster": 6,
+		"weapon_tiers": ["T1", "T2"],
+		"alarm_prop_min": 1,
+		"extra_props": [
+			{"entry": "mc_wild_explorer_canvas_tent", "offset": Vector2(-11.5, 3.0), "yaw": 0.85, "role": "camp_tent"},
+			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(11.0, 5.5), "yaw": -0.75, "role": "palisade"},
+			{"entry": "c5_furn_heraldic_tapestry_polearm_rack", "offset": Vector2(-6.2, 6.5), "yaw": 0.95, "role": "weapon_rack"},
+		],
+		"extra_roster": [
+			{"role": "archer", "tier": "T1", "anchor": "lookout"},
+		],
+	},
+	"T3_stronghold": {
+		"tier_index": 3,
+		"label": "Stronghold",
+		"footprint_radius_m": 24.0,
+		"prop_scale_factor": 1.08,
+		"min_roster": 6,
+		"max_roster": 9,
+		"weapon_tiers": ["T2", "T3"],
+		"alarm_prop_min": 2,
+		"extra_props": [
+			{"entry": "c7_town_defense_woodgate_t1", "offset": Vector2(0.0, 20.5), "yaw": 0.0, "role": "stronghold_gate"},
+			{"entry": "mc_wild_timber_palisade_wall", "offset": Vector2(-14.5, 14.5), "yaw": 0.65, "role": "inner_ring_palisade"},
+			{"entry": "mc_wild_timber_palisade_wall", "offset": Vector2(14.5, 14.5), "yaw": -0.65, "role": "inner_ring_palisade"},
+			{"entry": "c7_town_defense_watchtower_t1", "offset": Vector2(16.0, -13.0), "yaw": -0.55, "role": "stronghold_watchtower"},
+			{"entry": "c10_run_stone_hand_brazier", "offset": Vector2(-5.5, 19.0), "yaw": 0.0, "role": "sanctum_brazier"},
+			{"entry": "c10_run_stone_hand_brazier", "offset": Vector2(5.5, 19.0), "yaw": 0.0, "role": "sanctum_brazier"},
+			{"entry": "c9_clu_snapped_banner_camp", "offset": Vector2(0.0, -15.5), "yaw": PI, "role": "inner_sanctum_banner"},
+		],
+		"extra_roster": [
+			{"role": "drummer", "tier": "T2", "anchor": "bell"},
+			{"role": "shaman", "tier": "T2", "anchor": "campfire"},
+			{"role": "sentry", "tier": "T2", "anchor": "lookout"},
+			{"role": "archer", "tier": "T2", "anchor": "weapon_rack"},
+		],
+	},
+}
+
+const CAMP_ROLE_WEAPON_DEFAULTS: Dictionary = {
+	"goblin": {
+		"T0": {"weapon_id": "mra_goblin_t1_jagged_shiv", "combat_set": "dagger_dual"},
+		"T1": {"weapon_id": "mra_goblin_t1_jagged_shiv", "combat_set": "dagger_dual"},
+		"T2": {"weapon_id": "mra_goblin_t2_rust_choppa", "combat_set": "1h_axe"},
+		"T3": {"weapon_id": "mra_goblin_t3_skull_shaman_staff", "combat_set": "magic_staff"},
+	},
+	"kobold": {
+		"T0": {"weapon_id": "mra_kobold_t1_mining_pick_spear", "combat_set": "polearm_spear"},
+		"T1": {"weapon_id": "mra_kobold_t1_mining_pick_spear", "combat_set": "polearm_spear"},
+		"T2": {"weapon_id": "mra_kobold_t2_candle_fuse_crossbow", "combat_set": "bow_ranged"},
+		"T3": {"weapon_id": "mra_kobold_t3_geode_sapper_maul", "combat_set": "2h_hammer"},
+	},
+	"orc": {
+		"T0": {"weapon_id": "mra_orc_t1_notched_cleaver", "combat_set": "1h_sword"},
+		"T1": {"weapon_id": "mra_orc_t1_notched_cleaver", "combat_set": "1h_sword"},
+		"T2": {"weapon_id": "mra_orc_t2_ironjaw_battleaxe", "combat_set": "1h_axe"},
+		"T3": {"weapon_id": "mra_orc_t3_redfang_warchief_greataxe", "combat_set": "2h_greatsword"},
+	},
+	"boarfolk": {
+		"T0": {"weapon_id": "mra_boarfolk_t1_tusk_club", "combat_set": "1h_axe"},
+		"T1": {"weapon_id": "mra_boarfolk_t1_tusk_club", "combat_set": "1h_axe"},
+		"T2": {"weapon_id": "c6_mhg_wep_obsidian_boar_warhammer", "combat_set": "2h_hammer"},
+		"T3": {"weapon_id": "mra_boarfolk_t3_ironbound_boar_spear", "combat_set": "polearm_spear"},
+	},
+	"skeleton": {
+		"T0": {"weapon_id": "mra_skeleton_t1_corroded_gladius", "combat_set": "1h_sword"},
+		"T1": {"weapon_id": "mra_skeleton_t1_corroded_gladius", "combat_set": "1h_sword"},
+		"T2": {"weapon_id": "mra_skeleton_t2_bellbronze_halberd", "combat_set": "polearm_spear"},
+		"T3": {"weapon_id": "mra_skeleton_t3_crypt_warden_greatsword", "combat_set": "2h_greatsword"},
+	},
+	"lizardfolk": {
+		"T0": {"weapon_id": "mra_lizardfolk_t1_reed_bone_harpoon", "combat_set": "polearm_spear"},
+		"T1": {"weapon_id": "mra_lizardfolk_t1_reed_bone_harpoon", "combat_set": "polearm_spear"},
+		"T2": {"weapon_id": "mra_lizardfolk_t2_obsidian_macuahuitl", "combat_set": "1h_sword"},
+		"T3": {"weapon_id": "c11_mhg_crestlizard_venom_katana", "combat_set": "2h_greatsword"},
+	},
+	"bandit": {
+		"T0": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "1h_sword"},
+		"T1": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "sword_shield"},
+		"T2": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword"},
+		"T3": {"weapon_id": "c9_wpn_dawn_giltridge_longsword", "combat_set": "sword_shield"},
+	},
+	"ogre": {
+		"T0": {"weapon_id": "c3_pi_wep_obsidian_tooth_shark_paddle_club", "combat_set": "2h_hammer"},
+		"T1": {"weapon_id": "c6_mhg_wep_cragback_warhammer", "combat_set": "2h_hammer"},
+		"T2": {"weapon_id": "mra_ogre_t2_ironbanded_tree_maul", "combat_set": "2h_hammer"},
+		"T3": {"weapon_id": "c9_wpn_cragbone_siege_greatmaul", "combat_set": "2h_hammer"},
+	},
+	"troll": {
+		"T0": {"weapon_id": "c6_mhg_wep_snow_ape_bone_hammer", "combat_set": "2h_hammer"},
+		"T1": {"weapon_id": "c11_mhg_mossbear_paw_greatmaul", "combat_set": "2h_hammer"},
+		"T2": {"weapon_id": "c11_mhg_frostshell_armadillo_shieldmaul", "combat_set": "2h_hammer"},
+		"T3": {"weapon_id": "mra_troll_t3_mammoth_rib_greatclub", "combat_set": "2h_hammer"},
+	},
+	"vampire": {
+		"T0": {"weapon_id": "c9_wpn_verdant_hollow_rapierblade", "combat_set": "1h_sword"},
+		"T1": {"weapon_id": "c9_wpn_obsidian_rift_cleaver", "combat_set": "1h_sword"},
+		"T2": {"weapon_id": "c11_mhg_sickletail_scorpion_saber", "combat_set": "2h_greatsword"},
+		"T3": {"weapon_id": "c6_mhg_wep_gloomglow_medusa_staff", "combat_set": "magic_staff"},
+	},
+	"drow": {
+		"T0": {"weapon_id": "mra_drow_t2_venom_curved_sabre", "combat_set": "1h_sword"},
+		"T1": {"weapon_id": "mra_drow_t2_venom_curved_sabre", "combat_set": "1h_sword"},
+		"T2": {"weapon_id": "rga_underdark_drow_twin_daggers", "combat_set": "dagger_dual"},
+		"T3": {"weapon_id": "mra_drow_t3_spidersilk_hand_crossbow", "combat_set": "bow_ranged"},
+	},
+	"cinder_cult": {
+		"T0": {"weapon_id": "mra_cult_t2_cinder_ritual_dagger", "combat_set": "dagger_dual"},
+		"T1": {"weapon_id": "mra_cult_t2_cinder_ritual_dagger", "combat_set": "dagger_dual"},
+		"T2": {"weapon_id": "mra_cult_t3_cracked_crown_censer_staff", "combat_set": "magic_staff"},
+		"T3": {"weapon_id": "arc_wep_runestone_basalt_greatstaff", "combat_set": "magic_staff"},
+	},
+	"blacksail_pirate": {
+		"T0": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "1h_sword"},
+		"T1": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "sword_shield"},
+		"T2": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword"},
+		"T3": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword"},
+	},
+}
+
+const MONSTER_CAMP_TEMPLATES: Dictionary = {
+	"goblin_watchtower_camp": {
+		"faction": "goblin_raiders",
+		"diurnal_type": "diurnal",
+		"alarm_radius_m": 46.0,
+		"leash_radius_m": 72.0,
+		"biomes": ["whispering_forest", "wildflower_meadow", "windward_meadows", "eastmere_lowlands", "silverwoods", "eastmere_woods", "alluvial"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(9.5, -7.5),
+			"weapon_rack": Vector2(-5.5, 4.0),
+			"burrow_entry": Vector2(-10.5, -6.0),
+			"loot_chest": Vector2(4.2, 6.2),
+			"bell": Vector2(9.5, -7.5),
+		},
+		"props": [
+			{"entry": "c10_rdw_roadwatch_timber_lookout", "offset": Vector2(9.5, -7.5), "yaw": -0.6, "role": "lookout_tower"},
+			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(-8.0, 9.0), "yaw": 0.4, "role": "palisade"},
+			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(7.5, 8.8), "yaw": -0.45, "role": "palisade"},
+			{"entry": "c11_trp_campfire_trivet_march_pot", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c1_furn_roasting_spit_tavern_hearth", "offset": Vector2(1.8, -1.6), "yaw": 0.7, "role": "roast_spit"},
+			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.5, 4.0), "yaw": 1.1, "role": "weapon_rack"},
+			{"entry": "c1_furn_mithril_clasped_camphor_chest", "offset": Vector2(4.2, 6.2), "yaw": -0.8, "role": "loot_chest"},
+			{"entry": "c11_trp_wounded_rest_field_cot", "offset": Vector2(-6.5, -4.5), "yaw": 0.2, "role": "sleeping_furs"},
+			{"entry": "c11_col_ironthorn_oxhorn_bugle", "offset": Vector2(8.8, -6.8), "yaw": 0.0, "role": "alarm_horn"},
+		],
+		"roster": [
+			{"species": "goblin_scavenger", "role": "scavenger", "tier": "T0", "anchor": "campfire"},
+			{"species": "goblin_lookout", "role": "horn_blower", "tier": "T1", "anchor": "lookout"},
+			{"species": "goblin_lookout", "role": "lookout", "tier": "T1", "anchor": "lookout"},
+			{"species": "goblin_bomber", "role": "fire_bomber", "tier": "T2", "anchor": "weapon_rack"},
+			{"species": "goblin_scrap_chief", "role": "chief", "tier": "T3", "anchor": "loot_chest"},
+		],
+		"day_night_schedule": {
+			"dawn": "roast_food_at_fire",
+			"morning": "sentry_lookout_scan",
+			"afternoon": "campfire_banter",
+			"dusk": "roast_food_at_fire",
+			"night": "warm_hands_at_fire",
+			"midnight": "sentry_doze_nod",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "cower_in_rain_shelter",
+		},
+	},
+	"kobold_sunken_warren": {
+		"faction": "kobold_delvers",
+		"diurnal_type": "nocturnal",
+		"alarm_radius_m": 40.0,
+		"leash_radius_m": 64.0,
+		"biomes": ["terracotta_canyon", "basalt_gorge", "red_mesa", "copper_uplands"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(7.0, -5.0),
+			"weapon_rack": Vector2(-4.8, 3.2),
+			"burrow_entry": Vector2(-8.2, -5.8),
+			"loot_chest": Vector2(5.4, 4.8),
+			"bell": Vector2(3.0, -6.5),
+		},
+		"props": [
+			{"entry": "c1_lab_orcish_subterranean_granary_cabin", "offset": Vector2(-8.2, -5.8), "yaw": 0.4, "role": "burrow_shelter"},
+			{"entry": "c6_lab_campfire_supply_niche", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c8_lnd_half_buried_bronze_bell", "offset": Vector2(3.0, -6.5), "yaw": 0.2, "role": "warning_bell"},
+			{"entry": "c11_trp_campfire_trivet_march_pot", "offset": Vector2(1.4, 1.5), "yaw": 0.5, "role": "march_pot"},
+			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-4.8, 3.2), "yaw": 0.9, "role": "weapon_rack"},
+			{"entry": "c3_ca_furn_riveted_strongbox_vault_counter", "offset": Vector2(5.4, 4.8), "yaw": -1.0, "role": "loot_chest"},
+			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(7.5, -2.5), "yaw": 1.35, "role": "palisade"},
+		],
+		"roster": [
+			{"species": "kobold_scout", "role": "scout", "tier": "T0", "anchor": "lookout"},
+			{"species": "kobold_scout", "role": "horn_blower", "tier": "T1", "anchor": "bell"},
+			{"species": "kobold_sapper", "role": "sapper", "tier": "T2", "anchor": "weapon_rack"},
+			{"species": "kobold_shaman", "role": "shaman", "tier": "T2", "anchor": "campfire"},
+			{"species": "kobold_overseer", "role": "chief", "tier": "T3", "anchor": "burrow_entry"},
+		],
+		"day_night_schedule": {
+			"dawn": "retreat_to_burrow",
+			"morning": "retreat_to_burrow",
+			"afternoon": "sentry_doze_nod",
+			"dusk": "roast_food_at_fire",
+			"night": "sentry_lookout_scan",
+			"midnight": "campfire_banter",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "retreat_to_burrow",
+		},
+	},
+	"orc_rib_palisade_warcamp": {
+		"faction": "orc_warband",
+		"diurnal_type": "diurnal",
+		"alarm_radius_m": 54.0,
+		"leash_radius_m": 82.0,
+		"biomes": ["highland_steppe", "wind_grassland", "windscar_prairie", "white_horn_foothills"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(10.5, -8.0),
+			"weapon_rack": Vector2(-6.0, 5.5),
+			"burrow_entry": Vector2(-9.5, -7.5),
+			"loot_chest": Vector2(6.5, 6.0),
+			"bell": Vector2(8.0, 1.5),
+		},
+		"props": [
+			{"entry": "c6_homeland_orc_hide_yurt_lodge", "offset": Vector2(-9.5, -7.5), "yaw": 0.6, "role": "yurt_lodge"},
+			{"entry": "c6_homeland_orc_rib_butcher_shed", "offset": Vector2(8.5, -6.5), "yaw": -0.5, "role": "butcher_shed"},
+			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(-8.8, 9.8), "yaw": 0.35, "role": "palisade"},
+			{"entry": "c10_frm_sharpened_stake_palisade", "offset": Vector2(8.2, 9.5), "yaw": -0.35, "role": "palisade"},
+			{"entry": "c1_furn_roasting_spit_tavern_hearth", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c6_homeland_orc_horn_totem_post", "offset": Vector2(10.5, -8.0), "yaw": 0.2, "role": "totem_post"},
+			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-6.0, 5.5), "yaw": 1.2, "role": "weapon_rack"},
+			{"entry": "c6_enc_stolen_tax_chest", "offset": Vector2(6.5, 6.0), "yaw": -0.7, "role": "loot_chest"},
+			{"entry": "c11_col_bronze_chime_bellrack", "offset": Vector2(8.0, 1.5), "yaw": 0.0, "role": "war_drum_rack"},
+		],
+		"roster": [
+			{"species": "orc_raider", "role": "grunt", "tier": "T0", "anchor": "campfire"},
+			{"species": "orc_raider", "role": "fire_bomber", "tier": "T1", "anchor": "weapon_rack"},
+			{"species": "orc_drummer", "role": "drummer", "tier": "T2", "anchor": "bell"},
+			{"species": "orc_shaman", "role": "shaman", "tier": "T2", "anchor": "burrow_entry"},
+			{"species": "orc_warchief", "role": "chief", "tier": "T3", "anchor": "lookout"},
+		],
+		"day_night_schedule": {
+			"dawn": "roast_food_at_fire",
+			"morning": "sentry_lookout_scan",
+			"afternoon": "point_and_taunt",
+			"dusk": "celebrate_chest_beat",
+			"night": "campfire_banter",
+			"midnight": "warm_hands_at_fire",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "cower_in_rain_shelter",
+		},
+	},
+	"bandit_ruined_watchpost": {
+		"faction": "road_bandits",
+		"diurnal_type": "crepuscular",
+		"alarm_radius_m": 50.0,
+		"leash_radius_m": 78.0,
+		"biomes": ["wildflower_meadow", "highland_steppe", "coastal_bay", "alluvial", "windward_meadows"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(9.2, -6.4),
+			"weapon_rack": Vector2(-5.2, 4.4),
+			"burrow_entry": Vector2(-8.0, -6.2),
+			"loot_chest": Vector2(5.0, 5.2),
+			"bell": Vector2(9.2, -6.4),
+		},
+		"props": [
+			{"entry": "c1_rural_ruined_watchpost_charred_cottage", "offset": Vector2(-8.0, -6.2), "yaw": 0.45, "role": "ruined_watchpost"},
+			{"entry": "c10_rdw_caravan_campfire_laager", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c10_rdw_roadwatch_timber_lookout", "offset": Vector2(9.2, -6.4), "yaw": -0.7, "role": "lookout_tower"},
+			{"entry": "c9_clu_arrow_riddled_signpost", "offset": Vector2(2.4, 8.8), "yaw": 0.3, "role": "warning_sign"},
+			{"entry": "c6_enc_stolen_tax_chest", "offset": Vector2(5.0, 5.2), "yaw": -0.4, "role": "loot_chest"},
+			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.2, 4.4), "yaw": 1.0, "role": "weapon_rack"},
+			{"entry": "c11_trp_wounded_rest_field_cot", "offset": Vector2(-6.2, -1.8), "yaw": 0.1, "role": "sleeping_furs"},
+		],
+		"roster": [
+			{"species": "bandit_ambusher", "role": "ambusher", "tier": "T0", "anchor": "weapon_rack"},
+			{"species": "bandit_ambusher", "role": "scout", "tier": "T1", "anchor": "campfire"},
+			{"species": "bandit_lookout", "role": "horn_blower", "tier": "T1", "anchor": "lookout"},
+			{"species": "bandit_sapper", "role": "sapper", "tier": "T2", "anchor": "burrow_entry"},
+			{"species": "bandit_captain", "role": "chief", "tier": "T3", "anchor": "loot_chest"},
+		],
+		"day_night_schedule": {
+			"dawn": "warm_hands_at_fire",
+			"morning": "sentry_doze_nod",
+			"afternoon": "campfire_banter",
+			"dusk": "sentry_lookout_scan",
+			"night": "roast_food_at_fire",
+			"midnight": "sentry_lookout_scan",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "cower_in_rain_shelter",
+		},
+	},
+	"wolf_icebone_den": {
+		"faction": "frost_wolf_pack",
+		"diurnal_type": "nocturnal",
+		"alarm_radius_m": 44.0,
+		"leash_radius_m": 76.0,
+		"biomes": ["alpine_snowpeak", "snow_divide", "white_horn_range", "white_horn_foothills"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(8.0, -5.5),
+			"weapon_rack": Vector2(-3.5, 4.0),
+			"burrow_entry": Vector2(-6.5, -5.2),
+			"loot_chest": Vector2(3.8, 4.5),
+			"bell": Vector2(8.0, -5.5),
+		},
+		"props": [
+			{"entry": "c6_enc_clear_beast_den", "offset": Vector2(-6.5, -5.2), "yaw": 0.5, "role": "icebone_den"},
+			{"entry": "c10_alp_snowclad_granite_megalith", "offset": Vector2(8.0, -5.5), "yaw": -0.4, "role": "ridge_lookout"},
+			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(3.8, 4.5), "yaw": 0.8, "role": "bone_scatter"},
+			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(-3.5, 4.0), "yaw": -1.1, "role": "bone_scatter"},
+			{"entry": "c8_lnd_snowridge_wayfinder_cairn", "offset": Vector2(0.0, 0.0), "yaw": 0.15, "role": "den_marker"},
+			{"entry": "c8_lnd_boulder_windbreak_hollow", "offset": Vector2(-8.2, 2.2), "yaw": 0.9, "role": "shelter_hollow"},
+		],
+		"roster": [
+			{"species": "tundra_wolf", "role": "scout", "tier": "T0", "anchor": "lookout"},
+			{"species": "grey_wolf", "role": "ambusher", "tier": "T0", "anchor": "weapon_rack"},
+			{"species": "tundra_wolf", "role": "den_mother", "tier": "T2", "anchor": "burrow_entry"},
+			{"species": "frost_wolf_alpha", "role": "alpha", "tier": "T3", "anchor": "lookout"},
+		],
+		"day_night_schedule": {
+			"dawn": "retreat_to_burrow",
+			"morning": "sentry_doze_nod",
+			"afternoon": "sentry_doze_nod",
+			"dusk": "sentry_lookout_scan",
+			"night": "point_and_taunt",
+			"midnight": "sentry_lookout_scan",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "retreat_to_burrow",
+		},
+	},
+	"spider_cocoon_hollow": {
+		"faction": "venomsilk_brood",
+		"diurnal_type": "nocturnal",
+		"alarm_radius_m": 38.0,
+		"leash_radius_m": 62.0,
+		"biomes": ["whispering_forest", "marsh_fen", "mist_marsh", "eastmere_woods", "silverwoods"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(6.5, -5.0),
+			"weapon_rack": Vector2(-4.5, 4.2),
+			"burrow_entry": Vector2(-6.0, -5.0),
+			"loot_chest": Vector2(4.2, 4.8),
+			"bell": Vector2(6.5, -5.0),
+		},
+		"props": [
+			{"entry": "c11_mhb_trk_venomsilk_cocoon_hollow", "offset": Vector2(0.0, 0.0), "yaw": 0.25, "role": "cocoon_hollow"},
+			{"entry": "c6_enc_clear_beast_den", "offset": Vector2(-6.0, -5.0), "yaw": -0.3, "role": "brood_burrow"},
+			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(4.2, 4.8), "yaw": 1.4, "role": "prey_remains"},
+			{"entry": "c1_flora_mistfen_glow_cattail_reed", "offset": Vector2(6.5, -5.0), "yaw": 0.0, "role": "biolume_marker"},
+			{"entry": "c9_clu_bell_hung_withered_altar", "offset": Vector2(-4.5, 4.2), "yaw": 0.7, "role": "web_anchor"},
+		],
+		"roster": [
+			{"species": "venomsilk_spider", "role": "ambusher", "tier": "T0", "anchor": "weapon_rack"},
+			{"species": "venomsilk_spider", "role": "ambusher", "tier": "T1", "anchor": "lookout"},
+			{"species": "biolume_spider", "role": "shaman", "tier": "T2", "anchor": "campfire"},
+			{"species": "brood_widow", "role": "alpha", "tier": "T3", "anchor": "burrow_entry"},
+		],
+		"day_night_schedule": {
+			"dawn": "retreat_to_burrow",
+			"morning": "retreat_to_burrow",
+			"afternoon": "sentry_doze_nod",
+			"dusk": "sentry_lookout_scan",
+			"night": "inspect_bait_food",
+			"midnight": "sentry_lookout_scan",
+			"weather_rain": "retreat_to_burrow",
+			"weather_storm": "retreat_to_burrow",
+		},
+	},
+	"troll_slag_roost": {
+		"faction": "crag_trolls",
+		"diurnal_type": "diurnal",
+		"alarm_radius_m": 56.0,
+		"leash_radius_m": 84.0,
+		"biomes": ["basalt_gorge", "terracotta_canyon", "copper_uplands", "white_horn_range"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(8.6, -6.6),
+			"weapon_rack": Vector2(-5.4, 5.2),
+			"burrow_entry": Vector2(-7.8, -6.8),
+			"loot_chest": Vector2(5.8, 5.4),
+			"bell": Vector2(8.6, -6.6),
+		},
+		"props": [
+			{"entry": "c8_lnd_basalt_pillar_cluster", "offset": Vector2(8.6, -6.6), "yaw": 0.4, "role": "slag_roost"},
+			{"entry": "c11_trp_magma_shield_basalt_shelter", "offset": Vector2(-7.8, -6.8), "yaw": 0.65, "role": "cave_shelter"},
+			{"entry": "c6_enc_clear_beast_den", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "lair_heart"},
+			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(5.8, 5.4), "yaw": -0.5, "role": "bone_trophy"},
+			{"entry": "c10_dsv_obsidian_blade_cluster", "offset": Vector2(-5.4, 5.2), "yaw": 1.1, "role": "rock_ammo_pile"},
+			{"entry": "c10_dsv_basalt_hex_column_cluster", "offset": Vector2(-2.2, 8.2), "yaw": -0.8, "role": "perch_crag"},
+		],
+		"roster": [
+			{"species": "crag_troll", "role": "grunt", "tier": "T1", "anchor": "weapon_rack"},
+			{"species": "ogre_brute", "role": "alpha", "tier": "T2", "anchor": "lookout"},
+			{"species": "slag_troll_chief", "role": "chief", "tier": "T3", "anchor": "burrow_entry"},
+		],
+		"day_night_schedule": {
+			"dawn": "warm_hands_at_fire",
+			"morning": "sentry_lookout_scan",
+			"afternoon": "celebrate_chest_beat",
+			"dusk": "roast_food_at_fire",
+			"night": "sentry_doze_nod",
+			"midnight": "retreat_to_burrow",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "retreat_to_burrow",
+		},
+	},
+	"boarfolk_mud_stockade": {
+		"faction": "boarfolk_clan",
+		"diurnal_type": "diurnal",
+		"alarm_radius_m": 48.0,
+		"leash_radius_m": 76.0,
+		"biomes": ["whispering_forest", "marsh_fen", "mist_marsh", "eastmere_woods", "wildflower_meadow", "alluvial"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(9.0, -6.2),
+			"weapon_rack": Vector2(-5.6, 4.4),
+			"burrow_entry": Vector2(-8.8, -6.0),
+			"loot_chest": Vector2(5.2, 5.4),
+			"bell": Vector2(7.6, 1.8),
+		},
+		"props": [
+			{"entry": "c9_blp_deepwell_outpost_stockade", "offset": Vector2(-8.8, -6.0), "yaw": 0.45, "role": "mud_stockade"},
+			{"entry": "mc_wild_timber_palisade_wall", "offset": Vector2(-7.8, 8.6), "yaw": 0.35, "role": "palisade"},
+			{"entry": "c8_dwb_mech_bonespike_corral_palisade", "offset": Vector2(7.8, 8.2), "yaw": -0.4, "role": "bonespike_palisade"},
+			{"entry": "c11_trp_campfire_trivet_march_pot", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c1_furn_roasting_spit_tavern_hearth", "offset": Vector2(1.8, -1.5), "yaw": 0.65, "role": "roast_spit"},
+			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.6, 4.4), "yaw": 1.05, "role": "weapon_rack"},
+			{"entry": "c6_homeland_orc_horn_totem_post", "offset": Vector2(9.0, -6.2), "yaw": 0.15, "role": "totem_post"},
+			{"entry": "mc_loot_bandit_ironbound_chest", "offset": Vector2(5.2, 5.4), "yaw": -0.6, "role": "loot_chest"},
+			{"entry": "c10_dsv_bubbling_ash_mud_pot", "offset": Vector2(-3.2, -5.0), "yaw": 0.2, "role": "mud_pit"},
+			{"entry": "c11_col_ironthorn_oxhorn_bugle", "offset": Vector2(7.6, 1.8), "yaw": 0.0, "role": "alarm_horn"},
+		],
+		"roster": [
+			{"species": "boarfolk_grunt", "role": "grunt", "tier": "T0", "anchor": "campfire"},
+			{"species": "boarfolk_scout", "role": "horn_blower", "tier": "T1", "anchor": "bell"},
+			{"species": "boarfolk_brute", "role": "sapper", "tier": "T2", "anchor": "weapon_rack"},
+			{"species": "boarfolk_shaman", "role": "shaman", "tier": "T2", "anchor": "burrow_entry"},
+			{"species": "boarfolk_chief", "role": "chief", "tier": "T3", "anchor": "lookout"},
+		],
+		"day_night_schedule": {
+			"dawn": "roast_food_at_fire",
+			"morning": "sentry_lookout_scan",
+			"afternoon": "celebrate_chest_beat",
+			"dusk": "roast_food_at_fire",
+			"night": "campfire_banter",
+			"midnight": "sentry_doze_nod",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "cower_in_rain_shelter",
+		},
+	},
+	"lizardfolk_fen_shrine_camp": {
+		"faction": "lizardfolk_fen_brood",
+		"diurnal_type": "crepuscular",
+		"alarm_radius_m": 44.0,
+		"leash_radius_m": 70.0,
+		"biomes": ["marsh_fen", "mist_marsh", "coastal_bay", "alluvial"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(8.4, -5.8),
+			"weapon_rack": Vector2(-5.0, 4.2),
+			"burrow_entry": Vector2(-8.2, -5.6),
+			"loot_chest": Vector2(4.8, 5.2),
+			"bell": Vector2(6.8, 2.2),
+		},
+		"props": [
+			{"entry": "c7_homeb_lizardfolk_stilted_reed_lodge", "offset": Vector2(-8.2, -5.6), "yaw": 0.4, "role": "reed_lodge"},
+			{"entry": "c7_homeb_lizardfolk_smokefish_bamboo_hut", "offset": Vector2(8.4, -5.8), "yaw": -0.5, "role": "smokefish_hut"},
+			{"entry": "c7_homeb_lizardfolk_fen_dugout_landing", "offset": Vector2(0.0, 9.8), "yaw": 0.0, "role": "dugout_landing"},
+			{"entry": "c10_run_mossy_sacred_altar", "offset": Vector2(-2.2, -2.8), "yaw": 0.15, "role": "fen_shrine"},
+			{"entry": "c1_flora_mistfen_glow_cattail_reed", "offset": Vector2(5.4, 7.2), "yaw": 0.0, "role": "biolume_marker"},
+			{"entry": "c10_run_spring_bamboo_water_basin", "offset": Vector2(-5.0, 4.2), "yaw": 0.85, "role": "weapon_rack"},
+			{"entry": "mc_wild_campfire_log_ring_kit", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c11_col_bronze_chime_bellrack", "offset": Vector2(6.8, 2.2), "yaw": -0.2, "role": "alarm_chime"},
+			{"entry": "mc_loot_wooden_wayfarer_chest", "offset": Vector2(4.8, 5.2), "yaw": -0.7, "role": "loot_chest"},
+			{"entry": "c6_enc_fog_guide_lantern", "offset": Vector2(1.8, 8.6), "yaw": 0.0, "role": "shrine_lantern"},
+		],
+		"roster": [
+			{"species": "lizardfolk_stalker", "role": "scout", "tier": "T0", "anchor": "lookout"},
+			{"species": "lizardfolk_stalker", "role": "horn_blower", "tier": "T1", "anchor": "bell"},
+			{"species": "lizardfolk_skirmisher", "role": "ambusher", "tier": "T1", "anchor": "weapon_rack"},
+			{"species": "lizardfolk_shaman", "role": "shaman", "tier": "T2", "anchor": "campfire"},
+			{"species": "lizardfolk_chief", "role": "chief", "tier": "T3", "anchor": "burrow_entry"},
+		],
+		"day_night_schedule": {
+			"dawn": "sentry_lookout_scan",
+			"morning": "campfire_banter",
+			"afternoon": "sentry_doze_nod",
+			"dusk": "roast_food_at_fire",
+			"night": "sentry_lookout_scan",
+			"midnight": "warm_hands_at_fire",
+			"weather_rain": "campfire_banter",
+			"weather_storm": "retreat_to_burrow",
+		},
+	},
+	"skeleton_sunken_crypt_camp": {
+		"faction": "sunken_crypt_dead",
+		"diurnal_type": "nocturnal",
+		"alarm_radius_m": 46.0,
+		"leash_radius_m": 72.0,
+		"biomes": ["marsh_fen", "mist_marsh", "eastmere_woods", "basalt_gorge", "whispering_forest", "windscar_prairie"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(8.6, -6.0),
+			"weapon_rack": Vector2(-5.4, 4.0),
+			"burrow_entry": Vector2(-8.6, -6.2),
+			"loot_chest": Vector2(5.2, 5.0),
+			"bell": Vector2(0.0, -3.6),
+		},
+		"props": [
+			{"entry": "c9_clu_bell_hung_withered_altar", "offset": Vector2(0.0, -3.6), "yaw": 0.0, "role": "crypt_altar"},
+			{"entry": "c10_run_sunken_stairwell_mouth", "offset": Vector2(-8.6, -6.2), "yaw": 0.5, "role": "burrow_stairwell"},
+			{"entry": "c10_run_half_sunken_stone_gate", "offset": Vector2(0.0, 9.2), "yaw": 0.0, "role": "crypt_gate"},
+			{"entry": "c10_run_broken_pillar_colonnade", "offset": Vector2(8.6, -6.0), "yaw": -0.6, "role": "ruined_colonnade"},
+			{"entry": "c10_run_stone_hand_brazier", "offset": Vector2(-3.2, 2.2), "yaw": 0.0, "role": "sanctum_brazier"},
+			{"entry": "mc_lit_plaza_tripod_iron_brazier", "offset": Vector2(3.2, 2.2), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c10_dsv_bleached_bone_sand_mound", "offset": Vector2(-5.4, 4.0), "yaw": 0.85, "role": "weapon_rack"},
+			{"entry": "c9_exh_behemoth_skull_plinth", "offset": Vector2(6.8, 1.5), "yaw": -0.3, "role": "ossuary_plinth"},
+			{"entry": "c9_clu_triple_locked_iron_chest", "offset": Vector2(5.2, 5.0), "yaw": -0.9, "role": "loot_chest"},
+			{"entry": "c8_lnd_half_buried_bronze_bell", "offset": Vector2(3.0, -7.2), "yaw": 0.3, "role": "warning_bell"},
+		],
+		"roster": [
+			{"species": "zombie_shambler", "role": "grunt", "tier": "T0", "anchor": "campfire"},
+			{"species": "skeleton_sentry", "role": "lookout", "tier": "T1", "anchor": "lookout"},
+			{"species": "skeleton_sentry", "role": "horn_blower", "tier": "T1", "anchor": "bell"},
+			{"species": "skeleton_warden", "role": "shaman", "tier": "T2", "anchor": "weapon_rack"},
+			{"species": "skeleton_crypt_lord", "role": "chief", "tier": "T3", "anchor": "burrow_entry"},
+		],
+		"day_night_schedule": {
+			"dawn": "retreat_to_burrow",
+			"morning": "sentry_doze_nod",
+			"afternoon": "sentry_doze_nod",
+			"dusk": "sentry_lookout_scan",
+			"night": "sentry_lookout_scan",
+			"midnight": "point_and_taunt",
+			"weather_rain": "sentry_lookout_scan",
+			"weather_storm": "retreat_to_burrow",
+		},
+	},
+	"drow_underdark_watch_camp": {
+		"faction": "drow_deepwatch",
+		"diurnal_type": "nocturnal",
+		"alarm_radius_m": 52.0,
+		"leash_radius_m": 80.0,
+		"biomes": ["deepwell", "deepwell_subterranean", "basalt_gorge", "terracotta_canyon", "white_horn_range", "alpine_snowpeak"],
+		"anchors": {
+			"campfire": Vector2(0.0, 0.0),
+			"lookout": Vector2(9.2, -6.5),
+			"weapon_rack": Vector2(-5.5, 4.4),
+			"burrow_entry": Vector2(-8.8, -6.2),
+			"loot_chest": Vector2(5.4, 5.2),
+			"bell": Vector2(7.8, 1.6),
+		},
+		"props": [
+			{"entry": "c7_homeb_drow_fungal_stonehouse", "offset": Vector2(-8.8, -6.2), "yaw": 0.45, "role": "drow_stonehouse"},
+			{"entry": "c7_homeb_drow_glowcap_waypavilion", "offset": Vector2(0.0, 0.0), "yaw": 0.0, "role": "campfire"},
+			{"entry": "c7_homeb_drow_silk_weaving_shed", "offset": Vector2(9.2, -6.5), "yaw": -0.55, "role": "silk_watch_shed"},
+			{"entry": "c10_udk_ruin_drow_wrought_waylamp", "offset": Vector2(2.6, 8.2), "yaw": 0.0, "role": "drow_waylamp"},
+			{"entry": "c10_udk_fungi_lantern_glow_cluster", "offset": Vector2(-3.4, 6.8), "yaw": 0.3, "role": "biolume_marker"},
+			{"entry": "c10_udk_cryst_amethyst_slant_cluster", "offset": Vector2(7.8, 1.6), "yaw": -0.4, "role": "crystal_alarm"},
+			{"entry": "c10_udk_cryst_magnetite_dark_spire", "offset": Vector2(-6.6, 0.5), "yaw": 0.9, "role": "underdark_spire"},
+			{"entry": "c10_run_stone_hand_brazier", "offset": Vector2(2.4, -2.6), "yaw": 0.0, "role": "sanctum_brazier"},
+			{"entry": "c11_trp_portable_whetstone_forge", "offset": Vector2(-5.5, 4.4), "yaw": 1.1, "role": "weapon_rack"},
+			{"entry": "c1_furn_mithril_clasped_camphor_chest", "offset": Vector2(5.4, 5.2), "yaw": -0.75, "role": "loot_chest"},
+		],
+		"roster": [
+			{"species": "drow_sentry", "role": "scout", "tier": "T0", "anchor": "lookout"},
+			{"species": "drow_scout", "role": "horn_blower", "tier": "T1", "anchor": "bell"},
+			{"species": "drow_assassin", "role": "ambusher", "tier": "T2", "anchor": "weapon_rack"},
+			{"species": "drow_weaver", "role": "shaman", "tier": "T2", "anchor": "campfire"},
+			{"species": "drow_matron_captain", "role": "chief", "tier": "T3", "anchor": "burrow_entry"},
+		],
+		"day_night_schedule": {
+			"dawn": "retreat_to_burrow",
+			"morning": "retreat_to_burrow",
+			"afternoon": "sentry_doze_nod",
+			"dusk": "sentry_lookout_scan",
+			"night": "campfire_banter",
+			"midnight": "sentry_lookout_scan",
+			"weather_rain": "cower_in_rain_shelter",
+			"weather_storm": "retreat_to_burrow",
+		},
+	},
+}
+
+
+static func select_monster_camp_archetype(biome: String, belt_id: String, seed_mix: int) -> String:
+	var pool: Array[String] = []
+	for arch: String in MONSTER_CAMP_ARCHETYPES:
+		var tmpl: Dictionary = MONSTER_CAMP_TEMPLATES[arch] as Dictionary
+		var biomes: Array = tmpl.get("biomes", []) as Array
+		if biome in biomes or (not belt_id.is_empty() and belt_id in biomes):
+			pool.append(arch)
+	if pool.is_empty():
+		pool.assign(MONSTER_CAMP_ARCHETYPES)
+	return pool[posmod(seed_mix, pool.size())]
+
+
+static func resolve_lair_tier(
+	biome: String,
+	center_xz: Vector2,
+	seed_mix: int,
+	atlas: Dictionary = {},
+	danger_tier_override: int = -1,
+	forced_tier: String = ""
+) -> Dictionary:
+	var base_danger: int = int(BIOME_DANGER_TIER_DEFAULTS.get(biome, 2))
+	var nearest_dist_m: float = center_xz.length()
+	var sites: Array = atlas.get("sites", []) as Array
+	if not sites.is_empty():
+		nearest_dist_m = INF
+		for s_v: Variant in sites:
+			if s_v is Dictionary:
+				var s: Dictionary = s_v as Dictionary
+				var sxz := Vector2(float(s.get("x", 0.0)), float(s.get("z", 0.0)))
+				nearest_dist_m = minf(nearest_dist_m, center_xz.distance_to(sxz))
+	var dist_mod: int = 0
+	if nearest_dist_m < 900.0:
+		dist_mod = -1
+	elif nearest_dist_m >= 4500.0:
+		dist_mod = 2
+	elif nearest_dist_m >= 2200.0:
+		dist_mod = 1
+	var danger_tier: int = clampi(base_danger + dist_mod, 1, 5)
+	if danger_tier_override >= 0:
+		danger_tier = clampi(danger_tier_override, 0, 5)
+	elif not forced_tier.is_empty():
+		match forced_tier:
+			"T1_outpost":
+				danger_tier = 1
+			"T2_camp":
+				danger_tier = clampi(danger_tier, 2, 3)
+			"T3_stronghold":
+				danger_tier = clampi(danger_tier, 4, 5)
+	var lair_tier: String = forced_tier if LAIR_TIER_SPECS.has(forced_tier) else (
+		"T1_outpost" if danger_tier <= 1 else ("T2_camp" if danger_tier <= 3 else "T3_stronghold")
+	)
+	var spec: Dictionary = LAIR_TIER_SPECS[lair_tier] as Dictionary
+	return {
+		"lair_tier": lair_tier,
+		"danger_tier": danger_tier,
+		"tier_index": int(spec.get("tier_index", 1)),
+		"footprint_radius_m": float(spec.get("footprint_radius_m", 16.0)),
+		"sanctuary_distance_m": snappedf(nearest_dist_m if is_finite(nearest_dist_m) else 0.0, 0.1),
+		"seed_roll": posmod(seed_mix, 100),
+	}
+
+
+static func _camp_species_family(species_token: String, archetype: String) -> String:
+	var tok: String = ("%s %s" % [species_token, archetype]).to_lower()
+	for fam: String in ["goblin", "kobold", "orc", "boarfolk", "skeleton", "zombie", "lizardfolk", "bandit", "ogre", "troll", "drow", "vampire", "cinder_cult", "blacksail_pirate", "wolf", "spider"]:
+		if tok.contains(fam):
+			if fam == "zombie":
+				return "skeleton"
+			return fam
+	return "goblin"
+
+
+static func _clamp_weapon_tier_for_lair(raw_tier: String, lair_tier: String) -> String:
+	match lair_tier:
+		"T1_outpost":
+			return "T1" if raw_tier in ["T1", "T2", "T3"] else "T0"
+		"T3_stronghold":
+			return "T3" if raw_tier in ["T2", "T3"] else "T2"
+		_:
+			return "T2" if raw_tier in ["T2", "T3"] else "T1"
+
+
+static func resolve_camp_member_weapon(species_token: String, role: String, tier: String, archetype: String) -> Dictionary:
+	var fam: String = _camp_species_family(species_token, archetype)
+	if fam == "wolf" or fam == "spider":
+		return {"weapon_id": "", "combat_set": ""}
+	var role_l: String = role.to_lower()
+	if role_l == "shaman":
+		var staff_id: String = "c9_wpn_silvermirror_moonwood_staff" if tier in ["T2", "T3"] else "c11_mhg_burrower_amethyst_staff"
+		return {"weapon_id": staff_id, "combat_set": "magic_staff"}
+	if role_l == "archer":
+		var bow_id: String = "c11_mhg_windblade_wyvern_greatbow" if tier == "T3" else ("c9_wpn_emeraldbough_recurve_longbow" if tier == "T2" else "c2_wep_emeraldbough_heartwood_longbow")
+		return {"weapon_id": bow_id, "combat_set": "bow_ranged"}
+	var fam_map: Dictionary = CAMP_ROLE_WEAPON_DEFAULTS.get(fam, CAMP_ROLE_WEAPON_DEFAULTS["goblin"]) as Dictionary
+	var wrec: Dictionary = fam_map.get(tier, fam_map.get("T0", {})) as Dictionary
+	return {
+		"weapon_id": str(wrec.get("weapon_id", "")),
+		"combat_set": str(wrec.get("combat_set", "")),
+	}
+
+
+static func _tier_to_rank_id(tier: String, role: String) -> String:
+	var role_l: String = role.to_lower()
+	if role_l in ["chief", "alpha", "lord", "captain"] or tier == "T3":
+		return "boss" if tier == "T3" else "elite"
+	if tier == "T2" or role_l in ["shaman", "drummer", "fire_bomber", "sapper", "den_mother"]:
+		return "elite"
+	if tier == "T1":
+		return "normal"
+	return "fodder"
+
+
+static func monster_camp(
+	cell: Vector2i,
+	seed_value: int,
+	biome: String,
+	belt_id: String = "",
+	ground_y: float = 0.0,
+	forced_archetype: String = "",
+	forced_tier: String = "",
+	atlas: Dictionary = {}
+) -> Dictionary:
+	var mix: int = ((cell.x * 73856093) ^ (cell.y * 19349663) ^ (seed_value * 83492791)) & 0x7fffffff
+	mix = ((mix ^ (mix >> 16)) * 2246822519) & 0x7fffffff
+	var archetype: String = forced_archetype if MONSTER_CAMP_TEMPLATES.has(forced_archetype) \
+		else select_monster_camp_archetype(biome, belt_id, mix >> 3)
+	var tmpl: Dictionary = MONSTER_CAMP_TEMPLATES[archetype] as Dictionary
+	var center_xz := (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
+	var angle: float = float((mix >> 5) % 360) * PI / 180.0
+	var camp_id: String = "camp_%s_%d_%d" % [archetype, cell.x, cell.y]
+
+	var tier_info: Dictionary = resolve_lair_tier(biome, center_xz, mix >> 7, atlas, -1, forced_tier)
+	var lair_tier: String = str(tier_info.get("lair_tier", "T2_camp"))
+	var danger_tier: int = int(tier_info.get("danger_tier", 2))
+	var tier_spec: Dictionary = LAIR_TIER_SPECS[lair_tier] as Dictionary
+	var radius_m: float = float(tier_spec.get("footprint_radius_m", 16.0))
+	var radius_scale: float = radius_m / 16.0
+	var prop_scale: float = float(tier_spec.get("prop_scale_factor", 1.0))
+
+	var anchors_raw: Dictionary = tmpl.get("anchors", {}) as Dictionary
+	var world_anchors: Dictionary = {}
+	for ak: Variant in anchors_raw.keys():
+		var off: Vector2 = (anchors_raw[ak] as Vector2) * radius_scale
+		var wp2: Vector2 = center_xz + off.rotated(angle)
+		world_anchors[str(ak)] = Vector3(wp2.x, ground_y, wp2.y)
+
+	var props_out: Array[Dictionary] = []
+	var base_props: Array = tmpl.get("props", []) as Array
+	var max_base_props: int = mini(base_props.size(), 5) if lair_tier == "T1_outpost" else base_props.size()
+	for pi: int in range(max_base_props):
+		var p: Dictionary = base_props[pi] as Dictionary
+		var p_off: Vector2 = (p.get("offset", Vector2.ZERO) as Vector2) * radius_scale
+		var p_w2: Vector2 = center_xz + p_off.rotated(angle)
+		var eid: String = str(p.get("entry", ""))
+		var lot := _lot(eid, p_w2.x, p_w2.y, float(p.get("yaw", 0.0)) - angle, str(p.get("role", "camp_prop")))
+		lot["asset_id"] = eid
+		lot["offset"] = p_off
+		lot["scale"] = prop_scale
+		lot["camp_id"] = camp_id
+		lot["archetype"] = archetype
+		lot["lair_tier"] = lair_tier
+		props_out.append(lot)
+	for ep_raw: Variant in (tier_spec.get("extra_props", []) as Array):
+		if not (ep_raw is Dictionary):
+			continue
+		var ep: Dictionary = ep_raw as Dictionary
+		var ep_off: Vector2 = ep.get("offset", Vector2.ZERO) as Vector2
+		var ep_w2: Vector2 = center_xz + ep_off.rotated(angle)
+		var ep_id: String = str(ep.get("entry", ""))
+		var ep_lot := _lot(ep_id, ep_w2.x, ep_w2.y, float(ep.get("yaw", 0.0)) - angle, str(ep.get("role", "camp_prop")))
+		ep_lot["asset_id"] = ep_id
+		ep_lot["offset"] = ep_off
+		ep_lot["scale"] = prop_scale
+		ep_lot["camp_id"] = camp_id
+		ep_lot["archetype"] = archetype
+		ep_lot["lair_tier"] = lair_tier
+		props_out.append(ep_lot)
+
+	var min_roster: int = int(tier_spec.get("min_roster", 2))
+	var max_roster: int = int(tier_spec.get("max_roster", 6))
+	var desired_roster: int = clampi(min_roster + posmod(mix >> 11, (max_roster - min_roster) + 1), min_roster, max_roster)
+	var base_roster: Array = tmpl.get("roster", []) as Array
+	var extra_roster: Array = tier_spec.get("extra_roster", []) as Array
+	var roster_candidates: Array[Dictionary] = []
+	for br: Variant in base_roster:
+		if br is Dictionary:
+			roster_candidates.append((br as Dictionary).duplicate(true))
+	var fallback_species: String = str((base_roster[0] as Dictionary).get("species", "goblin_scavenger")) if not base_roster.is_empty() else "goblin_scavenger"
+	for er: Variant in extra_roster:
+		if er is Dictionary:
+			var er_copy: Dictionary = (er as Dictionary).duplicate(true)
+			if not er_copy.has("species"):
+				er_copy["species"] = fallback_species
+			roster_candidates.append(er_copy)
+	# Ensure T3 strongholds reach desired_roster cleanly even when base roster is compact.
+	var guard_idx: int = 0
+	while roster_candidates.size() < desired_roster and not base_roster.is_empty():
+		var src_m: Dictionary = (base_roster[guard_idx % base_roster.size()] as Dictionary).duplicate(true)
+		roster_candidates.append(src_m)
+		guard_idx += 1
+
+	var roster_out: Array[Dictionary] = []
+	var take_count: int = mini(desired_roster, roster_candidates.size())
+	for idx: int in range(take_count):
+		var r: Dictionary = roster_candidates[idx] as Dictionary
+		var sp_tok: String = str(r.get("species", fallback_species))
+		var r_role: String = str(r.get("role", "grunt"))
+		var r_tier: String = _clamp_weapon_tier_for_lair(str(r.get("tier", "T0")), lair_tier)
+		var a_key: String = str(r.get("anchor", "campfire"))
+		var a_pos: Vector3 = world_anchors.get(a_key, Vector3(center_xz.x, ground_y, center_xz.y)) as Vector3
+		var jitter_ang: float = angle + float(idx) * 1.17
+		var w_info: Dictionary = resolve_camp_member_weapon(sp_tok, r_role, r_tier, archetype)
+		roster_out.append({
+			"actor_id": "%s_m%02d" % [camp_id, idx],
+			"species": sp_tok,
+			"role": r_role,
+			"rank_id": _tier_to_rank_id(r_tier, r_role),
+			"tier": r_tier,
+			"weapon_id": str(w_info.get("weapon_id", "")),
+			"combat_set": str(w_info.get("combat_set", "")),
+			"anchor": a_key,
+			"anchor_pos": a_pos + Vector3(cos(jitter_ang) * 1.8, 0.0, sin(jitter_ang) * 1.8),
+		})
+
+	var patrol_loop: Array[Vector3] = []
+	var patrol_r: float = maxf(radius_m * 0.9, float(tmpl.get("alarm_radius_m", 44.0)) * 0.45)
+	for pi: int in range(4):
+		var pa: float = angle + float(pi) * (PI * 0.5)
+		patrol_loop.append(Vector3(center_xz.x + cos(pa) * patrol_r, ground_y, center_xz.y + sin(pa) * patrol_r))
+
+	return {
+		"camp_id": camp_id,
+		"archetype": archetype,
+		"faction": str(tmpl.get("faction", "goblin_raiders")),
+		"biome_id": biome,
+		"lair_tier": lair_tier,
+		"danger_tier": danger_tier,
+		"footprint_radius_m": radius_m,
+		"diurnal_type": str(tmpl.get("diurnal_type", "diurnal")),
+		"center": Vector3(center_xz.x, ground_y, center_xz.y),
+		"alarm_radius_m": float(tmpl.get("alarm_radius_m", 46.0)) * (0.85 if lair_tier == "T1_outpost" else (1.2 if lair_tier == "T3_stronghold" else 1.0)),
+		"leash_radius_m": float(tmpl.get("leash_radius_m", 72.0)) * (0.9 if lair_tier == "T1_outpost" else (1.18 if lair_tier == "T3_stronghold" else 1.0)),
+		"campfire_pos": world_anchors.get("campfire", Vector3(center_xz.x, ground_y, center_xz.y)),
+		"lookout_pos": world_anchors.get("lookout", Vector3(center_xz.x, ground_y, center_xz.y)),
+		"weapon_rack_pos": world_anchors.get("weapon_rack", Vector3(center_xz.x, ground_y, center_xz.y)),
+		"burrow_entry_pos": world_anchors.get("burrow_entry", Vector3(center_xz.x, ground_y, center_xz.y)),
+		"loot_chest_pos": world_anchors.get("loot_chest", Vector3(center_xz.x, ground_y, center_xz.y)),
+		"bell_pos": world_anchors.get("bell", Vector3(center_xz.x, ground_y, center_xz.y)),
+		"props": props_out,
+		"roster": roster_out,
+		"day_night_schedule": (tmpl.get("day_night_schedule", {}) as Dictionary).duplicate(true),
+		"patrol_loop": patrol_loop,
+	}
+
+
+static func monster_camps_for_atlas(atlas: Dictionary, seed_value: int) -> Array[Dictionary]:
+	# Guaranteed deterministic continental set spanning all 11 archetypes positioned
+	# inside the R2 frontier belt beside continental trade corridors (off sanctuaries).
+	var anchors: Array[Dictionary] = [
+		{"arch": "goblin_watchtower_camp", "cell": Vector2i(28, -14), "biome": "whispering_forest", "y": 24.0},
+		{"arch": "kobold_sunken_warren", "cell": Vector2i(-46, -18), "biome": "terracotta_canyon", "y": 78.0},
+		{"arch": "orc_rib_palisade_warcamp", "cell": Vector2i(-51, -34), "biome": "highland_steppe", "y": 108.0},
+		{"arch": "bandit_ruined_watchpost", "cell": Vector2i(-20, -11), "biome": "wildflower_meadow", "y": 31.0},
+		{"arch": "wolf_icebone_den", "cell": Vector2i(-36, -68), "biome": "alpine_snowpeak", "y": 182.0},
+		{"arch": "spider_cocoon_hollow", "cell": Vector2i(27, -6), "biome": "marsh_fen", "y": 15.0},
+		{"arch": "troll_slag_roost", "cell": Vector2i(-60, -24), "biome": "basalt_gorge", "y": 116.0},
+		{"arch": "boarfolk_mud_stockade", "cell": Vector2i(34, -18), "biome": "whispering_forest", "y": 28.0},
+		{"arch": "lizardfolk_fen_shrine_camp", "cell": Vector2i(29, -2), "biome": "marsh_fen", "y": 14.0},
+		{"arch": "skeleton_sunken_crypt_camp", "cell": Vector2i(42, -26), "biome": "eastmere_woods", "y": 46.0},
+		{"arch": "drow_underdark_watch_camp", "cell": Vector2i(-66, -32), "biome": "deepwell_subterranean", "y": 92.0},
+	]
+	var sites: Array = atlas.get("sites", []) as Array
+	var out: Array[Dictionary] = []
+	for spec: Dictionary in anchors:
+		var cell: Vector2i = spec["cell"] as Vector2i
+		var cxz: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
+		var too_close: bool = false
+		for s_v: Variant in sites:
+			if s_v is Dictionary:
+				var s: Dictionary = s_v as Dictionary
+				var sxz := Vector2(float(s.get("x", 0.0)), float(s.get("z", 0.0)))
+				var min_d: float = float(s.get("radius_m", 140.0)) + 120.0
+				if cxz.distance_to(sxz) < min_d:
+					too_close = true
+					break
+		if too_close:
+			cell += Vector2i(4, -3)
+		out.append(monster_camp(cell, seed_value, str(spec["biome"]), "", float(spec["y"]), str(spec["arch"]), "", atlas))
+	return out
 
 
 # ---------------------------------------------------------------------------
@@ -1587,3 +2737,138 @@ static func eco_runtime_site(point: Vector2, ground: Dictionary, weights: Packed
 		"mask": int(ground.get("feature_mask", 0)), "biome": best, "secondary": maxi(second, 0),
 		"secondary_weight": clampf(maxf(second_w, 0.0) / total, 0.0, 0.5)}
 	return eco_site(point.x, point.y, terrain, context, float(ground.get("slope_deg", 0.0)), cliff)
+
+
+# ---------------------------------------------------------------------------
+# Wave 12A-3: Additive WorldExpansionCatalogService wiring
+# Exposes deterministic multi-dimensional queries over the generated regional
+# expansion catalog (buildings, taverns, shrines, workshops, arcane towers,
+# multi-dimensional forest flora, wildlife/monsters, and camp traps/props)
+# without altering any M2-09 ecology band math or ECO_PARITY_DIGESTS above.
+# ---------------------------------------------------------------------------
+
+const WorldExpansionCatalogServiceScript = preload("res://scripts/world_services/world_expansion_catalog_service.gd")
+
+static var _expansion_catalog_service: RefCounted = null
+
+
+static func get_expansion_catalog_service() -> RefCounted:
+	if _expansion_catalog_service == null:
+		var service: RefCounted = WorldExpansionCatalogServiceScript.new()
+		service.load_defaults()
+		_expansion_catalog_service = service
+	return _expansion_catalog_service
+
+
+static func set_expansion_catalog_service(service: RefCounted) -> void:
+	_expansion_catalog_service = service
+
+
+static func _derive_expansion_lair_tier(danger_tier: int) -> String:
+	var clamped: int = clampi(danger_tier, 0, 5)
+	if clamped <= 1:
+		return "T1_outpost"
+	if clamped >= 4:
+		return "T3_stronghold"
+	return "T2_camp"
+
+
+static func select_expansion_structures(
+	sub_biome_id: String,
+	polity_id: String,
+	region_area_tier: String,
+	seed_val: int,
+	count: int = 3
+) -> Array:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_biome_structures(sub_biome_id, polity_id, region_area_tier, seed_val, count)
+
+
+static func select_expansion_flora(
+	sub_biome_id: String,
+	elevation_m: float,
+	canopy_density: float,
+	seed_val: int,
+	count: int = 6
+) -> Array:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_biome_flora(sub_biome_id, elevation_m, canopy_density, seed_val, count)
+
+
+static func select_expansion_fauna(
+	sub_biome_id: String,
+	danger_tier: int,
+	is_night: bool,
+	seed_val: int,
+	count: int = 4
+) -> Array:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_biome_fauna_and_monsters(sub_biome_id, danger_tier, is_night, seed_val, count)
+
+
+static func select_expansion_camp_lair_and_props(
+	camp_archetype: String,
+	lair_tier: String,
+	seed_val: int
+) -> Dictionary:
+	var service: RefCounted = get_expansion_catalog_service()
+	return service.select_camp_lair_and_props(camp_archetype, lair_tier, seed_val)
+
+
+## Queries all multi-dimensional expansion asset pools for a wilderness chunk:
+## sub-biome profile, regional buildings/taverns/shrines/workshops/towers,
+## elevation/canopy-adapted flora, danger/time-gated fauna and monsters,
+## and camp lair/trap/prop pairings.
+static func resolve_expansion_chunk_assets(
+	sub_biome_id: String,
+	polity_id: String,
+	elevation_m: float,
+	canopy_density: float,
+	region_area_tier: String,
+	danger_tier: int,
+	is_night: bool,
+	seed_val: int,
+	counts: Dictionary = {}
+) -> Dictionary:
+	var service: RefCounted = get_expansion_catalog_service()
+	var clamped_danger: int = clampi(danger_tier, 0, 5)
+	var structure_count: int = maxi(0, int(counts.get("structures", 3)))
+	var flora_count: int = maxi(0, int(counts.get("flora", 6)))
+	var fauna_count: int = maxi(0, int(counts.get("fauna", 4)))
+	var profile: Dictionary = service.resolve_sub_biome_profile(sub_biome_id, elevation_m, canopy_density)
+	var canonical_sb: String = str(profile.get("sub_biome_id", sub_biome_id))
+	var macro_biome: String = str(profile.get("macro_biome", "wildflower_meadow"))
+	var structures: Array = service.select_biome_structures(
+		canonical_sb, polity_id, region_area_tier, seed_val, structure_count
+	)
+	var flora: Array = service.select_biome_flora(
+		canonical_sb, elevation_m, canopy_density, seed_val, flora_count
+	)
+	var fauna: Array = service.select_biome_fauna_and_monsters(
+		canonical_sb, clamped_danger, is_night, seed_val, fauna_count
+	)
+	var camp_archetype: String = str(counts.get("camp_archetype", ""))
+	if camp_archetype.is_empty():
+		camp_archetype = select_monster_camp_archetype(macro_biome, "", seed_val)
+	var lair_tier: String = str(counts.get("lair_tier", ""))
+	if lair_tier.is_empty():
+		lair_tier = _derive_expansion_lair_tier(clamped_danger)
+	var camp_lair_and_props: Dictionary = service.select_camp_lair_and_props(
+		camp_archetype, lair_tier, seed_val
+	)
+	return {
+		"sub_biome_id": canonical_sb,
+		"polity_id": service.resolve_polity_id(polity_id),
+		"elevation_m": elevation_m,
+		"canopy_density": canopy_density,
+		"region_area_tier": region_area_tier,
+		"danger_tier": clamped_danger,
+		"is_night": is_night,
+		"expansion_loaded": bool(service.has_expansion_catalog()),
+		"profile": profile,
+		"structures": structures,
+		"flora": flora,
+		"fauna_and_monsters": fauna,
+		"camp_lair_and_props": camp_lair_and_props,
+	}
+

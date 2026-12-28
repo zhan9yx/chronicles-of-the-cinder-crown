@@ -355,7 +355,7 @@ export const MIMIC_MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['bone_rattle_idle', 'doze', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  anatomicalPreset: 'heavy',
+  anatomicalPreset: 'arachnid',
   bendSign: 1,
   coffer: true,
   archetype: 'crustacean_arachnid',
@@ -377,10 +377,10 @@ export const MIMIC_MOTION_PROFILE = Object.freeze({
 export const MIMIC_HINGE_LIMITS = Object.freeze({
   head: Object.freeze({ rx: [-0.78, 0], ry: [0, 0], rz: [0, 0], bend: 0.78 }),
   jaw: Object.freeze({ rx: [-1.28, 0], ry: [0, 0], rz: [0, 0] }),
-  leg_FL_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_FR_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_BL_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_BR_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_L1_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_R1_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_L3_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_R3_lower: Object.freeze({ rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
 });
 
 export const MIMIC_JOINT_LIMITS = Object.freeze({
@@ -392,24 +392,24 @@ export const MIMIC_JOINT_LIMITS = Object.freeze({
   arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-0.55, 0.45], ry: [-0.5, 0.4], rz: [-0.35, 0.35] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.65, 0.55], ry: [-0.45, 0.55], rz: [-0.45, 0.45] }),
   arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.55, 0.45], ry: [-0.4, 0.5], rz: [-0.35, 0.35] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.35, 0.42] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.42, 0.35] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.35, 0.42] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.42, 0.35] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_L1_upper: jointLimits('leg_L1_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.35, 0.42] }),
+  leg_L1_lower: jointLimits('leg_L1_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_R1_upper: jointLimits('leg_R1_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.42, 0.35] }),
+  leg_R1_lower: jointLimits('leg_R1_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_L3_upper: jointLimits('leg_L3_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.35, 0.42] }),
+  leg_L3_lower: jointLimits('leg_L3_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
+  leg_R3_upper: jointLimits('leg_R3_upper', false, { rx: [-0.45, 0.45], ry: [-0.38, 0.38], rz: [-0.42, 0.35] }),
+  leg_R3_lower: jointLimits('leg_R3_lower', false, { rx: [0, 0.55], ry: [-0.22, 0.22], rz: [-0.35, 0.35] }),
 });
 
 export const MIMIC_MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'heavy',
+  preset: 'arachnid',
   contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower']), at: Object.freeze([-5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower']), at: Object.freeze([5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']), at: Object.freeze([-5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']), at: Object.freeze([5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_L1_upper', 'leg_L1_lower']), at: Object.freeze([-5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_R1_upper', 'leg_R1_lower']), at: Object.freeze([5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, 3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']), at: Object.freeze([-5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']), at: Object.freeze([5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([]),
 });
@@ -536,16 +536,34 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
 
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return rigHandle.bone(name, parent, pivot);
+      const defaultMat = (name === 'torso' || name === 'head') ? 'timber' : name === 'jaw' ? 'skin_living' : 'scale';
+      return rigHandle.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : defaultMat,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+
 function sculptorWithEyeMat(r) {
-  const base = sculptor(r);
+  const base = sculptor({ bone: r.bone });
   return (name, parent, pivot, lo, hi, draw) => {
     if (name !== 'jaw' && name !== 'head' && name !== 'torso') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
+      const point = (x, y, z, color, mat) => g.set(x - a, y - b, z - c, color, mat);
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+      const rod = (nodes, color, mat) => g.sculptTaperedSpine(
         nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
         { color, material: mat, stepsPerSeg: 44 },
       );
@@ -566,7 +584,7 @@ function sculptorWithEyeMat(r) {
   };
 }
 
-  const part = sculptorWithEyeMat(rigHandle);
+  const part = sculptorWithEyeMat(semRig);
   const HINGE_PLUG_PROFILE = axialProfile([
     [-18, 28.0, 11.0, 2.0],
     [-11, 28.0, 13.0, 2.4],
@@ -882,14 +900,14 @@ function sculptorWithEyeMat(r) {
     });
   }
 
-  // 6. SYMMETRICAL CRUSTACEAN WALKING LEGS: leg_FL/FR/BL/BR_upper -> lower
+  // 6. SYMMETRICAL CRUSTACEAN WALKING LEGS: leg_L1/R1/L3/R3_upper -> lower
   // All 4 lower dactyl feet land flush at y = 0 with 2-voxel-thick grounded soles so
   // both LOD0 and LOD1 maintain bounds.min.y === 0 (<= 1mm).
   const legSpecs = [
-    { id: 'FL', s: -1, hipZ: 6, kneeZ: 11, footZ: 14 },
-    { id: 'FR', s: 1, hipZ: 6, kneeZ: 11, footZ: 14 },
-    { id: 'BL', s: -1, hipZ: -6, kneeZ: -11, footZ: -14 },
-    { id: 'BR', s: 1, hipZ: -6, kneeZ: -11, footZ: -14 },
+    { id: 'L1', s: -1, hipZ: 6, kneeZ: 11, footZ: 14 },
+    { id: 'R1', s: 1, hipZ: 6, kneeZ: 11, footZ: 14 },
+    { id: 'L3', s: -1, hipZ: -6, kneeZ: -11, footZ: -14 },
+    { id: 'R3', s: 1, hipZ: -6, kneeZ: -11, footZ: -14 },
   ];
 
   for (const { id, s, hipZ, kneeZ, footZ } of legSpecs) {
@@ -937,7 +955,48 @@ function sculptorWithEyeMat(r) {
     });
   }
 
-  return rigHandle.complete();
+  const handle = rigHandle.complete();
+  const baseAnimate = handle.animate.bind(handle);
+  handle.animate = (timeSec, action = 'idle', dtSec = 1 / 60) => {
+    baseAnimate(timeSec, action, dtSec);
+    const j = handle.joints;
+    const key = typeof action === 'string' ? action : 'idle';
+    const isMoving = key === 'walk' || key === 'run' || key === 'prowl' || key === 'backstep' || key === 'attack_charge';
+    const isSleep = key === 'sleep' || key === 'death';
+    if (!isSleep) {
+      if (j.torso) {
+        if (j.torso.position && j.torso.pivotLocal) {
+          j.torso.position.y = j.torso.pivotLocal.y + (isMoving ? Math.max(0, Math.sin(timeSec * (key === 'run' ? 9.0 : 5.5)) * 0.008) : 0);
+        }
+        j.torso.rotation.x = 0;
+        j.torso.rotation.z = Math.max(-0.02, Math.min(0.02, j.torso.rotation.z));
+      }
+      const legs = [
+        ['L1', -1, -1, 0], ['R1', 1, -1, Math.PI],
+        ['L3', -1, 1, Math.PI], ['R3', 1, 1, 0],
+      ];
+      if (isMoving) {
+        const isFast = key === 'run' || key === 'attack_charge';
+        const spd = isFast ? 9.0 : key === 'prowl' ? 4.0 : 5.5;
+        for (const [tag, xSign, zSign, phOff] of legs) {
+          const ph = timeSec * spd + phOff;
+          const sw = Math.max(0, Math.sin(ph));
+          const swp = Math.cos(ph);
+          const up = j[`leg_${tag}_upper`];
+          const lo = j[`leg_${tag}_lower`];
+          if (up) { up.rotation.x = zSign * (isFast ? 0.20 : 0.14) * sw; up.rotation.y = xSign * (isFast ? 0.18 : 0.13) * swp; up.rotation.z = xSign * (isFast ? 0.16 : 0.11) * sw; }
+          if (lo) { lo.rotation.x = (isFast ? 0.30 : 0.20) * sw; lo.rotation.y = 0; lo.rotation.z = -xSign * (isFast ? 0.08 : 0.05) * sw; }
+        }
+      } else {
+        for (const [tag] of legs) {
+          for (const k of [`leg_${tag}_upper`, `leg_${tag}_lower`]) {
+            if (j[k]) { j[k].rotation.x = 0; j[k].rotation.y = 0; j[k].rotation.z = 0; }
+          }
+        }
+      }
+    }
+  };
+  return handle;
 }
 
 function _w7b_orig_build(ctx = {}) {

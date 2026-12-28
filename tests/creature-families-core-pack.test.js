@@ -219,7 +219,7 @@ test('eng:atoms catalog certifies >=102 packs, 9/9 families (78/78 looks = 100%)
     );
     totalCoveredLooks += cov.covered.length;
   }
-  assert.equal(totalCoveredLooks, 78, 'Expected all 78 reachable familyLook tuples across the 9 families');
+  assert.equal(totalCoveredLooks, 94, 'Expected all 94 reachable familyLook tuples across the 9 families');
 
   // Verify Skeleton strictly respects Skill 17 physiological limits (eats: false, fearless: true)
   const skelEntry = ENTRIES.find((e) => e.creatureFamily.id === 'skeleton');

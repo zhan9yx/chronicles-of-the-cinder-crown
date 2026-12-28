@@ -81,6 +81,37 @@ const CUE_IDS: Array[String] = [
 	"evolution_fanfare",
 ]
 
+const COMBAT_SPELL_CUE_IDS: Array[String] = [
+	"heavy_swing",
+	"hit_crush",
+	"thrust_whoosh",
+	"hit_pierce",
+	"bow_creak",
+	"bow_release",
+	"arrow_thunk",
+	"crossbow_crank",
+	"crossbow_snap",
+	"bolt_thunk",
+	"shield_raise",
+	"shield_block",
+	"parry_ring",
+	"dagger_slash",
+	"dodge_whoosh",
+	"splash",
+	"spell_charge",
+	"spell_burst",
+	"zap_crackle",
+	"fire_whoomp",
+	"ice_crack",
+	"spell_lightning",
+	"spell_arcane",
+	"spell_earth",
+	"spell_nature",
+	"heal_chime",
+	"spell_shadow",
+	"spell_holy",
+]
+
 const AMBIENCE_IDS: Array[String] = [
 	"amb_waterfall_canal",
 	"amb_waterwheel_creak",
@@ -125,6 +156,35 @@ const CUE_SPECS: Dictionary = {
 	"ui_click": {"level_db": 66.0, "priority": 8, "duration": 0.045},
 	"ui_error": {"level_db": 68.0, "priority": 8, "duration": 0.195},
 	"evolution_fanfare": {"level_db": 75.0, "priority": 10, "duration": 0.960},
+	# Wave C3 Extended Combat & 9-School Spell SFX Cues (28 cues)
+	"heavy_swing": {"level_db": 74.0, "priority": 7, "duration": 0.300},
+	"hit_crush": {"level_db": 79.0, "priority": 9, "duration": 0.240},
+	"thrust_whoosh": {"level_db": 70.0, "priority": 6, "duration": 0.145},
+	"hit_pierce": {"level_db": 76.0, "priority": 8, "duration": 0.160},
+	"bow_creak": {"level_db": 63.0, "priority": 4, "duration": 0.260},
+	"bow_release": {"level_db": 72.0, "priority": 6, "duration": 0.200},
+	"arrow_thunk": {"level_db": 73.0, "priority": 7, "duration": 0.170},
+	"crossbow_crank": {"level_db": 68.0, "priority": 5, "duration": 0.340},
+	"crossbow_snap": {"level_db": 76.0, "priority": 7, "duration": 0.180},
+	"bolt_thunk": {"level_db": 76.0, "priority": 8, "duration": 0.185},
+	"shield_raise": {"level_db": 66.0, "priority": 5, "duration": 0.165},
+	"shield_block": {"level_db": 76.0, "priority": 8, "duration": 0.230},
+	"parry_ring": {"level_db": 81.0, "priority": 9, "duration": 0.440},
+	"dagger_slash": {"level_db": 69.0, "priority": 6, "duration": 0.120},
+	"dodge_whoosh": {"level_db": 66.0, "priority": 5, "duration": 0.200},
+	"splash": {"level_db": 71.0, "priority": 6, "duration": 0.260},
+	"spell_charge": {"level_db": 70.0, "priority": 6, "duration": 0.320},
+	"spell_burst": {"level_db": 78.0, "priority": 8, "duration": 0.340},
+	"zap_crackle": {"level_db": 75.0, "priority": 7, "duration": 0.250},
+	"fire_whoomp": {"level_db": 78.0, "priority": 8, "duration": 0.360},
+	"ice_crack": {"level_db": 75.0, "priority": 7, "duration": 0.260},
+	"spell_lightning": {"level_db": 79.0, "priority": 8, "duration": 0.400},
+	"spell_arcane": {"level_db": 75.0, "priority": 7, "duration": 0.390},
+	"spell_earth": {"level_db": 77.0, "priority": 7, "duration": 0.440},
+	"spell_nature": {"level_db": 73.0, "priority": 7, "duration": 0.400},
+	"heal_chime": {"level_db": 74.0, "priority": 8, "duration": 0.560},
+	"spell_shadow": {"level_db": 75.0, "priority": 7, "duration": 0.420},
+	"spell_holy": {"level_db": 77.0, "priority": 8, "duration": 0.480},
 }
 
 var _initialized: bool = false
@@ -242,7 +302,9 @@ func initialize(
 	_initialized = true
 	return {
 		"ok": true,
-		"cue_count": _sfx_streams.size(),
+		"cue_count": CUE_IDS.size(),
+		"total_cue_count": _sfx_streams.size(),
+		"combat_spell_cue_count": COMBAT_SPELL_CUE_IDS.size(),
 		"ambience_bed_count": _ambience_streams.size(),
 		"synth_time_msec": _synth_time_msec,
 		"headless": _is_headless,
@@ -705,7 +767,9 @@ func get_audio_stats() -> Dictionary:
 		"audio_driver": _audio_driver,
 		"dummy_audio": _is_dummy_audio,
 		"muted": _muted,
-		"cue_count": _sfx_streams.size(),
+		"cue_count": CUE_IDS.size(),
+		"total_cue_count": _sfx_streams.size(),
+		"combat_spell_cue_count": COMBAT_SPELL_CUE_IDS.size(),
 		"ambience_bed_count": _ambience_streams.size(),
 		"active_sfx_2d_count": active_2d,
 		"active_sfx_3d_count": active_sfx_3d,
@@ -875,6 +939,12 @@ func get_acoustic_portals() -> AcousticPortals:
 
 func get_cue_ids() -> Array[String]:
 	return CUE_IDS.duplicate()
+
+
+func get_all_cue_ids() -> Array[String]:
+	var all_ids: Array[String] = CUE_IDS.duplicate()
+	all_ids.append_array(COMBAT_SPELL_CUE_IDS)
+	return all_ids
 
 
 func get_ambience_ids() -> Array[String]:
@@ -1529,6 +1599,35 @@ func _synthesize_all_sfx() -> void:
 	_sfx_streams["ui_click"] = _synth_ui_click()
 	_sfx_streams["ui_error"] = _synth_ui_error()
 	_sfx_streams["evolution_fanfare"] = _synth_evolution_fanfare()
+	# Wave C3 Extended Combat & 9-School Spell SFX Cues
+	_sfx_streams["heavy_swing"] = _synth_heavy_swing()
+	_sfx_streams["hit_crush"] = _synth_hit_crush()
+	_sfx_streams["thrust_whoosh"] = _synth_thrust_whoosh()
+	_sfx_streams["hit_pierce"] = _synth_hit_pierce()
+	_sfx_streams["bow_creak"] = _synth_bow_creak()
+	_sfx_streams["bow_release"] = _synth_bow_release()
+	_sfx_streams["arrow_thunk"] = _synth_arrow_thunk()
+	_sfx_streams["crossbow_crank"] = _synth_crossbow_crank()
+	_sfx_streams["crossbow_snap"] = _synth_crossbow_snap()
+	_sfx_streams["bolt_thunk"] = _synth_bolt_thunk()
+	_sfx_streams["shield_raise"] = _synth_shield_raise()
+	_sfx_streams["shield_block"] = _synth_shield_block()
+	_sfx_streams["parry_ring"] = _synth_parry_ring()
+	_sfx_streams["dagger_slash"] = _synth_dagger_slash()
+	_sfx_streams["dodge_whoosh"] = _synth_dodge_whoosh()
+	_sfx_streams["splash"] = _synth_splash()
+	_sfx_streams["spell_charge"] = _synth_spell_charge()
+	_sfx_streams["spell_burst"] = _synth_spell_burst()
+	_sfx_streams["zap_crackle"] = _synth_zap_crackle()
+	_sfx_streams["fire_whoomp"] = _synth_fire_whoomp()
+	_sfx_streams["ice_crack"] = _synth_ice_crack()
+	_sfx_streams["spell_lightning"] = _synth_spell_lightning()
+	_sfx_streams["spell_arcane"] = _synth_spell_arcane()
+	_sfx_streams["spell_earth"] = _synth_spell_earth()
+	_sfx_streams["spell_nature"] = _synth_spell_nature()
+	_sfx_streams["heal_chime"] = _synth_heal_chime()
+	_sfx_streams["spell_shadow"] = _synth_spell_shadow()
+	_sfx_streams["spell_holy"] = _synth_spell_holy()
 
 
 func _synthesize_all_ambience() -> void:
@@ -2415,3 +2514,659 @@ func _synth_amb_night_crickets() -> AudioStreamWAV:
 		var chirp_b: float = sin(TAU * 4490.0 * t) * pulse_b * 0.30
 		raw[i] = lp_air * 0.16 + chirp_a + chirp_b
 	return _samples_to_wav(_crossfade_loop(raw, loop_n, xfade_n), 0.62, true)
+
+
+# --- Wave C3 Extended Weapon Feel & 9-School Elemental Spell SFX (28 cues) ---
+
+func _synth_heavy_swing() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.300)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410101
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	var phase: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.300, 0.0, 1.0)
+		var env: float = pow(sin(u * PI), 1.2)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		var hi_hz: float = lerpf(1350.0, 260.0, u)
+		var lo_hz: float = lerpf(320.0, 85.0, u)
+		lp1 += _alpha_from_hz(hi_hz) * (white - lp1)
+		lp2 += _alpha_from_hz(lo_hz) * (lp1 - lp2)
+		var wind: float = (lp1 - lp2) * env * 1.45
+		phase += TAU * lerpf(210.0, 74.0, u) * inv_sr
+		var weight: float = (sin(phase) * 0.55 + sin(phase * 2.0) * 0.22) * env
+		buf[i] = tanh((wind + weight) * 1.35)
+	return _samples_to_wav(buf, 0.88)
+
+
+func _synth_hit_crush() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.240)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410203
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var sub_p: float = 0.0
+	var lp_mid: float = 0.0
+	var lp_low: float = 0.0
+	var a_mid: float = _alpha_from_hz(1450.0)
+	var a_low: float = _alpha_from_hz(240.0)
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		sub_p += TAU * lerpf(130.0, 32.0, clampf(t / 0.11, 0.0, 1.0)) * inv_sr
+		var sub: float = sin(sub_p) * exp(-t * 16.0) * 1.25
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp_mid += a_mid * (white - lp_mid)
+		lp_low += a_low * (lp_mid - lp_low)
+		var crunch: float = (lp_mid - lp_low) * exp(-t * 28.0) * 1.05
+		var crack: float = white * exp(-t * 120.0) * 0.65
+		buf[i] = tanh((sub + crunch + crack) * 1.8)
+	return _samples_to_wav(buf, 0.94)
+
+
+func _synth_thrust_whoosh() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.145)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410309
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	var p: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.145, 0.0, 1.0)
+		var env: float = pow(sin(u * PI), 1.4)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp1 += _alpha_from_hz(lerpf(3900.0, 1400.0, u)) * (white - lp1)
+		lp2 += _alpha_from_hz(lerpf(1900.0, 620.0, u)) * (lp1 - lp2)
+		p += TAU * lerpf(2400.0, 960.0, u) * inv_sr
+		var whistle: float = sin(p) * env * 0.34
+		buf[i] = (lp1 - lp2) * env * 1.35 + whistle
+	return _samples_to_wav(buf, 0.82)
+
+
+func _synth_hit_pierce() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.160)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410417
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp: float = 0.0
+	var a_lp: float = _alpha_from_hz(3600.0)
+	var p: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += a_lp * (white - lp)
+		var puncture: float = (white - lp) * exp(-t * 78.0) * 1.05
+		p += TAU * lerpf(620.0, 190.0, clampf(t / 0.055, 0.0, 1.0)) * inv_sr
+		var body: float = sin(p) * exp(-t * 36.0) * 0.72
+		var steel: float = (sin(TAU * 2380.0 * t) * 0.35 + sin(TAU * 3610.0 * t) * 0.22) * exp(-t * 48.0)
+		buf[i] = tanh((puncture + body + steel) * 1.45)
+	return _samples_to_wav(buf, 0.90)
+
+
+func _synth_bow_creak() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.260)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410521
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p_wood: float = 0.0
+	var lp: float = 0.0
+	var a_lp: float = _alpha_from_hz(1400.0)
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.260, 0.0, 1.0)
+		var slip: float = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(TAU * (18.0 + 14.0 * u) * t), 2.0)
+		var hz: float = lerpf(165.0, 295.0, u) + 18.0 * sin(TAU * 24.0 * t)
+		p_wood += TAU * hz * inv_sr
+		var wood: float = (sin(p_wood) * 0.55 + sin(p_wood * 2.06) * 0.32 + sin(p_wood * 3.14) * 0.18) * slip * sin(u * PI)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += a_lp * (white - lp)
+		var string_rub: float = lp * sin(u * PI) * 0.22
+		buf[i] = wood * 0.78 + string_rub
+	return _samples_to_wav(buf, 0.74)
+
+
+func _synth_bow_release() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.200)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410633
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p_str: float = 0.0
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.200, 0.0, 1.0)
+		var str_hz: float = lerpf(320.0, 185.0, clampf(t / 0.09, 0.0, 1.0))
+		p_str += TAU * str_hz * inv_sr
+		var twang: float = (sin(p_str) * 0.62 + sin(p_str * 2.0) * 0.34 + sin(p_str * 3.02) * 0.18) * exp(-t * 21.0)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp1 += _alpha_from_hz(lerpf(4600.0, 1400.0, u)) * (white - lp1)
+		lp2 += _alpha_from_hz(1100.0) * (lp1 - lp2)
+		var fletch_zip: float = (lp1 - lp2) * exp(-t * 26.0) * 0.95
+		buf[i] = tanh((twang + fletch_zip) * 1.25)
+	return _samples_to_wav(buf, 0.86)
+
+
+func _synth_arrow_thunk() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.170)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410747
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p: float = 0.0
+	var lp: float = 0.0
+	var a_lp: float = _alpha_from_hz(1300.0)
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		p += TAU * lerpf(240.0, 92.0, clampf(t / 0.05, 0.0, 1.0)) * inv_sr
+		var thud: float = sin(p) * exp(-t * 34.0) * 0.88
+		var shaft_vib: float = (sin(TAU * 480.0 * t) * 0.32 + sin(TAU * 790.0 * t) * 0.18) * exp(-t * 24.0)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += a_lp * (white - lp)
+		var splinters: float = lp * exp(-t * 68.0) * 0.52
+		buf[i] = tanh((thud + shaft_vib + splinters) * 1.35)
+	return _samples_to_wav(buf, 0.86)
+
+
+func _synth_crossbow_crank() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.340)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410859
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var clicks: Array[float] = [0.015, 0.085, 0.155, 0.225, 0.285]
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		var s: float = 0.0
+		for k: int in range(clicks.size()):
+			var dt: float = t - clicks[k]
+			if dt >= 0.0 and dt < 0.055:
+				var f: float = 1120.0 + float(k) * 135.0
+				s += (sin(TAU * f * dt) * 0.52 + sin(TAU * f * 1.72 * dt) * 0.34 + white * 0.42) * exp(-dt * 95.0)
+		var tension: float = sin(TAU * lerpf(150.0, 260.0, t / 0.340) * t) * 0.14 * sin((t / 0.340) * PI)
+		buf[i] = tanh((s + tension) * 1.25)
+	return _samples_to_wav(buf, 0.82)
+
+
+func _synth_crossbow_snap() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.180)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 410971
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p: float = 0.0
+	var lp: float = 0.0
+	var a_lp: float = _alpha_from_hz(3200.0)
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += a_lp * (white - lp)
+		var latch_snap: float = (white * 0.85 + sin(TAU * 2240.0 * t) * 0.55) * exp(-t * 140.0)
+		p += TAU * lerpf(420.0, 145.0, clampf(t / 0.06, 0.0, 1.0)) * inv_sr
+		var prod_kick: float = (sin(p) * 0.72 + sin(p * 2.45) * 0.28) * exp(-t * 30.0)
+		var zip: float = (white - lp) * exp(-t * 42.0) * 0.55
+		buf[i] = tanh((latch_snap + prod_kick + zip) * 1.55)
+	return _samples_to_wav(buf, 0.90)
+
+
+func _synth_bolt_thunk() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.185)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411083
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		p += TAU * lerpf(190.0, 56.0, clampf(t / 0.065, 0.0, 1.0)) * inv_sr
+		var punch: float = sin(p) * exp(-t * 28.0) * 1.05
+		var steel_tip: float = (sin(TAU * 1380.0 * t) * 0.36 + sin(TAU * 2190.0 * t) * 0.24) * exp(-t * 44.0)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		var crack: float = white * exp(-t * 95.0) * 0.65
+		buf[i] = tanh((punch + steel_tip + crack) * 1.5)
+	return _samples_to_wav(buf, 0.90)
+
+
+func _synth_shield_raise() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.165)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411197
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp: float = 0.0
+	var a_lp: float = _alpha_from_hz(1150.0)
+	var p: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.165, 0.0, 1.0)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += a_lp * (white - lp)
+		var strap: float = lp * sin(u * PI) * 0.55
+		var dt: float = maxf(t - 0.045, 0.0)
+		p += TAU * lerpf(185.0, 105.0, clampf(dt / 0.06, 0.0, 1.0)) * inv_sr
+		var heft: float = (sin(p) * 0.65 + sin(TAU * 720.0 * dt) * 0.22) * exp(-dt * 38.0) if t >= 0.045 else 0.0
+		buf[i] = strap + heft
+	return _samples_to_wav(buf, 0.78)
+
+
+func _synth_shield_block() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.230)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411311
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		p += TAU * lerpf(165.0, 62.0, clampf(t / 0.08, 0.0, 1.0)) * inv_sr
+		var absorb: float = sin(p) * exp(-t * 24.0) * 0.95
+		var plate: float = (
+			sin(TAU * 412.0 * t) * 0.44 +
+			sin(TAU * 684.0 * t) * 0.34 +
+			sin(TAU * 1096.0 * t) * 0.22
+		) * exp(-t * 22.0)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		var knock: float = white * exp(-t * 110.0) * 0.68
+		buf[i] = tanh((absorb + plate + knock) * 1.45)
+	return _samples_to_wav(buf, 0.90)
+
+
+func _synth_parry_ring() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.440)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411427
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var freqs: Array[float] = [1046.5, 1568.0, 2217.5, 3136.0, 4435.0, 5820.0]
+	var amps: Array[float] = [0.54, 0.46, 0.38, 0.28, 0.20, 0.12]
+	var decays: Array[float] = [6.2, 7.6, 9.8, 13.0, 17.5, 23.0]
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		var clash: float = white * exp(-t * 135.0) * 0.85
+		var ring: float = 0.0
+		for k: int in range(freqs.size()):
+			var f: float = freqs[k]
+			var shimmer: float = 0.85 + 0.15 * sin(TAU * (8.0 + float(k) * 2.5) * t)
+			ring += sin(TAU * f * t) * amps[k] * shimmer * exp(-t * decays[k])
+		buf[i] = tanh((clash + ring) * 1.35)
+	return _samples_to_wav(buf, 0.94)
+
+
+func _synth_dagger_slash() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.120)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411541
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	var p: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.120, 0.0, 1.0)
+		var env: float = pow(sin(u * PI), 1.25)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp1 += _alpha_from_hz(lerpf(5600.0, 2100.0, u)) * (white - lp1)
+		lp2 += _alpha_from_hz(lerpf(2200.0, 900.0, u)) * (lp1 - lp2)
+		p += TAU * lerpf(3200.0, 1450.0, u) * inv_sr
+		var snick: float = sin(p) * env * 0.32
+		buf[i] = (lp1 - lp2) * env * 1.4 + snick
+	return _samples_to_wav(buf, 0.82)
+
+
+func _synth_dodge_whoosh() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.200)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411653
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.200, 0.0, 1.0)
+		var env: float = sin(u * PI)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp1 += _alpha_from_hz(700.0 + 1850.0 * env) * (white - lp1)
+		lp2 += _alpha_from_hz(240.0 + 480.0 * env) * (lp1 - lp2)
+		buf[i] = (lp1 - lp2) * env * 1.35
+	return _samples_to_wav(buf, 0.80)
+
+
+func _synth_splash() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.260)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411767
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	var p1: float = 0.0
+	var p2: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.260, 0.0, 1.0)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp1 += _alpha_from_hz(3800.0 - 1800.0 * u) * (white - lp1)
+		lp2 += _alpha_from_hz(780.0) * (lp1 - lp2)
+		var spray: float = (lp1 - lp2) * (1.0 - exp(-t * 95.0)) * exp(-t * 11.0) * 1.25
+		p1 += TAU * lerpf(210.0, 520.0, clampf(t / 0.09, 0.0, 1.0)) * inv_sr
+		var plop: float = sin(p1) * exp(-t * 26.0) * 0.48
+		var dt2: float = maxf(t - 0.06, 0.0)
+		p2 += TAU * lerpf(480.0, 1020.0, clampf(dt2 / 0.08, 0.0, 1.0)) * inv_sr
+		var drop: float = (sin(p2) * exp(-dt2 * 30.0) * 0.30) if t >= 0.06 else 0.0
+		buf[i] = spray + plop + drop
+	return _samples_to_wav(buf, 0.84)
+
+
+func _synth_spell_charge() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.320)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411881
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p1: float = 0.0
+	var p2: float = 0.0
+	var lp: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.320, 0.0, 1.0)
+		var env: float = pow(u, 0.75) * (1.0 - smoothstep(0.84, 1.0, u))
+		var hz: float = lerpf(220.0, 660.0, u * u)
+		p1 += TAU * hz * inv_sr
+		p2 += TAU * (hz * 1.502) * inv_sr
+		var hum: float = (sin(p1) * 0.56 + sin(p2) * 0.36 + sin(p1 * 2.0) * 0.22) * env
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += _alpha_from_hz(480.0 + 2600.0 * u) * (white - lp)
+		buf[i] = hum + lp * env * 0.35
+	return _samples_to_wav(buf, 0.82)
+
+
+func _synth_spell_burst() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.340)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 411997
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p_sub: float = 0.0
+	var lp: float = 0.0
+	var a_lp: float = _alpha_from_hz(2400.0)
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		p_sub += TAU * lerpf(210.0, 48.0, clampf(t / 0.11, 0.0, 1.0)) * inv_sr
+		var sub: float = sin(p_sub) * exp(-t * 15.0) * 0.95
+		var chord: float = (
+			sin(TAU * 523.25 * t) * 0.34 +
+			sin(TAU * 783.99 * t) * 0.30 +
+			sin(TAU * 1174.66 * t) * 0.22
+		) * exp(-t * 10.5)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += a_lp * (white - lp)
+		var air: float = (white - lp) * exp(-t * 19.0) * 0.72
+		buf[i] = tanh((sub + chord + air) * 1.45)
+	return _samples_to_wav(buf, 0.90)
+
+
+func _synth_zap_crackle() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.250)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 412109
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp: float = 0.0
+	var a_lp: float = _alpha_from_hz(1900.0)
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += a_lp * (white - lp)
+		var spark: float = (white * 1.6) if absf(white) > 0.88 else 0.0
+		var buzz: float = signf(sin(TAU * 180.0 * t + sin(TAU * 740.0 * t) * 2.2)) * 0.36
+		var env: float = (1.0 - exp(-t * 180.0)) * exp(-t * 12.5)
+		buf[i] = tanh(((white - lp) * 0.75 + spark + buzz) * env * 1.4)
+	return _samples_to_wav(buf, 0.88)
+
+
+func _synth_fire_whoomp() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.360)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 412223
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp_low: float = 0.0
+	var lp_mid: float = 0.0
+	var p: float = 0.0
+	var a_low: float = _alpha_from_hz(240.0)
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.360, 0.0, 1.0)
+		var env: float = (1.0 - exp(-t * 48.0)) * exp(-t * 6.5)
+		p += TAU * lerpf(118.0, 44.0, clampf(t / 0.14, 0.0, 1.0)) * inv_sr
+		var boom: float = sin(p) * exp(-t * 13.0) * 1.05
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp_low += a_low * (white - lp_low)
+		lp_mid += _alpha_from_hz(320.0 + 1600.0 * sin(u * PI)) * (white - lp_mid)
+		buf[i] = tanh((boom + lp_low * env * 1.9 + (lp_mid - lp_low) * env * 0.95) * 1.45)
+	return _samples_to_wav(buf, 0.92)
+
+
+func _synth_ice_crack() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.260)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 412337
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var pings: Array[float] = [0.0, 0.018, 0.044, 0.079, 0.125]
+	var freqs: Array[float] = [2840.0, 3920.0, 5140.0, 3410.0, 4660.0]
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		var snap: float = white * exp(-t * 125.0) * 0.92
+		var crystal: float = 0.0
+		for k: int in range(pings.size()):
+			var dt: float = t - pings[k]
+			if dt >= 0.0 and dt < 0.12:
+				crystal += (sin(TAU * freqs[k] * dt) * 0.42 + sin(TAU * freqs[k] * 1.41 * dt) * 0.22) * exp(-dt * 38.0)
+		buf[i] = tanh((snap + crystal) * 1.35)
+	return _samples_to_wav(buf, 0.88)
+
+
+func _synth_spell_lightning() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.400)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 412451
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp_thun: float = 0.0
+	var lp_sizz: float = 0.0
+	var a_thun: float = _alpha_from_hz(290.0)
+	var a_sizz: float = _alpha_from_hz(2400.0)
+	var p_crack: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp_thun += a_thun * (white - lp_thun)
+		lp_sizz += a_sizz * (white - lp_sizz)
+		p_crack += TAU * lerpf(1680.0, 95.0, clampf(t / 0.065, 0.0, 1.0)) * inv_sr
+		var bolt_snap: float = (sin(p_crack) * 0.85 + white * 0.95) * exp(-t * 48.0)
+		var arc_buzz: float = (white - lp_sizz) * (0.65 + 0.35 * sin(TAU * 62.0 * t)) * exp(-t * 8.2) * 0.95
+		var thunder: float = lp_thun * (1.0 - exp(-t * 36.0)) * exp(-t * 4.8) * 1.65
+		buf[i] = tanh((bolt_snap + arc_buzz + thunder) * 1.45)
+	return _samples_to_wav(buf, 0.92)
+
+
+func _synth_spell_arcane() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.390)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p_mod: float = 0.0
+	var p_car: float = 0.0
+	var notes: Array[float] = [440.0, 659.25, 987.77, 1318.51]
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.390, 0.0, 1.0)
+		var env: float = (1.0 - exp(-t * 42.0)) * exp(-t * 5.8)
+		var sweep: float = lerpf(320.0, 960.0, sin(u * PI))
+		p_mod += TAU * (sweep * 2.01) * inv_sr
+		p_car += TAU * (sweep + sin(p_mod) * 140.0) * inv_sr
+		var weave: float = sin(p_car) * env * 0.58
+		var astral: float = 0.0
+		for k: int in range(notes.size()):
+			var dt: float = maxf(t - float(k) * 0.025, 0.0)
+			if t >= float(k) * 0.025:
+				astral += sin(TAU * notes[k] * dt) * exp(-dt * (8.0 + float(k) * 1.8)) * (0.30 - float(k) * 0.04)
+		buf[i] = tanh((weave + astral) * 1.2)
+	return _samples_to_wav(buf, 0.86)
+
+
+func _synth_spell_earth() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.440)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 412567
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp_sub: float = 0.0
+	var lp_grit: float = 0.0
+	var a_sub: float = _alpha_from_hz(190.0)
+	var a_grit: float = _alpha_from_hz(1250.0)
+	var p_quake: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.440, 0.0, 1.0)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp_sub += a_sub * (white - lp_sub)
+		lp_grit += a_grit * (white - lp_grit)
+		p_quake += TAU * lerpf(92.0, 36.0, clampf(t / 0.22, 0.0, 1.0)) * inv_sr
+		var env: float = (1.0 - exp(-t * 52.0)) * exp(-t * 4.8)
+		var quake: float = sin(p_quake) * exp(-t * 8.5) * 0.95
+		var rocks: float = (lp_grit - lp_sub) * (0.6 + 0.4 * sin(TAU * (18.0 + 9.0 * u) * t)) * env * 1.05
+		var gale: float = lp_sub * env * (1.85 - 0.35 * u)
+		buf[i] = tanh((quake + rocks + gale) * 1.4)
+	return _samples_to_wav(buf, 0.90)
+
+
+func _synth_spell_nature() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.400)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 412681
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	var p_vine: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.400, 0.0, 1.0)
+		var env: float = (1.0 - exp(-t * 36.0)) * exp(-t * 5.2)
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp1 += _alpha_from_hz(1400.0 + 2200.0 * sin(u * PI)) * (white - lp1)
+		lp2 += _alpha_from_hz(520.0) * (lp1 - lp2)
+		var foliage: float = (lp1 - lp2) * env * 1.15
+		p_vine += TAU * (lerpf(293.66, 587.33, u) + 22.0 * sin(TAU * 14.0 * t)) * inv_sr
+		var wood_flute: float = (sin(p_vine) * 0.52 + sin(p_vine * 2.0) * 0.18) * env
+		var bloom: float = sin(TAU * 880.0 * t) * exp(-t * 11.0) * 0.25
+		buf[i] = foliage + wood_flute + bloom
+	return _samples_to_wav(buf, 0.84)
+
+
+func _synth_heal_chime() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.560)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	# Warm celestial major-9th arpeggio: C5, E5, G5, B5, D6
+	var notes: Array[float] = [523.25, 659.25, 783.99, 987.77, 1174.66]
+	var starts: Array[float] = [0.00, 0.055, 0.110, 0.165, 0.225]
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var s: float = 0.0
+		for k: int in range(notes.size()):
+			var dt: float = t - starts[k]
+			if dt >= 0.0:
+				var f: float = notes[k]
+				var env: float = (1.0 - exp(-dt * 85.0)) * exp(-dt * 6.2)
+				s += (sin(TAU * f * dt) * 0.62 + sin(TAU * f * 2.0 * dt) * 0.24 + sin(TAU * f * 3.0 * dt) * 0.10) * env * 0.42
+		buf[i] = s
+	return _samples_to_wav(buf, 0.84)
+
+
+func _synth_spell_shadow() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.420)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_v: int = 412799
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	var p1: float = 0.0
+	var p2: float = 0.0
+	var lp: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var u: float = clampf(t / 0.420, 0.0, 1.0)
+		# Swelling reverse-feel envelope for eerie necrotic pull
+		var swell: float = pow(sin(u * PI), 1.35) * (0.45 + 0.55 * (1.0 - u))
+		var base_hz: float = lerpf(155.0, 82.0, u)
+		p1 += TAU * base_hz * inv_sr
+		p2 += TAU * (base_hz * 1.4142) * inv_sr # eerie tritone
+		var drone: float = (sin(p1) * 0.55 + sin(p2) * 0.44 + sin(p1 * 3.0) * 0.18) * swell
+		seed_v = (seed_v * 1664525 + 1013904223) & 0x7fffffff
+		var white: float = float(seed_v) * 9.313225746e-10 - 1.0
+		lp += _alpha_from_hz(lerpf(1900.0, 340.0, u)) * (white - lp)
+		var whisper: float = lp * swell * 0.72
+		buf[i] = tanh((drone + whisper) * 1.3)
+	return _samples_to_wav(buf, 0.86)
+
+
+func _synth_spell_holy() -> AudioStreamWAV:
+	var n: int = int(SAMPLE_RATE * 0.480)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var inv_sr: float = 1.0 / float(SAMPLE_RATE)
+	# Sunlit radiant fifths & octaves: D4, A4, D5, F#5, A5, D6
+	var freqs: Array[float] = [293.66, 440.0, 587.33, 739.99, 880.0, 1174.66]
+	var amps: Array[float] = [0.36, 0.42, 0.48, 0.34, 0.30, 0.22]
+	var decays: Array[float] = [4.6, 5.2, 5.8, 7.2, 8.6, 11.0]
+	for i: int in range(n):
+		var t: float = float(i) * inv_sr
+		var s: float = 0.0
+		for k: int in range(freqs.size()):
+			var f: float = freqs[k]
+			var attack: float = 1.0 - exp(-t * (65.0 - float(k) * 4.0))
+			var vibrato: float = 1.0 + 0.004 * sin(TAU * 5.8 * t)
+			s += (sin(TAU * f * vibrato * t) * 0.70 + sin(TAU * f * 2.0 * t) * 0.22) * attack * exp(-t * decays[k]) * amps[k]
+		buf[i] = tanh(s * 1.18)
+	return _samples_to_wav(buf, 0.88)

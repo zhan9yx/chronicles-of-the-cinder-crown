@@ -62,7 +62,7 @@ export const atomicSpec = Object.freeze({
       id: 'scarecrow_apparel_display',
       kind: 'display',
       socket: 'scarecrow_hat_mount',
-      accepts: Object.freeze(['hat', 'cloak']),
+      accepts: Object.freeze(['hat', 'cloak', 'crown', 'pouch', 'lantern_small', 'herb_bundle']),
       clearanceM: Object.freeze([0.4, 0.4, 0.4]),
       at: Object.freeze([0.04, 1.72, 0.08]),
     }),

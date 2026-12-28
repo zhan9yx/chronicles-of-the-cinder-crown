@@ -388,9 +388,9 @@ function makeLimits() {
     arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.48, 0.96], ry: [-0.50, 0.50], rz: [-0.36, 0.64] }),
     arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.40, 0.24], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
     leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.94, 0.82], ry: [-0.26, 0.26], rz: [-0.22, 0.22] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.24, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
     leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.94, 0.82], ry: [-0.26, 0.26], rz: [-0.22, 0.22] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.24, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.04], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
   };
 }
 
@@ -399,6 +399,7 @@ function makeMotionFit() {
   return {
     version: 1,
     preset: 'humanoid',
+    bendSign: { L: 1, R: 1 },
     contacts: [
       { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -20 * vs, 6 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
       { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -20 * vs, 6 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
@@ -450,6 +451,8 @@ function buildGoatmanRig(id, ctx = {}) {
   const isVeteran = look.rank === 'veteran';
   const isGreatHorns = look.form === 'great_horns';
   const isCragAsh = look.regional === 'crag_ash';
+  const isRamCharger = isVeteran && isGreatHorns && isCragAsh;
+  const isHornCleaver = isVeteran && isGreatHorns && !isCragAsh;
 
   const pal = makePalette();
   const headProfile = makeHeadProfile();
@@ -501,7 +504,21 @@ function buildGoatmanRig(id, ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+  const origRBone = r.bone.bind(r);
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, fn) {
+      if (!fn) return origRBone(name, parent, pivot, dims, anchor);
+      return origRBone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x, y, z, col,
+          typeof mat === 'string' && mat.length > 0 ? mat : 'fur',
+        );
+        fn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
 
   // 1. PELVIS ([0, 39, 0]) - Lean highland hips, shaggy pelt loin-wrap, hemp cord, bone charms & copper bell
   part('pelvis', 'root', [0, 39, 0], [-13, 27, -11], [13, 47, 11], ({ point, rod }) => {
@@ -579,9 +596,9 @@ function buildGoatmanRig(id, ctx = {}) {
     const hi = [19, 99, 22];
     const pivot = [0, 78, 5];
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone('head', 'neck', pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone('head', 'neck', pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => {
+      const point = (x, y, z, color, matKey = 'fur') => {
         const col = typeof color === 'function' ? color(x, y, z) : color;
         if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
       };
@@ -640,19 +657,26 @@ function buildGoatmanRig(id, ctx = {}) {
       }
 
       // Sweeping corrugated spiral ram/goat horns (L = -X, R = +X)
-      const wide = isGreatHorns ? 16.5 : 13.0;
-      const peakY = isGreatHorns ? 96.0 : 93.0;
+      const wide = isRamCharger ? 17.5 : isGreatHorns ? 16.5 : 13.0;
+      const peakY = isRamCharger ? 97.5 : isGreatHorns ? 96.0 : 93.0;
       for (const s of [-1, 1]) {
         rod(
           [
-            [s * 3.0, 84.5, 4.0, 2.5],
-            [s * 7.2, peakY - 2.0, -1.5, 2.2],
-            [s * (wide - 1.5), peakY, -7.5, 1.8],
-            [s * wide, 86.0, -9.5, 1.5],
-            [s * (wide - 2.5), 81.5, -4.5, 1.2],
+            [s * 3.0, 84.5, 4.0, isRamCharger ? 2.9 : 2.5],
+            [s * 7.2, peakY - 2.0, -1.5, isRamCharger ? 2.6 : 2.2],
+            [s * (wide - 1.5), peakY, -7.5, 2.0],
+            [s * wide, 86.0, -9.5, 1.6],
+            [s * (wide - 2.5), 81.5, -4.5, 1.3],
           ],
           (x, y, z) => (((x + y + z) & 2) === 0 ? pal.hornTip(x, y, z) : pal.hornRidge(x, y, z)),
         );
+        if (isRamCharger) {
+          // Riveted iron battering brow-guard & horn bands across forehead
+          box(point, s * 5, 89, -4, s * 8, 93, 0, 0x5d646d, 'forged_metal');
+        }
+      }
+      if (isRamCharger) {
+        box(point, -4, 83, 8, 4, 86, 11, 0x5d646d, 'forged_metal');
       }
     });
   }
@@ -677,9 +701,9 @@ function buildGoatmanRig(id, ctx = {}) {
     const lo = [-5, 65, 6];
     const hi = [5, 78, 21];
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone('jaw', 'head', jawHinge, dims, jawHinge.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone('jaw', 'head', jawHinge, dims, jawHinge.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => {
+      const point = (x, y, z, color, matKey = 'fur') => {
         const col = typeof color === 'function' ? color(x, y, z) : color;
         if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, matKey);
       };
@@ -731,7 +755,8 @@ function buildGoatmanRig(id, ctx = {}) {
       );
     });
 
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 16, 50, 2], [s * 16 - 5, 29, -4], [s * 16 + 5, 52, 10], ({ point, rod }) => {
+    const armHiZ = isHornCleaver && s > 0 ? 24 : 10;
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 16, 50, 2], [s * 16 - 5, 29, -4], [s * 16 + 5, 52, armHiZ], ({ point, rod }) => {
       rod(
         [
           [s * 16.0, 50.0, 2.0, 3.0],
@@ -748,6 +773,11 @@ function buildGoatmanRig(id, ctx = {}) {
       });
       // Nimble open-grip hunter hand ready for hand.L / hand.R sockets
       box(point, s * 16 - 2, 30, 3, s * 16 + 2, 34, 8, pal.coatDark);
+      if (isHornCleaver && s > 0) {
+        // Heavy curved iron cleaver-chopper blade gripped in right fist
+        box(point, 15, 31, 6, 17, 34, 12, pal.hempCord);
+        box(point, 15, 30, 12, 17, 39, 22, (x, y, z) => (z >= 20 || y >= 37 ? 0x9aa4ae : 0x525a64), 'forged_metal');
+      }
     });
   }
 
@@ -920,7 +950,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['fur', 'forged_metal', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

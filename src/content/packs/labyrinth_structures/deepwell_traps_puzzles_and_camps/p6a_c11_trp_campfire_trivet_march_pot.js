@@ -82,47 +82,90 @@ export function buildCampfireTrivetMarchPot(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
   // 1-voxel fine procedural materials (semantic_material_table.json)
-  const ashBed = paint('ashlar', 0x3b3836); // semantic: stone
-  const stoneDark = paint('ashlar', 0x4d5157); // semantic: stone
+  const ashBed = paint('ashlar', 0x3b3836); // semantic: soil
+  const sootAsh = paint('ashlar', 0x262322); // semantic: soil
+  const stoneDark = paint('ashlar', 0x45494f); // semantic: stone
   const stoneWarm = paint('ashlar', 0x6b675f); // semantic: ashlar
+  const stoneSoot = paint('ashlar', 0x343433); // semantic: stone
   const barkWood = paint('timber', 0x4a3120); // semantic: timber
-  const splitWood = paint('timber', 0x87623e); // semantic: timber
-  const charWood = paint('timber', 0x261f1c); // semantic: timber
+  const splitWood = paint('timber', 0x8d6741); // semantic: timber
+  const endSap = paint('endgrain', 0xb89362); // semantic: endgrain
+  const charWood = paint('timber', 0x241d1a); // semantic: timber
   const ironCast = paint('metal', 0x23272e); // semantic: forged_metal
-  const ironSoot = paint('metal', 0x32363d); // semantic: forged_metal
-  const copperLid = paint('metal', 0xb35f39); // semantic: copper
-  const brassHandle = paint('metal', 0xc99a42); // semantic: brass
+  const ironSoot = paint('metal', 0x343942); // semantic: forged_metal
+  const ironRivet = paint('metal', 0x5c6370); // semantic: forged_metal
+  const copperLid = paint('metal', 0xb35f39); // semantic: brass
+  const copperRim = paint('metal', 0x8a472a); // semantic: brass
+  const brassHandle = paint('metal', 0xd19f44); // semantic: brass
+  const roastMeat = paint('fur', 0x8c3c29); // semantic: fur
+  const boneIvory = 0xe0d8c4; // semantic: ashlar
+  const emberDeep = 0xd94814; // semantic: emissive_rune
   const emberGlow = 0xff7b29; // semantic: emissive_rune
-  const flameCore = 0xffc857; // semantic: emissive_rune
+  const flameCore = 0xffcf5a; // semantic: emissive_rune
+  const flameTip = 0xfff0a3; // semantic: emissive_rune
 
-  // 1. Grounded ash hearth bed & ring of 12 fieldstone fire-ring cobbles (Y = 0..6)
-  for (let dz = -14; dz <= 14; dz += 1) {
-    for (let dx = -14; dx <= 14; dx += 1) {
+  // 1. Grounded ash hearth bed & ring of 12 rounded soot-darkened river cobbles (Y = 0..6)
+  for (let dz = -15; dz <= 15; dz += 1) {
+    for (let dx = -15; dx <= 15; dx += 1) {
       const dist = Math.hypot(dx, dz);
-      if (dist <= 13.5) {
-        g.box(CX + dx, 0, CZ + dz, CX + dx, 1, CZ + dz, ashBed);
+      if (dist <= 13.8) {
+        const m = dist < 8.5 ? sootAsh : ashBed;
+        g.box(CX + dx, 0, CZ + dz, CX + dx, 1, CZ + dz, m, 'soil');
       }
     }
   }
   for (let i = 0; i < 12; i += 1) {
-    const ang = (i * Math.PI * 2) / 12;
+    const ang = (i * Math.PI * 2) / 12 + (i % 2 === 0 ? 0.04 : -0.05);
     const rx = CX + Math.round(Math.cos(ang) * 14);
     const rz = CZ + Math.round(Math.sin(ang) * 14);
-    const rh = 4 + (i % 3);
-    const stoneCol = i % 2 === 0 ? stoneDark : stoneWarm;
-    g.box(rx - 3, 0, rz - 3, rx + 3, rh, rz + 3, stoneCol);
-    g.box(rx - 2, rh, rz - 2, rx + 2, rh + 1, rz + 2, stoneCol);
+    const rh = 4.2 + (i % 3) * 0.9;
+    const cobbleR = 3.1 + (i % 2) * 0.35;
+    const baseFn = i % 3 === 0 ? stoneWarm : stoneDark;
+    const baseMat = i % 3 === 0 ? 'ashlar' : 'stone';
+    for (let dy = 0; dy <= Math.ceil(rh); dy += 1) {
+      for (let dz = -4; dz <= 4; dz += 1) {
+        for (let dx = -4; dx <= 4; dx += 1) {
+          const d = Math.hypot(dx / cobbleR, dz / cobbleR, (dy - 1.5) / rh);
+          if (d > 1.0) continue;
+          const distCenter = Math.hypot((rx + dx) - CX, (rz + dz) - CZ);
+          const isInnerSoot = distCenter < 12.2 && dy >= 1;
+          g.set(rx + dx, dy, rz + dz, isInnerSoot ? stoneSoot(rx + dx, dy, rz + dz) : baseFn(rx + dx, dy, rz + dz), baseMat);
+        }
+      }
+    }
   }
 
-  // 2. Crisscrossed split firewood logs & glowing ember coals inside fire ring
-  drawLineVoxel(g, CX - 10, 2, CZ - 5, CX + 9, 6, CZ + 6, 1, barkWood);
-  drawLineVoxel(g, CX - 8, 2, CZ + 8, CX + 10, 6, CZ - 5, 1, barkWood);
-  drawLineVoxel(g, CX - 5, 3, CZ - 10, CX + 6, 5, CZ + 10, 1, charWood);
-  drawLineVoxel(g, CX + 7, 2, CZ + 7, CX - 6, 7, CZ - 6, 1, charWood);
-  // Warm glowing ember bed & flame licks under pot (zero water!)
-  g.box(CX - 5, 2, CZ - 5, CX + 5, 4, CZ + 5, emberGlow, 'emissive_lamp');
-  g.box(CX - 3, 4, CZ - 3, CX + 3, 7, CZ + 3, flameCore, 'emissive_lamp');
-  g.box(CX - 1, 7, CZ - 1, CX + 1, 10, CZ + 1, emberGlow, 'emissive_lamp');
+  // 2. Crisscrossed split firewood logs with pale cut ends & glowing ember coal bed
+  const fireLogs = [
+    [CX - 10, 2, CZ - 5, CX + 9, 6, CZ + 6, barkWood],
+    [CX - 8, 2, CZ + 8, CX + 10, 6, CZ - 5, barkWood],
+    [CX - 5, 3, CZ - 10, CX + 6, 5, CZ + 10, charWood],
+    [CX + 7, 2, CZ + 7, CX - 6, 7, CZ - 6, charWood],
+  ];
+  for (const [x0, y0, z0, x1, y1, z1, colFn] of fireLogs) {
+    drawLineVoxel(g, x0, y0, z0, x1, y1, z1, 1, colFn, 'timber');
+    g.box(x0 - 1, y0 - 1, z0 - 1, x0 + 1, y0 + 1, z0 + 1, endSap, 'endgrain');
+    g.box(x1 - 1, y1 - 1, z1 - 1, x1 + 1, y1 + 1, z1 + 1, endSap, 'endgrain');
+  }
+  // Warm glowing ember bed & tapered orange-gold flame tongues under pot (zero water!)
+  for (let dz = -6; dz <= 6; dz += 1) {
+    for (let dx = -6; dx <= 6; dx += 1) {
+      const dist = Math.hypot(dx, dz);
+      if (dist > 6.2) continue;
+      if (dist > 3.6) {
+        g.set(CX + dx, 2, CZ + dz, emberDeep, 'emissive_rune');
+        if ((dx + dz) % 2 === 0) g.set(CX + dx, 3, CZ + dz, emberGlow, 'emissive_rune');
+      } else {
+        g.set(CX + dx, 2, CZ + dz, emberGlow, 'emissive_rune');
+        g.set(CX + dx, 3, CZ + dz, dist < 2.2 ? flameCore : emberGlow, 'emissive_rune');
+      }
+    }
+  }
+  g.box(CX - 3, 4, CZ - 3, CX + 3, 6, CZ + 3, emberGlow, 'emissive_rune');
+  g.box(CX - 2, 5, CZ - 2, CX + 2, 8, CZ + 2, flameCore, 'emissive_rune');
+  g.box(CX - 1, 9, CZ - 1, CX + 1, 10, CZ + 1, flameTip, 'emissive_rune');
+  g.set(CX + 2, 7, CZ - 1, emberGlow, 'emissive_rune');
+  g.set(CX - 2, 8, CZ + 1, emberGlow, 'emissive_rune');
 
   // 3. Heavy forged-iron tripod trivet legs planted stably at Y = 0 outside fire ring
   const apexY = 56;
@@ -131,24 +174,33 @@ export function buildCampfireTrivetMarchPot(id = entryId, ctx = {}) {
     const ang = (i * Math.PI * 2) / 3 + Math.PI / 6;
     const fx = CX + Math.round(Math.cos(ang) * footRadius);
     const fz = CZ + Math.round(Math.sin(ang) * footRadius);
-    // Spiked iron foot pad grounded at Y = 0
+    // Flared spiked iron foot pad grounded at Y = 0
     g.box(fx - 2, 0, fz - 2, fx + 2, 2, fz + 2, ironCast, 'forged_metal');
+    g.box(fx - 1, 2, fz - 1, fx + 1, 3, fz + 1, ironRivet, 'forged_metal');
     // Sturdy angled forged-iron leg up to apex collar
     drawLineVoxel(g, fx, 1, fz, CX, apexY, CZ, 1, ironCast, 'forged_metal');
+    // Forged bracket band halfway up leg
+    const mx = Math.round((fx + CX) * 0.5);
+    const mz = Math.round((fz + CZ) * 0.5);
+    const my = Math.round((1 + apexY) * 0.5);
+    g.box(mx - 1, my - 1, mz - 1, mx + 1, my + 1, mz + 1, brassHandle, 'brass');
   }
-  // Top forged-iron tripod ring collar, decorative finial & suspension chain
+  // Top forged-iron tripod ring collar, brass finial & suspension chain
   g.box(CX - 3, apexY - 2, CZ - 3, CX + 3, apexY + 2, CZ + 3, ironSoot, 'forged_metal');
-  g.box(CX - 2, apexY + 2, CZ - 2, CX + 2, apexY + 5, CZ + 2, brassHandle, 'forged_metal');
-  // Hanging chain links from apex down to pot bail (Y = 34..54)
-  for (let y = 34; y <= apexY - 2; y += 3) {
+  g.box(CX - 2, apexY + 2, CZ - 2, CX + 2, apexY + 5, CZ + 2, brassHandle, 'brass');
+  g.box(CX - 1, apexY + 5, CZ - 1, CX + 1, apexY + 6, CZ + 1, ironRivet, 'forged_metal');
+  // Hanging chain links from apex down to pot bail (Y = 36..54)
+  for (let y = 36; y <= apexY - 2; y += 3) {
     if (y % 6 === 0) {
       g.box(CX - 1, y, CZ, CX + 1, y + 2, CZ, ironSoot, 'forged_metal');
     } else {
       g.box(CX, y, CZ - 1, CX, y + 2, CZ + 1, ironCast, 'forged_metal');
     }
   }
+  // Forged S-hook meeting bail handle
+  g.box(CX - 1, 34, CZ - 1, CX + 1, 36, CZ + 1, ironRivet, 'forged_metal');
 
-  // 4. Cast-iron riveted march pot suspended over embers (Y = 14..29) + domed copper lid (dry closed shell)
+  // 4. Cast-iron riveted march pot suspended over embers (Y = 14..29) + domed hammered-copper lid (dry closed shell)
   for (let y = 14; y <= 28; y += 1) {
     const t = (y - 14) / 14;
     const rad = t < 0.3 ? 6 + t * 14 : (t < 0.85 ? 10.2 : 10.8);
@@ -157,7 +209,9 @@ export function buildCampfireTrivetMarchPot(id = entryId, ctx = {}) {
       for (let dx = -rInt; dx <= rInt; dx += 1) {
         const dist = Math.hypot(dx, dz);
         if (dist <= rad && (y <= 16 || dist >= rad - 1.9)) {
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, y % 5 === 0 ? ironSoot : ironCast, 'forged_metal');
+          const isRivetRow = y === 21 && Math.abs(Math.sin(Math.atan2(dz, dx) * 4)) > 0.92;
+          const col = isRivetRow ? ironRivet : (y <= 17 ? charWood : (y % 5 === 0 ? ironSoot : ironCast));
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -171,8 +225,8 @@ export function buildCampfireTrivetMarchPot(id = entryId, ctx = {}) {
       }
     }
   }
-  g.box(CX - 13, 27, CZ - 2, CX - 11, 30, CZ + 2, brassHandle, 'forged_metal');
-  g.box(CX + 11, 27, CZ - 2, CX + 13, 30, CZ + 2, brassHandle, 'forged_metal');
+  g.box(CX - 13, 27, CZ - 2, CX - 11, 30, CZ + 2, brassHandle, 'brass');
+  g.box(CX + 11, 27, CZ - 2, CX + 13, 30, CZ + 2, brassHandle, 'brass');
   // Curved arched iron bail handle connecting pot ears to chain hook
   for (let deg = 0; deg <= 180; deg += 6) {
     const rad = (deg * Math.PI) / 180;
@@ -185,30 +239,68 @@ export function buildCampfireTrivetMarchPot(id = entryId, ctx = {}) {
     const lidR = Math.max(2, Math.round(10.5 - dy * 1.65));
     for (let dz = -lidR; dz <= lidR; dz += 1) {
       for (let dx = -lidR; dx <= lidR; dx += 1) {
-        if (Math.hypot(dx, dz) <= lidR + 0.25) {
-          g.box(CX + dx, 29 + dy, CZ + dz, CX + dx, 29 + dy, CZ + dz, copperLid, 'forged_metal');
+        const dist = Math.hypot(dx, dz);
+        if (dist <= lidR + 0.25) {
+          const isRimBand = dy === 0 && dist > lidR - 1.2;
+          g.box(CX + dx, 29 + dy, CZ + dz, CX + dx, 29 + dy, CZ + dz, isRimBand ? copperRim : copperLid, 'brass');
         }
       }
     }
   }
-  g.box(CX - 2, 34, CZ - 2, CX + 2, 36, CZ + 2, brassHandle, 'forged_metal');
+  g.box(CX - 2, 34, CZ - 2, CX + 2, 36, CZ + 2, brassHandle, 'brass');
+  g.box(CX - 1, 36, CZ - 1, CX + 1, 37, CZ + 1, copperRim, 'brass');
 
-  // 5. Grounded side chopping-block stump, wooden tasting ladle & spare firewood stack
+  // 5. Rounded side chopping-block stump, meat joint & wooden ladle + spare firewood stack
   const stX = CX + 18;
   const stZ = CZ + 14;
-  g.box(stX - 4, 0, stZ - 4, stX + 4, 9, stZ + 4, barkWood);
-  g.box(stX - 3, 9, stZ - 3, stX + 3, 10, stZ + 3, splitWood);
-  // Wooden camp ladle resting across chopping block
-  drawLineVoxel(g, stX - 3, 11, stZ - 2, stX + 4, 11, stZ + 3, 0, splitWood);
-  g.box(stX - 4, 10, stZ - 3, stX - 2, 11, stZ - 1, splitWood);
+  for (let y = 0; y <= 9; y += 1) {
+    for (let dz = -4; dz <= 4; dz += 1) {
+      for (let dx = -4; dx <= 4; dx += 1) {
+        if (Math.hypot(dx, dz) > 4.4) continue;
+        if (y === 9) {
+          g.set(stX + dx, y, stZ + dz, splitWood(stX + dx, y, stZ + dz), 'endgrain');
+        } else {
+          g.set(stX + dx, y, stZ + dz, barkWood(stX + dx, y, stZ + dz), 'timber');
+        }
+      }
+    }
+  }
+  // Wooden camp ladle & roasted haunch bone resting on chopping block
+  drawLineVoxel(g, stX - 3, 10, stZ - 2, stX + 4, 10, stZ + 3, 0, splitWood, 'timber');
+  g.box(stX - 4, 10, stZ - 3, stX - 2, 11, stZ - 1, splitWood, 'timber');
+  g.box(stX - 1, 10, stZ + 1, stX + 2, 12, stZ + 3, roastMeat, 'fur');
+  g.box(stX + 2, 10, stZ + 2, stX + 4, 11, stZ + 2, boneIvory, 'ashlar');
 
   // Small neat pyramid of split oak logs beside fire-ring (-X/+Z quadrant)
   const fwX = CX - 18;
   const fwZ = CZ + 15;
-  g.box(fwX - 5, 0, fwZ - 3, fwX + 5, 3, fwZ - 1, barkWood);
-  g.box(fwX - 5, 0, fwZ, fwX + 5, 3, fwZ + 2, splitWood);
-  g.box(fwX - 5, 3, fwZ - 2, fwX + 5, 6, fwZ + 1, barkWood);
+  g.box(fwX - 5, 0, fwZ - 3, fwX + 5, 3, fwZ - 1, barkWood, 'timber');
+  g.box(fwX - 5, 0, fwZ, fwX + 5, 3, fwZ + 2, splitWood, 'timber');
+  g.box(fwX - 5, 3, fwZ - 2, fwX + 5, 6, fwZ + 1, barkWood, 'timber');
+  // Exposed pale endgrain faces on log ends
+  g.box(fwX - 5, 1, fwZ - 3, fwX - 5, 2, fwZ + 2, endSap, 'endgrain');
+  g.box(fwX + 5, 1, fwZ - 3, fwX + 5, 2, fwZ + 2, endSap, 'endgrain');
+  g.box(fwX - 5, 4, fwZ - 2, fwX - 5, 5, fwZ + 1, endSap, 'endgrain');
+  g.box(fwX + 5, 4, fwZ - 2, fwX + 5, 5, fwZ + 1, endSap, 'endgrain');
 
+  // BotW monster-camp roasting meat skewer leaning on forked green-wood stake (+X/-Z)
+  g.box(CX + 14, 0, CZ - 15, CX + 16, 2, CZ - 13, stoneDark, 'stone');
+  for (let sy = 1; sy <= 13; sy += 1) {
+    g.box(CX + 14, sy, CZ - 14, CX + 15, sy, CZ - 13, barkWood, 'timber');
+  }
+  g.box(CX + 13, 12, CZ - 13, CX + 14, 14, CZ - 12, barkWood, 'timber');
+  g.box(CX + 15, 12, CZ - 15, CX + 16, 14, CZ - 14, barkWood, 'timber');
+  // 6-connected diagonal spit rod angling from forked stake over the flame
+  for (let s = 0; s <= 10; s += 1) {
+    const sx = CX + 14 - s;
+    const sz = CZ - 13 + s;
+    const sy = Math.round(12 - s * 0.35);
+    g.box(sx, sy, sz, sx + 1, sy + 1, sz + 1, splitWood, 'timber');
+  }
+  g.box(CX + 6, 8, CZ - 7, CX + 10, 12, CZ - 3, roastMeat, 'fur');
+  g.box(CX + 8, 9, CZ - 5, CX + 11, 11, CZ - 4, boneIvory, 'ashlar');
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, effectiveCtx, {
     roughness: 0.84,

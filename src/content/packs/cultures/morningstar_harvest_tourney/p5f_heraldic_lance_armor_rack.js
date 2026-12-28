@@ -251,7 +251,7 @@ function measureOccupied(g) {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'standard') {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'timber') {
   const ix0 = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const iy0 = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const iz0 = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
@@ -285,9 +285,9 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 
 function buildStaticRack(g, isLod1) {
   // 1. Dressed Limestone & Blue-Gold Trimmed Oak Stepped Dais (y = 0..13)
-  fillBox(g, 4, 0, 4, 87, 3, 39, P.limestoneDark, 'standard');
-  fillBox(g, 5, 4, 5, 86, 5, 38, P.limestoneMid, 'standard');
-  fillBox(g, 6, 5, 6, 85, 5, 37, P.limestoneLight, 'standard');
+  fillBox(g, 4, 0, 4, 87, 3, 39, P.limestoneDark, 'ashlar');
+  fillBox(g, 5, 4, 5, 86, 5, 38, P.limestoneMid, 'ashlar');
+  fillBox(g, 6, 5, 6, 85, 5, 37, P.limestoneLight, 'ashlar');
   // Four gilt-brass lion-paw corner brackets anchoring the limestone plinth
   for (const [bx, bz] of [
     [4, 4],
@@ -300,18 +300,18 @@ function buildStaticRack(g, isLod1) {
   }
 
   // Tier 2 Royal-Azure & Gold-Trimmed Oak Pedestal Deck (y = 6..13, x = 8..83, z = 8..35)
-  fillBox(g, 8, 6, 8, 83, 12, 35, P.oakDark, 'standard');
-  fillBox(g, 9, 13, 9, 82, 13, 34, P.oakMid, 'standard');
+  fillBox(g, 8, 6, 8, 83, 12, 35, P.oakDark, 'timber');
+  fillBox(g, 9, 13, 9, 82, 13, 34, P.oakMid, 'timber');
   // Gold perimeter trim molding around oak dais top & bottom
   fillBox(g, 8, 12, 8, 83, 13, 9, P.goldBright, 'metal');
   fillBox(g, 8, 12, 34, 83, 13, 35, P.goldBright, 'metal');
   fillBox(g, 8, 12, 8, 9, 13, 35, P.goldBright, 'metal');
   fillBox(g, 82, 12, 8, 83, 13, 35, P.goldBright, 'metal');
   // Royal-azure enameled side frieze panels on front & rear faces + center tack drawer pull
-  fillBox(g, 13, 7, 35, 34, 11, 35, P.royalBlueMid, 'standard');
-  fillBox(g, 57, 7, 35, 78, 11, 35, P.royalBlueMid, 'standard');
-  fillBox(g, 13, 7, 8, 78, 11, 8, P.royalBlueMid, 'standard');
-  fillBox(g, 37, 7, 35, 54, 11, 35, P.oakWarm, 'standard');
+  fillBox(g, 13, 7, 35, 34, 11, 35, P.royalBlueMid, 'glaze');
+  fillBox(g, 57, 7, 35, 78, 11, 35, P.royalBlueMid, 'glaze');
+  fillBox(g, 13, 7, 8, 78, 11, 8, P.royalBlueMid, 'glaze');
+  fillBox(g, 37, 7, 35, 54, 11, 35, P.oakWarm, 'timber');
   fillBox(g, 43, 9, 36, 48, 10, 36, P.goldBright, 'metal'); // Tack drawer handle
 
   // Rear dais twin rune accent sconces (z = 6..8, y = 6..16) for luminous rear night view
@@ -323,14 +323,14 @@ function buildStaticRack(g, isLod1) {
 
   // 2. Central Rosewood Cross-Shaped Armor Stand & Sculpted Solid Knight Cloak (y = 14..78)
   // Turned rosewood pedestal base & central mast (x = 43..48, z = 19..24)
-  fillBox(g, 39, 14, 16, 52, 17, 27, P.rosewoodDark, 'standard');
+  fillBox(g, 39, 14, 16, 52, 17, 27, P.rosewoodDark, 'timber');
   fillBox(g, 41, 18, 18, 50, 20, 25, P.brassMid, 'metal');
-  fillBox(g, 44, 21, 20, 47, 76, 23, P.rosewoodMid, 'standard');
+  fillBox(g, 44, 21, 20, 47, 76, 23, P.rosewoodMid, 'timber');
   // Horizontal rosewood shoulder crossbar & lance-rest outrigger beam (y = 52..54 and y = 66..68)
-  fillBox(g, 15, 52, 18, 76, 54, 20, P.rosewoodDark, 'standard');
+  fillBox(g, 15, 52, 18, 76, 54, 20, P.rosewoodDark, 'timber');
   fillBox(g, 14, 52, 17, 17, 55, 21, P.brassMid, 'metal'); // Left lance clamp bracket
   fillBox(g, 74, 52, 17, 77, 55, 21, P.brassMid, 'metal'); // Right lance clamp bracket
-  fillBox(g, 28, 66, 20, 63, 68, 23, P.rosewoodMid, 'standard');
+  fillBox(g, 28, 66, 20, 63, 68, 23, P.rosewoodMid, 'timber');
 
   // Sculpted Solid Royal-Azure & Gold-Trimmed Knight's Cloak behind armor (x = 33..58, y = 18..69, z = 13..17)
   for (let y = 18; y <= 69; y++) {
@@ -342,15 +342,15 @@ function buildStaticRack(g, isLod1) {
       const gz = 15 + pleat;
       const isGoldEdge = Math.abs(dx) >= halfW - 1 || y <= 20;
       const col = isGoldEdge ? P.goldBright : (Math.abs(dx) % 4 === 0 ? P.royalBlueDark : P.royalBlueMid);
-      fillBox(g, gx, y, gz, gx, y, gz + 1, col, isGoldEdge ? 'metal' : 'standard');
+      fillBox(g, gx, y, gz, gx, y, gz + 1, col, isGoldEdge ? 'metal' : 'fabric');
     }
   }
   // Connect cloak shoulders cleanly into the rosewood crossbar & breastplate back
-  fillBox(g, 35, 65, 16, 56, 69, 20, P.royalBlueBright, 'standard');
+  fillBox(g, 35, 65, 16, 56, 69, 20, P.royalBlueBright, 'fabric');
 
   // 3. Polished Mithril-Steel Full Plate Panoply (Cuirass, Tassets, Winged Pauldrons, Winged Great Helm)
   // Crimson under-doublet core connecting to central rosewood mast
-  fillBox(g, 37, 36, 19, 54, 68, 26, P.crimsonDark, 'standard');
+  fillBox(g, 37, 36, 19, 54, 68, 26, P.crimsonDark, 'fabric');
   // Contoured Mithril-Steel Cuirass (Breastplate & Backplate, y = 44..69)
   for (let y = 44; y <= 69; y++) {
     const t = (y - 44) / 25; // 0 = waist, 1 = upper chest
@@ -409,9 +409,9 @@ function buildStaticRack(g, isLod1) {
     fillBox(g, baseX + dir * 6, 90, 20, baseX + dir * 7, 95, 22, P.goldBright, 'metal');
   }
   // Sculpted Solid Crimson & Gold Helmet Plume arcing down the back (y = 74..95, z = 12..19)
-  fillBox(g, 44, 91, 19, 47, 95, 23, P.crimsonBright, 'standard');
-  fillBox(g, 44, 92, 15, 47, 95, 19, P.crimsonBright, 'standard');
-  fillBox(g, 44, 83, 13, 47, 92, 16, P.crimsonDark, 'standard');
+  fillBox(g, 44, 91, 19, 47, 95, 23, P.crimsonBright, 'feather');
+  fillBox(g, 44, 92, 15, 47, 95, 19, P.crimsonBright, 'feather');
+  fillBox(g, 44, 83, 13, 47, 92, 16, P.crimsonDark, 'feather');
   fillBox(g, 45, 76, 12, 46, 84, 15, P.goldBright, 'metal');
 
   // 4. Flanking Blue-Gold Spiral Painted Knight's Jousting Lances (y = 14..104)
@@ -434,7 +434,7 @@ function buildStaticRack(g, isLod1) {
         // Barber-pole royal-blue & gold spiral painted shaft
         const spiralBand = Math.floor((y + (dir > 0 ? 3 : 0)) / 3) % 2 === 0;
         const col = spiralBand ? P.royalBlueBright : P.goldBright;
-        fillBox(g, lx - 1, y, 18, lx + 1, y, 20, col, spiralBand ? 'standard' : 'metal');
+        fillBox(g, lx - 1, y, 18, lx + 1, y, 20, col, spiralBand ? 'timber' : 'metal');
       }
     }
     // Blunted 3-prong steel coronet tourney lance tip (y = 95..104)
@@ -448,7 +448,7 @@ function buildStaticRack(g, isLod1) {
           const px = topX + dir * (1 + d);
           const pz = 19 + Math.round(Math.sin(d * 0.7) * 0.8);
           const isTrim = py === 80 || py === 91 || d === 1;
-          fillBox(g, px, py, pz, px, py, pz, isTrim ? P.goldBright : P.crimsonBright, isTrim ? 'metal' : 'standard');
+          fillBox(g, px, py, pz, px, py, pz, isTrim ? P.goldBright : P.crimsonBright, isTrim ? 'metal' : 'fabric');
         }
       }
     }
@@ -456,13 +456,13 @@ function buildStaticRack(g, isLod1) {
 
   // 5. Right-Front Griffin Heraldic Greatshield (x = 60..76, y = 14..46, z = 25..31)
   // Oak easel brace behind shield
-  fillBox(g, 66, 14, 21, 70, 34, 25, P.oakDark, 'standard');
+  fillBox(g, 66, 14, 21, 70, 34, 25, P.oakDark, 'timber');
   for (let y = 14; y <= 46; y++) {
     const t = (y - 14) / 32; // 0 = pointed bottom, 1 = broad flat top
     const halfW = Math.max(1, Math.round(t < 0.45 ? 1 + (t / 0.45) * 7 : 8));
     const sx0 = 68 - halfW;
     const sx1 = 68 + halfW;
-    fillBox(g, sx0, y, 26, sx1, y, 28, P.royalBlueMid, 'standard');
+    fillBox(g, sx0, y, 26, sx1, y, 28, P.royalBlueMid, 'timber');
     // Gilded shield border
     fillBox(g, sx0, y, 27, sx0 + 1, y, 29, P.goldBright, 'metal');
     fillBox(g, sx1 - 1, y, 27, sx1, y, 29, P.goldBright, 'metal');
@@ -476,10 +476,10 @@ function buildStaticRack(g, isLod1) {
   fillBox(g, 67, 39, 29, 71, 42, 30, P.goldBright, 'metal'); // Eagle head & beak
 
   // Left-Front Knight's Broadsword & Heraldic Crest Plaque (x = 18..30, y = 14..45, z = 25..30)
-  fillBox(g, 22, 14, 24, 26, 17, 29, P.oakDark, 'standard');
+  fillBox(g, 22, 14, 24, 26, 17, 29, P.oakDark, 'timber');
   fillBox(g, 23, 18, 26, 25, 39, 27, P.mithrilMirror, 'metal'); // Vertical broadsword blade
   fillBox(g, 19, 38, 25, 29, 40, 28, P.goldBright, 'metal'); // Gilded crossguard
-  fillBox(g, 23, 41, 26, 25, 45, 27, P.crimsonBright, 'standard'); // Grip
+  fillBox(g, 23, 41, 26, 25, 45, 27, P.crimsonBright, 'fur'); // Grip
   fillBox(g, 23, 46, 25, 25, 48, 28, P.goldHighlight, 'metal'); // Morningstar pommel
 
   // 6. Twin Corner Brass Morningstar Torch-Lanterns (Left x = 8..13, Right x = 78..83, y = 14..66, z = 28..35)
@@ -548,7 +548,7 @@ function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
       pos[i + 1] -= oy;
       pos[i + 2] -= oz;
     }
-    if (!buf.materialKey) buf.materialKey = 'standard';
+    if (!buf.materialKey) buf.materialKey = 'iron';
     buf.name = buf.materialKey;
   }
   return {

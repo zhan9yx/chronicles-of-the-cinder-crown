@@ -88,7 +88,7 @@ const PAL = Object.freeze({
   magmaCore: 0xfef08a,
 });
 
-const MAT_MATTE = 'matte_voxel';
+const MAT_MATTE = 'scale_chitin';
 const MAT_METAL = 'metallic_forged';
 const MAT_RUNE = 'emissive_rune';
 

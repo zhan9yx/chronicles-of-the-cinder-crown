@@ -73,7 +73,7 @@ const ENTRY_SPECS = Object.freeze([
   {"idx":6,"id":"mc_imperial_library_observatory","name":"帝国图书馆与天文台","nameEn":"Imperial Library and Observatory","vs":0.0625,"bounds":{"min":{"x":-6.875,"y":0,"z":-6.0938},"max":{"x":6.875,"y":13.875,"z":6.0938}},"stories":4,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]},
   {"idx":7,"id":"mc_skybridge_bastion_pair","name":"飞桥双子堡垒","nameEn":"Skybridge Bastion Pair","vs":0.0625,"bounds":{"min":{"x":-6.9688,"y":0,"z":-2.4688},"max":{"x":6.9688,"y":11.5,"z":2.4688}},"stories":3,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]},
   {"idx":8,"id":"mc_wild_deepwell_dungeon_gate","name":"深井地牢巨门","nameEn":"Deepwell Dungeon Gate","vs":0.04,"bounds":{"min":{"x":-2.82,"y":0,"z":-1.64},"max":{"x":2.82,"y":5.76,"z":1.64}},"stories":2,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]},
-  {"idx":9,"id":"mc_grand_colosseum_amphitheater","name":"大竞技场圆形剧场","nameEn":"Grand Colosseum Amphitheater","vs":0.375,"bounds":{"min":{"x":-26.8125,"y":0,"z":-23.0625},"max":{"x":26.8125,"y":30.75,"z":23.0625}},"stories":4,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]}
+  {"idx":9,"id":"mc_grand_colosseum_amphitheater","name":"大竞技场圆形剧场","nameEn":"Grand Colosseum Amphitheater","vs":0.0625,"bounds":{"min":{"x":-26.8125,"y":0,"z":-23.0625},"max":{"x":26.8125,"y":30.75,"z":23.0625}},"stories":4,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]}
 ]);
 
 function bindScopeDispose(handle, scope) {

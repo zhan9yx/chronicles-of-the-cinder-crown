@@ -2,6 +2,7 @@ extends RefCounted
 ## Drives camera-space catalog weapons with the same articulated hands as the hotbar.
 
 const FpGrip := preload("res://scripts/seed_fp_grip.gd")
+const Armory := preload("res://scripts/seed_armory.gd")
 
 var mount: Node3D
 var weapon: Node3D
@@ -15,6 +16,8 @@ var kind: String
 var primary_side: String
 var grip: Vector3
 var secondary: Vector3
+var tip: Vector3 = Vector3.INF
+var secondary_tip: Vector3 = Vector3.INF
 var bounds: AABB
 var hand_bindings: Dictionary = {}
 
@@ -40,6 +43,9 @@ var _reload := 1.0
 var _drawing := false
 var _loaded := false
 var _leading_left := false
+var _dual_finisher := false
+var _combo_beat := 0
+var _bow_tremor_phase := 0.0
 var _ranged_scale := 1.0
 
 
@@ -57,8 +63,14 @@ func mount_weapon(model: Node3D, weapon_profile: Dictionary, pose_config: Dictio
 	kind = str(profile["kind"])
 	primary_side = "L" if str(profile.get("primary_side", "right")) == "left" or kind in ["bow", "shield"] else "R"
 	bounds = model_bounds
-	grip = FpGrip.vec3(profile.get("grip_m"), Vector3.ZERO)
-	secondary = FpGrip.vec3(profile.get("secondary_m"), grip)
+	var catalog_entry: Dictionary = Armory.profile(id)
+	var raw_grip: Variant = profile.get("grip_m", catalog_entry.get("grip_m"))
+	var raw_tip: Variant = profile.get("tip_m", catalog_entry.get("tip_m"))
+	var raw_sec_tip: Variant = profile.get("secondary_tip_m", catalog_entry.get("secondary_tip_m"))
+	grip = FpGrip.vec3(raw_grip, Vector3.ZERO)
+	secondary = FpGrip.vec3(profile.get("secondary_m", catalog_entry.get("secondary_m")), grip)
+	tip = FpGrip.vec3(raw_tip, Vector3.INF) if (raw_tip is Array and (raw_tip as Array).size() >= 3) else Vector3.INF
+	secondary_tip = FpGrip.vec3(raw_sec_tip, Vector3.INF) if (raw_sec_tip is Array and (raw_sec_tip as Array).size() >= 3) else Vector3.INF
 	var source_axis := FpGrip.vec3(profile.get("axis_m"), Vector3.UP)
 	var source_face := FpGrip.vec3(profile.get("face_m"), Vector3.BACK)
 	var target_axis := FpGrip.vec3(pose.get("axis"), source_axis)
@@ -140,35 +152,82 @@ func action(action_name: String, amount: float) -> Dictionary:
 			_draw = 0.0
 			if kind == "crossbow":
 				_loaded = false
-			return _timeline(Vector3(0.0, 0.03, 0.055), Vector3(0.0, 0.018, 0.024),
-				Vector3(8.0, 0.0, 0.0), Vector3(4.0, 0.0, 0.0), 0.20)
+				return _timeline(Vector3(0.010, 0.036, 0.095), Vector3(0.0, 0.022, 0.040),
+					Vector3(14.0, 0.0, -3.0), Vector3(6.0, 0.0, 0.0), 0.24)
+			return _timeline(Vector3(0.0, 0.032, 0.058), Vector3(-0.014, 0.020, 0.022),
+				Vector3(9.0, -3.0, 0.0), Vector3(4.0, 0.0, 0.0), 0.20)
 		"cancel":
 			_drawing = false
 			_draw = 0.0
 			_aim = 0.0
 			_guard = 0.0
 			_reload = 1.0
+			_dual_finisher = false
 		"thrust":
-			return _thrust()
+			_combo_beat = (_combo_beat % 3) + 1
+			return _thrust(_combo_beat)
 		"bash":
 			return _timeline(Vector3(-0.10, -0.015, 0.068), Vector3(0.08, 0.02, -0.25),
 				Vector3(8.0, -24.0, 12.0), Vector3(-8.0, 14.0, -8.0), 0.32)
-		"parry":
+		"parry", "riposte":
 			return _timeline(Vector3(0.03, 0.03, 0.015), Vector3(-0.13, 0.10, -0.06),
 				Vector3(4.0, 2.0, -12.0), Vector3(5.0, -8.0, 32.0), 0.26)
 		"cast":
 			return _timeline(Vector3(0.09, 0.10, 0.06), Vector3(-0.07, 0.09, -0.13),
 				Vector3(22.0, 4.0, -10.0), Vector3(-24.0, 2.0, 10.0), 0.34)
-		"light", "heavy", "mine":
-			_leading_left = not _leading_left if kind == "dual_blades" and action_name == "light" else false
-			if kind == "spear":
-				return _thrust()
-			if action_name in ["heavy", "mine"] or kind in ["axe", "greataxe", "hammer", "mace", "tool"]:
+		"light", "heavy", "mine", "slash_1", "slash_2", "slash_3", "cleave", "slam", "flurry", "whip_lash", "staff_sweep":
+			var combat_set := str(profile.get("combat_set", ""))
+			var max_beats := 4 if kind == "dual_blades" or combat_set == "dagger_dual" else 3
+			if action_name == "slash_1":
+				_combo_beat = 1
+			elif action_name == "slash_2":
+				_combo_beat = 2
+			elif action_name == "slash_3":
+				_combo_beat = 3
+			else:
+				_combo_beat = (_combo_beat % max_beats) + 1
+			_dual_finisher = (kind == "dual_blades" or combat_set == "dagger_dual") and (_combo_beat == 4 or action_name == "heavy")
+			_leading_left = (kind == "dual_blades" and not _dual_finisher and (_combo_beat % 2 == 0))
+			if kind == "spear" or combat_set == "polearm_spear":
+				return _thrust(_combo_beat)
+			if kind == "dual_blades" or combat_set == "dagger_dual" or action_name == "flurry":
+				if _dual_finisher:
+					return _timeline(Vector3(0.09, 0.055, 0.05), Vector3(-0.16, -0.04, -0.15),
+						Vector3(16.0, -28.0, -30.0), Vector3(-20.0, 42.0, 46.0), 0.24)
+				return _timeline(Vector3(0.055, 0.032, 0.045), Vector3(-0.11, -0.02, -0.13),
+					Vector3(10.0, -18.0, -18.0), Vector3(-12.0, 30.0, 28.0), 0.18)
+			if combat_set == "2h_hammer" or kind in ["hammer", "mace"] or action_name == "slam":
+				return _timeline(Vector3(0.05, 0.185, 0.075), Vector3(-0.08, -0.135, -0.175),
+					Vector3(64.0, -5.0, -10.0), Vector3(-68.0, 10.0, 16.0), 0.52 if action_name in ["heavy", "slam"] else 0.44)
+			if combat_set == "2h_greatsword" or kind in ["greatsword", "greataxe"] or action_name == "cleave":
+				if action_name == "heavy" or _combo_beat == 3:
+					return _timeline(Vector3(0.06, 0.165, 0.070), Vector3(-0.10, -0.11, -0.165),
+						Vector3(58.0, -12.0, -16.0), Vector3(-56.0, 18.0, 28.0), 0.50)
+				var flip := -1.0 if _combo_beat == 2 else 1.0
+				return _timeline(Vector3(0.12 * flip, 0.04, 0.075), Vector3(-0.22 * flip, -0.02, -0.14),
+					Vector3(10.0, -36.0 * flip, -34.0 * flip), Vector3(-12.0, 56.0 * flip, 52.0 * flip), 0.44)
+			if action_name in ["heavy", "mine"] or kind in ["axe", "tool"]:
 				return _timeline(Vector3(0.065, 0.13, 0.065), Vector3(-0.11, -0.07, -0.13),
 					Vector3(48.0, -7.0, -12.0), Vector3(-48.0, 12.0, 22.0), 0.44 if action_name == "heavy" else 0.32)
+			if kind == "whip" or action_name == "whip_lash":
+				return _timeline(Vector3(0.11, 0.095, 0.065), Vector3(-0.18, -0.03, -0.16),
+					Vector3(24.0, -32.0, -28.0), Vector3(-22.0, 48.0, 42.0), 0.30)
+			if combat_set == "staff_melee" or action_name == "staff_sweep":
+				var sw_flip := -1.0 if _combo_beat == 2 else 1.0
+				return _timeline(Vector3(0.09 * sw_flip, 0.05, 0.05), Vector3(-0.16 * sw_flip, -0.02, -0.13),
+					Vector3(12.0, -26.0 * sw_flip, -22.0 * sw_flip), Vector3(-14.0, 38.0 * sw_flip, 34.0 * sw_flip), 0.30)
+			# 1H Sword / Sword-Shield / Spellsword 3-beat alternating combo: slash -> backhand -> finisher.
+			if _combo_beat == 2:
+				return _timeline(Vector3(-0.085, 0.035, 0.048), Vector3(0.135, 0.025, -0.125),
+					Vector3(10.0, 26.0, 24.0), Vector3(-14.0, -38.0, -40.0), 0.28)
+			if _combo_beat == 3:
+				return _timeline(Vector3(0.072, 0.125, 0.065), Vector3(-0.165, -0.075, -0.155),
+					Vector3(40.0, -16.0, -20.0), Vector3(-44.0, 34.0, 44.0), 0.36)
 			return _timeline(Vector3(0.075, 0.065, 0.058), Vector3(-0.15, -0.035, -0.11),
 				Vector3(12.0, -22.0, -23.0), Vector3(-13.0, 37.0, 40.0), 0.30)
 		"equip":
+			_combo_beat = 0
+			_dual_finisher = false
 			return _timeline(Vector3(0.0, -0.070, 0.04), Vector3.ZERO, Vector3(-14.0, 0.0, 0.0), Vector3.ZERO, 0.16)
 	return {}
 
@@ -183,6 +242,10 @@ func apply_pose(kick: Vector3, rotation: Vector3, action_name: String, elapsed: 
 		"bow", "crossbow":
 			var sight := FpGrip.vec3(pose.get("aim_position"), idle)
 			position = idle.lerp(sight, maxf(_draw, _aim))
+			if kind == "bow" and _drawing and _draw >= 0.92:
+				_bow_tremor_phase += 0.42
+				var trem := clampf((_draw - 0.92) / 0.08, 0.0, 1.0) * 0.0028
+				position += Vector3(sin(_bow_tremor_phase) * trem, cos(_bow_tremor_phase * 1.37) * trem, 0.0)
 			if kind == "crossbow":
 				var reload_dip := sin(PI * _reload)
 				position += Vector3(0.054, -0.11, 0.038) * reload_dip
@@ -195,7 +258,7 @@ func apply_pose(kick: Vector3, rotation: Vector3, action_name: String, elapsed: 
 				position += Vector3(-0.07, 0.065, -0.045) * _guard
 				tilt += Vector3(0.17, -0.11, 0.43) * _guard
 
-	var left_leads := paired_weapon != null and action_name == "light" and _leading_left
+	var left_leads := paired_weapon != null and action_name in ["light", "flurry"] and _leading_left and not _dual_finisher
 	var main_weight := 0.22 if left_leads or offhand_shield != null and action_name == "bash" else 1.0
 	var main_rotation := Basis.from_euler(tilt * main_weight)
 	weapon.transform = FpGrip.at_contact(main_rotation * _basis, grip, position + kick * main_weight)
@@ -205,14 +268,14 @@ func apply_pose(kick: Vector3, rotation: Vector3, action_name: String, elapsed: 
 	if offhand_shield != null:
 		var shield_idle := FpGrip.vec3(_shield_pose.get("position"), Vector3(-0.32, -0.30, -0.54))
 		var shield_guard := FpGrip.vec3(_shield_pose.get("guard_position"), shield_idle)
-		var shield_weight := 1.0 if action_name in ["bash", "parry", "equip"] else 0.12
+		var shield_weight := 1.0 if action_name in ["bash", "parry", "riposte", "equip"] else 0.12
 		var shield_position := shield_idle.lerp(shield_guard, _guard) + kick * shield_weight
 		var shield_rotation := Basis.from_euler(Vector3(-0.12, 0.38, -0.20) * _guard + rotation * shield_weight)
 		offhand_shield.transform = FpGrip.at_contact(shield_rotation * _shield_basis, _shield_grip, shield_position)
 		_keep_in_front(offhand_shield, _shield_bounds, rig_to_eye, near)
 		FpGrip.plant_arm(hand_bindings.get("L", {}), offhand_shield.transform * _shield_grip, shield_rotation)
 	elif paired_weapon != null:
-		var left_weight := 1.0 if left_leads or action_name != "light" else 0.22
+		var left_weight := 1.0 if _dual_finisher or left_leads or action_name not in ["light", "flurry"] else 0.22
 		var left_rotation := Basis.from_euler(tilt * Vector3(1.0, -1.0, -1.0) * left_weight)
 		var left_position := (idle + kick * left_weight) * Vector3(-1.0, 1.0, 1.0)
 		paired_weapon.transform = FpGrip.at_contact(left_rotation * _off_basis, secondary, left_position)
@@ -270,7 +333,40 @@ func snapshot() -> Dictionary:
 		"string_segment_count": _string_segments.size(),
 		"removed_string_triangles": _removed_string_triangles,
 		"removed_bolt_triangles": _removed_bolt_triangles,
+		"combo_beat": _combo_beat,
 	}
+
+
+func get_weapon_blade_segment_world() -> Dictionary:
+	var style_id: String = str(profile.get("combat_set", kind))
+	var element: String = str(profile.get("element", "physical"))
+	var out: Dictionary = {
+		"valid": false,
+		"hilt_pos": Vector3.ZERO,
+		"tip_pos": Vector3.ZERO,
+		"style_id": style_id,
+		"element": element,
+		"offhand_valid": false,
+		"offhand_hilt_pos": Vector3.ZERO,
+		"offhand_tip_pos": Vector3.ZERO,
+	}
+	if weapon != null and is_instance_valid(weapon) and grip.is_finite() and tip.is_finite():
+		var xf: Transform3D = weapon.global_transform if weapon.is_inside_tree() else weapon.transform
+		var h_world: Vector3 = xf * grip
+		var t_world: Vector3 = xf * tip
+		if h_world.is_finite() and t_world.is_finite() and h_world.distance_squared_to(t_world) > 0.0009:
+			out["valid"] = true
+			out["hilt_pos"] = h_world
+			out["tip_pos"] = t_world
+	if paired_weapon != null and is_instance_valid(paired_weapon) and secondary.is_finite() and secondary_tip.is_finite():
+		var oxf: Transform3D = paired_weapon.global_transform if paired_weapon.is_inside_tree() else paired_weapon.transform
+		var oh_world: Vector3 = oxf * secondary
+		var ot_world: Vector3 = oxf * secondary_tip
+		if oh_world.is_finite() and ot_world.is_finite() and oh_world.distance_squared_to(ot_world) > 0.0009:
+			out["offhand_valid"] = true
+			out["offhand_hilt_pos"] = oh_world
+			out["offhand_tip_pos"] = ot_world
+	return out
 
 
 func prepare_ranged(model: Node3D, weapon_profile: Dictionary, model_bounds: AABB, render_scale: float = 1.0) -> void:
@@ -370,7 +466,10 @@ static func _set_segment(segment: MeshInstance3D, start: Vector3, end: Vector3) 
 		segment.transform = Transform3D(frame * Basis.from_scale(Vector3(1.0, length, 1.0)), start.lerp(end, 0.5))
 
 
-static func _thrust() -> Dictionary:
+static func _thrust(beat: int = 1) -> Dictionary:
+	if beat == 3:
+		return _timeline(Vector3(0.032, 0.014, 0.155), Vector3(-0.042, 0.028, -0.34),
+			Vector3(7.0, -12.0, -14.0), Vector3(-6.0, 10.0, 18.0), 0.34)
 	return _timeline(Vector3(0.026, -0.01, 0.12), Vector3(-0.037, 0.022, -0.29),
 		Vector3(5.0, -9.0, -5.0), Vector3(-4.0, 7.0, 4.0), 0.30)
 

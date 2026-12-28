@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ProjectileArt = preload("res://scripts/seed_fp_armory.gd")
+const BEAM_BOLT_SHADER_PATH: String = "res://shaders/seed_vfx_beam_bolt.gdshader"
 
 const ARROW: String = "arrow"
 const BOLT: String = "bolt"
@@ -14,6 +15,10 @@ var _inventory: Dictionary = {}
 var _flights: Array[Dictionary] = []
 var _next_id: int = 1
 var _meshes: Dictionary = {}
+var _ribbon_meshes: Dictionary = {}
+var _ribbon_materials: Dictionary = {}
+var _ribbon_shader: Shader = null
+var _local_time: float = 0.0
 var _material: StandardMaterial3D
 
 
@@ -56,6 +61,10 @@ func step(owner: Node3D, delta: float, shooter: Node) -> Array[Dictionary]:
 	var impacts: Array[Dictionary] = []
 	if _flights.is_empty() or delta <= 0.0:
 		return impacts
+	_local_time += delta
+	for rmat_val: Variant in _ribbon_materials.values():
+		if rmat_val is ShaderMaterial:
+			(rmat_val as ShaderMaterial).set_shader_parameter("u_local_time", _local_time)
 	var flying: Array[Dictionary] = []
 	for flight: Dictionary in _flights:
 		var dt: float = minf(delta, float(flight["remaining_s"]))
@@ -69,6 +78,8 @@ func step(owner: Node3D, delta: float, shooter: Node) -> Array[Dictionary]:
 				"projectile_id": flight["id"], "ammo_id": flight["ammo_id"], "damage": flight["damage"],
 				"weapon_item_id": flight["weapon_item_id"], "weapon_instance_id": flight["weapon_instance_id"],
 				"position": hit["position"], "normal": hit["normal"], "direction": velocity.normalized(),
+				"speed_mps": velocity.length(),
+				"style_id": "crossbow" if str(flight["ammo_id"]) == BOLT else "bow_ranged",
 				"creature_id": str(collider.get_meta("weapon_target_id", "")) if is_instance_valid(collider) else "",
 			})
 			_retire_flight(flight)
@@ -121,6 +132,19 @@ func clear() -> void:
 		_retire_flight(flight)
 	_flights.clear()
 	_next_id = 1
+
+
+func shutdown() -> void:
+	clear()
+	for rmat_val: Variant in _ribbon_materials.values():
+		if rmat_val is ShaderMaterial:
+			(rmat_val as ShaderMaterial).shader = null
+	_ribbon_materials.clear()
+	_ribbon_meshes.clear()
+	_meshes.clear()
+	_ribbon_shader = null
+	_material = null
+	_local_time = 0.0
 
 
 func export_snapshot() -> Dictionary:
@@ -176,22 +200,86 @@ func _add_flight(owner: Node3D, flight: Dictionary) -> void:
 	visual.mesh = _meshes[ammo_id]
 	visual.material_override = _material
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ribbon := MeshInstance3D.new()
+	ribbon.name = "BoltEnergyStreak" if ammo_id == BOLT else "ArrowWindRibbon"
+	ribbon.mesh = _get_ribbon_mesh(ammo_id == BOLT)
+	ribbon.material_override = _get_ribbon_material(ammo_id == BOLT)
+	ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visual.add_child(ribbon)
 	owner.add_child(visual)
 	visual.top_level = true
 	flight["visual"] = visual
+	flight["ribbon"] = ribbon
 	_place_visual(flight)
 	_flights.append(flight)
 
 
+func _get_ribbon_mesh(is_bolt: bool) -> ArrayMesh:
+	var key: String = BOLT if is_bolt else ARROW
+	if _ribbon_meshes.has(key):
+		return _ribbon_meshes[key] as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_w: float = 0.028 if is_bolt else 0.022
+	var tail_z: float = 1.15 if is_bolt else 0.92
+	for plane_idx: int in range(2):
+		var a := Vector3(-half_w, 0.0, 0.0) if plane_idx == 0 else Vector3(0.0, -half_w, 0.0)
+		var b := Vector3(half_w, 0.0, 0.0) if plane_idx == 0 else Vector3(0.0, half_w, 0.0)
+		var c := Vector3(0.008, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, 0.008, tail_z)
+		var d := Vector3(-0.008, 0.0, tail_z) if plane_idx == 0 else Vector3(0.0, -0.008, tail_z)
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(b)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(d)
+	st.generate_normals()
+	var built: ArrayMesh = st.commit()
+	_ribbon_meshes[key] = built
+	return built
+
+
+func _get_ribbon_material(is_bolt: bool) -> Material:
+	var key: String = BOLT if is_bolt else ARROW
+	if _ribbon_materials.has(key):
+		return _ribbon_materials[key] as Material
+	if _ribbon_shader == null and ResourceLoader.exists(BEAM_BOLT_SHADER_PATH):
+		var res: Resource = load(BEAM_BOLT_SHADER_PATH)
+		if res is Shader:
+			_ribbon_shader = res as Shader
+	if _ribbon_shader != null:
+		var smat := ShaderMaterial.new()
+		smat.shader = _ribbon_shader
+		smat.set_shader_parameter("u_style_variant", 3)
+		smat.set_shader_parameter("u_pass_mode", 0)
+		smat.set_shader_parameter("u_local_time", _local_time)
+		smat.set_shader_parameter("u_progress", 0.0)
+		smat.set_shader_parameter("u_fade_alpha", 1.0)
+		smat.set_shader_parameter("u_wake_color", Color(0.55, 0.28, 0.08, 0.86) if is_bolt else Color(0.32, 0.48, 0.64, 0.72))
+		smat.set_shader_parameter("u_body_color", Color(1.0, 0.78, 0.30, 0.96) if is_bolt else Color(0.84, 0.94, 1.0, 0.90))
+		smat.set_shader_parameter("u_core_color", Color(1.0, 0.98, 0.86, 1.0))
+		smat.set_shader_parameter("u_emission_energy", 3.6 if is_bolt else 2.2)
+		smat.set_shader_parameter("u_scroll_speed", 14.0 if is_bolt else 11.0)
+		_ribbon_materials[key] = smat
+		return smat
+	return null
+
+
 func _place_visual(flight: Dictionary) -> void:
 	var visual: MeshInstance3D = flight["visual"]
-	var forward: Vector3 = (flight["velocity"] as Vector3).normalized()
+	var vel: Vector3 = flight["velocity"] as Vector3
+	var speed: float = vel.length()
+	var forward: Vector3 = vel.normalized()
 	if forward.is_zero_approx():
 		forward = Vector3.FORWARD
 	var up: Vector3 = Vector3.RIGHT if absf(forward.y) > 0.99 else Vector3.UP
 	var tip_offset: float = -visual.mesh.get_aabb().position.z
 	var position: Vector3 = (flight["position"] as Vector3) - forward * tip_offset
 	visual.global_transform = Transform3D(Basis.looking_at(forward, up), position)
+	var ribbon: MeshInstance3D = flight.get("ribbon") as MeshInstance3D
+	if is_instance_valid(ribbon):
+		var streak_z: float = clampf(speed / 36.0, 0.45, 2.2)
+		ribbon.scale = Vector3(1.0, 1.0, streak_z)
 
 
 func _retire_flight(flight: Dictionary) -> void:

@@ -19,6 +19,9 @@ extends Node3D
 const AssetIds = preload("res://scripts/seed_asset_id.gd")
 const OutfitLOD = preload("res://scripts/seed_npc_outfit_lod.gd")
 const NpcPopulation = preload("res://scripts/npc_population/npc_population_runtime.gd")
+const SeedArmoryScript = preload("res://scripts/seed_armory.gd")
+const SeedFpGripScript = preload("res://scripts/seed_fp_grip.gd")
+const BIOME_RULES_DATA_PATH: String = "res://data/full_catalog_biome_rules.json"
 
 const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 	"patrol",
@@ -42,9 +45,22 @@ const VERY_FAR_ANIM_STEP_INTERVAL_S: float = 0.25
 
 const EMERGENT_ANIM_STATES: Dictionary = {
 	"graze": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.62, "habit": "forage"},
+	"forage": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.64, "habit": "forage"},
+	"drink": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.56, "habit": "forage"},
 	"ear_flick_alert": {"primitive": "grazing_alert", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "alert"},
 	"sniff": {"primitive": "sniff", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "forage"},
+	"sniff_loot": {"primitive": "sniff", "channel": "head_look", "loop_mode": "loop", "intensity": 0.76, "habit": "forage"},
 	"fire_huddle": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.68, "habit": "rest"},
+	"gather_by_fire": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.70, "habit": "rest"},
+	"warm_self": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.65, "habit": "rest"},
+	"seek_shelter_rain": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.74, "habit": "rest"},
+	"sleep_rest": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.42, "habit": "rest"},
+	"sunbathe": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.48, "habit": "rest"},
+	"groom_shake_water": {"primitive": "preen", "channel": "posture", "loop_mode": "loop", "intensity": 0.66, "habit": "rest"},
+	"greet_ally": {"primitive": "listen", "channel": "social", "loop_mode": "loop", "intensity": 0.64, "habit": "rest"},
+	"quarrel": {"primitive": "scan", "channel": "social", "loop_mode": "loop", "intensity": 0.80, "habit": "alert"},
+	"haul_cargo": {"primitive": "walk", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.68, "habit": "patrol"},
+	"hover_drift": {"primitive": "idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.64, "habit": "patrol"},
 	"stotting_flee": {"primitive": "stotting_flee", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.94, "habit": "flee"},
 	"wing_mantle": {"primitive": "wing_mantle", "channel": "posture", "loop_mode": "loop", "intensity": 0.92, "habit": "alert"},
 	"territorial_roar": {"primitive": "roar", "channel": "jaw", "loop_mode": "once", "intensity": 0.96, "habit": "pack_call"},
@@ -60,6 +76,896 @@ const CLADE_FORBIDDEN_ACTIONS: Dictionary = {
 	"apex": ["tantrum", "frustrated_stomp", "dance", "cackle_taunt", "stotting_flee", "flee_panic", "play_bow"],
 	"construct": ["tantrum", "frustrated_stomp", "dance", "graze", "sniff", "stotting_flee", "flee_panic", "play_bow"],
 	"herbivore": ["tantrum", "frustrated_stomp", "pack_howl", "wing_mantle", "cackle_taunt", "roar", "bipedal_stand_roar", "combat_lunge", "canid_lunge_bite", "bear_maul", "fire_huddle"],
+	"ethereal": ["tantrum", "frustrated_stomp", "graze", "stotting_flee", "bipedal_stand_roar", "bear_maul", "cackle_taunt"],
+}
+
+const CLADE_PERSONALITY_PROFILES: Dictionary = {
+	"herbivore": {"aggression": 0.12, "curiosity": 0.52, "sociability": 0.68, "intelligence": 0.35, "courage": 0.22, "fire_fearing": true, "aquatic": false},
+	"avian": {"aggression": 0.18, "curiosity": 0.72, "sociability": 0.62, "intelligence": 0.56, "courage": 0.30, "fire_fearing": true, "aquatic": false},
+	"ethereal": {"aggression": 0.25, "curiosity": 0.82, "sociability": 0.45, "intelligence": 0.78, "courage": 0.68, "fire_fearing": false, "aquatic": false},
+	"pack_hostile": {"aggression": 0.76, "curiosity": 0.54, "sociability": 0.72, "intelligence": 0.52, "courage": 0.66, "fire_fearing": false, "aquatic": false},
+	"apex": {"aggression": 0.88, "curiosity": 0.42, "sociability": 0.20, "intelligence": 0.64, "courage": 0.92, "fire_fearing": false, "aquatic": false},
+	"construct": {"aggression": 0.62, "curiosity": 0.25, "sociability": 0.10, "intelligence": 0.48, "courage": 0.98, "fire_fearing": false, "aquatic": false},
+}
+
+## Authoritative 35-species monster AI doctrines live in Rust `seed_core::ecology_ai`
+## and are queried through `SeedNpcAgentNode` (zero duplicated GDScript AI tables).
+
+## Verified armory_v1.json weapon profiles for all 16 humanoid/semi-humanoid monster families
+## across progression tiers T0..T3. Offhand IDs populate left-hand shields/dual blades.
+const MONSTER_ROLE_WEAPON_PROFILES: Dictionary = {
+	"goblin": {
+		"T0": {"weapon_id": "mra_goblin_t1_jagged_shiv", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_goblin_t1_jagged_shiv", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_goblin_t2_rust_choppa", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_goblin_t3_skull_shaman_staff", "combat_set": "magic_staff", "offhand_weapon_id": ""},
+	},
+	"kobold": {
+		"T0": {"weapon_id": "mra_kobold_t1_mining_pick_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_kobold_t1_mining_pick_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_kobold_t2_candle_fuse_crossbow", "combat_set": "bow_ranged", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_kobold_t3_geode_sapper_maul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+	},
+	"orc": {
+		"T0": {"weapon_id": "mra_orc_t1_notched_cleaver", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_orc_t1_notched_cleaver", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_orc_t2_ironjaw_battleaxe", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_orc_t3_redfang_warchief_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+	},
+	"boarfolk": {
+		"T0": {"weapon_id": "mra_boarfolk_t1_tusk_club", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_boarfolk_t1_tusk_club", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "c6_mhg_wep_obsidian_boar_warhammer", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_boarfolk_t3_ironbound_boar_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+	},
+	"skeleton": {
+		"T0": {"weapon_id": "mra_skeleton_t1_corroded_gladius", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_skeleton_t1_corroded_gladius", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_skeleton_t2_bellbronze_halberd", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_skeleton_t3_crypt_warden_greatsword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+	},
+	"lizardfolk": {
+		"T0": {"weapon_id": "mra_lizardfolk_t1_reed_bone_harpoon", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_lizardfolk_t1_reed_bone_harpoon", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_lizardfolk_t2_obsidian_macuahuitl", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "c11_mhg_crestlizard_venom_katana", "combat_set": "2h_greatsword", "offhand_weapon_id": "c11_mhg_coralspine_turtle_towershield"},
+	},
+	"bandit": {
+		"T0": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "sword_shield", "offhand_weapon_id": "mra_pirate_t2_barnacle_buckler"},
+		"T2": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "c9_wpn_dawn_giltridge_longsword", "combat_set": "sword_shield", "offhand_weapon_id": "c9_wpn_redanvil_riveted_pavise"},
+	},
+	"ogre": {
+		"T0": {"weapon_id": "c3_pi_wep_obsidian_tooth_shark_paddle_club", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "c6_mhg_wep_cragback_warhammer", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_ogre_t2_ironbanded_tree_maul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "c9_wpn_cragbone_siege_greatmaul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+	},
+	"troll": {
+		"T0": {"weapon_id": "c6_mhg_wep_snow_ape_bone_hammer", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "c11_mhg_mossbear_paw_greatmaul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "c11_mhg_frostshell_armadillo_shieldmaul", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_troll_t3_mammoth_rib_greatclub", "combat_set": "2h_hammer", "offhand_weapon_id": ""},
+	},
+	"goatman": {
+		"T0": {"weapon_id": "c9_wpn_verdigris_cragcleave_axe", "combat_set": "1h_axe", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "c3_it_wep_blackiron_bearded_halberd", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "c6_mhg_wep_redhorn_aurochs_greatsword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "c9_wpn_rediron_flamegrain_halberd", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+	},
+	"dragonkin": {
+		"T0": {"weapon_id": "c9_wpn_redbronze_smelt_greatsword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "c11_mhg_flamethroat_salamander_lance", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "c6_mhg_wep_redscale_katana", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "c7_apex_gear_blacksteel_taildrake", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+	},
+	"vampire": {
+		"T0": {"weapon_id": "c9_wpn_verdant_hollow_rapierblade", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "c9_wpn_obsidian_rift_cleaver", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "c11_mhg_sickletail_scorpion_saber", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "c6_mhg_wep_gloomglow_medusa_staff", "combat_set": "magic_staff", "offhand_weapon_id": ""},
+	},
+	"antfolk": {
+		"T0": {"weapon_id": "c9_wpn_silvermoon_birch_spear", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "c6_mhg_wep_sand_scorpion_lance", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "c6_mhg_wep_goldhorn_drill_lance", "combat_set": "polearm_spear", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "c11_mhg_goldscale_python_spinesword", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+	},
+	"drow": {
+		"T0": {"weapon_id": "mra_drow_t2_venom_curved_sabre", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_drow_t2_venom_curved_sabre", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "rga_underdark_drow_twin_daggers", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "mra_drow_t3_spidersilk_hand_crossbow", "combat_set": "bow_ranged", "offhand_weapon_id": ""},
+	},
+	"cinder_cult": {
+		"T0": {"weapon_id": "mra_cult_t2_cinder_ritual_dagger", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_cult_t2_cinder_ritual_dagger", "combat_set": "dagger_dual", "offhand_weapon_id": ""},
+		"T2": {"weapon_id": "mra_cult_t3_cracked_crown_censer_staff", "combat_set": "magic_staff", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "arc_wep_runestone_basalt_greatstaff", "combat_set": "magic_staff", "offhand_weapon_id": ""},
+	},
+	"blacksail_pirate": {
+		"T0": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "1h_sword", "offhand_weapon_id": ""},
+		"T1": {"weapon_id": "mra_pirate_t1_boarding_cutlass", "combat_set": "sword_shield", "offhand_weapon_id": "mra_pirate_t2_barnacle_buckler"},
+		"T2": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+		"T3": {"weapon_id": "rga_blacksail_boarding_greataxe", "combat_set": "2h_greatsword", "offhand_weapon_id": ""},
+	},
+}
+
+const CAMP_ROLE_SPECIAL_WEAPONS: Dictionary = {
+	"shaman": {
+		"T0": {"weapon_id": "mra_goblin_t3_skull_shaman_staff", "combat_set": "magic_staff"},
+		"T1": {"weapon_id": "rga_mistfen_willow_druid_staff", "combat_set": "magic_staff"},
+		"T2": {"weapon_id": "mra_cult_t3_cracked_crown_censer_staff", "combat_set": "magic_staff"},
+		"T3": {"weapon_id": "arc_wep_glacier_prism_staff", "combat_set": "magic_staff"},
+	},
+	"archer": {
+		"T0": {"weapon_id": "c2_wep_emeraldbough_heartwood_longbow", "combat_set": "bow_ranged"},
+		"T1": {"weapon_id": "mra_kobold_t2_candle_fuse_crossbow", "combat_set": "bow_ranged"},
+		"T2": {"weapon_id": "mra_drow_t3_spidersilk_hand_crossbow", "combat_set": "bow_ranged"},
+		"T3": {"weapon_id": "rga_steppe_khan_compound_bow", "combat_set": "bow_ranged"},
+	},
+}
+
+## Verified armory_v1.json T4 legendary boss-forged weapons keyed by boss archetype ID.
+const LEGENDARY_BOSS_WEAPONS: Dictionary = {
+	"cinder_magma_behemoth_crab": {
+		"weapon_id": "lgd_wep_magmacore_crusher_warhammer",
+		"combat_set": "2h_hammer",
+		"boss_source_id": "cfam_cinder_magma_behemoth_crab",
+		"tier": "T4_legendary",
+	},
+	"mire_lantern_bog_stalker": {
+		"weapon_id": "lgd_wep_bog_lantern_halberd",
+		"combat_set": "polearm_spear",
+		"boss_source_id": "cfam_mire_lantern_bog_stalker",
+		"tier": "T4_legendary",
+	},
+	"sandstone_dune_scorpion_king": {
+		"weapon_id": "lgd_wep_dune_scorpion_glaive",
+		"combat_set": "polearm_spear",
+		"boss_source_id": "cfam_sandstone_dune_scorpion_king",
+		"tier": "T4_legendary",
+	},
+	"frostspine_glacier_yeti_alpha": {
+		"weapon_id": "lgd_wep_frostspine_glacier_greatsword",
+		"combat_set": "2h_greatsword",
+		"boss_source_id": "cfam_frostspine_glacier_yeti_alpha",
+		"tier": "T4_legendary",
+	},
+	"cinder_abyss_sovereign": {
+		"weapon_id": "lgd_wep_cinder_crown_claymore",
+		"combat_set": "2h_greatsword",
+		"boss_source_id": "boss_cinder_abyss_cracked_throne",
+		"tier": "T4_legendary",
+	},
+	"drow_matron_weaver": {
+		"weapon_id": "lgd_wep_drow_matron_web_longbow",
+		"combat_set": "bow_ranged",
+		"boss_source_id": "cfam_drow_matron_weaver",
+		"tier": "T4_legendary",
+	},
+}
+
+## Verified armory_v1.json Wave 11A-2 regional ranged specialist loadouts.
+const REGIONAL_RANGED_LOADOUTS: Dictionary = {
+	"silverwoods_warden_archer": {
+		"weapon_id": "rng_silverwoods_starbough_longbow",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"copperanvil_arbalestier": {
+		"weapon_id": "rng_copperanvil_geared_heavy_arbalest",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"steppe_horse_archer": {
+		"weapon_id": "rng_steppe_composite_horse_bow",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "neutral_steppe_nomad_khanate",
+		"region": "steppe",
+		"tier": "T2",
+	},
+	"blacksail_corsair_gunner": {
+		"weapon_id": "rng_blacksail_flintlock_boarding_blunderbuss",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "",
+		"faction": "black_sail_brotherhood",
+		"region": "blacksail",
+		"tier": "T2",
+	},
+	"drow_crossbow_raider": {
+		"weapon_id": "rng_drow_hand_spider_crossbow",
+		"combat_set": "bow_ranged",
+		"offhand_weapon_id": "shd_drow_chitin_crescent_targe",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"ironthorn_frost_skirmisher": {
+		"weapon_id": "rng_ironthorn_barbed_frost_javelin",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T2",
+	},
+}
+
+## Verified armory_v1.json Wave 12 regional champion and elite faction loadouts.
+const REGIONAL_CHAMPION_LOADOUTS: Dictionary = {
+	"morningstar_dawn_paladin": {
+		"weapon_id": "hvy_morningstar_dawnbreaker_claymore",
+		"combat_set": "2h_greatsword",
+		"secondary_weapon_id": "pol_morningstar_sunblade_halberd",
+		"sidearm_weapon_id": "bld_morningstar_gilded_parrying_dagger",
+		"offhand_weapon_id": "",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"copperanvil_ironbreaker": {
+		"weapon_id": "hvy_copperanvil_furnace_greatmaul",
+		"combat_set": "2h_hammer",
+		"secondary_weapon_id": "pol_copperanvil_runic_forge_bardiche",
+		"sidearm_weapon_id": "bld_copperanvil_runic_masterwork_dirk",
+		"offhand_weapon_id": "",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"silverwoods_emerald_warden": {
+		"weapon_id": "pol_silverwoods_moonleaf_glaive",
+		"combat_set": "polearm_spear",
+		"secondary_weapon_id": "hvy_silverwoods_heartwood_warstaff_maul",
+		"sidearm_weapon_id": "bld_silverwoods_twin_vine_leafblade",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"blacksail_boarding_captain": {
+		"weapon_id": "bld_blacksail_basket_boarding_cutlass",
+		"combat_set": "1h_sword",
+		"secondary_weapon_id": "pol_blacksail_boarding_harpoon_pike",
+		"offhand_weapon_id": "shd_blacksail_studded_buckler_and_hook",
+		"faction": "black_sail_brotherhood",
+		"region": "blacksail",
+		"tier": "T2",
+	},
+	"ironthorn_frost_halberdier": {
+		"weapon_id": "pol_ironthorn_glacial_partisan_spear",
+		"combat_set": "polearm_spear",
+		"secondary_weapon_id": "hvy_ironthorn_glacier_cleaver_greataxe",
+		"offhand_weapon_id": "",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"drow_assassin_matron": {
+		"weapon_id": "bld_drow_serpentine_venom_kris",
+		"combat_set": "dagger_dual",
+		"secondary_weapon_id": "pol_drow_obsidian_trident_scourge",
+		"offhand_weapon_id": "",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"cinder_abyss_executioner": {
+		"weapon_id": "hvy_cinder_obsidian_executioner_blade",
+		"combat_set": "2h_greatsword",
+		"secondary_weapon_id": "",
+		"offhand_weapon_id": "",
+		"faction": "cinder_abyss_cult",
+		"region": "cinder_abyss",
+		"tier": "T3",
+	},
+	"steppe_khanate_lancer": {
+		"weapon_id": "hvy_steppe_nomad_curved_nodachi_saber",
+		"combat_set": "2h_greatsword",
+		"secondary_weapon_id": "bld_desert_curved_sun_scimitar",
+		"offhand_weapon_id": "",
+		"faction": "neutral_steppe_nomad_khanate",
+		"region": "steppe",
+		"tier": "T3",
+	},
+}
+
+## Verified armory_v1.json Wave 13D-1 regional NPC, scholar, cultist, and delver off-hand relic loadouts.
+const REGIONAL_OFFHAND_RELIC_LOADOUTS: Dictionary = {
+	"morningstar_gatewatch_scout": {
+		"weapon_id": "c9_wpn_dawn_giltridge_longsword",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "off_morningstar_dawn_storm_lantern",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T2",
+	},
+	"sunken_bell_quarantine_friar": {
+		"weapon_id": "rga_mistfen_abbey_bell_flail",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "off_sunken_bell_plague_censer",
+		"faction": "sunken_bell_order",
+		"region": "mistfen_sunken_bell",
+		"tier": "T3",
+	},
+	"silver_spire_astromancer": {
+		"weapon_id": "arc_wep_astral_orrery_scepter",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "off_silver_spire_astral_armillary_orb",
+		"faction": "silver_spire_academy",
+		"region": "silver_spire",
+		"tier": "T3",
+	},
+	"silverwoods_circle_druid": {
+		"weapon_id": "bld_silverwoods_twin_vine_leafblade",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "off_emeraldbough_spirit_bloom_totem",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"copperanvil_tunnel_delver": {
+		"weapon_id": "bld_copperanvil_runic_masterwork_dirk",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "off_copperanvil_deepdelve_miners_lamp",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T2",
+	},
+	"drow_ritual_arcanist": {
+		"weapon_id": "arc_wep_void_obsidian_wand",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "off_drow_abyssal_soul_chalice",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"cinder_cult_ritualist": {
+		"weapon_id": "mra_cult_t2_cinder_ritual_dagger",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "off_drow_abyssal_soul_chalice",
+		"faction": "cinder_abyss_cult",
+		"region": "cinder_abyss",
+		"tier": "T2",
+	},
+}
+
+## Verified armory_v1.json Wave 14C-2 regional exotic martial weapon and flail loadouts.
+const REGIONAL_EXOTIC_MARTIAL_LOADOUTS: Dictionary = {
+	"morningstar_crusader_paladin": {
+		"weapon_id": "wpn_morningstar_sunburst_flail",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "shd_morningstar_suncrest_heater_shield",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"copperanvil_ironbreaker_captain": {
+		"weapon_id": "wpn_copperanvil_runed_war_pick",
+		"combat_set": "2h_hammer",
+		"offhand_weapon_id": "",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"ironthorn_trench_vanguard": {
+		"weapon_id": "wpn_ironthorn_spiked_morningstar",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "rga_frostgate_glacier_tower_shield",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"emerald_bough_gale_dancer": {
+		"weapon_id": "wpn_emerald_moonleaf_war_chakram",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"sunspire_citadel_duelist": {
+		"weapon_id": "wpn_sunspire_gilded_katar_blade",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T3",
+	},
+	"deepwell_rift_warden": {
+		"weapon_id": "wpn_deepwell_amethyst_runeblade",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "",
+		"faction": "deepwell_underdark_cavern",
+		"region": "deepwell_underdark",
+		"tier": "T3",
+	},
+}
+
+## Verified armory_v1.json Wave 15B-3 faction war-horn and rallying battle-standard commander loadouts.
+const REGIONAL_BANNER_COMMANDER_LOADOUTS: Dictionary = {
+	"morningstar_vanguard_herald": {
+		"weapon_id": "std_morningstar_sunburst_warhorn",
+		"combat_set": "",
+		"offhand_weapon_id": "shd_morningstar_suncrest_heater_shield",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"ironthorn_march_horn_blower": {
+		"weapon_id": "std_ironthorn_frost_ram_warhorn",
+		"combat_set": "",
+		"offhand_weapon_id": "rga_frostgate_glacier_tower_shield",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"copperanvil_shieldwall_trumpeter": {
+		"weapon_id": "std_copperanvil_bronze_signal_trumpet",
+		"combat_set": "",
+		"offhand_weapon_id": "shd_copperanvil_riveted_tower_bulwark",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"silverwoods_glade_standard_bearer": {
+		"weapon_id": "std_silverwoods_living_antler_standard",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"sunspire_emirate_captain": {
+		"weapon_id": "std_sunspire_crescent_horse_tail_tugh",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T3",
+	},
+	"greyharbor_flagship_ensign": {
+		"weapon_id": "std_greyharbor_admiralty_ensign_pike",
+		"combat_set": "polearm_spear",
+		"offhand_weapon_id": "",
+		"faction": "kingdom_greyharbor_south",
+		"region": "greyharbor",
+		"tier": "T3",
+	},
+}
+
+## Verified armory_v1.json Wave 16C-3 cultural skirmisher throwing axes and parrying blades.
+const REGIONAL_SKIRMISHER_LOADOUTS: Dictionary = {
+	"ironthorn_frost_skirmisher": {
+		"weapon_id": "skm_ironthorn_frost_francisca_axe",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"silverwoods_glade_shadow": {
+		"weapon_id": "skm_silverwoods_leafguard_sai_blade",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"sunspire_dune_assassin": {
+		"weapon_id": "skm_sunspire_curved_jambiya_dagger",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T3",
+	},
+	"copperanvil_tunnel_ranger": {
+		"weapon_id": "skm_copperanvil_runed_miners_hatchet",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "off_copperanvil_deepdelve_miners_lamp",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"greyharbor_marine_corsair": {
+		"weapon_id": "skm_greyharbor_boarding_parrying_dirk",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"faction": "kingdom_greyharbor_south",
+		"region": "greyharbor",
+		"tier": "T3",
+	},
+	"morningstar_court_duelist": {
+		"weapon_id": "skm_morningstar_sunburst_main_gauche",
+		"combat_set": "dagger_dual",
+		"offhand_weapon_id": "",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+}
+
+## Verified armory_v1.json Wave 16E-4 elemental spell-school grimoire and arcane focus loadouts.
+const REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS: Dictionary = {
+	"cinder_cult_pyromancer": {
+		"weapon_id": "arc_wep_pyroclasm_ember_wand",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "grm_cinder_pyromancy_ember_codex",
+		"spell_school": "fire",
+		"faction": "cinder_abyss_cult",
+		"region": "cinder_abyss",
+		"tier": "T3",
+	},
+	"frostpeak_rime_weaver": {
+		"weapon_id": "arc_wep_glacier_prism_staff",
+		"combat_set": "magic_staff",
+		"offhand_weapon_id": "grm_frostpeak_cryomancy_rime_tome",
+		"spell_school": "frost",
+		"faction": "marches_ironthorn",
+		"region": "frostpeak",
+		"tier": "T3",
+	},
+	"copperanvil_storm_artificer": {
+		"weapon_id": "arc_wep_tempest_copper_coil_staff",
+		"combat_set": "magic_staff",
+		"offhand_weapon_id": "grm_copperanvil_stormcall_coil_folio",
+		"spell_school": "lightning",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"silverwoods_archdruid": {
+		"weapon_id": "arc_wep_emerald_briar_heart_staff",
+		"combat_set": "magic_staff",
+		"offhand_weapon_id": "grm_silverwoods_verdant_bloom_codex",
+		"spell_school": "nature",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"drow_eclipse_arcanist": {
+		"weapon_id": "arc_wep_void_obsidian_wand",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "grm_drow_umbral_eclipse_grimoire",
+		"spell_school": "shadow",
+		"faction": "underdark_drow_enclave",
+		"region": "underdark",
+		"tier": "T3",
+	},
+	"silver_spire_archmage": {
+		"weapon_id": "arc_wep_astral_orrery_scepter",
+		"combat_set": "magic_wand",
+		"offhand_weapon_id": "grm_silver_spire_astral_starchart_folio",
+		"spell_school": "arcane",
+		"faction": "silver_spire_academy",
+		"region": "silver_spire",
+		"tier": "T3",
+	},
+}
+
+## Verified armory_v1.json Wave 17D-4 cultural 1H longswords, sabers, and rapiers loadouts.
+const REGIONAL_SWORD_LOADOUTS: Dictionary = {
+	"morningstar_dawnbreaker_knight": {
+		"weapon_id": "swd_morningstar_dawnbreaker_arming_sword",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "shd_morningstar_suncrest_heater_shield",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"ironthorn_frostbite_warden": {
+		"weapon_id": "swd_ironthorn_frostbite_broadsword",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "rga_frostgate_glacier_tower_shield",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"copperanvil_gladius_legionnaire": {
+		"weapon_id": "swd_copperanvil_runed_shortsword_gladius",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "shd_copperanvil_riveted_tower_bulwark",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T2",
+	},
+	"sunspire_crescent_cavalier": {
+		"weapon_id": "swd_sunspire_crescent_shamshir_saber",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T4",
+	},
+	"silverwoods_moonleaf_duelist": {
+		"weapon_id": "swd_silverwoods_moonleaf_estoc_rapier",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T4",
+	},
+	"greyharbor_admiral_captain": {
+		"weapon_id": "swd_greyharbor_admiral_basket_cutlass",
+		"combat_set": "1h_sword",
+		"offhand_weapon_id": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"faction": "kingdom_greyharbor_south",
+		"region": "greyharbor",
+		"tier": "T3",
+	},
+}
+
+## Verified armory_v1.json Wave 17D-2 cultural 1H maces, warhammers, scepters, and war-clubs loadouts.
+const REGIONAL_MACE_LOADOUTS: Dictionary = {
+	"morningstar_sun_paladin": {
+		"weapon_id": "mce_morningstar_sunburst_flanged_mace",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "shd_morningstar_suncrest_heater_shield",
+		"faction": "kingdom_morningstar",
+		"region": "morningstar",
+		"tier": "T3",
+	},
+	"ironthorn_glacier_warden": {
+		"weapon_id": "mce_ironthorn_glacier_spiked_morningstar",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "rga_frostgate_glacier_tower_shield",
+		"faction": "marches_ironthorn",
+		"region": "ironthorn",
+		"tier": "T3",
+	},
+	"copperanvil_hearth_breaker": {
+		"weapon_id": "mce_copperanvil_runed_forge_warhammer",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "shd_copperanvil_riveted_tower_bulwark",
+		"faction": "commonwealth_copperanvil",
+		"region": "copperanvil",
+		"tier": "T3",
+	},
+	"sunspire_solar_vizier": {
+		"weapon_id": "mce_sunspire_solar_lotus_scepter",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "",
+		"faction": "sunspire_sultanate",
+		"region": "sunspire_desert",
+		"tier": "T4",
+	},
+	"silverwoods_thorn_druid": {
+		"weapon_id": "mce_silverwoods_ironwood_druid_shillelagh",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "off_emeraldbough_spirit_bloom_totem",
+		"faction": "concord_emerald_bough",
+		"region": "silverwoods",
+		"tier": "T3",
+	},
+	"greyharbor_deck_bosun": {
+		"weapon_id": "mce_greyharbor_boarding_belaying_maul",
+		"combat_set": "1h_axe",
+		"offhand_weapon_id": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"faction": "kingdom_greyharbor_south",
+		"region": "greyharbor",
+		"tier": "T2",
+	},
+}
+
+const CAMP_SPECIES_TO_CATALOG: Dictionary = {
+	"goblin_scavenger": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 58.0, "name_zh": "营地拾荒哥布林"},
+	"goblin_lookout": {"entry_id": "cfam_goblin_camp_scavenger", "family_id": "goblin", "archetype": "biped", "max_hp": 68.0, "name_zh": "哥布林瞭望哨"},
+	"goblin_bomber": {"entry_id": "cfam_goblin_elite_hierarchy", "family_id": "goblin", "archetype": "biped", "max_hp": 96.0, "name_zh": "哥布林掷火手"},
+	"goblin_scrap_chief": {"entry_id": "cfam_goblin_elite_hierarchy", "family_id": "goblin", "archetype": "biped", "max_hp": 148.0, "name_zh": "哥布林废铁酋长"},
+	"kobold_scout": {"entry_id": "cfam_kobold_tunnel_scout", "family_id": "kobold", "archetype": "biped", "max_hp": 60.0, "name_zh": "狗头人坑道斥候"},
+	"kobold_sapper": {"entry_id": "cfam_kobold_warren_hierarchy", "family_id": "kobold", "archetype": "biped", "max_hp": 92.0, "name_zh": "狗头人爆破手"},
+	"kobold_shaman": {"entry_id": "cfam_kobold_warren_hierarchy", "family_id": "kobold", "archetype": "biped", "max_hp": 102.0, "name_zh": "狗头人萨满"},
+	"kobold_overseer": {"entry_id": "cfam_kobold_warren_hierarchy", "family_id": "kobold", "archetype": "biped", "max_hp": 156.0, "name_zh": "狗头人督军"},
+	"orc_raider": {"entry_id": "cfam_orc_camp_raider", "family_id": "orc", "archetype": "biped", "max_hp": 108.0, "name_zh": "兽人劫掠者"},
+	"orc_drummer": {"entry_id": "cfam_orc_warband_hierarchy", "family_id": "orc", "archetype": "biped", "max_hp": 135.0, "name_zh": "兽人战鼓手"},
+	"orc_shaman": {"entry_id": "cfam_orc_warband_hierarchy", "family_id": "orc", "archetype": "biped", "max_hp": 128.0, "name_zh": "兽人萨满"},
+	"orc_warchief": {"entry_id": "cfam_orc_warband_hierarchy", "family_id": "orc", "archetype": "biped", "max_hp": 210.0, "name_zh": "兽人战团酋长"},
+	"bandit_ambusher": {"entry_id": "cfam_bandit_base", "family_id": "bandit", "archetype": "biped", "max_hp": 72.0, "name_zh": "伏击劫匪"},
+	"bandit_lookout": {"entry_id": "cfam_bandit_base", "family_id": "bandit", "archetype": "biped", "max_hp": 78.0, "name_zh": "劫匪瞭望哨"},
+	"bandit_sapper": {"entry_id": "cfam_bandit_elite", "family_id": "bandit", "archetype": "biped", "max_hp": 112.0, "name_zh": "劫匪破袭手"},
+	"bandit_captain": {"entry_id": "cfam_bandit_elite", "family_id": "bandit", "archetype": "biped", "max_hp": 165.0, "name_zh": "劫匪头目"},
+	"boarfolk_grunt": {"entry_id": "cfam_boarfolk_base", "family_id": "boarfolk", "archetype": "biped", "max_hp": 88.0, "name_zh": "野猪人战士"},
+	"boarfolk_scout": {"entry_id": "cfam_boarfolk_base", "family_id": "boarfolk", "archetype": "biped", "max_hp": 94.0, "name_zh": "野猪人斥候"},
+	"boarfolk_brute": {"entry_id": "cfam_boarfolk_elite", "family_id": "boarfolk", "archetype": "biped", "max_hp": 142.0, "name_zh": "野猪人重卫"},
+	"boarfolk_shaman": {"entry_id": "cfam_boarfolk_elite", "family_id": "boarfolk", "archetype": "biped", "max_hp": 124.0, "name_zh": "野猪人祭司"},
+	"boarfolk_chief": {"entry_id": "cfam_boarfolk_elite", "family_id": "boarfolk", "archetype": "biped", "max_hp": 188.0, "name_zh": "野猪人族长"},
+	"lizardfolk_stalker": {"entry_id": "cfam_lizardfolk_marsh_stalker", "family_id": "lizardfolk", "archetype": "biped", "max_hp": 86.0, "name_zh": "蜥蜴人潜行者"},
+	"lizardfolk_skirmisher": {"entry_id": "cfam_lizardfolk_marsh_stalker", "family_id": "lizardfolk", "archetype": "biped", "max_hp": 96.0, "name_zh": "蜥蜴人矛兵"},
+	"lizardfolk_shaman": {"entry_id": "cfam_lizardfolk_marsh_hierarchy", "family_id": "lizardfolk", "archetype": "biped", "max_hp": 126.0, "name_zh": "蜥蜴人沼泽祭司"},
+	"lizardfolk_chief": {"entry_id": "cfam_lizardfolk_marsh_hierarchy", "family_id": "lizardfolk", "archetype": "biped", "max_hp": 182.0, "name_zh": "蜥蜴人首领"},
+	"zombie_shambler": {"entry_id": "cfam_zombie_crypt_shambler", "family_id": "skeleton", "archetype": "biped", "max_hp": 74.0, "name_zh": "地穴腐尸"},
+	"skeleton_sentry": {"entry_id": "cfam_skeleton_crypt_warden", "family_id": "skeleton", "archetype": "biped", "max_hp": 84.0, "name_zh": "骸骨墓哨"},
+	"skeleton_warden": {"entry_id": "cfam_skeleton_crypt_warden", "family_id": "skeleton", "archetype": "biped", "max_hp": 132.0, "name_zh": "骸骨守陵卫"},
+	"skeleton_crypt_lord": {"entry_id": "cfam_skeleton_crypt_warden", "family_id": "skeleton", "archetype": "biped", "max_hp": 196.0, "name_zh": "沉墓骸骨领主"},
+	"drow_sentry": {"entry_id": "cfam_vampire_base", "family_id": "vampire", "archetype": "biped", "max_hp": 96.0, "name_zh": "暗精灵哨兵"},
+	"drow_scout": {"entry_id": "cfam_vampire_base", "family_id": "vampire", "archetype": "biped", "max_hp": 102.0, "name_zh": "暗精灵暗哨"},
+	"drow_assassin": {"entry_id": "cfam_vampire_elite", "family_id": "vampire", "archetype": "biped", "max_hp": 144.0, "name_zh": "暗精灵刺客"},
+	"drow_weaver": {"entry_id": "cfam_vampire_elite", "family_id": "vampire", "archetype": "biped", "max_hp": 138.0, "name_zh": "暗精灵蛛语师"},
+	"drow_matron_captain": {"entry_id": "cfam_vampire_elite", "family_id": "vampire", "archetype": "biped", "max_hp": 212.0, "name_zh": "暗精灵守望队长"},
+	"tundra_wolf": {"entry_id": "cfam_wolf_grey_pack", "family_id": "wolf", "archetype": "quadruped", "max_hp": 72.0, "name_zh": "冻原狼"},
+	"grey_wolf": {"entry_id": "cfam_wolf_grey_pack", "family_id": "wolf", "archetype": "quadruped", "max_hp": 68.0, "name_zh": "荒野灰狼"},
+	"frost_wolf_alpha": {"entry_id": "cfam_wolf_grey_pack", "family_id": "wolf", "archetype": "quadruped", "max_hp": 145.0, "name_zh": "霜骨狼王"},
+	"venomsilk_spider": {"entry_id": "cfam_spider_cave_weaver", "family_id": "spider", "archetype": "crustacean_arachnid", "max_hp": 74.0, "name_zh": "毒丝洞蛛"},
+	"biolume_spider": {"entry_id": "cfam_spider_cave_weaver", "family_id": "spider", "archetype": "crustacean_arachnid", "max_hp": 96.0, "name_zh": "荧光织网蛛"},
+	"brood_widow": {"entry_id": "cfam_spider_cave_weaver", "family_id": "spider", "archetype": "crustacean_arachnid", "max_hp": 158.0, "name_zh": "巢穴毒寡妇"},
+	"crag_troll": {"entry_id": "cfam_troll_base", "family_id": "troll", "archetype": "biped", "max_hp": 152.0, "name_zh": "岩隙巨魔"},
+	"ogre_brute": {"entry_id": "cfam_ogre_crag_brute", "family_id": "ogre", "archetype": "biped", "max_hp": 178.0, "name_zh": "岩坡食人魔"},
+	"slag_troll_chief": {"entry_id": "cfam_troll_elite", "family_id": "troll", "archetype": "biped", "max_hp": 236.0, "name_zh": "熔渣巨魔酋长"},
+}
+
+const BIOME_DANGER_BASELINES: Dictionary = {
+	"coastal_bay": 1,
+	"wildflower_meadow": 1,
+	"alluvial": 1,
+	"whispering_forest": 2,
+	"marsh_fen": 2,
+	"mist_marsh": 2,
+	"windward_meadows": 2,
+	"eastmere_lowlands": 2,
+	"silverwoods": 2,
+	"eastmere_woods": 2,
+	"highland_steppe": 3,
+	"wind_grassland": 3,
+	"windscar_prairie": 3,
+	"terracotta_canyon": 3,
+	"red_mesa": 3,
+	"copper_uplands": 3,
+	"basalt_gorge": 4,
+	"alpine_snowpeak": 4,
+	"snow_divide": 4,
+	"white_horn_foothills": 4,
+	"white_horn_range": 5,
+	"deepwell": 5,
+	"deepwell_subterranean": 5,
+}
+
+static var _danger_tier_weights_loaded: bool = false
+static var _danger_tier_weights_cache: Dictionary = {}
+
+
+## All 13 continental biome belts from world_atlas_v1.json plus coastal Freeport bay.
+const BIOME_BELT_SPECS: Array[Dictionary] = [
+	{"id": "red_mesa", "name_zh": "赤岩台地", "biome_id": "terracotta_canyon", "center": Vector3(-3862.0, 108.0, -1465.0), "width_m": 1400.0},
+	{"id": "wind_grassland", "name_zh": "苍风高原", "biome_id": "highland_steppe", "center": Vector3(-3797.0, 118.0, -2787.0), "width_m": 1530.0},
+	{"id": "snow_divide", "name_zh": "霜脊雪线", "biome_id": "alpine_snowpeak", "center": Vector3(-198.0, 202.0, -4752.0), "width_m": 1590.0},
+	{"id": "silverwoods", "name_zh": "银镜林海", "biome_id": "whispering_forest", "center": Vector3(3558.0, 48.0, -2242.0), "width_m": 1600.0},
+	{"id": "mist_marsh", "name_zh": "迷雾草泽", "biome_id": "marsh_fen", "center": Vector3(1797.0, 14.0, -103.0), "width_m": 660.0},
+	{"id": "alluvial", "name_zh": "晨辉平原", "biome_id": "wildflower_meadow", "center": Vector3(3387.0, 18.0, 630.0), "width_m": 1470.0},
+	{"id": "windward_meadows", "name_zh": "迎风草甸", "biome_id": "wildflower_meadow", "center": Vector3(-1750.0, 34.0, -637.0), "width_m": 990.0},
+	{"id": "copper_uplands", "name_zh": "铜泉丘陵", "biome_id": "terracotta_canyon", "center": Vector3(-6932.0, 138.0, -3246.0), "width_m": 2050.0},
+	{"id": "windscar_prairie", "name_zh": "风痕草原", "biome_id": "highland_steppe", "center": Vector3(-7262.0, 132.0, -4505.0), "width_m": 2350.0},
+	{"id": "white_horn_foothills", "name_zh": "白角山麓", "biome_id": "highland_steppe", "center": Vector3(-3396.0, 194.0, -8206.0), "width_m": 2060.0},
+	{"id": "white_horn_range", "name_zh": "白角群峰", "biome_id": "alpine_snowpeak", "center": Vector3(-1396.0, 248.0, -8342.0), "width_m": 2250.0},
+	{"id": "eastmere_woods", "name_zh": "东丘林地", "biome_id": "whispering_forest", "center": Vector3(7136.0, 108.0, -3152.0), "width_m": 2240.0},
+	{"id": "eastmere_lowlands", "name_zh": "东丘草谷", "biome_id": "wildflower_meadow", "center": Vector3(7512.0, 62.0, -1548.0), "width_m": 1880.0},
+]
+
+## Curated biome ecology pools backed by verified entries from full_catalog_registry.json
+## (including first-class cfam_crow_base and cfam_wind_sprite_base families).
+const BIOME_ECOLOGY_POOLS: Dictionary = {
+	"coastal_bay": [
+		{"entry_id": "cfam_crow_base", "name_zh": "港湾乌鸦", "family_id": "crow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 24.0},
+		{"entry_id": "c10_amb_reef_white_seagull", "name_zh": "礁岸白鸥", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "c10_amb_beach_sand_crabs", "name_zh": "沙滩沙蟹", "family_id": "crab", "clade": "herbivore", "archetype": "crustacean_arachnid", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 22.0},
+		{"entry_id": "c10_amb_redclaw_fiddler_crab", "name_zh": "红钳招潮蟹", "family_id": "crab", "clade": "herbivore", "archetype": "crustacean_arachnid", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 22.0},
+		{"entry_id": "c2_pet_harbor_river_otter", "name_zh": "港湾河獭", "family_id": "otter", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 36.0},
+		{"entry_id": "c4_gh_pet_harbor_scarlet_macaw", "name_zh": "灰港绯红鹦鹉", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 26.0},
+		{"entry_id": "c11_mhb_mon_coral_thornback_turtle", "name_zh": "珊瑚棘背海龟", "family_id": "tortoise", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Tank", "max_hp": 115.0},
+		{"entry_id": "c11_mhb_mon_saltcrust_waterjet_beast", "name_zh": "盐壳水喷兽", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Mage", "max_hp": 95.0},
+		{"entry_id": "c11_mhb_mon_sawclaw_reef_giantcrab", "name_zh": "锯螯巨礁蟹", "family_id": "crab", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 145.0},
+		{"entry_id": "c11_mhb_mon_voltfin_tiger_landshark", "name_zh": "电鳍虎纹陆鲨", "family_id": "shark", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 165.0},
+		{"entry_id": "c7_apex_coralback_seaturtle", "name_zh": "珊背沧海巨龟", "family_id": "tortoise", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 290.0},
+	],
+	"wildflower_meadow": [
+		{"entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Fodder", "role": "Warrior", "max_hp": 42.0},
+		{"entry_id": "c2_fauna_meadow_grey_hare", "name_zh": "草甸灰兔", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_blossom_butterflies", "name_zh": "花甸彩蝶", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 12.0},
+		{"entry_id": "c10_amb_meadow_hedgehog", "name_zh": "草甸刺猬", "family_id": "hedgehog", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 24.0},
+		{"entry_id": "c10_amb_ridge_tree_sparrows", "name_zh": "田埂麻雀", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c10_amb_riverbend_white_goose", "name_zh": "河湾白鹅", "family_id": "goose", "clade": "herbivore", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Warrior", "max_hp": 28.0},
+		{"entry_id": "c2_pet_border_shepherd_dog", "name_zh": "牧场边牧犬", "family_id": "wolf", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Warrior", "max_hp": 52.0},
+		{"entry_id": "c8_rnch_holstein_dairy_cow", "name_zh": "黑白乳牛", "family_id": "cattle", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 80.0},
+		{"entry_id": "c5_pet_clover_lop_rabbit", "name_zh": "三叶垂耳兔", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "cfam_crow_base", "name_zh": "商道乌鸦", "family_id": "crow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 28.0},
+		{"entry_id": "cfam_bandit_base", "name_zh": "草道劫匪", "family_id": "goblin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 72.0},
+		{"entry_id": "cfam_bandit_elite", "name_zh": "草道劫匪头目", "family_id": "goblin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "is_commander": true, "max_hp": 125.0},
+		{"entry_id": "cfam_boarfolk_base", "name_zh": "棘牙野猪战士", "family_id": "boarfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Tank", "max_hp": 88.0},
+		{"entry_id": "cfam_wolf_grey_pack", "name_zh": "草原灰狼", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 68.0},
+		{"entry_id": "c6_mhe_redhorn_aurochs", "name_zh": "赤角原牛", "family_id": "cattle", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 175.0},
+	],
+	"whispering_forest": [
+		{"entry_id": "cfam_wind_sprite_base", "name_zh": "林间风精灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "rank": "Normal", "role": "Mage", "max_hp": 54.0},
+		{"entry_id": "c2_fauna_forest_sika_deer", "name_zh": "林间梅花鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Ranger", "max_hp": 48.0},
+		{"entry_id": "c4_eb_pet_emerald_glade_fawn", "name_zh": "翠林幼鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 30.0},
+		{"entry_id": "c3_eb_fauna_silver_crest_songbird", "name_zh": "银冠鸣鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 16.0},
+		{"entry_id": "c10_amb_hollow_woodpecker", "name_zh": "古木啄木鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c10_amb_nightwood_fireflies", "name_zh": "夜林萤火虫", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "nocturnal": true, "rank": "Fodder", "role": "Mage", "max_hp": 14.0},
+		{"entry_id": "c10_amb_redtail_squirrel", "name_zh": "红尾松鼠", "family_id": "squirrel", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "c10_amb_striped_leopard_cat", "name_zh": "林纹豹猫", "family_id": "fox", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 46.0},
+		{"entry_id": "cfam_dryad_base", "name_zh": "林海树精", "family_id": "dryad", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Healer", "max_hp": 84.0},
+		{"entry_id": "cfam_treant_base", "name_zh": "古柏树人", "family_id": "treant", "clade": "apex", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 185.0},
+		{"entry_id": "cfam_werewolf_base", "name_zh": "幽林狼人", "family_id": "werewolf", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Assassin", "max_hp": 135.0},
+		{"entry_id": "cfam_spider_cave_weaver", "name_zh": "织网毒蛛", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 74.0},
+		{"entry_id": "c11_mhb_mon_ironmane_splitwood_boar", "name_zh": "铁鬃裂木野猪", "family_id": "boarfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 112.0},
+		{"entry_id": "c11_mhb_mon_mossback_maul_bear", "name_zh": "苔背裂爪熊", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 175.0},
+		{"entry_id": "c6_mhe_shadow_strigibear", "name_zh": "暗影枭熊", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Warrior", "max_hp": 195.0},
+		{"entry_id": "c8_end_thunderhoof_violetstag", "name_zh": "雷蹄紫鹿王", "family_id": "deer", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 280.0},
+	],
+	"marsh_fen": [
+		{"entry_id": "c10_amb_lotus_pond_frogs", "name_zh": "莲池青蛙", "family_id": "frog", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 16.0},
+		{"entry_id": "c10_amb_reed_green_mallard", "name_zh": "芦苇绿头鸭", "family_id": "goose", "clade": "avian", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_shoal_white_egret", "name_zh": "浅滩白鹭", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 24.0},
+		{"entry_id": "c5_fau_wetland_grey_crane", "name_zh": "湿地灰鹤", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 38.0},
+		{"entry_id": "c2_pet_mistfen_mossback_terrapin", "name_zh": "雾泽苔背龟", "family_id": "tortoise", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 45.0},
+		{"entry_id": "cfam_lizardfolk_marsh_stalker", "name_zh": "沼鳞潜行蜥蜴人", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 86.0},
+		{"entry_id": "cfam_lizardfolk_marsh_hierarchy", "name_zh": "沼泽蜥蜴人首领", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "is_commander": true, "max_hp": 148.0},
+		{"entry_id": "cfam_slime_mire_gel", "name_zh": "泥沼凝胶史莱姆", "family_id": "slime", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "hostile", "rank": "Fodder", "role": "Healer", "max_hp": 65.0},
+		{"entry_id": "cfam_man_eating_plant_base", "name_zh": "沼泽食人花", "family_id": "plant", "clade": "pack_hostile", "archetype": "serpentine", "disposition": "hostile", "rank": "Normal", "role": "Mage", "max_hp": 96.0},
+		{"entry_id": "c4_mf_mon_lantern_spore_mire_toad", "name_zh": "灯孢泥沼巨蟾", "family_id": "frog", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Tank", "max_hp": 142.0},
+		{"entry_id": "c11_mhb_mon_miasma_bonespike_newt", "name_zh": "瘴气骨棘蝾螈", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 92.0},
+		{"entry_id": "c11_mhb_mon_mistwood_mimic_mantis", "name_zh": "雾林拟态螳螂", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 124.0},
+		{"entry_id": "c6_mhe_mire_king_crab", "name_zh": "沼泽巨螯蟹王", "family_id": "crab", "clade": "apex", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 188.0},
+		{"entry_id": "c8_end_blackmire_polyboa", "name_zh": "黑沼多头巨蟒", "family_id": "drake", "clade": "apex", "archetype": "serpentine", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 275.0},
+	],
+	"terracotta_canyon": [
+		{"entry_id": "c10_amb_redrock_sun_lizard", "name_zh": "赤岩晒日蜥", "family_id": "lizardfolk", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_gobi_longleg_jerboa", "name_zh": "戈壁长腿跳鼠", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c10_amb_dune_fennec_fox", "name_zh": "沙丘耳廓狐", "family_id": "fox", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank": "Fodder", "role": "Ranger", "max_hp": 32.0},
+		{"entry_id": "c4_sk_fauna_bactrian_wool_camel", "name_zh": "双峰毛驼", "family_id": "horse", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 92.0},
+		{"entry_id": "c2_pet_copperanvil_mine_badger", "name_zh": "铜砧矿獾", "family_id": "fox", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 48.0},
+		{"entry_id": "cfam_antfolk_base", "name_zh": "赤岩蚁人矿工", "family_id": "kobold", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 78.0},
+		{"entry_id": "cfam_kobold_tunnel_scout", "name_zh": "矿道狗头人斥候", "family_id": "kobold", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Fodder", "role": "Ranger", "max_hp": 58.0},
+		{"entry_id": "cfam_orc_camp_raider", "name_zh": "赤崖兽人劫掠者", "family_id": "orc", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 108.0},
+		{"entry_id": "cfam_orc_warband_hierarchy", "name_zh": "铁牙兽人酋长", "family_id": "orc", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "is_commander": true, "max_hp": 172.0},
+		{"entry_id": "cfam_harpy_base", "name_zh": "岩崖鹰身女妖", "family_id": "harpy", "clade": "avian", "archetype": "avian_winged", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 84.0},
+		{"entry_id": "cfam_dragonkin_base", "name_zh": "赤岩龙裔护卫", "family_id": "dragonkin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 160.0},
+		{"entry_id": "c11_mhb_mon_ashthroat_firejet_salamander", "name_zh": "灰喉喷火蝾螈", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Mage", "max_hp": 136.0},
+		{"entry_id": "c11_mhb_mon_sanddive_sickle_scorpion", "name_zh": "潜沙镰尾蝎", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 102.0},
+		{"entry_id": "c6_mhe_goldhorn_sandwyrm", "name_zh": "金角沙虫", "family_id": "drake", "clade": "apex", "archetype": "serpentine", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 210.0},
+		{"entry_id": "c7_apex_goldplate_scorpking", "name_zh": "金甲巨蝎王", "family_id": "spider", "clade": "apex", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 285.0},
+	],
+	"highland_steppe": [
+		{"entry_id": "cfam_wind_sprite_base", "name_zh": "苍风草原风精灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "rank": "Normal", "role": "Mage", "max_hp": 58.0},
+		{"entry_id": "c3_sk_fauna_steppe_wild_mustang", "name_zh": "草原野马", "family_id": "horse", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Ranger", "max_hp": 74.0},
+		{"entry_id": "c10_amb_slope_little_marmot", "name_zh": "坡地土拨鼠", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
+		{"entry_id": "c10_amb_cliff_grey_rockdove", "name_zh": "崖壁灰岩鸽", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
+		{"entry_id": "c5_fau_cliff_mountain_goat", "name_zh": "峭壁岩羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Warrior", "max_hp": 54.0},
+		{"entry_id": "c2_pet_steppe_redtail_falcon", "name_zh": "草原红尾隼", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Assassin", "max_hp": 36.0},
+		{"entry_id": "c6_mnt_highland_pack_yak", "name_zh": "高原驮牦牛", "family_id": "cattle", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 96.0},
+		{"entry_id": "cfam_griffin_base", "name_zh": "高崖狮鹫", "family_id": "griffin", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 168.0},
+		{"entry_id": "cfam_goatman_base", "name_zh": "高原羊头怪", "family_id": "goatman", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 92.0},
+		{"entry_id": "cfam_ogre_crag_brute", "name_zh": "岩坡食人魔蛮兵", "family_id": "ogre", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 178.0},
+		{"entry_id": "c11_mhb_mon_crimsonmane_crag_lion", "name_zh": "赤鬃崖狮", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 144.0},
+		{"entry_id": "c11_mhb_mon_ironplume_strike_eagle", "name_zh": "铁羽猛击雕", "family_id": "harpy", "clade": "avian", "archetype": "avian_winged", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 96.0},
+		{"entry_id": "c11_mhb_mon_windblade_horned_drake", "name_zh": "风刃角龙", "family_id": "drake", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 192.0},
+		{"entry_id": "c6_mhe_thunder_mane_lion", "name_zh": "雷鬃雄狮", "family_id": "wolf", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 182.0},
+		{"entry_id": "c8_end_silvercrest_galehawk", "name_zh": "银冠疾风巨鹰", "family_id": "harpy", "clade": "apex", "archetype": "avian_winged", "disposition": "hostile", "rank": "Boss", "role": "Assassin", "max_hp": 265.0},
+	],
+	"alpine_snowpeak": [
+		{"entry_id": "c10_amb_alpine_bighorn_sheep", "name_zh": "高山大角羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Tank", "max_hp": 58.0},
+		{"entry_id": "c10_amb_snowfield_ptarmigan", "name_zh": "雪原雷鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
+		{"entry_id": "c10_amb_tundra_snowy_owl", "name_zh": "冻原雪鸮", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "nocturnal": true, "rank": "Normal", "role": "Ranger", "max_hp": 34.0},
+		{"entry_id": "c2_fauna_tundra_antler_elk", "name_zh": "雪原巨角驯鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Warrior", "max_hp": 76.0},
+		{"entry_id": "c2_pet_frost_husky_sled_dog", "name_zh": "霜地雪橇犬", "family_id": "wolf", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Warrior", "max_hp": 56.0},
+		{"entry_id": "cfam_snow_leopard_base", "name_zh": "雪脊霜豹", "family_id": "snow_leopard", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 96.0},
+		{"entry_id": "cfam_ice_elemental_base", "name_zh": "寒冰元素灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "hostile", "rank": "Elite", "role": "Mage", "max_hp": 138.0},
+		{"entry_id": "cfam_troll_elite", "name_zh": "霜关巨魔长老", "family_id": "troll", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "is_commander": true, "max_hp": 188.0},
+		{"entry_id": "c4_it_mon_rimehide_crag_wendigo_brute", "name_zh": "霜皮岩隙温迪戈", "family_id": "ogre", "clade": "apex", "archetype": "biped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Warrior", "max_hp": 205.0},
+		{"entry_id": "c11_mhb_mon_frostfang_tundra_wolf", "name_zh": "霜牙冻原狼", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 102.0},
+		{"entry_id": "c11_mhb_mon_chillcrest_white_ape", "name_zh": "寒冠白雪巨猿", "family_id": "bear", "clade": "apex", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 190.0},
+		{"entry_id": "c7_apex_avalanche_sabertooth", "name_zh": "雪崩剑齿虎", "family_id": "snow_leopard", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Assassin", "max_hp": 270.0},
+		{"entry_id": "c7_apex_frostwing_icedrake", "name_zh": "霜翼冰龙", "family_id": "drake", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 310.0},
+		{"entry_id": "c7_apex_icecrown_mammoth", "name_zh": "冰冠猛犸", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 340.0},
+	],
 }
 
 ## Deprecated legacy single-garment lookup kept only for backwards metadata queries;
@@ -191,6 +1097,10 @@ var _runtime_cmd_seq: int = 0
 var _sim_clock: float = 0.0
 var _dignity_blocks_total: int = 0
 var _population: NpcPopulation = null
+var _rust_npc_agent: Node = null # untyped SeedNpcAgentNode (zero static GDExt type)
+var _rust_npc_agent_backend: String = "gdscript_fallback"
+var _streamed_biome_creatures: Dictionary = {} # creature_id -> Dictionary{belt_id, biome_id, spawn_pos}
+var _biome_stream_budget_by_tier: Dictionary = {"Low": 12, "Medium": 18, "High": 24, "Ultra": 36}
 
 
 func _exit_tree() -> void:
@@ -419,6 +1329,13 @@ func spawn_npc_crowd(
 
 func clear_actors() -> void:
 	clear_npc_population()
+	clear_streamed_biome_creatures()
+	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		if _rust_npc_agent.get_parent() == self:
+			remove_child(_rust_npc_agent)
+		_rust_npc_agent.free()
+	_rust_npc_agent = null
+	_rust_npc_agent_backend = "gdscript_fallback"
 	if _appearance_presenter != null:
 		_appearance_presenter.teardown_all()
 	for root_node: Node3D in [_npcs_root, _creatures_root]:
@@ -513,16 +1430,18 @@ func classify_creature_clade(c: Dictionary) -> String:
 	var eid: String = str(c.get("entry_id", "")).strip_edges().to_lower()
 	var sp: String = str(c.get("species_id", fam)).strip_edges().to_lower()
 	var combined: String = "%s %s %s" % [fam, sp, eid]
-	if combined.contains("golem") or combined.contains("construct") or combined.contains("automaton"):
+	if combined.contains("golem") or combined.contains("construct") or combined.contains("automaton") or combined.contains("colossus") or combined.contains("gargoyle"):
 		return "construct"
-	if combined.contains("frilldrake") or combined.contains("drake") or combined.contains("dragon") or combined.contains("bear") or combined.contains("mossback"):
+	if combined.contains("wind_sprite") or combined.contains("sprite") or combined.contains("elemental") or combined.contains("ghost") or combined.contains("medusa") or combined.contains("firefl"):
+		return "ethereal"
+	if combined.contains("frilldrake") or combined.contains("drake") or combined.contains("dragon") or combined.contains("wyvern") or combined.contains("bear") or combined.contains("mossback") or combined.contains("mammoth") or combined.contains("sabertooth") or combined.contains("tyrant") or combined.contains("behemoth") or combined.contains("chimera") or combined.contains("hydra") or combined.contains("wendigo") or combined.contains("griffin") or combined.contains("treant") or combined.contains("scorpking") or combined.contains("sandwyrm"):
 		return "apex"
-	if combined.contains("deer") or combined.contains("fawn") or combined.contains("hare") or combined.contains("rabbit") or combined.contains("goose") or combined.contains("sheep") or combined.contains("horse"):
-		return "herbivore"
-	if combined.contains("wolf") or combined.contains("goblin") or combined.contains("lizardfolk") or combined.contains("dragonkin") or combined.contains("boarfolk") or combined.contains("hobgoblin") or combined.contains("fox") or combined.contains("slime"):
-		return "pack_hostile"
-	if combined.contains("crow") or combined.contains("dove") or combined.contains("swallow") or combined.contains("sparrow"):
+	if combined.contains("crow") or combined.contains("dove") or combined.contains("swallow") or combined.contains("sparrow") or combined.contains("seagull") or combined.contains("egret") or combined.contains("crane") or combined.contains("owl") or combined.contains("ptarmigan") or combined.contains("woodpecker") or combined.contains("songbird") or combined.contains("macaw") or combined.contains("falcon") or combined.contains("harpy") or combined.contains("hawk") or combined.contains("eagle") or combined.contains("vulture"):
 		return "avian"
+	if combined.contains("deer") or combined.contains("fawn") or combined.contains("elk") or combined.contains("hare") or combined.contains("rabbit") or combined.contains("goose") or combined.contains("sheep") or combined.contains("goat") or combined.contains("horse") or combined.contains("mustang") or combined.contains("camel") or combined.contains("cattle") or combined.contains("cow") or combined.contains("ox") or combined.contains("yak") or combined.contains("marmot") or combined.contains("hedgehog") or combined.contains("squirrel") or combined.contains("otter") or combined.contains("terrapin") or combined.contains("butterfl"):
+		return "herbivore"
+	if combined.contains("wolf") or combined.contains("goblin") or combined.contains("lizardfolk") or combined.contains("dragonkin") or combined.contains("boarfolk") or combined.contains("hobgoblin") or combined.contains("fox") or combined.contains("slime") or combined.contains("kobold") or combined.contains("orc") or combined.contains("antfolk") or combined.contains("goatman") or combined.contains("bandit") or combined.contains("ogre") or combined.contains("troll") or combined.contains("werewolf") or combined.contains("spider") or combined.contains("scorpion") or combined.contains("mantis") or combined.contains("dryad") or combined.contains("leopard") or combined.contains("lion"):
+		return "pack_hostile"
 	return "pack_hostile" if str(c.get("disposition", "passive")) == "hostile" else "herbivore"
 
 
@@ -550,7 +1469,9 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 		c["dignity_blocked_count"] = int(c.get("dignity_blocked_count", 0)) + 1
 		var fallback_state: String = "wing_mantle" if (combined.contains("drake") or combined.contains("dragon")) else (
 			"hydraulic_brace" if clade == "construct" else (
-				"territorial_roar" if clade == "apex" else "ear_flick_alert"
+				"hover_drift" if clade == "ethereal" else (
+					"territorial_roar" if clade == "apex" else "ear_flick_alert"
+				)
 			)
 		)
 		var fb_cue: Dictionary = resolve_emergent_animator_cue(c, fallback_state)
@@ -574,21 +1495,27 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 
 	# Species-appropriate emergent primitive refinement
 	match norm:
-		"graze":
+		"graze", "forage", "drink":
 			if combined.contains("goose") or clade == "avian":
 				prim = "peck"
+			elif clade == "ethereal":
+				prim = "idle"
 			else:
 				prim = "graze"
 		"ear_flick_alert":
-			if combined.contains("goose") or clade == "avian":
+			if combined.contains("goose") or clade == "avian" or clade == "ethereal":
 				prim = "listen"
 			else:
 				prim = "grazing_alert"
 		"stotting_flee":
 			prim = "stotting_flee"
-		"fire_huddle":
+		"fire_huddle", "gather_by_fire", "warm_self", "seek_shelter_rain":
 			prim = "huddle"
-		"sniff":
+		"groom_shake_water":
+			prim = "preen" if clade == "avian" else "idle"
+		"hover_drift":
+			prim = "idle"
+		"sniff", "sniff_loot":
 			prim = "sniff"
 		"wing_mantle":
 			if combined.contains("drake") or combined.contains("dragon") or str(c.get("archetype", "")) == "avian_winged":
@@ -635,6 +1562,1057 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 		"habit": habit,
 		"clade": clade,
 	}
+
+
+# ==============================================================================
+# Rust SeedNpcAgentNode Ecology Utility Planner & 13-Biome Wildlife Streamer
+# ==============================================================================
+
+func ensure_rust_npc_agent() -> Node:
+	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
+		return _rust_npc_agent
+	if ClassDB.class_exists(&"SeedNpcAgentNode") and ClassDB.can_instantiate(&"SeedNpcAgentNode"):
+		var inst: Variant = ClassDB.instantiate(&"SeedNpcAgentNode")
+		if inst is Node:
+			_rust_npc_agent = inst as Node
+			_rust_npc_agent.name = "SeedNpcAgentNode"
+			add_child(_rust_npc_agent)
+			_rust_npc_agent_backend = "SeedNpcAgentNode"
+			if _runtime_node != null and is_instance_valid(_runtime_node) and _rust_npc_agent.has_method("bind_runtime_epoch"):
+				var ep: int = int(_runtime_node.call("get_epoch")) if _runtime_node.has_method("get_epoch") else 1
+				var rv: int = int(_runtime_node.call("get_revision")) if _runtime_node.has_method("get_revision") else 0
+				_rust_npc_agent.call("bind_runtime_epoch", ep, rv)
+			return _rust_npc_agent
+	_rust_npc_agent_backend = "gdscript_fallback"
+	return null
+
+
+func get_rust_npc_agent_backend() -> String:
+	ensure_rust_npc_agent()
+	return _rust_npc_agent_backend
+
+
+static func _camel_to_snake_intent(raw_intent: String) -> String:
+	var s: String = raw_intent.strip_edges()
+	if s.is_empty():
+		return "patrol"
+	if s.contains("_") or s == s.to_lower():
+		return s.to_lower()
+	var out: String = ""
+	for i: int in range(s.length()):
+		var ch: String = s.substr(i, 1)
+		var lower_ch: String = ch.to_lower()
+		if ch != lower_ch and i > 0:
+			out += "_"
+		out += lower_ch
+	return out
+
+
+func evaluate_ecology_planner(c: Dictionary, env_ctx: Dictionary = {}) -> Dictionary:
+	var cid: String = str(c.get("id", "actor_0"))
+	var fam: String = str(c.get("family_id", "wolf"))
+	var clade: String = classify_creature_clade(c)
+	var prof: Dictionary = CLADE_PERSONALITY_PROFILES.get(clade, CLADE_PERSONALITY_PROFILES["pack_hostile"]) as Dictionary
+	var hour_val: float = fposmod(float(env_ctx.get("hour", 12.0)), 24.0)
+	var day_phase01: float = clampf(hour_val / 24.0, 0.0, 1.0)
+	var weather_s: String = str(env_ctx.get("weather", "clear")).strip_edges().to_lower()
+	var is_raining: bool = bool(env_ctx.get("is_raining", weather_s in ["rain", "storm", "ash_storm", "snow"]))
+	var nearby_fire: bool = bool(env_ctx.get("nearby_fire", false))
+	var tick_val: int = int(env_ctx.get("tick", int(round(_sim_clock * 20.0))))
+	var seed_off: int = int(c.get("seed", 1))
+	var hunger01: float = clampf(float(env_ctx.get("hunger01", 0.28 + 0.36 * (0.5 + 0.5 * sin(_sim_clock * 0.15 + float(seed_off))))), 0.0, 1.0)
+	var thirst01: float = clampf(float(env_ctx.get("thirst01", 0.22 + 0.28 * (0.5 + 0.5 * cos(_sim_clock * 0.11 + float(seed_off))))), 0.0, 1.0)
+	var threat01: float = clampf(float(env_ctx.get("threat01", 0.0)), 0.0, 1.0)
+	var nocturnal: bool = bool(c.get("nocturnal", false))
+	var is_daytime: bool = hour_val >= 6.0 and hour_val < 20.0
+
+	var agent: Node = ensure_rust_npc_agent()
+	var intent_snake: String = "patrol"
+	var score: float = 0.0
+	var reason_tags: Array = []
+	var action_cue: Dictionary = {}
+	var backend: String = "gdscript_fallback"
+
+	if agent != null and agent.has_method("configure_agent") and agent.has_method("decide_ecology_json"):
+		agent.call(
+			"configure_agent",
+			cid,
+			fam,
+			float(prof["aggression"]),
+			float(prof["curiosity"]),
+			float(prof["sociability"]),
+			float(prof["intelligence"])
+		)
+		var dec_raw: String = str(agent.call(
+			"decide_ecology_json",
+			tick_val,
+			day_phase01,
+			is_raining,
+			nearby_fire,
+			hunger01,
+			thirst01,
+			threat01
+		))
+		var dec_parsed: Variant = JSON.parse_string(dec_raw)
+		if dec_parsed is Dictionary and not (dec_parsed as Dictionary).is_empty():
+			var d: Dictionary = dec_parsed as Dictionary
+			intent_snake = _camel_to_snake_intent(str(d.get("intent", "Patrol")))
+			score = float(d.get("score", 0.0))
+			if d.get("reason_tags", null) is Array:
+				reason_tags = (d["reason_tags"] as Array).duplicate()
+			backend = "SeedNpcAgentNode"
+			if agent.has_method("resolve_action_cue_json"):
+				var cue_raw: String = str(agent.call("resolve_action_cue_json", intent_snake, seed_off))
+				var cue_parsed: Variant = JSON.parse_string(cue_raw)
+				if cue_parsed is Dictionary:
+					action_cue = cue_parsed as Dictionary
+
+	if backend != "SeedNpcAgentNode":
+		# Minimal pure-GDScript headless fallback when native SeedNpcAgentNode is unloaded.
+		if threat01 >= 0.50 or (nearby_fire and bool(prof.get("fire_fearing", false))):
+			intent_snake = "flee"
+			score = 0.90
+		elif is_raining and not bool(prof.get("aquatic", false)):
+			intent_snake = "seek_shelter_rain"
+			score = 0.85
+			reason_tags.append("rain")
+		elif hunger01 >= 0.65:
+			intent_snake = "forage"
+			score = 0.65
+		else:
+			intent_snake = "patrol"
+			score = 0.45
+
+	var mapped_state: String = intent_snake
+	match intent_snake:
+		"flee":
+			mapped_state = "stotting_flee" if clade == "herbivore" else ("hover_drift" if clade == "ethereal" else "patrol")
+		"sound_alarm_howl":
+			mapped_state = "territorial_roar" if clade == "apex" else ("hydraulic_brace" if clade == "construct" else "horn_howl_alert")
+		"gather_by_fire", "warm_self":
+			mapped_state = "fire_huddle" if clade != "herbivore" and clade != "construct" else ("core_hum_idle" if clade == "construct" else "ear_flick_alert")
+		"forage", "drink":
+			mapped_state = "graze" if clade == "herbivore" or clade == "avian" else ("core_hum_idle" if clade == "construct" else "sniff")
+		"seek_shelter_rain":
+			mapped_state = "core_hum_idle" if clade == "construct" else "seek_shelter_rain"
+
+	var cue: Dictionary = resolve_emergent_animator_cue(c, mapped_state)
+	var decision: Dictionary = {
+		"ok": true,
+		"actor_id": cid,
+		"clade": clade,
+		"backend": backend,
+		"intent": intent_snake,
+		"mapped_state": str(cue["emergent_state"]),
+		"primitive": str(cue["primitive"]),
+		"habit": str(cue["habit"]),
+		"score": score,
+		"reason_tags": reason_tags,
+		"action_cue": action_cue,
+		"dignity_rejected": bool(cue.get("dignity_rejected", false)),
+	}
+	c["last_ecology_decision"] = decision
+	c["ecology_planner_backend"] = backend
+	return decision
+
+
+func resolve_species_doctrine_id(c: Dictionary) -> String:
+	var agent: Node = ensure_rust_npc_agent()
+	for key: String in ["species_doctrine_id", "entry_id", "species_id", "family_id"]:
+		var raw: String = str(c.get(key, "")).strip_edges().to_lower()
+		if raw.is_empty():
+			continue
+		if agent != null and agent.has_method("resolve_species_doctrine_id"):
+			var resolved: String = str(agent.call("resolve_species_doctrine_id", raw))
+			if not resolved.is_empty():
+				return resolved
+		else:
+			return raw
+	return ""
+
+
+func get_species_ai_doctrine(c_or_id: Variant) -> Dictionary:
+	var key: String = ""
+	if c_or_id is String:
+		key = (c_or_id as String).strip_edges().to_lower()
+	elif c_or_id is Dictionary:
+		key = resolve_species_doctrine_id(c_or_id as Dictionary)
+	if key.is_empty():
+		return {}
+	var agent: Node = ensure_rust_npc_agent()
+	if agent != null and agent.has_method("species_ai_doctrine_json"):
+		var raw_doc: String = str(agent.call("species_ai_doctrine_json", key))
+		var parsed: Variant = JSON.parse_string(raw_doc)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			return parsed as Dictionary
+		return {}
+	return {
+		"ok": true,
+		"species_id": key,
+		"fallback_clip": "prowl",
+		"fearless": false,
+		"alert_radius_m": 32.0,
+		"backend": "gdscript_minimal_fallback",
+	}
+
+
+func evaluate_species_monster_ai(c: Dictionary, env_ctx: Dictionary = {}) -> Dictionary:
+	var doc_id: String = resolve_species_doctrine_id(c)
+	if doc_id.is_empty():
+		return {"ok": false, "species_id": "", "behavior": "none"}
+	var max_hp: float = maxf(1.0, float(c.get("max_hp", 100.0)))
+	var payload: Dictionary = env_ctx.duplicate(true)
+	if not payload.has("hp_ratio"):
+		payload["hp_ratio"] = clampf(float(c.get("hp", max_hp)) / max_hp, 0.0, 1.0)
+	if not payload.has("pack_count"):
+		payload["pack_count"] = maxi(1, int(c.get("pack_count", 1)))
+	if not payload.has("tick"):
+		payload["tick"] = int(round(_sim_clock * 20.0))
+
+	var agent: Node = ensure_rust_npc_agent()
+	if agent != null and agent.has_method("decide_species_behavior_json"):
+		var raw_res: String = str(agent.call("decide_species_behavior_json", doc_id, JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			c["species_ai_decision"] = out
+			return out
+		return {"ok": false, "species_id": doc_id, "behavior": "none"}
+
+	# Minimal headless fallback only when native SeedNpcAgentNode is unloaded.
+	var fallback_out: Dictionary = {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"species_id": doc_id,
+		"behavior": "patrol_territory",
+		"clip": "prowl",
+		"fallback_clip": "prowl",
+		"habit": "patrol",
+		"alert_radius_m": 32.0,
+		"fearless": false,
+		"rally_allies": false,
+		"triggers_split": false,
+		"triggers_regen": false,
+		"regen_blocked_by_fire": false,
+		"aversion_retreat": false,
+		"knockback": false,
+		"disorient": false,
+		"bleed": false,
+		"parley_ransom": false,
+		"swarm_courage": false,
+		"frenzy": false,
+		"cautious": false,
+		"reason": "rust_agent_unavailable",
+	}
+	c["species_ai_decision"] = fallback_out
+	return fallback_out
+
+
+func evaluate_camp_life_ai(c: Dictionary, camp_ctx: Dictionary = {}) -> Dictionary:
+	var agent: Node = ensure_rust_npc_agent()
+	var payload: Dictionary = camp_ctx.duplicate(true)
+	if not payload.has("family_id"):
+		payload["family_id"] = str(c.get("family_id", c.get("species_id", "goblin")))
+	if not payload.has("tick"):
+		payload["tick"] = int(round(_sim_clock * 20.0))
+	if agent != null and agent.has_method("decide_camp_life_json"):
+		var raw_res: String = str(agent.call("decide_camp_life_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			c["camp_life_decision"] = out
+			return out
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"intent": "patrol",
+		"camp_alert_emission": 0,
+		"startled_wake": false,
+	}
+
+
+func get_biome_ecology_pools() -> Dictionary:
+	return BIOME_ECOLOGY_POOLS.duplicate(true)
+
+
+func get_biome_belt_specs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for b: Dictionary in BIOME_BELT_SPECS:
+		out.append(b.duplicate(true))
+	return out
+
+
+func resolve_biome_belt_at(world_pos: Vector3) -> Dictionary:
+	var p2 := Vector2(world_pos.x, world_pos.z)
+	if p2.distance_to(Vector2(0.0, -520.0)) <= 680.0:
+		return {"id": "freeport_coast", "name_zh": "灰帆湾岸", "biome_id": "coastal_bay", "center": Vector3(0.0, 34.0, -520.0), "width_m": 680.0}
+	var best: Dictionary = BIOME_BELT_SPECS[0]
+	var best_dist: float = INF
+	for b: Dictionary in BIOME_BELT_SPECS:
+		var c: Vector3 = b["center"] as Vector3
+		var d: float = p2.distance_to(Vector2(c.x, c.z))
+		if d < best_dist:
+			best_dist = d
+			best = b
+	var out: Dictionary = best.duplicate(true)
+	out["distance_m"] = snappedf(best_dist, 0.1)
+	return out
+
+
+static func get_danger_tier_weights() -> Dictionary:
+	if not _danger_tier_weights_loaded:
+		_danger_tier_weights_loaded = true
+		if FileAccess.file_exists(BIOME_RULES_DATA_PATH):
+			var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(BIOME_RULES_DATA_PATH))
+			if raw is Dictionary and (raw as Dictionary).get("danger_tier_weights") is Dictionary:
+				_danger_tier_weights_cache = ((raw as Dictionary)["danger_tier_weights"] as Dictionary).duplicate(true)
+	return _danger_tier_weights_cache
+
+
+func resolve_biome_danger_tier(biome_id: String, world_pos: Vector3) -> int:
+	var base_tier: int = int(BIOME_DANGER_BASELINES.get(biome_id, 2))
+	var dist_m: float = Vector2(world_pos.x, world_pos.z).length()
+	if dist_m >= 4500.0:
+		base_tier += 2
+	elif dist_m >= 2200.0:
+		base_tier += 1
+	elif dist_m < 800.0:
+		base_tier -= 1
+	return clampi(base_tier, 0, 5)
+
+
+static func _danger_weighted_pick(pool: Array, danger_tier: int, roll: int) -> Dictionary:
+	if pool.is_empty():
+		return {}
+	var weights_table: Dictionary = get_danger_tier_weights()
+	var tier_cfg: Dictionary = weights_table.get(str(clampi(danger_tier, 0, 5)), {}) as Dictionary
+	var cat_w: Dictionary = tier_cfg.get("category_weights", {}) as Dictionary
+	var hostile_w: float = float(cat_w.get("creature", 0.5))
+	var fauna_w: float = maxf(0.05, float(cat_w.get("fauna", 0.35)))
+	var total_w: float = 0.0
+	var scored: Array[float] = []
+	for item_v: Variant in pool:
+		var item: Dictionary = item_v as Dictionary
+		var disp: String = str(item.get("disposition", "passive"))
+		var rnk: String = str(item.get("rank", "Normal")).to_lower()
+		var w: float = hostile_w if disp == "hostile" else fauna_w
+		if danger_tier >= 4 and rnk in ["elite", "boss"]:
+			w *= 2.2
+		elif danger_tier == 3 and rnk == "elite":
+			w *= 1.5
+		elif danger_tier <= 1 and rnk == "boss":
+			w *= 0.05
+		elif danger_tier <= 0 and disp == "hostile":
+			w *= 0.05
+		scored.append(maxf(0.01, w))
+		total_w += maxf(0.01, w)
+	var target: float = (float(posmod(roll, 10000)) / 10000.0) * total_w
+	var accum: float = 0.0
+	for idx: int in range(pool.size()):
+		accum += scored[idx]
+		if target <= accum:
+			return (pool[idx] as Dictionary).duplicate(true)
+	return (pool[pool.size() - 1] as Dictionary).duplicate(true)
+
+
+static func _normalize_weapon_tier(raw_tier: String) -> String:
+	var t: String = raw_tier.strip_edges().to_lower()
+	if t in ["t3", "boss", "alpha", "lord", "chief", "commander", "captain"]:
+		return "T3"
+	if t in ["t2", "elite", "shaman", "drummer", "fire_bomber", "sapper", "den_mother"]:
+		return "T2"
+	if t in ["t1", "normal", "lookout", "sentry", "horn_blower", "archer", "scout"]:
+		return "T1"
+	return "T0"
+
+
+static func resolve_monster_weapon_profile(species_or_family: String, rank_or_tier: String = "T0", role: String = "") -> Dictionary:
+	var fam_key: String = species_or_family.strip_edges().to_lower()
+	if REGIONAL_RANGED_LOADOUTS.has(fam_key):
+		return (REGIONAL_RANGED_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_CHAMPION_LOADOUTS.has(fam_key):
+		return (REGIONAL_CHAMPION_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_OFFHAND_RELIC_LOADOUTS.has(fam_key):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_EXOTIC_MARTIAL_LOADOUTS.has(fam_key):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_BANNER_COMMANDER_LOADOUTS.has(fam_key):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_SKIRMISHER_LOADOUTS.has(fam_key):
+		return (REGIONAL_SKIRMISHER_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS.has(fam_key):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_SWORD_LOADOUTS.has(fam_key):
+		return (REGIONAL_SWORD_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	if REGIONAL_MACE_LOADOUTS.has(fam_key):
+		return (REGIONAL_MACE_LOADOUTS[fam_key] as Dictionary).duplicate(true)
+	var matched_fam: String = ""
+	if MONSTER_ROLE_WEAPON_PROFILES.has(fam_key):
+		matched_fam = fam_key
+	else:
+		for candidate: String in MONSTER_ROLE_WEAPON_PROFILES.keys():
+			if fam_key.contains(candidate):
+				matched_fam = candidate
+				break
+	if matched_fam.is_empty():
+		return {"weapon_id": "", "combat_set": "", "offhand_weapon_id": "", "tier": "T0"}
+	var tier_key: String = _normalize_weapon_tier(rank_or_tier if not rank_or_tier.is_empty() else role)
+	var role_l: String = role.strip_edges().to_lower()
+	if CAMP_ROLE_SPECIAL_WEAPONS.has(role_l):
+		var sp_map: Dictionary = CAMP_ROLE_SPECIAL_WEAPONS[role_l] as Dictionary
+		var sp_rec: Dictionary = sp_map.get(tier_key, sp_map.get("T1", {})) as Dictionary
+		var sp_wid: String = str(sp_rec.get("weapon_id", ""))
+		if not sp_wid.is_empty() and not SeedArmoryScript.profile(sp_wid).is_empty():
+			return {
+				"weapon_id": sp_wid,
+				"combat_set": str(sp_rec.get("combat_set", "")),
+				"offhand_weapon_id": "",
+				"tier": tier_key,
+			}
+	var fam_table: Dictionary = MONSTER_ROLE_WEAPON_PROFILES[matched_fam] as Dictionary
+	var wrec: Dictionary = fam_table.get(tier_key, fam_table.get("T0", {})) as Dictionary
+	return {
+		"weapon_id": str(wrec.get("weapon_id", "")),
+		"combat_set": str(wrec.get("combat_set", "")),
+		"offhand_weapon_id": str(wrec.get("offhand_weapon_id", "")),
+		"tier": tier_key,
+	}
+
+
+static func resolve_legendary_boss_weapon(boss_id: String) -> Dictionary:
+	var key: String = boss_id.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if LEGENDARY_BOSS_WEAPONS.has(key):
+		return (LEGENDARY_BOSS_WEAPONS[key] as Dictionary).duplicate(true)
+	for arch_key: String in LEGENDARY_BOSS_WEAPONS.keys():
+		var rec: Dictionary = LEGENDARY_BOSS_WEAPONS[arch_key] as Dictionary
+		var src_id: String = str(rec.get("boss_source_id", "")).to_lower()
+		if key == src_id or key.contains(arch_key) or (not src_id.is_empty() and key.contains(src_id)):
+			return rec.duplicate(true)
+	return {}
+
+
+static func resolve_regional_ranged_loadout(archetype_or_faction: String) -> Dictionary:
+	var key: String = archetype_or_faction.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_RANGED_LOADOUTS.has(key):
+		return (REGIONAL_RANGED_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_RANGED_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_RANGED_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("underdark") or key.contains("drow"):
+		return (REGIONAL_RANGED_LOADOUTS["drow_crossbow_raider"] as Dictionary).duplicate(true)
+	if key.contains("pirate") or key.contains("corsair") or key.contains("greyharbor"):
+		return (REGIONAL_RANGED_LOADOUTS["blacksail_corsair_gunner"] as Dictionary).duplicate(true)
+	if key.contains("dwarf") or key.contains("arbalest"):
+		return (REGIONAL_RANGED_LOADOUTS["copperanvil_arbalestier"] as Dictionary).duplicate(true)
+	if key.contains("nomad") or key.contains("khan"):
+		return (REGIONAL_RANGED_LOADOUTS["steppe_horse_archer"] as Dictionary).duplicate(true)
+	if key.contains("alpine") or key.contains("frost") or key.contains("javelin"):
+		return (REGIONAL_RANGED_LOADOUTS["ironthorn_frost_skirmisher"] as Dictionary).duplicate(true)
+	if key.contains("elf") or key.contains("emerald_bough"):
+		return (REGIONAL_RANGED_LOADOUTS["silverwoods_warden_archer"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_champion_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_CHAMPION_LOADOUTS.has(key):
+		return (REGIONAL_CHAMPION_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_CHAMPION_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_CHAMPION_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("cinder") or key.contains("abyss") or key.contains("executioner"):
+		return (REGIONAL_CHAMPION_LOADOUTS["cinder_abyss_executioner"] as Dictionary).duplicate(true)
+	if key.contains("drow") or key.contains("underdark") or key.contains("assassin"):
+		return (REGIONAL_CHAMPION_LOADOUTS["drow_assassin_matron"] as Dictionary).duplicate(true)
+	if key.contains("blacksail") or key.contains("pirate") or key.contains("corsair"):
+		return (REGIONAL_CHAMPION_LOADOUTS["blacksail_boarding_captain"] as Dictionary).duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("ironbreaker"):
+		return (REGIONAL_CHAMPION_LOADOUTS["copperanvil_ironbreaker"] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("frost") or key.contains("halberdier"):
+		return (REGIONAL_CHAMPION_LOADOUTS["ironthorn_frost_halberdier"] as Dictionary).duplicate(true)
+	if key.contains("steppe") or key.contains("desert") or key.contains("khan"):
+		return (REGIONAL_CHAMPION_LOADOUTS["steppe_khanate_lancer"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("elf"):
+		return (REGIONAL_CHAMPION_LOADOUTS["silverwoods_emerald_warden"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("paladin") or key.contains("dawn"):
+		return (REGIONAL_CHAMPION_LOADOUTS["morningstar_dawn_paladin"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_offhand_relic_loadout(archetype_or_faction: String) -> Dictionary:
+	var key: String = archetype_or_faction.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_OFFHAND_RELIC_LOADOUTS.has(key):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_OFFHAND_RELIC_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_OFFHAND_RELIC_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("sunken_bell") or key.contains("mistfen") or key.contains("friar") or key.contains("censer"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["sunken_bell_quarantine_friar"] as Dictionary).duplicate(true)
+	if key.contains("silver_spire") or key.contains("astromancer") or key.contains("scholar") or key.contains("astral") or key.contains("armillary"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["silver_spire_astromancer"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("druid") or key.contains("totem"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["silverwoods_circle_druid"] as Dictionary).duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("delver") or key.contains("miner") or key.contains("lamp"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["copperanvil_tunnel_delver"] as Dictionary).duplicate(true)
+	if key.contains("cinder") or key.contains("cultist") or key.contains("cult"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["cinder_cult_ritualist"] as Dictionary).duplicate(true)
+	if key.contains("drow") or key.contains("underdark") or key.contains("arcanist") or key.contains("chalice"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["drow_ritual_arcanist"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("gatewatch") or key.contains("scout") or key.contains("lantern"):
+		return (REGIONAL_OFFHAND_RELIC_LOADOUTS["morningstar_gatewatch_scout"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_exotic_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_EXOTIC_MARTIAL_LOADOUTS.has(key):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("spiked_morningstar") or key.contains("trench") or key.contains("vanguard"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["ironthorn_trench_vanguard"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_EXOTIC_MARTIAL_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_EXOTIC_MARTIAL_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("war_pick") or key.contains("warpick") or key.contains("ironbreaker"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["copperanvil_ironbreaker_captain"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("chakram") or key.contains("moonleaf") or key.contains("gale_dancer") or key.contains("elf"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["emerald_bough_gale_dancer"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("desert") or key.contains("katar") or key.contains("duelist"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["sunspire_citadel_duelist"] as Dictionary).duplicate(true)
+	if key.contains("deepwell") or key.contains("underdark") or key.contains("drow") or key.contains("amethyst") or key.contains("runeblade") or key.contains("rift_warden"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["deepwell_rift_warden"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("crusader") or key.contains("paladin") or key.contains("flail") or key.contains("sunburst"):
+		return (REGIONAL_EXOTIC_MARTIAL_LOADOUTS["morningstar_crusader_paladin"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_banner_commander_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_BANNER_COMMANDER_LOADOUTS.has(key):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("frost_ram") or key.contains("ram_warhorn") or key.contains("horn_blower"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["ironthorn_march_horn_blower"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_BANNER_COMMANDER_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_BANNER_COMMANDER_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("signal_trumpet") or key.contains("trumpeter") or key.contains("shieldwall"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["copperanvil_shieldwall_trumpeter"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("antler") or key.contains("glade") or key.contains("elf"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["silverwoods_glade_standard_bearer"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("desert") or key.contains("tugh") or key.contains("horse_tail") or key.contains("emirate"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["sunspire_emirate_captain"] as Dictionary).duplicate(true)
+	if key.contains("greyharbor") or key.contains("admiralty") or key.contains("ensign_pike") or key.contains("ensign") or key.contains("flagship"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["greyharbor_flagship_ensign"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("sunburst_warhorn") or key.contains("oliphant") or key.contains("warhorn") or key.contains("herald"):
+		return (REGIONAL_BANNER_COMMANDER_LOADOUTS["morningstar_vanguard_herald"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_skirmisher_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_SKIRMISHER_LOADOUTS.has(key):
+		return (REGIONAL_SKIRMISHER_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("francisca") or key.contains("throwing_axe"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["ironthorn_frost_skirmisher"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_SKIRMISHER_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_SKIRMISHER_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("sai_blade") or key.contains("leafguard") or key.contains("glade_shadow"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["silverwoods_glade_shadow"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("jambiya") or key.contains("dune_assassin"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["sunspire_dune_assassin"] as Dictionary).duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("miners_hatchet") or key.contains("tunnel_ranger"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["copperanvil_tunnel_ranger"] as Dictionary).duplicate(true)
+	if key.contains("greyharbor") or key.contains("boarding_dirk") or key.contains("parrying_dirk") or key.contains("corsair") or key.contains("naval"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["greyharbor_marine_corsair"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("main_gauche") or key.contains("court_duelist") or key.contains("duelist"):
+		return (REGIONAL_SKIRMISHER_LOADOUTS["morningstar_court_duelist"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_elemental_grimoire_loadout(school_or_archetype: String) -> Dictionary:
+	var key: String = school_or_archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS.has(key):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS[key] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS[arch_key] as Dictionary
+		var school_id: String = str(rec.get("spell_school", "")).to_lower()
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key == school_id or key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("fire") or key.contains("pyromancy") or key.contains("pyromancer") or key.contains("ember_codex") or key.contains("cinder"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["cinder_cult_pyromancer"] as Dictionary).duplicate(true)
+	if key.contains("frost") or key.contains("cryomancy") or key.contains("rime_tome") or key.contains("rime_weaver") or key.contains("ironthorn"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["frostpeak_rime_weaver"] as Dictionary).duplicate(true)
+	if key.contains("lightning") or key.contains("stormcall") or key.contains("coil_folio") or key.contains("storm_artificer") or key.contains("copperanvil") or key.contains("dwarf"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["copperanvil_storm_artificer"] as Dictionary).duplicate(true)
+	if key.contains("nature") or key.contains("verdant") or key.contains("bloom_codex") or key.contains("archdruid") or key.contains("druid") or key.contains("silverwoods") or key.contains("emerald_bough"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["silverwoods_archdruid"] as Dictionary).duplicate(true)
+	if key.contains("shadow") or key.contains("umbral") or key.contains("eclipse") or key.contains("drow") or key.contains("underdark"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["drow_eclipse_arcanist"] as Dictionary).duplicate(true)
+	if key.contains("arcane") or key.contains("astral") or key.contains("starchart") or key.contains("silver_spire") or key.contains("archmage"):
+		return (REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS["silver_spire_archmage"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_sword_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_SWORD_LOADOUTS.has(key):
+		return (REGIONAL_SWORD_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("frostbite") or key.contains("broadsword") or key.contains("antler_quillon"):
+		return (REGIONAL_SWORD_LOADOUTS["ironthorn_frostbite_warden"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_SWORD_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_SWORD_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("gladius") or key.contains("shortsword") or key.contains("leaf_blade"):
+		return (REGIONAL_SWORD_LOADOUTS["copperanvil_gladius_legionnaire"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("shamshir") or key.contains("saber") or key.contains("cavalier") or key.contains("desert"):
+		return (REGIONAL_SWORD_LOADOUTS["sunspire_crescent_cavalier"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("estoc") or key.contains("rapier") or key.contains("moonleaf") or key.contains("elf"):
+		return (REGIONAL_SWORD_LOADOUTS["silverwoods_moonleaf_duelist"] as Dictionary).duplicate(true)
+	if key.contains("greyharbor") or key.contains("admiral") or key.contains("basket_cutlass") or key.contains("cutlass") or key.contains("sailor") or key.contains("naval"):
+		return (REGIONAL_SWORD_LOADOUTS["greyharbor_admiral_captain"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("dawnbreaker") or key.contains("arming_sword") or key.contains("sunburst"):
+		return (REGIONAL_SWORD_LOADOUTS["morningstar_dawnbreaker_knight"] as Dictionary).duplicate(true)
+	return {}
+
+
+static func resolve_regional_mace_loadout(archetype: String) -> Dictionary:
+	var key: String = archetype.strip_edges().to_lower()
+	if key.is_empty():
+		return {}
+	if REGIONAL_MACE_LOADOUTS.has(key):
+		return (REGIONAL_MACE_LOADOUTS[key] as Dictionary).duplicate(true)
+	if key.contains("ironthorn") or key.contains("glacier_spiked") or key.contains("glacier_warden") or key.contains("glacier_morningstar") or key.contains("spiked_morningstar"):
+		return (REGIONAL_MACE_LOADOUTS["ironthorn_glacier_warden"] as Dictionary).duplicate(true)
+	for arch_key: String in REGIONAL_MACE_LOADOUTS.keys():
+		var rec: Dictionary = REGIONAL_MACE_LOADOUTS[arch_key] as Dictionary
+		var faction_id: String = str(rec.get("faction", "")).to_lower()
+		var region_id: String = str(rec.get("region", "")).to_lower()
+		if key.contains(arch_key) or (not faction_id.is_empty() and key.contains(faction_id)) or (not region_id.is_empty() and key.contains(region_id)):
+			return rec.duplicate(true)
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("forge_warhammer") or key.contains("crowbeak") or key.contains("hearth_breaker") or key.contains("warhammer"):
+		return (REGIONAL_MACE_LOADOUTS["copperanvil_hearth_breaker"] as Dictionary).duplicate(true)
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("solar_lotus") or key.contains("lotus_scepter") or key.contains("solar_vizier") or key.contains("scepter") or key.contains("desert"):
+		return (REGIONAL_MACE_LOADOUTS["sunspire_solar_vizier"] as Dictionary).duplicate(true)
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("shillelagh") or key.contains("ironwood") or key.contains("thorn_druid") or key.contains("druid") or key.contains("elf"):
+		return (REGIONAL_MACE_LOADOUTS["silverwoods_thorn_druid"] as Dictionary).duplicate(true)
+	if key.contains("greyharbor") or key.contains("belaying_maul") or key.contains("belaying") or key.contains("boarding_maul") or key.contains("deck_bosun") or key.contains("bosun") or key.contains("sailor") or key.contains("naval"):
+		return (REGIONAL_MACE_LOADOUTS["greyharbor_deck_bosun"] as Dictionary).duplicate(true)
+	if key.contains("morningstar") or key.contains("flanged_mace") or key.contains("sun_paladin") or key.contains("sunburst_flanged") or key.contains("paladin") or key.contains("mace"):
+		return (REGIONAL_MACE_LOADOUTS["morningstar_sun_paladin"] as Dictionary).duplicate(true)
+	return {}
+
+
+func _find_or_create_monster_weapon_socket(actor_node: Node3D, side: String = "R") -> Node3D:
+	var socket_name: String = "MonsterWeaponSocket_%s" % side
+	var existing: Node = actor_node.find_child(socket_name, true, false)
+	if existing is Node3D and is_instance_valid(existing):
+		return existing as Node3D
+	var skels: Array[Node] = actor_node.find_children("*", "Skeleton3D", true, false)
+	if not skels.is_empty() and skels[0] is Skeleton3D:
+		var skel: Skeleton3D = skels[0] as Skeleton3D
+		var candidates: Array[String] = (
+			["hand.R", "RightHand", "Hand_R", "hand_r", "weapon_r", "wrist_r", "chest"]
+			if side == "R"
+			else ["hand.L", "LeftHand", "Hand_L", "hand_l", "weapon_l", "wrist_l", "chest"]
+		)
+		for bn: String in candidates:
+			if skel.find_bone(bn) >= 0:
+				var att := BoneAttachment3D.new()
+				att.name = socket_name
+				att.bone_name = bn
+				skel.add_child(att)
+				return att
+	var fallback_names: Array[String] = (
+		["WeaponSocket_R", "Hand_R", "hand_r", "right_arm", "arm_r"]
+		if side == "R"
+		else ["WeaponSocket_L", "Hand_L", "hand_l", "left_arm", "arm_l"]
+	)
+	for fn: String in fallback_names:
+		var found: Node = actor_node.find_child(fn, true, false)
+		if found is Node3D and is_instance_valid(found):
+			var anchor := Node3D.new()
+			anchor.name = socket_name
+			(found as Node3D).add_child(anchor)
+			return anchor
+	var anchor_fb := Node3D.new()
+	anchor_fb.name = socket_name
+	anchor_fb.position = Vector3(0.32 if side == "R" else -0.32, 0.92, 0.18)
+	actor_node.add_child(anchor_fb)
+	return anchor_fb
+
+
+func _instantiate_armory_weapon_node(profile: Dictionary, secondary: bool = false) -> Dictionary:
+	var glb_path: String = str(profile.get("glb_path", ""))
+	var grip_v: Vector3 = SeedFpGripScript.vec3(profile.get("secondary_m" if secondary else "grip_m"), Vector3.ZERO)
+	var axis_v: Vector3 = SeedFpGripScript.vec3(profile.get("secondary_axis_m" if secondary else "axis_m", profile.get("axis_m")), Vector3.UP)
+	var face_v: Vector3 = SeedFpGripScript.vec3(profile.get("secondary_face_m" if secondary else "face_m", profile.get("face_m")), Vector3.BACK)
+	var tip_raw: Variant = profile.get("secondary_tip_m" if secondary else "tip_m", [])
+	var tip_v: Vector3 = SeedFpGripScript.vec3(tip_raw, Vector3.ZERO) if (tip_raw is Array and (tip_raw as Array).size() >= 3) else Vector3.ZERO
+	var loaded_node: Node3D = null
+	var source_tag: String = "headless_stub"
+	if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+		var res: Resource = ResourceLoader.load(glb_path)
+		if res is PackedScene:
+			var inst: Node = (res as PackedScene).instantiate()
+			if inst is Node3D:
+				loaded_node = inst as Node3D
+				source_tag = "armory_glb"
+	if loaded_node == null:
+		loaded_node = Node3D.new()
+		loaded_node.set_meta("headless_stub", true)
+	loaded_node.name = "ArmoryWeapon_%s%s" % [str(profile.get("id", "weapon")), "_L" if secondary else "_R"]
+	var basis: Basis = SeedFpGripScript.axes_basis(axis_v, face_v).inverse()
+	loaded_node.transform = SeedFpGripScript.at_contact(basis, grip_v, Vector3.ZERO)
+	loaded_node.set_meta("weapon_id", str(profile.get("id", "")))
+	loaded_node.set_meta("glb_path", glb_path)
+	loaded_node.set_meta("grip_m", grip_v)
+	loaded_node.set_meta("tip_m", tip_v)
+	loaded_node.set_meta("axis_m", axis_v)
+	loaded_node.set_meta("combat_set", str(profile.get("combat_set", "")))
+	loaded_node.set_meta("weapon_source", source_tag)
+	return {
+		"node": loaded_node,
+		"source": source_tag,
+		"grip_m": grip_v,
+		"tip_m": tip_v,
+		"axis_m": axis_v,
+		"glb_path": glb_path,
+	}
+
+
+func mount_actor_weapon(
+	actor_node: Node3D,
+	weapon_id: String,
+	combat_set: String = "",
+	offhand_weapon_id: String = ""
+) -> Dictionary:
+	if actor_node == null or not is_instance_valid(actor_node):
+		return {"ok": false, "reason": "invalid_actor_node"}
+	var clean_id: String = weapon_id.strip_edges()
+	if clean_id.is_empty():
+		return {"ok": false, "reason": "empty_weapon_id"}
+	var profile: Dictionary = SeedArmoryScript.profile(clean_id)
+	if profile.is_empty():
+		return {"ok": false, "reason": "unknown_armory_weapon", "weapon_id": clean_id}
+	var eff_combat_set: String = combat_set.strip_edges()
+	if eff_combat_set.is_empty():
+		eff_combat_set = str(profile.get("combat_set", ""))
+	var primary_side: String = "L" if str(profile.get("primary_side", "right")) == "left" else "R"
+	var sock_main: Node3D = _find_or_create_monster_weapon_socket(actor_node, primary_side)
+	for ch: Node in sock_main.get_children():
+		if ch.name.begins_with("ArmoryWeapon_"):
+			sock_main.remove_child(ch)
+			ch.free()
+	var main_inst: Dictionary = _instantiate_armory_weapon_node(profile, false)
+	var main_node: Node3D = main_inst["node"] as Node3D
+	sock_main.add_child(main_node)
+
+	var offhand_mounted: String = ""
+	var offhand_node: Node3D = null
+	var other_side: String = "R" if primary_side == "L" else "L"
+	if str(profile.get("kind", "")) == "dual_blades" and (profile.get("secondary_m", []) as Array).size() >= 3:
+		var sock_off: Node3D = _find_or_create_monster_weapon_socket(actor_node, other_side)
+		for ch: Node in sock_off.get_children():
+			if ch.name.begins_with("ArmoryWeapon_"):
+				sock_off.remove_child(ch)
+				ch.free()
+		var sec_inst: Dictionary = _instantiate_armory_weapon_node(profile, true)
+		offhand_node = sec_inst["node"] as Node3D
+		sock_off.add_child(offhand_node)
+		offhand_mounted = clean_id
+	elif not offhand_weapon_id.strip_edges().is_empty():
+		var off_prof: Dictionary = SeedArmoryScript.profile(offhand_weapon_id.strip_edges())
+		if not off_prof.is_empty():
+			var sock_shd: Node3D = _find_or_create_monster_weapon_socket(actor_node, other_side)
+			for ch: Node in sock_shd.get_children():
+				if ch.name.begins_with("ArmoryWeapon_"):
+					sock_shd.remove_child(ch)
+					ch.free()
+			var shd_inst: Dictionary = _instantiate_armory_weapon_node(off_prof, false)
+			offhand_node = shd_inst["node"] as Node3D
+			sock_shd.add_child(offhand_node)
+			offhand_mounted = str(off_prof.get("id", ""))
+
+	actor_node.set_meta("weapon_id", clean_id)
+	actor_node.set_meta("offhand_weapon_id", offhand_mounted)
+	actor_node.set_meta("combat_set", eff_combat_set)
+	actor_node.set_meta("grip_m", main_inst["grip_m"])
+	actor_node.set_meta("tip_m", main_inst["tip_m"])
+	actor_node.set_meta("weapon_axis_m", main_inst["axis_m"])
+	actor_node.set_meta("weapon_glb_path", main_inst["glb_path"])
+	actor_node.set_meta("weapon_source", main_inst["source"])
+
+	var anim_v: Variant = actor_node.get_meta("animator", null)
+	if anim_v != null and is_instance_valid(anim_v) and anim_v is Object:
+		(anim_v as Object).set_meta("active_combat_set", eff_combat_set)
+		(anim_v as Object).set_meta("active_weapon_id", clean_id)
+		(anim_v as Object).set_meta("active_offhand_weapon_id", offhand_mounted)
+
+	return {
+		"ok": true,
+		"weapon_id": clean_id,
+		"offhand_weapon_id": offhand_mounted,
+		"combat_set": eff_combat_set,
+		"glb_path": str(main_inst["glb_path"]),
+		"grip_m": main_inst["grip_m"],
+		"tip_m": main_inst["tip_m"],
+		"source": str(main_inst["source"]),
+		"node": main_node,
+		"offhand_node": offhand_node,
+	}
+
+
+func spawn_camp_roster_member(
+	camp_meta: Dictionary,
+	member_spec: Dictionary,
+	hydrator: SeedAssetHydrator = null
+) -> Dictionary:
+	var camp_id: String = str(camp_meta.get("camp_id", "")).strip_edges()
+	var actor_id: String = str(member_spec.get("actor_id", "")).strip_edges()
+	if actor_id.is_empty():
+		return {}
+	var sp_tok: String = str(member_spec.get("species", "goblin_scavenger"))
+	var cat_info: Dictionary = CAMP_SPECIES_TO_CATALOG.get(sp_tok, CAMP_SPECIES_TO_CATALOG["goblin_scavenger"]) as Dictionary
+	var camp_role: String = str(member_spec.get("role", "grunt"))
+	var tier_str: String = str(member_spec.get("tier", "T0"))
+	var danger_tier: int = int(camp_meta.get("danger_tier", 2))
+	var lair_tier: String = str(camp_meta.get("lair_tier", "T2_camp"))
+	var fam_id: String = str(cat_info.get("family_id", "goblin"))
+	var wp_req: String = str(member_spec.get("weapon_id", ""))
+	var cs_req: String = str(member_spec.get("combat_set", ""))
+	var wp_res: Dictionary = resolve_monster_weapon_profile(fam_id, tier_str, camp_role)
+	if wp_req.is_empty():
+		wp_req = str(wp_res.get("weapon_id", ""))
+	if cs_req.is_empty():
+		cs_req = str(wp_res.get("combat_set", ""))
+	var off_req: String = str(wp_res.get("offhand_weapon_id", "")) if cs_req == "sword_shield" else ""
+	var anchor_pos: Vector3 = _vec3_from_variant(member_spec.get("anchor_pos", camp_meta.get("center", Vector3.ZERO)))
+	var hp_scale: float = 1.0 + float(maxi(0, danger_tier - 1)) * 0.14
+	var rank_id: String = str(member_spec.get("rank_id", "normal"))
+	var spec: Dictionary = {
+		"id": actor_id,
+		"entry_id": str(cat_info.get("entry_id", "cfam_goblin_camp_scavenger")),
+		"name_zh": str(cat_info.get("name_zh", sp_tok)),
+		"zone": camp_id,
+		"biome_id": str(camp_meta.get("biome_id", "wildflower_meadow")),
+		"family_id": fam_id,
+		"species_id": sp_tok,
+		"archetype": str(cat_info.get("archetype", "biped")),
+		"disposition": "hostile",
+		"nocturnal": str(camp_meta.get("diurnal_type", "diurnal")) == "nocturnal",
+		"rank_id": rank_id,
+		"rank": rank_id.capitalize(),
+		"combat_role_id": camp_role,
+		"camp_id": camp_id,
+		"camp_role": camp_role,
+		"lair_tier": lair_tier,
+		"danger_tier": danger_tier,
+		"weapon_id": wp_req,
+		"offhand_weapon_id": off_req,
+		"combat_set": cs_req,
+		"is_commander": camp_role in ["chief", "alpha", "lord", "captain"],
+		"pack_group": camp_id,
+		"can_pack_call": camp_role in ["horn_blower", "drummer", "chief", "alpha", "lookout"],
+		"pack_call_primitive": "blow_alarm_horn" if camp_role == "horn_blower" else ("celebrate_beat" if camp_role == "drummer" else "pack_howl"),
+		"pos": anchor_pos,
+		"roam_radius": maxf(8.0, float(camp_meta.get("footprint_radius_m", 16.0)) * 0.85),
+		"aggro_radius": maxf(18.0, float(camp_meta.get("alarm_radius_m", 46.0)) * 0.55),
+		"move_speed": 3.4 if fam_id in ["goblin", "kobold", "wolf"] else 2.8,
+		"max_hp": snappedf(float(cat_info.get("max_hp", 75.0)) * hp_scale, 1.0),
+		"atk": snappedf(14.0 + float(danger_tier) * 4.5 + (8.0 if rank_id in ["elite", "boss"] else 0.0), 0.5),
+		"eco_primitives": ["idle", "prowl", "roast_food", "warm_fire", "walk"],
+		"initial_primitive": "scan" if camp_role in ["lookout", "scout", "horn_blower"] else "idle",
+	}
+	return register_creature_from_spec(hydrator, spec)
+
+
+func despawn_camp_roster_member(actor_id: String) -> bool:
+	var cid: String = actor_id.strip_edges()
+	if cid.is_empty() or not _creature_index.has(cid):
+		return false
+	var rec: Dictionary = _creature_index[cid] as Dictionary
+	_creature_index.erase(cid)
+	_creatures.erase(rec)
+	_streamed_biome_creatures.erase(cid)
+	var node: Variant = rec.get("node", null)
+	if node is Node and is_instance_valid(node):
+		var n: Node = node as Node
+		if n.get_parent() != null:
+			n.get_parent().remove_child(n)
+		n.free()
+	return true
+
+
+func spawn_biome_belt_encounter(
+	hydrator: SeedAssetHydrator,
+	belt_id: String,
+	anchor_pos: Vector3,
+	count: int = 3,
+	seed_offset: int = 0
+) -> Array[Dictionary]:
+	var biome_id: String = "wildflower_meadow"
+	if belt_id == "freeport_coast" or BIOME_ECOLOGY_POOLS.has(belt_id):
+		biome_id = "coastal_bay" if belt_id == "freeport_coast" else belt_id
+	else:
+		for b: Dictionary in BIOME_BELT_SPECS:
+			if str(b["id"]) == belt_id:
+				biome_id = str(b["biome_id"])
+				break
+	var pool: Array = BIOME_ECOLOGY_POOLS.get(biome_id, BIOME_ECOLOGY_POOLS["wildflower_meadow"]) as Array
+	if pool.is_empty():
+		return []
+	var danger_tier: int = resolve_biome_danger_tier(biome_id, anchor_pos)
+	var spawned: Array[Dictionary] = []
+	var want: int = clampi(count, 1, 8)
+	for i: int in range(want):
+		var h_key: String = "%d|%s|%d|%d" % [_world_seed, belt_id, seed_offset, i]
+		var roll: int = h_key.sha256_text().left(8).hex_to_int()
+		var tpl: Dictionary = _danger_weighted_pick(pool, danger_tier, roll)
+		if tpl.is_empty():
+			tpl = (pool[posmod(roll, pool.size())] as Dictionary).duplicate(true)
+		var cid: String = "biome_%s_%02d_%02d" % [belt_id, seed_offset, i]
+		if _creature_index.has(cid):
+			spawned.append(_creature_index[cid] as Dictionary)
+			continue
+		var angle: float = float(posmod(roll * 37, 360)) * (PI / 180.0)
+		var radius: float = 4.0 + float(posmod(roll * 13, 18))
+		var pos: Vector3 = anchor_pos + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		tpl["id"] = cid
+		tpl["zone"] = belt_id
+		tpl["biome_id"] = biome_id
+		tpl["danger_tier"] = danger_tier
+		tpl["pos"] = pos
+		tpl["roam_radius"] = 18.0
+		tpl["move_speed"] = 3.2 if str(tpl.get("disposition", "passive")) == "hostile" else 2.2
+		tpl["pack_group"] = "belt_%s_%d" % [belt_id, seed_offset]
+		var wp: Dictionary = resolve_monster_weapon_profile(str(tpl.get("family_id", "")), str(tpl.get("rank", "Normal")), str(tpl.get("role", "")))
+		if not str(wp.get("weapon_id", "")).is_empty():
+			tpl["weapon_id"] = str(wp["weapon_id"])
+			tpl["combat_set"] = str(wp["combat_set"])
+			tpl["offhand_weapon_id"] = str(wp["offhand_weapon_id"])
+		var rec: Dictionary = register_creature_from_spec(hydrator, tpl)
+		if not rec.is_empty():
+			_streamed_biome_creatures[cid] = {
+				"belt_id": belt_id,
+				"biome_id": biome_id,
+				"danger_tier": danger_tier,
+				"spawn_pos": pos,
+			}
+			spawned.append(rec)
+	return spawned
+
+
+func update_biome_ecology_streaming(
+	hydrator: SeedAssetHydrator,
+	player_pos: Vector3,
+	quality_tier: String = "High",
+	spawn_radius_m: float = 280.0,
+	despawn_radius_m: float = 460.0
+) -> Dictionary:
+	if not player_pos.is_finite():
+		return {"ok": false, "reason": "invalid_player_pos"}
+	var p2 := Vector2(player_pos.x, player_pos.z)
+	var despawned: int = 0
+	for cid_v: Variant in _streamed_biome_creatures.keys():
+		var cid: String = str(cid_v)
+		var meta: Dictionary = _streamed_biome_creatures[cid] as Dictionary
+		var sp: Vector3 = meta.get("spawn_pos", Vector3.ZERO) as Vector3
+		var rec: Dictionary = _creature_index.get(cid, {}) as Dictionary
+		if rec.has("world_pos") and rec["world_pos"] is Vector3:
+			sp = rec["world_pos"] as Vector3
+		if p2.distance_to(Vector2(sp.x, sp.z)) > despawn_radius_m:
+			_despawn_streamed_biome_creature(cid)
+			despawned += 1
+
+	var belt: Dictionary = resolve_biome_belt_at(player_pos)
+	var belt_id: String = str(belt.get("id", "freeport_coast"))
+	var budget: int = int(_biome_stream_budget_by_tier.get(quality_tier, 24))
+	var spawned_now: int = 0
+	# Only stream regional biome fauna outside core Freeport terrace (where the 14 canonical actors live)
+	if belt_id != "freeport_coast" and _streamed_biome_creatures.size() < budget:
+		var cell_x: int = int(floor(player_pos.x / 220.0))
+		var cell_z: int = int(floor(player_pos.z / 220.0))
+		var cell_seed: int = abs((cell_x * 73856093) ^ (cell_z * 19349663)) % 997
+		var anchor := Vector3(player_pos.x + 24.0, player_pos.y, player_pos.z - 24.0)
+		var room: int = mini(3, budget - _streamed_biome_creatures.size())
+		if room > 0 and p2.distance_to(Vector2(anchor.x, anchor.z)) <= spawn_radius_m:
+			var batch: Array[Dictionary] = spawn_biome_belt_encounter(hydrator, belt_id, anchor, room, cell_seed)
+			spawned_now = batch.size()
+
+	return {
+		"ok": true,
+		"active_belt_id": belt_id,
+		"active_biome_id": str(belt.get("biome_id", "coastal_bay")),
+		"streamed_active": _streamed_biome_creatures.size(),
+		"budget": budget,
+		"spawned_now": spawned_now,
+		"despawned_now": despawned,
+	}
+
+
+func _despawn_streamed_biome_creature(cid: String) -> void:
+	_streamed_biome_creatures.erase(cid)
+	var rec: Dictionary = _creature_index.get(cid, {}) as Dictionary
+	if rec.is_empty():
+		return
+	_creature_index.erase(cid)
+	_creatures.erase(rec)
+	var node: Variant = rec.get("node", null)
+	if node is Node and is_instance_valid(node):
+		var n: Node = node as Node
+		if n.get_parent() != null:
+			n.get_parent().remove_child(n)
+		n.free()
+
+
+func clear_streamed_biome_creatures() -> int:
+	var ids: Array = _streamed_biome_creatures.keys()
+	for cid_v: Variant in ids:
+		_despawn_streamed_biome_creature(str(cid_v))
+	return ids.size()
 
 
 func _supported_hunt_position(c: Dictionary, requested: Vector3) -> Vector3:
@@ -868,10 +2846,21 @@ func get_ecology_summary() -> Dictionary:
 		rank_counts[rzh] = int(rank_counts.get(rzh, 0)) + 1
 		role_counts[rrole] = int(role_counts.get(rrole, 0)) + 1
 
+	var pool_species_set: Dictionary = {}
+	for b_pool_v: Variant in BIOME_ECOLOGY_POOLS.values():
+		if b_pool_v is Array:
+			for entry_v: Variant in (b_pool_v as Array):
+				if entry_v is Dictionary:
+					pool_species_set[str((entry_v as Dictionary).get("entry_id", ""))] = true
+
 	return {
 		"npc_count": _npcs.size(),
 		"outfitted_npc_count": outfitted_npcs,
 		"creature_count": _creatures.size(),
+		"streamed_biome_creature_count": _streamed_biome_creatures.size(),
+		"biome_belt_count": BIOME_BELT_SPECS.size(),
+		"biome_pool_species_count": pool_species_set.size(),
+		"ecology_planner_backend": _rust_npc_agent_backend,
 		"supported_habits": SUPPORTED_ECOLOGY_HABITS.duplicate(),
 		"habit_counts": habit_counts,
 		"rank_counts": rank_counts,
@@ -1109,14 +3098,48 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			c["attack_cooldown"] = atk_cd
 			var pack_called_in: bool = pack_alert_timer > 0.0
 
-			if rank_id == "normal" and clade != "apex" and clade != "construct" and hp_ratio <= 0.25 and dist_player <= aggro_r:
-				# Wounded non-elite raider/sentry retreats briefly to preserve pack ecology
+			var sp_doc_id: String = resolve_species_doctrine_id(c)
+			var sp_doc: Dictionary = get_species_ai_doctrine(sp_doc_id) if not sp_doc_id.is_empty() else {}
+			var sp_fearless: bool = bool(sp_doc.get("fearless", false))
+			var sp_ai: Dictionary = {}
+			if not sp_doc_id.is_empty():
+				var fire_hit_age: float = _sim_clock - float(c.get("last_fire_hit_clock", -999.0))
+				sp_ai = evaluate_species_monster_ai(c, {
+					"hp_ratio": hp_ratio,
+					"target_distance_m": dist_player if dist_player <= alert_r else -1.0,
+					"hour": float(sim_state.get("hour", 12.0)),
+					"is_raining": str(sim_state.get("weather", "clear")).to_lower() in ["rain", "storm", "heavy_rain"],
+					"pack_count": maxi(1, int(c.get("pack_count", 2 if not pack_group.is_empty() else 1))),
+					"has_rallied": pack_call_cd > 0.0,
+					"has_warned": bool(c.get("has_warned", false)),
+					"fire_nearby": bool(c.get("nearby_fire", false)),
+					"torch_nearby": bool(c.get("nearby_torch", false)),
+					"salt_nearby": bool(c.get("nearby_salt", false)),
+					"bright_flash": bool(c.get("bright_flash", false)),
+					"recent_fire_hit_sec": fire_hit_age,
+					"in_water_or_marsh": bool(c.get("in_water", false)),
+					"in_puddle": bool(c.get("in_puddle", false)),
+					"on_ceiling_or_web": bool(c.get("on_web", false)),
+					"has_high_ground": bool(c.get("has_high_ground", false)),
+					"has_fallen_corpse": bool(c.get("fallen_corpse_nearby", false)),
+					"is_lookout": str(c.get("camp_role", "")) in ["lookout", "horn_blower", "scout"],
+					"camp_alarmed": pack_called_in,
+				})
+
+			if bool(sp_ai.get("aversion_retreat", false)) or (not sp_fearless and rank_id == "normal" and clade != "apex" and clade != "construct" and hp_ratio <= 0.25 and dist_player <= aggro_r):
+				# Species aversion flee or wounded non-fearless raider tactical retreat
 				alertness = 0.90
 				next_habit = "flee"
-				desired_prim = "run"
+				desired_prim = str(sp_ai.get("clip", "run")) if bool(sp_ai.get("aversion_retreat", false)) else "run"
 				var flee_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
 				desired_vel = flee_dir * speed * 1.25
 				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(flee_dir.x, flee_dir.z), clampf(dt * 7.0, 0.0, 1.0))
+			elif bool(sp_ai.get("triggers_regen", false)) or bool(sp_ai.get("triggers_split", false)):
+				alertness = 0.94
+				hostile_glow = true
+				next_habit = "alert"
+				desired_prim = str(sp_ai.get("clip", "special"))
+				desired_vel = Vector3.ZERO
 			elif pack_call_active > 0.0:
 				alertness = 0.96
 				hostile_glow = true
@@ -1128,18 +3151,18 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			elif (dist_player <= aggro_r or pack_called_in) and c_node.position.distance_to(home_pos) < roam_r * 2.2:
 				alertness = 0.92
 				hostile_glow = true
-				if bool(c.get("can_pack_call", false)) and pack_call_cd <= 0.0 and dist_player > atk_r * 1.4:
+				if (bool(c.get("can_pack_call", false)) or bool(sp_ai.get("rally_allies", false))) and pack_call_cd <= 0.0 and dist_player > atk_r * 1.4:
 					c["pack_call_timer"] = 1.4
 					c["pack_call_cooldown"] = 10.0
 					next_habit = "pack_call"
-					desired_prim = str(c.get("pack_call_primitive", "pack_howl"))
+					desired_prim = str(sp_ai.get("clip", str(c.get("pack_call_primitive", "pack_howl")))) if bool(sp_ai.get("rally_allies", false)) else str(c.get("pack_call_primitive", "pack_howl"))
 					desired_vel = Vector3.ZERO
 					if not pack_group.is_empty():
 						fresh_pack_alerts[pack_group] = c_node.position
 				elif dist_player <= atk_r:
 					next_habit = "alert"
 					if atk_cd <= 0.0:
-						desired_prim = "attack"
+						desired_prim = str(sp_ai.get("clip", "attack")) if not sp_ai.is_empty() else "attack"
 						c["attack_cooldown"] = float(c.get("attack_interval", 1.8))
 						c["last_attack_tick"] = int(_sim_clock * 60.0)
 					else:
@@ -1149,14 +3172,17 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 8.0, 0.0, 1.0))
 				else:
 					next_habit = "alert"
-					desired_prim = "run" if dist_player > atk_r * 1.8 else "prowl"
+					var sp_beh: String = str(sp_ai.get("behavior", ""))
+					desired_prim = str(sp_ai.get("clip", "run")) if (not sp_ai.is_empty() and not sp_beh.is_empty() and sp_beh != "patrol_territory") else ("run" if dist_player > atk_r * 1.8 else "prowl")
+					if sp_beh in ["bear_territorial_rear_roar", "spider_threat_rear", "dragonkin_territorial_intimidate", "griffin_wing_mantle_warn"]:
+						c["has_warned"] = true
 					var chase_dir: Vector3 = horiz_player.normalized() if dist_player > 0.05 else Vector3.FORWARD
 					desired_vel = chase_dir * speed * (1.25 if desired_prim == "run" else 0.72)
 					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(chase_dir.x, chase_dir.z), clampf(dt * 6.5, 0.0, 1.0))
 			elif dist_player <= alert_r:
 				alertness = 0.74
 				next_habit = "alert"
-				desired_prim = str(c.get("alert_primitive", "scan"))
+				desired_prim = str(sp_ai.get("clip", str(c.get("alert_primitive", "scan")))) if not sp_ai.is_empty() else str(c.get("alert_primitive", "scan"))
 				desired_vel = Vector3.ZERO
 				if dist_player > 0.15:
 					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 5.0, 0.0, 1.0))
@@ -1180,10 +3206,40 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			if dist_player > 0.15:
 				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 4.0, 0.0, 1.0))
 		else:
-			var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, dt)
-			desired_prim = str(eco_out["primitive"])
-			desired_vel = eco_out["velocity"] as Vector3
-			next_habit = str(eco_out["habit"])
+			var planner_cd: float = maxf(0.0, float(c.get("_planner_timer", 0.0)) - dt)
+			if planner_cd <= 0.0:
+				c["_planner_timer"] = 1.25
+				var weather_now: String = str(sim_state.get("weather", "clear")).to_lower()
+				var hour_now: float = float(sim_state.get("hour", 12.0))
+				var plan: Dictionary = evaluate_ecology_planner(c, {
+					"hour": hour_now,
+					"weather": weather_now,
+					"is_raining": weather_now in ["rain", "storm", "ash_storm", "snow"],
+					"nearby_fire": bool(c.get("nearby_fire", false)),
+					"threat01": 0.0,
+				})
+				var p_intent: String = str(plan.get("intent", "patrol"))
+				if p_intent in ["seek_shelter_rain", "sleep_rest", "groom_shake_water", "gather_by_fire", "warm_self", "sunbathe"]:
+					desired_prim = str(plan.get("primitive", "idle"))
+					desired_vel = Vector3.ZERO
+					next_habit = str(plan.get("habit", "rest"))
+					c["_planner_hold_prim"] = desired_prim
+					c["_planner_hold_habit"] = next_habit
+				else:
+					c["_planner_hold_prim"] = ""
+			else:
+				c["_planner_timer"] = planner_cd
+
+			var hold_prim: String = str(c.get("_planner_hold_prim", ""))
+			if not hold_prim.is_empty():
+				desired_prim = hold_prim
+				desired_vel = Vector3.ZERO
+				next_habit = str(c.get("_planner_hold_habit", "rest"))
+			else:
+				var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, dt)
+				desired_prim = str(eco_out["primitive"])
+				desired_vel = eco_out["velocity"] as Vector3
+				next_habit = str(eco_out["habit"])
 
 		# Final clade dignity safeguard before driving CreatureAnimator
 		if not is_action_allowed_for_clade(clade, desired_prim):
@@ -1232,13 +3288,18 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						)
 					)
 				)
-				anim.transition_to_cue({
+				var cue_payload: Dictionary = {
 					"primitive": desired_prim,
 					"channel": cue_chan,
 					"intensity": 0.92 if desired_prim in ["attack", "run", "stotting_flee", "wing_mantle"] or next_habit == "pack_call" else 0.65,
 					"loop_mode": "once" if desired_prim == "attack" else "loop",
 					"variant_seed": int(c.get("seed", 1)),
-				}, 0.18)
+				}
+				var active_cs: String = str(c.get("combat_set", ""))
+				if desired_prim == "attack" and not active_cs.is_empty():
+					cue_payload["combat_set"] = active_cs
+					cue_payload["weapon_id"] = str(c.get("weapon_id", ""))
+				anim.transition_to_cue(cue_payload, 0.18)
 
 			var should_step_c_anim: bool = true
 			var c_anim_dt: float = dt
@@ -1859,9 +3920,37 @@ func _spawn_creature(
 		"_macro_shadow_meshes": [],
 	}
 	rec["clade"] = classify_creature_clade(rec)
+	rec["camp_id"] = str(spec.get("camp_id", ""))
+	rec["camp_role"] = str(spec.get("camp_role", ""))
+	rec["lair_tier"] = str(spec.get("lair_tier", ""))
+	rec["danger_tier"] = int(spec.get("danger_tier", 1))
 	node.set_meta("clade", str(rec["clade"]))
 	node.set_meta("is_commander", bool(rec["is_commander"]))
 	node.set_meta("evolved", false)
+	if not str(rec["camp_id"]).is_empty():
+		node.set_meta("camp_id", str(rec["camp_id"]))
+		node.set_meta("camp_role", str(rec["camp_role"]))
+		node.set_meta("lair_tier", str(rec["lair_tier"]))
+	var anim_obj: Variant = rec.get("animator", null)
+	if anim_obj != null:
+		node.set_meta("animator", anim_obj)
+	var req_weapon_id: String = str(spec.get("weapon_id", "")).strip_edges()
+	var req_combat_set: String = str(spec.get("combat_set", "")).strip_edges()
+	var req_offhand_id: String = str(spec.get("offhand_weapon_id", "")).strip_edges()
+	if req_weapon_id.is_empty() and disp == "hostile":
+		var wp_auto: Dictionary = resolve_monster_weapon_profile(str(rec["family_id"]), str(spec.get("rank_id", spec.get("rank", "T0"))), str(rec["camp_role"]))
+		req_weapon_id = str(wp_auto.get("weapon_id", ""))
+		if req_combat_set.is_empty():
+			req_combat_set = str(wp_auto.get("combat_set", ""))
+		if req_offhand_id.is_empty():
+			req_offhand_id = str(wp_auto.get("offhand_weapon_id", ""))
+	var w_mount: Dictionary = {}
+	if not req_weapon_id.is_empty():
+		w_mount = mount_actor_weapon(node, req_weapon_id, req_combat_set, req_offhand_id)
+	rec["weapon_id"] = str(w_mount.get("weapon_id", req_weapon_id))
+	rec["offhand_weapon_id"] = str(w_mount.get("offhand_weapon_id", req_offhand_id))
+	rec["combat_set"] = str(w_mount.get("combat_set", req_combat_set))
+	rec["weapon_mount"] = w_mount
 	_update_creature_hp_label(rec)
 	_refresh_actor_render_caches(rec)
 	return rec

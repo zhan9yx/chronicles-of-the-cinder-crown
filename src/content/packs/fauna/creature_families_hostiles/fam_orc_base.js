@@ -448,12 +448,12 @@ function resolveLook(rawLook) {
   };
 }
 
-function sealBoneConnected(g, ax, ay, az, coreColor) {
+function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'skin_living') {
   const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
   const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
   const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
   if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, 1);
+    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
   }
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -511,16 +511,16 @@ function sealBoneConnected(g, ax, ay, az, coreColor) {
 
 function makeBoneSculptor(boneFn, defaultCore) {
   boneFn('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = defaultCore) {
+  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = defaultCore, defaultMat = 'skin_living') {
     const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
     const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
     boneFn(name, parent, pivot, dims, anchor, (g) => {
       const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, mat = 1) => {
+      const set = (x, y, z, col, mat = defaultMat) => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat);
+        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
       };
-      const box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => {
+      const box = (x0, y0, z0, x1, y1, z1, col, mat = defaultMat) => {
         const ax0 = Math.min(x0, x1);
         const ax1 = Math.max(x0, x1);
         const ay0 = Math.min(y0, y1);
@@ -536,10 +536,10 @@ function makeBoneSculptor(boneFn, defaultCore) {
             ay1 - oy,
             az1 - oz,
             (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz),
-            mat
+            mat ?? defaultMat
           );
         } else {
-          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, mat);
+          g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, col, mat ?? defaultMat);
         }
       };
       const clear = (x0, y0, z0, x1, y1, z1) => {
@@ -551,13 +551,13 @@ function makeBoneSculptor(boneFn, defaultCore) {
         const az1 = Math.max(z0, z1);
         g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
       };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = 1) => {
+      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = defaultMat) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat);
+        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
       };
-      const spine = (nodes, col, mat = 1, stepsPerSeg = 26) => {
+      const spine = (nodes, col, mat = defaultMat, stepsPerSeg = 26) => {
         const fn = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : null;
@@ -571,23 +571,23 @@ function makeBoneSculptor(boneFn, defaultCore) {
             rz,
           })),
           {
-            matKey: mat,
+            matKey: mat ?? defaultMat,
             stepsPerSeg,
             color: typeof col === 'number' ? col : 0x4f6838,
             colorFn: fn,
           }
         );
       };
-      const line = (points, col, r = 0, mat = 1) => {
+      const line = (points, col, r = 0, mat = defaultMat) => {
         const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
         const localCol = typeof col === 'function'
           ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
           : col;
-        strand(g, localPts, localCol, r, mat);
+        strand(g, localPts, localCol, r, mat ?? defaultMat);
       };
 
       drawFn({ g, set, box, clear, ellipsoid, spine, line });
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor);
+      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
     });
   };
 }
@@ -610,6 +610,8 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
   const isVeteran = look.rank === 'veteran';
   const isBroadTusks = look.form === 'broad_tusks';
   const isRidgedBrow = look.regional === 'ridged_brow';
+  const isDrummer = isVeteran && isBroadTusks;
+  const isHornLookout = isVeteran && !isBroadTusks;
   const skinShade = makeSkinShader(isRidgedBrow);
   const primarySkin = isRidgedBrow ? orcHideSteppe : orcHideOlive;
 
@@ -700,7 +702,7 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
       // Bone trophy clasp on right belt hip
       box(12, 43, 5, 15, 46, 8, agedBone);
     }
-  }, darkWarLeather);
+  }, darkWarLeather, 'fur');
 
   // 2. TORSO ([0, 52, 0]) - Broad barrel chest, heavy trapezius shoulder shelf, veteran scarred shoulder hide
   part('torso', 'pelvis', [0, 52, 0], [-24, 46, -16], [24, 83, 16], ({ box, ellipsoid, spine, line }) => {
@@ -781,9 +783,21 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
     }
 
     // High-plateau ridged_brow steppe warpaint ridges across upper shoulder blades
-    if (isRidgedBrow) {
+    if (isRidgedBrow || isVeteran) {
       line([[-12, 71, 9], [-6, 69, 11]], steppeWarpaint, 0.9);
       line([[6, 69, 11], [12, 71, 9]], steppeWarpaint, 0.9);
+    }
+    if (isDrummer) {
+      // Slung bronze-rimmed hide war-drum on back with crossed bone mallets
+      ellipsoid(0, 62, -13, 8.2, 8.2, 3.6, agedBone);
+      ellipsoid(0, 62, -13, 8.8, 8.8, 1.8, tarnishedBronze, 'forged_metal');
+      line([[-6, 70, -14], [5, 56, -15]], weatheredTimber, 1.0);
+      line([[6, 70, -14], [-5, 56, -15]], weatheredTimber, 1.0);
+    }
+    if (isHornLookout) {
+      // Slung curved bone war-horn across chest baldric
+      line([[-13, 72, 8], [-2, 64, 12], [9, 61, 10]], ivoryTusk, 1.8);
+      box(7, 59, 9, 12, 64, 13, tarnishedBronze, 'forged_metal');
     }
   });
 
@@ -934,8 +948,11 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
           }
         }
       }
-      box(-3, 97, 12, 3, 100, 14, forgedIron);
-      box(-1, 98, 14, 1, 99, 15, tarnishedBronze);
+      box(-3, 97, 12, 3, 100, 14, forgedIron, 'forged_metal');
+      box(-1, 98, 14, 1, 99, 15, tarnishedBronze, 'forged_metal');
+      for (const s of [-1, 1]) {
+        line([[s * 8, 98, 6], [s * 12, 101, 7], [s * 13, 103, 9]], ivoryTusk, 1.2);
+      }
     }
   });
 
@@ -1190,7 +1207,8 @@ function buildOrcCampRaiderRig(id, ctx = {}) {
         box(s * 9 - 4, 0, 9, s * 9 + 4, 3, 12, isVeteran ? forgedIron : darkWarLeather);
         box(s * 9 - 5, 3, 2, s * 9 + 5, 5, 5, boarHidePelt);
       },
-      darkWarLeather
+      darkWarLeather,
+      'fur'
     );
   }
 

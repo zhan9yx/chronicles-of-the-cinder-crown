@@ -471,21 +471,22 @@ const HEAD_PROFILE = axialProfile([
   [43, 41.2, 3.2, 3.0],
 ]);
 
-// Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
+// Material-aware bone sculptor: ALWAYS evaluates paint() functions and binds canonical semantic materials
 function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
+  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
       const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const point = (x, y, z, color, mat = 1) => {
+      const point = (x, y, z, color, mat = defaultMat) => {
         const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, mat);
+        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
       };
       const clear = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const __legacySweep = (nodes, color, mat = 1) => {
+      const __legacySweep = (nodes, color, mat = defaultMat) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -494,12 +495,13 @@ function createMaterialPart(rigHandle) {
           {
             color: typeof color === 'number' && color !== 0 ? color : 0xbcc4cc,
             colorFn: fn,
-            material: mat,
+            matKey: safeMat(mat),
             stepsPerSeg: 42,
           }
         );
       };
-      const loft = (profile, start, end, shade) => {
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        const mk = safeMat(mat);
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
@@ -508,7 +510,7 @@ function createMaterialPart(rigHandle) {
               const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
               if (res == null) continue;
               if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
+              else point(x, y, z, res, mk);
             }
           }
         }
@@ -518,11 +520,14 @@ function createMaterialPart(rigHandle) {
   };
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 'fur') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = z0; z <= z1; z++) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
+  const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
+  const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
+  const za = Math.min(z0, z1), zb = Math.max(z0, z1);
+  for (let z = za; z <= zb; z++) {
+    for (let y = ya; y <= yb; y++) {
+      for (let x = xa; x <= xb; x++) {
         const res = fn(x, y, z);
         if (res == null) continue;
         if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
@@ -532,7 +537,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
+function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 'fur') {
   const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
   const r = Math.ceil(radius);
   const r2 = radius * radius;
@@ -553,7 +558,7 @@ function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
   }
 }
 
-function drawFrostNeedle(point, x0, y0, z0, dx, dy, dz, len, rBase) {
+function drawFrostNeedle(point, x0, y0, z0, dx, dy, dz, len, rBase, mat = 'translucent_crystal') {
   for (let i = 0; i <= len; i++) {
     const t = i / Math.max(1, len);
     const rad = Math.max(0.75, (1 - t * 0.75) * rBase);
@@ -564,9 +569,10 @@ function drawFrostNeedle(point, x0, y0, z0, dx, dy, dz, len, rBase) {
       z0 + dz * i,
       rad,
       (x, y, z) => {
-        if (t > 0.78) return [PAL.runeGlow, 1];
-        return [t > 0.4 ? paintFrostWhite(x, y, z) : paintFrostCrystal(x, y, z), 1];
-      }
+        if (t > 0.78) return [PAL.runeGlow, mat];
+        return [t > 0.4 ? paintFrostWhite(x, y, z) : paintFrostCrystal(x, y, z), mat];
+      },
+      mat
     );
   }
 }
@@ -594,8 +600,9 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
   const look = normalizeLook(ctx.look);
   const isGlacier = look.regional === 'glacier_silver';
-  const isRimeCrest = look.form === 'rime_crest' || look.rank === 'lord';
+  const isFormRime = look.form === 'rime_crest';
   const isLord = look.rank === 'lord';
+  const isRimeCrest = isFormRime || isLord;
 
   // Authentic snow leopard rosette coat shader
   const shadeLeopardFur = (x, y, z, v = 0) => {
@@ -683,10 +690,9 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
 
   // 2. TORSO: Broad muscular chest, silver-frost shoulder mane, rime-crystal dorsal needles,
   //    and antique-bronze shoulder harness strap
-  partMat('torso', 'pelvis', [0, 33, -4], [-15, 22, -6], [15, 51, 24], ({ point, loft }) => {
-    __w13aLoft(point, BODY_PROFILE, -4, 22, (x, y, z, v) => [shadeLeopardFur(x, y, z, v), 1]);
+  partMat('torso', 'pelvis', [0, 33, -4], [-16, 22, -6], [16, 53, 24], ({ point }) => {
+    __w13aLoft(point, BODY_PROFILE, -4, 22, (x, y, z, v) => [shadeLeopardFur(x, y, z, v), 'fur']);
 
-    // Thick layered silver-frost shoulder mane ruff (`z = 10..22`)
     for (let z = 10; z <= 22; z++) {
       const t = (z - 10) / 12;
       const rx = 11.4 + Math.sin(t * Math.PI) * 2.4;
@@ -696,34 +702,45 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
         for (let y = Math.ceil(cy - 3); y <= Math.ceil(cy + ry); y++) {
           const d = Math.hypot(x / rx, (y - cy) / ry);
           if (d < 0.78 || d > 1.04) continue;
-          point(x, y, z, shadeSilverMane(x, y, z), 1);
+          point(x, y, z, shadeSilverMane(x, y, z), 'fur');
         }
       }
     }
 
-    // Ice-rime crystal needles encrusted along shoulder ridge & spine (`translucent_crystal`)
     const crestCount = isRimeCrest ? 5 : 3;
     for (let i = 0; i < crestCount; i++) {
       const cz = 18 - i * 4;
       const cy = 44 - i * 0.6;
-      drawFrostNeedle(point, 0, cy, cz, 0, 0.88, -0.46, isRimeCrest ? 6 : 4, 1.5);
+      drawFrostNeedle(point, 0, cy, cz, 0, 0.88, -0.46, isRimeCrest ? 6 : 4, 1.5, 'translucent_crystal');
       if (i <= 2) {
-        drawFrostNeedle(point, -6, cy - 2, cz, -0.45, 0.8, -0.38, 4, 1.3);
-        drawFrostNeedle(point, 6, cy - 2, cz, 0.45, 0.8, -0.38, 4, 1.3);
+        drawFrostNeedle(point, -6, cy - 2, cz, -0.45, 0.8, -0.38, 4, 1.3, 'translucent_crystal');
+        drawFrostNeedle(point, 6, cy - 2, cz, 0.45, 0.8, -0.38, 4, 1.3, 'translucent_crystal');
+      }
+    }
+    if (isFormRime) {
+      // Unconditional rime_crest wide sweeping frost-crystal shoulder fins (distinct on both chief and lord!)
+      for (const s of [-1, 1]) {
+        drawFrostNeedle(point, s * 9, 41, 14, s * 0.65, 0.75, -0.25, 6, 1.4, 'translucent_crystal');
+        drawFrostNeedle(point, s * 8, 40, 4, s * 0.65, 0.75, -0.35, 5, 1.3, 'translucent_crystal');
+      }
+    }
+    if (isLord) {
+      // Sovereign Lord forged bronze shoulder armor plates with frost-rune inlays
+      for (const s of [-1, 1]) {
+        fillBox(point, s * 10, 36, 13, s * 13, 41, 20, (x, y, z) => [shadeBronze(x, y, z), 'brass']);
       }
     }
 
-    // Glowing frost-sigil markings along upper flanks (`emissive_rune`)
     for (const sx of [-1, 1]) {
       fillBox(point, sx * 10, 35, 6, sx * 11, 36, 12, (x, y, z) => {
         if ((z - 6) % 3 === 2) return null;
-        return [PAL.runeFrost, 1];
+        return [PAL.runeFrost, 'emissive_rune'];
       });
     }
   });
 
-  // 3. NECK_0: Lush silver-frost mane ruff & forged antique-bronze collar torc (`metallic_forged`)
-  partMat('neck_0', 'torso', [0, 36, 20], [-11, 28, 16], [11, 48, 30], ({ point}) => {
+  // 3. NECK_0: Lush silver-frost mane ruff & forged antique-bronze collar torc
+  partMat('neck_0', 'torso', [0, 36, 20], [-11, 28, 16], [11, 48, 30], ({ point }) => {
     __w13aSweep(point, 
       [
         [0, 36, 20, 7.6],
@@ -732,14 +749,14 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
       ],
       (x, y, z) => shadeSilverMane(x, y, z)
     );
-    // Forged antique-bronze alpine collar torc with glowing frost-rune pendant
+    const neckAccent = isLord ? 'brass' : 'fur';
     fillBox(point, -9, 34, 21, 9, 44, 26, (x, y, z) => {
       const r = Math.hypot(x / 8.0, (y - 39.5) / 7.4);
       if (r < 0.84 || r > 1.08) return null;
       if (z !== 23 && z !== 24) return null;
-      return [shadeBronze(x, y, z), 1];
+      return [shadeBronze(x, y, z), neckAccent];
     });
-    fillSphere(point, 0, 33, 25, 1.9, PAL.runeGlow, 1);
+    fillSphere(point, 0, 33, 25, 1.9, PAL.runeGlow, isLord ? 'emissive_rune' : 'fur');
   });
 
   // 4. HEAD: Broad regal snow leopard head, vaulted palate, sealed throat, semantic eyes, brow circlet & ears
@@ -795,11 +812,19 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
     fillBox(point, -6, 49, 32, 6, 51, 36, (x, y, z) => {
       const r = Math.hypot(x / 6.2, (z - 31) / 5.4);
       if (r < 0.78 || r > 1.06) return null;
-      return [shadeBronze(x, y, z), 1];
+      return [shadeBronze(x, y, z), isLord ? 'brass' : 'fur'];
     });
-    fillSphere(point, 0, 50, 36, 1.5, PAL.runeFrost, 1);
+    fillSphere(point, 0, 50, 36, 1.5, PAL.runeFrost, isLord ? 'emissive_rune' : 'fur');
     if (isLord) {
-      drawFrostNeedle(point, 0, 51, 35, 0, 0.92, -0.38, 4, 1.2);
+      drawFrostNeedle(point, 0, 51, 35, 0, 0.92, -0.38, 5, 1.3, 'translucent_crystal');
+      drawFrostNeedle(point, -4, 50, 34, -0.4, 0.85, -0.3, 4, 1.1, 'translucent_crystal');
+      drawFrostNeedle(point, 4, 50, 34, 0.4, 0.85, -0.3, 4, 1.1, 'translucent_crystal');
+    }
+    if (isGlacier) {
+      // Glacier Silver regional coat: crystalline cheek-whisker frost spikes
+      for (const s of [-1, 1]) {
+        drawFrostNeedle(point, s * 7, 43, 30, s * 0.7, 0.25, -0.6, 3, 1.0, 'translucent_crystal');
+      }
     }
 
     // Rounded thick-furred alpine snow leopard ears sculpted on head (`L = -X, R = +X`)

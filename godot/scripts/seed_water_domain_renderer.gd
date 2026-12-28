@@ -29,6 +29,214 @@ const WATERFALL_VOLUME_SHADER_PATH: String = "res://shaders/seed_waterfall_volum
 
 const DEFAULT_COMPOSITION_PATH: String = "res://data/capital_composition_v06.json"
 const DEFAULT_WATERFRONT_PATH: String = "res://data/capital_waterfront_v06.json"
+const LOCAL_STAMPS_V1_PATH: String = "res://data/local_stamps_v1.json"
+
+## Wilderness water domain archetypes extending continuous water shaders beyond Freeport's pilot basin.
+const WILDERNESS_WATER_ARCHETYPES: Array[String] = [
+	"alpine_hot_spring",
+	"desert_oasis_pond",
+	"karst_echo_basin",
+	"marsh_fen_pool",
+	"brook_crossing",
+	"waterfall_cascade",
+]
+
+## Optical, Fresnel, flow-normal, foam, and shallow-deep Beer-Lambert profiles per wilderness archetype.
+const WILDERNESS_WATER_PROFILES: Dictionary = {
+	"alpine_hot_spring": {
+		"archetype_id": "alpine_hot_spring",
+		"shader_role": "water",
+		"shader_path": WATER_SURFACE_SHADER_PATH,
+		"default_radius_xz": Vector2(3.3, 3.1),
+		"depth_min_m": 0.18,
+		"depth_max_m": 2.20,
+		"water_ior": 1.336,
+		"absorption_coeff": Vector3(0.38, 0.14, 0.10),
+		"max_absorption_depth_m": 3.2,
+		"shallow_tint": Color(0.24, 0.72, 0.68, 1.0),
+		"mid_teal_tint": Color(0.09, 0.38, 0.40, 1.0),
+		"deep_tint": Color(0.03, 0.14, 0.20, 1.0),
+		"foam_color": Color(0.92, 0.96, 0.94, 1.0),
+		"caustic_strength": 0.72,
+		"shore_foam_distance_m": 1.15,
+		"pier_foam_strength": 0.85,
+		"wave_amplitude_m": 0.026,
+		"flow_speed_mps": 0.28,
+		"flow_normal_strength": 0.22,
+		"flow_phase_speed": 0.48,
+		"night_fresnel_cap": 0.22,
+		"plunge_pool_enabled": false,
+		"steam_active": true,
+	},
+	"desert_oasis_pond": {
+		"archetype_id": "desert_oasis_pond",
+		"shader_role": "water",
+		"shader_path": WATER_SURFACE_SHADER_PATH,
+		"default_radius_xz": Vector2(2.9, 2.6),
+		"depth_min_m": 0.15,
+		"depth_max_m": 2.40,
+		"water_ior": 1.333,
+		"absorption_coeff": Vector3(0.42, 0.13, 0.06),
+		"max_absorption_depth_m": 3.6,
+		"shallow_tint": Color(0.18, 0.66, 0.64, 1.0),
+		"mid_teal_tint": Color(0.05, 0.34, 0.42, 1.0),
+		"deep_tint": Color(0.02, 0.13, 0.24, 1.0),
+		"foam_color": Color(0.90, 0.96, 0.98, 1.0),
+		"caustic_strength": 1.12,
+		"shore_foam_distance_m": 0.85,
+		"pier_foam_strength": 0.60,
+		"wave_amplitude_m": 0.022,
+		"flow_speed_mps": 0.18,
+		"flow_normal_strength": 0.18,
+		"flow_phase_speed": 0.36,
+		"night_fresnel_cap": 0.22,
+		"plunge_pool_enabled": false,
+		"steam_active": false,
+	},
+	"karst_echo_basin": {
+		"archetype_id": "karst_echo_basin",
+		"shader_role": "water",
+		"shader_path": WATER_SURFACE_SHADER_PATH,
+		"default_radius_xz": Vector2(3.1, 3.0),
+		"depth_min_m": 0.22,
+		"depth_max_m": 3.80,
+		"water_ior": 1.333,
+		"absorption_coeff": Vector3(0.52, 0.18, 0.08),
+		"max_absorption_depth_m": 5.0,
+		"shallow_tint": Color(0.10, 0.48, 0.54, 1.0),
+		"mid_teal_tint": Color(0.035, 0.20, 0.29, 1.0),
+		"deep_tint": Color(0.012, 0.065, 0.13, 1.0),
+		"foam_color": Color(0.84, 0.92, 0.96, 1.0),
+		"caustic_strength": 0.58,
+		"shore_foam_distance_m": 0.72,
+		"pier_foam_strength": 0.70,
+		"wave_amplitude_m": 0.016,
+		"flow_speed_mps": 0.14,
+		"flow_normal_strength": 0.14,
+		"flow_phase_speed": 0.28,
+		"night_fresnel_cap": 0.20,
+		"plunge_pool_enabled": false,
+		"steam_active": false,
+	},
+	"marsh_fen_pool": {
+		"archetype_id": "marsh_fen_pool",
+		"shader_role": "water",
+		"shader_path": WATER_SURFACE_SHADER_PATH,
+		"default_radius_xz": Vector2(2.7, 2.7),
+		"depth_min_m": 0.12,
+		"depth_max_m": 1.80,
+		"water_ior": 1.335,
+		"absorption_coeff": Vector3(0.62, 0.28, 0.18),
+		"max_absorption_depth_m": 2.6,
+		"shallow_tint": Color(0.16, 0.42, 0.36, 1.0),
+		"mid_teal_tint": Color(0.06, 0.21, 0.22, 1.0),
+		"deep_tint": Color(0.025, 0.09, 0.10, 1.0),
+		"foam_color": Color(0.84, 0.90, 0.86, 1.0),
+		"caustic_strength": 0.42,
+		"shore_foam_distance_m": 1.05,
+		"pier_foam_strength": 0.65,
+		"wave_amplitude_m": 0.020,
+		"flow_speed_mps": 0.16,
+		"flow_normal_strength": 0.18,
+		"flow_phase_speed": 0.32,
+		"night_fresnel_cap": 0.20,
+		"plunge_pool_enabled": false,
+		"steam_active": false,
+	},
+	"brook_crossing": {
+		"archetype_id": "brook_crossing",
+		"shader_role": "river",
+		"shader_path": RIVER_SURFACE_SHADER_PATH,
+		"default_radius_xz": Vector2(2.84, 2.08),
+		"depth_min_m": 0.10,
+		"depth_max_m": 1.35,
+		"water_ior": 1.333,
+		"absorption_coeff": Vector3(0.46, 0.15, 0.07),
+		"max_absorption_depth_m": 3.4,
+		"shallow_tint": Color(0.17, 0.58, 0.56, 1.0),
+		"mid_teal_tint": Color(0.06, 0.31, 0.37, 1.0),
+		"deep_tint": Color(0.025, 0.14, 0.21, 1.0),
+		"foam_color": Color(0.90, 0.96, 0.99, 1.0),
+		"caustic_strength": 0.88,
+		"shore_foam_distance_m": 1.10,
+		"pier_foam_strength": 0.92,
+		"wave_amplitude_m": 0.036,
+		"flow_speed_mps": 1.35,
+		"flow_normal_strength": 0.34,
+		"flow_phase_speed": 0.82,
+		"weir_cascade_threshold_mps": 1.25,
+		"weir_aeration_strength": 1.15,
+		"night_fresnel_cap": 0.22,
+		"plunge_pool_enabled": false,
+		"steam_active": false,
+	},
+	"waterfall_cascade": {
+		"archetype_id": "waterfall_cascade",
+		"shader_role": "waterfall",
+		"shader_path": WATERFALL_VOLUME_SHADER_PATH,
+		"default_radius_xz": Vector2(2.1, 2.05),
+		"depth_min_m": 0.24,
+		"depth_max_m": 2.90,
+		"water_ior": 1.333,
+		"absorption_coeff": Vector3(0.42, 0.14, 0.07),
+		"max_absorption_depth_m": 4.2,
+		"shallow_tint": Color(0.16, 0.56, 0.64, 1.0),
+		"mid_teal_tint": Color(0.06, 0.30, 0.42, 1.0),
+		"deep_tint": Color(0.025, 0.13, 0.24, 1.0),
+		"foam_color": Color(0.92, 0.97, 1.0, 1.0),
+		"core_water_color": Color(0.14, 0.50, 0.64, 1.0),
+		"deep_vein_color": Color(0.05, 0.22, 0.38, 1.0),
+		"aerated_foam_color": Color(0.92, 0.97, 1.0, 1.0),
+		"mist_collar_color": Color(0.86, 0.94, 0.99, 1.0),
+		"caustic_strength": 0.92,
+		"shore_foam_distance_m": 1.45,
+		"pier_foam_strength": 1.15,
+		"wave_amplitude_m": 0.045,
+		"flow_speed_mps": 2.40,
+		"fall_speed_mps": 8.4,
+		"drop_height_m": 6.0,
+		"curtain_thickness_m": 0.82,
+		"aeration_core_strength": 1.05,
+		"plunge_mist_height_01": 0.32,
+		"flow_normal_strength": 0.40,
+		"flow_phase_speed": 1.15,
+		"night_fresnel_cap": 0.22,
+		"plunge_pool_enabled": true,
+		"steam_active": false,
+	},
+}
+
+## Exact mapping from all 14 water-bearing stamps in `godot/data/local_stamps_v1.json`
+## to continuous wilderness water archetypes (paired with the 10 dry stamps below = 24/24).
+const WILDERNESS_STAMP_WATER_MAP: Dictionary = {
+	"c10_alp_hotspring_steam_pool": "alpine_hot_spring",
+	"c10_alp_sulfur_warm_mud_spring": "alpine_hot_spring",
+	"c8_lnd_moss_hotspring_pool": "alpine_hot_spring",
+	"c10_dsv_bubbling_ash_mud_pot": "alpine_hot_spring",
+	"c10_dsv_oasis_clear_stone_fount": "desert_oasis_pond",
+	"c10_dsv_oasis_reed_water_pond": "desert_oasis_pond",
+	"c10_udk_karst_echo_lotus_basin": "karst_echo_basin",
+	"c10_udk_ruin_eddy_cobble_shoal": "karst_echo_basin",
+	"c10_udk_ruin_mirror_still_pool": "karst_echo_basin",
+	"c10_udk_ruin_vent_cold_fount": "karst_echo_basin",
+	"c8_lnd_reed_stranded_shoal": "marsh_fen_pool",
+	"c10_cst_whitesand_conch_bank": "marsh_fen_pool",
+	"c5_bio_brook_stepping_stones_driftwood": "brook_crossing",
+	"c9_clu_upflow_frost_fount": "waterfall_cascade",
+}
+
+const LOCAL_STAMPS_NON_WATER_IDS: Array[String] = [
+	"c5_bio_rutted_cobble_verge_milestone",
+	"c5_bio_mossy_flagstone_terrace_steps",
+	"c5_bio_dry_stone_lichen_field_wall",
+	"c10_dsv_sulfur_crystal_fumarole",
+	"c10_run_broken_checker_pavement",
+	"c10_run_cracked_mosaic_court",
+	"c11_mhb_trk_sickle_scorpion_funnelpit",
+	"c7_dw_rusted_armor_war_causeway",
+	"c8_lnd_sulfur_fumarole_vent",
+	"c9_clu_vitrified_lightning_pit",
+]
 
 const SLUICE_DRY_EPSILON: float = 0.0001
 const MIN_NON_CONSTANT_DEPTH_RANGE_M: float = 0.5
@@ -237,6 +445,14 @@ signal fluid_chemistry_event(event: Dictionary)
 var _physics_mutation_count: int = 0
 var _bind_count: int = 0
 var _last_binding_digest: String = ""
+
+# Wilderness water continuity pools (zero per-tile shader recompilation)
+var _wilderness_shader_cache: Dictionary = {}
+var _wilderness_material_pool: Dictionary = {}
+var _wilderness_domains: Dictionary = {}
+var _wilderness_pool_hits: int = 0
+var _wilderness_pool_misses: int = 0
+var _wilderness_shader_loads: int = 0
 
 
 # ------------------------------------------------------------------------------
@@ -1236,6 +1452,7 @@ func get_diagnostics() -> Dictionary:
 			and _physical_velocity_tex != null
 			and _shoreline_foam_tex != null
 		),
+		"wilderness_water": get_wilderness_pool_stats(),
 		"physics_mutation_count": _physics_mutation_count,
 		"binding_digest": _last_binding_digest,
 	}
@@ -1262,6 +1479,7 @@ func export_snapshot_metadata() -> Dictionary:
 		"waterfall_active": _waterfall_active,
 		"sun_direction": [snappedf(sun_d.x, 0.0001), snappedf(sun_d.y, 0.0001), snappedf(sun_d.z, 0.0001)],
 		"daylight_factor": snappedf(float(_lighting_sync.get("daylight_factor", 1.0)), 0.0001),
+		"wilderness_water": get_wilderness_pool_stats(),
 		"physics_mutation_count": _physics_mutation_count,
 		"binding_digest": _last_binding_digest,
 	}
@@ -1284,6 +1502,7 @@ func get_physics_mutation_count() -> int:
 ## Clean synchronous teardown freeing any attached reflection SubViewport/Camera/Probe
 ## and clearing GPU texture/material references (0 orphan nodes, 0 RID leaks).
 func shutdown() -> void:
+	clear_wilderness_water_domains()
 	detach_fluid_exchange_view()
 	_reflection_world_env = null
 	detach_water_sections()
@@ -1298,6 +1517,11 @@ func shutdown() -> void:
 			rmat.set_shader_parameter("reflection_tex", null)
 			rmat.set_shader_parameter("has_planar_reflection_tex", false)
 	clear_registered_materials()
+	_wilderness_material_pool.clear()
+	_wilderness_shader_cache.clear()
+	_wilderness_pool_hits = 0
+	_wilderness_pool_misses = 0
+	_wilderness_shader_loads = 0
 	_external_reflection_tex = null
 	_bathymetry_depth_tex = null
 	_physical_height_tex = null
@@ -1958,7 +2182,7 @@ func _push_all_material_uniforms() -> void:
 	var dom_size := Vector2(maxf(_bounds_xz[2] - _bounds_xz[0], 1.0), maxf(_bounds_xz[3] - _bounds_xz[1], 1.0))
 
 	for mat: ShaderMaterial in _water_materials:
-		if mat == null:
+		if mat == null or mat.has_meta("wilderness_water_archetype"):
 			continue
 		mat.set_shader_parameter("use_bathymetry_domain", _bathymetry_depth_tex != null)
 		mat.set_shader_parameter("bathymetry_depth_tex", _bathymetry_depth_tex)
@@ -1973,7 +2197,7 @@ func _push_all_material_uniforms() -> void:
 		mat.set_shader_parameter("caustic_strength", _caustics_strength)
 
 	for rmat: ShaderMaterial in _river_materials:
-		if rmat == null:
+		if rmat == null or rmat.has_meta("wilderness_water_archetype"):
 			continue
 		rmat.set_shader_parameter("use_bathymetry_domain", _bathymetry_depth_tex != null)
 		rmat.set_shader_parameter("bathymetry_depth_tex", _bathymetry_depth_tex)
@@ -2135,7 +2359,7 @@ func _push_wake_uniforms() -> void:
 
 func _push_waterfall_uniforms_and_visibility() -> void:
 	for wfmat: ShaderMaterial in _waterfall_materials:
-		if wfmat == null:
+		if wfmat == null or wfmat.has_meta("wilderness_water_archetype"):
 			continue
 		wfmat.set_shader_parameter("discharge_rate", _waterfall_discharge_rate)
 		wfmat.set_shader_parameter("contact_mist_intensity", _contact_mist_intensity)
@@ -2816,3 +3040,550 @@ func _write_live_texel(material: ShaderMaterial, parameter: StringName, value: C
 
 static func _live_vector(values: Array) -> Vector3:
 	return Vector3(float(values[0]), float(values[1]), float(values[2]))
+
+
+# ------------------------------------------------------------------------------
+# Wilderness Water Continuity (Pooled Multi-Archetype Shaders, Zero Recompile)
+# ------------------------------------------------------------------------------
+
+static func get_wilderness_water_archetypes() -> Array[String]:
+	return WILDERNESS_WATER_ARCHETYPES.duplicate()
+
+
+static func classify_stamp_water_archetype(stamp_id: String) -> String:
+	var key: String = stamp_id.strip_edges()
+	if WILDERNESS_STAMP_WATER_MAP.has(key):
+		return str(WILDERNESS_STAMP_WATER_MAP[key])
+	return ""
+
+
+static func resolve_wilderness_water_archetype(archetype_or_stamp_id: String) -> String:
+	var clean: String = archetype_or_stamp_id.strip_edges()
+	if WILDERNESS_WATER_PROFILES.has(clean):
+		return clean
+	if WILDERNESS_STAMP_WATER_MAP.has(clean):
+		return str(WILDERNESS_STAMP_WATER_MAP[clean])
+	var low: String = clean.to_lower()
+	if WILDERNESS_WATER_PROFILES.has(low):
+		return low
+	if low.contains("hotspring") or low.contains("hot_spring") or low.contains("mud_spring") or low.contains("mud_pot"):
+		return "alpine_hot_spring"
+	if low.contains("oasis"):
+		return "desert_oasis_pond"
+	if low.contains("karst") or low.contains("mirror_still") or low.contains("eddy_cobble") or low.contains("vent_cold"):
+		return "karst_echo_basin"
+	if low.contains("marsh") or low.contains("fen") or low.contains("reed") or low.contains("conch") or low.contains("shoal"):
+		return "marsh_fen_pool"
+	if low.contains("brook") or low.contains("stream") or low.contains("creek") or low.contains("crossing"):
+		return "brook_crossing"
+	if low.contains("waterfall") or low.contains("cascade") or low.contains("fount") or low.contains("upflow"):
+		return "waterfall_cascade"
+	return "alpine_hot_spring"
+
+
+static func get_wilderness_water_profile(archetype_or_stamp_id: String) -> Dictionary:
+	var arch: String = resolve_wilderness_water_archetype(archetype_or_stamp_id)
+	return (WILDERNESS_WATER_PROFILES[arch] as Dictionary).duplicate(true)
+
+
+## Reads `godot/data/local_stamps_v1.json` metadata bounds for a given stamp ID if present.
+static func _lookup_local_stamp_bounds_xz(stamp_id: String, stamps_path: String = LOCAL_STAMPS_V1_PATH) -> Vector2:
+	if stamp_id.is_empty() or not FileAccess.file_exists(stamps_path):
+		return Vector2.ZERO
+	var doc: Dictionary = _load_json_dict(stamps_path)
+	if doc.is_empty():
+		return Vector2.ZERO
+	for bucket_k: String in ["wildernessEntries", "entries"]:
+		var bucket: Variant = doc.get(bucket_k, {})
+		if bucket is Dictionary and (bucket as Dictionary).has(stamp_id):
+			var rec: Dictionary = (bucket as Dictionary)[stamp_id] as Dictionary
+			var meta: Dictionary = rec.get("metadata", {}) as Dictionary
+			var bounds_raw: Variant = meta.get("boundsM", [])
+			if bounds_raw is Array and (bounds_raw as Array).size() >= 3:
+				var ba: Array = bounds_raw as Array
+				return Vector2(maxf(float(ba[0]) * 0.5, 0.8), maxf(float(ba[2]) * 0.5, 0.8))
+	return Vector2.ZERO
+
+
+## Builds strictly non-constant bathymetry, velocity, shoreline SDF & foam inputs
+## for any wilderness water domain archetype or local stamp ID.
+static func build_wilderness_water_domain_inputs(
+	archetype_or_stamp_id: String,
+	world_center: Vector3,
+	options: Dictionary = {}
+) -> Dictionary:
+	var arch: String = resolve_wilderness_water_archetype(archetype_or_stamp_id)
+	var prof: Dictionary = WILDERNESS_WATER_PROFILES[arch] as Dictionary
+	var radius_xz: Vector2 = options.get("radius_xz", Vector2.ZERO) as Vector2
+	if radius_xz.x <= 0.1 or radius_xz.y <= 0.1:
+		var stamp_rad: Vector2 = _lookup_local_stamp_bounds_xz(archetype_or_stamp_id, str(options.get("stamps_path", LOCAL_STAMPS_V1_PATH)))
+		radius_xz = stamp_rad if (stamp_rad.x > 0.1 and stamp_rad.y > 0.1) else (prof["default_radius_xz"] as Vector2)
+
+	var grid_n: int = clampi(int(options.get("grid_resolution", 16)), 8, 64)
+	var pad_x: float = radius_xz.x * 1.15
+	var pad_z: float = radius_xz.y * 1.15
+	var bounds: Array[float] = [
+		world_center.x - pad_x,
+		world_center.z - pad_z,
+		world_center.x + pad_x,
+		world_center.z + pad_z,
+	]
+	var depth_min: float = float(prof["depth_min_m"])
+	var depth_max: float = float(prof["depth_max_m"])
+	var flow_spd: float = float(prof["flow_speed_mps"])
+	var foam_w: float = float(prof["shore_foam_distance_m"])
+	var flow_dir: Vector2 = (options.get("flow_dir_xz", Vector2(0.0, 1.0)) as Vector2)
+	if flow_dir.length_squared() < 1e-6:
+		flow_dir = Vector2(0.0, 1.0)
+	else:
+		flow_dir = flow_dir.normalized()
+
+	var total: int = grid_n * grid_n
+	var depths := PackedFloat32Array()
+	var seabed := PackedFloat32Array()
+	var vx_arr := PackedFloat32Array()
+	var vz_arr := PackedFloat32Array()
+	var sdist := PackedFloat32Array()
+	var sfoam := PackedFloat32Array()
+	var wet := PackedFloat32Array()
+	depths.resize(total)
+	seabed.resize(total)
+	vx_arr.resize(total)
+	vz_arr.resize(total)
+	sdist.resize(total)
+	sfoam.resize(total)
+	wet.resize(total)
+
+	var is_channel: bool = (arch == "brook_crossing")
+	for iz: int in range(grid_n):
+		var nz: float = ((float(iz) + 0.5) / float(grid_n)) * 2.0 - 1.0
+		for ix: int in range(grid_n):
+			var nx: float = ((float(ix) + 0.5) / float(grid_n)) * 2.0 - 1.0
+			var idx: int = iz * grid_n + ix
+			var rim_norm: float = absf(nx) if is_channel else sqrt(nx * nx + nz * nz)
+			var inside: bool = rim_norm <= 0.96
+			if not inside:
+				depths[idx] = 0.0
+				seabed[idx] = world_center.y + 0.25
+				vx_arr[idx] = 0.0
+				vz_arr[idx] = 0.0
+				sdist[idx] = -(rim_norm - 0.96) * maxf(radius_xz.x, radius_xz.y)
+				sfoam[idx] = 0.0
+				wet[idx] = 0.0
+				continue
+
+			var center_t: float = clampf(1.0 - rim_norm / 0.96, 0.0, 1.0)
+			var basin_curve: float = pow(center_t, 0.78)
+			var organic_ripple: float = 0.08 * sin(nx * 4.2 + nz * 3.1) * center_t
+			var d_m: float = clampf(lerpf(depth_min, depth_max, basin_curve) + organic_ripple, depth_min, depth_max + 0.15)
+			var shore_m: float = center_t * minf(radius_xz.x, radius_xz.y)
+			var edge_foam: float = pow(clampf(1.0 - shore_m / maxf(foam_w, 0.35), 0.0, 1.0), 1.55)
+			var cur_dir: Vector2 = flow_dir
+			if not is_channel:
+				var radial := Vector2(nx, nz)
+				cur_dir = Vector2(-radial.y, radial.x).normalized() if radial.length_squared() > 1e-4 else flow_dir
+			depths[idx] = d_m
+			seabed[idx] = world_center.y - d_m
+			vx_arr[idx] = cur_dir.x * flow_spd * (0.35 + 0.65 * center_t)
+			vz_arr[idx] = cur_dir.y * flow_spd * (0.35 + 0.65 * center_t)
+			sdist[idx] = shore_m
+			sfoam[idx] = clampf(edge_foam, 0.0, 1.0)
+			wet[idx] = 1.0
+
+	return {
+		"ok": true,
+		"archetype_id": arch,
+		"stamp_id": archetype_or_stamp_id if WILDERNESS_STAMP_WATER_MAP.has(archetype_or_stamp_id) else "",
+		"domain_id": str(options.get("domain_id", "wild_%s" % arch)),
+		"water_datum_y_m": world_center.y,
+		"radius_xz": radius_xz,
+		"depth_data": {
+			"width": grid_n,
+			"height": grid_n,
+			"bounds_xz": bounds,
+			"water_depth_m": depths,
+			"seabed_y_m": seabed,
+			"water_datum_y_m": world_center.y,
+			"max_absorption_depth_m": float(prof["max_absorption_depth_m"]),
+			"caustics_strength": float(prof["caustic_strength"]),
+		},
+		"velocity_data": {
+			"velocity_x_mps": vx_arr,
+			"velocity_z_mps": vz_arr,
+		},
+		"shoreline_data": {
+			"bounds_xz": bounds,
+			"shore_distance_m": sdist,
+			"foam_01": sfoam,
+			"wet_mask": wet,
+			"foam_width_m": foam_w,
+		},
+		"wakes_data": {
+			"sim_time": float(options.get("sim_time", 0.0)),
+			"wakes": [],
+		},
+	}
+
+
+## Generates a subdivided wilderness basin, brook ribbon, or volumetric waterfall curtain
+## `ArrayMesh` encoding non-constant bathymetry (`UV2.x`), shoreline SDF (`UV2.y`), and
+## foam/wetness/feathering (`COLOR`) so any tile shares a pooled `ShaderMaterial` cleanly.
+static func build_wilderness_water_mesh(
+	archetype_or_stamp_id: String,
+	radius_xz: Vector2 = Vector2.ZERO,
+	water_y_m: float = 0.0,
+	options: Dictionary = {}
+) -> ArrayMesh:
+	var arch: String = resolve_wilderness_water_archetype(archetype_or_stamp_id)
+	var prof: Dictionary = WILDERNESS_WATER_PROFILES[arch] as Dictionary
+	var eff_rad: Vector2 = radius_xz if (radius_xz.x > 0.1 and radius_xz.y > 0.1) else (prof["default_radius_xz"] as Vector2)
+	var depth_min: float = float(prof["depth_min_m"])
+	var depth_max: float = float(prof["depth_max_m"])
+	var foam_w: float = maxf(float(prof["shore_foam_distance_m"]), 0.35)
+	var mesh_kind: String = str(options.get("mesh_kind", str(prof["shader_role"])))
+
+	var pos := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var col := PackedColorArray()
+	var idx := PackedInt32Array()
+
+	if mesh_kind == "waterfall":
+		# Thick volumetric 3D cascade curtain driven by `seed_waterfall_volume.gdshader`
+		var drop_h: float = maxf(float(options.get("drop_height_m", prof.get("drop_height_m", 6.0))), 1.5)
+		var width_m: float = maxf(eff_rad.x * 1.15, 1.4)
+		var thick_m: float = clampf(float(prof.get("curtain_thickness_m", 0.82)), 0.5, 1.2)
+		var segs_x: int = 8
+		var segs_y: int = 12
+		for side: int in [-1, 1]:
+			var base_v: int = pos.size()
+			var nz_sign: float = float(side)
+			for iy: int in range(segs_y + 1):
+				var ty: float = float(iy) / float(segs_y)
+				var y_v: float = water_y_m + (1.0 - ty) * drop_h
+				var z_curve: float = sin(ty * PI * 0.65) * 0.45 + nz_sign * thick_m * 0.5
+				for ix: int in range(segs_x + 1):
+					var tx: float = float(ix) / float(segs_x)
+					var x_v: float = (tx - 0.5) * width_m
+					pos.append(Vector3(x_v, y_v, z_curve))
+					nrm.append(Vector3(0.0, 0.18 * (1.0 - ty), nz_sign).normalized())
+					uv.append(Vector2(tx, ty))
+					uv2.append(Vector2(lerpf(depth_min, depth_max, ty), (1.0 - ty) * drop_h))
+					col.append(Color(1.0 - ty * 0.25, ty, 1.0, 1.0))
+			for iy: int in range(segs_y):
+				for ix: int in range(segs_x):
+					var i00: int = base_v + iy * (segs_x + 1) + ix
+					var i10: int = i00 + 1
+					var i01: int = i00 + (segs_x + 1)
+					var i11: int = i01 + 1
+					if side > 0:
+						idx.append_array([i00, i10, i11, i00, i11, i01])
+					else:
+						idx.append_array([i00, i11, i10, i00, i01, i11])
+	elif mesh_kind == "river":
+		# Subdivided brook crossing strip with shallow riffle banks and deeper thalweg center
+		var nx_segs: int = 10
+		var nz_segs: int = 12
+		for iz: int in range(nz_segs + 1):
+			var tz: float = float(iz) / float(nz_segs)
+			var z_v: float = lerpf(-eff_rad.y, eff_rad.y, tz)
+			var meander_x: float = sin(tz * PI) * eff_rad.x * 0.12
+			for ix: int in range(nx_segs + 1):
+				var tx: float = float(ix) / float(nx_segs)
+				var u_lat: float = tx * 2.0 - 1.0
+				var x_v: float = meander_x + u_lat * eff_rad.x
+				var bank_t: float = clampf(1.0 - absf(u_lat), 0.0, 1.0)
+				var d_m: float = lerpf(depth_min, depth_max, pow(bank_t, 0.85))
+				var shore_dist: float = bank_t * eff_rad.x
+				var bank_foam: float = pow(clampf(1.0 - shore_dist / foam_w, 0.0, 1.0), 1.45)
+				var stone_contact: float = 0.65 * exp(-pow((tz - 0.5) * 4.5, 2.0)) * (0.45 + 0.55 * bank_t)
+				var edge_fade: float = clampf(0.30 + 0.70 * smoothstep(0.0, 0.22, bank_t), 0.24, 1.0)
+				pos.append(Vector3(x_v, water_y_m, z_v))
+				nrm.append(Vector3.UP)
+				uv.append(Vector2(tx, tz))
+				uv2.append(Vector2(d_m, shore_dist))
+				col.append(Color(bank_foam, clampf(stone_contact, 0.0, 1.0), 1.0 - bank_t * 0.4, edge_fade))
+		for iz: int in range(nz_segs):
+			for ix: int in range(nx_segs):
+				var i00: int = iz * (nx_segs + 1) + ix
+				var i10: int = i00 + 1
+				var i01: int = i00 + (nx_segs + 1)
+				var i11: int = i01 + 1
+				idx.append_array([i00, i10, i11, i00, i11, i01])
+	else:
+		# Subdivided concentric wilderness basin (alpine hot spring, oasis pond, karst basin, marsh fen, plunge pool)
+		var rings: int = clampi(int(options.get("radial_rings", 6)), 3, 12)
+		var segs: int = clampi(int(options.get("angular_segments", 24)), 12, 48)
+		var min_r: float = minf(eff_rad.x, eff_rad.y)
+		# Center vertex
+		pos.append(Vector3(0.0, water_y_m, 0.0))
+		nrm.append(Vector3.UP)
+		uv.append(Vector2(0.5, 0.5))
+		uv2.append(Vector2(depth_max, min_r))
+		col.append(Color(0.0, 0.0, 0.4, 1.0))
+
+		for ir: int in range(1, rings + 1):
+			var rt: float = float(ir) / float(rings)
+			var center_t: float = 1.0 - rt
+			var d_m: float = lerpf(depth_min, depth_max, pow(center_t, 0.78))
+			var shore_dist: float = center_t * min_r
+			var shore_foam: float = pow(clampf(1.0 - shore_dist / foam_w, 0.0, 1.0), 1.55)
+			var edge_fade: float = clampf(0.28 + 0.72 * smoothstep(0.0, 0.26, center_t), 0.24, 1.0)
+			for ia: int in range(segs):
+				var ang: float = float(ia) * TAU / float(segs)
+				var rim_mod: float = 1.0 + 0.06 * sin(ang * 3.0 + 0.7) * rt
+				var vx: float = cos(ang) * eff_rad.x * rt * rim_mod
+				var vz: float = sin(ang) * eff_rad.y * rt * rim_mod
+				pos.append(Vector3(vx, water_y_m, vz))
+				nrm.append(Vector3.UP)
+				uv.append(Vector2(0.5 + cos(ang) * 0.5 * rt, 0.5 + sin(ang) * 0.5 * rt))
+				uv2.append(Vector2(d_m, shore_dist))
+				col.append(Color(shore_foam, shore_foam * 0.45, 0.55 + 0.45 * rt, edge_fade))
+
+		for ia: int in range(segs):
+			var next_a: int = (ia + 1) % segs
+			idx.append_array([0, 1 + next_a, 1 + ia])
+		for ir: int in range(1, rings):
+			var ring_a: int = 1 + (ir - 1) * segs
+			var ring_b: int = 1 + ir * segs
+			for ia: int in range(segs):
+				var next_a: int = (ia + 1) % segs
+				var a0: int = ring_a + ia
+				var a1: int = ring_a + next_a
+				var b0: int = ring_b + ia
+				var b1: int = ring_b + next_a
+				idx.append_array([a0, a1, b1, a0, b1, b0])
+
+	var mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_NORMAL] = nrm
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_INDEX] = idx
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _get_or_load_wilderness_shader(shader_path: String) -> Shader:
+	if _wilderness_shader_cache.has(shader_path):
+		return _wilderness_shader_cache[shader_path] as Shader
+	var sh: Shader = ResourceLoader.load(shader_path) as Shader
+	if sh != null:
+		_wilderness_shader_cache[shader_path] = sh
+		_wilderness_shader_loads += 1
+	return sh
+
+
+## Returns a shared pooled `ShaderMaterial` for the requested wilderness water archetype
+## or local stamp ID, guaranteeing zero per-tile shader recompilation across the continent.
+func get_pooled_wilderness_material(
+	archetype_or_stamp_id: String,
+	shader_role_override: String = ""
+) -> ShaderMaterial:
+	var arch: String = resolve_wilderness_water_archetype(archetype_or_stamp_id)
+	var prof: Dictionary = WILDERNESS_WATER_PROFILES[arch] as Dictionary
+	var role: String = shader_role_override.strip_edges().to_lower()
+	if role.is_empty():
+		role = str(prof["shader_role"])
+	var pool_key: String = "%s::%s" % [arch, role]
+	if _wilderness_material_pool.has(pool_key):
+		_wilderness_pool_hits += 1
+		return _wilderness_material_pool[pool_key] as ShaderMaterial
+
+	_wilderness_pool_misses += 1
+	var shader_path: String = WATER_SURFACE_SHADER_PATH
+	if role == "river":
+		shader_path = RIVER_SURFACE_SHADER_PATH
+	elif role == "waterfall":
+		shader_path = WATERFALL_VOLUME_SHADER_PATH
+
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_or_load_wilderness_shader(shader_path)
+	mat.set_meta("wilderness_water_archetype", arch)
+	mat.set_meta("wilderness_shader_role", role)
+	mat.set_meta("wilderness_pool_key", pool_key)
+	mat.set_meta("is_water_surface", true)
+
+	if role == "waterfall":
+		mat.set_shader_parameter("curtain_thickness_m", float(prof.get("curtain_thickness_m", 0.82)))
+		mat.set_shader_parameter("fall_speed_mps", float(prof.get("fall_speed_mps", 8.4)))
+		mat.set_shader_parameter("drop_height_m", float(prof.get("drop_height_m", 6.0)))
+		mat.set_shader_parameter("aeration_core_strength", float(prof.get("aeration_core_strength", 1.05)))
+		mat.set_shader_parameter("plunge_mist_height_01", float(prof.get("plunge_mist_height_01", 0.32)))
+		mat.set_shader_parameter("core_water_color", prof.get("core_water_color", Color(0.14, 0.50, 0.64, 1.0)))
+		mat.set_shader_parameter("deep_vein_color", prof.get("deep_vein_color", Color(0.05, 0.22, 0.38, 1.0)))
+		mat.set_shader_parameter("aerated_foam_color", prof.get("aerated_foam_color", Color(0.92, 0.97, 1.0, 1.0)))
+		mat.set_shader_parameter("mist_collar_color", prof.get("mist_collar_color", Color(0.86, 0.94, 0.99, 1.0)))
+		mat.set_shader_parameter("discharge_rate", 1.0)
+		mat.set_shader_parameter("contact_mist_intensity", 0.88)
+		mat.set_shader_parameter("splash_spray_intensity", 0.82)
+		register_waterfall_material(mat)
+	elif role == "river":
+		mat.set_shader_parameter("use_bathymetry_domain", false)
+		mat.set_shader_parameter("use_vertex_shoreline_data", true)
+		mat.set_shader_parameter("water_ior", float(prof["water_ior"]))
+		mat.set_shader_parameter("absorption_coeff", prof["absorption_coeff"])
+		mat.set_shader_parameter("max_absorption_depth_m", float(prof["max_absorption_depth_m"]))
+		mat.set_shader_parameter("shallow_tint", prof["shallow_tint"])
+		mat.set_shader_parameter("mid_teal_tint", prof["mid_teal_tint"])
+		mat.set_shader_parameter("deep_tint", prof["deep_tint"])
+		mat.set_shader_parameter("foam_color", prof["foam_color"])
+		mat.set_shader_parameter("ripple_amplitude", float(prof["wave_amplitude_m"]))
+		mat.set_shader_parameter("flow_normal_strength", float(prof["flow_normal_strength"]))
+		mat.set_shader_parameter("flow_phase_speed", float(prof["flow_phase_speed"]))
+		mat.set_shader_parameter("bank_foam_width_m", float(prof["shore_foam_distance_m"]))
+		mat.set_shader_parameter("weir_cascade_threshold_mps", float(prof.get("weir_cascade_threshold_mps", 1.25)))
+		mat.set_shader_parameter("weir_aeration_strength", float(prof.get("weir_aeration_strength", 1.15)))
+		mat.set_shader_parameter("night_fresnel_cap", float(prof["night_fresnel_cap"]))
+		mat.set_shader_parameter("mpm_seam_edge_x", -1.0e8)
+		register_river_material(mat)
+	else:
+		mat.set_shader_parameter("use_bathymetry_domain", false)
+		mat.set_shader_parameter("use_vertex_shoreline_data", true)
+		mat.set_shader_parameter("water_ior", float(prof["water_ior"]))
+		mat.set_shader_parameter("absorption_coeff", prof["absorption_coeff"])
+		mat.set_shader_parameter("max_absorption_depth_m", float(prof["max_absorption_depth_m"]))
+		mat.set_shader_parameter("shallow_tint", prof["shallow_tint"])
+		mat.set_shader_parameter("mid_teal_tint", prof["mid_teal_tint"])
+		mat.set_shader_parameter("deep_tint", prof["deep_tint"])
+		mat.set_shader_parameter("foam_color", prof["foam_color"])
+		mat.set_shader_parameter("caustic_strength", float(prof["caustic_strength"]))
+		mat.set_shader_parameter("shore_foam_distance_m", float(prof["shore_foam_distance_m"]))
+		mat.set_shader_parameter("pier_foam_strength", float(prof["pier_foam_strength"]))
+		mat.set_shader_parameter("wave_amplitude_m", float(prof["wave_amplitude_m"]))
+		mat.set_shader_parameter("night_fresnel_cap", float(prof["night_fresnel_cap"]))
+		register_water_material(mat)
+
+	_wilderness_material_pool[pool_key] = mat
+	_push_reflection_uniforms()
+	_push_lighting_uniforms()
+	return mat
+
+
+## Binds a continuous wilderness water domain (alpine hot spring, desert oasis pond,
+## karst echo basin, marsh fen pool, brook crossing, or waterfall cascade) sharing
+## pooled ShaderMaterials with zero per-tile shader recompilation.
+func bind_wilderness_water_domain(
+	domain_id: String,
+	archetype_or_stamp_id: String,
+	world_center: Vector3,
+	options: Dictionary = {}
+) -> Dictionary:
+	var clean_id: String = domain_id.strip_edges()
+	if clean_id.is_empty():
+		return {"ok": false, "error": "empty_wilderness_domain_id"}
+
+	if _wilderness_domains.has(clean_id):
+		unbind_wilderness_water_domain(clean_id)
+
+	var arch: String = resolve_wilderness_water_archetype(archetype_or_stamp_id)
+	var prof: Dictionary = WILDERNESS_WATER_PROFILES[arch] as Dictionary
+	var primary_role: String = str(prof["shader_role"])
+	var primary_mat: ShaderMaterial = get_pooled_wilderness_material(arch, primary_role)
+	var plunge_mat: ShaderMaterial = null
+	if bool(prof.get("plunge_pool_enabled", false)):
+		plunge_mat = get_pooled_wilderness_material(arch, "water")
+
+	var radius_xz: Vector2 = options.get("radius_xz", Vector2.ZERO) as Vector2
+	if radius_xz.x <= 0.1 or radius_xz.y <= 0.1:
+		var stamp_rad: Vector2 = _lookup_local_stamp_bounds_xz(archetype_or_stamp_id, str(options.get("stamps_path", LOCAL_STAMPS_V1_PATH)))
+		radius_xz = stamp_rad if (stamp_rad.x > 0.1 and stamp_rad.y > 0.1) else (prof["default_radius_xz"] as Vector2)
+
+	var mounted_nodes: Array[Node3D] = []
+	var parent_node: Node3D = options.get("parent_node", null) as Node3D
+	if parent_node != null and is_instance_valid(parent_node):
+		var main_mesh: ArrayMesh = build_wilderness_water_mesh(arch, radius_xz, 0.0, options)
+		var mi := MeshInstance3D.new()
+		mi.name = "WildWater_%s" % clean_id.validate_node_name()
+		mi.mesh = main_mesh
+		mi.material_override = primary_mat
+		mi.position = world_center
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("wilderness_domain_id", clean_id)
+		mi.set_meta("wilderness_water_archetype", arch)
+		mi.set_meta("stamp_id", archetype_or_stamp_id if WILDERNESS_STAMP_WATER_MAP.has(archetype_or_stamp_id) else "")
+		mi.set_meta("pooled_material_key", str(primary_mat.get_meta("wilderness_pool_key", "")))
+		parent_node.add_child(mi)
+		mounted_nodes.append(mi)
+
+		if plunge_mat != null:
+			var pool_mesh: ArrayMesh = build_wilderness_water_mesh(arch, radius_xz * 1.15, 0.0, {"mesh_kind": "water"})
+			var pmi := MeshInstance3D.new()
+			pmi.name = "WildWaterPlunge_%s" % clean_id.validate_node_name()
+			pmi.mesh = pool_mesh
+			pmi.material_override = plunge_mat
+			pmi.position = world_center
+			pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pmi.set_meta("wilderness_domain_id", clean_id)
+			pmi.set_meta("wilderness_water_archetype", arch)
+			pmi.set_meta("pooled_material_key", str(plunge_mat.get_meta("wilderness_pool_key", "")))
+			parent_node.add_child(pmi)
+			mounted_nodes.append(pmi)
+
+	var rec: Dictionary = {
+		"domain_id": clean_id,
+		"archetype_id": arch,
+		"stamp_id": archetype_or_stamp_id if WILDERNESS_STAMP_WATER_MAP.has(archetype_or_stamp_id) else "",
+		"world_center": world_center,
+		"radius_xz": radius_xz,
+		"shader_role": primary_role,
+		"material": primary_mat,
+		"plunge_material": plunge_mat,
+		"depth_range_m": float(prof["depth_max_m"]) - float(prof["depth_min_m"]),
+		"mounted_nodes": mounted_nodes,
+	}
+	_wilderness_domains[clean_id] = rec
+	return {
+		"ok": true,
+		"domain_id": clean_id,
+		"archetype_id": arch,
+		"stamp_id": str(rec["stamp_id"]),
+		"shader_role": primary_role,
+		"pooled_material_key": str(primary_mat.get_meta("wilderness_pool_key", "")),
+		"plunge_pool_key": str(plunge_mat.get_meta("wilderness_pool_key", "")) if plunge_mat != null else "",
+		"mounted_node_count": mounted_nodes.size(),
+		"depth_range_m": float(rec["depth_range_m"]),
+		"pool_stats": get_wilderness_pool_stats(),
+		"physics_mutation_count": _physics_mutation_count,
+	}
+
+
+func unbind_wilderness_water_domain(domain_id: String) -> bool:
+	if not _wilderness_domains.has(domain_id):
+		return false
+	var rec: Dictionary = _wilderness_domains[domain_id] as Dictionary
+	for node_v: Variant in (rec.get("mounted_nodes", []) as Array):
+		if node_v is Node3D and is_instance_valid(node_v):
+			var n3: Node3D = node_v as Node3D
+			if n3.get_parent() != null:
+				n3.get_parent().remove_child(n3)
+			n3.free()
+	_wilderness_domains.erase(domain_id)
+	return true
+
+
+func clear_wilderness_water_domains() -> void:
+	var keys: Array = _wilderness_domains.keys()
+	for k_v: Variant in keys:
+		unbind_wilderness_water_domain(str(k_v))
+	_wilderness_domains.clear()
+
+
+func get_wilderness_pool_stats() -> Dictionary:
+	return {
+		"archetype_count": WILDERNESS_WATER_ARCHETYPES.size(),
+		"stamp_water_mappings": WILDERNESS_STAMP_WATER_MAP.size(),
+		"stamp_non_water_count": LOCAL_STAMPS_NON_WATER_IDS.size(),
+		"pooled_materials": _wilderness_material_pool.size(),
+		"cached_shaders": _wilderness_shader_cache.size(),
+		"shader_loads": _wilderness_shader_loads,
+		"pool_hits": _wilderness_pool_hits,
+		"pool_misses": _wilderness_pool_misses,
+		"active_wilderness_domains": _wilderness_domains.size(),
+		"zero_per_tile_recompilation": _wilderness_shader_loads <= 3 and _wilderness_material_pool.size() <= WILDERNESS_WATER_ARCHETYPES.size() + 1,
+	}
+

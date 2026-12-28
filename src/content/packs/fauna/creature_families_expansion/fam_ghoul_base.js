@@ -67,20 +67,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.054,
-        0.09,
-        0.081
+        -0.072,
+        0.072,
+        0.063
       ],
       "max": [
-        -0.018,
-        0.126,
+        -0.036,
+        0.108,
         0.099
       ]
     },
     "center": [
-      -0.036,
-      0.108,
-      0.09
+      -0.054,
+      0.09,
+      0.081
     ],
     "facing": [
       0,
@@ -89,14 +89,14 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.018,
     "pupilShape": "GlowingCore",
-    "irisHex": "#dde8d6",
+    "irisHex": "#7ca864",
     "eyelidHex": "#2a2d28",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#dde8d6",
+      "ringHex": "#7ca864",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -107,19 +107,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.036,
-        0.09,
-        0.081
+        0.072,
+        0.063
       ],
       "max": [
         0.072,
-        0.126,
+        0.108,
         0.099
       ]
     },
     "center": [
       0.054,
-      0.108,
-      0.09
+      0.09,
+      0.081
     ],
     "facing": [
       0,
@@ -128,14 +128,14 @@ export const EYE_SOCKETS = Object.freeze([
     ],
     "voxelSize": 0.018,
     "pupilShape": "GlowingCore",
-    "irisHex": "#dde8d6",
+    "irisHex": "#7ca864",
     "eyelidHex": "#2a2d28",
     "nocturnal": true,
     "lod0Style": "option2_flush_rpg",
     "lod1Style": "option1_micro_iris",
     "nightEyeStyle": {
       "mode": "luminous_iris_ring",
-      "ringHex": "#dde8d6",
+      "ringHex": "#7ca864",
       "catchlightHex": "#eef6ff",
       "maxPupilFillRatio": 0.6
     }
@@ -226,14 +226,14 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.054, 0.09, 0.081]),
-      max: Object.freeze([-0.018, 0.126, 0.099]),
+      min: Object.freeze([-0.072, 0.072, 0.063]),
+      max: Object.freeze([-0.036, 0.108, 0.099]),
     }),
-    center: Object.freeze([-0.036, 0.108, 0.09]),
+    center: Object.freeze([-0.054, 0.09, 0.081]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'GlowingCore',
-    irisHex: '#dde8d6',
+    irisHex: '#7ca864',
     eyelidHex: '#2a2d28',
     nocturnal: true,
   }),
@@ -241,14 +241,14 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.036, 0.09, 0.081]),
-      max: Object.freeze([0.072, 0.126, 0.099]),
+      min: Object.freeze([0.036, 0.072, 0.063]),
+      max: Object.freeze([0.072, 0.108, 0.099]),
     }),
-    center: Object.freeze([0.054, 0.108, 0.09]),
+    center: Object.freeze([0.054, 0.09, 0.081]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'GlowingCore',
-    irisHex: '#dde8d6',
+    irisHex: '#7ca864',
     eyelidHex: '#2a2d28',
     nocturnal: true,
   }),
@@ -525,17 +525,35 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
+  const semRig = {
+    bone(name, parent, pivot, dims, anchor, sculptFn) {
+      if (!sculptFn) return kernel.bone(name, parent, pivot);
+      const boneDefault = name.startsWith('shroud') ? 'fabric' : 'skin_living';
+      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
+        const origSet = g.set.bind(g);
+        g.set = (x, y, z, col, mat) => origSet(
+          x,
+          y,
+          z,
+          col,
+          typeof mat === 'string' && mat.length > 0 ? mat : boneDefault,
+        );
+        return sculptFn(g);
+      });
+    },
+  };
+  const part = sculptor({ bone: semRig.bone });
+  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'skin_living') => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
-    kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
+      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color) =>
+      const rod = (nodes, color, matKey = defaultMat) =>
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, stepsPerSeg: 44 },
+          { color, matKey: safeMat(matKey), stepsPerSeg: 44 },
         );
       draw({ point, clear, rod });
     });
@@ -642,8 +660,8 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 5. HEAD ([0, 78, 8.5]): Gaunt skull-like head, hollow sockets, eerie white eyes & snarling jaws
-  partMat('head', 'neck_0', [0, 78, 8.5], [-7, 74, 2], [7, 92, 18], (draw) => {
+  // 5. HEAD ([0, 78, 8.5]): Gaunt skull-like head, hollow sockets, eerie necrotic-sage eyes & snarling jaws
+  partMat('head', 'neck_0', [0, 78, 8.5], [-8, 74, 2], [8, 92, 18], (draw) => {
     draw.rod(
       [
         [0, 79.0, 8.5, 4.4],
@@ -668,22 +686,25 @@ export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
       fillBox(draw, s * 4, 80, 10, s * 5, 83, 12, hideColor, 1);
     }
 
-    // Mirror-symmetric recessed eye sockets aligned to lodStep:2 floor(x/2) bins ([-4,-3] & [2,3])
+    // Mirror-symmetric recessed eye sockets aligned to 2x2x2 lodStep:2 bins ([-4,-3] & [2,3], y:[82,83], z:[12,13])
     for (const [exLo, exHi] of [[-4, -3], [2, 3]]) {
-      // Deep dark orbital recess backing
-      fillBox(draw, exLo, 82, 10, exHi, 85, 11, PAL.socketDark, 'eyelid_skin');
+      // Deep dark orbital recess backing & lateral cheek framing so only +Z cornea face exposes
+      fillBox(draw, exLo, 81, 10, exHi, 85, 11, PAL.socketDark, 'eyelid_skin');
       // Carve full front aperture through z=16 so no rod hide occludes either eye bin
       for (let x = exLo; x <= exHi; x++) {
-        for (let y = 82; y <= 85; y++) {
-          for (let z = 12; z <= 16; z++) draw.clear(x, y, z);
+        for (let y = 82; y <= 84; y++) {
+          for (let z = 14; z <= 16; z++) draw.clear(x, y, z);
         }
       }
+      // Solid cheekbone wall flanking outside of socket to prevent lateral normal leak
+      const sideWallX = exLo < 0 ? exLo - 1 : exHi + 1;
+      fillBox(draw, sideWallX, 82, 12, sideWallX, 83, 13, shadowHide, 'skin_living');
       // Dark orbital frame & brow/lower lid framing the glowing cornea
-      fillBox(draw, exLo, 82, 12, exHi, 82, 13, shadowHide, 1);
-      fillBox(draw, exLo, 85, 12, exHi, 85, 13, shadowHide, 1);
-      fillBox(draw, exLo, 84, 12, exHi, 84, 14, PAL.socketDark, 'eyelid_skin');
-      // Compact eerie pale-green/ghost-white undead eyes (mirror-symmetric across LOD0 & LOD1)
-      fillBox(draw, exLo, 83, 12, exHi, 83, 14, PAL.eyeGhost, 'eye_cornea');
+      fillBox(draw, exLo, 81, 12, exHi, 81, 13, shadowHide, 'skin_living');
+      fillBox(draw, exLo, 84, 12, exHi, 84, 13, PAL.socketDark, 'eyelid_skin');
+      fillBox(draw, exLo, 85, 12, exHi, 85, 13, shadowHide, 'skin_living');
+      // Full 2x2x2 eerie necrotic-sage undead eyes (8/8 voxels per LOD1 bin -> guaranteed 2/2 at LOD0 & LOD1)
+      fillBox(draw, exLo, 82, 12, exHi, 83, 13, 0x7ca864, 'eye_cornea');
     }
 
     // Organic recessed snarling carrion jaw & hollow maw (no protruding flat rectangle)

@@ -26,11 +26,13 @@ signal character_customizer_closed(committed: bool)
 signal field_book_action_requested(action: Dictionary)
 signal world_atlas_waypoint_changed(place: Dictionary)
 signal hud_mode_changed(mode: String)
+signal party_roster_updated(roster: Array[Dictionary], meta: Dictionary)
 
 const CHARACTER_CUSTOMIZER_SCENE_PATH: String = "res://scenes/character_customizer.tscn"
 const FieldBookScript := preload("res://scripts/seed_field_book.gd")
 const WorldMapScript := preload("res://scripts/seed_world_map.gd")
 const EncounterPanelsScript := preload("res://scripts/seed_encounter_panels.gd")
+const LifePanelsScript := preload("res://scripts/life_panels.gd")
 const EventLog := preload("res://scripts/seed_event_log.gd")
 const EventSources := preload("res://scripts/seed_event_sources.gd")
 const PlayerTheme := preload("res://scripts/player_ui/freeport_player_theme.gd")
@@ -512,10 +514,21 @@ var _active_buff_ids: Array[String] = []
 var _chapter_title_text: String = "第一章 烬冠水脉"
 var _player_pos_cache: Vector3 = Vector3(124.0, 34.0, 713.0)
 var _lock_target_state: Dictionary = {"active": false, "target_name": "", "hp": 0.0, "max_hp": 100.0, "element_status": ""}
+var _party_roster: Array[Dictionary] = []
+var _party_meta: Dictionary = {
+	"formation": "vanguard",
+	"tactic_order": "follow",
+	"party_size": 3,
+	"synced_from_runtime": false,
+}
+var _life_panels: LifePanels = null
+var _life_panels_open: bool = false
+var _life_receipt_seq: int = 0
 
 
 func _ready() -> void:
 	layer = 5
+	_party_roster = PARTY_DEFAULT_ROSTER.duplicate(true)
 	_init_freeport_fonts()
 	_build_ui()
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -560,10 +573,13 @@ func _exit_tree() -> void:
 		_character_customizer.cleanup()
 	_character_customizer = null
 	_customizer_open = false
+	_life_panels = null
+	_life_panels_open = false
 	_clear_floating_popups()
 	_party_cards.clear()
 	_party_hp_bars.clear()
 	_party_portraits.clear()
+	_party_roster.clear()
 	_quick_icon_buttons.clear()
 	_hotbar_buttons.clear()
 	_hotbar_panels.clear()
@@ -898,6 +914,8 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 
 	if _panels != null:
 		_panels.set_viewport_bounds(vp_sz)
+	if _life_panels != null and is_instance_valid(_life_panels):
+		_life_panels.set_viewport_bounds(vp_sz)
 	if _character_customizer != null and is_instance_valid(_character_customizer):
 		_character_customizer.set_viewport_bounds(vp_sz)
 
@@ -1089,6 +1107,21 @@ func handle_hotkey(keycode: Key) -> bool:
 		return true
 	if is_station_workshop_open() and keycode == KEY_ESCAPE:
 		close_station_workshop()
+		return true
+	if _life_panels_open:
+		if keycode == KEY_ESCAPE or keycode == KEY_L:
+			close_life_panels()
+			return true
+		if keycode == KEY_RIGHT or keycode == KEY_TAB:
+			if _life_panels != null:
+				_life_panels.handle_input_action("ui_focus_next", "keyboard_mouse")
+			return true
+		if keycode == KEY_LEFT:
+			if _life_panels != null:
+				_life_panels.handle_input_action("ui_focus_prev", "keyboard_mouse")
+			return true
+	if keycode == KEY_L and not _customizer_open and not _dialogue_open and not is_station_workshop_open():
+		toggle_life_panels()
 		return true
 	if not _customizer_open and not _dialogue_open and not is_station_workshop_open() and _panels != null:
 		return _panels.handle_hotkey(keycode)
@@ -1731,8 +1764,197 @@ func update_macro_and_society_journal(macro_summary: Dictionary, factions: Dicti
 			_chapter_title_text = ch
 			if _quest_chapter_label != null:
 				_quest_chapter_label.text = _chapter_title_text
+	if macro_summary.has("companion_party") and macro_summary["companion_party"] is Dictionary:
+		var cp: Dictionary = macro_summary["companion_party"] as Dictionary
+		if cp.has("party_members") or cp.has("members") or cp.has("roster"):
+			update_companion_party(cp)
+		else:
+			if cp.has("formation"):
+				_party_meta["formation"] = str(cp["formation"])
+			if cp.has("tactic_order"):
+				_party_meta["tactic_order"] = str(cp["tactic_order"])
 	if _panels != null:
 		_panels.update_macro_and_society_journal(macro_summary, factions, rumors)
+
+
+func update_companion_party(party_state: Dictionary) -> Array[Dictionary]:
+	var leader_rec: Dictionary = {}
+	if not _party_roster.is_empty():
+		leader_rec = (_party_roster[0] as Dictionary).duplicate(true)
+	else:
+		leader_rec = (PARTY_DEFAULT_ROSTER[0] as Dictionary).duplicate(true)
+	leader_rec["hp"] = _hp_val
+	leader_rec["max_hp"] = _max_hp_val
+	leader_rec["mp"] = clampf(_mana_val / maxf(1.0, _max_mana_val), 0.0, 1.0)
+	if party_state.has("leader") and party_state["leader"] is Dictionary:
+		var l_in: Dictionary = party_state["leader"] as Dictionary
+		for lk: Variant in l_in.keys():
+			leader_rec[str(lk)] = l_in[lk]
+
+	var next_roster: Array[Dictionary] = [leader_rec]
+	var raw_members_v: Variant = party_state.get("party_members", party_state.get("members", party_state.get("roster", [])))
+	var role_portraits: Dictionary = {
+		"warrior": "hero_human_mercenary",
+		"tank": "hero_dwarf_ranger",
+		"mage": "hero_high_elf_wizard",
+		"healer": "hero_aasimar_cleric",
+		"ranger": "hero_woodelf_druid",
+		"assassin": "hero_drow_rogue",
+	}
+	if raw_members_v is Array:
+		var raw_arr: Array = raw_members_v as Array
+		for idx: int in range(raw_arr.size()):
+			var entry_v: Variant = raw_arr[idx]
+			if entry_v is Dictionary:
+				var md: Dictionary = entry_v as Dictionary
+				var mid: String = str(md.get("resident_id", md.get("id", "companion_%d" % (idx + 1))))
+				if mid == str(leader_rec.get("id", "")) or mid == "player_hero":
+					continue
+				var role_s: String = str(md.get("role", "warrior")).strip_edges().to_lower()
+				var name_s: String = str(md.get("name_zh", md.get("name", mid)))
+				var full_s: String = str(md.get("full_name", name_s))
+				var max_hp_m: float = maxf(1.0, float(md.get("max_hp", 60.0)))
+				var hp_m: float = clampf(float(md.get("hp", max_hp_m)), 0.0, max_hp_m)
+				var status_s: String = str(md.get("status", md.get("health", "healthy"))).strip_edges().to_lower()
+				next_roster.append({
+					"id": mid,
+					"name_zh": name_s.substr(0, 4),
+					"full_name": full_s,
+					"role": role_s,
+					"status": status_s,
+					"lv": maxi(1, int(md.get("lv", md.get("level", 5)))),
+					"hp": hp_m,
+					"max_hp": max_hp_m,
+					"mp": clampf(float(md.get("mp", 0.85)), 0.0, 1.0),
+					"portrait": str(md.get("portrait", role_portraits.get(role_s, "hero_woodelf_druid"))),
+					"init_roll": int(md.get("init_roll", 11)),
+				})
+			elif entry_v is String:
+				var sid: String = str(entry_v).strip_edges()
+				if sid.is_empty() or sid == "player_hero":
+					continue
+				next_roster.append({
+					"id": sid,
+					"name_zh": sid.substr(0, 4),
+					"full_name": sid,
+					"role": "warrior",
+					"status": "healthy",
+					"lv": 5,
+					"hp": 58.0,
+					"max_hp": 60.0,
+					"mp": 0.85,
+					"portrait": "hero_woodelf_druid" if idx % 2 == 0 else "hero_human_mercenary",
+					"init_roll": 11,
+				})
+
+	_party_roster = next_roster
+	_party_meta["formation"] = str(party_state.get("formation", _party_meta.get("formation", "vanguard")))
+	_party_meta["tactic_order"] = str(party_state.get("tactic_order", party_state.get("order", _party_meta.get("tactic_order", "follow"))))
+	_party_meta["party_size"] = _party_roster.size()
+	_party_meta["synced_from_runtime"] = true
+	_rebuild_party_rail_cards()
+	_rebuild_init_ribbon_cards()
+	_refresh_leader_portrait()
+	party_roster_updated.emit(_party_roster.duplicate(true), _party_meta.duplicate(true))
+	return _party_roster.duplicate(true)
+
+
+func get_party_roster() -> Array[Dictionary]:
+	return _party_roster.duplicate(true)
+
+
+func get_party_formation_state() -> Dictionary:
+	return _party_meta.duplicate(true)
+
+
+func get_life_panels() -> LifePanels:
+	return _life_panels
+
+
+func is_life_panels_open() -> bool:
+	return _life_panels_open and _life_panels != null and is_instance_valid(_life_panels) and _life_panels.visible
+
+
+func bind_life_panels_player(audience: Dictionary) -> Dictionary:
+	if _life_panels == null or not is_instance_valid(_life_panels):
+		return {"ok": false, "reason": "life_panels_unavailable"}
+	return _life_panels.bind_player(audience)
+
+
+func apply_life_panels_receipt(receipt: Dictionary) -> Dictionary:
+	if _life_panels == null or not is_instance_valid(_life_panels):
+		return {"ok": false, "reason": "life_panels_unavailable"}
+	return _life_panels.apply_receipt(receipt)
+
+
+func sync_life_panels_from_runtime(
+	rpg_node: Node = null,
+	economy_node: Node = null,
+	delve_node: Node = null,
+	society_factions: Dictionary = {},
+	inventory: Dictionary = {},
+	player_id: String = "player_hero"
+) -> Dictionary:
+	if _life_panels == null or not is_instance_valid(_life_panels):
+		return {"ok": false, "reason": "life_panels_unavailable"}
+	_life_panels.bind_player({"player_id": player_id})
+	_life_receipt_seq += 1
+	var receipt_id: String = "hud_life_%05d" % _life_receipt_seq
+	var receipt: Dictionary = LifePanels.build_live_receipt(
+		_life_receipt_seq,
+		receipt_id,
+		rpg_node,
+		economy_node,
+		delve_node,
+		society_factions,
+		inventory,
+		player_id
+	)
+	var applied: Dictionary = _life_panels.apply_receipt(receipt)
+	if delve_node != null and is_instance_valid(delve_node) and delve_node.has_method("manage_companion_party"):
+		var pstate: Variant = delve_node.call("manage_companion_party", {"cmd": "status"})
+		if pstate is Dictionary:
+			update_companion_party(pstate as Dictionary)
+	return applied
+
+
+func open_life_panels(tab_name: String = "") -> bool:
+	if _life_panels == null or not is_instance_valid(_life_panels):
+		return false
+	if _customizer_open:
+		close_character_customizer(true)
+	if _dialogue_open:
+		close_npc_dialogue()
+	if is_station_workshop_open():
+		close_station_workshop()
+	if _panels != null and _panels.is_panel_open():
+		_panels.close_panels()
+	if not tab_name.strip_edges().is_empty():
+		_life_panels.select_tab(tab_name)
+	_life_panels.set_viewport_bounds(_get_logical_viewport_size())
+	_life_panels_open = true
+	_life_panels.visible = true
+	_set_world_hud_visibility(false)
+	modal_visibility_changed.emit(true, "life_panels")
+	return true
+
+
+func close_life_panels() -> void:
+	if not _life_panels_open:
+		return
+	_life_panels_open = false
+	if _life_panels != null and is_instance_valid(_life_panels):
+		_life_panels.visible = false
+	var folio_open: bool = _panels != null and _panels.is_panel_open()
+	_set_world_hud_visibility(not folio_open and not is_station_workshop_open() and not _dialogue_open and not _customizer_open)
+	modal_visibility_changed.emit(false, "life_panels")
+
+
+func toggle_life_panels(tab_name: String = "") -> bool:
+	if is_life_panels_open():
+		close_life_panels()
+		return false
+	return open_life_panels(tab_name)
 
 
 func get_macro_journal_text() -> String:
@@ -1852,10 +2074,15 @@ func toggle_panel(panel_name: String) -> bool:
 		close_npc_dialogue()
 	if is_station_workshop_open():
 		close_station_workshop()
+	if is_life_panels_open():
+		close_life_panels()
 	return _panels.toggle_panel(panel_name)
 
 
 func open_panel(panel_name: String) -> void:
+	if panel_name.strip_edges().to_lower() == "life_panels":
+		open_life_panels()
+		return
 	if _panels == null:
 		return
 	if _customizer_open:
@@ -1864,10 +2091,14 @@ func open_panel(panel_name: String) -> void:
 		close_npc_dialogue()
 	if is_station_workshop_open():
 		close_station_workshop()
+	if is_life_panels_open():
+		close_life_panels()
 	_panels.open_panel(panel_name)
 
 
 func close_panels() -> void:
+	if is_life_panels_open():
+		close_life_panels()
 	if is_station_workshop_open():
 		close_station_workshop()
 	if _panels != null:
@@ -1875,10 +2106,12 @@ func close_panels() -> void:
 
 
 func is_panel_open() -> bool:
-	return is_station_workshop_open() or (_panels != null and _panels.is_panel_open())
+	return is_life_panels_open() or is_station_workshop_open() or (_panels != null and _panels.is_panel_open())
 
 
 func get_active_panel() -> String:
+	if is_life_panels_open():
+		return "life_panels"
 	if is_station_workshop_open():
 		return "station_workshop"
 	return _panels.get_active_panel() if _panels != null else ""
@@ -2052,7 +2285,9 @@ func get_hud_snapshot() -> Dictionary:
 		"hud_mode": _hud_mode,
 		"developer_mode": _developer_mode == 1,
 		"tactical": get_tactical_state(),
-		"party": PARTY_DEFAULT_ROSTER.duplicate(true),
+		"party": _party_roster.duplicate(true),
+		"party_meta": _party_meta.duplicate(true),
+		"life_panels": _life_panels.get_panel_snapshot() if (_life_panels != null and is_instance_valid(_life_panels)) else {},
 		"compass": {
 			"heading_deg": _compass_heading_deg,
 			"cardinal_zh": _cardinal_zh_for_deg(_compass_heading_deg),
@@ -2201,66 +2436,7 @@ func _build_top_left_party_rail_and_status() -> void:
 	_party_cards.clear()
 	_party_hp_bars.clear()
 	_party_portraits.clear()
-
-	for i: int in range(PARTY_DEFAULT_ROSTER.size()):
-		var mem: Dictionary = PARTY_DEFAULT_ROSTER[i]
-		var is_leader: bool = (i == 0)
-		var card := PanelContainer.new()
-		card.name = "PartyPortraitCard_%d" % i
-		card.custom_minimum_size = Vector2(54.0, 60.0)
-		var border_col: Color = FIELD_BRONZE if is_leader else FIELD_RULE
-		var st: StyleBoxFlat = _make_plate_style(FIELD_SCRIM, border_col, 2.0, 2.0, 2, 1, 3)
-		card.add_theme_stylebox_override("panel", st)
-		card.tooltip_text = str(mem["full_name"])
-		_party_rail.add_child(card)
-		_party_cards.append(card)
-
-		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 2)
-		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(cv)
-
-		var port_box := Control.new()
-		port_box.custom_minimum_size = Vector2(30.0, 28.0)
-		port_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		port_box.clip_contents = true
-		port_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cv.add_child(port_box)
-
-		var ptr := TextureRect.new()
-		ptr.name = "PartyBustPortrait_%d" % i
-		ptr.set_anchors_preset(Control.PRESET_FULL_RECT)
-		ptr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ptr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		ptr.texture = SeedAtlasIconHelper.get_portrait_texture(str(mem["portrait"]))
-		ptr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		port_box.add_child(ptr)
-		_party_portraits.append(ptr)
-
-		var lv_bg := PanelContainer.new()
-		lv_bg.anchor_left = 1.0
-		lv_bg.anchor_right = 1.0
-		lv_bg.anchor_top = 1.0
-		lv_bg.anchor_bottom = 1.0
-		lv_bg.offset_left = -22.0
-		lv_bg.offset_top = -14.0
-		lv_bg.offset_right = 0.0
-		lv_bg.offset_bottom = 0.0
-		lv_bg.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, Color(0, 0, 0, 0), 3.0, 0.0, 0, 0, 0))
-		lv_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		port_box.add_child(lv_bg)
-		lv_bg.add_child(_make_label("L%d" % int(mem["lv"]), 10, CC_OCHRE, true))
-
-		var hp_b := _make_bar(CC_HP_FILL, 4.0)
-		hp_b.max_value = float(mem["max_hp"])
-		hp_b.value = float(mem["hp"])
-		cv.add_child(hp_b)
-		_party_hp_bars.append(hp_b)
-
-		var mp_b := _make_bar(CC_VERDIGRIS, 2.0)
-		mp_b.max_value = 1.0
-		mp_b.value = float(mem["mp"])
-		cv.add_child(mp_b)
+	_rebuild_party_rail_cards()
 
 	# Compact F阶 chip
 	_rank_chip = PanelContainer.new()
@@ -2355,8 +2531,99 @@ func _build_combat_initiative_ribbon() -> void:
 	_init_round_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	round_box.add_child(_init_round_label)
 
-	for i: int in range(PARTY_DEFAULT_ROSTER.size()):
-		var mem: Dictionary = PARTY_DEFAULT_ROSTER[i]
+	_rebuild_init_ribbon_cards()
+
+
+func _rebuild_party_rail_cards() -> void:
+	if _party_rail == null or not is_instance_valid(_party_rail):
+		return
+	for child: Node in _party_rail.get_children():
+		_party_rail.remove_child(child)
+		child.free()
+	_party_cards.clear()
+	_party_hp_bars.clear()
+	_party_portraits.clear()
+
+	var compact: bool = _layout_viewport.x > 0.0 and (_layout_viewport.x < 1160.0 or _layout_viewport.y < 700.0)
+	var rail_w: float = 42.0 if compact else 48.0
+	var card_h: float = 42.0 if compact else 52.0
+	var roster: Array[Dictionary] = _party_roster if not _party_roster.is_empty() else PARTY_DEFAULT_ROSTER
+	for i: int in range(roster.size()):
+		var mem: Dictionary = roster[i]
+		var is_leader: bool = (i == 0)
+		var st_low: String = str(mem.get("status", "healthy")).to_lower()
+		var distressed: bool = st_low in ["injured", "downed", "dead", "deceased"]
+		var card := PanelContainer.new()
+		card.name = "PartyPortraitCard_%d" % i
+		card.custom_minimum_size = Vector2(rail_w, card_h)
+		var border_col: Color = CC_FLAME if distressed else (FIELD_BRONZE if is_leader else FIELD_RULE)
+		var st: StyleBoxFlat = _make_plate_style(FIELD_SCRIM, border_col, 2.0, 2.0, 2, 1, 3)
+		card.add_theme_stylebox_override("panel", st)
+		card.tooltip_text = str(mem.get("full_name", mem.get("name_zh", "同伴")))
+		_party_rail.add_child(card)
+		_party_cards.append(card)
+
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(cv)
+
+		var port_box := Control.new()
+		port_box.custom_minimum_size = Vector2(30.0, 28.0)
+		port_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		port_box.clip_contents = true
+		port_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(port_box)
+
+		var ptr := TextureRect.new()
+		ptr.name = "PartyBustPortrait_%d" % i
+		ptr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ptr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ptr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ptr.texture = SeedAtlasIconHelper.get_portrait_texture(str(mem.get("portrait", "hero_human_paladin")))
+		ptr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		port_box.add_child(ptr)
+		_party_portraits.append(ptr)
+
+		var lv_bg := PanelContainer.new()
+		lv_bg.anchor_left = 1.0
+		lv_bg.anchor_right = 1.0
+		lv_bg.anchor_top = 1.0
+		lv_bg.anchor_bottom = 1.0
+		lv_bg.offset_left = -22.0
+		lv_bg.offset_top = -14.0
+		lv_bg.offset_right = 0.0
+		lv_bg.offset_bottom = 0.0
+		lv_bg.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, Color(0, 0, 0, 0), 3.0, 0.0, 0, 0, 0))
+		lv_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		port_box.add_child(lv_bg)
+		lv_bg.add_child(_make_label("L%d" % int(mem.get("lv", 1)), 10, CC_OCHRE, true))
+
+		var hp_b := _make_bar(CC_HP_FILL, 4.0)
+		hp_b.max_value = maxf(1.0, float(mem.get("max_hp", 60.0)))
+		hp_b.value = clampf(float(mem.get("hp", 60.0)), 0.0, hp_b.max_value)
+		cv.add_child(hp_b)
+		_party_hp_bars.append(hp_b)
+
+		var mp_b := _make_bar(CC_VERDIGRIS, 2.0)
+		mp_b.max_value = 1.0
+		mp_b.value = clampf(float(mem.get("mp", 0.8)), 0.0, 1.0)
+		cv.add_child(mp_b)
+	_refresh_party_density()
+
+
+func _rebuild_init_ribbon_cards() -> void:
+	if _init_ribbon_panel == null or not is_instance_valid(_init_ribbon_panel):
+		return
+	var children: Array[Node] = _init_ribbon_panel.get_children()
+	for idx: int in range(1, children.size()):
+		var ch: Node = children[idx]
+		_init_ribbon_panel.remove_child(ch)
+		ch.free()
+
+	var roster: Array[Dictionary] = _party_roster if not _party_roster.is_empty() else PARTY_DEFAULT_ROSTER
+	for i: int in range(roster.size()):
+		var mem: Dictionary = roster[i]
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(42.0, 48.0)
 		var st: StyleBoxFlat = _make_plate_style(FIELD_PLATE, CC_OCHRE if i == 0 else FIELD_RULE, 1.0, 1.0, 2, 1, 4)
@@ -2374,10 +2641,10 @@ func _build_combat_initiative_ribbon() -> void:
 		ptr.set_anchors_preset(Control.PRESET_FULL_RECT)
 		ptr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ptr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		ptr.texture = SeedAtlasIconHelper.get_portrait_texture(str(mem["portrait"]))
+		ptr.texture = SeedAtlasIconHelper.get_portrait_texture(str(mem.get("portrait", "hero_human_paladin")))
 		wrap.add_child(ptr)
 
-		var roll_lbl := _make_label(str(mem["init_roll"]), 10, CC_OCHRE, true)
+		var roll_lbl := _make_label(str(mem.get("init_roll", 12)), 10, CC_OCHRE, true)
 		roll_lbl.anchor_left = 1.0
 		roll_lbl.anchor_right = 1.0
 		roll_lbl.offset_left = -16.0
@@ -2394,7 +2661,7 @@ func _build_combat_initiative_ribbon() -> void:
 		name_bg.offset_bottom = -3.0
 		name_bg.add_theme_stylebox_override("panel", _make_plate_style(Color("#071c25d8"), Color(0, 0, 0, 0), 2.0, 0.0, 0, 0, 0))
 		wrap.add_child(name_bg)
-		var nl := _make_label(str(mem["name_zh"]), 10, CC_SALT)
+		var nl := _make_label(str(mem.get("name_zh", "同伴")), 10, CC_SALT)
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_bg.add_child(nl)
 
@@ -3070,6 +3337,13 @@ func _build_game_panels() -> void:
 	_root.add_child(_world_map)
 	_world_map.waypoint_selected.connect(_on_map_waypoint_selected)
 	_world_map.fast_travel_requested.connect(_on_map_fast_travel_requested)
+
+	_life_panels = LifePanelsScript.new() as LifePanels
+	_life_panels.name = "SeedLifePanels"
+	_life_panels.visible = false
+	_life_panels.bind_player({"player_id": "player_hero"})
+	_life_panels.close_requested.connect(close_life_panels)
+	_root.add_child(_life_panels)
 
 
 func _on_map_fast_travel_requested(district_id: String) -> void:

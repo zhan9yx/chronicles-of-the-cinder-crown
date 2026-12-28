@@ -19,6 +19,10 @@ import {
   createModularRaceContracts,
   createStyleVariants,
 } from '../modular_parts/_modular_race_runtime.js';
+import {
+  sculptTieflingPointedEars,
+  sculptTieflingTailAndAccents,
+} from '../modular_parts/tiefling_parts.js';
 
 export const ASSET_ID = 'c2_rc_race_cinder_tiefling';
 export const PACK_ID = 'pack_c2_races_classes_builds';
@@ -184,6 +188,7 @@ function sculptCinderTieflingParts(brush, lm, info) {
     skinToneHex = 0xb64242,
     eyeIrisHex = 0xffc83d,
     trimHex = 0xe08e26,
+    earHornAttachmentId = 'tiefling_swept_horns_01',
   } = info || {};
   if (!grid) return { floatingAccentParts: [] };
 
@@ -191,146 +196,16 @@ function sculptCinderTieflingParts(brush, lm, info) {
   const cx = Math.floor(grid.dimX / 2);
   const cz = Math.floor(grid.dimZ / 2);
   const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
-  const headXZScale = Math.max(0.75, (lm.faceFrontZ ?? 0.100) / 0.100);
   const eyeY = lm.chinY + 0.4583 * headH;
 
   const skinMatId = grid._matIndexByKey?.get('skin_living') ?? 32;
-  const hornMatId = grid._matIndexByKey?.get('bone_horn') ?? 9;
   const clothMatId = grid._matIndexByKey?.get('woven_cloth') ?? 1;
-  const eyeMatId = grid._matIndexByKey?.get('eye_cornea') ?? 30;
-  const lidMatId = grid._matIndexByKey?.get('eyelid_skin') ?? 31;
 
   const skinEmberHi = lerpColorHex(skinToneHex, 0xf27d52, 0.34);
-  const skinWarm = shadeColorHex(skinToneHex, 0.85, 0.08);
   const skinDeep = shadeColorHex(skinToneHex, 0.64, -0.04);
-  const hornRootCol = 0x3b1b1d;
-  const hornBase = 0x1e151c;
-  const hornRidge = 0x392731;
-  const hornEmber = 0xa83c18;
-  const hornTip = 0x160f14;
   const emberGlow = 0xff8c2b;
 
-  const findRearSurfaceZ = (ym, xM = 0) => {
-    const ix = Math.round(cx + xM / vs);
-    const iy = Math.round(ym / vs);
-    for (let z = -22; z <= 4; z += 1) {
-      const iz = cz + z;
-      if (grid.inBounds(ix, iy, iz) && grid.isSolid(ix, iy, iz)) {
-        return z * vs;
-      }
-    }
-    return -0.12;
-  };
-
-  // 1. Clear stubby default tiefling_swept_horns_01 voxels above brow so we sculpt ONE unified pair
-  const hornClearY0 = Math.round((lm.chinY + headH * 0.68) / vs);
-  for (let y = hornClearY0; y < grid.dimY; y += 1) {
-    for (let z = 0; z < grid.dimZ; z += 1) {
-      for (let x = 0; x < grid.dimX; x += 1) {
-        if (((grid.get(x, y, z) >>> 24) & 0xff) === hornMatId) {
-          grid.clear(x, y, z);
-        }
-      }
-    }
-  }
-
-  // 2. Expressive Curved Sweeping Horns Emerging Cleanly from Brow Ridges (ZERO floating gaps!)
-  const browRootY = lm.chinY + headH * 0.74;
-  const hornSteps = 34;
-  for (const sgn of [-1, 1]) {
-    // Seamless brow-to-keratin socket collar embedded cleanly into the upper frontal ridge
-    for (let k = 0; k < 4; k += 1) {
-      const u = k / 3;
-      const rx = sgn * (0.048 + u * 0.010) * headXZScale;
-      const ry = browRootY - 0.002 + u * 0.014;
-      const rz = (0.056 - u * 0.012) * headXZScale;
-      const rad = 0.019 - u * 0.001;
-      const ri = Math.ceil(rad / vs);
-      for (let dx = -ri; dx <= ri; dx += 1) {
-        for (let dy = -ri; dy <= ri; dy += 1) {
-          for (let dz = -ri; dz <= ri; dz += 1) {
-            if (dx * dx + dy * dy + dz * dz > (rad / vs) * (rad / vs) + 0.3) continue;
-            const ix = Math.round(cx + rx / vs) + dx;
-            const iy = Math.round(ry / vs) + dy;
-            const iz = Math.round(cz + rz / vs) + dz;
-            if (!grid.inBounds(ix, iy, iz)) continue;
-            const prevMat = (grid.get(ix, iy, iz) >>> 24) & 0xff;
-            if (prevMat === eyeMatId || prevMat === lidMatId) continue;
-            const col = k === 0 ? lerpColorHex(skinToneHex, hornRootCol, 0.55) : hornRootCol;
-            const mat = k === 0 ? 'skin_living' : 'bone_horn';
-            grid.set(ix, iy, iz, col, mat);
-          }
-        }
-      }
-    }
-
-    // Main sweeping lyre-curved tiefling horn arc (stays compact inside headCrownY, flares heroically above crown!)
-    for (let k = 0; k <= hornSteps; k += 1) {
-      const t = k / hornSteps;
-      const flare = Math.pow(t, 1.35);
-      const hx = sgn * (0.054 + flare * 0.095 + Math.sin(t * Math.PI * 0.85) * 0.022) * headXZScale;
-      const hy = browRootY + 0.010 + t * 0.140 + Math.sin(t * Math.PI * 0.85) * 0.022 - Math.pow(t, 2.2) * 0.024;
-      const hz = (0.052 - t * 0.205 + Math.sin(t * Math.PI) * 0.016) * headXZScale;
-      const isRing = k >= 3 && k <= 26 && (k % 4 === 0);
-      const rad = Math.max(0.0065, (0.021 * (1 - t * 0.68) + (isRing ? 0.0035 : 0)) * headXZScale);
-      const col = t > 0.88
-        ? hornTip
-        : t > 0.72
-          ? lerpColorHex(hornRidge, hornEmber, (t - 0.72) / 0.18)
-          : isRing
-            ? hornRidge
-            : hornBase;
-      const ri = Math.ceil(rad / vs);
-      for (let dx = -ri; dx <= ri; dx += 1) {
-        for (let dy = -ri; dy <= ri; dy += 1) {
-          for (let dz = -1; dz <= 1; dz += 1) {
-            if (dx * dx + dy * dy + dz * dz * 0.7 > (rad / vs) * (rad / vs) + 0.35) continue;
-            const ix = Math.round(cx + hx / vs) + dx;
-            const iy = Math.round(hy / vs) + dy;
-            const iz = Math.round(cz + hz / vs) + dz;
-            if (!grid.inBounds(ix, iy, iz)) continue;
-            const prevMat = (grid.get(ix, iy, iz) >>> 24) & 0xff;
-            if (prevMat === eyeMatId || prevMat === lidMatId) continue;
-            grid.set(ix, iy, iz, col, 'bone_horn');
-          }
-        }
-      }
-    }
-  }
-
-  // 3. Sculpted Pointed Tiefling Ears Coexisting Cleanly Below & Lateral to Horns
-  const earX = 0.094 * headXZScale;
-  const earY = lm.chinY + 0.425 * headH;
-  for (const sgn of [-1, 1]) {
-    const earSteps = 14;
-    for (let k = 0; k <= earSteps; k += 1) {
-      const t = k / earSteps;
-      const ex = sgn * (earX - 0.008 * headXZScale + t * 0.052 * headXZScale);
-      const ey = earY - 0.002 + t * 0.024 + t * t * 0.006;
-      const ez = -0.008 * headXZScale - t * 0.042 * headXZScale;
-      const rY = Math.max(0.005, (0.0115 - t * 0.0065) * headXZScale);
-      const rZ = Math.max(0.005, (0.010 - t * 0.005) * headXZScale);
-      const ix = Math.round(cx + ex / vs);
-      const iy0 = Math.floor((ey - rY) / vs);
-      const iy1 = Math.ceil((ey + rY) / vs);
-      const iz0 = Math.floor(cz + (ez - rZ) / vs);
-      const iz1 = Math.ceil(cz + (ez + rZ) / vs);
-      for (let iy = iy0; iy <= iy1; iy += 1) {
-        const ny = (iy * vs - ey) / Math.max(0.004, rY);
-        for (let iz = iz0; iz <= iz1; iz += 1) {
-          const nz = ((iz - cz) * vs - ez) / Math.max(0.004, rZ);
-          if (ny * ny + nz * nz > 1.05) continue;
-          if (!grid.inBounds(ix, iy, iz)) continue;
-          const isConcha = t > 0.10 && t < 0.52 && nz > 0.15 && Math.abs(ny) < 0.45;
-          const isRim = ny > 0.35;
-          const col = isConcha ? skinDeep : isRim ? skinEmberHi : (t > 0.70 ? skinWarm : skinToneHex);
-          grid.set(ix, iy, iz, col, 'skin_living');
-        }
-      }
-    }
-  }
-
-  // 4. Warm Crimson/Ember Skin Shading Across Face, Neck & Arms (strictly on solid skin_living!)
+  // 1. Warm crimson/ember skin shading across face, neck & arms (strictly on existing solid skin_living!)
   const fzV = Math.round((lm.faceFrontZ ?? 0.100) / vs);
   const eyeRowV = Math.round(eyeY / vs);
   for (let y = Math.round(lm.wristY ? lm.wristY / vs - 15 : 70); y < grid.dimY; y += 1) {
@@ -341,7 +216,6 @@ function sculptCinderTieflingParts(brush, lm, info) {
         const v = grid.get(x, y, z);
         if (((v >>> 24) & 0xff) !== skinMatId) continue;
         const wx = (x - cx) * vs;
-        // Subtle ember warmth on cheekbones, brow center, forearm ridges, and neck hollows
         if (wy >= lm.chinY && wy <= lm.headCrownY) {
           const absGx = Math.abs(x - cx);
           if (z >= cz + fzV - 2 && absGx >= 4 && absGx <= 7 && y >= eyeRowV - 3 && y <= eyeRowV - 1) {
@@ -350,7 +224,6 @@ function sculptCinderTieflingParts(brush, lm, info) {
             grid.set(x, y, z, lerpColorHex(v & 0xffffff, skinDeep, 0.28), 'skin_living');
           }
         } else if (wy < lm.clavicleY && Math.abs(wx) > 0.16) {
-          // Warm ember highlight on outer forearms / hands, deep crimson shadow inside
           const ridge = wz > 0.01 ? skinEmberHi : skinDeep;
           grid.set(x, y, z, lerpColorHex(v & 0xffffff, ridge, wz > 0.01 ? 0.18 : 0.22), 'skin_living');
         }
@@ -359,90 +232,7 @@ function sculptCinderTieflingParts(brush, lm, info) {
   }
   refineSymmetricTieflingEyes(grid, eyeIrisHex, skinToneHex);
 
-  // 5. Articulated Tapering Spade-Tip Tail Anchored Seamlessly at Rear Pelvis
-  // Stays cleanly centered inside the rear wardrobe tail-vent corridor near pelvis, dipping smoothly
-  // below belt/skirt hems before curving gracefully sideways to the faceted barbed spade tip!
-  const baseY = Math.max(0.75, lm.pelvisY + 0.008);
-  const pelvisRearZ = findRearSurfaceZ(baseY, 0);
-  const startZ = pelvisRearZ - vs;
-  const tailSteps = 84;
-  const evalTail = (t) => {
-    const z = startZ - t * 0.36 - Math.sin(t * Math.PI) * 0.075;
-    const y = baseY - Math.sin(t * Math.PI * 0.85) * 0.24 + Math.pow(t, 2.2) * 0.13;
-    const x = Math.pow(t, 2.2) * 0.078;
-    return [x, y, z];
-  };
-
-  for (let i = 0; i <= tailSteps; i += 1) {
-    const t = i / tailSteps;
-    const [tx, ty, tz] = evalTail(t);
-    const rad = Math.max(0.0105, 0.030 * (1 - t * 0.65));
-    const ri = Math.ceil(rad / vs);
-    for (let dx = -ri; dx <= ri; dx += 1) {
-      for (let dy = -ri; dy <= ri; dy += 1) {
-        const dxm = dx * vs;
-        const dym = dy * vs;
-        if (dxm * dxm + dym * dym > rad * rad + 0.00002) continue;
-        const ix = Math.round(cx + (tx + dxm) / vs);
-        const iy = Math.round((ty + dym) / vs);
-        const iz = Math.round(cz + tz / vs);
-        if (!grid.inBounds(ix, iy, iz)) continue;
-        // Preserve pelvis/trouser surface voxels completely (zero body overwrite!)
-        if (t < 0.16 && grid.isSolid(ix, iy, iz)) continue;
-        const isDorsalRidge = dym > rad * 0.42 && Math.abs(dxm) <= rad * 0.45;
-        const isVentral = dym < -rad * 0.35;
-        const segShade = Math.sin(t * Math.PI * 14) > 0.35;
-        let col = skinToneHex;
-        if (isDorsalRidge) col = segShade ? hornRidge : skinDeep;
-        else if (isVentral) col = skinEmberHi;
-        else if (t > 0.78) col = lerpColorHex(skinToneHex, skinDeep, (t - 0.78) / 0.22);
-        grid.set(ix, iy, iz, col, 'skin_living');
-      }
-    }
-  }
-
-  // Faceted barbed diamond spade-tip aligned seamlessly with tail-end tangent (ZERO kinked hook!)
-  const pEnd = evalTail(1.0);
-  const pPrev = evalTail(0.92);
-  let dirX = pEnd[0] - pPrev[0];
-  let dirY = pEnd[1] - pPrev[1];
-  let dirZ = pEnd[2] - pPrev[2];
-  const dirLen = Math.max(1e-4, Math.hypot(dirX, dirY, dirZ));
-  dirX /= dirLen;
-  dirY /= dirLen;
-  dirZ /= dirLen;
-  // Lateral spade wing vector perpendicular to tangent in XZ
-  let sideX = -dirZ;
-  let sideZ = dirX;
-  const sideLen = Math.max(1e-4, Math.hypot(sideX, sideZ));
-  sideX /= sideLen;
-  sideZ /= sideLen;
-
-  for (let s = -1; s <= 9; s += 1) {
-    const u = Math.max(0, s / 9);
-    const halfW = s < 3 ? (0.012 + Math.max(0, s) * 0.011) : Math.max(0.004, 0.036 * (1 - (s - 2.5) / 7.0));
-    const lenM = s * 0.0085;
-    const stepsW = Math.ceil(halfW / (vs * 0.75));
-    for (let wi = -stepsW; wi <= stepsW; wi += 1) {
-      const wm = (wi / Math.max(1, stepsW)) * halfW;
-      const sx = pEnd[0] + dirX * lenM + sideX * wm;
-      const sy = pEnd[1] + dirY * lenM;
-      const sz = pEnd[2] + dirZ * lenM + sideZ * wm;
-      const isCore = Math.abs(wm) < halfW * 0.36 && s >= 2 && s <= 6;
-      const isEdge = Math.abs(wm) > halfW * 0.72 || s >= 7;
-      const col = isCore ? emberGlow : isEdge ? hornBase : hornEmber;
-      const mat = isCore ? 'glaze_gem' : 'bone_horn';
-      for (let dy = 0; dy <= 1; dy += 1) {
-        const ix = Math.round(cx + sx / vs);
-        const iy = Math.round((sy + dy * vs * 0.7) / vs);
-        const iz = Math.round(cz + sz / vs);
-        if (!grid.inBounds(ix, iy, iz)) continue;
-        grid.set(ix, iy, iz, dy === 1 && !isCore ? hornRidge : col, mat);
-      }
-    }
-  }
-
-  // 6. Refined Under-Tunic Cinder-Gold Brooch & V-Collar Polish (dressed mode only, zero envelope expansion)
+  // 2. Refined under-tunic cinder-gold brooch polish (dressed mode only, zero envelope expansion)
   if (!isBaseBody) {
     const chestTopY = Math.round(lm.clavicleY / vs);
     const paintFrontCloth = (dx, iy, col, mat) => {
@@ -465,9 +255,35 @@ function sculptCinderTieflingParts(brush, lm, info) {
     paintFrontCloth(0, broochY - 1, trimHex, 'brass_metal');
   }
 
-  // 7. Enforce 100% canonical semantic materials (0 matte_voxel, 0 undeclared keys)
+  // 3. Sculpt default pointed tiefling ears outside the horn_accents audit phase so horn_accents
+  //    stays strictly horn-only (zero overlap with elf_pointed_01 replacement ear control).
+  let earPlacedVoxels = 0;
+  if (earHornAttachmentId !== 'elf_pointed_01') {
+    const earMeta = sculptTieflingPointedEars(brush, lm, {
+      ...info,
+      grid,
+      skinToneHex,
+      skinDeepHex: skinDeep,
+    });
+    earPlacedVoxels = earMeta.placedVoxels;
+  }
+
+  // 4. Delegate tail, ember horn accents, and dual ear/horn coexistence metadata to tiefling_parts.js
+  //    (zero overwrites of stock tiefling_swept_horns_01, elf_pointed_01, eyes, or pelvis/cloth)
+  const partMeta = sculptTieflingTailAndAccents(brush, lm, {
+    ...info,
+    grid,
+    skinToneHex,
+    skinDeepHex: skinDeep,
+    emberHex: emberGlow,
+    earHornAttachmentId,
+    skipInlinePointedEars: true,
+    earPlacedVoxels,
+  });
+
+  // 5. Enforce 100% canonical semantic materials (remaps keys in place, preserves packed cell IDs)
   canonicalizeGridMaterials(grid);
-  return { floatingAccentParts: [] };
+  return partMeta;
 }
 
 const _MOD_RACE_SPEC = Object.freeze({

@@ -164,10 +164,12 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
 }
 
 // Coarse-quantized painter keeps stone/timber weathering crisp while keeping greedy meshing lean
-function coarsePaint(kind, base, step = 4) {
+function coarsePaint(kind, base, step = 4, matKey = kind) {
   const fn = paint(kind, base);
-  return (x, y, z) =>
+  const out = (x, y, z) =>
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+  out._matKey = matKey;
+  return out;
 }
 
 // Battle-scarred arched watchpost window with optional askew hanging shutter & broken iron bars
@@ -276,16 +278,18 @@ function addRubblePile(g, cx, cz, rx, rz, maxH, P) {
 
 function _s2w6BaseBuild(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    earthBase: coarsePaint('ashlar', 0x4c473e, 4),
-    plinthDark: coarsePaint('ashlar', 0x56544e, 4),
-    plinthStone: coarsePaint('ashlar', 0x6f6c64, 4),
-    rubbleStone: coarsePaint('ashlar', 0x7c786e, 4),
+    earthBase: coarsePaint('ashlar', 0x4c473e, 4, 'soil'),
+    plinthDark: coarsePaint('ashlar', 0x56544e, 4, 'stone'),
+    plinthStone: coarsePaint('ashlar', 0x6f6c64, 4, 'stone'),
+    rubbleStone: coarsePaint('ashlar', 0x7c786e, 4, 'stone'),
     rubbleLight: 0x9b968a,
-    wallStone: coarsePaint('ashlar', 0x8e887b, 4),
-    wallDark: coarsePaint('ashlar', 0x726d62, 4),
+    wallStone: coarsePaint('ashlar', 0x8e887b, 4, 'ashlar'),
+    wallDark: coarsePaint('ashlar', 0x726d62, 4, 'ashlar'),
     quoinStone: 0xa7a091,
     stoneCap: 0xbcb5a6,
     mortarJoint: 0x4e4a43,
@@ -294,12 +298,12 @@ function _s2w6BaseBuild(ctx = {}) {
     charredBeam: 0x242220,
     charredEdge: 0x383430,
     ashBed: 0x5c5b59,
-    timberWeather: coarsePaint('timber', 0x6b5642, 4),
-    timberDark: coarsePaint('timber', 0x4a3829, 4),
+    timberWeather: coarsePaint('timber', 0x6b5642, 4, 'timber'),
+    timberDark: coarsePaint('timber', 0x4a3829, 4, 'timber'),
     timberDarkFlat: 0x4a3829,
-    timberPlank: coarsePaint('timber', 0x7b6249, 4),
-    slateRoof: coarsePaint('tile', 0x4a525b, 4),
-    slateAlt: coarsePaint('tile', 0x5c646d, 4),
+    timberPlank: coarsePaint('timber', 0x7b6249, 4, 'timber'),
+    slateRoof: coarsePaint('tile', 0x4a525b, 4, 'tile'),
+    slateAlt: coarsePaint('tile', 0x5c646d, 4, 'tile'),
     slateRidge: 0x3b4148,
     iron: 0x333940,
     bronze: 0x9c7b42,
@@ -308,6 +312,26 @@ function _s2w6BaseBuild(ctx = {}) {
     bannerTatter: 0x7d2c28,
     bannerAsh: 0x584c45,
   };
+
+  const hexMat = new Map([
+    [P.rubbleLight, 'stone'], [P.quoinStone, 'ashlar'], [P.stoneCap, 'ashlar'],
+    [P.mortarJoint, 'stone'], [P.sootStone, 'stone'], [P.sootDark, 'stone'],
+    [P.charredBeam, 'timber'], [P.charredEdge, 'timber'], [P.ashBed, 'soil'],
+    [P.timberDarkFlat, 'timber'], [P.slateRidge, 'tile'],
+    [P.iron, 'iron'], [P.bronze, 'brass'],
+    [P.mossDark, 'foliage'], [P.mossLight, 'foliage'],
+    [P.bannerTatter, 'fabric'], [P.bannerAsh, 'fabric'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
 
   const clothSpecs = [];
 
@@ -377,6 +401,18 @@ function _s2w6BaseBuild(ctx = {}) {
     clampBox(g, bx - 1, by, bz - 1, bx + 1, by + 2, bz + 1, P.charredBeam);
   }
   addRubblePile(g, 38, 104, 10, 10, 8, P);
+
+  // Fallen slate roof shards scattered across west breach rubble heaps
+  for (const [sx, sy, sz] of [[14, 12, 118], [18, 9, 124], [46, 8, 134], [36, 9, 101], [42, 7, 106], [20, 9, 44]]) {
+    clampBox(g, sx - 2, sy, sz - 1, sx + 2, sy + 1, sz + 2, P.slateRoof, 'tile');
+    clampBox(g, sx - 1, sy + 1, sz, sx + 1, sy + 1, sz + 1, P.slateAlt, 'tile');
+  }
+  // Cold iron bandit camp brazier with ash bed inside sheltered guardroom (zero static fire/smoke)
+  clampBox(g, 62, grade + 1, 74, 70, grade + 3, 82, P.iron, 'iron');
+  clampBox(g, 60, grade + 4, 72, 72, grade + 8, 84, P.iron, 'forged_metal');
+  g.clearBox(62, grade + 5, 74, 70, grade + 9, 82);
+  clampBox(g, 62, grade + 5, 74, 70, grade + 5, 82, P.ashBed, 'soil');
+  clampBox(g, 64, grade + 6, 76, 68, grade + 6, 80, P.charredBeam, 'timber');
 
   // =========================================================================
   // 3. FOUR-SIDE ARCHITECTURAL RELIEF, WINDOWS & ASKEW SHUTTERS
@@ -536,6 +572,16 @@ function _s2w6BaseBuild(ctx = {}) {
   clampBox(g, 70, 129, 11, 86, CHIMNEY_TOP_Y, 25, P.sootStone);
   // Carve TRUE unobstructed hollow vertical flue from hearth throat through chimney crown
   g.clearBox(75, 18, 15, 81, CHIMNEY_TOP_Y + 4, 21);
+
+  // Creeping moss tufts weathering the north chimney base & west breached masonry crests
+  for (const [mx, my, mz, h] of [
+    [68, 12, 11, 18], [88, 10, 12, 14], [24, 52, d, 6], [42, 54, d, 7],
+    [a, 50, 90, 9], [a, 52, 118, 7], [28, 60, c, 7],
+  ]) {
+    for (let dy = 0; dy < h; dy += 1) {
+      clampBox(g, mx, my + dy, mz, mx + 1, my + dy, mz + 1, dy % 3 === 0 ? P.mossLight : P.mossDark, 'foliage');
+    }
+  }
 
   // =========================================================================
   // 6. SAGGING HALF-COLLAPSED EAST GABLE ROOF & CHARRED BLACKENED RAFTERS

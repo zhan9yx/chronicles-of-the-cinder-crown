@@ -611,8 +611,9 @@ fn step_near_xpbd(
     let inv_mass_scale = 1.0 / effective_mass_factor;
     let mut self_collision_corrections = 0usize;
 
-    // Precompute adjacency lookup via sorted edge pairs for deterministic self-collision skipping.
+    // Deterministic integer-cell spatial hash reused across substeps for O(N) self-collision.
     let min_self_sep = (asset.thickness_m.max(0.005) * 1.4).min(0.04);
+    let mut self_collision_grid = SelfCollisionGrid::with_capacity(n);
 
     for _sub in 0..substeps {
         // 1. Save previous positions and integrate forces on unpinned vertices.
@@ -687,7 +688,8 @@ fn step_near_xpbd(
         }
 
         // 4. Boundary / vertex-vertex anti-penetration self-collision pass.
-        self_collision_corrections += project_self_collisions(state, asset, min_self_sep);
+        self_collision_corrections +=
+            project_self_collisions(state, asset, min_self_sep, &mut self_collision_grid);
         project_colliders(state, asset, colliders);
         enforce_exact_pins(state, asset, pose);
 
@@ -952,49 +954,175 @@ fn project_point_out_of_collider(p: [f32; 3], col: ClothCollider, thickness: f32
     }
 }
 
-fn project_self_collisions(state: &mut ClothState, asset: &ClothAsset, min_sep: f32) -> usize {
-    let n = state.positions.len();
+/// Reusable deterministic integer-cell spatial hash scratch buffer for O(N) cloth self-collision.
+struct SelfCollisionGrid {
+    cell_coords: Vec<[i32; 3]>,
+    cell_starts: Vec<usize>,
+    cell_cursor: Vec<usize>,
+    sorted_verts: Vec<usize>,
+    candidates: Vec<usize>,
+}
+
+impl SelfCollisionGrid {
+    fn with_capacity(n: usize) -> Self {
+        let table_size = (n.saturating_mul(2)).next_power_of_two().max(64);
+        Self {
+            cell_coords: Vec::with_capacity(n),
+            cell_starts: Vec::with_capacity(table_size + 1),
+            cell_cursor: Vec::with_capacity(table_size),
+            sorted_verts: Vec::with_capacity(n),
+            candidates: Vec::with_capacity(32),
+        }
+    }
+
+    #[inline]
+    fn quantize_axis(coord: f32, inv_cell: f32) -> i32 {
+        let scaled = (coord * inv_cell).floor();
+        if scaled.is_finite() {
+            scaled.clamp(-2_000_000_000.0, 2_000_000_000.0) as i32
+        } else {
+            0
+        }
+    }
+
+    #[inline]
+    fn hash_cell(cell: [i32; 3], mask: usize) -> usize {
+        let hx = (cell[0] as u32).wrapping_mul(73_856_093);
+        let hy = (cell[1] as u32).wrapping_mul(19_349_663);
+        let hz = (cell[2] as u32).wrapping_mul(83_492_791);
+        ((hx ^ hy ^ hz) as usize) & mask
+    }
+
+    /// Build deterministic counting-sort bucket ranges for `positions[..n]` at `cell_size`.
+    /// Returns the power-of-two bucket mask.
+    fn rebuild(&mut self, positions: &[[f32; 3]], n: usize, inv_cell: f32) -> usize {
+        let table_size = (n.saturating_mul(2)).next_power_of_two().max(64);
+        let mask = table_size - 1;
+
+        self.cell_coords.clear();
+        self.cell_coords.reserve(n);
+        self.cell_starts.clear();
+        self.cell_starts.resize(table_size + 1, 0);
+
+        for pos in positions.iter().take(n) {
+            let cell = [
+                Self::quantize_axis(pos[0], inv_cell),
+                Self::quantize_axis(pos[1], inv_cell),
+                Self::quantize_axis(pos[2], inv_cell),
+            ];
+            self.cell_coords.push(cell);
+            let bucket = Self::hash_cell(cell, mask);
+            self.cell_starts[bucket + 1] += 1;
+        }
+
+        for b in 0..table_size {
+            self.cell_starts[b + 1] += self.cell_starts[b];
+        }
+
+        self.cell_cursor.clear();
+        self.cell_cursor
+            .extend_from_slice(&self.cell_starts[..table_size]);
+        self.sorted_verts.resize(n, 0);
+
+        for i in 0..n {
+            let bucket = Self::hash_cell(self.cell_coords[i], mask);
+            let dst = self.cell_cursor[bucket];
+            self.sorted_verts[dst] = i;
+            self.cell_cursor[bucket] = dst + 1;
+        }
+
+        mask
+    }
+}
+
+fn project_self_collisions(
+    state: &mut ClothState,
+    asset: &ClothAsset,
+    min_sep: f32,
+    grid: &mut SelfCollisionGrid,
+) -> usize {
+    let n = state.positions.len().min(asset.rest_positions.len());
     if n < 2 || min_sep <= 1e-5 {
         return 0;
     }
 
     let min_sep_sq = min_sep * min_sep;
+    let rest_skip = min_sep * 1.15;
+    let rest_skip_sq = rest_skip * rest_skip;
+    let inv_cell = 1.0 / min_sep;
+    let mask = grid.rebuild(&state.positions, n, inv_cell);
     let mut corrections = 0usize;
 
     for i in 0..n {
-        for j in (i + 1)..n {
-            let wi = state.inv_masses[i];
+        let wi = state.inv_masses[i];
+        let base_cell = grid.cell_coords[i];
+        grid.candidates.clear();
+
+        // Query the 3x3x3 integer-cell neighborhood around vertex `i`.
+        // Since all 27 neighbor cells are distinct and verified by exact `cell_coords[j] == nc`,
+        // each candidate `j > i` is appended at most once.
+        for dx in -1..=1 {
+            let nx = base_cell[0] + dx;
+            for dy in -1..=1 {
+                let ny = base_cell[1] + dy;
+                for dz in -1..=1 {
+                    let nc = [nx, ny, base_cell[2] + dz];
+                    let bucket = SelfCollisionGrid::hash_cell(nc, mask);
+                    let start = grid.cell_starts[bucket];
+                    let end = grid.cell_starts[bucket + 1];
+                    for &j in &grid.sorted_verts[start..end] {
+                        if j > i && grid.cell_coords[j] == nc {
+                            grid.candidates.push(j);
+                        }
+                    }
+                }
+            }
+        }
+
+        if grid.candidates.is_empty() {
+            continue;
+        }
+        if grid.candidates.len() > 1 {
+            grid.candidates.sort_unstable();
+        }
+
+        for k in 0..grid.candidates.len() {
+            let j = grid.candidates[k];
             let wj = state.inv_masses[j];
             if wi <= 0.0 && wj <= 0.0 {
-                continue;
-            }
-            // Skip vertices that are naturally close in rest pose (adjacent mesh neighbors).
-            let rest_d = vec3_len(vec3_sub(asset.rest_positions[j], asset.rest_positions[i]));
-            if rest_d <= min_sep * 1.15 {
                 continue;
             }
 
             let diff = vec3_sub(state.positions[j], state.positions[i]);
             let dist_sq = vec3_dot(diff, diff);
-            if dist_sq < min_sep_sq {
-                let dist = dist_sq.sqrt();
-                let dir = if dist > 1e-6 {
-                    vec3_scale(diff, 1.0 / dist)
-                } else {
-                    [0.0, 0.0, -1.0]
-                };
-                let push = min_sep - dist;
-                let w_sum = wi + wj;
-                if wi > 0.0 {
-                    state.positions[i] =
-                        vec3_sub(state.positions[i], vec3_scale(dir, push * (wi / w_sum)));
-                }
-                if wj > 0.0 {
-                    state.positions[j] =
-                        vec3_add(state.positions[j], vec3_scale(dir, push * (wj / w_sum)));
-                }
-                corrections += 1;
+            if dist_sq >= min_sep_sq {
+                continue;
             }
+
+            // Skip vertices that are naturally close in rest pose (adjacent mesh neighbors),
+            // using squared distance to avoid per-pair square roots.
+            let rest_diff = vec3_sub(asset.rest_positions[j], asset.rest_positions[i]);
+            if vec3_dot(rest_diff, rest_diff) <= rest_skip_sq {
+                continue;
+            }
+
+            let dist = dist_sq.sqrt();
+            let dir = if dist > 1e-6 {
+                vec3_scale(diff, 1.0 / dist)
+            } else {
+                [0.0, 0.0, -1.0]
+            };
+            let push = min_sep - dist;
+            let w_sum = wi + wj;
+            if wi > 0.0 {
+                state.positions[i] =
+                    vec3_sub(state.positions[i], vec3_scale(dir, push * (wi / w_sum)));
+            }
+            if wj > 0.0 {
+                state.positions[j] =
+                    vec3_add(state.positions[j], vec3_scale(dir, push * (wj / w_sum)));
+            }
+            corrections += 1;
         }
     }
 
