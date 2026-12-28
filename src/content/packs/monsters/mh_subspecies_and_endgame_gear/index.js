@@ -616,11 +616,11 @@ const _phase2BasePack = Object.freeze({
 const _PHASE2_OVERRIDES = Object.freeze({
   c8_end_abyssjaw_lanternwhale: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.03, bounds: Object.freeze({ min: Object.freeze({ x: -1.185, y: 0.0, z: -2.16 }), max: Object.freeze({ x: 1.185, y: 0.99, z: 2.16 }) }) }),
   c8_end_blackmire_polyboa: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.044, bounds: Object.freeze({ min: Object.freeze({ x: -0.9108, y: 0.0, z: -2.838 }), max: Object.freeze({ x: 0.9108, y: 1.804, z: 2.838 }) }) }),
-  c8_end_embermane_flamelion: Object.freeze({ mod: _p2Mod2, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.4875, y: 0.0, z: -1.6625 }), max: Object.freeze({ x: 0.4875, y: 1.45, z: 1.6625 }) }) }),
+  c8_end_embermane_flamelion: Object.freeze({ mod: _p2Mod2, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -0.462, y: 0.0, z: -1.428 }), max: Object.freeze({ x: 0.462, y: 1.456, z: 1.428 }) }) }),
   c8_end_frostbone_archmammoth: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.902, y: 0.0, z: -1.98 }), max: Object.freeze({ x: 0.902, y: 2.772, z: 1.98 }) }) }),
   c8_end_galewing_dunefish: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.016, bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0.0, z: -0.928 }), max: Object.freeze({ x: 1.08, y: 0.352, z: 0.928 }) }) }),
   c8_end_jadeplate_pangolord: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.034, bounds: Object.freeze({ min: Object.freeze({ x: -0.527, y: 0.0, z: -2.006 }), max: Object.freeze({ x: 0.527, y: 1.122, z: 2.006 }) }) }),
-  c8_end_obsidian_magmaape: Object.freeze({ mod: _p2Mod6, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -0.882, y: 0.0, z: -0.77 }), max: Object.freeze({ x: 0.882, y: 1.904, z: 0.77 }) }) }),
+  c8_end_obsidian_magmaape: Object.freeze({ mod: _p2Mod6, creature: true, vs: 0.03, bounds: Object.freeze({ min: Object.freeze({ x: -0.945, y: 0.0, z: -0.795 }), max: Object.freeze({ x: 0.945, y: 1.95, z: 0.795 }) }) }),
   c8_end_prismhorn_monocular: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.62, y: 0.0, z: -1.48 }), max: Object.freeze({ x: 0.62, y: 1.92, z: 1.48 }) }) }),
   c8_end_quicksand_goldmantis: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.715, y: 0.0, z: -1.001 }), max: Object.freeze({ x: 0.715, y: 1.716, z: 1.001 }) }) }),
   c8_end_rediron_moltencrab: Object.freeze({ mod: _p2Mod9, creature: true, vs: 0.044, bounds: Object.freeze({ min: Object.freeze({ x: -1.342, y: 0.0, z: -1.364 }), max: Object.freeze({ x: 1.342, y: 1.32, z: 1.364 }) }) }),

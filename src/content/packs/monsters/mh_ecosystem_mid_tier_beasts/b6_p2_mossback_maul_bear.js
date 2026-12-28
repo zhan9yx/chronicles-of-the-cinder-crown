@@ -1,184 +1,215 @@
 /**
  * @file src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_mossback_maul_bear.js
- * S5_PHASE2 Wave P2F37 Seat neon01:
- * `c11_mhb_mon_mossback_maul_bear` (packId: `pack_c11_mh_ecosystem_mid_tier_beasts`)
- * 苔背裂爪熊 / 青苔重锤熊 / Mossback Maul Bear.
+ * Wave-CR-02 clean rebuild using `megafaunaBeastRigKit.js` (`0.028m/v`).
  *
- * Creature V3.2 upgrades:
- * - Ancient-forest heavy maul bear lofted continuously (`axialProfile` + `sculptor` +
- *   `loftSocketPlug`) with a towering humped back armored in gnarled deadwood-keratin
- *   plates and thick forest-green moss cushions.
- * - Deep umber-brown shaggy coat, roaring broad ursine skull with rounded ears, amber eyes,
- *   and fanged predatory jaws articulated via `oralSculpt` (`oral: mouth.meta`,
- *   `mouth.upper`, `mouth.lower`, `mouth.condyle`).
- * - Extra-broad, elongated muscular forearms shielded by bark-keratin bracers and armed
- *   with huge curved bone-white wood-splitting sickle claws, paired with sturdy plantigrade
- *   hindlegs strictly flush at `y = 0` on both LOD0 and LOD1, plus `JointConstraints` and
- *   `motionFit` (`preset: 'plantigrade'`).
+ * Asset: `c11_mhb_mon_mossback_maul_bear` (苔背裂爪熊 / Mossback Maul Bear)
+ * Ferocious mid-tier ancient-forest maul bear (~1.38m tall x 2.05m long) with
+ * scarred slate-umber musculature, arched scapular shoulder hump armored in
+ * stepped mossy crag plates (`stone` + `foliage`), gnarled stone shoulder ridges,
+ * snarling fanged jaws (`skin_living` + ivory `ashlar` canines), oversized
+ * forelimbs with bark-stone forearm bracers and curved bone maul claws
+ * (`footStyle: 'bear_paw'`), sturdy hindlegs grounded at `y = 0..3`, and forward
+ * Style A blinkable amber eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31).
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "bear_ursid",
-  archetype: "heavy_biped",
-  intelligenceTier: "Low",
-  dignityTier: "WildPredator",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#3e3024",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.2,
-      eyeGlowHex: "#eba834",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.15,
-        0.025,
-        0.125
-      ],
-      "max": [
-        -0.1,
-        0.1,
-        0.2
-      ]
-    },
-    "center": [
-      -0.125,
-      0.0625,
-      0.1625
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.025,
-    "pupilShape": "Round",
-    "irisHex": "#e89b2a",
-    "eyelidHex": "#4a382b",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.125,
-        0.025,
-        0.125
-      ],
-      "max": [
-        0.175,
-        0.1,
-        0.2
-      ]
-    },
-    "center": [
-      0.15,
-      0.0625,
-      0.1625
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.025,
-    "pupilShape": "Round",
-    "irisHex": "#e89b2a",
-    "eyelidHex": "#4a382b",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+  buildMegafaunaEntry,
+  buildMegafaunaRig,
+  computeForwardEyeSockets,
+  createMegafaunaExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/megafaunaBeastRigKit.js';
 
 export const ASSET_ID = 'c11_mhb_mon_mossback_maul_bear';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c11_mh_ecosystem_mid_tier_beasts';
-export const VOXEL_SIZE = 0.025;
+export const VOXEL_SIZE = 0.028;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
 
-const evenLo = (v) => Math.floor(v / 2) * 2;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'stone',
+  'ashlar',
+  'foliage',
+  'eye_cornea',
+  'eyelid_skin',
+  'skin_living',
+]);
+
+const PAL = Object.freeze({
+  coatLit: 0x5d493c,
+  coatMain: 0x45342a,
+  coatShade: 0x2e221c,
+  coatDorsal: 0x281e19,
+  coatBelly: 0x362a23,
+  muzzleTan: 0x6f5946,
+  scarPale: 0x8d7266,
+  earInner: 0x5a4134,
+  stoneLit: 0x7a766c,
+  stoneMain: 0x59554d,
+  stoneShade: 0x3c3934,
+  mossBright: 0x6ca248,
+  mossMain: 0x457432,
+  mossDeep: 0x294c22,
+  boneClaw: 0xe6decb,
+  boneShade: 0xafa38d,
+  boneTip: 0xf4efe2,
+  noseDark: 0x1a1616,
+  padDark: 0x211c1a,
+  oralDark: 0x3d1920,
+  tongueRed: 0xbd5662,
+  irisHex: 0xf7b22c,
+  pupilHex: 0x160f0a,
+  glintHex: 0xfff6d8,
+  lidHex: 0x2b2019,
+  browHex: 0x231a14,
+});
+
+const TONES = Object.freeze({
+  coatLit: makeTone('fur', PAL.coatLit, 0.018),
+  coatMain: makeTone('fur', PAL.coatMain, 0.02),
+  coatShade: makeTone('fur', PAL.coatShade, 0.018),
+  coatDorsal: makeTone('fur', PAL.coatDorsal, 0.016),
+  coatBelly: makeTone('fur', PAL.coatBelly, 0.016),
+  muzzleTan: makeTone('fur', PAL.muzzleTan, 0.018),
+  scarPale: makeTone('fur', PAL.scarPale, 0.014),
+  earInner: makeTone('fur', PAL.earInner, 0.015),
+  stoneLit: makeTone('ashlar', PAL.stoneLit, 0.02),
+  stoneMain: makeTone('ashlar', PAL.stoneMain, 0.02),
+  stoneShade: makeTone('ashlar', PAL.stoneShade, 0.018),
+  mossBright: makeTone('fur', PAL.mossBright, 0.018),
+  mossMain: makeTone('fur', PAL.mossMain, 0.02),
+  mossDeep: makeTone('fur', PAL.mossDeep, 0.018),
+  boneClaw: makeTone('ashlar', PAL.boneClaw, 0.014),
+  boneShade: makeTone('ashlar', PAL.boneShade, 0.016),
+  boneTip: makeTone('ashlar', PAL.boneTip, 0.01),
+  noseDark: makeTone('plaster', PAL.noseDark, 0.012),
+  padDark: makeTone('plaster', PAL.padDark, 0.012),
+  oralDark: makeTone('plaster', PAL.oralDark, 0.012),
+  tongueRed: makeTone('plaster', PAL.tongueRed, 0.014),
+});
+
+const bearCoatShader = makeSegmentedShader({
+  lit: () => TONES.coatLit,
+  main: () => TONES.coatMain,
+  shade: () => TONES.coatShade,
+  belly: () => TONES.coatBelly,
+  dorsal: () => TONES.coatDorsal,
+  dorsalHalfW: 3.0,
+  bellyThreshold: -0.52,
+  litThreshold: 0.36,
+  shadeThreshold: -0.24,
+  mat: 'fur',
+});
+
+const scarredBearBodyShader = (x, y, z, nx, ny, nz) => {
+  // Twin diagonal battle scars across left shoulder / flank
+  if (x <= -9 && z >= 2 && z <= 13 && y >= 22 && y <= 34) {
+    const d1 = Math.abs((y - 28) - (z - 8) * 0.75);
+    const d2 = Math.abs((y - 25) - (z - 9) * 0.75);
+    if (d1 < 0.75 || d2 < 0.75) {
+      return { color: TONES.scarPale, mat: 'fur' };
+    }
+  }
+  // Single deep claw scar across right haunch
+  if (x >= 9 && z >= -20 && z <= -12 && y >= 20 && y <= 30) {
+    const d = Math.abs((y - 25) + (z + 16) * 0.8);
+    if (d < 0.7) {
+      return { color: TONES.scarPale, mat: 'fur' };
+    }
+  }
+  return bearCoatShader(x, y, z, nx, ny, nz);
+};
+
+const cragStoneShader = (_x, y, _z, nx, ny) => {
+  if (ny > 0.45 || y >= 43) return { color: TONES.stoneLit, mat: 'stone' };
+  if (ny < -0.2 || Math.abs(nx) > 0.75) return { color: TONES.stoneShade, mat: 'stone' };
+  return { color: TONES.stoneMain, mat: 'stone' };
+};
+
+const mossCanopyShader = (x, y, z, _nx, ny) => {
+  const wave = Math.sin(x * 0.42 + z * 0.28);
+  if (ny > 0.42 && wave > -0.1) return { color: TONES.mossBright, mat: 'foliage' };
+  if (ny < -0.25 || y < 38) return { color: TONES.mossDeep, mat: 'foliage' };
+  return { color: TONES.mossMain, mat: 'foliage' };
+};
+
+const maulClawShader = (_x, y, z, _nx, _ny, _nz, t = 0) => {
+  if (t > 0.72 || y === 0 || z >= 23) return { color: TONES.boneTip, mat: 'ashlar' };
+  if (t < 0.25) return { color: TONES.boneShade, mat: 'ashlar' };
+  return { color: TONES.boneClaw, mat: 'ashlar' };
+};
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'bear_ursid',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'Low',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'Round',
+  nocturnalDilate: 0.3,
+  nightGlow: 0.15,
+  moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+const HEAD_PIVOT = Object.freeze([0, 31, 16]);
+const EYE_CFG = Object.freeze({
+  xStartAbs: 3,
+  yEven: 32,
+  zCornea: 27,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 3,
+  eyeStyle: 'cornea',
+  irisHex: PAL.irisHex,
+  pupilHex: PAL.pupilHex,
+  glintHex: PAL.glintHex,
+  lidHex: PAL.lidHex,
+  browHex: PAL.browHex,
+  verticalSlit: false,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xStartAbs: EYE_CFG.xStartAbs,
+  yEven: EYE_CFG.yEven,
+  zCornea: EYE_CFG.zCornea,
+  widthX: EYE_CFG.widthX,
+  heightY: EYE_CFG.heightY,
+  depthZ: EYE_CFG.depthZ,
+  eyeStyle: EYE_CFG.eyeStyle,
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'Round',
+  nocturnal: false,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMegafaunaExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#2b2019',
+  lashHex: '#1a1410',
+  lipHex: '#2c1f19',
+  backingHex: '#160f0a',
+  eyeGlow01: 0.2,
+  eyeGlowHex: '#eba12a',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
@@ -197,48 +228,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'special',
   'death',
 ]);
-
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: 0.3,
-  nightGlow: 0.15,
-  moodTint: 'natural_amber',
-});
-
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.15, 0, 0.125]),
-      max: Object.freeze([-0.1, 0.125, 0.225]),
-    }),
-    center: Object.freeze([-0.125, 0.0625, 0.1625]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.025,
-    pupilShape: 'Round',
-    irisHex: 0xe89b2a,
-    eyelidHex: 0x4a382b,
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.125, 0, 0.125]),
-      max: Object.freeze([0.175, 0.125, 0.225]),
-    }),
-    center: Object.freeze([0.15, 0.0625, 0.1625]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.025,
-    pupilShape: 'Round',
-    irisHex: 0xe89b2a,
-    eyelidHex: 0x4a382b,
-    nocturnal: false,
-  }),
-]);
-const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
-
+export const availableActions = AVAILABLE_ACTIONS;
 
 export const MOTION_PROFILE = Object.freeze({
   intelligenceTier: 'Low',
@@ -250,682 +240,524 @@ export const MOTION_PROFILE = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 1.56,
-  sway: 0.056,
+  strideHz: 1.48,
+  sway: 0.044,
   lateral: 0.02,
-  counter: 0.048,
-  tailLag: 0.28,
+  counter: 0.036,
+  tailLag: 0.26,
   crestLag: 0.14,
-  curiosity: 0.22,
-  breathHz: 0.48,
-  breath: 0.016,
-  jawOpen: 0.48,
-  windup: 0.34,
-  strike: 0.15,
-  recovery: 0.42,
+  curiosity: 0.2,
+  breathHz: 0.42,
+  breath: 0.002,
+  jawOpen: 0.42,
+  windup: 0.36,
+  strike: 0.16,
+  recovery: 0.44,
   availableActions: AVAILABLE_ACTIONS,
 });
+export const motionProfile = MOTION_PROFILE;
 
-const BEAR_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.14, 0.16], ry: [-0.14, 0.14], rz: [-0.1, 0.1] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.48], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
-  head: jointLimits('head', false, { rx: [-0.44, 0.5], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.48 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.54], ry: [0, 0], rz: [0, 0] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.82, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 0.82], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.82], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.28 }),
+export const MOTION_FIT = null;
+export const motionFit = MOTION_FIT;
+
+export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.14, 0.14], ry: [-0.16, 0.16], rz: [-0.09, 0.09], bend: 0.24 }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.44], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.6 }),
+  tail: jointLimits('tail', false, { rx: [-0.28, 0.32], ry: [-0.38, 0.38], rz: [-0.16, 0.16], bend: 0.46 }),
+  leg_FL: jointLimits('leg_FL', false, { rx: [-0.56, 0.56], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FR: jointLimits('leg_FR', false, { rx: [-0.56, 0.56], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BL: jointLimits('leg_BL', false, { rx: [-0.52, 0.52], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BR: jointLimits('leg_BR', false, { rx: [-0.52, 0.52], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
 });
 
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'plantigrade',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([0, -1 * VOXEL_SIZE, 15 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-  ]),
+const BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.49, y: 0, z: -0.966 }),
+  max: Object.freeze({ x: 0.49, y: 1.428, z: 0.966 }),
 });
 
-const PAL = Object.freeze({
-  // Deep umber-brown & chestnut ursine fur
-  furUmber: paint('fur', 0x473022),
-  furChestnut: paint('fur', 0x63432d),
-  furDark: paint('fur', 0x2b1d15),
-  earInner: paint('fur', 0x5c3e2e),
-  // Deadwood-keratin carapace & lush forest-green moss mantle
-  barkCarapace: paint('ashlar', 0x544434),
-  barkRidge: paint('ashlar', 0x735e49),
-  mossForest: paint('fur', 0x3b6e32),
-  mossBright: paint('fur', 0x5c9646),
-  mossDeep: paint('fur', 0x254a22),
-  // Bone-white sickle wood-splitting claws & fangs
-  clawBone: paint('ashlar', 0xe8e0cf),
-  clawTip: 0xf7f2e8,
-  clawBase: paint('ashlar', 0x8c7f6c),
-  fangIvory: 0xf5efe0,
-  // Broad ursine nose, amber eyes & dark sole pads
-  noseDark: 0x1c1716,
-  eyeAmber: 0xf0a629,
-  eyePupil: 0x131212,
-  eyeGlint: 0xffffff,
-  pawPad: paint('ashlar', 0x29221e),
-  // Oral cavity
-  throat: 0x3b1a24,
-  palate: 0x8f3e4b,
-  gum: 0x2e2420,
-  tongue: 0xd4707d,
-});
+export const DEFAULT_BOUNDS = BOUNDS;
 
-function hash3(x, y, z) {
-  const n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647);
-  const m = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
-}
-
-function evalColor(c, x, y, z, t = 0) {
-  return typeof c === 'function' ? c(x, y, z, t) : c;
-}
-
-function shadeBearCoat(x, y, z, ny = 0) {
-  const h = hash3(x, y, z);
-  // Thick forest-green moss & deadwood-keratin shell over upper back
-  if (ny > 0.52 && z > -16 && z < 16) {
-    if (h > 0.7) return evalColor(PAL.mossBright, x, y, z);
-    if (h > 0.32) return evalColor(PAL.mossForest, x, y, z);
-    return evalColor(PAL.barkCarapace, x, y, z);
-  }
-  if (ny < -0.35) return evalColor(PAL.furDark, x, y, z);
-  return evalColor(h > 0.65 ? PAL.furChestnut : PAL.furUmber, x, y, z);
-}
-
-function fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, shadeFn, mat = 1) {
-  const x0 = Math.floor(cx - rx);
-  const x1 = Math.ceil(cx + rx);
-  const y0 = Math.floor(cy - ry);
-  const y1 = Math.ceil(cy + ry);
-  const z0 = Math.floor(cz - rz);
-  const z1 = Math.ceil(cz + rz);
-  const invX = 1 / Math.max(0.5, rx);
-  const invY = 1 / Math.max(0.5, ry);
-  const invZ = 1 / Math.max(0.5, rz);
-  for (let z = z0; z <= z1; z++) {
-    const dz = (z - cz) * invZ;
-    const dz2 = dz * dz;
-    if (dz2 > 1) continue;
-    for (let y = y0; y <= y1; y++) {
-      const dy = (y - cy) * invY;
-      const dyz2 = dy * dy + dz2;
-      if (dyz2 > 1) continue;
-      for (let x = x0; x <= x1; x++) {
-        const dx = (x - cx) * invX;
-        if (dx * dx + dyz2 <= 1) {
-          draw.point(x, y, z, evalColor(shadeFn, x, y, z), mat);
-        }
-      }
-    }
-  }
-}
-
-function fillCapsule(draw, a, b, rA, rB, shadeFn, steps = 14) {
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const cx = a[0] + (b[0] - a[0]) * t;
-    const cy = a[1] + (b[1] - a[1]) * t;
-    const cz = a[2] + (b[2] - a[2]) * t;
-    const r = rA + (rB - rA) * t;
-    fillEllipsoid(draw, cx, cy, cz, r, r, r, (x, y, z) => evalColor(shadeFn, x, y, z, t));
-  }
-}
-
-function paintMossMound(draw, cx, cy, cz, rx, ry, rz) {
-  fillEllipsoid(draw, cx, cy, cz, rx, ry, rz, (x, y, z) => {
-    const h = hash3(x, y, z);
-    if (y > cy + ry * 0.35 && h > 0.45) return evalColor(PAL.mossBright, x, y, z);
-    if (y < cy - ry * 0.25) return evalColor(PAL.barkCarapace, x, y, z);
-    return evalColor(h > 0.65 ? PAL.mossDeep : PAL.mossForest, x, y, z);
-  });
-}
-
-function buildProfiles() {
-  // Heavy humped woodland bear chassis peaking at moss-armored shoulders (z = -23..+23)
-  const body = axialProfile([
-    [-23, 24.0, 5.4, 5.2],
-    [-17, 25.8, 10.4, 9.6],
-    [-8, 28.0, 12.6, 11.4],
-    [2, 31.4, 14.0, 13.4],
-    [9, 32.8, 13.8, 13.8],
-    [16, 31.6, 10.6, 10.2],
-    [23, 30.2, 8.2, 8.0],
-  ]);
-
-  // Broad roaring ursine skull & muzzle (z = 15..38)
-  const head = axialProfile([
-    [15, 30.8, 8.0, 7.8],
-    [21, 31.4, 8.4, 8.0],
-    [27, 30.4, 6.8, 6.6],
-    [32, 29.0, 4.8, 4.8],
-    [36, 28.2, 3.8, 3.8],
-    [38, 27.8, 3.2, 3.2],
-  ]);
-
-  return { body, head };
-}
-
-export function buildMossbackMaulBearRig(assetId = ASSET_ID, ctx = {}) {
-  const { body, head } = buildProfiles();
-  const lodLevel = ctx.lodLevel ?? 0;
-  const vs = ctx.voxelSizeMeters ?? VOXEL_SIZE;
-
-  // Roaring fanged ursine jaws articulated via oralSculpt
-  const hinge = [0, 27, 27];
-  const mouth = oralSculpt(head, {
-    hinge,
-    lip: (z) => 27.4 - 0.08 * Math.max(0, z - 27),
-    tip: 37,
-    baleen: false,
-    skin: (x, y, z, ny) => {
-      if (z >= 36 && y >= 27.8) return PAL.noseDark;
-      if (z >= 31 && ny > -0.1) return evalColor(PAL.furChestnut, x, y, z);
-      return shadeBearCoat(x, y, z, ny);
-    },
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 4);
-  const plugNeckTorso = loftSocketPlug(body, 15, -1, 0.28, 2);
-  const plugHeadNeck = loftSocketPlug(head, 21, -1, 0.3, 2);
-
-  const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: { ...mouth.meta, back: 31, tip: 37 },
-    limits: BEAR_JOINT_LIMITS,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
-    lodStep: 2,
-  });
-
-
-function sculptorWithHeadMat(r) {
-  const base = sculptor(r);
-  return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
-      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
-        { color, material: mat, stepsPerSeg: 44 },
-      );
-      function loft(profile, start, end, shade) {
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
-            }
-          }
-        }
-      }
-      draw({ point, rod, loft, clear });
-    });
-  };
-}
-
-  const part = sculptorWithHeadMat(kernel);
-
-  // 1. Pelvis (heavy hindquarters with trailing moss & deadwood ridge)
-  part('pelvis', 'root', [0, 26, -14], [-14, 14, -29], [14, 42, 4], (draw) => {
-    draw.loft(body, -23, -5, shadeBearCoat, { capStart: true, capEnd: true });
-    paintMossMound(draw, 0, 36.2, -11.0, 7.6, 3.4, 6.2);
-  });
-
-  // 2. Tail_0 (short compact furry bear tail)
-  part('tail_0', 'pelvis', [0, 25, -22], [-4, 20, -28], [4, 29, -20], (draw) => {
-    fillEllipsoid(draw, 0, 24.5, -24.0, 2.8, 2.8, 3.2, PAL.furUmber);
-  });
-
-  // 3. Torso (towering moss-and-deadwood armored shoulder hump)
-  part('torso', 'pelvis', [0, 29, -6], [-17, 16, plugTorsoPelvis.from], [17, 51, 17], (draw) => {
-    plugTorsoPelvis.draw(draw.loft, evalColor(PAL.furUmber, 0, 31, -6));
-    draw.loft(body, -6, 16, shadeBearCoat);
-
-    // Thick deadwood-keratin carapace arch & lush moss mantle over humped shoulders
-    fillEllipsoid(draw, 0, 42.5, 6.5, 11.6, 4.8, 9.2, (x, y, z) =>
-      y > 43.5 ? PAL.mossForest(x, y, z) : PAL.barkCarapace(x, y, z)
-    );
-    paintMossMound(draw, 0, 46.2, 6.0, 8.6, 3.6, 7.4);
-    for (const s of [-1, 1]) {
-      paintMossMound(draw, s * 8.4, 42.6, 7.2, 4.6, 3.4, 6.0);
-      // Gnarled deadwood keratin shoulder ridges poking out of moss
-      fillCapsule(draw, [s * 7.8, 44.5, 9.0], [s * 11.4, 48.8, 2.5], 2.0, 1.0, PAL.barkRidge, 8);
-    }
-    // Small bright moss fern crown along dorsal ridge
-    fillCapsule(draw, [0, 48.0, 6.5], [0, 50.6, 3.5], 1.6, 0.8, PAL.mossBright, 6);
-  });
-
-  // 4. Neck_0 (massive shaggy ursine neck with mossy nape)
-  part('neck_0', 'torso', [0, 31, 16], [-11, 20, plugNeckTorso.from], [11, 43, 24], (draw) => {
-    plugNeckTorso.draw(draw.loft, evalColor(PAL.furUmber, 0, 31, 15));
-    draw.loft(body, 14, 23, shadeBearCoat);
-    paintMossMound(draw, 0, 39.2, 17.5, 6.4, 2.6, 4.2);
-  });
-
-  // 5. Head (broad roaring ursine skull, rounded furry ears, amber eyes & fanged upper jaw)
-  part('head', 'neck_0', [0, 30, 22], [-11, 22, plugHeadNeck.from], [11, 43, 40], (draw) => {
-    plugHeadNeck.draw(draw.loft, evalColor(PAL.furUmber, 0, 30, 21));
-    const bearHeadSkin = (x, y, z, ny) => {
-      if (z >= 36 && y >= 27.8) return PAL.noseDark;
-      if (z >= 31 && ny > -0.1) return evalColor(PAL.furChestnut, x, y, z);
-      return shadeBearCoat(x, y, z, ny);
-    };
-    draw.loft(head, 19, 38, (x, y, z, ny, nx, depth) => {
-      if (Math.abs(x) >= 5 && (z - 28) ** 2 + (y - 32) ** 2 <= 2.2) return null;
-      const col = mouth.upper(x, y, z, ny, nx, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
-        return bearHeadSkin(x, y, z, ny);
-      }
-      return col;
-    });
-
-    // Thick mossy deadwood brow ridge on forehead
-    paintMossMound(draw, 0, 38.4, 23.5, 5.4, 2.0, 3.8);
-
-    for (const s of [-1, 1]) {
-      // Rounded shaggy bear ears
-      fillEllipsoid(draw, s * 6.8, 37.8, 22.0, 2.4, 2.8, 1.8, PAL.furUmber);
-      draw.point(s * 7, 38, 23, evalColor(PAL.earInner, s * 7, 38, 23));
-
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
-      for (const _es of [s]) {
-        for (let _ey = 31; _ey <= 33; _ey++) {
-          for (let _ez = 28; _ez <= 29; _ez++) {
-            for (let _ex = 5; _ex <= 6; _ex++) draw.clear(_es * _ex, _ey, _ez);
-            draw.point(_es * 4, _ey, _ez, 0x111014);
-          }
-          draw.point(_es * 5, _ey, 27, 0x111014);
-        }
-        for (let _ex = 5; _ex <= 6; _ex++) {
-          for (let _ez = 28; _ez <= 29; _ez++) {
-            draw.point(_es * _ex, 34, _ez, 0x4a382b, 'eyelid_skin');
-          }
-        }
-      }
-      // Orbital eyelid rim ('eyelid_skin') & fierce amber bear eyes ('eye_cornea')
-      for (let z = 27; z <= 30; z++) {
-        for (let dx = 5; dx <= 6; dx++) {
-          draw.point(s * dx, 34, z, PAL.furUmber, 'eyelid_skin');
-          draw.point(s * dx, 30, z, PAL.furUmber, 'eyelid_skin');
-        }
-      }
-      fillEllipsoid(draw, s * 5.2, 32.0, 28.2, 1.2, 1.2, 1.3, PAL.eyeAmber, 'eye_cornea');
-      draw.point(s * 6, 32, 29, PAL.eyePupil, 'eye_cornea');
-      draw.point(s * 6, 33, 29, PAL.eyeGlint, 'eye_cornea');
-
-      // Shaggy cheek ruffs
-      fillEllipsoid(draw, s * 8.0, 30.2, 23.0, 2.4, 3.6, 3.4, PAL.furChestnut);
-
-      // Protruding upper ivory bear fangs
-      fillCapsule(draw, [s * 2.8, 27.6, 35.6], [s * 3.0, 24.8, 36.4], 0.9, 0.48, PAL.fangIvory, 6);
-    }
-    // Interior-only sealed throat bulkhead at z = 27 wrapped in umber bear fur
-    for (let x = -2; x <= 2; x++) {
-      for (let y = 25; y <= 29; y++) draw.point(x, y, 27, mouth.meta.throat);
-      draw.point(x, 24, 27, evalColor(PAL.furUmber, x, 24, 27));
-    }
-    for (let y = 25; y <= 29; y++) {
-      for (const sx of [-3, 3]) draw.point(sx, y, 27, evalColor(PAL.furUmber, sx, y, 27));
-    }
-    // Interior-only vaulted palate roof (z = 33..34): palate strictly at x = 0 beneath dorsal muzzle fur
-    for (let z = 33; z <= 34; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = ax <= 1 ? 30 : 28;
-        for (let y = 22; y < yRoof; y++) draw.clear(x, y, z);
-        if (ax === 0) {
-          draw.point(0, yRoof, z, PAL.palate);
-          draw.point(0, yRoof + 1, z, evalColor(PAL.furChestnut, 0, yRoof + 1, z));
-        } else {
-          for (let y = yRoof; y <= 30; y++) draw.point(x, y, z, evalColor(PAL.furUmber, x, y, z));
-        }
-      }
-    }
-    for (let z = 33; z <= 37; z++) {
-      draw.clear(0, 27, z);
-    }
-  });
-
-  // 6. Jaw (articulated heavy roaring lower ursine jaw via oralSculpt)
-  part('jaw', 'head', hinge, [-5, 22, 25], [5, 29, 38], (draw) => {
-    draw.loft(head, 26, 37, (x, y, z, ny, nx, depth) => {
-      const col = mouth.lower(x, y, z, ny, nx, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
-        return shadeBearCoat(x, y, z, ny);
-      }
-      return col;
-    });
-    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.661, 27, 27, 2], [1.661, 27, 27, 2]], evalColor(PAL.furUmber, 0, 27, 27));
-    for (const s of [-1, 1]) {
-      fillCapsule(draw, [s * 2.4, 26.2, 34.8], [s * 2.6, 28.4, 35.6], 0.8, 0.45, PAL.fangIvory, 6);
-    }
-    // Interior-only recessed tongue trough (z = 33..34): tongue strictly at x = 0 above fur chin floor
-    for (let z = 33; z <= 34; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = ax <= 1 ? 24 : 26;
-        for (let y = yTop + 1; y <= 29; y++) draw.clear(x, y, z);
-        draw.point(x, 22, z, evalColor(PAL.furUmber, x, 22, z));
-        draw.point(x, 23, z, evalColor(PAL.furUmber, x, 23, z));
-        if (ax === 0) {
-          draw.point(0, yTop, z, PAL.tongue);
-        } else {
-          for (let y = 24; y <= yTop; y++) draw.point(x, y, z, evalColor(PAL.furUmber, x, y, z));
-        }
-      }
-    }
-    draw.point(0, 24, 35, evalColor(PAL.furUmber, 0, 24, 35));
-    draw.point(0, 23, 35, evalColor(PAL.furUmber, 0, 23, 35));
-  });
-
-  // 7. Extra-Broad Elongated Forearms with Bark-Keratin Bracers & Huge Bone Sickle Claws (flush at y = 0)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'FL' : 'FR';
-    const sx = evenLo(s * 12);
-    const fx = evenLo(s * 13);
-
-    // Massive muscular shoulder & upper forelimb
-    part(
-      `leg_${side}_upper`,
-      'torso',
-      [sx, 28, 9],
-      [sx - 6, 13, 2],
-      [sx + 6, 37, 17],
-      (draw) => {
-        fillCapsule(draw, [sx, 30.5, 9.0], [fx, 15.0, 10.5], 5.6, 4.6, (x, y, z) =>
-          y > 26 ? PAL.mossForest(x, y, z) : PAL.furUmber(x, y, z)
-        );
-      }
-    );
-
-    // Extra-broad armored forearm with gnarled deadwood keratin bracer & moss patches
-    part(
-      `leg_${side}_lower`,
-      `leg_${side}_upper`,
-      [fx, 15, 11],
-      [fx - 7, 3, 4],
-      [fx + 7, 18, 19],
-      (draw) => {
-        fillCapsule(draw, [fx, 15.5, 10.5], [fx, 4.2, 12.6], 5.0, 4.4, PAL.furUmber, 12);
-        // Heavy bark-keratin outer maul guard + moss crust
-        fillEllipsoid(draw, fx + s * 2.2, 10.6, 11.4, 3.4, 5.4, 4.6, (x, y, z) =>
-          y > 12 ? PAL.mossForest(x, y, z) : PAL.barkCarapace(x, y, z)
-        );
-        fillCapsule(draw, [fx + s * 3.8, 13.5, 9.8], [fx + s * 5.8, 16.4, 5.8], 1.8, 0.9, PAL.barkRidge, 8);
-      }
-    );
-
-    // Massive broad forepaw armed with 4 huge curved bone-white sickle wood-splitting claws (y = 0)
-    part(
-      `paw_${side}`,
-      `leg_${side}_lower`,
-      [fx, 4, 13],
-      [fx - 6, 0, 8],
-      [fx + 6, 7, 25],
-      (draw) => {
-        // Broad bear forepaw cushion grounded strictly at y = 0..3
-        for (let y = 0; y <= 3; y++) {
-          for (let dx = -4; dx <= 4; dx++) {
-            for (let dz = 9; dz <= 16; dz++) {
-              if (Math.abs(dx) === 4 && (dz === 9 || dz === 16)) continue;
-              const col = y === 0 ? evalColor(PAL.pawPad, fx + dx, y, dz) : evalColor(PAL.furUmber, fx + dx, y, dz);
-              draw.point(fx + dx, y, dz, col);
-            }
-          }
-        }
-        // 4 massive curved bone-white wood-splitting sickle claws reaching forward to z = 23..24
-        const clawX = [-3.0, -1.0, 1.0, 3.0];
-        for (let ci = 0; ci < clawX.length; ci++) {
-          const cx = Math.round(fx + clawX[ci]);
-          const len = ci === 1 || ci === 2 ? 7 : 6;
-          for (let i = 1; i <= len; i++) {
-            const cz = 16 + i;
-            const arch = i <= 3 ? 3 : i <= 5 ? 2 : 1;
-            const col = i >= len - 1 ? PAL.clawTip : i <= 2 ? evalColor(PAL.clawBase, cx, arch, cz) : evalColor(PAL.clawBone, cx, arch, cz);
-            draw.point(cx, 0, cz, col);
-            draw.point(cx, 1, cz, col);
-            if (arch >= 2) draw.point(cx, 2, cz, evalColor(PAL.clawBone, cx, 2, cz));
-            if (arch >= 3 && (ci === 1 || ci === 2)) draw.point(cx, 3, cz, evalColor(PAL.clawBone, cx, 3, cz));
-          }
-        }
-      }
-    );
-  }
-
-  // 8. Sturdy Plantigrade Ursine Hindlegs & Broad Clawed Feet (strictly flush at y = 0)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'BL' : 'BR';
-    const px = evenLo(s * 10);
-
-    part(
-      `leg_${side}_upper`,
-      'pelvis',
-      [px, 23, -14],
-      [px - 6, 10, -21],
-      [px + 6, 30, -8],
-      (draw) => {
-        fillCapsule(draw, [px, 24.5, -14.0], [px, 11.8, -16.2], 5.0, 3.8, PAL.furUmber, 12);
-      }
-    );
-
-    part(
-      `leg_${side}_lower`,
-      `leg_${side}_upper`,
-      [px, 12, -16],
-      [px - 5, 2, -21],
-      [px + 5, 14, -11],
-      (draw) => {
-        fillCapsule(draw, [px, 12.0, -16.2], [px, 3.6, -15.0], 3.8, 3.2, PAL.furUmber, 10);
-      }
-    );
-
-    part(
-      `paw_${side}`,
-      `leg_${side}_lower`,
-      [px, 3, -15],
-      [px - 5, 0, -19],
-      [px + 5, 5, -7],
-      (draw) => {
-        // Broad plantigrade hind bear foot grounded at y = 0..2
-        for (let y = 0; y <= 2; y++) {
-          for (let dx = -3; dx <= 3; dx++) {
-            for (let dz = -18; dz <= -11; dz++) {
-              if (Math.abs(dx) === 3 && (dz === -18 || dz === -11)) continue;
-              const col = y === 0 ? evalColor(PAL.pawPad, px + dx, y, dz) : evalColor(PAL.furUmber, px + dx, y, dz);
-              draw.point(px + dx, y, dz, col);
-            }
-          }
-        }
-        // 3 sturdy bone hind claws grounded at y = 0
-        for (const cdx of [-2, 0, 2]) {
-          for (let dz = -10; dz <= -8; dz++) {
-            const col = dz === -8 ? PAL.clawTip : evalColor(PAL.clawBone, px + cdx, 0, dz);
-            draw.point(px + cdx, 0, dz, col);
-            draw.point(px + cdx, 1, dz, col);
-          }
-        }
-      }
-    );
-  }
-
-  const handle = kernel.complete();
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return Object.assign(handle, {
-    oral: mouth.meta,
-    availableActions: AVAILABLE_ACTIONS,
-    motionProfile: MOTION_PROFILE,
-    motionFit: MOTION_FIT,
-    lodLevel,
-  });
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  return buildMossbackMaulBearRig(ASSET_ID, ctx);
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildMossbackMaulBearRig(ASSET_ID, ctx);
-}
-
-function _w7b_orig_build(ctx = {}) {
-  return buildMossbackMaulBearRig(ASSET_ID, ctx);
-}
-
-const BEAR_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
-  id: ASSET_ID,
-  name: '苔背裂爪熊',
-  nameEn: 'Mossback Knuckle-Maul Bear',
-  lore: '盘踞古林溪谷的重装裂爪巨熊，隆起肩背覆满森绿厚苔与朽木角质护壳，格外宽厚粗长的前臂配镰刀状骨白裂木巨爪，咆哮獠牙巨口威势逼人。',
-  tags: [
-    'monsters',
-    'c11_mid_tier_beast',
-    'temperate_woodland',
-    'maul_bear',
-    'mossback',
-    'quadruped',
-  ],
+export const CREATURE_META = Object.freeze({
   rigCategory: 'quadruped',
   sizeTier: 'large_beast',
   threatRank: 'C',
   habitatBiome: 'temperate_woodland',
-  breakableParts: ['moss_bark_carapace', 'sickle_bone_foreclaws'],
+  breakableParts: Object.freeze(['moss_bark_carapace', 'sickle_bone_foreclaws']),
   weaknessDamageType: 'fire_slashing',
-  voxelSize: VOXEL_SIZE,
-  buildRigFn(opts = {}) {
-    return buildMossbackMaulBearRig(ASSET_ID, {
-      lodLevel: 0,
-      motionProfile: MOTION_PROFILE,
-      availableActions: AVAILABLE_ACTIONS,
-      motionFit: MOTION_FIT,
-      ...opts,
-    });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
+  voxelSizeMeters: VS,
+  plainNamingVerified: true,
+  speciesId: 'mossback_maul_bear',
 });
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
+export function buildVisual(ctx = {}) {
+  return buildMegafaunaRig({
+    id: ASSET_ID,
+    voxelSizeMeters: VS,
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    sculpt(part) {
+      // 1. Heavy humped maul-bear torso armored in stepped mossy crag plates & stone shoulder ridges
+      part('torso', 'root', [0, 26, 0], [-20, 12, -30], [20, 52, 24], 'fur', ({
+        ellipsoid,
+        sculptChain,
+        superEllipsoid,
+      }) => {
+        // Muscular barrel body sloping from massive shoulders down to compact haunches
+        sculptChain(
+          [
+            { x: 0, y: 24.5, z: -21, rx: 10.6, ry: 9.2, rz: 6.4, p: 2.2 },
+            { x: 0, y: 26.2, z: -13, rx: 12.6, ry: 10.8, rz: 8.0, p: 2.3 },
+            { x: 0, y: 27.5, z: -2, rx: 13.4, ry: 11.8, rz: 8.8, p: 2.35 },
+            { x: 0, y: 29.8, z: 9, rx: 14.4, ry: 13.2, rz: 8.8, p: 2.35 },
+            { x: 0, y: 29.2, z: 16, rx: 12.4, ry: 11.6, rz: 6.8, p: 2.25 },
+            { x: 0, y: 28.4, z: 20, rx: 9.2, ry: 8.8, rz: 4.8, p: 2.1 },
+          ],
+          scarredBearBodyShader,
+          'fur',
+        );
+
+        // Deep heavy ursine brisket fur keel
+        sculptChain(
+          [
+            { x: 0, y: 19.6, z: 0, rx: 7.4, ry: 4.6, rz: 6.8, p: 2.1 },
+            { x: 0, y: 18.8, z: 11, rx: 8.2, ry: 4.8, rz: 6.4, p: 2.15 },
+            { x: 0, y: 20.6, z: 17.5, rx: 6.6, ry: 4.2, rz: 4.4, p: 2.1 },
+          ],
+          () => TONES.coatBelly,
+          'fur',
+        );
+
+        // Heavy muscular shoulder bosses anchoring oversized forelegs
+        for (const s of [-1, 1]) {
+          superEllipsoid(s * 11.6, 28.2, 9.5, 5.2, 7.6, 7.0, 2.3, scarredBearBodyShader, 'fur');
+          superEllipsoid(s * 9.8, 24.4, -14.5, 4.6, 6.4, 6.2, 2.25, scarredBearBodyShader, 'fur');
+        }
+
+        // Asymmetric stepped crag stone armor slabs across humped shoulders & spine (zero bullseye rings)
+        superEllipsoid(-1.4, 41.8, 7.2, 8.6, 4.0, 6.8, 2.45, cragStoneShader, 'stone');
+        superEllipsoid(3.4, 40.4, 4.0, 6.8, 3.6, 6.4, 2.45, cragStoneShader, 'stone');
+        superEllipsoid(-1.8, 38.6, -5.6, 7.2, 3.4, 6.0, 2.4, cragStoneShader, 'stone');
+        superEllipsoid(2.2, 37.0, -13.5, 6.2, 3.0, 5.4, 2.4, cragStoneShader, 'stone');
+        superEllipsoid(0.6, 40.2, 13.8, 7.6, 3.2, 4.6, 2.4, cragStoneShader, 'stone');
+
+        // Organic sweeping mossy foliage drapes cascading unevenly over crag edges
+        sculptChain(
+          [
+            { x: -3.2, y: 45.2, z: 9.2, rx: 4.8, ry: 2.4, rz: 4.6, p: 2.2 },
+            { x: -5.4, y: 42.6, z: 4.2, rx: 4.6, ry: 2.8, rz: 4.8, p: 2.15 },
+            { x: -6.8, y: 38.8, z: -2.0, rx: 3.6, ry: 2.8, rz: 4.4, p: 2.1 },
+          ],
+          mossCanopyShader,
+          'foliage',
+        );
+        sculptChain(
+          [
+            { x: 2.6, y: 44.6, z: 6.2, rx: 4.6, ry: 2.5, rz: 4.8, p: 2.2 },
+            { x: 6.0, y: 41.2, z: 9.0, rx: 4.0, ry: 2.8, rz: 4.6, p: 2.15 },
+            { x: 4.8, y: 38.4, z: -8.0, rx: 3.6, ry: 2.4, rz: 4.2, p: 2.1 },
+          ],
+          mossCanopyShader,
+          'foliage',
+        );
+        ellipsoid(-1.0, 42.6, -4.5, 5.2, 2.4, 4.6, mossCanopyShader, 'foliage');
+        ellipsoid(1.8, 39.4, -14.2, 4.4, 2.1, 3.8, mossCanopyShader, 'foliage');
+
+        for (const s of [-1, 1]) {
+          // Gnarled asymmetric tilted slate crag shoulder ridge horns breaking through moss canopy
+          sculptChain(
+            [
+              { x: s * 6.6, y: 41.2, z: 10.2, rx: 2.6, ry: 2.6, rz: 2.6, p: 2.4 },
+              { x: s * 9.8, y: 45.2, z: 6.0 + (s < 0 ? 1.0 : -0.8), rx: 2.1, ry: 2.2, rz: 2.0, p: 2.35 },
+              { x: s * 12.4, y: 48.4 + (s < 0 ? 1.0 : 0), z: 2.2, rx: 1.4, ry: 1.5, rz: 1.3, p: 2.25 },
+            ],
+            cragStoneShader,
+            'stone',
+          );
+          // Smaller rear dorsal stone fin ridge
+          sculptChain(
+            [
+              { x: s * 4.4, y: 39.2, z: -2.0 + (s < 0 ? -1.5 : 1.0), rx: 2.0, ry: 2.0, rz: 2.2, p: 2.35 },
+              { x: s * 6.6, y: 42.6, z: -6.5, rx: 1.4, ry: 1.5, rz: 1.4, p: 2.25 },
+            ],
+            cragStoneShader,
+            'stone',
+          );
+        }
+        // Jagged mossy dorsal rock crest crowning front hump
+        sculptChain(
+          [
+            { x: -0.6, y: 45.6, z: 9.8, rx: 2.6, ry: 2.5, rz: 2.8, p: 2.35 },
+            { x: 0.4, y: 48.4, z: 5.0, rx: 1.8, ry: 2.0, rz: 2.0, p: 2.2 },
+          ],
+          mossCanopyShader,
+          'foliage',
+        );
+      });
+
+      // 2. Massive shaggy neck & roaring ursine head with Style A amber eyes & ivory canines
+      part('head', 'torso', [...HEAD_PIVOT], [-14, 18, 4], [14, 46, 40], 'fur', ({
+        clearBox,
+        ellipsoid,
+        placeForwardEyePair,
+        point,
+        sculptChain,
+        superEllipsoid,
+      }) => {
+        // Thick muscular neck tapering smoothly backward into torso shoulders (zero seam gap, low flatEndCapScore)
+        sculptChain(
+          [
+            { x: 0, y: 30.2, z: 6.2, rx: 5.4, ry: 5.4, rz: 3.4, p: 2.05 },
+            { x: 0, y: 30.8, z: 10.0, rx: 9.4, ry: 9.2, rz: 5.6, p: 2.2 },
+            { x: 0, y: 31.8, z: 15.0, rx: 9.2, ry: 9.0, rz: 5.8, p: 2.25 },
+            { x: 0, y: 32.0, z: 20.5, rx: 8.6, ry: 8.4, rz: 5.4, p: 2.2 },
+          ],
+          bearCoatShader,
+          'fur',
+        );
+        // Moss-draped nape collar bridging hump seamlessly to skull
+        ellipsoid(0, 39.2, 13.5, 6.8, 2.8, 5.2, mossCanopyShader, 'foliage');
+        ellipsoid(0, 38.2, 19.2, 5.6, 2.2, 3.8, cragStoneShader, 'stone');
+
+        // Broad heavy ursine cranium & cheek ruffs
+        superEllipsoid(0, 32.6, 23.0, 8.6, 6.8, 6.4, 2.35, bearCoatShader, 'fur');
+        for (const s of [-1, 1]) {
+          ellipsoid(s * 8.2, 29.8, 21.8, 3.6, 4.4, 4.2, bearCoatShader, 'fur');
+          // Aggressive brow boss lifted cleanly above eye supercell (y >= 36.8 -> zero LOD1 eye occlusion!)
+          sculptChain(
+            [
+              { x: s * 3.0, y: 37.2, z: 25.8, rx: 2.2, ry: 1.4, rz: 1.9, p: 2.2 },
+              { x: s * 6.4, y: 37.6, z: 24.2, rx: 2.3, ry: 1.6, rz: 1.9, p: 2.2 },
+            ],
+            () => TONES.coatDorsal,
+            'fur',
+          );
+          // Cupped shaggy rounded bear ears
+          superEllipsoid(s * 6.8, 39.4, 20.6, 2.5, 3.0, 2.0, 2.2, bearCoatShader, 'fur');
+          point(s * 7, 39, 22, TONES.earInner, 'fur');
+          point(s * 6, 39, 22, TONES.earInner, 'fur');
+          point(s * 7, 40, 22, TONES.earInner, 'fur');
+          if (s > 0) {
+            // Battle notch on outer right ear rim
+            clearBox(8, 41, 19, 9, 42, 22);
+          }
+        }
+        // Small moss tuft crowning forehead ridge
+        ellipsoid(0, 39.4, 22.8, 3.8, 1.4, 2.4, mossCanopyShader, 'foliage');
+
+        // Upper snarling muzzle sloping cleanly BELOW eye row (yMax <= 31 forward of z=27)
+        sculptChain(
+          [
+            { x: 0, y: 29.4, z: 26.5, rx: 6.2, ry: 4.0, rz: 4.2, p: 2.3 },
+            { x: 0, y: 29.0, z: 31.8, rx: 4.8, ry: 3.1, rz: 3.8, p: 2.25 },
+            { x: 0, y: 28.6, z: 35.4, rx: 4.0, ry: 2.6, rz: 2.8, p: 2.2 },
+          ],
+          (x, y, z, nx, ny, nz) => (z >= 30 && Math.abs(x) <= 3.6 && ny > -0.35
+            ? { color: TONES.muzzleTan, mat: 'fur' }
+            : bearCoatShader(x, y, z, nx, ny, nz)),
+          'fur',
+        );
+
+        // Lower roaring mandible separated slightly with dark oral cavity & tongue
+        sculptChain(
+          [
+            { x: 0, y: 24.4, z: 25.0, rx: 5.0, ry: 2.8, rz: 3.6, p: 2.25 },
+            { x: 0, y: 23.6, z: 30.8, rx: 3.8, ry: 2.1, rz: 3.4, p: 2.2 },
+            { x: 0, y: 23.8, z: 34.2, rx: 3.2, ry: 1.8, rz: 2.4, p: 2.15 },
+          ],
+          () => TONES.coatShade,
+          'fur',
+        );
+        // Carve shallow snarling oral recess & fill wet tongue + dark throat backing
+        clearBox(-2, 25, 31, 2, 26, 36);
+        ellipsoid(0, 26.0, 29.0, 3.0, 2.0, 2.4, () => TONES.oralDark, 'skin_living');
+        for (let z = 31; z <= 34; z += 1) {
+          point(0, 25, z, TONES.tongueRed, 'skin_living');
+          point(-1, 25, z, TONES.tongueRed, 'skin_living');
+          point(1, 25, z, TONES.tongueRed, 'skin_living');
+        }
+
+        // Broad wet black ursine rhinarium (`eyelid_skin`) with twin nostrils
+        superEllipsoid(0, 29.4, 36.8, 3.0, 2.0, 1.8, 2.35, () => TONES.noseDark, 'eyelid_skin');
+        point(-2, 29, 38, 0x0c0a0a, 'eyelid_skin');
+        point(2, 29, 38, 0x0c0a0a, 'eyelid_skin');
+
+        // Fierce protruding upper & lower ivory bear canine fangs (`ashlar`)
+        for (const s of [-1, 1]) {
+          // Upper canines anchoring cleanly into upper lip
+          for (let y = 24; y <= 27; y += 1) {
+            point(s * 3, y, 34, y <= 24 ? TONES.boneTip : TONES.boneClaw, 'ashlar');
+          }
+          point(s * 3, 27, 33, TONES.boneShade, 'ashlar');
+          // Lower canines rising inside jaw line
+          point(s * 2, 25, 33, TONES.boneClaw, 'ashlar');
+          point(s * 2, 26, 33, TONES.boneTip, 'ashlar');
+          // Front incisor row hints
+          point(s * 1, 26, 35, TONES.boneTip, 'ashlar');
+        }
+        point(0, 26, 35, TONES.boneClaw, 'ashlar');
+
+        // Forward Style A blinkable warm amber bear eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        clearBox(-6, 32, 28, -3, 33, 30);
+        clearBox(3, 32, 28, 6, 33, 30);
+        placeForwardEyePair(EYE_CFG);
+      });
+
+      // 3. Compact rounded ursine stub tail
+      part('tail', 'torso', [0, 24, -24], [-6, 16, -32], [6, 30, -20], 'fur', ({ ellipsoid, sculptChain }) => {
+        sculptChain(
+          [
+            { x: 0, y: 24.4, z: -23.0, rx: 3.4, ry: 3.2, rz: 3.0, p: 2.15 },
+            { x: 0, y: 22.8, z: -27.2, rx: 2.8, ry: 2.8, rz: 2.8, p: 2.1 },
+          ],
+          bearCoatShader,
+          'fur',
+        );
+        ellipsoid(0, 21.8, -28.8, 2.2, 2.4, 2.2, () => TONES.coatDorsal, 'fur');
+      });
+
+      // 4. Oversized maul-bear forelimbs (with slate stone bracers & sickle claws) + sturdy hindlegs
+      const legs = [
+        {
+          id: 'FL',
+          front: true,
+          side: -1,
+          xHip: -11.4,
+          zHip: 10.5,
+          hipY: 24.0,
+          kneeY: 13.0,
+          ankleY: 6.2,
+          kneeZOff: -1.4,
+          ankleZOff: 1.6,
+          pawZOff: 3.2,
+          rHip: [4.8, 5.2],
+          rKnee: [3.9, 4.1],
+          rLower: [3.5, 3.8],
+          rAnkle: [3.2, 3.4],
+          padRx: 4.1,
+          padRz: 4.8,
+        },
+        {
+          id: 'FR',
+          front: true,
+          side: 1,
+          xHip: 11.4,
+          zHip: 10.5,
+          hipY: 24.0,
+          kneeY: 13.0,
+          ankleY: 6.2,
+          kneeZOff: -1.4,
+          ankleZOff: 1.6,
+          pawZOff: 3.2,
+          rHip: [4.8, 5.2],
+          rKnee: [3.9, 4.1],
+          rLower: [3.5, 3.8],
+          rAnkle: [3.2, 3.4],
+          padRx: 4.1,
+          padRz: 4.8,
+        },
+        {
+          id: 'BL',
+          front: false,
+          side: -1,
+          xHip: -10.2,
+          zHip: -16.0,
+          hipY: 22.5,
+          kneeY: 12.2,
+          ankleY: 5.5,
+          kneeZOff: 1.6,
+          ankleZOff: -1.6,
+          pawZOff: 1.8,
+          rHip: [4.3, 4.7],
+          rKnee: [3.3, 3.5],
+          rLower: [2.8, 3.1],
+          rAnkle: [2.7, 2.9],
+          padRx: 3.5,
+          padRz: 4.4,
+        },
+        {
+          id: 'BR',
+          front: false,
+          side: 1,
+          xHip: 10.2,
+          zHip: -16.0,
+          hipY: 22.5,
+          kneeY: 12.2,
+          ankleY: 5.5,
+          kneeZOff: 1.6,
+          ankleZOff: -1.6,
+          pawZOff: 1.8,
+          rHip: [4.3, 4.7],
+          rKnee: [3.3, 3.5],
+          rLower: [2.8, 3.1],
+          rAnkle: [2.7, 2.9],
+          padRx: 3.5,
+          padRz: 4.4,
+        },
+      ];
+
+      for (const leg of legs) {
+        part(
+          `leg_${leg.id}`,
+          'torso',
+          [leg.xHip, leg.hipY, leg.zHip],
+          [leg.xHip - 8, 0, leg.zHip - 8],
+          [leg.xHip + 8, leg.hipY + 8, leg.zHip + 14],
+          'fur',
+          ({ ellipsoid, sculptBeastLeg, sculptChain, superEllipsoid }) => {
+            sculptBeastLeg({
+              xHip: leg.xHip,
+              zHip: leg.zHip,
+              hipY: leg.hipY,
+              kneeY: leg.kneeY,
+              ankleY: leg.ankleY,
+              kneeZOff: leg.kneeZOff,
+              ankleZOff: leg.ankleZOff,
+              pawZOff: leg.pawZOff,
+              rHip: leg.rHip,
+              rKnee: leg.rKnee,
+              rLower: leg.rLower,
+              rAnkle: leg.rAnkle,
+              padH: 3,
+              padRx: leg.padRx,
+              padRz: leg.padRz,
+              footStyle: 'bear_paw',
+              coatShade: bearCoatShader,
+              padShade: () => TONES.padDark,
+              clawShade: null,
+              coatMat: 'fur',
+              padMat: 'eyelid_skin',
+              clawMat: 'ashlar',
+            });
+
+            const pz = leg.zHip + leg.pawZOff;
+            if (leg.front) {
+              // Heavy outer forearm mossy crag bracer plates
+              superEllipsoid(
+                leg.xHip + leg.side * 2.5,
+                11.8,
+                leg.zHip + 1.0,
+                2.8,
+                5.4,
+                4.0,
+                2.4,
+                cragStoneShader,
+                'stone',
+              );
+              ellipsoid(
+                leg.xHip + leg.side * 2.8,
+                15.6,
+                leg.zHip + 0.8,
+                2.4,
+                2.2,
+                3.2,
+                mossCanopyShader,
+                'foliage',
+              );
+              // Swept slate-stone elbow spur
+              sculptChain(
+                [
+                  { x: leg.xHip + leg.side * 3.0, y: 14.5, z: leg.zHip - 0.5, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.3 },
+                  { x: leg.xHip + leg.side * 4.8, y: 17.0, z: leg.zHip - 3.6, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.2 },
+                ],
+                cragStoneShader,
+                'stone',
+              );
+              // Broad sculpted toe knuckles + extra-long curved bone sickle maul claws (solidly anchored inside paw)
+              const clawXs = [-3.0, -1.0, 1.0, 3.0];
+              for (let ci = 0; ci < clawXs.length; ci += 1) {
+                const cx = Math.round(leg.xHip + clawXs[ci]);
+                const edgeZ = pz + leg.padRz * Math.sqrt(Math.max(0.2, 1 - (clawXs[ci] / leg.padRx) ** 2));
+                const reach = ci === 1 || ci === 2 ? 5.6 : 4.6;
+                sculptChain(
+                  [
+                    { x: cx, y: 1.8, z: edgeZ - 2.0, rx: 1.1, ry: 1.3, rz: 1.2, p: 2.2 },
+                    { x: cx, y: 1.8, z: edgeZ - 0.2, rx: 1.0, ry: 1.2, rz: 1.1, p: 2.2 },
+                  ],
+                  bearCoatShader,
+                  'fur',
+                );
+                sculptChain(
+                  [
+                    { x: cx, y: 1.6, z: edgeZ - 0.6, rx: 0.9, ry: 1.1, rz: 1.0, p: 2.2 },
+                    { x: cx, y: 1.4, z: edgeZ + reach * 0.48, rx: 0.78, ry: 0.95, rz: 0.95, p: 2.2 },
+                    { x: cx, y: 0.6, z: edgeZ + reach, rx: 0.62, ry: 0.7, rz: 0.75, p: 2.1 },
+                  ],
+                  maulClawShader,
+                  'ashlar',
+                );
+              }
+            } else {
+              // Sturdy 6-connected hind toe knuckles + curved bone claws anchored into plantigrade sole
+              const toeXs = [-2.4, -0.8, 0.8, 2.4];
+              for (let ci = 0; ci < toeXs.length; ci += 1) {
+                const cx = Math.round(leg.xHip + toeXs[ci]);
+                const edgeZ = pz + leg.padRz * Math.sqrt(Math.max(0.2, 1 - (toeXs[ci] / leg.padRx) ** 2));
+                sculptChain(
+                  [
+                    { x: cx, y: 1.4, z: edgeZ - 1.8, rx: 0.95, ry: 1.2, rz: 1.1, p: 2.2 },
+                    { x: cx, y: 1.3, z: edgeZ + 0.1, rx: 0.85, ry: 1.0, rz: 0.95, p: 2.15 },
+                  ],
+                  bearCoatShader,
+                  'fur',
+                );
+                sculptChain(
+                  [
+                    { x: cx, y: 1.0, z: edgeZ - 0.2, rx: 0.72, ry: 0.9, rz: 0.85, p: 2.15 },
+                    { x: cx, y: 0.6, z: edgeZ + 2.2, rx: 0.58, ry: 0.65, rz: 0.75, p: 2.1 },
+                  ],
+                  maulClawShader,
+                  'ashlar',
+                );
+              }
+            }
+          },
+        );
+      }
+    },
+  });
+}
+
+export function build(idOrCtx, maybeCtx) {
+  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
+}
+
+export const ASSET_ENTRY = buildMegafaunaEntry({
   id: ASSET_ID,
-  itemId: ITEM_ID,
   packId: PACK_ID,
   name: '苔背裂爪熊',
-  nameEn: 'Mossback Knuckle-Maul Bear',
-  lore: '盘踞古林溪谷的重装裂爪巨熊，隆起肩背覆满森绿厚苔与朽木角质护壳，格外宽厚粗长的前臂配镰刀状骨白裂木巨爪，咆哮獠牙巨口威势逼人。',
-  category: 'creature',
-  domain: 'monsters',
-  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
-  contractVersion: CONTRACT_VERSION,
-  canonicalCoordinates: CANONICAL_COORDINATES,
-  canonicalUnits: CANONICAL_UNITS,
-  craftTier: MASTER,
-  worldSize: Object.freeze({ w: 0.96, h: 1.28, d: 1.68 }),
-  tags: Object.freeze([
-    'monsters',
-    'c11_mid_tier_beast',
-    'temperate_woodland',
-    'maul_bear',
-    'mossback',
-    'quadruped',
-  ]),
-  geometrySpec: Object.freeze({
-    geometryId: `geom_${ASSET_ID}`,
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    declaredPrimitives: 148,
-    maxPrimitives: 210,
-    sharedMaterialKeys: Object.freeze(['fur', 'umber_fur', 'forest_moss', 'bone_claw']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
-  }),
-  creatureMeta: Object.freeze({
-    rigCategory: 'quadruped',
-    sizeTier: 'large_beast',
-    threatRank: 'C',
-    habitatBiome: 'temperate_woodland',
-    breakableParts: Object.freeze(['moss_bark_carapace', 'sickle_bone_foreclaws']),
-    weaknessDamageType: 'fire_slashing',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'mossback_maul_bear',
-  }),
-  motionProfile: MOTION_PROFILE,
+  nameEn: 'Mossback Maul Bear',
+  lore: '盘踞古林溪谷的重装裂爪巨熊，隆起肩背覆满森绿厚苔与岩壳护板，宽厚粗长的前臂配镰刀状骨白裂木巨爪，咆哮獠牙巨口威势逼人。',
+  vs: VS,
+  bounds: BOUNDS,
+  materialKeys: MATERIAL_KEYS,
   availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  polymorphicInstance: BEAR_ARCHETYPE_INSTANCE,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  tags: ['monsters', 'c11_mid_tier_beast', 'temperate_woodland', 'maul_bear', 'mossback', 'quadruped'],
   buildVisual,
-  createInstance,
-  build,
 });
+
+export function createInstance(overrides = {}) {
+  return {
+    id: ASSET_ID,
+    itemId: ASSET_ID,
+    packId: PACK_ID,
+    voxelSizeMeters: VS,
+    ...ASSET_ENTRY.createInstance(),
+    ...overrides,
+  };
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

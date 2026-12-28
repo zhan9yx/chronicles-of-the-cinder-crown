@@ -1,185 +1,165 @@
 /**
  * @file src/content/packs/cultures/ironthorn_frostpass_garrison/p3f_rimehide_crag_wendigo_brute.js
- * Session 5 Phase 3 - Wave P3F27 - Seat neon02
+ * Wave-CR-02 clean rebuild using `megafaunaBeastRigKit.js` (`0.030m/v`).
  *
- * Asset: `c4_it_mon_rimehide_crag_wendigo_brute`
- * Pack: `pack_c4_culture_ironthorn_frostpass_garrison`
- * Name: 霜脊冻岩雪怪巨兽 / Frostspine Rime-Hide Crag Wendigo Brute
- *
- * Creature V3.2 Craft Highlights:
- * - Towering hunched bipedal frostline wendigo brute (`axialProfile`, `sculptor`,
- *   `loftSocketPlug`) clad in dense pale frost-white and glacier-grey shaggy fur over dark
- *   frostbitten crag hide.
- * - Jagged translucent pale-blue permafrost rock-ice armor plates and dorsal/forearm crystal
- *   spikes (`translucent_crystal`) fused across the broad shoulders, spine, and gauntleted
- *   forearms, paired with glowing icy-cyan predator eyes (`emissive_rune`) and curved dark-ash
- *   frost horns.
- * - Ferocious fanged maw, tongue, gums & articulated heavy lower jaw via `oralSculpt`
- *   (`oral: mouth.meta`).
- * - Muscular elongated rending arms (`arm_{L,R}_{upper,lower,hand}`) with crystal-tipped talons
- *   and heavy bipedal legs (`leg_{L,R}_{upper,lower,foot}`) with broad frost-clawed feet grounded
- *   strictly flush at `y = 0` on both LOD0 and LOD1, wired to `JointConstraints` (`jointLimits`)
- *   and `motionFit` (`preset: 'humanoid'`).
+ * Asset: `c4_it_mon_rimehide_crag_wendigo_brute` (霜脊冻岩雪怪巨兽 / Frostspine Rime-Hide Crag Wendigo Brute)
+ * Towering frostpass crag wendigo brute (~2.48m tall x 1.68m wide x 1.12m deep):
+ * - Athletic-yet-monstrous hunched V-taper predator torso with gaunt sculpted ribcage,
+ *   broad frost-pelted shoulders (`fur`), protruding translucent glacier-blue ice dorsal
+ *   spikes (`ice`), and subtle glowing frost-sigil veins (`emissive_rune` ID 18).
+ * - Pale bone-bleached stag skull (`ashlar`) crowned with wide sweeping branching antlers,
+ *   housing **Style B piercing glacial-cyan `eye_luminous` (ID 33)** eyes inside deep
+ *   shadowed `eyelid_skin` (ID 31) sockets, decoupled from body `emissive_rune`.
+ * - Long sinewy frost-clawed arms (`arm_L/R_*`) and bent-knee predator legs (`leg_L/R_*`)
+ *   with taloned feet grounded solidly at `y = 0..2`.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "skeleton_undead",
-  archetype: "heavy_biped",
-  intelligenceTier: "Instinct",
-  dignityTier: "MindlessUndead",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#2c2c34",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.65,
-      eyeGlowHex: "#6ce6ff",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.15,
-        0.06,
-        0.21
-      ],
-      "max": [
-        -0.06,
-        0.12,
-        0.3
-      ]
-    },
-    "center": [
-      -0.105,
-      0.09,
-      0.255
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.03,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#5ae6ff",
-    "eyelidHex": "#2c343c",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.09,
-        0.06,
-        0.21
-      ],
-      "max": [
-        0.18,
-        0.12,
-        0.3
-      ]
-    },
-    "center": [
-      0.135,
-      0.09,
-      0.255
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.03,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#5ae6ff",
-    "eyelidHex": "#2c343c",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  buildMegafaunaEntry,
+  buildMegafaunaRig,
+  computeForwardEyeSockets,
+  createMegafaunaExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/megafaunaBeastRigKit.js';
 
 export const ASSET_ID = 'c4_it_mon_rimehide_crag_wendigo_brute';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c4_culture_ironthorn_frostpass_garrison';
 export const VOXEL_SIZE = 0.03;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'ashlar',
+  'ice',
+  'emissive_rune',
+  'eye_luminous',
+  'eyelid_skin',
+  'skin_living',
+]);
+
+const PAL = Object.freeze({
+  furLit: 0xf0f6fc,
+  furMain: 0xc8d8e8,
+  furMid: 0x94acc2,
+  furShade: 0x5c7288,
+  boneLit: 0xf2eee4,
+  boneMain: 0xd0c8b8,
+  boneShade: 0x8f887b,
+  antlerBase: 0x5a524a,
+  antlerMid: 0x9f9789,
+  antlerTip: 0xe6e0d4,
+  hideLit: 0x455364,
+  hideMain: 0x2f3b49,
+  hideDark: 0x1d2530,
+  iceBright: 0xe0f8ff,
+  iceMain: 0x6cd8fa,
+  iceDeep: 0x1e86bc,
+  runeGlow: 0x52e2ff,
+  runeCore: 0xd8faff,
+  fangIvory: 0xf9f5eb,
+  mouthDark: 0x1c1720,
+  tongueMuted: 0x8f4c62,
+  irisHex: 0x66f2ff,
+  glintHex: 0xe8ffff,
+  lidHex: 0x1c222c,
+  browHex: 0x12171f,
+});
+
+const TONES = Object.freeze({
+  furLit: makeTone('fur', PAL.furLit, 0.015),
+  furMain: makeTone('fur', PAL.furMain, 0.016),
+  furMid: makeTone('fur', PAL.furMid, 0.016),
+  furShade: makeTone('fur', PAL.furShade, 0.015),
+  boneLit: makeTone('ashlar', PAL.boneLit, 0.012),
+  boneMain: makeTone('ashlar', PAL.boneMain, 0.014),
+  boneShade: makeTone('ashlar', PAL.boneShade, 0.014),
+  antlerBase: makeTone('ashlar', PAL.antlerBase, 0.016),
+  antlerMid: makeTone('ashlar', PAL.antlerMid, 0.015),
+  antlerTip: makeTone('ashlar', PAL.antlerTip, 0.012),
+  hideLit: makeTone('plaster', PAL.hideLit, 0.012),
+  hideMain: makeTone('plaster', PAL.hideMain, 0.012),
+  hideDark: makeTone('plaster', PAL.hideDark, 0.010),
+  iceBright: makeTone('ashlar', PAL.iceBright, 0.012),
+  iceMain: makeTone('ashlar', PAL.iceMain, 0.016),
+  iceDeep: makeTone('ashlar', PAL.iceDeep, 0.014),
+  runeGlow: makeTone('ashlar', PAL.runeGlow, 0.012),
+  runeCore: makeTone('ashlar', PAL.runeCore, 0.010),
+  fangIvory: makeTone('ashlar', PAL.fangIvory, 0.010),
+  mouthDark: makeTone('plaster', PAL.mouthDark, 0.008),
+  tongueMuted: makeTone('plaster', PAL.tongueMuted, 0.010),
+});
+
+const frostFur = makeSegmentedShader({
+  lit: () => TONES.furLit,
+  main: () => TONES.furMain,
+  shade: () => TONES.furShade,
+  litThreshold: 0.3,
+  shadeThreshold: -0.25,
+  mat: 'fur',
+});
+
+const limbFur = makeSegmentedShader({
+  lit: () => TONES.furLit,
+  main: () => TONES.furMid,
+  shade: () => TONES.furShade,
+  litThreshold: 0.36,
+  shadeThreshold: -0.26,
+  mat: 'fur',
+});
+
+const stagBone = makeSegmentedShader({
+  lit: () => TONES.boneLit,
+  main: () => TONES.boneMain,
+  shade: () => TONES.boneShade,
+  litThreshold: 0.32,
+  shadeThreshold: -0.28,
+  mat: 'ashlar',
+});
+
+const sinewHide = makeSegmentedShader({
+  lit: () => TONES.hideLit,
+  main: () => TONES.hideMain,
+  shade: () => TONES.hideDark,
+  litThreshold: 0.38,
+  shadeThreshold: -0.22,
+  mat: 'skin_living',
+});
+
+const iceSpikeShader = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => {
+  if (t > 0.66 || ny > 0.52) return { color: TONES.iceBright(x, y, z), mat: 'ice' };
+  if (t < 0.24 || ny < -0.35) return { color: TONES.iceDeep(x, y, z), mat: 'ice' };
+  return { color: TONES.iceMain(x, y, z), mat: 'ice' };
+};
+
+const antlerShader = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => {
+  if (t > 0.72) return { color: TONES.antlerTip(x, y, z), mat: 'ashlar' };
+  if (t < 0.28) return { color: TONES.antlerBase(x, y, z), mat: 'ashlar' };
+  return { color: TONES.antlerMid(x, y, z), mat: 'ashlar' };
+};
+
+const frostRuneShader = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => ({
+  color: t > 0.5 ? TONES.runeCore(x, y, z) : TONES.runeGlow(x, y, z),
+  mat: 'emissive_rune',
+});
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'skeleton_undead',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'MindlessUndead',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
@@ -198,52 +178,58 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'GlowingCore', nocturnalDilate: 0.1, nightGlow: 0.85, moodTint: 'arcane_ember' });
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: 0.1,
+  nightGlow: 0.92,
+  moodTint: 'glacial_cyan',
+});
 
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.15, 0.03, 0.18]),
-      max: Object.freeze([-0.06, 0.18, 0.3]),
-    }),
-    center: Object.freeze([-0.105, 0.09, 0.255]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.03,
-    pupilShape: 'GlowingCore',
-    irisHex: '#5ae6ff',
-    eyelidHex: '#2c343c',
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.09, 0.03, 0.18]),
-      max: Object.freeze([0.18, 0.18, 0.3]),
-    }),
-    center: Object.freeze([0.135, 0.09, 0.255]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.03,
-    pupilShape: 'GlowingCore',
-    irisHex: '#5ae6ff',
-    eyelidHex: '#2c343c',
-    nocturnal: false,
-  }),
-]);
-const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
+const HEAD_PIVOT = [0, 62, 5];
+const EYE_SPEC = Object.freeze({
+  xStartAbs: 2,
+  yEven: 62,
+  zCornea: 13,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 2,
+});
+
+// Style B piercing glacial-cyan `eye_luminous` (ID 33), strictly decoupled from body `emissive_rune` (ID 18)
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  ...EYE_SPEC,
+  eyeStyle: 'luminous',
+  irisHex: PAL.irisHex,
+  eyelidHex: PAL.lidHex,
+  pupilShape: 'GlowingCore',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMegafaunaExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#1c222c',
+  lashHex: '#0f1318',
+  lipHex: '#1c1720',
+  backingHex: '#121016',
+  eyeGlow01: 0.92,
+  eyeGlowHex: '#66f2ff',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   strideHz: 1.18,
-  sway: 0.068,
-  lateral: 0.045,
-  counter: 0.06,
-  tailLag: 0.35,
-  crestLag: 0.22,
+  sway: 0.056,
+  lateral: 0.036,
+  counter: 0.052,
+  tailLag: 0.3,
+  crestLag: 0.2,
   breathHz: 0.34,
-  breath: 0.022,
+  breath: 0.002,
   curiosity: 0.2,
   idle: 'guard',
   windup: 0.34,
@@ -258,68 +244,26 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
 });
 
-// Pale frost-fur, permafrost crag rock, translucent glacier-ice & dark horn palette (never 0)
-const PAL = Object.freeze({
-  furSnow: 0xe6eef6,
-  furFrost: 0xcbd8e6,
-  furMist: 0xa3b5c9,
-  furSlate: 0x7b8ea3,
-  hideDark: 0x334050,
-  hideDeep: 0x222b38,
-  cragRock: 0x475569,
-  cragDark: 0x2c3645,
-  iceBright: 0xbae6fd,
-  iceGlacier: 0x7dd3fc,
-  iceDeep: 0x38bdf8,
-  iceCore: 0x0ea5e9,
-  hornDark: 0x2d343e,
-  hornMid: 0x4b5563,
-  hornFrost: 0x8b99ab,
-  eyeGlow: 0x67e8f9,
-  eyeCore: 0xe0f2fe,
-  clawIce: 0x93c5fd,
-  clawDark: 0x1e293b,
-  fangIvory: 0xf8f4e8,
-  throat: 0x3b1824,
-  palate: 0x7a3248,
-  gum: 0x2e2420,
-  tongue: 0xc9637c,
-});
-
-function hash3(x, y, z) {
-  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function shadeFrostFur(x, y, z, v = 0) {
-  const n = hash3(x >> 1, y >> 1, z >> 1);
-  if (v < -0.35) return n > 0.45 ? PAL.furMist : PAL.furSlate;
-  if (v > 0.38) return n > 0.5 ? PAL.furSnow : PAL.furFrost;
-  return n > 0.62 ? PAL.furSnow : n > 0.25 ? PAL.furFrost : PAL.furMist;
-}
-
 export const JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', false, { rx: [-0.26, 0.28], ry: [-0.3, 0.3], rz: [-0.2, 0.2] }),
-  torso: jointLimits('torso', false, { rx: [-0.28, 0.34], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
-  head: jointLimits('head', false, { rx: [-0.38, 0.46], ry: [-0.52, 0.52], rz: [-0.26, 0.26] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.64], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
-  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.55, 1.05], ry: [-0.45, 0.45], rz: [-0.58, 0.32] }),
-  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.35, 0.25], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
-  arm_L_hand: jointLimits('arm_L_hand', false, { rx: [-0.55, 0.55], ry: [-0.3, 0.3], rz: [-0.3, 0.3] }),
-  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.55, 1.05], ry: [-0.45, 0.45], rz: [-0.32, 0.58] }),
-  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0.25], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
-  arm_R_hand: jointLimits('arm_R_hand', false, { rx: [-0.55, 0.55], ry: [-0.3, 0.3], rz: [-0.3, 0.3] }),
-  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.96], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.46, 0.46], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
-  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.96], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.46, 0.46], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  pelvis: jointLimits('pelvis', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.32], ry: [-0.3, 0.3], rz: [-0.2, 0.2], bend: 0.32 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.4], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.44 }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.44], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.48 }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.58], ry: [-0.05, 0.05], rz: [-0.04, 0.04] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.5, 1.0], ry: [-0.42, 0.42], rz: [-0.55, 0.3] }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.3, 0.22], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
+  arm_L_hand: jointLimits('arm_L_hand', false, { rx: [-0.5, 0.5], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.5, 1.0], ry: [-0.42, 0.42], rz: [-0.3, 0.55] }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.3, 0.22], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
+  arm_R_hand: jointLimits('arm_R_hand', false, { rx: [-0.5, 0.5], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.8, 0.7], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.44, 0.44], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.8, 0.7], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.44, 0.44], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
 });
 
-// Humanoid bipedal motionFit: 2 grounded frost-clawed foot chains resting flush at y = 0
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
@@ -327,475 +271,491 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -4 * VS, 1.5 * VS]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -4 * VS, 1.5 * VS]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
   ]),
 });
 
-// Hunched bipedal torso/pelvis loft profile along z (-11..+12)
-const TORSO_PROFILE = axialProfile([
-  [-11, 50.0, 9.5, 9.0],
-  [-6, 48.0, 14.5, 13.5],
-  [0, 45.0, 15.8, 15.2],
-  [6, 46.5, 14.2, 13.8],
-  [12, 50.0, 9.0, 8.5],
-]);
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.825, y: 0.0, z: -0.51 }),
+  max: Object.freeze({ x: 0.825, y: 2.52, z: 0.57 }),
+});
 
-// Savage wendigo head/snout profile along z (-1..+17) for continuous oralSculpt
-const HEAD_PROFILE = axialProfile([
-  [-4, 65.5, 5.2, 5.4],
-  [-1, 66.0, 6.2, 6.4],
-  [3, 66.8, 7.6, 7.2],
-  [8, 65.8, 6.8, 6.4],
-  [13, 64.2, 5.4, 5.0],
-  [17, 63.2, 4.0, 3.6],
-]);
-
-// Material-aware bone sculptor supporting Skill 13 channels (translucent_crystal, emissive_rune)
-function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => {
-        if (color) g.set(x - a, y - b, z - c, color, mat);
-      };
-      const clear = (x, y, z) => {
-        g.clear(x - a, y - b, z - c);
-      };
-      const rod = (nodes, color, mat = 1) => {
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, material: mat, stepsPerSeg: 44 }
-        );
-      };
-      const loft = (profile, start, end, shade) => {
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (res == null) continue;
-              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
-            }
-          }
-        }
-      };
-      draw({ point, clear, rod, loft });
-    });
-  };
+function sculptIceSpike(h, base, mid, tip, rBase, rMid, rTip = 1.25) {
+  h.sculptChain(
+    [
+      { x: base[0], y: base[1], z: base[2], rx: rBase, ry: rBase * 1.08, rz: rBase, p: 2.25 },
+      { x: mid[0], y: mid[1], z: mid[2], rx: rMid, ry: rMid * 1.04, rz: rMid, p: 2.2 },
+      { x: tip[0], y: tip[1], z: tip[2], rx: rTip, ry: rTip, rz: rTip, p: 2.1 },
+    ],
+    iceSpikeShader,
+    'ice',
+  );
 }
 
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = z0; z <= z1; z++) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const res = fn(x, y, z);
-        if (res == null) continue;
-        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-        else point(x, y, z, res, mat);
-      }
-    }
-  }
-}
-
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  const r = Math.ceil(radius);
-  const r2 = radius * radius;
-  for (let dz = -r; dz <= r; dz++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (dx * dx + dy * dy + dz * dz <= r2) {
-          const x = Math.round(cx + dx);
-          const y = Math.round(cy + dy);
-          const z = Math.round(cz + dz);
-          const res = fn(x, y, z);
-          if (res == null) continue;
-          if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-          else point(x, y, z, res, mat);
-        }
-      }
-    }
-  }
-}
-
-function drawIceSpike(point, x0, y0, z0, dx, dy, dz, len, rBase) {
-  for (let i = 0; i <= len; i++) {
-    const t = i / Math.max(1, len);
-    const cx = x0 + dx * i;
-    const cy = y0 + dy * i;
-    const cz = z0 + dz * i;
-    const rad = Math.max(0.85, (1 - t * 0.78) * rBase);
-    const col = t > 0.68 ? PAL.iceBright : t > 0.32 ? PAL.iceGlacier : PAL.iceDeep;
-    fillSphere(point, cx, cy, cz, rad, col, 1);
-  }
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const normalizedCtx = { ...ctx, lodLevel };
-
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 61.5, 6],
-    lip: () => 62.6,
-    tip: 16,
-    baleen: false,
-    skin: () => PAL.hideDark,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'biped', normalizedCtx, {
+function sculptWendigoRig(ctx = {}) {
+  const vs = ctx.voxelSizeMeters ?? VS;
+  const handle = buildMegafaunaRig({
+    id: ASSET_ID,
+    voxelSizeMeters: vs,
+    archetype: 'biped',
+    ctx,
     motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
-    motionFit: MOTION_FIT,
-    oral: { ...mouth.meta, back: 9, tip: 16 },
-    lodStep: 2,
-  });
-
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
-
-  const plugHead = loftSocketPlug(HEAD_PROFILE, 1, -1, 0.35, 2);
-
-  // 1. PELVIS: Heavy frost-furred bipedal hips & loin (y = 24..38)
-  partMat('pelvis', 'root', [0, 31, -2], [-14, 24, -11], [14, 39, 9], ({ point }) => {
-    for (let z = -9; z <= 7; z++) {
-      for (let y = 25; y <= 38; y++) {
-        for (let x = -12; x <= 12; x++) {
-          const d = Math.hypot(x / 11.6, (y - 31.5) / 6.8, (z + 1) / 7.8);
-          if (d > 1.0) continue;
-          // Permafrost crag-rock belt patches along hip crests
-          if (y >= 34 && Math.abs(x) >= 8 && hash3(x, y, z) > 0.55) {
-            point(x, y, z, PAL.cragRock);
-          } else {
-            point(x, y, z, shadeFrostFur(x, y, z, (y - 31.5) / 6.8));
-          }
-        }
-      }
-    }
-  });
-
-  // 2. TORSO: Hulking hunched barrel chest, shaggy pale frost fur & translucent permafrost ice-crystal dorsal armor
-  partMat('torso', 'pelvis', [0, 36, -1], [-22, 33, -18], [22, 70, 15], ({ point, loft }) => {
-    loft(TORSO_PROFILE, -11, 12, (x, y, z, v) => {
-      if (y < 35) return null;
-      // Bare frostbitten dark-slate chest/ribcage center exposed through shaggy white fur
-      if (z >= 7 && Math.abs(x) <= 6 && y >= 42 && y <= 55) {
-        return hash3(x, y, z) > 0.5 ? PAL.hideDark : PAL.hideDeep;
-      }
-      // Fused crag basalt rock base plates along upper back & shoulders
-      if (z <= -5 && y >= 50 && Math.abs(x) <= 13) {
-        return hash3(x, y, z) > 0.45 ? PAL.cragRock : PAL.cragDark;
-      }
-      return shadeFrostFur(x, y, z, v);
-    });
-
-    // Massive hunched shoulder humps cloaked in snow-white fur & jagged translucent ice pauldrons
-    for (const s of [-1, 1]) {
-      fillSphere(point, s * 13.5, 55.5, 0, 7.2, (x, y, z) => shadeFrostFur(x, y, z, 0.5));
-      // Translucent glacier-blue permafrost crystal spikes erupting from each shoulder
-      drawIceSpike(point, s * 14, 59, -3, s * 0.55, 0.85, -0.35, 9, 2.8);
-      drawIceSpike(point, s * 11, 61, -6, s * 0.35, 0.9, -0.5, 8, 2.4);
-      drawIceSpike(point, s * 16, 56, 2, s * 0.7, 0.55, 0.25, 6, 2.1);
-    }
-
-    // Central dorsal permafrost ice spine ridge running down the hunched back
-    drawIceSpike(point, 0, 61, -7, 0, 0.85, -0.55, 9, 2.6);
-    drawIceSpike(point, 0, 54, -10, 0, 0.55, -0.82, 8, 2.3);
-    drawIceSpike(point, 0, 46, -10, 0, 0.35, -0.9, 6, 1.9);
-  });
-
-  // 3. NECK_0: Thick hunched bull-neck wrapped in pale frost mane
-  partMat('neck_0', 'torso', [0, 58, 3], [-10, 55, -5], [10, 68, 10], ({ point, rod }) => {
-    rod(
-      [
-        [0, 57, 1, 7.8],
-        [0, 61, 3, 6.8],
-        [0, 65, 5, 5.8],
-      ],
-      (x, y, z) => shadeFrostFur(x, y, z, 0.2)
-    );
-    drawIceSpike(point, 0, 64, -2, 0, 0.75, -0.65, 5, 1.8);
-  });
-
-  // 4. HEAD: Gaunt crag wendigo skull, glowing icy-cyan eyes, curved dark-ash frost horns & upper fanged maw
-  partMat('head', 'neck_0', [0, 65, 4], [-18, 57, -14], [18, 86, 19], ({ point, clear, loft }) => {
-    plugHead.draw(loft, () => PAL.hideDark);
-    loft(HEAD_PROFILE, -1, 17, (x, y, z, v, u, depth) => {
-      if (z >= 6) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) {
-          if (z >= 13 || Math.abs(u) > 0.45 || y <= 63) return PAL.hideDark;
-          return oral;
-        }
-      }
-      // Shaggy pale frost fur framing temples, nape & cheeks; bare dark frostbitten snout/brow
-      if (z <= 5 || (Math.abs(u) > 0.72 && v < 0.35)) return shadeFrostFur(x, y, z, v);
-      return hash3(x, y, z) > 0.5 ? PAL.hideDark : PAL.hideDeep;
-    });
-
-    // Sealed rear throat wall (strictly tucked at z=7..8 behind closed jaw, exterior chin/sides masked dark)
-    for (let z = 7; z <= 8; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 59; y <= 64; y++) point(x, y, z, mouth.meta.throat);
-        point(x, 58, z, PAL.hideDark);
-      }
-    }
-    for (let x = -2; x <= 2; x++) {
-      point(x, 59, 6, PAL.hideDark);
-      point(x, 59, 9, PAL.hideDark);
-    }
-    // Interior arched palate vault (z=11..13, x=-2..2): outer cheeks x=+-2 stay hideDark, inner arch is palate
-    for (let z = 11; z <= 13; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = ax === 0 ? 66 : ax === 1 ? 64 : 63;
-        for (let y = 60; y < yRoof; y++) clear(x, y, z);
-        point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.hideDark);
-      }
-    }
-
-    // Upper jagged fangs & carnassials via oralSculpt
-    mouth.dentition({ point }, true);
-    for (const s of [-1, 1]) {
-      point(s * 3, 61, 15, PAL.fangIvory);
-      point(s * 3, 60, 15, PAL.fangIvory);
-      point(s * 2, 61, 16, PAL.fangIvory);
-    }
-
-    // Sunken glowing icy-cyan wendigo eyes (semantic eyelid rim + exposed cornea) beneath heavy frost brow
-    for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 66, 10, s * 4 + 1, 70, 13, (x, y, z) => {
-        const isCore = y >= 67 && y <= 68 && z >= 11 && z <= 13;
-        if (isCore) {
-          return [z >= 12 && x === s * 4 ? PAL.eyeCore : PAL.eyeGlow, 'eye_cornea'];
-        }
-        return [PAL.hideDark, 'eyelid_skin'];
-      });
-    }
-
-    // Heavy curved dark-ash frost horns sweeping outward, upward & backward from heavy brow boss
-    for (const s of [-1, 1]) {
-      const steps = 28;
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const hx = s * (4.5 + Math.sin(t * Math.PI * 0.78) * 11.2);
-        const hy = 70.5 + t * 13.0 + Math.sin(t * Math.PI) * 2.5;
-        const hz = 4.5 - Math.pow(t, 1.15) * 14.5 + Math.sin(t * Math.PI) * 2.0;
-        const rad = Math.max(0.95, (1 - t * 0.7) * 2.8);
-        const isRidge = i % 3 === 0;
-        const col = t > 0.78 ? PAL.hornFrost : isRidge ? PAL.hornDark : PAL.hornMid;
-        fillSphere(point, hx, hy, hz, rad, col);
-      }
-      // Small frosted ice tine encrusting horn base
-      drawIceSpike(point, s * 6, 72, 2, s * 0.5, 0.8, 0.25, 4, 1.4);
-    }
-  });
-
-  // 5. JAW: Articulated heavy fanged lower jaw with upward-jutting ivory tusks via oralSculpt
-  partMat('jaw', 'head', [0, 61.5, 6], [-6, 56, 5], [6, 65, 18], ({ point, clear, rod, loft }) => {
-    loft(HEAD_PROFILE, 6, 16, (x, y, z, v, u, depth) => {
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c === null) return null;
-      if (c === PAL.gum || c === PAL.tongue || c === PAL.palate || c === mouth.meta.throat) {
-        if (z >= 13 || Math.abs(u) > 0.45 || y <= 61) return PAL.hideDark;
-      }
-      return c;
-    });
-    // Recessed interior tongue strictly enclosed inside closed jaw (chin y<=60 & outer walls x=+-2 stay solid hideDark)
-    for (let z = 11; z <= 13; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = ax === 0 ? 61 : ax === 1 ? 62 : 64;
-        point(x, 59, z, PAL.hideDark);
-        point(x, 60, z, PAL.hideDark);
-        for (let y = yTop + 1; y <= 65; y++) clear(x, y, z);
-        if (ax <= 1) {
-          point(x, yTop, z, PAL.tongue);
-        } else {
-          for (let y = 61; y <= yTop; y++) point(x, y, z, PAL.hideDark);
-        }
-      }
-    }
-    mouth.dentition({ point }, false);
-    // Prominent lower wendigo tusks
-    for (const s of [-1, 1]) {
-      point(s * 3, 62, 14, PAL.fangIvory);
-      point(s * 3, 63, 14, PAL.fangIvory);
-      point(s * 3, 64, 15, PAL.fangIvory);
-    }
-  });
-
-  // 6..11. MASSIVE ELONGATED RENDING ARMS WITH FROZEN ROCK-ICE GAUNTLETS & CRYSTAL CLAWS
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const shX = s * 17;
-
-    // Upper arm: shaggy frost fur + fused crag ice armor
-    partMat(
-      `arm_${side}_upper`,
-      'torso',
-      [shX, 53, 1],
-      [Math.min(shX - 7, shX + s * 6), 34, -8],
-      [Math.max(shX + 7, shX + s * 6), 60, 10],
-      ({ point, rod }) => {
-        rod(
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    sculpt(part) {
+      // 1. Pelvis: dark sinew predator hips draped in organic hanging frost-pelt loin flaps
+      part('pelvis', 'root', [0, 30, -1], [-14, 21, -11], [14, 40, 9], 'skin_living', (h) => {
+        h.sculptChain(
           [
-            [shX, 53, 1, 5.2],
-            [shX + s * 2, 45, 2, 4.6],
-            [shX + s * 3, 37, 3, 4.2],
+            { x: 0, y: 31, z: -6.2, rx: 6.4, ry: 5.4, rz: 3.2, p: 2.1 },
+            { x: 0, y: 31, z: -0.5, rx: 9.8, ry: 6.8, rz: 5.0, p: 2.2 },
+            { x: 0, y: 32, z: 4.5, rx: 6.6, ry: 5.2, rz: 2.8, p: 2.1 },
           ],
-          (x, y, z) => shadeFrostFur(x, y, z, 0.1)
+          sinewHide,
+          'skin_living',
         );
-        // Elbow ice-crystal spur
-        drawIceSpike(point, shX + s * 5, 41, -1, s * 0.65, -0.35, -0.65, 5, 1.8);
-      }
-    );
-
-    const elX = shX + s * 3;
-    // Lower forearm: bulky frosted forearm encased in translucent pale-blue frozen rock-ice gauntlet
-    partMat(
-      `arm_${side}_lower`,
-      `arm_${side}_upper`,
-      [elX, 37, 3],
-      [elX - 8, 17, -6],
-      [elX + 8, 41, 13],
-      ({ point, rod }) => {
-        rod(
-          [
-            [elX, 37, 3, 4.3],
-            [elX + s * 1, 29, 5, 4.7],
-            [elX + s * 1, 21, 7, 4.4],
-          ],
-          (x, y, z) => {
-            if (Math.abs(x - elX) >= 2 && z <= 6) return PAL.cragRock;
-            return shadeFrostFur(x, y, z, -0.1);
-          }
-        );
-        // Translucent glacier-blue ice-crystal spikes bristling along outer forearm bracer
-        drawIceSpike(point, elX + s * 4, 33, 3, s * 0.82, 0.25, -0.45, 6, 2.0);
-        drawIceSpike(point, elX + s * 4, 26, 5, s * 0.85, 0.1, -0.35, 6, 2.0);
-      }
-    );
-
-    const wrX = elX + s * 1;
-    // Hand: huge clawed wendigo fist with curved translucent ice talons (kept well above y = 0)
-    partMat(
-      `arm_${side}_hand`,
-      `arm_${side}_lower`,
-      [wrX, 21, 7],
-      [wrX - 6, 10, 1],
-      [wrX + 6, 24, 15],
-      ({ point }) => {
-        fillSphere(point, wrX, 18.5, 8, 4.2, (x, y, z) => (y >= 19 ? PAL.hideDark : PAL.hideDeep));
-        // Four long curved translucent frost-crystal rending claws
-        for (const dz of [-2, 0, 2]) {
-          drawIceSpike(point, wrX + s * 1, 16, 8 + dz, -s * 0.25, -0.88, 0.35, 5, 1.3);
+        // Sculpted ragged tattered frost-fur loin flaps hanging downward over hips & flanks
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 7.8, y: 32.8, z: -0.6, rx: 3.8, ry: 3.8, rz: 4.8, p: 2.2 },
+              { x: s * 8.4, y: 27.6, z: -0.8, rx: 3.2, ry: 3.6, rz: 4.2, p: 2.15 },
+              { x: s * 8.0, y: 23.8, z: -0.4, rx: 2.2, ry: 2.2, rz: 2.8, p: 2.1 },
+            ],
+            limbFur,
+            'fur',
+          );
         }
-        drawIceSpike(point, wrX - s * 2, 17, 10, -s * 0.55, -0.6, 0.55, 4, 1.2);
-      }
-    );
-  }
-
-  // 12..17. TWO HEAVY BIPEDAL LEGS WITH BROAD FROST-CLAWED FEET STRICTLY FLUSH AT Y = 0
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const hipX = s * 8;
-
-    partMat(`leg_${side}_upper`, 'pelvis', [hipX, 29, -1], [hipX - 7, 13, -9], [hipX + 7, 34, 9], ({ rod }) => {
-      rod(
-        [
-          [hipX, 29, -1, 5.4],
-          [hipX + s * 1, 22, 1, 4.7],
-          [hipX + s * 1, 15, 2, 4.0],
-        ],
-        (x, y, z) => shadeFrostFur(x, y, z, 0)
-      );
-    });
-
-    const knX = hipX + s * 1;
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [knX, 15, 2], [knX - 7, 3, -7], [knX + 7, 18, 9], ({ point, rod }) => {
-      rod(
-        [
-          [knX, 15, 2, 4.0],
-          [knX, 9, 0, 3.6],
-          [knX, 4, 0, 3.5],
-        ],
-        (x, y, z) => (y <= 8 ? PAL.hideDark : shadeFrostFur(x, y, z, -0.15))
-      );
-      // Frost-crystal shin guard spur
-      drawIceSpike(point, knX + s * 3, 12, 3, s * 0.55, 0.35, 0.65, 4, 1.5);
-    });
-
-    // Broad frost-clawed foot resting strictly flush at y = 0..2 (survives LOD1 step=2)
-    partMat(`leg_${side}_foot`, `leg_${side}_lower`, [knX, 4, 0], [knX - 6, 0, -5], [knX + 6, 6, 10], ({ point, rod }) => {
-      rod(
-        [
-          [knX, 4, 0, 3.4],
-          [knX, 2.5, 1.5, 3.6],
-        ],
-        PAL.hideDark
-      );
-      // Solid broad snow-crag foot base flush at y = 0..2
-      fillBox(point, knX - 4, 0, -3, knX + 4, 2, 6, (x, y, z) => {
-        if (Math.abs(x - knX) === 4 && (z === -3 || z === 6)) return null;
-        return y === 0 ? PAL.clawDark : PAL.hideDeep;
+        h.sculptChain(
+          [
+            { x: 0, y: 33.0, z: -5.2, rx: 6.8, ry: 3.4, rz: 3.2, p: 2.15 },
+            { x: 0, y: 27.8, z: -5.6, rx: 5.2, ry: 3.6, rz: 2.8, p: 2.15 },
+            { x: 0, y: 24.4, z: -5.2, rx: 3.4, ry: 2.4, rz: 2.2, p: 2.1 },
+          ],
+          frostFur,
+          'fur',
+        );
       });
-      // Three forward-jutting translucent frost-crystal ice claws flush at y = 0..1
-      for (const tx of [-3, 0, 3]) {
-        fillBox(point, knX + tx - 1, 0, 6, knX + tx + 1, 1, 9, (x, y, z) => {
-          if (Math.abs(x - (knX + tx)) === 1 && z === 9) return null;
-          return z >= 8 ? PAL.iceBright : PAL.clawIce;
+
+      // 2. Torso: athletic hunched V-taper predator torso, bone ribcage, frost-pelted shoulders & ice dorsal spikes
+      part('torso', 'pelvis', [0, 35, -1], [-22, 31, -18], [22, 70, 14], 'fur', (h) => {
+        // Gaunt dark waist flaring aggressively upward into monstrous broad hunched shoulders
+        h.sculptChain(
+          [
+            { x: 0, y: 36.5, z: -1.2, rx: 8.2, ry: 6.4, rz: 6.2, p: 2.25 },
+            { x: 0, y: 44.5, z: 0.4, rx: 10.8, ry: 7.4, rz: 7.4, p: 2.3 },
+            { x: 0, y: 52.5, z: 2.0, rx: 14.2, ry: 8.4, rz: 8.2, p: 2.35 },
+            { x: 0, y: 57.5, z: 3.2, rx: 12.2, ry: 7.2, rz: 6.4, p: 2.3 },
+          ],
+          sinewHide,
+          'skin_living',
+        );
+        // Layered bone-pale sternum & curved rib arcs across gaunt predator torso (zero flat black patch!)
+        h.box(-1, 44, 8, 1, 56, 9, () => TONES.boneMain, 'ashlar');
+        // Subtle glowing frost-sigil core tucked along sternum center (decoupled from eye_luminous!)
+        h.sculptChain(
+          [
+            { x: 0, y: 47.0, z: 9.0, rx: 0.9, ry: 1.0, rz: 0.9, p: 2.0 },
+            { x: 0, y: 52.2, z: 9.6, rx: 1.0, ry: 1.1, rz: 0.9, p: 2.0 },
+          ],
+          frostRuneShader,
+          'emissive_rune',
+        );
+        for (const s of [-1, 1]) {
+          for (const ry of [43.5, 47.5, 51.5]) {
+            h.sculptChain(
+              [
+                { x: s * 1.4, y: ry, z: 8.6, rx: 1.1, ry: 1.0, rz: 1.0, p: 2.0 },
+                { x: s * 6.8, y: ry + 0.6, z: 7.0, rx: 1.15, ry: 1.05, rz: 1.15, p: 2.0 },
+              ],
+              stagBone,
+              'ashlar',
+            );
+          }
+          // Broad frost-pelted predator shoulders & draped shaggy wolf-like mantle tufts
+          h.superEllipsoid(s * 12.6, 54.0, 1.4, 6.8, 6.4, 7.2, 2.35, frostFur, 'fur');
+          h.ellipsoid(s * 9.8, 57.6, -2.8, 6.0, 4.4, 5.4, frostFur, 'fur');
+          // Protruding jagged glacier-blue shoulder ice spikes
+          sculptIceSpike(h, [s * 12.4, 58.6, -1.0], [s * 15.8, 63.8, -3.6], [s * 18.2, 67.6, -5.8], 2.5, 1.9, 1.25);
+          sculptIceSpike(h, [s * 9.8, 59.8, -4.4], [s * 12.0, 64.6, -7.2], [s * 13.4, 67.8, -9.2], 2.1, 1.65, 1.25);
+        }
+        // Shaggy frost-white cape fur wrapping across upper hunched back & flanks
+        h.superEllipsoid(0, 53.6, -4.6, 12.6, 8.8, 6.2, 2.3, frostFur, 'fur');
+        h.sculptChain(
+          [
+            { x: 0, y: 45.0, z: -5.4, rx: 9.2, ry: 6.4, rz: 3.6, p: 2.25 },
+            { x: 0, y: 51.6, z: -6.6, rx: 11.6, ry: 7.4, rz: 4.4, p: 2.25 },
+            { x: 0, y: 57.6, z: -2.4, rx: 12.0, ry: 5.8, rz: 5.0, p: 2.25 },
+          ],
+          frostFur,
+          'fur',
+        );
+        // Tall ice-bound dorsal spikes erupting down the hunched wendigo spine
+        sculptIceSpike(h, [0, 59.4, -3.4], [0, 64.6, -7.6], [0, 68.0, -11.4], 2.5, 1.9, 1.25);
+        sculptIceSpike(h, [0, 53.2, -6.8], [0, 57.0, -11.2], [0, 59.4, -14.6], 2.2, 1.7, 1.25);
+        sculptIceSpike(h, [0, 45.8, -6.8], [0, 48.6, -11.2], [0, 50.2, -14.0], 1.9, 1.5, 1.25);
+      });
+
+      // 3. Neck_0: hunched sinewy bull-neck leaning forward into stalking wendigo skull
+      part('neck_0', 'torso', [0, 57, 3], [-10, 52, -6], [10, 67, 14], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 55.6, z: -0.2, rx: 7.4, ry: 6.2, rz: 4.6, p: 2.2 },
+            { x: 0, y: 59.2, z: 3.8, rx: 6.6, ry: 5.8, rz: 4.4, p: 2.2 },
+            { x: 0, y: 62.2, z: 7.4, rx: 5.6, ry: 5.0, rz: 3.6, p: 2.2 },
+          ],
+          frostFur,
+          'fur',
+        );
+        sculptIceSpike(h, [0, 61.5, -1.6], [0, 64.6, -4.4], [0, 66.2, -6.2], 1.85, 1.45, 1.2);
+      });
+
+      // 4. Head: bone-bleached stag skull, sweeping branching antlers & Style B glacial-cyan `eye_luminous` (ID 33)
+      part('head', 'neck_0', HEAD_PIVOT, [-22, 55, -14], [22, 85, 20], 'ashlar', (h) => {
+        // Deep cranial overlap into neck_0 & torso with dark hide backing
+        h.sculptChain(
+          [
+            { x: 0, y: 62.2, z: -1.2, rx: 5.2, ry: 5.0, rz: 3.2, p: 2.2 },
+            { x: 0, y: 63.4, z: 4.4, rx: 6.2, ry: 6.0, rz: 4.6, p: 2.3 },
+          ],
+          frostFur,
+          'fur',
+        );
+        // Pale bone-bleached stag skull cranium & elongated gaunt predator snout
+        h.sculptChain(
+          [
+            { x: 0, y: 63.8, z: 4.0, rx: 6.0, ry: 5.6, rz: 4.4, p: 2.3 },
+            { x: 0, y: 63.4, z: 9.6, rx: 5.4, ry: 4.8, rz: 3.8, p: 2.35 },
+            { x: 0, y: 61.8, z: 14.4, rx: 3.8, ry: 3.2, rz: 3.0, p: 2.3 },
+            { x: 0, y: 60.8, z: 17.2, rx: 2.8, ry: 2.2, rz: 1.8, p: 2.2 },
+          ],
+          stagBone,
+          'ashlar',
+        );
+        // Sculpted prominent stag cheekbones & heavy bone brow ridges (keep outer orbital sightline open!)
+        for (const s of [-1, 1]) {
+          h.superEllipsoid(s * 5.2, 60.6, 9.2, 2.0, 1.8, 2.8, 2.3, stagBone, 'ashlar');
+          h.box(s * 5, 65, 10, s * 2, 65, 14, () => TONES.boneLit, 'ashlar');
+        }
+        // Dark hollow stag nasal cavity at snout tip
+        h.box(-1, 61, 16, 1, 62, 18, () => TONES.lidHex, 'eyelid_skin');
+        // Recessed upper palate shadow + skeletal fangs
+        h.box(-2, 59, 14, 2, 59, 16, () => TONES.mouthDark, 'eyelid_skin');
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 2.2, y: 60.0, z: 15.8, rx: 0.9, ry: 0.9, rz: 0.9, p: 2.0 },
+              { x: s * 2.4, y: 57.6, z: 16.2, rx: 0.72, ry: 0.78, rz: 0.72, p: 2.0 },
+            ],
+            () => TONES.fangIvory,
+            'ashlar',
+          );
+          h.point(s * 1, 59, 16, TONES.fangIvory, 'ashlar');
+        }
+
+        // Style B piercing glacial-cyan `eye_luminous` (ID 33) inside deep shadowed `eyelid_skin` sockets
+        h.placeForwardEyePair({
+          ...EYE_SPEC,
+          eyeStyle: 'luminous',
+          irisHex: PAL.irisHex,
+          glintHex: PAL.glintHex,
+          lidHex: PAL.lidHex,
+          browHex: PAL.browHex,
         });
+
+        // Dramatic sweeping branching stag antlers (`ashlar`, thick enough for 100% LOD1 connectivity!)
+        for (const s of [-1, 1]) {
+          // Main sweeping antler beam curving out, up, and back
+          h.sculptChain(
+            [
+              { x: s * 4.2, y: 66.8, z: 4.8, rx: 2.1, ry: 2.1, rz: 2.1, p: 2.2 },
+              { x: s * 9.8, y: 69.8, z: 2.2, rx: 1.8, ry: 1.8, rz: 1.8, p: 2.15 },
+              { x: s * 15.6, y: 74.2, z: -1.4, rx: 1.65, ry: 1.65, rz: 1.65, p: 2.15 },
+              { x: s * 19.6, y: 78.8, z: -5.6, rx: 1.45, ry: 1.45, rz: 1.45, p: 2.1 },
+              { x: s * 20.4, y: 82.6, z: -8.6, rx: 1.25, ry: 1.25, rz: 1.25, p: 2.05 },
+            ],
+            antlerShader,
+            'ashlar',
+          );
+          // Forward brow tine
+          h.sculptChain(
+            [
+              { x: s * 8.6, y: 69.6, z: 2.8, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.15 },
+              { x: s * 10.6, y: 74.2, z: 6.2, rx: 1.3, ry: 1.3, rz: 1.3, p: 2.1 },
+            ],
+            antlerShader,
+            'ashlar',
+          );
+          // Mid upward royal tine
+          h.sculptChain(
+            [
+              { x: s * 13.8, y: 73.0, z: 0.2, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.15 },
+              { x: s * 14.4, y: 79.4, z: 2.2, rx: 1.28, ry: 1.28, rz: 1.28, p: 2.1 },
+            ],
+            antlerShader,
+            'ashlar',
+          );
+          // Rear crown ice-rimmed fork tine
+          h.sculptChain(
+            [
+              { x: s * 17.6, y: 76.4, z: -3.4, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.15 },
+              { x: s * 17.0, y: 82.4, z: -1.6, rx: 1.25, ry: 1.25, rz: 1.25, p: 2.1 },
+            ],
+            antlerShader,
+            'ashlar',
+          );
+          // Subtle frosted ice sheen at crown tips
+          h.ellipsoid(s * 20.4, 82.6, -8.6, 1.15, 1.15, 1.15, iceSpikeShader, 'ice');
+          h.ellipsoid(s * 17.0, 82.4, -1.6, 1.05, 1.05, 1.05, iceSpikeShader, 'ice');
+        }
+      });
+
+      // 5. Jaw: articulated gaunt fanged lower mandible tucked cleanly below stag skull
+      part('jaw', 'head', [0, 58, 7], [-6, 54, 4], [6, 62, 19], 'ashlar', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 58.2, z: 6.4, rx: 3.8, ry: 1.8, rz: 2.2, p: 2.2 },
+            { x: 0, y: 57.6, z: 11.2, rx: 3.2, ry: 1.7, rz: 2.4, p: 2.25 },
+            { x: 0, y: 57.8, z: 15.2, rx: 2.4, ry: 1.5, rz: 1.8, p: 2.2 },
+          ],
+          stagBone,
+          'ashlar',
+        );
+        h.box(-1, 58, 9, 1, 58, 12, () => TONES.tongueMuted, 'skin_living');
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 2.0, y: 58.4, z: 14.6, rx: 0.85, ry: 0.85, rz: 0.85, p: 2.0 },
+              { x: s * 2.1, y: 60.2, z: 15.0, rx: 0.7, ry: 0.75, rz: 0.7, p: 2.0 },
+            ],
+            () => TONES.fangIvory,
+            'ashlar',
+          );
+        }
+      });
+
+      // 6..11. Long Sinewy Frost-Clawed Predator Arms
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const shX = s * 16;
+        const elX = s * 19;
+        const wrX = s * 20;
+
+        part(
+          `arm_${side}_upper`,
+          'torso',
+          [shX, 52, 1],
+          [Math.min(shX, elX) - 6, 33, -7],
+          [Math.max(shX, elX) + 6, 59, 9],
+          'fur',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: shX, y: 52.5, z: 1.0, rx: 4.8, ry: 5.0, rz: 4.8, p: 2.25 },
+                { x: (shX + elX) * 0.5, y: 44.0, z: 2.0, rx: 4.0, ry: 4.2, rz: 4.0, p: 2.2 },
+                { x: elX, y: 36.2, z: 3.0, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.2 },
+              ],
+              limbFur,
+              'fur',
+            );
+            sculptIceSpike(h, [elX + s * 1.4, 39.2, 0.2], [elX + s * 3.4, 37.8, -2.6], [elX + s * 4.8, 36.6, -4.8], 1.85, 1.5, 1.25);
+          },
+        );
+
+        part(
+          `arm_${side}_lower`,
+          `arm_${side}_upper`,
+          [elX, 36, 3],
+          [elX - 8, 17, -6],
+          [elX + 8, 41, 13],
+          'fur',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: elX, y: 36.2, z: 3.0, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.2 },
+                { x: wrX, y: 28.0, z: 5.0, rx: 4.2, ry: 4.2, rz: 4.2, p: 2.25 },
+                { x: wrX, y: 20.5, z: 7.0, rx: 3.9, ry: 3.9, rz: 3.9, p: 2.25 },
+              ],
+              limbFur,
+              'fur',
+            );
+            // Jagged glacier-ice forearm bracer spines
+            sculptIceSpike(h, [wrX + s * 2.4, 31.4, 4.0], [wrX + s * 4.8, 32.8, 1.8], [wrX + s * 6.4, 33.6, -0.2], 1.9, 1.55, 1.25);
+            sculptIceSpike(h, [wrX + s * 2.4, 24.8, 5.8], [wrX + s * 4.6, 25.4, 3.6], [wrX + s * 6.0, 25.8, 1.8], 1.8, 1.45, 1.25);
+          },
+        );
+
+        part(
+          `arm_${side}_hand`,
+          `arm_${side}_lower`,
+          [wrX, 20, 7],
+          [wrX - 6, 9, 1],
+          [wrX + 6, 24, 15],
+          'skin_living',
+          (h) => {
+            h.superEllipsoid(wrX, 17.8, 8.0, 3.8, 4.0, 3.8, 2.25, sinewHide, 'skin_living');
+            // 3 fierce curved translucent glacier-ice rending talons + inner thumb claw
+            for (const dz of [-2, 0, 2]) {
+              h.sculptChain(
+                [
+                  { x: wrX + s * 0.8, y: 15.6, z: 8.2 + dz, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.1 },
+                  { x: wrX - s * 0.6, y: 11.4, z: 10.0 + dz, rx: 1.18, ry: 1.18, rz: 1.18, p: 2.05 },
+                ],
+                iceSpikeShader,
+                'ice',
+              );
+            }
+            h.sculptChain(
+              [
+                { x: wrX - s * 2.0, y: 16.4, z: 9.8, rx: 1.35, ry: 1.35, rz: 1.35, p: 2.1 },
+                { x: wrX - s * 3.8, y: 14.0, z: 11.6, rx: 1.15, ry: 1.15, rz: 1.15, p: 2.05 },
+              ],
+              iceSpikeShader,
+              'ice',
+            );
+          },
+        );
       }
-    });
-  }
 
-  const handle = rigHandle.complete();
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
+      // 12..17. Powerful Bent-Knee Predator Legs & Broad Taloned Feet (flush y = 0..2)
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const hipX = s * 8;
+        const knX = s * 9;
+
+        part(
+          `leg_${side}_upper`,
+          'pelvis',
+          [hipX, 29, -1],
+          [hipX - 6, 12, -9],
+          [hipX + 7, 34, 10],
+          'fur',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: hipX, y: 29.0, z: -1.0, rx: 5.0, ry: 5.2, rz: 5.0, p: 2.25 },
+                { x: knX, y: 21.5, z: 1.8, rx: 4.4, ry: 4.4, rz: 4.4, p: 2.25 },
+                { x: knX, y: 14.6, z: 3.6, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.25 },
+              ],
+              limbFur,
+              'fur',
+            );
+          },
+        );
+
+        part(
+          `leg_${side}_lower`,
+          `leg_${side}_upper`,
+          [knX, 14, 3],
+          [knX - 6, 2, -7],
+          [knX + 6, 18, 10],
+          'fur',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: knX, y: 14.6, z: 3.4, rx: 3.7, ry: 3.7, rz: 3.7, p: 2.25 },
+                { x: knX, y: 8.8, z: 0.4, rx: 3.3, ry: 3.4, rz: 3.3, p: 2.25 },
+                { x: knX, y: 3.8, z: -0.6, rx: 3.2, ry: 3.0, rz: 3.2, p: 2.25 },
+              ],
+              (x, y, z, nx, ny, nz) => (y <= 7.5 ? sinewHide(x, y, z, nx, ny, nz) : limbFur(x, y, z, nx, ny, nz)),
+              'fur',
+            );
+            // Ice knee guard spur
+            sculptIceSpike(h, [knX, 13.6, 5.2], [knX + s * 1.4, 15.2, 7.0], [knX + s * 2.0, 16.0, 8.0], 1.6, 1.35, 1.2);
+          },
+        );
+
+        part(
+          `leg_${side}_foot`,
+          `leg_${side}_lower`,
+          [knX, 4, 0],
+          [knX - 6, 0, -6],
+          [knX + 6, 6, 11],
+          'skin_living',
+          (h) => {
+            h.cylinderY(knX, 0, 3, 1.2, 3.8, 4.4, sinewHide, 'skin_living');
+            h.ellipsoid(knX, 3.0, 0.8, 3.4, 1.8, 3.8, sinewHide, 'skin_living');
+            // 3 forward translucent glacier-ice talons flush at y = 0..1 (overlapping solid foot base at z = 4)
+            for (const tx of [-3, 0, 3]) {
+              h.box(knX + tx, 0, 4, knX + tx, 1, 8, () => TONES.iceMain, 'ice');
+              h.point(knX + tx, 0, 9, TONES.iceBright, 'ice');
+            }
+            h.box(knX - 3, 0, 4, knX + 3, 1, 5, sinewHide, 'skin_living');
+            // Rear stabilizer talon spur firmly anchored into heel at z = -2
+            h.box(knX, 0, -5, knX, 1, -1, () => TONES.iceDeep, 'ice');
+          },
+        );
+      }
+    },
+    extraAnimate(h, t, clip, actionT) {
+      const jaw = h.joints.jaw;
+      const isRoar = clip === 'roar' || clip === 'special' || clip === 'attack_bite';
+      if (jaw) {
+        jaw.rotation.x = isRoar ? 0.42 * (0.5 + 0.5 * Math.sin(actionT * 6.0)) : 0;
+        jaw.object3D?.rotation?.set?.(jaw.rotation.x, jaw.rotation.y, jaw.rotation.z);
+      }
+    },
+  });
+  return Object.assign(handle, {
+    availableActions: AVAILABLE_ACTIONS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+  });
 }
 
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
+export function buildVisual(ctx = {}) {
+  return sculptWendigoRig(ctx);
 }
 
-function _w7b_orig_build(ctx = {}) {
-  return buildVisual(ctx);
+export function build(ctx = {}) {
+  return sculptWendigoRig(ctx);
 }
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
+export function createInstance(ctx = {}) {
+  return sculptWendigoRig(ctx);
+}
+
+const BASE_ENTRY = buildMegafaunaEntry({
   id: ASSET_ID,
-  itemId: ASSET_ID,
   packId: PACK_ID,
   name: '霜脊冻岩雪怪巨兽',
   nameEn: 'Frostspine Rime-Hide Crag Wendigo Brute',
   lore: '栖息于霜脊雪线断崖冰洞中的狂暴双足巨型雪怪，厚实苍白霜毛披覆宽肩长臂，肩背与前臂凝结半透明淡蓝冻岩冰甲棘刺，头顶弯曲暗灰霜角、獠牙巨口，唯烈火与滚油可融裂其护体寒壳。',
   category: 'monster',
+  rigCategory: 'biped',
+  vs: VS,
+  bounds: DEFAULT_BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  tags: ['monster', 'boss', 'ironthorn_frostpass', 'wendigo_brute', 'frost_armor'],
+  buildVisual,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  itemId: ITEM_ID,
   domain: 'cultures',
   rigCategory: 'biped',
   sizeTier: 'large_beast',
@@ -803,21 +763,10 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
   canonicalCoordinates: CANONICAL_COORDINATES,
   canonicalUnits: CANONICAL_UNITS,
   craftTier: MASTER,
-  voxelSizeMeters: VOXEL_SIZE,
-  tags: Object.freeze(['monster', 'boss', 'ironthorn_frostpass', 'wendigo_brute', 'frost_armor']),
-  eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  buildVisual,
-  createInstance,
+  voxelSizeMeters: VS,
   build,
+  createInstance,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

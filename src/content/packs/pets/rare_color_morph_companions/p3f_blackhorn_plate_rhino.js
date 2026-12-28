@@ -1,366 +1,647 @@
 /**
  * @file src/content/packs/pets/rare_color_morph_companions/p3f_blackhorn_plate_rhino.js
- * Wave-10A W10A-05 | Seat session2 | Quadruped Anatomy V2
+ * Wave-CR-02 clean rebuild using `megafaunaBeastRigKit.js` (`0.026m/v`).
+ *
  * Asset: `c9_pet_blackhorn_plate_rhino` (黑角甲犀 / Blackhorn Plate Rhino)
- * Armored slate-grey rhinoceros at 0.020m/v: layered folded hide armor plates,
- * massive curved obsidian front horn & secondary brow horn, sturdy pillar legs,
- * three-toed broad pads flush at y=0, and sharp amber Option B lateral eyes.
+ * Hero armored mount rhinoceros (~1.46m tall x 2.35m long) with:
+ * - Sleek slate-charcoal armor folds (`scale`, `forged_metal`) trimmed with burnished brass
+ *   rivets (`brass`) and bronze-studded shoulder/haunch caparisons.
+ * - Dramatic curved jet-black double horns (`ashlar`) with brass-studded nasal collar.
+ * - Rich crimson saddle blanket (`fabric`) with gold-brass trim + contoured leather riding
+ *   saddle (`fur`, semantic-tagged) with pommel, cantle, cinch, stirrups & bedroll,
+ *   calibrated to `saddleSeat: { y: 1.15, z: -0.05 }`.
+ * - Lateral Style A blinkable amber eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31) and
+ *   four sturdy armored pillar legs (`footStyle: 'rhino_pillar'`) grounded at `y = 0..2`.
  */
 
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  ANATOMY_STATIONS,
-  anatomicalProfile,
-  coatFlowRelief,
-  createAnatomicalSculptor,
-  sculptOptionBLateralEyes,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
-import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
+import {
+  buildMegafaunaEntry,
+  buildMegafaunaRig,
+  computeLateralEyeSockets,
+  createMegafaunaExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/megafaunaBeastRigKit.js';
 
 export const ASSET_ID = 'c9_pet_blackhorn_plate_rhino';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
-export const VOXEL_SIZE = 0.020;
+export const VOXEL_SIZE = 0.026;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+
 const VS = VOXEL_SIZE;
 
-const RHN = Object.freeze({
-  plateMid: 0x5c616a,
-  plateDark: 0x42464d,
-  plateSeam: 0x2e3136,
-  plateLight: 0x737882,
-  hornBlack: 0x1c1d22,
-  hornRidge: 0x363840,
-  irisDark: 0x5e3c16,
-  irisBright: 0xc98a34,
-  pupil: 0x0d0d10,
-  sclera: 0xe3dcd0,
-  catchlight: 0xffffff,
-  eyelid: 0x383b42,
-  hoofDark: 0x26282e,
-  hoofEdge: 0x4d5058,
+const MATERIAL_KEYS = Object.freeze([
+  'scale',
+  'forged_metal',
+  'brass',
+  'ashlar',
+  'fabric',
+  'fur',
+  'eye_cornea',
+  'eyelid_skin',
+]);
+
+const PAL = Object.freeze({
+  slateLit: 0x626874,
+  slateMain: 0x484d58,
+  slateShade: 0x31353f,
+  slateBelly: 0x3c404b,
+  slateCrease: 0x22252d,
+  plateLit: 0x525866,
+  plateMain: 0x393e4a,
+  plateShade: 0x262a33,
+  brassLit: 0xebbf50,
+  brassMain: 0xc99630,
+  brassShade: 0x8f661c,
+  hornBase: 0x1b1c22,
+  hornMid: 0x292b34,
+  hornRidge: 0x3e414d,
+  hornTip: 0x14151a,
+  nailBase: 0x2e3038,
+  nailTip: 0x686c78,
+  padSole: 0x1d1f25,
+  earInner: 0x4c4246,
+  crimsonLit: 0xb62e36,
+  crimsonMain: 0x922028,
+  crimsonShade: 0x69141a,
+  leatherLit: 0x7c4a26,
+  leatherMain: 0x5c341a,
+  leatherShade: 0x3d2210,
+  rollMain: 0x9e8462,
+  rollShade: 0x725b3e,
+  irisHex: 0xd9922c,
+  pupilHex: 0x120e0a,
+  glintHex: 0xfff8e2,
+  lidHex: 0x30343e,
+  browHex: 0x1e2128,
 });
 
-function hashRh(x, y, z) {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
-}
+const TONES = Object.freeze({
+  slateLit: makeTone('scale', PAL.slateLit, 0.018),
+  slateMain: makeTone('scale', PAL.slateMain, 0.02),
+  slateShade: makeTone('scale', PAL.slateShade, 0.016),
+  slateBelly: makeTone('fur', PAL.slateBelly, 0.016),
+  slateCrease: makeTone('scale', PAL.slateCrease, 0.012),
+  plateLit: makeTone('metal', PAL.plateLit, 0.018),
+  plateMain: makeTone('metal', PAL.plateMain, 0.018),
+  plateShade: makeTone('metal', PAL.plateShade, 0.016),
+  brassLit: makeTone('metal', PAL.brassLit, 0.018),
+  brassMain: makeTone('metal', PAL.brassMain, 0.02),
+  brassShade: makeTone('metal', PAL.brassShade, 0.016),
+  hornBase: makeTone('ashlar', PAL.hornBase, 0.014),
+  hornMid: makeTone('ashlar', PAL.hornMid, 0.016),
+  hornRidge: makeTone('ashlar', PAL.hornRidge, 0.018),
+  hornTip: makeTone('ashlar', PAL.hornTip, 0.012),
+  nailBase: makeTone('ashlar', PAL.nailBase, 0.014),
+  nailTip: makeTone('ashlar', PAL.nailTip, 0.016),
+  padSole: makeTone('fur', PAL.padSole, 0.012),
+  earInner: makeTone('fur', PAL.earInner, 0.014),
+  crimsonLit: makeTone('silk', PAL.crimsonLit, 0.018),
+  crimsonMain: makeTone('silk', PAL.crimsonMain, 0.018),
+  crimsonShade: makeTone('silk', PAL.crimsonShade, 0.016),
+  leatherLit: makeTone('fur', PAL.leatherLit, 0.018),
+  leatherMain: makeTone('fur', PAL.leatherMain, 0.018),
+  leatherShade: makeTone('fur', PAL.leatherShade, 0.016),
+  rollMain: makeTone('silk', PAL.rollMain, 0.018),
+  rollShade: makeTone('silk', PAL.rollShade, 0.016),
+});
 
-function shadeRhino(x, y, z) {
-  const n = hashRh(x, y, z);
-  // Layered hide armor fold seams at shoulder and hip
-  if (Math.abs(z - 16) <= 1.6 || Math.abs(z + 20) <= 1.6) {
-    return { color: RHN.plateSeam, mat: 'hide' };
+const hideShader = makeSegmentedShader({
+  lit: () => TONES.slateLit,
+  main: () => TONES.slateMain,
+  shade: () => TONES.slateShade,
+  belly: () => TONES.slateBelly,
+  dorsal: () => TONES.plateMain,
+  dorsalHalfW: 2.5,
+  bellyThreshold: -0.48,
+  litThreshold: 0.36,
+  shadeThreshold: -0.24,
+  mat: 'scale',
+});
+
+const plateShader = makeSegmentedShader({
+  lit: () => TONES.plateLit,
+  main: () => TONES.plateMain,
+  shade: () => TONES.plateShade,
+  litThreshold: 0.34,
+  shadeThreshold: -0.26,
+  mat: 'forged_metal',
+});
+
+const brassShader = (_x, y, z) => ({
+  color: (y + z) % 2 === 0 ? TONES.brassLit : TONES.brassMain,
+  mat: 'brass',
+});
+
+const blanketShader = makeSegmentedShader({
+  lit: () => TONES.crimsonLit,
+  main: () => TONES.crimsonMain,
+  shade: () => TONES.crimsonShade,
+  litThreshold: 0.38,
+  shadeThreshold: -0.28,
+  mat: 'fabric',
+});
+
+const saddleShader = makeSegmentedShader({
+  lit: () => TONES.leatherLit,
+  main: () => TONES.leatherMain,
+  shade: () => TONES.leatherShade,
+  litThreshold: 0.36,
+  shadeThreshold: -0.28,
+  mat: 'fur',
+});
+
+const blackHornShader = (_x, y, z, _nx, _ny, _nz, t = 0) => {
+  if (t >= 0.84) return { color: TONES.hornTip, mat: 'ashlar' };
+  const ring = Math.sin(y * 1.45 + z * 0.45);
+  return { color: ring > 0.32 ? TONES.hornRidge : (t < 0.35 ? TONES.hornBase : TONES.hornMid), mat: 'ashlar' };
+};
+
+const makeRhinoLegShader = (zHip, isFront) => (x, y, z, nx, ny, nz) => {
+  if (y <= 2) return hideShader(x, y, z, nx, ny, nz);
+  // Burnished brass cuff trim band across shin & knee
+  if (Math.round(y) === 6 || (Math.round(y) === 12 && z >= zHip)) {
+    return brassShader(x, y, z);
   }
-  return { color: n > 0.55 ? RHN.plateLight : (n > 0.2 ? RHN.plateMid : RHN.plateDark), mat: 'hide' };
-}
+  if (y >= 7 && y <= 11 && z >= zHip - 1) {
+    return plateShader(x, y, z, nx, ny, nz);
+  }
+  if (y >= 13 && (isFront ? z >= zHip - 1 : Math.abs(nx) > 0.25)) {
+    return plateShader(x, y, z, nx, ny, nz);
+  }
+  return hideShader(x, y, z, nx, ny, nz);
+};
 
 export const SPECIES_TAXONOMY = Object.freeze({
-  clade: 'horse_cattle_swine', archetype: 'ungulate_quadruped',
-  intelligenceTier: 'Low', dignityTier: 'TerritorialGiant',
+  clade: 'horse_cattle_swine',
+  archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Low',
+  dignityTier: 'TerritorialGiant',
 });
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'HorizontalRect', nocturnalDilate: 0.2, nightGlow: 0.08,
-  moodTint: 'fierce_amber', nearLodMode: 'option_2', farLodMode: 'option_1',
-  corneaMaterialId: 30, eyelidMaterialId: 31,
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.2,
+  nightGlow: 0.08,
+  moodTint: 'fierce_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+const HEAD_PIVOT = Object.freeze([0, 30, 17]);
+const EYE_CFG = Object.freeze({
+  xCorneaAbs: 8,
+  yEven: 30,
+  zEven: 32,
+  widthZ: 3,
+  heightY: 2,
+  depthX: 3,
+  eyeStyle: 'cornea',
+  irisHex: PAL.irisHex,
+  pupilHex: PAL.pupilHex,
+  glintHex: PAL.glintHex,
+  lidHex: PAL.lidHex,
+  browHex: PAL.browHex,
 });
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: VS,
-  channels: {
-    eyelids: { eyeWidthV: 4, eyeHeightV: 2, lashHex: '#222429', eyelidHex: '#383b42' },
-    mouth: { bone: 'jaw', lipHex: '#3b3e45', backingHex: '#18161a' },
-    overlays: { eyeGlow01: 0.08, eyeGlowHex: '#c98a34' },
-  },
+export const EYE_SOCKETS = computeLateralEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xCorneaAbs: EYE_CFG.xCorneaAbs,
+  yEven: EYE_CFG.yEven,
+  zEven: EYE_CFG.zEven,
+  widthZ: EYE_CFG.widthZ,
+  heightY: EYE_CFG.heightY,
+  depthX: EYE_CFG.depthX,
+  eyeStyle: EYE_CFG.eyeStyle,
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'HorizontalRect',
+  nocturnal: false,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMegafaunaExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#30343e',
+  lashHex: '#1e2128',
+  lipHex: '#3b3e46',
+  backingHex: '#18161a',
+  eyeGlow01: 0.08,
+  eyeGlowHex: '#d9922c',
 });
 export const expressionSpec = EXPRESSION_SPEC;
 
-const HEAD_PIVOT = [0, 52, 42];
-const EYE_X = 12;
-const EYE_Y = 54;
-const EYE_Z = 52;
-
-function rhnEyeSock(side, s) {
-  const m = (v, p) => Math.round((v - p) * VS * 10000) / 10000;
-  const cx = s * (EYE_X - 1);
-  const ox = s * EYE_X;
-  return Object.freeze({
-    side, bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([m(Math.min(cx, ox), HEAD_PIVOT[0]), m(EYE_Y - 1, HEAD_PIVOT[1]), m(EYE_Z - 2, HEAD_PIVOT[2])]),
-      max: Object.freeze([m(Math.max(cx, ox) + 1, HEAD_PIVOT[0]), m(EYE_Y + 2, HEAD_PIVOT[1]), m(EYE_Z + 3, HEAD_PIVOT[2])]),
-    }),
-    center: Object.freeze([m(cx + 0.5, HEAD_PIVOT[0]), m(EYE_Y + 0.5, HEAD_PIVOT[1]), m(EYE_Z + 0.5, HEAD_PIVOT[2])]),
-    facing: Object.freeze([s, 0, 0]),
-    voxelSize: VS, pupilShape: 'HorizontalRect', irisHex: '#c98a34', eyelidHex: '#383b42',
-    nocturnal: false, lod0Style: 'option2_flush_rpg', lod1Style: 'option1_micro_iris',
-  });
-}
-
-export const EYE_SOCKETS = Object.freeze([rhnEyeSock('L', -1), rhnEyeSock('R', 1)]);
-export const eyeSockets = EYE_SOCKETS;
-
-export const availableActions = Object.freeze([
-  'idle', 'walk', 'run', 'graze', 'attack', 'attack_charge', 'hit_flinch', 'stagger', 'sleep', 'death',
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'graze',
+  'attack',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
 ]);
-export const motionProfile = Object.freeze({
-  archetype: 'quadruped', idle: 'forage', strideHz: 1.08, sway: 0.048, lateral: 0.030,
-  counter: 0.024, tailLag: 0.55, breathHz: 0.25, breath: 0.016,
-  anatomicalPreset: 'ungulate', eyeProfile: EYE_PROFILE, eyeSockets: EYE_SOCKETS,
+export const availableActions = AVAILABLE_ACTIONS;
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.08,
+  sway: 0.036,
+  lateral: 0.022,
+  counter: 0.026,
+  tailLag: 0.45,
+  breathHz: 0.28,
+  breath: 0.002,
+  windup: 0.36,
+  strike: 0.18,
+  recovery: 0.40,
+  anatomicalPreset: 'ungulate',
+  attackStyle: 'horn_butt',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+});
+export const motionProfile = MOTION_PROFILE;
+
+export const MOTION_FIT = null;
+export const motionFit = MOTION_FIT;
+
+export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.10, 0.10], ry: [-0.16, 0.16], rz: [-0.08, 0.08], bend: 0.22 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.54], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.66 }),
+  tail: jointLimits('tail', false, { rx: [-0.32, 0.36], ry: [-0.44, 0.44], rz: [-0.20, 0.20], bend: 0.54 }),
+  leg_FL: jointLimits('leg_FL', false, { rx: [-0.54, 0.54], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR: jointLimits('leg_FR', false, { rx: [-0.54, 0.54], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL: jointLimits('leg_BL', false, { rx: [-0.54, 0.54], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR: jointLimits('leg_BR', false, { rx: [-0.54, 0.54], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
 });
 
-const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
-export const motionFit = Object.freeze({
-  version: 1, preset: 'ungulate',
-  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
-  contacts: Object.freeze([
-    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
-    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
-    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
-    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.16, 0.03]), ...UP }),
-  ]),
-  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.04, 0.48]), ...UP })]),
+const SADDLE_SEAT = Object.freeze({ y: 1.15, z: -0.05, parentBoneId: 'torso' });
+
+const BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.429, y: 0, z: -1.144 }),
+  max: Object.freeze({ x: 0.429, y: 1.482, z: 1.144 }),
 });
-
-const JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.08, 0.04], ry: [-0.14, 0.14], rz: [-1.58, 1.58] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.42], ry: [-0.30, 0.30], rz: [-0.10, 0.10] }),
-  head: jointLimits('head', false, { rx: [-0.24, 0.38], ry: [-0.32, 0.32], rz: [-0.10, 0.10] }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.48] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.64], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.54, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.54, 0.60], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.95] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.95, 0] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.95, 0] }),
-  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-});
-
-const RHN_TORSO = anatomicalProfile([
-  { z: -54.5, cy: 52.5, rx: 2.6, ryTop: 2.4, ryBot: 2.4, station: ANATOMY_STATIONS.muscular_croup },
-  { z: -51.5, cy: 52.4, rx: 10.8, ryTop: 10.4, ryBot: 9.8, station: ANATOMY_STATIONS.muscular_croup },
-  { z: -47, cy: 52.2, rx: 17.8, ryTop: 17.2, ryBot: 16.2, station: ANATOMY_STATIONS.muscular_croup },
-  { z: -30, cy: 54.0, rx: 24.5, ryTop: 22.0, ryBot: 22.0, station: ANATOMY_STATIONS.muscular_croup },
-  { z: -4, cy: 55.0, rx: 27.5, ryTop: 23.0, ryBot: 26.0, station: ANATOMY_STATIONS.deep_ribcage },
-  { z: 18, cy: 57.5, rx: 28.0, ryTop: 27.5, ryBot: 26.0, station: ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.28 },
-  { z: 36, cy: 55.0, rx: 23.0, ryTop: 22.5, ryBot: 22.0, station: ANATOMY_STATIONS.chest_keel },
-]);
-
-const RHN_HEAD = anatomicalProfile([
-  { z: 38, cy: 54.0, rx: 14.0, ryTop: 13.5, ryBot: 12.0, station: ANATOMY_STATIONS.head_cranium },
-  { z: 54, cy: 52.0, rx: 12.5, ryTop: 11.2, ryBot: 10.2, station: ANATOMY_STATIONS.head_cranium },
-  { z: 68, cy: 48.0, rx: 9.8, ryTop: 8.6, ryBot: 8.0, station: ANATOMY_STATIONS.head_muzzle },
-  { z: 76, cy: 46.5, rx: 8.4, ryTop: 7.0, ryBot: 6.5, station: ANATOMY_STATIONS.head_muzzle },
-]);
-
-const rhnRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.5, 0.12, 1709);
 
 export function buildVisual(ctx = {}) {
-  const jawPivot = [0, 44, 48];
-  const mouth = oralSculpt(
-    (z) => {
-      const s = RHN_HEAD(Math.max(38, Math.min(76, z)));
-      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
-    },
-    { hinge: jawPivot, lip: () => 45.0, tip: 74, baleen: false, skin: () => RHN.plateDark, gum: 0x453538, palate: 0x733840, tongue: 0xa6626a }
-  );
-
-  const rigH = rig(ASSET_ID, VS, 'quadruped', ctx, {
-    lodStep: 2, oral: mouth.meta, limits: JOINT_LIMITS,
-    motionFit: ctx.motionFit ?? motionFit, motionProfile: ctx.motionProfile ?? motionProfile,
-    availableActions: ctx.availableActions ?? availableActions,
-  });
-
-  const part = createAnatomicalSculptor(rigH);
-  let sockets = EYE_SOCKETS;
-
-  part('pelvis', 'root', [0, 52, -28], [-32, 24, -56], [32, 84, 2], ({ loft }) => {
-    loft(RHN_TORSO, -54, -4, shadeRhino, { relief: rhnRelief, maxReliefPad: 1.5 });
-  });
-
-  part('torso', 'pelvis', [0, 55, -4], [-34, 24, -18], [34, 90, 42], ({ loft, plug }) => {
-    plug(RHN_TORSO, -4, -1, 0.26, RHN.plateSeam, 2);
-    loft(RHN_TORSO, -4, 36, shadeRhino, { relief: rhnRelief, maxReliefPad: 1.5 });
-  });
-
-  part('neck_0', 'torso', [0, 55, 34], [-22, 34, 22], [22, 78, 44], ({ sweep, point }) => {
-    sweep(
-      [
-        { x: 0, y: 55, z: 32, rx: 19.5, ry: 19.5 },
-        { x: 0, y: 54.5, z: 40, rx: 16.5, ry: 16.5 },
-      ],
-      (x, y, z) => shadeRhino(x, y, z),
-      { capStart: true, capEnd: true, startCollar: { length: 5, bendRad: 0.24 }, endCollar: { length: 4, bendRad: 0.22 }, relief: rhnRelief }
-    );
-    const caps = [[ 26, 0.72 ], [ 25, 0.50 ], [ 24, 0.26 ]];
-    for (const [cz, sc] of caps) {
-      const cr = Math.max(1, 19.0 * sc);
-      for (let x = -Math.floor(cr); x <= Math.floor(cr); x++) {
-        const dy = cr * Math.sqrt(Math.max(0, 1 - (x / cr) ** 2));
-        for (let y = Math.ceil(55 - dy); y <= Math.floor(55 + dy); y++) {
-          point(x, y, cz, shadeRhino(x, y, cz));
-        }
-      }
-    }
-  });
-
-  part('tail_0', 'pelvis', [0, 54, -46], [-6, 26, -62], [6, 58, -42], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 54, z: -45, rx: 2.8, ry: 2.8 },
-        { x: 0, y: 42, z: -53, rx: 2.0, ry: 2.0 },
-        { x: 0, y: 31, z: -55, rx: 2.8, ry: 2.8 },
-      ],
-      () => ({ color: RHN.plateDark, mat: 'hide' }),
-      { capEnd: true, startCollar: { length: 3, bendRad: 0.3 } }
-    );
-  });
-
-  part('head', 'neck_0', HEAD_PIVOT, [-18, 36, 34], [18, 86, 86], ({ point, clear, loft, sweep }) => {
-    loft(RHN_HEAD, 38, 76, (x, y, z) => shadeRhino(x, y, z));
-    // Massive curved obsidian front nose horn
-    sweep(
-      [
-        { x: 0, y: 52, z: 71, rx: 4.6, ry: 4.6 },
-        { x: 0, y: 60, z: 73, rx: 3.6, ry: 3.6 },
-        { x: 0, y: 69, z: 71, rx: 2.4, ry: 2.4 },
-        { x: 0, y: 78, z: 66, rx: 1.3, ry: 1.3 },
-      ],
-      (_hx, hy) => ({ color: Math.floor(hy) % 4 === 0 ? RHN.hornRidge : RHN.hornBlack, mat: 'horn' }),
-      { capStart: true, capEnd: true }
-    );
-    // Secondary brow horn
-    sweep(
-      [
-        { x: 0, y: 58, z: 59, rx: 3.0, ry: 3.0 },
-        { x: 0, y: 64, z: 58, rx: 2.0, ry: 2.0 },
-        { x: 0, y: 69, z: 56, rx: 1.1, ry: 1.1 },
-      ],
-      () => ({ color: RHN.hornBlack, mat: 'horn' }),
-      { capStart: true, capEnd: true }
-    );
-    sockets = sculptOptionBLateralEyes({
-      point, clear, headPivot: HEAD_PIVOT, voxelSize: VS,
-      eyeXAbs: EYE_X, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
-      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
-      irisHex: RHN.irisDark, irisBrightHex: RHN.irisBright,
-      pupilHex: RHN.pupil, scleraHex: RHN.sclera, catchlightHex: RHN.catchlight,
-      eyelidHex: RHN.eyelid, browHex: RHN.plateSeam, nocturnal: false,
-    });
-  });
-
-  part('jaw', 'head', jawPivot, [-10, 38, 44], [10, 48, 72], ({ sweep }) => {
-    sweep(
-      [
-        { x: 0, y: 44, z: 48, rx: 7.4, ry: 3.6 },
-        { x: 0, y: 43, z: 60, rx: 6.2, ry: 3.0 },
-        { x: 0, y: 42.5, z: 68, rx: 5.0, ry: 2.4 },
-      ],
-      () => ({ color: RHN.plateDark, mat: 'hide' }),
-      { capStart: true, capEnd: true }
-    );
-  });
-
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const ex = s * 9;
-    part(`ear_${side}`, 'head', [ex, 64, 42], [Math.min(ex, ex + s * 6) - 3, 60, 36], [Math.max(ex, ex + s * 6) + 3, 74, 48], ({ sweep }) => {
-      sweep(
-        [
-          { x: ex, y: 64, z: 42, rx: 2.2, ry: 2.4 },
-          { x: ex + s * 2.5, y: 69, z: 41, rx: 1.8, ry: 2.0 },
-          { x: ex + s * 3.5, y: 72, z: 40, rx: 1.1, ry: 1.2 },
-        ],
-        () => ({ color: RHN.plateDark, mat: 'hide' }),
-        { capStart: true, capEnd: true }
-      );
-    });
-  }
-
-  const legs = [
-    { id: 'FL', s: -1, parent: 'torso', topZ: 22, midZ: 20, kneeZ: 21, footZ: 22, front: true },
-    { id: 'FR', s: 1, parent: 'torso', topZ: 22, midZ: 20, kneeZ: 21, footZ: 22, front: true },
-    { id: 'BL', s: -1, parent: 'pelvis', topZ: -30, midZ: -35, kneeZ: -33, footZ: -30, front: false },
-    { id: 'BR', s: 1, parent: 'pelvis', topZ: -30, midZ: -35, kneeZ: -33, footZ: -30, front: false },
-  ];
-
-  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of legs) {
-    const x = s * 16;
-    part(`leg_${id}_upper`, parent, [x, 42, topZ], [x - 13, 22, Math.min(topZ, midZ) - 13], [x + 13, 56, Math.max(topZ, midZ) + 13], ({ limb }) => {
-      limb(
-        front
-          ? [
-            { x, y: 48, z: topZ, rxLat: 9.8, rxMed: 8.8, rFront: 10.0, rBack: 10.0 },
-            { x, y: 35, z: midZ, rxLat: 7.8, rxMed: 7.2, rFront: 8.0, rBack: 8.2 },
-            { x, y: 24, z: kneeZ, rxLat: 6.8, rxMed: 6.4, rFront: 7.0, rBack: 7.0 },
-          ]
-          : [
-            { x, y: 47, z: topZ, rxLat: 10.2, rxMed: 9.2, rFront: 10.4, rBack: 10.4 },
-            { x, y: 35, z: midZ, rxLat: 8.0, rxMed: 7.4, rFront: 8.2, rBack: 8.4 },
-            { x, y: 24, z: kneeZ, rxLat: 7.0, rxMed: 6.6, rFront: 7.2, rBack: 7.2 },
+  return buildMegafaunaRig({
+    id: ASSET_ID,
+    voxelSizeMeters: VS,
+    archetype: 'quadruped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    saddleSeat: SADDLE_SEAT,
+    sculpt(part) {
+      // 1. Sleek slate-charcoal body + brass-riveted plate folds + crimson saddle blanket + leather saddle
+      part('torso', 'root', [0, 26, 0], [-20, 12, -40], [20, 50, 30], 'scale', ({
+        box,
+        ellipsoid,
+        point,
+        sculptChain,
+        superEllipsoid,
+      }) => {
+        // Core armored rhino barrel with smooth rounded croup & chest taper
+        sculptChain(
+          [
+            { x: 0, y: 27.5, z: -30, rx: 9.0, ry: 8.2, rz: 5.5, p: 2.15 },
+            { x: 0, y: 28.5, z: -20, rx: 12.8, ry: 11.2, rz: 8.2, p: 2.3 },
+            { x: 0, y: 28.2, z: -5, rx: 14.0, ry: 12.0, rz: 9.8, p: 2.35 },
+            { x: 0, y: 30.8, z: 9, rx: 14.6, ry: 13.0, rz: 8.8, p: 2.35 },
+            { x: 0, y: 29.2, z: 19, rx: 11.8, ry: 10.8, rz: 6.4, p: 2.25 },
           ],
-        (lx, ly, lz) => shadeRhino(lx, ly, lz),
-        { sideSign: s, capStart: true, capEnd: true }
-      );
-    });
+          hideShader,
+          'scale',
+        );
 
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 24, kneeZ], [x - 10, 5, Math.min(kneeZ, footZ) - 10], [x + 10, 28, Math.max(kneeZ, footZ) + 10], ({ limb }) => {
-      limb(
-        [
-          { x, y: 25, z: kneeZ, rxLat: 6.6, rxMed: 6.4, rFront: 6.8, rBack: 6.8 },
-          { x, y: 16, z: (kneeZ + footZ) * 0.5, rxLat: 6.2, rxMed: 6.0, rFront: 6.4, rBack: 6.4 },
-          { x, y: 8, z: footZ, rxLat: 6.6, rxMed: 6.4, rFront: 6.8, rBack: 6.8 },
-        ],
-        () => ({ color: RHN.plateMid, mat: 'hide' }),
-        { sideSign: s, capStart: true, capEnd: true }
-      );
-    });
+        // Haunch plate armor caparison with brass rim trim (z = -28..-16)
+        superEllipsoid(0, 31.6, -21.5, 13.6, 8.8, 6.8, 2.35, (x, y, z, nx, ny, nz) => {
+          if (y < 24.5) return null;
+          if (z <= -26.8 || y <= 25.8) return brassShader(x, y, z);
+          return plateShader(x, y, z, nx, ny, nz);
+        }, 'forged_metal');
 
-    part(`hoof_${id}`, `leg_${id}_lower`, [x, 8, footZ], [x - 10, 0, footZ - 10], [x + 10, 12, footZ + 10], ({ hoof }) => {
-      hoof({
-        cx: x, cz: footZ, fetlockY: 9, pasternR: 6.4, hoofRadiusX: 7.4,
-        hoofLenBack: 6.8, hoofLenFront: 7.8, hoofHeight: 5, pasternFwd: 0.6,
-        cloven: false, dewclaws: false, horseshoe: false, fetlockTuft: false, sideSign: s,
-        colors: {
-          pastern: { color: RHN.plateDark, mat: 'hide' },
-          coronet: { color: RHN.hoofEdge, mat: 'hoof' },
-          hoofWall: { color: RHN.hoofDark, mat: 'hoof' },
-          hoofEdge: { color: RHN.hoofEdge, mat: 'hoof' },
-        },
+        // Thoracic shoulder armor shield with burnished brass rivets (z = 4..16)
+        superEllipsoid(0, 34.4, 9.8, 15.6, 10.6, 7.0, 2.38, (x, y, z, nx, ny, nz) => {
+          if (y < 25.0) return null;
+          if (z >= 15.4 || y <= 26.6) return brassShader(x, y, z);
+          return plateShader(x, y, z, nx, ny, nz);
+        }, 'forged_metal');
+
+        // Raised brass rivet studs embedded solidly into haunch and shoulder plates
+        for (const s of [-1, 1]) {
+          for (const [ry, rz] of [[28, 7], [34, 7], [28, 13], [35, 13], [29, -20], [34, -23]]) {
+            const xOuter = rz > 0 ? 15 : 13;
+            box(s * (xOuter - 3), ry, rz, s * xOuter, ry, rz, TONES.brassLit, 'brass');
+          }
+          // Subtle brass shoulder emblem plate embedded flush into pauldron
+          box(s * 12, 31, 9, s * 15, 33, 11, brassShader, 'brass');
+        }
+
+        // Front brisket breastplate & brass medallion crest
+        superEllipsoid(0, 25.4, 21.0, 8.4, 6.0, 4.4, 2.3, plateShader, 'forged_metal');
+        box(-2, 24, 24, 2, 28, 25, brassShader, 'brass');
+
+        // Draped crimson saddle blanket (`fabric`) with woven gold-brass border trim
+        superEllipsoid(0, 32.8, -3.5, 15.2, 10.4, 12.2, 2.4, (x, y, z, nx, ny, nz) => {
+          if (y < 23.0) return null;
+          const nearBottom = y <= 24.6;
+          const nearEdgeZ = z <= -14.0 || z >= 6.8;
+          if (nearBottom || nearEdgeZ) {
+            return brassShader(x, y, z);
+          }
+          return blanketShader(x, y, z, nx, ny, nz);
+        }, 'fabric');
+
+        // Leather girth cinch strap wrapped solidly around belly + brass buckle
+        for (let x = -14; x <= 14; x += 1) {
+          for (let y = 16; y <= 27; y += 1) {
+            const onBelly = y <= 18 && Math.abs(x) <= 13;
+            const onSide = Math.abs(x) >= 12 && y >= 18;
+            if (onBelly || onSide) {
+              const isBuckle = onBelly && Math.abs(x) <= 1;
+              point(x, y, -2, isBuckle ? TONES.brassLit : TONES.leatherShade, isBuckle ? 'brass' : 'fur');
+              point(x, y, -1, TONES.leatherShade, 'fur');
+            }
+          }
+        }
+
+        // Contoured leather riding saddle (`fur`, fully semantic-tagged) centered at z = -2 (-0.05m)
+        // Seat cushion top sits at y = 43 -> saddleSeat.y = 1.15m (~44.2v) seats rider cleanly!
+        superEllipsoid(0, 41.2, -2.0, 9.2, 2.6, 8.2, 2.35, (x, y, z, nx, ny, nz) => {
+          if (ny > 0.65 && Math.abs(x) <= 5.2 && Math.abs(z + 2.0) <= 4.4) {
+            return { color: TONES.leatherShade, mat: 'fur' };
+          }
+          if (Math.abs(x) >= 7.8 && Math.abs(z + 2.0) <= 1.0 && y >= 41) {
+            return brassShader(x, y, z);
+          }
+          return saddleShader(x, y, z, nx, ny, nz);
+        }, 'fur');
+        // Raised front pommel arch with brass finial
+        superEllipsoid(0, 44.2, 4.4, 6.8, 3.0, 2.4, 2.3, saddleShader, 'fur');
+        box(-2, 45, 5, 2, 47, 6, brassShader, 'brass');
+        // Curved rear cantle backrest with subtle brass corner trim edge
+        superEllipsoid(0, 44.6, -8.4, 7.6, 3.4, 2.2, 2.35, (x, y, z, nx, ny, nz) => {
+          if (y >= 46.8 && Math.abs(x) <= 5.5) return brassShader(x, y, z);
+          return saddleShader(x, y, z, nx, ny, nz);
+        }, 'fur');
+        // Compact rolled canvas bedroll strapped cleanly behind cantle
+        ellipsoid(0, 42.4, -12.2, 7.0, 2.2, 2.2, (x, _y, z) => (
+          Math.abs(x) === 4 ? { color: TONES.leatherShade, mat: 'fur' } : { color: z < -12 ? TONES.rollShade : TONES.rollMain, mat: 'fabric' }
+        ), 'fabric');
+
+        // Hanging leather stirrup straps + brass stirrup irons seated flush on blanket flanks
+        for (const s of [-1, 1]) {
+          box(s * 14, 23, -3, s * 15, 36, -2, TONES.leatherShade, 'fur');
+          box(s * 14, 21, -4, s * 16, 23, -1, brassShader, 'brass');
+        }
+        // Dark hide belly closure
+        ellipsoid(0, 18.8, -4.0, 9.8, 3.0, 15.0, () => ({ color: TONES.slateBelly, mat: 'fur' }), 'fur');
       });
-    });
-  }
 
-  const h = rigH.complete();
-  h.eyeSockets = sockets;
-  h.expressionSpec = EXPRESSION_SPEC;
-  return h;
+      // 2. Thick overlapping neck + sleek plate gorget + crimson bridle + jet-black double horns + Style A amber eyes
+      part('head', 'torso', [...HEAD_PIVOT], [-14, 16, 0], [14, 58, 52], 'scale', ({
+        clearBox,
+        ellipsoid,
+        placeLateralEyePair,
+        point,
+        sculptChain,
+        superEllipsoid,
+      }) => {
+        // Thick muscular neck overlapping 9+ voxels deep into torso front shoulders
+        sculptChain(
+          [
+            { x: 0, y: 30.0, z: 8, rx: 10.6, ry: 10.4, rz: 5.5, p: 2.25 },
+            { x: 0, y: 30.2, z: 15, rx: 9.8, ry: 9.6, rz: 5.2, p: 2.25 },
+            { x: 0, y: 30.2, z: 22, rx: 8.8, ry: 8.4, rz: 4.8, p: 2.25 },
+          ],
+          hideShader,
+          'scale',
+        );
+
+        // Sleek brass-trimmed neck gorget fold (brass along leading/lower rim, clean slate top)
+        superEllipsoid(0, 31.2, 16.5, 10.6, 10.0, 2.8, 2.35, (x, y, z, nx, ny, nz) => {
+          if (y < 24.5) return null;
+          if (y <= 26.2 || (z >= 18.2 && y <= 34.0)) return brassShader(x, y, z);
+          return plateShader(x, y, z, nx, ny, nz);
+        }, 'forged_metal');
+
+        // Broad sleek rhinoceros cranium (fills |x| <= 8 behind eyes at z = 32..34)
+        superEllipsoid(0, 30.2, 29.0, 8.8, 8.0, 6.8, 2.35, hideShader, 'scale');
+
+        // Brass-trimmed brow chamfron armor plate (sits at y >= 33.5 above eyes; slate center with subtle brass border)
+        superEllipsoid(0, 35.4, 29.0, 7.0, 3.2, 5.4, 2.35, (x, y, z, nx, ny, nz) => {
+          if (z >= 32.8 && y >= 35.2 && Math.abs(x) <= 4.5) return brassShader(x, y, z);
+          if (Math.abs(x) >= 6.4 && y >= 34.5) return brassShader(x, y, z);
+          return plateShader(x, y, z, nx, ny, nz);
+        }, 'forged_metal');
+
+        // Sleek tapering armored rhino snout & muzzle
+        sculptChain(
+          [
+            { x: 0, y: 29.2, z: 31.5, rx: 7.4, ry: 6.0, rz: 4.4, p: 2.25 },
+            { x: 0, y: 28.2, z: 37.0, rx: 6.2, ry: 4.8, rz: 4.0, p: 2.2 },
+            { x: 0, y: 27.4, z: 41.8, rx: 4.8, ry: 3.9, rz: 3.4, p: 2.2 },
+          ],
+          hideShader,
+          'scale',
+        );
+
+        // Sealed lower chin & jaw pad
+        ellipsoid(0, 24.0, 36.2, 4.9, 2.5, 6.4, () => ({ color: TONES.slateShade, mat: 'scale' }), 'scale');
+
+        // Flared carved nostrils on anterior muzzle
+        for (const s of [-1, 1]) {
+          clearBox(s * 2, 27, 43, s * 3, 28, 45);
+          point(s * 2, 27, 42, TONES.slateCrease, 'scale');
+          point(s * 3, 27, 42, TONES.slateCrease, 'scale');
+        }
+
+        // Leather mount bridle cheek-straps & brass nose-ring cheek bosses (behind eyes)
+        for (const s of [-1, 1]) {
+          for (let y = 26; y <= 34; y += 1) {
+            point(s * 9, y, 29, TONES.leatherMain, 'fur');
+          }
+          point(s * 9, 28, 29, TONES.brassLit, 'brass');
+          point(s * 9, 29, 28, TONES.brassMain, 'brass');
+        }
+
+        // Brass-studded collar base for primary black horn
+        superEllipsoid(0, 31.4, 39.8, 4.4, 2.1, 3.6, 2.3, (x, y, z) => (
+          Math.abs(x) >= 3.4 ? brassShader(x, y, z) : { color: TONES.plateShade, mat: 'forged_metal' }
+        ), 'forged_metal');
+
+        // Dramatic curved jet-black primary nasal horn (`ashlar`)
+        sculptChain(
+          [
+            { x: 0, y: 32.0, z: 40.2, rx: 3.6, ry: 3.4, rz: 3.6, p: 2.2 },
+            { x: 0, y: 38.8, z: 44.2, rx: 2.8, ry: 2.7, rz: 2.9, p: 2.15 },
+            { x: 0, y: 46.4, z: 46.2, rx: 2.0, ry: 2.0, rz: 2.2, p: 2.1 },
+            { x: 0, y: 52.8, z: 45.8, rx: 1.25, ry: 1.25, rz: 1.4, p: 2.05 },
+            { x: 0, y: 56.0, z: 44.4, rx: 0.95, ry: 1.0, rz: 1.05, p: 2.0 },
+          ],
+          blackHornShader,
+          'ashlar',
+        );
+
+        // Secondary curved jet-black brow horn (`ashlar`)
+        sculptChain(
+          [
+            { x: 0, y: 35.6, z: 32.4, rx: 2.5, ry: 2.3, rz: 2.6, p: 2.2 },
+            { x: 0, y: 40.8, z: 33.0, rx: 1.75, ry: 1.7, rz: 1.85, p: 2.1 },
+            { x: 0, y: 45.0, z: 32.2, rx: 1.05, ry: 1.05, rz: 1.15, p: 2.05 },
+          ],
+          blackHornShader,
+          'ashlar',
+        );
+
+        // Cupped armored rhinoceros ears
+        for (const s of [-1, 1]) {
+          sculptChain(
+            [
+              { x: s * 6.8, y: 35.0, z: 25.0, rx: 1.8, ry: 2.0, rz: 1.7, p: 2.1 },
+              { x: s * 9.0, y: 38.6, z: 23.8, rx: 1.6, ry: 2.0, rz: 1.5, p: 2.1 },
+              { x: s * 10.2, y: 41.0, z: 23.0, rx: 1.05, ry: 1.35, rz: 1.1, p: 2.0 },
+            ],
+            (_x, y, z) => (
+              z >= 24.0 && y <= 39.8
+                ? { color: TONES.earInner, mat: 'fur' }
+                : { color: TONES.plateMain, mat: 'forged_metal' }
+            ),
+            'forged_metal',
+          );
+        }
+
+        // Clear anterior sightline pocket so amber eyes shine cleanly
+        for (const s of [-1, 1]) {
+          clearBox(s * 9, 29, 32, s * 12, 32, 38);
+        }
+
+        // Style A recessed blinkable amber lateral eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        placeLateralEyePair(EYE_CFG);
+      });
+
+      // 3. Compact armored rhino tail with brass band collar & dark tassel
+      part('tail', 'torso', [0, 28, -31], [-6, 13, -44], [6, 34, -22], 'scale', ({
+        ellipsoid,
+        sculptChain,
+      }) => {
+        sculptChain(
+          [
+            { x: 0, y: 28.5, z: -27, rx: 2.6, ry: 2.4, rz: 2.6, p: 2.15 },
+            { x: 0, y: 25.0, z: -33.8, rx: 1.9, ry: 1.9, rz: 1.9, p: 2.1 },
+            { x: 0, y: 20.0, z: -37.2, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.05 },
+          ],
+          hideShader,
+          'scale',
+        );
+        ellipsoid(0, 18.6, -37.5, 1.8, 1.1, 1.8, brassShader, 'brass');
+        ellipsoid(0, 16.0, -37.6, 1.9, 2.5, 1.9, () => TONES.hornBase, 'fur');
+      });
+
+      // 4. Four sturdy armored pillar legs (`footStyle: 'rhino_pillar'`) grounded at y = 0..2
+      const legs = [
+        { id: 'FL', xHip: -10.5, zHip: 10, kneeZOff: 0.7, ankleZOff: 0.0, pawZOff: 0.8, front: true },
+        { id: 'FR', xHip: 10.5, zHip: 10, kneeZOff: 0.7, ankleZOff: 0.0, pawZOff: 0.8, front: true },
+        { id: 'BL', xHip: -10.5, zHip: -20, kneeZOff: -1.6, ankleZOff: -0.5, pawZOff: 0.6, front: false },
+        { id: 'BR', xHip: 10.5, zHip: -20, kneeZOff: -1.6, ankleZOff: -0.5, pawZOff: 0.6, front: false },
+      ];
+
+      for (const leg of legs) {
+        part(
+          `leg_${leg.id}`,
+          'torso',
+          [leg.xHip, 22, leg.zHip],
+          [leg.xHip - 7, 0, leg.zHip - 8],
+          [leg.xHip + 7, 29, leg.zHip + 8],
+          'scale',
+          ({ sculptBeastLeg }) => {
+            sculptBeastLeg({
+              xHip: leg.xHip,
+              zHip: leg.zHip,
+              hipY: 22,
+              kneeY: leg.front ? 12 : 12.5,
+              ankleY: 5,
+              kneeZOff: leg.kneeZOff,
+              ankleZOff: leg.ankleZOff,
+              pawZOff: leg.pawZOff,
+              rHip: leg.front ? [4.6, 5.0] : [4.8, 5.2],
+              rKnee: leg.front ? [3.6, 3.8] : [3.7, 3.9],
+              rLower: [3.2, 3.4],
+              rAnkle: [3.3, 3.4],
+              padH: 2,
+              padRx: 3.8,
+              padRz: 4.2,
+              footStyle: 'rhino_pillar',
+              coatShade: makeRhinoLegShader(leg.zHip, leg.front),
+              padShade: () => TONES.padSole,
+              clawShade: (_x, y) => (y >= 1 ? TONES.nailTip : TONES.nailBase),
+              coatMat: 'scale',
+              padMat: 'eyelid_skin',
+              clawMat: 'ashlar',
+            });
+          },
+        );
+      }
+    },
+  });
 }
 
 export function build(idOrCtx, maybeCtx) {
   return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
 }
 
+export const ASSET_ENTRY = buildMegafaunaEntry({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '黑角甲犀',
+  nameEn: 'Blackhorn Plate Rhino',
+  lore: '身披黄铜铆接层叠黑铁甲的重装战犀坐骑，双角漆黑如曜石，配备绯红织锦鞍毯与精工皮革马鞍。',
+  category: 'pet',
+  rigCategory: 'quadruped',
+  vs: VS,
+  bounds: BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  saddleSeat: SADDLE_SEAT,
+  tags: ['pet', 'mount', 'rhino', 'armored', 'rare_morph'],
+  buildVisual,
+});
+
 export function createInstance(overrides = {}) {
-  return { id: ASSET_ID, itemId: ASSET_ID, packId: PACK_ID, contractVersion: CONTRACT_VERSION, voxelSizeMeters: VS, ...overrides };
+  return {
+    id: ASSET_ID,
+    itemId: ASSET_ID,
+    packId: PACK_ID,
+    voxelSizeMeters: VS,
+    ...ASSET_ENTRY.createInstance(),
+    ...overrides,
+  };
 }
 
-export const ASSET_ENTRY = Object.freeze({
-  id: ASSET_ID, itemId: ASSET_ID, packId: PACK_ID, name: '黑角甲犀', nameEn: 'Blackhorn Plate Rhino',
-  category: 'pet', rigCategory: 'quadruped', contractVersion: CONTRACT_VERSION,
-  voxelSizeMeters: VS, speciesTaxonomy: SPECIES_TAXONOMY, expressionSpec: EXPRESSION_SPEC,
-  eyeSockets: EYE_SOCKETS, motionProfile, availableActions, motionFit,
-  createInstance, build, buildVisual,
-});
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;

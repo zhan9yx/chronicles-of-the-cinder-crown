@@ -1,167 +1,115 @@
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+/**
+ * @file src/content/packs/pets/wow_mounts_caravans_companions/p3f_nightshade_panther.js
+ * Wave CR-02 P2 rebuild of shadow-prowler riding panther mount:
+ * `c6_mnt_nightshade_panther` (Nightshade Saddled Shadow Panther).
+ *
+ * Micro-voxel craft (`vs = 0.024m`, ~1.12m tall x 2.15m long):
+ * - Sleek velvety midnight-indigo / obsidian feline body (`fur`) with
+ *   deterministic plum-violet ghost rosette clusters (zero `hash()` noise).
+ * - Ornate royal plum-silk (`silk`) saddlecloth, molded dark-leather saddle
+ *   (`fur`), gleaming silver-brass (`brass`, `iron`) pommel/cantle/chest crest,
+ *   cinch straps, and forged stirrups + `saddleSeat` (`y = 0.86m, z = -0.05m`).
+ * - Style A `eyeStyle: 'cornea'` (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+ *   bright emerald-gold vertical-slit feline eyes (`#7ee662`).
+ * - Long sinuous balance tail, thick feline paws grounded at `y = 0..2`,
+ *   `rawPruned === 0`, and 1 6-connected component per bone at LOD0 and LOD1.
+ */
 
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+import {
+  DEFAULT_MEGAFAUNA_LIMITS,
+  buildMegafaunaEntry,
+  buildMegafaunaRig,
+  computeForwardEyeSockets,
+  createMegafaunaExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/megafaunaBeastRigKit.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c6_mnt_nightshade_panther';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
+export const VOXEL_SIZE = 0.024;
+
+export const NAME_ZH = '夜影黑豹';
+export const NAME_EN = 'Nightshade Saddled Shadow Panther';
+export const LORE_ZH = '通体午夜靛黑泛暗紫幽纹的敏捷骑乘黑豹，背负紫缎银铜轻甲斥候鞍与月牙胸饰，翠金竖瞳在夜幕中凌厉生辉，肉垫踏行悄无声息。';
+
+export const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'silk',
+  'brass',
+  'iron',
+  'ashlar',
+  'eye_cornea',
+  'eyelid_skin',
+]);
+
 export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "cat_felid",
-  archetype: "digitigrade_predator",
-  intelligenceTier: "Medium",
-  dignityTier: "ApexRegal",
+  clade: 'cat_felid',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Medium',
+  dignityTier: 'ApexRegal',
 });
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#4e3c2c",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.6,
-      eyeGlowHex: "#f5be32",
-    },
-  },
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.56,
+  moodTint: Object.freeze([0.49, 0.90, 0.38]),
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+const HEAD_PIVOT = Object.freeze([0, 30, 15]);
+const EYE_CFG = Object.freeze({
+  xStartAbs: 3,
+  yEven: 36,
+  zCornea: 34,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 3,
+  eyeStyle: 'cornea',
+  irisHex: 0x7ee662,
+  pupilHex: 0x0f1a10,
+  glintHex: 0xf4ffe8,
+  lidHex: 0x1e2036,
+  browHex: 0x343656,
+  verticalSlit: true,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VOXEL_SIZE,
+  xStartAbs: EYE_CFG.xStartAbs,
+  yEven: EYE_CFG.yEven,
+  zCornea: EYE_CFG.zCornea,
+  widthX: EYE_CFG.widthX,
+  heightY: EYE_CFG.heightY,
+  depthZ: EYE_CFG.depthZ,
+  eyeStyle: 'cornea',
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'VerticalSlit',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMegafaunaExpressionSpec({
+  vs: VOXEL_SIZE,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#161724',
+  lashHex: '#0e0f18',
+  lipHex: '#1c1824',
+  backingHex: '#11101a',
+  eyeGlow01: 0.52,
+  eyeGlowHex: '#7ee662',
 });
 export const expressionSpec = EXPRESSION_SPEC;
 
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.114,
-        0,
-        0.133
-      ],
-      "max": [
-        -0.057,
-        0.057,
-        0.171
-      ]
-    },
-    "center": [
-      -0.0855,
-      0.0285,
-      0.152
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.019,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#f5be32",
-    "eyelidHex": "#191a21",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f5be32",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.076,
-        0,
-        0.133
-      ],
-      "max": [
-        0.133,
-        0.057,
-        0.171
-      ]
-    },
-    "center": [
-      0.1045,
-      0.0285,
-      0.152
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.019,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#f5be32",
-    "eyelidHex": "#191a21",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f5be32",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
-
-export const ASSET_ID = 'c6_mnt_nightshade_panther';
-export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
-export const VOXEL_SIZE = 0.019;
-
-const AVAILABLE_ACTIONS = Object.freeze([
+export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
   'run',
@@ -172,634 +120,406 @@ const AVAILABLE_ACTIONS = Object.freeze([
   'attack_claw_l',
   'attack_claw_r',
   'attack_pounce',
-  'attack_tail_sweep',
   'special',
   'roar',
   'hit_flinch',
   'stagger',
-  'graze',
   'sleep',
   'death',
 ]);
 
-
-function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const point = (x, y, z, color, mat) => {
-      if (mat !== undefined) g.set(x - a, y - b, z - c, color, mat);
-      else g.set(x - a, y - b, z - c, color);
-    };
-    const clear = (x, y, z) => {
-      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
-      else g.set(x - a, y - b, z - c, 0);
-    };
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
-    );
-    function loft(profile, start, end, shade) {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
-          }
-        }
-      }
-    }
-    draw({ point, clear, rod, loft, g });
-  });
-}
-
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'VerticalSlit',
-  nocturnalDilate: true,
-  nightGlow: 0.58,
-  moodTint: Object.freeze([0.7, 0.4, 1.0]),
-});
-
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.114, 0, 0.133], max: [-0.057, 0.057, 0.171] }, center: [-0.0855, 0.0285, 0.152], facing: [0, 0, 1], voxelSize: 0.019, pupilShape: 'VerticalSlit', irisHex: '#b366ff', eyelidHex: '#191a21', nocturnal: true },
-  { side: 'R', bone: 'head', bounds: { min: [0.076, 0, 0.133], max: [0.133, 0.057, 0.171] }, center: [0.1045, 0.0285, 0.152], facing: [0, 0, 1], voxelSize: 0.019, pupilShape: 'VerticalSlit', irisHex: '#b366ff', eyelidHex: '#191a21', nocturnal: true },
-]);
-
-const MOTION_PROFILE = Object.freeze({
+export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'canid',
   intelligenceTier: 'Medium',
   attackStyle: 'feline_pounce_rake',
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'prowl',
-  strideHz: 1.54,
-  breathHz: 0.38,
-  breath: 0.014,
-  sway: 0.062,
-  lateral: 0.028,
-  counter: 0.055,
-  tailLag: 0.68,
-  curiosity: 0.16,
-  windup: 0.30,
-  strike: 0.16,
-  recovery: 0.48,
+  hearing: 'cat',
+  strideHz: 1.58,
+  breathHz: 0.40,
+  breath: 0.002,
+  sway: 0.056,
+  lateral: 0.024,
+  counter: 0.052,
+  tailLag: 0.66,
+  crestLag: 0.18,
+  curiosity: 0.22,
+  windup: 0.26,
+  strike: 0.14,
+  recovery: 0.34,
 });
 
-function makePalette() {
-  return {
-    peltObsidian: paint('fur', 0x191a21),
-    peltDusk: paint('fur', 0x26263a),
-    peltSlate: paint('fur', 0x3b3d54),
-    rosetteViolet: paint('fur', 0x56398f),
-    silver: paint('metal', 0xc8d3e0),
-    silverDark: paint('metal', 0x6f7c8e),
-    eyeViolet: paint('glaze', 0xb366ff),
-    amethyst: paint('glaze', 0x9b5de5),
-    leather: paint('silk', 0x3e291c),
-    leatherDark: paint('silk', 0x261810),
-    clawIvory: paint('ashlar', 0xe8e2d5),
-    pawPad: paint('ashlar', 0x231e2a),
-    oralGumHex: 0x5c2430,
-    oralPalateHex: 0x451822,
-    oralTongueHex: 0x8f3648,
-  };
-}
+export const MOTION_FIT = null;
 
-function makeBodyProfile() {
-  // Strictly ascending Z tuples: [z, centreY, rx, ry]
-  return axialProfile([
-    [-28, 36.0, 6.2, 6.4],
-    [-18, 38.5, 9.6, 8.8],
-    [-5, 36.5, 8.4, 8.2],
-    [8, 37.5, 10.6, 10.2],
-    [20, 38.5, 9.4, 9.2],
-    [27, 43.0, 6.6, 6.8],
-    [34, 46.5, 6.2, 6.2],
-    [39, 46.0, 6.4, 6.0],
-    [44, 44.0, 4.4, 4.6],
-    [48, 43.0, 3.2, 3.4],
-  ]);
-}
+const SADDLE_SEAT = Object.freeze({ y: 0.86, z: -0.05, parentBoneId: 'torso' });
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
-  const sx = Math.floor(Math.min(x0, x1));
-  const ex = Math.ceil(Math.max(x0, x1));
-  const sy = Math.floor(Math.min(y0, y1));
-  const ey = Math.ceil(Math.max(y0, y1));
-  const sz = Math.floor(Math.min(z0, z1));
-  const ez = Math.ceil(Math.max(z0, z1));
-  for (let x = sx; x <= ex; x++) {
-    for (let y = sy; y <= ey; y++) {
-      for (let z = sz; z <= ez; z++) {
-        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+const PANTHER_LIMITS = Object.freeze({
+  ...DEFAULT_MEGAFAUNA_LIMITS,
+  head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.46, 0.46], rz: [-0.18, 0.18], bend: 0.58 }),
+  tail: jointLimits('tail', false, { rx: [-0.42, 0.48], ry: [-0.58, 0.58], rz: [-0.26, 0.26], bend: 0.68 }),
+});
+
+// Deterministic bilateral flank rosette clusters for velvety shadow coat
+const GHOST_ROSETTES = Object.freeze([
+  [-15, 29],
+  [-11, 25],
+  [-6, 28],
+  [2, 26],
+  [8, 30],
+  [13, 25],
+  [16, 29],
+]);
+
+const T = Object.freeze({
+  peltLit: makeTone('fur', 0x3b3d60, 0.02),
+  peltMain: makeTone('fur', 0x22233b, 0.02),
+  peltShade: makeTone('fur', 0x161726, 0.018),
+  peltBelly: makeTone('fur', 0x2e3148, 0.018),
+  peltDorsal: makeTone('fur', 0x1a1a2d, 0.018),
+  rosetteViolet: makeTone('fur', 0x3e2d62, 0.02),
+  whiskerSlate: makeTone('fur', 0x454a68, 0.018),
+  earInner: makeTone('fur', 0x4c3658, 0.018),
+  leatherMain: makeTone('fur', 0x312334, 0.02),
+  leatherDark: makeTone('fur', 0x201622, 0.018),
+  plumSilkLit: makeTone('silk', 0x763b96, 0.02),
+  plumSilkMain: makeTone('silk', 0x562870, 0.02),
+  plumSilkDark: makeTone('silk', 0x3c1b52, 0.02),
+  silverTrim: makeTone('metal', 0xc6d0de, 0.018),
+  ironDark: makeTone('metal', 0x4a5364, 0.02),
+  brassBright: makeTone('metal', 0xe2c474, 0.018),
+  brassMain: makeTone('metal', 0xb8964c, 0.02),
+  clawIvory: makeTone('ashlar', 0xe4dfd4, 0.016),
+  fangIvory: makeTone('ashlar', 0xf0ebe0, 0.014),
+  amethystGem: makeTone('ashlar', 0xa66cf2, 0.016),
+  pawPad: makeTone('plaster', 0x1c1724, 0.014),
+  nosePad: makeTone('plaster', 0x1e1826, 0.012),
+});
+
+const shadePantherBase = makeSegmentedShader({
+  lit: T.peltLit,
+  main: T.peltMain,
+  shade: T.peltShade,
+  belly: T.peltBelly,
+  dorsal: T.peltDorsal,
+  dorsalHalfW: 1.6,
+  bellyThreshold: -0.46,
+  litThreshold: 0.36,
+  shadeThreshold: -0.22,
+  mat: 'fur',
+});
+
+const shadePantherCoat = (x, y, z, nx = 0, ny = 0, nz = 0) => {
+  if (Math.abs(x) >= 4.2 && y >= 22 && y <= 33 && z >= -18 && z <= 18) {
+    for (let i = 0; i < GHOST_ROSETTES.length; i += 1) {
+      const [rz, ry] = GHOST_ROSETTES[i];
+      const d = Math.hypot((z - rz) * 0.92, (y - ry) * 1.05);
+      if (d >= 1.15 && d <= 2.25) {
+        return { color: T.rosetteViolet(x, y, z), mat: 'fur' };
       }
     }
   }
-}
+  return shadePantherBase(x, y, z, nx, ny, nz);
+};
 
-function makeLimits() {
-  return {
-    pelvis: jointLimits('pelvis', true, { rx: [-0.30, 0.34], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
-    torso: jointLimits('torso', false, { rx: [-0.30, 0.34], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
-    neck: jointLimits('neck', false, { rx: [-0.50, 0.95], ry: [-0.55, 0.55], rz: [-0.28, 0.28] }),
-    head: jointLimits('head', false, { rx: [-0.45, 0.70], ry: [-0.55, 0.55], rz: [-0.26, 0.26] }),
-    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.54], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
-    tail_0: jointLimits('tail_0', false, { rx: [-0.65, 0.75], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
-    tail_1: jointLimits('tail_1', false, { rx: [-0.65, 0.65], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
-    tail_2: jointLimits('tail_2', false, { rx: [-0.65, 0.65], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
-    tail_3: jointLimits('tail_3', false, { rx: [-0.65, 0.65], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
-    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-    leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.20], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-    leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-    leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.95, 0.95], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.05, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
-    leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.60, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  };
-}
+export function buildNightshadePantherRig(id = ASSET_ID, ctx = {}) {
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
 
-function makeMotionFit() {
-  const vs = VOXEL_SIZE;
-  return {
-    version: 1,
-    preset: 'canid',
-    contacts: [
-      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-    ],
-    anchors: [
-      { id: 'saddle_rider_primary', bone: 'torso', at: [0, 11 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'muzzle', bone: 'head', at: [0, -3 * vs, 14 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-    ],
-  };
-}
+  return buildMegafaunaRig({
+    id,
+    voxelSizeMeters: vs,
+    archetype: 'quadruped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: PANTHER_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    saddleSeat: SADDLE_SEAT,
+    sculpt(part) {
+      // 1. TORSO: Sleek obsidian-indigo feline body, plum-silk saddlecloth, silver-brass riding saddle & grounded paws
+      part('torso', 'root', [0, 27, 0], [-14, 0, -24], [14, 42, 24], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 26.8, z: -20.2, rx: 4.5, ry: 4.4, rz: 2.8, p: 2.0 },
+            { x: 0, y: 27.6, z: -16.6, rx: 7.5, ry: 7.0, rz: 5.2, p: 2.2 },
+            { x: 0, y: 26.8, z: -4.8, rx: 6.5, ry: 6.2, rz: 6.6, p: 2.25 },
+            { x: 0, y: 28.2, z: 6.2, rx: 7.6, ry: 7.2, rz: 6.6, p: 2.25 },
+            { x: 0, y: 29.0, z: 14.0, rx: 7.9, ry: 7.4, rz: 5.4, p: 2.2 },
+            { x: 0, y: 28.6, z: 18.8, rx: 5.0, ry: 5.0, rz: 3.4, p: 2.0 },
+          ],
+          shadePantherCoat,
+          'fur',
+        );
 
-function smooth01(v) {
-  const c = Math.max(0, Math.min(1, v));
-  return c * c * (3 - 2 * c);
-}
+        // Muscular sleek panther shoulder blades & crouching haunches
+        for (const s of [-1, 1]) {
+          h.ellipsoid(s * 6.0, 27.8, 12.6, 3.0, 4.3, 4.4, shadePantherCoat, 'fur');
+          h.ellipsoid(s * 5.8, 27.2, -14.8, 3.0, 4.5, 4.7, shadePantherCoat, 'fur');
+        }
 
-function toJointMap(joints) {
-  if (!Array.isArray(joints)) return joints;
-  const map = Object.create(null);
-  for (const j of joints) map[j.name] = j;
-  return map;
-}
+        // Royal plum-silk draped saddlecloth hugging flanks snugly with silver-brass border
+        for (let z = -9; z <= 5; z += 1) {
+          const isEdge = z === -9 || z === 5;
+          for (let x = -6; x <= 6; x += 1) {
+            const isRim = isEdge || Math.abs(x) === 6;
+            h.point(x, 33, z, isRim ? T.brassBright : T.plumSilkLit, isRim ? 'brass' : 'silk');
+            h.point(x, 32, z, T.plumSilkMain, 'silk');
+          }
+          for (const s of [-1, 1]) {
+            // Solidly backed inner lining (x = s*5..s*7) transitioning flush onto wider ribcage
+            for (let y = 26; y <= 32; y += 1) {
+              const isHem = y === 26 || isEdge;
+              h.point(s * 6, y, z, T.plumSilkDark, 'silk');
+              h.point(s * 7, y, z, isHem ? T.silverTrim : (y < 28 ? T.plumSilkDark : T.plumSilkMain), isHem ? 'iron' : 'silk');
+              if (y === 28 && (z === -5 || z === 1)) {
+                h.point(s * 7, y, z, T.brassBright, 'brass');
+              }
+            }
+          }
+        }
+        // Subtle crupper strap anchoring saddle cleanly over haunches
+        h.box(-1, 32, -15, 1, 34, -9, T.leatherDark, 'fur');
+        h.box(-1, 34, -14, 1, 34, -12, T.silverTrim, 'iron');
 
-function applyPantherPoseOverlay(jmap, t, clip, params) {
-  const a = String(clip || 'idle').toLowerCase();
-  const isAttack = a === 'attack' || a === 'attack_bite' || a === 'attack_pounce' ||
-    a === 'attack_claw_l' || a === 'attack_claw_r' || a === 'attack_tail_sweep';
-  if (!isAttack && a !== 'roar' && a !== 'graze' && a !== 'prowl' && a !== 'sleep') return;
+        // Molded dark-plum riding saddle seat (`y = 33..35` -> saddleSeat y = 0.86m)
+        h.box(-5, 33, -6, 5, 34, 4, T.leatherMain, 'fur');
+        // Raised sculpted rear cantle with silver-brass crescent rim & amethyst gem
+        h.box(-4, 35, -7, 4, 36, -6, T.leatherDark, 'fur');
+        h.box(-3, 37, -7, 3, 37, -6, T.silverTrim, 'iron');
+        h.box(-1, 37, -7, 1, 38, -6, T.amethystGem, 'ashlar');
+        // Raised front pommel arch with brass horn cap
+        h.box(-4, 35, 4, 4, 36, 5, T.leatherDark, 'fur');
+        h.box(-2, 37, 4, 2, 37, 5, T.brassBright, 'brass');
 
-  const touched = new Set();
-  const touch = (k) => {
-    const j = jmap[k];
-    if (j) touched.add(j);
-    return j;
-  };
+        // Cinch girth straps wrapping snugly around panther ribcage + tucked flank stirrups
+        for (let x = -6; x <= 6; x += 1) {
+          h.point(x, 21, -2, T.leatherDark, 'fur');
+          h.point(x, 21, -1, T.leatherMain, 'fur');
+          h.point(x, 22, -2, T.leatherDark, 'fur');
+          h.point(x, 22, -1, T.leatherMain, 'fur');
+        }
+        for (const s of [-1, 1]) {
+          h.box(s * 6, 22, -2, s * 7, 32, -1, T.leatherDark, 'fur');
+          h.point(s * 8, 25, -2, T.brassBright, 'brass');
+          h.point(s * 8, 25, -1, T.brassBright, 'brass');
+          // Leather stirrup strap & tucked brass-rimmed stirrup sitting neatly above belly line
+          h.box(s * 7, 23, -3, s * 8, 32, -3, T.leatherMain, 'fur');
+          h.box(s * 8, 22, -4, s * 8, 24, -2, T.brassMain, 'brass');
+          h.point(s * 8, 23, -3, T.ironDark, 'iron');
+        }
 
-  if (isAttack) {
-    const rawElapsed = Math.max(0, params?.attackElapsed ?? params?.actionElapsed ?? t);
-    const cycle = MOTION_PROFILE.windup + MOTION_PROFILE.strike + MOTION_PROFILE.recovery;
-    const e = rawElapsed % cycle;
-    // t = 0: coiled crouch; t = 0.4: full forward lunge + claw swipe + jaw snap; t = 0.75: follow-through recovery
-    const coil = smooth01(1 - e / 0.28);
-    const strike = smooth01((e - 0.16) / 0.18) * (1 - smooth01((e - 0.44) / 0.24));
-    const follow = smooth01((e - 0.42) / 0.20) * (1 - smooth01((e - 0.68) / 0.26));
-    const swipeSide = a === 'attack_claw_l' ? -1 : 1;
+        // Curved chest harness breastplate + crescent silver-brass brooch
+        for (const s of [-1, 1]) {
+          h.box(s * 6, 30, 4, s * 7, 32, 11, T.leatherMain, 'fur');
+          h.box(s * 5, 29, 11, s * 7, 31, 16, T.leatherDark, 'fur');
+          h.box(s * 3, 28, 15, s * 6, 30, 18, T.leatherDark, 'fur');
+        }
+        h.box(-3, 27, 17, 3, 30, 19, T.silverTrim, 'iron');
+        h.box(-2, 28, 19, 2, 29, 20, T.brassBright, 'brass');
+        h.point(0, 28, 20, T.amethystGem, 'ashlar');
 
-    const pelvis = touch('pelvis');
-    if (pelvis) {
-      pelvis.position.y = pelvis.pivotLocal.y - 0.055 * coil + 0.075 * strike - 0.015 * follow;
-      pelvis.position.z = pelvis.pivotLocal.z - 0.05 * coil + 0.18 * strike + 0.05 * follow;
-      pelvis.rotation.x = 0.14 * coil - 0.24 * strike + 0.08 * follow;
-      pelvis.rotation.y = swipeSide * (0.14 * coil - 0.18 * strike + 0.10 * follow);
-    }
-    const torso = touch('torso');
-    if (torso) {
-      torso.rotation.x = -0.10 * coil + 0.24 * strike - 0.06 * follow;
-      torso.rotation.y = swipeSide * (0.20 * coil - 0.30 * strike + 0.14 * follow);
-      torso.rotation.z = swipeSide * (0.10 * coil - 0.16 * strike);
-    }
-    const neck = touch('neck');
-    if (neck) {
-      neck.rotation.x = -0.22 * coil + 0.48 * strike - 0.08 * follow;
-      neck.rotation.y = -swipeSide * 0.16 * strike;
-    }
-    const head = touch('head');
-    if (head) {
-      head.rotation.x = -0.12 * coil - 0.22 * strike + 0.08 * follow;
-      head.rotation.y = -swipeSide * 0.12 * strike;
-    }
-    const jaw = touch('jaw');
-    if (jaw) {
-      jaw.rotation.x = 0.12 * coil + 0.52 * strike + 0.08 * follow;
-    }
-    const lead = swipeSide > 0 ? 'FR' : 'FL';
-    const brace = swipeSide > 0 ? 'FL' : 'FR';
-    const leadU = touch(`leg_${lead}_upper`);
-    const leadL = touch(`leg_${lead}_lower`);
-    const braceU = touch(`leg_${brace}_upper`);
-    const blU = touch('leg_BL_upper');
-    const brU = touch('leg_BR_upper');
-    if (leadU) {
-      leadU.rotation.x = -0.22 * coil - 0.88 * strike + 0.30 * follow;
-      leadU.rotation.z = -swipeSide * 0.18 * strike;
-    }
-    if (leadL) {
-      leadL.rotation.x = 0.55 * coil + 0.92 * strike + 0.20 * follow;
-    }
-    if (braceU) {
-      braceU.rotation.x = 0.24 * coil + 0.48 * strike - 0.12 * follow;
-    }
-    if (blU) blU.rotation.x = -0.18 * coil + 0.56 * strike + 0.10 * follow;
-    if (brU) brU.rotation.x = -0.18 * coil + 0.56 * strike + 0.10 * follow;
+        // Four sleek muscular digitigrade feline legs grounded flush at y = 0..3
+        const legs = [
+          { x: -5.4, z: 12.6, hipY: 24.4, kneeY: 12.2, ankleY: 5.0, kneeZOff: 0.8, ankleZOff: -0.3, pawZOff: 1.5, rHip: [3.2, 3.6], rKnee: [2.4, 2.6], front: true },
+          { x: 5.4, z: 12.6, hipY: 24.4, kneeY: 12.2, ankleY: 5.0, kneeZOff: 0.8, ankleZOff: -0.3, pawZOff: 1.5, rHip: [3.2, 3.6], rKnee: [2.4, 2.6], front: true },
+          { x: -5.4, z: -14.2, hipY: 24.8, kneeY: 12.8, ankleY: 5.4, kneeZOff: -2.8, ankleZOff: -1.6, pawZOff: 0.0, rHip: [3.5, 4.0], rKnee: [2.4, 2.6], front: false },
+          { x: 5.4, z: -14.2, hipY: 24.8, kneeY: 12.8, ankleY: 5.4, kneeZOff: -2.8, ankleZOff: -1.6, pawZOff: 0.0, rHip: [3.5, 4.0], rKnee: [2.4, 2.6], front: false },
+        ];
+        for (const lg of legs) {
+          h.sculptBeastLeg({
+            xHip: lg.x,
+            zHip: lg.z,
+            hipY: lg.hipY,
+            kneeY: lg.kneeY,
+            ankleY: lg.ankleY,
+            kneeZOff: lg.kneeZOff,
+            ankleZOff: lg.ankleZOff,
+            pawZOff: lg.pawZOff,
+            rHip: lg.rHip,
+            rKnee: lg.rKnee,
+            rLower: [2.0, 2.2],
+            rAnkle: [1.9, 2.1],
+            padH: 3,
+            padRx: 2.5,
+            padRz: 3.1,
+            footStyle: 'paw',
+            coatShade: shadePantherCoat,
+            padShade: T.pawPad,
+            clawShade: null,
+            coatMat: 'fur',
+            padMat: 'eyelid_skin',
+            clawMat: 'ashlar',
+          });
+          // Three sleek 6-connected feline toe knuckles + ivory claws flush at y = 0..1
+          const pz = Math.round(lg.z + lg.pawZOff);
+          const lx = Math.round(lg.x);
+          for (const dx of [-1, 0, 1]) {
+            const cz = pz + (dx === 0 ? 3 : 2);
+            h.point(lx + dx, 1, cz, T.peltMain, 'fur');
+            h.point(lx + dx, 0, cz, T.pawPad, 'eyelid_skin');
+            h.point(lx + dx, 0, cz + 1, T.clawIvory, 'ashlar');
+            h.point(lx + dx, 1, cz + 1, T.clawIvory, 'ashlar');
+          }
+          // Subtle leather & brass shin guards on riding panther forelegs
+          if (lg.front) {
+            const bz = Math.round(lg.z + lg.kneeZOff + 0.8);
+            h.box(lx - 2, 7, bz - 1, lx + 2, 11, bz + 1, T.leatherMain, 'fur');
+            h.box(lx - 2, 9, bz + 1, lx + 2, 9, bz + 1, T.brassBright, 'brass');
+          }
+        }
+      });
 
-    for (let i = 0; i < 4; i++) {
-      const tj = touch(`tail_${i}`);
-      if (!tj) continue;
-      tj.rotation.y += swipeSide * (-0.24 * coil + 0.42 * strike - 0.22 * follow) * (0.7 + i * 0.2);
-      tj.rotation.x += 0.22 * strike;
-    }
-  } else if (a === 'prowl') {
-    const neck = touch('neck');
-    const head = touch('head');
-    if (neck) neck.rotation.x += 0.22;
-    if (head) head.rotation.x -= 0.14;
-  } else if (a === 'roar') {
-    const snap = Math.max(0, Math.sin(t * 5.8));
-    const neck = touch('neck');
-    const jaw = touch('jaw');
-    if (neck) neck.rotation.x -= 0.18 * snap;
-    if (jaw) jaw.rotation.x = 0.48 * snap;
-  } else if (a === 'sleep') {
-    const neck = touch('neck');
-    const head = touch('head');
-    if (neck) neck.rotation.x += 0.40;
-    if (head) head.rotation.x += 0.20;
-  }
+      // 2. HEAD: Sleek prowler neck (>= 10v torso overlap), scout collar, broad skull & Style A bright emerald eyes
+      part('head', 'torso', [...HEAD_PIVOT], [-10, 20, 6], [10, 48, 42], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 29.8, z: 9.0, rx: 6.2, ry: 6.0, rz: 4.8, p: 2.2 },
+            { x: 0, y: 32.8, z: 15.8, rx: 5.4, ry: 5.4, rz: 4.8, p: 2.2 },
+            { x: 0, y: 35.6, z: 22.8, rx: 5.0, ry: 4.8, rz: 4.6, p: 2.2 },
+          ],
+          shadePantherCoat,
+          'fur',
+        );
 
-  for (const j of touched) commitJoint(j);
-}
+        // Ornate scout leather & silver-brass neck collar + amethyst throat pendant
+        h.sculptChain(
+          [
+            { x: 0, y: 33.4, z: 19.2, rx: 6.0, ry: 5.8, rz: 1.8, p: 2.1 },
+          ],
+          (x, y, z) => (
+            y >= 34 && y <= 36 && Math.abs(x) >= 4
+              ? { color: T.silverTrim(x, y, z), mat: 'iron' }
+              : { color: T.leatherDark(x, y, z), mat: 'fur' }
+          ),
+          'fur',
+        );
+        h.box(-2, 28, 20, 2, 30, 21, T.brassMain, 'brass');
+        h.point(0, 29, 22, T.amethystGem, 'ashlar');
 
-function wrapPantherMotion(handle) {
-  const baseAnimate = handle.animate.bind(handle);
-  const baseBindMotion = handle.bindMotion.bind(handle);
-  handle.animate = function animatePanther(t, clip = 'idle', params) {
-    const res = baseAnimate(t, clip, params);
-    if (res === false) return false;
-    applyPantherPoseOverlay(handle.joints, t, clip, params);
-    return res;
-  };
-  handle.bindMotion = function bindPantherMotion(group, dna, instanceId) {
-    const driver = baseBindMotion(group, dna, instanceId);
-    const baseUpdate = driver.update.bind(driver);
-    const jmap = toJointMap(driver.handle.joints);
-    driver.update = function updatePanther(t, clip = 'idle', params) {
-      const res = baseUpdate(t, clip, params);
-      if (res === false) return false;
-      applyPantherPoseOverlay(jmap, t, clip, params);
-      return res;
-    };
-    return driver;
-  };
-  return handle;
-}
+        // Broad sleek panther cranium & prowler cheekbones
+        h.superEllipsoid(0, 36.8, 28.6, 6.4, 5.1, 5.4, 2.2, shadePantherCoat, 'fur');
+        h.superEllipsoid(0, 36.6, 31.2, 6.3, 4.5, 4.0, 2.2, shadePantherCoat, 'fur');
 
-function _w7b_orig_buildVisual(ctx = {}) {
-  const pal = makePalette();
-  const profile = makeBodyProfile();
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+        // Sleek silver-brass scout brow circlet & forehead violet crystal
+        h.box(-4, 40, 30, 4, 40, 32, T.silverTrim, 'iron');
+        h.box(-1, 40, 32, 1, 41, 33, T.amethystGem, 'ashlar');
 
-  const pantherSkin = (x, y, z, v, u) => {
-    // Subtle dark-violet shadow rosettes across midnight-indigo flanks
-    if (z >= -24 && z <= 22 && v > -0.25 && Math.abs(u) > 0.38) {
-      const rx = ((x * 3 + z * 5) & 15);
-      const ry = ((y * 5 - z * 3) & 15);
-      if (rx < 3 && ry < 3) return pal.rosetteViolet(x, y, z);
-    }
-    if (v > 0.45) return pal.peltObsidian(x, y, z);
-    if (v < -0.45) return pal.peltSlate(x, y, z);
-    return ((x + y + z) & 3) === 0 ? pal.peltDusk(x, y, z) : pal.peltObsidian(x, y, z);
-  };
+        // Broad rounded-tip alert feline panther ears (distinctly big-cat proportions)
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 4.2, y: 40.2, z: 26.8, rx: 1.8, ry: 2.0, rz: 1.6, p: 2.0 },
+              { x: s * 4.9, y: 43.0, z: 26.6, rx: 1.4, ry: 1.6, rz: 1.25, p: 2.0 },
+            ],
+            (x, y, z) => (
+              z >= 27.2 && y <= 43.0 ? { color: T.earInner(x, y, z), mat: 'fur' }
+                : { color: T.peltDorsal(x, y, z), mat: 'fur' }
+            ),
+            'fur',
+          );
+        }
 
-  const jawHinge = [0, 42, 36];
-  const mouth = oralSculpt(profile, {
-    hinge: jawHinge,
-    lip: z => 43.2 - (z - 36) * 0.14,
-    tip: 48,
-    baleen: false,
-    skin: pantherSkin,
-    gum: pal.oralGumHex,
-    palate: pal.oralPalateHex,
-    tongue: pal.oralTongueHex,
-  });
+        // Low sculpted feline muzzle, whisker pads, dark nose & ivory fangs
+        h.superEllipsoid(0, 33.2, 35.4, 3.6, 2.5, 3.4, 2.25, (x, y, z, nx, ny, nz) => {
+          if (z >= 35.6 && y <= 34 && Math.abs(x) >= 1.2) return { color: T.whiskerSlate(x, y, z), mat: 'fur' };
+          return shadePantherCoat(x, y, z, nx, ny, nz);
+        }, 'fur');
+        h.box(-1, 33, 38, 1, 34, 39, T.nosePad, 'eyelid_skin');
+        h.superEllipsoid(0, 30.8, 34.4, 2.5, 1.7, 3.2, 2.2, T.peltShade, 'fur');
+        for (const s of [-1, 1]) {
+          h.box(s * 2, 30, 36, s * 2, 32, 36, T.fangIvory, 'ashlar');
+        }
 
-  const limits = makeLimits();
-  const motionFit = makeMotionFit();
+        // Style A bright emerald-gold vertical-slit eyes (`eye_cornea` ID 30) placed last
+        h.placeForwardEyePair(EYE_CFG);
+        // Round protruding outer eyelid corners naturally back into the panther temples
+        for (const s of [-1, 1]) {
+          h.clearBox(s * 6, 35, 35, s * 7, 38, 35);
+          h.point(s * 6, 37, 34, T.peltMain, 'fur');
+          h.point(s * 6, 36, 34, T.peltMain, 'fur');
+        }
+      });
 
-  const r = rig(
-    ASSET_ID,
-    VOXEL_SIZE,
-    'quadruped',
-    { ...ctx, lodLevel },
-    {
-      lodStep: 2,
-      oral: mouth.meta,
-      limits,
-      motionFit,
-      motionProfile: MOTION_PROFILE,
-      availableActions: AVAILABLE_ACTIONS,
+      // 3. TAIL: Long sinuous balancing panther tail curving gracefully low-to-high
+      part('tail', 'torso', [0, 26, -16], [-6, 12, -52], [6, 32, -14], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 26.8, z: -15.2, rx: 2.5, ry: 2.4, rz: 2.6, p: 2.1 },
+            { x: 0, y: 22.8, z: -23.6, rx: 2.2, ry: 2.2, rz: 2.4, p: 2.1 },
+            { x: 0, y: 17.6, z: -32.8, rx: 2.0, ry: 2.0, rz: 2.2, p: 2.0 },
+            { x: 0, y: 15.8, z: -41.4, rx: 1.9, ry: 1.9, rz: 2.1, p: 2.0 },
+            { x: 0, y: 20.4, z: -47.4, rx: 1.85, ry: 1.85, rz: 2.0, p: 2.0 },
+            { x: 0, y: 26.2, z: -49.2, rx: 1.65, ry: 1.75, rz: 1.75, p: 2.0 },
+          ],
+          (x, y, z, nx, ny, nz, t) => {
+            if (t > 0.84) return { color: T.peltDorsal(x, y, z), mat: 'fur' };
+            if (Math.sin(z * 0.6) > 0.65 && t > 0.15) return { color: T.rosetteViolet(x, y, z), mat: 'fur' };
+            return shadePantherBase(x, y, z, nx, ny, nz);
+          },
+          'fur',
+        );
+      });
     },
-  );
-
-  // sculptor() automatically registers virtual root at [0, 0, 0]
-  const part = sculptor({ bone: r.bone });
-
-  // 1. Pelvis (muscular feline haunches & rear scout-saddle crupper strap)
-  const pelvisPlug = loftSocketPlug(profile, 0, 1, 0.22, 2);
-  const PANTHER_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.48, 0.14, 31);
-  const PANTHER_LANDMARKS = [
-    { mirror: true, x: 7.2, y: 40.0, z: -16, rx: 5.5, ry: 6.5, rz: 9.0, weight: 0.85 },
-    { mirror: false, x: 0, y: 46.5, z: -12, rx: 3.5, ry: 2.5, rz: 10.0, weight: 0.42 },
-    { mirror: true, x: 7.6, y: 40.0, z: 12, rx: 5.8, ry: 6.8, rz: 8.5, weight: 0.90 },
-    { mirror: false, x: 0, y: 47.0, z: 14, rx: 3.8, ry: 2.8, rz: 8.5, weight: 0.50 },
-    { mirror: false, x: 0, y: 31.5, z: 14, rx: 5.0, ry: 4.0, rz: 7.0, weight: 0.55 },
-  ];
-  part('pelvis', 'root', [0, 37, -16], [-13, 25, -30], [13, 51, pelvisPlug.to + 2], ({ point, loft }) => {
-    loftAnatomical(point, profile, -28, 0, pantherSkin, { relief: PANTHER_RELIEF, landmarks: PANTHER_LANDMARKS, maxReliefPad: 2.0 });
-    pelvisPlug.draw(loft, pal.peltObsidian);
-    // Supple leather crupper strap with silver buckle over croup
-    box(point, -2, 46, -21, 2, 48, -4, pal.leather);
-    box(point, -2, 47, -18, 2, 49, -15, pal.silver);
   });
-
-  // 2. Torso (lithe barrel, lightweight leather scout saddle, silver-trimmed chest harness)
-  const torsoBackPlug = loftSocketPlug(profile, -1, -1, 0.22, 2);
-  const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 37, 0], [-14, 24, torsoBackPlug.from - 2], [14, 54, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
-    loftAnatomical(point, profile, -1, 20, pantherSkin, { relief: PANTHER_RELIEF, landmarks: PANTHER_LANDMARKS, maxReliefPad: 2.0 });
-    torsoBackPlug.draw(loft, pal.peltObsidian);
-    torsoFrontPlug.draw(loft, pal.peltObsidian);
-    // Lightweight soft-leather scout saddle & silver-trimmed low cantle/pommel
-    box(point, -7, 45, -6, 7, 48, 8, pal.leather);
-    box(point, -6, 48, -7, 6, 51, -4, pal.leatherDark);
-    box(point, -5, 49, -7, 5, 51, -5, pal.silver);
-    box(point, -2, 50, -7, 2, 52, -5, pal.amethyst);
-    box(point, -5, 48, 6, 5, 50, 8, pal.silver);
-    // Silver-buckled leather girth & chest breastplate crescent
-    for (const side of [-1, 1]) {
-      rod([[side * 10, 44, 2, 0.9], [side * 9.5, 29, 2, 0.9]], pal.leather);
-      box(point, side * 10, 36, 1, side * 11, 39, 3, pal.silver);
-      rod([[side * 9.5, 44, 10, 0.9], [side * 7.5, 38, 20, 0.9]], pal.leather);
-    }
-    // Silver crescent chest guard with luminous amethyst brooch
-    box(point, -6, 35, 19, 6, 41, 21, pal.silver);
-    box(point, -2, 36, 21, 2, 40, 22, pal.amethyst);
-  });
-
-  // 3. Neck (sleek feline neck + silver-trimmed scout collar)
-  const neckBackPlug = loftSocketPlug(profile, 20, -1, 0.22, 2);
-  const neckFrontPlug = loftSocketPlug(profile, 34, 1, 0.22, 2);
-  part('neck', 'torso', [0, 40, 20], [-11, 30, neckBackPlug.from - 2], [11, 56, neckFrontPlug.to + 2], ({ point, loft }) => {
-    loftAnatomical(point, profile, 20, 34, pantherSkin, { relief: PANTHER_RELIEF, maxReliefPad: 1.5 });
-    neckBackPlug.draw(loft, pal.peltObsidian);
-    neckFrontPlug.draw(loft, pal.peltObsidian);
-    // Sleek leather & silver scout collar
-    box(point, -7, 38, 25, 7, 48, 28, pal.leather);
-    box(point, -7, 39, 26, 7, 47, 27, pal.silver);
-    box(point, -2, 36, 27, 2, 39, 29, pal.amethyst);
-  });
-
-  // 4. Head (broad feline skull, OralSculpt upper mouth, luminous violet eyes, ears & upper fangs)
-  const headPlug = loftSocketPlug(profile, 34, -1, 0.20, 2);
-  sculptMatBone(r, 'head', 'neck', [0, 46, 34], [-9, 38, headPlug.from - 2], [9, 58, 50], ops => {
-    const { point, clear, rod, loft } = ops;
-    const isOralHex = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
-    loft(profile, 34, 48, (x, y, z, v, u, depth) => {
-      const c = mouth.upper(x, y, z, v, u, depth);
-      if (c == null) return null;
-      if (isOralHex(c) && (Math.abs(u) >= 0.72 || z >= 46)) return pantherSkin(x, y, z, v, u);
-      return c;
-    });
-    headPlug.draw(loft, pal.peltObsidian);
-    mouth.dentition(ops, true);
-    // Silver scout brow circlet & forehead amethyst jewel
-    box(point, -4, 51, 38, 4, 52, 41, pal.silver);
-    box(point, -1, 51, 41, 1, 53, 42, pal.amethyst);
-    // Pointed feline ears, luminous violet eyes & curved ivory upper canine fangs
-    for (const side of [-1, 1]) {
-      rod([[side * 4.2, 50.5, 36, 1.8], [side * 5.2, 56.5, 35, 0.9]], pal.peltObsidian);
-      box(point, side * 4, 52, 36, side * 5, 55, 37, pal.peltSlate);
-      // Option B micro-recessed luminous violet predator eyes with vertical slit & eyelid shutter
-      for (let bx = 4; bx <= 6; bx++) {
-        for (let by = 46; by <= 48; by++) {
-          clear(side * bx, by, 43);
-          clear(side * bx, by, 44);
-          point(side * bx, by, 40, 0x100c18);
-          const col = bx === 5 ? (by === 48 ? 0xf0e0ff : 0x140d20) : pal.eyeViolet(side * bx, by, 42);
-          point(side * bx, by, 41, col, 'eye_cornea');
-          point(side * bx, by, 42, col, 'eye_cornea');
-        }
-      }
-      for (let bx = 4; bx <= 6; bx++) {
-        for (let by = 49; by <= 50; by++) {
-          point(side * bx, by, 41, pal.peltObsidian(side * bx, by, 41), 'eyelid_skin');
-          point(side * bx, by, 42, pal.peltObsidian(side * bx, by, 42), 'eyelid_skin');
-          point(side * bx, by, 43, pal.peltObsidian(side * bx, by, 43), 'eyelid_skin');
-        }
-      }
-      // Prominent ivory upper saber fangs
-      rod([[side * 2.5, 42, 46, 0.9], [side * 2.5, 39, 46.5, 0.6]], pal.clawIvory);
-    }
-    // Interior sealed throat back-wall strictly inside skull contour (y = 40..44, z = 36..37)
-    for (let tx = -2; tx <= 2; tx++) {
-      for (let ty = 40; ty <= 44; ty++) {
-        point(tx, ty, 36, mouth.meta.throat);
-        point(tx, ty, 37, mouth.meta.throat);
-      }
-    }
-    // Interior vaulted palate ceiling strictly inside closed muzzle (z = 43..45)
-    for (let pz = 43; pz <= 45; pz++) {
-      clear(0, 42, pz);
-      clear(0, 43, pz);
-      clear(0, 44, pz);
-      point(0, 45, pz, pal.oralPalateHex);
-      clear(-1, 42, pz);
-      clear(1, 42, pz);
-      clear(-1, 43, pz);
-      clear(1, 43, pz);
-      point(-1, 44, pz, pal.oralPalateHex);
-      point(1, 44, pz, pal.oralPalateHex);
-    }
-    // Dark feline nose tip
-    box(point, -1, 43, 48, 1, 44, 49, pal.pawPad);
-  });
-
-  // 5. Jaw (OralSculpt lower jaw + lower feline fangs & solid chin for LOD1 robustness)
-  sculptMatBone(r, 'jaw', 'head', jawHinge, [-7, 36, 35], [7, 46, 49], ops => {
-    const { point, clear, rod, loft } = ops;
-    const isOralHex = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
-    loft(profile, jawHinge[2], 48, (x, y, z, v, u, depth) => {
-      if (y < 43.2 - (z - 36) * 0.14 && (Math.abs(u) >= 0.68 || z >= 47)) return pantherSkin(x, y, z, v, u);
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c == null) return null;
-      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return pantherSkin(x, y, z, v, u);
-      return c;
-    });
-    mouth.dentition(ops, false);
-    // Solid lower mandible chin & paired ivory lower canine fangs (guarantees non-empty LOD1)
-    box(point, -3, 38, 38, 3, 40, 46, pal.peltObsidian);
-    // Concave interior tongue trough strictly inside solid obsidian chin & lip walls
-    for (let tz = 40; tz <= 44; tz++) {
-      for (let tx = -1; tx <= 1; tx++) {
-        clear(tx, 41, tz);
-        clear(tx, 42, tz);
-        clear(tx, 43, tz);
-        clear(tx, 44, tz);
-      }
-      point(-3, 41, tz, pal.peltObsidian(-3, 41, tz));
-      point(3, 41, tz, pal.peltObsidian(3, 41, tz));
-      point(-3, 42, tz, pal.peltObsidian(-3, 42, tz));
-      point(3, 42, tz, pal.peltObsidian(3, 42, tz));
-      point(0, 40, tz, pal.oralTongueHex);
-      point(-1, 41, tz, pal.oralTongueHex);
-      point(1, 41, tz, pal.oralTongueHex);
-      point(-2, 43, tz, pal.oralTongueHex);
-      point(2, 43, tz, pal.oralTongueHex);
-    }
-    for (const side of [-1, 1]) {
-      rod([[side * 2.2, 40, 45, 0.8], [side * 2.2, 42.5, 45.5, 0.5]], pal.clawIvory);
-    }
-  });
-
-  // 6. Long S-Curved 4-Segment Balancing Panther Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
-  part('tail_0', 'pelvis', [0, 38, -27], [-5, 29, -39], [5, 42, -24], ({ point }) => {
-    sweepTransportTube(point, [{ x: 0, y: 38, z: -27, rx: 2.8, ryTop: 2.7, ryBot: 2.5 }, { x: 0, y: 35.5, z: -31.5, rx: 2.5, ryTop: 2.5, ryBot: 2.3 }, { x: 0, y: 33, z: -36, rx: 2.4, ryTop: 2.3, ryBot: 2.1 }], pal.peltObsidian, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
-  });
-
-  part('tail_1', 'tail_0', [0, 33, -36], [-5, 21, -49], [5, 36, -34], ({ point }) => {
-    sweepTransportTube(point, [{ x: 0, y: 33, z: -36, rx: 2.4, ryTop: 2.3, ryBot: 2.1 }, { x: 0, y: 28.5, z: -41, rx: 2.2, ryTop: 2.2, ryBot: 2.0 }, { x: 0, y: 24, z: -46, rx: 2.1, ryTop: 2.1, ryBot: 1.9 }], pal.peltDusk, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
-  });
-
-  part('tail_2', 'tail_1', [0, 24, -46], [-5, 19, -59], [5, 28, -44], ({ point }) => {
-    sweepTransportTube(point, [{ x: 0, y: 24, z: -46, rx: 2.1, ryTop: 2.1, ryBot: 1.9 }, { x: 0, y: 23, z: -51, rx: 2.0, ryTop: 2.0, ryBot: 1.8 }, { x: 0, y: 22, z: -56, rx: 1.9, ryTop: 1.9, ryBot: 1.7 }], pal.peltObsidian, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
-  });
-
-  part('tail_3', 'tail_2', [0, 22, -56], [-5, 20, -68], [5, 30, -54], ({ point }) => {
-    sweepTransportTube(point, [{ x: 0, y: 22, z: -56, rx: 1.9, ryTop: 1.9, ryBot: 1.7 }, { x: 0, y: 24.5, z: -60.5, rx: 1.8, ryTop: 1.8, ryBot: 1.6 }, { x: 0, y: 27, z: -65, rx: 1.6, ryTop: 1.6, ryBot: 1.4 }], pal.rosetteViolet, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
-  });
-
-  // 7. Four Articulated 3-Segment Digitigrade Feline Legs (paws strictly flush at y = 0 on LOD0 & LOD1)
-  // Using even paw pivot Y = 6 and lo[1] = 0 ensures anchor[1] = 6 (even), so y = 0..1 maps to exact world y = 0 on both LOD0 & LOD1.
-  const legs = [
-    { key: 'FL', parent: 'torso', side: -1, hip: [-8, 34, 14], knee: [-8, 19, 12], ankle: [-8, 6, 15], footZ: 16 },
-    { key: 'FR', parent: 'torso', side: 1, hip: [8, 34, 14], knee: [8, 19, 12], ankle: [8, 6, 15], footZ: 16 },
-    { key: 'BL', parent: 'pelvis', side: -1, hip: [-8, 35, -18], knee: [-8, 18, -24], ankle: [-8, 6, -21], footZ: -20 },
-    { key: 'BR', parent: 'pelvis', side: 1, hip: [8, 35, -18], knee: [8, 18, -24], ankle: [8, 6, -21], footZ: -20 },
-  ];
-
-  for (const leg of legs) {
-    const [hx, hy, hz] = leg.hip;
-    const [kx, ky, kz] = leg.knee;
-    const [ax, ay, az] = leg.ankle;
-
-    part(
-      `leg_${leg.key}_upper`,
-      leg.parent,
-      leg.hip,
-      [hx - 6, ky - 4, Math.min(hz, kz) - 6],
-      [hx + 6, hy + 6, Math.max(hz, kz) + 6],
-      ({ point, rod }) => {
-        rod([[hx, hy, hz, 3.8], [kx, ky, kz, 2.7]], pal.peltObsidian);
-        // Silver-trimmed leather bracer guard on forelimbs
-        if (leg.key === 'FL' || leg.key === 'FR') {
-          box(point, kx - 2, ky + 2, kz + 1, kx + 2, ky + 7, kz + 3, pal.leather);
-          box(point, kx - 2, ky + 4, kz + 3, kx + 2, ky + 5, kz + 3, pal.silver);
-        }
-      },
-    );
-
-    part(
-      `leg_${leg.key}_lower`,
-      `leg_${leg.key}_upper`,
-      leg.knee,
-      [kx - 5, ay - 3, Math.min(kz, az) - 5],
-      [kx + 5, ky + 4, Math.max(kz, az) + 5],
-      ({ rod }) => {
-        rod([[kx, ky, kz, 2.6], [ax, ay, az, 2.1]], pal.peltDusk);
-      },
-    );
-
-    part(
-      `leg_${leg.key}_paw`,
-      `leg_${leg.key}_lower`,
-      leg.ankle,
-      [ax - 5, 0, Math.min(az, leg.footZ) - 5],
-      [ax + 5, ay + 4, Math.max(az, leg.footZ) + 5],
-      ({ point, rod }) => {
-        rod([[ax, ay, az, 2.1], [ax, 3, leg.footZ, 2.6]], pal.peltObsidian);
-        // Silent plush feline paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
-        box(point, ax - 3, 0, leg.footZ - 2, ax + 3, 2, leg.footZ + 3, pal.peltObsidian);
-        box(point, ax - 2, 0, leg.footZ - 1, ax + 2, 1, leg.footZ + 2, pal.pawPad);
-        // Retractable ivory claws along front toes
-        for (const cx of [-2, 0, 2]) {
-          box(point, ax + cx, 0, leg.footZ + 3, ax + cx, 1, leg.footZ + 4, pal.clawIvory);
-        }
-      },
-    );
-  }
-
-  const handle = r.complete();
-  handle.groundOffsetY = 0;
-  return wrapPantherMotion(handle);
 }
 
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.26, y: 0.0, z: -1.24 }),
+  max: Object.freeze({ x: 0.26, y: 1.13, z: 0.96 }),
+});
+
+export function buildVisual(ctx = {}) {
+  return buildNightshadePantherRig(ASSET_ID, ctx);
 }
 
-function _w7b_orig_build(ctx = {}) {
-  return buildVisual(ctx);
+export function build(ctx = {}) {
+  return buildNightshadePantherRig(ASSET_ID, ctx);
 }
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
+const BASE_ENTRY = buildMegafaunaEntry({
   id: ASSET_ID,
   packId: PACK_ID,
-  name: '夜影黑豹',
-  nameEn: 'Nightshade Saddled Shadow Panther',
+  name: NAME_ZH,
+  nameEn: NAME_EN,
+  lore: LORE_ZH,
   category: 'creature',
   rigCategory: 'quadruped',
-  sculptArchetype: 'shadow_panther',
-  defaultPolityId: 'concord_emerald_bough',
-  voxelSizeMeters: VOXEL_SIZE,
-  lore: '通体乌黑泛幽蓝暗纹的敏捷骑乘大豹，背缚轻量化软皮斥候鞍与银扣胸甲，肉垫落地无声适合林地夜行。',
-  tags: Object.freeze(['pets', 'mount', 'creature', 'shadow_panther', 'feline_mount', 'night_scout']),
-  combatStats: Object.freeze({ level: 5, maxHp: 58, ac: 16, speed: 11.6 }),
+  vs: VOXEL_SIZE,
+  bounds: DEFAULT_BOUNDS,
+  materialKeys: MATERIAL_KEYS,
   availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
-  motionFit: makeMotionFit(),
+  motionFit: MOTION_FIT,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  saddleSeat: SADDLE_SEAT,
+  tags: ['pets', 'mount', 'creature', 'shadow_panther', 'feline_mount', 'night_scout'],
   buildVisual,
-  createInstance,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  itemId: ITEM_ID,
+  sculptArchetype: 'shadow_panther',
+  defaultPolityId: 'concord_emerald_bough',
+  combatStats: Object.freeze({ level: 5, maxHp: 58, ac: 16, speed: 11.6 }),
+  createInstance: BASE_ENTRY.createInstance,
   build,
 });
 
+export function createInstance(ctx = {}) {
+  return BASE_ENTRY.createInstance(ctx);
+}
+
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

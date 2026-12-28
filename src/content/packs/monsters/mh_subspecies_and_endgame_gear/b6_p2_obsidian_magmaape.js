@@ -1,285 +1,160 @@
 /**
  * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/b6_p2_obsidian_magmaape.js
- * Session 5 Phase 2 - Wave P2F46 Seat neon03:
- * `c8_end_obsidian_magmaape` (packId: `pack_c8_mh_subspecies_and_endgame_gear`)
- * 黑曜熔拳猿 / Obsidian Magma-Fist Ape (SS-Tier Endgame Subspecies).
+ * Wave-CR-02 clean rebuild using `megafaunaBeastRigKit.js` (`0.030m/v`).
  *
- * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
- * - Volcanic caldera apex gorilla subspecies lofted continuously via `axialProfile`
- *   + `sculptor` + `loftSocketPlug` with broad hunched charcoal-furred barrel chest,
- *   crimson-red muscular pectoral hide, cooled obsidian dorsal hump plates, and
- *   blazing magma shoulder plumes.
- * - Colossal articulated arms (`arm_{L,R}_upper -> arm_{L,R}_lower -> fist_{L,R}`)
- *   heavily sheathed in jagged cooled obsidian gauntlets cracked with incandescent
- *   crimson-orange magma seams and glowing knuckle spikes.
- * - Roaring fanged volcanic ape skull carved via `oralSculpt` (`oral: mouth.meta`),
- *   heavy obsidian brow crest, glowing gold eyes, alert ears (`ear_L`, `ear_R`),
- *   and sturdy grounded bipedal legs (`leg_{L,R}_{upper,lower}` + `foot_{L,R}`)
- *   strictly grounded at `y = 0` (`groundOffsetY = 0`) with `motionFit` (`humanoid`).
+ * Asset: `c8_end_obsidian_magmaape` (黑曜熔拳猿 / Obsidian Magma-Fist Ape)
+ * Colossal bipedal volcanic obsidian gorilla boss (~1.95m tall x 1.86m wide x 1.56m deep):
+ * - Towering hunched basalt-obsidian armored torso & sculpted pauldrons (`stone`/`ashlar`)
+ *   riven by crisp blazing orange-gold magma seams (`emissive_rune` ID 18).
+ * - Fierce horned volcanic brow framing **Style B blazing molten-gold `eye_luminous`
+ *   (ID 33)** eyes in crisp `eyelid_skin` (ID 31) sockets, decoupled from body magma runes!
+ * - Huge hulking magma-knuckled arms (`arm_L/R_upper`, `arm_L/R_lower`, `fist_L/R`)
+ *   in menacing gorilla posture and thick pillar legs grounded solidly at `y = 0..4`.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "ogre_troll",
-  archetype: "heavy_biped",
-  intelligenceTier: "Low",
-  dignityTier: "WildPredator",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#443830",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.35,
-      eyeGlowHex: "#ffa62b",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.196,
-        0,
-        0.252
-      ],
-      "max": [
-        -0.112,
-        0.056,
-        0.308
-      ]
-    },
-    "center": [
-      -0.154,
-      0.028,
-      0.28
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.028,
-    "pupilShape": "Round",
-    "irisHex": "#facc15",
-    "eyelidHex": "#292524",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.14,
-        0,
-        0.252
-      ],
-      "max": [
-        0.224,
-        0.056,
-        0.308
-      ]
-    },
-    "center": [
-      0.182,
-      0.028,
-      0.28
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.028,
-    "pupilShape": "Round",
-    "irisHex": "#facc15",
-    "eyelidHex": "#292524",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+  buildMegafaunaEntry,
+  buildMegafaunaRig,
+  computeForwardEyeSockets,
+  createMegafaunaExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/megafaunaBeastRigKit.js';
 
 export const ASSET_ID = 'c8_end_obsidian_magmaape';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c8_mh_subspecies_and_endgame_gear';
-const VOXEL_SIZE = 0.028; // 28mm per voxel (SS-tier colossal volcanic ape ~1.8m tall, ~1.9m wide)
+export const VOXEL_SIZE = 0.03;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
 
-/* ============================================================================
- * 1. Volcanic Charcoal Fur, Crimson Chest, Cooled Obsidian & Magma Fissure Palettes
- * ========================================================================== */
-
-const FUR_CHARCOAL = paint('fur', 0x27272a);
-const FUR_DARK_ASH = paint('fur', 0x18181b);
-const FUR_SLATE_HIGH = paint('fur', 0x3f3f46);
-const CHEST_CRIMSON = paint('fur', 0x7f1d1d);
-const CHEST_DEEP_RED = paint('fur', 0x450a0a);
-
-const OBSIDIAN_CORE = paint('ashlar', 0x09090b);
-const OBSIDIAN_MID = paint('ashlar', 0x18181b);
-const OBSIDIAN_EDGE = paint('ashlar', 0x52525b);
-
-const MAGMA_DEEP = 0xdc2626;
-const MAGMA_ORANGE = 0xea580c;
-const MAGMA_BRIGHT = 0xf97316;
-const MAGMA_GOLD = 0xfacc15;
-const MAGMA_CORE = 0xfef08a;
-
-const EYE_GOLD = 0xfacc15;
-const EYE_PUPIL = 0x09090b;
-const FANG_GOLD_IVORY = 0xfef08a;
-
-const ORAL_GUM = 0x881337;
-const ORAL_PALATE = 0x9f1239;
-const ORAL_TONGUE = 0xbe123c;
-
-/* ============================================================================
- * 2. SS-Tier Magma-Fist Ape Motion Profile, Humanoid Fit & Actions
- * ========================================================================== */
-
-
-function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const point = (x, y, z, color, mat) => {
-      const rx = Math.round(x) - a;
-      const ry = Math.round(y) - b;
-      const rz = Math.round(z) - c;
-      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
-      else g.set(rx, ry, rz, color);
-    };
-    const clear = (x, y, z) => {
-      const rx = Math.round(x) - a;
-      const ry = Math.round(y) - b;
-      const rz = Math.round(z) - c;
-      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
-      else g.set(rx, ry, rz, 0);
-    };
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
-    );
-    function loft(profile, start, end, shade) {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
-          }
-        }
-      }
-    }
-    draw({ point, clear, rod, loft, g });
-  });
-}
-
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'Round',
-  nocturnalDilate: false,
-  nightGlow: 0.48,
-  moodTint: Object.freeze([0.98, 0.80, 0.08]),
-});
-
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.196, 0, 0.252], max: [-0.112, 0.056, 0.308] }, center: [-0.154, 0.028, 0.28], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Round', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.14, 0, 0.252], max: [0.224, 0.056, 0.308] }, center: [0.182, 0.028, 0.28], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Round', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: false },
+const MATERIAL_KEYS = Object.freeze([
+  'stone',
+  'ashlar',
+  'fur',
+  'emissive_rune',
+  'eye_luminous',
+  'eyelid_skin',
+  'skin_living',
 ]);
 
-export const MOTION_PROFILE = Object.freeze({
-  anatomicalPreset: 'humanoid',
-  intelligenceTier: 'High',
-  attackStyle: 'bear_maul',
-  emergentActions: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
-  eyeProfile: EYE_PROFILE,
-  archetype: 'colossal_boss',
-  idle: 'guard',
-  strideHz: 1.18,
-  sway: 0.056,
-  stanceRoll: 0.032,
-  bob: 0.022,
-  headBob: 0.03,
-  jawOpen: 0.56,
-  breathHz: 0.5,
-  breath: 0.016,
-  windup: 0.42,
-  strike: 0.16,
-  recovery: 0.46,
+const PAL = Object.freeze({
+  obsidianDark: 0x1b1a22,
+  obsidianMid: 0x343242,
+  obsidianRim: 0x67657d,
+  basaltLit: 0x4f4d61,
+  basaltMain: 0x2c2a36,
+  basaltShade: 0x17161e,
+  furCharcoal: 0x282730,
+  furSlate: 0x3f3e4b,
+  furShadow: 0x18171e,
+  chestCrimson: 0x84241b,
+  chestDeep: 0x4e1410,
+  magmaRed: 0xd92c1e,
+  magmaOrange: 0xf97316,
+  magmaGold: 0xfde047,
+  fangIvory: 0xf6e6b8,
+  fangBase: 0xcab486,
+  mouthDark: 0x261214,
+  tongueMuted: 0x9c2c2c,
+  irisHex: 0xffc824,
+  glintHex: 0xfff8c2,
+  lidHex: 0x28222a,
+  browHex: 0x18151b,
 });
+
+const TONES = Object.freeze({
+  obsDark: makeTone('ashlar', PAL.obsidianDark, 0.015),
+  obsMid: makeTone('ashlar', PAL.obsidianMid, 0.016),
+  obsRim: makeTone('ashlar', PAL.obsidianRim, 0.015),
+  basaltLit: makeTone('ashlar', PAL.basaltLit, 0.015),
+  basaltMain: makeTone('ashlar', PAL.basaltMain, 0.016),
+  basaltShade: makeTone('ashlar', PAL.basaltShade, 0.014),
+  furCharcoal: makeTone('fur', PAL.furCharcoal, 0.016),
+  furSlate: makeTone('fur', PAL.furSlate, 0.016),
+  furShadow: makeTone('fur', PAL.furShadow, 0.014),
+  chestCrimson: makeTone('plaster', PAL.chestCrimson, 0.015),
+  chestDeep: makeTone('plaster', PAL.chestDeep, 0.014),
+  magmaRed: makeTone('ashlar', PAL.magmaRed, 0.012),
+  magmaOrange: makeTone('ashlar', PAL.magmaOrange, 0.014),
+  magmaGold: makeTone('ashlar', PAL.magmaGold, 0.010),
+  fangIvory: makeTone('ashlar', PAL.fangIvory, 0.010),
+  fangBase: makeTone('ashlar', PAL.fangBase, 0.010),
+  mouthDark: makeTone('plaster', PAL.mouthDark, 0.008),
+  tongueMuted: makeTone('plaster', PAL.tongueMuted, 0.010),
+});
+
+const basaltFur = makeSegmentedShader({
+  lit: () => TONES.furSlate,
+  main: () => TONES.furCharcoal,
+  shade: () => TONES.furShadow,
+  litThreshold: 0.34,
+  shadeThreshold: -0.24,
+  mat: 'fur',
+});
+
+const obsidianPlate = makeSegmentedShader({
+  lit: () => TONES.obsRim,
+  main: () => TONES.obsMid,
+  shade: () => TONES.obsDark,
+  litThreshold: 0.42,
+  shadeThreshold: -0.18,
+  mat: 'ashlar',
+});
+
+const stoneArmor = makeSegmentedShader({
+  lit: () => TONES.basaltLit,
+  main: () => TONES.basaltMain,
+  shade: () => TONES.basaltShade,
+  litThreshold: 0.38,
+  shadeThreshold: -0.22,
+  mat: 'stone',
+});
+
+const crimsonChest = makeSegmentedShader({
+  lit: () => TONES.chestCrimson,
+  main: () => TONES.chestCrimson,
+  shade: () => TONES.chestDeep,
+  litThreshold: 0.25,
+  shadeThreshold: -0.35,
+  mat: 'skin_living',
+});
+
+const magmaVein = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => {
+  if (t > 0.65) return { color: TONES.magmaGold(x, y, z), mat: 'emissive_rune' };
+  if (t > 0.28) return { color: TONES.magmaOrange(x, y, z), mat: 'emissive_rune' };
+  return { color: TONES.magmaRed(x, y, z), mat: 'emissive_rune' };
+};
+
+const magmaSpire = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => {
+  if (t > 0.72) return { color: TONES.magmaGold(x, y, z), mat: 'emissive_rune' };
+  if (t > 0.42) return { color: TONES.magmaOrange(x, y, z), mat: 'emissive_rune' };
+  if (t > 0.22) return { color: TONES.obsRim(x, y, z), mat: 'ashlar' };
+  return { color: TONES.obsDark(x, y, z), mat: 'ashlar' };
+};
+
+const footShader = (x, y, z) => ({
+  color: y <= 0 ? TONES.obsDark(x, y, z) : y >= 3 ? TONES.furCharcoal(x, y, z) : TONES.obsMid(x, y, z),
+  mat: y >= 3 ? 'fur' : 'ashlar',
+});
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'ogre_troll',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'Low',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'prowl',
@@ -297,9 +172,83 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-// Broad gorilla feet pivot at y = 4 voxels, soles strictly at y = 0 (-4 * 0.028 = -0.112m)
-const SOLE_Y_M = Number((-4 * VOXEL_SIZE).toFixed(5));
-const SOLE_Z_M = Number((3 * VOXEL_SIZE).toFixed(5));
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'GlowingCore',
+  nocturnalDilate: false,
+  nightGlow: 0.9,
+  moodTint: Object.freeze([1.0, 0.78, 0.14]),
+});
+
+const HEAD_PIVOT = [0, 51, 20];
+const EYE_SPEC = Object.freeze({
+  xStartAbs: 2,
+  yEven: 50,
+  zCornea: 31,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 2,
+});
+
+// Style B luminous eyes: eye_luminous (ID 33), strictly decoupled from body emissive_rune (ID 18)
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  ...EYE_SPEC,
+  eyeStyle: 'luminous',
+  irisHex: PAL.irisHex,
+  eyelidHex: PAL.lidHex,
+  pupilShape: 'GlowingCore',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createMegafaunaExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#28222a',
+  lashHex: '#141117',
+  lipHex: '#2e1616',
+  backingHex: '#1a0c0e',
+  eyeGlow01: 0.9,
+  eyeGlowHex: '#ffc824',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'humanoid',
+  intelligenceTier: 'High',
+  attackStyle: 'bear_maul',
+  emergentActions: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  archetype: 'colossal_boss',
+  idle: 'guard',
+  strideHz: 1.18,
+  sway: 0.048,
+  stanceRoll: 0.028,
+  bob: 0.012,
+  headBob: 0.022,
+  jawOpen: 0.56,
+  breathHz: 0.5,
+  breath: 0.002,
+  windup: 0.42,
+  strike: 0.16,
+  recovery: 0.46,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const MAGMAAPE_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.2, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18], bend: 0.28 }),
+  neck: jointLimits('neck', false, { rx: [-0.32, 0.36], ry: [-0.42, 0.42], rz: [-0.2, 0.2], bend: 0.42 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.42], ry: [-0.48, 0.48], rz: [-0.22, 0.22], bend: 0.46 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.58], ry: [0, 0], rz: [0, 0] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.95], ry: [-0.4, 0.4], rz: [-0.52, 0.32] }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.95], ry: [-0.4, 0.4], rz: [-0.32, 0.52] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.72, 0.65], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.72, 0.65], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
+});
+
+const SOLE_Y_M = Number((-4 * VS).toFixed(5));
+const SOLE_Z_M = Number((2 * VS).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
 
@@ -327,598 +276,50 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([
-        0,
-        Number((-2 * VOXEL_SIZE).toFixed(5)),
-        Number((12 * VOXEL_SIZE).toFixed(5)),
-      ]),
+      at: Object.freeze([0, Number((-2 * VS).toFixed(5)), Number((11 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'magma_fist_l',
       bone: 'fist_L',
-      at: Object.freeze([
-        0,
-        Number((-5 * VOXEL_SIZE).toFixed(5)),
-        Number((3 * VOXEL_SIZE).toFixed(5)),
-      ]),
+      at: Object.freeze([0, Number((-5 * VS).toFixed(5)), Number((2 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'magma_fist_r',
       bone: 'fist_R',
-      at: Object.freeze([
-        0,
-        Number((-5 * VOXEL_SIZE).toFixed(5)),
-        Number((3 * VOXEL_SIZE).toFixed(5)),
-      ]),
+      at: Object.freeze([0, Number((-5 * VS).toFixed(5)), Number((2 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
   ]),
 });
 
-/* ============================================================================
- * 3. Continuous Hunched Gorilla-Brawler Axial Profile (Pelvis -> Chest -> Skull)
- * ========================================================================== */
-
-const BODY_PROFILE = axialProfile([
-  [-18, 25.0, 9.6, 8.2],
-  [-10, 31.2, 12.2, 10.0],
-  [0, 39.6, 15.4, 12.4],
-  [10, 47.6, 16.2, 12.0],
-  [17, 53.6, 12.0, 9.6],
-  [23, 56.8, 9.4, 8.8],
-  [30, 55.6, 7.6, 7.6],
-  [36, 54.0, 5.4, 5.4],
-]);
-
-const MOUTH_LIP = (z) => 52.4 - Math.max(0, (z - 25) * 0.08);
-
-function shadeMagmaApe(x, y, z, v, u) {
-  // Muscular volcanic crimson-red bare chest & abdominal plate
-  if (z >= -2 && z <= 18 && v < -0.1 && Math.abs(u) < 0.62) {
-    if (Math.abs(x) <= 1 && (Math.round(y) % 5 === 0)) {
-      return MAGMA_ORANGE;
-    }
-    return v < -0.5 ? CHEST_DEEP_RED(x, y, z) : CHEST_CRIMSON(x, y, z);
-  }
-  // Cooled obsidian dorsal armor ridge with glowing magma veins along back & crown
-  if (v > 0.56 && Math.abs(u) < 0.48 && z >= -14 && z <= 27) {
-    if ((Math.abs(x) + Math.round(z)) % 6 === 0 && v > 0.7) {
-      return MAGMA_BRIGHT;
-    }
-    return (z % 4 === 0) ? OBSIDIAN_EDGE(x, y, z) : OBSIDIAN_CORE(x, y, z);
-  }
-  // Darker charred muzzle and brow skin on face
-  if (z >= 24) {
-    return v > 0.2 ? OBSIDIAN_MID(x, y, z) : FUR_DARK_ASH(x, y, z);
-  }
-  // Coarse volcanic charcoal gorilla pelt with slate shoulder highlights
-  const tuft = Math.abs((Math.round(x) + Math.round(y) + Math.round(z)) % 7);
-  if (v > 0.25 && tuft === 0) {
-    return FUR_SLATE_HIGH(x, y, z);
-  }
-  return v < -0.35 ? FUR_DARK_ASH(x, y, z) : FUR_CHARCOAL(x, y, z);
-}
-
-/* ============================================================================
- * 4. Sculpt Helpers (Tapered Tubes, Obsidian Armor Plates, Magma Fists, Feet)
- * ========================================================================== */
-
-function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
-  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const cx = x0 + (x1 - x0) * t;
-    const cy = y0 + (y1 - y0) * t;
-    const cz = z0 + (z1 - z0) * t;
-    const r = r0 + (r1 - r0) * t;
-    const ir = Math.ceil(r);
-    for (let dy = -ir; dy <= ir; dy += 1) {
-      for (let dz = -ir; dz <= ir; dz += 1) {
-        for (let dx = -ir; dx <= ir; dx += 1) {
-          if (dx * dx + dy * dy + dz * dz <= r * r) {
-            const px = Math.round(cx + dx);
-            const py = Math.round(cy + dy);
-            const pz = Math.round(cz + dz);
-            const col = shadeFn(px, py, pz, t);
-            if (col != null) point(px, py, pz, col);
-          }
-        }
-      }
-    }
-  }
-}
-
-function addObsidianCragPlate(point, cx, cy, cz, rx, ry, rz, withMagmaVeins = true) {
-  for (let dy = -ry; dy <= ry; dy += 1) {
-    for (let dz = -rz; dz <= rz; dz += 1) {
-      for (let dx = -rx; dx <= rx; dx += 1) {
-        const d = (dx * dx) / (rx * rx + 0.01) + (dy * dy) / (ry * ry + 0.01) + (dz * dz) / (rz * rz + 0.01);
-        if (d <= 1.0) {
-          const px = Math.round(cx + dx);
-          const py = Math.round(cy + dy);
-          const pz = Math.round(cz + dz);
-          const isVein = withMagmaVeins && ((Math.abs(dx + dy) === rx && Math.abs(dz) <= 1) || (dy === 0 && dz === 0 && Math.abs(dx) >= rx - 1));
-          const col = isVein
-            ? MAGMA_BRIGHT
-            : dy >= ry - 1
-              ? OBSIDIAN_EDGE(px, py, pz)
-              : OBSIDIAN_CORE(px, py, pz);
-          point(px, py, pz, col);
-        }
-      }
-    }
-  }
-}
-
-function fillObsidianMagmaFist(point, fx, fy, fz, sx) {
-  // Colossal jagged cooled-obsidian gauntlet fist cracked with glowing magma veins
-  const rx = 5.6;
-  const ry = 5.2;
-  const rz = 5.8;
-  for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy += 1) {
-    for (let dz = -Math.ceil(rz); dz <= Math.ceil(rz); dz += 1) {
-      for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx += 1) {
-        const d = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) + (dz * dz) / (rz * rz);
-        if (d <= 1.0) {
-          const px = Math.round(fx + dx);
-          const py = Math.round(fy + dy);
-          const pz = Math.round(fz + dz);
-          // Branching glowing magma fissures across cooled obsidian shell
-          const fissureA = Math.abs((dx + dy * 2 - dz) % 7) === 0;
-          const fissureB = Math.abs((dy - dz * 2 + sx * dx) % 9) === 0;
-          let col;
-          if (fissureA && fissureB) {
-            col = MAGMA_CORE;
-          } else if (fissureA) {
-            col = dy < 0 ? MAGMA_DEEP : MAGMA_ORANGE;
-          } else if (fissureB) {
-            col = MAGMA_BRIGHT;
-          } else if (d > 0.84 && (px + py + pz) % 3 === 0) {
-            col = OBSIDIAN_EDGE(px, py, pz);
-          } else {
-            col = OBSIDIAN_CORE(px, py, pz);
-          }
-          point(px, py, pz, col);
-        }
-      }
-    }
-  }
-
-  // Three jagged glowing obsidian-magma knuckle spikes protruding forward/outward
-  for (const kz of [-3, 0, 3]) {
-    fillTaperedTube(
-      point,
-      fx + sx * 3.5,
-      fy + 1.5,
-      fz + kz,
-      fx + sx * 7.8,
-      fy + 4.5,
-      fz + kz + 2.2,
-      1.6,
-      0.65,
-      (x, y, z, t) => {
-        if (t > 0.72) return MAGMA_CORE;
-        if (t > 0.38) return MAGMA_GOLD;
-        return t > 0.18 ? MAGMA_BRIGHT : OBSIDIAN_CORE(x, y, z);
-      },
-    );
-  }
-}
-
-function fillApeFoot(point, footX, footZ) {
-  // Broad heavy plantigrade ape foot strictly grounded at y = 0..4
-  for (let y = 0; y <= 4; y += 1) {
-    const rx = y <= 1 ? 4.4 : y === 2 ? 4.2 : 3.4;
-    const rz = y <= 1 ? 5.6 : y === 2 ? 5.2 : 4.0;
-    for (let dz = -4; dz <= 6; dz += 1) {
-      for (let dx = -5; dx <= 5; dx += 1) {
-        const d = (dx * dx) / (rx * rx) + ((dz - 1.0) * (dz - 1.0)) / (rz * rz);
-        if (d <= 1.0) {
-          const px = footX + dx;
-          const pz = footZ + dz;
-          const col = y === 0
-            ? OBSIDIAN_CORE(px, y, pz)
-            : y === 4
-              ? FUR_CHARCOAL(px, y, pz)
-              : OBSIDIAN_MID(px, y, pz);
-          point(px, y, pz, col);
-        }
-      }
-    }
-  }
-  // 3 stout obsidian-sheathed ape toes resting cleanly on y = 0..1
-  for (const ox of [-3, 0, 3]) {
-    point(footX + ox, 1, footZ + 6, OBSIDIAN_EDGE(footX + ox, 1, footZ + 6));
-    point(footX + ox, 0, footZ + 6, OBSIDIAN_CORE(footX + ox, 0, footZ + 6));
-    point(footX + ox, 0, footZ + 7, OBSIDIAN_EDGE(footX + ox, 0, footZ + 7));
-  }
-}
-
-/* ============================================================================
- * 5. Articulated V3.2 Rig Builder (Lazy)
- * ========================================================================== */
-
-function _w7b_orig_build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 52.8, 25],
-    lip: MOUTH_LIP,
-    tip: 36,
-    skin: shadeMagmaApe,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
-
-  // Seamless socket plugs across pelvis -> torso -> neck -> head
-  const pelvisToTorsoPlug = loftSocketPlug(BODY_PROFILE, -6, 1, 0.2, 2);
-  const torsoToPelvisPlug = loftSocketPlug(BODY_PROFILE, -6, -1, 0.2, 2);
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 16, 1, 0.2, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 16, -1, 0.2, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 23, 1, 0.2, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 23, -1, 0.2, 2);
-
-  const builder = rig(ASSET_ID, VOXEL_SIZE, 'biped', ctx, {
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
-    solve(n, t, clip) {
-      const isRoar = clip === 'roar' || clip === 'special';
-      const isSlam = clip === 'attack_stomp' || clip === 'special';
-      const isSwipeL = clip === 'attack_claw_l';
-      const isSwipeR = clip === 'attack_claw_r';
-      const isBite = clip === 'attack_bite';
-      const isCharge = clip === 'attack_charge' || clip === 'run';
-
-      if (n.name === 'jaw') {
-        n.rotation.x += isRoar || isBite || isSlam
-          ? 0.64 * (0.5 + 0.5 * Math.sin(t * 6.0))
-          : 0.06 * (0.5 + 0.5 * Math.sin(t * 1.9));
-      } else if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
-        const isL = n.name.includes('_L_');
-        const phase = isL ? 0 : Math.PI;
-        if (isRoar) {
-          // Gorilla chest-beating / volcanic roar arms-raised pose
-          n.rotation.x -= 0.72 + 0.24 * Math.sin(t * 8.0 + phase);
-          n.rotation.z += (isL ? 0.35 : -0.35);
-        } else if (isSlam) {
-          n.rotation.x -= 0.95 * Math.sin(t * 5.2);
-        } else if ((isL && isSwipeL) || (!isL && isSwipeR)) {
-          n.rotation.x -= 0.85 * Math.sin(t * 6.5);
-          n.rotation.y += (isL ? -0.42 : 0.42) * Math.sin(t * 6.5);
-        } else if (isCharge) {
-          n.rotation.x += 0.45 * Math.sin(t * 5.5 + phase);
-        } else {
-          n.rotation.x += 0.09 * Math.sin(t * 2.2 + phase);
-        }
-      } else if (n.name === 'arm_L_lower' || n.name === 'arm_R_lower') {
-        const isL = n.name.includes('_L_');
-        n.rotation.x -= isRoar || isSlam ? 0.42 : 0.14;
-        n.rotation.z += (isL ? -0.06 : 0.06) * Math.sin(t * 2.4);
-      } else if (n.name === 'fist_L' || n.name === 'fist_R') {
-        n.rotation.x += isSlam ? 0.28 * Math.sin(t * 5.2) : 0.06 * Math.sin(t * 2.4);
-      } else if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * (isRoar ? -0.2 : 0.05 * Math.sin(t * 2.4));
-      }
-    },
-  });
-
-  const add = sculptor(builder);
-
-  // 1. Heavy Gorilla Pelvis (`pelvis`, z = -18..-6)
-  add('pelvis', 'root', [0, 26, -12], [-15, 16, -21], [15, 38, -2], ({ point, loft }) => {
-    loft(BODY_PROFILE, -18, -6, shadeMagmaApe);
-    pelvisToTorsoPlug.draw(loft, FUR_CHARCOAL);
-    addObsidianCragPlate(point, 0, 34, -14, 4, 3, 4, true);
-  });
-
-  // 2. Massive Barrel Chest, Crimson Pecs, Obsidian Dorsal Hump & Magma Shoulder Plumes (`torso`, z = -6..16)
-  add('torso', 'pelvis', [0, 34, -6], [-24, 24, -10], [24, 66, 21], ({ point, loft }) => {
-    loft(BODY_PROFILE, -6, 16, shadeMagmaApe);
-    torsoToPelvisPlug.draw(loft, FUR_CHARCOAL);
-    torsoToNeckPlug.draw(loft, FUR_CHARCOAL);
-
-    // Rugged cooled-obsidian dorsal plates & volcanic hump spikes
-    addObsidianCragPlate(point, 0, 48, -2, 6, 4, 5, true);
-    addObsidianCragPlate(point, 0, 56, 6, 7, 5, 5, true);
-    addObsidianCragPlate(point, 0, 60, 12, 6, 4, 4, true);
-
-    // Swept blazing magma-plume shoulder spikes erupting from trapezius
-    for (const sx of [-1, 1]) {
-      addObsidianCragPlate(point, sx * 13, 52, 9, 4, 4, 5, true);
-      fillTaperedTube(point, sx * 12, 54, 10, sx * 21, 64, 3, 2.8, 0.85, (x, y, z, t) => {
-        if (t > 0.72) return MAGMA_CORE;
-        if (t > 0.4) return MAGMA_GOLD;
-        return t > 0.15 ? MAGMA_BRIGHT : OBSIDIAN_CORE(x, y, z);
-      });
-      fillTaperedTube(point, sx * 11, 51, 5, sx * 18, 60, -2, 2.2, 0.7, (x, y, z, t) =>
-        t > 0.55 ? MAGMA_GOLD : MAGMA_ORANGE,
-      );
-    }
-  });
-
-  // 3. Thick Volcanic-Maned Gorilla Neck (`neck`, z = 16..23)
-  add('neck', 'torso', [0, 52, 16], [-16, 42, 12], [16, 66, 26], ({ point, loft }) => {
-    loft(BODY_PROFILE, 16, 23, shadeMagmaApe);
-    neckToTorsoPlug.draw(loft, FUR_CHARCOAL);
-    neckToHeadPlug.draw(loft, FUR_DARK_ASH);
-    // Volcanic obsidian nape crest with glowing magma ridge
-    addObsidianCragPlate(point, 0, 62, 19, 4, 4, 4, true);
-  });
-
-  // 4. Roaring Volcanic Ape Skull, Obsidian Sagittal Crest, Gold Eyes & Upper Fangs (`head`, z = 23..36)
-  sculptMatBone(builder, 'head', 'neck', [0, 56, 23], [-13, 46, 20], [13, 68, 39], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 23, 36, mouth.upper);
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, FUR_DARK_ASH);
-
-    // Heavy obsidian sagittal crest & volcanic brow ridge
-    addObsidianCragPlate(point, 0, 64, 27, 4, 3, 5, true);
-    for (const sx of [-1, 1]) {
-      // Protruding obsidian brow bar
-      for (let z = 29; z <= 34; z += 1) {
-        point(sx * 5, 59, z, OBSIDIAN_CORE(sx * 5, 59, z));
-        point(sx * 6, 59, z, OBSIDIAN_EDGE(sx * 6, 59, z));
-        point(sx * 4, 60, z, OBSIDIAN_CORE(sx * 4, 60, z));
-      }
-      // Option B micro-recessed blazing gold eyes under obsidian brow
-      for (let ey = 56; ey <= 58; ey += 1) {
-        for (let ex = 5; ex <= 7; ex += 1) {
-          clear(sx * ex, ey, 33);
-          clear(sx * ex, ey, 34);
-        }
-      }
-      for (let ey = 56; ey <= 57; ey += 1) {
-        for (let ex = 5; ex <= 7; ex += 1) {
-          point(sx * ex, ey, 31, 0x09090b);
-          const isPupil = ex === 6 && ey === 57;
-          const isGlint = ex === 5 && ey === 57;
-          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_GOLD;
-          point(sx * ex, ey, 32, col, 'eye_cornea');
-          point(sx * ex, ey, 33, col, 'eye_cornea');
-        }
-      }
-      for (let ex = 5; ex <= 7; ex += 1) {
-        point(sx * ex, 58, 32, 0x292524, 'eyelid_skin');
-        point(sx * ex, 58, 33, 0x292524, 'eyelid_skin');
-        point(sx * ex, 59, 33, 0x292524, 'eyelid_skin');
-        point(sx * ex, 59, 34, 0x292524, 'eyelid_skin');
-      }
-
-      // Swept magma-ember cheek tufts
-      fillTaperedTube(point, sx * 8, 54, 27, sx * 12, 53, 22, 1.8, 0.7, (x, y, z, t) =>
-        t > 0.6 ? MAGMA_BRIGHT : FUR_DARK_ASH(x, y, z),
-      );
-
-      // Heavy protruding upper gorilla fangs
-      point(sx * 3, 51, 34, FANG_GOLD_IVORY);
-      point(sx * 3, 50, 34, FANG_GOLD_IVORY);
-      point(sx * 3, 49, 34, FANG_GOLD_IVORY);
-    }
-    // Strictly interior throat bulkhead (z=29..30) & oral roof vault (z=31..33)
-    for (let z = 29; z <= 30; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 50; y <= 56; y++) point(x, y, z, mouth.meta.throat);
-      }
-    }
-    for (let z = 31; z <= 33; z++) {
-      for (let y = 52; y <= 55; y++) clear(0, y, z);
-      point(0, 56, z, ORAL_PALATE);
-      for (const sx of [-1, 1]) {
-        for (let y = 52; y <= 54; y++) clear(sx, y, z);
-        point(sx, 55, z, ORAL_PALATE);
-        clear(sx * 2, 52, z);
-        point(sx * 2, 53, z, ORAL_GUM);
-      }
-    }
-  });
-
-  // 5. Articulated Heavy Lower Mandible with Lower Fangs & Charred Chin Beard (`jaw`)
-  sculptMatBone(builder, 'jaw', 'head', [0, 52, 25], [-7, 44, 24], [7, 55, 37], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 25, 36, mouth.lower);
-    mouth.dentition({ point }, false);
-    // Strictly interior tongue trough (z=31..33, x=-2..2) enclosed by solid ape chin & lips
-    for (let z = 31; z <= 33; z++) {
-      for (let y = 51; y <= 53; y++) clear(0, y, z);
-      point(0, 50, z, ORAL_TONGUE);
-      for (const sx of [-1, 1]) {
-        for (let y = 52; y <= 53; y++) clear(sx, y, z);
-        point(sx, 51, z, ORAL_TONGUE);
-        point(sx * 2, 53, z, ORAL_GUM);
-      }
-    }
-    for (const sx of [-1, 1]) {
-      point(sx * 2, 52, 34, FANG_GOLD_IVORY);
-      point(sx * 2, 53, 34, FANG_GOLD_IVORY);
-    }
-    fillTaperedTube(point, 0, 48, 32, 0, 45, 29, 2.2, 0.9, (x, y, z, t) =>
-      t > 0.65 ? MAGMA_ORANGE : FUR_DARK_ASH(x, y, z),
-    );
-    // Resting closed front lip seal on jaw (rotates open with jaw; zero exterior pink bleed at rest)
-    for (let z = 34; z <= 36; z++) {
-      for (let x = -2; x <= 2; x++) {
-        point(x, 51, z, FUR_DARK_ASH(x, 51, z));
-        point(x, 52, z, OBSIDIAN_MID(x, 52, z));
-      }
-    }
-  });
-
-  // 6. Stout Ape Ears (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const ex = sx * 9;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [ex, 57, 26],
-      [Math.min(ex, ex + sx * 3) - 2, 54, 23],
-      [Math.max(ex, ex + sx * 3) + 2, 61, 29],
-      ({ point }) => {
-        fillTaperedTube(point, ex, 57, 26, ex + sx * 2, 58, 25, 1.8, 1.1, (x, y, z) =>
-          FUR_DARK_ASH(x, y, z),
-        );
-      },
-    );
-  }
-
-  // 7. Colossal Obsidian-Armored Gorilla Arms & Magma-Fissured Fists (`arm_{L,R}_upper/lower`, `fist_{L,R}`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const shX = sx * 16;
-    const shY = 48;
-    const shZ = 8;
-    const elX = sx * 22;
-    const elY = 30;
-    const elZ = 12;
-    const wrX = sx * 23;
-    const wrY = 14;
-    const wrZ = 18;
-    const fiX = sx * 23;
-    const fiY = 9;
-    const fiZ = 21;
-
-    // 7a. Massive muscular upper arm with cooled obsidian bicep guard
-    add(
-      `arm_${sideName}_upper`,
-      'torso',
-      [shX, shY, shZ],
-      [Math.min(shX, elX) - 7, elY - 5, Math.min(shZ, elZ) - 6],
-      [Math.max(shX, elX) + 7, shY + 6, Math.max(shZ, elZ) + 6],
-      ({ point }) => {
-        fillTaperedTube(point, shX, shY, shZ, elX, elY, elZ, 5.4, 4.6, (x, y, z) =>
-          (x * sx > Math.abs(elX) - 1 && (y + z) % 5 === 0) ? MAGMA_ORANGE : FUR_CHARCOAL(x, y, z),
-        );
-        addObsidianCragPlate(point, elX + sx * 2, (shY + elY) * 0.5, (shZ + elZ) * 0.5, 3, 5, 4, true);
-      },
-    );
-
-    // 7b. Heavily armored obsidian-magma forearm
-    add(
-      `arm_${sideName}_lower`,
-      `arm_${sideName}_upper`,
-      [elX, elY, elZ],
-      [Math.min(elX, wrX) - 7, wrY - 5, Math.min(elZ, wrZ) - 7],
-      [Math.max(elX, wrX) + 7, elY + 5, Math.max(elZ, wrZ) + 7],
-      ({ point }) => {
-        fillTaperedTube(point, elX, elY, elZ, wrX, wrY, wrZ, 4.8, 5.2, (x, y, z) => {
-          const crack = Math.abs((x + y * 2 - z) % 6) === 0;
-          if (crack) return (y < 20) ? MAGMA_BRIGHT : MAGMA_ORANGE;
-          return ((x + z) % 4 === 0) ? OBSIDIAN_EDGE(x, y, z) : OBSIDIAN_CORE(x, y, z);
-        });
-        // Jagged obsidian elbow spur with glowing core
-        fillTaperedTube(point, elX, elY, elZ - 2, elX + sx * 4, elY + 3, elZ - 7, 2.2, 0.7, (x, y, z, t) =>
-          t > 0.65 ? MAGMA_GOLD : OBSIDIAN_CORE(x, y, z),
-        );
-      },
-    );
-
-    // 7c. Colossal obsidian magma-fissured fist with glowing knuckle spikes (strictly above y = 2)
-    add(
-      `fist_${sideName}`,
-      `arm_${sideName}_lower`,
-      [wrX, wrY, wrZ],
-      [fiX - 10, 2, fiZ - 8],
-      [fiX + 10, wrY + 4, fiZ + 10],
-      ({ point }) => {
-        fillObsidianMagmaFist(point, fiX, fiY, fiZ, sx);
-      },
-    );
-  }
-
-  // 8. Sturdy Grounded Bipedal Ape Legs (`leg_{L,R}_{upper,lower}`, `foot_{L,R}`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const hipX = sx * 9;
-    const hipY = 25;
-    const hipZ = -10;
-    const kneeX = sx * 11;
-    const kneeY = 14;
-    const kneeZ = -7;
-    const footX = sx * 10;
-    const footZ = -10;
-
-    add(
-      `leg_${sideName}_upper`,
-      'pelvis',
-      [hipX, hipY, hipZ],
-      [Math.min(hipX, kneeX) - 6, kneeY - 4, Math.min(hipZ, kneeZ) - 6],
-      [Math.max(hipX, kneeX) + 6, hipY + 5, Math.max(hipZ, kneeZ) + 6],
-      ({ point }) => {
-        fillTaperedTube(point, hipX, hipY, hipZ, kneeX, kneeY, kneeZ, 4.8, 3.8, (x, y, z) =>
-          FUR_CHARCOAL(x, y, z),
-        );
-      },
-    );
-
-    add(
-      `leg_${sideName}_lower`,
-      `leg_${sideName}_upper`,
-      [kneeX, kneeY, kneeZ],
-      [Math.min(kneeX, footX) - 5, 3, Math.min(kneeZ, footZ) - 5],
-      [Math.max(kneeX, footX) + 5, kneeY + 4, Math.max(kneeZ, footZ) + 5],
-      ({ point }) => {
-        fillTaperedTube(point, kneeX, kneeY, kneeZ, footX, 4, footZ, 3.8, 3.2, (x, y, z) =>
-          z > footZ + 1 ? OBSIDIAN_MID(x, y, z) : FUR_DARK_ASH(x, y, z),
-        );
-      },
-    );
-
-    add(
-      `foot_${sideName}`,
-      `leg_${sideName}_lower`,
-      [footX, 4, footZ],
-      [footX - 6, 0, footZ - 5],
-      [footX + 6, 5, footZ + 8],
-      ({ point }) => {
-        fillApeFoot(point, footX, footZ);
-      },
-    );
-  }
-
-  const handle = builder.complete();
-  handle.groundOffsetY = 0;
-  return handle;
-}
-
-/* ============================================================================
- * 6. Lazy-Load Catalog Exports
- * ========================================================================== */
-
 export const DEFAULT_BOUNDS = Object.freeze({
-  width: 1.9,
-  height: 1.9,
-  depth: 1.65,
+  width: 1.89,
+  height: 1.95,
+  depth: 1.56,
 });
 
 export const COLLIDERS = Object.freeze([
   Object.freeze({
     type: 'box',
-    size: Object.freeze({ x: 1.8, y: 1.85, z: 1.55 }),
-    offset: Object.freeze({ x: 0, y: 0.92, z: 0.15 }),
+    size: Object.freeze({ x: 1.8, y: 1.92, z: 1.5 }),
+    offset: Object.freeze({ x: 0, y: 0.96, z: 0.08 }),
   }),
 ]);
 
 export const BUDGET = Object.freeze({
   maxVertices: 135000,
   maxTriangles: 95000,
-  maxDrawCalls: 26,
+  maxDrawCalls: 36,
 });
 
 export const ICON_RECIPE = Object.freeze({
-  cameraOffset: Object.freeze([2.3, 1.65, 2.5]),
-  targetOffset: Object.freeze([0, 0.92, 0.1]),
+  cameraOffset: Object.freeze([2.35, 1.68, 2.55]),
+  targetOffset: Object.freeze([0, 0.96, 0.08]),
   fov: 35,
 });
 
@@ -929,7 +330,7 @@ export const CREATURE_META = Object.freeze({
   threatTier: 'SS',
   weaknessDamageType: 'ice_bludgeoning',
   sizeTier: 'large_beast',
-  bodySizeM: 1.9,
+  bodySizeM: 1.95,
   rigCategory: 'biped',
   habitatMedium: 'terrestrial',
   dietType: 'omnivore',
@@ -937,11 +338,553 @@ export const CREATURE_META = Object.freeze({
   sculptMode: 'obsidian_magma_brawler',
 });
 
-function _w7b_orig_buildVisual(ctx = {}) {
-  return build(ctx);
+function sculptMagmaApeRig(ctx = {}) {
+  const vs = ctx.voxelSizeMeters ?? VS;
+  const handle = buildMegafaunaRig({
+    id: ASSET_ID,
+    voxelSizeMeters: vs,
+    archetype: 'biped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: MAGMAAPE_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    sculpt(part) {
+      // 1. Pelvis: heavy basalt-armored gorilla hips with rounded back & front overlap
+      part('pelvis', 'root', [0, 24, -10], [-16, 14, -20], [16, 36, 0], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 23, z: -15.5, rx: 8.6, ry: 7.4, rz: 4.0, p: 2.2 },
+            { x: 0, y: 25, z: -9.8, rx: 11.8, ry: 8.6, rz: 6.2, p: 2.3 },
+            { x: 0, y: 28, z: -4.2, rx: 10.6, ry: 8.0, rz: 4.0, p: 2.25 },
+          ],
+          basaltFur,
+          'fur',
+        );
+        // Sculpted rear obsidian belt plate with clean magma center line
+        h.superEllipsoid(0, 29.6, -13.6, 5.4, 3.6, 3.2, 2.35, obsidianPlate, 'ashlar');
+        h.box(-1, 29, -17, 1, 31, -16, () => TONES.magmaOrange, 'emissive_rune');
+      });
+
+      // 2. Torso: towering hunched basalt-obsidian barrel chest, crimson pecs, magma fissures & shoulder plumes
+      part('torso', 'pelvis', [0, 31, -5], [-24, 21, -14], [24, 65, 20], 'stone', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 27.5, z: -9.5, rx: 10.4, ry: 8.2, rz: 4.4, p: 2.25 },
+            { x: 0, y: 33.0, z: -2.0, rx: 13.6, ry: 11.4, rz: 7.2, p: 2.35 },
+            { x: 0, y: 40.5, z: 5.2, rx: 16.2, ry: 12.6, rz: 7.8, p: 2.4 },
+            { x: 0, y: 47.0, z: 12.2, rx: 14.0, ry: 10.4, rz: 6.4, p: 2.35 },
+            { x: 0, y: 49.0, z: 15.8, rx: 9.8, ry: 7.6, rz: 3.6, p: 2.25 },
+          ],
+          stoneArmor,
+          'stone',
+        );
+        // Sculpted crimson muscular chest core split by blazing geometric magma fissure
+        for (const s of [-1, 1]) {
+          h.superEllipsoid(s * 6.0, 39.2, 11.6, 6.2, 5.6, 4.4, 2.4, crimsonChest, 'skin_living');
+          h.superEllipsoid(s * 4.4, 31.8, 7.6, 4.4, 3.8, 4.0, 2.35, crimsonChest, 'skin_living');
+          // Blazing chest diagonal magma crack framing pectorals + lower rib fissure
+          h.sculptChain(
+            [
+              { x: s * 1.2, y: 35.8, z: 15.0, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+              { x: s * 5.8, y: 41.2, z: 14.8, rx: 0.9, ry: 0.9, rz: 0.9, p: 2.0 },
+              { x: s * 9.8, y: 46.2, z: 13.0, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+            ],
+            magmaVein,
+            'emissive_rune',
+          );
+          h.sculptChain(
+            [
+              { x: s * 1.2, y: 33.4, z: 13.2, rx: 0.95, ry: 0.95, rz: 0.95, p: 2.0 },
+              { x: s * 6.0, y: 31.8, z: 10.6, rx: 0.95, ry: 0.95, rz: 0.95, p: 2.0 },
+            ],
+            magmaVein,
+            'emissive_rune',
+          );
+          // Diagonal dorsal magma veins tying spine seam to shoulder pauldrons
+          h.sculptChain(
+            [
+              { x: s * 1.6, y: 47.2, z: -2.0, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+              { x: s * 6.8, y: 43.4, z: -4.2, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+              { x: s * 10.4, y: 39.2, z: -3.8, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+            ],
+            magmaVein,
+            'emissive_rune',
+          );
+        }
+        // Central glowing furnace sternum seam
+        h.sculptChain(
+          [
+            { x: 0, y: 30.2, z: 11.2, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+            { x: 0, y: 37.8, z: 15.2, rx: 1.35, ry: 1.35, rz: 1.2, p: 2.0 },
+            { x: 0, y: 43.2, z: 15.6, rx: 1.15, ry: 1.15, rz: 1.1, p: 2.0 },
+          ],
+          magmaVein,
+          'emissive_rune',
+        );
+
+        // Stepped obsidian dorsal hump plates riven by glowing magma seams
+        h.superEllipsoid(0, 44.5, -1.8, 7.6, 4.4, 5.2, 2.35, obsidianPlate, 'ashlar');
+        h.superEllipsoid(0, 51.8, 4.8, 8.8, 4.8, 5.4, 2.35, obsidianPlate, 'ashlar');
+        h.superEllipsoid(0, 55.6, 11.2, 7.2, 4.2, 4.6, 2.35, obsidianPlate, 'ashlar');
+        h.sculptChain(
+          [
+            { x: 0, y: 42.5, z: -6.5, rx: 1.2, ry: 1.2, rz: 1.2, p: 2.0 },
+            { x: 0, y: 50.8, z: 0.4, rx: 1.3, ry: 1.3, rz: 1.2, p: 2.0 },
+            { x: 0, y: 56.2, z: 6.4, rx: 1.3, ry: 1.3, rz: 1.2, p: 2.0 },
+            { x: 0, y: 58.6, z: 11.6, rx: 1.2, ry: 1.2, rz: 1.2, p: 2.0 },
+          ],
+          magmaVein,
+          'emissive_rune',
+        );
+
+        // Towering obsidian shoulder pauldrons & twin blazing magma-plume dorsal horns
+        for (const s of [-1, 1]) {
+          h.superEllipsoid(s * 14.0, 47.0, 8.8, 6.2, 6.4, 6.2, 2.4, obsidianPlate, 'ashlar');
+          // Glowing magma pauldron seam
+          h.sculptChain(
+            [
+              { x: s * 11.0, y: 52.0, z: 8.8, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+              { x: s * 16.5, y: 49.0, z: 9.8, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+              { x: s * 18.8, y: 45.2, z: 8.8, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+            ],
+            magmaVein,
+            'emissive_rune',
+          );
+          // Primary swept volcanic horn spire
+          h.sculptChain(
+            [
+              { x: s * 11.8, y: 51.4, z: 8.6, rx: 2.8, ry: 2.8, rz: 2.8, p: 2.2 },
+              { x: s * 16.8, y: 56.8, z: 4.8, rx: 2.1, ry: 2.1, rz: 2.1, p: 2.15 },
+              { x: s * 20.6, y: 61.6, z: 1.4, rx: 1.45, ry: 1.45, rz: 1.45, p: 2.1 },
+            ],
+            magmaSpire,
+            'ashlar',
+          );
+          // Secondary rear magma crest spike
+          h.sculptChain(
+            [
+              { x: s * 9.8, y: 50.0, z: 3.4, rx: 2.2, ry: 2.2, rz: 2.2, p: 2.2 },
+              { x: s * 14.2, y: 54.6, z: -1.4, rx: 1.45, ry: 1.45, rz: 1.45, p: 2.1 },
+            ],
+            magmaSpire,
+            'ashlar',
+          );
+        }
+      });
+
+      // 3. Neck: armored volcanic bull-neck overlapping deeply into torso and head
+      part('neck', 'torso', [0, 48, 16], [-12, 39, 9], [12, 62, 26], 'stone', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 47.0, z: 11.8, rx: 9.6, ry: 7.8, rz: 4.0, p: 2.25 },
+            { x: 0, y: 49.5, z: 17.0, rx: 8.8, ry: 7.4, rz: 4.6, p: 2.25 },
+            { x: 0, y: 51.0, z: 22.0, rx: 7.6, ry: 6.4, rz: 3.4, p: 2.2 },
+          ],
+          stoneArmor,
+          'stone',
+        );
+        h.superEllipsoid(0, 56.4, 17.2, 4.8, 3.6, 4.4, 2.35, obsidianPlate, 'ashlar');
+        h.box(-1, 58, 15, 1, 59, 19, () => TONES.magmaOrange, 'emissive_rune');
+      });
+
+      // 4. Head: fierce horned volcanic obsidian skull + Style B blazing molten-gold `eye_luminous` (ID 33)
+      part('head', 'neck', HEAD_PIVOT, [-14, 42, 11], [14, 66, 36], 'ashlar', (h) => {
+        // Deep cranial overlap into neck & torso
+        h.sculptChain(
+          [
+            { x: 0, y: 50.4, z: 15.2, rx: 7.6, ry: 6.4, rz: 3.8, p: 2.25 },
+            { x: 0, y: 51.8, z: 21.0, rx: 8.4, ry: 7.2, rz: 5.4, p: 2.35 },
+            { x: 0, y: 50.8, z: 26.8, rx: 7.2, ry: 6.2, rz: 4.4, p: 2.35 },
+            { x: 0, y: 48.6, z: 30.8, rx: 5.8, ry: 4.4, rz: 2.6, p: 2.3 },
+          ],
+          obsidianPlate,
+          'ashlar',
+        );
+        // Sculpted flared volcanic cheekbones & heavy angry brow
+        for (const s of [-1, 1]) {
+          h.superEllipsoid(s * 6.4, 49.0, 25.0, 3.2, 3.6, 3.6, 2.3, stoneArmor, 'stone');
+          // Twin curved obsidian volcanic crown horns with fiery glowing tips
+          h.sculptChain(
+            [
+              { x: s * 5.2, y: 56.2, z: 24.4, rx: 2.4, ry: 2.4, rz: 2.4, p: 2.2 },
+              { x: s * 8.6, y: 60.4, z: 21.0, rx: 1.8, ry: 1.8, rz: 1.8, p: 2.15 },
+              { x: s * 11.4, y: 63.4, z: 17.8, rx: 1.35, ry: 1.35, rz: 1.35, p: 2.1 },
+            ],
+            magmaSpire,
+            'ashlar',
+          );
+        }
+        // Heavy jagged basalt sagittal crest with blazing core line
+        h.superEllipsoid(0, 58.6, 24.6, 3.4, 3.0, 5.2, 2.35, obsidianPlate, 'ashlar');
+        h.box(0, 60, 22, 0, 61, 27, () => TONES.magmaOrange, 'emissive_rune');
+        // Heavy overhanging angry volcanic brow bar
+        h.superEllipsoid(0, 53.2, 29.0, 6.2, 1.5, 2.8, 2.4, obsidianPlate, 'ashlar');
+        // Broad ape nasal ridge + dark nostrils
+        h.box(-1, 49, 31, 1, 50, 32, () => TONES.obsRim, 'ashlar');
+        h.point(-1, 49, 32, TONES.obsDark, 'ashlar');
+        h.point(1, 49, 32, TONES.obsDark, 'ashlar');
+        // Snarling upper mouth shadow + fierce ivory volcanic fangs
+        h.box(-4, 46, 29, 4, 46, 31, () => TONES.mouthDark, 'eyelid_skin');
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 3.0, y: 47.0, z: 30.8, rx: 1.05, ry: 1.05, rz: 1.05, p: 2.0 },
+              { x: s * 3.2, y: 44.0, z: 31.4, rx: 0.78, ry: 0.85, rz: 0.78, p: 2.0 },
+            ],
+            () => TONES.fangIvory,
+            'ashlar',
+          );
+          h.point(s * 1, 46, 31, TONES.fangBase, 'ashlar');
+        }
+        // Style B blazing molten-gold `eye_luminous` (ID 33) framed in crisp `eyelid_skin` (ID 31)
+        h.placeForwardEyePair({
+          ...EYE_SPEC,
+          eyeStyle: 'luminous',
+          irisHex: PAL.irisHex,
+          glintHex: PAL.glintHex,
+          lidHex: PAL.lidHex,
+          browHex: PAL.browHex,
+        });
+      });
+
+      // 5. Jaw: articulated heavy volcanic mandible with lower fangs & magma-tipped chin beard
+      part('jaw', 'head', [0, 46, 23], [-7, 40, 21], [7, 49, 34], 'ashlar', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 45.6, z: 23.2, rx: 4.8, ry: 2.4, rz: 2.6, p: 2.25 },
+            { x: 0, y: 44.8, z: 27.2, rx: 4.4, ry: 2.2, rz: 2.8, p: 2.3 },
+            { x: 0, y: 44.6, z: 30.4, rx: 3.6, ry: 1.9, rz: 2.0, p: 2.3 },
+          ],
+          obsidianPlate,
+          'ashlar',
+        );
+        h.box(-1, 45, 25, 1, 45, 28, () => TONES.tongueMuted, 'skin_living');
+        // Ember-tipped volcanic chin spike
+        h.sculptChain(
+          [
+            { x: 0, y: 43.2, z: 29.2, rx: 2.2, ry: 1.8, rz: 2.0, p: 2.15 },
+            { x: 0, y: 41.2, z: 27.2, rx: 1.35, ry: 1.35, rz: 1.35, p: 2.1 },
+          ],
+          magmaSpire,
+          'ashlar',
+        );
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 2.4, y: 45.6, z: 30.0, rx: 0.9, ry: 0.9, rz: 0.9, p: 2.0 },
+              { x: s * 2.5, y: 47.6, z: 30.6, rx: 0.72, ry: 0.78, rz: 0.72, p: 2.0 },
+            ],
+            () => TONES.fangIvory,
+            'ashlar',
+          );
+        }
+      });
+
+      // 6. Ears (`ear_L`, `ear_R`) seated firmly inside head temples
+      for (const [sideName, sx] of [['L', -1], ['R', 1]]) {
+        const ex = sx * 8;
+        part(
+          `ear_${sideName}`,
+          'head',
+          [ex, 52, 22],
+          [Math.min(ex, ex + sx * 4) - 2, 48, 19],
+          [Math.max(ex, ex + sx * 4) + 2, 56, 26],
+          'stone',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: ex, y: 52, z: 22.4, rx: 2.0, ry: 2.4, rz: 2.0, p: 2.2 },
+                { x: ex + sx * 2.4, y: 53, z: 21.8, rx: 1.5, ry: 1.8, rz: 1.5, p: 2.15 },
+              ],
+              stoneArmor,
+              'stone',
+            );
+          },
+        );
+      }
+
+      // 7. Huge Hulking Magma-Knuckled Gorilla Arms hanging in menacing posture (`arm_L/R_*`, `fist_L/R`)
+      for (const [sideName, sx] of [['L', -1], ['R', 1]]) {
+        const shX = sx * 16;
+        const shY = 44;
+        const shZ = 8;
+        const elX = sx * 22;
+        const elY = 27;
+        const elZ = 12;
+        const wrX = sx * 23;
+        const wrY = 12;
+        const wrZ = 17;
+        const fiX = sx * 23;
+        const fiY = 8;
+        const fiZ = 20;
+
+        part(
+          `arm_${sideName}_upper`,
+          'torso',
+          [shX, shY, shZ],
+          [Math.min(shX, elX) - 7, elY - 6, shZ - 7],
+          [Math.max(shX, elX) + 7, shY + 7, elZ + 7],
+          'fur',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: shX, y: shY, z: shZ, rx: 5.6, ry: 5.8, rz: 5.6, p: 2.3 },
+                { x: (shX + elX) * 0.5, y: 35.5, z: 10.0, rx: 5.0, ry: 5.0, rz: 5.0, p: 2.3 },
+                { x: elX, y: elY, z: elZ, rx: 4.8, ry: 4.8, rz: 4.8, p: 2.3 },
+              ],
+              basaltFur,
+              'fur',
+            );
+            // Sculpted obsidian bicep plate + clean glowing fissure
+            h.superEllipsoid(elX + sx * 1.4, 34.0, 10.6, 3.6, 5.2, 4.4, 2.35, obsidianPlate, 'ashlar');
+            h.sculptChain(
+              [
+                { x: elX + sx * 3.8, y: 37.5, z: 10.4, rx: 0.9, ry: 0.9, rz: 0.9, p: 2.0 },
+                { x: elX + sx * 4.4, y: 31.8, z: 11.2, rx: 0.9, ry: 0.9, rz: 0.9, p: 2.0 },
+              ],
+              magmaVein,
+              'emissive_rune',
+            );
+          },
+        );
+
+        part(
+          `arm_${sideName}_lower`,
+          `arm_${sideName}_upper`,
+          [elX, elY, elZ],
+          [Math.min(elX, wrX) - 8, wrY - 5, elZ - 9],
+          [Math.max(elX, wrX) + 8, elY + 6, wrZ + 7],
+          'ashlar',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: elX, y: elY, z: elZ, rx: 4.8, ry: 4.8, rz: 4.8, p: 2.3 },
+                { x: (elX + wrX) * 0.5, y: 19.5, z: 14.5, rx: 5.4, ry: 5.0, rz: 5.4, p: 2.35 },
+                { x: wrX, y: wrY, z: wrZ, rx: 5.2, ry: 4.6, rz: 5.2, p: 2.35 },
+              ],
+              obsidianPlate,
+              'ashlar',
+            );
+            // Clean continuous magma lava channel running down outer forearm gauntlet
+            h.sculptChain(
+              [
+                { x: elX + sx * 3.8, y: elY - 1, z: elZ + 1.5, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+                { x: wrX + sx * 4.4, y: 20.0, z: 15.2, rx: 1.15, ry: 1.15, rz: 1.15, p: 2.0 },
+                { x: wrX + sx * 4.2, y: wrY + 1.5, z: wrZ + 1.8, rx: 1.15, ry: 1.15, rz: 1.15, p: 2.0 },
+              ],
+              magmaVein,
+              'emissive_rune',
+            );
+            // Bold glowing magma wrist cuff ring
+            h.sculptChain(
+              [
+                { x: wrX - sx * 3.8, y: wrY + 2.8, z: wrZ + 2.8, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.0 },
+                { x: wrX, y: wrY + 2.4, z: wrZ + 4.4, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+                { x: wrX + sx * 4.2, y: wrY + 2.0, z: wrZ + 1.8, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+              ],
+              magmaVein,
+              'emissive_rune',
+            );
+            // Rear volcanic elbow spur
+            h.sculptChain(
+              [
+                { x: elX, y: elY + 0.5, z: elZ - 2.4, rx: 2.4, ry: 2.2, rz: 2.2, p: 2.2 },
+                { x: elX + sx * 3.6, y: elY + 3.2, z: elZ - 6.8, rx: 1.45, ry: 1.45, rz: 1.45, p: 2.1 },
+              ],
+              magmaSpire,
+              'ashlar',
+            );
+          },
+        );
+
+        part(
+          `fist_${sideName}`,
+          `arm_${sideName}_lower`,
+          [wrX, wrY, wrZ],
+          [fiX - 10, 2, fiZ - 8],
+          [fiX + 10, wrY + 4, fiZ + 10],
+          'ashlar',
+          (h) => {
+            h.superEllipsoid(fiX, fiY, fiZ, 5.4, 5.0, 5.6, 2.35, obsidianPlate, 'ashlar');
+            // Bold blazing cross-fissures across gauntlet knuckles (zero noisy speckles!)
+            h.sculptChain(
+              [
+                { x: fiX + sx * 4.0, y: fiY + 2.8, z: fiZ - 2.4, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+                { x: fiX + sx * 4.6, y: fiY + 0.5, z: fiZ + 1.2, rx: 1.25, ry: 1.25, rz: 1.25, p: 2.0 },
+                { x: fiX + sx * 3.6, y: fiY - 2.4, z: fiZ + 3.4, rx: 1.05, ry: 1.05, rz: 1.05, p: 2.0 },
+              ],
+              magmaVein,
+              'emissive_rune',
+            );
+            h.sculptChain(
+              [
+                { x: fiX - 2.4, y: fiY + 1.0, z: fiZ + 4.4, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+                { x: fiX + 2.4, y: fiY + 0.4, z: fiZ + 4.4, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+              ],
+              magmaVein,
+              'emissive_rune',
+            );
+            // 3 thick forward/outward glowing volcanic knuckle horns
+            for (const kz of [-3, 0, 3]) {
+              h.sculptChain(
+                [
+                  { x: fiX + sx * 3.8, y: fiY + 1.2, z: fiZ + kz, rx: 1.65, ry: 1.65, rz: 1.65, p: 2.15 },
+                  { x: fiX + sx * 7.2, y: fiY + 3.4, z: fiZ + kz + 1.4, rx: 1.25, ry: 1.25, rz: 1.25, p: 2.1 },
+                ],
+                magmaSpire,
+                'ashlar',
+              );
+            }
+          },
+        );
+      }
+
+      // 8. Thick Pillar Gorilla Legs (`leg_L/R_*`, `foot_L/R`) grounded solidly at y = 0..4
+      for (const [sideName, sx] of [['L', -1], ['R', 1]]) {
+        const hipX = sx * 9;
+        const hipY = 23;
+        const hipZ = -10;
+        const kneeX = sx * 10;
+        const kneeY = 13;
+        const kneeZ = -7;
+        const footX = sx * 10;
+        const footZ = -9;
+
+        part(
+          `leg_${sideName}_upper`,
+          'pelvis',
+          [hipX, hipY, hipZ],
+          [Math.min(hipX, kneeX) - 6, kneeY - 5, hipZ - 6],
+          [Math.max(hipX, kneeX) + 6, hipY + 6, kneeZ + 6],
+          'fur',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: hipX, y: hipY + 1, z: hipZ, rx: 5.0, ry: 5.2, rz: 5.0, p: 2.3 },
+                { x: kneeX, y: kneeY, z: kneeZ, rx: 4.2, ry: 4.2, rz: 4.2, p: 2.3 },
+              ],
+              basaltFur,
+              'fur',
+            );
+          },
+        );
+
+        part(
+          `leg_${sideName}_lower`,
+          `leg_${sideName}_upper`,
+          [kneeX, kneeY, kneeZ],
+          [kneeX - 6, 3, footZ - 6],
+          [kneeX + 6, kneeY + 5, kneeZ + 6],
+          'stone',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: kneeX, y: kneeY, z: kneeZ, rx: 4.0, ry: 4.0, rz: 4.0, p: 2.3 },
+                { x: footX, y: 4.0, z: footZ, rx: 3.8, ry: 3.4, rz: 3.8, p: 2.3 },
+              ],
+              stoneArmor,
+              'stone',
+            );
+            // Volcanic obsidian shin plate
+            h.superEllipsoid(footX, 9.2, footZ + 2.8, 3.2, 4.0, 2.2, 2.35, obsidianPlate, 'ashlar');
+          },
+        );
+
+        part(
+          `foot_${sideName}`,
+          `leg_${sideName}_lower`,
+          [footX, 4, footZ],
+          [footX - 6, 0, footZ - 6],
+          [footX + 6, 6, footZ + 8],
+          'ashlar',
+          (h) => {
+            h.cylinderY(footX, 0, 4, footZ + 1.0, 4.2, 5.0, footShader, 'ashlar');
+            h.superEllipsoid(footX, 3.2, footZ + 0.6, 3.8, 2.0, 4.2, 2.3, footShader, 'ashlar');
+            // 3 heavy obsidian-sheathed ape toes resting cleanly at y = 0..1
+            for (const ox of [-3, 0, 3]) {
+              h.box(footX + ox, 0, footZ + 5, footX + ox, 1, footZ + 6, () => TONES.obsRim, 'ashlar');
+            }
+          },
+        );
+      }
+    },
+    extraAnimate(h, t, clip, actionT) {
+      const isRoar = clip === 'roar' || clip === 'special';
+      const isSlam = clip === 'attack_stomp' || clip === 'special';
+      const isSwipeL = clip === 'attack_claw_l';
+      const isSwipeR = clip === 'attack_claw_r';
+      const isBite = clip === 'attack_bite';
+      const isCharge = clip === 'attack_charge' || clip === 'run';
+
+      const jaw = h.joints.jaw;
+      if (jaw) {
+        jaw.rotation.x = isRoar || isBite || isSlam
+          ? 0.44 * (0.5 + 0.5 * Math.sin(actionT * 6.0))
+          : 0;
+        jaw.object3D?.rotation?.set?.(jaw.rotation.x, jaw.rotation.y, jaw.rotation.z);
+      }
+      for (const side of ['L', 'R']) {
+        const isL = side === 'L';
+        const phase = isL ? 0 : Math.PI;
+        const up = h.joints[`arm_${side}_upper`];
+        const lo = h.joints[`arm_${side}_lower`];
+        const fi = h.joints[`fist_${side}`];
+        const ear = h.joints[`ear_${side}`];
+        if (up) {
+          if (isRoar) {
+            up.rotation.x = -0.68 - 0.2 * Math.sin(actionT * 8.0 + phase);
+            up.rotation.z = isL ? 0.28 : -0.28;
+          } else if (isSlam) {
+            up.rotation.x = -0.85 * Math.sin(actionT * 5.2);
+          } else if ((isL && isSwipeL) || (!isL && isSwipeR)) {
+            up.rotation.x = -0.78 * Math.sin(actionT * 6.2);
+            up.rotation.y = (isL ? -0.35 : 0.35) * Math.sin(actionT * 6.2);
+          } else if (isCharge) {
+            up.rotation.x = 0.4 * Math.sin(actionT * 5.5 + phase);
+          } else {
+            up.rotation.x = 0.05 * Math.sin(t * 1.8 + phase);
+          }
+          up.object3D?.rotation?.set?.(up.rotation.x, up.rotation.y, up.rotation.z);
+        }
+        if (lo) {
+          lo.rotation.x = isRoar || isSlam ? -0.38 : -0.1;
+          lo.object3D?.rotation?.set?.(lo.rotation.x, lo.rotation.y, lo.rotation.z);
+        }
+        if (fi) {
+          fi.rotation.x = isSlam ? 0.22 * Math.sin(actionT * 5.2) : 0.04 * Math.sin(t * 1.8);
+          fi.object3D?.rotation?.set?.(fi.rotation.x, fi.rotation.y, fi.rotation.z);
+        }
+        if (ear) {
+          const s = isL ? -1 : 1;
+          ear.rotation.z = s * (isRoar ? -0.16 : 0.04 * Math.sin(t * 2.1));
+          ear.object3D?.rotation?.set?.(ear.rotation.x, ear.rotation.y, ear.rotation.z);
+        }
+      }
+    },
+  });
+  handle.groundOffsetY = 0;
+  return Object.assign(handle, {
+    availableActions: AVAILABLE_ACTIONS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+  });
 }
 
-function _w7b_orig_createInstance(config = {}) {
+export function build(ctx = {}) {
+  return sculptMagmaApeRig(ctx);
+}
+
+export function buildVisual(ctx = {}) {
+  return sculptMagmaApeRig(ctx);
+}
+
+export function createInstance(config = {}) {
   return new ArticulatedCreatureSculptBase({
     id: ASSET_ID,
     packId: PACK_ID,
@@ -953,64 +896,54 @@ function _w7b_orig_createInstance(config = {}) {
     colliders: COLLIDERS,
     config,
     buildRigFn() {
-      return build({
-        lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
-        availableActions: AVAILABLE_ACTIONS,
-        motionFit: MOTION_FIT,
-      });
+      return build({ lodLevel: 0 });
     },
     animateRigFn(handle, animState = 'idle', elapsed = 0) {
-      if (handle && typeof handle.animate === 'function') {
-        handle.animate(elapsed, animState);
-      }
+      handle?.animate?.(elapsed, animState);
     },
   });
 }
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
+const BASE_ENTRY = buildMegafaunaEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   name: '黑曜熔拳猿',
   nameEn: 'Obsidian Magma-Fist Ape',
   lore: '横行火山熔岩洞的暴烈巨猿亚种，双臂裹满冷却黑曜石与赤红岩浆，冰刃急冻脆化拳壳后猛击前臂可碎黑曜甲。',
   category: 'creature',
-  subCategory: 'endgame_subspecies_ape',
-  domain: 'monsters',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'monster',
-    'subspecies',
-    'endgame',
-    'obsidian_magmaape',
-    'magma_ape',
-    'biped',
-  ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  rigCategory: 'biped',
+  vs: VS,
   bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  budget: BUDGET,
-  iconRecipe: ICON_RECIPE,
-  creatureMeta: CREATURE_META,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  availableActions: AVAILABLE_ACTIONS,
-  createInstance,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  tags: ['monster', 'subspecies', 'endgame', 'obsidian_magmaape', 'magma_ape', 'biped'],
   buildVisual,
 });
 
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  itemId: ITEM_ID,
+  subCategory: 'endgame_subspecies_ape',
+  domain: 'monsters',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  colliders: COLLIDERS,
+  budget: BUDGET,
+  iconRecipe: ICON_RECIPE,
+  creatureMeta: CREATURE_META,
+  createInstance,
+  build,
+});
+
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

@@ -1,305 +1,126 @@
 /**
  * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/b6_p2_embermane_flamelion.js
- * Session 5 Phase 2 - Wave P2F45 Seat neon03:
- * `c8_end_embermane_flamelion` (packId: `pack_c8_mh_subspecies_and_endgame_gear`)
- * 烬鬃炎狮兽 / Embermane Flame-Crag Lion (S-Tier Endgame Subspecies).
+ * Wave CR-02 P2 rebuild of endgame volcanic apex feline:
+ * `c8_end_embermane_flamelion` (Embermane Flame-Crag Lion).
  *
- * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
- * - Volcanic caldera apex feline subspecies lofted continuously via `axialProfile`
- *   + `sculptor` + `loftSocketPlug` with crimson-black volcanic hide, charred ash
- *   underbelly, obsidian-black dorsal armor ridge with glowing magma seams, and
- *   multi-layered sweeping crimson-gold flame mane plumes wrapping neck and shoulders.
- * - Roaring fanged jaws carved via `oralSculpt` (`oral: mouth.meta`), incandescent
- *   gold eyes, swept volcanic brow crests, alert feline ears (`ear_L`, `ear_R`),
- *   and a 4-segment S-curved cinder whip tail (`tail_0 -> tail_1 -> tail_2 -> tail_3`)
- *   culminating in a blazing multi-plumed lava-flame tail brush.
- * - Muscular clawed feline limbs (`leg_{FL,FR,BL,BR}_{upper,lower}` +
- *   `foot_{FL,FR,BL,BR}`) with glowing ember hock/elbow tufts, strictly grounded at
- *   `y = 0` (`groundOffsetY = 0`) with `motionFit` (`preset: 'canid'`, FL/FR/BL/BR).
+ * Micro-voxel craft (`vs = 0.028m`, ~1.48m tall x 2.85m long):
+ * - Scorched obsidian-charcoal & burnished-bronze muscular lion body (`fur`)
+ *   paired with faceted basalt-obsidian dorsal ridge armor & pauldrons (`scale`).
+ * - Massive layered blazing crimson-orange-gold mane (`sculptChunkyMane` + swept
+ *   flame lock plumes) mounted on the `head` bone overlapping >= 14 voxels over
+ *   the `torso` shoulders so `restSeamGapMeters === 0` and `idleSeamGapMeters === 0`.
+ * - Style B `eyeStyle: 'luminous'` (`eye_luminous` ID 33 + `eyelid_skin` ID 31)
+ *   bright molten gold-white eyes strictly decoupled from body `emissive_rune`
+ *   (ID 18) dorsal magma vents and blazing flame tail plume core.
+ * - Broad scorched lion paws grounded strictly at `y = 0..2`, `rawPruned === 0`,
+ *   and 1 6-connected component per bone at LOD0 and LOD1.
  */
 
 import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
+  DEFAULT_MEGAFAUNA_LIMITS,
+  buildMegafaunaEntry,
+  buildMegafaunaRig,
+  computeForwardEyeSockets,
+  createMegafaunaExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/megafaunaBeastRigKit.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "cat_felid",
-  archetype: "digitigrade_predator",
-  intelligenceTier: "Medium",
-  dignityTier: "ApexRegal",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#4e3c2c",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.6,
-      eyeGlowHex: "#f5be32",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.175,
-        0.025,
-        0.15
-      ],
-      "max": [
-        -0.125,
-        0.075,
-        0.225
-      ]
-    },
-    "center": [
-      -0.15,
-      0.05,
-      0.1875
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.025,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#fef08a",
-    "eyelidHex": "#3b1f14",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#fef08a",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.15,
-        0.025,
-        0.15
-      ],
-      "max": [
-        0.2,
-        0.075,
-        0.225
-      ]
-    },
-    "center": [
-      0.175,
-      0.05,
-      0.1875
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.025,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#fef08a",
-    "eyelidHex": "#3b1f14",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#fef08a",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c8_end_embermane_flamelion';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c8_mh_subspecies_and_endgame_gear';
-const VOXEL_SIZE = 0.025; // 25mm per voxel (S-tier large beast ~3.1m long, ~1.45m tall)
+export const VOXEL_SIZE = 0.028;
 
-/* ============================================================================
- * 1. Volcanic Crimson-Black Hide, Charred Obsidian & Blazing Gold-Red Mane
- * ========================================================================== */
+export const NAME_ZH = '烬鬃炎狮兽';
+export const NAME_EN = 'Embermane Flame-Crag Lion';
+export const LORE_ZH = '盘踞火山灰原的烬黑燃鬃雄狮，背脊嵌有玄武岩鳞甲与熔岩裂隙，层叠赤金炎鬃如烈火冠冕覆护双肩，炽金双眸洞穿浓烟。';
 
-const HIDE_CRIMSON = paint('fur', 0x7f1d1d);
-const HIDE_SNOUT_RED = paint('fur', 0x991b1b);
-const HIDE_CHAR_CRIMSON = paint('fur', 0x450a0a);
-const BELLY_ASH = paint('fur', 0x27272a);
+export const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'scale',
+  'ashlar',
+  'stone',
+  'emissive_rune',
+  'eye_luminous',
+  'eyelid_skin',
+]);
 
-const OBSIDIAN_BACK = paint('ashlar', 0x18181b);
-const OBSIDIAN_EDGE = paint('ashlar', 0x3f3f46);
-const PAW_CHARCOAL = paint('ashlar', 0x18181b);
-const CLAW_MOLTEN_IVORY = paint('ashlar', 0xfef3c7);
-
-const MANE_EMBER_BASE = paint('fur', 0x9a3412);
-const MANE_FLAME_ORANGE = paint('fur', 0xea580c);
-const MANE_BLAZE = paint('fur', 0xf97316);
-const MANE_GOLD = 0xfacc15;
-const MANE_INCANDESCENT = 0xfef08a;
-
-const MAGMA_CRACK = 0xf97316;
-const NOSE_OBSIDIAN = paint('ashlar', 0x18181b);
-const FANG_IVORY = 0xfafaf9;
-const EYE_SOLAR_GOLD = 0xfef08a;
-const EYE_PUPIL = 0x18181b;
-
-const ORAL_GUM = 0x9f2b38;
-const ORAL_PALATE = 0xb93c46;
-const ORAL_TONGUE = 0xd94f56;
-
-/* ============================================================================
- * 2. Endgame Embermane Lion Motion Profile, Canid Fit & Actions
- * ========================================================================== */
-
-
-function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigObj.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const point = (x, y, z, color, mat) => {
-      const rx = Math.round(x) - a;
-      const ry = Math.round(y) - b;
-      const rz = Math.round(z) - c;
-      if (mat !== undefined) g.set(rx, ry, rz, color, mat);
-      else g.set(rx, ry, rz, color);
-    };
-    const clear = (x, y, z) => {
-      const rx = Math.round(x) - a;
-      const ry = Math.round(y) - b;
-      const rz = Math.round(z) - c;
-      if (typeof g.clear === 'function') g.clear(rx, ry, rz);
-      else g.set(rx, ry, rz, 0);
-    };
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
-    );
-    function loft(profile, start, end, shade) {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
-          }
-        }
-      }
-    }
-    draw({ point, clear, rod, loft, g });
-  });
-}
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'cat_felid',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Medium',
+  dignityTier: 'ApexRegal',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: true,
-  nightGlow: 0.52,
-  moodTint: Object.freeze([0.99, 0.88, 0.28]),
+  nightGlow: 0.72,
+  moodTint: Object.freeze([1.0, 0.87, 0.33]),
+  eyeMaterialKey: 'eye_luminous',
+  luminousMaterialId: 33,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+const HEAD_PIVOT = Object.freeze([0, 32, 22]);
+const EYE_CFG = Object.freeze({
+  xStartAbs: 3,
+  yEven: 38,
+  zCornea: 37,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 3,
+  eyeStyle: 'luminous',
+  irisHex: 0xffdd55,
+  glintHex: 0xfff8cc,
+  lidHex: 0x422014,
+  browHex: 0x622b18,
 });
 
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.175, 0.025, 0.15], max: [-0.125, 0.075, 0.225] }, center: [-0.15, 0.05, 0.1875], facing: [-1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#fef08a', eyelidHex: '#3b1f14', nocturnal: true },
-  { side: 'R', bone: 'head', bounds: { min: [0.15, 0.025, 0.15], max: [0.2, 0.075, 0.225] }, center: [0.175, 0.05, 0.1875], facing: [1, 0, 0], voxelSize: 0.025, pupilShape: 'VerticalSlit', irisHex: '#fef08a', eyelidHex: '#3b1f14', nocturnal: true },
-]);
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VOXEL_SIZE,
+  xStartAbs: EYE_CFG.xStartAbs,
+  yEven: EYE_CFG.yEven,
+  zCornea: EYE_CFG.zCornea,
+  widthX: EYE_CFG.widthX,
+  heightY: EYE_CFG.heightY,
+  depthZ: EYE_CFG.depthZ,
+  eyeStyle: 'luminous',
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'VerticalSlit',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
 
-export const MOTION_PROFILE = Object.freeze({
-  anatomicalPreset: 'canid',
-  intelligenceTier: 'Medium',
-  attackStyle: 'feline_pounce_rake',
-  emergentActions: Object.freeze(['doze', 'sleep', 'groom_face', 'flee_panic']),
+export const EXPRESSION_SPEC = createMegafaunaExpressionSpec({
+  vs: VOXEL_SIZE,
   eyeProfile: EYE_PROFILE,
-  archetype: 'quadruped',
-  idle: 'prowl',
-  hearing: 'cat',
-  strideHz: 1.94,
-  sway: 0.068,
-  lateral: 0.028,
-  counter: 0.062,
-  tailLag: 0.58,
-  crestLag: 0.2,
-  breathHz: 0.52,
-  breath: 0.015,
-  curiosity: 0.3,
-  windup: 0.24,
-  strike: 0.11,
-  recovery: 0.28,
+  eyelidHex: '#26140e',
+  lashHex: '#180d0a',
+  lipHex: '#331810',
+  backingHex: '#150b09',
+  eyeGlow01: 0.75,
+  eyeGlowHex: '#ffdd55',
 });
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
   'prowl',
   'backstep',
+  'attack',
   'attack_bite',
   'attack_claw_l',
   'attack_claw_r',
@@ -308,574 +129,447 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'roar',
   'special',
   'hit_flinch',
+  'stagger',
   'sleep',
   'death',
 ]);
 
-// Broad obsidian-clawed lion paws pivot at y = 3 voxels, soles strictly at y = 0 (-3 * 0.025 = -0.075m)
-const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
-const SOLE_Z_M = Number((2.5 * VOXEL_SIZE).toFixed(5));
-const UP_AXIS = Object.freeze([0, 1, 0]);
-const FWD_AXIS = Object.freeze([0, 0, 1]);
-
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'canid',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([
-        0,
-        Number((-1.5 * VOXEL_SIZE).toFixed(5)),
-        Number((15 * VOXEL_SIZE).toFixed(5)),
-      ]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'flame_mane_crown',
-      bone: 'neck',
-      at: Object.freeze([
-        0,
-        Number((17 * VOXEL_SIZE).toFixed(5)),
-        Number((2 * VOXEL_SIZE).toFixed(5)),
-      ]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'cinder_tail_brush',
-      bone: 'tail_2',
-      at: Object.freeze([
-        0,
-        Number((10 * VOXEL_SIZE).toFixed(5)),
-        Number((-22 * VOXEL_SIZE).toFixed(5)),
-      ]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-  ]),
+export const MOTION_PROFILE = Object.freeze({
+  anatomicalPreset: 'canid',
+  intelligenceTier: 'Medium',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['doze', 'sleep', 'groom_face', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  archetype: 'quadruped',
+  idle: 'prowl',
+  hearing: 'cat',
+  strideHz: 1.88,
+  sway: 0.052,
+  lateral: 0.024,
+  counter: 0.058,
+  tailLag: 0.56,
+  crestLag: 0.22,
+  breathHz: 0.48,
+  breath: 0.002,
+  curiosity: 0.28,
+  windup: 0.24,
+  strike: 0.12,
+  recovery: 0.28,
 });
 
-/* ============================================================================
- * 3. Continuous Muscular Caldera-Lion Axial Profile (Haunches -> Mane -> Muzzle)
- * ========================================================================== */
+export const MOTION_FIT = null;
 
-const BODY_PROFILE = axialProfile([
-  [-30, 28.6, 6.8, 7.2],
-  [-21, 29.6, 10.2, 9.8],
-  [-9, 29.8, 9.2, 9.2],
-  [5, 31.2, 12.2, 11.8],
-  [18, 32.8, 13.6, 13.0],
-  [28, 35.0, 12.2, 12.0],
-  [36, 37.2, 9.6, 9.2],
-  [44, 36.0, 7.2, 7.0],
-  [50, 34.8, 4.9, 4.6],
-]);
+const LION_LIMITS = Object.freeze({
+  ...DEFAULT_MEGAFAUNA_LIMITS,
+  head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.42, 0.42], rz: [-0.16, 0.16], bend: 0.56 }),
+  tail: jointLimits('tail', false, { rx: [-0.36, 0.44], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.64 }),
+});
 
-const MOUTH_LIP = (z) => 34.0 - Math.max(0, (z - 39) * 0.06);
+// Paint tones (brush style strictly separated from semantic voxel tag)
+const T = Object.freeze({
+  coatLit: makeTone('fur', 0x8b4c24, 0.022),
+  coatMain: makeTone('fur', 0x5c301b, 0.022),
+  coatShade: makeTone('fur', 0x351e16, 0.02),
+  coatBelly: makeTone('fur', 0x221817, 0.018),
+  coatDorsal: makeTone('fur', 0x271b1c, 0.02),
+  bronzeMuscle: makeTone('fur', 0xa6612a, 0.02),
+  obsidianDark: makeTone('ashlar', 0x1a1920, 0.02),
+  obsidianMid: makeTone('ashlar', 0x2d2b36, 0.022),
+  obsidianEdge: makeTone('ashlar', 0x4b4248, 0.02),
+  basaltTone: makeTone('ashlar', 0x262124, 0.02),
+  maneDeep: makeTone('fur', 0x76180f, 0.022),
+  maneCrimson: makeTone('fur', 0xab2712, 0.022),
+  maneOrange: makeTone('fur', 0xdc4a14, 0.022),
+  maneBlaze: makeTone('fur', 0xf2761c, 0.02),
+  maneAmber: makeTone('fur', 0xf9ad26, 0.018),
+  maneGoldTip: makeTone('fur', 0xffd54f, 0.016),
+  emberCore: makeTone('glaze', 0xffa629, 0.015),
+  emberHot: makeTone('glaze', 0xffe066, 0.012),
+  emberDeep: makeTone('glaze', 0xf05618, 0.016),
+  pawPad: makeTone('plaster', 0x1c1414, 0.014),
+  noseObsidian: makeTone('plaster', 0x191314, 0.012),
+  clawIvory: makeTone('ashlar', 0xe5c89e, 0.018),
+  fangIvory: makeTone('ashlar', 0xf2e4cc, 0.014),
+  earInner: makeTone('fur', 0x6f3926, 0.018),
+  muzzlePad: makeTone('fur', 0x784324, 0.018),
+});
 
-function shadeEmberLion(x, y, z, v, u) {
-  // Charred obsidian nose leather at snout tip
-  if (z >= 49 && v > 0.08 && Math.abs(x) <= 2) {
-    return NOSE_OBSIDIAN(x, y, z);
-  }
-  // Charcoal ash underbelly and chest floor
-  if (v < -0.44) {
-    return BELLY_ASH(x, y, z);
-  }
-  // Blazing crimson-gold layered flame mane collar around shoulders and neck (z = 14..35)
-  if (z >= 14 && z <= 35) {
-    if (v > 0.72 && Math.abs(u) < 0.34) {
-      return ((z + Math.abs(x)) % 4 === 0) ? MAGMA_CRACK : OBSIDIAN_BACK(x, y, z);
+const shadeLionCoat = makeSegmentedShader({
+  lit: T.coatLit,
+  main: T.coatMain,
+  shade: T.coatShade,
+  belly: T.coatBelly,
+  dorsal: T.coatDorsal,
+  dorsalHalfW: 2.2,
+  bellyThreshold: -0.48,
+  litThreshold: 0.36,
+  shadeThreshold: -0.22,
+  mat: 'fur',
+});
+
+const shadeLionFlank = (x, y, z, nx = 0, ny = 0, nz = 0) => {
+  // Subtle broad bronze shoulder & haunch highlights (zero harsh striping)
+  if (Math.abs(x) >= 6 && y >= 24 && y <= 34 && z >= -18 && z <= 18) {
+    const muscleWave = Math.sin((z * 0.42 + y * 0.25));
+    if (muscleWave > 0.78 && ny > -0.25) {
+      return { color: T.bronzeMuscle(x, y, z), mat: 'fur' };
     }
-    const streak = Math.abs((z + Math.round(y * 0.5)) % 4);
-    if (v > 0.34 && streak === 0) {
-      return MANE_GOLD;
+    if (muscleWave < -0.85 && ny < 0.25) {
+      return { color: T.coatShade(x, y, z), mat: 'fur' };
     }
-    if (v > 0.08) {
-      return streak === 1 ? MANE_BLAZE(x, y, z) : MANE_FLAME_ORANGE(x, y, z);
+  }
+  return shadeLionCoat(x, y, z, nx, ny, nz);
+};
+
+const shadeManeInner = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => {
+  const wave = Math.sin(Math.atan2(y - 33, x) * 5 + z * 0.35);
+  if (ny > 0.42 && wave > 0.1) return { color: T.maneBlaze(x, y, z), mat: 'fur' };
+  if (ny < -0.35 || t > 0.72) return { color: T.maneDeep(x, y, z), mat: 'fur' };
+  return { color: wave > 0 ? T.maneOrange(x, y, z) : T.maneCrimson(x, y, z), mat: 'fur' };
+};
+
+const shadeManeOuter = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => {
+  const crestDist = Math.hypot(x * 0.9, y - 34);
+  if (ny > 0.55 || crestDist > 12.2 || t > 0.72) {
+    return { color: t > 0.85 ? T.maneGoldTip(x, y, z) : T.maneAmber(x, y, z), mat: 'fur' };
+  }
+  if (ny > 0.1 || crestDist > 9.5) {
+    return { color: T.maneBlaze(x, y, z), mat: 'fur' };
+  }
+  if (ny < -0.45) {
+    return { color: T.maneDeep(x, y, z), mat: 'fur' };
+  }
+  return { color: T.maneOrange(x, y, z), mat: 'fur' };
+};
+
+const shadeObsidianScute = (x, y, z, nx = 0, ny = 0) => {
+  if (ny > 0.48) return { color: T.obsidianEdge(x, y, z), mat: 'scale' };
+  if (Math.abs(nx) > 0.6) return { color: T.obsidianMid(x, y, z), mat: 'scale' };
+  return { color: T.obsidianDark(x, y, z), mat: 'scale' };
+};
+
+function sculptObsidianScute(h, cx, cy, cz, rx, ry, rz, withEmberSeam = true) {
+  h.superEllipsoid(cx, cy, cz, rx, ry, rz, 2.35, shadeObsidianScute, 'scale');
+  if (withEmberSeam) {
+    const sy = Math.round(cy - 1);
+    const sz = Math.round(cz);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      h.point(cx + dx, sy, sz, dx === 0 ? T.emberHot : T.emberCore, 'emissive_rune');
     }
-    return MANE_EMBER_BASE(x, y, z);
+    h.point(cx, Math.round(cy), Math.round(cz - rz + 0.5), T.emberDeep, 'emissive_rune');
   }
-  // Obsidian-black dorsal ridge band with ember seams along spine
-  if (v > 0.58 && Math.abs(u) < 0.44 && z > -26 && z < 14) {
-    if (Math.abs(x) <= 1 && ((z + 30) % 6 === 0)) {
-      return MAGMA_CRACK;
-    }
-    return (z % 5 === 0) ? OBSIDIAN_EDGE(x, y, z) : OBSIDIAN_BACK(x, y, z);
-  }
-  // Warm crimson muzzle highlight
-  if (z >= 42 && v > -0.15) {
-    return HIDE_SNOUT_RED(x, y, z);
-  }
-  // Subtle dark charred-crimson flank tiger-striping over volcanic red coat
-  const stripe = Math.abs((z + Math.round(y * 0.25)) % 8);
-  if (Math.abs(u) > 0.46 && stripe === 0 && z > -26 && z < 14) {
-    return HIDE_CHAR_CRIMSON(x, y, z);
-  }
-  return HIDE_CRIMSON(x, y, z);
 }
 
-/* ============================================================================
- * 4. Sculpt Helpers (Tapered Tubes, Layered Flame Mane Plumes, Obsidian Ridge)
- * ========================================================================== */
+function sculptFlamePlume(h, x0, y0, z0, x1, y1, z1, r0, r1) {
+  const xm = (x0 + x1) * 0.5;
+  const ym = (y0 + y1) * 0.5 + 1.0;
+  const zm = (z0 + z1) * 0.5 - 0.5;
+  h.sculptChain(
+    [
+      { x: x0, y: y0, z: z0, rx: r0, ry: r0 * 1.05, rz: r0 * 1.15, p: 2.0 },
+      { x: xm, y: ym, z: zm, rx: (r0 + r1) * 0.56, ry: (r0 + r1) * 0.56, rz: (r0 + r1) * 0.65, p: 2.0 },
+      { x: x1, y: y1, z: z1, rx: r1, ry: r1, rz: r1 * 1.08, p: 2.0 },
+    ],
+    (x, y, z, nx, ny, nz, t) => {
+      if (t > 0.72) return { color: T.maneGoldTip(x, y, z), mat: 'fur' };
+      if (t > 0.44) return { color: T.maneAmber(x, y, z), mat: 'fur' };
+      if (t > 0.2) return { color: T.maneBlaze(x, y, z), mat: 'fur' };
+      return { color: T.maneCrimson(x, y, z), mat: 'fur' };
+    },
+    'fur',
+  );
+}
 
-function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
-  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const cx = x0 + (x1 - x0) * t;
-    const cy = y0 + (y1 - y0) * t;
-    const cz = z0 + (z1 - z0) * t;
-    const r = r0 + (r1 - r0) * t;
-    const ir = Math.ceil(r);
-    for (let dy = -ir; dy <= ir; dy += 1) {
-      for (let dz = -ir; dz <= ir; dz += 1) {
-        for (let dx = -ir; dx <= ir; dx += 1) {
-          if (dx * dx + dy * dy + dz * dz <= r * r) {
-            const px = Math.round(cx + dx);
-            const py = Math.round(cy + dy);
-            const pz = Math.round(cz + dz);
-            const col = shadeFn(px, py, pz, t);
-            if (col != null) point(px, py, pz, col);
+export function buildEmbermaneFlamelionRig(id = ASSET_ID, ctx = {}) {
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+
+  return buildMegafaunaRig({
+    id,
+    voxelSizeMeters: vs,
+    archetype: 'quadruped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: LION_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    sculpt(part) {
+      // 1. TORSO: Muscular scorched-bronze lion barrel, dorsal obsidian scutes, magma spine cracks & 4 grounded paws
+      part('torso', 'root', [0, 28, 0], [-18, 0, -28], [18, 46, 28], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 27.0, z: -24.2, rx: 5.0, ry: 5.0, rz: 3.4, p: 2.0 },
+            { x: 0, y: 28.0, z: -19.0, rx: 9.0, ry: 8.6, rz: 6.2, p: 2.2 },
+            { x: 0, y: 27.6, z: -6.0, rx: 8.1, ry: 7.9, rz: 7.6, p: 2.25 },
+            { x: 0, y: 29.0, z: 7.2, rx: 9.8, ry: 9.4, rz: 7.8, p: 2.25 },
+            { x: 0, y: 29.8, z: 16.5, rx: 10.8, ry: 10.0, rz: 7.0, p: 2.2 },
+            { x: 0, y: 29.5, z: 22.8, rx: 7.0, ry: 7.0, rz: 4.2, p: 2.0 },
+          ],
+          shadeLionFlank,
+          'fur',
+        );
+
+        // Muscular shoulder blades & haunch plates sculpted smoothly into flanks
+        for (const s of [-1, 1]) {
+          h.ellipsoid(s * 7.8, 28.6, 14.5, 4.2, 5.4, 5.6, shadeLionFlank, 'fur');
+          h.ellipsoid(s * 7.2, 27.6, -16.8, 3.8, 5.0, 5.6, shadeLionFlank, 'fur');
+          // Faceted basalt-obsidian shoulder pauldrons with thin magma fissure seam
+          h.superEllipsoid(s * 10.4, 30.8, 13.5, 2.2, 3.8, 4.2, 2.35, shadeObsidianScute, 'scale');
+          h.box(s * 11, 29, 12, s * 11, 31, 12, T.emberCore, 'emissive_rune');
+          h.box(s * 11, 30, 14, s * 11, 31, 15, T.emberDeep, 'emissive_rune');
+        }
+
+        // Scorched volcanic basalt ridge plates along spine + glowing magma dorsal cracks (body emissive_rune)
+        const scutes = [
+          { z: -18, y: 35.8, rx: 2.8, ry: 2.2, rz: 3.0 },
+          { z: -11, y: 35.2, rx: 3.0, ry: 2.3, rz: 3.2 },
+          { z: -3, y: 35.8, rx: 3.3, ry: 2.6, rz: 3.4 },
+          { z: 5, y: 37.8, rx: 3.6, ry: 2.8, rz: 3.4 },
+          { z: 12, y: 39.2, rx: 3.8, ry: 2.8, rz: 3.4 },
+        ];
+        for (let i = 0; i < scutes.length; i += 1) {
+          const sc = scutes[i];
+          sculptObsidianScute(h, 0, sc.y, sc.z, sc.rx, sc.ry, sc.rz, false);
+          if (i < scutes.length - 1) {
+            const next = scutes[i + 1];
+            const gz = Math.round((sc.z + next.z) * 0.5);
+            const gy = Math.round((sc.y + next.y) * 0.5 - 0.8);
+            h.box(-1, gy, gz - 1, 1, gy + 1, gz + 1, T.emberDeep, 'emissive_rune');
+            h.point(0, gy + 1, gz, T.emberHot, 'emissive_rune');
           }
         }
-      }
-    }
-  }
-}
+        // Subtle basalt belly keel under sternum
+        h.ellipsoid(0, 20.6, 8.5, 4.8, 2.2, 7.6, T.basaltTone, 'stone');
 
-function addFlameManeRing(point, zCenter, yCenter, rBase, plumeLen, count, sweepZ, phase = 0) {
-  for (let i = 0; i < count; i += 1) {
-    const ang = (i / count) * Math.PI * 2 + phase;
-    const dx = Math.cos(ang);
-    const dy = Math.sin(ang);
-    const lenScale = dy > 0.15 ? 1.15 : dy < -0.55 ? 0.72 : 1.0;
-    const len = plumeLen * lenScale;
-    const x0 = dx * rBase;
-    const y0 = yCenter + dy * rBase;
-    const x1 = dx * (rBase + len);
-    const y1 = yCenter + dy * (rBase + len * 0.92) + (dy > 0 ? 1.6 : 0);
-    const z1 = zCenter - sweepZ - (dy > 0 ? 1.5 : 0.4);
-    const isIncandescentPlume = i % 2 === 0 || dy > 0.35;
-    fillTaperedTube(point, x0, y0, zCenter, x1, y1, z1, 2.5, 0.75, (x, y, z, t) => {
-      if (t > 0.78) return isIncandescentPlume ? MANE_INCANDESCENT : MANE_GOLD;
-      if (t > 0.48) return MANE_GOLD;
-      if (t > 0.22) return MANE_BLAZE(x, y, z);
-      return dy < -0.2 ? MANE_EMBER_BASE(x, y, z) : MANE_FLAME_ORANGE(x, y, z);
-    });
-  }
-}
-
-function addObsidianRidgePlate(point, cx, cy, cz, rx, ry, rz, withMagmaSeam = true) {
-  for (let dy = -ry; dy <= ry; dy += 1) {
-    for (let dz = -rz; dz <= rz; dz += 1) {
-      for (let dx = -rx; dx <= rx; dx += 1) {
-        const d = (dx * dx) / (rx * rx + 0.01) + (dy * dy) / (ry * ry + 0.01) + (dz * dz) / (rz * rz + 0.01);
-        if (d <= 1.0) {
-          const px = cx + dx;
-          const py = cy + dy;
-          const pz = cz + dz;
-          const isSeam = withMagmaSeam && dy === 0 && Math.abs(dx) === rx && Math.abs(dz) <= 1;
-          const col = isSeam
-            ? MAGMA_CRACK
-            : dy >= ry - 1
-              ? OBSIDIAN_EDGE(px, py, pz)
-              : OBSIDIAN_BACK(px, py, pz);
-          point(px, py, pz, col);
+        // Four muscular feline legs strictly grounded at y = 0..3 with ivory claws & ember tufts
+        const legs = [
+          { x: -7.8, z: 14.5, hipY: 25.2, kneeY: 12.6, ankleY: 5.5, kneeZOff: 0.9, ankleZOff: -0.4, pawZOff: 1.6, rHip: [4.2, 4.8], rKnee: [3.2, 3.4], front: true },
+          { x: 7.8, z: 14.5, hipY: 25.2, kneeY: 12.6, ankleY: 5.5, kneeZOff: 0.9, ankleZOff: -0.4, pawZOff: 1.6, rHip: [4.2, 4.8], rKnee: [3.2, 3.4], front: true },
+          { x: -7.8, z: -15.6, hipY: 25.6, kneeY: 13.4, ankleY: 5.8, kneeZOff: -3.2, ankleZOff: -2.0, pawZOff: 0.0, rHip: [4.4, 5.2], rKnee: [3.1, 3.4], front: false },
+          { x: 7.8, z: -15.6, hipY: 25.6, kneeY: 13.4, ankleY: 5.8, kneeZOff: -3.2, ankleZOff: -2.0, pawZOff: 0.0, rHip: [4.4, 5.2], rKnee: [3.1, 3.4], front: false },
+        ];
+        for (const lg of legs) {
+          h.sculptBeastLeg({
+            xHip: lg.x,
+            zHip: lg.z,
+            hipY: lg.hipY,
+            kneeY: lg.kneeY,
+            ankleY: lg.ankleY,
+            kneeZOff: lg.kneeZOff,
+            ankleZOff: lg.ankleZOff,
+            pawZOff: lg.pawZOff,
+            rHip: lg.rHip,
+            rKnee: lg.rKnee,
+            rLower: [2.7, 2.9],
+            rAnkle: [2.6, 2.7],
+            padH: 3,
+            padRx: 3.3,
+            padRz: 4.1,
+            footStyle: 'paw',
+            coatShade: (x, y, z, nx, ny, nz) => {
+              if (y <= 4) return { color: T.obsidianDark(x, y, z), mat: 'fur' };
+              if (y <= 8) return { color: T.coatShade(x, y, z), mat: 'fur' };
+              return shadeLionCoat(x, y, z, nx, ny, nz);
+            },
+            padShade: T.pawPad,
+            clawShade: T.clawIvory,
+            coatMat: 'fur',
+            padMat: 'eyelid_skin',
+            clawMat: 'ashlar',
+          });
+          // Obsidian foreleg bracer plate or hind hock guard
+          if (lg.front) {
+            h.box(Math.round(lg.x) - 2, 7, Math.round(lg.z + lg.kneeZOff + 2), Math.round(lg.x) + 2, 13, Math.round(lg.z + lg.kneeZOff + 3), shadeObsidianScute, 'scale');
+          }
+          // Compact glowing flame tuft swept back off elbow / hock
+          const tz = lg.z + lg.kneeZOff - 2.0;
+          sculptFlamePlume(h, lg.x, lg.kneeY + 0.5, tz, lg.x, lg.kneeY - 2.5, tz - 3.6, 1.8, 0.9);
         }
-      }
-    }
-  }
-}
+      });
 
-function fillEmberLionPaw(point, footX, footZ) {
-  // Broad muscular obsidian-charred feline paw strictly grounded at y = 0..3
-  for (let y = 0; y <= 3; y += 1) {
-    const padR = y === 0 ? 3.5 : y === 1 ? 3.7 : y === 2 ? 3.3 : 2.6;
-    for (let dz = -3; dz <= 4; dz += 1) {
-      for (let dx = -4; dx <= 4; dx += 1) {
-        const dist = Math.hypot(dx * 1.02, (dz - 0.5) * 0.92);
-        if (dist <= padR) {
-          const px = footX + dx;
-          const pz = footZ + dz;
-          const col = y === 0
-            ? PAW_CHARCOAL(px, y, pz)
-            : y === 3
-              ? HIDE_CHAR_CRIMSON(px, y, pz)
-              : OBSIDIAN_BACK(px, y, pz);
-          point(px, y, pz, col);
+      // 2. HEAD: Massive blazing mane overlapping >= 14v over torso front shoulders + regal skull + Style B eye_luminous
+      part('head', 'torso', [...HEAD_PIVOT], [-18, 16, 6], [18, 56, 48], 'fur', (h) => {
+        // Thick muscular neck core seamlessly penetrating backward into torso chest (z = 11..31)
+        h.sculptChain(
+          [
+            { x: 0, y: 31.2, z: 12.2, rx: 8.6, ry: 8.4, rz: 6.4, p: 2.2 },
+            { x: 0, y: 33.4, z: 19.5, rx: 8.0, ry: 8.0, rz: 6.2, p: 2.2 },
+            { x: 0, y: 35.8, z: 26.8, rx: 7.4, ry: 7.2, rz: 5.8, p: 2.2 },
+          ],
+          shadeLionCoat,
+          'fur',
+        );
+
+        // Rear shoulder-draping blazing mane mass (reaches back to z ~ 8..9 over torso ending ~ 26.8 -> ~17v overlap!)
+        h.sculptChunkyMane({
+          cx: 0,
+          cy: 32.8,
+          cz: 17.8,
+          rx: 12.6,
+          ry: 11.8,
+          rz: 8.4,
+          tuftCount: 12,
+          tuftR: 3.1,
+          shadeFn: shadeManeInner,
+          mat: 'fur',
+        });
+
+        // Main outer blazing ember mane crown wrapping neck, cheeks & chest bib
+        h.sculptChunkyMane({
+          cx: 0,
+          cy: 34.8,
+          cz: 24.4,
+          rx: 11.8,
+          ry: 11.4,
+          rz: 7.2,
+          tuftCount: 14,
+          tuftR: 2.9,
+          shadeFn: shadeManeOuter,
+          mat: 'fur',
+        });
+
+        // Dramatic chest flame bib draping gracefully downward
+        h.sculptChain(
+          [
+            { x: 0, y: 29.0, z: 27.6, rx: 8.2, ry: 6.2, rz: 4.4, p: 2.2 },
+            { x: 0, y: 23.8, z: 26.4, rx: 5.8, ry: 4.8, rz: 3.6, p: 2.1 },
+            { x: 0, y: 19.6, z: 24.8, rx: 3.2, ry: 2.8, rz: 2.5, p: 2.0 },
+          ],
+          shadeManeOuter,
+          'fur',
+        );
+
+        // Swept crimson-orange-gold mane flame-lock plumes fanning back & upward
+        const plumes = [
+          [0, 43.2, 26.0, 0, 50.6, 16.5, 2.8, 1.0],
+          [-5.5, 42.2, 25.5, -9.2, 48.4, 16.0, 2.5, 1.0],
+          [5.5, 42.2, 25.5, 9.2, 48.4, 16.0, 2.5, 1.0],
+          [-9.8, 39.0, 24.5, -14.8, 42.6, 14.2, 2.4, 1.0],
+          [9.8, 39.0, 24.5, 14.8, 42.6, 14.2, 2.4, 1.0],
+          [-11.2, 33.4, 24.0, -15.8, 33.2, 12.6, 2.4, 1.0],
+          [11.2, 33.4, 24.0, 15.8, 33.2, 12.6, 2.4, 1.0],
+          [-8.6, 26.8, 24.2, -12.6, 24.2, 14.8, 2.2, 1.0],
+          [8.6, 26.8, 24.2, 12.6, 24.2, 14.8, 2.2, 1.0],
+        ];
+        for (const [x0, y0, z0, x1, y1, z1, r0, r1] of plumes) {
+          sculptFlamePlume(h, x0, y0, z0, x1, y1, z1, r0, r1);
         }
-      }
-    }
-  }
-  // 3 heavy splayed fiery-ivory curved claws + rear dewclaw, resting on y = 0..2
-  for (const ox of [-2, 0, 2]) {
-    point(footX + ox, 2, footZ + 4, CLAW_MOLTEN_IVORY(footX + ox, 2, footZ + 4));
-    point(footX + ox, 1, footZ + 5, CLAW_MOLTEN_IVORY(footX + ox, 1, footZ + 5));
-    point(footX + ox, 0, footZ + 5, CLAW_MOLTEN_IVORY(footX + ox, 0, footZ + 5));
-    point(footX + ox, 0, footZ + 6, MANE_FLAME_ORANGE(footX + ox, 0, footZ + 6));
-  }
-  point(footX, 2, footZ - 3, CLAW_MOLTEN_IVORY(footX, 2, footZ - 3));
-}
 
-/* ============================================================================
- * 5. Articulated V3.2 Rig Builder (Lazy)
- * ========================================================================== */
+        // Regal leonine cranium & powerful broad snout
+        h.superEllipsoid(0, 38.2, 31.8, 7.8, 6.6, 6.2, 2.2, shadeLionCoat, 'fur');
+        h.superEllipsoid(0, 38.4, 34.4, 7.5, 5.8, 4.6, 2.25, shadeLionCoat, 'fur');
+        // Swept obsidian crown brow horns tucked behind upper brow ridge
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 5.0, y: 42.5, z: 31.8, rx: 1.6, ry: 1.6, rz: 1.8, p: 2.1 },
+              { x: s * 6.8, y: 45.8, z: 27.6, rx: 1.2, ry: 1.2, rz: 1.4, p: 2.0 },
+              { x: s * 7.6, y: 47.4, z: 24.2, rx: 0.9, ry: 0.9, rz: 1.0, p: 2.0 },
+            ],
+            shadeObsidianScute,
+            'scale',
+          );
+          // Alert rounded lion ears rising cleanly at sides of crown
+          h.ellipsoid(s * 6.2, 44.6, 30.0, 2.0, 2.6, 1.6, (x, y, z) => (
+            z >= 30.8 ? { color: T.earInner(x, y, z), mat: 'fur' }
+              : y >= 46.2 ? { color: T.obsidianDark(x, y, z), mat: 'fur' }
+                : { color: T.coatMain(x, y, z), mat: 'fur' }
+          ), 'fur');
+        }
 
-function _w7b_orig_build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 34.4, 38],
-    lip: MOUTH_LIP,
-    tip: 49,
-    skin: shadeEmberLion,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
+        // Broad square feline muzzle, nose bridge, whisker pads & wide dark nose pad
+        h.superEllipsoid(0, 33.8, 39.2, 4.6, 3.6, 4.0, 2.3, (x, y, z, nx, ny, nz) => {
+          if (z >= 40 && y <= 35 && Math.abs(x) >= 1.5) return { color: T.muzzlePad(x, y, z), mat: 'fur' };
+          return shadeLionCoat(x, y, z, nx, ny, nz);
+        }, 'fur');
+        h.superEllipsoid(0, 34.4, 42.4, 3.5, 2.8, 2.6, 2.15, T.muzzlePad, 'fur');
+        h.box(-2, 34, 44, 2, 36, 45, T.noseObsidian, 'eyelid_skin');
+        h.point(0, 33, 44, T.noseObsidian, 'eyelid_skin');
 
-  // Seamless socket plugs across pelvis -> torso -> neck -> head
-  const pelvisToTorsoPlug = loftSocketPlug(BODY_PROFILE, -10, 1, 0.2, 2);
-  const torsoToPelvisPlug = loftSocketPlug(BODY_PROFILE, -10, -1, 0.2, 2);
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 22, 1, 0.2, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 22, -1, 0.2, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 35, 1, 0.2, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 35, -1, 0.2, 2);
+        // Muscular lower jaw, symmetrical ivory fangs & fiery lion chin beard
+        h.superEllipsoid(0, 30.4, 38.4, 3.8, 2.6, 4.2, 2.25, T.coatShade, 'fur');
+        for (const s of [-1, 1]) {
+          h.box(s * 2, 30, 42, s * 2, 32, 42, T.fangIvory, 'ashlar');
+          h.point(s * 2, 31, 41, T.fangIvory, 'ashlar');
+          h.point(s * 3, 31, 41, T.coatShade, 'fur');
+        }
+        sculptFlamePlume(h, 0, 28.8, 39.0, 0, 23.0, 34.0, 2.4, 1.0);
 
-  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
-    solve(n, t, clip) {
-      const isRoar = clip === 'roar' || clip === 'special';
-      const isBite = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_pounce';
-      const isTail = clip === 'special';
-      const isFast = clip === 'run' || clip === 'attack_charge' || clip === 'attack_pounce';
-      const tailFreq = isTail ? 8.4 : isFast ? 5.8 : 2.5;
-      const tailAmp = isTail ? 0.56 : isFast ? 0.28 : 0.16;
+        // Style B bright molten gold-white luminous eyes (ID 33, decoupled from body emissive_rune!)
+        h.placeForwardEyePair(EYE_CFG);
+        // Round protruding outer eyelid corners naturally back into the lion brow & temples
+        for (const s of [-1, 1]) {
+          h.clearBox(s * 6, 37, 38, s * 7, 40, 38);
+          h.point(s * 6, 39, 37, T.coatMain, 'fur');
+          h.point(s * 6, 38, 37, T.coatMain, 'fur');
+        }
+      });
 
-      if (n.name === 'jaw') {
-        n.rotation.x += isRoar || isBite
-          ? 0.62 * (0.5 + 0.5 * Math.sin(t * 6.4))
-          : 0.05 * (0.5 + 0.5 * Math.sin(t * 1.8));
-      } else if (n.name === 'neck' && isRoar) {
-        n.rotation.x -= 0.26 * (0.5 + 0.5 * Math.sin(t * 3.8));
-      } else if (n.name === 'tail_0') {
-        n.rotation.y += tailAmp * Math.sin(t * tailFreq);
-        n.rotation.x += isRoar ? 0.14 : 0.05;
-      } else if (n.name === 'tail_1') {
-        n.rotation.y += tailAmp * 1.35 * Math.sin(t * tailFreq - 0.55);
-      } else if (n.name === 'tail_2') {
-        n.rotation.y += tailAmp * 1.65 * Math.sin(t * tailFreq - 1.1);
-        n.rotation.x += 0.12 * Math.sin(t * 3.1);
-
-      } else if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * (isRoar || isBite ? -0.28 : 0.08 * Math.sin(t * 2.6 + (s > 0 ? 0.5 : 0)));
-      }
+      // 3. TAIL: S-curved lion whip tail culminating in blazing flame plume w/ emissive_rune heart
+      part('tail', 'torso', [0, 27, -20], [-10, 12, -58], [10, 44, -16], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 27.6, z: -18.5, rx: 3.1, ry: 3.0, rz: 3.0, p: 2.1 },
+            { x: 0, y: 23.8, z: -27.5, rx: 2.5, ry: 2.5, rz: 2.6, p: 2.1 },
+            { x: 0, y: 18.8, z: -37.2, rx: 2.2, ry: 2.2, rz: 2.3, p: 2.0 },
+            { x: 0, y: 20.6, z: -45.2, rx: 2.3, ry: 2.3, rz: 2.3, p: 2.0 },
+            { x: 0, y: 28.6, z: -49.5, rx: 2.5, ry: 2.5, rz: 2.6, p: 2.0 },
+          ],
+          (x, y, z, nx, ny, nz, t) => {
+            if (t > 0.72) return { color: T.maneDeep(x, y, z), mat: 'fur' };
+            return shadeLionCoat(x, y, z, nx, ny, nz);
+          },
+          'fur',
+        );
+        // Blazing layered lion tail-brush plume + hot molten ember core
+        h.sculptChain(
+          [
+            { x: 0, y: 31.2, z: -50.6, rx: 3.8, ry: 4.0, rz: 3.8, p: 2.1 },
+            { x: 0, y: 36.2, z: -52.8, rx: 3.6, ry: 3.8, rz: 3.6, p: 2.0 },
+            { x: 0, y: 40.8, z: -54.0, rx: 1.8, ry: 2.4, rz: 1.8, p: 2.0 },
+          ],
+          (x, y, z, nx, ny, nz, t) => {
+            if (t > 0.7) return { color: T.maneGoldTip(x, y, z), mat: 'fur' };
+            if (t > 0.36) return { color: T.maneAmber(x, y, z), mat: 'fur' };
+            return { color: T.maneOrange(x, y, z), mat: 'fur' };
+          },
+          'fur',
+        );
+        for (const s of [-1, 1]) {
+          sculptFlamePlume(h, s * 1.4, 32.0, -51.0, s * 6.4, 38.6, -54.6, 2.0, 0.9);
+          h.box(s * 3, 32, -52, s * 3, 34, -50, T.emberCore, 'emissive_rune');
+        }
+        h.box(-1, 33, -55, 1, 35, -54, T.emberHot, 'emissive_rune');
+        h.box(-1, 33, -47, 1, 35, -47, T.emberCore, 'emissive_rune');
+      });
     },
   });
-
-  const add = sculptor(builder);
-
-  // 1. Muscular Haunches & Pelvis (`pelvis`, z = -30..-10)
-  add('pelvis', 'root', [0, 30, -18], [-15, 19, -33], [15, 44, -6], ({ point, loft }) => {
-    loft(BODY_PROFILE, -30, -10, shadeEmberLion);
-    pelvisToTorsoPlug.draw(loft, HIDE_CRIMSON);
-    addObsidianRidgePlate(point, 0, 39, -22, 3, 3, 4, true);
-    addObsidianRidgePlate(point, 0, 40, -14, 3, 3, 4, true);
-  });
-
-  // 2. Deep Muscular Chest, Obsidian Dorsal Ridge & Rear Flame Mane Skirt (`torso`, z = -10..22)
-  add('torso', 'pelvis', [0, 31, -10], [-22, 18, -15], [22, 54, 26], ({ point, loft }) => {
-    loft(BODY_PROFILE, -10, 22, shadeEmberLion);
-    torsoToPelvisPlug.draw(loft, HIDE_CRIMSON);
-    torsoToNeckPlug.draw(loft, MANE_FLAME_ORANGE);
-    // Heavy volcanic obsidian armor plates along mid-spine and shoulder blades
-    addObsidianRidgePlate(point, 0, 42, -4, 4, 3, 4, true);
-    addObsidianRidgePlate(point, 0, 44, 5, 4, 4, 4, true);
-    addObsidianRidgePlate(point, 0, 46, 13, 4, 4, 4, true);
-    for (const sx of [-1, 1]) {
-      addObsidianRidgePlate(point, sx * 10, 37, 12, 3, 3, 4, true);
-    }
-    // Rear swept blazing flame-mane shoulder collar
-    addFlameManeRing(point, 18, 33.4, 11.4, 7.6, 14, 6.2, 0.12);
-  });
-
-  // 3. Powerful Flame-Maned Neck (`neck`, z = 22..35)
-  add('neck', 'torso', [0, 33, 22], [-22, 18, 13], [22, 57, 38], ({ point, loft }) => {
-    loft(BODY_PROFILE, 22, 35, shadeEmberLion);
-    neckToTorsoPlug.draw(loft, MANE_FLAME_ORANGE);
-    neckToHeadPlug.draw(loft, MANE_FLAME_ORANGE);
-    // Double-tiered blazing crimson-gold mane crown radiating outward and back
-    addFlameManeRing(point, 26, 35.4, 10.8, 8.6, 16, 6.8, 0.0);
-    addFlameManeRing(point, 32, 36.8, 9.2, 6.8, 14, 4.8, 0.22);
-    // High incandescent dorsal mane crest plumes
-    for (const [qx, qy, qz] of [
-      [-5, 52, 24],
-      [0, 54, 23],
-      [5, 52, 24],
-    ]) {
-      fillTaperedTube(point, qx * 0.4, 44, 29, qx, qy, qz, 2.2, 0.7, (x, y, z, t) =>
-        t > 0.65 ? MANE_INCANDESCENT : t > 0.35 ? MANE_GOLD : MANE_BLAZE(x, y, z),
-      );
-    }
-  });
-
-  // 4. Fierce Caldera Lion Head, Brow Crests, Solar Eyes & Upper Fangs (`head`, z = 35..50)
-  sculptMatBone(builder, 'head', 'neck', [0, 37, 35], [-14, 27, 30], [14, 50, 52], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 35, 50, mouth.upper);
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, MANE_FLAME_ORANGE);
-
-    // Swept obsidian-and-ember brow ridges + short volcanic crown horns
-    for (const sx of [-1, 1]) {
-      fillTaperedTube(point, sx * 6, 42, 38, sx * 8, 45, 33, 1.1, 0.6, (x, y, z, t) =>
-        t > 0.6 ? MANE_GOLD : MANE_FLAME_ORANGE(x, y, z),
-      );
-      // Cheek flame-ruff whiskers
-      fillTaperedTube(point, sx * 7, 35, 39, sx * 12, 34, 33, 2.0, 0.7, (x, y, z, t) =>
-        t > 0.6 ? MANE_GOLD : MANE_FLAME_ORANGE(x, y, z),
-      );
-      // Option B micro-recessed feline living eyes (clear -> backing -> cornea -> eyelid shutter + brow)
-      for (let dy = -1; dy <= 3; dy += 1) {
-        for (let dz = 0; dz <= 2; dz += 1) {
-          clear(sx * 7, 38 + dy, 41 + dz);
-          clear(sx * 6, 38 + dy, 41 + dz);
-        }
-      }
-      for (let dy = 0; dy <= 2; dy += 1) {
-        for (let dz = 0; dz <= 2; dz += 1) {
-          point(sx * 5, 38 + dy, 41 + dz, 0x120a08);
-          const isPupil = dz === 1 && dy >= 0 && dy <= 1;
-          const isGlint = dy === 1 && dz === 2;
-          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_SOLAR_GOLD;
-          point(sx * 6, 38 + dy, 41 + dz, col, 'eye_cornea');
-          if (dy <= 1) point(sx * 7, 38 + dy, 41 + dz, col, 'eye_cornea');
-        }
-      }
-      for (let dz = 0; dz <= 2; dz += 1) {
-        point(sx * 6, 40, 41 + dz, 0x3b1f14, 'eyelid_skin');
-        point(sx * 7, 40, 41 + dz, 0x3b1f14, 'eyelid_skin');
-        point(sx * 6, 41, 41 + dz, 0x3b1f14, 'eyelid_skin');
-        point(sx * 7, 41, 41 + dz, 0x3b1f14, 'eyelid_skin');
-        point(sx * 8, 41, 41 + dz, OBSIDIAN_BACK(sx * 8, 41, 41 + dz));
-      }
-
-      // Prominent upper canine fangs
-      point(sx * 3, 33, 47, FANG_IVORY);
-      point(sx * 3, 32, 47, FANG_IVORY);
-      point(sx * 3, 31, 47, FANG_IVORY);
-      point(sx * 2, 33, 45, FANG_IVORY);
-    }
-    // Strictly interior oral roof palate vault (z=44..46, x=-2..2)
-    for (let z = 44; z <= 46; z++) {
-      for (let y = 34; y <= 37; y++) clear(0, y, z);
-      point(0, 38, z, ORAL_PALATE);
-      for (const sx of [-1, 1]) {
-        for (let y = 34; y <= 36; y++) clear(sx, y, z);
-        point(sx, 37, z, ORAL_PALATE);
-        clear(sx * 2, 34, z);
-        point(sx * 2, 35, z, ORAL_GUM);
-      }
-    }
-  });
-
-  // 5. Articulated Lower Jaw with Lower Fangs & Blazing Chin Beard (`jaw`)
-  sculptMatBone(builder, 'jaw', 'head', [0, 34, 38], [-8, 26, 37], [8, 37, 50], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 38, 49, mouth.lower);
-    mouth.dentition({ point }, false);
-    // Strictly interior tongue trough (z=44..46, x=-2..2) enclosed by solid chin & muzzle
-    for (let z = 44; z <= 46; z++) {
-      for (let y = 33; y <= 35; y++) clear(0, y, z);
-      point(0, 32, z, ORAL_TONGUE);
-      for (const sx of [-1, 1]) {
-        for (let y = 34; y <= 35; y++) clear(sx, y, z);
-        point(sx, 33, z, ORAL_TONGUE);
-        point(sx * 2, 35, z, ORAL_GUM);
-      }
-    }
-    for (const sx of [-1, 1]) {
-      point(sx * 2, 34, 47, FANG_IVORY);
-      point(sx * 2, 35, 47, FANG_IVORY);
-    }
-    // Fiery ember chin beard tuft
-    fillTaperedTube(point, 0, 30, 45, 0, 27, 41, 2.0, 0.8, (x, y, z, t) =>
-      t > 0.65 ? MANE_GOLD : t > 0.3 ? MANE_FLAME_ORANGE(x, y, z) : MANE_EMBER_BASE(x, y, z),
-    );
-  });
-
-  // 6. Alert Rounded Feline Ears (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const ex = sx * 6;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [ex, 44, 36],
-      [Math.min(ex, ex + sx * 4) - 2, 42, 33],
-      [Math.max(ex, ex + sx * 4) + 2, 50, 39],
-      ({ point }) => {
-        fillTaperedTube(point, ex, 44, 36, ex + sx * 3, 48, 36, 2.0, 1.0, (x, y, z, t) =>
-          t > 0.65 ? OBSIDIAN_BACK(x, y, z) : HIDE_CRIMSON(x, y, z),
-        );
-      },
-    );
-  }
-
-  // 7. 4-Segment S-Curved Cinder Whip Tail with Blazing Lava-Flame Brush (`tail_0..tail_3`)
-  add('tail_0', 'pelvis', [0, 29, -30], [-4, 21, -46], [4, 34, -28], ({ point }) => {
-    fillTaperedTube(point, 0, 29, -29, 0, 25, -44, 2.6, 2.0, (x, y, z) =>
-      z % 5 === 0 ? OBSIDIAN_BACK(x, y, z) : HIDE_CHAR_CRIMSON(x, y, z),
-    );
-  });
-
-  add('tail_1', 'tail_0', [0, 25, -44], [-4, 20, -59], [4, 32, -42], ({ point }) => {
-    fillTaperedTube(point, 0, 25, -43, 0, 28, -57, 2.0, 1.6, (x, y, z, t) =>
-      t > 0.55 ? MANE_EMBER_BASE(x, y, z) : HIDE_CHAR_CRIMSON(x, y, z),
-    );
-  });
-
-  add('tail_2', 'tail_1', [0, 28, -57], [-8, 25, -84], [8, 45, -55], ({ point }) => {
-    fillTaperedTube(point, 0, 28, -56, 0, 34, -69, 1.6, 1.8, (x, y, z, t) =>
-      t > 0.5 ? MANE_FLAME_ORANGE(x, y, z) : MANE_EMBER_BASE(x, y, z),
-    );
-    // Blazing flared molten-gold tail brush with incandescent side plumes
-    fillTaperedTube(point, 0, 34, -68, 0, 37, -75, 2.0, 3.8, (x, y, z, t) =>
-      t > 0.5 ? MANE_BLAZE(x, y, z) : MANE_FLAME_ORANGE(x, y, z),
-    );
-    fillTaperedTube(point, 0, 37, -75, 0, 41, -82, 3.6, 0.9, (x, y, z, t) =>
-      t > 0.55 ? MANE_INCANDESCENT : MANE_GOLD,
-    );
-    for (const sx of [-1, 1]) {
-      fillTaperedTube(point, 0, 36, -73, sx * 6, 39, -79, 1.8, 0.7, (x, y, z, t) =>
-        t > 0.55 ? MANE_INCANDESCENT : MANE_GOLD,
-      );
-    }
-    fillTaperedTube(point, 0, 37, -74, 0, 43, -78, 1.8, 0.7, (x, y, z, t) =>
-      t > 0.5 ? MANE_INCANDESCENT : MANE_GOLD,
-    );
-  });
-
-  // 8. Heavy Volcanic-Armored Feline Limbs (Grounded strictly at y = 0)
-  const legDefs = [
-    { key: 'FL', parent: 'torso', isFront: true, sx: -1, hipX: -10, hipY: 27, hipZ: 14, kneeX: -10, kneeY: 14, kneeZ: 15, footX: -10, footZ: 16 },
-    { key: 'FR', parent: 'torso', isFront: true, sx: 1, hipX: 10, hipY: 27, hipZ: 14, kneeX: 10, kneeY: 14, kneeZ: 15, footX: 10, footZ: 16 },
-    { key: 'BL', parent: 'pelvis', isFront: false, sx: -1, hipX: -10, hipY: 27, hipZ: -18, kneeX: -10, kneeY: 14, kneeZ: -21, footX: -10, footZ: -19 },
-    { key: 'BR', parent: 'pelvis', isFront: false, sx: 1, hipX: 10, hipY: 27, hipZ: -18, kneeX: 10, kneeY: 14, kneeZ: -21, footX: 10, footZ: -19 },
-  ];
-
-  for (const l of legDefs) {
-    // 8a. Upper muscular shoulder/thigh with obsidian shoulder guard on forelimbs
-    add(
-      `leg_${l.key}_upper`,
-      l.parent,
-      [l.hipX, l.hipY, l.hipZ],
-      [l.hipX - 6, l.kneeY - 3, Math.min(l.hipZ, l.kneeZ) - 5],
-      [l.hipX + 6, l.hipY + 5, Math.max(l.hipZ, l.kneeZ) + 5],
-      ({ point }) => {
-        fillTaperedTube(point, l.hipX, l.hipY, l.hipZ, l.kneeX, l.kneeY, l.kneeZ, 4.8, 3.5, (x, y, z) =>
-          y > l.kneeY + 6 ? HIDE_CHAR_CRIMSON(x, y, z) : HIDE_CRIMSON(x, y, z),
-        );
-        if (l.isFront) {
-          addObsidianRidgePlate(point, l.hipX + l.sx * 3, l.hipY - 3, l.hipZ + 1, 2, 3, 3, true);
-        }
-      },
-    );
-
-    // 8b. Lower forearm/shin with obsidian shin guard & blazing elbow/hock flame tuft
-    add(
-      `leg_${l.key}_lower`,
-      `leg_${l.key}_upper`,
-      [l.kneeX, l.kneeY, l.kneeZ],
-      [l.kneeX - 5, 2, Math.min(l.kneeZ, l.footZ) - 6],
-      [l.kneeX + 5, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 5],
-      ({ point }) => {
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 3.3, 2.8, (x, y, z) =>
-          l.isFront && z > l.footZ + 1 ? OBSIDIAN_BACK(x, y, z) : HIDE_CHAR_CRIMSON(x, y, z),
-        );
-        // Swept blazing elbow/hock flame tuft
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ - 1, l.kneeX, l.kneeY - 3, l.kneeZ - 5, 1.8, 0.7, (x, y, z, t) =>
-          t > 0.65 ? MANE_GOLD : t > 0.3 ? MANE_BLAZE(x, y, z) : MANE_EMBER_BASE(x, y, z),
-        );
-      },
-    );
-
-    // 8c. Broad clawed obsidian-charred paw strictly grounded at y = 0
-    add(
-      `foot_${l.key}`,
-      `leg_${l.key}_lower`,
-      [l.footX, 3, l.footZ],
-      [l.footX - 4, 0, l.footZ - 3],
-      [l.footX + 4, 4, l.footZ + 6],
-      ({ point }) => {
-        fillEmberLionPaw(point, l.footX, l.footZ);
-      },
-    );
-  }
-
-  const handle = builder.complete();
-  handle.groundOffsetY = 0;
-  return handle;
 }
 
-/* ============================================================================
- * 6. Lazy-Load Catalog Exports
- * ========================================================================== */
-
 export const DEFAULT_BOUNDS = Object.freeze({
-  width: 1.15,
-  height: 1.45,
-  depth: 3.35,
+  width: 1.008,
+  height: 1.484,
+  depth: 2.884,
 });
 
 export const COLLIDERS = Object.freeze([
   Object.freeze({
     type: 'box',
-    size: Object.freeze({ x: 1.1, y: 1.4, z: 3.2 }),
-    offset: Object.freeze({ x: 0, y: 0.7, z: -0.25 }),
+    size: Object.freeze({ x: 1.0, y: 1.48, z: 2.86 }),
+    offset: Object.freeze({ x: 0, y: 0.74, z: -0.15 }),
   }),
 ]);
 
 export const BUDGET = Object.freeze({
   maxVertices: 125000,
   maxTriangles: 85000,
-  maxDrawCalls: 28,
+  maxDrawCalls: 36,
 });
 
 export const ICON_RECIPE = Object.freeze({
@@ -891,7 +585,7 @@ export const CREATURE_META = Object.freeze({
   threatTier: 'S',
   weaknessDamageType: 'water_slashing',
   sizeTier: 'large_beast',
-  bodySizeM: 3.1,
+  bodySizeM: 2.85,
   rigCategory: 'quadruped',
   habitatMedium: 'terrestrial',
   dietType: 'carnivore',
@@ -899,80 +593,65 @@ export const CREATURE_META = Object.freeze({
   sculptMode: 'ember_maned_apex',
 });
 
-function _w7b_orig_buildVisual(ctx = {}) {
-  return build(ctx);
+export function buildVisual(ctx = {}) {
+  return buildEmbermaneFlamelionRig(ASSET_ID, ctx);
 }
 
-function _w7b_orig_createInstance(config = {}) {
-  return new ArticulatedCreatureSculptBase({
-    id: ASSET_ID,
-    packId: PACK_ID,
-    name: ASSET_ENTRY.name,
-    nameEn: ASSET_ENTRY.nameEn,
-    category: ASSET_ENTRY.category,
-    subCategory: ASSET_ENTRY.subCategory,
-    bounds: DEFAULT_BOUNDS,
-    colliders: COLLIDERS,
-    config,
-    buildRigFn() {
-      return build({
-        lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
-        availableActions: AVAILABLE_ACTIONS,
-        motionFit: MOTION_FIT,
-      });
-    },
-    animateRigFn(handle, animState = 'idle', elapsed = 0) {
-      if (handle && typeof handle.animate === 'function') {
-        handle.animate(elapsed, animState);
-      }
-    },
-  });
+export function build(ctx = {}) {
+  return buildEmbermaneFlamelionRig(ASSET_ID, ctx);
 }
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
+const BASE_ENTRY = buildMegafaunaEntry({
   id: ASSET_ID,
   packId: PACK_ID,
-  name: '烬鬃炎狮兽',
-  nameEn: 'Embermane Flame-Crag Lion',
-  lore: '适应火山灰原的赤黑山狮亚种，颈肩金红火鬃甩动即撒出爆燃火星，水弹浇灭鬃焰后连斩颈侧可削下燃火鬃。',
+  name: NAME_ZH,
+  nameEn: NAME_EN,
+  lore: LORE_ZH,
   category: 'creature',
+  rigCategory: 'quadruped',
+  vs: VOXEL_SIZE,
+  bounds: DEFAULT_BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  tags: ['monster', 'subspecies', 'endgame', 'embermane_flamelion', 'flame_lion', 'quadruped'],
+  buildVisual,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  contractVersion: CONTRACT_VERSION,
+  itemId: ITEM_ID,
   subCategory: 'endgame_subspecies_feline',
   domain: 'monsters',
   baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'monster',
-    'subspecies',
-    'endgame',
-    'embermane_flamelion',
-    'flame_lion',
-    'quadruped',
-  ]),
   units: CANONICAL_UNITS.length,
   upAxis: CANONICAL_COORDINATES.up,
   forwardAxis: CANONICAL_COORDINATES.characterForward,
   pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
   pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
-  budget: BUDGET,
+  budget: Object.freeze({
+    ...BASE_ENTRY.budget,
+    ...BUDGET,
+  }),
   iconRecipe: ICON_RECIPE,
-  creatureMeta: CREATURE_META,
-  motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
-  eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
-  availableActions: AVAILABLE_ACTIONS,
-  createInstance,
-  buildVisual,
+  creatureMeta: Object.freeze({
+    ...BASE_ENTRY.creatureMeta,
+    ...CREATURE_META,
+  }),
+  build,
+  createInstance: BASE_ENTRY.createInstance,
 });
 
+export function createInstance(ctx = {}) {
+  return BASE_ENTRY.createInstance(ctx);
+}
+
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

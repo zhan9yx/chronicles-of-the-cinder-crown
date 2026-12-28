@@ -1,311 +1,212 @@
 /**
  * @file src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_crimsonmane_crag_lion.js
- * Session 5 Phase 2 - Wave P2F34 Seat neon03:
- * `c11_mhb_mon_crimsonmane_crag_lion` (packId: `pack_c11_mh_ecosystem_mid_tier_beasts`)
- * 赤鬃裂岩狮 / Crimson-Mane Canyon Crag Lion.
+ * Wave-CR-02 clean rebuild using `megafaunaBeastRigKit.js` (`0.026m/v`).
  *
- * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
- * - Canyon crag apex lion lofted continuously via `axialProfile` + `sculptor`
- *   + `loftSocketPlug` with ochre-brown muscular feline coat, thick layered
- *   dark-crimson mane wrapping neck and shoulders, and embedded grey-brown
- *   crag keratin ridge plates along the spine, shoulders, and forelimbs.
- * - Roaring fanged jaws carved via `oralSculpt` (`oral: mouth.meta`), crag
- *   brow plates, amber eyes, alert feline ears (`ear_L`, `ear_R`), and a
- *   3-segment lion tail (`tail_0 -> tail_1 -> tail_2`) ending in a lush
- *   crimson mane tuft.
- * - Heavy clawed feline limbs (`leg_{FL,FR,BL,BR}_{upper,lower}` +
- *   `foot_{FL,FR,BL,BR}`) strictly grounded at `y = 0` (`groundOffsetY = 0`)
- *   with `motionFit` (`preset: 'canid'`, FL/FR/BL/BR contacts).
+ * Asset: `c11_mhb_mon_crimsonmane_crag_lion` (赤鬃裂岩狮 / Crimson-Mane Canyon Crag Lion)
+ * Regal canyon crag apex lion (~1.28m tall x 2.45m long) with lean muscular
+ * ochre-tan feline torso and tucked athletic waist, magnificent chunky layered
+ * dark-crimson & rust mane (`sculptChunkyMane`) wrapping deeply backward over
+ * the chest/withers on the `head` bone (`seamGapMeters === 0`), weathered
+ * slate-brown crag keratin ridge plates (`stone`/`ashlar`) along spine and
+ * forelimbs, roaring fanged jaws (`skin_living` + ivory `ashlar` canines),
+ * golden vertical-slit Style A eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31),
+ * sweeping tufted crimson tail, and muscular feline paws grounded at `y = 0..3`.
  */
 
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
-
-// AnatomyLoft v2 crag-lion dorsal-keel sculpting helpers (Wave-13A anti-clone)
-function __cragLionSweep(point, nodes, color, mat) {
-  const pts = nodes.map(([x, y, z, r]) => ({
-    x, y, z, rx: r * 1.03, ryTop: r * 1.06, ryBot: r * 0.98, p: 2.32, dorsalKeel: 0.08,
-  }));
-  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
-}
-function __cragLionLoft(point, profile, start, end, shade) {
-  return loftAnatomical(point, (z) => {
-    const [cy, rx, ry] = profile(z);
-    return {
-      z, cy, rx, ry, ryTop: ry * 1.03, ryBot: ry * 0.98,
-      p: 2.32, dorsalKeel: 0.16, ventralKeel: 0.05,
-      flankFlat: 0.23, pearBias: 0.11, croupGroove: 0.09,
-    };
-  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
-    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.19, 0.24, 19),
-  });
-}
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "cat_felid",
-  archetype: "digitigrade_predator",
-  intelligenceTier: "Medium",
-  dignityTier: "ApexRegal",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#4e3c2c",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.6,
-      eyeGlowHex: "#f5be32",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.154,
-        0.044,
-        0.198
-      ],
-      "max": [
-        -0.11,
-        0.088,
-        0.242
-      ]
-    },
-    "center": [
-      -0.132,
-      0.066,
-      0.22
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.022,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#f4a62a",
-    "eyelidHex": "#423532",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f4a62a",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.11,
-        0.044,
-        0.198
-      ],
-      "max": [
-        0.154,
-        0.088,
-        0.242
-      ]
-    },
-    "center": [
-      0.132,
-      0.066,
-      0.22
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.022,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#f4a62a",
-    "eyelidHex": "#423532",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f4a62a",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+  buildMegafaunaEntry,
+  buildMegafaunaRig,
+  computeForwardEyeSockets,
+  createMegafaunaExpressionSpec,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/megafaunaBeastRigKit.js';
 
 export const ASSET_ID = 'c11_mhb_mon_crimsonmane_crag_lion';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c11_mh_ecosystem_mid_tier_beasts';
-const VOXEL_SIZE = 0.022; // 22mm per voxel (~2.68m long, ~0.96m wide, ~1.25m tall)
+export const VOXEL_SIZE = 0.026;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
 
-/* ============================================================================
- * 1. Coherent Ochre-Crag, Dark-Crimson Mane & Basalt-Plate Palettes
- * ========================================================================== */
+const VS = VOXEL_SIZE;
 
-const FUR_OCHRE = paint('fur', 0xa87d56);
-const FUR_WARM_SAND = paint('fur', 0xba8c61);
-const FUR_UMBER = paint('fur', 0x6e4f38);
-const BELLY_SAND = paint('fur', 0xd9bf9c);
+const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'stone',
+  'ashlar',
+  'eye_cornea',
+  'eyelid_skin',
+  'skin_living',
+]);
 
-const MANE_DEEP_CRIMSON = paint('fur', 0x75261c);
-const MANE_CRIMSON = paint('fur', 0x9e3426);
-const MANE_SCARLET = paint('fur', 0xb83d2e);
-const MANE_FLAME_TIP = 0xd94b38;
+const PAL = Object.freeze({
+  ochreLit: 0xc99c6d,
+  ochreMain: 0xb18253,
+  ochreShade: 0x845d3a,
+  ochreDorsal: 0x704e32,
+  sandBelly: 0xdcc39f,
+  maneBright: 0xb8432b,
+  maneMain: 0x8d2b1f,
+  maneDeep: 0x5c1914,
+  maneTip: 0xcf5434,
+  cragLit: 0x786c63,
+  cragMain: 0x564b44,
+  cragDark: 0x38302b,
+  noseDark: 0x261a16,
+  padDark: 0x241d1a,
+  earInner: 0x9b6b50,
+  oralDark: 0x3f1720,
+  tongueRed: 0xc85d68,
+  clawIvory: 0xede5d4,
+  clawTip: 0xf7f2e8,
+  irisHex: 0xffbc2c,
+  pupilHex: 0x160e0a,
+  glintHex: 0xfff8dc,
+  lidHex: 0x36241d,
+  browHex: 0x2c1d17,
+});
 
-const CRAG_PLATE_MID = paint('ashlar', 0x5c4e46);
-const CRAG_PLATE_DARK = paint('ashlar', 0x3b2f29);
-const CRAG_PLATE_EDGE = paint('ashlar', 0x76665b);
+const TONES = Object.freeze({
+  ochreLit: makeTone('fur', PAL.ochreLit, 0.018),
+  ochreMain: makeTone('fur', PAL.ochreMain, 0.02),
+  ochreShade: makeTone('fur', PAL.ochreShade, 0.018),
+  ochreDorsal: makeTone('fur', PAL.ochreDorsal, 0.016),
+  sandBelly: makeTone('fur', PAL.sandBelly, 0.016),
+  maneBright: makeTone('fur', PAL.maneBright, 0.02),
+  maneMain: makeTone('fur', PAL.maneMain, 0.02),
+  maneDeep: makeTone('fur', PAL.maneDeep, 0.018),
+  maneTip: makeTone('fur', PAL.maneTip, 0.016),
+  cragLit: makeTone('ashlar', PAL.cragLit, 0.02),
+  cragMain: makeTone('ashlar', PAL.cragMain, 0.02),
+  cragDark: makeTone('ashlar', PAL.cragDark, 0.018),
+  noseDark: makeTone('plaster', PAL.noseDark, 0.012),
+  padDark: makeTone('plaster', PAL.padDark, 0.012),
+  earInner: makeTone('fur', PAL.earInner, 0.014),
+  oralDark: makeTone('plaster', PAL.oralDark, 0.012),
+  tongueRed: makeTone('plaster', PAL.tongueRed, 0.014),
+  clawIvory: makeTone('ashlar', PAL.clawIvory, 0.012),
+  clawTip: makeTone('ashlar', PAL.clawTip, 0.01),
+});
 
-const NOSE_DARK = paint('ashlar', 0x2b1f18);
-const CLAW_IVORY = paint('ashlar', 0xf2eadc);
-const FANG_IVORY = 0xf5efe2;
-const EYE_AMBER = 0xffc83b;
-const EYE_PUPIL = 0x1a120e;
+const lionCoatShader = makeSegmentedShader({
+  lit: () => TONES.ochreLit,
+  main: () => TONES.ochreMain,
+  shade: () => TONES.ochreShade,
+  belly: () => TONES.sandBelly,
+  dorsal: () => TONES.ochreDorsal,
+  dorsalHalfW: 2.0,
+  bellyThreshold: -0.5,
+  litThreshold: 0.36,
+  shadeThreshold: -0.24,
+  mat: 'fur',
+});
 
-const ORAL_GUM = 0xa3424a;
-const ORAL_PALATE = 0xbc5860;
-const ORAL_TONGUE = 0xd46770;
+const lionBodyShader = (x, y, z, nx, ny, nz) => {
+  // Smooth warm umber flank muscle contour (zero speckle noise at LOD1)
+  if (Math.abs(nx) > 0.62 && z > -18 && z < 8 && ny > -0.2 && ny < 0.35) {
+    if (Math.abs(z + 4) < 2.2) return { color: TONES.ochreShade, mat: 'fur' };
+  }
+  return lionCoatShader(x, y, z, nx, ny, nz);
+};
 
-/* ============================================================================
- * 2. Canyon Crag Lion Motion Profile, Canid Fit & Actions
- * ========================================================================== */
+const maneShader = (x, y, z, _nx, ny, nz, t = 0) => {
+  // Rich outer flame-rust tips, crimson mid-locks, deep burgundy inner shadows
+  const wave = Math.sin(Math.atan2(y - 32, x) * 5.0 + z * 0.25);
+  if (z <= 11.5 || (ny > 0.45 && wave > 0.35) || t > 0.82) {
+    return { color: TONES.maneBright, mat: 'fur' };
+  }
+  if (ny < -0.3 || (nz < -0.35 && wave < -0.25)) {
+    return { color: TONES.maneDeep, mat: 'fur' };
+  }
+  return { color: wave > 0.15 ? TONES.maneTip : TONES.maneMain, mat: 'fur' };
+};
+
+const cragPlateShader = (_x, _y, _z, nx, ny) => {
+  if (ny > 0.45) return { color: TONES.cragLit, mat: 'stone' };
+  if (ny < -0.2 || Math.abs(nx) > 0.72) return { color: TONES.cragDark, mat: 'stone' };
+  return { color: TONES.cragMain, mat: 'stone' };
+};
+
+const clawShader = (_x, y, _z, _nx, _ny, _nz, t = 0) => ({
+  color: t > 0.68 || y === 0 ? TONES.clawTip : TONES.clawIvory,
+  mat: 'ashlar',
+});
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'cat_felid',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Medium',
+  dignityTier: 'ApexRegal',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: 0.72,
-  nightGlow: 0.55,
+  nightGlow: 0.52,
   moodTint: 'predator_gold',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+const HEAD_PIVOT = Object.freeze([0, 31, 20]);
+const EYE_CFG = Object.freeze({
+  xStartAbs: 3,
+  yEven: 34,
+  zCornea: 31,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 3,
+  eyeStyle: 'cornea',
+  irisHex: PAL.irisHex,
+  pupilHex: PAL.pupilHex,
+  glintHex: PAL.glintHex,
+  lidHex: PAL.lidHex,
+  browHex: PAL.browHex,
+  verticalSlit: true,
 });
 
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.132, 0.022, 0.154]),
-      max: Object.freeze([-0.088, 0.132, 0.286]),
-    }),
-    center: Object.freeze([-0.11, 0.066, 0.22]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.022,
-    pupilShape: 'VerticalSlit',
-    irisHex: '#f4a62a',
-    eyelidHex: '#423532',
-    nocturnal: true,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.11, 0.022, 0.154]),
-      max: Object.freeze([0.154, 0.132, 0.286]),
-    }),
-    center: Object.freeze([0.132, 0.066, 0.22]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.022,
-    pupilShape: 'VerticalSlit',
-    irisHex: '#f4a62a',
-    eyelidHex: '#423532',
-    nocturnal: true,
-  }),
-]);
-const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xStartAbs: EYE_CFG.xStartAbs,
+  yEven: EYE_CFG.yEven,
+  zCornea: EYE_CFG.zCornea,
+  widthX: EYE_CFG.widthX,
+  heightY: EYE_CFG.heightY,
+  depthZ: EYE_CFG.depthZ,
+  eyeStyle: EYE_CFG.eyeStyle,
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'VerticalSlit',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
 
-
-export const MOTION_PROFILE = Object.freeze({
-  intelligenceTier: 'Low',
-  attackStyle: 'feline_pounce_rake',
-  emergentActions: Object.freeze(['hiss_arch_back', 'paw_lick_groom', 'sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+export const EXPRESSION_SPEC = createMegafaunaExpressionSpec({
+  vs: VS,
   eyeProfile: EYE_PROFILE,
-  anatomicalPreset: 'canid',
-  eyeSockets: EYE_SOCKETS,
-  archetype: 'quadruped',
-  idle: 'prowl',
-  hearing: 'cat',
-  strideHz: 1.88,
-  sway: 0.064,
-  lateral: 0.026,
-  counter: 0.058,
-  tailLag: 0.54,
-  crestLag: 0.18,
-  breathHz: 0.48,
-  breath: 0.013,
-  curiosity: 0.32,
-  windup: 0.25,
-  strike: 0.12,
-  recovery: 0.3,
+  eyelidHex: '#36241d',
+  lashHex: '#1f1510',
+  lipHex: '#38221a',
+  backingHex: '#160e0a',
+  eyeGlow01: 0.45,
+  eyeGlowHex: '#ffbc2c',
 });
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
   'prowl',
   'backstep',
+  'attack',
   'attack_bite',
   'attack_claw_l',
   'attack_claw_r',
@@ -317,681 +218,517 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'sleep',
   'death',
 ]);
+export const availableActions = AVAILABLE_ACTIONS;
 
-// Broad crag-lion paws pivot at y = 3 voxels, soles strictly at y = 0 (-3 * 0.022 = -0.066m)
-const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
-const SOLE_Z_M = Number((2.5 * VOXEL_SIZE).toFixed(5));
-const UP_AXIS = Object.freeze([0, 1, 0]);
-const FWD_AXIS = Object.freeze([0, 0, 1]);
-
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'canid',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([
-        0,
-        Number((-1.5 * VOXEL_SIZE).toFixed(5)),
-        Number((15 * VOXEL_SIZE).toFixed(5)),
-      ]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'mane_crown',
-      bone: 'neck',
-      at: Object.freeze([
-        0,
-        Number((16 * VOXEL_SIZE).toFixed(5)),
-        Number((2 * VOXEL_SIZE).toFixed(5)),
-      ]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-  ]),
+export const MOTION_PROFILE = Object.freeze({
+  intelligenceTier: 'Medium',
+  attackStyle: 'feline_pounce_rake',
+  emergentActions: Object.freeze(['hiss_arch_back', 'paw_lick_groom', 'sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
+  eyeProfile: EYE_PROFILE,
+  anatomicalPreset: 'canid',
+  eyeSockets: EYE_SOCKETS,
+  archetype: 'quadruped',
+  idle: 'prowl',
+  hearing: 'cat',
+  strideHz: 1.82,
+  sway: 0.052,
+  lateral: 0.022,
+  counter: 0.046,
+  tailLag: 0.54,
+  crestLag: 0.18,
+  breathHz: 0.46,
+  breath: 0.002,
+  curiosity: 0.32,
+  windup: 0.26,
+  strike: 0.12,
+  recovery: 0.32,
 });
+export const motionProfile = MOTION_PROFILE;
 
-/* ============================================================================
- * 3. Continuous Muscular Crag-Lion Axial Profile (Haunches -> Mane -> Muzzle)
- * ========================================================================== */
+export const MOTION_FIT = null;
+export const motionFit = MOTION_FIT;
 
-const BODY_PROFILE = axialProfile([
-  [-28, 28.2, 6.6, 7.0],
-  [-20, 29.2, 9.8, 9.6],
-  [-8, 29.4, 9.0, 9.0],
-  [6, 30.6, 11.8, 11.4],
-  [18, 32.0, 13.0, 12.6],
-  [27, 34.4, 11.6, 11.6],
-  [35, 36.6, 9.4, 9.0],
-  [43, 35.4, 7.0, 6.8],
-  [49, 34.4, 4.8, 4.5],
-]);
-
-const MOUTH_LIP = (z) => 33.4 - Math.max(0, (z - 38) * 0.06);
-
-function shadeCragLion(x, y, z, v, u) {
-  // Dark feline nose leather at snout tip
-  if (z >= 48 && v > 0.1 && Math.abs(x) <= 2) {
-    return NOSE_DARK(x, y, z);
-  }
-  // Pale sandy-cream underbelly and chin
-  if (v < -0.46) {
-    return BELLY_SAND(x, y, z);
-  }
-  // Thick dark-crimson & scarlet mane collar around shoulders and neck (z = 15..34)
-  if (z >= 15 && z <= 34) {
-    // Embedded grey-brown crag ridge armor along dorsal neck-shoulder spine
-    if (v > 0.68 && Math.abs(u) < 0.38) {
-      return ((z + Math.abs(x)) % 4 === 0) ? CRAG_PLATE_EDGE(x, y, z) : CRAG_PLATE_MID(x, y, z);
-    }
-    const streak = Math.abs((z + Math.round(y * 0.5)) % 4);
-    if (streak === 0 && v > 0.05) {
-      return MANE_SCARLET(x, y, z);
-    }
-    return v > 0.1 ? MANE_CRIMSON(x, y, z) : MANE_DEEP_CRIMSON(x, y, z);
-  }
-  // Dorsal grey-brown crag ridge band along back
-  if (v > 0.62 && Math.abs(u) < 0.42 && z > -24 && z < 15) {
-    return (z % 5 === 0) ? CRAG_PLATE_DARK(x, y, z) : CRAG_PLATE_MID(x, y, z);
-  }
-  // Subtle dark umber flank muscle striping over warm ochre canyon coat
-  const stripe = Math.abs((z + Math.round(y * 0.25)) % 9);
-  if (Math.abs(u) > 0.5 && stripe === 0 && z > -24 && z < 14) {
-    return FUR_UMBER(x, y, z);
-  }
-  if (v > 0.35) {
-    return FUR_WARM_SAND(x, y, z);
-  }
-  return FUR_OCHRE(x, y, z);
-}
-
-/* ============================================================================
- * 4. Sculpt Helpers (Tapered Tubes, Layered Crimson Mane, Crag Plates, Paws)
- * ========================================================================== */
-
-function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
-  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const cx = x0 + (x1 - x0) * t;
-    const cy = y0 + (y1 - y0) * t;
-    const cz = z0 + (z1 - z0) * t;
-    const r = r0 + (r1 - r0) * t;
-    const ir = Math.ceil(r);
-    for (let dy = -ir; dy <= ir; dy += 1) {
-      for (let dz = -ir; dz <= ir; dz += 1) {
-        for (let dx = -ir; dx <= ir; dx += 1) {
-          if (dx * dx + dy * dy + dz * dz <= r * r) {
-            const px = Math.round(cx + dx);
-            const py = Math.round(cy + dy);
-            const pz = Math.round(cz + dz);
-            const col = shadeFn(px, py, pz, t);
-            if (col != null) point(px, py, pz, col);
-          }
-        }
-      }
-    }
-  }
-}
-
-function addCrimsonManeCollar(point, zCenter, yCenter, rBase, spikeLen, count) {
-  for (let i = 0; i < count; i += 1) {
-    const ang = (i / count) * Math.PI * 2;
-    const dx = Math.cos(ang);
-    const dy = Math.sin(ang);
-    const x0 = dx * rBase;
-    const y0 = yCenter + dy * rBase;
-    const x1 = dx * (rBase + spikeLen);
-    const y1 = yCenter + dy * (rBase + spikeLen * (dy < -0.2 ? 0.85 : 1.05));
-    const z1 = zCenter - 5.2 - (i % 2) * 2.2;
-    const isFlame = i % 3 === 0;
-    fillTaperedTube(point, x0, y0, zCenter, x1, y1, z1, 2.5, 0.8, (x, y, z, t) => {
-      if (t > 0.78) return isFlame ? MANE_FLAME_TIP : MANE_SCARLET(x, y, z);
-      if (t > 0.35) return MANE_CRIMSON(x, y, z);
-      return MANE_DEEP_CRIMSON(x, y, z);
-    });
-  }
-}
-
-function addCragRidgePlate(point, cx, cy, cz, halfW, height, halfL) {
-  for (let dz = -halfL; dz <= halfL; dz += 1) {
-    const zRatio = 1 - Math.abs(dz) / (halfL + 1);
-    const localH = Math.max(1, Math.round(height * zRatio));
-    for (let dy = 0; dy <= localH; dy += 1) {
-      const hRatio = 1 - dy / (localH + 1);
-      const localW = Math.max(0, Math.round(halfW * hRatio));
-      for (let dx = -localW; dx <= localW; dx += 1) {
-        const px = Math.round(cx + dx);
-        const py = Math.round(cy + dy);
-        const pz = Math.round(cz + dz);
-        const col = dy === localH
-          ? CRAG_PLATE_EDGE(px, py, pz)
-          : Math.abs(dx) === localW
-            ? CRAG_PLATE_DARK(px, py, pz)
-            : CRAG_PLATE_MID(px, py, pz);
-        point(px, py, pz, col);
-      }
-    }
-  }
-}
-
-function fillCragLionPaw(point, footX, footZ) {
-  // Broad heavy rock-crushing feline paw pad strictly grounded at y = 0..3
-  for (let dx = -3; dx <= 3; dx += 1) {
-    for (let dz = -2; dz <= 4; dz += 1) {
-      if (dx * dx + (dz - 1) * (dz - 1) <= 11) {
-        for (let y = 0; y <= 3; y += 1) {
-          const col = y === 0
-            ? CRAG_PLATE_DARK(footX + dx, y, footZ + dz)
-            : y === 3
-              ? FUR_OCHRE(footX + dx, y, footZ + dz)
-              : FUR_UMBER(footX + dx, y, footZ + dz);
-          point(footX + dx, y, footZ + dz, col);
-        }
-      }
-    }
-  }
-  // Four thick curved ivory claws extending forward at y = 0..1
-  for (const dx of [-3, -1, 1, 3]) {
-    point(footX + dx, 0, footZ + 5, CLAW_IVORY(footX + dx, 0, footZ + 5));
-    point(footX + dx, 1, footZ + 4, CLAW_IVORY(footX + dx, 1, footZ + 4));
-  }
-}
-
-/* ============================================================================
- * 5. Articulated Crimson-Mane Canyon Crag Lion Rig Builder (Lazy)
- * ========================================================================== */
-
-function _w7b_orig_build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 33.2, 38],
-    lip: MOUTH_LIP,
-    tip: 49,
-    skin: shadeCragLion,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
-
-  // Seamless socket plugs across pelvis -> torso -> neck -> head
-  const pelvisToTorsoPlug = loftSocketPlug(BODY_PROFILE, -4, 1, 0.2, 2);
-  const torsoToPelvisPlug = loftSocketPlug(BODY_PROFILE, -4, -1, 0.2, 2);
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 21, 1, 0.2, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 21, -1, 0.2, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 32, 1, 0.2, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 32, -1, 0.2, 2);
-
-  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
-    solve(n, t, clip) {
-      const isRoar = clip === 'roar' || clip === 'special';
-      const isBite = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_pounce';
-      const isFast = clip === 'run' || clip === 'attack_charge' || clip === 'attack_pounce';
-      const isSleep = clip === 'sleep';
-
-      if (n.name === 'jaw') {
-        n.rotation.x += isSleep
-          ? 0.02
-          : isRoar || isBite
-            ? 0.42 * (0.5 + 0.5 * Math.sin(t * 6.2))
-            : 0.04 * (0.5 + 0.5 * Math.sin(t * 1.7));
-      } else if (n.name === 'neck' && isRoar) {
-        n.rotation.x -= 0.22 * (0.5 + 0.5 * Math.sin(t * 3.6));
-      } else if (n.name === 'tail_0') {
-        n.rotation.y += (isFast ? 0.25 : 0.15) * Math.sin(t * (isFast ? 5.8 : 2.3));
-      } else if (n.name === 'tail_1') {
-        n.rotation.y += (isFast ? 0.35 : 0.22) * Math.sin(t * (isFast ? 5.8 : 2.3) - 0.5);
-      } else if (n.name === 'tail_2') {
-        n.rotation.y += (isFast ? 0.46 : 0.3) * Math.sin(t * (isFast ? 5.8 : 2.3) - 1.0);
-        n.rotation.x += 0.11 * Math.sin(t * 3.0);
-      } else if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * (isSleep ? -0.06 : isRoar ? -0.22 : 0.07 * Math.sin(t * 2.6 + (s > 0 ? 0.5 : 0)));
-      }
-    },
-  });
-
-
-function sculptorWithHeadMat(r) {
-  const base = sculptor(r);
-  return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
-      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const __legacySweep = (nodes, color, mat = 1) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
-        { color, material: mat, stepsPerSeg: 44 },
-      );
-      function loft(profile, start, end, shade) {
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
-            }
-          }
-        }
-      }
-      draw({ point, sweepLegacy: __legacySweep, loft, clear });
-    });
-  };
-}
-
-  const add = sculptorWithHeadMat(builder);
-
-  // 1. Pelvis: Muscular Canyon Lion Haunches with Dorsal Crag Plates
-  add('pelvis', 'root', [0, 29, -15], [-13, 18, -30], [13, 44, -1], ({ point, loft }) => {
-    __cragLionLoft(point, BODY_PROFILE, -28, -4, shadeCragLion);
-    pelvisToTorsoPlug.draw(loft, FUR_OCHRE);
-    addCragRidgePlate(point, 0, 38, -20, 3, 4, 3);
-    addCragRidgePlate(point, 0, 38, -11, 3, 4, 3);
-  });
-
-  // 2. Torso: Broad Muscular Chest, Dorsal Crag Crest & Rear Crimson Mane Collar
-  add('torso', 'pelvis', [0, 30, -4], [-22, 18, -8], [22, 54, 25], ({ point, loft }) => {
-    __cragLionLoft(point, BODY_PROFILE, -4, 21, shadeCragLion);
-    torsoToPelvisPlug.draw(loft, FUR_OCHRE);
-    torsoToNeckPlug.draw(loft, MANE_CRIMSON);
-
-    // Embedded grey-brown crag ridge plates along thoracic spine
-    addCragRidgePlate(point, 0, 39, -1, 3, 4, 3);
-    addCragRidgePlate(point, 0, 41, 8, 4, 5, 4);
-    addCragRidgePlate(point, 0, 44, 17, 4, 6, 4);
-
-    // Armored shoulder crag plates flanking the mane
-    for (const sx of [-1, 1]) {
-      addCragRidgePlate(point, sx * 10, 38, 15, 3, 4, 4);
-    }
-
-    // Rear thick crimson mane collar wrapping shoulders
-    addCrimsonManeCollar(point, 19, 32, 11.0, 8.2, 13);
-  });
-
-  // 3. Neck: Towering Layered Crimson Mane Corona with Embedded Crag Spines
-  add('neck', 'torso', [0, 33, 21], [-22, 18, 13], [22, 57, 36], ({ point, loft }) => {
-    __cragLionLoft(point, BODY_PROFILE, 21, 32, shadeCragLion);
-    neckToTorsoPlug.draw(loft, MANE_CRIMSON);
-    neckToHeadPlug.draw(loft, MANE_CRIMSON);
-
-    // Heavy central crag ridge plates erupting through the upper crimson mane
-    addCragRidgePlate(point, 0, 45, 25, 4, 6, 4);
-    addCragRidgePlate(point, 0, 46, 31, 3, 5, 3);
-
-    // Full flared crimson mane corona around neck
-    addCrimsonManeCollar(point, 28, 35, 9.8, 9.6, 14);
-  });
-
-  // 4. Head: Regal Crag-Armored Lion Cranium, Amber Eyes, Cheek Mane & Upper Fangs
-  add('head', 'neck', [0, 36, 32], [-14, 27, 29], [14, 48, 51], ({ point, loft, clear}) => {
-    __cragLionLoft(point, BODY_PROFILE, 32, 49, mouth.upper);
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, MANE_CRIMSON);
-
-    // Crag keratin nasal-brow crest plate
-    addCragRidgePlate(point, 0, 44, 38, 3, 3, 4);
-
-      // Recessed eye socket cavity + solid dark backing strictly behind z<=40 + symmetric 1-vox brow overhang
-      for (const _es of [-1, 1]) {
-        for (let _ey = 38; _ey <= 39; _ey++) {
-          for (let _ez = 41; _ez <= 44; _ez++) {
-            for (let _ex = 5; _ex <= 9; _ex++) clear(_es * _ex, _ey, _ez);
-          }
-          point(_es * 4, _ey, 40, 0x111014);
-          point(_es * 5, _ey, 40, 0x111014);
-          point(_es * 6, _ey, 40, 0x111014);
-        }
-        for (let _ex = 5; _ex <= 6; _ex++) {
-          for (let _ez = 41; _ez <= 42; _ez++) {
-            point(_es * _ex, 40, _ez, 0x423532, 'eyelid_skin');
-          }
-        }
-      }
-    // Fierce symmetric amber eyes, crag brow ridges, crimson cheek ruffs & upper fangs
-    for (const sx of [-1, 1]) {
-      for (let z = 40; z <= 43; z += 1) {
-        point(sx * 6, 40, z, CRAG_PLATE_DARK(sx * 6, 40, z), 'eyelid_skin');
-        point(sx * 5, 40, z, CRAG_PLATE_MID(sx * 5, 40, z), 'eyelid_skin');
-      }
-      // Uniform bright amber iris across BOTH eye blocks so lodStep:2 never drops or darkens either eye
-      for (let z = 41; z <= 43; z += 1) {
-        for (let y = 38; y <= 39; y += 1) {
-          for (let dx = 5; dx <= 6; dx += 1) {
-            point(sx * dx, y, z, EYE_AMBER, 'eye_cornea');
-          }
-        }
-      }
-
-      // Swept dark-crimson cheek ruffs
-      fillTaperedTube(point, sx * 7, 35, 36, sx * 13, 33, 30, 2.0, 0.8, (x, y, z, t) =>
-        t > 0.65 ? MANE_FLAME_TIP : MANE_CRIMSON(x, y, z),
-      );
-
-      // Heavy upper lion canine fangs
-      point(sx * 3, 33, 46, FANG_IVORY);
-      point(sx * 3, 32, 46, FANG_IVORY);
-      point(sx * 3, 31, 46, FANG_IVORY);
-    }
-    // Strictly interior oral roof vault (z=44..46) & throat bulkhead (z=42..43), enclosed by muzzle
-    for (let z = 42; z <= 43; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 32; y <= 37; y++) point(x, y, z, mouth.meta.throat);
-      }
-    }
-    for (let z = 44; z <= 46; z++) {
-      for (let y = 33; y <= 36; y++) clear(0, y, z);
-      point(0, 37, z, ORAL_PALATE);
-      for (const sx of [-1, 1]) {
-        for (let y = 33; y <= 35; y++) clear(sx, y, z);
-        point(sx, 36, z, ORAL_PALATE);
-        clear(sx * 2, 33, z);
-        point(sx * 2, 34, z, ORAL_GUM);
-      }
-    }
-    // Clear lower chin overlap on head so it never z-fights with jaw's sandy-cream chin
-    for (let z = 41; z <= 49; z++) {
-      for (let x = -5; x <= 5; x++) {
-        for (let y = 27; y <= 30; y++) clear(x, y, z);
-      }
-    }
-  });
-
-  // 5. Jaw: Articulated Roaring Lower Mandible with Lower Canines & Chin Beard
-  add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 36, 50], ({ point, loft, clear }) => {
-    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    __cragLionSweep(point, [[-1.831, 33.2, 38, 3.75], [1.831, 33.2, 38, 3.75]], mouth.meta.gum);
-    __cragLionLoft(point, BODY_PROFILE, 38, 49, mouth.lower);
-    mouth.dentition({ point }, false);
-    // Strictly interior tongue trough (z=44..46, x=-2..2), enclosed by solid feline chin & lips
-    for (let z = 44; z <= 46; z++) {
-      for (let y = 32; y <= 34; y++) clear(0, y, z);
-      point(0, 31, z, ORAL_TONGUE);
-      for (const sx of [-1, 1]) {
-        for (let y = 33; y <= 34; y++) clear(sx, y, z);
-        point(sx, 32, z, ORAL_TONGUE);
-        point(sx * 2, 34, z, ORAL_GUM);
-      }
-    }
-    for (const sx of [-1, 1]) {
-      point(sx * 2, 34, 46, FANG_IVORY);
-      point(sx * 2, 35, 46, FANG_IVORY);
-    }
-    // Solid sandy-cream front chin cap to eliminate stray dark/z-fighting chin voxel
-    for (let z = 44; z <= 47; z++) {
-      for (let x = -2; x <= 2; x++) {
-        point(x, 30, z, BELLY_SAND(x, 30, z));
-      }
-    }
-    // Small crimson chin beard tuft tucked symmetrically beneath the chin
-    fillTaperedTube(point, 0, 29, 43, 0, 28, 40, 1.5, 0.8, (x, y, z) =>
-      MANE_DEEP_CRIMSON(x, y, z),
-    );
-  });
-
-  // 6. Alert Rounded Feline Ears (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const ex = sx * 6;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [ex, 43, 35],
-      [Math.min(ex, ex + sx * 4) - 2, 42, 32],
-      [Math.max(ex, ex + sx * 4) + 2, 49, 38],
-      ({ point }) => {
-        fillTaperedTube(point, ex, 43, 35, ex + sx * 3, 47, 35, 2.0, 1.1, (x, y, z, t) =>
-          t > 0.6 ? CRAG_PLATE_DARK(x, y, z) : FUR_OCHRE(x, y, z),
-        );
-      },
-    );
-  }
-
-  // 7. 3-Segment Crag-Studded Long Lion Tail with Lush Crimson Tuft (`tail_0..tail_2`)
-  add('tail_0', 'pelvis', [0, 29, -28], [-4, 21, -44], [4, 34, -26], ({ point }) => {
-    fillTaperedTube(point, 0, 29, -27, 0, 25, -42, 2.5, 1.9, (x, y, z) =>
-      z % 6 === 0 ? CRAG_PLATE_MID(x, y, z) : FUR_OCHRE(x, y, z),
-    );
-  });
-
-  add('tail_1', 'tail_0', [0, 25, -42], [-4, 17, -58], [4, 29, -40], ({ point }) => {
-    fillTaperedTube(point, 0, 25, -41, 0, 21, -56, 1.9, 1.5, (x, y, z) =>
-      z % 6 === 0 ? CRAG_PLATE_DARK(x, y, z) : FUR_UMBER(x, y, z),
-    );
-  });
-
-  add('tail_2', 'tail_1', [0, 21, -56], [-7, 15, -72], [7, 29, -54], ({ point }) => {
-    // Rich flared crimson tail plume with bright scarlet tips
-    fillTaperedTube(point, 0, 21, -55, 0, 23, -64, 1.6, 3.4, (x, y, z) =>
-      MANE_DEEP_CRIMSON(x, y, z),
-    );
-    fillTaperedTube(point, 0, 23, -64, 0, 25, -71, 3.4, 0.9, (x, y, z, t) =>
-      t > 0.6 ? MANE_FLAME_TIP : t > 0.25 ? MANE_SCARLET(x, y, z) : MANE_CRIMSON(x, y, z),
-    );
-    for (const sx of [-1, 1]) {
-      fillTaperedTube(point, 0, 22, -62, sx * 5, 24, -67, 1.5, 0.6, (x, y, z, t) =>
-        t > 0.55 ? MANE_FLAME_TIP : MANE_CRIMSON(x, y, z),
-      );
-    }
-  });
-
-  // 8. Heavy Crag-Armored Feline Limbs (Grounded strictly at y = 0)
-  const legDefs = [
-    { key: 'FL', parent: 'torso', isFront: true, sx: -1, hipX: -9, hipY: 26, hipZ: 14, kneeX: -9, kneeY: 14, kneeZ: 15, footX: -9, footZ: 16 },
-    { key: 'FR', parent: 'torso', isFront: true, sx: 1, hipX: 9, hipY: 26, hipZ: 14, kneeX: 9, kneeY: 14, kneeZ: 15, footX: 9, footZ: 16 },
-    { key: 'BL', parent: 'pelvis', isFront: false, sx: -1, hipX: -9, hipY: 26, hipZ: -17, kneeX: -9, kneeY: 14, kneeZ: -20, footX: -9, footZ: -18 },
-    { key: 'BR', parent: 'pelvis', isFront: false, sx: 1, hipX: 9, hipY: 26, hipZ: -17, kneeX: 9, kneeY: 14, kneeZ: -20, footX: 9, footZ: -18 },
-  ];
-
-  for (const l of legDefs) {
-    // 8a. Upper muscular shoulder/thigh with crag shoulder plate on forelimbs
-    add(
-      `leg_${l.key}_upper`,
-      l.parent,
-      [l.hipX, l.hipY, l.hipZ],
-      [l.hipX - 6, l.kneeY - 3, Math.min(l.hipZ, l.kneeZ) - 5],
-      [l.hipX + 6, l.hipY + 5, Math.max(l.hipZ, l.kneeZ) + 5],
-      ({ point }) => {
-        fillTaperedTube(point, l.hipX, l.hipY, l.hipZ, l.kneeX, l.kneeY, l.kneeZ, 4.6, 3.4, (x, y, z) =>
-          y > l.kneeY + 6 ? FUR_UMBER(x, y, z) : FUR_OCHRE(x, y, z),
-        );
-        if (l.isFront) {
-          // Rugged rock-ridge guard on outer upper foreleg
-          addCragRidgePlate(point, l.hipX + l.sx * 3, l.hipY - 3, l.hipZ + 1, 2, 3, 3);
-        }
-      },
-    );
-
-    // 8b. Lower rock-slamming forearm/shin with crimson elbow/hock fringe & crag guard
-    add(
-      `leg_${l.key}_lower`,
-      `leg_${l.key}_upper`,
-      [l.kneeX, l.kneeY, l.kneeZ],
-      [l.kneeX - 5, 2, Math.min(l.kneeZ, l.footZ) - 5],
-      [l.kneeX + 5, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 5],
-      ({ point }) => {
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 3.2, 2.7, (x, y, z) =>
-          l.isFront && z > l.footZ + 1 ? CRAG_PLATE_MID(x, y, z) : FUR_OCHRE(x, y, z),
-        );
-        // Swept crimson elbow/hock fur tuft
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ - 1, l.kneeX, l.kneeY - 3, l.kneeZ - 4, 1.6, 0.7, (x, y, z, t) =>
-          t > 0.55 ? MANE_SCARLET(x, y, z) : MANE_DEEP_CRIMSON(x, y, z),
-        );
-      },
-    );
-
-    // 8c. Broad clawed crag-lion paw strictly grounded at y = 0
-    add(
-      `foot_${l.key}`,
-      `leg_${l.key}_lower`,
-      [l.footX, 3, l.footZ],
-      [l.footX - 4, 0, l.footZ - 3],
-      [l.footX + 4, 4, l.footZ + 6],
-      ({ point }) => {
-        fillCragLionPaw(point, l.footX, l.footZ);
-      },
-    );
-  }
-
-  const handle = builder.complete();
-  handle.groundOffsetY = 0;
-  return handle;
-}
-
-/* ============================================================================
- * 6. Lazy-Load Catalog Exports
- * ========================================================================== */
+export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.14, 0.14], ry: [-0.18, 0.18], rz: [-0.1, 0.1], bend: 0.25 }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.44], ry: [-0.42, 0.42], rz: [-0.18, 0.18], bend: 0.6 }),
+  tail: jointLimits('tail', false, { rx: [-0.34, 0.42], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.62 }),
+  leg_FL: jointLimits('leg_FL', false, { rx: [-0.62, 0.62], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FR: jointLimits('leg_FR', false, { rx: [-0.62, 0.62], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BL: jointLimits('leg_BL', false, { rx: [-0.62, 0.62], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BR: jointLimits('leg_BR', false, { rx: [-0.62, 0.62], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+});
 
 export const DEFAULT_BOUNDS = Object.freeze({
-  width: 0.96,
-  height: 1.25,
-  depth: 2.68,
-});
-
-export const COLLIDERS = Object.freeze([
-  Object.freeze({
-    type: 'box',
-    size: Object.freeze({ x: 0.92, y: 1.2, z: 2.6 }),
-    offset: Object.freeze({ x: 0, y: 0.6, z: -0.15 }),
-  }),
-]);
-
-export const BUDGET = Object.freeze({
-  maxVertices: 115000,
-  maxTriangles: 82000,
-  maxDrawCalls: 26,
-});
-
-export const ICON_RECIPE = Object.freeze({
-  cameraOffset: Object.freeze([1.85, 1.3, 2.0]),
-  targetOffset: Object.freeze([0, 0.6, 0.1]),
-  fov: 35,
+  min: Object.freeze({ x: -0.377, y: 0, z: -1.222 }),
+  max: Object.freeze({ x: 0.377, y: 1.274, z: 1.222 }),
 });
 
 export const CREATURE_META = Object.freeze({
   ecologicalGroup: 'steppe_canyon_predator',
   polityId: 'kingdom_morningstar',
   sizeTier: 'large',
-  bodySizeM: 2.6,
+  bodySizeM: 2.45,
   rigCategory: 'quadruped',
   habitatMedium: 'terrestrial',
   dietType: 'carnivore',
   sculptMode: 'crested_prowler',
+  voxelSizeMeters: VS,
 });
 
-function _w7b_orig_buildVisual(ctx = {}) {
-  return build(ctx);
-}
-
-function _w7b_orig_createInstance(config = {}) {
-  return new ArticulatedCreatureSculptBase({
+export function buildVisual(ctx = {}) {
+  return buildMegafaunaRig({
     id: ASSET_ID,
-    packId: PACK_ID,
-    name: ASSET_ENTRY.name,
-    nameEn: ASSET_ENTRY.nameEn,
-    category: ASSET_ENTRY.category,
-    subCategory: ASSET_ENTRY.subCategory,
-    bounds: DEFAULT_BOUNDS,
-    colliders: COLLIDERS,
-    config,
-    buildRigFn() {
-      return build({
-        lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
-        availableActions: AVAILABLE_ACTIONS,
-        motionFit: MOTION_FIT,
+    voxelSizeMeters: VS,
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    sculpt(part) {
+      // 1. Lean muscular canyon crag lion torso with tucked waist & spine crag plates
+      part('torso', 'root', [0, 26, 0], [-18, 12, -28], [18, 48, 25], 'fur', ({
+        ellipsoid,
+        sculptChain,
+        superEllipsoid,
+      }) => {
+        // Athletic feline axial profile: muscular hindquarters -> tucked waist -> broad deep chest
+        sculptChain(
+          [
+            { x: 0, y: 27.6, z: -21, rx: 7.4, ry: 7.2, rz: 5.2, p: 2.1 },
+            { x: 0, y: 28.4, z: -14, rx: 9.0, ry: 8.6, rz: 6.4, p: 2.2 },
+            { x: 0, y: 27.8, z: -5, rx: 7.8, ry: 7.2, rz: 6.2, p: 2.15 },
+            { x: 0, y: 28.6, z: 5, rx: 9.6, ry: 9.4, rz: 6.8, p: 2.25 },
+            { x: 0, y: 29.8, z: 14, rx: 10.6, ry: 10.4, rz: 6.8, p: 2.25 },
+            { x: 0, y: 30.0, z: 19, rx: 8.4, ry: 8.4, rz: 4.8, p: 2.1 },
+          ],
+          lionBodyShader,
+          'fur',
+        );
+
+        // Rounded front chest boss tapering smoothly inside the mane (zero flat end cap)
+        ellipsoid(0, 29.4, 19.6, 7.2, 7.2, 4.2, () => TONES.ochreShade, 'fur');
+
+        // Muscular scapular shoulders & powerful curved feline haunches
+        for (const s of [-1, 1]) {
+          superEllipsoid(s * 8.4, 28.2, 13.0, 3.8, 6.2, 5.4, 2.25, lionBodyShader, 'fur');
+          superEllipsoid(s * 7.8, 27.0, -15.0, 3.8, 5.8, 5.2, 2.2, lionBodyShader, 'fur');
+          // Armored crag keratin shoulder plate flanking rear mane edge
+          superEllipsoid(s * 9.8, 33.4, 11.8, 2.4, 3.6, 4.0, 2.35, cragPlateShader, 'stone');
+        }
+
+        // Weathered slate-brown crag keratin ridge plates stepping down the dorsal spine
+        const plates = [
+          { z: -18, y: 35.4, rx: 2.4, ry: 2.2, rz: 2.6 },
+          { z: -11, y: 36.6, rx: 2.8, ry: 2.6, rz: 2.8 },
+          { z: -3, y: 35.8, rx: 2.6, ry: 2.4, rz: 2.8 },
+          { z: 5, y: 38.2, rx: 3.4, ry: 3.0, rz: 3.4 },
+          { z: 12, y: 40.4, rx: 3.8, ry: 3.4, rz: 3.6 },
+        ];
+        for (const pl of plates) {
+          superEllipsoid(0, pl.y, pl.z, pl.rx, pl.ry, pl.rz, 2.4, cragPlateShader, 'stone');
+        }
       });
-    },
-    animateRigFn(handle, animState = 'idle', elapsed = 0) {
-      if (handle && typeof handle.animate === 'function') {
-        handle.animate(elapsed, animState);
+
+      // 2. Regal lion head + CHUNKY LAYERED DARK-CRIMSON MANE extending deeply back to z=7
+      //    (overlaps torso chest zMax=23 by ~16v -> restSeamGapMeters=0, idleSeamGapMeters=0!)
+      part('head', 'torso', [...HEAD_PIVOT], [-18, 16, 6], [18, 50, 44], 'fur', ({
+        clearBox,
+        ellipsoid,
+        placeForwardEyePair,
+        point,
+        sculptChain,
+        sculptChunkyMane,
+        superEllipsoid,
+      }) => {
+        // Inner muscular neck core extending generously into torso chest
+        sculptChain(
+          [
+            { x: 0, y: 31.2, z: 10.5, rx: 7.4, ry: 7.4, rz: 4.8, p: 2.15 },
+            { x: 0, y: 32.8, z: 17.5, rx: 7.2, ry: 7.2, rz: 5.0, p: 2.15 },
+            { x: 0, y: 33.8, z: 24.5, rx: 6.8, ry: 6.6, rz: 4.8, p: 2.15 },
+          ],
+          () => TONES.maneDeep,
+          'fur',
+        );
+
+        // Rear layered dark-crimson & rust mane mantle sweeping deeply backward over withers & chest (z=8..19)
+        sculptChunkyMane({
+          cx: 0,
+          cy: 32.8,
+          cz: 14.0,
+          rx: 13.0,
+          ry: 11.8,
+          rz: 6.4,
+          tuftCount: 12,
+          tuftR: 3.2,
+          shadeFn: maneShader,
+          mat: 'fur',
+        });
+
+        // Swept crimson shoulder-cape mane locks adding regal silhouette volume from Side (+X) & Front (+Z)
+        for (const s of [-1, 1]) {
+          sculptChain(
+            [
+              { x: s * 9.8, y: 36.2, z: 16.5, rx: 3.0, ry: 3.2, rz: 3.4, p: 2.2 },
+              { x: s * 12.2, y: 33.4, z: 10.5, rx: 2.6, ry: 3.0, rz: 3.2, p: 2.15 },
+              { x: s * 11.4, y: 30.8, z: 6.8, rx: 1.8, ry: 2.0, rz: 2.0, p: 2.1 },
+            ],
+            maneShader,
+            'fur',
+          );
+          sculptChain(
+            [
+              { x: s * 9.2, y: 27.2, z: 16.0, rx: 2.8, ry: 2.8, rz: 3.2, p: 2.15 },
+              { x: s * 11.8, y: 24.4, z: 10.5, rx: 2.2, ry: 2.2, rz: 2.4, p: 2.1 },
+            ],
+            () => TONES.maneDeep,
+            'fur',
+          );
+        }
+
+        // Swept crimson shoulder & chest bib drapes (breaks ring symmetry cleanly into majestic lion mane!)
+        sculptChain(
+          [
+            { x: 0, y: 22.8, z: 15.0, rx: 6.6, ry: 4.6, rz: 5.2, p: 2.15 },
+            { x: 0, y: 19.6, z: 18.8, rx: 4.4, ry: 3.0, rz: 3.8, p: 2.1 },
+          ],
+          () => TONES.maneDeep,
+          'fur',
+        );
+        sculptChain(
+          [
+            { x: 0, y: 42.8, z: 16.0, rx: 6.4, ry: 3.6, rz: 5.0, p: 2.2 },
+            { x: 0, y: 44.6, z: 11.0, rx: 4.2, ry: 2.8, rz: 3.8, p: 2.15 },
+          ],
+          () => TONES.maneBright,
+          'fur',
+        );
+
+        // Mid crown ruff wrapping behind the lion's ears and cheekbones (z=18..25)
+        sculptChunkyMane({
+          cx: 0,
+          cy: 33.8,
+          cz: 20.6,
+          rx: 10.8,
+          ry: 10.2,
+          rz: 5.0,
+          tuftCount: 10,
+          tuftR: 2.8,
+          shadeFn: maneShader,
+          mat: 'fur',
+        });
+
+        // Central crag keratin crest erupting through the crimson mane crown
+        sculptChain(
+          [
+            { x: 0, y: 43.2, z: 18.5, rx: 2.8, ry: 2.8, rz: 3.4, p: 2.4 },
+            { x: 0, y: 46.8, z: 13.5, rx: 2.0, ry: 2.2, rz: 2.6, p: 2.3 },
+          ],
+          cragPlateShader,
+          'stone',
+        );
+        superEllipsoid(0, 41.8, 25.0, 2.4, 2.0, 3.0, 2.35, cragPlateShader, 'stone');
+
+        // Broad regal lion cranium & cheeks protruding cleanly forward of the mane
+        superEllipsoid(0, 34.4, 26.8, 7.6, 6.2, 5.6, 2.3, lionCoatShader, 'fur');
+        for (const s of [-1, 1]) {
+          // Swept lower crimson cheek ruff tufts framing jaw
+          sculptChain(
+            [
+              { x: s * 6.4, y: 31.0, z: 25.5, rx: 2.8, ry: 3.2, rz: 2.8, p: 2.15 },
+              { x: s * 9.8, y: 28.4, z: 21.5, rx: 2.6, ry: 2.8, rz: 3.0, p: 2.1 },
+            ],
+            () => TONES.maneBright,
+            'fur',
+          );
+          // Fierce angled crag brow ridge lifted cleanly above eye row (y >= 37.8 -> unobstructed eyes at LOD1!)
+          sculptChain(
+            [
+              { x: s * 2.8, y: 38.4, z: 29.0, rx: 2.0, ry: 1.4, rz: 1.8, p: 2.2 },
+              { x: s * 5.8, y: 39.2, z: 27.2, rx: 2.2, ry: 1.5, rz: 1.8, p: 2.2 },
+            ],
+            cragPlateShader,
+            'stone',
+          );
+          // Alert rounded lion ears peeking crisply above the mane ruff
+          superEllipsoid(s * 6.4, 41.6, 24.4, 2.3, 2.8, 1.9, 2.2, lionCoatShader, 'fur');
+          point(s * 6, 41, 26, TONES.earInner, 'fur');
+          point(s * 7, 42, 23, TONES.cragDark, 'stone');
+        }
+
+        // Broad powerful roaring feline muzzle (sloping below eye row y<=33 forward of z=31)
+        sculptChain(
+          [
+            { x: 0, y: 31.6, z: 30.2, rx: 5.8, ry: 3.8, rz: 3.8, p: 2.3 },
+            { x: 0, y: 31.2, z: 35.4, rx: 4.6, ry: 3.1, rz: 3.8, p: 2.25 },
+            { x: 0, y: 30.8, z: 39.4, rx: 4.0, ry: 2.6, rz: 2.6, p: 2.25 },
+          ],
+          (x, y, z, nx, ny, nz) => (z >= 36 && ny < 0.05
+            ? { color: TONES.sandBelly, mat: 'fur' }
+            : lionCoatShader(x, y, z, nx, ny, nz)),
+          'fur',
+        );
+
+        // Lower roaring mandible + crimson chin beard tuft
+        sculptChain(
+          [
+            { x: 0, y: 26.8, z: 28.8, rx: 4.6, ry: 2.6, rz: 3.4, p: 2.2 },
+            { x: 0, y: 26.2, z: 34.4, rx: 3.6, ry: 2.0, rz: 3.2, p: 2.2 },
+            { x: 0, y: 26.4, z: 38.0, rx: 3.1, ry: 1.7, rz: 2.2, p: 2.15 },
+          ],
+          () => TONES.sandBelly,
+          'fur',
+        );
+        sculptChain(
+          [
+            { x: 0, y: 24.4, z: 32.0, rx: 2.2, ry: 2.0, rz: 2.4, p: 2.1 },
+            { x: 0, y: 22.8, z: 28.0, rx: 1.8, ry: 1.8, rz: 2.6, p: 2.0 },
+          ],
+          () => TONES.maneDeep,
+          'fur',
+        );
+
+        // Recessed snarling oral cavity, wet tongue & dark throat backing
+        clearBox(-2, 28, 35, 2, 28, 40);
+        ellipsoid(0, 28.4, 33.0, 2.8, 1.8, 2.4, () => TONES.oralDark, 'skin_living');
+        for (let z = 34; z <= 38; z += 1) {
+          point(0, 27, z, TONES.tongueRed, 'skin_living');
+          point(-1, 27, z, TONES.tongueRed, 'skin_living');
+          point(1, 27, z, TONES.tongueRed, 'skin_living');
+        }
+
+        // Broad dark feline nose leather (`eyelid_skin`) & nostrils
+        superEllipsoid(0, 31.6, 41.0, 2.8, 1.8, 1.6, 2.3, () => TONES.noseDark, 'eyelid_skin');
+        point(-2, 31, 42, 0x0e0a0a, 'eyelid_skin');
+        point(2, 31, 42, 0x0e0a0a, 'eyelid_skin');
+
+        // Long curved upper & lower ivory lion canine fangs (`ashlar`)
+        for (const s of [-1, 1]) {
+          for (let y = 26; y <= 29; y += 1) {
+            point(s * 3, y, 38, y === 26 ? TONES.clawTip : TONES.clawIvory, 'ashlar');
+          }
+          point(s * 2, 27, 37, TONES.clawIvory, 'ashlar');
+          point(s * 2, 28, 37, TONES.clawTip, 'ashlar');
+        }
+
+        // Golden vertical-slit Style A eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        clearBox(-6, 34, 32, -3, 35, 34);
+        clearBox(3, 34, 32, 6, 35, 34);
+        placeForwardEyePair(EYE_CFG);
+      });
+
+      // 3. Sweeping S-curved lion tail with lush dark-crimson & scarlet mane plume
+      part('tail', 'torso', [0, 29, -22], [-8, 18, -52], [8, 42, -19], 'fur', ({
+        ellipsoid,
+        sculptChain,
+        superEllipsoid,
+      }) => {
+        sculptChain(
+          [
+            { x: 0, y: 29.0, z: -21.0, rx: 2.5, ry: 2.4, rz: 2.6, p: 2.1 },
+            { x: 0, y: 25.4, z: -28.0, rx: 1.9, ry: 1.9, rz: 2.0, p: 2.05 },
+            { x: 0, y: 23.6, z: -35.5, rx: 1.7, ry: 1.7, rz: 1.8, p: 2.05 },
+            { x: 0, y: 26.8, z: -42.5, rx: 1.6, ry: 1.7, rz: 1.7, p: 2.05 },
+            { x: 0, y: 31.8, z: -46.8, rx: 1.7, ry: 1.8, rz: 1.8, p: 2.05 },
+          ],
+          (x, y, z, nx, ny, nz) => (Math.round(z) % 6 === 0
+            ? cragPlateShader(x, y, z, nx, ny)
+            : lionCoatShader(x, y, z, nx, ny, nz)),
+          'fur',
+        );
+        // Sculpted full crimson & flame-rust tufted plume curving backward/upward
+        superEllipsoid(0, 34.0, -48.0, 3.0, 3.4, 3.0, 2.15, () => TONES.maneDeep, 'fur');
+        ellipsoid(0, 36.2, -49.2, 2.4, 2.8, 2.4, () => TONES.maneBright, 'fur');
+        ellipsoid(0, 38.0, -49.8, 1.6, 2.0, 1.7, () => TONES.maneTip, 'fur');
+      });
+
+      // 4. Muscular athletic feline legs with crag forelimb plates & clawed paws at y = 0..3
+      const legs = [
+        {
+          id: 'FL',
+          front: true,
+          side: -1,
+          xHip: -8.6,
+          zHip: 13.0,
+          hipY: 25.0,
+          kneeY: 13.4,
+          ankleY: 5.8,
+          kneeZOff: -1.4,
+          ankleZOff: 1.2,
+          pawZOff: 2.4,
+          rHip: [4.1, 4.4],
+          rKnee: [3.1, 3.3],
+          rLower: [2.7, 2.9],
+          rAnkle: [2.5, 2.7],
+        },
+        {
+          id: 'FR',
+          front: true,
+          side: 1,
+          xHip: 8.6,
+          zHip: 13.0,
+          hipY: 25.0,
+          kneeY: 13.4,
+          ankleY: 5.8,
+          kneeZOff: -1.4,
+          ankleZOff: 1.2,
+          pawZOff: 2.4,
+          rHip: [4.1, 4.4],
+          rKnee: [3.1, 3.3],
+          rLower: [2.7, 2.9],
+          rAnkle: [2.5, 2.7],
+        },
+        {
+          id: 'BL',
+          front: false,
+          side: -1,
+          xHip: -8.2,
+          zHip: -16.5,
+          hipY: 25.2,
+          kneeY: 14.2,
+          ankleY: 6.2,
+          kneeZOff: 2.2,
+          ankleZOff: -2.4,
+          pawZOff: 0.6,
+          rHip: [4.2, 4.6],
+          rKnee: [3.0, 3.2],
+          rLower: [2.5, 2.7],
+          rAnkle: [2.4, 2.6],
+        },
+        {
+          id: 'BR',
+          front: false,
+          side: 1,
+          xHip: 8.2,
+          zHip: -16.5,
+          hipY: 25.2,
+          kneeY: 14.2,
+          ankleY: 6.2,
+          kneeZOff: 2.2,
+          ankleZOff: -2.4,
+          pawZOff: 0.6,
+          rHip: [4.2, 4.6],
+          rKnee: [3.0, 3.2],
+          rLower: [2.5, 2.7],
+          rAnkle: [2.4, 2.6],
+        },
+      ];
+
+      for (const leg of legs) {
+        part(
+          `leg_${leg.id}`,
+          'torso',
+          [leg.xHip, leg.hipY, leg.zHip],
+          [leg.xHip - 7, 0, leg.zHip - 8],
+          [leg.xHip + 7, leg.hipY + 8, leg.zHip + 10],
+          'fur',
+          ({ ellipsoid, sculptBeastLeg, superEllipsoid }) => {
+            sculptBeastLeg({
+              xHip: leg.xHip,
+              zHip: leg.zHip,
+              hipY: leg.hipY,
+              kneeY: leg.kneeY,
+              ankleY: leg.ankleY,
+              kneeZOff: leg.kneeZOff,
+              ankleZOff: leg.ankleZOff,
+              pawZOff: leg.pawZOff,
+              rHip: leg.rHip,
+              rKnee: leg.rKnee,
+              rLower: leg.rLower,
+              rAnkle: leg.rAnkle,
+              padH: 3,
+              padRx: 3.3,
+              padRz: 4.1,
+              footStyle: 'paw',
+              coatShade: lionBodyShader,
+              padShade: () => TONES.padDark,
+              clawShade: clawShader,
+              coatMat: 'fur',
+              padMat: 'eyelid_skin',
+              clawMat: 'ashlar',
+            });
+
+            if (leg.front) {
+              // Weathered slate crag plate guarding outer muscular forearm
+              superEllipsoid(
+                leg.xHip + leg.side * 2.1,
+                11.8,
+                leg.zHip + 1.0,
+                2.0,
+                4.4,
+                3.0,
+                2.35,
+                cragPlateShader,
+                'stone',
+              );
+              ellipsoid(
+                leg.xHip + leg.side * 1.4,
+                14.2,
+                leg.zHip - 2.6,
+                1.6,
+                2.4,
+                2.0,
+                () => TONES.maneDeep,
+                'fur',
+              );
+            } else {
+              // Compact crimson hock fringe tuft
+              ellipsoid(
+                leg.xHip,
+                9.2,
+                leg.zHip - 3.6,
+                1.6,
+                2.2,
+                1.8,
+                () => TONES.maneDeep,
+                'fur',
+              );
+            }
+          },
+        );
       }
     },
   });
 }
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
+export function build(idOrCtx, maybeCtx) {
+  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
+}
+
+export const ASSET_ENTRY = buildMegafaunaEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   name: '赤鬃裂岩狮',
   nameEn: 'Crimson-Mane Canyon Crag Lion',
   lore: '统领峡谷台地狮群的赤鬃雄兽，前爪猛拍岩地可震起碎石冲击波，激怒时赤鬃蓬张如火，冰霜投掷物可压制其狂暴。',
-  category: 'creature',
-  subCategory: 'apex_feline',
-  domain: 'monsters',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'monsters',
-    'c11_mid_tier_beast',
-    'steppe_canyon',
-    'crimsonmane_lion',
-    'quadruped',
-  ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  vs: VS,
   bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  budget: BUDGET,
-  iconRecipe: ICON_RECIPE,
-  creatureMeta: CREATURE_META,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  availableActions: AVAILABLE_ACTIONS,
-  createInstance,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  tags: ['monsters', 'c11_mid_tier_beast', 'steppe_canyon', 'crimsonmane_lion', 'quadruped'],
   buildVisual,
 });
 
+export function createInstance(overrides = {}) {
+  return {
+    id: ASSET_ID,
+    itemId: ASSET_ID,
+    packId: PACK_ID,
+    voxelSizeMeters: VS,
+    ...ASSET_ENTRY.createInstance(),
+    ...overrides,
+  };
+}
+
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
