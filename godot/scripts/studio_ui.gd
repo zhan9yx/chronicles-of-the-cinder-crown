@@ -113,11 +113,11 @@ func _build_tools() -> void:
 	top.name = "CameraAndLight"
 	stage_area.add_child(top)
 	_anchor_strip(top, true)
-	_chips(top, "Zoom", host.ZOOMS, host.set_preview_zoom)
+	_chips(top, "Zoom", host.ZOOMS, host.set_preview_zoom, 40, 12, 30)
 	_flex(top)
-	_chips(top, "Style", host.FACE_STYLES, host.select_face_style, 64, 12, 32)
+	_chips(top, "Style", host.FACE_STYLES, host.select_face_style, 54, 12, 30)
 	_flex(top)
-	_chips(top, "Light", host.LIGHTS, host.set_preview_lighting)
+	_chips(top, "Light", host.LIGHTS, host.set_preview_lighting, 40, 12, 30)
 	var bottom := VBoxContainer.new()
 	bottom.name = "PoseAndOutfit"
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -126,27 +126,56 @@ func _build_tools() -> void:
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 14
 	bottom.offset_right = -14
-	bottom.offset_top = -84
-	bottom.offset_bottom = -12
+	bottom.offset_top = -98
+	bottom.offset_bottom = -10
 	var expr_row := HBoxContainer.new()
 	expr_row.name = "ExpressionRow"
 	expr_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	expr_row.add_theme_constant_override("separation", 4)
 	bottom.add_child(expr_row)
-	_chips(expr_row, "Expr", host.EXPRESSIONS, host.set_preview_expression, 38, 12, 30)
+	var expr_grid := GridContainer.new()
+	expr_grid.name = "ExpressionGrid"
+	expr_grid.columns = 6
+	expr_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	expr_grid.add_theme_constant_override("h_separation", 3)
+	expr_grid.add_theme_constant_override("v_separation", 3)
+	expr_row.add_child(expr_grid)
+	_chips_in_grid(expr_grid, "Expr", host.EXPRESSIONS, host.set_preview_expression, 40, 11, 24)
 	_flex(expr_row)
-	_outfit_button = _button(expr_row, "ShowBody", "看素体", func(): host.set_preview_outfit_visible(not host._show_outfit))
-	_hat_button = _button(expr_row, "HideHat", "隐藏帽子", func(): host.set_preview_hat_visible(not draft.preview_wardrobe.hat_visible))
-	var rand_btn := _button(expr_row, "Randomize", "随机外貌", host.randomize_appearance)
+	var actions := VBoxContainer.new()
+	actions.name = "StageActions"
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	actions.add_theme_constant_override("separation", 3)
+	expr_row.add_child(actions)
+	var act_top := HBoxContainer.new()
+	act_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	act_top.add_theme_constant_override("separation", 3)
+	actions.add_child(act_top)
+	_outfit_button = _button(act_top, "ShowBody", "看素体", func(): host.set_preview_outfit_visible(not host._show_outfit))
+	_hat_button = _button(act_top, "HideHat", "隐藏帽子", func(): host.set_preview_hat_visible(not draft.preview_wardrobe.hat_visible))
+	var rand_btn := _button(actions, "Randomize", "随机外貌", host.randomize_appearance)
 	for action_btn in [_outfit_button, _hat_button, rand_btn]:
-		action_btn.custom_minimum_size = Vector2(0, 30)
-		action_btn.add_theme_font_size_override("font_size", 12)
+		action_btn.custom_minimum_size = Vector2(0, 24)
+		action_btn.add_theme_font_size_override("font_size", 11)
 	var pose_row := HBoxContainer.new()
 	pose_row.name = "PoseRow"
 	pose_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pose_row.add_theme_constant_override("separation", 4)
+	pose_row.add_theme_constant_override("separation", 3)
 	bottom.add_child(pose_row)
-	_chips(pose_row, "Pose", host.POSES, host.set_preview_pose, 44, 12, 30)
+	_chips(pose_row, "Pose", host.POSES, host.set_preview_pose, 38, 11, 26)
+
+
+func _chips_in_grid(grid: GridContainer, group: String, options: Dictionary, action: Callable, min_w := 40, font_px := 11, min_h := 24) -> void:
+	var chips := {}
+	for key: String in options:
+		var btn := _button(grid, group + "_" + key, options[key], action.bind(key))
+		btn.custom_minimum_size = Vector2(min_w, min_h)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		btn.clip_text = false
+		if font_px > 0:
+			btn.add_theme_font_size_override("font_size", font_px)
+		chips[key] = btn
+	_stage_chips[group] = chips
 
 
 func _anchor_strip(strip: HBoxContainer, top: bool) -> void:
@@ -176,7 +205,7 @@ func sync_stage_controls() -> void:
 	_mark(_stage_chips.Light, host._lighting)
 	_mark(_stage_chips.Pose, host._preview_pose_id)
 	if _stage_chips.has("Style"):
-		_mark(_stage_chips.Style, str(draft.get_draft_recipe().get("faceStyle", Draft.DEFAULT_FACE_STYLE)))
+		_mark(_stage_chips.Style, host.get_active_face_style())
 	if _stage_chips.has("Expr"):
 		_mark(_stage_chips.Expr, host._expression)
 	_outfit_button.text = "看素体" if host._show_outfit else "看穿搭"
@@ -356,32 +385,58 @@ func _sync_body(rec: Dictionary) -> void:
 
 
 func _face(rec: Dictionary) -> void:
+	var active_style: String = host.get_active_face_style()
+	var is_opt3: bool = active_style == str(host.DEFAULT_FACE_STYLE)
+	var o3: Dictionary = host.get_option3_state()
 	_label(_page, "面容风格", T.OCHRE)
-	_choices("FaceStyle", _labels(draft.get_face_style_options()), rec.get("faceStyle", Draft.DEFAULT_FACE_STYLE), host.select_face_style, 2)
+	_choices("FaceStyle", host.FACE_STYLES, active_style, host.select_face_style, 3)
 	_choices("Detail", host.FACE_TABS, host._face_tab, host.select_face_tab, 4)
 	match host._face_tab:
 		"features":
 			_label(_page, "脸型", T.OCHRE)
-			_choices("Face", _labels(draft.get_face_preset_options()), rec.facePresetId, host.select_face_preset)
+			if is_opt3:
+				_choices("Face", host.get_option3_face_shape_options(), o3["faceShapeId"], host.select_face_preset)
+			else:
+				_choices("Face", _labels(draft.get_face_preset_options()), rec.facePresetId, host.select_face_preset)
 			_label(_page, "鼻型", T.OCHRE)
-			_choices("Nose", _labels(draft.get_nose_style_options()), rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), host.select_nose_style)
+			if is_opt3:
+				_choices("Nose", host.get_option3_nose_options(), o3["noseStyleId"], host.select_nose_style)
+			else:
+				_choices("Nose", _labels(draft.get_nose_style_options()), rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), host.select_nose_style)
 			_label(_page, "唇形", T.OCHRE)
-			_choices("Mouth", _labels(draft.get_mouth_style_options()), rec.get("mouthStyleId", Draft.DEFAULT_MOUTH_STYLE_ID), host.select_mouth_style)
+			if is_opt3:
+				_choices("Mouth", host.get_option3_mouth_options(), o3["mouthStyleId"], host.select_mouth_style)
+			else:
+				_choices("Mouth", _labels(draft.get_mouth_style_options()), rec.get("mouthStyleId", Draft.DEFAULT_MOUTH_STYLE_ID), host.select_mouth_style)
+			_swatches("唇色", host.get_option3_lip_color_options(), "lipBase", str(o3["lipColorHex"]), host.select_lip_color)
 			_swatches("肤色", draft.get_skin_palettes_for_race(), "skinBase", rec.skinToneHex, host.select_skin_color)
 		"eyes":
 			_label(_page, "眼型", T.OCHRE)
-			_choices("EyeShape", _labels(draft.get_eye_shape_options()), rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), host.select_eye_shape)
-			_label(_page, "瞳型", T.OCHRE)
-			_choices("Pupil", _labels(draft.get_eye_pupil_options()), rec.get("eyePupilStyle", "round"), host.select_eye_pupil_style, 4)
+			if is_opt3:
+				_choices("EyeShape", host.get_option3_eye_shape_options(), o3["eyeShapeId"], host.select_eye_shape)
+			else:
+				_choices("EyeShape", _labels(draft.get_eye_shape_options()), rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), host.select_eye_shape)
+				_label(_page, "瞳型", T.OCHRE)
+				_choices("Pupil", _labels(draft.get_eye_pupil_options()), rec.get("eyePupilStyle", "round"), host.select_eye_pupil_style, 4)
 			_label(_page, "眉形", T.OCHRE)
-			_choices("Brows", _labels(draft.get_eyebrow_options()), rec.eyebrowId, host.select_eyebrow)
-			_swatches("瞳色", draft.get_iris_palettes_for_race(), "irisDark", rec.eyeIrisHex, host.select_eye_iris_color)
+			if is_opt3:
+				_choices("Brows", host.get_option3_eyebrow_options(), o3["eyebrowId"], host.select_eyebrow)
+				_swatches("瞳色", host.get_option3_iris_color_options(), "irisDark", rec.eyeIrisHex, host.select_eye_iris_color)
+			else:
+				_choices("Brows", _labels(draft.get_eyebrow_options()), rec.eyebrowId, host.select_eyebrow)
+				_swatches("瞳色", draft.get_iris_palettes_for_race(), "irisDark", rec.eyeIrisHex, host.select_eye_iris_color)
 		"hair":
 			_label(_page, "发型", T.OCHRE)
-			_choices("Hair", _labels(draft.get_hairstyle_options()), rec.hairstyleId, host.select_hairstyle)
-			_swatches("发色", draft.get_hair_palettes_for_race(), "hairBase", rec.hairColorHex, host.select_hair_color)
-			_label(_page, "胡须", T.OCHRE)
-			_choices("Beard", _labels(draft.get_beard_options()), rec.get("beardId"), host.select_beard)
+			if is_opt3:
+				_choices("Hair", host.get_option3_hairstyle_options(), o3["hairstyleId"], host.select_hairstyle)
+				_swatches("发色", host.get_option3_hair_color_options(), "hairBase", rec.hairColorHex, host.select_hair_color)
+				_label(_page, "胡须", T.OCHRE)
+				_choices("Beard", host.get_option3_beard_options(), o3["beardId"], host.select_beard)
+			else:
+				_choices("Hair", _labels(draft.get_hairstyle_options()), rec.hairstyleId, host.select_hairstyle)
+				_swatches("发色", draft.get_hair_palettes_for_race(), "hairBase", rec.hairColorHex, host.select_hair_color)
+				_label(_page, "胡须", T.OCHRE)
+				_choices("Beard", _labels(draft.get_beard_options()), rec.get("beardId"), host.select_beard)
 			if not draft.mirror_mode:
 				_label(_page, "耳形与角", T.OCHRE)
 				_choices("Ears", _labels(draft.get_ear_horn_options()), rec.get("earHornAttachmentId"), host.select_ear_horn)
@@ -452,17 +507,21 @@ func _summary(rec: Dictionary) -> void:
 	var sheet := VBoxContainer.new()
 	folio.add_child(sheet)
 	_label(sheet, "镜中人" if draft.mirror_mode else "启程名册", T.RUST, 19)
+	var active_style: String = host.get_active_face_style()
+	var is_opt3: bool = active_style == str(host.DEFAULT_FACE_STYLE)
+	var o3: Dictionary = host.get_option3_state()
 	var fields := {
 		"种族": Draft.RACE_LABELS_ZH.get(rec.raceId, rec.raceId),
 		"出身": Draft.ORIGINS.get(rec.get("originId"), "未指定"),
 		"体型": Draft.BUILD_LABELS_ZH[draft.draft_build_id],
 		"声线": Draft.VOICES.get(rec.get("voiceId"), "未指定"),
-		"面容风格": Draft.FACE_STYLE_LABELS_ZH.get(rec.get("faceStyle", Draft.DEFAULT_FACE_STYLE), "精雕 C3"),
-		"脸型": _labels(draft.get_face_preset_options()).get(rec.facePresetId, "原有脸型"),
-		"眼型": _labels(draft.get_eye_shape_options()).get(rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), "杏仁常目"),
-		"鼻型": _labels(draft.get_nose_style_options()).get(rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), "匀称直鼻"),
-		"唇形": _labels(draft.get_mouth_style_options()).get(rec.get("mouthStyleId", Draft.DEFAULT_MOUTH_STYLE_ID), "匀称平唇"),
-		"发型": _labels(draft.get_hairstyle_options()).get(rec.hairstyleId, "原有发型"),
+		"面容风格": host.FACE_STYLES.get(active_style, "Option 3"),
+		"脸型": host.get_option3_face_shape_options().get(o3["faceShapeId"], "匀称鹅蛋") if is_opt3 else _labels(draft.get_face_preset_options()).get(rec.facePresetId, "原有脸型"),
+		"眼型": host.get_option3_eye_shape_options().get(o3["eyeShapeId"], "英气杏眼") if is_opt3 else _labels(draft.get_eye_shape_options()).get(rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), "杏仁常目"),
+		"鼻型": host.get_option3_nose_options().get(o3["noseStyleId"], "匀称直鼻") if is_opt3 else _labels(draft.get_nose_style_options()).get(rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), "匀称直鼻"),
+		"唇形": host.get_option3_mouth_options().get(o3["mouthStyleId"], "自然平唇") if is_opt3 else _labels(draft.get_mouth_style_options()).get(rec.get("mouthStyleId", Draft.DEFAULT_MOUTH_STYLE_ID), "匀称平唇"),
+		"发型": host.get_option3_hairstyle_options().get(o3["hairstyleId"], "蓬松刘海") if is_opt3 else _labels(draft.get_hairstyle_options()).get(rec.hairstyleId, "原有发型"),
+		"表情": host.EXPRESSIONS.get(host._expression, "平静"),
 		"面饰": _labels(draft.get_face_accessory_options()).get("none" if rec.get("faceAccessoryId") == null else str(rec.get("faceAccessoryId")), "无面饰"),
 	}
 	for key in fields:

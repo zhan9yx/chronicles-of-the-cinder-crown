@@ -76,8 +76,11 @@
       "description": "Modular Rev C3 head/face contour preset ID (0.010m Tier C or 0.012m Tier B)."
     },
     "faceStyle": {
-      "$ref": "#/$defs/FaceStyleId",
-      "description": "Optional head and face style paradigm ('sculpted_c3' default Rev C3 micro-voxel head, or 'planar_noir' Option A clean planar macro-voxel noir head)."
+      "oneOf": [
+        { "$ref": "#/$defs/FaceStyleId" },
+        { "const": "v7_option3" }
+      ],
+      "description": "Optional head and face style paradigm ('v7_option3' 1.25cm Option-3 canonical stylized head, 'sculpted_c3' Rev C3 micro-voxel head, or 'planar_noir' Option A clean planar macro-voxel noir head)."
     },
     "hairstyleId": {
       "oneOf": [
@@ -156,6 +159,25 @@
         { "type": "null" }
       ],
       "description": "Optional per-instance beard sRGB hex color; defaults to hairColorHex when omitted or null."
+    },
+    "lipColorHex": {
+      "oneOf": [
+        { "$ref": "#/$defs/HexColor" },
+        { "type": "null" }
+      ],
+      "description": "Optional per-instance lip sRGB hex color for Option-3 (1.25cm) mouth shading."
+    },
+    "lipPaletteId": {
+      "$ref": "#/$defs/Option3LipColorId",
+      "description": "Optional Option-3 lip palette preset ID (12 canonical palettes)."
+    },
+    "expressionId": {
+      "$ref": "#/$defs/Option3ExpressionId",
+      "description": "Optional active live facial expression ID (12 canonical Option-3 dynamic expressions)."
+    },
+    "option3Presets": {
+      "$ref": "#/$defs/Option3PresetBundle",
+      "description": "Canonical Prototype v7 + Option 3 (1.25cm, 16x20 skull, 4x3 recessed Option-B eyes) modular facial, hair, color, and expression preset bundle."
     },
     "tattooScarId": {
       "oneOf": [
@@ -823,6 +845,244 @@
           ]
         },
         "expressionSpecVersion": { "const": 1 }
+      }
+    },
+    "V7FaceStyleId": {
+      "type": "string",
+      "enum": ["v7_option3", "sculpted_c3", "planar_noir"]
+    },
+    "Option3FaceShapeId": {
+      "type": "string",
+      "enum": [
+        "oval_balanced",
+        "angular_heroic",
+        "soft_round",
+        "noble_slender",
+        "square_sturdy",
+        "heart_delicate",
+        "elven_tapered",
+        "broad_jaw"
+      ]
+    },
+    "Option3HairstyleId": {
+      "type": "string",
+      "enum": [
+        "short_crop",
+        "tousled_bangs",
+        "slick_back",
+        "side_swept",
+        "high_ponytail",
+        "twin_tails",
+        "braided_crown",
+        "long_straight",
+        "wavy_shoulder",
+        "bob_cut",
+        "raider_mohawk",
+        "wild_mane",
+        "elven_cascades",
+        "dwarven_double_braid",
+        "samurai_topknot",
+        "half_up_ribbon",
+        "textured_coils",
+        "noble_curls",
+        "ranger_shag",
+        "clean_shaved"
+      ]
+    },
+    "Option3BeardId": {
+      "type": "string",
+      "enum": [
+        "none",
+        "light_stubble",
+        "trimmed_goatee",
+        "short_full",
+        "ranger_beard",
+        "dwarven_twin_braid",
+        "imperial_mustache",
+        "sage_long"
+      ]
+    },
+    "Option3HairColorId": {
+      "type": "string",
+      "enum": [
+        "obsidian_black",
+        "espresso_dark",
+        "chestnut_warm",
+        "walnut_brown",
+        "copper_auburn",
+        "crimson_flame",
+        "ginger_amber",
+        "honey_blonde",
+        "wheat_flaxen",
+        "ash_blonde",
+        "silver_mist",
+        "snow_white",
+        "iron_slate",
+        "midnight_indigo",
+        "forest_pine",
+        "amethyst_dusk"
+      ]
+    },
+    "Option3EyebrowId": {
+      "type": "string",
+      "enum": [
+        "balanced_arch",
+        "heroic_straight",
+        "thick_bold",
+        "gentle_soft",
+        "sharp_angled",
+        "slender_high",
+        "bushy_rugged",
+        "knitted_stern",
+        "expressive_curved",
+        "feathered_elven"
+      ]
+    },
+    "Option3EyeShapeId": {
+      "type": "string",
+      "enum": [
+        "heroic_almond",
+        "gentle_round",
+        "sharp_fox",
+        "stoic_narrow",
+        "bright_wide",
+        "noble_elven",
+        "fierce_slit",
+        "warm_droop",
+        "arcane_luminous",
+        "draconic_gold"
+      ]
+    },
+    "Option3IrisColorId": {
+      "type": "string",
+      "enum": [
+        "sapphire_blue",
+        "emerald_green",
+        "amber_gold",
+        "warm_hazel",
+        "obsidian_dark",
+        "silver_mist",
+        "crimson_ruby",
+        "violet_amethyst",
+        "frost_cyan",
+        "forest_jade",
+        "copper_bronze",
+        "sunlit_honey",
+        "twilight_indigo",
+        "rose_quartz",
+        "arcane_teal",
+        "gilded_dragon"
+      ]
+    },
+    "Option3NoseStyleId": {
+      "type": "string",
+      "enum": [
+        "balanced_straight",
+        "small_button",
+        "noble_aquiline",
+        "broad_sturdy",
+        "upturned_petite",
+        "long_slender",
+        "rugged_bridge",
+        "flat_soft"
+      ]
+    },
+    "Option3MouthStyleId": {
+      "type": "string",
+      "enum": [
+        "neutral_natural",
+        "gentle_smile",
+        "confident_smirk",
+        "full_soft",
+        "firm_stoic",
+        "petite_rose",
+        "wide_warm",
+        "tusked_fierce"
+      ]
+    },
+    "Option3LipColorId": {
+      "type": "string",
+      "enum": [
+        "natural_warm",
+        "rose_petal",
+        "coral_peach",
+        "muted_terracotta",
+        "berry_wine",
+        "pale_frost",
+        "dusk_plum",
+        "sunlit_nude",
+        "copper_bronze",
+        "crimson_royal",
+        "soft_pink",
+        "ash_slate"
+      ]
+    },
+    "Option3ExpressionId": {
+      "type": "string",
+      "enum": [
+        "neutral",
+        "happy",
+        "laugh",
+        "angry",
+        "determined",
+        "surprised",
+        "sad",
+        "smirk",
+        "fear",
+        "sleepy",
+        "talking",
+        "blink_closed"
+      ]
+    },
+    "Option3PresetBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "faceShapeId": { "$ref": "#/$defs/Option3FaceShapeId" },
+        "hairstyleId": { "$ref": "#/$defs/Option3HairstyleId" },
+        "beardId": { "$ref": "#/$defs/Option3BeardId" },
+        "hairColorId": { "$ref": "#/$defs/Option3HairColorId" },
+        "eyebrowId": { "$ref": "#/$defs/Option3EyebrowId" },
+        "eyeShapeId": { "$ref": "#/$defs/Option3EyeShapeId" },
+        "irisColorId": { "$ref": "#/$defs/Option3IrisColorId" },
+        "noseStyleId": { "$ref": "#/$defs/Option3NoseStyleId" },
+        "mouthStyleId": { "$ref": "#/$defs/Option3MouthStyleId" },
+        "lipColorId": { "$ref": "#/$defs/Option3LipColorId" },
+        "lipColorHex": { "$ref": "#/$defs/HexColor" },
+        "expressionId": { "$ref": "#/$defs/Option3ExpressionId" },
+        "blinkStage": { "type": "integer", "minimum": 0, "maximum": 3 }
+      }
+    },
+    "HeadV7Option3Standard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "faceStyleId",
+        "voxelSizeMeters",
+        "skullWidthV",
+        "skullHeightV",
+        "skullDepthV",
+        "eyeWidthV",
+        "eyeHeightV",
+        "orbitalSocketDepthVox",
+        "catchlightRule",
+        "hairShadingRule",
+        "expressionCount",
+        "blinkStages"
+      ],
+      "properties": {
+        "faceStyleId": { "const": "v7_option3" },
+        "voxelSizeMeters": { "const": 0.0125 },
+        "skullWidthV": { "const": 16 },
+        "skullHeightV": { "const": 20 },
+        "skullDepthV": { "const": 17 },
+        "eyeWidthV": { "const": 4 },
+        "eyeHeightV": { "const": 3 },
+        "orbitalSocketDepthVox": { "const": 1 },
+        "catchlightRule": { "const": "same_side_upper_left" },
+        "hairShadingRule": { "const": "vertical_strand" },
+        "expressionCount": { "const": 12 },
+        "blinkStages": { "const": 4 }
       }
     }
   }

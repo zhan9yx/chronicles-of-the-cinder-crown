@@ -50,7 +50,7 @@ export const CANONICAL_PLAYABLE_RACE_IDS = Object.freeze([
 ]);
 
 /**
- * Canonical 8 expression states supported by FacialExpressionRig.
+ * Canonical 8 legacy expression states supported by FacialExpressionRig.
  */
 export const EXPRESSION_STATES = Object.freeze({
   NEUTRAL: 'neutral',
@@ -66,8 +66,28 @@ export const EXPRESSION_STATES = Object.freeze({
 export const EXPRESSION_STATE_LIST = Object.freeze(Object.values(EXPRESSION_STATES));
 
 /**
+ * Canonical 12 Option-3 (1.25 cm / 16x20 skull, 4x3 Option-B eye) live expressions.
+ */
+export const OPTION3_EXPRESSION_STATES = Object.freeze({
+  NEUTRAL: 'neutral',
+  HAPPY: 'happy',
+  LAUGH: 'laugh',
+  ANGRY: 'angry',
+  DETERMINED: 'determined',
+  SURPRISED: 'surprised',
+  SAD: 'sad',
+  SMIRK: 'smirk',
+  FEAR: 'fear',
+  SLEEPY: 'sleepy',
+  TALKING: 'talking',
+  BLINK_CLOSED: 'blink_closed',
+});
+
+export const OPTION3_EXPRESSION_STATE_LIST = Object.freeze(Object.values(OPTION3_EXPRESSION_STATES));
+
+/**
  * Alias map bridging Round C6 `expressionBlendTags` and colloquial state names
- * into the 8 canonical expression states.
+ * into canonical expression states.
  */
 export const EXPRESSION_STATE_ALIASES = Object.freeze({
   neutral: EXPRESSION_STATES.NEUTRAL,
@@ -76,23 +96,29 @@ export const EXPRESSION_STATE_ALIASES = Object.freeze({
   smile: EXPRESSION_STATES.HAPPY,
   warm_smile: EXPRESSION_STATES.HAPPY,
   joy: EXPRESSION_STATES.HAPPY,
+  laugh: OPTION3_EXPRESSION_STATES.LAUGH,
   angry: EXPRESSION_STATES.ANGRY,
   combat_glare: EXPRESSION_STATES.ANGRY,
   glare: EXPRESSION_STATES.ANGRY,
   furious: EXPRESSION_STATES.ANGRY,
+  determined: OPTION3_EXPRESSION_STATES.DETERMINED,
   surprised: EXPRESSION_STATES.SURPRISED,
   shocked: EXPRESSION_STATES.SURPRISED,
+  sad: OPTION3_EXPRESSION_STATES.SAD,
+  smirk: OPTION3_EXPRESSION_STATES.SMIRK,
+  fear: OPTION3_EXPRESSION_STATES.FEAR,
   focused: EXPRESSION_STATES.FOCUSED,
-  determined: EXPRESSION_STATES.FOCUSED,
   suspicious: EXPRESSION_STATES.FOCUSED,
   tired: EXPRESSION_STATES.TIRED,
   blink_soft: EXPRESSION_STATES.TIRED,
-  sleepy: EXPRESSION_STATES.TIRED,
+  sleepy: OPTION3_EXPRESSION_STATES.SLEEPY,
   talking: EXPRESSION_STATES.TALKING,
   speaking: EXPRESSION_STATES.TALKING,
   injured: EXPRESSION_STATES.INJURED,
   pain: EXPRESSION_STATES.INJURED,
   wince: EXPRESSION_STATES.INJURED,
+  blink_closed: OPTION3_EXPRESSION_STATES.BLINK_CLOSED,
+  closed: OPTION3_EXPRESSION_STATES.BLINK_CLOSED,
 });
 
 // Heroic head voxel baseline in meters (matches HeroicMiniatureSculptor3D.js MINI_VOXEL)
@@ -823,105 +849,261 @@ export function normalizeExpressionState(state) {
     : EXPRESSION_STATES.NEUTRAL;
 }
 
+export function normalizeOption3ExpressionState(state) {
+  if (typeof state !== 'string') return OPTION3_EXPRESSION_STATES.NEUTRAL;
+  const key = state.trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(EXPRESSION_POSE_PRESETS, key)) {
+    return key;
+  }
+  return Object.prototype.hasOwnProperty.call(EXPRESSION_STATE_ALIASES, key)
+    ? EXPRESSION_STATE_ALIASES[key]
+    : OPTION3_EXPRESSION_STATES.NEUTRAL;
+}
+
 /**
  * Per-expression kinematic target pose parameters (interpolated by intensity in [0, 1]).
+ * Covers ALL 12 Option-3 dynamic expressions + legacy 8 states with asymmetric brow/mouth & blush.
  */
 const EXPRESSION_POSE_PRESETS = Object.freeze({
   [EXPRESSION_STATES.NEUTRAL]: Object.freeze({
     upperLidClose: 0.04,
     lowerLidRaise: 0.0,
     browYOffset: 0.0,
-    browTiltRad: 0.0, // positive tilts inner brow UP (sad/surprised), negative tilts inner brow DOWN (angry)
+    browYOffsetR: 0.0,
+    browTiltRad: 0.0,
+    browTiltRadR: 0.0,
     irisScaleMul: 1.0,
     mouthWidthScale: 1.0,
     mouthHeightScale: 1.0,
     mouthYOffset: 0.0,
     mouthCornerLift: 0.0,
     mouthOpenAmount: 0.0,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.14,
   }),
   [EXPRESSION_STATES.HAPPY]: Object.freeze({
     upperLidClose: 0.14,
     lowerLidRaise: 0.34,
     browYOffset: 0.008,
+    browYOffsetR: 0.008,
     browTiltRad: 0.08,
+    browTiltRadR: 0.08,
     irisScaleMul: 1.04,
     mouthWidthScale: 1.24,
     mouthHeightScale: 1.25,
     mouthYOffset: 0.005,
     mouthCornerLift: 0.18,
-    mouthOpenAmount: 0.25,
+    mouthOpenAmount: 0.22,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.42,
+  }),
+  [OPTION3_EXPRESSION_STATES.LAUGH]: Object.freeze({
+    upperLidClose: 0.46,
+    lowerLidRaise: 0.52,
+    browYOffset: 0.014,
+    browYOffsetR: 0.014,
+    browTiltRad: 0.12,
+    browTiltRadR: 0.12,
+    irisScaleMul: 1.06,
+    mouthWidthScale: 1.36,
+    mouthHeightScale: 2.15,
+    mouthYOffset: 0.003,
+    mouthCornerLift: 0.24,
+    mouthOpenAmount: 0.84,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.62,
   }),
   [EXPRESSION_STATES.ANGRY]: Object.freeze({
     upperLidClose: 0.28,
     lowerLidRaise: 0.24,
     browYOffset: -0.011,
+    browYOffsetR: -0.011,
     browTiltRad: -0.34,
+    browTiltRadR: -0.34,
     irisScaleMul: 0.90,
     mouthWidthScale: 1.06,
     mouthHeightScale: 1.30,
     mouthYOffset: -0.004,
     mouthCornerLift: -0.22,
     mouthOpenAmount: 0.35,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.30,
+  }),
+  [OPTION3_EXPRESSION_STATES.DETERMINED]: Object.freeze({
+    upperLidClose: 0.18,
+    lowerLidRaise: 0.18,
+    browYOffset: -0.008,
+    browYOffsetR: -0.008,
+    browTiltRad: -0.22,
+    browTiltRadR: -0.22,
+    irisScaleMul: 0.94,
+    mouthWidthScale: 0.92,
+    mouthHeightScale: 0.85,
+    mouthYOffset: 0.0,
+    mouthCornerLift: -0.05,
+    mouthOpenAmount: 0.0,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.10,
   }),
   [EXPRESSION_STATES.SURPRISED]: Object.freeze({
     upperLidClose: -0.18,
     lowerLidRaise: -0.10,
     browYOffset: 0.018,
+    browYOffsetR: 0.018,
     browTiltRad: 0.14,
-    irisScaleMul: 0.86,
+    browTiltRadR: 0.14,
+    irisScaleMul: 0.84,
     mouthWidthScale: 0.72,
     mouthHeightScale: 2.40,
     mouthYOffset: -0.006,
     mouthCornerLift: 0.0,
     mouthOpenAmount: 0.92,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.22,
+  }),
+  [OPTION3_EXPRESSION_STATES.SAD]: Object.freeze({
+    upperLidClose: 0.34,
+    lowerLidRaise: 0.10,
+    browYOffset: 0.004,
+    browYOffsetR: 0.004,
+    browTiltRad: 0.28,
+    browTiltRadR: 0.28,
+    irisScaleMul: 0.96,
+    mouthWidthScale: 0.90,
+    mouthHeightScale: 0.92,
+    mouthYOffset: -0.005,
+    mouthCornerLift: -0.20,
+    mouthOpenAmount: 0.04,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.08,
+  }),
+  [OPTION3_EXPRESSION_STATES.SMIRK]: Object.freeze({
+    upperLidClose: 0.24,
+    lowerLidRaise: 0.16,
+    browYOffset: -0.002,
+    browYOffsetR: 0.013,
+    browTiltRad: -0.10,
+    browTiltRadR: 0.16,
+    irisScaleMul: 0.98,
+    mouthWidthScale: 1.14,
+    mouthHeightScale: 1.05,
+    mouthYOffset: 0.003,
+    mouthCornerLift: 0.14,
+    mouthOpenAmount: 0.06,
+    mouthAsymRoll: 0.14,
+    cheekBlushOpacity: 0.24,
+  }),
+  [OPTION3_EXPRESSION_STATES.FEAR]: Object.freeze({
+    upperLidClose: -0.16,
+    lowerLidRaise: 0.06,
+    browYOffset: 0.015,
+    browYOffsetR: 0.015,
+    browTiltRad: 0.30,
+    browTiltRadR: 0.30,
+    irisScaleMul: 0.76,
+    mouthWidthScale: 0.94,
+    mouthHeightScale: 2.05,
+    mouthYOffset: -0.006,
+    mouthCornerLift: -0.18,
+    mouthOpenAmount: 0.72,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.02,
+  }),
+  [OPTION3_EXPRESSION_STATES.SLEEPY]: Object.freeze({
+    upperLidClose: 0.64,
+    lowerLidRaise: 0.14,
+    browYOffset: -0.005,
+    browYOffsetR: -0.005,
+    browTiltRad: 0.14,
+    browTiltRadR: 0.14,
+    irisScaleMul: 0.94,
+    mouthWidthScale: 0.84,
+    mouthHeightScale: 1.15,
+    mouthYOffset: -0.003,
+    mouthCornerLift: -0.08,
+    mouthOpenAmount: 0.16,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.12,
   }),
   [EXPRESSION_STATES.FOCUSED]: Object.freeze({
     upperLidClose: 0.22,
     lowerLidRaise: 0.20,
     browYOffset: -0.006,
+    browYOffsetR: -0.006,
     browTiltRad: -0.16,
+    browTiltRadR: -0.16,
     irisScaleMul: 0.96,
     mouthWidthScale: 0.88,
     mouthHeightScale: 0.85,
     mouthYOffset: 0.0,
     mouthCornerLift: -0.04,
     mouthOpenAmount: 0.0,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.08,
   }),
   [EXPRESSION_STATES.TIRED]: Object.freeze({
     upperLidClose: 0.56,
     lowerLidRaise: 0.14,
     browYOffset: -0.005,
+    browYOffsetR: -0.005,
     browTiltRad: 0.16,
+    browTiltRadR: 0.16,
     irisScaleMul: 0.94,
     mouthWidthScale: 0.86,
     mouthHeightScale: 1.10,
     mouthYOffset: -0.003,
     mouthCornerLift: -0.10,
     mouthOpenAmount: 0.12,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.10,
   }),
   [EXPRESSION_STATES.TALKING]: Object.freeze({
     upperLidClose: 0.06,
     lowerLidRaise: 0.05,
     browYOffset: 0.005,
+    browYOffsetR: 0.005,
     browTiltRad: 0.05,
+    browTiltRadR: 0.05,
     irisScaleMul: 1.0,
     mouthWidthScale: 0.96,
     mouthHeightScale: 1.85,
     mouthYOffset: -0.003,
     mouthCornerLift: 0.04,
     mouthOpenAmount: 0.65,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.18,
   }),
   [EXPRESSION_STATES.INJURED]: Object.freeze({
     upperLidClose: 0.72,
     lowerLidRaise: 0.42,
     browYOffset: -0.008,
+    browYOffsetR: -0.008,
     browTiltRad: 0.28,
+    browTiltRadR: 0.28,
     irisScaleMul: 0.88,
     mouthWidthScale: 1.12,
     mouthHeightScale: 1.65,
     mouthYOffset: -0.005,
     mouthCornerLift: -0.26,
     mouthOpenAmount: 0.55,
+    mouthAsymRoll: -0.10,
+    cheekBlushOpacity: 0.22,
+  }),
+  [OPTION3_EXPRESSION_STATES.BLINK_CLOSED]: Object.freeze({
+    upperLidClose: 1.0,
+    lowerLidRaise: 0.0,
+    browYOffset: 0.0,
+    browYOffsetR: 0.0,
+    browTiltRad: 0.0,
+    browTiltRadR: 0.0,
+    irisScaleMul: 1.0,
+    mouthWidthScale: 1.0,
+    mouthHeightScale: 1.0,
+    mouthYOffset: 0.0,
+    mouthCornerLift: 0.0,
+    mouthOpenAmount: 0.0,
+    mouthAsymRoll: 0.0,
+    cheekBlushOpacity: 0.14,
   }),
 });
 
@@ -1060,6 +1242,7 @@ export class FacialExpressionRig {
       brow: this._makeFlatMat(browHex, { polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
       lip: this._makeFlatMat(lipHex, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       mouthInner: this._makeFlatMat(0x2a1215, { polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+      cheekBlush: this._makeFlatMat(0xe8867e, { transparent: true, opacity: 0.14, depthWrite: false, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     };
 
     // 1. Eyes Group (Left = -X, Right = +X in character +Z forward space)
@@ -1102,7 +1285,8 @@ export class FacialExpressionRig {
 
       const catchlight = new THREE.Mesh(quadGeo, this._materials.catchlight);
       catchlight.name = `Catchlight_${label}`;
-      catchlight.position.set(irisBaseW * 0.22, irisBaseH * 0.24, 0.0028);
+      // Same-side upper-left specular catchlight on BOTH eyes (-X = viewer left)
+      catchlight.position.set(-irisBaseW * 0.22, irisBaseH * 0.24, 0.0028);
       catchlight.scale.set(p.eyeWidth * 0.16, p.eyeHeight * 0.18, 1);
       group.add(catchlight);
 
@@ -1160,15 +1344,31 @@ export class FacialExpressionRig {
     this.mouthInnerMesh.scale.set(p.mouthWidth * 0.72, p.mouthHeight * 0.45, 1);
     this.mouthInnerMesh.visible = false;
     this.mouthGroup.add(this.mouthInnerMesh);
+
+    // 4. Subtle Cheek Blush Group (expression-driven warm glow)
+    this.blushGroup = new THREE.Group();
+    this.blushGroup.name = 'FacialCheekBlush';
+    this.root.add(this.blushGroup);
+    const blushY = (p.eyeY + p.mouthY) * 0.52;
+    this.leftBlush = new THREE.Mesh(quadGeo, this._materials.cheekBlush);
+    this.leftBlush.name = 'CheekBlush_L';
+    this.leftBlush.position.set(-p.eyeSpacingX * 1.15, blushY, p.faceFrontZ + 0.001);
+    this.leftBlush.scale.set(p.eyeWidth * 0.72, p.eyeHeight * 0.45, 1);
+    this.blushGroup.add(this.leftBlush);
+    this.rightBlush = new THREE.Mesh(quadGeo, this._materials.cheekBlush);
+    this.rightBlush.name = 'CheekBlush_R';
+    this.rightBlush.position.set(p.eyeSpacingX * 1.15, blushY, p.faceFrontZ + 0.001);
+    this.rightBlush.scale.set(p.eyeWidth * 0.72, p.eyeHeight * 0.45, 1);
+    this.blushGroup.add(this.rightBlush);
   }
 
   /**
    * Sets active expression state and intensity in [0, 1].
-   * Accepts all 8 canonical EXPRESSION_STATES as well as Round C6 expressionBlendTags.
+   * Accepts all 12 Option-3 expressions, legacy 8 EXPRESSION_STATES, and Round C6 tags.
    */
   setExpression(state, intensity = 1.0, options = {}) {
     if (this._disposed) return this;
-    this._expression = normalizeExpressionState(state);
+    this._expression = normalizeOption3ExpressionState(state);
     this._targetIntensity = clamp(Number.isFinite(intensity) ? intensity : 1.0, 0.0, 1.0);
     if (options.immediate === true) {
       const target = this._computeTargetPose();
@@ -1267,13 +1467,17 @@ export class FacialExpressionRig {
       upperLidClose: lerp(base.upperLidClose, target.upperLidClose, w),
       lowerLidRaise: lerp(base.lowerLidRaise, target.lowerLidRaise, w),
       browYOffset: lerp(base.browYOffset, target.browYOffset, w),
+      browYOffsetR: lerp(base.browYOffsetR ?? base.browYOffset, target.browYOffsetR ?? target.browYOffset, w),
       browTiltRad: lerp(base.browTiltRad, target.browTiltRad, w),
+      browTiltRadR: lerp(base.browTiltRadR ?? base.browTiltRad, target.browTiltRadR ?? target.browTiltRad, w),
       irisScaleMul: lerp(base.irisScaleMul, target.irisScaleMul, w),
       mouthWidthScale: lerp(base.mouthWidthScale, target.mouthWidthScale, w),
       mouthHeightScale: lerp(base.mouthHeightScale, target.mouthHeightScale, w),
       mouthYOffset: lerp(base.mouthYOffset, target.mouthYOffset, w),
       mouthCornerLift: lerp(base.mouthCornerLift, target.mouthCornerLift, w),
       mouthOpenAmount: lerp(base.mouthOpenAmount, target.mouthOpenAmount, w),
+      mouthAsymRoll: lerp(base.mouthAsymRoll ?? 0.0, target.mouthAsymRoll ?? 0.0, w),
+      cheekBlushOpacity: lerp(base.cheekBlushOpacity ?? 0.14, target.cheekBlushOpacity ?? 0.14, w),
     };
   }
 
@@ -1388,11 +1592,13 @@ export class FacialExpressionRig {
       eye.iris.position.set(gazeOffsetX, gazeOffsetY, 0.0018);
 
       const eyeOpenVisible = !preserveEyes && effectiveUpperClose < 0.88;
+      // Occlude upper-left specular catchlight cleanly once upper eyelid shutter passes 1/3 row!
+      const catchlightVisible = eyeOpenVisible && effectiveUpperClose < 0.32 && this._lodTier === 'NEAR';
       eye.sclera.visible = !preserveEyes;
       eye.iris.visible = eyeOpenVisible;
-      eye.catchlight.visible = eyeOpenVisible && this._lodTier === 'NEAR';
+      eye.catchlight.visible = catchlightVisible;
       eye.catchlight.position.set(
-        gazeOffsetX + eye.irisBaseW * 0.22,
+        gazeOffsetX - eye.irisBaseW * 0.22,
         gazeOffsetY + eye.irisBaseH * 0.24,
         0.0028
       );
@@ -1413,12 +1619,13 @@ export class FacialExpressionRig {
     updateEye(this.leftEye);
     updateEye(this.rightEye);
 
-    // Apply brow elevation & expressive tilt
-    const browY = p.browY + pose.browYOffset;
-    this.leftBrow.position.set(-p.eyeSpacingX, browY, p.faceFrontZ + 0.0045);
-    this.rightBrow.position.set(p.eyeSpacingX, browY, p.faceFrontZ + 0.0045);
+    // Apply brow elevation & expressive tilt (supports asymmetric expressions like smirk!)
+    const browYL = p.browY + pose.browYOffset;
+    const browYR = p.browY + (pose.browYOffsetR ?? pose.browYOffset);
+    this.leftBrow.position.set(-p.eyeSpacingX, browYL, p.faceFrontZ + 0.0045);
+    this.rightBrow.position.set(p.eyeSpacingX, browYR, p.faceFrontZ + 0.0045);
     this.leftBrow.rotation.z = -p.browArch + pose.browTiltRad;
-    this.rightBrow.rotation.z = p.browArch - pose.browTiltRad;
+    this.rightBrow.rotation.z = p.browArch - (pose.browTiltRadR ?? pose.browTiltRad);
 
     // Apply mouth animation (with rhythmic syllable pulse in 'talking' state)
     let talkPulse = 1.0;
@@ -1431,15 +1638,39 @@ export class FacialExpressionRig {
     const mouthH = Math.max(0.008, p.mouthHeight * pose.mouthHeightScale * talkPulse);
     this.mouthGroup.position.set(0, p.mouthY + pose.mouthYOffset, p.mouthZ);
     this.mouthMesh.scale.set(mouthW, mouthH, 1);
-    // Subtle corner lift expressed as micro-scale + slight roll for asymmetry on injured/angry
-    this.mouthMesh.rotation.z =
-      this._expression === EXPRESSION_STATES.INJURED ? -0.10 * this._targetIntensity : 0.0;
+    this.mouthMesh.rotation.z = pose.mouthAsymRoll ?? (
+      this._expression === EXPRESSION_STATES.INJURED ? -0.10 * this._targetIntensity : 0.0
+    );
 
     const openAmt = clamp(pose.mouthOpenAmount * talkPulse, 0.0, 1.0);
     this.mouthInnerMesh.visible = openAmt > 0.18;
     if (this.mouthInnerMesh.visible) {
       this.mouthInnerMesh.scale.set(mouthW * 0.72, Math.max(0.006, mouthH * 0.58 * openAmt), 1);
     }
+
+    if (this._materials.cheekBlush && this.blushGroup) {
+      const blushOp = clamp(pose.cheekBlushOpacity ?? 0.14, 0.0, 0.75);
+      this._materials.cheekBlush.opacity = blushOp;
+      this.blushGroup.visible = blushOp > 0.03;
+    }
+  }
+
+  getOption3ChannelState() {
+    const pose = this._currentPose;
+    const effectiveClose = clamp(Math.max(pose.upperLidClose, this._blinkAmount), 0.0, 1.0);
+    const shutterStep = Math.round(effectiveClose * 3);
+    return {
+      expression: this._expression,
+      shutterStep,
+      catchlightOccluded: effectiveClose >= 0.32,
+      browYOffsetL: pose.browYOffset,
+      browYOffsetR: pose.browYOffsetR ?? pose.browYOffset,
+      browTiltRadL: pose.browTiltRad,
+      browTiltRadR: pose.browTiltRadR ?? pose.browTiltRad,
+      mouthOpenAmount: pose.mouthOpenAmount,
+      cheekBlushOpacity: pose.cheekBlushOpacity ?? 0.14,
+      gaze: { x: this._gazeX, y: this._gazeY },
+    };
   }
 
   /**

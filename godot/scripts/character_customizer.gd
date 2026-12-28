@@ -12,6 +12,7 @@ signal draft_updated(snapshot: Dictionary)
 const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
 const StudioUI = preload("res://scripts/studio_ui.gd")
 const StudioStage = preload("res://scripts/studio_stage.gd")
+const CosmeticsScript = preload("res://scripts/studio_stage_cosmetics.gd")
 const FacialChannelsScript = preload("res://scripts/facial_channels.gd")
 const TABS := {"race": "种族与出身", "body": "体型与声音", "face": "面容与细节", "wardrobe": "衣橱与染色", "confirm": "确认角色"}
 const FACE_TABS := {"features": "脸型", "eyes": "眉眼", "hair": "发须", "marks": "印记"}
@@ -37,16 +38,25 @@ const POSE_ALIASES := {
 const EXPRESSIONS := {
 	"neutral": "平静",
 	"happy": "微笑",
+	"laugh": "大笑",
 	"angry": "怒意",
 	"determined": "坚定",
 	"surprised": "惊讶",
+	"sad": "忧伤",
+	"smirk": "轻笑",
+	"fear": "惊惧",
+	"sleepy": "困倦",
 	"talking": "交谈",
 	"blink_closed": "闭眼",
-	"sleepy": "困倦",
 }
 const LIGHTS := {"daylight": "日光", "candle": "烛光", "moon": "月光"}
 const ZOOMS := {"full": "全身", "half": "半身", "face": "面部"}
-const FACE_STYLES := {"sculpted_c3": "精雕 C3", "planar_noir": "平面冷峻 A"}
+const DEFAULT_FACE_STYLE := "v7_option3"
+const FACE_STYLES := {
+	"v7_option3": "Option 3",
+	"sculpted_c3": "精雕 C3",
+	"planar_noir": "平面 A",
+}
 
 var draft: AppearanceDraftController
 var _viewport_bounds := Vector2.ZERO
@@ -59,6 +69,23 @@ var _preview_yaw_deg := 18.0
 var _preview_zoom_mode := "full"
 var _preview_pose_id := "idle"
 var _expression := "neutral"
+var _blink_stage := 0
+var _active_face_style := DEFAULT_FACE_STYLE
+var _option3_state := {
+	"faceShapeId": "oval_balanced",
+	"hairstyleId": "tousled_bangs",
+	"beardId": "none",
+	"hairColorId": "chestnut_warm",
+	"eyebrowId": "balanced_arch",
+	"eyeShapeId": "heroic_almond",
+	"irisColorId": "sapphire_blue",
+	"noseStyleId": "balanced_straight",
+	"mouthStyleId": "neutral_natural",
+	"lipColorId": "natural_warm",
+	"lipColorHex": "#c9886a",
+	"expressionId": "neutral",
+	"blinkStage": 0,
+}
 var _lighting := "daylight"
 var _show_outfit := true
 var _resume_fitting := false
@@ -127,6 +154,13 @@ func open_customizer(
 	draft.mirror_mode = mode == "mirror"
 	var result: Dictionary
 	var starting_recipe := initial_recipe.duplicate(true)
+	var explicit_style := str(starting_recipe.get("faceStyle", "")).strip_edges().to_lower()
+	if explicit_style in ["sculpted_c3", "planar_noir"]:
+		_active_face_style = explicit_style
+	else:
+		_active_face_style = DEFAULT_FACE_STYLE
+	if starting_recipe.get("faceStyle", "") == DEFAULT_FACE_STYLE:
+		starting_recipe["faceStyle"] = "sculpted_c3"
 	if not draft.mirror_mode and commit_callback.is_valid():
 		# Put the displayed defaults in the initial frame, so Cancel and Undo
 		# both restore them without mutating the caller's saved dictionary.
@@ -150,6 +184,8 @@ func open_customizer(
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_last_mounted_outfit_sig = ""
 	_face_tab = "features"
+	_blink_stage = 0
+	_init_option3_from_recipe(initial_recipe if not initial_recipe.is_empty() else draft.get_draft_recipe())
 	_show_outfit = true
 	_resume_fitting = false
 	_ui.reset_session()
@@ -217,10 +253,89 @@ func get_studio_stage() -> SubViewportContainer:
 	return _stage
 
 
+func get_active_face_style() -> String:
+	return _active_face_style if FACE_STYLES.has(_active_face_style) else DEFAULT_FACE_STYLE
+
+
+func get_option3_state() -> Dictionary:
+	return _option3_state.duplicate(true)
+
+
+func get_option3_face_shape_options() -> Dictionary:
+	return CosmeticsScript.OPTION3_FACE_SHAPES.duplicate()
+
+
+func get_option3_hairstyle_options() -> Dictionary:
+	return CosmeticsScript.OPTION3_HAIRSTYLES.duplicate()
+
+
+func get_option3_beard_options() -> Dictionary:
+	return CosmeticsScript.OPTION3_BEARDS.duplicate()
+
+
+func get_option3_eyebrow_options() -> Dictionary:
+	return CosmeticsScript.OPTION3_EYEBROWS.duplicate()
+
+
+func get_option3_eye_shape_options() -> Dictionary:
+	return CosmeticsScript.OPTION3_EYE_SHAPES.duplicate()
+
+
+func get_option3_nose_options() -> Dictionary:
+	return CosmeticsScript.OPTION3_NOSES.duplicate()
+
+
+func get_option3_mouth_options() -> Dictionary:
+	return CosmeticsScript.OPTION3_MOUTHS.duplicate()
+
+
+func get_option3_hair_color_options() -> Array:
+	var out := []
+	for p: Dictionary in CosmeticsScript.OPTION3_HAIR_COLORS:
+		out.append({"id": p["id"], "label_zh": p["label_zh"], "hairBase": p["base"]})
+	return out
+
+
+func get_option3_iris_color_options() -> Array:
+	var out := []
+	for p: Dictionary in CosmeticsScript.OPTION3_IRIS_COLORS:
+		out.append({"id": p["id"], "label_zh": p["label_zh"], "irisDark": p["iris"]})
+	return out
+
+
+func get_option3_lip_color_options() -> Array:
+	var out := []
+	for p: Dictionary in CosmeticsScript.OPTION3_LIP_COLORS:
+		out.append({"id": p["id"], "label_zh": p["label_zh"], "lipBase": p["lip"]})
+	return out
+
+
+func _init_option3_from_recipe(rec: Dictionary) -> void:
+	var resolved := CosmeticsScript.resolve_option3_spec(rec)
+	_option3_state["faceShapeId"] = str(resolved["face_shape"])
+	_option3_state["hairstyleId"] = str(resolved["hairstyle"])
+	_option3_state["beardId"] = str(resolved["beard"])
+	_option3_state["eyebrowId"] = str(resolved["eyebrow"])
+	_option3_state["eyeShapeId"] = str(resolved["eye_shape"])
+	_option3_state["noseStyleId"] = str(resolved["nose"])
+	_option3_state["mouthStyleId"] = str(resolved["mouth"])
+	_option3_state["lipColorHex"] = str(resolved["lip_hex"])
+	var hpal := CosmeticsScript.find_option3_hair_color(str(resolved["hair_hex"]))
+	_option3_state["hairColorId"] = str(hpal["id"])
+	var ipal := CosmeticsScript.find_option3_iris_color(str(resolved["iris_hex"]))
+	_option3_state["irisColorId"] = str(ipal["id"])
+	var lpal := CosmeticsScript.find_option3_lip_color(str(resolved["lip_hex"]))
+	_option3_state["lipColorId"] = str(lpal["id"])
+	_option3_state["expressionId"] = str(resolved["expression"])
+	_option3_state["blinkStage"] = int(resolved["blink_stage"])
+
+
 func get_studio_state() -> Dictionary:
 	return {
 		"tab": _active_tab, "face_tab": _face_tab, "mirror": draft.mirror_mode,
-		"face_style": str(draft.get_draft_recipe().get("faceStyle", "sculpted_c3")),
+		"face_style": get_active_face_style(),
+		"option3_state": _option3_state.duplicate(true),
+		"blink_stage": _blink_stage,
 		"zoom": _preview_zoom_mode, "pose": _preview_pose_id, "expression": _expression, "lighting": _lighting,
 		"outfit_visible": _show_outfit, "hat_visible": draft.preview_wardrobe.get("hat_visible", true),
 		"wardrobe": draft.get_studio_wardrobe(), "drawer_rect": _ui.drawer.get_rect(),
@@ -285,6 +400,27 @@ func randomize_appearance() -> Dictionary:
 	if _show_outfit and not draft.get_studio_wardrobe().is_empty():
 		set_preview_outfit_visible(false)
 	var result := draft.randomize_cosmetics()
+	if bool(result.get("ok", false)):
+		var f_keys := CosmeticsScript.OPTION3_FACE_SHAPES.keys()
+		var h_keys := CosmeticsScript.OPTION3_HAIRSTYLES.keys()
+		var b_keys := CosmeticsScript.OPTION3_BEARDS.keys()
+		var br_keys := CosmeticsScript.OPTION3_EYEBROWS.keys()
+		var e_keys := CosmeticsScript.OPTION3_EYE_SHAPES.keys()
+		var n_keys := CosmeticsScript.OPTION3_NOSES.keys()
+		var m_keys := CosmeticsScript.OPTION3_MOUTHS.keys()
+		_option3_state["faceShapeId"] = str(f_keys[randi() % f_keys.size()])
+		_option3_state["hairstyleId"] = str(h_keys[randi() % h_keys.size()])
+		_option3_state["beardId"] = str(b_keys[randi() % b_keys.size()])
+		_option3_state["eyebrowId"] = str(br_keys[randi() % br_keys.size()])
+		_option3_state["eyeShapeId"] = str(e_keys[randi() % e_keys.size()])
+		_option3_state["noseStyleId"] = str(n_keys[randi() % n_keys.size()])
+		_option3_state["mouthStyleId"] = str(m_keys[randi() % m_keys.size()])
+		var lpal: Dictionary = CosmeticsScript.OPTION3_LIP_COLORS[randi() % CosmeticsScript.OPTION3_LIP_COLORS.size()]
+		_option3_state["lipColorId"] = str(lpal["id"])
+		_option3_state["lipColorHex"] = str(lpal["lip"])
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
 	_handle_mutation_result(result, "已随机搭配面容、发型与颜色，可撤销")
 	return result
 
@@ -343,31 +479,87 @@ func set_body_morphs(shoulder_pm: int, waist_pm: int, hip_pm: int, muscle_pm: in
 
 
 func select_face_preset(face_id: String) -> Dictionary:
+	if CosmeticsScript.OPTION3_FACE_SHAPES.has(face_id):
+		_option3_state["faceShapeId"] = face_id
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "faceShapeId": face_id, "face_style": get_active_face_style()}
+		_handle_mutation_result(res_o3, "已更换脸型")
+		return res_o3
 	var res: Dictionary = draft.set_face_preset(face_id)
+	if bool(res.get("ok", false)):
+		_option3_state["faceShapeId"] = str(CosmeticsScript.LEGACY_TO_OPT3_FACE.get(face_id, _option3_state["faceShapeId"]))
 	_handle_mutation_result(res, "已更换脸型")
 	return res
 
 
 func select_face_style(style_id: String) -> Dictionary:
-	var res: Dictionary = draft.set_face_style(style_id)
+	var clean := style_id.strip_edges().to_lower()
+	if not FACE_STYLES.has(clean):
+		var err_res := {"ok": false, "code": "invalid_face_style", "error": "invalid_face_style"}
+		_handle_mutation_result(err_res, "")
+		return err_res
+	_active_face_style = clean
+	if clean == DEFAULT_FACE_STYLE:
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "face_style": clean}
+		_handle_mutation_result(res_o3, "已切换为 Option 3 精雕面容")
+		return res_o3
+	var res: Dictionary = draft.set_face_style(clean)
 	_handle_mutation_result(res, "已切换面容风格")
 	return res
 
 
 func select_hairstyle(hair_id: String) -> Dictionary:
+	if CosmeticsScript.OPTION3_HAIRSTYLES.has(hair_id):
+		_option3_state["hairstyleId"] = hair_id
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "hairstyleId": hair_id}
+		_handle_mutation_result(res_o3, "已更换发型")
+		return res_o3
 	var res: Dictionary = draft.set_hairstyle(hair_id)
+	if bool(res.get("ok", false)):
+		_option3_state["hairstyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_HAIR.get(hair_id, _option3_state["hairstyleId"]))
 	_handle_mutation_result(res, "已更换发型")
 	return res
 
 
 func select_eyebrow(brow_id: String) -> Dictionary:
+	if CosmeticsScript.OPTION3_EYEBROWS.has(brow_id):
+		_option3_state["eyebrowId"] = brow_id
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "eyebrowId": brow_id}
+		_handle_mutation_result(res_o3, "已更换眉形")
+		return res_o3
 	var res: Dictionary = draft.set_eyebrow(brow_id)
+	if bool(res.get("ok", false)):
+		_option3_state["eyebrowId"] = str(CosmeticsScript.LEGACY_TO_OPT3_BROW.get(brow_id, _option3_state["eyebrowId"]))
 	_handle_mutation_result(res, "已更换眉形")
 	return res
 
 
 func select_beard(beard_id: Variant) -> Dictionary:
+	var clean_b := "none" if beard_id == null else str(beard_id).strip_edges()
+	if CosmeticsScript.OPTION3_BEARDS.has(clean_b) and (get_active_face_style() == DEFAULT_FACE_STYLE or clean_b != "none"):
+		_option3_state["beardId"] = clean_b
+		if clean_b == "none":
+			draft.set_beard(null)
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "beardId": clean_b}
+		_handle_mutation_result(res_o3, "已更新胡须")
+		return res_o3
 	var res: Dictionary = draft.set_beard(beard_id)
+	if bool(res.get("ok", false)):
+		_option3_state["beardId"] = str(CosmeticsScript.LEGACY_TO_OPT3_BEARD.get(clean_b, "none"))
 	_handle_mutation_result(res, "已更新胡须")
 	return res
 
@@ -385,7 +577,17 @@ func select_tattoo_scar(mark_id: Variant) -> Dictionary:
 
 
 func select_eye_shape(eye_shape_id: String) -> Dictionary:
+	if CosmeticsScript.OPTION3_EYE_SHAPES.has(eye_shape_id):
+		_option3_state["eyeShapeId"] = eye_shape_id
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "eyeShapeId": eye_shape_id}
+		_handle_mutation_result(res_o3, "已更换眼型")
+		return res_o3
 	var res: Dictionary = draft.set_eye_shape(eye_shape_id)
+	if bool(res.get("ok", false)):
+		_option3_state["eyeShapeId"] = str(CosmeticsScript.LEGACY_TO_OPT3_EYE.get(eye_shape_id, _option3_state["eyeShapeId"]))
 	_handle_mutation_result(res, "已更换眼型")
 	return res
 
@@ -397,15 +599,60 @@ func select_eye_pupil_style(pupil_style: String) -> Dictionary:
 
 
 func select_nose_style(nose_style_id: String) -> Dictionary:
+	if CosmeticsScript.OPTION3_NOSES.has(nose_style_id):
+		_option3_state["noseStyleId"] = nose_style_id
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "noseStyleId": nose_style_id}
+		_handle_mutation_result(res_o3, "已更换鼻型")
+		return res_o3
 	var res: Dictionary = draft.set_nose_style(nose_style_id)
+	if bool(res.get("ok", false)):
+		_option3_state["noseStyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_NOSE.get(nose_style_id, _option3_state["noseStyleId"]))
 	_handle_mutation_result(res, "已更换鼻型")
 	return res
 
 
 func select_mouth_style(mouth_style_id: String) -> Dictionary:
+	if CosmeticsScript.OPTION3_MOUTHS.has(mouth_style_id):
+		_option3_state["mouthStyleId"] = mouth_style_id
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		var res_o3 := {"ok": true, "mouthStyleId": mouth_style_id}
+		_handle_mutation_result(res_o3, "已更换唇形")
+		return res_o3
 	var res: Dictionary = draft.set_mouth_style(mouth_style_id)
+	if bool(res.get("ok", false)):
+		_option3_state["mouthStyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_MOUTH.get(mouth_style_id, _option3_state["mouthStyleId"]))
 	_handle_mutation_result(res, "已更换唇形")
 	return res
+
+
+func select_lip_color(hex_or_id: String) -> Dictionary:
+	var clean := hex_or_id.strip_edges().to_lower()
+	var matched := {}
+	for entry: Dictionary in CosmeticsScript.OPTION3_LIP_COLORS:
+		if str(entry["id"]) == clean or str(entry["lip"]).to_lower() == clean:
+			matched = entry
+			break
+	if matched.is_empty():
+		if clean.begins_with("#") and clean.length() == 7:
+			_option3_state["lipColorHex"] = clean
+		else:
+			var bad := {"ok": false, "code": "invalid_lip_color", "error": "invalid_lip_color"}
+			_handle_mutation_result(bad, "")
+			return bad
+	else:
+		_option3_state["lipColorId"] = str(matched["id"])
+		_option3_state["lipColorHex"] = str(matched["lip"])
+	if _open:
+		_ui.refresh()
+		_sync_preview_rig()
+	var ok_res := {"ok": true, "lipColorId": _option3_state["lipColorId"], "lipColorHex": _option3_state["lipColorHex"]}
+	_handle_mutation_result(ok_res, "已更新唇色")
+	return ok_res
 
 
 func select_face_accessory(accessory_id: Variant) -> Dictionary:
@@ -421,12 +668,32 @@ func select_skin_color(hex_or_id: String) -> Dictionary:
 
 
 func select_hair_color(hex_or_id: String) -> Dictionary:
+	var key := hex_or_id.strip_edges().to_lower()
+	for entry: Dictionary in CosmeticsScript.OPTION3_HAIR_COLORS:
+		if str(entry["id"]) == key:
+			_option3_state["hairColorId"] = str(entry["id"])
+			var res_hex: Dictionary = draft.set_hair_color(str(entry["base"]))
+			if not bool(res_hex.get("ok", false)) and _open:
+				_ui.refresh()
+				_sync_preview_rig()
+			_handle_mutation_result({"ok": true, "hairColorId": entry["id"], "hairColorHex": entry["base"]}, "已更新发色")
+			return {"ok": true, "hairColorId": entry["id"], "hairColorHex": entry["base"]}
 	var res: Dictionary = draft.set_hair_color(hex_or_id)
 	_handle_mutation_result(res, "已更新发色")
 	return res
 
 
 func select_eye_iris_color(hex_or_id: String) -> Dictionary:
+	var key := hex_or_id.strip_edges().to_lower()
+	for entry: Dictionary in CosmeticsScript.OPTION3_IRIS_COLORS:
+		if str(entry["id"]) == key:
+			_option3_state["irisColorId"] = str(entry["id"])
+			var res_hex: Dictionary = draft.set_eye_iris_color(str(entry["iris"]))
+			if not bool(res_hex.get("ok", false)) and _open:
+				_ui.refresh()
+				_sync_preview_rig()
+			_handle_mutation_result({"ok": true, "irisColorId": entry["id"], "eyeIrisHex": entry["iris"]}, "已更新瞳色")
+			return {"ok": true, "irisColorId": entry["id"], "eyeIrisHex": entry["iris"]}
 	var res: Dictionary = draft.set_eye_iris_color(hex_or_id)
 	_handle_mutation_result(res, "已更新瞳色")
 	return res
@@ -497,32 +764,47 @@ func set_preview_pose(pose_id: String) -> Dictionary:
 	return {"ok": true, "pose": id}
 
 
+func set_preview_blink_stage(stage: int) -> Dictionary:
+	_blink_stage = clampi(stage, 0, 3)
+	_option3_state["blinkStage"] = _blink_stage
+	var sample := FacialChannelsScript.sample_option3_expression(_expression, 0.0, float(_blink_stage) / 3.0)
+	if is_instance_valid(_stage) and _stage.rig != null and _stage.rig.skeleton != null:
+		FacialChannelsScript.apply_option3_expression_to_skeleton(_stage.rig.skeleton, sample)
+		_stage.set("_facial_sample", sample)
+	if _open and get_active_face_style() == DEFAULT_FACE_STYLE:
+		_sync_preview_rig()
+	return {"ok": true, "blink_stage": _blink_stage, "catchlight_occluded": bool(sample["catchlight_occluded"])}
+
+
 func set_preview_expression(expr_id: String) -> Dictionary:
 	var clean := expr_id.strip_edges().to_lower()
 	if not EXPRESSIONS.has(clean):
 		return {"ok": false, "code": "invalid_expression"}
 	var applied := false
+	var opt3_sample := FacialChannelsScript.sample_option3_expression(clean, 0.25, float(_blink_stage) / 3.0)
 	if is_instance_valid(_stage):
-		applied = _stage.set_expression(clean)
+		if StudioStage.EXPRESSION_CONFIG.has(clean):
+			applied = _stage.set_expression(clean)
+		else:
+			_stage.set("_expression", clean)
+			applied = true
+		if _stage.rig != null and _stage.rig.skeleton != null:
+			FacialChannelsScript.apply_option3_expression_to_skeleton(_stage.rig.skeleton, opt3_sample)
+			_stage.set("_facial_sample", opt3_sample)
 	if is_instance_valid(_external_assembler):
 		var ext_rig := _external_assembler.get_avatar_rig()
 		if ext_rig != null and ext_rig.skeleton != null:
-			var cfg: Dictionary = StudioStage.EXPRESSION_CONFIG.get(clean, StudioStage.EXPRESSION_CONFIG["neutral"])
-			var fc := FacialChannelsScript.new()
-			var sample: Dictionary = fc.sample(str(cfg.get("expression", "neutral")), 0.25, str(cfg.get("eye_state", "normal")), str(cfg.get("cue", "idle")), 1.2)
-			var rots: Dictionary = FacialChannelsScript.compute_facial_bone_rotations(sample, cfg, 0.25)
-			for bname_v: Variant in rots.keys():
-				var bname := str(bname_v)
-				var bidx := ext_rig.skeleton.find_bone(bname)
-				if bidx >= 0:
-					ext_rig.skeleton.set_bone_pose_rotation(bidx, Quaternion.from_euler(rots[bname_v] as Vector3))
+			FacialChannelsScript.apply_option3_expression_to_skeleton(ext_rig.skeleton, opt3_sample)
 			applied = true
 	if not applied:
 		return {"ok": false, "code": "expression_stage_unavailable"}
 	_expression = clean
+	_option3_state["expressionId"] = clean
+	if _open and get_active_face_style() == DEFAULT_FACE_STYLE:
+		_sync_preview_rig()
 	if is_instance_valid(_ui):
 		_ui.sync_stage_controls()
-	return {"ok": true, "expression": clean}
+	return {"ok": true, "expression": clean, "sample": opt3_sample}
 
 
 func undo_edit() -> Dictionary:
@@ -620,6 +902,14 @@ func _get_effective_viewport_size() -> Vector2:
 func _sync_preview_rig(force_wardrobe := false) -> void:
 	if is_instance_valid(_stage):
 		var preview := draft.get_draft_recipe()
+		preview["faceStyle"] = get_active_face_style()
+		preview["expressionId"] = _expression
+		preview["blinkStage"] = _blink_stage
+		preview["lipColorHex"] = str(_option3_state.get("lipColorHex", "#c9886a"))
+		preview["option3Presets"] = _option3_state.duplicate(true)
+		var hpal := CosmeticsScript.find_option3_hair_color(str(_option3_state.get("hairColorId", "chestnut_warm")))
+		if get_active_face_style() == DEFAULT_FACE_STYLE and preview.get("hairColorHex", "").is_empty():
+			preview["hairColorHex"] = str(hpal["base"])
 		preview["buildId"] = draft.draft_build_id
 		preview["wardrobe"] = draft.get_studio_wardrobe()
 		var applied := _stage.apply_recipe(preview)

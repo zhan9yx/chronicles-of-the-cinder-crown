@@ -49,6 +49,30 @@ import {
   validateAppearanceMorph,
   validateCharacterRecord
 } from '../contracts/validators.js';
+import {
+  OPTION3_FACE_STYLE_ID,
+  OPTION3_VOXEL_PITCH_M,
+  OPTION3_FACE_SHAPES_8,
+  OPTION3_HAIRSTYLES_20,
+  OPTION3_BEARDS_8,
+  OPTION3_EYEBROWS_10,
+  OPTION3_EYE_SHAPES_10,
+  OPTION3_NOSES_8,
+  OPTION3_MOUTHS_8,
+  buildOption3HeadGrid,
+  listOption3Presets
+} from '../avatar/AppearanceComponents.js';
+import {
+  OPTION3_HAIR_COLORS_16,
+  OPTION3_IRIS_COLORS_16,
+  OPTION3_LIP_COLORS_12
+} from '../avatar/AppearancePalette.js';
+import {
+  OPTION3_EXPRESSION_IDS_12,
+  OPTION3_EXPRESSION_PRESETS_12
+} from '../avatar/raceFacialExpressionData.js';
+
+export const OPTION3_APPEARANCE_CATALOG = listOption3Presets();
 
 /* ============================================================================
  * SECTION 1: COLOR & DETERMINISTIC SEED UTILITIES
@@ -885,9 +909,70 @@ export class CharacterFaceAndBodyMorphSculptor3D {
       originDef: origin,
       factionId: faction.id,
       factionDef: faction,
+      faceStyle: rawSpec.faceStyle === 'sculpted_c3' || rawSpec.faceStyle === 'planar_noir' ? rawSpec.faceStyle : OPTION3_FACE_STYLE_ID,
+      option3FaceShapeId: OPTION3_FACE_SHAPES_8.some((p) => p.id === rawSpec.option3FaceShapeId) ? rawSpec.option3FaceShapeId : OPTION3_FACE_SHAPES_8[0].id,
+      option3HairstyleId: OPTION3_HAIRSTYLES_20.some((p) => p.id === rawSpec.option3HairstyleId) ? rawSpec.option3HairstyleId : OPTION3_HAIRSTYLES_20[0].id,
+      option3BeardId: OPTION3_BEARDS_8.some((p) => p.id === rawSpec.option3BeardId) ? rawSpec.option3BeardId : OPTION3_BEARDS_8[0].id,
+      option3HairColorId: OPTION3_HAIR_COLORS_16.some((p) => p.id === rawSpec.option3HairColorId) ? rawSpec.option3HairColorId : OPTION3_HAIR_COLORS_16[0].id,
+      option3EyebrowId: OPTION3_EYEBROWS_10.some((p) => p.id === rawSpec.option3EyebrowId) ? rawSpec.option3EyebrowId : OPTION3_EYEBROWS_10[0].id,
+      option3EyeShapeId: OPTION3_EYE_SHAPES_10.some((p) => p.id === rawSpec.option3EyeShapeId) ? rawSpec.option3EyeShapeId : OPTION3_EYE_SHAPES_10[0].id,
+      option3IrisColorId: OPTION3_IRIS_COLORS_16.some((p) => p.id === rawSpec.option3IrisColorId) ? rawSpec.option3IrisColorId : OPTION3_IRIS_COLORS_16[0].id,
+      option3NoseStyleId: OPTION3_NOSES_8.some((p) => p.id === rawSpec.option3NoseStyleId) ? rawSpec.option3NoseStyleId : OPTION3_NOSES_8[0].id,
+      option3MouthStyleId: OPTION3_MOUTHS_8.some((p) => p.id === rawSpec.option3MouthStyleId) ? rawSpec.option3MouthStyleId : OPTION3_MOUTHS_8[0].id,
+      option3LipColorId: OPTION3_LIP_COLORS_12.some((p) => p.id === rawSpec.option3LipColorId) ? rawSpec.option3LipColorId : OPTION3_LIP_COLORS_12[0].id,
+      expressionId: OPTION3_EXPRESSION_IDS_12.includes(rawSpec.expressionId) ? rawSpec.expressionId : 'neutral',
+      blinkProgress: clampNum(rawSpec.blinkProgress ?? 0, 0, 1),
       morphHash,
       racialFeatures: normalizedRacialFeatures
     };
+  }
+
+  /**
+   * Sculpts an Option-3 (1.25 cm / 16x20 skull, 4x3 Option-B eyes) THREE.Group head directly from
+   * `AppearanceComponents.buildOption3HeadGrid` using stepped greedy-merged MicroVoxelVolume geometry.
+   */
+  buildOption3HeadGroup(normSpec) {
+    const built = buildOption3HeadGrid({
+      gender: normSpec.gender || 'male',
+      faceShapeId: normSpec.option3FaceShapeId,
+      hairstyleId: normSpec.option3HairstyleId,
+      beardId: normSpec.option3BeardId,
+      hairColorId: normSpec.option3HairColorId,
+      eyebrowId: normSpec.option3EyebrowId,
+      eyeShapeId: normSpec.option3EyeShapeId,
+      irisColorId: normSpec.option3IrisColorId,
+      noseStyleId: normSpec.option3NoseStyleId,
+      mouthStyleId: normSpec.option3MouthStyleId,
+      lipColorId: normSpec.option3LipColorId,
+      expressionId: normSpec.expressionId,
+      blinkProgress: normSpec.blinkProgress,
+      skinToneHex: normSpec.skinDef?.hex,
+      elvenEars: normSpec.lineageKind === 'elven',
+    });
+    const grid = built.grid;
+    const vol = new MicroVoxelVolume(grid.dimX, grid.dimY, grid.dimZ);
+    for (let y = 0; y < grid.dimY; y += 1) {
+      for (let z = 0; z < grid.dimZ; z += 1) {
+        for (let x = 0; x < grid.dimX; x += 1) {
+          const packed = grid.get(x, y, z);
+          if (packed === 0) continue;
+          const matId = (packed >>> 24) & 0xff;
+          const rgb = packed & 0xffffff;
+          const matKey = grid.materialKeys[matId - 1] || 'skin_living';
+          const vMat = matKey === 'emissive_lamp' ? MAT_EMISSIVE : (matKey === 'brass_metal' || matKey === 'forged_metal' ? MAT_METAL : MAT_MATTE);
+          vol.set(x, y, z, rgb, vMat);
+        }
+      }
+    }
+    const [px, py, pz] = built.pivot;
+    const offset = {
+      x: -px * OPTION3_VOXEL_PITCH_M,
+      y: -py * OPTION3_VOXEL_PITCH_M,
+      z: -pz * OPTION3_VOXEL_PITCH_M,
+    };
+    const grp = buildMeshGroupFromVolume(vol, OPTION3_VOXEL_PITCH_M, offset, this.materials, 'cc_option3_head_and_face');
+    grp.userData.option3Resolved = built.resolved;
+    return grp;
   }
 
   /**
@@ -2916,12 +3001,25 @@ export class CharacterCreationStudioController {
     this.morphState = {
       heightScale: HEIGHT_SCALE_DEFAULT,
       bodyBuild: 'balanced',
+      faceStyle: OPTION3_FACE_STYLE_ID,
       skinToneId: SKIN_TONES_10[2].id,
       faceShapeId: FACE_JAW_SHAPES_12[0].id,
       hairstyleId: HAIRSTYLES_20[0].id,
       hairColorId: HAIR_COLORS_16[1].id,
       eyeStyleId: EYE_STYLES_AND_COLORS_12[0].id,
       facialMarkId: FACIAL_MARKS_AND_BEARDS_12[0].id,
+      option3FaceShapeId: OPTION3_FACE_SHAPES_8[0].id,
+      option3HairstyleId: OPTION3_HAIRSTYLES_20[0].id,
+      option3BeardId: OPTION3_BEARDS_8[0].id,
+      option3HairColorId: OPTION3_HAIR_COLORS_16[1].id,
+      option3EyebrowId: OPTION3_EYEBROWS_10[0].id,
+      option3EyeShapeId: OPTION3_EYE_SHAPES_10[0].id,
+      option3IrisColorId: OPTION3_IRIS_COLORS_16[0].id,
+      option3NoseStyleId: OPTION3_NOSES_8[0].id,
+      option3MouthStyleId: OPTION3_MOUTHS_8[0].id,
+      option3LipColorId: OPTION3_LIP_COLORS_12[0].id,
+      expressionId: 'neutral',
+      blinkProgress: 0,
       racialFeatures: {}
     };
 
@@ -3032,9 +3130,50 @@ export class CharacterCreationStudioController {
     if (patch.facialMarkId && FACIAL_MARKS_AND_BEARDS_12.some((m) => m.id === patch.facialMarkId)) {
       this.morphState.facialMarkId = patch.facialMarkId;
     }
+    if (patch.option3FaceShapeId && OPTION3_FACE_SHAPES_8.some((p) => p.id === patch.option3FaceShapeId)) {
+      this.morphState.option3FaceShapeId = patch.option3FaceShapeId;
+    }
+    if (patch.option3HairstyleId && OPTION3_HAIRSTYLES_20.some((p) => p.id === patch.option3HairstyleId)) {
+      this.morphState.option3HairstyleId = patch.option3HairstyleId;
+    }
+    if (patch.option3BeardId && OPTION3_BEARDS_8.some((p) => p.id === patch.option3BeardId)) {
+      this.morphState.option3BeardId = patch.option3BeardId;
+    }
+    if (patch.option3HairColorId && OPTION3_HAIR_COLORS_16.some((p) => p.id === patch.option3HairColorId)) {
+      this.morphState.option3HairColorId = patch.option3HairColorId;
+    }
+    if (patch.option3EyebrowId && OPTION3_EYEBROWS_10.some((p) => p.id === patch.option3EyebrowId)) {
+      this.morphState.option3EyebrowId = patch.option3EyebrowId;
+    }
+    if (patch.option3EyeShapeId && OPTION3_EYE_SHAPES_10.some((p) => p.id === patch.option3EyeShapeId)) {
+      this.morphState.option3EyeShapeId = patch.option3EyeShapeId;
+    }
+    if (patch.option3IrisColorId && OPTION3_IRIS_COLORS_16.some((p) => p.id === patch.option3IrisColorId)) {
+      this.morphState.option3IrisColorId = patch.option3IrisColorId;
+    }
+    if (patch.option3NoseStyleId && OPTION3_NOSES_8.some((p) => p.id === patch.option3NoseStyleId)) {
+      this.morphState.option3NoseStyleId = patch.option3NoseStyleId;
+    }
+    if (patch.option3MouthStyleId && OPTION3_MOUTHS_8.some((p) => p.id === patch.option3MouthStyleId)) {
+      this.morphState.option3MouthStyleId = patch.option3MouthStyleId;
+    }
+    if (patch.option3LipColorId && OPTION3_LIP_COLORS_12.some((p) => p.id === patch.option3LipColorId)) {
+      this.morphState.option3LipColorId = patch.option3LipColorId;
+    }
+    if (patch.expressionId && OPTION3_EXPRESSION_IDS_12.includes(patch.expressionId)) {
+      this.morphState.expressionId = patch.expressionId;
+    }
     this.rebuildPreview3D();
     this._refreshDomIfMounted();
     return this.getCombinedMorphSpec();
+  }
+
+  setExpression(expressionId) {
+    if (!OPTION3_EXPRESSION_IDS_12.includes(expressionId)) return false;
+    this.morphState.expressionId = expressionId;
+    this.rebuildPreview3D();
+    this._refreshDomIfMounted();
+    return true;
   }
 
   randomizeAppearance(seed = Date.now()) {
@@ -3046,6 +3185,16 @@ export class CharacterCreationStudioController {
     this.morphState.eyeStyleId = pick(EYE_STYLES_AND_COLORS_12).id;
     this.morphState.facialMarkId = pick(FACIAL_MARKS_AND_BEARDS_12).id;
     this.morphState.skinToneId = pick(SKIN_TONES_10).id;
+    this.morphState.option3FaceShapeId = pick(OPTION3_FACE_SHAPES_8).id;
+    this.morphState.option3HairstyleId = pick(OPTION3_HAIRSTYLES_20).id;
+    this.morphState.option3BeardId = pick(OPTION3_BEARDS_8).id;
+    this.morphState.option3HairColorId = pick(OPTION3_HAIR_COLORS_16).id;
+    this.morphState.option3EyebrowId = pick(OPTION3_EYEBROWS_10).id;
+    this.morphState.option3EyeShapeId = pick(OPTION3_EYE_SHAPES_10).id;
+    this.morphState.option3IrisColorId = pick(OPTION3_IRIS_COLORS_16).id;
+    this.morphState.option3NoseStyleId = pick(OPTION3_NOSES_8).id;
+    this.morphState.option3MouthStyleId = pick(OPTION3_MOUTHS_8).id;
+    this.morphState.option3LipColorId = pick(OPTION3_LIP_COLORS_12).id;
     this.morphState.bodyBuild = pick(BODY_BUILDS_3).id;
     this.morphState.heightScale = Number((HEIGHT_SCALE_MIN + rng() * (HEIGHT_SCALE_MAX - HEIGHT_SCALE_MIN)).toFixed(2));
     this.rebuildPreview3D();
@@ -3170,40 +3319,77 @@ export class CharacterCreationStudioController {
   }
 
   _renderStep2RailsHtml() {
-    const faceChips = FACE_JAW_SHAPES_12.map((f) => (
-      `<button type="button" class="v19-cc-grid-chip${this.morphState.faceShapeId === f.id ? ' is-selected' : ''}" data-select-face="${f.id}">${f.titleZh}</button>`
+    const faceChips = OPTION3_FACE_SHAPES_8.map((f) => (
+      `<button type="button" class="v19-cc-grid-chip${this.morphState.option3FaceShapeId === f.id ? ' is-selected' : ''}" data-select-opt3-face="${f.id}">${f.labelZh}</button>`
     )).join('');
 
-    const hairChips = HAIRSTYLES_20.map((h) => (
-      `<button type="button" class="v19-cc-grid-chip${this.morphState.hairstyleId === h.id ? ' is-selected' : ''}" data-select-hair="${h.id}">${h.titleZh}</button>`
+    const hairChips = OPTION3_HAIRSTYLES_20.map((h) => (
+      `<button type="button" class="v19-cc-grid-chip${this.morphState.option3HairstyleId === h.id ? ' is-selected' : ''}" data-select-opt3-hair="${h.id}">${h.labelZh}</button>`
     )).join('');
 
-    const hairColorDots = HAIR_COLORS_16.map((hc) => (
-      `<button type="button" class="v19-cc-color-dot${this.morphState.hairColorId === hc.id ? ' is-selected' : ''}" style="background:${hc.hex};" data-select-hair-color="${hc.id}" title="${escapeHtmlAttr(hc.nameZh)}" aria-label="${escapeHtmlAttr(hc.nameZh)}"></button>`
+    const beardChips = OPTION3_BEARDS_8.map((bd) => (
+      `<button type="button" class="v19-cc-grid-chip${this.morphState.option3BeardId === bd.id ? ' is-selected' : ''}" data-select-opt3-beard="${bd.id}">${bd.labelZh}</button>`
     )).join('');
 
-    const eyeDots = EYE_STYLES_AND_COLORS_12.map((ey) => (
-      `<button type="button" class="v19-cc-color-dot${this.morphState.eyeStyleId === ey.id ? ' is-selected' : ''}" style="background:${ey.hex};" data-select-eye="${ey.id}" title="${escapeHtmlAttr(ey.titleZh)}" aria-label="${escapeHtmlAttr(ey.titleZh)}"></button>`
+    const hairColorDots = OPTION3_HAIR_COLORS_16.map((hc) => (
+      `<button type="button" class="v19-cc-color-dot${this.morphState.option3HairColorId === hc.id ? ' is-selected' : ''}" style="background:${hc.baseHex};" data-select-opt3-hair-color="${hc.id}" title="${escapeHtmlAttr(hc.labelZh)}" aria-label="${escapeHtmlAttr(hc.labelZh)}"></button>`
     )).join('');
 
-    const markChips = FACIAL_MARKS_AND_BEARDS_12.map((mk) => (
-      `<button type="button" class="v19-cc-grid-chip${this.morphState.facialMarkId === mk.id ? ' is-selected' : ''}" data-select-mark="${mk.id}">${mk.titleZh}</button>`
+    const browChips = OPTION3_EYEBROWS_10.map((br) => (
+      `<button type="button" class="v19-cc-grid-chip${this.morphState.option3EyebrowId === br.id ? ' is-selected' : ''}" data-select-opt3-brow="${br.id}">${br.labelZh}</button>`
     )).join('');
+
+    const eyeShapeChips = OPTION3_EYE_SHAPES_10.map((es) => (
+      `<button type="button" class="v19-cc-grid-chip${this.morphState.option3EyeShapeId === es.id ? ' is-selected' : ''}" data-select-opt3-eye-shape="${es.id}">${es.labelZh}</button>`
+    )).join('');
+
+    const irisDots = OPTION3_IRIS_COLORS_16.map((ic) => (
+      `<button type="button" class="v19-cc-color-dot${this.morphState.option3IrisColorId === ic.id ? ' is-selected' : ''}" style="background:${ic.irisHex};" data-select-opt3-iris="${ic.id}" title="${escapeHtmlAttr(ic.labelZh)}" aria-label="${escapeHtmlAttr(ic.labelZh)}"></button>`
+    )).join('');
+
+    const noseChips = OPTION3_NOSES_8.map((ns) => (
+      `<button type="button" class="v19-cc-grid-chip${this.morphState.option3NoseStyleId === ns.id ? ' is-selected' : ''}" data-select-opt3-nose="${ns.id}">${ns.labelZh}</button>`
+    )).join('');
+
+    const mouthChips = OPTION3_MOUTHS_8.map((mo) => (
+      `<button type="button" class="v19-cc-grid-chip${this.morphState.option3MouthStyleId === mo.id ? ' is-selected' : ''}" data-select-opt3-mouth="${mo.id}">${mo.labelZh}</button>`
+    )).join('');
+
+    const lipDots = OPTION3_LIP_COLORS_12.map((lp) => (
+      `<button type="button" class="v19-cc-color-dot${this.morphState.option3LipColorId === lp.id ? ' is-selected' : ''}" style="background:${lp.lipHex};" data-select-opt3-lip="${lp.id}" title="${escapeHtmlAttr(lp.labelZh)}" aria-label="${escapeHtmlAttr(lp.labelZh)}"></button>`
+    )).join('');
+
+    const exprChips = OPTION3_EXPRESSION_IDS_12.map((eid) => {
+      const ep = OPTION3_EXPRESSION_PRESETS_12[eid];
+      return `<button type="button" class="v19-cc-grid-chip${this.morphState.expressionId === eid ? ' is-selected' : ''}" data-select-expression="${eid}">${ep.labelZh}</button>`;
+    }).join('');
 
     return {
       leftHtml: `
-        <h3 class="v19-cc-rail-heading">脸型轮廓</h3>
+        <h3 class="v19-cc-rail-heading">脸型</h3>
         <div class="v19-cc-compact-grid">${faceChips}</div>
-        <h3 class="v19-cc-rail-heading">立体发型</h3>
+        <h3 class="v19-cc-rail-heading">发型</h3>
         <div class="v19-cc-compact-grid">${hairChips}</div>
-      `,
-      rightHtml: `
+        <h3 class="v19-cc-rail-heading">胡须</h3>
+        <div class="v19-cc-compact-grid">${beardChips}</div>
         <h3 class="v19-cc-rail-heading">发色</h3>
         <div class="v19-cc-swatch-row">${hairColorDots}</div>
-        <h3 class="v19-cc-rail-heading">瞳色与眼型</h3>
-        <div class="v19-cc-swatch-row">${eyeDots}</div>
-        <h3 class="v19-cc-rail-heading">胡须与面饰</h3>
-        <div class="v19-cc-compact-grid">${markChips}</div>
+      `,
+      rightHtml: `
+        <h3 class="v19-cc-rail-heading">眉毛</h3>
+        <div class="v19-cc-compact-grid">${browChips}</div>
+        <h3 class="v19-cc-rail-heading">眼睛</h3>
+        <div class="v19-cc-compact-grid">${eyeShapeChips}</div>
+        <h3 class="v19-cc-rail-heading">瞳色</h3>
+        <div class="v19-cc-swatch-row">${irisDots}</div>
+        <h3 class="v19-cc-rail-heading">鼻子</h3>
+        <div class="v19-cc-compact-grid">${noseChips}</div>
+        <h3 class="v19-cc-rail-heading">嘴巴</h3>
+        <div class="v19-cc-compact-grid">${mouthChips}</div>
+        <h3 class="v19-cc-rail-heading">唇色</h3>
+        <div class="v19-cc-swatch-row">${lipDots}</div>
+        <h3 class="v19-cc-rail-heading">神态表情</h3>
+        <div class="v19-cc-compact-grid">${exprChips}</div>
       `
     };
   }
@@ -3372,6 +3558,17 @@ export class CharacterCreationStudioController {
       else if (target.dataset.selectHairColor) this.setFaceAndHair({ hairColorId: target.dataset.selectHairColor });
       else if (target.dataset.selectEye) this.setFaceAndHair({ eyeStyleId: target.dataset.selectEye });
       else if (target.dataset.selectMark) this.setFaceAndHair({ facialMarkId: target.dataset.selectMark });
+      else if (target.dataset.selectOpt3Face) this.setFaceAndHair({ option3FaceShapeId: target.dataset.selectOpt3Face });
+      else if (target.dataset.selectOpt3Hair) this.setFaceAndHair({ option3HairstyleId: target.dataset.selectOpt3Hair });
+      else if (target.dataset.selectOpt3Beard) this.setFaceAndHair({ option3BeardId: target.dataset.selectOpt3Beard });
+      else if (target.dataset.selectOpt3HairColor) this.setFaceAndHair({ option3HairColorId: target.dataset.selectOpt3HairColor });
+      else if (target.dataset.selectOpt3Brow) this.setFaceAndHair({ option3EyebrowId: target.dataset.selectOpt3Brow });
+      else if (target.dataset.selectOpt3EyeShape) this.setFaceAndHair({ option3EyeShapeId: target.dataset.selectOpt3EyeShape });
+      else if (target.dataset.selectOpt3Iris) this.setFaceAndHair({ option3IrisColorId: target.dataset.selectOpt3Iris });
+      else if (target.dataset.selectOpt3Nose) this.setFaceAndHair({ option3NoseStyleId: target.dataset.selectOpt3Nose });
+      else if (target.dataset.selectOpt3Mouth) this.setFaceAndHair({ option3MouthStyleId: target.dataset.selectOpt3Mouth });
+      else if (target.dataset.selectOpt3Lip) this.setFaceAndHair({ option3LipColorId: target.dataset.selectOpt3Lip });
+      else if (target.dataset.selectExpression) this.setExpression(target.dataset.selectExpression);
       else if (target.dataset.selectClass) this.selectClass(target.dataset.selectClass);
       else if (target.dataset.abilityMode) { this.rules.setAbilityMode(target.dataset.abilityMode); this._refreshDomIfMounted(); }
       else if (target.dataset.abilityRecommend) { this.rules.applyRecommendedClassAllocation(); this._refreshDomIfMounted(); }

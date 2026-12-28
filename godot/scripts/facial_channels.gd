@@ -409,3 +409,244 @@ static func compute_facial_bone_rotations(
 		"brow.R": Vector3(brow_pitch, 0.0, 0.0),
 	}
 
+
+# ============================================================================
+# Prototype v7 + Option 3 (1.25 cm, 16x20 skull, 4x3 recessed Option-B eyes)
+# 12 Dynamic Facial Expressions + 4-Stage Natural Blink Shutter
+# ============================================================================
+
+const OPTION3_EXPRESSION_IDS: Array = [
+	"neutral",
+	"happy",
+	"laugh",
+	"angry",
+	"determined",
+	"surprised",
+	"sad",
+	"smirk",
+	"fear",
+	"sleepy",
+	"talking",
+	"blink_closed",
+]
+
+const OPTION3_EXPRESSION_LABELS_ZH: Dictionary = {
+	"neutral": "平静",
+	"happy": "微笑",
+	"laugh": "大笑",
+	"angry": "怒意",
+	"determined": "坚定",
+	"surprised": "惊讶",
+	"sad": "忧伤",
+	"smirk": "轻笑",
+	"fear": "惊惧",
+	"sleepy": "困倦",
+	"talking": "交谈",
+	"blink_closed": "闭眼",
+}
+
+const OPTION3_BLINK_SHUTTER_MAX_ROWS: int = 3
+
+const OPTION3_EXPRESSION_CONFIG_12: Dictionary = {
+	"neutral": {
+		"brow_offset_l": 0, "brow_offset_r": 0, "brow_tilt_l": 0, "brow_tilt_r": 0,
+		"brow_pitch_rad_l": 0.0, "brow_pitch_rad_r": 0.0, "brow_roll_rad_l": 0.0, "brow_roll_rad_r": 0.0,
+		"shutter_rows": 0, "lower_lid_lift": 0, "pupil_scale": 1.0,
+		"gaze_bias_x": 0.0, "gaze_bias_y": 0.0, "mouth_shape": "neutral",
+		"jaw_open_ratio": 0.0, "jaw_open_rad": 0.0, "cheek_blush": 0.06, "blink_cadence_s": 3.8,
+	},
+	"happy": {
+		"brow_offset_l": 1, "brow_offset_r": 1, "brow_tilt_l": 0, "brow_tilt_r": 0,
+		"brow_pitch_rad_l": -0.14, "brow_pitch_rad_r": -0.14, "brow_roll_rad_l": 0.04, "brow_roll_rad_r": -0.04,
+		"shutter_rows": 0, "lower_lid_lift": 1, "pupil_scale": 1.06,
+		"gaze_bias_x": 0.0, "gaze_bias_y": 0.02, "mouth_shape": "smile",
+		"jaw_open_ratio": 0.12, "jaw_open_rad": 0.05, "cheek_blush": 0.34, "blink_cadence_s": 3.1,
+	},
+	"laugh": {
+		"brow_offset_l": 1, "brow_offset_r": 1, "brow_tilt_l": 1, "brow_tilt_r": 1,
+		"brow_pitch_rad_l": -0.20, "brow_pitch_rad_r": -0.20, "brow_roll_rad_l": 0.06, "brow_roll_rad_r": -0.06,
+		"shutter_rows": 1, "lower_lid_lift": 1, "pupil_scale": 1.04,
+		"gaze_bias_x": 0.0, "gaze_bias_y": 0.05, "mouth_shape": "laugh_open",
+		"jaw_open_ratio": 0.72, "jaw_open_rad": 0.28, "cheek_blush": 0.48, "blink_cadence_s": 2.4,
+	},
+	"angry": {
+		"brow_offset_l": -1, "brow_offset_r": -1, "brow_tilt_l": -2, "brow_tilt_r": -2,
+		"brow_pitch_rad_l": 0.28, "brow_pitch_rad_r": 0.28, "brow_roll_rad_l": -0.18, "brow_roll_rad_r": 0.18,
+		"shutter_rows": 1, "lower_lid_lift": 0, "pupil_scale": 0.86,
+		"gaze_bias_x": 0.0, "gaze_bias_y": -0.04, "mouth_shape": "frown_open",
+		"jaw_open_ratio": 0.34, "jaw_open_rad": 0.16, "cheek_blush": 0.18, "blink_cadence_s": 5.2,
+	},
+	"determined": {
+		"brow_offset_l": -1, "brow_offset_r": -1, "brow_tilt_l": -1, "brow_tilt_r": -1,
+		"brow_pitch_rad_l": 0.18, "brow_pitch_rad_r": 0.18, "brow_roll_rad_l": -0.10, "brow_roll_rad_r": 0.10,
+		"shutter_rows": 0, "lower_lid_lift": 1, "pupil_scale": 0.94,
+		"gaze_bias_x": 0.0, "gaze_bias_y": 0.0, "mouth_shape": "firm",
+		"jaw_open_ratio": 0.0, "jaw_open_rad": 0.02, "cheek_blush": 0.08, "blink_cadence_s": 4.8,
+	},
+	"surprised": {
+		"brow_offset_l": 2, "brow_offset_r": 2, "brow_tilt_l": 1, "brow_tilt_r": 1,
+		"brow_pitch_rad_l": -0.28, "brow_pitch_rad_r": -0.28, "brow_roll_rad_l": 0.08, "brow_roll_rad_r": -0.08,
+		"shutter_rows": 0, "lower_lid_lift": 0, "pupil_scale": 0.80,
+		"gaze_bias_x": 0.0, "gaze_bias_y": 0.06, "mouth_shape": "o_open",
+		"jaw_open_ratio": 0.62, "jaw_open_rad": 0.24, "cheek_blush": 0.14, "blink_cadence_s": 5.8,
+	},
+	"sad": {
+		"brow_offset_l": 0, "brow_offset_r": 0, "brow_tilt_l": 2, "brow_tilt_r": 2,
+		"brow_pitch_rad_l": -0.10, "brow_pitch_rad_r": -0.10, "brow_roll_rad_l": 0.18, "brow_roll_rad_r": -0.18,
+		"shutter_rows": 1, "lower_lid_lift": 0, "pupil_scale": 1.02,
+		"gaze_bias_x": 0.0, "gaze_bias_y": -0.10, "mouth_shape": "sad_down",
+		"jaw_open_ratio": 0.0, "jaw_open_rad": 0.0, "cheek_blush": 0.10, "blink_cadence_s": 3.0,
+	},
+	"smirk": {
+		"brow_offset_l": 1, "brow_offset_r": -1, "brow_tilt_l": 1, "brow_tilt_r": -1,
+		"brow_pitch_rad_l": -0.18, "brow_pitch_rad_r": 0.10, "brow_roll_rad_l": 0.08, "brow_roll_rad_r": 0.06,
+		"shutter_rows": 0, "lower_lid_lift": 1, "pupil_scale": 0.98,
+		"gaze_bias_x": 0.12, "gaze_bias_y": 0.02, "mouth_shape": "smirk_asym",
+		"jaw_open_ratio": 0.05, "jaw_open_rad": 0.03, "cheek_blush": 0.16, "blink_cadence_s": 3.9,
+	},
+	"fear": {
+		"brow_offset_l": 1, "brow_offset_r": 1, "brow_tilt_l": 2, "brow_tilt_r": 2,
+		"brow_pitch_rad_l": -0.24, "brow_pitch_rad_r": -0.24, "brow_roll_rad_l": 0.20, "brow_roll_rad_r": -0.20,
+		"shutter_rows": 0, "lower_lid_lift": 0, "pupil_scale": 0.72,
+		"gaze_bias_x": -0.08, "gaze_bias_y": 0.04, "mouth_shape": "fear_open",
+		"jaw_open_ratio": 0.56, "jaw_open_rad": 0.22, "cheek_blush": 0.0, "blink_cadence_s": 6.2,
+	},
+	"sleepy": {
+		"brow_offset_l": -1, "brow_offset_r": -1, "brow_tilt_l": 1, "brow_tilt_r": 1,
+		"brow_pitch_rad_l": -0.04, "brow_pitch_rad_r": -0.04, "brow_roll_rad_l": 0.06, "brow_roll_rad_r": -0.06,
+		"shutter_rows": 2, "lower_lid_lift": 0, "pupil_scale": 0.92,
+		"gaze_bias_x": 0.0, "gaze_bias_y": -0.08, "mouth_shape": "relaxed_half",
+		"jaw_open_ratio": 0.18, "jaw_open_rad": 0.08, "cheek_blush": 0.12, "blink_cadence_s": 2.4,
+	},
+	"talking": {
+		"brow_offset_l": 1, "brow_offset_r": 1, "brow_tilt_l": 0, "brow_tilt_r": 0,
+		"brow_pitch_rad_l": -0.08, "brow_pitch_rad_r": -0.08, "brow_roll_rad_l": 0.02, "brow_roll_rad_r": -0.02,
+		"shutter_rows": 0, "lower_lid_lift": 0, "pupil_scale": 1.0,
+		"gaze_bias_x": 0.02, "gaze_bias_y": 0.0, "mouth_shape": "talk_open",
+		"jaw_open_ratio": 0.48, "jaw_open_rad": 0.20, "cheek_blush": 0.14, "blink_cadence_s": 2.6,
+	},
+	"blink_closed": {
+		"brow_offset_l": 0, "brow_offset_r": 0, "brow_tilt_l": 0, "brow_tilt_r": 0,
+		"brow_pitch_rad_l": 0.04, "brow_pitch_rad_r": 0.04, "brow_roll_rad_l": 0.0, "brow_roll_rad_r": 0.0,
+		"shutter_rows": 3, "lower_lid_lift": 0, "pupil_scale": 1.0,
+		"gaze_bias_x": 0.0, "gaze_bias_y": 0.0, "mouth_shape": "neutral_soft",
+		"jaw_open_ratio": 0.0, "jaw_open_rad": 0.0, "cheek_blush": 0.08, "blink_cadence_s": 0.0,
+	},
+}
+
+
+static func normalize_option3_expression(raw_expr: String) -> String:
+	var clean: String = raw_expr.strip_edges().to_lower()
+	if OPTION3_EXPRESSION_CONFIG_12.has(clean):
+		return clean
+	match clean:
+		"joy", "smile", "victory":
+			return "happy"
+		"hostile", "roar", "snarl":
+			return "angry"
+		"alert", "focused", "stern":
+			return "determined"
+		"curious", "shock", "gasp":
+			return "surprised"
+		"speak", "parley":
+			return "talking"
+		"sleeping", "closed", "blink":
+			return "blink_closed"
+	return "neutral"
+
+
+static func compute_natural_blink_progress(t: float, cadence_s: float) -> float:
+	if cadence_s <= 0.05:
+		return 0.0
+	var phase: float = fposmod(maxf(0.0, t), cadence_s)
+	var blink_dur: float = 0.18
+	if phase >= blink_dur:
+		return 0.0
+	var u: float = phase / blink_dur
+	if u <= 0.35:
+		return clampf(u / 0.35, 0.0, 1.0)
+	if u <= 0.55:
+		return 1.0
+	return clampf((1.0 - u) / 0.45, 0.0, 1.0)
+
+
+static func sample_option3_expression(
+	expr_id: String,
+	t: float = 0.0,
+	blink_progress: float = -1.0,
+	gaze_override: Vector2 = Vector2.ZERO
+) -> Dictionary:
+	var clean: String = normalize_option3_expression(expr_id)
+	var cfg: Dictionary = OPTION3_EXPRESSION_CONFIG_12[clean]
+	var cadence_s: float = float(cfg["blink_cadence_s"])
+	var blink_p: float = clampf(blink_progress, 0.0, 1.0) if blink_progress >= 0.0 else compute_natural_blink_progress(t, cadence_s)
+	var base_shutter: int = int(cfg["shutter_rows"])
+	var blink_rows: int = clampi(int(round(blink_p * float(OPTION3_BLINK_SHUTTER_MAX_ROWS))), 0, OPTION3_BLINK_SHUTTER_MAX_ROWS)
+	var effective_shutter: int = maxi(base_shutter, blink_rows)
+	var catchlight_occluded: bool = effective_shutter >= 1
+
+	var jaw_ratio: float = float(cfg["jaw_open_ratio"])
+	var jaw_rad: float = float(cfg["jaw_open_rad"])
+	if clean == "talking":
+		var wave: float = 0.35 + 0.65 * absf(sin(t * TAU * 2.6))
+		jaw_ratio = clampf(jaw_ratio * wave, 0.0, 1.0)
+		jaw_rad = clampf(jaw_rad * wave, 0.0, 0.55)
+	elif clean == "laugh":
+		var laugh_wave: float = 0.58 + 0.42 * absf(sin(t * TAU * 3.1))
+		jaw_ratio = clampf(jaw_ratio * laugh_wave, 0.0, 1.0)
+		jaw_rad = clampf(jaw_rad * laugh_wave, 0.0, 0.55)
+
+	var saccade_x: float = 0.04 * sin(t * 1.15) if clean != "blink_closed" else 0.0
+	var saccade_y: float = 0.02 * cos(t * 0.85) if clean != "blink_closed" else 0.0
+	var gaze_x: float = clampf(float(cfg["gaze_bias_x"]) + gaze_override.x + saccade_x, -1.0, 1.0)
+	var gaze_y: float = clampf(float(cfg["gaze_bias_y"]) + gaze_override.y + saccade_y, -1.0, 1.0)
+
+	var lid_pitch: float = clampf((float(effective_shutter) / float(OPTION3_BLINK_SHUTTER_MAX_ROWS)) * 0.42, 0.0, 0.42)
+	var bone_rots: Dictionary = {
+		"jaw": Vector3(jaw_rad, 0.0, 0.0),
+		"eyelid.L": Vector3(lid_pitch, 0.0, 0.0),
+		"eyelid.R": Vector3(lid_pitch, 0.0, 0.0),
+		"brow.L": Vector3(float(cfg["brow_pitch_rad_l"]), 0.0, float(cfg["brow_roll_rad_l"])),
+		"brow.R": Vector3(float(cfg["brow_pitch_rad_r"]), 0.0, float(cfg["brow_roll_rad_r"])),
+	}
+
+	return {
+		"expression": clean,
+		"label_zh": str(OPTION3_EXPRESSION_LABELS_ZH.get(clean, "平静")),
+		"orbital_socket_depth_vox": 1,
+		"uses_sphere_mesh": false,
+		"catchlight_rule": "same_side_upper_left",
+		"brow_offset_l": int(cfg["brow_offset_l"]),
+		"brow_offset_r": int(cfg["brow_offset_r"]),
+		"brow_tilt_l": int(cfg["brow_tilt_l"]),
+		"brow_tilt_r": int(cfg["brow_tilt_r"]),
+		"shutter_rows": effective_shutter,
+		"blink_stage": effective_shutter,
+		"blink_progress": blink_p,
+		"lower_lid_lift": int(cfg["lower_lid_lift"]),
+		"catchlight_occluded": catchlight_occluded,
+		"pupil_scale": float(cfg["pupil_scale"]),
+		"gaze_x": gaze_x,
+		"gaze_y": gaze_y,
+		"mouth_shape": str(cfg["mouth_shape"]),
+		"jaw_open_ratio": jaw_ratio,
+		"jaw_open_rad": jaw_rad,
+		"cheek_blush": float(cfg["cheek_blush"]),
+		"blink_cadence_s": cadence_s,
+		"bone_rotations": bone_rots,
+	}
+
+
+static func apply_option3_expression_to_skeleton(skeleton: Skeleton3D, sampled: Dictionary) -> int:
+	if skeleton == null:
+		return 0
+	var rots: Dictionary = sampled.get("bone_rotations", {}) as Dictionary
+	var updated := 0
+	for bone_name_v: Variant in rots.keys():
+		var bidx: int = skeleton.find_bone(str(bone_name_v))
+		if bidx >= 0:
+			skeleton.set_bone_pose_rotation(bidx, Quaternion.from_euler(rots[bone_name_v] as Vector3))
+			updated += 1
+	return updated
+
+

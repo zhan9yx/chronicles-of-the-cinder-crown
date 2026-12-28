@@ -36,6 +36,19 @@ import {
   smoothstep,
 } from './HumanoidBodyCage.js';
 import { HEAD_MATERIAL_KEYS, resolveFaceStyle } from './HeadModule.js';
+import {
+  OPTION3_HAIR_COLORS_16,
+  OPTION3_IRIS_COLORS_16,
+  OPTION3_LIP_COLORS_12,
+  getOption3HairColor,
+  getOption3IrisColor,
+  getOption3LipColor,
+} from './AppearancePalette.js';
+import {
+  OPTION3_EXPRESSION_IDS_12,
+  OPTION3_EXPRESSION_PRESETS_12,
+  resolveOption3ExpressionPreset,
+} from './raceFacialExpressionData.js';
 
 export const HAIRSTYLE_IDS = Object.freeze(Object.keys(faceProfilesData.hairstyles));
 export const EYEBROW_IDS = Object.freeze(Object.keys(faceProfilesData.eyebrows));
@@ -2859,5 +2872,971 @@ export function buildStandaloneFaceAccessoryComponent(options = {}) {
     cx,
     cz,
     meta,
+  };
+}
+
+// ============================================================================
+// 7. PROTOTYPE V7 OPTION-3 (1.25 CM / 16x20 SKULL, 4x3 OPTION-B EYES) SYSTEM
+//    8 Face Shapes | 20 Hairstyles | 8 Beards | 16 Hair Colors | 10 Eyebrows
+//    10 Eye Shapes | 16 Iris Colors | 8 Noses | 8 Mouths | 12 Lip Colors
+//    12 Dynamic Expressions + 4-Stage Natural Blinking
+//    Zero `three` imports; pure VoxelCraftGrid + greedy mesher compatible!
+// ============================================================================
+
+export const OPTION3_FACE_STYLE_ID = 'v7_option3';
+export const OPTION3_VOXEL_PITCH_M = 0.0625 / 5; // 0.0125 m = 1.25 cm exact
+export const OPTION3_BODY_PITCH_M = 0.0625 / 2;  // 0.03125 m = 3.125 cm exact
+export const OPTION3_HAND_PITCH_M = 0.0625 / 4;  // 0.015625 m = 1.5625 cm exact
+
+export const OPTION3_MAT_KEYS = Object.freeze([
+  'woven_cloth',
+  'silk_trim',
+  'tanned_leather',
+  'hair_strand',
+  'forged_metal',
+  'matte_voxel',
+  'brass_metal',
+  'eye_cornea',
+  'eyelid_skin',
+  'skin_living',
+  'fur_trim',
+  'emissive_lamp',
+]);
+
+export const OPTION3_FACE_SHAPES_8 = Object.freeze([
+  Object.freeze({ id: 'oval_balanced', labelZh: '匀称鹅蛋', label: 'Oval Balanced', jawScale: 1.0, cheekScale: 1.0, crownScale: 1.0, chinWidthBias: 0.0, jawExp: 3.1, chinLenBias: 0 }),
+  Object.freeze({ id: 'angular_heroic', labelZh: '英朗棱颌', label: 'Angular Heroic', jawScale: 0.98, cheekScale: 1.04, crownScale: 1.0, chinWidthBias: -0.25, jawExp: 3.6, chinLenBias: 0 }),
+  Object.freeze({ id: 'soft_round', labelZh: '温润圆颜', label: 'Soft Round', jawScale: 1.04, cheekScale: 1.06, crownScale: 1.02, chinWidthBias: 0.45, jawExp: 2.5, chinLenBias: 0 }),
+  Object.freeze({ id: 'noble_slender', labelZh: '清雅修颜', label: 'Noble Slender', jawScale: 0.90, cheekScale: 0.96, crownScale: 0.98, chinWidthBias: -0.45, jawExp: 2.9, chinLenBias: 0 }),
+  Object.freeze({ id: 'square_sturdy', labelZh: '方颌坚毅', label: 'Square Sturdy', jawScale: 1.08, cheekScale: 1.03, crownScale: 1.01, chinWidthBias: 0.95, jawExp: 4.1, chinLenBias: 0 }),
+  Object.freeze({ id: 'heart_delicate', labelZh: '灵秀心形', label: 'Heart Delicate', jawScale: 0.87, cheekScale: 1.04, crownScale: 1.02, chinWidthBias: -0.65, jawExp: 2.6, chinLenBias: 0 }),
+  Object.freeze({ id: 'elven_tapered', labelZh: '精灵纤颌', label: 'Elven Tapered', jawScale: 0.85, cheekScale: 0.97, crownScale: 0.98, chinWidthBias: -0.75, jawExp: 2.8, chinLenBias: 0, elvenEars: true }),
+  Object.freeze({ id: 'broad_jaw', labelZh: '雄阔宽颌', label: 'Broad Jaw', jawScale: 1.12, cheekScale: 1.08, crownScale: 1.04, chinWidthBias: 1.15, jawExp: 3.9, chinLenBias: 0 }),
+]);
+
+export const OPTION3_HAIRSTYLES_20 = Object.freeze([
+  Object.freeze({ id: 'short_crop', labelZh: '利落短发', label: 'Short Crop', genderHint: 'male' }),
+  Object.freeze({ id: 'tousled_bangs', labelZh: '蓬松碎刘海', label: 'Tousled Bangs', genderHint: 'unisex' }),
+  Object.freeze({ id: 'slick_back', labelZh: '背梳干练', label: 'Slick Back', genderHint: 'male' }),
+  Object.freeze({ id: 'side_swept', labelZh: '侧分流海', label: 'Side Swept', genderHint: 'unisex' }),
+  Object.freeze({ id: 'high_ponytail', labelZh: '高束马尾', label: 'High Ponytail', genderHint: 'female' }),
+  Object.freeze({ id: 'twin_tails', labelZh: '灵动双马尾', label: 'Twin Tails', genderHint: 'female' }),
+  Object.freeze({ id: 'braided_crown', labelZh: '盘辫花冠', label: 'Braided Crown', genderHint: 'female' }),
+  Object.freeze({ id: 'long_straight', labelZh: '垂顺长直', label: 'Long Straight', genderHint: 'female' }),
+  Object.freeze({ id: 'wavy_shoulder', labelZh: '齐肩微卷', label: 'Wavy Shoulder', genderHint: 'female' }),
+  Object.freeze({ id: 'bob_cut', labelZh: '齐耳波波', label: 'Bob Cut', genderHint: 'female' }),
+  Object.freeze({ id: 'raider_mohawk', labelZh: '掠阵莫霍克', label: 'Raider Mohawk', genderHint: 'male' }),
+  Object.freeze({ id: 'wild_mane', labelZh: '狂野长鬃', label: 'Wild Mane', genderHint: 'unisex' }),
+  Object.freeze({ id: 'elven_cascades', labelZh: '精灵长瀑', label: 'Elven Cascades', genderHint: 'unisex' }),
+  Object.freeze({ id: 'dwarven_double_braid', labelZh: '矮人双编', label: 'Dwarven Double Braid', genderHint: 'unisex' }),
+  Object.freeze({ id: 'samurai_topknot', labelZh: '武士发髻', label: 'Samurai Topknot', genderHint: 'male' }),
+  Object.freeze({ id: 'half_up_ribbon', labelZh: '半束绸带', label: 'Half-Up Ribbon', genderHint: 'female' }),
+  Object.freeze({ id: 'textured_coils', labelZh: '蓬松卷发', label: 'Textured Coils', genderHint: 'unisex' }),
+  Object.freeze({ id: 'noble_curls', labelZh: '贵族卷发', label: 'Noble Curls', genderHint: 'female' }),
+  Object.freeze({ id: 'ranger_shag', labelZh: '游侠狼尾', label: 'Ranger Shag', genderHint: 'unisex' }),
+  Object.freeze({ id: 'clean_shaved', labelZh: '清爽光头', label: 'Clean Shaved', genderHint: 'male' }),
+]);
+
+export const OPTION3_BEARDS_8 = Object.freeze([
+  Object.freeze({ id: 'none', labelZh: '无胡须', label: 'None' }),
+  Object.freeze({ id: 'light_stubble', labelZh: '浅青胡茬', label: 'Light Stubble' }),
+  Object.freeze({ id: 'trimmed_goatee', labelZh: '修整山羊须', label: 'Trimmed Goatee' }),
+  Object.freeze({ id: 'short_full', labelZh: '短络腮胡', label: 'Short Full' }),
+  Object.freeze({ id: 'ranger_beard', labelZh: '游侠浓须', label: 'Ranger Beard' }),
+  Object.freeze({ id: 'dwarven_twin_braid', labelZh: '矮人双辫须', label: 'Dwarven Twin Braid' }),
+  Object.freeze({ id: 'imperial_mustache', labelZh: '翘尾八字胡', label: 'Imperial Mustache' }),
+  Object.freeze({ id: 'sage_long', labelZh: '长者长须', label: 'Sage Long' }),
+]);
+
+export const OPTION3_EYEBROWS_10 = Object.freeze([
+  Object.freeze({ id: 'balanced_arch', labelZh: '匀称微拱', label: 'Balanced Arch', thickness: 1, arch: 1, innerBias: 0, outerBias: 0, span: 4 }),
+  Object.freeze({ id: 'heroic_straight', labelZh: '英挺剑眉', label: 'Heroic Straight', thickness: 2, arch: 0, innerBias: 0, outerBias: 0, span: 5 }),
+  Object.freeze({ id: 'thick_bold', labelZh: '浓密粗眉', label: 'Thick Bold', thickness: 2, arch: 0, innerBias: 0, outerBias: 0, span: 5, fullHeight: true }),
+  Object.freeze({ id: 'gentle_soft', labelZh: '柔和弯眉', label: 'Gentle Soft', thickness: 1, arch: 1, innerBias: 0, outerBias: -1, span: 4 }),
+  Object.freeze({ id: 'sharp_angled', labelZh: '凌厉挑眉', label: 'Sharp Angled', thickness: 1, arch: 1, innerBias: -1, outerBias: 1, span: 5 }),
+  Object.freeze({ id: 'slender_high', labelZh: '细长高眉', label: 'Slender High', thickness: 1, arch: 1, innerBias: 0, outerBias: 0, span: 4, liftBias: 1 }),
+  Object.freeze({ id: 'bushy_rugged', labelZh: '豪迈浓眉', label: 'Bushy Rugged', thickness: 2, arch: 0, innerBias: -1, outerBias: 0, span: 5, fullHeight: true }),
+  Object.freeze({ id: 'knitted_stern', labelZh: '刚毅压眉', label: 'Knitted Stern', thickness: 2, arch: 0, innerBias: -1, outerBias: 0, span: 5, liftBias: -1 }),
+  Object.freeze({ id: 'expressive_curved', labelZh: '灵动弧眉', label: 'Expressive Curved', thickness: 1, arch: 2, innerBias: 0, outerBias: 0, span: 4 }),
+  Object.freeze({ id: 'feathered_elven', labelZh: '轻羽长眉', label: 'Feathered Elven', thickness: 1, arch: 1, innerBias: 0, outerBias: 1, span: 5 }),
+]);
+
+export const OPTION3_EYE_SHAPES_10 = Object.freeze([
+  Object.freeze({ id: 'heroic_almond', labelZh: '英朗杏目', label: 'Heroic Almond', pupilMode: 'round', outerWing: 0, topHood: 0, lowerBoost: 0, luminous: false }),
+  Object.freeze({ id: 'gentle_round', labelZh: '温润圆眸', label: 'Gentle Round', pupilMode: 'round', outerWing: 0, topHood: 0, lowerBoost: 1, luminous: false }),
+  Object.freeze({ id: 'sharp_fox', labelZh: '锐利狐目', label: 'Sharp Fox', pupilMode: 'round', outerWing: 1, topHood: 0, lowerBoost: 0, luminous: false }),
+  Object.freeze({ id: 'stoic_narrow', labelZh: '沉毅窄目', label: 'Stoic Narrow', pupilMode: 'round', outerWing: 0, topHood: 1, lowerBoost: 0, luminous: false }),
+  Object.freeze({ id: 'bright_wide', labelZh: '明澈大眼', label: 'Bright Wide', pupilMode: 'round', outerWing: 0, topHood: -1, lowerBoost: 1, luminous: false }),
+  Object.freeze({ id: 'noble_elven', labelZh: '优雅长眸', label: 'Noble Elven', pupilMode: 'round', outerWing: 1, topHood: 0, lowerBoost: 0, luminous: false, longLash: true }),
+  Object.freeze({ id: 'fierce_slit', labelZh: '凌厉竖瞳', label: 'Fierce Slit', pupilMode: 'vertical_slit', outerWing: 1, topHood: 0, lowerBoost: 0, luminous: false }),
+  Object.freeze({ id: 'warm_droop', labelZh: '柔和垂目', label: 'Warm Droop', pupilMode: 'round', outerWing: -1, topHood: 0, lowerBoost: 0, luminous: false }),
+  Object.freeze({ id: 'arcane_luminous', labelZh: '秘法辉眸', label: 'Arcane Luminous', pupilMode: 'luminous', outerWing: 0, topHood: 0, lowerBoost: 1, luminous: true }),
+  Object.freeze({ id: 'draconic_gold', labelZh: '龙裔炽瞳', label: 'Draconic Gold', pupilMode: 'draconic_slit', outerWing: 1, topHood: 0, lowerBoost: 0, luminous: true }),
+]);
+
+export const OPTION3_NOSES_8 = Object.freeze([
+  Object.freeze({ id: 'balanced_straight', labelZh: '匀称直鼻', label: 'Balanced Straight' }),
+  Object.freeze({ id: 'small_button', labelZh: '小巧圆鼻', label: 'Small Button' }),
+  Object.freeze({ id: 'noble_aquiline', labelZh: '俊挺鹰鼻', label: 'Noble Aquiline' }),
+  Object.freeze({ id: 'broad_sturdy', labelZh: '宽厚稳鼻', label: 'Broad Sturdy' }),
+  Object.freeze({ id: 'upturned_petite', labelZh: '微翘秀鼻', label: 'Upturned Petite' }),
+  Object.freeze({ id: 'long_slender', labelZh: '修长清鼻', label: 'Long Slender' }),
+  Object.freeze({ id: 'rugged_bridge', labelZh: '刚毅硬鼻', label: 'Rugged Bridge' }),
+  Object.freeze({ id: 'flat_soft', labelZh: '柔和低鼻', label: 'Flat Soft' }),
+]);
+
+export const OPTION3_MOUTHS_8 = Object.freeze([
+  Object.freeze({ id: 'neutral_natural', labelZh: '自然舒唇', label: 'Neutral Natural' }),
+  Object.freeze({ id: 'gentle_smile', labelZh: '温柔浅笑', label: 'Gentle Smile' }),
+  Object.freeze({ id: 'confident_smirk', labelZh: '自信微扬', label: 'Confident Smirk' }),
+  Object.freeze({ id: 'full_soft', labelZh: '丰润柔唇', label: 'Full Soft' }),
+  Object.freeze({ id: 'firm_stoic', labelZh: '沉毅薄唇', label: 'Firm Stoic' }),
+  Object.freeze({ id: 'petite_rose', labelZh: '樱桃小口', label: 'Petite Rose' }),
+  Object.freeze({ id: 'wide_warm', labelZh: '爽朗宽唇', label: 'Wide Warm' }),
+  Object.freeze({ id: 'tusked_fierce', labelZh: '獠牙悍唇', label: 'Tusked Fierce' }),
+]);
+
+export const OPTION3_FACE_SHAPE_IDS = Object.freeze(OPTION3_FACE_SHAPES_8.map((p) => p.id));
+export const OPTION3_HAIRSTYLE_IDS = Object.freeze(OPTION3_HAIRSTYLES_20.map((p) => p.id));
+export const OPTION3_BEARD_IDS = Object.freeze(OPTION3_BEARDS_8.map((p) => p.id));
+export const OPTION3_EYEBROW_IDS = Object.freeze(OPTION3_EYEBROWS_10.map((p) => p.id));
+export const OPTION3_EYE_SHAPE_IDS = Object.freeze(OPTION3_EYE_SHAPES_10.map((p) => p.id));
+export const OPTION3_NOSE_IDS = Object.freeze(OPTION3_NOSES_8.map((p) => p.id));
+export const OPTION3_MOUTH_IDS = Object.freeze(OPTION3_MOUTHS_8.map((p) => p.id));
+export const OPTION3_EXPRESSION_IDS = OPTION3_EXPRESSION_IDS_12;
+
+export function listOption3Presets() {
+  return Object.freeze({
+    faceStyleId: OPTION3_FACE_STYLE_ID,
+    voxelPitchM: OPTION3_VOXEL_PITCH_M,
+    skullGrid: '16x20x17',
+    eyeGrid: '4x3',
+    orbitalSocketDepthVox: 1,
+    faceShapes: OPTION3_FACE_SHAPES_8,
+    hairstyles: OPTION3_HAIRSTYLES_20,
+    beards: OPTION3_BEARDS_8,
+    hairColors: OPTION3_HAIR_COLORS_16,
+    eyebrows: OPTION3_EYEBROWS_10,
+    eyeShapes: OPTION3_EYE_SHAPES_10,
+    irisColors: OPTION3_IRIS_COLORS_16,
+    noses: OPTION3_NOSES_8,
+    mouths: OPTION3_MOUTHS_8,
+    lipColors: OPTION3_LIP_COLORS_12,
+    expressions: OPTION3_EXPRESSION_IDS_12.map((id) => OPTION3_EXPRESSION_PRESETS_12[id]),
+  });
+}
+
+function opt3Hash3(x, y, z) {
+  let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function opt3ShadeHex(hex, factor) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function opt3MixHex(a, b, t) {
+  const ar = (a >> 16) & 255;
+  const ag = (a >> 8) & 255;
+  const ab = a & 255;
+  const br = (b >> 16) & 255;
+  const bg = (b >> 8) & 255;
+  const bb = b & 255;
+  const r = Math.round(ar + (br - ar) * t);
+  const g = Math.round(ag + (bg - ag) * t);
+  const bl = Math.round(ab + (bb - ab) * t);
+  return (r << 16) | (g << 8) | bl;
+}
+
+function opt3VoxTone(hex, x, y, z, amp = 0.014) {
+  const h = (opt3Hash3(x, y, z) - 0.5) * 2.0 * amp;
+  return opt3ShadeHex(hex, 1.0 + h);
+}
+
+/**
+ * Smooth vertical hair-strand shading (ZERO polka-dot / checkerboard noise!).
+ * Exact canonical shader formula locked in Prototype v7 Option 3.
+ */
+function opt3HairStrandColor(baseHex, hiHex, x, y, z, yTop) {
+  const strandBand = ((x * 2 + z) % 5 === 0) ? 0.34 : (((x + z * 2) % 7 === 0) ? -0.18 : 0.0);
+  const crownLift = Math.max(0, Math.min(1, (y - (yTop - 5)) / 5.0)) * 0.28;
+  const t = Math.max(0, Math.min(1, strandBand + crownLift));
+  const c = t >= 0 ? opt3MixHex(baseHex, hiHex, t) : opt3ShadeHex(baseHex, 1.0 + t * 0.35);
+  return opt3VoxTone(c, x, Math.floor(y * 0.5), z, 0.015);
+}
+
+function opt3FillBox(g, x0, y0, z0, x1, y1, z1, col, mat = 'skin_living') {
+  const ax0 = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
+  const ax1 = Math.min(g.dimX - 1, Math.max(Math.round(x0), Math.round(x1)));
+  const ay0 = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
+  const ay1 = Math.min(g.dimY - 1, Math.max(Math.round(y0), Math.round(y1)));
+  const az0 = Math.max(0, Math.min(Math.round(z0), Math.round(z1)));
+  const az1 = Math.min(g.dimZ - 1, Math.max(Math.round(z0), Math.round(z1)));
+  for (let y = ay0; y <= ay1; y += 1) {
+    for (let z = az0; z <= az1; z += 1) {
+      for (let x = ax0; x <= ax1; x += 1) {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        if (c != null) {
+          const m = typeof mat === 'function' ? mat(x, y, z) : mat;
+          g.set(x, y, z, c, m);
+        }
+      }
+    }
+  }
+}
+
+function opt3ClearBox(g, x0, y0, z0, x1, y1, z1) {
+  const ax0 = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
+  const ax1 = Math.min(g.dimX - 1, Math.max(Math.round(x0), Math.round(x1)));
+  const ay0 = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
+  const ay1 = Math.min(g.dimY - 1, Math.max(Math.round(y0), Math.round(y1)));
+  const az0 = Math.max(0, Math.min(Math.round(z0), Math.round(z1)));
+  const az1 = Math.min(g.dimZ - 1, Math.max(Math.round(z0), Math.round(z1)));
+  for (let y = ay0; y <= ay1; y += 1) {
+    for (let z = az0; z <= az1; z += 1) {
+      for (let x = ax0; x <= ax1; x += 1) g.clear(x, y, z);
+    }
+  }
+}
+
+function opt3FindById(list, id) {
+  if (typeof id === 'string') {
+    const clean = id.trim().toLowerCase();
+    const hit = list.find((item) => item.id === clean);
+    if (hit) return hit;
+  }
+  return list[0];
+}
+
+function opt3PaintEyebrowSide(g, sideSign, browDef, baseY, tiltOffset, zFace, browHex) {
+  // sideSign = -1 -> screen-left eye (x = 7..10, inner = 11), +1 -> screen-right eye (x = 15..18, inner = 14)
+  const isLeft = sideSign < 0;
+  const xs = isLeft
+    ? (browDef.span >= 5 ? [7, 8, 9, 10, 11] : [7, 8, 9, 10])
+    : (browDef.span >= 5 ? [14, 15, 16, 17, 18] : [15, 16, 17, 18]);
+
+  const rawYs = [];
+  const effBaseY = tiltOffset <= -2 ? Math.max(baseY, 17) : baseY;
+  for (let i = 0; i < xs.length; i += 1) {
+    // Normalized 0 = outer temple, 1 = inner glabella
+    const uInner = isLeft ? i / Math.max(1, xs.length - 1) : 1 - i / Math.max(1, xs.length - 1);
+    const isOuter = uInner < 0.26;
+    const isInner = uInner > 0.74;
+    const isMid = !isOuter && !isInner;
+
+    let dy = 0;
+    if (browDef.arch >= 1 && isMid && tiltOffset > -2) dy += 1;
+    if (isInner) dy += (browDef.innerBias || 0);
+    if (isOuter) dy += (browDef.outerBias || 0);
+
+    // Expression tilt: tiltOffset < 0 = angry V-furrow (inner down, outer up), tiltOffset > 0 = sad/worried (inner up, outer down)
+    if (tiltOffset <= -2) {
+      if (isInner) dy -= 1;
+      else if (isOuter) dy += 1;
+    } else if (tiltOffset < 0) {
+      if (isInner) dy -= 1;
+    } else if (tiltOffset >= 2) {
+      if (isInner) dy += 1;
+      else if (isOuter) dy -= 1;
+    } else if (tiltOffset > 0) {
+      if (isInner) dy += 1;
+    }
+
+    rawYs.push(clamp(Math.round(effBaseY + (browDef.liftBias || 0) + dy), 16, 20));
+  }
+
+  // Enforce strict horizontal brow continuity (|y[i] - y[i-1]| <= 1, ZERO disconnected floating voxels!)
+  for (let i = 1; i < rawYs.length; i += 1) {
+    if (rawYs[i] > rawYs[i - 1] + 1) rawYs[i] = rawYs[i - 1] + 1;
+    else if (rawYs[i] < rawYs[i - 1] - 1) rawYs[i] = rawYs[i - 1] - 1;
+  }
+
+  for (let i = 0; i < xs.length; i += 1) {
+    const x = xs[i];
+    const uInner = isLeft ? i / Math.max(1, xs.length - 1) : 1 - i / Math.max(1, xs.length - 1);
+    const isOuter = uInner < 0.26;
+    const y = rawYs[i];
+    g.set(x, y, zFace, browHex, 'hair_strand');
+    if (browDef.thickness >= 2) {
+      const addUpper = browDef.fullHeight || !isOuter;
+      if (addUpper && y + 1 <= 20) {
+        g.set(x, y + 1, zFace, browHex, 'hair_strand');
+      }
+    }
+  }
+}
+
+function opt3PaintEye4x3(g, x0, y0, zFace, eyeDef, irisPal, expr, skinHex, lidCol, lashCol, gazeX, gazeY) {
+  // Recessed orbital socket (orbital_socket_depth_vox = 1)
+  opt3ClearBox(g, x0, y0, zFace, x0 + 3, y0 + 2, zFace);
+
+  const irisMain = normalizeHexNumber(irisPal.irisHex, 0x3882c6);
+  const irisDeep = normalizeHexNumber(irisPal.deepHex, 0x1f4e82);
+  const irisBright = normalizeHexNumber(irisPal.brightHex, 0x5ba4e8);
+  const sclera = normalizeHexNumber(irisPal.scleraHex, 0xf5f7fb);
+  const glint = normalizeHexNumber(irisPal.glintHex, 0xffffff);
+  const eyeMat = eyeDef.luminous ? 'emissive_lamp' : 'eye_cornea';
+
+  const shutter = clamp(Math.round(expr.effectiveShutterRows ?? 0), 0, 3);
+  const lowerLift = clamp(Math.round(expr.lowerLidLift ?? 0), 0, 1);
+
+  // Upper lash line on zFace (y = y0 + 3 = 15) — modulated cleanly by eye shape
+  const topY = y0 + 3;
+  const isLeft = x0 < 12;
+  opt3FillBox(g, x0, topY, zFace, x0 + 3, topY, zFace, lashCol, 'eyelid_skin');
+  if (eyeDef.outerWing > 0) {
+    const wingX = isLeft ? x0 - 1 : x0 + 4;
+    g.set(wingX, topY, zFace, lashCol, 'eyelid_skin');
+    if (eyeDef.longLash) {
+      g.set(wingX, topY - 1, zFace, opt3MixHex(lashCol, skinHex, 0.35), 'eyelid_skin');
+    }
+  } else if (eyeDef.outerWing < 0) {
+    const outerX = isLeft ? x0 : x0 + 3;
+    g.set(outerX, topY, zFace, skinHex, 'skin_living');
+    g.set(outerX, topY - 1, zFace, lashCol, 'eyelid_skin');
+  }
+
+  // Happy laughing crescent eyes: ONE clean joyful ^ ^ curved closed lid arch (clear top lash first!)
+  if (expr.id === 'laugh') {
+    opt3FillBox(g, x0 - 1, topY, zFace, x0 + 4, topY, zFace, skinHex, 'skin_living');
+    opt3FillBox(g, x0, y0, zFace, x0 + 3, y0 + 2, zFace, skinHex, 'eyelid_skin');
+    g.set(x0, y0 + 1, zFace, lashCol, 'eyelid_skin');
+    g.set(x0 + 1, y0 + 2, zFace, lashCol, 'eyelid_skin');
+    g.set(x0 + 2, y0 + 2, zFace, lashCol, 'eyelid_skin');
+    g.set(x0 + 3, y0 + 1, zFace, lashCol, 'eyelid_skin');
+    opt3FillBox(g, x0, y0 - 1, zFace, x0 + 3, y0 - 1, zFace, lidCol, 'eyelid_skin');
+    return;
+  }
+
+  // Paint recessed 4x3 eyeball at z = zFace - 1
+  const ez = zFace - 1;
+  // Base sclera across all 4x3 cells
+  opt3FillBox(g, x0, y0, ez, x0 + 3, y0 + 2, ez, sclera, 'eye_cornea');
+
+  // Gaze-shifted 2-wide iris column inside 0..3 (default col 1..2; clamp cleanly inside 0..3)
+  const shiftX = clamp(Math.round(gazeX || 0), -1, 1);
+  const ixL = clamp(1 + shiftX, 0, 2);
+  const ixR = ixL + 1;
+  const shiftY = clamp(Math.round(gazeY || 0), -1, 0);
+
+  if (eyeDef.pupilMode === 'vertical_slit' || eyeDef.pupilMode === 'draconic_slit') {
+    const glowCore = eyeDef.pupilMode === 'draconic_slit' ? opt3MixHex(irisBright, 0xfff08a, 0.45) : irisBright;
+    // Outer iris halo + sharp dark vertical slit
+    g.set(x0 + ixL, y0, ez, glowCore, eyeMat);
+    g.set(x0 + ixR, y0, ez, irisDeep, 'eye_cornea');
+    g.set(x0 + ixL, y0 + 1, ez, irisMain, eyeMat);
+    g.set(x0 + ixR, y0 + 1, ez, 0x120f10, 'eye_cornea');
+    g.set(x0 + ixL, y0 + 2, ez, glint, 'eye_cornea'); // SAME-SIDE upper-left catchlight!
+    g.set(x0 + ixR, y0 + 2, ez, 0x120f10, 'eye_cornea');
+  } else if (eyeDef.pupilMode === 'luminous') {
+    const lumBright = opt3MixHex(irisBright, 0xffffff, 0.25);
+    g.set(x0 + ixL, y0, ez, lumBright, eyeMat);
+    g.set(x0 + ixR, y0, ez, lumBright, eyeMat);
+    g.set(x0 + ixL, y0 + 1, ez, irisMain, eyeMat);
+    g.set(x0 + ixR, y0 + 1, ez, irisBright, eyeMat);
+    g.set(x0 + ixL, y0 + 2, ez, glint, 'eye_cornea'); // SAME-SIDE upper-left catchlight!
+    g.set(x0 + ixR, y0 + 2, ez, irisMain, eyeMat);
+  } else {
+    // Canonical Option-3 4x3 soulful iris with SAME-SIDE upper-left catchlight!
+    const lowCol = eyeDef.lowerBoost > 0 ? opt3MixHex(irisBright, 0xffffff, 0.14) : irisBright;
+    const pupilDark = expr.id === 'fear' || expr.id === 'surprised' ? opt3ShadeHex(irisDeep, 0.65) : irisDeep;
+    g.set(x0 + ixL, y0, ez, lowCol, eyeMat);
+    g.set(x0 + ixR, y0, ez, lowCol, eyeMat);
+
+    g.set(x0 + ixL, y0 + 1, ez, irisMain, eyeMat);
+    g.set(x0 + ixR, y0 + 1, ez, pupilDark, 'eye_cornea');
+
+    const glintY = y0 + 2 + (shiftY < 0 ? -1 : 0);
+    g.set(x0 + ixL, y0 + 2, ez, shiftY < 0 ? irisMain : glint, 'eye_cornea');
+    g.set(x0 + ixR, y0 + 2, ez, pupilDark, 'eye_cornea');
+    if (shiftY < 0) {
+      g.set(x0 + ixL, glintY, ez, glint, 'eye_cornea');
+    }
+  }
+
+  // Stoic narrow subtle hooding (non-occluding thin top lash edge)
+  const effectiveShutter = clamp(shutter + (eyeDef.topHood > 0 && shutter === 0 ? 1 : 0), 0, 3);
+
+  // Lower lid happy lift (subtle warm lower cheek crease)
+  if (lowerLift > 0 && effectiveShutter < 3) {
+    opt3FillBox(g, x0, y0 - 1, zFace, x0 + 3, y0 - 1, zFace, lidCol, 'eyelid_skin');
+  }
+
+  // Flush integer-stepped sliding voxel eyelid shutter (0..3 rows) with catchlight occlusion!
+  if (effectiveShutter >= 1) {
+    const lidRows = effectiveShutter;
+    // Always clear upper lash line back to clean skin crease when eyelid drops, preventing heavy dark blocks!
+    opt3FillBox(g, x0, topY, zFace, x0 + 3, topY, zFace, skinHex, 'skin_living');
+    for (let r = 0; r < lidRows; r += 1) {
+      const sy = y0 + 2 - r;
+      const isBottomSeam = r === lidRows - 1;
+      const rowCol = isBottomSeam ? lashCol : lidCol;
+      opt3FillBox(g, x0, sy, zFace, x0 + 3, sy, zFace, rowCol, 'eyelid_skin');
+    }
+  }
+}
+
+function opt3PaintNose(g, noseId, zFace, skinFn, shadeFn) {
+  // Base center columns: x = 12..13, y = 10..13, proud at zFace + 1 = 23
+  if (noseId === 'small_button') {
+    opt3FillBox(g, 12, 10, zFace + 1, 13, 11, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 9, zFace, 13, 9, zFace, shadeFn, 'skin_living');
+  } else if (noseId === 'noble_aquiline') {
+    opt3FillBox(g, 12, 10, zFace + 1, 13, 13, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 11, zFace + 2, 13, 12, zFace + 2, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 9, zFace, 13, 9, zFace, shadeFn, 'skin_living');
+  } else if (noseId === 'broad_sturdy') {
+    opt3FillBox(g, 11, 10, zFace + 1, 14, 10, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 11, zFace + 1, 13, 12, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 11, 9, zFace, 14, 9, zFace, shadeFn, 'skin_living');
+  } else if (noseId === 'upturned_petite') {
+    opt3FillBox(g, 12, 11, zFace + 1, 13, 12, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 10, zFace, 13, 10, zFace, shadeFn, 'skin_living');
+  } else if (noseId === 'long_slender') {
+    opt3FillBox(g, 12, 9, zFace + 1, 13, 13, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 8, zFace, 13, 8, zFace, shadeFn, 'skin_living');
+  } else if (noseId === 'rugged_bridge') {
+    opt3FillBox(g, 12, 10, zFace + 1, 13, 14, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 11, 10, zFace + 1, 11, 10, zFace + 1, shadeFn, 'skin_living');
+    opt3FillBox(g, 14, 10, zFace + 1, 14, 10, zFace + 1, shadeFn, 'skin_living');
+    opt3FillBox(g, 12, 9, zFace, 13, 9, zFace, shadeFn, 'skin_living');
+  } else if (noseId === 'flat_soft') {
+    opt3FillBox(g, 12, 10, zFace + 1, 13, 10, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 11, zFace, 13, 12, zFace, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 9, zFace, 13, 9, zFace, shadeFn, 'skin_living');
+  } else {
+    // balanced_straight (exact canonical Option-3 nose)
+    opt3FillBox(g, 12, 10, zFace + 1, 13, 12, zFace + 1, skinFn, 'skin_living');
+    opt3FillBox(g, 12, 9, zFace, 13, 9, zFace, shadeFn, 'skin_living');
+  }
+}
+
+function opt3PaintMouth(g, mouthId, expr, zFace, isM, skinHex, shadeHex, lipPal) {
+  const lipMain = normalizeHexNumber(lipPal.lipHex, isM ? 0xc9886a : 0xd87d7b);
+  const lipShade = normalizeHexNumber(lipPal.shadeHex, opt3ShadeHex(lipMain, 0.78));
+  const lipLow = normalizeHexNumber(lipPal.lowerLipHex, opt3MixHex(lipMain, skinHex, 0.25));
+  const lipSoft = opt3MixHex(lipMain, skinHex, 0.44);
+  const oralDark = 0x3b181c;
+  const teethCol = 0xf7f3eb;
+  const mouthY = isM ? 7 : 8;
+  const openY = 8; // Stable y=7..8 oral cavity above chin taper for ALL open expressions!
+  const shape = expr.mouthShape || 'base';
+
+  if (shape === 'smile') {
+    opt3FillBox(g, 11, mouthY, zFace, 14, mouthY, zFace, lipMain, 'skin_living');
+    g.set(10, mouthY + 1, zFace, lipShade, 'skin_living');
+    g.set(15, mouthY + 1, zFace, lipShade, 'skin_living');
+    opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, lipLow, 'skin_living');
+  } else if (shape === 'laugh_open') {
+    opt3ClearBox(g, 11, openY - 1, zFace, 14, openY, zFace);
+    opt3FillBox(g, 11, openY, zFace - 1, 14, openY, zFace - 1, teethCol, 'skin_living');
+    opt3FillBox(g, 11, openY - 1, zFace - 1, 14, openY - 1, zFace - 1, oralDark, 'skin_living');
+    g.set(10, openY + 1, zFace, lipShade, 'skin_living');
+    g.set(15, openY + 1, zFace, lipShade, 'skin_living');
+    opt3FillBox(g, 11, openY - 2, zFace, 14, openY - 2, zFace, lipMain, 'skin_living');
+  } else if (shape === 'snarl_frown') {
+    opt3ClearBox(g, 11, openY - 1, zFace, 14, openY - 1, zFace);
+    opt3FillBox(g, 11, openY - 1, zFace - 1, 14, openY - 1, zFace - 1, oralDark, 'skin_living');
+    opt3FillBox(g, 12, openY - 1, zFace - 1, 13, openY - 1, zFace - 1, teethCol, 'skin_living');
+    opt3FillBox(g, 11, openY, zFace, 14, openY, zFace, lipShade, 'skin_living');
+    g.set(10, openY - 2, zFace, lipShade, 'skin_living');
+    g.set(15, openY - 2, zFace, lipShade, 'skin_living');
+  } else if (shape === 'firm_set') {
+    opt3FillBox(g, 10, mouthY, zFace, 15, mouthY, zFace, lipShade, 'skin_living');
+    opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, shadeHex, 'skin_living');
+  } else if (shape === 'open_o') {
+    opt3ClearBox(g, 12, openY - 1, zFace, 13, openY, zFace);
+    opt3FillBox(g, 12, openY - 1, zFace - 1, 13, openY, zFace - 1, oralDark, 'skin_living');
+    g.set(11, openY, zFace, lipMain, 'skin_living');
+    g.set(14, openY, zFace, lipMain, 'skin_living');
+    opt3FillBox(g, 12, openY - 2, zFace, 13, openY - 2, zFace, lipLow, 'skin_living');
+  } else if (shape === 'sad_frown') {
+    opt3FillBox(g, 11, mouthY + 1, zFace, 14, mouthY + 1, zFace, lipShade, 'skin_living');
+    g.set(10, mouthY, zFace, lipShade, 'skin_living');
+    g.set(15, mouthY, zFace, lipShade, 'skin_living');
+  } else if (shape === 'smirk_asym') {
+    opt3FillBox(g, 11, mouthY, zFace, 14, mouthY, zFace, lipShade, 'skin_living');
+    g.set(15, mouthY + 1, zFace, lipShade, 'skin_living');
+    g.set(16, mouthY + 1, zFace, lipMain, 'skin_living');
+  } else if (shape === 'fear_gasp') {
+    opt3ClearBox(g, 11, openY - 1, zFace, 14, openY, zFace);
+    opt3FillBox(g, 11, openY - 1, zFace - 1, 14, openY, zFace - 1, oralDark, 'skin_living');
+    g.set(11, openY, zFace - 1, teethCol, 'skin_living');
+    g.set(14, openY, zFace - 1, teethCol, 'skin_living');
+    g.set(10, openY - 1, zFace, lipShade, 'skin_living');
+    g.set(15, openY - 1, zFace, lipShade, 'skin_living');
+  } else if (shape === 'sleepy_parted') {
+    opt3ClearBox(g, 12, mouthY, zFace, 13, mouthY, zFace);
+    opt3FillBox(g, 12, mouthY, zFace - 1, 13, mouthY, zFace - 1, oralDark, 'skin_living');
+    opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, lipLow, 'skin_living');
+  } else if (shape === 'talk_open') {
+    opt3ClearBox(g, 11, openY - 1, zFace, 14, openY, zFace);
+    opt3FillBox(g, 11, openY - 1, zFace - 1, 14, openY, zFace - 1, oralDark, 'skin_living');
+    opt3FillBox(g, 12, openY, zFace - 1, 13, openY, zFace - 1, teethCol, 'skin_living');
+    g.set(10, openY, zFace, lipMain, 'skin_living');
+    g.set(15, openY, zFace, lipMain, 'skin_living');
+    opt3FillBox(g, 11, openY - 2, zFace, 14, openY - 2, zFace, lipLow, 'skin_living');
+  } else {
+    // Base mouth shapes (8 distinct presets)
+    if (mouthId === 'gentle_smile') {
+      opt3FillBox(g, 11, mouthY, zFace, 14, mouthY, zFace, lipMain, 'skin_living');
+      g.set(10, mouthY + 1, zFace, lipSoft, 'skin_living');
+      g.set(15, mouthY + 1, zFace, lipSoft, 'skin_living');
+      opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, lipLow, 'skin_living');
+    } else if (mouthId === 'confident_smirk') {
+      opt3FillBox(g, 11, mouthY, zFace, 14, mouthY, zFace, lipMain, 'skin_living');
+      g.set(15, mouthY + 1, zFace, lipMain, 'skin_living');
+      opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, shadeHex, 'skin_living');
+    } else if (mouthId === 'full_soft') {
+      opt3FillBox(g, 11, mouthY, zFace, 14, mouthY, zFace, lipMain, 'skin_living');
+      opt3FillBox(g, 11, mouthY - 1, zFace, 14, mouthY - 1, zFace, lipLow, 'skin_living');
+      g.set(10, mouthY, zFace, lipSoft, 'skin_living');
+      g.set(15, mouthY, zFace, lipSoft, 'skin_living');
+    } else if (mouthId === 'firm_stoic') {
+      opt3FillBox(g, 10, mouthY, zFace, 15, mouthY, zFace, lipMain, 'skin_living');
+      opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, shadeHex, 'skin_living');
+    } else if (mouthId === 'petite_rose') {
+      opt3FillBox(g, 12, mouthY, zFace, 13, mouthY, zFace, lipMain, 'skin_living');
+      g.set(11, mouthY, zFace, lipSoft, 'skin_living');
+      g.set(14, mouthY, zFace, lipSoft, 'skin_living');
+      opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, lipLow, 'skin_living');
+    } else if (mouthId === 'wide_warm') {
+      opt3FillBox(g, 10, mouthY, zFace, 15, mouthY, zFace, lipMain, 'skin_living');
+      g.set(9, mouthY, zFace, lipSoft, 'skin_living');
+      g.set(16, mouthY, zFace, lipSoft, 'skin_living');
+      opt3FillBox(g, 11, mouthY - 1, zFace, 14, mouthY - 1, zFace, lipLow, 'skin_living');
+    } else if (mouthId === 'tusked_fierce') {
+      opt3FillBox(g, 10, mouthY, zFace, 15, mouthY, zFace, lipMain, 'skin_living');
+      g.set(10, mouthY, zFace + 1, teethCol, 'skin_living');
+      g.set(10, mouthY + 1, zFace + 1, teethCol, 'skin_living');
+      g.set(15, mouthY, zFace + 1, teethCol, 'skin_living');
+      g.set(15, mouthY + 1, zFace + 1, teethCol, 'skin_living');
+    } else {
+      // neutral_natural
+      opt3FillBox(g, 11, mouthY, zFace, 14, mouthY, zFace, lipMain, 'skin_living');
+      opt3FillBox(g, 12, mouthY - 1, zFace, 13, mouthY - 1, zFace, isM ? shadeHex : lipLow, 'skin_living');
+      if (!isM) {
+        g.set(10, mouthY, zFace, lipSoft, 'skin_living');
+        g.set(15, mouthY, zFace, lipSoft, 'skin_living');
+      }
+    }
+  }
+}
+
+function opt3PaintHairstyle(g, hairstyleId, hairFn, hairBase, hairHi, zFace) {
+  const ribbonCol = 0xb64638;
+  const brassCol = 0xd8ad56;
+
+  if (hairstyleId === 'clean_shaved') {
+    return;
+  }
+
+  // Shared clean crown dome & occipital back shell for non-mohawk styles
+  if (hairstyleId !== 'raider_mohawk') {
+    opt3FillBox(g, 6, 20, 6, 19, 24, 21, hairFn, 'hair_strand');
+    opt3FillBox(g, 7, 24, 7, 18, 26, 20, hairFn, 'hair_strand');
+    opt3FillBox(g, 6, 10, 6, 19, 21, 8, hairFn, 'hair_strand');
+    opt3FillBox(g, 7, 8, 6, 18, 10, 7, hairFn, 'hair_strand');
+  }
+
+  switch (hairstyleId) {
+    case 'short_crop':
+      opt3FillBox(g, 6, 19, 19, 15, 24, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 7, 24, 16, 16, 26, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 16, 20, 20, 19, 23, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 7, 18, 22, 9, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 12, 18, 22, 13, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 14, 8, 6, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 14, 8, 20, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 12, 15, 5, 15, 17, hairFn, 'hair_strand');
+      opt3FillBox(g, 20, 12, 15, 20, 15, 17, hairFn, 'hair_strand');
+      break;
+    case 'tousled_bangs':
+      opt3FillBox(g, 6, 19, 18, 19, 25, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 7, 25, 12, 18, 27, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 18, 21, 9, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 11, 18, 21, 14, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 16, 18, 21, 19, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 13, 8, 6, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 13, 8, 20, 22, 18, hairFn, 'hair_strand');
+      break;
+    case 'slick_back':
+      opt3FillBox(g, 6, 21, 7, 19, 25, 21, hairFn, 'hair_strand');
+      opt3FillBox(g, 7, 25, 7, 18, 26, 19, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 11, 5, 19, 22, 7, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 15, 7, 6, 22, 17, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 15, 7, 20, 22, 17, hairFn, 'hair_strand');
+      break;
+    case 'side_swept':
+      opt3FillBox(g, 6, 19, 18, 15, 24, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 18, 20, 12, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 17, 19, 19, 19, 23, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 10, 8, 6, 22, 19, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 13, 8, 20, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 7, 15, 6, 12, 19, hairFn, 'hair_strand');
+      break;
+    case 'high_ponytail':
+      opt3FillBox(g, 6, 20, 19, 19, 24, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 19, 20, 13, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 16, 19, 20, 19, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 11, 9, 6, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 11, 9, 20, 22, 18, hairFn, 'hair_strand');
+      // High silk ribbon + sweeping arched ponytail
+      opt3FillBox(g, 11, 20, 4, 14, 22, 6, ribbonCol, 'silk_trim');
+      opt3FillBox(g, 10, 16, 2, 15, 22, 5, hairFn, 'hair_strand');
+      opt3FillBox(g, 10, 9, 1, 15, 17, 4, hairFn, 'hair_strand');
+      opt3FillBox(g, 11, 4, 1, 14, 10, 3, hairFn, 'hair_strand');
+      break;
+    case 'twin_tails':
+      opt3FillBox(g, 6, 20, 19, 19, 24, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 19, 20, 12, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 14, 19, 20, 19, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 14, 9, 6, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 14, 9, 20, 22, 18, hairFn, 'hair_strand');
+      // Twin side silk ties + playful tails
+      opt3FillBox(g, 3, 18, 9, 5, 20, 11, ribbonCol, 'silk_trim');
+      opt3FillBox(g, 20, 18, 9, 22, 20, 11, ribbonCol, 'silk_trim');
+      opt3FillBox(g, 1, 8, 8, 4, 19, 12, hairFn, 'hair_strand');
+      opt3FillBox(g, 21, 8, 8, 24, 19, 12, hairFn, 'hair_strand');
+      opt3FillBox(g, 2, 4, 8, 4, 9, 11, hairFn, 'hair_strand');
+      opt3FillBox(g, 21, 4, 8, 23, 9, 11, hairFn, 'hair_strand');
+      break;
+    case 'braided_crown':
+      opt3FillBox(g, 6, 20, 19, 19, 23, 22, hairFn, 'hair_strand');
+      // Woven crown braid halo ring around upper cranium (smooth strand gradient, zero speckle)
+      opt3FillBox(g, 5, 23, 6, 20, 25, 22, (x, y, z) => ((y === 25) ? hairHi : hairFn(x, y, z)), 'hair_strand');
+      opt3FillBox(g, 11, 24, 22, 14, 25, 22, brassCol, 'brass_metal');
+      opt3FillBox(g, 5, 12, 8, 6, 22, 17, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 12, 8, 20, 22, 17, hairFn, 'hair_strand');
+      break;
+    case 'long_straight':
+      opt3FillBox(g, 6, 20, 19, 19, 24, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 19, 20, 12, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 14, 19, 20, 19, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 3, 7, 6, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 3, 7, 20, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 1, 5, 19, 12, 8, hairFn, 'hair_strand');
+      break;
+    case 'wavy_shoulder':
+      opt3FillBox(g, 6, 20, 19, 19, 24, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 19, 20, 13, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 16, 19, 20, 19, 21, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 4, 7, 8, 6, 21, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 7, 8, 21, 21, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 4, 5, 20, 12, 9, hairFn, 'hair_strand');
+      opt3FillBox(g, 4, 5, 13, 6, 9, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 5, 13, 21, 9, 18, hairFn, 'hair_strand');
+      break;
+    case 'bob_cut':
+      opt3FillBox(g, 6, 19, 19, 19, 23, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 8, 7, 6, 22, 19, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 8, 7, 20, 22, 19, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 7, 6, 19, 11, 8, hairFn, 'hair_strand');
+      break;
+    case 'raider_mohawk':
+      // Bold central crest from forehead to nape with clean shaved sides
+      opt3FillBox(g, 11, 20, 6, 14, 28, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 12, 27, 8, 13, 29, 21, hairFn, 'hair_strand');
+      opt3FillBox(g, 11, 9, 5, 14, 21, 7, hairFn, 'hair_strand');
+      opt3FillBox(g, 12, 6, 4, 13, 12, 6, hairFn, 'hair_strand');
+      break;
+    case 'wild_mane':
+      opt3FillBox(g, 5, 19, 18, 20, 26, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 25, 9, 19, 28, 21, hairFn, 'hair_strand');
+      opt3FillBox(g, 4, 7, 6, 6, 23, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 7, 6, 21, 23, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 3, 4, 20, 14, 7, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 18, 21, 8, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 17, 18, 21, 19, 19, 23, hairFn, 'hair_strand');
+      break;
+    case 'elven_cascades':
+      opt3FillBox(g, 6, 20, 18, 12, 24, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 14, 20, 18, 19, 24, 22, hairFn, 'hair_strand');
+      // Circlet fillet + sleek framing temple strands behind elf ears + long back cascade
+      opt3FillBox(g, 6, 21, 22, 19, 21, 22, brassCol, 'brass_metal');
+      opt3FillBox(g, 5, 4, 15, 6, 19, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 4, 15, 20, 19, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 1, 5, 19, 13, 7, hairFn, 'hair_strand');
+      break;
+    case 'dwarven_double_braid':
+      opt3FillBox(g, 6, 20, 18, 19, 24, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 4, 4, 13, 6, 20, 17, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 4, 13, 21, 20, 17, hairFn, 'hair_strand');
+      // Brass warrior braid clasps
+      opt3FillBox(g, 4, 6, 13, 6, 7, 17, brassCol, 'brass_metal');
+      opt3FillBox(g, 19, 6, 13, 21, 7, 17, brassCol, 'brass_metal');
+      opt3FillBox(g, 4, 12, 14, 6, 13, 17, brassCol, 'brass_metal');
+      opt3FillBox(g, 19, 12, 14, 21, 13, 17, brassCol, 'brass_metal');
+      break;
+    case 'samurai_topknot':
+      opt3FillBox(g, 6, 20, 8, 19, 24, 20, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 15, 8, 6, 22, 17, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 15, 8, 20, 22, 17, hairFn, 'hair_strand');
+      // Sculpted high topknot bun + brass kanzashi pin
+      opt3FillBox(g, 10, 25, 10, 15, 29, 15, hairFn, 'hair_strand');
+      opt3FillBox(g, 11, 25, 11, 14, 26, 14, ribbonCol, 'silk_trim');
+      opt3FillBox(g, 8, 27, 12, 17, 27, 13, brassCol, 'brass_metal');
+      break;
+    case 'half_up_ribbon':
+      opt3FillBox(g, 6, 19, 19, 13, 23, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 16, 19, 19, 19, 23, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 9, 8, 6, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 9, 8, 20, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 6, 15, 6, 11, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 6, 15, 20, 11, 18, hairFn, 'hair_strand');
+      // Ribbon tie + draped rear lock
+      opt3FillBox(g, 11, 13, 5, 14, 15, 6, ribbonCol, 'silk_trim');
+      opt3FillBox(g, 9, 4, 3, 16, 14, 6, hairFn, 'hair_strand');
+      opt3FillBox(g, 10, 2, 2, 15, 6, 5, hairFn, 'hair_strand');
+      break;
+    case 'textured_coils':
+      // Rounded voluminous coiled silhouette with vertical strand-band shading
+      for (let y = 17; y <= 28; y += 1) {
+        for (let z = 4; z <= 23; z += 1) {
+          for (let x = 3; x <= 22; x += 1) {
+            const dx = (x + 0.5 - 13.0) / 9.4;
+            const dy = (y - 21.5) / 6.8;
+            const dz = (z - 13.0) / 9.5;
+            if (dx * dx + dy * dy + dz * dz <= 1.0 && !(z >= 18 && y <= 20)) {
+              g.set(x, y, z, hairFn(x, y, z), 'hair_strand');
+            }
+          }
+        }
+      }
+      break;
+    case 'noble_curls':
+      opt3FillBox(g, 6, 19, 19, 12, 23, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 14, 19, 19, 19, 23, 23, hairFn, 'hair_strand');
+      // Sculpted tiered ringlets at temples & shoulder nape
+      opt3FillBox(g, 4, 11, 14, 6, 20, 19, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 11, 14, 21, 20, 19, hairFn, 'hair_strand');
+      opt3FillBox(g, 3, 6, 13, 6, 12, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 6, 13, 22, 12, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 6, 4, 4, 19, 13, 7, hairFn, 'hair_strand');
+      break;
+    case 'ranger_shag':
+    default:
+      opt3FillBox(g, 6, 19, 18, 14, 24, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 15, 19, 19, 19, 23, 22, hairFn, 'hair_strand');
+      opt3FillBox(g, 7, 18, 21, 9, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 16, 18, 21, 18, 19, 23, hairFn, 'hair_strand');
+      opt3FillBox(g, 5, 10, 7, 6, 22, 18, hairFn, 'hair_strand');
+      opt3FillBox(g, 19, 10, 7, 20, 22, 18, hairFn, 'hair_strand');
+      // Feathered wolf-tail nape
+      opt3FillBox(g, 7, 4, 4, 18, 11, 7, hairFn, 'hair_strand');
+      opt3FillBox(g, 9, 2, 3, 16, 5, 6, hairFn, 'hair_strand');
+      break;
+  }
+}
+
+function opt3PaintBeard(g, beardId, beardFn, skinHex, beardBase, zFace) {
+  if (!beardId || beardId === 'none') return;
+  const brassCol = 0xd8ad56;
+
+  if (beardId === 'light_stubble') {
+    const stubCol = opt3MixHex(skinHex, beardBase, 0.34);
+    opt3FillBox(g, 8, 5, zFace, 17, 6, zFace, stubCol, 'skin_living');
+    opt3FillBox(g, 9, 4, zFace - 1, 16, 4, zFace, stubCol, 'skin_living');
+    opt3FillBox(g, 10, 8, zFace, 15, 8, zFace, stubCol, 'skin_living');
+    opt3FillBox(g, 7, 6, zFace - 3, 7, 9, zFace - 1, stubCol, 'skin_living');
+    opt3FillBox(g, 18, 6, zFace - 3, 18, 9, zFace - 1, stubCol, 'skin_living');
+  } else if (beardId === 'trimmed_goatee') {
+    opt3FillBox(g, 10, 8, zFace + 1, 15, 8, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 10, 4, zFace + 1, 15, 6, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 11, 3, zFace, 14, 4, zFace + 1, beardFn, 'hair_strand');
+  } else if (beardId === 'short_full') {
+    opt3FillBox(g, 7, 5, zFace - 4, 18, 8, zFace + 1, (x, y, z) => {
+      if (z >= zFace && y === 7 && x >= 10 && x <= 15) return null; // mouth clearance!
+      return beardFn(x, y, z);
+    }, 'hair_strand');
+    opt3FillBox(g, 9, 3, zFace - 2, 16, 5, zFace + 1, beardFn, 'hair_strand');
+  } else if (beardId === 'ranger_beard') {
+    opt3FillBox(g, 6, 5, zFace - 5, 19, 9, zFace + 1, (x, y, z) => {
+      if (z >= zFace && y === 7 && x >= 11 && x <= 14) return null;
+      if (y === 9 && x >= 9 && x <= 16) return null;
+      return beardFn(x, y, z);
+    }, 'hair_strand');
+    opt3FillBox(g, 8, 2, zFace - 2, 17, 5, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 10, 1, zFace - 1, 15, 2, zFace + 1, beardFn, 'hair_strand');
+  } else if (beardId === 'dwarven_twin_braid') {
+    // Full sturdy mustache + twin braided hanging chin plaits with brass rings
+    opt3FillBox(g, 7, 5, zFace - 4, 18, 8, zFace + 1, (x, y, z) => {
+      if (z >= zFace && y === 7 && x >= 11 && x <= 14) return null;
+      return beardFn(x, y, z);
+    }, 'hair_strand');
+    opt3FillBox(g, 8, 0, zFace, 11, 5, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 14, 0, zFace, 17, 5, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 8, 2, zFace, 11, 2, zFace + 1, brassCol, 'brass_metal');
+    opt3FillBox(g, 14, 2, zFace, 17, 2, zFace + 1, brassCol, 'brass_metal');
+  } else if (beardId === 'imperial_mustache') {
+    opt3FillBox(g, 9, 8, zFace + 1, 16, 8, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 7, 9, zFace + 1, 9, 9, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 16, 9, zFace + 1, 18, 9, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 12, 5, zFace + 1, 13, 5, zFace + 1, beardFn, 'hair_strand');
+  } else if (beardId === 'sage_long') {
+    opt3FillBox(g, 7, 5, zFace - 4, 18, 8, zFace + 1, (x, y, z) => {
+      if (z >= zFace && y === 7 && x >= 11 && x <= 14) return null;
+      return beardFn(x, y, z);
+    }, 'hair_strand');
+    opt3FillBox(g, 9, 2, zFace - 1, 16, 5, zFace + 1, beardFn, 'hair_strand');
+    opt3FillBox(g, 10, 0, zFace, 15, 2, zFace + 1, beardFn, 'hair_strand');
+  }
+}
+
+/**
+ * Builds the canonical Prototype v7 Option-3 (1.25 cm / 16x20 skull, 4x3 soulful Option-B eyes)
+ * modular head VoxelCraftGrid from any combination of the 8 customization axes + 12 expressions + blink!
+ */
+export function buildOption3HeadGrid(spec = {}) {
+  const vs = OPTION3_VOXEL_PITCH_M;
+  const isM = String(spec.gender ?? 'male').toLowerCase() !== 'female';
+
+  const faceDef = opt3FindById(OPTION3_FACE_SHAPES_8, spec.faceShapeId || spec.facePresetId);
+  const hairDef = opt3FindById(OPTION3_HAIRSTYLES_20, spec.hairstyleId || (isM ? 'short_crop' : 'half_up_ribbon'));
+  const beardDef = opt3FindById(OPTION3_BEARDS_8, spec.beardId || 'none');
+  const browDef = opt3FindById(OPTION3_EYEBROWS_10, spec.eyebrowId || (isM ? 'heroic_straight' : 'balanced_arch'));
+  const eyeDef = opt3FindById(OPTION3_EYE_SHAPES_10, spec.eyeShapeId || 'heroic_almond');
+  const noseDef = opt3FindById(OPTION3_NOSES_8, spec.noseStyleId || 'balanced_straight');
+  const mouthDef = opt3FindById(OPTION3_MOUTHS_8, spec.mouthStyleId || 'neutral_natural');
+
+  const hairPal = getOption3HairColor(spec.hairColorId || spec.hairColorHex || (isM ? 'obsidian_black' : 'chestnut_warm'));
+  const irisPal = getOption3IrisColor(spec.irisColorId || spec.eyeIrisHex || (isM ? 'sapphire_blue' : 'warm_hazel'));
+  const lipPal = getOption3LipColor(spec.lipColorId || spec.lipColorHex || (isM ? 'natural_warm' : 'rose_petal'));
+
+  const expr = resolveOption3ExpressionPreset(spec.expressionId || 'neutral', {
+    blinkProgress: spec.blinkProgress ?? 0,
+  });
+
+  const skinHex = normalizeHexNumber(spec.skinToneHex, isM ? 0xe7b894 : 0xf0c5a4);
+  const skinShadeHex = normalizeHexNumber(spec.skinShadeHex, opt3ShadeHex(skinHex, 0.88));
+  const hairBase = normalizeHexNumber(spec.hairColorHex, normalizeHexNumber(hairPal.baseHex, 0x292322));
+  const hairHi = normalizeHexNumber(hairPal.highlightHex, opt3ShadeHex(hairBase, 1.55));
+  const browHex = normalizeHexNumber(spec.eyebrowColorHex, normalizeHexNumber(hairPal.browHex, 0x231d1c));
+  const beardBase = normalizeHexNumber(spec.beardColorHex, normalizeHexNumber(hairPal.beardHex, hairBase));
+  const beardHi = opt3MixHex(beardBase, hairHi, 0.65);
+
+  const blushRaw = opt3MixHex(skinHex, 0xe86e6c, clamp(expr.cheekBlushIntensity ?? 0.16, 0.04, 0.78) * 0.56);
+  const lidCol = opt3MixHex(skinShadeHex, skinHex, 0.35);
+  const lashCol = opt3MixHex(browHex, 0x161214, 0.58);
+
+  const g = new VoxelCraftGrid(26, 30, 28, {
+    voxelSizeMeters: vs,
+    materialKeys: [...OPTION3_MAT_KEYS],
+  });
+
+  const skinFn = (x, y, z) => opt3VoxTone(skinHex, x, y, z, 0.014);
+  const shadeFn = (x, y, z) => opt3VoxTone(skinShadeHex, x, y, z, 0.014);
+  const hairFn = (x, y, z) => opt3HairStrandColor(hairBase, hairHi, x, y, z, 26);
+  const beardFn = (x, y, z) => opt3HairStrandColor(beardBase, beardHi, x, y, z, 11);
+
+  const cx = 13.0;
+  const yBase = 4; // Chin starts at y = 4 -> skull spans y = 4..23 (20 vox = 25.0 cm!)
+  const zBack = 7;
+  const zFace = 22;
+
+  // 1. Sculpted 16x20 Option-3 Skull shaped cleanly by Face Shape preset
+  for (let ly = 0; ly <= 19; ly += 1) {
+    const y = yBase + ly;
+    let hw = 7.6 * faceDef.cheekScale;
+    if (ly === 0) hw = (isM ? 3.5 : 2.8) * faceDef.jawScale + faceDef.chinWidthBias;
+    else if (ly === 1) hw = (isM ? 4.8 : 4.0) * faceDef.jawScale + faceDef.chinWidthBias * 0.85;
+    else if (ly === 2) hw = (isM ? 5.8 : 5.0) * faceDef.jawScale + faceDef.chinWidthBias * 0.65;
+    else if (ly === 3) hw = (isM ? 6.5 : 5.8) * faceDef.jawScale + faceDef.chinWidthBias * 0.45;
+    else if (ly === 4) hw = (isM ? 7.0 : 6.5) * faceDef.jawScale + faceDef.chinWidthBias * 0.25;
+    else if (ly === 5) hw = (isM ? 7.4 : 7.0) * faceDef.cheekScale;
+    else if (ly === 17) hw = 7.2 * faceDef.crownScale;
+    else if (ly === 18) hw = 6.4 * faceDef.crownScale;
+    else if (ly === 19) hw = 5.0 * faceDef.crownScale;
+    hw = clamp(hw, 2.2, 8.6);
+
+    let zb = zBack;
+    let zf = zFace;
+    if (ly === 0) { zb = zBack + 5; zf = zFace - 2; }
+    else if (ly === 1) { zb = zBack + 3; zf = zFace - 1; }
+    else if (ly === 2) { zb = zBack + 2; zf = zFace; }
+    else if (ly === 3) { zb = zBack + 1; zf = zFace; }
+    else if (ly === 18) { zb = zBack + 1; zf = zFace - 1; }
+    else if (ly === 19) { zb = zBack + 3; zf = zFace - 3; }
+
+    const expVal = ly <= 5 ? faceDef.jawExp : 3.1;
+    for (let z = zb; z <= zf; z += 1) {
+      for (let x = 3; x <= 22; x += 1) {
+        const ax = Math.abs((x + 0.5) - cx);
+        const zc = (zb + zf) * 0.5;
+        const hz = (zf - zb) * 0.5 + 0.65;
+        const xNorm = ax / (hw + 0.15);
+        const zNorm = (z - zc) / hz;
+        if (Math.pow(xNorm, expVal) + Math.pow(Math.abs(zNorm), 3.1) <= 1.03) {
+          g.set(x, y, z, skinFn(x, y, z), 'skin_living');
+        }
+      }
+    }
+  }
+
+  // 2. Refined Tucked Ears (or sleek Elven tapered ears when faceShape == elven_tapered)
+  opt3FillBox(g, 5, 11, 13, 5, 15, 15, skinFn, 'skin_living');
+  opt3FillBox(g, 20, 11, 13, 20, 15, 15, skinFn, 'skin_living');
+  opt3FillBox(g, 5, 12, 14, 5, 14, 14, shadeFn, 'skin_living');
+  opt3FillBox(g, 20, 12, 14, 20, 14, 14, shadeFn, 'skin_living');
+  if (faceDef.elvenEars || spec.elvenEars) {
+    opt3FillBox(g, 3, 13, 12, 4, 15, 13, skinFn, 'skin_living');
+    opt3FillBox(g, 21, 13, 12, 22, 15, 13, skinFn, 'skin_living');
+    g.set(2, 15, 11, skinHex, 'skin_living');
+    g.set(23, 15, 11, skinHex, 'skin_living');
+  }
+
+  // 3. Option-B 4x3 Recessed Soulful Eyes (SAME-SIDE upper-left catchlight + live shutter blink!)
+  const gazeX = spec.gazeX ?? expr.gazeBiasX ?? 0;
+  const gazeY = spec.gazeY ?? expr.gazeBiasY ?? 0;
+  opt3PaintEye4x3(g, 7, 12, zFace, eyeDef, irisPal, expr, skinHex, lidCol, lashCol, gazeX, gazeY);
+  opt3PaintEye4x3(g, 15, 12, zFace, eyeDef, irisPal, expr, skinHex, lidCol, lashCol, gazeX, gazeY);
+
+  // 4. Expressive Sculpted Flush Eyebrows (10 presets + live expression pitch/offset)
+  const browRestY = isM ? 16 : 17;
+  opt3PaintEyebrowSide(g, -1, browDef, browRestY + (expr.browOffsetL || 0), expr.browTiltL || 0, zFace, browHex);
+  opt3PaintEyebrowSide(g, +1, browDef, browRestY + (expr.browOffsetR || 0), expr.browTiltR || 0, zFace, browHex);
+
+  // 5. Clean 90-deg Profile Nose (8 presets)
+  opt3PaintNose(g, noseDef.id, zFace, skinFn, shadeFn);
+
+  // 6. Subtle Cheek Blush + Articulated Mouth (8 base shapes + 12 lip colors + 12 live expressions)
+  opt3FillBox(g, 6, 10, zFace, 8, 11, zFace, blushRaw, 'skin_living');
+  opt3FillBox(g, 17, 10, zFace, 19, 11, zFace, blushRaw, 'skin_living');
+  opt3PaintMouth(g, mouthDef.id, expr, zFace, isM, skinHex, skinShadeHex, lipPal);
+
+  // 7. Beard / Mustache (8 presets, clear mouth window)
+  opt3PaintBeard(g, beardDef.id, beardFn, skinHex, beardBase, zFace);
+
+  // 8. Hairstyle (20 presets, smooth vertical strand shading, ZERO polka-dot noise)
+  opt3PaintHairstyle(g, hairDef.id, hairFn, hairBase, hairHi, zFace);
+
+  return {
+    grid: g,
+    pivot: [cx, yBase + 0.5, 14.2],
+    skullHeightM: 20 * vs,
+    facePitchM: vs,
+    faceGridDesc: '16x20 (1.25cm)',
+    resolved: Object.freeze({
+      faceStyle: OPTION3_FACE_STYLE_ID,
+      gender: isM ? 'male' : 'female',
+      faceShapeId: faceDef.id,
+      hairstyleId: hairDef.id,
+      beardId: beardDef.id,
+      hairColorId: hairPal.id,
+      eyebrowId: browDef.id,
+      eyeShapeId: eyeDef.id,
+      irisColorId: irisPal.id,
+      noseStyleId: noseDef.id,
+      mouthStyleId: mouthDef.id,
+      lipColorId: lipPal.id,
+      expressionId: expr.id,
+      effectiveShutterRows: expr.effectiveShutterRows,
+      catchlightOccluded: expr.catchlightOccluded,
+      orbitalSocketDepthVox: 1,
+    }),
   };
 }
