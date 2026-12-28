@@ -3373,8 +3373,8 @@ function laSubmergedPart2Spec(mod, span, forwardAtomic = false) {
 }
 
 export const PART2_BLUEPRINT_SPECS = Object.freeze({
-  c9_blp_twin_wagon_caravan_camp: laSubmergedPart2Spec(la15TwinWagonCaravanCamp, [131, 114, 123]),
-  c9_blp_steppe_felt_trade_camp: laSubmergedPart2Spec(la15SteppeFeltTradeCamp, [187, 130, 139]),
+  c9_blp_twin_wagon_caravan_camp: laSubmergedPart2Spec(la15TwinWagonCaravanCamp, [243, 152, 224], true),
+  c9_blp_steppe_felt_trade_camp: laSubmergedPart2Spec(la15SteppeFeltTradeCamp, [216, 146, 175], true),
   c9_blp_deepwell_outpost_stockade: laSubmergedPart2Spec(la16DeepwellOutpostStockade, [195, 180, 183], true),
   c9_blp_riverbank_amphibious_depot: laSubmergedPart2Spec(la16RiverbankAmphibiousDepot, [175, 176, 123]),
   c9_blp_renewed_stone_watchtower: la08Part2Spec(la08RenewedWatchtower, [142, 228, 136]),
