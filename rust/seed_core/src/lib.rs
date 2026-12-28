@@ -11,6 +11,7 @@ pub mod chemistry;
 pub mod clock;
 pub mod combat;
 pub mod combat_tactics;
+pub mod crafting_and_enchanting;
 pub mod cvox;
 pub mod dormant_region;
 pub mod ecology_ai;
