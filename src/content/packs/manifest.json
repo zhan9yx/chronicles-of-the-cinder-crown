@@ -6168,6 +6168,190 @@
         "drow_underdark_clans"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_adventurer_guild_warroom_and_care_props",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/adventurer_guild_warroom_and_care_props/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_alpine_cinder_and_steppe_rare_flora",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./flora/alpine_cinder_and_steppe_rare_flora/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "commonwealth_copperanvil",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_alpine_rope_bridges_and_canyon_lifts",
+      "domain": "settlement_layouts",
+      "packVersion": "1.0.0",
+      "modulePath": "./settlement_layouts/alpine_rope_bridges_and_canyon_lifts/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_ancient_dungeon_trophies_and_boss_relics",
+      "domain": "relics_artifacts",
+      "packVersion": "1.0.0",
+      "modulePath": "./relics_artifacts/ancient_dungeon_trophies_and_boss_relics/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase"
+      ],
+      "polityIds": [
+        "cinder_abyss_cult",
+        "concord_emerald_bough",
+        "deepwell_delvers",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_capital_museum_exhibits_and_curiosities",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/capital_museum_exhibits_and_curiosities/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_coastal_lighthouses_and_harbor_cranes",
+      "domain": "maritime",
+      "packVersion": "1.0.0",
+      "modulePath": "./maritime/coastal_lighthouses_and_harbor_cranes/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_deepwell_and_frontier_exotic_mounts",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/deepwell_and_frontier_exotic_mounts/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "commonwealth_copperanvil",
+        "drow_underdark_clans",
+        "rivervale_confederacy"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_delve_wardens_and_sanctum_bosses",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/delve_wardens_and_sanctum_bosses/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "drow_underdark_clans",
+        "kingdom_greyharbor_south",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_monumental_coral_reefs_and_kelp_groves",
+      "domain": "flora",
+      "packVersion": "1.0.0",
+      "modulePath": "./flora/monumental_coral_reefs_and_kelp_groves/index.js",
+      "baseClassesUsed": [
+        "BiomeAndLandformBase"
+      ],
+      "polityIds": [
+        "deepwell_delvers",
+        "kingdom_greyharbor_south"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_countryside_granaries_and_dairies",
+      "domain": "buildings_rural",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_rural/regional_countryside_granaries_and_dairies/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_regional_outlaws_raiders_and_bounty_captains",
+      "domain": "fauna",
+      "packVersion": "1.0.0",
+      "modulePath": "./fauna/regional_outlaws_raiders_and_bounty_captains/index.js",
+      "baseClassesUsed": [
+        "ArticulatedCreatureSculptBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "concord_emerald_bough",
+        "kingdom_greyharbor_south",
+        "kingdom_morningstar",
+        "marches_ironthorn",
+        "sunspire_sultanate"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_underdark_inns_forges_and_shrines",
+      "domain": "subterranean",
+      "packVersion": "1.0.0",
+      "modulePath": "./subterranean/underdark_inns_forges_and_shrines/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "cinder_abyss",
+        "commonwealth_copperanvil",
+        "deepwell_delvers",
+        "drow_underdark_clans"
+      ],
+      "enabled": true
     }
   ]
 }
