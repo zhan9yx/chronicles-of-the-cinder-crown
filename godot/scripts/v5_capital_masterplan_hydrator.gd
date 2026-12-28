@@ -31,6 +31,8 @@ const LightingFrame = preload("res://scripts/seed_lighting_frame.gd")
 const PlazaRuntime = preload("res://scripts/v5_plaza_runtime.gd")
 const AtmosphereWeatherV2Script = preload("res://scripts/seed_atmosphere_weather_v2.gd")
 const HorizonScript = preload("res://scripts/horizon.gd")
+const InteriorMaterialBindingScript = preload("res://scripts/seed_interior_material_binding.gd")
+const GrandFlagshipHalls = preload("res://scripts/seed_grand_flagship_halls.gd")
 
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
@@ -113,6 +115,7 @@ var enable_prop_instancing: bool = DEFAULT_PROP_INSTANCING_ENABLED
 var _asset_hydrator: RefCounted = null
 var _surface_loader: RefCounted = null
 var _facade_binding: RefCounted = null
+var _interior_binding: RefCounted = null
 var _terrain_shader: Shader = null
 var _surface_materials: Dictionary = {}
 var _water_material: Material = null
@@ -157,6 +160,12 @@ func _ensure_material_loaders() -> Dictionary:
 		if not ok_fb:
 			errors.append("facade_binding_load_strict_failed:%s" % str(fb.get("last_error")))
 		_facade_binding = fb
+	if _interior_binding == null:
+		var ib: RefCounted = InteriorMaterialBindingScript.new()
+		var ok_ib: bool = bool(ib.call("load_strict"))
+		if not ok_ib:
+			errors.append("interior_binding_load_strict_failed:%s" % str(ib.get("last_error")))
+		_interior_binding = ib
 	if _terrain_shader == null:
 		_terrain_shader = ResourceLoader.load(TERRAIN_SHADER_PATH) as Shader
 		if _terrain_shader == null:
@@ -170,6 +179,7 @@ func _ensure_material_loaders() -> Dictionary:
 		"errors": errors,
 		"surface_layers": int(_surface_loader.get("layer_count")) if _surface_loader != null else 0,
 		"facade_layers": int(_facade_binding.get("layer_count")) if _facade_binding != null else 0,
+		"interior_layers": int(_interior_binding.get("layer_count")) if _interior_binding != null else 0,
 	}
 
 
@@ -413,6 +423,36 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 			"material": festoon_lantern_mat,
 		})
 
+	# 8c. WP-BLD-4: Tier-3 Seamless Open-Entry Grand Flagship Halls (2 iconic halls per capital)
+	var flagship_halls_summary: Dictionary = {
+		"ok": true,
+		"city_id": city_id,
+		"hall_count": 0,
+		"halls": [],
+		"total_shell_draw_calls": 0,
+		"total_triangles": 0,
+		"hydrated_furnishings": 0,
+		"missing_glbs": [],
+		"missing_glb_count": 0,
+		"interior_pbr_layers": 0,
+		"interior_pbr_strict_verified": false,
+		"errors": [],
+	}
+	if bool(options.get("with_flagship_halls", true)):
+		flagship_halls_summary = GrandFlagshipHalls.hydrate_capital_flagship_halls(
+			masterplan,
+			root_node,
+			_interior_binding,
+			_asset_hydrator,
+			{
+				"with_collision": with_collision,
+				"with_lighting": with_lighting,
+				"with_sunbeams": bool(options.get("with_sunbeams", true)),
+			}
+		)
+		for fh_err: Variant in (flagship_halls_summary.get("errors", []) as Array):
+			errors.append(str(fh_err))
+
 	# 9. Bounded warm street-lantern, brazier, beacon & shopfront accent lights synced to SeedLightingFrame
 	var fixture_stats: Dictionary = {"count": 0, "shadow_casters": 0, "streetlamp_lights": 0, "beacon_brazier_lights": 0, "shopfront_lights": 0}
 	if with_lighting and with_fixture_lights:
@@ -467,6 +507,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		missing_glbs.append(str(m))
 	for m: Variant in (prop_stats.get("missing", []) as Array):
 		missing_glbs.append(str(m))
+	for m: Variant in (flagship_halls_summary.get("missing_glbs", []) as Array):
+		missing_glbs.append(str(m))
 
 	var all_ok: bool = (
 		errors.is_empty()
@@ -498,6 +540,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"missing_glb_count": missing_glbs.size(),
 		"surface_array_layers": int(loader_res.get("surface_layers", 0)),
 		"facade_array_layers": int(loader_res.get("facade_layers", 0)),
+		"interior_array_layers": int(loader_res.get("interior_layers", 0)),
+		"grand_flagship_halls": flagship_halls_summary,
 		"terrace_slabs": terrace_count,
 		"water_planes": water_count,
 		"road_meshes": int(road_stats.get("road_meshes", 0)),
@@ -538,6 +582,7 @@ func get_last_report() -> Dictionary:
 static func teardown_scene(scene_root: Node3D) -> void:
 	if scene_root == null or not is_instance_valid(scene_root):
 		return
+	GrandFlagshipHalls.teardown_flagship_halls(scene_root)
 	var h_node: Node = scene_root.get_node_or_null("MasterplanHorizon")
 	if h_node != null and is_instance_valid(h_node):
 		if h_node.has_method("detach_from_world"):
@@ -582,6 +627,11 @@ func cleanup() -> void:
 		_facade_binding.set("facade_normal_array", null)
 		_facade_binding.set("facade_ormh_array", null)
 		_facade_binding = null
+	if _interior_binding != null:
+		_interior_binding.set("interior_albedo_array", null)
+		_interior_binding.set("interior_normal_array", null)
+		_interior_binding.set("interior_ormh_array", null)
+		_interior_binding = null
 	_terrain_shader = null
 	_last_report = {}
 
