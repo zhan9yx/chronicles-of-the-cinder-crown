@@ -94,6 +94,7 @@ var _packed_scene_cache: Dictionary = {}
 var _atlas_bundle_cache: Dictionary = {}
 var _sibling_texture_cache: Dictionary = {}
 var _static_material_cache: Dictionary = {}
+var _trimesh_collider_cache: Dictionary = {} # "glb_path|sx,sy,sz" -> ConcavePolygonShape3D
 var _visual_loads: Dictionary = {} # path -> _VisualPrepTask or null (ResourceLoader threaded)
 var _prepared_visuals: Dictionary = {}
 var _voxel_shader: Shader = null
@@ -492,6 +493,7 @@ func clear_cache() -> void:
 	_atlas_bundle_cache.clear()
 	_sibling_texture_cache.clear()
 	_static_material_cache.clear()
+	_trimesh_collider_cache.clear()
 	_voxel_shader = null
 	_voxel_cutout_shader = null
 	_voxel_translucent_shader = null
@@ -723,12 +725,23 @@ func hydrate_asset(
 	)
 	asset_root.set_meta("material_summary", material_summary)
 
+	var interior_tier_info: Dictionary = classify_building_interior_tier(clean_id, meta, opts)
+	asset_root.set_meta("interior_tier", str(interior_tier_info.get("tier", "non_building")))
+	asset_root.set_meta("interior_room_archetype", str(interior_tier_info.get("room_archetype", "")))
+
 	var want_collision: bool = bool(opts.get("collision", true)) and not as_creature and not bool(opts.get("dynamic_body", false))
 	var collision_body: StaticBody3D = null
+	var collision_mode: String = "none"
 	if want_collision:
-		collision_body = _build_collision_body(meta, bounds)
+		collision_body = _build_collision_body(meta, bounds, visual_node, lod_nodes, interior_tier_info, opts, glb_path)
 		if collision_body != null:
+			collision_mode = str(collision_body.get_meta("collision_mode", "box_list"))
 			asset_root.add_child(collision_body)
+	asset_root.set_meta("collision_mode", collision_mode)
+
+	var door_portals: Array = _extract_door_portals(clean_id, meta, opts, xform, bounds, interior_tier_info)
+	if not door_portals.is_empty():
+		asset_root.set_meta("door_portals", door_portals)
 
 	var fluid_containers: Array = _extract_fluid_containers(clean_id, meta, opts, xform, bounds)
 	var fluid_sources: Array = _extract_fluid_sources(clean_id, meta, opts, xform)
@@ -763,6 +776,9 @@ func hydrate_asset(
 		"node": asset_root,
 		"meta": meta.duplicate(true),
 		"bounds": bounds,
+		"interior_tier": interior_tier_info,
+		"collision_mode": collision_mode,
+		"door_portals": door_portals,
 		"fluid_containers": fluid_containers,
 		"fluid_sources": fluid_sources,
 		"hydro_rotors": hydro_rotors,
@@ -2749,10 +2765,308 @@ func _attach_option_b_eye_sockets(
 	return eye_sm
 
 
-func _build_collision_body(meta: Dictionary, bounds: AABB) -> StaticBody3D:
+const TIER1_OPEN_WORD_TOKENS: Array[String] = [
+	"pavilion",
+	"arcade",
+	"stall",
+	"stalls",
+	"bazaar",
+	"bzr",
+	"canopy",
+	"awning",
+	"gazebo",
+	"pergola",
+	"arbor",
+	"portico",
+	"cloister",
+	"gatehouse",
+	"tollgate",
+	"barbican",
+	"gate",
+	"bridge",
+	"brg",
+	"causeway",
+	"jetty",
+	"pier",
+	"dock",
+	"quay",
+	"slipway",
+	"boathouse",
+	"drydock",
+	"shipyard",
+	"bandstand",
+	"wayshrine",
+	"ruin",
+	"ruins",
+	"observatory",
+	"belfry",
+	"corral",
+	"ring",
+	"shed",
+	"barricade",
+	"arch",
+]
+
+const TIER2_ENCLOSED_WORD_TOKENS: Array[String] = [
+	"tavern",
+	"inn",
+	"alehall",
+	"teahouse",
+	"meadery",
+	"lodge",
+	"guild",
+	"smithy",
+	"forge",
+	"foundry",
+	"workshop",
+	"bakery",
+	"apothecary",
+	"alchemist",
+	"bookshop",
+	"shop",
+	"shophouse",
+	"house",
+	"office",
+	"cottage",
+	"fishercot",
+	"manor",
+	"villa",
+	"chancery",
+	"chapel",
+	"cathedral",
+	"abbey",
+	"sanctum",
+	"temple",
+	"barracks",
+	"guardhouse",
+	"granary",
+	"warehouse",
+	"bathhouse",
+	"library",
+	"archive",
+	"hall",
+	"keep",
+	"tower",
+	"cider",
+	"yurt",
+	"hut",
+]
+
+
+static func _split_id_words(clean_id: String) -> Dictionary:
+	var words: Dictionary = {}
+	for tok: String in clean_id.split("_", false):
+		words[tok] = true
+	return words
+
+
+## Classify a catalog building/complex into Hybrid 3-Tier architecture:
+##   - tier1_seamless: open/semi-open walkable structures (stalls, pavilions, arcades,
+##     gatehouses, bridges, docks, open ruins/shrines) -> hollow/trimesh walkable collision.
+##   - tier2_instanced_cell: enclosed buildings (taverns, shops, smithies, guild halls,
+##     cottages, temples, keeps) -> exterior shell + DoorPortal -> < 80ms offset interior cell.
+##   - tier3_modular_landmark: explicitly tagged signature modular mega-interiors.
+static func classify_building_interior_tier(
+	entry_id: String,
+	meta: Dictionary = {},
+	opts: Dictionary = {}
+) -> Dictionary:
+	var clean_id: String = entry_id.strip_edges().to_lower()
+	var words: Dictionary = _split_id_words(clean_id)
+	var cat: String = str(opts.get("category", meta.get("category", ""))).strip_edges().to_lower()
+	var is_building: bool = (cat in ["building", "complex"]) or bool(opts.get("walkable_open_structure", false)) or opts.has("interior_tier") or meta.has("interiorTier") or meta.has("interior_tier")
+	if not is_building:
+		for prefix: String in ["bld_", "inn_", "bzr_", "brg_", "civ_", "tpl_", "dwl_", "fort_", "bdr_", "bnd_", "exp_", "agr_", "art_", "wrk_", "frm_", "trn_"]:
+			if clean_id.begins_with(prefix):
+				is_building = true
+				break
+
+	if not is_building:
+		return {
+			"tier": "non_building",
+			"open_structure": false,
+			"needs_hollow_collider": false,
+			"room_archetype": "",
+			"single_box_collider": false,
+			"reason": "non_building_category",
+		}
+
+	var colliders_raw: Variant = meta.get("colliders", null)
+	var col_count: int = (colliders_raw as Array).size() if (colliders_raw is Array) else 0
+	var single_box: bool = col_count <= 1
+	var blocking_walkthrough_box: bool = _has_walkthrough_blocking_collider(meta, colliders_raw)
+
+	var explicit_tier: String = str(opts.get("interior_tier", meta.get("interiorTier", meta.get("interior_tier", "")))).strip_edges().to_lower()
+	if bool(opts.get("walkable_open_structure", false)):
+		explicit_tier = "tier1_seamless"
+	if explicit_tier in ["seamless", "tier1", "tier1_seamless", "open"]:
+		return {
+			"tier": "tier1_seamless",
+			"open_structure": true,
+			"needs_hollow_collider": true,
+			"room_archetype": "",
+			"single_box_collider": single_box,
+			"reason": "explicit_tier1_override",
+		}
+	if explicit_tier in ["instanced_cell", "tier2", "tier2_instanced_cell", "enclosed"]:
+		return {
+			"tier": "tier2_instanced_cell",
+			"open_structure": false,
+			"needs_hollow_collider": false,
+			"room_archetype": _infer_interior_room_archetype(clean_id, meta, opts),
+			"single_box_collider": single_box,
+			"reason": "explicit_tier2_override",
+		}
+	if explicit_tier in ["modular_landmark", "tier3", "tier3_modular_landmark"]:
+		return {
+			"tier": "tier3_modular_landmark",
+			"open_structure": true,
+			"needs_hollow_collider": false,
+			"room_archetype": _infer_interior_room_archetype(clean_id, meta, opts),
+			"single_box_collider": single_box,
+			"reason": "explicit_tier3_override",
+		}
+
+	var open_hit: String = ""
+	for tok: String in TIER1_OPEN_WORD_TOKENS:
+		if words.has(tok):
+			open_hit = tok
+			break
+
+	var enclosed_hit: String = ""
+	for etok: String in TIER2_ENCLOSED_WORD_TOKENS:
+		if words.has(etok):
+			enclosed_hit = etok
+			break
+
+	# Suffix/structural noun wins for compound names like "coral_arcade_customs_house" (enclosed house)
+	# vs "morningstar_covered_arcade_market" / "roadside_wayfarer_pavilion" / "ironthorn_pass_gatehouse_arch" (open).
+	var parts: PackedStringArray = clean_id.split("_", false)
+	var tail_word: String = parts[parts.size() - 1] if parts.size() > 0 else ""
+	var is_tail_enclosed: bool = tail_word in ["house", "tavern", "inn", "shop", "shophouse", "office", "chapel", "cathedral", "cottage", "fishercot", "manor", "villa", "hall", "smithy", "forge", "bakery", "apothecary", "library", "keep", "barracks", "lodge", "yurt", "hut"]
+	var is_tail_open: bool = tail_word in ["pavilion", "arcade", "stall", "stalls", "canopy", "gazebo", "pergola", "arbor", "gatehouse", "tollgate", "gate", "arch", "bridge", "causeway", "jetty", "pier", "dock", "quay", "boathouse", "shipyard", "ruin", "ruins", "corral", "ring", "shed", "barricade", "belfry", "wayshrine", "cloister", "market"]
+	var is_open_structure: bool = false
+	if is_tail_open or clean_id.begins_with("bzr_") or clean_id.begins_with("brg_"):
+		is_open_structure = not is_tail_enclosed
+	elif not open_hit.is_empty() and enclosed_hit.is_empty():
+		is_open_structure = true
+
+	if is_open_structure:
+		return {
+			"tier": "tier1_seamless",
+			"open_structure": true,
+			"needs_hollow_collider": single_box or blocking_walkthrough_box or bool(opts.get("force_trimesh_collider", false)),
+			"room_archetype": "",
+			"single_box_collider": single_box,
+			"reason": "open_structure_token:" + (open_hit if not open_hit.is_empty() else tail_word),
+		}
+
+	return {
+		"tier": "tier2_instanced_cell",
+		"open_structure": false,
+		"needs_hollow_collider": false,
+		"room_archetype": _infer_interior_room_archetype(clean_id, meta, opts),
+		"single_box_collider": single_box,
+		"reason": "enclosed_building:" + (enclosed_hit if not enclosed_hit.is_empty() else "default_enclosed"),
+	}
+
+
+static func _has_walkthrough_blocking_collider(meta: Dictionary, colliders_raw: Variant) -> bool:
+	if not (colliders_raw is Array):
+		return true
+	var cols: Array = colliders_raw as Array
+	if cols.size() <= 1:
+		return true
+	var b_dict: Dictionary = meta.get("bounds", {}) as Dictionary if (meta.get("bounds", null) is Dictionary) else {}
+	var sz_dict: Dictionary = b_dict.get("size", {}) as Dictionary if (b_dict.get("size", null) is Dictionary) else {}
+	var total_area: float = maxf(0.1, float(sz_dict.get("x", 6.0)) * float(sz_dict.get("z", 6.0)))
+	for c_raw: Variant in cols:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var cb: Dictionary = c.get("bounds", c) as Dictionary if (c.get("bounds", null) is Dictionary) else c
+		if cb.has("min") and cb.has("max"):
+			var mn: Vector3 = _parse_vec3_static(cb["min"], Vector3.ZERO)
+			var mx: Vector3 = _parse_vec3_static(cb["max"], Vector3.ZERO)
+			var area: float = maxf(0.0, mx.x - mn.x) * maxf(0.0, mx.z - mn.z)
+			if area >= total_area * 0.50 and mn.y <= 0.60 and mx.y >= 1.80:
+				return true
+	return false
+
+
+static func _parse_vec3_static(raw: Variant, fallback: Vector3) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array:
+		var arr: Array = raw as Array
+		if arr.size() >= 3:
+			return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+	elif raw is Dictionary:
+		var d: Dictionary = raw as Dictionary
+		return Vector3(float(d.get("x", fallback.x)), float(d.get("y", fallback.y)), float(d.get("z", fallback.z)))
+	return fallback
+
+
+static func _infer_interior_room_archetype(clean_id: String, meta: Dictionary, opts: Dictionary) -> String:
+	var explicit: String = str(opts.get("room_archetype", meta.get("roomArchetype", meta.get("room_archetype", "")))).strip_edges().to_lower()
+	if not explicit.is_empty():
+		return explicit
+	if clean_id.contains("tavern") or clean_id.contains("inn") or clean_id.contains("alehall") or clean_id.contains("teahouse") or clean_id.contains("meadery") or clean_id.contains("lodge"):
+		return "tavern_inn"
+	if clean_id.contains("smithy") or clean_id.contains("forge") or clean_id.contains("foundry") or clean_id.contains("anvil") or clean_id.contains("kiln") or clean_id.contains("workshop") or clean_id.begins_with("art_") or clean_id.begins_with("wrk_"):
+		return "blacksmith_forge"
+	if clean_id.contains("guild") or clean_id.contains("council") or clean_id.contains("bounty") or clean_id.contains("auction"):
+		return "guild_hall"
+	if clean_id.contains("apothecary") or clean_id.contains("alchem") or clean_id.contains("herb"):
+		return "alchemist_apothecary"
+	if clean_id.contains("library") or clean_id.contains("archive") or clean_id.contains("study") or clean_id.contains("scriptorium"):
+		return "library_study"
+	if clean_id.contains("bakery") or clean_id.contains("kitchen") or clean_id.contains("mill") or clean_id.contains("cider"):
+		return "kitchen_bakery"
+	if clean_id.contains("temple") or clean_id.contains("chapel") or clean_id.contains("cathedral") or clean_id.contains("abbey") or clean_id.contains("sanctum") or clean_id.contains("shrine") or clean_id.begins_with("tpl_"):
+		return "temple_shrine"
+	if clean_id.contains("manor") or clean_id.contains("chancery") or clean_id.contains("noble") or clean_id.contains("villa") or clean_id.contains("palace") or clean_id.contains("keep"):
+		return "noble_hall"
+	if clean_id.contains("barracks") or clean_id.contains("guardhouse") or clean_id.contains("garrison") or clean_id.contains("watchpost"):
+		return "guardhouse_barracks"
+	if clean_id.contains("customs") or clean_id.contains("harbormaster") or clean_id.contains("weigh_house") or clean_id.contains("lighthouse"):
+		return "harbor_customs_dock"
+	if clean_id.contains("bathhouse") or clean_id.contains("hotspring") or clean_id.contains("spa"):
+		return "bathhouse_courtyard"
+	if clean_id.contains("warehouse") or clean_id.contains("granary") or clean_id.contains("cellar") or clean_id.contains("stable") or clean_id.contains("barn"):
+		return "warehouse_cellar"
+	if clean_id.contains("cottage") or clean_id.contains("fishercot") or clean_id.contains("house") or clean_id.contains("rowhouse") or clean_id.contains("home") or clean_id.begins_with("dwl_"):
+		return "peasant_home"
+	return "shop_market_interior"
+
+
+func _build_collision_body(
+	meta: Dictionary,
+	bounds: AABB,
+	visual_node: Node3D = null,
+	lod_nodes: Dictionary = {},
+	interior_tier_info: Dictionary = {},
+	opts: Dictionary = {},
+	glb_path: String = ""
+) -> StaticBody3D:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = "HydratedCollision"
 	var added: int = 0
+
+	var want_hollow: bool = bool(opts.get("walkable_open_structure", false)) or (
+		bool(opts.get("auto_tier1_walkable_collider", true))
+		and str(interior_tier_info.get("tier", "")) == "tier1_seamless"
+		and bool(interior_tier_info.get("needs_hollow_collider", false))
+	)
+	if want_hollow:
+		var tri_added: int = _add_trimesh_walkable_colliders(body, visual_node, lod_nodes, glb_path)
+		if tri_added > 0:
+			body.set_meta("collision_mode", "tier1_hollow_trimesh")
+			return body
+		var frame_added: int = _add_hollow_open_frame_colliders(body, bounds)
+		if frame_added > 0:
+			body.set_meta("collision_mode", "tier1_hollow_frame")
+			return body
 
 	var colliders_raw: Variant = meta.get("colliders", null)
 	if colliders_raw is Array and not (colliders_raw as Array).is_empty():
@@ -2765,6 +3079,8 @@ func _build_collision_body(meta: Dictionary, bounds: AABB) -> StaticBody3D:
 			if col_shape != null:
 				body.add_child(col_shape)
 				added += 1
+		if added > 0:
+			body.set_meta("collision_mode", "box_list")
 
 	if added == 0 and bounds.size.length_squared() > 1e-6:
 		var col: CollisionShape3D = CollisionShape3D.new()
@@ -2779,6 +3095,7 @@ func _build_collision_body(meta: Dictionary, bounds: AABB) -> StaticBody3D:
 		col.position = bounds.get_center()
 		body.add_child(col)
 		added += 1
+		body.set_meta("collision_mode", "bounds_box")
 
 	if added == 0:
 		body.free()
@@ -2786,10 +3103,347 @@ func _build_collision_body(meta: Dictionary, bounds: AABB) -> StaticBody3D:
 	return body
 
 
+func _add_trimesh_walkable_colliders(
+	body: StaticBody3D,
+	visual_node: Node3D,
+	lod_nodes: Dictionary,
+	glb_path: String
+) -> int:
+	if visual_node == null or not is_instance_valid(visual_node):
+		return 0
+
+	var vscale: Vector3 = visual_node.scale
+	var cache_key: String = ""
+	if not glb_path.is_empty():
+		cache_key = "%s|%.4f,%.4f,%.4f" % [glb_path, vscale.x, vscale.y, vscale.z]
+		if _trimesh_collider_cache.has(cache_key):
+			var cached_entries: Array = _trimesh_collider_cache[cache_key] as Array
+			var c_added: int = 0
+			var c_tris: int = 0
+			for ci: int in range(cached_entries.size()):
+				var entry: Dictionary = cached_entries[ci] as Dictionary
+				var shp: ConcavePolygonShape3D = entry.get("shape", null) as ConcavePolygonShape3D
+				if shp != null:
+					var cached_col := CollisionShape3D.new()
+					cached_col.name = "WalkableTrimeshCollider_%d" % ci
+					cached_col.shape = shp
+					cached_col.transform = entry.get("xform", Transform3D.IDENTITY) as Transform3D
+					body.add_child(cached_col)
+					c_added += 1
+					c_tris += int(entry.get("tris", 0))
+			if c_added > 0:
+				body.set_meta("collision_triangle_count", c_tris)
+				return c_added
+
+	# Prefer LOD2 (~2k-4k tris, ultra-fast C++ trimesh BVH), fallback LOD1 -> LOD0 -> whole tree.
+	var target_roots: Array[Node] = []
+	for pref_lod: int in [2, 1, 0]:
+		var arr: Variant = lod_nodes.get(pref_lod, [])
+		if arr is Array and not (arr as Array).is_empty():
+			for n_raw: Variant in (arr as Array):
+				if n_raw is Node:
+					target_roots.append(n_raw as Node)
+			break
+	if target_roots.is_empty():
+		target_roots.append(visual_node)
+
+	var built_entries: Array[Dictionary] = []
+	for tr: Node in target_roots:
+		var rel_xf: Transform3D = _compute_relative_xform_to(tr, visual_node)
+		var root_xf: Transform3D = Transform3D(visual_node.transform.basis, visual_node.transform.origin) * rel_xf
+		_collect_trimesh_shapes_recursive(tr, root_xf, built_entries)
+
+	if built_entries.is_empty():
+		return 0
+
+	if not cache_key.is_empty():
+		_trimesh_collider_cache[cache_key] = built_entries
+
+	var added_shapes: int = 0
+	var total_tris: int = 0
+	for bi: int in range(built_entries.size()):
+		var entry: Dictionary = built_entries[bi]
+		var shp: ConcavePolygonShape3D = entry.get("shape", null) as ConcavePolygonShape3D
+		if shp == null:
+			continue
+		var col := CollisionShape3D.new()
+		col.name = "WalkableTrimeshCollider_%d" % bi
+		col.shape = shp
+		col.transform = entry.get("xform", Transform3D.IDENTITY) as Transform3D
+		body.add_child(col)
+		added_shapes += 1
+		total_tris += int(entry.get("tris", 0))
+	body.set_meta("collision_triangle_count", total_tris)
+	return added_shapes
+
+
+func _compute_relative_xform_to(node: Node, stop_ancestor: Node) -> Transform3D:
+	var acc := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != stop_ancestor:
+		if cur is Node3D:
+			acc = (cur as Node3D).transform * acc
+		cur = cur.get_parent()
+	return acc
+
+
+func _collect_trimesh_shapes_recursive(node: Node, acc_xform: Transform3D, out_entries: Array[Dictionary]) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var tri_shape: ConcavePolygonShape3D = mi.mesh.create_trimesh_shape()
+			if tri_shape != null:
+				var fcount: int = tri_shape.get_faces().size()
+				if fcount >= 9:
+					tri_shape.backface_collision = false
+					out_entries.append({
+						"shape": tri_shape,
+						"xform": acc_xform,
+						"tris": fcount / 3,
+					})
+	for child: Node in node.get_children():
+		var child_xf: Transform3D = acc_xform
+		if child is Node3D:
+			child_xf = acc_xform * (child as Node3D).transform
+		_collect_trimesh_shapes_recursive(child, child_xf, out_entries)
+
+
+func _add_hollow_open_frame_colliders(body: StaticBody3D, bounds: AABB) -> int:
+	if bounds.size.length_squared() <= 1e-6:
+		return 0
+	var bmin: Vector3 = bounds.position
+	var bmax: Vector3 = bounds.end
+	var bw: float = maxf(bounds.size.x, 1.2)
+	var bh: float = maxf(bounds.size.y, 2.8)
+	var bd: float = maxf(bounds.size.z, 1.2)
+	var floor_h: float = minf(0.24, bh * 0.10)
+	var roof_y0: float = maxf(bmin.y + 2.45, bmax.y - minf(0.75, bh * 0.22))
+	var roof_h: float = maxf(0.20, bmax.y - roof_y0)
+	var pillar_w: float = clampf(minf(bw, bd) * 0.08, 0.24, 0.45)
+	var pillar_h: float = maxf(0.50, roof_y0 - (bmin.y + floor_h))
+	var added: int = 0
+
+	# Walkable floor slab
+	var floor_col := CollisionShape3D.new()
+	floor_col.name = "HollowFloorSlab"
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(bw, floor_h, bd)
+	floor_col.shape = floor_box
+	floor_col.position = Vector3((bmin.x + bmax.x) * 0.5, bmin.y + floor_h * 0.5, (bmin.z + bmax.z) * 0.5)
+	body.add_child(floor_col)
+	added += 1
+
+	# Overhead canopy / roof slab (leaves >= 2.2m walkthrough clearance underneath)
+	var roof_col := CollisionShape3D.new()
+	roof_col.name = "HollowRoofSlab"
+	var roof_box := BoxShape3D.new()
+	roof_box.size = Vector3(bw, roof_h, bd)
+	roof_col.shape = roof_box
+	roof_col.position = Vector3((bmin.x + bmax.x) * 0.5, roof_y0 + roof_h * 0.5, (bmin.z + bmax.z) * 0.5)
+	body.add_child(roof_col)
+	added += 1
+
+	# 4 slim corner support pillars leaving center walk-through unobstructed
+	var px: float = maxf(0.35, bw * 0.5 - pillar_w * 0.5)
+	var pz: float = maxf(0.35, bd * 0.5 - pillar_w * 0.5)
+	var cx: float = (bmin.x + bmax.x) * 0.5
+	var cz: float = (bmin.z + bmax.z) * 0.5
+	var py: float = bmin.y + floor_h + pillar_h * 0.5
+	var corners: Array[Vector2] = [
+		Vector2(cx - px, cz - pz),
+		Vector2(cx + px, cz - pz),
+		Vector2(cx - px, cz + pz),
+		Vector2(cx + px, cz + pz),
+	]
+	for idx: int in range(corners.size()):
+		var p_col := CollisionShape3D.new()
+		p_col.name = "HollowCornerPillar_%d" % idx
+		var p_box := BoxShape3D.new()
+		p_box.size = Vector3(pillar_w, pillar_h, pillar_w)
+		p_col.shape = p_box
+		p_col.position = Vector3(corners[idx].x, py, corners[idx].y)
+		body.add_child(p_col)
+		added += 1
+	return added
+
+
+func _extract_door_portals(
+	entry_id: String,
+	meta: Dictionary,
+	opts: Dictionary,
+	xform: Transform3D,
+	bounds: AABB,
+	interior_tier_info: Dictionary
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var tier: String = str(interior_tier_info.get("tier", "non_building"))
+	var room_arch: String = str(interior_tier_info.get("room_archetype", ""))
+	var culture: String = str(opts.get("culture", meta.get("culture", _infer_culture_from_id(entry_id))))
+	var label_zh: String = str(opts.get("label_zh", meta.get("nameZh", entry_id)))
+	var building_id: String = str(opts.get("building_id", opts.get("node_name", entry_id)))
+
+	# 1. Explicit doorPortals[] from sidecar or opts
+	var raw_sources: Array = []
+	for key: String in ["doorPortals", "door_portals"]:
+		var arr: Variant = meta.get(key, null)
+		if arr is Array:
+			raw_sources.append_array(arr as Array)
+	var opt_portals: Variant = opts.get("door_portals", null)
+	if opt_portals is Array:
+		raw_sources.append_array(opt_portals as Array)
+
+	for i: int in range(raw_sources.size()):
+		var p_raw: Variant = raw_sources[i]
+		if not (p_raw is Dictionary):
+			continue
+		var pd: Dictionary = p_raw as Dictionary
+		var local_pos: Vector3 = _parse_vec3(pd.get("at", pd.get("position", null)), Vector3(bounds.get_center().x, maxf(bounds.position.y, 0.0), bounds.end.z))
+		var local_norm: Vector3 = _parse_vec3(pd.get("outwardNormal", pd.get("outward_normal", null)), Vector3(0.0, 0.0, 1.0)).normalized()
+		if local_norm.length_squared() < 1e-4:
+			local_norm = Vector3(0.0, 0.0, 1.0)
+		var world_norm: Vector3 = (xform.basis * local_norm).normalized()
+		var world_pos: Vector3 = xform * local_pos
+		var door_basis: Basis = Basis.looking_at(-world_norm, Vector3.UP) if absf(world_norm.y) < 0.99 else xform.basis
+		out.append({
+			"portal_id": str(pd.get("id", "%s_door_%d" % [building_id, i])),
+			"building_id": building_id,
+			"entry_id": entry_id,
+			"room_archetype": str(pd.get("roomArchetype", pd.get("room_archetype", room_arch))),
+			"interior_tier": str(pd.get("interiorTier", pd.get("interior_tier", tier))),
+			"culture": str(pd.get("culture", culture)),
+			"label_zh": str(pd.get("label_zh", label_zh)),
+			"local_position": local_pos,
+			"local_outward_normal": local_norm,
+			"world_position": world_pos,
+			"outward_normal": world_norm,
+			"exterior_door_transform": Transform3D(door_basis, world_pos),
+			"source": "doorPortals",
+		})
+
+	# 2. Legacy roomKit doors/slots
+	if out.is_empty():
+		var rk_raw: Variant = meta.get("roomKit", meta.get("room_kit", null))
+		if rk_raw is Dictionary:
+			var rk: Dictionary = rk_raw as Dictionary
+			var rk_doors: Array = []
+			if rk.get("doors", null) is Array:
+				rk_doors.append_array(rk["doors"] as Array)
+			if rk.get("slots", null) is Array:
+				for sl_raw: Variant in (rk["slots"] as Array):
+					if sl_raw is Dictionary and str((sl_raw as Dictionary).get("kind", "")).to_lower() == "door":
+						rk_doors.append(sl_raw)
+			for i: int in range(rk_doors.size()):
+				if not (rk_doors[i] is Dictionary):
+					continue
+				var d: Dictionary = rk_doors[i] as Dictionary
+				var local_pos: Vector3 = _parse_vec3(d.get("at", d.get("position", null)), Vector3(bounds.get_center().x, maxf(bounds.position.y, 0.0), bounds.end.z))
+				var yaw_d: float = float(d.get("yaw", 0.0))
+				var local_norm: Vector3 = (Basis(Vector3.UP, yaw_d) * Vector3(0.0, 0.0, 1.0)).normalized()
+				var world_norm: Vector3 = (xform.basis * local_norm).normalized()
+				var world_pos: Vector3 = xform * local_pos
+				var door_basis: Basis = Basis.looking_at(-world_norm, Vector3.UP) if absf(world_norm.y) < 0.99 else xform.basis
+				out.append({
+					"portal_id": "%s_%s" % [building_id, str(d.get("id", "door_%d" % i))],
+					"building_id": building_id,
+					"entry_id": entry_id,
+					"room_archetype": room_arch if not room_arch.is_empty() else "shop_market_interior",
+					"interior_tier": tier,
+					"culture": culture,
+					"label_zh": label_zh,
+					"local_position": local_pos,
+					"local_outward_normal": local_norm,
+					"world_position": world_pos,
+					"outward_normal": world_norm,
+					"exterior_door_transform": Transform3D(door_basis, world_pos),
+					"source": "roomKit",
+				})
+
+	# 3. Auto-synthesized front-facade DoorPortal for Tier-2 enclosed buildings without sidecar doors
+	if out.is_empty() and tier == "tier2_instanced_cell" and bounds.size.length_squared() > 1e-4:
+		var local_pos := Vector3(bounds.get_center().x, maxf(bounds.position.y, 0.0), bounds.end.z)
+		var local_norm := Vector3(0.0, 0.0, 1.0)
+		var world_norm: Vector3 = (xform.basis * local_norm).normalized()
+		var world_pos: Vector3 = xform * local_pos
+		var door_basis: Basis = Basis.looking_at(-world_norm, Vector3.UP) if absf(world_norm.y) < 0.99 else xform.basis
+		out.append({
+			"portal_id": "%s_door_main" % building_id,
+			"building_id": building_id,
+			"entry_id": entry_id,
+			"room_archetype": room_arch if not room_arch.is_empty() else "shop_market_interior",
+			"interior_tier": tier,
+			"culture": culture,
+			"label_zh": label_zh,
+			"local_position": local_pos,
+			"local_outward_normal": local_norm,
+			"world_position": world_pos,
+			"outward_normal": world_norm,
+			"exterior_door_transform": Transform3D(door_basis, world_pos),
+			"source": "auto_facade",
+		})
+	return out
+
+
+static func _infer_culture_from_id(entry_id: String) -> String:
+	var low: String = entry_id.to_lower()
+	if low.contains("morningstar") or low.contains("_ms_"):
+		return "morningstar"
+	if low.contains("copperanvil") or low.contains("_ca_") or low.contains("dwarv"):
+		return "copperanvil"
+	if low.contains("emeraldbough") or low.contains("_eb_") or low.contains("silverwood"):
+		return "emeraldbough"
+	if low.contains("ironthorn") or low.contains("_it_") or low.contains("alpine") or low.contains("frost"):
+		return "ironthorn"
+	if low.contains("greyharbor") or low.contains("_gh_") or low.contains("coastal") or low.contains("harbor"):
+		return "greyharbor"
+	if low.contains("desert") or low.contains("sandstone") or low.contains("canyon"):
+		return "desert"
+	return "morningstar"
+
+
+## Register all extracted Tier-2 doorPortals from a hydrate_asset() receipt into SeedInteriorCellManager.
+func register_building_door_portals(
+	hydrated_result: Dictionary,
+	cell_manager: Object,
+	extra: Dictionary = {}
+) -> Array[Dictionary]:
+	var registered: Array[Dictionary] = []
+	if cell_manager == null or not cell_manager.has_method("register_door_portal"):
+		return registered
+	var portals_raw: Variant = hydrated_result.get("door_portals", [])
+	if not (portals_raw is Array):
+		return registered
+	var parent_node: Node3D = hydrated_result.get("node", null) as Node3D
+	for p_raw: Variant in (portals_raw as Array):
+		if not (p_raw is Dictionary):
+			continue
+		var spec: Dictionary = (p_raw as Dictionary).duplicate(true)
+		if str(spec.get("interior_tier", "")) != "tier2_instanced_cell":
+			continue
+		for k: Variant in extra.keys():
+			spec[k] = extra[k]
+		if not spec.has("exterior_parent") and parent_node != null and is_instance_valid(parent_node):
+			spec["exterior_parent"] = parent_node
+		var r: Variant = cell_manager.call("register_door_portal", spec)
+		if r is Dictionary:
+			registered.append(r as Dictionary)
+	return registered
+
+
 func _build_single_collider_shape(c_dict: Dictionary, idx: int) -> CollisionShape3D:
 	var shape_kind: String = str(c_dict.get("type", c_dict.get("shape", "box"))).strip_edges().to_lower()
 	var col: CollisionShape3D = CollisionShape3D.new()
 	col.name = "Collider_%d" % idx
+
+	var bounds_dict: Dictionary = c_dict.get("bounds", {}) as Dictionary if (c_dict.get("bounds", null) is Dictionary) else {}
+	if bounds_dict.has("min") and bounds_dict.has("max"):
+		var bmin: Vector3 = _parse_vec3(bounds_dict["min"], Vector3.ZERO)
+		var bmax: Vector3 = _parse_vec3(bounds_dict["max"], Vector3.ONE)
+		var bsz: Vector3 = _clamp_positive_vec3(bmax - bmin)
+		var bbox: BoxShape3D = BoxShape3D.new()
+		bbox.size = bsz
+		col.shape = bbox
+		col.position = (bmin + bmax) * 0.5
+		return col
 
 	if c_dict.has("min") and c_dict.has("max"):
 		var min_v: Vector3 = _parse_vec3(c_dict["min"], Vector3.ZERO)
