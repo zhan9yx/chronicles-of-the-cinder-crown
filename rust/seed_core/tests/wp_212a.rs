@@ -41,10 +41,11 @@ fn material_registry_covers_all_32_semantic_materials_including_30_31_32() {
         .join("semantic_material_table.json");
     if table_path.exists() {
         let from_disk = MaterialRegistry::from_file(&table_path).expect("load disk table");
-        assert_eq!(from_disk.len(), 32);
+        assert_eq!(from_disk.len(), 33);
         assert_eq!(from_disk.get(30).expect("disk 30").key, "eye_cornea");
         assert_eq!(from_disk.get(31).expect("disk 31").key, "eyelid_skin");
         assert_eq!(from_disk.get(32).expect("disk 32").key, "skin_living");
+        assert_eq!(from_disk.get(33).expect("disk 33").key, "eye_luminous");
     }
 }
 
