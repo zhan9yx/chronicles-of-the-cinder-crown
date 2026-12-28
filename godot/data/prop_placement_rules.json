@@ -415,7 +415,6 @@
     "wall_decor_heraldic": [
       "c9_wpn_holycrest_gilt_towershield",
       "c4_it_wep_spiked_ironwood_pavise_shield",
-      "c11_col_amber_butterfly_frame",
       "c2_relic_a_cursed_weeping_obsidian_mirror"
     ],
     "wall_decor_sconce_lamp": [
@@ -423,14 +422,14 @@
       "mc_lit_tavern_brass_wall_lantern"
     ],
     "wall_decor_frame": [
-      "c11_col_amber_butterfly_frame",
-      "c11_col_giltframe_seascape_oil",
-      "c2_relic_a_cursed_weeping_obsidian_mirror"
+      "c2_relic_a_cursed_weeping_obsidian_mirror",
+      "c9_wpn_holycrest_gilt_towershield",
+      "mc_lit_tavern_brass_wall_lantern"
     ],
     "wall_decor_maritime": [
       "c11_col_giltframe_seascape_oil",
-      "c11_col_amber_butterfly_frame",
-      "mc_lit_tavern_brass_wall_lantern"
+      "mc_lit_tavern_brass_wall_lantern",
+      "mc_lit_eave_bracket_wall_sconce"
     ],
     "standing_candelabrum": [
       "c1_furn_brass_six_arm_candelabra",
@@ -1202,7 +1201,7 @@
         "tabletop_curio_noble",
         "tabletop_light"
       ],
-      "respect_port_accepts": false
+      "respect_port_accepts": true
     },
     "shrine_offerings": {
       "fill_ratio_range": [
