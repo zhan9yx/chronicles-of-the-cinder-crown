@@ -118,7 +118,7 @@ const stoneArmor = makeSegmentedShader({
   shade: () => TONES.basaltShade,
   litThreshold: 0.38,
   shadeThreshold: -0.22,
-  mat: 'stone',
+  mat: 'ashlar',
 });
 
 const crimsonChest = makeSegmentedShader({
@@ -493,7 +493,7 @@ function sculptMagmaApeRig(ctx = {}) {
       });
 
       // 4. Head: fierce horned volcanic obsidian skull + Style B blazing molten-gold `eye_luminous` (ID 33)
-      part('head', 'neck', HEAD_PIVOT, [-14, 42, 11], [14, 66, 36], 'ashlar', (h) => {
+      part('head', 'neck', HEAD_PIVOT, [-14, 40, 11], [14, 66, 36], 'ashlar', (h) => {
         // Deep cranial overlap into neck & torso
         h.sculptChain(
           [
@@ -550,10 +550,8 @@ function sculptMagmaApeRig(ctx = {}) {
           lidHex: PAL.lidHex,
           browHex: PAL.browHex,
         });
-      });
 
-      // 5. Jaw: articulated heavy volcanic mandible with lower fangs & magma-tipped chin beard
-      part('jaw', 'head', [0, 46, 23], [-7, 40, 21], [7, 49, 34], 'ashlar', (h) => {
+        // Heavy volcanic mandible with lower fangs & magma-tipped chin spike (folded into head)
         h.sculptChain(
           [
             { x: 0, y: 45.6, z: 23.2, rx: 4.8, ry: 2.4, rz: 2.6, p: 2.25 },
@@ -563,8 +561,6 @@ function sculptMagmaApeRig(ctx = {}) {
           obsidianPlate,
           'ashlar',
         );
-        h.box(-1, 45, 25, 1, 45, 28, () => TONES.tongueMuted, 'skin_living');
-        // Ember-tipped volcanic chin spike
         h.sculptChain(
           [
             { x: 0, y: 43.2, z: 29.2, rx: 2.2, ry: 1.8, rz: 2.0, p: 2.15 },
@@ -582,31 +578,18 @@ function sculptMagmaApeRig(ctx = {}) {
             () => TONES.fangIvory,
             'ashlar',
           );
+          // Sculpted basalt temple ears anchored directly into head cranium
+          const ex = s * 8;
+          h.sculptChain(
+            [
+              { x: ex, y: 52, z: 22.4, rx: 2.0, ry: 2.4, rz: 2.0, p: 2.2 },
+              { x: ex + s * 2.4, y: 53, z: 21.8, rx: 1.5, ry: 1.8, rz: 1.5, p: 2.15 },
+            ],
+            stoneArmor,
+            'ashlar',
+          );
         }
       });
-
-      // 6. Ears (`ear_L`, `ear_R`) seated firmly inside head temples
-      for (const [sideName, sx] of [['L', -1], ['R', 1]]) {
-        const ex = sx * 8;
-        part(
-          `ear_${sideName}`,
-          'head',
-          [ex, 52, 22],
-          [Math.min(ex, ex + sx * 4) - 2, 48, 19],
-          [Math.max(ex, ex + sx * 4) + 2, 56, 26],
-          'stone',
-          (h) => {
-            h.sculptChain(
-              [
-                { x: ex, y: 52, z: 22.4, rx: 2.0, ry: 2.4, rz: 2.0, p: 2.2 },
-                { x: ex + sx * 2.4, y: 53, z: 21.8, rx: 1.5, ry: 1.8, rz: 1.5, p: 2.15 },
-              ],
-              stoneArmor,
-              'stone',
-            );
-          },
-        );
-      }
 
       // 7. Huge Hulking Magma-Knuckled Gorilla Arms hanging in menacing posture (`arm_L/R_*`, `fist_L/R`)
       for (const [sideName, sx] of [['L', -1], ['R', 1]]) {

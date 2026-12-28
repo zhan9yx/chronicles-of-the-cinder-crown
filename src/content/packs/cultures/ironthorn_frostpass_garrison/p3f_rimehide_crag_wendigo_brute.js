@@ -523,10 +523,8 @@ function sculptWendigoRig(ctx = {}) {
           h.ellipsoid(s * 20.4, 82.6, -8.6, 1.15, 1.15, 1.15, iceSpikeShader, 'ice');
           h.ellipsoid(s * 17.0, 82.4, -1.6, 1.05, 1.05, 1.05, iceSpikeShader, 'ice');
         }
-      });
 
-      // 5. Jaw: articulated gaunt fanged lower mandible tucked cleanly below stag skull
-      part('jaw', 'head', [0, 58, 7], [-6, 54, 4], [6, 62, 19], 'ashlar', (h) => {
+        // Gaunt fanged lower mandible tucked cleanly below stag skull (folded into head)
         h.sculptChain(
           [
             { x: 0, y: 58.2, z: 6.4, rx: 3.8, ry: 1.8, rz: 2.2, p: 2.2 },
@@ -536,7 +534,6 @@ function sculptWendigoRig(ctx = {}) {
           stagBone,
           'ashlar',
         );
-        h.box(-1, 58, 9, 1, 58, 12, () => TONES.tongueMuted, 'skin_living');
         for (const s of [-1, 1]) {
           h.sculptChain(
             [
@@ -573,7 +570,6 @@ function sculptWendigoRig(ctx = {}) {
               limbFur,
               'fur',
             );
-            sculptIceSpike(h, [elX + s * 1.4, 39.2, 0.2], [elX + s * 3.4, 37.8, -2.6], [elX + s * 4.8, 36.6, -4.8], 1.85, 1.5, 1.25);
           },
         );
 
@@ -672,7 +668,7 @@ function sculptWendigoRig(ctx = {}) {
                 { x: knX, y: 8.8, z: 0.4, rx: 3.3, ry: 3.4, rz: 3.3, p: 2.25 },
                 { x: knX, y: 3.8, z: -0.6, rx: 3.2, ry: 3.0, rz: 3.2, p: 2.25 },
               ],
-              (x, y, z, nx, ny, nz) => (y <= 7.5 ? sinewHide(x, y, z, nx, ny, nz) : limbFur(x, y, z, nx, ny, nz)),
+              (x, y, z, nx, ny, nz) => (y <= 7.5 ? { color: sinewHide(x, y, z, nx, ny, nz).color, mat: 'fur' } : limbFur(x, y, z, nx, ny, nz)),
               'fur',
             );
             // Ice knee guard spur

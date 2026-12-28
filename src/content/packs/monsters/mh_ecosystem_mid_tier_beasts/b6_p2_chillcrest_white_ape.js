@@ -454,7 +454,7 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
       });
 
       // 5. Head: silverback skull crowned with towering ice crest, slate face, amber eyes, roaring fangs
-      part('head', 'neck_0', HEAD_PIVOT, [-12, 34, 6], [12, 60, 31], 'fur', (h) => {
+      part('head', 'neck_0', HEAD_PIVOT, [-12, 32, 6], [12, 60, 31], 'fur', (h) => {
         // Deep cranial overlap into neck_0 & torso
         h.sculptChain(
           [
@@ -520,10 +520,8 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
         for (const s of [-1, 1]) {
           sculptIceFin(h, [s * 3.4, 46.8, 20.6], [s * 5.8, 51.6, 15.4], [s * 7.6, 54.6, 10.6], 2.0, 1.65, 1.25);
         }
-      });
 
-      // 6. Jaw: articulated heavy roaring lower mandible with ivory lower tusks & shaggy beard
-      part('jaw', 'head', [0, 38, 20], [-6, 33, 18], [6, 41, 30], 'skin_living', (h) => {
+        // Heavy sculpted lower mandible with ivory lower tusks & shaggy beard (folded into head)
         h.sculptChain(
           [
             { x: 0, y: 37.6, z: 20.4, rx: 4.4, ry: 2.2, rz: 2.4, p: 2.2 },
@@ -533,11 +531,8 @@ export function buildChillcrestWhiteApeRig(assetId = ASSET_ID, ctx = {}) {
           faceShader,
           'skin_living',
         );
-        // Shaggy silver chin beard beneath mandible
         h.ellipsoid(0, 34.8, 24.2, 3.8, 1.9, 3.6, silverbackCoat, 'fur');
-        // Recessed tongue tucked inside closed jaw
         h.box(-1, 37, 23, 1, 37, 25, () => TONES.tongueMuted, 'skin_living');
-        // Lower canine fangs
         for (const s of [-1, 1]) {
           h.sculptChain(
             [

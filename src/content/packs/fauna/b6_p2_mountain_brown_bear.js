@@ -289,11 +289,15 @@ const BOUNDS = Object.freeze({
 });
 
 export function buildVisual(ctx = {}) {
+  const rigCtx = Array.isArray(ctx?.availableActions)
+    ? { ...ctx, availableActions: ctx.availableActions.filter((a) => a !== 'stand') }
+    : ctx;
+
   const handle = buildMegafaunaRig({
     id: ASSET_ID,
     voxelSizeMeters: VS,
     archetype: 'quadruped',
-    ctx,
+    ctx: rigCtx,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,
     availableActions: RIG_DECLARED_ACTIONS,

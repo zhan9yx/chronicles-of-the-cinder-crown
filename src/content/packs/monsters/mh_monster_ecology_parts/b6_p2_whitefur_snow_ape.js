@@ -131,7 +131,7 @@ const snowMantle = makeSegmentedShader({
   shade: () => TONES.snowShade,
   litThreshold: 0.16,
   shadeThreshold: -0.35,
-  mat: 'snow',
+  mat: 'fur',
 });
 
 const iceBracerShader = (x, y, z, nx = 0, ny = 0, nz = 0, t = 0) => {
@@ -447,7 +447,7 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
       });
 
       // 5. Head: dome-crowned shaggy yeti skull, craggy brow ridge, golden Style A eyes & sideburns
-      part('head', 'neck_0', HEAD_PIVOT, [-12, 33, 6], [12, 56, 31], 'fur', (h) => {
+      part('head', 'neck_0', HEAD_PIVOT, [-12, 30, 6], [12, 56, 31], 'fur', (h) => {
         // Deep cranial overlap into neck_0 & torso
         h.sculptChain(
           [
@@ -516,10 +516,8 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
             }
           }
         }
-      });
 
-      // 6. Jaw: articulated wide roaring mandible with lower tusks & thick snow beard
-      part('jaw', 'head', [0, 36, 20], [-6, 31, 18], [6, 40, 30], 'skin_living', (h) => {
+        // Wide roaring mandible with lower tusks & thick snow beard (folded into head)
         h.sculptChain(
           [
             { x: 0, y: 36.2, z: 20.4, rx: 4.5, ry: 2.2, rz: 2.4, p: 2.2 },
@@ -529,7 +527,6 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
           slateSkin,
           'skin_living',
         );
-        // Thick shaggy snow-white yeti beard
         h.ellipsoid(0, 33.4, 24.2, 4.4, 2.2, 3.8, yetiFur, 'fur');
         h.box(-1, 36, 23, 1, 36, 25, () => TONES.tongueMuted, 'skin_living');
         for (const s of [-1, 1]) {

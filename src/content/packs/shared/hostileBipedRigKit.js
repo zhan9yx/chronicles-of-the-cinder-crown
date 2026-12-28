@@ -810,7 +810,7 @@ export function buildHostileBipedRig({
 
   const kernel = rig(id, voxelSizeMeters, kernelArchetype, ctx, {
     motionProfile: ctx.motionProfile ?? motionProfile,
-    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
+    ...(ctx.motionFit != null ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
     availableActions: ctx.availableActions ?? availableActions,
     limits: mergedLimits,
     lodStep: 2,

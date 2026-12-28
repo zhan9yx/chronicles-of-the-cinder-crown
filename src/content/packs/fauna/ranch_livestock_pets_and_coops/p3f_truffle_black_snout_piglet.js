@@ -242,8 +242,8 @@ export function buildVisual(ctx = {}) {
             { x: 0, y: 12.2, z: -11.8, rx: 3.8, ry: 3.6, rz: 2.5, p: 2.0 },
             { x: 0, y: 12.7, z: -6.8, rx: 7.2, ry: 6.5, rz: 5.2, p: 2.0 },
             { x: 0, y: 12.8, z: -0.4, rx: 7.8, ry: 6.8, rz: 5.8, p: 2.0 },
-            { x: 0, y: 12.8, z: 5.0, rx: 7.0, ry: 6.3, rz: 4.8, p: 2.0 },
-            { x: 0, y: 12.5, z: 8.2, rx: 5.2, ry: 4.8, rz: 2.8, p: 2.0 },
+            { x: 0, y: 12.8, z: 5.0, rx: 7.2, ry: 6.5, rz: 4.8, p: 2.0 },
+            { x: 0, y: 12.8, z: 7.8, rx: 7.0, ry: 6.5, rz: 3.6, p: 2.0 },
           ],
           pigletBodyShader,
           'fur',
@@ -287,7 +287,7 @@ export function buildVisual(ctx = {}) {
       // 2. Cute oversized baby head (neck tucked cleanly INSIDE proud collar to eliminate LOD1 z-fight),
       //    charcoal-black head cap & rounded snout disk with slate rim & recessed nostrils,
       //    perky half-flopped ears, and bright Style A amber-honey eyes
-      part('head', 'torso', [...HEAD_PIVOT], [-10, 6, 2], [10, 24, 18], 'fur', ({
+      part('head', 'torso', [...HEAD_PIVOT], [-10, 6, 0], [10, 24, 18], 'fur', ({
         point,
         clearBox,
         ellipsoid,
@@ -295,11 +295,12 @@ export function buildVisual(ctx = {}) {
         sculptChain,
         placeRecessedEyePair,
       }) => {
-        // Inner neck strictly narrower than torso collar ring (rx=4.6..4.8 at z=4.5..7.8),
+        // Inner neck deeply seated inside torso shoulder collar (z=2.8..7.8) for LOD0/LOD1 limit contact,
         // then blossoming cleanly into round baby cranium ahead of collar (z=11.0)
         sculptChain(
           [
-            { x: 0, y: 12.6, z: 4.5, rx: 4.6, ry: 4.4, rz: 2.6, p: 2.0 },
+            { x: 0, y: 12.4, z: 2.8, rx: 4.9, ry: 4.8, rz: 3.0, p: 2.0 },
+            { x: 0, y: 12.8, z: 5.2, rx: 4.8, ry: 4.6, rz: 2.8, p: 2.0 },
             { x: 0, y: 13.2, z: 7.8, rx: 4.8, ry: 4.6, rz: 2.6, p: 2.0 },
             { x: 0, y: 14.4, z: 11.0, rx: 6.8, ry: 6.0, rz: 4.2, p: 2.05 },
             { x: 0, y: 13.4, z: 13.8, rx: 4.1, ry: 3.3, rz: 2.4, p: 2.05 },

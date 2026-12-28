@@ -328,11 +328,15 @@ export function buildVisual(ctx = {}) {
     }
   };
 
+  const rigCtx = Array.isArray(ctx?.availableActions)
+    ? { ...ctx, availableActions: ctx.availableActions.filter((a) => a !== 'pulse') }
+    : ctx;
+
   const handle = buildMythicHumanoidRig({
     id: ITEM_ID,
     voxelSizeMeters: VS,
     archetype: 'floating_ethereal',
-    ctx,
+    ctx: rigCtx,
     motionProfile,
     motionFit,
     availableActions: RIG_DECLARED_ACTIONS,

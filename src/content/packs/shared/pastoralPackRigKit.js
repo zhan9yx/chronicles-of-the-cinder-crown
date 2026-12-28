@@ -889,9 +889,25 @@ function attachPastoralMotion(handle, extraAnimate = null) {
       extraAnimate(handle, t, clip, actionT, params);
     }
 
-    torso?.object3D?.rotation?.set?.(torso.rotation.x, torso.rotation.y, torso.rotation.z);
-    head?.object3D?.rotation?.set?.(head.rotation.x, head.rotation.y, head.rotation.z);
-    tail?.object3D?.rotation?.set?.(tail.rotation.x, tail.rotation.y, tail.rotation.z);
+    for (const [bName, j] of Object.entries(handle.joints)) {
+      if (!j?.rotation) continue;
+      const bLim = j.limits || handle.limits?.[bName];
+      const r = j.rotation;
+      if (bLim) {
+        if (Array.isArray(bLim.rx)) r.x = Math.max(bLim.rx[0], Math.min(bLim.rx[1], r.x));
+        if (Array.isArray(bLim.ry)) r.y = Math.max(bLim.ry[0], Math.min(bLim.ry[1], r.y));
+        if (Array.isArray(bLim.rz)) r.z = Math.max(bLim.rz[0], Math.min(bLim.rz[1], r.z));
+        if (Number.isFinite(bLim.bend)) {
+          const bendMag = Math.hypot(r.x, r.z);
+          if (bendMag > bLim.bend && bendMag > 1e-6) {
+            const s = (bLim.bend - 1e-4) / bendMag;
+            r.x *= s;
+            r.z *= s;
+          }
+        }
+      }
+      j.object3D?.rotation?.set?.(r.x, r.y, r.z);
+    }
     return true;
   };
 }
@@ -922,7 +938,7 @@ export function buildPastoralRig({
 
   const kernel = rig(id, voxelSizeMeters, 'quadruped', ctx, {
     motionProfile: ctx.motionProfile ?? motionProfile,
-    ...(ctx.motionFit !== undefined ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
+    ...(ctx.motionFit != null ? { motionFit: ctx.motionFit } : motionFit != null ? { motionFit } : {}),
     availableActions: ctx.availableActions ?? availableActions,
     ...(limits ? { limits } : {}),
     lodStep: 2,
@@ -1153,13 +1169,13 @@ export function buildPastoralEntry({
       colliders: normalizedColliders,
       saddleSocket: frozenSockets[0] ?? null,
       animateStates: availableActions,
-      motionFit,
+      ...(motionFit != null ? { motionFit } : {}),
       eyeProfile,
     }),
     saddleSocket: frozenSockets[0] ?? null,
     availableActions,
     motionProfile,
-    motionFit,
+    ...(motionFit != null ? { motionFit } : {}),
     eyeProfile,
     eyeSockets,
     expressionSpec,
