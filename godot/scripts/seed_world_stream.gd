@@ -145,6 +145,12 @@ var _v6_street_relief_mat: ShaderMaterial = null
 var _live_urban_street_relief_metrics: Dictionary = {}
 var _live_postroad_relief_metrics: Dictionary = {}
 var _last_postroad_focus_xz: Vector2 = Vector2(1e9, 1e9)
+var _live_urban_corridor_specs: Array[Dictionary] = []
+var _trimmed_civil_works_ids: Dictionary = {}
+var _trimmed_civil_works_tris: int = 0
+var _depressed_terrain_chunk_rids: Dictionary = {}
+var _depressed_terrain_chunk_verts: int = 0
+var _live_urban_seg_envs_cache: Array[Dictionary] = []
 
 const V05_LOCKED_LANDMARK_IDS: Array[String] = [
 	"L05",
@@ -245,6 +251,12 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_live_urban_street_relief_metrics.clear()
 	_live_postroad_relief_metrics.clear()
 	_last_postroad_focus_xz = Vector2(1e9, 1e9)
+	_live_urban_corridor_specs.clear()
+	_trimmed_civil_works_ids.clear()
+	_trimmed_civil_works_tris = 0
+	_depressed_terrain_chunk_rids.clear()
+	_depressed_terrain_chunk_verts = 0
+	_live_urban_seg_envs_cache.clear()
 
 	_terraces_cache.clear()
 	_connectors_cache.clear()
@@ -514,7 +526,12 @@ func get_postroad_relief_root() -> Node3D:
 
 
 func get_live_urban_street_relief_metrics() -> Dictionary:
-	return _live_urban_street_relief_metrics.duplicate(true)
+	var out: Dictionary = _live_urban_street_relief_metrics.duplicate(true)
+	out["civil_works_trimmed_tris"] = _trimmed_civil_works_tris
+	out["civil_works_trimmed_meshes"] = _trimmed_civil_works_ids.size()
+	out["terrain_chunks_depressed"] = _depressed_terrain_chunk_rids.size()
+	out["terrain_verts_depressed"] = _depressed_terrain_chunk_verts
+	return out
 
 
 func get_live_postroad_relief_metrics() -> Dictionary:
@@ -1206,6 +1223,9 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 
 	_update_world_stream_shadow_and_lod_budget(camera_pos, _active_quality_tier, false)
 	_update_wilderness_postroad_relief_streaming(camera_pos, false, 240.0)
+	if not _live_urban_corridor_specs.is_empty():
+		trim_intruding_civil_works_approaches()
+		depress_intruding_terrain_voxel_chunks()
 
 	var dt: float = clampf(delta, 0.0, 0.1)
 	if dt <= 0.0:
@@ -5699,6 +5719,7 @@ func _build_live_urban_street_relief(plan: Dictionary, dressing_stats: Dictionar
 		},
 	]
 
+	_live_urban_corridor_specs = corridors.duplicate(true)
 	var mounted_corridors: int = 0
 	for spec: Dictionary in corridors:
 		var cid: String = str(spec["id"])
@@ -5756,7 +5777,635 @@ func _build_live_urban_street_relief(plan: Dictionary, dressing_stats: Dictionar
 		mounted_corridors += 1
 
 	totals["corridor_count"] = mounted_corridors
+	trim_intruding_civil_works_approaches.call_deferred()
+	depress_intruding_terrain_voxel_chunks.call_deferred()
 	return totals
+
+
+static func _interp_attr_dict(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var out: Dictionary = {}
+	out["pos"] = (a["pos"] as Vector3).lerp(b["pos"] as Vector3, t)
+	if a.has("nrm"):
+		var n: Vector3 = (a["nrm"] as Vector3).lerp(b["nrm"] as Vector3, t)
+		out["nrm"] = n.normalized() if n.length_squared() > 1e-8 else Vector3.UP
+	if a.has("col"):
+		out["col"] = (a["col"] as Color).lerp(b["col"] as Color, t)
+	if a.has("uv"):
+		out["uv"] = (a["uv"] as Vector2).lerp(b["uv"] as Vector2, t)
+	if a.has("uv2"):
+		out["uv2"] = (a["uv2"] as Vector2).lerp(b["uv2"] as Vector2, t)
+	if a.has("tan"):
+		var ta: Array = a["tan"] as Array
+		var tb: Array = b["tan"] as Array
+		out["tan"] = [
+			lerpf(float(ta[0]), float(tb[0]), t),
+			lerpf(float(ta[1]), float(tb[1]), t),
+			lerpf(float(ta[2]), float(tb[2]), t),
+			float(ta[3]),
+		]
+	for ck: String in ["c0", "c1", "c2"]:
+		if a.has(ck):
+			var ca: Array = a[ck] as Array
+			var cb: Array = b[ck] as Array
+			var ci: Array = []
+			for j: int in range(ca.size()):
+				ci.append(lerpf(float(ca[j]), float(cb[j]), t))
+			out[ck] = ci
+	return out
+
+
+## Clips convex polygon `poly` (Array of vertex attribute Dictionaries) against the half-space
+## `signed_side * (d_lat - bound) >= 0.0` (exact 1-plane Sutherland-Hodgman clip).
+static func _clip_poly_lat_halfspace(
+	poly: Array[Dictionary],
+	seg_a: Vector2,
+	dir_r: Vector2,
+	bound: float,
+	keep_greater: bool
+) -> Array[Dictionary]:
+	if poly.is_empty():
+		return []
+	var out: Array[Dictionary] = []
+	var n: int = poly.size()
+	for i: int in range(n):
+		var cur: Dictionary = poly[i]
+		var nxt: Dictionary = poly[(i + 1) % n]
+		var cp: Vector3 = cur["pos"] as Vector3
+		var np: Vector3 = nxt["pos"] as Vector3
+		var d_cur: float = (Vector2(cp.x, cp.z) - seg_a).dot(dir_r)
+		var d_nxt: float = (Vector2(np.x, np.z) - seg_a).dot(dir_r)
+		var f_cur: float = (d_cur - bound) if keep_greater else (bound - d_cur)
+		var f_nxt: float = (d_nxt - bound) if keep_greater else (bound - d_nxt)
+		var in_cur: bool = f_cur >= -1e-5
+		var in_nxt: bool = f_nxt >= -1e-5
+		if in_cur:
+			out.append(cur)
+		if in_cur != in_nxt:
+			var denom: float = f_cur - f_nxt
+			var t: float = clampf(f_cur / denom, 0.0, 1.0) if absf(denom) > 1e-7 else 0.5
+			out.append(_interp_attr_dict(cur, nxt, t))
+	return out
+
+
+## Trims pre-existing `CivilWorks/Approaches_*/Stonework` entrance-walk slabs that protrude
+## past the outer sidewalk edge into our live urban 3D curbed/guttered street envelopes
+## (eliminating the foreground-left mossy terrain/stonework block on `p01` / `p06`!).
+## Idempotent: caches processed MeshInstance3D instance IDs and rebuilds sibling CollisionShape3D.
+func trim_intruding_civil_works_approaches() -> Dictionary:
+	var result: Dictionary = {
+		"meshes_trimmed": 0,
+		"tris_removed_or_clipped": 0,
+		"total_trimmed_tris": _trimmed_civil_works_tris,
+	}
+	if _live_urban_corridor_specs.is_empty():
+		return result
+
+	var civil_works_roots: Array[Node] = []
+	var par: Node = get_parent()
+	if par != null and is_instance_valid(par):
+		var cw_comp: Node = par.get_node_or_null("SeedCityCompositionRuntime/MountainCityPatchV6/CivilWorks")
+		if cw_comp != null and is_instance_valid(cw_comp):
+			civil_works_roots.append(cw_comp)
+	if _mountain_city_patch != null and is_instance_valid(_mountain_city_patch):
+		var cw_local: Node = _mountain_city_patch.get_node_or_null("CivilWorks")
+		if cw_local != null and is_instance_valid(cw_local) and not civil_works_roots.has(cw_local):
+			civil_works_roots.append(cw_local)
+	if civil_works_roots.is_empty():
+		return result
+
+	# Collect untrimmed Stonework MeshInstance3D nodes under CivilWorks/Approaches_*
+	var targets: Array[Dictionary] = []
+	for cw_root: Node in civil_works_roots:
+		for ch: Node in cw_root.get_children():
+			if not str(ch.name).begins_with("Approaches_"):
+				continue
+			var mi: MeshInstance3D = ch.get_node_or_null("Stonework") as MeshInstance3D
+			if mi == null or not is_instance_valid(mi) or not (mi.mesh is ArrayMesh):
+				continue
+			var iid: int = mi.get_instance_id()
+			if _trimmed_civil_works_ids.has(iid):
+				continue
+			targets.append({
+				"parent": ch,
+				"mi": mi,
+				"iid": iid,
+			})
+	if targets.is_empty():
+		return result
+
+	# Precompute exact 3D corridor envelope descriptors for all live urban street segments
+	var seg_envs: Array[Dictionary] = []
+	for spec: Dictionary in _live_urban_corridor_specs:
+		var pts_raw: Array = spec.get("pts_xz", []) as Array
+		if pts_raw.size() < 2:
+			continue
+		var cw: float = maxf(float(spec.get("cw", 3.44)), 2.2)
+		var gw: float = clampf(float(spec.get("gw", 0.36)), 0.26, 0.52)
+		var kw: float = clampf(float(spec.get("kw", 0.28)), 0.22, 0.42)
+		var sw: float = clampf(float(spec.get("sw", 0.42)), 0.20, 1.50)
+		var clip_hw: float = cw * 0.5 + gw + kw + sw - 0.02
+		var elev_a: float = float(spec.get("elev_a", 12.0))
+		var elev_b: float = float(spec.get("elev_b", elev_a))
+		var pts2: Array[Vector2] = []
+		var total_len: float = 0.0
+		for pv: Variant in pts_raw:
+			if pv is Array and (pv as Array).size() >= 2:
+				pts2.append(Vector2(float((pv as Array)[0]), float((pv as Array)[1])))
+		for i: int in range(pts2.size() - 1):
+			total_len += pts2[i].distance_to(pts2[i + 1])
+		var s_acc: float = 0.0
+		for i: int in range(pts2.size() - 1):
+			var a2: Vector2 = pts2[i]
+			var b2: Vector2 = pts2[i + 1]
+			var slen: float = a2.distance_to(b2)
+			if slen < 1.0:
+				continue
+			var f2: Vector2 = (b2 - a2) / slen
+			var r2 := Vector2(-f2.y, f2.x)
+			var mid2: Vector2 = (a2 + b2) * 0.5
+			var ref_a: float = lerpf(elev_a, elev_b, clampf(s_acc / maxf(total_len, 1.0), 0.0, 1.0))
+			var ref_b: float = lerpf(elev_a, elev_b, clampf((s_acc + slen) / maxf(total_len, 1.0), 0.0, 1.0))
+			var ya: float = _sample_live_urban_deck_y(a2.x, a2.y, ref_a)
+			var yb: float = _sample_live_urban_deck_y(b2.x, b2.y, ref_b)
+			var ym: float = _sample_live_urban_deck_y(mid2.x, mid2.y, 0.5 * (ref_a + ref_b))
+			seg_envs.append({
+				"a": a2,
+				"b": b2,
+				"f": f2,
+				"r": r2,
+				"len": slen,
+				"hw": clip_hw,
+				"ya": ya,
+				"yb": yb,
+				"y_lo": minf(minf(ya, yb), ym) - 2.5,
+				"y_hi": maxf(maxf(ya, yb), ym) + 2.5,
+				"min_x": minf(a2.x, b2.x) - clip_hw - 1.5,
+				"max_x": maxf(a2.x, b2.x) + clip_hw + 1.5,
+				"min_z": minf(a2.y, b2.y) - clip_hw - 1.5,
+				"max_z": maxf(a2.y, b2.y) + clip_hw + 1.5,
+			})
+			s_acc += slen
+
+	var custom_mask: int = (
+		(7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		| (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+		| (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	)
+
+	for tgt: Dictionary in targets:
+		var mi: MeshInstance3D = tgt["mi"] as MeshInstance3D
+		var parent_body: Node = tgt["parent"] as Node
+		var iid: int = int(tgt["iid"])
+		var amesh: ArrayMesh = mi.mesh as ArrayMesh
+		if amesh.get_surface_count() <= 0:
+			_trimmed_civil_works_ids[iid] = true
+			continue
+
+		var orig_fmt: int = amesh.surface_get_format(0)
+		var orig_mat: Material = amesh.surface_get_material(0)
+		var arrs: Array = amesh.surface_get_arrays(0)
+		var pos: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		if pos.is_empty():
+			_trimmed_civil_works_ids[iid] = true
+			continue
+
+		var has_nrm: bool = arrs[Mesh.ARRAY_NORMAL] is PackedVector3Array and (arrs[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == pos.size()
+		var has_col: bool = arrs[Mesh.ARRAY_COLOR] is PackedColorArray and (arrs[Mesh.ARRAY_COLOR] as PackedColorArray).size() == pos.size()
+		var has_uv: bool = arrs[Mesh.ARRAY_TEX_UV] is PackedVector2Array and (arrs[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() == pos.size()
+		var has_uv2: bool = arrs[Mesh.ARRAY_TEX_UV2] is PackedVector2Array and (arrs[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).size() == pos.size()
+		var has_tan: bool = arrs[Mesh.ARRAY_TANGENT] is PackedFloat32Array and (arrs[Mesh.ARRAY_TANGENT] as PackedFloat32Array).size() == pos.size() * 4
+		var nrm_a: PackedVector3Array = arrs[Mesh.ARRAY_NORMAL] as PackedVector3Array if has_nrm else PackedVector3Array()
+		var col_a: PackedColorArray = arrs[Mesh.ARRAY_COLOR] as PackedColorArray if has_col else PackedColorArray()
+		var uv_a: PackedVector2Array = arrs[Mesh.ARRAY_TEX_UV] as PackedVector2Array if has_uv else PackedVector2Array()
+		var uv2_a: PackedVector2Array = arrs[Mesh.ARRAY_TEX_UV2] as PackedVector2Array if has_uv2 else PackedVector2Array()
+		var tan_a: PackedFloat32Array = arrs[Mesh.ARRAY_TANGENT] as PackedFloat32Array if has_tan else PackedFloat32Array()
+
+		var c_meta: Dictionary = {}
+		for ck_pair: Array in [["c0", Mesh.ARRAY_CUSTOM0], ["c1", Mesh.ARRAY_CUSTOM1], ["c2", Mesh.ARRAY_CUSTOM2]]:
+			var cname: String = str(ck_pair[0])
+			var cidx: int = int(ck_pair[1])
+			var raw_c: Variant = arrs[cidx]
+			if raw_c is PackedFloat32Array and (raw_c as PackedFloat32Array).size() > 0:
+				var pf: PackedFloat32Array = raw_c as PackedFloat32Array
+				c_meta[cname] = {"type": "float", "stride": pf.size() / pos.size(), "arr": pf, "slot": cidx}
+			elif raw_c is PackedByteArray and (raw_c as PackedByteArray).size() > 0:
+				var pb: PackedByteArray = raw_c as PackedByteArray
+				c_meta[cname] = {"type": "byte", "stride": pb.size() / pos.size(), "arr": pb, "slot": cidx}
+
+		var idx_raw: Variant = arrs[Mesh.ARRAY_INDEX]
+		var is_indexed: bool = (idx_raw is PackedInt32Array) and not (idx_raw as PackedInt32Array).is_empty()
+		var idx_a: PackedInt32Array = idx_raw as PackedInt32Array if is_indexed else PackedInt32Array()
+		var tri_cnt: int = (idx_a.size() / 3) if is_indexed else (pos.size() / 3)
+
+		var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else mi.transform
+		var xf_inv: Transform3D = xf.affine_inverse()
+
+		var read_vert := func(vi: int) -> Dictionary:
+			var d: Dictionary = {"pos": xf * pos[vi]}
+			if has_nrm:
+				d["nrm"] = (xf.basis * nrm_a[vi]).normalized()
+			if has_col:
+				d["col"] = col_a[vi]
+			if has_uv:
+				d["uv"] = uv_a[vi]
+			if has_uv2:
+				d["uv2"] = uv2_a[vi]
+			if has_tan:
+				var tb: int = vi * 4
+				d["tan"] = [tan_a[tb], tan_a[tb + 1], tan_a[tb + 2], tan_a[tb + 3]]
+			for cname: String in c_meta.keys():
+				var cm: Dictionary = c_meta[cname] as Dictionary
+				var stride: int = int(cm["stride"])
+				var base_o: int = vi * stride
+				var vals: Array = []
+				if str(cm["type"]) == "float":
+					var pf: PackedFloat32Array = cm["arr"] as PackedFloat32Array
+					for j: int in range(stride):
+						vals.append(pf[base_o + j])
+				else:
+					var pb: PackedByteArray = cm["arr"] as PackedByteArray
+					for j: int in range(stride):
+						vals.append(float(pb[base_o + j]))
+				d[cname] = vals
+			return d
+
+		var out_tris: Array[Array] = []
+		var changed_tris: int = 0
+
+		for ti: int in range(tri_cnt):
+			var i0: int = idx_a[ti * 3] if is_indexed else (ti * 3)
+			var i1: int = idx_a[ti * 3 + 1] if is_indexed else (ti * 3 + 1)
+			var i2: int = idx_a[ti * 3 + 2] if is_indexed else (ti * 3 + 2)
+			var p0: Vector3 = xf * pos[i0]
+			var p1: Vector3 = xf * pos[i1]
+			var p2: Vector3 = xf * pos[i2]
+			var t_min_x: float = minf(p0.x, minf(p1.x, p2.x))
+			var t_max_x: float = maxf(p0.x, maxf(p1.x, p2.x))
+			var t_min_z: float = minf(p0.z, minf(p1.z, p2.z))
+			var t_max_z: float = maxf(p0.z, maxf(p1.z, p2.z))
+			var t_min_y: float = minf(p0.y, minf(p1.y, p2.y))
+			var t_max_y: float = maxf(p0.y, maxf(p1.y, p2.y))
+
+			# Check if this triangle intrudes into any live urban street corridor envelope
+			var hitting_segs: Array[Dictionary] = []
+			for se: Dictionary in seg_envs:
+				if t_max_x < float(se["min_x"]) or t_min_x > float(se["max_x"]):
+					continue
+				if t_max_z < float(se["min_z"]) or t_min_z > float(se["max_z"]):
+					continue
+				if t_max_y < float(se["y_lo"]) or t_min_y > float(se["y_hi"]):
+					continue
+				var a2: Vector2 = se["a"] as Vector2
+				var f2: Vector2 = se["f"] as Vector2
+				var r2: Vector2 = se["r"] as Vector2
+				var slen: float = float(se["len"])
+				var hw_c: float = float(se["hw"])
+				var s0: float = (Vector2(p0.x, p0.z) - a2).dot(f2)
+				var s1: float = (Vector2(p1.x, p1.z) - a2).dot(f2)
+				var s2: float = (Vector2(p2.x, p2.z) - a2).dot(f2)
+				if maxf(s0, maxf(s1, s2)) < -0.5 or minf(s0, minf(s1, s2)) > slen + 0.5:
+					continue
+				var d0: float = (Vector2(p0.x, p0.z) - a2).dot(r2)
+				var d1: float = (Vector2(p1.x, p1.z) - a2).dot(r2)
+				var d2: float = (Vector2(p2.x, p2.z) - a2).dot(r2)
+				if minf(d0, minf(d1, d2)) >= hw_c - 1e-4 or maxf(d0, maxf(d1, d2)) <= -hw_c + 1e-4:
+					continue
+				var s_mid: float = clampf((s0 + s1 + s2) / 3.0, 0.0, slen)
+				var deck_y: float = lerpf(float(se["ya"]), float(se["yb"]), s_mid / slen)
+				if t_max_y < deck_y - 0.65 or t_min_y > deck_y + 1.45:
+					continue
+				hitting_segs.append(se)
+
+			if hitting_segs.is_empty():
+				out_tris.append([read_vert.call(i0), read_vert.call(i1), read_vert.call(i2)])
+				continue
+
+			changed_tris += 1
+			var active_polys: Array[Array] = [[read_vert.call(i0), read_vert.call(i1), read_vert.call(i2)]]
+			for se: Dictionary in hitting_segs:
+				var a2: Vector2 = se["a"] as Vector2
+				var r2: Vector2 = se["r"] as Vector2
+				var hw_c: float = float(se["hw"])
+				var next_polys: Array[Array] = []
+				for poly_raw: Array in active_polys:
+					var poly_typed: Array[Dictionary] = []
+					for vd: Variant in poly_raw:
+						poly_typed.append(vd as Dictionary)
+					var pos_half: Array[Dictionary] = _clip_poly_lat_halfspace(poly_typed, a2, r2, hw_c, true)
+					if pos_half.size() >= 3:
+						next_polys.append(pos_half)
+					var neg_half: Array[Dictionary] = _clip_poly_lat_halfspace(poly_typed, a2, r2, -hw_c, false)
+					if neg_half.size() >= 3:
+						next_polys.append(neg_half)
+				active_polys = next_polys
+				if active_polys.is_empty():
+					break
+
+			for kept_poly: Array in active_polys:
+				for k: int in range(1, kept_poly.size() - 1):
+					out_tris.append([kept_poly[0], kept_poly[k], kept_poly[k + 1]])
+
+		if changed_tris > 0:
+			var new_pos := PackedVector3Array()
+			var new_nrm := PackedVector3Array()
+			var new_col := PackedColorArray()
+			var new_uv := PackedVector2Array()
+			var new_uv2 := PackedVector2Array()
+			var new_tan := PackedFloat32Array()
+			var new_c: Dictionary = {}
+			for cname: String in c_meta.keys():
+				var cm: Dictionary = c_meta[cname] as Dictionary
+				if str(cm["type"]) == "float":
+					new_c[cname] = PackedFloat32Array()
+				else:
+					new_c[cname] = PackedByteArray()
+
+			for tri_v: Array in out_tris:
+				for vi_loc: int in range(3):
+					var vd: Dictionary = tri_v[vi_loc] as Dictionary
+					new_pos.append(xf_inv * (vd["pos"] as Vector3))
+					if has_nrm:
+						new_nrm.append((xf_inv.basis * (vd["nrm"] as Vector3)).normalized())
+					if has_col:
+						new_col.append(vd["col"] as Color)
+					if has_uv:
+						new_uv.append(vd["uv"] as Vector2)
+					if has_uv2:
+						new_uv2.append(vd["uv2"] as Vector2)
+					if has_tan:
+						var ta: Array = vd["tan"] as Array
+						for j: int in range(4):
+							new_tan.append(float(ta[j]))
+					for cname: String in c_meta.keys():
+						var cm: Dictionary = c_meta[cname] as Dictionary
+						var vals: Array = vd[cname] as Array
+						if str(cm["type"]) == "float":
+							var pf: PackedFloat32Array = new_c[cname] as PackedFloat32Array
+							for j: int in range(vals.size()):
+								pf.append(float(vals[j]))
+							new_c[cname] = pf
+						else:
+							var pb: PackedByteArray = new_c[cname] as PackedByteArray
+							for j: int in range(vals.size()):
+								pb.append(clampi(int(round(float(vals[j]))), 0, 255))
+							new_c[cname] = pb
+
+			var new_mesh := ArrayMesh.new()
+			if not new_pos.is_empty():
+				var new_arrs: Array = []
+				new_arrs.resize(Mesh.ARRAY_MAX)
+				new_arrs[Mesh.ARRAY_VERTEX] = new_pos
+				if has_nrm:
+					new_arrs[Mesh.ARRAY_NORMAL] = new_nrm
+				if has_col:
+					new_arrs[Mesh.ARRAY_COLOR] = new_col
+				if has_uv:
+					new_arrs[Mesh.ARRAY_TEX_UV] = new_uv
+				if has_uv2:
+					new_arrs[Mesh.ARRAY_TEX_UV2] = new_uv2
+				if has_tan:
+					new_arrs[Mesh.ARRAY_TANGENT] = new_tan
+				for cname: String in c_meta.keys():
+					var cm: Dictionary = c_meta[cname] as Dictionary
+					new_arrs[int(cm["slot"])] = new_c[cname]
+				new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, new_arrs, [], {}, orig_fmt & custom_mask)
+				if orig_mat != null:
+					new_mesh.surface_set_material(0, orig_mat)
+
+			mi.mesh = new_mesh
+			# Rebuild sibling CollisionShape3D so player/camera collision matches trimmed mesh 1:1
+			if parent_body != null and is_instance_valid(parent_body):
+				for pch: Node in parent_body.get_children():
+					if pch is CollisionShape3D:
+						var csh: CollisionShape3D = pch as CollisionShape3D
+						if not new_pos.is_empty():
+							csh.shape = new_mesh.create_trimesh_shape()
+							csh.disabled = false
+						else:
+							csh.shape = null
+							csh.disabled = true
+						break
+
+			_trimmed_civil_works_tris += changed_tris
+			result["meshes_trimmed"] = int(result["meshes_trimmed"]) + 1
+			result["tris_removed_or_clipped"] = int(result["tris_removed_or_clipped"]) + changed_tris
+
+		_trimmed_civil_works_ids[iid] = true
+
+	result["total_trimmed_tris"] = _trimmed_civil_works_tris
+	return result
+
+
+## Builds & caches exact per-segment elevation station tables for all 9 live urban street
+## corridors so terrain voxel depression matches the exact LiveRoadDeck_* profile to the centimeter.
+func _get_live_urban_seg_envs() -> Array[Dictionary]:
+	if not _live_urban_seg_envs_cache.is_empty():
+		return _live_urban_seg_envs_cache
+	for spec: Dictionary in _live_urban_corridor_specs:
+		var pts_raw: Array = spec.get("pts_xz", []) as Array
+		if pts_raw.size() < 2:
+			continue
+		var cw: float = maxf(float(spec.get("cw", 3.44)), 2.2)
+		var gw: float = clampf(float(spec.get("gw", 0.36)), 0.26, 0.52)
+		var kw: float = clampf(float(spec.get("kw", 0.28)), 0.22, 0.42)
+		var sw: float = clampf(float(spec.get("sw", 0.42)), 0.20, 1.50)
+		var k_out: float = cw * 0.5 + gw + kw
+		var s_out: float = k_out + sw
+		var feather_out: float = s_out + 0.72
+		var elev_a: float = float(spec.get("elev_a", 12.0))
+		var elev_b: float = float(spec.get("elev_b", elev_a))
+		var pts2: Array[Vector2] = []
+		var total_len: float = 0.0
+		for pv: Variant in pts_raw:
+			if pv is Array and (pv as Array).size() >= 2:
+				pts2.append(Vector2(float((pv as Array)[0]), float((pv as Array)[1])))
+		for i: int in range(pts2.size() - 1):
+			total_len += pts2[i].distance_to(pts2[i + 1])
+		var s_acc: float = 0.0
+		for i: int in range(pts2.size() - 1):
+			var a2: Vector2 = pts2[i]
+			var b2: Vector2 = pts2[i + 1]
+			var slen: float = a2.distance_to(b2)
+			if slen < 1.0:
+				continue
+			var f2: Vector2 = (b2 - a2) / slen
+			var r2 := Vector2(-f2.y, f2.x)
+			var st_cnt: int = clampi(int(ceil(slen / 2.0)), 2, 96)
+			var st_y: PackedFloat32Array = PackedFloat32Array()
+			st_y.resize(st_cnt + 1)
+			var y_lo: float = INF
+			var y_hi: float = -INF
+			for si: int in range(st_cnt + 1):
+				var frac: float = float(si) / float(st_cnt)
+				var p2: Vector2 = a2.lerp(b2, frac)
+				var ref_y: float = lerpf(elev_a, elev_b, clampf((s_acc + frac * slen) / maxf(total_len, 1.0), 0.0, 1.0))
+				var yc: float = _sample_live_urban_deck_y(p2.x, p2.y, ref_y)
+				st_y[si] = yc
+				y_lo = minf(y_lo, yc)
+				y_hi = maxf(y_hi, yc)
+			_live_urban_seg_envs_cache.append({
+				"a": a2,
+				"f": f2,
+				"r": r2,
+				"len": slen,
+				"k_out": k_out,
+				"s_out": s_out,
+				"feather_out": feather_out,
+				"st_cnt": st_cnt,
+				"st_y": st_y,
+				"y_lo": y_lo - 2.0,
+				"y_hi": y_hi + 2.2,
+				"min_x": minf(a2.x, b2.x) - feather_out - 1.5,
+				"max_x": maxf(a2.x, b2.x) + feather_out + 1.5,
+				"min_z": minf(a2.y, b2.y) - feather_out - 1.5,
+				"max_z": maxf(a2.y, b2.y) + feather_out + 1.5,
+			})
+			s_acc += slen
+	return _live_urban_seg_envs_cache
+
+
+## Smoothly depresses protruding `SeedTerrainStreamer/ProceduralTerrainChunks/TerrainChunk_*/VoxelSurfaceMesh`
+## voxel steps strictly below `LIVE_GUTTER_INVERT_Y_M` inside the 9 live urban street corridors
+## so uncarved terrain micro-steps never poke through `p01` / `p06` curbs, gutters, or cobble lanes!
+## Idempotent and LOD-refinement-safe: re-runs automatically whenever a chunk swaps to a new mesh RID.
+func depress_intruding_terrain_voxel_chunks() -> Dictionary:
+	var result: Dictionary = {
+		"chunks_depressed": 0,
+		"verts_depressed": 0,
+		"total_verts_depressed": _depressed_terrain_chunk_verts,
+	}
+	if _live_urban_corridor_specs.is_empty():
+		return result
+	var par: Node = get_parent()
+	if par == null or not is_instance_valid(par):
+		return result
+	var chunks_root: Node = par.get_node_or_null("SeedTerrainStreamer/ProceduralTerrainChunks")
+	if chunks_root == null or not is_instance_valid(chunks_root):
+		return result
+
+	var seg_envs: Array[Dictionary] = _get_live_urban_seg_envs()
+	if seg_envs.is_empty():
+		return result
+
+	var custom_mask: int = (
+		(7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		| (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+		| (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	)
+
+	for ch: Node in chunks_root.get_children():
+		var mi: MeshInstance3D = ch.get_node_or_null("VoxelSurfaceMesh") as MeshInstance3D
+		if mi == null or not is_instance_valid(mi) or not (mi.mesh is ArrayMesh):
+			continue
+		var amesh: ArrayMesh = mi.mesh as ArrayMesh
+		if amesh.get_surface_count() <= 0:
+			continue
+		var cache_key: String = "%d:%d" % [mi.get_instance_id(), amesh.get_rid().get_id()]
+		if _depressed_terrain_chunk_rids.has(cache_key):
+			continue
+
+		# Fast chunk AABB rejection against all 9 live urban corridor envelopes
+		var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else mi.transform
+		var local_aabb: AABB = amesh.get_aabb()
+		var c_min: Vector3 = xf * local_aabb.position
+		var c_max: Vector3 = xf * (local_aabb.position + local_aabb.size)
+		var lo_x: float = minf(c_min.x, c_max.x)
+		var hi_x: float = maxf(c_min.x, c_max.x)
+		var lo_y: float = minf(c_min.y, c_max.y)
+		var hi_y: float = maxf(c_min.y, c_max.y)
+		var lo_z: float = minf(c_min.z, c_max.z)
+		var hi_z: float = maxf(c_min.z, c_max.z)
+
+		var active_segs: Array[Dictionary] = []
+		for se: Dictionary in seg_envs:
+			if hi_x < float(se["min_x"]) or lo_x > float(se["max_x"]):
+				continue
+			if hi_z < float(se["min_z"]) or lo_z > float(se["max_z"]):
+				continue
+			if hi_y < float(se["y_lo"]) or lo_y > float(se["y_hi"]):
+				continue
+			active_segs.append(se)
+
+		if active_segs.is_empty():
+			_depressed_terrain_chunk_rids[cache_key] = true
+			continue
+
+		var orig_fmt: int = amesh.surface_get_format(0)
+		var orig_mat: Material = amesh.surface_get_material(0)
+		var arrs: Array = amesh.surface_get_arrays(0)
+		var pos: PackedVector3Array = (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+		if pos.is_empty():
+			_depressed_terrain_chunk_rids[cache_key] = true
+			continue
+
+		var xf_inv: Transform3D = xf.affine_inverse()
+		var depressed_here: int = 0
+		for vi: int in range(pos.size()):
+			var wp: Vector3 = xf * pos[vi]
+			var best_cap_y: float = wp.y
+			var hit_any: bool = false
+			for se: Dictionary in active_segs:
+				if wp.x < float(se["min_x"]) or wp.x > float(se["max_x"]) or wp.z < float(se["min_z"]) or wp.z > float(se["max_z"]):
+					continue
+				var a2: Vector2 = se["a"] as Vector2
+				var f2: Vector2 = se["f"] as Vector2
+				var r2: Vector2 = se["r"] as Vector2
+				var slen: float = float(se["len"])
+				var rel := Vector2(wp.x, wp.z) - a2
+				var s_along: float = rel.dot(f2)
+				if s_along < -0.55 or s_along > slen + 0.55:
+					continue
+				var abs_d: float = absf(rel.dot(r2))
+				var feather_out: float = float(se["feather_out"])
+				if abs_d > feather_out:
+					continue
+				var st_cnt: int = int(se["st_cnt"])
+				var st_y: PackedFloat32Array = se["st_y"] as PackedFloat32Array
+				var u: float = clampf(s_along / slen, 0.0, 1.0) * float(st_cnt)
+				var idx0: int = clampi(int(floor(u)), 0, st_cnt - 1)
+				var deck_y: float = lerpf(st_y[idx0], st_y[idx0 + 1], u - float(idx0))
+				# Only depress terrain steps within the immediate street vertical envelope
+				if wp.y < deck_y - 0.50 or wp.y > deck_y + 1.65:
+					continue
+				var k_out: float = float(se["k_out"])
+				var s_out: float = float(se["s_out"])
+				var cap_y: float = wp.y
+				if abs_d <= k_out + 0.14:
+					# Strictly below recessed gutter invert (+0.028m) -> zero poke-through!
+					cap_y = deck_y - 0.06
+				elif abs_d <= s_out + 0.16:
+					# Strictly below raised granite sidewalk (+0.170m) -> zero poke-through!
+					cap_y = deck_y + 0.09
+				else:
+					# Smooth outer feather back to natural grade at building plinth line
+					var ft: float = clampf((abs_d - (s_out + 0.16)) / maxf(feather_out - (s_out + 0.16), 0.1), 0.0, 1.0)
+					cap_y = lerpf(deck_y + 0.09, wp.y, ft * ft)
+				if cap_y < best_cap_y - 1e-4:
+					best_cap_y = cap_y
+					hit_any = true
+			if hit_any:
+				wp.y = best_cap_y
+				pos[vi] = xf_inv * wp
+				depressed_here += 1
+
+		if depressed_here > 0:
+			var new_arrs: Array = arrs.duplicate()
+			new_arrs[Mesh.ARRAY_VERTEX] = pos
+			var new_mesh := ArrayMesh.new()
+			new_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, new_arrs, [], {}, orig_fmt & custom_mask)
+			if orig_mat != null:
+				new_mesh.surface_set_material(0, orig_mat)
+			mi.mesh = new_mesh
+			var new_key: String = "%d:%d" % [mi.get_instance_id(), new_mesh.get_rid().get_id()]
+			_depressed_terrain_chunk_rids[new_key] = true
+			_depressed_terrain_chunk_verts += depressed_here
+			result["chunks_depressed"] = int(result["chunks_depressed"]) + 1
+			result["verts_depressed"] = int(result["verts_depressed"]) + depressed_here
+		else:
+			_depressed_terrain_chunk_rids[cache_key] = true
+
+	result["total_verts_depressed"] = _depressed_terrain_chunk_verts
+	return result
 
 
 func _index_wilderness_postroad_chunks() -> void:

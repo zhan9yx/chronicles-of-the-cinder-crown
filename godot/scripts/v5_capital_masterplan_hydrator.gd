@@ -61,6 +61,24 @@ var _water_material: Material = null
 var _mesh_local_bounds_cache: Dictionary = {}
 var _mounted_roots: Array[Node3D] = []
 var _last_report: Dictionary = {}
+var _active_lighting_baseline: String = "noon_clear"
+
+
+class _MasterplanWeatherStateNode extends Node:
+	var wet_gloss_01: float = 0.0
+	var day_phase01: float = 0.38
+	var everyday_weather: String = "Clear"
+
+	func get_weather_state() -> Dictionary:
+		return {
+			"everyday_weather": everyday_weather,
+			"anomalous_mode": "None",
+			"day_phase01": day_phase01,
+			"water_render_style": 0,
+			"wet_gloss_01": wet_gloss_01,
+			"snow_dusting_01": 0.0,
+			"wind_vector": Vector3(1.5, 0.0, -0.8),
+		}
 
 
 func _ensure_material_loaders() -> Dictionary:
@@ -94,7 +112,7 @@ func _ensure_material_loaders() -> Dictionary:
 
 
 func _get_v2_surface_material(key: String, facade_layer: int = -1) -> ShaderMaterial:
-	var cache_key: String = "%s|%d" % [key, facade_layer]
+	var cache_key: String = "%s|%d|%s" % [key, facade_layer, _active_lighting_baseline]
 	if _surface_materials.has(cache_key):
 		return _surface_materials[cache_key] as ShaderMaterial
 
@@ -115,7 +133,7 @@ func _get_v2_surface_material(key: String, facade_layer: int = -1) -> ShaderMate
 	mat.set_shader_parameter("surface_array_lod_end_m", 84.0)
 	mat.set_shader_parameter("surface_plaza_use_world_center", false)
 	mat.set_shader_parameter("surface_plaza_polar_blend", 0.0)
-	mat.set_shader_parameter("wetness_global", 0.0)
+	mat.set_shader_parameter("wetness_global", 0.34 if _active_lighting_baseline == "night" else 0.0)
 
 	if facade_layer >= 0 and _facade_binding != null and bool(_facade_binding.call("is_ready")):
 		var plinth_l: int = 1
@@ -201,20 +219,23 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	var with_collision: bool = bool(options.get("with_collision", false))
 	var with_lighting: bool = bool(options.get("with_lighting", true))
 	var with_fixture_lights: bool = bool(options.get("with_fixture_lights", true))
+	var lighting_baseline: String = str(options.get("lighting_baseline", "noon_clear")).strip_edges().to_lower()
+	_active_lighting_baseline = lighting_baseline
 
 	var root_node := Node3D.new()
 	root_node.name = "CapitalMasterplanLive_%s" % city_id
 	root_node.set_meta("city_id", city_id)
 	root_node.set_meta("blueprint_id", blueprint_id)
+	root_node.set_meta("lighting_baseline", lighting_baseline)
 	root_node.set_meta("procedural_fallback_allowed", false)
 	root_node.set_meta("random_scatter_allowed", false)
 	root_node.set_meta("procedural_fallback_used", false)
 	root_node.set_meta("random_scatter_used", false)
 	root_node.set_meta("masterplan_bounds_xz", (masterplan.get("masterplanBoundsXZ", []) as Array).duplicate())
 
-	# 1. Daylight V5-14 Lighting & Atmosphere Rig
+	# 1. Daylight / Night V5-14 Lighting & Atmosphere Rig
 	if with_lighting:
-		var lighting_root := _build_lighting_rig(masterplan)
+		var lighting_root := _build_lighting_rig(masterplan, lighting_baseline)
 		root_node.add_child(lighting_root)
 
 	# 2. Harbor Sea / Coastal Water Plane (built deterministically for coastal capitals)
@@ -239,6 +260,9 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	roads_root.name = "Roads"
 	root_node.add_child(roads_root)
 	var road_stats: Dictionary = _build_roads(masterplan, roads_root, clearance_idx)
+
+	# 4b. Exposed Harbour Waterfront Quays (Coping, Timber Fender Pilings, Rub-Rails, Mooring Bollards, Boat Landings)
+	var quay_stats: Dictionary = _build_waterfront_quays(masterplan, root_node, clearance_idx)
 
 	# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings + True 3D Stepped Plaza Relief
 	var plazas_root := Node3D.new()
@@ -276,9 +300,9 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		errors
 	)
 
-	# 9. Optional bounded warm accent lights on authored braziers / beacons
+	# 9. Optional bounded warm accent lights on authored braziers / beacons (+ night streetlamps!)
 	if with_lighting and with_fixture_lights:
-		var fixtures_root := _build_accent_fixture_lights(masterplan)
+		var fixtures_root := _build_accent_fixture_lights(masterplan, lighting_baseline)
 		if fixtures_root != null:
 			root_node.add_child(fixtures_root)
 
@@ -334,6 +358,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 
 	var street_relief_metrics: Dictionary = StreetReliefBuilder.empty_metrics()
 	StreetReliefBuilder.merge_metrics(street_relief_metrics, road_stats.get("street_relief", {}) as Dictionary)
+	StreetReliefBuilder.merge_metrics(street_relief_metrics, quay_stats.get("quay_relief", {}) as Dictionary)
 	StreetReliefBuilder.merge_metrics(street_relief_metrics, plaza_stats.get("plaza_relief", {}) as Dictionary)
 
 	var report: Dictionary = {
@@ -384,6 +409,12 @@ func get_last_report() -> Dictionary:
 static func teardown_scene(scene_root: Node3D) -> void:
 	if scene_root == null or not is_instance_valid(scene_root):
 		return
+	var l_root: Node = scene_root.get_node_or_null("Lighting")
+	if l_root != null:
+		var wenv: WorldEnvironment = l_root.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		var sun: DirectionalLight3D = l_root.get_node_or_null("SunLight") as DirectionalLight3D
+		if wenv != null or sun != null:
+			SeedLightingFrame.clear_target_state(wenv, sun)
 	if scene_root.get_parent() != null:
 		scene_root.get_parent().remove_child(scene_root)
 	scene_root.free()
@@ -419,14 +450,54 @@ func cleanup() -> void:
 # 1. Lighting & Atmosphere Rig (Mediterranean Clear Daylight V5-14 Baseline)
 # ============================================================================
 
-func _build_lighting_rig(_masterplan: Dictionary) -> Node3D:
+func _build_lighting_rig(_masterplan: Dictionary, lighting_baseline: String = "noon_clear") -> Node3D:
 	var lighting := Node3D.new()
 	lighting.name = "Lighting"
 
-	# Sun shining warmly from South-East-Up (basis.z = direction toward sun)
-	# so north-facing cameras (01, 05, 06, 07, 08) & west/east vistas have crisp 3/4 relief shadows.
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
+	var wenv := WorldEnvironment.new()
+	wenv.name = "WorldEnvironment"
+	var env := Environment.new()
+	var sky := Sky.new()
+	var psky := ProceduralSkyMaterial.new()
+	sky.sky_material = psky
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	wenv.environment = env
+	lighting.add_child(sun)
+	lighting.add_child(wenv)
+
+	if lighting_baseline == "night":
+		# Keep ProceduralSkyMaterial on standalone masterplan night rig so both Godot Forward+
+		# and SeedSceneSnapshotExporter read the exact deep coastal midnight indigo sky palette.
+		var lf := SeedLightingFrame.new()
+		lf.bind_targets(sun, wenv)
+		var nf: Dictionary = SeedLightingFrame.resolve_v5_baseline_frame("night", "High", {
+			"sun_azimuth_degrees": 215.0,
+		})
+		lf.apply_frame(nf, true)
+		lf.unbind_targets()
+		psky.sky_top_color = Color(0.014, 0.030, 0.082)
+		psky.sky_horizon_color = Color(0.042, 0.078, 0.165)
+		psky.ground_horizon_color = Color(0.045, 0.068, 0.130)
+		psky.ground_bottom_color = Color(0.024, 0.036, 0.068)
+		env.ambient_light_color = Color(0.11, 0.18, 0.36)
+		env.ambient_light_energy = 0.13
+		env.fog_enabled = true
+		env.volumetric_fog_enabled = false
+		env.fog_density = 0.00058
+		env.fog_light_color = Color(0.042, 0.075, 0.155)
+		var ws := _MasterplanWeatherStateNode.new()
+		ws.name = "MasterplanNightWeatherState"
+		ws.wet_gloss_01 = 0.38
+		ws.day_phase01 = 0.9375
+		ws.everyday_weather = "Clear"
+		lighting.add_child(ws)
+		return lighting
+
+	# Sun shining warmly from South-East-Up (basis.z = direction toward sun)
+	# so north-facing cameras (01, 05, 06, 07, 08) & west/east vistas have crisp 3/4 relief shadows.
 	var to_sun := Vector3(0.42, 0.72, 0.55).normalized()
 	sun.transform = Transform3D(Basis.looking_at(-to_sun, Vector3.UP), Vector3.ZERO)
 	sun.light_color = Color(1.0, 0.95, 0.87)
@@ -434,20 +505,11 @@ func _build_lighting_rig(_masterplan: Dictionary) -> Node3D:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 650.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	lighting.add_child(sun)
 
-	var wenv := WorldEnvironment.new()
-	wenv.name = "WorldEnvironment"
-	var env := Environment.new()
-	var sky := Sky.new()
-	var psky := ProceduralSkyMaterial.new()
 	psky.sky_top_color = Color(0.18, 0.43, 0.77)
 	psky.sky_horizon_color = Color(0.75, 0.85, 0.93)
 	psky.ground_horizon_color = Color(0.48, 0.54, 0.54)
 	psky.ground_bottom_color = Color(0.24, 0.30, 0.33)
-	sky.sky_material = psky
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color(0.64, 0.73, 0.82)
 	env.ambient_light_energy = 0.68
@@ -461,36 +523,46 @@ func _build_lighting_rig(_masterplan: Dictionary) -> Node3D:
 	env.fog_enabled = true
 	env.fog_density = 0.00038
 	env.fog_light_color = Color(0.72, 0.82, 0.91)
-	wenv.environment = env
-	lighting.add_child(wenv)
 
 	return lighting
 
 
-func _build_accent_fixture_lights(masterplan: Dictionary) -> Node3D:
+func _build_accent_fixture_lights(masterplan: Dictionary, lighting_baseline: String = "noon_clear") -> Node3D:
 	var fixtures := Node3D.new()
 	fixtures.name = "AccentFixtures"
+	var is_night: bool = (lighting_baseline == "night")
+	var max_lights: int = 96 if is_night else 24
 	var count: int = 0
 	for p_raw: Variant in (masterplan.get("props", []) as Array):
 		if not (p_raw is Dictionary):
 			continue
 		var p: Dictionary = p_raw as Dictionary
 		var role: String = str(p.get("propRole", ""))
-		if role != "gate_brazier" and role != "harbor_beacon":
-			continue
-		if count >= 24:
+		if is_night:
+			if role != "gate_brazier" and role != "harbor_beacon" and role != "streetlamp":
+				continue
+		else:
+			if role != "gate_brazier" and role != "harbor_beacon":
+				continue
+		if count >= max_lights:
 			break
 		var pos: Array = p.get("posM", [0.0, 0.0, 0.0]) as Array
 		var fp: Array = p.get("footprintM", [1.0, 1.0, 2.0]) as Array
 		var omni := OmniLight3D.new()
 		omni.name = "Fixture_%s" % str(p.get("id", "light_%d" % count))
 		omni.position = Vector3(float(pos[0]), float(pos[1]) + float(fp[2]) + 0.35, float(pos[2]))
-		omni.light_color = Color(1.0, 0.74, 0.38)
-		omni.light_energy = 1.8 if role == "harbor_beacon" else 1.4
-		omni.omni_range = 12.0 if role == "harbor_beacon" else 8.5
+		if is_night:
+			omni.light_color = Color(1.0, 0.66, 0.25) if role == "streetlamp" else Color(1.0, 0.60, 0.22)
+			omni.light_energy = 6.2 if role == "harbor_beacon" else (5.6 if role == "gate_brazier" else 5.4)
+			omni.omni_range = 24.0 if role == "harbor_beacon" else 19.5
+			omni.omni_attenuation = 1.12
+		else:
+			omni.light_color = Color(1.0, 0.74, 0.38)
+			omni.light_energy = 1.8 if role == "harbor_beacon" else 1.4
+			omni.omni_range = 12.0 if role == "harbor_beacon" else 8.5
 		omni.shadow_enabled = false
 		omni.set_meta("fixture_id", str(p.get("id", "")))
-		omni.set_meta("fixture_socket_id", "flame_core")
+		omni.set_meta("fixture_socket_id", "lantern_wick" if role == "streetlamp" else "flame_core")
 		fixtures.add_child(omni)
 		count += 1
 	if count == 0:
@@ -1322,6 +1394,117 @@ func _build_roads(masterplan: Dictionary, parent: Node3D, clearance_idx: Diction
 		"road_meshes": road_meshes,
 		"road_segments": road_segments,
 		"street_relief": relief_total,
+	}
+
+
+func _build_waterfront_quays(
+	masterplan: Dictionary,
+	parent: Node3D,
+	clearance_idx: Dictionary = {}
+) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	if city_id != "pilot_port_hydro_megacity":
+		return {"quay_meshes": 0, "quay_relief": StreetReliefBuilder.empty_metrics()}
+
+	# Greyharbor's exposed harbor waterfront terrace edges bordering the sea basin:
+	# Customs Quay west (x=146) & south (z=-64), West Wharf east (x=-142) & south (z=-60),
+	# plus Sea Gate seawall moles (z=-28) facing the inner harbor.
+	var edge_specs: Array[Dictionary] = [
+		{
+			"id": "gh_customs_quay_west",
+			"a": Vector3(146.0, 2.0, -262.0),
+			"b": Vector3(146.0, 2.0, -64.0),
+			"dir_out": Vector3(-1.0, 0.0, 0.0),
+			"with_fenders": true,
+			"with_recesses": true,
+			"with_bollards": true,
+			"drop_m": 4.0,
+			"grade_id": 1.0,
+		},
+		{
+			"id": "gh_customs_quay_south",
+			"a": Vector3(146.0, 2.0, -64.0),
+			"b": Vector3(256.0, 2.0, -64.0),
+			"dir_out": Vector3(0.0, 0.0, 1.0),
+			"with_fenders": true,
+			"with_recesses": true,
+			"with_bollards": true,
+			"drop_m": 4.0,
+			"grade_id": 1.0,
+		},
+		{
+			"id": "gh_west_wharf_east",
+			"a": Vector3(-142.0, 2.0, -60.0),
+			"b": Vector3(-142.0, 2.0, -262.0),
+			"dir_out": Vector3(1.0, 0.0, 0.0),
+			"with_fenders": true,
+			"with_recesses": true,
+			"with_bollards": true,
+			"drop_m": 4.0,
+			"grade_id": 1.0,
+		},
+		{
+			"id": "gh_west_wharf_south",
+			"a": Vector3(-316.0, 2.0, -60.0),
+			"b": Vector3(-142.0, 2.0, -60.0),
+			"dir_out": Vector3(0.0, 0.0, 1.0),
+			"with_fenders": true,
+			"with_recesses": true,
+			"with_bollards": true,
+			"drop_m": 4.0,
+			"grade_id": 1.0,
+		},
+		{
+			"id": "gh_mole_west_harbor",
+			"a": Vector3(-140.0, 0.0, -28.0),
+			"b": Vector3(-13.5, 0.0, -28.0),
+			"dir_out": Vector3(0.0, 0.0, -1.0),
+			"with_fenders": true,
+			"with_recesses": true,
+			"with_bollards": true,
+			"drop_m": 3.2,
+			"grade_id": 1.0,
+		},
+		{
+			"id": "gh_mole_east_harbor",
+			"a": Vector3(13.5, 0.0, -28.0),
+			"b": Vector3(150.0, 0.0, -28.0),
+			"dir_out": Vector3(0.0, 0.0, -1.0),
+			"with_fenders": true,
+			"with_recesses": true,
+			"with_bollards": true,
+			"drop_m": 3.2,
+			"grade_id": 1.0,
+		},
+	]
+
+	var built: Dictionary = StreetReliefBuilder.build_waterfront_quay_edge_buffer(edge_specs, clearance_idx)
+	var buf: StreetReliefBuilder.V2ReliefBuffer = built["buffer"] as StreetReliefBuilder.V2ReliefBuffer
+	var q_metrics: Dictionary = built["metrics"] as Dictionary
+	if buf.idx.is_empty():
+		return {"quay_meshes": 0, "quay_relief": q_metrics}
+
+	var quays_root := Node3D.new()
+	quays_root.name = "WaterfrontQuays"
+	parent.add_child(quays_root)
+
+	var mat := _get_v2_surface_material("waterfront_quays", -1)
+	var mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(buf, mat)
+	var mi := _make_v2_mesh_instance(
+		"WaterfrontQuayRelief_%s" % city_id,
+		mesh,
+		"masterplan_waterfront_quay_relief",
+		Vector2i(4, -5),
+		"quay",
+		"waterfront_quay:%s" % city_id
+	)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.set_meta("street_relief_metrics", q_metrics)
+	quays_root.add_child(mi)
+
+	return {
+		"quay_meshes": 1,
+		"quay_relief": q_metrics,
 	}
 
 

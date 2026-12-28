@@ -85,6 +85,17 @@ const PLAZA_RADIAL_RIB_HEIGHT_M: float = 0.032
 const PLAZA_DAIS_STEP1_Y_M: float = 0.125
 const PLAZA_DAIS_STEP2_Y_M: float = 0.245
 
+# Wave 6 Visual Polish #5: Harbour Quays, Timber Fender Pilings, Mooring Bollards & Stair/Bridge Parapets
+const QUAY_COPING_HEIGHT_M: float = 0.18
+const QUAY_COPING_WIDTH_M: float = 0.62
+const QUAY_FENDER_PILING_DEPTH_M: float = 2.80
+const QUAY_FENDER_PILING_TOP_M: float = QUAY_COPING_HEIGHT_M + 0.52 # +0.70m above quay deck (+0.52m above coping)
+const QUAY_FENDER_PILING_RADIUS_M: float = 0.19 # 0.38m octagonal timber piling
+const STAIR_CHEEK_WALL_HEIGHT_M: float = 0.66
+const BRIDGE_PARAPET_HEIGHT_M: float = 0.68
+const NEWEL_PIER_HEIGHT_M: float = 1.18
+const WHEEL_GUARD_PLINTH_HEIGHT_M: float = 0.26
+
 # Live SeedWorldMain curbed-above urban street datum offsets (zero z-fighting over existing street decks)
 const LIVE_GUTTER_INVERT_Y_M: float = 0.028
 const LIVE_CARRIAGEWAY_SHOULDER_Y_M: float = 0.083 # gutter depth = 0.055m (>= 0.045m)
@@ -142,6 +153,16 @@ static func empty_metrics() -> Dictionary:
 		"plaza_dais_count": 0,
 		"plaza_grate_count": 0,
 		"plaza_bollard_count": 0,
+		"quay_coping_count": 0,
+		"fender_piling_count": 0,
+		"rub_rail_count": 0,
+		"mooring_bollard_count": 0,
+		"boat_landing_recess_count": 0,
+		"stair_cheek_wall_count": 0,
+		"newel_pier_count": 0,
+		"parapet_capstone_count": 0,
+		"scupper_notch_count": 0,
+		"wheel_guard_plinth_count": 0,
 		"relief_triangles": 0,
 	}
 
@@ -165,6 +186,16 @@ static func merge_metrics(dst: Dictionary, src: Dictionary) -> void:
 		"plaza_dais_count",
 		"plaza_grate_count",
 		"plaza_bollard_count",
+		"quay_coping_count",
+		"fender_piling_count",
+		"rub_rail_count",
+		"mooring_bollard_count",
+		"boat_landing_recess_count",
+		"stair_cheek_wall_count",
+		"newel_pier_count",
+		"parapet_capstone_count",
+		"scupper_notch_count",
+		"wheel_guard_plinth_count",
 		"relief_triangles",
 	]:
 		dst[k] = int(dst.get(k, 0)) + int(src.get(k, 0))
@@ -571,6 +602,7 @@ static func build_clearance_index(masterplan: Dictionary) -> Dictionary:
 		var hz: float = float(fp[0]) * 0.5 * s + float(fp[1]) * 0.5 * c
 		buildings.append({
 			"id": str(b.get("id", "")),
+			"role": str(b.get("role", "")),
 			"pos": Vector3(float(p[0]), float(p[1]), float(p[2])),
 			"hx": hx,
 			"hz": hz,
@@ -678,6 +710,44 @@ static func point_inside_building_xz(pt: Vector3, clearance_idx: Dictionary, mar
 			continue
 		if absf(pt.x - bp.x) <= float(b["hx"]) + margin_m and absf(pt.z - bp.z) <= float(b["hz"]) + margin_m:
 			return true
+	return false
+
+
+static func point_inside_blocking_structure_xz(
+	pt: Vector3,
+	clearance_idx: Dictionary,
+	margin_m: float = 0.35,
+	skip_grand_stair_modules: bool = false
+) -> bool:
+	for b: Dictionary in (clearance_idx.get("buildings", []) as Array):
+		var role: String = str(b.get("role", ""))
+		if skip_grand_stair_modules and role == "grand_stair_module":
+			continue
+		var bp: Vector3 = b["pos"] as Vector3
+		var y_tol: float = 10.0 if role in ["bridge_span", "monument_gate", "rampart_gatehouse", "overlook_platform"] else 5.5
+		if absf(pt.y - bp.y) > y_tol:
+			continue
+		var eff_m: float = margin_m + (0.65 if role in ["bridge_span", "monument_gate", "rampart_gatehouse", "overlook_platform"] else 0.0)
+		if absf(pt.x - bp.x) <= float(b["hx"]) + eff_m and absf(pt.z - bp.z) <= float(b["hz"]) + eff_m:
+			return true
+	return false
+
+
+static func point_near_camera_xz(pt: Vector3, clearance_idx: Dictionary, min_cam_margin: float = 2.8) -> bool:
+	for cam: Dictionary in (clearance_idx.get("cameras", []) as Array):
+		var eye: Vector3 = cam["eye"] as Vector3
+		var pave_y: float = float(cam["pave_y"])
+		if absf(pt.y - pave_y) > 5.0 and absf(pt.y - eye.y) > 5.0:
+			continue
+		var rel := Vector2(pt.x - eye.x, pt.z - eye.z)
+		if rel.length() < min_cam_margin:
+			return true
+		var fwd: Vector2 = cam["fwd_xz"] as Vector2
+		var along: float = rel.dot(fwd)
+		if along > 0.0 and along < 4.5:
+			var lateral: float = absf(rel.x * (-fwd.y) + rel.y * fwd.x)
+			if lateral < 1.35:
+				return true
 	return false
 
 
@@ -1285,6 +1355,934 @@ static func _emit_tactile_crossing(
 
 
 # ============================================================================
+# Wave 6 Visual Polish #5: Harbour Quays, Timber Fender Pilings, Mooring Bollards,
+# Recessed Boat Landings, Stepped Grand-Stair Cheek Walls & Bridge Parapets
+# ============================================================================
+
+## Emits a single heavy chamfered granite waterside quay coping stone (+0.18m lip)
+## with beveled outer drip nose overhanging the quay edge.
+static func _emit_quay_coping_stone(
+	buf: V2ReliefBuffer,
+	center_pos: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	block_len: float,
+	block_wid: float,
+	grade_id: float,
+	stone_tint: Color,
+	seed_h: int
+) -> void:
+	var j_y: float = (hash_f01(seed_h, 11) - 0.5) * 0.012
+	var shade: float = 0.94 + (hash_f01(seed_h, 23) - 0.5) * 0.14
+	var c_col := Color(stone_tint.r * shade, stone_tint.g * shade, stone_tint.b * shade, 0.14)
+	var base_col := Color(c_col.r * 0.86, c_col.g * 0.86, c_col.b * 0.86, 0.20)
+	var top_y: float = QUAY_COPING_HEIGHT_M + j_y
+
+	# Solid lower granite coping bed anchored -0.08m into quay deck
+	push_beveled_box(
+		buf, center_pos, dir_f, dir_out,
+		block_len, block_wid,
+		-0.08, top_y - 0.05,
+		KIT_CURB_DRESSED_STONE, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY,
+		base_col, grade_id, 0.018, 0.42
+	)
+	# Overhanging beveled outer granite drip-edge crown (+0.07m proud toward harbor water)
+	push_beveled_box(
+		buf, center_pos + dir_out * 0.035, dir_f, dir_out,
+		block_len, block_wid + 0.07,
+		top_y - 0.055, top_y,
+		KIT_CURB_DRESSED_STONE, KIT_ASHLAR_CEREMONIAL, ZONE_QUAY,
+		c_col, grade_id, 0.036, 0.34
+	)
+
+
+## Emits a vertical weathered oak timber wharf fender piling (0.36m octagonal post)
+## driven -2.8m below quay deck with damp/algae lower tidal zone, twin forged-iron
+## binding hoops, wall anchor bracket, and iron-banded cap rising +0.38m above coping.
+static func _emit_timber_fender_piling(
+	buf: V2ReliefBuffer,
+	base_pos: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	grade_id: float,
+	seed_h: int
+) -> void:
+	var var_t: float = 0.92 + (hash_f01(seed_h, 7) - 0.5) * 0.16
+	var h_var: float = (hash_f01(seed_h, 19) - 0.5) * 0.05
+	var oak_upper := Color(0.58 * var_t, 0.45 * var_t, 0.34 * var_t, 0.18)
+	var oak_tidal := Color(0.32 * var_t, 0.39 * var_t, 0.27 * var_t, 0.28)
+	var iron_band := Color(0.28, 0.30, 0.34, 0.0)
+	var iron_cap := Color(0.38, 0.40, 0.44, 0.0)
+	var r_post: float = QUAY_FENDER_PILING_RADIUS_M
+	var y_cap_top: float = QUAY_FENDER_PILING_TOP_M + h_var
+
+	# 1. Submerged & tidal green-algae damp lower timber piling (-2.80m to -0.65m)
+	push_octagonal_prism(
+		buf, base_pos, r_post * 1.08, r_post * 1.02,
+		-QUAY_FENDER_PILING_DEPTH_M, -0.65,
+		KIT_SOIL, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY,
+		oak_tidal, grade_id, 0.94, false, 8
+	)
+	# 2. Upper weathered silver-oak octagonal fender shaft (-0.65m to +0.44m)
+	push_octagonal_prism(
+		buf, base_pos, r_post * 1.02, r_post,
+		-0.65, y_cap_top - 0.12,
+		KIT_SOIL, KIT_FRONTAGE_APRON_TILE, ZONE_QUAY,
+		oak_upper, grade_id, 0.44, true, 8
+	)
+	# 3. Twin forged-iron binding hoops around head and deck-line
+	push_octagonal_prism(
+		buf, base_pos, r_post + 0.018, r_post + 0.018,
+		y_cap_top - 0.20, y_cap_top - 0.11,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		iron_band, grade_id, 0.22, true, 8
+	)
+	push_octagonal_prism(
+		buf, base_pos, r_post + 0.016, r_post + 0.016,
+		-0.06, 0.03,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		iron_band, grade_id, 0.48, true, 8
+	)
+	# 4. Chamfered iron-banded dome cap rising +0.38m above coping
+	push_octagonal_prism(
+		buf, base_pos, r_post * 0.98, r_post * 0.52,
+		y_cap_top - 0.11, y_cap_top,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		iron_cap, grade_id, 0.18, true, 8
+	)
+	# 5. Heavy iron tie-back bracket pinning fender piling into quay masonry
+	push_beveled_box(
+		buf, base_pos - dir_out * (r_post + 0.08), dir_f, dir_out,
+		0.16, 0.24,
+		-0.08, 0.06,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		iron_band, grade_id, 0.012, 0.42
+	)
+
+
+## Emits 2 horizontal weathered oak timber rub-rails spanning between two fender pilings.
+static func _emit_timber_rub_rails(
+	buf: V2ReliefBuffer,
+	p_a: Vector3,
+	p_b: Vector3,
+	dir_out: Vector3,
+	grade_id: float
+) -> void:
+	var oak_hi := Color(0.52, 0.41, 0.31, 0.20)
+	var oak_lo := Color(0.34, 0.40, 0.28, 0.26)
+	var off_out: Vector3 = dir_out * 0.08
+	# Upper splash-zone rub-rail (y = -0.32m)
+	push_beam(
+		buf,
+		p_a + off_out + Vector3(0.0, -0.32, 0.0),
+		p_b + off_out + Vector3(0.0, -0.32, 0.0),
+		0.085, 0.11,
+		KIT_SOIL, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY,
+		oak_hi, grade_id
+	)
+	# Lower tidal rub-rail (y = -1.24m)
+	push_beam(
+		buf,
+		p_a + off_out + Vector3(0.0, -1.24, 0.0),
+		p_b + off_out + Vector3(0.0, -1.24, 0.0),
+		0.085, 0.11,
+		KIT_SOIL, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY,
+		oak_lo, grade_id
+	)
+
+
+## Emits a heavy cast-iron T-head or mushroom harbour mooring bollard on a dressed granite pad.
+static func _emit_cast_iron_mooring_bollard(
+	buf: V2ReliefBuffer,
+	base_pos: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	grade_id: float,
+	is_t_head: bool = true
+) -> void:
+	var pad_stone := Color(0.90, 0.89, 0.85, 0.14)
+	var iron_dark := Color(0.24, 0.26, 0.30, 0.0)
+	var iron_body := Color(0.32, 0.34, 0.39, 0.0)
+	var iron_hi := Color(0.46, 0.48, 0.53, 0.0)
+
+	# 1. Dressed granite mooring anchor pad (-0.06m..+0.07m)
+	push_beveled_box(
+		buf, base_pos, dir_f, dir_out,
+		0.80, 0.78,
+		-0.06, 0.07,
+		KIT_CURB_DRESSED_STONE, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY,
+		pad_stone, grade_id, 0.024, 0.32
+	)
+	# 2. Bolted flared cast-iron base flange (+0.06m..+0.19m)
+	push_octagonal_prism(
+		buf, base_pos, 0.285, 0.225,
+		0.06, 0.19,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		iron_dark, grade_id, 0.28, true, 8
+	)
+	# 3. Heavy cast-iron waist barrel (+0.19m..+0.52m)
+	push_octagonal_prism(
+		buf, base_pos, 0.168, 0.148,
+		0.19, 0.52,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		iron_body, grade_id, 0.22, true, 8
+	)
+	if is_t_head:
+		# 4a. Forged cast-iron T-head mooring horn bar & crown boss (+0.50m..+0.74m)
+		push_beveled_box(
+			buf, base_pos, dir_f, dir_out,
+			0.70, 0.25,
+			0.49, 0.68,
+			KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+			iron_hi, grade_id, 0.042, 0.18
+		)
+		push_octagonal_prism(
+			buf, base_pos, 0.155, 0.095,
+			0.66, 0.74,
+			KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+			iron_hi, grade_id, 0.16, true, 8
+		)
+	else:
+		# 4b. Heavy flared mushroom bitt lip & chamfered dome crown (+0.48m..+0.74m)
+		push_octagonal_prism(
+			buf, base_pos, 0.155, 0.268,
+			0.48, 0.62,
+			KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+			iron_hi, grade_id, 0.20, true, 8
+		)
+		push_octagonal_prism(
+			buf, base_pos, 0.268, 0.155,
+			0.62, 0.74,
+			KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+			iron_hi, grade_id, 0.16, true, 8
+		)
+
+
+## Emits a recessed stone boat-landing stair & iron-ring ladder alcove along a quay edge.
+static func _emit_quay_boat_landing_recess(
+	buf: V2ReliefBuffer,
+	center_pos: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	grade_id: float,
+	stone_tint: Color
+) -> void:
+	var cheek_col := Color(stone_tint.r * 0.88, stone_tint.g * 0.88, stone_tint.b * 0.86, 0.18)
+	var step_col_hi := Color(0.72, 0.74, 0.72, 0.22)
+	var step_col_lo := Color(0.42, 0.49, 0.39, 0.28)
+	var iron_col := Color(0.30, 0.32, 0.36, 0.0)
+
+	# 1. Flanking stepped granite return cheek piers framing the 3.2m landing opening
+	for sf: float in [-1.0, 1.0]:
+		var cp: Vector3 = center_pos + dir_f * (sf * 1.72) - dir_out * 0.18
+		push_beveled_box(
+			buf, cp, dir_f, dir_out,
+			0.44, 0.92,
+			-2.10, QUAY_COPING_HEIGHT_M + 0.08,
+			KIT_CURB_DRESSED_STONE, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY,
+			cheek_col, grade_id, 0.032, 0.56
+		)
+
+	# 2. Five descending wet basalt boat-landing steps stepped along the face
+	for si: int in range(5):
+		var frac: float = float(si) / 4.0
+		var sy_top: float = lerpf(-0.18, -1.78, frac)
+		var step_col: Color = step_col_hi.lerp(step_col_lo, frac)
+		var sp: Vector3 = center_pos + dir_f * (-0.95 + float(si) * 0.42) + dir_out * (0.14 + float(si) * 0.04)
+		push_beveled_box(
+			buf, sp, dir_f, dir_out,
+			0.54, 0.44,
+			sy_top - 0.38, sy_top,
+			KIT_QUAY_HARBOR_SLAB, KIT_CURB_DRESSED_STONE, ZONE_QUAY,
+			step_col, grade_id, 0.020, lerpf(0.62, 0.94, frac)
+		)
+
+	# 3. Forged-iron boat ladder (twin side stiles + 6 rungs) & heavy mooring ring
+	var lad_base: Vector3 = center_pos + dir_f * 1.02 + dir_out * 0.16
+	for ls: float in [-0.20, 0.20]:
+		var sp_l: Vector3 = lad_base + dir_f * ls
+		push_beam(
+			buf,
+			sp_l + Vector3(0.0, -2.15, 0.0),
+			sp_l + Vector3(0.0, QUAY_COPING_HEIGHT_M + 0.14, 0.0),
+			0.026, 0.026,
+			KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+			iron_col, grade_id
+		)
+	for ri: int in range(6):
+		var ry: float = -1.90 + float(ri) * 0.38
+		push_beam(
+			buf,
+			lad_base - dir_f * 0.20 + Vector3(0.0, ry, 0.0),
+			lad_base + dir_f * 0.20 + Vector3(0.0, ry, 0.0),
+			0.022, 0.022,
+			KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+			iron_col, grade_id
+		)
+	# Iron mooring ring plate on recess wall
+	var ring_p: Vector3 = center_pos - dir_f * 1.25 + dir_out * 0.08
+	push_beveled_box(
+		buf, ring_p, dir_f, dir_out,
+		0.24, 0.08,
+		-0.58, -0.34,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		iron_col, grade_id, 0.012, 0.65
+	)
+	push_octagonal_prism(
+		buf, ring_p + dir_out * 0.08, 0.11, 0.11,
+		-0.54, -0.46,
+		KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER,
+		Color(0.42, 0.44, 0.48, 0.0), grade_id, 0.60, true, 8
+	)
+
+
+## Emits weathered damp splash & green-algae lower apron tones along a quay drop skirt.
+static func _emit_quay_damp_skirt_apron(
+	buf: V2ReliefBuffer,
+	p_a: Vector3,
+	p_b: Vector3,
+	dir_out: Vector3,
+	drop_m: float,
+	grade_id: float
+) -> void:
+	var seg_len: float = p_a.distance_to(p_b)
+	if seg_len < 0.2:
+		return
+	var uv2_damp := Vector2(float(KIT_QUAY_HARBOR_SLAB), float(KIT_CURB_DRESSED_STONE))
+	var splash_col := Color(0.62, 0.64, 0.62, 0.24)
+	var algae_col := Color(0.36, 0.46, 0.33, 0.30)
+	var out_eps: Vector3 = dir_out * 0.024
+	var y_mid: float = -0.92
+	var y_lo: float = -minf(maxf(drop_m, 1.8), 2.85)
+
+	# Upper damp splash band (-0.04m..-0.92m)
+	push_quad(
+		buf,
+		p_a + out_eps + Vector3(0.0, -0.04, 0.0),
+		p_b + out_eps + Vector3(0.0, -0.04, 0.0),
+		p_b + out_eps + Vector3(0.0, y_mid, 0.0),
+		p_a + out_eps + Vector3(0.0, y_mid, 0.0),
+		dir_out, splash_col, uv2_damp,
+		Vector4(0.0, -0.04, float(ZONE_QUAY), grade_id),
+		Vector4(seg_len, -0.04, float(ZONE_QUAY), grade_id),
+		Vector4(seg_len, y_mid, float(ZONE_QUAY), grade_id),
+		Vector4(0.0, y_mid, float(ZONE_QUAY), grade_id),
+		0.80
+	)
+	# Lower green-algae tidal band (-0.92m..-2.85m)
+	push_quad(
+		buf,
+		p_a + out_eps + Vector3(0.0, y_mid, 0.0),
+		p_b + out_eps + Vector3(0.0, y_mid, 0.0),
+		p_b + out_eps + Vector3(0.0, y_lo, 0.0),
+		p_a + out_eps + Vector3(0.0, y_lo, 0.0),
+		dir_out, algae_col, uv2_damp,
+		Vector4(0.0, y_mid, float(ZONE_QUAY), grade_id),
+		Vector4(seg_len, y_mid, float(ZONE_QUAY), grade_id),
+		Vector4(seg_len, y_lo, float(ZONE_QUAY), grade_id),
+		Vector4(0.0, y_lo, float(ZONE_QUAY), grade_id),
+		0.94
+	)
+
+
+## Emits complete waterfront quay relief along an arbitrary list of straight quay edge specs.
+## Used both for Greyharbor's exposed harbor terrace edges and waterfront road edges.
+static func build_waterfront_quay_edge_buffer(
+	edge_specs: Array[Dictionary],
+	clearance_idx: Dictionary
+) -> Dictionary:
+	var buf := V2ReliefBuffer.new()
+	var metrics: Dictionary = empty_metrics()
+
+	for spec: Dictionary in edge_specs:
+		var eid: String = str(spec.get("id", "quay_edge"))
+		var eid_h: int = hash_str(eid)
+		var pa: Vector3 = spec["a"] as Vector3
+		var pb: Vector3 = spec["b"] as Vector3
+		var dir_out: Vector3 = (spec["dir_out"] as Vector3).normalized()
+		var seg_vec: Vector3 = pb - pa
+		var horiz := Vector3(seg_vec.x, 0.0, seg_vec.z)
+		var seg_len: float = horiz.length()
+		if seg_len < 3.0:
+			continue
+		var dir_f: Vector3 = horiz / seg_len
+		var with_fenders: bool = bool(spec.get("with_fenders", true))
+		var with_promenade_fenders: bool = bool(spec.get("with_promenade_fenders", false))
+		var with_recesses: bool = bool(spec.get("with_recesses", true))
+		var with_bollards: bool = bool(spec.get("with_bollards", true))
+		var drop_m: float = float(spec.get("drop_m", 3.6))
+		var grade_id: float = float(spec.get("grade_id", 1.0))
+		var stone_tint: Color = spec.get("stone_tint", Color(0.92, 0.91, 0.87, 0.14)) as Color
+		var self_road_id: String = str(spec.get("self_road_id", ""))
+		var skip_ranges: Array = spec.get("skip_ranges", []) as Array
+
+		# 1. Plan periodic recessed stone boat-landing stair alcoves on long straight water-drop runs
+		var recess_s: Array[float] = []
+		if with_recesses and with_fenders and seg_len >= 44.0:
+			var rs: float = 24.0
+			while rs <= seg_len - 20.0:
+				var rp: Vector3 = pa.lerp(pb, rs / seg_len)
+				if (
+					not point_inside_building_xz(rp, clearance_idx, 1.5)
+					and not point_in_any_plaza(rp, clearance_idx, 1.0)
+					and not point_near_camera_xz(rp, clearance_idx, 3.0)
+				):
+					recess_s.append(rs)
+				rs += 42.0
+			for r_loc: float in recess_s:
+				var rp: Vector3 = pa.lerp(pb, r_loc / seg_len)
+				_emit_quay_boat_landing_recess(buf, rp, dir_f, dir_out, grade_id, stone_tint)
+				metrics["boat_landing_recess_count"] = int(metrics["boat_landing_recess_count"]) + 1
+
+		# 2. Damp / algae lower quay apron skirt along water-drop edges
+		if with_fenders:
+			var skirt_steps: int = clampi(int(ceil(seg_len / 14.0)), 1, 24)
+			for si: int in range(skirt_steps):
+				var t0: float = float(si) / float(skirt_steps)
+				var t1: float = float(si + 1) / float(skirt_steps)
+				var smid: float = 0.5 * (t0 + t1) * seg_len
+				var in_rec: bool = false
+				for r_loc: float in recess_s:
+					if absf(smid - r_loc) < 2.2:
+						in_rec = true
+						break
+				if in_rec:
+					continue
+				_emit_quay_damp_skirt_apron(buf, pa.lerp(pb, t0), pa.lerp(pb, t1), dir_out, drop_m, grade_id)
+
+		# 3. Heavy staggered chamfered granite waterside coping stones (+0.18m lip)
+		var coping_pitch: float = 1.48
+		var coping_len: float = 1.435 # crisp 4.5cm staggered masonry joint gap
+		var coping_cnt: int = int(floor(seg_len / coping_pitch))
+		for ci: int in range(coping_cnt):
+			var loc_s: float = (float(ci) + 0.5) * coping_pitch
+			if loc_s < 0.7 or loc_s > seg_len - 0.7:
+				continue
+			var skip_c: bool = false
+			for r_loc: float in recess_s:
+				if absf(loc_s - r_loc) < 2.15:
+					skip_c = true
+					break
+			if not skip_c:
+				for sr_raw: Variant in skip_ranges:
+					if sr_raw is Vector2:
+						var sr_v: Vector2 = sr_raw as Vector2
+						if loc_s >= sr_v.x and loc_s <= sr_v.y:
+							skip_c = true
+							break
+			if skip_c:
+				continue
+			var cp: Vector3 = pa.lerp(pb, loc_s / seg_len) - dir_out * (QUAY_COPING_WIDTH_M * 0.42)
+			if point_inside_building_xz(cp, clearance_idx, 0.25) or point_in_any_plaza(cp, clearance_idx, 0.25):
+				continue
+			if not self_road_id.is_empty() and point_in_other_road_carriageway(cp, self_road_id, clearance_idx, 0.35):
+				continue
+			_emit_quay_coping_stone(buf, cp, dir_f, dir_out, coping_len, QUAY_COPING_WIDTH_M, grade_id, stone_tint, eid_h + ci * 17)
+			metrics["quay_coping_count"] = int(metrics["quay_coping_count"]) + 1
+
+		# 4. Vertical weathered oak timber wharf fender pilings (-2.8m..+0.70m) + 2-tier rub-rails
+		if with_fenders or with_promenade_fenders:
+			var pile_pitch: float = 5.20 if with_fenders else 6.00
+			var ps: float = 2.6 if with_fenders else 4.2
+			var prev_pile_valid: bool = false
+			var prev_pile_pos: Vector3 = Vector3.ZERO
+			var pile_i: int = 0
+			while ps <= seg_len - 2.2:
+				var skip_p: bool = false
+				for r_loc: float in recess_s:
+					if absf(ps - r_loc) < 2.55:
+						skip_p = true
+						break
+				if not skip_p and with_promenade_fenders:
+					# Keep open cargo loading lanes & crossings clear on dockside quay promenades
+					for sr_raw: Variant in skip_ranges:
+						if sr_raw is Vector2:
+							var sr_v: Vector2 = sr_raw as Vector2
+							if ps >= sr_v.x - 1.5 and ps <= sr_v.y + 1.5:
+								skip_p = true
+								break
+					if (pile_i % 4) == 3:
+						skip_p = true
+				if not skip_p:
+					var pp: Vector3 = pa.lerp(pb, ps / seg_len) + dir_out * (QUAY_FENDER_PILING_RADIUS_M + 0.08)
+					var clear_p: bool = (
+						not point_inside_building_xz(pp, clearance_idx, 0.6)
+						and not point_near_camera_xz(pp, clearance_idx, 3.0)
+					)
+					if clear_p and with_promenade_fenders:
+						clear_p = can_place_obstacle(pp, 0.30, clearance_idx, self_road_id, 2.0, 1.35, 3.4, false)
+					if clear_p:
+						if with_fenders:
+							_emit_timber_fender_piling(buf, pp, dir_f, dir_out, grade_id, eid_h + pile_i * 31)
+						else:
+							# Promenade-side weathered oak timber fender post + iron hoops seated cleanly into deck
+							var var_t: float = 0.94 + (hash_f01(eid_h + pile_i * 31, 7) - 0.5) * 0.12
+							var oak_u := Color(0.56 * var_t, 0.43 * var_t, 0.31 * var_t, 0.18)
+							var iron_b := Color(0.28, 0.30, 0.34, 0.0)
+							push_octagonal_prism(buf, pp, 0.175, 0.165, -0.14, 0.56,
+								KIT_SOIL, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY, oak_u, grade_id, 0.42, true, 8)
+							push_octagonal_prism(buf, pp, 0.182, 0.182, 0.46, 0.54,
+								KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, iron_b, grade_id, 0.24, true, 8)
+							push_octagonal_prism(buf, pp, 0.162, 0.092, 0.54, 0.64,
+								KIT_GUTTER_IRON_GRATE, KIT_GUTTER_IRON_GRATE, ZONE_GUTTER, Color(0.38, 0.40, 0.44, 0.0), grade_id, 0.20, true, 8)
+						metrics["fender_piling_count"] = int(metrics["fender_piling_count"]) + 1
+						if prev_pile_valid and prev_pile_pos.distance_to(pp) <= pile_pitch * 1.25:
+							if with_fenders:
+								_emit_timber_rub_rails(buf, prev_pile_pos, pp, dir_out, grade_id)
+							else:
+								# Twin weathered oak cargo rub-rails along promenade fender posts
+								push_beam(buf, prev_pile_pos + dir_out * 0.05 + Vector3(0.0, 0.42, 0.0), pp + dir_out * 0.05 + Vector3(0.0, 0.42, 0.0),
+									0.065, 0.075, KIT_SOIL, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY, Color(0.50, 0.39, 0.29, 0.18), grade_id)
+								push_beam(buf, prev_pile_pos + dir_out * 0.05 + Vector3(0.0, 0.16, 0.0), pp + dir_out * 0.05 + Vector3(0.0, 0.16, 0.0),
+									0.065, 0.075, KIT_SOIL, KIT_QUAY_HARBOR_SLAB, ZONE_QUAY, Color(0.42, 0.35, 0.26, 0.22), grade_id)
+							metrics["rub_rail_count"] = int(metrics["rub_rail_count"]) + 2
+						prev_pile_pos = pp
+						prev_pile_valid = true
+					else:
+						prev_pile_valid = false
+				else:
+					prev_pile_valid = false
+				ps += pile_pitch
+				pile_i += 1
+
+		# 5. Heavy cast-iron T-head / mushroom harbour mooring bollards along quay coping
+		if with_bollards:
+			var bol_pitch: float = 12.0
+			# Stagger start offset (+4m) so bollards land midway between 12m quay streetlamps!
+			var bs: float = 4.0 if with_promenade_fenders else 6.0
+			var bol_i: int = 0
+			while bs <= seg_len - 4.0:
+				var skip_b: bool = false
+				for r_loc: float in recess_s:
+					if absf(bs - r_loc) < 3.2:
+						skip_b = true
+						break
+				if not skip_b:
+					for sr_raw: Variant in skip_ranges:
+						if sr_raw is Vector2:
+							var sr_v: Vector2 = sr_raw as Vector2
+							if bs >= sr_v.x - 1.2 and bs <= sr_v.y + 1.2:
+								skip_b = true
+								break
+				if not skip_b:
+					var b_inset: float = 0.46 if with_promenade_fenders else 0.92
+					var bp: Vector3 = pa.lerp(pb, bs / seg_len) - dir_out * b_inset
+					var p_margin: float = 1.25 if with_promenade_fenders else 1.80
+					if can_place_obstacle(bp, 0.42, clearance_idx, self_road_id, 2.0, p_margin, 3.4, false):
+						_emit_cast_iron_mooring_bollard(buf, bp, dir_f, dir_out, grade_id, (bol_i % 2 == 0))
+						metrics["mooring_bollard_count"] = int(metrics["mooring_bollard_count"]) + 1
+				bs += bol_pitch
+				bol_i += 1
+
+	metrics["relief_triangles"] = buf.idx.size() / 3
+	return {
+		"buffer": buf,
+		"metrics": metrics,
+	}
+
+
+## Detects which side(s) (-1 left, +1 right) of a quay/harbor road corridor face water/open quay.
+static func _detect_quay_open_sides(
+	pts: Array[Vector3],
+	rights: Array[Vector3],
+	kind: String,
+	clearance_idx: Dictionary
+) -> Array[int]:
+	if kind == "harbor_approach":
+		return [-1, 1]
+	var neg_hits: int = 0
+	var pos_hits: int = 0
+	for i: int in range(pts.size() - 1):
+		var pa: Vector3 = pts[i]
+		var pb: Vector3 = pts[i + 1]
+		var rm: Vector3 = rights[i].lerp(rights[i + 1], 0.5).normalized()
+		for t: float in [0.25, 0.50, 0.75]:
+			var pm: Vector3 = pa.lerp(pb, t)
+			for probe_d: float in [10.0, 18.0, 26.0]:
+				if point_inside_building_xz(pm - rm * probe_d, clearance_idx, 3.0):
+					neg_hits += 1
+				if point_inside_building_xz(pm + rm * probe_d, clearance_idx, 3.0):
+					pos_hits += 1
+	if neg_hits > pos_hits:
+		return [1]
+	if pos_hits > neg_hits:
+		return [-1]
+	return [-1]
+
+
+## Emits a true 3D stepped granite cheek-wall parapet bay with beveled overhanging capstone.
+static func _emit_stepped_cheek_wall_parapet(
+	buf: V2ReliefBuffer,
+	p_a: Vector3,
+	p_b: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	para_w: float,
+	wall_h: float,
+	wall_pri: int,
+	wall_sec: int,
+	wall_col: Color,
+	cap_pri: int,
+	cap_sec: int,
+	cap_col: Color,
+	grade_id: float,
+	metrics: Dictionary
+) -> void:
+	var seg_vec: Vector3 = p_b - p_a
+	var h_len: float = Vector2(seg_vec.x, seg_vec.z).length()
+	if h_len < 0.4:
+		return
+	var dy: float = absf(p_b.y - p_a.y)
+	# Subdivide steep stair runs into crisp horizontal stepped cheek-wall courses!
+	var step_cnt: int = 1
+	if dy > 0.20:
+		step_cnt = clampi(int(ceil(maxf(h_len / 2.8, dy / 0.85))), 1, 6)
+	var plinth_col := Color(wall_col.r * 0.86, wall_col.g * 0.86, wall_col.b * 0.86, wall_col.a)
+	var step_len: float = (h_len / float(step_cnt)) + 0.08
+	for si: int in range(step_cnt):
+		var ta: float = float(si) / float(step_cnt)
+		var tb: float = float(si + 1) / float(step_cnt)
+		var sa_p: Vector3 = p_a.lerp(p_b, ta)
+		var sb_p: Vector3 = p_a.lerp(p_b, tb)
+		var mid_p: Vector3 = sa_p.lerp(sb_p, 0.5)
+		var y_base: float = minf(sa_p.y, sb_p.y) - 0.32
+		var y_step_top: float = maxf(sa_p.y, sb_p.y) + wall_h
+		var base_ref := Vector3(mid_p.x, 0.0, mid_p.z)
+
+		# 1. Stepped lower cheek-wall plinth ledge anchored cleanly below stair deck
+		push_beveled_box(
+			buf, base_ref, dir_f, dir_out,
+			step_len, para_w + 0.06,
+			y_base, maxf(sa_p.y, sb_p.y) + 0.14,
+			wall_pri, wall_sec, ZONE_CURB,
+			plinth_col, grade_id, 0.022, 0.14
+		)
+		# 2. Main dressed ashlar cheek-wall balustrade body
+		push_beveled_box(
+			buf, base_ref, dir_f, dir_out,
+			step_len - 0.02, para_w,
+			maxf(sa_p.y, sb_p.y) + 0.12, y_step_top - 0.10,
+			wall_pri, wall_sec, ZONE_NATURAL,
+			wall_col, grade_id, 0.015, 0.08
+		)
+		# 3. Overhanging chamfered granite parapet capstone (+0.09m wide lip, 45-deg top bevel)
+		push_beveled_box(
+			buf, base_ref, dir_f, dir_out,
+			step_len + 0.02, para_w + 0.11,
+			y_step_top - 0.11, y_step_top + 0.02,
+			cap_pri, cap_sec, ZONE_CURB,
+			cap_col, grade_id, 0.038, 0.06
+		)
+		metrics["stair_cheek_wall_count"] = int(metrics["stair_cheek_wall_count"]) + 1
+		metrics["parapet_capstone_count"] = int(metrics["parapet_capstone_count"]) + 1
+
+
+## Emits a bridge-span / keep-causeway parapet bay with a recessed drainage scupper notch
+## and projecting beveled stone water drip spout.
+static func _emit_bridge_parapet_bay_with_scupper(
+	buf: V2ReliefBuffer,
+	p_a: Vector3,
+	p_b: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	para_w: float,
+	wall_h: float,
+	wall_pri: int,
+	wall_sec: int,
+	wall_col: Color,
+	cap_pri: int,
+	cap_sec: int,
+	cap_col: Color,
+	grade_id: float,
+	metrics: Dictionary
+) -> void:
+	var seg_vec: Vector3 = p_b - p_a
+	var h_len: float = Vector2(seg_vec.x, seg_vec.z).length()
+	if h_len < 1.3:
+		_emit_stepped_cheek_wall_parapet(buf, p_a, p_b, dir_f, dir_out, para_w, wall_h, wall_pri, wall_sec, wall_col, cap_pri, cap_sec, cap_col, grade_id, metrics)
+		return
+	var mid_p: Vector3 = p_a.lerp(p_b, 0.5)
+	var y_lo: float = minf(p_a.y, p_b.y) - 0.28
+	var y_deck: float = mid_p.y
+	var y_hi: float = maxf(p_a.y, p_b.y) + wall_h
+	var scupper_w: float = 0.44
+	var half_wing: float = (h_len - scupper_w) * 0.5
+	var base_mid := Vector3(mid_p.x, 0.0, mid_p.z)
+
+	# 1. Twin lower breast-wall wings leaving an open 0.44m x 0.22m drainage scupper notch at deck level
+	for sf: float in [-1.0, 1.0]:
+		var wing_c: Vector3 = base_mid + dir_f * (sf * (scupper_w * 0.5 + half_wing * 0.5))
+		push_beveled_box(
+			buf, wing_c, dir_f, dir_out,
+			half_wing + 0.04, para_w,
+			y_lo, y_deck + 0.22,
+			wall_pri, wall_sec, ZONE_NATURAL,
+			wall_col, grade_id, 0.015, 0.16
+		)
+	# 2. Continuous upper parapet breast wall bridging cleanly over the scupper notch
+	push_beveled_box(
+		buf, base_mid, dir_f, dir_out,
+		h_len + 0.04, para_w,
+		y_deck + 0.20, y_hi - 0.10,
+		wall_pri, wall_sec, ZONE_NATURAL,
+		wall_col, grade_id, 0.015, 0.08
+	)
+	# 3. Overhanging chamfered granite parapet capstone
+	push_beveled_box(
+		buf, base_mid, dir_f, dir_out,
+		h_len + 0.06, para_w + 0.11,
+		y_hi - 0.11, y_hi + 0.02,
+		cap_pri, cap_sec, ZONE_CURB,
+		cap_col, grade_id, 0.038, 0.06
+	)
+	# 4. Recessed dark scupper floor trough & projecting beveled stone drip spout
+	var spout_col := Color(cap_col.r * 0.78, cap_col.g * 0.78, cap_col.b * 0.78, 0.22)
+	push_beveled_box(
+		buf, base_mid + dir_out * (para_w * 0.38), dir_f, dir_out,
+		scupper_w - 0.04, para_w * 0.85 + 0.28,
+		y_deck - 0.09, y_deck + 0.02,
+		KIT_GUTTER_CHANNEL_STONE, wall_pri, ZONE_GUTTER,
+		spout_col, grade_id, 0.018, 0.82
+	)
+	# Twin narrow stone cheek lips framing the projecting drip spout
+	for sf: float in [-1.0, 1.0]:
+		push_beveled_box(
+			buf, base_mid + dir_f * (sf * (scupper_w * 0.5 - 0.04)) + dir_out * (para_w * 0.44), dir_f, dir_out,
+			0.07, 0.34,
+			y_deck + 0.01, y_deck + 0.11,
+			cap_pri, wall_pri, ZONE_CURB,
+			spout_col, grade_id, 0.014, 0.65
+		)
+	metrics["stair_cheek_wall_count"] = int(metrics["stair_cheek_wall_count"]) + 1
+	metrics["parapet_capstone_count"] = int(metrics["parapet_capstone_count"]) + 1
+	metrics["scupper_notch_count"] = int(metrics["scupper_notch_count"]) + 1
+
+
+## Emits a sculpted chamfered stone newel pier (+1.18m) with stepped plinth,
+## shaft, molded cornice collar, and carved beveled pyramid finial capstone.
+static func _emit_carved_newel_pier(
+	buf: V2ReliefBuffer,
+	base_pos: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	pier_w: float,
+	pier_h: float,
+	wall_pri: int,
+	wall_sec: int,
+	wall_col: Color,
+	cap_pri: int,
+	cap_sec: int,
+	cap_col: Color,
+	grade_id: float,
+	metrics: Dictionary
+) -> void:
+	var plinth_col := Color(wall_col.r * 0.84, wall_col.g * 0.84, wall_col.b * 0.84, 0.18)
+	var cap_hi := Color(minf(cap_col.r * 1.05, 1.25), minf(cap_col.g * 1.05, 1.25), minf(cap_col.b * 1.05, 1.25), 0.10)
+
+	# 1. Stepped battered granite plinth base (-0.34m..+0.20m)
+	push_beveled_box(
+		buf, base_pos, dir_f, dir_out,
+		pier_w + 0.18, pier_w + 0.18,
+		-0.34, 0.20,
+		wall_pri, wall_sec, ZONE_CURB,
+		plinth_col, grade_id, 0.036, 0.16
+	)
+	# 2. Chamfered carved ashlar pier shaft (+0.18m..pier_h - 0.24m)
+	push_beveled_box(
+		buf, base_pos, dir_f, dir_out,
+		pier_w, pier_w,
+		0.18, pier_h - 0.22,
+		wall_pri, cap_pri, ZONE_NATURAL,
+		wall_col, grade_id, 0.024, 0.08
+	)
+	# 3. Projecting molded cornice collar (pier_h - 0.24m..pier_h - 0.10m)
+	push_beveled_box(
+		buf, base_pos, dir_f, dir_out,
+		pier_w + 0.16, pier_w + 0.16,
+		pier_h - 0.24, pier_h - 0.09,
+		cap_pri, wall_pri, ZONE_CURB,
+		cap_col, grade_id, 0.038, 0.06
+	)
+	# 4. Crisp beveled granite capstone slab + carved octagonal finial boss
+	push_beveled_box(
+		buf, base_pos, dir_f, dir_out,
+		pier_w + 0.04, pier_w + 0.04,
+		pier_h - 0.10, pier_h + 0.04,
+		cap_pri, cap_sec, ZONE_CURB,
+		cap_hi, grade_id, 0.042, 0.02
+	)
+	push_octagonal_prism(
+		buf, base_pos, pier_w * 0.24, pier_w * 0.12,
+		pier_h + 0.03, pier_h + 0.13,
+		cap_pri, cap_sec, ZONE_CURB,
+		cap_hi, grade_id, 0.02, true, 8
+	)
+	metrics["newel_pier_count"] = int(metrics["newel_pier_count"]) + 1
+	metrics["parapet_capstone_count"] = int(metrics["parapet_capstone_count"]) + 1
+
+
+## Emits a battered beveled granite wheel-guard curb plinth along causeway / bridge inner parapets.
+static func _emit_wheel_guard_curb_plinth(
+	buf: V2ReliefBuffer,
+	center_pos: Vector3,
+	dir_f: Vector3,
+	dir_out: Vector3,
+	block_len: float,
+	grade_id: float,
+	stone_tint: Color,
+	metrics: Dictionary
+) -> void:
+	var base_tint := Color(stone_tint.r * 0.88, stone_tint.g * 0.88, stone_tint.b * 0.86, 0.16)
+	# Lower wider wheel-deflecting toe (-0.08m..+0.12m)
+	push_beveled_box(
+		buf, center_pos, dir_f, dir_out,
+		block_len, 0.36,
+		-0.08, 0.12,
+		KIT_CURB_DRESSED_STONE, KIT_QUAY_HARBOR_SLAB, ZONE_CURB,
+		base_tint, grade_id, 0.032, 0.24
+	)
+	# Upper chamfered granite wheel-guard rail (+0.11m..+0.26m)
+	push_beveled_box(
+		buf, center_pos + dir_out * 0.05, dir_f, dir_out,
+		block_len - 0.04, 0.24,
+		0.11, WHEEL_GUARD_PLINTH_HEIGHT_M,
+		KIT_CURB_DRESSED_STONE, KIT_ASHLAR_CEREMONIAL, ZONE_CURB,
+		stone_tint, grade_id, 0.045, 0.14
+	)
+	metrics["wheel_guard_plinth_count"] = int(metrics["wheel_guard_plinth_count"]) + 1
+
+
+## Builds true 3D stepped granite cheek-wall parapets, carved stone newel piers,
+## drainage scupper notches, and wheel-guard curb plinths along a single segment
+## of `grand_stair_spine`, `bridge_span`, or `keep_causeway` (strictly deduplicated
+## against mounted bridge GLBs, gatehouses, overlooks, buildings, plazas & cameras).
+static func _emit_grand_stair_and_bridge_parapets(
+	buf: V2ReliefBuffer,
+	rid: String,
+	kind: String,
+	p_start: Vector3,
+	p_end: Vector3,
+	dir_f: Vector3,
+	dir_r: Vector3,
+	half_total: float,
+	grade_id: float,
+	road_profile: Dictionary,
+	use_road_profile: bool,
+	clearance_idx: Dictionary,
+	metrics: Dictionary
+) -> void:
+	var seg_horiz_len: float = Vector2(p_end.x - p_start.x, p_end.z - p_start.z).length()
+	if seg_horiz_len < 2.2:
+		return
+
+	var is_stair: bool = (kind == "grand_stair_spine")
+	var is_causeway: bool = (kind in ["bridge_span", "keep_causeway"])
+	var para_w: float = 0.50 if is_stair else 0.48
+	var wall_h: float = STAIR_CHEEK_WALL_HEIGHT_M if is_stair else BRIDGE_PARAPET_HEIGHT_M
+	var para_center_d: float = half_total - para_w * 0.5
+	var wg_center_d: float = half_total - para_w - 0.20
+
+	var wall_col: Color = road_profile.get("parapet_wall_tint", Color(0.91, 0.89, 0.84, 0.14)) as Color if use_road_profile else Color(0.91, 0.89, 0.84, 0.14)
+	var cap_col: Color = road_profile.get("parapet_cap_tint", Color(0.98, 0.96, 0.91, 0.10)) as Color if use_road_profile else Color(0.98, 0.96, 0.91, 0.10)
+	var wall_pri: int = int(road_profile.get("parapet_wall_pri", KIT_CURB_DRESSED_STONE)) if use_road_profile else KIT_CURB_DRESSED_STONE
+	var wall_sec: int = int(road_profile.get("parapet_wall_sec", KIT_ASHLAR_CEREMONIAL)) if use_road_profile else KIT_ASHLAR_CEREMONIAL
+	var cap_pri: int = int(road_profile.get("parapet_cap_pri", KIT_ASHLAR_CEREMONIAL)) if use_road_profile else KIT_ASHLAR_CEREMONIAL
+	var cap_sec: int = int(road_profile.get("parapet_cap_sec", KIT_CURB_DRESSED_STONE)) if use_road_profile else KIT_CURB_DRESSED_STONE
+
+	var bay_pitch: float = 3.20
+	var bay_cnt: int = maxi(1, int(round(seg_horiz_len / bay_pitch)))
+	var actual_bay: float = seg_horiz_len / float(bay_cnt)
+
+	for side_i: int in [-1, 1]:
+		var side_f: float = float(side_i)
+		var dir_out: Vector3 = dir_r * side_f
+
+		# Mark each bay valid/blocked (dedup against bridge GLBs, overlooks, gatehouses, other roads, plazas, cameras)
+		var bay_ok: Array[bool] = []
+		bay_ok.resize(bay_cnt)
+		for bi: int in range(bay_cnt):
+			var tm: float = (float(bi) + 0.5) / float(bay_cnt)
+			var pm: Vector3 = p_start.lerp(p_end, tm) + dir_out * para_center_d
+			var blocked: bool = (
+				point_inside_blocking_structure_xz(pm, clearance_idx, 0.55, is_stair)
+				or point_in_any_plaza(pm, clearance_idx, 0.65)
+				or point_in_other_road_carriageway(pm, rid, clearance_idx, 0.75)
+				or point_near_camera_xz(pm, clearance_idx, 2.4)
+			)
+			bay_ok[bi] = not blocked
+
+		# Emit contiguous runs of valid bays with carved stone newel piers at ends,
+		# bridge abutments, and rhythmic intermediate landings (~22m).
+		var run_start: int = -1
+		for bi: int in range(bay_cnt + 1):
+			var ok_here: bool = (bi < bay_cnt) and bay_ok[bi]
+			if ok_here and run_start < 0:
+				run_start = bi
+			elif (not ok_here) and run_start >= 0:
+				var run_end: int = bi # exclusive
+				var run_len_m: float = float(run_end - run_start) * actual_bay
+				if run_len_m >= 2.2:
+					# Plan newel pier station indices within [run_start .. run_end]
+					var newel_idx_set: Dictionary = {}
+					newel_idx_set[run_start] = true
+					newel_idx_set[run_end] = true
+					if run_len_m >= 28.0:
+						var inter_step: int = maxi(4, int(round(22.0 / actual_bay)))
+						var ni: int = run_start + inter_step
+						while ni <= run_end - 3:
+							newel_idx_set[ni] = true
+							ni += inter_step
+
+					var pier_w: float = 0.86 if is_stair else 0.78
+					var pier_h: float = NEWEL_PIER_HEIGHT_M if is_stair else (NEWEL_PIER_HEIGHT_M - 0.08)
+					var newel_keys: Array = newel_idx_set.keys()
+					newel_keys.sort()
+					for nk_v: Variant in newel_keys:
+						var nk: int = int(nk_v)
+						var tn: float = clampf(float(nk) / float(bay_cnt), 0.0, 1.0)
+						# Frame stair foot lamps cleanly in front of the bottom grand-stair newel pier
+						if is_stair and nk == 0 and run_len_m >= 8.0:
+							tn = clampf(1.5 / seg_horiz_len, 0.0, 1.0)
+						var np: Vector3 = p_start.lerp(p_end, tn) + dir_out * para_center_d
+						if (
+							not point_inside_blocking_structure_xz(np, clearance_idx, 0.45, is_stair)
+							and not point_near_camera_xz(np, clearance_idx, 2.6)
+						):
+							_emit_carved_newel_pier(
+								buf, np, dir_f, dir_out, pier_w, pier_h,
+								wall_pri, wall_sec, wall_col, cap_pri, cap_sec, cap_col,
+								grade_id, metrics
+							)
+
+					# Emit parapet bays and (for causeways/bridge spans) scupper notches + wheel-guard plinths
+					for bj: int in range(run_start, run_end):
+						var t0: float = float(bj) / float(bay_cnt)
+						var t1: float = float(bj + 1) / float(bay_cnt)
+						var ba: Vector3 = p_start.lerp(p_end, t0) + dir_out * para_center_d
+						var bb: Vector3 = p_start.lerp(p_end, t1) + dir_out * para_center_d
+						if is_causeway and ((bj - run_start) % 2 == 1):
+							_emit_bridge_parapet_bay_with_scupper(
+								buf, ba, bb, dir_f, dir_out, para_w, wall_h,
+								wall_pri, wall_sec, wall_col, cap_pri, cap_sec, cap_col,
+								grade_id, metrics
+							)
+						else:
+							_emit_stepped_cheek_wall_parapet(
+								buf, ba, bb, dir_f, dir_out, para_w, wall_h,
+								wall_pri, wall_sec, wall_col, cap_pri, cap_sec, cap_col,
+								grade_id, metrics
+							)
+						if is_causeway:
+							var wg_p: Vector3 = p_start.lerp(p_end, 0.5 * (t0 + t1)) + dir_out * wg_center_d
+							if not point_inside_blocking_structure_xz(wg_p, clearance_idx, 0.45, false):
+								_emit_wheel_guard_curb_plinth(
+									buf, wg_p, dir_f, dir_out, actual_bay - 0.10,
+									grade_id, cap_col, metrics
+								)
+				run_start = -1
+
+
+# ============================================================================
 # Full 3D Profiled Road + Micro-Relief Builder (for Masterplan Hydrator)
 # ============================================================================
 
@@ -1343,44 +2341,46 @@ static func build_road_and_relief_buffers(
 	var sw_tint := Color(0.96, 0.95, 0.92, 0.14)
 	var fw_tint := Color(0.97, 0.96, 0.94, 0.14)
 	var curb_back_tint := Color(0.72, 0.70, 0.67, 0.22)
-	var gut_floor_tint := Color(0.60, 0.60, 0.62, 0.20)
-	var gut_cheek_tint := Color(0.74, 0.73, 0.71, 0.20)
+	var gut_floor_tint := Color(0.54, 0.55, 0.59, 0.22)
+	var gut_cheek_tint := Color(0.70, 0.70, 0.69, 0.20)
 	var cw_crown_tint := Color(0.96, 0.95, 0.93, 0.08)
-	var cw_rut_tint := Color(0.84, 0.83, 0.80, 0.20)
-	var cw_shld_tint := Color(0.88, 0.87, 0.85, 0.16)
+	var cw_rut_tint := Color(0.80, 0.80, 0.78, 0.22)
+	var cw_shld_tint := Color(0.86, 0.85, 0.83, 0.18)
+	var is_quay_corridor: bool = (cw_zone == ZONE_QUAY or kind in ["quay_promenade", "harbor_approach"])
+	var quay_wet_boost: float = 0.36 if is_quay_corridor else 0.0
 
 	# Outer left seal skirt
 	bands.append({"d0": -f_out - 0.04, "d1": -f_out, "y0": -0.06, "y1": FRONTAGE_Y_M if fw > 0.01 else SIDEWALK_OUTER_Y_M,
-		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.0})
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": quay_wet_boost * 0.6})
 	if fw > 0.01:
 		bands.append({"d0": -f_out, "d1": -s_out, "y0": FRONTAGE_Y_M, "y1": FRONTAGE_Y_M,
-			"pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": fw_tint, "wet": 0.0})
+			"pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": fw_tint, "wet": quay_wet_boost * 0.45})
 	if sw > 0.01:
 		bands.append({"d0": -s_out, "d1": -k_out, "y0": SIDEWALK_OUTER_Y_M, "y1": SIDEWALK_CURB_Y_M,
-			"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": 0.0})
+			"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": quay_wet_boost * 0.55})
 	if kw > 0.01:
 		bands.append({"d0": -k_out, "d1": -g_out - 0.04, "y0": SIDEWALK_CURB_Y_M, "y1": SIDEWALK_CURB_Y_M,
-			"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.08})
+			"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.14 + quay_wet_boost * 0.5, 0.90)})
 		bands.append({"d0": -g_out - 0.04, "d1": -g_out, "y0": SIDEWALK_CURB_Y_M, "y1": GUTTER_INVERT_Y_M,
-			"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.25})
+			"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.55 + quay_wet_boost * 0.5, 0.92)})
 	if gw > 0.01:
 		var g_mid_l: float = -g_out + gw * 0.38
 		bands.append({"d0": -g_out, "d1": g_mid_l, "y0": GUTTER_INVERT_Y_M, "y1": GUTTER_INVERT_Y_M,
-			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.45})
+			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.88})
 		bands.append({"d0": g_mid_l, "d1": -hw, "y0": GUTTER_INVERT_Y_M, "y1": CARRIAGEWAY_SHOULDER_Y_M,
-			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.32})
+			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.62})
 
-	# 8-strip crowned & cart-rutted carriageway
+	# 8-strip crowned & cart-rutted cobblestone carriageway (elevated wetness in ruts & quay aprons!)
 	var cw_stations: Array[Array] = [
-		[-1.00, CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, 0.14],
-		[-0.72, CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, 0.04],
-		[-0.46, CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, 0.22],
-		[-0.22, CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, 0.02],
-		[ 0.00, CARRIAGEWAY_CROWN_Y_M, cw_crown_tint, 0.00],
-		[ 0.22, CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, 0.02],
-		[ 0.46, CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, 0.22],
-		[ 0.72, CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, 0.04],
-		[ 1.00, CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, 0.14],
+		[-1.00, CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, minf(0.24 + quay_wet_boost, 0.86)],
+		[-0.72, CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, minf(0.08 + quay_wet_boost, 0.78)],
+		[-0.46, CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, minf(0.56 + quay_wet_boost * 0.8, 0.90)],
+		[-0.22, CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, minf(0.04 + quay_wet_boost * 0.85, 0.72)],
+		[ 0.00, CARRIAGEWAY_CROWN_Y_M, cw_crown_tint, minf(0.02 + quay_wet_boost * 0.85, 0.70)],
+		[ 0.22, CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, minf(0.04 + quay_wet_boost * 0.85, 0.72)],
+		[ 0.46, CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, minf(0.56 + quay_wet_boost * 0.8, 0.90)],
+		[ 0.72, CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, minf(0.08 + quay_wet_boost, 0.78)],
+		[ 1.00, CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, minf(0.24 + quay_wet_boost, 0.86)],
 	]
 	for ci: int in range(cw_stations.size() - 1):
 		var st_a: Array = cw_stations[ci]
@@ -1402,23 +2402,23 @@ static func build_road_and_relief_buffers(
 	if gw > 0.01:
 		var g_mid_r: float = g_out - gw * 0.38
 		bands.append({"d0": hw, "d1": g_mid_r, "y0": CARRIAGEWAY_SHOULDER_Y_M, "y1": GUTTER_INVERT_Y_M,
-			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.32})
+			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.62})
 		bands.append({"d0": g_mid_r, "d1": g_out, "y0": GUTTER_INVERT_Y_M, "y1": GUTTER_INVERT_Y_M,
-			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.45})
+			"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.88})
 	if kw > 0.01:
 		bands.append({"d0": g_out, "d1": g_out + 0.04, "y0": GUTTER_INVERT_Y_M, "y1": SIDEWALK_CURB_Y_M,
-			"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.25})
+			"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.55 + quay_wet_boost * 0.5, 0.92)})
 		bands.append({"d0": g_out + 0.04, "d1": k_out, "y0": SIDEWALK_CURB_Y_M, "y1": SIDEWALK_CURB_Y_M,
-			"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.08})
+			"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.14 + quay_wet_boost * 0.5, 0.90)})
 	if sw > 0.01:
 		bands.append({"d0": k_out, "d1": s_out, "y0": SIDEWALK_CURB_Y_M, "y1": SIDEWALK_OUTER_Y_M,
-			"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": 0.0})
+			"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": quay_wet_boost * 0.55})
 	if fw > 0.01:
 		bands.append({"d0": s_out, "d1": f_out, "y0": FRONTAGE_Y_M, "y1": FRONTAGE_Y_M,
-			"pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": fw_tint, "wet": 0.0})
+			"pri": fw_layer, "sec": sw_layer, "zone": ZONE_FRONTAGE, "tint": fw_tint, "wet": quay_wet_boost * 0.45})
 	# Outer right seal skirt
 	bands.append({"d0": f_out, "d1": f_out + 0.04, "y0": FRONTAGE_Y_M if fw > 0.01 else SIDEWALK_OUTER_Y_M, "y1": -0.06,
-		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.0})
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": quay_wet_boost * 0.6})
 
 	var total_road_len: float = s_cum[s_cum.size() - 1]
 	var road_segments: int = 0
@@ -1496,11 +2496,12 @@ static func build_road_and_relief_buffers(
 					float(band.get("wet", 0.0))
 				)
 
-			# Preserve sculpted stone parapet cheek-walls along sloped grand stairs, bridge/keep & rampart approaches
-			if not seg_level and kind in ["grand_stair_spine", "bridge_span", "keep_causeway", "rampart_approach"]:
-				var para_h: float = 0.58 if kind == "rampart_approach" else 0.95
-				var para_w: float = 0.44 if kind == "rampart_approach" else 0.48
-				var para_edge: float = (k_out + para_w) if kind == "rampart_approach" else half_total
+			# Preserve continuous parapet cheek-walls for rampart_approach; grand_stair_spine,
+			# bridge_span, and keep_causeway now receive sculpted 3D stepped parapets + newels below!
+			if not seg_level and kind == "rampart_approach":
+				var para_h: float = 0.58
+				var para_w: float = 0.44
+				var para_edge: float = k_out + para_w
 				var para_cap_col: Color = road_profile.get("parapet_cap_tint", Color(0.95, 0.93, 0.88, 0.12)) as Color if use_road_profile else Color(0.95, 0.93, 0.88, 0.12)
 				var para_wall_col: Color = road_profile.get("parapet_wall_tint", Color(0.95, 0.93, 0.88, 0.12)) as Color if use_road_profile else Color(0.95, 0.93, 0.88, 0.12)
 				var para_cap_uv2 := Vector2(float(road_profile.get("parapet_cap_pri", 6)), float(road_profile.get("parapet_cap_sec", 12))) if use_road_profile else Vector2(6.0, 12.0)
@@ -1534,15 +2535,16 @@ static func build_road_and_relief_buffers(
 				var v_pier_pri: int = int(road_profile.get("pilaster_pri", 12)) if use_road_profile else 12
 				var v_pier_sec: int = int(road_profile.get("pilaster_sec", 16)) if use_road_profile else 16
 				var v_pier_col: Color = road_profile.get("pilaster_tint", Color(0.92, 0.90, 0.85, 0.14)) as Color if use_road_profile else Color(0.92, 0.90, 0.85, 0.14)
-				var lt0: Vector3 = pa - ra * half_total + Vector3(0.0, 0.004, 0.0)
-				var lt1: Vector3 = pb - rb * half_total + Vector3(0.0, 0.004, 0.0)
+				var wall_half_w: float = (half_total - 0.035) if kind in ["grand_stair_spine", "bridge_span", "keep_causeway"] else half_total
+				var lt0: Vector3 = pa - ra * wall_half_w + Vector3(0.0, 0.004, 0.0)
+				var lt1: Vector3 = pb - rb * wall_half_w + Vector3(0.0, 0.004, 0.0)
 				var lb0: Vector3 = lt0 - Vector3(0.0, skirt_drop, 0.0)
 				var lb1: Vector3 = lt1 - Vector3(0.0, skirt_drop, 0.0)
 				push_quad(road_buf, lt0, lt1, lb1, lb0, -ra, wall_tint, uv2_wall,
 					Vector4(sa, lt0.y, float(ZONE_NATURAL), 1.0), Vector4(sb, lt1.y, float(ZONE_NATURAL), 1.0),
 					Vector4(sb, lb1.y, float(ZONE_NATURAL), 1.0), Vector4(sa, lb0.y, float(ZONE_NATURAL), 1.0))
-				var rt0: Vector3 = pa + ra * half_total + Vector3(0.0, 0.004, 0.0)
-				var rt1: Vector3 = pb + rb * half_total + Vector3(0.0, 0.004, 0.0)
+				var rt0: Vector3 = pa + ra * wall_half_w + Vector3(0.0, 0.004, 0.0)
+				var rt1: Vector3 = pb + rb * wall_half_w + Vector3(0.0, 0.004, 0.0)
 				var rb0: Vector3 = rt0 - Vector3(0.0, skirt_drop, 0.0)
 				var rb1: Vector3 = rt1 - Vector3(0.0, skirt_drop, 0.0)
 				push_quad(road_buf, rt1, rt0, rb0, rb1, ra, wall_tint, uv2_wall,
@@ -1555,7 +2557,7 @@ static func build_road_and_relief_buffers(
 					for side_p: float in [-1.0, 1.0]:
 						var pc: Vector3 = p_mid + r_mid * (side_p * (half_total + 0.35))
 						push_beveled_box(road_buf, pc, f_mid, r_mid * side_p, 1.7, 1.1,
-							-skirt_drop, 0.95 if kind in ["grand_stair_spine", "bridge_span", "keep_causeway"] else 0.15,
+							-skirt_drop, 0.02 if kind in ["grand_stair_spine", "bridge_span", "keep_causeway"] else 0.15,
 							v_pier_pri, v_pier_sec, ZONE_NATURAL, v_pier_col, 0.0, 0.08)
 
 		# ------------------------------------------------------------------
@@ -1820,6 +2822,63 @@ static func build_road_and_relief_buffers(
 							placed_barriers_on_road += 1
 							placed_this = true
 							break
+
+		# ------------------------------------------------------------------
+		# 7. Wave 6 Polish #5: Grand-Stair Stepped Cheek Walls, Newel Piers &
+		#    Bridge-Span / Keep-Causeway Parapet Capstones, Scuppers & Wheel-Guards
+		# ------------------------------------------------------------------
+		if kind in ["grand_stair_spine", "bridge_span", "keep_causeway"]:
+			_emit_grand_stair_and_bridge_parapets(
+				relief_buf, rid, kind,
+				p_start, p_end, dir_f_seg, dir_r_seg, half_total,
+				grade_id, road_profile, use_road_profile, clearance_idx, metrics
+			)
+
+		# ------------------------------------------------------------------
+		# 8. Wave 6 Polish #5: Harbour Quay Coping, Fender Pilings, Rub-Rails &
+		#    Cast-Iron Mooring Bollards on quay_promenade & harbor_approach
+		# ------------------------------------------------------------------
+		if kind in ["quay_promenade", "harbor_approach"] and seg_slope <= 0.06 and seg_horiz_len >= 8.0:
+			var quay_sides: Array[int] = _detect_quay_open_sides(pts, rights, kind, clearance_idx)
+			var is_direct_water_drop: bool = (kind == "harbor_approach" or rid.contains("riverbank") or rid.contains("causeway"))
+			var coping_tint: Color = road_profile.get("coping_tint", Color(0.92, 0.91, 0.87, 0.14)) as Color if use_road_profile else Color(0.92, 0.91, 0.87, 0.14)
+			var skip_cross_ranges: Array = []
+			for cs_s: float in crossing_local_s:
+				skip_cross_ranges.append(Vector2(cs_s - 2.4, cs_s + 2.4))
+			var edge_specs: Array[Dictionary] = []
+			for q_side: int in quay_sides:
+				var sf: float = float(q_side)
+				var e_a: Vector3 = p_start + dir_r_seg * (sf * half_total)
+				var e_b: Vector3 = p_end + dir_r_seg * (sf * half_total)
+				edge_specs.append({
+					"id": "%s_s%d_q%d" % [rid, seg_i, q_side],
+					"a": e_a,
+					"b": e_b,
+					"dir_out": dir_r_seg * sf,
+					"with_fenders": is_direct_water_drop,
+					"with_promenade_fenders": not is_direct_water_drop,
+					"with_recesses": is_direct_water_drop,
+					"with_bollards": true,
+					"drop_m": 3.4,
+					"grade_id": grade_id,
+					"stone_tint": coping_tint,
+					"self_road_id": rid,
+					"skip_ranges": skip_cross_ranges,
+				})
+			var q_built: Dictionary = build_waterfront_quay_edge_buffer(edge_specs, clearance_idx)
+			var q_buf: V2ReliefBuffer = q_built["buffer"] as V2ReliefBuffer
+			var base_v: int = relief_buf.pos.size()
+			relief_buf.pos.append_array(q_buf.pos)
+			relief_buf.nrm.append_array(q_buf.nrm)
+			relief_buf.col.append_array(q_buf.col)
+			relief_buf.uv.append_array(q_buf.uv)
+			relief_buf.uv2.append_array(q_buf.uv2)
+			relief_buf.c0.append_array(q_buf.c0)
+			relief_buf.c1.append_array(q_buf.c1)
+			relief_buf.c2.append_array(q_buf.c2)
+			for qi: int in q_buf.idx:
+				relief_buf.idx.append(base_v + qi)
+			merge_metrics(metrics, q_built["metrics"] as Dictionary)
 
 		road_segments += 1
 
@@ -2290,38 +3349,39 @@ static func build_live_urban_street_relief_buffer(
 
 	var sw_tint := Color(0.96, 0.95, 0.92, 0.14)
 	var curb_back_tint := Color(0.72, 0.70, 0.67, 0.22)
-	var gut_floor_tint := Color(0.56, 0.57, 0.60, 0.22)
-	var gut_cheek_tint := Color(0.74, 0.73, 0.71, 0.20)
+	var gut_floor_tint := Color(0.52, 0.54, 0.58, 0.22)
+	var gut_cheek_tint := Color(0.70, 0.70, 0.69, 0.20)
 	var cw_crown_tint := Color(0.96, 0.95, 0.93, 0.08)
-	var cw_rut_tint := Color(0.84, 0.83, 0.80, 0.20)
-	var cw_shld_tint := Color(0.88, 0.87, 0.85, 0.16)
+	var cw_rut_tint := Color(0.80, 0.80, 0.78, 0.22)
+	var cw_shld_tint := Color(0.86, 0.85, 0.83, 0.18)
+	var live_quay_boost: float = 0.34 if (cw_zone == ZONE_QUAY) else 0.0
 
 	var bands: Array[Dictionary] = []
 	# Left outer watertight skirt anchored -0.14m into deck
 	bands.append({"d0": -s_out - 0.03, "d1": -s_out, "y0": LIVE_DECK_SKIRT_DROP_M, "y1": LIVE_SIDEWALK_OUTER_Y_M,
-		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.0})
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": live_quay_boost * 0.5})
 	bands.append({"d0": -s_out, "d1": -k_out, "y0": LIVE_SIDEWALK_OUTER_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
-		"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": 0.0})
+		"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": live_quay_boost * 0.45})
 	bands.append({"d0": -k_out, "d1": -g_out - 0.03, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
-		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.08})
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.14 + live_quay_boost * 0.5, 0.88)})
 	bands.append({"d0": -g_out - 0.03, "d1": -g_out, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
-		"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.28})
+		"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.55 + live_quay_boost * 0.5, 0.92)})
 	var g_mid_l: float = -g_out + gw * 0.40
 	bands.append({"d0": -g_out, "d1": g_mid_l, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
-		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.48})
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.88})
 	bands.append({"d0": g_mid_l, "d1": -hw, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_CARRIAGEWAY_SHOULDER_Y_M,
-		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.34})
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.62})
 
 	var cw_stations: Array[Array] = [
-		[-1.00, LIVE_CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, 0.14],
-		[-0.72, LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, 0.04],
-		[-0.46, LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, 0.22],
-		[-0.22, LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, 0.02],
-		[ 0.00, LIVE_CARRIAGEWAY_CROWN_Y_M, cw_crown_tint, 0.00],
-		[ 0.22, LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, 0.02],
-		[ 0.46, LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, 0.22],
-		[ 0.72, LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, 0.04],
-		[ 1.00, LIVE_CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, 0.14],
+		[-1.00, LIVE_CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, minf(0.24 + live_quay_boost, 0.84)],
+		[-0.72, LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, minf(0.08 + live_quay_boost, 0.76)],
+		[-0.46, LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, minf(0.56 + live_quay_boost * 0.8, 0.90)],
+		[-0.22, LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, minf(0.04 + live_quay_boost * 0.8, 0.70)],
+		[ 0.00, LIVE_CARRIAGEWAY_CROWN_Y_M, cw_crown_tint, minf(0.02 + live_quay_boost * 0.8, 0.68)],
+		[ 0.22, LIVE_CARRIAGEWAY_INNER_FLANK_Y_M, cw_crown_tint, minf(0.04 + live_quay_boost * 0.8, 0.70)],
+		[ 0.46, LIVE_CARRIAGEWAY_RUT_TROUGH_Y_M, cw_rut_tint, minf(0.56 + live_quay_boost * 0.8, 0.90)],
+		[ 0.72, LIVE_CARRIAGEWAY_RUT_RIDGE_Y_M, cw_shld_tint, minf(0.08 + live_quay_boost, 0.76)],
+		[ 1.00, LIVE_CARRIAGEWAY_SHOULDER_Y_M, cw_shld_tint, minf(0.24 + live_quay_boost, 0.84)],
 	]
 	for ci: int in range(cw_stations.size() - 1):
 		var st_a: Array = cw_stations[ci]
@@ -2340,18 +3400,18 @@ static func build_live_urban_street_relief_buffer(
 
 	var g_mid_r: float = g_out - gw * 0.40
 	bands.append({"d0": hw, "d1": g_mid_r, "y0": LIVE_CARRIAGEWAY_SHOULDER_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
-		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.34})
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_cheek_tint, "wet": 0.62})
 	bands.append({"d0": g_mid_r, "d1": g_out, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_GUTTER_INVERT_Y_M,
-		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.48})
+		"pri": gw_layer, "sec": cw_layer, "zone": ZONE_GUTTER, "tint": gut_floor_tint, "wet": 0.88})
 	bands.append({"d0": g_out, "d1": g_out + 0.03, "y0": LIVE_GUTTER_INVERT_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
-		"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.28})
+		"pri": kw_layer, "sec": gw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.55 + live_quay_boost * 0.5, 0.92)})
 	bands.append({"d0": g_out + 0.03, "d1": k_out, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_SIDEWALK_CURB_Y_M,
-		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.08})
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": minf(0.14 + live_quay_boost * 0.5, 0.88)})
 	bands.append({"d0": k_out, "d1": s_out, "y0": LIVE_SIDEWALK_CURB_Y_M, "y1": LIVE_SIDEWALK_OUTER_Y_M,
-		"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": 0.0})
+		"pri": sw_layer, "sec": kw_layer, "zone": ZONE_SIDEWALK, "tint": sw_tint, "wet": live_quay_boost * 0.45})
 	# Right outer watertight skirt anchored -0.14m into deck
 	bands.append({"d0": s_out, "d1": s_out + 0.03, "y0": LIVE_SIDEWALK_OUTER_Y_M, "y1": LIVE_DECK_SKIRT_DROP_M,
-		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": 0.0})
+		"pri": kw_layer, "sec": sw_layer, "zone": ZONE_CURB, "tint": curb_back_tint, "wet": live_quay_boost * 0.5})
 
 	var total_len: float = 0.0
 	var pts2: Array[Vector2] = []

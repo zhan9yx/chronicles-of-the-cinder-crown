@@ -180,17 +180,17 @@ const WEATHER_PROFILES: Dictionary = {
 	"night": {
 		"sun_elevation_deg": 26.0,
 		"sun_azimuth_deg": 215.0,
-		"sun_energy": 0.30,
-		"sun_color": Color(0.52, 0.66, 0.92, 1.0),
+		"sun_energy": 0.26,
+		"sun_color": Color(0.48, 0.63, 0.92, 1.0),
 		"ambient_energy": 0.14,
-		"humidity_add": 0.12,
+		"humidity_add": 0.16,
 		"density_base": 0.00052,
 		"height_falloff": 0.015,
 		"mie_g": 0.52,
 		"max_haze_opacity": 0.58,
-		"rayleigh_color": Color(0.14, 0.20, 0.34, 1.0),
-		"mie_color": Color(0.34, 0.42, 0.58, 1.0),
-		"horizon_tint": Color(0.18, 0.24, 0.38, 1.0),
+		"rayleigh_color": Color(0.11, 0.17, 0.31, 1.0),
+		"mie_color": Color(0.30, 0.38, 0.54, 1.0),
+		"horizon_tint": Color(0.14, 0.20, 0.34, 1.0),
 	},
 }
 
@@ -450,7 +450,7 @@ func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dic
 		"roughness_wind_boost": 0.18 if w_key == "storm" else (0.10 if w_key == "rain" else 0.02),
 	}
 
-	var wet_01: float = 0.84 if w_key in ["rain", "storm"] else (0.18 if w_key == "overcast" else 0.0)
+	var wet_01: float = 0.84 if w_key in ["rain", "storm"] else (0.22 if w_key == "night" else (0.18 if w_key == "overcast" else 0.0))
 	var surface_wetness_policy: Dictionary = {
 		"wetness_01": wet_01,
 		"roughness_floor": SeedLightingFrame.WET_SURFACE_ROUGHNESS_FLOOR,

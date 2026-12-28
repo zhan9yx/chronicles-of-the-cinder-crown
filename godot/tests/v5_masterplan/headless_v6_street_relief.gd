@@ -161,6 +161,18 @@ func _run() -> void:
 		_check(int(sr.get("plaza_rim_block_count", 0)) > 0, "%s plazaRimBlockCount > 0" % cid, str(sr.get("plaza_rim_block_count", 0)))
 		_check(int(sr.get("plaza_radial_rib_count", 0)) > 0, "%s plazaRadialRibCount > 0" % cid, str(sr.get("plaza_radial_rib_count", 0)))
 		_check(int(sr.get("plaza_dais_count", 0)) > 0, "%s plazaDaisCount > 0" % cid, str(sr.get("plaza_dais_count", 0)))
+		_check(int(sr.get("stair_cheek_wall_count", 0)) > 0, "%s stairCheekWallCount > 0" % cid, str(sr.get("stair_cheek_wall_count", 0)))
+		_check(int(sr.get("newel_pier_count", 0)) > 0, "%s newelPierCount > 0" % cid, str(sr.get("newel_pier_count", 0)))
+		_check(int(sr.get("parapet_capstone_count", 0)) > 0, "%s parapetCapstoneCount > 0" % cid, str(sr.get("parapet_capstone_count", 0)))
+		if cid in ["pilot_port_hydro_megacity", "capital_morningstar_dawncrest"]:
+			_check(int(sr.get("quay_coping_count", 0)) > 0, "%s quayCopingCount > 0" % cid, str(sr.get("quay_coping_count", 0)))
+			_check(int(sr.get("fender_piling_count", 0)) > 0, "%s fenderPilingCount > 0" % cid, str(sr.get("fender_piling_count", 0)))
+			_check(int(sr.get("rub_rail_count", 0)) > 0, "%s rubRailCount > 0" % cid, str(sr.get("rub_rail_count", 0)))
+			_check(int(sr.get("mooring_bollard_count", 0)) > 0, "%s mooringBollardCount > 0" % cid, str(sr.get("mooring_bollard_count", 0)))
+			_check(int(sr.get("boat_landing_recess_count", 0)) > 0, "%s boatLandingRecessCount > 0" % cid, str(sr.get("boat_landing_recess_count", 0)))
+		if cid in ["pilot_port_hydro_megacity", "capital_emeraldbough_whitebirch", "capital_copperanvil_ironvein", "capital_ironthorn_frostgate"]:
+			_check(int(sr.get("scupper_notch_count", 0)) > 0, "%s scupperNotchCount > 0" % cid, str(sr.get("scupper_notch_count", 0)))
+			_check(int(sr.get("wheel_guard_plinth_count", 0)) > 0, "%s wheelGuardPlinthCount > 0" % cid, str(sr.get("wheel_guard_plinth_count", 0)))
 
 		var scene_root: Node3D = res.get("root", null) as Node3D
 		if scene_root != null:
@@ -219,6 +231,15 @@ func _run() -> void:
 				"%s PlazaRelief geometry has >= 0.65m real 3D height relief" % cid,
 				"%.3fm" % plaza_relief_max_yspan)
 
+			if cid == "pilot_port_hydro_megacity":
+				var wq_node: Node = scene_root.get_node_or_null("WaterfrontQuays")
+				_check(wq_node != null and wq_node.get_child_count() >= 1, "Greyharbor mounted WaterfrontQuays relief node")
+				if wq_node != null and wq_node.get_child_count() >= 1:
+					var qmi: MeshInstance3D = wq_node.get_child(0) as MeshInstance3D
+					_check(qmi != null and _has_v2_channels(qmi.mesh), "Greyharbor WaterfrontQuayRelief carries valid V5-03 v2 channels")
+					_check(qmi != null and qmi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "Greyharbor WaterfrontQuayRelief casts 3D shadows")
+					_check(qmi != null and _mesh_y_span(qmi.mesh) >= 3.0, "Greyharbor WaterfrontQuayRelief spans >= 3.0m (-2.8m fender pilings to +0.56m caps)", "%.3fm" % (_mesh_y_span(qmi.mesh) if qmi != null else 0.0))
+
 		ReliefBuilder.merge_metrics(totals, sr)
 		capital_summaries.append({
 			"city_id": cid,
@@ -233,6 +254,16 @@ func _run() -> void:
 			"bollards": int(sr.get("bollard_count", 0)),
 			"barriers": int(sr.get("barrier_count", 0)),
 			"wheel_stops": int(sr.get("wheel_stop_count", 0)),
+			"quay_copings": int(sr.get("quay_coping_count", 0)),
+			"fender_pilings": int(sr.get("fender_piling_count", 0)),
+			"rub_rails": int(sr.get("rub_rail_count", 0)),
+			"mooring_bollards": int(sr.get("mooring_bollard_count", 0)),
+			"boat_landing_recesses": int(sr.get("boat_landing_recess_count", 0)),
+			"stair_cheek_walls": int(sr.get("stair_cheek_wall_count", 0)),
+			"newel_piers": int(sr.get("newel_pier_count", 0)),
+			"parapet_capstones": int(sr.get("parapet_capstone_count", 0)),
+			"scupper_notches": int(sr.get("scupper_notch_count", 0)),
+			"wheel_guard_plinths": int(sr.get("wheel_guard_plinth_count", 0)),
 			"relief_triangles": int(sr.get("relief_triangles", 0)),
 		})
 
@@ -241,6 +272,32 @@ func _run() -> void:
 		scene_root = null
 		res.clear()
 		await process_frame
+
+	# 2b. Verify Greyharbor Night Lighting Rig & Warm Streetlamp Lantern Pools (0 orphans on teardown)
+	var night_hydrator: RefCounted = HydratorScript.new()
+	var night_res: Dictionary = night_hydrator.call("hydrate_masterplan_from_path", MasterplanLoader.DEFAULT_GREYHARBOR_REL_PATH, {
+		"with_collision": false,
+		"with_lighting": true,
+		"with_fixture_lights": true,
+		"lighting_baseline": "night",
+	}) as Dictionary
+	_check(bool(night_res.get("ok", false)), "Greyharbor night masterplan hydration ok", str(night_res.get("errors", [])))
+	var night_root: Node3D = night_res.get("root", null) as Node3D
+	if night_root != null:
+		root.add_child(night_root)
+		await process_frame
+		var n_fix: Node = night_root.get_node_or_null("AccentFixtures")
+		var n_fix_cnt: int = n_fix.get_child_count() if n_fix != null else 0
+		_check(n_fix_cnt >= 24, "Greyharbor night baseline mounts warm amber streetlamp + beacon lantern pools (>= 24)", str(n_fix_cnt))
+		var n_wenv: WorldEnvironment = night_root.get_node_or_null("Lighting/WorldEnvironment") as WorldEnvironment
+		var n_sun: DirectionalLight3D = night_root.get_node_or_null("Lighting/SunLight") as DirectionalLight3D
+		var applied_nf: Dictionary = SeedLightingFrame.get_last_applied_frame(n_wenv, n_sun)
+		_check(bool((applied_nf.get("metrics", {}) as Dictionary).get("is_night", false)), "Greyharbor night rig registers SeedLightingFrame is_night == true")
+	night_hydrator.call("cleanup")
+	night_hydrator = null
+	night_root = null
+	night_res.clear()
+	await process_frame
 
 	# 3. Verify Live SeedWorldMain Urban Commercial Streets + Wilderness Post-Road 3D Relief
 	var live_urban_summary: Dictionary = {}
@@ -270,9 +327,49 @@ func _run() -> void:
 		_check(stream != null and is_instance_valid(stream), "Live SeedWorldMain mounted SeedWorldStream")
 
 		if stream != null and is_instance_valid(stream):
-			# 3a. Live Urban / Commercial Street 3D Relief
+			# 3a. Live Urban / Commercial Street 3D Relief + Clean CivilWorks & Terrain Voxel Trim
+			stream.call("trim_intruding_civil_works_approaches")
+			stream.call("depress_intruding_terrain_voxel_chunks")
 			var urban_m: Dictionary = stream.call("get_live_urban_street_relief_metrics") as Dictionary
 			live_urban_summary = urban_m.duplicate(true)
+			_check(int(urban_m.get("civil_works_trimmed_tris", 0)) > 0,
+				"Live SeedWorldMain trimmed intruding CivilWorks approach slabs from live street envelopes",
+				str(urban_m.get("civil_works_trimmed_tris", 0)))
+
+			# Directly prove ZERO CivilWorks approach vertices AND ZERO terrain voxel step vertices
+			# protrude above the p01/p06 foreground carriageway/gutter datum!
+			var cw_app: Node = world.get_node_or_null("WorldStreamRoot/SeedCityCompositionRuntime/MountainCityPatchV6/CivilWorks/Approaches_st_guild_south_boulevard/Stonework")
+			var p01_fg_intrusions: int = 0
+			if cw_app is MeshInstance3D:
+				var cw_mi: MeshInstance3D = cw_app as MeshInstance3D
+				if cw_mi.mesh != null and cw_mi.mesh.get_surface_count() > 0:
+					var cw_arrs: Array = cw_mi.mesh.surface_get_arrays(0)
+					var cw_verts: PackedVector3Array = cw_arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+					var cw_xf: Transform3D = cw_mi.global_transform
+					for v: Vector3 in cw_verts:
+						var wp: Vector3 = cw_xf * v
+						if wp.x >= -117.5 and wp.x <= -104.0 and wp.z >= -583.85 and wp.z <= -578.50 and wp.y >= 43.80 and wp.y <= 45.20:
+							p01_fg_intrusions += 1
+			_check(p01_fg_intrusions == 0,
+				"Zero CivilWorks approach slab vertices intrude into p01/p06 foreground street envelope",
+				str(p01_fg_intrusions))
+
+			var terr_chunks_root: Node = world.get_node_or_null("WorldStreamRoot/SeedTerrainStreamer/ProceduralTerrainChunks")
+			var p01_terr_protrusions: int = 0
+			if terr_chunks_root != null:
+				for tch: Node in terr_chunks_root.get_children():
+					var tmi: MeshInstance3D = tch.get_node_or_null("VoxelSurfaceMesh") as MeshInstance3D
+					if tmi != null and tmi.mesh != null and tmi.mesh.get_surface_count() > 0:
+						var t_arrs: Array = tmi.mesh.surface_get_arrays(0)
+						var t_verts: PackedVector3Array = t_arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+						var t_xf: Transform3D = tmi.global_transform
+						for v: Vector3 in t_verts:
+							var wp: Vector3 = t_xf * v
+							if wp.x >= -116.5 and wp.x <= -106.0 and wp.z >= -583.40 and wp.z <= -579.00 and wp.y >= 44.00 and wp.y <= 45.20:
+								p01_terr_protrusions += 1
+			_check(p01_terr_protrusions == 0,
+				"Zero ProceduralTerrainChunks voxel step vertices protrude into p01/p06 foreground gutter/carriageway",
+				str(p01_terr_protrusions))
 			var u_root: Node3D = stream.call("get_street_relief_root") as Node3D
 			_check(u_root != null and is_instance_valid(u_root), "Live SeedWorldMain mounted LiveUrbanStreetRelief root")
 			_check(not bool(urban_m.get("deduplicated_masterplan", true)), "Live urban street relief active (not suppressed)")
