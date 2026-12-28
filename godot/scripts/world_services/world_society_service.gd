@@ -4444,6 +4444,736 @@ func solve_seasonal_trade_route_prices(request: Dictionary = {}) -> Dictionary:
 	return priced
 
 
+# ------------------------------------------------------------------------------
+# Wave 18A-1 Deterministic Crafting, Biome Alchemy & Equipment Enchanting Bridges
+# ------------------------------------------------------------------------------
+
+static func _crafting_normalize_station(raw_station: Variant) -> String:
+	var s: String = str(raw_station).strip_edges().to_lower()
+	match s:
+		"forge_anvil", "forge", "anvil", "smithy":
+			return "forge_anvil"
+		"alchemy_table", "alchemy_bench", "alchemy":
+			return "alchemy_table"
+		"enchanting_altar", "enchanting", "altar":
+			return "enchanting_altar"
+		"bowyer_bench", "bowyer", "fletcher":
+			return "bowyer_bench"
+		"jeweler_bench", "jeweler", "goldsmith":
+			return "jeweler_bench"
+		"cook_hearth", "cooking_hearth", "hearth", "cooking":
+			return "cook_hearth"
+		_:
+			return "forge_anvil"
+
+
+static func _crafting_normalize_infusion(raw_infusion: Variant) -> String:
+	var s: String = str(raw_infusion).strip_edges().to_lower()
+	match s:
+		"pyromancy", "fire", "flame":
+			return "pyromancy"
+		"cryomancy", "frost", "ice":
+			return "cryomancy"
+		"stormcall", "lightning", "storm":
+			return "stormcall"
+		"verdant", "nature", "poison":
+			return "verdant"
+		"umbral", "shadow", "void":
+			return "umbral"
+		"astral", "holy", "star":
+			return "astral"
+		_:
+			return ""
+
+
+static func _crafting_canonical_recipes() -> Dictionary:
+	return {
+		"forge_ironthorn_longsword": {
+			"output_item_id": "c9_wpn_ironthorn_longsword",
+			"station": "forge_anvil",
+			"favored_season": "deep_winter",
+			"materials": {"iron_ore": 3, "timber": 1},
+		},
+		"forge_mithril_bastion_blade": {
+			"output_item_id": "c3_ca_wep_mithril_inlaid_greataxe",
+			"station": "forge_anvil",
+			"favored_season": "harvest_autumn",
+			"materials": {"mithril_ingot": 2, "iron_ore": 2, "highland_wool": 1},
+		},
+		"alch_hearthfire_salve": {
+			"output_item_id": "tonic_hearthfire_salve",
+			"station": "alchemy_table",
+			"favored_season": "high_summer",
+			"materials": {"sun_spices": 2, "salted_cod": 1},
+		},
+		"alch_mycelium_antidote": {
+			"output_item_id": "tonic_mycelium_antidote",
+			"station": "alchemy_table",
+			"favored_season": "spring_bloom",
+			"materials": {"arcane_crystal": 1, "sun_spices": 1, "timber": 1},
+		},
+		"ench_astral_ward_glyph": {
+			"output_item_id": "rune_astral_ward_glyph",
+			"station": "enchanting_altar",
+			"favored_season": "harvest_autumn",
+			"materials": {"arcane_crystal": 2, "moon_silk": 1},
+		},
+		"ench_cinder_rune_scroll": {
+			"output_item_id": "rune_cinder_rune_scroll",
+			"station": "enchanting_altar",
+			"favored_season": "high_summer",
+			"materials": {"arcane_crystal": 1, "sun_spices": 2, "moon_silk": 1},
+		},
+		"bow_heartwood_longbow": {
+			"output_item_id": "c2_wep_emeraldbough_heartwood_longbow",
+			"station": "bowyer_bench",
+			"favored_season": "spring_bloom",
+			"materials": {"timber": 3, "highland_wool": 1},
+		},
+		"bow_windblade_greatbow": {
+			"output_item_id": "c11_mhg_windblade_wyvern_greatbow",
+			"station": "bowyer_bench",
+			"favored_season": "harvest_autumn",
+			"materials": {"timber": 2, "moon_silk": 2, "iron_ore": 1},
+		},
+		"jwl_copperanvil_signet": {
+			"output_item_id": "ring_copperanvil_signet",
+			"station": "jeweler_bench",
+			"favored_season": "deep_winter",
+			"materials": {"mithril_ingot": 1, "arcane_crystal": 1},
+		},
+		"jwl_starfall_astrolabe_amulet": {
+			"output_item_id": "amulet_starfall_astrolabe",
+			"station": "jeweler_bench",
+			"favored_season": "harvest_autumn",
+			"materials": {"arcane_crystal": 2, "mithril_ingot": 1, "moon_silk": 1},
+		},
+		"cook_harbor_spiced_chowder": {
+			"output_item_id": "meal_harbor_spiced_chowder",
+			"station": "cook_hearth",
+			"favored_season": "spring_bloom",
+			"materials": {"salted_cod": 2, "sun_spices": 1},
+		},
+		"cook_frostmarch_hearth_stew": {
+			"output_item_id": "meal_frostmarch_hearth_stew",
+			"station": "cook_hearth",
+			"favored_season": "deep_winter",
+			"materials": {"salted_cod": 2, "sun_spices": 1, "timber": 1},
+		},
+	}
+
+
+static func _crafting_biome_reagents() -> Dictionary:
+	return {
+		"sunleaf_blossom": {"label": "Sunleaf", "sub_biome_id": "birch_sunlit_grove", "bloom_season": "spring_bloom", "effect": "health_restore"},
+		"resinous_pine_sap": {"label": "Pinesap", "sub_biome_id": "ancient_dense_pinewood", "bloom_season": "harvest_autumn", "effect": "stamina_surge"},
+		"willow_mire_reed": {"label": "Mirereed", "sub_biome_id": "mistfen_willow_mire", "bloom_season": "harvest_autumn", "effect": "poison_ward"},
+		"windlarch_lichen": {"label": "Windlichen", "sub_biome_id": "highland_windswept_larch", "bloom_season": "spring_bloom", "effect": "stamina_surge"},
+		"frost_edelweiss": {"label": "Frostbloom", "sub_biome_id": "alpine_frost_ridge", "bloom_season": "deep_winter", "effect": "frost_resist"},
+		"ember_cinder_cap": {"label": "Cindercap", "sub_biome_id": "cinder_charred_thicket", "bloom_season": "high_summer", "effect": "thermal_resist"},
+		"sea_salt_kelp": {"label": "Saltkelp", "sub_biome_id": "coastal_saltmarsh_harbor", "bloom_season": "spring_bloom", "effect": "poison_ward"},
+		"steppe_sage_root": {"label": "Steppesage", "sub_biome_id": "steppe_windgrass_plateau", "bloom_season": "high_summer", "effect": "stamina_surge"},
+		"amber_cactus_dew": {"label": "Amberdew", "sub_biome_id": "amber_canyon_badlands", "bloom_season": "high_summer", "effect": "thermal_resist"},
+		"dawncrest_golden_wheat": {"label": "Dawnwheat", "sub_biome_id": "dawncrest_alluvial_farmland", "bloom_season": "harvest_autumn", "effect": "health_restore"},
+		"luminous_mycelium_spore": {"label": "Glowspore", "sub_biome_id": "underdark_mycelium_cavern", "bloom_season": "deep_winter", "effect": "arcane_focus"},
+		"karst_brine_crystal": {"label": "Brinecrystal", "sub_biome_id": "deepwell_salt_karst_darkriver", "bloom_season": "deep_winter", "effect": "frost_resist"},
+	}
+
+
+static func _crafting_quality_from_score(score_01: float) -> Dictionary:
+	var s: float = clampf(score_01, 0.0, 1.0)
+	if s < 0.20:
+		return {"tier": "common", "rank": 0}
+	if s < 0.42:
+		return {"tier": "fine", "rank": 1}
+	if s < 0.65:
+		return {"tier": "masterwork", "rank": 2}
+	if s < 0.86:
+		return {"tier": "relic", "rank": 3}
+	return {"tier": "mythic", "rank": 4}
+
+
+static func _crafting_infusion_meta(infusion: String) -> Dictionary:
+	match infusion:
+		"pyromancy":
+			return {"catalyst": "sun_spices", "secondary": "iron_ore", "favored_season": "high_summer"}
+		"cryomancy":
+			return {"catalyst": "arcane_crystal", "secondary": "salted_cod", "favored_season": "deep_winter"}
+		"stormcall":
+			return {"catalyst": "mithril_ingot", "secondary": "arcane_crystal", "favored_season": "harvest_autumn"}
+		"verdant":
+			return {"catalyst": "timber", "secondary": "highland_wool", "favored_season": "spring_bloom"}
+		"umbral":
+			return {"catalyst": "moon_silk", "secondary": "arcane_crystal", "favored_season": "deep_winter"}
+		"astral":
+			return {"catalyst": "arcane_crystal", "secondary": "mithril_ingot", "favored_season": "harvest_autumn"}
+		_:
+			return {"catalyst": "arcane_crystal", "secondary": "iron_ore", "favored_season": "spring_bloom"}
+
+
+func resolve_crafting_recipe(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	payload["recipe_id"] = str(payload.get("recipe_id", "forge_ironthorn_longsword")).strip_edges().to_lower()
+	payload["station"] = _crafting_normalize_station(payload.get("station", "forge_anvil"))
+	if payload.has("expected_station") and payload["expected_station"] != null and not str(payload["expected_station"]).strip_edges().is_empty():
+		payload["expected_station"] = _crafting_normalize_station(payload["expected_station"])
+	else:
+		payload.erase("expected_station")
+	if payload.has("polity_id") and (payload["polity_id"] == null or str(payload["polity_id"]).strip_edges().is_empty()):
+		payload.erase("polity_id")
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	if not payload.has("inventory") or not (payload["inventory"] is Dictionary):
+		payload["inventory"] = {}
+	if not payload.has("required_materials_override") or not (payload["required_materials_override"] is Dictionary):
+		payload["required_materials_override"] = {}
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("resolve_crafting_recipe_json"):
+		var raw_res: String = str(agent.call("resolve_crafting_recipe_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_resolve_crafting_recipe(payload)
+
+
+func _fallback_resolve_crafting_recipe(payload: Dictionary) -> Dictionary:
+	var recipes: Dictionary = _crafting_canonical_recipes()
+	var recipe_id: String = str(payload.get("recipe_id", "")).strip_edges().to_lower()
+	var station: String = _crafting_normalize_station(payload.get("station", "forge_anvil"))
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var qty: int = clampi(int(payload.get("quantity", 1)), 1, 20)
+	var skill: int = clampi(int(payload.get("artisan_skill", 0)), 0, 100)
+	var tier: int = clampi(int(payload.get("workbench_tier", 1)), 1, 3)
+	var quality_bias: float = clampf(float(payload.get("quality_bias_01", 0.0)), 0.0, 1.0)
+	var orig_inv: Dictionary = (payload.get("inventory", {}) as Dictionary).duplicate(true)
+	var override_mats: Dictionary = (payload.get("required_materials_override", {}) as Dictionary)
+	var has_def: bool = recipes.has(recipe_id)
+	var has_custom: bool = not override_mats.is_empty()
+	if not has_def and not has_custom:
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"recipe_id": recipe_id,
+			"output_item_id": "",
+			"output_quantity": 0,
+			"station_used": station,
+			"required_station": str(payload.get("expected_station", station)),
+			"station_mismatch": false,
+			"failure_reason": "unknown_recipe",
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"masterwork_chance": 0.0,
+			"output_power_multiplier": 1.0,
+			"polity_affinity_bonus": 0.0,
+			"seasonal_boon_bonus": 0.0,
+			"consumed_materials": {},
+			"missing_materials": {},
+			"remaining_inventory": orig_inv,
+			"deterministic_roll_01": 0.0,
+			"crafting_note": "Recipe ID is not registered and no override materials were supplied.",
+		}
+	var def: Dictionary = (recipes[recipe_id] as Dictionary) if has_def else {}
+	var req_station: String = str(payload.get("expected_station", def.get("station", station)))
+	var out_item: String = str(def.get("output_item_id", "crafted_" + recipe_id))
+	if station != req_station:
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"recipe_id": recipe_id,
+			"output_item_id": out_item,
+			"output_quantity": 0,
+			"station_used": station,
+			"required_station": req_station,
+			"station_mismatch": true,
+			"failure_reason": "station_mismatch",
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"masterwork_chance": 0.0,
+			"output_power_multiplier": 1.0,
+			"polity_affinity_bonus": 0.0,
+			"seasonal_boon_bonus": 0.0,
+			"consumed_materials": {},
+			"missing_materials": {},
+			"remaining_inventory": orig_inv,
+			"deterministic_roll_01": 0.0,
+			"crafting_note": "Station mismatch: %s required, %s supplied." % [req_station, station],
+		}
+	var req_mats: Dictionary = {}
+	var src_mats: Dictionary = override_mats if has_custom else (def.get("materials", {}) as Dictionary)
+	for mk: Variant in src_mats.keys():
+		var cnt: int = int(src_mats[mk])
+		if cnt > 0:
+			req_mats[str(mk)] = cnt * qty
+	var missing: Dictionary = {}
+	for mk: Variant in req_mats.keys():
+		var need: int = int(req_mats[mk])
+		var have: int = int(orig_inv.get(mk, 0))
+		if have < need:
+			missing[str(mk)] = need - have
+	if not missing.is_empty():
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"recipe_id": recipe_id,
+			"output_item_id": out_item,
+			"output_quantity": 0,
+			"station_used": station,
+			"required_station": req_station,
+			"station_mismatch": false,
+			"failure_reason": "insufficient_materials",
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"masterwork_chance": 0.0,
+			"output_power_multiplier": 1.0,
+			"polity_affinity_bonus": 0.0,
+			"seasonal_boon_bonus": 0.0,
+			"consumed_materials": {},
+			"missing_materials": missing,
+			"remaining_inventory": orig_inv,
+			"deterministic_roll_01": 0.0,
+			"crafting_note": "Insufficient trade commodities; inventory left untouched.",
+		}
+	var rem_inv: Dictionary = orig_inv.duplicate(true)
+	var consumed: Dictionary = {}
+	for mk: Variant in req_mats.keys():
+		var need: int = int(req_mats[mk])
+		var after: int = maxi(0, int(rem_inv.get(mk, 0)) - need)
+		if after == 0:
+			rem_inv.erase(mk)
+		else:
+			rem_inv[mk] = after
+		consumed[str(mk)] = need
+	var polity_id: String = str(payload.get("polity_id", "")).strip_edges().to_lower()
+	var polity_bonus: float = 0.06 if not polity_id.is_empty() else 0.0
+	var season_bonus: float = 0.05 if (has_def and str(def.get("favored_season", "")) == season) else (0.02 if season == "harvest_autumn" else 0.0)
+	if bool(payload.get("festival_boon_active", false)):
+		season_bonus = minf(0.10, season_bonus + 0.05)
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var roll_01: float = snappedf(float(_faction_stable_hash(world_seed, qty, "crf:%s:%s:%s:%s" % [recipe_id, station, polity_id, season]) % 10000) / 10000.0, 0.0001)
+	var chance_base: float = (float(skill) / 100.0) * 0.50 + float(tier - 1) * 0.12 + polity_bonus + season_bonus + quality_bias * 0.10
+	var mw_chance: float = snappedf(clampf(chance_base, 0.0, 1.0), 0.0001)
+	var score_01: float = clampf(chance_base + (roll_01 - 0.5) * 0.14, 0.0, 1.0)
+	var qinfo: Dictionary = _crafting_quality_from_score(score_01)
+	var pwr: float = snappedf(clampf(1.0 + score_01 * 0.85, 1.0, 1.85), 0.0001)
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"succeeded": true,
+		"recipe_id": recipe_id,
+		"output_item_id": out_item,
+		"output_quantity": qty,
+		"station_used": station,
+		"required_station": req_station,
+		"station_mismatch": false,
+		"failure_reason": null,
+		"quality_tier": str(qinfo["tier"]),
+		"quality_rank": int(qinfo["rank"]),
+		"masterwork_chance": mw_chance,
+		"output_power_multiplier": pwr,
+		"polity_affinity_bonus": snappedf(polity_bonus, 0.0001),
+		"seasonal_boon_bonus": snappedf(season_bonus, 0.0001),
+		"consumed_materials": consumed,
+		"missing_materials": {},
+		"remaining_inventory": rem_inv,
+		"deterministic_roll_01": roll_01,
+		"crafting_note": "Crafted %dx %s (%s) at %s tier %d." % [qty, out_item, str(qinfo["tier"]), station, tier],
+	}
+
+
+func brew_alchemy_tonic(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	payload["station"] = _crafting_normalize_station(payload.get("station", "alchemy_table"))
+	if not payload.has("sub_biome_id") or str(payload.get("sub_biome_id", "")).strip_edges().is_empty():
+		payload["sub_biome_id"] = _current_sub_biome_id if not _current_sub_biome_id.is_empty() else "dawncrest_alluvial_farmland"
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	if not payload.has("reagents") or not (payload["reagents"] is Array):
+		payload["reagents"] = ["sunleaf_blossom", "dawncrest_golden_wheat"]
+	if payload.has("catalyst") and (payload["catalyst"] == null or str(payload["catalyst"]).strip_edges().is_empty()):
+		payload.erase("catalyst")
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("brew_alchemy_tonic_json"):
+		var raw_res: String = str(agent.call("brew_alchemy_tonic_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_brew_alchemy_tonic(payload)
+
+
+func _fallback_brew_alchemy_tonic(payload: Dictionary) -> Dictionary:
+	var station: String = _crafting_normalize_station(payload.get("station", "alchemy_table"))
+	var sub_biome: String = str(payload.get("sub_biome_id", "dawncrest_alluvial_farmland")).strip_edges().to_lower()
+	var climates: Dictionary = _weather_sub_biome_climates()
+	if not climates.has(sub_biome):
+		sub_biome = "dawncrest_alluvial_farmland"
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var tier: int = clampi(int(payload.get("workbench_tier", 1)), 1, 3)
+	var skill: int = clampi(int(payload.get("artisan_skill", 0)), 0, 100)
+	var potency_bias: float = clampf(float(payload.get("potency_bias_01", 0.0)), 0.0, 1.0)
+	var reagents: Array[String] = []
+	for rv: Variant in (payload.get("reagents", []) as Array):
+		var rn: String = str(rv).strip_edges().to_lower()
+		if not rn.is_empty():
+			reagents.append(rn)
+	reagents.sort()
+	if station != "alchemy_table" and station != "cook_hearth":
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"failure_reason": "station_mismatch",
+			"tonic_id": "",
+			"tonic_name": "",
+			"station_used": station,
+			"sub_biome_id": sub_biome,
+			"season": season,
+			"canonical_reagents": reagents,
+			"effect": "health_restore",
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"potency": 1.0,
+			"duration_seconds": 30,
+			"mitigated_hazard": "none",
+			"hazard_mitigation_rating": 0.0,
+			"catalyst_synergy_active": false,
+			"biome_reagent_matches": 0,
+			"seasonal_bloom_matches": 0,
+			"synergy_bonus": 0.0,
+			"brewing_note": "Cannot brew tonics at %s." % station,
+		}
+	if reagents.size() < 2 or reagents.size() > 3:
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"failure_reason": "invalid_reagent_count",
+			"tonic_id": "",
+			"tonic_name": "",
+			"station_used": station,
+			"sub_biome_id": sub_biome,
+			"season": season,
+			"canonical_reagents": reagents,
+			"effect": "health_restore",
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"potency": 1.0,
+			"duration_seconds": 30,
+			"mitigated_hazard": "none",
+			"hazard_mitigation_rating": 0.0,
+			"catalyst_synergy_active": false,
+			"biome_reagent_matches": 0,
+			"seasonal_bloom_matches": 0,
+			"synergy_bonus": 0.0,
+			"brewing_note": "Alchemy brewing requires 2 to 3 reagents.",
+		}
+	var catalog: Dictionary = _crafting_biome_reagents()
+	var votes: Dictionary = {}
+	var biome_matches: int = 0
+	var season_matches: int = 0
+	var primary_label: String = "Wayfarer"
+	var got_label: bool = false
+	for r_id: String in reagents:
+		if catalog.has(r_id):
+			var rd: Dictionary = catalog[r_id] as Dictionary
+			if not got_label:
+				primary_label = str(rd["label"])
+				got_label = true
+			if str(rd["sub_biome_id"]) == sub_biome:
+				biome_matches += 1
+			if str(rd["bloom_season"]) == season:
+				season_matches += 1
+			var eff: String = str(rd["effect"])
+			votes[eff] = int(votes.get(eff, 0)) + 2
+		else:
+			votes["health_restore"] = int(votes.get("health_restore", 0)) + 1
+	var eff_order: Array[String] = ["health_restore", "stamina_surge", "thermal_resist", "frost_resist", "poison_ward", "arcane_focus"]
+	var chosen_effect: String = "health_restore"
+	var best_votes: int = 0
+	for ek: String in eff_order:
+		var vc: int = int(votes.get(ek, 0))
+		if vc > best_votes:
+			best_votes = vc
+			chosen_effect = ek
+	var hazard_map: Dictionary = {
+		"health_restore": "ash_choke",
+		"stamina_surge": "gale_visibility",
+		"thermal_resist": "desert_heatstroke",
+		"frost_resist": "hypothermia_cold",
+		"poison_ward": "mire_miasma",
+		"arcane_focus": "none",
+	}
+	var cat_map: Dictionary = {
+		"health_restore": "salted_cod",
+		"stamina_surge": "highland_wool",
+		"thermal_resist": "sun_spices",
+		"frost_resist": "iron_ore",
+		"poison_ward": "timber",
+		"arcane_focus": "arcane_crystal",
+	}
+	var mitigated_hazard: String = str(hazard_map.get(chosen_effect, "none"))
+	var catalyst: String = str(payload.get("catalyst", "")).strip_edges().to_lower()
+	var cat_syn: bool = (not catalyst.is_empty()) and (catalyst == str(cat_map.get(chosen_effect, "")))
+	var syn_bonus: float = snappedf(
+		minf(float(biome_matches) * 0.12, 0.30)
+		+ minf(float(season_matches) * 0.10, 0.24)
+		+ (0.22 if cat_syn else 0.0)
+		+ (0.10 if reagents.size() == 3 else 0.0),
+		0.0001
+	)
+	var skill_ratio: float = float(skill) / 100.0
+	var station_bonus: float = 0.14 if (station == "alchemy_table" or chosen_effect in ["health_restore", "stamina_surge"]) else 0.06
+	var world_seed: int = maxi(0, int(payload.get("world_seed", 0)))
+	var h_val: int = _faction_stable_hash(world_seed, reagents.size(), "alc:%s:%s:%s:%s:%s" % [station, sub_biome, season, ",".join(reagents), catalyst])
+	var roll_01: float = float(h_val % 10000) / 10000.0
+	var potency: float = snappedf(clampf(1.0 + skill_ratio * 0.42 + float(tier - 1) * 0.16 + station_bonus + syn_bonus + potency_bias * 0.15 + roll_01 * 0.06, 1.0, 2.5), 0.0001)
+	var duration_s: int = clampi(int(round(60.0 + float(tier - 1) * 75.0 + skill_ratio * 150.0 + float(biome_matches) * 35.0 + float(season_matches) * 30.0 + (90.0 if cat_syn else 0.0) + (45.0 if reagents.size() == 3 else 0.0) + potency_bias * 45.0)), 30, 600)
+	var mit_rating: float = 0.0
+	if mitigated_hazard != "none":
+		mit_rating = snappedf(clampf(0.14 + skill_ratio * 0.14 + float(tier - 1) * 0.06 + float(biome_matches) * 0.05 + float(season_matches) * 0.05 + (0.12 if cat_syn else 0.0) + potency_bias * 0.05, 0.0, 0.65), 0.0001)
+	var qinfo: Dictionary = _crafting_quality_from_score((potency - 1.0) / 1.5)
+	var vessel: String = "Broth" if station == "cook_hearth" else ("Elixir" if int(qinfo["rank"]) >= 3 else "Tonic")
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"succeeded": true,
+		"failure_reason": null,
+		"tonic_id": "tonic:%s:%s:%08x" % [chosen_effect, season, h_val & 0x7FFFFFFF],
+		"tonic_name": "%s %s %s" % [primary_label, chosen_effect.replace("_", " ").capitalize(), vessel],
+		"station_used": station,
+		"sub_biome_id": sub_biome,
+		"season": season,
+		"canonical_reagents": reagents,
+		"effect": chosen_effect,
+		"quality_tier": str(qinfo["tier"]),
+		"quality_rank": int(qinfo["rank"]),
+		"potency": potency,
+		"duration_seconds": duration_s,
+		"mitigated_hazard": mitigated_hazard,
+		"hazard_mitigation_rating": mit_rating,
+		"catalyst_synergy_active": cat_syn,
+		"biome_reagent_matches": biome_matches,
+		"seasonal_bloom_matches": season_matches,
+		"synergy_bonus": syn_bonus,
+		"brewing_note": "Brewed %s at %s." % [chosen_effect, station],
+	}
+
+
+func temper_and_enchant_equipment(request: Dictionary = {}) -> Dictionary:
+	var payload: Dictionary = request.duplicate(true)
+	if not payload.has("world_seed"):
+		payload["world_seed"] = maxi(0, int(_context.world_seed) if _context != null else 0)
+	payload["weapon_id"] = str(payload.get("weapon_id", "c9_wpn_northmarch_wolftooth_axe")).strip_edges().to_lower()
+	payload["station"] = _crafting_normalize_station(payload.get("station", "forge_anvil"))
+	payload["season"] = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	for inf_k: String in ["existing_infusion", "requested_infusion"]:
+		if payload.has(inf_k):
+			var norm_inf: String = _crafting_normalize_infusion(payload[inf_k])
+			if norm_inf.is_empty():
+				payload.erase(inf_k)
+			else:
+				payload[inf_k] = norm_inf
+	if not payload.has("catalysts") or not (payload["catalysts"] is Dictionary):
+		payload["catalysts"] = {}
+	if payload.has("available_gold") and payload["available_gold"] == null:
+		payload.erase("available_gold")
+	var agent: Node = _ensure_rust_npc_agent()
+	if agent != null and agent.has_method("temper_and_enchant_equipment_json"):
+		var raw_res: String = str(agent.call("temper_and_enchant_equipment_json", JSON.stringify(payload)))
+		var parsed: Variant = JSON.parse_string(raw_res)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			var out: Dictionary = parsed as Dictionary
+			out["backend"] = "SeedNpcAgentNode"
+			return out
+	return _fallback_temper_and_enchant_equipment(payload)
+
+
+func _fallback_temper_and_enchant_equipment(payload: Dictionary) -> Dictionary:
+	var weapon_id: String = str(payload.get("weapon_id", "")).strip_edges().to_lower()
+	var station: String = _crafting_normalize_station(payload.get("station", "forge_anvil"))
+	var season: String = _weather_normalize_season(payload.get("season", "spring_bloom"))
+	var prev_lvl: int = clampi(int(payload.get("current_temper_level", 0)), 0, 10)
+	var req_steps: int = clampi(int(payload.get("target_temper_steps", 1)), 0, 10)
+	var tier: int = clampi(int(payload.get("station_tier", 1)), 1, 3)
+	var skill: int = clampi(int(payload.get("artisan_skill", 0)), 0, 100)
+	var existing_inf: String = _crafting_normalize_infusion(payload.get("existing_infusion", ""))
+	var requested_inf: String = _crafting_normalize_infusion(payload.get("requested_infusion", ""))
+	var orig_cats: Dictionary = (payload.get("catalysts", {}) as Dictionary).duplicate(true)
+	if weapon_id.is_empty():
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"failure_reason": "empty_weapon_id",
+			"weapon_id": "",
+			"weapon_archetype": "standard_armament",
+			"station_used": station,
+			"previous_temper_level": prev_lvl,
+			"new_temper_level": prev_lvl,
+			"levels_gained": 0,
+			"at_temper_cap": prev_lvl >= 10,
+			"active_infusion": existing_inf if not existing_inf.is_empty() else null,
+			"infusion_changed": false,
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"attack_multiplier": 1.0,
+			"elemental_bonus_damage": 0.0,
+			"durability_bonus": 0,
+			"gold_cost": 0,
+			"required_materials": {},
+			"consumed_materials": {},
+			"missing_materials": {},
+			"remaining_catalysts": orig_cats,
+			"infusion_synergy_note": "Weapon ID cannot be empty.",
+		}
+	if station != "forge_anvil" and station != "enchanting_altar":
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"failure_reason": "station_mismatch",
+			"weapon_id": weapon_id,
+			"weapon_archetype": "standard_armament",
+			"station_used": station,
+			"previous_temper_level": prev_lvl,
+			"new_temper_level": prev_lvl,
+			"levels_gained": 0,
+			"at_temper_cap": prev_lvl >= 10,
+			"active_infusion": existing_inf if not existing_inf.is_empty() else null,
+			"infusion_changed": false,
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"attack_multiplier": 1.0,
+			"elemental_bonus_damage": 0.0,
+			"durability_bonus": 0,
+			"gold_cost": 0,
+			"required_materials": {},
+			"consumed_materials": {},
+			"missing_materials": {},
+			"remaining_catalysts": orig_cats,
+			"infusion_synergy_note": "Cannot temper or infuse at %s." % station,
+		}
+	var new_lvl: int = mini(10, prev_lvl + req_steps)
+	var gained: int = new_lvl - prev_lvl
+	var inf_changed: bool = (not requested_inf.is_empty()) and (requested_inf != existing_inf)
+	var active_inf: String = requested_inf if inf_changed else existing_inf
+	var req_mats: Dictionary = {}
+	var gold_cost: int = 0
+	for step_i: int in range(prev_lvl, new_lvl):
+		var next_l: int = step_i + 1
+		gold_cost += 35 + next_l * 25
+		if next_l <= 4:
+			req_mats["iron_ore"] = int(req_mats.get("iron_ore", 0)) + 1
+		else:
+			req_mats["mithril_ingot"] = int(req_mats.get("mithril_ingot", 0)) + 1
+			if next_l >= 8:
+				req_mats["arcane_crystal"] = int(req_mats.get("arcane_crystal", 0)) + 1
+	if inf_changed and not active_inf.is_empty():
+		var imeta: Dictionary = _crafting_infusion_meta(active_inf)
+		var fee: int = 120 + tier * 30
+		if str(imeta["favored_season"]) == season:
+			fee -= int(fee / 10)
+		gold_cost += fee
+		var prim: String = str(imeta["catalyst"])
+		var sec: String = str(imeta["secondary"])
+		req_mats[prim] = int(req_mats.get(prim, 0)) + 1
+		req_mats[sec] = int(req_mats.get(sec, 0)) + 1
+	var missing: Dictionary = {}
+	for mk: Variant in req_mats.keys():
+		var need: int = int(req_mats[mk])
+		var have: int = int(orig_cats.get(mk, 0))
+		if have < need:
+			missing[str(mk)] = need - have
+	var gold_short: bool = payload.has("available_gold") and int(payload["available_gold"]) < gold_cost
+	if bool(payload.get("enforce_costs", false)) and (not missing.is_empty() or gold_short):
+		return {
+			"ok": true,
+			"backend": "gdscript_minimal_fallback",
+			"succeeded": false,
+			"failure_reason": "insufficient_catalysts" if not missing.is_empty() else "insufficient_gold",
+			"weapon_id": weapon_id,
+			"weapon_archetype": "standard_armament",
+			"station_used": station,
+			"previous_temper_level": prev_lvl,
+			"new_temper_level": prev_lvl,
+			"levels_gained": 0,
+			"at_temper_cap": prev_lvl >= 10,
+			"active_infusion": existing_inf if not existing_inf.is_empty() else null,
+			"infusion_changed": false,
+			"quality_tier": "common",
+			"quality_rank": 0,
+			"attack_multiplier": 1.0,
+			"elemental_bonus_damage": 0.0,
+			"durability_bonus": 0,
+			"gold_cost": gold_cost,
+			"required_materials": req_mats,
+			"consumed_materials": {},
+			"missing_materials": missing,
+			"remaining_catalysts": orig_cats,
+			"infusion_synergy_note": "Cost requirements unmet; armament left unchanged.",
+		}
+	var rem_cats: Dictionary = orig_cats.duplicate(true)
+	var consumed: Dictionary = {}
+	for mk: Variant in req_mats.keys():
+		var need: int = int(req_mats[mk])
+		var owned: int = int(rem_cats.get(mk, 0))
+		var take: int = mini(owned, need)
+		if take > 0:
+			consumed[str(mk)] = take
+			var after: int = owned - take
+			if after == 0:
+				rem_cats.erase(mk)
+			else:
+				rem_cats[mk] = after
+	var temper_frac: float = float(new_lvl) / 10.0
+	var skill_ratio: float = float(skill) / 100.0
+	var atk_mul: float = snappedf(clampf(1.0 + temper_frac * (0.88 + skill_ratio * 0.12 + float(tier - 1) * 0.035 + (0.03 if station == "forge_anvil" else 0.0)), 1.0, 2.10), 0.0001)
+	var elem_bonus: float = 0.0
+	if not active_inf.is_empty():
+		var imeta_b: Dictionary = _crafting_infusion_meta(active_inf)
+		var cat_b: float = 0.04 if int(orig_cats.get(str(imeta_b["catalyst"]), 0)) > 0 else 0.0
+		var sea_b: float = 0.03 if str(imeta_b["favored_season"]) == season else 0.0
+		var alt_b: float = 0.04 if station == "enchanting_altar" else 0.0
+		elem_bonus = snappedf(clampf(0.14 + temper_frac * 0.16 + skill_ratio * 0.08 + float(tier - 1) * 0.03 + alt_b + cat_b + sea_b + clampf(float(payload.get("synergy_bias_01", 0.0)), 0.0, 1.0) * 0.04, 0.0, 0.55), 0.0001)
+	var dur_bonus: int = 0 if (new_lvl == 0 and gained == 0) else (new_lvl * 12 + (tier - 1) * 8 + (10 if (station == "forge_anvil" and new_lvl > 0) else 0))
+	var q_tier: String = "mythic" if new_lvl >= 10 else ("relic" if new_lvl >= 8 else ("masterwork" if new_lvl >= 5 else ("fine" if (new_lvl >= 2 or not active_inf.is_empty()) else "common")))
+	var q_rank: int = 4 if q_tier == "mythic" else (3 if q_tier == "relic" else (2 if q_tier == "masterwork" else (1 if q_tier == "fine" else 0)))
+	return {
+		"ok": true,
+		"backend": "gdscript_minimal_fallback",
+		"succeeded": true,
+		"failure_reason": null,
+		"weapon_id": weapon_id,
+		"weapon_archetype": "standard_armament",
+		"station_used": station,
+		"previous_temper_level": prev_lvl,
+		"new_temper_level": new_lvl,
+		"levels_gained": gained,
+		"at_temper_cap": new_lvl >= 10,
+		"active_infusion": active_inf if not active_inf.is_empty() else null,
+		"infusion_changed": inf_changed,
+		"quality_tier": q_tier,
+		"quality_rank": q_rank,
+		"attack_multiplier": atk_mul,
+		"elemental_bonus_damage": elem_bonus,
+		"durability_bonus": dur_bonus,
+		"gold_cost": gold_cost,
+		"required_materials": req_mats,
+		"consumed_materials": consumed,
+		"missing_materials": {},
+		"remaining_catalysts": rem_cats,
+		"infusion_synergy_note": "Tempered %s to +%d at %s." % [weapon_id, new_lvl, station],
+	}
+
+
 func unregister_monster_camp(camp_id: String) -> bool:
 	return _monster_camps.erase(camp_id.strip_edges())
 

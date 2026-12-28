@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { findHygieneIssues } from '../scripts/engineering/check-repo-ssot-governance.mjs';
 import {
+  CRAFTING_AND_ENCHANTING_SOLVERS,
   EXPECTED_ATLAS_BELT_COUNT,
   EXPECTED_AUDIO_CUE_ID_COUNT,
   EXPECTED_ELEMENTAL_FAMILY_COUNT,
@@ -50,6 +51,7 @@ const EXPECTED_CHECK_IDS = [
   'faction_economy_bridge_coherence',
   'world_quests_and_delves_bridge_coherence',
   'seasonal_weather_hazards_bridge_coherence',
+  'crafting_and_enchanting_bridge_coherence',
 ];
 
 function writeFile(root, rel, content) {
@@ -58,11 +60,11 @@ function writeFile(root, rel, content) {
   fs.writeFileSync(full, content);
 }
 
-test('runWorldIntegrationCoherence passes all 14 cross-subsystem checks via imported API', () => {
+test('runWorldIntegrationCoherence passes all 15 cross-subsystem checks via imported API', () => {
   const report = runWorldIntegrationCoherence({ rootDir: REPO_ROOT });
   assert.equal(report.ok, true, `Expected ok=true, got failures: ${JSON.stringify(report.summary.blockingFailures)}`);
-  assert.equal(report.summary.total, 14);
-  assert.equal(report.summary.pass, 14);
+  assert.equal(report.summary.total, 15);
+  assert.equal(report.summary.pass, 15);
   assert.equal(report.summary.fail, 0);
   assert.equal(report.summary.warn, 0);
   assert.deepEqual(report.summary.blockingFailures, []);
@@ -176,6 +178,18 @@ test('runWorldIntegrationCoherence passes all 14 cross-subsystem checks via impo
   assert.deepEqual(byId.seasonal_weather_hazards_bridge_coherence.details.missingSocietyFallbacks, []);
   assert.deepEqual(byId.seasonal_weather_hazards_bridge_coherence.details.staticNodeAnnotations, []);
   assert.equal(byId.seasonal_weather_hazards_bridge_coherence.details.registryIndexesGuide, true);
+
+  assert.equal(byId.crafting_and_enchanting_bridge_coherence.details.expectedSolvers, CRAFTING_AND_ENCHANTING_SOLVERS.length);
+  assert.equal(byId.crafting_and_enchanting_bridge_coherence.details.libExportsModule, true);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.missingRustSolvers, []);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.missingRustJsonEntrypoints, []);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.rustPanicHits, []);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.missingGdextExports, []);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.missingSocietyWrappers, []);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.missingSocietyDuckChecks, []);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.missingSocietyFallbacks, []);
+  assert.deepEqual(byId.crafting_and_enchanting_bridge_coherence.details.staticNodeAnnotations, []);
+  assert.equal(byId.crafting_and_enchanting_bridge_coherence.details.registryIndexesGuide, true);
 });
 
 test('CLI --json --strict, --strict, and --help exit 0 with valid output and zero hygiene issues', () => {
@@ -187,8 +201,8 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
   assert.equal(jsonRun.status, 0, `Unexpected exit ${jsonRun.status}: ${jsonRun.stderr}\n${jsonRun.stdout}`);
   const parsed = JSON.parse(jsonRun.stdout);
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.summary.total, 14);
-  assert.equal(parsed.summary.pass, 14);
+  assert.equal(parsed.summary.total, 15);
+  assert.equal(parsed.summary.pass, 15);
   assert.equal(parsed.summary.fail, 0);
   const jsonHygiene = findHygieneIssues(jsonRun.stdout);
   assert.equal(jsonHygiene.spacedMiddotCount, 0);
@@ -200,7 +214,7 @@ test('CLI --json --strict, --strict, and --help exit 0 with valid output and zer
     { cwd: REPO_ROOT, encoding: 'utf8' }
   );
   assert.equal(textRun.status, 0, `Unexpected exit ${textRun.status}: ${textRun.stderr}\n${textRun.stdout}`);
-  assert.ok(textRun.stdout.includes('14/14 pass'));
+  assert.ok(textRun.stdout.includes('15/15 pass'));
   const textHygiene = findHygieneIssues(textRun.stdout);
   assert.equal(textHygiene.spacedMiddotCount, 0);
   assert.equal(textHygiene.emojiCount, 0);

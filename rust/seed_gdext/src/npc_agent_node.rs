@@ -6,6 +6,7 @@
 use godot::prelude::*;
 use seed_core::action_vocab::{ActionVocabulary, HeadLookMode};
 use seed_core::combat_tactics::{TacticalUnit, TacticsPlanner};
+use seed_core::crafting_and_enchanting;
 use seed_core::daily_jobs::{
     choreograph_npc_action, daily_activity, DailyActivity, DutyHours, NpcChoreographyContext,
     NpcProfession, NpcSchedulePhase, NpcSocialMood, NpcStationKind, Occupation, ScheduleConditions,
@@ -1294,6 +1295,43 @@ impl SeedNpcAgentNode {
         match seasonal_weather_and_hazards::compute_seasonal_harvest_yields_json(&raw) {
             Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
             Err(err) => error_json(&format!("invalid_seasonal_harvest_input: {err}")),
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Wave 18A-1 Deterministic Crafting, Biome Alchemy & Equipment Enchanting Bridges
+    // -------------------------------------------------------------------------
+
+    /// Resolve a deterministic crafting recipe across all 6 canonical stations via
+    /// `crafting_and_enchanting::resolve_crafting_recipe_json`.
+    #[func]
+    pub fn resolve_crafting_recipe_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match crafting_and_enchanting::resolve_crafting_recipe_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_crafting_recipe_input: {err}")),
+        }
+    }
+
+    /// Brew a deterministic biome-reagent alchemy tonic or hearth broth via
+    /// `crafting_and_enchanting::brew_alchemy_tonic_json`.
+    #[func]
+    pub fn brew_alchemy_tonic_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match crafting_and_enchanting::brew_alchemy_tonic_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_alchemy_brew_input: {err}")),
+        }
+    }
+
+    /// Deterministically temper equipment (+0 -> +10) and infuse elemental runes via
+    /// `crafting_and_enchanting::temper_and_enchant_equipment_json`.
+    #[func]
+    pub fn temper_and_enchant_equipment_json(&self, request_json: GString) -> GString {
+        let raw = request_json.to_string();
+        match crafting_and_enchanting::temper_and_enchant_equipment_json(&raw) {
+            Ok(json) => wrap_ok_value(serde_json::from_str::<Value>(&json)),
+            Err(err) => error_json(&format!("invalid_equipment_temper_input: {err}")),
         }
     }
 }

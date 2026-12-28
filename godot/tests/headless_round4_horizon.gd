@@ -135,10 +135,16 @@ func check_focus_relocation(gen: Node) -> void:
 			check(not h._near_tiles.has(streamer.world_to_chunk(TOWN)), "old town evicted")
 		focus += Vector3(-748.0, 0.0, -270.0)
 	main._terrain_streamer = null
-	main.free()
 	streamer.clear_terrain()
+	if streamer.get_parent() != null:
+		streamer.get_parent().remove_child(streamer)
 	streamer.free()
+	h.detach_from_world()
+	if h.get_parent() != null:
+		h.get_parent().remove_child(h)
 	h.free()
+	main.cleanup()
+	main.free()
 
 
 func run() -> void:
@@ -158,9 +164,17 @@ func run() -> void:
 		h.sync_atmosphere(1.0, Vector3.UP, Color.WHITE, Color.WHITE)
 		check(h.get_effective_sun_direction().is_equal_approx(dir.normalized()), "frame direction")
 		for mat: ShaderMaterial in [h.get_aerial_material(), h.get_forest_belt_material()]:
+			var code: String = mat.shader.code
 			check(mat.shader.get_shader_uniform_list().size() > 0 or mat == h.get_forest_belt_material(), "compiled shader")
 			check(mat.get_shader_parameter("aerial_sun_dir") == null, "no local sun override")
-			check(not mat.shader.code.contains("FOG =") and not mat.shader.code.contains("fog_disabled"), "native environment only")
+			check(not code.contains("fog_disabled") and not code.contains("seed_eval_aerial_fog_output"), "native environment fog not disabled or double-baked")
+			if mat == h.get_aerial_material():
+				var aerial_strength: Variant = mat.get_shader_parameter("weather_aerial_strength")
+				check(aerial_strength != null and float(aerial_strength) <= 0.001, "default clear frame keeps weather_aerial_strength disabled for single-pass native fog")
+				if code.contains("FOG ="):
+					check(code.contains("if (weather_aerial_strength > 0.001)"), "aerial FOG write strictly gated behind weather_aerial_strength")
+			else:
+				check(not code.contains("FOG ="), "forest belt stays native environment fog only")
 
 	var near_tile := Vector2i(floori(TOWN.x / 32.0), floori(TOWN.z / 32.0))
 	h.set_near_tile_resident(near_tile, true)
@@ -207,9 +221,17 @@ func run() -> void:
 	check(not h.has_pending_ring_job(), "teardown wakes GDScript packet waiter")
 	var stale: Dictionary = gen.call("poll_relief_horizon", generation)
 	check(not stale.get("ok", false) and not stale.get("pending", false), "cancelled generation cannot publish")
+	if h.get_parent() != null:
+		h.get_parent().remove_child(h)
 	h.free()
 	await check_focus_relocation(gen)
+	if gen.get_parent() != null:
+		gen.get_parent().remove_child(gen)
 	gen.free()
+	await process_frame
+	await process_frame
+	var orphan_count: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	check(orphan_count == 0, "zero orphan node leaks (got %d)" % orphan_count)
 	if not failed:
 		print("PASS headless_round4_horizon")
 	quit(1 if failed else 0)

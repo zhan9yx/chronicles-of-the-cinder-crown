@@ -17,10 +17,88 @@ export const V5_MAT_FLAGS = Object.freeze({
 const FLOATS_PER_TRIANGLE = ROUND4_TRIANGLE_BYTES / 4;
 const V5_WORDS_PER_TRIANGLE = V5_TRIANGLE_BYTES / 4;
 const BETWEEN = 1.12;
+const DEFAULT_GLB_CACHE_CAPACITY = 512;
+
+const COLOR_LUT_MAX = 4096;
+const SRGB_TO_LIN_LUT = new Float32Array(COLOR_LUT_MAX + 1);
+const LIN_TO_SRGB_LUT = new Float32Array(COLOR_LUT_MAX + 1);
+for (let i = 0; i <= COLOR_LUT_MAX; i += 1) {
+  const x = i / COLOR_LUT_MAX;
+  SRGB_TO_LIN_LUT[i] = x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  LIN_TO_SRGB_LUT[i] = x <= 0.0031308 ? x * 12.92 : 1.055 * (x ** (1 / 2.4)) - 0.055;
+}
 
 function srgbFloatToLinear(c) {
-  const x = Math.max(0, Math.min(1, c));
-  return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  if (c <= 0) return 0;
+  if (c >= 1) return 1;
+  const f = c * COLOR_LUT_MAX;
+  const idx = f | 0;
+  const frac = f - idx;
+  const a = SRGB_TO_LIN_LUT[idx];
+  return a + (SRGB_TO_LIN_LUT[idx + 1] - a) * frac;
+}
+
+function linearToSrgbFast(c) {
+  if (c <= 0) return 0;
+  if (c >= 1) return 1;
+  const f = c * COLOR_LUT_MAX;
+  const idx = f | 0;
+  const frac = f - idx;
+  const a = LIN_TO_SRGB_LUT[idx];
+  return a + (LIN_TO_SRGB_LUT[idx + 1] - a) * frac;
+}
+
+function ensurePrimitiveAabb(primitive) {
+  if (primitive._aabb !== undefined) return primitive._aabb;
+  const pos = primitive.positions;
+  if (!pos || pos.length < 3) {
+    primitive._aabb = null;
+    return null;
+  }
+  let minX = pos[0], minY = pos[1], minZ = pos[2];
+  let maxX = minX, maxY = minY, maxZ = minZ;
+  for (let i = 3; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    if (x < minX) minX = x; else if (x > maxX) maxX = x;
+    if (y < minY) minY = y; else if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; else if (z > maxZ) maxZ = z;
+  }
+  primitive._aabb = [minX, minY, minZ, maxX, maxY, maxZ];
+  return primitive._aabb;
+}
+
+function isAabbOutsideFrustum(aabb, e, frustum) {
+  if (!aabb) return false;
+  const minX = aabb[0], minY = aabb[1], minZ = aabb[2];
+  const maxX = aabb[3], maxY = aabb[4], maxZ = aabb[5];
+  const eyeX = frustum.eye[0], eyeY = frustum.eye[1], eyeZ = frustum.eye[2];
+  const fwdX = frustum.forward[0], fwdY = frustum.forward[1], fwdZ = frustum.forward[2];
+  const rX = frustum.matrix[0], rY = frustum.matrix[1], rZ = frustum.matrix[2];
+  const uX = frustum.matrix[4], uY = frustum.matrix[5], uZ = frustum.matrix[6];
+  const near = frustum.near, far = frustum.far, tanX = frustum.tanX, tanY = frustum.tanY;
+  let mask = 63;
+  for (let c = 0; c < 8; c += 1) {
+    const px = (c & 1) ? maxX : minX;
+    const py = (c & 2) ? maxY : minY;
+    const pz = (c & 4) ? maxZ : minZ;
+    const wx = e[0] * px + e[4] * py + e[8] * pz + e[12];
+    const wy = e[1] * px + e[5] * py + e[9] * pz + e[13];
+    const wz = e[2] * px + e[6] * py + e[10] * pz + e[14];
+    const dx = wx - eyeX;
+    const dy = wy - eyeY;
+    const dz = wz - eyeZ;
+    const depth = dx * fwdX + dy * fwdY + dz * fwdZ;
+    const across = dx * rX + dy * rY + dz * rZ;
+    const up = dx * uX + dy * uY + dz * uZ;
+    const clampedDepth = depth > near ? depth : near;
+    const halfWidth = clampedDepth * tanX;
+    const halfHeight = clampedDepth * tanY;
+    mask &= (depth < near ? 1 : 0) | (depth > far ? 2 : 0)
+      | (across < -halfWidth ? 4 : 0) | (across > halfWidth ? 8 : 0)
+      | (up < -halfHeight ? 16 : 0) | (up > halfHeight ? 32 : 0);
+    if (mask === 0) return false;
+  }
+  return mask !== 0;
 }
 
 function arrayFromRef(binary, ref, Type = Float32Array) {
@@ -270,7 +348,7 @@ function forEachInstance(binary, record, visit) {
   }
 }
 
-export function writeRound4Triangles(entry, binary, fd, repoRoot, camera, aspect) {
+export function writeRound4Triangles(entry, binary, fd, repoRoot, camera, aspect, opts = {}) {
   const { dump } = entry;
   const writer = triangleWriter(fd, camera, aspect);
   const { material_manifest: manifest } = dump;
@@ -312,19 +390,24 @@ export function writeRound4Triangles(entry, binary, fd, repoRoot, camera, aspect
     });
   }
 
-  const cache = new Map();
+  const cache = opts.glbCache instanceof Map ? opts.glbCache : new Map();
+  const maxCache = opts.glbCacheCapacity ?? DEFAULT_GLB_CACHE_CAPACITY;
+  const tmpMat4 = new Matrix4();
   const drawAsset = (record, matrix, tint) => {
     const file = resolveRound4Glb(record, repoRoot);
     const lod = record.lod ?? record.lod_index ?? 0;
     const key = `${file}#${lod}`;
     if (!cache.has(key)) {
-      if (cache.size === 12) cache.delete(cache.keys().next().value);
-      cache.set(key, loadRound4Glb(file, lod));
+      if (cache.size >= maxCache) cache.delete(cache.keys().next().value);
+      const prims = loadRound4Glb(file, lod);
+      for (const p of prims) ensurePrimitiveAabb(p);
+      cache.set(key, prims);
     }
     const category = categoryOf(record);
     const before = writer.counts.written;
     for (const primitive of cache.get(key)) {
-      writer.write(primitive, matrix.clone().multiply(primitive.matrix), category, tint, true);
+      tmpMat4.multiplyMatrices(matrix, primitive.matrix);
+      writer.write(primitive, tmpMat4, category, tint, true);
     }
     const role = round4ViewmodelRole(record);
     if (role) viewmodelRoles[role] += writer.counts.written - before;
@@ -450,7 +533,7 @@ function unpackV5Surface(binary, surf, manifest, bindings, record) {
 }
 
 function v5TriangleWriter(fd, camera, aspect, opts = {}) {
-  const batchTris = 4096;
+  const batchTris = 16384;
   const block = new ArrayBuffer(V5_TRIANGLE_BYTES * batchTris);
   const floats = new Float32Array(block);
   const uints = new Uint32Array(block);
@@ -459,10 +542,20 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
   const indices = new Uint32Array(3);
   const tmpUV = [0, 0];
   const flatNormal = [0, 0, 0];
+  const wx = new Float64Array(3);
+  const wy = new Float64Array(3);
+  const wz = new Float64Array(3);
+  const cornerLinRgba = new Float32Array(12);
+  const tmpNormMat = new Matrix3();
   const frustumMargin = opts.frustumMargin ?? 1.2;
   const disableFrustumCull = Boolean(opts.disableFrustumCull);
   const tanY = Math.tan(camera.fov * Math.PI / 360) * frustumMargin;
   const frustum = { ...camera, tanY, tanX: tanY * aspect };
+  const eyeX = frustum.eye[0], eyeY = frustum.eye[1], eyeZ = frustum.eye[2];
+  const fwdX = frustum.forward[0], fwdY = frustum.forward[1], fwdZ = frustum.forward[2];
+  const rightX = frustum.matrix[0], rightY = frustum.matrix[1], rightZ = frustum.matrix[2];
+  const upX = frustum.matrix[4], upY = frustum.matrix[5], upZ = frustum.matrix[6];
+  const fNear = frustum.near, fFar = frustum.far, fTanX = frustum.tanX, fTanY = frustum.tanY;
   const counts = {
     written: 0,
     clipped: 0,
@@ -485,17 +578,21 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
   function write(primitive, matrix, category, meta = {}, tint = [1, 1, 1], glb = false) {
     const {
       positions, normals, indices: primIndices, material,
-      uv: primUv, uv2, custom0, custom1, custom2, col4, col4Space,
+      uv: primUv, uv2, custom0, custom1, custom2, col4,
     } = primitive;
     if (!positions || positions.length % 3) throw new Error('Missing or malformed triangle positions');
     const points = positions.length / 3;
     const n = primIndices?.length ?? points;
     if (n % 3) throw new Error('Non-triangular surface data');
-    const normalMatrix = new Matrix3().getNormalMatrix(matrix).elements;
+    const e = matrix.elements;
+    if (!disableFrustumCull && isAabbOutsideFrustum(ensurePrimitiveAabb(primitive), e, frustum)) {
+      counts.clipped += (n / 3);
+      return;
+    }
+    const normalMatrix = tmpNormMat.getNormalMatrix(matrix).elements;
     const colorStride = material.vertexColors ? material.vertexColors.length / points : 0;
     if (colorStride && colorStride !== 3 && colorStride !== 4) throw new Error('Malformed vertex colors');
     const invert = glb === (matrix.determinant() < 0);
-    const e = matrix.elements;
 
     const matFlags = meta.matFlags ?? 0;
     const isV2 = Boolean(matFlags & V5_MAT_FLAGS.SURFACE_ARRAY_V2);
@@ -512,20 +609,37 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
     // Only V2 surface meshes author COLOR as raw linear [tint.rgb, secondary_blend_a];
     // non-V2 meshes carry sRGB vertex colors (or evaluated semantic colors in `col`).
     const hasRawLinearCol4 = Boolean(col4 && isV2);
+    const matUv = material.uv;
+    const texture = material.texture;
+    const emissionTexture = material.emissionTexture;
+    const vertexColors = material.vertexColors;
+    const matColor = material.color;
+    const textureTransform = material.textureTransform;
+    const albedoAo = Boolean(material.albedoAo);
+    const matAlpha = material.alpha ?? 1;
+    const isMaskAlpha = material.alphaMode === 'MASK';
+    const alphaCutoff = material.alphaCutoff;
+    const baseEmission = material.emission ?? 0;
+    const tint0 = tint[0], tint1 = tint[1], tint2 = tint[2];
+    const col0 = matColor[0], col1 = matColor[1], col2 = matColor[2];
+    const mCol0 = col0 * tint0, mCol1 = col1 * tint1, mCol2 = col2 * tint2;
+    const nm0 = normalMatrix[0], nm1 = normalMatrix[1], nm2 = normalMatrix[2];
+    const nm3 = normalMatrix[3], nm4 = normalMatrix[4], nm5 = normalMatrix[5];
+    const nm6 = normalMatrix[6], nm7 = normalMatrix[7], nm8 = normalMatrix[8];
 
     for (let i = 0; i < n; i += 3) {
-      indices[0] = primIndices?.[i] ?? i;
-      indices[1] = primIndices?.[i + (invert ? 2 : 1)] ?? i + (invert ? 2 : 1);
-      indices[2] = primIndices?.[i + (invert ? 1 : 2)] ?? i + (invert ? 1 : 2);
-      if (indices[0] >= points || indices[1] >= points || indices[2] >= points) {
+      const i0 = primIndices ? primIndices[i] : i;
+      const i1 = primIndices ? primIndices[i + (invert ? 2 : 1)] : (i + (invert ? 2 : 1));
+      const i2 = primIndices ? primIndices[i + (invert ? 1 : 2)] : (i + (invert ? 1 : 2));
+      if (i0 >= points || i1 >= points || i2 >= points) {
         throw new Error('Vertex index is outside its buffer');
       }
+      indices[0] = i0;
+      indices[1] = i1;
+      indices[2] = i2;
 
       // Transform positions & frustum cull
       let mask = 63;
-      const wx = [0, 0, 0];
-      const wy = [0, 0, 0];
-      const wz = [0, 0, 0];
       for (let corner = 0; corner < 3; corner += 1) {
         const s = indices[corner] * 3;
         const px = positions[s];
@@ -537,8 +651,19 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
         wx[corner] = x;
         wy[corner] = y;
         wz[corner] = z;
-        if (!disableFrustumCull) {
-          mask &= planeMask(x, y, z, frustum);
+        if (!disableFrustumCull && mask !== 0) {
+          const dx = x - eyeX;
+          const dy = y - eyeY;
+          const dz = z - eyeZ;
+          const depth = dx * fwdX + dy * fwdY + dz * fwdZ;
+          const across = dx * rightX + dy * rightY + dz * rightZ;
+          const up = dx * upX + dy * upY + dz * upZ;
+          const cd = depth > fNear ? depth : fNear;
+          const hw = cd * fTanX;
+          const hh = cd * fTanY;
+          mask &= (depth < fNear ? 1 : 0) | (depth > fFar ? 2 : 0)
+            | (across < -hw ? 4 : 0) | (across > hw ? 8 : 0)
+            | (up < -hh ? 16 : 0) | (up > hh ? 32 : 0);
         }
       }
       if (!disableFrustumCull && mask) {
@@ -559,48 +684,56 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
       }
 
       // Evaluate non-v2 texture/alpha/emission if needed
-      let emission = material.emission ?? 0;
-      const cornerLinRgba = [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]];
+      let emission = baseEmission;
       if (hasRawLinearCol4) {
         for (let corner = 0; corner < 3; corner += 1) {
           const ci = indices[corner] * 4;
-          cornerLinRgba[corner][0] = col4[ci];
-          cornerLinRgba[corner][1] = col4[ci + 1];
-          cornerLinRgba[corner][2] = col4[ci + 2];
-          cornerLinRgba[corner][3] = col4[ci + 3];
+          const co = corner * 4;
+          cornerLinRgba[co] = col4[ci];
+          cornerLinRgba[co + 1] = col4[ci + 1];
+          cornerLinRgba[co + 2] = col4[ci + 2];
+          cornerLinRgba[co + 3] = col4[ci + 3];
         }
       } else {
-        const { uv: matUv, texture, emissionTexture, vertexColors, color, textureTransform } = material;
-        const centerU = matUv ? (matUv[indices[0] * 2] + matUv[indices[1] * 2] + matUv[indices[2] * 2]) / 3 : 0;
-        const centerV = matUv ? (matUv[indices[0] * 2 + 1] + matUv[indices[1] * 2 + 1] + matUv[indices[2] * 2 + 1]) / 3 : 0;
+        const centerU = matUv ? (matUv[i0 * 2] + matUv[i1 * 2] + matUv[i2 * 2]) / 3 : 0;
+        const centerV = matUv ? (matUv[i0 * 2 + 1] + matUv[i1 * 2 + 1] + matUv[i2 * 2 + 1]) / 3 : 0;
         let coverage = 0;
         let emMask = 0;
         for (let corner = 0; corner < 3; corner += 1) {
           const idx = indices[corner];
+          const co = corner * 4;
           if (matUv) triangleUVs(matUv, idx, centerU, centerV, textureTransform, tmpUV);
-          const pixel = texture && matUv ? texturePixel(texture, ...tmpUV) : -1;
+          const pixel = texture && matUv ? texturePixel(texture, tmpUV[0], tmpUV[1]) : -1;
           let ao = 1;
-          if (pixel >= 0 && material.albedoAo) ao -= (1 - texture.rgba[pixel + 3] / 255) * 0.18;
-          const alpha = pixel >= 0 && !material.albedoAo ? texture.rgba[pixel + 3] / 255 : 1;
-          coverage += alpha * (material.alpha ?? 1) * (colorStride === 4 ? vertexColors[4 * idx + 3] : 1);
+          if (pixel >= 0 && albedoAo) ao -= (1 - texture.rgba[pixel + 3] / 255) * 0.18;
+          if (isMaskAlpha) {
+            const alpha = pixel >= 0 && !albedoAo ? texture.rgba[pixel + 3] / 255 : 1;
+            coverage += alpha * matAlpha * (colorStride === 4 ? vertexColors[4 * idx + 3] : 1);
+          }
           if (emissionTexture && matUv) {
-            const emOff = texturePixel(emissionTexture, ...tmpUV);
+            const emOff = texturePixel(emissionTexture, tmpUV[0], tmpUV[1]);
             emMask += emissionTexture.rgba[emOff + 1] / 255;
           }
-          for (let c = 0; c < 3; c += 1) {
-            const sampled = pixel < 0 ? 1 : texture.rgba[pixel + c] / 255;
-            const vertex = vertexColors ? vertexColors[colorStride * idx + c] : 1;
-            const vertexSrgb = glb ? linearToSrgb(vertex) : vertex;
-            const srgbVal = Math.max(0, Math.min(1, sampled * color[c] * vertexSrgb * tint[c] * ao));
-            cornerLinRgba[corner][c] = srgbFloatToLinear(srgbVal);
+          const s0 = pixel < 0 ? 1 : texture.rgba[pixel] / 255;
+          const s1 = pixel < 0 ? 1 : texture.rgba[pixel + 1] / 255;
+          const s2 = pixel < 0 ? 1 : texture.rgba[pixel + 2] / 255;
+          let v0 = 1, v1 = 1, v2 = 1;
+          if (vertexColors) {
+            const vOff = colorStride * idx;
+            v0 = glb ? linearToSrgbFast(vertexColors[vOff]) : vertexColors[vOff];
+            v1 = glb ? linearToSrgbFast(vertexColors[vOff + 1]) : vertexColors[vOff + 1];
+            v2 = glb ? linearToSrgbFast(vertexColors[vOff + 2]) : vertexColors[vOff + 2];
           }
-          cornerLinRgba[corner][3] = col4 ? col4[idx * 4 + 3] : 1.0;
+          cornerLinRgba[co] = srgbFloatToLinear(s0 * mCol0 * v0 * ao);
+          cornerLinRgba[co + 1] = srgbFloatToLinear(s1 * mCol1 * v1 * ao);
+          cornerLinRgba[co + 2] = srgbFloatToLinear(s2 * mCol2 * v2 * ao);
+          cornerLinRgba[co + 3] = col4 ? col4[idx * 4 + 3] : 1.0;
         }
-        if (material.alphaMode === 'MASK' && coverage / 3 < material.alphaCutoff) {
+        if (isMaskAlpha && coverage / 3 < alphaCutoff) {
           counts.alphaDiscarded += 1;
           continue;
         }
-        emission = (material.emission ?? 0) + emMask * (2 / 3);
+        emission = baseEmission + emMask * (2 / 3);
       }
 
       // Write 3 V5Vertex entries (26 floats each)
@@ -608,51 +741,93 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
       for (let corner = 0; corner < 3; corner += 1) {
         const vi = indices[corner];
         const vo = base + corner * 26;
+        const co = corner * 4;
         // pos (3)
         floats[vo] = wx[corner];
         floats[vo + 1] = wy[corner];
         floats[vo + 2] = wz[corner];
         // nrm (3)
-        const nxIn = normals ? normals[3 * vi] : flatNormal[0];
-        const nyIn = normals ? normals[3 * vi + 1] : flatNormal[1];
-        const nzIn = normals ? normals[3 * vi + 2] : flatNormal[2];
-        const nx = normals ? normalMatrix[0] * nxIn + normalMatrix[3] * nyIn + normalMatrix[6] * nzIn : flatNormal[0];
-        const ny = normals ? normalMatrix[1] * nxIn + normalMatrix[4] * nyIn + normalMatrix[7] * nzIn : flatNormal[1];
-        const nz = normals ? normalMatrix[2] * nxIn + normalMatrix[5] * nyIn + normalMatrix[8] * nzIn : flatNormal[2];
+        let nx, ny, nz;
+        if (normals) {
+          const nOff = 3 * vi;
+          const nxIn = normals[nOff];
+          const nyIn = normals[nOff + 1];
+          const nzIn = normals[nOff + 2];
+          nx = nm0 * nxIn + nm3 * nyIn + nm6 * nzIn;
+          ny = nm1 * nxIn + nm4 * nyIn + nm7 * nzIn;
+          nz = nm2 * nxIn + nm5 * nyIn + nm8 * nzIn;
+        } else {
+          nx = flatNormal[0];
+          ny = flatNormal[1];
+          nz = flatNormal[2];
+        }
         const invL = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
         floats[vo + 3] = nx * invL;
         floats[vo + 4] = ny * invL;
         floats[vo + 5] = nz * invL;
         // uv (2)
-        floats[vo + 6] = uvSrc ? uvSrc[2 * vi] : 0;
-        floats[vo + 7] = uvSrc ? uvSrc[2 * vi + 1] : 0;
+        if (uvSrc) {
+          floats[vo + 6] = uvSrc[2 * vi];
+          floats[vo + 7] = uvSrc[2 * vi + 1];
+        } else {
+          floats[vo + 6] = 0;
+          floats[vo + 7] = 0;
+        }
         // uv2 (2)
-        floats[vo + 8] = uv2 ? uv2[2 * vi] : 0;
-        floats[vo + 9] = uv2 ? uv2[2 * vi + 1] : 0;
+        if (uv2) {
+          floats[vo + 8] = uv2[2 * vi];
+          floats[vo + 9] = uv2[2 * vi + 1];
+        } else {
+          floats[vo + 8] = 0;
+          floats[vo + 9] = 0;
+        }
         // custom0 (4)
-        floats[vo + 10] = custom0 ? custom0[4 * vi] : 0;
-        floats[vo + 11] = custom0 ? custom0[4 * vi + 1] : 0;
-        floats[vo + 12] = custom0 ? custom0[4 * vi + 2] : 0;
-        floats[vo + 13] = custom0 ? custom0[4 * vi + 3] : 0;
+        if (custom0) {
+          const cOff = 4 * vi;
+          floats[vo + 10] = custom0[cOff];
+          floats[vo + 11] = custom0[cOff + 1];
+          floats[vo + 12] = custom0[cOff + 2];
+          floats[vo + 13] = custom0[cOff + 3];
+        } else {
+          floats[vo + 10] = 0;
+          floats[vo + 11] = 0;
+          floats[vo + 12] = 0;
+          floats[vo + 13] = 0;
+        }
         // custom1 (4)
-        floats[vo + 14] = custom1 ? custom1[4 * vi] : 0;
-        floats[vo + 15] = custom1 ? custom1[4 * vi + 1] : 0;
-        floats[vo + 16] = custom1 ? custom1[4 * vi + 2] : 0;
-        floats[vo + 17] = custom1 ? custom1[4 * vi + 3] : 0;
+        if (custom1) {
+          const cOff = 4 * vi;
+          floats[vo + 14] = custom1[cOff];
+          floats[vo + 15] = custom1[cOff + 1];
+          floats[vo + 16] = custom1[cOff + 2];
+          floats[vo + 17] = custom1[cOff + 3];
+        } else {
+          floats[vo + 14] = 0;
+          floats[vo + 15] = 0;
+          floats[vo + 16] = 0;
+          floats[vo + 17] = 0;
+        }
         // custom2 (4)
-        floats[vo + 18] = custom2 ? custom2[4 * vi] : 0;
-        floats[vo + 19] = custom2 ? custom2[4 * vi + 1] : 0;
-        floats[vo + 20] = custom2 ? custom2[4 * vi + 2] : fallbackZoneId;
-        floats[vo + 21] = custom2 ? custom2[4 * vi + 3] : 255;
+        if (custom2) {
+          const cOff = 4 * vi;
+          floats[vo + 18] = custom2[cOff];
+          floats[vo + 19] = custom2[cOff + 1];
+          floats[vo + 20] = custom2[cOff + 2];
+          floats[vo + 21] = custom2[cOff + 3];
+        } else {
+          floats[vo + 18] = 0;
+          floats[vo + 19] = 0;
+          floats[vo + 20] = fallbackZoneId;
+          floats[vo + 21] = 255;
+        }
         // col4 (4, linear RGBA)
-        floats[vo + 22] = cornerLinRgba[corner][0];
-        floats[vo + 23] = cornerLinRgba[corner][1];
-        floats[vo + 24] = cornerLinRgba[corner][2];
-        floats[vo + 25] = cornerLinRgba[corner][3];
+        floats[vo + 22] = cornerLinRgba[co];
+        floats[vo + 23] = cornerLinRgba[co + 1];
+        floats[vo + 24] = cornerLinRgba[co + 2];
+        floats[vo + 25] = cornerLinRgba[co + 3];
       }
 
       // Per-triangle metadata (14 words at offset 78..91)
-      const i0 = indices[0];
       const flatZoneId = isV2 && custom2 ? Math.floor(custom2[4 * i0 + 2] + 0.5) : fallbackZoneId;
       const flatGradeId = isV2 && custom2 ? Math.floor(custom2[4 * i0 + 3] + 0.5) : 255;
       const flatKitPri = isV2 && uv2 ? Math.max(0, Math.min(23, Math.floor(uv2[2 * i0] + 0.5))) : -1;
@@ -774,14 +949,18 @@ export function writeV5Triangles(entry, binary, fd, repoRoot, camera, aspect, op
     });
   }
 
-  const cache = new Map();
+  const cache = opts.glbCache instanceof Map ? opts.glbCache : new Map();
+  const maxCache = opts.glbCacheCapacity ?? DEFAULT_GLB_CACHE_CAPACITY;
+  const tmpMat4 = new Matrix4();
   const drawAsset = (record, matrix, tint) => {
     const file = resolveRound4Glb(record, repoRoot);
     const lod = record.lod ?? record.lod_index ?? 0;
     const key = `${file}#${lod}`;
     if (!cache.has(key)) {
-      if (cache.size === 12) cache.delete(cache.keys().next().value);
-      cache.set(key, loadRound4Glb(file, lod));
+      if (cache.size >= maxCache) cache.delete(cache.keys().next().value);
+      const prims = loadRound4Glb(file, lod);
+      for (const p of prims) ensurePrimitiveAabb(p);
+      cache.set(key, prims);
     }
     const category = categoryOf(record);
     const ownerNumId = registerOwner(record, category);
@@ -790,9 +969,10 @@ export function writeV5Triangles(entry, binary, fd, repoRoot, camera, aspect, op
       : 0;
     const before = writer.counts.written;
     for (const primitive of cache.get(key)) {
+      tmpMat4.multiplyMatrices(matrix, primitive.matrix);
       writer.write(
         primitive,
-        matrix.clone().multiply(primitive.matrix),
+        tmpMat4,
         category,
         {
           matFlags: castFlag,

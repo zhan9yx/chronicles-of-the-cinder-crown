@@ -7,6 +7,7 @@
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { decodePngBufferToRgba } from '../../../art/atlas/software-ortho-baker.mjs';
 
@@ -340,6 +341,108 @@ export function writeSurfaceKitBinaryPack(pack, outPath) {
   fs.writeFileSync(tmpPath, bytes);
   fs.renameSync(tmpPath, outPath);
   return { path: outPath, bytes: bytes.length, sha256: sha256Buffer(bytes) };
+}
+
+function linkOrCopyFileAtomic(srcPath, dstPath) {
+  fs.mkdirSync(path.dirname(dstPath), { recursive: true });
+  const tmpPath = `${dstPath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+  try {
+    fs.linkSync(srcPath, tmpPath);
+  } catch {
+    fs.copyFileSync(srcPath, tmpPath);
+  }
+  fs.renameSync(tmpPath, dstPath);
+}
+
+/**
+ * Ensures the verified 24-layer `v5_surface_kits.bin` pack exists at `outPath`,
+ * reusing a persistent content-addressed cache keyed by manifest + binding SHA-256
+ * (which embeds all 72 texture hashes) so repeated invocations skip decoding 72 PNGs.
+ */
+export function ensureCachedSurfaceKitBinaryPack(repoRoot, outPath, options = {}) {
+  const manifestPath = path.resolve(repoRoot, options.manifestPath ?? DEFAULT_MANIFEST_REL);
+  const bindingPath = path.resolve(repoRoot, options.bindingPath ?? DEFAULT_BINDING_REL);
+  const strict = options.strict !== false;
+
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Surface kit manifest not found: ${manifestPath}`);
+  }
+  if (!fs.existsSync(bindingPath)) {
+    throw new Error(`Surface binding v2 contract not found: ${bindingPath}`);
+  }
+
+  const manifestSha256 = sha256Buffer(fs.readFileSync(manifestPath));
+  const bindingSha256 = sha256Buffer(fs.readFileSync(bindingPath));
+  const cacheKey = sha256Buffer(
+    Buffer.from(`${V5_TEXPACK_MAGIC}:${manifestSha256}:${bindingSha256}:${strict ? '1' : '0'}`),
+  ).slice(0, 24);
+  const cacheDir = process.env.SEED_ROUND4_CPU_CACHE_DIR
+    ? path.resolve(process.env.SEED_ROUND4_CPU_CACHE_DIR)
+    : path.join(os.tmpdir(), 'seed_round4_cpu_bin');
+  const cachedBinPath = path.join(cacheDir, `v5_surface_kits_${cacheKey}.bin`);
+  const cachedMetaPath = path.join(cacheDir, `v5_surface_kits_${cacheKey}.meta.json`);
+
+  if (fs.existsSync(cachedBinPath) && fs.existsSync(cachedMetaPath)) {
+    try {
+      const meta = JSON.parse(fs.readFileSync(cachedMetaPath, 'utf8'));
+      const stat = fs.statSync(cachedBinPath);
+      if (
+        meta?.manifestSha256 === manifestSha256
+        && meta?.bindingSha256 === bindingSha256
+        && meta?.bytes === stat.size
+        && typeof meta?.sha256 === 'string'
+        && meta.sha256.length === 64
+        && meta?.summary
+      ) {
+        const header = Buffer.alloc(8);
+        const fd = fs.openSync(cachedBinPath, 'r');
+        try {
+          fs.readSync(fd, header, 0, 8, 0);
+        } finally {
+          fs.closeSync(fd);
+        }
+        if (header.toString('ascii') === V5_TEXPACK_MAGIC) {
+          if (path.resolve(cachedBinPath) !== path.resolve(outPath)) {
+            linkOrCopyFileAtomic(cachedBinPath, outPath);
+          }
+          return {
+            summary: meta.summary,
+            texPackInfo: { path: outPath, bytes: meta.bytes, sha256: meta.sha256, cacheHit: true },
+          };
+        }
+      }
+    } catch {
+      // Fall through and rebuild cache cleanly on any partial/corrupt entry.
+    }
+  }
+
+  const pack = loadSurfaceKitPack(repoRoot, options);
+  const bytes = encodeSurfaceKitBinaryPack(pack);
+  const packSha = sha256Buffer(bytes);
+
+  fs.mkdirSync(cacheDir, { recursive: true });
+  const tmpBin = `${cachedBinPath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+  fs.writeFileSync(tmpBin, bytes);
+  fs.renameSync(tmpBin, cachedBinPath);
+
+  const metaPayload = {
+    manifestSha256,
+    bindingSha256,
+    bytes: bytes.length,
+    sha256: packSha,
+    summary: pack.summary,
+  };
+  const tmpMeta = `${cachedMetaPath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+  fs.writeFileSync(tmpMeta, `${JSON.stringify(metaPayload, null, 2)}\n`);
+  fs.renameSync(tmpMeta, cachedMetaPath);
+
+  if (path.resolve(cachedBinPath) !== path.resolve(outPath)) {
+    linkOrCopyFileAtomic(cachedBinPath, outPath);
+  }
+  return {
+    summary: pack.summary,
+    texPackInfo: { path: outPath, bytes: bytes.length, sha256: packSha, cacheHit: false },
+  };
 }
 
 /**

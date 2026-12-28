@@ -25,7 +25,7 @@ import {
 import { validateWorldDumpIntegrity } from './render-r6-capture.mjs';
 import { buildKitPaletteLegend } from './lib/v5-preview/palette.mjs';
 import { V5_RENDER_BACKEND, V5_REPLAY_SCHEMA } from './lib/v5-preview/provenance.mjs';
-import { loadSurfaceKitPack, writeSurfaceKitBinaryPack } from './lib/v5-preview/surface-kit-pack.mjs';
+import { ensureCachedSurfaceKitBinaryPack } from './lib/v5-preview/surface-kit-pack.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -60,13 +60,15 @@ const output = path.resolve(args['out-dir']);
 const entries = readRound4Snapshots(input, args.shots?.split(',').filter(Boolean));
 fs.mkdirSync(output, { recursive: true });
 
-let surfaceKitPack = null;
+let surfaceKitSummary = null;
 let texPackInfo = null;
 if (!args['legacy-v1']) {
-  surfaceKitPack = loadSurfaceKitPack(ROOT, { strict: true });
-  texPackInfo = writeSurfaceKitBinaryPack(surfaceKitPack, path.join(output, 'v5_surface_kits.bin'));
+  const cachedPack = ensureCachedSurfaceKitBinaryPack(ROOT, path.join(output, 'v5_surface_kits.bin'), { strict: true });
+  surfaceKitSummary = cachedPack.summary;
+  texPackInfo = cachedPack.texPackInfo;
 }
 
+const sharedGlbCache = new Map();
 for (const entry of entries) {
   const camera = getRound4Camera(entry, width / height);
   const lighting = getRound4Lighting(entry);
@@ -89,10 +91,13 @@ for (const entry of entries) {
   let geometry;
   try {
     if (args['legacy-v1']) {
-      geometry = writeRound4Triangles(entry, binary, fd, ROOT, camera, width / height);
+      geometry = writeRound4Triangles(entry, binary, fd, ROOT, camera, width / height, {
+        glbCache: sharedGlbCache,
+      });
     } else {
       geometry = writeV5Triangles(entry, binary, fd, ROOT, camera, width / height, {
         disableFrustumCull: args['disable-frustum-cull'],
+        glbCache: sharedGlbCache,
       });
     }
   } catch (error) {
@@ -146,7 +151,7 @@ for (const entry of entries) {
     triangleBytes: V5_TRIANGLE_BYTES,
     texPackFile: path.basename(texPackInfo.path),
     texPackSha256: texPackInfo.sha256,
-    surfaceKitSummary: surfaceKitPack.summary,
+    surfaceKitSummary,
     kitPalette: buildKitPaletteLegend(),
     sceneEnvironment,
     surfaceMetadata,

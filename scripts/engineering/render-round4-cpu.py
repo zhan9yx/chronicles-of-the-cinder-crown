@@ -9,9 +9,12 @@ outputs the requested diagnostic AOV suite (`beauty, albedo, normal, roughness,
 kit_id, owner_id, depth`), and emits honest non-native provenance JSON.
 """
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import math
+import os
+import platform
 import subprocess
 import tempfile
 from pathlib import Path
@@ -146,7 +149,56 @@ def make_png_info(data: dict, aov_name: str, is_beauty: bool) -> PngImagePlugin.
     return info
 
 
-def render_legacy_v1(exe: Path, src: Path, out: Path, scale: float, data: dict):
+def resolve_cached_binary(code: Path) -> Path:
+    """Compile round4-cpu.cpp once per source+compiler+flags SHA-256 into a persistent cache."""
+    cache_root = Path(os.environ.get("SEED_ROUND4_CPU_CACHE_DIR") or (Path(tempfile.gettempdir()) / "seed_round4_cpu_bin"))
+    cache_root.mkdir(parents=True, exist_ok=True)
+
+    cxx = os.environ.get("CXX", "c++")
+    try:
+        ver_out = subprocess.run([cxx, "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False).stdout.decode("utf-8", errors="ignore").splitlines()
+        compiler_id = ver_out[0].strip() if ver_out else cxx
+    except OSError:
+        compiler_id = cxx
+
+    arch = platform.machine().lower()
+    base_flags = ["-std=c++17", "-O3", "-DNDEBUG", "-pthread"]
+    native_flags = ["-mcpu=native"] if arch in ("arm64", "aarch64") else (["-march=native"] if arch in ("x86_64", "amd64") else [])
+    flags = base_flags + native_flags
+
+    src_bytes = code.read_bytes()
+    h = hashlib.sha256()
+    h.update(src_bytes)
+    h.update(b"\0")
+    h.update(compiler_id.encode("utf-8"))
+    h.update(b"\0")
+    h.update(" ".join(flags).encode("utf-8"))
+    h.update(b"\0")
+    h.update(arch.encode("utf-8"))
+    digest = h.hexdigest()[:24]
+
+    ext = ".exe" if os.name == "nt" else ""
+    cached_exe = cache_root / f"round4-cpu-{digest}{ext}"
+    if cached_exe.is_file() and os.access(cached_exe, os.X_OK):
+        return cached_exe
+
+    fd, tmp_name = tempfile.mkstemp(prefix=f"round4-cpu-{digest}-", suffix=ext, dir=str(cache_root))
+    os.close(fd)
+    tmp_exe = Path(tmp_name)
+    try:
+        res = subprocess.run([cxx, *flags, str(code), "-o", str(tmp_exe)], check=False)
+        if res.returncode != 0 and native_flags:
+            subprocess.run([cxx, *base_flags, str(code), "-o", str(tmp_exe)], check=True)
+        elif res.returncode != 0:
+            raise subprocess.CalledProcessError(res.returncode, res.args)
+        os.replace(tmp_exe, cached_exe)
+    except Exception:
+        tmp_exe.unlink(missing_ok=True)
+        raise
+    return cached_exe
+
+
+def render_legacy_v1(exe: Path, src: Path, out: Path, scale: float, data: dict, compress_level: int = 6, child_env: dict | None = None) -> list[Path]:
     tri = src.with_suffix(".tri")
     if tri.stat().st_size != 116 * data["geometry"]["written"]:
         raise ValueError(f"Invalid legacy v1 triangle stream: {src}")
@@ -177,6 +229,7 @@ def render_legacy_v1(exe: Path, src: Path, out: Path, scale: float, data: dict):
         [str(exe), str(tri)],
         input=" ".join(map(str, values)).encode(),
         stdout=subprocess.PIPE,
+        env=child_env,
         check=True,
     ).stdout
     image = Image.frombytes("RGB", (rw, rh), rgb)
@@ -185,7 +238,7 @@ def render_legacy_v1(exe: Path, src: Path, out: Path, scale: float, data: dict):
     image, wm_rect = burn_mandatory_watermark(image)
     info = make_png_info(data, "beauty", True)
     path = out / (src.stem + ".png")
-    image.save(path, format="PNG", pnginfo=info, compress_level=6)
+    image.save(path, format="PNG", pnginfo=info, compress_level=compress_level)
     provenance = {
         "schema": "seed_v5_offline_cpu_replay_provenance_v1",
         "shot": src.stem,
@@ -218,10 +271,20 @@ def render_legacy_v1(exe: Path, src: Path, out: Path, scale: float, data: dict):
         "limitations": list(HONEST_LIMITATIONS),
     }
     (out / f"{src.stem}.provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
-    print(path, flush=True)
+    return [path]
 
 
-def render_v5_pbr(exe: Path, src: Path, out: Path, scale: float, aovs: list[str], tex_pack_override: Path | None, data: dict):
+def render_v5_pbr(
+    exe: Path,
+    src: Path,
+    out: Path,
+    scale: float,
+    aovs: list[str],
+    tex_pack_override: Path | None,
+    data: dict,
+    compress_level: int = 6,
+    child_env: dict | None = None,
+) -> list[Path]:
     tri = src.with_suffix(".tri")
     expected_bytes = int(data.get("triangleBytes", 368)) * int(data["geometry"]["written"])
     if tri.stat().st_size != expected_bytes:
@@ -312,11 +375,13 @@ def render_v5_pbr(exe: Path, src: Path, out: Path, scale: float, aovs: list[str]
             int(bool(l.get("negative", False))),
         ])
 
+    emitted_paths: list[Path] = []
     with tempfile.TemporaryDirectory(prefix="v5_aov_") as raw_tmp:
         raw_prefix = Path(raw_tmp) / src.stem
         subprocess.run(
             [str(exe), "--v5", str(tri), str(tex_pack), str(raw_prefix)],
             input=" ".join(map(str, values)).encode(),
+            env=child_env,
             check=True,
         )
 
@@ -337,7 +402,7 @@ def render_v5_pbr(exe: Path, src: Path, out: Path, scale: float, aovs: list[str]
                 img, wm_rect = burn_mandatory_watermark(img)
             out_png = out / f"{src.stem}.{aov}.png"
             info = make_png_info(data, aov, is_beauty)
-            img.save(out_png, format="PNG", pnginfo=info, compress_level=6)
+            img.save(out_png, format="PNG", pnginfo=info, compress_level=compress_level)
             digest = sha256_file(out_png)
             aov_receipts[aov] = {
                 "file": out_png.name,
@@ -349,7 +414,7 @@ def render_v5_pbr(exe: Path, src: Path, out: Path, scale: float, aovs: list[str]
                 compat_png = out / f"{src.stem}.png"
                 compat_png.write_bytes(out_png.read_bytes())
                 aov_receipts[aov]["compat_alias"] = compat_png.name
-            print(out_png, flush=True)
+            emitted_paths.append(out_png)
 
     provenance = {
         "schema": "seed_v5_offline_cpu_replay_provenance_v1",
@@ -397,6 +462,7 @@ def render_v5_pbr(exe: Path, src: Path, out: Path, scale: float, aovs: list[str]
     }
     prov_path = out / f"{src.stem}.provenance.json"
     prov_path.write_text(json.dumps(provenance, indent=2) + "\n")
+    return emitted_paths
 
 
 def main():
@@ -409,34 +475,58 @@ def main():
     parser.add_argument("--pass", dest="pass_alias", default=None, type=str,
                         help="Alias for --aovs")
     parser.add_argument("--tex-pack", default=None, type=Path)
+    parser.add_argument("--jobs", default=None, type=int,
+                        help="Parallel shot worker count (default: min(4, cpu_count) for multi-shot)")
+    parser.add_argument("--compress-level", default=6, type=int,
+                        help="PNG zlib compression level 0..9 (default: 6)")
     parser.add_argument("shots", nargs="*")
     args = parser.parse_args()
 
     if args.scale is not None and not (1.0 <= args.scale <= 3.0):
         parser.error("expected --scale between 1 and 3")
+    if not (0 <= args.compress_level <= 9):
+        parser.error("expected --compress-level between 0 and 9")
+    if args.jobs is not None and args.jobs < 1:
+        parser.error("expected --jobs >= 1")
     raw_aovs = args.aovs if args.aovs is not None else args.pass_alias
     aovs = parse_aovs(raw_aovs if raw_aovs is not None else "all")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        exe = Path(tmp) / "render"
-        code = Path(__file__).parent / "lib" / "round4-cpu.cpp"
-        subprocess.run(["c++", "-std=c++17", "-O3", "-pthread", str(code), "-o", str(exe)], check=True)
-        inputs = ([args.input / (name + ".json") for name in args.shots]
-                  or sorted(args.input.glob("*.json")))
-        if not inputs:
-            parser.error("no capture inputs")
+    code = Path(__file__).parent / "lib" / "round4-cpu.cpp"
+    exe = resolve_cached_binary(code)
+    inputs = ([args.input / (name + ".json") for name in args.shots]
+              or sorted(args.input.glob("*.json")))
+    if not inputs:
+        parser.error("no capture inputs")
+
+    cpu_count = os.cpu_count() or 4
+    default_jobs = min(4, cpu_count, len(inputs)) if len(inputs) > 1 else 1
+    jobs = min(len(inputs), args.jobs if args.jobs is not None else default_jobs)
+    per_shot_threads = max(2, cpu_count // max(1, jobs))
+    child_env = os.environ.copy()
+    child_env.setdefault("SEED_CPU_THREADS", str(per_shot_threads))
+
+    def render_one(src: Path) -> list[Path]:
+        data = json.loads(src.read_text())
+        schema = data.get("schema")
+        if schema == "seed_v5_cpu_pbr_stream_v2":
+            scale = 1.0 if args.scale is None else args.scale
+            return render_v5_pbr(exe, src, args.out, scale, aovs, args.tex_pack, data, args.compress_level, child_env)
+        if schema == "seed_round4_cpu_triangle_stream_v1":
+            scale = 1.5 if args.scale is None else args.scale
+            return render_legacy_v1(exe, src, args.out, scale, data, args.compress_level, child_env)
+        raise ValueError(f"Unsupported triangle stream schema '{schema}' in {src}")
+
+    if jobs <= 1:
         for src in inputs:
-            data = json.loads(src.read_text())
-            schema = data.get("schema")
-            if schema == "seed_v5_cpu_pbr_stream_v2":
-                scale = 1.0 if args.scale is None else args.scale
-                render_v5_pbr(exe, src, args.out, scale, aovs, args.tex_pack, data)
-            elif schema == "seed_round4_cpu_triangle_stream_v1":
-                scale = 1.5 if args.scale is None else args.scale
-                render_legacy_v1(exe, src, args.out, scale, data)
-            else:
-                raise ValueError(f"Unsupported triangle stream schema '{schema}' in {src}")
+            for p in render_one(src):
+                print(p, flush=True)
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            futures = [pool.submit(render_one, src) for src in inputs]
+            for fut in futures:
+                for p in fut.result():
+                    print(p, flush=True)
 
 
 if __name__ == "__main__":

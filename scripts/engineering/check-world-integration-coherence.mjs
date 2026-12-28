@@ -75,6 +75,12 @@ export const SEASONAL_WEATHER_HAZARDS_SOLVERS = Object.freeze([
   'compute_seasonal_harvest_yields',
 ]);
 
+export const CRAFTING_AND_ENCHANTING_SOLVERS = Object.freeze([
+  'resolve_crafting_recipe',
+  'brew_alchemy_tonic',
+  'temper_and_enchant_equipment',
+]);
+
 export const WAVE_3B_MODULAR_RACE_MODULES = Object.freeze([
   'half_orc_parts.js',
   'underdark_drow_parts.js',
@@ -1944,6 +1950,166 @@ export function checkSeasonalWeatherHazardsBridgeCoherence(rootDir = REPO_ROOT) 
   };
 }
 
+// ---------------------------------------------------------------------------
+// Check 15: crafting_and_enchanting_bridge_coherence
+// ---------------------------------------------------------------------------
+export function checkCraftingAndEnchantingBridgeCoherence(rootDir = REPO_ROOT) {
+  const required = [
+    'rust/seed_core/src/crafting_and_enchanting.rs',
+    'rust/seed_core/src/lib.rs',
+    'rust/seed_gdext/src/npc_agent_node.rs',
+    'godot/scripts/world_services/world_society_service.gd',
+    'docs/REUSE_AND_SSOT_REGISTRY.md',
+    'docs/subsystems/crafting_and_enchanting.md',
+  ];
+  const missingFiles = required.filter((rel) => !fs.existsSync(path.join(rootDir, rel)));
+  if (missingFiles.length > 0) {
+    return failMissingFiles('crafting_and_enchanting_bridge_coherence', 'crafting_and_enchanting', missingFiles);
+  }
+
+  const craftRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_core/src/crafting_and_enchanting.rs'),
+    'utf8'
+  );
+  const libRaw = fs.readFileSync(path.join(rootDir, 'rust/seed_core/src/lib.rs'), 'utf8');
+  const gdextRaw = fs.readFileSync(
+    path.join(rootDir, 'rust/seed_gdext/src/npc_agent_node.rs'),
+    'utf8'
+  );
+  const societyRaw = fs.readFileSync(
+    path.join(rootDir, 'godot/scripts/world_services/world_society_service.gd'),
+    'utf8'
+  );
+  const registryRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/REUSE_AND_SSOT_REGISTRY.md'),
+    'utf8'
+  );
+  const guideRaw = fs.readFileSync(
+    path.join(rootDir, 'docs/subsystems/crafting_and_enchanting.md'),
+    'utf8'
+  );
+
+  const craftTestIdx = craftRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const craftProdClean = stripRustComments(
+    craftTestIdx >= 0 ? craftRaw.slice(0, craftTestIdx) : craftRaw
+  );
+  const libClean = stripRustComments(libRaw);
+  const gdextTestIdx = gdextRaw.search(/^\s*#\[cfg\(test\)\]/m);
+  const gdextProdClean = stripRustComments(gdextTestIdx >= 0 ? gdextRaw.slice(0, gdextTestIdx) : gdextRaw);
+  const societyClean = stripLineComments(societyRaw, 'gd');
+
+  const libExportsModule = /\bpub\s+mod\s+crafting_and_enchanting\s*;/.test(libClean);
+  const missingRustSolvers = CRAFTING_AND_ENCHANTING_SOLVERS.filter(
+    (fn) => !new RegExp(`\\bpub\\s+fn\\s+${fn}\\s*\\(`).test(craftProdClean)
+  );
+  const missingRustJsonEntrypoints = CRAFTING_AND_ENCHANTING_SOLVERS.filter(
+    (fn) => !new RegExp(`\\bpub\\s+fn\\s+${fn}_json\\s*\\(`).test(craftProdClean)
+  );
+  const rustPanicHits = [];
+  craftProdClean.split(/\r?\n/).forEach((line, idx) => {
+    if (RUST_UNSAFE_OR_PANIC_RE.test(line)) {
+      rustPanicHits.push({
+        file: 'rust/seed_core/src/crafting_and_enchanting.rs',
+        line: idx + 1,
+        text: line.trim(),
+      });
+    }
+  });
+
+  const missingGdextExports = CRAFTING_AND_ENCHANTING_SOLVERS.filter(
+    (fn) => !new RegExp(`#\\[func\\]\\s*pub\\s+fn\\s+${fn}_json\\s*\\(`).test(gdextProdClean)
+  );
+
+  const missingSocietyWrappers = CRAFTING_AND_ENCHANTING_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func ${fn}(`)
+  );
+  const missingSocietyDuckChecks = CRAFTING_AND_ENCHANTING_SOLVERS.filter(
+    (fn) => !societyClean.includes(`has_method("${fn}_json")`)
+  );
+  const missingSocietyFallbacks = CRAFTING_AND_ENCHANTING_SOLVERS.filter(
+    (fn) => !societyClean.includes(`func _fallback_${fn}(`)
+  );
+
+  const staticNodeAnnotations = [];
+  societyClean.split(/\r?\n/).forEach((line, idx) => {
+    if (STATIC_SEED_NODE_TYPE_RE.test(line)) {
+      staticNodeAnnotations.push({ line: idx + 1, text: line.trim() });
+    }
+  });
+
+  const registryIndexesGuide = /\[[^\]]+\]\(subsystems\/crafting_and_enchanting\.md\)/.test(
+    registryRaw
+  );
+  const registryHygiene = findHygieneIssues(registryRaw);
+  const guideHygiene = findHygieneIssues(guideRaw);
+  const hygieneViolationCount =
+    registryHygiene.spacedMiddotCount +
+    registryHygiene.emojiCount +
+    guideHygiene.spacedMiddotCount +
+    guideHygiene.emojiCount;
+
+  const gaps = [];
+  if (!libExportsModule) {
+    gaps.push('rust/seed_core/src/lib.rs does not export pub mod crafting_and_enchanting;');
+  }
+  if (missingRustSolvers.length > 0) {
+    gaps.push(`missing crafting_and_enchanting.rs solver(s): ${missingRustSolvers.join(', ')}`);
+  }
+  if (missingRustJsonEntrypoints.length > 0) {
+    gaps.push(`missing crafting_and_enchanting.rs JSON entrypoint(s): ${missingRustJsonEntrypoints.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (rustPanicHits.length > 0) {
+    gaps.push(`${rustPanicHits.length} unwrap/expect/unsafe/panic! hit(s) in crafting_and_enchanting.rs prod code`);
+  }
+  if (missingGdextExports.length > 0) {
+    gaps.push(`missing #[func] JSON bridge(s) in npc_agent_node.rs: ${missingGdextExports.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyWrappers.length > 0) {
+    gaps.push(`missing wrapper(s) in world_society_service.gd: ${missingSocietyWrappers.join(', ')}`);
+  }
+  if (missingSocietyDuckChecks.length > 0) {
+    gaps.push(`missing duck-typed has_method check(s) in world_society_service.gd: ${missingSocietyDuckChecks.map((f) => `${f}_json`).join(', ')}`);
+  }
+  if (missingSocietyFallbacks.length > 0) {
+    gaps.push(`missing fallback(s) in world_society_service.gd: ${missingSocietyFallbacks.map((f) => `_fallback_${f}`).join(', ')}`);
+  }
+  if (staticNodeAnnotations.length > 0) {
+    gaps.push(`${staticNodeAnnotations.length} static Seed*Node annotation(s) in world_society_service.gd`);
+  }
+  if (!registryIndexesGuide) {
+    gaps.push('docs/REUSE_AND_SSOT_REGISTRY.md does not index subsystems/crafting_and_enchanting.md');
+  }
+  if (hygieneViolationCount > 0) {
+    gaps.push(`${hygieneViolationCount} hygiene violation(s) in crafting/enchanting registry/guide docs`);
+  }
+
+  const ok = gaps.length === 0;
+  return {
+    id: 'crafting_and_enchanting_bridge_coherence',
+    category: 'crafting_and_enchanting',
+    status: ok ? 'pass' : 'fail',
+    blocking: true,
+    details: {
+      expectedSolvers: CRAFTING_AND_ENCHANTING_SOLVERS.length,
+      libExportsModule,
+      missingRustSolvers,
+      missingRustJsonEntrypoints: missingRustJsonEntrypoints.map((f) => `${f}_json`),
+      rustPanicHits: rustPanicHits.slice(0, 20),
+      missingGdextExports: missingGdextExports.map((f) => `${f}_json`),
+      missingSocietyWrappers,
+      missingSocietyDuckChecks: missingSocietyDuckChecks.map((f) => `${f}_json`),
+      missingSocietyFallbacks: missingSocietyFallbacks.map((f) => `_fallback_${f}`),
+      staticNodeAnnotations: staticNodeAnnotations.slice(0, 20),
+      registryIndexesGuide,
+      registryHygiene,
+      guideHygiene,
+    },
+    message: ok
+      ? `crafting_and_enchanting.rs (${CRAFTING_AND_ENCHANTING_SOLVERS.length}/3 solvers + 3 JSON entrypoints, exported in lib.rs, 0 unwrap/expect/unsafe/panic!) bridged via 3 #[func] JSON exports in npc_agent_node.rs to duck-typed world_society_service.gd wrappers + fallbacks (0 static Seed*Node); docs/REUSE_AND_SSOT_REGISTRY.md indexes crafting_and_enchanting.md cleanly.`
+      : `Crafting and enchanting bridge gap: ${gaps.join('; ')}.`,
+  };
+}
+
 export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
   const checks = [
     checkSubbiomeAtlasCoverage(rootDir),
@@ -1960,6 +2126,7 @@ export function runWorldIntegrationCoherence({ rootDir = REPO_ROOT } = {}) {
     checkFactionEconomyBridgeCoherence(rootDir),
     checkWorldQuestsAndDelvesBridgeCoherence(rootDir),
     checkSeasonalWeatherHazardsBridgeCoherence(rootDir),
+    checkCraftingAndEnchantingBridgeCoherence(rootDir),
   ];
   const summary = {
     total: checks.length,

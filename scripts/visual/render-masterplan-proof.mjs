@@ -37,18 +37,25 @@ const { values: args } = parseArgs({
     blueprint: { type: 'string', default: DEFAULT_BLUEPRINT_REL },
     'snapshot-dir': { type: 'string', default: '' },
     'out-dir': { type: 'string', default: DEFAULT_OUT_DIR },
-    width: { type: 'string', default: '1920' },
-    height: { type: 'string', default: '1080' },
+    width: { type: 'string' },
+    height: { type: 'string' },
     scale: { type: 'string', default: '1' },
-    aovs: { type: 'string', default: 'beauty' },
+    aovs: { type: 'string' },
     shots: { type: 'string' },
+    jobs: { type: 'string' },
+    'compress-level': { type: 'string' },
+    fast: { type: 'boolean', default: false },
     replay: { type: 'boolean', default: false },
   },
 });
 
-const width = Number(args.width);
-const height = Number(args.height);
+const fastPreset = Boolean(args.fast);
+const width = Number(args.width ?? (fastPreset ? '1280' : '1920'));
+const height = Number(args.height ?? (fastPreset ? '720' : '1080'));
 const scale = Number(args.scale);
+const aovsRaw = args.aovs ?? 'beauty';
+const compressLevel = Number(args['compress-level'] ?? (fastPreset ? '1' : '6'));
+const jobs = args.jobs ? Number(args.jobs) : Math.min(4, Math.max(1, os.cpus().length));
 const blueprintAbs = path.resolve(ROOT, args.blueprint);
 const outDir = path.resolve(args['out-dir']);
 const snapshotDir = args['snapshot-dir']
@@ -119,7 +126,7 @@ for (const id of selectedShots) {
   });
 }
 
-const requestedAovs = args.aovs.split(',').map((s) => s.trim()).filter(Boolean);
+const requestedAovs = aovsRaw.split(',').map((s) => s.trim()).filter(Boolean);
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'greyharbor-masterplan-proof-'));
 try {
   const triDir = path.join(tmpDir, 'triangles');
@@ -128,26 +135,36 @@ try {
   fs.mkdirSync(renderDir, { recursive: true });
 
   const pyExe = process.env.SEED_PROOF_PYTHON || 'python3';
+  const shotIds = dumpRecords.map((r) => r.id);
+
+  // Batch all shots into ONE triangle-pack pass (reuses surface kit binary cache + shared GLB LRU)
+  // and ONE parallel CPU PBR rasterization pass (reuses SHA-256 cached C++ rasterizer binary).
+  const tPack0 = performance.now();
+  run(process.execPath, [
+    'scripts/engineering/render-round4-cpu-input.mjs',
+    '--snapshot-dir', snapshotDir,
+    '--out-dir', triDir,
+    '--shots', shotIds.join(','),
+    '--width', String(width),
+    '--height', String(height),
+    '--strict-v5',
+  ]);
+  const packSec = (performance.now() - tPack0) / 1000;
+
+  const tRender0 = performance.now();
+  run(pyExe, [
+    'scripts/engineering/render-round4-cpu.py',
+    '--input', triDir,
+    '--out', renderDir,
+    '--scale', String(scale),
+    '--aovs', requestedAovs.join(','),
+    '--jobs', String(Math.min(jobs, shotIds.length)),
+    '--compress-level', String(compressLevel),
+    ...shotIds,
+  ]);
+  const renderSec = (performance.now() - tRender0) / 1000;
 
   for (const rec of dumpRecords) {
-    run(process.execPath, [
-      'scripts/engineering/render-round4-cpu-input.mjs',
-      '--snapshot-dir', snapshotDir,
-      '--out-dir', triDir,
-      '--shots', rec.id,
-      '--width', String(width),
-      '--height', String(height),
-      '--strict-v5',
-    ]);
-    run(pyExe, [
-      'scripts/engineering/render-round4-cpu.py',
-      '--input', triDir,
-      '--out', renderDir,
-      '--scale', String(scale),
-      '--aovs', requestedAovs.join(','),
-      rec.id,
-    ]);
-
     const provPath = path.join(renderDir, `${rec.id}.provenance.json`);
     const shotProv = readJson(provPath);
     assert.equal(shotProv.render_backend, V5_RENDER_BACKEND);
@@ -159,17 +176,12 @@ try {
       const dst = path.join(outDir, fn);
       fs.copyFileSync(path.join(renderDir, fn), dst);
       copiedFiles[aov] = { file: fn, path: dst, sha256: hashFile(dst) };
-      fs.rmSync(path.join(renderDir, fn), { force: true });
     }
     const compatPng = `${rec.id}.png`;
     if (fs.existsSync(path.join(renderDir, compatPng))) {
       fs.copyFileSync(path.join(renderDir, compatPng), path.join(outDir, compatPng));
-      fs.rmSync(path.join(renderDir, compatPng), { force: true });
     }
     fs.copyFileSync(provPath, path.join(outDir, `${rec.id}.provenance.json`));
-    fs.rmSync(provPath, { force: true });
-    fs.rmSync(path.join(triDir, `${rec.id}.tri`), { force: true });
-    fs.rmSync(path.join(triDir, `${rec.id}.json`), { force: true });
 
     rec.aovs = copiedFiles;
     rec.provenance_file = `${rec.id}.provenance.json`;
@@ -189,6 +201,7 @@ try {
     forward_plus_equivalent: false,
     is_native_gpu_verified: false,
     is_cpu_replay: true,
+    fast_preset: fastPreset,
     watermark_lines: [...WATERMARK_LINES],
     limitations: [...HONEST_LIMITATIONS],
     dimensions: [width, height],
@@ -200,10 +213,14 @@ try {
     unique_glb_assets: hydrationSummary.unique_glb_assets,
     missing_glb_count: hydrationSummary.missing_glb_count,
     shot_count: dumpRecords.length,
+    timings_sec: {
+      pack: Number(packSec.toFixed(3)),
+      render: Number(renderSec.toFixed(3)),
+    },
     shots: dumpRecords,
   };
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`Greyharbor Masterplan PBR proof complete (${dumpRecords.length} shots): ${manifestPath}`);
+  console.log(`Greyharbor Masterplan PBR proof complete (${dumpRecords.length} shots, pack=${packSec.toFixed(2)}s, render=${renderSec.toFixed(2)}s): ${manifestPath}`);
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

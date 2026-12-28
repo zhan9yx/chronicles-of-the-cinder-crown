@@ -326,11 +326,11 @@ test('3. REUSE_AND_SSOT_REGISTRY.md indexes 17/17 subsystem guides + ARCHITECTUR
   }
 });
 
-test('4. Check 14 passes 14/14 on live repo and CLI --strict exits 0', () => {
+test('4. Check 14 passes on live repo and CLI --strict exits 0', () => {
   const report = runWorldIntegrationCoherence({ rootDir: ROOT });
   assert.equal(report.ok, true, `Blocking failures: ${JSON.stringify(report.summary.blockingFailures)}`);
-  assert.equal(report.summary.total, 14);
-  assert.equal(report.summary.pass, 14);
+  assert.ok(report.summary.total >= 14, `Expected >= 14 checks, got ${report.summary.total}`);
+  assert.equal(report.summary.pass, report.summary.total);
   assert.equal(report.summary.warn, 0);
   assert.equal(report.summary.fail, 0);
 
@@ -356,7 +356,7 @@ test('4. Check 14 passes 14/14 on live repo and CLI --strict exits 0', () => {
     { cwd: ROOT, encoding: 'utf8' }
   );
   assert.equal(cliRun.status, 0, cliRun.stderr || cliRun.stdout);
-  assert.ok(cliRun.stdout.includes('14/14 pass'), cliRun.stdout);
+  assert.ok(cliRun.stdout.includes(`${report.summary.total}/${report.summary.total} pass`), cliRun.stdout);
 });
 
 test('5. Check 14 negative fixture catches missing lib.rs export, Rust panics, missing JSON entrypoints, missing GDExt exports, missing fallbacks, static Seed*Node, and unindexed docs', () => {

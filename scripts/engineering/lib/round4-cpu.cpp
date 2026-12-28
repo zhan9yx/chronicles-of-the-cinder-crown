@@ -1602,15 +1602,15 @@ void rasterShadowTri(const V5Triangle& tri, ShadowCascade& shadow) {
     for (int k = 0; k < 3; k++) {
         a[k] = shadow.project({tri.v[k].p[0], tri.v[k].p[1], tri.v[k].p[2]});
     }
-    V l = a[1] - a[0], m = a[2] - a[0];
-    float det = l.x * m.y - l.y * m.x;
-    if (fabsf(det) < 1e-6f) return;
     int x0 = max(0, int(ceilf(min({a[0].x, a[1].x, a[2].x}) - 0.5f)));
     int x1 = min(ShadowCascade::size - 1, int(floorf(max({a[0].x, a[1].x, a[2].x}) - 0.5f)));
     if (x1 < x0) return;
     int y0 = max(0, int(ceilf(min({a[0].y, a[1].y, a[2].y}) - 0.5f)));
     int y1 = min(ShadowCascade::size - 1, int(floorf(max({a[0].y, a[1].y, a[2].y}) - 0.5f)));
     if (y1 < y0) return;
+    V l = a[1] - a[0], m = a[2] - a[0];
+    float det = l.x * m.y - l.y * m.x;
+    if (fabsf(det) < 1e-6f) return;
     float inv_det = 1.0f / det;
     for (int y = y0; y <= y1; y++) {
         float dy = y + 0.5f - a[0].y;
@@ -1628,7 +1628,12 @@ void rasterShadowTri(const V5Triangle& tri, ShadowCascade& shadow) {
     }
 }
 
-void rasterVisTri(const Config& cfg, const V5Triangle& tri, vector<DrawTri>& draw_tris, vector<VisPixel>& vis) {
+struct ProjectedVisTri {
+    DrawTri dt;
+    int x0 = 0, x1 = -1, y0 = 0, y1 = -1;
+};
+
+inline void projectClippedVisTri(const Config& cfg, const V5Triangle& tri, vector<ProjectedVisTri>& out) {
     V a[3];
     for (int k = 0; k < 3; k++) {
         V p{tri.v[k].p[0], tri.v[k].p[1], tri.v[k].p[2]};
@@ -1636,64 +1641,20 @@ void rasterVisTri(const Config& cfg, const V5Triangle& tri, vector<DrawTri>& dra
         float r = 1.0f / max(cfg.nearZ, q.dot(cfg.fwd));
         a[k] = {cfg.W * 0.5f + cfg.focal * r * q.dot(cfg.rightV), cfg.H * 0.5f - cfg.focal * r * q.dot(cfg.up), r};
     }
-    V l = a[1] - a[0], m = a[2] - a[0];
-    float det = l.x * m.y - l.y * m.x;
-    if (fabsf(det) < 1e-6f) return;
     int x0 = max(0, int(ceilf(min({a[0].x, a[1].x, a[2].x}) - 0.5f)));
     int x1 = min(cfg.W - 1, int(floorf(max({a[0].x, a[1].x, a[2].x}) - 0.5f)));
     if (x1 < x0) return;
     int y0 = max(0, int(ceilf(min({a[0].y, a[1].y, a[2].y}) - 0.5f)));
     int y1 = min(cfg.H - 1, int(floorf(max({a[0].y, a[1].y, a[2].y}) - 0.5f)));
     if (y1 < y0) return;
-
-    float inv_det = 1.0f / det;
-    uint32_t draw_idx = 0xFFFFFFFFu;
-    bool is_horizon = (tri.category == 3);
-    V p0{tri.v[0].p[0], tri.v[0].p[1], tri.v[0].p[2]};
-    V p1{tri.v[1].p[0], tri.v[1].p[1], tri.v[1].p[2]};
-    V p2{tri.v[2].p[0], tri.v[2].p[1], tri.v[2].p[2]};
-
-    for (int y = y0; y <= y1; y++) {
-        float dy = y + 0.5f - a[0].y;
-        int row = y * cfg.W;
-        for (int x = x0; x <= x1; x++) {
-            float dx = x + 0.5f - a[0].x;
-            float b = (dx * m.y - dy * m.x) * inv_det;
-            float c = (dy * l.x - dx * l.y) * inv_det;
-            float t = 1.0f - b - c;
-            if (min({b, c, t}) < -1e-5f) continue;
-            float inv_z = t * a[0].z + b * a[1].z + c * a[2].z;
-            if (inv_z <= 1e-9f) continue;
-            float depth = 1.0f / inv_z;
-            VisPixel& vp = vis[row + x];
-            if (depth >= min(cfg.farZ, vp.z)) continue;
-            if (is_horizon) {
-                float pt = t * a[0].z * depth, pb = b * a[1].z * depth, pc = c * a[2].z * depth;
-                if (isRetreated(cfg, p0 * pt + p1 * pb + p2 * pc)) continue;
-            }
-            if (draw_idx == 0xFFFFFFFFu) {
-                draw_idx = uint32_t(draw_tris.size());
-                draw_tris.push_back({tri, {a[0], a[1], a[2]}, l.x, l.y, m.x, m.y, inv_det});
-            }
-            vp.z = depth;
-            vp.draw_idx = draw_idx;
-            vp.b = b;
-            vp.c = c;
-        }
-    }
+    V l = a[1] - a[0], m = a[2] - a[0];
+    float det = l.x * m.y - l.y * m.x;
+    if (fabsf(det) < 1e-6f) return;
+    out.push_back({{tri, {a[0], a[1], a[2]}, l.x, l.y, m.x, m.y, 1.0f / det}, x0, x1, y0, y1});
 }
 
-void drawV5Triangle(
-    const Config& cfg,
-    const V5Triangle& tri,
-    vector<ShadowCascade>& cascades,
-    vector<DrawTri>& draw_tris,
-    vector<VisPixel>& vis
-) {
+void clipAndProjectV5Triangle(const Config& cfg, const V5Triangle& tri, vector<ProjectedVisTri>& out) {
     if (tri.category == 8) return;
-    if (cfg.sun_shadow_enabled && (tri.mat_flags & FLAG_CAST_SHADOW)) {
-        for (auto& map : cascades) rasterShadowTri(tri, map);
-    }
     V5Vertex clipped[5];
     int count = 0;
     for (int i = 0; i < 3; i++) {
@@ -1714,8 +1675,72 @@ void drawV5Triangle(
         sub.v[0] = clipped[0];
         sub.v[1] = clipped[i - 1];
         sub.v[2] = clipped[i];
-        rasterVisTri(cfg, sub, draw_tris, vis);
+        projectClippedVisTri(cfg, sub, out);
     }
+}
+
+void rasterProjectedBand(
+    const Config& cfg,
+    const vector<ProjectedVisTri>& chunk_tris,
+    int band_y0,
+    int band_y1,
+    vector<VisPixel>& vis,
+    vector<uint8_t>& band_used
+) {
+    const uint32_t count = uint32_t(chunk_tris.size());
+    for (uint32_t local_idx = 0; local_idx < count; local_idx++) {
+        const ProjectedVisTri& pt = chunk_tris[local_idx];
+        if (pt.y1 < band_y0 || pt.y0 >= band_y1) continue;
+        int ys = max(pt.y0, band_y0);
+        int ye = min(pt.y1, band_y1 - 1);
+        const DrawTri& dt = pt.dt;
+        const V* a = dt.a;
+        float inv_det = dt.inv_det;
+        bool is_horizon = (dt.tri.category == 3);
+        V p0{dt.tri.v[0].p[0], dt.tri.v[0].p[1], dt.tri.v[0].p[2]};
+        V p1{dt.tri.v[1].p[0], dt.tri.v[1].p[1], dt.tri.v[1].p[2]};
+        V p2{dt.tri.v[2].p[0], dt.tri.v[2].p[1], dt.tri.v[2].p[2]};
+        uint32_t tagged_idx = 0x80000000u | local_idx;
+        bool wrote_any = false;
+
+        for (int y = ys; y <= ye; y++) {
+            float dy = y + 0.5f - a[0].y;
+            int row = y * cfg.W;
+            for (int x = pt.x0; x <= pt.x1; x++) {
+                float dx = x + 0.5f - a[0].x;
+                float b = (dx * dt.my - dy * dt.mx) * inv_det;
+                float c = (dy * dt.lx - dx * dt.ly) * inv_det;
+                float t = 1.0f - b - c;
+                if (min({b, c, t}) < -1e-5f) continue;
+                float inv_z = t * a[0].z + b * a[1].z + c * a[2].z;
+                if (inv_z <= 1e-9f) continue;
+                float depth = 1.0f / inv_z;
+                VisPixel& vp = vis[row + x];
+                if (depth >= min(cfg.farZ, vp.z)) continue;
+                if (is_horizon) {
+                    float wt = t * a[0].z * depth, wb = b * a[1].z * depth, wc = c * a[2].z * depth;
+                    if (isRetreated(cfg, p0 * wt + p1 * wb + p2 * wc)) continue;
+                }
+                vp.z = depth;
+                vp.draw_idx = tagged_idx;
+                vp.b = b;
+                vp.c = c;
+                wrote_any = true;
+            }
+        }
+        if (wrote_any) band_used[local_idx] = 1;
+    }
+}
+
+int resolveThreadBudget() {
+    unsigned hw = thread::hardware_concurrency();
+    int def_threads = int(clamp(hw == 0 ? 4u : hw, 1u, 12u));
+    const char* env = getenv("SEED_CPU_THREADS");
+    if (env && env[0] != '\0') {
+        int req = atoi(env);
+        if (req >= 1 && req <= 16) return req;
+    }
+    return def_threads;
 }
 
 float computeScreenContactAo(const Config& cfg, const vector<VisPixel>& vis, int x, int y, float depth) {
@@ -1839,16 +1864,104 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
     vector<DrawTri> draw_tris;
     draw_tris.reserve(65536);
 
+    const int num_threads = resolveThreadBudget();
+
     FILE* file = fopen(triPath, "rb");
     if (!file) {
         cerr << "V5-04: failed to open V5 triangle stream: " << triPath << "\n";
         return 14;
     }
-    vector<V5Triangle> io_buf(4096);
+    vector<V5Triangle> io_buf(65536);
+    vector<ProjectedVisTri> chunk_tris;
+    chunk_tris.reserve(65536);
+    vector<uint32_t> chunk_remap;
+    const int vis_bands = (cfg.H >= 64 && num_threads > 1) ? num_threads : 1;
+    vector<vector<uint8_t>> band_used(vis_bands);
+
     size_t nread = 0;
     while ((nread = fread(io_buf.data(), sizeof(V5Triangle), io_buf.size(), file)) != 0) {
+        // 1. Run independent shadow cascades in parallel while clipping & projecting visibility tris.
+        vector<thread> shadow_workers;
+        if (!cascades.empty()) {
+            shadow_workers.reserve(cascades.size());
+            for (size_t ci = 0; ci < cascades.size(); ci++) {
+                shadow_workers.emplace_back([&, ci]() {
+                    ShadowCascade& map = cascades[ci];
+                    for (size_t i = 0; i < nread; i++) {
+                        const V5Triangle& t = io_buf[i];
+                        if (t.category != 8 && (t.mat_flags & FLAG_CAST_SHADOW)) {
+                            rasterShadowTri(t, map);
+                        }
+                    }
+                });
+            }
+        }
+        chunk_tris.clear();
         for (size_t i = 0; i < nread; i++) {
-            drawV5Triangle(cfg, io_buf[i], cascades, draw_tris, vis);
+            clipAndProjectV5Triangle(cfg, io_buf[i], chunk_tris);
+        }
+        for (auto& th : shadow_workers) th.join();
+
+        if (chunk_tris.empty()) continue;
+
+        // 2. Deterministic parallel horizontal-band visibility rasterization (zero locks, bit-exact).
+        const size_t ct_n = chunk_tris.size();
+        for (int b = 0; b < vis_bands; b++) {
+            band_used[b].assign(ct_n, 0);
+        }
+        if (vis_bands == 1) {
+            rasterProjectedBand(cfg, chunk_tris, 0, cfg.H, vis, band_used[0]);
+        } else {
+            vector<thread> vis_workers;
+            vis_workers.reserve(vis_bands);
+            for (int b = 0; b < vis_bands; b++) {
+                int y0 = (cfg.H * b) / vis_bands;
+                int y1 = (cfg.H * (b + 1)) / vis_bands;
+                vis_workers.emplace_back([&, b, y0, y1]() {
+                    rasterProjectedBand(cfg, chunk_tris, y0, y1, vis, band_used[b]);
+                });
+            }
+            for (auto& th : vis_workers) th.join();
+        }
+
+        // 3. Compact only visible triangles into draw_tris and remap tagged vis pixels.
+        chunk_remap.assign(ct_n, 0xFFFFFFFFu);
+        bool any_visible = false;
+        for (size_t i = 0; i < ct_n; i++) {
+            bool used = false;
+            for (int b = 0; b < vis_bands; b++) {
+                if (band_used[b][i]) { used = true; break; }
+            }
+            if (used) {
+                chunk_remap[i] = uint32_t(draw_tris.size());
+                draw_tris.push_back(chunk_tris[i].dt);
+                any_visible = true;
+            }
+        }
+        if (any_visible) {
+            auto remapRows = [&](int y0, int y1) {
+                for (int y = y0; y < y1; y++) {
+                    int row = y * cfg.W;
+                    for (int x = 0; x < cfg.W; x++) {
+                        uint32_t idx = vis[row + x].draw_idx;
+                        if (idx != 0xFFFFFFFFu && (idx & 0x80000000u)) {
+                            vis[row + x].draw_idx = chunk_remap[idx & 0x7FFFFFFFu];
+                        }
+                    }
+                }
+            };
+            if (vis_bands == 1) {
+                remapRows(0, cfg.H);
+            } else {
+                vector<thread> remap_workers;
+                remap_workers.reserve(vis_bands);
+                for (int b = 0; b < vis_bands; b++) {
+                    int y0 = (cfg.H * b) / vis_bands;
+                    int y1 = (cfg.H * (b + 1)) / vis_bands;
+                    remap_workers.emplace_back(remapRows, y0, y1);
+                }
+                for (auto& th : remap_workers) th.join();
+            }
         }
     }
     if (ferror(file)) { fclose(file); return 15; }
@@ -2296,8 +2409,6 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
     };
 
     // Deterministic parallel shading: every pixel writes to its own unique index.
-    unsigned hw = thread::hardware_concurrency();
-    int num_threads = int(clamp(hw == 0 ? 4u : hw, 1u, 8u));
     if (cfg.H < 64 || num_threads <= 1) {
         shadeRows(0, cfg.H);
     } else {
