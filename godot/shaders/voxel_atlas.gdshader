@@ -55,6 +55,15 @@ uniform int quality_tier : hint_range(0, 3) = 2;
 instance uniform bool urban_finish_enabled = false;
 instance uniform vec4 urban_height_plane = vec4(0.0);
 
+// WP-BLD-1: Opt-in world-space building base ground-fusion (~12 ALU, 0 extra textures/draw calls).
+// Strict zero-cost no-op when ground_fusion_enabled == false (default for all non-building assets).
+instance uniform bool ground_fusion_enabled = false;
+instance uniform float ground_fusion_base_y = 0.0;
+instance uniform float ground_fusion_height_m : hint_range(0.05, 1.5) = 0.38;
+instance uniform vec3 ground_fusion_albedo : source_color = vec3(0.32, 0.36, 0.24);
+instance uniform float ground_fusion_roughness : hint_range(0.1, 1.0) = 0.84;
+instance uniform float ground_fusion_strength : hint_range(0.0, 1.0) = 0.72;
+
 uniform float default_roughness : hint_range(0.0, 1.0) = 0.70;
 uniform float default_metallic : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 albedo_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
@@ -306,6 +315,42 @@ void fragment() {
 	}
 
 	vec3 extra_emission = vec3(0.0);
+
+	// WP-BLD-1: Opt-in world-space ground-edge blend for placed buildings (0..ground_fusion_height_m).
+	// Smoothly harmonizes baked organic aprons (grass/soil/sand/snow, thawing winter snow in summer)
+	// and masonry/timber base plinths into local world terrain biome albedo/roughness.
+	if (ground_fusion_enabled && !is_living_eye_or_skin && !is_liquid_or_magma && emission_mask < 0.35) {
+		float gf_h = max(ground_fusion_height_m, 0.05);
+		float gf_rel_y = v_world_pos.y - ground_fusion_base_y;
+		if (gf_rel_y < gf_h * 1.35) {
+			float gf_noise = seed_reg_noise2(v_world_pos.xz * 1.25) - 0.5;
+			float gf_y_mod = max(gf_rel_y + gf_noise * gf_h * 0.32, 0.0);
+			float gf_height_mask = 1.0 - smoothstep(0.0, gf_h, gf_y_mod);
+			float gf_str = clamp(ground_fusion_strength, 0.0, 1.0) * gf_height_mask;
+			if (gf_str > 0.001) {
+				bool gf_is_organic = (
+					semantic_mat_id == 22 || semantic_mat_id == 23 ||
+					semantic_mat_id == 24 || semantic_mat_id == 26
+				);
+				bool gf_is_masonry_or_base = (
+					semantic_mat_id == 2 || semantic_mat_id == 3 ||
+					semantic_mat_id == 4 || semantic_mat_id == 5 ||
+					semantic_mat_id == 28 || semantic_mat_id == 29
+				);
+				if (gf_is_organic) {
+					float thaw_boost = (semantic_mat_id == 26) ? (1.0 - smoothstep(0.15, 0.45, snow_cover_01)) : 0.0;
+					float org_mix = clamp(mix(gf_str * 0.85, max(gf_str, 0.88 * gf_height_mask), thaw_boost), 0.0, 0.94);
+					base_albedo = mix(base_albedo, ground_fusion_albedo, org_mix);
+					roughness_val = mix(roughness_val, clamp(ground_fusion_roughness, 0.1, 1.0), org_mix * 0.85);
+				} else if (gf_is_masonry_or_base) {
+					float base_mix = clamp(gf_str * 0.38, 0.0, 0.45);
+					vec3 seam_tint = mix(base_albedo * 0.78, ground_fusion_albedo, 0.55);
+					base_albedo = mix(base_albedo, seam_tint, base_mix);
+					roughness_val = mix(roughness_val, clamp(ground_fusion_roughness, 0.1, 1.0), base_mix * 0.55);
+				}
+			}
+		}
+	}
 
 	// Dynamic weather & thermal surface states (strict no-op when default 0.0)
 	if (snow_cover_01 > 0.001 && !is_living_eye_or_skin) {

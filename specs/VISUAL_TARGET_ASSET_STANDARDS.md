@@ -19,6 +19,8 @@
 3. **Architecture, Materials & Lighting Separation**:
    - Regular buildings fixed at `0.0625 m` with `ArchitecturalRelief` + per-voxel `paint()` (megastructures > 16 m follow Skill 21 Section 10 `MegaFacadeCraftV2`).
    - Explicit semantic material keys from [`docs/architecture_research/semantic_material_table.json`](../docs/architecture_research/semantic_material_table.json); lighting, weather, shadows, and liquid surfaces belong strictly to the runtime engine.
+   - **Zero Baked Organic Ground Baseplates (`apronOrganicAreaM2 == 0`)**: All future `building`, `complex`, and `biome_wonder` assets MUST ship with clean architectural masonry plinths and threshold steps only — flat baked exterior `foliage` lawns, `soil` pads, `sand` slabs, and `snow` baseplates are strictly banned (foliage/soil is permitted only inside elevated planter boxes, window boxes, trellises, or wall ivy).
+   - **Mandatory Below-Grade Masonry Plinth Skirts (`minY <= -0.375 m`) & `doorPortals[]` Sidecars**: Extend exterior masonry foundation walls below grade to `minY <= -0.375 m` (`6–8` voxels below `y = 0`, keeping `door_threshold_y` at `0.0..0.1875 m`), and emit `doorPortals[]` sidecars (`at`, `outwardNormal`, `roomArchetype`, `interiorTier`) so worldgen fuses buildings cleanly onto sloped terrain and wires interiors automatically.
 4. **Evidence & Sign-Off**:
    - Submit 6 orthographic views, closeups, before/after comparison, usage poses, and machine receipts per [Skill 23](../docs/voxel_v3_skills/23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md).
    - Cross-batch visual/style changes always start with 3–4 single-asset prototypes approved by the user before batch rollout.

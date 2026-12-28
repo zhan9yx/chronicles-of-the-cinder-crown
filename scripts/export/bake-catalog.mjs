@@ -1006,6 +1006,7 @@ export function buildCatalogManifestEntry(meta, resPrefix, outDir) {
     hasRoomKit: Boolean(meta.roomKit),
     hasKineticParts: Array.isArray(meta.kineticParts) && meta.kineticParts.length > 0,
     hasAtomicSpec: Boolean(meta.atomicSpec),
+    ...(meta.baseApronMeta ? { baseApronMeta: meta.baseApronMeta } : {}),
   };
 }
 
@@ -1183,12 +1184,14 @@ function computeBakeConfig(target, profile, options, source) {
   const variant = options.variant === 'v2' || options.variant === 'variantB' ? 'v2' : 'v1';
   const meshMode = !hasProfile && options.meshMode === 'vertex' ? 'vertex' : 'atlas';
   const skipCvox = !hasProfile && Boolean(options.skipCvox);
+  const stripOrganicApron = Boolean(options.stripOrganicApron);
   const maxCvoxBytes = hasProfile ? Infinity : options.maxCvoxBytes ?? DEFAULT_CATALOG_MAX_CVOX_BYTES;
   const maxGlbBytes = hasProfile ? 16 * 1024 * 1024 : options.maxGlbBytes ?? DEFAULT_CATALOG_MAX_GLB_BYTES;
   const packContentHash = source.forTarget(target);
   const config = {
     entryId: target.entryId, packId: target.packId, packContentHash, toolchain: source.geometryToolchain,
     variant, meshMode, skipCvox, maxCvoxBytes, maxGlbBytes, strictMaterials, habitatRound: profile?.round,
+    ...(stripOrganicApron ? { stripOrganicApron: true } : {}),
   };
   return { geometryKey: sha256Hex(canonicalJson(config)), config };
 }
@@ -1321,6 +1324,7 @@ function runChunkChildProcess(chunkIds, options) {
   if (options.quiet) args.push('--quiet');
   if (options.worldMetadata) args.push('--_world-catalog');
   if (options.strictMaterials) args.push('--strict-materials');
+  if (options.stripOrganicApron) args.push('--strip-organic-apron');
   if (options.tagPath) args.push('--tags', options.tagPath);
   if (options.resPrefix) args.push('--res-prefix', options.resPrefix);
   if (options.continueOnError) args.push('--continue-on-error');
@@ -1683,6 +1687,7 @@ function parseBakerCliArgs(argv) {
     resume: false,
     continueOnError: false,
     strictMaterials: false,
+    stripOrganicApron: false,
     _chunkWorker: false,
     ids: null,
     out: DEFAULT_CATALOG_OUT_DIR,
@@ -1751,6 +1756,10 @@ function parseBakerCliArgs(argv) {
       args.continueOnError = true;
     } else if (tok === '--strict-materials') {
       args.strictMaterials = true;
+    } else if (tok === '--strip-organic-apron') {
+      args.stripOrganicApron = true;
+    } else if (tok === '--no-strip-organic-apron') {
+      args.stripOrganicApron = false;
     } else if (tok === '--_chunk-worker') {
       args._chunkWorker = true;
     } else if (tok === '--_registry') {
@@ -1837,6 +1846,7 @@ async function runCli() {
     resume: args.resume,
     continueOnError: args.continueOnError,
     strictMaterials: args.strictMaterials,
+    stripOrganicApron: args.stripOrganicApron,
     _chunkWorker: args._chunkWorker,
     registry: args.registryPath ? readJson(args.registryPath, null) : undefined,
     ids: args.ids,

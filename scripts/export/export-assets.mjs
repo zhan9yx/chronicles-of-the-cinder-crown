@@ -46,7 +46,16 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const DEFAULT_MAX_GLB_BYTES = 5 * 1024 * 1024;
 const DEFAULT_LOD_STEPS = Object.freeze([1, 2, 4]);
 export const EXPORT_META_SCHEMA_VERSION = 1;
-export const EXPORT_SIDECAR_REVISION = 3;
+export const EXPORT_SIDECAR_REVISION = 4;
+
+const BASE_APRON_CATEGORIES = new Set(['building', 'complex', 'biome_wonder', 'settlement_layout']);
+const ORGANIC_APRON_MATERIALS = new Set(['grass_foliage', 'dirt_soil', 'sand_gravel', 'snow_ice']);
+const DEFAULT_MAX_APRON_HEIGHT_M = 0.375;
+const APRON_SAFETY_DILATION_VOX = 2;
+
+export function isBaseApronCategory(category) {
+  return BASE_APRON_CATEGORIES.has(String(category || '').trim().toLowerCase());
+}
 
 let cachedManifestData = null;
 const cachedPackModules = new Map();
@@ -256,6 +265,410 @@ function stripFluidPlaceholdersFromGrid(grid, semTable) {
     }
   }
   return stripped;
+}
+
+function classifyApronMaterialFromRgb(rgb) {
+  const r = (rgb >>> 16) & 0xff;
+  const g = (rgb >>> 8) & 0xff;
+  const b = rgb & 0xff;
+  const spread = Math.max(r, g, b) - Math.min(r, g, b);
+  if (g > r + 14 && g > b + 12 && g >= 58) return 'grass_foliage';
+  if (r >= 205 && g >= 210 && b >= 215 && spread <= 28) return 'snow_ice';
+  if (r >= 168 && g >= 140 && b >= 86 && r > g && g > b && (r - b) >= 34) return 'sand_gravel';
+  if (r >= 52 && r <= 138 && g >= 36 && g <= 108 && b >= 18 && b <= 78 && r > g && g > b) return 'dirt_soil';
+  if (spread <= 34 && r >= 68 && r <= 208) return 'stone_masonry';
+  return 'other_arch';
+}
+
+function buildApronMaterialLookup(materialKeys, semTable) {
+  const keys = Array.isArray(materialKeys) ? materialKeys : [];
+  const lookup = new Array(keys.length + 1).fill('rgb_infer');
+  for (let i = 0; i < keys.length; i += 1) {
+    const rawKey = keys[i];
+    if (!rawKey) {
+      lookup[i + 1] = 'rgb_infer';
+      continue;
+    }
+    const sem = resolveSemanticMaterial(rawKey, null, semTable);
+    if (sem.id === 22) lookup[i + 1] = 'grass_foliage';
+    else if (sem.id === 23) lookup[i + 1] = 'dirt_soil';
+    else if (sem.id === 24) lookup[i + 1] = 'sand_gravel';
+    else if (sem.id === 25 || sem.id === 26) lookup[i + 1] = 'snow_ice';
+    else if (sem.id === 2 || sem.id === 3) lookup[i + 1] = 'stone_masonry';
+    else if (sem.id === 5 || sem.id === 28) lookup[i + 1] = 'timber_deck';
+    else if (sem.id === 29 || sem.id === 1) lookup[i + 1] = 'rgb_infer';
+    else lookup[i + 1] = 'other_arch';
+  }
+  return lookup;
+}
+
+function resolveCellApronMaterial(cellVal, matLookup) {
+  const matId = (cellVal >>> 24) & 0xff;
+  const tag = matId < matLookup.length ? matLookup[matId] : 'rgb_infer';
+  return tag === 'rgb_infer' ? classifyApronMaterialFromRgb(cellVal & 0x00ffffff) : tag;
+}
+
+function mapApronClass(hasExteriorApron, dominantApronMaterial) {
+  if (!hasExteriorApron) return 'clean_plinth';
+  if (dominantApronMaterial === 'grass_foliage') return 'organic_lawn';
+  if (dominantApronMaterial === 'dirt_soil') return 'organic_soil';
+  if (dominantApronMaterial === 'sand_gravel') return 'organic_sand';
+  if (dominantApronMaterial === 'snow_ice') return 'organic_snow';
+  if (dominantApronMaterial === 'timber_deck') return 'timber_deck';
+  if (dominantApronMaterial === 'stone_masonry') return 'stone_cobble';
+  return 'stone_cobble';
+}
+
+function analyzeBaseApronLayout(grid, semTable, options = {}) {
+  const dimX = grid?.dimX ?? 0;
+  const dimY = grid?.dimY ?? 0;
+  const dimZ = grid?.dimZ ?? 0;
+  const cells = grid?.cells || grid?.packedCells;
+  const vs = Number(grid?.voxelSizeMeters) || 0.0625;
+  const maxApronHeightM = Number.isFinite(options.maxApronHeightM)
+    ? options.maxApronHeightM
+    : DEFAULT_MAX_APRON_HEIGHT_M;
+  const safetyRadiusVox = Number.isInteger(options.safetyRadiusVox)
+    ? Math.max(0, options.safetyRadiusVox)
+    : APRON_SAFETY_DILATION_VOX;
+  const boundsMinY = Number.isFinite(options.bounds?.min?.y) ? Number(options.bounds.min.y) : 0;
+
+  if (!cells || dimX <= 0 || dimY <= 0 || dimZ <= 0) {
+    return {
+      meta: {
+        hasExteriorApron: false,
+        apronClass: 'clean_plinth',
+        apronAreaM2: 0,
+        apronOrganicAreaM2: 0,
+        apronThicknessM: 0,
+        dominantApronMaterial: 'clean_plinth',
+        minY: round4(boundsMinY),
+        suggestedSinkM: boundsMinY <= -0.25 ? 0 : round4(Math.max(0, 0.12 + Math.min(0, boundsMinY))),
+        wallFootprintBoundsXZ: null,
+        strippableOrganicVoxels: 0,
+        strippedOrganicApronVoxels: 0,
+        organicApronStripped: false,
+      },
+      strippableColMinY: null,
+      apronTopVoxMax: -1,
+      matLookup: [],
+      occ: { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0, solidCount: 0 },
+    };
+  }
+
+  const occ = computeOccupiedBounds({ dimX, dimY, dimZ, cells });
+  if (occ.solidCount === 0) {
+    return {
+      meta: {
+        hasExteriorApron: false,
+        apronClass: 'clean_plinth',
+        apronAreaM2: 0,
+        apronOrganicAreaM2: 0,
+        apronThicknessM: 0,
+        dominantApronMaterial: 'clean_plinth',
+        minY: round4(boundsMinY),
+        suggestedSinkM: boundsMinY <= -0.25 ? 0 : round4(Math.max(0, 0.12 + Math.min(0, boundsMinY))),
+        wallFootprintBoundsXZ: null,
+        strippableOrganicVoxels: 0,
+        strippedOrganicApronVoxels: 0,
+        organicApronStripped: false,
+      },
+      strippableColMinY: null,
+      apronTopVoxMax: -1,
+      matLookup: [],
+      occ,
+    };
+  }
+
+  const matLookup = buildApronMaterialLookup(grid.materialKeys, semTable);
+  const strideY = dimX * dimZ;
+  const colCount = dimX * dimZ;
+
+  // Grade Y voxel corresponding to local y = 0.0m (handles both minY == 0 and below-grade skirts minY < 0).
+  const gradeVoxY = boundsMinY < -1e-4
+    ? Math.min(occ.maxY, occ.minY + Math.max(0, Math.round(-boundsMinY / vs)))
+    : occ.minY;
+  // Allow up to 0.40m on 0.05m grids (8 voxels) and 0.375m on 0.0625m grids (6 voxels).
+  const effectiveCapM = maxApronHeightM + Math.min(0.031, vs * 0.62);
+  const apronSpanVox = Math.max(1, Math.floor((effectiveCapM + 1e-6) / vs));
+  const apronTopVoxMax = Math.min(dimY - 1, gradeVoxY + apronSpanVox - 1);
+
+  const colTopY = new Int32Array(colCount).fill(-1);
+  const colTopCell = new Uint32Array(colCount);
+  const colStructural = new Uint8Array(colCount);
+
+  for (let y = occ.minY; y <= occ.maxY; y += 1) {
+    const yBase = y * strideY;
+    const aboveApron = y > apronTopVoxMax;
+    for (let z = occ.minZ; z <= occ.maxZ; z += 1) {
+      const rowBase = yBase + z * dimX;
+      const colRow = z * dimX;
+      for (let x = occ.minX; x <= occ.maxX; x += 1) {
+        const v = cells[rowBase + x];
+        if (v === 0) continue;
+        const cIdx = colRow + x;
+        colTopY[cIdx] = y;
+        colTopCell[cIdx] = v;
+        if (aboveApron) colStructural[cIdx] = 1;
+      }
+    }
+  }
+
+  // 2D 4-connected BFS from occupied XZ perimeter through non-structural columns.
+  // Stops at walls, roofs, doorways with lintels, fences, planters, and props above apronTopVoxMax,
+  // so enclosed interior floors are NEVER classified as exterior aprons and NEVER stripped.
+  const exteriorVisited = new Uint8Array(colCount);
+  const queueX = [];
+  const queueZ = [];
+  const trySeed = (x, z) => {
+    const cIdx = z * dimX + x;
+    if (exteriorVisited[cIdx] || colStructural[cIdx]) return;
+    exteriorVisited[cIdx] = 1;
+    queueX.push(x);
+    queueZ.push(z);
+  };
+  for (let x = occ.minX; x <= occ.maxX; x += 1) {
+    trySeed(x, occ.minZ);
+    trySeed(x, occ.maxZ);
+  }
+  for (let z = occ.minZ; z <= occ.maxZ; z += 1) {
+    trySeed(occ.minX, z);
+    trySeed(occ.maxX, z);
+  }
+  for (let head = 0; head < queueX.length; head += 1) {
+    const x = queueX[head];
+    const z = queueZ[head];
+    if (x > occ.minX) trySeed(x - 1, z);
+    if (x < occ.maxX) trySeed(x + 1, z);
+    if (z > occ.minZ) trySeed(x, z - 1);
+    if (z < occ.maxZ) trySeed(x, z + 1);
+  }
+
+  // Compute structural wall/roof XZ footprint bounds + 2-voxel safety collar around structural columns.
+  let wallMinX = dimX;
+  let wallMaxX = -1;
+  let wallMinZ = dimZ;
+  let wallMaxZ = -1;
+  const protectedCol = new Uint8Array(colCount);
+  for (let z = occ.minZ; z <= occ.maxZ; z += 1) {
+    const colRow = z * dimX;
+    for (let x = occ.minX; x <= occ.maxX; x += 1) {
+      if (!colStructural[colRow + x]) continue;
+      if (x < wallMinX) wallMinX = x;
+      if (x > wallMaxX) wallMaxX = x;
+      if (z < wallMinZ) wallMinZ = z;
+      if (z > wallMaxZ) wallMaxZ = z;
+      const z0 = Math.max(occ.minZ, z - safetyRadiusVox);
+      const z1 = Math.min(occ.maxZ, z + safetyRadiusVox);
+      const x0 = Math.max(occ.minX, x - safetyRadiusVox);
+      const x1 = Math.min(occ.maxX, x + safetyRadiusVox);
+      for (let pz = z0; pz <= z1; pz += 1) {
+        const pRow = pz * dimX;
+        for (let px = x0; px <= x1; px += 1) {
+          protectedCol[pRow + px] = 1;
+        }
+      }
+    }
+  }
+
+  let exteriorApronCols = 0;
+  let exteriorOrganicCols = 0;
+  const matColCounts = Object.create(null);
+  const thicknessHist = new Map();
+  // Per-column lowest Y to strip for exterior organic apron caps (-1 = do not strip).
+  const strippableColMinY = new Int32Array(colCount).fill(-1);
+  let strippableOrganicVoxels = 0;
+
+  for (let z = occ.minZ; z <= occ.maxZ; z += 1) {
+    const colRow = z * dimX;
+    for (let x = occ.minX; x <= occ.maxX; x += 1) {
+      const cIdx = colRow + x;
+      if (!exteriorVisited[cIdx] || colStructural[cIdx]) continue;
+      const topY = colTopY[cIdx];
+      if (topY < occ.minY) continue;
+      const matTag = resolveCellApronMaterial(colTopCell[cIdx], matLookup);
+      exteriorApronCols += 1;
+      matColCounts[matTag] = (matColCounts[matTag] || 0) + 1;
+
+      const thickVox = Math.max(1, topY - gradeVoxY + 1);
+      thicknessHist.set(thickVox, (thicknessHist.get(thickVox) || 0) + 1);
+
+      if (ORGANIC_APRON_MATERIALS.has(matTag)) {
+        exteriorOrganicCols += 1;
+        if (!protectedCol[cIdx]) {
+          // Strip contiguous organic apron voxels downward from topY, stopping at the first
+          // architectural stone/timber voxel underneath so stone pads & steps stay 100% intact.
+          let columnVoxels = 0;
+          let stripFromY = topY + 1;
+          for (let y = topY; y >= occ.minY; y -= 1) {
+            const cellVal = cells[y * strideY + cIdx];
+            if (cellVal === 0) {
+              stripFromY = y;
+              continue;
+            }
+            const vMat = resolveCellApronMaterial(cellVal, matLookup);
+            if (!ORGANIC_APRON_MATERIALS.has(vMat)) {
+              break;
+            }
+            columnVoxels += 1;
+            stripFromY = y;
+          }
+          if (columnVoxels > 0 && stripFromY <= topY) {
+            strippableColMinY[cIdx] = stripFromY;
+            strippableOrganicVoxels += columnVoxels;
+          }
+        }
+      }
+    }
+  }
+
+  const colAreaM2 = vs * vs;
+  const apronAreaM2 = round4(exteriorApronCols * colAreaM2);
+  const apronOrganicAreaM2 = round4(exteriorOrganicCols * colAreaM2);
+  const hasExteriorApron = apronAreaM2 >= 4.0 || apronOrganicAreaM2 >= 2.0;
+
+  // Compute median exterior apron thickness in meters.
+  let apronThicknessM = 0;
+  if (exteriorApronCols > 0) {
+    const sortedBins = [...thicknessHist.entries()].sort((a, b) => a[0] - b[0]);
+    const half = exteriorApronCols * 0.5;
+    let accum = 0;
+    for (const [voxH, cnt] of sortedBins) {
+      accum += cnt;
+      if (accum >= half) {
+        apronThicknessM = round4(voxH * vs);
+        break;
+      }
+    }
+  }
+
+  let dominantApronMaterial = 'clean_plinth';
+  if (hasExteriorApron) {
+    let bestMat = 'stone_masonry';
+    let bestCnt = -1;
+    for (const [m, cnt] of Object.entries(matColCounts)) {
+      if (cnt > bestCnt) {
+        bestCnt = cnt;
+        bestMat = m;
+      }
+    }
+    dominantApronMaterial = bestMat;
+  }
+  const apronClass = mapApronClass(hasExteriorApron, dominantApronMaterial);
+
+  let suggestedSinkM = 0;
+  if (boundsMinY <= -0.25) {
+    suggestedSinkM = 0;
+  } else if (!hasExteriorApron) {
+    suggestedSinkM = boundsMinY >= -0.01 ? 0.12 : round4(Math.max(0, 0.12 + boundsMinY));
+  } else if (apronOrganicAreaM2 >= 2.0) {
+    suggestedSinkM = round4(Math.min(0.36, Math.max(0.08, apronThicknessM * 0.75)));
+  } else {
+    suggestedSinkM = round4(Math.min(0.20, Math.max(0.06, apronThicknessM * 0.65)));
+  }
+
+  let wallFootprintBoundsXZ = null;
+  if (wallMaxX >= wallMinX && wallMaxZ >= wallMinZ) {
+    const cx = (occ.minX + occ.maxX + 1) * 0.5;
+    const cz = (occ.minZ + occ.maxZ + 1) * 0.5;
+    wallFootprintBoundsXZ = {
+      minX: round4((wallMinX - cx) * vs),
+      maxX: round4((wallMaxX + 1 - cx) * vs),
+      minZ: round4((wallMinZ - cz) * vs),
+      maxZ: round4((wallMaxZ + 1 - cz) * vs),
+    };
+  }
+
+  return {
+    meta: {
+      hasExteriorApron,
+      apronClass,
+      apronAreaM2,
+      apronOrganicAreaM2,
+      apronThicknessM: hasExteriorApron ? apronThicknessM : 0,
+      dominantApronMaterial,
+      minY: round4(boundsMinY),
+      suggestedSinkM,
+      wallFootprintBoundsXZ,
+      strippableOrganicVoxels,
+      strippedOrganicApronVoxels: 0,
+      organicApronStripped: false,
+    },
+    strippableColMinY,
+    apronTopVoxMax,
+    matLookup,
+    occ,
+  };
+}
+
+/**
+ * Inspects unroofed exterior perimeter voxels (y <= 0.375m..0.40m above grade) on a
+ * building/complex/biome_wonder grid and emits structured `baseApronMeta`.
+ */
+export function classifyBaseApron(grid, semTable = loadSemanticMaterialTable(), options = {}) {
+  return analyzeBaseApronLayout(grid, semTable, options).meta;
+}
+
+/**
+ * Strips flat unroofed exterior organic ground apron voxels (foliage/grass, soil/dirt,
+ * sand, snow/ice) outside structural walls (with a 2-voxel safety collar around all walls,
+ * fences, planters, posts, and props) in place before meshing.
+ * NEVER removes interior floors, architectural stone thresholds, cobble forecourts, or steps.
+ *
+ * Returns `{ strippedVoxels, preStripMeta, postStripMeta }`.
+ */
+export function stripOrganicApronFromGrid(grid, semTable = loadSemanticMaterialTable(), options = {}) {
+  const analysis = analyzeBaseApronLayout(grid, semTable, options);
+  const { strippableColMinY, apronTopVoxMax, occ } = analysis;
+  const cells = grid?.cells || grid?.packedCells;
+  if (!cells || !strippableColMinY || analysis.meta.strippableOrganicVoxels <= 0) {
+    return {
+      strippedVoxels: 0,
+      preStripMeta: analysis.meta,
+      postStripMeta: analysis.meta,
+    };
+  }
+
+  const { dimX, dimZ } = grid;
+  const strideY = dimX * dimZ;
+  let strippedVoxels = 0;
+
+  for (let z = occ.minZ; z <= occ.maxZ; z += 1) {
+    const colRow = z * dimX;
+    for (let x = occ.minX; x <= occ.maxX; x += 1) {
+      const cIdx = colRow + x;
+      const minStripY = strippableColMinY[cIdx];
+      if (minStripY < 0) continue;
+      for (let y = minStripY; y <= apronTopVoxMax; y += 1) {
+        const idx = y * strideY + cIdx;
+        if (cells[idx] !== 0) {
+          cells[idx] = 0;
+          strippedVoxels += 1;
+        }
+      }
+    }
+  }
+
+  if (strippedVoxels === 0) {
+    return {
+      strippedVoxels: 0,
+      preStripMeta: analysis.meta,
+      postStripMeta: analysis.meta,
+    };
+  }
+
+  const post = analyzeBaseApronLayout(grid, semTable, options).meta;
+  const postStripMeta = {
+    ...post,
+    strippedOrganicApronVoxels: strippedVoxels,
+    organicApronStripped: true,
+    preStripApronOrganicAreaM2: analysis.meta.apronOrganicAreaM2,
+  };
+  return {
+    strippedVoxels,
+    preStripMeta: analysis.meta,
+    postStripMeta,
+  };
 }
 
 /**
@@ -2122,6 +2535,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   registerThreeShim();
   const semTable = loadSemanticMaterialTable();
   const stripStaticWater = options.stripStaticWater !== false;
+  const stripOrganicApron = options.stripOrganicApron === true;
   const maxGlbBytes = options.maxGlbBytes ?? DEFAULT_MAX_GLB_BYTES;
   const meshMode = options.meshMode === 'vertex' ? 'vertex' : 'atlas';
   const requestedVariant = options.variant || targetSpec?.variant || 'v1';
@@ -2149,7 +2563,8 @@ export async function exportSingleAsset(targetSpec, options = {}) {
         existingMeta.sourceDigest === sourceDigest &&
         (existingMeta.meshMode || 'vertex') === meshMode &&
         (existingMeta.styleVariant || 'single') === resolved.styleVariant &&
-        existingMeta.sidecarRevision === EXPORT_SIDECAR_REVISION
+        existingMeta.sidecarRevision === EXPORT_SIDECAR_REVISION &&
+        Boolean(existingMeta.stripOrganicApron) === stripOrganicApron
       ) {
         return {
           entryId: resolved.entryId,
@@ -2228,8 +2643,33 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     throw new Error(`Missing required LOD0: no VoxelCraftGrid captured for "${resolved.entryId}"`);
   }
   const fixtures = extractFixtureSidecars(lod0.handle, resolved.entry, resolved.rawEntry, resolved.mod);
+  const normalizedBounds = normalizeBoundsRecord(
+    lod0.handle.bounds || resolved.entry?.bounds || resolved.rawEntry?.bounds || null
+  );
+  const multiPartGroup = isMultiPartGroupHandle(lod0.handle);
+  let baseApronMeta = null;
+  if (isBaseApronCategory(resolved.category)) {
+    if (stripOrganicApron && !multiPartGroup && lod0.capturedGrids.length === 1) {
+      const stripRes = stripOrganicApronFromGrid(lod0.capturedGrids[0].grid, semTable, {
+        bounds: normalizedBounds,
+      });
+      baseApronMeta = stripRes.postStripMeta;
+    }
+  }
   const partGraph = captureParts(lod0.handle, lod0.capturedGrids);
   const mergedGrid = mergeCapturedGrids(lod0.capturedGrids);
+  if (isBaseApronCategory(resolved.category) && !baseApronMeta) {
+    if (stripOrganicApron) {
+      const stripRes = stripOrganicApronFromGrid(mergedGrid, semTable, {
+        bounds: normalizedBounds,
+      });
+      baseApronMeta = stripRes.postStripMeta;
+    } else {
+      baseApronMeta = classifyBaseApron(mergedGrid, semTable, {
+        bounds: normalizedBounds,
+      });
+    }
+  }
   const semanticCoverage = strictMaterials ? requireCoverage(mergedGrid, 'CVOX') : null;
   const semanticMaterials = semanticCoverage?.materials ?? summarizeSemanticMaterials(mergedGrid, semTable);
 
@@ -2263,7 +2703,6 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       }))
     : [];
 
-  const multiPartGroup = isMultiPartGroupHandle(lod0.handle);
   let multiPartAtlasLods = null;
   let usedInstancedGroupFallback = false;
 
@@ -2605,9 +3044,6 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     resolved.mod
   );
   const rig = buildRigSummary(skel0, lod0.handle);
-  const normalizedBounds = normalizeBoundsRecord(
-    lod0.handle.bounds || resolved.entry?.bounds || resolved.rawEntry?.bounds || null
-  );
   const megacityMeta = lod0.handle.megacity || resolved.entry?.megacity || resolved.rawEntry?.megacity || null;
 
   const occ = computeOccupiedBounds({
@@ -2704,6 +3140,8 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     fluidSources,
     hydroRotors,
     ...(megacityMeta ? { megacity: clonePlainJson(megacityMeta) } : {}),
+    ...(baseApronMeta ? { baseApronMeta } : {}),
+    ...(stripOrganicApron ? { stripOrganicApron: true } : {}),
     strippedStaticWaterVoxels: lod0.strippedStaticWaterVoxels,
     sourceDigest,
     bundleHash: bundleIndex.hashes.bundleHash,
@@ -2770,6 +3208,7 @@ export async function exportBatchAssets(options = {}) {
       meshMode: options.meshMode || 'atlas',
       variant: target.variant || options.variant || 'v1',
       stripStaticWater: options.stripStaticWater !== false,
+      stripOrganicApron: options.stripOrganicApron === true,
       maxGlbBytes: options.maxGlbBytes ?? DEFAULT_MAX_GLB_BYTES,
       separateLods: Boolean(options.separateLods),
       skipCvox: Boolean(options.skipCvox),
@@ -2860,6 +3299,7 @@ function parseCliArgs(argv) {
     maxCvoxBytes: Infinity,
     checkThreeShim: false,
     stripStaticWater: true,
+    stripOrganicApron: false,
     strictMaterials: false,
     meshMode: 'atlas',
     variant: 'v1',
@@ -2894,6 +3334,10 @@ function parseCliArgs(argv) {
       args.strictMaterials = true;
     } else if (tok === '--no-strip-static-water') {
       args.stripStaticWater = false;
+    } else if (tok === '--strip-organic-apron') {
+      args.stripOrganicApron = true;
+    } else if (tok === '--no-strip-organic-apron') {
+      args.stripOrganicApron = false;
     } else if (tok === '--mesh-mode') {
       const mode = argv[++i];
       if (mode !== 'atlas' && mode !== 'vertex') {
@@ -2963,6 +3407,7 @@ async function main() {
       meshMode: args.meshMode,
       variant: args.variant,
       stripStaticWater: args.stripStaticWater,
+      stripOrganicApron: args.stripOrganicApron,
       strictMaterials: args.strictMaterials,
       maxGlbBytes: args.maxGlbBytes,
       separateLods: args.separateLods,
@@ -2982,6 +3427,7 @@ async function main() {
         meshMode: args.meshMode,
         variant: args.variant,
         stripStaticWater: args.stripStaticWater,
+        stripOrganicApron: args.stripOrganicApron,
         strictMaterials: args.strictMaterials,
         maxGlbBytes: args.maxGlbBytes,
         separateLods: args.separateLods,
@@ -3026,6 +3472,7 @@ async function main() {
         meshMode: args.meshMode,
         variant: args.variant,
         stripStaticWater: args.stripStaticWater,
+        stripOrganicApron: args.stripOrganicApron,
         strictMaterials: args.strictMaterials,
         maxGlbBytes: args.maxGlbBytes,
         separateLods: args.separateLods,
