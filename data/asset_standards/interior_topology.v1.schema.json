@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/interior_topology.v1.schema.json",
+  "title": "Extensible Instanced Interior Floorplan Topology & Roof Profile Schema v1",
+  "description": "Declarative data-driven contract for instanced interior topologies, roof profiles, composite wall anatomy, and building archetype mappings aligned with 0.0625m voxel pitch and Rust RoomKit PartGraph.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "contractId",
+    "voxelModulusM",
+    "wallThicknessM",
+    "stairRiserM",
+    "stairTreadM",
+    "topologies",
+    "roofProfiles",
+    "archetypes"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "contractId": { "const": "seed_interior_topology_v1" },
+    "voxelModulusM": { "const": 0.0625 },
+    "wallThicknessM": { "type": "number", "minimum": 0.375, "maximum": 1.0 },
+    "stairRiserM": { "const": 0.1875 },
+    "stairTreadM": { "const": 0.3125 },
+    "topologies": {
+      "type": "array",
+      "minItems": 6,
+      "items": { "$ref": "#/$defs/topologySpec" }
+    },
+    "roofProfiles": {
+      "type": "array",
+      "minItems": 5,
+      "items": { "$ref": "#/$defs/roofProfileSpec" }
+    },
+    "archetypes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/archetypeSpec" }
+    }
+  },
+  "$defs": {
+    "vec2": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number" }
+    },
+    "dimensionsM": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "depth", "eaveHeight", "ridgeHeight"],
+      "properties": {
+        "width": { "type": "number", "minimum": 4.0, "maximum": 24.0 },
+        "depth": { "type": "number", "minimum": 4.0, "maximum": 24.0 },
+        "eaveHeight": { "type": "number", "minimum": 2.5, "maximum": 10.0 },
+        "ridgeHeight": { "type": "number", "minimum": 2.5, "maximum": 12.0 }
+      }
+    },
+    "zoneSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["zoneId", "floorId", "kind", "elevationM", "ceilingHeightM", "polygonNorm"],
+      "properties": {
+        "zoneId": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "floorId": { "type": "integer", "minimum": -2, "maximum": 4 },
+        "kind": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "elevationM": { "type": "number", "minimum": -3.0, "maximum": 8.0 },
+        "ceilingHeightM": { "type": "number", "minimum": 2.125, "maximum": 12.0 },
+        "polygonNorm": {
+          "type": "array",
+          "minItems": 3,
+          "items": { "$ref": "#/$defs/vec2" },
+          "description": "Normalized XZ polygon vertices in [-0.5, 0.5] scaled by room width/depth."
+        }
+      }
+    },
+    "openingSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "wallSide", "offsetAlongWall", "widthM", "heightM", "sillY"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "kind": { "enum": ["door", "window", "arched_window", "hearth_recess", "forge_recess", "alcove"] },
+        "wallSide": { "enum": ["north", "south", "east", "west", "nw", "ne", "sw", "se"] },
+        "offsetAlongWall": { "type": "number", "minimum": -0.45, "maximum": 0.45 },
+        "widthM": { "type": "number", "minimum": 0.75, "maximum": 4.5 },
+        "heightM": { "type": "number", "minimum": 0.75, "maximum": 4.0 },
+        "sillY": { "type": "number", "minimum": -1.0, "maximum": 5.0 },
+        "floorId": { "type": "integer", "minimum": -2, "maximum": 4 },
+        "infill": { "enum": ["open", "glass", "shutter", "louver", "bars"] },
+        "isEntrance": { "type": "boolean" },
+        "sunbeam": { "type": "boolean" }
+      }
+    },
+    "sunkenPitSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["insetXRatio", "insetZRatio", "depthM", "stepCount", "stepEntrySides"],
+      "properties": {
+        "insetXRatio": { "type": "number", "minimum": 0.14, "maximum": 0.36 },
+        "insetZRatio": { "type": "number", "minimum": 0.14, "maximum": 0.36 },
+        "depthM": { "type": "number", "minimum": -1.125, "maximum": -0.1875 },
+        "stepCount": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "stepEntrySides": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["north", "south", "east", "west"] }
+        },
+        "lowParapet": { "type": "boolean" }
+      }
+    },
+    "mezzanineSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["floorElevationM", "depthRatio", "side", "stairCorner", "stairWidthM", "railingHeightM"],
+      "properties": {
+        "floorElevationM": { "type": "number", "minimum": 2.25, "maximum": 4.5 },
+        "depthRatio": { "type": "number", "minimum": 0.25, "maximum": 0.55 },
+        "side": { "enum": ["north", "east", "west", "north_east_l"] },
+        "stairCorner": { "enum": ["ne", "nw", "se", "sw"] },
+        "stairWidthM": { "type": "number", "minimum": 1.0, "maximum": 2.25 },
+        "railingHeightM": { "type": "number", "minimum": 0.875, "maximum": 1.25 }
+      }
+    },
+    "topologySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "displayNameEn",
+        "displayNameZh",
+        "footprintKind",
+        "defaultDimensionsM",
+        "defaultRoofProfile",
+        "supportedRoofProfiles",
+        "zones",
+        "openings",
+        "intraCellBudget"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{2,63}$" },
+        "displayNameEn": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "displayNameZh": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "footprintKind": {
+          "enum": ["rect", "l_shape", "t_shape", "sunken_pit", "loft_mezzanine", "octagonal", "polygon"]
+        },
+        "defaultDimensionsM": { "$ref": "#/$defs/dimensionsM" },
+        "defaultRoofProfile": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "supportedRoofProfiles": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 2, "maxLength": 64 }
+        },
+        "zones": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/zoneSpec" }
+        },
+        "openings": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/openingSpec" }
+        },
+        "sunkenPit": { "$ref": "#/$defs/sunkenPitSpec" },
+        "mezzanine": { "$ref": "#/$defs/mezzanineSpec" },
+        "lCutout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["corner", "widthRatio", "depthRatio", "partitionArch"],
+          "properties": {
+            "corner": { "enum": ["ne", "nw", "se", "sw"] },
+            "widthRatio": { "type": "number", "minimum": 0.25, "maximum": 0.55 },
+            "depthRatio": { "type": "number", "minimum": 0.25, "maximum": 0.55 },
+            "partitionArch": { "type": "boolean" }
+          }
+        },
+        "tWings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stemWidthRatio", "barDepthRatio", "wingArchHeaders"],
+          "properties": {
+            "stemWidthRatio": { "type": "number", "minimum": 0.4, "maximum": 0.7 },
+            "barDepthRatio": { "type": "number", "minimum": 0.35, "maximum": 0.6 },
+            "wingArchHeaders": { "type": "boolean" }
+          }
+        },
+        "octagon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chamferRatio", "colonnadeRingRatio", "pillarCount", "alcoveCount"],
+          "properties": {
+            "chamferRatio": { "type": "number", "minimum": 0.2, "maximum": 0.35 },
+            "colonnadeRingRatio": { "type": "number", "minimum": 0.55, "maximum": 0.8 },
+            "pillarCount": { "type": "integer", "minimum": 4, "maximum": 12 },
+            "alcoveCount": { "type": "integer", "minimum": 0, "maximum": 8 }
+          }
+        },
+        "intraCellBudget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxFloors", "maxProps", "maxDrawCalls"],
+          "properties": {
+            "maxFloors": { "type": "number", "minimum": 1.0, "maximum": 2.5 },
+            "maxProps": { "type": "integer", "minimum": 20, "maximum": 180 },
+            "maxDrawCalls": { "type": "integer", "minimum": 4, "maximum": 24 }
+          }
+        }
+      }
+    },
+    "roofProfileSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "displayNameEn",
+        "displayNameZh",
+        "kind",
+        "defaultCeilingKit",
+        "defaultBeamKit",
+        "params"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{2,63}$" },
+        "displayNameEn": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "displayNameZh": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "kind": {
+          "enum": ["exposed_beam_deck", "pitched_aframe_truss", "ribbed_stone_barrel_vault", "coffered_noble_ceiling", "oculus_skylight_dome", "custom"]
+        },
+        "defaultCeilingKit": { "type": "string", "pattern": "^[a-z][a-z0-9_]{2,95}$" },
+        "defaultBeamKit": { "type": "string", "pattern": "^[a-z][a-z0-9_]{2,95}$" },
+        "params": { "type": "object" }
+      }
+    },
+    "archetypeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "displayNameEn",
+        "displayNameZh",
+        "topologyId",
+        "roofProfileId",
+        "dimensionsM",
+        "hearthKind",
+        "lightingMood",
+        "materials"
+      ],
+      "properties": {
+        "displayNameEn": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "displayNameZh": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "topologyId": { "type": "string" },
+        "secondaryTopologyId": { "type": ["string", "null"] },
+        "roofProfileId": { "type": "string" },
+        "dimensionsM": { "$ref": "#/$defs/dimensionsM" },
+        "hearthKind": {
+          "enum": ["tavern_hearth", "blacksmith_forge", "bread_oven", "alchemical_brazier", "noble_fireplace", "bath_steam_basin", "none"]
+        },
+        "lightingMood": {
+          "enum": ["warm_hearth_cool_window", "forge_ember_vault", "crisp_daylight_parlor", "alchemy_sunbeam_moody", "sacred_oculus_shaft", "cellar_lantern_dim"]
+        },
+        "materials": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["floor", "wall", "wainscot", "trim", "ceiling", "beam", "hearth", "glass"],
+          "properties": {
+            "floor": { "type": "string" },
+            "floorSecondary": { "type": "string" },
+            "wall": { "type": "string" },
+            "wainscot": { "type": "string" },
+            "trim": { "type": "string" },
+            "ceiling": { "type": "string" },
+            "beam": { "type": "string" },
+            "hearth": { "type": "string" },
+            "hearthTrim": { "type": "string" },
+            "glass": { "type": "string" },
+            "rug": { "type": "string" },
+            "wallTint": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": { "type": "number", "minimum": 0.2, "maximum": 1.35 }
+            }
+          }
+        },
+        "subPortal": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["subZoneId", "portalKind", "labelZh"],
+          "properties": {
+            "subZoneId": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+            "portalKind": { "enum": ["trapdoor_cellar", "spire_stair", "wing_double_door", "secret_door", "iron_gate"] },
+            "labelZh": { "type": "string", "minLength": 2, "maxLength": 24 }
+          }
+        }
+      }
+    }
+  }
+}

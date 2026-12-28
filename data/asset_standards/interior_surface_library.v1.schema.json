@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/interior_surface_library.v1.schema.json",
+  "title": "Cloud Web Session Interior PBR Surface Swatches (INT-M) & 3D Decor Placement (INT-D) Schema v1",
+  "description": "Canonical admission schema for Cloud Web Session waves INT-M01..M12 (1,080 procedural 0.05m interior PBR swatches) and INT-D01..D04 (140 sculpted 3D interior soft-furnishings & wall decor).",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/intMWaveModule" },
+    { "$ref": "#/$defs/intDDecorDescriptor" }
+  ],
+  "$defs": {
+    "slotKind": {
+      "enum": [
+        "flooring",
+        "wallpaper",
+        "wainscot",
+        "ceiling",
+        "hearth_masonry",
+        "rug_weave",
+        "window_glass",
+        "trim_molding"
+      ]
+    },
+    "mountType": {
+      "enum": [
+        "floor_flat",
+        "floor_rug",
+        "wall_mounted",
+        "ceiling_hanging",
+        "tabletop_clutter"
+      ]
+    },
+    "culture": {
+      "enum": [
+        "morningstar",
+        "ironvein",
+        "verdant",
+        "frosthold",
+        "sunspire",
+        "freeport",
+        "universal"
+      ]
+    },
+    "wearState": {
+      "enum": [
+        "pristine",
+        "lived_in",
+        "weathered",
+        "soot_stained",
+        "ancient"
+      ]
+    },
+    "roomArchetype": {
+      "enum": [
+        "peasant_home",
+        "shop_market_interior",
+        "alchemist_apothecary",
+        "tavern_inn",
+        "blacksmith_forge",
+        "kitchen_bakery",
+        "library_study",
+        "guild_hall",
+        "noble_hall",
+        "temple_shrine",
+        "guardhouse_barracks",
+        "warehouse_cellar",
+        "bathhouse_courtyard",
+        "harbor_customs_dock"
+      ]
+    },
+    "roomCustomizerKind": {
+      "enum": [
+        "window",
+        "shutter",
+        "railing",
+        "wallpaper",
+        "flooring",
+        "wainscot",
+        "ceiling",
+        "pillar",
+        "door",
+        "banner",
+        "signboard"
+      ]
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "range01": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+    },
+    "intMSwatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "displayNameZh",
+        "displayNameEn",
+        "slotKind",
+        "subKind",
+        "culture",
+        "wealthTier",
+        "wearState",
+        "roomTypes",
+        "voxelPitchM",
+        "tileSizeM",
+        "gridSize",
+        "semanticMaterialId",
+        "paletteHex",
+        "roughnessRange",
+        "metallicRange",
+        "normalStrength",
+        "aoStrength",
+        "patternType",
+        "patternParams",
+        "seamlessVerified"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{3,95}$" },
+        "displayNameZh": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "displayNameEn": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "slotKind": { "$ref": "#/$defs/slotKind" },
+        "subKind": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,47}$" },
+        "culture": { "$ref": "#/$defs/culture" },
+        "wealthTier": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "wearState": { "$ref": "#/$defs/wearState" },
+        "roomTypes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/roomArchetype" }
+        },
+        "voxelPitchM": { "const": 0.05 },
+        "tileSizeM": { "const": 4.0 },
+        "gridSize": { "const": 80 },
+        "semanticMaterialId": {
+          "oneOf": [
+            { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+            { "type": "integer", "minimum": 1, "maximum": 63 }
+          ]
+        },
+        "paletteHex": {
+          "type": "array",
+          "minItems": 4,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/hexColor" }
+        },
+        "roughnessRange": { "$ref": "#/$defs/range01" },
+        "metallicRange": { "$ref": "#/$defs/range01" },
+        "normalStrength": { "type": "number", "minimum": 0.25, "maximum": 2.0 },
+        "aoStrength": { "type": "number", "minimum": 0.15, "maximum": 1.0 },
+        "patternType": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,47}$" },
+        "patternParams": { "type": "object" },
+        "seamlessVerified": { "const": true }
+      }
+    },
+    "intMWaveModule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["WAVE_ID", "INTERIOR_SURFACE_SWATCHES"],
+      "properties": {
+        "WAVE_ID": {
+          "type": "string",
+          "pattern": "^INT-M(0[1-9]|1[0-2])(?:_[a-z0-9_]+)?$"
+        },
+        "INTERIOR_SURFACE_SWATCHES": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/intMSwatch" }
+        }
+      }
+    },
+    "interiorPlacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mountType",
+        "wallClearanceM",
+        "roomTypes",
+        "cultures",
+        "wealthTiers",
+        "roomCustomizerKind",
+        "surfaceSlots"
+      ],
+      "properties": {
+        "mountType": { "$ref": "#/$defs/mountType" },
+        "wallClearanceM": { "type": "number", "minimum": 0.0, "maximum": 2.0 },
+        "roomTypes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/roomArchetype" }
+        },
+        "cultures": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/culture" }
+        },
+        "wealthTiers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 3 }
+        },
+        "roomCustomizerKind": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/roomCustomizerKind" }
+          ]
+        },
+        "surfaceSlots": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,47}$" }
+        }
+      }
+    },
+    "intDDecorDescriptor": {
+      "type": "object",
+      "required": ["id", "interiorPlacement"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{3,95}$" },
+        "interiorPlacement": { "$ref": "#/$defs/interiorPlacement" }
+      }
+    }
+  }
+}

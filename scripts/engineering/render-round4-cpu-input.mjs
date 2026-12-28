@@ -25,7 +25,11 @@ import {
 import { validateWorldDumpIntegrity } from './render-r6-capture.mjs';
 import { buildKitPaletteLegend } from './lib/v5-preview/palette.mjs';
 import { V5_RENDER_BACKEND, V5_REPLAY_SCHEMA } from './lib/v5-preview/provenance.mjs';
-import { ensureCachedSurfaceKitBinaryPack } from './lib/v5-preview/surface-kit-pack.mjs';
+import {
+  DEFAULT_INTERIOR_MANIFEST_REL,
+  ensureCachedInteriorKitBinaryPack,
+  ensureCachedSurfaceKitBinaryPack,
+} from './lib/v5-preview/surface-kit-pack.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -62,10 +66,17 @@ fs.mkdirSync(output, { recursive: true });
 
 let surfaceKitSummary = null;
 let texPackInfo = null;
+let interiorKitSummary = null;
+let interiorTexPackInfo = null;
 if (!args['legacy-v1']) {
   const cachedPack = ensureCachedSurfaceKitBinaryPack(ROOT, path.join(output, 'v5_surface_kits.bin'), { strict: true });
   surfaceKitSummary = cachedPack.summary;
   texPackInfo = cachedPack.texPackInfo;
+  if (fs.existsSync(path.join(ROOT, DEFAULT_INTERIOR_MANIFEST_REL))) {
+    const cachedInt = ensureCachedInteriorKitBinaryPack(ROOT, path.join(output, 'interior_kits.bin'), { strict: true });
+    interiorKitSummary = cachedInt.summary;
+    interiorTexPackInfo = cachedInt.texPackInfo;
+  }
 }
 
 const sharedGlbCache = new Map();
@@ -152,6 +163,9 @@ for (const entry of entries) {
     texPackFile: path.basename(texPackInfo.path),
     texPackSha256: texPackInfo.sha256,
     surfaceKitSummary,
+    interiorTexPackFile: interiorTexPackInfo ? path.basename(interiorTexPackInfo.path) : null,
+    interiorTexPackSha256: interiorTexPackInfo ? interiorTexPackInfo.sha256 : null,
+    interiorKitSummary,
     kitPalette: buildKitPaletteLegend(),
     sceneEnvironment,
     surfaceMetadata,
@@ -168,7 +182,7 @@ for (const entry of entries) {
 
   console.log(
     `${entry.id} [v5-pbr]: ${geometry.written.toLocaleString()} triangles`
-    + ` (${geometry.v2SurfaceTriangles.toLocaleString()} v2 surface, ${geometry.v1ArrayTerrainTriangles.toLocaleString()} v1 terrain array),`
+    + ` (${geometry.v2SurfaceTriangles.toLocaleString()} v2 surface, ${(geometry.interiorArrayTriangles ?? 0).toLocaleString()} interior array, ${geometry.v1ArrayTerrainTriangles.toLocaleString()} v1 terrain array),`
     + ` ${sceneEnvironment.local_fixtures.visible_count} local lights, ${geometry.ownerCount} owners`,
   );
 }

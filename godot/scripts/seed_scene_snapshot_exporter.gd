@@ -35,6 +35,8 @@ const DEFAULT_M1_MANIFEST_PATH: String = "res://assets/m1_samples/manifest.json"
 const DEFAULT_CAMERA_PROBES_PATH: String = "res://data/relief_camera_probes.json"
 const SURFACE_KIT_MANIFEST_PATH: String = "res://assets/surface_kits/surface_kit_array_manifest.json"
 const SURFACE_BINDING_V2_PATH: String = "res://../data/asset_standards/surface_binding.v2.json"
+const INTERIOR_KIT_MANIFEST_PATH: String = "res://assets/interior_kits/interior_kit_array_manifest.json"
+const INTERIOR_BINDING_V1_PATH: String = "res://../data/asset_standards/interior_binding.v1.json"
 const DEFAULT_MAX_HORIZON_ANCHOR_DRIFT_M: float = 0.5
 const RELIEF_TILE_QUEUE_SCRIPT = preload("res://scripts/seed_relief_tile_queue.gd")
 const SURFACE_ZONE_NAMES: Array[String] = [
@@ -783,6 +785,7 @@ var _micro_scatter_mm_cache: Dictionary = {}
 var _bin_bytes: PackedByteArray = PackedByteArray()
 var _surface_array_manifest_cache: Dictionary = {}
 var _surface_array_runtime_info: Dictionary = {}
+var _interior_array_manifest_cache: Dictionary = {}
 var _surface_channel_errors: Array[Dictionary] = []
 var _v2_surface_mesh_count: int = 0
 var _v2_surface_count: int = 0
@@ -4544,6 +4547,9 @@ static func inspect_material_fidelity(
 	var emission_color: Array[float] = [0.0, 0.0, 0.0]
 	var emission_energy: float = 0.0
 	var use_surface_array: bool = false
+	var use_interior_array: bool = false
+	var interior_array_layer_count: int = 0
+	var interior_array_bound: bool = false
 	var material_layout_version: int = 1
 	var surface_array_layer_count: int = 0
 	var surface_array_bound: bool = false
@@ -4645,6 +4651,20 @@ static func inspect_material_fidelity(
 				var sa_src_meta: String = str((sa_alb as Texture2DArray).get_meta("surface_array_source", "")).strip_edges().to_lower()
 				if explicit_material_source.is_empty() and not sa_src_meta.is_empty():
 					explicit_material_source = sa_src_meta
+			var uia_v: Variant = sm.get_shader_parameter("use_interior_array")
+			if uia_v is bool:
+				use_interior_array = uia_v as bool
+			var ialc_v: Variant = sm.get_shader_parameter("interior_array_layer_count")
+			if ialc_v is int or ialc_v is float:
+				interior_array_layer_count = int(ialc_v)
+			var ia_alb: Variant = sm.get_shader_parameter("interior_albedo_array")
+			var ia_nrm: Variant = sm.get_shader_parameter("interior_normal_array")
+			var ia_orm: Variant = sm.get_shader_parameter("interior_ormh_array")
+			interior_array_bound = (ia_alb is Texture2DArray) and (ia_nrm is Texture2DArray) and (ia_orm is Texture2DArray)
+			if shader_role == "seed_interior_surface" or (eff_mat != null and bool(eff_mat.get_meta("use_interior_array", false))):
+				use_interior_array = true
+				if interior_array_layer_count <= 0:
+					interior_array_layer_count = 24
 			if not albedo_tex_path.is_empty():
 				var ath: String = _sha256_file_if_exists(albedo_tex_path)
 				if not ath.is_empty():
@@ -4715,6 +4735,19 @@ static func inspect_material_fidelity(
 		key_sig_parts["use_surface_array"] = true
 		key_sig_parts["material_layout_version"] = material_layout_version
 		key_sig_parts["surface_array_bound"] = surface_array_bound
+	if use_interior_array:
+		key_sig_parts["use_interior_array"] = true
+		key_sig_parts["interior_array_layer_count"] = interior_array_layer_count
+		key_sig_parts["interior_array_bound"] = interior_array_bound
+		key_sig_parts["interior_shader_params"] = {
+			"tile_m": shader_params.get("interior_tile_m", 4.0),
+			"wall_tint": shader_params.get("wall_tint", [1.0, 1.0, 1.0, 1.0]),
+			"override_floor_layer": shader_params.get("override_floor_layer", -1),
+			"override_wainscot_layer": shader_params.get("override_wainscot_layer", -1),
+			"override_wall_layer": shader_params.get("override_wall_layer", -1),
+			"override_ceiling_layer": shader_params.get("override_ceiling_layer", -1),
+			"window_glass_emission": shader_params.get("window_glass_emission", 1.35),
+		}
 	if not explicit_material_source.is_empty():
 		key_sig_parts["explicit_material_source"] = explicit_material_source
 	var short_hash: String = _sha256_canonical(key_sig_parts).substr(0, 10)
@@ -4753,6 +4786,9 @@ static func inspect_material_fidelity(
 		"uses_triplanar": uses_triplanar,
 		"uses_planar_reflection": uses_planar_reflection,
 		"use_surface_array": use_surface_array,
+		"use_interior_array": use_interior_array,
+		"interior_array_layer_count": interior_array_layer_count,
+		"interior_array_bound": interior_array_bound,
 		"material_layout_version": material_layout_version,
 		"surface_array_layer_count": surface_array_layer_count,
 		"surface_array_bound": surface_array_bound,
@@ -4863,6 +4899,8 @@ func _inspect_and_register_material(
 				kind = "water"
 			"seed_waterfall_volume":
 				kind = "waterfall"
+			"seed_interior_surface":
+				kind = "interior_v1"
 		var m_entry: Dictionary = {
 			"material_key": mk,
 			"material_binding_index": -1,
@@ -4872,6 +4910,10 @@ func _inspect_and_register_material(
 			"material_source": str(fid["material_source"]),
 			"surface_array_source": str(fid["surface_array_source"]),
 			"use_surface_array": bool(fid.get("use_surface_array", false)),
+			"use_interior_array": bool(fid.get("use_interior_array", false)),
+			"interior_array_layer_count": int(fid.get("interior_array_layer_count", 0)),
+			"interior_array_bound": bool(fid.get("interior_array_bound", false)),
+			"shader_params": (fid.get("shader_params", {}) as Dictionary).duplicate(true),
 			"material_layout_version": int(fid.get("material_layout_version", 1)),
 			"surface_array_layer_count": int(fid.get("surface_array_layer_count", 0)),
 			"texture_manifest_sha256": str(fid["texture_manifest_sha256"]),
@@ -4932,6 +4974,10 @@ func _export_material_manifest() -> Dictionary:
 			"material_source": str(entry.get("material_source", "fallback")),
 			"surface_array_source": str(entry.get("surface_array_source", "none")),
 			"use_surface_array": bool(entry.get("use_surface_array", false)),
+			"use_interior_array": bool(entry.get("use_interior_array", false)),
+			"interior_array_layer_count": int(entry.get("interior_array_layer_count", 0)),
+			"interior_array_bound": bool(entry.get("interior_array_bound", false)),
+			"shader_params": entry.get("shader_params", {}),
 			"material_layout_version": int(entry.get("material_layout_version", 1)),
 			"surface_array_layer_count": int(entry.get("surface_array_layer_count", 0)),
 			"texture_manifest_sha256": str(entry.get("texture_manifest_sha256", "")),
@@ -4946,7 +4992,40 @@ func _export_material_manifest() -> Dictionary:
 	manifest["materials"] = materials
 	manifest["bindings"] = bindings
 	manifest["surface_kit_hashes"] = _surface_array_manifest_cache.duplicate(true)
+	manifest["interior_kit_hashes"] = _load_interior_array_manifest_hashes()
 	return manifest
+
+
+func _load_interior_array_manifest_hashes(manifest_path: String = INTERIOR_KIT_MANIFEST_PATH) -> Dictionary:
+	if not _interior_array_manifest_cache.is_empty():
+		return _interior_array_manifest_cache.duplicate(true)
+	var abs_manifest: String = ProjectSettings.globalize_path(manifest_path) if (manifest_path.begins_with("res://") or manifest_path.begins_with("user://")) else manifest_path
+	var out: Dictionary = {
+		"manifest_present": false,
+		"manifest_path": manifest_path,
+		"manifest_sha256": "",
+		"binding_v1_present": false,
+		"binding_v1_path": INTERIOR_BINDING_V1_PATH,
+		"binding_v1_sha256": "",
+		"layer_count": 0,
+		"resolution": 0,
+	}
+	if not FileAccess.file_exists(abs_manifest):
+		_interior_array_manifest_cache = out
+		return out.duplicate(true)
+	out["manifest_present"] = true
+	out["manifest_sha256"] = _sha256_file_if_exists(abs_manifest)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(abs_manifest))
+	if parsed is Dictionary:
+		var md: Dictionary = parsed as Dictionary
+		out["layer_count"] = int(md.get("layerCount", 0))
+		out["resolution"] = int(md.get("resolution", 0))
+	var abs_bind: String = ProjectSettings.globalize_path(INTERIOR_BINDING_V1_PATH)
+	if FileAccess.file_exists(abs_bind):
+		out["binding_v1_present"] = true
+		out["binding_v1_sha256"] = _sha256_file_if_exists(abs_bind)
+	_interior_array_manifest_cache = out
+	return out.duplicate(true)
 
 
 static func _sha256_file_if_exists(path_str: String) -> String:
@@ -5435,6 +5514,8 @@ func _classify_shader_role(mat: Material, node_path: String, mesh: Mesh) -> Stri
 			role = "voxel_atlas"
 		elif spath.ends_with("seed_surface.gdshader"):
 			role = "seed_surface"
+		elif spath.ends_with("seed_interior_surface.gdshader"):
+			role = "seed_interior_surface"
 		elif spath.ends_with("seed_glass.gdshader"):
 			role = "seed_glass"
 		elif spath.ends_with("seed_mist.gdshader"):
@@ -8045,7 +8126,13 @@ func _serialize_dump_mesh_surfaces(
 			or (mat_res is ShaderMaterial and (mat_res as ShaderMaterial).shader != null and str((mat_res as ShaderMaterial).shader.resource_path).to_lower().contains("water"))
 			or (mi != null and bool(mi.get_meta("is_water_surface", false)))
 		)
-		var is_v2_surface: bool = (not is_water_surface) and (
+		var is_interior_surface: bool = (
+			bool(mat_fid.get("use_interior_array", false))
+			or str(mat_fid.get("shader_role", "")) == "seed_interior_surface"
+			or (mi != null and bool(mi.get_meta("use_interior_array", false)))
+		)
+		var is_sunbeam_shaft: bool = (mi != null and bool(mi.get_meta("is_sunbeam_shaft", false)))
+		var is_v2_surface: bool = (not is_water_surface) and (not is_interior_surface) and (
 			has_raw_c2
 			or has_raw_uv2
 			or has_c2
@@ -8103,6 +8190,8 @@ func _serialize_dump_mesh_surfaces(
 			"has_semantic_channels": has_sem,
 			"has_v2_surface_channels": is_v2_surface and has_v2_complete,
 			"is_v2_surface": is_v2_surface,
+			"is_interior_array": is_interior_surface,
+			"is_sunbeam_shaft": is_sunbeam_shaft,
 			"surface_zone_ids": surface_zone_ids,
 			"dominant_surface_zone_id": dominant_zone_id,
 			"road_grade_ids": road_grade_ids,

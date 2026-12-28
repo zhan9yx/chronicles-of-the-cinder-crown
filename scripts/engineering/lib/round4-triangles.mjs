@@ -13,6 +13,7 @@ export const V5_MAT_FLAGS = Object.freeze({
   CAST_SHADOW: 1 << 2,
   DOUBLE_SIDED: 1 << 3,
   SURFACE_ARRAY_V1_CAPITAL: 1 << 4,
+  INTERIOR_ARRAY_V1: 1 << 5,
 });
 const FLOATS_PER_TRIANGLE = ROUND4_TRIANGLE_BYTES / 4;
 const V5_WORDS_PER_TRIANGLE = V5_TRIANGLE_BYTES / 4;
@@ -462,13 +463,25 @@ function unpackV5Surface(binary, surf, manifest, bindings, record) {
   const custom2 = arrayFromRef(binary, surf.custom2);
   const indices = arrayFromRef(binary, surf.idx, Uint32Array);
 
+  const isInteriorArray = Boolean(
+    surf.is_interior_array
+    || binding?.use_interior_array
+    || binding?.kind === 'interior_v1'
+    || def?.use_interior_array
+    || def?.shader_role === 'seed_interior_surface'
+    || binding?.shader_role === 'seed_interior_surface',
+  );
+  const isSunbeamShaft = Boolean(
+    surf.is_sunbeam_shaft
+    || (def?.alpha_mode === 'blend' && /sunbeam/i.test(String(record.name ?? record.node_path ?? ''))),
+  );
   const hasV2Channels = Boolean(
-    custom2 && uv2 && (surf.has_v2_surface_channels || surf.is_v2_surface || (custom2.length > 0 && uv2.length > 0)),
+    !isInteriorArray && custom2 && uv2 && (surf.has_v2_surface_channels || surf.is_v2_surface || (custom2.length > 0 && uv2.length > 0)),
   );
   const hasSemantic = Boolean(custom0 && custom1 && custom0.length > 0 && custom1.length > 0);
-  const usesColor = Boolean((col4 || col) && (info?.use_vcol !== false || usesBakedColor || isShaderColor || hasV2Channels));
+  const usesColor = Boolean((col4 || col) && (info?.use_vcol !== false || usesBakedColor || isShaderColor || hasV2Channels || isInteriorArray));
   const color = info?.color ?? def?.params?.color;
-  if (!color && !usesColor && !hasV2Channels) throw new Error(`No albedo data for ${surf.material_key}`);
+  if (!color && !usesColor && !hasV2Channels && !isInteriorArray) throw new Error(`No albedo data for ${surf.material_key}`);
 
   const category = categoryOf(record, info);
   const pbrDef = defaultCategoryPbr(category);
@@ -489,19 +502,34 @@ function unpackV5Surface(binary, surf, manifest, bindings, record) {
     || record.surface_array_source === 'real_array',
   );
   let matFlags = 0;
-  if (hasV2Channels) {
+  if (isInteriorArray) {
+    matFlags |= V5_MAT_FLAGS.INTERIOR_ARRAY_V1;
+  } else if (hasV2Channels) {
     matFlags |= V5_MAT_FLAGS.SURFACE_ARRAY_V2;
   } else if (category === 2 && hasSemantic && useSurfaceArrayBinding) {
     matFlags |= V5_MAT_FLAGS.SURFACE_ARRAY_V1_TERRAIN;
   } else if (info?.shaderKind === 'cobble' && useSurfaceArrayBinding) {
     matFlags |= V5_MAT_FLAGS.SURFACE_ARRAY_V1_CAPITAL;
   }
-  if (surf.cast_shadow !== false && record.cast_shadow !== false && category !== 1 && category !== 3 && category !== 6) {
+  if (surf.cast_shadow !== false && record.cast_shadow !== false && category !== 1 && category !== 3 && category !== 6 && !isSunbeamShaft) {
     matFlags |= V5_MAT_FLAGS.CAST_SHADOW;
   }
   if (category === 4) {
     matFlags |= V5_MAT_FLAGS.DOUBLE_SIDED;
   }
+
+  const sp = binding?.shader_params ?? def?.shader_params ?? {};
+  const interiorParams = isInteriorArray ? {
+    tileM: Number.isFinite(sp.interior_tile_m) ? Number(sp.interior_tile_m) : 4.0,
+    wallTint: Array.isArray(sp.wall_tint) && sp.wall_tint.length >= 3
+      ? [Number(sp.wall_tint[0]), Number(sp.wall_tint[1]), Number(sp.wall_tint[2])]
+      : [1.0, 1.0, 1.0],
+    overrideFloor: Number.isInteger(sp.override_floor_layer) ? sp.override_floor_layer : -1,
+    overrideWainscot: Number.isInteger(sp.override_wainscot_layer) ? sp.override_wainscot_layer : -1,
+    overrideWall: Number.isInteger(sp.override_wall_layer) ? sp.override_wall_layer : -1,
+    overrideCeiling: Number.isInteger(sp.override_ceiling_layer) ? sp.override_ceiling_layer : -1,
+    glassEmission: Number.isFinite(sp.window_glass_emission) ? Number(sp.window_glass_emission) : 1.35,
+  } : null;
 
   return {
     positions,
@@ -512,10 +540,12 @@ function unpackV5Surface(binary, surf, manifest, bindings, record) {
     custom1,
     custom2,
     col4,
-    col4Space: surf.col4_space ?? (hasV2Channels ? 'raw_linear_rgba' : 'none'),
+    col4Space: surf.col4_space ?? ((hasV2Channels || isInteriorArray) ? 'raw_linear_rgba' : 'none'),
     indices,
     category,
     matFlags,
+    isSunbeamShaft,
+    interiorParams,
     bindingIdx: bindingIdx >= 0 ? bindingIdx : 0xffffffff,
     surfaceSrc: surfaceSourceCode(surf.surface_array_source ?? binding?.surface_array_source ?? record.surface_array_source),
     fallbackZoneId: Number.isInteger(surf.dominant_surface_zone_id)
@@ -562,8 +592,10 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
     alphaDiscarded: 0,
     v2SurfaceTriangles: 0,
     v1ArrayTerrainTriangles: 0,
+    interiorArrayTriangles: 0,
     categories: Array(9).fill(0),
     kitHistogram: Array(24).fill(0),
+    interiorKitHistogram: Array(24).fill(0),
   };
   let offsetWords = 0;
 
@@ -597,6 +629,9 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
     const matFlags = meta.matFlags ?? 0;
     const isV2 = Boolean(matFlags & V5_MAT_FLAGS.SURFACE_ARRAY_V2);
     const isV1Terrain = Boolean(matFlags & V5_MAT_FLAGS.SURFACE_ARRAY_V1_TERRAIN);
+    const isInterior = Boolean(matFlags & V5_MAT_FLAGS.INTERIOR_ARRAY_V1);
+    const interiorParams = primitive.interiorParams ?? null;
+    if (primitive.isSunbeamShaft) return;
     const bindingIdx = meta.bindingIdx ?? 0xffffffff;
     const ownerNumId = (meta.ownerNumId ?? 0) >>> 0;
     const fallbackZoneId = meta.fallbackZoneId ?? -1;
@@ -608,7 +643,7 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
     const uvSrc = material.uv ?? primUv ?? null;
     // Only V2 surface meshes author COLOR as raw linear [tint.rgb, secondary_blend_a];
     // non-V2 meshes carry sRGB vertex colors (or evaluated semantic colors in `col`).
-    const hasRawLinearCol4 = Boolean(col4 && isV2);
+    const hasRawLinearCol4 = Boolean(col4 && (isV2 || isInterior));
     const matUv = material.uv;
     const texture = material.texture;
     const emissionTexture = material.emissionTexture;
@@ -828,10 +863,36 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
       }
 
       // Per-triangle metadata (14 words at offset 78..91)
-      const flatZoneId = isV2 && custom2 ? Math.floor(custom2[4 * i0 + 2] + 0.5) : fallbackZoneId;
-      const flatGradeId = isV2 && custom2 ? Math.floor(custom2[4 * i0 + 3] + 0.5) : 255;
-      const flatKitPri = isV2 && uv2 ? Math.max(0, Math.min(23, Math.floor(uv2[2 * i0] + 0.5))) : -1;
-      const flatKitSec = isV2 && uv2 ? Math.max(0, Math.min(23, Math.floor(uv2[2 * i0 + 1] + 0.5))) : -1;
+      let flatZoneId = isV2 && custom2 ? Math.floor(custom2[4 * i0 + 2] + 0.5) : fallbackZoneId;
+      let flatGradeId = isV2 && custom2 ? Math.floor(custom2[4 * i0 + 3] + 0.5) : 255;
+      let flatKitPri = isV2 && uv2 ? Math.max(0, Math.min(23, Math.floor(uv2[2 * i0] + 0.5))) : -1;
+      let flatKitSec = isV2 && uv2 ? Math.max(0, Math.min(23, Math.floor(uv2[2 * i0 + 1] + 0.5))) : -1;
+      if (isInterior && uv2) {
+        let layerIdx = Math.max(0, Math.min(23, Math.floor(uv2[2 * i0] + 0.5)));
+        const roleId = Math.max(0, Math.min(15, Math.floor(uv2[2 * i0 + 1] + 0.5)));
+        if (interiorParams) {
+          if (roleId === 0 && interiorParams.overrideFloor >= 0) layerIdx = Math.min(23, interiorParams.overrideFloor);
+          else if (roleId === 2 && interiorParams.overrideWainscot >= 0) layerIdx = Math.min(23, interiorParams.overrideWainscot);
+          else if (roleId === 3 && interiorParams.overrideWall >= 0) layerIdx = Math.min(23, interiorParams.overrideWall);
+          else if (roleId === 5 && interiorParams.overrideCeiling >= 0) layerIdx = Math.min(23, interiorParams.overrideCeiling);
+          if (roleId === 3 && interiorParams.wallTint) {
+            // Bake RoomCustomizer wall_tint directly into vertex linear tint RGB
+            for (let c = 0; c < 3; c += 1) {
+              const vo = base + c * 26;
+              floats[vo + 22] *= interiorParams.wallTint[0];
+              floats[vo + 23] *= interiorParams.wallTint[1];
+              floats[vo + 24] *= interiorParams.wallTint[2];
+            }
+          }
+          if (roleId === 8 || layerIdx === 23) {
+            emission = interiorParams.glassEmission ?? 1.45;
+          }
+        }
+        flatKitPri = layerIdx;
+        flatKitSec = roleId;
+        flatZoneId = roleId;
+        flatGradeId = Math.round((interiorParams?.tileM ?? 4.0) * 100);
+      }
 
       floats[base + 78] = emission;
       floats[base + 79] = baseRoughness;
@@ -855,6 +916,9 @@ function v5TriangleWriter(fd, camera, aspect, opts = {}) {
       if (isV2) {
         counts.v2SurfaceTriangles += 1;
         if (flatKitPri >= 0 && flatKitPri < 24) counts.kitHistogram[flatKitPri] += 1;
+      } else if (isInterior) {
+        counts.interiorArrayTriangles += 1;
+        if (flatKitPri >= 0 && flatKitPri < 24) counts.interiorKitHistogram[flatKitPri] += 1;
       } else if (isV1Terrain) {
         counts.v1ArrayTerrainTriangles += 1;
       }

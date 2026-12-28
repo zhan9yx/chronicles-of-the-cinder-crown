@@ -281,6 +281,7 @@ def render_v5_pbr(
     scale: float,
     aovs: list[str],
     tex_pack_override: Path | None,
+    interior_tex_pack_override: Path | None,
     data: dict,
     compress_level: int = 6,
     child_env: dict | None = None,
@@ -293,6 +294,12 @@ def render_v5_pbr(
     tex_pack = tex_pack_override if tex_pack_override is not None else (src.parent / data["texPackFile"])
     if not tex_pack.is_file():
         raise FileNotFoundError(f"Missing surface kit binary pack: {tex_pack}")
+
+    interior_tex_pack = interior_tex_pack_override
+    if interior_tex_pack is None and data.get("interiorTexPackFile"):
+        cand = src.parent / data["interiorTexPackFile"]
+        if cand.is_file():
+            interior_tex_pack = cand
 
     width, height = int(data["width"]), int(data["height"])
     rw, rh = max(1, round(width * scale)), max(1, round(height * scale))
@@ -378,8 +385,11 @@ def render_v5_pbr(
     emitted_paths: list[Path] = []
     with tempfile.TemporaryDirectory(prefix="v5_aov_") as raw_tmp:
         raw_prefix = Path(raw_tmp) / src.stem
+        cmd = [str(exe), "--v5", str(tri), str(tex_pack), str(raw_prefix)]
+        if interior_tex_pack is not None:
+            cmd.extend(["--interior-texpack", str(interior_tex_pack)])
         subprocess.run(
-            [str(exe), "--v5", str(tri), str(tex_pack), str(raw_prefix)],
+            cmd,
             input=" ".join(map(str, values)).encode(),
             env=child_env,
             check=True,
@@ -441,6 +451,7 @@ def render_v5_pbr(
         "world_dump_sha256": data.get("worldDumpSha256", ""),
         "binary_sha256": data.get("binarySha256", ""),
         "surface_kit_binding": data.get("surfaceKitSummary"),
+        "interior_kit_binding": data.get("interiorKitSummary"),
         "surface_metadata": {
             "surface_channels_schema": (data.get("surfaceMetadata") or {}).get("surface_channels_schema", "legacy_v1"),
             "is_v2_channels": bool((data.get("surfaceMetadata") or {}).get("is_v2_channels", False)),
@@ -475,6 +486,7 @@ def main():
     parser.add_argument("--pass", dest="pass_alias", default=None, type=str,
                         help="Alias for --aovs")
     parser.add_argument("--tex-pack", default=None, type=Path)
+    parser.add_argument("--interior-tex-pack", default=None, type=Path)
     parser.add_argument("--jobs", default=None, type=int,
                         help="Parallel shot worker count (default: min(4, cpu_count) for multi-shot)")
     parser.add_argument("--compress-level", default=6, type=int,
@@ -511,7 +523,7 @@ def main():
         schema = data.get("schema")
         if schema == "seed_v5_cpu_pbr_stream_v2":
             scale = 1.0 if args.scale is None else args.scale
-            return render_v5_pbr(exe, src, args.out, scale, aovs, args.tex_pack, data, args.compress_level, child_env)
+            return render_v5_pbr(exe, src, args.out, scale, aovs, args.tex_pack, args.interior_tex_pack, data, args.compress_level, child_env)
         if schema == "seed_round4_cpu_triangle_stream_v1":
             scale = 1.5 if args.scale is None else args.scale
             return render_legacy_v1(exe, src, args.out, scale, data, args.compress_level, child_env)

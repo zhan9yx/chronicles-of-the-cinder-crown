@@ -1,0 +1,714 @@
+{
+  "schemaVersion": 1,
+  "contractId": "seed_interior_topology_v1",
+  "voxelModulusM": 0.0625,
+  "wallThicknessM": 0.375,
+  "stairRiserM": 0.1875,
+  "stairTreadM": 0.3125,
+  "topologies": [
+    {
+      "id": "CompactSingle",
+      "displayNameEn": "Compact Single Room",
+      "displayNameZh": "紧凑单间",
+      "footprintKind": "rect",
+      "defaultDimensionsM": {
+        "width": 7.5,
+        "depth": 6.0,
+        "eaveHeight": 2.875,
+        "ridgeHeight": 4.25
+      },
+      "defaultRoofProfile": "PitchedAFrameTruss",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "zones": [
+        {
+          "zoneId": "main_room",
+          "floorId": 0,
+          "kind": "living_main",
+          "elevationM": 0.0,
+          "ceilingHeightM": 2.875,
+          "polygonNorm": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.0, "widthM": 1.25, "heightM": 2.25, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "window", "wallSide": "west", "offsetAlongWall": -0.05, "widthM": 1.375, "heightM": 1.375, "sillY": 1.0, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_1", "kind": "window", "wallSide": "east", "offsetAlongWall": 0.05, "widthM": 1.375, "heightM": 1.375, "sillY": 1.0, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "hearth_north", "kind": "hearth_recess", "wallSide": "north", "offsetAlongWall": 0.0, "widthM": 2.0, "heightM": 1.625, "sillY": 0.0, "floorId": 0 }
+      ],
+      "intraCellBudget": { "maxFloors": 1.5, "maxProps": 65, "maxDrawCalls": 18 }
+    },
+    {
+      "id": "LShapeMultiRoom",
+      "displayNameEn": "L-Shape Multi-Room",
+      "displayNameZh": "L型隔间双区",
+      "footprintKind": "l_shape",
+      "defaultDimensionsM": {
+        "width": 10.5,
+        "depth": 8.5,
+        "eaveHeight": 3.75,
+        "ridgeHeight": 4.75
+      },
+      "defaultRoofProfile": "RibbedStoneBarrelVault",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "lCutout": {
+        "corner": "ne",
+        "widthRatio": 0.36,
+        "depthRatio": 0.38,
+        "partitionArch": true
+      },
+      "zones": [
+        {
+          "zoneId": "front_hall",
+          "floorId": 0,
+          "kind": "front_work_zone",
+          "elevationM": 0.0,
+          "ceilingHeightM": 3.75,
+          "polygonNorm": [[-0.5, -0.12], [0.5, -0.12], [0.5, 0.5], [-0.5, 0.5]]
+        },
+        {
+          "zoneId": "back_wing",
+          "floorId": 0,
+          "kind": "rear_workshop_alcove",
+          "elevationM": 0.0,
+          "ceilingHeightM": 3.75,
+          "polygonNorm": [[-0.5, -0.5], [0.14, -0.5], [0.14, -0.12], [-0.5, -0.12]]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.12, "widthM": 1.5, "heightM": 2.375, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "arched_window", "wallSide": "west", "offsetAlongWall": 0.18, "widthM": 1.5, "heightM": 1.625, "sillY": 1.0, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_west_2", "kind": "arched_window", "wallSide": "west", "offsetAlongWall": -0.22, "widthM": 1.375, "heightM": 1.5, "sillY": 1.0, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_1", "kind": "window", "wallSide": "east", "offsetAlongWall": 0.2, "widthM": 1.625, "heightM": 1.5, "sillY": 1.0, "floorId": 0, "infill": "glass", "sunbeam": false },
+        { "id": "hearth_north", "kind": "forge_recess", "wallSide": "north", "offsetAlongWall": -0.18, "widthM": 2.5, "heightM": 2.0, "sillY": 0.0, "floorId": 0 }
+      ],
+      "intraCellBudget": { "maxFloors": 1.5, "maxProps": 115, "maxDrawCalls": 20 }
+    },
+    {
+      "id": "TShapeAlcoveHall",
+      "displayNameEn": "T-Shape Alcove Hall",
+      "displayNameZh": "T型主厅与耳室",
+      "footprintKind": "t_shape",
+      "defaultDimensionsM": {
+        "width": 13.5,
+        "depth": 10.5,
+        "eaveHeight": 4.75,
+        "ridgeHeight": 6.0
+      },
+      "defaultRoofProfile": "CofferedNobleCeiling",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "tWings": {
+        "stemWidthRatio": 0.54,
+        "barDepthRatio": 0.46,
+        "wingArchHeaders": true
+      },
+      "zones": [
+        {
+          "zoneId": "central_nave",
+          "floorId": 0,
+          "kind": "grand_hall",
+          "elevationM": 0.0,
+          "ceilingHeightM": 4.75,
+          "polygonNorm": [[-0.27, -0.04], [0.27, -0.04], [0.27, 0.5], [-0.27, 0.5]]
+        },
+        {
+          "zoneId": "north_transept",
+          "floorId": 0,
+          "kind": "transept_wings",
+          "elevationM": 0.0,
+          "ceilingHeightM": 4.75,
+          "polygonNorm": [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.04], [-0.5, -0.04]]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.0, "widthM": 1.75, "heightM": 2.625, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "arched_window", "wallSide": "west", "offsetAlongWall": -0.26, "widthM": 1.625, "heightM": 2.0, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_1", "kind": "arched_window", "wallSide": "east", "offsetAlongWall": -0.26, "widthM": 1.625, "heightM": 2.0, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "hearth_north", "kind": "hearth_recess", "wallSide": "north", "offsetAlongWall": 0.0, "widthM": 2.75, "heightM": 2.125, "sillY": 0.0, "floorId": 0 }
+      ],
+      "intraCellBudget": { "maxFloors": 2.0, "maxProps": 165, "maxDrawCalls": 22 }
+    },
+    {
+      "id": "SunkenHearthPit",
+      "displayNameEn": "Sunken Hearth Pit Hall",
+      "displayNameZh": "下沉式火塘厅",
+      "footprintKind": "sunken_pit",
+      "defaultDimensionsM": {
+        "width": 12.5,
+        "depth": 10.0,
+        "eaveHeight": 4.5,
+        "ridgeHeight": 5.5
+      },
+      "defaultRoofProfile": "ExposedBeamDeck",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "sunkenPit": {
+        "insetXRatio": 0.22,
+        "insetZRatio": 0.22,
+        "depthM": -0.5625,
+        "stepCount": 3,
+        "stepEntrySides": ["south", "west"],
+        "lowParapet": true
+      },
+      "zones": [
+        {
+          "zoneId": "perimeter_gallery",
+          "floorId": 0,
+          "kind": "perimeter_walkway",
+          "elevationM": 0.0,
+          "ceilingHeightM": 4.5,
+          "polygonNorm": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
+        },
+        {
+          "zoneId": "sunken_hearth_pit",
+          "floorId": -1,
+          "kind": "sunken_pit",
+          "elevationM": -0.5625,
+          "ceilingHeightM": 5.0625,
+          "polygonNorm": [[-0.28, -0.28], [0.28, -0.28], [0.28, 0.28], [-0.28, 0.28]]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.0, "widthM": 1.5, "heightM": 2.375, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "window", "wallSide": "west", "offsetAlongWall": -0.14, "widthM": 1.5, "heightM": 1.625, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_west_2", "kind": "window", "wallSide": "west", "offsetAlongWall": 0.2, "widthM": 1.5, "heightM": 1.625, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_1", "kind": "window", "wallSide": "east", "offsetAlongWall": 0.16, "widthM": 1.5, "heightM": 1.625, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": false },
+        { "id": "hearth_north", "kind": "hearth_recess", "wallSide": "north", "offsetAlongWall": -0.27, "widthM": 2.625, "heightM": 2.125, "sillY": 0.0, "floorId": 0 }
+      ],
+      "intraCellBudget": { "maxFloors": 2.0, "maxProps": 145, "maxDrawCalls": 22 }
+    },
+    {
+      "id": "LoftMezzanine",
+      "displayNameEn": "Walkable Loft Mezzanine Hall",
+      "displayNameZh": "双层挑空夹层厅",
+      "footprintKind": "loft_mezzanine",
+      "defaultDimensionsM": {
+        "width": 11.5,
+        "depth": 9.5,
+        "eaveHeight": 5.25,
+        "ridgeHeight": 6.0
+      },
+      "defaultRoofProfile": "ExposedBeamDeck",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "mezzanine": {
+        "floorElevationM": 2.625,
+        "depthRatio": 0.36,
+        "side": "north",
+        "stairCorner": "ne",
+        "stairWidthM": 1.375,
+        "railingHeightM": 1.0
+      },
+      "zones": [
+        {
+          "zoneId": "ground_hall",
+          "floorId": 0,
+          "kind": "ground_floor",
+          "elevationM": 0.0,
+          "ceilingHeightM": 5.25,
+          "polygonNorm": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
+        },
+        {
+          "zoneId": "upper_loft_gallery",
+          "floorId": 1,
+          "kind": "loft_mezzanine",
+          "elevationM": 2.625,
+          "ceilingHeightM": 2.625,
+          "polygonNorm": [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.14], [-0.5, -0.14]]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.0, "widthM": 1.5, "heightM": 2.375, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "window", "wallSide": "west", "offsetAlongWall": 0.1, "widthM": 1.5, "heightM": 1.625, "sillY": 1.0625, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_upper", "kind": "window", "wallSide": "east", "offsetAlongWall": -0.32, "widthM": 1.125, "heightM": 1.125, "sillY": 3.5, "floorId": 1, "infill": "glass", "sunbeam": true },
+        { "id": "hearth_north", "kind": "hearth_recess", "wallSide": "north", "offsetAlongWall": -0.22, "widthM": 2.5, "heightM": 2.0, "sillY": 0.0, "floorId": 0 }
+      ],
+      "intraCellBudget": { "maxFloors": 2.5, "maxProps": 160, "maxDrawCalls": 22 }
+    },
+    {
+      "id": "OctagonalVaultedHall",
+      "displayNameEn": "Octagonal Vaulted Colonnade Hall",
+      "displayNameZh": "八角拱顶柱廊殿堂",
+      "footprintKind": "octagonal",
+      "defaultDimensionsM": {
+        "width": 12.5,
+        "depth": 12.5,
+        "eaveHeight": 5.0,
+        "ridgeHeight": 7.25
+      },
+      "defaultRoofProfile": "OculusSkylightDome",
+      "supportedRoofProfiles": [
+        "ExposedBeamDeck",
+        "PitchedAFrameTruss",
+        "RibbedStoneBarrelVault",
+        "CofferedNobleCeiling",
+        "OculusSkylightDome"
+      ],
+      "octagon": {
+        "chamferRatio": 0.29,
+        "colonnadeRingRatio": 0.68,
+        "pillarCount": 8,
+        "alcoveCount": 4
+      },
+      "zones": [
+        {
+          "zoneId": "octagonal_sanctum",
+          "floorId": 0,
+          "kind": "colonnade_hall",
+          "elevationM": 0.0,
+          "ceilingHeightM": 7.25,
+          "polygonNorm": [
+            [-0.21, -0.5], [0.21, -0.5],
+            [0.5, -0.21], [0.5, 0.21],
+            [0.21, 0.5], [-0.21, 0.5],
+            [-0.5, 0.21], [-0.5, -0.21]
+          ]
+        }
+      ],
+      "openings": [
+        { "id": "entry_south", "kind": "door", "wallSide": "south", "offsetAlongWall": 0.0, "widthM": 1.875, "heightM": 2.75, "sillY": 0.0, "floorId": 0, "infill": "open", "isEntrance": true },
+        { "id": "win_west_1", "kind": "arched_window", "wallSide": "west", "offsetAlongWall": 0.0, "widthM": 1.5, "heightM": 2.25, "sillY": 1.25, "floorId": 0, "infill": "glass", "sunbeam": true },
+        { "id": "win_east_1", "kind": "arched_window", "wallSide": "east", "offsetAlongWall": 0.0, "widthM": 1.5, "heightM": 2.25, "sillY": 1.25, "floorId": 0, "infill": "glass", "sunbeam": true }
+      ],
+      "intraCellBudget": { "maxFloors": 2.0, "maxProps": 140, "maxDrawCalls": 22 }
+    }
+  ],
+  "roofProfiles": [
+    {
+      "id": "ExposedBeamDeck",
+      "displayNameEn": "Exposed Beam Deck with Knee Braces",
+      "displayNameZh": "重梁斜撑暗木顶板",
+      "kind": "exposed_beam_deck",
+      "defaultCeilingKit": "int_ceiling_dark_plank_deck",
+      "defaultBeamKit": "int_timber_structural_beam_oak",
+      "params": {
+        "beamSpacingM": 2.5,
+        "beamWidthM": 0.25,
+        "beamDepthM": 0.3125,
+        "rafterSpacingM": 0.875,
+        "kneeBraceDeg": 45.0,
+        "kneeBraceSpanM": 0.9375
+      }
+    },
+    {
+      "id": "PitchedAFrameTruss",
+      "displayNameEn": "Pitched A-Frame Timber Truss",
+      "displayNameZh": "敞露人字形木桁架",
+      "kind": "pitched_aframe_truss",
+      "defaultCeilingKit": "int_ceiling_dark_plank_deck",
+      "defaultBeamKit": "int_timber_structural_beam_oak",
+      "params": {
+        "trussSpacingM": 2.5,
+        "tieBeamHeightOffsetM": 0.0,
+        "kingPostWidthM": 0.25,
+        "rafterDepthM": 0.25,
+        "ridgeBeamDepthM": 0.3125
+      }
+    },
+    {
+      "id": "RibbedStoneBarrelVault",
+      "displayNameEn": "Ribbed Stone Barrel Vault",
+      "displayNameZh": "石砌筒形肋拱顶",
+      "kind": "ribbed_stone_barrel_vault",
+      "defaultCeilingKit": "int_ceiling_ribbed_stone_vault",
+      "defaultBeamKit": "int_wall_dressed_ashlar_interior",
+      "params": {
+        "vaultSegments": 8,
+        "ribSpacingM": 2.5,
+        "ribWidthM": 0.3125,
+        "ribDropM": 0.25,
+        "springHeightRatio": 0.68
+      }
+    },
+    {
+      "id": "CofferedNobleCeiling",
+      "displayNameEn": "Coffered Noble Ceiling",
+      "displayNameZh": "雕花井格藻井天花",
+      "kind": "coffered_noble_ceiling",
+      "defaultCeilingKit": "int_ceiling_plaster_between_joists",
+      "defaultBeamKit": "int_trim_carved_molding_walnut",
+      "params": {
+        "cofferCellM": 2.0,
+        "cofferRecessM": 0.25,
+        "beamWidthM": 0.25,
+        "rosetteAccent": true
+      }
+    },
+    {
+      "id": "OculusSkylightDome",
+      "displayNameEn": "Oculus Skylight Dome",
+      "displayNameZh": "八角穹顶采光天窗",
+      "kind": "oculus_skylight_dome",
+      "defaultCeilingKit": "int_ceiling_ribbed_stone_vault",
+      "defaultBeamKit": "int_wall_dressed_ashlar_interior",
+      "params": {
+        "tierCount": 4,
+        "oculusRadiusM": 1.375,
+        "ribCount": 8,
+        "shaftLight": true
+      }
+    }
+  ],
+  "archetypes": {
+    "peasant_home": {
+      "displayNameEn": "Peasant Cottage",
+      "displayNameZh": "农舍小屋",
+      "topologyId": "CompactSingle",
+      "secondaryTopologyId": null,
+      "roofProfileId": "PitchedAFrameTruss",
+      "dimensionsM": { "width": 7.5, "depth": 6.0, "eaveHeight": 2.875, "ridgeHeight": 4.25 },
+      "hearthKind": "tavern_hearth",
+      "lightingMood": "warm_hearth_cool_window",
+      "materials": {
+        "floor": "int_floor_pine_rustic_boards",
+        "wall": "int_wall_aged_lime_plaster",
+        "wainscot": "int_wainscot_oak_paneled_dado",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_smoked_hearth_brick",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [1.0, 0.97, 0.92]
+      },
+      "subPortal": { "subZoneId": "root_cellar", "portalKind": "trapdoor_cellar", "labelZh": "储粮地窖" }
+    },
+    "shop_market_interior": {
+      "displayNameEn": "Merchant Parlor & Shop",
+      "displayNameZh": "精品商行",
+      "topologyId": "LShapeMultiRoom",
+      "secondaryTopologyId": null,
+      "roofProfileId": "PitchedAFrameTruss",
+      "dimensionsM": { "width": 9.5, "depth": 7.5, "eaveHeight": 3.25, "ridgeHeight": 4.75 },
+      "hearthKind": "noble_fireplace",
+      "lightingMood": "crisp_daylight_parlor",
+      "materials": {
+        "floor": "int_floor_walnut_herringbone",
+        "floorSecondary": "int_floor_oak_wide_planks",
+        "wall": "int_wall_damask_brocade_wallpaper",
+        "wainscot": "int_wainscot_oak_paneled_dado",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_dressed_ashlar_interior",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [1.04, 0.96, 0.92]
+      },
+      "subPortal": { "subZoneId": "storeroom", "portalKind": "secret_door", "labelZh": "后库账房" }
+    },
+    "alchemist_apothecary": {
+      "displayNameEn": "Alchemist Apothecary",
+      "displayNameZh": "炼金药坊",
+      "topologyId": "LShapeMultiRoom",
+      "secondaryTopologyId": null,
+      "roofProfileId": "ExposedBeamDeck",
+      "dimensionsM": { "width": 8.5, "depth": 7.5, "eaveHeight": 3.875, "ridgeHeight": 4.25 },
+      "hearthKind": "alchemical_brazier",
+      "lightingMood": "alchemy_sunbeam_moody",
+      "materials": {
+        "floor": "int_floor_slate_soot_flagstone",
+        "wall": "int_wall_rough_stone_masonry",
+        "wainscot": "int_wainscot_stone_sockle_base",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_rough_stone_masonry",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [0.95, 0.97, 0.94]
+      },
+      "subPortal": { "subZoneId": "alchemy_vault", "portalKind": "trapdoor_cellar", "labelZh": "秘药地库" }
+    },
+    "tavern_inn": {
+      "displayNameEn": "Hearth Tavern & Inn",
+      "displayNameZh": "炉火酒馆",
+      "topologyId": "SunkenHearthPit",
+      "secondaryTopologyId": "LoftMezzanine",
+      "roofProfileId": "ExposedBeamDeck",
+      "dimensionsM": { "width": 12.5, "depth": 10.0, "eaveHeight": 5.25, "ridgeHeight": 5.75 },
+      "hearthKind": "tavern_hearth",
+      "lightingMood": "warm_hearth_cool_window",
+      "materials": {
+        "floor": "int_floor_oak_wide_planks",
+        "floorSecondary": "int_floor_slate_soot_flagstone",
+        "wall": "int_wall_aged_lime_plaster",
+        "wainscot": "int_wainscot_oak_paneled_dado",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_smoked_hearth_brick",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [1.02, 0.98, 0.91]
+      },
+      "subPortal": { "subZoneId": "wine_cellar", "portalKind": "trapdoor_cellar", "labelZh": "深层酒窖" }
+    },
+    "blacksmith_forge": {
+      "displayNameEn": "Ironvein Blacksmith Forge",
+      "displayNameZh": "铁脉锻造坊",
+      "topologyId": "LShapeMultiRoom",
+      "secondaryTopologyId": null,
+      "roofProfileId": "RibbedStoneBarrelVault",
+      "dimensionsM": { "width": 10.5, "depth": 8.5, "eaveHeight": 3.5, "ridgeHeight": 4.75 },
+      "hearthKind": "blacksmith_forge",
+      "lightingMood": "forge_ember_vault",
+      "materials": {
+        "floor": "int_floor_slate_soot_flagstone",
+        "wall": "int_wall_rough_stone_masonry",
+        "wainscot": "int_wainscot_stone_sockle_base",
+        "trim": "int_forge_riveted_cast_iron",
+        "ceiling": "int_ceiling_ribbed_stone_vault",
+        "beam": "int_wall_dressed_ashlar_interior",
+        "hearth": "int_hearth_firebrick_soot_arch",
+        "hearthTrim": "int_forge_riveted_cast_iron",
+        "glass": "int_window_leaded_diamond_glass",
+        "wallTint": [0.90, 0.89, 0.88]
+      },
+      "subPortal": { "subZoneId": "smelt_cellar", "portalKind": "iron_gate", "labelZh": "矿石熔炼室" }
+    },
+    "kitchen_bakery": {
+      "displayNameEn": "Kitchen & Brick Bakery",
+      "displayNameZh": "砖窑烘焙坊",
+      "topologyId": "LShapeMultiRoom",
+      "secondaryTopologyId": null,
+      "roofProfileId": "ExposedBeamDeck",
+      "dimensionsM": { "width": 8.5, "depth": 7.0, "eaveHeight": 3.625, "ridgeHeight": 4.0 },
+      "hearthKind": "bread_oven",
+      "lightingMood": "warm_hearth_cool_window",
+      "materials": {
+        "floor": "int_floor_terracotta_kitchen_tile",
+        "wall": "int_wall_aged_lime_plaster",
+        "wainscot": "int_wainscot_stone_sockle_base",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_smoked_hearth_brick",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "wallTint": [1.04, 0.99, 0.92]
+      },
+      "subPortal": { "subZoneId": "cold_larder", "portalKind": "trapdoor_cellar", "labelZh": "冰窖储藏室" }
+    },
+    "library_study": {
+      "displayNameEn": "Double-Tier Library Study",
+      "displayNameZh": "双层书阁",
+      "topologyId": "LoftMezzanine",
+      "secondaryTopologyId": null,
+      "roofProfileId": "CofferedNobleCeiling",
+      "dimensionsM": { "width": 10.0, "depth": 9.0, "eaveHeight": 5.5, "ridgeHeight": 5.75 },
+      "hearthKind": "noble_fireplace",
+      "lightingMood": "crisp_daylight_parlor",
+      "materials": {
+        "floor": "int_floor_walnut_herringbone",
+        "wall": "int_wall_damask_brocade_wallpaper",
+        "wainscot": "int_wainscot_oak_paneled_dado",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_plaster_between_joists",
+        "beam": "int_trim_carved_molding_walnut",
+        "hearth": "int_wall_dressed_ashlar_interior",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [0.76, 0.94, 0.80]
+      },
+      "subPortal": { "subZoneId": "restricted_archive", "portalKind": "secret_door", "labelZh": "禁书密室" }
+    },
+    "guild_hall": {
+      "displayNameEn": "Adventurer Guild Hall",
+      "displayNameZh": "公会主厅",
+      "topologyId": "TShapeAlcoveHall",
+      "secondaryTopologyId": "LoftMezzanine",
+      "roofProfileId": "PitchedAFrameTruss",
+      "dimensionsM": { "width": 14.5, "depth": 11.5, "eaveHeight": 4.75, "ridgeHeight": 6.25 },
+      "hearthKind": "tavern_hearth",
+      "lightingMood": "warm_hearth_cool_window",
+      "materials": {
+        "floor": "int_floor_oak_wide_planks",
+        "wall": "int_wall_dressed_ashlar_interior",
+        "wainscot": "int_wainscot_oak_paneled_dado",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_smoked_hearth_brick",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [1.0, 0.98, 0.94]
+      },
+      "subPortal": { "subZoneId": "guild_vault", "portalKind": "iron_gate", "labelZh": "公会金库" }
+    },
+    "noble_hall": {
+      "displayNameEn": "Noble Manor Reception Hall",
+      "displayNameZh": "贵族会客厅",
+      "topologyId": "TShapeAlcoveHall",
+      "secondaryTopologyId": "SunkenHearthPit",
+      "roofProfileId": "CofferedNobleCeiling",
+      "dimensionsM": { "width": 13.5, "depth": 10.5, "eaveHeight": 5.0, "ridgeHeight": 5.25 },
+      "hearthKind": "noble_fireplace",
+      "lightingMood": "crisp_daylight_parlor",
+      "materials": {
+        "floor": "int_floor_marble_diamond_inlay",
+        "floorSecondary": "int_floor_walnut_herringbone",
+        "wall": "int_wall_damask_brocade_wallpaper",
+        "wainscot": "int_wainscot_oak_paneled_dado",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_plaster_between_joists",
+        "beam": "int_trim_carved_molding_walnut",
+        "hearth": "int_wall_dressed_ashlar_interior",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [1.05, 0.92, 0.90]
+      },
+      "subPortal": { "subZoneId": "east_wing", "portalKind": "wing_double_door", "labelZh": "东翼宅邸" }
+    },
+    "temple_shrine": {
+      "displayNameEn": "Octagonal Vaulted Sanctum",
+      "displayNameZh": "八角穹顶圣殿",
+      "topologyId": "OctagonalVaultedHall",
+      "secondaryTopologyId": null,
+      "roofProfileId": "OculusSkylightDome",
+      "dimensionsM": { "width": 12.5, "depth": 12.5, "eaveHeight": 5.0, "ridgeHeight": 7.25 },
+      "hearthKind": "none",
+      "lightingMood": "sacred_oculus_shaft",
+      "materials": {
+        "floor": "int_floor_marble_diamond_inlay",
+        "wall": "int_wall_dressed_ashlar_interior",
+        "wainscot": "int_wainscot_stone_sockle_base",
+        "trim": "int_wall_dressed_ashlar_interior",
+        "ceiling": "int_ceiling_ribbed_stone_vault",
+        "beam": "int_wall_dressed_ashlar_interior",
+        "hearth": "int_wall_dressed_ashlar_interior",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [1.02, 1.0, 0.96]
+      },
+      "subPortal": { "subZoneId": "reliquary_crypt", "portalKind": "trapdoor_cellar", "labelZh": "圣骨墓室" }
+    },
+    "guardhouse_barracks": {
+      "displayNameEn": "Guardhouse & Barracks",
+      "displayNameZh": "卫兵值班营房",
+      "topologyId": "LShapeMultiRoom",
+      "secondaryTopologyId": null,
+      "roofProfileId": "ExposedBeamDeck",
+      "dimensionsM": { "width": 10.5, "depth": 8.0, "eaveHeight": 3.75, "ridgeHeight": 4.0 },
+      "hearthKind": "tavern_hearth",
+      "lightingMood": "cellar_lantern_dim",
+      "materials": {
+        "floor": "int_floor_slate_soot_flagstone",
+        "floorSecondary": "int_floor_pine_rustic_boards",
+        "wall": "int_wall_rough_stone_masonry",
+        "wainscot": "int_wainscot_stone_sockle_base",
+        "trim": "int_timber_structural_beam_oak",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_smoked_hearth_brick",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "wallTint": [0.94, 0.95, 0.97]
+      },
+      "subPortal": { "subZoneId": "holding_cells", "portalKind": "iron_gate", "labelZh": "地下牢房" }
+    },
+    "warehouse_cellar": {
+      "displayNameEn": "Vaulted Warehouse Cellar",
+      "displayNameZh": "拱顶货栈地窖",
+      "topologyId": "LShapeMultiRoom",
+      "secondaryTopologyId": null,
+      "roofProfileId": "RibbedStoneBarrelVault",
+      "dimensionsM": { "width": 11.5, "depth": 8.5, "eaveHeight": 3.25, "ridgeHeight": 4.25 },
+      "hearthKind": "none",
+      "lightingMood": "cellar_lantern_dim",
+      "materials": {
+        "floor": "int_floor_slate_soot_flagstone",
+        "wall": "int_wall_rough_stone_masonry",
+        "wainscot": "int_wainscot_stone_sockle_base",
+        "trim": "int_timber_structural_beam_oak",
+        "ceiling": "int_ceiling_ribbed_stone_vault",
+        "beam": "int_wall_dressed_ashlar_interior",
+        "hearth": "int_wall_rough_stone_masonry",
+        "glass": "int_window_leaded_diamond_glass",
+        "wallTint": [0.91, 0.91, 0.92]
+      },
+      "subPortal": { "subZoneId": "smuggler_tunnel", "portalKind": "secret_door", "labelZh": "走私密道" }
+    },
+    "bathhouse_courtyard": {
+      "displayNameEn": "Thermal Bathhouse Hall",
+      "displayNameZh": "热泉浴堂",
+      "topologyId": "SunkenHearthPit",
+      "secondaryTopologyId": null,
+      "roofProfileId": "OculusSkylightDome",
+      "dimensionsM": { "width": 13.0, "depth": 11.0, "eaveHeight": 4.75, "ridgeHeight": 6.25 },
+      "hearthKind": "bath_steam_basin",
+      "lightingMood": "sacred_oculus_shaft",
+      "materials": {
+        "floor": "int_floor_marble_diamond_inlay",
+        "floorSecondary": "int_bath_glazed_mosaic_tile",
+        "wall": "int_wall_dressed_ashlar_interior",
+        "wainscot": "int_bath_glazed_mosaic_tile",
+        "trim": "int_wall_dressed_ashlar_interior",
+        "ceiling": "int_ceiling_ribbed_stone_vault",
+        "beam": "int_wall_dressed_ashlar_interior",
+        "hearth": "int_bath_glazed_mosaic_tile",
+        "glass": "int_window_leaded_diamond_glass",
+        "wallTint": [0.96, 1.01, 1.03]
+      },
+      "subPortal": { "subZoneId": "boiler_room", "portalKind": "iron_gate", "labelZh": "地热锅炉室" }
+    },
+    "harbor_customs_dock": {
+      "displayNameEn": "Harbor Customs House",
+      "displayNameZh": "港务海关厅",
+      "topologyId": "CompactSingle",
+      "secondaryTopologyId": "LoftMezzanine",
+      "roofProfileId": "PitchedAFrameTruss",
+      "dimensionsM": { "width": 9.5, "depth": 7.5, "eaveHeight": 3.5, "ridgeHeight": 4.75 },
+      "hearthKind": "tavern_hearth",
+      "lightingMood": "crisp_daylight_parlor",
+      "materials": {
+        "floor": "int_floor_oak_wide_planks",
+        "wall": "int_wall_cedar_vertical_boarding",
+        "wainscot": "int_wainscot_oak_paneled_dado",
+        "trim": "int_trim_carved_molding_walnut",
+        "ceiling": "int_ceiling_dark_plank_deck",
+        "beam": "int_timber_structural_beam_oak",
+        "hearth": "int_wall_smoked_hearth_brick",
+        "hearthTrim": "int_hearth_firebrick_soot_arch",
+        "glass": "int_window_leaded_diamond_glass",
+        "rug": "int_textile_woven_rug_tapestry",
+        "wallTint": [1.0, 0.98, 0.94]
+      },
+      "subPortal": { "subZoneId": "bonded_store", "portalKind": "wing_double_door", "labelZh": "保税货仓" }
+    }
+  }
+}

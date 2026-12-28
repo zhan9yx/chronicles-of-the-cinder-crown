@@ -315,6 +315,7 @@ constexpr uint32_t FLAG_SURFACE_ARRAY_V1_TERRAIN = 1u << 1;
 constexpr uint32_t FLAG_CAST_SHADOW              = 1u << 2;
 constexpr uint32_t FLAG_DOUBLE_SIDED             = 1u << 3;
 constexpr uint32_t FLAG_SURFACE_ARRAY_V1_CAPITAL = 1u << 4;
+constexpr uint32_t FLAG_INTERIOR_ARRAY_V1        = 1u << 5;
 
 constexpr uint32_t AOV_BEAUTY    = 1u << 0;
 constexpr uint32_t AOV_ALBEDO    = 1u << 1;
@@ -669,6 +670,109 @@ struct ShadowCascade {
     }
 };
 
+struct SpotShadowMap {
+    static constexpr int size = 512;
+    vector<float> depth;
+    V pos, dir, rightV, upV;
+    float focal = 256.0f;
+    float nearZ = 0.20f;
+    float maxRange = 12.0f;
+    int light_index = -1;
+
+    SpotShadowMap(const LocalLight& l, int idx) : pos(l.pos), dir(l.dir.unit()), maxRange(l.range), light_index(idx) {
+        V ref_up = (fabsf(dir.y) > 0.94f) ? V{0, 0, 1} : V{0, 1, 0};
+        rightV = dir.cross(ref_up).unit();
+        upV = rightV.cross(dir).unit();
+        float cos_a = clamp(l.spot_cos_outer, 0.08f, 0.995f);
+        float tan_a = sqrtf(max(1e-4f, 1.0f - cos_a * cos_a)) / cos_a;
+        focal = (size * 0.5f) / max(tan_a, 0.12f);
+        depth.assign(size_t(size) * size_t(size), maxRange + 2.0f);
+    }
+
+    void rasterTri(const V5Triangle& tri) {
+        V p[3] = {
+            {tri.v[0].p[0], tri.v[0].p[1], tri.v[0].p[2]},
+            {tri.v[1].p[0], tri.v[1].p[1], tri.v[1].p[2]},
+            {tri.v[2].p[0], tri.v[2].p[1], tri.v[2].p[2]},
+        };
+        V clipped[5];
+        int count = 0;
+        for (int i = 0; i < 3; i++) {
+            V a = p[i], b = p[(i + 1) % 3];
+            float da = (a - pos).dot(dir) - nearZ;
+            float db = (b - pos).dot(dir) - nearZ;
+            if (da >= 0.0f) clipped[count++] = a;
+            if ((da >= 0.0f) != (db >= 0.0f)) {
+                float r = da / (da - db);
+                clipped[count++] = mixV(a, b, r);
+            }
+        }
+        for (int ci = 2; ci < count; ci++) {
+            V pts[3] = {clipped[0], clipped[ci - 1], clipped[ci]};
+            V a[3];
+            for (int k = 0; k < 3; k++) {
+                V q = pts[k] - pos;
+                float z = max(nearZ, q.dot(dir));
+                float invz = 1.0f / z;
+                a[k] = {size * 0.5f + focal * invz * q.dot(rightV), size * 0.5f - focal * invz * q.dot(upV), invz};
+            }
+            V l = a[1] - a[0], m = a[2] - a[0];
+            float det = l.x * m.y - l.y * m.x;
+            if (fabsf(det) < 1e-6f) continue;
+            float inv_det = 1.0f / det;
+            int x0 = max(0, int(ceilf(min({a[0].x, a[1].x, a[2].x}) - 0.5f)));
+            int x1 = min(size - 1, int(floorf(max({a[0].x, a[1].x, a[2].x}) - 0.5f)));
+            if (x1 < x0) continue;
+            int y0 = max(0, int(ceilf(min({a[0].y, a[1].y, a[2].y}) - 0.5f)));
+            int y1 = min(size - 1, int(floorf(max({a[0].y, a[1].y, a[2].y}) - 0.5f)));
+            for (int y = y0; y <= y1; y++) {
+                int row = y * size;
+                float dy = float(y) + 0.5f - a[0].y;
+                for (int x = x0; x <= x1; x++) {
+                    float dx = float(x) + 0.5f - a[0].x;
+                    float b = (dx * m.y - dy * m.x) * inv_det;
+                    float c = (dy * l.x - dx * l.y) * inv_det;
+                    float t = 1.0f - b - c;
+                    if (b < -1e-5f || c < -1e-5f || t < -1e-5f) continue;
+                    float invz = t * a[0].z + b * a[1].z + c * a[2].z;
+                    float z = 1.0f / max(invz, 1e-6f);
+                    if (z < depth[row + x]) depth[row + x] = z;
+                }
+            }
+        }
+    }
+
+    float visibility(V p, V geom_n, float bias_m = 0.08f) const {
+        V q = (p + geom_n * 0.045f) - pos;
+        float z = q.dot(dir);
+        if (z <= nearZ || z >= maxRange) return 1.0f;
+        float invz = 1.0f / z;
+        float sx = size * 0.5f + focal * invz * q.dot(rightV);
+        float sy = size * 0.5f - focal * invz * q.dot(upV);
+        if (sx < 1.5f || sx >= float(size - 2) || sy < 1.5f || sy >= float(size - 2)) return 1.0f;
+        int cx = int(sx), cy = int(sy);
+        float acc = 0.0f;
+        for (int dy = -1; dy <= 1; dy++) {
+            int row = (cy + dy) * size;
+            for (int dx = -1; dx <= 1; dx++) {
+                acc += (z - bias_m <= depth[row + cx + dx]) ? 1.0f : 0.0f;
+            }
+        }
+        return acc * (1.0f / 9.0f);
+    }
+
+    float visibilityPoint(V p) const {
+        V q = p - pos;
+        float z = q.dot(dir);
+        if (z <= nearZ || z >= maxRange) return 0.0f;
+        float invz = 1.0f / z;
+        float sx = size * 0.5f + focal * invz * q.dot(rightV);
+        float sy = size * 0.5f - focal * invz * q.dot(upV);
+        if (sx < 1.0f || sx >= float(size - 1) || sy < 1.0f || sy >= float(size - 1)) return 0.0f;
+        return (z - 0.10f <= depth[int(sy) * size + int(sx)]) ? 1.0f : 0.0f;
+    }
+};
+
 inline bool isRoadAlignedZone(int z) {
     return z == ZONE_CARRIAGEWAY || z == ZONE_GUTTER || z == ZONE_CURB || z == ZONE_SIDEWALK
         || z == ZONE_FRONTAGE || z == ZONE_QUAY || z == ZONE_TRAIL || z == ZONE_SHOULDER
@@ -928,6 +1032,86 @@ struct SurfaceEval {
     float emission = 0.0f;
     int kit_id = -1;
 };
+
+// Evaluates dedicated isolated 24-layer micro-voxel interior PBR surface matching `seed_interior_surface.gdshader`.
+void evaluateInteriorArrayV1(
+    const TexPack& interior_pack,
+    const Config& cfg,
+    V dp_dx, V dp_dy,
+    V wn,
+    V2 uv_metric,
+    V2 duv_dx, V2 duv_dy,
+    int layer_idx_in,
+    int role_id,
+    float tile_m_in,
+    V4 col4_lin,
+    float glass_emission_in,
+    SurfaceEval& out
+) {
+    float tile_m = (tile_m_in >= 0.5f && tile_m_in <= 16.0f) ? tile_m_in : 4.0f;
+    float inv_tile = 1.0f / tile_m;
+    int max_layer = max(0, int(interior_pack.layer_count) - 1);
+    int layer = clamp(layer_idx_in, 0, max_layer);
+
+    V2 uv_scaled = uv_metric * inv_tile;
+    V2 ddx = duv_dx * inv_tile;
+    V2 ddy = duv_dy * inv_tile;
+
+    V alb{0.55f, 0.55f, 0.55f};
+    V tn{0.0f, 0.0f, 1.0f};
+    V4 ormh{1.0f, 0.70f, 0.25f, 0.50f};
+    interior_pack.sampleGrad(layer, uv_scaled, ddx, ddy, alb, tn, ormh);
+
+    V T, B;
+    V fallback_t = (fabsf(wn.y) > 0.72f) ? V{1.0f, 0.0f, 0.0f} : ((fabsf(wn.x) >= fabsf(wn.z)) ? V{0.0f, 0.0f, 1.0f} : V{1.0f, 0.0f, 0.0f});
+    computeTangentBasis(dp_dx, dp_dy, ddx, ddy, wn, fallback_t, T, B);
+    V world_n = applyTangentNormal(wn, T, B, tn, max(cfg.normal_strength, 1.15f));
+
+    // Authored linear vertex tint (RGB) + baked architectural corner/floor/beam contact AO (A)
+    float tsum = col4_lin.x + col4_lin.y + col4_lin.z;
+    V lin_tint = (tsum > 0.01f)
+        ? V{clamp(col4_lin.x, 0.15f, 1.85f), clamp(col4_lin.y, 0.15f, 1.85f), clamp(col4_lin.z, 0.15f, 1.85f)}
+        : V{1.0f, 1.0f, 1.0f};
+    alb = alb * lin_tint;
+
+    float corner_ao = mixF(1.0f, clamp(col4_lin.w, 0.28f, 1.0f), 0.90f);
+    float crevice_ao = mixF(1.0f, clamp(ormh.x, 0.28f, 1.0f), 0.76f);
+    float mortar_ground = mixF(1.0f, 0.80f, (1.0f - sat(ormh.x)) * 0.62f);
+    alb = alb * mortar_ground;
+
+    float rough = clamp(ormh.y, 0.12f, 0.95f);
+    float metal = 0.0f;
+    float spec = clamp(0.38f + ormh.z * 0.36f, 0.30f, 0.88f);
+    float emission = 0.0f;
+
+    // Layer 20 = forged riveted cast iron
+    if (layer == 20) {
+        metal = clamp(0.45f + ormh.z * 0.42f, 0.35f, 0.85f);
+        spec = 0.74f;
+    }
+    // Role 8 or Layer 23 = leaded diamond quarry glass with translucent bright skylight panes
+    if (role_id == 8 || layer == 23) {
+        float pane_mask = 1.0f - smoothstepF(0.16f, 0.38f, ormh.w);
+        V sky_tint = srgbToLinearV({0.78f, 0.90f, 1.0f});
+        alb = mixV(alb, sky_tint, pane_mask * 0.55f);
+        emission = max(glass_emission_in, 1.35f) * pane_mask;
+        rough = mixF(rough, 0.16f, pane_mask);
+        spec = mixF(spec, 0.88f, pane_mask);
+        metal = mixF(0.35f, 0.0f, pane_mask);
+    }
+
+    out.albedo = {clamp(alb.x, 0.004f, 0.96f), clamp(alb.y, 0.004f, 0.96f), clamp(alb.z, 0.004f, 0.96f)};
+    out.world_normal = world_n;
+    out.roughness = rough;
+    out.metallic = metal;
+    out.specular = spec;
+    out.ao = clamp(corner_ao * crevice_ao, 0.22f, 1.0f);
+    out.ao_light_affect = 0.34f;
+    out.clearcoat = (layer == 2 || layer == 4 || layer == 21) ? 0.18f : 0.0f;
+    out.clearcoat_rough = 0.20f;
+    out.emission = emission;
+    out.kit_id = layer;
+}
 
 // Evaluates unified V2 24-layer surface material matching `seed_surface_array.gdshaderinc`
 void evaluateSurfaceArrayV2(
@@ -1781,11 +1965,20 @@ bool writeRawRgb(const string& path, const vector<uint8_t>& buf) {
     return ok;
 }
 
-int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
+int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, const char* interiorTexPackPath = nullptr) {
     TexPack pack;
     if (!pack.load(texPackPath)) {
         cerr << "V5-04: failed to load surface kit texture pack: " << texPackPath << "\n";
         return 10;
+    }
+    TexPack interior_pack;
+    bool has_interior_pack = false;
+    if (interiorTexPackPath && interiorTexPackPath[0] != '\0') {
+        if (!interior_pack.load(interiorTexPackPath)) {
+            cerr << "WP-INT-1: failed to load interior kit texture pack: " << interiorTexPackPath << "\n";
+            return 17;
+        }
+        has_interior_pack = true;
     }
 
     Config cfg;
@@ -1858,6 +2051,14 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
             }
         }
     }
+    vector<SpotShadowMap> spot_maps;
+    if (has_interior_pack && (cfg.aov_mask & AOV_BEAUTY)) {
+        for (size_t li = 0; li < cfg.lights.size() && spot_maps.size() < 4; li++) {
+            if (cfg.lights[li].type == 1 && cfg.lights[li].energy > 0.05f && !cfg.lights[li].negative) {
+                spot_maps.emplace_back(cfg.lights[li], int(li));
+            }
+        }
+    }
 
     size_t num_pix = size_t(cfg.W) * size_t(cfg.H);
     vector<VisPixel> vis(num_pix);
@@ -1891,6 +2092,19 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                         const V5Triangle& t = io_buf[i];
                         if (t.category != 8 && (t.mat_flags & FLAG_CAST_SHADOW)) {
                             rasterShadowTri(t, map);
+                        }
+                    }
+                });
+            }
+        }
+        if (!spot_maps.empty()) {
+            for (size_t si = 0; si < spot_maps.size(); si++) {
+                shadow_workers.emplace_back([&, si]() {
+                    SpotShadowMap& sm = spot_maps[si];
+                    for (size_t i = 0; i < nread; i++) {
+                        const V5Triangle& t = io_buf[i];
+                        if (t.category != 8 && (t.mat_flags & FLAG_CAST_SHADOW)) {
+                            sm.rasterTri(t);
                         }
                     }
                 });
@@ -2071,7 +2285,19 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                 SurfaceEval surf;
                 surf.emission = tri.emission;
 
-                if (tri.mat_flags & FLAG_SURFACE_ARRAY_V2) {
+                if ((tri.mat_flags & FLAG_INTERIOR_ARRAY_V1) && has_interior_pack) {
+                    V2 uv_m, duv_dx, duv_dy;
+                    interpDeriv1(v0.uv[0], v1.uv[0], v2.uv[0], uv_m.x, duv_dx.x, duv_dy.x);
+                    interpDeriv1(v0.uv[1], v1.uv[1], v2.uv[1], uv_m.y, duv_dx.y, duv_dy.y);
+                    int layer_i = (tri.flat_kit_pri >= 0) ? tri.flat_kit_pri : int(floorf(interp1(v0.uv2[0], v1.uv2[0], v2.uv2[0]) + 0.5f));
+                    int role_i = (tri.flat_zone_id >= 0) ? tri.flat_zone_id : int(floorf(interp1(v0.uv2[1], v1.uv2[1], v2.uv2[1]) + 0.5f));
+                    float tile_m_i = (tri.flat_grade_id >= 50 && tri.flat_grade_id <= 1600) ? (float(tri.flat_grade_id) * 0.01f) : 4.0f;
+                    evaluateInteriorArrayV1(
+                        interior_pack, cfg, dp_dx, dp_dy, wn,
+                        uv_m, duv_dx, duv_dy, layer_i, role_i, tile_m_i,
+                        col4, tri.emission, surf
+                    );
+                } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V2) {
                     V2 road_sd, drsd_dx, drsd_dy;
                     interpDeriv1(v0.c2[0], v1.c2[0], v2.c2[0], road_sd.x, drsd_dx.x, drsd_dy.x);
                     interpDeriv1(v0.c2[1], v1.c2[1], v2.c2[1], road_sd.y, drsd_dx.y, drsd_dy.y);
@@ -2331,8 +2557,9 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                         surf.clearcoat, surf.clearcoat_rough
                     );
 
-                    // Bounded local fixture lights (omni + spot) calibrated to Godot 4 OmniLight3D falloff
-                    for (const auto& l : cfg.lights) {
+                    // Bounded local fixture lights (omni + spot) calibrated to Godot 4 OmniLight3D/SpotLight3D falloff
+                    for (size_t li = 0; li < cfg.lights.size(); li++) {
+                        const auto& l = cfg.lights[li];
                         V to_l = l.pos - world_pos;
                         float d2 = to_l.len2();
                         if (d2 >= l.range * l.range) continue;
@@ -2341,23 +2568,32 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                         float dist_att = powf(sat(1.0f - d / max(l.range, 1e-4f)), max(0.25f, l.attenuation));
                         float inv_sq = 1.0f / (1.0f + 0.11f * d2);
                         float spot_att = 1.0f;
+                        float spot_vis = 1.0f;
                         if (l.type == 1) {
                             float cos_a = (Ldir * (-1.0f)).dot(l.dir);
                             if (cos_a <= l.spot_cos_outer) continue;
                             float cos_inner = mixF(1.0f, l.spot_cos_outer, 0.65f);
                             spot_att = powf(sat((cos_a - l.spot_cos_outer) / max(1e-4f, cos_inner - l.spot_cos_outer)), max(0.25f, l.spot_attenuation));
+                            for (const auto& sm : spot_maps) {
+                                if (sm.light_index == int(li)) {
+                                    spot_vis = sm.visibility(world_pos, geom_n, 0.09f);
+                                    break;
+                                }
+                            }
+                            if (spot_vis <= 0.001f) continue;
                         }
                         float sign_e = l.negative ? -1.0f : 1.0f;
-                        V l_rad = l.color * (l.energy * sign_e * dist_att * inv_sq * spot_att * kPi * 1.15f * direct_ao);
+                        V l_rad = l.color * (l.energy * sign_e * dist_att * inv_sq * spot_att * spot_vis * kPi * 1.15f * direct_ao);
                         V contrib = evalGgxDirect(
                             N, Vdir, Ldir, l_rad,
                             surf.albedo, surf.roughness, surf.metallic, surf.specular,
                             surf.clearcoat, surf.clearcoat_rough
                         );
                         direct_col = direct_col + contrib;
-                        if (cfg.is_night && sign_e > 0.0f) {
-                            // Subtle localized indirect warm amber bounce around active night lanterns
-                            V bounce = l_rad * surf.albedo * (0.06f * kInvPi * combined_ao);
+                        if ((cfg.is_night || has_interior_pack) && sign_e > 0.0f) {
+                            // Localized indirect bounce around hearth/lantern/window light pools
+                            float bounce_k = (l.type == 1) ? (0.045f * spot_vis) : 0.055f;
+                            V bounce = l_rad * surf.albedo * (bounce_k * kInvPi * combined_ao);
                             direct_col = direct_col + bounce;
                         }
                     }
@@ -2384,6 +2620,36 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix) {
                     }
 
                     V hdr = direct_col + amb_diff + amb_spec + surf.albedo * surf.emission;
+
+                    // Teardown-style volumetric sunbeam cone in-scattering along shadowed window SpotLight3D beams
+                    if (!spot_maps.empty()) {
+                        float ray_len = min((world_pos - cfg.eye).len(), 14.0f);
+                        if (ray_len > 0.45f) {
+                            constexpr int kVolSteps = 14;
+                            float dt_step = ray_len / float(kVolSteps);
+                            float jitter = fmodf(float(x * 73 + y * 151), 19.0f) / 19.0f;
+                            V vol_acc{0.0f, 0.0f, 0.0f};
+                            for (int s = 0; s < kVolSteps; s++) {
+                                float t_s = (float(s) + jitter) * dt_step;
+                                V sp = cfg.eye + ray_dir * t_s;
+                                for (const auto& sm : spot_maps) {
+                                    const auto& l = cfg.lights[sm.light_index];
+                                    V from_l = sp - l.pos;
+                                    float d2 = from_l.len2();
+                                    if (d2 < 0.16f || d2 >= l.range * l.range) continue;
+                                    float d = sqrtf(d2);
+                                    float cos_a = from_l.dot(l.dir) / d;
+                                    if (cos_a <= l.spot_cos_outer) continue;
+                                    float cone = sat((cos_a - l.spot_cos_outer) / max(1e-4f, 1.0f - l.spot_cos_outer));
+                                    if (sm.visibilityPoint(sp) <= 0.5f) continue;
+                                    float dist_f = sat(1.0f - d / max(l.range, 1.0f));
+                                    float phase = 0.30f + 0.70f * powf(sat(ray_dir.dot(l.dir) * 0.5f + 0.5f), 2.2f);
+                                    vol_acc = vol_acc + l.color * (l.energy * powf(cone, 1.85f) * dist_f * phase * dt_step * 0.0052f);
+                                }
+                            }
+                            hdr = hdr + vol_acc;
+                        }
+                    }
 
                     // Water stylized reflection boost matching category 1
                     if (tri.category == 1) {
@@ -2443,10 +2709,13 @@ int main(int argc, char** argv) {
         return legacy_v1::runLegacy(argv[1]);
     }
     if (argc == 5 && string(argv[1]) == "--v5") {
-        return v5_pbr::runV5(argv[2], argv[3], argv[4]);
+        return v5_pbr::runV5(argv[2], argv[3], argv[4], nullptr);
+    }
+    if (argc == 7 && string(argv[1]) == "--v5" && string(argv[5]) == "--interior-texpack") {
+        return v5_pbr::runV5(argv[2], argv[3], argv[4], argv[6]);
     }
     cerr << "Usage:\n"
          << "  Legacy v1: " << argv[0] << " <v1_triangles.tri>\n"
-         << "  V5-04 PBR: " << argv[0] << " --v5 <v5_triangles.tri> <surface_kits.bin> <out_prefix>\n";
+         << "  V5-04 PBR: " << argv[0] << " --v5 <v5_triangles.tri> <surface_kits.bin> <out_prefix> [--interior-texpack <interior_kits.bin>]\n";
     return 2;
 }

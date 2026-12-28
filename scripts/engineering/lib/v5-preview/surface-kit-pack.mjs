@@ -15,6 +15,8 @@ export const V5_TEXPACK_MAGIC = 'V5TXPK01';
 export const EXPECTED_LAYER_COUNT = 24;
 export const DEFAULT_MANIFEST_REL = 'godot/assets/surface_kits/surface_kit_array_manifest.json';
 export const DEFAULT_BINDING_REL = 'data/asset_standards/surface_binding.v2.json';
+export const DEFAULT_INTERIOR_MANIFEST_REL = 'godot/assets/interior_kits/interior_kit_array_manifest.json';
+export const DEFAULT_INTERIOR_BINDING_REL = 'data/asset_standards/interior_binding.v1.json';
 
 function sha256Buffer(buf) {
   return createHash('sha256').update(buf).digest('hex');
@@ -434,6 +436,168 @@ export function ensureCachedSurfaceKitBinaryPack(repoRoot, outPath, options = {}
   };
   const tmpMeta = `${cachedMetaPath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
   fs.writeFileSync(tmpMeta, `${JSON.stringify(metaPayload, null, 2)}\n`);
+  fs.renameSync(tmpMeta, cachedMetaPath);
+
+  if (path.resolve(cachedBinPath) !== path.resolve(outPath)) {
+    linkOrCopyFileAtomic(cachedBinPath, outPath);
+  }
+  return {
+    summary: pack.summary,
+    texPackInfo: { path: outPath, bytes: bytes.length, sha256: packSha, cacheHit: false },
+  };
+}
+
+/**
+ * Loads and strictly verifies all 24 compiled interior PBR layers + mip pyramids
+ * against `interior_kit_array_manifest.json` and `data/asset_standards/interior_binding.v1.json`.
+ */
+export function loadInteriorKitPack(repoRoot, options = {}) {
+  const manifestPath = path.resolve(repoRoot, options.manifestPath ?? DEFAULT_INTERIOR_MANIFEST_REL);
+  const bindingPath = path.resolve(repoRoot, options.bindingPath ?? DEFAULT_INTERIOR_BINDING_REL);
+  const strict = options.strict !== false;
+
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Interior kit manifest not found: ${manifestPath}`);
+  }
+  if (!fs.existsSync(bindingPath)) {
+    throw new Error(`Interior binding v1 contract not found: ${bindingPath}`);
+  }
+
+  const manifestRaw = fs.readFileSync(manifestPath);
+  const bindingRaw = fs.readFileSync(bindingPath);
+  const manifestSha256 = sha256Buffer(manifestRaw);
+  const bindingSha256 = sha256Buffer(bindingRaw);
+  const manifest = JSON.parse(manifestRaw.toString('utf8'));
+  const binding = JSON.parse(bindingRaw.toString('utf8'));
+
+  if (strict) {
+    if (manifest.schemaVersion !== 1 || binding.schemaVersion !== 1) {
+      throw new Error(`Expected schemaVersion 1 for interior manifest/binding`);
+    }
+    if (manifest.bindingContractId !== 'seed_interior_binding_v1' || binding.contractId !== 'seed_interior_binding_v1') {
+      throw new Error(`Interior contractId mismatch`);
+    }
+    if (!manifest.isolatedArray || !binding.isolatedArray || !manifest.forbidBaseLayerOverwrite || !manifest.forbidFacadeLayerOverwrite) {
+      throw new Error(`Interior isolation flags must be true`);
+    }
+    if (manifest.layerCount !== EXPECTED_LAYER_COUNT || binding.layerCount !== EXPECTED_LAYER_COUNT) {
+      throw new Error(`Expected ${EXPECTED_LAYER_COUNT} interior layers`);
+    }
+  }
+
+  const resolution = Number(manifest.resolution ?? 320);
+  const baseDir = path.dirname(manifestPath);
+  const layers = [];
+  let mipCount = 0;
+  let mipDims = null;
+
+  for (let i = 0; i < EXPECTED_LAYER_COUNT; i += 1) {
+    const mLayer = manifest.layers[i];
+    const bLayer = binding.layers[i];
+    if (strict && (mLayer.layerIndex !== i || bLayer.layerIndex !== i || mLayer.kitId !== bLayer.kitId)) {
+      throw new Error(`Interior layer ${i} mismatch between manifest and binding`);
+    }
+    const albedoRel = mLayer.textures?.albedo?.file ?? manifest.textureArrays?.interior_albedo?.layers?.[i];
+    const normalRel = mLayer.textures?.normal?.file ?? manifest.textureArrays?.interior_normal?.layers?.[i];
+    const ormhRel = mLayer.textures?.ormh?.file ?? manifest.textureArrays?.interior_ormh?.layers?.[i];
+    const albedo = loadChannelMips(baseDir, albedoRel, mLayer.mipFiles?.albedo, resolution, strict ? bLayer.textureHashes?.albedo : '', { isNormal: false, isSrgb: true });
+    const normal = loadChannelMips(baseDir, normalRel, mLayer.mipFiles?.normal, resolution, strict ? bLayer.textureHashes?.normal : '', { isNormal: true, isSrgb: false });
+    const ormh = loadChannelMips(baseDir, ormhRel, mLayer.mipFiles?.ormh, resolution, strict ? bLayer.textureHashes?.ormh : '', { isNormal: false, isSrgb: false });
+
+    if (i === 0) {
+      mipCount = albedo.mips.length;
+      mipDims = albedo.mips.map((m) => [m.width, m.height]);
+    }
+    layers.push({
+      layerIndex: i,
+      kitId: mLayer.kitId,
+      slotKind: mLayer.slotKind,
+      semanticId: mLayer.semanticId,
+      physicalSizeM: mLayer.physicalSizeM ?? [4, 4],
+      albedo,
+      normal,
+      ormh,
+    });
+  }
+
+  return {
+    manifestPath,
+    bindingPath,
+    manifestSha256,
+    bindingSha256,
+    resolution,
+    layerCount: layers.length,
+    mipCount,
+    mipDims,
+    tileSizeM: Number(manifest.footprintM?.[0] ?? 4),
+    layers,
+    summary: {
+      contract_id: 'seed_interior_binding_v1',
+      manifest_sha256: manifestSha256,
+      binding_sha256: bindingSha256,
+      layer_count: layers.length,
+      resolution,
+      mip_count: mipCount,
+      tile_size_m: Number(manifest.footprintM?.[0] ?? 4),
+      strict_verified: strict,
+    },
+  };
+}
+
+/**
+ * Ensures the verified 24-layer `interior_kits.bin` pack exists at `outPath`,
+ * using a persistent content-addressed cache keyed by manifest + binding SHA-256.
+ */
+export function ensureCachedInteriorKitBinaryPack(repoRoot, outPath, options = {}) {
+  const manifestPath = path.resolve(repoRoot, options.manifestPath ?? DEFAULT_INTERIOR_MANIFEST_REL);
+  const bindingPath = path.resolve(repoRoot, options.bindingPath ?? DEFAULT_INTERIOR_BINDING_REL);
+  const strict = options.strict !== false;
+
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Interior kit manifest not found: ${manifestPath}`);
+  }
+  if (!fs.existsSync(bindingPath)) {
+    throw new Error(`Interior binding v1 contract not found: ${bindingPath}`);
+  }
+
+  const manifestSha256 = sha256Buffer(fs.readFileSync(manifestPath));
+  const bindingSha256 = sha256Buffer(fs.readFileSync(bindingPath));
+  const cacheKey = sha256Buffer(
+    Buffer.from(`INTERIOR:${V5_TEXPACK_MAGIC}:${manifestSha256}:${bindingSha256}:${strict ? '1' : '0'}`),
+  ).slice(0, 24);
+  const cacheDir = process.env.SEED_ROUND4_CPU_CACHE_DIR
+    ? path.resolve(process.env.SEED_ROUND4_CPU_CACHE_DIR)
+    : path.join(os.tmpdir(), 'seed_round4_cpu_bin');
+  const cachedBinPath = path.join(cacheDir, `interior_kits_${cacheKey}.bin`);
+  const cachedMetaPath = path.join(cacheDir, `interior_kits_${cacheKey}.meta.json`);
+
+  if (fs.existsSync(cachedBinPath) && fs.existsSync(cachedMetaPath)) {
+    try {
+      const meta = JSON.parse(fs.readFileSync(cachedMetaPath, 'utf8'));
+      const stat = fs.statSync(cachedBinPath);
+      if (meta?.manifestSha256 === manifestSha256 && meta?.bindingSha256 === bindingSha256 && meta?.bytes === stat.size && meta?.summary) {
+        if (path.resolve(cachedBinPath) !== path.resolve(outPath)) {
+          linkOrCopyFileAtomic(cachedBinPath, outPath);
+        }
+        return {
+          summary: meta.summary,
+          texPackInfo: { path: outPath, bytes: meta.bytes, sha256: meta.sha256, cacheHit: true },
+        };
+      }
+    } catch {
+      // Fall through and rebuild
+    }
+  }
+
+  const pack = loadInteriorKitPack(repoRoot, options);
+  const bytes = encodeSurfaceKitBinaryPack(pack);
+  const packSha = sha256Buffer(bytes);
+  fs.mkdirSync(cacheDir, { recursive: true });
+  const tmpBin = `${cachedBinPath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+  fs.writeFileSync(tmpBin, bytes);
+  fs.renameSync(tmpBin, cachedBinPath);
+  const tmpMeta = `${cachedMetaPath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+  fs.writeFileSync(tmpMeta, `${JSON.stringify({ manifestSha256, bindingSha256, bytes: bytes.length, sha256: packSha, summary: pack.summary }, null, 2)}\n`);
   fs.renameSync(tmpMeta, cachedMetaPath);
 
   if (path.resolve(cachedBinPath) !== path.resolve(outPath)) {

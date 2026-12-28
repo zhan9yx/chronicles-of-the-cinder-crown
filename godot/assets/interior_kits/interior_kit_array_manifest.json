@@ -1,0 +1,4036 @@
+{
+  "schemaVersion": 1,
+  "bindingContractId": "seed_interior_binding_v1",
+  "generator": "scripts/export/surface-kit/compile-interior-kits.mjs",
+  "isolatedArray": true,
+  "forbidBaseLayerOverwrite": true,
+  "forbidFacadeLayerOverwrite": true,
+  "resolution": 320,
+  "texelsPerVoxel": 4,
+  "mipCount": 9,
+  "diskMipLevels": 3,
+  "layerCount": 24,
+  "footprintM": [
+    4,
+    4
+  ],
+  "voxelGrid": [
+    80,
+    80
+  ],
+  "voxelSizeM": 0.05,
+  "textureArrays": {
+    "interior_albedo": {
+      "format": "RGBA8",
+      "colorSpace": "srgb",
+      "filter": "nearest_mipmap_anisotropic",
+      "wrap": "repeat",
+      "layers": [
+        "layers/00_int_floor_oak_wide_planks_albedo.png",
+        "layers/01_int_floor_pine_rustic_boards_albedo.png",
+        "layers/02_int_floor_walnut_herringbone_albedo.png",
+        "layers/03_int_floor_slate_soot_flagstone_albedo.png",
+        "layers/04_int_floor_marble_diamond_inlay_albedo.png",
+        "layers/05_int_floor_terracotta_kitchen_tile_albedo.png",
+        "layers/06_int_wall_aged_lime_plaster_albedo.png",
+        "layers/07_int_wall_rough_stone_masonry_albedo.png",
+        "layers/08_int_wall_smoked_hearth_brick_albedo.png",
+        "layers/09_int_wall_dressed_ashlar_interior_albedo.png",
+        "layers/10_int_wall_damask_brocade_wallpaper_albedo.png",
+        "layers/11_int_wall_cedar_vertical_boarding_albedo.png",
+        "layers/12_int_wainscot_oak_paneled_dado_albedo.png",
+        "layers/13_int_wainscot_stone_sockle_base_albedo.png",
+        "layers/14_int_timber_structural_beam_oak_albedo.png",
+        "layers/15_int_trim_carved_molding_walnut_albedo.png",
+        "layers/16_int_ceiling_dark_plank_deck_albedo.png",
+        "layers/17_int_ceiling_plaster_between_joists_albedo.png",
+        "layers/18_int_ceiling_ribbed_stone_vault_albedo.png",
+        "layers/19_int_hearth_firebrick_soot_arch_albedo.png",
+        "layers/20_int_forge_riveted_cast_iron_albedo.png",
+        "layers/21_int_bath_glazed_mosaic_tile_albedo.png",
+        "layers/22_int_textile_woven_rug_tapestry_albedo.png",
+        "layers/23_int_window_leaded_diamond_glass_albedo.png"
+      ]
+    },
+    "interior_normal": {
+      "format": "RGBA8",
+      "colorSpace": "linear",
+      "filter": "nearest_mipmap_anisotropic",
+      "wrap": "repeat",
+      "layers": [
+        "layers/00_int_floor_oak_wide_planks_normal.png",
+        "layers/01_int_floor_pine_rustic_boards_normal.png",
+        "layers/02_int_floor_walnut_herringbone_normal.png",
+        "layers/03_int_floor_slate_soot_flagstone_normal.png",
+        "layers/04_int_floor_marble_diamond_inlay_normal.png",
+        "layers/05_int_floor_terracotta_kitchen_tile_normal.png",
+        "layers/06_int_wall_aged_lime_plaster_normal.png",
+        "layers/07_int_wall_rough_stone_masonry_normal.png",
+        "layers/08_int_wall_smoked_hearth_brick_normal.png",
+        "layers/09_int_wall_dressed_ashlar_interior_normal.png",
+        "layers/10_int_wall_damask_brocade_wallpaper_normal.png",
+        "layers/11_int_wall_cedar_vertical_boarding_normal.png",
+        "layers/12_int_wainscot_oak_paneled_dado_normal.png",
+        "layers/13_int_wainscot_stone_sockle_base_normal.png",
+        "layers/14_int_timber_structural_beam_oak_normal.png",
+        "layers/15_int_trim_carved_molding_walnut_normal.png",
+        "layers/16_int_ceiling_dark_plank_deck_normal.png",
+        "layers/17_int_ceiling_plaster_between_joists_normal.png",
+        "layers/18_int_ceiling_ribbed_stone_vault_normal.png",
+        "layers/19_int_hearth_firebrick_soot_arch_normal.png",
+        "layers/20_int_forge_riveted_cast_iron_normal.png",
+        "layers/21_int_bath_glazed_mosaic_tile_normal.png",
+        "layers/22_int_textile_woven_rug_tapestry_normal.png",
+        "layers/23_int_window_leaded_diamond_glass_normal.png"
+      ]
+    },
+    "interior_ormh": {
+      "format": "RGBA8",
+      "colorSpace": "linear",
+      "filter": "nearest_mipmap_anisotropic",
+      "wrap": "repeat",
+      "channels": {
+        "r": "ao",
+        "g": "roughness",
+        "b": "specular_metal_wear",
+        "a": "relative_height"
+      },
+      "layers": [
+        "layers/00_int_floor_oak_wide_planks_ormh.png",
+        "layers/01_int_floor_pine_rustic_boards_ormh.png",
+        "layers/02_int_floor_walnut_herringbone_ormh.png",
+        "layers/03_int_floor_slate_soot_flagstone_ormh.png",
+        "layers/04_int_floor_marble_diamond_inlay_ormh.png",
+        "layers/05_int_floor_terracotta_kitchen_tile_ormh.png",
+        "layers/06_int_wall_aged_lime_plaster_ormh.png",
+        "layers/07_int_wall_rough_stone_masonry_ormh.png",
+        "layers/08_int_wall_smoked_hearth_brick_ormh.png",
+        "layers/09_int_wall_dressed_ashlar_interior_ormh.png",
+        "layers/10_int_wall_damask_brocade_wallpaper_ormh.png",
+        "layers/11_int_wall_cedar_vertical_boarding_ormh.png",
+        "layers/12_int_wainscot_oak_paneled_dado_ormh.png",
+        "layers/13_int_wainscot_stone_sockle_base_ormh.png",
+        "layers/14_int_timber_structural_beam_oak_ormh.png",
+        "layers/15_int_trim_carved_molding_walnut_ormh.png",
+        "layers/16_int_ceiling_dark_plank_deck_ormh.png",
+        "layers/17_int_ceiling_plaster_between_joists_ormh.png",
+        "layers/18_int_ceiling_ribbed_stone_vault_ormh.png",
+        "layers/19_int_hearth_firebrick_soot_arch_ormh.png",
+        "layers/20_int_forge_riveted_cast_iron_ormh.png",
+        "layers/21_int_bath_glazed_mosaic_tile_ormh.png",
+        "layers/22_int_textile_woven_rug_tapestry_ormh.png",
+        "layers/23_int_window_leaded_diamond_glass_ormh.png"
+      ]
+    }
+  },
+  "layers": [
+    {
+      "schemaVersion": 1,
+      "layerIndex": 0,
+      "id": "int_floor_oak_wide_planks",
+      "kitId": "int_floor_oak_wide_planks",
+      "shaderConst": "SEED_IN_KIT_FLOOR_OAK_WIDE_PLANKS",
+      "slotKind": "flooring",
+      "purpose": "Staggered wide oak floorboards with wood grain, knots, iron nail heads, recessed seams, and waxed sheen",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "floor_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I00",
+        "I00",
+        "I00",
+        "I00"
+      ],
+      "semanticMaterials": [
+        "iron",
+        "timber"
+      ],
+      "detectedMaterials": [
+        "iron",
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber",
+        "iron"
+      ],
+      "roomCustomizerAliases": [
+        "flooring_oak_wide",
+        "oak_planks",
+        "tavern_floor_oak"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1766,
+      "visualMetrics": {
+        "meanLuminance": 0.336,
+        "luminanceStdDev": 0.1041,
+        "normalizedHeightRange": 0.3917,
+        "distinctColorCount": 1766
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 19.52,
+          "maxColorDeltaRgb": 57.84
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 17.02,
+          "maxColorDeltaRgb": 39.41
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/00_int_floor_oak_wide_planks_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "a1f2d5e49405e36282c44ca13eb06115d47a9fb83de9c6bfb89f0b6bf6ed4b3e"
+        },
+        "normal": {
+          "file": "layers/00_int_floor_oak_wide_planks_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "e5c737a8ac56d8a19219e9a3cada4c1226077e8c23af6a4943bc45623a5a1fec"
+        },
+        "ormh": {
+          "file": "layers/00_int_floor_oak_wide_planks_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "0212a8b4057ac3452ec97241652dccb0c184a3733d08555b874636abd7bdc106"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/00_int_floor_oak_wide_planks_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_int_floor_oak_wide_planks_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_int_floor_oak_wide_planks_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/00_int_floor_oak_wide_planks_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_int_floor_oak_wide_planks_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_int_floor_oak_wide_planks_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/00_int_floor_oak_wide_planks_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/00_int_floor_oak_wide_planks_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/00_int_floor_oak_wide_planks_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 1,
+      "id": "int_floor_pine_rustic_boards",
+      "kitId": "int_floor_pine_rustic_boards",
+      "shaderConst": "SEED_IN_KIT_FLOOR_PINE_RUSTIC_BOARDS",
+      "slotKind": "flooring",
+      "purpose": "Lighter rustic narrow pine floorboards with saw marks and worn foot-traffic streaks",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "floor_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I01",
+        "I01",
+        "I01",
+        "I01"
+      ],
+      "semanticMaterials": [
+        "timber"
+      ],
+      "detectedMaterials": [
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber"
+      ],
+      "roomCustomizerAliases": [
+        "flooring_pine_rustic",
+        "pine_boards",
+        "cottage_floor"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 2277,
+      "visualMetrics": {
+        "meanLuminance": 0.4882,
+        "luminanceStdDev": 0.1322,
+        "normalizedHeightRange": 0.3694,
+        "distinctColorCount": 2277
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 30.8,
+          "maxColorDeltaRgb": 88.5
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 24.19,
+          "maxColorDeltaRgb": 61.71
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/01_int_floor_pine_rustic_boards_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "e1a21371db3fa9f5b9f57b431149196f4204c005db621cd49d337f75ff185e97"
+        },
+        "normal": {
+          "file": "layers/01_int_floor_pine_rustic_boards_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "75d37ba83d66a32e642caf90a5dc3b62f5e9a3856058baf606ab0f6803af24f3"
+        },
+        "ormh": {
+          "file": "layers/01_int_floor_pine_rustic_boards_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "703a52ac73e5a4468b4777017ba07a2c48cb6c16161f5136a953c388068a1e28"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/01_int_floor_pine_rustic_boards_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_int_floor_pine_rustic_boards_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_int_floor_pine_rustic_boards_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/01_int_floor_pine_rustic_boards_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_int_floor_pine_rustic_boards_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_int_floor_pine_rustic_boards_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/01_int_floor_pine_rustic_boards_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/01_int_floor_pine_rustic_boards_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/01_int_floor_pine_rustic_boards_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 2,
+      "id": "int_floor_walnut_herringbone",
+      "kitId": "int_floor_walnut_herringbone",
+      "shaderConst": "SEED_IN_KIT_FLOOR_WALNUT_HERRINGBONE",
+      "slotKind": "flooring",
+      "purpose": "Interlocking 45-degree walnut herringbone parquet flooring with satin wax sheen",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "floor_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I02",
+        "I02",
+        "I02",
+        "I02"
+      ],
+      "semanticMaterials": [
+        "timber"
+      ],
+      "detectedMaterials": [
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber"
+      ],
+      "roomCustomizerAliases": [
+        "flooring_walnut_herringbone",
+        "parquet_walnut",
+        "noble_parquet"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1143,
+      "visualMetrics": {
+        "meanLuminance": 0.2493,
+        "luminanceStdDev": 0.0883,
+        "normalizedHeightRange": 0.3105,
+        "distinctColorCount": 1143
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.5625,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 27.55,
+          "maxColorDeltaRgb": 118.84
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.5,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 26.75,
+          "maxColorDeltaRgb": 126.13
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/02_int_floor_walnut_herringbone_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "65e836466525d72d5a2950abbd5af0e61d044b3deb68c5459e8d8c54a97c4fc5"
+        },
+        "normal": {
+          "file": "layers/02_int_floor_walnut_herringbone_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "f8100c11e9d8f403e44d50316a2337fe2f07d29550d2d585b8e09056e6c7a094"
+        },
+        "ormh": {
+          "file": "layers/02_int_floor_walnut_herringbone_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "907721c5371231a792adc0576e805aa509524b063060f54901c61859b770ab9e"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/02_int_floor_walnut_herringbone_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_int_floor_walnut_herringbone_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_int_floor_walnut_herringbone_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/02_int_floor_walnut_herringbone_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_int_floor_walnut_herringbone_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_int_floor_walnut_herringbone_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/02_int_floor_walnut_herringbone_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/02_int_floor_walnut_herringbone_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/02_int_floor_walnut_herringbone_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 3,
+      "id": "int_floor_slate_soot_flagstone",
+      "kitId": "int_floor_slate_soot_flagstone",
+      "shaderConst": "SEED_IN_KIT_FLOOR_SLATE_SOOT_FLAGSTONE",
+      "slotKind": "flooring",
+      "purpose": "Staggered soot-darkened workshop slate flagstones with recessed mortar and forged iron flecks",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "floor_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I03",
+        "I03",
+        "I03",
+        "I03"
+      ],
+      "semanticMaterials": [
+        "forged_metal",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "forged_metal",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone"
+      ],
+      "roomCustomizerAliases": [
+        "flooring_slate_flagstone",
+        "forge_floor",
+        "cellar_flagstone"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 697,
+      "visualMetrics": {
+        "meanLuminance": 0.2419,
+        "luminanceStdDev": 0.0647,
+        "normalizedHeightRange": 0.4108,
+        "distinctColorCount": 697
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.5625,
+          "maxHeightDeltaVoxels": 2,
+          "meanColorDeltaRgb": 13.29,
+          "maxColorDeltaRgb": 137.46
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.0625,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 7.73,
+          "maxColorDeltaRgb": 98.15
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/03_int_floor_slate_soot_flagstone_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "1d6d3a02c8438457934d1615ec17c17d389542f2375d1e56c1396743aad31956"
+        },
+        "normal": {
+          "file": "layers/03_int_floor_slate_soot_flagstone_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "663057d033f4fc8e057719fbf9af1d4cee343232d23efc1ee2044f3c4daee383"
+        },
+        "ormh": {
+          "file": "layers/03_int_floor_slate_soot_flagstone_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "036c03d13f510e8ddf36a270c049e1892e9255c6f95b81a38e6a99357a7865e7"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/03_int_floor_slate_soot_flagstone_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_int_floor_slate_soot_flagstone_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_int_floor_slate_soot_flagstone_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/03_int_floor_slate_soot_flagstone_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_int_floor_slate_soot_flagstone_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_int_floor_slate_soot_flagstone_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/03_int_floor_slate_soot_flagstone_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/03_int_floor_slate_soot_flagstone_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/03_int_floor_slate_soot_flagstone_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 4,
+      "id": "int_floor_marble_diamond_inlay",
+      "kitId": "int_floor_marble_diamond_inlay",
+      "shaderConst": "SEED_IN_KIT_FLOOR_MARBLE_DIAMOND_INLAY",
+      "slotKind": "flooring",
+      "purpose": "Polished warm ivory and slate diamond marble floor tiles with brass inlay strips",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "coordMode": "floor_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I04",
+        "I04",
+        "I04",
+        "I04"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "brass"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "brass"
+      ],
+      "requiredMaterials": [
+        "ashlar",
+        "brass"
+      ],
+      "roomCustomizerAliases": [
+        "flooring_marble_diamond",
+        "temple_marble",
+        "noble_marble"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 933,
+      "visualMetrics": {
+        "meanLuminance": 0.5788,
+        "luminanceStdDev": 0.2009,
+        "normalizedHeightRange": 0.2272,
+        "distinctColorCount": 933
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.1,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 27.67,
+          "maxColorDeltaRgb": 148.24
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.1,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 26.48,
+          "maxColorDeltaRgb": 168.48
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/04_int_floor_marble_diamond_inlay_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "dafdc0065774a6a47b95ed6f195bc3c80f74468b088b5722cc26ef52668fc011"
+        },
+        "normal": {
+          "file": "layers/04_int_floor_marble_diamond_inlay_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "d2da0879acb19aa1cac489cbc83ee690e813c3bd5257b02d55eb6d2cb573bcd0"
+        },
+        "ormh": {
+          "file": "layers/04_int_floor_marble_diamond_inlay_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "4b693305dfdf78baf95716d05ad62171a9d42988b0cba104e5b3aba5866f8d5e"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/04_int_floor_marble_diamond_inlay_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_int_floor_marble_diamond_inlay_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_int_floor_marble_diamond_inlay_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/04_int_floor_marble_diamond_inlay_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_int_floor_marble_diamond_inlay_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_int_floor_marble_diamond_inlay_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/04_int_floor_marble_diamond_inlay_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/04_int_floor_marble_diamond_inlay_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/04_int_floor_marble_diamond_inlay_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 5,
+      "id": "int_floor_terracotta_kitchen_tile",
+      "kitId": "int_floor_terracotta_kitchen_tile",
+      "shaderConst": "SEED_IN_KIT_FLOOR_TERRACOTTA_KITCHEN_TILE",
+      "slotKind": "flooring",
+      "purpose": "Warm red-ochre square terracotta quarry tiles with pale grout and flour-wear patina",
+      "semanticId": 6,
+      "semanticMaterial": "tile",
+      "coordMode": "floor_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I05",
+        "I05",
+        "I05",
+        "I05"
+      ],
+      "semanticMaterials": [
+        "plaster",
+        "tile"
+      ],
+      "detectedMaterials": [
+        "plaster",
+        "tile"
+      ],
+      "requiredMaterials": [
+        "tile",
+        "plaster"
+      ],
+      "roomCustomizerAliases": [
+        "flooring_terracotta_tile",
+        "kitchen_tile",
+        "bakery_floor"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1140,
+      "visualMetrics": {
+        "meanLuminance": 0.4356,
+        "luminanceStdDev": 0.1078,
+        "normalizedHeightRange": 0.3365,
+        "distinctColorCount": 1140
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 9.5,
+          "maxColorDeltaRgb": 29.48
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 10.88,
+          "maxColorDeltaRgb": 33.03
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/05_int_floor_terracotta_kitchen_tile_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "a2d1979b87982deca7b577d7e41864e8af718ec4503ebf73788e6a28b03360db"
+        },
+        "normal": {
+          "file": "layers/05_int_floor_terracotta_kitchen_tile_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "b5bc45ea9901e165fe4ce322575db67f04415f77591a16a4430da2d6fd9fc0d7"
+        },
+        "ormh": {
+          "file": "layers/05_int_floor_terracotta_kitchen_tile_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "9dc74006cde20d291895ab0a384d17a2f2a486dbd549ca64c74fb1730ae72fc0"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/05_int_floor_terracotta_kitchen_tile_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 6,
+      "id": "int_wall_aged_lime_plaster",
+      "kitId": "int_wall_aged_lime_plaster",
+      "shaderConst": "SEED_IN_KIT_WALL_AGED_LIME_PLASTER",
+      "slotKind": "wallpaper",
+      "purpose": "Warm mottled troweled lime plaster with tactile 5cm aging patches and hairline cracks",
+      "semanticId": 4,
+      "semanticMaterial": "plaster",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I06",
+        "I06",
+        "I06",
+        "I06"
+      ],
+      "semanticMaterials": [
+        "plaster"
+      ],
+      "detectedMaterials": [
+        "plaster"
+      ],
+      "requiredMaterials": [
+        "plaster"
+      ],
+      "roomCustomizerAliases": [
+        "wallpaper_lime_plaster",
+        "aged_plaster",
+        "tavern_plaster"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1270,
+      "visualMetrics": {
+        "meanLuminance": 0.6724,
+        "luminanceStdDev": 0.0439,
+        "normalizedHeightRange": 0.2424,
+        "distinctColorCount": 1270
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.45,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 21.4,
+          "maxColorDeltaRgb": 53.61
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.5375,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 19.52,
+          "maxColorDeltaRgb": 57.81
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/06_int_wall_aged_lime_plaster_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "257d145b9eafb0d7a9a0924a03a8faecdfd70ec527242bb3ac2a95317219d71e"
+        },
+        "normal": {
+          "file": "layers/06_int_wall_aged_lime_plaster_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "78a6053eb8f65bfc93cddd499479d07e3a426006064fb17e1fa72ac36a269d81"
+        },
+        "ormh": {
+          "file": "layers/06_int_wall_aged_lime_plaster_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "5bcce35c6ff2d20de40cbe8072f266587753c6b8ad9e1583b1dfdd925a6fadd2"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/06_int_wall_aged_lime_plaster_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_int_wall_aged_lime_plaster_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_int_wall_aged_lime_plaster_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/06_int_wall_aged_lime_plaster_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_int_wall_aged_lime_plaster_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_int_wall_aged_lime_plaster_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/06_int_wall_aged_lime_plaster_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/06_int_wall_aged_lime_plaster_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/06_int_wall_aged_lime_plaster_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 7,
+      "id": "int_wall_rough_stone_masonry",
+      "kitId": "int_wall_rough_stone_masonry",
+      "shaderConst": "SEED_IN_KIT_WALL_ROUGH_STONE_MASONRY",
+      "slotKind": "wallpaper",
+      "purpose": "Irregular hand-hewn interior fieldstone masonry with deep recessed lime mortar",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I07",
+        "I07",
+        "I07",
+        "I07"
+      ],
+      "semanticMaterials": [
+        "plaster",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "plaster",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "plaster"
+      ],
+      "roomCustomizerAliases": [
+        "wallpaper_rough_stone",
+        "alchemy_stone_wall",
+        "cellar_wall"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1261,
+      "visualMetrics": {
+        "meanLuminance": 0.4089,
+        "luminanceStdDev": 0.071,
+        "normalizedHeightRange": 0.4869,
+        "distinctColorCount": 1261
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.2875,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 30.95,
+          "maxColorDeltaRgb": 96.01
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.4375,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 32.98,
+          "maxColorDeltaRgb": 91.85
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/07_int_wall_rough_stone_masonry_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "fa79e542e712d088c929022d50df1fc0dbc0aada7512450938f935d1f863d30a"
+        },
+        "normal": {
+          "file": "layers/07_int_wall_rough_stone_masonry_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "e9fbeb734c6f0630c9120dbc65a687570430c20042460ca55b84fb9c2fe0c21b"
+        },
+        "ormh": {
+          "file": "layers/07_int_wall_rough_stone_masonry_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "ee3422f843facd32bf8a9de5a4d7bfe18f753a2f6babfc18afd8c2944bc07a78"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/07_int_wall_rough_stone_masonry_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_int_wall_rough_stone_masonry_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_int_wall_rough_stone_masonry_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/07_int_wall_rough_stone_masonry_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_int_wall_rough_stone_masonry_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_int_wall_rough_stone_masonry_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/07_int_wall_rough_stone_masonry_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/07_int_wall_rough_stone_masonry_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/07_int_wall_rough_stone_masonry_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 8,
+      "id": "int_wall_smoked_hearth_brick",
+      "kitId": "int_wall_smoked_hearth_brick",
+      "shaderConst": "SEED_IN_KIT_WALL_SMOKED_HEARTH_BRICK",
+      "slotKind": "hearth_masonry",
+      "purpose": "Warm red and kiln-darkened interior brick courses with recessed mortar and chimney soot gradient",
+      "semanticId": 6,
+      "semanticMaterial": "tile",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I08",
+        "I08",
+        "I08",
+        "I08"
+      ],
+      "semanticMaterials": [
+        "plaster",
+        "tile"
+      ],
+      "detectedMaterials": [
+        "plaster",
+        "tile"
+      ],
+      "requiredMaterials": [
+        "tile",
+        "plaster"
+      ],
+      "roomCustomizerAliases": [
+        "wallpaper_hearth_brick",
+        "chimney_brick",
+        "tavern_brick"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1569,
+      "visualMetrics": {
+        "meanLuminance": 0.2931,
+        "luminanceStdDev": 0.1056,
+        "normalizedHeightRange": 0.387,
+        "distinctColorCount": 1569
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 6.23,
+          "maxColorDeltaRgb": 27.22
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 8.71,
+          "maxColorDeltaRgb": 116.88
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/08_int_wall_smoked_hearth_brick_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "187548eabb803ff37b8fef9706ea9e2f76783fdbc1d89c3540194b75353947c9"
+        },
+        "normal": {
+          "file": "layers/08_int_wall_smoked_hearth_brick_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "917ffac766392427022dbf5c823954b231f389721cb77a625e1245f7b5eca667"
+        },
+        "ormh": {
+          "file": "layers/08_int_wall_smoked_hearth_brick_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "b77e26cf0172123eb413f2f04a4a6608b1bffdbc9930d2ed98bc14e0c10d300b"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/08_int_wall_smoked_hearth_brick_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_int_wall_smoked_hearth_brick_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_int_wall_smoked_hearth_brick_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/08_int_wall_smoked_hearth_brick_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_int_wall_smoked_hearth_brick_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_int_wall_smoked_hearth_brick_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/08_int_wall_smoked_hearth_brick_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/08_int_wall_smoked_hearth_brick_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/08_int_wall_smoked_hearth_brick_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 9,
+      "id": "int_wall_dressed_ashlar_interior",
+      "kitId": "int_wall_dressed_ashlar_interior",
+      "shaderConst": "SEED_IN_KIT_WALL_DRESSED_ASHLAR_INTERIOR",
+      "slotKind": "wallpaper",
+      "purpose": "Fine interior dressed warm limestone ashlar courses with chamfered arrises",
+      "semanticId": 3,
+      "semanticMaterial": "ashlar",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I09",
+        "I09",
+        "I09",
+        "I09"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "roomCustomizerAliases": [
+        "wallpaper_dressed_ashlar",
+        "temple_ashlar",
+        "guild_stone"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1535,
+      "visualMetrics": {
+        "meanLuminance": 0.6618,
+        "luminanceStdDev": 0.0971,
+        "normalizedHeightRange": 0.3739,
+        "distinctColorCount": 1535
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 13.57,
+          "maxColorDeltaRgb": 38.21
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 16.58,
+          "maxColorDeltaRgb": 57.84
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/09_int_wall_dressed_ashlar_interior_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "86bf8afe0d7dfa156649dfdb24c58845883fd86f2d5b795d0636cabc3e1692da"
+        },
+        "normal": {
+          "file": "layers/09_int_wall_dressed_ashlar_interior_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "f26e5e842fc8dc900738e6d859fcd1211dcc5d6e1022c67e790a7f30fe393d75"
+        },
+        "ormh": {
+          "file": "layers/09_int_wall_dressed_ashlar_interior_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "dbae22b5eab44d8d6bf86eac66bd3e4c8cb4e2224b72c6502868c5842a25bc75"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/09_int_wall_dressed_ashlar_interior_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 10,
+      "id": "int_wall_damask_brocade_wallpaper",
+      "kitId": "int_wall_damask_brocade_wallpaper",
+      "shaderConst": "SEED_IN_KIT_WALL_DAMASK_BROCADE_WALLPAPER",
+      "slotKind": "wallpaper",
+      "purpose": "Ornate woven damask floral medallion wallpaper with silk-over-matte brocade relief",
+      "semanticId": 12,
+      "semanticMaterial": "fabric",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I10",
+        "I10",
+        "I10",
+        "I10"
+      ],
+      "semanticMaterials": [
+        "fabric",
+        "silk"
+      ],
+      "detectedMaterials": [
+        "fabric",
+        "silk"
+      ],
+      "requiredMaterials": [
+        "fabric",
+        "silk"
+      ],
+      "roomCustomizerAliases": [
+        "wallpaper_crimson_damask",
+        "damask_brocade",
+        "noble_wallpaper"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 690,
+      "visualMetrics": {
+        "meanLuminance": 0.2918,
+        "luminanceStdDev": 0.1636,
+        "normalizedHeightRange": 0.2937,
+        "distinctColorCount": 690
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 12.73,
+          "maxColorDeltaRgb": 43.69
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 16.2,
+          "maxColorDeltaRgb": 41.59
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/10_int_wall_damask_brocade_wallpaper_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "74ef30ff2ffc82c8da86a9684d68356ec834a0953b9e4ad183a33681b62cdd5a"
+        },
+        "normal": {
+          "file": "layers/10_int_wall_damask_brocade_wallpaper_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "b9e6e6bb77a11ed468af883ebf807071e11a9c61b5a73cedecc7df1b5b6884b3"
+        },
+        "ormh": {
+          "file": "layers/10_int_wall_damask_brocade_wallpaper_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "198a45f5eb91effdc822c7376620dbed21076ac58ee111ea1f313c21ad49eac1"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/10_int_wall_damask_brocade_wallpaper_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 11,
+      "id": "int_wall_cedar_vertical_boarding",
+      "kitId": "int_wall_cedar_vertical_boarding",
+      "shaderConst": "SEED_IN_KIT_WALL_CEDAR_VERTICAL_BOARDING",
+      "slotKind": "wallpaper",
+      "purpose": "Vertical tongue-and-groove warm cedar wall boarding with crisp V-grooves and pegs",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I11",
+        "I11",
+        "I11",
+        "I11"
+      ],
+      "semanticMaterials": [
+        "timber"
+      ],
+      "detectedMaterials": [
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber"
+      ],
+      "roomCustomizerAliases": [
+        "wallpaper_cedar_boarding",
+        "harbor_wood_wall",
+        "cedar_planks"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1033,
+      "visualMetrics": {
+        "meanLuminance": 0.3469,
+        "luminanceStdDev": 0.0965,
+        "normalizedHeightRange": 0.3667,
+        "distinctColorCount": 1033
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 12.18,
+          "maxColorDeltaRgb": 34.37
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.73,
+          "maxColorDeltaRgb": 16.91
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/11_int_wall_cedar_vertical_boarding_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "78ce7015b4f9b25b1075f5701270f363a90d024495c01358ac5724ce0e7b154f"
+        },
+        "normal": {
+          "file": "layers/11_int_wall_cedar_vertical_boarding_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "f7c36caaff294780ef0560671d67cee78623e9f2cb09d8733dded6fd376418fe"
+        },
+        "ormh": {
+          "file": "layers/11_int_wall_cedar_vertical_boarding_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "e129c322f9b6319c301080272b807c5c0c96e029da6512fd025a997ddb1fc37d"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/11_int_wall_cedar_vertical_boarding_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 12,
+      "id": "int_wainscot_oak_paneled_dado",
+      "kitId": "int_wainscot_oak_paneled_dado",
+      "shaderConst": "SEED_IN_KIT_WAINSCOT_OAK_PANELED_DADO",
+      "slotKind": "wainscot",
+      "purpose": "Deep carved oak recessed-panel wainscoting with raised stiles and mitered shadow frames",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I12",
+        "I12",
+        "I12",
+        "I12"
+      ],
+      "semanticMaterials": [
+        "timber"
+      ],
+      "detectedMaterials": [
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber"
+      ],
+      "roomCustomizerAliases": [
+        "wainscot_oak_paneled",
+        "oak_dado",
+        "wood_wainscot"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 294,
+      "visualMetrics": {
+        "meanLuminance": 0.2447,
+        "luminanceStdDev": 0.0688,
+        "normalizedHeightRange": 0.341,
+        "distinctColorCount": 294
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.45,
+          "maxColorDeltaRgb": 16.58
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.72,
+          "maxColorDeltaRgb": 17.38
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/12_int_wainscot_oak_paneled_dado_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "d0108dd81335527cc0eec791560c2a551b03bb2fb977d24574b48cbbec0bd826"
+        },
+        "normal": {
+          "file": "layers/12_int_wainscot_oak_paneled_dado_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "45286777961399bd9de726b37464cf3160440e8eb9122bfa47e449a7a77aeedc"
+        },
+        "ormh": {
+          "file": "layers/12_int_wainscot_oak_paneled_dado_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "df2c4fd57a4e2f90f559452a1c31a8f611af1ca7d9c4e838c2cb4bfca4495cd0"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/12_int_wainscot_oak_paneled_dado_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 13,
+      "id": "int_wainscot_stone_sockle_base",
+      "kitId": "int_wainscot_stone_sockle_base",
+      "shaderConst": "SEED_IN_KIT_WAINSCOT_STONE_SOCKLE_BASE",
+      "slotKind": "wainscot",
+      "purpose": "Heavy interior stone dado plinth blocks with drafted margins and rock-faced bosses",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I13",
+        "I13",
+        "I13",
+        "I13"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "ashlar"
+      ],
+      "roomCustomizerAliases": [
+        "wainscot_stone_sockle",
+        "stone_dado",
+        "shop_stone_base"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 465,
+      "visualMetrics": {
+        "meanLuminance": 0.4723,
+        "luminanceStdDev": 0.0905,
+        "normalizedHeightRange": 0.4979,
+        "distinctColorCount": 465
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.075,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 12.26,
+          "maxColorDeltaRgb": 38.13
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 11.97,
+          "maxColorDeltaRgb": 31.21
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/13_int_wainscot_stone_sockle_base_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "24b271d7058165bff8b6828dac0366e0d75275b17b952bcbd3f4b6bb8933e735"
+        },
+        "normal": {
+          "file": "layers/13_int_wainscot_stone_sockle_base_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "8677c3d05c39b682276390d20ebb4b76478097942384595531fcd0a1e249f6dd"
+        },
+        "ormh": {
+          "file": "layers/13_int_wainscot_stone_sockle_base_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "2ddd142ce69b8df854ad368cb53059681b6cf846059775cbd109794ebbf63eaf"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/13_int_wainscot_stone_sockle_base_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_int_wainscot_stone_sockle_base_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_int_wainscot_stone_sockle_base_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/13_int_wainscot_stone_sockle_base_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_int_wainscot_stone_sockle_base_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_int_wainscot_stone_sockle_base_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/13_int_wainscot_stone_sockle_base_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/13_int_wainscot_stone_sockle_base_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/13_int_wainscot_stone_sockle_base_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 14,
+      "id": "int_timber_structural_beam_oak",
+      "kitId": "int_timber_structural_beam_oak",
+      "shaderConst": "SEED_IN_KIT_TIMBER_STRUCTURAL_BEAM_OAK",
+      "slotKind": "trim_molding",
+      "purpose": "Dark smoked adze-hewn structural oak beams and posts with wrought-iron strap collars",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I14",
+        "I14",
+        "I14",
+        "I14"
+      ],
+      "semanticMaterials": [
+        "iron",
+        "timber"
+      ],
+      "detectedMaterials": [
+        "iron",
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber",
+        "iron"
+      ],
+      "roomCustomizerAliases": [
+        "pillar_oak_beam",
+        "structural_beam",
+        "timber_post"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 945,
+      "visualMetrics": {
+        "meanLuminance": 0.2196,
+        "luminanceStdDev": 0.0651,
+        "normalizedHeightRange": 0.4833,
+        "distinctColorCount": 945
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 8.84,
+          "maxColorDeltaRgb": 25.87
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 12.48,
+          "maxColorDeltaRgb": 54.93
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/14_int_timber_structural_beam_oak_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "06d3a2b1125709eed70ec6b228afcbaa1ca8599fe38ef49758d184c9f21c69e0"
+        },
+        "normal": {
+          "file": "layers/14_int_timber_structural_beam_oak_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "3a8cb6debba9f1e4b4b2a84e904ced8d9433c70bd0ea8448e7ed3ce1566e03a1"
+        },
+        "ormh": {
+          "file": "layers/14_int_timber_structural_beam_oak_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "a439824c91882bf91967968ab21356e3458cda08d47f249bd9278163af31dc0d"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/14_int_timber_structural_beam_oak_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_int_timber_structural_beam_oak_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_int_timber_structural_beam_oak_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/14_int_timber_structural_beam_oak_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_int_timber_structural_beam_oak_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_int_timber_structural_beam_oak_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/14_int_timber_structural_beam_oak_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/14_int_timber_structural_beam_oak_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/14_int_timber_structural_beam_oak_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 15,
+      "id": "int_trim_carved_molding_walnut",
+      "kitId": "int_trim_carved_molding_walnut",
+      "shaderConst": "SEED_IN_KIT_TRIM_CARVED_MOLDING_WALNUT",
+      "slotKind": "trim_molding",
+      "purpose": "Carved walnut architectural molding with stepped fillets and dentil band for trim and casings",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I15",
+        "I15",
+        "I15",
+        "I15"
+      ],
+      "semanticMaterials": [
+        "timber"
+      ],
+      "detectedMaterials": [
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber"
+      ],
+      "roomCustomizerAliases": [
+        "trim_carved_walnut",
+        "baseboard_walnut",
+        "cornice_walnut"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 298,
+      "visualMetrics": {
+        "meanLuminance": 0.2222,
+        "luminanceStdDev": 0.053,
+        "normalizedHeightRange": 0.3833,
+        "distinctColorCount": 298
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 4.58,
+          "maxColorDeltaRgb": 13.64
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.09,
+          "maxColorDeltaRgb": 15.52
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/15_int_trim_carved_molding_walnut_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "1477caf22d547a536e064db52309ac372fa96760164cc5be34a00cbe45d507ca"
+        },
+        "normal": {
+          "file": "layers/15_int_trim_carved_molding_walnut_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "96bf147612492d849578a9cc70948369da3c56cde4c80d71ed3490206e516d49"
+        },
+        "ormh": {
+          "file": "layers/15_int_trim_carved_molding_walnut_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "9388e4c70ffbb9a43f1ab60090456923f258d783d02f0791bca3e5d554f3dbf8"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/15_int_trim_carved_molding_walnut_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_int_trim_carved_molding_walnut_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_int_trim_carved_molding_walnut_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/15_int_trim_carved_molding_walnut_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_int_trim_carved_molding_walnut_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_int_trim_carved_molding_walnut_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/15_int_trim_carved_molding_walnut_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/15_int_trim_carved_molding_walnut_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/15_int_trim_carved_molding_walnut_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 16,
+      "id": "int_ceiling_dark_plank_deck",
+      "kitId": "int_ceiling_dark_plank_deck",
+      "shaderConst": "SEED_IN_KIT_CEILING_DARK_PLANK_DECK",
+      "slotKind": "ceiling",
+      "purpose": "Dark smoked ceiling plank decking with deep shadow seams and cross battens",
+      "semanticId": 5,
+      "semanticMaterial": "timber",
+      "coordMode": "ceiling_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I16",
+        "I16",
+        "I16",
+        "I16"
+      ],
+      "semanticMaterials": [
+        "timber"
+      ],
+      "detectedMaterials": [
+        "timber"
+      ],
+      "requiredMaterials": [
+        "timber"
+      ],
+      "roomCustomizerAliases": [
+        "ceiling_dark_plank",
+        "tavern_ceiling",
+        "timber_deck"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 519,
+      "visualMetrics": {
+        "meanLuminance": 0.1882,
+        "luminanceStdDev": 0.0848,
+        "normalizedHeightRange": 0.4167,
+        "distinctColorCount": 519
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 4.79,
+          "maxColorDeltaRgb": 18.22
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 9.1,
+          "maxColorDeltaRgb": 26.8
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/16_int_ceiling_dark_plank_deck_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "15af2be7d378e683bdf657680971ec40e627856cfd439b6778e65f619a9ca966"
+        },
+        "normal": {
+          "file": "layers/16_int_ceiling_dark_plank_deck_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "41982c143f7c26391afa5632506029efd7b9b1bc442848020632283ee37a55b0"
+        },
+        "ormh": {
+          "file": "layers/16_int_ceiling_dark_plank_deck_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "4b5ea91628f2e0362705e4294f1b44e3b1befb0638530458250b2adfb152545e"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/16_int_ceiling_dark_plank_deck_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/16_int_ceiling_dark_plank_deck_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/16_int_ceiling_dark_plank_deck_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/16_int_ceiling_dark_plank_deck_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/16_int_ceiling_dark_plank_deck_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/16_int_ceiling_dark_plank_deck_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/16_int_ceiling_dark_plank_deck_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/16_int_ceiling_dark_plank_deck_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/16_int_ceiling_dark_plank_deck_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 17,
+      "id": "int_ceiling_plaster_between_joists",
+      "kitId": "int_ceiling_plaster_between_joists",
+      "shaderConst": "SEED_IN_KIT_CEILING_PLASTER_BETWEEN_JOISTS",
+      "slotKind": "ceiling",
+      "purpose": "Bright mottled cream plaster ceiling bays framed between dark walnut joists",
+      "semanticId": 4,
+      "semanticMaterial": "plaster",
+      "coordMode": "ceiling_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I17",
+        "I17",
+        "I17",
+        "I17"
+      ],
+      "semanticMaterials": [
+        "plaster",
+        "timber"
+      ],
+      "detectedMaterials": [
+        "plaster",
+        "timber"
+      ],
+      "requiredMaterials": [
+        "plaster",
+        "timber"
+      ],
+      "roomCustomizerAliases": [
+        "ceiling_plaster_joists",
+        "coffered_plaster",
+        "parlor_ceiling"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 945,
+      "visualMetrics": {
+        "meanLuminance": 0.6241,
+        "luminanceStdDev": 0.2125,
+        "normalizedHeightRange": 0.3794,
+        "distinctColorCount": 945
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 18.65,
+          "maxColorDeltaRgb": 48.11
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 13.73,
+          "maxColorDeltaRgb": 47.54
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/17_int_ceiling_plaster_between_joists_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "4112cfaeacdc2fef266b389fb85b98e6fdb9d5dc2bb5e0f94934289ff70a8d51"
+        },
+        "normal": {
+          "file": "layers/17_int_ceiling_plaster_between_joists_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "8b1f51b54db823c86a5124112318eb7a526e4250418604939d1b65e41a87bbf0"
+        },
+        "ormh": {
+          "file": "layers/17_int_ceiling_plaster_between_joists_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "0379c3719b390ae823b68f7f96ed22da23a193dc730b2453f5540c649924f029"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/17_int_ceiling_plaster_between_joists_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/17_int_ceiling_plaster_between_joists_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/17_int_ceiling_plaster_between_joists_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/17_int_ceiling_plaster_between_joists_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/17_int_ceiling_plaster_between_joists_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/17_int_ceiling_plaster_between_joists_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/17_int_ceiling_plaster_between_joists_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/17_int_ceiling_plaster_between_joists_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/17_int_ceiling_plaster_between_joists_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 18,
+      "id": "int_ceiling_ribbed_stone_vault",
+      "kitId": "int_ceiling_ribbed_stone_vault",
+      "shaderConst": "SEED_IN_KIT_CEILING_RIBBED_STONE_VAULT",
+      "slotKind": "ceiling",
+      "purpose": "Barrel-vaulted stone voussoir courses punctuated by protruding dressed stone transverse ribs",
+      "semanticId": 2,
+      "semanticMaterial": "stone",
+      "coordMode": "ceiling_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I18",
+        "I18",
+        "I18",
+        "I18"
+      ],
+      "semanticMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "detectedMaterials": [
+        "ashlar",
+        "stone"
+      ],
+      "requiredMaterials": [
+        "stone",
+        "ashlar"
+      ],
+      "roomCustomizerAliases": [
+        "ceiling_stone_vault",
+        "barrel_vault",
+        "forge_ceiling"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 633,
+      "visualMetrics": {
+        "meanLuminance": 0.3503,
+        "luminanceStdDev": 0.0873,
+        "normalizedHeightRange": 0.4583,
+        "distinctColorCount": 633
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 8.9,
+          "maxColorDeltaRgb": 30.07
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 10.61,
+          "maxColorDeltaRgb": 26.57
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/18_int_ceiling_ribbed_stone_vault_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "11f15b8ff2ba8ce743086049f767320f5cdce87128bf25019a3eb9839731e7ad"
+        },
+        "normal": {
+          "file": "layers/18_int_ceiling_ribbed_stone_vault_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "bc035c9e967851dc8c90df0f951e67c34e9c61cc5e6125ad23deff1b1b9b705e"
+        },
+        "ormh": {
+          "file": "layers/18_int_ceiling_ribbed_stone_vault_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "d48830fa7493784474435b72add0744b5089e23a982be2a216014d2fa29deee2"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/18_int_ceiling_ribbed_stone_vault_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 19,
+      "id": "int_hearth_firebrick_soot_arch",
+      "kitId": "int_hearth_firebrick_soot_arch",
+      "shaderConst": "SEED_IN_KIT_HEARTH_FIREBRICK_SOOT_ARCH",
+      "slotKind": "hearth_masonry",
+      "purpose": "Dense refractory firebricks heavily weathered by carbon soot and ash mortar",
+      "semanticId": 6,
+      "semanticMaterial": "tile",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I19",
+        "I19",
+        "I19",
+        "I19"
+      ],
+      "semanticMaterials": [
+        "stone",
+        "tile"
+      ],
+      "detectedMaterials": [
+        "stone",
+        "tile"
+      ],
+      "requiredMaterials": [
+        "tile",
+        "stone"
+      ],
+      "roomCustomizerAliases": [
+        "hearth_firebrick",
+        "firebox_arch"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 542,
+      "visualMetrics": {
+        "meanLuminance": 0.2816,
+        "luminanceStdDev": 0.0777,
+        "normalizedHeightRange": 0.3537,
+        "distinctColorCount": 542
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 10.44,
+          "maxColorDeltaRgb": 106.74
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 9.55,
+          "maxColorDeltaRgb": 37.5
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/19_int_hearth_firebrick_soot_arch_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "da82fe351b948d17c2e4f53bf78c9c514c61e0bcb12aa83cd13f0d30e50cfc9c"
+        },
+        "normal": {
+          "file": "layers/19_int_hearth_firebrick_soot_arch_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "799af20c6b82a6fac39a011408cfa02246292309705a3f537e4613c535cb74c5"
+        },
+        "ormh": {
+          "file": "layers/19_int_hearth_firebrick_soot_arch_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "90fa8e08b5ba2d36f14c4ad6157eb5bc753c4c9e91c2a874ff1869b8f2a9436d"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/19_int_hearth_firebrick_soot_arch_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 20,
+      "id": "int_forge_riveted_cast_iron",
+      "kitId": "int_forge_riveted_cast_iron",
+      "shaderConst": "SEED_IN_KIT_FORGE_RIVETED_CAST_IRON",
+      "slotKind": "hearth_masonry",
+      "purpose": "Hammered dark cast-iron forge hood plates with raised rivet rows and heat patina",
+      "semanticId": 9,
+      "semanticMaterial": "forged_metal",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I20",
+        "I20",
+        "I20",
+        "I20"
+      ],
+      "semanticMaterials": [
+        "forged_metal",
+        "iron"
+      ],
+      "detectedMaterials": [
+        "forged_metal",
+        "iron"
+      ],
+      "requiredMaterials": [
+        "forged_metal",
+        "iron"
+      ],
+      "roomCustomizerAliases": [
+        "forge_cast_iron",
+        "iron_hood"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 952,
+      "visualMetrics": {
+        "meanLuminance": 0.2586,
+        "luminanceStdDev": 0.0622,
+        "normalizedHeightRange": 0.4583,
+        "distinctColorCount": 952
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 5.59,
+          "maxColorDeltaRgb": 19.1
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 6.01,
+          "maxColorDeltaRgb": 17.97
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/20_int_forge_riveted_cast_iron_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "bf5882c29c7b725dee699a0636e5cbc44b2c285bceb3f99e0fba28bf2d75858f"
+        },
+        "normal": {
+          "file": "layers/20_int_forge_riveted_cast_iron_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "d1039d37aa856d3bbc8381b4b3ea6ff745d3894b243c0de0aaa8cd7541669b0c"
+        },
+        "ormh": {
+          "file": "layers/20_int_forge_riveted_cast_iron_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "e8577cb811f7f9acc8ba76da386d9188922783640d190837efc51a55888c3f0d"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/20_int_forge_riveted_cast_iron_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/20_int_forge_riveted_cast_iron_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/20_int_forge_riveted_cast_iron_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/20_int_forge_riveted_cast_iron_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/20_int_forge_riveted_cast_iron_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/20_int_forge_riveted_cast_iron_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/20_int_forge_riveted_cast_iron_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/20_int_forge_riveted_cast_iron_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/20_int_forge_riveted_cast_iron_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 21,
+      "id": "int_bath_glazed_mosaic_tile",
+      "kitId": "int_bath_glazed_mosaic_tile",
+      "shaderConst": "SEED_IN_KIT_BATH_GLAZED_MOSAIC_TILE",
+      "slotKind": "flooring",
+      "purpose": "Turquoise, deep teal, and gold glazed ceramic mosaic tiles for dry bathhouse shells",
+      "semanticId": 27,
+      "semanticMaterial": "glaze",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I21",
+        "I21",
+        "I21",
+        "I21"
+      ],
+      "semanticMaterials": [
+        "glaze",
+        "plaster"
+      ],
+      "detectedMaterials": [
+        "glaze",
+        "plaster"
+      ],
+      "requiredMaterials": [
+        "glaze",
+        "plaster"
+      ],
+      "roomCustomizerAliases": [
+        "flooring_bath_mosaic",
+        "glazed_mosaic",
+        "bath_tile"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 673,
+      "visualMetrics": {
+        "meanLuminance": 0.5841,
+        "luminanceStdDev": 0.181,
+        "normalizedHeightRange": 0.3413,
+        "distinctColorCount": 673
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 14.11,
+          "maxColorDeltaRgb": 57.43
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 14.45,
+          "maxColorDeltaRgb": 47.16
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/21_int_bath_glazed_mosaic_tile_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "50fd0bf0146ed8e627654389f77f6c3c4b0653b47da6ebeb65954ba616841232"
+        },
+        "normal": {
+          "file": "layers/21_int_bath_glazed_mosaic_tile_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "b5c5605b55655c1b095cc64b112167f47ecb8e96746db45a311becb262cf1af5"
+        },
+        "ormh": {
+          "file": "layers/21_int_bath_glazed_mosaic_tile_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "df20fe271a380a6ce65e8073aa19a58747744046356b09946ffe161b5c75dfdf"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/21_int_bath_glazed_mosaic_tile_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 22,
+      "id": "int_textile_woven_rug_tapestry",
+      "kitId": "int_textile_woven_rug_tapestry",
+      "shaderConst": "SEED_IN_KIT_TEXTILE_WOVEN_RUG_TAPESTRY",
+      "slotKind": "rug_weave",
+      "purpose": "Hand-woven crimson, navy, and gold geometric tapestry rug with tactile warp/weft thread relief",
+      "semanticId": 12,
+      "semanticMaterial": "fabric",
+      "coordMode": "floor_xz",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I22",
+        "I22",
+        "I22",
+        "I22"
+      ],
+      "semanticMaterials": [
+        "fabric"
+      ],
+      "detectedMaterials": [
+        "fabric"
+      ],
+      "requiredMaterials": [
+        "fabric"
+      ],
+      "roomCustomizerAliases": [
+        "rug_woven_tapestry",
+        "crimson_runner",
+        "woven_carpet"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 474,
+      "visualMetrics": {
+        "meanLuminance": 0.4479,
+        "luminanceStdDev": 0.2498,
+        "normalizedHeightRange": 0.1917,
+        "distinctColorCount": 474
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 25.82,
+          "maxColorDeltaRgb": 69
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0,
+          "maxHeightDeltaVoxels": 0,
+          "meanColorDeltaRgb": 23.32,
+          "maxColorDeltaRgb": 70.68
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/22_int_textile_woven_rug_tapestry_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "4ade9987f52739845ffe2982d6daea5d97d813afb3bd65c5e8dee97b70b2719a"
+        },
+        "normal": {
+          "file": "layers/22_int_textile_woven_rug_tapestry_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "4828e80b6c5477c8c402786045492965bc202656698ba09116682359f11ed50b"
+        },
+        "ormh": {
+          "file": "layers/22_int_textile_woven_rug_tapestry_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "b06326196130f3db49a824446ee4e40fe49258852b7284fe432e740c2c382cb6"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/22_int_textile_woven_rug_tapestry_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/22_int_textile_woven_rug_tapestry_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/22_int_textile_woven_rug_tapestry_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/22_int_textile_woven_rug_tapestry_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/22_int_textile_woven_rug_tapestry_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/22_int_textile_woven_rug_tapestry_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/22_int_textile_woven_rug_tapestry_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/22_int_textile_woven_rug_tapestry_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/22_int_textile_woven_rug_tapestry_ormh_m3.png"
+          }
+        ]
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "layerIndex": 23,
+      "id": "int_window_leaded_diamond_glass",
+      "kitId": "int_window_leaded_diamond_glass",
+      "shaderConst": "SEED_IN_KIT_WINDOW_LEADED_DIAMOND_GLASS",
+      "slotKind": "window_glass",
+      "purpose": "Leaded diamond quarry glass panes with raised dark lead cames and rippled crown glass",
+      "semanticId": 17,
+      "semanticMaterial": "glass",
+      "coordMode": "wall_uv",
+      "seamlessMode": "tile_xz",
+      "forbidBaseLayerOverwrite": true,
+      "forbidFacadeLayerOverwrite": true,
+      "sizeM": [
+        4,
+        4
+      ],
+      "physicalSizeM": [
+        4,
+        4
+      ],
+      "grid": [
+        80,
+        80
+      ],
+      "voxelSizeM": 0.05,
+      "edgeCodes": [
+        "I23",
+        "I23",
+        "I23",
+        "I23"
+      ],
+      "semanticMaterials": [
+        "glass",
+        "iron"
+      ],
+      "detectedMaterials": [
+        "glass",
+        "iron"
+      ],
+      "requiredMaterials": [
+        "glass",
+        "iron"
+      ],
+      "roomCustomizerAliases": [
+        "window_leaded_diamond",
+        "diamond_glass"
+      ],
+      "heightRangeMm": [
+        -120,
+        120
+      ],
+      "coveredColumns": 6400,
+      "distinctColorCount": 1078,
+      "visualMetrics": {
+        "meanLuminance": 0.6277,
+        "luminanceStdDev": 0.2386,
+        "normalizedHeightRange": 0.3653,
+        "distinctColorCount": 1078
+      },
+      "seamMetrics": {
+        "xSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.15,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 33.87,
+          "maxColorDeltaRgb": 217.7
+        },
+        "zSeam": {
+          "samples": 80,
+          "meanHeightDeltaVoxels": 0.15,
+          "maxHeightDeltaVoxels": 1,
+          "meanColorDeltaRgb": 32.86,
+          "maxColorDeltaRgb": 229.89
+        }
+      },
+      "textures": {
+        "albedo": {
+          "file": "layers/23_int_window_leaded_diamond_glass_albedo.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "srgb",
+          "sha256": "1093ceff34a2ac9196955f9805c501761ed817802f5b5cfe4259fc5f8c99cb83"
+        },
+        "normal": {
+          "file": "layers/23_int_window_leaded_diamond_glass_normal.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "e8820aec166d8fd49a975ee8755b60b8c02625afd486e88efe8f94ca0ba9bdb5"
+        },
+        "ormh": {
+          "file": "layers/23_int_window_leaded_diamond_glass_ormh.png",
+          "width": 320,
+          "height": 320,
+          "colorSpace": "linear",
+          "sha256": "3d6f09d1dbbe0ce559cba4c0a1e7f65df81d3e1e4266352adcb60ed5498a0121"
+        }
+      },
+      "mipFiles": {
+        "albedo": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/23_int_window_leaded_diamond_glass_albedo_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/23_int_window_leaded_diamond_glass_albedo_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/23_int_window_leaded_diamond_glass_albedo_m3.png"
+          }
+        ],
+        "normal": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/23_int_window_leaded_diamond_glass_normal_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/23_int_window_leaded_diamond_glass_normal_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/23_int_window_leaded_diamond_glass_normal_m3.png"
+          }
+        ],
+        "ormh": [
+          {
+            "level": 1,
+            "width": 160,
+            "height": 160,
+            "file": "mips/23_int_window_leaded_diamond_glass_ormh_m1.png"
+          },
+          {
+            "level": 2,
+            "width": 80,
+            "height": 80,
+            "file": "mips/23_int_window_leaded_diamond_glass_ormh_m2.png"
+          },
+          {
+            "level": 3,
+            "width": 40,
+            "height": 40,
+            "file": "mips/23_int_window_leaded_diamond_glass_ormh_m3.png"
+          }
+        ]
+      }
+    }
+  ]
+}
