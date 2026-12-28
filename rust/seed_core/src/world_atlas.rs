@@ -244,6 +244,10 @@ pub struct Influence {
     biome_weight: f64,
     belt_wetness: f64,
     belt_weight: f64,
+    envelope: f64,
+    pad_blend: f64,
+    road_corridor_blend: f64,
+    river_corridor_blend: f64,
 }
 
 impl Influence {
@@ -254,6 +258,62 @@ impl Influence {
 
     pub fn height(&self, base_m: f64) -> f64 {
         self.natural * base_m + self.offset_m
+    }
+
+    /// Regional atlas outer envelope (`0.0` inside Greyharbor core, `1.0` across outer continent).
+    #[inline]
+    pub fn envelope(&self) -> f64 {
+        self.envelope
+    }
+
+    /// Smooth `[0.0, 1.0]` settlement pad & building foundation grading blend (`1.0` on pads).
+    #[inline]
+    pub fn pad_blend(&self) -> f64 {
+        self.pad_blend
+    }
+
+    /// Smooth `[0.0, 1.0]` surveyed road carriageway & shoulder corridor blend (`1.0` on roadbed).
+    #[inline]
+    pub fn road_corridor_blend(&self) -> f64 {
+        self.road_corridor_blend
+    }
+
+    /// Smooth `[0.0, 1.0]` surveyed river channel & bank blend (`1.0` in channel).
+    #[inline]
+    pub fn river_corridor_blend(&self) -> f64 {
+        self.river_corridor_blend
+    }
+
+    /// Authored biome belt blend weight in `[0.0, 1.0]`.
+    #[inline]
+    pub fn belt_weight(&self) -> f64 {
+        self.belt_weight
+    }
+
+    /// Authored biome belt weights across all [`MULTI_BIOME_COUNT`] biomes.
+    #[inline]
+    pub fn belt_biome_weights(&self) -> [f64; MULTI_BIOME_COUNT] {
+        self.biome_weights
+    }
+
+    /// Hard anti-regression settlement/road/river immunity factor:
+    /// `(1.0 - pad_blend) * (1.0 - road_corridor_blend) * (1.0 - river_corridor_blend)`.
+    /// Strictly `0.0` across every surveyed capital/town pad, building lot, road carriageway,
+    /// and river channel; C2-smoothly `1.0` in open wilderness.
+    #[inline]
+    pub fn relief_immunity_mask(&self) -> f64 {
+        ((1.0 - self.pad_blend)
+            * (1.0 - self.road_corridor_blend)
+            * (1.0 - self.river_corridor_blend))
+            .clamp(0.0, 1.0)
+    }
+
+    /// Blend `base_m` through atlas grading and add `protected_relief_m` attenuated strictly by
+    /// [`Self::relief_immunity_mask`] so mid-scale relief and regional framing spines preserve full
+    /// verticality in wilderness belts while remaining strictly zero on pads, roads, and rivers.
+    #[inline]
+    pub fn height_with_relief(&self, base_m: f64, protected_relief_m: f64) -> f64 {
+        self.height(base_m) + protected_relief_m * self.relief_immunity_mask()
     }
 
     pub fn wetness(&self, base: f64) -> f64 {
@@ -364,8 +424,13 @@ pub fn influence(x: f64, z: f64) -> Influence {
         biome_weight: 0.0,
         belt_wetness: 0.0,
         belt_weight: 0.0,
+        envelope: 0.0,
+        pad_blend: 0.0,
+        road_corridor_blend: 0.0,
+        river_corridor_blend: 0.0,
     };
     let envelope = apron(x, z);
+    f.envelope = envelope;
     if envelope == 0.0 {
         return f;
     }
@@ -384,10 +449,12 @@ pub fn influence(x: f64, z: f64) -> Influence {
             let local = terrain.local_point(dx, dz);
             let w = 1.0 - smootherstep(site.radius_m, terrain.reach_m, d2.sqrt());
             f.grade(site.elevation_m + terrain.relief(local), w);
+            f.pad_blend = f.pad_blend.max(w);
             local_relief = local_relief.max(w);
             let pad = 1.0 - smootherstep(0.0, 10.0, terrain.foundation_distance(local));
             if pad > 0.0 {
                 foundation = Some((site.elevation_m, pad));
+                f.pad_blend = f.pad_blend.max(pad);
             }
         }
     }
@@ -402,10 +469,9 @@ pub fn influence(x: f64, z: f64) -> Influence {
         f.channel = 1.0 - smootherstep(radius, radius + 12.0, d);
         let depth = 3.5 * (1.0 - smootherstep(0.40 * radius, radius, d));
         let bank = 4.0 * smootherstep(radius, radius + 17.0, d);
-        f.grade(
-            f.water_m - depth + bank,
-            1.0 - smootherstep(radius + 20.0, radius + 140.0, d),
-        );
+        let river_w = 1.0 - smootherstep(radius + 20.0, radius + 140.0, d);
+        f.grade(f.water_m - depth + bank, river_w);
+        f.river_corridor_blend = f.river_corridor_blend.max(river_w);
         f.scatter_scale *= 1.0 - f.channel;
         if d <= radius {
             f.river_id = &river.id;
@@ -420,10 +486,9 @@ pub fn influence(x: f64, z: f64) -> Influence {
             continue;
         }
         let weight = envelope * (1.0 - smootherstep(radius, radius + 2.0, d));
-        f.grade(
-            road.grade(x, z),
-            envelope * (1.0 - smootherstep(radius + 2.0, radius + shoulder, d)),
-        );
+        let corridor_w = envelope * (1.0 - smootherstep(radius + 2.0, radius + shoulder, d));
+        f.grade(road.grade(x, z), corridor_w);
+        f.road_corridor_blend = f.road_corridor_blend.max(corridor_w);
         f.road_weight = f.road_weight.max(weight);
         f.dry = f.dry.max(weight);
         f.scatter_scale *= 1.0 - weight;
@@ -447,6 +512,7 @@ pub fn influence(x: f64, z: f64) -> Influence {
         let w = 1.0 - smootherstep(site.radius_m, site.radius_m + 185.0, d);
         if site.terrain.is_none() {
             f.grade(site.elevation_m, w);
+            f.pad_blend = f.pad_blend.max(w);
             f.scatter_scale *= smootherstep(site.radius_m, site.radius_m + 26.0, d);
         }
         f.dry = f.dry.max(w);
@@ -490,6 +556,7 @@ pub fn sample(seed: u64, x: f64, z: f64) -> (Influence, MultiNoiseSample, u64) {
     let mut f = influence(x, z);
     let mut s = natural_terrain(seed, x, z);
     f.apply(&mut s);
+    crate::relief::orography::apply_continental_relief_to_multi_noise(seed, x, z, &f, &mut s);
     let pilot = &atlas().sites[0];
     if (x - pilot.x).powi(2) + (z - pilot.z).powi(2) <= pilot.radius_m.powi(2) {
         f.site_id = &pilot.id;
@@ -777,5 +844,39 @@ mod world_atlas_m2_05_tests {
         assert_eq!(road.id, "west_trade");
         assert!(d < 1e-9);
         assert!(chart.nearest_river(-1660.0, -590.0, 1.0).is_none());
+    }
+
+    #[test]
+    fn w2_03_influence_relief_immunity_mask_locks_pads_roads_and_rivers_to_zero() {
+        let chart = atlas();
+        for site in chart.sites.iter().skip(1) {
+            let inf = influence(site.x, site.z);
+            assert_eq!(inf.pad_blend(), 1.0, "{} pad_blend must be 1.0", site.id);
+            assert_eq!(inf.relief_immunity_mask(), 0.0, "{} immunity must be 0.0", site.id);
+            assert_eq!(inf.height_with_relief(999.0, 250.0), site.elevation_m);
+        }
+        for road in &chart.roads {
+            let p = road.point_at(road.length_m() * 0.5);
+            if p[0].abs() >= 1340.0 || p[1] <= -3820.0 {
+                let inf = influence(p[0], p[1]);
+                assert_eq!(inf.road_corridor_blend(), 1.0, "{} road blend != 1.0", road.id);
+                assert_eq!(inf.relief_immunity_mask(), 0.0, "{} road immunity != 0.0", road.id);
+                assert_eq!(inf.height_with_relief(999.0, 250.0), inf.height(999.0));
+            }
+        }
+        for river in &chart.rivers {
+            let p = river.point_at(river.length_m() * 0.5);
+            let inf = influence(p[0], p[1]);
+            assert_eq!(inf.river_corridor_blend(), 1.0, "{} river blend != 1.0", river.id);
+            assert_eq!(inf.relief_immunity_mask(), 0.0, "{} river immunity != 0.0", river.id);
+            assert_eq!(inf.height_with_relief(999.0, 250.0), inf.height(999.0));
+        }
+        // Open wilderness inside a belt retains full relief immunity (= 1.0).
+        let open = influence(6950.0, -1450.0);
+        assert_eq!(open.pad_blend(), 0.0);
+        assert_eq!(open.road_corridor_blend(), 0.0);
+        assert_eq!(open.river_corridor_blend(), 0.0);
+        assert_eq!(open.relief_immunity_mask(), 1.0);
+        assert!((open.height_with_relief(20.0, 35.0) - (open.height(20.0) + 35.0)).abs() < 1e-9);
     }
 }

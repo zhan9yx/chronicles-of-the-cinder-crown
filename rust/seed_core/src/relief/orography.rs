@@ -28,7 +28,7 @@ use crate::world_gen::landforms::{
     LandformError, LandformField, LandformHost, LandformMaterial, LandformProtection,
     LandformSample, LandformSite, plan_world_landforms,
 };
-use crate::world_gen::{MultiBiomeId, SEA_LEVEL_M, atlas};
+use crate::world_gen::{MultiBiomeId, MultiNoiseSample, MULTI_BIOME_COUNT, SEA_LEVEL_M, atlas};
 use rock_formation::RockFormationField;
 
 // ---------------------------------------------------------------------------
@@ -80,6 +80,11 @@ const SALT_WATERSHED_TRUNK: u64 = 0xe17e_c2f0_2918_0125;
 const SALT_WATERSHED_TRIB: u64 = 0xe17e_c2f0_2918_0126;
 const SALT_MACRO_WARP_X: u64 = 0xe17e_c2f0_2918_0127;
 const SALT_MACRO_WARP_Z: u64 = 0xe17e_c2f0_2918_0128;
+const SALT_MESO_WARP_X: u64 = 0xf28f_b101_3a29_0130;
+const SALT_MESO_WARP_Z: u64 = 0xf28f_b101_3a29_0131;
+const SALT_MESO_ROLL: u64 = 0xf28f_b101_3a29_0132;
+const SALT_MESO_SCARP: u64 = 0xf28f_b101_3a29_0133;
+const SALT_MESO_SWALE: u64 = 0xf28f_b101_3a29_0134;
 
 /// Coherent geological macro-orography province classification (V5-12).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -122,6 +127,19 @@ pub const PEAK_ID_NORTH_CROWN_PEAK: u16 = 8;
 pub const PEAK_ID_EAST_ALPINE_MASSIF: u16 = 9;
 pub const PEAK_ID_FAR_NORTH_CORDILLERA: u16 = 10;
 pub const PEAK_ID_FAR_EAST_CORDILLERA: u16 = 11;
+// Dedicated 4-Capital framing mountain / canyon / highland spines (W2-03).
+pub const PEAK_ID_DAWNCREST_VINEYARD_HILLS: u16 = 12;
+pub const PEAK_ID_DAWNCREST_LIMESTONE_RIDGE: u16 = 13;
+pub const PEAK_ID_DAWNCREST_SOUTH_BLUFFS: u16 = 14;
+pub const PEAK_ID_WHITEBIRCH_EMERALD_RIDGE: u16 = 15;
+pub const PEAK_ID_WHITEBIRCH_SILVERWOOD_CREST: u16 = 16;
+pub const PEAK_ID_IRONVEIN_TERRACOTTA_RIM: u16 = 17;
+pub const PEAK_ID_IRONVEIN_BASALT_RIM: u16 = 18;
+pub const PEAK_ID_FROSTGATE_WEST_SPUR: u16 = 19;
+pub const PEAK_ID_FROSTGATE_CORDILLERA: u16 = 20;
+
+const GREYHARBOR_ALPINE_SPINE_COUNT: usize = 5;
+const GREYHARBOR_REGIONAL_SPINE_COUNT: usize = 6;
 
 /// 32 exact unit gradient vectors `(cos(2*pi*k/32), sin(2*pi*k/32))` for bit-exact
 /// cross-platform zero-trig 2D gradient noise.
@@ -254,6 +272,22 @@ const BUILTIN_ALPINE_SPINES: &[BuiltinAlpineSpine] = &[
         ridge_gamma: 2.05,
         salt: 0xb101_0005,
     },
+    // 6. Frostgate (Ironthorn) Towering Jagged Alpine Cordillera Massif (~880-1,350 m NNE/NE
+    //    behind Frostgate bastion muster plaza at (-950, -5440), east of white_horn_pass)
+    BuiltinAlpineSpine {
+        peak_id: PEAK_ID_FROSTGATE_CORDILLERA,
+        points_xyz: &[
+            [-480.0, 620.0, -6180.0],
+            [80.0, 715.0, -6120.0],
+            [560.0, 635.0, -5680.0],
+        ],
+        flank_widths_m: [240.0, 390.0],
+        amplitude_m: 410.0,
+        wavelength_m: 560.0,
+        strike_dir_xz: [0.894, 0.448],
+        ridge_gamma: 2.25,
+        salt: 0xb101_0006,
+    },
 ];
 
 /// Near and mid-distance geological headland & foothill spine descriptor (`WP-070-Q`).
@@ -377,6 +411,154 @@ const BUILTIN_REGIONAL_SPINES: &[BuiltinRegionalRidgeSpine] = &[
         lithology: LithologyId::Granite,
         fault_step_m: 10.0,
         salt: 0xb201_0006,
+    },
+    // -----------------------------------------------------------------------
+    // Dedicated Framing Spines for the 4 Non-Greyharbor Capitals (W2-03)
+    // Positioned strictly outside each capital grading apron, roads & rivers.
+    // -----------------------------------------------------------------------
+    // 7. Dawncrest (Morningstar) N/NNW Sunlit Terraced Vineyard Hills (~640-840 m N of (4020, 880))
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_DAWNCREST_VINEYARD_HILLS,
+        layer_band: 1,
+        points_xyz: &[
+            [3560.0, 96.0, 140.0],
+            [3880.0, 118.0, 200.0],
+            [4180.0, 98.0, 260.0],
+        ],
+        flank_widths_m: [135.0, 195.0],
+        amplitude_m: 96.0,
+        wavelength_m: 260.0,
+        strike_dir_xz: [0.980, 0.198],
+        ridge_gamma: 1.75,
+        lithology: LithologyId::Limestone,
+        fault_step_m: 5.5,
+        salt: 0xb202_0001,
+    },
+    // 8. Dawncrest East Dawnwater River-Valley Limestone Ridge (~1,150-1,350 m E across Dawnwater)
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_DAWNCREST_LIMESTONE_RIDGE,
+        layer_band: 2,
+        points_xyz: &[
+            [5180.0, 155.0, 220.0],
+            [5320.0, 185.0, 720.0],
+            [5160.0, 150.0, 1260.0],
+        ],
+        flank_widths_m: [145.0, 255.0],
+        amplitude_m: 152.0,
+        wavelength_m: 340.0,
+        strike_dir_xz: [-0.020, 0.999],
+        ridge_gamma: 1.95,
+        lithology: LithologyId::Limestone,
+        fault_step_m: 9.0,
+        salt: 0xb202_0002,
+    },
+    // 9. Dawncrest South River-Valley Limestone Bluffs (~1,050-1,200 m S across Dawnwater bend)
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_DAWNCREST_SOUTH_BLUFFS,
+        layer_band: 2,
+        points_xyz: &[
+            [3680.0, 115.0, 1960.0],
+            [4180.0, 138.0, 2000.0],
+            [4680.0, 120.0, 1860.0],
+        ],
+        flank_widths_m: [145.0, 225.0],
+        amplitude_m: 112.0,
+        wavelength_m: 310.0,
+        strike_dir_xz: [0.995, -0.100],
+        ridge_gamma: 1.85,
+        lithology: LithologyId::Limestone,
+        fault_step_m: 6.5,
+        salt: 0xb202_0003,
+    },
+    // 10. Whitebirch (Emeraldbough) North Rolling Emerald Highland Ridge (~850-1,060 m N/NNE of (4360, -2020))
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_WHITEBIRCH_EMERALD_RIDGE,
+        layer_band: 2,
+        points_xyz: &[
+            [4120.0, 185.0, -2840.0],
+            [4520.0, 215.0, -3040.0],
+            [4920.0, 190.0, -3200.0],
+        ],
+        flank_widths_m: [155.0, 240.0],
+        amplitude_m: 175.0,
+        wavelength_m: 350.0,
+        strike_dir_xz: [0.919, -0.394],
+        ridge_gamma: 1.80,
+        lithology: LithologyId::Limestone,
+        fault_step_m: 6.5,
+        salt: 0xb202_0004,
+    },
+    // 11. Whitebirch East Silverwood Canopy-Valley Crest (~1,080-1,300 m E/SE across Dawnwater)
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_WHITEBIRCH_SILVERWOOD_CREST,
+        layer_band: 2,
+        points_xyz: &[
+            [5460.0, 185.0, -2140.0],
+            [5560.0, 222.0, -1680.0],
+            [5360.0, 178.0, -1220.0],
+        ],
+        flank_widths_m: [145.0, 235.0],
+        amplitude_m: 178.0,
+        wavelength_m: 340.0,
+        strike_dir_xz: [-0.110, 0.994],
+        ridge_gamma: 1.85,
+        lithology: LithologyId::Granite,
+        fault_step_m: 7.0,
+        salt: 0xb202_0005,
+    },
+    // 12. Ironvein (Copperanvil) N/NE Tiered Terracotta Canyon Rim (~690-820 m N/NE of (-4370, -1790))
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_IRONVEIN_TERRACOTTA_RIM,
+        layer_band: 1,
+        points_xyz: &[
+            [-4380.0, 265.0, -2480.0],
+            [-4080.0, 305.0, -2490.0],
+            [-3820.0, 262.0, -2260.0],
+        ],
+        flank_widths_m: [110.0, 210.0],
+        amplitude_m: 205.0,
+        wavelength_m: 260.0,
+        strike_dir_xz: [0.930, 0.368],
+        ridge_gamma: 2.05,
+        lithology: LithologyId::Sandstone,
+        fault_step_m: 12.5,
+        salt: 0xb202_0006,
+    },
+    // 13. Ironvein W/SW Basalt Canyon Rim across Copper Run (~1,100-1,250 m W/SW of Ironvein)
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_IRONVEIN_BASALT_RIM,
+        layer_band: 2,
+        points_xyz: &[
+            [-5560.0, 285.0, -1920.0],
+            [-5440.0, 330.0, -1360.0],
+            [-5020.0, 280.0, -860.0],
+        ],
+        flank_widths_m: [120.0, 235.0],
+        amplitude_m: 295.0,
+        wavelength_m: 300.0,
+        strike_dir_xz: [0.456, 0.890],
+        ridge_gamma: 2.10,
+        lithology: LithologyId::Basalt,
+        fault_step_m: 14.0,
+        salt: 0xb202_0007,
+    },
+    // 14. Frostgate (Ironthorn) West-Northwest Sentinel Alpine Spur (~1,030-1,200 m W/WNW of (-950, -5440))
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_FROSTGATE_WEST_SPUR,
+        layer_band: 2,
+        points_xyz: &[
+            [-1980.0, 440.0, -5420.0],
+            [-2040.0, 510.0, -5860.0],
+            [-2340.0, 465.0, -6240.0],
+        ],
+        flank_widths_m: [175.0, 285.0],
+        amplitude_m: 345.0,
+        wavelength_m: 410.0,
+        strike_dir_xz: [-0.410, -0.912],
+        ridge_gamma: 2.15,
+        lithology: LithologyId::Granite,
+        fault_step_m: 12.0,
+        salt: 0xb202_0008,
     },
 ];
 
@@ -731,7 +913,8 @@ impl OrographyField {
         if let Some(field) = self.landforms() {
             let sec = field.sample_secondary_geomorphology([x, z]);
             if sec.present {
-                elev += sec.height_delta_m;
+                let immunity = atlas::influence(x, z).relief_immunity_mask();
+                elev += sec.height_delta_m * immunity;
             }
         }
         elev
@@ -1248,8 +1431,8 @@ fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
                 }
             }
         }
-        // 1. Near headlands & mid foothill geological spines (Layer 1 & Layer 2)
-        for sp in BUILTIN_REGIONAL_SPINES {
+        // 1. Near headlands & mid foothill geological spines (Layer 1 & Layer 2, Greyharbor core)
+        for sp in &BUILTIN_REGIONAL_SPINES[..GREYHARBOR_REGIONAL_SPINE_COUNT] {
             let proj = project_polyline_3d_shifted(
                 x + (wx - x) * 0.18,
                 z + (wz - z) * 0.18,
@@ -1299,11 +1482,11 @@ fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
             }
         }
 
-        // 2. Far soaring alpine cordillera spines (Layer 3, z < -1300)
+        // 2. Far soaring alpine cordillera spines (Layer 3, Greyharbor core, z < -1300)
         if z < -1300.0 {
             let alpine_zone = smootherstep_f64(-1320.0, -1720.0, z);
             let saddle_mask = citadel_contrast_saddle_mask(x, z);
-            for spine in BUILTIN_ALPINE_SPINES {
+            for spine in &BUILTIN_ALPINE_SPINES[..GREYHARBOR_ALPINE_SPINE_COUNT] {
                 let spine_sx = shift_x + hash_unit_signed(seed, spine.salt) * 28.0;
                 let spine_sz = shift_z + hash_unit_signed(seed, spine.salt ^ 0x33cc_7799) * 22.0;
                 let proj = project_polyline_3d_shifted(
@@ -1407,17 +1590,69 @@ fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
 
     // Apply before finite differences so normals and the support query see the same cuts.
     let atlas = crate::world_gen::atlas::influence(x, z);
+    let base_after_atlas = atlas.height(h_stratified);
+    let immunity = atlas.relief_immunity_mask();
+    let mut final_elevation_m = base_after_atlas;
+    let mut final_spine_m = spine_sum_m * land_w;
+    let mut final_strata_phase = strata_phase;
+
+    if land_w > 0.01 && immunity > 1e-6 {
+        let outer = eval_outer_capital_framing_spines(seed, x, z, wx, wz);
+        let guard = greyharbor_sightline_guard(x, z);
+        let meso_m = if guard > 1e-6 {
+            eval_wilderness_meso_relief(
+                seed,
+                x,
+                z,
+                base_after_atlas,
+                &atlas.belt_biome_weights(),
+                atlas.belt_weight(),
+                lith_n,
+                land_w,
+            ) * guard
+        } else {
+            0.0
+        };
+        let outer_uplift = outer.terraced_uplift_m * land_w;
+        final_elevation_m = base_after_atlas + (outer_uplift + meso_m) * immunity;
+        if outer.uplift_m > 1e-4 {
+            let scaled_outer = outer.uplift_m * land_w * immunity;
+            final_spine_m = smooth_max(final_spine_m, scaled_outer, 36.0);
+            max_crest_w = max_crest_w.max(outer.crest_weight * immunity);
+            fault_offset_m += outer.fault_offset_m * immunity;
+            if scaled_outer > dom_contrib && outer.crest_weight > 0.14 {
+                dom_peak_id = outer.peak_id;
+                dom_layer_band = outer.layer_band;
+                if let Some(outer_lith) = outer.lithology {
+                    lithology = outer_lith;
+                }
+            }
+            if scaled_outer > 8.0 {
+                let (_, outer_phase) = eval_world_strata_bedding(
+                    seed,
+                    x,
+                    z,
+                    final_elevation_m,
+                    lithology,
+                    fault_offset_m,
+                    0.0,
+                );
+                final_strata_phase = outer_phase;
+            }
+        }
+    }
+
     RidgeCoreEval {
-        elevation_m: atlas.height(h_stratified),
+        elevation_m: final_elevation_m,
         base_elevation_m,
-        spine_elevation_m: spine_sum_m * land_w,
+        spine_elevation_m: final_spine_m,
         river_valley_depth_m,
         directional_ridge_noise: dir_r as f32,
         peak_silhouette_id: dom_peak_id,
         silhouette_layer_band: dom_layer_band,
         ridge_crest_weight: max_crest_w.clamp(0.0, 1.0) as f32,
         lithology,
-        strata_phase,
+        strata_phase: final_strata_phase,
         fault_offset_m,
     }
 }
@@ -1607,7 +1842,8 @@ fn sample_macro_impl(
         }
         if let Some(sec) = landforms.map(|field| field.sample_secondary_geomorphology([x, z])) {
             if sec.present {
-                base.elevation += sec.height_delta_m;
+                let immunity = atlas::influence(x, z).relief_immunity_mask();
+                base.elevation += sec.height_delta_m * immunity;
             }
         }
         base
@@ -1942,7 +2178,7 @@ fn eval_point_core(
 
         let mut spine_h = 0.0_f64;
         let mut spine_env_max = 0.0_f64;
-        for spine in BUILTIN_ALPINE_SPINES {
+        for spine in &BUILTIN_ALPINE_SPINES[..GREYHARBOR_ALPINE_SPINE_COUNT] {
             let spine_sx = shift_x + hash_unit_signed(seed, spine.salt) * 28.0;
             let spine_sz = shift_z + hash_unit_signed(seed, spine.salt ^ 0x33cc_7799) * 22.0;
             let proj = project_polyline_3d_shifted(
@@ -2460,13 +2696,66 @@ fn eval_point_core(
         .clamp(0.0, 1.0) as f32;
 
     let atlas = crate::world_gen::atlas::influence(x, z);
+    let base_after_atlas = atlas.height(h_stratified);
+    let immunity = atlas.relief_immunity_mask();
+    let mut final_elevation = base_after_atlas;
+    let mut final_strata_phase = strata_phase;
+
+    if land_w > 0.01 && immunity > 1e-6 && !explicit_boundary_locked {
+        let outer = eval_outer_capital_framing_spines(seed, x, z, wx, wz);
+        let guard = greyharbor_sightline_guard(x, z);
+        let meso_m = if guard > 1e-6 {
+            eval_wilderness_meso_relief(
+                seed,
+                x,
+                z,
+                base_after_atlas,
+                &atlas.belt_biome_weights(),
+                atlas.belt_weight(),
+                lith_n,
+                land_w,
+            ) * guard
+        } else {
+            0.0
+        };
+        let outer_uplift = outer.terraced_uplift_m * land_w;
+        final_elevation = base_after_atlas + (outer_uplift + meso_m) * immunity;
+        if outer.uplift_m > 1e-4 {
+            let scaled_outer = outer.uplift_m * land_w * immunity;
+            ridge_weight = ridge_weight.max(outer.crest_weight * immunity);
+            fault_offset += outer.fault_offset_m * immunity;
+            if scaled_outer > 24.0 {
+                cliff_mask = cliff_mask.max(
+                    smootherstep_f64(24.0, 120.0, scaled_outer) * (0.42 + 0.40 * outer.crest_weight) * immunity,
+                );
+            }
+            if outer.crest_weight * immunity > 0.24 {
+                if let Some(outer_lith) = outer.lithology {
+                    lithology = outer_lith;
+                }
+            }
+            if scaled_outer > 8.0 {
+                let (_, outer_phase) = eval_world_strata_bedding(
+                    seed,
+                    x,
+                    z,
+                    final_elevation,
+                    lithology,
+                    fault_offset,
+                    0.0,
+                );
+                final_strata_phase = outer_phase;
+            }
+        }
+    }
+
     CoreEval {
-        elevation: atlas.height(h_stratified),
+        elevation: final_elevation,
         ridge_weight: ridge_weight.clamp(0.0, 1.0) as f32,
         cliff_mask: (cliff_mask.clamp(0.0, 1.0) * (1.0 - atlas.dry)) as f32,
         lithology,
         fault_offset: fault_offset as f32,
-        strata_phase,
+        strata_phase: final_strata_phase,
         wetness: atlas.wetness(f64::from(wetness)) as f32,
         boundary_mode,
         explicit_boundary_locked,
@@ -3327,6 +3616,380 @@ fn grad_noise_2d(seed: u64, x: f64, z: f64, wavelength_m: f64, salt: u64) -> f64
 }
 
 // ---------------------------------------------------------------------------
+// W2-03 Continent-Wide Mid-Scale Relief & 4-Capital Framing Spine Evaluators
+// ---------------------------------------------------------------------------
+
+/// Smooth mask equal to `0.0` across Greyharbor and its northern alpine skyline corridor so
+/// every Greyharbor plinth, coastal bluff, Citadel saddle, and H1/H3/V1 elevation-angle gate
+/// stays 100% bit-exact, transitioning C2-smoothly to `1.0` across the wider continent and all
+/// 4 non-Greyharbor capitals.
+#[inline]
+fn greyharbor_sightline_guard(x: f64, z: f64) -> f64 {
+    let in_core_x =
+        smootherstep_f64(-1500.0, -1100.0, x) * (1.0 - smootherstep_f64(1100.0, 1500.0, x));
+    let in_core_z =
+        smootherstep_f64(-3800.0, -3400.0, z) * (1.0 - smootherstep_f64(200.0, 550.0, z));
+    let in_alpine_x =
+        smootherstep_f64(-2900.0, -2400.0, x) * (1.0 - smootherstep_f64(3400.0, 3900.0, x));
+    let in_alpine_z =
+        smootherstep_f64(-4400.0, -3900.0, z) * (1.0 - smootherstep_f64(-1600.0, -1250.0, z));
+    (1.0 - (in_core_x * in_core_z).max(in_alpine_x * in_alpine_z)).clamp(0.0, 1.0)
+}
+
+#[inline]
+fn point_in_polyline_aabb(x: f64, z: f64, pts: &[[f64; 3]], pad_m: f64) -> bool {
+    let mut min_x = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut min_z = f64::INFINITY;
+    let mut max_z = f64::NEG_INFINITY;
+    for p in pts {
+        min_x = min_x.min(p[0]);
+        max_x = max_x.max(p[0]);
+        min_z = min_z.min(p[2]);
+        max_z = max_z.max(p[2]);
+    }
+    x >= min_x - pad_m && x <= max_x + pad_m && z >= min_z - pad_m && z <= max_z + pad_m
+}
+
+#[derive(Debug, Clone, Copy)]
+struct OuterFramingSpineEval {
+    uplift_m: f64,
+    terraced_uplift_m: f64,
+    crest_weight: f64,
+    fault_offset_m: f64,
+    peak_id: u16,
+    layer_band: u8,
+    lithology: Option<LithologyId>,
+}
+
+impl Default for OuterFramingSpineEval {
+    fn default() -> Self {
+        Self {
+            uplift_m: 0.0,
+            terraced_uplift_m: 0.0,
+            crest_weight: 0.0,
+            fault_offset_m: 0.0,
+            peak_id: PEAK_ID_NONE,
+            layer_band: 0,
+            lithology: None,
+        }
+    }
+}
+
+/// Evaluate the dedicated regional & alpine framing spines around all 4 non-Greyharbor capitals
+/// (`Dawncrest`, `Whitebirch`, `Ironvein`, `Frostgate`) with tight per-spine AABB early-outs.
+fn eval_outer_capital_framing_spines(
+    seed: u64,
+    x: f64,
+    z: f64,
+    wx: f64,
+    wz: f64,
+) -> OuterFramingSpineEval {
+    // Fast global reject for Greyharbor core (`x in [-2800, 2600], z in [-4400, 1200]`).
+    if x > -2800.0 && x < 2600.0 && z > -4400.0 && z < 1200.0 {
+        return OuterFramingSpineEval::default();
+    }
+
+    let mut out = OuterFramingSpineEval::default();
+    let mut dom_contrib = 0.0_f64;
+
+    // 1. Regional framing ridges (Dawncrest, Whitebirch, Ironvein, Frostgate West Spur)
+    for sp in &BUILTIN_REGIONAL_SPINES[GREYHARBOR_REGIONAL_SPINE_COUNT..] {
+        let max_flank = sp.flank_widths_m[0].max(sp.flank_widths_m[1]);
+        let pad = max_flank * 3.55 + 160.0;
+        if !point_in_polyline_aabb(x, z, sp.points_xyz, pad) {
+            continue;
+        }
+        let proj = project_polyline_3d_shifted(
+            x + (wx - x) * 0.16,
+            z + (wz - z) * 0.16,
+            sp.points_xyz,
+            140.0,
+        );
+        let w_flank = asymmetric_flank_width(proj.signed_d, sp.flank_widths_m);
+        let u = proj.dist / w_flank;
+        if u > 3.5 || proj.end_taper <= 1e-5 {
+            continue;
+        }
+        let gauss = (-u * u).exp() * proj.end_taper;
+        let y_ratio = (proj.y_interp / mean_control_y(sp.points_xyz).max(1.0)).clamp(0.75, 1.24);
+        let r_dir = directional_ridged_noise(
+            seed,
+            x,
+            z,
+            sp.strike_dir_xz,
+            sp.wavelength_m,
+            sp.ridge_gamma,
+            sp.salt,
+        );
+        let contrib = sp.amplitude_m * y_ratio * gauss * (0.62 + 0.38 * r_dir);
+        out.uplift_m = smooth_max(out.uplift_m, contrib, 32.0);
+        out.crest_weight = out.crest_weight.max(gauss);
+
+        if sp.fault_step_m.abs() > 1e-4 {
+            let scarp_off = (sp.flank_widths_m[0] * 0.24).clamp(4.0, 26.0);
+            let scarp_w = (sp.flank_widths_m[0] * 0.20).clamp(4.0, 14.0);
+            let f_t = smootherstep_f64(
+                scarp_off - scarp_w * 0.5,
+                scarp_off + scarp_w * 0.5,
+                proj.signed_d,
+            );
+            out.fault_offset_m += sp.fault_step_m * (f_t - 0.5) * gauss;
+        }
+
+        if contrib > dom_contrib && gauss > 0.14 {
+            dom_contrib = contrib;
+            out.peak_id = sp.peak_id;
+            out.layer_band = sp.layer_band;
+            out.lithology = Some(sp.lithology);
+        }
+    }
+
+    // 2. Alpine framing massifs (Frostgate Ironthorn Cordillera)
+    for spine in &BUILTIN_ALPINE_SPINES[GREYHARBOR_ALPINE_SPINE_COUNT..] {
+        let max_flank = spine.flank_widths_m[0].max(spine.flank_widths_m[1]);
+        let pad = max_flank * 3.6 + 260.0;
+        if !point_in_polyline_aabb(x, z, spine.points_xyz, pad) {
+            continue;
+        }
+        let spine_sx = hash_unit_signed(seed, spine.salt) * 24.0;
+        let spine_sz = hash_unit_signed(seed, spine.salt ^ 0x33cc_7799) * 20.0;
+        let proj = project_polyline_3d_shifted(
+            x + (wx - x) * 0.20 + spine_sx,
+            z + (wz - z) * 0.20 + spine_sz,
+            spine.points_xyz,
+            240.0,
+        );
+        let w_flank = asymmetric_flank_width(proj.signed_d, spine.flank_widths_m);
+        let u = proj.dist / w_flank;
+        if u > 3.6 || proj.end_taper <= 1e-5 {
+            continue;
+        }
+        let gauss = (-u * u).exp() * proj.end_taper;
+        let y_ratio = (proj.y_interp / mean_control_y(spine.points_xyz).max(1.0)).clamp(0.75, 1.25);
+        let r_dir = directional_ridged_noise(
+            seed,
+            x,
+            z,
+            spine.strike_dir_xz,
+            spine.wavelength_m,
+            spine.ridge_gamma,
+            spine.salt,
+        );
+        let contrib = spine.amplitude_m * y_ratio * gauss * (0.58 + 0.42 * r_dir);
+        out.uplift_m = smooth_max(out.uplift_m, contrib, 40.0);
+        out.crest_weight = out.crest_weight.max(gauss);
+
+        let scarp_off = (spine.flank_widths_m[0] * 0.22).clamp(14.0, 56.0);
+        let scarp_w = (spine.flank_widths_m[0] * 0.18).clamp(10.0, 38.0);
+        let f_t = smootherstep_f64(
+            scarp_off - scarp_w * 0.5,
+            scarp_off + scarp_w * 0.5,
+            proj.signed_d,
+        );
+        out.fault_offset_m += 14.0 * (f_t - 0.5) * gauss;
+
+        if contrib > dom_contrib && gauss > 0.12 {
+            dom_contrib = contrib;
+            out.peak_id = spine.peak_id;
+            out.layer_band = 3;
+            out.lithology = Some(LithologyId::Granite);
+        }
+    }
+
+    // Apply self-contained geological strata terracing directly to uplift (vanishing smoothly
+    // at uplift == 0 so flat aprons & distant plains receive zero perturbation).
+    if out.uplift_m > 1e-4 {
+        let lith = out.lithology.unwrap_or(LithologyId::Limestone);
+        let bed_t = f64::from(lith.default_strata_thickness_m());
+        let alpha = match lith {
+            LithologyId::Sandstone | LithologyId::Basalt => 0.42,
+            LithologyId::Limestone => 0.30,
+            _ => 0.24,
+        } * smootherstep_f64(6.0, 34.0, out.uplift_m);
+        let (terraced, _) = strata_terrace(out.uplift_m, 0.0, bed_t, alpha);
+        out.terraced_uplift_m = terraced.max(0.0);
+    }
+
+    out
+}
+
+/// Playable BotW-cadence mid-scale wilderness relief (`120-240 m` sightline cadence,
+/// biome-weighted `6-28 m` vertical relief across rolling hills, terraced limestone/sandstone
+/// escarpments, shallow swales/ravines, basalt ridges, and alpine spurs).
+///
+/// Strictly smooth (C2 continuous), non-flooding above sea level, and ALWAYS multiplied by
+/// `atlas::Influence::relief_immunity_mask()` at every call site so no capital/town pad,
+/// building foundation, road carriageway, or river channel is ever disturbed.
+fn eval_wilderness_meso_relief(
+    seed: u64,
+    x: f64,
+    z: f64,
+    base_h: f64,
+    biome_weights: &[f64; MULTI_BIOME_COUNT],
+    belt_weight: f64,
+    lith_n: f64,
+    land_w: f64,
+) -> f64 {
+    let dry_land_gate = land_w * smootherstep_f64(0.5, 6.5, base_h);
+    if dry_land_gate <= 1e-5 {
+        return 0.0;
+    }
+
+    // Gentle organic domain warp (`26 m` @ `280 m` wavelength) avoids grid-aligned ridges.
+    let mwx = x + 26.0 * grad_noise_2d(seed, x, z, 280.0, SALT_MESO_WARP_X);
+    let mwz = z + 26.0 * grad_noise_2d(seed, x, z, 280.0, SALT_MESO_WARP_Z);
+
+    // 1. Primary rolling knoll/hill cadence (~215 m wavelength, smooth BotW hill rhythm).
+    let n_roll = grad_noise_2d(seed, mwx, mwz, 215.0, SALT_MESO_ROLL);
+    // 2. Secondary escarpment / spur cadence (~135 m wavelength).
+    let n_scarp_raw = grad_noise_2d(seed, mwx, mwz, 135.0, SALT_MESO_SCARP);
+    // 3. Diagonal incised drainage swale / ravine cadence (~165 m wavelength).
+    let sw_u = mwx * 0.848 + mwz * 0.530;
+    let sw_v = -mwx * 0.530 + mwz * 0.848;
+    let n_swale = grad_noise_2d(seed, sw_u, sw_v, 165.0, SALT_MESO_SWALE);
+
+    // Stepped limestone/sandstone terrace shelf wave in `[-1.0, 1.0]`.
+    let q = (n_scarp_raw * 1.60 + 1.60).clamp(0.0, 3.20);
+    let q_step = q.floor() + smoothstep_f64(0.54, 0.90, q.fract());
+    let n_terrace = (q_step / 1.60) - 1.0;
+
+    // Asymmetric basalt / alpine ridge spur wave in `[-0.50, 0.85]`.
+    let n_ridge = (1.0 - n_scarp_raw.abs()).powf(1.65) * 1.35 - 0.50;
+
+    // Gentle incised swale cut in `[-1.0, 0.0]`.
+    let swale_cut = -(1.0 - smootherstep_f64(0.0, 0.28, n_swale.abs())).powf(1.40);
+
+    // Biome-specific relief profiles: (roll_m, terrace_m, ridge_m, swale_m)
+    const PROFILES: [[f64; 4]; MULTI_BIOME_COUNT] = [
+        [6.4, 2.5, 1.5, 2.0],  // 0: CoastalBay (headlands & coastal bluffs)
+        [9.2, 2.8, 0.8, 2.8],  // 1: WildflowerMeadow (rolling pastoral hills & swales)
+        [10.8, 3.4, 1.5, 3.4], // 2: WhisperingForest (woodland knolls & hollows)
+        [9.0, 9.4, 2.4, 4.4],  // 3: TerracottaCanyon (stepped sandstone mesa escarpments)
+        [11.2, 6.2, 2.6, 3.5], // 4: HighlandSteppe (wind-swept downs & limestone scarps)
+        [9.6, 3.2, 8.2, 4.0],  // 5: BasaltGorge (basalt ridges & cinder ribs)
+        [12.0, 2.6, 9.4, 4.4], // 6: AlpineSnowpeak (craggy alpine spurs & moraine swells)
+        [3.4, 0.8, 0.2, 0.8],  // 7: MarshFen (low dry hummocks & levees, never flooded)
+    ];
+
+    // Natural fallback profile outside authored biome belts, driven by altitude & lithology.
+    let fallback = if base_h >= 180.0 {
+        PROFILES[MultiBiomeId::AlpineSnowpeak.code() as usize]
+    } else if lith_n < -0.32 {
+        PROFILES[MultiBiomeId::BasaltGorge.code() as usize]
+    } else if lith_n > 0.28 {
+        PROFILES[MultiBiomeId::TerracottaCanyon.code() as usize]
+    } else if base_h >= 95.0 {
+        PROFILES[MultiBiomeId::HighlandSteppe.code() as usize]
+    } else {
+        [9.4, 3.8, 1.8, 3.0]
+    };
+
+    let mut w_sum = 0.0_f64;
+    let mut b_prof = [0.0_f64; 4];
+    for i in 0..MULTI_BIOME_COUNT {
+        let wi = biome_weights[i].max(0.0);
+        if wi > 0.0 {
+            w_sum += wi;
+            for k in 0..4 {
+                b_prof[k] += wi * PROFILES[i][k];
+            }
+        }
+    }
+    let bw = belt_weight.clamp(0.0, 1.0);
+    let mut prof = fallback;
+    if w_sum > 1e-6 && bw > 1e-6 {
+        let inv = 1.0 / w_sum;
+        for k in 0..4 {
+            prof[k] = fallback[k] * (1.0 - bw) + (b_prof[k] * inv) * bw;
+        }
+    }
+
+    let raw_delta =
+        prof[0] * n_roll + prof[1] * n_terrace + prof[2] * n_ridge + prof[3] * swale_cut;
+
+    // Anti-flooding guardrail: never carve dry wilderness basins down into sea level.
+    let down_room = (base_h - 3.0).max(0.0);
+    let safe_delta = if raw_delta < 0.0 {
+        -((-raw_delta).min(down_room * 0.65))
+    } else {
+        raw_delta
+    };
+
+    safe_delta * dry_land_gate
+}
+
+/// Shared continental verticality & 4-capital framing relief applied consistently to
+/// [`crate::world_gen::evaluate_multi_noise_terrain`] and [`crate::world_gen::atlas::sample`].
+///
+/// Strictly zero inside Greyharbor (`inf.envelope() == 0.0`) and strictly zero across every
+/// surveyed capital/town pad, building foundation, road carriageway, and river channel
+/// (`inf.relief_immunity_mask() == 0.0`).
+pub(crate) fn apply_continental_relief_to_multi_noise(
+    seed: u64,
+    x: f64,
+    z: f64,
+    inf: &atlas::Influence,
+    s: &mut MultiNoiseSample,
+) {
+    let env = inf.envelope();
+    let immunity = inf.relief_immunity_mask();
+    if env <= 1e-6 || immunity <= 1e-6 {
+        return;
+    }
+    let base_h = f64::from(s.height_m);
+    let land_w = smootherstep_f64(-0.5, 2.5, base_h);
+    if land_w <= 1e-5 {
+        return;
+    }
+
+    let (sx, sz) = sanitize_xz(x, z);
+    let outer = if sx > -2800.0 && sx < 2600.0 && sz > -4400.0 && sz < 1200.0 {
+        OuterFramingSpineEval::default()
+    } else {
+        let (wx, wz) = domain_warp_2stage(seed, sx, sz, 0);
+        eval_outer_capital_framing_spines(seed, sx, sz, wx, wz)
+    };
+
+    let guard = greyharbor_sightline_guard(sx, sz);
+    let meso_m = if guard > 1e-6 {
+        let mut bw = [0.0_f64; MULTI_BIOME_COUNT];
+        for i in 0..MULTI_BIOME_COUNT {
+            bw[i] = f64::from(s.biome_weights[i]);
+        }
+        // Inside authored belts (which damp base noise by 42-81%), apply full meso relief;
+        // outside belts blend smoothly with natural multi-noise hills so slopes stay playable.
+        let belt_comp = 0.45 + 0.55 * inf.belt_weight();
+        eval_wilderness_meso_relief(
+            seed,
+            sx,
+            sz,
+            base_h,
+            &bw,
+            1.0,
+            s.channels.weirdness,
+            land_w,
+        ) * belt_comp
+            * guard
+    } else {
+        0.0
+    };
+
+    let delta = (outer.terraced_uplift_m * land_w + meso_m) * env * immunity;
+    if delta.abs() > 1e-6 {
+        s.height_m = (base_h + delta) as f32;
+        if outer.uplift_m > 24.0 && outer.crest_weight > 0.20 {
+            let spine_cliff = (smootherstep_f64(24.0, 120.0, outer.uplift_m)
+                * outer.crest_weight
+                * 0.55
+                * env
+                * immunity) as f32;
+            s.cliff_factor = s.cliff_factor.max(spine_cliff).clamp(0.0, 1.0);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // V5-12 Coherent World-Scale Macro Tectonics, Intermontane Valleys & Watersheds
 // ---------------------------------------------------------------------------
 
@@ -3680,5 +4343,353 @@ mod tests {
         assert!(summit.elevation_m > 450.0);
         assert_eq!(summit.forest_canopy_coverage, 0.0);
         assert_eq!(summit.forest_canopy_height_m, 0.0);
+    }
+
+    #[test]
+    fn w2_03_wilderness_basins_achieve_botw_vertical_relief_across_biomes() {
+        use crate::relief::fixtures::sample_hydromill_pilot_site_plan;
+        use crate::world_gen::evaluate_multi_noise_terrain;
+
+        let plan = sample_hydromill_pilot_site_plan();
+        let basins: &[(&str, f64, f64)] = &[
+            ("alluvial_meadow_se", 3250.0, 620.0),
+            ("eastmere_meadow", 6950.0, -1450.0),
+            ("eastmere_woods", 7100.0, -3300.0),
+            ("copper_uplands_canyon", -6600.0, -3450.0),
+            ("windscar_steppe", -7100.0, -4750.0),
+            ("white_horn_foothills", -3600.0, -7900.0),
+            ("snow_divide_alpine", 1800.0, -5600.0),
+            ("nw_basalt_basin", -7600.0, -7200.0),
+        ];
+
+        for seed in [20261221_u64, 202_604_u64, 42_u64] {
+            let field = OrographyField::new(seed, plan.clone());
+            for &(label, cx, cz) in basins {
+                let mut oro_lo = f64::INFINITY;
+                let mut oro_hi = f64::NEG_INFINITY;
+                let mut rdg_lo = f64::INFINITY;
+                let mut rdg_hi = f64::NEG_INFINITY;
+                let mut mn_lo = f64::INFINITY;
+                let mut mn_hi = f64::NEG_INFINITY;
+                for dz in (-125..=125).step_by(25) {
+                    for dx in (-125..=125).step_by(25) {
+                        let x = cx + f64::from(dx);
+                        let z = cz + f64::from(dz);
+                        let ho = field.sample_base_elevation(x, z);
+                        let hr = sample_ridge_system(x, z, seed).elevation_m;
+                        let hm = f64::from(evaluate_multi_noise_terrain(seed, x, z).height_m);
+                        assert!(ho.is_finite() && hr.is_finite() && hm.is_finite());
+                        oro_lo = oro_lo.min(ho);
+                        oro_hi = oro_hi.max(ho);
+                        rdg_lo = rdg_lo.min(hr);
+                        rdg_hi = rdg_hi.max(hr);
+                        mn_lo = mn_lo.min(hm);
+                        mn_hi = mn_hi.max(hm);
+                    }
+                }
+                let oro_span = oro_hi - oro_lo;
+                let rdg_span = rdg_hi - rdg_lo;
+                let mn_span = mn_hi - mn_lo;
+                if seed == 20261221 {
+                    println!(
+                        "W2_03_BASIN {label:24} oro_span={oro_span:5.2}m rdg_span={rdg_span:5.2}m mn_span={mn_span:5.2}m min_oro={oro_lo:5.2}m"
+                    );
+                }
+                assert!(
+                    oro_span >= 8.0,
+                    "seed={seed} basin {label} OrographyField 250m span {oro_span:.2}m < 8.0m"
+                );
+                assert!(
+                    rdg_span >= 8.0,
+                    "seed={seed} basin {label} sample_ridge_system 250m span {rdg_span:.2}m < 8.0m"
+                );
+                assert!(
+                    mn_span >= 8.0,
+                    "seed={seed} basin {label} evaluate_multi_noise_terrain 250m span {mn_span:.2}m < 8.0m"
+                );
+                assert!(
+                    oro_lo > 2.0,
+                    "seed={seed} basin {label} OrographyField carved into sea level (oro_lo={oro_lo:.2}m)"
+                );
+                if !atlas::influence(cx, cz).belt_id.is_empty() {
+                    assert!(
+                        mn_lo > 2.0,
+                        "seed={seed} belted basin {label} MultiNoise carved into sea level (mn_lo={mn_lo:.2}m)"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn w2_03_all_five_capitals_have_dramatic_framing_backdrops() {
+        use crate::relief::fixtures::sample_hydromill_pilot_site_plan;
+        use crate::world_gen::evaluate_multi_noise_terrain;
+
+        let plan = sample_hydromill_pilot_site_plan();
+        for seed in [20261221_u64, 202_604_u64] {
+            let field = OrographyField::new(seed, plan.clone());
+            for site in atlas::atlas().sites.iter().filter(|s| s.is_capital()) {
+                let mut oro_max = f64::NEG_INFINITY;
+                let mut rdg_max = f64::NEG_INFINITY;
+                let mut mn_max = f64::NEG_INFINITY;
+                for deg in (0..360).step_by(5) {
+                    let (s, c) = f64::from(deg).to_radians().sin_cos();
+                    for dist in (350..=1500).step_by(50) {
+                        let d = f64::from(dist);
+                        let x = site.x + c * d;
+                        let z = site.z + s * d;
+                        oro_max = oro_max.max(field.sample_base_elevation(x, z));
+                        rdg_max = rdg_max.max(sample_ridge_system(x, z, seed).elevation_m);
+                        mn_max = mn_max.max(f64::from(evaluate_multi_noise_terrain(seed, x, z).height_m));
+                    }
+                }
+                let oro_gain = oro_max - site.elevation_m;
+                let rdg_gain = rdg_max - site.elevation_m;
+                let mn_gain = mn_max - site.elevation_m;
+                if seed == 20261221 {
+                    println!(
+                        "W2_03_CAPITAL {:32} pad={:5.1}m oro_max={:6.1}m (+{:5.1}m) rdg_max={:6.1}m (+{:5.1}m) mn_max={:6.1}m (+{:5.1}m)",
+                        site.id, site.elevation_m, oro_max, oro_gain, rdg_max, rdg_gain, mn_max, mn_gain
+                    );
+                }
+                assert!(
+                    oro_gain >= 90.0,
+                    "seed={seed} capital {} OrographyField backdrop gain +{oro_gain:.1}m < +90.0m",
+                    site.id
+                );
+                assert!(
+                    rdg_gain >= 90.0,
+                    "seed={seed} capital {} RidgeSystem backdrop gain +{rdg_gain:.1}m < +90.0m",
+                    site.id
+                );
+                assert!(
+                    mn_gain >= 90.0,
+                    "seed={seed} capital {} MultiNoise backdrop gain +{mn_gain:.1}m < +90.0m",
+                    site.id
+                );
+            }
+
+            // Verify every dedicated framing spine around the 4 non-Greyharbor capitals resolves
+            // its canonical peak ID, lithology, and dramatic uplift above its capital pad.
+            let spine_checks: &[(&str, f64, f64, u16, LithologyId, f64, f64)] = &[
+                ("dawncrest_vineyard", 3880.0, 200.0, PEAK_ID_DAWNCREST_VINEYARD_HILLS, LithologyId::Limestone, 18.0, 60.0),
+                ("dawncrest_limestone_ridge", 5320.0, 720.0, PEAK_ID_DAWNCREST_LIMESTONE_RIDGE, LithologyId::Limestone, 18.0, 100.0),
+                ("dawncrest_south_bluffs", 4180.0, 2000.0, PEAK_ID_DAWNCREST_SOUTH_BLUFFS, LithologyId::Limestone, 18.0, 75.0),
+                ("whitebirch_emerald_ridge", 4520.0, -3040.0, PEAK_ID_WHITEBIRCH_EMERALD_RIDGE, LithologyId::Limestone, 52.0, 100.0),
+                ("whitebirch_silverwood", 5560.0, -1680.0, PEAK_ID_WHITEBIRCH_SILVERWOOD_CREST, LithologyId::Granite, 52.0, 100.0),
+                ("ironvein_terracotta_rim", -4080.0, -2490.0, PEAK_ID_IRONVEIN_TERRACOTTA_RIM, LithologyId::Sandstone, 128.0, 95.0),
+                ("ironvein_basalt_rim", -5440.0, -1360.0, PEAK_ID_IRONVEIN_BASALT_RIM, LithologyId::Basalt, 128.0, 100.0),
+                ("frostgate_west_spur", -2040.0, -5860.0, PEAK_ID_FROSTGATE_WEST_SPUR, LithologyId::Granite, 208.0, 140.0),
+                ("frostgate_cordillera", 80.0, -6120.0, PEAK_ID_FROSTGATE_CORDILLERA, LithologyId::Granite, 208.0, 200.0),
+            ];
+            for &(label, x, z, expected_peak, expected_lith, pad_y, min_rise_m) in spine_checks {
+                let r = sample_ridge_system(x, z, seed);
+                let h_oro = field.sample_base_elevation(x, z);
+                assert_eq!(
+                    r.peak_silhouette_id, expected_peak,
+                    "seed={seed} {label} expected peak_id={expected_peak}, got {}",
+                    r.peak_silhouette_id
+                );
+                assert_eq!(
+                    r.lithology, expected_lith,
+                    "seed={seed} {label} expected lithology {:?}, got {:?}",
+                    expected_lith, r.lithology
+                );
+                assert!(
+                    r.elevation_m >= pad_y + min_rise_m && h_oro >= pad_y + min_rise_m,
+                    "seed={seed} {label} crest too low: rdg={:.1}m oro={:.1}m (need >= {:.1}m)",
+                    r.elevation_m, h_oro, pad_y + min_rise_m
+                );
+                if expected_peak == PEAK_ID_FROSTGATE_CORDILLERA {
+                    assert!(
+                        r.snow_coverage >= 0.45,
+                        "seed={seed} Frostgate cordillera summit must carry snowpack (got {:.2})",
+                        r.snow_coverage
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn w2_03_zero_capital_pad_town_road_river_or_landform_regressions() {
+        use crate::relief::fixtures::sample_hydromill_pilot_site_plan;
+        use crate::world_gen::{evaluate_multi_noise_terrain, CapitalGradingField};
+
+        let seed = 20261221_u64;
+        let chart = atlas::atlas();
+        let plan = sample_hydromill_pilot_site_plan();
+        let prot = LandformProtection::from_world(chart, &[&plan]).expect("world protection");
+        let field = OrographyField::new(seed, plan)
+            .attach_world_landforms(&prot)
+            .expect("attach world landforms");
+        let lf = field.landforms().expect("landforms present");
+
+        // 1. Landform density safely increased (>= 1.0/km2) with ZERO overlap into any capital,
+        //    town, road, or river exclusion zone.
+        let density_per_km2 = lf.instances().len() as f64 / chart.area_km2();
+        println!(
+            "W2_03_LANDFORMS count={} density={density_per_km2:.2}/km2",
+            lf.instances().len()
+        );
+        assert!(
+            lf.instances().len() >= 320 && density_per_km2 >= 1.0,
+            "expected higher wilderness landform density (>= 320 / >= 1.0/km2), got {} ({density_per_km2:.2}/km2)",
+            lf.instances().len()
+        );
+        for inst in lf.instances() {
+            assert!(
+                prot.conflict(inst).is_none(),
+                "landform {} violated world protection: {:?}",
+                inst.id(),
+                prot.conflict(inst)
+            );
+            let [cx, cz] = inst.center_xz_m();
+            let r = inst.diameter_m() * 0.5;
+            for site in &chart.sites {
+                let d = (cx - site.x).hypot(cz - site.z);
+                let min_clear = site.radius_m + if site.is_capital() { 185.0 } else { 120.0 } + r;
+                assert!(
+                    d >= min_clear - 1e-6,
+                    "landform {} encroached on {} (d={d:.1}m < {min_clear:.1}m)",
+                    inst.id(),
+                    site.id
+                );
+            }
+            for route in chart.roads.iter().chain(&chart.rivers) {
+                let d = route.distance_to(cx, cz);
+                let min_clear = route.width_m * 0.5 + 48.0 + r;
+                assert!(
+                    d >= min_clear - 1e-6,
+                    "landform {} encroached on route {} (d={d:.1}m < {min_clear:.1}m)",
+                    inst.id(),
+                    route.id
+                );
+            }
+        }
+
+        // 2. Zero capital/town pad elevation drift, zero poke-through, zero flooded pads!
+        for site in chart.sites.iter().skip(1) {
+            if site.has_rolling_terrain() {
+                let (_, s, _) = atlas::sample(seed, site.x, site.z);
+                assert!((f64::from(s.height_m) - site.elevation_m).abs() < 1e-5);
+                assert!((field.sample_elevation_only(site.x, site.z) - site.elevation_m).abs() < 1e-5);
+                continue;
+            }
+            // Probe center + 16 points across the entire pad disc (`0.5 R` and `0.92 R`).
+            for &frac in &[0.0_f64, 0.50, 0.92] {
+                let steps = if frac == 0.0 { 1 } else { 8 };
+                for k in 0..steps {
+                    let ang = std::f64::consts::TAU * (k as f64) / (steps as f64);
+                    let x = site.x + ang.cos() * site.radius_m * frac;
+                    let z = site.z + ang.sin() * site.radius_m * frac;
+                    let inf = atlas::influence(x, z);
+                    assert_eq!(inf.relief_immunity_mask(), 0.0, "{} pad immunity must be 0", site.id);
+                    let h_oro = field.sample_elevation_only(x, z);
+                    let h_rdg = sample_ridge_system(x, z, seed).elevation_m;
+                    let s_mn = evaluate_multi_noise_terrain(seed, x, z);
+                    assert!(
+                        (h_oro - site.elevation_m).abs() < 1e-6,
+                        "{} pad OrographyField drift at ({x:.1},{z:.1}): got {h_oro:.4}m vs {:.1}m",
+                        site.id, site.elevation_m
+                    );
+                    assert!(
+                        (h_rdg - site.elevation_m).abs() < 1e-6,
+                        "{} pad RidgeSystem drift at ({x:.1},{z:.1}): got {h_rdg:.4}m vs {:.1}m",
+                        site.id, site.elevation_m
+                    );
+                    assert!(
+                        (f64::from(s_mn.height_m) - site.elevation_m).abs() < 1e-5,
+                        "{} pad MultiNoise drift at ({x:.1},{z:.1}): got {:.4}m vs {:.1}m",
+                        site.id, s_mn.height_m, site.elevation_m
+                    );
+                    assert!(
+                        f64::from(s_mn.height_m) > f64::from(s_mn.water_surface_y_m) + 1.0 && s_mn.river_factor == 0.0,
+                        "{} pad flooded at ({x:.1},{z:.1})",
+                        site.id
+                    );
+                }
+            }
+        }
+
+        // 3. Greyharbor 23 pilot capital masks: zero deck poke-through.
+        let grading = CapitalGradingField::from_pilot_defaults();
+        for m in grading.masks() {
+            let cx = 0.5 * (m.min_x + m.max_x);
+            let cz = 0.5 * (m.min_z + m.max_z);
+            let s = evaluate_multi_noise_terrain(seed, cx, cz);
+            let g = grading.grade_point(cx, cz, f64::from(s.height_m), 0.1, 0.5);
+            let q = grading.apply_edits_and_quantize(cx, cz, &g, s.primary_biome, 0.1, &[]);
+            assert!(
+                f64::from(q) <= m.y + 0.001,
+                "Greyharbor mask {} poked through deck ({q:.2}m > {:.2}m)",
+                m.id, m.y
+            );
+        }
+
+        // 4. All 7 surveyed postroads: zero terrain poke-through, dry, and grade < 0.20 in BOTH
+        //    OrographyField (with landforms!) and evaluate_multi_noise_terrain.
+        let mut road_samples = 0usize;
+        for road in &chart.roads {
+            for pair in road.points.windows(2) {
+                let len = (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+                let n = (len / 10.0).ceil().max(1.0) as usize;
+                let step = len / (n as f64);
+                let mut prev_oro: Option<f64> = None;
+                let mut prev_mn: Option<f64> = None;
+                for i in 0..=n {
+                    let t = (i as f64) / (n as f64);
+                    let x = pair[0][0] + (pair[1][0] - pair[0][0]) * t;
+                    let z = pair[0][1] + (pair[1][1] - pair[0][1]) * t;
+                    if x.abs() < 1340.0 && z > -3820.0 {
+                        prev_oro = None;
+                        prev_mn = None;
+                        continue;
+                    }
+                    let inf = atlas::influence(x, z);
+                    assert_eq!(inf.relief_immunity_mask(), 0.0, "road {} immunity != 0 at ({x:.1},{z:.1})", road.id);
+                    let h_oro = field.sample_elevation_only(x, z);
+                    let s_mn = evaluate_multi_noise_terrain(seed, x, z);
+                    let h_mn = f64::from(s_mn.height_m);
+                    assert!(
+                        (h_oro - h_mn).abs() < 1e-4,
+                        "road {} OrographyField ({h_oro:.3}m) diverged from MultiNoise ({h_mn:.3}m) at ({x:.1},{z:.1})",
+                        road.id
+                    );
+                    assert!(
+                        h_mn > f64::from(s_mn.water_surface_y_m) && s_mn.river_factor == 0.0,
+                        "road {} flooded at ({x:.1},{z:.1})",
+                        road.id
+                    );
+                    if let (Some(po), Some(pm)) = (prev_oro, prev_mn) {
+                        assert!((h_oro - po).abs() / step < 0.20, "road {} oro grade violation", road.id);
+                        assert!((h_mn - pm).abs() / step < 0.20, "road {} mn grade violation", road.id);
+                    }
+                    prev_oro = Some(h_oro);
+                    prev_mn = Some(h_mn);
+                    road_samples += 1;
+                }
+            }
+        }
+        assert!(road_samples >= 2000);
+
+        // 5. Both surveyed rivers: monotonic descent to sea level, zero damming.
+        for river in &chart.rivers {
+            let mut last_water = f64::INFINITY;
+            for pair in river.points.windows(2) {
+                for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                    let x = pair[0][0] + (pair[1][0] - pair[0][0]) * t;
+                    let z = pair[0][1] + (pair[1][1] - pair[0][1]) * t;
+                    let (_, s, _) = atlas::sample(seed, x, z);
+                    let h_oro = field.sample_elevation_only(x, z);
+                    let w_y = f64::from(s.water_surface_y_m);
+                    assert!(w_y <= last_water + 1e-5, "river {} water rose", river.id);
+                    assert!((w_y - h_oro - 3.5).abs() < 1e-4, "river {} bed blocked at ({x:.1},{z:.1})", river.id);
+                    last_water = w_y;
+                }
+            }
+            assert!((last_water - 0.0).abs() < 1e-5);
+        }
     }
 }

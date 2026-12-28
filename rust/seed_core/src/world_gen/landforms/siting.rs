@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     neighbors, region_stream, LandformCatalog, LandformError, LandformField, LandformGenerator,
-    LandformInstance, CANDIDATE_SLOTS, MIN_SPACING_M, REGION_PITCH_M,
+    LandformInstance, CANDIDATE_SLOTS, MIN_SPACING_M, PRIMARY_CANDIDATE_SLOTS, REGION_PITCH_M,
 };
 use crate::relief::{ProtectedGeometry, ReliefSitePlan};
 use crate::world_assets::ReviewStatus;
@@ -100,18 +100,22 @@ impl LandformProtection {
     ) -> Result<Self, LandformError> {
         let mut protection = Self::default();
         for site in &atlas.sites {
+            // Reserve the full capital grading apron (+185 m) and town approach (+120 m)
+            // so no landform edifice or apron can ever encroach on any capital or town pad.
+            let clearance_m = if site.is_capital() { 185.0 } else { 120.0 };
             protection.add(
                 &site.id,
                 ProtectedGeometry::cylinder(site.x, site.z, site.radius_m),
-                0.0,
+                clearance_m,
             )?;
         }
         for route in atlas.roads.iter().chain(&atlas.rivers) {
             for (segment, ends) in route.points.windows(2).enumerate() {
+                // Enforce 48 m lateral exclusion beyond every road carriageway and river channel.
                 protection.add(
                     format!("{}:{segment}", route.id),
                     ProtectedGeometry::capsule(ends[0], ends[1], route.width_m * 0.5),
-                    0.0,
+                    48.0,
                 )?;
             }
         }
@@ -266,7 +270,7 @@ impl<'a> LandformPlanner<'a> {
             return self.world_proposals(region, survey);
         }
         let stream = region_stream(self.world_seed, region);
-        (0..CANDIDATE_SLOTS)
+        (0..PRIMARY_CANDIDATE_SLOTS)
             .filter_map(|slot| {
                 let mut site_rng = stream.fork("siting", u64::from(slot));
                 let center_xz_m = [
@@ -297,6 +301,7 @@ impl<'a> LandformPlanner<'a> {
                     .conflict(&instance)
                     .is_none()
                     .then(|| Proposal {
+                        tier: 0,
                         priority: site_rng.next_u64(),
                         instance,
                     })
@@ -314,6 +319,7 @@ impl<'a> LandformPlanner<'a> {
             .fork("world_archetypes", u64::from(WORLD_LANDFORM_VERSION));
         (0..CANDIDATE_SLOTS)
             .filter_map(|slot| {
+                let is_primary = slot < PRIMARY_CANDIDATE_SLOTS;
                 let slot_stream = stream.fork("siting", u64::from(slot));
                 let mut best = None;
                 for attempt in 0..8 {
@@ -323,16 +329,31 @@ impl<'a> LandformPlanner<'a> {
                         (f64::from(region.rz) + rng.next_f64()) * REGION_PITCH_M,
                     ];
                     let Some(site) = survey(center) else { continue };
-                    // Rare substrate or shoreline windows receive preference over common ground.
-                    // An impact can occur independently from the host geology.
-                    let (generator, affinity) = match site.host {
-                        LandformHost::Coast => (Coastal, 2),
-                        LandformHost::Volcanic => (Volcanic, 2),
-                        LandformHost::Geothermal => (Hydrothermal, 2),
-                        _ if rng.next_f64() < 0.11 => (Impact, 1),
-                        LandformHost::SolubleBedrock => (Karst, 1),
-                        LandformHost::Alpine => (Glacial, 1),
-                        LandformHost::Inland => (Erosion, 1),
+                    let (generator, affinity, midscale_range) = if is_primary {
+                        // Primary tier-0 macro slots: exact existing RNG & affinity contract.
+                        let (gen, aff) = match site.host {
+                            LandformHost::Coast => (Coastal, 2),
+                            LandformHost::Volcanic => (Volcanic, 2),
+                            LandformHost::Geothermal => (Hydrothermal, 2),
+                            _ if rng.next_f64() < 0.11 => (Impact, 1),
+                            LandformHost::SolubleBedrock => (Karst, 1),
+                            LandformHost::Alpine => (Glacial, 1),
+                            LandformHost::Inland => (Erosion, 1),
+                        };
+                        (gen, aff, None)
+                    } else {
+                        // Secondary tier-1 mid-scale wilderness slots: escarpments, crags, river
+                        // bluffs, and rocky outcrops sized to fill gaps between macro landmarks
+                        // without displacing tier-0 landmarks or encroaching on protected zones.
+                        let (gen, aff, range) = match site.host {
+                            LandformHost::Coast => (Coastal, 2, [145.0, 300.0]),
+                            LandformHost::Geothermal => (Hydrothermal, 2, [130.0, 260.0]),
+                            LandformHost::Volcanic => (Erosion, 1, [160.0, 330.0]),
+                            LandformHost::SolubleBedrock => (Karst, 1, [145.0, 310.0]),
+                            LandformHost::Alpine => (Glacial, 1, [180.0, 360.0]),
+                            LandformHost::Inland => (Erosion, 1, [155.0, 340.0]),
+                        };
+                        (gen, aff, Some(range))
                     };
                     if best.as_ref().is_some_and(|(rank, _)| *rank >= affinity) {
                         continue;
@@ -343,9 +364,26 @@ impl<'a> LandformPlanner<'a> {
                         Coastal | Erosion | Glacial => site.yaw_rad,
                         _ => None,
                     };
-                    let instance = recipe.instantiate_at(self.world_seed, region, slot, center, yaw);
+                    let instance = match midscale_range {
+                        Some(range) => recipe.instantiate_with_diameter_range(
+                            self.world_seed,
+                            region,
+                            slot,
+                            center,
+                            yaw,
+                            range,
+                        ),
+                        None => recipe.instantiate_at(self.world_seed, region, slot, center, yaw),
+                    };
                     if self.protection.conflict(&instance).is_none() {
-                        best = Some((affinity, Proposal { priority: rng.next_u64(), instance }));
+                        best = Some((
+                            affinity,
+                            Proposal {
+                                tier: u8::from(!is_primary),
+                                priority: rng.next_u64(),
+                                instance,
+                            },
+                        ));
                         if affinity == 2 {
                             break;
                         }
@@ -358,13 +396,15 @@ impl<'a> LandformPlanner<'a> {
 }
 
 struct Proposal {
+    tier: u8,
     priority: u64,
     instance: LandformInstance,
 }
 
 impl Proposal {
-    fn rank(&self) -> (u64, RegionCoord, u8) {
+    fn rank(&self) -> (u8, u64, RegionCoord, u8) {
         (
+            self.tier,
             self.priority,
             self.instance.region(),
             self.instance.data.slot,

@@ -38,7 +38,10 @@ pub const MAX_DIAMETER_M: f64 = 1500.0;
 pub const REGION_PITCH_M: f64 = 1536.0;
 pub const MIN_SPACING_M: f64 = 24.0;
 pub const LANDFORM_GENERATOR_VERSION: u32 = 1;
-const CANDIDATE_SLOTS: u8 = 2;
+/// Primary macro landform slots per region (tier 0; preserves pinned macro landmarks).
+pub(super) const PRIMARY_CANDIDATE_SLOTS: u8 = 2;
+/// Total candidate slots per `1536 m x 1536 m` region (`2` macro + `4` mid-scale wilderness slots).
+const CANDIDATE_SLOTS: u8 = 6;
 
 #[derive(Debug, Error)]
 pub enum LandformError {
@@ -254,9 +257,30 @@ impl LandformRecipe {
         center_xz_m: [f64; 2],
         yaw_rad: Option<f64>,
     ) -> LandformInstance {
+        self.instantiate_with_diameter_range(
+            world_seed,
+            region,
+            slot,
+            center_xz_m,
+            yaw_rad,
+            self.diameter_m,
+        )
+    }
+
+    fn instantiate_with_diameter_range(
+        &self,
+        world_seed: u64,
+        region: RegionCoord,
+        slot: u8,
+        center_xz_m: [f64; 2],
+        yaw_rad: Option<f64>,
+        diameter_range_m: [f64; 2],
+    ) -> LandformInstance {
         let mut rng = shape_stream(world_seed, region, &self.asset_id, slot);
         let seed = rng.next_u64();
-        let diameter_m = random_between(&mut rng, self.diameter_m[0], self.diameter_m[1]);
+        let lo = diameter_range_m[0].clamp(MIN_DIAMETER_M, MAX_DIAMETER_M);
+        let hi = diameter_range_m[1].clamp(lo, MAX_DIAMETER_M);
+        let diameter_m = random_between(&mut rng, lo, hi);
         let random_yaw = TAU * rng.next_f64();
         LandformInstance::build(
             world_seed,

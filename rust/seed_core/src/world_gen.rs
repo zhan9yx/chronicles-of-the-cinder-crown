@@ -887,7 +887,9 @@ fn fbm_2d(s_lo: u32, s_hi: u32, wx: f64, wz: f64, base_scale: f64, octaves: u32,
 /// stitch seamlessly from `0m` out to `4500m+`.
 pub fn evaluate_multi_noise_terrain(seed: u64, wx: f64, wz: f64) -> MultiNoiseSample {
     let mut sample = natural_terrain(seed, wx, wz);
-    atlas::influence(wx, wz).apply(&mut sample);
+    let f = atlas::influence(wx, wz);
+    f.apply(&mut sample);
+    crate::relief::orography::apply_continental_relief_to_multi_noise(seed, wx, wz, &f, &mut sample);
     sample
 }
 
