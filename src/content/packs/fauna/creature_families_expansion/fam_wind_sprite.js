@@ -206,15 +206,15 @@ export const MOTION_FIT = Object.freeze({
     }),
     Object.freeze({
       id: 'hand_r',
-      bone: 'arm_R',
-      at: Object.freeze([4 * VS, -5 * VS, 2 * VS]),
+      bone: 'arm_R_lower',
+      at: Object.freeze([2 * VS, -3 * VS, 1 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'hand_l',
-      bone: 'arm_L',
-      at: Object.freeze([-4 * VS, -5 * VS, 2 * VS]),
+      bone: 'arm_L_lower',
+      at: Object.freeze([-2 * VS, -3 * VS, 1 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -278,8 +278,8 @@ export const VARIANT_MATRIX = Object.freeze({
 });
 
 const SOCKET_SPECS = Object.freeze([
-  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R', position: Object.freeze([0.088, -0.11, 0.044]) }),
-  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L', position: Object.freeze([-0.088, -0.11, 0.044]) }),
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.044, -0.066, 0.022]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.044, -0.066, 0.022]) }),
   Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0.0, 0.088, -0.066]) }),
   Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0.0, 0.22, -0.022]) }),
 ]);
@@ -288,8 +288,10 @@ const SPRITE_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.30, 0.30], ry: [-0.42, 0.42], rz: [-0.26, 0.26], bend: 0.44 }),
   torso: jointLimits('torso', false, { rx: [-0.26, 0.28], ry: [-0.38, 0.38], rz: [-0.22, 0.22], bend: 0.40 }),
   head: jointLimits('head', false, { rx: [-0.40, 0.44], ry: [-0.56, 0.56], rz: [-0.28, 0.28], bend: 0.62 }),
-  arm_L: jointLimits('shoulder', false, { rx: [-0.95, 0.72], ry: [-0.44, 0.44], rz: [-0.66, 0.36], bend: 0.90 }),
-  arm_R: jointLimits('shoulder', false, { rx: [-0.95, 0.72], ry: [-0.44, 0.44], rz: [-0.36, 0.66], bend: 0.90 }),
+  arm_L_upper: jointLimits('shoulder', false, { rx: [-0.95, 0.72], ry: [-0.44, 0.44], rz: [-0.66, 0.36], bend: 0.90 }),
+  arm_R_upper: jointLimits('shoulder', false, { rx: [-0.95, 0.72], ry: [-0.44, 0.44], rz: [-0.36, 0.66], bend: 0.90 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.10, 0.04], ry: [-0.24, 0.24], rz: [-0.18, 0.18], bend: 1.14 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.10, 0.04], ry: [-0.24, 0.24], rz: [-0.18, 0.18], bend: 1.14 }),
   wing_L: jointLimits('wing_L', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.85, 0.45], bend: 0.85 }),
   wing_R: jointLimits('wing_R', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.45, 0.85], bend: 0.85 }),
 });
@@ -575,16 +577,28 @@ export function buildVisual(ctx = {}) {
         }
       });
 
-      // 4. EXPRESSIVE SWEPT-OUT SPIRIT ARMS WITH DELICATE WRIST WISPS (`arm_L`, `arm_R`)
+      // 4. EXPRESSIVE SWEPT-OUT 2-SEGMENT SPIRIT ARMS WITH DELICATE WRIST WISPS (`arm_L_upper`/`lower`, `arm_R_upper`/`lower`)
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
-        const axLo = s < 0 ? -12 : 2;
-        const axHi = s < 0 ? -2 : 12;
-        part(`arm_${side}`, 'torso', [s * 4, 21, 0], [axLo, 12, -3], [axHi, 24, 7], 'skin_living', (h) => {
+        const uLoX = s < 0 ? -9 : 1;
+        const uHiX = s < 0 ? -1 : 9;
+        part(`arm_${side}_upper`, 'torso', [s * 4, 21, 0], [uLoX, 16, -3], [uHiX, 24, 5], 'skin_living', (h) => {
           h.sculptChain(
             [
               { x: s * 3.4, y: 21.0, z: 0.4, rx: 1.65, ry: 1.6, rz: 1.6, p: 2.15 },
-              { x: s * 6.0, y: 18.8, z: 1.2, rx: 1.55, ry: 1.55, rz: 1.55, p: 2.15 },
+              { x: s * 6.0, y: 18.8, z: 1.2, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.15 },
+            ],
+            sh.skin,
+            'skin_living',
+          );
+        });
+
+        const fLoX = s < 0 ? -12 : 3;
+        const fHiX = s < 0 ? -3 : 12;
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 6, 19, 1], [fLoX, 12, -2], [fHiX, 22, 7], 'skin_living', (h) => {
+          h.sculptChain(
+            [
+              { x: s * 5.8, y: 19.2, z: 1.1, rx: 1.55, ry: 1.55, rz: 1.55, p: 2.15 },
               { x: s * 7.6, y: 16.0, z: 2.2, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.15 },
             ],
             sh.skin,
@@ -733,7 +747,7 @@ const SPECIAL_MATERIAL_CHANNELS = Object.freeze([
   },
   {
     channel: 'emissive_rune',
-    parts: ['torso', 'head', 'arm_L', 'arm_R', 'wing_L', 'wing_R', 'pelvis'],
+    parts: ['torso', 'head', 'arm_L_lower', 'arm_R_lower', 'wing_L', 'wing_R', 'pelvis'],
     note: 'Floating zephyr chest sigil, wing-tip wind wisps, and breeze threads (decoupled from eye_luminous ID 33)',
   },
   {

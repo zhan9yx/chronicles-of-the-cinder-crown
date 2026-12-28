@@ -931,10 +931,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   return buildVampireEliteRig(id || ASSET_ID, ctx);
 }
 
-export function createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
-
 const TAGS = Object.freeze(['creature', 'fauna', 'vampire', 'biped', 'elite', 'crimson_lord', 'crypt', 'ruin', 'cliff', 'town_village']);
 
 const BASE_ENTRY = buildMythicEntry({
@@ -1013,8 +1009,11 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   build,
   buildVisual,
-  createInstance,
 });
+
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;

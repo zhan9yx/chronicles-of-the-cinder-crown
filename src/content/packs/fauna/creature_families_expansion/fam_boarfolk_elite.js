@@ -11,7 +11,8 @@
  *   pierced by brass septum ring, colossal curved brass-ringed ivory war-tusks
  *   (`ashlar`/`brass`), notched ears (`ear_L`, `ear_R`), and blazing amber
  *   Style A `eye_cornea` (ID 30) framed by crisp `eyelid_skin` (ID 31) orbits.
- * - Heavy two-handed battle-halberd / war-cleaver on `arm_R`, armored greaves &
+ * - Heavy two-handed battle-halberd / war-cleaver on `arm_R_lower` (2-segment arms
+ *   `arm_L_upper`/`arm_L_lower`, `arm_R_upper`/`arm_R_lower`), armored greaves &
  *   iron-shod cloven hooves grounded solidly at `y = 0..2`.
  * - Honors ALL 24 looks in `VARIANT_MATRIX` (`specialist`/`chief`/`lord`, roles
  *   `tuskguard`/`ramcharger`/`bristle_warden`, `base`/`broad_tusks`, `mud_bristle`)
@@ -238,8 +239,8 @@ export const MOTION_FIT = Object.freeze({
     }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'hand_r', bone: 'arm_R', at: Object.freeze([0.024, -0.528, 0.144]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'hand_l', bone: 'arm_L', at: Object.freeze([-0.024, -0.528, 0.144]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'hand_r', bone: 'arm_R_lower', at: Object.freeze([0, -0.36, 0.072]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'hand_l', bone: 'arm_L_lower', at: Object.freeze([0, -0.36, 0.072]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
     Object.freeze({ id: 'back_high', bone: 'torso', at: Object.freeze([0, 0.384, -0.216]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
     Object.freeze({ id: 'head_top', bone: 'head', at: Object.freeze([0, 0.288, 0.048]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
@@ -254,8 +255,10 @@ export const JOINT_LIMITS = Object.freeze({
   ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.30, 0.30], bend: 0.40 }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.30, 0.30], bend: 0.40 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.32], ry: [-0.40, 0.40], rz: [-0.24, 0.24], bend: 0.46 }),
-  arm_L: jointLimits('arm_L', false, { rx: [-1.38, 0.90], ry: [-0.36, 0.36], rz: [-0.48, 0.30], bend: 1.4 }),
-  arm_R: jointLimits('arm_R', false, { rx: [-1.38, 0.90], ry: [-0.36, 0.36], rz: [-0.30, 0.48], bend: 1.4 }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.38, 0.90], ry: [-0.36, 0.36], rz: [-0.48, 0.30], bend: 1.4 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.38, 0.90], ry: [-0.36, 0.36], rz: [-0.30, 0.48], bend: 1.4 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.25, 0.04], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 1.30 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.25, 0.04], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 1.30 }),
   leg_L: jointLimits('leg_L', false, { rx: [-0.72, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.80 }),
   foot_L: jointLimits('foot_L', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
   leg_R: jointLimits('leg_R', false, { rx: [-0.72, 0.62], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.80 }),
@@ -263,8 +266,8 @@ export const JOINT_LIMITS = Object.freeze({
 });
 
 const SOCKET_SPECS = Object.freeze([
-  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R', position: Object.freeze([0.024, -0.528, 0.144]) }),
-  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L', position: Object.freeze([-0.024, -0.528, 0.144]) }),
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0, -0.36, 0.072]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([0, -0.36, 0.072]) }),
   Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.384, -0.216]) }),
   Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.288, 0.048]) }),
 ]);
@@ -389,8 +392,10 @@ function animateElite(handle, t, clip, actionT) {
   const neck = handle.joints.neck;
   const head = handle.joints.head;
   const torso = handle.joints.torso;
-  const armR = handle.joints.arm_R;
-  const armL = handle.joints.arm_L;
+  const armR = handle.joints.arm_R_upper;
+  const armL = handle.joints.arm_L_upper;
+  const foreR = handle.joints.arm_R_lower;
+  const foreL = handle.joints.arm_L_lower;
 
   const earBob = (clip === 'run' || clip === 'attack_charge')
     ? 0.16 * Math.sin(t * 7.0)
@@ -404,21 +409,26 @@ function animateElite(handle, t, clip, actionT) {
     if (neck) neck.rotation.x = 0.22;
     if (head) head.rotation.x = 0.14;
     if (jaw) jaw.rotation.x = 0.18 + 0.10 * Math.abs(Math.sin(actionT * 5.6));
+    if (foreR) foreR.rotation.x = -0.32;
+    if (foreL) foreL.rotation.x = -0.26;
   } else if (clip === 'roar' || clip === 'special') {
     const surge = 0.5 + 0.5 * Math.sin(actionT * 4.4);
     if (head) head.rotation.x = -0.24 * surge;
     if (jaw) jaw.rotation.x = 0.42 * surge;
     if (armR) armR.rotation.x = -1.10 * surge;
     if (armL) armL.rotation.x = -0.82 * surge;
+    if (foreR) foreR.rotation.x = -0.34 * surge;
+    if (foreL) foreL.rotation.x = -0.24 * surge;
   } else if (clip === 'attack' || clip === 'attack_bite') {
     const swing = Math.sin(actionT * 5.6);
     if (armR) armR.rotation.x = -0.96 + 0.50 * swing;
+    if (foreR) foreR.rotation.x = -0.34 - 0.18 * Math.max(0, -swing);
     if (jaw) jaw.rotation.x = 0.28 * Math.max(0, swing);
   } else if (jaw) {
     jaw.rotation.x = 0.02 + 0.02 * Math.sin(t * 1.2);
   }
 
-  for (const j of [earL, earR, jaw, tail, neck, head, torso, armR, armL]) {
+  for (const j of [earL, earR, jaw, tail, neck, head, torso, armR, armL, foreR, foreL]) {
     j?.object3D?.rotation?.set?.(j.rotation.x, j.rotation.y, j.rotation.z);
   }
 }
@@ -776,20 +786,36 @@ export function buildVisual(ctx = {}) {
         });
       });
 
-      // 6. Heavy Armored Arms (`arm_L`, `arm_R`) + two-handed battle-halberd on `arm_R`
+      // 6. Heavy Armored 2-Segment Arms (`arm_L_upper`/`lower`, `arm_R_upper`/`lower`) + two-handed battle-halberd on `arm_R_lower`
       for (const [side, s] of [['L', -1], ['R', 1]]) {
         const ax = s * 15;
+        const ex = s * 17;
         const isWeaponArm = side === 'R';
-        const loX = isWeaponArm ? 9 : -22;
-        const hiX = isWeaponArm ? 23 : -9;
-        const hiY = isWeaponArm ? 80 : 65;
-        const hiZ = isWeaponArm ? 22 : 12;
-        part(`arm_${side}`, 'torso', [ax, 58, 0], [loX, 20, -7], [hiX, hiY, hiZ], 'fur', (h) => {
+        const uLoX = isWeaponArm ? 8 : -22;
+        const uHiX = isWeaponArm ? 22 : -8;
+        part(`arm_${side}_upper`, 'torso', [ax, 58, 0], [uLoX, 37, -6], [uHiX, 65, 8], 'fur', (h) => {
+          // Single-material ('fur') upper arm overlapping shoulder & elbow solidly
           h.sculptChain(
             [
               { x: s * 13.4, y: 59.0, z: 0.8, rx: 4.8, ry: 4.6, rz: 4.6, p: 2.15 },
               { x: s * 16.0, y: 49.5, z: 1.6, rx: 3.8, ry: 4.2, rz: 3.8, p: 2.2 },
-              { x: s * 16.6, y: 41.0, z: 3.2, rx: 3.4, ry: 3.8, rz: 3.5, p: 2.2 },
+              { x: s * 16.6, y: 41.5, z: 3.2, rx: 3.5, ry: 3.8, rz: 3.5, p: 2.2 },
+            ],
+            sh.hide,
+            'fur',
+          );
+        });
+
+        const fLoX = isWeaponArm ? 12 : -22;
+        const fHiX = isWeaponArm ? 23 : -12;
+        const fHiY = isWeaponArm ? 80 : 49;
+        const fHiZ = isWeaponArm ? 22 : 12;
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [ex, 43, 3], [fLoX, 20, -4], [fHiX, fHiY, fHiZ], 'fur', (h) => {
+          // Solidly overlapping elbow joint cap down through forearm and wrist
+          h.sculptChain(
+            [
+              { x: s * 16.6, y: 44.5, z: 2.8, rx: 3.4, ry: 3.5, rz: 3.4, p: 2.2 },
+              { x: s * 16.7, y: 40.5, z: 3.4, rx: 3.3, ry: 3.5, rz: 3.4, p: 2.2 },
               { x: s * 16.8, y: 31.5, z: 5.4, rx: 3.2, ry: 3.5, rz: 3.4, p: 2.25 },
             ],
             sh.hide,
@@ -803,7 +829,7 @@ export function buildVisual(ctx = {}) {
           h.superEllipsoid(s * 16.8, 28.0, 6.2, 3.1, 3.1, 3.4, 2.35, sh.leather, 'fur');
           h.box(s * 16 - 1, 27, 9, s * 16 + 2, 29, 9, () => TONES.plateLit, 'forged_metal');
 
-          // Imposing crescent battle-halberd / war-cleaver angled outward slightly on `arm_R`
+          // Imposing crescent battle-halberd / war-cleaver angled outward slightly on `arm_R_lower`
           if (isWeaponArm) {
             h.sculptChain(
               [
@@ -855,7 +881,8 @@ export function buildVisual(ctx = {}) {
       for (const [side, s] of [['L', -1], ['R', 1]]) {
         const hx = s * 7.5;
         const cx = Math.round(hx);
-        part(`leg_${side}`, 'pelvis', [hx, 32, 0], [Math.floor(hx) - 6, 4, -6], [Math.ceil(hx) + 6, 37, 8], 'fur', (h) => {
+        part(`leg_${side}`, 'pelvis', [hx, 32, 0], [Math.floor(hx) - 6, 4, -6], [Math.ceil(hx) + 6, 37, 8], 'forged_metal', (h) => {
+          // Consolidate thigh leather & greave plate on forged_metal (matching pelvis) to keep total draws at 23 <= 24
           h.sculptChain(
             [
               { x: hx, y: 33.8, z: 0, rx: 4.1, ry: 4.2, rz: 4.2, p: 2.2 },
@@ -868,8 +895,8 @@ export function buildVisual(ctx = {}) {
               y >= 7 && y <= 16
                 ? (y === 15 ? sh.brass(x, y, z, nx, ny, nz) : sh.plate(x, y, z, nx, ny, nz))
                 : y >= 22
-                  ? sh.leather(x, y, z, nx, ny, nz)
-                  : sh.hide(x, y, z, nx, ny, nz)
+                  ? (ny > 0.2 ? TONES.leatherLit : TONES.leatherDark)
+                  : (ny > 0.25 ? (isMud ? TONES.mudLit : TONES.russetLit) : (isMud ? TONES.mudShade : TONES.russetShade))
             ),
             'forged_metal',
           );

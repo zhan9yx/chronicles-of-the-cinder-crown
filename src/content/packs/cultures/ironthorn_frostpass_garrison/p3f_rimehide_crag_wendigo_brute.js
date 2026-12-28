@@ -723,10 +723,6 @@ export function build(ctx = {}) {
   return sculptWendigoRig(ctx);
 }
 
-export function createInstance(ctx = {}) {
-  return sculptWendigoRig(ctx);
-}
-
 const BASE_ENTRY = buildMegafaunaEntry({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -761,8 +757,11 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VS,
   build,
-  createInstance,
 });
+
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;

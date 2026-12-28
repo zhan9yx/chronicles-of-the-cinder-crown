@@ -11,9 +11,10 @@
  *   with nostrils, notched drooping ears (`ear_L`, `ear_R`), twin upturned curved
  *   ivory tusks (`ashlar`) on articulated `jaw`, and Style A bright amber `eye_cornea`
  *   (ID 30) eyes framed by crisp `eyelid_skin` (ID 31) orbits.
- * - Muscular arms (`arm_L`, `arm_R`) carrying a heavy iron meat-cleaver/war-axe on
- *   `arm_R`, bent-knee legs (`leg_L`, `leg_R`) with rope-wrapped shins and dark
- *   cloven war-trotters grounded solidly at `y = 0..2`.
+ * - Muscular 2-segment arms (`arm_L_upper`/`arm_L_lower`, `arm_R_upper`/`arm_R_lower`)
+ *   carrying a heavy iron meat-cleaver/war-axe on `arm_R_lower`, bent-knee legs
+ *   (`leg_L`, `leg_R`) with rope-wrapped shins and dark cloven war-trotters grounded
+ *   solidly at `y = 0..2`.
  * - Honors ALL 4 looks in `VARIANT_MATRIX` (`common`/`veteran`, `base`/`long_tusks`,
  *   `null`/`mud_bristle`) with live `hand.R`, `hand.L`, `back.high`, `head` sockets.
  */
@@ -190,8 +191,8 @@ export const MOTION_FIT = Object.freeze({
     }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({ id: 'hand_r', bone: 'arm_R', at: Object.freeze([1 * VS, -22 * VS, 6 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
-    Object.freeze({ id: 'hand_l', bone: 'arm_L', at: Object.freeze([-1 * VS, -22 * VS, 6 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'hand_r', bone: 'arm_R_lower', at: Object.freeze([0, -13 * VS, 3 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'hand_l', bone: 'arm_L_lower', at: Object.freeze([0, -13 * VS, 3 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
     Object.freeze({ id: 'back_high', bone: 'torso', at: Object.freeze([0, 14 * VS, -8 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
     Object.freeze({ id: 'head_top', bone: 'head', at: Object.freeze([0, 10 * VS, 2 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
@@ -246,8 +247,8 @@ export const VARIANT_MATRIX = Object.freeze({
 });
 
 const SOCKET_SPECS = Object.freeze([
-  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R', position: Object.freeze([0.022, -0.484, 0.132]) }),
-  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L', position: Object.freeze([-0.022, -0.484, 0.132]) }),
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0, -0.286, 0.066]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([0, -0.286, 0.066]) }),
   Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.308, -0.176]) }),
   Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.22, 0.044]) }),
 ]);
@@ -266,8 +267,10 @@ const BOAR_LIMITS = Object.freeze({
   ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.24, 0.24], rz: [-0.38, 0.38], bend: 0.46 }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.28], ry: [-0.24, 0.24], rz: [-0.38, 0.38], bend: 0.46 }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.34], ry: [-0.42, 0.42], rz: [-0.26, 0.26], bend: 0.50 }),
-  arm_L: jointLimits('arm_L', false, { rx: [-1.35, 0.88], ry: [-0.42, 0.42], rz: [-0.55, 0.35], bend: 1.4 }),
-  arm_R: jointLimits('arm_R', false, { rx: [-1.35, 0.88], ry: [-0.42, 0.42], rz: [-0.35, 0.55], bend: 1.4 }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.35, 0.88], ry: [-0.42, 0.42], rz: [-0.55, 0.35], bend: 1.4 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.35, 0.88], ry: [-0.42, 0.42], rz: [-0.35, 0.55], bend: 1.4 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.25, 0.04], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 1.30 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.25, 0.04], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 1.30 }),
   leg_L: jointLimits('leg_L', false, { rx: [-0.75, 0.65], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.85 }),
   foot_L: jointLimits('foot_L', false, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
   leg_R: jointLimits('leg_R', false, { rx: [-0.75, 0.65], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.85 }),
@@ -397,8 +400,10 @@ function animateBoarfolk(handle, t, clip, actionT) {
   const neck = handle.joints.neck;
   const head = handle.joints.head;
   const torso = handle.joints.torso;
-  const armR = handle.joints.arm_R;
-  const armL = handle.joints.arm_L;
+  const armR = handle.joints.arm_R_upper;
+  const armL = handle.joints.arm_L_upper;
+  const foreR = handle.joints.arm_R_lower;
+  const foreL = handle.joints.arm_L_lower;
 
   const earBob = (clip === 'run' || clip === 'attack_charge')
     ? 0.20 * Math.sin(t * 7.2)
@@ -412,12 +417,16 @@ function animateBoarfolk(handle, t, clip, actionT) {
     if (neck) neck.rotation.x = 0.22;
     if (head) head.rotation.x = 0.14;
     if (jaw) jaw.rotation.x = 0.18 + 0.12 * Math.abs(Math.sin(actionT * 6.0));
+    if (foreR) foreR.rotation.x = -0.32;
+    if (foreL) foreL.rotation.x = -0.28;
   } else if (clip === 'roar' || clip === 'special') {
     const surge = 0.5 + 0.5 * Math.sin(actionT * 4.8);
     if (head) head.rotation.x = -0.26 * surge;
     if (jaw) jaw.rotation.x = 0.44 * surge;
     if (armR) armR.rotation.x = -1.05 * surge;
     if (armL) armL.rotation.x = -0.78 * surge;
+    if (foreR) foreR.rotation.x = -0.36 * surge;
+    if (foreL) foreL.rotation.x = -0.26 * surge;
   } else if (clip === 'graze') {
     const sniff = Math.sin(t * 6.4);
     if (torso) torso.rotation.x = 0.18;
@@ -427,12 +436,13 @@ function animateBoarfolk(handle, t, clip, actionT) {
   } else if (clip === 'attack' || clip === 'attack_bite') {
     const swing = Math.sin(actionT * 5.8);
     if (armR) armR.rotation.x = -0.95 + 0.52 * swing;
+    if (foreR) foreR.rotation.x = -0.34 - 0.20 * Math.max(0, -swing);
     if (jaw) jaw.rotation.x = 0.30 * Math.max(0, swing);
   } else if (jaw) {
     jaw.rotation.x = 0.03 + 0.02 * Math.sin(t * 1.4);
   }
 
-  for (const j of [earL, earR, jaw, tail, neck, head, torso, armR, armL]) {
+  for (const j of [earL, earR, jaw, tail, neck, head, torso, armR, armL, foreR, foreL]) {
     j?.object3D?.rotation?.set?.(j.rotation.x, j.rotation.y, j.rotation.z);
   }
 }
@@ -704,21 +714,36 @@ export function buildVisual(ctx = {}) {
         });
       });
 
-      // 6. Muscular Arms (`arm_L`, `arm_R`) + heavy iron meat-cleaver/war-axe on `arm_R`
+      // 6. Muscular 2-Segment Arms (`arm_L_upper`/`lower`, `arm_R_upper`/`lower`) + heavy iron meat-cleaver/war-axe on `arm_R_lower`
       for (const [side, s] of [['L', -1], ['R', 1]]) {
         const ax = s * 13;
+        const ex = s * 15;
         const isWeaponArm = side === 'R';
-        const loX = isWeaponArm ? 8 : -20;
-        const hiX = isWeaponArm ? 21 : -8;
-        const hiY = isWeaponArm ? 64 : 59;
-        const hiZ = isWeaponArm ? 20 : 11;
-        part(`arm_${side}`, 'torso', [ax, 52, 0], [loX, 20, -6], [hiX, hiY, hiZ], 'fur', (h) => {
-          // Broad deltoid cap tucked deeply inside torso shoulder socket
+        const uLoX = isWeaponArm ? 7 : -19;
+        const uHiX = isWeaponArm ? 19 : -7;
+        part(`arm_${side}_upper`, 'torso', [ax, 52, 0], [uLoX, 34, -5], [uHiX, 58, 7], 'fur', (h) => {
+          // Broad deltoid cap tucked deeply inside torso shoulder socket down through elbow joint (1 material: 'fur')
           h.sculptChain(
             [
               { x: s * 11.4, y: 53.0, z: 0.8, rx: 4.2, ry: 4.2, rz: 4.2, p: 2.15 },
               { x: s * 14.0, y: 45.0, z: 1.4, rx: 3.4, ry: 3.8, rz: 3.4, p: 2.2 },
-              { x: s * 14.6, y: 37.5, z: 2.8, rx: 3.1, ry: 3.5, rz: 3.2, p: 2.2 },
+              { x: s * 14.6, y: 38.0, z: 2.8, rx: 3.2, ry: 3.5, rz: 3.2, p: 2.2 },
+            ],
+            sh.hide,
+            'fur',
+          );
+        });
+
+        const fLoX = isWeaponArm ? 10 : -20;
+        const fHiX = isWeaponArm ? 21 : -10;
+        const fHiY = isWeaponArm ? 64 : 45;
+        const fHiZ = isWeaponArm ? 20 : 11;
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [ex, 39, 3], [fLoX, 20, -4], [fHiX, fHiY, fHiZ], 'fur', (h) => {
+          // Solidly overlapping elbow socket cap down through forearm and wrist
+          h.sculptChain(
+            [
+              { x: s * 14.6, y: 40.5, z: 2.6, rx: 3.1, ry: 3.2, rz: 3.1, p: 2.2 },
+              { x: s * 14.7, y: 36.8, z: 3.2, rx: 3.0, ry: 3.2, rz: 3.1, p: 2.2 },
               { x: s * 14.8, y: 29.0, z: 4.8, rx: 2.9, ry: 3.2, rz: 3.0, p: 2.25 },
             ],
             sh.hide,
@@ -733,7 +758,7 @@ export function buildVisual(ctx = {}) {
           h.superEllipsoid(s * 14.8, 25.4, 5.8, 2.8, 2.8, 3.1, 2.35, sh.hide, 'fur');
           h.box(s * 14 - 1, 24, 8, s * 14 + 2, 26, 8, () => TONES.hoofDark, 'fur');
 
-          // Heavy iron meat-cleaver / war-axe angled forward & outward in `arm_R`
+          // Heavy iron meat-cleaver / war-axe angled forward & outward in `arm_R_lower`
           if (isWeaponArm) {
             h.sculptChain(
               [

@@ -9,9 +9,9 @@
  * - Sculpted caprine goat head with tapered snout, tufted chin beard, alert angled ears,
  *   sweeping ridged back-curving horns (`ashlar`), and bright golden **Style A `eye_cornea`
  *   (ID 30)** eyes with zero socket drift.
- * - Muscular bent raider arms (`arm_L` / `arm_R`) wielding a rugged jagged iron-headed
- *   war-axe on `arm_R`, and digitigrade furred satyr legs ending in crisp cloven hooves
- *   grounded flush at `y = 0..2`.
+ * - Muscular bent raider arms (`arm_L_upper`/`arm_L_lower` and `arm_R_upper`/`arm_R_lower`)
+ *   wielding a rugged jagged iron-headed war-axe on `arm_R_lower`, and digitigrade furred satyr
+ *   legs ending in crisp cloven hooves grounded flush at `y = 0..2`.
  */
 
 import {
@@ -215,8 +215,10 @@ export const JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.38, 0.38], rz: [-0.22, 0.22], bend: 0.42 }),
   neck: jointLimits('neck', false, { rx: [-0.34, 0.42], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.48 }),
   head: jointLimits('head', false, { rx: [-0.38, 0.46], ry: [-0.54, 0.54], rz: [-0.24, 0.24], bend: 0.56 }),
-  arm_L: jointLimits('arm_L', false, { rx: [-1.42, 0.92], ry: [-0.46, 0.46], rz: [-0.56, 0.34] }),
-  arm_R: jointLimits('arm_R', false, { rx: [-1.42, 0.92], ry: [-0.46, 0.46], rz: [-0.34, 0.56] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.42, 0.92], ry: [-0.46, 0.46], rz: [-0.56, 0.34], bend: 1.5 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.35, 0.32], ry: [-0.3, 0.3], rz: [-0.24, 0.24], bend: 1.4 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.42, 0.92], ry: [-0.46, 0.46], rz: [-0.34, 0.56], bend: 1.5 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0.32], ry: [-0.3, 0.3], rz: [-0.24, 0.24], bend: 1.4 }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.88, 0.78], ry: [-0.24, 0.24], rz: [-0.2, 0.2] }),
   leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.96], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.88, 0.78], ry: [-0.24, 0.24], rz: [-0.2, 0.2] }),
@@ -246,8 +248,8 @@ export const MOTION_FIT = Object.freeze({
 });
 
 const SOCKET_SPECS = Object.freeze([
-  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R', position: Object.freeze([0.09, -0.52, 0.2]) }),
-  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L', position: Object.freeze([-0.09, -0.5, 0.14]) }),
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.024, -0.19, 0.156]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.024, -0.17, 0.096]) }),
   Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.36, -0.2]) }),
   Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.28, 0.0]) }),
 ]);
@@ -602,34 +604,50 @@ function buildGoatmanBaseRig(id = ASSET_ID, ctx = {}) {
         }
       });
 
-      // 5. MUSCULAR RAIDER ARMS (`arm_L` + `arm_R` wielding rugged jagged iron-headed war-axe swung clearly outward!)
+      // 5. MUSCULAR RAIDER ARMS (2-segment `arm_*_upper -> arm_*_lower` wielding war-axe on `arm_R_lower`)
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
         const shX = s * 11;
+        const elX = shX + s * 3;
+        const elY = 43;
+        const elZ = 2;
         const isRight = s > 0;
-        const loX = isRight ? 6 : -17;
-        const hiX = isRight ? 22 : -6;
-        const hiZ = isRight ? 18 : 10;
-        const hiY = isRight ? 65 : 63;
+        const upLoX = isRight ? 5 : -18;
+        const upHiX = isRight ? 18 : -5;
+        const lowLoX = isRight ? 10 : -18;
+        const lowHiX = isRight ? 22 : -9;
+        const lowHiZ = isRight ? 18 : 11;
+        const lowHiY = isRight ? 65 : 48;
 
-        part(`arm_${side}`, 'torso', [shX, 58, 0], [loX, 26, -5], [hiX, hiY, hiZ], 'skin_living', (h) => {
-          // Muscular deltoid & bent forward athletic raider arm
+        part(`arm_${side}_upper`, 'torso', [shX, 58, 0], [upLoX, 38, -5], [upHiX, 63, 7], 'skin_living', (h) => {
+          // Muscular deltoid & upper arm ending in solid elbow ball overlapping `arm_*_lower`
           h.sculptChain(
             [
               { x: shX - s * 1.4, y: 59.0, z: 0, rx: 3.6, ry: 3.4, rz: 3.6, p: 2.2 },
               { x: shX + s * 2.0, y: 50.5, z: 0.4, rx: 3.0, ry: 3.4, rz: 3.0, p: 2.2 },
-              { x: shX + s * 2.8, y: 42.5, z: 2.4, rx: 2.8, ry: 3.0, rz: 2.8, p: 2.2 },
+              { x: shX + s * 2.8, y: 42.5, z: 2.2, rx: 3.0, ry: 3.0, rz: 3.0, p: 2.2 },
+            ],
+            (x, y, z, nx, ny, nz) => (y >= 55 ? furShade(x, y, z, nx, ny, nz) : skinShade(x, y, z, nx, ny, nz)),
+            'skin_living',
+          );
+        });
+
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [elX, elY, elZ], [lowLoX, 26, -2], [lowHiX, lowHiY, lowHiZ], 'skin_living', (h) => {
+          // Forearm overlapping elbow pivot solidly down into clenched fist
+          h.sculptChain(
+            [
+              { x: shX + s * 2.8, y: 43.2, z: 2.2, rx: 2.9, ry: 3.0, rz: 2.9, p: 2.2 },
               { x: shX + s * (isRight ? 3.4 : 2.4), y: 35.2, z: 5.4, rx: 2.4, ry: 2.6, rz: 2.4, p: 2.2 },
               { x: shX + s * (isRight ? 3.8 : 2.2), y: 31.4, z: 6.8, rx: 2.3, ry: 2.3, rz: 2.4, p: 2.25 },
             ],
-            (x, y, z, nx, ny, nz) => (y >= 55 ? furShade(x, y, z, nx, ny, nz) : skinShade(x, y, z, nx, ny, nz)),
+            skinShade,
             'skin_living',
           );
           // Leather & brass wrist bracer
           h.superEllipsoid(shX + s * (isRight ? 3.1 : 2.2), 38.2, 4.0, 2.8, 2.2, 2.8, 2.35, leatherShade, 'timber');
           h.ellipsoid(shX + s * (isRight ? 4.8 : 3.8), 38.2, 4.2, 1.15, 1.2, 1.2, brassShade, 'brass');
 
-          // Rugged jagged iron-headed war-axe gripped in right hand (`arm_R`), swung boldly out & forward!
+          // Rugged jagged iron-headed war-axe gripped in right hand (`arm_R_lower`), swung boldly out & forward!
           if (isRight) {
             const gx = shX + 3.8;
             h.sculptChain(
@@ -747,8 +765,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   return buildGoatmanBaseRig(id || ASSET_ID, ctx);
 }
 
-export function createInstance(ctx = {}) {
-  return buildGoatmanBaseRig(ASSET_ID, ctx);
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
 }
 
 const BASE_ENTRY = buildMythicEntry({
@@ -831,7 +849,6 @@ export const ASSET_ENTRY = Object.freeze({
     xpReward: 160,
   }),
   build,
-  createInstance,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

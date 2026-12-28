@@ -739,10 +739,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   return buildWerewolfBaseRig(id || ASSET_ID, ctx);
 }
 
-export function createInstance(ctx = {}) {
-  return buildWerewolfBaseRig(ASSET_ID, ctx);
-}
-
 const BASE_ENTRY = buildHostileBipedEntry({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -813,8 +809,11 @@ export const ASSET_ENTRY = Object.freeze({
   canonicalUnits: CANONICAL_UNITS,
   craftTier: MASTER,
   build,
-  createInstance,
 });
+
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;

@@ -11,8 +11,8 @@
  * - Deeply carved bark elder visage crowned with sweeping branching stag-antlers
  *   and blazing emerald-gold **Style B `eye_luminous` (ID 33)** eyes framed in
  *   `eyelid_skin` (ID 31), strictly decoupled from body `emissive_rune` (ID 18).
- * - Massive gnarled wooden club-arms (`arm_L` / `arm_R`) and thick twisted trunk legs
- *   ending in splayed root-buttress feet grounded flush at `y = 0..2`.
+ * - Massive gnarled wooden club-arms (`arm_L_upper`/`arm_L_lower` and `arm_R_upper`/`arm_R_lower`)
+ *   and thick twisted trunk legs ending in splayed root-buttress feet grounded flush at `y = 0..2`.
  */
 
 import {
@@ -210,8 +210,10 @@ export const JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.22, 0.28], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.34 }),
   neck: jointLimits('neck', false, { rx: [-0.28, 0.36], ry: [-0.38, 0.38], rz: [-0.2, 0.2], bend: 0.46 }),
   head: jointLimits('head', false, { rx: [-0.32, 0.4], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.56 }),
-  arm_L: jointLimits('arm_L', false, { rx: [-1.35, 0.85], ry: [-0.36, 0.36], rz: [-0.52, 0.28] }),
-  arm_R: jointLimits('arm_R', false, { rx: [-1.35, 0.85], ry: [-0.36, 0.36], rz: [-0.28, 0.52] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.35, 0.85], ry: [-0.36, 0.36], rz: [-0.52, 0.28], bend: 1.42 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.25, 0.28], ry: [-0.26, 0.26], rz: [-0.22, 0.22], bend: 1.3 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.35, 0.85], ry: [-0.36, 0.36], rz: [-0.28, 0.52], bend: 1.42 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.25, 0.28], ry: [-0.26, 0.26], rz: [-0.22, 0.22], bend: 1.3 }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.72, 0.64], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
   leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.86], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.72, 0.64], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
@@ -240,8 +242,8 @@ export const MOTION_FIT = Object.freeze({
 });
 
 const SOCKET_SPECS = Object.freeze([
-  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R', position: Object.freeze([0.1, -0.78, 0.2]) }),
-  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L', position: Object.freeze([-0.1, -0.78, 0.2]) }),
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.022, -0.26, 0.122]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.022, -0.26, 0.122]) }),
   Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.56, -0.34]) }),
   Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.62, 0.0]) }),
 ]);
@@ -737,28 +739,45 @@ function buildTreantEliteRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      // 5. MASSIVE GNARLED WOODEN CLUB-ARMS (`arm_L` / `arm_R`, set outward for grand silhouette!)
+      // 5. MASSIVE GNARLED WOODEN CLUB-ARMS (2-segment `arm_*_upper -> arm_*_lower`, set outward!)
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
         const shX = s * 17;
+        const elX = shX + s * 3;
+        const elY = 40;
+        const elZ = 3;
         const isRight = s > 0;
-        const loX = Math.min(shX - 8, shX + s * 8);
-        const hiX = Math.max(shX + 8, shX + s * 8);
-        part(`arm_${side}`, 'torso', [shX, 60, 0], [loX, 18, -8], [hiX, 67, 13], 'timber', (h) => {
-          // Muscular gnarled upper bough tapering into heavy ironwood club forearm swinging slightly outward
+        const upLoX = isRight ? 9 : -26;
+        const upHiX = isRight ? 26 : -9;
+        const lowLoX = isRight ? 13 : -27;
+        const lowHiX = isRight ? 27 : -13;
+
+        part(`arm_${side}_upper`, 'torso', [shX, 60, 0], [upLoX, 35, -6], [upHiX, 67, 9], 'timber', (h) => {
+          // Muscular gnarled upper bough ending in solid elbow burl overlapping `arm_*_lower`
           h.sculptChain(
             [
               { x: shX - s * 2.5, y: 61.5, z: 0, rx: 4.8, ry: 4.6, rz: 4.8, p: 2.2 },
               { x: shX + s * 2.0, y: 50.0, z: 0.6, rx: 4.2, ry: 4.6, rz: 4.2, p: 2.2 },
               { x: shX + s * 3.0, y: 40.0, z: 2.8, rx: 4.6, ry: 4.6, rz: 4.6, p: 2.25 },
-              { x: shX + s * 3.6, y: 30.0, z: 6.0, rx: isRight ? 5.4 : 4.8, ry: 5.2, rz: isRight ? 5.2 : 4.8, p: 2.25 },
-              { x: shX + s * 3.4, y: 23.0, z: 7.6, rx: isRight ? 4.8 : 4.4, ry: 4.6, rz: isRight ? 4.6 : 4.2, p: 2.2 },
             ],
             barkShade,
             'timber',
           );
           // Moss cap over upper elbow burl
           h.ellipsoid(shX + s * 2.8, 43.0, 0.5, 3.6, 2.5, 3.5, mossShade, 'foliage');
+        });
+
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [elX, elY, elZ], [lowLoX, 17, -3], [lowHiX, 46, 14], 'timber', (h) => {
+          // Heavy ironwood club forearm overlapping elbow pivot solidly down into gnarled fist
+          h.sculptChain(
+            [
+              { x: shX + s * 3.0, y: 40.2, z: 3.0, rx: 4.6, ry: 4.6, rz: 4.6, p: 2.25 },
+              { x: shX + s * 3.6, y: 30.0, z: 6.0, rx: isRight ? 5.4 : 4.8, ry: 5.2, rz: isRight ? 5.2 : 4.8, p: 2.25 },
+              { x: shX + s * 3.4, y: 23.0, z: 7.6, rx: isRight ? 4.8 : 4.4, ry: 4.6, rz: isRight ? 4.6 : 4.2, p: 2.2 },
+            ],
+            barkShade,
+            'timber',
+          );
           // Subtle glowing sap-rune groove along outer forearm
           h.box(
             shX + s * 6,
@@ -868,8 +887,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   return buildTreantEliteRig(id || ASSET_ID, ctx);
 }
 
-export function createInstance(ctx = {}) {
-  return buildTreantEliteRig(ASSET_ID, ctx);
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
 }
 
 const BASE_ENTRY = buildMythicEntry({
@@ -921,7 +940,6 @@ export const ASSET_ENTRY = Object.freeze({
     animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar']),
   }),
   build,
-  createInstance,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

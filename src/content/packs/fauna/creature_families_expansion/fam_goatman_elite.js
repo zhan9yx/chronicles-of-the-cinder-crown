@@ -11,7 +11,7 @@
  * - Colossal wide-curled spiral ram/ibex horns (`ashlar`) ringed with brass bands,
  *   sculpted caprine snout, braided beard, alert ears, and bright golden **Style A
  *   `eye_cornea` (ID 30)** eyes with zero socket drift.
- * - Ornate horned battle-cleaver / shaman totem staff silhouette on `arm_R`, armored
+ * - Ornate horned battle-cleaver / shaman totem staff silhouette on `arm_R_lower`, armored
  *   digitigrade legs with riveted iron shin greaves & cloven hooves flush at `y = 0..2`.
  */
 
@@ -214,8 +214,10 @@ export const JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.24, 0.32], ry: [-0.32, 0.32], rz: [-0.2, 0.2], bend: 0.38 }),
   neck: jointLimits('neck', false, { rx: [-0.34, 0.44], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.48 }),
   head: jointLimits('head', false, { rx: [-0.36, 0.48], ry: [-0.5, 0.5], rz: [-0.24, 0.24], bend: 0.56 }),
-  arm_L: jointLimits('arm_L', false, { rx: [-1.45, 0.92], ry: [-0.42, 0.42], rz: [-0.52, 0.3] }),
-  arm_R: jointLimits('arm_R', false, { rx: [-1.45, 0.92], ry: [-0.42, 0.42], rz: [-0.3, 0.52] }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.92], ry: [-0.42, 0.42], rz: [-0.52, 0.3], bend: 1.52 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.3, 0.3], ry: [-0.28, 0.28], rz: [-0.22, 0.22], bend: 1.35 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.92], ry: [-0.42, 0.42], rz: [-0.3, 0.52], bend: 1.52 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.3, 0.3], ry: [-0.28, 0.28], rz: [-0.22, 0.22], bend: 1.35 }),
   leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
   leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.2, 0.2], rz: [-0.18, 0.18] }),
@@ -245,8 +247,8 @@ export const MOTION_FIT = Object.freeze({
 });
 
 const SOCKET_SPECS = Object.freeze([
-  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R', position: Object.freeze([0.11, -0.58, 0.22]) }),
-  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L', position: Object.freeze([-0.11, -0.54, 0.16]) }),
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.038, -0.172, 0.172]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.038, -0.132, 0.112]) }),
   Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.44, -0.26]) }),
   Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.4, 0.0]) }),
 ]);
@@ -487,7 +489,8 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
           const sy = 65.5 - t * 17.0;
           h.ellipsoid(sx, sy, 5.8 + Math.sin(t * Math.PI) * 1.4, 1.9, 1.9, 1.4, sashShade, 'fabric');
         }
-        h.superEllipsoid(0, 58.0, 7.6, 2.4, 2.4, 1.4, 2.35, brassShade, 'brass');
+        // Brass chest clasp grouped on forged_metal for lean drawCalls (same metallic hue)
+        h.superEllipsoid(0, 58.0, 7.6, 2.4, 2.4, 1.4, 2.35, (x, y, z) => ({ color: TONES.brassLit(x, y, z), mat: 'forged_metal' }), 'forged_metal');
         h.ellipsoid(0, 58.0, 8.7, 1.3, 1.3, 1.1, () => TONES.jadeBright, 'emissive_rune');
 
         // Thick shaggy dark mane cascading across upper shoulders & back
@@ -510,9 +513,9 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         for (const s of [-1, 1]) {
           h.superEllipsoid(s * 12.6, 63.5, 0.2, 4.6, 3.8, 4.8, 2.3, ironShade, 'forged_metal');
           h.ellipsoid(s * 14.2, 65.2, 0.6, 3.4, 3.2, 3.4, boneShade, 'ashlar');
-          // Forged brass rim & rivets framing skull pauldron
-          h.ellipsoid(s * 14.6, 61.5, 2.8, 1.4, 1.4, 1.4, brassShade, 'brass');
-          h.ellipsoid(s * 14.6, 61.5, -2.0, 1.4, 1.4, 1.4, brassShade, 'brass');
+          // Forged brass rim & rivets framing skull pauldron (grouped on forged_metal for lean drawCalls)
+          h.ellipsoid(s * 14.6, 61.5, 2.8, 1.4, 1.4, 1.4, (x, y, z) => ({ color: TONES.brassLit(x, y, z), mat: 'forged_metal' }), 'forged_metal');
+          h.ellipsoid(s * 14.6, 61.5, -2.0, 1.4, 1.4, 1.4, (x, y, z) => ({ color: TONES.brassLit(x, y, z), mat: 'forged_metal' }), 'forged_metal');
           // Outward curving bone trophy spike atop pauldron
           h.sculptChain(
             [
@@ -544,7 +547,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
           h.superEllipsoid(0, 58.0, 5.8, 6.2, 4.4, 2.2, 2.35, ironShade, 'forged_metal');
         }
         if (isHornlord || isLord) {
-          h.superEllipsoid(0, 64.0, 4.6, 5.8, 2.4, 2.8, 2.3, brassShade, 'brass');
+          h.superEllipsoid(0, 64.0, 4.6, 5.8, 2.4, 2.8, 2.3, (x, y, z) => ({ color: TONES.brassLit(x, y, z), mat: 'forged_metal' }), 'forged_metal');
         }
       });
 
@@ -671,31 +674,46 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
         }
       });
 
-      // 5. MASSIVE BEASTMAN ARMS (`arm_L` bracer + `arm_R` ornate horned battle-cleaver / shaman totem staff swung outward!)
+      // 5. MASSIVE BEASTMAN ARMS (2-segment `arm_*_upper -> arm_*_lower` with bracer & weapon on `arm_R_lower`)
       for (const s of [-1, 1]) {
         const side = s < 0 ? 'L' : 'R';
         const shX = s * 13;
+        const elX = shX + s * 3;
+        const elY = 45;
+        const elZ = 2;
         const isRight = s > 0;
-        const loX = isRight ? 8 : -20;
-        const hiX = isRight ? 23 : -8;
-        const hiZ = isRight ? 18 : 10;
-        const hiY = isRight ? 74 : 66;
+        const upLoX = isRight ? 6 : -21;
+        const upHiX = isRight ? 21 : -6;
+        const lowLoX = isRight ? 11 : -20;
+        const lowHiX = isRight ? 26 : -10;
+        const lowHiZ = isRight ? 18 : 11;
+        const lowHiY = isRight ? 74 : 50;
 
-        part(`arm_${side}`, 'torso', [shX, 62, 0], [loX, 24, -6], [hiX, hiY, hiZ], 'fur', (h) => {
+        part(`arm_${side}_upper`, 'torso', [shX, 62, 0], [upLoX, 40, -5], [upHiX, 68, 7], 'fur', (h) => {
           h.sculptChain(
             [
               { x: shX - s * 1.6, y: 63.0, z: 0, rx: 4.2, ry: 4.0, rz: 4.2, p: 2.2 },
               { x: shX + s * 2.2, y: 53.5, z: 0.6, rx: 3.6, ry: 4.0, rz: 3.6, p: 2.2 },
-              { x: shX + s * (isRight ? 3.2 : 2.6), y: 44.5, z: 2.4, rx: 3.3, ry: 3.4, rz: 3.3, p: 2.2 },
+              { x: shX + s * (isRight ? 3.2 : 2.6), y: 44.8, z: 2.2, rx: 3.4, ry: 3.4, rz: 3.4, p: 2.2 },
+            ],
+            furShade,
+            'fur',
+          );
+        });
+
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [elX, elY, elZ], [lowLoX, 24, -2], [lowHiX, lowHiY, lowHiZ], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: shX + s * (isRight ? 3.2 : 2.6), y: 45.2, z: 2.2, rx: 3.3, ry: 3.4, rz: 3.3, p: 2.2 },
               { x: shX + s * (isRight ? 3.8 : 2.4), y: 36.2, z: 5.4, rx: 2.8, ry: 3.0, rz: 2.8, p: 2.2 },
               { x: shX + s * (isRight ? 4.2 : 2.2), y: 32.0, z: 6.8, rx: 2.6, ry: 2.6, rz: 2.7, p: 2.25 },
             ],
             furShade,
             'fur',
           );
-          // Heavy forged iron & bronze-trimmed war-bracer with glowing hex-jade stud
+          // Heavy forged iron & bronze-trimmed war-bracer with inlaid hex-jade stud (grouped on forged_metal for lean drawCalls)
           h.superEllipsoid(shX + s * (isRight ? 3.4 : 2.4), 39.8, 4.0, 3.3, 2.8, 3.3, 2.35, ironShade, 'forged_metal');
-          h.ellipsoid(shX + s * (isRight ? 5.6 : 4.5), 40.0, 4.2, 1.25, 1.4, 1.4, () => TONES.jadeGlow, 'emissive_rune');
+          h.ellipsoid(shX + s * (isRight ? 5.6 : 4.5), 40.0, 4.2, 1.25, 1.4, 1.4, (x, y, z) => ({ color: TONES.jadeBright(x, y, z), mat: 'forged_metal' }), 'forged_metal');
           h.superEllipsoid(shX + s * (isRight ? 3.4 : 2.4), 42.6, 4.0, 3.1, 1.3, 3.1, 2.35, (x, y, z) => ({ color: TONES.brassLit(x, y, z), mat: 'forged_metal' }), 'forged_metal');
 
           if (isRight) {
@@ -730,7 +748,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
               }
               h.ellipsoid(gx + 3.4, 66.8, 11.6, 2.3, 2.6, 2.3, () => TONES.jadeBright, 'emissive_rune');
             } else {
-              // Ornate horned crescent battle-cleaver blade + hex-jade collar charm!
+              // Ornate horned crescent battle-cleaver blade + inlaid hex-jade collar charm!
               h.sculptChain(
                 [
                   { x: gx + 3.0, y: 56.5, z: 11.2, rx: 1.4, ry: 4.0, rz: 2.0, p: 2.3 },
@@ -749,7 +767,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
                 hornShade,
                 'ashlar',
               );
-              h.ellipsoid(gx + 2.8, 54.0, 12.2, 1.4, 1.6, 1.4, () => TONES.jadeGlow, 'emissive_rune');
+              h.ellipsoid(gx + 2.8, 54.0, 12.2, 1.4, 1.6, 1.4, (x, y, z) => ({ color: TONES.jadeBright(x, y, z), mat: 'forged_metal' }), 'forged_metal');
             }
           }
         });
@@ -827,8 +845,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   return buildGoatmanEliteRig(id || ASSET_ID, ctx);
 }
 
-export function createInstance(ctx = {}) {
-  return buildGoatmanEliteRig(ASSET_ID, ctx);
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
 }
 
 const BASE_ENTRY = buildMythicEntry({
@@ -889,7 +907,6 @@ export const ASSET_ENTRY = Object.freeze({
     xpReward: 430,
   }),
   build,
-  createInstance,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

@@ -1071,11 +1071,10 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   build,
   buildVisual,
-  createInstance,
 });
 
-export function createInstance(ctx = {}) {
-  return buildVisual(ctx);
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
 }
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
