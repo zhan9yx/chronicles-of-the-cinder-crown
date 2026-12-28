@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/src/dev/showcase/showcaseShared.css" />
   <link rel="stylesheet" href="/src/dev/showcase/annotationDock.css" />
   <link rel="stylesheet" href="/src/dev/showcase/liquidGlass.css" />
+  <link rel="stylesheet" href="/src/dev/assetViewer.css" />
   <style>
     html,
     body {
@@ -660,6 +661,13 @@
               aria-label="搜索展品"
             />
           </label>
+          <button
+            id="btn-creature-compare"
+            class="lg-pill-btn lg-compare-entry-btn"
+            type="button"
+            aria-pressed="false"
+            title="并排对比 57 组老版与新版生物"
+          >生物双版对比 (57)</button>
         </div>
 
         <nav id="top-category-bar" class="lg-topbar-capsule lg-glass lg-topbar-categories" role="group" aria-label="展品分类">
@@ -715,6 +723,8 @@
               <div class="lg-shortcut-row"><dt><kbd>?</kbd></dt><dd>显示或隐藏说明</dd></div>
             </dl>
           </div>
+          <span id="compare-topbar-title" class="lg-dock-title-chip"></span>
+          <button id="btn-compare-exit" class="lg-pill-btn" type="button">退出对比</button>
           <span class="lg-sep" aria-hidden="true"></span>
           <button
             id="btn-toggle-details"
@@ -780,6 +790,119 @@
         </div>
         <div id="asset-list"></div>
       </aside>
+
+      <!-- Bucket-1 57-Pair Dual-Creature Comparison Sidebar -->
+      <aside id="compare-sidebar" class="lg-glass" aria-label="生物双版对比清单" hidden>
+        <div class="cmp-sidebar-head">
+          <div class="cmp-progress-wrap">
+            <span id="compare-progress-text" class="cmp-progress-text">已评 0 / 57</span>
+            <div class="cmp-progress-track" aria-hidden="true">
+              <div id="compare-progress-fill" class="cmp-progress-fill"></div>
+            </div>
+          </div>
+          <button id="btn-compare-sidebar-close" class="drawer-close-btn" type="button" title="收起目录" aria-label="收起目录">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div id="compare-filter-group" class="cmp-filter-row" role="group" aria-label="按评审状态筛选">
+          <button class="cmp-filter-pill active" type="button" data-compare-filter="all" aria-pressed="true">全部 57</button>
+          <button class="cmp-filter-pill" type="button" data-compare-filter="undecided" aria-pressed="false">未评 57</button>
+          <button class="cmp-filter-pill" type="button" data-compare-filter="keep_legacy" aria-pressed="false">老版 0</button>
+          <button class="cmp-filter-pill" type="button" data-compare-filter="keep_cloud" aria-pressed="false">新版 0</button>
+          <button class="cmp-filter-pill" type="button" data-compare-filter="keep_both" aria-pressed="false">都保留 0</button>
+        </div>
+        <div id="compare-pair-list" class="cmp-pair-list" role="listbox" aria-label="57 组对比列表"></div>
+        <div class="cmp-sidebar-foot">
+          <button id="btn-compare-export-sidebar" class="cmp-export-btn" type="button">导出评审结果 JSON</button>
+        </div>
+      </aside>
+
+      <!-- Projected 3D Pedestal Labels for Dual-Creature Compare Mode -->
+      <div id="compare-stage-labels" aria-hidden="true" hidden>
+        <div id="compare-label-legacy" class="cmp-stage-pill cmp-stage-pill--legacy lg-glass-strong">
+          <span class="cmp-stage-tag">老版</span>
+          <span id="compare-legacy-name" class="cmp-stage-name"></span>
+          <span id="compare-legacy-id" class="cmp-stage-id"></span>
+        </div>
+        <div id="compare-label-cloud" class="cmp-stage-pill cmp-stage-pill--cloud lg-glass-strong">
+          <span class="cmp-stage-tag">新版 Cloud</span>
+          <span id="compare-cloud-name" class="cmp-stage-name"></span>
+          <span id="compare-cloud-id" class="cmp-stage-id"></span>
+        </div>
+      </div>
+
+      <!-- Dual-Creature Synchronized Playback & Verdict Bottom Dock -->
+      <section id="compare-dock" aria-label="生物双版动作与评审操作" hidden>
+        <div id="compare-note-row" class="cmp-note-row lg-glass-strong" hidden>
+          <input
+            id="compare-note-input"
+            class="cmp-note-input"
+            type="text"
+            maxlength="240"
+            placeholder="填写当前组可选备注..."
+            aria-label="当前组评审备注"
+          />
+        </div>
+
+        <div class="cmp-dock-row lg-glass" role="toolbar" aria-label="双版同步动作控制">
+          <div id="compare-action-group" class="cmp-dock-group" role="group" aria-label="动作切换">
+            <button class="cmp-action-btn active" type="button" data-compare-action="idle" aria-pressed="true">待机</button>
+            <button class="cmp-action-btn" type="button" data-compare-action="walk" aria-pressed="false">行走</button>
+            <button class="cmp-action-btn" type="button" data-compare-action="run" aria-pressed="false">奔跑</button>
+            <button class="cmp-action-btn" type="button" data-compare-action="attack" aria-pressed="false">攻击</button>
+            <button class="cmp-action-btn" type="button" data-compare-action="hit" aria-pressed="false">受击</button>
+            <button class="cmp-action-btn" type="button" data-compare-action="death" aria-pressed="false">死亡</button>
+          </div>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <div class="cmp-dock-group">
+            <button id="btn-compare-blink" class="cmp-action-btn active" type="button" aria-pressed="true">眨眼</button>
+            <button id="btn-compare-playpause" class="cmp-action-btn" type="button" aria-pressed="false" title="暂停或播放 (Space)">暂停</button>
+          </div>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <div id="compare-speed-group" class="cmp-dock-group" role="group" aria-label="播放倍速">
+            <button class="cmp-speed-btn" type="button" data-compare-speed="0.5" aria-pressed="false">0.5×</button>
+            <button class="cmp-speed-btn active" type="button" data-compare-speed="1" aria-pressed="true">1×</button>
+          </div>
+        </div>
+
+        <div class="cmp-dock-row lg-glass-strong" role="toolbar" aria-label="分组导航与保留抉择">
+          <div class="cmp-dock-group">
+            <button id="btn-compare-prev" class="lg-pill-btn lg-pill-btn--icon" type="button" title="上一组 (←)" aria-label="上一组">
+              <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.8 3.5L5.2 8l4.6 4.5" />
+              </svg>
+            </button>
+            <span id="compare-pair-counter" class="cmp-pair-counter">01 / 57</span>
+            <button id="btn-compare-next" class="lg-pill-btn lg-pill-btn--icon" type="button" title="下一组 (→)" aria-label="下一组">
+              <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6.2 3.5L10.8 8l-4.6 4.5" />
+              </svg>
+            </button>
+          </div>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <div id="compare-verdict-group" class="cmp-dock-group" role="group" aria-label="版本保留抉择">
+            <button class="cmp-verdict-btn cmp-verdict-btn--legacy" type="button" data-verdict="keep_legacy" aria-pressed="false">
+              <span class="cmp-key-cap">1</span>
+              <span>保留老版</span>
+            </button>
+            <button class="cmp-verdict-btn cmp-verdict-btn--cloud" type="button" data-verdict="keep_cloud" aria-pressed="false">
+              <span class="cmp-key-cap">2</span>
+              <span>保留新版 (Cloud)</span>
+            </button>
+            <button class="cmp-verdict-btn cmp-verdict-btn--both" type="button" data-verdict="keep_both" aria-pressed="false">
+              <span class="cmp-key-cap">3</span>
+              <span>两者都保留</span>
+            </button>
+          </div>
+          <span class="lg-sep" aria-hidden="true"></span>
+          <div class="cmp-dock-group">
+            <button id="btn-compare-note-toggle" class="cmp-action-btn" type="button" aria-pressed="false">备注</button>
+            <button id="btn-compare-export" class="cmp-dock-export-btn" type="button">导出评审结果 JSON</button>
+          </div>
+        </div>
+      </section>
 
       <!-- Floating Status Row (only visible during active notices) -->
       <div class="floating-status-row">

@@ -102,6 +102,7 @@ import {
   ExpressionSpecController,
   resolveAssetExpressionSpec,
 } from './showcase/ExpressionSpecController.js';
+import { CreatureCompareMode } from './creatureCompareMode.js';
 
 export {
   BOTTOM_LIGHT_PRESET_OPTIONS,
@@ -605,9 +606,13 @@ export function parseViewerUrlParams(search = '') {
     ? rawScaleSemantic
     : null;
 
+  const rawCompare57 = String(qs.get('compare57') || '').trim().toLowerCase();
+  const compare57 = rawCompare57 === '1' || rawPreset === 'compare57';
+
   return {
     preset,
     auditIndex,
+    compare57,
     asset,
     pack,
     onlyPack: qs.get('onlyPack'),
@@ -1793,6 +1798,7 @@ export class AssetMuseumViewer {
     this.requestRender?.({ shadow: true });
 
     this._syncGlassToneForPreset(p.id);
+    this.creatureCompare?.onLightPresetChanged?.(p);
     document.querySelectorAll('#light-preset-group [data-light-preset]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lightPreset === p.id);
     });
@@ -2119,6 +2125,7 @@ export class AssetMuseumViewer {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.creatureCompare?.updateProjectedLabels?.();
     this.requestRender?.();
   }
 
@@ -2489,7 +2496,9 @@ export class AssetMuseumViewer {
     document.getElementById('btn-wire')?.addEventListener('click', (e) => {
       this.wireframe = !this.wireframe;
       e.currentTarget.classList.toggle('active', this.wireframe);
-      if (this.currentIndex >= 0 && this.filteredEntries[this.currentIndex]) {
+      if (this.creatureCompare?.active && this.creatureCompare.currentLegacyId) {
+        void this.creatureCompare.selectPairById(this.creatureCompare.currentLegacyId);
+      } else if (this.currentIndex >= 0 && this.filteredEntries[this.currentIndex]) {
         this._renderEntry(this.filteredEntries[this.currentIndex]);
       }
     });
@@ -2503,6 +2512,7 @@ export class AssetMuseumViewer {
       this.showMetricGrid = !this.showMetricGrid;
       e.currentTarget.classList.toggle('active', this.showMetricGrid);
       if (this.metricGridGroup) this.metricGridGroup.visible = this.showMetricGrid;
+      this.creatureCompare?.setMetricGridVisible?.(this.showMetricGrid);
       this.requestRender?.();
     });
 
@@ -2534,6 +2544,10 @@ export class AssetMuseumViewer {
     }).mount();
 
     this.uxPolish = new ShowcaseUxPolishController(this).mount();
+    this.creatureCompare = new CreatureCompareMode(this, {
+      convertHandleToThreeGroup,
+      lightPresets: STUDIO_LIGHT_PRESETS,
+    });
   }
 
   _syncCraftFilterUi() {
@@ -2784,13 +2798,18 @@ export class AssetMuseumViewer {
     this._cancelScheduledFrame();
     this._disposePostureGauge();
     this._disposeTurn24CreatureExtensions();
+    if (this.creatureCompare?.active) {
+      this.creatureCompare._disposeStage();
+    }
     this.postureGaugeMode = false;
   }
 
   onWebGLContextRestored() {
     this._contextLost = false;
     this._setStatus('');
-    if (this.currentItem) {
+    if (this.creatureCompare?.active && this.creatureCompare.currentLegacyId) {
+      void this.creatureCompare.selectPairById(this.creatureCompare.currentLegacyId);
+    } else if (this.currentItem) {
       this._renderEntry(this.currentItem);
     } else {
       this.requestRender({ shadow: true });
@@ -2803,6 +2822,9 @@ export class AssetMuseumViewer {
 
   _hasContinuousAnimation() {
     if (this._isHidden || this._contextLost) return false;
+    if (this.creatureCompare?.active) {
+      return this.creatureCompare.hasContinuousAnimation();
+    }
     if (this.autoSpin && this.activeConverted) return true;
     if (!this.paused && typeof this.activeBuiltHandle?.animate === 'function' && !this.activeBuiltHandle.disposed) {
       return true;
@@ -3312,6 +3334,9 @@ export class AssetMuseumViewer {
         await initialPromise;
       }
       this.showcaseExperience?.onCatalogReady();
+      if (this._urlParams?.compare57) {
+        void this.creatureCompare?.enter();
+      }
       return;
     }
 
@@ -3470,6 +3495,9 @@ export class AssetMuseumViewer {
           : ''
     );
     this.showcaseExperience?.onCatalogReady();
+    if (this._urlParams?.compare57) {
+      void this.creatureCompare?.enter();
+    }
   }
 
   _applyFilter(preserveSelection = false) {
@@ -3581,6 +3609,7 @@ export class AssetMuseumViewer {
   }
 
   _stepSelection(delta) {
+    if (this.creatureCompare?.active) return;
     if (this.filteredEntries.length === 0) return;
     const base = this.currentIndex < 0 ? 0 : this.currentIndex;
     const next = (base + delta + this.filteredEntries.length) % this.filteredEntries.length;
@@ -3588,6 +3617,7 @@ export class AssetMuseumViewer {
   }
 
   selectRandomAsset() {
+    if (this.creatureCompare?.active) return null;
     if (this.filteredEntries.length === 0) return null;
     const nextIdx = pickRandomIndex(this.filteredEntries.length, this.currentIndex);
     if (nextIdx < 0) return null;
@@ -3595,6 +3625,10 @@ export class AssetMuseumViewer {
   }
 
   resetCameraView() {
+    if (this.creatureCompare?.active) {
+      this.creatureCompare.resetCameraView();
+      return;
+    }
     this.elevation = null;
     if (this.defaultView) {
       this.yaw = this.defaultView.yaw;
@@ -5527,6 +5561,7 @@ export class AssetMuseumViewer {
     this._unsubMotionLib = null;
     this._lastPreviewMeta = null;
     this._clearActiveVisual(true);
+    this.creatureCompare?.dispose?.();
     this.uxPolish?.dispose?.();
     this.stageActionBar?.dispose?.();
     this.showcaseExperience?.dispose?.();
@@ -5550,6 +5585,11 @@ export class AssetMuseumViewer {
     let moved = false;
     let shadowDirty = Boolean(this._needsShadowUpdate);
 
+    if (this.creatureCompare?.active) {
+      const cmpRes = this.creatureCompare.tick(dt);
+      moved = Boolean(cmpRes?.moved);
+      if (cmpRes?.shadowDirty) shadowDirty = true;
+    } else {
     if (!this.paused && converted?.stage?.active) {
       converted.stage.advance(dt);
       this._syncStageStatus();
@@ -5645,6 +5685,7 @@ export class AssetMuseumViewer {
       moved = true;
       shadowDirty = true;
     }
+    }
 
     if (this._needsRender || moved || shadowDirty) {
       this._needsRender = false;
@@ -5699,6 +5740,9 @@ export class AssetMuseumViewer {
       this._needsShadowUpdate = false;
     }
     this.renderer.render(this.scene,camera);
+    if (this.creatureCompare?.active) {
+      this.creatureCompare.updateProjectedLabels();
+    }
   }
 }
 

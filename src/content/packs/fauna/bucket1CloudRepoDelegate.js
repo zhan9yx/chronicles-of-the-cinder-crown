@@ -155,6 +155,72 @@ export const BUCKET1_CLOUD_REPO_MAP = Object.freeze({
   c2_mon_stalactite_amber_gel_slime: 'cfam_dng_amber_gel_cube_slime',
 });
 
+export const CLOUD_REPO_NAMES = Object.freeze({
+  cfam_dng_amber_gel_cube_slime: '琥珀凝胶魔方',
+  cfam_dng_stone_gargoyle_percher: '石翼石像鬼',
+  cfam_dng_treasure_chest_mimic: '宝箱拟态怪',
+  cfam_for_crowned_elder_stag: '苔冠古森白鹿王',
+  cfam_mar_storm_siren_harpy: '岚潮塞壬海妖',
+  cfam_orc_war_direboar: '红牙披甲战猪',
+  cfam_stp_wild_aurochs_bull: '荒原巨角原牛公',
+  cfam_udk_myconid_spore_colossus: '幽蕈孢子巨像',
+  crt_alpine_borealis_dire_wolf_alpha: '极光冰脊雪原恐狼王',
+  crt_alpine_craghorn_ibex_buck: '岩角苍灰雄羱羊',
+  crt_alpine_frost_mammoth_bull: '霜峰长毛巨猛犸',
+  crt_auto_copperanvil_clockwork_forge_golem: '铜砧发条熔炉魔像',
+  crt_cinder_obsidian_hellhound_alpha: '灰烬黑曜地狱犬王',
+  crt_copperanvil_armored_war_boar: '铜砧重甲战猪',
+  crt_desert_armored_dune_camel_charger: '沙海披甲战驼',
+  crt_emerald_antler_forest_warden: '翠角森卫古鹿',
+  crt_emerald_bristleback_woodland_sow: '翠林赤鬃野母猪',
+  crt_forest_mossback_timber_owlbear: '古松苔背枭熊',
+  crt_glacier_sabretooth_snow_stalker: '冰隙剑齿雪猞',
+  crt_karst_crystalback_dire_ram: '晶脊岩角巨羊',
+  crt_meadow_bloom_dryad_sprite_guardian: '花野白桦花灵守卫',
+  crt_meadow_sunlit_whitetail_doe: '暖阳白尾母鹿',
+  crt_meadow_wooly_bell_sheep: '草甸绒毛铜铃绵羊',
+  crt_morningstar_barded_destrier_warhorse: '晨星披甲战马',
+  crt_mount_alpine_glacier_antler_moose: '凛峰霜角巨驼鹿',
+  crt_rivervale_dappled_dairy_cow: '河谷花斑奶牛',
+  crt_silverwoods_armored_royal_elk_steed: '银林御冕巨鹿',
+  crt_silverwoods_crystal_antler_elder_stag: '银林晶角古鹿',
+  crt_silverwoods_living_amber_treant_sentinel: '银林琥珀树卫',
+  crt_steppe_painted_mustang_stallion: '风原栗白花斑野马',
+  crt_village_shepherd_hearth_hound: '乡村暖炉牧羊犬',
+  crt_windscar_thunderhorn_bison_bull: '风痕雷角野牛王',
+  crt_wld_meadow_spotted_fallow_buck: '草甸梅花掌角黇鹿',
+  mnt_alp_frosthorn_pack_yak: '霜角高山驮牦牛',
+  mnt_copperanvil_armored_battle_ram: '铜砧赤鞍战羊',
+  mnt_des_caravan_dromedary_camel: '商队单峰骆驼',
+  mnt_stp_armored_steppe_steed: '披甲草原战马',
+  pet_highland_shepherd_collie_hound: '高地牧羊柯利犬',
+});
+
+export const BUCKET1_LEGACY_IDS = Object.freeze(Object.keys(BUCKET1_CLOUD_REPO_MAP));
+
+export const BUCKET1_HOST_PACK_IDS = Object.freeze([
+  'pack_c10_ambient_wildlife_and_critters',
+  'pack_c11_mh_ecosystem_mid_tier_beasts',
+  'pack_c2_fauna_natural_wildlife',
+  'pack_c2_monsters_isekai_ecology',
+  'pack_c2_pets_companions',
+  'pack_c3_culture_steppe_nomad_khanate',
+  'pack_c4_culture_copperanvil_deepforge_railworks',
+  'pack_c4_culture_steppe_naadam_caravan_bazaar',
+  'pack_c6_mh_monster_ecology_parts',
+  'pack_c6_wow_mounts_caravans_companions',
+  'pack_c7_mh_apex_monsters_and_gear',
+  'pack_c8_mh_subspecies_and_endgame_gear',
+  'pack_c8_ranch_livestock_pets_and_coops',
+  'pack_c9_rare_color_morph_companions',
+  'pack_fauna_creature_families_core',
+  'pack_fauna_creature_families_expansion',
+  'pack_fauna_creature_families_wildlife',
+]);
+
+const BUCKET1_LEGACY_ORDER = new Map(BUCKET1_LEGACY_IDS.map((id, idx) => [id, idx]));
+const _comparisonPairsByLegacyId = new Map();
+
 function wrapDelegatedEntry(entry) {
   if (!entry || typeof entry.id !== 'string') return entry;
   const targetId = BUCKET1_CLOUD_REPO_MAP[entry.id];
@@ -163,6 +229,13 @@ function wrapDelegatedEntry(entry) {
   if (typeof targetBuilder !== 'function') {
     throw new Error(`Missing Bucket 1 Cloud Repo builder for ${entry.id} -> ${targetId}`);
   }
+
+  const legacyBuildVisual =
+    typeof entry.buildVisual === 'function'
+      ? entry.buildVisual
+      : typeof entry.build === 'function'
+        ? entry.build
+        : null;
 
   const buildLazy = (ctx = {}) => {
     const opts = ctx && typeof ctx === 'object' ? ctx : {};
@@ -183,6 +256,26 @@ function wrapDelegatedEntry(entry) {
     return handle;
   };
 
+  const orderIndex = BUCKET1_LEGACY_ORDER.get(entry.id) ?? _comparisonPairsByLegacyId.size;
+  _comparisonPairsByLegacyId.set(
+    entry.id,
+    Object.freeze({
+      index: orderIndex,
+      legacyId: entry.id,
+      legacyName: entry.name || entry.id,
+      legacyNameEn: entry.nameEn || '',
+      legacyCategory: entry.category || 'creature',
+      cloudId: targetId,
+      cloudName: CLOUD_REPO_NAMES[targetId] || targetId,
+      legacyBuildVisual,
+      cloudBuildVisual: buildLazy,
+      motionProfile: entry.motionProfile ?? null,
+      legacyMotionFit: entry.motionFit ?? null,
+      availableActions: entry.availableActions ?? null,
+      creatureMeta: entry.creatureMeta ?? null,
+    })
+  );
+
   return Object.freeze({
     ...entry,
     delegatedFromCloudRepoId: targetId,
@@ -191,6 +284,20 @@ function wrapDelegatedEntry(entry) {
     buildVisual: buildLazy,
     ...(typeof entry.build === 'function' ? { build: buildLazy } : {}),
   });
+}
+
+/**
+ * Non-catalog side-by-side comparison helper returning all loaded Bucket-1
+ * legacy-vs-Cloud-Repo creature pairs in deterministic order (0..56) without
+ * attaching any dual-variant fields to canonical catalog entries.
+ */
+export function getBucket1ComparisonPairs() {
+  const out = [];
+  for (let i = 0; i < BUCKET1_LEGACY_IDS.length; i += 1) {
+    const pair = _comparisonPairsByLegacyId.get(BUCKET1_LEGACY_IDS[i]);
+    if (pair) out.push(pair);
+  }
+  return Object.freeze(out);
 }
 
 export function applyBucket1CloudRepoEntries(entries) {
