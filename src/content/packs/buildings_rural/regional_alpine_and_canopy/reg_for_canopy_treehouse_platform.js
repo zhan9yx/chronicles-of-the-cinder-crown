@@ -15,7 +15,8 @@ import {
 import { paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'reg_for_canopy_treehouse_platform';
-const VS = 0.045;
+const SOURCE_VS = 0.045;
+const VS = 0.0625;
 
 const MATERIAL_KEYS = Object.freeze([
   'soil',
@@ -52,7 +53,7 @@ function buildGrid() {
   const cz = 76;
 
   const g = new VoxelCraftGrid(dimX, dimY, dimZ, {
-    voxelSizeMeters: VS,
+    voxelSizeMeters: SOURCE_VS,
     materialKeys: MATERIAL_KEYS,
   });
 
@@ -67,58 +68,51 @@ function buildGrid() {
   const ropeColor = paint('silk', 0xc2a673, { variance: 0.04 });
 
   // Discrete quantized organic palettes (crisp greedy meshing, rich woodland hue depth)
-  const barkPal = [0x3b2a1c, 0x4b3523, 0x5c412b, 0x6b4d33];
-  const mossPal = [0x395c26, 0x49732f, 0x5c8938, 0x719f42];
-  const soilPal = [0x453524, 0x523f2b, 0x5f4a33, 0x6d553b];
+  const barkPal = [0x402d1e, 0x523925, 0x67492f];
+  const mossPal = [0x3d6328, 0x548134, 0x6f9d41];
+  const soilPal = [0x493826, 0x5a4630];
 
   const barkCol = (x, y, z) => {
     const ang = Math.atan2(z - cz, x - cx);
-    const furrow = Math.sin(ang * 12 + Math.floor(y / 3) * 0.32 + Math.sin(Math.floor(y / 5) * 0.3) * 1.3);
-    if (furrow < -0.62 && z < cz + 6) return mossPal[0];
-    const idx = Math.min(barkPal.length - 1, Math.max(0, Math.floor((0.5 + furrow * 0.48) * barkPal.length)));
+    const furrow = Math.sin(ang * 6);
+    const idx = Math.min(barkPal.length - 1, Math.max(0, Math.floor((0.5 + furrow * 0.45) * barkPal.length)));
     return barkPal[idx];
   };
-  const soilCol = (x, y, z) => {
-    const w = 0.5 + 0.5 * Math.sin(Math.floor(x / 3) * 0.42 + Math.cos(Math.floor(z / 3) * 0.38));
-    return soilPal[Math.min(soilPal.length - 1, Math.floor(w * soilPal.length))];
-  };
-  const mossCol = (x, y, z) => {
-    const w = 0.5 + 0.5 * Math.sin(Math.floor(x / 3) * 0.46 + Math.floor(z / 3) * 0.4);
-    return mossPal[Math.min(mossPal.length - 1, Math.floor(w * mossPal.length))];
-  };
+  const soilCol = (x, y, z) => soilPal[0];
+  const mossCol = (x, y, z) => ((x >> 3) + (z >> 3)) & 1 ? mossPal[1] : mossPal[0];
 
-  // Quantized airy multi-tier oak canopy helper (6 crisp emerald-to-gold shades, zero confetti)
-  const leafPal = [0x26421d, 0x355925, 0x467430, 0x5c8e36, 0x7fa43e, 0xa8ba48];
+  // Quantized airy multi-tier oak canopy helper (organic 2-vox billowing clusters, rich emerald-to-gold crown)
+  const leafPal = [0x2e5222, 0x48742f, 0x719f3d, 0xa8be4b];
   const addQuantCanopy = (ccx, ccy, ccz, rx, ry, rz, seed) => {
-    const clusters = 7;
+    const clusters = 4;
     for (let c = 0; c < clusters; c += 1) {
-      const ang = (c / clusters) * Math.PI * 2 + hash3(c, 1, 2, seed) * 0.7;
-      const dist = c === 0 ? 0 : (0.36 + hash3(c, 3, 4, seed) * 0.34);
+      const ang = (c / clusters) * Math.PI * 2 + hash3(c, 1, 2, seed) * 0.65;
+      const dist = c === 0 ? 0 : (0.34 + hash3(c, 3, 4, seed) * 0.16);
       const sx = ccx + Math.cos(ang) * rx * dist;
-      const sy = ccy + (c === 0 ? ry * 0.25 : (hash3(c, 5, 6, seed) - 0.55) * ry * 0.72);
+      const sy = ccy + (c === 0 ? ry * 0.24 : (hash3(c, 5, 6, seed) - 0.52) * ry * 0.45);
       const sz = ccz + Math.sin(ang) * rz * dist;
-      const srx = rx * (c === 0 ? 0.62 : 0.48 + hash3(c, 7, 8, seed) * 0.2);
-      const sry = ry * (c === 0 ? 0.55 : 0.42 + hash3(c, 9, 10, seed) * 0.18);
-      const srz = rz * (c === 0 ? 0.62 : 0.48 + hash3(c, 11, 12, seed) * 0.2);
+      const srx = rx * (c === 0 ? 0.68 : 0.50);
+      const sry = ry * (c === 0 ? 0.58 : 0.44);
+      const srz = rz * (c === 0 ? 0.68 : 0.50);
       const x0 = Math.max(2, Math.floor(sx - srx));
       const x1 = Math.min(dimX - 3, Math.ceil(sx + srx));
       const y0 = Math.max(2, Math.floor(sy - sry));
       const y1 = Math.min(dimY - 3, Math.ceil(sy + sry));
       const z0 = Math.max(2, Math.floor(sz - srz));
       const z1 = Math.min(dimZ - 3, Math.ceil(sz + srz));
-      for (let y = y0; y <= y1; y += 1) {
+      for (let y = y0; y <= y1; y += 2) {
         const dy = (y - sy) / Math.max(0.5, sry);
-        for (let z = z0; z <= z1; z += 1) {
+        for (let z = z0; z <= z1; z += 2) {
           const dz = (z - sz) / Math.max(0.5, srz);
-          for (let x = x0; x <= x1; x += 1) {
+          for (let x = x0; x <= x1; x += 2) {
             const dx = (x - sx) / Math.max(0.5, srx);
+            const lobe = 0.08 * Math.sin(x * 0.22 + seed) + 0.07 * Math.cos(z * 0.24 - seed);
             const r2 = dx * dx + dy * dy + dz * dz;
-            if (r2 > 1.0) continue;
-            if (r2 > 0.74 && hash3(x >> 1, y >> 1, z >> 1, seed + c * 11) < 0.32) continue;
+            if (r2 > 0.96 + lobe) continue;
             const hr = clamp01((y - (ccy - ry)) / Math.max(1, ry * 2));
-            const patch = Math.sin(Math.floor(x / 4) * 0.7 + Math.floor(z / 4) * 0.6) * 0.12;
+            const patch = 0.14 * Math.sin((x >> 3) * 0.9 - (z >> 3) * 0.8 + c);
             const idx = Math.min(leafPal.length - 1, Math.max(0, Math.floor((hr + patch) * leafPal.length)));
-            g.set(x, y, z, leafPal[idx], 'foliage');
+            g.box(x, y, z, Math.min(dimX - 3, x + 1), Math.min(dimY - 3, y + 1), Math.min(dimZ - 3, z + 1), leafPal[idx], 'foliage');
           }
         }
       }
@@ -228,7 +222,8 @@ function buildGrid() {
       // Leave notch clear for the massive trunk passing cleanly through
       if (Math.hypot(x - (cx - 3), z - (cz - 1)) < 13) continue;
       // Leave stair arrival landing clear on front-west corner
-      g.box(x, deckY, z, x, deckY + 2, z, deckPlank, 'timber');
+      g.box(x, deckY, z, x, deckY + 1, z, 0x563b25, 'timber');
+      g.set(x, deckY + 2, z, deckPlank(x, deckY + 2, z), 'timber');
     }
   }
   // Sturdy timber knee-brace struts radiating underneath the cantilevered deck straight into the trunk
@@ -308,7 +303,7 @@ function buildGrid() {
     for (let rr = rIn - 3; rr <= rOut; rr += 0.9) {
       const tx = Math.round(cx + dx * rr);
       const tz = Math.round(cz + dz * rr);
-      g.box(tx - 1, y - 1, tz - 1, tx + 1, y, tz + 1, deckPlank, 'timber');
+      g.box(tx - 1, y - 1, tz - 1, tx + 1, y, tz + 1, 0x7a5433, 'timber');
     }
     // Outer vertical baluster post & diagonal brace to trunk
     const ox = Math.round(cx + dx * rOut);
@@ -472,7 +467,68 @@ function buildGrid() {
   }
 
   g.pruneFloatingVoxels({ policy: 'ground' });
-  return g;
+  return resampleToCanonicalGrid(g, VS);
+}
+
+/**
+ * Forward-maps voxels onto the canonical 0.0625m architectural grid while keeping
+ * exact world-meter bounds, 6-connected thin vines/ropes/rails, and high-priority accents.
+ */
+function resampleToCanonicalGrid(src, targetVs) {
+  const ratio = src.voxelSizeMeters / targetVs;
+  const outX = Math.max(1, Math.ceil(src.dimX * ratio));
+  const outY = Math.max(1, Math.ceil(src.dimY * ratio));
+  const outZ = Math.max(1, Math.ceil(src.dimZ * ratio));
+  const dst = new VoxelCraftGrid(outX, outY, outZ, {
+    voxelSizeMeters: targetVs,
+    materialKeys: src.materialKeys,
+  });
+  const prioByKey = {
+    emissive_rune: 9,
+    forged_metal: 8,
+    iron: 7,
+    fabric: 6,
+    tile: 5,
+    timber: 4,
+    stone: 3,
+    foliage: 2,
+    soil: 1,
+  };
+  const matPrio = [0];
+  for (let i = 0; i < src.materialKeys.length; i += 1) {
+    matPrio.push(prioByKey[src.materialKeys[i]] ?? 1);
+  }
+  const dstLen = outX * outY * outZ;
+  const bestPrio = new Uint8Array(dstLen);
+  const srcStrideY = src.dimX * src.dimZ;
+  const dstStrideY = outX * outZ;
+  const cells = src.cells;
+  const dCells = dst.cells;
+  for (let y = 0; y < src.dimY; y += 1) {
+    const ty = Math.min(outY - 1, Math.floor(y * ratio));
+    const syBase = y * srcStrideY;
+    const dyBase = ty * dstStrideY;
+    for (let z = 0; z < src.dimZ; z += 1) {
+      const tz = Math.min(outZ - 1, Math.floor(z * ratio));
+      const szBase = syBase + z * src.dimX;
+      const dzBase = dyBase + tz * outX;
+      for (let x = 0; x < src.dimX; x += 1) {
+        const v = cells[szBase + x];
+        if (!v) continue;
+        const tx = Math.min(outX - 1, Math.floor(x * ratio));
+        const di = dzBase + tx;
+        const mId = (v >>> 24) & 0xff;
+        const p = matPrio[mId] || 1;
+        // Prefer exterior accents and higher-priority materials; avoid interior overwrites
+        if (dCells[di] === 0 || p > bestPrio[di]) {
+          dCells[di] = v;
+          bestPrio[di] = p;
+        }
+      }
+    }
+  }
+  dst.pruneFloatingVoxels({ policy: 'ground' });
+  return dst;
 }
 
 export const entry = {

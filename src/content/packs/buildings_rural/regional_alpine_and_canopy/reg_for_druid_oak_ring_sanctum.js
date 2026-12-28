@@ -14,7 +14,8 @@ import {
 import { paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'reg_for_druid_oak_ring_sanctum';
-const VS = 0.045;
+const SOURCE_VS = 0.045;
+const VS = 0.0625;
 
 const MATERIAL_KEYS = Object.freeze([
   'soil',
@@ -49,7 +50,7 @@ function buildGrid() {
   const cz = 91;
 
   const g = new VoxelCraftGrid(dimX, dimY, dimZ, {
-    voxelSizeMeters: VS,
+    voxelSizeMeters: SOURCE_VS,
     materialKeys: MATERIAL_KEYS,
   });
 
@@ -65,15 +66,15 @@ function buildGrid() {
   const leafPal = [0x2c4b1e, 0x3e6626, 0x558430, 0x7ea538, 0xb0c144, 0xd4db5d];
 
   const soilCol = (x, y, z) => {
-    const w = 0.5 + 0.5 * Math.sin(Math.floor(x / 4) * 0.48 + Math.floor(z / 4) * 0.42);
+    const w = 0.5 + 0.5 * Math.sin((x >> 2) * 0.48 + (z >> 2) * 0.42);
     return soilPal[Math.min(soilPal.length - 1, Math.floor(w * soilPal.length))];
   };
   const mossCol = (x, y, z) => {
-    const w = 0.5 + 0.5 * Math.sin(Math.floor(x / 3) * 0.46 - Math.floor(z / 3) * 0.4);
+    const w = 0.5 + 0.5 * Math.sin((x >> 2) * 0.54 - (z >> 2) * 0.46);
     return mossPal[Math.min(mossPal.length - 1, Math.floor(w * mossPal.length))];
   };
   const oakBark = (x, y, z) => {
-    const w = 0.5 + 0.5 * Math.sin(Math.floor(x / 2) * 0.55 + Math.floor(y / 3) * 0.36 + Math.floor(z / 2) * 0.5);
+    const w = 0.5 + 0.5 * Math.sin((x >> 2) * 0.65 + (y >> 2) * 0.44 + (z >> 2) * 0.6);
     return barkPal[Math.min(barkPal.length - 1, Math.floor(w * barkPal.length))];
   };
   const addQuantCanopy = (ccx, ccy, ccz, rx, ry, rz, clusters, seed) => {
@@ -100,9 +101,8 @@ function buildGrid() {
             const dx = (x - sx) / Math.max(0.5, srx);
             const r2 = dx * dx + dy * dy + dz * dz;
             if (r2 > 1.0) continue;
-            if (r2 > 0.72 && hash3(x >> 1, y >> 1, z >> 1, seed + c * 13) < 0.32) continue;
             const hr = clamp01((y - (ccy - ry)) / Math.max(1, ry * 2));
-            const patch = Math.sin(Math.floor(x / 4) * 0.65 - Math.floor(z / 4) * 0.6) * 0.14;
+            const patch = Math.sin((x >> 2) * 0.65 - (z >> 2) * 0.6) * 0.14;
             const idx = Math.min(leafPal.length - 1, Math.max(0, Math.floor((hr + patch) * leafPal.length)));
             g.set(x, y, z, leafPal[idx], 'foliage');
           }
@@ -328,11 +328,13 @@ function buildGrid() {
       [cx + Math.cos(ang) * 4, 37, cz + Math.sin(ang) * 4],
     ], bronzeMetal, 0.9, 'brass');
   }
-  // Glowing faceted emerald forest-spirit crystal spire (physically seated inside cradle, ZERO floating)
+  // Glowing faceted emerald forest-spirit crystal spire (quantized 5-band palette)
+  const crystalPal = [0x10a168, 0x24bd80, 0x4ad89d, 0x80f0c2, 0xb8ffe0];
   const crystalCol = (x, y, z) => {
     const t = clamp01((y - 22) / 38);
     const facet = ((x - cx) + (z - cz)) % 4 === 0 ? 0.15 : 0;
-    return lerpColorHex(0x10a168, 0xb8ffe0, clamp01(t * 0.72 + facet));
+    const u = Math.min(0.999, Math.max(0, t * 0.72 + facet));
+    return crystalPal[Math.floor(u * crystalPal.length)];
   };
   for (let y = 22; y <= 60; y += 1) {
     const t = (y - 22) / 38;
@@ -396,7 +398,65 @@ function buildGrid() {
   }
 
   g.pruneFloatingVoxels({ policy: 'ground' });
-  return g;
+  return resampleToCanonicalGrid(g, VS);
+}
+
+/**
+ * Forward-maps voxels onto the canonical 0.0625m architectural grid while keeping
+ * exact world-meter bounds, 6-connected vines/arches/runes, and glowing accents.
+ */
+function resampleToCanonicalGrid(src, targetVs) {
+  const ratio = src.voxelSizeMeters / targetVs;
+  const outX = Math.max(1, Math.ceil(src.dimX * ratio));
+  const outY = Math.max(1, Math.ceil(src.dimY * ratio));
+  const outZ = Math.max(1, Math.ceil(src.dimZ * ratio));
+  const dst = new VoxelCraftGrid(outX, outY, outZ, {
+    voxelSizeMeters: targetVs,
+    materialKeys: src.materialKeys,
+  });
+  const prioByKey = {
+    emissive_rune: 9,
+    brass: 8,
+    timber: 5,
+    ashlar: 4,
+    stone: 3,
+    foliage: 2,
+    soil: 1,
+  };
+  const matPrio = [0];
+  for (let i = 0; i < src.materialKeys.length; i += 1) {
+    matPrio.push(prioByKey[src.materialKeys[i]] ?? 1);
+  }
+  const dstLen = outX * outY * outZ;
+  const bestPrio = new Uint8Array(dstLen);
+  const srcStrideY = src.dimX * src.dimZ;
+  const dstStrideY = outX * outZ;
+  const cells = src.cells;
+  const dCells = dst.cells;
+  for (let y = 0; y < src.dimY; y += 1) {
+    const ty = Math.min(outY - 1, Math.floor(y * ratio));
+    const syBase = y * srcStrideY;
+    const dyBase = ty * dstStrideY;
+    for (let z = 0; z < src.dimZ; z += 1) {
+      const tz = Math.min(outZ - 1, Math.floor(z * ratio));
+      const szBase = syBase + z * src.dimX;
+      const dzBase = dyBase + tz * outX;
+      for (let x = 0; x < src.dimX; x += 1) {
+        const v = cells[szBase + x];
+        if (!v) continue;
+        const tx = Math.min(outX - 1, Math.floor(x * ratio));
+        const di = dzBase + tx;
+        const mId = (v >>> 24) & 0xff;
+        const p = matPrio[mId] || 1;
+        if (dCells[di] === 0 || p > bestPrio[di]) {
+          dCells[di] = v;
+          bestPrio[di] = p;
+        }
+      }
+    }
+  }
+  dst.pruneFloatingVoxels({ policy: 'ground' });
+  return dst;
 }
 
 export const entry = {

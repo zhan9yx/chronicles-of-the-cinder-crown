@@ -15,7 +15,8 @@ import {
 import { paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'reg_alp_frostgate_copper_signal_brazier';
-const VS = 0.03125;
+const SOURCE_VS = 0.03125;
+const VS = 0.04;
 
 const MATERIAL_KEYS = Object.freeze([
   'stone',
@@ -54,7 +55,7 @@ function buildGrid() {
   const cz = 66;
 
   const g = new VoxelCraftGrid(dimX, dimY, dimZ, {
-    voxelSizeMeters: VS,
+    voxelSizeMeters: SOURCE_VS,
     materialKeys: MATERIAL_KEYS,
   });
 
@@ -62,20 +63,20 @@ function buildGrid() {
   const graniteZY = paint('ashlar', 0x606671, { plane: 'zy', courseH: 6, blockW: 11, mortar: true, variance: 0.04 });
   const ashlarXZ = paint('ashlar', 0x808792, { plane: 'xz', blockW: 9, blockD: 9, mortar: true, variance: 0.032 });
   const baseStone = paint('ashlar', 0x545963, { courseH: 5, blockW: 10, mortar: true, variance: 0.045 });
-  const forgedIron = paint('metal', 0x2c3138, { variance: 0.035 });
-  const brightIron = paint('metal', 0x4c5561, { variance: 0.04 });
-  const copperSalt = paint('metal', 0x3b8f82, { variance: 0.05 });
-  const brassBand = paint('metal', 0xb68a44, { variance: 0.04 });
+  const forgedIron = 0x2c3138;
+  const brightIron = 0x4c5561;
+  const copperSalt = 0x3b8f82;
+  const brassBand = 0xb68a44;
   const charredLog = paint('timber', 0x332720, { plane: 'xy', plankW: 3, plankLen: 16, mortar: false, variance: 0.05 });
 
   const snowPalette = [0xc9d7e6, 0xd8e4f0, 0xe5eef6, 0xf0f5fa];
   const snowPaint = (x, y, z) => {
-    const w = 0.5 + 0.5 * Math.sin(Math.floor(x / 3) * 0.45 + Math.floor(z / 3) * 0.38);
+    const w = 0.5 + 0.5 * Math.sin((x >> 2) * 0.65 + (z >> 2) * 0.55);
     return snowPalette[Math.min(snowPalette.length - 1, Math.floor(w * snowPalette.length))];
   };
   const icePalette = [0x7fb4d1, 0xa2cee5, 0xc6e4f5];
   const icePaint = (x, y, z) => {
-    const w = 0.5 + 0.5 * Math.sin(Math.floor(x / 2) * 0.45 + Math.floor(y / 2) * 0.35 - Math.floor(z / 2) * 0.3);
+    const w = 0.5 + 0.5 * Math.sin((x >> 2) * 0.72 + (y >> 2) * 0.55 - (z >> 2) * 0.5);
     return icePalette[Math.min(icePalette.length - 1, Math.floor(w * icePalette.length))];
   };
 
@@ -108,14 +109,14 @@ function buildGrid() {
       const d = octDist(dx, dz);
       const windFactor = (dz < 8 ? 0.35 : 0) + (dx < 8 ? 0.25 : 0);
       if (d >= 52 && d <= 60) {
-        const h = Math.round(6 + windFactor * 6 + 2 * Math.sin(x * 0.2 - z * 0.17));
-        if (h > 6 && (windFactor > 0 || hash3(x >> 1, 6, z >> 1, 13) > 0.35)) {
+        const h = Math.round(6 + windFactor * 6 + 2 * Math.sin((x >> 2) * 0.7 - (z >> 2) * 0.6));
+        if (h > 6 && (windFactor > 0 || hash3(x >> 2, 6, z >> 2, 13) > 0.35)) {
           g.box(x, 6, z, x, h, z, snowPaint, 'snow');
         }
       }
-      if (d >= 46 && d <= 54 && (windFactor > 0.15 || hash3(x >> 1, 12, z >> 1, 19) > 0.48)) {
+      if (d >= 46 && d <= 54 && (windFactor > 0.15 || hash3(x >> 2, 12, z >> 2, 19) > 0.48)) {
         g.set(x, 12, z, snowPaint(x, 12, z), 'snow');
-        if (hash3(x >> 1, 13, z >> 1, 29) > 0.55) g.set(x, 13, z, icePaint(x, 13, z), 'ice');
+        if (hash3(x >> 2, 13, z >> 2, 29) > 0.55) g.set(x, 13, z, icePaint(x, 13, z), 'ice');
       }
     }
   }
@@ -149,7 +150,7 @@ function buildGrid() {
           g.set(x, y, z, (Math.floor(y / 6) & 1) === 0 ? 0x8d95a0 : 0x777f8b, 'ashlar');
         } else {
           const col = ax > az ? graniteZY(x, y, z) : graniteXY(x, y, z);
-          g.set(x, y, z, d >= r - 2 ? shadeColorHex(col, 0.96, -0.15) : col, 'ashlar');
+          g.set(x, y, z, col, 'ashlar');
         }
       }
     }
@@ -405,10 +406,11 @@ function buildGrid() {
     }
   }
 
-  // Glowing turquoise-blue ember bed beneath the logs
+  // Glowing turquoise-blue ember bed beneath the logs (quantized 3-step palette for clean greedy meshing)
+  const emberPal = [0x169aa8, 0x4ee6e0, 0xbafffb];
   g.ellipsoid(cx, 111, cz, 19, 4.5, 19, (x, y, z) => {
-    const r = Math.hypot(x - cx, z - cz) / 19;
-    return lerpColorHex(0xbafffb, 0x169aa8, r);
+    const r = Math.min(0.99, Math.hypot(x - cx, z - cz) / 19);
+    return emberPal[Math.max(0, Math.min(2, Math.floor((1 - r) * 3)))];
   }, 'emissive_rune');
 
   // 7. Signature luminous Frostgate blue-teal curling flame soaring to y = 172 (5.40m!)
@@ -458,6 +460,7 @@ function buildGrid() {
     },
   ];
 
+  const flamePal = [0x0c5e8a, 0x16a8b8, 0x3fd8d8, 0x63f5ea, 0xe8ffff];
   for (const tongue of flameTongues) {
     const spine = tongue.pts.map(([x, y, z, r]) => ({
       x,
@@ -472,17 +475,75 @@ function buildGrid() {
       stepsPerSeg: 14,
       colorFn: (x, y, z, globalT, dx, dy, dz) => {
         const radial = Math.min(1, Math.hypot(dx, dz));
-        // Core is incandescent icy white-aqua, edges rich Frostgate teal-sapphire
-        const coreMix = 1 - radial * 0.72 - globalT * 0.42;
-        if (coreMix > 0.56) return lerpColorHex(0x63f5ea, 0xe8ffff, (coreMix - 0.56) / 0.44);
-        if (coreMix > 0.22) return lerpColorHex(0x16a8b8, 0x63f5ea, (coreMix - 0.22) / 0.34);
-        return lerpColorHex(0x0c5e8a, 0x16a8b8, Math.max(0, coreMix / 0.22));
+        // Core is incandescent icy white-aqua, edges rich Frostgate teal-sapphire (quantized 5-band palette)
+        const coreMix = Math.max(0, Math.min(0.999, 1 - radial * 0.72 - globalT * 0.42));
+        return flamePal[Math.floor(coreMix * flamePal.length)];
       },
     });
   }
 
   g.pruneFloatingVoxels({ policy: 'ground' });
-  return g;
+  return resampleToCanonicalGrid(g, VS);
+}
+
+/**
+ * Forward-maps voxels onto a crisp 0.04m micro-voxel grid while keeping exact
+ * world-meter bounds, 6-connected ladder rungs/bars/icicles, and glowing runes.
+ */
+function resampleToCanonicalGrid(src, targetVs) {
+  const ratio = src.voxelSizeMeters / targetVs;
+  const outX = Math.max(1, Math.ceil(src.dimX * ratio));
+  const outY = Math.max(1, Math.ceil(src.dimY * ratio));
+  const outZ = Math.max(1, Math.ceil(src.dimZ * ratio));
+  const dst = new VoxelCraftGrid(outX, outY, outZ, {
+    voxelSizeMeters: targetVs,
+    materialKeys: src.materialKeys,
+  });
+  const prioByKey = {
+    emissive_rune: 9,
+    brass: 8,
+    forged_metal: 7,
+    iron: 6,
+    ice: 5,
+    snow: 4,
+    timber: 3,
+    ashlar: 2,
+    stone: 1,
+  };
+  const matPrio = [0];
+  for (let i = 0; i < src.materialKeys.length; i += 1) {
+    matPrio.push(prioByKey[src.materialKeys[i]] ?? 1);
+  }
+  const dstLen = outX * outY * outZ;
+  const bestPrio = new Uint8Array(dstLen);
+  const srcStrideY = src.dimX * src.dimZ;
+  const dstStrideY = outX * outZ;
+  const cells = src.cells;
+  const dCells = dst.cells;
+  for (let y = 0; y < src.dimY; y += 1) {
+    const ty = Math.min(outY - 1, Math.floor(y * ratio));
+    const syBase = y * srcStrideY;
+    const dyBase = ty * dstStrideY;
+    for (let z = 0; z < src.dimZ; z += 1) {
+      const tz = Math.min(outZ - 1, Math.floor(z * ratio));
+      const szBase = syBase + z * src.dimX;
+      const dzBase = dyBase + tz * outX;
+      for (let x = 0; x < src.dimX; x += 1) {
+        const v = cells[szBase + x];
+        if (!v) continue;
+        const tx = Math.min(outX - 1, Math.floor(x * ratio));
+        const di = dzBase + tx;
+        const mId = (v >>> 24) & 0xff;
+        const p = matPrio[mId] || 1;
+        if (dCells[di] === 0 || p > bestPrio[di]) {
+          dCells[di] = v;
+          bestPrio[di] = p;
+        }
+      }
+    }
+  }
+  dst.pruneFloatingVoxels({ policy: 'ground' });
+  return dst;
 }
 
 export const entry = {

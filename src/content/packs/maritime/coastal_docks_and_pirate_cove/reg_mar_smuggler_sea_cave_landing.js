@@ -187,16 +187,24 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     materialKeys: MATS,
   });
 
-  // Organic stratified coastal basalt rock sampler (ZERO rectangular brick mortar patterns!)
+  const rockDryPal = [0x343a41, 0x414851, 0x4f5761];
+  const rockTopPal = [0x4c545b, 0x586168];
+  const rockWetPal = [0x22272e, 0x2f363f];
+  // Discrete stratified coastal basalt rock sampler (crisp greedy-meshable geology, zero continuous RGB noise!)
   const rockTone = (x, y, z, wetT = 0, isTop = false) => {
-    const strata = Math.sin(y * 0.24 + fbm2(x * 0.06, z * 0.06, 131) * 3.8);
-    const fracture = fbm2(x * 0.085 + y * 0.02, z * 0.085 - y * 0.015, 257);
-    const grain = fbm2(x * 0.19, z * 0.19 + y * 0.08, 383);
-    const ridgeShade = 0.78 + fracture * 0.34 + (strata > 0.55 ? 0.10 : strata < -0.6 ? -0.11 : 0) + (grain - 0.5) * 0.12;
-    const baseHex = isTop ? 0x565e64 : 0x414850;
-    const dryCol = shadeColorHex(baseHex, Math.max(0.62, Math.min(1.22, ridgeShade)));
-    const wetCol = shadeColorHex(0x23282f, 0.85 + grain * 0.28);
-    return wetT > 0 ? lerpColorHex(dryCol, wetCol, wetT) : dryCol;
+    const bx = x >> 2;
+    const by = y >> 2;
+    const bz = z >> 2;
+    if (wetT > 0.35) {
+      return wetT > 0.7 ? rockWetPal[0] : rockWetPal[1];
+    }
+    const strata = Math.sin(by * 0.85 + Math.floor(fbm2(bx * 0.22, bz * 0.22, 131) * 3) * 1.1);
+    if (isTop) {
+      return strata > 0.05 ? rockTopPal[1] : rockTopPal[0];
+    }
+    if (strata > 0.48) return rockDryPal[2];
+    if (strata < -0.45) return rockDryPal[0];
+    return rockDryPal[1];
   };
   const pPlank = paint('timber', 0x765e46, { plane: 'xz', grainAxis: 'z', plankW: 4, plankLen: 26, variance: 0.14 });
   const pPlankAlt = paint('timber', 0x614c37, { plane: 'xz', grainAxis: 'z', plankW: 4, plankLen: 22, variance: 0.12 });
@@ -209,11 +217,13 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
   const pMoss = paint('fur', 0x3b5b34, { variance: 0.14 });
   const pAmphora = paint('glaze', 0x5c3e2e, { variance: 0.10 });
 
-  // Camouflage tarp color sampler (large cause-driven mottled organic blotches, zero confetti!)
+  // Camouflage tarp color sampler (coarse cause-driven mottled organic blotches, crisp greedy meshing!)
   const camoTarp = (x, y, z) => {
-    const n1 = fbm2(x * 0.08, z * 0.08, 911);
-    const n2 = fbm2(x * 0.15 + 5, z * 0.15 - 3, 947);
-    if (n1 < 0.36) return 0x3b4833; // sea-kelp olive
+    const bx = x >> 2;
+    const bz = z >> 2;
+    const n1 = fbm2(bx * 0.32, bz * 0.32, 911);
+    const n2 = fbm2(bx * 0.52 + 5, bz * 0.52 - 3, 947);
+    if (n1 < 0.38) return 0x3b4833; // sea-kelp olive
     if (n1 > 0.64) return 0x565a52; // wet slate-moss grey
     if (n2 > 0.60) return 0x6c5e46; // weathered tan canvas
     return 0x48503f; // muted driftwood drab
@@ -254,14 +264,14 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
       const rawH = Math.max(hBack, hWest, hEast);
       if (rawH < 3) continue;
 
-      // Angular stepped coastal basalt crags (cause-driven geology, never soft blob!)
-      const colH = Math.min(89, Math.max(2, Math.round(rawH + (nDetail - 0.5) * 9 - (Math.floor(rawH) % 5 === 0 ? 1 : 0))));
+      // Angular stepped coastal basalt crags (quantized 2-vox steps keep crisp basalt facets without sawtooth noise!)
+      const colH = Math.min(89, Math.max(2, Math.round((rawH + (nDetail - 0.5) * 6.0) / 2) * 2));
       for (let y = 0; y <= colH; y += 1) {
         const wetT = y <= 14 ? Math.max(0, Math.min(1, (14 - y) / 11)) : 0;
         const isTop = y === colH;
         // Sea-moss & coastal lichen patches clinging organically on sunlit rock shelves above tide line
-        if (isTop && y > 18 && fbm2(x * 0.11, z * 0.11, 523) > 0.54) {
-          g.set(x, y, z, pMoss(x, y, z), 'foliage');
+        if (isTop && y > 18 && fbm2((x >> 2) * 0.44, (z >> 2) * 0.44, 523) > 0.54) {
+          g.set(x, y, z, ((x >> 2) + (z >> 2)) & 1 ? 0x3b5b34 : 0x486e3e, 'foliage');
         } else {
           g.set(x, y, z, rockTone(x, y, z, wetT, isTop), 'stone');
         }
@@ -278,8 +288,8 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
       const yTop = Math.min(89, Math.round(88 - zt * 7 - (1 - endT) * 6));
       for (let y = yBot; y <= yTop; y += 1) {
         const isTop = y === yTop;
-        if (isTop && fbm2(x * 0.11, z * 0.11, 557) > 0.55) {
-          g.set(x, y, z, pMoss(x, y, z), 'foliage');
+        if (isTop && fbm2((x >> 2) * 0.44, (z >> 2) * 0.44, 557) > 0.55) {
+          g.set(x, y, z, ((x >> 2) + (z >> 2)) & 1 ? 0x3b5b34 : 0x486e3e, 'foliage');
         } else {
           g.set(x, y, z, rockTone(x, y, z, 0, isTop), 'stone');
         }
@@ -295,8 +305,8 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
     g.ellipsoid(bx, Math.round(ry * 0.45), bz, rx, ry, rz, (x, y, z) => rockTone(x, y, z, y < 10 ? (10 - y) / 10 : 0, y > ry * 0.9), 'stone');
   }
   // Subtle natural barnacle crusts near wet rock waterline base
-  for (let z = 10; z <= 96; z += 1) {
-    for (let x = 8; x <= 156; x += 1) {
+  for (let z = 10; z <= 96; z += 2) {
+    for (let x = 8; x <= 156; x += 2) {
       if (g.isSolid(x, 7, z) && !g.isSolid(x, 7, z + 1) && hash2(x, z, 613) > 0.68) {
         g.set(x, 7, z + 1, 0xbab3a3, 'sand');
         if (hash2(x, z, 619) > 0.65) g.set(x, 8, z + 1, 0xa8a192, 'sand');
@@ -425,7 +435,7 @@ export function build(idOrCtx = entryId, maybeCtx = {}) {
       const wz = TP_Z0 + zi;
       const col = camoTarp(wx, wy, wz);
       g.set(wx, wy, wz, col, 'fabric');
-      g.set(wx, wy - 1, wz, shadeColorHex(col, 0.82), 'fabric');
+      g.set(wx, wy - 1, wz, 0x353c30, 'fabric');
     }
   }
   // Guy ropes angling from front tarp corners down to iron deck cleats (6-connected strand)
