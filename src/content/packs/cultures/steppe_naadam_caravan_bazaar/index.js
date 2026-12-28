@@ -105,9 +105,10 @@ import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_sk_garment_silver_turqu
 const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c4_sk_garment_silver_turquoise_tengri_belt: _w10cMod0,
 });
-export const pack = applyWave10cV2Pack(
+import { applyBucket1CloudRepoPack } from '../../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyWave10cV2Pack(
   applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES),
   _WAVE10C_V2_OVERRIDES
-);
+));
 
 export default pack;

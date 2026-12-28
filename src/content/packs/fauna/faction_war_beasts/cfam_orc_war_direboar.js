@@ -69,10 +69,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.18, 0.08, 0.14]),
-      max: Object.freeze([-0.12, 0.14, 0.20]),
+      min: Object.freeze([-0.22, 0.08, 0.14]),
+      max: Object.freeze([-0.16, 0.12, 0.18]),
     }),
-    center: Object.freeze([-0.15, 0.11, 0.17]),
+    center: Object.freeze([-0.19, 0.10, 0.16]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: VOXEL_SIZE_METERS,
     pupilShape: 'HorizontalRect',
@@ -86,10 +86,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.12, 0.08, 0.14]),
-      max: Object.freeze([0.18, 0.14, 0.20]),
+      min: Object.freeze([0.16, 0.08, 0.14]),
+      max: Object.freeze([0.22, 0.12, 0.18]),
     }),
-    center: Object.freeze([0.15, 0.11, 0.17]),
+    center: Object.freeze([0.19, 0.10, 0.16]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: VOXEL_SIZE_METERS,
     pupilShape: 'HorizontalRect',
@@ -881,10 +881,10 @@ export function buildOrcWarDireboarVisual(ctx = {}) {
           for (let z = 43; z <= 45; z += 1) clear(outerX, y, z);
         }
         for (const x of xs) {
-          point(x, 40, 43, pal.eyeAmber, 'forged_metal');
-          point(x, 41, 43, Math.abs(x) >= 9 ? pal.eyeBright : pal.eyeAmber, 'forged_metal');
-          point(x, 40, 44, Math.abs(x) === 8 ? pal.eyePupil : pal.eyeAmber, 'forged_metal');
-          point(x, 41, 44, Math.abs(x) >= 9 ? pal.eyeBright : pal.eyeAmber, 'forged_metal');
+          point(x, 40, 43, pal.eyeAmber, 'eye_cornea');
+          point(x, 41, 43, Math.abs(x) >= 9 ? pal.eyeBright : pal.eyeAmber, 'eye_cornea');
+          point(x, 40, 44, Math.abs(x) === 8 ? pal.eyePupil : pal.eyeAmber, 'eye_cornea');
+          point(x, 41, 44, Math.abs(x) >= 9 ? pal.eyeBright : pal.eyeAmber, 'eye_cornea');
         }
         // Iron brow flange directly above eye (not blocking lateral face!)
         for (let z = 42; z <= 45; z += 1) {
@@ -1038,7 +1038,7 @@ const BUDGET = Object.freeze({
   declaredVertices: 95000,
   maxDrawCalls: 18,
   declaredDrawCalls: 18,
-  sharedMaterialKeys: Object.freeze(['fur', 'forged_metal']),
+  sharedMaterialKeys: Object.freeze(['fur', 'forged_metal', 'eye_cornea']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

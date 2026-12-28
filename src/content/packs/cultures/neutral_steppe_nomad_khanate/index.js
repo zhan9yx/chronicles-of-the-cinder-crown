@@ -99,6 +99,7 @@ const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c3_sk_garment_sable_trim_brocade_deel: _w9cMod0,
   c3_sk_garment_upturned_steppe_riding_boots: _w9cMod1,
 });
-export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
+import { applyBucket1CloudRepoPack } from '../../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES));
 
 export default pack;

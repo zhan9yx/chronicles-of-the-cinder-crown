@@ -681,7 +681,8 @@ import * as _w15cMod0 from '../../wardrobe/wave15c_v2/c8_end_gear_obsidian_magma
 const _WAVE15C_V2_OVERRIDES = Object.freeze({
   c8_end_gear_obsidian_magmaape: _w15cMod0,
 });
-export const pack = applyWave15cV2Pack(
+import { applyBucket1CloudRepoPack } from '../../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyWave15cV2Pack(
   applyWave15bV2Pack(
   applyWave15aV2Pack(
   applyWave11cV2Pack(
@@ -693,6 +694,6 @@ export const pack = applyWave15cV2Pack(
   _WAVE15B_V2_OVERRIDES
 ),
   _WAVE15C_V2_OVERRIDES
-);
+));
 
 export default pack;

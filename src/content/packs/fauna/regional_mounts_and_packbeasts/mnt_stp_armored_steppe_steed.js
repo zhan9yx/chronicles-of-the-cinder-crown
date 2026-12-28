@@ -778,12 +778,12 @@ export function buildArmoredSteppeSteedVisual(ctx = {}) {
           clear(s * 6, 83, z);
         }
         for (const ex of [s * 4, s * 5]) {
-          point(ex, 82, 46, pal.eyeAmber, 'fur');
-          point(ex, 82, 47, pal.eyeDark, 'fur');
-          point(ex, 82, 48, pal.eyeAmber, 'fur');
-          point(ex, 83, 46, pal.eyeDark, 'fur');
-          point(ex, 83, 47, pal.eyeGlint, 'fur');
-          point(ex, 83, 48, pal.eyeDark, 'fur');
+          point(ex, 82, 46, pal.eyeAmber, 'eye_cornea');
+          point(ex, 82, 47, pal.eyeDark, 'eye_cornea');
+          point(ex, 82, 48, pal.eyeAmber, 'eye_cornea');
+          point(ex, 83, 46, pal.eyeDark, 'eye_cornea');
+          point(ex, 83, 47, pal.eyeGlint, 'eye_cornea');
+          point(ex, 83, 48, pal.eyeDark, 'eye_cornea');
         }
       }
 
@@ -914,7 +914,7 @@ export const BUDGET = Object.freeze({
   declaredVertices: 5800,
   maxDrawCalls: 3,
   declaredDrawCalls: 3,
-  sharedMaterialKeys: Object.freeze(['fur', 'forged_metal', 'timber']),
+  sharedMaterialKeys: Object.freeze(['fur', 'forged_metal', 'timber', 'eye_cornea']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

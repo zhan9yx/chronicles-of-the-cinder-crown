@@ -577,6 +577,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c2_mon_stalactite_amber_gel_slime: Object.freeze({ mod: _p2Mod12, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.376, y: 0.0, z: -0.376 }), max: Object.freeze({ x: 0.376, y: 0.736, z: 0.376 }) }) }),
   c2_mon_treasure_chest_hermit_mimic: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.552, y: 0.0, z: -0.464 }), max: Object.freeze({ x: 0.552, y: 0.752, z: 0.464 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyBucket1CloudRepoPack } from '../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES));
 
 export default pack;

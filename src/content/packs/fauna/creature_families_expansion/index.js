@@ -403,7 +403,9 @@ export const VARIANT_MATRICES = Object.freeze({
   cfam_wind_sprite_base: _windSpriteMod.VARIANT_MATRIX,
 });
 
-export const pack = Object.freeze({
+import { applyBucket1CloudRepoPack } from '../bucket1CloudRepoDelegate.js';
+
+export const pack = applyBucket1CloudRepoPack(Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -485,6 +487,6 @@ export const pack = Object.freeze({
   },
 
   dispose() {},
-});
+}));
 
 export default pack;

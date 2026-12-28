@@ -472,6 +472,7 @@ const _w26dBasePack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 // Wave-26D eyelessWaiver live metadata forwarding
 const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c6_mhe_gloomglow_medusa' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
-export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
+import { applyBucket1CloudRepoPack } from '../../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries }));
 export default pack;
 

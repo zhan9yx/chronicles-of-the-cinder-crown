@@ -389,7 +389,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_amb_thicket_grey_hare: Object.freeze({ mod: _p3Mod13, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.08075, y: 0.0, z: -0.23805 }), max: Object.freeze({ x: 0.08075, y: 0.3825, z: 0.23805 }) }) }),
   c10_amb_yellowbelly_weasel: Object.freeze({ mod: _p3Mod14, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.06, y: 0.0, z: -0.308 }), max: Object.freeze({ x: 0.06, y: 0.184, z: 0.308 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyBucket1CloudRepoPack } from '../bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES));
 
 export default pack;
 

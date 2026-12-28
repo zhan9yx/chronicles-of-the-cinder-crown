@@ -597,9 +597,10 @@ import * as _w17bMod0 from '../../wardrobe/wave17b_v2/c4_ca_garment_welder_amber
 const _WAVE17B_V2_OVERRIDES = Object.freeze({
   c4_ca_garment_welder_amber_goggle_mask: _w17bMod0,
 });
-export const pack = applyWave17bV2Pack(
+import { applyBucket1CloudRepoPack } from '../../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyWave17bV2Pack(
   applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES),
   _WAVE17B_V2_OVERRIDES
-);
+));
 
 export default pack;

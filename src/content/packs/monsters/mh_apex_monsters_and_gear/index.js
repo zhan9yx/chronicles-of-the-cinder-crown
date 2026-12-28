@@ -686,7 +686,8 @@ const _w26dBasePack = applyWave15cV2Pack(
 
 // Wave-26D eyelessWaiver live metadata forwarding
 const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c7_apex_crystalcluster_blinddrake' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
-export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
+import { applyBucket1CloudRepoPack } from '../../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries }));
 export default pack;
 
 function masterEntry(entry) {

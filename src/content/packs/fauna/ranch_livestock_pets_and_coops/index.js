@@ -456,6 +456,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_rnch_swivel_fleece_shearing_stand: Object.freeze({ mod: _p6aMod4, vs: 0.03125, span: Object.freeze([68, 60, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8906, y: 0, z: -0.7344 }), max: Object.freeze({ x: 0.8906, y: 1.8125, z: 0.7344 }) }) }),
   c8_rnch_warm_straw_egg_incubator: Object.freeze({ mod: _p6aMod5, vs: 0.03125, span: Object.freeze([56, 52, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6406, y: 0, z: -0.4688 }), max: Object.freeze({ x: 0.6406, y: 1.5, z: 0.4688 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyBucket1CloudRepoPack } from '../bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES));
 
 export default pack;

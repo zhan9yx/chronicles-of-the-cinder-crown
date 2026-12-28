@@ -828,12 +828,12 @@ export function buildCaravanDromedaryCamelVisual(ctx = {}) {
           clear(s * 6, 85, z);
         }
         for (const ex of [s * 4, s * 5]) {
-          point(ex, 84, 46, pal.eyeIris, 'fur');
-          point(ex, 84, 47, pal.eyeDark, 'fur');
-          point(ex, 84, 48, pal.eyeAmber, 'fur');
-          point(ex, 85, 46, pal.eyeDark, 'fur');
-          point(ex, 85, 47, pal.eyeGlint, 'fur');
-          point(ex, 85, 48, pal.eyeDark, 'fur');
+          point(ex, 84, 46, pal.eyeIris, 'eye_cornea');
+          point(ex, 84, 47, pal.eyeDark, 'eye_cornea');
+          point(ex, 84, 48, pal.eyeAmber, 'eye_cornea');
+          point(ex, 85, 46, pal.eyeDark, 'eye_cornea');
+          point(ex, 85, 47, pal.eyeGlint, 'eye_cornea');
+          point(ex, 85, 48, pal.eyeDark, 'eye_cornea');
         }
       }
 
@@ -957,7 +957,7 @@ export const BUDGET = Object.freeze({
   declaredVertices: 5800,
   maxDrawCalls: 3,
   declaredDrawCalls: 3,
-  sharedMaterialKeys: Object.freeze(['fur', 'fabric', 'tile', 'brass']),
+  sharedMaterialKeys: Object.freeze(['fur', 'fabric', 'tile', 'brass', 'eye_cornea']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

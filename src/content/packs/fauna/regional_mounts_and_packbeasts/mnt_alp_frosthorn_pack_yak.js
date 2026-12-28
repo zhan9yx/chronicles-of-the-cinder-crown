@@ -69,10 +69,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.18, 0.02, 0.08]),
-      max: Object.freeze([-0.12, 0.08, 0.14]),
+      min: Object.freeze([-0.16, 0.02, 0.12]),
+      max: Object.freeze([-0.12, 0.06, 0.16]),
     }),
-    center: Object.freeze([-0.15, 0.05, 0.11]),
+    center: Object.freeze([-0.14, 0.04, 0.14]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: VOXEL_SIZE_METERS,
     pupilShape: 'HorizontalRect',
@@ -86,10 +86,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.12, 0.02, 0.08]),
-      max: Object.freeze([0.18, 0.08, 0.14]),
+      min: Object.freeze([0.12, 0.02, 0.12]),
+      max: Object.freeze([0.16, 0.06, 0.16]),
     }),
-    center: Object.freeze([0.15, 0.05, 0.11]),
+    center: Object.freeze([0.14, 0.04, 0.14]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: VOXEL_SIZE_METERS,
     pupilShape: 'HorizontalRect',
@@ -723,10 +723,10 @@ export function buildFrosthornPackYakVisual(ctx = {}) {
           clear(s * 8, 50, z);
         }
         for (const ex of [s * 6, s * 7]) {
-          point(ex, 49, 46, pal.eyeIris, 'fur');
-          point(ex, 49, 47, pal.eyeDark, 'fur');
-          point(ex, 50, 46, pal.eyeDark, 'fur');
-          point(ex, 50, 47, pal.eyeGlint, 'fur');
+          point(ex, 49, 46, pal.eyeIris, 'eye_cornea');
+          point(ex, 49, 47, pal.eyeDark, 'eye_cornea');
+          point(ex, 50, 46, pal.eyeDark, 'eye_cornea');
+          point(ex, 50, 47, pal.eyeGlint, 'eye_cornea');
         }
       }
 
@@ -874,7 +874,7 @@ export const BUDGET = Object.freeze({
   declaredVertices: 5800,
   maxDrawCalls: 3,
   declaredDrawCalls: 3,
-  sharedMaterialKeys: Object.freeze(['fur', 'timber', 'fabric', 'brass']),
+  sharedMaterialKeys: Object.freeze(['fur', 'timber', 'fabric', 'brass', 'eye_cornea']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

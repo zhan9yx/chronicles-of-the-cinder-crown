@@ -453,6 +453,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mnt_verdant_gel_familiar: Object.freeze({ mod: _p3Mod13, creature: true, vs: 0.011, bounds: Object.freeze({ min: Object.freeze({ x: -0.242, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.242, y: 0.528, z: 0.22 }) }) }),
   c6_mnt_aether_sky_skiff: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([76, 96, 288]), bounds: Object.freeze({ min: Object.freeze({ x: -2.375, y: 0, z: -9 }), max: Object.freeze({ x: 2.375, y: 6, z: 9 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyBucket1CloudRepoPack } from '../../fauna/bucket1CloudRepoDelegate.js';
+export const pack = applyBucket1CloudRepoPack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES));
 
 export default pack;
