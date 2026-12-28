@@ -21,6 +21,312 @@ const FRONTIER_RUINS_RETURN_OFFSET: Vector3 = Vector3(0.0, 0.2, 4.5)
 const DUNGEON_BASE_Y: float = -180.0
 const DEFAULT_WORLD_SEED: int = 202604
 const DEEPWELL_TOTAL_FLOORS: int = 100
+const MAX_FLOOR_OMNI_LIGHTS: int = 18
+const MIN_CORRIDOR_CLEAR_LANE_M: float = 2.2
+const BOSS_ARENA_CLEAR_RADIUS_M: float = 6.0
+
+# Stratum architectural clutter palettes (all 10 strata, F01-F100).
+# Every entry_id is verified against godot/data/full_catalog_registry.json (world_glb)
+# and baked in godot/assets/catalog/*.glb.
+const STRATUM_DRESSING_PROFILES: Dictionary = {
+	"basalt_collar": {
+		"theme_title": "Mossy Catacomb & Minework",
+		"accent_col": Color(0.36, 0.86, 0.68, 1.0),
+		"accent_energy": 1.45,
+		"pillar": [
+			{"id": "c6_lab_rune_chain_pillar", "scale": 1.25},
+			{"id": "fnd_edge_stone_buttress_footing_corner", "scale": 1.10},
+		],
+		"brazier": [
+			{"id": "c10_run_stone_hand_brazier", "scale": 1.05, "light_y": 1.72},
+			{"id": "c10_rdw_night_guide_stone_lantern", "scale": 1.00, "light_y": 1.85},
+		],
+		"accent": [
+			{"id": "c10_bir_forest_floor_moss_boulder", "scale": 0.82},
+			{"id": "fnd_edge_plinth_weathered_moss_skirt", "scale": 0.95},
+		],
+		"rubble": [
+			{"id": "fnd_edge_rubble_brick_weed_corner", "scale": 0.92},
+			{"id": "fnd_edge_broken_flagstone_gravel_spill", "scale": 0.88},
+		],
+		"clutter": [
+			{"id": "c11_veh_dwarven_armored_orecart", "scale": 0.95},
+			{"id": "c10_urb_roped_cargo_crate_pile", "scale": 0.95},
+			{"id": "mc_loot_supply_barrel_stash", "scale": 1.05},
+		],
+		"shrine": [
+			{"id": "c10_run_bluestone_fruit_altar", "scale": 1.15},
+			{"id": "c9_exh_deepwell_record_stele", "scale": 1.00},
+		],
+	},
+	"fungal_aquifer": {
+		"theme_title": "Sunken Aquifer & Fungal Grotto",
+		"accent_col": Color(0.24, 0.94, 0.84, 1.0),
+		"accent_energy": 1.65,
+		"pillar": [
+			{"id": "c10_udk_fungi_spiral_goldvein_shroom", "scale": 0.72},
+			{"id": "c10_udk_fungi_speckled_jelly_cap", "scale": 0.72},
+		],
+		"brazier": [
+			{"id": "c10_udk_ruin_drow_wrought_waylamp", "scale": 0.48, "light_y": 2.15},
+			{"id": "c6_enc_fog_guide_lantern", "scale": 1.00, "light_y": 2.00},
+		],
+		"accent": [
+			{"id": "c10_udk_fungi_mycelium_root_rock", "scale": 0.76},
+			{"id": "c10_udk_fungi_mist_puffball_mound", "scale": 0.68},
+		],
+		"rubble": [
+			{"id": "fnd_edge_damp_fern_curb_tuft", "scale": 0.90},
+			{"id": "c10_udk_fungi_azure_moss_carpet", "scale": 0.42},
+		],
+		"clutter": [
+			{"id": "c10_udk_ruin_vent_cold_fount", "scale": 0.68},
+			{"id": "c6_enc_spilled_ale_barrels", "scale": 0.92},
+		],
+		"shrine": [
+			{"id": "c10_udk_karst_echo_lotus_basin", "scale": 0.60},
+			{"id": "c10_run_spring_bamboo_water_basin", "scale": 1.10},
+		],
+	},
+	"clockwork_foundry": {
+		"theme_title": "Dwarven Clockwork Foundry & Minework",
+		"accent_col": Color(0.38, 0.80, 0.96, 1.0),
+		"accent_energy": 1.50,
+		"pillar": [
+			{"id": "c11_trp_chain_winch_drop_gate", "scale": 1.15},
+			{"id": "c8_dwb_mech_cog_lift_platform", "scale": 0.72},
+		],
+		"brazier": [
+			{"id": "c3_ca_furn_geothermal_slag_brazier_lamp", "scale": 1.05, "light_y": 1.82},
+			{"id": "c11_trp_portable_whetstone_forge", "scale": 1.15, "light_y": 1.15},
+		],
+		"accent": [
+			{"id": "c4_cw_furn_pedal_gear_precision_lathe", "scale": 1.00},
+			{"id": "c11_mch_twin_gear_bellows_forge", "scale": 0.82},
+		],
+		"rubble": [
+			{"id": "fnd_edge_blacksmith_slag_iron_scrap_bin", "scale": 0.95},
+			{"id": "fnd_edge_coal_chute_iron_hatch", "scale": 1.00},
+		],
+		"clutter": [
+			{"id": "c11_veh_dwarven_armored_orecart", "scale": 0.95},
+			{"id": "c4_ca_furn_basalt_quenching_oil_trough", "scale": 0.95},
+			{"id": "c4_cw_furn_punchcard_catalog_filing_chest", "scale": 0.95},
+		],
+		"shrine": [
+			{"id": "c11_trp_gear_mesh_unlock_portal", "scale": 0.78},
+			{"id": "c1_furn_dwarven_bellows_forge_anvil", "scale": 0.95},
+		],
+	},
+	"sunken_belfry": {
+		"theme_title": "Sunken Aqueduct & Bronze Belfry",
+		"accent_col": Color(0.32, 0.88, 0.80, 1.0),
+		"accent_energy": 1.50,
+		"pillar": [
+			{"id": "c10_run_ancient_aqueduct_pier", "scale": 0.56},
+			{"id": "c9_exh_twin_pillar_lantern_arch", "scale": 0.72},
+		],
+		"brazier": [
+			{"id": "c1_furn_brass_six_arm_candelabra", "scale": 1.05, "light_y": 1.98},
+			{"id": "c10_urb_gooseneck_wall_sconce", "scale": 1.00, "light_y": 1.90},
+		],
+		"accent": [
+			{"id": "c8_dwb_mech_echo_shock_belfry", "scale": 1.05},
+			{"id": "c8_lnd_half_buried_bronze_bell", "scale": 0.85},
+		],
+		"rubble": [
+			{"id": "fnd_edge_mason_cut_ashlar_blocks", "scale": 0.95},
+			{"id": "fnd_edge_potter_terracotta_amphora_group", "scale": 0.95},
+		],
+		"clutter": [
+			{"id": "c11_trp_harmonic_brass_chime_array", "scale": 1.05},
+			{"id": "c11_trp_expedition_two_wheel_cart", "scale": 0.80},
+		],
+		"shrine": [
+			{"id": "c10_run_weathered_saint_statue", "scale": 1.10},
+			{"id": "c8_fest_winter_newyear_bell_frame", "scale": 0.84},
+		],
+	},
+	"karst_abyss": {
+		"theme_title": "Karst Abyss & Subterranean Darkriver",
+		"accent_col": Color(0.24, 0.84, 1.0, 1.0),
+		"accent_energy": 1.65,
+		"pillar": [
+			{"id": "c8_dwb_mech_quake_rockfall_pillar", "scale": 0.62},
+			{"id": "c10_udk_cryst_amber_resin_outcrop", "scale": 0.72},
+		],
+		"brazier": [
+			{"id": "c10_udk_ruin_drow_wrought_waylamp", "scale": 0.50, "light_y": 2.20},
+			{"id": "mc_lit_wilderness_trail_cairn_lantern", "scale": 1.05, "light_y": 1.50},
+		],
+		"accent": [
+			{"id": "c10_udk_cryst_fluorite_hex_prism", "scale": 0.45},
+			{"id": "c10_udk_fungi_coral_jade_tuft", "scale": 0.48},
+		],
+		"rubble": [
+			{"id": "fnd_edge_salt_crust_harbor_plinth", "scale": 0.95},
+			{"id": "fnd_edge_stepped_boulder_foundation_shim", "scale": 0.95},
+		],
+		"clutter": [
+			{"id": "c10_udk_ruin_mirror_still_pool", "scale": 0.64},
+			{"id": "fnd_edge_rope_bound_crates_pallet", "scale": 0.95},
+		],
+		"shrine": [
+			{"id": "c10_run_pearl_diver_shell_shrine", "scale": 1.10},
+			{"id": "c6_lab_crystal_cooling_basin", "scale": 1.05},
+		],
+	},
+	"redrock_caldera": {
+		"theme_title": "Dwarven Deepforge & Basalt Foundry",
+		"accent_col": Color(0.42, 0.76, 1.0, 1.0),
+		"accent_energy": 1.45,
+		"pillar": [
+			{"id": "lf_det_volcanic_basalt_column_cluster", "scale": 0.54},
+			{"id": "c6_lab_firejet_beast_wall", "scale": 1.25},
+		],
+		"brazier": [
+			{"id": "c3_ca_furn_geothermal_slag_brazier_lamp", "scale": 1.10, "light_y": 1.88},
+			{"id": "c4_sk_furn_argal_iron_tea_hearth_brazier", "scale": 0.78, "light_y": 1.75},
+		],
+		"accent": [
+			{"id": "mc_node_ember_crystal_cluster", "scale": 1.05},
+			{"id": "lf_det_volcanic_sulfur_vent_chimney_dry", "scale": 0.62},
+		],
+		"rubble": [
+			{"id": "fnd_edge_ash_cinder_hearth_dump", "scale": 0.88},
+			{"id": "c10_dsv_fire_moss_basalt_boulder", "scale": 0.78},
+		],
+		"clutter": [
+			{"id": "c11_mch_veinsilver_assay_crucible", "scale": 0.98},
+			{"id": "c4_ca_furn_basalt_quenching_oil_trough", "scale": 0.95},
+			{"id": "c8_war_ordnance_crate_stack", "scale": 0.90},
+		],
+		"shrine": [
+			{"id": "c5_furn_smithy_leather_bellows_coal_forge", "scale": 0.82},
+			{"id": "c11_trp_flame_jet_beast_plinth", "scale": 1.45},
+		],
+	},
+	"frostspine_crypt": {
+		"theme_title": "Frostspine Glacial Crypt",
+		"accent_col": Color(0.46, 0.84, 1.0, 1.0),
+		"accent_energy": 1.65,
+		"pillar": [
+			{"id": "c8_fest_winter_ice_glazed_pillar", "scale": 1.20},
+			{"id": "c10_alp_icicle_draped_pillar", "scale": 0.52},
+		],
+		"brazier": [
+			{"id": "c10_rdw_night_guide_stone_lantern", "scale": 1.05, "light_y": 1.92},
+			{"id": "c8_war_purifying_brazier_array", "scale": 0.68, "light_y": 1.45},
+		],
+		"accent": [
+			{"id": "c8_dwb_mech_frost_jet_valve", "scale": 1.15},
+			{"id": "lf_det_glacial_ice_wedged_granite_split", "scale": 0.58},
+		],
+		"rubble": [
+			{"id": "lf_det_glacial_frost_shattered_slate_talus", "scale": 0.54},
+			{"id": "c8_lnd_snowridge_wayfinder_cairn", "scale": 0.95},
+		],
+		"clutter": [
+			{"id": "c11_trp_frost_mist_fissure_grate", "scale": 0.95},
+			{"id": "c10_dsv_bleached_bone_sand_mound", "scale": 0.95},
+		],
+		"shrine": [
+			{"id": "c9_clu_upflow_frost_fount", "scale": 0.56},
+			{"id": "c8_war_warding_seal_pillar", "scale": 1.05},
+		],
+	},
+	"obsidian_bastion": {
+		"theme_title": "Obsidian War Sanctum & Armory",
+		"accent_col": Color(0.54, 0.44, 1.0, 1.0),
+		"accent_energy": 1.60,
+		"pillar": [
+			{"id": "c10_udk_cryst_magnetite_dark_spire", "scale": 0.52},
+			{"id": "c8_war_warding_seal_pillar", "scale": 1.15},
+		],
+		"brazier": [
+			{"id": "c8_war_purifying_brazier_array", "scale": 0.72, "light_y": 1.50},
+			{"id": "c10_run_stone_hand_brazier", "scale": 1.10, "light_y": 1.75},
+		],
+		"accent": [
+			{"id": "lf_det_volcanic_obsidian_dyke_outcrop", "scale": 0.52},
+			{"id": "c8_dwb_mech_bonespike_corral_palisade", "scale": 1.05},
+		],
+		"rubble": [
+			{"id": "c8_dwb_mech_umbral_shutter_screen", "scale": 1.00},
+			{"id": "c11_trp_alcove_spike_wall", "scale": 1.00},
+		],
+		"clutter": [
+			{"id": "c4_ms_furn_heraldic_lance_armor_rack", "scale": 1.00},
+			{"id": "c5_furn_heraldic_tapestry_polearm_rack", "scale": 1.00},
+			{"id": "c8_war_ordnance_crate_stack", "scale": 0.90},
+		],
+		"shrine": [
+			{"id": "c9_exh_behemoth_skull_plinth", "scale": 1.00},
+			{"id": "c11_trp_pivoting_statue_facing_base", "scale": 1.35},
+		],
+	},
+	"astral_catacomb": {
+		"theme_title": "Crystal Geode & Arcane Archive",
+		"accent_col": Color(0.58, 0.56, 1.0, 1.0),
+		"accent_energy": 1.70,
+		"pillar": [
+			{"id": "c6_lab_aether_master_crystal", "scale": 0.85},
+			{"id": "c8_dwb_mech_refraction_prism_pylon", "scale": 1.15},
+		],
+		"brazier": [
+			{"id": "c11_trp_interfloor_beacon_save_pillar", "scale": 1.00, "light_y": 2.15},
+			{"id": "c8_dwb_mech_arc_conductor_pylon", "scale": 1.00, "light_y": 2.10},
+		],
+		"accent": [
+			{"id": "c10_udk_cryst_amethyst_slant_cluster", "scale": 0.44},
+			{"id": "c10_udk_cryst_moonwhite_radial_spray", "scale": 0.45},
+		],
+		"rubble": [
+			{"id": "c6_lab_resonance_sub_cluster", "scale": 1.10},
+			{"id": "c11_trp_four_hue_crystal_pedestal", "scale": 1.00},
+		],
+		"clutter": [
+			{"id": "c5_furn_scholar_bookcase_scattered_scrolls", "scale": 0.95},
+			{"id": "c3_as_furn_celestial_scroll_pigeonhole_rack", "scale": 1.00},
+			{"id": "c3_as_furn_armillary_astrologer_lectern", "scale": 1.00},
+		],
+		"shrine": [
+			{"id": "c11_trp_astral_alignment_blade_altar", "scale": 1.05},
+			{"id": "c6_lab_astrolabe_brass_altar", "scale": 1.00},
+			{"id": "c9_clu_star_engraved_stone_dial", "scale": 1.05},
+		],
+	},
+	"cinder_crown_core": {
+		"theme_title": "Obsidian Sanctum & Cinder Abyss",
+		"accent_col": Color(0.64, 0.36, 1.0, 1.0),
+		"accent_energy": 1.75,
+		"pillar": [
+			{"id": "c6_lab_rune_chain_pillar", "scale": 1.32},
+			{"id": "c8_dwb_mech_polarity_flip_stele", "scale": 1.18},
+		],
+		"brazier": [
+			{"id": "c8_war_purifying_brazier_array", "scale": 0.78, "light_y": 1.58},
+			{"id": "c3_ca_furn_geothermal_slag_brazier_lamp", "scale": 1.15, "light_y": 1.92},
+		],
+		"accent": [
+			{"id": "mc_node_ember_crystal_cluster", "scale": 1.15},
+			{"id": "c8_dwb_mech_gravity_anchor_halo", "scale": 1.00},
+		],
+		"rubble": [
+			{"id": "fnd_edge_ash_cinder_hearth_dump", "scale": 0.90},
+			{"id": "c10_dsv_fire_moss_basalt_boulder", "scale": 0.82},
+		],
+		"clutter": [
+			{"id": "c11_trp_octagonal_mirror_pillar", "scale": 1.05},
+			{"id": "c8_war_calamity_rift_stele", "scale": 0.95},
+			{"id": "mc_loot_runic_deepwell_reliquary", "scale": 1.10},
+		],
+		"shrine": [
+			{"id": "c6_lab_refraction_conduit_dias", "scale": 1.08},
+			{"id": "c8_str_sundial_shadow_altar", "scale": 1.30},
+		],
+	},
+}
 
 const COMPANION_PROFILE_CATALOG: Dictionary = {
 	"res_comp_erin": {"resident_id": "res_comp_erin", "name_zh": "艾琳·银叶", "role": "ranger", "lv": 6, "hp": 58.0, "max_hp": 62.0, "mp": 0.90, "portrait": "hero_woodelf_druid"},
@@ -216,10 +522,12 @@ var _saved_overworld_pos: Vector3 = FRONTIER_RUINS_PORTAL_POS + FRONTIER_RUINS_R
 
 var _floor_root: Node3D = null
 var _floor_geo_root: Node3D = null
+var _floor_props_root: Node3D = null
 var _floor_lights_root: Node3D = null
 var _floor_chests_root: Node3D = null
 var _floor_monsters_root: Node3D = null
 var _floor_portals_root: Node3D = null
+var _internal_hydrator: SeedAssetHydrator = null
 
 var _in_dungeon: bool = false
 var _current_floor: int = 0
@@ -236,6 +544,10 @@ var _active_monsters: Array[Dictionary] = []
 var _active_chests: Array[Dictionary] = []
 var _active_hazards: Array[Dictionary] = []
 var _torch_lights: Array[OmniLight3D] = []
+var _torch_base_energies: Array[float] = []
+var _accent_lights: Array[OmniLight3D] = []
+var _accent_base_energies: Array[float] = []
+var _floor_richness_telemetry: Dictionary = {}
 var _overworld_portal_mats: Array[StandardMaterial3D] = []
 var _floor_glow_mats: Array[StandardMaterial3D] = []
 var _delve_clock: float = 0.0
@@ -474,6 +786,10 @@ func enter_deepwell_floor(floor_index: int, hydrator: Object) -> Dictionary:
 	_floor_geo_root.name = "VaultedStoneArchitecture"
 	_floor_root.add_child(_floor_geo_root)
 
+	_floor_props_root = Node3D.new()
+	_floor_props_root.name = "StratumArchitecturalProps"
+	_floor_root.add_child(_floor_props_root)
+
 	_floor_lights_root = Node3D.new()
 	_floor_lights_root.name = "TorchlightChambers"
 	_floor_root.add_child(_floor_lights_root)
@@ -495,6 +811,11 @@ func enter_deepwell_floor(floor_index: int, hydrator: Object) -> Dictionary:
 	var hazards: Array = layout.get("hazard_tiles", []) as Array
 	var monster_spawns: Array = layout.get("monster_spawns", []) as Array
 	var chests: Array = layout.get("treasure_chests", []) as Array
+	var ret_spec: Dictionary = layout.get("return_portal", {}) as Dictionary
+	var ret_local: Vector3 = _vec3_from_variant(ret_spec.get("pos", [0.0, 0.0, 5.2]))
+	var next_spec: Dictionary = layout.get("next_floor_stairs", {}) as Dictionary
+	var next_local: Vector3 = _vec3_from_variant(next_spec.get("pos", [0.0, 0.0, -54.0]))
+	var spawn_local: Vector3 = _vec3_from_variant(layout.get("spawn_pos", [0.0, 0.0, 2.5]))
 
 	# 1. Construct walkable Jolt-collided 3D stepped-voxel dungeon architecture
 	_build_dungeon_architecture(floor_index, rooms, corridors)
@@ -503,12 +824,7 @@ func enter_deepwell_floor(floor_index: int, hydrator: Object) -> Dictionary:
 	_build_hazard_tiles(hazards)
 
 	# 3. Construct Return Portal (Room 0) and Descending Stairs (Final Room)
-	var ret_spec: Dictionary = layout.get("return_portal", {}) as Dictionary
-	var ret_local: Vector3 = _vec3_from_variant(ret_spec.get("pos", [0.0, 0.0, 5.2]))
 	_build_return_portal(ret_spec, ret_local)
-
-	var next_spec: Dictionary = layout.get("next_floor_stairs", {}) as Dictionary
-	var next_local: Vector3 = _vec3_from_variant(next_spec.get("pos", [0.0, 0.0, -54.0]))
 	_build_descending_stairs(next_spec, next_local, floor_index)
 
 	# 4. Hydrate interactive Treasure Chests
@@ -517,7 +833,22 @@ func enter_deepwell_floor(floor_index: int, hydrator: Object) -> Dictionary:
 	# 5. Hydrate hostile Option B Monsters & Milestone Floor Boss
 	_spawn_dungeon_monsters(monster_spawns, hydrator)
 
-	var spawn_local: Vector3 = _vec3_from_variant(layout.get("spawn_pos", [0.0, 0.0, 2.5]))
+	# 6. Dress all 4 architectural/storytelling zones using batched MultiMeshInstance3D catalog GLBs
+	#    with dual-tone warm-brazier vs cool-crystal/abyssal lighting & guaranteed lane clearance.
+	var effective_hydrator: Object = _resolve_effective_hydrator(hydrator)
+	_floor_richness_telemetry = _build_stratum_architectural_dressing(
+		floor_index,
+		rooms,
+		corridors,
+		spawn_local,
+		ret_local,
+		next_local,
+		chests,
+		hazards,
+		monster_spawns,
+		effective_hydrator
+	)
+
 	_current_spawn_pos = Vector3(spawn_local.x, DUNGEON_BASE_Y + spawn_local.y + 0.05, spawn_local.z)
 	_current_return_portal_pos = Vector3(ret_local.x, DUNGEON_BASE_Y + ret_local.y, ret_local.z)
 	_current_next_floor_pos = Vector3(next_local.x, DUNGEON_BASE_Y + next_local.y, next_local.z)
@@ -556,6 +887,7 @@ func enter_deepwell_floor(floor_index: int, hydrator: Object) -> Dictionary:
 		"hazard_count": _active_hazards.size(),
 		"boss_id": _current_boss_id,
 		"boss_pos": _current_boss_pos,
+		"richness_summary": _floor_richness_telemetry.duplicate(true),
 		"layout": _current_layout,
 	}
 
@@ -712,6 +1044,18 @@ static func get_stratum_profile(floor_index: int) -> Dictionary:
 
 static func get_all_strata() -> Array[Dictionary]:
 	return DEEPWELL_STRATA.duplicate(true)
+
+
+static func get_stratum_prop_palette(floor_index: int) -> Dictionary:
+	var stratum: Dictionary = get_stratum_profile(floor_index)
+	var tid: String = str(stratum.get("theme_id", "basalt_collar"))
+	if STRATUM_DRESSING_PROFILES.has(tid):
+		return (STRATUM_DRESSING_PROFILES[tid] as Dictionary).duplicate(true)
+	return (STRATUM_DRESSING_PROFILES["basalt_collar"] as Dictionary).duplicate(true)
+
+
+func get_floor_richness_telemetry() -> Dictionary:
+	return _floor_richness_telemetry.duplicate(true)
 
 
 static func get_boss_spec_for_floor(floor_index: int) -> Dictionary:
@@ -957,11 +1301,18 @@ func step_delve(delta: float, player_pos: Vector3) -> Dictionary:
 			"near_interactable": near_overworld,
 		}
 
-	# Flicker dungeon torches & pulse underground portal runes
+	# Flicker dungeon warm braziers, breathe cool bioluminescent accents & pulse portal runes
 	for idx: int in range(_torch_lights.size()):
 		var tl: OmniLight3D = _torch_lights[idx]
 		if is_instance_valid(tl):
-			tl.light_energy = 2.0 + 0.28 * sin(_delve_clock * 5.2 + float(idx) * 1.7)
+			var base_e: float = _torch_base_energies[idx] if idx < _torch_base_energies.size() else 2.0
+			var f_idx: float = float(idx)
+			tl.light_energy = maxf(0.35, base_e + 0.24 * sin(_delve_clock * 5.2 + f_idx * 1.7) + 0.11 * sin(_delve_clock * 11.7 + f_idx * 2.9))
+	for a_idx: int in range(_accent_lights.size()):
+		var al: OmniLight3D = _accent_lights[a_idx]
+		if is_instance_valid(al):
+			var base_ae: float = _accent_base_energies[a_idx] if a_idx < _accent_base_energies.size() else 1.5
+			al.light_energy = maxf(0.30, base_ae + 0.18 * sin(_delve_clock * 1.85 + float(a_idx) * 2.3))
 	for gmat: StandardMaterial3D in _floor_glow_mats:
 		if is_instance_valid(gmat):
 			gmat.emission_energy_multiplier = 2.0 + 0.45 * sin(_delve_clock * 3.1)
@@ -1095,6 +1446,9 @@ func step_delve(delta: float, player_pos: Vector3) -> Dictionary:
 func clear_delve() -> void:
 	_clear_active_floor_nodes()
 	_clear_overworld_portal()
+	if _internal_hydrator != null:
+		_internal_hydrator.clear_cache()
+		_internal_hydrator = null
 	if _director_node != null and is_instance_valid(_director_node):
 		if _owns_director_node:
 			if _director_node.get_parent() == self:
@@ -1119,6 +1473,10 @@ func _clear_active_floor_nodes() -> void:
 	_active_chests.clear()
 	_active_hazards.clear()
 	_torch_lights.clear()
+	_torch_base_energies.clear()
+	_accent_lights.clear()
+	_accent_base_energies.clear()
+	_floor_richness_telemetry.clear()
 	_floor_glow_mats.clear()
 
 	if _floor_root != null and is_instance_valid(_floor_root):
@@ -1128,6 +1486,7 @@ func _clear_active_floor_nodes() -> void:
 
 	_floor_root = null
 	_floor_geo_root = null
+	_floor_props_root = null
 	_floor_lights_root = null
 	_floor_chests_root = null
 	_floor_monsters_root = null
@@ -1137,6 +1496,14 @@ func _clear_active_floor_nodes() -> void:
 	_current_encounter_id = ""
 	_current_boss_id = ""
 	_current_boss_pos = Vector3.ZERO
+
+
+func _resolve_effective_hydrator(hydrator: Object) -> Object:
+	if hydrator != null and hydrator.has_method("hydrate_asset"):
+		return hydrator
+	if _internal_hydrator == null:
+		_internal_hydrator = SeedAssetHydrator.new()
+	return _internal_hydrator
 
 
 func _ensure_director_node() -> void:
@@ -1346,35 +1713,20 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	# 10-stratum geological & architectural palette
+	# 10-stratum geological & architectural palette (deep subterranean stone contrast)
 	var stratum: Dictionary = get_stratum_profile(floor_index)
-	var sub_shift: float = float((floor_index - 1) % 10) * 0.008
-	var floor_col: Color = (stratum["floor_col"] as Color).lightened(sub_shift)
-	var wall_col: Color = (stratum["wall_col"] as Color).lightened(sub_shift * 0.7)
-	var rib_col: Color = (stratum["rib_col"] as Color)
-	var ceil_col: Color = (stratum["ceil_col"] as Color)
+	var sub_shift: float = float((floor_index - 1) % 10) * 0.006
+	var floor_col: Color = (stratum["floor_col"] as Color).darkened(0.14).lightened(sub_shift)
+	var wall_col: Color = (stratum["wall_col"] as Color).darkened(0.22).lightened(sub_shift * 0.6)
+	var rib_col: Color = (stratum["rib_col"] as Color).darkened(0.10)
+	var ceil_col: Color = (stratum["ceil_col"] as Color).darkened(0.26)
 	var floor_thick: float = 1.2
 	var wall_thick: float = 0.85
 
 	# Precompute corridor doorway openings per room so walls never block passages
-	var room_openings: Dictionary = {}
-	for c_raw: Variant in corridors:
-		if not (c_raw is Dictionary):
-			continue
-		var c: Dictionary = c_raw as Dictionary
-		var s: Vector3 = _vec3_from_variant(c.get("start", [0.0, 0.0, 0.0]))
-		var e: Vector3 = _vec3_from_variant(c.get("end", [0.0, 0.0, 0.0]))
-		var r_from: int = int(c.get("from_room", -1))
-		var r_to: int = int(c.get("to_room", -1))
-		var w: float = float(c.get("width_m", 4.8))
-		if not room_openings.has(r_from):
-			room_openings[r_from] = []
-		if not room_openings.has(r_to):
-			room_openings[r_to] = []
-		(room_openings[r_from] as Array).append({"point": s, "width": w})
-		(room_openings[r_to] as Array).append({"point": e, "width": w})
+	var room_openings: Dictionary = _compute_room_openings(corridors)
 
-	# Build rooms: floor slab + ceiling slab + stepped corner pillars + walls with doorway gaps
+	# Build rooms: floor slab + ceiling slab + vaulted ribs + dado trim + corner buttresses + walls
 	for r_raw: Variant in rooms:
 		if not (r_raw is Dictionary):
 			continue
@@ -1393,9 +1745,11 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 		_add_box_collider(static_body, "RoomFloorCol_%d" % r_idx, f_center, f_size)
 		_append_box_to_surface(st, f_center, f_size, floor_col)
 
-		# Subtle stepped voxel stone border trim
-		_append_box_to_surface(st, Vector3(center.x, floor_y + 0.08, center.z - hd + 0.45), Vector3(sz.x - 1.0, 0.16, 0.7), rib_col)
-		_append_box_to_surface(st, Vector3(center.x, floor_y + 0.08, center.z + hd - 0.45), Vector3(sz.x - 1.0, 0.16, 0.7), rib_col)
+		# Subtle stepped voxel stone border trim & recessed perimeter plinth course
+		_append_box_to_surface(st, Vector3(center.x, floor_y + 0.07, center.z - hd + 0.34), Vector3(sz.x - 1.4, 0.14, 0.42), rib_col)
+		_append_box_to_surface(st, Vector3(center.x, floor_y + 0.07, center.z + hd - 0.34), Vector3(sz.x - 1.4, 0.14, 0.42), rib_col)
+		_append_box_to_surface(st, Vector3(center.x - hw + 0.34, floor_y + 0.07, center.z), Vector3(0.42, 0.14, sz.z - 1.4), rib_col)
+		_append_box_to_surface(st, Vector3(center.x + hw - 0.34, floor_y + 0.07, center.z), Vector3(0.42, 0.14, sz.z - 1.4), rib_col)
 
 		# Ceiling slab (seals underground chamber from overworld sky)
 		var c_center: Vector3 = Vector3(center.x, floor_y + sz.y + 0.45, center.z)
@@ -1403,31 +1757,37 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 		_add_box_collider(static_body, "RoomCeilCol_%d" % r_idx, c_center, c_size)
 		_append_box_to_surface(st, c_center, c_size, ceil_col)
 
-		# Stepped corner buttress pillars + wall torches
+		# Overhead transverse ceiling vault ribs (purely overhead, zero floor obstruction)
+		var rib_count: int = 3 if sz.z >= 18.0 else 2
+		for rib_i: int in range(rib_count):
+			var frac: float = (float(rib_i) + 1.0) / float(rib_count + 1)
+			var rz: float = center.z - hd + sz.z * frac
+			_append_box_to_surface(st, Vector3(center.x, floor_y + sz.y - 0.28, rz), Vector3(sz.x - 0.6, 0.52, 0.62), rib_col)
+			# Upper corbel brackets hugging side walls
+			_append_box_to_surface(st, Vector3(center.x - hw + 0.52, floor_y + sz.y - 0.72, rz), Vector3(0.62, 0.58, 0.66), wall_col.lightened(0.06))
+			_append_box_to_surface(st, Vector3(center.x + hw - 0.52, floor_y + sz.y - 0.72, rz), Vector3(0.62, 0.58, 0.66), wall_col.lightened(0.06))
+
+		# Upper cornice bands along north/south walls
+		_append_box_to_surface(st, Vector3(center.x, floor_y + sz.y - 0.24, center.z - hd + 0.26), Vector3(sz.x - 0.8, 0.36, 0.32), rib_col.darkened(0.08))
+		_append_box_to_surface(st, Vector3(center.x, floor_y + sz.y - 0.24, center.z + hd - 0.26), Vector3(sz.x - 0.8, 0.36, 0.32), rib_col.darkened(0.08))
+
+		# Stepped corner buttress pillars
 		for sx: float in [-1.0, 1.0]:
 			for sz_sign: float in [-1.0, 1.0]:
-				var px: float = center.x + sx * (hw - 0.65)
-				var pz: float = center.z + sz_sign * (hd - 0.65)
-				_append_box_to_surface(st, Vector3(px, floor_y + sz.y * 0.5, pz), Vector3(1.15, sz.y, 1.15), rib_col)
-				_append_box_to_surface(st, Vector3(px, floor_y + 0.35, pz), Vector3(1.45, 0.70, 1.45), wall_col)
-				_append_box_to_surface(st, Vector3(px, floor_y + sz.y - 0.38, pz), Vector3(1.45, 0.76, 1.45), wall_col)
-
-		# Place 2 stratum-lit wall sconces per chamber
-		var torch_positions: Array[Vector3] = [
-			Vector3(center.x - hw + 1.1, floor_y + 2.8, center.z),
-			Vector3(center.x + hw - 1.1, floor_y + 2.8, center.z),
-		]
-		for t_idx: int in range(torch_positions.size()):
-			_spawn_wall_torch(st, torch_positions[t_idx], "Torch_R%d_%d" % [r_idx, t_idx], str(r.get("kind", "")) == "boss_sanctum", stratum)
+				var px: float = center.x + sx * (hw - 0.55)
+				var pz: float = center.z + sz_sign * (hd - 0.55)
+				_append_box_to_surface(st, Vector3(px, floor_y + sz.y * 0.5, pz), Vector3(1.05, sz.y, 1.05), rib_col)
+				_append_box_to_surface(st, Vector3(px, floor_y + 0.35, pz), Vector3(1.32, 0.70, 1.32), wall_col.lightened(0.05))
+				_append_box_to_surface(st, Vector3(px, floor_y + sz.y - 0.38, pz), Vector3(1.32, 0.76, 1.32), wall_col.lightened(0.05))
 
 		# Perimeter walls (North -Z, South +Z, West -X, East +X) skipping doorway gaps
 		var openings: Array = room_openings.get(r_idx, []) as Array
-		_build_room_wall_z(st, static_body, "R%d_N" % r_idx, center.x, sz.x, center.z - hd, floor_y, sz.y, wall_thick, wall_col, openings)
-		_build_room_wall_z(st, static_body, "R%d_S" % r_idx, center.x, sz.x, center.z + hd, floor_y, sz.y, wall_thick, wall_col, openings)
-		_build_room_wall_x(st, static_body, "R%d_W" % r_idx, center.z, sz.z, center.x - hw, floor_y, sz.y, wall_thick, wall_col, openings)
-		_build_room_wall_x(st, static_body, "R%d_E" % r_idx, center.z, sz.z, center.x + hw, floor_y, sz.y, wall_thick, wall_col, openings)
+		_build_room_wall_z(st, static_body, "R%d_N" % r_idx, center.x, sz.x, center.z - hd, floor_y, sz.y, wall_thick, wall_col, rib_col, openings)
+		_build_room_wall_z(st, static_body, "R%d_S" % r_idx, center.x, sz.x, center.z + hd, floor_y, sz.y, wall_thick, wall_col, rib_col, openings)
+		_build_room_wall_x(st, static_body, "R%d_W" % r_idx, center.z, sz.z, center.x - hw, floor_y, sz.y, wall_thick, wall_col, rib_col, openings)
+		_build_room_wall_x(st, static_body, "R%d_E" % r_idx, center.z, sz.z, center.x + hw, floor_y, sz.y, wall_thick, wall_col, rib_col, openings)
 
-	# Build vaulted stone corridors connecting rooms
+	# Build vaulted stone corridors connecting rooms (multi-ribbed gothic/dwarven ceiling)
 	for c_idx: int in range(corridors.size()):
 		var c_raw: Variant = corridors[c_idx]
 		if not (c_raw is Dictionary):
@@ -1441,12 +1801,13 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 		var mid: Vector3 = (s + e) * 0.5
 		var span: Vector3 = e - s
 		var along_z: bool = absf(span.z) >= absf(span.x)
-		var seg_len: float = maxf(span.length(), 1.0) + 1.6
+		var true_len: float = maxf(span.length(), 1.0)
+		var seg_len: float = true_len + 1.6
 
 		var cf_size: Vector3 = Vector3(cw + wall_thick * 2.0, floor_thick, seg_len) if along_z else Vector3(seg_len, floor_thick, cw + wall_thick * 2.0)
 		var cf_center: Vector3 = Vector3(mid.x, elev - floor_thick * 0.5, mid.z)
 		_add_box_collider(static_body, "CorridorFloorCol_%d" % c_idx, cf_center, cf_size)
-		_append_box_to_surface(st, cf_center, cf_size, floor_col.lightened(0.04))
+		_append_box_to_surface(st, cf_center, cf_size, floor_col.lightened(0.03))
 
 		# Corridor vaulted ceiling
 		var cc_size: Vector3 = Vector3(cw + wall_thick * 2.0, 0.8, seg_len) if along_z else Vector3(seg_len, 0.8, cw + wall_thick * 2.0)
@@ -1454,21 +1815,32 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 		_add_box_collider(static_body, "CorridorCeilCol_%d" % c_idx, cc_center, cc_size)
 		_append_box_to_surface(st, cc_center, cc_size, ceil_col)
 
-		# Corridor side walls + central vaulted arch rib
+		# Corridor side walls + multi-ribbed vaulted arches & thin recessed wall pilasters
+		var arch_count: int = 3 if true_len >= 8.0 else 2
 		if along_z:
 			for sx: float in [-1.0, 1.0]:
 				var wc: Vector3 = Vector3(mid.x + sx * (cw * 0.5 + wall_thick * 0.5), elev + ch * 0.5, mid.z)
 				var ws: Vector3 = Vector3(wall_thick, ch, seg_len)
 				_add_box_collider(static_body, "CorridorWallCol_%d_%s" % [c_idx, "W" if sx < 0.0 else "E"], wc, ws)
 				_append_box_to_surface(st, wc, ws, wall_col)
-			_append_box_to_surface(st, Vector3(mid.x, elev + ch - 0.35, mid.z), Vector3(cw + 0.4, 0.65, 0.85), rib_col)
+			for a_i: int in range(arch_count):
+				var frac_a: float = (float(a_i) + 1.0) / float(arch_count + 1)
+				var az: float = lerpf(s.z, e.z, frac_a)
+				_append_box_to_surface(st, Vector3(mid.x, elev + ch - 0.30, az), Vector3(cw + 0.3, 0.58, 0.68), rib_col)
+				for sx_p: float in [-1.0, 1.0]:
+					_append_box_to_surface(st, Vector3(mid.x + sx_p * (cw * 0.5 - 0.14), elev + ch * 0.5, az), Vector3(0.28, ch - 0.3, 0.54), rib_col.darkened(0.08))
 		else:
 			for sz_s: float in [-1.0, 1.0]:
 				var wc: Vector3 = Vector3(mid.x, elev + ch * 0.5, mid.z + sz_s * (cw * 0.5 + wall_thick * 0.5))
 				var ws: Vector3 = Vector3(seg_len, ch, wall_thick)
 				_add_box_collider(static_body, "CorridorWallCol_%d_%s" % [c_idx, "N" if sz_s < 0.0 else "S"], wc, ws)
 				_append_box_to_surface(st, wc, ws, wall_col)
-			_append_box_to_surface(st, Vector3(mid.x, elev + ch - 0.35, mid.z), Vector3(0.85, 0.65, cw + 0.4), rib_col)
+			for a_i: int in range(arch_count):
+				var frac_a: float = (float(a_i) + 1.0) / float(arch_count + 1)
+				var ax: float = lerpf(s.x, e.x, frac_a)
+				_append_box_to_surface(st, Vector3(ax, elev + ch - 0.30, mid.z), Vector3(0.68, 0.58, cw + 0.3), rib_col)
+				for sz_p: float in [-1.0, 1.0]:
+					_append_box_to_surface(st, Vector3(ax, elev + ch * 0.5, mid.z + sz_p * (cw * 0.5 - 0.14)), Vector3(0.54, ch - 0.3, 0.28), rib_col.darkened(0.08))
 
 	st.generate_normals()
 	var dungeon_mesh: ArrayMesh = st.commit()
@@ -1482,6 +1854,26 @@ func _build_dungeon_architecture(floor_index: int, rooms: Array, corridors: Arra
 	_floor_geo_root.add_child(dungeon_mi)
 
 
+func _compute_room_openings(corridors: Array) -> Dictionary:
+	var room_openings: Dictionary = {}
+	for c_raw: Variant in corridors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var s: Vector3 = _vec3_from_variant(c.get("start", [0.0, 0.0, 0.0]))
+		var e: Vector3 = _vec3_from_variant(c.get("end", [0.0, 0.0, 0.0]))
+		var r_from: int = int(c.get("from_room", -1))
+		var r_to: int = int(c.get("to_room", -1))
+		var w: float = float(c.get("width_m", 4.8))
+		if not room_openings.has(r_from):
+			room_openings[r_from] = []
+		if not room_openings.has(r_to):
+			room_openings[r_to] = []
+		(room_openings[r_from] as Array).append({"point": s, "width": w})
+		(room_openings[r_to] as Array).append({"point": e, "width": w})
+	return room_openings
+
+
 func _build_room_wall_z(
 	st: SurfaceTool,
 	body: StaticBody3D,
@@ -1493,6 +1885,7 @@ func _build_room_wall_z(
 	height: float,
 	thick: float,
 	col: Color,
+	rib_col: Color,
 	openings: Array
 ) -> void:
 	var gap_found: Dictionary = {}
@@ -1528,10 +1921,13 @@ func _build_room_wall_z(
 		_add_box_collider(body, "WallCol_%s_R" % tag, rc, Vector3(rw, height, thick))
 		_append_box_to_surface(st, rc, Vector3(rw, height, thick), col)
 
-	# Upper arch lintel above doorway opening
+	# Upper arch lintel, keystone & stepped jamb piers framing the doorway opening
 	var lintel_h: float = maxf(height - 4.4, 0.7)
 	var lintel_c: Vector3 = Vector3(gap_pt.x, floor_y + height - lintel_h * 0.5, wall_z)
-	_append_box_to_surface(st, lintel_c, Vector3(gap_w + 0.6, lintel_h, thick), col.lightened(0.08))
+	_append_box_to_surface(st, lintel_c, Vector3(gap_w + 0.8, lintel_h, thick + 0.16), rib_col)
+	_append_box_to_surface(st, Vector3(gap_pt.x, floor_y + height - lintel_h + 0.12, wall_z), Vector3(0.95, 0.58, thick + 0.28), rib_col.lightened(0.08))
+	_append_box_to_surface(st, Vector3(gap_min - 0.22, floor_y + (height - lintel_h) * 0.5, wall_z), Vector3(0.44, height - lintel_h, thick + 0.20), rib_col.darkened(0.06))
+	_append_box_to_surface(st, Vector3(gap_max + 0.22, floor_y + (height - lintel_h) * 0.5, wall_z), Vector3(0.44, height - lintel_h, thick + 0.20), rib_col.darkened(0.06))
 
 
 func _build_room_wall_x(
@@ -1545,6 +1941,7 @@ func _build_room_wall_x(
 	height: float,
 	thick: float,
 	col: Color,
+	rib_col: Color,
 	openings: Array
 ) -> void:
 	var gap_found: Dictionary = {}
@@ -1582,26 +1979,569 @@ func _build_room_wall_x(
 
 	var lintel_h: float = maxf(height - 4.4, 0.7)
 	var lintel_c: Vector3 = Vector3(wall_x, floor_y + height - lintel_h * 0.5, gap_pt.z)
-	_append_box_to_surface(st, lintel_c, Vector3(thick, lintel_h, gap_w + 0.6), col.lightened(0.08))
+	_append_box_to_surface(st, lintel_c, Vector3(thick + 0.16, lintel_h, gap_w + 0.8), rib_col)
+	_append_box_to_surface(st, Vector3(wall_x, floor_y + height - lintel_h + 0.12, gap_pt.z), Vector3(thick + 0.28, 0.58, 0.95), rib_col.lightened(0.08))
+	_append_box_to_surface(st, Vector3(wall_x, floor_y + (height - lintel_h) * 0.5, gap_min - 0.22), Vector3(thick + 0.20, height - lintel_h, 0.44), rib_col.darkened(0.06))
+	_append_box_to_surface(st, Vector3(wall_x, floor_y + (height - lintel_h) * 0.5, gap_max + 0.22), Vector3(thick + 0.20, height - lintel_h, 0.44), rib_col.darkened(0.06))
 
 
-func _spawn_wall_torch(st: SurfaceTool, local_pos: Vector3, light_name: String, is_boss_room: bool, stratum: Dictionary = {}) -> void:
-	var light_col: Color = Color(1.0, 0.56, 0.28, 1.0) if is_boss_room else Color(1.0, 0.76, 0.44, 1.0)
-	var base_energy: float = 2.0
-	if not stratum.is_empty():
-		light_col = (stratum["boss_torch_col"] as Color) if is_boss_room else (stratum["torch_col"] as Color)
-		base_energy = float(stratum.get("torch_energy", 2.0))
-	_append_box_to_surface(st, local_pos + Vector3(0.0, -0.25, 0.0), Vector3(0.24, 0.52, 0.24), Color(0.24, 0.22, 0.20, 1.0))
-	_append_box_to_surface(st, local_pos + Vector3(0.0, 0.14, 0.0), Vector3(0.32, 0.28, 0.32), light_col)
+func _count_existing_floor_omni_lights(node: Node) -> int:
+	if node == null or not is_instance_valid(node):
+		return 0
+	var count: int = 1 if node is OmniLight3D else 0
+	for child: Node in node.get_children():
+		count += _count_existing_floor_omni_lights(child)
+	return count
 
+
+func _build_stratum_architectural_dressing(
+	floor_index: int,
+	rooms: Array,
+	corridors: Array,
+	spawn_local: Vector3,
+	ret_local: Vector3,
+	next_local: Vector3,
+	chests: Array,
+	hazards: Array,
+	monster_spawns: Array,
+	hydrator: Object
+) -> Dictionary:
+	var stratum: Dictionary = get_stratum_profile(floor_index)
+	var palette: Dictionary = get_stratum_prop_palette(floor_index)
+	var room_openings: Dictionary = _compute_room_openings(corridors)
+
+	# 1. Pre-extract baked catalog mesh parts & real AABB metrics for every ID in this stratum palette
+	var extracted_cache: Dictionary = {} # entry_id -> extract_multimesh_parts result
+	var missing_glbs: Array[String] = []
+	var role_keys: Array[String] = ["pillar", "brazier", "accent", "rubble", "clutter", "shrine"]
+	for rk: String in role_keys:
+		var specs: Array = palette.get(rk, []) as Array
+		for s_raw: Variant in specs:
+			if not (s_raw is Dictionary):
+				continue
+			var eid: String = str((s_raw as Dictionary).get("id", "")).strip_edges()
+			if eid.is_empty() or extracted_cache.has(eid):
+				continue
+			var ex: Dictionary = {}
+			if hydrator != null and hydrator.has_method("extract_multimesh_parts"):
+				ex = hydrator.call(
+					"extract_multimesh_parts",
+					eid,
+					{
+						"forbid_temp_fallback": true,
+						"allow_registry_fallback": false,
+					}
+				) as Dictionary
+			var src: String = str(ex.get("hydrated_from", "fallback"))
+			var parts: Array = ex.get("parts", []) as Array
+			if not bool(ex.get("ok", false)) or src not in ["catalog", "m1_samples", "spike"] or parts.is_empty():
+				missing_glbs.append(eid)
+			extracted_cache[eid] = ex
+
+	# 2. Build spatial exclusion spheres (never block spawns, portals, stairs, chests, hazards, doors, or boss arena)
+	var exclusions: Array[Dictionary] = [
+		{"pos": spawn_local, "r": 2.6, "kind": "spawn"},
+		{"pos": ret_local, "r": 3.1, "kind": "return_portal"},
+		{"pos": next_local, "r": 3.3, "kind": "next_stairs"},
+	]
+	for ch_raw: Variant in chests:
+		if ch_raw is Dictionary:
+			exclusions.append({"pos": _vec3_from_variant((ch_raw as Dictionary).get("pos", [0.0, 0.0, 0.0])), "r": 2.2, "kind": "chest"})
+	for h_raw: Variant in hazards:
+		if h_raw is Dictionary:
+			var hd: Dictionary = h_raw as Dictionary
+			exclusions.append({"pos": _vec3_from_variant(hd.get("pos", [0.0, 0.0, 0.0])), "r": maxf(float(hd.get("radius_m", 1.6)) + 1.15, 2.5), "kind": "hazard"})
+	var boss_center: Vector3 = Vector3.ZERO
+	var has_boss_arena: bool = false
+	for m_raw: Variant in monster_spawns:
+		if m_raw is Dictionary:
+			var md: Dictionary = m_raw as Dictionary
+			var mpos: Vector3 = _vec3_from_variant(md.get("pos", [0.0, 0.0, 0.0]))
+			var is_b: bool = bool(md.get("is_boss", false))
+			exclusions.append({"pos": mpos, "r": BOSS_ARENA_CLEAR_RADIUS_M if is_b else 2.35, "kind": "boss" if is_b else "monster"})
+			if is_b:
+				boss_center = mpos
+				has_boss_arena = true
+	for r_raw_op: Variant in room_openings.keys():
+		var ops: Array = room_openings[r_raw_op] as Array
+		for op_v: Variant in ops:
+			if op_v is Dictionary:
+				var opd: Dictionary = op_v as Dictionary
+				exclusions.append({"pos": opd["point"] as Vector3, "r": float(opd.get("width", 4.8)) * 0.5 + 1.35, "kind": "doorway"})
+
+	# 3. Deterministic per-floor lighting budget & dual-tone warm/cool colors
+	var existing_lights: int = _count_existing_floor_omni_lights(_floor_root)
+	var light_budget_remaining: int = maxi(0, MAX_FLOOR_OMNI_LIGHTS - existing_lights)
+	var raw_torch_col: Color = stratum.get("torch_col", Color(1.0, 0.72, 0.40, 1.0)) as Color
+	var raw_boss_col: Color = stratum.get("boss_torch_col", Color(1.0, 0.50, 0.24, 1.0)) as Color
+	# Blend warm flame core into every stratum's braziers so warm-brazier vs cool-crystal contrast always reads cleanly
+	var warm_flame_base: Color = Color(1.0, 0.68, 0.34, 1.0)
+	var warm_brazier_col: Color = warm_flame_base.lerp(raw_torch_col, 0.28)
+	var warm_boss_col: Color = Color(1.0, 0.50, 0.22, 1.0).lerp(raw_boss_col, 0.35)
+	var base_brazier_energy: float = clampf(float(stratum.get("torch_energy", 2.1)), 1.75, 2.55)
+	var accent_col: Color = palette.get("accent_col", Color(0.36, 0.88, 0.96, 1.0)) as Color
+	var accent_energy: float = float(palette.get("accent_energy", 1.55))
+
+	# 4. Plan 4-zone room & corridor placements
+	var placements: Array[Dictionary] = []
+	var zone_counts: Dictionary = {
+		"pillar": 0,
+		"brazier": 0,
+		"accent": 0,
+		"rubble": 0,
+		"clutter": 0,
+		"shrine": 0,
+	}
+	var room_prop_count: int = 0
+	var corridor_prop_count: int = 0
+	var warm_light_count: int = 0
+	var accent_light_count: int = 0
+	var min_boss_dist: float = 9999.0
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(_world_seed) * 131 + floor_index * 7919 + int(stratum.get("index", 0)) * 3571
+
+	for r_raw: Variant in rooms:
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var r_idx: int = int(r.get("index", 0))
+		var r_kind: String = str(r.get("kind", "guard_hall"))
+		var is_boss_room: bool = (r_kind == "boss_sanctum")
+		var center: Vector3 = _vec3_from_variant(r.get("center", [0.0, 0.0, 0.0]))
+		var sz: Vector3 = _vec3_from_variant(r.get("size", [14.0, 6.2, 14.0]))
+		var floor_y: float = float(r.get("elevation_y", 0.0))
+		var hw: float = sz.x * 0.5
+		var hd: float = sz.z * 0.5
+		var ceil_h: float = sz.y
+		if is_boss_room and not has_boss_arena:
+			boss_center = center + Vector3(0.0, 0.0, 1.5)
+			has_boss_arena = true
+
+		# Zone A1: Perimeter Colonnade Pillars (4 tight corner bays + mid-wall pilasters in large rooms)
+		var pillar_candidates: Array[Dictionary] = [
+			{"pos": Vector3(center.x - hw + 1.15, floor_y, center.z - hd + 1.15), "yaw": PI * 0.25},
+			{"pos": Vector3(center.x + hw - 1.15, floor_y, center.z - hd + 1.15), "yaw": -PI * 0.25},
+			{"pos": Vector3(center.x - hw + 1.15, floor_y, center.z + hd - 1.15), "yaw": PI * 0.75},
+			{"pos": Vector3(center.x + hw - 1.15, floor_y, center.z + hd - 1.15), "yaw": -PI * 0.75},
+		]
+		if sz.x >= 16.0 or is_boss_room:
+			var bay_z: float = hd * 0.48
+			pillar_candidates.append({"pos": Vector3(center.x - hw + 1.15, floor_y, center.z - bay_z), "yaw": PI * 0.5})
+			pillar_candidates.append({"pos": Vector3(center.x + hw - 1.15, floor_y, center.z - bay_z), "yaw": -PI * 0.5})
+			pillar_candidates.append({"pos": Vector3(center.x - hw + 1.15, floor_y, center.z + bay_z), "yaw": PI * 0.5})
+			pillar_candidates.append({"pos": Vector3(center.x + hw - 1.15, floor_y, center.z + bay_z), "yaw": -PI * 0.5})
+		for p_i: int in range(pillar_candidates.size()):
+			var pc: Dictionary = pillar_candidates[p_i]
+			var spec_p: Dictionary = _pick_palette_spec(palette, "pillar", r_idx + p_i)
+			if _try_stage_prop(placements, extracted_cache, exclusions, spec_p, "pillar", "room_%d" % r_idx, pc["pos"] as Vector3, float(pc["yaw"]), ceil_h, center, hw, hd):
+				zone_counts["pillar"] = int(zone_counts["pillar"]) + 1
+				room_prop_count += 1
+
+		# Zone A2: Real Baked Braziers + Dramatic Warm OmniLight3D Pools
+		var brazier_candidates: Array[Dictionary] = []
+		if r_kind == "guard_hall":
+			# Guard hall has 4 cardinal doorways: flank diagonal inner bays so all 4 doorways remain clear
+			brazier_candidates = [
+				{"pos": Vector3(center.x - hw + 1.45, floor_y, center.z - 4.8), "yaw": PI * 0.35, "lit": true},
+				{"pos": Vector3(center.x + hw - 1.45, floor_y, center.z + 4.8), "yaw": -PI * 0.65, "lit": true},
+			]
+		elif is_boss_room:
+			# 4 corner-flanking sanctum braziers (2 primary lit + 2 flanking) outside boss combat ring
+			brazier_candidates = [
+				{"pos": Vector3(center.x - hw + 2.4, floor_y, center.z - hd + 3.4), "yaw": PI * 0.25, "lit": true},
+				{"pos": Vector3(center.x + hw - 2.4, floor_y, center.z + hd - 3.8), "yaw": -PI * 0.75, "lit": true},
+				{"pos": Vector3(center.x + hw - 2.4, floor_y, center.z - hd + 3.4), "yaw": -PI * 0.25, "lit": false},
+				{"pos": Vector3(center.x - hw + 2.4, floor_y, center.z + hd - 3.8), "yaw": PI * 0.75, "lit": false},
+			]
+		else:
+			brazier_candidates = [
+				{"pos": Vector3(center.x - hw + 1.35, floor_y, center.z - 2.6), "yaw": PI * 0.5, "lit": true},
+				{"pos": Vector3(center.x + hw - 1.35, floor_y, center.z + 2.6), "yaw": -PI * 0.5, "lit": true},
+			]
+		for b_i: int in range(brazier_candidates.size()):
+			var bc: Dictionary = brazier_candidates[b_i]
+			var spec_b: Dictionary = _pick_palette_spec(palette, "brazier", r_idx + b_i)
+			var bpos: Vector3 = bc["pos"] as Vector3
+			if _try_stage_prop(placements, extracted_cache, exclusions, spec_b, "brazier", "room_%d" % r_idx, bpos, float(bc["yaw"]), ceil_h, center, hw, hd):
+				zone_counts["brazier"] = int(zone_counts["brazier"]) + 1
+				room_prop_count += 1
+				if bool(bc.get("lit", true)) and light_budget_remaining > 0:
+					var ly: float = float(spec_b.get("light_y", 1.85))
+					var b_energy: float = (base_brazier_energy + 0.35) if is_boss_room else base_brazier_energy
+					var b_col: Color = warm_boss_col if is_boss_room else warm_brazier_col
+					_spawn_floor_omni_light(
+						"BrazierLight_R%d_%d" % [r_idx, b_i],
+						bpos + Vector3(0.0, ly, 0.0),
+						b_col,
+						b_energy,
+						14.5 if is_boss_room else 11.8,
+						1.65,
+						false
+					)
+					light_budget_remaining -= 1
+					warm_light_count += 1
+
+		# Zone A3: Wall-Hugging Geological / Crystal / Fungal Accents + Contrasting Cool Accent Light
+		var accent_candidates: Array[Dictionary] = [
+			{"pos": Vector3(center.x - hw + 1.30, floor_y, center.z + 2.7), "yaw": PI * 0.5 + rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x + hw - 1.30, floor_y, center.z - 2.7), "yaw": -PI * 0.5 + rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x - 3.2, floor_y, center.z - hd + 1.35), "yaw": rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x + 3.2, floor_y, center.z + hd - 1.35), "yaw": PI + rng.randf_range(-0.20, 0.20)},
+		]
+		if is_boss_room:
+			accent_candidates.append({"pos": Vector3(center.x - hw + 1.4, floor_y, center.z), "yaw": PI * 0.5})
+			accent_candidates.append({"pos": Vector3(center.x + hw - 1.4, floor_y, center.z), "yaw": -PI * 0.5})
+		var room_accent_lit: bool = false
+		var room_accent_placed: int = 0
+		var room_accent_cap: int = 4 if is_boss_room else 2
+		for a_i: int in range(accent_candidates.size()):
+			if room_accent_placed >= room_accent_cap:
+				break
+			var ac: Dictionary = accent_candidates[a_i]
+			var spec_a: Dictionary = _pick_palette_spec(palette, "accent", r_idx + a_i)
+			var apos: Vector3 = ac["pos"] as Vector3
+			if _try_stage_prop(placements, extracted_cache, exclusions, spec_a, "accent", "room_%d" % r_idx, apos, float(ac["yaw"]), ceil_h, center, hw, hd):
+				zone_counts["accent"] = int(zone_counts["accent"]) + 1
+				room_prop_count += 1
+				room_accent_placed += 1
+				if accent_light_count < 4 and not room_accent_lit and light_budget_remaining > 0:
+					_spawn_floor_omni_light(
+						"AccentLight_R%d" % r_idx,
+						apos + Vector3(0.0, 1.85, 0.0),
+						accent_col,
+						accent_energy,
+						9.5 if is_boss_room else 8.2,
+						1.75,
+						true
+					)
+					light_budget_remaining -= 1
+					accent_light_count += 1
+					room_accent_lit = true
+
+		# Zone B1: Floor Storytelling Rubble / Wall-Seam Debris (placed in clear mid-wall bays away from corner pillars)
+		var rubble_candidates: Array[Dictionary] = [
+			{"pos": Vector3(center.x - 3.6, floor_y, center.z + hd - 1.50), "yaw": rng.randf_range(0.0, TAU)},
+			{"pos": Vector3(center.x + 3.6, floor_y, center.z - hd + 1.50), "yaw": rng.randf_range(0.0, TAU)},
+			{"pos": Vector3(center.x - hw + 1.50, floor_y, center.z - 0.6), "yaw": rng.randf_range(0.0, TAU)},
+			{"pos": Vector3(center.x + hw - 1.50, floor_y, center.z + 0.6), "yaw": rng.randf_range(0.0, TAU)},
+			{"pos": Vector3(center.x - 2.6, floor_y, center.z - hd + 2.35), "yaw": rng.randf_range(0.0, TAU)},
+			{"pos": Vector3(center.x + 2.6, floor_y, center.z + hd - 2.35), "yaw": rng.randf_range(0.0, TAU)},
+		]
+		var room_rubble_placed: int = 0
+		var room_rubble_cap: int = 3 if is_boss_room else 2
+		for rb_i: int in range(rubble_candidates.size()):
+			if room_rubble_placed >= room_rubble_cap:
+				break
+			var rbc: Dictionary = rubble_candidates[rb_i]
+			var spec_rb: Dictionary = _pick_palette_spec(palette, "rubble", r_idx + rb_i)
+			if _try_stage_prop(placements, extracted_cache, exclusions, spec_rb, "rubble", "room_%d" % r_idx, rbc["pos"] as Vector3, float(rbc["yaw"]), ceil_h, center, hw, hd):
+				zone_counts["rubble"] = int(zone_counts["rubble"]) + 1
+				room_prop_count += 1
+				room_rubble_placed += 1
+
+		# Zone B2: Corner & Wall-Pocket Storytelling Clutter (Minecarts, Barrels, Crates, Forges, Bookcases, Armor Racks)
+		var clutter_candidates: Array[Dictionary] = [
+			{"pos": Vector3(center.x + hw - 1.65, floor_y, center.z - hd + 3.45), "yaw": -PI * 0.45 + rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x - hw + 1.65, floor_y, center.z + hd - 3.45), "yaw": PI * 0.55 + rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x - hw + 3.45, floor_y, center.z - hd + 1.65), "yaw": 0.15 + rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x + hw - 3.45, floor_y, center.z + hd - 1.65), "yaw": PI - 0.15 + rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x + hw - 3.45, floor_y, center.z - hd + 1.65), "yaw": -0.15 + rng.randf_range(-0.20, 0.20)},
+			{"pos": Vector3(center.x - hw + 3.45, floor_y, center.z + hd - 1.65), "yaw": PI + 0.15 + rng.randf_range(-0.20, 0.20)},
+		]
+		var room_clutter_placed: int = 0
+		var room_clutter_cap: int = 3 if is_boss_room else 2
+		for cl_i: int in range(clutter_candidates.size()):
+			if room_clutter_placed >= room_clutter_cap:
+				break
+			var clc: Dictionary = clutter_candidates[cl_i]
+			var spec_cl: Dictionary = _pick_palette_spec(palette, "clutter", r_idx * 2 + cl_i)
+			if _try_stage_prop(placements, extracted_cache, exclusions, spec_cl, "clutter", "room_%d" % r_idx, clc["pos"] as Vector3, float(clc["yaw"]), ceil_h, center, hw, hd):
+				zone_counts["clutter"] = int(zone_counts["clutter"]) + 1
+				room_prop_count += 1
+				room_clutter_placed += 1
+
+		# Zone B3: Focal Alcove Shrines / Offering Altars / Reliquary Steles (never blocking boss center or stairs)
+		var shrine_candidates: Array[Dictionary] = []
+		if r_kind == "entry_antechamber":
+			shrine_candidates.append({"pos": Vector3(center.x - hw + 1.55, floor_y, center.z), "yaw": PI * 0.5})
+			shrine_candidates.append({"pos": Vector3(center.x + hw - 1.55, floor_y, center.z), "yaw": -PI * 0.5})
+		elif r_kind == "reliquary_vault":
+			shrine_candidates.append({"pos": Vector3(center.x, floor_y, center.z - hd + 1.55), "yaw": 0.0})
+			shrine_candidates.append({"pos": Vector3(center.x, floor_y, center.z + hd - 1.55), "yaw": PI})
+		elif r_kind == "hazard_crypt":
+			shrine_candidates.append({"pos": Vector3(center.x, floor_y, center.z + hd - 1.55), "yaw": PI})
+			shrine_candidates.append({"pos": Vector3(center.x, floor_y, center.z - hd + 1.55), "yaw": 0.0})
+		elif is_boss_room or r_kind == "descent_chamber":
+			shrine_candidates.append({"pos": Vector3(center.x - 5.2, floor_y, center.z - hd + 2.0), "yaw": 0.18})
+			shrine_candidates.append({"pos": Vector3(center.x + 5.2, floor_y, center.z - hd + 2.0), "yaw": -0.18})
+		else:
+			shrine_candidates.append({"pos": Vector3(center.x + 4.8, floor_y, center.z - hd + 1.55), "yaw": 0.0})
+			shrine_candidates.append({"pos": Vector3(center.x - 4.8, floor_y, center.z + hd - 1.55), "yaw": PI})
+		var room_shrine_placed: int = 0
+		var room_shrine_cap: int = 2 if is_boss_room else 1
+		for sh_i: int in range(shrine_candidates.size()):
+			if room_shrine_placed >= room_shrine_cap:
+				break
+			var shc: Dictionary = shrine_candidates[sh_i]
+			var spec_sh: Dictionary = _pick_palette_spec(palette, "shrine", r_idx + sh_i)
+			if _try_stage_prop(placements, extracted_cache, exclusions, spec_sh, "shrine", "room_%d" % r_idx, shc["pos"] as Vector3, float(shc["yaw"]), ceil_h, center, hw, hd):
+				zone_counts["shrine"] = int(zone_counts["shrine"]) + 1
+				room_prop_count += 1
+				room_shrine_placed += 1
+
+	# Zone C: Corridor Wall-Hugging Props (strictly guaranteeing >= 2.2m unobstructed centerline clearance)
+	var min_corridor_clear_m: float = 999.0
+	for c_idx: int in range(corridors.size()):
+		var c_raw: Variant = corridors[c_idx]
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var s: Vector3 = _vec3_from_variant(c.get("start", [0.0, 0.0, 0.0]))
+		var e: Vector3 = _vec3_from_variant(c.get("end", [0.0, 0.0, -10.0]))
+		var cw: float = maxf(float(c.get("width_m", 4.8)), 3.2)
+		var ch: float = maxf(float(c.get("height_m", 4.6)), 3.5)
+		var elev: float = float(c.get("elevation_y", 0.0))
+		var span: Vector3 = e - s
+		var along_z: bool = absf(span.z) >= absf(span.x)
+		var max_side_footprint: float = maxf((cw - (MIN_CORRIDOR_CLEAR_LANE_M + 0.35)) * 0.5, 0.45)
+		var corridor_min_clear: float = cw
+
+		# Place 2 staggered wall-hugging corridor props (1 brazier/lantern + 1 rubble/accent)
+		var t_fracs: Array[float] = [0.34, 0.66]
+		var side_signs: Array[float] = [-1.0, 1.0]
+		var c_roles: Array[String] = ["brazier", "rubble"]
+		for k: int in range(2):
+			var role_k: String = c_roles[k]
+			var spec_c: Dictionary = _pick_palette_spec(palette, role_k, c_idx + k)
+			var eid_c: String = str(spec_c.get("id", ""))
+			var ex_c: Dictionary = extracted_cache.get(eid_c, {}) as Dictionary
+			var b_c: AABB = ex_c.get("bounds", AABB(Vector3(-0.4, 0.0, -0.4), Vector3(0.8, 1.2, 0.8))) as AABB
+			var base_sc: float = float(spec_c.get("scale", 1.0))
+			var horiz_dim: float = maxf(b_c.size.x, b_c.size.z)
+			var fit_sc: float = base_sc
+			if horiz_dim * fit_sc > max_side_footprint * 0.92:
+				fit_sc = (max_side_footprint * 0.92) / maxf(horiz_dim, 0.1)
+			if b_c.size.y * fit_sc > ch - 0.55:
+				fit_sc = minf(fit_sc, (ch - 0.55) / maxf(b_c.size.y, 0.1))
+			fit_sc = clampf(fit_sc, 0.25, base_sc)
+			var half_ext: float = maxf(horiz_dim * fit_sc * 0.5, 0.22)
+			var wall_inset: float = cw * 0.5 - half_ext - 0.08
+			var pt_mid: Vector3 = s.lerp(e, t_fracs[k])
+			var cpos: Vector3
+			var cyaw: float
+			if along_z:
+				cpos = Vector3(pt_mid.x + side_signs[k] * wall_inset, elev, pt_mid.z)
+				cyaw = PI * 0.5 if side_signs[k] < 0.0 else -PI * 0.5
+			else:
+				cpos = Vector3(pt_mid.x, elev, pt_mid.z + side_signs[k] * wall_inset)
+				cyaw = 0.0 if side_signs[k] < 0.0 else PI
+			var clear_lane_after: float = (wall_inset - half_ext) * 2.0
+			if clear_lane_after < MIN_CORRIDOR_CLEAR_LANE_M:
+				continue
+			if _is_clear_of_exclusions(cpos, half_ext, exclusions, true) and _is_clear_of_placed_props(cpos, half_ext, placements):
+				placements.append({
+					"entry_id": eid_c,
+					"role": role_k,
+					"zone": "corridor_%d" % c_idx,
+					"pos": cpos,
+					"yaw": cyaw,
+					"scale": Vector3(fit_sc, fit_sc, fit_sc),
+					"radius_m": half_ext,
+				})
+				zone_counts[role_k] = int(zone_counts[role_k]) + 1
+				corridor_prop_count += 1
+				corridor_min_clear = minf(corridor_min_clear, clear_lane_after)
+		min_corridor_clear_m = minf(min_corridor_clear_m, corridor_min_clear)
+
+	# 5. Batch all accepted placements into MultiMeshInstance3D nodes grouped by entry_id
+	var by_entry: Dictionary = {}
+	for pl: Dictionary in placements:
+		var eid: String = str(pl["entry_id"])
+		if not by_entry.has(eid):
+			by_entry[eid] = []
+		(by_entry[eid] as Array).append(pl)
+		if has_boss_arena:
+			var ppos: Vector3 = pl["pos"] as Vector3
+			var d_boss: float = Vector2(ppos.x - boss_center.x, ppos.z - boss_center.z).length() - float(pl.get("radius_m", 0.5))
+			min_boss_dist = minf(min_boss_dist, d_boss)
+
+	var unique_ids: Array[String] = []
+	for k_raw: Variant in by_entry.keys():
+		unique_ids.append(str(k_raw))
+	unique_ids.sort()
+
+	var multimesh_batch_count: int = 0
+	for eid: String in unique_ids:
+		var ex_d: Dictionary = extracted_cache.get(eid, {}) as Dictionary
+		var parts_arr: Array = ex_d.get("parts", []) as Array
+		if parts_arr.is_empty():
+			continue
+		var inst_list: Array = by_entry[eid] as Array
+		var b_aabb: AABB = ex_d.get("bounds", AABB()) as AABB
+		var min_y: float = b_aabb.position.y
+
+		for p_idx: int in range(parts_arr.size()):
+			var part_d: Dictionary = parts_arr[p_idx] as Dictionary
+			var p_mesh: Mesh = part_d.get("mesh", null) as Mesh
+			if p_mesh == null:
+				continue
+			var part_local_xform: Transform3D = part_d.get("local_xform", Transform3D.IDENTITY) as Transform3D
+
+			var mm: MultiMesh = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = p_mesh
+			mm.instance_count = inst_list.size()
+			for i: int in range(inst_list.size()):
+				var rec: Dictionary = inst_list[i] as Dictionary
+				var pos: Vector3 = rec["pos"] as Vector3
+				var yaw: float = float(rec["yaw"])
+				var sc_v: Vector3 = rec["scale"] as Vector3
+				var grounded_pos: Vector3 = Vector3(pos.x, pos.y - min_y * sc_v.y, pos.z)
+				var inst_basis: Basis = Basis(Vector3.UP, yaw).scaled(sc_v)
+				var inst_xform: Transform3D = Transform3D(inst_basis, grounded_pos) * part_local_xform
+				mm.set_instance_transform(i, inst_xform)
+
+			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+			mmi.name = "MM_%s_%d" % [eid, p_idx]
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_floor_props_root.add_child(mmi)
+			multimesh_batch_count += 1
+
+	var total_omni_lights: int = _count_existing_floor_omni_lights(_floor_root)
+	return {
+		"floor_index": floor_index,
+		"stratum_code": str(stratum.get("code", "")),
+		"stratum_theme": str(stratum.get("theme_id", "")),
+		"stratum_name_zh": str(stratum.get("name_zh", "")),
+		"theme_title": str(palette.get("theme_title", "")),
+		"total_prop_instances": placements.size(),
+		"room_prop_instances": room_prop_count,
+		"corridor_prop_instances": corridor_prop_count,
+		"multimesh_batch_count": multimesh_batch_count,
+		"unique_entry_ids": unique_ids,
+		"missing_glbs": missing_glbs,
+		"zone_counts": zone_counts,
+		"omni_light_count": total_omni_lights,
+		"warm_light_count": warm_light_count,
+		"accent_light_count": accent_light_count,
+		"min_corridor_clearance_m": min_corridor_clear_m if min_corridor_clear_m < 900.0 else 4.0,
+		"min_boss_center_clearance_m": min_boss_dist if (has_boss_arena and min_boss_dist < 900.0) else -1.0,
+		"placed_props": placements,
+	}
+
+
+func _pick_palette_spec(palette: Dictionary, role: String, seed_idx: int) -> Dictionary:
+	var arr: Array = palette.get(role, []) as Array
+	if arr.is_empty():
+		return {}
+	var chosen: Variant = arr[abs(seed_idx) % arr.size()]
+	return (chosen as Dictionary) if chosen is Dictionary else {}
+
+
+func _try_stage_prop(
+	placements: Array[Dictionary],
+	extracted_cache: Dictionary,
+	exclusions: Array[Dictionary],
+	spec: Dictionary,
+	role: String,
+	zone_tag: String,
+	pos: Vector3,
+	yaw: float,
+	ceil_h: float,
+	room_center: Vector3,
+	room_hw: float,
+	room_hd: float
+) -> bool:
+	if spec.is_empty():
+		return false
+	var eid: String = str(spec.get("id", "")).strip_edges()
+	if eid.is_empty() or not extracted_cache.has(eid):
+		return false
+	var ex: Dictionary = extracted_cache[eid] as Dictionary
+	var parts: Array = ex.get("parts", []) as Array
+	if parts.is_empty():
+		return false
+	var b: AABB = ex.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.5, 1.0))) as AABB
+	var sc: float = float(spec.get("scale", 1.0))
+	if b.size.y * sc > ceil_h - 0.38:
+		sc = (ceil_h - 0.38) / maxf(b.size.y, 0.1)
+	var max_horiz: float = maxf(b.size.x, b.size.z)
+	var max_horiz_cap: float = 1.90 if role == "pillar" else 2.25
+	if max_horiz * sc > max_horiz_cap:
+		sc = minf(sc, max_horiz_cap / maxf(max_horiz, 0.1))
+	sc = clampf(sc, 0.25, 2.0)
+	var rad: float = maxf(max_horiz * sc * 0.5, 0.30)
+
+	# Keep strictly inside room interior walls
+	var clamped_x: float = clampf(pos.x, room_center.x - room_hw + rad + 0.18, room_center.x + room_hw - rad - 0.18)
+	var clamped_z: float = clampf(pos.z, room_center.z - room_hd + rad + 0.18, room_center.z + room_hd - rad - 0.18)
+	var final_pos: Vector3 = Vector3(clamped_x, pos.y, clamped_z)
+
+	if not _is_clear_of_exclusions(final_pos, rad, exclusions, false):
+		return false
+	if not _is_clear_of_placed_props(final_pos, rad, placements):
+		return false
+
+	placements.append({
+		"entry_id": eid,
+		"role": role,
+		"zone": zone_tag,
+		"pos": final_pos,
+		"yaw": yaw,
+		"scale": Vector3(sc, sc, sc),
+		"radius_m": rad,
+	})
+	return true
+
+
+func _is_clear_of_exclusions(pos: Vector3, prop_r: float, exclusions: Array[Dictionary], allow_corridor_door_edge: bool) -> bool:
+	for ex: Dictionary in exclusions:
+		var kind: String = str(ex.get("kind", ""))
+		var ex_pos: Vector3 = ex["pos"] as Vector3
+		var ex_r: float = float(ex.get("r", 2.0))
+		if allow_corridor_door_edge and kind == "doorway":
+			ex_r = maxf(ex_r - 1.4, 1.4)
+		var d: float = Vector2(pos.x - ex_pos.x, pos.z - ex_pos.z).length()
+		if d < (ex_r + prop_r * 0.45):
+			return false
+	return true
+
+
+func _is_clear_of_placed_props(pos: Vector3, prop_r: float, placements: Array[Dictionary]) -> bool:
+	for pl: Dictionary in placements:
+		var other_pos: Vector3 = pl["pos"] as Vector3
+		var other_r: float = float(pl.get("radius_m", 0.5))
+		var d: float = Vector2(pos.x - other_pos.x, pos.z - other_pos.z).length()
+		if d < (prop_r + other_r) * 0.78:
+			return false
+	return true
+
+
+func _spawn_floor_omni_light(
+	light_name: String,
+	local_pos: Vector3,
+	light_col: Color,
+	energy: float,
+	omni_range_m: float,
+	attenuation: float,
+	is_accent: bool
+) -> void:
 	var light: OmniLight3D = OmniLight3D.new()
 	light.name = light_name
-	light.position = local_pos + Vector3(0.0, 0.25, 0.0)
+	light.position = local_pos
 	light.light_color = light_col
-	light.light_energy = base_energy + 0.5 if is_boss_room else base_energy
-	light.omni_range = 16.0 if is_boss_room else 12.5
+	light.light_energy = energy
+	light.omni_range = omni_range_m
+	light.omni_attenuation = attenuation
 	_floor_lights_root.add_child(light)
-	_torch_lights.append(light)
+	if is_accent:
+		_accent_lights.append(light)
+		_accent_base_energies.append(energy)
+	else:
+		_torch_lights.append(light)
+		_torch_base_energies.append(energy)
 
 
 func _build_hazard_tiles(hazards: Array) -> void:
@@ -1896,9 +2836,7 @@ func _build_fallback_voxel_chest(cid: String, label_zh: String, pos: Vector3) ->
 
 
 func _spawn_dungeon_monsters(monster_spawns: Array, hydrator: Object) -> void:
-	var effective_hydrator: Object = hydrator
-	if effective_hydrator == null:
-		effective_hydrator = SeedAssetHydrator.new()
+	var effective_hydrator: Object = _resolve_effective_hydrator(hydrator)
 
 	for m_raw: Variant in monster_spawns:
 		if not (m_raw is Dictionary):
