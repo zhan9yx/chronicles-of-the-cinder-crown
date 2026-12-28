@@ -41,6 +41,12 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"ironthorn": {"main_hand": "rng_ironthorn_barbed_frost_javelin", "spear": "rng_ironthorn_barbed_frost_javelin", "off_hand": "rga_frostgate_glacier_tower_shield"},
 			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": "rga_desert_caravan_bronze_buckler"},
 			"deepwell": {"main_hand": "wpn_deepwell_amethyst_runeblade", "off_hand": "shd_drow_chitin_crescent_targe"},
+			"greyharbor": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"morningstar_arming": {"main_hand": "swd_morningstar_dawnbreaker_arming_sword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn_broadsword": {"main_hand": "swd_ironthorn_frostbite_broadsword", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil_gladius": {"main_hand": "swd_copperanvil_runed_shortsword_gladius", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"sunspire_saber": {"main_hand": "swd_sunspire_crescent_shamshir_saber", "off_hand": ""},
+			"silverwoods_rapier": {"main_hand": "swd_silverwoods_moonleaf_estoc_rapier", "off_hand": ""},
 		},
 	},
 	"paladin": {
@@ -51,6 +57,9 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"crusader": {"main_hand": "wpn_morningstar_sunburst_flail", "off_hand": "shd_morningstar_suncrest_heater_shield"},
 			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
 			"silverwoods": {"main_hand": "c9_wpn_silvermoon_birch_spear", "off_hand": "shd_silverwoods_living_oak_kite_shield"},
+			"sunburst_mace": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"dawnbreaker_sword": {"main_hand": "swd_morningstar_dawnbreaker_arming_sword", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn": {"main_hand": "mce_ironthorn_glacier_spiked_morningstar", "off_hand": "rga_frostgate_glacier_tower_shield"},
 		},
 	},
 	"town_guard": {
@@ -69,6 +78,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"off_hand": "",
 		"regional_variants": {
 			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+			"copperanvil_warhammer": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": ""},
 		},
 	},
 	"smith": {
@@ -77,6 +87,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"off_hand": "",
 		"regional_variants": {
 			"copperanvil": {"main_hand": "rga_copperanvil_steam_warhammer", "off_hand": ""},
+			"copperanvil_warhammer": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": ""},
 		},
 	},
 	"hunter": {
@@ -184,6 +195,9 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"regional_variants": {
 			"mistfen": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
 			"sunken_bell": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
+			"morningstar": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"sunspire": {"main_hand": "mce_sunspire_solar_lotus_scepter", "off_hand": ""},
+			"ironthorn": {"main_hand": "mce_ironthorn_glacier_spiked_morningstar", "off_hand": ""},
 		},
 	},
 	"druid": {
@@ -196,6 +210,7 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"silverwoods": {"main_hand": "bld_silverwoods_twin_vine_leafblade", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
 			"sunken_bell": {"main_hand": "rga_mistfen_abbey_bell_flail", "off_hand": "off_sunken_bell_plague_censer"},
 			"verdant_bloom": {"main_hand": "arc_wep_emerald_briar_heart_staff", "off_hand": "grm_silverwoods_verdant_bloom_codex"},
+			"ironwood_shillelagh": {"main_hand": "mce_silverwoods_ironwood_druid_shillelagh", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
 		},
 	},
 	"merchant": {"main_hand": "c6_mhg_wep_lantern_shark_staff", "off_hand": ""},
@@ -206,6 +221,16 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 		"sidearm_weapon_id": "skm_greyharbor_boarding_parrying_dirk",
 		"regional_variants": {
 			"blacksail": {"main_hand": "mra_pirate_t1_boarding_cutlass", "off_hand": "mra_pirate_t2_barnacle_buckler"},
+			"admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"bosun": {"main_hand": "mce_greyharbor_boarding_belaying_maul", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+		},
+	},
+	"sailor": {
+		"main_hand": "mce_greyharbor_boarding_belaying_maul",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+		"regional_variants": {
+			"greyharbor": {"main_hand": "mce_greyharbor_boarding_belaying_maul", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
 		},
 	},
 	"frostgate_guard": {"main_hand": "rga_frostgate_blueflame_halberd", "spear": "rga_frostgate_blueflame_halberd", "off_hand": "rga_frostgate_glacier_tower_shield"},
@@ -327,6 +352,13 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"vanguard": {"main_hand": "wpn_ironthorn_spiked_morningstar", "off_hand": "rga_frostgate_glacier_tower_shield"},
 			"sunspire": {"main_hand": "wpn_sunspire_gilded_katar_blade", "off_hand": ""},
 			"deepwell": {"main_hand": "wpn_deepwell_amethyst_runeblade", "off_hand": ""},
+			"morningstar_sun_paladin": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
+			"ironthorn_glacier_warden": {"main_hand": "mce_ironthorn_glacier_spiked_morningstar", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil_hearth_breaker": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"sunspire_solar_vizier": {"main_hand": "mce_sunspire_solar_lotus_scepter", "off_hand": ""},
+			"silverwoods_thorn_druid": {"main_hand": "mce_silverwoods_ironwood_druid_shillelagh", "off_hand": "off_emeraldbough_spirit_bloom_totem"},
+			"greyharbor_deck_bosun": {"main_hand": "mce_greyharbor_boarding_belaying_maul", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"greyharbor_admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
 		},
 	},
 	"captain": {
@@ -344,6 +376,12 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"sunspire": {"main_hand": "bld_desert_curved_sun_scimitar", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
 			"ironthorn": {"main_hand": "pol_ironthorn_glacial_partisan_spear", "spear": "pol_ironthorn_glacial_partisan_spear", "off_hand": "", "sidearm_weapon_id": "std_ironthorn_frost_ram_warhorn"},
 			"drow": {"main_hand": "pol_drow_obsidian_trident_scourge", "spear": "pol_drow_obsidian_trident_scourge", "off_hand": ""},
+			"greyharbor_admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "spear": "std_greyharbor_admiralty_ensign_pike", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
+			"sunspire_saber": {"main_hand": "swd_sunspire_crescent_shamshir_saber", "spear": "std_sunspire_crescent_horse_tail_tugh", "off_hand": ""},
+			"silverwoods_estoc": {"main_hand": "swd_silverwoods_moonleaf_estoc_rapier", "spear": "pol_silverwoods_moonleaf_glaive", "off_hand": ""},
+			"ironthorn_broadsword": {"main_hand": "swd_ironthorn_frostbite_broadsword", "off_hand": "rga_frostgate_glacier_tower_shield"},
+			"copperanvil_hearth_breaker": {"main_hand": "mce_copperanvil_runed_forge_warhammer", "off_hand": "shd_copperanvil_riveted_tower_bulwark"},
+			"morningstar_sun_paladin": {"main_hand": "mce_morningstar_sunburst_flanged_mace", "off_hand": "shd_morningstar_suncrest_heater_shield"},
 		},
 	},
 	"berserker": {
@@ -480,6 +518,9 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 			"morningstar": {"main_hand": "skm_morningstar_sunburst_main_gauche", "off_hand": ""},
 			"silverwoods": {"main_hand": "skm_silverwoods_leafguard_sai_blade", "off_hand": ""},
 			"sunspire": {"main_hand": "skm_sunspire_curved_jambiya_dagger", "off_hand": ""},
+			"silverwoods_estoc": {"main_hand": "swd_silverwoods_moonleaf_estoc_rapier", "off_hand": ""},
+			"sunspire_shamshir": {"main_hand": "swd_sunspire_crescent_shamshir_saber", "off_hand": ""},
+			"greyharbor_admiral": {"main_hand": "swd_greyharbor_admiral_basket_cutlass", "off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler"},
 		},
 	},
 	"corsair": {
@@ -538,6 +579,54 @@ const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"silver_spire_archmage": {
 		"main_hand": "arc_wep_astral_orrery_scepter",
 		"off_hand": "grm_silver_spire_astral_starchart_folio",
+	},
+	"morningstar_dawnbreaker_knight": {
+		"main_hand": "swd_morningstar_dawnbreaker_arming_sword",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"ironthorn_frostbite_warden": {
+		"main_hand": "swd_ironthorn_frostbite_broadsword",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"copperanvil_gladius_legionnaire": {
+		"main_hand": "swd_copperanvil_runed_shortsword_gladius",
+		"off_hand": "shd_copperanvil_riveted_tower_bulwark",
+	},
+	"sunspire_crescent_cavalier": {
+		"main_hand": "swd_sunspire_crescent_shamshir_saber",
+		"off_hand": "",
+	},
+	"silverwoods_moonleaf_duelist": {
+		"main_hand": "swd_silverwoods_moonleaf_estoc_rapier",
+		"off_hand": "",
+	},
+	"greyharbor_admiral_captain": {
+		"main_hand": "swd_greyharbor_admiral_basket_cutlass",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
+	},
+	"morningstar_sun_paladin": {
+		"main_hand": "mce_morningstar_sunburst_flanged_mace",
+		"off_hand": "shd_morningstar_suncrest_heater_shield",
+	},
+	"ironthorn_glacier_warden": {
+		"main_hand": "mce_ironthorn_glacier_spiked_morningstar",
+		"off_hand": "rga_frostgate_glacier_tower_shield",
+	},
+	"copperanvil_hearth_breaker": {
+		"main_hand": "mce_copperanvil_runed_forge_warhammer",
+		"off_hand": "shd_copperanvil_riveted_tower_bulwark",
+	},
+	"sunspire_solar_vizier": {
+		"main_hand": "mce_sunspire_solar_lotus_scepter",
+		"off_hand": "",
+	},
+	"silverwoods_thorn_druid": {
+		"main_hand": "mce_silverwoods_ironwood_druid_shillelagh",
+		"off_hand": "off_emeraldbough_spirit_bloom_totem",
+	},
+	"greyharbor_deck_bosun": {
+		"main_hand": "mce_greyharbor_boarding_belaying_maul",
+		"off_hand": "c5_wt_shd_greyharbor_compass_brass_buckler",
 	},
 }
 
@@ -647,6 +736,24 @@ const REGIONAL_ELEMENTAL_GRIMOIRES: Dictionary = {
 	"silverwoods": "grm_silverwoods_verdant_bloom_codex",
 	"underdark": "grm_drow_umbral_eclipse_grimoire",
 	"silver_spire": "grm_silver_spire_astral_starchart_folio",
+}
+
+const REGIONAL_LONGSWORDS_AND_BLADES: Dictionary = {
+	"morningstar": "swd_morningstar_dawnbreaker_arming_sword",
+	"ironthorn": "swd_ironthorn_frostbite_broadsword",
+	"copperanvil": "swd_copperanvil_runed_shortsword_gladius",
+	"sunspire": "swd_sunspire_crescent_shamshir_saber",
+	"silverwoods": "swd_silverwoods_moonleaf_estoc_rapier",
+	"greyharbor": "swd_greyharbor_admiral_basket_cutlass",
+}
+
+const REGIONAL_MACES_AND_WARHAMMERS: Dictionary = {
+	"morningstar": "mce_morningstar_sunburst_flanged_mace",
+	"ironthorn": "mce_ironthorn_glacier_spiked_morningstar",
+	"copperanvil": "mce_copperanvil_runed_forge_warhammer",
+	"sunspire": "mce_sunspire_solar_lotus_scepter",
+	"silverwoods": "mce_silverwoods_ironwood_druid_shillelagh",
+	"greyharbor": "mce_greyharbor_boarding_belaying_maul",
 }
 const GENERATOR_VERSION: int = 1
 const DEFAULT_WORLD_SEED: int = 20261222
@@ -4040,6 +4147,44 @@ static func resolve_regional_elemental_grimoire(school_or_culture: String) -> St
 	return str(REGIONAL_ELEMENTAL_GRIMOIRES["silver_spire"])
 
 
+static func resolve_regional_sword(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_LONGSWORDS_AND_BLADES.has(key):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES[key])
+	if key.contains("ironthorn") or key.contains("frostbite") or key.contains("broadsword") or key.contains("antler_quillon"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["ironthorn"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("gladius") or key.contains("shortsword") or key.contains("leaf_blade"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["copperanvil"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("shamshir") or key.contains("saber") or key.contains("cavalier") or key.contains("desert"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["sunspire"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("estoc") or key.contains("rapier") or key.contains("moonleaf") or key.contains("elf"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["silverwoods"])
+	if key.contains("greyharbor") or key.contains("admiral") or key.contains("basket_cutlass") or key.contains("cutlass") or key.contains("sailor") or key.contains("naval"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["greyharbor"])
+	if key.contains("morningstar") or key.contains("dawnbreaker") or key.contains("arming_sword") or key.contains("sunburst"):
+		return str(REGIONAL_LONGSWORDS_AND_BLADES["morningstar"])
+	return str(REGIONAL_LONGSWORDS_AND_BLADES["morningstar"])
+
+
+static func resolve_regional_mace_or_hammer(culture_or_role: String) -> String:
+	var key: String = culture_or_role.strip_edges().to_lower()
+	if REGIONAL_MACES_AND_WARHAMMERS.has(key):
+		return str(REGIONAL_MACES_AND_WARHAMMERS[key])
+	if key.contains("ironthorn") or key.contains("glacier_spiked") or key.contains("glacier_warden") or key.contains("glacier_morningstar") or key.contains("spiked_morningstar"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["ironthorn"])
+	if key.contains("copperanvil") or key.contains("dwarf") or key.contains("forge_warhammer") or key.contains("crowbeak") or key.contains("hearth_breaker") or key.contains("warhammer"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["copperanvil"])
+	if key.contains("sunspire") or key.contains("sultanate") or key.contains("solar_lotus") or key.contains("lotus_scepter") or key.contains("solar_vizier") or key.contains("scepter") or key.contains("desert"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["sunspire"])
+	if key.contains("silverwoods") or key.contains("emerald_bough") or key.contains("shillelagh") or key.contains("ironwood") or key.contains("thorn_druid") or key.contains("druid") or key.contains("elf"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["silverwoods"])
+	if key.contains("greyharbor") or key.contains("belaying_maul") or key.contains("belaying") or key.contains("boarding_maul") or key.contains("deck_bosun") or key.contains("bosun") or key.contains("sailor") or key.contains("naval"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["greyharbor"])
+	if key.contains("morningstar") or key.contains("flanged_mace") or key.contains("sun_paladin") or key.contains("sunburst_flanged") or key.contains("paladin") or key.contains("mace"):
+		return str(REGIONAL_MACES_AND_WARHAMMERS["morningstar"])
+	return str(REGIONAL_MACES_AND_WARHAMMERS["morningstar"])
+
+
 static func resolve_equipped_motion_clip(item_id: String, fallback_action: String = "") -> String:
 	var clean_item: String = item_id.strip_edges()
 	if not clean_item.is_empty():
@@ -4090,6 +4235,8 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 			mapped_id = resolve_regional_ranged_weapon(id_l)
 		elif id_l.contains("flail") or id_l.contains("war_pick") or id_l.contains("warpick") or id_l.contains("spiked_morningstar") or id_l.contains("chakram") or id_l.contains("katar") or id_l.contains("runeblade") or id_l.contains("exotic"):
 			mapped_id = resolve_regional_exotic_weapon(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("flanged_mace") or id_l.contains("glacier_morningstar") or id_l.contains("forge_warhammer") or id_l.contains("lotus_scepter") or id_l.contains("shillelagh") or id_l.contains("belaying_maul") or id_l.contains("scepter") or ((id_l.contains("mace") or id_l.contains("warhammer") or id_l.contains("maul")) and (id_l.contains("morningstar") or id_l.contains("ironthorn") or id_l.contains("copperanvil") or id_l.contains("sunspire") or id_l.contains("silverwoods") or id_l.contains("greyharbor") or role_l.contains("paladin") or role_l.contains("warden") or role_l.contains("vizier") or role_l.contains("druid") or role_l.contains("bosun") or role_l.contains("sailor"))):
+			mapped_id = resolve_regional_mace_or_hammer(id_l if not id_l.is_empty() else role_l)
 		elif id_l.contains("hammer") or id_l.contains("mace"):
 			mapped_id = "c2_wep_copperanvil_runic_warhammer"
 		elif id_l.contains("bow"):
@@ -4106,6 +4253,8 @@ func _resolve_armory_weapon_mesh(weapon_id: String, profession_role: String = ""
 			mapped_id = resolve_regional_polearm(id_l)
 		elif id_l.contains("francisca") or id_l.contains("sai_blade") or id_l.contains("jambiya") or id_l.contains("miners_hatchet") or id_l.contains("boarding_dirk") or id_l.contains("parrying_dirk") or id_l.contains("main_gauche") or id_l.contains("throwing_axe") or id_l.contains("skirmisher"):
 			mapped_id = resolve_regional_skirmisher_arm(id_l if not id_l.is_empty() else role_l)
+		elif id_l.contains("arming_sword") or id_l.contains("broadsword") or id_l.contains("gladius") or id_l.contains("shortsword") or id_l.contains("shamshir") or id_l.contains("estoc") or id_l.contains("rapier") or id_l.contains("admiral_basket_cutlass") or id_l.contains("admiral_cutlass") or id_l.contains("dawnbreaker_arming") or id_l.contains("frostbite_broadsword") or (id_l.contains("saber") and not id_l.contains("nodachi")) or ((id_l.contains("sword") or id_l.contains("cutlass")) and (id_l.contains("greyharbor") or id_l.contains("sunspire") or id_l.contains("ironthorn") or id_l.contains("copperanvil") or id_l.contains("silverwoods") or id_l.contains("morningstar"))):
+			mapped_id = resolve_regional_sword(id_l if not id_l.is_empty() else role_l)
 		elif id_l.contains("dagger") or id_l.contains("kris") or id_l.contains("dirk") or id_l.contains("scimitar") or id_l.contains("cutlass") or id_l.contains("leafblade"):
 			mapped_id = resolve_regional_agile_blade(id_l)
 		elif id_l.contains("claymore") or id_l.contains("greatmaul") or id_l.contains("greataxe") or id_l.contains("nodachi") or id_l.contains("greatblade") or id_l.contains("greatweapon"):

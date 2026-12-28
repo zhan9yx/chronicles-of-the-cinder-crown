@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Reproducibly merge Wave 2-6, Wave 10A, Wave 10B-3, Wave 11A-2, Wave 12, Wave 13D-1, Wave 14C-2,
- * Wave 15B-3, Wave 16C-3, and Wave 16E-4 sculpted weapon/tool/instrument/shield/ranged/polearm/blade/
- * greatweapon/relic/exotic/war-horn/battle-standard/skirmisher/grimoire packs into godot/data/armory_v1.json:
+ * Wave 15B-3, Wave 16C-3, Wave 16E-4, Wave 17D-4, and Wave 17D-2 sculpted weapon/tool/instrument/
+ * shield/ranged/polearm/blade/greatweapon/relic/exotic/war-horn/battle-standard/skirmisher/
+ * grimoire/sword/mace packs into godot/data/armory_v1.json:
  * - pack_monster_race_arsenal (24)
  * - pack_regional_arsenal_expansion (12)
  * - pack_arcane_focuses_and_relics (8)
@@ -19,6 +20,8 @@
  * - pack_faction_war_horns_and_battle_standards (6)
  * - pack_regional_dual_blades_and_throwing_arms (6)
  * - pack_elemental_grimoires_and_spell_focuses (6)
+ * - pack_regional_longswords_sabers_and_rapiers (6)
+ * - pack_regional_maces_warhammers_and_scepters (6)
  *
  * Preserves all existing 190 base entries verbatim, validates every merged entry
  * with classifyArmoryEntry(), enforces orthonormal grip frames and combat_set parity,
@@ -108,6 +111,16 @@ import {
   ARMORY_SOCKET_SPECS as GRM_SOCKET_SPECS,
   PACK_ID as GRM_PACK_ID,
 } from '../../src/content/packs/weapons_tools/elemental_grimoires_and_spell_focuses/index.js';
+import {
+  REGIONAL_SWORD_ENTRIES,
+  ARMORY_SOCKET_SPECS as SWD_SOCKET_SPECS,
+  PACK_ID as SWD_PACK_ID,
+} from '../../src/content/packs/weapons_tools/regional_longswords_sabers_and_rapiers/index.js';
+import {
+  REGIONAL_MACE_WEAPON_ENTRIES,
+  ARMORY_SOCKET_SPECS as MCE_SOCKET_SPECS,
+  PACK_ID as MCE_PACK_ID,
+} from '../../src/content/packs/weapons_tools/regional_maces_warhammers_and_scepters/index.js';
 import { REPO_ROOT, sanitizeRegistryString } from './build-full-catalog-registry.mjs';
 import { classifyArmoryEntry } from './round5-armory.mjs';
 
@@ -214,6 +227,18 @@ export const WAVE26_PACKS = Object.freeze([
     expectedCount: 6,
     entries: ELEMENTAL_GRIMOIRE_ENTRIES,
     socketSpecs: GRM_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: SWD_PACK_ID,
+    expectedCount: 6,
+    entries: REGIONAL_SWORD_ENTRIES,
+    socketSpecs: SWD_SOCKET_SPECS,
+  }),
+  Object.freeze({
+    packId: MCE_PACK_ID,
+    expectedCount: 6,
+    entries: REGIONAL_MACE_WEAPON_ENTRIES,
+    socketSpecs: MCE_SOCKET_SPECS,
   }),
 ]);
 

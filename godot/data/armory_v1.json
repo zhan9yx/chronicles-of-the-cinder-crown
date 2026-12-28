@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 312,
+  "count": 324,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -11092,6 +11092,252 @@
         0.1575
       ]
     },
+    "mce_copperanvil_runed_forge_warhammer": {
+      "id": "mce_copperanvil_runed_forge_warhammer",
+      "label": "铜砧符纹矮人鸦喙战锤",
+      "pack_id": "pack_regional_maces_warhammers_and_scepters",
+      "glb_path": "res://assets/catalog/mce_copperanvil_runed_forge_warhammer.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.165,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.665,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.18,
+        0,
+        -0.09
+      ],
+      "bounds_max_m": [
+        0.18,
+        0.68,
+        0.09
+      ]
+    },
+    "mce_greyharbor_boarding_belaying_maul": {
+      "id": "mce_greyharbor_boarding_belaying_maul",
+      "label": "灰港铜箍铁锚接舷系索锤",
+      "pack_id": "pack_regional_maces_warhammers_and_scepters",
+      "glb_path": "res://assets/catalog/mce_greyharbor_boarding_belaying_maul.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.185,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.645,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.13,
+        0,
+        -0.13
+      ],
+      "bounds_max_m": [
+        0.13,
+        0.66,
+        0.13
+      ]
+    },
+    "mce_ironthorn_glacier_spiked_morningstar": {
+      "id": "mce_ironthorn_glacier_spiked_morningstar",
+      "label": "铁棘冰棱玄铁狼牙锤",
+      "pack_id": "pack_regional_maces_warhammers_and_scepters",
+      "glb_path": "res://assets/catalog/mce_ironthorn_glacier_spiked_morningstar.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.185,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.705,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.14,
+        0,
+        -0.14
+      ],
+      "bounds_max_m": [
+        0.14,
+        0.72,
+        0.14
+      ]
+    },
+    "mce_morningstar_sunburst_flanged_mace": {
+      "id": "mce_morningstar_sunburst_flanged_mace",
+      "label": "晨星日冕六翼镀金权锤",
+      "pack_id": "pack_regional_maces_warhammers_and_scepters",
+      "glb_path": "res://assets/catalog/mce_morningstar_sunburst_flanged_mace.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.165,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.745,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.13,
+        0,
+        -0.13
+      ],
+      "bounds_max_m": [
+        0.13,
+        0.76,
+        0.13
+      ]
+    },
+    "mce_silverwoods_ironwood_druid_shillelagh": {
+      "id": "mce_silverwoods_ironwood_druid_shillelagh",
+      "label": "银林苍木翡晶德鲁伊短棒",
+      "pack_id": "pack_regional_maces_warhammers_and_scepters",
+      "glb_path": "res://assets/catalog/mce_silverwoods_ironwood_druid_shillelagh.glb",
+      "kind": "club",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.185,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.725,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.14,
+        0,
+        -0.13
+      ],
+      "bounds_max_m": [
+        0.14,
+        0.74,
+        0.13
+      ]
+    },
+    "mce_sunspire_solar_lotus_scepter": {
+      "id": "mce_sunspire_solar_lotus_scepter",
+      "label": "日尖松石莲座曜金权杖锤",
+      "pack_id": "pack_regional_maces_warhammers_and_scepters",
+      "glb_path": "res://assets/catalog/mce_sunspire_solar_lotus_scepter.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.005,
+        0.165,
+        -0.005
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.005,
+        0.745,
+        -0.005
+      ],
+      "bounds_min_m": [
+        -0.13,
+        0,
+        -0.13
+      ],
+      "bounds_max_m": [
+        0.13,
+        0.76,
+        0.13
+      ]
+    },
     "mra_boarfolk_t1_tusk_club": {
       "id": "mra_boarfolk_t1_tusk_club",
       "label": "獠牙镶木重棒",
@@ -14150,6 +14396,252 @@
         0.336,
         2.128,
         0.14
+      ]
+    },
+    "swd_copperanvil_runed_shortsword_gladius": {
+      "id": "swd_copperanvil_runed_shortsword_gladius",
+      "label": "铜砧琥珀符纹叶刃短剑",
+      "pack_id": "pack_regional_longswords_sabers_and_rapiers",
+      "glb_path": "res://assets/catalog/swd_copperanvil_runed_shortsword_gladius.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0055,
+        0.1705,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        0.7755,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.154,
+        0,
+        -0.066
+      ],
+      "bounds_max_m": [
+        0.154,
+        0.792,
+        0.066
+      ]
+    },
+    "swd_greyharbor_admiral_basket_cutlass": {
+      "id": "swd_greyharbor_admiral_basket_cutlass",
+      "label": "灰港提督海锚笼护弯刀",
+      "pack_id": "pack_regional_longswords_sabers_and_rapiers",
+      "glb_path": "res://assets/catalog/swd_greyharbor_admiral_basket_cutlass.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0605,
+        0.1705,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0.1705,
+        0.8855,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.187,
+        0,
+        -0.088
+      ],
+      "bounds_max_m": [
+        0.187,
+        0.902,
+        0.088
+      ]
+    },
+    "swd_ironthorn_frostbite_broadsword": {
+      "id": "swd_ironthorn_frostbite_broadsword",
+      "label": "铁棘鹿角霜牙阔剑",
+      "pack_id": "pack_regional_longswords_sabers_and_rapiers",
+      "glb_path": "res://assets/catalog/swd_ironthorn_frostbite_broadsword.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0055,
+        0.1815,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        0.9735,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.198,
+        0,
+        -0.066
+      ],
+      "bounds_max_m": [
+        0.198,
+        0.99,
+        0.066
+      ]
+    },
+    "swd_morningstar_dawnbreaker_arming_sword": {
+      "id": "swd_morningstar_dawnbreaker_arming_sword",
+      "label": "晨星破晓日芒武装剑",
+      "pack_id": "pack_regional_longswords_sabers_and_rapiers",
+      "glb_path": "res://assets/catalog/swd_morningstar_dawnbreaker_arming_sword.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0055,
+        0.1925,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        0.9955,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.176,
+        0,
+        -0.066
+      ],
+      "bounds_max_m": [
+        0.176,
+        1.012,
+        0.066
+      ]
+    },
+    "swd_silverwoods_moonleaf_estoc_rapier": {
+      "id": "swd_silverwoods_moonleaf_estoc_rapier",
+      "label": "银林月叶镂环刺剑",
+      "pack_id": "pack_regional_longswords_sabers_and_rapiers",
+      "glb_path": "res://assets/catalog/swd_silverwoods_moonleaf_estoc_rapier.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.0055,
+        0.1925,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        -0.0055,
+        1.1495,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.154,
+        0,
+        -0.088
+      ],
+      "bounds_max_m": [
+        0.154,
+        1.166,
+        0.088
+      ]
+    },
+    "swd_sunspire_crescent_shamshir_saber": {
+      "id": "swd_sunspire_crescent_shamshir_saber",
+      "label": "日尖鎏背松石新月弯刀",
+      "pack_id": "pack_regional_longswords_sabers_and_rapiers",
+      "glb_path": "res://assets/catalog/swd_sunspire_crescent_shamshir_saber.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        -0.1265,
+        0.1595,
+        -0.0055
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0.2255,
+        0.9955,
+        -0.0055
+      ],
+      "bounds_min_m": [
+        -0.242,
+        0,
+        -0.066
+      ],
+      "bounds_max_m": [
+        0.242,
+        1.012,
+        0.066
       ]
     },
     "tl_ast_scholar_brass_dividers": {

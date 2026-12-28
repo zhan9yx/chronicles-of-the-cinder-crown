@@ -183,7 +183,7 @@ test(`1. sync-wave2-6-armory.mjs --check parity and ${EXPECTED_ARMORY_COUNT} sor
   );
 });
 
-test('2. All merged Wave 2-16 armory entries carry calibrated sockets, bounds, and orthonormal frames', () => {
+test('2. All merged Wave 2-17 armory entries carry calibrated sockets, bounds, and orthonormal frames', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const combatSets = new Set(readJson('data/motion_library/v2/combat_sets.json').combatSets.map((c) => c.setId));
   let totalNew = 0;
@@ -249,7 +249,7 @@ test('2. All merged Wave 2-16 armory entries carry calibrated sockets, bounds, a
   assert.equal(totalNew, EXPECTED_SYNCED_COUNT);
 });
 
-test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ranged, polearm, blade, greatweapon, exotic, warhorn, standard, skirmisher, grimoire, and boss IDs exist in armory_v1.json and all merged entries are live-wired', () => {
+test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ranged, polearm, blade, greatweapon, exotic, warhorn, standard, skirmisher, grimoire, sword, mace, and boss IDs exist in armory_v1.json and all merged entries are live-wired', () => {
   const armory = readJson('godot/data/armory_v1.json').entries;
   const ecoSrc = readText('godot/scripts/seed_npc_ecology_runtime.gd');
   const compSrc = readText('godot/scripts/seed_wilderness_composition.gd');
@@ -265,6 +265,8 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   const regionalBannerLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_BANNER_COMMANDER_LOADOUTS', '{', '}');
   const regionalSkirmisherLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_SKIRMISHER_LOADOUTS', '{', '}');
   const regionalGrimoireLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS', '{', '}');
+  const regionalSwordLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_SWORD_LOADOUTS', '{', '}');
+  const regionalMaceLoadoutsBlock = extractConstBlock(ecoSrc, 'REGIONAL_MACE_LOADOUTS', '{', '}');
   const campDefaultsBlock = extractConstBlock(compSrc, 'CAMP_ROLE_WEAPON_DEFAULTS', '{', '}');
   const npcProfBlock = extractConstBlock(npcSrc, 'PROFESSION_ARMORY_WEAPONS', '{', '}');
   const bardInstrumentsBlock = extractConstBlock(npcSrc, 'CULTURAL_BARD_INSTRUMENTS', '{', '}');
@@ -275,6 +277,8 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   const regionalWarhornsBlock = extractConstBlock(npcSrc, 'REGIONAL_WARHORNS_AND_STANDARDS', '{', '}');
   const regionalSkirmisherBlock = extractConstBlock(npcSrc, 'REGIONAL_SKIRMISHER_ARMS', '{', '}');
   const regionalGrimoiresBlock = extractConstBlock(npcSrc, 'REGIONAL_ELEMENTAL_GRIMOIRES', '{', '}');
+  const regionalLongswordsBlock = extractConstBlock(npcSrc, 'REGIONAL_LONGSWORDS_AND_BLADES', '{', '}');
+  const regionalMacesBlock = extractConstBlock(npcSrc, 'REGIONAL_MACES_AND_WARHAMMERS', '{', '}');
   const regionalRangedBlock = extractConstBlock(npcSrc, 'REGIONAL_RANGED_ARMS', '{', '}');
   const regionalPolearmsBlock = extractConstBlock(npcSrc, 'REGIONAL_POLEARM_WEAPONS', '{', '}');
   const regionalBladesBlock = extractConstBlock(npcSrc, 'REGIONAL_AGILE_BLADES', '{', '}');
@@ -442,6 +446,37 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   assert.ok(ecoSrc.includes('static func resolve_regional_elemental_grimoire_loadout('), 'Missing resolve_regional_elemental_grimoire_loadout');
   assert.ok(ecoSrc.includes('if REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS.has(fam_key):'), 'resolve_monster_weapon_profile missing REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS hook');
 
+  for (const culture of ['morningstar', 'ironthorn', 'copperanvil', 'sunspire', 'silverwoods', 'greyharbor']) {
+    assert.ok(regionalLongswordsBlock.includes(`"${culture}":`), `REGIONAL_LONGSWORDS_AND_BLADES missing ${culture}`);
+    assert.ok(regionalMacesBlock.includes(`"${culture}":`), `REGIONAL_MACES_AND_WARHAMMERS missing ${culture}`);
+  }
+  assert.ok(npcSrc.includes('static func resolve_regional_sword('), 'Missing resolve_regional_sword');
+  assert.ok(npcSrc.includes('static func resolve_regional_mace_or_hammer('), 'Missing resolve_regional_mace_or_hammer');
+  for (const archetype of [
+    'morningstar_dawnbreaker_knight',
+    'ironthorn_frostbite_warden',
+    'copperanvil_gladius_legionnaire',
+    'sunspire_crescent_cavalier',
+    'silverwoods_moonleaf_duelist',
+    'greyharbor_admiral_captain',
+  ]) {
+    assert.ok(regionalSwordLoadoutsBlock.includes(`"${archetype}":`), `REGIONAL_SWORD_LOADOUTS missing ${archetype}`);
+  }
+  for (const archetype of [
+    'morningstar_sun_paladin',
+    'ironthorn_glacier_warden',
+    'copperanvil_hearth_breaker',
+    'sunspire_solar_vizier',
+    'silverwoods_thorn_druid',
+    'greyharbor_deck_bosun',
+  ]) {
+    assert.ok(regionalMaceLoadoutsBlock.includes(`"${archetype}":`), `REGIONAL_MACE_LOADOUTS missing ${archetype}`);
+  }
+  assert.ok(ecoSrc.includes('static func resolve_regional_sword_loadout('), 'Missing resolve_regional_sword_loadout');
+  assert.ok(ecoSrc.includes('static func resolve_regional_mace_loadout('), 'Missing resolve_regional_mace_loadout');
+  assert.ok(ecoSrc.includes('if REGIONAL_SWORD_LOADOUTS.has(fam_key):'), 'resolve_monster_weapon_profile missing REGIONAL_SWORD_LOADOUTS hook');
+  assert.ok(ecoSrc.includes('if REGIONAL_MACE_LOADOUTS.has(fam_key):'), 'resolve_monster_weapon_profile missing REGIONAL_MACE_LOADOUTS hook');
+
   const bardIds = extractFlatDictValues(bardInstrumentsBlock);
   const toolIds = extractFlatDictValues(artisanToolsBlock);
   const shieldIds = extractFlatDictValues(regionalShieldsBlock);
@@ -450,6 +485,8 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   const warhornStandardIds = extractFlatDictValues(regionalWarhornsBlock);
   const skirmisherIds = extractFlatDictValues(regionalSkirmisherBlock);
   const grimoireIds = extractFlatDictValues(regionalGrimoiresBlock);
+  const regionalSwordIds = extractFlatDictValues(regionalLongswordsBlock);
+  const regionalMaceIds = extractFlatDictValues(regionalMacesBlock);
   const rangedIds = extractFlatDictValues(regionalRangedBlock);
   const polearmIds = extractFlatDictValues(regionalPolearmsBlock);
   const bladeIds = extractFlatDictValues(regionalBladesBlock);
@@ -461,6 +498,8 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   const bannerLoadoutIds = extractAllWeaponValues(regionalBannerLoadoutsBlock);
   const skirmisherLoadoutIds = extractAllWeaponValues(regionalSkirmisherLoadoutsBlock);
   const grimoireLoadoutIds = extractAllWeaponValues(regionalGrimoireLoadoutsBlock);
+  const swordLoadoutIds = extractAllWeaponValues(regionalSwordLoadoutsBlock);
+  const maceLoadoutIds = extractAllWeaponValues(regionalMaceLoadoutsBlock);
   const legendaryIds = extractAllWeaponValues(legendaryBossBlock);
   const npcProfIds = extractAllWeaponValues(npcProfBlock);
   assert.equal(bardIds.size, 6);
@@ -471,12 +510,14 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   assert.equal(warhornStandardIds.size, 6);
   assert.equal(skirmisherIds.size, 6);
   assert.equal(grimoireIds.size, 6);
+  assert.equal(regionalSwordIds.size, 6);
+  assert.equal(regionalMaceIds.size, 6);
   assert.equal(rangedIds.size, 6);
   assert.equal(polearmIds.size, 6);
   assert.equal(bladeIds.size, 6);
   assert.equal(heavyIds.size, 6);
   assert.equal(legendaryIds.size, 6);
-  for (const id of [...bardIds, ...toolIds, ...shieldIds, ...offhandRelicIds, ...exoticIds, ...warhornStandardIds, ...skirmisherIds, ...grimoireIds, ...rangedIds, ...polearmIds, ...bladeIds, ...heavyIds]) {
+  for (const id of [...bardIds, ...toolIds, ...shieldIds, ...offhandRelicIds, ...exoticIds, ...warhornStandardIds, ...skirmisherIds, ...grimoireIds, ...regionalSwordIds, ...regionalMaceIds, ...rangedIds, ...polearmIds, ...bladeIds, ...heavyIds]) {
     assert.ok(npcProfIds.has(id), `PROFESSION_ARMORY_WEAPONS missing synced entry ${id}`);
   }
   for (const id of rangedIds) {
@@ -500,6 +541,12 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
   for (const id of grimoireIds) {
     assert.ok(grimoireLoadoutIds.has(id), `REGIONAL_ELEMENTAL_GRIMOIRE_LOADOUTS missing Wave 16E-4 grimoire ${id}`);
   }
+  for (const id of regionalSwordIds) {
+    assert.ok(swordLoadoutIds.has(id), `REGIONAL_SWORD_LOADOUTS missing Wave 17D-4 sword ${id}`);
+  }
+  for (const id of regionalMaceIds) {
+    assert.ok(maceLoadoutIds.has(id), `REGIONAL_MACE_LOADOUTS missing Wave 17D-2 mace/hammer ${id}`);
+  }
 
   const referencedIds = new Set([
     ...extractAllWeaponValues(monsterProfilesBlock),
@@ -512,6 +559,8 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
     ...bannerLoadoutIds,
     ...skirmisherLoadoutIds,
     ...grimoireLoadoutIds,
+    ...swordLoadoutIds,
+    ...maceLoadoutIds,
     ...extractAllWeaponValues(campDefaultsBlock),
     ...npcProfIds,
     ...bardIds,
@@ -522,6 +571,8 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
     ...warhornStandardIds,
     ...skirmisherIds,
     ...grimoireIds,
+    ...regionalSwordIds,
+    ...regionalMaceIds,
     ...rangedIds,
     ...polearmIds,
     ...bladeIds,
@@ -589,11 +640,29 @@ test('3. All referenced monster/NPC weapon, instrument, tool, shield, relic, ran
     assert.ok(armory[offId], `Missing grimoire off-hand ${offId} in armory_v1.json`);
     assert.equal(armory[offId].hand, 'offhand', `${offId} must have hand == 'offhand'`);
   }
+  for (const m of stripGdComments(regionalSwordLoadoutsBlock).matchAll(/"weapon_id":\s*"([^"]+)",\s*"combat_set":\s*"([^"]*)",\s*"offhand_weapon_id":\s*"([^"]*)"/g)) {
+    const [, wid, cs, offId] = m;
+    const entry = armory[wid];
+    assert.equal(cs, entry.combat_set, `${wid} regional sword combat_set mismatch: ${cs} vs ${entry.combat_set}`);
+    if (offId) {
+      assert.ok(armory[offId], `Missing sword off-hand ${offId} in armory_v1.json`);
+      assert.equal(armory[offId].hand, 'offhand', `${offId} must have hand == 'offhand'`);
+    }
+  }
+  for (const m of stripGdComments(regionalMaceLoadoutsBlock).matchAll(/"weapon_id":\s*"([^"]+)",\s*"combat_set":\s*"([^"]*)",\s*"offhand_weapon_id":\s*"([^"]*)"/g)) {
+    const [, wid, cs, offId] = m;
+    const entry = armory[wid];
+    assert.equal(cs, entry.combat_set, `${wid} regional mace combat_set mismatch: ${cs} vs ${entry.combat_set}`);
+    if (offId) {
+      assert.ok(armory[offId], `Missing mace off-hand ${offId} in armory_v1.json`);
+      assert.equal(armory[offId].hand, 'offhand', `${offId} must have hand == 'offhand'`);
+    }
+  }
 
-  // Preserve backward-compatible core profession keys and Wave 12/15/16 profession keys on PROFESSION_ARMORY_WEAPONS.
+  // Preserve backward-compatible core profession keys and Wave 12/15/16/17 profession keys on PROFESSION_ARMORY_WEAPONS.
   for (const role of [
     'guard', 'paladin', 'town_guard', 'blacksmith', 'smith', 'hunter', 'ranger', 'archer',
-    'scout', 'mage', 'scholar', 'merchant', 'harbor_merchant', 'harbor',
+    'scout', 'mage', 'scholar', 'merchant', 'harbor_merchant', 'harbor', 'sailor',
     'guard_halberdier', 'rogue', 'assassin', 'champion', 'captain', 'berserker',
     'herald', 'horn_blower', 'standard_bearer',
     'skirmisher', 'duelist', 'corsair',
