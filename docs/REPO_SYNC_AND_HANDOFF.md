@@ -1,62 +1,81 @@
 # Chronicles of the Cinder Crown -- Local & Cloud Repo Sync / Handoff Hub
 
-> **Last Synced**: `2026-12-28 12:08 +08:00`
-> **Purpose**: Single repo-tracked source of truth shared between the **Local Orchestrator** (macOS with Rust/Cargo, Godot 4.7.2 `--headless`, Node/Vite, offline CPU PBR renderer, GLB catalog baker) and **Cloud Repo Agents** (GitHub remote branches without local Rust/Godot build or screenshot runtimes).
-> **Rule**: Whenever switching between Local and Cloud Repo, read this file first and update it at the end of every merged milestone.
+> **Last Synced**: `2026-12-28 14:30 +08:00`
+> **Purpose**: Single repo-tracked source of truth shared between the **Local Orchestrator** (macOS with Rust/Cargo, Godot 4.7.2 `--headless`, Node/Vite, offline CPU PBR renderer, GLB catalog baker) and **Cloud Repo Agents** (GitHub remote branches without local Godot/GPU runtimes).
+> **Rule**: Whenever switching between Local and Cloud Repo, read this file first and update it at the end of every merged milestone. Always follow `docs/REUSE_AND_SSOT_REGISTRY.md` and run `npm run eng:ssot-governance -- --strict` before committing.
 
 ---
 
-## 1. Authoritative Branch & Deployment State
+## 1. Authoritative Branch & Deployment State (Post-Merge Unified Baseline)
 
-- **`origin/main`**: `2195aa28` -- **100.00% Five-Capital Zero-`matte_voxel` PBR Milestone** (`210/210` unique capital buildings [`397/397` placed] + `111/111` unique capital props [`1,027/1,027` placed] = **`1,424 / 1,424` placed GLBs** at Single-Gold `0.0625m`, `0` `matte_voxel`, `0` occluded glass, `0` floating cloth, `0` static baked water, `100%` 10-field `frontageSpec`).
-  - Also includes `Wave 6 Visual Polish #1-#4` (`12a81637`: non-random 5-capital masterplans `944,940` tris, live `SeedWorldMain` 9 commercial street corridors `286,922` tris + 7 streamed wilderness post-roads `57,204` tris true 3D micro-relief, alpine/forest/volcano macro overhaul, 7/7 headless gates green), `73/73` desktop graph quests (`187` endings, `0` gameplay gaps, `966/966` Rust tests), `17/17` standalone races, `16/16` facade/geology texture kits, `flora 161/161` 100% cleared, and `Batch L2-Wardrobe #1` (`4/4` Tier-S `59/59` zero-push garments).
-- **`origin/gh-pages`**: `1bf18abf` -- **Showcase Gen 51** (carry-forward `--keep 2`, `.nojekyll`/`3d-pilot-viewer.html`/`pilot-3d/` preserved, live with `210/210 + 111/111` 5-Capital milestone).
-- **Local Unpushed / In-Flight Work (on local macOS orchestrator)**:
-  - `1c08f780` (local `main`, visually inspected 6/6 PNGs PASS, held pending cloud overlap reconciliation): **`Batch L2-CatClear #1`** -- final `1/1` `vessel` (`41/41 = 100%`) + final `5/5` `biome_wonder` (`223/223 = 100%`), `0` `matte_voxel`, canonical semantic keys only.
-  - In-flight isolated worktree: **`Wave 6 Visual Polish #5`** (7 Godot/shader/test edits intact post-reboot: 5-capital harbour quays/wharves/mooring bollards, grand-stair & bridge parapets, `p01`/`p06` foreground mossy block cleanup, wet-gutter/quay sheen & night contrast; currently rendering 5 1080p PBR shots + running 7 headless gates).
-  - In-flight isolated worktrees: **`Batch L2-CatClear #2 & #3`** (`7` final `complex` assets -> `complex 71/71 = 100%`).
-- **Cloud Repo Branch (`origin/feat/remote-orchestrator-continuation`)**:
-  - Currently at `359e7b95` (branched cleanly from `origin/main@2195aa28`; `331` commits, `2,257` files changed, `0` frozen `src/contracts/**` edits; Wave 18 wrap-up & cloud handoff doc still finalizing).
-  - Scope: Rust core systems (`crafting_and_enchanting`, `seasonal_weather_and_hazards`, `world_quests_and_delves`, `faction_economy_contracts`, `ecosystem_migration`, `world_event_scheduler`, `npc_social_group`, `ecology_ai`, `character_v2`, `motion_v2`, `cloth`), GDExt + 68 Godot scripts + 7 combat VFX shaders + 8 new headless tests, `docs/REUSE_AND_SSOT_REGISTRY.md` + 17 `docs/subsystems/*.md` + `eng:ssot-governance`, and `+1,016` expansion assets (`3,092 -> 4,108`).
-  - **Pre-Merge Local Review Active**: Because the cloud environment cannot compile Rust, run Godot `--headless`, strict-bake GLBs, or render/inspect PNG screenshots, the Local Orchestrator is running two independent audit subagents against `origin/feat/remote-orchestrator-continuation` right now:
-    1. **Build / Rust / Godot / Code & Overlap Auditor**: compiles Rust `seed_core` + `seed_gdext`, executes all existing + 8 new Godot `--headless` tests, runs all Node/SSOT/naming/copy-ip/contract gates, and plans clean resolution for the 6 overlapping files (`3` CatClear #1 JS modules + `3` Wave 6 #5 Godot scripts: `seed_lighting_frame.gd`, `seed_world_stream.gd`, `v5_capital_masterplan_hydrator.gd`).
-    2. **Expansion Asset (+1,016) Gate & Visual Craft Auditor**: checks `matte_voxel`, `voxelSizeMeters`, grounding, dry-water, Option B eyes, `atomicSpec`, and renders + visually inspects representative 6-view PNG contact sheets across all new expansion categories.
+- **`origin/main`** (merged at `ab69886b` + this handoff sync commit):
+  - **Integrated Branches**:
+    1. **`origin/feat/remote-orchestrator-continuation` (`bfc4a7b1`, Waves 1–18, 332 commits)** -- merged cleanly with **all 6 P0 hard blockers & all 5+ P1 Godot test/perf/leak regressions fixed locally**.
+    2. **`Wave 6 Visual Polish #5` (`2b0c4a96`)** -- 5-capital harbour quays (timber fender pilings, rub-rails, granite coping, cast-iron mooring bollards, boat landings), all-5-capital stepped grand-stair & bridge cheek-wall parapets (`1,203,620` total capital street relief tris), `p01`/`p06` foreground mossy terrain/CivilWorks cleanup, and wet-gutter/night-contrast calibration, cleanly merged across all 3 overlapping Godot scripts (`seed_world_stream.gd`, `seed_lighting_frame.gd`, `v5_capital_masterplan_hydrator.gd`).
+    3. **`Batch L2-CatClear #1, #2, #3` (`1c08f780`, `5ba3c7d1`, `5f4dda2e`)** -- `13/13` visually inspected Single-Gold assets bringing `vessel` (`45/45`), `complex` (`312/312`), `flora` (`211/211`), and `biome_wonder` live JS sources all to **`100.0%` zero-`matte_voxel`** (in addition to `100.00%` 5-Capital clearance: `210/210` buildings + `111/111` placed props = `1,424/1,424` placed GLBs).
+  - **Verified Local Full-Stack Gate Receipts on `main@ab69886b`**:
+    - **Rust**: `cargo test --release -p seed_core` **`1,050 / 1,050` PASS** (`146` suites, `0` warnings); `cargo build --release -p seed_gdext` & debug dylibs **`0` warnings** (`libseed_gdext.dylib` 36 MB release / 104 MB debug).
+    - **Godot 4.7.2 `--headless`**: **`14 / 14` PASS** (`0` failures, `0` script/parse errors, `0` orphan leaks, `0` RenderingServer/DummyTexture RID leaks) -- covering all `8` newly merged Cloud tests (`botw_ecology_and_camps`, `character_customizer_8axis`, `dual_face_style`, `humanoid_actions_v2`, `living_society_ecology`, `weapon_feel_and_spell_vfx`, `world_integration_wave2`, `city_wilderness_richness`) + `6` core gates (`v6_street_relief`, `v5_15_world_parity`, `v5_capital_masterplan`, `v5_08_plaza_clusters`, `v5_14_lighting_env`, `m4_05_desktop_gameplay_e2e`).
+    - **Performance Recovery**: `headless_city_wilderness_richness.gd` steady-state `_process` cut from `27.318 ms` -> **`9.945 ms`** (`< 12.0 ms` budget) via `SeedSubsystemHub::step_subsystems_fast` and zero-copy `SeedSurfacePatchStreamer` clipping.
+    - **Node / Governance / Delivery Gates**: `eng:ssot-governance --strict` `8/8`, `check-world-integration-coherence --strict` `14/14`, `eng:contracts` `26/26` (zero edits to `src/contracts/**`), `sync-wave-packs-into-world --check` PASS (`332` packs, `1,016` expansion assets), `sync-wave2-6-armory --check` PASS (`324` weapons/tools), `check-single-version-naming` PASS (`4,108` entries, `0` errors; 5 `alt_*` renamed `altar_*`), `check-world-tags` PASS (two-tier `3,092 + 1,016 = 4,108`, `0` errors), `check-copy-and-ip --strict` `0` errors, `npm run test:delivery` **`24/24` PASS**.
+    - **Two-Tier Catalog & Landform Classification**: `godot/data/full_catalog_registry.json` (`3,092` baseline, `< 2 MB`) + `godot/data/wave_expansion_biome_catalog_v1.json` (`1,016` Wave 2–18 expansion) + `data/worldgen/landforms/wave_expansion_catalog.v1.json` (all 42 expansion `biome_wonder` entries classified for strict baking).
+    - **Local Baked Catalog (gitignored `godot/assets/catalog/`)**: `2,867` assets (`4.54 GB`, `0` failed, `0` blocked), including all `CatClear #1–#3` and 17 flagship Wave 2–18 landmarks/altars/weapons/creatures.
+    - **Post-Merge Targeted Headless PBR Visual Proof**: All 7 new-feature 1080p offline CPU PBR shots captured & visually verified (`wet_night` & `overcast_rain` merged Greyharbor quays, `SeedCapitalInteriorAndPatrol` guild hall + guards, `town_caravan_crossing` BotW monster camp + armed patrols, `cinder_charred_thicket` volcanic ashfall + baked landmarks/altars, Dual-Face `planar_noir` 12-preset character customizer UI with 0 mono fonts, and `CombatVfxActors` + `CombatBladeRibbon` 9-school spell stage).
+- **`origin/gh-pages`**: `3253bc84` -- **Showcase Gen 52** (carry-forward `--keep 2`, `5,718` modules, `332` packs, full **`4,108 / 4,108` assets** live).
 
 ---
 
 ## 2. Local vs. Cloud Repo Collaboration Protocol
 
-1. **Disjoint Branching & Handoff Hygiene**:
-   - Cloud Repo Agents work on feature/continuation branches branched from latest `origin/main`, keep `src/contracts/**` untouched, run all available Node/JS checks + `npm run eng:ssot-governance`, and update this file (`docs/REPO_SYNC_AND_HANDOFF.md`) with exact commit range, touched subsystems, new verification targets (cameras/scenes/assets to compile & screenshot locally), and open risks.
-   - Local Orchestrator owns: Rust Release compilation & `cargo test --release`, Godot 4.7.2 `--headless` test & leak gates (`0` orphan/`0` RID), strict GLB catalog baking (`bake-world-catalog.mjs --strict-materials`), targeted offline CPU PBR visual screenshots of **newly added scenes/features/assets** (never only fixed legacy cameras), visual inspection before merge, `origin/main` integration, and carry-forward `gh-pages` Showcase deploys.
-2. **Quality & Scope Guardrails (Both Local & Cloud)**:
-   - **No Blind Mass Expansion Without Visual Bar**: Remember the 2026-12-24 standing rule -- existing `408` creatures & `287` garments prioritize deep anatomy/motion/fit polish over unchecked count expansion; every newly added asset must pass `matteVerts === 0`, canonical semantic material keys, dry closed water shells, Option B eyes, `check-single-version-naming.mjs`, `check-world-tags.mjs`, and visual PNG inspection before release sign-off.
-   - **UI Rule**: Avoid unnecessary secondary labels and descriptions; let layout do the explaining; avoid mono font in UI.
-   - **Honest Visual Receipts**: macOS renders are strictly `OFFLINE CPU MATERIAL REPLAY`; real GPU Forward+ 72-shot verification (`scripts/visual/verify-desktop.ps1`) is exclusively run on Windows RTX 4060 hardware.
+1. **Before Starting Any Cloud Repo Branch**:
+   - Branch cleanly from latest `origin/main` (always pull past `ab69886b`!).
+   - Read this file (`docs/REPO_SYNC_AND_HANDOFF.md`) + `docs/REUSE_AND_SSOT_REGISTRY.md` first.
+   - **Mandatory Checks Cloud Agents Must Run Before Pushing**:
+     - `npm run eng:ssot-governance -- --strict`
+     - `node scripts/engineering/check-world-integration-coherence.mjs --strict`
+     - `npm run eng:contracts`
+     - `node scripts/engineering/check-single-version-naming.mjs` (never use `_alt` / `alt_` / `_v2` prefixes or suffixes!)
+     - `node scripts/engineering/check-world-tags.mjs`
+     - `node scripts/engineering/check-copy-and-ip.mjs --strict`
+     - `npm run test:delivery`
+     - `cargo test --offline --locked --manifest-path rust/Cargo.toml -p seed_core` + `cargo check --offline --locked --manifest-path rust/Cargo.toml -p seed_gdext`
+   - **GDScript Strict Typing Traps (Godot 4.7.2)**: Never pass `bool` as `Viewport`, never use `var x := (...)` on Variant expressions without explicit type (use `var x: bool = ...`), never assign an untyped ternary `[...] if c else [...]` directly into a typed `Array[T]`, and never call `.free()` on `RefCounted` objects.
+   - **Asset Discipline**: Never add `undefined` material constants (like `MAT.TILE` / `MAT.FUR`), classify any new `biome_wonder` in `data/worldgen/landforms/wave_expansion_catalog.v1.json`, keep `matteVerts === 0` and canonical `eye_cornea` channels on creatures/NPCs, and prioritize refining weak templates (`denizenRigKit.js` / bosses) over unchecked creature/garment count expansion.
+2. **Local Orchestrator Responsibilities**:
+   - Real Rust Release + Debug `seed_gdext` dylib builds, full Godot 4.7.2 `--headless` test & leak verification, strict GLB catalog baking (`bake-world-catalog.mjs --strict-materials`), targeted 1080p offline CPU PBR visual inspection of newly added scenes/assets, reviewed integration into `origin/main`, and carry-forward `gh-pages` Showcase deploys.
 
 ---
 
-## 3. Master Astra Plan Checklist & Post-Merge TODO (Target: Teardown / Shadows of Doubt Bar + Full Delivery Blueprint)
+## 3. Post-Merge Master Astra Plan TODO & Checklist
 
-### A. Completed & Verified on `origin/main@2195aa28`
+Target bar: **Astra Full Delivery Master Blueprint** + **Post-M4 Visual Parity Plan (*Teardown* / *Shadows of Doubt* craft bar)**.
+
+### Completed & Verified on `origin/main`
 - [x] Full Delivery Blueprint Engineering Spine (`M1 12/12 + M2 11/11 + M3 14/14 + M4 6/6 = 43/43`)
-- [x] Desktop Gameplay Closure: `73/73` authored + legacy NPC graph quests (`187` reachable endings, `0` gameplay gaps, `966/966` Rust tests)
-- [x] Five-Capital Non-Random Masterplans (`5/5` capitals, `0` random placement, `1,424/1,424` placed GLBs)
-- [x] Five-Capital `100.00%` Zero-`matte_voxel` Single-Gold PBR Clearance (`210/210` buildings + `111/111` placed props) + Showcase Gen 51 (`1bf18abf`)
-- [x] True 3D Street & Wilderness Post-Road Micro-Relief (`Wave 6 Polish #3 + #4`: `944,940` masterplan tris + `286,922` live urban tris + `57,204` streamed post-road tris)
-- [x] Macro Wilderness Overhaul (`Wave 6 Polish #2`: alpine/forest canopy, twin-peak basalt volcano, 8 biome bands)
-- [x] Standalone Races (`17/17`), Facade/Geology Texture Kits (`16/16`), `flora` Category (`161/161 = 100%`), `Batch L2-Wardrobe #1` (`4/4` Tier-S `59/59` garments)
+- [x] Desktop Gameplay Closure: `73/73` authored + legacy NPC graph quests (`187` endings, `0` gameplay gaps)
+- [x] Rust Simulation Core (`1,050/1,050` tests, `0` warnings): WorldGen, Ecology/Camp AI, NPC Crowd AI, World Events, Ecosystem Migration, Faction Economy/Bounties, World Quests/Delves, Seasonal Weather/Hazards, Crafting/Enchanting, Dual-Face Character V2, Motion V2, Cloth
+- [x] Five-Capital Non-Random Masterplans (`5/5` capitals, `1,424/1,424` placed GLBs `100.00%` zero-`matte_voxel` PBR)
+- [x] Street, Plaza, Quay, Stair & Post-Road 3D Micro-Relief (`Wave 6 Polish #1-#5`: `1,203,620` capital tris + `286,922` live urban tris + `57,204` streamed post-road tris + waterfront pilings/bollards/parapets + `p01`/`p06` cleanup)
+- [x] Four Full Asset Categories `100%` Zero-`matte_voxel`: `5 capitals`, `flora`, `vessel`, `complex` (+ `biome_wonder` live JS sources)
+- [x] Cloud Waves 1–18 Integration (`332` packs, `4,108/4,108` assets, `324` live Armory weapons, 12-subbiome worldgen, 7 procedural combat/spell VFX shaders, 12 dual-face presets, 18 subsystem guides, Showcase Gen 52 live)
 
-### B. Immediate Integration Queue (In-Progress / Pending Wave 18 Handoff)
-- [~] **Wait for Cloud Agent Wave 18 + Handoff Commit** on `origin/feat/remote-orchestrator-continuation`
-- [~] **Full Local Pre-Merge Review of Cloud Branch**: Rust build/tests + Godot 4.7 `--headless` (existing + 8 new tests) + `+1,016` asset gates & visual PNG spot-check
-- [~] **Finish & Reconcile Local WIP**: `Wave 6 Visual Polish #5` (5-capital quays/wharves/stairs/night glow + `p01` fix; reconcile 3 overlapping Godot scripts with cloud branch) + `Batch L2-CatClear #1-#3` (`vessel 41/41`, `biome_wonder 223/223`, `complex 71/71` = 100%; reconcile 3 overlapping JS files)
-- [ ] **Post-Merge Verification & Targeted Headless PBR Visual Tour**: Compile Rust `seed_gdext` Release, run full Godot `--headless` suite, strict-bake newly merged assets, capture **targeted headless PBR screenshots specifically showcasing newly added cloud features, biomes, landmarks, combat VFX, character customizer, and Wave 6 #5 waterfronts**, update `CURRENT_VISUAL_PROGRESS_SHOWCASE.md`, push `origin/main`, and deploy Showcase Gen 52
+### Remaining High-Priority TODOs (Split by Best Execution Lane)
 
-### C. Remaining Astra Plan & Production Backlog (Post-Merge Priorities)
-- [ ] **Engine Visual Polish (`Wave 6 #6+`)**: Polish remaining 4-capital hero viewpoints (Dawncrest Riverbank/Auction, Whitebirch Canopy Bridge/Conservatory, Ironvein Canyon Causeway/Forge Street, Frostgate Bastion/Muster), wilderness town entrances (`town_caravan_crossing`), and resolve legacy `headless_round4_horizon.gd` literal shader substring check
-- [ ] **Expansion Asset Visual Quality Remediation (if Audit flags issues)**: Fix any `matte_voxel`, detached eyes, floating geometry, or craft defects found in the `+1,016` cloud expansion packs
-- [ ] **Remaining Non-Capital Legacy `matte_voxel` Clearance**: Rural/wilderness buildings (`196`), non-capital props (`120`), furnishings (`111`), weapons/tools (`120`), relics (`112`), dish/tableware (`130`)
-- [ ] **Wardrobe & Creature Deep Polish**: Continue `Batch L2-Wardrobe #2+` (clear remaining missing runtime pairs & dynamic cape fits) and intake Cloud Drive `qa-1225`/`builder-1225` `w11..w17` creatures & `w01..w12` garments once uploaded
-- [ ] **Windows RTX 4060 Real-GPU Visual & Performance Final Gate (Hardware-Blocked)**: Execute `scripts/visual/verify-desktop.ps1` (72 native GPU shots), real Forward+ `SDFGI/VoxelGI`, `VolumetricFog`, SSR wet reflections, GPU particles, and 1080p60 profiling/tuning
-- [ ] **Deferred by User (Non-Blocking)**: `46` instruments & `12` life-tool exclusive gameplay interactions
+#### Track 1 -- Engine Visual Polish & Real-Physics Core (`Local / Cloud-Coordinated`)
+- [ ] **P0-Engine (Astra Core *The Seed*) -- True 3D Physical Fluid / MLS-MPM / Buoyancy & Waterwheel Coupling**: Replace placeholder water planes with real 3D volumetric fluid simulation, bucket fill/pour, water magic, Jolt rigid-body buoyancy, and waterwheel torque coupling across dry closed-shell containers.
+- [ ] **P1-Visual (`Wave 6 Visual Polish #6`, Local)**: Polish remaining 4-capital hero viewpoints (Dawncrest Riverbank/Auction Promenade, Whitebirch Canopy Bridge/Conservatory, Ironvein Canyon Causeway/Forge Street, Frostgate Bastion/Muster Plaza), soften the blank retaining wall flank seen behind `cam_05_grand_stair`, polish wilderness town approaches (`town_caravan_crossing`), and resolve the legacy `headless_round4_horizon.gd` literal `"FOG ="` substring assertion.
+- [ ] **P1-Bridge (Cloud-Friendly)**: Wire `rust/seed_core/src/crafting_and_enchanting.rs` (`8/8` Rust tests ready) to `SeedNpcAgentNode` + `world_society_service.gd` + `check-world-integration-coherence.mjs` Check 15 + subsystem doc.
+
+#### Track 2 -- Catalog Baking, Asset Craft Remediation & Wardrobe/Creature Polish
+- [ ] **P1-Bake (Local)**: Batch strict-bake the remaining `~990` newly merged Wave 2–18 expansion assets into local `godot/assets/catalog/` so Godot desktop hydrates 100% of expansion packs without fallback (also monitor the 4 oversized `> 5 MB` forest/coastal assets so LOD0 fits cleanly within budget).
+- [ ] **P1-Visual-Craft (Cloud-Friendly + Local PNG Sign-Off)**:
+  - Upgrade `denizenRigKit.js` & Wave 16–18 Boss/NPC templates: remove the bulky glowing `2x2x2` chest `emissive_rune` LOD1 hack, break rigid Minecraft-column silhouettes on `npc_*` & `crt_dlv_*` bosses (e.g. `crt_dlv_cinder_ironhorn_minotaur_warden`, `npc_udk_drow_silk_weaver_matron`), and upgrade `88 / 237` new creature/NPC assets to canonical `eye_cornea` channels.
+  - Tune the `100` `check-motion-quality.mjs` calibration warnings on new Wave 4–18 rigs (`64` tall-boss `idle_root_float_sink`, `32` winged `preen_dead_wings_or_identical_idle`, `4` minor gait/attack bounds) without regressing any of the `408` clean baseline creatures.
+- [ ] **P2-Legacy Zero-Matte Clearance (Cloud-Friendly or Local Helium)**: Clear remaining `~1,132` legacy baseline `matte_voxel` assets (`building` rural/wilds `196`, `dish_tableware` `130`, `prop` non-capital `120`, `weapon_tool` `120`, `relic` `112`, `furnishing` `107`, plus cloud-tracked `creature`/`fauna`/`pet`).
+- [ ] **P2-Wardrobe & Creature Deep Polish**: Continue `Batch L2-Wardrobe #2+` (clear remaining missing runtime pairs & dynamic cape fits) and intake Cloud Drive `qa-1225`/`builder-1225` `w11..w17` creatures & `w01..w12` garments once uploaded.
+
+#### Track 3 -- Final Hardware GPU Delivery Gate (Hardware-Blocked until Windows RTX 4060)
+- [ ] **P0-Release (Windows RTX 4060)**: Run `scripts/visual/verify-desktop.ps1` for the real-GPU 72-shot visual delivery gate (`M4-03` `gpu_verified=true`) + `live_m4_06_soak.gd`, tune live Forward+ `SDFGI/VoxelGI`, `VolumetricFog`, SSR wet puddle reflections, additive GPU combat VFX bloom/glow, and lock 1080p 60 FPS performance.
+
+#### Deferred by User (Non-Blocking)
+- [-] `46` instruments & `12` life-tool exclusive gameplay interactions (logged; deferred per user decision).

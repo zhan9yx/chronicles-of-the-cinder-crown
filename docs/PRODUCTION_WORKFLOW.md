@@ -13,12 +13,11 @@
 
 所有开工的 subagent / 云端会话必须先读 [`CLAUDE.md`](../CLAUDE.md)，再通过下表**唯一入口**定位到目标 workflow、必读 Skill、写锁边界与验真门禁：
 
-> **当前主线与状态同步（`2026-12-28` 本地/云端双轨协同基线 — `origin/main@2195aa28` / `origin/gh-pages@1bf18abf` Gen 51；详见仓库权威交接真源 [`docs/REPO_SYNC_AND_HANDOFF.md`](REPO_SYNC_AND_HANDOFF.md)）**：
-> - **核心引擎与五大主城里程碑（`origin/main@2195aa28`，`M1–M4` 43/43 蓝图包已全部合入）**：
->   - **桌面端玩法 0 缺口闭环**：`73/73` 全部图谱任务（含 7 条历史 NPC 支线、`187` 可达结局、`966/966` Rust 测试全绿）；
->   - **五大主城 100.00% 零 `matte_voxel` PBR 清零**：`5/5` 非随机规划主城实装 **`210/210` 独立建筑（`397` 实例）+ `111/111` 街具道具（`1,027` 实例）= `1,424/1,424` 单黄金 `0.0625m` GLB**（0 `matte_voxel`、0 遮挡玻璃、0 悬空布料、0 静态假水），已上线 **Showcase Gen 51（`1bf18abf`）**；
->   - **`Wave 6 Polish #1–#4` 已落地主干（`12a81637`）**：实机 `SeedWorldMain` 9 条商业走廊（`286,922` 面）+ 7 条流式野外驿道（`57,204` 面）+ 五城蓝图（`944,940` 面）真 3D 物理微地形与林冠/双峰火山重做，7/7 无头门禁零泄漏全绿；
->   - **本地与云端分支协同中**：本地正收官 `Wave 6 Polish #5`（水岸码头/阶梯/夜间高光）与 `CatClear #1–#3`（`vessel`/`biome_wonder`/`complex` 三大类 100% 清零）；云端仓库分支 `origin/feat/remote-orchestrator-continuation`（当前 `359e7b95`，331 提交，+1,016 扩展资产与多套 Rust/Godot 系统）正在整理 Wave 18 与交接文档，本地已启动双路预审子代理（Rust/Godot 编译实测 + 扩展资产目检），待交接完成后统一审阅合入 `main` 并补拍新增内容定向无头 PBR 实景图。详情与最新 TODO/Checklist 统一维护于 [`docs/REPO_SYNC_AND_HANDOFF.md`](REPO_SYNC_AND_HANDOFF.md)。
+> **当前主线与状态同步（`2026-12-28` 本地+云端统一合流基线 — `origin/main@ab69886b+` / `origin/gh-pages@3253bc84` Gen 52；详见仓库权威交接真源 [`docs/REPO_SYNC_AND_HANDOFF.md`](REPO_SYNC_AND_HANDOFF.md)）**：
+> - **统一合流里程碑（Cloud Waves 1–18 `bfc4a7b1` + `Wave 6 Polish #5` `2b0c4a96` + `CatClear #1–#3` 全量审查合入）**：
+>   - **全栈门禁全绿**：Rust `seed_core` **`1,050/1,050`（146 套件、0 警告）**、`seed_gdext` 0 警告、Godot 4.7.2 `--headless` **`14/14` 全绿**（`0` 错/`0` 孤儿/`0` RID 泄漏，`headless_city_wilderness_richness` 稳态 `_process` 降至 **`9.945 ms`**）、`eng:ssot-governance --strict` `8/8`、`check-world-integration-coherence --strict` `14/14`、`eng:contracts` `26/26`、`check-single-version-naming` `4,108` 条 0 错、`check-world-tags` 双层目录 `3,092+1,016=4,108` 0 错、`test:delivery` **`24/24`**；
+>   - **资产与展馆里程碑**：全库 **`332` 包 / `4,108` 资产**、活体武器库 **`324` 件**、五大主城 `1,424/1,424` 实装 GLB 与 `flora`/`vessel`/`complex` 四大类 **100% 零 `matte_voxel` PBR**、**Showcase Gen 52（`3253bc84`）** 已全量上线；
+>   - **定向无头 PBR 实景验图闭环**：已补拍 7 组本次新增功能/场景 1080p PBR 实景图（`wet_night` 与 `overcast_rain` 五城水岸码头、主城室内巡逻、野外 BotW 怪物营地、灰烬子群落与新祭坛/熔炉、双面容 12 预设捏人工坊、新战斗刀光与 9 系法术 VFX）。最新剩余 Astra Plan TODO/Checklist 与本地/云端协同规约统一维护于 [`docs/REPO_SYNC_AND_HANDOFF.md`](REPO_SYNC_AND_HANDOFF.md)。
 > - **云端持续运转白板（单命令精简 Delta + 双席合满 `15` 路真 `c_...` 子代理）**：
 >   - `session_builder` 与 `session_qa` 采用 `repo_a6943633_shard01..08.zip` + 精简增量 `delta_a6943633_to_<sha>.zip`（自动排除重型 Godot 二进制缓存，含 `/tmp/dod_repo` 磁盘空间防爆策略），并通过 `preStagedQueue[]` 多波自串联永不停机。
 >   - 全库 **2,934/2,934 严格单一黄金版本**（`0` 双变体、`0` 历史豁免、`0` 语义错配、`qualityBlocked = 0`），展馆（`gh-pages` Gen 42）与 Godot/Rust 同源直读 `specs/` 与 `data/asset_standards/`。
