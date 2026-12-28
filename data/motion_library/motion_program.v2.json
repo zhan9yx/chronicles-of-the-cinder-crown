@@ -3083,7 +3083,1375 @@
         "legacyName": "attack_cast"
       }
     ],
-    "schemaVersion": 2
+    "schemaVersion": 2,
+    "speciesActionClips": [
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "predatory_stalk",
+        "channels": [
+          "torso",
+          "spine",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs",
+          "tail"
+        ],
+        "clipId": "wolf_snarl_stalk",
+        "displayName": "Wolf Snarl Stalk",
+        "durationMs": 1200,
+        "fallback": "prowl",
+        "group": "wild_species",
+        "layerId": "base_locomotion",
+        "loop": true,
+        "species": [
+          "wolf",
+          "hound",
+          "direwolf",
+          "canid"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "locomotion"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear",
+          "humanoid"
+        ],
+        "archetypes": [
+          "quadruped",
+          "biped"
+        ],
+        "category": "intimidation",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs",
+          "arm_L",
+          "arm_R",
+          "tail"
+        ],
+        "clipId": "bear_rear_roar",
+        "displayName": "Bear Rear Roar",
+        "durationMs": 1500,
+        "fallback": "roar",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "bear",
+          "grizzly",
+          "mossback_bear"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "habit_forage",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs",
+          "tail"
+        ],
+        "clipId": "boar_mud_wallow",
+        "displayName": "Boar Mud Wallow",
+        "durationMs": 1400,
+        "fallback": "graze",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "boar",
+          "pig",
+          "swine"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "gel",
+          "floating_ethereal"
+        ],
+        "category": "species_signature",
+        "channels": [
+          "torso",
+          "core"
+        ],
+        "clipId": "slime_split_pulse",
+        "displayName": "Slime Split Pulse",
+        "durationMs": 1200,
+        "fallback": "special",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "slime",
+          "mire_gel",
+          "ooze"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "gel",
+          "floating_ethereal"
+        ],
+        "category": "combat_special",
+        "channels": [
+          "torso",
+          "core"
+        ],
+        "clipId": "slime_absorb",
+        "displayName": "Slime Absorb",
+        "durationMs": 1300,
+        "fallback": "attack",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "slime",
+          "mire_gel",
+          "ooze"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "arachnid"
+        ],
+        "archetypes": [
+          "crustacean_arachnid"
+        ],
+        "category": "ambush",
+        "channels": [
+          "torso",
+          "head",
+          "jaw",
+          "legs",
+          "arm_L",
+          "arm_R",
+          "tail"
+        ],
+        "clipId": "spider_web_drop",
+        "displayName": "Spider Web Drop",
+        "durationMs": 1400,
+        "fallback": "prowl",
+        "group": "wild_species",
+        "layerId": "base_locomotion",
+        "loop": true,
+        "species": [
+          "spider",
+          "cave_weaver",
+          "arachnid"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "locomotion"
+      },
+      {
+        "allowedTopologies": [
+          "arachnid"
+        ],
+        "archetypes": [
+          "crustacean_arachnid"
+        ],
+        "category": "intimidation",
+        "channels": [
+          "torso",
+          "head",
+          "jaw",
+          "legs",
+          "arm_L",
+          "arm_R",
+          "tail"
+        ],
+        "clipId": "spider_threat_rear",
+        "displayName": "Spider Threat Rear",
+        "durationMs": 1300,
+        "fallback": "roar",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "spider",
+          "cave_weaver",
+          "arachnid"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "avian_winged"
+        ],
+        "category": "perception_combat",
+        "channels": [
+          "torso",
+          "wings",
+          "head",
+          "neck",
+          "jaw",
+          "ears",
+          "legs"
+        ],
+        "clipId": "bat_echo_screech",
+        "displayName": "Bat Echo Screech",
+        "durationMs": 1200,
+        "fallback": "roar",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "bat",
+          "giant_bat",
+          "cave_bat"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "perception"
+      },
+      {
+        "allowedTopologies": [
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "avian_winged"
+        ],
+        "category": "aerial_combat",
+        "channels": [
+          "torso",
+          "wings",
+          "head",
+          "neck",
+          "jaw",
+          "legs",
+          "tail"
+        ],
+        "clipId": "bat_swoop_dive",
+        "displayName": "Bat Swoop Dive",
+        "durationMs": 1300,
+        "fallback": "fly_flap",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "bat",
+          "giant_bat",
+          "raptor",
+          "wyvern"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "aquatic",
+          "serpentine",
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "aquatic",
+          "serpentine",
+          "biped",
+          "quadruped"
+        ],
+        "category": "ambush",
+        "channels": [
+          "torso",
+          "spine",
+          "head",
+          "neck",
+          "jaw",
+          "tail",
+          "legs",
+          "arm_L",
+          "arm_R"
+        ],
+        "clipId": "lizard_swim_ambush",
+        "displayName": "Lizard Swim Ambush",
+        "durationMs": 1300,
+        "fallback": "swim",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "lizardfolk",
+          "lizard",
+          "crocodilian",
+          "marsh_stalker"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "combat_locomotion",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "shamble_lunge",
+        "displayName": "Shamble Lunge",
+        "durationMs": 1350,
+        "fallback": "attack",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "zombie",
+          "ghoul",
+          "undead"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "biped",
+          "quadruped"
+        ],
+        "category": "habit_forage",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "corpse_feast",
+        "displayName": "Corpse Feast",
+        "durationMs": 1400,
+        "fallback": "graze",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "zombie",
+          "ghoul",
+          "scavenger",
+          "wolf"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "combat_heavy",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "boulder_heave",
+        "displayName": "Boulder Heave",
+        "durationMs": 1500,
+        "fallback": "attack_stomp",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "ogre",
+          "troll",
+          "giant",
+          "brute"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "habit_recovery",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "troll_regen_crouch",
+        "displayName": "Troll Regen Crouch",
+        "durationMs": 1600,
+        "fallback": "sleep",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "troll",
+          "ogre"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "biped",
+          "quadruped"
+        ],
+        "category": "combat_charge",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "goatman_ram_butt",
+        "displayName": "Goatman Ram Butt",
+        "durationMs": 1350,
+        "fallback": "attack_charge",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goatman",
+          "boarfolk",
+          "ram",
+          "minotaur"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "habit_forage",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "ears",
+          "legs",
+          "tail"
+        ],
+        "clipId": "rat_burrow_scurry",
+        "displayName": "Rat Burrow Scurry",
+        "durationMs": 1100,
+        "fallback": "prowl",
+        "group": "wild_species",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "giant_rat",
+          "rat",
+          "rodent",
+          "squirrel",
+          "badger"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "social_tactical",
+        "channels": [
+          "torso",
+          "head",
+          "neck",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "bandit_whistle_signal",
+        "displayName": "Bandit Whistle Signal",
+        "durationMs": 1450,
+        "fallback": "signal",
+        "group": "wild_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "bandit",
+          "raider",
+          "goblin",
+          "orc"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_forage",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "roast_food",
+        "displayName": "Roast Food",
+        "durationMs": 1500,
+        "fallback": "graze",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton",
+          "lizardfolk",
+          "troll"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_rest",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "ears"
+        ],
+        "clipId": "warm_fire",
+        "displayName": "Warm Fire",
+        "durationMs": 1600,
+        "fallback": "idle",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton",
+          "lizardfolk",
+          "troll"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_watch",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "doze_nod",
+        "displayName": "Doze Nod",
+        "durationMs": 1500,
+        "fallback": "sleep",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "base"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_alert",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "blow_alarm_horn",
+        "displayName": "Blow Alarm Horn",
+        "durationMs": 1400,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "goatman"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_social",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "point_taunt",
+        "displayName": "Point Taunt",
+        "durationMs": 1300,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton",
+          "lizardfolk"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "rock_toss",
+        "displayName": "Rock Toss",
+        "durationMs": 1800,
+        "fallback": "attack",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "troll",
+          "ogre"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_weather",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "cower_rain",
+        "displayName": "Cower Rain",
+        "durationMs": 1400,
+        "fallback": "idle",
+        "group": "botw_camp",
+        "layerId": "posture_rest",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "contact"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_social",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "campfire_banter",
+        "displayName": "Campfire Banter",
+        "durationMs": 1600,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_social",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "celebrate_beat",
+        "displayName": "Celebrate Beat",
+        "durationMs": 1300,
+        "fallback": "roar",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "troll",
+          "ogre"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "camp_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "grab_weapon",
+        "displayName": "Grab Weapon",
+        "durationMs": 1600,
+        "fallback": "attack",
+        "group": "botw_camp",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "goblin",
+          "orc",
+          "kobold",
+          "bandit",
+          "boarfolk",
+          "skeleton"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "biped",
+          "avian_winged"
+        ],
+        "category": "combat_breath",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "wings",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "dragonkin_flame_roar",
+        "displayName": "Dragonkin Flame Roar",
+        "durationMs": 1450,
+        "fallback": "attack_breath",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "dragonkin",
+          "drake",
+          "dragon",
+          "wyvern"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear",
+          "avian",
+          "winged_drake"
+        ],
+        "archetypes": [
+          "quadruped",
+          "avian_winged"
+        ],
+        "category": "aerial_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "wings",
+          "legs",
+          "tail"
+        ],
+        "clipId": "griffin_sky_pounce",
+        "displayName": "Griffin Sky Pounce",
+        "durationMs": 1350,
+        "fallback": "attack_pounce",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "griffin",
+          "gryphon",
+          "hippogriff"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "avian",
+          "winged_drake",
+          "humanoid"
+        ],
+        "archetypes": [
+          "avian_winged",
+          "biped"
+        ],
+        "category": "aerial_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "wings",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "harpy_shriek_gust",
+        "displayName": "Harpy Shriek Gust",
+        "durationMs": 1300,
+        "fallback": "attack_wing_gust",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "harpy",
+          "siren",
+          "avian_predator"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "nature_cast",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "dryad_vine_bloom",
+        "displayName": "Dryad Vine Bloom",
+        "durationMs": 1500,
+        "fallback": "special",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "dryad",
+          "forest_spirit",
+          "nymph"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "combat_heavy",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "legs"
+        ],
+        "clipId": "treant_root_slam",
+        "displayName": "Treant Root Slam",
+        "durationMs": 1550,
+        "fallback": "attack_stomp",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "treant",
+          "ent",
+          "ancient_tree"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid"
+        ],
+        "archetypes": [
+          "biped"
+        ],
+        "category": "predatory_stalk",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "vampire_cape_stalk",
+        "displayName": "Vampire Cape Stalk",
+        "durationMs": 1400,
+        "fallback": "prowl",
+        "group": "expansion_species",
+        "layerId": "base_locomotion",
+        "loop": true,
+        "species": [
+          "vampire",
+          "nosferatu",
+          "blood_lord"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "locomotion"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "biped",
+          "quadruped"
+        ],
+        "category": "intimidation",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "werewolf_moon_howl",
+        "displayName": "Werewolf Moon Howl",
+        "durationMs": 1600,
+        "fallback": "roar",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "werewolf",
+          "lycan",
+          "warg"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "floating_ethereal",
+          "gel"
+        ],
+        "category": "ethereal_wail",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "arm_L",
+          "arm_R",
+          "tail",
+          "core"
+        ],
+        "clipId": "ghost_phase_wail",
+        "displayName": "Ghost Phase Wail",
+        "durationMs": 1450,
+        "fallback": "drift",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "ghost",
+          "specter",
+          "wraith",
+          "banshee"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "floating_ethereal",
+          "gel"
+        ],
+        "category": "elemental_combat",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "arm_L",
+          "arm_R",
+          "tail",
+          "core"
+        ],
+        "clipId": "elemental_core_surge",
+        "displayName": "Elemental Core Surge",
+        "durationMs": 1350,
+        "fallback": "special",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "fire_elemental",
+          "ice_elemental",
+          "elemental"
+        ],
+        "usesGelDeform": true,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "serpentine",
+          "slime_amorphous"
+        ],
+        "archetypes": [
+          "serpentine",
+          "gel",
+          "floating_ethereal"
+        ],
+        "category": "ambush",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "tail"
+        ],
+        "clipId": "plant_tendril_snap",
+        "displayName": "Plant Tendril Snap",
+        "durationMs": 1300,
+        "fallback": "attack_bite",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "man_eating_plant",
+          "carnivorous_plant",
+          "plant"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      },
+      {
+        "allowedTopologies": [
+          "humanoid",
+          "arachnid"
+        ],
+        "archetypes": [
+          "biped",
+          "crustacean_arachnid"
+        ],
+        "category": "social_tactical",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "ears",
+          "arm_L",
+          "arm_R",
+          "legs",
+          "tail"
+        ],
+        "clipId": "antfolk_mandible_rally",
+        "displayName": "Antfolk Mandible Rally",
+        "durationMs": 1250,
+        "fallback": "signal",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": true,
+        "species": [
+          "antfolk",
+          "insectoid",
+          "mantis"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "social"
+      },
+      {
+        "allowedTopologies": [
+          "equine",
+          "ruminant",
+          "canid_felid",
+          "swine_bear"
+        ],
+        "archetypes": [
+          "quadruped"
+        ],
+        "category": "predatory_stalk",
+        "channels": [
+          "torso",
+          "neck",
+          "head",
+          "jaw",
+          "legs",
+          "tail"
+        ],
+        "clipId": "leopard_stalk_pounce",
+        "displayName": "Leopard Stalk Pounce",
+        "durationMs": 1400,
+        "fallback": "attack_pounce",
+        "group": "expansion_species",
+        "layerId": "full_body_combat",
+        "loop": false,
+        "species": [
+          "snow_leopard",
+          "leopard",
+          "panther",
+          "feline",
+          "cat"
+        ],
+        "usesGelDeform": false,
+        "vocabLayer": "combat"
+      }
+    ]
   },
   "archetypeProfiles": [
     {
@@ -3498,6 +4866,8 @@
         "preen_wing_feather",
         "ruminate_cud_chew",
         "slash_horizontal",
+        "spore_shriek_pulse",
+        "swim_cruise",
         "tantrum_stomp_flail",
         "walk_cycle"
       ],
@@ -3511,9 +4881,7 @@
         "hit_flinch_recoil",
         "idle_alert",
         "power_down_dormant",
-        "spore_shriek_pulse",
-        "stagger_death_collapse",
-        "swim_cruise"
+        "stagger_death_collapse"
       ]
     },
     {
@@ -3606,6 +4974,7 @@
       "hardBan": [
         "celebrate_camp_dance",
         "cower_scurry_flee",
+        "forage_snout_root",
         "preen_wing_feather",
         "ruminate_cud_chew",
         "slash_horizontal",
@@ -3621,7 +4990,6 @@
         "chest_beat_roar",
         "curl_sleep_breath",
         "drink_lap_water",
-        "forage_snout_root",
         "heavy_stomp_march",
         "hit_flinch_recoil",
         "idle_alert",
@@ -3992,11 +5360,13 @@
     {
       "dignityTier": "SkittishPrey",
       "hardBan": [
+        "antler_clash_charge",
         "celebrate_camp_dance",
         "draconic_breath_charge",
         "feline_pounce_rake",
         "preen_wing_feather",
         "slash_horizontal",
+        "stotting_flee_leap",
         "tantrum_stomp_flail"
       ],
       "id": "horse_cattle_swine",
@@ -4005,7 +5375,6 @@
       "priority": 48,
       "topology": "ruminant",
       "whitelist": [
-        "antler_clash_charge",
         "cower_scurry_flee",
         "curl_sleep_breath",
         "drink_lap_water",
@@ -4019,7 +5388,6 @@
         "ruminate_cud_chew",
         "run_sprint",
         "stagger_death_collapse",
-        "stotting_flee_leap",
         "trot_diagonal",
         "tusk_gore_upward",
         "walk_cycle"
@@ -4028,8 +5396,11 @@
     {
       "dignityTier": "MischievousSocial",
       "hardBan": [
+        "celebrate_camp_dance",
         "graze_head_low",
+        "hiss_arch_back",
         "lateral_scuttle",
+        "loot_rummage",
         "preen_wing_feather",
         "ruminate_cud_chew",
         "serpentine_slither",
@@ -4043,7 +5414,6 @@
       "topology": "humanoid",
       "whitelist": [
         "backstep_guard",
-        "celebrate_camp_dance",
         "crouch_ambush_low",
         "fire_huddle_warm",
         "heavy_stomp_march",
@@ -4063,6 +5433,8 @@
       "dignityTier": "WildPredator",
       "hardBan": [
         "celebrate_camp_dance",
+        "hiss_arch_back",
+        "loot_rummage",
         "preen_wing_feather",
         "ruminate_cud_chew",
         "tantrum_stomp_flail"
@@ -4071,7 +5443,7 @@
       "intelligenceTier": "Medium",
       "legacyArchetype": "digitigrade_predator",
       "priority": 64,
-      "topology": "winged_drake",
+      "topology": "humanoid",
       "whitelist": [
         "backstep_guard",
         "crouch_ambush_low",
@@ -4093,10 +5465,14 @@
       "hardBan": [
         "celebrate_camp_dance",
         "cower_scurry_flee",
+        "forage_snout_root",
         "gallop_bound",
         "preen_wing_feather",
+        "rear_double_kick",
+        "ruminate_cud_chew",
         "slash_horizontal",
-        "tantrum_stomp_flail"
+        "tantrum_stomp_flail",
+        "tusk_gore_upward"
       ],
       "id": "megafauna_proboscidean",
       "intelligenceTier": "Medium",
@@ -4114,7 +5490,6 @@
         "run_sprint",
         "shake_water_burst",
         "stagger_death_collapse",
-        "tusk_gore_upward",
         "walk_cycle"
       ]
     },
@@ -4396,13 +5771,11 @@
           ],
           "offendingBipedLegs": [],
           "quadrupedTopologies": [
-            "equine",
-            "ruminant",
-            "swine_bear"
+            "ruminant"
           ]
         },
         "field": "channels",
-        "message": "template 'antler_clash_charge' targets quadruped topologies [equine, ruminant, swine_bear] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+        "message": "template 'antler_clash_charge' targets quadruped topologies [ruminant] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
         "severity": "migration",
         "source": "data/motion_library/motion_templates_72.json",
         "subject": "template:antler_clash_charge"
@@ -4910,13 +6283,11 @@
           ],
           "quadrupedTopologies": [
             "canid_felid",
-            "equine",
-            "ruminant",
-            "swine_bear"
+            "ruminant"
           ]
         },
         "field": "channels",
-        "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, equine, ruminant, swine_bear] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+        "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, ruminant] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
         "severity": "migration",
         "source": "data/motion_library/motion_templates_72.json",
         "subject": "template:stotting_flee_leap"
@@ -5236,6 +6607,7 @@
       "reachableTemplateCount": 72,
       "romJointCount": 20,
       "rustCladeCount": 17,
+      "speciesActionClipCount": 39,
       "templatesLegacy": 72,
       "templatesRequiringV2Migration": 29,
       "templatesTotal": 72,
@@ -7534,7 +8906,7 @@
       "goblin": "humanoid",
       "horse_cattle_swine": "ruminant",
       "humanoid": "humanoid",
-      "lizardfolk_reptile": "winged_drake",
+      "lizardfolk_reptile": "humanoid",
       "megafauna_proboscidean": "swine_bear",
       "mustelid_otter": "canid_felid",
       "ogre_troll": "humanoid",
@@ -7565,7 +8937,32 @@
     "speciesTopologyOverrides": {
       "bear": "swine_bear",
       "boar": "swine_bear",
+      "boarfolk": "humanoid",
       "bull": "ruminant",
+      "c3_sk_fauna_steppe_wild_mustang": "equine",
+      "c5_pet_perch_crested_parakeet": "avian",
+      "c6_mhe_greywing_stonebeast": "winged_drake",
+      "c6_mhe_sandstone_boa": "serpentine",
+      "c7_face_catfolk": "humanoid",
+      "c7_face_clifferry_folk": "humanoid",
+      "c7_face_dragonborn": "humanoid",
+      "c7_face_drow": "humanoid",
+      "c7_face_duergar": "humanoid",
+      "c7_face_dwarf": "humanoid",
+      "c7_face_elf": "humanoid",
+      "c7_face_gnome": "humanoid",
+      "c7_face_half_elf": "humanoid",
+      "c7_face_half_orc": "humanoid",
+      "c7_face_halfling": "humanoid",
+      "c7_face_human": "humanoid",
+      "c7_face_lampborn": "humanoid",
+      "c7_face_ridgeborn": "humanoid",
+      "c7_face_saltcave_gnome": "humanoid",
+      "c7_face_tiefling": "humanoid",
+      "c7_face_woodland_giant": "humanoid",
+      "c9_pet_blackhorn_plate_rhino": "swine_bear",
+      "c9_pet_copperplate_gear_steed": "equine",
+      "c9_pet_silvermane_plate_steed": "equine",
       "camel": "ruminant",
       "cat": "canid_felid",
       "cattle": "ruminant",
@@ -7574,6 +8971,8 @@
       "deer": "ruminant",
       "dog": "canid_felid",
       "donkey": "equine",
+      "dragonborn": "humanoid",
+      "dragonkin": "humanoid",
       "duck": "avian",
       "eagle": "avian",
       "elk": "ruminant",
@@ -7581,8 +8980,10 @@
       "goat": "ruminant",
       "goose": "avian",
       "hawk": "avian",
+      "hog": "swine_bear",
       "horse": "equine",
       "leopard": "canid_felid",
+      "lizardfolk": "humanoid",
       "mule": "equine",
       "mustang": "equine",
       "owl": "avian",
@@ -7593,7 +8994,9 @@
       "sheep": "ruminant",
       "stag": "ruminant",
       "swine": "swine_bear",
+      "tusker": "swine_bear",
       "warhorse": "equine",
+      "warthog": "swine_bear",
       "wolf": "canid_felid",
       "yak": "ruminant"
     }
@@ -10555,6 +11958,1399 @@
         "lateralRightAxis": "+X",
         "upAxis": "+Y"
       },
+      "monsterWeaponVariants": [
+        {
+          "acceptedWeaponClasses": [
+            "dagger",
+            "dagger_dual",
+            "shiv",
+            "knife",
+            "dirk"
+          ],
+          "baseCombatSetId": "dagger_dual",
+          "bodyPlans": [
+            "semi_humanoid"
+          ],
+          "bodyScaleProfileId": "goblin",
+          "cadenceScale": 1.32,
+          "defaultStance": "goblin_crouch_skitter",
+          "delivery": "physical",
+          "displayName": "Goblin Hunched Dual-Shiv Rapid Flurry",
+          "grip": "dual",
+          "layerId": "upper_combat_weapon",
+          "phaseEvents": [
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "combat_windup",
+              "payload": "goblin_shiv_coil",
+              "phase": "windup"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "impact_marker",
+              "payload": "dagger_R_tip",
+              "phase": "active"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "impact_marker",
+              "payload": "dagger_L_tip",
+              "phase": "release"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "recovery_settle",
+              "payload": "goblin_crouch_reset",
+              "phase": "recovery"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "action_interrupted",
+              "payload": "goblin_flurry_stagger",
+              "phase": "interrupted"
+            }
+          ],
+          "phaseKeyframes": {
+            "active": {
+              "chest": [0.34, -0.48, -0.06],
+              "foot.L": [-0.26, 0, 0],
+              "foot.R": [-0.12, 0, 0],
+              "forearm.L": [-1.74, 0, 0.18],
+              "forearm.R": [-0.18, -0.2, 0],
+              "hand.L": [-0.14, -0.16, -0.2],
+              "hand.R": [0.18, -0.26, -0.34],
+              "head": [-0.2, 0.38, 0.04],
+              "neck": [-0.22, 0.32, 0],
+              "shin.L": [0.72, 0, 0],
+              "shin.R": [0.24, 0, 0],
+              "shoulder.L": [0.12, -0.18, -0.16],
+              "shoulder.R": [-0.18, -0.26, 0.1],
+              "spine": [0.26, -0.26, -0.03],
+              "thigh.L": [-0.46, 0, -0.1],
+              "thigh.R": [0.12, 0, 0.08],
+              "upperArm.L": [0.4, -0.26, -0.4],
+              "upperArm.R": [-1.54, -0.44, 0.18]
+            },
+            "cancel_window": {
+              "chest": [0.14, 0, 0],
+              "foot.L": [-0.1, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-0.88, 0, 0],
+              "forearm.R": [-0.88, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [-0.08, 0, 0],
+              "neck": [-0.08, 0, 0],
+              "shin.L": [0.24, 0, 0],
+              "shin.R": [0.2, 0, 0],
+              "shoulder.L": [0, 0, -0.04],
+              "shoulder.R": [0, 0, 0.04],
+              "spine": [0.12, 0, 0],
+              "thigh.L": [-0.14, 0, -0.04],
+              "thigh.R": [-0.12, 0, 0.04],
+              "upperArm.L": [-0.42, -0.04, -0.14],
+              "upperArm.R": [-0.42, 0.04, 0.14]
+            },
+            "interrupted": {
+              "chest": [-0.14, 0.18, 0.08],
+              "foot.L": [-0.12, 0, 0],
+              "foot.R": [-0.1, 0, 0],
+              "forearm.L": [-1.2, 0, 0],
+              "forearm.R": [-1.2, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0.1, -0.14, -0.04],
+              "neck": [0.08, -0.12, -0.04],
+              "shin.L": [0.3, 0, 0],
+              "shin.R": [0.24, 0, 0],
+              "shoulder.L": [0.1, -0.14, -0.22],
+              "shoulder.R": [0.1, 0.14, 0.22],
+              "spine": [-0.08, 0.12, 0.06],
+              "thigh.L": [-0.18, 0, -0.06],
+              "thigh.R": [-0.14, 0, 0.06],
+              "upperArm.L": [-0.26, -0.32, -0.46],
+              "upperArm.R": [-0.26, 0.32, 0.46]
+            },
+            "recovery": {
+              "chest": [0.22, 0.1, 0],
+              "foot.L": [-0.14, 0, 0],
+              "foot.R": [-0.12, 0, 0],
+              "forearm.L": [-1.26, 0, 0.08],
+              "forearm.R": [-1.32, 0, -0.08],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [-0.12, -0.08, 0],
+              "neck": [-0.12, -0.06, 0],
+              "shin.L": [0.36, 0, 0],
+              "shin.R": [0.3, 0, 0],
+              "shoulder.L": [-0.02, -0.02, -0.1],
+              "shoulder.R": [-0.02, 0.02, 0.1],
+              "spine": [0.18, 0.06, 0],
+              "thigh.L": [-0.22, 0, -0.06],
+              "thigh.R": [-0.18, 0, 0.06],
+              "upperArm.L": [-0.72, -0.08, -0.24],
+              "upperArm.R": [-0.68, 0.08, 0.24]
+            },
+            "release": {
+              "chest": [0.32, 0.5, 0.06],
+              "foot.L": [-0.2, 0, 0],
+              "foot.R": [-0.22, 0, 0],
+              "forearm.L": [-0.16, 0.22, 0],
+              "forearm.R": [-1.62, 0, -0.16],
+              "hand.L": [0.18, 0.26, 0.34],
+              "hand.R": [-0.14, 0.16, 0.16],
+              "head": [-0.18, -0.4, -0.04],
+              "neck": [-0.2, -0.34, 0],
+              "shin.L": [0.54, 0, 0],
+              "shin.R": [0.58, 0, 0],
+              "shoulder.L": [-0.18, 0.26, -0.1],
+              "shoulder.R": [0.12, 0.2, 0.16],
+              "spine": [0.26, 0.28, 0.03],
+              "thigh.L": [-0.34, 0, -0.08],
+              "thigh.R": [-0.36, 0, 0.08],
+              "upperArm.L": [-1.58, 0.48, -0.2],
+              "upperArm.R": [0.38, 0.3, 0.36]
+            },
+            "windup": {
+              "chest": [0.3, 0.36, 0.06],
+              "foot.L": [-0.22, 0, 0],
+              "foot.R": [-0.18, 0, 0],
+              "forearm.L": [-1.54, 0, 0.16],
+              "forearm.R": [-1.72, 0, -0.18],
+              "hand.L": [-0.14, -0.12, -0.16],
+              "hand.R": [-0.18, 0.16, 0.2],
+              "head": [-0.18, -0.28, -0.04],
+              "neck": [-0.2, -0.24, 0],
+              "shin.L": [0.58, 0, 0],
+              "shin.R": [0.44, 0, 0],
+              "shoulder.L": [-0.1, -0.16, -0.12],
+              "shoulder.R": [0.1, 0.18, 0.16],
+              "spine": [0.24, 0.2, 0.02],
+              "thigh.L": [-0.36, 0, -0.08],
+              "thigh.R": [-0.26, 0, 0.08],
+              "upperArm.L": [-0.86, -0.34, -0.3],
+              "upperArm.R": [0.34, 0.28, 0.38]
+            }
+          },
+          "raceId": "goblin",
+          "setId": "goblin_shiv_flurry",
+          "techniques": [
+            "rapid_shiv_flurry",
+            "low_ankle_slice",
+            "alternating_jab"
+          ],
+          "timingDefaultsMs": {
+            "activeMs": 150,
+            "cancelAfterMs": 310,
+            "recoveryMs": 150,
+            "windupMs": 110
+          },
+          "variantId": "goblin_shiv_flurry",
+          "weaponClass": "dagger",
+          "weaponSidecar": {
+            "allowedTechniques": [
+              "rapid_shiv_flurry",
+              "low_ankle_slice",
+              "alternating_jab"
+            ],
+            "gripMode": "dual",
+            "primaryGrip": "grip.R",
+            "secondaryGrip": "grip.L",
+            "secondaryGripOffsetLocalM": [0, 0, 0],
+            "strikeMarkers": [
+              "dagger_R_tip",
+              "dagger_L_tip"
+            ],
+            "tipOffsetLocalM": [0, -0.26, 0.05],
+            "weaponClass": "dagger",
+            "weaponLengthM": 0.28
+          }
+        },
+        {
+          "acceptedWeaponClasses": [
+            "greataxe",
+            "battleaxe",
+            "2h_axe",
+            "greatsword_or_axe"
+          ],
+          "baseCombatSetId": "2h_greatsword",
+          "bodyPlans": [
+            "semi_humanoid"
+          ],
+          "bodyScaleProfileId": "orc",
+          "cadenceScale": 0.78,
+          "defaultStance": "orc_wide_cleave_guard",
+          "delivery": "physical",
+          "displayName": "Orc Brute Two-Handed Greataxe Wide Cleave",
+          "grip": "two_hand",
+          "layerId": "full_body_combat",
+          "phaseEvents": [
+            {
+              "channel": "full_body_combat",
+              "kind": "heavy_windup",
+              "payload": "orc_greataxe_coil",
+              "phase": "windup"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "blade_whoosh",
+              "payload": "orc_greataxe_arc",
+              "phase": "active"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "impact_marker",
+              "payload": "axe_blade_edge",
+              "phase": "release"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "recovery_settle",
+              "payload": "orc_wide_guard",
+              "phase": "recovery"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "action_interrupted",
+              "payload": "orc_cleave_stagger",
+              "phase": "interrupted"
+            }
+          ],
+          "phaseKeyframes": {
+            "active": {
+              "chest": [0.22, -0.5, -0.06],
+              "foot.L": [-0.2, 0, 0],
+              "foot.R": [-0.14, 0, 0],
+              "forearm.L": [-0.42, -0.08, 0],
+              "forearm.R": [-0.56, -0.14, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.22, -0.34, -0.32],
+              "head": [-0.08, 0.56, 0],
+              "neck": [-0.08, 0.48, 0],
+              "pelvis": [0.16, -0.44, 0],
+              "shin.L": [0.68, 0, 0],
+              "shin.R": [0.32, 0, 0],
+              "shoulder.L": [-0.12, -0.14, -0.08],
+              "shoulder.R": [-0.18, -0.26, -0.08],
+              "spine": [0.14, -0.34, -0.04],
+              "thigh.L": [-0.48, 0, -0.12],
+              "thigh.R": [0.24, 0, 0.1],
+              "upperArm.L": [-1.22, -0.4, -0.16],
+              "upperArm.R": [-1.2, -0.48, -0.3]
+            },
+            "cancel_window": {
+              "chest": [0.06, -0.04, 0],
+              "foot.L": [-0.06, 0, 0],
+              "foot.R": [-0.04, 0, 0],
+              "forearm.L": [-0.9, 0, 0],
+              "forearm.R": [-1, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0, 0.04, 0],
+              "neck": [0, 0.04, 0],
+              "pelvis": [0.04, -0.04, 0],
+              "shin.L": [0.16, 0, 0],
+              "shin.R": [0.1, 0, 0],
+              "shoulder.L": [0, 0, -0.04],
+              "shoulder.R": [-0.08, -0.16, -0.06],
+              "spine": [0.04, -0.02, 0],
+              "thigh.L": [-0.1, 0, -0.06],
+              "thigh.R": [0.04, 0, 0.06],
+              "upperArm.L": [-0.66, 0.16, 0.08],
+              "upperArm.R": [-0.74, -0.28, -0.26]
+            },
+            "interrupted": {
+              "chest": [-0.22, 0.24, 0.08],
+              "foot.L": [-0.12, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-1.16, 0, 0],
+              "forearm.R": [-1.22, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.1, 0, 0],
+              "head": [0.14, -0.2, -0.06],
+              "neck": [0.12, -0.16, -0.06],
+              "pelvis": [-0.1, 0.16, 0.04],
+              "shin.L": [0.32, 0, 0],
+              "shin.R": [0.22, 0, 0],
+              "shoulder.L": [0.08, 0.1, -0.12],
+              "shoulder.R": [-0.04, -0.12, -0.04],
+              "spine": [-0.14, 0.18, 0.06],
+              "thigh.L": [-0.2, 0, -0.08],
+              "thigh.R": [0.12, 0, 0.08],
+              "upperArm.L": [-0.58, 0.28, 0.06],
+              "upperArm.R": [-0.78, -0.22, -0.24]
+            },
+            "recovery": {
+              "chest": [0.12, -0.18, 0],
+              "foot.L": [-0.12, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-0.8, 0, 0],
+              "forearm.R": [-0.96, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.04, -0.1, -0.08],
+              "head": [-0.04, 0.18, 0],
+              "neck": [-0.04, 0.16, 0],
+              "pelvis": [0.1, -0.16, 0],
+              "shin.L": [0.36, 0, 0],
+              "shin.R": [0.2, 0, 0],
+              "shoulder.L": [-0.04, -0.04, -0.06],
+              "shoulder.R": [-0.08, -0.18, -0.06],
+              "spine": [0.08, -0.12, 0],
+              "thigh.L": [-0.24, 0, -0.08],
+              "thigh.R": [0.12, 0, 0.08],
+              "upperArm.L": [-0.72, -0.14, -0.14],
+              "upperArm.R": [-0.82, -0.32, -0.28]
+            },
+            "release": {
+              "chest": [0.24, -0.56, -0.06],
+              "foot.L": [-0.2, 0, 0],
+              "foot.R": [-0.14, 0, 0],
+              "forearm.L": [-0.58, 0, 0],
+              "forearm.R": [-0.7, -0.1, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.16, -0.4, -0.24],
+              "head": [-0.08, 0.6, 0],
+              "neck": [-0.08, 0.52, 0],
+              "pelvis": [0.18, -0.52, 0],
+              "shin.L": [0.7, 0, 0],
+              "shin.R": [0.34, 0, 0],
+              "shoulder.L": [-0.08, -0.18, -0.1],
+              "shoulder.R": [-0.12, -0.28, -0.08],
+              "spine": [0.16, -0.38, -0.04],
+              "thigh.L": [-0.5, 0, -0.12],
+              "thigh.R": [0.26, 0, 0.1],
+              "upperArm.L": [-0.8, -0.54, -0.22],
+              "upperArm.R": [-0.84, -0.62, -0.26]
+            },
+            "windup": {
+              "chest": [-0.08, 0.44, 0.06],
+              "foot.L": [-0.16, 0, 0],
+              "foot.R": [-0.12, 0, 0],
+              "forearm.L": [-1.08, 0.18, 0],
+              "forearm.R": [-1.22, 0.12, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.18, 0.2, 0.16],
+              "head": [0.04, -0.52, 0],
+              "neck": [0.04, -0.46, 0],
+              "pelvis": [0.08, 0.42, 0],
+              "shin.L": [0.46, 0, 0],
+              "shin.R": [0.28, 0, 0],
+              "shoulder.L": [-0.16, 0.24, 0.14],
+              "shoulder.R": [-0.18, -0.2, -0.06],
+              "spine": [-0.02, 0.3, 0.04],
+              "thigh.L": [-0.3, 0, -0.1],
+              "thigh.R": [0.18, 0, 0.12],
+              "upperArm.L": [-1.42, 0.58, 0.34],
+              "upperArm.R": [-1.56, -0.28, -0.34]
+            }
+          },
+          "raceId": "orc",
+          "setId": "orc_greataxe_cleave",
+          "techniques": [
+            "brutal_wide_cleave",
+            "diagonal_rend",
+            "follow_through_hew"
+          ],
+          "timingDefaultsMs": {
+            "activeMs": 230,
+            "cancelAfterMs": 740,
+            "recoveryMs": 370,
+            "windupMs": 390
+          },
+          "variantId": "orc_greataxe_cleave",
+          "weaponClass": "greataxe",
+          "weaponSidecar": {
+            "allowedTechniques": [
+              "brutal_wide_cleave",
+              "diagonal_rend",
+              "follow_through_hew"
+            ],
+            "gripMode": "two_hand",
+            "primaryGrip": "grip.R",
+            "secondaryGrip": "grip.secondary",
+            "secondaryGripOffsetLocalM": [-0.1, 0.18, -0.06],
+            "strikeMarkers": [
+              "axe_blade_edge",
+              "axe_horn"
+            ],
+            "tipOffsetLocalM": [0, 0, 1.46],
+            "weaponClass": "greataxe",
+            "weaponLengthM": 1.56
+          }
+        },
+        {
+          "acceptedWeaponClasses": [
+            "pickaxe",
+            "war_pick",
+            "miner_pick",
+            "axe_1h"
+          ],
+          "baseCombatSetId": "1h_axe",
+          "bodyPlans": [
+            "semi_humanoid"
+          ],
+          "bodyScaleProfileId": "goblin",
+          "cadenceScale": 1.15,
+          "defaultStance": "kobold_tunnel_crouch",
+          "delivery": "physical",
+          "displayName": "Kobold Miner Pickaxe Hook and Lunge Thrust",
+          "grip": "one_hand",
+          "layerId": "upper_combat_weapon",
+          "phaseEvents": [
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "combat_windup",
+              "payload": "kobold_pick_cock",
+              "phase": "windup"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "thrust_whoosh",
+              "payload": "kobold_pick_thrust",
+              "phase": "active"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "impact_marker",
+              "payload": "pick_spike_tip",
+              "phase": "release"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "recovery_settle",
+              "payload": "kobold_pick_withdraw",
+              "phase": "recovery"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "action_interrupted",
+              "payload": "kobold_pick_deflected",
+              "phase": "interrupted"
+            }
+          ],
+          "phaseKeyframes": {
+            "active": {
+              "chest": [0.36, -0.32, -0.06],
+              "foot.L": [-0.22, 0, 0],
+              "foot.R": [-0.12, 0, 0],
+              "forearm.L": [-0.84, 0, 0],
+              "forearm.R": [-0.22, -0.08, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.48, -0.08, -0.1],
+              "head": [-0.2, 0.28, 0.04],
+              "neck": [-0.22, 0.24, 0.04],
+              "shin.L": [0.64, 0, 0],
+              "shin.R": [0.26, 0, 0],
+              "shoulder.L": [0.1, 0.08, -0.14],
+              "shoulder.R": [-0.1, -0.22, 0.06],
+              "spine": [0.28, -0.2, -0.04],
+              "thigh.L": [-0.42, 0, -0.08],
+              "thigh.R": [0.2, 0, 0.06],
+              "upperArm.L": [0.34, -0.18, -0.4],
+              "upperArm.R": [-1.36, -0.24, 0.08]
+            },
+            "cancel_window": {
+              "chest": [0.1, -0.04, 0],
+              "foot.L": [-0.08, 0, 0],
+              "foot.R": [-0.06, 0, 0],
+              "forearm.L": [-0.44, 0, 0],
+              "forearm.R": [-0.68, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [-0.04, 0.02, 0],
+              "neck": [-0.04, 0.02, 0],
+              "shin.L": [0.2, 0, 0],
+              "shin.R": [0.1, 0, 0],
+              "shoulder.L": [0, 0, -0.02],
+              "shoulder.R": [0, 0, 0.04],
+              "spine": [0.08, -0.02, 0],
+              "thigh.L": [-0.12, 0, -0.02],
+              "thigh.R": [0.02, 0, 0.02],
+              "upperArm.L": [0.02, 0, -0.08],
+              "upperArm.R": [-0.42, 0, 0.1]
+            },
+            "interrupted": {
+              "chest": [-0.16, 0.2, 0.08],
+              "foot.L": [-0.1, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-0.98, 0, 0],
+              "forearm.R": [-1.26, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.12, 0, 0],
+              "head": [0.12, -0.12, -0.04],
+              "neck": [0.1, -0.1, -0.04],
+              "shin.L": [0.26, 0, 0],
+              "shin.R": [0.18, 0, 0],
+              "shoulder.L": [0.06, -0.08, -0.14],
+              "shoulder.R": [-0.06, 0.12, 0.22],
+              "spine": [-0.1, 0.14, 0.06],
+              "thigh.L": [-0.16, 0, -0.04],
+              "thigh.R": [0.08, 0, 0.04],
+              "upperArm.L": [-0.18, -0.14, -0.34],
+              "upperArm.R": [-0.94, 0.26, 0.44]
+            },
+            "recovery": {
+              "chest": [0.16, -0.12, 0],
+              "foot.L": [-0.12, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-0.64, 0, 0],
+              "forearm.R": [-0.88, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.1, 0, 0],
+              "head": [-0.08, 0.1, 0],
+              "neck": [-0.08, 0.08, 0],
+              "shin.L": [0.32, 0, 0],
+              "shin.R": [0.16, 0, 0],
+              "shoulder.L": [0.02, 0.02, -0.04],
+              "shoulder.R": [0, -0.04, 0.06],
+              "spine": [0.14, -0.08, 0],
+              "thigh.L": [-0.2, 0, -0.04],
+              "thigh.R": [0.06, 0, 0.04],
+              "upperArm.L": [0.08, -0.06, -0.18],
+              "upperArm.R": [-0.62, -0.12, 0.14]
+            },
+            "release": {
+              "chest": [0.3, -0.34, -0.05],
+              "foot.L": [-0.18, 0, 0],
+              "foot.R": [-0.1, 0, 0],
+              "forearm.L": [-0.9, 0, 0],
+              "forearm.R": [-0.46, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.34, -0.1, -0.08],
+              "head": [-0.14, 0.3, 0.02],
+              "neck": [-0.16, 0.26, 0.02],
+              "shin.L": [0.54, 0, 0],
+              "shin.R": [0.22, 0, 0],
+              "shoulder.L": [0.08, 0.08, -0.12],
+              "shoulder.R": [-0.04, -0.2, 0.02],
+              "spine": [0.24, -0.22, -0.04],
+              "thigh.L": [-0.36, 0, -0.06],
+              "thigh.R": [0.16, 0, 0.06],
+              "upperArm.L": [0.3, -0.16, -0.34],
+              "upperArm.R": [-0.94, -0.32, 0]
+            },
+            "windup": {
+              "chest": [0.18, 0.34, 0.06],
+              "foot.L": [-0.18, 0, 0],
+              "foot.R": [-0.1, 0, 0],
+              "forearm.L": [-1.04, 0, 0],
+              "forearm.R": [-1.34, 0, -0.1],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.34, 0, 0.1],
+              "head": [-0.1, -0.28, -0.02],
+              "neck": [-0.1, -0.24, -0.02],
+              "shin.L": [0.46, 0, 0],
+              "shin.R": [0.22, 0, 0],
+              "shoulder.L": [0.04, -0.1, -0.1],
+              "shoulder.R": [-0.22, 0.14, 0.2],
+              "spine": [0.14, 0.22, 0.02],
+              "thigh.L": [-0.28, 0, -0.06],
+              "thigh.R": [0.1, 0, 0.06],
+              "upperArm.L": [-0.46, -0.16, -0.34],
+              "upperArm.R": [-1.86, 0.24, 0.36]
+            }
+          },
+          "raceId": "kobold",
+          "setId": "kobold_pick_thrust",
+          "techniques": [
+            "pick_thrust",
+            "armor_puncture",
+            "downward_hook"
+          ],
+          "timingDefaultsMs": {
+            "activeMs": 140,
+            "cancelAfterMs": 390,
+            "recoveryMs": 210,
+            "windupMs": 180
+          },
+          "variantId": "kobold_pick_thrust",
+          "weaponClass": "pickaxe",
+          "weaponSidecar": {
+            "allowedTechniques": [
+              "pick_thrust",
+              "armor_puncture",
+              "downward_hook"
+            ],
+            "gripMode": "one_hand",
+            "primaryGrip": "grip.R",
+            "secondaryGrip": null,
+            "secondaryGripOffsetLocalM": [0, 0, 0],
+            "strikeMarkers": [
+              "pick_spike_tip"
+            ],
+            "tipOffsetLocalM": [0, 0, 0.58],
+            "weaponClass": "pickaxe",
+            "weaponLengthM": 0.62
+          }
+        },
+        {
+          "acceptedWeaponClasses": [
+            "spear",
+            "lance",
+            "boar_spear",
+            "pike"
+          ],
+          "baseCombatSetId": "polearm_spear",
+          "bodyPlans": [
+            "semi_humanoid"
+          ],
+          "bodyScaleProfileId": "stout",
+          "cadenceScale": 0.96,
+          "defaultStance": "boarfolk_tusk_lance",
+          "delivery": "physical",
+          "displayName": "Boarfolk Braced Two-Handed Spear Charge",
+          "grip": "two_hand",
+          "layerId": "full_body_combat",
+          "phaseEvents": [
+            {
+              "channel": "full_body_combat",
+              "kind": "combat_windup",
+              "payload": "boarfolk_spear_brace",
+              "phase": "windup"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "thrust_whoosh",
+              "payload": "boarfolk_spear_charge",
+              "phase": "active"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "impact_marker",
+              "payload": "spear_tip",
+              "phase": "release"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "recovery_settle",
+              "payload": "boarfolk_spear_retract",
+              "phase": "recovery"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "action_interrupted",
+              "payload": "boarfolk_charge_checked",
+              "phase": "interrupted"
+            }
+          ],
+          "phaseKeyframes": {
+            "active": {
+              "chest": [0.28, -0.2, 0],
+              "foot.L": [-0.22, 0, 0],
+              "foot.R": [-0.16, 0, 0],
+              "forearm.L": [-0.68, 0.16, 0],
+              "forearm.R": [-0.3, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.38, 0, 0],
+              "head": [-0.14, 0.18, 0],
+              "neck": [-0.16, 0.16, 0],
+              "pelvis": [0.2, -0.14, 0],
+              "shin.L": [0.74, 0, 0],
+              "shin.R": [0.34, 0, 0],
+              "shoulder.L": [-0.14, 0.08, -0.06],
+              "shoulder.R": [-0.18, -0.24, -0.08],
+              "spine": [0.22, -0.12, 0],
+              "thigh.L": [-0.52, 0, -0.1],
+              "thigh.R": [0.28, 0, 0.08],
+              "upperArm.L": [-1.24, 0.24, 0.1],
+              "upperArm.R": [-1.34, -0.32, -0.26]
+            },
+            "cancel_window": {
+              "chest": [0.06, 0.1, 0],
+              "foot.L": [-0.08, 0, 0],
+              "foot.R": [-0.06, 0, 0],
+              "forearm.L": [-0.74, 0.08, 0],
+              "forearm.R": [-1.18, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.14, 0, 0],
+              "head": [-0.02, -0.08, 0],
+              "neck": [-0.02, -0.06, 0],
+              "pelvis": [0.04, 0.02, 0],
+              "shin.L": [0.18, 0, 0],
+              "shin.R": [0.1, 0, 0],
+              "shoulder.L": [-0.02, -0.02, -0.04],
+              "shoulder.R": [-0.04, -0.14, -0.04],
+              "spine": [0.04, 0.06, 0],
+              "thigh.L": [-0.1, 0, -0.04],
+              "thigh.R": [0.04, 0, 0.04],
+              "upperArm.L": [-0.74, 0.18, 0.06],
+              "upperArm.R": [-0.44, -0.22, -0.2]
+            },
+            "interrupted": {
+              "chest": [-0.18, 0.26, 0.06],
+              "foot.L": [-0.1, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-1.04, 0, 0],
+              "forearm.R": [-1.28, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0.12, -0.22, -0.04],
+              "neck": [0.1, -0.18, -0.04],
+              "pelvis": [-0.1, 0.14, 0.04],
+              "shin.L": [0.28, 0, 0],
+              "shin.R": [0.2, 0, 0],
+              "shoulder.L": [0.04, -0.1, -0.12],
+              "shoulder.R": [-0.02, -0.1, -0.06],
+              "spine": [-0.12, 0.2, 0.04],
+              "thigh.L": [-0.18, 0, -0.06],
+              "thigh.R": [0.12, 0, 0.06],
+              "upperArm.L": [-0.76, 0.18, -0.1],
+              "upperArm.R": [-0.54, -0.18, -0.2]
+            },
+            "recovery": {
+              "chest": [0.12, 0.16, 0],
+              "foot.L": [-0.12, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-0.76, 0.12, 0],
+              "forearm.R": [-1.2, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.16, 0, 0],
+              "head": [-0.04, -0.14, 0],
+              "neck": [-0.04, -0.12, 0],
+              "pelvis": [0.08, 0.04, 0],
+              "shin.L": [0.34, 0, 0],
+              "shin.R": [0.18, 0, 0],
+              "shoulder.L": [-0.04, -0.04, -0.06],
+              "shoulder.R": [-0.04, -0.14, -0.06],
+              "spine": [0.08, 0.1, 0],
+              "thigh.L": [-0.22, 0, -0.06],
+              "thigh.R": [0.1, 0, 0.06],
+              "upperArm.L": [-0.86, 0.22, 0.1],
+              "upperArm.R": [-0.5, -0.24, -0.22]
+            },
+            "release": {
+              "chest": [0.22, 0.08, 0],
+              "foot.L": [-0.18, 0, 0],
+              "foot.R": [-0.14, 0, 0],
+              "forearm.L": [-0.68, 0.16, 0],
+              "forearm.R": [-1.06, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.24, 0, 0],
+              "head": [-0.1, -0.08, 0],
+              "neck": [-0.12, -0.06, 0],
+              "pelvis": [0.16, -0.06, 0],
+              "shin.L": [0.6, 0, 0],
+              "shin.R": [0.28, 0, 0],
+              "shoulder.L": [-0.08, -0.04, -0.06],
+              "shoulder.R": [-0.08, -0.18, -0.06],
+              "spine": [0.18, 0.04, 0],
+              "thigh.L": [-0.42, 0, -0.08],
+              "thigh.R": [0.22, 0, 0.08],
+              "upperArm.L": [-1.12, 0.26, 0.12],
+              "upperArm.R": [-0.72, -0.26, -0.22]
+            },
+            "windup": {
+              "chest": [0.18, 0.36, 0.02],
+              "foot.L": [-0.16, 0, 0],
+              "foot.R": [-0.12, 0, 0],
+              "forearm.L": [-0.66, 0.24, 0],
+              "forearm.R": [-1.64, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.24, 0, 0],
+              "head": [-0.06, -0.3, 0],
+              "neck": [-0.08, -0.26, 0],
+              "pelvis": [0.1, 0.22, 0],
+              "shin.L": [0.44, 0, 0],
+              "shin.R": [0.26, 0, 0],
+              "shoulder.L": [-0.12, -0.16, -0.08],
+              "shoulder.R": [0.04, -0.1, -0.06],
+              "spine": [0.12, 0.2, 0],
+              "thigh.L": [-0.28, 0, -0.08],
+              "thigh.R": [0.18, 0, 0.08],
+              "upperArm.L": [-1.14, 0.36, 0.16],
+              "upperArm.R": [0.22, -0.24, -0.22]
+            }
+          },
+          "raceId": "boarfolk",
+          "setId": "boarfolk_spear_charge",
+          "techniques": [
+            "charging_spear_impale",
+            "braced_lunge",
+            "tusk_follow_drive"
+          ],
+          "timingDefaultsMs": {
+            "activeMs": 180,
+            "cancelAfterMs": 520,
+            "recoveryMs": 280,
+            "windupMs": 260
+          },
+          "variantId": "boarfolk_spear_charge",
+          "weaponClass": "spear",
+          "weaponSidecar": {
+            "allowedTechniques": [
+              "charging_spear_impale",
+              "braced_lunge",
+              "tusk_follow_drive"
+            ],
+            "gripMode": "two_hand",
+            "primaryGrip": "grip.R",
+            "secondaryGrip": "grip.secondary",
+            "secondaryGripOffsetLocalM": [-0.18, -0.22, 0.05],
+            "strikeMarkers": [
+              "spear_tip",
+              "spear_wings"
+            ],
+            "tipOffsetLocalM": [0, -1.78, 0],
+            "weaponClass": "spear",
+            "weaponLengthM": 2.08
+          }
+        },
+        {
+          "acceptedWeaponClasses": [
+            "halberd",
+            "polearm",
+            "glaive",
+            "bardiche",
+            "scythe"
+          ],
+          "baseCombatSetId": "polearm_spear",
+          "bodyPlans": [
+            "semi_humanoid"
+          ],
+          "bodyScaleProfileId": "skeleton",
+          "cadenceScale": 0.92,
+          "defaultStance": "undead_halberd_march",
+          "delivery": "physical",
+          "displayName": "Skeleton Rigid Two-Handed Halberd Sweep",
+          "grip": "two_hand",
+          "layerId": "upper_combat_weapon",
+          "phaseEvents": [
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "combat_windup",
+              "payload": "skeleton_halberd_windup",
+              "phase": "windup"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "blade_whoosh",
+              "payload": "skeleton_halberd_sweep",
+              "phase": "active"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "impact_marker",
+              "payload": "halberd_axe_edge",
+              "phase": "release"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "recovery_settle",
+              "payload": "skeleton_halberd_guard",
+              "phase": "recovery"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "action_interrupted",
+              "payload": "skeleton_bone_rattle_halt",
+              "phase": "interrupted"
+            }
+          ],
+          "phaseKeyframes": {
+            "active": {
+              "chest": [0.06, -0.46, 0],
+              "forearm.L": [-0.52, 0.08, 0],
+              "forearm.R": [-0.46, -0.1, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.16, -0.24, -0.14],
+              "head": [0, 0.36, 0],
+              "neck": [0, 0.3, 0],
+              "shoulder.L": [-0.1, -0.12, -0.06],
+              "shoulder.R": [-0.1, -0.26, -0.04],
+              "spine": [0.06, -0.3, 0],
+              "upperArm.L": [-1.18, -0.3, -0.12],
+              "upperArm.R": [-1.18, -0.46, -0.18]
+            },
+            "cancel_window": {
+              "chest": [0.02, -0.06, 0],
+              "forearm.L": [-0.88, 0, 0],
+              "forearm.R": [-1.06, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0, 0.04, 0],
+              "neck": [0, 0.04, 0],
+              "shoulder.L": [-0.02, 0, -0.02],
+              "shoulder.R": [-0.04, -0.14, -0.02],
+              "spine": [0.02, -0.04, 0],
+              "upperArm.L": [-0.66, 0.12, 0.04],
+              "upperArm.R": [-0.6, -0.2, -0.16]
+            },
+            "interrupted": {
+              "chest": [-0.12, 0.24, 0.04],
+              "forearm.L": [-1.18, 0, 0],
+              "forearm.R": [-1.24, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0.08, -0.18, -0.02],
+              "neck": [0.06, -0.16, -0.02],
+              "shoulder.L": [0.04, 0.06, -0.08],
+              "shoulder.R": [-0.02, -0.1, -0.04],
+              "spine": [-0.08, 0.16, 0.02],
+              "upperArm.L": [-0.56, 0.2, 0.02],
+              "upperArm.R": [-0.64, -0.18, -0.16]
+            },
+            "recovery": {
+              "chest": [0.04, -0.18, 0],
+              "forearm.L": [-0.86, 0.08, 0],
+              "forearm.R": [-1.04, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0, 0.14, 0],
+              "neck": [0, 0.12, 0],
+              "shoulder.L": [-0.02, -0.02, -0.04],
+              "shoulder.R": [-0.04, -0.16, -0.02],
+              "spine": [0.04, -0.12, 0],
+              "upperArm.L": [-0.74, 0.06, -0.06],
+              "upperArm.R": [-0.68, -0.24, -0.16]
+            },
+            "release": {
+              "chest": [0.06, -0.52, 0],
+              "forearm.L": [-0.68, 0, 0],
+              "forearm.R": [-0.64, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.12, -0.28, -0.1],
+              "head": [0, 0.4, 0],
+              "neck": [0, 0.34, 0],
+              "shoulder.L": [-0.06, -0.14, -0.06],
+              "shoulder.R": [-0.06, -0.28, -0.04],
+              "spine": [0.06, -0.36, 0],
+              "upperArm.L": [-0.94, -0.4, -0.16],
+              "upperArm.R": [-0.88, -0.54, -0.16]
+            },
+            "windup": {
+              "chest": [0.02, 0.42, 0],
+              "forearm.L": [-0.92, 0.2, 0],
+              "forearm.R": [-1.26, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.18, 0.12, 0],
+              "head": [0, -0.34, 0],
+              "neck": [0, -0.28, 0],
+              "shoulder.L": [-0.08, 0.18, 0.06],
+              "shoulder.R": [-0.06, -0.14, -0.02],
+              "spine": [0.02, 0.28, 0],
+              "upperArm.L": [-0.96, 0.42, 0.16],
+              "upperArm.R": [-0.94, -0.24, -0.16]
+            }
+          },
+          "raceId": "skeleton",
+          "setId": "skeleton_halberd_sweep",
+          "techniques": [
+            "rigid_halberd_sweep",
+            "pike_check",
+            "overhead_chop"
+          ],
+          "timingDefaultsMs": {
+            "activeMs": 200,
+            "cancelAfterMs": 580,
+            "recoveryMs": 310,
+            "windupMs": 290
+          },
+          "variantId": "skeleton_halberd_sweep",
+          "weaponClass": "halberd",
+          "weaponSidecar": {
+            "allowedTechniques": [
+              "rigid_halberd_sweep",
+              "pike_check",
+              "overhead_chop"
+            ],
+            "gripMode": "two_hand",
+            "primaryGrip": "grip.R",
+            "secondaryGrip": "grip.secondary",
+            "secondaryGripOffsetLocalM": [-0.16, -0.24, 0.04],
+            "strikeMarkers": [
+              "halberd_axe_edge",
+              "halberd_spike"
+            ],
+            "tipOffsetLocalM": [0, -1.82, 0.14],
+            "weaponClass": "halberd",
+            "weaponLengthM": 2.15
+          }
+        },
+        {
+          "acceptedWeaponClasses": [
+            "crossbow",
+            "hand_crossbow",
+            "heavy_crossbow",
+            "arbalest"
+          ],
+          "baseCombatSetId": "bow_ranged",
+          "bodyPlans": [
+            "humanoid",
+            "semi_humanoid"
+          ],
+          "bodyScaleProfileId": "standard",
+          "cadenceScale": 1.12,
+          "defaultStance": "drow_crossbow_cant",
+          "delivery": "physical",
+          "displayName": "Drow Tactical Crossbow Snap-Aim and Loose",
+          "grip": "bow",
+          "layerId": "upper_combat_weapon",
+          "phaseEvents": [
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "combat_windup",
+              "payload": "drow_crossbow_raise",
+              "phase": "windup"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "bow_anchor_aim",
+              "payload": "drow_sight_lock",
+              "phase": "active"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "release_projectile",
+              "payload": "crossbow_bolt_loose",
+              "phase": "release"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "recovery_settle",
+              "payload": "drow_crossbow_span",
+              "phase": "recovery"
+            },
+            {
+              "channel": "upper_combat_weapon",
+              "kind": "action_interrupted",
+              "payload": "crossbow_snap_broken",
+              "phase": "interrupted"
+            }
+          ],
+          "phaseKeyframes": {
+            "active": {
+              "chest": [0.06, 0.3, 0.02],
+              "forearm.L": [-0.38, 0.16, 0],
+              "forearm.R": [-1.42, -0.18, 0],
+              "hand.L": [0.04, 0.08, 0],
+              "hand.R": [0.04, -0.12, 0.08],
+              "head": [-0.04, -0.26, -0.08],
+              "neck": [-0.04, -0.2, 0],
+              "shoulder.L": [-0.12, -0.12, -0.06],
+              "shoulder.R": [-0.1, 0.12, 0.12],
+              "spine": [0.04, 0.16, 0],
+              "upperArm.L": [-1.42, -0.3, -0.04],
+              "upperArm.R": [-1.3, 0.26, 0.36]
+            },
+            "cancel_window": {
+              "chest": [0.02, 0.04, 0],
+              "forearm.L": [-0.46, 0, 0],
+              "forearm.R": [-0.82, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0, -0.04, 0],
+              "neck": [0, -0.02, 0],
+              "shoulder.L": [-0.02, -0.02, -0.02],
+              "shoulder.R": [0, 0.02, 0.02],
+              "spine": [0, 0.02, 0],
+              "upperArm.L": [-0.58, -0.08, -0.02],
+              "upperArm.R": [-0.54, 0.08, 0.1]
+            },
+            "interrupted": {
+              "chest": [-0.16, 0.22, 0.06],
+              "forearm.L": [-0.78, 0, 0],
+              "forearm.R": [-1.22, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0.1, -0.16, -0.04],
+              "neck": [0.08, -0.14, -0.04],
+              "shoulder.L": [0.04, -0.06, -0.12],
+              "shoulder.R": [0.08, 0.1, 0.16],
+              "spine": [-0.1, 0.14, 0.04],
+              "upperArm.L": [-0.66, -0.12, -0.22],
+              "upperArm.R": [-0.48, 0.2, 0.36]
+            },
+            "recovery": {
+              "chest": [0.08, 0.12, 0],
+              "forearm.L": [-0.62, 0.08, 0],
+              "forearm.R": [-1.18, -0.08, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [-0.02, -0.1, 0],
+              "neck": [-0.04, -0.08, 0],
+              "shoulder.L": [-0.06, -0.06, -0.04],
+              "shoulder.R": [-0.04, 0.06, 0.06],
+              "spine": [0.04, 0.06, 0],
+              "upperArm.L": [-0.94, -0.16, -0.04],
+              "upperArm.R": [-0.88, 0.16, 0.2]
+            },
+            "release": {
+              "chest": [-0.08, 0.26, 0.02],
+              "forearm.L": [-0.44, 0.14, 0],
+              "forearm.R": [-1.48, -0.18, 0],
+              "hand.L": [-0.1, 0.06, 0],
+              "hand.R": [-0.12, -0.12, 0.08],
+              "head": [0.04, -0.24, -0.04],
+              "neck": [0.04, -0.18, 0],
+              "shoulder.L": [-0.08, -0.1, -0.08],
+              "shoulder.R": [-0.04, 0.14, 0.12],
+              "spine": [-0.06, 0.14, 0],
+              "upperArm.L": [-1.34, -0.26, -0.08],
+              "upperArm.R": [-1.18, 0.28, 0.38]
+            },
+            "windup": {
+              "chest": [0.06, 0.28, 0.02],
+              "forearm.L": [-0.46, 0.14, 0],
+              "forearm.R": [-1.36, -0.16, 0],
+              "hand.L": [0.04, 0.08, 0],
+              "hand.R": [0.06, -0.1, 0.08],
+              "head": [-0.04, -0.24, -0.06],
+              "neck": [-0.04, -0.18, 0],
+              "shoulder.L": [-0.12, -0.1, -0.06],
+              "shoulder.R": [-0.08, 0.1, 0.1],
+              "spine": [0.04, 0.14, 0],
+              "upperArm.L": [-1.38, -0.28, -0.06],
+              "upperArm.R": [-1.24, 0.24, 0.34]
+            }
+          },
+          "raceId": "drow",
+          "setId": "drow_crossbow_snap",
+          "techniques": [
+            "snap_aim_loose",
+            "bolt_recoil_settle",
+            "quick_span"
+          ],
+          "timingDefaultsMs": {
+            "activeMs": 120,
+            "cancelAfterMs": 420,
+            "recoveryMs": 240,
+            "windupMs": 210
+          },
+          "variantId": "drow_crossbow_snap",
+          "weaponClass": "crossbow",
+          "weaponSidecar": {
+            "allowedTechniques": [
+              "snap_aim_loose",
+              "bolt_recoil_settle",
+              "quick_span"
+            ],
+            "castOrigin": "bolt_rail_tip",
+            "gripMode": "two_hand",
+            "primaryGrip": "grip.R",
+            "secondaryGrip": "grip.L",
+            "secondaryGripOffsetLocalM": [0, 0.24, 0.14],
+            "strikeMarkers": [
+              "bolt_rail_tip"
+            ],
+            "tipOffsetLocalM": [0, 0, 0.68],
+            "weaponClass": "crossbow",
+            "weaponLengthM": 0.72
+          }
+        },
+        {
+          "acceptedWeaponClasses": [
+            "greatclub",
+            "club_2h",
+            "warhammer",
+            "maul",
+            "log_club"
+          ],
+          "baseCombatSetId": "2h_hammer",
+          "bodyPlans": [
+            "semi_humanoid"
+          ],
+          "bodyScaleProfileId": "orc",
+          "cadenceScale": 0.65,
+          "defaultStance": "troll_hunched_club_hoist",
+          "delivery": "physical",
+          "displayName": "Troll Colossal Two-Handed Greatclub Overhead Crush",
+          "grip": "two_hand",
+          "layerId": "full_body_combat",
+          "phaseEvents": [
+            {
+              "channel": "full_body_combat",
+              "kind": "heavy_windup",
+              "payload": "troll_greatclub_hoist",
+              "phase": "windup"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "impact_marker",
+              "payload": "troll_club_ground_crush",
+              "phase": "active"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "ground_shockwave",
+              "payload": "troll_crater_dust",
+              "phase": "release"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "recovery_settle",
+              "payload": "troll_club_heave",
+              "phase": "recovery"
+            },
+            {
+              "channel": "full_body_combat",
+              "kind": "action_interrupted",
+              "payload": "troll_club_aborted",
+              "phase": "interrupted"
+            }
+          ],
+          "phaseKeyframes": {
+            "active": {
+              "chest": [0.46, -0.08, 0],
+              "foot.L": [-0.22, 0, 0],
+              "foot.R": [-0.22, 0, 0],
+              "forearm.L": [-0.48, 0, 0],
+              "forearm.R": [-0.44, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.44, 0, 0],
+              "head": [-0.24, 0.06, 0],
+              "neck": [-0.26, 0.06, 0],
+              "pelvis": [0.24, -0.06, 0],
+              "shin.L": [0.76, 0, 0],
+              "shin.R": [0.68, 0, 0],
+              "shoulder.L": [0.08, 0.22, 0.08],
+              "shoulder.R": [0.08, -0.22, -0.08],
+              "spine": [0.3, -0.06, 0],
+              "thigh.L": [-0.54, 0, -0.1],
+              "thigh.R": [-0.46, 0, 0.1],
+              "upperArm.L": [-0.84, 0.26, 0.26],
+              "upperArm.R": [-0.88, -0.28, -0.28]
+            },
+            "cancel_window": {
+              "chest": [0.08, 0, 0],
+              "foot.L": [-0.06, 0, 0],
+              "foot.R": [-0.06, 0, 0],
+              "forearm.L": [-0.98, 0, 0],
+              "forearm.R": [-0.96, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [-0.04, 0, 0],
+              "neck": [-0.04, 0, 0],
+              "pelvis": [0.04, 0, 0],
+              "shin.L": [0.16, 0, 0],
+              "shin.R": [0.14, 0, 0],
+              "shoulder.L": [-0.06, 0.16, 0.06],
+              "shoulder.R": [-0.06, -0.16, -0.06],
+              "spine": [0.06, 0, 0],
+              "thigh.L": [-0.1, 0, -0.04],
+              "thigh.R": [-0.08, 0, 0.04],
+              "upperArm.L": [-0.72, 0.2, 0.22],
+              "upperArm.R": [-0.76, -0.22, -0.24]
+            },
+            "interrupted": {
+              "chest": [-0.28, 0.14, 0.06],
+              "foot.L": [-0.1, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-1.38, 0, 0],
+              "forearm.R": [-1.36, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0, 0, 0],
+              "head": [0.18, -0.08, -0.04],
+              "neck": [0.16, -0.08, -0.04],
+              "pelvis": [-0.12, 0.1, 0.04],
+              "shin.L": [0.28, 0, 0],
+              "shin.R": [0.22, 0, 0],
+              "shoulder.L": [-0.12, 0.12, 0.06],
+              "shoulder.R": [-0.12, -0.12, -0.06],
+              "spine": [-0.18, 0.1, 0.04],
+              "thigh.L": [-0.18, 0, -0.06],
+              "thigh.R": [-0.14, 0, 0.06],
+              "upperArm.L": [-1.22, 0.16, 0.2],
+              "upperArm.R": [-1.28, -0.18, -0.22]
+            },
+            "recovery": {
+              "chest": [0.18, 0, 0],
+              "foot.L": [-0.12, 0, 0],
+              "foot.R": [-0.1, 0, 0],
+              "forearm.L": [-0.94, 0, 0],
+              "forearm.R": [-0.92, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.08, 0, 0],
+              "head": [-0.08, 0, 0],
+              "neck": [-0.08, 0, 0],
+              "pelvis": [0.1, 0, 0],
+              "shin.L": [0.36, 0, 0],
+              "shin.R": [0.3, 0, 0],
+              "shoulder.L": [-0.04, 0.18, 0.06],
+              "shoulder.R": [-0.04, -0.18, -0.06],
+              "spine": [0.12, 0, 0],
+              "thigh.L": [-0.24, 0, -0.06],
+              "thigh.R": [-0.2, 0, 0.06],
+              "upperArm.L": [-0.8, 0.22, 0.24],
+              "upperArm.R": [-0.84, -0.22, -0.26]
+            },
+            "release": {
+              "chest": [0.36, -0.04, 0],
+              "foot.L": [-0.22, 0, 0],
+              "foot.R": [-0.2, 0, 0],
+              "forearm.L": [-0.66, 0, 0],
+              "forearm.R": [-0.62, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [0.28, 0, 0],
+              "head": [-0.18, 0.02, 0],
+              "neck": [-0.2, 0.02, 0],
+              "pelvis": [0.18, -0.04, 0],
+              "shin.L": [0.68, 0, 0],
+              "shin.R": [0.6, 0, 0],
+              "shoulder.L": [0.04, 0.2, 0.08],
+              "shoulder.R": [0.04, -0.2, -0.08],
+              "spine": [0.24, -0.02, 0],
+              "thigh.L": [-0.46, 0, -0.1],
+              "thigh.R": [-0.4, 0, 0.1],
+              "upperArm.L": [-0.94, 0.24, 0.24],
+              "upperArm.R": [-0.98, -0.24, -0.26]
+            },
+            "windup": {
+              "chest": [-0.24, 0.1, 0],
+              "foot.L": [-0.1, 0, 0],
+              "foot.R": [-0.08, 0, 0],
+              "forearm.L": [-1.24, 0, 0],
+              "forearm.R": [-1.28, 0, 0],
+              "hand.L": [0, 0, 0],
+              "hand.R": [-0.26, 0, 0],
+              "head": [0.16, -0.08, 0],
+              "neck": [0.14, -0.08, 0],
+              "pelvis": [-0.08, 0.08, 0],
+              "shin.L": [0.28, 0, 0],
+              "shin.R": [0.22, 0, 0],
+              "shoulder.L": [-0.3, 0.16, 0.08],
+              "shoulder.R": [-0.3, -0.16, -0.08],
+              "spine": [-0.14, 0.06, 0],
+              "thigh.L": [-0.18, 0, -0.08],
+              "thigh.R": [-0.14, 0, 0.08],
+              "upperArm.L": [-2.34, 0.18, 0.24],
+              "upperArm.R": [-2.4, -0.2, -0.26]
+            }
+          },
+          "raceId": "troll",
+          "setId": "troll_greatclub_overhead",
+          "techniques": [
+            "greatclub_overhead_crush",
+            "crater_slam",
+            "heavy_follow_drag"
+          ],
+          "timingDefaultsMs": {
+            "activeMs": 220,
+            "cancelAfterMs": 920,
+            "recoveryMs": 460,
+            "windupMs": 520
+          },
+          "variantId": "troll_greatclub_overhead",
+          "weaponClass": "greatclub",
+          "weaponSidecar": {
+            "allowedTechniques": [
+              "greatclub_overhead_crush",
+              "crater_slam",
+              "heavy_follow_drag"
+            ],
+            "gripMode": "two_hand",
+            "primaryGrip": "grip.R",
+            "secondaryGrip": "grip.secondary",
+            "secondaryGripOffsetLocalM": [-0.14, 0.22, -0.06],
+            "strikeMarkers": [
+              "club_crown",
+              "shockwave_origin"
+            ],
+            "tipOffsetLocalM": [0, 0, 1.54],
+            "weaponClass": "greatclub",
+            "weaponLengthM": 1.68
+          }
+        }
+      ],
       "schemaVersion": 2,
       "timelinePhases": [
         "windup",
@@ -18980,7 +21776,7 @@
       "goblin": "humanoid",
       "horse_cattle_swine": "ruminant",
       "humanoid": "humanoid",
-      "lizardfolk_reptile": "winged_drake",
+      "lizardfolk_reptile": "humanoid",
       "megafauna_proboscidean": "swine_bear",
       "mustelid_otter": "canid_felid",
       "ogre_troll": "humanoid",
@@ -19012,7 +21808,32 @@
     "speciesTopologyOverrides": {
       "bear": "swine_bear",
       "boar": "swine_bear",
+      "boarfolk": "humanoid",
       "bull": "ruminant",
+      "c3_sk_fauna_steppe_wild_mustang": "equine",
+      "c5_pet_perch_crested_parakeet": "avian",
+      "c6_mhe_greywing_stonebeast": "winged_drake",
+      "c6_mhe_sandstone_boa": "serpentine",
+      "c7_face_catfolk": "humanoid",
+      "c7_face_clifferry_folk": "humanoid",
+      "c7_face_dragonborn": "humanoid",
+      "c7_face_drow": "humanoid",
+      "c7_face_duergar": "humanoid",
+      "c7_face_dwarf": "humanoid",
+      "c7_face_elf": "humanoid",
+      "c7_face_gnome": "humanoid",
+      "c7_face_half_elf": "humanoid",
+      "c7_face_half_orc": "humanoid",
+      "c7_face_halfling": "humanoid",
+      "c7_face_human": "humanoid",
+      "c7_face_lampborn": "humanoid",
+      "c7_face_ridgeborn": "humanoid",
+      "c7_face_saltcave_gnome": "humanoid",
+      "c7_face_tiefling": "humanoid",
+      "c7_face_woodland_giant": "humanoid",
+      "c9_pet_blackhorn_plate_rhino": "swine_bear",
+      "c9_pet_copperplate_gear_steed": "equine",
+      "c9_pet_silvermane_plate_steed": "equine",
       "camel": "ruminant",
       "cat": "canid_felid",
       "cattle": "ruminant",
@@ -19021,6 +21842,8 @@
       "deer": "ruminant",
       "dog": "canid_felid",
       "donkey": "equine",
+      "dragonborn": "humanoid",
+      "dragonkin": "humanoid",
       "duck": "avian",
       "eagle": "avian",
       "elk": "ruminant",
@@ -19028,8 +21851,10 @@
       "goat": "ruminant",
       "goose": "avian",
       "hawk": "avian",
+      "hog": "swine_bear",
       "horse": "equine",
       "leopard": "canid_felid",
+      "lizardfolk": "humanoid",
       "mule": "equine",
       "mustang": "equine",
       "owl": "avian",
@@ -19040,7 +21865,9 @@
       "sheep": "ruminant",
       "stag": "ruminant",
       "swine": "swine_bear",
+      "tusker": "swine_bear",
       "warhorse": "equine",
+      "warthog": "swine_bear",
       "wolf": "canid_felid",
       "yak": "ruminant"
     },
@@ -20002,7 +22829,8 @@
           "ogre_troll",
           "skeleton_undead",
           "construct_golem",
-          "botanical_treant_mandrake"
+          "botanical_treant_mandrake",
+          "lizardfolk_reptile"
         ],
         "limbs": [
           {
@@ -20518,8 +23346,7 @@
           "draconic_winged_apex"
         ],
         "legacyCladeIds": [
-          "dragon",
-          "lizardfolk_reptile"
+          "dragon"
         ],
         "limbs": [
           {
@@ -23282,16 +26109,16 @@
     "canonicalRoot": "data/motion_library",
     "inputs": {
       "archetypes_10.json": "081eabb3573a1b6b0e878ad4bbe8444fedd9bb52e68ccc8028926a018afb202f",
-      "clade_dignity_matrix_26.json": "700fa38c74dfbe751415d64a45899170343b58dfce1270993d01927bf3b6ca18",
+      "clade_dignity_matrix_26.json": "f75600f2d782e473592a58748afb4bcd269d594fac7975e871d4763a43458b2f",
       "motion_templates_72.json": "d57673ce238eb2aed4d1ff95e55ce8dc720312d747e94b6e2d4da8e3a613e9b5",
       "rom_constraints.json": "300fbde5c14a0e0559864d807039fb793adab62dfbb8b3ab524288e0b3a9a303",
-      "v2/activity_mapping.json": "cb0f00d56b96551fdca7b133a71aa48708c9a18446ccaa3fe52c5504b74a41b2",
-      "v2/combat_sets.json": "46121e631acf84cf91978345b1b5654c0a0578ff6cbb6a4fb57dbc1a56d3eec5",
+      "v2/activity_mapping.json": "eddb77bf63f7334f98cdf0ffd73fa832f08e49322ee96f44c3ee722497c9ac13",
+      "v2/combat_sets.json": "3c9a8ef723c3e2821e44f291370aca597c89ccf7f63b5576f1874febaa2868ca",
       "v2/gait_profiles.json": "8e6de57ba49ee8cef4234899c83703ab7d3f40d3712182e10908a18236baf4d2",
       "v2/joint_aliases.json": "2a8e5a75d4aa65856698df0fccc2cb7bf43af2185a1b83962e169aa43b3c2eb9",
       "v2/layer_masks.json": "e234d6a3b3ac06d9ddc926d4566f02d513767066cb5f479a1874e5228025d741",
       "v2/posture_profiles.json": "b845ba1d80be5f4f11a9a42c5afb208e15af4173bf353dd43c0838b3e46032eb",
-      "v2/rig_topologies.json": "5bc623777f9d8220a74f7a5099b9b83e7b1a358bddb56c3c6c87222843733748",
+      "v2/rig_topologies.json": "0f47c00787a416a674d437b565b619353119b760c0b1420bd6c8b519673dda7a",
       "v2/species_profiles.json": "810872b401b2f39c2847c3b44edbd357b8cd1d43e3b871ddff1e97e476aed42c"
     },
     "optionalV2ExtensionsLoaded": [
@@ -23301,12 +26128,1378 @@
       "v2/species_profiles.json"
     ]
   },
-  "templates": [
+  "speciesActionClips": [
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "arachnid"
+      ],
+      "archetypes": [
+        "biped",
+        "crustacean_arachnid"
+      ],
+      "category": "social_tactical",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "antfolk_mandible_rally",
+      "displayName": "Antfolk Mandible Rally",
+      "durationMs": 1250,
+      "fallback": "signal",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "antfolk",
+        "insectoid",
+        "mantis"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "social_tactical",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "bandit_whistle_signal",
+      "displayName": "Bandit Whistle Signal",
+      "durationMs": 1450,
+      "fallback": "signal",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "bandit",
+        "raider",
+        "goblin",
+        "orc"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "avian_winged"
+      ],
+      "category": "perception_combat",
+      "channels": [
+        "torso",
+        "wings",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs"
+      ],
+      "clipId": "bat_echo_screech",
+      "displayName": "Bat Echo Screech",
+      "durationMs": 1200,
+      "fallback": "roar",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "bat",
+        "giant_bat",
+        "cave_bat"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "perception"
+    },
+    {
+      "allowedTopologies": [
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "avian_winged"
+      ],
+      "category": "aerial_combat",
+      "channels": [
+        "torso",
+        "wings",
+        "head",
+        "neck",
+        "jaw",
+        "legs",
+        "tail"
+      ],
+      "clipId": "bat_swoop_dive",
+      "displayName": "Bat Swoop Dive",
+      "durationMs": 1300,
+      "fallback": "fly_flap",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "bat",
+        "giant_bat",
+        "raptor",
+        "wyvern"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
     {
       "allowedTopologies": [
         "equine",
         "ruminant",
+        "canid_felid",
+        "swine_bear",
+        "humanoid"
+      ],
+      "archetypes": [
+        "quadruped",
+        "biped"
+      ],
+      "category": "intimidation",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs",
+        "arm_L",
+        "arm_R",
+        "tail"
+      ],
+      "clipId": "bear_rear_roar",
+      "displayName": "Bear Rear Roar",
+      "durationMs": 1500,
+      "fallback": "roar",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "bear",
+        "grizzly",
+        "mossback_bear"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_alert",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "blow_alarm_horn",
+      "displayName": "Blow Alarm Horn",
+      "durationMs": 1400,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "goatman"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
         "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "habit_forage",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs",
+        "tail"
+      ],
+      "clipId": "boar_mud_wallow",
+      "displayName": "Boar Mud Wallow",
+      "durationMs": 1400,
+      "fallback": "graze",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "boar",
+        "pig",
+        "swine"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "combat_heavy",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "boulder_heave",
+      "displayName": "Boulder Heave",
+      "durationMs": 1500,
+      "fallback": "attack_stomp",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "ogre",
+        "troll",
+        "giant",
+        "brute"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_social",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "campfire_banter",
+      "displayName": "Campfire Banter",
+      "durationMs": 1600,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_social",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "celebrate_beat",
+      "displayName": "Celebrate Beat",
+      "durationMs": 1300,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "troll",
+        "ogre"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "biped",
+        "quadruped"
+      ],
+      "category": "habit_forage",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "corpse_feast",
+      "displayName": "Corpse Feast",
+      "durationMs": 1400,
+      "fallback": "graze",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "zombie",
+        "ghoul",
+        "scavenger",
+        "wolf"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_weather",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "cower_rain",
+      "displayName": "Cower Rain",
+      "durationMs": 1400,
+      "fallback": "idle",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_watch",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "doze_nod",
+      "displayName": "Doze Nod",
+      "durationMs": 1500,
+      "fallback": "sleep",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "base"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "biped",
+        "avian_winged"
+      ],
+      "category": "combat_breath",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "wings",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "dragonkin_flame_roar",
+      "displayName": "Dragonkin Flame Roar",
+      "durationMs": 1450,
+      "fallback": "attack_breath",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "dragonkin",
+        "drake",
+        "dragon",
+        "wyvern"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "nature_cast",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "dryad_vine_bloom",
+      "displayName": "Dryad Vine Bloom",
+      "durationMs": 1500,
+      "fallback": "special",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "dryad",
+        "forest_spirit",
+        "nymph"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "floating_ethereal",
+        "gel"
+      ],
+      "category": "elemental_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "tail",
+        "core"
+      ],
+      "clipId": "elemental_core_surge",
+      "displayName": "Elemental Core Surge",
+      "durationMs": 1350,
+      "fallback": "special",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "fire_elemental",
+        "ice_elemental",
+        "elemental"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "floating_ethereal",
+        "gel"
+      ],
+      "category": "ethereal_wail",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "tail",
+        "core"
+      ],
+      "clipId": "ghost_phase_wail",
+      "displayName": "Ghost Phase Wail",
+      "durationMs": 1450,
+      "fallback": "drift",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "ghost",
+        "specter",
+        "wraith",
+        "banshee"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "biped",
+        "quadruped"
+      ],
+      "category": "combat_charge",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "goatman_ram_butt",
+      "displayName": "Goatman Ram Butt",
+      "durationMs": 1350,
+      "fallback": "attack_charge",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goatman",
+        "boarfolk",
+        "ram",
+        "minotaur"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "grab_weapon",
+      "displayName": "Grab Weapon",
+      "durationMs": 1600,
+      "fallback": "attack",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear",
+        "avian",
+        "winged_drake"
+      ],
+      "archetypes": [
+        "quadruped",
+        "avian_winged"
+      ],
+      "category": "aerial_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "wings",
+        "legs",
+        "tail"
+      ],
+      "clipId": "griffin_sky_pounce",
+      "displayName": "Griffin Sky Pounce",
+      "durationMs": 1350,
+      "fallback": "attack_pounce",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "griffin",
+        "gryphon",
+        "hippogriff"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "avian",
+        "winged_drake",
+        "humanoid"
+      ],
+      "archetypes": [
+        "avian_winged",
+        "biped"
+      ],
+      "category": "aerial_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "wings",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "harpy_shriek_gust",
+      "displayName": "Harpy Shriek Gust",
+      "durationMs": 1300,
+      "fallback": "attack_wing_gust",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "harpy",
+        "siren",
+        "avian_predator"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "predatory_stalk",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "legs",
+        "tail"
+      ],
+      "clipId": "leopard_stalk_pounce",
+      "displayName": "Leopard Stalk Pounce",
+      "durationMs": 1400,
+      "fallback": "attack_pounce",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "snow_leopard",
+        "leopard",
+        "panther",
+        "feline",
+        "cat"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "aquatic",
+        "serpentine",
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "aquatic",
+        "serpentine",
+        "biped",
+        "quadruped"
+      ],
+      "category": "ambush",
+      "channels": [
+        "torso",
+        "spine",
+        "head",
+        "neck",
+        "jaw",
+        "tail",
+        "legs",
+        "arm_L",
+        "arm_R"
+      ],
+      "clipId": "lizard_swim_ambush",
+      "displayName": "Lizard Swim Ambush",
+      "durationMs": 1300,
+      "fallback": "swim",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "lizardfolk",
+        "lizard",
+        "crocodilian",
+        "marsh_stalker"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "serpentine",
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "serpentine",
+        "gel",
+        "floating_ethereal"
+      ],
+      "category": "ambush",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "tail"
+      ],
+      "clipId": "plant_tendril_snap",
+      "displayName": "Plant Tendril Snap",
+      "durationMs": 1300,
+      "fallback": "attack_bite",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "man_eating_plant",
+        "carnivorous_plant",
+        "plant"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_social",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "point_taunt",
+      "displayName": "Point Taunt",
+      "durationMs": 1300,
+      "fallback": "roar",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton",
+        "lizardfolk"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "habit_forage",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "ears",
+        "legs",
+        "tail"
+      ],
+      "clipId": "rat_burrow_scurry",
+      "displayName": "Rat Burrow Scurry",
+      "durationMs": 1100,
+      "fallback": "prowl",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "giant_rat",
+        "rat",
+        "rodent",
+        "squirrel",
+        "badger"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_forage",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "roast_food",
+      "displayName": "Roast Food",
+      "durationMs": 1500,
+      "fallback": "graze",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton",
+        "lizardfolk",
+        "troll"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_combat",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "rock_toss",
+      "displayName": "Rock Toss",
+      "durationMs": 1800,
+      "fallback": "attack",
+      "group": "botw_camp",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "troll",
+        "ogre"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "combat_locomotion",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "shamble_lunge",
+      "displayName": "Shamble Lunge",
+      "durationMs": 1350,
+      "fallback": "attack",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "zombie",
+        "ghoul",
+        "undead"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "gel",
+        "floating_ethereal"
+      ],
+      "category": "combat_special",
+      "channels": [
+        "torso",
+        "core"
+      ],
+      "clipId": "slime_absorb",
+      "displayName": "Slime Absorb",
+      "durationMs": 1300,
+      "fallback": "attack",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "slime",
+        "mire_gel",
+        "ooze"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "slime_amorphous"
+      ],
+      "archetypes": [
+        "gel",
+        "floating_ethereal"
+      ],
+      "category": "species_signature",
+      "channels": [
+        "torso",
+        "core"
+      ],
+      "clipId": "slime_split_pulse",
+      "displayName": "Slime Split Pulse",
+      "durationMs": 1200,
+      "fallback": "special",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "slime",
+        "mire_gel",
+        "ooze"
+      ],
+      "usesGelDeform": true,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "arachnid"
+      ],
+      "archetypes": [
+        "crustacean_arachnid"
+      ],
+      "category": "intimidation",
+      "channels": [
+        "torso",
+        "head",
+        "jaw",
+        "legs",
+        "arm_L",
+        "arm_R",
+        "tail"
+      ],
+      "clipId": "spider_threat_rear",
+      "displayName": "Spider Threat Rear",
+      "durationMs": 1300,
+      "fallback": "roar",
+      "group": "wild_species",
+      "layerId": "full_body_combat",
+      "loop": true,
+      "species": [
+        "spider",
+        "cave_weaver",
+        "arachnid"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "arachnid"
+      ],
+      "archetypes": [
+        "crustacean_arachnid"
+      ],
+      "category": "ambush",
+      "channels": [
+        "torso",
+        "head",
+        "jaw",
+        "legs",
+        "arm_L",
+        "arm_R",
+        "tail"
+      ],
+      "clipId": "spider_web_drop",
+      "displayName": "Spider Web Drop",
+      "durationMs": 1400,
+      "fallback": "prowl",
+      "group": "wild_species",
+      "layerId": "base_locomotion",
+      "loop": true,
+      "species": [
+        "spider",
+        "cave_weaver",
+        "arachnid"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "locomotion"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "combat_heavy",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "treant_root_slam",
+      "displayName": "Treant Root Slam",
+      "durationMs": 1550,
+      "fallback": "attack_stomp",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "treant",
+        "ent",
+        "ancient_tree"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "combat"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "habit_recovery",
+      "channels": [
+        "torso",
+        "head",
+        "neck",
+        "jaw",
+        "arm_L",
+        "arm_R",
+        "legs"
+      ],
+      "clipId": "troll_regen_crouch",
+      "displayName": "Troll Regen Crouch",
+      "durationMs": 1600,
+      "fallback": "sleep",
+      "group": "wild_species",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "troll",
+        "ogre"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "predatory_stalk",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "vampire_cape_stalk",
+      "displayName": "Vampire Cape Stalk",
+      "durationMs": 1400,
+      "fallback": "prowl",
+      "group": "expansion_species",
+      "layerId": "base_locomotion",
+      "loop": true,
+      "species": [
+        "vampire",
+        "nosferatu",
+        "blood_lord"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "locomotion"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid"
+      ],
+      "archetypes": [
+        "biped"
+      ],
+      "category": "camp_rest",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "ears"
+      ],
+      "clipId": "warm_fire",
+      "displayName": "Warm Fire",
+      "durationMs": 1600,
+      "fallback": "idle",
+      "group": "botw_camp",
+      "layerId": "posture_rest",
+      "loop": true,
+      "species": [
+        "goblin",
+        "orc",
+        "kobold",
+        "bandit",
+        "boarfolk",
+        "skeleton",
+        "lizardfolk",
+        "troll"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "contact"
+    },
+    {
+      "allowedTopologies": [
+        "humanoid",
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "biped",
+        "quadruped"
+      ],
+      "category": "intimidation",
+      "channels": [
+        "torso",
+        "neck",
+        "head",
+        "jaw",
+        "ears",
+        "arm_L",
+        "arm_R",
+        "legs",
+        "tail"
+      ],
+      "clipId": "werewolf_moon_howl",
+      "displayName": "Werewolf Moon Howl",
+      "durationMs": 1600,
+      "fallback": "roar",
+      "group": "expansion_species",
+      "layerId": "full_body_combat",
+      "loop": false,
+      "species": [
+        "werewolf",
+        "lycan",
+        "warg"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "social"
+    },
+    {
+      "allowedTopologies": [
+        "equine",
+        "ruminant",
+        "canid_felid",
+        "swine_bear"
+      ],
+      "archetypes": [
+        "quadruped"
+      ],
+      "category": "predatory_stalk",
+      "channels": [
+        "torso",
+        "spine",
+        "head",
+        "neck",
+        "jaw",
+        "ears",
+        "legs",
+        "tail"
+      ],
+      "clipId": "wolf_snarl_stalk",
+      "displayName": "Wolf Snarl Stalk",
+      "durationMs": 1200,
+      "fallback": "prowl",
+      "group": "wild_species",
+      "layerId": "base_locomotion",
+      "loop": true,
+      "species": [
+        "wolf",
+        "hound",
+        "direwolf",
+        "canid"
+      ],
+      "usesGelDeform": false,
+      "vocabLayer": "locomotion"
+    }
+  ],
+  "templates": [
+    {
+      "allowedTopologies": [
+        "ruminant"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "combat_impact",
@@ -23516,7 +27709,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "SkittishPrey"
       ],
@@ -23541,13 +27734,11 @@
             ],
             "offendingBipedLegs": [],
             "quadrupedTopologies": [
-              "equine",
-              "ruminant",
-              "swine_bear"
+              "ruminant"
             ]
           },
           "field": "channels",
-          "message": "template 'antler_clash_charge' targets quadruped topologies [equine, ruminant, swine_bear] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+          "message": "template 'antler_clash_charge' targets quadruped topologies [ruminant] while authoring biped channels [arm_L, arm_R, forearm_L, forearm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
           "severity": "migration",
           "source": "data/motion_library/motion_templates_72.json",
           "subject": "template:antler_clash_charge"
@@ -23557,13 +27748,10 @@
       "origin": "v1_legacy",
       "quadrupedCollapseBlocked": true,
       "quarantinedTopologies": [
-        "equine",
-        "ruminant",
-        "swine_bear"
+        "ruminant"
       ],
       "reachableClades": [
-        "deer_cervid",
-        "horse_cattle_swine"
+        "deer_cervid"
       ],
       "topologyChannelBindings": {},
       "v2ActivityIds": []
@@ -23989,8 +28177,7 @@
     },
     {
       "allowedTopologies": [
-        "humanoid",
-        "winged_drake"
+        "humanoid"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "locomotion_stance",
@@ -25943,7 +30130,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "MischievousSocial"
       ],
@@ -25962,8 +30149,7 @@
       "quadrupedCollapseBlocked": false,
       "quarantinedTopologies": [],
       "reachableClades": [
-        "goblin",
-        "humanoid"
+        "goblin"
       ],
       "topologyChannelBindings": {
         "humanoid": {
@@ -27411,8 +31597,7 @@
         "arachnid",
         "canid_felid",
         "humanoid",
-        "serpentine",
-        "winged_drake"
+        "serpentine"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "ecology_rest",
@@ -32254,7 +36439,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "SkittishPrey",
         "WildPredator"
@@ -32303,7 +36488,6 @@
         "swine_bear"
       ],
       "reachableClades": [
-        "bear_ursid",
         "horse_cattle_swine"
       ],
       "topologyChannelBindings": {},
@@ -42218,8 +46402,7 @@
       "allowedTopologies": [
         "arachnid",
         "humanoid",
-        "swine_bear",
-        "winged_drake"
+        "swine_bear"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "ecology_rest",
@@ -44764,8 +48947,7 @@
     },
     {
       "allowedTopologies": [
-        "humanoid",
-        "slime_amorphous"
+        "humanoid"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "social_dignity",
@@ -44937,7 +49119,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "SkittishPrey",
         "StoicConstruct",
@@ -44960,7 +49142,6 @@
       "quadrupedCollapseBlocked": false,
       "quarantinedTopologies": [],
       "reachableClades": [
-        "amorphous_slime_elemental",
         "botanical_treant_mandrake"
       ],
       "topologyChannelBindings": {
@@ -45287,9 +49468,7 @@
     {
       "allowedTopologies": [
         "canid_felid",
-        "equine",
-        "ruminant",
-        "swine_bear"
+        "ruminant"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "social_dignity",
@@ -45491,7 +49670,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 3,
+      "cladeWhitelistCount": 2,
       "dignityTiers": [
         "SkittishPrey"
       ],
@@ -45521,13 +49700,11 @@
             ],
             "quadrupedTopologies": [
               "canid_felid",
-              "equine",
-              "ruminant",
-              "swine_bear"
+              "ruminant"
             ]
           },
           "field": "channels",
-          "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, equine, ruminant, swine_bear] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
+          "message": "template 'stotting_flee_leap' targets quadruped topologies [canid_felid, ruminant] while authoring biped channels [knee_L, knee_R, leg_L, leg_R, arm_L, arm_R] (collapsing quadruped FL/FR/BL/BR onto biped leg_L/R or arm_L/R is forbidden)",
           "severity": "migration",
           "source": "data/motion_library/motion_templates_72.json",
           "subject": "template:stotting_flee_leap"
@@ -45538,13 +49715,10 @@
       "quadrupedCollapseBlocked": true,
       "quarantinedTopologies": [
         "canid_felid",
-        "equine",
-        "ruminant",
-        "swine_bear"
+        "ruminant"
       ],
       "reachableClades": [
         "deer_cervid",
-        "horse_cattle_swine",
         "rodent_lagomorph"
       ],
       "topologyChannelBindings": {},
@@ -45554,8 +49728,7 @@
       "allowedTopologies": [
         "aquatic",
         "serpentine",
-        "swine_bear",
-        "winged_drake"
+        "swine_bear"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "ecology_rest",
@@ -46257,9 +50430,7 @@
         "arachnid",
         "avian",
         "canid_felid",
-        "slime_amorphous",
-        "swine_bear",
-        "winged_drake"
+        "swine_bear"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "locomotion_stance",
@@ -46606,7 +50777,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 8,
+      "cladeWhitelistCount": 7,
       "dignityTiers": [
         "ApexRegal",
         "SkittishPrey",
@@ -46635,7 +50806,6 @@
       "quadrupedCollapseBlocked": false,
       "quarantinedTopologies": [],
       "reachableClades": [
-        "amorphous_slime_elemental",
         "amphibian_frog",
         "aquatic_swimmer",
         "chelonian_turtle",
@@ -48178,8 +52348,7 @@
     },
     {
       "allowedTopologies": [
-        "aquatic",
-        "winged_drake"
+        "aquatic"
       ],
       "bilateralPolicy": "bilateral_complete",
       "category": "combat_impact",
@@ -49271,7 +53440,7 @@
           }
         }
       },
-      "cladeWhitelistCount": 2,
+      "cladeWhitelistCount": 1,
       "dignityTiers": [
         "ApexRegal",
         "SkittishPrey",
@@ -49318,8 +53487,7 @@
         "swine_bear"
       ],
       "reachableClades": [
-        "horse_cattle_swine",
-        "megafauna_proboscidean"
+        "horse_cattle_swine"
       ],
       "topologyChannelBindings": {},
       "v2ActivityIds": []
@@ -50724,5 +54892,5 @@
     "scale": "ratio",
     "time": "ms"
   },
-  "programDigest": "e440c712f67dfe4565911b13b383d711dbbab6568abde332cf0e4d5c6f9a6b13"
+  "programDigest": "055759fc73e0b34f1ec7a5432a022c3fea1d0fad40512c58952b7cf7f7918b75"
 }
