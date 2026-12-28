@@ -28,6 +28,9 @@ const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loade
 const FacadeBindingScript = preload("res://scripts/v5_facade_material_binding.gd")
 const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
 const LightingFrame = preload("res://scripts/seed_lighting_frame.gd")
+const PlazaRuntime = preload("res://scripts/v5_plaza_runtime.gd")
+const AtmosphereWeatherV2Script = preload("res://scripts/seed_atmosphere_weather_v2.gd")
+const HorizonScript = preload("res://scripts/horizon.gd")
 
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
@@ -305,9 +308,25 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	_pending_wall_lanterns.clear()
 
 	# 1. Daylight / Night V5-14 Lighting & Atmosphere Rig (configurable across all 6 weather presets)
+	var atmosphere_summary: Dictionary = {
+		"atmosphere_v2_attached": false,
+		"sky_cloud_export_state": {},
+	}
 	if with_lighting:
 		var lighting_root := _build_lighting_rig(masterplan, weather_condition, quality_tier, lighting_frame, options)
 		root_node.add_child(lighting_root)
+		atmosphere_summary["atmosphere_v2_attached"] = bool(lighting_root.get_meta("atmosphere_v2_attached", false))
+		atmosphere_summary["sky_cloud_export_state"] = lighting_root.get_meta("sky_cloud_export_state", {}) as Dictionary
+
+	# 1b. Wave 2 (W2-06): Continuous 4-Ring Horizon (Rings 1-3, 256m -> 4500m, zero physics)
+	var horizon_summary: Dictionary = {
+		"attached": false,
+		"ring_count": 0,
+		"total_triangles": 0,
+		"physics_activated": false,
+	}
+	if bool(options.get("with_horizon", true)):
+		horizon_summary = _mount_masterplan_horizon(masterplan, root_node, options)
 
 	# 2. Harbor Sea / Coastal Water Plane (built deterministically for coastal capitals)
 	var water_count: int = 0
@@ -381,6 +400,18 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		root_node.remove_child(instanced_props_root)
 		instanced_props_root.free()
 		instanced_props_root = null
+
+	# 8b. Wave 2 (W2-06): Instanced MultiMeshInstance3D Overhead Lantern Festoon Cables & Heraldic Banners
+	var festoon_res: Dictionary = _build_overhead_festoons(masterplan, root_node)
+	var festoon_stats: Dictionary = festoon_res.get("stats", {}) as Dictionary
+	var festoon_lantern_mat: Material = festoon_res.get("lantern_material", null) as Material
+	if festoon_lantern_mat != null:
+		_emissive_bindings.append({
+			"pool_key": "festoon_lanterns|%s" % city_id,
+			"group": "lantern",
+			"base_strength": 1.65,
+			"material": festoon_lantern_mat,
+		})
 
 	# 9. Bounded warm street-lantern, brazier, beacon & shopfront accent lights synced to SeedLightingFrame
 	var fixture_stats: Dictionary = {"count": 0, "shadow_casters": 0, "streetlamp_lights": 0, "beacon_brazier_lights": 0, "shopfront_lights": 0}
@@ -479,6 +510,9 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"quality_tier": quality_tier,
 		"fixture_lights": fixture_stats,
 		"all_weather_emissive": emissive_sync,
+		"overhead_festoons": festoon_stats,
+		"atmosphere_v2": atmosphere_summary,
+		"horizon": horizon_summary,
 		"cameras": cam_list.size(),
 		"max_grounding_error_m": maxf(
 			float(bld_stats.get("max_grounding_error_m", 0.0)),
@@ -504,8 +538,15 @@ func get_last_report() -> Dictionary:
 static func teardown_scene(scene_root: Node3D) -> void:
 	if scene_root == null or not is_instance_valid(scene_root):
 		return
+	var h_node: Node = scene_root.get_node_or_null("MasterplanHorizon")
+	if h_node != null and is_instance_valid(h_node):
+		if h_node.has_method("detach_from_world"):
+			h_node.call("detach_from_world")
 	var l_root: Node = scene_root.get_node_or_null("Lighting")
 	if l_root != null:
+		var wv2: Node = l_root.get_node_or_null("MasterplanAtmosphereV2")
+		if wv2 != null and is_instance_valid(wv2) and wv2.has_method("shutdown"):
+			wv2.call("shutdown")
 		var wenv: WorldEnvironment = l_root.get_node_or_null("WorldEnvironment") as WorldEnvironment
 		var sun: DirectionalLight3D = l_root.get_node_or_null("SunLight") as DirectionalLight3D
 		if wenv != null or sun != null:
@@ -603,6 +644,8 @@ func _build_lighting_rig(
 		lighting.add_child(ws)
 		lighting.set_meta("weather_condition", weather_condition)
 		lighting.set_meta("quality_tier", quality_tier)
+		if bool(options.get("with_atmosphere_v2", true)):
+			_attach_atmosphere_v2(lighting, _masterplan, sun, wenv, weather_condition, quality_tier, true)
 		return lighting
 
 	# Sun shining warmly from South-East-Up (basis.z = direction toward sun)
@@ -639,9 +682,231 @@ func _build_lighting_rig(
 	if use_frame_sync:
 		var eff_frame: Dictionary = lighting_frame if not lighting_frame.is_empty() else LightingFrame.resolve_dual_benchmark_frame(weather_condition, quality_tier)
 		LightingFrame.apply_lighting_frame(eff_frame, sun, wenv, lighting, null)
+	if bool(options.get("with_atmosphere_v2", true)):
+		_attach_atmosphere_v2(lighting, _masterplan, sun, wenv, weather_condition, quality_tier, false)
 	lighting.set_meta("weather_condition", weather_condition)
 	lighting.set_meta("quality_tier", quality_tier)
 	return lighting
+
+
+static func _capital_biome_context(city_id: String) -> Dictionary:
+	match city_id:
+		"capital_ironthorn_frostgate":
+			return {"biome_id": "alpine_snowpeak", "sub_biome_id": "alpine_frost_ridge", "alpine_sky": true}
+		"capital_copperanvil_ironvein":
+			return {"biome_id": "red_mesa", "sub_biome_id": "amber_canyon_badlands", "alpine_sky": false}
+		"capital_emeraldbough_whitebirch":
+			return {"biome_id": "silverwoods", "sub_biome_id": "birch_sunlit_grove", "alpine_sky": false}
+		"capital_morningstar_dawncrest":
+			return {"biome_id": "alluvial", "sub_biome_id": "dawncrest_alluvial_farmland", "alpine_sky": false}
+		_:
+			return {"biome_id": "coastal_bay", "sub_biome_id": "coastal_saltmarsh_harbor", "alpine_sky": false}
+
+
+static func _map_weather_condition_to_v2(weather_condition: String) -> String:
+	match weather_condition:
+		"overcast":
+			return "overcast"
+		"overcast_rain", "rain":
+			return "rain"
+		"dusk":
+			return "dusk"
+		"night", "wet_night":
+			return "night"
+		"dawn_clear":
+			return "dawn_clear"
+		_:
+			return "noon_clear"
+
+
+func _attach_atmosphere_v2(
+	lighting_root: Node3D,
+	masterplan: Dictionary,
+	sun: DirectionalLight3D,
+	wenv: WorldEnvironment,
+	weather_condition: String,
+	quality_tier: String,
+	preserve_night_sky: bool
+) -> void:
+	var weather_v2: Node3D = AtmosphereWeatherV2Script.new() as Node3D
+	weather_v2.name = "MasterplanAtmosphereV2"
+	weather_v2.set("quality_tier", quality_tier.to_lower())
+	# Keep standalone masterplan sky/sun calibration intact unless weather_v2 explicitly applies a condition
+	weather_v2.set("defer_lighting_apply", preserve_night_sky)
+	var city_id: String = str(masterplan.get("cityId", "pilot_port_hydro_megacity"))
+	var bctx: Dictionary = _capital_biome_context(city_id)
+	if weather_v2.has_method("set_biome_context"):
+		weather_v2.call("set_biome_context", bctx)
+	if bool(bctx.get("alpine_sky", false)) and weather_v2.has_method("set_alpine_sky"):
+		weather_v2.call("set_alpine_sky", true)
+	weather_v2.call("attach_to_world", lighting_root, sun, wenv, [], [], [])
+	var v2_cond: String = _map_weather_condition_to_v2(weather_condition)
+	if not preserve_night_sky and weather_v2.has_method("apply_condition"):
+		weather_v2.call("apply_condition", v2_cond, true)
+	# Seamlessly pick up W2-01's get_sky_cloud_export_state() once merged, with safe fallback before merge
+	var cloud_export: Dictionary = {}
+	if weather_v2.has_method("get_sky_cloud_export_state"):
+		var raw_export: Variant = weather_v2.call("get_sky_cloud_export_state")
+		if raw_export is Dictionary:
+			cloud_export = (raw_export as Dictionary).duplicate(true)
+	if cloud_export.is_empty():
+		var telem: Dictionary = weather_v2.call("get_weather_telemetry") as Dictionary if weather_v2.has_method("get_weather_telemetry") else {}
+		cloud_export = {
+			"cloud_cover": clampf(float(telem.get("sky_overcast_01", 0.36)), 0.0, 1.0),
+			"cirrus_strength": 0.32 if v2_cond in ["noon_clear", "dawn_clear", "dusk"] else 0.14,
+			"wind_offset": [0.0, 0.0],
+			"rain_darkening": 0.55 if v2_cond == "rain" else 0.0,
+			"aurora_strength": 0.35 if (bool(bctx.get("alpine_sky", false)) and v2_cond == "night") else 0.0,
+			"ash_plume_strength": 0.0,
+			"ash_plume_origin_xz": [0.0, 0.0],
+			"moon_dir": [0.32, 0.78, -0.54],
+			"moon_phase_01": 0.65,
+		}
+	lighting_root.set_meta("atmosphere_v2_attached", true)
+	lighting_root.set_meta("sky_cloud_export_state", cloud_export)
+
+
+func _mount_masterplan_horizon(
+	masterplan: Dictionary,
+	parent: Node3D,
+	options: Dictionary
+) -> Dictionary:
+	var bounds: Array = masterplan.get("masterplanBoundsXZ", [-760.0, -1360.0, 680.0, 40.0]) as Array
+	var cx: float = (float(bounds[0]) + float(bounds[2])) * 0.5 if bounds.size() == 4 else 0.0
+	var cz: float = (float(bounds[1]) + float(bounds[3])) * 0.5 if bounds.size() == 4 else -520.0
+	var cy: float = 20.0
+	var plazas: Array = masterplan.get("plazas", []) as Array
+	if not plazas.is_empty() and plazas[0] is Dictionary:
+		var c3: Array = (plazas[0] as Dictionary).get("centerXYZ", [cx, cy, cz]) as Array
+		if c3.size() >= 3:
+			cx = float(c3[0])
+			cy = float(c3[1])
+			cz = float(c3[2])
+	var half_span_m: float = 260.0
+	if bounds.size() == 4:
+		half_span_m = maxf(absf(float(bounds[2]) - float(bounds[0])), absf(float(bounds[3]) - float(bounds[1]))) * 0.42
+	var ring0_outer_m: float = clampf(half_span_m, 160.0, 384.0)
+
+	var horizon_node: Node = HorizonScript.new() as Node
+	horizon_node.name = "MasterplanHorizon"
+	parent.add_child(horizon_node)
+	var cap_rects: Array = []
+	if bounds.size() == 4:
+		cap_rects.append({
+			"x0": float(bounds[0]),
+			"x1": float(bounds[2]),
+			"z0": float(bounds[1]),
+			"z1": float(bounds[3]),
+			"y": cy,
+		})
+	var seed_val: int = int(options.get("world_seed", 202604))
+	var res: Dictionary = horizon_node.call(
+		"attach_to_world",
+		horizon_node,
+		seed_val,
+		cap_rects,
+		null,
+		Vector3(cx, cy, cz),
+		ring0_outer_m
+	) as Dictionary
+	var summary := {
+		"attached": bool(res.get("attached", false)),
+		"ok": bool(res.get("ok", false)),
+		"ring_count": int(res.get("ring_count", 0)),
+		"total_triangles": int(res.get("total_triangles", 0)),
+		"total_vertices": int(res.get("total_vertices", 0)),
+		"physics_activated": bool(res.get("physics_activated", false)),
+		"max_horizon_radius_m": float(res.get("max_horizon_radius_m", 4500.0)),
+	}
+	horizon_node.set_meta("horizon_summary", summary)
+	return summary
+
+
+func _build_overhead_festoons(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", "pilot_port_hydro_megacity"))
+	var spans: Array[Dictionary] = []
+	var span_idx: int = 0
+
+	# 1. Span overhead lantern cables & cultural heraldic banners along commercial, plaza, and quay roads
+	for r_raw: Variant in (masterplan.get("roads", []) as Array):
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var kind: String = str(r.get("kind", ""))
+		if kind not in ["commercial_street", "plaza_connector", "quay_promenade", "terrace_avenue"]:
+			continue
+		var pts_raw: Array = r.get("centerlineXYZ", []) as Array
+		if pts_raw.size() < 2:
+			continue
+		var road_w: float = float(r.get("widthM", 12.0))
+		var half_span: float = clampf(road_w * 0.5 + 1.0, 5.2, 9.6)
+		var spacing_m: float = 18.0 if kind == "commercial_street" else 26.0
+		var max_per_road: int = 8 if kind == "commercial_street" else 3
+		var road_spans: int = 0
+
+		for seg_i: int in range(pts_raw.size() - 1):
+			if road_spans >= max_per_road:
+				break
+			var a_arr: Array = pts_raw[seg_i] as Array
+			var b_arr: Array = pts_raw[seg_i + 1] as Array
+			if a_arr.size() < 3 or b_arr.size() < 3:
+				continue
+			var p0 := Vector3(float(a_arr[0]), float(a_arr[1]), float(a_arr[2]))
+			var p1 := Vector3(float(b_arr[0]), float(b_arr[1]), float(b_arr[2]))
+			var seg_v := p1 - p0
+			var seg_len: float = Vector2(seg_v.x, seg_v.z).length()
+			if seg_len < 12.0:
+				continue
+			var dir2 := Vector2(seg_v.x, seg_v.z) / seg_len
+			var right3 := Vector3(-dir2.y, 0.0, dir2.x)
+			var count_seg: int = clampi(int(floor(seg_len / spacing_m)), 1, max_per_road - road_spans)
+			for k: int in range(count_seg):
+				var t: float = (float(k) + 0.5) / float(count_seg)
+				var mid: Vector3 = p0.lerp(p1, t)
+				var ay: float = mid.y + 5.45
+				spans.append({
+					"id": "road_festoon_%s_%d" % [str(r.get("id", "r")), span_idx],
+					"a": Vector3(mid.x, ay, mid.z) - right3 * half_span,
+					"b": Vector3(mid.x, ay, mid.z) + right3 * half_span,
+					"sag_m": clampf(0.55 + half_span * 0.03, 0.55, 0.90),
+					"lantern_count": clampi(int(floor((half_span * 2.0) / 3.2)), 3, 6),
+					"banner_count": clampi(int(floor((half_span * 2.0) / 3.8)), 3, 5),
+					"kind": "combined",
+				})
+				span_idx += 1
+				road_spans += 1
+				if spans.size() >= 28:
+					break
+			if spans.size() >= 28:
+				break
+		if spans.size() >= 28:
+			break
+
+	# 2. Add 2 diagonal corner-to-corner plaza overhead festoon spans on each plaza's outer ring
+	for pl_raw: Variant in (masterplan.get("plazas", []) as Array):
+		if not (pl_raw is Dictionary):
+			continue
+		var pl: Dictionary = pl_raw as Dictionary
+		var c_arr: Array = pl.get("centerXYZ", [0.0, 0.0, 0.0]) as Array
+		if c_arr.size() < 3:
+			continue
+		var cx: float = float(c_arr[0])
+		var cy: float = float(c_arr[1]) + 5.65
+		var cz: float = float(c_arr[2])
+		var rad: float = clampf(float(pl.get("outerRadiusM", 14.0)) * 0.92, 9.0, 15.0)
+		for side_i: int in range(2):
+			var sign_z: float = -1.0 if side_i == 0 else 1.0
+			spans.append({
+				"id": "plaza_festoon_%s_%d" % [str(pl.get("id", "pl")), side_i],
+				"a": Vector3(cx - rad * 0.85, cy, cz + sign_z * rad * 0.52),
+				"b": Vector3(cx + rad * 0.85, cy, cz + sign_z * rad * 0.52),
+				"sag_m": 0.88,
+				"lantern_count": 5,
+				"banner_count": 5,
+				"kind": "combined",
+			})
+
+	return PlazaRuntime.build_overhead_festoon_spans(parent, spans, city_id, "OverheadFestoons")
 
 
 ## Applies any of the 6 dual-benchmark weather/time presets (`noon_clear`, `overcast`,
@@ -666,6 +931,12 @@ func apply_lighting_condition(
 	if lighting_root != null:
 		var sun: DirectionalLight3D = lighting_root.get_node_or_null("SunLight") as DirectionalLight3D
 		var wenv: WorldEnvironment = lighting_root.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		var wv2: Node = lighting_root.get_node_or_null("MasterplanAtmosphereV2")
+		if wv2 != null and is_instance_valid(wv2):
+			if wv2.has_method("set_quality_tier"):
+				wv2.call("set_quality_tier", norm_tier)
+			if wv2.has_method("apply_condition"):
+				wv2.call("apply_condition", _map_weather_condition_to_v2(norm_weather), true)
 		if sun != null and wenv != null:
 			var res: Dictionary = LightingFrame.apply_lighting_frame(frame, sun, wenv, lighting_root, null)
 			lighting_applied = bool(res.get("ok", false))
@@ -1010,6 +1281,34 @@ func _apply_emissive_and_surface_weather(scene_root: Node3D, lighting_frame: Dic
 # ============================================================================
 
 func _build_coastal_water(masterplan: Dictionary) -> Node3D:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	if city_id == "capital_morningstar_dawncrest":
+		var wr_ms := Node3D.new()
+		wr_ms.name = "Water"
+		wr_ms.add_child(_create_water_rect_mesh(
+			"Water_DawnwaterRiver",
+			3640.0, 4400.0, 1060.0, 1260.0, 13.72,
+			Color(0.11, 0.36, 0.44, 1.0), Color(0.08, 0.28, 0.39, 1.0),
+			"masterplan_water:dawnwater_river"
+		))
+		return wr_ms
+	if city_id == "capital_emeraldbough_whitebirch":
+		var wr_eb := Node3D.new()
+		wr_eb.name = "Water"
+		wr_eb.add_child(_create_water_rect_mesh(
+			"Water_SilverbrookCanal",
+			4348.0, 4436.0, -2066.0, -1990.0, 55.62,
+			Color(0.10, 0.39, 0.42, 1.0), Color(0.07, 0.30, 0.35, 1.0),
+			"masterplan_water:silverbrook_canal"
+		))
+		wr_eb.add_child(_create_water_rect_mesh(
+			"Water_MoonwellBasin",
+			4424.0, 4454.0, -2164.0, -2142.0, 67.35,
+			Color(0.14, 0.46, 0.52, 1.0), Color(0.10, 0.36, 0.45, 1.0),
+			"masterplan_water:moonwell_basin"
+		))
+		return wr_eb
+
 	var min_elev: float = INF
 	for d_raw: Variant in (masterplan.get("districts", []) as Array):
 		if d_raw is Dictionary:
@@ -1092,6 +1391,69 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 	mi.set_meta("owner_id", "masterplan_water:harbor_basin")
 	water_root.add_child(mi)
 	return water_root
+
+
+func _create_water_rect_mesh(
+	node_name: String,
+	x0: float,
+	x1: float,
+	z0: float,
+	z1: float,
+	water_y: float,
+	col_near: Color,
+	col_far: Color,
+	owner_id: String
+) -> MeshInstance3D:
+	var nx: int = 12
+	var nz: int = 8
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for iz: int in range(nz + 1):
+		var tz: float = float(iz) / float(nz)
+		var wz: float = lerpf(z0, z1, tz)
+		var col: Color = col_near.lerp(col_far, tz)
+		for ix: int in range(nx + 1):
+			var tx: float = float(ix) / float(nx)
+			var wx: float = lerpf(x0, x1, tx)
+			positions.append(Vector3(wx, water_y, wz))
+			normals.append(Vector3.UP)
+			colors.append(col)
+			uvs.append(Vector2(wx * 0.03, wz * 0.03))
+	for iz: int in range(nz):
+		for ix: int in range(nx):
+			var i00: int = iz * (nx + 1) + ix
+			var i10: int = i00 + 1
+			var i01: int = i00 + (nx + 1)
+			var i11: int = i01 + 1
+			indices.append(i00)
+			indices.append(i10)
+			indices.append(i11)
+			indices.append(i00)
+			indices.append(i11)
+			indices.append(i01)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _get_water_material())
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("is_water_surface", true)
+	mi.set_meta("mesh_source", "masterplan_water")
+	mi.set_meta("chunk_coord", Vector2i(int(floor((x0 + x1) * 0.5 / 32.0)), int(floor((z0 + z1) * 0.5 / 32.0))))
+	mi.set_meta("surface_zone", "water")
+	mi.set_meta("owner_id", owner_id)
+	return mi
 
 
 # ============================================================================
@@ -1588,6 +1950,8 @@ func _build_district_terraces(
 			var p: Dictionary = p_raw as Dictionary
 			if str(p.get("district", "")) != did:
 				continue
+			if str(p.get("clusterId", "")).begins_with("harbor_vessel_"):
+				continue
 			var pos: Array = p.get("posM", [0.0, 0.0, 0.0]) as Array
 			add_box.call(float(pos[1]), float(pos[0]) - 6.0, float(pos[0]) + 6.0, float(pos[2]) - 6.0, float(pos[2]) + 6.0)
 
@@ -1700,6 +2064,12 @@ func _build_district_terraces(
 		var mi_hills := _build_greyharbor_hillside_backdrop()
 		parent.add_child(mi_hills)
 		count += 1
+	else:
+		# Wave 2 (W2-06): Biome-matched outer skyline framing foothills/mesas/massifs for all 4 other capitals
+		var mi_frame := _build_capital_framing_backdrop(masterplan, min_city_elev)
+		if mi_frame != null:
+			parent.add_child(mi_frame)
+			count += 1
 
 	# Suppress unused local warning if roads not needed further
 	if roads.is_empty():
@@ -2024,6 +2394,118 @@ func _build_greyharbor_hillside_backdrop() -> MeshInstance3D:
 	return _make_v2_mesh_instance(
 		"Terrace_CoastalHillsideBackdrop", mesh, "masterplan_hillside",
 		Vector2i(0, -32), "natural", "terrace:greyharbor:hillside_backdrop"
+	)
+
+
+func _build_capital_framing_backdrop(masterplan: Dictionary, min_city_elev: float) -> MeshInstance3D:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var bounds: Array = masterplan.get("masterplanBoundsXZ", []) as Array
+	if bounds.size() != 4:
+		return null
+	var bx0: float = float(bounds[0])
+	var bz0: float = float(bounds[1])
+	var bx1: float = float(bounds[2])
+	var bz1: float = float(bounds[3])
+	var cx: float = (bx0 + bx1) * 0.5
+	var cz: float = (bz0 + bz1) * 0.5
+	var half_x: float = (bx1 - bx0) * 0.5
+	var half_z: float = (bz1 - bz0) * 0.5
+	var pad_m: float = 540.0
+	var x0: float = bx0 - pad_m
+	var x1: float = bx1 + pad_m
+	var z0: float = bz0 - pad_m
+	var z1: float = bz1 + pad_m
+
+	var pri_base: int = 0
+	var sec_base: int = 2
+	var ridge_h: float = 56.0
+	var tint_base := Color(0.86, 0.92, 0.80, 0.20)
+	var fac_l: int = 7
+	if city_id == "capital_ironthorn_frostgate":
+		pri_base = 19
+		sec_base = 16
+		ridge_h = 135.0
+		tint_base = Color(0.86, 0.91, 0.97, 0.16)
+		fac_l = 15
+	elif city_id == "capital_copperanvil_ironvein":
+		pri_base = 16
+		sec_base = 2
+		ridge_h = 105.0
+		tint_base = Color(0.76, 0.58, 0.46, 0.24)
+		fac_l = 13
+	elif city_id == "capital_emeraldbough_whitebirch":
+		pri_base = 0
+		sec_base = 8
+		ridge_h = 74.0
+		tint_base = Color(0.74, 0.88, 0.72, 0.18)
+		fac_l = 1
+	elif city_id == "capital_morningstar_dawncrest":
+		pri_base = 0
+		sec_base = 1
+		ridge_h = 52.0
+		tint_base = Color(0.92, 0.90, 0.76, 0.18)
+		fac_l = 7
+
+	var nx: int = 28
+	var nz: int = 28
+	var grid_pos: Array[Vector3] = []
+	grid_pos.resize((nx + 1) * (nz + 1))
+	var under_y: float = min_city_elev - 3.0
+
+	for iz: int in range(nz + 1):
+		var wz: float = lerpf(z0, z1, float(iz) / float(nz))
+		for ix: int in range(nx + 1):
+			var wx: float = lerpf(x0, x1, float(ix) / float(nx))
+			var dx_out: float = maxf(0.0, absf(wx - cx) - (half_x + 18.0))
+			var dz_out: float = maxf(0.0, absf(wz - cz) - (half_z + 18.0))
+			var out_d: float = Vector2(dx_out, dz_out).length()
+			var rim_t: float = clampf(out_d / pad_m, 0.0, 1.0)
+			# Stronger framing massif behind the north (-Z) acropolis/citadel skyline
+			var north_bias: float = clampf((cz - wz) / maxf(half_z + pad_m, 1.0), 0.0, 1.0)
+			var south_river_dip: float = 0.0
+			if city_id == "capital_morningstar_dawncrest" and wz > bz1 - 90.0:
+				south_river_dip = -6.0
+			var undul: float = sin(wx * 0.011 + 0.4) * 9.5 + cos(wz * 0.012 - 0.8) * 8.0
+			var h: float = under_y + pow(rim_t, 1.35) * ridge_h * (0.42 + 0.78 * north_bias) + undul * rim_t + south_river_dip
+			if out_d <= 4.0:
+				h = minf(h, under_y)
+			grid_pos[iz * (nx + 1) + ix] = Vector3(wx, h, wz)
+
+	var b := V2MeshBuilder.new()
+	for iz: int in range(nz):
+		for ix: int in range(nx):
+			var i00: int = iz * (nx + 1) + ix
+			var i10: int = i00 + 1
+			var i01: int = i00 + (nx + 1)
+			var i11: int = i01 + 1
+			var p00: Vector3 = grid_pos[i00]
+			var p10: Vector3 = grid_pos[i10]
+			var p11: Vector3 = grid_pos[i11]
+			var p01: Vector3 = grid_pos[i01]
+			var n_avg: Vector3 = ((p10 - p00).cross(p01 - p00)).normalized()
+			if n_avg.y < 0.0:
+				n_avg = -n_avg
+			var is_steep: bool = n_avg.y < 0.82
+			var pri_k: int = sec_base if is_steep else pri_base
+			var sec_k: int = pri_base if is_steep else sec_base
+			_v2_push_quad(
+				b, p00, p10, p11, p01, n_avg, tint_base,
+				Vector2(float(pri_k), float(sec_k)),
+				Vector4(p00.x, p00.z, float(ZONE_NATURAL), 3.0),
+				Vector4(p10.x, p10.z, float(ZONE_NATURAL), 3.0),
+				Vector4(p11.x, p11.z, float(ZONE_NATURAL), 3.0),
+				Vector4(p01.x, p01.z, float(ZONE_NATURAL), 3.0)
+			)
+
+	var mat := _get_v2_surface_material("framing_backdrop_%s" % city_id, fac_l)
+	var mesh := _v2_commit_mesh(b, mat)
+	return _make_v2_mesh_instance(
+		"Terrace_FramingBackdrop_%s" % city_id,
+		mesh,
+		"masterplan_hillside",
+		Vector2i(int(floor(cx / 32.0)), int(floor(cz / 32.0))),
+		"natural",
+		"terrace:%s:framing_backdrop" % city_id
 	)
 
 
@@ -3375,6 +3857,8 @@ func _hydrate_props_with_instancing(
 		var root_xforms: Array[Transform3D] = []
 		var group_role: String = str(first_item.get("propRole", ""))
 		var vis_end_m: float = _resolve_prop_visibility_range_m(group_role)
+		if str(first_item.get("clusterId", "")).begins_with("harbor_vessel_"):
+			vis_end_m = maxf(vis_end_m, 380.0)
 		for g_raw: Variant in group_items:
 			var item: Dictionary = g_raw as Dictionary
 			var item_id: String = str(item.get("id", ""))

@@ -808,6 +808,70 @@ pub fn solve_plaza(input: &PlazaSolveInput) -> PlazaPlan {
         }
     }
 
+    // ------------------------------------------------------------------------
+    // Step 8b (Wave 2): Mid-apron life islands for wide plazas (`max_inscribed_r >= 13.0m`)
+    // Eliminates >16m empty paved aprons while strictly preserving reserved_events,
+    // corridors, doorways, and socket clearances.
+    // ------------------------------------------------------------------------
+    if max_inscribed_r >= 13.0 {
+        let island_r = (0.5 * (lamp_ring_r + (max_inscribed_r - 2.6)))
+            .clamp(lamp_ring_r + 2.2, (max_inscribed_r - 3.0).max(lamp_ring_r + 2.2));
+        let island_slots = if max_inscribed_r >= 18.0 { 6usize } else { 4usize };
+        let mut island_seq = 0usize;
+        for i in 0..island_slots {
+            let theta = angle_phase + (i as f64 + 0.25) * TAU / (island_slots as f64);
+            let px = fx + island_r * theta.cos();
+            let pz = fz + island_r * theta.sin();
+            let Ok(pt) = PointQ::from_meters(px, pz) else {
+                continue;
+            };
+            let yaw_to_focal = (fx - px).atan2(fz - pz);
+            let is_stall = (i % 2) == 0;
+            let clearance = if is_stall { 1.05 } else { 0.80 };
+            if !can_place_socket(
+                pt,
+                clearance,
+                &input.boundary,
+                &circulation,
+                &all_doors,
+                door_clearance_m,
+                &reserved_events,
+                &sockets,
+            ) {
+                continue;
+            }
+            let (role, query) = if is_stall {
+                let r = match input.archetype {
+                    DistrictArchetype::Harbor => SocketRole::CargoStaging,
+                    DistrictArchetype::Guild => SocketRole::WorkStation,
+                    _ => SocketRole::MarketStall,
+                };
+                let q = profile.stall_queries[(island_seq + input.seed as usize) % profile.stall_queries.len()];
+                (r, q)
+            } else {
+                let q = profile.edging_queries[(island_seq + input.seed as usize) % profile.edging_queries.len()];
+                (SocketRole::FoundationEdging, q)
+            };
+            sockets.push(FunctionalSocket {
+                id: format!("{}_mid_island_{}", input.id, island_seq),
+                role,
+                position: pt,
+                yaw_rad: yaw_to_focal,
+                clearance_radius_m: clearance,
+                surface_zone: if input.archetype == DistrictArchetype::Harbor {
+                    SurfaceZone::Quay
+                } else {
+                    SurfaceZone::Plaza
+                },
+                district_zone_tag: profile.zone_tag.to_string(),
+                preferred_asset_query: query.to_string(),
+                schedule_activity: role.default_schedule_activity().to_string(),
+                arc_id: Some("mid_apron_island".to_string()),
+            });
+            island_seq += 1;
+        }
+    }
+
     PlazaPlan {
         id: input.id.clone(),
         archetype: input.archetype,
@@ -1847,4 +1911,477 @@ fn dist_point_to_rect_xz(px: f64, pz: f64, r: [f64; 4]) -> f64 {
     let cx = px.clamp(r[0], r[1]);
     let cz = pz.clamp(r[2], r[3]);
     (px - cx).hypot(pz - cz)
+}
+
+// ============================================================================
+// Wave 2 (W2-06): Overhead Festoon Lantern/Banner Spans & 5-Capital Plazas
+// ============================================================================
+
+/// Style of overhead street rhythm crossing a commercial lane or plaza frontage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OverheadFestoonKind {
+    LanternCable,
+    HeraldicBannerLine,
+    CombinedFestoon,
+}
+
+/// Deterministic catenary overhead span anchored between opposite facade walls or lampposts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OverheadFestoonSpan {
+    pub id: String,
+    pub kind: OverheadFestoonKind,
+    pub start_xz: PointQ,
+    pub end_xz: PointQ,
+    pub anchor_y_m: f64,
+    pub sag_m: f64,
+    pub lantern_count: u8,
+    pub banner_count: u8,
+    pub palette_id: String,
+}
+
+impl OverheadFestoonSpan {
+    /// Horizontal span length in meters.
+    pub fn span_length_m(&self) -> f64 {
+        let [x0, z0] = self.start_xz.to_meters();
+        let [x1, z1] = self.end_xz.to_meters();
+        (x1 - x0).hypot(z1 - z0)
+    }
+
+    /// Lowest point along the catenary arc in world meters.
+    pub fn min_clearance_y_m(&self) -> f64 {
+        self.anchor_y_m - self.sag_m
+    }
+}
+
+/// Derive deterministic overhead lantern cable & heraldic banner spans across a solved [`PlazaPlan`].
+pub fn solve_overhead_festoon_spans(
+    plan: &PlazaPlan,
+    ground_y_m: f64,
+    palette_id: &str,
+) -> Vec<OverheadFestoonSpan> {
+    let mut spans = Vec::new();
+    let [fx, fz] = plan.focal_anchor.to_meters();
+    let arc_count = plan.frontage_arcs.len();
+    if arc_count < 2 {
+        return spans;
+    }
+
+    let anchor_y_m = ground_y_m + 5.2;
+    for i in 0..arc_count {
+        let a = &plan.frontage_arcs[i];
+        let b = &plan.frontage_arcs[(i + 1) % arc_count];
+        let [ax0, az0] = a.start.to_meters();
+        let [ax1, az1] = a.end.to_meters();
+        let [bx0, bz0] = b.start.to_meters();
+        let [bx1, bz1] = b.end.to_meters();
+        let amx = 0.5 * (ax0 + ax1);
+        let amz = 0.5 * (az0 + az1);
+        let bmx = 0.5 * (bx0 + bx1);
+        let bmz = 0.5 * (bz0 + bz1);
+        let len = (bmx - amx).hypot(bmz - amz);
+        if !(5.0..=36.0).contains(&len) {
+            continue;
+        }
+        // Keep central sightline open by pulling midpoint slightly outside focal medallion
+        let mid_dist = (0.5 * (amx + bmx) - fx).hypot(0.5 * (amz + bmz) - fz);
+        if mid_dist < 1.0 {
+            continue;
+        }
+        let sag_m = (0.45 + len * 0.025).clamp(0.45, 0.95);
+        let lanterns = ((len / 3.2).floor() as u8).clamp(2, 7);
+        let banners = ((len / 4.0).floor() as u8).clamp(2, 6);
+        let kind = match (i + (plan.seed as usize)) % 3 {
+            0 => OverheadFestoonKind::CombinedFestoon,
+            1 => OverheadFestoonKind::LanternCable,
+            _ => OverheadFestoonKind::HeraldicBannerLine,
+        };
+        if let (Ok(p0), Ok(p1)) = (PointQ::from_meters(amx, amz), PointQ::from_meters(bmx, bmz)) {
+            spans.push(OverheadFestoonSpan {
+                id: format!("{}_festoon_{}", plan.id, i),
+                kind,
+                start_xz: p0,
+                end_xz: p1,
+                anchor_y_m,
+                sag_m,
+                lantern_count: lanterns,
+                banner_count: banners,
+                palette_id: palette_id.to_string(),
+            });
+        }
+    }
+    spans
+}
+
+/// Authoritative 5-Capital primary plaza materialization registry (Wave 2 W2-06).
+///
+/// Guarantees ALL 5 capitals (`Greyharbor`, `Dawncrest`, `Whitebirch`, `Ironvein`, `Frostgate`)
+/// materialize 4 concentric paving rings, 3 enclosing frontage arcs, `>= 6` multi-role life
+/// clusters (`>= 3` complementary roles each, including `eco_can_` tree-pit canopy groves),
+/// zero event-ring intrusions (`2.0..4.4 m`), zero overlaps, and `<= 10 mm` grounding gap.
+pub fn capital_plaza_materialization(city_id: &str, seed: u64) -> PlazaMaterializationPlan {
+    match city_id {
+        "pilot_port_hydro_megacity" | "greyharbor" => greyharbor_market_plaza_materialization(seed),
+        "capital_morningstar_dawncrest" | "morningstar" | "dawncrest" => {
+            build_regional_capital_plaza(
+                "dawncrest_sunmeadow_market_plaza",
+                [3915.0, 940.0],
+                "c9_cap_dc_vaulted_grain_arcade",
+                "c9_exh_carved_compass_fountain",
+                "eco_can_broadleaf_edge_sapling_trio",
+                "eco_can_birch_grove_slender_clump",
+                seed,
+            )
+        }
+        "capital_emeraldbough_whitebirch" | "emeraldbough" | "whitebirch" => {
+            build_regional_capital_plaza(
+                "whitebirch_herbarium_market_plaza",
+                [4285.0, -2024.0],
+                "c1_prem_emeraldbough_silk_florist_pavilion",
+                "c9_exh_stone_dove_water_basin",
+                "eco_can_birch_grove_slender_clump",
+                "eco_can_broadleaf_edge_sapling_trio",
+                seed,
+            )
+        }
+        "capital_copperanvil_ironvein" | "copperanvil" | "ironvein" => {
+            build_regional_capital_plaza(
+                "ironvein_assay_foundry_plaza",
+                [-4510.0, -1730.0],
+                "c9_cap_iv_stone_vault_alehall",
+                "c8_str_sundial_shadow_altar",
+                "eco_can_alpine_krummholz_dwarf_pine",
+                "eco_can_broadleaf_edge_sapling_trio",
+                seed,
+            )
+        }
+        "capital_ironthorn_frostgate" | "ironthorn" | "frostgate" => {
+            build_regional_capital_plaza(
+                "frostgate_basalt_muster_plaza",
+                [-950.0, -5444.0],
+                "c1_prem_bridgehead_stone_general_shop",
+                "c8_str_guild_crest_pillar",
+                "eco_can_alpine_krummholz_dwarf_pine",
+                "eco_can_birch_grove_slender_clump",
+                seed,
+            )
+        }
+        _ => greyharbor_market_plaza_materialization(seed),
+    }
+}
+
+fn build_regional_capital_plaza(
+    plaza_id: &str,
+    center_xz: [f64; 2],
+    hero_building: &str,
+    focal_entry: &str,
+    canopy_west: &str,
+    canopy_east: &str,
+    seed: u64,
+) -> PlazaMaterializationPlan {
+    let [cx, cz] = center_xz;
+    let center = PointQ::from_meters(cx, cz).unwrap_or(PointQ::ZERO);
+    let reserved_event_ring = ReservedEventRingSpec {
+        center,
+        inner_radius_m: 2.0,
+        outer_radius_m: 4.4,
+    };
+
+    let rings = [
+        PavingRing {
+            id: "focal_medallion".to_string(),
+            kind: PavingRingKind::FocalMedallion,
+            inner_radius_m: 0.0,
+            outer_radius_m: 2.0,
+            uv_mode: PavingUvMode::PolarPlaza,
+            surface_zone: SurfaceZone::Plaza,
+        },
+        PavingRing {
+            id: "inner_promenade".to_string(),
+            kind: PavingRingKind::InnerPromenade,
+            inner_radius_m: 2.0,
+            outer_radius_m: 4.4,
+            uv_mode: PavingUvMode::PolarPlaza,
+            surface_zone: SurfaceZone::Plaza,
+        },
+        PavingRing {
+            id: "seating_ring".to_string(),
+            kind: PavingRingKind::SeatingRing,
+            inner_radius_m: 4.4,
+            outer_radius_m: 7.2,
+            uv_mode: PavingUvMode::RadialMosaic,
+            surface_zone: SurfaceZone::Plaza,
+        },
+        PavingRing {
+            id: "market_apron".to_string(),
+            kind: PavingRingKind::MarketApron,
+            inner_radius_m: 7.2,
+            outer_radius_m: 15.0,
+            uv_mode: PavingUvMode::CobbleApron,
+            surface_zone: SurfaceZone::Frontage,
+        },
+    ];
+    let paving_surfaces = rings.iter().map(PavingRing::surface_binding).collect();
+
+    let alt_bld = if seed % 2 == 0 {
+        "c9_blp_corner_horology_branch"
+    } else {
+        "c9_blp_brickoven_bakery_branch"
+    };
+
+    let frontage_bays = vec![
+        FrontageArcBay {
+            bay_id: format!("{}_arc_north_w", plaza_id),
+            arc_id: "north_arcade_arc".to_string(),
+            catalog_entry_id: hero_building.to_string(),
+            center: PointQ::from_meters(cx - 10.0, cz - 24.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: 0.0,
+            width_m: 11.0,
+            depth_m: 9.0,
+            height_m: 11.0,
+            stories: 4,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: format!("{}_arc_north_e", plaza_id),
+            arc_id: "north_arcade_arc".to_string(),
+            catalog_entry_id: alt_bld.to_string(),
+            center: PointQ::from_meters(cx + 10.0, cz - 24.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: 0.0,
+            width_m: 11.0,
+            depth_m: 9.0,
+            height_m: 11.0,
+            stories: 4,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: format!("{}_arc_west_n", plaza_id),
+            arc_id: "west_colonnade_arc".to_string(),
+            catalog_entry_id: "mc11_lower_town_arcaded_shophouse".to_string(),
+            center: PointQ::from_meters(cx - 24.0, cz - 7.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: PI * 0.5,
+            width_m: 11.0,
+            depth_m: 9.0,
+            height_m: 11.5,
+            stories: 4,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: format!("{}_arc_west_s", plaza_id),
+            arc_id: "west_colonnade_arc".to_string(),
+            catalog_entry_id: hero_building.to_string(),
+            center: PointQ::from_meters(cx - 24.0, cz + 8.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: PI * 0.5,
+            width_m: 11.0,
+            depth_m: 9.0,
+            height_m: 10.5,
+            stories: 3,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: format!("{}_arc_east_n", plaza_id),
+            arc_id: "east_promenade_arc".to_string(),
+            catalog_entry_id: alt_bld.to_string(),
+            center: PointQ::from_meters(cx + 24.0, cz - 7.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: -PI * 0.5,
+            width_m: 11.0,
+            depth_m: 9.0,
+            height_m: 11.0,
+            stories: 4,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+        FrontageArcBay {
+            bay_id: format!("{}_arc_east_s", plaza_id),
+            arc_id: "east_promenade_arc".to_string(),
+            catalog_entry_id: "c1_prem_bridgehead_stone_general_shop".to_string(),
+            center: PointQ::from_meters(cx + 24.0, cz + 8.0).unwrap_or(PointQ::ZERO),
+            yaw_rad: -PI * 0.5,
+            width_m: 11.0,
+            depth_m: 9.0,
+            height_m: 10.2,
+            stories: 3,
+            has_colonnade: true,
+            grounding_gap_m: 0.0,
+        },
+    ];
+
+    let mk = |suffix: &str, role: &str, entry: &str, dx: f64, dz: f64, yaw: f64, r: f64, co: bool| {
+        LifeClusterMember {
+            id: format!("{}_{}", plaza_id, suffix),
+            role: role.to_string(),
+            catalog_entry_id: entry.to_string(),
+            position: PointQ::from_meters(cx + dx, cz + dz).unwrap_or(PointQ::ZERO),
+            yaw_rad: yaw,
+            footprint_radius_m: r,
+            grounding_gap_m: 0.0,
+            co_seated_with_anchor: co,
+        }
+    };
+    let yaw_to = |dx: f64, dz: f64| (-dx).atan2(-dz);
+
+    let life_clusters = vec![
+        FunctionalLifeCluster {
+            id: format!("{}_cluster_central_civic", plaza_id),
+            kind: LifeClusterKind::CentralCivic,
+            arc_id: "focal_center".to_string(),
+            anchor: center,
+            members: vec![
+                mk("cc_focal", "central_landmark", focal_entry, 0.0, 0.0, 0.0, 0.85, false),
+                mk("cc_bench_w", "social_seating", "c9_exh_wrought_seaview_bench", -6.0, 0.0, yaw_to(-6.0, 0.0), 0.90, false),
+                mk("cc_bench_e", "social_seating", "c10_urb_stoneslab_alley_bench", 6.0, 0.0, yaw_to(6.0, 0.0), 0.85, false),
+                mk("cc_lamp_s", "street_lantern", "c9_exh_castiron_promenade_lamp", 0.0, 6.4, yaw_to(0.0, 6.4), 0.65, false),
+                mk("cc_planter_n", "planter", "c10_urb_claypot_geranium_box", 0.0, -6.4, yaw_to(0.0, -6.4), 0.55, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: format!("{}_cluster_sw_market_island", plaza_id),
+            kind: LifeClusterKind::MerchantStall,
+            arc_id: "west_colonnade_arc".to_string(),
+            anchor: PointQ::from_meters(cx - 10.5, cz + 8.5).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk("sw_stall", "merchant_stall", "c10_urb_slanted_veggie_stall", -10.5, 8.5, PI * 0.5, 0.90, false),
+                mk("sw_awning", "striped_awning", "c10_urb_striped_market_awning", -10.5, 11.2, PI * 0.5, 1.05, false),
+                mk("sw_crates", "crates", "c10_urb_roped_cargo_crate_pile", -7.8, 10.2, PI * 0.5, 0.88, false),
+                mk("sw_sign", "signage", "c9_exh_wrought_shop_signpost", -8.0, 7.6, PI * 0.5, 0.65, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: format!("{}_cluster_se_market_island", plaza_id),
+            kind: LifeClusterKind::MerchantStall,
+            arc_id: "east_promenade_arc".to_string(),
+            anchor: PointQ::from_meters(cx + 10.5, cz + 8.5).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk("se_stall", "merchant_stall", "c8_str_pottery_wicker_stall", 10.5, 8.5, -PI * 0.5, 0.95, false),
+                mk("se_awning", "striped_awning", "c10_urb_bamboo_shade_canopy", 10.5, 11.2, -PI * 0.5, 1.05, false),
+                mk("se_crates", "crates", "c10_urb_oak_ale_cask_stack", 7.8, 10.2, -PI * 0.5, 0.82, false),
+                mk("se_notice", "signage", "c10_urb_stepped_cap_notice_pillar", 8.0, 7.6, -PI * 0.5, 0.65, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: format!("{}_cluster_nw_tree_grove", plaza_id),
+            kind: LifeClusterKind::TreeShadeGrove,
+            arc_id: "north_arcade_arc".to_string(),
+            anchor: PointQ::from_meters(cx - 10.5, cz - 10.5).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk("nw_pit", "tree_pit", "u_sec_treepit_raised_granite_collar", -10.5, -10.5, 0.0, 1.35, false),
+                mk("nw_canopy", "canopy_tree", canopy_west, -10.5, -10.5, 0.35, 0.45, true),
+                mk("nw_bench", "bench", "c10_urb_stoneslab_alley_bench", -13.2, -10.5, PI * 0.5, 0.85, false),
+                mk("nw_lamp", "street_lantern", "c10_urb_twinarm_iron_lamppost", -10.5, -13.2, 0.0, 0.68, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: format!("{}_cluster_ne_tree_grove", plaza_id),
+            kind: LifeClusterKind::TreeShadeGrove,
+            arc_id: "north_arcade_arc".to_string(),
+            anchor: PointQ::from_meters(cx + 10.5, cz - 10.5).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk("ne_pit", "tree_pit", "u_sec_treepit_iron_grille_square", 10.5, -10.5, 0.0, 1.25, false),
+                mk("ne_canopy", "canopy_tree", canopy_east, 10.5, -10.5, 1.05, 0.45, true),
+                mk("ne_bench", "bench", "c9_exh_wrought_seaview_bench", 13.2, -10.5, -PI * 0.5, 0.90, false),
+                mk("ne_planter", "planter", "c10_urb_stone_step_planter_pair", 10.5, -13.2, 0.0, 0.65, false),
+            ],
+        },
+        FunctionalLifeCluster {
+            id: format!("{}_cluster_north_shopfront", plaza_id),
+            kind: LifeClusterKind::ShopfrontThreshold,
+            arc_id: "north_arcade_arc".to_string(),
+            anchor: PointQ::from_meters(cx, cz - 14.5).unwrap_or(PointQ::ZERO),
+            members: vec![
+                mk("ns_stoop", "stoop", "u_sec_curb_step_double_civic", 0.0, -14.5, 0.0, 1.20, false),
+                mk("ns_display", "display_stand", "c9_exh_parasol_cafe_table_set", -3.4, -14.5, 0.0, 1.05, false),
+                mk("ns_alcove", "waiting_alcove", "c10_urb_twowheel_plank_handcart", 3.4, -14.5, 0.0, 0.95, false),
+                mk("ns_lamp", "street_lantern", "mc_lit_single_arm_iron_streetlamp", 0.0, -11.6, 0.0, 0.55, false),
+            ],
+        },
+    ];
+
+    PlazaMaterializationPlan {
+        plaza_id: plaza_id.to_string(),
+        reserved_event_ring,
+        paving_surfaces,
+        frontage_bays,
+        life_clusters,
+    }
+}
+
+#[cfg(test)]
+mod w2_plaza_tests {
+    use super::*;
+
+    #[test]
+    fn all_five_capitals_materialize_rich_zero_overlap_plazas() {
+        let capitals = [
+            "pilot_port_hydro_megacity",
+            "capital_morningstar_dawncrest",
+            "capital_emeraldbough_whitebirch",
+            "capital_copperanvil_ironvein",
+            "capital_ironthorn_frostgate",
+        ];
+        let arcs = vec![
+            "north_arcade_arc".to_string(),
+            "west_colonnade_arc".to_string(),
+            "east_promenade_arc".to_string(),
+        ];
+        for (idx, cid) in capitals.iter().enumerate() {
+            let plan = capital_plaza_materialization(cid, 20261228 + idx as u64);
+            let rep = plan.validate(&arcs);
+            assert!(
+                rep.ok,
+                "capital {} failed plaza materialization: {:?}",
+                cid, rep.errors
+            );
+            assert_eq!(rep.frontage_arcs_realized, 3);
+            assert_eq!(rep.paving_rings_realized, 4);
+            assert!(rep.clusters_realized >= 6);
+            assert!(rep.min_roles_per_cluster >= 3);
+            assert_eq!(rep.event_ring_intrusions, 0);
+            assert_eq!(rep.building_overlaps, 0);
+            assert_eq!(rep.prop_overlaps, 0);
+            assert!(rep.max_grounding_gap_m <= 0.01);
+            assert!(rep.has_eco_canopy_cluster);
+        }
+    }
+
+    #[test]
+    fn wide_plaza_emits_mid_apron_islands_and_overhead_festoons() {
+        let center = PointQ::from_meters(100.0, -200.0).unwrap();
+        let entrance = Corridor::from_meters(
+            "south_entry",
+            CorridorKind::Entrance,
+            &[[100.0, -180.0], [100.0, -193.0]],
+            2.2,
+        );
+        let input = PlazaSolveInput::rectangular(
+            "wide_market",
+            DistrictArchetype::Market,
+            42,
+            center,
+            18.0,
+            18.0,
+            vec![entrance],
+        );
+        let plan = solve_plaza(&input);
+        let report = plan.validate(1.6);
+        assert!(report.ok, "wide plaza validation errors: {:?}", report.errors);
+        let mid_count = plan
+            .sockets
+            .iter()
+            .filter(|s| s.arc_id.as_deref() == Some("mid_apron_island"))
+            .count();
+        assert!(mid_count >= 2, "expected >= 2 mid-apron life islands, got {}", mid_count);
+
+        let festoons = solve_overhead_festoon_spans(&plan, 12.0, "greyharbor_maritime");
+        assert!(festoons.len() >= 2, "expected >= 2 overhead festoon spans");
+        for f in &festoons {
+            assert!(f.span_length_m() >= 5.0);
+            assert!(f.min_clearance_y_m() >= 16.0);
+            assert!(f.lantern_count >= 2);
+            assert!(f.banner_count >= 2);
+        }
+    }
 }

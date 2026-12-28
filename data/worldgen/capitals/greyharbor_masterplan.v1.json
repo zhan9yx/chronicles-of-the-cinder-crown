@@ -4406,6 +4406,168 @@
       "facadeBindingLayer": 1,
       "role": "watchtower",
       "stories": 4
+    },
+    {
+      "id": "w2_greyharbor_suburb_bld_0",
+      "assetId": "c6_guild_stone_windmill_gristmill",
+      "district": "hydro_mill_gorge",
+      "lotId": "lot_w2_greyharbor_suburb_bld_0",
+      "posM": [
+        -340,
+        34,
+        -610
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        14.1875,
+        6.9375,
+        12.4375
+      ],
+      "streetFrontageEdge": "road_hydromill_gorge_way",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -340,
+        34,
+        -606.18
+      ],
+      "facadeBindingLayer": 4,
+      "role": "hydro_mill",
+      "stories": 3
+    },
+    {
+      "id": "w2_greyharbor_suburb_bld_1",
+      "assetId": "c1_rural_windmill_granary_l_farmstead",
+      "district": "hydro_mill_gorge",
+      "lotId": "lot_w2_greyharbor_suburb_bld_1",
+      "posM": [
+        -420,
+        34,
+        -560
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        12.75,
+        10.0625,
+        12
+      ],
+      "streetFrontageEdge": "road_hydromill_gorge_way",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -416.19,
+        34,
+        -556.19
+      ],
+      "facadeBindingLayer": 4,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "w2_greyharbor_suburb_bld_2",
+      "assetId": "c6_guild_belltower_sentry_post",
+      "district": "hydro_mill_gorge",
+      "lotId": "lot_w2_greyharbor_suburb_bld_2",
+      "posM": [
+        -500,
+        34,
+        -520
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        6.9375,
+        7.0625,
+        14.5625
+      ],
+      "streetFrontageEdge": "road_hydromill_gorge_way",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -496.12,
+        34,
+        -520
+      ],
+      "facadeBindingLayer": 4,
+      "role": "watchtower",
+      "stories": 3
+    },
+    {
+      "id": "w2_greyharbor_suburb_bld_3",
+      "assetId": "c5_rur_orchard_cider_press_barn",
+      "district": "artisan_guild_terrace",
+      "lotId": "lot_w2_greyharbor_suburb_bld_3",
+      "posM": [
+        420,
+        42,
+        -620
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        11.9375,
+        9.1875,
+        12.1875
+      ],
+      "streetFrontageEdge": "road_guild_terrace_boulevard",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        423.5,
+        42,
+        -623.5
+      ],
+      "facadeBindingLayer": 7,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "w2_greyharbor_suburb_bld_4",
+      "assetId": "c1_rural_orchard_cider_courtyard_homestead",
+      "district": "inner_rampart_crescent",
+      "lotId": "lot_w2_greyharbor_suburb_bld_4",
+      "posM": [
+        430,
+        78,
+        -900
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        13,
+        11.5,
+        8.875
+      ],
+      "streetFrontageEdge": "road_rampart_to_acropolis_ascent",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        430,
+        78,
+        -906.1
+      ],
+      "facadeBindingLayer": 11,
+      "role": "residential_rowhouse",
+      "stories": 2
+    },
+    {
+      "id": "w2_greyharbor_suburb_bld_5",
+      "assetId": "c5_rur_stilted_timber_granary",
+      "district": "inner_rampart_crescent",
+      "lotId": "lot_w2_greyharbor_suburb_bld_5",
+      "posM": [
+        -160,
+        78,
+        -920
+      ],
+      "yawDeg": 225,
+      "footprintM": [
+        10.9375,
+        8.625,
+        11.0625
+      ],
+      "streetFrontageEdge": "road_rampart_to_acropolis_ascent",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -163.3,
+        78,
+        -923.3
+      ],
+      "facadeBindingLayer": 11,
+      "role": "artisan_workshop",
+      "stories": 2
     }
   ],
   "props": [
@@ -8803,6 +8965,3125 @@
         4.8125
       ],
       "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_ring_0",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        55.3,
+        12,
+        -452.2
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        48.5,
+        -452.2
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl0_ring_1",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "planter",
+      "posM": [
+        55.04,
+        12,
+        -446.39
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        48.5,
+        -452.2
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl0_ring_2",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        48.5,
+        12,
+        -445.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        48.5,
+        -452.2
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl0_ring_3",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "planter",
+      "posM": [
+        44.19,
+        12,
+        -446.53
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        48.5,
+        -452.2
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl0_ring_4",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        41.2,
+        12,
+        -451.33
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        48.5,
+        -452.2
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl0_ring_5",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "planter",
+      "posM": [
+        43.19,
+        12,
+        -456.14
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        48.5,
+        -452.2
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl0_ring_6",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        48.5,
+        12,
+        -459
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        48.5,
+        -452.2
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_0",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        58.77,
+        12,
+        -450.33
+      ],
+      "yawDeg": -100.3,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_1",
+      "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_1",
+      "propRole": "seating_table",
+      "posM": [
+        62.64,
+        12,
+        -443.76
+      ],
+      "yawDeg": -130.3,
+      "footprintM": [
+        1.92,
+        1.28,
+        1.328
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_2",
+      "assetId": "c10_urb_burlap_grain_pallet",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        53.42,
+        12,
+        -442.37
+      ],
+      "yawDeg": -160.3,
+      "footprintM": [
+        1.52,
+        1.2,
+        0.8
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_3",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_3",
+      "propRole": "signpost",
+      "posM": [
+        44.95,
+        12,
+        -440.07
+      ],
+      "yawDeg": 169.7,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_4",
+      "assetId": "c8_str_pottery_wicker_stall",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        42.96,
+        12,
+        -443.54
+      ],
+      "yawDeg": 139.7,
+      "footprintM": [
+        1.818,
+        0.972,
+        1.98
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_5",
+      "assetId": "c9_exh_charcoal_chestnut_cart",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_1",
+      "propRole": "shopfront_display",
+      "posM": [
+        36.22,
+        12,
+        -447.81
+      ],
+      "yawDeg": 109.7,
+      "footprintM": [
+        2.32,
+        1.3,
+        2.86
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_6",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_2",
+      "propRole": "streetlamp",
+      "posM": [
+        38.23,
+        12,
+        -454.07
+      ],
+      "yawDeg": 79.7,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_7",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        38.56,
+        12,
+        -460.64
+      ],
+      "yawDeg": 49.7,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_8",
+      "assetId": "c10_urb_windlass_street_well",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_0",
+      "propRole": "dry_fountain",
+      "posM": [
+        43.77,
+        12,
+        -461.33
+      ],
+      "yawDeg": 19.7,
+      "footprintM": [
+        1.728,
+        1.728,
+        2.448
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_9",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_1",
+      "propRole": "bench",
+      "posM": [
+        51.53,
+        12,
+        -463.82
+      ],
+      "yawDeg": -10.3,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_10",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_2",
+      "propRole": "planter",
+      "posM": [
+        52.83,
+        12,
+        -461.56
+      ],
+      "yawDeg": -40.3,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl0_isl_11",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "market_plaza",
+      "clusterId": "w2_plaza_island_0_market_3",
+      "propRole": "streetlamp",
+      "posM": [
+        60.78,
+        12,
+        -456.59
+      ],
+      "yawDeg": -70.3,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_0",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        176.59,
+        2,
+        -182.32
+      ],
+      "yawDeg": -104.3,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_1",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        173.47,
+        2,
+        -178.15
+      ],
+      "yawDeg": -149.3,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_2",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        168.32,
+        2,
+        -177.41
+      ],
+      "yawDeg": 165.7,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_3",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        163.29,
+        2,
+        -180.03
+      ],
+      "yawDeg": 120.7,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_4",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        163.41,
+        2,
+        -185.68
+      ],
+      "yawDeg": 75.7,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_5",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        166.53,
+        2,
+        -189.85
+      ],
+      "yawDeg": 30.7,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_6",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        171.68,
+        2,
+        -190.59
+      ],
+      "yawDeg": -14.3,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_ring_7",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        175.85,
+        2,
+        -187.47
+      ],
+      "yawDeg": -59.3,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        170,
+        -184
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_0",
+      "assetId": "c10_urb_slanted_veggie_stall",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        178.52,
+        2,
+        -179.57
+      ],
+      "yawDeg": -117.5,
+      "footprintM": [
+        1.53,
+        0.867,
+        1.853
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_1",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_1",
+      "propRole": "seating_table",
+      "posM": [
+        176.55,
+        2,
+        -173.71
+      ],
+      "yawDeg": -147.5,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_2",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        170.42,
+        2,
+        -174.41
+      ],
+      "yawDeg": -177.5,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_3",
+      "assetId": "c9_exh_wrought_shop_signpost",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_3",
+      "propRole": "signpost",
+      "posM": [
+        164.37,
+        2,
+        -173.18
+      ],
+      "yawDeg": 152.5,
+      "footprintM": [
+        1.3,
+        0.58,
+        2.66
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_4",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        160.5,
+        2,
+        -178.84
+      ],
+      "yawDeg": 122.5,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_5",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_1",
+      "propRole": "shopfront_display",
+      "posM": [
+        157.81,
+        2,
+        -183.47
+      ],
+      "yawDeg": 92.5,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_6",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_2",
+      "propRole": "streetlamp",
+      "posM": [
+        161.48,
+        2,
+        -188.43
+      ],
+      "yawDeg": 62.5,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_7",
+      "assetId": "c10_urb_burlap_grain_pallet",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        163.45,
+        2,
+        -194.29
+      ],
+      "yawDeg": 32.5,
+      "footprintM": [
+        1.52,
+        1.2,
+        0.8
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_8",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_0",
+      "propRole": "dry_fountain",
+      "posM": [
+        169.58,
+        2,
+        -193.59
+      ],
+      "yawDeg": 2.5,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_9",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_1",
+      "propRole": "bench",
+      "posM": [
+        175.63,
+        2,
+        -194.82
+      ],
+      "yawDeg": -27.5,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_10",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_2",
+      "propRole": "planter",
+      "posM": [
+        178.1,
+        2,
+        -189.16
+      ],
+      "yawDeg": -57.5,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_isl_11",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_market_3",
+      "propRole": "streetlamp",
+      "posM": [
+        182.19,
+        2,
+        -184.53
+      ],
+      "yawDeg": -87.5,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl1_treepit_0",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_grove_0",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        171.93,
+        2,
+        -170.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_greyharbor_pl1_canopy_0"
+    },
+    {
+      "id": "w2_greyharbor_pl1_canopy_0",
+      "assetId": "eco_can_birch_grove_slender_clump",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_grove_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        171.93,
+        2,
+        -170.59
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.6876,
+        3.3126,
+        5.9375
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_greyharbor_pl1_treepit_0"
+    },
+    {
+      "id": "w2_greyharbor_pl1_treepit_1",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_grove_1",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        168.18,
+        2,
+        -197.44
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_greyharbor_pl1_canopy_1"
+    },
+    {
+      "id": "w2_greyharbor_pl1_canopy_1",
+      "assetId": "eco_can_broadleaf_edge_sapling_trio",
+      "district": "customs_quay",
+      "clusterId": "w2_plaza_island_1_grove_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        168.18,
+        2,
+        -197.44
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        3.8126,
+        3.375,
+        5.4375
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_greyharbor_pl1_treepit_1"
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_0",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        351.14,
+        136,
+        -1082.64
+      ],
+      "yawDeg": -118.6,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_1",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        345.97,
+        136,
+        -1079.28
+      ],
+      "yawDeg": -163.6,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_2",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        341.51,
+        136,
+        -1079.36
+      ],
+      "yawDeg": 151.4,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_3",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        337.28,
+        136,
+        -1084.03
+      ],
+      "yawDeg": 106.4,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_4",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        337.36,
+        136,
+        -1088.49
+      ],
+      "yawDeg": 61.4,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_5",
+      "assetId": "c9_exh_stepped_bloom_planter",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        343.03,
+        136,
+        -1092.72
+      ],
+      "yawDeg": 16.4,
+      "footprintM": [
+        2.14,
+        2.14,
+        1.82
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_6",
+      "assetId": "c9_exh_wrought_seaview_bench",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        346.49,
+        136,
+        -1092.64
+      ],
+      "yawDeg": -28.6,
+      "footprintM": [
+        1.792,
+        0.672,
+        1.632
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_ring_7",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        350.72,
+        136,
+        -1087.97
+      ],
+      "yawDeg": -73.6,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        344,
+        -1086
+      ]
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_0",
+      "assetId": "c10_urb_bamboo_redfruit_stand",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        352.19,
+        136,
+        -1077.9
+      ],
+      "yawDeg": -134.7,
+      "footprintM": [
+        1.649,
+        1.054,
+        1.921
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_1",
+      "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_1",
+      "propRole": "seating_table",
+      "posM": [
+        350.53,
+        136,
+        -1072.38
+      ],
+      "yawDeg": -164.7,
+      "footprintM": [
+        1.92,
+        1.28,
+        1.328
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_2",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        339.68,
+        136,
+        -1074.86
+      ],
+      "yawDeg": 165.3,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_3",
+      "assetId": "c9_exh_four_realms_rate_board",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_3",
+      "propRole": "signpost",
+      "posM": [
+        334.07,
+        136,
+        -1075.96
+      ],
+      "yawDeg": 135.3,
+      "footprintM": [
+        1.9,
+        0.48,
+        2.34
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_4",
+      "assetId": "c10_urb_slanted_veggie_stall",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        334.29,
+        136,
+        -1082.96
+      ],
+      "yawDeg": 105.3,
+      "footprintM": [
+        1.53,
+        0.867,
+        1.853
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_5",
+      "assetId": "c9_exh_caravan_sample_wagon",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_1",
+      "propRole": "shopfront_display",
+      "posM": [
+        330.34,
+        136,
+        -1092.38
+      ],
+      "yawDeg": 75.3,
+      "footprintM": [
+        1.8,
+        2.32,
+        2.18
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_6",
+      "assetId": "c9_exh_castiron_promenade_lamp",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_2",
+      "propRole": "streetlamp",
+      "posM": [
+        335.81,
+        136,
+        -1094.1
+      ],
+      "yawDeg": 45.3,
+      "footprintM": [
+        1.386,
+        0.77,
+        2.992
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_7",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        340.27,
+        136,
+        -1099.62
+      ],
+      "yawDeg": 15.3,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_8",
+      "assetId": "c10_urb_windlass_street_well",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_0",
+      "propRole": "dry_fountain",
+      "posM": [
+        346.92,
+        136,
+        -1097.14
+      ],
+      "yawDeg": -14.7,
+      "footprintM": [
+        1.728,
+        1.728,
+        2.448
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_9",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_1",
+      "propRole": "bench",
+      "posM": [
+        353.93,
+        136,
+        -1096.04
+      ],
+      "yawDeg": -44.7,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_10",
+      "assetId": "c10_urb_claypot_geranium_box",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_2",
+      "propRole": "planter",
+      "posM": [
+        355.11,
+        136,
+        -1089.04
+      ],
+      "yawDeg": -74.7,
+      "footprintM": [
+        0.912,
+        0.396,
+        0.792
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_isl_11",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_market_3",
+      "propRole": "streetlamp",
+      "posM": [
+        359.06,
+        136,
+        -1079.99
+      ],
+      "yawDeg": -104.7,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_greyharbor_pl2_treepit_1",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_grove_1",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        347.66,
+        136,
+        -1100.92
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_greyharbor_pl2_canopy_1"
+    },
+    {
+      "id": "w2_greyharbor_pl2_canopy_1",
+      "assetId": "eco_can_birch_grove_slender_clump",
+      "district": "acropolis_citadel",
+      "clusterId": "w2_plaza_island_2_grove_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        347.66,
+        136,
+        -1100.92
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        3.6876,
+        3.3126,
+        5.9375
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_greyharbor_pl2_treepit_1"
+    },
+    {
+      "id": "w2_gh_vessel_galleon_customs",
+      "assetId": "c11_veh_oceangoing_threemast_galleon",
+      "district": "customs_quay",
+      "clusterId": "harbor_vessel_greyharbor_0",
+      "propRole": "civic_statue",
+      "posM": [
+        122,
+        -0.35,
+        -182
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        12.3126,
+        46,
+        24.6875
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_brigantine_customs_n",
+      "assetId": "c11_veh_greysail_brigantine_clipper",
+      "district": "customs_quay",
+      "clusterId": "harbor_vessel_greyharbor_1",
+      "propRole": "civic_statue",
+      "posM": [
+        125,
+        -0.35,
+        -230
+      ],
+      "yawDeg": 5,
+      "footprintM": [
+        10.3126,
+        30,
+        20.4375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_caravel_customs_s",
+      "assetId": "c2_sea_vessel_greyharbor_lateen_caravel",
+      "district": "customs_quay",
+      "clusterId": "harbor_vessel_greyharbor_2",
+      "propRole": "civic_statue",
+      "posM": [
+        130,
+        -0.35,
+        -124
+      ],
+      "yawDeg": -8,
+      "footprintM": [
+        5.3126,
+        19.5,
+        15.9375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_cutter_customs_s2",
+      "assetId": "c11_veh_lighthouse_patrol_cutter",
+      "district": "customs_quay",
+      "clusterId": "harbor_vessel_greyharbor_3",
+      "propRole": "civic_statue",
+      "posM": [
+        132,
+        -0.35,
+        -86
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        4.8126,
+        18,
+        15.6875
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_skiff_customs_1",
+      "assetId": "c2_sea_vessel_river_twin_oar_skiff",
+      "district": "customs_quay",
+      "clusterId": "harbor_vessel_greyharbor_4",
+      "propRole": "civic_statue",
+      "posM": [
+        139,
+        -0.35,
+        -148
+      ],
+      "yawDeg": 14,
+      "footprintM": [
+        2.8126,
+        8,
+        3.8125
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_ferry_customs_2",
+      "assetId": "c11_veh_canopied_blackawn_ferry",
+      "district": "customs_quay",
+      "clusterId": "harbor_vessel_greyharbor_5",
+      "propRole": "civic_statue",
+      "posM": [
+        139,
+        -0.35,
+        -104
+      ],
+      "yawDeg": -12,
+      "footprintM": [
+        2.8126,
+        8,
+        3.9375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_spice_clipper_west",
+      "assetId": "c3_gh_vessel_spice_clipper_schooner",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_6",
+      "propRole": "civic_statue",
+      "posM": [
+        -124,
+        -0.35,
+        -188
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        7.5626,
+        30,
+        19.9375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_salvage_winch_west_n",
+      "assetId": "c11_veh_deepwater_salvage_winchship",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_7",
+      "propRole": "civic_statue",
+      "posM": [
+        -124,
+        -0.35,
+        -234
+      ],
+      "yawDeg": 175,
+      "footprintM": [
+        7.5,
+        29,
+        10.1875
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_grainbarge_west_s",
+      "assetId": "c11_veh_inland_flatbottom_grainbarge",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_8",
+      "propRole": "civic_statue",
+      "posM": [
+        -126,
+        -0.35,
+        -132
+      ],
+      "yawDeg": 185,
+      "footprintM": [
+        5.0626,
+        18,
+        11.9375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_riverboat_west_s2",
+      "assetId": "c11_veh_steam_paddlewheel_riverboat",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_9",
+      "propRole": "civic_statue",
+      "posM": [
+        -130,
+        -0.35,
+        -94
+      ],
+      "yawDeg": 170,
+      "footprintM": [
+        3.56,
+        7.32,
+        4.6
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_gilded_brig_west",
+      "assetId": "c4_gh_vessel_gilded_merchant_brigantine",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_10",
+      "propRole": "civic_statue",
+      "posM": [
+        -133,
+        -0.35,
+        -78
+      ],
+      "yawDeg": 192,
+      "footprintM": [
+        2.205,
+        6.255,
+        5.715
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_royal_brig_basin_e",
+      "assetId": "c2_sea_vessel_morningstar_royal_square_brig",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_11",
+      "propRole": "civic_statue",
+      "posM": [
+        66,
+        -0.35,
+        -152
+      ],
+      "yawDeg": -22,
+      "footprintM": [
+        13.32,
+        47.48,
+        23.55
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_catamaran_basin_w",
+      "assetId": "c11_veh_catamaran_coral_fishingboat",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_12",
+      "propRole": "civic_statue",
+      "posM": [
+        -68,
+        -0.35,
+        -148
+      ],
+      "yawDeg": 28,
+      "footprintM": [
+        5.3126,
+        16,
+        7.9375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_proa_basin_w2",
+      "assetId": "c3_pi_vessel_outrigger_crabclaw_proa",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_13",
+      "propRole": "civic_statue",
+      "posM": [
+        -64,
+        -0.35,
+        -98
+      ],
+      "yawDeg": 40,
+      "footprintM": [
+        5.0626,
+        16,
+        7.9375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_trimaran_basin_e2",
+      "assetId": "c2_sea_vessel_emeraldbough_heartwood_trimaran",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_14",
+      "propRole": "civic_statue",
+      "posM": [
+        72,
+        -0.35,
+        -96
+      ],
+      "yawDeg": -35,
+      "footprintM": [
+        7.0626,
+        18,
+        15.1875
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_pleasureboat_mole_e",
+      "assetId": "c11_veh_silverlake_painted_pleasureboat",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_15",
+      "propRole": "civic_statue",
+      "posM": [
+        59,
+        -0.35,
+        -33.34
+      ],
+      "yawDeg": 85,
+      "footprintM": [
+        2.75,
+        9,
+        4
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_raft_mole_w",
+      "assetId": "c4_mf_vessel_poled_bamboo_apothecary_raft",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_16",
+      "propRole": "civic_statue",
+      "posM": [
+        -51,
+        -0.35,
+        -36.8
+      ],
+      "yawDeg": -85,
+      "footprintM": [
+        2.5626,
+        7.8126,
+        3.5625
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_vessel_voyaging_cat_outer_e",
+      "assetId": "c4_pi_vessel_twin_hull_voyaging_catamaran",
+      "district": "harbor_sea_gate",
+      "clusterId": "harbor_vessel_greyharbor_17",
+      "propRole": "civic_statue",
+      "posM": [
+        204,
+        -0.35,
+        -46
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        5.0626,
+        19,
+        8.6875
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_hoist_0",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_0",
+      "propRole": "cargo_crate",
+      "posM": [
+        152,
+        2,
+        -244
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_bollard_0",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_0",
+      "propRole": "bollard",
+      "posM": [
+        148.5,
+        2,
+        -238
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_crate_0",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_0",
+      "propRole": "cargo_crate",
+      "posM": [
+        158,
+        2,
+        -241
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_cask_0",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_0",
+      "propRole": "barrel_cask",
+      "posM": [
+        158,
+        2,
+        -247
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_hoist_1",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_1",
+      "propRole": "cargo_crate",
+      "posM": [
+        152,
+        2,
+        -220
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_bollard_1",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_1",
+      "propRole": "bollard",
+      "posM": [
+        148.5,
+        2,
+        -214
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_crate_1",
+      "assetId": "c10_urb_burlap_grain_pallet",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_1",
+      "propRole": "cargo_crate",
+      "posM": [
+        158,
+        2,
+        -217
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.52,
+        1.2,
+        0.8
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_cask_1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_1",
+      "propRole": "barrel_cask",
+      "posM": [
+        158,
+        2,
+        -223
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_hoist_2",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        152,
+        2,
+        -196
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_bollard_2",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_2",
+      "propRole": "bollard",
+      "posM": [
+        148.5,
+        2,
+        -190
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_crate_2",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        158,
+        2,
+        -193
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_cask_2",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_2",
+      "propRole": "barrel_cask",
+      "posM": [
+        158,
+        2,
+        -199
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_hoist_3",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_3",
+      "propRole": "cargo_crate",
+      "posM": [
+        152,
+        2,
+        -162
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_bollard_3",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_3",
+      "propRole": "bollard",
+      "posM": [
+        148.5,
+        2,
+        -156
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_crate_3",
+      "assetId": "c10_urb_burlap_grain_pallet",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_3",
+      "propRole": "cargo_crate",
+      "posM": [
+        158,
+        2,
+        -159
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.52,
+        1.2,
+        0.8
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_cask_3",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        158,
+        2,
+        -165
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_hoist_4",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_4",
+      "propRole": "cargo_crate",
+      "posM": [
+        152,
+        2,
+        -138
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_bollard_4",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_4",
+      "propRole": "bollard",
+      "posM": [
+        148.5,
+        2,
+        -132
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_crate_4",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_4",
+      "propRole": "cargo_crate",
+      "posM": [
+        155,
+        2,
+        -135
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_cask_4",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_4",
+      "propRole": "barrel_cask",
+      "posM": [
+        154.1,
+        2,
+        -138.75
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_hoist_5",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_5",
+      "propRole": "cargo_crate",
+      "posM": [
+        152,
+        2,
+        -112
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_bollard_5",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_5",
+      "propRole": "bollard",
+      "posM": [
+        148.5,
+        2,
+        -106
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_crate_5",
+      "assetId": "c10_urb_burlap_grain_pallet",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_5",
+      "propRole": "cargo_crate",
+      "posM": [
+        158,
+        2,
+        -109
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.52,
+        1.2,
+        0.8
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_cask_5",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_5",
+      "propRole": "barrel_cask",
+      "posM": [
+        158,
+        2,
+        -115
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_hoist_6",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_6",
+      "propRole": "cargo_crate",
+      "posM": [
+        152,
+        2,
+        -88
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_bollard_6",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_6",
+      "propRole": "bollard",
+      "posM": [
+        148.5,
+        2,
+        -82
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_crate_6",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_6",
+      "propRole": "cargo_crate",
+      "posM": [
+        158,
+        2,
+        -85
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_cq_cask_6",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "customs_quay",
+      "clusterId": "harbor_quay_crane_6",
+      "propRole": "barrel_cask",
+      "posM": [
+        158,
+        2,
+        -91
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_hoist_0",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_0",
+      "propRole": "cargo_crate",
+      "posM": [
+        -148,
+        2,
+        -236
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_bollard_0",
+      "assetId": "c9_exh_quay_bronze_bollard",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_0",
+      "propRole": "bollard",
+      "posM": [
+        -144.5,
+        2,
+        -231
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        0.975,
+        0.96
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_net_0",
+      "assetId": "c6_home_net_drying_rack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_0",
+      "propRole": "cargo_crate",
+      "posM": [
+        -174,
+        2,
+        -236
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.193,
+        0.799,
+        1.938
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_cask_0",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_0",
+      "propRole": "barrel_cask",
+      "posM": [
+        -178,
+        2,
+        -232
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_hoist_1",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_1",
+      "propRole": "cargo_crate",
+      "posM": [
+        -148,
+        2,
+        -204
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_bollard_1",
+      "assetId": "c9_exh_quay_bronze_bollard",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_1",
+      "propRole": "bollard",
+      "posM": [
+        -144.5,
+        2,
+        -199
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        0.975,
+        0.96
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_net_1",
+      "assetId": "c10_cst_bamboo_crabpot_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_1",
+      "propRole": "cargo_crate",
+      "posM": [
+        -171.75,
+        2,
+        -207.9
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.28,
+        0.84,
+        1.52
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_cask_1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_1",
+      "propRole": "barrel_cask",
+      "posM": [
+        -177.25,
+        2,
+        -198.7
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_hoist_2",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        -148,
+        2,
+        -172
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_bollard_2",
+      "assetId": "c9_exh_quay_bronze_bollard",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_2",
+      "propRole": "bollard",
+      "posM": [
+        -144.5,
+        2,
+        -167
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        0.975,
+        0.96
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_net_2",
+      "assetId": "c6_home_net_drying_rack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        -174,
+        2,
+        -172
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.193,
+        0.799,
+        1.938
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_cask_2",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_2",
+      "propRole": "barrel_cask",
+      "posM": [
+        -176.5,
+        2,
+        -168
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_hoist_3",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_3",
+      "propRole": "cargo_crate",
+      "posM": [
+        -148,
+        2,
+        -140
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_bollard_3",
+      "assetId": "c9_exh_quay_bronze_bollard",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_3",
+      "propRole": "bollard",
+      "posM": [
+        -144.5,
+        2,
+        -135
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        0.975,
+        0.96
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_net_3",
+      "assetId": "c10_cst_bamboo_crabpot_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_3",
+      "propRole": "cargo_crate",
+      "posM": [
+        -174,
+        2,
+        -140
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.28,
+        0.84,
+        1.52
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_cask_3",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        -178,
+        2,
+        -136
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_hoist_4",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_4",
+      "propRole": "cargo_crate",
+      "posM": [
+        -148,
+        2,
+        -108
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_bollard_4",
+      "assetId": "c9_exh_quay_bronze_bollard",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_4",
+      "propRole": "bollard",
+      "posM": [
+        -144.5,
+        2,
+        -103
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        0.975,
+        0.96
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_net_4",
+      "assetId": "c6_home_net_drying_rack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_4",
+      "propRole": "cargo_crate",
+      "posM": [
+        -174,
+        2,
+        -108
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.193,
+        0.799,
+        1.938
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_cask_4",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_4",
+      "propRole": "barrel_cask",
+      "posM": [
+        -176.5,
+        2,
+        -104
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_hoist_5",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_5",
+      "propRole": "cargo_crate",
+      "posM": [
+        -148,
+        2,
+        -80
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_bollard_5",
+      "assetId": "c9_exh_quay_bronze_bollard",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_5",
+      "propRole": "bollard",
+      "posM": [
+        -146,
+        2,
+        -77.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.32,
+        0.975,
+        0.96
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_net_5",
+      "assetId": "c10_cst_bamboo_crabpot_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_5",
+      "propRole": "cargo_crate",
+      "posM": [
+        -174,
+        2,
+        -80
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.28,
+        0.84,
+        1.52
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_gh_ww_cask_5",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "harbor_sea_gate",
+      "clusterId": "west_wharf_crane_5",
+      "propRole": "barrel_cask",
+      "posM": [
+        -178,
+        2,
+        -76
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_greyharbor_orchard_0_0",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -328,
+        34,
+        -610
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_0_1",
+      "assetId": "c6_home_red_apple_tree",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -340,
+        34,
+        -593
+      ],
+      "yawDeg": 83,
+      "footprintM": [
+        3.95,
+        3.6,
+        4.1
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_0_2",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -352,
+        34,
+        -610
+      ],
+      "yawDeg": 166,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_0_3",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -340,
+        34,
+        -627
+      ],
+      "yawDeg": 249,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_1_0",
+      "assetId": "c6_home_red_apple_tree",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -406.47,
+        34,
+        -554.25
+      ],
+      "yawDeg": 37,
+      "footprintM": [
+        3.95,
+        3.6,
+        4.1
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_1_1",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -428.15,
+        34,
+        -545.08
+      ],
+      "yawDeg": 120,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_1_2",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -432.03,
+        34,
+        -563.16
+      ],
+      "yawDeg": 203,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_1_3",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -411.85,
+        34,
+        -574.92
+      ],
+      "yawDeg": 286,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_2_0",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -493.52,
+        34,
+        -509.9
+      ],
+      "yawDeg": 74,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_2_1",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -514.31,
+        34,
+        -510.81
+      ],
+      "yawDeg": 157,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_2_2",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -506.48,
+        34,
+        -530.1
+      ],
+      "yawDeg": 240,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_2_3",
+      "assetId": "c6_home_red_apple_tree",
+      "district": "hydro_mill_gorge",
+      "clusterId": "suburban_orchard_greyharbor_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -485.69,
+        34,
+        -529.19
+      ],
+      "yawDeg": 323,
+      "footprintM": [
+        3.95,
+        3.6,
+        4.1
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_3_0",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "artisan_guild_terrace",
+      "clusterId": "suburban_orchard_greyharbor_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        420.85,
+        42,
+        -608.03
+      ],
+      "yawDeg": 111,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_3_1",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "artisan_guild_terrace",
+      "clusterId": "suburban_orchard_greyharbor_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        403.04,
+        42,
+        -618.8
+      ],
+      "yawDeg": 194,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_3_2",
+      "assetId": "c6_home_red_apple_tree",
+      "district": "artisan_guild_terrace",
+      "clusterId": "suburban_orchard_greyharbor_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        419.15,
+        42,
+        -631.97
+      ],
+      "yawDeg": 277,
+      "footprintM": [
+        3.95,
+        3.6,
+        4.1
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_3_3",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "artisan_guild_terrace",
+      "clusterId": "suburban_orchard_greyharbor_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        436.96,
+        42,
+        -621.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_4_0",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        425.01,
+        78,
+        -889.09
+      ],
+      "yawDeg": 148,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_4_1",
+      "assetId": "c6_home_red_apple_tree",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        414.54,
+        78,
+        -907.07
+      ],
+      "yawDeg": 231,
+      "footprintM": [
+        3.95,
+        3.6,
+        4.1
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_4_2",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        434.99,
+        78,
+        -910.91
+      ],
+      "yawDeg": 314,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_4_3",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        445.46,
+        78,
+        -892.93
+      ],
+      "yawDeg": 37,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_5_0",
+      "assetId": "c6_home_red_apple_tree",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -169.61,
+        78,
+        -912.82
+      ],
+      "yawDeg": 185,
+      "footprintM": [
+        3.95,
+        3.6,
+        4.1
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_5_1",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -170.17,
+        78,
+        -933.62
+      ],
+      "yawDeg": 268,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_5_2",
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -147.39,
+        78,
+        -927.18
+      ],
+      "yawDeg": 351,
+      "footprintM": [
+        4.8126,
+        4.5626,
+        5.25
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_greyharbor_orchard_5_3",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "inner_rampart_crescent",
+      "clusterId": "suburban_orchard_greyharbor_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -149.83,
+        78,
+        -906.38
+      ],
+      "yawDeg": 74,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
     }
   ],
   "masterplan_cameras": [

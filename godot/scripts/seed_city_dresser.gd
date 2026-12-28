@@ -1181,6 +1181,66 @@ func get_plaza_root() -> Node3D:
 	return _plaza_root
 
 
+func _mount_capital_overhead_festoons(plan: Dictionary) -> Dictionary:
+	var summary := {
+		"span_count": 0,
+		"cable_segments": 0,
+		"lantern_count": 0,
+		"banner_count": 0,
+		"multimesh_batches": 0,
+	}
+	# Aggregate any plaza-level festoons already materialized by V5PlazaRuntime
+	for mat_v: Variant in _plaza_materialization.values():
+		if mat_v is Dictionary:
+			var fs: Dictionary = (mat_v as Dictionary).get("overhead_festoons", {}) as Dictionary
+			summary["span_count"] = int(summary["span_count"]) + int(fs.get("span_count", 0))
+			summary["cable_segments"] = int(summary["cable_segments"]) + int(fs.get("cable_segments", 0))
+			summary["lantern_count"] = int(summary["lantern_count"]) + int(fs.get("lantern_count", 0))
+			summary["banner_count"] = int(summary["banner_count"]) + int(fs.get("banner_count", 0))
+			summary["multimesh_batches"] = int(summary["multimesh_batches"]) + int(fs.get("multimesh_batches", 0))
+
+	if _plaza_root == null:
+		return summary
+
+	var spans: Array[Dictionary] = []
+	var spawns: Dictionary = plan.get("district_spawns", {}) as Dictionary
+	var city_id: String = str(plan.get("city_id", "pilot_port_hydro_megacity"))
+	for dkey: Variant in spawns.keys():
+		var dname: String = str(dkey)
+		if dname not in ["market_plaza", "harbor_quay", "commercial_street", "artisan_guild"]:
+			continue
+		var sp_d: Dictionary = spawns[dkey] as Dictionary
+		var p: Vector3 = _vec3(sp_d.get("pos", Vector3.ZERO))
+		var half_w: float = 7.2
+		var ay: float = p.y + 5.25
+		for step_i: int in range(2):
+			var z_off: float = -10.0 + float(step_i) * 20.0
+			spans.append({
+				"id": "dresser_festoon_%s_%d" % [dname, step_i],
+				"a": Vector3(p.x - half_w, ay, p.z + z_off),
+				"b": Vector3(p.x + half_w, ay, p.z + z_off),
+				"sag_m": 0.72,
+				"lantern_count": 4,
+				"banner_count": 4,
+				"kind": "combined",
+			})
+
+	if not spans.is_empty():
+		var built: Dictionary = PlazaRuntime.build_overhead_festoon_spans(
+			_plaza_root,
+			spans,
+			city_id,
+			"CapitalLaneFestoons"
+		)
+		var bs: Dictionary = built.get("stats", {}) as Dictionary
+		summary["span_count"] = int(summary["span_count"]) + int(bs.get("span_count", 0))
+		summary["cable_segments"] = int(summary["cable_segments"]) + int(bs.get("cable_segments", 0))
+		summary["lantern_count"] = int(summary["lantern_count"]) + int(bs.get("lantern_count", 0))
+		summary["banner_count"] = int(summary["banner_count"]) + int(bs.get("banner_count", 0))
+		summary["multimesh_batches"] = int(summary["multimesh_batches"]) + int(bs.get("multimesh_batches", 0))
+	return summary
+
+
 func apply_quality_tier(quality_tier: String) -> void:
 	var scale_mult: float = 1.0
 	match quality_tier.strip_edges():
@@ -1569,6 +1629,10 @@ func dress_capital(
 				if part_idx == 0 and fixture_pool != null:
 					_register_fixture_batch(fixture_pool, mmi, eid, group_recs, fixture_sockets, ground_lift, proto["fixture_transform"])
 
+	# 3b. Wave 2 (W2-06): Mount instanced overhead lantern festoon cables & banners
+	# across primary capital commercial corridors (batched MultiMeshInstance3D, <= 4 draw calls)
+	var overhead_festoon_stats: Dictionary = _mount_capital_overhead_festoons(plan)
+
 	# 4. Run self-audit against all building footprints
 	var overlap_audit: Dictionary = audit_building_overlaps()
 
@@ -1578,6 +1642,7 @@ func dress_capital(
 		"round5_city": round5_stats,
 		"round6_city": round6_stats,
 		"plaza_materialization": _plaza_materialization.duplicate(true),
+		"overhead_festoons": overhead_festoon_stats,
 		"hydromill_slice_props": _hydromill_slice_prop_count,
 		"catalog_trees_available": _available_catalog_trees.size(),
 		"catalog_trees_placed": _placed_catalog_trees_count,

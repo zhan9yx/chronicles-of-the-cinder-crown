@@ -22,6 +22,40 @@ const SURFACE_BINDING_REL_PATH := "../data/asset_standards/surface_binding.v2.js
 const MAX_GROUNDING_GAP_M: float = 0.01
 const RING_SEGMENTS: int = 64
 const TREE_PIT_SEGMENTS: int = 16
+const FESTOON_MIN_CLEARANCE_M: float = 4.2
+
+const CAPITAL_HERALDIC_PALETTES: Dictionary = {
+	"pilot_port_hydro_megacity": {
+		"primary": Color(0.11, 0.34, 0.56, 1.0),
+		"secondary": Color(0.86, 0.68, 0.22, 1.0),
+		"accent": Color(0.94, 0.91, 0.84, 1.0),
+		"lantern": Color(1.0, 0.74, 0.36, 1.0),
+	},
+	"capital_morningstar_dawncrest": {
+		"primary": Color(0.88, 0.66, 0.16, 1.0),
+		"secondary": Color(0.68, 0.16, 0.18, 1.0),
+		"accent": Color(0.96, 0.92, 0.82, 1.0),
+		"lantern": Color(1.0, 0.80, 0.42, 1.0),
+	},
+	"capital_emeraldbough_whitebirch": {
+		"primary": Color(0.16, 0.48, 0.28, 1.0),
+		"secondary": Color(0.89, 0.91, 0.84, 1.0),
+		"accent": Color(0.72, 0.68, 0.34, 1.0),
+		"lantern": Color(0.96, 0.88, 0.56, 1.0),
+	},
+	"capital_copperanvil_ironvein": {
+		"primary": Color(0.72, 0.34, 0.15, 1.0),
+		"secondary": Color(0.24, 0.22, 0.25, 1.0),
+		"accent": Color(0.86, 0.64, 0.24, 1.0),
+		"lantern": Color(1.0, 0.62, 0.24, 1.0),
+	},
+	"capital_ironthorn_frostgate": {
+		"primary": Color(0.18, 0.32, 0.54, 1.0),
+		"secondary": Color(0.82, 0.88, 0.94, 1.0),
+		"accent": Color(0.32, 0.38, 0.46, 1.0),
+		"lantern": Color(1.0, 0.76, 0.44, 1.0),
+	},
+}
 
 const CUSTOM_FORMAT_V2: int = (
 	(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
@@ -994,6 +1028,32 @@ static func materialize_plaza_for_district(
 		report["plaza_relief"] = pr_metrics
 
 	# ------------------------------------------------------------------------
+	# 3c. Wave 2 (W2-06): Instanced Overhead Lantern Festoon Cables & Banners
+	# ------------------------------------------------------------------------
+	var festoon_stats: Dictionary = {
+		"span_count": 0,
+		"cable_segments": 0,
+		"lantern_count": 0,
+		"banner_count": 0,
+		"multimesh_batches": 0,
+	}
+	if district_root != null and report.frontage_bays.size() >= 2:
+		var festoon_spans: Array[Dictionary] = _derive_plaza_festoon_spans(
+			world_center,
+			report.frontage_bays,
+			max_apron_r
+		)
+		if not festoon_spans.is_empty():
+			var festoon_res: Dictionary = build_overhead_festoon_spans(
+				district_root,
+				festoon_spans,
+				"pilot_port_hydro_megacity",
+				"PlazaFestoons_%s" % district
+			)
+			festoon_stats = festoon_res.get("stats", festoon_stats) as Dictionary
+	report["overhead_festoons"] = festoon_stats
+
+	# ------------------------------------------------------------------------
 	# 4. Independent Final Audit (Event Ring 2.0-4.4m, Overlaps, Grounding)
 	# ------------------------------------------------------------------------
 	var ring_intrusions: int = 0
@@ -1052,3 +1112,363 @@ static func materialize_plaza_for_district(
 		and report.max_grounding_gap_m <= MAX_GROUNDING_GAP_M
 	)
 	return report
+
+
+# ============================================================================
+# Wave 2 (W2-06): Instanced Overhead Lantern Festoon Cables & Heraldic Banners
+# ============================================================================
+
+static func _derive_plaza_festoon_spans(
+	world_center: Vector3,
+	frontage_bays: Array,
+	max_apron_r: float
+) -> Array[Dictionary]:
+	var spans: Array[Dictionary] = []
+	var anchors: Array[Vector3] = []
+	for bay_raw: Variant in frontage_bays:
+		if not (bay_raw is Dictionary):
+			continue
+		var bay: Dictionary = bay_raw as Dictionary
+		var bpos: Vector3 = bay.get("pos", world_center) as Vector3
+		var bsize: Vector3 = bay.get("bounds_size", Vector3(8.0, 9.0, 8.0)) as Vector3
+		var to_c := Vector2(world_center.x - bpos.x, world_center.z - bpos.z)
+		if to_c.length_squared() < 1.0:
+			continue
+		var dir2: Vector2 = to_c.normalized()
+		var face_off: float = minf(bsize.x, bsize.z) * 0.48
+		var ay: float = bpos.y + clampf(bsize.y * 0.56, 4.9, 6.2)
+		anchors.append(Vector3(bpos.x + dir2.x * face_off, ay, bpos.z + dir2.y * face_off))
+
+	var max_span: float = maxf(max_apron_r * 2.35, 34.0)
+	var span_idx: int = 0
+	for i: int in range(anchors.size()):
+		for j: int in range(i + 1, anchors.size()):
+			var a: Vector3 = anchors[i]
+			var b: Vector3 = anchors[j]
+			var d_xz: float = Vector2(b.x - a.x, b.z - a.z).length()
+			if d_xz < 7.0 or d_xz > max_span:
+				continue
+			spans.append({
+				"id": "plaza_festoon_%d" % span_idx,
+				"a": a,
+				"b": b,
+				"sag_m": clampf(0.45 + d_xz * 0.024, 0.45, 1.15),
+				"lantern_count": clampi(int(floor(d_xz / 3.4)), 2, 7),
+				"banner_count": clampi(int(floor(d_xz / 4.2)), 2, 6),
+				"kind": "combined",
+			})
+			span_idx += 1
+			if spans.size() >= 6:
+				return spans
+	return spans
+
+
+static func _build_voxel_lantern_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Compact voxel-craft hanging lantern (cap + warm glass core + base finial, total 0.42m tall)
+	_append_colored_box(st, Vector3(0.0, -0.04, 0.0), Vector3(0.18, 0.06, 0.18), Color(0.16, 0.15, 0.17, 1.0))
+	_append_colored_box(st, Vector3(0.0, -0.18, 0.0), Vector3(0.22, 0.24, 0.22), Color(1.0, 0.84, 0.46, 1.0))
+	_append_colored_box(st, Vector3(0.0, -0.34, 0.0), Vector3(0.16, 0.06, 0.16), Color(0.16, 0.15, 0.17, 1.0))
+	st.generate_normals()
+	return st.commit()
+
+
+static func _build_heraldic_banner_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Crossbar rod + stepped swallowtail heraldic pennant (0.54m wide x 0.92m tall)
+	_append_colored_box(st, Vector3(0.0, -0.02, 0.0), Vector3(0.62, 0.05, 0.05), Color(0.28, 0.22, 0.16, 1.0))
+	_append_colored_box(st, Vector3(0.0, -0.34, 0.0), Vector3(0.50, 0.58, 0.04), Color(0.96, 0.96, 0.96, 1.0))
+	_append_colored_box(st, Vector3(-0.14, -0.74, 0.0), Vector3(0.18, 0.24, 0.04), Color(0.92, 0.92, 0.92, 1.0))
+	_append_colored_box(st, Vector3(0.14, -0.74, 0.0), Vector3(0.18, 0.24, 0.04), Color(0.92, 0.92, 0.92, 1.0))
+	st.generate_normals()
+	return st.commit()
+
+
+static func _append_colored_box(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
+	var hx: float = size.x * 0.5
+	var hy: float = size.y * 0.5
+	var hz: float = size.z * 0.5
+	var c000 := center + Vector3(-hx, -hy, -hz)
+	var c100 := center + Vector3(hx, -hy, -hz)
+	var c110 := center + Vector3(hx, hy, -hz)
+	var c010 := center + Vector3(-hx, hy, -hz)
+	var c001 := center + Vector3(-hx, -hy, hz)
+	var c101 := center + Vector3(hx, -hy, hz)
+	var c111 := center + Vector3(hx, hy, hz)
+	var c011 := center + Vector3(-hx, hy, hz)
+	var faces := [
+		[c001, c101, c111, c011], # +Z
+		[c100, c000, c010, c110], # -Z
+		[c101, c100, c110, c111], # +X
+		[c000, c001, c011, c010], # -X
+		[c011, c111, c110, c010], # +Y
+		[c000, c100, c101, c001], # -Y
+	]
+	for f: Array in faces:
+		st.set_color(col)
+		st.add_vertex(f[0] as Vector3)
+		st.set_color(col)
+		st.add_vertex(f[1] as Vector3)
+		st.set_color(col)
+		st.add_vertex(f[2] as Vector3)
+		st.set_color(col)
+		st.add_vertex(f[0] as Vector3)
+		st.set_color(col)
+		st.add_vertex(f[2] as Vector3)
+		st.set_color(col)
+		st.add_vertex(f[3] as Vector3)
+
+
+static func _expand_aabb_with_xform(acc: AABB, has_any: bool, xf: Transform3D, mesh_aabb: AABB) -> AABB:
+	var lo: Vector3 = mesh_aabb.position
+	var hi: Vector3 = mesh_aabb.end
+	var out: AABB = acc
+	for xi: int in range(2):
+		var px: float = lo.x if xi == 0 else hi.x
+		for yi: int in range(2):
+			var py: float = lo.y if yi == 0 else hi.y
+			for zi: int in range(2):
+				var pz: float = lo.z if zi == 0 else hi.z
+				var pt: Vector3 = xf * Vector3(px, py, pz)
+				if not has_any and xi == 0 and yi == 0 and zi == 0:
+					out = AABB(pt, Vector3.ZERO)
+				else:
+					out = out.expand(pt)
+	return out
+
+
+static func _build_instanced_festoon_batch(
+	node_name: String,
+	mesh: Mesh,
+	mat: Material,
+	xforms: Array[Transform3D],
+	colors: Array[Color],
+	vis_end_m: float,
+	role_tag: String,
+	city_id: String
+) -> MultiMeshInstance3D:
+	if xforms.is_empty():
+		return null
+	var use_col: bool = colors.size() == xforms.size()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = use_col
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	mm.visible_instance_count = xforms.size()
+	var mesh_aabb: AABB = mesh.get_aabb()
+	var combined := AABB()
+	var store_headless: bool = (RenderingServer.get_rendering_device() == null)
+	var packed_12 := PackedFloat32Array()
+	if store_headless:
+		packed_12.resize(xforms.size() * 12)
+	for i: int in range(xforms.size()):
+		var xf: Transform3D = xforms[i]
+		mm.set_instance_transform(i, xf)
+		if use_col:
+			mm.set_instance_color(i, colors[i])
+		combined = _expand_aabb_with_xform(combined, i > 0, xf, mesh_aabb)
+		if store_headless:
+			var o: int = i * 12
+			packed_12[o + 0] = xf.basis.x.x
+			packed_12[o + 1] = xf.basis.x.y
+			packed_12[o + 2] = xf.basis.x.z
+			packed_12[o + 3] = xf.basis.y.x
+			packed_12[o + 4] = xf.basis.y.y
+			packed_12[o + 5] = xf.basis.y.z
+			packed_12[o + 6] = xf.basis.z.x
+			packed_12[o + 7] = xf.basis.z.y
+			packed_12[o + 8] = xf.basis.z.z
+			packed_12[o + 9] = xf.origin.x
+			packed_12[o + 10] = xf.origin.y
+			packed_12[o + 11] = xf.origin.z
+	mm.custom_aabb = combined
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.custom_aabb = combined
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = vis_end_m
+	mmi.visibility_range_end_margin = 16.0
+	mmi.set_meta("mesh_source", "w2_overhead_festoon")
+	mmi.set_meta("festoon_role", role_tag)
+	mmi.set_meta("city_id", city_id)
+	mmi.set_meta("instanced_count", xforms.size())
+	if store_headless:
+		mmi.set_meta("instance_transforms_12", packed_12)
+	return mmi
+
+
+## Builds batched MultiMeshInstance3D overhead lantern festoon cables, wall brackets,
+## hanging voxel lanterns, and culturally tinted heraldic street banners (`<= 4` draw calls total).
+static func build_overhead_festoon_spans(
+	parent: Node3D,
+	spans: Array[Dictionary],
+	city_id: String = "pilot_port_hydro_megacity",
+	root_name: String = "OverheadFestoons"
+) -> Dictionary:
+	var stats := {
+		"span_count": 0,
+		"cable_segments": 0,
+		"bracket_count": 0,
+		"lantern_count": 0,
+		"banner_count": 0,
+		"multimesh_batches": 0,
+	}
+	if parent == null or spans.is_empty():
+		return {"root": null, "stats": stats, "lantern_material": null}
+
+	var pal: Dictionary = CAPITAL_HERALDIC_PALETTES.get(
+		city_id,
+		CAPITAL_HERALDIC_PALETTES["pilot_port_hydro_megacity"]
+	) as Dictionary
+	var col_pri: Color = pal["primary"] as Color
+	var col_sec: Color = pal["secondary"] as Color
+	var col_acc: Color = pal["accent"] as Color
+	var col_lan: Color = pal["lantern"] as Color
+	var banner_cycle: Array[Color] = [col_pri, col_sec, col_acc]
+
+	var cable_xforms: Array[Transform3D] = []
+	var bracket_xforms: Array[Transform3D] = []
+	var lantern_xforms: Array[Transform3D] = []
+	var banner_xforms: Array[Transform3D] = []
+	var banner_colors: Array[Color] = []
+
+	var cable_segs_per_span: int = 8
+	var span_counter: int = 0
+	for sp: Dictionary in spans:
+		var a: Vector3 = sp.get("a", Vector3.ZERO) as Vector3
+		var b: Vector3 = sp.get("b", Vector3.ZERO) as Vector3
+		var d_xz: float = Vector2(b.x - a.x, b.z - a.z).length()
+		if d_xz < 4.5 or d_xz > 42.0:
+			continue
+		var sag_m: float = clampf(float(sp.get("sag_m", 0.65)), 0.30, 1.35)
+		var kind: String = str(sp.get("kind", "combined"))
+		var lantern_n: int = int(sp.get("lantern_count", 4))
+		var banner_n: int = int(sp.get("banner_count", 4))
+		if kind == "banner":
+			lantern_n = 0
+		elif kind == "lantern":
+			banner_n = 0
+
+		var dir_xz := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+		var yaw_span: float = atan2(dir_xz.x, dir_xz.z)
+		var bracket_basis_a := Basis(Vector3.UP, yaw_span)
+		var bracket_basis_b := Basis(Vector3.UP, yaw_span + PI)
+		bracket_xforms.append(Transform3D(bracket_basis_a, a))
+		bracket_xforms.append(Transform3D(bracket_basis_b, b))
+
+		# Catenary cable segments
+		for s_idx: int in range(cable_segs_per_span):
+			var t0: float = float(s_idx) / float(cable_segs_per_span)
+			var t1: float = float(s_idx + 1) / float(cable_segs_per_span)
+			var p0 := a.lerp(b, t0) - Vector3(0.0, 4.0 * sag_m * t0 * (1.0 - t0), 0.0)
+			var p1 := a.lerp(b, t1) - Vector3(0.0, 4.0 * sag_m * t1 * (1.0 - t1), 0.0)
+			var seg_v: Vector3 = p1 - p0
+			var seg_len: float = seg_v.length()
+			if seg_len < 0.05:
+				continue
+			var seg_dir: Vector3 = seg_v / seg_len
+			var up_ref: Vector3 = Vector3.UP if absf(seg_dir.y) < 0.96 else Vector3.RIGHT
+			var basis_seg: Basis = Basis.looking_at(seg_dir, up_ref).scaled(Vector3(1.0, 1.0, seg_len))
+			cable_xforms.append(Transform3D(basis_seg, (p0 + p1) * 0.5))
+
+		# Hanging lanterns evenly spaced along the catenary
+		for li: int in range(lantern_n):
+			var t: float = float(li + 1) / float(lantern_n + 1)
+			var pt := a.lerp(b, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
+			lantern_xforms.append(Transform3D(Basis(Vector3.UP, yaw_span), pt))
+
+		# Heraldic banners offset by half-phase from lanterns so both read crisply
+		for bi: int in range(banner_n):
+			var t: float = (float(bi) + 0.5) / float(maxi(banner_n, 1))
+			t = clampf(lerpf(0.14, 0.86, t), 0.12, 0.88)
+			var pt := a.lerp(b, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
+			# Slight alternating wind flutter pitch for organic medieval street rhythm
+			var flutter_rad: float = 0.08 if ((bi + span_counter) % 2 == 0) else -0.06
+			var b_basis: Basis = Basis(Vector3.UP, yaw_span + PI * 0.5) * Basis(Vector3.RIGHT, flutter_rad)
+			banner_xforms.append(Transform3D(b_basis, pt))
+			banner_colors.append(banner_cycle[(bi + span_counter) % banner_cycle.size()])
+
+		span_counter += 1
+
+	if span_counter == 0:
+		return {"root": null, "stats": stats, "lantern_material": null}
+
+	var festoon_root := Node3D.new()
+	festoon_root.name = root_name
+	festoon_root.set_meta("city_id", city_id)
+	festoon_root.set_meta("span_count", span_counter)
+	parent.add_child(festoon_root)
+
+	var cable_mesh := BoxMesh.new()
+	cable_mesh.size = Vector3(0.045, 0.045, 1.0)
+	var cable_mat := StandardMaterial3D.new()
+	cable_mat.albedo_color = Color(0.16, 0.14, 0.13, 1.0)
+	cable_mat.roughness = 0.88
+	cable_mat.metallic = 0.25
+
+	var bracket_mesh := BoxMesh.new()
+	bracket_mesh.size = Vector3(0.20, 0.24, 0.36)
+	var bracket_mat := StandardMaterial3D.new()
+	bracket_mat.albedo_color = Color(0.18, 0.18, 0.20, 1.0)
+	bracket_mat.roughness = 0.62
+	bracket_mat.metallic = 0.72
+
+	var lantern_mesh: ArrayMesh = _build_voxel_lantern_mesh()
+	var lantern_mat := StandardMaterial3D.new()
+	lantern_mat.vertex_color_use_as_albedo = true
+	lantern_mat.roughness = 0.45
+	lantern_mat.emission_enabled = true
+	lantern_mat.emission = col_lan
+	lantern_mat.emission_energy_multiplier = 1.65
+
+	var banner_mesh: ArrayMesh = _build_heraldic_banner_mesh()
+	var banner_mat := StandardMaterial3D.new()
+	banner_mat.vertex_color_use_as_albedo = true
+	banner_mat.roughness = 0.84
+	banner_mat.metallic = 0.04
+	banner_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var batches: int = 0
+	var mmi_cables := _build_instanced_festoon_batch(
+		"MM_FestoonCables", cable_mesh, cable_mat, cable_xforms, [], 210.0, "festoon_cable", city_id
+	)
+	if mmi_cables != null:
+		festoon_root.add_child(mmi_cables)
+		batches += 1
+	var mmi_brackets := _build_instanced_festoon_batch(
+		"MM_FestoonBrackets", bracket_mesh, bracket_mat, bracket_xforms, [], 180.0, "festoon_bracket", city_id
+	)
+	if mmi_brackets != null:
+		festoon_root.add_child(mmi_brackets)
+		batches += 1
+	var mmi_lanterns := _build_instanced_festoon_batch(
+		"MM_FestoonLanterns", lantern_mesh, lantern_mat, lantern_xforms, [], 220.0, "festoon_lantern", city_id
+	)
+	if mmi_lanterns != null:
+		festoon_root.add_child(mmi_lanterns)
+		batches += 1
+	var mmi_banners := _build_instanced_festoon_batch(
+		"MM_FestoonBanners", banner_mesh, banner_mat, banner_xforms, banner_colors, 220.0, "festoon_banner", city_id
+	)
+	if mmi_banners != null:
+		festoon_root.add_child(mmi_banners)
+		batches += 1
+
+	stats["span_count"] = span_counter
+	stats["cable_segments"] = cable_xforms.size()
+	stats["bracket_count"] = bracket_xforms.size()
+	stats["lantern_count"] = lantern_xforms.size()
+	stats["banner_count"] = banner_xforms.size()
+	stats["multimesh_batches"] = batches
+	festoon_root.set_meta("festoon_stats", stats)
+	return {
+		"root": festoon_root,
+		"stats": stats,
+		"lantern_material": lantern_mat,
+	}

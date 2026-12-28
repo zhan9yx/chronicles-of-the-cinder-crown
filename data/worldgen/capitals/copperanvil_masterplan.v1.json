@@ -3,7 +3,7 @@
   "blueprintId": "copperanvil_masterplan_v1",
   "cityId": "capital_copperanvil_ironvein",
   "displayName": "Ironvein",
-  "displayNameZh": "\u94c1\u8109\u57ce",
+  "displayNameZh": "铁脉城",
   "authoringStatus": "authored_full",
   "coordinateSpace": "godot_world_m",
   "proceduralFallbackAllowed": false,
@@ -32,7 +32,7 @@
     {
       "id": "ironvein_canyon_gate",
       "name": "West Trade Canyon Gate and Granite Twin Causeway",
-      "nameZh": "\u5546\u9053\u5ce1\u8c37\u57ce\u95e8\u4e0e\u82b1\u5c97\u53cc\u5824\u9053",
+      "nameZh": "商道峡谷城门与花岗双堤道",
       "zoneId": "Zone A",
       "tierId": "Tier 0",
       "archetype": "outskirts",
@@ -53,7 +53,7 @@
     {
       "id": "ironvein_blast_forge_street",
       "name": "Blast Foundry Street",
-      "nameZh": "\u9f13\u98ce\u94f8\u9020\u5546\u4e1a\u957f\u8857",
+      "nameZh": "鼓风铸造商业长街",
       "zoneId": "Zone B",
       "tierId": "Tier 1",
       "archetype": "market",
@@ -74,7 +74,7 @@
     {
       "id": "ironvein_assay_foundry_plaza",
       "name": "Redanvil Prime Forge and Veinsilver Assay Square",
-      "nameZh": "\u7ea2\u7827\u4e3b\u953b\u7089\u4e0e\u94f6\u8109\u9a8c\u91d1\u5e7f\u573a",
+      "nameZh": "红砧主锻炉与银脉验金广场",
       "zoneId": "Zone B",
       "tierId": "Tier 1",
       "archetype": "market",
@@ -95,7 +95,7 @@
     {
       "id": "ironvein_deepforge_railworks",
       "name": "Deepforge Railworks and Trip-Hammer Quarter",
-      "nameZh": "\u6df1\u7089\u8f68\u5de5\u4e0e\u6c34\u9524\u5de5\u574a\u533a",
+      "nameZh": "深炉轨工与水锤工坊区",
       "zoneId": "Zone C",
       "tierId": "Tier 2",
       "archetype": "guild",
@@ -116,7 +116,7 @@
     {
       "id": "ironvein_alehall_quarter",
       "name": "Stone Vault Alehall and Greystone Guild Quarter",
-      "nameZh": "\u77f3\u62f1\u9ea6\u9152\u5385\u4e0e\u7070\u77f3\u884c\u4f1a\u53f0",
+      "nameZh": "石拱麦酒厅与灰石行会台",
       "zoneId": "Zone D",
       "tierId": "Tier 2",
       "archetype": "inner_city",
@@ -137,7 +137,7 @@
     {
       "id": "ironvein_mint_armory_terrace",
       "name": "Blast Mint Armory Terrace and Furnace Arch",
-      "nameZh": "\u9f13\u98ce\u94f8\u5e01\u519b\u68b0\u53f0\u4e0e\u6c34\u8f6e\u7194\u7089\u62f1",
+      "nameZh": "鼓风铸币军械台与水轮熔炉拱",
       "zoneId": "Zone D",
       "tierId": "Tier 2",
       "archetype": "guild",
@@ -158,7 +158,7 @@
     {
       "id": "ironvein_clocktower_acropolis",
       "name": "Brass-Gear Clocktower Foundry Acropolis",
-      "nameZh": "\u9ec4\u94dc\u9f7f\u8f6e\u949f\u5854\u94f8\u9020\u4e0a\u57ce",
+      "nameZh": "黄铜齿轮钟塔铸造上城",
       "zoneId": "Zone E",
       "tierId": "Tier 3",
       "archetype": "citadel",
@@ -2962,6 +2962,12 @@
         8.875,
         8.5,
         14.25
+      ],
+      "streetFrontageEdge": "road_ca_assay_square_approach",
+      "entranceWorldPos": [
+        -4540.68,
+        128,
+        -1757.68
       ]
     },
     {
@@ -2972,15 +2978,21 @@
       "role": "market_forge",
       "facadeBindingLayer": 13,
       "posM": [
-        -4348.0,
+        -4348,
         128,
         -1716.8
       ],
       "yawDeg": 180,
       "footprintM": [
-        9.3126,
-        7.75,
+        9.3125,
+        7.625,
         8.3125
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "entranceWorldPos": [
+        -4348,
+        128,
+        -1712.74
       ]
     },
     {
@@ -2991,7 +3003,7 @@
       "role": "smithy",
       "facadeBindingLayer": 13,
       "posM": [
-        -4330.0,
+        -4330,
         128,
         -1716.8
       ],
@@ -3000,6 +3012,12 @@
         9.4376,
         7.375,
         10.4375
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "entranceWorldPos": [
+        -4330,
+        128,
+        -1712.86
       ]
     },
     {
@@ -3010,16 +3028,184 @@
       "role": "market_forge",
       "facadeBindingLayer": 13,
       "posM": [
-        -4346.0,
+        -4346,
         128,
         -1743.2
       ],
       "yawDeg": 0,
       "footprintM": [
-        9.3126,
-        7.75,
+        9.3125,
+        7.625,
         8.3125
+      ],
+      "streetFrontageEdge": "road_ca_blast_forge_street",
+      "entranceWorldPos": [
+        -4346,
+        128,
+        -1747.26
       ]
+    },
+    {
+      "id": "w2_copperanvil_suburb_bld_0",
+      "assetId": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "district": "ironvein_canyon_gate",
+      "lotId": "lot_w2_copperanvil_suburb_bld_0",
+      "posM": [
+        -4155,
+        124,
+        -1655
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        13.5,
+        11.5,
+        9.5
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -4155,
+        124,
+        -1648.9
+      ],
+      "facadeBindingLayer": 13,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "w2_copperanvil_suburb_bld_1",
+      "assetId": "c11_mch_twin_granite_stone_mill",
+      "district": "ironvein_assay_foundry_plaza",
+      "lotId": "lot_w2_copperanvil_suburb_bld_1",
+      "posM": [
+        -4585,
+        128,
+        -1655
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        11.6876,
+        10.0626,
+        10.1875
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -4581.19,
+        128,
+        -1651.19
+      ],
+      "facadeBindingLayer": 13,
+      "role": "hydro_mill",
+      "stories": 2
+    },
+    {
+      "id": "w2_copperanvil_suburb_bld_2",
+      "assetId": "c6_guild_belltower_sentry_post",
+      "district": "ironvein_alehall_quarter",
+      "lotId": "lot_w2_copperanvil_suburb_bld_2",
+      "posM": [
+        -4585,
+        136,
+        -1890
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        6.9375,
+        7.0625,
+        14.5625
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -4581.12,
+        136,
+        -1890
+      ],
+      "facadeBindingLayer": 13,
+      "role": "watchtower",
+      "stories": 3
+    },
+    {
+      "id": "w2_copperanvil_suburb_bld_3",
+      "assetId": "c6_guild_homestead_timber_granary",
+      "district": "ironvein_deepforge_railworks",
+      "lotId": "lot_w2_copperanvil_suburb_bld_3",
+      "posM": [
+        -4160,
+        132,
+        -1895
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        9.5,
+        8.5,
+        9.6875
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -4156.75,
+        132,
+        -1898.25
+      ],
+      "facadeBindingLayer": 13,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "w2_copperanvil_suburb_bld_4",
+      "assetId": "c6_guild_carpenter_sawmill_yard",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_w2_copperanvil_suburb_bld_4",
+      "posM": [
+        -4525,
+        146,
+        -2005
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        10.6875,
+        9.5625,
+        10.125
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -4525,
+        146,
+        -2010.13
+      ],
+      "facadeBindingLayer": 13,
+      "role": "artisan_workshop",
+      "stories": 2
+    },
+    {
+      "id": "w2_copperanvil_suburb_bld_5",
+      "assetId": "c1_lab_orcish_subterranean_granary_cabin",
+      "district": "ironvein_clocktower_acropolis",
+      "lotId": "lot_w2_copperanvil_suburb_bld_5",
+      "posM": [
+        -4220,
+        146,
+        -2005
+      ],
+      "yawDeg": 225,
+      "footprintM": [
+        10.3125,
+        9.6875,
+        9.25
+      ],
+      "streetFrontageEdge": "road_ca_canyon_causeway",
+      "frontageSide": "none",
+      "entranceWorldPos": [
+        -4223.67,
+        146,
+        -2008.67
+      ],
+      "facadeBindingLayer": 13,
+      "role": "residential_rowhouse",
+      "stories": 2
     }
   ],
   "props": [
@@ -6708,7 +6894,7 @@
       "propRole": "vehicle_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4153.0,
+        -4153,
         124,
         -1719.5
       ],
@@ -6727,9 +6913,9 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4158.0,
+        -4158,
         125,
-        -1739.0
+        -1739
       ],
       "yawDeg": 0,
       "footprintM": [
@@ -6746,9 +6932,9 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4158.0,
+        -4158,
         125,
-        -1721.0
+        -1721
       ],
       "yawDeg": 0,
       "footprintM": [
@@ -6765,7 +6951,7 @@
       "propRole": "cargo_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4148.0,
+        -4148,
         124,
         -1739.5
       ],
@@ -6784,7 +6970,7 @@
       "propRole": "cargo_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4148.0,
+        -4148,
         124,
         -1720.5
       ],
@@ -6841,7 +7027,7 @@
       "propRole": "vehicle_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4296.0,
+        -4296,
         128,
         -1739.8
       ],
@@ -6879,7 +7065,7 @@
       "propRole": "cargo_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4309.0,
+        -4309,
         128,
         -1739.6
       ],
@@ -6898,7 +7084,7 @@
       "propRole": "shopfront_display",
       "surfaceZone": "plaza",
       "posM": [
-        -4322.0,
+        -4322,
         128,
         -1739.5
       ],
@@ -6917,7 +7103,7 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4335.0,
+        -4335,
         128,
         -1739.2
       ],
@@ -6936,7 +7122,7 @@
       "propRole": "vehicle_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4306.0,
+        -4306,
         128,
         -1720.2
       ],
@@ -6955,7 +7141,7 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4296.0,
+        -4296,
         128,
         -1720.8
       ],
@@ -6974,7 +7160,7 @@
       "propRole": "cargo_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4317.0,
+        -4317,
         128,
         -1720.4
       ],
@@ -6993,7 +7179,7 @@
       "propRole": "vehicle_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4358.0,
+        -4358,
         128,
         -1720.4
       ],
@@ -7012,7 +7198,7 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4339.0,
+        -4339,
         128,
         -1720.8
       ],
@@ -7107,9 +7293,9 @@
       "propRole": "cargo_prop",
       "surfaceZone": "plaza",
       "posM": [
-        -4519.0,
+        -4519,
         128,
-        -1744.0
+        -1744
       ],
       "yawDeg": -15,
       "footprintM": [
@@ -7147,7 +7333,7 @@
       "posM": [
         -4525.5,
         128,
-        -1737.0
+        -1737
       ],
       "yawDeg": 70,
       "footprintM": [
@@ -7164,7 +7350,7 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4501.0,
+        -4501,
         128,
         -1739.5
       ],
@@ -7183,9 +7369,9 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4521.0,
+        -4521,
         128,
-        -1740.0
+        -1740
       ],
       "yawDeg": 0,
       "footprintM": [
@@ -7202,7 +7388,7 @@
       "propRole": "gate_brazier",
       "surfaceZone": "plaza",
       "posM": [
-        -4522.0,
+        -4522,
         128,
         -1720.5
       ],
@@ -7240,7 +7426,7 @@
       "propRole": "streetlamp",
       "surfaceZone": "plaza",
       "posM": [
-        -4526.0,
+        -4526,
         128,
         -1724.5
       ],
@@ -7280,7 +7466,7 @@
       "posM": [
         -4526.5,
         128,
-        -1741.0
+        -1741
       ],
       "yawDeg": 45,
       "footprintM": [
@@ -7297,9 +7483,9 @@
       "propRole": "shopfront_display",
       "surfaceZone": "plaza",
       "posM": [
-        -4519.0,
+        -4519,
         128,
-        -1716.0
+        -1716
       ],
       "yawDeg": 170,
       "footprintM": [
@@ -7307,6 +7493,2200 @@
         0.656,
         1.68
       ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_0",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        -4503.2,
+        128,
+        -1730
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_1",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "planter",
+      "posM": [
+        -4503.19,
+        128,
+        -1725.19
+      ],
+      "yawDeg": -135,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_2",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        -4510,
+        128,
+        -1723.2
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_3",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "planter",
+      "posM": [
+        -4513.81,
+        128,
+        -1723.46
+      ],
+      "yawDeg": 135,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_4",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        -4516.8,
+        128,
+        -1730
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_5",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "planter",
+      "posM": [
+        -4516.54,
+        128,
+        -1733.81
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_6",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "bench",
+      "posM": [
+        -4510,
+        128,
+        -1736.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_ring_7",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_seating",
+      "propRole": "planter",
+      "posM": [
+        -4503.19,
+        128,
+        -1734.81
+      ],
+      "yawDeg": -45,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4510,
+        -1730
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_0",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        -4499.37,
+        128,
+        -1726.67
+      ],
+      "yawDeg": -100.3,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_1",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_1",
+      "propRole": "seating_table",
+      "posM": [
+        -4499.78,
+        128,
+        -1721.33
+      ],
+      "yawDeg": -130.3,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_2",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4506.36,
+        128,
+        -1719.83
+      ],
+      "yawDeg": -160.3,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_3",
+      "assetId": "c9_exh_grand_guild_bounty_board",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_3",
+      "propRole": "signpost",
+      "posM": [
+        -4512.4,
+        128,
+        -1716.82
+      ],
+      "yawDeg": 169.7,
+      "footprintM": [
+        2.3,
+        0.8,
+        2.6
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_4",
+      "assetId": "c10_urb_clayjar_pickle_counter",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        -4516.99,
+        128,
+        -1721.76
+      ],
+      "yawDeg": 139.7,
+      "footprintM": [
+        1.955,
+        0.969,
+        2.057
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_5",
+      "assetId": "c10_urb_twowheel_plank_handcart",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_1",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4522.62,
+        128,
+        -1725.49
+      ],
+      "yawDeg": 109.7,
+      "footprintM": [
+        1.152,
+        1.602,
+        0.882
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_6",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_2",
+      "propRole": "streetlamp",
+      "posM": [
+        -4520.63,
+        128,
+        -1731.93
+      ],
+      "yawDeg": 79.7,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_7",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4518.82,
+        128,
+        -1738.67
+      ],
+      "yawDeg": 49.7,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_8",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_0",
+      "propRole": "dry_fountain",
+      "posM": [
+        -4513.64,
+        128,
+        -1740.17
+      ],
+      "yawDeg": 19.7,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_9",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_1",
+      "propRole": "bench",
+      "posM": [
+        -4506.39,
+        128,
+        -1742.48
+      ],
+      "yawDeg": -10.3,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_10",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_2",
+      "propRole": "planter",
+      "posM": [
+        -4503.01,
+        128,
+        -1738.24
+      ],
+      "yawDeg": -40.3,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_isl_11",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_market_3",
+      "propRole": "streetlamp",
+      "posM": [
+        -4497.38,
+        128,
+        -1734.51
+      ],
+      "yawDeg": -70.3,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl0_treepit_0",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_grove_0",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4501.26,
+        128,
+        -1717.95
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl0_canopy_0"
+    },
+    {
+      "id": "w2_copperanvil_pl0_canopy_0",
+      "assetId": "eco_can_alpine_krummholz_dwarf_pine",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w2_plaza_island_0_grove_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4501.26,
+        128,
+        -1717.95
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.8126,
+        2.9376,
+        2.125
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl0_treepit_0"
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_0",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        -4363.41,
+        136,
+        -1844.32
+      ],
+      "yawDeg": -104.3,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_1",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        -4366.53,
+        136,
+        -1840.15
+      ],
+      "yawDeg": -149.3,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_2",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        -4371.68,
+        136,
+        -1839.41
+      ],
+      "yawDeg": 165.7,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_3",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        -4375.85,
+        136,
+        -1842.53
+      ],
+      "yawDeg": 120.7,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_4",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        -4376.59,
+        136,
+        -1847.68
+      ],
+      "yawDeg": 75.7,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_5",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        -4373.47,
+        136,
+        -1851.85
+      ],
+      "yawDeg": 30.7,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_6",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "bench",
+      "posM": [
+        -4368.32,
+        136,
+        -1852.59
+      ],
+      "yawDeg": -14.3,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_ring_7",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_seating",
+      "propRole": "planter",
+      "posM": [
+        -4364.15,
+        136,
+        -1849.47
+      ],
+      "yawDeg": -59.3,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1846
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_0",
+      "assetId": "c8_str_cobbler_tinker_rig",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        -4361.06,
+        136,
+        -1841.35
+      ],
+      "yawDeg": -117.5,
+      "footprintM": [
+        1.62,
+        0.66,
+        1.66
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_1",
+      "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_1",
+      "propRole": "seating_table",
+      "posM": [
+        -4363.19,
+        136,
+        -1835.31
+      ],
+      "yawDeg": -147.5,
+      "footprintM": [
+        1.92,
+        1.28,
+        1.328
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_2",
+      "assetId": "c8_war_ordnance_crate_stack",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4369.56,
+        136,
+        -1835.93
+      ],
+      "yawDeg": -177.5,
+      "footprintM": [
+        2.04,
+        1.56,
+        1.38
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_3",
+      "assetId": "c10_urb_stepped_cap_notice_pillar",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_3",
+      "propRole": "signpost",
+      "posM": [
+        -4375.86,
+        136,
+        -1834.75
+      ],
+      "yawDeg": 152.5,
+      "footprintM": [
+        1.026,
+        1.026,
+        2.484
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_4",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        -4379.9,
+        136,
+        -1840.58
+      ],
+      "yawDeg": 122.5,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_5",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_1",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4379.87,
+        136,
+        -1845.45
+      ],
+      "yawDeg": 92.5,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_6",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_2",
+      "propRole": "streetlamp",
+      "posM": [
+        -4378.94,
+        136,
+        -1850.65
+      ],
+      "yawDeg": 62.5,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_7",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4376.81,
+        136,
+        -1856.69
+      ],
+      "yawDeg": 32.5,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.04
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_8",
+      "assetId": "c10_frm_castiron_lever_pump_well",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_0",
+      "propRole": "dry_fountain",
+      "posM": [
+        -4370.44,
+        136,
+        -1856.07
+      ],
+      "yawDeg": 2.5,
+      "footprintM": [
+        0.832,
+        0.704,
+        0.976
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_9",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_1",
+      "propRole": "bench",
+      "posM": [
+        -4364.14,
+        136,
+        -1857.25
+      ],
+      "yawDeg": -27.5,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_10",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_2",
+      "propRole": "planter",
+      "posM": [
+        -4360.1,
+        136,
+        -1851.42
+      ],
+      "yawDeg": -57.5,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_isl_11",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_market_3",
+      "propRole": "streetlamp",
+      "posM": [
+        -4358.73,
+        136,
+        -1844.13
+      ],
+      "yawDeg": -87.5,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl1_treepit_0",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_grove_0",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4363.49,
+        136,
+        -1832.23
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl1_canopy_0"
+    },
+    {
+      "id": "w2_copperanvil_pl1_canopy_0",
+      "assetId": "eco_can_broadleaf_edge_sapling_trio",
+      "district": "ironvein_mint_armory_terrace",
+      "clusterId": "w2_plaza_island_1_grove_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4363.49,
+        136,
+        -1832.23
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.8126,
+        3.375,
+        5.4375
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl1_treepit_0"
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_0",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        -4364.03,
+        146,
+        -1951.74
+      ],
+      "yawDeg": -118.6,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_1",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        -4368.09,
+        146,
+        -1948.48
+      ],
+      "yawDeg": -163.6,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_2",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        -4372.26,
+        146,
+        -1949.03
+      ],
+      "yawDeg": 151.4,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_3",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        -4376.52,
+        146,
+        -1953.09
+      ],
+      "yawDeg": 106.4,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_4",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        -4375.97,
+        146,
+        -1958.26
+      ],
+      "yawDeg": 61.4,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_5",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        -4371.91,
+        146,
+        -1961.52
+      ],
+      "yawDeg": 16.4,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_6",
+      "assetId": "c10_urb_stoneslab_alley_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "bench",
+      "posM": [
+        -4366.74,
+        146,
+        -1960.97
+      ],
+      "yawDeg": -28.6,
+      "footprintM": [
+        1.635,
+        0.435,
+        0.72
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_ring_7",
+      "assetId": "c6_home_herb_wood_planter",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_seating",
+      "propRole": "planter",
+      "posM": [
+        -4363.48,
+        146,
+        -1956.91
+      ],
+      "yawDeg": -73.6,
+      "footprintM": [
+        1.302,
+        0.756,
+        0.952
+      ],
+      "surfaceZone": "plaza",
+      "facingTargetXZ": [
+        -4370,
+        -1955
+      ]
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_0",
+      "assetId": "c11_mch_twin_gear_bellows_forge",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        -4359.27,
+        146,
+        -1947.15
+      ],
+      "yawDeg": -134.7,
+      "footprintM": [
+        2.36,
+        1.48,
+        2.64
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_1",
+      "assetId": "c9_exh_parasol_cafe_table_set",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_1",
+      "propRole": "seating_table",
+      "posM": [
+        -4364.97,
+        146,
+        -1941.73
+      ],
+      "yawDeg": -164.7,
+      "footprintM": [
+        1.746,
+        1.458,
+        2.286
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_2",
+      "assetId": "c10_urb_roped_cargo_crate_pile",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4372.83,
+        146,
+        -1944.2
+      ],
+      "yawDeg": 165.3,
+      "footprintM": [
+        1.472,
+        1.104,
+        1.168
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_3",
+      "assetId": "c9_exh_four_realms_rate_board",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_3",
+      "propRole": "signpost",
+      "posM": [
+        -4379.68,
+        146,
+        -1945.22
+      ],
+      "yawDeg": 135.3,
+      "footprintM": [
+        1.9,
+        0.48,
+        2.34
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_4",
+      "assetId": "c8_str_cobbler_tinker_rig",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_0",
+      "propRole": "market_stall",
+      "posM": [
+        -4380.76,
+        146,
+        -1952.05
+      ],
+      "yawDeg": 105.3,
+      "footprintM": [
+        1.62,
+        0.66,
+        1.66
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_5",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_1",
+      "propRole": "shopfront_display",
+      "posM": [
+        -4380.51,
+        146,
+        -1958.49
+      ],
+      "yawDeg": 75.3,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_6",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_2",
+      "propRole": "streetlamp",
+      "posM": [
+        -4376.53,
+        146,
+        -1962.85
+      ],
+      "yawDeg": 45.3,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_7",
+      "assetId": "c8_war_ordnance_crate_stack",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_3",
+      "propRole": "barrel_cask",
+      "posM": [
+        -4373.63,
+        146,
+        -1968.27
+      ],
+      "yawDeg": 15.3,
+      "footprintM": [
+        2.04,
+        1.56,
+        1.38
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_8",
+      "assetId": "c10_urb_octagonal_water_basin",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_0",
+      "propRole": "dry_fountain",
+      "posM": [
+        -4367.17,
+        146,
+        -1965.8
+      ],
+      "yawDeg": -14.7,
+      "footprintM": [
+        1.998,
+        1.998,
+        1.584
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_9",
+      "assetId": "c10_rdw_shaded_traveler_bench",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_1",
+      "propRole": "bench",
+      "posM": [
+        -4360.32,
+        146,
+        -1964.78
+      ],
+      "yawDeg": -44.7,
+      "footprintM": [
+        2.4062,
+        1.3438,
+        2.4688
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_10",
+      "assetId": "c10_urb_stone_step_planter_pair",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_2",
+      "propRole": "planter",
+      "posM": [
+        -4359.24,
+        146,
+        -1957.95
+      ],
+      "yawDeg": -74.7,
+      "footprintM": [
+        1.104,
+        0.48,
+        0.84
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_isl_11",
+      "assetId": "c10_urb_brass_windproof_lamp",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_market_3",
+      "propRole": "streetlamp",
+      "posM": [
+        -4356.69,
+        146,
+        -1951.51
+      ],
+      "yawDeg": -104.7,
+      "footprintM": [
+        0.525,
+        0.525,
+        1.55
+      ],
+      "surfaceZone": "plaza"
+    },
+    {
+      "id": "w2_copperanvil_pl2_treepit_0",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_grove_0",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4375.96,
+        146,
+        -1941.78
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl2_canopy_0"
+    },
+    {
+      "id": "w2_copperanvil_pl2_canopy_0",
+      "assetId": "eco_can_alpine_krummholz_dwarf_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_grove_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4375.96,
+        146,
+        -1941.78
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.8126,
+        2.9376,
+        2.125
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl2_treepit_0"
+    },
+    {
+      "id": "w2_copperanvil_pl2_treepit_1",
+      "assetId": "u_sec_treepit_raised_granite_collar",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_grove_1",
+      "propRole": "tree_pit_collar",
+      "posM": [
+        -4363.11,
+        146,
+        -1969.55
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2,
+        2,
+        0.5
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl2_canopy_1"
+    },
+    {
+      "id": "w2_copperanvil_pl2_canopy_1",
+      "assetId": "eco_can_broadleaf_edge_sapling_trio",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "w2_plaza_island_2_grove_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4363.11,
+        146,
+        -1969.55
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        3.8126,
+        3.375,
+        5.4375
+      ],
+      "surfaceZone": "tree_pit",
+      "coSeatedWith": "w2_copperanvil_pl2_treepit_1"
+    },
+    {
+      "id": "w2_ca_vessel_ironclad_yard",
+      "assetId": "c2_sea_vessel_copperanvil_paddlewheel_ironclad",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "harbor_vessel_copperanvil_0",
+      "propRole": "civic_statue",
+      "posM": [
+        -4180,
+        128,
+        -1868
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        10,
+        30,
+        8
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_vessel_scoutcraft_dock",
+      "assetId": "c11_veh_copperanvil_gear_scoutcraft",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "harbor_vessel_copperanvil_1",
+      "propRole": "civic_statue",
+      "posM": [
+        -4232,
+        132,
+        -1878
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        4.75,
+        18,
+        4.75
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_vessel_airship_berth",
+      "assetId": "c11_veh_twinprop_magitech_airship",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "harbor_vessel_copperanvil_2",
+      "propRole": "civic_statue",
+      "posM": [
+        -4265,
+        146,
+        -1992
+      ],
+      "yawDeg": -60,
+      "footprintM": [
+        5,
+        24,
+        6.5
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_vessel_aerostat_west",
+      "assetId": "c11_veh_striped_silk_aerostat",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "harbor_vessel_copperanvil_3",
+      "propRole": "civic_statue",
+      "posM": [
+        -4568,
+        136,
+        -1895
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        4.5,
+        20,
+        6
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_vessel_supply_cart_gate",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "harbor_vessel_copperanvil_4",
+      "propRole": "civic_statue",
+      "posM": [
+        -4168,
+        124,
+        -1690
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_vessel_wagon_forge",
+      "assetId": "c8_war_defense_supply_wagon",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "harbor_vessel_copperanvil_5",
+      "propRole": "civic_statue",
+      "posM": [
+        -4168,
+        124,
+        -1768
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.5626,
+        2.7188,
+        1.9375
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_hoist_0",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_0",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4268,
+        128,
+        -1832
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_bollard_0",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_0",
+      "propRole": "bollard",
+      "posM": [
+        -4267.9,
+        128,
+        -1825.75
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_crate_0",
+      "assetId": "c8_war_ordnance_crate_stack",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_0",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4272,
+        128,
+        -1828
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.04,
+        1.56,
+        1.38
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_hoist_1",
+      "assetId": "c8_war_wall_repair_hoist_frame",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_1",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4240.5,
+        128,
+        -1829.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.464,
+        2.464,
+        3.552
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_bollard_1",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_1",
+      "propRole": "bollard",
+      "posM": [
+        -4236.5,
+        128,
+        -1828
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_crate_1",
+      "assetId": "c8_war_ordnance_crate_stack",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_1",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4246,
+        128,
+        -1828
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.04,
+        1.56,
+        1.38
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_hoist_2",
+      "assetId": "c9_exh_dockside_jib_hoist",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4210.5,
+        128,
+        -1829.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.94,
+        1.32,
+        2.78
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_bollard_2",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_2",
+      "propRole": "bollard",
+      "posM": [
+        -4208,
+        128,
+        -1828
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_crate_2",
+      "assetId": "c8_war_ordnance_crate_stack",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_2",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4216,
+        128,
+        -1828
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.04,
+        1.56,
+        1.38
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_hoist_3",
+      "assetId": "c8_war_wall_repair_hoist_frame",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_3",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4180.5,
+        128,
+        -1829.4
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.464,
+        2.464,
+        3.552
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_bollard_3",
+      "assetId": "mc_hrb_castiron_mooring_bollard_pair",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_3",
+      "propRole": "bollard",
+      "posM": [
+        -4176.5,
+        128,
+        -1828
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.12,
+        0.8,
+        1
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_ca_rw_crate_3",
+      "assetId": "c8_war_ordnance_crate_stack",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "railworks_dock_3",
+      "propRole": "cargo_crate",
+      "posM": [
+        -4186,
+        128,
+        -1828
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.04,
+        1.56,
+        1.38
+      ],
+      "surfaceZone": "quay"
+    },
+    {
+      "id": "w2_copperanvil_orchard_0_0",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "suburban_orchard_copperanvil_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4143,
+        124,
+        -1655
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_0_1",
+      "assetId": "c5_flr_autumn_crimson_maple_tree",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "suburban_orchard_copperanvil_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4155,
+        124,
+        -1638
+      ],
+      "yawDeg": 83,
+      "footprintM": [
+        3.9,
+        3.6,
+        4.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_0_2",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "suburban_orchard_copperanvil_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4167,
+        124,
+        -1655
+      ],
+      "yawDeg": 166,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_0_3",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "suburban_orchard_copperanvil_0",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4155,
+        124,
+        -1672
+      ],
+      "yawDeg": 249,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_1_0",
+      "assetId": "c5_flr_autumn_crimson_maple_tree",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "suburban_orchard_copperanvil_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4571.47,
+        128,
+        -1649.25
+      ],
+      "yawDeg": 37,
+      "footprintM": [
+        3.9,
+        3.6,
+        4.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_1_1",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "suburban_orchard_copperanvil_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4593.15,
+        128,
+        -1640.08
+      ],
+      "yawDeg": 120,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_1_2",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "suburban_orchard_copperanvil_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4597.03,
+        128,
+        -1658.16
+      ],
+      "yawDeg": 203,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_1_3",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "suburban_orchard_copperanvil_1",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4576.85,
+        128,
+        -1669.92
+      ],
+      "yawDeg": 286,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_2_0",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "suburban_orchard_copperanvil_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4578.52,
+        136,
+        -1879.9
+      ],
+      "yawDeg": 74,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_2_1",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "suburban_orchard_copperanvil_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4599.31,
+        136,
+        -1880.81
+      ],
+      "yawDeg": 157,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_2_2",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "suburban_orchard_copperanvil_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4591.48,
+        136,
+        -1900.1
+      ],
+      "yawDeg": 240,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_2_3",
+      "assetId": "c5_flr_autumn_crimson_maple_tree",
+      "district": "ironvein_alehall_quarter",
+      "clusterId": "suburban_orchard_copperanvil_2",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4580.69,
+        136,
+        -1899.19
+      ],
+      "yawDeg": 323,
+      "footprintM": [
+        3.9,
+        3.6,
+        4.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_3_0",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "suburban_orchard_copperanvil_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4159.15,
+        132,
+        -1883.03
+      ],
+      "yawDeg": 111,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_3_1",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "suburban_orchard_copperanvil_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4176.96,
+        132,
+        -1893.8
+      ],
+      "yawDeg": 194,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_3_2",
+      "assetId": "c5_flr_autumn_crimson_maple_tree",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "suburban_orchard_copperanvil_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4160.85,
+        132,
+        -1906.97
+      ],
+      "yawDeg": 277,
+      "footprintM": [
+        3.9,
+        3.6,
+        4.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_3_3",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "ironvein_deepforge_railworks",
+      "clusterId": "suburban_orchard_copperanvil_3",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4143.04,
+        132,
+        -1896.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_4_0",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4529.99,
+        146,
+        -1994.09
+      ],
+      "yawDeg": 148,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_4_1",
+      "assetId": "c5_flr_autumn_crimson_maple_tree",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4540.46,
+        146,
+        -2012.07
+      ],
+      "yawDeg": 231,
+      "footprintM": [
+        3.9,
+        3.6,
+        4.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_4_2",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4520.01,
+        146,
+        -2015.91
+      ],
+      "yawDeg": 314,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_4_3",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_4",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4509.54,
+        146,
+        -1997.93
+      ],
+      "yawDeg": 37,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_5_0",
+      "assetId": "c5_flr_autumn_crimson_maple_tree",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4229.61,
+        146,
+        -1997.82
+      ],
+      "yawDeg": 185,
+      "footprintM": [
+        3.9,
+        3.6,
+        4.15
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_5_1",
+      "assetId": "c5_flr_golden_ginkgo_fan_canopy",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4230.17,
+        146,
+        -2018.62
+      ],
+      "yawDeg": 268,
+      "footprintM": [
+        3.7,
+        3.35,
+        4.2
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_5_2",
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4207.39,
+        146,
+        -2012.18
+      ],
+      "yawDeg": 351,
+      "footprintM": [
+        4.5626,
+        4.625,
+        5.125
+      ],
+      "surfaceZone": "greenbelt"
+    },
+    {
+      "id": "w2_copperanvil_orchard_5_3",
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "district": "ironvein_clocktower_acropolis",
+      "clusterId": "suburban_orchard_copperanvil_5",
+      "propRole": "tree_canopy",
+      "posM": [
+        -4209.83,
+        146,
+        -1991.38
+      ],
+      "yawDeg": 74,
+      "footprintM": [
+        4.25,
+        3.25,
+        4.95
+      ],
+      "surfaceZone": "greenbelt"
     }
   ],
   "masterplan_cameras": [
