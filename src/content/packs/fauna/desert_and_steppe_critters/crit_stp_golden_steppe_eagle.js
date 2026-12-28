@@ -508,18 +508,34 @@ export function buildVisual(ctx = {}) {
     }
     const head = handle.joints.head;
     if (head) {
-      head.rotation.y = (isAttack ? 0.28 : 0.16) * Math.sin(t * 1.5 + 0.4);
-      head.rotation.x = isFly ? -0.22 : 0.06 * Math.sin(t * 2.1);
+      if (act === 'preen') {
+        head.rotation.y = -0.52 + 0.10 * Math.sin(t * 3.0);
+        head.rotation.x = 0.36 + 0.12 * Math.sin(t * 7.8);
+        head.rotation.z = -0.14;
+      } else {
+        head.rotation.y = (isAttack ? 0.28 : 0.16) * Math.sin(t * 1.5 + 0.4);
+        head.rotation.x = isFly ? -0.22 : 0.06 * Math.sin(t * 2.1);
+      }
     }
     const wingL = handle.joints.wing_l;
     const wingR = handle.joints.wing_r;
     if (wingL) {
-      wingL.rotation.z = isFly ? flapAmp * Math.sin(t * flapFreq) : -0.18 - flapAmp * Math.sin(t * flapFreq);
-      wingL.rotation.y = isFly ? 0.08 : -0.14;
+      if (act === 'preen') {
+        wingL.rotation.z = -0.66 - 0.14 * Math.sin(t * 3.0);
+        wingL.rotation.y = -0.22;
+      } else {
+        wingL.rotation.z = isFly ? flapAmp * Math.sin(t * flapFreq) : -0.18 - flapAmp * Math.sin(t * flapFreq);
+        wingL.rotation.y = isFly ? 0.08 : -0.14;
+      }
     }
     if (wingR) {
-      wingR.rotation.z = isFly ? -flapAmp * Math.sin(t * flapFreq) : 0.18 + flapAmp * Math.sin(t * flapFreq);
-      wingR.rotation.y = isFly ? -0.08 : 0.14;
+      if (act === 'preen') {
+        wingR.rotation.z = 0.14 + 0.04 * Math.sin(t * 1.4);
+        wingR.rotation.y = 0.14;
+      } else {
+        wingR.rotation.z = isFly ? -flapAmp * Math.sin(t * flapFreq) : 0.18 + flapAmp * Math.sin(t * flapFreq);
+        wingR.rotation.y = isFly ? -0.08 : 0.14;
+      }
     }
     const tail = handle.joints.tail;
     if (tail) {

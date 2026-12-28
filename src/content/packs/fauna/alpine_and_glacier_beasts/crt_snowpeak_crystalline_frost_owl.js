@@ -267,11 +267,20 @@ function attachOwlMotion(handle) {
       if (name === 'root' || name === 'perch') continue;
 
       if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap ? Math.sin(t * 6.5) * 0.42 : clip === 'fly_glide' ? Math.sin(t * 1.9) * 0.08 : Math.sin(t * 1.4) * 0.05;
-        const spread = clip === 'sleep' ? 0.38 : isFlap ? -0.14 : 0.02;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 2.9);
+          r.z = name === 'wing_L' ? 0.54 + 0.14 * groom : -0.18 - 0.04 * breath;
+        } else {
+          const wave = isFlap ? Math.sin(t * 6.5) * 0.42 : clip === 'fly_glide' ? Math.sin(t * 1.9) * 0.08 : Math.sin(t * 1.4) * 0.05;
+          const spread = clip === 'sleep' ? 0.38 : isFlap ? -0.14 : 0.02;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'head') {
-        if (clip === 'attack' || clip === 'special') r.x = 0.16 * Math.sin(actionT * 5.0);
+        if (clip === 'preen') {
+          r.y = -0.54 + 0.10 * Math.sin(t * 2.9);
+          r.x = 0.36 + 0.12 * Math.sin(t * 7.4);
+          r.z = -0.14;
+        } else if (clip === 'attack' || clip === 'special') r.x = 0.16 * Math.sin(actionT * 5.0);
         else if (clip === 'sleep') r.x = 0.24;
         else { r.y = 0.28 * Math.sin(t * 0.9); r.x = -0.04 * breath; }
       } else if (name === 'tail') {

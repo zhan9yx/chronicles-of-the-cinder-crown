@@ -341,15 +341,25 @@ function attachManticoreMotion(handle) {
       if (name === 'root') continue;
 
       if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap ? Math.sin(t * 6.8) * 0.48 : isFlight ? Math.sin(t * 2.0) * 0.1 : Math.sin(t * 1.5) * 0.05;
-        const spread = clip === 'sleep' ? -0.34 : isFlight ? 0.16 : 0.03;
-        r.z = -side * (spread + wave);
-        r.x = isFlap ? 0.12 * Math.cos(t * 6.8) : 0;
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.0);
+          r.z = name === 'wing_L' ? 0.56 + 0.14 * groom : -0.18 - 0.04 * breath;
+          r.x = name === 'wing_L' ? 0.12 : 0;
+        } else {
+          const wave = isFlap ? Math.sin(t * 6.8) * 0.48 : isFlight ? Math.sin(t * 2.0) * 0.1 : Math.sin(t * 1.5) * 0.05;
+          const spread = clip === 'sleep' ? -0.34 : isFlight ? 0.16 : 0.03;
+          r.z = -side * (spread + wave);
+          r.x = isFlap ? 0.12 * Math.cos(t * 6.8) : 0;
+        }
       } else if (name === 'tail') {
         if (clip === 'attack' || clip === 'special') r.x = 0.36 * Math.sin(actionT * 5.2);
         else { r.x = 0.08 * Math.sin(t * 2.3); r.y = 0.18 * Math.sin(t * 1.7); }
       } else if (name === 'head') {
-        if (clip === 'roar' || clip === 'special') r.x = -0.22 + 0.08 * Math.sin(actionT * 6.0);
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 3.0);
+          r.x = 0.34 + 0.12 * Math.sin(t * 7.2);
+          r.z = -0.14;
+        } else if (clip === 'roar' || clip === 'special') r.x = -0.22 + 0.08 * Math.sin(actionT * 6.0);
         else if (clip === 'attack') r.x = 0.18 * Math.sin(actionT * 5.0);
         else { r.y = 0.14 * Math.sin(t * 1.1); r.x = -0.02 * breath; }
       } else if (name === 'torso') {

@@ -56,12 +56,12 @@ export const EYE_PROFILE = Object.freeze({
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
-    bone: 'body',
+    bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.385, 0.0, 0.49]),
-      max: Object.freeze([-0.245, 0.07, 0.595]),
+      min: Object.freeze([-0.385, 0.0, 0.07]),
+      max: Object.freeze([-0.245, 0.07, 0.175]),
     }),
-    center: Object.freeze([-0.315, 0.035, 0.5425]),
+    center: Object.freeze([-0.315, 0.035, 0.1225]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
@@ -71,12 +71,12 @@ export const EYE_SOCKETS = Object.freeze([
   }),
   Object.freeze({
     side: 'R',
-    bone: 'body',
+    bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.245, 0.0, 0.49]),
-      max: Object.freeze([0.385, 0.07, 0.595]),
+      min: Object.freeze([0.245, 0.0, 0.07]),
+      max: Object.freeze([0.385, 0.07, 0.175]),
     }),
-    center: Object.freeze([0.315, 0.035, 0.5425]),
+    center: Object.freeze([0.315, 0.035, 0.1225]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: VS,
     pupilShape: 'Round',
@@ -90,7 +90,7 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
   voxelSizeMeters: VS,
   channels: {
     eyelids: { eyeWidthV: 2, eyeHeightV: 2, lashHex: '#0f0e21', eyelidHex: '#252152' },
-    mouth: { bone: 'body', lipHex: '#8d72d9', backingHex: '#121024' },
+    mouth: { bone: 'head', lipHex: '#8d72d9', backingHex: '#121024' },
     overlays: { eyeGlow01: 0.72, eyeGlowHex: '#47ebff' },
   },
 });
@@ -273,6 +273,7 @@ function attachMantaMotion(handle) {
     const freq = act === 'run' ? 3.8 : isGlide ? 2.1 : 1.25;
     const amp = act === 'special' || act === 'attack' ? 0.36 : isGlide ? 0.26 : 0.14;
     const body = handle.joints.body;
+    const head = handle.joints.head;
     const wingL = handle.joints.wing_l;
     const wingR = handle.joints.wing_r;
     const tail0 = handle.joints.tail_0;
@@ -283,16 +284,38 @@ function attachMantaMotion(handle) {
       body.rotation.y = (isGlide ? 0.05 : 0.02) * Math.sin(t * freq * 0.45 + 0.3);
       if (body.object3D) body.object3D.rotation.set(body.rotation.x, body.rotation.y, body.rotation.z);
     }
+    if (head) {
+      if (act === 'preen') {
+        head.rotation.y = -0.36 + 0.10 * Math.sin(t * 2.8);
+        head.rotation.x = 0.24 + 0.08 * Math.sin(t * 5.6);
+        head.rotation.z = -0.12;
+      } else {
+        head.rotation.x = 0.03 * Math.cos(t * freq) + (act === 'attack' ? -0.12 : 0);
+        head.rotation.y = 0.08 * Math.sin(t * freq * 0.65);
+        head.rotation.z = 0;
+      }
+      if (head.object3D) head.object3D.rotation.set(head.rotation.x, head.rotation.y, head.rotation.z);
+    }
     const wave = Math.sin(t * freq);
     const twist = 0.1 * Math.cos(t * freq);
     if (wingL) {
-      wingL.rotation.z = -amp * wave;
-      wingL.rotation.x = twist;
+      if (act === 'preen') {
+        wingL.rotation.z = -0.46 - 0.12 * Math.sin(t * 2.8);
+        wingL.rotation.x = 0.12;
+      } else {
+        wingL.rotation.z = -amp * wave;
+        wingL.rotation.x = twist;
+      }
       if (wingL.object3D) wingL.object3D.rotation.set(wingL.rotation.x, wingL.rotation.y, wingL.rotation.z);
     }
     if (wingR) {
-      wingR.rotation.z = amp * wave;
-      wingR.rotation.x = twist;
+      if (act === 'preen') {
+        wingR.rotation.z = 0.16 + 0.05 * Math.sin(t * 1.4);
+        wingR.rotation.x = 0.04;
+      } else {
+        wingR.rotation.z = amp * wave;
+        wingR.rotation.x = twist;
+      }
       if (wingR.object3D) wingR.object3D.rotation.set(wingR.rotation.x, wingR.rotation.y, wingR.rotation.z);
     }
     if (tail0) {
@@ -382,8 +405,24 @@ export function buildUnderdarkBioluminescentMantaGliderVisual(ctx = {}) {
             }
           }
         }
+      });
 
-          // Twin gracefully curled cephalic fins cradling the maw (lined with glowing cyan-violet edging, >= 2 vox thick!)
+      // 1b. Articulated cephalic head: maw collar, curled cephalic horn fins & luminous lateral eyes (2 draws: scale, eye_cornea)
+      part('head', 'body', [0, 6, 12], [-14, 2, 10], [14, 12, 26], 'scale', ({ rod, point }) => {
+        // Solid anterior cranial bridge uniting both cephalic lobes cleanly at LOD0 & LOD1
+        for (let z = 10; z <= 15; z += 1) {
+          for (let y = 3; y <= 7; y += 1) {
+            for (let x = -8; x <= 8; x += 1) {
+              const isMaw = z >= 14 && Math.abs(x) <= 5 && y >= 3 && y <= 6;
+              const col = isMaw
+                ? (z === 15 && (y === 6 || y === 3) ? pal.bellyMist : pal.mawDark)
+                : (y <= 3 ? pal.bellyMist : (y >= 7 ? pal.velvetMid(x, y, z) : pal.velvetDark(x, y, z)));
+              point(x, y, z, col, 'scale');
+            }
+          }
+        }
+
+        // Twin gracefully curled cephalic fins cradling the maw (>= 2 vox thick!)
         for (const s of [-1, 1]) {
           rod([
             [s * 7.8, 5.8, 11.0, 2.7],
@@ -392,13 +431,13 @@ export function buildUnderdarkBioluminescentMantaGliderVisual(ctx = {}) {
             [s * 5.6, 6.2, 23.2, 1.5],
           ], (x, y, z, t) => {
             const inner = Math.abs(x) < 7.0 - t * 1.5;
-            if (t > 0.78) return { color: y >= 6 ? pal.glowCyan : pal.velvetDeep(x, y, z), mat: y >= 6 ? 'emissive_rune' : 'scale' };
-            if (inner && y >= 6 && z >= 18) return { color: pal.glowViolet, mat: 'emissive_rune' };
+            if (t > 0.78) return { color: y >= 6 ? pal.glowCyan : pal.velvetDeep(x, y, z), mat: 'scale' };
+            if (inner && y >= 6 && z >= 18) return { color: pal.glowViolet, mat: 'scale' };
             return { color: y >= 6 ? pal.velvetMid(x, y, 0) : pal.velvetDark(x, y, 0), mat: 'scale' };
           }, 'scale');
-          // Subtle glowing rim bead curled beneath cephalic tip
-          point(s * 5, 5, 22, pal.glowCyan, 'emissive_rune');
-          point(s * 6, 5, 21, pal.glowViolet, 'emissive_rune');
+          // Subtle luminous pigment rim bead curled beneath cephalic tip
+          point(s * 5, 5, 22, pal.glowCyan, 'scale');
+          point(s * 6, 5, 21, pal.glowViolet, 'scale');
 
           // Dark velvet orbital collar cleanly isolating eyes at LOD0 & LOD1
           for (let z = 14; z <= 17; z += 1) {
@@ -613,7 +652,7 @@ export const ASSET_ENTRY = Object.freeze({
     heightMeters: 0.665,
     bodyLengthMeters: 2.73,
     wingspanMeters: 3.71,
-    liveRigDrawCalls: 11,
+    liveRigDrawCalls: 12,
     plainNamingVerified: true,
     sockets: SOCKETS,
     colliders: COLLIDERS,

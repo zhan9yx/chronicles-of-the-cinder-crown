@@ -489,8 +489,14 @@ export function buildVisual(ctx = {}) {
     const flapAmp = isFly ? 0.68 : isGlide ? 0.14 : 0.18;
     const wingL = handle.joints.wing_l;
     const wingR = handle.joints.wing_r;
-    if (wingL) wingL.rotation.z = -0.10 - flapAmp * Math.sin(t * flapFreq);
-    if (wingR) wingR.rotation.z = 0.10 + flapAmp * Math.sin(t * flapFreq);
+    if (act === 'preen') {
+      const groom = Math.sin(t * 3.1);
+      if (wingL) wingL.rotation.z = -0.58 - 0.14 * groom;
+      if (wingR) wingR.rotation.z = 0.20 + 0.06 * Math.sin(t * 2.1);
+    } else {
+      if (wingL) wingL.rotation.z = -0.10 - flapAmp * Math.sin(t * flapFreq);
+      if (wingR) wingR.rotation.z = 0.10 + flapAmp * Math.sin(t * flapFreq);
+    }
     const thorax = handle.joints.thorax;
     if (thorax && isFly) {
       thorax.position.y = thorax.pivotLocal.y + 0.018 + 0.014 * Math.sin(t * flapFreq - 0.5);
@@ -498,7 +504,14 @@ export function buildVisual(ctx = {}) {
     const abdomen = handle.joints.abdomen;
     if (abdomen) abdomen.rotation.x = 0.06 * Math.sin(t * (isFly ? flapFreq * 0.5 : 1.8) - 0.7);
     const head = handle.joints.head;
-    if (head) head.rotation.x = 0.04 * Math.sin(t * 2.4);
+    if (head) {
+      if (act === 'preen') {
+        head.rotation.y = -0.46 + 0.10 * Math.sin(t * 3.1);
+        head.rotation.x = 0.34 + 0.12 * Math.sin(t * 7.2);
+      } else {
+        head.rotation.x = 0.04 * Math.sin(t * 2.4);
+      }
+    }
     return res;
   };
   handle.availableActions = AVAILABLE_ACTIONS;

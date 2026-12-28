@@ -309,15 +309,25 @@ function attachPhoenixMotion(handle) {
       if (name === 'root') continue;
 
       if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap ? Math.sin(t * 7.0) * 0.48 : isFlight ? Math.sin(t * 2.1) * 0.1 : Math.sin(t * 1.5) * 0.06;
-        const spread = clip === 'sleep' ? -0.35 : isFlight ? 0.16 : 0.02;
-        r.z = -side * (spread + wave);
-        r.x = isFlap ? 0.12 * Math.cos(t * 7.0) : 0;
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.1);
+          r.z = name === 'wing_L' ? 0.56 + 0.14 * groom : -0.18 - 0.04 * breath;
+          r.x = name === 'wing_L' ? 0.12 : 0;
+        } else {
+          const wave = isFlap ? Math.sin(t * 7.0) * 0.48 : isFlight ? Math.sin(t * 2.1) * 0.1 : Math.sin(t * 1.5) * 0.06;
+          const spread = clip === 'sleep' ? -0.35 : isFlight ? 0.16 : 0.02;
+          r.z = -side * (spread + wave);
+          r.x = isFlap ? 0.12 * Math.cos(t * 7.0) : 0;
+        }
       } else if (name === 'tail') {
         r.x = isFlight ? -0.14 : 0.08 * Math.sin(t * 2.2);
         r.y = 0.14 * Math.sin(t * 2.5);
       } else if (name === 'head') {
-        if (clip === 'fly_glide') r.x = -0.16;
+        if (clip === 'preen') {
+          r.y = -0.54 + 0.10 * Math.sin(t * 3.1);
+          r.x = 0.36 + 0.12 * Math.sin(t * 7.6);
+          r.z = -0.14;
+        } else if (clip === 'fly_glide') r.x = -0.16;
         else if (clip === 'attack' || clip === 'special') r.x = 0.2 * Math.sin(actionT * 5.2);
         else { r.y = 0.16 * Math.sin(t * 1.4); r.x = -0.04 * breath; }
       } else if (name === 'torso') {

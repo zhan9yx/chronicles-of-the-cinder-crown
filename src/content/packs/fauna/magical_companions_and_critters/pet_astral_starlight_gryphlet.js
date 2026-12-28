@@ -269,19 +269,30 @@ function attachGryphletMotion(handle) {
         p.y = b.y + (isFly ? 0.04 * Math.sin(t * 7.2) : isMove ? 0.015 * Math.abs(Math.sin(t * freq)) : 0);
         r.x = isSleep ? 0.14 : isExcited ? -0.14 : isMove ? 0.04 * Math.sin(t * freq * 2) : 0.018 * Math.sin(t * 1.9);
       } else if (name === 'head') {
-        r.y = isSleep ? 0.25 : isExcited ? 0.26 * Math.sin(actionT * 3.8) : 0.16 * Math.sin(t * 1.3);
-        r.z = isExcited ? 0.15 * Math.sin(actionT * 2.4) : 0.04 * Math.cos(t * 1.1);
-        r.x = isSleep ? 0.28 : isExcited ? -0.12 : 0.04 * Math.sin(t * 2.1);
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 3.1);
+          r.x = 0.36 + 0.12 * Math.sin(t * 7.6);
+          r.z = -0.14;
+        } else {
+          r.y = isSleep ? 0.25 : isExcited ? 0.26 * Math.sin(actionT * 3.8) : 0.16 * Math.sin(t * 1.3);
+          r.z = isExcited ? 0.15 * Math.sin(actionT * 2.4) : 0.04 * Math.cos(t * 1.1);
+          r.x = isSleep ? 0.28 : isExcited ? -0.12 : 0.04 * Math.sin(t * 2.1);
+        }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = clip === 'fly_flap'
-          ? Math.sin(t * 8.4) * 0.56
-          : isExcited
-            ? Math.sin(actionT * 7.5) * 0.42
-            : isMove
-              ? Math.sin(t * freq) * 0.22
-              : Math.sin(t * 2.2) * 0.08;
-        const spread = isSleep ? 0.34 : clip === 'fly_flap' ? -0.18 : 0.04;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.1);
+          r.z = name === 'wing_L' ? 0.56 + 0.14 * groom : -0.18 - 0.04 * Math.sin(t * 2.2);
+        } else {
+          const wave = clip === 'fly_flap'
+            ? Math.sin(t * 8.4) * 0.56
+            : isExcited
+              ? Math.sin(actionT * 7.5) * 0.42
+              : isMove
+                ? Math.sin(t * freq) * 0.22
+                : Math.sin(t * 2.2) * 0.08;
+          const spread = isSleep ? 0.34 : clip === 'fly_flap' ? -0.18 : 0.04;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'tail') {
         r.y = (isExcited ? 0.34 : isMove ? 0.22 : 0.14) * Math.sin(t * (isMove ? freq : 2.8) - 0.6);
         r.x = isSleep ? 0.25 : isExcited ? 0.18 : 0.06 * Math.cos(t * 2.1);

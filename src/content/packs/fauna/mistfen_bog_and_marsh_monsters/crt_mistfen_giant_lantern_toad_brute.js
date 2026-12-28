@@ -193,7 +193,7 @@ function attachToadMotion(handle) {
       if (name === 'root') continue;
 
       if (clip === 'idle' || clip === 'guard') {
-        if (name === 'torso') { p.y += VS * 0.45 * croak; r.x = 0.025 * croak; }
+        if (name === 'torso') { r.x = 0.032 * croak; }
         else if (name === 'head') { r.x = -0.05 * croak; r.y = 0.06 * Math.sin(t * 0.8); }
       } else if (clip === 'walk' || clip === 'run') {
         const pace = clip === 'run' ? 4.4 : 2.6;

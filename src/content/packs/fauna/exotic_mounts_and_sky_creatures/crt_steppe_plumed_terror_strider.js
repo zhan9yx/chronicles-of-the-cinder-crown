@@ -268,7 +268,12 @@ function attachStriderMotion(handle) {
       const sign = side === 'L' ? 1 : -1;
       const w = handle.joints[`wing_${side}`];
       if (w) {
-        w.rotation.z = sign * (isRun ? 0.28 + Math.sin(t * freq * 2) * 0.14 : 0.06 + Math.sin(t * 2.2) * 0.04);
+        if (key === 'preen') {
+          const groom = Math.sin(t * 3.1);
+          w.rotation.z = side === 'L' ? 0.52 + 0.14 * groom : -0.18 - 0.04 * Math.sin(t * 2.0);
+        } else {
+          w.rotation.z = sign * (isRun ? 0.28 + Math.sin(t * freq * 2) * 0.14 : 0.06 + Math.sin(t * 2.2) * 0.04);
+        }
         if (w.object3D) w.object3D.rotation.set(w.rotation.x, w.rotation.y, w.rotation.z);
       }
     }

@@ -206,10 +206,16 @@ export function buildSkyruinStarlightSentinelVisual(ctx = {}) {
           }
         }
 
-        // Dorsal starlight energy conduit spine & miniature wing-fin pylons
-        box(-1, 31, -9, 2, 47, -6, (x, y, z) => (
+        // Sculpted gilded-bronze dorsal spine ribs framing recessed starlight conduit slits (zero protruding back bar!)
+        box(-2, 31, -8, 3, 47, -6, (x, y, z) => (
+          Math.abs(x - 0.5) >= 2.0 || y % 4 === 0 ? pal.bronzeLit(x, y, z) : pal.bronzeDeep(x, y, z)
+        ), 'brass');
+        box(0, 32, -8, 1, 46, -7, (_x, y, z) => (
           y >= 34 && y <= 44 && z <= -8 ? pal.glowCore : pal.glowMid
         ), 'emissive_rune');
+        for (const ry of [31, 35, 39, 43, 47]) {
+          box(-2, ry, -9, 3, ry, -7, pal.bronzeLit, 'brass');
+        }
         for (const s of [-1, 1]) {
           // Sweeping gilded shoulder wing-fins rising outward from collar
           rod(

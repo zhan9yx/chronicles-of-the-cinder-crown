@@ -647,7 +647,7 @@ export function attachDelveBossAnimator(
         const diag = (isFront ? 1 : -1) * side;
         if (clip === 'idle' || clip === 'guard') {
           if (name === 'torso') {
-            p.y = b.y + vs * 0.26 * breath;
+            p.y = b.y;
             r.x = 0.025 * breath;
           } else if (name === 'abdomen') {
             r.x = 0.045 * breath;
@@ -723,7 +723,7 @@ export function attachDelveBossAnimator(
       } else {
         if (clip === 'idle' || clip === 'guard') {
           if (name === 'torso') {
-            p.y = b.y + vs * 0.18 * breath;
+            p.y = b.y;
             r.x = 0.02 * breath;
             r.y = 0.03 * Math.sin(t * 0.68);
           } else if (name === 'head') {

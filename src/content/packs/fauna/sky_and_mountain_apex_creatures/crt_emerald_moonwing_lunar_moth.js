@@ -326,7 +326,11 @@ function attachMothMotion(handle) {
           r.x = 0.02 * breath;
         }
       } else if (name === 'head') {
-        if (clip === 'special' || clip === 'attack') {
+        if (clip === 'preen') {
+          r.y = -0.46 + 0.10 * Math.sin(t * 3.1);
+          r.x = 0.34 + 0.12 * Math.sin(t * 7.0);
+          r.z = -0.12;
+        } else if (clip === 'special' || clip === 'attack') {
           r.x = -0.18 * Math.sin(actionT * 4.5);
           r.y = 0.16 * Math.sin(actionT * 2.8);
         } else if (isSleep) {
@@ -336,15 +340,25 @@ function attachMothMotion(handle) {
           r.z = 0.05 * Math.cos(t * 0.9);
         }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap
-          ? Math.sin(t * 4.8) * 0.56
-          : clip === 'fly_glide'
-            ? Math.sin(t * 1.8) * 0.09
-            : clip === 'special'
-              ? Math.sin(actionT * 4.2) * 0.28
-              : Math.sin(t * 1.7) * 0.08;
-        const spread = isSleep ? -0.45 : isFlight ? 0.12 : 0.05;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.1);
+          if (name === 'wing_L') {
+            r.z = 0.54 + 0.14 * groom;
+            r.x = 0.12;
+          } else {
+            r.z = -0.22 - 0.06 * breath;
+          }
+        } else {
+          const wave = isFlap
+            ? Math.sin(t * 4.8) * 0.56
+            : clip === 'fly_glide'
+              ? Math.sin(t * 1.8) * 0.09
+              : clip === 'special'
+                ? Math.sin(actionT * 4.2) * 0.28
+                : Math.sin(t * 1.7) * 0.08;
+          const spread = isSleep ? -0.45 : isFlight ? 0.12 : 0.05;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'tail') {
         r.x = isFlap ? 0.12 * Math.sin(t * 4.8 - 0.6) : 0.05 * breath;
         r.y = 0.08 * Math.sin(t * 1.3);

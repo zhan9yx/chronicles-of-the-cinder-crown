@@ -628,7 +628,7 @@ export function attachEliteAnimator(handle, vs, { heaveMul = 0.35, speed = 2.5, 
 
       if (clip === 'idle' || clip === 'guard') {
         if (name === 'torso') {
-          p.y = b.y + vs * 0.22 * breath;
+          p.y = b.y;
           r.x = 0.025 * breath;
           r.y = 0.03 * Math.sin(t * 0.72);
         } else if (name === 'head') {

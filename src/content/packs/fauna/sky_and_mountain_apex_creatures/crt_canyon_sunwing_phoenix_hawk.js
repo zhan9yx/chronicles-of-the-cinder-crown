@@ -301,7 +301,11 @@ function attachPhoenixMotion(handle) {
           r.x = 0.02 * breath;
         }
       } else if (name === 'head') {
-        if (clip === 'roar' || clip === 'special') {
+        if (clip === 'preen') {
+          r.y = -0.54 + 0.10 * Math.sin(t * 3.2);
+          r.x = 0.36 + 0.12 * Math.sin(t * 7.8);
+          r.z = -0.14;
+        } else if (clip === 'roar' || clip === 'special') {
           r.x = -0.26 + 0.08 * Math.sin(actionT * 6.2);
           r.y = 0.14 * Math.sin(actionT * 3.2);
         } else if (clip === 'attack') {
@@ -314,18 +318,29 @@ function attachPhoenixMotion(handle) {
           r.x = -0.02 * breath;
         }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap
-          ? Math.sin(t * 6.8) * 0.54
-          : clip === 'fly_glide'
-            ? Math.sin(t * 2.0) * 0.08
-            : clip === 'roar' || clip === 'special'
-              ? Math.sin(actionT * 5.2) * 0.24
-              : isMove
-                ? Math.sin(t * freq) * 0.14
-                : Math.sin(t * 1.9) * 0.05;
-        const spread = isSleep ? -0.36 : isFlight ? 0.16 : clip === 'special' ? 0.2 : 0.04;
-        r.z = -side * (spread + wave);
-        r.x = isFlap ? 0.12 * Math.cos(t * 6.8) : 0;
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.2);
+          if (name === 'wing_L') {
+            r.z = 0.56 + 0.14 * groom;
+            r.x = 0.14;
+            r.y = -0.18;
+          } else {
+            r.z = -0.18 - 0.05 * breath;
+          }
+        } else {
+          const wave = isFlap
+            ? Math.sin(t * 6.8) * 0.54
+            : clip === 'fly_glide'
+              ? Math.sin(t * 2.0) * 0.08
+              : clip === 'roar' || clip === 'special'
+                ? Math.sin(actionT * 5.2) * 0.24
+                : isMove
+                  ? Math.sin(t * freq) * 0.14
+                  : Math.sin(t * 1.9) * 0.05;
+          const spread = isSleep ? -0.36 : isFlight ? 0.16 : clip === 'special' ? 0.2 : 0.04;
+          r.z = -side * (spread + wave);
+          r.x = isFlap ? 0.12 * Math.cos(t * 6.8) : 0;
+        }
       } else if (name === 'tail') {
         r.x = isFlap ? 0.18 * Math.sin(t * 6.8 - 0.8) : 0.08 * Math.sin(t * 2.1 - 0.6);
         r.y = 0.16 * Math.sin(t * 1.4 - 0.5);

@@ -818,6 +818,9 @@ export function attachWingedBossMotion(handle, vs, cfg = {}) {
         } else if (isMove) {
           p.y = b.y + vs * (groundedHaunches ? 0.5 : 0.8) * Math.abs(Math.sin(t * freq * 2));
           r.x = clip === 'run' ? 0.08 : 0.025;
+        } else if (clip === 'preen') {
+          r.x = 0.04 * breath;
+          r.y = -0.10;
         } else if (clip === 'roar' || clip === 'special') {
           r.x = -0.08 + 0.03 * Math.sin(actionT * 3.8);
         } else if (clip === 'attack') {
@@ -839,7 +842,11 @@ export function attachWingedBossMotion(handle, vs, cfg = {}) {
           r.x = 0.015 * breath;
         }
       } else if (name === 'head') {
-        if (clip === 'roar' || clip === 'special') {
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 3.0);
+          r.x = 0.34 + 0.12 * Math.sin(t * 7.2);
+          r.z = -0.14;
+        } else if (clip === 'roar' || clip === 'special') {
           r.x = -0.22 + 0.07 * Math.sin(actionT * 5.0);
           r.y = 0.14 * Math.sin(actionT * 2.8);
         } else if (clip === 'attack') {
@@ -854,17 +861,28 @@ export function attachWingedBossMotion(handle, vs, cfg = {}) {
           r.x = -0.02 * breath;
         }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap
-          ? Math.sin(t * flapFreq) * 0.48
-          : clip === 'fly_glide'
-            ? Math.sin(t * 1.4) * 0.07
-            : clip === 'roar' || clip === 'special'
-              ? Math.sin(actionT * 4.0) * 0.20
-              : isMove
-                ? Math.sin(t * freq) * 0.10
-                : Math.sin(t * breathFreq) * 0.04;
-        const spread = isSleep ? -0.30 : isFlight ? 0.10 : 0.025;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.0);
+          if (name === 'wing_L') {
+            r.z = 0.56 + 0.14 * groom;
+            r.x = 0.14;
+            r.y = -0.18;
+          } else {
+            r.z = -0.18 - 0.05 * breath;
+          }
+        } else {
+          const wave = isFlap
+            ? Math.sin(t * flapFreq) * 0.48
+            : clip === 'fly_glide'
+              ? Math.sin(t * 1.4) * 0.07
+              : clip === 'roar' || clip === 'special'
+                ? Math.sin(actionT * 4.0) * 0.20
+                : isMove
+                  ? Math.sin(t * freq) * 0.10
+                  : Math.sin(t * breathFreq) * 0.04;
+          const spread = isSleep ? -0.30 : isFlight ? 0.10 : 0.025;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'tail') {
         r.x = isFlap ? 0.12 * Math.sin(t * flapFreq - 0.7) : 0.05 * Math.sin(t * 1.6 - 0.6);
         r.y = 0.18 * Math.sin(t * 1.2 - 0.4);

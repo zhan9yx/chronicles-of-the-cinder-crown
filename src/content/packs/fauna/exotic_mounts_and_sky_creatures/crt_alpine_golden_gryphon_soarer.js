@@ -399,8 +399,14 @@ function attachGryphonMotion(handle) {
       const sign = side === 'L' ? 1 : -1;
       const w = handle.joints[`wing_${side}`];
       if (w) {
-        w.rotation.z = sign * (baseSpread + wave);
-        w.rotation.x = isFlight ? 0.12 * Math.cos(t * 6.8) : 0;
+        if (key === 'preen') {
+          const groom = Math.sin(t * 3.0);
+          w.rotation.z = side === 'L' ? 0.56 + 0.14 * groom : -0.16 - 0.05 * Math.sin(t * 1.5);
+          w.rotation.x = side === 'L' ? 0.14 : 0;
+        } else {
+          w.rotation.z = sign * (baseSpread + wave);
+          w.rotation.x = isFlight ? 0.12 * Math.cos(t * 6.8) : 0;
+        }
         if (w.object3D) w.object3D.rotation.set(w.rotation.x, w.rotation.y, w.rotation.z);
       }
     }

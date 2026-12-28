@@ -279,7 +279,11 @@ function attachDrakeMotion(handle) {
           r.x = 0.018 * breath;
         }
       } else if (name === 'head') {
-        if (clip === 'roar' || clip === 'special') {
+        if (clip === 'preen') {
+          r.y = -0.54 + 0.10 * Math.sin(t * 3.0);
+          r.x = 0.36 + 0.12 * Math.sin(t * 7.4);
+          r.z = -0.14;
+        } else if (clip === 'roar' || clip === 'special') {
           r.x = -0.24 + 0.08 * Math.sin(actionT * 5.6);
           r.y = 0.16 * Math.sin(actionT * 3.0);
         } else if (clip === 'attack') {
@@ -292,17 +296,28 @@ function attachDrakeMotion(handle) {
           r.x = -0.02 * breath;
         }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap
-          ? Math.sin(t * 5.8) * 0.52
-          : clip === 'fly_glide'
-            ? Math.sin(t * 1.6) * 0.08
-            : clip === 'roar' || clip === 'special'
-              ? Math.sin(actionT * 4.5) * 0.22
-              : isMove
-                ? Math.sin(t * freq) * 0.12
-                : Math.sin(t * 1.6) * 0.05;
-        const spread = isSleep ? -0.35 : isFlight ? 0.12 : 0.03;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.0);
+          if (name === 'wing_L') {
+            r.z = 0.56 + 0.14 * groom;
+            r.x = 0.14;
+            r.y = -0.18;
+          } else {
+            r.z = -0.18 - 0.05 * breath;
+          }
+        } else {
+          const wave = isFlap
+            ? Math.sin(t * 5.8) * 0.52
+            : clip === 'fly_glide'
+              ? Math.sin(t * 1.6) * 0.08
+              : clip === 'roar' || clip === 'special'
+                ? Math.sin(actionT * 4.5) * 0.22
+                : isMove
+                  ? Math.sin(t * freq) * 0.12
+                  : Math.sin(t * 1.6) * 0.05;
+          const spread = isSleep ? -0.35 : isFlight ? 0.12 : 0.03;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'tail') {
         r.x = isFlap ? 0.14 * Math.sin(t * 5.8 - 0.7) : 0.06 * Math.sin(t * 1.8 - 0.6);
         r.y = 0.18 * Math.sin(t * 1.35 - 0.4);

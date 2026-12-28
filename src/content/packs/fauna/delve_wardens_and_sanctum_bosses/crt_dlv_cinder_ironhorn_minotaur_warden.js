@@ -168,11 +168,11 @@ export function buildCinderIronhornMinotaurWardenVisual(ctx = {}) {
       part('torso', 'root', [0, 36, 0], [-26, 16, -16], [27, 63, 15], 'fur', ({ torsoLoft, box, ellipsoid }) => {
         torsoLoft(
           [
-            { y: 24, z: 0.0, rx: 9.8, rz: 6.8 },
-            { y: 33, z: 0.5, rx: 11.2, rz: 7.4 },
-            { y: 43, z: 1.0, rx: 15.6, rz: 9.4 },
-            { y: 53, z: 0.8, rx: 17.6, rz: 9.8 },
-            { y: 60, z: 0.2, rx: 12.8, ry: 8.6, rz: 8.4 },
+            { y: 24, z: 0.0, rx: 9.2, rz: 6.4 },
+            { y: 33, z: 0.6, rx: 10.6, rz: 7.4 },
+            { y: 43, z: 1.2, rx: 15.8, rz: 9.6 },
+            { y: 53, z: 0.9, rx: 17.8, rz: 10.0 },
+            { y: 60, z: 0.2, rx: 12.6, rz: 8.2 },
           ],
           (x, y, z) => {
             if (y >= 56 && z <= 0) return pal.maneDark(x, y, z);
@@ -181,8 +181,16 @@ export function buildCinderIronhornMinotaurWardenVisual(ctx = {}) {
             return hash3(x, y, z, 31) > 0.62 ? pal.hideDeep(x, y, z) : pal.hideMid(x, y, z);
           },
           'fur',
-          2.35,
+          2.2,
         );
+
+        // Sculpted muscular bull pectorals & ribcage contour flanking recessed sternum
+        for (const s of [-1, 1]) {
+          const px = s < 0 ? -6.5 : 7.5;
+          ellipsoid(px, 46.5, 6.2, 6.8, 5.4, 4.4, (x, y, z) => (
+            y >= 49 || z >= 9 ? pal.hideLit(x, y, z) : (y <= 43 ? pal.hideDeep(x, y, z) : pal.hideMid(x, y, z))
+          ), 'fur');
+        }
 
         // Heavy hunched dorsal bull trapezius mane hump
         ellipsoid(0.5, 57.5, -2.5, 10.5, 6.2, 8.2, (x, y, z) => (
@@ -224,27 +232,74 @@ export function buildCinderIronhornMinotaurWardenVisual(ctx = {}) {
           box(s < 0 ? -21 : 18, 59, -1, s < 0 ? -17 : 22, 62, 2, pal.ironLit, 'brass');
         }
 
-        // Blazing Ember Horned-Bull Labyrinth Chest Brand (`emissive_rune`, 3 vox thick, even-bin friendly!)
-        // Framed inside a bronze furnace collar plate at front sternum
-        box(-8, 36, 8, 9, 50, 10, (x, y, z) => (
-          Math.abs(x - 0.5) >= 6.8 || y <= 37 || y >= 49 ? pal.bronzeMid(x, y, z) : pal.ironDeep(x, y, z)
-        ), 'brass');
-        // Glowing horned bull-rune sigil (`z = 8..11`, even-aligned core!)
-        box(-2, 38, 8, 3, 47, 11, (_x, py, pz) => (
-          py >= 40 && py <= 45 && pz >= 10 ? pal.emberCore : (pz >= 9 ? pal.emberMid : pal.emberDeep)
-        ), 'emissive_rune');
-        box(-6, 44, 8, 7, 47, 11, (_x, _y, pz) => (pz >= 10 ? pal.emberMid : pal.emberDeep), 'emissive_rune');
-        box(-6, 46, 8, -3, 49, 11, pal.emberCore, 'emissive_rune');
-        box(4, 46, 8, 7, 49, 11, pal.emberCore, 'emissive_rune');
-        // Diagonal glowing chest forge-scar veins
-        box(-6, 39, 8, -3, 41, 10, pal.emberMid, 'emissive_rune');
-        box(4, 39, 8, 7, 41, 10, pal.emberMid, 'emissive_rune');
+        // Sculpted Forged-Bronze Crossed War-Harness, V-Gorget & Recessed Molten-Ember Chest Fissures
+        // (Zero protruding billboard/cube hack: narrow glowing forge veins recessed cleanly inside contoured bronze ribs!)
+        // Crossed diagonal riveted bronze chest baldric straps anchoring pauldrons to war-belt
+        for (let y = 29; y <= 55; y += 1) {
+          const t = (y - 29) / 26;
+          const sx = 2.0 + t * 11.2;
+          const zSurf = Math.round(7.8 + Math.sin(t * Math.PI) * 2.2);
+          for (const s of [-1, 1]) {
+            const cx = Math.round(0.5 + s * sx);
+            box(cx - 1, y, zSurf - 1, cx + 1, y, zSurf, (x, py, z) => (
+              py % 4 === 0 && x === cx ? pal.ironDeep(x, py, z) : (z === zSurf ? pal.bronzeLit(x, py, z) : pal.bronzeMid(x, py, z))
+            ), 'brass');
+            // Matching rear shoulder-harness straps
+            const zBack = Math.round(-7.6 - Math.sin(t * Math.PI) * 2.0);
+            box(cx - 1, y, zBack, cx + 1, y, zBack + 1, (x, py, z) => (
+              py % 4 === 0 && x === cx ? pal.ironDeep(x, py, z) : pal.bronzeDeep(x, py, z)
+            ), 'brass');
+          }
+        }
+        // Sculpted contoured bronze furnace-collar gorget & arched bull-sternum crest framing recessed ember veins
+        for (let y = 34; y <= 53; y += 1) {
+          const t = (y - 34) / 19;
+          const halfW = Math.round(3.5 + Math.sin(t * Math.PI) * 4.8);
+          const zRidge = y >= 48 || y <= 36 ? 10 : 9;
+          for (let x = Math.round(0.5 - halfW); x <= Math.round(0.5 + halfW); x += 1) {
+            const dx = Math.abs(x - 0.5);
+            const isRim = dx >= halfW - 1.2 || y <= 35 || y >= 52;
+            const isCenterRib = dx <= 1.2 && (y === 42 || y === 43 || y === 48 || y === 49);
+            if (isRim || isCenterRib) {
+              box(x, y, 8, x, y, zRidge + 1, (px, py, pz) => (
+                pz >= zRidge + 1 ? pal.bronzeLit(px, py, pz) : pal.bronzeMid(px, py, pz)
+              ), 'brass');
+            } else {
+              box(x, y, 8, x, y, 9, pal.ironDeep, 'brass');
+            }
+          }
+        }
+        // Crisp recessed molten-ember horned-sigil crevices (`emissive_rune` strictly flush/recessed at z = 8..9!)
+        // Vertical central furnace cleft (`x = 0..1`, `y = 36..47`, bridged by bronze rib bars at y=42..43!)
+        box(0, 36, 8, 1, 41, 9, (_x, py, pz) => (pz >= 9 && py >= 37 && py <= 40 ? pal.emberCore : pal.emberMid), 'emissive_rune');
+        box(0, 44, 8, 1, 47, 9, (_x, py, pz) => (pz >= 9 ? pal.emberCore : pal.emberMid), 'emissive_rune');
+        // Sweeping recessed horned-bull ember arch veins beneath pectoral bronze collar
+        box(-4, 44, 8, -2, 45, 9, (_x, _y, pz) => (pz >= 9 ? pal.emberMid : pal.emberDeep), 'emissive_rune');
+        box(3, 44, 8, 5, 45, 9, (_x, _y, pz) => (pz >= 9 ? pal.emberMid : pal.emberDeep), 'emissive_rune');
+        box(-6, 46, 8, -4, 49, 9, (_x, py, pz) => (pz >= 9 && py >= 47 ? pal.emberCore : pal.emberMid), 'emissive_rune');
+        box(5, 46, 8, 7, 49, 9, (_x, py, pz) => (pz >= 9 && py >= 47 ? pal.emberCore : pal.emberMid), 'emissive_rune');
 
-        // Glowing dorsal furnace grate brand (`z = -12..-8`, even minZ = -12!)
-        box(-6, 39, -11, 7, 51, -8, pal.bronzeDeep, 'brass');
-        box(-4, 40, -12, 5, 49, -8, (x, y, z) => (
-          Math.abs(x - 0.5) <= 1.8 && y >= 42 && y <= 47 && z <= -11 ? pal.emberCore : (z <= -10 ? pal.emberMid : pal.emberDeep)
-        ), 'emissive_rune');
+        // Sculpted Dorsal Spine Plate Ridge & Recessed Vertical Furnace Vent Slits (zero protruding orange back brick!)
+        for (let y = 34; y <= 54; y += 1) {
+          const t = (y - 34) / 20;
+          const halfW = Math.round(2.5 + Math.sin(t * Math.PI) * 3.5);
+          const isSpinePlate = y % 4 === 0 || y % 4 === 1;
+          box(Math.round(0.5 - halfW), y, -10, Math.round(0.5 + halfW), y, -8, (x, py, z) => (
+            Math.abs(x - 0.5) <= 1.2 && isSpinePlate && z <= -10
+              ? pal.bronzeLit(x, py, z)
+              : (Math.abs(x - 0.5) >= halfW - 1 ? pal.bronzeMid(x, py, z) : pal.ironDeep(x, py, z))
+          ), 'brass');
+          // Raised forged-bronze spine vertebra boss reaching z = -11..-12 cleanly
+          if (isSpinePlate && y >= 38 && y <= 50) {
+            box(-1, y, -12, 2, y, -10, (x, py, z) => (z <= -12 ? pal.bronzeLit(x, py, z) : pal.bronzeMid(x, py, z)), 'brass');
+          }
+        }
+        // Narrow recessed molten-ember vent slits glowing cleanly between dorsal spine plates (`z = -10..-9`)
+        for (const vy of [38, 42, 46]) {
+          box(-2, vy, -10, 3, vy + 1, -9, (x, _y, z) => (
+            Math.abs(x - 0.5) <= 1.2 && z <= -10 ? pal.emberCore : pal.emberMid
+          ), 'emissive_rune');
+        }
       });
 
       // 2. Head: fierce bull skull, sweeping forged-iron horns, heavy brass nose-ring & golden eyes (3 draws)
@@ -323,11 +378,17 @@ export function buildCinderIronhornMinotaurWardenVisual(ctx = {}) {
           (x, y, z) => (z >= 4 ? pal.hideLit(x, y, z) : pal.hideMid(x, y, z)),
           'fur',
         );
-        // Heavy riveted iron war-bracer & spiked knuckle-guard (`minX = -28` even!)
-        box(-28, 18, 4, -17, 31, 14, (x, y, z) => (
-          y === 30 || y === 19 || z >= 13 ? pal.ironLit(x, y, z) : (y % 4 === 0 ? pal.bronzeMid(x, y, z) : pal.ironMid(x, y, z))
+        // Sculpted tapered riveted iron war-bracer, chamfered elbow flange (`minX = -28` even!) & articulated fist
+        box(-26, 23, 4, -18, 32, 13, (x, y, z) => (
+          y === 31 || y === 24 || z >= 12 ? pal.ironLit(x, y, z) : (y % 4 === 0 ? pal.bronzeMid(x, y, z) : pal.ironMid(x, y, z))
         ), 'iron');
-        box(-27, 21, 13, -18, 25, 15, pal.ironLit, 'iron');
+        // Flared outer bronze-edged bracer vambrace fin (`minX = -28` exact)
+        box(-28, 25, 6, -25, 31, 11, (x, y, z) => (x === -28 || y === 31 ? pal.bronzeLit(x, y, z) : pal.ironMid(x, y, z)), 'iron');
+        // Sculpted curled siege gauntlet fist + knuckle plate ridge (`y = 18..23`)
+        box(-26, 18, 5, -18, 23, 13, (x, y, z) => (
+          y === 18 || z <= 6 ? pal.ironDeep(x, y, z) : (z >= 12 ? pal.ironLit(x, y, z) : pal.ironMid(x, y, z))
+        ), 'iron');
+        box(-25, 20, 13, -19, 23, 15, (x, y, z) => (x % 2 === 0 ? pal.ironLit(x, y, z) : pal.ironMid(x, y, z)), 'iron');
       });
 
       // 4. Right Arm: hulking arm + massive forged-iron labyrinth double-headed labrys axe (2 draws)
@@ -342,9 +403,13 @@ export function buildCinderIronhornMinotaurWardenVisual(ctx = {}) {
           (x, y, z) => (z >= 4 ? pal.hideLit(x, y, z) : pal.hideMid(x, y, z)),
           'fur',
         );
-        // Heavy forged-iron gauntlet (`maxX = 29` odd!)
-        box(18, 18, 4, 29, 31, 14, (x, y, z) => (
-          y === 30 || y === 19 || z >= 13 ? pal.ironLit(x, y, z) : pal.ironMid(x, y, z)
+        // Sculpted tapered forged-iron war-bracer, flared outer vambrace fin (`maxX = 29` odd!) & grip gauntlet
+        box(19, 23, 4, 27, 32, 13, (x, y, z) => (
+          y === 31 || y === 24 || z >= 12 ? pal.ironLit(x, y, z) : (y % 4 === 0 ? pal.bronzeMid(x, y, z) : pal.ironMid(x, y, z))
+        ), 'iron');
+        box(26, 25, 6, 29, 31, 11, (x, y, z) => (x === 29 || y === 31 ? pal.bronzeLit(x, y, z) : pal.ironMid(x, y, z)), 'iron');
+        box(19, 18, 5, 27, 23, 13, (x, y, z) => (
+          y === 18 || z <= 6 ? pal.ironDeep(x, y, z) : (z >= 12 ? pal.ironLit(x, y, z) : pal.ironMid(x, y, z))
         ), 'iron');
         // Towering forged-iron battle-axe haft running through fist up to axe head
         box(22, 12, 8, 25, 65, 11, (x, y, z) => (

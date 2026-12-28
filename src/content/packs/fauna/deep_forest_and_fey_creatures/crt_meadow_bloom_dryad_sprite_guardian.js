@@ -185,7 +185,7 @@ function attachDryadMotion(handle) {
       if (name === 'root') continue;
 
       if (clip === 'idle' || clip === 'guard') {
-        if (name === 'torso') { p.y += VS * 0.4 * sway; r.x = 0.02 * sway; r.y = 0.05 * Math.sin(t * 0.9); }
+        if (name === 'torso') { r.x = 0.02 * sway; r.y = 0.05 * Math.sin(t * 0.9); }
         else if (name === 'head') { r.x = -0.02 * sway; r.y = 0.1 * Math.sin(t * 1.2); r.z = 0.04 * Math.cos(t * 0.9); }
         else if (name === 'arm_L' || name === 'arm_R') { r.x = -0.1 + 0.05 * sway; r.z = side * (0.14 + 0.05 * sway); }
       } else if (clip === 'walk' || clip === 'run') {

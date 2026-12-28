@@ -212,34 +212,41 @@ export function buildAmberSandGolemStalkerVisual(ctx = {}) {
           box(sx - 1, 54, -1, sx + 1, 55, 1, pal.bronzeLit, 'brass');
         }
 
-        // Notched bronze solar-disc bezel with crisp radiating sun-ray lugs (`y = 33..45`)
-        runeRing(0.5, 39.0, 8.0, 6.2, 4.2, 1.0, 'xy', (_x, _y, _z, ang) => (
+        // Notched bronze solar-disc bezel with recessed amber sun-engine & sculpted bronze aperture louvers (`y = 33..45`)
+        runeRing(0.5, 39.0, 8.2, 6.2, 3.8, 1.0, 'xy', (_x, _y, _z, ang) => (
           Math.cos(ang * 8) > 0.3 ? pal.bronzeLit : pal.bronzeMid
         ), 'brass');
         for (const [rx, ry] of [[0.5, 45.5], [0.5, 32.5], [-6.5, 39.0], [7.5, 39.0]]) {
           box(rx - 0.5, ry - 0.5, 7, rx + 0.5, ry + 0.5, 9, pal.bronzeLit, 'brass');
         }
-        // Glowing golden solar-disc core (`z = 6..9` even-aligned!)
-        for (let dy = -4; dy <= 4; dy += 1) {
-          for (let x = -4; x <= 5; x += 1) {
-            const dist = Math.hypot(x - 0.5, dy);
-            if (dist > 4.4) continue;
-            box(x, 39 + dy, 6, x, 39 + dy, 9, (_px, _py, pz) => (
-              dist <= 1.8 && pz >= 8 ? pal.glowCore : (pz >= 7 ? pal.glowMid : pal.glowDeep)
-            ), 'emissive_rune');
-          }
-        }
-        // Flush circular dorsal solar exhaust disc framed cleanly by bronze bezel (`z = -10..-6`, even minZ = -10!)
-        runeRing(0.5, 39.0, -8.5, 5.4, 3.4, 1.0, 'xy', pal.bronzeMid, 'brass');
+        // Deeply recessed glowing solar core (`z = 6..8`, behind bronze iris ribs at `z = 9`!)
         for (let dy = -3; dy <= 3; dy += 1) {
           for (let x = -3; x <= 4; x += 1) {
             const dist = Math.hypot(x - 0.5, dy);
-            if (dist > 3.6) continue;
-            box(x, 39 + dy, -10, x, 39 + dy, -6, (_px, _py, pz) => (
-              dist <= 1.6 && pz <= -9 ? pal.glowCore : (pz <= -8 ? pal.glowMid : pal.glowDeep)
+            if (dist > 3.7) continue;
+            box(x, 39 + dy, 6, x, 39 + dy, 8, (_px, _py, pz) => (
+              dist <= 1.6 && pz >= 8 ? pal.glowCore : (pz >= 7 ? pal.glowMid : pal.glowDeep)
             ), 'emissive_rune');
           }
         }
+        // Proud bronze aperture cross-louvers framing the recessed solar engine (`z = 9`)
+        box(-4, 39, 9, -2, 39, 9, pal.bronzeLit, 'brass');
+        box(3, 39, 9, 5, 39, 9, pal.bronzeLit, 'brass');
+        box(0, 42, 9, 1, 44, 9, pal.bronzeLit, 'brass');
+        box(0, 34, 9, 1, 36, 9, pal.bronzeLit, 'brass');
+        // Recessed circular dorsal solar exhaust bezel with bronze louver ribs (`z = -10..-6`, even minZ = -10!)
+        runeRing(0.5, 39.0, -9.0, 5.4, 3.2, 1.0, 'xy', pal.bronzeMid, 'brass');
+        for (let dy = -3; dy <= 3; dy += 1) {
+          for (let x = -3; x <= 4; x += 1) {
+            const dist = Math.hypot(x - 0.5, dy);
+            if (dist > 3.2) continue;
+            box(x, 39 + dy, -9, x, 39 + dy, -6, (_px, _py, pz) => (
+              dist <= 1.4 && pz <= -9 ? pal.glowCore : (pz <= -8 ? pal.glowMid : pal.glowDeep)
+            ), 'emissive_rune');
+          }
+        }
+        box(-3, 39, -10, 4, 39, -9, pal.bronzeMid, 'brass');
+        box(0, 36, -10, 1, 42, -9, pal.bronzeLit, 'brass');
         box(-5, 50, -4, 6, 53, 5, pal.bronzeDeep, 'brass');
       });
 

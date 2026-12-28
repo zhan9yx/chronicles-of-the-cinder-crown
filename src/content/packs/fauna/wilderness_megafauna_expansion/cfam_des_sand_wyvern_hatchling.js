@@ -511,12 +511,22 @@ function modulateWyvernMotion(handle) {
       const sh = handle.joints[`wing_${side}_shoulder`];
       const tip = handle.joints[`wing_${side}_tip`];
       if (sh) {
-        sh.rotation.z = sign * (spreadBase + flapWave);
-        sh.rotation.x = isFlap ? Math.cos(t * 7.8) * 0.14 : 0;
+        if (key === 'preen') {
+          const groom = Math.sin(t * 3.1);
+          sh.rotation.z = side === 'L' ? 0.52 + 0.14 * groom : -0.16 - 0.04 * Math.sin(t * 1.5);
+          sh.rotation.x = side === 'L' ? 0.12 : 0;
+        } else {
+          sh.rotation.z = sign * (spreadBase + flapWave);
+          sh.rotation.x = isFlap ? Math.cos(t * 7.8) * 0.14 : 0;
+        }
         if (sh.object3D) sh.object3D.rotation.set(sh.rotation.x, sh.rotation.y, sh.rotation.z);
       }
       if (tip) {
-        tip.rotation.z = sign * (spreadBase * 0.4 + Math.sin(t * (isFlap ? 7.8 : 1.5) - 0.5) * (isFlap ? 0.35 : 0.05));
+        if (key === 'preen') {
+          tip.rotation.z = side === 'L' ? 0.26 + 0.08 * Math.sin(t * 3.1 - 0.5) : -0.10;
+        } else {
+          tip.rotation.z = sign * (spreadBase * 0.4 + Math.sin(t * (isFlap ? 7.8 : 1.5) - 0.5) * (isFlap ? 0.35 : 0.05));
+        }
         if (tip.object3D) tip.object3D.rotation.set(tip.rotation.x, tip.rotation.y, tip.rotation.z);
       }
     }

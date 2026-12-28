@@ -233,7 +233,9 @@ function attachKrakenMotion(handle) {
         } else if (clip === 'attack' || clip === 'attack_charge') {
           const lash = Math.sin(actionT * 5.2 + (isLeft ? 0 : 0.7));
           r.y = isFront ? side * -0.22 * lash : side * 0.08 * lash;
-          r.x = isFront ? -0.08 * Math.max(0, lash) : 0;
+          r.x = clip === 'attack_charge'
+            ? (isFront ? 0.24 * lash : 0.14 * Math.sin(actionT * 5.2 + phase))
+            : (isFront ? -0.10 * Math.max(0, lash) : 0);
         } else if (clip === 'special') {
           r.y = 0.2 * Math.sin(actionT * 3.8 + phase);
         } else if (clip === 'backstep') {

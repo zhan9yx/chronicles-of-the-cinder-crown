@@ -448,7 +448,7 @@ export function buildVisual(ctx = {}) {
       if (!j) continue;
       j.rotation.x = isMove
         ? (act === 'run' ? 0.42 : 0.28) * Math.sin(t * freq + phase)
-        : 0.04 * Math.sin(t * 2.1 + phase);
+        : 0;
     }
     return res;
   };

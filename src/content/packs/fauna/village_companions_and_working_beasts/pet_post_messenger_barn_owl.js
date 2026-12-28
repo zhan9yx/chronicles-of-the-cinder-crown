@@ -222,20 +222,31 @@ function attachOwlMotion(handle) {
         p.y = b.y + (isFly ? 0.04 * Math.sin(t * 7.6) : isMove ? 0.014 * Math.abs(Math.sin(t * freq)) : 0);
         r.x = isSleep ? 0.12 : isFly ? 0.26 : isMove ? 0.05 * Math.sin(t * freq * 2) : 0.016 * Math.sin(t * 1.6);
       } else if (name === 'head') {
-        // Signature curious owl head-tilt & wide swivel!
-        r.y = isSleep ? 0.42 : isExcited ? 0.36 * Math.sin(actionT * 3.0) : 0.22 * Math.sin(t * 1.0);
-        r.z = isSleep ? 0.08 : isExcited ? 0.22 * Math.sin(actionT * 2.1) : 0.12 * Math.sin(t * 0.75 + 0.5);
-        r.x = isSleep ? 0.22 : isExcited ? -0.1 : 0.03 * Math.sin(t * 1.7);
+        if (clip === 'preen') {
+          r.y = -0.54 + 0.10 * Math.sin(t * 3.0);
+          r.x = 0.34 + 0.12 * Math.sin(t * 7.6);
+          r.z = -0.14;
+        } else {
+          // Signature curious owl head-tilt & wide swivel!
+          r.y = isSleep ? 0.42 : isExcited ? 0.36 * Math.sin(actionT * 3.0) : 0.22 * Math.sin(t * 1.0);
+          r.z = isSleep ? 0.08 : isExcited ? 0.22 * Math.sin(actionT * 2.1) : 0.12 * Math.sin(t * 0.75 + 0.5);
+          r.x = isSleep ? 0.22 : isExcited ? -0.1 : 0.03 * Math.sin(t * 1.7);
+        }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = clip === 'fly_flap'
-          ? Math.sin(t * 8.6) * 0.62
-          : isExcited
-            ? Math.sin(actionT * 6.5) * 0.28
-            : isMove
-              ? Math.sin(t * freq) * 0.1
-              : Math.sin(t * 1.7) * 0.035;
-        const spread = clip === 'fly_flap' ? -0.45 : clip === 'fly_glide' ? -0.58 : isExcited ? -0.16 : 0;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.0);
+          r.z = name === 'wing_L' ? 0.54 + 0.14 * groom : -0.18 - 0.04 * Math.sin(t * 1.7);
+        } else {
+          const wave = clip === 'fly_flap'
+            ? Math.sin(t * 8.6) * 0.62
+            : isExcited
+              ? Math.sin(actionT * 6.5) * 0.28
+              : isMove
+                ? Math.sin(t * freq) * 0.1
+                : Math.sin(t * 1.7) * 0.035;
+          const spread = clip === 'fly_flap' ? -0.45 : clip === 'fly_glide' ? -0.58 : isExcited ? -0.16 : 0;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'tail') {
         r.x = isFly ? -0.12 : isMove ? 0.08 * Math.sin(t * freq) : 0.04 * Math.sin(t * 1.6);
         r.y = isExcited ? 0.2 * Math.sin(actionT * 4.2) : 0.04 * Math.cos(t * 1.4);

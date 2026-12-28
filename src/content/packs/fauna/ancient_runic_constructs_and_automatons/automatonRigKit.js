@@ -665,7 +665,7 @@ export function attachAutomatonBipedAnimator(handle, vs, { heaveMul = 0.28, spee
 
       if (clip === 'idle' || clip === 'guard') {
         if (name === 'torso') {
-          p.y = b.y + vs * 0.16 * breath;
+          p.y = b.y;
           r.x = 0.018 * breath;
           r.y = 0.025 * Math.sin(t * 0.65);
         } else if (name === 'head') {
@@ -816,7 +816,8 @@ export function attachHexWalkerAnimator(handle, vs) {
           p.y = b.y - vs * 8.5 * s;
           r.x = 0.14 * s;
         } else {
-          p.y = b.y + vs * 0.18 * Math.sin(t * 1.5);
+          p.y = b.y;
+          r.x = 0.015 * Math.sin(t * 1.5);
         }
       } else if (name === 'head') {
         if (clip === 'attack' || clip === 'special') {
@@ -839,6 +840,8 @@ export function attachHexWalkerAnimator(handle, vs) {
         const side = name.endsWith('L') ? -1 : 1;
         const phase = tripodA.has(name) ? 0 : Math.PI;
         if (isMove) {
+          const strideAmp = clip === 'attack_charge' ? 0.24 : 0.14;
+          r.x = strideAmp * Math.sin(t * spd + phase);
           r.y = 0.14 * Math.sin(t * spd + phase);
           r.z = side * 0.07 * Math.max(0, Math.cos(t * spd + phase));
         } else if (clip === 'attack' || clip === 'special') {

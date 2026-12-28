@@ -198,7 +198,11 @@ function attachMantaMotion(handle) {
           r.y = 0.025 * Math.sin(t * 1.1);
         }
       } else if (name === 'head') {
-        if (clip === 'attack') {
+        if (clip === 'preen') {
+          r.y = -0.44 + 0.10 * Math.sin(t * 2.8);
+          r.x = 0.28 + 0.10 * Math.sin(t * 6.4);
+          r.z = -0.10;
+        } else if (clip === 'attack') {
           r.x = -0.14 * Math.sin(actionT * 4.8);
           r.y = 0.12 * Math.cos(actionT * 3.6);
         } else if (clip === 'death') {
@@ -210,7 +214,11 @@ function attachMantaMotion(handle) {
         }
       } else if (name === 'wing_L' || name === 'wing_R') {
         const s = name === 'wing_L' ? -1 : 1;
-        if (clip === 'walk' || clip === 'run') {
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 2.8);
+          r.z = name === 'wing_L' ? 0.36 + 0.10 * groom : -0.16 - 0.04 * glide;
+          r.x = name === 'wing_L' ? 0.08 : 0;
+        } else if (clip === 'walk' || clip === 'run') {
           const pace = clip === 'run' ? 4.2 : 2.5;
           r.z = s * (0.28 * Math.sin(t * pace) + 0.06);
           r.x = 0.08 * Math.cos(t * pace);

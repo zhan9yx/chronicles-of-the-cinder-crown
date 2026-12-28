@@ -379,7 +379,11 @@ function attachBatMotion(handle) {
       if (name === 'root') continue;
 
       if (name === 'wing_L' || name === 'wing_R') {
-        if (isFlap) {
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.1);
+          r.z = name === 'wing_L' ? 0.56 + 0.14 * groom : -0.18 - 0.04 * breath;
+          r.x = name === 'wing_L' ? 0.12 : 0;
+        } else if (isFlap) {
           r.z = -side * (0.28 + Math.sin(t * 7.2) * 0.52);
           r.x = 0.14 * Math.cos(t * 7.2);
         } else if (clip === 'fly_glide') {
@@ -397,7 +401,11 @@ function attachBatMotion(handle) {
           r.z = -side * (0.02 + 0.018 * breath);
         }
       } else if (name === 'head') {
-        if (clip === 'roar' || clip === 'special') r.x = -0.26 + 0.1 * Math.sin(actionT * 7.0);
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 3.1);
+          r.x = 0.34 + 0.12 * Math.sin(t * 7.4);
+          r.z = -0.14;
+        } else if (clip === 'roar' || clip === 'special') r.x = -0.26 + 0.1 * Math.sin(actionT * 7.0);
         else if (clip === 'attack') r.x = 0.22 * Math.sin(actionT * 6.0);
         else { r.y = 0.18 * Math.sin(t * 1.4); r.x = 0.03 * breath; }
       } else if (name === 'torso') {

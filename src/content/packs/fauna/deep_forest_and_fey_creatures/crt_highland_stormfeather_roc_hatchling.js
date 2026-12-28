@@ -297,15 +297,25 @@ function attachRocMotion(handle) {
       if (name === 'root') continue;
 
       if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap ? Math.sin(t * 7.2) * 0.48 : isFlight ? Math.sin(t * 2.1) * 0.1 : Math.sin(t * 1.5) * 0.06;
-        const spread = clip === 'sleep' ? -0.35 : isFlight ? 0.16 : 0.02;
-        r.z = -side * (spread + wave);
-        r.x = isFlap ? 0.12 * Math.cos(t * 7.2) : 0;
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.1);
+          r.z = name === 'wing_L' ? 0.54 + 0.14 * groom : -0.18 - 0.04 * breath;
+          r.x = name === 'wing_L' ? 0.12 : 0;
+        } else {
+          const wave = isFlap ? Math.sin(t * 7.2) * 0.48 : isFlight ? Math.sin(t * 2.1) * 0.1 : Math.sin(t * 1.5) * 0.06;
+          const spread = clip === 'sleep' ? -0.35 : isFlight ? 0.16 : 0.02;
+          r.z = -side * (spread + wave);
+          r.x = isFlap ? 0.12 * Math.cos(t * 7.2) : 0;
+        }
       } else if (name === 'tail') {
         r.x = isFlight ? -0.14 : 0.06 * Math.sin(t * 2.0);
         r.y = 0.12 * Math.sin(t * 2.3);
       } else if (name === 'head') {
-        if (clip === 'fly_glide') r.x = -0.16;
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 3.1);
+          r.x = 0.36 + 0.12 * Math.sin(t * 7.6);
+          r.z = -0.14;
+        } else if (clip === 'fly_glide') r.x = -0.16;
         else if (clip === 'attack' || clip === 'special') r.x = 0.18 * Math.sin(actionT * 5.0);
         else { r.y = 0.16 * Math.sin(t * 1.3); r.x = -0.04 * breath; }
       } else if (name === 'torso') {

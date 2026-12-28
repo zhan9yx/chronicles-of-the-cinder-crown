@@ -213,19 +213,30 @@ function attachHeronMotion(handle) {
         p.y = b.y + (isFly ? 0.05 * Math.sin(t * 5.8) : isMove ? 0.015 * Math.abs(Math.sin(t * freq)) : 0);
         r.x = isSleep ? 0.12 : isFly ? 0.48 : isAttack ? 0.2 * Math.sin(actionT * 7.0) : isMove ? 0.04 * Math.sin(t * freq * 2) : 0.012 * Math.sin(t * 1.2);
       } else if (name === 'head') {
-        // Sharp forward marsh-spear strike on attack, serene S-sway on idle
-        r.x = isSleep ? 0.24 : isAttack ? 0.62 * Math.sin(actionT * 7.2) : isFly ? -0.32 : 0.04 * Math.sin(t * 1.4);
-        r.y = isSleep ? 0.36 : isAttack ? 0 : 0.16 * Math.sin(t * 0.72);
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 2.8);
+          r.x = 0.38 + 0.12 * Math.sin(t * 7.4);
+          r.z = -0.12;
+        } else {
+          // Sharp forward marsh-spear strike on attack, serene S-sway on idle
+          r.x = isSleep ? 0.24 : isAttack ? 0.62 * Math.sin(actionT * 7.2) : isFly ? -0.32 : 0.04 * Math.sin(t * 1.4);
+          r.y = isSleep ? 0.36 : isAttack ? 0 : 0.16 * Math.sin(t * 0.72);
+        }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = clip === 'fly_flap'
-          ? Math.sin(t * 5.8) * 0.64
-          : isAttack
-            ? Math.sin(actionT * 6.0) * 0.22
-            : isMove
-              ? Math.sin(t * freq) * 0.08
-              : Math.sin(t * 1.3) * 0.025;
-        const spread = clip === 'fly_flap' ? -0.58 : clip === 'fly_glide' ? -0.88 : isAttack ? -0.18 : 0;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 2.8);
+          r.z = name === 'wing_L' ? 0.56 + 0.14 * groom : -0.18 - 0.04 * Math.sin(t * 1.3);
+        } else {
+          const wave = clip === 'fly_flap'
+            ? Math.sin(t * 5.8) * 0.64
+            : isAttack
+              ? Math.sin(actionT * 6.0) * 0.22
+              : isMove
+                ? Math.sin(t * freq) * 0.08
+                : Math.sin(t * 1.3) * 0.025;
+          const spread = clip === 'fly_flap' ? -0.58 : clip === 'fly_glide' ? -0.88 : isAttack ? -0.18 : 0;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'tail') {
         r.x = isFly ? -0.14 : isMove ? 0.06 * Math.sin(t * freq) : 0.03 * Math.sin(t * 1.2);
       } else if (name.startsWith('leg_')) {

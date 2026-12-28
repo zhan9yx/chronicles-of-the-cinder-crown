@@ -212,22 +212,38 @@ function attachPheasantMotion(handle) {
         p.y = b.y + (isFly ? 0.035 * Math.sin(t * 9.0) : isMove ? 0.012 * Math.abs(Math.sin(t * freq)) : 0);
         r.x = isSleep ? 0.16 : isPeck ? 0.24 * Math.sin(actionT * 8.0) : isMove ? 0.04 * Math.sin(t * freq * 2) : 0.018 * Math.sin(t * 1.9);
       } else if (name === 'neck') {
-        r.x = isSleep ? 0.34 : isPeck ? 0.42 * Math.sin(actionT * 9.0) : isMove ? 0.14 * Math.sin(t * freq * 2) : 0.04 * Math.sin(t * 2.0);
-        r.y = isMove ? 0.04 * Math.sin(t * freq) : 0.1 * Math.sin(t * 1.2);
+        if (clip === 'preen') {
+          r.x = 0.34 + 0.08 * Math.sin(t * 7.0);
+          r.y = -0.44 + 0.08 * Math.sin(t * 2.9);
+        } else {
+          r.x = isSleep ? 0.34 : isPeck ? 0.42 * Math.sin(actionT * 9.0) : isMove ? 0.14 * Math.sin(t * freq * 2) : 0.04 * Math.sin(t * 2.0);
+          r.y = isMove ? 0.04 * Math.sin(t * freq) : 0.1 * Math.sin(t * 1.2);
+        }
       } else if (name === 'head') {
-        r.y = isSleep ? 0.36 : isPeck ? 0.18 * Math.sin(actionT * 4.8) : 0.24 * Math.sin(t * 1.65);
-        r.x = isSleep ? 0.24 : isPeck ? 0.32 * Math.sin(actionT * 9.0) : 0.05 * Math.cos(t * 2.6);
-        r.z = isMove ? 0.04 * Math.sin(t * freq) : 0.06 * Math.sin(t * 1.1);
+        if (clip === 'preen') {
+          r.y = -0.46 + 0.10 * Math.sin(t * 2.9);
+          r.x = 0.36 + 0.14 * Math.sin(t * 8.2);
+          r.z = -0.12;
+        } else {
+          r.y = isSleep ? 0.36 : isPeck ? 0.18 * Math.sin(actionT * 4.8) : 0.24 * Math.sin(t * 1.65);
+          r.x = isSleep ? 0.24 : isPeck ? 0.32 * Math.sin(actionT * 9.0) : 0.05 * Math.cos(t * 2.6);
+          r.z = isMove ? 0.04 * Math.sin(t * freq) : 0.06 * Math.sin(t * 1.1);
+        }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const flap = clip === 'fly_flap'
-          ? Math.sin(t * 11.5) * 0.62
-          : isPeck
-            ? Math.sin(actionT * 9.2) * 0.28
-            : isMove
-              ? Math.sin(t * freq) * 0.1
-              : Math.sin(t * 2.2) * 0.03;
-        const spread = clip === 'fly_flap' ? -0.45 : clip === 'fly_glide' ? -0.58 : 0.03;
-        r.z = -side * (spread + flap);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 2.9);
+          r.z = name === 'wing_L' ? 0.54 + 0.14 * groom : -0.16 - 0.04 * Math.sin(t * 2.0);
+        } else {
+          const flap = clip === 'fly_flap'
+            ? Math.sin(t * 11.5) * 0.62
+            : isPeck
+              ? Math.sin(actionT * 9.2) * 0.28
+              : isMove
+                ? Math.sin(t * freq) * 0.1
+                : Math.sin(t * 2.2) * 0.03;
+          const spread = clip === 'fly_flap' ? -0.45 : clip === 'fly_glide' ? -0.58 : 0.03;
+          r.z = -side * (spread + flap);
+        }
       } else if (name === 'tail_0') {
         r.x = isSleep ? -0.1 : isMove ? 0.09 * Math.sin(t * freq * 2) : 0.05 * Math.sin(t * 2.1);
         r.y = (isMove ? 0.16 : 0.08) * Math.sin(t * freq * 0.5);

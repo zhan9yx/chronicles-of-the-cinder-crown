@@ -214,21 +214,38 @@ export function buildSunkenBellDrownedReliquaryKnightVisual(ctx = {}) {
           box(tx - 3, 16, -8, tx + 3, 23, -6, pal.verdDeep, 'brass');
         }
 
-        // Front reliquary shrine lantern cage housing glowing seafoam cross (`emissive_rune`, 3 vox thick, even-bin aligned!)
-        box(-7, 36, 8, 8, 52, 10, (x, y, z) => (
-          Math.abs(x - 0.5) >= 5.8 || y <= 37 || y >= 51 ? pal.bronzeLit(x, y, z) : pal.verdDeep(x, y, z)
-        ), 'brass');
-        // Seafoam reliquary cross inside cage (`z = 9..11`, even-aligned central column `x = -1..2`? Use exact `x = 0..1`!)
-        box(0, 38, 9, 1, 49, 11, (_x, py, pz) => (
-          pz >= 10 && py >= 40 && py <= 47 ? pal.glowCore : pal.glowMid
+        // Arched Gothic Diving-Bell Reliquary Grille framing a recessed seafoam shrine lantern (zero flat billboard!)
+        for (let y = 35; y <= 52; y += 1) {
+          const t = (y - 35) / 17;
+          // Pointed abbey lancet silhouette tapering cleanly toward sternum collar & waist
+          const halfW = Math.round(3.0 + Math.sin(Math.pow(t, 0.85) * Math.PI) * 3.8);
+          for (let x = Math.round(0.5 - halfW); x <= Math.round(0.5 + halfW); x += 1) {
+            const dx = Math.abs(x - 0.5);
+            const isArchRim = dx >= halfW - 1.0 || y <= 36 || y >= 51;
+            const isGrilleBar = (y === 41 || y === 46) || (dx >= 2.2 && dx <= 3.2);
+            if (isArchRim) {
+              box(x, y, 8, x, y, 11, (px, py, pz) => (
+                pz >= 11 || ((Math.round(px) + py) % 3 === 0) ? pal.bronzeLit(px, py, pz) : pal.bronzeMid(px, py, pz)
+              ), 'brass');
+            } else if (isGrilleBar) {
+              box(x, y, 10, x, y, 11, (px, py, pz) => (
+                pz >= 11 ? pal.bronzeLit(px, py, pz) : pal.bronzeDeep(px, py, pz)
+              ), 'brass');
+            } else {
+              box(x, y, 8, x, y, 8, pal.verdDeep, 'brass');
+            }
+          }
+        }
+        // Deeply recessed glowing seafoam reliquary shrine core peeking through the Gothic bronze grille bars (`z = 8..9`)
+        box(-2, 38, 8, 3, 49, 9, (x, py, pz) => (
+          Math.abs(x - 0.5) <= 1.2 && py >= 40 && py <= 47 && pz >= 9 ? pal.glowCore : (pz >= 9 ? pal.glowMid : pal.glowDeep)
         ), 'emissive_rune');
-        box(-4, 44, 9, 5, 45, 11, (x, _y, pz) => (
-          pz >= 10 && Math.abs(x - 0.5) <= 2.5 ? pal.glowCore : pal.glowMid
-        ), 'emissive_rune');
-        // Recessed inner seafoam backing across cage (`z = 9`) so cross reads vividly at LOD0 & LOD1
-        box(-4, 38, 8, 5, 49, 9, (x, y) => (
-          (Math.abs(x - 0.5) <= 1.2 || (y >= 44 && y <= 45)) ? pal.glowMid : pal.glowDeep
-        ), 'emissive_rune');
+        box(-4, 42, 8, 5, 45, 9, (_x, _y, pz) => (pz >= 9 ? pal.glowMid : pal.glowDeep), 'emissive_rune');
+        // Re-assert proud forged-bronze central cross-grille cage bars in front (`z = 10..11`) so light radiates from inside!
+        box(-4, 41, 10, 5, 41, 11, pal.bronzeLit, 'brass');
+        box(-4, 46, 10, 5, 46, 11, pal.bronzeLit, 'brass');
+        box(-3, 38, 10, -2, 49, 11, pal.bronzeMid, 'brass');
+        box(3, 38, 10, 4, 49, 11, pal.bronzeMid, 'brass');
 
         // Symmetrical bronze pauldron shells + bold asymmetric staghorn reef coral shoulder plate (`scale`)
         for (const s of [-1, 1]) {

@@ -167,12 +167,12 @@ export const EYE_PROFILE = Object.freeze({
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
-    bone: 'body',
+    bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.099, 0.0, 0.154]),
-      max: Object.freeze([-0.077, 0.022, 0.176]),
+      min: Object.freeze([-0.099, 0.0, 0.022]),
+      max: Object.freeze([-0.077, 0.022, 0.044]),
     }),
-    center: Object.freeze([-0.088, 0.011, 0.165]),
+    center: Object.freeze([-0.088, 0.011, 0.033]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: VOXEL_SIZE,
     pupilShape: 'Round',
@@ -182,12 +182,12 @@ export const EYE_SOCKETS = Object.freeze([
   }),
   Object.freeze({
     side: 'R',
-    bone: 'body',
+    bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.077, 0.0, 0.154]),
-      max: Object.freeze([0.099, 0.022, 0.176]),
+      min: Object.freeze([0.077, 0.0, 0.022]),
+      max: Object.freeze([0.099, 0.022, 0.044]),
     }),
-    center: Object.freeze([0.088, 0.011, 0.165]),
+    center: Object.freeze([0.088, 0.011, 0.033]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: VOXEL_SIZE,
     pupilShape: 'Round',
@@ -210,7 +210,7 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
   speciesClade: 'mobulid_manta',
   channels: {
     eyelids: { eyeWidthV: 2, eyeHeightV: 2, lashHex: '#0f171f', eyelidHex: '#1e3f52' },
-    mouth: { bone: 'body', lipHex: '#d97d6c', backingHex: '#182b36' },
+    mouth: { bone: 'head', lipHex: '#d97d6c', backingHex: '#182b36' },
     overlays: { eyeGlow01: 0.06, eyeGlowHex: '#76c2cc' },
   },
 });
@@ -391,6 +391,22 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+  });
+
+  // 1b. ARTICULATED CEPHALIC HEAD (filter-feeding maw, curled cephalic horn fins & symmetric lateral eyes)
+  part('head', 'body', [0, 6, 12], [-12, 2, 10], [12, 10, 22], ({ point, rod }) => {
+    // Solid anterior cranial bridge uniting both cephalic lobes cleanly at LOD0 & LOD1
+    for (let z = 10; z <= 14; z++) {
+      for (let y = 3; y <= 7; y++) {
+        for (let x = -7; x <= 7; x++) {
+          const isMaw = z >= 13 && Math.abs(x) <= 4 && y >= 3 && y <= 6;
+          const col = isMaw
+            ? (z === 14 && (y === 6 || y === 3) ? PAL.bellyCream : PAL.mawInterior)
+            : (y <= 3 ? PAL.bellyCream : (y >= 7 ? PAL.slateMid : PAL.slateDark));
+          point(x, y, z, col, 'scale');
+        }
+      }
+    }
 
     // Bilateral curled cephalic horn fins cradling the feeding maw & symmetric reef eyes!
     for (const s of [-1, 1]) {
@@ -505,6 +521,7 @@ export function buildVisual(ctx = {}) {
     const freq = act === 'run' ? 4.2 : isSwim ? 2.4 : 1.35;
     const amp = act === 'special' || act === 'attack' ? 0.34 : isSwim ? 0.25 : 0.14;
     const body = handle.joints.body;
+    const head = handle.joints.head;
     const wingL = handle.joints.wing_l;
     const wingR = handle.joints.wing_r;
     const tail0 = handle.joints.tail_0;
@@ -514,15 +531,36 @@ export function buildVisual(ctx = {}) {
       body.rotation.z = (isSwim ? 0.055 : 0.025) * Math.sin(t * (freq * 0.6));
       body.rotation.y = (isSwim ? 0.05 : 0.025) * Math.sin(t * (freq * 0.5) + 0.4);
     }
+    if (head) {
+      if (act === 'preen') {
+        head.rotation.y = -0.36 + 0.10 * Math.sin(t * 2.8);
+        head.rotation.x = 0.24 + 0.08 * Math.sin(t * 5.6);
+        head.rotation.z = -0.12;
+      } else {
+        head.rotation.x = 0.03 * Math.cos(t * freq) + (act === 'attack' ? -0.12 : 0);
+        head.rotation.y = 0.08 * Math.sin(t * (freq * 0.7));
+        head.rotation.z = 0;
+      }
+    }
     const wave = Math.sin(t * freq);
     const twist = 0.11 * Math.cos(t * freq);
     if (wingL) {
-      wingL.rotation.z = -amp * wave;
-      wingL.rotation.x = twist;
+      if (act === 'preen') {
+        wingL.rotation.z = -0.44 - 0.12 * Math.sin(t * 2.8);
+        wingL.rotation.x = 0.12;
+      } else {
+        wingL.rotation.z = -amp * wave;
+        wingL.rotation.x = twist;
+      }
     }
     if (wingR) {
-      wingR.rotation.z = amp * wave;
-      wingR.rotation.x = twist;
+      if (act === 'preen') {
+        wingR.rotation.z = 0.16 + 0.05 * Math.sin(t * 1.4);
+        wingR.rotation.x = 0.04;
+      } else {
+        wingR.rotation.z = amp * wave;
+        wingR.rotation.x = twist;
+      }
     }
     if (tail0) {
       tail0.rotation.x = (isSwim ? 0.16 : 0.09) * Math.sin(t * freq - 1.1);

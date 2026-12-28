@@ -232,9 +232,11 @@ export function buildCoastalSpottedHarborOtterPupVisual(ctx = {}) {
       const torso = handle.joints.torso;
       if (torso && torso.pivotLocal) {
         torso.position.x = torso.pivotLocal.x;
-        torso.position.y = torso.pivotLocal.y + 0.004 * Math.sin(t * 2.1);
+        torso.position.y = torso.pivotLocal.y;
         torso.position.z = torso.pivotLocal.z;
+        torso.rotation.x = 0.025 * Math.sin(t * 2.1);
         torso.object3D?.position?.set?.(torso.position.x, torso.position.y, torso.position.z);
+        torso.object3D?.rotation?.set?.(torso.rotation.x, torso.rotation.y, torso.rotation.z);
       }
       for (const name of ['leg_BL', 'leg_BR']) {
         const leg = handle.joints[name];

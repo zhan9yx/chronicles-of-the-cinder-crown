@@ -305,15 +305,25 @@ function attachSphinxMotion(handle) {
       if (name === 'root') continue;
 
       if (name === 'wing_L' || name === 'wing_R') {
-        const wave = isFlap ? Math.sin(t * 6.5) * 0.45 : isFlight ? Math.sin(t * 2.0) * 0.1 : Math.sin(t * 1.4) * 0.05;
-        const spread = clip === 'sleep' ? -0.32 : isFlight ? 0.14 : 0.02;
-        r.z = -side * (spread + wave);
-        r.x = isFlap ? 0.1 * Math.cos(t * 6.5) : 0;
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.0);
+          r.z = name === 'wing_L' ? 0.56 + 0.14 * groom : -0.18 - 0.04 * breath;
+          r.x = name === 'wing_L' ? 0.12 : 0;
+        } else {
+          const wave = isFlap ? Math.sin(t * 6.5) * 0.45 : isFlight ? Math.sin(t * 2.0) * 0.1 : Math.sin(t * 1.4) * 0.05;
+          const spread = clip === 'sleep' ? -0.32 : isFlight ? 0.14 : 0.02;
+          r.z = -side * (spread + wave);
+          r.x = isFlap ? 0.1 * Math.cos(t * 6.5) : 0;
+        }
       } else if (name === 'tail') {
         r.x = isFlight ? -0.1 : 0.05 * Math.sin(t * 1.9);
         r.y = 0.16 * Math.sin(t * 2.2);
       } else if (name === 'head') {
-        if (clip === 'attack' || clip === 'special') r.x = 0.14 * Math.sin(actionT * 4.6);
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 3.0);
+          r.x = 0.34 + 0.12 * Math.sin(t * 7.2);
+          r.z = -0.12;
+        } else if (clip === 'attack' || clip === 'special') r.x = 0.14 * Math.sin(actionT * 4.6);
         else { r.y = 0.12 * Math.sin(t * 1.1); r.x = -0.02 * breath; }
       } else if (name === 'torso') {
         if (isFlap) { p.y += VS * 2.0 * Math.sin(t * 6.5 - 0.5); r.x = -0.08; }

@@ -439,6 +439,7 @@ export function buildVisual(ctx = {}) {
     const head = handle.joints.head;
     const croakPulse = act === 'special' ? Math.pow(Math.max(0, Math.sin(t * 2.8)), 1.5) : 0.35 * (0.5 + 0.5 * Math.sin(t * 2.2));
     if (body) {
+      body.position.y = body.pivotLocal.y + (isMove ? 0.012 * Math.abs(Math.sin(t * freq)) : 0);
       body.rotation.x = isMove ? -0.14 * Math.sin(t * freq) : -0.05 * croakPulse;
       body.rotation.y = isMove ? 0.05 * Math.sin(t * freq * 0.5) : 0.015 * Math.sin(t * 1.1);
     }
@@ -458,7 +459,7 @@ export function buildVisual(ctx = {}) {
       if (isMove) {
         j.rotation.x = (isFront ? 0.28 : 0.36) * Math.sin(t * freq + phase);
       } else {
-        j.rotation.x = (isFront ? 0.04 : 0.03) * Math.sin(t * 1.9 + phase);
+        j.rotation.x = 0;
       }
     }
     return res;

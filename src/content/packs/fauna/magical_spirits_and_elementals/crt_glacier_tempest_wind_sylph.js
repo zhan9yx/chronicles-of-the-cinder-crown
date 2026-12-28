@@ -326,10 +326,31 @@ export function buildGlacierTempestWindSylphVisual(ctx = {}) {
       arm_R: { rx: [-0.58, 0.36], ry: [-0.28, 0.28], rz: [-0.2, 0.36], bend: 0.6 },
     },
     solveExtra(handle, elapsed, animState) {
-      const freq = animState === 'special' || animState === 'attack' ? 3.4 : 1.5;
-      const amp = animState === 'special' ? 0.18 : 0.09;
+      const act = String(animState || 'idle').toLowerCase();
       const wL = handle.joints?.wing_L;
       const wR = handle.joints?.wing_R;
+      if (act === 'preen') {
+        const groom = Math.sin(elapsed * 3.0);
+        if (wL) {
+          wL.rotation.y = -0.22;
+          wL.rotation.z = 0.44 + 0.10 * groom;
+          if (wL.object3D) {
+            wL.object3D.rotation.y = wL.rotation.y;
+            wL.object3D.rotation.z = wL.rotation.z;
+          }
+        }
+        if (wR) {
+          wR.rotation.y = 0.08;
+          wR.rotation.z = -0.14 - 0.04 * groom;
+          if (wR.object3D) {
+            wR.object3D.rotation.y = wR.rotation.y;
+            wR.object3D.rotation.z = wR.rotation.z;
+          }
+        }
+        return;
+      }
+      const freq = act === 'special' || act === 'attack' ? 3.4 : 1.5;
+      const amp = act === 'special' ? 0.18 : 0.09;
       const flap = amp * Math.sin(elapsed * freq);
       if (wL) {
         wL.rotation.y = -flap;

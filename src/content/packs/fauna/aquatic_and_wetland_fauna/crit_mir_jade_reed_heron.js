@@ -512,7 +512,10 @@ export function buildVisual(ctx = {}) {
       body.rotation.z = isWalk ? 0.04 * Math.sin(t * freq) : 0.012 * Math.sin(t * 0.9);
     }
     if (neck) {
-      if (act === 'special' || act === 'attack') {
+      if (act === 'preen') {
+        neck.rotation.x = 0.36 + 0.10 * Math.sin(t * 6.8);
+        neck.rotation.y = -0.46 + 0.08 * Math.sin(t * 2.8);
+      } else if (act === 'special' || act === 'attack') {
         neck.rotation.x = 0.42 * Math.max(0, Math.sin(t * 4.5));
         neck.rotation.y = 0.08 * Math.sin(t * 2.2);
       } else {
@@ -521,7 +524,10 @@ export function buildVisual(ctx = {}) {
       }
     }
     if (head) {
-      if (act === 'special' || act === 'attack') {
+      if (act === 'preen') {
+        head.rotation.x = 0.30 + 0.14 * Math.sin(t * 8.2);
+        head.rotation.y = -0.34 + 0.10 * Math.sin(t * 3.0);
+      } else if (act === 'special' || act === 'attack') {
         head.rotation.x = -0.22 * Math.max(0, Math.sin(t * 4.5));
         head.rotation.y = 0.05 * Math.sin(t * 3.0);
       } else {
@@ -531,13 +537,18 @@ export function buildVisual(ctx = {}) {
       }
     }
     if (wingL && wingR) {
-      const flap = isFly
-        ? 0.65 * Math.sin(t * freq)
-        : (act === 'special' || act === 'attack')
-          ? 0.34 * Math.abs(Math.sin(t * 4.2))
-          : 0.035 * Math.sin(t * 1.3);
-      wingL.rotation.z = -flap;
-      wingR.rotation.z = flap;
+      if (act === 'preen') {
+        wingL.rotation.z = -0.54 - 0.12 * Math.sin(t * 2.8);
+        wingR.rotation.z = 0.16 + 0.04 * Math.sin(t * 1.3);
+      } else {
+        const flap = isFly
+          ? 0.65 * Math.sin(t * freq)
+          : (act === 'special' || act === 'attack')
+            ? 0.34 * Math.abs(Math.sin(t * 4.2))
+            : 0.035 * Math.sin(t * 1.3);
+        wingL.rotation.z = -flap;
+        wingR.rotation.z = flap;
+      }
     }
     if (legL && legR) {
       const stride = isWalk ? 0.26 * Math.sin(t * freq) : (act === 'special' ? 0.06 * Math.sin(t * 2.8) : 0.018 * Math.sin(t * 0.9));

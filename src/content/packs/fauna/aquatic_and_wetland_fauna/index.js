@@ -113,7 +113,7 @@ const CRITTER_SPECS = Object.freeze([
     rigCategory: 'serpentine_aquatic',
     sizeTier: 'small_fauna',
     declaredDrawCalls: 2,
-    liveRigDrawCalls: 9,
+    liveRigDrawCalls: 10,
     bounds: Object.freeze({
       min: Object.freeze({ x: -0.4675, y: 0.0, z: -0.385 }),
       max: Object.freeze({ x: 0.4675, y: 0.143, z: 0.385 }),

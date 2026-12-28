@@ -213,19 +213,30 @@ function attachLammergeierMotion(handle) {
         p.y = b.y + (isFly ? 0.06 * Math.sin(t * 6.4) : isMove ? 0.018 * Math.abs(Math.sin(t * freq)) : 0);
         r.x = isSleep ? 0.14 : isFly ? 0.36 : isAttack ? 0.28 * Math.sin(actionT * 5.0) : isMove ? 0.06 * Math.sin(t * freq * 2) : 0.018 * Math.sin(t * 1.4);
       } else if (name === 'head') {
-        r.y = isSleep ? 0.45 : isAttack ? 0.18 * Math.sin(actionT * 4.2) : 0.24 * Math.sin(t * 0.85);
-        r.x = isSleep ? 0.26 : isFly ? -0.22 : isAttack ? -0.18 : 0.04 * Math.sin(t * 1.5);
-        r.z = isSleep ? 0.06 : 0.06 * Math.sin(t * 0.7);
+        if (clip === 'preen') {
+          r.y = -0.52 + 0.10 * Math.sin(t * 2.9);
+          r.x = 0.36 + 0.12 * Math.sin(t * 7.6);
+          r.z = -0.14;
+        } else {
+          r.y = isSleep ? 0.45 : isAttack ? 0.18 * Math.sin(actionT * 4.2) : 0.24 * Math.sin(t * 0.85);
+          r.x = isSleep ? 0.26 : isFly ? -0.22 : isAttack ? -0.18 : 0.04 * Math.sin(t * 1.5);
+          r.z = isSleep ? 0.06 : 0.06 * Math.sin(t * 0.7);
+        }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const wave = clip === 'fly_flap'
-          ? Math.sin(t * 7.2) * 0.68
-          : isAttack
-            ? Math.sin(actionT * 6.0) * 0.34
-            : isMove
-              ? Math.sin(t * freq) * 0.12
-              : Math.sin(t * 1.4) * 0.03;
-        const spread = clip === 'fly_flap' ? -0.62 : clip === 'fly_glide' ? -0.92 : isAttack ? -0.28 : 0;
-        r.z = -side * (spread + wave);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 2.9);
+          r.z = name === 'wing_L' ? 0.56 + 0.14 * groom : -0.18 - 0.04 * Math.sin(t * 1.4);
+        } else {
+          const wave = clip === 'fly_flap'
+            ? Math.sin(t * 7.2) * 0.68
+            : isAttack
+              ? Math.sin(actionT * 6.0) * 0.34
+              : isMove
+                ? Math.sin(t * freq) * 0.12
+                : Math.sin(t * 1.4) * 0.03;
+          const spread = clip === 'fly_flap' ? -0.62 : clip === 'fly_glide' ? -0.92 : isAttack ? -0.28 : 0;
+          r.z = -side * (spread + wave);
+        }
       } else if (name === 'tail') {
         r.x = isFly ? -0.2 : isMove ? 0.08 * Math.sin(t * freq) : 0.04 * Math.sin(t * 1.4);
         r.y = isAttack ? 0.22 * Math.sin(actionT * 4.0) : 0.05 * Math.cos(t * 1.1);

@@ -247,30 +247,45 @@ export function buildAmberJackalTombWardenVisual(ctx = {}) {
           y <= 18 || Math.abs(x - 0.5) >= 2.6 ? pal.goldLit(x, y, z) : pal.linenMid(x, y, z)
         ), 'fabric');
 
-        // Exact Even-Bin Symmetric Glowing Solar-Gold Chest Ankh (`emissive_rune`, 3 vox thick -> crisp at LOD0 & LOD1!)
-        // Dark contrast backing panel behind the ankh (`z = 7..8`)
-        box(-6, 35, 7, 7, 51, 9, (x, y, z) => (
-          Math.abs(x - 0.5) >= 5.8 || y <= 35 || y >= 51 ? pal.goldMid(x, y, z) : pal.obsDeep(x, y, z)
-        ), 'ashlar');
-        // Vertical stem (`x = 0..1`, `y = 36..43`, `z = 8..10`)
-        box(0, 36, 8, 1, 43, 10, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
-        // Wide crossbar (`x = -4..5`, `y = 42..43`, `z = 8..10`)
-        box(-4, 42, 8, 5, 43, 10, (x, _y, pz) => (
-          pz >= 10 && Math.abs(x - 0.5) <= 3.0 ? pal.ankhCore : (pz >= 9 ? pal.ankhMid : pal.ankhDeep)
+        // Contoured Obsidian Pectoral Relief & Recessed Solar-Gold Ankh Inlay (zero flat chest billboard!)
+        // Sculpted golden pectoral chevron straps framing a recessed dark obsidian sternum channel
+        for (let y = 34; y <= 50; y += 1) {
+          const t = (y - 34) / 16;
+          const halfW = Math.round(3.0 + Math.sin(t * Math.PI) * 3.8);
+          for (let x = Math.round(0.5 - halfW); x <= Math.round(0.5 + halfW); x += 1) {
+            const dx = Math.abs(x - 0.5);
+            if (dx >= halfW - 1.0 || y === 34 || y === 50) {
+              box(x, y, 7, x, y, 9, (px, py, pz) => (pz >= 9 ? pal.goldLit(px, py, pz) : pal.goldMid(px, py, pz)), 'ashlar');
+            } else {
+              box(x, y, 7, x, y, 8, pal.obsDeep, 'ashlar');
+            }
+          }
+        }
+        // Flush-recessed slender glowing solar-gold ankh inlay (`z = 8..9`, crisp at LOD0 & LOD1!)
+        box(0, 36, 8, 1, 43, 9, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
+        box(-3, 42, 8, 4, 43, 9, (x, _y, pz) => (
+          pz >= 9 && Math.abs(x - 0.5) <= 2.5 ? pal.ankhCore : pal.ankhMid
         ), 'emissive_rune');
-        // Ankh oval loop with clean hollow dark obsidian center (`x = -2..3, y = 44..49`, hollow `x = 0..1, y = 46..47`)
-        box(-2, 44, 8, 3, 45, 10, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
-        box(-2, 48, 8, 3, 49, 10, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
-        box(-2, 46, 8, -1, 47, 10, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
-        box(2, 46, 8, 3, 47, 10, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
+        box(-2, 44, 8, 3, 45, 9, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
+        box(-2, 48, 8, 3, 49, 9, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
+        box(-2, 46, 8, -1, 47, 9, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
+        box(2, 46, 8, 3, 47, 9, (_x, _y, pz) => (pz >= 9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
 
-        // Dorsal solar-disc sanctuary rune (octagonal sun emblem, z = -10..-7, crisp at LOD1!)
-        box(-4, 42, -10, 5, 47, -7, (x, y, z) => (
-          Math.abs(x - 0.5) <= 1.5 && y >= 43 && y <= 46 && z <= -9 ? pal.ankhCore : (z <= -9 ? pal.ankhMid : pal.ankhDeep)
-        ), 'emissive_rune');
-        box(-2, 40, -10, 3, 49, -8, (x, y, z) => (
-          Math.abs(x - 0.5) <= 1.5 && y >= 43 && y <= 46 && z <= -9 ? pal.ankhCore : (z <= -9 ? pal.ankhMid : pal.ankhDeep)
-        ), 'emissive_rune');
+        // Sculpted Obsidian-and-Gold Dorsal Spine Ridge & Recessed Sun-Channel Slits (replaces protruding back cube!)
+        for (let y = 35; y <= 50; y += 1) {
+          const t = (y - 35) / 15;
+          const halfW = Math.round(2.4 + Math.sin(t * Math.PI) * 3.0);
+          box(Math.round(0.5 - halfW), y, -9, Math.round(0.5 + halfW), y, -7, (x, py, z) => (
+            Math.abs(x - 0.5) >= halfW - 1.0 || py % 5 === 0 ? pal.goldMid(x, py, z) : pal.obsDeep(x, py, z)
+          ), 'ashlar');
+          // Raised golden dorsal spine vertebra crest (`z = -10`, preserving exact Z bounds!)
+          if (y >= 39 && y <= 48 && y % 3 !== 0) {
+            box(0, y, -10, 1, y, -9, pal.goldLit, 'ashlar');
+          }
+        }
+        // Narrow recessed golden solar-spine inlay slits flanking the dorsal vertebra ridge (`z = -9..-8`)
+        box(-2, 40, -9, -1, 47, -8, (_x, py, pz) => (py >= 42 && py <= 45 && pz <= -9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
+        box(2, 40, -9, 3, 47, -8, (_x, py, pz) => (py >= 42 && py <= 45 && pz <= -9 ? pal.ankhCore : pal.ankhMid), 'emissive_rune');
       });
 
       // 2. Head: sculpted obsidian jackal skull, elongated snout, tall gilt-edged ears, pleated turquoise nemes & golden eyes (3 draws)

@@ -503,7 +503,6 @@ function animateDragon(nodes, t, rawClip, params, archetype, solve) {
       const breath = Math.sin(t * 1.9);
       const slow = Math.sin(t * 1.15);
       if (nm === 'torso') {
-        n.position.y += breath * 0.032;
         n.rotation.x += breath * 0.028;
       } else if (nm === 'head' || nm === 'neck') {
         n.rotation.x += -breath * 0.045;
@@ -519,6 +518,26 @@ function animateDragon(nodes, t, rawClip, params, archetype, solve) {
       } else if (clip === 'prowl' && nm.startsWith('leg_')) {
         const phase = t * 2.6 + n.phase;
         n.rotation.x += Math.sin(phase) * 0.1;
+      }
+    } else if (clip === 'preen') {
+      const groom = Math.sin(t * 3.1);
+      const nibble = Math.sin(t * 7.4);
+      if (nm === 'torso') {
+        n.rotation.x += 0.04 * Math.sin(t * 1.9);
+        n.rotation.y += -0.10;
+      } else if (nm === 'head' || nm === 'neck') {
+        n.rotation.y += -0.48 + 0.10 * groom;
+        n.rotation.x += 0.34 + 0.12 * nibble;
+        n.rotation.z += -0.14;
+      } else if (nm === 'wing_L') {
+        n.rotation.z += -0.58 - 0.14 * groom;
+        n.rotation.y += -0.22;
+        n.rotation.x += 0.16;
+      } else if (nm === 'wing_R') {
+        n.rotation.z += 0.18 + 0.06 * Math.sin(t * 1.9);
+      } else if (nm.startsWith('tail')) {
+        const seg = nm === 'tail_1' ? 1.0 : 0;
+        n.rotation.y += 0.14 + Math.sin(t * 1.8 - seg * 0.6) * 0.10;
       }
     } else if (clip === 'walk' || clip === 'run') {
       const freq = clip === 'run' ? 5.8 : 3.2;

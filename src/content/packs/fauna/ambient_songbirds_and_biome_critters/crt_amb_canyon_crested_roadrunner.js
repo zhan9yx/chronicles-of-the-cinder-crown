@@ -200,19 +200,35 @@ function attachRoadrunnerMotion(handle) {
         p.y = b.y + (isRun ? 0.015 * Math.abs(Math.sin(t * freq)) : isFly ? 0.03 * Math.sin(t * 9.0) : 0);
         r.x = isSleep ? 0.14 : isRun ? 0.22 : isStrike ? 0.26 * Math.sin(actionT * 9.5) : 0.02 * Math.sin(t * 2.0);
       } else if (name === 'neck') {
-        r.x = isSleep ? 0.36 : isRun ? 0.26 : isStrike ? 0.44 * Math.sin(actionT * 9.5) : 0.05 * Math.sin(t * 2.1);
+        if (clip === 'preen') {
+          r.x = 0.34 + 0.08 * Math.sin(t * 7.2);
+          r.y = -0.44 + 0.08 * Math.sin(t * 3.0);
+        } else {
+          r.x = isSleep ? 0.36 : isRun ? 0.26 : isStrike ? 0.44 * Math.sin(actionT * 9.5) : 0.05 * Math.sin(t * 2.1);
+        }
       } else if (name === 'head') {
-        r.y = isSleep ? 0.32 : isRun ? 0.04 * Math.sin(t * freq) : 0.28 * Math.sin(t * 1.9);
-        r.x = isSleep ? 0.24 : isRun ? -0.32 : isStrike ? 0.3 * Math.sin(actionT * 9.5) : 0.06 * Math.cos(t * 2.6);
+        if (clip === 'preen') {
+          r.y = -0.46 + 0.10 * Math.sin(t * 3.0);
+          r.x = 0.36 + 0.14 * Math.sin(t * 8.4);
+          r.z = -0.12;
+        } else {
+          r.y = isSleep ? 0.32 : isRun ? 0.04 * Math.sin(t * freq) : 0.28 * Math.sin(t * 1.9);
+          r.x = isSleep ? 0.24 : isRun ? -0.32 : isStrike ? 0.3 * Math.sin(actionT * 9.5) : 0.06 * Math.cos(t * 2.6);
+        }
       } else if (name === 'wing_L' || name === 'wing_R') {
-        const flap = clip === 'fly_flap'
-          ? Math.sin(t * 11.2) * 0.56
-          : isRun
-            ? -0.22 + 0.14 * Math.sin(t * freq)
-            : isStrike
-              ? 0.26 * Math.sin(actionT * 8.0)
-              : 0.03 * Math.sin(t * 2.2);
-        r.z = -side * (clip === 'fly_glide' ? -0.52 : flap);
+        if (clip === 'preen') {
+          const groom = Math.sin(t * 3.0);
+          r.z = name === 'wing_L' ? 0.54 + 0.14 * groom : -0.16 - 0.04 * Math.sin(t * 2.0);
+        } else {
+          const flap = clip === 'fly_flap'
+            ? Math.sin(t * 11.2) * 0.56
+            : isRun
+              ? -0.22 + 0.14 * Math.sin(t * freq)
+              : isStrike
+                ? 0.26 * Math.sin(actionT * 8.0)
+                : 0.03 * Math.sin(t * 2.2);
+          r.z = -side * (clip === 'fly_glide' ? -0.52 : flap);
+        }
       } else if (name === 'tail_0') {
         r.x = isRun ? -0.36 : 0.12 * Math.sin(t * 1.8);
         r.y = (isMove ? 0.18 : 0.1) * Math.sin(t * (isMove ? freq * 0.5 : 1.7));

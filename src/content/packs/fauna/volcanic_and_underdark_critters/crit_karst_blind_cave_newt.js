@@ -417,7 +417,10 @@ export function buildVisual(ctx = {}) {
     const amp = isSwim ? 0.34 : isWalk ? 0.16 : 0.10;
 
     const body = handle.joints.body;
-    if (body) body.rotation.y = (isSwim ? 0.14 : isWalk ? 0.06 : 0.02) * Math.sin(t * freq);
+    if (body) {
+      body.position.y = body.pivotLocal.y + (isWalk ? 0.004 * Math.abs(Math.sin(t * freq)) : 0);
+      body.rotation.y = (isSwim ? 0.14 : isWalk ? 0.06 : 0.02) * Math.sin(t * freq);
+    }
     const head = handle.joints.head;
     if (head) {
       head.rotation.y = -amp * 0.55 * Math.sin(t * freq + 0.4);
