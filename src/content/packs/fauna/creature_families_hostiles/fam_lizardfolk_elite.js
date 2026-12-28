@@ -1,25 +1,54 @@
 /**
  * @file src/content/packs/fauna/creature_families_hostiles/fam_lizardfolk_elite.js
- * Session 5 Priority 2 Hostile Creature Families - Seat 1 (Lizardfolk Specialists & Chief).
+ * Wave-CR-04 clean rebuild using `hostileBipedRigKit.js` (`0.024m/v`).
  *
- * Implements the V3.2 Mastercraft articulated amphibious reptilian biped model for
- * the marsh hierarchy (`lizardfolk` / `lizardfolk_stalker`), covering 20 of 28 canonical
- * looks: 16 specialist looks (`archer`, `heavy`, `mage`, `shaman`) + 4 `chief` looks
- * across forms `['base', 'broad_crest']` and regional coats `[null, 'reed_frill']`.
+ * Asset: `cfam_lizardfolk_marsh_hierarchy` (泽鳞部族精锐与酋长 / Lizardfolk Marsh Specialist and Chief)
+ * Marsh Specialists and Sun-Crest Chieftain (~1.92m tall):
+ * - Elongated reptilian skull and closed serrated fang jaw sculpted solid into `head`
+ *   (no separate `jaw` bone), towering flared bone-and-amber dorsal head crest,
+ *   sun-crest fan on `chief` + `broad_crest`, and Style A vertical-slit amber
+ *   `eye_cornea` (ID 30) eyes framed by crisp `eyelid_skin` (ID 31) orbits.
+ * - Role-distinct silhouettes across all 20 looks (`archer`, `heavy`, `mage`,
+ *   `shaman`, `chief` x `base`/`broad_crest` x `null`/`reed_frill`): turtle-shell
+ *   and bone war-pauldrons, carved reed-and-bone breastplate, feathered shaman mantle,
+ *   amber spirit-shard runes (`emissive_rune`, strictly separate from `eye_cornea`).
+ * - Muscular 2-segment aquatic finned tail (`tail_0`, `tail_1`), webbed splayed clawed
+ *   feet grounded flush at `y = 0..2`, canonical detachable gear delegation.
  */
 
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
+  DEFAULT_HOSTILE_LIMITS,
+  buildHostileBipedEntry,
+  buildHostileBipedRig,
+  computeForwardEyeSockets,
+  createHostileExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+  sculptLizardfolkGearBuffers,
+} from '../../shared/hostileBipedRigKit.js';
 
-const ASSET_ID = 'cfam_lizardfolk_marsh_hierarchy';
-const VOXEL_SIZE_METERS = 0.017;
+export const ASSET_ID = 'cfam_lizardfolk_marsh_hierarchy';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_fauna_creature_families_hostiles';
+export const VOXEL_SIZE = 0.024;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'scale',
+  'ashlar',
+  'timber',
+  'thatch',
+  'fur',
+  'feather',
+  'brass',
+  'emissive_rune',
+  'eye_cornea',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['specialist', 'chief']);
 const FORMS = Object.freeze(['base', 'broad_crest']);
@@ -58,12 +87,20 @@ for (const rank of RANKS) {
   }
 }
 
+export const CREATURE_FAMILY = Object.freeze({
+  version: 1,
+  id: 'lizardfolk',
+  ranks: RANKS,
+  forms: FORMS,
+  looks: Object.freeze(EXPLICIT_LOOKS),
+});
+
 export const VARIANT_MATRIX = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   familyId: 'lizardfolk',
   speciesId: 'lizardfolk_stalker',
   assetId: ASSET_ID,
-  voxelSizeMeters: VOXEL_SIZE_METERS,
+  voxelSizeMeters: VS,
   defaultLook: DEFAULT_LOOK,
   ranks: RANKS,
   forms: FORMS,
@@ -121,6 +158,7 @@ export const SPECIES_TAXONOMY = Object.freeze({
   intelligenceTier: 'Medium',
   dignityTier: 'WildPredator',
 });
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EMERGENT_ACTIONS = Object.freeze([
   'doze',
@@ -128,6 +166,53 @@ export const EMERGENT_ACTIONS = Object.freeze([
   'dance',
   'flee_panic',
 ]);
+
+const HEAD_PIVOT = Object.freeze([0, 64, 4]);
+const HEAD_LO = Object.freeze([-14, 58, -8]);
+const HEAD_HI = Object.freeze([14, 86, 24]);
+
+// zCornea = 11 is odd relative to evenLo(HEAD_LO[2]) = -8 so [10, 11] share one LOD1 bin.
+const EYE_SPEC = Object.freeze({
+  xStartAbs: 3,
+  yEven: 70,
+  zCornea: 11,
+  widthX: 3,
+  heightY: 2,
+  depthZ: 2,
+});
+
+const PAL = Object.freeze({
+  irisHex: 0xf6bc30,
+  pupilHex: 0x13110e,
+  glintHex: 0xfff8de,
+  lidHex: 0x223e31,
+  browHex: 0x162b21,
+  amberRune: 0xf0a624,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  ...EYE_SPEC,
+  eyeStyle: 'cornea',
+  irisHex: PAL.irisHex,
+  eyelidHex: PAL.lidHex,
+  pupilShape: 'VerticalSlit',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createHostileExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#223e31',
+  lashHex: '#122019',
+  lipHex: '#1e3f33',
+  backingHex: '#1a1412',
+  eyeGlow01: 0.44,
+  eyeGlowHex: '#f5b82e',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
@@ -140,16 +225,16 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
-      at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
+      chain: Object.freeze(['leg_L', 'foot_L']),
+      at: Object.freeze([0, Number((-5 * VS).toFixed(5)), Number((2.5 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
       bendSign: 1,
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
-      at: Object.freeze([0, Number((-6 * VOXEL_SIZE_METERS).toFixed(5)), Number((3 * VOXEL_SIZE_METERS).toFixed(5))]),
+      chain: Object.freeze(['leg_R', 'foot_R']),
+      at: Object.freeze([0, Number((-5 * VS).toFixed(5)), Number((2.5 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
       bendSign: 1,
@@ -159,153 +244,32 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'hand_r',
       bone: 'arm_R_lower',
-      at: Object.freeze([Number((1 * VOXEL_SIZE_METERS).toFixed(5)), Number((-16 * VOXEL_SIZE_METERS).toFixed(5)), Number((4.5 * VOXEL_SIZE_METERS).toFixed(5))]),
+      at: Object.freeze([Number((1 * VS).toFixed(5)), Number((-12 * VS).toFixed(5)), Number((4 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'hand_l',
       bone: 'arm_L_lower',
-      at: Object.freeze([Number((-1 * VOXEL_SIZE_METERS).toFixed(5)), Number((-16 * VOXEL_SIZE_METERS).toFixed(5)), Number((4.5 * VOXEL_SIZE_METERS).toFixed(5))]),
+      at: Object.freeze([Number((-1 * VS).toFixed(5)), Number((-12 * VS).toFixed(5)), Number((4 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
     Object.freeze({
       id: 'back_high',
       bone: 'torso',
-      at: Object.freeze([0, 0.315, -0.175]),
+      at: Object.freeze([0, Number((14 * VS).toFixed(5)), Number((-8 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: BACK_AXIS,
     }),
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, Number((6 * VOXEL_SIZE_METERS).toFixed(5)), Number((21 * VOXEL_SIZE_METERS).toFixed(5))]),
+      at: Object.freeze([0, Number((4 * VS).toFixed(5)), Number((16 * VS).toFixed(5))]),
       up: UP_AXIS,
       forward: FWD_AXIS,
     }),
   ]),
-});
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.119,
-        0.136,
-        0.085
-      ],
-      "max": [
-        -0.102,
-        0.187,
-        0.136
-      ]
-    },
-    "center": [
-      -0.1105,
-      0.1615,
-      0.1105
-    ],
-    "facing": [
-      -0.7071,
-      0,
-      0.7071
-    ],
-    "voxelSize": 0.017,
-    "pupilShape": "VerticalSlit",
-    "irisHex": 16103470,
-    "eyelidHex": 4152886,
-    "nocturnal": true,
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f5b82e",
-      "catchlightHex": "#fff4d2",
-      "maxPupilFillRatio": 0.62
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.102,
-        0.136,
-        0.085
-      ],
-      "max": [
-        0.119,
-        0.187,
-        0.136
-      ]
-    },
-    "center": [
-      0.1105,
-      0.1615,
-      0.1105
-    ],
-    "facing": [
-      0.7071,
-      0,
-      0.7071
-    ],
-    "voxelSize": 0.017,
-    "pupilShape": "VerticalSlit",
-    "irisHex": 16103470,
-    "eyelidHex": 4152886,
-    "nocturnal": true,
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f5b82e",
-      "catchlightHex": "#fff4d2",
-      "maxPupilFillRatio": 0.62
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.017,
-  speciesRigTarget: 'reptilian_lizardfolk',
-  speciesClade: 'lizardfolk_reptile',
-  eyeLodModes: Object.freeze({
-    nearLod0: 'option_2',
-    farLod1: 'option_1',
-  }),
-  channels: {
-    eyelids: {
-      socketRefs: ['L', 'R'],
-      eyeWidthV: 3,
-      eyeHeightV: 3,
-      recessDepthV: 1,
-      open01: 1.0,
-      lashHex: '#1c2b1d',
-      eyelidHex: '#7a6654',
-      lashStyle: 'straight_wing',
-    },
-    brows: {
-      bone: 'head',
-      restOffset: { raiseV: 0, tiltDeg: 0 },
-      parts: [
-        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
-        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
-      ],
-    },
-    mouth: {
-      bone: 'jaw',
-      defaultPose: 'neutral',
-      lipHex: '#1e3f33',
-      backingHex: '#2e1722',
-      preserveMustache: false,
-    },
-    overlays: {
-      cheekFlush01: 0.0,
-      cheekBounds: null,
-      eyeGlow01: 0.44,
-      eyeGlowHex: '#f5b82e',
-    },
-  },
 });
 
 export const MOTION_PROFILE = Object.freeze({
@@ -332,1006 +296,16 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.48,
 });
 
-/* ==========================================================================
- * AMPHIBIOUS HIERARCHY PALETTES & ORAL TISSUE CONSTANTS
- * ========================================================================== */
-
-const scaleMarshOlive = paint('scale', 0x355c3e);
-const scaleDeepTeal = paint('scale', 0x1e3f33);
-const scaleAlphaSlate = paint('scale', 0x2a4a3f);
-const scaleBellyOchre = paint('scale', 0x9fa86c);
-const scaleRidgeMoss = paint('scale', 0x26482f);
-const scaleCrestAmber = paint('scale', 0x8d933a);
-
-const reedFrondGreen = paint('thatch', 0x4b6e35);
-const reedDrySedge = paint('thatch', 0x897d49);
-const swampHideDark = paint('timber', 0x3d2f20);
-const wovenSinew = paint('timber', 0x664d30);
-const boneIvory = paint('plaster', 0xe0d7c0);
-const turtleShellDark = paint('ashlar', 0x3a4934);
-const turtleShellRim = paint('ashlar', 0x766e46);
-const featherMarshRed = paint('feather', 0x8f3a2a);
-const featherTealPlume = paint('feather', 0x2e6f69);
-const marshAmberGlow = 0xf0a624;
-
-const THROAT_HEX = 0x2e1722;
-const PALATE_HEX = 0x863244;
-const GUM_HEX = 0x5c2030;
-const TONGUE_HEX = 0xd45668;
-const TEETH_HEX = 0xf2e4bf;
-const EYE_IRIS_HEX = 0xf5b82e;
-const EYE_SLIT_HEX = 0x141210;
-const EYE_CATCHLIGHT_HEX = 0xfff4d2;
-
-const ORAL_META = Object.freeze({
-  back: 12,
-  tip: 26,
-  lipY: 89,
-  throat: THROAT_HEX,
-  palate: PALATE_HEX,
-  tongue: TONGUE_HEX,
-  gum: GUM_HEX,
-  teeth: TEETH_HEX,
-  baleen: false,
-});
-
-function normalizeLook(raw) {
-  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty)
-    ? raw.specialty
-    : null;
-  const form = FORMS.includes(raw.form) ? raw.form : 'base';
-  const regional = raw.regional === 'reed_frill' ? 'reed_frill' : null;
-  return { familyId: 'lizardfolk', rank, specialty, form, regional };
-}
-
-function makeScaleShader(baseScale) {
-  return function shade(x, y, z) {
-    if (z >= 5 && Math.abs(x) <= 6) return scaleBellyOchre(x, y, z);
-    if (z <= -5 || (y + Math.abs(x)) % 6 === 0) return scaleDeepTeal(x, y, z);
-    return baseScale(x, y, z);
-  };
-}
-
-function sealBoneConnected(g, ax, ay, az, coreColor, matKey = 'scale') {
-  const cx = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
-  const cy = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
-  const cz = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
-  if (!g.get(cx, cy, cz)) {
-    g.box(cx, cy, cz, cx + 1, cy + 1, cz + 1, coreColor, matKey);
-  }
-  const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
-  const S = X * Z;
-  const seed = Math.round(ay) * S + Math.round(az) * X + Math.round(ax);
-  let start = g.inBounds(Math.round(ax), Math.round(ay), Math.round(az)) && cells[seed]
-    ? seed
-    : cy * S + cz * X + cx;
-  if (!cells[start]) {
-    start = cells.findIndex((v) => v !== 0);
-    if (start < 0) return;
-  }
-
-  const vis = new Uint8Array(cells.length);
-  const queue = new Uint32Array(cells.length);
-  let head = 0;
-  let tail = 0;
-  vis[start] = 1;
-  queue[tail++] = start;
-
-  while (head < tail) {
-    const cur = queue[head++];
-    const x = cur % X;
-    const z = Math.floor(cur / X) % Z;
-    const y = Math.floor(cur / S);
-    if (x > 0 && cells[cur - 1] && !vis[cur - 1]) { vis[cur - 1] = 1; queue[tail++] = cur - 1; }
-    if (x + 1 < X && cells[cur + 1] && !vis[cur + 1]) { vis[cur + 1] = 1; queue[tail++] = cur + 1; }
-    if (z > 0 && cells[cur - X] && !vis[cur - X]) { vis[cur - X] = 1; queue[tail++] = cur - X; }
-    if (z + 1 < Z && cells[cur + X] && !vis[cur + X]) { vis[cur + X] = 1; queue[tail++] = cur + X; }
-    if (y > 0 && cells[cur - S] && !vis[cur - S]) { vis[cur - S] = 1; queue[tail++] = cur - S; }
-    if (y + 1 < Y && cells[cur + S] && !vis[cur + S]) { vis[cur + S] = 1; queue[tail++] = cur + S; }
-  }
-
-  for (let i = 0; i < cells.length; i += 1) {
-    if (cells[i] && !vis[i]) cells[i] = 0;
-  }
-}
-
-function makeBoneSculptor(rigInstance) {
-  rigInstance.bone('root', null, [0, 0, 0]);
-  return function part(name, parent, pivot, lo, hi, drawFn, coreColor = scaleMarshOlive, defaultMat = 'scale') {
-    const dims = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
-    const anchor = [pivot[0] - lo[0], pivot[1] - lo[1], pivot[2] - lo[2]];
-    rigInstance.bone(name, parent, pivot, dims, anchor, (g) => {
-      const [ox, oy, oz] = lo;
-      const set = (x, y, z, col, mat = defaultMat) => {
-        const c = typeof col === 'function' ? col(x, y, z) : col;
-        if (c != null) g.set(x - ox, y - oy, z - oz, c, mat ?? defaultMat);
-      };
-      const box = (x0, y0, z0, x1, y1, z1, col, mat = defaultMat) => {
-        const ax0 = Math.min(x0, x1);
-        const ax1 = Math.max(x0, x1);
-        const ay0 = Math.min(y0, y1);
-        const ay1 = Math.max(y0, y1);
-        const az0 = Math.min(z0, z1);
-        const az1 = Math.max(z0, z1);
-        const fn = typeof col === 'function'
-          ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
-          : col;
-        g.box(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz, fn, mat ?? defaultMat);
-      };
-      const clear = (x0, y0, z0, x1, y1, z1) => {
-        const ax0 = Math.min(x0, x1);
-        const ax1 = Math.max(x0, x1);
-        const ay0 = Math.min(y0, y1);
-        const ay1 = Math.max(y0, y1);
-        const az0 = Math.min(z0, z1);
-        const az1 = Math.max(z0, z1);
-        g.clearBox(ax0 - ox, ay0 - oy, az0 - oz, ax1 - ox, ay1 - oy, az1 - oz);
-      };
-      const ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat = defaultMat) => {
-        const fn = typeof col === 'function'
-          ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
-          : col;
-        g.ellipsoid(cx - ox, cy - oy, cz - oz, rx, ry, rz, fn, mat ?? defaultMat);
-      };
-      const spine = (nodes, col, mat = defaultMat, stepsPerSeg = 30) => {
-        const fn = typeof col === 'function'
-          ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
-          : null;
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, rx, ry = rx, rz = rx]) => ({
-            x: x - ox,
-            y: y - oy,
-            z: z - oz,
-            rx,
-            ry,
-            rz,
-          })),
-          {
-            matKey: mat ?? defaultMat,
-            stepsPerSeg,
-            color: typeof col === 'number' ? col : 0x355c3e,
-            colorFn: fn,
-          }
-        );
-      };
-      const line = (points, col, r = 0, mat = defaultMat) => {
-        const localPts = points.map(([x, y, z]) => [x - ox, y - oy, z - oz]);
-        const fn = typeof col === 'function'
-          ? (lx, ly, lz) => col(lx + ox, ly + oy, lz + oz)
-          : col;
-        strand(g, localPts, fn, r, mat ?? defaultMat);
-      };
-
-      drawFn({ g, set, box, clear, ellipsoid, spine, line });
-      sealBoneConnected(g, anchor[0], anchor[1], anchor[2], coreColor, defaultMat);
-    });
-  };
-}
-
-/* ==========================================================================
- * LIZARDFOLK ELITE & CHIEF RIG BUILDER (19 NODES / 18 MESH BONES)
- * ========================================================================== */
-
-function solveLizardfolkElitePose(n, t, clip) {
-  const name = n.name;
-  if (name === 'tail_0' || name === 'tail_1' || name === 'tail_2') {
-    const idx = name === 'tail_0' ? 0 : name === 'tail_1' ? 1 : 2;
-    const wave = Math.sin(t * (clip === 'swim' ? 6.2 : 3.0) - idx * 0.72);
-    if (clip === 'swim') {
-      n.rotation.y += (0.28 + idx * 0.12) * wave;
-      n.rotation.x += 0.06;
-    } else if (clip === 'attack_tail_sweep') {
-      n.rotation.y += (0.46 + idx * 0.16) * Math.sin(t * 7.2);
-    } else {
-      n.rotation.y += (0.11 + idx * 0.05) * wave;
-    }
-  } else if (clip === 'roar') {
-    if (name === 'arm_R_upper' || name === 'arm_L_upper') {
-      n.rotation.x -= 0.82 + 0.14 * Math.sin(t * 5.2);
-      n.rotation.z += n.side * 0.34;
-    }
-  } else if (clip === 'swim') {
-    if (name === 'torso') n.rotation.x += 0.44;
-    if (name === 'arm_R_upper' || name === 'arm_L_upper') {
-      n.rotation.x += 0.34 + 0.22 * Math.sin(t * 5 + n.side);
-    }
-  } else if (clip === 'attack' || clip === 'attack_claw_r' || clip === 'attack_claw_l') {
-    if (name === 'arm_R_upper') n.rotation.x -= 1.02 * Math.sin(t * 5.0);
-    if (name === 'arm_L_upper') n.rotation.x -= 0.56 * Math.cos(t * 5.0);
-  }
-}
-
-function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
-  const look = normalizeLook(ctx.look);
-  const { rank, specialty, form, regional } = look;
-  const isChief = rank === 'chief';
-  const isBroadCrest = form === 'broad_crest';
-  const hasReedFrill = regional === 'reed_frill';
-  const isSunCrest = isChief && isBroadCrest;
-  const isSpineFrill = rank === 'specialist' && specialty === 'shaman' && hasReedFrill;
-
-  const primaryScale = isChief ? scaleAlphaSlate : scaleMarshOlive;
-  const scaleShade = makeScaleShader(primaryScale);
-
-  const r = rig(id, VOXEL_SIZE_METERS, 'biped', ctx, {
-    lodStep: 2,
-    oral: ORAL_META,
-    motionProfile: MOTION_PROFILE,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    availableActions: AVAILABLE_ACTIONS,
-    solve: solveLizardfolkElitePose,
-  });
-
-  const part = makeBoneSculptor(r);
-
-  // 1. PELVIS ([0, 44, 0]) - Broad reptilian hip basin & role-specific pelvic harness
-  part('pelvis', 'root', [0, 44, 0], [-18, 33, -15], [18, 57, 14], ({ box, ellipsoid, line }) => {
-    const hipW = isChief || specialty === 'heavy' ? 10.6 : 9.6;
-    ellipsoid(0, 44, 0, hipW, 6.4, 7.8, scaleShade);
-    ellipsoid(0, 53, 0, 8.2, 5.4, 6.6, scaleShade);
-    ellipsoid(0, 42, -9, 6.0, 5.2, 5.8, scaleDeepTeal);
-    for (const s of [-1, 1]) {
-      ellipsoid(s * 8, 42, 0, 5.6, 5.6, 5.6, scaleShade);
-    }
-
-    ellipsoid(0, 46, 0, hipW + 0.8, 2.6, 8.4, swampHideDark);
-    box(-3, 45, 7, 3, 48, 9, boneIvory);
-    for (let x = -6; x <= 6; x += 1) {
-      box(x, 35 + (Math.abs(x) % 3), 6, x, 45, 8, Math.abs(x) <= 2 ? wovenSinew : swampHideDark);
-    }
-
-    if (isChief) {
-      // Alpha trophy crocodile-jaw belt buckle & layered bone hip tassets
-      ellipsoid(0, 46, 9, 3.6, 3.2, 2.8, boneIvory);
-      line([[-3, 47, 10], [-6, 49, 11]], boneIvory, 1.1);
-      line([[3, 47, 10], [6, 49, 11]], boneIvory, 1.1);
-      for (const s of [-1, 1]) {
-        box(s * 11, 36, -5, s * 14, 46, 6, turtleShellDark);
-        box(s * 12, 39, -3, s * 15, 43, 4, boneIvory);
-      }
-    } else if (specialty === 'heavy') {
-      // Heavy armored osteoderm hip plates & turtle-shell front fauld
-      box(-7, 36, 8, 7, 46, 11, turtleShellDark);
-      box(-5, 38, 10, 5, 44, 12, turtleShellRim);
-      for (const s of [-1, 1]) {
-        box(s * 11, 37, -5, s * 14, 46, 6, turtleShellDark);
-      }
-    } else if (specialty === 'archer') {
-      // Lithe stalker reed-woven arrow pouch on right hip
-      box(10, 38, -3, 14, 46, 4, reedDrySedge);
-      box(11, 46, -1, 13, 48, 2, boneIvory);
-    } else if (specialty === 'mage') {
-      // Marsh-amber charm belt & carved amber-rune hip talismans
-      for (const sx of [-11, -7, 7, 11]) {
-        box(sx - 1, 41, 5, sx + 1, 46, 8, boneIvory);
-        box(sx, 42, 8, sx, 44, 9, marshAmberGlow, 'emissive_rune');
-      }
-    } else if (specialty === 'shaman') {
-      // Hanging bone fetish ribs & marsh feathers around waist
-      for (const sx of [-11, -7, 7, 11]) {
-        line([[sx, 45, 5], [sx, 36, 7]], boneIvory, 1.2);
-      }
-      ellipsoid(-11, 43, 0, 2.8, 3.2, 2.8, boneIvory);
-      ellipsoid(11, 43, 0, 2.8, 3.2, 2.8, boneIvory);
-    }
-
-    if (hasReedFrill) {
-      for (const s of [-1, 1]) {
-        for (const zOff of [-4, -1, 2, 5]) {
-          line([[s * 11, 45, zOff], [s * 14, 38, zOff - 1]], zOff % 2 === 0 ? reedFrondGreen : reedDrySedge, 1.1);
-        }
-      }
-    }
-  }, primaryScale);
-
-  // 2. TAIL_0 ([0, 42, -9]) - Heavy alpha/elite crocodilian tail base with tall osteoderm ridge
-  part('tail_0', 'pelvis', [0, 42, -9], [-11, 29, -31], [11, 52, -3], ({ box, ellipsoid, spine }) => {
-    const bulk = isChief || specialty === 'heavy' ? 1.1 : 1.0;
-    ellipsoid(0, 42, -9, 6.0 * bulk, 5.4 * bulk, 5.8, scaleDeepTeal);
-    spine(
-      [
-        [0, 42, -9, 6.0 * bulk, 5.6 * bulk, 5.8],
-        [0, 38, -18, 5.2 * bulk, 5.0 * bulk, 5.2],
-        [0, 35, -26, 4.6 * bulk, 4.6 * bulk, 4.6],
-      ],
-      scaleShade
-    );
-    ellipsoid(0, 35, -26, 4.6, 4.6, 4.6, scaleDeepTeal);
-    spine([[0, 37, -11, 3.8, 2.0, 3.8], [0, 32, -24, 3.0, 1.8, 3.0]], scaleBellyOchre);
-    for (let z = -11; z >= -25; z -= 3) {
-      const yTop = Math.round(46 - ((-z - 11) / 14) * 6);
-      const h = isChief || isBroadCrest ? 4 : specialty === 'heavy' ? 3 : 2;
-      box(-1, yTop, z - 1, 1, yTop + h, z, isChief || isBroadCrest ? scaleCrestAmber : scaleRidgeMoss);
-    }
-  }, primaryScale);
-
-  // 3. TAIL_1 ([0, 35, -26]) - Mid swimming tail with serrated dorsal keel
-  part('tail_1', 'tail_0', [0, 35, -26], [-8, 22, -49], [8, 44, -21], ({ box, ellipsoid, spine }) => {
-    ellipsoid(0, 35, -26, 4.6, 4.6, 4.6, scaleDeepTeal);
-    spine(
-      [
-        [0, 35, -26, 4.4, 4.4, 4.4],
-        [0, 31, -35, 3.6, 4.0, 3.8],
-        [0, 28, -44, 3.2, 3.6, 3.4],
-      ],
-      scaleShade
-    );
-    ellipsoid(0, 28, -44, 3.4, 3.6, 3.4, scaleDeepTeal);
-    for (let z = -28; z >= -43; z -= 3) {
-      const yTop = Math.round(39 - ((-z - 28) / 15) * 6);
-      const h = isChief || isBroadCrest ? 3 : 2;
-      box(-1, yTop, z - 1, 1, yTop + h, z, isChief || isBroadCrest ? scaleCrestAmber : scaleRidgeMoss);
-    }
-  }, primaryScale);
-
-  // 4. TAIL_2 ([0, 28, -44]) - Tapered amphibious rudder tail tip
-  part('tail_2', 'tail_1', [0, 28, -44], [-6, 18, -65], [6, 36, -39], ({ box, ellipsoid, spine }) => {
-    ellipsoid(0, 28, -44, 3.4, 3.6, 3.4, scaleDeepTeal);
-    spine(
-      [
-        [0, 28, -44, 3.2, 3.6, 3.2],
-        [0, 26, -53, 2.1, 3.4, 2.5],
-        [0, 25, -61, 1.3, 2.5, 1.8],
-      ],
-      scaleDeepTeal
-    );
-    for (let z = -47; z >= -62; z -= 2) {
-      const finH = isSunCrest ? (z > -56 ? 5 : 4) : (z > -56 ? 3 : 2);
-      box(0, 28, z - 1, 0, 28 + finH, z, isSunCrest && z <= -53 ? boneIvory : scaleCrestAmber, isSunCrest && z <= -53 ? 'ashlar' : 'scale');
-    }
-    if (isSunCrest) {
-      box(-1, 23, -63, 1, 31, -55, boneIvory, 'ashlar');
-    }
-  }, primaryScale);
-
-  // 5. TORSO ([0, 53, 0]) - Broad alpha/specialist chest, role armor, bone mantle, quiver & reed tufts
-  part('torso', 'pelvis', [0, 53, 0], [-24, 47, -18], [24, 86, 17], ({ box, ellipsoid, spine, line }) => {
-    const chestScale = isChief || specialty === 'heavy' ? 1.12 : specialty === 'archer' ? 0.94 : 1.0;
-    ellipsoid(0, 53, 0, 8.0, 5.6, 6.6, scaleShade);
-    spine(
-      [
-        [0, 53, 0, 8.6 * chestScale, 5.8, 7.0],
-        [0, 61, 1, 11.2 * chestScale, 7.0, 8.8],
-        [0, 70, 1, 13.4 * chestScale, 7.0, 9.4],
-        [0, 76, 2, 8.8, 5.0, 7.2],
-      ],
-      scaleShade
-    );
-    ellipsoid(0, 77, 2, 6.6, 5.4, 6.2, scaleShade);
-    for (const s of [-1, 1]) {
-      ellipsoid(s * 15, 72, 0, 5.6, 5.6, 5.6, primaryScale);
-    }
-
-    // Ventral pale scutes
-    for (let y = 53; y <= 73; y += 3) {
-      box(-5, y, 8, 5, y + 1, 10, scaleBellyOchre);
-    }
-
-    // Dorsal spinal osteoderm ridge (tallest on Chief & Broad Crest)
-    for (let y = 53; y <= 75; y += 3) {
-      const h = isChief ? 5 : isBroadCrest || specialty === 'heavy' ? 4 : 2;
-      box(-1, y, -9 - h, 1, y + 1, -8, isChief || isBroadCrest ? scaleCrestAmber : scaleRidgeMoss);
-    }
-
-    // Distinct 3D Structural Silhouettes by Specialty & Rank
-    if (specialty === 'archer') {
-      // Woven reed quiver-harness slung diagonally across back with fletched arrows
-      line([[-12, 75, 6], [8, 54, 9]], wovenSinew, 1.5);
-      spine(
-        [
-          [-4, 55, -10, 3.2, 2.8, 3.0],
-          [3, 66, -12, 3.5, 3.0, 3.2],
-          [8, 76, -13, 3.6, 3.0, 3.2],
-        ],
-        reedDrySedge
-      );
-      line([[6, 74, -13], [9, 82, -15]], boneIvory, 0.9);
-      line([[9, 73, -12], [12, 81, -14]], featherMarshRed, 1.0);
-    } else if (specialty === 'heavy') {
-      // Thick armored osteoderm ridge plates across chest, back & collar
-      ellipsoid(0, 64, 2, 14.2, 8.6, 10.6, turtleShellDark);
-      box(-10, 56, 8, 10, 72, 12, turtleShellDark);
-      box(-8, 58, 11, 8, 70, 13, turtleShellRim);
-      for (const s of [-1, 1]) {
-        for (let y = 56; y <= 72; y += 4) {
-          box(s * 6, y, -12, s * 9, y + 2, -8, boneIvory);
-        }
-      }
-    } else if (specialty === 'mage') {
-      // Glowing marsh-amber scale markings & carved bone-charm collar
-      for (const [mx, my, mz] of [[-6, 68, 9], [0, 65, 10], [6, 68, 9], [-4, 59, 9], [4, 59, 9]]) {
-        box(mx - 1, my - 1, mz, mx + 1, my + 1, mz + 1, marshAmberGlow, 'emissive_rune');
-      }
-      spine(
-        [
-          [-11, 74, 4, 2.6],
-          [0, 71, 9, 3.0],
-          [11, 74, 4, 2.6],
-        ],
-        boneIvory
-      );
-      for (const sx of [-5, 0, 5]) {
-        box(sx - 1, 67, 9, sx + 1, 71, 11, boneIvory);
-      }
-    } else if (specialty === 'shaman') {
-      // Feathered marsh-crest shoulder mantle & dorsal bone-totem rack
-      spine(
-        [
-          [-17, 73, -2, 3.8, 3.6, 6.2],
-          [0, 76, -4, 5.2, 4.2, 7.6],
-          [17, 73, -2, 3.8, 3.6, 6.2],
-        ],
-        featherTealPlume
-      );
-      line([[0, 66, -10], [0, 84, -14]], wovenSinew, 1.5);
-      line([[-7, 80, -13], [7, 80, -13]], boneIvory, 1.3);
-      line([[-7, 80, -13], [-9, 73, -14]], featherMarshRed, 1.1);
-      line([[7, 80, -13], [9, 73, -14]], featherMarshRed, 1.1);
-    } else if (isChief) {
-      // Towering broad-shouldered alpha with trophy bone mantle & ridged shoulder ribs
-      spine(
-        [
-          [-19, 75, -1, 4.6, 3.8, 7.0],
-          [0, 78, -3, 6.2, 4.2, 8.2],
-          [19, 75, -1, 4.6, 3.8, 7.0],
-        ],
-        boneIvory
-      );
-      for (const s of [-1, 1]) {
-        line([[s * 14, 77, -1], [s * 21, 84, -3]], boneIvory, 1.5);
-        line([[s * 10, 76, 4], [s * 4, 66, 10]], boneIvory, 1.3);
-      }
-      box(-6, 62, 9, 6, 70, 12, turtleShellDark);
-      box(-3, 64, 11, 3, 68, 13, boneIvory);
-    }
-
-    if (hasReedFrill) {
-      for (const s of [-1, 1]) {
-        for (const zOff of [-5, -2, 1, 4]) {
-          line(
-            [[s * 12, 76, zOff], [s * 18, 79, zOff - 1], [s * 21, 74, zOff - 2]],
-            zOff % 2 === 0 ? reedFrondGreen : reedDrySedge,
-            1.3
-          );
-        }
-      }
-      for (let x = -9; x <= 9; x += 3) {
-        line([[x, 76, -8], [x, 65, -13], [x, 55, -14]], Math.abs(x) % 2 === 0 ? reedFrondGreen : reedDrySedge, 1.2);
-      }
-    }
-  }, primaryScale);
-
-  // 6. NECK_0 ([0, 77, 2]) - Thick reptilian neck with throat dewlap & reed gill-frills
-  part('neck_0', 'torso', [0, 77, 2], [-13, 71, -11], [13, 91, 14], ({ box, ellipsoid, spine, line }) => {
-    ellipsoid(0, 77, 2, 6.4, 5.4, 6.0, scaleShade);
-    spine(
-      [
-        [0, 76, 2, 6.2, 5.4, 6.0],
-        [0, 81, 3.5, 5.8, 5.2, 5.8],
-        [0, 85, 5, 6.0, 5.2, 6.0],
-      ],
-      scaleShade
-    );
-    ellipsoid(0, 85, 5, 6.0, 5.2, 6.0, scaleShade);
-    spine([[0, 78, 7, 2.4, 3.4, 2.4], [0, 83, 8, 2.0, 2.8, 2.2]], scaleBellyOchre);
-
-    for (let y = 77; y <= 85; y += 3) {
-      const backZ = isChief || isBroadCrest ? -8 : -4;
-      box(-1, y, backZ, 1, y + 2, -2, isChief || isBroadCrest ? scaleCrestAmber : scaleRidgeMoss);
-    }
-
-    if (hasReedFrill) {
-      for (const s of [-1, 1]) {
-        line([[s * 5, 83, 2], [s * 11, 85, -1]], reedFrondGreen, 1.2);
-        line([[s * 5, 80, 1], [s * 12, 81, -3]], reedDrySedge, 1.2);
-        line([[s * 5, 77, 0], [s * 11, 77, -4]], reedFrondGreen, 1.1);
-      }
-    }
-    if (isSpineFrill) {
-      // Dramatic flared spiny radial neck frill fan around collar
-      for (const s of [-1, 1]) {
-        for (const [fy, fz] of [[87, -2], [83, -5], [78, -6]]) {
-          line([[s * 5, fy - 2, 1], [s * 12, fy + 2, fz]], scaleCrestAmber, 1.1);
-          box(s * 11, fy + 1, fz - 1, s * 12, fy + 3, fz, boneIvory);
-        }
-      }
-    }
-  }, primaryScale);
-
-  // 7. HEAD ([0, 85, 5]) - Elongated reptilian skull, vaulted oral cavity, crests & role headgear
-  part('head', 'neck_0', [0, 85, 5], [-16, 79, -12], [16, 113, 29], ({ set, box, clear, ellipsoid, spine, line }) => {
-    ellipsoid(0, 85, 5, 6.0, 5.2, 5.8, scaleShade);
-    ellipsoid(0, 92, 5, 8.4, 6.6, 8.8, scaleShade);
-    box(-7, 82, 1, 7, 95, 10, scaleDeepTeal);
-
-    // Elongated crocodilian upper snout (z = 10..26, y >= 89)
-    for (let z = 10; z <= 26; z += 1) {
-      const t = (z - 10) / 16;
-      const hw = Math.max(3, Math.round(7.2 - 3.6 * t));
-      const topY = Math.round(96.5 - 3.2 * t);
-      box(-hw, 89, z, hw, topY, z, z % 3 === 0 ? scaleDeepTeal : primaryScale);
-    }
-    ellipsoid(0, 91, 26, 3.2, 2.2, 2.2, primaryScale);
-    for (const s of [-1, 1]) {
-      box(s * 2, 92, 24, s * 2, 94, 25, scaleRidgeMoss);
-      set(s * 2, 93, 25, THROAT_HEX);
-    }
-
-    // Supraorbital brows & glowing amber slit eyes
-    for (const s of [-1, 1]) {
-      spine(
-        [
-          [s * 3, 96, 13, 2.0],
-          [s * 6, 97, 10, 2.2],
-          [s * 7, 96, 6, 1.8],
-        ],
-        scaleRidgeMoss
-      );
-      // Option B recessed reptilian elite eye socket: clear outer recess, solid dark backing, layered amber iris + slit + catchlight, 2-vox brow overhang & lower shutter
-      clear(s * 7, 93, 10, s * 7, 95, 13);
-      box(s * 4, 92, 9, s * 4, 96, 12, 0x141012);
-      box(s * 5, 93, 10, s * 7, 95, 13, EYE_IRIS_HEX, 'eye_cornea');
-      box(s * 7, 93, 11, s * 7, 95, 11, EYE_SLIT_HEX, 'eye_cornea');
-      set(s * 7, 95, 12, EYE_CATCHLIGHT_HEX, 'eye_cornea');
-      set(s * 7, 95, 13, EYE_CATCHLIGHT_HEX, 'eye_cornea');
-      box(s * 5, 96, 10, s * 7, 97, 13, scaleRidgeMoss, 'eyelid_skin');
-      box(s * 5, 92, 10, s * 7, 92, 12, scaleRidgeMoss, 'eyelid_skin');
-      box(s * 6, 93, 9, s * 7, 95, 9, scaleRidgeMoss, 'eyelid_skin');
-    }
-
-    clear(-12, 79, 12, 12, 88, 29);
-
-    // Sculpted vaulted upper oral palate dome + recessed interior alveolar gum rim (exterior rim stays scale-clad)
-    for (let z = 13; z <= 25; z += 1) {
-      const outerHw = z <= 16 ? 5 : z <= 21 ? 4 : 3;
-      const innerHw = outerHw - 1;
-      for (let x = -innerHw; x <= innerHw; x += 1) {
-        const span = x / Math.max(1.3, innerHw + 0.35);
-        const vault = z >= 25 ? 0 : Math.max(0, Math.round((3.8 - (z - 13) * 0.22) * (1 - span * span)));
-        if (vault > 0) {
-          clear(x, 89, z, x, 89 + vault - 1, z);
-          set(x, 89 + vault, z, PALATE_HEX);
-          set(x, 89 + vault + 1, z, primaryScale);
-        } else {
-          set(x, 89, z, z >= 25 ? primaryScale : GUM_HEX);
-        }
-      }
-      // Exterior closed jawline lip rim strictly wears outer scale skin (zero exterior maroon gum bleed)
-      set(-outerHw, 89, z, primaryScale);
-      set(outerHw, 89, z, primaryScale);
-    }
-    box(-2, 89, 26, 2, 90, 26, primaryScale);
-
-    // Serrated upper reptilian teeth
-    for (const s of [-1, 1]) {
-      box(s * 4, 87, 15, s * 4, 89, 15, TEETH_HEX);
-      box(s * 4, 87, 18, s * 4, 89, 18, TEETH_HEX);
-      box(s * 3, 87, 21, s * 3, 89, 21, TEETH_HEX);
-      box(s * 2, 88, 24, s * 2, 89, 24, TEETH_HEX);
-    }
-
-    // Sealed dark pharynx wall at z = 7..12 strictly recessed inside outer cheek scales (zero exterior bleed)
-    box(-3, 83, 7, 3, 92, ORAL_META.back, THROAT_HEX);
-    for (const s of [-1, 1]) {
-      box(s * 4, 84, 7, s * 5, 91, ORAL_META.back, scaleDeepTeal);
-    }
-
-    // Form: broad_crest (tall flared basilisk crest + jaw frills) vs base
-    if (isBroadCrest) {
-      const crestFin = [
-        [0, 97, 13, 0, 102, 12],
-        [0, 97, 9, 0, 107, 7],
-        [0, 96, 5, 0, 109, 1],
-        [0, 94, 1, 0, 106, -4],
-        [0, 90, -2, 0, 100, -7],
-      ];
-      for (const [x0, y0, z0, x1, y1, z1] of crestFin) {
-        line([[x0, y0, z0], [x1, y1, z1]], scaleCrestAmber, 1.3);
-      }
-      for (const s of [-1, 1]) {
-        spine([[s * 7, 93, 6, 2.0], [s * 12, 94, 2, 1.8], [s * 13, 92, -3, 1.4]], scaleCrestAmber);
-        line([[s * 7, 89, 5], [s * 12, 88, 0]], scaleRidgeMoss, 1.3);
-      }
-    } else {
-      for (let z = 10; z >= -2; z -= 3) {
-        box(-1, 97, z - 1, 1, 99, z, scaleRidgeMoss);
-      }
-    }
-
-    // Role & Rank 3D Headgear / Cranial Structures
-    if (specialty === 'archer') {
-      // Woven reed scout brow-hood
-      ellipsoid(0, 96, 3, 9.0, 4.4, 9.4, reedDrySedge);
-      line([[0, 98, -4], [0, 99, -10]], reedFrondGreen, 2.0);
-    } else if (specialty === 'heavy') {
-      // Heavy osteoderm skull-cap & bone brow-horns
-      ellipsoid(0, 97, 4, 9.4, 5.2, 9.6, turtleShellDark);
-      for (const s of [-1, 1]) {
-        line([[s * 6, 97, 8], [s * 10, 102, 10]], boneIvory, 1.4);
-      }
-    } else if (specialty === 'mage') {
-      // Glowing marsh-amber forehead rune crest & bone circlet
-      ellipsoid(0, 97, 5, 8.8, 2.0, 8.8, boneIvory);
-      box(-1, 96, 12, 1, 102, 14, marshAmberGlow, 'emissive_rune');
-    } else if (specialty === 'shaman') {
-      // Feathered marsh-crest & horned bone-skull headdress
-      ellipsoid(0, 99, 6, 8.2, 4.6, 8.4, boneIvory);
-      for (const s of [-1, 1]) {
-        spine([[s * 6, 99, 5, 2.2], [s * 11, 104, 3, 1.6], [s * 13, 109, 6, 1.1]], boneIvory);
-      }
-      line([[0, 101, 1], [0, 111, -5]], featherMarshRed, 1.8);
-      line([[-4, 100, 1], [-7, 109, -4]], featherTealPlume, 1.4);
-      line([[4, 100, 1], [7, 109, -4]], featherTealPlume, 1.4);
-      if (isSpineFrill) {
-        // Glowing amber shaman brow-gem & radial cheek spines
-        box(-1, 99, 13, 1, 102, 15, marshAmberGlow, 'emissive_rune');
-        for (const s of [-1, 1]) {
-          line([[s * 8, 94, 4], [s * 15, 98, -2]], scaleCrestAmber, 1.2);
-          line([[s * 8, 90, 3], [s * 15, 92, -3]], boneIvory, 1.1);
-        }
-      }
-    } else if (isChief) {
-      // Towering alpha ridged dorsal-cranial crown & swept bone-horn brow
-      const alphaSpines = [
-        [0, 98, 12, 0, 105, 11],
-        [0, 98, 7, 0, 110, 5],
-        [0, 97, 2, 0, 111, -2],
-        [0, 94, -2, 0, 105, -8],
-      ];
-      for (const [x0, y0, z0, x1, y1, z1] of alphaSpines) {
-        line([[x0, y0, z0], [x1, y1, z1]], scaleCrestAmber, 1.5);
-      }
-      for (const s of [-1, 1]) {
-        spine([[s * 6, 98, 6, 2.2], [s * 11, 103, 2, 1.7], [s * 14, 108, -2, 1.2]], boneIvory);
-      }
-      if (isSunCrest) {
-        // Flared golden-amber radial sun-crest fan crowning the Chieftain's skull!
-        for (const [dx, dy, dz] of [[-12, 109, 2], [-7, 112, 4], [0, 112, 5], [7, 112, 4], [12, 109, 2]]) {
-          line([[dx * 0.35, 97, 5], [dx, dy, dz]], 0xe8a828, 1.3);
-        }
-        box(-2, 98, 10, 2, 102, 13, marshAmberGlow, 'emissive_rune');
-      }
-    }
-
-    if (hasReedFrill) {
-      for (const s of [-1, 1]) {
-        line([[s * 7, 91, 3], [s * 13, 94, -2]], reedFrondGreen, 1.1);
-        line([[s * 7, 88, 2], [s * 14, 89, -3]], reedDrySedge, 1.1);
-      }
-    }
-  }, primaryScale);
-
-  // 8. JAW ([0, 87, 9]) - Concealed condyle, elongated U-trough mandible, grooved tongue & fangs
-  part('jaw', 'head', [0, 87, 9], [-8, 81, 6], [8, 91, 27], ({ set, box, ellipsoid }) => {
-    box(-3, 85, 7, 3, 89, 9, scaleDeepTeal);
-    ellipsoid(0, 87, 9, 4.0, 2.4, 2.2, scaleDeepTeal);
-
-    for (let z = 10; z <= 26; z += 1) {
-      const t = (z - 10) / 16;
-      const hw = Math.max(2, Math.round(5.6 - 3.0 * t));
-      const botY = z <= 15 ? 83 : z <= 22 ? 82 : 83;
-
-      for (let x = -hw; x <= hw; x += 1) {
-        const ax = Math.abs(x);
-        const onOuterRim = ax === hw || z >= 25;
-        const onInnerRim = !onOuterRim && ax === hw - 1;
-        if (onOuterRim) {
-          box(x, botY, z, x, 88, z, z >= 24 ? primaryScale : scaleDeepTeal);
-        } else if (onInnerRim) {
-          box(x, botY, z, x, 87, z, scaleDeepTeal);
-          set(x, 88, z, GUM_HEX);
-        } else {
-          box(x, botY, z, x, botY + 1, z, scaleBellyOchre);
-          if (ax === 0) {
-            const grooveTop = z <= 16 ? 86 : 84;
-            box(x, botY + 2, z, x, grooveTop, z, TONGUE_HEX);
-          } else if (ax === 1) {
-            const lobeTop = z <= 17 ? 87 : 85;
-            box(x, botY + 2, z, x, lobeTop, z, TONGUE_HEX);
-          } else {
-            box(x, botY + 2, z, x, 86, z, TONGUE_HEX);
-            box(x, 87, z, x, 88, z, GUM_HEX);
-          }
-        }
-      }
-    }
-
-    for (const s of [-1, 1]) {
-      box(s * 3, 88, 16, s * 3, 90, 16, TEETH_HEX);
-      box(s * 3, 88, 20, s * 3, 90, 20, TEETH_HEX);
-      box(s * 2, 88, 23, s * 2, 90, 23, TEETH_HEX);
-    }
-  }, primaryScale);
-
-  // 9-18. PAIRED ARMS, FOREARMS, THIGHS, CALVES & WEBBED CLAWED FEET
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-
-    const armUpLoX = s < 0 ? -26 : 9;
-    const armUpHiX = s < 0 ? -9 : 26;
-    part(`arm_${side}_upper`, 'torso', [s * 15, 72, 0], [armUpLoX, 51, -8], [armUpHiX, 82, 9], ({ box, ellipsoid, spine, line }) => {
-      const bulk = isChief || specialty === 'heavy' ? 1.1 : 1.0;
-      ellipsoid(s * 15, 72, 0, 5.2 * bulk, 5.2 * bulk, 5.2 * bulk, primaryScale);
-      spine(
-        [
-          [s * 15, 72, 0, 4.8 * bulk],
-          [s * 17.5, 64, 1, 4.3 * bulk],
-          [s * 19, 56, 2, 4.4],
-        ],
-        scaleShade
-      );
-      ellipsoid(s * 19, 56, 2, 4.4, 4.4, 4.4, scaleDeepTeal);
-
-      if (specialty === 'heavy') {
-        ellipsoid(s * 18, 72, 0, 5.6, 4.6, 5.8, turtleShellDark);
-        line([[s * 19, 74, 0], [s * 23, 79, 0]], boneIvory, 1.3);
-      } else if (isChief) {
-        ellipsoid(s * 18, 72, 0, 5.8, 4.8, 6.0, boneIvory);
-        line([[s * 19, 75, 0], [s * 24, 80, -1]], boneIvory, 1.4);
-      } else if (specialty === 'shaman') {
-        ellipsoid(s * 17.5, 66, 1, 4.8, 2.2, 4.8, boneIvory);
-        line([[s * 20, 67, -1], [s * 23, 62, -3]], featherMarshRed, 1.2);
-      } else if (specialty === 'mage') {
-        ellipsoid(s * 17.5, 66, 1, 4.6, 2.2, 4.6, boneIvory);
-      } else {
-        ellipsoid(s * 17.5, 65, 1, 4.5, 2.0, 4.5, wovenSinew);
-      }
-
-      if (hasReedFrill) {
-        line([[s * 16, 74, -2], [s * 22, 75, -5]], reedFrondGreen, 1.2);
-        line([[s * 17, 71, -2], [s * 23, 70, -5]], reedDrySedge, 1.2);
-      }
-    }, primaryScale);
-
-    const armLoX = s < 0 ? -27 : 13;
-    const armHiX = s < 0 ? -13 : 27;
-    const armLoZ = (isSunCrest || isSpineFrill) && s > 0 ? -18 : -5;
-    const armHiZ = (isSunCrest || isSpineFrill) && s > 0 ? 36 : 13;
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 19, 56, 2], [armLoX, 34, armLoZ], [armHiX, 62, armHiZ], ({ set, box, ellipsoid, spine, line }) => {
-      ellipsoid(s * 19, 56, 2, 4.4, 4.4, 4.4, scaleDeepTeal);
-      spine(
-        [
-          [s * 19, 56, 2, 4.1],
-          [s * 20, 48, 4, 3.7],
-          [s * 20, 41, 6, 3.8],
-        ],
-        scaleShade
-      );
-
-      if (specialty === 'heavy' || isChief) {
-        spine([[s * 19.5, 53, 2.8, 4.6], [s * 20, 45, 5.0, 4.4]], turtleShellDark);
-        box(s * 22, 46, 2, s * 24, 52, 5, boneIvory);
-      } else if (specialty === 'archer' && s < 0) {
-        box(-24, 45, 1, -18, 54, 7, swampHideDark);
-        box(-25, 47, 2, -23, 52, 6, boneIvory);
-      } else {
-        ellipsoid(s * 20, 47, 4.8, 4.1, 2.4, 4.1, wovenSinew);
-      }
-
-      ellipsoid(s * 20, 40, 6.5, 3.6, 2.8, 3.4, primaryScale);
-      box(s * 18, 39, 8, s * 19, 41, 10, primaryScale);
-      set(s * 18, 39, 11, boneIvory);
-      for (const fz of [5, 7, 9]) {
-        box(s * 20, 36, fz, s * 22, 39, fz + 1, primaryScale);
-        box(s * 21, 35, fz + 1, s * 21, 36, fz + 2, boneIvory);
-      }
-      if (isSunCrest && s > 0) {
-        // Carved giant bone war-spear with golden-bronze sun collar gripped in right hand
-        line([[20, 40, -16], [20, 40, 26]], wovenSinew, 1.3, 'timber');
-        box(18, 38, 22, 22, 42, 25, 0xc89232, 'brass');
-        spine([[20, 40, 25, 2.3], [20, 40, 35, 0.7]], boneIvory, 'ashlar');
-      } else if (isSpineFrill && s > 0) {
-        // Glowing marsh-amber skull fetish shaman staff
-        line([[20, 40, -14], [20, 40, 28]], wovenSinew, 1.2, 'timber');
-        ellipsoid(20, 40, 30, 3.0, 2.6, 3.2, boneIvory, 'ashlar');
-        box(19, 39, 32, 21, 41, 34, marshAmberGlow, 'emissive_rune');
-      }
-    }, primaryScale);
-
-    const legUpLoX = s < 0 ? -17 : 1;
-    const legUpHiX = s < 0 ? -1 : 17;
-    part(`leg_${side}_upper`, 'pelvis', [s * 8, 42, 0], [legUpLoX, 17, -9], [legUpHiX, 49, 9], ({ box, ellipsoid, spine }) => {
-      ellipsoid(s * 8, 42, 0, 5.4, 5.4, 5.4, scaleShade);
-      spine(
-        [
-          [s * 8, 42, 0, 5.4],
-          [s * 9, 32, 1, 4.9],
-          [s * 9, 23, 1, 4.7],
-        ],
-        scaleShade
-      );
-      ellipsoid(s * 9, 23, 1, 4.7, 4.7, 4.7, scaleDeepTeal);
-      if (specialty === 'heavy' || isChief) {
-        box(s * 11, 27, -4, s * 14, 37, 4, turtleShellDark);
-        box(s * 8, 22, 2, s * 11, 26, 5, boneIvory);
-      }
-    }, primaryScale);
-
-    const legLoX = s < 0 ? -16 : 2;
-    const legHiX = s < 0 ? -2 : 16;
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 9, 23, 1], [legLoX, 3, -9], [legHiX, 29, 8], ({ box, clear, ellipsoid, spine }) => {
-      ellipsoid(s * 9, 23, 1, 4.6, 4.6, 4.6, scaleDeepTeal);
-      spine(
-        [
-          [s * 9, 23, 1, 4.3],
-          [s * 8.5, 14, 0, 3.9],
-          [s * 8, 6, 0, 4.1],
-        ],
-        scaleShade
-      );
-      ellipsoid(s * 8, 6, 0, 4.3, 4.1, 4.3, scaleDeepTeal);
-      if (specialty === 'heavy' || isChief) {
-        box(s * 6, 10, 1, s * 11, 20, 4, turtleShellDark);
-      } else {
-        ellipsoid(s * 8.5, 12, -1, 4.2, 2.4, 4.2, wovenSinew);
-      }
-      clear(legLoX, 0, -9, legHiX, 2, 7);
-    }, primaryScale);
-
-    const footLoX = s < 0 ? -15 : 1;
-    const footHiX = s < 0 ? -1 : 15;
-    part(`foot_${side}`, `leg_${side}_lower`, [s * 8, 6, 0], [footLoX, 0, -7], [footHiX, 11, 16], ({ box, ellipsoid, spine }) => {
-      ellipsoid(s * 8, 6, 0, 4.3, 4.1, 4.3, scaleDeepTeal);
-      box(s * 8 - 4, 0, -5, s * 8 + 4, 2, 6, scaleDeepTeal);
-      box(s * 8 - 3, 2, -4, s * 8 + 3, 5, 4, primaryScale);
-      box(s * 8 - 4, 0, 5, s * 8 + 4, 1, 10, scaleCrestAmber);
-      for (const dx of [-3, 0, 3]) {
-        const tx = s * 8 + dx;
-        const reach = dx === 0 ? 14 : 12;
-        spine([[tx, 2, 5, 1.5], [tx, 1, reach - 2, 1.3]], primaryScale);
-        box(tx - 1, 0, 5, tx + 1, 1, reach - 2, primaryScale);
-        box(tx, 0, reach - 1, tx, 1, reach + 1, boneIvory);
-      }
-    }, primaryScale);
-  }
-
-  const handle = r.complete();
-  handle.object3D.userData.voxelStats = handle.stats;
-  handle.object3D.userData.familyLook = look;
-  return handle;
-}
-
-/* ==========================================================================
- * PURE-DATA DETACHABLE MARSH GEAR SCULPTOR (SOCKET-LOCAL, ZERO BAKED WEAPONS)
- * ========================================================================== */
-
-export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
-  const step = lodLevel >= 1 ? 2 : 1;
-  const vs = 0.014;
-  let g = null;
-  let anchor = null;
-  let socketId = null;
-
-  if (itemId === 'lizard_reed_spear') {
-    socketId = 'hand.R';
-    g = grid(14, 96, 16, vs);
-    anchor = [7, 42, 8];
-    g.sculptTaperedSpine(
-      [
-        { x: 7, y: 2, z: 8, rx: 1.5, ry: 1.5, rz: 1.5 },
-        { x: 7, y: 42, z: 8, rx: 1.8, ry: 1.8, rz: 1.8 },
-        { x: 7, y: 74, z: 8, rx: 1.9, ry: 1.9, rz: 1.9 },
-      ],
-      { colorFn: (x, y, z) => (y % 6 === 0 ? reedDrySedge(x, y, z) : wovenSinew(x, y, z)), stepsPerSeg: 32 }
-    );
-    g.box(5, 38, 6, 9, 46, 10, swampHideDark);
-    g.box(5, 72, 6, 9, 76, 10, reedFrondGreen);
-    for (let y = 76; y <= 93; y += 1) {
-      const t = (y - 76) / 17;
-      const hw = Math.max(0, Math.round(3.4 * (1 - t)));
-      g.box(7 - Math.max(0, hw - 1), y, 8 - hw, 7 + Math.max(0, hw - 1), y, 8 + hw, boneIvory);
-    }
-    sealBoneConnected(g, anchor[0], anchor[1], anchor[2], wovenSinew);
-  } else if (itemId === 'lizard_turtle_buckler') {
-    socketId = 'hand.L';
-    g = grid(34, 38, 16, vs);
-    anchor = [17, 19, 4];
-    g.box(15, 13, 2, 19, 25, 5, swampHideDark);
-    g.box(9, 17, 5, 25, 21, 7, wovenSinew);
-    for (let y = 3; y <= 35; y += 1) {
-      for (let x = 3; x <= 31; x += 1) {
-        const rx = (x - 17) / 13.5;
-        const ry = (y - 19) / 15.5;
-        const dist = Math.hypot(rx, ry);
-        if (dist <= 1.0) {
-          const domeZ = 7 + Math.round((1 - dist * dist) * 5.5);
-          const isRim = dist >= 0.82;
-          const isScuteSeam = (Math.abs(x - 17) % 6 === 0) || (Math.abs(y - 19) % 7 === 0);
-          g.box(x, y, 7, x, y, domeZ, isRim ? turtleShellRim : isScuteSeam ? scaleBellyOchre : turtleShellDark);
-        }
-      }
-    }
-    g.box(15, 17, 12, 19, 21, 14, boneIvory);
-    sealBoneConnected(g, anchor[0], anchor[1], anchor[2], turtleShellDark);
-  } else if (itemId === 'lizard_bone_bow') {
-    socketId = 'hand.L';
-    g = grid(16, 68, 28, vs);
-    anchor = [8, 34, 18];
-    g.sculptTaperedSpine(
-      [
-        { x: 8, y: 4, z: 7, rx: 1.4, ry: 1.4, rz: 1.4 },
-        { x: 8, y: 18, z: 15, rx: 2.0, ry: 2.0, rz: 2.0 },
-        { x: 8, y: 34, z: 18, rx: 2.4, ry: 2.4, rz: 2.4 },
-        { x: 8, y: 50, z: 15, rx: 2.0, ry: 2.0, rz: 2.0 },
-        { x: 8, y: 64, z: 7, rx: 1.4, ry: 1.4, rz: 1.4 },
-      ],
-      { colorFn: boneIvory, stepsPerSeg: 28 }
-    );
-    g.box(6, 30, 16, 10, 38, 20, swampHideDark);
-    strand(g, [[8, 5, 7], [8, 34, 7], [8, 63, 7]], wovenSinew, 0);
-    sealBoneConnected(g, anchor[0], anchor[1], anchor[2], boneIvory);
-  } else if (itemId === 'lizard_shaman_totem') {
-    socketId = 'hand.R';
-    g = grid(26, 86, 26, vs);
-    anchor = [13, 36, 13];
-    g.sculptTaperedSpine(
-      [
-        { x: 13, y: 2, z: 13, rx: 1.8, ry: 1.8, rz: 1.8 },
-        { x: 13, y: 36, z: 13, rx: 2.2, ry: 2.2, rz: 2.2 },
-        { x: 13, y: 66, z: 13, rx: 2.4, ry: 2.4, rz: 2.4 },
-      ],
-      { colorFn: wovenSinew, stepsPerSeg: 28 }
-    );
-    g.box(11, 33, 11, 15, 39, 15, swampHideDark);
-    g.ellipsoid(13, 72, 14, 4.8, 4.4, 5.8, boneIvory);
-    g.box(11, 72, 19, 12, 73, 20, marshAmberGlow, 'emissive_rune');
-    g.box(14, 72, 19, 15, 73, 20, marshAmberGlow, 'emissive_rune');
-    strand(g, [[8, 72, 13], [3, 79, 11]], reedFrondGreen, 1.3);
-    strand(g, [[18, 72, 13], [23, 79, 11]], reedFrondGreen, 1.3);
-    strand(g, [[13, 76, 12], [13, 84, 10]], reedDrySedge, 1.4);
-    sealBoneConnected(g, anchor[0], anchor[1], anchor[2], wovenSinew);
-  } else {
-    throw new RangeError(`Unsupported lizardfolk detachable gear itemId: ${String(itemId)}`);
-  }
-
-  const meshGrid = step > 1 ? g.downsample(step) : g;
-  const mesh = meshGrid.meshWithBakedAO();
-  const lo = [Infinity, Infinity, Infinity];
-  for (let i = 0; i < meshGrid.cells.length; i += 1) {
-    if (meshGrid.cells[i]) {
-      lo[0] = Math.min(lo[0], i % meshGrid.dimX);
-      lo[1] = Math.min(lo[1], Math.floor(i / meshGrid._strideY));
-      lo[2] = Math.min(lo[2], Math.floor(i / meshGrid.dimX) % meshGrid.dimZ);
-    }
-  }
-  const axes = ['x', 'y', 'z'];
-  const bounds = { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
-  for (let i = 0; i < 3; i += 1) {
-    const k = axes[i];
-    const delta = (lo[i] * step - anchor[i]) * vs - mesh.bounds.min[k];
-    for (const buf of mesh.buffers) {
-      for (let j = i; j < buf.positions.length; j += 3) {
-        buf.positions[j] += delta;
-      }
-    }
-    bounds.min[k] = +(mesh.bounds.min[k] + delta).toFixed(5);
-    bounds.max[k] = +(mesh.bounds.max[k] + delta).toFixed(5);
-  }
-
-  return Object.freeze({
-    itemId,
-    socketId,
-    lodLevel: step === 1 ? 0 : 1,
-    craftTier: MASTER,
-    voxelSizeMeters: meshGrid.voxelSizeMeters,
-    buffers: mesh.buffers,
-    bounds: Object.freeze({
-      min: Object.freeze(bounds.min),
-      max: Object.freeze(bounds.max),
-    }),
-    stats: Object.freeze({ ...mesh.stats }),
-  });
-}
-
-/* ==========================================================================
- * FROZEN ASSET ENTRY DESCRIPTOR & EXPORTS
- * ========================================================================== */
+const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([Number((1 * VS).toFixed(5)), Number((-12 * VS).toFixed(5)), Number((4 * VS).toFixed(5))]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([Number((-1 * VS).toFixed(5)), Number((-12 * VS).toFixed(5)), Number((4 * VS).toFixed(5))]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, Number((14 * VS).toFixed(5)), Number((-8 * VS).toFixed(5))]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, Number((12 * VS).toFixed(5)), Number((1 * VS).toFixed(5))]) }),
+]);
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.4335, y: 0, z: -0.7735 }),
-  max: Object.freeze({ x: 0.4335, y: 1.921, z: 0.7735 }),
+  min: Object.freeze({ x: -0.528, y: 0, z: -1.032 }),
+  max: Object.freeze({ x: 0.528, y: 1.92, z: 0.576 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -1348,51 +322,950 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-const SOCKETS = Object.freeze([
-  Object.freeze({
-    socketId: 'hand.R',
-    parentBoneId: 'arm_R_lower',
-    position: Object.freeze({ x: 0.0175, y: -0.28, z: 0.07875 }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    inheritScale: false,
-  }),
-  Object.freeze({
-    socketId: 'hand.L',
-    parentBoneId: 'arm_L_lower',
-    position: Object.freeze({ x: -0.0175, y: -0.28, z: 0.07875 }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    inheritScale: false,
-  }),
-  Object.freeze({
-    socketId: 'back.high',
-    parentBoneId: 'torso',
-    position: Object.freeze({ x: 0, y: 0.315, z: -0.175 }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    inheritScale: false,
-  }),
-  Object.freeze({
-    socketId: 'head',
-    parentBoneId: 'head',
-    position: Object.freeze({ x: 0, y: 0.2625, z: 0.0175 }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    inheritScale: false,
-  }),
-]);
+function normalizeLook(raw) {
+  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
+  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
+  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty)
+    ? raw.specialty
+    : null;
+  const form = FORMS.includes(raw.form) ? raw.form : 'base';
+  const regional = raw.regional === 'reed_frill' ? 'reed_frill' : null;
+  return { familyId: 'lizardfolk', rank, specialty, form, regional };
+}
 
-export const ASSET_ENTRY = Object.freeze({
-  contractVersion: CONTRACT_VERSION,
+function makePalettes(isChief) {
+  const lit = makeTone('scale', isChief ? 0x3b6756 : 0x456e4d, 0.018);
+  const main = makeTone('scale', isChief ? 0x264b3f : 0x31563b, 0.020);
+  const deep = makeTone('scale', 0x1a3a2f, 0.018);
+  const bellyOchre = makeTone('scale', 0xa6ae6f, 0.018);
+  const bellyShade = makeTone('scale', 0x7e8a4e, 0.016);
+  const crestAmber = makeTone('scale', 0xa4a23b, 0.020);
+  const crestMoss = makeTone('scale', 0x24472e, 0.018);
+  const sinew = makeTone('fur', 0x674c2e, 0.020);
+  const hideDark = makeTone('fur', 0x3b2d1e, 0.020);
+  const bone = makeTone('plaster', 0xe2d9c2, 0.014);
+  const shellDark = makeTone('ashlar', 0x384732, 0.018);
+  const shellRim = makeTone('ashlar', 0x7c7448, 0.018);
+  const reedGreen = makeTone('thatch', 0x486d33, 0.020);
+  const reedDry = makeTone('thatch', 0x8e8048, 0.020);
+  const featherRed = makeTone('feather', 0x963a28, 0.020);
+  const featherTeal = makeTone('feather', 0x2a766d, 0.020);
+  const brass = makeTone('metal', 0xc99234, 0.016);
+  const wood = makeTone('timber', 0x5c4429, 0.020);
+
+  const skin = makeSegmentedShader({
+    lit,
+    main,
+    shade: deep,
+    accent: crestMoss,
+    litThreshold: 0.36,
+    shadeThreshold: -0.26,
+    mat: 'scale',
+  });
+  const body = (x, y, z, nx = 0, ny = 0, nz = 0) => {
+    if (nz >= 0.42 && Math.abs(x) <= 5.4 && y <= 58) {
+      const band = Math.floor(y) % 3 === 0 ? bellyShade : bellyOchre;
+      return { color: band(x, y, z), mat: 'scale' };
+    }
+    if (nz <= -0.45 || Math.floor(y + Math.abs(x) * 0.5) % 6 === 0) {
+      return { color: deep(x, y, z), mat: 'scale' };
+    }
+    return skin(x, y, z, nx, ny, nz);
+  };
+  const belly = (x, y, z) => ({
+    color: (Math.floor(y) % 3 === 0 ? bellyShade : bellyOchre)(x, y, z),
+    mat: 'scale',
+  });
+  const belt = (x, y, z, _nx = 0, ny = 0) => (ny > 0.3 ? sinew : hideDark)(x, y, z);
+  const shell = (x, y, z, nx = 0, ny = 0) => (Math.abs(nx) > 0.72 || ny > 0.65 ? shellRim : shellDark)(x, y, z);
+  const reed = (x, y, z) => ((Math.round(x + y) & 1) === 0 ? reedGreen : reedDry)(x, y, z);
+
+  return {
+    skin,
+    body,
+    belly,
+    belt,
+    shell,
+    reed,
+    deep,
+    main,
+    crestAmber,
+    crestMoss,
+    bone,
+    sinew,
+    hideDark,
+    featherRed,
+    featherTeal,
+    brass,
+    wood,
+  };
+}
+
+function animateLizardfolkElite(handle, t, clip, actionT) {
+  const tail0 = handle.joints.tail_0;
+  const tail1 = handle.joints.tail_1;
+  const torso = handle.joints.torso;
+  const armLU = handle.joints.arm_L_upper;
+  const armRU = handle.joints.arm_R_upper;
+  const armLL = handle.joints.arm_L_lower;
+  const armRL = handle.joints.arm_R_lower;
+
+  if (clip === 'swim') {
+    const wave = Math.sin(t * 5.8);
+    if (torso) torso.rotation.x = 0.22;
+    if (tail0) tail0.rotation.y = 0.30 * wave;
+    if (tail1) tail1.rotation.y = 0.42 * Math.sin(t * 5.8 - 0.7);
+    if (armLU) armLU.rotation.x = 0.26 + 0.16 * wave;
+    if (armRU) armRU.rotation.x = 0.26 - 0.16 * wave;
+  } else if (clip === 'attack_tail_sweep') {
+    const sweep = Math.sin(actionT * 6.8);
+    if (tail0) tail0.rotation.y = 0.40 * sweep;
+    if (tail1) tail1.rotation.y = 0.46 * Math.sin(actionT * 6.8 - 0.5);
+  } else if (clip === 'attack' || clip === 'attack_claw_r' || clip === 'attack_claw_l') {
+    const swing = Math.sin(actionT * 5.4);
+    if (armRU) armRU.rotation.x = -0.88 + 0.50 * swing;
+    if (armRL) armRL.rotation.x = -0.44;
+    if (armLU) armLU.rotation.x = -0.50 - 0.28 * swing;
+    if (armLL) armLL.rotation.x = -0.34;
+  } else if (clip === 'prowl') {
+    if (torso) torso.rotation.x = 0.16;
+    if (tail0) tail0.rotation.y = 0.15 * Math.sin(t * 2.6);
+    if (tail1) tail1.rotation.y = 0.20 * Math.sin(t * 2.6 - 0.6);
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const look = normalizeLook(ctx.look);
+  const { rank, specialty, form, regional } = look;
+  const isChief = rank === 'chief';
+  const isBroadCrest = form === 'broad_crest';
+  const hasReedFrill = regional === 'reed_frill';
+  const isSunCrest = isChief && isBroadCrest;
+  const isSpineFrill = rank === 'specialist' && specialty === 'shaman' && hasReedFrill;
+
+  const P = makePalettes(isChief);
+  const headLoZEven = evenLo(HEAD_LO[2]);
+  const zCornea = (EYE_SPEC.zCornea - headLoZEven) % 2 === 1 ? EYE_SPEC.zCornea : EYE_SPEC.zCornea + 1;
+  const bulk = isChief || specialty === 'heavy' ? 1.09 : specialty === 'archer' ? 0.94 : 1.0;
+
+  const handle = buildHostileBipedRig({
+    id: ASSET_ID,
+    voxelSizeMeters: VS,
+    archetype: 'biped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: DEFAULT_HOSTILE_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    socketSpecs: SOCKET_SPECS,
+    extraAnimate: animateLizardfolkElite,
+    sculpt(part) {
+      // 1. Pelvis: broad reptilian hip basin & role-specific belt/tassets
+      part('pelvis', 'root', [0, 34, 0], [-15, 22, -10], [15, 42, 11], 'scale', (h) => {
+        h.superEllipsoid(0, 34, 0, 8.6 * bulk, 5.2, 6.0, 2.25, P.body, 'scale');
+        h.superEllipsoid(0, 39, 0.2, 6.8 * bulk, 4.0, 5.2, 2.2, P.body, 'scale');
+        h.ellipsoid(0, 33, -6.4, 5.0, 4.4, 4.8, P.deep, 'scale');
+        for (const s of [-1, 1]) {
+          h.ellipsoid(s * 6.8, 32.5, 0, 4.3, 4.3, 4.3, P.skin, 'scale');
+        }
+        h.superEllipsoid(0, 36.2, 0.2, 9.4 * bulk, 1.9, 6.7, 2.4, P.belt, 'fur');
+        h.superEllipsoid(0, 36.2, 7.0, 2.8, 2.0, 1.3, 2.3, P.bone, 'fur');
+        for (let y = 25; y <= 35; y += 1) {
+          const hw = 4.8 - Math.max(0, 30 - y) * 0.45;
+          const curve = Math.cos(((y - 30) / 6) * 0.7) * 0.85;
+          for (let x = -Math.ceil(hw); x <= Math.ceil(hw); x += 1) {
+            if (Math.abs(x) > hw) continue;
+            const c = Math.abs(x) <= 1 ? P.sinew : P.hideDark;
+            h.point(x, y, 5.7 + curve, c, 'fur');
+            h.point(x, y, 4.8 + curve, c, 'fur');
+            if (y >= 27) h.point(x, y, -5.6 - curve * 0.8, P.hideDark, 'fur');
+          }
+        }
+        if (isChief) {
+          // Trophy bone jaw-buckle & layered turtle-shell hip tassets (welded for LOD1!)
+          h.sculptChain(
+            [
+              { x: -1.8, y: 36.2, z: 6.2, rx: 1.5, ry: 1.5, rz: 1.5 },
+              { x: -4.2, y: 38.2, z: 7.4, rx: 1.15, ry: 1.15, rz: 1.15 },
+            ],
+            P.bone,
+            'fur',
+          );
+          h.sculptChain(
+            [
+              { x: 1.8, y: 36.2, z: 6.2, rx: 1.5, ry: 1.5, rz: 1.5 },
+              { x: 4.2, y: 38.2, z: 7.4, rx: 1.15, ry: 1.15, rz: 1.15 },
+            ],
+            P.bone,
+            'fur',
+          );
+          for (const s of [-1, 1]) {
+            h.superEllipsoid(s * 9.8, 33, 0, 2.2, 4.0, 4.6, 2.35, P.shell, 'fur');
+            h.box(s * 11, 32, -1, s * 11, 34, 1, P.brass, 'fur');
+          }
+        } else if (specialty === 'heavy') {
+          h.superEllipsoid(0, 32.5, 7.0, 5.6, 4.2, 1.8, 2.4, P.shell, 'fur');
+          for (const s of [-1, 1]) {
+            h.superEllipsoid(s * 9.6, 33, 0, 2.2, 3.8, 4.4, 2.35, P.shell, 'fur');
+          }
+        } else if (specialty === 'archer') {
+          h.superEllipsoid(8.8, 33.5, 0, 2.4, 3.6, 3.2, 2.4, P.reed, 'thatch');
+          h.box(8, 37, -1, 10, 38, 1, P.bone, 'fur');
+        } else if (specialty === 'mage') {
+          for (const sx of [-7.0, 7.0]) {
+            h.superEllipsoid(sx, 33.5, 4.0, 1.8, 2.2, 1.6, 2.2, P.bone, 'fur');
+            h.box(Math.round(sx), 33, 5, Math.round(sx), 34, 6, PAL.amberRune, 'emissive_rune');
+          }
+        } else if (specialty === 'shaman') {
+          for (const sx of [-7.5, -4.5, 4.5, 7.5]) {
+            h.sculptChain(
+              [
+                { x: sx, y: 35.5, z: 4.4, rx: 1.1, ry: 1.1, rz: 1.1 },
+                { x: sx, y: 29.5, z: 5.2, rx: 0.9, ry: 0.9, rz: 0.9 },
+              ],
+              P.bone,
+              'fur',
+            );
+          }
+        }
+        if (hasReedFrill) {
+          for (const s of [-1, 1]) {
+            for (const zOff of [-3, 0, 3]) {
+              h.sculptChain(
+                [
+                  { x: s * 7.6, y: 35.5, z: zOff, rx: 1.35, ry: 1.35, rz: 1.35 },
+                  { x: s * 11.4, y: 29.5, z: zOff - 1.0, rx: 1.0, ry: 1.0, rz: 1.0 },
+                ],
+                P.reed,
+                'thatch',
+              );
+            }
+          }
+        }
+      });
+
+      // 2. Tail 0: heavy alpha/elite crocodilian tail base
+      part('tail_0', 'pelvis', [0, 33, -6], [-9, 22, -24], [9, 43, -2], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 33, z: -6, rx: 5.0 * bulk, ry: 4.6 * bulk, rz: 4.8, p: 2.1 },
+            { x: 0, y: 29.5, z: -13.5, rx: 4.2 * bulk, ry: 4.0 * bulk, rz: 4.2, p: 2.1 },
+            { x: 0, y: 26.5, z: -21, rx: 3.6, ry: 3.6, rz: 3.6, p: 2.1 },
+          ],
+          (x, y, z, nx, ny, nz) => (ny < -0.45 ? P.belly(x, y, z) : P.skin(x, y, z, nx, ny, nz)),
+          'scale',
+        );
+        for (let z = -8; z >= -20; z -= 3) {
+          const yTop = Math.round(37 - ((-z - 8) / 12) * 6.5);
+          const finH = isChief || isBroadCrest ? 4 : specialty === 'heavy' ? 3 : 2;
+          h.sculptChain(
+            [
+              { x: 0, y: yTop - 1, z, rx: 0.9, ry: 0.9, rz: 1.0 },
+              { x: 0, y: yTop + finH, z: z - 0.8, rx: 0.6, ry: 0.65, rz: 0.65 },
+            ],
+            isChief || isBroadCrest ? P.crestAmber : P.crestMoss,
+            'scale',
+          );
+        }
+      });
+
+      // 3. Tail 1: tapered finned rudder tail (+ serrated bone tail blade on Sun-Crest Chieftain)
+      part('tail_1', 'tail_0', [0, 26.5, -21], [-6, 17, -43], [6, 36, -17], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 26.5, z: -21, rx: 3.6, ry: 3.6, rz: 3.6, p: 2.1 },
+            { x: 0, y: 23.5, z: -30, rx: 2.5, ry: 3.3, rz: 2.7, p: 2.1 },
+            { x: 0, y: 22.0, z: -39, rx: 1.25, ry: 2.9, rz: 1.9, p: 2.1 },
+          ],
+          (x, y, z, nx, ny, nz) => (ny < -0.5 ? P.belly(x, y, z) : P.deep(x, y, z)),
+          'scale',
+        );
+        for (let z = -23; z >= -39; z -= 2) {
+          const finH = isSunCrest ? (z > -34 ? 5 : 4) : (z > -33 ? 3 : 2);
+          const yBase = Math.round(28 - ((-z - 23) / 16) * 4);
+          h.box(0, yBase - 1, z - 1, 0, yBase + finH, z, isSunCrest && z <= -32 ? P.bone : P.crestAmber, isSunCrest && z <= -32 ? 'ashlar' : 'scale');
+        }
+        if (isSunCrest) {
+          h.sculptChain(
+            [
+              { x: 0, y: 22.5, z: -37, rx: 1.4, ry: 2.8, rz: 1.8 },
+              { x: 0, y: 25.0, z: -42, rx: 0.75, ry: 1.6, rz: 1.0 },
+            ],
+            P.bone,
+            'ashlar',
+          );
+        }
+      });
+
+      // 4. Torso: broad hierarchy chest, carved reed-and-bone tribal breastplate, role mantles & amber runes
+      part('torso', 'pelvis', [0, 39, 0], [-20, 34, -15], [20, 68, 14], 'scale', (h) => {
+        h.sculptHumanoidTorso({
+          pelvisY: 39.5,
+          waistY: 44.5,
+          chestY: 53.0,
+          shoulderY: 58.8,
+          zPelvis: 0,
+          zWaist: 0.4,
+          zChest: 1.2,
+          zShoulder: 0.8,
+          rPelvis: [6.8 * bulk, 4.3, 5.0],
+          rWaist: [5.6 * bulk, 3.8, 4.4],
+          rChest: [9.5 * bulk, 5.9, 6.0],
+          rShoulder: [11.4 * bulk, 4.0, 5.0],
+          shadeFn: P.body,
+          mat: 'scale',
+        });
+        for (const s of [-1, 1]) {
+          h.ellipsoid(s * 12.2, 56.2, 1, 4.5, 4.5, 4.5, P.skin, 'scale');
+        }
+        for (let y = 41; y <= 56; y += 3) {
+          h.superEllipsoid(0, y, 5.6, 4.8, 1.2, 1.4, 2.4, P.belly, 'scale');
+        }
+        for (let y = 40; y <= 59; y += 3) {
+          const depth = isChief ? 4.0 : isBroadCrest || specialty === 'heavy' ? 3.2 : 1.8;
+          h.sculptChain(
+            [
+              { x: 0, y, z: -4.4, rx: 0.95, ry: 0.9, rz: 1.0 },
+              { x: 0, y: y + 0.8, z: -5.4 - depth, rx: 0.6, ry: 0.65, rz: 0.7 },
+            ],
+            isChief || isBroadCrest ? P.crestAmber : P.crestMoss,
+            'scale',
+          );
+        }
+
+        if (specialty === 'archer') {
+          h.sculptChain(
+            [
+              { x: -9.0, y: 58, z: 4.0, rx: 1.2, ry: 1.2, rz: 1.2 },
+              { x: 7.0, y: 41, z: 4.8, rx: 1.2, ry: 1.2, rz: 1.2 },
+            ],
+            P.belt,
+            'fur',
+          );
+          h.sculptChain(
+            [
+              { x: -3.0, y: 43, z: -5.4, rx: 2.8, ry: 2.6, rz: 2.6 },
+              { x: 5.0, y: 58, z: -7.8, rx: 2.8, ry: 2.6, rz: 2.6 },
+            ],
+            P.reed,
+            'thatch',
+          );
+          h.sculptChain(
+            [
+              { x: 4.5, y: 57, z: -8.0, rx: 1.0, ry: 1.0, rz: 1.0 },
+              { x: 7.2, y: 63.5, z: -9.5, rx: 0.9, ry: 0.9, rz: 0.9 },
+            ],
+            P.featherRed,
+            'feather',
+          );
+        } else if (specialty === 'heavy') {
+          h.superEllipsoid(0, 52, 2.0, 10.8, 6.8, 7.6, 2.3, P.shell, 'ashlar');
+          h.superEllipsoid(0, 51.5, 7.6, 6.6, 5.2, 2.0, 2.4, P.bone, 'ashlar');
+          for (const s of [-1, 1]) {
+            for (const py of [47, 53]) {
+              h.superEllipsoid(s * 4.6, py, -4.5, 2.2, 2.4, 2.6, 2.3, P.bone, 'ashlar');
+            }
+          }
+        } else if (specialty === 'mage') {
+          for (const [mx, my, mz] of [[-4, 54, 7], [0, 51, 8], [4, 54, 7], [-3, 46, 6], [3, 46, 6]]) {
+            h.box(mx - 1, my - 1, mz - 1, mx + 1, my + 1, mz + 1, PAL.amberRune, 'emissive_rune');
+          }
+          h.sculptChain(
+            [
+              { x: -8.5, y: 57.5, z: 3.8, rx: 1.6, ry: 1.5, rz: 1.5 },
+              { x: 0, y: 55.2, z: 6.8, rx: 1.8, ry: 1.6, rz: 1.5 },
+              { x: 8.5, y: 57.5, z: 3.8, rx: 1.6, ry: 1.5, rz: 1.5 },
+            ],
+            P.bone,
+            'ashlar',
+          );
+        } else if (specialty === 'shaman') {
+          h.sculptChain(
+            [
+              { x: -13.0, y: 57.5, z: -0.8, rx: 3.4, ry: 3.0, rz: 5.0 },
+              { x: 0, y: 60.0, z: -2.4, rx: 4.4, ry: 3.6, rz: 6.0 },
+              { x: 13.0, y: 57.5, z: -0.8, rx: 3.4, ry: 3.0, rz: 5.0 },
+            ],
+            P.featherTeal,
+            'feather',
+          );
+          h.sculptChain(
+            [
+              { x: 0, y: 50, z: -5.4, rx: 1.5, ry: 1.5, rz: 1.6 },
+              { x: 0, y: 65, z: -8.4, rx: 1.35, ry: 1.35, rz: 1.35 },
+            ],
+            P.belt,
+            'fur',
+          );
+          h.sculptChain(
+            [
+              { x: -6.5, y: 63, z: -8.4, rx: 1.25, ry: 1.25, rz: 1.25 },
+              { x: 6.5, y: 63, z: -8.4, rx: 1.25, ry: 1.25, rz: 1.25 },
+            ],
+            P.bone,
+            'ashlar',
+          );
+          h.box(-7, 56, -9, -5, 63, -7, P.featherRed, 'feather');
+          h.box(5, 56, -9, 7, 63, -7, P.featherRed, 'feather');
+          h.box(-1, 52, 6, 1, 54, 8, PAL.amberRune, 'emissive_rune');
+        } else if (isChief) {
+          h.superEllipsoid(0, 52.0, 6.4, 5.8, 3.8, 2.0, 2.4, P.shell, 'ashlar');
+          h.superEllipsoid(0, 52.0, 8.0, 2.4, 2.4, 1.3, 2.2, P.brass, 'ashlar');
+          h.sculptChain(
+            [
+              { x: -13.6, y: 58.5, z: -0.5, rx: 3.6, ry: 3.0, rz: 5.2 },
+              { x: 0, y: 60.8, z: -2.2, rx: 4.8, ry: 3.4, rz: 6.2 },
+              { x: 13.6, y: 58.5, z: -0.5, rx: 3.6, ry: 3.0, rz: 5.2 },
+            ],
+            P.bone,
+            'ashlar',
+          );
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 11.2, y: 59.5, z: -1.0, rx: 1.5, ry: 1.5, rz: 1.5 },
+                { x: s * 16.5, y: 65.2, z: -2.6, rx: 1.15, ry: 1.15, rz: 1.15 },
+              ],
+              P.bone,
+              'ashlar',
+            );
+            h.sculptChain(
+              [
+                { x: s * 8.2, y: 58.5, z: 3.4, rx: 1.25, ry: 1.25, rz: 1.25 },
+                { x: s * 3.0, y: 52.5, z: 7.0, rx: 1.15, ry: 1.15, rz: 1.15 },
+              ],
+              P.reed,
+              'ashlar',
+            );
+          }
+        }
+
+        if (hasReedFrill) {
+          for (const s of [-1, 1]) {
+            for (const zOff of [-2, 1]) {
+              h.sculptChain(
+                [
+                  { x: s * 8.8, y: 58.0, z: zOff, rx: 1.6, ry: 1.6, rz: 1.5 },
+                  { x: s * 14.8, y: 59.8, z: zOff - 1.2, rx: 1.3, ry: 1.3, rz: 1.25 },
+                  { x: s * 17.2, y: 55.2, z: zOff - 1.8, rx: 1.1, ry: 1.15, rz: 1.1 },
+                ],
+                P.reed,
+                'thatch',
+              );
+            }
+          }
+          for (const rx of [-5, 0, 5]) {
+            h.sculptChain(
+              [
+                { x: rx, y: 57.5, z: -3.6, rx: 1.5, ry: 1.5, rz: 1.4 },
+                { x: rx, y: 49.0, z: -7.2, rx: 1.3, ry: 1.3, rz: 1.25 },
+              ],
+              P.reed,
+              'thatch',
+            );
+          }
+        }
+      });
+
+      // 5. Neck: thick alpha reptilian neck with throat dewlap & optional spiny shaman frill
+      part('neck', 'torso', [0, 59, 2], [-12, 54, -9], [12, 69, 12], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 58.5, z: 1.5, rx: 5.0, ry: 4.3, rz: 5.0, p: 2.1 },
+            { x: 0, y: 62.5, z: 3.0, rx: 4.6, ry: 4.1, rz: 4.6, p: 2.1 },
+            { x: 0, y: 65.5, z: 4.0, rx: 4.8, ry: 4.1, rz: 4.8, p: 2.1 },
+          ],
+          P.skin,
+          'scale',
+        );
+        h.sculptChain(
+          [
+            { x: 0, y: 59.5, z: 6.0, rx: 1.9, ry: 2.3, rz: 1.9 },
+            { x: 0, y: 63.5, z: 6.6, rx: 1.6, ry: 2.1, rz: 1.7 },
+          ],
+          P.belly,
+          'scale',
+        );
+        for (const ny of [59, 62, 65]) {
+          h.sculptChain(
+            [
+              { x: 0, y: ny, z: -0.6, rx: 1.4, ry: 1.35, rz: 1.35 },
+              { x: 0, y: ny + 0.6, z: isChief || isBroadCrest ? -6.2 : -3.4, rx: 1.15, ry: 1.15, rz: 1.15 },
+            ],
+            isChief || isBroadCrest ? P.crestAmber : P.crestMoss,
+            'scale',
+          );
+        }
+        if (hasReedFrill) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 3.0, y: 63.2, z: 2.0, rx: 1.5, ry: 1.45, rz: 1.45 },
+                { x: s * 8.6, y: 65.0, z: -0.8, rx: 1.25, ry: 1.25, rz: 1.25 },
+              ],
+              P.reed,
+              'thatch',
+            );
+          }
+        }
+        if (isSpineFrill) {
+          for (const s of [-1, 1]) {
+            for (const [fy, fz] of [[66, -1.5], [62, -3.5], [58, -4.5]]) {
+              h.sculptChain(
+                [
+                  { x: s * 3.2, y: fy - 1, z: 1.5, rx: 1.4, ry: 1.35, rz: 1.35 },
+                  { x: s * 9.8, y: fy + 1.8, z: fz, rx: 1.15, ry: 1.15, rz: 1.15 },
+                ],
+                P.crestAmber,
+                'scale',
+              );
+              h.box(s * 10, fy + 1, Math.round(fz), s * 11, fy + 2, Math.round(fz) + 1, P.bone, 'ashlar');
+            }
+          }
+        }
+      });
+
+      // 6. Head: elongated reptilian skull, solid jaw (NO jaw bone!), towering bone-and-amber crests & Style A eyes
+      part('head', 'neck', HEAD_PIVOT, HEAD_LO, HEAD_HI, 'scale', (h) => {
+        h.ellipsoid(0, 64.5, 4.0, 5.0, 4.5, 5.0, P.skin, 'scale');
+        h.superEllipsoid(0, 70.0, 4.2, 7.4, 5.9, 7.4, 2.15, P.skin, 'scale');
+        h.superEllipsoid(0, 66.2, 5.4, 6.6, 3.3, 6.0, 2.25, P.deep, 'scale');
+        h.sculptChain(
+          [
+            { x: 0, y: 67.2, z: 9.0, rx: 5.5, ry: 3.1, rz: 4.0, p: 2.2 },
+            { x: 0, y: 66.6, z: 14.5, rx: 4.3, ry: 2.6, rz: 3.6, p: 2.2 },
+            { x: 0, y: 66.2, z: 19.8, rx: 3.2, ry: 2.1, rz: 2.8, p: 2.2 },
+          ],
+          (x, y, z, nx, ny, nz) => (y <= 64.8 ? P.belly(x, y, z) : P.skin(x, y, z, nx, ny, nz)),
+          'scale',
+        );
+        for (const s of [-1, 1]) {
+          h.box(s * 3, 66, 13, s * 4, 66, 18, 0x16221b, 'scale');
+          h.point(s * 4, 65, 13, P.bone, 'ashlar');
+          h.point(s * 4, 66, 15, P.bone, 'ashlar');
+          h.point(s * 3, 65, 17, P.bone, 'ashlar');
+          h.point(s * 3, 66, 19, P.bone, 'ashlar');
+          h.point(s * 2, 68, 20, P.crestMoss, 'scale');
+          h.point(s * 2, 68, 21, 0x16201a, 'scale');
+          h.sculptChain(
+            [
+              { x: s * 2.5, y: 73.2, z: 11.2, rx: 1.5, ry: 1.1, rz: 1.4 },
+              { x: s * 6.0, y: 73.6, z: 8.6, rx: 1.6, ry: 1.2, rz: 1.5 },
+              { x: s * 6.6, y: 72.0, z: 4.5, rx: 1.4, ry: 1.1, rz: 1.4 },
+            ],
+            P.crestMoss,
+            'scale',
+          );
+        }
+
+        // Broad crest / base crest
+        if (isBroadCrest) {
+          for (const [a, b] of [
+            [[0, 75, 10], [0, 79, 8]],
+            [[0, 75, 6], [0, 82, 3]],
+            [[0, 74, 2], [0, 81, -2]],
+            [[0, 70, -1], [0, 76, -6]],
+          ]) {
+            h.sculptChain(
+              [
+                { x: a[0], y: a[1], z: a[2], rx: 1.0, ry: 1.2, rz: 1.6 },
+                { x: b[0], y: b[1], z: b[2], rx: 0.7, ry: 0.9, rz: 1.1 },
+              ],
+              P.crestAmber,
+              'scale',
+            );
+          }
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 6.8, y: 69.5, z: 4.5, rx: 1.6, ry: 1.6, rz: 1.6 },
+                { x: s * 10.6, y: 70.5, z: 0.5, rx: 1.2, ry: 1.3, rz: 1.2 },
+                { x: s * 11.2, y: 68.5, z: -3.2, rx: 0.85, ry: 0.95, rz: 0.9 },
+              ],
+              P.crestAmber,
+              'scale',
+            );
+          }
+        } else if (!isChief) {
+          for (const cz of [8, 4, 0, -2]) {
+            h.sculptChain(
+              [
+                { x: 0, y: 73.2, z: cz + 1, rx: 1.25, ry: 1.25, rz: 1.25 },
+                { x: 0, y: cz === 4 ? 78 : 76.5, z: cz, rx: 0.9, ry: 0.95, rz: 0.95 },
+              ],
+              P.crestMoss,
+              'scale',
+            );
+          }
+        }
+
+        // Role & Rank 3D Headgear
+        if (specialty === 'archer') {
+          h.superEllipsoid(0, 74.8, 2.8, 7.8, 3.0, 7.8, 2.2, P.reed, 'thatch');
+        } else if (specialty === 'heavy') {
+          h.superEllipsoid(0, 74.8, 3.5, 8.2, 3.8, 8.2, 2.25, P.shell, 'ashlar');
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 4.8, y: 74.2, z: 6.5, rx: 1.7, ry: 1.7, rz: 1.7 },
+                { x: s * 8.4, y: 78.8, z: 8.2, rx: 1.25, ry: 1.25, rz: 1.25 },
+              ],
+              P.bone,
+              'ashlar',
+            );
+          }
+        } else if (specialty === 'mage') {
+          h.superEllipsoid(0, 75.0, 4.2, 7.6, 1.5, 7.6, 2.3, P.bone, 'ashlar');
+          h.box(-1, 75, 11, 1, 79, 13, PAL.amberRune, 'emissive_rune');
+        } else if (specialty === 'shaman') {
+          h.superEllipsoid(0, 75.6, 4.8, 7.0, 3.2, 6.8, 2.2, P.bone, 'ashlar');
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 4.6, y: 74.5, z: 4.5, rx: 2.0, ry: 2.0, rz: 2.0 },
+                { x: s * 9.2, y: 78.8, z: 2.5, rx: 1.5, ry: 1.5, rz: 1.5 },
+                { x: s * 11.2, y: 82.8, z: 4.2, rx: 1.2, ry: 1.2, rz: 1.2 },
+              ],
+              P.bone,
+              'ashlar',
+            );
+          }
+          h.sculptChain(
+            [
+              { x: 0, y: 74.5, z: 2.0, rx: 1.8, ry: 1.8, rz: 1.8 },
+              { x: 0, y: 82.8, z: -2.8, rx: 1.3, ry: 1.3, rz: 1.3 },
+            ],
+            P.featherRed,
+            'feather',
+          );
+          if (isSpineFrill) {
+            h.box(-1, 76, 11, 1, 79, 13, PAL.amberRune, 'emissive_rune');
+          }
+        } else if (isChief) {
+          // Towering flared bone-and-amber dorsal head crest (exact ~1.92m on chief/base!)
+          for (const [a, b] of [
+            [[0, 73.5, 8.5], [0, 79.0, 7.5]],
+            [[0, 73.5, 5], [0, 79.0, 3]],
+            [[0, 72.5, 1], [0, 78.5, -2.5]],
+            [[0, 70.0, -1.5], [0, 76.0, -5.5]],
+          ]) {
+            h.sculptChain(
+              [
+                { x: a[0], y: a[1], z: a[2], rx: 1.4, ry: 1.4, rz: 1.6 },
+                { x: b[0], y: b[1], z: b[2], rx: 1.15, ry: 1.15, rz: 1.25 },
+              ],
+              P.crestAmber,
+              'scale',
+            );
+          }
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 4.2, y: 73.5, z: 4.5, rx: 2.0, ry: 1.9, rz: 2.0 },
+                { x: s * 8.6, y: 77.0, z: 2.2, rx: 1.5, ry: 1.45, rz: 1.5 },
+                { x: s * 10.6, y: 78.2, z: -0.2, rx: 1.25, ry: 1.25, rz: 1.25 },
+              ],
+              P.bone,
+              'scale',
+            );
+          }
+          if (isSunCrest) {
+            // Flared radial sun-crest fan crowning the Chieftain
+            for (const [dx, dy, dz] of [[-8.5, 81.2, 2.5], [-4.5, 83.6, 4], [0, 84.2, 5], [4.5, 83.6, 4], [8.5, 81.2, 2.5]]) {
+              h.sculptChain(
+                [
+                  { x: dx * 0.25, y: 73.5, z: 4.5, rx: 1.5, ry: 1.5, rz: 1.5 },
+                  { x: dx, y: dy, z: dz, rx: 1.15, ry: 1.2, rz: 1.2 },
+                ],
+                P.brass,
+                'brass',
+              );
+            }
+            h.box(-1, 75, 10, 1, 78, 12, PAL.amberRune, 'emissive_rune');
+          }
+        }
+
+        if (hasReedFrill) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 4.2, y: 68.5, z: 3.2, rx: 1.5, ry: 1.5, rz: 1.5 },
+                { x: s * 10.0, y: 70.8, z: -1.6, rx: 1.2, ry: 1.2, rz: 1.2 },
+              ],
+              P.reed,
+              'thatch',
+            );
+          }
+        }
+
+        // Style A recessed forward vertical-slit amber eyes (placed last!)
+        h.placeForwardEyePair({
+          xStartAbs: EYE_SPEC.xStartAbs,
+          yEven: EYE_SPEC.yEven,
+          zCornea,
+          widthX: EYE_SPEC.widthX,
+          heightY: EYE_SPEC.heightY,
+          depthZ: EYE_SPEC.depthZ,
+          eyeStyle: 'cornea',
+          irisHex: PAL.irisHex,
+          pupilHex: PAL.pupilHex,
+          glintHex: PAL.glintHex,
+          lidHex: PAL.lidHex,
+          browHex: PAL.browHex,
+          verticalSlit: true,
+        });
+      });
+
+      // 7-14. Paired arms, legs & webbed clawed feet
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+
+        part(
+          `arm_${side}_upper`,
+          'torso',
+          [s * 12.2, 56, 1],
+          [s < 0 ? -21 : 6, 39, -7],
+          [s < 0 ? -6 : 21, 64, 9],
+          'scale',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: s * 12.2, y: 56.5, z: 1.0, rx: 4.0 * bulk, ry: 4.0 * bulk, rz: 4.0 * bulk, p: 2.1 },
+                { x: s * 14.0, y: 50.0, z: 1.6, rx: 3.5 * bulk, ry: 3.5, rz: 3.5, p: 2.1 },
+                { x: s * 15.0, y: 44.0, z: 2.2, rx: 3.5, ry: 3.5, rz: 3.5, p: 2.1 },
+              ],
+              P.skin,
+              'scale',
+            );
+            if (specialty === 'heavy') {
+              h.superEllipsoid(s * 14.5, 56.5, 1.0, 4.8, 3.6, 5.0, 2.25, P.shell, 'ashlar');
+              h.sculptChain(
+                [
+                  { x: s * 14.5, y: 57.5, z: 1.0, rx: 1.35, ry: 1.35, rz: 1.35 },
+                  { x: s * 18.4, y: 61.5, z: 1.0, rx: 0.95, ry: 0.95, rz: 0.95 },
+                ],
+                P.bone,
+                'ashlar',
+              );
+            } else if (isChief) {
+              h.superEllipsoid(s * 14.5, 56.5, 1.0, 5.0, 3.8, 5.2, 2.25, P.bone, 'ashlar');
+              h.sculptChain(
+                [
+                  { x: s * 14.5, y: 57.8, z: 0.5, rx: 1.35, ry: 1.35, rz: 1.35 },
+                  { x: s * 18.6, y: 62.0, z: -0.5, rx: 0.95, ry: 0.95, rz: 0.95 },
+                ],
+                P.brass,
+                'ashlar',
+              );
+            } else if (specialty === 'shaman') {
+              h.ellipsoid(s * 14.0, 51.0, 1.6, 3.9, 1.8, 3.9, P.bone, 'ashlar');
+              h.box(s * 17, 48, -2, s * 18, 51, 1, P.featherRed, 'ashlar');
+            } else if (specialty === 'mage') {
+              h.ellipsoid(s * 14.0, 51.0, 1.6, 3.9, 1.8, 3.9, P.bone, 'ashlar');
+            } else {
+              h.ellipsoid(s * 14.0, 50.5, 1.6, 3.8, 1.5, 3.8, P.belt, 'scale');
+            }
+            if (hasReedFrill) {
+              h.sculptChain(
+                [
+                  { x: s * 11.4, y: 56.2, z: -0.2, rx: 1.55, ry: 1.5, rz: 1.5 },
+                  { x: s * 16.5, y: 57.5, z: -2.8, rx: 1.25, ry: 1.25, rz: 1.25 },
+                ],
+                P.reed,
+                'thatch',
+              );
+            }
+          },
+        );
+
+        const armLoZ = (isSunCrest || isSpineFrill) && s > 0 ? -12 : -4;
+        const armHiZ = (isSunCrest || isSpineFrill) && s > 0 ? 29 : 11;
+        part(
+          `arm_${side}_lower`,
+          `arm_${side}_upper`,
+          [s * 15, 44, 2],
+          [s < 0 ? -22 : 9, 27, armLoZ],
+          [s < 0 ? -9 : 22, 49, armHiZ],
+          'scale',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: s * 15.0, y: 44.0, z: 2.2, rx: 3.4, ry: 3.4, rz: 3.4, p: 2.1 },
+                { x: s * 15.6, y: 37.5, z: 4.0, rx: 3.1, ry: 3.1, rz: 3.1, p: 2.1 },
+                { x: s * 16.0, y: 32.0, z: 5.5, rx: 3.2, ry: 2.7, rz: 3.1, p: 2.1 },
+              ],
+              P.skin,
+              'scale',
+            );
+            if (specialty === 'heavy' || isChief) {
+              h.superEllipsoid(s * 15.6, 38.0, 3.8, 3.6, 3.4, 3.6, 2.3, P.shell, 'scale');
+            } else if (specialty === 'archer' && s < 0) {
+              h.superEllipsoid(-15.6, 38.0, 3.8, 3.8, 3.8, 3.6, 2.35, P.belt, 'scale');
+            } else {
+              h.ellipsoid(s * 15.6, 37.0, 4.0, 3.4, 1.8, 3.4, P.belt, 'scale');
+            }
+            h.ellipsoid(s * 16.0, 31.2, 6.0, 3.0, 2.4, 2.8, P.main, 'scale');
+            for (const fz of [5, 6, 8]) {
+              h.box(s * 15, 29, fz, s * 17, 31, fz, P.main, 'scale');
+              h.box(s * 17, 28, fz, s * 17, 29, fz + 1, P.bone, 'scale');
+            }
+            if (isSunCrest && s > 0) {
+              h.sculptChain(
+                [
+                  { x: 16.0, y: 31.2, z: -10, rx: 1.1, ry: 1.1, rz: 1.1 },
+                  { x: 16.0, y: 31.2, z: 21, rx: 1.15, ry: 1.15, rz: 1.15 },
+                ],
+                P.wood,
+                'timber',
+              );
+              h.box(14, 29, 19, 18, 33, 21, P.brass, 'brass');
+              h.sculptChain(
+                [
+                  { x: 16.0, y: 31.2, z: 21, rx: 1.9, ry: 1.9, rz: 1.9 },
+                  { x: 16.0, y: 31.2, z: 28, rx: 0.9, ry: 0.9, rz: 0.9 },
+                ],
+                P.bone,
+                'ashlar',
+              );
+            } else if (isSpineFrill && s > 0) {
+              h.sculptChain(
+                [
+                  { x: 16.0, y: 31.2, z: -10, rx: 1.1, ry: 1.1, rz: 1.1 },
+                  { x: 16.0, y: 31.2, z: 22, rx: 1.15, ry: 1.15, rz: 1.15 },
+                ],
+                P.wood,
+                'timber',
+              );
+              h.ellipsoid(16.0, 31.2, 23.5, 2.5, 2.3, 2.6, P.bone, 'ashlar');
+              h.box(15, 30, 25, 17, 32, 27, PAL.amberRune, 'emissive_rune');
+            }
+          },
+        );
+
+        part(
+          `leg_${side}`,
+          'pelvis',
+          [s * 6.8, 33, 0],
+          [s < 0 ? -14 : 1, 3, -7],
+          [s < 0 ? -1 : 14, 38, 8],
+          'scale',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: s * 6.8, y: 33.5, z: 0.0, rx: 4.2, ry: 4.2, rz: 4.2, p: 2.1 },
+                { x: s * 7.5, y: 24.5, z: 1.2, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.1 },
+                { x: s * 7.5, y: 18.0, z: 1.8, rx: 3.5, ry: 3.4, rz: 3.5, p: 2.1 },
+                { x: s * 7.2, y: 11.0, z: -0.2, rx: 3.1, ry: 3.1, rz: 3.1, p: 2.1 },
+                { x: s * 7.2, y: 5.2, z: -0.8, rx: 3.0, ry: 2.9, rz: 3.0, p: 2.1 },
+              ],
+              P.skin,
+              'scale',
+            );
+            if (specialty === 'heavy' || isChief) {
+              h.superEllipsoid(s * 7.4, 13.5, 2.0, 2.8, 4.4, 1.8, 2.3, P.shell, 'scale');
+            } else {
+              h.ellipsoid(s * 7.2, 12.0, -0.1, 3.4, 1.6, 3.4, P.belt, 'scale');
+            }
+          },
+        );
+
+        part(
+          `foot_${side}`,
+          `leg_${side}`,
+          [s * 7.2, 5, -0.8],
+          [s < 0 ? -14 : 1, 0, -6],
+          [s < 0 ? -1 : 14, 9, 12],
+          'scale',
+          (h) => {
+            h.sculptGroundedFoot({
+              xHip: s * 7.2,
+              ankleY: 4.8,
+              zAnkle: -0.8,
+              zFoot: 2.5,
+              footH: 2,
+              footRx: 3.3,
+              footRz: 4.5,
+              style: 'claw',
+              footShade: P.skin,
+              soleShade: () => P.deep(0, 0, 0),
+              clawShade: () => P.bone(0, 0, 0),
+              footMat: 'scale',
+              clawMat: 'scale',
+            });
+            h.box(s * 7 - 3, 0, 4, s * 7 + 3, 1, 6, P.crestAmber, 'scale');
+          },
+        );
+      }
+    },
+  });
+
+  handle.nightEyeStyle = NIGHT_EYE_STYLE;
+  if (handle.object3D?.userData) {
+    handle.object3D.userData.voxelStats = handle.stats;
+    handle.object3D.userData.familyLook = look;
+    handle.object3D.userData.expressionSpec = EXPRESSION_SPEC;
+    handle.object3D.userData.speciesTaxonomy = SPECIES_TAXONOMY;
+    handle.object3D.userData.eyeSockets = EYE_SOCKETS;
+    handle.object3D.userData.nightEyeStyle = NIGHT_EYE_STYLE;
+  }
+  return handle;
+}
+
+export function sculptDetachableGearBuffers(itemId, lodLevel = 0) {
+  return sculptLizardfolkGearBuffers(itemId, lodLevel);
+}
+
+export const ASSET_ENTRY = buildHostileBipedEntry({
   id: ASSET_ID,
+  packId: PACK_ID,
   name: '泽鳞部族精锐与酋长',
   nameEn: 'Lizardfolk Marsh Specialist and Chief',
   lore: '沼泽蜥蜴人营地的专精猎手、甲壳重卫、琥珀咒鳞术士、羽冠萨满与巨脊酋长，凭借骨甲图腾与厚重尾脊统御河泽防线。',
   category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
+  rigCategory: 'biped',
+  sizeTier: 'medium',
+  speciesId: 'lizardfolk_stalker',
+  vs: VS,
+  bounds: DEFAULT_BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  socketSpecs: SOCKET_SPECS,
+  colliders: COLLIDERS,
+  combatStats: Object.freeze({
+    level: 5,
+    maxHp: 58,
+    ac: 16,
+    speed: 9.0,
+    abilities: Object.freeze({ STR: 16, DEX: 14, CON: 16, INT: 10, WIS: 14, CHA: 11 }),
+    actions: Object.freeze(['attack_tail_sweep', 'attack_bite', 'attack_charge', 'roar']),
+    xpReward: 260,
+  }),
+  bodyProfile: Object.freeze({
+    raceId: ASSET_ID,
+    stature: 1.92,
+    shoulderWidth: 0.56,
+    chestDepth: 0.33,
+    waistWidth: 0.35,
+    hipWidth: 0.37,
+    armLength: 0.665,
+    legLength: 0.735,
+    headScale: 1.08,
+    footPlaneY: 0,
+  }),
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentActions: EMERGENT_ACTIONS,
   tags: Object.freeze([
     'fauna',
     'creature',
@@ -1408,140 +1281,8 @@ export const ASSET_ENTRY = Object.freeze({
     'specialist',
     'chief',
   ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  budget: Object.freeze({
-    category: 'creature',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 160,
-    declaredPrimitives: 18,
-    maxVertices: 8000,
-    declaredVertices: 7200,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['scale', 'ashlar', 'timber', 'brass', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE_METERS,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  }),
-  iconRecipe: Object.freeze({
-    recipeId: `icon_${ASSET_ID}`,
-    assetId: ASSET_ID,
-    track: 'atlas',
-    projection: 'orthographic',
-    geometryId: `geo_${ASSET_ID}`,
-    azimuthDeg: 34,
-    elevationDeg: 20,
-    bakeResolutionPx: 256,
-    outputSizePx: 128,
-    cameraFramingRatio: 0.84,
-    safePaddingRatio: 0.08,
-    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
-  }),
-  creatureFamily: Object.freeze({
-    version: 1,
-    id: 'lizardfolk',
-    ranks: RANKS,
-    forms: FORMS,
-    looks: Object.freeze(EXPLICIT_LOOKS),
-  }),
-  motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
-  nightEyeStyle: NIGHT_EYE_STYLE,
-  expressionSpec: EXPRESSION_SPEC,
-  speciesTaxonomy: SPECIES_TAXONOMY,
-  intelligenceTier: INTELLIGENCE_TIER,
-  emergentActions: EMERGENT_ACTIONS,
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    sizeTier: 'medium',
-    voxelSizeMeters: VOXEL_SIZE_METERS,
-    plainNamingVerified: true,
-    speciesId: 'lizardfolk_stalker',
-    bodyProfile: Object.freeze({
-      raceId: ASSET_ID,
-      stature: 1.92,
-      shoulderWidth: 0.56,
-      chestDepth: 0.33,
-      waistWidth: 0.35,
-      hipWidth: 0.37,
-      armLength: 0.665,
-      legLength: 0.735,
-      headScale: 1.08,
-      footPlaneY: 0,
-    }),
-    sockets: SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: Object.freeze(['idle', 'walk', 'run', 'swim', 'attack', 'attack_tail_sweep', 'roar']),
-    motionFit: MOTION_FIT,
-    eyeProfile: EYE_PROFILE,
-    nightEyeStyle: NIGHT_EYE_STYLE,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    intelligenceTier: INTELLIGENCE_TIER,
-    emergentActions: EMERGENT_ACTIONS,
-  }),
-  combatStats: Object.freeze({
-    level: 5,
-    maxHp: 58,
-    ac: 16,
-    speed: 9.0,
-    abilities: Object.freeze({ STR: 16, DEX: 14, CON: 16, INT: 10, WIS: 14, CHA: 11 }),
-    actions: Object.freeze(['attack_tail_sweep', 'attack_bite', 'attack_charge', 'roar']),
-    xpReward: 260,
-  }),
-  createInstance() {
-    const inst = new ArticulatedCreatureSculptBase({
-      id: ASSET_ENTRY.id,
-      name: ASSET_ENTRY.name,
-      nameEn: ASSET_ENTRY.nameEn,
-      lore: ASSET_ENTRY.lore,
-      tags: [...ASSET_ENTRY.tags],
-      icon: ASSET_ENTRY.iconRecipe.recipeId,
-      rigCategory: 'biped',
-      voxelSize: VOXEL_SIZE_METERS,
-      combatStats: {
-        ...ASSET_ENTRY.combatStats,
-        abilities: { ...ASSET_ENTRY.combatStats.abilities },
-        actions: [...ASSET_ENTRY.combatStats.actions],
-      },
-      buildRigFn(_materials, _voxelSize = VOXEL_SIZE_METERS, variantSeed = 0) {
-        const seededLook = ALL_COVERED_LOOKS[Math.abs(Number(variantSeed) || 0) % ALL_COVERED_LOOKS.length];
-        return buildLizardfolkMarshHierarchyRig(ASSET_ENTRY.id, { look: seededLook });
-      },
-      animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-        if (rigHandle && typeof rigHandle.animate === 'function') {
-          return rigHandle.animate(elapsed, animState);
-        }
-        return null;
-      },
-    });
-    inst.sizeTier = 'medium';
-    return inst;
-  },
-  buildVisual(ctx = {}) {
-    const handle = buildLizardfolkMarshHierarchyRig(ASSET_ENTRY.id, ctx);
-    if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
-      const rawDispose = handle.dispose.bind(handle);
-      const cancel = ctx.scope.onDispose(rawDispose);
-      handle.dispose = () => {
-        cancel?.();
-        rawDispose();
-      };
-    }
-    return handle;
-  },
+  buildVisual,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;

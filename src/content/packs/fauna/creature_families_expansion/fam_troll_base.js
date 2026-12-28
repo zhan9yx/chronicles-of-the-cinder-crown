@@ -1,182 +1,53 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_troll_base.js
- * Session 5 Phase 4 - Wave P4F05 (Troll Base / Marsh and Cavern Troll).
+ * Wave-CR-04 clean rebuild using `hostileBipedRigKit.js` (`0.026m/v`).
  *
- * Implements the V3.2 Mastercraft articulated biped model for the troll
- * family (`troll` / `cfam_troll_base`): hunched long-armed towering monster
- * with warty mossy grey-green hide, drooping hooked nose, large pointed ears,
- * jutting underbite with upturned lower tusks, knee-reaching clawed arms,
- * broad flat three-toed feet, and tattered bog-hide loincloth, with
- * L = -X / R = +X symmetry and detachable equipment sockets.
+ * Asset: `cfam_troll_base` (巨魔基础阶 / Marsh Troll)
+ * Hunched long-armed towering marsh and frost troll (~2.08m tall):
+ * - Heavy low-slung hips with tattered bog-hide loincloth & bone trophy,
+ *   pot-bellied gnarled mossy grey-green torso (frost-slate on `frost_troll`),
+ *   broad hunched trapezius hump, and sculpted dorsal wart ridges.
+ * - Dense marsh-moss & lichen mantle carpeting hunched shoulders (`mossback`).
+ * - Prognathous low-browed troll skull with drooping hooked nose, large
+ *   pointed drooping ears (`ear_L`, `ear_R`), heavy brow, solid integrated
+ *   underbite jaw with upturned ivory lower tusks (`ashlar`), and Style A
+ *   fierce amber `eye_cornea` (ID 30) + `eyelid_skin` (ID 31) eyes; ZERO
+ *   separate `jaw` bone.
+ * - Overlong sinewy ape-like arms reaching knee level with gnarled 3-clawed
+ *   fists + rough iron-banded timber club on `brute`.
+ * - Squat bowed muscular legs & broad flat 3-toed feet grounded at `y = 0..2`.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "ogre_troll",
-  archetype: "heavy_biped",
-  intelligenceTier: "Medium",
-  dignityTier: "WildPredator",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#443830",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.35,
-      eyeGlowHex: "#e6a83a",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.125,
-        0.075,
-        0.2
-      ],
-      "max": [
-        -0.05,
-        0.125,
-        0.275
-      ]
-    },
-    "center": [
-      -0.0875,
-      0.1,
-      0.2375
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.025,
-    "pupilShape": "Round",
-    "irisHex": "#f59e0b",
-    "eyelidHex": "#354742",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f59e0b",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.075,
-        0.075,
-        0.2
-      ],
-      "max": [
-        0.15,
-        0.125,
-        0.275
-      ]
-    },
-    "center": [
-      0.1125,
-      0.1,
-      0.2375
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.025,
-    "pupilShape": "Round",
-    "irisHex": "#f59e0b",
-    "eyelidHex": "#354742",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f59e0b",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import {
+  buildHostileBipedEntry,
+  buildHostileBipedRig,
+  computeForwardEyeSockets,
+  createHostileExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/hostileBipedRigKit.js';
 
 export const ASSET_ID = 'cfam_troll_base';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
-export const VOXEL_SIZE = 0.025;
+export const VOXEL_SIZE = 0.026;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'skin_living',
+  'fur',
+  'foliage',
+  'ashlar',
+  'timber',
+  'forged_metal',
+  'eye_cornea',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['common', 'brute']);
 const FORMS = Object.freeze(['base', 'mossback']);
@@ -209,45 +80,71 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const EYE_PROFILE = Object.freeze({
+  eyeless: false,
+  eyeMaterialKey: 'eye_cornea',
   pupilShape: 'Round',
   nocturnalDilate: 0.65,
   nightGlow: 0.35,
   moodTint: 'feral_amber',
 });
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.125, 0.05, 0.2]),
-      max: Object.freeze([-0.05, 0.175, 0.3]),
-    }),
-    center: Object.freeze([-0.0875, 0.1, 0.2375]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.025,
-    pupilShape: 'Round',
-    irisHex: 0xf59e0b,
-    eyelidHex: 0x354742,
-    nocturnal: true,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.075, 0.05, 0.2]),
-      max: Object.freeze([0.15, 0.175, 0.3]),
-    }),
-    center: Object.freeze([0.1125, 0.1, 0.2375]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.025,
-    pupilShape: 'Round',
-    irisHex: 0xf59e0b,
-    eyelidHex: 0x354742,
-    nocturnal: true,
-  }),
-]);
+
 export const INTELLIGENCE_TIER = 'Low';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'forage', 'flee_panic']);
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'ogre_troll',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+const HEAD_PIVOT = Object.freeze([0, 67, 10]);
+const HEAD_LO = Object.freeze([-12, 58, 0]);
+const HEAD_HI = Object.freeze([12, 80, 25]);
+
+// evenLo(HEAD_LO[2]) = 0 -> odd zCornea = 17 pairs [16, 17] into one LOD1 bin.
+// evenLo(HEAD_LO[1]) = 58 -> even yEven = 68 pairs [68, 69] into one LOD1 bin.
+const EYE_SPEC = Object.freeze({
+  xStartAbs: 4,
+  yEven: 68,
+  zCornea: 17,
+  widthX: 2,
+  heightY: 2,
+  depthZ: 2,
+});
+
+const PAL = Object.freeze({
+  irisHex: 0xf4a624,
+  pupilHex: 0x18130d,
+  glintHex: 0xfff8df,
+  lidHex: 0x3a4a38,
+  browHex: 0x2c382a,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  ...EYE_SPEC,
+  eyeStyle: 'cornea',
+  irisHex: PAL.irisHex,
+  eyelidHex: PAL.lidHex,
+  pupilShape: 'Round',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createHostileExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#3a4a38',
+  lashHex: '#201914',
+  lipHex: '#3a2c24',
+  backingHex: '#1f1512',
+  eyeGlow01: 0.35,
+  eyeGlowHex: '#e6a83a',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -262,7 +159,7 @@ export const MOTION_PROFILE = Object.freeze({
   strideHz: 1.42,
   sway: 0.072,
   lateral: 0.032,
-  counter: 0.110,
+  counter: 0.11,
   crestLag: 0.24,
   breathHz: 0.42,
   breath: 0,
@@ -270,6 +167,41 @@ export const MOTION_PROFILE = Object.freeze({
   windup: 0.38,
   strike: 0.19,
   recovery: 0.48,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -5 * VS, 1.5 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -5 * VS, 1.5 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({ id: 'hand_r', bone: 'arm_R_lower', at: Object.freeze([0.026, -0.52, 0.13]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'hand_l', bone: 'arm_L_lower', at: Object.freeze([-0.026, -0.52, 0.13]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'seat', bone: 'pelvis', at: Object.freeze([0, -0.104, 0]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'back', bone: 'torso', at: Object.freeze([0, 0.468, -0.26]), up: UP_VEC, forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'back_high', bone: 'torso', at: Object.freeze([0, 0.728, -0.286]), up: UP_VEC, forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, 0.026, 0.312]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'snout', bone: 'head', at: Object.freeze([0, 0.026, 0.312]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'head_top', bone: 'head', at: Object.freeze([0, 0.26, 0.026]), up: UP_VEC, forward: FWD_VEC }),
+  ]),
 });
 
 export const CREATURE_FAMILY = Object.freeze({
@@ -290,7 +222,7 @@ export const VARIANT_MATRIX = Object.freeze({
   familyId: 'troll',
   speciesId: 'troll',
   assetId: ASSET_ID,
-  voxelSizeMeters: VOXEL_SIZE,
+  voxelSizeMeters: VS,
   defaultLook: DEFAULT_LOOK,
   ranks: RANKS,
   forms: FORMS,
@@ -300,7 +232,7 @@ export const VARIANT_MATRIX = Object.freeze({
     Object.freeze({
       key: 'common_base_plain',
       look: Object.freeze({ familyId: 'troll', rank: 'common', specialty: null, form: 'base', regional: null }),
-      structuralSummary: 'Hunched long-armed marsh troll with warty grey-green mossy hide, drooping hooked nose, large pointed ears, upturned lower tusks, knee-reaching clawed arms, broad flat feet, and bog-hide loincloth.',
+      structuralSummary: 'Hunched long-armed marsh troll with gnarled grey-green mossy hide, drooping hooked nose, large pointed ears, upturned lower tusks, knee-reaching clawed arms, broad flat feet, and bog-hide loincloth.',
     }),
     Object.freeze({
       key: 'common_mossback_plain',
@@ -310,715 +242,26 @@ export const VARIANT_MATRIX = Object.freeze({
     Object.freeze({
       key: 'brute_base_frost_troll',
       look: Object.freeze({ familyId: 'troll', rank: 'brute', specialty: null, form: 'base', regional: 'frost_troll' }),
-      structuralSummary: 'Cold slate-blue snow-pass frost troll hide with heavier upturned tusks and bone-talisman hip belt.',
+      structuralSummary: 'Cold slate-blue snow-pass frost troll hide with heavier upturned tusks, bone-talisman hip belt, and iron-banded timber club.',
     }),
     Object.freeze({
       key: 'brute_mossback_frost_troll',
       look: Object.freeze({ familyId: 'troll', rank: 'brute', specialty: null, form: 'mossback', regional: 'frost_troll' }),
-      structuralSummary: 'Full frost-pass brute troll with heavy lichen-crusted shoulder hump, protruding tusks, and gnarled claws.',
+      structuralSummary: 'Full frost-pass brute troll with heavy lichen-crusted shoulder hump, protruding tusks, gnarled claws, and iron-banded timber club.',
     }),
   ]),
 });
 
-function resolveLook(rawLook) {
-  if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
-  return {
-    familyId: rawLook.familyId ?? 'troll',
-    rank: rawLook.rank === 'brute' ? 'brute' : 'common',
-    specialty: null,
-    form: rawLook.form === 'mossback' ? 'mossback' : 'base',
-    regional: rawLook.regional === 'frost_troll' ? 'frost_troll' : null,
-  };
-}
-
-function makePalette() {
-  return {
-    hideGreyGreen: paint('scale', 0x5c6e58),
-    hideDark: paint('scale', 0x3d4b3a),
-    hideBelly: paint('plaster', 0x7c8c70),
-    hideWart: paint('ashlar', 0x4b5642),
-    hideFrost: paint('scale', 0x6c7c80),
-    marshMoss: paint('fur', 0x3b6432),
-    mossBright: paint('fur', 0x5c883c),
-    tuskYellow: paint('plaster', 0xe2d2a0),
-    clawHorn: paint('ashlar', 0x2c2a24),
-    eyeAmber: paint('glaze', 0xe89820),
-    pupilDark: paint('ashlar', 0x1b1916),
-    bogHide: paint('fur', 0x4c3a28),
-    bogRope: paint('timber', 0x867452),
-    boneTrophy: paint('plaster', 0xd6cab2),
-    oralGumHex: 0x7a3442,
-    oralPalateHex: 0x521e2a,
-    oralTongueHex: 0xbf5264,
-  };
-}
-
-function makeHeadProfile() {
-  // Strictly ascending Z tuples: [z, centreY, rx, ry]
-  // Low-browed prognathous troll cranium jutting forward from the hunched shoulders
-  return axialProfile([
-    [3, 73.0, 4.8, 5.0],
-    [8, 74.2, 6.8, 6.6],
-    [13, 73.6, 6.6, 6.2],
-    [17, 72.0, 5.2, 5.0],
-    [21, 71.0, 3.8, 4.0],
-  ]);
-}
-
-function box(point, x0, y0, z0, x1, y1, z1, colorFn, matKey) {
-  const sx = Math.floor(Math.min(x0, x1));
-  const ex = Math.ceil(Math.max(x0, x1));
-  const sy = Math.floor(Math.min(y0, y1));
-  const ey = Math.ceil(Math.max(y0, y1));
-  const sz = Math.floor(Math.min(z0, z1));
-  const ez = Math.ceil(Math.max(z0, z1));
-  for (let x = sx; x <= ex; x += 1) {
-    for (let y = sy; y <= ey; y += 1) {
-      for (let z = sz; z <= ez; z += 1) {
-        const col = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        if (col != null && col !== 0) {
-          if (matKey !== undefined) point(x, y, z, col, matKey);
-          else point(x, y, z, col);
-        }
-      }
-    }
-  }
-}
-
-function makeLimits() {
-  return {
-    pelvis: jointLimits('pelvis', true, { rx: [-0.30, 0.34], ry: [-0.30, 0.30], rz: [-0.22, 0.22] }),
-    torso: jointLimits('torso', false, { rx: [-0.26, 0.36], ry: [-0.36, 0.36], rz: [-0.24, 0.24], bend: 0.40 }),
-    neck: jointLimits('neck', false, { rx: [-0.30, 0.38], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.44 }),
-    head: jointLimits('head', false, { rx: [-0.34, 0.42], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.50 }),
-    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.66], ry: [0, 0], rz: [0, 0] }),
-    ear_L: jointLimits('ear_L', false, { rx: [-0.30, 0.30], ry: [-0.32, 0.32], rz: [-0.40, 0.40] }),
-    ear_R: jointLimits('ear_R', false, { rx: [-0.30, 0.30], ry: [-0.32, 0.32], rz: [-0.40, 0.40] }),
-    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.52, 0.96], ry: [-0.46, 0.46], rz: [-0.60, 0.34] }),
-    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.36, 0.26], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
-    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.52, 0.96], ry: [-0.46, 0.46], rz: [-0.34, 0.60] }),
-    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
-    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-    foot_L: jointLimits('foot_L', false, { rx: [-0.75, 0.75], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
-    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.94], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-    foot_R: jointLimits('foot_R', false, { rx: [-0.75, 0.75], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
-  };
-}
-
-function makeMotionFit() {
-  const vs = VOXEL_SIZE;
-  return {
-    version: 1,
-    preset: 'humanoid',
-    contacts: [
-      { id: 'L', chain: ['leg_L_upper', 'leg_L_lower', 'foot_L'], at: [0, -4 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'R', chain: ['leg_R_upper', 'leg_R_lower', 'foot_R'], at: [0, -4 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-    ],
-    anchors: [
-      { id: 'hand_r', bone: 'arm_R_lower', at: [1 * vs, -24 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'hand_l', bone: 'arm_L_lower', at: [-1 * vs, -24 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'seat', bone: 'pelvis', at: [0, -4 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'back', bone: 'torso', at: [0, 18 * vs, -10 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
-      { id: 'back_high', bone: 'torso', at: [0, 28 * vs, -12 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
-      { id: 'muzzle', bone: 'head', at: [0, 0, 12 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'head_top', bone: 'head', at: [0, 9 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-    ],
-  };
-}
-
-export const MOTION_FIT = Object.freeze(makeMotionFit());
-
-function applyTrollMotion(n, t, clip) {
-  const a = String(clip || 'idle').toLowerCase();
-
-  // Large troll ears flop lazily as the hulking body sways
-  const earFlop = (a === 'run' || a === 'attack_charge') ? 0.20 * Math.sin(t * 6.4) : 0.06 * Math.sin(t * 2.2);
-  if (n.name === 'ear_L') n.rotation.z -= earFlop;
-  if (n.name === 'ear_R') n.rotation.z += earFlop;
-
-  if (a === 'roar' || a === 'special') {
-    const bellow = 0.5 + 0.5 * Math.sin(t * 4.4);
-    if (n.name === 'torso') n.rotation.x -= 0.16 * bellow;
-    if (n.name === 'head') n.rotation.x -= 0.26 * bellow;
-    if (n.name === 'jaw') n.rotation.x += 0.56 * bellow;
-    if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
-      n.rotation.x -= 0.62 * bellow;
-      n.rotation.z += (n.name === 'arm_R_upper' ? 0.28 : -0.28) * bellow;
-    }
-  } else if (a === 'attack' || a === 'attack_stomp' || a === 'attack_charge') {
-    const smash = Math.max(0, Math.sin(t * 5.6));
-    if (n.name === 'arm_R_upper') n.rotation.x -= 1.12 * smash;
-    if (n.name === 'arm_R_lower') n.rotation.x -= 0.36 * smash;
-    if (n.name === 'jaw') n.rotation.x += 0.34 * smash;
-  }
-}
-
-function buildTrollRig(id, ctx = {}) {
-  const look = resolveLook(ctx.look);
-  const isBrute = look.rank === 'brute';
-  const isMossback = look.form === 'mossback';
-  const isFrost = look.regional === 'frost_troll';
-  const isMossRegen = isBrute && isMossback;
-  const isCragHide = isBrute && isFrost;
-
-  const pal = makePalette();
-  const headProfile = makeHeadProfile();
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
-
-  const primaryHide = isFrost ? pal.hideFrost : pal.hideGreyGreen;
-
-  const trollSkin = (x, y, z, v = 0) => {
-    if (z >= 8 && Math.abs(x) <= 7 && y < 62) return pal.hideBelly(x, y, z);
-    // Scattered raised warty hide nodules
-    if (((x * 7 + y * 11 + z * 5) & 31) === 0) return pal.hideWart(x, y, z);
-    if (v < -0.38 || z <= -8) return pal.hideDark(x, y, z);
-    return primaryHide(x, y, z);
-  };
-
-  const headSkin = (x, y, z, v = 0) => {
-    if (((x * 5 + y * 7 + z * 3) & 23) === 0) return pal.hideWart(x, y, z);
-    if (v < -0.35) return pal.hideDark(x, y, z);
-    return primaryHide(x, y, z);
-  };
-
-  const jawHinge = [0, 68, 13];
-  const oralMeta = Object.freeze({
-    back: 14,
-    tip: 22,
-    lipY: 69,
-    throat: 0x3b1822,
-    palate: pal.oralPalateHex,
-    tongue: pal.oralTongueHex,
-    gum: pal.oralGumHex,
-    teeth: 0xe2d2a0,
-    baleen: false,
-  });
-
-  const limits = makeLimits();
-  const motionFit = makeMotionFit();
-
-  const r = rig(
-    id,
-    VOXEL_SIZE,
-    'biped',
-    { ...ctx, lodLevel },
-    {
-      lodStep: 2,
-      oral: oralMeta,
-      limits,
-      motionFit,
-      motionProfile: MOTION_PROFILE,
-      availableActions: AVAILABLE_ACTIONS,
-      solve: applyTrollMotion,
-    },
-  );
-
-  const semRig = {
-    bone(name, parent, pivot, dims, anchor, sculptFn) {
-      if (!sculptFn) return r.bone(name, parent, pivot);
-      const defaultMat = 'skin_living';
-      return r.bone(name, parent, pivot, dims, anchor, (g) => {
-        const origSet = g.set.bind(g);
-        g.set = (x, y, z, col, mat) => origSet(
-          x,
-          y,
-          z,
-          col,
-          typeof mat === 'string' && mat.length > 0 ? mat : defaultMat,
-        );
-        return sculptFn(g);
-      });
-    },
-  };
-  const part = sculptor({ bone: semRig.bone });
-  const partMat = (name, parent, pivot, lo, hi, draw) => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const point = (x, y, z, color, matKey = 'skin_living') => {
-        if (color != null && color !== 0) g.set(x - a, y - b, z - c, color, matKey);
-      };
-      const clear = (x, y, z) => {
-        g.clear(x - a, y - b, z - c);
-      };
-      const rod = (nodes, color) =>
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
-          { color, stepsPerSeg: 44 },
-        );
-      const loft = (profile, start, end, shade) => {
-        for (let z = start; z <= end; z += 1) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x += 1) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
-              const col = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (col != null && col !== 0) point(x, y, z, col, 'skin_living');
-            }
-          }
-        }
-      };
-      draw({ point, clear, rod, loft });
-    });
-  };
-
-  // 1. PELVIS ([0, 34, 0]) - Low-slung heavy hips, tattered marsh-beast hide loincloth & bone trophy
-  part('pelvis', 'root', [0, 34, 0], [-15, 22, -12], [15, 43, 13], ({ point, rod }) => {
-    rod([[0, 32, 0, 10.6], [0, 40, 0.5, 10.2]], trollSkin);
-    // Rotted bog-vine rope belt & tattered marsh hide loin-wrap
-    box(point, -12, 37, -9, 12, 40, 10, (x, y, z) => {
-      if (Math.abs(x) >= 11 && Math.abs(z) >= 8) return null;
-      if (y === 39) return pal.bogRope(x, y, z);
-      return pal.bogHide(x, y, z);
-    });
-    for (let x = -8; x <= 8; x += 1) {
-      const drop = 24 + ((Math.abs(x) * 3) % 5);
-      box(point, x, drop, 7, x, 37, 9, pal.bogHide);
-      box(point, x, drop + 1, -9, x, 37, -7, pal.bogHide);
-    }
-    // Cracked bone trophy tucked into left hip rope (L = -X)
-    rod([[-12, 39, 3, 1.4], [-14, 34, 5, 1.3]], pal.boneTrophy);
-  });
-
-  // 2. TORSO ([0, 41, 0]) - Pronounced Hunched Back, Pot-Belly, Warty Ridges & Damp Marsh Moss Mantle
-  part('torso', 'pelvis', [0, 41, 0], [-20, 39, -17], [20, 80, 16], ({ point, rod }) => {
-    // Forward-sloping hunched troll torso with heavy pot-belly & massive upper back hump
-    rod(
-      [
-        [0, 41, 1.0, 11.4],
-        [0, 50, 3.0, 13.8],
-        [0, 60, 2.5, 15.2],
-        [0, 69, -1.5, 14.0],
-        [0, 74, -4.5, 10.2],
-      ],
-      trollSkin,
-    );
-
-    // Broad hunched trapezius & warty spinal ridge bumps
-    rod([[-15, 67, 1, 6.2], [0, 75, -5, 8.2], [15, 67, 1, 6.2]], pal.hideDark);
-    for (let y = 48; y <= 76; y += 5) {
-      const zb = y > 62 ? -12 : -10;
-      box(point, -2, y, zb - 2, 2, y + 2, zb, pal.hideWart);
-    }
-
-    // Damp marsh-moss & lichen clumps carpeting the hunched upper back and shoulders
-    const mossDepth = isMossback ? 6 : 3;
-    box(point, -14, 64, -15, 14, 78, 1, (x, y, z) => {
-      if (y < 70 && z > -6) return null;
-      if (Math.hypot(x * 0.65, (y - 72) * 0.85, (z + 6) * 0.75) > 7.5 + mossDepth * 0.5) return null;
-      return ((x + y + z) & 3) === 0 ? pal.mossBright(x, y, z) : pal.marshMoss(x, y, z);
-    }, isMossRegen ? 'foliage' : 'skin_living');
-
-    if (isMossRegen) {
-      // Glowing emerald regeneration veins pulsing across hunched troll torso & moss crest
-      for (const [vx, vy, vz] of [[-5, 58, 12], [-2, 62, 13], [3, 60, 13], [0, 74, -11], [-8, 72, -8], [8, 72, -8]]) {
-        box(point, vx - 1, vy - 1, vz, vx + 1, vy + 1, vz + 1, 0x56f57a, 'emissive_rune');
-      }
-    } else if (isCragHide) {
-      // Encrusted crag basalt stone armor ridges & shoulder plates across hunched back
-      for (const s of [-1, 1]) {
-        box(point, s * 11, 66, -7, s * 18, 76, 5, (x, y, z) => ((x + y + z) & 1) ? 0x5c646c : 0x3f464d, 'stone');
-      }
-      for (let y = 50; y <= 76; y += 5) {
-        box(point, -3, y, -16, 3, y + 3, -11, 0x565e66, 'stone');
-      }
-    }
-  });
-
-  // 3. NECK ([0, 68, 7]) - Thick forward-jutting neck emerging low in front of shoulder hump
-  part('neck', 'torso', [0, 68, 7], [-9, 64, 0], [9, 75, 14], ({ rod }) => {
-    loftSocketPlug(headProfile, 7, -1, 0.08, 2);
-    rod([[0, 67, 5, 6.2], [0, 70, 8.5, 5.8], [0, 72, 11.0, 5.4]], trollSkin);
-  });
-
-  // 4. HEAD ([0, 71, 11]) - Low-Browed Troll Skull, Vaulted Palate, Sealed Throat, Hooked Nose & Semantic Amber Eyes
-  partMat('head', 'neck', [0, 71, 11], [-12, 64, 2], [12, 83, 27], ({ point, clear, rod, loft }) => {
-    loft(headProfile, 3, 21, (x, y, z, v) => {
-      if (z >= 15 && Math.abs(x) <= 2) {
-        const vaultY = Math.abs(x) === 0 ? 72 : (Math.abs(x) === 1 ? 71 : 69);
-        if (y < vaultY) return null;
-        if (y === vaultY) return Math.abs(x) === 2 ? pal.oralGumHex : pal.oralPalateHex;
-      }
-      return headSkin(x, y, z, v);
-    });
-
-    // Rear jaw-hinge cheek/throat backing so opening the mandible never exposes a gap
-    box(point, -5, 64, 10, 5, 71, 12, headSkin);
-    // Solid sealed back throat wall closing the open-jaw aperture (z = 13..14, y = 65..72)
-    box(point, -3, 65, 13, 3, 72, 14, oralMeta.throat);
-
-    // Prominent drooping hooked troll nose overhanging upper lip (z = 19..25)
-    rod(
-      [
-        [0, 75.0, 18.5, 2.2],
-        [0, 73.2, 23.0, 2.4],
-        [0, 70.0, 24.5, 1.9],
-      ],
-      (x, y, z) => (y < 71.5 ? pal.hideWart(x, y, z) : primaryHide(x, y, z)),
-    );
-
-    // Option B in-place recessed troll sockets: heavy overhanging brow shutter, dark backing & recessed fierce amber eyes
-    box(point, -7, 78, 15, 7, 79, 20, pal.hideDark);
-    for (const s of [-1, 1]) {
-      const x0 = Math.min(s * 3, s * 5);
-      const x1 = Math.max(s * 3, s * 5);
-      for (let x = x0; x <= x1; x += 1) {
-        for (let y = 73; y <= 77; y += 1) {
-          for (let z = 18; z <= 22; z += 1) clear(x, y, z);
-        }
-      }
-      // Solid dark orbital backing wall (z = 18)
-      box(point, x0, 73, 18, x1, 76, 18, pal.hideDark, 'eyelid_skin');
-      // Recessed amber cornea with round dark pupil (z = 19..21, y = 74..75)
-      box(point, x0, 74, 19, x1, 75, 21, pal.eyeAmber, 'eye_cornea');
-      point(s * 4, 74, 21, pal.pupilDark(s * 4, 74, 21), 'eye_cornea');
-      point(s * 4, 75, 21, pal.pupilDark(s * 4, 75, 21), 'eye_cornea');
-      // Lower eyelid rim (y = 73) & 2-voxel overhanging heavy brow shutter (y = 76..77, z = 19..22)
-      box(point, x0, 73, 19, x1, 73, 21, pal.hideDark, 'eyelid_skin');
-      box(point, x0, 76, 19, x1, 77, 22, pal.hideDark, 'eyelid_skin');
-    }
-
-    // Damp marsh-moss tufts sprouting on crown
-    box(point, -4, 79, 7, 4, 81, 14, (x, y, z) => ((x + z) % 2 === 0 ? pal.mossBright(x, y, z) : pal.marshMoss(x, y, z)));
-  });
-
-  // 5. LARGE DROOPING POINTED TROLL EARS (ear_L at -X, ear_R at +X)
-  for (const side of ['L', 'R']) {
-    const s = side === 'L' ? -1 : 1;
-    part(`ear_${side}`, 'head', [s * 7, 75, 11], [s * 7 - 10, 68, 5], [s * 7 + 10, 79, 15], ({ rod }) => {
-      rod(
-        [
-          [s * 7.0, 75.0, 11.0, 2.4],
-          [s * 11.5, 74.0, 9.5, 2.0],
-          [s * 15.5, 71.5, 7.5, 1.2],
-        ],
-        primaryHide,
-      );
-    });
-  }
-
-  // 6. HEAVY UNDERBITE LOWER JAW, CONTOURED TONGUE TROUGH & UPTURNED YELLOWED TUSKS (jaw)
-  part('jaw', 'head', jawHinge, [-10, 62, 13], [10, 76, 25], ({ point, rod }) => {
-    // Solid jutting warty lower mandible with carved tongue trough & gum ridge
-    box(point, -5, 64, 13, 5, 69, 22, (x, y, z) => {
-      const t = (z - 13) / 9;
-      const rx = 5.0 - t * 1.1;
-      if (Math.abs(x) > rx) return null;
-      if (z >= 15 && z <= 21 && Math.abs(x) <= 2) {
-        const topY = Math.abs(x) === 2 ? 69 : (Math.abs(x) === 0 ? 67 : 66);
-        if (y > topY) return null;
-        if (y === topY) return Math.abs(x) === 2 ? pal.oralGumHex : pal.oralTongueHex;
-      }
-      if (y === 69 && Math.abs(x) <= 1) return null;
-      return pal.hideDark(x, y, z);
-    });
-    box(point, -4, 65, 22, 4, 68, 24, pal.hideWart);
-
-    // Pair of thick yellowed upturned lower troll tusks flaring upward (L = -X, R = +X)
-    const tipY = isBrute ? 74.8 : 73.2;
-    for (const s of [-1, 1]) {
-      rod(
-        [
-          [s * 4.5, 67.5, 19.5, 1.8],
-          [s * 6.5, 70.5, 21.5, 1.5],
-          [s * 7.2, tipY, 21.0, 1.0],
-        ],
-        pal.tuskYellow,
-      );
-    }
-  });
-
-  // 7. EXTRA-LONG APE-LIKE CLAWED TROLL ARMS REACHING KNEE LEVEL (L = -X, R = +X)
-  for (const side of ['L', 'R']) {
-    const s = side === 'L' ? -1 : 1;
-
-    part(`arm_${side}_upper`, 'torso', [s * 17, 65, 3], [s * 17 - 7, 38, -6], [s * 17 + 7, 72, 10], ({ point, rod }) => {
-      rod(
-        [
-          [s * 16.5, 66.0, 3.0, 5.4],
-          [s * 18.8, 53.0, 3.5, 4.5],
-          [s * 19.8, 40.5, 4.0, 4.0],
-        ],
-        trollSkin,
-      );
-      // Mossy shoulder patch
-      box(point, s * 17 - 3, 66, 0, s * 17 + 3, 70, 5, pal.marshMoss);
-    });
-
-    // Long heavy forearm descending to knee height (y = 14..22), well clear of y = 0
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 20, 40, 4], [s * 20 - 7, 13, -4], [s * 20 + 7, 43, 14], ({ point, rod }) => {
-      rod(
-        [
-          [s * 20.0, 40.5, 4.0, 4.1],
-          [s * 20.5, 29.0, 5.5, 4.4],
-          [s * 20.4, 20.5, 6.8, 4.2],
-        ],
-        trollSkin,
-      );
-      // Thick gnarled troll hand (open grip ready for hand.L / hand.R sockets)
-      box(point, s * 20 - 4, 17, 4, s * 20 + 4, 22, 10, pal.hideDark);
-      // Three thick curved blackened claws
-      for (const dx of [-2.5, 0, 2.5]) {
-        rod([[s * 20 + dx, 18, 9, 1.1], [s * 20 + dx, 14.5, 11.5, 0.8]], pal.clawHorn);
-      }
-    });
-  }
-
-  // 8. SQUAT BOWED MUSCULAR LEGS & BROAD FLAT THREE-TOED FEET (L = -X, R = +X, flush at y = 0)
-  for (const side of ['L', 'R']) {
-    const s = side === 'L' ? -1 : 1;
-
-    part(`leg_${side}_upper`, 'pelvis', [s * 9, 33, 0], [s * 9 - 6, 14, -7], [s * 9 + 6, 37, 8], ({ rod }) => {
-      rod(
-        [
-          [s * 9.0, 34.0, 0.0, 5.4],
-          [s * 10.2, 25.0, 1.0, 4.8],
-          [s * 9.8, 16.5, 0.5, 4.2],
-        ],
-        trollSkin,
-      );
-    });
-
-    // Even-Y shin pivot at y = 16 overlapping the articulated ankle at y = 3..5
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 10, 16, 0], [s * 10 - 6, 3, -7], [s * 10 + 6, 18, 8], ({ rod }) => {
-      rod([[s * 9.8, 16.5, 0.5, 4.1], [s * 9.8, 4.2, 0.8, 3.8]], trollSkin);
-    });
-
-    // Articulated broad flat three-toed foot (`foot_L` / `foot_R`), pivot at y = 4, flat sole at y = 0..4
-    part(`foot_${side}`, `leg_${side}_lower`, [s * 10, 4, 0], [s * 10 - 6, 0, -6], [s * 10 + 6, 6, 12], ({ point, rod }) => {
-      rod([[s * 9.8, 5.2, 0.8, 3.6], [s * 9.8, 2.2, 1.0, 3.8]], trollSkin);
-      // Broad flat thick troll sole flush at y = 0..4
-      box(point, s * 10 - 5, 0, -5, s * 10 + 5, 4, 7, (x, y, z) => (y === 0 ? pal.hideDark(x, y, z) : primaryHide(x, y, z)));
-      // Three thick clawed troll toes extending forward at y = 0..2
-      box(point, s * 10 - 5, 0, 7, s * 10 - 3, 2, 10, pal.clawHorn);
-      box(point, s * 10 - 1, 0, 7, s * 10 + 1, 2, 11, pal.clawHorn);
-      box(point, s * 10 + 3, 0, 7, s * 10 + 5, 2, 10, pal.clawHorn);
-    });
-  }
-
-  const handle = r.complete();
-
-  // Analytic world-Y foot grounder & stabilized hulking troll locomotion (mirrors fam_troll_elite.js)
-  const _footBones = ['foot_L', 'foot_R', 'leg_L_lower', 'leg_R_lower'];
-  const _mulMat4 = (a, b) => {
-    const o = new Float64Array(16);
-    for (let c = 0; c < 4; c += 1) {
-      const c4 = c * 4;
-      const b0 = b[c4], b1 = b[c4 + 1], b2 = b[c4 + 2], b3 = b[c4 + 3];
-      o[c4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
-      o[c4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
-      o[c4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
-      o[c4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
-    }
-    return o;
-  };
-  const _localMat = (n) => {
-    const rx = n.rotation?.x || 0, ry = n.rotation?.y || 0, rz = n.rotation?.z || 0;
-    const cx = Math.cos(rx), sx = Math.sin(rx);
-    const cy = Math.cos(ry), sy = Math.sin(ry);
-    const cz = Math.cos(rz), sz = Math.sin(rz);
-    const m = new Float64Array(16);
-    m[0] = cy * cz;
-    m[1] = sx * sy * cz + cx * sz;
-    m[2] = -cx * sy * cz + sx * sz;
-    m[4] = -cy * sz;
-    m[5] = -sx * sy * sz + cx * cz;
-    m[6] = cx * sy * sz + sx * cz;
-    m[8] = sy;
-    m[9] = -sx * cy;
-    m[10] = cx * cy;
-    m[12] = n.position?.x || 0;
-    m[13] = n.position?.y || 0;
-    m[14] = n.position?.z || 0;
-    m[15] = 1;
-    return m;
-  };
-  const _footCornerPts = new Map();
-  for (const name of _footBones) {
-    const jn = handle.joints?.[name];
-    if (!jn?.buffers) continue;
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-    for (const buf of jn.buffers) {
-      const p = buf?.positions;
-      if (!p) continue;
-      for (let i = 0; i < p.length; i += 3) {
-        if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i];
-        if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1];
-        if (p[i + 2] < z0) z0 = p[i + 2]; if (p[i + 2] > z1) z1 = p[i + 2];
-      }
-    }
-    if (Number.isFinite(y0)) {
-      _footCornerPts.set(name, [
-        [x0, y0, z0], [x1, y0, z0], [x0, y0, z1], [x1, y0, z1],
-        [(x0 + x1) * 0.5, y0, (z0 + z1) * 0.5],
-      ]);
-    }
-  }
-  const _lowestFootY = () => {
-    const j = handle.joints;
-    const world = new Map();
-    const idMat = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    const getW = (name) => {
-      if (!name || !j[name]) return idMat;
-      if (world.has(name)) return world.get(name);
-      const n = j[name];
-      const m = _mulMat4(n.parentId ? getW(n.parentId) : idMat, _localMat(n));
-      world.set(name, m);
-      return m;
-    };
-    let minY = Infinity;
-    for (const [name, pts] of _footCornerPts.entries()) {
-      const m = getW(name);
-      for (const pt of pts) {
-        const wy = m[1] * pt[0] + m[5] * pt[1] + m[9] * pt[2] + m[13];
-        if (wy < minY) minY = wy;
-      }
-    }
-    return Number.isFinite(minY) ? minY : 0;
-  };
-  const _groundPelvis = (exact = true) => {
-    const p = handle.joints?.pelvis;
-    if (!p?.position) return;
-    const minY = _lowestFootY();
-    if (exact || minY < 0) p.position.y -= minY;
-  };
-  const _smoothPos = (v) => (v > 0 ? v * v * (3 - 2 * v) : 0);
-  const _resetJoints = () => {
-    for (const jn of Object.values(handle.joints)) {
-      if (!jn?.pivotLocal) continue;
-      jn.position.x = jn.pivotLocal.x;
-      jn.position.y = jn.pivotLocal.y;
-      jn.position.z = jn.pivotLocal.z;
-      jn.rotation.x = 0;
-      jn.rotation.y = 0;
-      jn.rotation.z = 0;
-    }
-  };
-
-  const _origAnimate = handle.animate.bind(handle);
-  handle.animate = function stabilizedTrollBaseAnimate(t, clip = 'idle', params = {}) {
-    const j = handle.joints;
-    const key = typeof clip === 'string' ? clip : 'idle';
-    if (key === 'walk' || key === 'run' || key === 'backstep' || key === 'prowl' || key === 'attack_charge') {
-      _resetJoints();
-      const isRun = key === 'run' || key === 'attack_charge';
-      const isBack = key === 'backstep';
-      const isProwl = key === 'prowl';
-      const dur = isRun ? 0.85 : isBack ? 0.90 : isProwl ? 1.45 : 1.18;
-      const dir = isBack ? -1 : 1;
-      const ph = ((t * 2 * Math.PI) / dur) * dir;
-      const sL = Math.sin(ph);
-      const sR = Math.sin(ph + Math.PI);
-      const hipAmp = isRun ? 0.44 : isBack ? 0.28 : isProwl ? 0.26 : 0.34;
-      const kneeAmp = isRun ? 0.52 : isBack ? 0.32 : isProwl ? 0.36 : 0.40;
-      const armAmp = isRun ? 0.40 : isBack ? 0.22 : 0.28;
-
-      const lu = j.leg_L_upper, ll = j.leg_L_lower, lf = j.foot_L;
-      const ru = j.leg_R_upper, rl = j.leg_R_lower, rf = j.foot_R;
-      const pRx = (isRun ? 0.06 : isProwl ? 0.08 : isBack ? -0.04 : 0.03) + 0.02 * Math.sin(ph * 2);
-      if (j.pelvis) {
-        j.pelvis.rotation.x = pRx;
-        j.pelvis.rotation.y = (isRun ? 0.07 : 0.05) * sL;
-        j.pelvis.rotation.z = (isRun ? 0.03 : 0.02) * Math.cos(ph);
-      }
-      if (lu) lu.rotation.x = -hipAmp * sL;
-      if (ru) ru.rotation.x = -hipAmp * sR;
-      if (ll) ll.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + 0.55)));
-      if (rl) rl.rotation.x = Math.max(0, kneeAmp * _smoothPos(Math.sin(ph + Math.PI + 0.55)));
-      if (lf && lu && ll) lf.rotation.x = -(pRx + lu.rotation.x + ll.rotation.x);
-      if (rf && ru && rl) rf.rotation.x = -(pRx + ru.rotation.x + rl.rotation.x);
-
-      if (j.torso) {
-        j.torso.rotation.x = (isRun ? 0.14 : isProwl ? 0.16 : isBack ? -0.03 : 0.06) + 0.02 * Math.cos(ph * 2);
-        j.torso.rotation.y = -(isRun ? 0.10 : 0.07) * sL;
-      }
-      if (j.neck) j.neck.rotation.x = isRun ? -0.08 : -0.03;
-      if (j.head) {
-        j.head.rotation.x = (isRun ? -0.06 : -0.02) + 0.03 * Math.sin(ph * 2);
-        j.head.rotation.y = 0.03 * sL;
-      }
-      if (j.ear_L) j.ear_L.rotation.z = -0.14 * Math.sin(ph * 2);
-      if (j.ear_R) j.ear_R.rotation.z = 0.14 * Math.sin(ph * 2);
-      if (j.arm_L_upper) {
-        j.arm_L_upper.rotation.x = armAmp * sL;
-        j.arm_L_upper.rotation.z = -0.08;
-      }
-      if (j.arm_R_upper) {
-        j.arm_R_upper.rotation.x = armAmp * sR;
-        j.arm_R_upper.rotation.z = 0.08;
-      }
-      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sL);
-      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.22 - 0.18 * _smoothPos(-sR);
-
-      _groundPelvis(true);
-      return true;
-    }
-
-    if (key === 'attack' || key === 'attack_stomp' || key === 'attack_bite') {
-      _resetJoints();
-      const dur = 1.38;
-      const u = (((t % dur) + dur) % dur) / dur;
-      const windup = u < 0.52 ? Math.sin((u / 0.52) * Math.PI) : 0;
-      const strike = u >= 0.42 && u <= 0.92 ? Math.sin(((u - 0.42) / 0.50) * Math.PI) : 0;
-      const env = strike * strike * (3 - 2 * strike);
-      const wEnv = windup * windup * (3 - 2 * windup);
-      const pRx = -0.10 * wEnv + 0.14 * env;
-      if (j.pelvis) {
-        j.pelvis.rotation.x = pRx;
-        j.pelvis.rotation.y = 0.14 * wEnv - 0.16 * env;
-      }
-      if (j.torso) {
-        j.torso.rotation.x = -0.14 * wEnv + 0.18 * env;
-        j.torso.rotation.y = 0.14 * wEnv - 0.15 * env;
-      }
-      if (j.neck) j.neck.rotation.x = -0.22 * wEnv + 0.20 * env;
-      if (j.head) j.head.rotation.x = -0.22 * wEnv + 0.24 * env;
-      if (j.jaw) j.jaw.rotation.x = 0.04 + 0.48 * wEnv + 0.10 * env;
-      if (j.arm_R_upper) {
-        j.arm_R_upper.rotation.x = -1.26 * wEnv + 0.54 * env - 0.12;
-        j.arm_R_upper.rotation.z = 0.20 * wEnv + 0.08;
-      }
-      if (j.arm_R_lower) j.arm_R_lower.rotation.x = -0.40 * wEnv - 0.18 * env - 0.10;
-      if (j.arm_L_upper) {
-        j.arm_L_upper.rotation.x = -1.16 * wEnv + 0.46 * env - 0.12;
-        j.arm_L_upper.rotation.z = -0.20 * wEnv - 0.08;
-      }
-      if (j.arm_L_lower) j.arm_L_lower.rotation.x = -0.38 * wEnv - 0.18 * env - 0.10;
-      const knee = 0.08 + 0.30 * env;
-      if (j.leg_L_upper) j.leg_L_upper.rotation.x = 0.08 * wEnv - 0.24 * env;
-      if (j.leg_L_lower) j.leg_L_lower.rotation.x = knee;
-      if (j.foot_L && j.leg_L_upper) j.foot_L.rotation.x = -(pRx + j.leg_L_upper.rotation.x + knee);
-      if (j.leg_R_upper) j.leg_R_upper.rotation.x = 0.06 * wEnv - 0.20 * env;
-      if (j.leg_R_lower) j.leg_R_lower.rotation.x = knee * 0.90;
-      if (j.foot_R && j.leg_R_upper) j.foot_R.rotation.x = -(pRx + j.leg_R_upper.rotation.x + knee * 0.90);
-      _groundPelvis(true);
-      if (j.pelvis?.position && j.pelvis?.pivotLocal) {
-        j.pelvis.position.z = j.pelvis.pivotLocal.z - 0.04 * wEnv + 0.12 * env;
-      }
-      return true;
-    }
-
-    const res = _origAnimate(t, clip, params);
-    if (j.leg_L_lower && j.leg_L_lower.rotation.x < 0) j.leg_L_lower.rotation.x = 0;
-    if (j.leg_R_lower && j.leg_R_lower.rotation.x < 0) j.leg_R_lower.rotation.x = 0;
-    if (key !== 'idle') {
-      _groundPelvis(false);
-    }
-    return res;
-  };
-
-  return handle;
-}
-
-/* ==========================================================================
- * FROZEN ASSET ENTRY DESCRIPTOR, SOCKETS AND EXPORTS
- * ========================================================================== */
+export const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.026, -0.52, 0.13]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.026, -0.52, 0.13]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.728, -0.286]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.26, 0.026]) }),
+]);
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.675, y: 0, z: -0.425 }),
-  max: Object.freeze({ x: 0.675, y: 2.075, z: 0.675 }),
+  min: Object.freeze({ x: -0.676, y: 0, z: -0.442 }),
+  max: Object.freeze({ x: 0.676, y: 2.08, z: 0.676 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -1035,174 +278,503 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-function makeSocket(socketId, parentBoneId, x, y, z) {
-  return Object.freeze({
-    socketId,
-    parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    inheritScale: false,
-  });
+const TROLL_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', true, { rx: [-0.26, 0.30], ry: [-0.26, 0.26], rz: [-0.18, 0.18], bend: 0.38 }),
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.32, 0.32], rz: [-0.20, 0.20], bend: 0.44 }),
+  neck: jointLimits('neck', false, { rx: [-0.30, 0.38], ry: [-0.42, 0.42], rz: [-0.20, 0.20], bend: 0.50 }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.42], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.56 }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.26, 0.26], ry: [-0.28, 0.28], rz: [-0.36, 0.36], bend: 0.44 }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.26, 0.26], ry: [-0.28, 0.28], rz: [-0.36, 0.36], bend: 0.44 }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.90], ry: [-0.42, 0.42], rz: [-0.56, 0.30], bend: 1.50 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.90], ry: [-0.42, 0.42], rz: [-0.30, 0.56], bend: 1.50 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.32, 0.04], ry: [-0.28, 0.28], rz: [-0.20, 0.20], bend: 1.38 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.32, 0.04], ry: [-0.28, 0.28], rz: [-0.20, 0.20], bend: 1.38 }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.76, 0.68], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.86 }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.76, 0.68], ry: [-0.20, 0.20], rz: [-0.18, 0.18], bend: 0.86 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.94 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.90], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.94 }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.48 }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.42, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.48 }),
+});
+
+const TONES = Object.freeze({
+  marshLit: makeTone('plaster', 0x72876b, 0.012),
+  marshMain: makeTone('plaster', 0x566a50, 0.012),
+  marshShade: makeTone('plaster', 0x3b4a37, 0.010),
+  frostLit: makeTone('plaster', 0x8aa0a6, 0.012),
+  frostMain: makeTone('plaster', 0x697f85, 0.012),
+  frostShade: makeTone('plaster', 0x48585d, 0.010),
+  bellyLit: makeTone('plaster', 0x90a382, 0.012),
+  bellyFrost: makeTone('plaster', 0xa2b8bc, 0.012),
+  mossLit: makeTone('fur', 0x79be4c, 0.016),
+  mossMain: makeTone('fur', 0x4e9134, 0.016),
+  mossShade: makeTone('fur', 0x2f5e24, 0.014),
+  frostMossLit: makeTone('fur', 0xa2dbd0, 0.016),
+  frostMossMain: makeTone('fur', 0x68a397, 0.016),
+  bogHideLit: makeTone('fur', 0x6a5038, 0.014),
+  bogHideMain: makeTone('fur', 0x4b3826, 0.014),
+  bogRope: makeTone('timber', 0x96825c, 0.014),
+  tuskIvory: makeTone('ashlar', 0xefe0b6, 0.010),
+  tuskBase: makeTone('ashlar', 0xbca97d, 0.012),
+  clawDark: makeTone('ashlar', 0x332f28, 0.010),
+  clubLit: makeTone('timber', 0x7e5332, 0.014),
+  clubMain: makeTone('timber', 0x5f3e24, 0.014),
+  clubShade: makeTone('timber', 0x3d2616, 0.012),
+  ironBand: makeTone('metal', 0x5e666f, 0.012),
+  ironEdge: makeTone('metal', 0x949da6, 0.012),
+  soleDark: makeTone('plaster', 0x263024, 0.010),
+  mouthDark: makeTone('plaster', 0x291318, 0.010),
+});
+
+function resolveLook(rawLook) {
+  if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  return {
+    familyId: rawLook.familyId ?? 'troll',
+    rank: rawLook.rank === 'brute' ? 'brute' : 'common',
+    specialty: null,
+    form: rawLook.form === 'mossback' ? 'mossback' : 'base',
+    regional: rawLook.regional === 'frost_troll' ? 'frost_troll' : null,
+  };
 }
 
-// Strict L = -X, R = +X socket conventions
-const SOCKETS = Object.freeze([
-  makeSocket('hand.R', 'arm_R_lower', 0.025, -0.600, 0.100),
-  makeSocket('hand.L', 'arm_L_lower', -0.025, -0.600, 0.100),
-  makeSocket('back.high', 'torso', 0, 0.700, -0.300),
-  makeSocket('head', 'head', 0, 0.225, 0.050),
-]);
+function makeTrollShaders(isFrost) {
+  const hide = makeSegmentedShader({
+    lit: isFrost ? TONES.frostLit : TONES.marshLit,
+    main: isFrost ? TONES.frostMain : TONES.marshMain,
+    shade: isFrost ? TONES.frostShade : TONES.marshShade,
+    litThreshold: 0.34,
+    shadeThreshold: -0.26,
+    mat: 'skin_living',
+  });
+  const belly = makeSegmentedShader({
+    lit: isFrost ? TONES.bellyFrost : TONES.bellyLit,
+    main: isFrost ? TONES.frostLit : TONES.marshLit,
+    shade: isFrost ? TONES.frostShade : TONES.marshShade,
+    litThreshold: 0.25,
+    shadeThreshold: -0.30,
+    mat: 'skin_living',
+  });
+  const moss = makeSegmentedShader({
+    lit: isFrost ? TONES.frostMossLit : TONES.mossLit,
+    main: isFrost ? TONES.frostMossMain : TONES.mossMain,
+    shade: TONES.mossShade,
+    litThreshold: 0.26,
+    shadeThreshold: -0.28,
+    mat: 'foliage',
+  });
+  const bogHide = makeSegmentedShader({
+    lit: TONES.bogHideLit,
+    main: TONES.bogHideMain,
+    shade: TONES.bogHideMain,
+    litThreshold: 0.30,
+    shadeThreshold: -0.25,
+    mat: 'fur',
+  });
+  const club = makeSegmentedShader({
+    lit: TONES.clubLit,
+    main: TONES.clubMain,
+    shade: TONES.clubShade,
+    litThreshold: 0.30,
+    shadeThreshold: -0.25,
+    mat: 'timber',
+  });
+  const iron = makeSegmentedShader({
+    lit: TONES.ironEdge,
+    main: TONES.ironBand,
+    shade: TONES.ironBand,
+    litThreshold: 0.30,
+    shadeThreshold: -0.25,
+    mat: 'forged_metal',
+  });
+  return { hide, belly, moss, bogHide, club, iron };
+}
 
-function _w7b_orig_buildVisual(ctx = {}) {
-  const handle = buildTrollRig(ASSET_ID, ctx);
-  if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
-    const rawDispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(rawDispose);
-    handle.dispose = () => {
-      cancel?.();
-      rawDispose();
-    };
+function animateTrollBase(handle, t, clip, actionT) {
+  const earL = handle.joints.ear_L;
+  const earR = handle.joints.ear_R;
+  const torso = handle.joints.torso;
+  const armR = handle.joints.arm_R_upper;
+  const armL = handle.joints.arm_L_upper;
+  const foreR = handle.joints.arm_R_lower;
+  const foreL = handle.joints.arm_L_lower;
+
+  const earFlop = (clip === 'run' || clip === 'attack_charge')
+    ? 0.18 * Math.sin(t * 6.4)
+    : 0.06 * Math.sin(t * 2.2);
+  if (earL) earL.rotation.z = -earFlop;
+  if (earR) earR.rotation.z = earFlop;
+
+  if (clip === 'attack' || clip === 'attack_stomp' || clip === 'attack_bite') {
+    const smash = Math.sin(actionT * 5.2);
+    if (torso) torso.rotation.x = 0.14 * Math.max(0, smash);
+    if (armR) armR.rotation.x = -1.08 + 0.62 * smash;
+    if (foreR) foreR.rotation.x = -0.36;
+  } else if (clip === 'roar' || clip === 'special') {
+    const bellow = 0.5 + 0.5 * Math.sin(actionT * 4.4);
+    if (armL) armL.rotation.x = -0.78 * bellow;
+    if (armR) armR.rotation.x = -0.86 * bellow;
+  } else if (clip === 'idle' || clip === 'guard') {
+    if (foreL) foreL.rotation.x = -0.18;
+    if (foreR) foreR.rotation.x = -0.22;
   }
+}
+
+export function buildVisual(ctx = {}) {
+  const look = resolveLook(ctx.look);
+  const isBrute = look.rank === 'brute';
+  const isMossback = look.form === 'mossback';
+  const isFrost = look.regional === 'frost_troll';
+  const sh = makeTrollShaders(isFrost);
+
+  const headLoZEven = evenLo(HEAD_LO[2]);
+  const zCornea = (EYE_SPEC.zCornea - headLoZEven) % 2 === 1 ? EYE_SPEC.zCornea : EYE_SPEC.zCornea + 1;
+
+  const handle = buildHostileBipedRig({
+    id: ASSET_ID,
+    voxelSizeMeters: VS,
+    archetype: 'biped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: TROLL_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    socketSpecs: SOCKET_SPECS,
+    extraAnimate: animateTrollBase,
+    sculpt(part) {
+      // 1. PELVIS: low-slung heavy hips, tattered bog-hide loincloth & bone hip trophy
+      part('pelvis', 'root', [0, 32, 0], [-15, 20, -11], [15, 42, 12], 'skin_living', (h) => {
+        h.superEllipsoid(0, 33.2, 0.2, 10.6, 6.2, 7.6, 2.2, sh.hide, 'skin_living');
+        // Bog-vine rope belt & tattered loin-wrap
+        h.superEllipsoid(0, 36.2, 0.4, 11.4, 2.2, 8.2, 2.4, (x, y, z, nx, ny, nz) => (
+          y >= 37 ? { color: TONES.bogRope(x, y, z), mat: 'fur' } : sh.bogHide(x, y, z, nx, ny, nz)
+        ), 'fur');
+        // Tapered tattered front & rear loin flaps
+        for (let y = 23; y <= 35; y += 1) {
+          const halfW = 6.6 - Math.max(0, 29 - y) * 0.45;
+          for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
+            if (Math.abs(x) > halfW) continue;
+            if (y === 23 && Math.abs(x) % 3 === 0) continue;
+            h.point(x, y, 7.8, sh.bogHide, 'fur');
+            h.point(x, y, 6.8, sh.bogHide, 'fur');
+            h.point(x, y + 1, -7.8, sh.bogHide, 'fur');
+            h.point(x, y + 1, -6.8, sh.bogHide, 'fur');
+          }
+        }
+        // Cracked bone hip trophy (-X)
+        h.sculptChain(
+          [
+            { x: -11.4, y: 36.0, z: 2.0, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.1 },
+            { x: -13.0, y: isBrute ? 29.0 : 31.0, z: 3.4, rx: 1.15, ry: 1.2, rz: 1.15, p: 2.05 },
+          ],
+          TONES.tuskIvory,
+          'ashlar',
+        );
+      });
+
+      // 2. TORSO: hunched pot-bellied troll torso, broad trapezius hump, warty spine ridges & moss mantle
+      part('torso', 'pelvis', [0, 39, 0], [-18, 36, -15], [18, 80, 15], 'skin_living', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 39.5, z: 0.6, rx: 9.6, ry: 5.2, rz: 7.2, p: 2.2 },
+            { x: 0, y: 49.0, z: 2.8, rx: 12.2, ry: 7.4, rz: 9.2, p: 2.15 },
+            { x: 0, y: 59.0, z: 2.2, rx: 13.8, ry: 8.2, rz: 9.4, p: 2.2 },
+            { x: 0, y: 67.5, z: -2.0, rx: 13.4, ry: 6.4, rz: 8.4, p: 2.2 },
+            { x: 0, y: 72.5, z: -4.2, rx: 9.8, ry: 4.8, rz: 6.4, p: 2.15 },
+          ],
+          (x, y, z, nx, ny, nz) => {
+            if (z >= 6 && Math.abs(x) <= 6.5 && y <= 58) return sh.belly(x, y, z, nx, ny, nz);
+            return sh.hide(x, y, z, nx, ny, nz);
+          },
+          'skin_living',
+        );
+        // Sculpted warty spinal ridge nodules embedded into hunched back (zero noise speckle)
+        for (const [ry, rz, rad] of [[48, -5.8, 2.6], [56, -6.5, 2.8], [64, -7.2, 2.8]]) {
+          h.ellipsoid(0, ry, rz, rad, rad, rad * 1.1, isFrost ? TONES.frostShade : TONES.marshShade, 'skin_living');
+        }
+
+        // Dense marsh-moss & lichen mantle carpeting hunched shoulders (`mossback` vs visible patches on `base`)
+        if (isMossback) {
+          h.superEllipsoid(0, 72.4, -4.6, 12.6, 5.4, 7.8, 2.15, sh.moss, 'foliage');
+          for (const [mx, my, mz, rx] of [[-9.5, 69.5, -2.5, 4.8], [9.5, 69.5, -2.5, 4.8], [0, 75.5, -5, 5.0], [-5, 67, -8.2, 4.0], [5, 67, -8.2, 4.0]]) {
+            h.ellipsoid(mx, my, mz, rx, 3.6, 4.0, sh.moss, 'foliage');
+          }
+        } else {
+          h.superEllipsoid(-5.8, 71.2, -3.6, 6.0, 3.0, 5.0, 2.15, sh.moss, 'foliage');
+          h.superEllipsoid(5.8, 70.6, -4.2, 5.4, 2.8, 4.6, 2.15, sh.moss, 'foliage');
+        }
+      });
+
+      // 3. NECK: thick forward-jutting bull-neck emerging low in front of shoulder hump
+      part('neck', 'torso', [0, 64, 5], [-8, 59, -3], [8, 71, 13], 'skin_living', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 63.0, z: 3.0, rx: 6.2, ry: 4.4, rz: 5.4, p: 2.2 },
+            { x: 0, y: 66.0, z: 6.8, rx: 5.6, ry: 4.2, rz: 5.0, p: 2.2 },
+            { x: 0, y: 68.5, z: 10.0, rx: 5.2, ry: 4.0, rz: 4.8, p: 2.15 },
+          ],
+          sh.hide,
+          'skin_living',
+        );
+      });
+
+      // 4. HEAD: prognathous cranium, hooked nose, solid underbite tusks & Style A eyes (NO jaw bone)
+      part('head', 'neck', HEAD_PIVOT, HEAD_LO, HEAD_HI, 'skin_living', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 69.2, z: 6.0, rx: 5.4, ry: 5.2, rz: 4.8, p: 2.15 },
+            { x: 0, y: 69.8, z: 11.4, rx: 7.2, ry: 6.2, rz: 5.4, p: 2.2 },
+            { x: 0, y: 68.8, z: 14.8, rx: 6.8, ry: 5.4, rz: 4.0, p: 2.25 },
+          ],
+          sh.hide,
+          'skin_living',
+        );
+        // Solid jutting underbite lower jaw & chin integrated into head
+        h.sculptChain(
+          [
+            { x: 0, y: 63.4, z: 11.2, rx: 5.8, ry: 3.0, rz: 4.0, p: 2.25 },
+            { x: 0, y: 62.6, z: 16.0, rx: 5.2, ry: 2.6, rz: 3.6, p: 2.3 },
+            { x: 0, y: 62.6, z: 19.4, rx: 4.4, ry: 2.3, rz: 2.4, p: 2.35 },
+          ],
+          sh.hide,
+          'skin_living',
+        );
+        // Dark snarling mouth slit recess
+        h.box(-3, 65, 18, 3, 65, 20, TONES.mouthDark, 'skin_living');
+
+        // Pair of upturned ivory lower troll tusks flaring upward
+        const tuskTipY = isBrute ? 71.2 : 69.0;
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 4.2, y: 64.0, z: 17.6, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.1 },
+              { x: s * 5.8, y: 66.8, z: 19.8, rx: 1.25, ry: 1.3, rz: 1.25, p: 2.1 },
+              { x: s * 6.5, y: tuskTipY, z: 19.4, rx: 0.9, ry: 1.0, rz: 0.9, p: 2.05 },
+            ],
+            (_x, y) => (y <= 65 ? TONES.tuskBase : TONES.tuskIvory),
+            'ashlar',
+          );
+        }
+
+        // Drooping hooked bulbous troll nose overhanging center upper lip
+        h.sculptChain(
+          [
+            { x: 0, y: 69.5, z: 17.8, rx: 1.9, ry: 1.8, rz: 1.8, p: 2.15 },
+            { x: 0, y: 67.6, z: 21.0, rx: 2.1, ry: 2.0, rz: 2.0, p: 2.15 },
+            { x: 0, y: 65.2, z: 22.0, rx: 1.7, ry: 1.7, rz: 1.7, p: 2.1 },
+          ],
+          sh.hide,
+          'skin_living',
+        );
+
+        // Heavy overhanging supraorbital brow sitting strictly above eye lids (y >= 72)
+        h.superEllipsoid(0, 73.2, 14.5, 6.2, 1.8, 3.0, 2.3, isFrost ? TONES.frostShade : TONES.marshShade, 'skin_living');
+
+        // Crown moss tuft on mossback
+        if (isMossback) {
+          h.superEllipsoid(0, 76.2, 10.6, 5.0, 2.0, 4.0, 2.15, sh.moss, 'foliage');
+        }
+
+        // Style A recessed eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        h.placeForwardEyePair({
+          xStartAbs: EYE_SPEC.xStartAbs,
+          yEven: EYE_SPEC.yEven,
+          zCornea,
+          widthX: EYE_SPEC.widthX,
+          heightY: EYE_SPEC.heightY,
+          depthZ: EYE_SPEC.depthZ,
+          eyeStyle: 'cornea',
+          irisHex: PAL.irisHex,
+          pupilHex: PAL.pupilHex,
+          glintHex: PAL.glintHex,
+          lidHex: PAL.lidHex,
+          browHex: PAL.browHex,
+        });
+        // Clear symmetric LOD1 sightline corridors directly ahead of eye sockets (keep brow row yEven+2 intact)
+        h.clearBox(-5, EYE_SPEC.yEven, zCornea + 1, -4, EYE_SPEC.yEven + 1, zCornea + 2);
+        h.clearBox(4, EYE_SPEC.yEven, zCornea + 1, 5, EYE_SPEC.yEven + 1, zCornea + 2);
+        // Seal outer orbital cheek walls so LOD1 eyes emit strictly forward (+Z) normals
+        h.box(-6, EYE_SPEC.yEven, zCornea - 1, -6, EYE_SPEC.yEven + 1, zCornea, sh.hide, 'skin_living');
+        h.box(6, EYE_SPEC.yEven, zCornea - 1, 6, EYE_SPEC.yEven + 1, zCornea, sh.hide, 'skin_living');
+      });
+
+      // 5. LARGE DROOPING POINTED TROLL EARS (`ear_L` at -X, `ear_R` at +X)
+      for (const [side, s] of [['L', -1], ['R', 1]]) {
+        const loX = s < 0 ? -16 : 4;
+        const hiX = s < 0 ? -4 : 16;
+        part(`ear_${side}`, 'head', [s * 6, 70, 10], [loX, 64, 4], [hiX, 74, 14], 'skin_living', (h) => {
+          h.sculptChain(
+            [
+              { x: s * 5.2, y: 70.0, z: 10.0, rx: 2.2, ry: 2.3, rz: 2.1, p: 2.15 },
+              { x: s * 9.8, y: 69.2, z: 8.6, rx: 1.9, ry: 2.0, rz: 1.7, p: 2.15 },
+              { x: s * 13.8, y: 66.8, z: 6.8, rx: 1.15, ry: 1.35, rz: 1.15, p: 2.05 },
+            ],
+            sh.hide,
+            'skin_living',
+          );
+        });
+      }
+
+      // 6. EXTRA-LONG APE-LIKE CLAWED TROLL ARMS + iron-banded timber club on `brute`
+      for (const [side, s] of [['L', -1], ['R', 1]]) {
+        const sxIn = s * 11.5;
+        const sx = s * 15.0;
+        const ex = s * 17.0;
+        const xLo = s < 0 ? -24 : 10;
+        const xHi = s < 0 ? -10 : 24;
+
+        part(`arm_${side}_upper`, 'torso', [sx, 61, 2], [xLo, 35, -6], [xHi, 67, 9], 'skin_living', (h) => {
+          h.sculptChain(
+            [
+              { x: sxIn, y: 61.5, z: 2.0, rx: 4.8, ry: 4.6, rz: 4.6, p: 2.2 },
+              { x: sx, y: 60.0, z: 2.2, rx: 4.4, ry: 4.2, rz: 4.2, p: 2.2 },
+              { x: ex, y: 48.0, z: 2.8, rx: 3.9, ry: 4.0, rz: 3.9, p: 2.2 },
+              { x: ex, y: 37.5, z: 3.4, rx: 3.7, ry: 3.8, rz: 3.7, p: 2.2 },
+            ],
+            sh.hide,
+            'skin_living',
+          );
+        });
+
+        const hasClub = isBrute && side === 'R';
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [ex, 37, 3], [xLo, 12, -5], [xHi, 43, hasClub ? 26 : 15], 'skin_living', (h) => {
+          h.sculptChain(
+            [
+              { x: ex, y: 39.2, z: 3.4, rx: 3.6, ry: 3.6, rz: 3.6, p: 2.2 },
+              { x: ex, y: 28.0, z: 5.0, rx: 3.9, ry: 4.0, rz: 3.9, p: 2.25 },
+              { x: ex, y: 19.5, z: 6.4, rx: 3.6, ry: 3.4, rz: 3.8, p: 2.3 },
+            ],
+            sh.hide,
+            'skin_living',
+          );
+          // Thick gnarled troll fist
+          h.superEllipsoid(ex, 18.0, 7.6, 3.6, 3.2, 3.8, 2.35, isFrost ? TONES.frostShade : TONES.marshShade, 'skin_living');
+          // Three heavy curved horn claws
+          for (const dx of [-2.4, 0, 2.4]) {
+            h.sculptChain(
+              [
+                { x: ex + dx, y: 16.5, z: 9.8, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.1 },
+                { x: ex + dx, y: 14.0, z: 12.2, rx: 0.75, ry: 0.85, rz: 0.8, p: 2.05 },
+              ],
+              TONES.clawDark,
+              'ashlar',
+            );
+          }
+
+          if (hasClub) {
+            // Rough iron-banded timber brute club angled forward & upward
+            h.sculptChain(
+              [
+                { x: ex + 1, y: 15.5, z: 5.0, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.1 },
+                { x: ex + 1, y: 22.0, z: 10.6, rx: 1.9, ry: 1.9, rz: 1.9, p: 2.15 },
+                { x: ex + 1, y: 29.5, z: 16.8, rx: 3.1, ry: 3.1, rz: 3.2, p: 2.2 },
+                { x: ex + 1, y: 34.5, z: 21.0, rx: 3.4, ry: 3.3, rz: 3.4, p: 2.25 },
+              ],
+              sh.club,
+              'timber',
+            );
+            // Forged iron binding rings wrapping heavy club head
+            h.superEllipsoid(ex + 1, 29.0, 16.4, 3.6, 1.8, 3.6, 2.4, sh.iron, 'forged_metal');
+            h.superEllipsoid(ex + 1, 34.0, 20.6, 3.8, 1.8, 3.8, 2.4, sh.iron, 'forged_metal');
+          }
+        });
+      }
+
+      // 7. SQUAT BOWED LEGS & BROAD FLAT 3-TOED TROLL FEET (`y = 0..2`)
+      for (const [side, s] of [['L', -1], ['R', 1]]) {
+        const hx = s * 8.0;
+        const xLegLo = Math.floor(hx) - 6;
+        const xLegHi = Math.ceil(hx) + 6;
+
+        part(`leg_${side}_upper`, 'pelvis', [hx, 30, 0], [xLegLo, 13, -7], [xLegHi, 36, 8], 'skin_living', (h) => {
+          h.sculptChain(
+            [
+              { x: hx, y: 33.2, z: 0.0, rx: 4.8, ry: 4.4, rz: 4.8, p: 2.2 },
+              { x: hx + s * 1.0, y: 23.0, z: 1.0, rx: 4.3, ry: 4.2, rz: 4.4, p: 2.2 },
+              { x: hx + s * 1.0, y: 15.0, z: 0.8, rx: 3.9, ry: 3.6, rz: 4.0, p: 2.2 },
+            ],
+            sh.hide,
+            'skin_living',
+          );
+        });
+
+        part(`leg_${side}_lower`, `leg_${side}_upper`, [hx + s * 1.0, 15, 1], [xLegLo, 3, -6], [xLegHi, 18, 8], 'skin_living', (h) => {
+          h.sculptChain(
+            [
+              { x: hx + s * 1.0, y: 16.5, z: 0.8, rx: 3.8, ry: 3.4, rz: 3.9, p: 2.2 },
+              { x: hx + s * 1.0, y: 5.0, z: 0.4, rx: 3.7, ry: 3.0, rz: 3.8, p: 2.25 },
+            ],
+            sh.hide,
+            'skin_living',
+          );
+        });
+
+        part(`foot_${side}`, `leg_${side}_lower`, [hx + s * 1.0, 5, 0], [xLegLo, 0, -5], [xLegHi, 7, 10], 'skin_living', (h) => {
+          h.sculptGroundedFoot({
+            xHip: hx + s * 1.0,
+            ankleY: 5,
+            zAnkle: 0.4,
+            zFoot: 1.5,
+            footH: 2,
+            footRx: 4.2,
+            footRz: 5.0,
+            style: 'flat_troll',
+            footShade: sh.hide,
+            soleShade: TONES.soleDark,
+            clawShade: TONES.clawDark,
+            footMat: 'skin_living',
+            clawMat: 'ashlar',
+          });
+        });
+      }
+    },
+  });
+
+  handle.groundOffsetY = 0;
+  handle.eyeless = false;
   return handle;
 }
 
-function _w7b_orig_build(id = ASSET_ID, ctx = {}) {
-  if (id && typeof id === 'object') {
-    return buildVisual(id);
-  }
-  return buildTrollRig(id || ASSET_ID, ctx);
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  const inst = new ArticulatedCreatureSculptBase({
-    id: ASSET_ENTRY.id,
-    name: ASSET_ENTRY.name,
-    nameEn: ASSET_ENTRY.nameEn,
-    lore: ASSET_ENTRY.lore,
-    tags: [...ASSET_ENTRY.tags],
-    icon: ASSET_ENTRY.iconRecipe.recipeId,
-    rigCategory: 'biped',
-    voxelSize: VOXEL_SIZE,
-    combatStats: {
-      ...ASSET_ENTRY.combatStats,
-      abilities: { ...ASSET_ENTRY.combatStats.abilities },
-      actions: [...ASSET_ENTRY.combatStats.actions],
-    },
-    buildRigFn(_materials, _voxelSize = VOXEL_SIZE, variantSeed = 0) {
-      const seededLook = VARIANT_MATRIX.looks[Math.abs(Number(variantSeed) || 0) % VARIANT_MATRIX.looks.length].look;
-      return buildTrollRig(ASSET_ENTRY.id, { ...ctx, look: ctx.look ?? seededLook });
-    },
-    animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-      if (rigHandle && typeof rigHandle.animate === 'function') {
-        return rigHandle.animate(elapsed, animState);
-      }
-      return null;
-    },
-  });
-  inst.sizeTier = 'large';
-  return inst;
-}
-
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
+export const ASSET_ENTRY = buildHostileBipedEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   name: '巨魔基础阶',
   nameEn: 'Marsh Troll',
   lore: '盘踞于沼泽、深洞与寒隘的长臂驼背凶猛巨怪，灰绿生疣厚皮覆满湿滑青苔，钩鼻大耳配外翻下獠牙，垂至膝侧的粗长利爪双臂与宽厚脚掌力大无穷。',
   category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'fauna',
-    'creature',
-    'creature_family',
-    'troll',
-    'biped',
-    'marsh',
-    'cavern',
-    'snow_pass',
-  ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  rigCategory: 'biped',
+  sizeTier: 'large',
+  speciesId: 'troll',
+  vs: VS,
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
-  budget: Object.freeze({
-    category: 'creature',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 160,
-    declaredPrimitives: 15,
-    maxVertices: 8000,
-    declaredVertices: 7400,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['skin_living', 'foliage', 'stone', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  }),
-  iconRecipe: Object.freeze({
-    recipeId: `icon_${ASSET_ID}`,
-    assetId: ASSET_ID,
-    track: 'atlas',
-    projection: 'orthographic',
-    geometryId: `geo_${ASSET_ID}`,
-    azimuthDeg: 32,
-    elevationDeg: 20,
-    bakeResolutionPx: 256,
-    outputSizePx: 128,
-    cameraFramingRatio: 0.86,
-    safePaddingRatio: 0.08,
-    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
-  }),
-  creatureFamily: CREATURE_FAMILY,
-  eyeSockets: EYE_SOCKETS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  eyeProfile: Object.freeze({
-    pupilShape: 'Round',
-    nocturnalDilate: 0.35,
-    nightGlow: 0.12,
-    moodTint: 'sallow_amber',
-  }),
-  intelligenceTier: 'Medium',
-  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    sizeTier: 'large',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'troll',
-    eyeProfile: Object.freeze({
-      pupilShape: 'Round',
-      nocturnalDilate: 0.35,
-      nightGlow: 0.12,
-      moodTint: 'sallow_amber',
-    }),
-    intelligenceTier: 'Medium',
-    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
-    bodyProfile: Object.freeze({
-      raceId: ASSET_ID,
-      stature: 2.075,
-      shoulderWidth: 0.950,
-      chestDepth: 0.725,
-      waistWidth: 0.575,
-      hipWidth: 0.625,
-      armLength: 1.300,
-      legLength: 0.825,
-      headScale: 1.16,
-      footPlaneY: 0,
-    }),
-    sockets: SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_stomp', 'roar']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  socketSpecs: SOCKET_SPECS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
+  bodyProfile: Object.freeze({
+    raceId: ASSET_ID,
+    stature: 2.08,
+    shoulderWidth: 0.988,
+    chestDepth: 0.728,
+    waistWidth: 0.598,
+    hipWidth: 0.65,
+    armLength: 1.3,
+    legLength: 0.832,
+    headScale: 1.16,
+    footPlaneY: 0,
   }),
   combatStats: Object.freeze({
     level: 5,
@@ -1213,14 +785,22 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     actions: Object.freeze(['long_arm_rend', 'bog_stomp', 'regenerative_roar']),
     xpReward: 270,
   }),
-  createInstance,
+  tags: ['fauna', 'creature', 'creature_family', 'troll', 'biped', 'marsh', 'cavern', 'snow_pass'],
   buildVisual,
-  build,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') return buildVisual(id);
+  return buildVisual(ctx);
+}
+
+export function createInstance(ctx = {}) {
+  const inst = ASSET_ENTRY.createInstance();
+  if (ctx?.look) {
+    inst.look = resolveLook(ctx.look);
+  }
+  return inst;
+}

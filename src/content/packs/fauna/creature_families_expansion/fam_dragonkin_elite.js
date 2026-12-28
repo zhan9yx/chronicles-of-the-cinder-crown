@@ -1,192 +1,53 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_dragonkin_elite.js
- * Session 5 Phase 4 (Wave P4F01 / Seat neon04) standalone Creature V3.2 module:
- * `cfam_dragonkin_elite` (pack_fauna_creature_families_expansion).
+ * Wave CR-04 P2 Rebuild using `hostileBipedRigKit.js` (`0.026m/v`).
  *
- * Dragonkin Drakelord Elite (龙人精英阶):
- * - High-ranking volcanic crag & caldera dragonkin commander sculpted with
- *   `VoxelV3RigKernel`, `AnatomyLoft`, `OralSculpt`, and `JointConstraints`:
- *   towering broad-shouldered obsidian-crimson horned scales, heavy molten-gold
- *   layered chest and belly scutes, glowing ember-red throat striations and
- *   wing-membrane veins, soaring forked crown dragon horns, solid 2-3 voxel
- *   thick `-Z` folded draconic wings (`wing_L`, `wing_R` with `rz <= 0.18`),
- *   muscular 3-segment spined dragon tail (`tail_0` -> `tail_1` -> `tail_2`),
- *   and articulated `oralSculpt` jaw with fangs and tongue (`oral: mouth.meta`).
- * - Powerful bipedal draconic limbs (`arm_{L,R}_{upper,lower}`,
- *   `leg_{L,R}_{upper,lower}`, `foot_{L,R}`) with strict `L = -X, R = +X`
- *   mirroring, 3-clawed feet resting strictly flush at y = 0, detachable gear
- *   sockets (`hand.R`, `hand.L`, `back.high`, `head`), and `motionFit`
- *   (`preset: 'humanoid'`).
+ * Asset: `cfam_dragonkin_elite` (龙人精英阶 / Dragonkin Drakelord Elite)
+ * Colossal Dragonkin Drakelord / Pyroarch Elite (~2.44m tall):
+ * - Heavy gilded obsidian-scale cuirass & flared pauldrons (all gilded/bronze/steel
+ *   unified under `'forged_metal'` to stay comfortably <= 34 draws), ember-runed chest
+ *   furnace crest (`emissive_rune`, strictly separate from Style A `eye_cornea`!).
+ * - Elongated horned skull with crowned obsidian-and-gold double horns sculpted solid
+ *   into `head` (no separate `jaw` bone; golden diadem on `crowned_horns`, solar ember
+ *   halo arc on `pyroarch`), amber-ember vertical-slit Style A eyes (`eye_cornea` ID 30
+ *   + `eyelid_skin` ID 31).
+ * - Dramatic solid 2-3v-thick folded dragon wing-crests hugging upper back (`-Z`),
+ *   2-segment armored spined dragon tail (`tail_0`, `tail_1`), mighty dragon-cleaver /
+ *   pyro-halberd on right arm (`arm_R_lower`), armored greaves & clawed feet at `y = 0..2`.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "dragon",
-  archetype: "heavy_biped",
-  intelligenceTier: "High",
-  dignityTier: "WildPredator",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#342c28",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.68,
-      eyeGlowHex: "#ffb02e",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.14,
-        0.04,
-        0.12
-      ],
-      "max": [
-        -0.12,
-        0.08,
-        0.16
-      ]
-    },
-    "center": [
-      -0.13,
-      0.06,
-      0.14
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.02,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#ffb02e",
-    "eyelidHex": "#221c20",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#ffb02e",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.14,
-        0.04,
-        0.12
-      ],
-      "max": [
-        0.16,
-        0.08,
-        0.16
-      ]
-    },
-    "center": [
-      0.15,
-      0.06,
-      0.14
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.02,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#ffb02e",
-    "eyelidHex": "#221c20",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#ffb02e",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  buildHostileBipedEntry,
+  buildHostileBipedRig,
+  computeForwardEyeSockets,
+  createHostileExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/hostileBipedRigKit.js';
 
 export const ASSET_ID = 'cfam_dragonkin_elite';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
-export const VOXEL_SIZE = 0.02;
+export const VOXEL_SIZE = 0.026;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'scale',
+  'forged_metal',
+  'timber',
+  'emissive_rune',
+  'eye_cornea',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['elite', 'drakelord', 'pyroarch']);
 const FORMS = Object.freeze(['base', 'crowned_horns']);
@@ -242,7 +103,6 @@ export const CREATURE_FAMILY = Object.freeze({
   looks: Object.freeze(EXPLICIT_LOOKS),
 });
 
-// Strictly whitelisted from CreatureActions.actionNames
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
   'walk',
@@ -264,6 +124,68 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'dragon',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'High',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: true,
+  nightGlow: 0.78,
+  moodTint: 'volcanic_ember',
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const INTELLIGENCE_TIER = 'High';
+export const EMERGENT_PRIMITIVES = Object.freeze(['yawn', 'doze']);
+
+const EYE_IRIS_HEX = 0xffa624;
+const EYE_PUPIL_HEX = 0x140b0e;
+const EYE_GLINT_HEX = 0xfff3b0;
+const EYE_LID_HEX = 0x4b151a;
+const EYE_BROW_HEX = 0x2f0d12;
+
+const HEAD_PIVOT = [0, 75, 5];
+const HEAD_LO = [-16, 67, -12];
+const EYE_X_START = 2;
+const EYE_Y_EVEN = 76;
+// Odd relative to evenLo(HEAD_LO[2]) (-12) so [12, 13] pool cleanly at front brow plane!
+const EYE_Z_CORNEA = 13;
+const _HEAD_LO_Z = evenLo(HEAD_LO[2]);
+void _HEAD_LO_Z;
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xStartAbs: EYE_X_START,
+  yEven: EYE_Y_EVEN,
+  zCornea: EYE_Z_CORNEA,
+  widthX: 3,
+  heightY: 2,
+  eyeStyle: 'cornea',
+  irisHex: EYE_IRIS_HEX,
+  eyelidHex: EYE_LID_HEX,
+  pupilShape: 'VerticalSlit',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createHostileExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#221c20',
+  lashHex: '#181216',
+  lipHex: '#3b2c22',
+  backingHex: '#1f1612',
+  eyeGlow01: 0.72,
+  eyeGlowHex: '#ffb02e',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   idle: 'guard',
@@ -283,18 +205,13 @@ export const MOTION_PROFILE = Object.freeze({
   speciesId: 'humanoid_standard',
   bendSign: 1,
   attackStyle: 'tail_whip',
-  intelligenceTier: 'High',
+  intelligenceTier: INTELLIGENCE_TIER,
   wingBind: 'folded',
-  emergentActions: Object.freeze(['yawn']),
-  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: true, nightGlow: 0.78, moodTint: 'volcanic_ember' }),
+  emergentActions: EMERGENT_PRIMITIVES,
+  eyeProfile: EYE_PROFILE,
 });
 
-const UP_VEC = Object.freeze([0, 1, 0]);
-const FWD_VEC = Object.freeze([0, 0, 1]);
-
-// Clawed draconic foot pivot sits at y = 6 voxels (0.12m); sole & talons rest strictly flush at y = 0.
-// Head pivot sits at [0, 96, 8]; draconic snout tip sits at [0, 86, 32] -> local [0, -10, 24] vox.
-export const motionFit = Object.freeze({
+export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
   bendSign: Object.freeze({ L: 1, R: 1 }),
@@ -302,839 +219,40 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'L',
       chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
+      at: Object.freeze([0, -6 * VS, 2.0 * VS]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
       chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
+      at: Object.freeze([0, -6 * VS, 2.0 * VS]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
     }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([0, -10 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -2 * VS, 17 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'tail_tip', bone: 'tail_1', at: Object.freeze([0, -8 * VS, -17 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'hand_r', bone: 'arm_R_lower', at: Object.freeze([0.052, -16 * VS, 6 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'hand_l', bone: 'arm_L_lower', at: Object.freeze([-0.052, -16 * VS, 6 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'back', bone: 'torso', at: Object.freeze([0, 14 * VS, -10 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'seat', bone: 'pelvis', at: Object.freeze([0, 0, -5 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
   ]),
 });
+export const motionFit = MOTION_FIT;
 
-// Paint shaders (ALWAYS invoked immediately with (x, y, z) to return numeric hex colors)
-const scaleObsidianPaint = paint('scale', 0x22171b);
-const scaleCrimsonPaint = paint('scale', 0x5c191f);
-const scaleCrimsonDeepPaint = paint('scale', 0x3b1116);
-const scaleAshPaint = paint('scale', 0x322b30);
-const bellyGoldPaint = paint('metal', 0xc98a2c);
-const bellyBrassPaint = paint('metal', 0x9e6320);
-const wingMembranePaint = paint('silk', 0x451218);
-const hornBonePaint = paint('plaster', 0xd9cbb2);
-
-const PAL = Object.freeze({
-  // Ember-red glowing throat striations & wing veins
-  emberCore: 0xffd166,
-  emberGlow: 0xff5a1f,
-  emberDeep: 0xc8231c,
-  // Crown horns, dorsal spines & obsidian claws
-  hornDark: 0x2b211f,
-  hornMid: 0x8a7560,
-  hornTip: 0xf2e8d5,
-  clawObsidian: 0x1a1518,
-  clawTip: 0xd4c8b8,
-  // Volcanic slit-pupil eyes
-  eyeEmber: 0xff9f1c,
-  eyeCore: 0xfff3b0,
-  eyeSlit: 0x120a0d,
-  // Oral cavity, sharp dragon fangs & tongue
-  palate: 0x6b1d2b,
-  gum: 0x2e2420,
-  tongue: 0xd94854,
-  fangIvory: 0xf7f1e3,
-});
-
-function normalizeLook(raw) {
-  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'elite';
-  const form = FORMS.includes(raw.form) ? raw.form : 'base';
-  const regional = raw.regional === 'caldera_ash' ? 'caldera_ash' : null;
-  return { familyId: 'dragonkin', rank, specialty: null, form, regional };
-}
-
-function hash3(x, y, z) {
-  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function makeScaleShaders(look) {
-  const isAsh = look.regional === 'caldera_ash';
-  const isPyro = look.rank === 'pyroarch';
-
-  const shadeBody = (x, y, z, ny = 0, nx = 0) => {
-    const n = hash3(x, y, z);
-    // Layered molten-gold chest & belly armored scutes on anterior torso (z > 4, |x| < 11)
-    if (z >= 4 && Math.abs(x) <= 10 && y >= 48 && y <= 84) {
-      if (y % 4 === 0) return bellyBrassPaint(x, y, z);
-      return n > 0.45 ? bellyGoldPaint(x, y, z) : bellyBrassPaint(x, y, z);
-    }
-    // Glowing ember throat & rib seams
-    if (z >= 2 && Math.abs(x) <= 7 && y >= 78 && y <= 92 && (y % 3 === 0)) {
-      return Math.abs(x) <= 2 ? PAL.emberCore : PAL.emberGlow;
-    }
-    if (isPyro && ((y + Math.abs(x)) % 7 === 0) && z >= -6 && z <= 6) {
-      return PAL.emberDeep;
-    }
-    if (isAsh && ny > 0.3) {
-      return n > 0.5 ? scaleAshPaint(x, y, z) : scaleObsidianPaint(x, y, z);
-    }
-    if (ny > 0.5 || Math.abs(nx) > 0.72) {
-      return n > 0.48 ? scaleObsidianPaint(x, y, z) : scaleCrimsonDeepPaint(x, y, z);
-    }
-    return n > 0.45 ? scaleCrimsonPaint(x, y, z) : scaleCrimsonDeepPaint(x, y, z);
-  };
-
-  const shadeHead = (x, y, z, ny = 0, nx = 0) => {
-    const n = hash3(x, y, z);
-    // Nostril vents near draconic snout tip (z >= 28)
-    if (z >= 28 && Math.abs(nx) > 0.25 && Math.abs(nx) < 0.55 && ny > 0.0) {
-      return PAL.clawObsidian;
-    }
-    // Glowing ember throat underside
-    if (ny < -0.45 && z <= 14) {
-      return (z % 3 === 0) ? PAL.emberGlow : bellyGoldPaint(x, y, z);
-    }
-    if (ny > 0.5) {
-      return n > 0.5 ? scaleObsidianPaint(x, y, z) : scaleCrimsonDeepPaint(x, y, z);
-    }
-    return n > 0.5 ? scaleCrimsonPaint(x, y, z) : scaleCrimsonDeepPaint(x, y, z);
-  };
-
-  const shadeTail = (x, y, z, ny = 0) => {
-    const n = hash3(x, y, z);
-    if (ny < -0.42) {
-      return (z % 4 === 0) ? bellyBrassPaint(x, y, z) : bellyGoldPaint(x, y, z);
-    }
-    if (ny > 0.55) {
-      return scaleObsidianPaint(x, y, z);
-    }
-    return n > 0.5 ? scaleCrimsonPaint(x, y, z) : scaleCrimsonDeepPaint(x, y, z);
-  };
-
-  const shadeLimb = (x, y, z) => {
-    const n = hash3(x, y, z);
-    if (y <= 8) return scaleObsidianPaint(x, y, z);
-    return n > 0.5 ? scaleCrimsonPaint(x, y, z) : scaleCrimsonDeepPaint(x, y, z);
-  };
-
-  return { shadeBody, shadeHead, shadeTail, shadeLimb };
-}
-
-// Muscular upright dragonkin neck curving forward into the horned skull (z = -2..12)
-const NECK_PROFILE = axialProfile([
-  [-6, 83.0, 7.6, 7.2],
-  [-2, 85.0, 7.2, 6.8],
-  [2, 88.5, 6.8, 6.4],
-  [6, 92.5, 6.2, 6.0],
-  [10, 96.2, 5.6, 5.6],
-  [12, 97.5, 5.4, 5.4],
+export const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.026, -0.416, 0.156]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.026, -0.416, 0.156]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.468, -0.286]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.364, -0.026]) }),
 ]);
-
-// Fierce horned dragonkin skull with proven zero-defect oral cavity proportions (z = -2..34)
-const HEAD_PROFILE = axialProfile([
-  [-2, 98.2, 5.4, 5.4],
-  [2, 98.2, 5.4, 5.4],
-  [6, 98.8, 6.8, 7.0],
-  [10, 97.8, 7.6, 7.8],
-  [14, 95.8, 7.2, 7.4],
-  [18, 93.4, 6.4, 6.6],
-  [22, 91.0, 5.8, 5.8],
-  [26, 88.8, 5.2, 5.0],
-  [29, 87.0, 4.6, 4.2],
-  [32, 85.6, 3.8, 3.2],
-  [34, 84.8, 2.6, 2.2],
-]);
-
-// Strong tapering 3-segment spined dragon tail sweeping behind the pelvis (z = -56..-6)
-const TAIL_PROFILE = axialProfile([
-  [-56, 14.0, 1.8, 2.0],
-  [-46, 20.5, 3.0, 3.2],
-  [-36, 28.0, 4.4, 4.4],
-  [-24, 36.0, 6.0, 5.6],
-  [-14, 42.5, 7.4, 6.8],
-  [-6, 45.5, 8.2, 7.4],
-  [-2, 46.2, 8.6, 7.6],
-]);
-
-function buildJointLimits() {
-  return {
-    torso: jointLimits('torso', false, { rx: [-0.18, 0.22], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.24 }),
-    neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.42], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.34 }),
-    head: jointLimits('head', false, { rx: [-0.28, 0.42], ry: [-0.4, 0.4], rz: [-0.2, 0.2], bend: 0.36 }),
-    jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
-    // Solid -Z folded dragon wings: tight rz <= 0.18 prevents wing-torso shear or clipping
-    wing_L: jointLimits('wing_L', false, { rx: [-0.52, 0.52], ry: [-0.48, 0.48], rz: [-0.85, 0.85], bend: 0.85 }),
-    wing_R: jointLimits('wing_R', false, { rx: [-0.52, 0.52], ry: [-0.48, 0.48], rz: [-0.85, 0.85], bend: 0.85 }),
-    tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.24], ry: [-0.42, 0.42], rz: [-0.16, 0.16], bend: 0.42 }),
-    tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.46, 0.46], rz: [-0.16, 0.16], bend: 0.46 }),
-    tail_2: jointLimits('tail_2', false, { rx: [-0.26, 0.26], ry: [-0.5, 0.5], rz: [-0.18, 0.18], bend: 0.5 }),
-    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.28, 0.28], bend: 0.52 }),
-    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-0.72, 0.24], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.5 }),
-    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.68, 0.68], ry: [-0.32, 0.32], rz: [-0.28, 0.28], bend: 0.52 }),
-    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-0.72, 0.24], ry: [-0.18, 0.18], rz: [-0.16, 0.16], bend: 0.5 }),
-    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.48 }),
-    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
-    foot_L: jointLimits('foot_L', false, { rx: [-0.4, 0.4], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.36 }),
-    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.58, 0.62], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.48 }),
-    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.48 }),
-    foot_R: jointLimits('foot_R', false, { rx: [-0.4, 0.4], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.36 }),
-  };
-}
-
-function drawDragonSpineRidge(draw, x, y0, z0, dy, dz, colBase, colTip) {
-  for (let i = 0; i <= 4; i++) {
-    const t = i / 4;
-    const py = Math.round(y0 + dy * t);
-    const pz = Math.round(z0 + dz * t);
-    const col = i >= 3 ? colTip : colBase;
-    draw.point(x, py, pz, col);
-    if (i <= 2) {
-      draw.point(x - 1, py, pz, colBase);
-      draw.point(x + 1, py, pz, colBase);
-    }
-  }
-}
-
-function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const look = normalizeLook(ctx.look);
-  const rigCtx = { ...ctx, lodLevel };
-  const { shadeBody, shadeHead, shadeTail, shadeLimb } = makeScaleShaders(look);
-  const isDrakelord = look.rank === 'drakelord';
-  const isPyroarch = look.rank === 'pyroarch';
-  const isCrownedHorns = look.form === 'crowned_horns';
-
-  // Articulated draconic mouth with sharp fangs & ember tongue via oralSculpt
-  const hinge = [0, 94, 12];
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge,
-    lip: (z) => Math.round(94.0 - Math.max(0, z - 12) * 0.42),
-    tip: 32,
-    skin: shadeHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const neck0Plug = loftSocketPlug(NECK_PROFILE, 0, -1, 0.34, 3);
-  const headPlug = loftSocketPlug(HEAD_PROFILE, 8, -1, 0.4, 3);
-  const tail0Plug = loftSocketPlug(TAIL_PROFILE, -12, 1, 0.44, 3);
-  const tail1Plug = loftSocketPlug(TAIL_PROFILE, -28, 1, 0.48, 3);
-  const tail2Plug = loftSocketPlug(TAIL_PROFILE, -42, 1, 0.52, 3);
-
-  const model = rig(id, VOXEL_SIZE, 'biped', rigCtx, {
-    oral: mouth.meta,
-    limits: buildJointLimits(),
-    motionFit,
-    motionProfile: MOTION_PROFILE,
-    availableActions: AVAILABLE_ACTIONS,
-    lodStep: 2,
-  });
-
-  const semRig = {
-    bone(name, parent, pivot, dims, anchor, sculptFn) {
-      if (!sculptFn) return model.bone(name, parent, pivot);
-      return model.bone(name, parent, pivot, dims, anchor, (g) => {
-        const origSet = g.set.bind(g);
-        g.set = (x, y, z, col, mat) => origSet(
-          x,
-          y,
-          z,
-          col,
-          typeof mat === 'string' && mat.length > 0 ? mat : 'scale',
-        );
-        return sculptFn(g);
-      });
-    },
-  };
-  const part = sculptor({ bone: semRig.bone });
-  const partWithMat = (name, parent, pivot, lo, hi, drawFn, defaultMat = 'scale') => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
-      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
-      const rod = (nodes, color, matKey = defaultMat) => {
-        const fn = typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : null;
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color: typeof color === 'number' ? color : 0x5c191f, colorFn: fn, matKey: safeMat(matKey), stepsPerSeg: 44 },
-        );
-      };
-      function loft(profile, start, end, shade, matKey = defaultMat) {
-        const mk = safeMat(matKey);
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color, mk);
-            }
-          }
-        }
-      }
-      drawFn({ point, rod, loft });
-    });
-  };
-
-  // 1. PELVIS (heavy scaled waist, molten-gold battle belt & tasset plates, y = 37..55)
-  part('pelvis', 'root', [0, 46, 0], [-16, 35, -13], [16, 57, 13], (draw) => {
-    for (let y = 39; y <= 55; y++) {
-      const t = (y - 39) / 16;
-      const rx = 12.2 + 2.0 * Math.sin(t * Math.PI);
-      const rz = 9.2 + 1.4 * Math.sin(t * Math.PI);
-      for (let x = -15; x <= 15; x++) {
-        for (let z = -11; z <= 11; z++) {
-          const d = (x * x) / (rx * rx) + (z * z) / (rz * rz);
-          if (d <= 1.0) {
-            const isBelt = y >= 50 && y <= 53 && d > 0.72;
-            const col = isBelt
-              ? Math.abs(x) <= 3 && z > 6
-                ? PAL.emberGlow
-                : bellyGoldPaint(x, y, z)
-              : shadeBody(x, y, z, 0, x / rx);
-            draw.point(x, y, z, col);
-          }
-        }
-      }
-    }
-    // Front & side armored scale tasset lappets descending cleanly to y = 37
-    for (let y = 37; y <= 49; y++) {
-      for (let x = -4; x <= 4; x++) {
-        draw.point(x, y, 9, Math.abs(x) === 4 || y === 37 ? bellyGoldPaint(x, y, 9) : scaleObsidianPaint(x, y, 9));
-        draw.point(x, y, 10, Math.abs(x) <= 1 && y >= 42 && y <= 45 ? PAL.emberGlow : scaleCrimsonDeepPaint(x, y, 10));
-      }
-    }
-  });
-
-  // 2. TORSO (towering broad-shouldered obsidian-crimson ribcage, molten-gold chest scutes, dorsal spines, y = 52..96)
-  partWithMat('torso', 'pelvis', [0, 54, 0], [-21, 50, -18], [21, 96, 16], (draw) => {
-    for (let y = 52; y <= 88; y++) {
-      const t = (y - 52) / 36;
-      const rx = 11.8 + 6.8 * Math.pow(t, 0.72) * (1 - 0.14 * Math.max(0, t - 0.8) * 5);
-      const rz = 9.2 + 3.4 * Math.sin(t * Math.PI * 0.85);
-      const zShift = t * 1.8;
-      for (let x = -19; x <= 19; x++) {
-        for (let z = -14; z <= 14; z++) {
-          const dz = z - zShift;
-          const d = (x * x) / (rx * rx) + (dz * dz) / (rz * rz);
-          if (d <= 1.0) {
-            const ny = (y - 70) / 18;
-            const nx = x / Math.max(1, rx);
-            const col = shadeBody(x, y, z, ny, nx);
-            const isEmber = col === PAL.emberCore || col === PAL.emberGlow;
-            draw.point(x, y, z, col, isEmber ? 'emissive_rune' : 'scale');
-          }
-        }
-      }
-    }
-    // Heavy molten-gold collarbone gorget & obsidian ridge plates
-    const gorgetMat = isDrakelord || isPyroarch ? 'gold' : 'scale';
-    for (let x = -13; x <= 13; x++) {
-      const yArch = Math.round(85 - Math.abs(x) * 0.25);
-      for (let dy = -1; dy <= 1; dy++) {
-        const isCore = Math.abs(x) <= 2;
-        draw.point(x, yArch + dy, 9, isCore ? PAL.emberCore : bellyGoldPaint(x, yArch + dy, 9), isCore ? 'emissive_rune' : gorgetMat);
-        draw.point(x, yArch + dy, 10, Math.abs(x) <= 1 ? PAL.emberGlow : bellyBrassPaint(x, yArch + dy, 10), Math.abs(x) <= 1 ? 'emissive_rune' : gorgetMat);
-      }
-    }
-    // Dorsal volcanic vertebral spines down the back (z = -11..-15)
-    for (const sy of [60, 68, 76, 84]) {
-      drawDragonSpineRidge(draw, 0, sy, -11, 2, -4, PAL.hornDark, PAL.emberGlow);
-    }
-    if (isDrakelord) {
-      // Drakelord gilded chest war-crest & elevated gilded nape-shield collar
-      for (let x = -11; x <= 11; x++) {
-        for (let y = 71; y <= 76; y++) {
-          if (Math.abs(x) + Math.abs(y - 73.5) <= 6) {
-            draw.point(x, y, 13, Math.abs(x) <= 2 ? PAL.emberGlow : bellyGoldPaint(x, y, 13), Math.abs(x) <= 2 ? 'emissive_rune' : 'gold');
-          }
-        }
-      }
-      for (const s of [-1, 1]) {
-        draw.rod([[s * 9, 86, -8, 1.8], [s * 13, 93, -11, 1.3]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
-      }
-    } else if (isPyroarch) {
-      // Pyroarch blazing volcanic chest furnace & soaring back magma-vent solar plumes
-      for (let x = -5; x <= 5; x++) {
-        for (let y = 68; y <= 79; y++) {
-          const r = Math.hypot(x / 4.8, (y - 73.5) / 5.4);
-          if (r <= 1.0) {
-            draw.point(x, y, 13, r < 0.55 ? PAL.emberCore : PAL.emberGlow, 'emissive_rune');
-            if (r < 0.7) draw.point(x, y, 14, PAL.emberCore, 'emissive_rune');
-          }
-        }
-      }
-      for (const s of [-1, 1]) {
-        // Volcanic obsidian magma-stacks & blazing ember jets rising behind shoulders
-        draw.rod([[s * 9, 83, -10, 2.4], [s * 14, 90, -14, 1.9]], (x, y, z) => scaleObsidianPaint(x, y, z), 'scale');
-        draw.rod([[s * 14, 90, -14, 1.8], [s * 17, 95, -16, 1.1]], () => PAL.emberCore, 'emissive_rune');
-      }
-    }
-  }, 'scale');
-
-  // 3. NECK_0 (muscular scaled dragon neck with glowing ember throat ridges, z = 0..11)
-  part('neck_0', 'torso', [0, 86, 2], [-9, 80, neck0Plug.from - 2], [9, 101, 14], (draw) => {
-    neck0Plug.draw(draw.loft, () => scaleCrimsonDeepPaint(0, 86, 2));
-    draw.loft(NECK_PROFILE, 0, 11, shadeBody);
-    // Neck nape spines
-    drawDragonSpineRidge(draw, 0, 91, -4, 3, -3, PAL.hornDark, PAL.hornTip);
-  });
-
-  // 4. HEAD (fierce dragonkin skull, rank/form-distinct crown dragon horns, glowing volcanic eyes, oralSculpt upper jaw)
-  partWithMat('head', 'neck_0', [0, 96, 8], [-20, 82, -16], [20, 128, 36], (draw) => {
-    draw.rod([[-6.6, 94.5, 10.0, 4.4], [6.6, 94.5, 10.0, 4.4]], () => scaleCrimsonDeepPaint(0, 94, 10), 'scale');
-    headPlug.draw(draw.loft, () => scaleCrimsonDeepPaint(0, 96, 8));
-    draw.loft(HEAD_PROFILE, 4, 34, mouth.upper);
-
-    for (const s of [-1, 1]) {
-      const ex = s * 7;
-      for (const ez of [13, 14, 15, 16]) {
-        draw.point(ex, 100, ez, scaleObsidianPaint(ex, 100, ez), 'eyelid_skin');
-        draw.point(ex, 97, ez, scaleCrimsonDeepPaint(ex, 97, ez), 'eyelid_skin');
-      }
-      for (const ey of [98, 99]) {
-        draw.point(ex, ey, 13, scaleObsidianPaint(ex, ey, 13), 'eyelid_skin');
-        draw.point(ex, ey, 16, scaleObsidianPaint(ex, ey, 16), 'eyelid_skin');
-      }
-      draw.point(ex, 98, 14, PAL.eyeEmber, 'eye_cornea');
-      draw.point(ex, 98, 15, PAL.eyeCore, 'eye_cornea');
-      draw.point(ex, 99, 14, PAL.eyeSlit, 'eye_cornea');
-      draw.point(ex, 99, 15, PAL.eyeEmber, 'eye_cornea');
-    }
-    for (const [x0, x1] of [[-8, -7], [6, 7]]) {
-      for (let x = x0; x <= x1; x++) {
-        for (let z = 14; z <= 16; z++) {
-          draw.point(x, 98, z, PAL.eyeEmber, 'eye_cornea');
-          draw.point(x, 99, z, PAL.eyeEmber, 'eye_cornea');
-          draw.point(x, 100, z, scaleObsidianPaint(x, 100, z), 'eyelid_skin');
-        }
-      }
-    }
-    for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 5.0, 101.0, 17.0, 1.5],
-          [s * 7.0, 101.5, 13.0, 1.7],
-          [s * 7.5, 102.0, 9.0, 1.6],
-        ],
-        (x, y, z) => scaleObsidianPaint(x, y, z),
-        'scale',
-      );
-      draw.rod(
-        [
-          [s * 4.5, 102.5, 8.0, 2.2],
-          [s * 8.5, 107.5, 2.0, 1.9],
-          [s * 12.5, 113.5, -5.0, 1.5],
-          [s * 14.5, 119.5, -10.5, 1.0],
-        ],
-        (x, y, z) => (y > 115 ? PAL.hornTip : y > 109 ? hornBonePaint(x, y, z) : PAL.hornDark),
-        'scale',
-      );
-      draw.rod(
-        [
-          [s * 9.5, 109.0, 0.0, 1.4],
-          [s * 12.5, 115.5, 2.5, 1.1],
-          [s * 13.5, 120.0, 4.0, 0.8],
-        ],
-        (x, y) => (y >= 117 ? PAL.hornTip : PAL.hornMid),
-        'scale',
-      );
-      draw.rod(
-        [
-          [s * 7.2, 95.0, 7.0, 1.5],
-          [s * 10.5, 95.5, 1.5, 1.2],
-          [s * 13.0, 96.5, -3.5, 0.8],
-        ],
-        (x, y, z) => (z < 0 ? PAL.hornTip : PAL.hornDark),
-        'scale',
-      );
-      if (isDrakelord) {
-        // Drakelord forged golden war-crest outer horn tines & plated brow spurs
-        draw.rod([[s * 10, 110, -2, 1.4], [s * 16, 116, -6, 1.0], [s * 18, 122, -9, 0.8]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
-      } else if (isPyroarch) {
-        // Pyroarch blazing solar-ember third horn fork & magma flame crown halo
-        draw.rod([[s * 11, 112, -2, 1.5], [s * 16, 121, 1, 1.1], [s * 17, 126, 3, 0.8]], () => PAL.emberCore, 'emissive_rune');
-        draw.rod([[s * 6, 104, 10, 1.2], [s * 11, 109, 13, 0.9]], () => PAL.emberGlow, 'emissive_rune');
-      }
-      if (isCrownedHorns) {
-        // Crowned Horns form: molten-gold royal forehead diadem & twin forward brow crown spikes
-        draw.rod([[s * 1, 103, 15, 1.3], [s * 6, 104, 13, 1.2]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
-        draw.rod([[s * 5, 104, 13, 1.2], [s * 8, 111, 15, 0.8]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
-      }
-    }
-    if (isPyroarch) {
-      // Blazing Pyroarch volcanic halo arc welded solidly into both blazing solar horn forks
-      draw.rod(
-        [
-          [-15, 119, 1, 1.3],
-          [-9, 123, 0, 1.2],
-          [0, 125, 0, 1.3],
-          [9, 123, 0, 1.2],
-          [15, 119, 1, 1.3],
-        ],
-        (x, y) => (Math.abs(x) <= 5 || y >= 124 ? PAL.emberCore : PAL.emberGlow),
-        'emissive_rune',
-      );
-    }
-    if (isCrownedHorns) {
-      // Central molten-gold diadem spire on forehead
-      draw.rod([[0, 103, 15, 1.4], [0, 111, 16, 0.9]], (x, y, z) => bellyGoldPaint(x, y, z), 'gold');
-    }
-    draw.rod(
-      [
-        [0, 103.5, 9.0, 1.5],
-        [0, 105.0, 4.0, 1.4],
-        [0, 104.5, -1.0, 1.1],
-      ],
-      () => PAL.hornDark,
-      'scale',
-    );
-  }, 'scale');
-
-  // 5. JAW (articulated draconic lower jaw with sharp fangs & ember tongue via oralSculpt)
-  part('jaw', 'head', hinge, [-9, 81, 8], [9, 98, 33], (draw) => {
-    draw.loft(HEAD_PROFILE, 11, 33, mouth.lower);
-    // Sharp dragon fangs along lateral jaw rim
-    for (const s of [-1, 1]) {
-      for (const zf of [20, 24, 28]) {
-        draw.point(s * 3, 87, zf, PAL.fangIvory);
-      }
-    }
-  });
-
-  // 6-7. SOLID 2-3 VOXEL THICK `-Z` FOLDED DRAGON WINGS (`wing_L` = -X, `wing_R` = +X, rz <= 0.18)
-  for (const [side, s] of [['L', -1], ['R', 1]]) {
-    const xLo = s < 0 ? -24 : 5;
-    const xHi = s < 0 ? -5 : 24;
-    partWithMat(`wing_${side}`, 'torso', [s * 8, 76, -8], [xLo, 46, -34], [xHi, 106, -4], (draw) => {
-      draw.rod(
-        [
-          [s * 7.5, 76.0, -7.5, 3.2],
-          [s * 10.5, 84.0, -13.5, 2.8],
-          [s * 14.5, 95.0, -21.0, 2.4],
-          [s * 17.5, 99.0, -26.0, 1.6],
-        ],
-        (x, y, z) => scaleObsidianPaint(x, y, z),
-        'scale',
-      );
-      draw.rod(
-        [
-          [s * 15.0, 96.0, -21.5, 1.5],
-          [s * 16.0, isPyroarch ? 104.5 : 100.5, -18.5, 1.1],
-        ],
-        () => (isPyroarch ? PAL.emberCore : PAL.hornTip),
-        isPyroarch ? 'emissive_rune' : 'scale',
-      );
-      draw.rod(
-        [
-          [s * 14.5, 94.0, -21.0, 2.0],
-          [s * 18.0, 78.0, -27.5, 1.8],
-          [s * 20.5, 60.0, -31.5, 1.4],
-        ],
-        (x, y, z) => scaleObsidianPaint(x, y, z),
-        'scale',
-      );
-      draw.rod(
-        [
-          [s * 14.0, 90.0, -20.0, 1.7],
-          [s * 14.5, 72.0, -24.5, 1.5],
-          [s * 13.5, 54.0, -25.0, 1.2],
-        ],
-        (x, y, z) => scaleCrimsonDeepPaint(x, y, z),
-        'scale',
-      );
-
-      for (let i = 0; i <= 26; i++) {
-        const u = i / 26;
-        const yTop = 95 - u * 41;
-        const xOuter = s * (14.5 + u * 5.8);
-        const zOuter = -21.0 - u * 10.2;
-        const xInner = s * (8.0 + u * 4.5);
-        const zInner = -10.5 - u * 11.5;
-        const steps = 10;
-        for (let j = 0; j <= steps; j++) {
-          const v = j / steps;
-          const px = Math.round(xInner + (xOuter - xInner) * v);
-          const py = Math.round(yTop - Math.sin(v * Math.PI) * 2.5);
-          const pz = Math.round(zInner + (zOuter - zInner) * v);
-          const isVein = (i % (isPyroarch ? 4 : 6) === 0 && v > 0.15 && v < 0.88) || (j === 5 && i > 4 && i < 22);
-          const col = isVein ? (isPyroarch ? PAL.emberCore : PAL.emberGlow) : wingMembranePaint(px, py, pz);
-          draw.point(px, py, pz, col, isVein && isPyroarch ? 'emissive_rune' : 'scale');
-          draw.point(px, py, pz + 1, isVein ? PAL.emberDeep : wingMembranePaint(px, py, pz + 1), 'scale');
-          draw.point(px - s, py, pz, wingMembranePaint(px - s, py, pz), 'scale');
-        }
-      }
-    }, 'scale');
-  }
-
-  // 8-10. STRONG 3-SEGMENT SPINED DRAGON TAIL (`tail_0` -> `tail_1` -> `tail_2`)
-  part('tail_0', 'pelvis', [0, 44, -12], [-10, 26, -30], [10, 54, tail0Plug.to + 2], (draw) => {
-    tail0Plug.draw(draw.loft, () => scaleObsidianPaint(0, 44, -12));
-    draw.loft(TAIL_PROFILE, -28, -12, shadeTail);
-    drawDragonSpineRidge(draw, 0, 46, -18, 4, -2, PAL.hornDark, PAL.emberGlow);
-    drawDragonSpineRidge(draw, 0, 40, -25, 4, -2, PAL.hornDark, PAL.hornTip);
-  });
-
-  part('tail_1', 'tail_0', [0, 34, -28], [-8, 17, -44], [8, 44, tail1Plug.to + 2], (draw) => {
-    tail1Plug.draw(draw.loft, () => scaleObsidianPaint(0, 34, -28));
-    draw.loft(TAIL_PROFILE, -42, -28, shadeTail);
-    drawDragonSpineRidge(draw, 0, 34, -34, 4, -2, PAL.hornDark, PAL.emberGlow);
-    drawDragonSpineRidge(draw, 0, 28, -40, 3, -2, PAL.hornDark, PAL.hornTip);
-  });
-
-  part('tail_2', 'tail_1', [0, 23, -42], [-6, 10, -59], [6, 32, tail2Plug.to + 2], (draw) => {
-    tail2Plug.draw(draw.loft, () => scaleObsidianPaint(0, 23, -42));
-    draw.loft(TAIL_PROFILE, -56, -42, shadeTail);
-    // Obsidian-gold bladed tail-tip spade
-    drawDragonSpineRidge(draw, 0, 21, -48, 3, -3, PAL.hornDark, PAL.emberGlow);
-    draw.rod(
-      [
-        [0, 15.0, -54.0, 2.2],
-        [0, 13.0, -58.0, 1.2],
-      ],
-      (x, y, z) => (z <= -57 ? PAL.hornTip : scaleObsidianPaint(x, y, z)),
-    );
-  });
-
-  // 11-20. PAIRED ARMS, FOREARMS, LEGS & 3-CLAWED DRACONIC FEET FLUSH AT y = 0 (strict L = -X, R = +X)
-  for (const [side, s] of [['L', -1], ['R', 1]]) {
-    const xArmLo = s < 0 ? -32 : 12;
-    const xArmHi = s < 0 ? -12 : 32;
-
-    // Upper draconic arm with layered molten-gold & obsidian spiked shoulder pauldron (y = 55..88)
-    part(`arm_${side}_upper`, 'torso', [s * 18, 79, 1], [xArmLo, 53, -10], [xArmHi, 90, 11], (draw) => {
-      draw.rod(
-        [
-          [s * 18, 79.5, 1.0, 6.2],
-          [s * 21, 70.0, 1.5, 5.4],
-          [s * 22, 60.0, 2.0, 4.8],
-        ],
-        shadeLimb,
-      );
-      // Heavy molten-gold & obsidian dragonscale shoulder pauldron
-      draw.rod(
-        [
-          [s * 20, 81.5, 1.0, 6.8],
-          [s * 23, 78.5, 1.0, 6.2],
-        ],
-        (x, y, z) => (y >= 83 ? bellyGoldPaint(x, y, z) : scaleObsidianPaint(x, y, z)),
-      );
-      // Upward shoulder ridge spike (reinforced on drakelord, blazing magma crest on pyroarch)
-      draw.rod(
-        [
-          [s * 23.5, 83.5, 1.0, 1.8],
-          [s * 27.5, isDrakelord || isPyroarch ? 91.5 : 88.5, 0.0, 1.0],
-        ],
-        () => (isPyroarch ? PAL.emberCore : isDrakelord ? bellyGoldPaint(s * 25, 88, 0) : PAL.hornTip),
-      );
-    });
-
-    // Lower clawed draconic forearm & grasping taloned hand (y = 36..64; hand.L / hand.R socket clear)
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 22, 60, 2], [xArmLo, 34, -7], [xArmHi, 65, 15], (draw) => {
-      draw.rod(
-        [
-          [s * 22, 60.5, 2.0, 4.8],
-          [s * 23, 51.0, 4.5, 4.4],
-          [s * 23, 43.0, 7.0, 4.0],
-        ],
-        shadeLimb,
-      );
-      // Molten-gold armored vambrace cuff with ember trim
-      for (let y = 46; y <= 55; y++) {
-        for (let dx = -5; dx <= 5; dx++) {
-          for (let dz = -5; dz <= 5; dz++) {
-            const d = dx * dx + dz * dz;
-            if (d >= 16 && d <= 25) {
-              draw.point(s * 23 + dx, y, 5 + dz, y === 50 ? PAL.emberGlow : bellyGoldPaint(s * 23 + dx, y, 5 + dz));
-            }
-          }
-        }
-      }
-      // Broad clawed draconic hand & 3 curved talons (leaving socket center open for detachable weapons)
-      draw.rod(
-        [
-          [s * 23, 42.5, 7.5, 3.8],
-          [s * 23, 39.0, 9.0, 3.4],
-        ],
-        (x, y, z) => scaleObsidianPaint(x, y, z),
-      );
-      for (const fz of [6, 9, 11]) {
-        draw.rod(
-          [
-            [s * 23, 38.5, fz, 1.2],
-            [s * 22, 35.5, fz + 1.5, 0.9],
-          ],
-          () => PAL.clawTip,
-        );
-      }
-    });
-
-    // Legs (strict L = -X, R = +X)
-    const xHip = s * 9;
-    const xKnee = s * 10;
-    const xFoot = s * 10;
-    const xLegLo = Math.min(xHip, xFoot) - 7;
-    const xLegHi = Math.max(xHip, xFoot) + 7;
-
-    // Muscular draconic thigh (y = 22..48)
-    part(`leg_${side}_upper`, 'pelvis', [xHip, 44, 0], [xLegLo, 20, -10], [xLegHi, 50, 11], (draw) => {
-      draw.rod(
-        [
-          [xHip, 45.0, 0.0, 6.0],
-          [xKnee, 35.0, 1.5, 5.4],
-          [xKnee, 25.0, 2.0, 4.6],
-        ],
-        shadeLimb,
-      );
-      // Obsidian-gold armored thigh plate
-      for (let y = 30; y <= 41; y++) {
-        for (let z = -3; z <= 4; z++) {
-          draw.point(xHip + s * 5, y, z, y === 35 ? bellyGoldPaint(xHip + s * 5, y, z) : scaleObsidianPaint(xHip + s * 5, y, z));
-        }
-      }
-    });
-
-    // Powerful lower dragon shin with molten-gold greave (y = 5..27)
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [xKnee, 25, 2], [xLegLo, 4, -9], [xLegHi, 29, 10], (draw) => {
-      draw.rod(
-        [
-          [xKnee, 26.0, 2.0, 4.5],
-          [xFoot, 16.0, -1.0, 4.0],
-          [xFoot, 6.5, 0.0, 3.8],
-        ],
-        shadeLimb,
-      );
-      // Molten-gold armored front shin greave
-      for (let y = 10; y <= 22; y++) {
-        for (let dx = -3; dx <= 3; dx++) {
-          draw.point(xFoot + dx, y, 4, Math.abs(dx) === 3 ? bellyBrassPaint(xFoot + dx, y, 4) : bellyGoldPaint(xFoot + dx, y, 4));
-        }
-      }
-    });
-
-    // Broad 3-clawed draconic foot resting strictly flush at y = 0 (y = 0..8)
-    part(`foot_${side}`, `leg_${side}_lower`, [xFoot, 6, 0], [xLegLo, 0, -9], [xLegHi, 10, 15], (draw) => {
-      // Foot ankle & arch flush at y = 0
-      for (let y = 0; y <= 6; y++) {
-        const rx = y <= 2 ? 4.4 : 3.6;
-        const rz = y <= 2 ? 5.2 : 4.0;
-        for (let dx = -5; dx <= 5; dx++) {
-          for (let dz = -5; dz <= 6; dz++) {
-            if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.0) {
-              draw.point(xFoot + dx, y, dz, y === 0 ? PAL.clawObsidian : scaleObsidianPaint(xFoot + dx, y, dz));
-            }
-          }
-        }
-      }
-      // Three forward draconic toes with curved bone talons touching y = 0 + rear dewclaw spur
-      for (const [tdx, tdz] of [
-        [-3.0, 9.0],
-        [0.0, 11.0],
-        [3.0, 9.0],
-      ]) {
-        draw.rod(
-          [
-            [xFoot + tdx * 0.5, 3.0, 4.5, 1.5],
-            [xFoot + tdx * 0.85, 1.4, tdz - 2.0, 1.2],
-            [xFoot + tdx, 0.5, tdz, 0.9],
-          ],
-          (x, y, z) => (z >= tdz - 1.5 ? PAL.clawTip : scaleCrimsonDeepPaint(x, y, z)),
-        );
-        draw.point(Math.round(xFoot + tdx), 0, Math.round(tdz), PAL.clawTip);
-      }
-      // Rear stabilizing heel spur flush at y = 0
-      draw.rod(
-        [
-          [xFoot, 2.2, -4.5, 1.3],
-          [xFoot, 0.6, -7.0, 0.9],
-        ],
-        () => PAL.clawTip,
-      );
-      draw.point(xFoot, 0, -7, PAL.clawTip);
-    });
-  }
-
-  const handle = model.complete();
-  handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = AVAILABLE_ACTIONS;
-  if (handle.object3D?.userData) {
-    handle.object3D.userData.voxelStats = handle.stats;
-    handle.object3D.userData.familyLook = look;
-  }
-
-  return handle;
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  const handle = buildDragonkinEliteRig(ASSET_ID, ctx);
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
-}
-
-function _w7b_orig_build(id = ASSET_ID, ctx = {}) {
-  if (id && typeof id === 'object') {
-    return buildVisual(id);
-  }
-  return buildDragonkinEliteRig(id || ASSET_ID, ctx);
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.64, y: 0, z: -1.18 }),
-  max: Object.freeze({ x: 0.64, y: 2.44, z: 0.72 }),
+  min: Object.freeze({ x: -0.624, y: 0, z: -1.144 }),
+  max: Object.freeze({ x: 0.676, y: 2.470, z: 0.624 }),
 });
-
-function makeRigidSocket(socketId, parentBoneId, x, y, z) {
-  return Object.freeze({
-    socketId,
-    parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    localMatrix: Object.freeze([
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      x, y, z, 1,
-    ]),
-    inheritScale: false,
-  });
-}
-
-const CREATURE_SOCKETS = Object.freeze([
-  makeRigidSocket('hand.R', 'arm_R_lower', 0.02, -0.42, 0.14),
-  makeRigidSocket('hand.L', 'arm_L_lower', -0.02, -0.42, 0.14),
-  makeRigidSocket('back.high', 'torso', 0, 0.44, -0.26),
-  makeRigidSocket('head', 'head', 0, 0.36, -0.02),
-]);
 
 const COLLIDERS = Object.freeze([
   Object.freeze({
@@ -1150,142 +268,572 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-const DRAGONKIN_ELITE_ARCHETYPE = new ArticulatedCreatureSculptBase({
-  id: ASSET_ID,
-  name: '龙人精英阶',
-  nameEn: 'Dragonkin Drakelord Elite',
-  lore: '盘踞于高地崖窟与火山口的高阶鳞龙人统领，身披赤黑角鳞与熔金胸腹重鳞，冠顶高耸分叉王冠双龙角，背后折叠厚实双翼并曳带棘长尾，能将炽息凝于爪刃与咆哮之中。',
-  tags: ['creature', 'fauna', 'dragonkin', 'biped', 'elite', 'volcanic'],
-  icon: `icon_${ASSET_ID}`,
-  rigCategory: 'biped',
-  voxelSize: VOXEL_SIZE,
-  combatStats: {
-    level: 11,
-    maxHp: 148,
-    ac: 18,
-    speed: 9.5,
-    abilities: { STR: 20, DEX: 14, CON: 19, INT: 12, WIS: 14, CHA: 16 },
-    actions: ['attack_claw_r', 'attack_tail_sweep', 'roar', 'attack_charge'],
-    xpReward: 780,
-  },
-  buildRigFn(materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
-    const idx = Math.abs(Number(variantSeed) || 0) % ALL_COVERED_LOOKS.length;
-    return buildDragonkinEliteRig(ASSET_ID, {
-      lodLevel: 0,
-      look: ALL_COVERED_LOOKS[idx],
-      voxelSizeMeters: voxelSize,
-      materials,
-    });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
+const TONES = Object.freeze({
+  crimsonLit: makeTone('scale', 0x7a2329, 0.022),
+  crimsonMain: makeTone('scale', 0x56171d, 0.022),
+  crimsonShade: makeTone('scale', 0x330d12, 0.02),
+  obsidian: makeTone('scale', 0x22171b, 0.018),
+  ashLit: makeTone('scale', 0x4a4248, 0.022),
+  ashMain: makeTone('scale', 0x322b30, 0.022),
+  ashShade: makeTone('scale', 0x1d181c, 0.02),
+  wingMembrane: makeTone('scale', 0x6f1c24, 0.022),
+  wingVein: makeTone('scale', 0xd64924, 0.018),
+  goldLit: makeTone('metal', 0xe2ab43, 0.016),
+  goldMain: makeTone('metal', 0xbd8128, 0.018),
+  goldDark: makeTone('metal', 0x7b4f18, 0.018),
+  steelEdge: makeTone('metal', 0x9aa4b2, 0.016),
+  hornTip: makeTone('plaster', 0xf0e6d2, 0.014),
+  mawDark: makeTone('scale', 0x621824, 0.014),
+  haftLit: makeTone('timber', 0x523422, 0.018),
+  haftDark: makeTone('timber', 0x2d1b12, 0.018),
+  emberCore: 0xffd166,
+  emberGlow: 0xff5a1f,
 });
 
-export const EYE_PROFILE = Object.freeze({
-  pupilShape: 'VerticalSlit',
-  nocturnalDilate: true,
-  nightGlow: 0.78,
-  moodTint: 'volcanic_ember',
-});
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.14, 0.02, 0.1]),
-      max: Object.freeze([-0.12, 0.1, 0.18]),
-    }),
-    center: Object.freeze([-0.13, 0.06, 0.14]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.02,
-    pupilShape: 'VerticalSlit',
-    irisHex: 0xf06820,
-    eyelidHex: 0x221c20,
-    nocturnal: true,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.14, 0.02, 0.1]),
-      max: Object.freeze([0.16, 0.1, 0.18]),
-    }),
-    center: Object.freeze([0.15, 0.06, 0.14]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.02,
-    pupilShape: 'VerticalSlit',
-    irisHex: 0xf06820,
-    eyelidHex: 0x221c20,
-    nocturnal: true,
-  }),
-]);
-const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
+function normalizeLook(raw) {
+  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
+  const rank = RANKS.includes(raw.rank) ? raw.rank : 'elite';
+  const form = FORMS.includes(raw.form) ? raw.form : 'base';
+  const regional = raw.regional === 'caldera_ash' ? 'caldera_ash' : null;
+  return { familyId: 'dragonkin', rank, specialty: null, form, regional };
+}
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
+function buildDragonkinEliteRig(id = ASSET_ID, ctx = {}) {
+  const look = normalizeLook(ctx.look);
+  const isDrakelord = look.rank === 'drakelord';
+  const isPyroarch = look.rank === 'pyroarch';
+  const isCrowned = look.form === 'crowned_horns';
+  const isAsh = look.regional === 'caldera_ash';
+
+  const scaleShade = makeSegmentedShader({
+    lit: isAsh ? TONES.ashLit : TONES.crimsonLit,
+    main: isAsh ? TONES.ashMain : TONES.crimsonMain,
+    shade: isAsh ? TONES.ashShade : TONES.crimsonShade,
+    accent: TONES.obsidian,
+    litThreshold: 0.34,
+    shadeThreshold: -0.26,
+    mat: 'scale',
+  });
+
+  const goldShade = makeSegmentedShader({
+    lit: TONES.goldLit,
+    main: TONES.goldMain,
+    shade: TONES.goldDark,
+    mat: 'forged_metal',
+  });
+
+  const bladeShade = (x, y, z) => ({
+    color: z >= 14 ? TONES.steelEdge(x, y, z) : (y % 4 === 0 ? TONES.goldLit(x, y, z) : TONES.goldDark(x, y, z)),
+    mat: 'forged_metal',
+  });
+
+  const haftShade = makeSegmentedShader({
+    lit: TONES.haftLit,
+    main: TONES.haftLit,
+    shade: TONES.haftDark,
+    mat: 'timber',
+  });
+
+  const clawIvoryScale = (x, y, z) => ({
+    color: y <= 1 || z >= 9 ? TONES.hornTip(x, y, z) : TONES.obsidian(x, y, z),
+    mat: 'scale',
+  });
+
+  const handle = buildHostileBipedRig({
+    id,
+    voxelSizeMeters: VS,
+    archetype: 'biped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    socketSpecs: SOCKET_SPECS,
+    extraAnimate(rigHandle, t, clip) {
+      const tail0 = rigHandle.joints.tail_0;
+      const tail1 = rigHandle.joints.tail_1;
+      const head = rigHandle.joints.head;
+      const armR = rigHandle.joints.arm_R_upper;
+      if (clip === 'attack_tail_sweep') {
+        if (tail0) tail0.rotation.y += 0.32 * Math.sin(t * 5.4);
+        if (tail1) tail1.rotation.y += 0.40 * Math.sin(t * 5.4 - 0.5);
+      } else if (clip === 'roar' || clip === 'special') {
+        const wave = 0.5 + 0.5 * Math.sin(t * 3.6);
+        if (head) head.rotation.x -= 0.22 * wave;
+        if (armR) armR.rotation.x -= 0.42 * wave;
+      }
+    },
+    sculpt(part) {
+      // 1. PELVIS ([0, 39, 0]) - Heavy armored waist, gilded battle belt & tassets
+      part('pelvis', 'root', [0, 39, 0], [-14, 27, -12], [14, 48, 12], 'scale', (h) => {
+        h.superEllipsoid(0, 39.5, 0, 9.8, 7.0, 7.8, 2.25, scaleShade, 'scale');
+        h.superEllipsoid(0, 43.0, 0.2, 10.6, 2.4, 8.2, 2.35, goldShade, 'forged_metal');
+        // Armored front & back tasset lappets
+        h.box(-4, 29, 6, 4, 42, 9, (x, y, z) => (
+          Math.abs(x) === 4 || y <= 30 ? goldShade(x, y, z) : TONES.obsidian(x, y, z)
+        ), 'forged_metal');
+        h.box(-5, 30, -9, 5, 42, -6, TONES.obsidian, 'scale');
+        if (isDrakelord || isPyroarch) {
+          h.box(-11, 36, -3, -9, 43, 3, goldShade, 'forged_metal');
+          h.box(9, 36, -3, 11, 43, 3, goldShade, 'forged_metal');
+        }
+      });
+
+      // 2. 2-SEGMENT ARMORED SPINED DRAGON TAIL (tail_0 -> tail_1, unified 'scale' material)
+      part('tail_0', 'pelvis', [0, 37, -7], [-8, 27, -22], [8, 45, -5], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 38.0, z: -5.5, rx: 5.6, ry: 5.0, rz: 5.0, p: 2.15 },
+            { x: 0, y: 34.0, z: -13.0, rx: 4.8, ry: 4.4, rz: 4.6, p: 2.15 },
+            { x: 0, y: 30.5, z: -20.0, rx: 4.0, ry: 3.8, rz: 4.0, p: 2.15 },
+          ],
+          (x, y, z, nx, ny, nz) => (ny < -0.38 ? TONES.goldMain(x, y, z) : scaleShade(x, y, z, nx, ny, nz)),
+          'scale',
+        );
+        for (const z of [-10, -16]) {
+          h.box(-1, 37, z, 1, 41, z + 2, TONES.obsidian, 'scale');
+        }
+      });
+
+      part('tail_1', 'tail_0', [0, 30, -19], [-6, 15, -45], [6, 37, -17], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 30.5, z: -18.0, rx: 4.0, ry: 3.8, rz: 3.8, p: 2.15 },
+            { x: 0, y: 24.8, z: -30.0, rx: 3.3, ry: 3.2, rz: 3.6, p: 2.1 },
+            { x: 0, y: 20.5, z: -41.5, rx: 2.2, ry: 2.1, rz: 2.8, p: 2.0 },
+          ],
+          (x, y, z, nx, ny, nz) => (ny < -0.4 ? TONES.goldDark(x, y, z) : (z <= -37 ? TONES.hornTip(x, y, z) : scaleShade(x, y, z, nx, ny, nz))),
+          'scale',
+        );
+        for (const [y, z] of [[31, -22], [27, -29], [24, -36], [22, -41]]) {
+          h.box(0, y, z, 0, y + 3, z + 2, TONES.obsidian, 'scale');
+        }
+      });
+
+      // 3. TORSO ([0, 47, 0]) - Gilded obsidian-scale cuirass, ember-runed chest crest & solid folded wings (-Z)
+      part('torso', 'pelvis', [0, 47, 0], [-18, 42, -20], [18, 86, 14], 'scale', (h) => {
+        h.sculptHumanoidTorso({
+          pelvisY: 45.0,
+          waistY: 51.5,
+          chestY: 62.0,
+          shoulderY: 67.5,
+          zPelvis: 0.0,
+          zWaist: 0.5,
+          zChest: 2.0,
+          zShoulder: 1.8,
+          rPelvis: [8.8, 5.0, 6.6],
+          rWaist: [8.0, 4.4, 6.0],
+          rChest: [12.4, 7.6, 8.6],
+          rShoulder: [13.8, 5.4, 7.4],
+          shadeFn: (x, y, z, nx, ny, nz) => {
+            if (z >= 6.0 && Math.abs(x) <= 5.6 && y >= 47 && y <= 67) {
+              return { color: y % 4 === 0 ? TONES.goldDark(x, y, z) : TONES.goldMain(x, y, z), mat: 'forged_metal' };
+            }
+            if (z <= -5.5 && Math.abs(x) <= 2.0) return { color: TONES.obsidian(x, y, z), mat: 'scale' };
+            return scaleShade(x, y, z, nx, ny, nz);
+          },
+          mat: 'scale',
+        });
+
+        // Heavy gilded collar gorget
+        h.superEllipsoid(0, 67.5, 2.5, 10.5, 2.4, 6.5, 2.35, goldShade, 'forged_metal');
+
+        // Ember-runed chest core (emissive_rune, strictly separate from Style A eye_cornea!)
+        const runeR = isPyroarch ? 3.2 : 2.1;
+        h.ellipsoid(0, 61.5, 10.6, runeR, runeR + 0.8, 1.4, (x, y) => (
+          Math.abs(x) <= 1 && Math.abs(y - 61.5) <= 1.5 ? TONES.emberCore : TONES.emberGlow
+        ), 'emissive_rune');
+
+        // Drakelord elevated gilded nape-shield collar
+        if (isDrakelord) {
+          for (const s of [-1, 1]) {
+            h.sculptChain([{ x: s * 6.5, y: 69.0, z: -4.5, rx: 1.8, ry: 2.0, rz: 1.8, p: 2.2 }, { x: s * 10.0, y: 74.5, z: -7.0, rx: 1.4, ry: 2.0, rz: 1.4, p: 2.1 }], goldShade, 'forged_metal');
+          }
+        }
+
+        // Dramatic solid 2-3v-thick folded dragon wing-crests hugging upper back (-Z)
+        for (const s of [-1, 1]) {
+          // Thick sweeping upper wing-arm arch
+          h.sculptChain(
+            [
+              { x: s * 4.0, y: 64.0, z: -5.5, rx: 2.6, ry: 2.6, rz: 2.6, p: 2.2 },
+              { x: s * 9.5, y: 72.5, z: -11.0, rx: 2.5, ry: 2.8, rz: 2.6, p: 2.2 },
+              { x: s * 13.5, y: 80.0, z: -15.5, rx: 2.0, ry: 2.6, rz: 2.2, p: 2.15 },
+            ],
+            TONES.obsidian,
+            'scale',
+          );
+          // Folded lower wing-sail solidly filled & veined in ember-crimson along -Z (thick 2-3v, no hollow hole!)
+          h.sculptChain(
+            [
+              { x: s * 12.0, y: 76.0, z: -14.5, rx: 2.2, ry: 4.2, rz: 2.4, p: 2.25 },
+              { x: s * 13.5, y: 64.5, z: -16.0, rx: 2.1, ry: 5.5, rz: 2.6, p: 2.25 },
+              { x: s * 10.6, y: 53.0, z: -13.8, rx: 2.0, ry: 4.2, rz: 2.2, p: 2.2 },
+              { x: s * 6.8, y: 58.0, z: -9.8, rx: 2.4, ry: 6.5, rz: 2.6, p: 2.2 },
+            ],
+            (x, y, z) => ({
+              color: (Math.abs(x) >= 12.5 || z <= -16.4)
+                ? TONES.obsidian(x, y, z)
+                : ((y % 7 === 0) ? TONES.wingVein(x, y, z) : TONES.wingMembrane(x, y, z)),
+              mat: 'scale',
+            }),
+            'scale',
+          );
+          // Solid inner wing-membrane panel bridging upper arch down into torso back (eliminates gap!)
+          for (let py = 56; py <= 72; py += 1) {
+            const tx = Math.round(s * (7 + (py - 56) * 0.25));
+            const tz = Math.round(-10 - (py - 56) * 0.25);
+            h.box(s * 6, py, tz - 2, tx + s * 2, py, tz + 1, (x, y, z) => ({
+              color: (y % 6 === 0) ? TONES.wingVein(x, y, z) : TONES.wingMembrane(x, y, z),
+              mat: 'scale',
+            }), 'scale');
+          }
+          if (isPyroarch) {
+            // Blazing ember magma-vent apex jets on Pyroarch wing crests
+            h.box(s * 12, 81, -17, s * 15, 84, -14, TONES.emberGlow, 'emissive_rune');
+          }
+        }
+      });
+
+      // 4. NECK ([0, 68, 2]) - Muscular armored draconic neck
+      part('neck', 'torso', [0, 68, 2], [-8, 63, -6], [8, 78, 10], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 65.5, z: 1.5, rx: 5.8, ry: 4.8, rz: 5.6, p: 2.2 },
+            { x: 0, y: 70.5, z: 2.8, rx: 5.2, ry: 4.5, rz: 5.0, p: 2.2 },
+            { x: 0, y: 75.0, z: 4.2, rx: 4.8, ry: 4.2, rz: 4.8, p: 2.2 },
+          ],
+          (x, y, z, nx, ny, nz) => (z >= 5.2 ? TONES.goldMain(x, y, z) : scaleShade(x, y, z, nx, ny, nz)),
+          'scale',
+        );
+        h.box(-1, 68, -4, 1, 75, -1, TONES.obsidian, 'scale');
+      });
+
+      // 5. HEAD ([0, 75, 5]) - Crowned obsidian-and-gold double horns, solid snout & Style A eyes
+      part('head', 'neck', HEAD_PIVOT, HEAD_LO, [16, 95, 24], 'scale', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 72.5, z: 3.5, rx: 5.2, ry: 4.8, rz: 5.2, p: 2.2 },
+            { x: 0, y: 76.5, z: 5.4, rx: 6.4, ry: 5.6, rz: 6.0, p: 2.25 },
+            { x: 0, y: 77.6, z: 8.8, rx: 5.8, ry: 4.6, rz: 4.0, p: 2.25 },
+          ],
+          scaleShade,
+          'scale',
+        );
+        // Elongated regal draconic snout sculpted solid into head (NO separate jaw bone!)
+        h.sculptChain(
+          [
+            { x: 0, y: 73.2, z: 11.2, rx: 4.5, ry: 3.3, rz: 3.8, p: 2.25 },
+            { x: 0, y: 72.4, z: 16.0, rx: 3.4, ry: 2.7, rz: 3.6, p: 2.25 },
+            { x: 0, y: 72.0, z: 20.2, rx: 2.5, ry: 2.0, rz: 2.6, p: 2.2 },
+          ],
+          scaleShade,
+          'scale',
+        );
+        h.box(-2, 70, 15, 2, 71, 19, TONES.mawDark, 'scale');
+        for (const s of [-1, 1]) {
+          // Ivory fangs on glossy 'scale' to keep head draw budget lean (0 P1!)
+          h.box(s * 2, 68, 18, s * 2, 71, 19, TONES.hornTip, 'scale');
+          h.point(s * 1, 73, 21, TONES.obsidian, 'scale');
+        }
+
+        // Crowned obsidian-and-gold double horns sweeping high up to y = 94 (~2.444m!)
+        for (const s of [-1, 1]) {
+          // Primary sweeping obsidian horn with ivory/gold tips
+          h.sculptChain(
+            [
+              { x: s * 4.0, y: 79.0, z: 3.4, rx: 2.2, ry: 2.2, rz: 2.2, p: 2.15 },
+              { x: s * 7.2, y: 83.8, z: -1.6, rx: 1.9, ry: 1.9, rz: 1.9, p: 2.1 },
+              { x: s * 10.0, y: 89.0, z: -6.2, rx: 1.5, ry: 1.6, rz: 1.6, p: 2.05 },
+              { x: s * 11.4, y: 92.8, z: -8.6, rx: 1.2, ry: 1.4, rz: 1.2, p: 2.0 },
+            ],
+            (x, y, z) => ({ color: y >= 90 ? TONES.goldLit(x, y, z) : TONES.obsidian(x, y, z), mat: y >= 87 ? 'forged_metal' : 'scale' }),
+            'scale',
+          );
+          // Secondary gold-edged outer crown horn fork
+          h.sculptChain(
+            [
+              { x: s * 6.5, y: 82.0, z: 0.0, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.1 },
+              { x: s * 10.5, y: 86.2, z: 1.8, rx: 1.3, ry: 1.5, rz: 1.3, p: 2.05 },
+              { x: s * (isDrakelord ? 13.0 : 11.8), y: isDrakelord ? 91.0 : 88.5, z: 2.4, rx: 1.1, ry: 1.3, rz: 1.1, p: 2.0 },
+            ],
+            goldShade,
+            'forged_metal',
+          );
+          // Cheek crest horn
+          h.sculptChain(
+            [
+              { x: s * 5.2, y: 74.5, z: 3.0, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.1 },
+              { x: s * 8.6, y: 75.5, z: -2.0, rx: 1.2, ry: 1.3, rz: 1.3, p: 2.0 },
+            ],
+            TONES.obsidian,
+            'scale',
+          );
+        }
+
+        // Form: crowned_horns molten-gold forehead diadem & spikes
+        if (isCrowned) {
+          h.box(-5, 79, 8, 5, 81, 10, goldShade, 'forged_metal');
+          h.box(-1, 81, 9, 1, 85, 11, goldShade, 'forged_metal');
+          h.box(-5, 81, 8, -4, 84, 10, goldShade, 'forged_metal');
+          h.box(4, 81, 8, 5, 84, 10, goldShade, 'forged_metal');
+        }
+        // Rank: pyroarch blazing solar halo arc welded solidly into crown horns
+        if (isPyroarch) {
+          h.sculptChain(
+            [
+              { x: -10.5, y: 88.0, z: 1.8, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.1 },
+              { x: -5.5, y: 91.5, z: 1.2, rx: 1.3, ry: 1.3, rz: 1.3, p: 2.1 },
+              { x: 0.0, y: 92.5, z: 1.0, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.1 },
+              { x: 5.5, y: 91.5, z: 1.2, rx: 1.3, ry: 1.3, rz: 1.3, p: 2.1 },
+              { x: 10.5, y: 88.0, z: 1.8, rx: 1.4, ry: 1.4, rz: 1.4, p: 2.1 },
+            ],
+            (x, y) => (Math.abs(x) <= 4 || y >= 92 ? TONES.emberCore : TONES.emberGlow),
+            'emissive_rune',
+          );
+        }
+
+        // Style A recessed ember-amber vertical-slit eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        h.placeForwardEyePair({
+          xStartAbs: EYE_X_START,
+          yEven: EYE_Y_EVEN,
+          zCornea: EYE_Z_CORNEA,
+          widthX: 3,
+          heightY: 2,
+          depthZ: 2,
+          eyeStyle: 'cornea',
+          irisHex: EYE_IRIS_HEX,
+          pupilHex: EYE_PUPIL_HEX,
+          glintHex: EYE_GLINT_HEX,
+          lidHex: EYE_LID_HEX,
+          browHex: EYE_BROW_HEX,
+          verticalSlit: true,
+        });
+        for (const s of [-1, 1]) {
+          h.box(s * 5, EYE_Y_EVEN - 1, EYE_Z_CORNEA - 3, s * 5, EYE_Y_EVEN + 2, EYE_Z_CORNEA - 1, scaleShade, 'scale');
+        }
+        h.box(-1, EYE_Y_EVEN, EYE_Z_CORNEA - 2, 1, EYE_Y_EVEN + 2, EYE_Z_CORNEA, scaleShade, 'scale');
+      });
+
+      // 6. HEAVY ARMS, FLARED GILDED PAULDRONS & MIGHTY DRAGON-CLEAVER / PYRO-HALBERD
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const isRight = side === 'R';
+        const shX = s * 13;
+        const elX = s * 15;
+
+        part(`arm_${side}_upper`, 'torso', [shX, 66, 1], [s < 0 ? -24 : 8, 46, -7], [s < 0 ? -8 : 24, 78, 10], 'scale', (h) => {
+          h.sculptChain(
+            [
+              { x: shX - s * 3.0, y: 66.0, z: 1.5, rx: 4.8, ry: 4.6, rz: 4.8, p: 2.2 },
+              { x: shX + s * 1.2, y: 58.0, z: 1.8, rx: 4.2, ry: 4.2, rz: 4.2, p: 2.2 },
+              { x: elX, y: 49.0, z: 2.2, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.2 },
+            ],
+            scaleShade,
+            'scale',
+          );
+          // Heavy flared gilded obsidian-scale pauldron + upward ridge spike
+          h.superEllipsoid(shX + s * 2.5, 67.5, 1.5, 5.8, 3.8, 5.6, 2.35, goldShade, 'forged_metal');
+          h.sculptChain(
+            [
+              { x: shX + s * 5.0, y: 69.5, z: 1.0, rx: 1.8, ry: 1.8, rz: 1.8, p: 2.15 },
+              { x: shX + s * 8.2, y: isDrakelord || isPyroarch ? 75.5 : 73.0, z: 0.0, rx: 1.2, ry: 1.6, rz: 1.3, p: 2.0 },
+            ],
+            goldShade,
+            'forged_metal',
+          );
+        });
+
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [elX, 49, 2], [elX - 6, 23, -5], [elX + (isRight ? 12 : 6), 80, 24], 'scale', (h) => {
+          h.sculptChain(
+            [
+              { x: elX, y: 50.0, z: 2.2, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.2 },
+              { x: elX + s * 0.8, y: 41.0, z: 4.8, rx: 3.5, ry: 3.5, rz: 3.5, p: 2.2 },
+              { x: elX + s * 0.8, y: 33.5, z: 7.0, rx: 3.2, ry: 3.0, rz: 3.2, p: 2.25 },
+            ],
+            scaleShade,
+            'scale',
+          );
+          // Gilded vambrace cuff
+          h.superEllipsoid(elX + s * 0.8, 40.0, 5.2, 3.8, 2.8, 3.8, 2.35, goldShade, 'forged_metal');
+          // Taloned hand (ivory-tipped claws on glossy 'scale' to preserve draw budget!)
+          h.superEllipsoid(elX + s * 0.8, 32.0, 8.2, 3.0, 2.4, 2.8, 2.3, TONES.obsidian, 'scale');
+          for (const dx of [-2, 0, 2]) {
+            h.box(elX + dx, 29, 9, elX + dx, 31, 11, clawIvoryScale, 'scale');
+          }
+
+          // Mighty forged dragon-cleaver / pyro-halberd angled outward clear of face & snout!
+          if (isRight) {
+            const gx = elX + 2.0;
+            h.sculptChain(
+              [
+                { x: gx - 0.8, y: 26.0, z: 4.2, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.15 },
+                { x: gx + 0.4, y: 33.5, z: 7.5, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.15 },
+                { x: gx + 2.8, y: 47.0, z: 11.4, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.15 },
+                { x: gx + 5.0, y: 60.0, z: 14.4, rx: 1.6, ry: 1.6, rz: 1.6, p: 2.15 },
+              ],
+              haftShade,
+              'timber',
+            );
+            // Gilded pommel & heavy cross-collar
+            h.box(gx - 2, 24, 2, gx + 1, 27, 6, goldShade, 'forged_metal');
+            h.box(gx + 3, 57, 12, gx + 7, 62, 16, goldShade, 'forged_metal');
+            // Broad curved dragon-cleaver / pyro-halberd axe-head blade
+            h.sculptChain(
+              [
+                { x: gx + 5.2, y: 61.5, z: 15.2, rx: 1.6, ry: 3.0, rz: 3.4, p: 2.3 },
+                { x: gx + 5.8, y: 67.5, z: 17.6, rx: 1.5, ry: 4.4, rz: isPyroarch ? 4.8 : 4.2, p: 2.25 },
+                { x: gx + 5.8, y: 74.8, z: 18.8, rx: 1.2, ry: 3.2, rz: 2.4, p: 2.1 },
+              ],
+              bladeShade,
+              'forged_metal',
+            );
+            // Rear crescent spike & glowing ember-rune crest embedded along blade
+            h.box(gx + 4, 62, 10, gx + 6, 65, 13, bladeShade, 'forged_metal');
+            h.box(gx + 5, 64, 15, gx + 6, 70, 18, TONES.emberGlow, 'emissive_rune');
+          }
+        });
+      }
+
+      // 7. ARMORED DRACONIC LEGS, GILDED GREAVES & 3-CLAWED FEET FLUSH AT y = 0..2
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const hipX = s * 7;
+
+        part(`leg_${side}_upper`, 'pelvis', [hipX, 37, 0], [hipX - 6, 17, -11], [hipX + 6, 43, 10], 'scale', (h) => {
+          h.sculptChain(
+            [
+              { x: hipX, y: 38.5, z: 0.2, rx: 5.0, ry: 4.8, rz: 5.0, p: 2.2 },
+              { x: hipX, y: 29.8, z: 4.0, rx: 4.4, ry: 4.4, rz: 4.4, p: 2.2 },
+              { x: hipX, y: 19.8, z: -4.2, rx: 3.6, ry: 3.6, rz: 3.6, p: 2.2 },
+            ],
+            (x, y, z, nx, ny, nz) => (Math.abs(x - hipX) >= 3.5 && y >= 26 && y <= 36 ? TONES.goldMain(x, y, z) : scaleShade(x, y, z, nx, ny, nz)),
+            'scale',
+          );
+        });
+
+        part(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 20, -4], [hipX - 6, 4, -10], [hipX + 6, 24, 7], 'scale', (h) => {
+          h.sculptChain(
+            [
+              { x: hipX, y: 20.8, z: -4.2, rx: 3.5, ry: 3.4, rz: 3.5, p: 2.2 },
+              { x: hipX, y: 12.6, z: -1.4, rx: 3.2, ry: 3.2, rz: 3.2, p: 2.2 },
+              { x: hipX, y: 5.8, z: 1.5, rx: 3.3, ry: 2.8, rz: 3.3, p: 2.2 },
+            ],
+            scaleShade,
+            'scale',
+          );
+          // Armored gilded front shin greave
+          h.box(hipX - 3, 9, 2, hipX + 3, 18, 4, goldShade, 'forged_metal');
+        });
+
+        part(`foot_${side}`, `leg_${side}_lower`, [hipX, 6, 1], [hipX - 6, 0, -5], [hipX + 6, 9, 12], 'scale', (h) => {
+          h.sculptGroundedFoot({
+            xHip: hipX,
+            ankleY: 6.5,
+            zAnkle: 1.5,
+            zFoot: 2.8,
+            footH: 2,
+            footRx: 3.6,
+            footRz: 4.8,
+            style: 'talon',
+            footShade: TONES.obsidian,
+            soleShade: TONES.obsidian,
+            clawShade: clawIvoryScale,
+            footMat: 'scale',
+            clawMat: 'scale',
+          });
+        });
+      }
+    },
+  });
+
+  if (ctx.scope?.onDispose) {
+    const rawDispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(rawDispose);
+    handle.dispose = () => {
+      cancel?.();
+      rawDispose();
+    };
+  }
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  return buildDragonkinEliteRig(ASSET_ID, ctx);
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') {
+    return buildDragonkinEliteRig(ASSET_ID, id);
+  }
+  return buildDragonkinEliteRig(id || ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  return buildDragonkinEliteRig(ASSET_ID, ctx);
+}
+
+const BASE_ENTRY = buildHostileBipedEntry({
   id: ASSET_ID,
-  itemId: ITEM_ID,
   packId: PACK_ID,
   name: '龙人精英阶',
   nameEn: 'Dragonkin Drakelord Elite',
   lore: '盘踞于高地崖窟与火山口的高阶鳞龙人统领，身披赤黑角鳞与熔金胸腹重鳞，冠顶高耸分叉王冠双龙角，背后折叠厚实双翼并曳带棘长尾，能将炽息凝于爪刃与咆哮之中。',
   category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze(['creature', 'fauna', 'dragonkin', 'biped', 'elite', 'drakelord', 'volcanic']),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  rigCategory: 'biped',
+  sizeTier: 'large',
+  speciesId: 'dragonkin',
+  vs: VS,
   bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  budget: Object.freeze({
-    category: 'creature',
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    declaredPrimitives: 152,
-    maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'obsidian_scales', 'molten_gold']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  }),
-  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
-  intelligenceTier: 'High',
-  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    sizeTier: 'large',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'dragonkin',
-    eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.8, nightGlow: 0.45, moodTint: 'molten_gold' }),
-    intelligenceTier: 'High',
-    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
-    sockets: CREATURE_SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'roar']),
-  }),
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   creatureFamily: CREATURE_FAMILY,
   variantMatrix: VARIANT_MATRIX,
-  motionProfile: MOTION_PROFILE,
-  availableActions: AVAILABLE_ACTIONS,
-  motionFit,
-  polymorphicInstance: DRAGONKIN_ELITE_ARCHETYPE,
+  socketSpecs: SOCKET_SPECS,
+  colliders: COLLIDERS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
+  combatStats: Object.freeze({
+    level: 11,
+    maxHp: 148,
+    ac: 18,
+    speed: 9.5,
+    abilities: Object.freeze({ STR: 20, DEX: 14, CON: 19, INT: 12, WIS: 14, CHA: 16 }),
+    actions: Object.freeze(['attack_claw_r', 'attack_tail_sweep', 'roar', 'attack_charge']),
+    xpReward: 780,
+  }),
+  tags: [
+    'creature',
+    'fauna',
+    'dragonkin',
+    'biped',
+    'elite',
+    'drakelord',
+    'volcanic',
+  ],
   buildVisual,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  itemId: ITEM_ID,
+  voxelSizeMeters: VS,
+  groundOffsetY: 0,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
   build,
   createInstance,
-  eyeSockets: EYE_SOCKETS,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

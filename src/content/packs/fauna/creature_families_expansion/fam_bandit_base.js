@@ -1,189 +1,53 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_bandit_base.js
- * Session 5 Phase 4 (Wave P4F09 / Seat neon03) standalone Creature V3.2 module:
- * `cfam_bandit_base` (pack_fauna_creature_families_expansion).
+ * Wave-CR-04 clean rebuild using `hostileBipedRigKit.js` (`0.022m/v`).
  *
- * Sculpted Highway Bandit (`险道劫匪` / `Highway Bandit`):
- * - Road-hardened brigand and mountain-pass lookout (`trade_road` / `hills` /
- *   `canyon` / `grove`): pulled-up travel hood or lower-face bandit mask,
- *   weathered patched leather jerkin, diagonal satchel & bulging coin pouch,
- *   forged steel weaponry (curved short dagger, bearded hand-axe, and compact
- *   hand-crossbow), and wrapped-gaiter leather boots grounded flush at y = 0
- *   across both LOD0 and LOD1.
- * - Direct Skill 13 multi-material mesh buffer binding:
- *   - `metallic_forged`: forged weapon blades, belt buckle, shoulder studs,
- *     and crossbow steel prod.
- *   - `opaque_voxel`: weathered leather armor, cloth hood/mask, satchel, and
- *     wrapped boots.
- * - Strictly mirrored `L = -X, R = +X`, wired with `JointConstraints`
- *   (`jointLimits`) and `MOTION_FIT` (`preset: 'humanoid'`).
+ * Asset: `cfam_bandit_base` (险道劫匪 / Highway Bandit)
+ * Road-hardened outlaw highwayman and mountain-pass lookout (~1.78m tall):
+ * - Athletic tapered leather jerkin with asymmetric shoulder strap, diagonal
+ *   bandolier, left-hip loot satchel, right-hip bulging drawstring coin pouch,
+ *   and rugged hip tassets grounded over slate trousers.
+ * - Distinct `hooded_dagger` (pulled-up weathered travel hood, forged curved
+ *   short dagger, veteran twin daggers + stolen gold chest chain) and
+ *   `masked_axe` (crimson lower-face bandana mask, forged bearded hand-axe,
+ *   compact braced off-hand crossbow, veteran iron browband + back bolt quiver).
+ * - Style A recessed amber-hazel `eye_cornea` (ID 30) framed by crisp
+ *   `eyelid_skin` (ID 31) orbits peering beneath the hood brim or above the
+ *   bandana mask; ZERO separate `jaw` bone.
+ * - Wrapped-gaiter leather road boots grounded solidly at `y = 0..2`.
+ * - Visually differentiates ALL 8 `VARIANT_MATRIX` looks (`common`/`veteran`,
+ *   `hooded_dagger`/`masked_axe`, plain/`canyon_raider`).
  */
 
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-
-// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "humanoid",
-  archetype: "agile_biped",
-  intelligenceTier: "High",
-  dignityTier: "WildPredator",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: '#221b18',
-      eyelidHex: "#8d6a52",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: '#3b2c22',
-      backingHex: '#1f1612',
-    },
-    overlays: {
-      eyeGlow01: 0.15,
-      eyeGlowHex: "#e6b25c",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.054,
-        0.09,
-        0.09
-      ],
-      "max": [
-        -0.018,
-        0.126,
-        0.126
-      ]
-    },
-    "center": [
-      -0.036,
-      0.108,
-      0.108
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.018,
-    "pupilShape": "Round",
-    "irisHex": "#e6b25c",
-    "eyelidHex": 10254424,
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#e6b25c",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.036,
-        0.09,
-        0.09
-      ],
-      "max": [
-        0.072,
-        0.126,
-        0.126
-      ]
-    },
-    "center": [
-      0.054,
-      0.108,
-      0.108
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.018,
-    "pupilShape": "Round",
-    "irisHex": "#e6b25c",
-    "eyelidHex": 10254424,
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#e6b25c",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w8aAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w8aWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-
+  buildHostileBipedEntry,
+  buildHostileBipedRig,
+  computeForwardEyeSockets,
+  createHostileExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/hostileBipedRigKit.js';
 
 export const ASSET_ID = 'cfam_bandit_base';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
-export const VOXEL_SIZE = 0.018;
+export const VOXEL_SIZE = 0.022;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'fabric',
+  'timber',
+  'forged_metal',
+  'skin_living',
+  'eye_cornea',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['common', 'veteran']);
 const FORMS = Object.freeze(['hooded_dagger', 'masked_axe']);
@@ -217,13 +81,71 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const EYE_PROFILE = Object.freeze({
+  eyeless: false,
+  eyeMaterialKey: 'eye_cornea',
   pupilShape: 'Round',
   nocturnalDilate: 0.2,
   nightGlow: 0.0,
   moodTint: 'hazel',
 });
+
 export const INTELLIGENCE_TIER = 'High';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']);
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'humanoid',
+  archetype: 'agile_biped',
+  intelligenceTier: INTELLIGENCE_TIER,
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+const HEAD_PIVOT = Object.freeze([0, 69, 1]);
+const HEAD_LO = Object.freeze([-8, 64, -10]);
+const HEAD_HI = Object.freeze([8, 82, 10]);
+
+// evenLo(HEAD_LO[2]) = -10 -> odd zCornea = 5 pairs [4, 5] into one LOD1 bin.
+// evenLo(HEAD_LO[1]) = 64 -> even yEven = 72 pairs [72, 73] into one LOD1 bin.
+const EYE_SPEC = Object.freeze({
+  xStartAbs: 2,
+  yEven: 72,
+  zCornea: 5,
+  widthX: 2,
+  heightY: 2,
+  depthZ: 2,
+});
+
+const PAL = Object.freeze({
+  irisHex: 0xe6b25c,
+  pupilHex: 0x16110d,
+  glintHex: 0xfff8e6,
+  lidHex: 0x8f664b,
+  browHex: 0x2e211a,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  ...EYE_SPEC,
+  eyeStyle: 'cornea',
+  irisHex: PAL.irisHex,
+  eyelidHex: PAL.lidHex,
+  pupilShape: 'Round',
+  nocturnal: false,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createHostileExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#8f664b',
+  lashHex: '#221814',
+  lipHex: '#59362c',
+  backingHex: '#1f1512',
+  eyeGlow01: 0.15,
+  eyeGlowHex: '#e6b25c',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -243,9 +165,10 @@ export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'humanoid',
   bendSign: 1,
   attackStyle: 'nimble_stab',
-  intelligenceTier: 'High',
+  intelligenceTier: INTELLIGENCE_TIER,
   emergentActions: Object.freeze(['yawn', 'doze', 'flee_panic']),
-  eyeProfile: Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.2, nightGlow: 0.0, moodTint: 'hazel' }),
+  eyeProfile: EYE_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -257,41 +180,27 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -5 * VS, 1.5 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -5 * VS, 1.5 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({
-      id: 'snout',
-      bone: 'head',
-      at: Object.freeze([0, 1.0 * VOXEL_SIZE, 8.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'hand_r',
-      bone: 'arm_R_lower',
-      at: Object.freeze([0, -15.0 * VOXEL_SIZE, 4.0 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'hand_l',
-      bone: 'arm_L_lower',
-      at: Object.freeze([0, -15.0 * VOXEL_SIZE, 4.0 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
+    Object.freeze({ id: 'snout', bone: 'head', at: Object.freeze([0, 2 * VS, 6 * VS]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, 2 * VS, 6 * VS]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'hand_r', bone: 'arm_R_lower', at: Object.freeze([0, -12 * VS, 4 * VS]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'hand_l', bone: 'arm_L_lower', at: Object.freeze([0, -12 * VS, 4 * VS]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'back', bone: 'torso', at: Object.freeze([0, 14 * VS, -7 * VS]), up: UP_VEC, forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'seat', bone: 'pelvis', at: Object.freeze([0, -4 * VS, 0]), up: UP_VEC, forward: FWD_VEC }),
+    Object.freeze({ id: 'head_top', bone: 'head', at: Object.freeze([0, 11 * VS, 0]), up: UP_VEC, forward: FWD_VEC }),
   ]),
 });
 
@@ -314,7 +223,7 @@ export const VARIANT_MATRIX = Object.freeze({
   familyId: 'bandit',
   speciesId: 'bandit',
   assetId: ASSET_ID,
-  voxelSizeMeters: VOXEL_SIZE,
+  voxelSizeMeters: VS,
   defaultLook: DEFAULT_LOOK,
   ranks: RANKS,
   forms: FORMS,
@@ -334,7 +243,7 @@ export const VARIANT_MATRIX = Object.freeze({
     Object.freeze({
       key: 'veteran_hooded_dagger_plain',
       look: Object.freeze({ familyId: 'bandit', rank: 'veteran', specialty: null, form: 'hooded_dagger', regional: null }),
-      structuralSummary: 'Veteran hooded ambush captain with iron-studded steel shoulder pauldrons, longer weathered cloak, and twin forged daggers.',
+      structuralSummary: 'Veteran hooded ambush captain with iron-studded steel shoulder pauldrons, longer weathered cape, and twin forged daggers.',
     }),
     Object.freeze({
       key: 'veteran_masked_axe_plain',
@@ -364,463 +273,16 @@ export const VARIANT_MATRIX = Object.freeze({
   ]),
 });
 
-const ORAL_META = Object.freeze({
-  back: 4,
-  tip: 9,
-  lipY: 85,
-  throat: 0x3b1f20,
-  palate: 0x8a4b4e,
-  tongue: 0xc26e72,
-  gum: 0x733a3d,
-  teeth: 0xefe9dc,
-  baleen: false,
-});
-
-const BANDIT_JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', true),
-  torso: jointLimits('torso', false, { rx: [-0.22, 0.26], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
-  cloak_0: jointLimits('tail', false, { rx: [-0.16, 0.42], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
-  neck_0: jointLimits('neck', false, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
-  head: jointLimits('head', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.18, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30] }),
-  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.18, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65] }),
-  arm_L_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  arm_R_lower: jointLimits('elbow', false, { rx: [-1.25, 0.16], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
-  leg_L_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16] }),
-  leg_R_upper: jointLimits('hip', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22] }),
-  leg_L_lower: jointLimits('knee', false, { rx: [0, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_R_lower: jointLimits('knee', false, { rx: [0, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_L_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_foot: jointLimits('ankle', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-});
-
-// Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
-const skinTanned = paint('plaster', 0xc99a78);
-const skinShade = paint('plaster', 0xa67a5c);
-const leatherWorn = paint('timber', 0x5c3e2c);
-const leatherDark = paint('timber', 0x3b281d);
-const leatherSand = paint('timber', 0x8f6b47);
-const clothCharcoal = paint('silk', 0x2f3136);
-const clothCrimson = paint('silk', 0x8c242b);
-const clothOchre = paint('silk', 0xb36a30);
-const clothSand = paint('silk', 0xb8a382);
-const trousersSlate = paint('plaster', 0x3e4247);
-const woodHaft = paint('timber', 0x734b2e);
-const steelBlade = paint('metal', 0xc2ccd6);
-const steelDark = paint('metal', 0x6f7a85);
-const brassBuckle = paint('metal', 0xcfa044);
-
-const PAL = Object.freeze({
-  eyeDark: 0x1c1816,
-  eyeWhite: 0xf4f0e8,
-  hairDark: 0x2b231d,
-  pouchGold: 0xd9a83b,
-});
-
-function resolveLook(rawLook) {
-  if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
-  return {
-    familyId: rawLook.familyId ?? 'bandit',
-    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
-    specialty: null,
-    form: rawLook.form === 'masked_axe' ? 'masked_axe' : 'hooded_dagger',
-    regional: rawLook.regional === 'canyon_raider' ? 'canyon_raider' : null,
-  };
-}
-
-function makeMaterialSculptor(boneFn) {
-  boneFn('root', null, [0, 0, 0]);
-  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fabric') => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    if (dims.some((n) => n < 2 || n > 256)) throw RangeError('Split oversized bone ' + name);
-    boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const safeMat = (m) => {
-        if (m === 'metallic_forged') return 'forged_metal';
-        if (m === 'opaque_voxel' || m === undefined || m === 1) return defaultMat;
-        return m;
-      };
-      const point = (x, y, z, color, matKey = defaultMat) => {
-        if (color == null || color === 0) return;
-        const col = typeof color === 'function' ? color(x, y, z) : color;
-        if (col != null && col !== 0) g.set(x - a, y - b, z - c, col, safeMat(matKey));
-      };
-      const rod = (nodes, color, matKey = defaultMat) => {
-        const colorFn = typeof color === 'function'
-          ? (lx, ly, lz) => color(lx + a, ly + b, lz + c)
-          : null;
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color: typeof color === 'number' ? color : 0x5c3e2c, colorFn, matKey: safeMat(matKey), stepsPerSeg: 44 },
-        );
-      };
-      const box = (x0, y0, z0, x1, y1, z1, colFn, matKey = defaultMat) => {
-        const ix0 = Math.round(Math.min(x0, x1));
-        const ix1 = Math.round(Math.max(x0, x1));
-        const iy0 = Math.round(Math.min(y0, y1));
-        const iy1 = Math.round(Math.max(y0, y1));
-        const iz0 = Math.round(Math.min(z0, z1));
-        const iz1 = Math.round(Math.max(z0, z1));
-        for (let x = ix0; x <= ix1; x++) {
-          for (let y = iy0; y <= iy1; y++) {
-            for (let z = iz0; z <= iz1; z++) {
-              const res = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
-              if (res == null || res === 0) continue;
-              if (Array.isArray(res)) point(x, y, z, res[0], res[1] ?? matKey);
-              else point(x, y, z, res, matKey);
-            }
-          }
-        }
-      };
-      draw({ g, point, rod, box });
-    });
-  };
-}
-
-export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
-  const vs = Number.isFinite(ctx.voxelSizeMeters)
-    ? ctx.voxelSizeMeters
-    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
-  const look = resolveLook(ctx.look);
-  const isVeteran = look.rank === 'veteran';
-  const isMaskedAxe = look.form === 'masked_axe';
-  const isCanyon = look.regional === 'canyon_raider';
-  const isHighwayman = isVeteran && !isMaskedAxe;
-  const isCrossbowLookout = isVeteran && isMaskedAxe;
-
-  const jerkinLeather = isCanyon ? leatherSand : leatherWorn;
-  const scarfCloth = isCanyon ? clothOchre : clothCrimson;
-  const hoodCloth = isCanyon ? clothSand : clothCharcoal;
-
-  const rigCtx = { ...ctx, lodLevel };
-
-  const kernel = rig(id, vs, 'biped', rigCtx, {
-    oral: ORAL_META,
-    limits: BANDIT_JOINT_LIMITS,
-    motionProfile: MOTION_PROFILE,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    availableActions: AVAILABLE_ACTIONS,
-    lodStep: 2,
-    solve(n, t, clip) {
-      if (clip === 'attack' || clip === 'attack_claw_r') {
-        if (n.name === 'arm_R_upper' || n.name === 'arm_R_lower') {
-          n.rotation.x -= 0.88 * Math.abs(Math.sin(t * 6.2));
-        }
-      } else if (clip === 'attack_claw_l' || clip === 'special') {
-        if (n.name === 'arm_L_upper') n.rotation.x -= 0.78;
-        if (n.name === 'arm_R_upper' && clip === 'special') n.rotation.x -= 0.62;
-      } else if (clip === 'run' || clip === 'attack_charge') {
-        if (n.name === 'cloak_0') n.rotation.x = 0.24 + 0.08 * Math.sin(t * 7.0);
-        if (n.name === 'torso') n.rotation.x += 0.14;
-      }
-    },
-  });
-
-  const part = makeMaterialSculptor(kernel.bone);
-
-  // 1. PELVIS ([0, 47, 0]): Leather utility belt, brass buckle, diagonal satchel & bulging coin pouch
-  part('pelvis', 'root', [0, 47, 0], [-12, 34, -9], [12, 55, 9], ({ rod, box }) => {
-    rod(
-      [
-        [0, 43, 0, 7.6],
-        [0, 48, 0, 7.8],
-        [0, 53, 0, 7.0],
-      ],
-      trousersSlate,
-      'opaque_voxel',
-    );
-    // Heavy studded bandit belt with forged brass buckle (`metallic_forged`)
-    box(-9, 49, -7, 9, 52, 7, (x, y, z) => {
-      if (Math.abs(x) < 7 && Math.abs(z) < 6) return null;
-      if (z >= 6 && Math.abs(x) <= 2) return [brassBuckle(x, y, z), 'metallic_forged'];
-      if (isVeteran && y === 50 && (x + z) % 3 === 0) return [steelDark(x, y, z), 'metallic_forged'];
-      return [leatherDark(x, y, z), 'opaque_voxel'];
-    }, 'opaque_voxel');
-
-    // Slung leather loot satchel on left hip (-X)
-    box(-11, 41, -3, -8, 49, 3, (x, y, z) => {
-      if (y === 45 && x === -11 && Math.abs(z) <= 1) return [brassBuckle(x, y, z), 'metallic_forged'];
-      return [jerkinLeather(x, y, z), 'opaque_voxel'];
-    }, 'opaque_voxel');
-
-    // Bulging drawstring coin pouch on right hip (+X)
-    box(8, 42, -2, 11, 48, 3, (x, y, z) => {
-      if (y === 47) return [PAL.pouchGold, 'metallic_forged'];
-      return [clothSand(x, y, z), 'opaque_voxel'];
-    }, 'opaque_voxel');
-
-    // Weathered leather hip-tasset skirt flaps
-    box(-8, 39, -7, 8, 49, -5, jerkinLeather, 'opaque_voxel');
-    box(-8, 40, 5, -3, 49, 7, jerkinLeather, 'opaque_voxel');
-    box(3, 40, 5, 8, 49, 7, jerkinLeather, 'opaque_voxel');
-  });
-
-  // 2. TORSO ([0, 54, 0]): Patched leather jerkin, diagonal satchel strap, scarf & studded shoulders
-  part('torso', 'pelvis', [0, 54, 0], [-14, 52, -10], [14, 82, 10], ({ rod, box }) => {
-    rod(
-      [
-        [0, 54, 0, 7.2],
-        [0, 63, 0, 9.0],
-        [0, 72, 0, 10.4],
-        [0, 78, 0.5, 6.4],
-      ],
-      (x, y, z) => {
-        // Diagonal leather cross-strap for hip satchel
-        if (Math.abs(x - (y - 65) * 0.55) <= 1.4 && (z >= 6 || z <= -5)) {
-          return leatherDark(x, y, z);
-        }
-        // High knotted bandit neck scarf
-        if (y >= 74) return scarfCloth(x, y, z);
-        // Patched worn leather jerkin panels
-        return ((x + y) % 7 === 0) ? leatherDark(x, y, z) : jerkinLeather(x, y, z);
-      },
-      'opaque_voxel',
-    );
-
-    // Forged steel diagonal strap buckle & chest studs (`metallic_forged`)
-    box(1, 66, 7, 3, 68, 9, brassBuckle, 'metallic_forged');
-
-    // Asymmetric weathered leather or veteran riveted steel shoulder pauldrons
-    for (const s of [-1, 1]) {
-      const mat = (isVeteran || s < 0) ? 'forged_metal' : 'fabric';
-      rod(
-        [
-          [s * 8.5, 74, 0, 3.8],
-          [s * 11.5, 75, 0, 3.4],
-        ],
-        (x, y, z) => (mat === 'forged_metal' ? steelDark(x, y, z) : leatherDark(x, y, z)),
-        mat,
-      );
-    }
-    if (isCrossbowLookout) {
-      // Leather crossbow-bolt quiver slung across upper back with iron-tipped quarrels
-      rod([[-4, 58, -8, 2.5], [5, 74, -9, 2.7]], leatherDark, 'fabric');
-      for (const [bx, by] of [[4, 79], [7, 78], [2, 80]]) {
-        box(bx, by - 4, -10, bx + 1, by, -8, steelBlade, 'forged_metal');
-      }
-    } else if (isHighwayman) {
-      // Stolen gold coin-chain & flared crimson highwayman collar scarf across chest
-      rod([[-7, 74, 7, 1.4], [0, 68, 9, 1.5], [7, 74, 7, 1.4]], PAL.pouchGold, 'forged_metal');
-    }
-  });
-
-  // 3. WEATHERED BANDIT SHOULDER CAPE / SCARF TAIL (`cloak_0`)
-  part('cloak_0', 'torso', [0, 75, -7], [-11, 46, -13], [11, 77, -5], ({ box }) => {
-    const hemY = isVeteran ? 48 : 56;
-    for (let y = hemY; y <= 75; y++) {
-      const halfW = Math.round(7.5 + (75 - y) * 0.08);
-      const zBack = Math.round(-8 - (75 - y) * 0.12);
-      box(-halfW, y, zBack - 1, halfW, y, zBack, (x, yy, z) =>
-        (yy <= hemY + 2 ? scarfCloth(x, yy, z) : hoodCloth(x, yy, z)),
-        'opaque_voxel',
-      );
-    }
-  });
-
-  // 4. NECK_0 ([0, 78, 0.5]): Scarf-wrapped neck
-  part('neck_0', 'torso', [0, 78, 0.5], [-4, 76, -4], [4, 85, 5], ({ rod }) => {
-    rod(
-      [
-        [0, 77, 0.5, 3.4],
-        [0, 83, 1.0, 3.0],
-      ],
-      (x, y, z) => (y <= 81 ? scarfCloth(x, y, z) : skinTanned(x, y, z)),
-      'opaque_voxel',
-    );
-  });
-
-  // 5. HEAD ([0, 84, 1]): Pulled-up travel hood OR lower-face bandit mask with alert eyes
-  part('head', 'neck_0', [0, 84, 1], [-8, 81, -8], [8, 99, 10], ({ rod, box, point }) => {
-    rod(
-      [
-        [0, 85, 1.0, 4.8],
-        [0, 90, 1.0, 5.7],
-        [0, 94, 0.5, 5.1],
-      ],
-      (x, y, z) => {
-        // Lower-face bandana mask on masked_axe & highwayman variants
-        if ((isMaskedAxe || isHighwayman) && y <= 89 && z >= 2) return scarfCloth(x, y, z);
-        // Dark cropped hair on masked_axe or inner shadow under hood
-        if (y >= 94 || z <= -1) return PAL.hairDark;
-        return z <= 1 ? skinShade(x, y, z) : skinTanned(x, y, z);
-      },
-      'fabric',
-    );
-
-    // Sharp alert eyes (L = -X, R = +X) with Turn 24 eye_cornea / eyelid_skin separation
-    for (const s of [-1, 1]) {
-      const ex = s * 3;
-      box(ex - 1, 88, 6, ex + 1, 88, 7, skinShade, 'eyelid_skin');
-      box(ex - 1, 91, 6, ex + 1, 91, 7, skinShade, 'eyelid_skin');
-      box(ex, 89, 6, ex, 90, 7, PAL.eyeDark, 'eye_cornea');
-      box(ex - s, 89, 6, ex - s, 90, 7, PAL.eyeWhite, 'eye_cornea');
-      box(ex - 1, 92, 6, ex + 1, 92, 7, PAL.hairDark, 'opaque_voxel');
-    }
-
-    // Pulled-up deep road hood framing head on hooded_dagger variant (or veteran steel brow-band on masked_axe)
-    if (!isMaskedAxe) {
-      box(-7, 84, -7, 7, 98, 6, (x, y, z) => {
-        if (z >= 2 && Math.abs(x) <= 5 && y >= 85 && y <= 94) return null;
-        if (Math.hypot(x / 7.2, (y - 91) / 7.4, (z + 0.5) / 7.2) > 1.05) return null;
-        return [hoodCloth(x, y, z), 'opaque_voxel'];
-      }, 'opaque_voxel');
-    } else if (isVeteran) {
-      // Riveted iron brow headband over masked raider's forehead (`metallic_forged`)
-      box(-6, 93, -4, 6, 94, 7, (x, y, z) => {
-        if (Math.abs(x) < 5 && z < 6) return null;
-        return [steelDark(x, y, z), 'metallic_forged'];
-      }, 'metallic_forged');
-    }
-  });
-
-  // 6. ARMS & FORGED WEAPONRY (`L = -X, R = +X`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const sx = s * 11.5;
-    const elbowX = s * 13.0;
-
-    const sxIn = s * 8.5;
-    const xArmLo = Math.floor(Math.min(sxIn, elbowX)) - 4;
-    const xArmHi = Math.ceil(Math.max(sxIn, elbowX)) + 4;
-    part(`arm_${side}_upper`, 'torso', [sx, 73, 0.5], [xArmLo, 51, -5], [xArmHi, 78, 6], ({ rod }) => {
-      rod(
-        [
-          [sxIn, 73.5, 0.5, 3.8],
-          [sx, 73.5, 0.5, 3.5],
-          [elbowX, 64.0, 0.0, 2.9],
-          [elbowX, 54.0, 0.5, 2.7],
-        ],
-        hoodCloth,
-        'opaque_voxel',
-      );
-    });
-
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [elbowX, 55.5, 0.5], [Math.floor(elbowX) - 8, 35, -5], [Math.ceil(elbowX) + 8, 61, 22], ({ rod, box }) => {
-      rod(
-        [
-          [elbowX, 58.0, 0.5, 2.7],
-          [elbowX, 55.5, 0.5, 2.6],
-          [elbowX, 48.0, 2.2, 2.3],
-          [elbowX, 42.0, 4.0, 2.2],
-        ],
-        (x, y, z) => (y <= 50 ? leatherDark(x, y, z) : hoodCloth(x, y, z)),
-        'opaque_voxel',
-      );
-
-      const hx = Math.round(elbowX);
-      // Gloved fist
-      box(hx - 2, 39, 3, hx + 2, 43, 6, leatherDark, 'opaque_voxel');
-
-      if (s > 0) {
-        // RIGHT HAND WEAPON: Forged Curved Short Dagger (`hooded_dagger`) OR Bearded Hand-Axe (`masked_axe`)
-        if (!isMaskedAxe) {
-          // Wooden hilt + forged brass crossguard + curved steel blade (`metallic_forged`)
-          box(hx - 1, 39, 5, hx + 1, 42, 8, woodHaft, 'opaque_voxel');
-          box(hx - 2, 39, 8, hx + 2, 43, 9, brassBuckle, 'metallic_forged');
-          box(hx, 40, 9, hx + 1, 42, 16, steelBlade, 'metallic_forged');
-          box(hx, 41, 16, hx + 1, 42, 19, steelBlade, 'metallic_forged');
-        } else {
-          // Bearded Bandit Hand-Axe: stout timber haft + forged crescent steel axehead (`metallic_forged`)
-          box(hx, 37, 5, hx + 1, 48, 7, woodHaft, 'opaque_voxel');
-          box(hx, 46, 7, hx + 1, 51, 13, steelDark, 'metallic_forged');
-          box(hx, 44, 12, hx + 1, 52, 14, steelBlade, 'metallic_forged');
-        }
-      } else {
-        // LEFT HAND: Compact Hand-Crossbow (`masked_axe`) OR Veteran off-hand parrying dagger (`hooded_dagger`)
-        if (isMaskedAxe) {
-          // Wooden tiller stock + forged steel crossbow prod & bolt (`metallic_forged`)
-          box(hx - 1, 41, 5, hx + 1, 43, 13, woodHaft, 'opaque_voxel');
-          box(hx - 6, 42, 11, hx + 6, 43, 13, steelDark, 'metallic_forged');
-          box(hx, 43, 8, hx, 44, 16, steelBlade, 'metallic_forged');
-        } else if (isVeteran) {
-          box(hx - 1, 39, 6, hx + 1, 42, 8, brassBuckle, 'metallic_forged');
-          box(hx, 40, 8, hx, 42, 15, steelBlade, 'metallic_forged');
-        }
-      }
-    });
-  }
-
-  // 7. LEGS, WRAPPED SHIN-GAITERS & STURDY ROAD BOOTS FLUSH AT y = 0 (`L = -X, R = +X`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const hx = s * 4.8;
-
-    const xLegLo = Math.floor(hx) - 5;
-    const xLegHi = Math.ceil(hx) + 5;
-    part(`leg_${side}_upper`, 'pelvis', [hx, 44, 0], [xLegLo, 20, -6], [xLegHi, 51, 6], ({ rod }) => {
-      rod(
-        [
-          [hx, 48.0, 0.0, 4.2],
-          [hx, 44.5, 0.0, 3.9],
-          [hx, 34.0, 0.5, 3.3],
-          [hx, 24.5, 0.5, 2.9],
-        ],
-        (x, y, z) => ((y === 34 || y === 35) ? leatherDark(x, y, z) : trousersSlate(x, y, z)),
-        'opaque_voxel',
-      );
-    });
-
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 24.5, 0.5], [xLegLo, 4, -6], [xLegHi, 30, 6], ({ rod }) => {
-      rod(
-        [
-          [hx, 24.5, 0.5, 2.85],
-          [hx, 15.0, 0.0, 2.5],
-          [hx, 5.5, 0.0, 2.4],
-        ],
-        (x, y, z) => {
-          // Cross-wrapped shin gaiter bindings above leather boot cuff
-          if (y >= 13 && y <= 21) return (y % 2 === 0 ? clothSand(x, y, z) : leatherDark(x, y, z));
-          return leatherWorn(x, y, z);
-        },
-        'opaque_voxel',
-      );
-    });
-
-    // Sturdy strapped leather road boot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [hx, 5.5, 0.0], [xLegLo, 0, -5], [xLegHi, 9, 9], ({ box, point }) => {
-      const fx = Math.round(hx);
-      box(fx - 2, 2, -2, fx + 2, 7, 4, leatherWorn, 'opaque_voxel');
-      box(fx - 2, 0, -2, fx + 2, 1, 7, leatherDark, 'opaque_voxel');
-      point(fx, 4, 4, brassBuckle(fx, 4, 4), 'metallic_forged');
-    });
-  }
-
-  const handle = kernel.complete();
-  handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = AVAILABLE_ACTIONS;
-  return handle;
-}
-
-function _w8aOrig_build(idOrCtx = ASSET_ID, ctx = {}) {
-  const isObj = idOrCtx && typeof idOrCtx === 'object';
-  const resolvedId = isObj ? ASSET_ID : (idOrCtx || ASSET_ID);
-  const resolvedCtx = isObj ? idOrCtx : (ctx || {});
-  const handle = buildBanditBaseRig(resolvedId, resolvedCtx);
-  if (resolvedCtx.scope && typeof resolvedCtx.scope.onDispose === 'function' && !resolvedCtx.scope.disposed) {
-    const rawDispose = handle.dispose.bind(handle);
-    const cancel = resolvedCtx.scope.onDispose(rawDispose);
-    handle.dispose = () => {
-      cancel?.();
-      rawDispose();
-    };
-  }
-  return handle;
-}
-
-function _w8aOrig_buildVisual(ctx = {}) {
-  return build(ASSET_ID, ctx);
-}
-
-function _w8aOrig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
+export const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.0, -0.264, 0.088]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([0.0, -0.264, 0.088]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0.0, 0.308, -0.154]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0.0, 0.242, 0.0]) }),
+]);
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.34, y: 0, z: -0.25 }),
-  max: Object.freeze({ x: 0.34, y: 1.78, z: 0.38 }),
+  min: Object.freeze({ x: -0.352, y: 0, z: -0.242 }),
+  max: Object.freeze({ x: 0.352, y: 1.782, z: 0.396 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -837,168 +299,603 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-function makeSocket(socketId, parentBoneId, x, y, z) {
-  return Object.freeze({
-    socketId,
-    parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    inheritScale: false,
-  });
-}
-
-const SOCKETS = Object.freeze([
-  makeSocket('hand.R', 'arm_R_lower', 0.0, -0.270, 0.090),
-  makeSocket('hand.L', 'arm_L_lower', 0.0, -0.270, 0.090),
-  makeSocket('back.high', 'torso', 0.0, 0.360, -0.162),
-  makeSocket('head', 'head', 0.0, 0.252, 0.0),
-]);
-
-const BANDIT_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
-  id: ASSET_ID,
-  name: '险道劫匪',
-  nameEn: 'Highway Bandit',
-  lore: '埋伏于商道隘口、丘陵峡谷与林间小径的武装劫匪，头戴兜帽或蒙面巾，身着做旧皮甲、斜挎腰包与钱袋，持锻钢短刀、短斧或紧凑手弩，绑腿皮靴稳踏山路。',
-  tags: ['fauna', 'creature', 'creature_family', 'bandit', 'biped', 'trade_road', 'hills', 'canyon', 'grove'],
-  icon: `icon_${ASSET_ID}`,
-  rigCategory: 'biped',
-  voxelSize: VOXEL_SIZE,
-  combatStats: {
-    level: 3,
-    maxHp: 38,
-    ac: 13,
-    speed: 9.6,
-    abilities: { STR: 12, DEX: 14, CON: 12, INT: 10, WIS: 11, CHA: 10 },
-    actions: ['quick_dagger_slash', 'bearded_axe_chop', 'ambush_bolt'],
-    xpReward: 160,
-  },
-  buildRigFn(_materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
-    const seededLook = VARIANT_MATRIX.looks[Math.abs(Number(variantSeed) || 0) % VARIANT_MATRIX.looks.length].look;
-    return buildBanditBaseRig(ASSET_ID, { voxelSizeMeters: voxelSize, look: seededLook });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      return rigHandle.animate(elapsed, animState);
-    }
-    return null;
-  },
+const BANDIT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.24], ry: [-0.28, 0.28], rz: [-0.16, 0.16], bend: 0.36 }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.42 }),
+  neck: jointLimits('neck', false, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.56 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.42], ry: [-0.50, 0.50], rz: [-0.24, 0.24], bend: 0.62 }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.25, 0.90], ry: [-0.45, 0.45], rz: [-0.65, 0.30], bend: 1.38 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.25, 0.90], ry: [-0.45, 0.45], rz: [-0.30, 0.65], bend: 1.38 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.25, 0.04], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 1.30 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.25, 0.04], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 1.30 }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.22, 0.16], bend: 0.92 }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.80], ry: [-0.20, 0.20], rz: [-0.16, 0.22], bend: 0.92 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 1.08 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.05], ry: [-0.08, 0.08], rz: [-0.08, 0.08], bend: 1.08 }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.50 }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.44, 0.44], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 0.50 }),
 });
 
-const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.072, 0.072, 0.09]),
-      max: Object.freeze([-0.018, 0.144, 0.126]),
-    }),
-    center: Object.freeze([-0.036, 0.108, 0.108]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
-    pupilShape: 'Round',
-    irisHex: 0x6b5838,
-    eyelidHex: 0x9c7858,
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.036, 0.072, 0.09]),
-      max: Object.freeze([0.09, 0.144, 0.126]),
-    }),
-    center: Object.freeze([0.054, 0.108, 0.108]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
-    pupilShape: 'Round',
-    irisHex: 0x6b5838,
-    eyelidHex: 0x9c7858,
-    nocturnal: false,
-  }),
-]);
-const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
+const TONES = Object.freeze({
+  skinLit: makeTone('plaster', 0xd6a785, 0.014),
+  skinMain: makeTone('plaster', 0xc29170, 0.014),
+  skinShade: makeTone('plaster', 0x9b6e52, 0.014),
+  hairDark: makeTone('fur', 0x2b211a, 0.015),
+  leatherLit: makeTone('fur', 0x734e37, 0.016),
+  leatherMain: makeTone('fur', 0x573a27, 0.016),
+  leatherShade: makeTone('fur', 0x3a2519, 0.014),
+  sandLeatherLit: makeTone('fur', 0xa88055, 0.016),
+  sandLeatherMain: makeTone('fur', 0x87623e, 0.016),
+  sandLeatherShade: makeTone('fur', 0x5d4229, 0.014),
+  hoodLit: makeTone('silk', 0x41464f, 0.016),
+  hoodMain: makeTone('silk', 0x2d3138, 0.016),
+  hoodShade: makeTone('silk', 0x1e2126, 0.014),
+  sandHoodLit: makeTone('silk', 0xcab490, 0.016),
+  sandHoodMain: makeTone('silk', 0xa89270, 0.016),
+  sandHoodShade: makeTone('silk', 0x7d6b50, 0.014),
+  crimsonLit: makeTone('silk', 0xa82c34, 0.016),
+  crimsonMain: makeTone('silk', 0x852128, 0.016),
+  crimsonShade: makeTone('silk', 0x5c151a, 0.014),
+  ochreLit: makeTone('silk', 0xcc7b38, 0.016),
+  ochreMain: makeTone('silk', 0xa45e28, 0.016),
+  ochreShade: makeTone('silk', 0x73411b, 0.014),
+  trouserLit: makeTone('silk', 0x4b5159, 0.014),
+  trouserMain: makeTone('silk', 0x373c43, 0.014),
+  trouserShade: makeTone('silk', 0x25282e, 0.012),
+  gaiterSand: makeTone('silk', 0xb69e7a, 0.016),
+  woodLit: makeTone('timber', 0x855936, 0.016),
+  woodMain: makeTone('timber', 0x674326, 0.016),
+  woodShade: makeTone('timber', 0x452b18, 0.014),
+  steelLit: makeTone('metal', 0xd0dae3, 0.014),
+  steelMain: makeTone('metal', 0x8e99a6, 0.016),
+  steelDark: makeTone('metal', 0x59626e, 0.014),
+  bronzeLit: makeTone('metal', 0xc29963, 0.014),
+  bronzeDark: makeTone('metal', 0x785b36, 0.014),
+  brassGold: makeTone('metal', 0xd6a73e, 0.014),
+  bootSole: makeTone('fur', 0x211915, 0.010),
+});
 
-export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
-  contractVersion: CONTRACT_VERSION,
+function resolveLook(rawLook) {
+  if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
+  return {
+    familyId: rawLook.familyId ?? 'bandit',
+    rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
+    specialty: null,
+    form: rawLook.form === 'masked_axe' ? 'masked_axe' : 'hooded_dagger',
+    regional: rawLook.regional === 'canyon_raider' ? 'canyon_raider' : null,
+  };
+}
+
+function makeBanditShaders(isCanyon) {
+  const skin = makeSegmentedShader({
+    lit: TONES.skinLit,
+    main: TONES.skinMain,
+    shade: TONES.skinShade,
+    litThreshold: 0.36,
+    shadeThreshold: -0.26,
+    mat: 'skin_living',
+  });
+  const jerkin = makeSegmentedShader({
+    lit: isCanyon ? TONES.sandLeatherLit : TONES.leatherLit,
+    main: isCanyon ? TONES.sandLeatherMain : TONES.leatherMain,
+    shade: isCanyon ? TONES.sandLeatherShade : TONES.leatherShade,
+    litThreshold: 0.34,
+    shadeThreshold: -0.24,
+    mat: 'fur',
+  });
+  const leatherDark = makeSegmentedShader({
+    lit: TONES.leatherMain,
+    main: TONES.leatherShade,
+    shade: TONES.bootSole,
+    litThreshold: 0.35,
+    shadeThreshold: -0.25,
+    mat: 'fur',
+  });
+  const hood = makeSegmentedShader({
+    lit: isCanyon ? TONES.sandHoodLit : TONES.hoodLit,
+    main: isCanyon ? TONES.sandHoodMain : TONES.hoodMain,
+    shade: isCanyon ? TONES.sandHoodShade : TONES.hoodShade,
+    litThreshold: 0.32,
+    shadeThreshold: -0.26,
+    mat: 'fabric',
+  });
+  const scarf = makeSegmentedShader({
+    lit: isCanyon ? TONES.ochreLit : TONES.crimsonLit,
+    main: isCanyon ? TONES.ochreMain : TONES.crimsonMain,
+    shade: isCanyon ? TONES.ochreShade : TONES.crimsonShade,
+    litThreshold: 0.30,
+    shadeThreshold: -0.28,
+    mat: 'fabric',
+  });
+  const trousers = makeSegmentedShader({
+    lit: TONES.trouserLit,
+    main: TONES.trouserMain,
+    shade: TONES.trouserShade,
+    litThreshold: 0.35,
+    shadeThreshold: -0.25,
+    mat: 'fabric',
+  });
+  const wood = makeSegmentedShader({
+    lit: TONES.woodLit,
+    main: TONES.woodMain,
+    shade: TONES.woodShade,
+    litThreshold: 0.30,
+    shadeThreshold: -0.26,
+    mat: 'timber',
+  });
+  const steel = makeSegmentedShader({
+    lit: TONES.steelLit,
+    main: TONES.steelMain,
+    shade: TONES.steelDark,
+    litThreshold: 0.30,
+    shadeThreshold: -0.26,
+    mat: 'forged_metal',
+  });
+  const pauldronMetal = makeSegmentedShader({
+    lit: isCanyon ? TONES.bronzeLit : TONES.steelMain,
+    main: isCanyon ? TONES.bronzeDark : TONES.steelDark,
+    shade: TONES.steelDark,
+    litThreshold: 0.32,
+    shadeThreshold: -0.24,
+    mat: 'forged_metal',
+  });
+  return { skin, jerkin, leatherDark, hood, scarf, trousers, wood, steel, pauldronMetal };
+}
+
+function animateBanditBase(handle, t, clip, actionT) {
+  const torso = handle.joints.torso;
+  const armR = handle.joints.arm_R_upper;
+  const armL = handle.joints.arm_L_upper;
+  const foreR = handle.joints.arm_R_lower;
+  const foreL = handle.joints.arm_L_lower;
+
+  if (clip === 'attack' || clip === 'attack_claw_r' || clip === 'attack_pounce') {
+    const slash = Math.sin(actionT * 6.4);
+    if (torso) torso.rotation.y = -0.18 * slash;
+    if (armR) {
+      armR.rotation.x = -0.92 + 0.56 * slash;
+      armR.rotation.z = 0.22;
+    }
+    if (foreR) foreR.rotation.x = -0.34 - 0.22 * Math.max(0, -slash);
+  } else if (clip === 'attack_claw_l') {
+    const slash = Math.sin(actionT * 6.2);
+    if (armL) armL.rotation.x = -0.82 + 0.44 * slash;
+    if (foreL) foreL.rotation.x = -0.38;
+  } else if (clip === 'prowl' || clip === 'run' || clip === 'attack_charge') {
+    if (torso) torso.rotation.x = Math.min(0.24, torso.rotation.x + 0.14);
+    if (foreR) foreR.rotation.x = Math.min(0, foreR.rotation.x - 0.22);
+    if (foreL) foreL.rotation.x = Math.min(0, foreL.rotation.x - 0.18);
+  } else if (clip === 'idle') {
+    if (foreR) foreR.rotation.x = -0.16 + 0.04 * Math.sin(t * 1.8);
+    if (foreL) foreL.rotation.x = -0.14 - 0.04 * Math.sin(t * 1.8);
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const look = resolveLook(ctx.look);
+  const isVeteran = look.rank === 'veteran';
+  const isMaskedAxe = look.form === 'masked_axe';
+  const isCanyon = look.regional === 'canyon_raider';
+  const isHighwayman = isVeteran && !isMaskedAxe;
+  const isCrossbowLookout = isVeteran && isMaskedAxe;
+  const sh = makeBanditShaders(isCanyon);
+
+  const headLoZEven = evenLo(HEAD_LO[2]);
+  const zCornea = (EYE_SPEC.zCornea - headLoZEven) % 2 === 1 ? EYE_SPEC.zCornea : EYE_SPEC.zCornea + 1;
+
+  const handle = buildHostileBipedRig({
+    id: ASSET_ID,
+    voxelSizeMeters: VS,
+    archetype: 'biped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: BANDIT_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    socketSpecs: SOCKET_SPECS,
+    extraAnimate: animateBanditBase,
+    sculpt(part) {
+      // 1. PELVIS: slate outlaw trousers, studded belt, brass buckle, left loot satchel & right coin pouch
+      part('pelvis', 'root', [0, 38, 0], [-12, 26, -8], [12, 46, 9], 'fur', (h) => {
+        h.superEllipsoid(0, 38.5, 0, 7.4, 5.4, 5.0, 2.25, sh.trousers, 'fur');
+        // Leather hip belt & brass buckle
+        h.superEllipsoid(0, 41.2, 0.2, 7.8, 1.9, 5.4, 2.4, (x, y, z, nx, ny, nz) => {
+          if (isVeteran && y === 41 && Math.abs(x) >= 3 && (Math.abs(x) % 3 === 0)) {
+            return { color: TONES.steelMain(x, y, z), mat: 'forged_metal' };
+          }
+          return sh.leatherDark(x, y, z, nx, ny, nz);
+        }, 'fur');
+        h.box(-2, 40, 5, 2, 42, 6, TONES.brassGold, 'forged_metal');
+
+        // Tapered leather tasset flaps over upper thighs & rear
+        for (let y = 32; y <= 41; y += 1) {
+          const halfW = 6.0 - Math.max(0, 36 - y) * 0.45;
+          const trim = y === 32;
+          for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
+            if (Math.abs(x) > halfW) continue;
+            if (Math.abs(x) >= 2) {
+              h.point(x, y, 5.2, trim ? sh.scarf : sh.jerkin, 'fur');
+            }
+            h.point(x, y, -5.2, trim ? sh.scarf : sh.jerkin, 'fur');
+          }
+        }
+        // Left-hip slung leather loot satchel (-X)
+        h.superEllipsoid(-8.6, 36.2, 0.4, 2.2, 3.6, 3.0, 2.4, sh.jerkin, 'fur');
+        h.box(-10, 37, 0, -9, 38, 1, TONES.brassGold, 'forged_metal');
+        // Right-hip bulging drawstring coin pouch (+X)
+        h.superEllipsoid(8.5, 36.2, 0.6, 2.3, 3.2, 2.6, 2.15, isCanyon ? TONES.sandHoodMain : TONES.gaiterSand, 'fur');
+        h.box(7, 39, 0, 9, 40, 2, TONES.brassGold, 'forged_metal');
+      });
+
+      // 2. TORSO: athletic tapered leather jerkin, diagonal satchel strap, shoulder cape & pauldrons
+      part('torso', 'pelvis', [0, 44, 0], [-14, 40, -10], [14, 68, 10], 'fur', (h) => {
+        h.sculptHumanoidTorso({
+          pelvisY: 42.5,
+          waistY: 47.0,
+          chestY: 56.0,
+          shoulderY: 63.0,
+          zPelvis: 0,
+          zWaist: 0.2,
+          zChest: 0.9,
+          zShoulder: 0.4,
+          rPelvis: [6.8, 3.8, 4.6],
+          rWaist: [5.9, 3.6, 4.1],
+          rChest: [9.0, 5.2, 5.2],
+          rShoulder: [10.4, 3.8, 4.6],
+          shadeFn: (x, y, z, nx, ny, nz) => {
+            if (y >= 61) return sh.scarf(x, y, z, nx, ny, nz);
+            if (Math.abs(x) >= 6 && y <= 55) return sh.leatherDark(x, y, z, nx, ny, nz);
+            return sh.jerkin(x, y, z, nx, ny, nz);
+          },
+          beltShade: sh.leatherDark,
+          beltMat: 'fur',
+          mat: 'fur',
+        });
+
+        // Diagonal leather cross-strap across chest & back feeding left-hip satchel
+        h.sculptChain(
+          [
+            { x: 6.8, y: 62.6, z: 3.6, rx: 1.3, ry: 1.25, rz: 1.25, p: 2.2 },
+            { x: 0.2, y: 53.5, z: 6.0, rx: 1.3, ry: 1.25, rz: 1.25, p: 2.2 },
+            { x: -5.8, y: 44.5, z: 4.6, rx: 1.3, ry: 1.25, rz: 1.25, p: 2.2 },
+          ],
+          sh.leatherDark,
+          'fur',
+        );
+        h.sculptChain(
+          [
+            { x: 6.8, y: 62.6, z: -3.0, rx: 1.3, ry: 1.25, rz: 1.25, p: 2.2 },
+            { x: -0.2, y: 53.5, z: -5.0, rx: 1.3, ry: 1.25, rz: 1.25, p: 2.2 },
+            { x: -5.8, y: 44.5, z: -3.8, rx: 1.3, ry: 1.25, rz: 1.25, p: 2.2 },
+          ],
+          sh.leatherDark,
+          'fur',
+        );
+        // Brass chest strap buckle
+        h.box(0, 53, 6, 2, 55, 7, TONES.brassGold, 'forged_metal');
+
+        // Knotted scarf cowl collar resting proudly around upper chest
+        h.superEllipsoid(0, 62.4, 0.4, 7.6, 2.4, 5.4, 2.25, sh.scarf, 'fur');
+
+        // Short weathered shoulder cape hugging back cleanly (longer on veteran)
+        const capeBottom = isVeteran ? 42 : 48;
+        for (let y = capeBottom; y <= 63; y += 1) {
+          const t = (63 - y) / Math.max(1, 63 - capeBottom);
+          const halfW = 6.0 + t * (isVeteran ? 2.8 : 1.8);
+          const zBack = -4.6 - t * 2.4;
+          const trim = y <= capeBottom + 1;
+          for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
+            if (Math.abs(x) > halfW) continue;
+            const curve = (Math.abs(x) / Math.max(1, halfW)) * 0.9;
+            const colFn = trim ? sh.scarf : sh.hood;
+            h.point(x, y, zBack + curve, colFn, 'fur');
+            h.point(x, y, zBack + curve + 1, colFn, 'fur');
+          }
+        }
+
+        // Shoulder pauldrons: left reinforced on all; both steel pauldrons on veteran (mounted on torso to save draw calls)
+        for (const s of [-1, 1]) {
+          const useSteel = isVeteran || s < 0;
+          h.superEllipsoid(
+            s * 9.8,
+            62.4,
+            0.4,
+            3.5,
+            2.6,
+            4.0,
+            2.3,
+            useSteel ? sh.pauldronMetal : sh.leatherDark,
+            useSteel ? 'forged_metal' : 'fur',
+          );
+        }
+
+        if (isHighwayman) {
+          // Stolen gold coin-chain draped across veteran highwayman chest
+          h.sculptChain(
+            [
+              { x: -6.4, y: 61.5, z: 4.6, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.1 },
+              { x: 0, y: 57.0, z: 6.6, rx: 1.05, ry: 1.05, rz: 1.05, p: 2.1 },
+              { x: 6.4, y: 61.5, z: 4.6, rx: 1.0, ry: 1.0, rz: 1.0, p: 2.1 },
+            ],
+            TONES.brassGold,
+            'forged_metal',
+          );
+        } else if (isCrossbowLookout) {
+          // Diagonal crossbow bolt quiver slung across back with iron-tipped quarrels
+          h.sculptChain(
+            [
+              { x: -4.4, y: 49.0, z: -6.2, rx: 1.85, ry: 1.85, rz: 1.85, p: 2.2 },
+              { x: 3.6, y: 62.0, z: -6.5, rx: 2.15, ry: 2.0, rz: 2.0, p: 2.2 },
+            ],
+            sh.leatherDark,
+            'fur',
+          );
+          for (const [qx, qy] of [[2, 65], [4, 65], [3, 66]]) {
+            h.box(qx, qy - 3, -7, qx, qy, -6, TONES.steelLit, 'forged_metal');
+          }
+        }
+      });
+
+      // 3. NECK: rounded tapered scarf-wrapped neck bridging torso into head (zero LOD1 flat end cap)
+      part('neck', 'torso', [0, 64, 0], [-6, 60, -6], [6, 71, 6], 'fabric', (h) => {
+        h.superEllipsoid(0, 63.4, 0.5, 4.8, 3.0, 4.4, 2.0, sh.scarf, 'fabric');
+        h.superEllipsoid(0, 66.8, 0.6, 3.4, 2.8, 3.3, 2.0, sh.scarf, 'fabric');
+        h.ellipsoid(0, 69.2, 0.8, 2.5, 2.1, 2.5, sh.skin, 'skin_living');
+      });
+
+      // 4. HEAD: pulled-up travel hood OR crimson bandana mask + Style A eyes (`eye_cornea` + `eyelid_skin`)
+      part('head', 'neck', HEAD_PIVOT, HEAD_LO, HEAD_HI, 'skin_living', (h) => {
+        // Cranium & sculpted solid jawline (ZERO separate jaw bone)
+        h.superEllipsoid(0, 72.4, 0.8, 4.9, 5.4, 5.0, 2.2, (x, y, z, nx, ny, nz) => {
+          if ((isMaskedAxe || isHighwayman) && y <= 70 && z >= 1) {
+            return sh.scarf(x, y, z, nx, ny, nz);
+          }
+          if (y >= 76 || z <= -2) {
+            return { color: TONES.hairDark(x, y, z), mat: 'fabric' };
+          }
+          return sh.skin(x, y, z, nx, ny, nz);
+        }, 'skin_living');
+
+        // Sculpted nose bridge below eye level (stops strictly under eye row)
+        h.box(0, 70, 5, 0, 71, 6, (x, y, z) => (isMaskedAxe || isHighwayman ? sh.scarf(x, y, z) : sh.skin(x, y, z)), isMaskedAxe || isHighwayman ? 'fabric' : 'skin_living');
+
+        if (!isMaskedAxe) {
+          // Pulled-up weathered deep road hood with flared cheek drapery & pointed rear tail
+          h.superEllipsoid(0, 73.4, -0.8, 6.6, 6.9, 6.8, 2.2, (x, y, z, nx, ny, nz) => {
+            // Keep open front face & clean brow clearance above eye lids (y <= 75)
+            if (z >= 1 && Math.abs(x) <= 4 && y >= 68 && y <= 75) return null;
+            if (z >= 4 && y <= 75) return null;
+            if (isHighwayman && z >= 3 && y === 76 && Math.abs(x) <= 3) {
+              return { color: TONES.brassGold(x, y, z), mat: 'forged_metal' };
+            }
+            return sh.hood(x, y, z, nx, ny, nz);
+          }, 'fabric');
+          // Peaked hood trail sweeping rearward
+          h.sculptChain(
+            [
+              { x: 0, y: 76.6, z: -2.8, rx: 4.0, ry: 2.8, rz: 3.0, p: 2.15 },
+              { x: 0, y: 75.0, z: -7.4, rx: 1.8, ry: 1.8, rz: 2.2, p: 2.1 },
+            ],
+            sh.hood,
+            'fabric',
+          );
+          // Hood chin wrap hugging neck
+          h.superEllipsoid(0, 67.4, 0.2, 5.4, 1.8, 4.9, 2.25, sh.scarf, 'fabric');
+        } else {
+          // Mask knot wrapping around back of head
+          h.superEllipsoid(0, 69.2, -1.8, 5.2, 2.0, 4.0, 2.25, sh.scarf, 'fabric');
+          h.box(-1, 67, -6, 1, 70, -5, sh.scarf, 'fabric');
+          // Tousled outlaw hair cap
+          h.superEllipsoid(0, 76.0, 0.2, 5.2, 2.6, 5.2, 2.2, TONES.hairDark, 'fabric');
+          // Veteran riveted iron brow headband above eye brows
+          if (isVeteran) {
+            h.superEllipsoid(0, 76.2, 0.8, 5.4, 1.1, 5.4, 2.3, sh.pauldronMetal, 'forged_metal');
+            h.box(-1, 76, 6, 1, 77, 6, TONES.brassGold, 'forged_metal');
+          }
+        }
+
+        // Style A forward recessed eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        h.placeForwardEyePair({
+          xStartAbs: EYE_SPEC.xStartAbs,
+          yEven: EYE_SPEC.yEven,
+          zCornea,
+          widthX: EYE_SPEC.widthX,
+          heightY: EYE_SPEC.heightY,
+          depthZ: EYE_SPEC.depthZ,
+          eyeStyle: 'cornea',
+          irisHex: PAL.irisHex,
+          pupilHex: PAL.pupilHex,
+          glintHex: PAL.glintHex,
+          lidHex: PAL.lidHex,
+          browHex: PAL.browHex,
+        });
+        // Symmetric LOD1 sightline clearance: keep upper brow row (yEven + 2) intact
+        h.clearBox(-3, EYE_SPEC.yEven, zCornea + 1, -2, EYE_SPEC.yEven + 1, zCornea + 3);
+        h.clearBox(2, EYE_SPEC.yEven, zCornea + 1, 3, EYE_SPEC.yEven + 1, zCornea + 3);
+      });
+
+      // 5. ARMS & FORGED WEAPONRY (`L = -X, R = +X`)
+      for (const [side, s] of [['L', -1], ['R', 1]]) {
+        const sxIn = s * 8.2;
+        const sx = s * 10.6;
+        const ex = s * 11.8;
+        const xArmLo = Math.floor(Math.min(sxIn, ex)) - 4;
+        const xArmHi = Math.ceil(Math.max(sxIn, ex)) + 4;
+
+        part(`arm_${side}_upper`, 'torso', [sx, 61, 0], [xArmLo, 43, -5], [xArmHi, 66, 6], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: sxIn, y: 61.5, z: 0.4, rx: 3.3, ry: 3.2, rz: 3.2, p: 2.2 },
+              { x: sx, y: 60.5, z: 0.4, rx: 3.0, ry: 3.0, rz: 3.0, p: 2.2 },
+              { x: ex, y: 52.8, z: 0.2, rx: 2.7, ry: 2.7, rz: 2.7, p: 2.2 },
+              { x: ex, y: 45.2, z: 0.4, rx: 2.6, ry: 2.6, rz: 2.6, p: 2.2 },
+            ],
+            (x, y, z, nx, ny, nz) => (y >= 58 ? sh.jerkin(x, y, z, nx, ny, nz) : sh.hood(x, y, z, nx, ny, nz)),
+            'fur',
+          );
+        });
+
+        const fx = Math.round(ex);
+        const fLoX = s < 0 ? fx - 6 : fx - 4;
+        const fHiX = s < 0 ? fx + 6 : fx + 4;
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [ex, 47, 0], [fLoX, 27, -5], [fHiX, 51, 20], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: ex, y: 48.2, z: 0.4, rx: 2.5, ry: 2.4, rz: 2.5, p: 2.2 },
+              { x: ex, y: 45.5, z: 0.8, rx: 2.4, ry: 2.4, rz: 2.4, p: 2.2 },
+              { x: ex, y: 39.5, z: 2.4, rx: 2.25, ry: 2.3, rz: 2.25, p: 2.25 },
+              { x: ex, y: 34.5, z: 4.0, rx: 2.25, ry: 2.25, rz: 2.3, p: 2.3 },
+            ],
+            (x, y, z, nx, ny, nz) => (y <= 42 ? sh.leatherDark(x, y, z, nx, ny, nz) : sh.hood(x, y, z, nx, ny, nz)),
+            'fur',
+          );
+          // Gloved fist
+          h.superEllipsoid(fx, 34.0, 4.4, 2.3, 2.2, 2.5, 2.35, sh.leatherDark, 'fur');
+
+          if (s > 0) {
+            if (!isMaskedAxe) {
+              // Forged curved outlaw short dagger (wood-toned grip on fur + brass guard + honed steel blade)
+              h.box(fx - 1, 33, 5, fx + 1, 35, 7, sh.wood, 'fur');
+              h.box(fx - 2, 32, 7, fx + 2, 36, 8, TONES.brassGold, 'forged_metal');
+              h.sculptChain(
+                [
+                  { x: fx, y: 34.0, z: 8.5, rx: 1.0, ry: 1.35, rz: 1.05, p: 2.2 },
+                  { x: fx, y: 35.0, z: 13.4, rx: 0.9, ry: 1.25, rz: 1.05, p: 2.2 },
+                  { x: fx, y: 37.2, z: 18.2, rx: 0.7, ry: 0.9, rz: 0.95, p: 2.1 },
+                ],
+                sh.steel,
+                'forged_metal',
+              );
+            } else {
+              // Bearded bandit hand-axe (wood-toned haft on fur + crescent forged steel blade)
+              h.sculptChain(
+                [
+                  { x: fx, y: 29.5, z: 4.6, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.1 },
+                  { x: fx, y: 36.5, z: 5.8, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.1 },
+                  { x: fx, y: 44.0, z: 7.0, rx: 1.15, ry: 1.15, rz: 1.15, p: 2.1 },
+                ],
+                sh.wood,
+                'fur',
+              );
+              h.box(fx - 1, 39, 7, fx + 1, 44, 10, TONES.steelDark, 'forged_metal');
+              h.box(fx, 36, 10, fx + 1, 46, 13, (x, y, z) => (z >= 12 ? TONES.steelLit(x, y, z) : TONES.steelMain(x, y, z)), 'forged_metal');
+            }
+          } else if (isMaskedAxe) {
+            // Compact off-hand braced crossbow (wood-toned tiller on fur + curved steel prod + bolt)
+            h.box(fx - 1, 33, 5, fx + 1, 35, 13, sh.wood, 'fur');
+            h.box(fx - 5, 34, 10, fx + 4, 35, 12, TONES.steelDark, 'forged_metal');
+            h.box(fx, 35, 7, fx, 36, 15, TONES.steelLit, 'forged_metal');
+          } else if (isVeteran) {
+            // Veteran off-hand parrying dagger
+            h.box(fx - 2, 32, 6, fx + 2, 36, 7, TONES.brassGold, 'forged_metal');
+            h.sculptChain(
+              [
+                { x: fx, y: 34.0, z: 7.5, rx: 0.9, ry: 1.2, rz: 0.95, p: 2.2 },
+                { x: fx, y: 35.4, z: 14.4, rx: 0.7, ry: 0.85, rz: 0.9, p: 2.1 },
+              ],
+              sh.steel,
+              'forged_metal',
+            );
+          } else {
+            // Subtle brass knuckle stud on common off-hand glove
+            h.box(fx - 1, 34, 6, fx + 1, 35, 7, TONES.bronzeLit, 'fur');
+          }
+        });
+      }
+
+      // 6. LEGS, WRAPPED SHIN-GAITERS & GROUNDED ROAD BOOTS (`y = 0..2`)
+      for (const [side, s] of [['L', -1], ['R', 1]]) {
+        const hx = s * 4.2;
+        const xLegLo = Math.floor(hx) - 5;
+        const xLegHi = Math.ceil(hx) + 5;
+
+        part(`leg_${side}_upper`, 'pelvis', [hx, 36, 0], [xLegLo, 18, -5], [xLegHi, 42, 6], 'fabric', (h) => {
+          h.sculptChain(
+            [
+              { x: hx, y: 39.5, z: 0.0, rx: 3.4, ry: 3.3, rz: 3.5, p: 2.2 },
+              { x: hx, y: 35.0, z: 0.2, rx: 3.2, ry: 3.1, rz: 3.3, p: 2.2 },
+              { x: hx, y: 27.5, z: 0.8, rx: 2.9, ry: 2.9, rz: 2.9, p: 2.25 },
+              { x: hx, y: 20.5, z: 1.0, rx: 2.7, ry: 2.7, rz: 2.7, p: 2.2 },
+            ],
+            (x, y, z, nx, ny, nz) => (y >= 28 && y <= 29 ? sh.leatherDark(x, y, z, nx, ny, nz) : sh.trousers(x, y, z, nx, ny, nz)),
+            'fabric',
+          );
+        });
+
+        part(`leg_${side}_lower`, `leg_${side}_upper`, [hx, 21, 1], [xLegLo, 3, -5], [xLegHi, 25, 6], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: hx, y: 22.8, z: 1.0, rx: 2.65, ry: 2.5, rz: 2.7, p: 2.2 },
+              { x: hx, y: 14.0, z: 0.4, rx: 2.5, ry: 2.4, rz: 2.55, p: 2.25 },
+              { x: hx, y: 4.8, z: -0.2, rx: 2.4, ry: 2.1, rz: 2.5, p: 2.25 },
+            ],
+            (x, y, z, nx, ny, nz) => {
+              if (y >= 11 && y <= 18 && y % 2 === 0) {
+                return { color: TONES.gaiterSand(x, y, z), mat: 'fur' };
+              }
+              return sh.jerkin(x, y, z, nx, ny, nz);
+            },
+            'fur',
+          );
+        });
+
+        part(`foot_${side}`, `leg_${side}_lower`, [hx, 5, 0], [xLegLo, 0, -4], [xLegHi, 8, 8], 'fur', (h) => {
+          h.sculptGroundedFoot({
+            xHip: hx,
+            ankleY: 5,
+            zAnkle: -0.2,
+            zFoot: 1.5,
+            footH: 2,
+            footRx: 2.6,
+            footRz: 3.8,
+            style: 'boot',
+            footShade: sh.leatherDark,
+            soleShade: TONES.bootSole,
+            footMat: 'fur',
+          });
+          h.superEllipsoid(hx, 6.2, 0.2, 2.7, 1.3, 2.8, 2.3, sh.jerkin, 'fur');
+          h.point(Math.round(hx), 3, 3, TONES.bronzeDark, 'fur');
+        });
+      }
+    },
+  });
+
+  handle.groundOffsetY = 0;
+  handle.eyeless = false;
+  return handle;
+}
+
+export const ASSET_ENTRY = buildHostileBipedEntry({
   id: ASSET_ID,
-  itemId: ASSET_ID,
   packId: PACK_ID,
   name: '险道劫匪',
   nameEn: 'Highway Bandit',
   lore: '埋伏于商道隘口、丘陵峡谷与林间小径的武装劫匪，头戴兜帽或蒙面巾，身着做旧皮甲、斜挎腰包与钱袋，持锻钢短刀、短斧或紧凑手弩，绑腿皮靴稳踏山路。',
   category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'fauna',
-    'creature',
-    'creature_family',
-    'bandit',
-    'biped',
-    'trade_road',
-    'hills',
-    'canyon',
-    'grove',
-  ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  rigCategory: 'biped',
+  sizeTier: 'medium',
+  speciesId: 'bandit',
+  vs: VS,
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
-  budget: Object.freeze({
-    category: 'creature',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 180,
-    declaredPrimitives: 16,
-    maxVertices: 80000,
-    declaredVertices: 42000,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['fabric', 'forged_metal', 'eye_cornea', 'eyelid_skin']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  }),
-  iconRecipe: Object.freeze({
-    recipeId: `icon_${ASSET_ID}`,
-    assetId: ASSET_ID,
-    track: 'atlas',
-    projection: 'orthographic',
-    geometryId: `geo_${ASSET_ID}`,
-    azimuthDeg: 32,
-    elevationDeg: 20,
-    bakeResolutionPx: 256,
-    outputSizePx: 128,
-    cameraFramingRatio: 0.86,
-    safePaddingRatio: 0.08,
-    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
-  }),
-  creatureFamily: CREATURE_FAMILY,
-  variantMatrix: VARIANT_MATRIX,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  socketSpecs: SOCKET_SPECS,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentPrimitives: EMERGENT_PRIMITIVES,
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    sizeTier: 'medium',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'bandit',
-    sockets: SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: AVAILABLE_ACTIONS,
-    eyeProfile: EYE_PROFILE,
-    intelligenceTier: INTELLIGENCE_TIER,
-    emergentPrimitives: EMERGENT_PRIMITIVES,
-  }),
+  emergentActions: Object.freeze(['yawn', 'doze', 'flee_panic']),
   combatStats: Object.freeze({
     level: 3,
     maxHp: 38,
@@ -1008,24 +905,27 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     actions: Object.freeze(['quick_dagger_slash', 'bearded_axe_chop', 'ambush_bolt']),
     xpReward: 160,
   }),
-  polymorphicInstance: BANDIT_ARCHETYPE_INSTANCE,
-  build,
+  tags: ['fauna', 'creature', 'creature_family', 'bandit', 'biped', 'trade_road', 'hills', 'canyon', 'grove'],
   buildVisual,
-  createInstance,
-  eyeSockets: EYE_SOCKETS,
-}));
+});
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
-export function buildVisual(...args) {
-  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+export function buildBanditBaseRig(idOrCtx = ASSET_ID, ctx = {}) {
+  if (idOrCtx && typeof idOrCtx === 'object') return buildVisual(idOrCtx);
+  return buildVisual(ctx);
 }
 
-export function build(...args) {
-  return _w8aAttachContracts(_w8aOrig_build(...args));
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') return buildVisual(id);
+  return buildVisual(ctx);
 }
 
-export function createInstance(...args) {
-  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+export function createInstance(ctx = {}) {
+  const inst = ASSET_ENTRY.createInstance();
+  if (ctx?.look) {
+    inst.look = resolveLook(ctx.look);
+  }
+  return inst;
 }

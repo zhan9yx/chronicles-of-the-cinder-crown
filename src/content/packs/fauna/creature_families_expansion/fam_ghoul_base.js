@@ -1,18 +1,19 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_ghoul_base.js
- * Session 5 Phase 4 (Wave P4F05 / Seat neon03) standalone Creature V3.2 module:
- * `cfam_ghoul_base` (pack_fauna_creature_families_expansion).
+ * Wave CR-04 clean micro-voxel rebuild (`0.022m/v`) using `hostileBipedRigKit.js`.
  *
- * Sculpted Crypt Ghoul (`食尸鬼` / `Crypt Ghoul`):
- * - Gaunt, hunched, forward-leaning carrion eater (`crypt` / `ruin` /
- *   `dungeon`): mottled grey-green corpse hide, partially exposed pale ribs
- *   across the sunken ribcage, protruding spinal vertebrae ridge along the
- *   stooped back, and tattered burial shroud rags (`shroud_0`, `shroud_1`).
- * - Deep-set eerie pale-white eyes, ragged snarling jaws with stained teeth,
- *   sinewy overlong arms tipped with elongated paralytic-green venom claws,
- *   and clawed undead feet grounded flush at y = 0 across both LOD0 and LOD1.
- * - Strictly mirrored `L = -X, R = +X`, wired with `JointConstraints`
- *   (`jointLimits`) and `MOTION_FIT` (`preset: 'humanoid'`).
+ * Asset: `cfam_ghoul_base` (食尸鬼 / Crypt Ghoul)
+ * Gaunt, hunched crypt carrion eater (~1.66m tall, `biped` / `humanoid`):
+ * - Mottled corpse-grey-green skin (`skin_living`), sculpted sunken ribcage with
+ *   exposed pale ivory ribs & sternum (`ashlar`), protruding dorsal spinal
+ *   vertebrae ridge (`ashlar`), and tattered burial shroud wraps (`fabric`, `tail_0`).
+ * - Gaunt skull-ridged head with swept pointed undead ears, sculpted ragged
+ *   fanged jaw grimace solid inside `head` (no separate `jaw` bone), and
+ *   **Style B `eye_luminous` (ID 33)** pale-virulent yellow-green eyes framed in
+ *   crisp **`eyelid_skin` (ID 31)**, strictly decoupled from body/claw `emissive_rune`.
+ * - Overlong sinewy arms tipped with elongated toxic blight-green claws
+ *   (`emissive_rune` glowing venom tips on `rabid_frenzy`/veteran looks),
+ *   and clawed undead feet grounded flush at `y = 0..2`.
  */
 
 import {
@@ -20,167 +21,31 @@ import {
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-
-// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "skeleton_undead",
-  archetype: "agile_biped",
-  intelligenceTier: "Instinct",
-  dignityTier: "MindlessUndead",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: '#221b18',
-      eyelidHex: "#3c3a44",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: '#3b2c22',
-      backingHex: '#1f1612',
-    },
-    overlays: {
-      eyeGlow01: 0.7,
-      eyeGlowHex: "#a8f052",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.072,
-        0.072,
-        0.063
-      ],
-      "max": [
-        -0.036,
-        0.108,
-        0.099
-      ]
-    },
-    "center": [
-      -0.054,
-      0.09,
-      0.081
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.018,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#7ca864",
-    "eyelidHex": "#2a2d28",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#7ca864",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.036,
-        0.072,
-        0.063
-      ],
-      "max": [
-        0.072,
-        0.108,
-        0.099
-      ]
-    },
-    "center": [
-      0.054,
-      0.09,
-      0.081
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.018,
-    "pupilShape": "GlowingCore",
-    "irisHex": "#7ca864",
-    "eyelidHex": "#2a2d28",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#7ca864",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w8aAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w8aWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-
+  buildHostileBipedEntry,
+  buildHostileBipedRig,
+  computeForwardEyeSockets,
+  createHostileExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/hostileBipedRigKit.js';
 
 export const ASSET_ID = 'cfam_ghoul_base';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
-export const VOXEL_SIZE = 0.018;
+export const VOXEL_SIZE = 0.022;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'skin_living',
+  'ashlar',
+  'fabric',
+  'emissive_rune',
+  'eye_luminous',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['common', 'veteran']);
 const FORMS = Object.freeze(['base', 'rabid_frenzy']);
@@ -193,6 +58,14 @@ const DEFAULT_LOOK = Object.freeze({
   form: 'base',
   regional: null,
 });
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'skeleton_undead',
+  archetype: 'agile_biped',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'MindlessUndead',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
@@ -216,44 +89,56 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'GlowingCore',
   nocturnalDilate: 0.65,
-  nightGlow: 0.52,
+  nightGlow: 0.72,
   moodTint: 'carrion_pale',
 });
 export const eyeProfile = EYE_PROFILE;
 
-const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.072, 0.072, 0.063]),
-      max: Object.freeze([-0.036, 0.108, 0.099]),
-    }),
-    center: Object.freeze([-0.054, 0.09, 0.081]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
-    pupilShape: 'GlowingCore',
-    irisHex: '#7ca864',
-    eyelidHex: '#2a2d28',
-    nocturnal: true,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.036, 0.072, 0.063]),
-      max: Object.freeze([0.072, 0.108, 0.099]),
-    }),
-    center: Object.freeze([0.054, 0.09, 0.081]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.018,
-    pupilShape: 'GlowingCore',
-    irisHex: '#7ca864',
-    eyelidHex: '#2a2d28',
-    nocturnal: true,
-  }),
-]);
-const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
+const HEAD_PIVOT = Object.freeze([0, 64, 5]);
+const HEAD_LO_RAW = Object.freeze([-8, 58, -2]);
+const _HEAD_LO_Z = evenLo(HEAD_LO_RAW[2]); // -2 even -> odd zCornea=9 pairs [8, 9]
+
+const EYE_CFG = Object.freeze({
+  xStartAbs: 2,
+  yEven: 68,
+  zCornea: 9,
+  widthX: 2,
+  heightY: 2,
+  depthZ: 2,
+  eyeStyle: 'luminous',
+  irisHex: 0xb4ff42,
+  glintHex: 0xf4ffd4,
+  lidHex: 0x2c342a,
+  browHex: 0x222920,
+});
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xStartAbs: EYE_CFG.xStartAbs,
+  yEven: EYE_CFG.yEven,
+  zCornea: EYE_CFG.zCornea,
+  widthX: EYE_CFG.widthX,
+  heightY: EYE_CFG.heightY,
+  eyeStyle: 'luminous',
+  irisHex: EYE_CFG.irisHex,
+  eyelidHex: EYE_CFG.lidHex,
+  pupilShape: 'GlowingCore',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createHostileExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#2c342a',
+  lashHex: '#1c211b',
+  lipHex: '#3f282a',
+  backingHex: '#1e1416',
+  eyeGlow01: 0.85,
+  eyeGlowHex: '#b4ff42',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'humanoid',
@@ -261,6 +146,7 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'nimble_stab',
   intelligenceTier: 'Low',
   eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   emergentActions: Object.freeze(['doze', 'forage_scavenge', 'flee_panic']),
   archetype: 'biped',
   idle: 'prowl',
@@ -271,7 +157,7 @@ export const MOTION_PROFILE = Object.freeze({
   tailLag: 0.44,
   crestLag: 0.25,
   breathHz: 0.52,
-  breath: 0.011,
+  breath: 0.008,
   curiosity: 0.26,
   windup: 0.24,
   strike: 0.14,
@@ -288,15 +174,15 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -5 * VS, 2.0 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -5.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -5 * VS, 2.0 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -305,21 +191,42 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'snout',
       bone: 'head',
-      at: Object.freeze([0, 1.0 * VOXEL_SIZE, 10.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, 1.0 * VS, 6.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, 1.0 * VS, 6.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'back',
+      bone: 'torso',
+      at: Object.freeze([0, 11.0 * VS, -5.0 * VS]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'seat',
+      bone: 'pelvis',
+      at: Object.freeze([0, 0, -2.0 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'hand_r',
       bone: 'arm_R_lower',
-      at: Object.freeze([0, -16.0 * VOXEL_SIZE, 5.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -14.0 * VS, 5.0 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'hand_l',
       bone: 'arm_L_lower',
-      at: Object.freeze([0, -16.0 * VOXEL_SIZE, 5.0 * VOXEL_SIZE]),
+      at: Object.freeze([0, -14.0 * VS, 5.0 * VS]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -355,22 +262,22 @@ export const VARIANT_MATRIX = Object.freeze({
     Object.freeze({
       key: 'common_base_plain',
       look: Object.freeze({ familyId: 'ghoul', rank: 'common', specialty: null, form: 'base', regional: null }),
-      structuralSummary: 'Hunched grey-green crypt ghoul with exposed pale ribs, protruding spine ridge, tattered shroud rags, and venom-coated claws.',
+      structuralSummary: 'Hunched grey-green crypt ghoul with exposed pale ribs, protruding spine ridge, tattered shroud rags, and venom-stained claws.',
     }),
     Object.freeze({
       key: 'common_rabid_frenzy_plain',
       look: Object.freeze({ familyId: 'ghoul', rank: 'common', specialty: null, form: 'rabid_frenzy', regional: null }),
-      structuralSummary: 'Frenzied ghoul with lengthened paralytic-green talons and wider jagged jaws over its gaunt frame.',
+      structuralSummary: 'Frenzied ghoul with lengthened glowing paralytic-green talons, blight pustules, and wider jagged fanged jaws.',
     }),
     Object.freeze({
       key: 'veteran_base_plain',
       look: Object.freeze({ familyId: 'ghoul', rank: 'veteran', specialty: null, form: 'base', regional: null }),
-      structuralSummary: 'Elder grave-ghoul with jagged protruding dorsal bone spurs and frayed iron-stained burial wrappings.',
+      structuralSummary: 'Elder grave-ghoul with jagged protruding dorsal bone spurs, crest ridge, and frayed iron-buckled burial wrappings.',
     }),
     Object.freeze({
       key: 'veteran_rabid_frenzy_plain',
       look: Object.freeze({ familyId: 'ghoul', rank: 'veteran', specialty: null, form: 'rabid_frenzy', regional: null }),
-      structuralSummary: 'Veteran frenzied crypt ghoul combining prominent bone spurs with elongated venom-dripping claws.',
+      structuralSummary: 'Veteran frenzied crypt ghoul combining prominent bone spurs with elongated glowing venom claws.',
     }),
     Object.freeze({
       key: 'common_base_bog_rot',
@@ -380,7 +287,7 @@ export const VARIANT_MATRIX = Object.freeze({
     Object.freeze({
       key: 'common_rabid_frenzy_bog_rot',
       look: Object.freeze({ familyId: 'ghoul', rank: 'common', specialty: null, form: 'rabid_frenzy', regional: 'bog_rot' }),
-      structuralSummary: 'Bog-rot frenzied ghoul with elongated venomous talons and wide stained fangs.',
+      structuralSummary: 'Bog-rot frenzied ghoul with elongated venomous glowing talons and wide stained fangs.',
     }),
     Object.freeze({
       key: 'veteran_base_bog_rot',
@@ -390,70 +297,33 @@ export const VARIANT_MATRIX = Object.freeze({
     Object.freeze({
       key: 'veteran_rabid_frenzy_bog_rot',
       look: Object.freeze({ familyId: 'ghoul', rank: 'veteran', specialty: null, form: 'rabid_frenzy', regional: 'bog_rot' }),
-      structuralSummary: 'Full veteran bog-rot frenzied silhouette with bone spurs, sodden rags, and extended venom claws.',
+      structuralSummary: 'Full veteran bog-rot frenzied silhouette with bone spurs, sodden rags, and extended glowing venom claws.',
     }),
   ]),
 });
 
-const ORAL_META = Object.freeze({
-  back: 5,
-  tip: 12,
-  lipY: 79,
-  throat: 0x261a1b,
-  palate: 0x4d2b2e,
-  tongue: 0x6b3b42,
-  gum: 0x3f2326,
-  teeth: 0xd9d0b4,
-  baleen: false,
-});
-
-const GHOUL_JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.28], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
-  shroud_0: jointLimits('tail', false, { rx: [-0.18, 0.44], ry: [-0.26, 0.26], rz: [-0.20, 0.20] }),
-  shroud_1: jointLimits('tail', false, { rx: [-0.22, 0.50], ry: [-0.30, 0.30], rz: [-0.22, 0.22] }),
-  neck_0: jointLimits('neck', false, { rx: [-0.40, 0.42], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  head: jointLimits('head', false, { rx: [-0.38, 0.40], ry: [-0.50, 0.50], rz: [-0.26, 0.26] }),
-  ear_L: jointLimits('ear', false, { rx: [-0.12, 0.12], ry: [-0.14, 0.14], rz: [-0.14, 0.12] }),
-  ear_R: jointLimits('ear', false, { rx: [-0.12, 0.12], ry: [-0.14, 0.14], rz: [-0.12, 0.14] }),
-  arm_L_upper: jointLimits('shoulder', false, { rx: [-1.25, 0.92], ry: [-0.48, 0.48], rz: [-0.68, 0.30] }),
-  arm_R_upper: jointLimits('shoulder', false, { rx: [-1.25, 0.92], ry: [-0.48, 0.48], rz: [-0.30, 0.68] }),
-  arm_L_lower: jointLimits('elbow', false, { rx: [-1.30, 0.18], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  arm_R_lower: jointLimits('elbow', false, { rx: [-1.30, 0.18], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  leg_L_upper: jointLimits('hip', false, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.22, 0.16] }),
-  leg_R_upper: jointLimits('hip', false, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.16, 0.22] }),
-  leg_L_lower: jointLimits('knee', false, { rx: [-0.22, 1.12], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_R_lower: jointLimits('knee', false, { rx: [-0.22, 1.12], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
-  leg_L_foot: jointLimits('ankle', false, { rx: [-0.46, 0.46], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-  leg_R_foot: jointLimits('ankle', false, { rx: [-0.46, 0.46], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
-});
-
-// Paint shaders (ALWAYS evaluated immediately via fn(x, y, z) to return pure hex integers)
-const hideCrypt = paint('plaster', 0x7b8878);
-const hideMottle = paint('ashlar', 0x5c6659);
-const hideBog = paint('plaster', 0x59625a);
-const hideBogShade = paint('ashlar', 0x3e4741);
-const bonePale = paint('ashlar', 0xcac2ae);
-const boneGrime = paint('ashlar', 0xa69c84);
-const shroudCloth = paint('silk', 0x6b6458);
-const shroudTatter = paint('plaster', 0x4f4a41);
-const rustChain = paint('metal', 0x5e4d44);
-
-const PAL = Object.freeze({
-  socketDark: 0x222624,
-  eyeGhost: 0xe8f7f0,
-  eyeCore: 0xffffff,
-  mawDark: 0x341c1f,
-  toothBone: 0xd9d0b4,
-  venomBright: 0x76e04c,
-  venomDeep: 0x4ca832,
-  clawHorn: 0x3d3b34,
+const GHOUL_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.24], ry: [-0.26, 0.26], rz: [-0.16, 0.16], bend: 0.34 }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.30], ry: [-0.30, 0.30], rz: [-0.18, 0.18], bend: 0.42 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.20, 0.38], ry: [-0.26, 0.26], rz: [-0.18, 0.18], bend: 0.46 }),
+  neck: jointLimits('neck', false, { rx: [-0.38, 0.40], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.56 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.40], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.62 }),
+  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.25, 0.90], ry: [-0.46, 0.46], rz: [-0.68, 0.30], bend: 1.40 }),
+  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.25, 0.90], ry: [-0.46, 0.46], rz: [-0.30, 0.68], bend: 1.40 }),
+  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.25, 0.20], ry: [-0.24, 0.24], rz: [-0.18, 0.18], bend: 1.35 }),
+  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.25, 0.20], ry: [-0.24, 0.24], rz: [-0.18, 0.18], bend: 1.35 }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.22, 0.16], bend: 1.05 }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.88, 0.82], ry: [-0.22, 0.22], rz: [-0.16, 0.22], bend: 1.05 }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.20, 1.12], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 1.20 }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.20, 1.12], ry: [-0.10, 0.10], rz: [-0.10, 0.10], bend: 1.20 }),
+  foot_L: jointLimits('foot_L', false, { rx: [-0.46, 0.46], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.56 }),
+  foot_R: jointLimits('foot_R', false, { rx: [-0.46, 0.46], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.56 }),
 });
 
 function resolveLook(rawLook) {
   if (!rawLook || typeof rawLook !== 'object') return DEFAULT_LOOK;
   return {
-    familyId: rawLook.familyId ?? 'ghoul',
+    familyId: 'ghoul',
     rank: rawLook.rank === 'veteran' ? 'veteran' : 'common',
     specialty: null,
     form: rawLook.form === 'rabid_frenzy' ? 'rabid_frenzy' : 'base',
@@ -461,443 +331,474 @@ function resolveLook(rawLook) {
   };
 }
 
-function fillBox(draw, x0, y0, z0, x1, y1, z1, colFn, matKey) {
-  const ix0 = Math.round(Math.min(x0, x1));
-  const ix1 = Math.round(Math.max(x0, x1));
-  const iy0 = Math.round(Math.min(y0, y1));
-  const iy1 = Math.round(Math.max(y0, y1));
-  const iz0 = Math.round(Math.min(z0, z1));
-  const iz1 = Math.round(Math.max(z0, z1));
-  for (let x = ix0; x <= ix1; x++) {
-    for (let y = iy0; y <= iy1; y++) {
-      for (let z = iz0; z <= iz1; z++) {
-        const col = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
-        if (col) {
-          if (matKey !== undefined) draw.point(x, y, z, col, matKey);
-          else draw.point(x, y, z, col);
-        }
-      }
-    }
-  }
+function makePalette(look) {
+  const isBog = look.regional === 'bog_rot';
+  const skinLit = makeTone('plaster', isBog ? 0x627060 : 0x879680, 0.018);
+  const skinMid = makeTone('plaster', isBog ? 0x4c584e : 0x6c7a69, 0.02);
+  const skinShade = makeTone('plaster', isBog ? 0x354038 : 0x4b564a, 0.02);
+  const shroudLit = makeTone('silk', isBog ? 0x525242 : 0x766e5e, 0.02);
+  const shroudMid = makeTone('silk', isBog ? 0x3d3f34 : 0x5a5347, 0.02);
+  const shroudShade = makeTone('silk', isBog ? 0x2b2d24 : 0x3e3931, 0.02);
+  const boneLit = makeTone('ashlar', isBog ? 0xc2b99b : 0xdad1bb, 0.015);
+  const boneMid = makeTone('ashlar', isBog ? 0x9b9276 : 0xb8ad95, 0.018);
+  const boneShade = makeTone('ashlar', isBog ? 0x6e6752 : 0x847a66, 0.018);
+
+  return {
+    skin: makeSegmentedShader({ lit: skinLit, main: skinMid, shade: skinShade, mat: 'skin_living' }),
+    skinDark: skinShade,
+    skinBruise: makeTone('plaster', isBog ? 0x3b3530 : 0x4a403e, 0.015),
+    shroud: makeSegmentedShader({ lit: shroudLit, main: shroudMid, shade: shroudShade, mat: 'fabric' }),
+    shroudDark: shroudShade,
+    bone: makeSegmentedShader({ lit: boneLit, main: boneMid, shade: boneShade, mat: 'ashlar' }),
+    boneLit,
+    boneShade,
+    ironBelt: makeTone('metal', 0x5b4a40, 0.018),
+    mawDark: 0x261518,
+    gumDark: 0x4a2328,
+    clawHorn: makeTone('ashlar', 0x484438, 0.014),
+    venomDeep: isBog ? 0x3d9932 : 0x46b832,
+    venomBright: isBog ? 0x8cf040 : 0x82ff4a,
+    venomCore: 0xd0ff8c,
+  };
 }
 
 export function buildGhoulBaseRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
-  const vs = Number.isFinite(ctx.voxelSizeMeters)
-    ? ctx.voxelSizeMeters
-    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
   const look = resolveLook(ctx.look);
   const isVeteran = look.rank === 'veteran';
   const isFrenzy = look.form === 'rabid_frenzy';
   const isBog = look.regional === 'bog_rot';
+  const pal = makePalette(look);
 
-  const primaryHide = isBog ? hideBog : hideCrypt;
-  const shadowHide = isBog ? hideBogShade : hideMottle;
-  const hideColor = (x, y, z) => ((((x * 3 + y * 5 + z * 7) & 7) < 2) ? shadowHide(x, y, z) : primaryHide(x, y, z));
+  void _HEAD_LO_Z;
 
-  const rigCtx = { ...ctx, lodLevel };
-
-  const kernel = rig(id, vs, 'biped', rigCtx, {
-    oral: ORAL_META,
-    limits: GHOUL_JOINT_LIMITS,
+  const handle = buildHostileBipedRig({
+    id,
+    voxelSizeMeters: VS,
+    archetype: 'biped',
+    ctx,
     motionProfile: MOTION_PROFILE,
-  eyeSockets: EYE_SOCKETS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
-    lodStep: 2,
-    solve(n, t, clip) {
-      if (clip === 'roar' || clip === 'special') {
-        if (n.name === 'arm_L_upper' || n.name === 'arm_R_upper') {
-          n.rotation.x -= 0.85;
-          n.rotation.z += n.name === 'arm_L_upper' ? -0.32 : 0.32;
-        } else if (n.name === 'torso') {
-          n.rotation.x += 0.16;
-        }
-      } else if (clip === 'run' || clip === 'attack_pounce') {
-        if (n.name === 'torso') n.rotation.x += 0.22;
-        else if (n.name === 'shroud_0') n.rotation.x = 0.26 + 0.10 * Math.sin(t * 7.2);
-        else if (n.name === 'shroud_1') n.rotation.x = 0.22 + 0.12 * Math.cos(t * 7.2);
-      } else if (clip === 'attack_claw_l' && (n.name === 'arm_L_upper' || n.name === 'arm_L_lower')) {
-        n.rotation.x -= 0.86 * Math.abs(Math.sin(t * 6.4));
-      } else if (clip === 'attack_claw_r' && (n.name === 'arm_R_upper' || n.name === 'arm_R_lower')) {
-        n.rotation.x -= 0.86 * Math.abs(Math.sin(t * 6.4));
-      }
-    },
-  });
+    limits: GHOUL_LIMITS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    sculpt(part) {
+      // 1. PELVIS ([0, 34, -1]): Gaunt bony hips wrapped in tattered burial shroud & loincloth
+      part('pelvis', 'root', [0, 34, -1], [-10, 22, -8], [10, 40, 7], 'skin_living', (h) => {
+        h.superEllipsoid(0, 34.5, -0.5, 5.6, 4.4, 4.4, 2.2, pal.skin, 'skin_living');
+        h.superEllipsoid(0, 37.5, 0.0, 5.0, 2.6, 3.8, 2.15, pal.skin, 'skin_living');
 
-  const semRig = {
-    bone(name, parent, pivot, dims, anchor, sculptFn) {
-      if (!sculptFn) return kernel.bone(name, parent, pivot);
-      const boneDefault = name.startsWith('shroud') ? 'fabric' : 'skin_living';
-      return kernel.bone(name, parent, pivot, dims, anchor, (g) => {
-        const origSet = g.set.bind(g);
-        g.set = (x, y, z, col, mat) => origSet(
-          x,
-          y,
-          z,
-          col,
-          typeof mat === 'string' && mat.length > 0 ? mat : boneDefault,
-        );
-        return sculptFn(g);
+        // Thick tattered burial waist binding
+        h.superEllipsoid(0, 35.5, -0.2, 6.4, 2.2, 5.0, 2.35, (x, y, z, nx, ny, nz) => {
+          if (isVeteran && y >= 35 && y <= 36 && Math.abs(x) <= 2 && z >= 4) {
+            return { color: pal.ironBelt(x, y, z), mat: 'ashlar' };
+          }
+          if (isVeteran && y === 35 && (Math.abs(x) % 3 === 0)) {
+            return { color: pal.ironBelt(x, y, z), mat: 'ashlar' };
+          }
+          return pal.shroud(x, y, z, nx, ny, nz);
+        }, 'fabric');
+
+        // Ragged front burial shroud tabard strips
+        h.box(-3, 27, 4, 3, 35, 5, (x, y, z) => {
+          const wave = Math.sin(x * 0.9) * 1.4;
+          if (y < 28 + wave) return null;
+          return y <= 29 ? pal.shroudDark(x, y, z) : pal.shroud(x, y, z);
+        }, 'fabric');
+
+        // Side hip shroud tatters wrapping continuously into waist band
+        for (const s of [-1, 1]) {
+          h.box(s * 5, 29, -3, s * 6, 35, 3, (x, y, z) => {
+            if (y < 30 + (Math.abs(z) % 2)) return null;
+            return pal.shroud(x, y, z);
+          }, 'fabric');
+        }
       });
-    },
-  };
-  const part = sculptor({ bone: semRig.bone });
-  const partMat = (name, parent, pivot, lo, hi, draw, defaultMat = 'skin_living') => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    semRig.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const safeMat = (m) => (typeof m === 'string' && m.length > 0 ? m : defaultMat);
-      const point = (x, y, z, color, matKey = defaultMat) => g.set(x - a, y - b, z - c, color, safeMat(matKey));
-      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, matKey = defaultMat) =>
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, matKey: safeMat(matKey), stepsPerSeg: 44 },
-        );
-      draw({ point, clear, rod });
-    });
-  };
 
-  // 1. PELVIS ([0, 44, -1]): Gaunt bony hips wrapped in tattered burial shroud rags
-  part('pelvis', 'root', [0, 44, -1], [-10, 30, -9], [10, 52, 8], (draw) => {
-    draw.rod(
-      [
-        [0, 41, -1.0, 6.4],
-        [0, 45, -0.5, 6.8],
-        [0, 50, 0.0, 5.6],
-      ],
-      hideColor,
-    );
-    // Ragged burial-shroud loincloth & waist binding (y = 38..49)
-    fillBox(draw, -8, 43, -7, 8, 48, 6, (x, y, z) => {
-      if (Math.abs(x) < 6 && Math.abs(z) < 5) return null;
-      if (isVeteran && y === 46 && (x + z) % 2 === 0) return rustChain(x, y, z);
-      return ((x + y) % 3 === 0) ? shroudTatter(x, y, z) : shroudCloth(x, y, z);
-    });
-    // Jagged hanging front shroud tatters
-    fillBox(draw, -4, 33, 4, 4, 44, 6, (x, y, z) => {
-      if (y < 36 && Math.abs(x) % 2 === 1) return null;
-      return y <= 37 ? shroudTatter(x, y, z) : shroudCloth(x, y, z);
-    });
-  });
-
-  // 2. TRAILING 2-SEGMENT TATTERED BURIAL SHROUD STRIPS (`shroud_0`, `shroud_1`)
-  part('shroud_0', 'pelvis', [0, 44, -7], [-8, 26, -13], [8, 46, -5], (draw) => {
-    for (let y = 28; y <= 44; y++) {
-      const zBack = Math.round(-7 - (44 - y) * 0.18);
-      // Split tattered cloth strips (solid 2-vox thick strips)
-      fillBox(draw, -6, y, zBack - 1, -2, y, zBack, (x, yy, z) =>
-        (yy % 4 === 0 ? shroudTatter(x, yy, z) : shroudCloth(x, yy, z)),
-      );
-      fillBox(draw, 2, y, zBack - 1, 6, y, zBack, (x, yy, z) =>
-        (yy % 4 === 0 ? shroudTatter(x, yy, z) : shroudCloth(x, yy, z)),
-      );
-    }
-  });
-
-  part('shroud_1', 'shroud_0', [0, 28, -10], [-7, 13, -16], [7, 30, -8], (draw) => {
-    for (let y = 15; y <= 28; y++) {
-      const zBack = Math.round(-10 - (28 - y) * 0.16);
-      fillBox(draw, -5, y, zBack - 1, -2, y, zBack, shroudTatter);
-      fillBox(draw, 2, y, zBack - 1, 5, y, zBack, shroudTatter);
-    }
-  });
-
-  // 3. TORSO ([0, 50, 0]): Forward-hunched emaciated torso with exposed ribs & knobby spine ridge
-  part('torso', 'pelvis', [0, 50, 0], [-13, 48, -10], [13, 79, 13], (draw) => {
-    draw.rod(
-      [
-        [0, 50, 0.0, 5.4],
-        [0, 58, 1.5, 6.4],
-        [0, 67, 3.5, 8.2],
-        [0, 73, 5.0, 6.4],
-      ],
-      (x, y, z) => {
-        // Exposed pale horizontal ribs across gaunt chest (y = 57..68, z >= 5)
-        const isRibRow = y >= 57 && y <= 68 && (y % 3 === 0) && z >= 6 && Math.abs(x) >= 1 && Math.abs(x) <= 6;
-        if (isRibRow) return bonePale(x, y, z);
-        // Sunken dark intercostal hollows between ribs
-        if (y >= 58 && y <= 67 && (y % 3 === 1) && z >= 7 && Math.abs(x) <= 5) return shadowHide(x, y, z);
-        // Draped ragged burial shroud strip across left shoulder
-        if (x <= -2 && x >= -7 && y >= 64 && y <= 75 && Math.abs(x + (y - 68)) <= 2) {
-          return shroudCloth(x, y, z);
-        }
-        return hideColor(x, y, z);
-      },
-    );
-
-    // Protruding pale vertebral spine ridge running up the stooped back
-    for (let i = 0; i < 6; i++) {
-      const sy = 53 + i * 4;
-      const sz = Math.round(-5 + i * 0.7);
-      const spurOut = isVeteran ? 3 : 2;
-      fillBox(draw, -1, sy, sz - spurOut, 1, sy + 1, sz, (x, y, z) =>
-        (z <= sz - spurOut + 1 ? bonePale(x, y, z) : boneGrime(x, y, z)),
-      );
-    }
-
-    // Bony angular hunched shoulder blades
-    for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 7.5, 70, 3.5, 3.2],
-          [s * 10.5, 71, 4.0, 2.8],
-        ],
-        (x, y, z) => (isVeteran && y >= 73 ? bonePale(x, y, z) : hideColor(x, y, z)),
-      );
-    }
-  });
-
-  // 4. NECK_0 ([0, 73, 5.5]): Forward-craned sinewy neck
-  part('neck_0', 'torso', [0, 73, 5.5], [-4, 71, 2], [4, 81, 12], (draw) => {
-    draw.rod(
-      [
-        [0, 73.0, 5.5, 2.9],
-        [0, 77.5, 8.0, 2.6],
-      ],
-      hideColor,
-    );
-  });
-
-  // 5. HEAD ([0, 78, 8.5]): Gaunt skull-like head, hollow sockets, eerie necrotic-sage eyes & snarling jaws
-  partMat('head', 'neck_0', [0, 78, 8.5], [-8, 74, 2], [8, 92, 18], (draw) => {
-    draw.rod(
-      [
-        [0, 79.0, 8.5, 4.4],
-        [0, 83.5, 9.5, 5.4],
-        [0, 87.5, 8.5, 4.7],
-      ],
-      (x, y, z) => {
-        // Gaunt cheekbones & bony brow ridge highlights
-        if ((y === 85 && z >= 13 && Math.abs(x) <= 4) || (y === 81 && Math.abs(x) >= 4 && z >= 10)) {
-          return boneGrime(x, y, z);
-        }
-        return hideColor(x, y, z);
-      },
-    );
-
-    // Sculpted gaunt skull brow, cheekbones & deep-set eye sockets (no flat sticker mask)
-    // Heavy recessed shadow crypt-hide brow & nose bridge
-    fillBox(draw, -4, 85, 11, 4, 86, 13, shadowHide, 1);
-    fillBox(draw, -1, 81, 11, 1, 85, 13, shadowHide, 1);
-    // Subtle dark cheekbones framing gaunt sunken cheeks
-    for (const s of [-1, 1]) {
-      fillBox(draw, s * 4, 80, 10, s * 5, 83, 12, hideColor, 1);
-    }
-
-    // Mirror-symmetric recessed eye sockets aligned to 2x2x2 lodStep:2 bins ([-4,-3] & [2,3], y:[82,83], z:[12,13])
-    for (const [exLo, exHi] of [[-4, -3], [2, 3]]) {
-      // Deep dark orbital recess backing & lateral cheek framing so only +Z cornea face exposes
-      fillBox(draw, exLo, 81, 10, exHi, 85, 11, PAL.socketDark, 'eyelid_skin');
-      // Carve full front aperture through z=16 so no rod hide occludes either eye bin
-      for (let x = exLo; x <= exHi; x++) {
-        for (let y = 82; y <= 84; y++) {
-          for (let z = 14; z <= 16; z++) draw.clear(x, y, z);
-        }
-      }
-      // Solid cheekbone wall flanking outside of socket to prevent lateral normal leak
-      const sideWallX = exLo < 0 ? exLo - 1 : exHi + 1;
-      fillBox(draw, sideWallX, 82, 12, sideWallX, 83, 13, shadowHide, 'skin_living');
-      // Dark orbital frame & brow/lower lid framing the glowing cornea
-      fillBox(draw, exLo, 81, 12, exHi, 81, 13, shadowHide, 'skin_living');
-      fillBox(draw, exLo, 84, 12, exHi, 84, 13, PAL.socketDark, 'eyelid_skin');
-      fillBox(draw, exLo, 85, 12, exHi, 85, 13, shadowHide, 'skin_living');
-      // Full 2x2x2 eerie necrotic-sage undead eyes (8/8 voxels per LOD1 bin -> guaranteed 2/2 at LOD0 & LOD1)
-      fillBox(draw, exLo, 82, 12, exHi, 83, 13, 0x7ca864, 'eye_cornea');
-    }
-
-    // Organic recessed snarling carrion jaw & hollow maw (no protruding flat rectangle)
-    const jawW = isFrenzy ? 3 : 2;
-    // Outer hide lip/chin frame blending into lower skull
-    fillBox(draw, -jawW - 1, 76, 10, jawW + 1, 80, 13, hideColor, 1);
-    fillBox(draw, -jawW, 76, 13, jawW, 76, 13, shadowHide, 1);
-    // Carve dark recessed mouth cavity (z = 11..13) with narrow corners
-    for (let x = -jawW; x <= jawW; x++) {
-      const yMin = Math.abs(x) === jawW ? 78 : 77;
-      for (let y = yMin; y <= 79; y++) {
-        draw.point(x, y, 12, PAL.mawDark);
-        draw.point(x, y, 13, PAL.mawDark);
-        draw.clear(x, y, 14);
-        draw.clear(x, y, 15);
-      }
-    }
-    // Staggered bone fangs inside upper & lower recessed rim
-    for (let tx = -jawW; tx <= jawW; tx += 2) {
-      draw.point(tx, 79, 13, PAL.toothBone);
-      if (Math.abs(tx) < jawW) draw.point(tx, 77, 13, PAL.toothBone);
-    }
-  });
-
-  // 6. RAGGED POINTED UNDEAD EARS (`ear_L`, `ear_R`, strictly mirrored L = -X, R = +X)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    part(`ear_${side}`, 'head', [s * 5.0, 83.5, 8.0], [s < 0 ? -10 : 4, 81, 4], [s < 0 ? -4 : 10, 88, 10], (draw) => {
-      draw.rod(
-        [
-          [s * 5.0, 83.5, 8.0, 1.1],
-          [s * 7.2, 84.5, 6.5, 0.8],
-          [s * 8.4, 85.2, 5.5, 0.6],
-        ],
-        shadowHide,
-      );
-    });
-  }
-
-  // 7. SINEWY OVERLONG ARMS WITH PARALYTIC-GREEN VENOM CLAWS (`L = -X, R = +X`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const sx = s * 10.5;
-    const shIn = s * 7.0;
-    const elbowX = s * 12.2;
-
-    part(
-      `arm_${side}_upper`,
-      'torso',
-      [sx, 70, 4.0],
-      [Math.floor(Math.min(shIn, sx, elbowX) - 4), 46, -1],
-      [Math.ceil(Math.max(shIn, sx, elbowX) + 4), 75, 10],
-      (draw) => {
-        draw.rod(
+      // 2. TAIL_0 ([0, 34, -5]): Tattered hanging burial shroud wraps sweeping behind hips
+      part('tail_0', 'pelvis', [0, 34, -5], [-8, 12, -11], [8, 37, -3], 'fabric', (h) => {
+        // Upper shroud yoke overlaps generously into pelvis core (z=-3..-5)
+        h.box(-5, 31, -6, 5, 35, -3, pal.shroud, 'fabric');
+        // Central bridge + split tattered lower burial wraps (kept 2v thick for LOD1)
+        h.sculptChain(
           [
-            [shIn, 70.5, 4.0, 2.9],
-            [sx, 70.5, 4.0, 2.9],
-            [elbowX, 60.5, 4.5, 2.3],
-            [elbowX, 49.5, 5.5, 2.3],
+            { x: -3.0, y: 33, z: -5.5, rx: 2.3, ry: 2.0, rz: 1.5, p: 2.2 },
+            { x: -3.4, y: 24, z: -7.2, rx: 2.1, ry: 2.2, rz: 1.4, p: 2.2 },
+            { x: -3.6, y: isVeteran ? 15 : 17, z: -8.6, rx: 1.8, ry: 2.0, rz: 1.3, p: 2.1 },
           ],
-          (x, y, z) => (y >= 58 && y <= 62 ? shroudTatter(x, y, z) : hideColor(x, y, z)),
+          (x, y, z) => (y <= 19 ? pal.shroudDark(x, y, z) : pal.shroud(x, y, z)),
+          'fabric',
         );
-      },
-    );
-
-    part(
-      `arm_${side}_lower`,
-      `arm_${side}_upper`,
-      [elbowX, 51.5, 5.5],
-      [Math.floor(elbowX - 4), 28, 2],
-      [Math.ceil(elbowX + 4), 57, 15],
-      (draw) => {
-        draw.rod(
+        h.sculptChain(
           [
-            [elbowX, 54.0, 5.5, 2.3],
-            [elbowX, 51.5, 5.5, 2.2],
-            [elbowX, 43.0, 7.5, 2.0],
-            [elbowX, 36.5, 9.5, 1.8],
+            { x: 3.0, y: 33, z: -5.5, rx: 2.3, ry: 2.0, rz: 1.5, p: 2.2 },
+            { x: 3.4, y: 24, z: -7.2, rx: 2.1, ry: 2.2, rz: 1.4, p: 2.2 },
+            { x: 3.6, y: isVeteran ? 14 : 18, z: -8.4, rx: 1.8, ry: 2.0, rz: 1.3, p: 2.1 },
           ],
-          (x, y, z) => (y >= 40 && y <= 43 ? shroudCloth(x, y, z) : hideColor(x, y, z)),
+          (x, y, z) => (y <= 20 ? pal.shroudDark(x, y, z) : pal.shroud(x, y, z)),
+          'fabric',
         );
-        // Bony hand with elongated paralytic-green venom-coated claws
-        const hx = Math.round(elbowX);
-        fillBox(draw, hx - 1, 33, 9, hx + 1, 36, 11, hideColor);
-        const clawBottom = isFrenzy ? 29 : 31;
-        for (const dx of [-1, 0, 1]) {
-          fillBox(draw, hx + dx, clawBottom + 2, 11, hx + dx, 34, 12, PAL.clawHorn);
-          fillBox(draw, hx + dx, clawBottom, 12, hx + dx, clawBottom + 1, 13, (x, y) =>
-            (y === clawBottom ? PAL.venomBright : PAL.venomDeep),
+        // Connecting tattered hem rag
+        h.box(-2, 26, -7, 2, 33, -5, pal.shroudDark, 'fabric');
+      });
+
+      // 3. TORSO ([0, 37, 0]): Hunched sinewy torso with sunken exposed pale ribcage & dorsal vertebrae
+      part('torso', 'pelvis', [0, 37, 0], [-12, 35, -10], [12, 65, 11], 'skin_living', (h) => {
+        h.sculptHumanoidTorso({
+          pelvisY: 38,
+          waistY: 44,
+          chestY: 52,
+          shoulderY: 58,
+          zPelvis: -0.5,
+          zWaist: 0.5,
+          zChest: 2.2,
+          zShoulder: 3.2,
+          rPelvis: [5.0, 3.6, 3.8],
+          rWaist: [4.2, 3.4, 3.2],
+          rChest: [7.2, 4.8, 4.8],
+          rShoulder: [8.4, 3.5, 4.2],
+          shadeFn: (x, y, z, nx, ny, nz) => {
+            // Sunken dark intercostal hollows between ribs on gaunt front chest
+            if (z >= 4 && y >= 46 && y <= 55 && Math.abs(x) <= 5) {
+              if (y % 3 === 1) return { color: pal.skinBruise(x, y, z), mat: 'skin_living' };
+            }
+            return pal.skin(x, y, z, nx, ny, nz);
+          },
+          mat: 'skin_living',
+        });
+
+        // Sculpted pale ivory exposed ribs & sternum ridge
+        for (const ry of [47, 50, 53, 56]) {
+          h.sculptChain(
+            [
+              { x: -4.2, y: ry, z: 4.5, rx: 1.0, ry: 0.85, rz: 1.0, p: 2.0 },
+              { x: 0, y: ry - 0.3, z: 6.4, rx: 1.1, ry: 0.85, rz: 1.0, p: 2.0 },
+              { x: 4.2, y: ry, z: 4.5, rx: 1.0, ry: 0.85, rz: 1.0, p: 2.0 },
+            ],
+            pal.bone,
+            'ashlar',
           );
         }
-      },
-    );
-  }
+        // Central pale sternum bridge connecting rib pairs
+        h.box(-1, 47, 6, 1, 56, 7, pal.bone, 'ashlar');
 
-  // 8. GAUNT BENT LEGS & CLAWED UNDEAD FEET FLUSH AT y = 0 (`L = -X, R = +X`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const hx = s * 4.8;
-    const hipIn = s * 2.8;
-
-    part(
-      `leg_${side}_upper`,
-      'pelvis',
-      [hx, 42, -1.0],
-      [Math.floor(Math.min(hipIn, hx) - 4), 19, -5],
-      [Math.ceil(Math.max(hipIn, hx) + 4), 49, 7],
-      (draw) => {
-        draw.rod(
-          [
-            [hipIn, 45.5, -0.5, 3.3],
-            [hx, 42.5, -1.0, 3.2],
-            [hx, 33.0, 1.0, 2.6],
-            [hx, 21.5, 2.5, 2.5],
-          ],
-          hideColor,
-        );
-      },
-    );
-
-    part(
-      `leg_${side}_lower`,
-      `leg_${side}_upper`,
-      [hx, 23.5, 2.5],
-      [Math.floor(hx - 4), 2, -4],
-      [Math.ceil(hx + 4), 28, 6],
-      (draw) => {
-        draw.rod(
-          [
-            [hx, 25.5, 2.5, 2.5],
-            [hx, 23.5, 2.5, 2.3],
-            [hx, 14.0, 0.5, 2.1],
-            [hx, 3.5, 0.0, 2.1],
-          ],
-          (x, y, z) => (y >= 10 && y <= 13 ? shroudTatter(x, y, z) : hideColor(x, y, z)),
-        );
-      },
-    );
-
-    // Clawed gaunt foot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
-    part(
-      `leg_${side}_foot`,
-      `leg_${side}_lower`,
-      [hx, 5.5, 0.0],
-      [Math.floor(hx - 4), 0, -4],
-      [Math.ceil(hx + 4), 9, 10],
-      (draw) => {
-        const fx = Math.round(hx);
-        fillBox(draw, fx - 2, 2, -2, fx + 2, 7, 4, hideColor);
-        fillBox(draw, fx - 2, 0, -2, fx + 2, 1, 7, shadowHide);
-        for (const dx of [-2, 0, 2]) {
-          fillBox(draw, fx + dx, 0, 7, fx + dx, 1, 9, PAL.clawHorn);
+        // Protruding dorsal spinal vertebrae ridge (dramatically taller spurs on veteran!)
+        const spurBack = isVeteran ? 4 : 2;
+        const spinePts = [
+          [40, -3],
+          [45, -3],
+          [49, -2],
+          [53, -1],
+          [58, 0],
+        ];
+        for (let i = 0; i < spinePts.length; i += 1) {
+          const [sy, sz] = spinePts[i];
+          const reach = i >= 2 ? spurBack : 2;
+          h.sculptChain(
+            [
+              { x: 0, y: sy, z: sz, rx: 1.4, ry: 1.2, rz: 1.4, p: 2.0 },
+              { x: 0, y: sy + (isVeteran ? 2.2 : 1.0), z: sz - reach, rx: 1.1, ry: 1.05, rz: 1.1, p: 2.0 },
+            ],
+            (x, y, z) => (z <= sz - reach + 1 ? pal.boneLit(x, y, z) : pal.bone(x, y, z)),
+            'ashlar',
+          );
         }
-      },
-    );
-  }
 
-  const handle = kernel.complete();
+        // Subtle draped burial shroud strip across left shoulder & chest sash
+        h.sculptChain(
+          [
+            { x: -6.8, y: 59, z: 2.8, rx: 2.0, ry: 1.6, rz: 2.4, p: 2.2 },
+            { x: -4.2, y: 53, z: -1.5, rx: 2.0, ry: 1.8, rz: 1.8, p: 2.2 },
+            { x: -2.0, y: 46, z: -2.5, rx: 1.8, ry: 1.8, rz: 1.6, p: 2.2 },
+          ],
+          pal.shroud,
+          'fabric',
+        );
+
+        // Veteran shoulder bone horns / Frenzy blight pustules (strictly decoupled from eye_luminous)
+        if (isVeteran) {
+          for (const s of [-1, 1]) {
+            h.sculptChain(
+              [
+                { x: s * 6.5, y: 58.5, z: 2.5, rx: 1.6, ry: 1.4, rz: 1.6, p: 2.0 },
+                { x: s * 9.0, y: 62.5, z: 0.5, rx: 1.1, ry: 1.1, rz: 1.1, p: 2.0 },
+              ],
+              pal.bone,
+              'ashlar',
+            );
+          }
+        }
+        if (isFrenzy) {
+          h.ellipsoid(0, 53, 7, 1.5, 1.4, 1.1, (x, y, z) => (Math.abs(x) === 0 ? pal.venomCore : pal.venomBright), 'emissive_rune');
+          for (const s of [-1, 1]) {
+            h.ellipsoid(s * 5.0, 56, 1.0, 1.3, 1.3, 1.2, pal.venomDeep, 'emissive_rune');
+          }
+        }
+      });
+
+      // 4. NECK ([0, 59, 3]): Forward-craned sinewy undead neck
+      part('neck', 'torso', [0, 59, 3], [-4, 56, 0], [4, 66, 8], 'skin_living', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 58.0, z: 2.2, rx: 3.1, ry: 2.4, rz: 2.9, p: 2.1 },
+            { x: 0, y: 61.5, z: 4.0, rx: 2.7, ry: 2.4, rz: 2.6, p: 2.1 },
+            { x: 0, y: 64.5, z: 5.2, rx: 2.8, ry: 2.4, rz: 2.7, p: 2.1 },
+          ],
+          (x, y, z, nx, ny, nz) => (Math.abs(x) >= 2 && z >= 4 ? pal.skinBruise(x, y, z) : pal.skin(x, y, z, nx, ny, nz)),
+          'skin_living',
+        );
+      });
+
+      // 5. HEAD ([0, 64, 5]): Gaunt skull visage, pointed ears, fanged jaw grimace & Style B eye_luminous
+      part('head', 'neck', HEAD_PIVOT, [-8, 58, -2], [8, 79, 13], 'skin_living', (h) => {
+        // Cranium & gaunt sunken cheeks
+        h.superEllipsoid(0, 69.0, 5.2, 5.0, 5.6, 5.4, 2.25, (x, y, z, nx, ny, nz) => {
+          if (y >= 65 && y <= 66 && Math.abs(x) >= 3 && z >= 7) return pal.skinBruise(x, y, z);
+          if (y >= 72 && Math.abs(x) <= 2 && z >= 8) return { color: pal.bone(x, y, z), mat: 'ashlar' };
+          return pal.skin(x, y, z, nx, ny, nz);
+        }, 'skin_living');
+
+        // Back skull tapering smoothly into neck & spine
+        h.ellipsoid(0, 68.0, 2.0, 4.2, 4.4, 3.8, pal.skin, 'skin_living');
+
+        // Sculpted protruding ragged jaw & chin (SOLID on head - NO separate jaw bone!)
+        const jawW = isFrenzy ? 4 : 3;
+        h.superEllipsoid(0, 63.0, 7.2, jawW + 0.8, 2.8, 3.6, 2.2, pal.skin, 'skin_living');
+        // Recessed grimacing mouth cavity + bone fangs
+        h.box(-jawW + 1, 63, 9, jawW - 1, 65, 10, pal.mawDark, 'skin_living');
+        h.box(-jawW + 1, 62, 8, jawW - 1, 64, 8, pal.gumDark, 'skin_living');
+        h.clearBox(-jawW + 1, 63, 11, jawW - 1, 65, 12);
+        for (let tx = -jawW + 1; tx <= jawW - 1; tx += 2) {
+          h.point(tx, 65, 10, pal.boneLit, 'ashlar');
+          h.point(tx, 63, 10, pal.boneLit, 'ashlar');
+        }
+        // Longer side canine tusks on rabid_frenzy
+        if (isFrenzy) {
+          for (const s of [-1, 1]) {
+            h.box(s * (jawW - 1), 63, 10, s * (jawW - 1), 66, 11, pal.boneLit, 'ashlar');
+          }
+        }
+
+        // Bony nasal bridge & gaunt cheekbones
+        h.box(-1, 66, 9, 1, 69, 10, pal.skinDark, 'skin_living');
+        for (const s of [-1, 1]) {
+          h.box(s * 4, 65, 7, s * 5, 67, 9, pal.skin, 'skin_living');
+          // Swept-back pointed undead ears (2v thick at base so LOD1 preserves cleanly)
+          h.sculptChain(
+            [
+              { x: s * 4.5, y: 68.5, z: 4.5, rx: 1.4, ry: 1.6, rz: 1.5, p: 2.0 },
+              { x: s * 6.8, y: 70.0, z: 2.2, rx: 1.05, ry: 1.15, rz: 1.1, p: 2.0 },
+            ],
+            pal.skinDark,
+            'skin_living',
+          );
+        }
+
+        // Sagittal bone crest on veteran rank
+        if (isVeteran) {
+          h.sculptChain(
+            [
+              { x: 0, y: 73.5, z: 6.5, rx: 1.3, ry: 1.3, rz: 1.6, p: 2.0 },
+              { x: 0, y: 76.5, z: 3.0, rx: 1.1, ry: 1.2, rz: 1.6, p: 2.0 },
+              { x: 0, y: 77.0, z: 0.0, rx: 0.95, ry: 1.0, rz: 1.2, p: 2.0 },
+            ],
+            pal.bone,
+            'ashlar',
+          );
+        }
+
+        // STYLE B pale-virulent yellow-green `eye_luminous` (ID 33) + `eyelid_skin` (ID 31)
+        // Strictly decoupled from `emissive_rune`!
+        h.placeForwardEyePair(EYE_CFG);
+        // Clear any stray voxels in front of recessed orbits
+        h.clearBox(-4, 68, 10, 4, 69, 12);
+      });
+
+      // 6. OVERLONG SINEWY ARMS WITH TOXIC BLIGHT-GREEN CLAWS (`L = -X, R = +X`)
+      const clawBottom = isFrenzy ? 16 : 19;
+      const useGlowClaws = isFrenzy || isVeteran;
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const sx = s * 9;
+        const shIn = s * 6.0;
+        const elX = s * 10.5;
+
+        part(
+          `arm_${side}_upper`,
+          'torso',
+          [sx, 58, 2],
+          [Math.min(shIn, sx, elX) - 4, 39, -3],
+          [Math.max(shIn, sx, elX) + 4, 62, 7],
+          'skin_living',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: shIn, y: 58.5, z: 2.5, rx: 2.8, ry: 2.7, rz: 2.8, p: 2.1 },
+                { x: sx, y: 58.0, z: 2.5, rx: 2.7, ry: 2.6, rz: 2.7, p: 2.1 },
+                { x: elX, y: 49.0, z: 2.8, rx: 2.2, ry: 2.2, rz: 2.2, p: 2.0 },
+                { x: elX, y: 41.5, z: 3.5, rx: 2.3, ry: 2.3, rz: 2.3, p: 2.0 },
+              ],
+              (x, y, z, nx, ny, nz) => (y >= 48 && y <= 51 ? { color: pal.shroud(x, y, z), mat: 'fabric' } : pal.skin(x, y, z, nx, ny, nz)),
+              'skin_living',
+            );
+          },
+        );
+
+        part(
+          `arm_${side}_lower`,
+          `arm_${side}_upper`,
+          [elX, 43, 3.5],
+          [elX - 4, clawBottom - 1, 0],
+          [elX + 4, 48, 13],
+          'skin_living',
+          (h) => {
+            // Sinewy overlong forearm reaching forward & down
+            h.sculptChain(
+              [
+                { x: elX, y: 45.0, z: 3.5, rx: 2.3, ry: 2.2, rz: 2.3, p: 2.0 },
+                { x: elX, y: 36.0, z: 5.5, rx: 2.0, ry: 2.0, rz: 2.0, p: 2.0 },
+                { x: elX, y: 27.5, z: 7.5, rx: 2.1, ry: 2.0, rz: 2.2, p: 2.1 },
+              ],
+              (x, y, z, nx, ny, nz) => (y >= 35 && y <= 38 ? pal.skinBruise(x, y, z) : pal.skin(x, y, z, nx, ny, nz)),
+              'skin_living',
+            );
+            // Gaunt clawed palm
+            const hx = Math.round(elX);
+            h.superEllipsoid(hx, 26.0, 8.2, 2.2, 2.2, 2.0, 2.2, pal.skin, 'skin_living');
+            // 3 elongated curved blight-green claws (2v thick roots for LOD1 integrity)
+            for (const dx of [-1.4, 0, 1.4]) {
+              const cx = hx + Math.round(dx);
+              h.sculptChain(
+                [
+                  { x: cx, y: 25.5, z: 9.0, rx: 0.9, ry: 1.0, rz: 1.0, p: 2.0 },
+                  { x: cx, y: clawBottom + 2, z: 11.2, rx: 0.85, ry: 0.95, rz: 1.0, p: 2.0 },
+                  { x: cx, y: clawBottom, z: isFrenzy ? 12.6 : 12.0, rx: 0.75, ry: 0.8, rz: 0.85, p: 2.0 },
+                ],
+                (x, y, z) => {
+                  if (useGlowClaws) {
+                    return y <= clawBottom + 1 ? pal.venomBright : pal.venomDeep;
+                  }
+                  return y <= clawBottom + 1 ? pal.venomDeep : pal.clawHorn(x, y, z);
+                },
+                useGlowClaws ? 'emissive_rune' : 'ashlar',
+              );
+            }
+          },
+        );
+      }
+
+      // 7. GAUNT BENT LEGS & CLAWED UNDEAD FEET GROUNDED FLUSH AT y = 0..2
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const hx = s * 4.5;
+        const hipIn = s * 2.5;
+
+        part(
+          `leg_${side}_upper`,
+          'pelvis',
+          [hx, 34, 0],
+          [Math.min(hipIn, hx) - 4, 16, -4],
+          [Math.max(hipIn, hx) + 4, 38, 6],
+          'skin_living',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: hipIn, y: 35.5, z: -0.5, rx: 3.1, ry: 2.6, rz: 3.0, p: 2.1 },
+                { x: hx, y: 33.5, z: -0.5, rx: 3.0, ry: 2.6, rz: 3.0, p: 2.1 },
+                { x: hx, y: 26.0, z: 1.0, rx: 2.5, ry: 2.4, rz: 2.5, p: 2.0 },
+                { x: hx, y: 18.5, z: 2.2, rx: 2.4, ry: 2.3, rz: 2.4, p: 2.0 },
+              ],
+              pal.skin,
+              'skin_living',
+            );
+          },
+        );
+
+        part(
+          `leg_${side}_lower`,
+          `leg_${side}_upper`,
+          [hx, 19, 2],
+          [hx - 4, 3, -4],
+          [hx + 4, 22, 6],
+          'skin_living',
+          (h) => {
+            h.sculptChain(
+              [
+                { x: hx, y: 20.5, z: 2.2, rx: 2.4, ry: 2.2, rz: 2.4, p: 2.0 },
+                { x: hx, y: 12.0, z: 0.6, rx: 2.0, ry: 2.1, rz: 2.0, p: 2.0 },
+                { x: hx, y: 4.5, z: 0.0, rx: 2.1, ry: 2.0, rz: 2.1, p: 2.0 },
+              ],
+              (x, y, z, nx, ny, nz) => (y >= 9 && y <= 12 ? { color: pal.shroud(x, y, z), mat: 'fabric' } : pal.skin(x, y, z, nx, ny, nz)),
+              'skin_living',
+            );
+          },
+        );
+
+        part(
+          `foot_${side}`,
+          `leg_${side}_lower`,
+          [hx, 5, 0],
+          [hx - 4, 0, -4],
+          [hx + 4, 8, 9],
+          'skin_living',
+          (h) => {
+            h.sculptGroundedFoot({
+              xHip: Math.round(hx),
+              ankleY: 5,
+              zAnkle: 0,
+              zFoot: 2.0,
+              footH: 2,
+              footRx: 2.5,
+              footRz: 3.8,
+              style: 'claw',
+              footShade: pal.skin,
+              soleShade: pal.skinDark,
+              clawShade: pal.clawHorn,
+              footMat: 'skin_living',
+              clawMat: 'ashlar',
+            });
+          },
+        );
+      }
+    },
+    extraAnimate(h, t, clip) {
+      if (clip === 'run' || clip === 'attack_pounce') {
+        const torso = h.joints.torso;
+        const tail0 = h.joints.tail_0;
+        if (torso) torso.rotation.x += 0.16;
+        if (tail0) tail0.rotation.x = 0.22 + 0.10 * Math.sin(t * 7.2);
+      } else if (clip === 'attack_claw_l') {
+        const aL = h.joints.arm_L_upper;
+        if (aL) aL.rotation.x -= 0.72 * Math.abs(Math.sin(t * 6.4));
+      } else if (clip === 'attack_claw_r') {
+        const aR = h.joints.arm_R_upper;
+        if (aR) aR.rotation.x -= 0.72 * Math.abs(Math.sin(t * 6.4));
+      }
+    },
+  });
+
   handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = AVAILABLE_ACTIONS;
-  return handle;
-}
-
-function _w8aOrig_build(id = ASSET_ID, ctx = {}) {
-  const isCtx = id && typeof id === 'object';
-  const resolvedId = isCtx ? ASSET_ID : (id || ASSET_ID);
-  const resolvedCtx = isCtx ? id : ctx;
-  const handle = buildGhoulBaseRig(resolvedId, resolvedCtx);
-  if (resolvedCtx.scope && typeof resolvedCtx.scope.onDispose === 'function' && !resolvedCtx.scope.disposed) {
-    const rawDispose = handle.dispose.bind(handle);
-    const cancel = resolvedCtx.scope.onDispose(rawDispose);
-    handle.dispose = () => {
-      cancel?.();
-      rawDispose();
-    };
+  handle.lodLevel = (ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
+  handle.lodStep = handle.lodLevel >= 1 ? 2 : 1;
+  if (handle.object3D?.userData) {
+    handle.object3D.userData.familyLook = look;
   }
   return handle;
-}
-
-function _w8aOrig_buildVisual(ctx = {}) {
-  return build(ASSET_ID, ctx);
-}
-
-function _w8aOrig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
 }
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.288, y: 0, z: -0.288 }),
-  max: Object.freeze({ x: 0.288, y: 1.656, z: 0.306 }),
+  min: Object.freeze({ x: -0.286, y: 0, z: -0.242 }),
+  max: Object.freeze({ x: 0.286, y: 1.65, z: 0.286 }),
 });
+
+const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.0, -0.33, 0.11]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([0.0, -0.33, 0.11]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0.0, 0.35, -0.14]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0.0, 0.24, 0.04]) }),
+]);
 
 const COLLIDERS = Object.freeze([
   Object.freeze({
@@ -913,33 +814,48 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-function makeSocket(socketId, parentBoneId, x, y, z) {
-  return Object.freeze({
-    socketId,
-    parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    inheritScale: false,
-  });
+export function buildVisual(ctx = {}) {
+  const handle = buildGhoulBaseRig(ASSET_ID, ctx);
+  if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+    const rawDispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(rawDispose);
+    handle.dispose = () => {
+      cancel?.();
+      rawDispose();
+    };
+  }
+  return handle;
 }
 
-const SOCKETS = Object.freeze([
-  makeSocket('hand.R', 'arm_R_lower', 0.0, -0.288, 0.090),
-  makeSocket('hand.L', 'arm_L_lower', 0.0, -0.288, 0.090),
-  makeSocket('back.high', 'torso', 0.0, 0.324, -0.144),
-  makeSocket('head', 'head', 0.0, 0.234, 0.054),
-]);
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') return buildVisual(id);
+  return buildGhoulBaseRig(id || ASSET_ID, ctx);
+}
 
-const GHOUL_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+export const ASSET_ENTRY = buildHostileBipedEntry({
   id: ASSET_ID,
+  packId: PACK_ID,
   name: '食尸鬼',
   nameEn: 'Crypt Ghoul',
   lore: '游荡于墓穴、废墟与阴暗地牢的瘦骨嶙峋腐肉啃食者，灰青斑驳尸皮下隐现肋骨与脊椎棱，裹着破烂裹尸布条，细长利爪沾染麻痹绿毒。',
-  tags: ['fauna', 'creature', 'creature_family', 'ghoul', 'biped', 'crypt', 'ruin', 'dungeon'],
-  icon: `icon_${ASSET_ID}`,
+  category: 'creature',
   rigCategory: 'biped',
-  voxelSize: VOXEL_SIZE,
+  sizeTier: 'medium',
+  speciesId: 'ghoul',
+  vs: VS,
+  bounds: DEFAULT_BOUNDS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  socketSpecs: SOCKET_SPECS,
+  colliders: COLLIDERS,
   combatStats: {
     level: 4,
     maxHp: 42,
@@ -949,134 +865,16 @@ const GHOUL_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
     actions: ['paralytic_claw_swipe', 'carrion_bite', 'crypt_pounce'],
     xpReward: 220,
   },
-  buildRigFn(_materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
-    const seededLook = VARIANT_MATRIX.looks[Math.abs(Number(variantSeed) || 0) % VARIANT_MATRIX.looks.length].look;
-    return buildGhoulBaseRig(ASSET_ID, { voxelSizeMeters: voxelSize, look: seededLook });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      return rigHandle.animate(elapsed, animState);
-    }
-    return null;
-  },
+  intelligenceTier: 'Instinct',
+  emergentActions: Object.freeze(['doze', 'forage_scavenge', 'flee_panic']),
+  emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
+  tags: ['fauna', 'creature', 'creature_family', 'ghoul', 'biped', 'crypt', 'ruin', 'dungeon'],
+  buildVisual,
 });
 
-export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
-  contractVersion: CONTRACT_VERSION,
-  id: ASSET_ID,
-  itemId: ASSET_ID,
-  packId: PACK_ID,
-  name: '食尸鬼',
-  nameEn: 'Crypt Ghoul',
-  lore: '游荡于墓穴、废墟与阴暗地牢的瘦骨嶙峋腐肉啃食者，灰青斑驳尸皮下隐现肋骨与脊椎棱，裹着破烂裹尸布条，细长利爪沾染麻痹绿毒。',
-  category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'fauna',
-    'creature',
-    'creature_family',
-    'ghoul',
-    'biped',
-    'crypt',
-    'ruin',
-    'dungeon',
-  ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  budget: Object.freeze({
-    category: 'creature',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 180,
-    declaredPrimitives: 19,
-    maxVertices: 80000,
-    declaredVertices: 40000,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  }),
-  iconRecipe: Object.freeze({
-    recipeId: `icon_${ASSET_ID}`,
-    assetId: ASSET_ID,
-    track: 'atlas',
-    projection: 'orthographic',
-    geometryId: `geo_${ASSET_ID}`,
-    azimuthDeg: 32,
-    elevationDeg: 20,
-    bakeResolutionPx: 256,
-    outputSizePx: 128,
-    cameraFramingRatio: 0.86,
-    safePaddingRatio: 0.08,
-    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
-  }),
-  creatureFamily: CREATURE_FAMILY,
-  variantMatrix: VARIANT_MATRIX,
-  motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  eyeProfile: Object.freeze({
-    pupilShape: 'GlowingCore',
-    nocturnalDilate: 0.2,
-    nightGlow: 0.65,
-    moodTint: 'sickly_jade',
-  }),
-  eyeSockets: EYE_SOCKETS,
-  intelligenceTier: 'Instinct',
-  emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    sizeTier: 'medium',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'ghoul',
-    eyeProfile: Object.freeze({
-      pupilShape: 'GlowingCore',
-      nocturnalDilate: 0.2,
-      nightGlow: 0.65,
-      moodTint: 'sickly_jade',
-    }),
-    intelligenceTier: 'Instinct',
-    emergentPrimitives: Object.freeze(['doze', 'sleep', 'flee_panic']),
-    sockets: SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: AVAILABLE_ACTIONS,
-  }),
-  combatStats: Object.freeze({
-    level: 4,
-    maxHp: 42,
-    ac: 13,
-    speed: 9.8,
-    abilities: Object.freeze({ STR: 13, DEX: 15, CON: 12, INT: 7, WIS: 10, CHA: 6 }),
-    actions: Object.freeze(['paralytic_claw_swipe', 'carrion_bite', 'crypt_pounce']),
-    xpReward: 220,
-  }),
-  polymorphicInstance: GHOUL_ARCHETYPE_INSTANCE,
-  build,
-  buildVisual,
-  createInstance,
-}));
+export function createInstance() {
+  return ASSET_ENTRY.createInstance();
+}
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) {
-  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
-}
-
-export function build(...args) {
-  return _w8aAttachContracts(_w8aOrig_build(...args));
-}
-
-export function createInstance(...args) {
-  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
-}

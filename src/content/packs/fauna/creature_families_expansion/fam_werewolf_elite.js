@@ -1,198 +1,53 @@
 /**
  * @file src/content/packs/fauna/creature_families_expansion/fam_werewolf_elite.js
- * Session 5 Phase 4 - Wave P4F04 - Seat neon02
+ * Wave CR-04 P2 Rebuild using `hostileBipedRigKit.js` (`0.024m/v`).
  *
- * Asset: `cfam_werewolf_elite`
- * Pack: `pack_fauna_creature_families_expansion`
- * Name: 满月霜鬃狼王 / Full-Moon Frostmane Werewolf Alpha
- *
- * Creature V3.2 Craft Highlights:
- * - Towering hunched lupine alpha silhouette (`axialProfile`, `sculptor`, `loftSocketPlug`):
- *   heavy cascading frost-silver and charcoal wolf mane shawl over broad shoulders, diagonal
- *   battle scars across muscular chest and back, shattered forged silver-iron shackle armbands
- *   with dangling broken chain links (`metallic_forged`), and bone-plated rending claw gauntlets.
- * - Long predatory wolf skull with tall pointed ears (`ear_L/R`, strictly L = -X, R = +X),
- *   glowing amber-gold moonlit eyes (`emissive_rune`), and ferocious fanged carnivore jaws via
- *   `oralSculpt` (`oral: mouth.meta`).
- * - Lush 3-segment alpha wolf tail (`tail_0 -> tail_1 -> tail_2`) and digitigrade-style lupine
- *   legs (`leg_{L,R}_{upper,lower,foot}`) ending in wide clawed paws grounded strictly flush at
- *   `y = 0` on both LOD0 and LOD1.
- * - Pre-wired separable equipment sockets (`hand.R`, `hand.L`, `back.high`, `head`),
- *   `JointConstraints` (`jointLimits` + `motionFit` with `preset: 'humanoid'`), and full
- *   `VARIANT_MATRIX` / `CREATURE_FAMILY` coverage.
+ * Asset: `cfam_werewolf_elite` (满月霜鬃狼王 / Full-Moon Frostmane Werewolf Alpha)
+ * Towering Full-Moon Frostmane Werewolf Alpha (~2.04m tall):
+ * - Cascading frost-silver and charcoal shoulder mane shawl (crimson-streaked on
+ *   `bloodmoon_mane`, snow-silver on `snow_pass`, extra armored crests on `lord`,
+ *   bone trophies on `pack_alpha`, chain harness on `chainbreaker`, frost ridges
+ *   on `frost_stalker`).
+ * - Diagonal battle scars across broad chest, shattered forged silver-iron shackle
+ *   armbands with thick dangling broken iron chain links, bone-plated rending claws.
+ * - Fierce wolf skull with elongated fanged muzzle and tall pointed ears sculpted
+ *   solid into `head` (no separate `jaw` bone), amber-gold Style A eyes (`eye_cornea`
+ *   ID 30 + `eyelid_skin` ID 31), 2-segment lush alpha wolf tail, digitigrade clawed
+ *   hind paws grounded flush at `y = 0..2`.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "wolf_canid",
-  archetype: "heavy_biped",
-  intelligenceTier: "Medium",
-  dignityTier: "WildPredator",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#3a3430",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.65,
-      eyeGlowHex: "#f5b832",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.126,
-        0.021,
-        0.168
-      ],
-      "max": [
-        -0.063,
-        0.084,
-        0.231
-      ]
-    },
-    "center": [
-      -0.0945,
-      0.0525,
-      0.1995
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.021,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#fbbf24",
-    "eyelidHex": "#252b34",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#fbbf24",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.084,
-        0.021,
-        0.168
-      ],
-      "max": [
-        0.147,
-        0.084,
-        0.231
-      ]
-    },
-    "center": [
-      0.1155,
-      0.0525,
-      0.1995
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.021,
-    "pupilShape": "VerticalSlit",
-    "irisHex": "#fbbf24",
-    "eyelidHex": "#252b34",
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#fbbf24",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  buildHostileBipedEntry,
+  buildHostileBipedRig,
+  computeForwardEyeSockets,
+  createHostileExpressionSpec,
+  evenLo,
+  makeSegmentedShader,
+  makeTone,
+} from '../../shared/hostileBipedRigKit.js';
 
 export const ASSET_ID = 'cfam_werewolf_elite';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_expansion';
-export const VOXEL_SIZE = 0.021;
+export const VOXEL_SIZE = 0.024;
+export const VOXEL_SIZE_METERS = VOXEL_SIZE;
+export const VOXEL_SIZE_M = VOXEL_SIZE;
+const VS = VOXEL_SIZE;
+
+const MATERIAL_KEYS = Object.freeze([
+  'fur',
+  'forged_metal',
+  'ashlar',
+  'timber',
+  'eye_cornea',
+  'eyelid_skin',
+]);
 
 const RANKS = Object.freeze(['specialist', 'chief', 'lord']);
 const FORMS = Object.freeze(['base', 'bloodmoon_mane']);
@@ -272,46 +127,67 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'wolf_canid',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: 0.9,
   nightGlow: 0.56,
   moodTint: 'lunar_gold',
 });
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.126, 0, 0.168]),
-      max: Object.freeze([-0.063, 0.126, 0.252]),
-    }),
-    center: Object.freeze([-0.0945, 0.0525, 0.1995]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.021,
-    pupilShape: 'VerticalSlit',
-    irisHex: 0xfbbf24,
-    eyelidHex: 0x252b34,
-    nocturnal: true,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.084, 0, 0.168]),
-      max: Object.freeze([0.147, 0.126, 0.252]),
-    }),
-    center: Object.freeze([0.1155, 0.0525, 0.1995]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.021,
-    pupilShape: 'VerticalSlit',
-    irisHex: 0xfbbf24,
-    eyelidHex: 0x252b34,
-    nocturnal: true,
-  }),
-]);
+export const eyeProfile = EYE_PROFILE;
+
 export const INTELLIGENCE_TIER = 'Medium';
 export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'flee_panic']);
+
+const EYE_IRIS_HEX = 0xfbbf24;
+const EYE_PUPIL_HEX = 0x16191f;
+const EYE_GLINT_HEX = 0xfef9c3;
+const EYE_LID_HEX = 0x3b4452;
+const EYE_BROW_HEX = 0x252b34;
+
+const HEAD_PIVOT = [0, 70, 5];
+const HEAD_LO = [-12, 63, -4];
+const EYE_X_START = 2;
+const EYE_Y_EVEN = 72;
+// Odd relative to evenLo(HEAD_LO[2]) (-4) so [10, 11] pool cleanly at front brow plane!
+const EYE_Z_CORNEA = 11;
+const _HEAD_LO_Z = evenLo(HEAD_LO[2]);
+void _HEAD_LO_Z;
+
+export const EYE_SOCKETS = computeForwardEyeSockets({
+  headPivot: HEAD_PIVOT,
+  vs: VS,
+  xStartAbs: EYE_X_START,
+  yEven: EYE_Y_EVEN,
+  zCornea: EYE_Z_CORNEA,
+  widthX: 3,
+  heightY: 2,
+  eyeStyle: 'cornea',
+  irisHex: EYE_IRIS_HEX,
+  eyelidHex: EYE_LID_HEX,
+  pupilShape: 'VerticalSlit',
+  nocturnal: true,
+});
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createHostileExpressionSpec({
+  vs: VS,
+  eyeProfile: EYE_PROFILE,
+  eyelidHex: '#252b34',
+  lashHex: '#181c22',
+  lipHex: '#3b2c22',
+  backingHex: '#1f1612',
+  eyeGlow01: 0.65,
+  eyeGlowHex: '#fbbf24',
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -339,76 +215,6 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
 });
 
-// Evaluated surface painters (always invoked with (x, y, z) to return concrete non-zero hex)
-const paintFurCharcoal = paint('fur', 0x252b34);
-const paintFurDarkSlate = paint('fur', 0x3b4452);
-const paintFurSteel = paint('fur', 0x5d6a7a);
-const paintManeFrost = paint('fur', 0xd8e2ec);
-const paintManeSilver = paint('fur', 0xa6b5c6);
-const paintManeBlood = paint('fur', 0x7a2b30);
-const paintBellyAsh = paint('fur', 0x8f9dad);
-const paintSilverShackle = paint('metal', 0xc8d4e0);
-const paintSilverDark = paint('metal', 0x7c8a99);
-const paintBonePlate = paint('plaster', 0xe6dcc8);
-const paintBoneShade = paint('plaster', 0xc2b59d);
-const paintLeatherWrap = paint('timber', 0x3b261a);
-
-const PAL = Object.freeze({
-  scarDeep: 0x99353c,
-  scarEdge: 0xc96970,
-  eyeMoonGold: 0xfbbf24,
-  eyeMoonBright: 0xfef9c3,
-  noseWet: 0x16191f,
-  earInner: 0x6b5860,
-  clawIvory: 0xf4eee0,
-  clawTip: 0x2a2f38,
-  padDark: 0x1e2229,
-  fangIvory: 0xf8f4e8,
-  throat: 0x3d1622,
-  palate: 0x8a3044,
-  gum: 0x2e2420,
-  tongue: 0xde6c80,
-});
-
-function hash3(x, y, z) {
-  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function normalizeLook(raw) {
-  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
-  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
-  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty) ? raw.specialty : null;
-  const form = FORMS.includes(raw.form) ? raw.form : 'base';
-  const regional = raw.regional === 'snow_pass' ? 'snow_pass' : null;
-  return { familyId: 'werewolf', rank, specialty, form, regional };
-}
-
-export const JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', false, { rx: [-0.26, 0.28], ry: [-0.3, 0.3], rz: [-0.2, 0.2] }),
-  torso: jointLimits('torso', false, { rx: [-0.28, 0.36], ry: [-0.36, 0.36], rz: [-0.22, 0.22] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.5], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  head: jointLimits('head', false, { rx: [-0.4, 0.52], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.64], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
-  ear_L: jointLimits('ear_L', false, { rx: [-0.26, 0.3], ry: [-0.32, 0.32], rz: [-0.24, 0.32] }),
-  ear_R: jointLimits('ear_R', false, { rx: [-0.26, 0.3], ry: [-0.32, 0.32], rz: [-0.32, 0.24] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.4, 0.44], ry: [-0.54, 0.54], rz: [-0.34, 0.34] }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.44, 0.48], ry: [-0.58, 0.58], rz: [-0.38, 0.38] }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.48, 0.52], ry: [-0.62, 0.62], rz: [-0.42, 0.42] }),
-  arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.56, 1.0], ry: [-0.46, 0.46], rz: [-0.58, 0.32] }),
-  arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.36, 0.26], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
-  arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.56, 1.0], ry: [-0.46, 0.46], rz: [-0.32, 0.58] }),
-  arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.36, 0.26], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
-  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [0, 1.06], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.84, 0.72], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
-  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [0, 1.06], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.48, 0.48], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-});
-
-// Humanoid bipedal motionFit: 2 grounded clawed wolf paw chains strictly flush at y = 0
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'humanoid',
@@ -416,575 +222,41 @@ export const MOTION_FIT = Object.freeze({
   contacts: Object.freeze([
     Object.freeze({
       id: 'L',
-      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'foot_L']),
+      at: Object.freeze([0, -6 * VS, 2.0 * VS]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'R',
-      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'foot_R']),
+      at: Object.freeze([0, -6 * VS, 2.0 * VS]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
   ]),
+  anchors: Object.freeze([
+    Object.freeze({ id: 'hand_r', bone: 'arm_R_lower', at: Object.freeze([0.048, -16 * VS, 6 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'hand_l', bone: 'arm_L_lower', at: Object.freeze([-0.048, -16 * VS, 6 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'back_high', bone: 'torso', at: Object.freeze([0, 20 * VS, -10 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'back', bone: 'torso', at: Object.freeze([0, 11 * VS, -7 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'seat', bone: 'pelvis', at: Object.freeze([0, 0, -4 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, -1]) }),
+    Object.freeze({ id: 'snout', bone: 'head', at: Object.freeze([0, 0, 14 * VS]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'head_top', bone: 'head', at: Object.freeze([0, 14 * VS, 0]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+  ]),
 });
+export const motionFit = MOTION_FIT;
 
-// Broad hunched lupine alpha chest loft profile along z (-12..+12)
-const TORSO_PROFILE = axialProfile([
-  [-12, 62.5, 10.6, 10.4],
-  [-6, 61.5, 16.0, 15.0],
-  [0, 59.5, 17.2, 16.0],
-  [6, 60.5, 15.6, 14.6],
-  [12, 62.0, 9.8, 9.2],
+export const SOCKET_SPECS = Object.freeze([
+  Object.freeze({ socketId: 'hand.R', parentBoneId: 'arm_R_lower', position: Object.freeze([0.048, -0.384, 0.144]) }),
+  Object.freeze({ socketId: 'hand.L', parentBoneId: 'arm_L_lower', position: Object.freeze([-0.048, -0.384, 0.144]) }),
+  Object.freeze({ socketId: 'back.high', parentBoneId: 'torso', position: Object.freeze([0, 0.480, -0.240]) }),
+  Object.freeze({ socketId: 'head', parentBoneId: 'head', position: Object.freeze([0, 0.336, 0.024]) }),
 ]);
-
-// Elongated predatory wolf head & snout profile along z (-5..+22) for oralSculpt
-const HEAD_PROFILE = axialProfile([
-  [-5, 79.5, 5.8, 5.8],
-  [-1, 80.5, 8.0, 7.6],
-  [6, 79.8, 7.4, 7.2],
-  [11, 78.4, 6.2, 6.2],
-  [17, 77.0, 4.8, 4.8],
-  [22, 76.2, 3.6, 3.6],
-]);
-
-// Material-aware bone sculptor: ALWAYS evaluates paint() functions to concrete non-zero hex ints
-function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw, defaultMat = 'fur') => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const evalCol = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-      const safeMat = (m) => (typeof m === 'string' ? (m === 'metallic_forged' ? 'forged_metal' : m) : defaultMat);
-      const point = (x, y, z, color, mat = defaultMat) => {
-        const hex = evalCol(color, x, y, z);
-        if (hex != null && hex !== 0) g.set(x - a, y - b, z - c, hex, safeMat(mat));
-      };
-      const clear = (x, y, z) => {
-        g.clear(x - a, y - b, z - c);
-      };
-      const rod = (nodes, color, mat = defaultMat) => {
-        const fn = typeof color === 'function'
-          ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
-          : null;
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          {
-            color: typeof color === 'number' && color !== 0 ? color : 0x3b4452,
-            colorFn: fn,
-            matKey: safeMat(mat),
-            stepsPerSeg: 42,
-          }
-        );
-      };
-      const loft = (profile, start, end, shade, mat = defaultMat) => {
-        const mk = safeMat(mat);
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (res == null) continue;
-              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, mk);
-            }
-          }
-        }
-      };
-      draw({ point, clear, rod, loft });
-    });
-  };
-}
-
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = z0; z <= z1; z++) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const res = fn(x, y, z);
-        if (res == null) continue;
-        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-        else point(x, y, z, res, mat);
-      }
-    }
-  }
-}
-
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  const r = Math.ceil(radius);
-  const r2 = radius * radius;
-  for (let dz = -r; dz <= r; dz++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (dx * dx + dy * dy + dz * dz <= r2) {
-          const x = Math.round(cx + dx);
-          const y = Math.round(cy + dy);
-          const z = Math.round(cz + dz);
-          const res = fn(x, y, z);
-          if (res == null) continue;
-          if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-          else point(x, y, z, res, mat);
-        }
-      }
-    }
-  }
-}
-
-function makeRigidSocket(socketId, parentBoneId, x, y, z) {
-  return Object.freeze({
-    socketId,
-    parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
-    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
-    localMatrix: Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
-    inheritScale: false,
-  });
-}
-
-const CREATURE_SOCKETS = Object.freeze([
-  makeRigidSocket('hand.R', 'arm_R_lower', 0.05, -0.38, 0.12),
-  makeRigidSocket('hand.L', 'arm_L_lower', -0.05, -0.38, 0.12),
-  makeRigidSocket('back.high', 'torso', 0, 0.44, -0.28),
-  makeRigidSocket('head', 'head', 0, 0.34, 0.02),
-]);
-
-function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const normalizedCtx = { ...ctx, lodLevel };
-  const look = normalizeLook(ctx.look);
-  const isBloodMane = look.form === 'bloodmoon_mane';
-  const isSnowCoat = look.regional === 'snow_pass';
-  const isBloodmoonAlpha = isBloodMane && !isSnowCoat;
-  const isFrostStalker = !isBloodMane && isSnowCoat;
-  const isChainbreaker = isBloodMane && isSnowCoat;
-  const isPackAlpha = false;
-
-  const shadeWolfFur = (x, y, z, v = 0) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
-    if (z >= 6 && Math.abs(x) <= 6 && v < 0.2) return paintBellyAsh(x, y, z);
-    if (isSnowCoat && n > (isFrostStalker ? 0.28 : 0.42)) return paintManeSilver(x, y, z);
-    return n > 0.52 ? paintFurDarkSlate(x, y, z) : n > 0.2 ? paintFurCharcoal(x, y, z) : paintFurSteel(x, y, z);
-  };
-
-  const shadeFrostMane = (x, y, z) => {
-    const n = hash3(x >> 1, y >> 1, z >> 1);
-    if (isBloodMane && n > (isBloodmoonAlpha ? 0.45 : 0.68)) return paintManeBlood(x, y, z);
-    return n > 0.56 ? paintManeFrost(x, y, z) : n > 0.24 ? paintManeSilver(x, y, z) : paintFurCharcoal(x, y, z);
-  };
-
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 76, 5],
-    lip: () => 76,
-    tip: 22,
-    baleen: false,
-    skin: (x, y, z) => shadeWolfFur(x, y, z, 0),
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const rigHandle = rig(id, VOXEL_SIZE, 'biped', normalizedCtx, {
-    motionProfile: MOTION_PROFILE,
-    availableActions: AVAILABLE_ACTIONS,
-    limits: JOINT_LIMITS,
-    motionFit: MOTION_FIT,
-    oral: mouth.meta,
-    lodStep: 2,
-  });
-
-  const origBone = rigHandle.bone.bind(rigHandle);
-  const semRig = {
-    bone(name, parent, pivot, dims, anchor, fn) {
-      if (!fn) return origBone(name, parent, pivot, dims, anchor);
-      return origBone(name, parent, pivot, dims, anchor, (g) => {
-        const origSet = g.set.bind(g);
-        g.set = (x, y, z, col, mat) => origSet(
-          x, y, z, col,
-          mat === 'metallic_forged' ? 'forged_metal' : (typeof mat === 'string' && mat.length > 0 ? mat : 'fur'),
-        );
-        fn(g);
-      });
-    },
-  };
-  const part = sculptor(semRig);
-  const partMat = createMaterialPart(semRig);
-
-  const plugHead = loftSocketPlug(HEAD_PROFILE, 0, -1, 0.34, 2);
-
-  // 1. PELVIS: Lean muscular lupine hips with tattered hunter-belt & bone trophies
-  partMat('pelvis', 'root', [0, 42, 0], [-15, 29, -11], [15, 51, 11], ({ point }) => {
-    for (let z = -9; z <= 9; z++) {
-      for (let y = 35; y <= 50; y++) {
-        for (let x = -12; x <= 12; x++) {
-          const d = Math.hypot(x / 11.8, (y - 42.5) / 7.8, z / 8.8);
-          if (d > 1.0) continue;
-          point(x, y, z, shadeWolfFur(x, y, z, (y - 42.5) / 7.8));
-        }
-      }
-    }
-    // Torn leather loin strap & broken silver buckle
-    fillBox(point, -13, 43, -10, 13, 47, 10, (x, y, z) => {
-      const r = Math.hypot(x / 12.6, z / 9.6);
-      if (r < 0.85 || r > 1.06) return null;
-      if (z >= 9 && Math.abs(x) <= 2) return [paintSilverShackle(x, y, z), 1];
-      return paintLeatherWrap(x, y, z);
-    });
-  });
-
-  // 2. TORSO: Towering hunched wolf alpha chest, diagonal battle scars & massive silver-black frost mane shawl
-  partMat('torso', 'pelvis', [0, 49, 0], [-24, 46, -16], [24, 83, 15], ({ point, loft }) => {
-    loft(TORSO_PROFILE, -12, 12, (x, y, z, v) => {
-      if (y < 47) return null;
-      // Diagonal silver-blade & claw battle scars slashed across front chest (z >= 7) & back (z <= -8)
-      const chestScar = Math.abs((y - 61) - x * 0.85);
-      if (z >= 7 && Math.abs(x) <= 9 && y >= 52 && y <= 69 && chestScar <= 1.2) {
-        return chestScar <= 0.55 ? PAL.scarDeep : PAL.scarEdge;
-      }
-      const backScar = Math.abs((y - 59) + x * 0.75);
-      if (z <= -8 && Math.abs(x) <= 9 && y >= 51 && y <= 67 && backScar <= 1.1) {
-        return backScar <= 0.5 ? PAL.scarDeep : PAL.scarEdge;
-      }
-      // Heavy frost-silver mane cascading over upper chest & shoulders
-      if (y >= 67 || (z <= -6 && y >= 58)) return shadeFrostMane(x, y, z);
-      return shadeWolfFur(x, y, z, v);
-    });
-
-    // MASSIVE SILVER-BLACK FROST MANE SHAWL billowing across hunched shoulders & upper spine
-    for (const s of [-1, 1]) {
-      fillSphere(point, s * 16.5, 72.0, -1, 7.4, shadeFrostMane);
-      // Shaggy jagged mane hackles fanning down over shoulders & upper back
-      for (let i = 0; i <= 5; i++) {
-        const mx = s * (10 + i * 2.2);
-        const my = 76 - i * 1.6;
-        const mz = -7 - (i % 2) * 2;
-        fillSphere(point, mx, my, mz, 3.2, shadeFrostMane);
-      }
-    }
-    fillSphere(point, 0, 75.5, -5, 8.6, shadeFrostMane);
-    if (isBloodmoonAlpha) {
-      // Towering jagged blood-frosted dorsal alpha spine hackles along upper back & shoulders
-      for (const [hx, hy, hz, hr] of [[0, 81, -8, 2.2], [0, 77, -12, 2.0], [0, 71, -13, 1.8], [-15, 79, -4, 2.2], [15, 79, -4, 2.2]]) {
-        fillSphere(point, hx, hy, hz, hr, paintManeBlood);
-      }
-    } else if (isPackAlpha) {
-      // Pack Alpha: tall silver-frost spine crest & twin bleached bone shoulder fang trophies
-      for (const [hx, hy, hz, hr] of [[0, 81, -8, 2.2], [0, 76, -12, 2.0], [0, 70, -13, 1.8]]) {
-        fillSphere(point, hx, hy, hz, hr, paintManeFrost);
-      }
-      for (const s of [-1, 1]) {
-        fillBox(point, s * 14, 73, 4, s * 18, 79, 8, (x, y, z) => paintBonePlate(x, y, z));
-      }
-    } else if (isFrostStalker) {
-      // Frost Stalker: rime-frosted silver dorsal hackle ridges sweeping back over spine
-      for (const [hx, hy, hz, hr] of [[-7, 79, -9, 2.0], [7, 79, -9, 2.0], [-10, 74, -12, 1.8], [10, 74, -12, 1.8]]) {
-        fillSphere(point, hx, hy, hz, hr, paintManeFrost);
-      }
-    } else if (isChainbreaker) {
-      // Chainbreaker: heavy shattered silver-iron chest chain harness & broken shoulder manacles
-      for (let i = 0; i <= 18; i++) {
-        const t = i / 18;
-        const cx = Math.round(-13 + t * 26);
-        const cy = Math.round(73 - t * 21);
-        fillBox(point, cx - 1, cy - 1, 10, cx + 1, cy + 1, 13, (x, y, z) => (i % 2 === 0 ? paintSilverShackle(x, y, z) : paintSilverDark(x, y, z)));
-      }
-      for (const s of [-1, 1]) {
-        fillBox(point, s * 14, 70, -5, s * 20, 75, 5, (x, y, z) => paintSilverShackle(x, y, z));
-      }
-    }
-  });
-
-  // 3. NECK_0: Thick ruffed wolf alpha neck with jagged frost-silver dorsal hackles
-  partMat('neck_0', 'torso', [0, 74, 2], [-11, 69, -8], [11, 84, 10], ({ point, rod }) => {
-    rod(
-      [
-        [0, 72, 0, 8.2],
-        [0, 76, 2, 7.4],
-        [0, 80, 4, 6.4],
-      ],
-      shadeFrostMane
-    );
-    fillBox(point, -2, 74, -7, 2, 83, -3, shadeFrostMane);
-  });
-
-  // 4. HEAD: Ferocious wolf alpha skull, blazing amber-gold moon eyes, wet black nose & upper fangs
-  partMat('head', 'neck_0', [0, 80, 3], [-12, 71, -6], [12, 93, 24], ({ point, clear, loft, rod }) => {
-    // Transverse cheek/jowl housing rod BEFORE oralSculpt loft to seal rear throat cavity
-    rod([[-5.6, 76.5, 5.0, 4.6], [5.6, 76.5, 5.0, 4.6]], (x, y, z) => shadeWolfFur(x, y, z, 0));
-    plugHead.draw(loft, (x, y, z) => shadeWolfFur(x, y, z, 0));
-    loft(HEAD_PROFILE, -5, 22, (x, y, z, v, u, depth) => {
-      if (z >= 5) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return oral;
-      }
-      // Broad black wet wolf nose tip
-      if (z >= 21 && Math.abs(x) <= 2 && y >= 76 && y <= 78) return PAL.noseWet;
-      // Shaggy frost-silver cheek ruffs
-      if (z <= 5 && Math.abs(u) > 0.65) return shadeFrostMane(x, y, z);
-      return shadeWolfFur(x, y, z, v);
-    });
-
-    // Upper carnivore fangs via oralSculpt
-    mouth.dentition({ point }, true);
-    for (const s of [-1, 1]) {
-      point(s * 3, 75, 19, PAL.fangIvory);
-      point(s * 3, 74, 19, PAL.fangIvory);
-      point(s * 4, 75, 16, PAL.fangIvory);
-    }
-
-    // Option B in-place recessed alpha-wolf sockets: clear old region, dark backing, 2-tall brow shutter & recessed moon-gold cornea
-    for (const s of [-1, 1]) {
-      const x0 = s * 5 - 1;
-      const x1 = s * 5 + 1;
-      for (let x = x0; x <= x1; x += 1) {
-        for (let y = 80; y <= 85; y += 1) {
-          for (let z = 10; z <= 14; z += 1) clear(x, y, z);
-        }
-      }
-      // Solid dark orbital backing wall (z = 10)
-      fillBox(point, x0, 80, 10, x1, 84, 10, (x, y, z) => [paintFurCharcoal(x, y, z), 1]);
-      // Recessed moon-gold (or blazing bloodmoon crimson / frost-cyan) cornea with dark vertical slit pupil
-      fillBox(point, x0, 81, 11, x1, 83, 13, (x, y, z) => {
-        if (z === 13 && x === s * 5 && (y === 81 || y === 82)) return [PAL.noseWet, 'eye_cornea'];
-        if (z === 13 && x === s * 5 && y === 83) return [isBloodmoonAlpha ? 0xff949a : isFrostStalker ? 0xe0f8ff : PAL.eyeMoonBright, 'eye_cornea'];
-        return [isBloodmoonAlpha ? 0xff2838 : isFrostStalker ? 0x6ce8ff : PAL.eyeMoonGold, 'eye_cornea'];
-      });
-      // Lower eyelid rim (y = 80) & 2-voxel overhanging alpha brow shutter (y = 84..85, z = 11..14)
-      fillBox(point, x0, 80, 11, x1, 80, 13, (x, y, z) => [paintFurDarkSlate(x, y, z), 'eyelid_skin']);
-      fillBox(point, x0, 84, 11, x1, 85, 14, (x, y, z) => [paintFurCharcoal(x, y, z), 'eyelid_skin']);
-    }
-  });
-
-  // 5. JAW: Articulated fanged wolf lower jaw via oralSculpt
-  part('jaw', 'head', [0, 76, 5], [-7, 69, 4], [7, 79, 23], ({ point, loft }) => {
-    loft(HEAD_PROFILE, 5, 22, mouth.lower);
-    mouth.dentition({ point }, false);
-    for (const s of [-1, 1]) {
-      point(s * 3, 75, 18, PAL.fangIvory);
-      point(s * 3, 76, 18, PAL.fangIvory);
-    }
-  });
-
-  // 6 & 7. EAR_L / EAR_R: Tall pointed alert alpha wolf ears (strictly L = -X, R = +X)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -12 : 3;
-    const hiX = s < 0 ? -3 : 12;
-    partMat(`ear_${side}`, 'head', [s * 5.2, 85, 2], [loX, 84, -2], [hiX, 97, 6], ({ point }) => {
-      for (let h = 0; h <= 11; h++) {
-        const t = h / 11;
-        const cx = s * (5.2 + t * 4.2);
-        const cy = 85 + h;
-        const cz = 2.0 - t * 1.4;
-        const halfW = Math.max(1.0, (1 - t * 0.72) * 2.2);
-        for (let dx = -Math.round(halfW); dx <= Math.round(halfW); dx++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            const x = Math.round(cx + dx);
-            const z = Math.round(cz + dz);
-            const col = dz === 1 && Math.abs(dx) < halfW * 0.5 && h < 8
-              ? PAL.earInner
-              : h >= 8
-                ? paintFurCharcoal(x, cy, z)
-                : shadeWolfFur(x, cy, z, 0.2);
-            point(x, cy, z, col);
-          }
-        }
-      }
-    });
-  }
-
-  // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Thick massive 3-segment silver-charcoal alpha wolf tail
-  partMat('tail_0', 'pelvis', [0, 41, -10], [-6, 32, -21], [6, 46, -8], ({ rod }) => {
-    rod(
-      [
-        [0, 41, -10, 3.6],
-        [0, 38, -15, 4.0],
-        [0, 35, -19, 3.8],
-      ],
-      shadeWolfFur
-    );
-  });
-
-  partMat('tail_1', 'tail_0', [0, 35, -19], [-6, 25, -29], [6, 39, -17], ({ rod }) => {
-    rod(
-      [
-        [0, 35, -19, 3.8],
-        [0, 31, -23.5, 4.2],
-        [0, 28, -27, 3.8],
-      ],
-      shadeFrostMane
-    );
-  });
-
-  partMat('tail_2', 'tail_1', [0, 28, -27], [-5, 20, -35], [5, 31, -25], ({ rod }) => {
-    rod(
-      [
-        [0, 28, -27, 3.6],
-        [0, 25, -30.5, 3.0],
-        [0, 23, -33.5, 1.8],
-      ],
-      (x, y, z) => (z <= -31 ? paintFurCharcoal(x, y, z) : shadeFrostMane(x, y, z))
-    );
-  });
-
-  // 11..14. LONG MUSCULAR ARMS WITH SHATTERED SILVER SHACKLES & BONE-PLATED CLAW GAUNTLETS (L = -X, R = +X)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const shX = s * 18;
-
-    partMat(
-      `arm_${side}_upper`,
-      'torso',
-      [shX, 70, 1],
-      [Math.min(shX - 7, shX + s * 5), 46, -8],
-      [Math.max(shX + 7, shX + s * 5), 76, 9],
-      ({ rod }) => {
-        rod(
-          [
-            [shX, 70, 1, 5.2],
-            [shX + s * 2, 59, 1, 4.5],
-            [shX + s * 3, 49, 2, 4.0],
-          ],
-          (x, y, z) => (y >= 64 ? shadeFrostMane(x, y, z) : shadeWolfFur(x, y, z, 0.1))
-        );
-      }
-    );
-
-    const elX = shX + s * 3;
-    partMat(
-      `arm_${side}_lower`,
-      `arm_${side}_upper`,
-      [elX, 49, 2],
-      [elX - 9, 20, -7],
-      [elX + 9, 52, 14],
-      ({ point, rod }) => {
-        rod(
-          [
-            [elX, 49, 2, 4.1],
-            [elX + s * 1, 40, 4.5, 4.2],
-            [elX + s * 1, 31, 7.0, 3.8],
-          ],
-          (x, y, z) => shadeWolfFur(x, y, z, -0.1)
-        );
-
-        // SHATTERED SILVER-IRON SHACKLE ARMBAND (`metallic_forged`) + DANGLING BROKEN CHAIN LINKS
-        fillBox(point, elX + s * 1 - 5, 36, 1, elX + s * 1 + 5, 40, 11, (x, y, z) => {
-          const r = Math.hypot((x - (elX + s * 1)) / 4.8, (z - 5.5) / 4.8);
-          if (r < 0.8 || r > 1.1) return null;
-          return [y === 38 ? paintSilverShackle(x, y, z) : paintSilverDark(x, y, z), 'metallic_forged'];
-        });
-        // Dangling broken silver chain links hanging off outer shackle lug
-        for (let k = 0; k < 3; k++) {
-          const cy = 34 - k * 3;
-          fillBox(point, elX + s * 5, cy - 1, 4, elX + s * 7, cy + 1, 6, (x, y, z) => {
-            if (x === elX + s * 6 && y === cy) return null;
-            return [paintSilverShackle(x, y, z), 'metallic_forged'];
-          });
-        }
-
-        // BONE-PLATED CLAW GAUNTLET & LONG RAZOR-SHARP RENDING CLAWS
-        fillSphere(point, elX + s * 1, 29, 8.0, 3.8, (x, y, z) => shadeWolfFur(x, y, z, -0.2));
-        fillBox(point, elX + s * 1 - 3, 29, 9, elX + s * 1 + 3, 33, 11, (x, y, z) => {
-          if (Math.abs(x - (elX + s * 1)) === 3 && y === 33) return null;
-          return z === 11 ? paintBonePlate(x, y, z) : paintBoneShade(x, y, z);
-        });
-        // Three long curved ivory-and-steel rending claws
-        for (const dx of [-2, 0, 2]) {
-          for (let i = 0; i <= 4; i++) {
-            point(elX + s * 1 + dx, 27 - i, 9 + Math.round(i * 0.7), i >= 3 ? PAL.clawTip : PAL.clawIvory);
-          }
-        }
-      }
-    );
-  }
-
-  // 15..20. DIGITIGRADE LUPINE HIND LEGS & WIDE CLAWED WOLF PAWS STRICTLY FLUSH AT Y = 0 (L = -X, R = +X)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const hipX = s * 8;
-
-    partMat(`leg_${side}_upper`, 'pelvis', [hipX, 38, 0], [hipX - 6, 19, -8], [hipX + 6, 43, 9], ({ rod }) => {
-      rod(
-        [
-          [hipX, 38, 0, 5.2],
-          [hipX, 30, 2.5, 4.6],
-          [hipX, 22, 1, 3.8],
-        ],
-        (x, y, z) => shadeWolfFur(x, y, z, 0)
-      );
-    });
-
-    partMat(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 22, 1], [hipX - 6, 4, -8], [hipX + 6, 25, 7], ({ rod }) => {
-      rod(
-        [
-          [hipX, 22, 1, 3.8],
-          [hipX, 13, -1, 3.4],
-          [hipX, 5, 1, 3.3],
-        ],
-        (x, y, z) => (y <= 9 ? paintManeSilver(x, y, z) : shadeWolfFur(x, y, z, -0.1))
-      );
-    });
-
-    // Wide clawed wolf paw strictly flush at y = 0..2 (survives LOD1 step=2)
-    partMat(`leg_${side}_foot`, `leg_${side}_lower`, [hipX, 5, 1], [hipX - 5, 0, -4], [hipX + 5, 7, 10], ({ point, rod }) => {
-      rod(
-        [
-          [hipX, 5, 1, 3.2],
-          [hipX, 3.0, 2.2, 3.4],
-        ],
-        (x, y, z) => paintManeSilver(x, y, z)
-      );
-      fillBox(point, hipX - 4, 0, -2, hipX + 4, 2, 6, (x, y, z) => {
-        if (Math.abs(x - hipX) === 4 && (z === -2 || z === 6)) return null;
-        return y === 0 ? PAL.padDark : shadeWolfFur(x, y, z, -0.1);
-      });
-      // Three forward-jutting wolf claws flush at y = 0..1
-      for (const tx of [-3, 0, 3]) {
-        fillBox(point, hipX + tx - 1, 0, 6, hipX + tx + 1, 1, 9, (x, y, z) => {
-          if (Math.abs(x - (hipX + tx)) === 1 && z === 9) return null;
-          return z >= 8 ? PAL.clawTip : PAL.clawIvory;
-        });
-      }
-    });
-  }
-
-  const handle = rigHandle.complete();
-  handle.groundOffsetY = 0;
-
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  return buildWerewolfEliteRig(ASSET_ID, ctx);
-}
-
-function _w7b_orig_build(id = ASSET_ID, ctx = {}) {
-  if (id && typeof id === 'object') {
-    return buildWerewolfEliteRig(ASSET_ID, id);
-  }
-  return buildWerewolfEliteRig(id || ASSET_ID, ctx);
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
 
 const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.52, y: 0, z: -0.74 }),
-  max: Object.freeze({ x: 0.52, y: 2.04, z: 0.52 }),
+  min: Object.freeze({ x: -0.576, y: 0, z: -0.720 }),
+  max: Object.freeze({ x: 0.576, y: 2.064, z: 0.528 }),
 });
 
 const COLLIDERS = Object.freeze([
@@ -1001,95 +273,542 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
-const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
-  id: ASSET_ID,
-  name: '满月霜鬃狼王',
-  nameEn: 'Full-Moon Frostmane Werewolf Alpha',
-  lore: '满月之夜统率深林雪隘狼群的魁梧霜鬃狼王，厚重银黑狼鬃披肩覆满宽阔胸背，旧日锁银镣铐崩断悬于双臂，琥珀金月瞳炽亮，锋利骨甲爪套与粗壮巨尾尽显凶悍。',
-  tags: ['creature', 'fauna', 'werewolf', 'elite', 'biped', 'alpha', 'snow_pass'],
-  icon: `icon_${ASSET_ID}`,
-  rigCategory: 'biped',
-  voxelSize: VOXEL_SIZE,
-  combatStats: {
-    level: 8,
-    maxHp: 106,
-    ac: 16,
-    speed: 11.0,
-    abilities: { STR: 20, DEX: 17, CON: 18, INT: 11, WIS: 14, CHA: 13 },
-    actions: ['attack_pounce', 'attack_bite', 'roar'],
-    xpReward: 490,
-  },
-  buildRigFn(materials, voxelSize = VOXEL_SIZE, variantSeed = 0) {
-    const idx = Math.abs(Number(variantSeed) || 0) % ALL_COVERED_LOOKS.length;
-    return buildWerewolfEliteRig(ASSET_ID, {
-      lodLevel: 0,
-      look: ALL_COVERED_LOOKS[idx],
-      voxelSizeMeters: voxelSize,
-      materials,
-    });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
+const TONES = Object.freeze({
+  charcoalLit: makeTone('fur', 0x5d6a7a, 0.022),
+  charcoalMain: makeTone('fur', 0x3b4452, 0.022),
+  charcoalShade: makeTone('fur', 0x252b34, 0.02),
+  snowLit: makeTone('fur', 0xd8e2ec, 0.018),
+  snowMain: makeTone('fur', 0x9fb0c2, 0.02),
+  snowShade: makeTone('fur', 0x5c6b7c, 0.02),
+  maneFrost: makeTone('fur', 0xe2eaf2, 0.018),
+  maneSilver: makeTone('fur', 0xa6b5c6, 0.02),
+  maneSlate: makeTone('fur', 0x566475, 0.02),
+  maneBloodLit: makeTone('fur', 0xa2323a, 0.022),
+  maneBloodShade: makeTone('fur', 0x691e24, 0.02),
+  bellyAsh: makeTone('fur', 0x8f9dad, 0.018),
+  scarDeep: makeTone('fur', 0x99353c, 0.012),
+  scarEdge: makeTone('fur', 0xc96970, 0.014),
+  earInner: makeTone('fur', 0x6b5860, 0.016),
+  noseWet: makeTone('fur', 0x16191f, 0.01),
+  mawDark: makeTone('fur', 0x3d1622, 0.012),
+  silverLit: makeTone('metal', 0xd3dee8, 0.016),
+  silverMain: makeTone('metal', 0x96a4b4, 0.018),
+  silverDark: makeTone('metal', 0x55606e, 0.016),
+  boneLit: makeTone('plaster', 0xf0e7d4, 0.014),
+  boneShade: makeTone('plaster', 0xc5b89f, 0.016),
+  leatherLit: makeTone('timber', 0x573a28, 0.018),
+  leatherDark: makeTone('timber', 0x352216, 0.018),
 });
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
+function normalizeLook(raw) {
+  if (!raw || typeof raw !== 'object') return DEFAULT_LOOK;
+  const rank = RANKS.includes(raw.rank) ? raw.rank : 'chief';
+  const specialty = rank === 'specialist' && SPECIALTIES.includes(raw.specialty) ? raw.specialty : null;
+  const form = FORMS.includes(raw.form) ? raw.form : 'base';
+  const regional = raw.regional === 'snow_pass' ? 'snow_pass' : null;
+  return { familyId: 'werewolf', rank, specialty, form, regional };
+}
+
+function buildWerewolfEliteRig(id = ASSET_ID, ctx = {}) {
+  const look = normalizeLook(ctx.look);
+  const isBloodMane = look.form === 'bloodmoon_mane';
+  const isSnowCoat = look.regional === 'snow_pass';
+  const isLord = look.rank === 'lord';
+  const isPackAlpha = look.specialty === 'pack_alpha';
+  const isFrostStalker = look.specialty === 'frost_stalker';
+  const isChainbreaker = look.specialty === 'chainbreaker';
+
+  const activeIrisHex = isBloodMane && !isSnowCoat
+    ? 0xff3b3f
+    : isFrostStalker
+      ? 0x72ecff
+      : EYE_IRIS_HEX;
+
+  const peltShade = makeSegmentedShader({
+    lit: isSnowCoat ? TONES.snowLit : TONES.charcoalLit,
+    main: isSnowCoat ? TONES.snowMain : TONES.charcoalMain,
+    shade: isSnowCoat ? TONES.snowShade : TONES.charcoalShade,
+    accent: isSnowCoat ? TONES.maneFrost : TONES.charcoalShade,
+    litThreshold: 0.34,
+    shadeThreshold: -0.26,
+    mat: 'fur',
+  });
+
+  const maneShade = (x, y, z, nx = 0, ny = 0, nz = 0) => {
+    if (isBloodMane && (Math.abs(x) <= 3 || ny > 0.55 || (y + Math.abs(x)) % 4 === 0)) {
+      return { color: ny > 0.25 ? TONES.maneBloodLit(x, y, z) : TONES.maneBloodShade(x, y, z), mat: 'fur' };
+    }
+    const sunDot = ny * 0.72 + nz * 0.18 + Math.abs(nx) * 0.10;
+    if (sunDot >= 0.28 || y >= 68) return { color: TONES.maneFrost(x, y, z), mat: 'fur' };
+    if (ny <= -0.26) return { color: TONES.maneSlate(x, y, z), mat: 'fur' };
+    return { color: TONES.maneSilver(x, y, z), mat: 'fur' };
+  };
+
+  const bellyShade = (x, y, z) => ({
+    color: isSnowCoat ? TONES.maneFrost(x, y, z) : TONES.bellyAsh(x, y, z),
+    mat: 'fur',
+  });
+
+  const silverShade = makeSegmentedShader({
+    lit: TONES.silverLit,
+    main: TONES.silverMain,
+    shade: TONES.silverDark,
+    mat: 'forged_metal',
+  });
+
+  const boneShade = makeSegmentedShader({
+    lit: TONES.boneLit,
+    main: TONES.boneLit,
+    shade: TONES.boneShade,
+    mat: 'ashlar',
+  });
+
+  const leatherShade = makeSegmentedShader({
+    lit: TONES.leatherLit,
+    main: TONES.leatherLit,
+    shade: TONES.leatherDark,
+    mat: 'timber',
+  });
+
+  const handle = buildHostileBipedRig({
+    id,
+    voxelSizeMeters: VS,
+    archetype: 'biped',
+    ctx,
+    motionProfile: MOTION_PROFILE,
+    motionFit: MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    materialKeys: MATERIAL_KEYS,
+    eyeSockets: EYE_SOCKETS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    socketSpecs: SOCKET_SPECS,
+    extraAnimate(rigHandle, t, clip) {
+      const tail0 = rigHandle.joints.tail_0;
+      const tail1 = rigHandle.joints.tail_1;
+      const neck = rigHandle.joints.neck;
+      const head = rigHandle.joints.head;
+      const freq = (clip === 'run' || clip === 'attack_charge') ? 6.2 : 2.3;
+      if (tail0) tail0.rotation.y += 0.18 * Math.sin(t * freq);
+      if (tail1) tail1.rotation.y += 0.24 * Math.sin(t * freq - 0.6);
+      if (clip === 'roar' || clip === 'special') {
+        const howl = 0.5 + 0.5 * Math.sin(t * 3.8);
+        if (neck) neck.rotation.x -= 0.20 * howl;
+        if (head) head.rotation.x -= 0.24 * howl;
+      }
+    },
+    sculpt(part) {
+      // 1. PELVIS ([0, 38, 0]) - Heavy alpha hips, leather war-belt & forged silver buckle
+      part('pelvis', 'root', [0, 38, 0], [-14, 27, -10], [14, 46, 11], 'fur', (h) => {
+        h.superEllipsoid(0, 38.0, 0, 9.2, 6.8, 7.2, 2.25, peltShade, 'fur');
+        h.superEllipsoid(0, 41.2, 0.2, 9.8, 2.4, 7.6, 2.35, leatherShade, 'timber');
+        h.box(-2, 39, 6, 2, 43, 9, silverShade, 'forged_metal');
+        for (const [lx, drop] of [[-6, 32], [-3, 29], [0, 31], [3, 29], [6, 33]]) {
+          h.box(lx - 1, drop, 6, lx, 39, 8, leatherShade, 'timber');
+          h.box(lx - 1, drop + 1, -8, lx, 39, -6, leatherShade, 'timber');
+        }
+        if (isLord) {
+          h.box(-10, 39, -3, -8, 43, 3, silverShade, 'forged_metal');
+          h.box(8, 39, -3, 10, 43, 3, silverShade, 'forged_metal');
+        }
+      });
+
+      // 2. LUSH 2-SEGMENT ALPHA WOLF TAIL (tail_0 -> tail_1)
+      part('tail_0', 'pelvis', [0, 37, -6], [-6, 29, -18], [6, 43, -4], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 37.5, z: -5.0, rx: 3.6, ry: 3.6, rz: 3.6, p: 2.1 },
+            { x: 0, y: 35.5, z: -11.0, rx: 4.2, ry: 4.2, rz: 4.2, p: 2.1 },
+            { x: 0, y: 33.8, z: -16.5, rx: 4.0, ry: 4.0, rz: 4.0, p: 2.1 },
+          ],
+          (x, y, z, nx, ny, nz) => (ny < -0.3 ? maneShade(x, y, z, nx, ny, nz) : peltShade(x, y, z, nx, ny, nz)),
+          'fur',
+        );
+      });
+
+      part('tail_1', 'tail_0', [0, 34, -15], [-6, 24, -30], [6, 40, -13], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 33.8, z: -14.0, rx: 4.0, ry: 4.0, rz: 4.0, p: 2.1 },
+            { x: 0, y: 30.8, z: -21.5, rx: 3.8, ry: 3.8, rz: 4.0, p: 2.1 },
+            { x: 0, y: 29.0, z: -27.5, rx: 2.2, ry: 2.2, rz: 2.6, p: 2.0 },
+          ],
+          (x, y, z, nx, ny, nz) => (z <= -24 ? TONES.charcoalShade(x, y, z) : maneShade(x, y, z, nx, ny, nz)),
+          'fur',
+        );
+      });
+
+      // 3. TORSO ([0, 44, 0]) - Towering chest, diagonal battle scars & cascading frost-silver mane shawl
+      part('torso', 'pelvis', [0, 44, 0], [-18, 40, -14], [18, 74, 14], 'fur', (h) => {
+        h.sculptHumanoidTorso({
+          pelvisY: 43.0,
+          waistY: 49.0,
+          chestY: 59.0,
+          shoulderY: 64.5,
+          zPelvis: 0.0,
+          zWaist: 0.5,
+          zChest: 2.2,
+          zShoulder: 2.4,
+          rPelvis: [8.4, 4.8, 6.2],
+          rWaist: [7.6, 4.2, 5.8],
+          rChest: [12.0, 7.2, 8.6],
+          rShoulder: [13.5, 5.2, 7.2],
+          shadeFn: (x, y, z, nx, ny, nz) => {
+            // Diagonal battle scars across muscular front chest and back
+            if (z >= 7 && Math.abs(x) <= 7.5 && y >= 50 && y <= 65) {
+              const s1 = Math.abs((y - 57) - x * 0.85);
+              if (s1 <= 1.0) return { color: s1 <= 0.45 ? TONES.scarDeep(x, y, z) : TONES.scarEdge(x, y, z), mat: 'fur' };
+            }
+            if (z <= -6 && Math.abs(x) <= 7 && y >= 50 && y <= 63) {
+              const s2 = Math.abs((y - 56) + x * 0.78);
+              if (s2 <= 0.95) return { color: s2 <= 0.45 ? TONES.scarDeep(x, y, z) : TONES.scarEdge(x, y, z), mat: 'fur' };
+            }
+            if (z >= 6.5 && Math.abs(x) <= 5.5 && y >= 46 && y <= 63) return bellyShade(x, y, z);
+            if (y >= 62) return maneShade(x, y, z, nx, ny, nz);
+            return peltShade(x, y, z, nx, ny, nz);
+          },
+          mat: 'fur',
+        });
+
+        // Massive cascading frost-silver & charcoal shoulder mane shawl (wider alpha silhouette!)
+        h.sculptChain(
+          [
+            { x: -16.5, y: 62.0, z: 0.0, rx: 5.0, ry: 4.8, rz: 4.8, p: 2.1 },
+            { x: -9.5, y: 67.2, z: -2.0, rx: 5.8, ry: 5.2, rz: 5.2, p: 2.1 },
+            { x: 0, y: 68.5 + (isBloodMane || isLord ? 1.5 : 0), z: -3.2, rx: 6.8, ry: 5.6, rz: 5.6, p: 2.1 },
+            { x: 9.5, y: 67.2, z: -2.0, rx: 5.8, ry: 5.2, rz: 5.2, p: 2.1 },
+            { x: 16.5, y: 62.0, z: 0.0, rx: 5.0, ry: 4.8, rz: 4.8, p: 2.1 },
+          ],
+          maneShade,
+          'fur',
+        );
+        // Layered jagged dorsal hackles fanning down upper back (breaks up central oval!)
+        for (const [hx, hy, hz, rx, ry] of [
+          [0, 66.0, -5.8, 4.8, 3.2],
+          [-5.0, 63.0, -6.2, 3.0, 3.6],
+          [5.0, 63.0, -6.2, 3.0, 3.6],
+          [0, 58.0, -6.8, 3.6, 3.4],
+          [-3.2, 54.0, -6.4, 2.2, 2.8],
+          [3.2, 54.0, -6.4, 2.2, 2.8],
+          [0, 50.5, -6.2, 2.6, 2.8],
+        ]) {
+          h.ellipsoid(hx, hy, hz, rx, ry, 2.6, (x, y, z, nx, ny, nz) => (
+            Math.abs(x) <= 1.2 && y <= 60 ? TONES.charcoalShade(x, y, z) : maneShade(x, y, z, nx, ny, nz)
+          ), 'fur');
+        }
+
+        // Role / Rank / Form structural signifiers (kept tightly inside draw budget!)
+        if (isBloodMane) {
+          h.sculptChain([{ x: 0, y: 68.5, z: -5.5, rx: 2.4, ry: 3.8, rz: 2.4, p: 2.0 }, { x: 0, y: 72.0, z: -7.0, rx: 1.6, ry: 2.2, rz: 1.6, p: 2.0 }], TONES.maneBloodLit, 'fur');
+        }
+        if (isFrostStalker) {
+          for (const s of [-1, 1]) {
+            h.sculptChain([{ x: s * 5.5, y: 67.0, z: -5.5, rx: 2.2, ry: 3.2, rz: 2.2, p: 2.05 }, { x: s * 7.5, y: 71.0, z: -7.5, rx: 1.5, ry: 2.2, rz: 1.5, p: 2.0 }], TONES.maneFrost, 'fur');
+          }
+        }
+        if (isPackAlpha) {
+          for (const s of [-1, 1]) {
+            h.box(s * 11, 64, 3, s * 14, 70, 6, boneShade, 'ashlar');
+          }
+        }
+        if (isChainbreaker) {
+          h.sculptChain(
+            [
+              { x: -10.5, y: 64.0, z: 6.0, rx: 1.8, ry: 1.8, rz: 1.8, p: 2.2 },
+              { x: -2.0, y: 56.0, z: 10.6, rx: 1.9, ry: 1.9, rz: 1.9, p: 2.2 },
+              { x: 7.5, y: 47.0, z: 9.0, rx: 1.8, ry: 1.8, rz: 1.8, p: 2.2 },
+            ],
+            silverShade,
+            'forged_metal',
+          );
+        }
+        if (isLord) {
+          for (const s of [-1, 1]) {
+            h.superEllipsoid(s * 13.0, 65.0, 1.5, 4.2, 2.8, 4.8, 2.35, silverShade, 'forged_metal');
+          }
+        }
+      });
+
+      // 4. NECK ([0, 65, 2]) - Thick ruffed wolf alpha neck
+      part('neck', 'torso', [0, 65, 2], [-10, 59, -5], [10, 74, 11], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 62.5, z: 1.5, rx: 6.2, ry: 4.8, rz: 6.0, p: 2.2 },
+            { x: 0, y: 67.5, z: 3.2, rx: 5.5, ry: 4.5, rz: 5.2, p: 2.2 },
+            { x: 0, y: 71.2, z: 4.8, rx: 5.0, ry: 4.2, rz: 5.0, p: 2.2 },
+          ],
+          maneShade,
+          'fur',
+        );
+        h.ellipsoid(0, 67.0, -1.6, 6.2, 4.8, 3.6, maneShade, 'fur');
+      });
+
+      // 5. HEAD ([0, 70, 5]) - Fierce alpha skull, solid fanged muzzle, tall ears & Style A eyes
+      part('head', 'neck', HEAD_PIVOT, HEAD_LO, [12, 86, 22], 'fur', (h) => {
+        h.sculptChain(
+          [
+            { x: 0, y: 67.0, z: 3.2, rx: 5.2, ry: 4.6, rz: 5.2, p: 2.2 },
+            { x: 0, y: 71.5, z: 4.4, rx: 6.8, ry: 5.6, rz: 6.0, p: 2.25 },
+            { x: 0, y: 73.2, z: 7.2, rx: 6.0, ry: 4.8, rz: 4.2, p: 2.25 },
+          ],
+          peltShade,
+          'fur',
+        );
+        // Heavy silver-frosted cheek ruffs
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 5.4, y: 69.5, z: 4.5, rx: 2.8, ry: 2.8, rz: 2.8, p: 2.1 },
+              { x: s * 9.5, y: 68.5, z: 2.0, rx: 2.2, ry: 2.4, rz: 2.2, p: 2.05 },
+            ],
+            maneShade,
+            'fur',
+          );
+        }
+        // Elongated snarling alpha wolf muzzle sculpted solid into head (NO separate jaw bone!)
+        h.sculptChain(
+          [
+            { x: 0, y: 68.6, z: 9.2, rx: 4.6, ry: 3.5, rz: 3.8, p: 2.25 },
+            { x: 0, y: 68.0, z: 13.8, rx: 3.7, ry: 2.8, rz: 3.6, p: 2.25 },
+            { x: 0, y: 67.6, z: 18.0, rx: 2.7, ry: 2.2, rz: 2.8, p: 2.2 },
+          ],
+          (x, y, z, nx, ny, nz) => (y <= 66 ? bellyShade(x, y, z) : peltShade(x, y, z, nx, ny, nz)),
+          'fur',
+        );
+        h.box(-1, 67, 19, 1, 69, 21, TONES.noseWet, 'fur');
+        h.box(-3, 65, 13, 3, 66, 17, TONES.mawDark, 'fur');
+        for (const s of [-1, 1]) {
+          h.box(s * 2, 64, 16, s * 2, 67, 18, boneShade, 'ashlar');
+          h.box(s * 3, 65, 13, s * 3, 66, 14, boneShade, 'ashlar');
+        }
+        // Tall pointed alert alpha wolf ears (reaching y = 85 -> 2.040m!)
+        for (const s of [-1, 1]) {
+          h.sculptChain(
+            [
+              { x: s * 4.2, y: 74.8, z: 3.4, rx: 2.2, ry: 2.4, rz: 2.2, p: 2.15 },
+              { x: s * 6.0, y: 79.8, z: 2.6, rx: 1.7, ry: 2.2, rz: 1.7, p: 2.1 },
+              { x: s * 7.2, y: 84.2, z: 1.8, rx: 1.1, ry: 1.4, rz: 1.2, p: 2.0 },
+            ],
+            (x, y, z) => ({
+              color: z >= 3.2 && y <= 81 && Math.abs(x) <= 6.5 ? TONES.earInner(x, y, z) : TONES.charcoalShade(x, y, z),
+              mat: 'fur',
+            }),
+            'fur',
+          );
+        }
+
+        // Style A recessed moon-gold vertical-slit eyes (`eye_cornea` ID 30 + `eyelid_skin` ID 31)
+        h.placeForwardEyePair({
+          xStartAbs: EYE_X_START,
+          yEven: EYE_Y_EVEN,
+          zCornea: EYE_Z_CORNEA,
+          widthX: 3,
+          heightY: 2,
+          depthZ: 2,
+          eyeStyle: 'cornea',
+          irisHex: activeIrisHex,
+          pupilHex: EYE_PUPIL_HEX,
+          glintHex: EYE_GLINT_HEX,
+          lidHex: EYE_LID_HEX,
+          browHex: EYE_BROW_HEX,
+          verticalSlit: true,
+        });
+        for (const s of [-1, 1]) {
+          h.box(s * 5, EYE_Y_EVEN - 1, EYE_Z_CORNEA - 3, s * 5, EYE_Y_EVEN + 2, EYE_Z_CORNEA - 1, peltShade, 'fur');
+        }
+        h.box(-1, EYE_Y_EVEN, EYE_Z_CORNEA - 2, 1, EYE_Y_EVEN + 2, EYE_Z_CORNEA, peltShade, 'fur');
+      });
+
+      // 6. POWERFUL ARMS, SHATTERED SILVER SHACKLES + BROKEN CHAINS, BONE-PLATED RENDING CLAWS
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const shX = s * 13;
+        const elX = s * 15;
+
+        part(`arm_${side}_upper`, 'torso', [shX, 62, 2], [s < 0 ? -21 : 7, 44, -6], [s < 0 ? -7 : 21, 70, 9], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: shX - s * 3.0, y: 62.5, z: 2.0, rx: 4.8, ry: 4.6, rz: 4.8, p: 2.2 },
+              { x: shX + s * 1.0, y: 55.0, z: 2.0, rx: 4.2, ry: 4.2, rz: 4.2, p: 2.2 },
+              { x: elX, y: 46.5, z: 2.5, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.2 },
+            ],
+            (x, y, z, nx, ny, nz) => (y >= 60 ? maneShade(x, y, z, nx, ny, nz) : peltShade(x, y, z, nx, ny, nz)),
+            'fur',
+          );
+        });
+
+        part(`arm_${side}_lower`, `arm_${side}_upper`, [elX, 46, 2], [elX - 9, 21, -5], [elX + 9, 50, 14], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: elX, y: 47.0, z: 2.5, rx: 3.8, ry: 3.8, rz: 3.8, p: 2.2 },
+              { x: elX + s * 0.6, y: 38.5, z: 5.0, rx: 3.5, ry: 3.5, rz: 3.5, p: 2.2 },
+              { x: elX + s * 0.6, y: 31.0, z: 7.2, rx: 3.2, ry: 2.9, rz: 3.2, p: 2.25 },
+            ],
+            peltShade,
+            'fur',
+          );
+          // Shattered forged silver-iron shackle armband
+          h.superEllipsoid(elX + s * 0.6, 37.0, 5.4, 4.4, 2.2, 4.4, 2.35, silverShade, 'forged_metal');
+          // Thick 6-connected dangling broken iron chain links projecting clearly outward!
+          h.sculptChain(
+            [
+              { x: elX + s * 4.4, y: 36.8, z: 5.4, rx: 1.5, ry: 1.5, rz: 1.5, p: 2.2 },
+              { x: elX + s * 5.8, y: 32.5, z: 5.6, rx: 1.5, ry: 1.8, rz: 1.5, p: 2.2 },
+              { x: elX + s * 6.0, y: 28.0, z: 5.2, rx: 1.4, ry: 1.6, rz: 1.4, p: 2.2 },
+            ],
+            silverShade,
+            'forged_metal',
+          );
+          // Tapered bone-plated dorsal claw gauntlet & 3 splayed dark-tipped rending claws
+          h.superEllipsoid(elX + s * 0.6, 29.0, 8.2, 3.0, 2.2, 2.9, 2.3, TONES.charcoalShade, 'fur');
+          h.box(elX - 1, 29, 9, elX + 2, 32, 11, boneShade, 'ashlar');
+          for (const dx of [-2, 0, 2]) {
+            const xTip = dx === 0 ? elX : elX + dx + (dx < 0 ? -1 : 1);
+            h.box(elX + dx, 25, 10, elX + dx, 28, 12, boneShade, 'ashlar');
+            h.box(xTip, 22, 11, xTip, 25, 12, (x, y, z) => ({
+              color: y <= 23 ? TONES.charcoalShade(x, y, z) : TONES.boneShade(x, y, z),
+              mat: 'ashlar',
+            }), 'ashlar');
+          }
+        });
+      }
+
+      // 7. DIGITIGRADE ALPHA WOLF HIND LEGS & WIDE CLAWED PAWS (flush at y = 0..2)
+      for (const s of [-1, 1]) {
+        const side = s < 0 ? 'L' : 'R';
+        const hipX = s * 7;
+
+        part(`leg_${side}_upper`, 'pelvis', [hipX, 36, 0], [hipX - 6, 17, -10], [hipX + 6, 42, 10], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: hipX, y: 37.5, z: 0.2, rx: 5.0, ry: 4.6, rz: 4.9, p: 2.2 },
+              { x: hipX, y: 28.8, z: 4.0, rx: 4.4, ry: 4.2, rz: 4.3, p: 2.2 },
+              { x: hipX, y: 20.0, z: -4.2, rx: 3.5, ry: 3.4, rz: 3.5, p: 2.2 },
+            ],
+            peltShade,
+            'fur',
+          );
+        });
+
+        part(`leg_${side}_lower`, `leg_${side}_upper`, [hipX, 20, -4], [hipX - 5, 4, -9], [hipX + 5, 24, 7], 'fur', (h) => {
+          h.sculptChain(
+            [
+              { x: hipX, y: 20.8, z: -4.2, rx: 3.4, ry: 3.3, rz: 3.4, p: 2.2 },
+              { x: hipX, y: 12.6, z: -1.4, rx: 3.1, ry: 3.0, rz: 3.1, p: 2.2 },
+              { x: hipX, y: 5.5, z: 1.5, rx: 3.1, ry: 2.8, rz: 3.1, p: 2.2 },
+            ],
+            (x, y, z, nx, ny, nz) => (y <= 10 ? maneShade(x, y, z, nx, ny, nz) : peltShade(x, y, z, nx, ny, nz)),
+            'fur',
+          );
+        });
+
+        part(`foot_${side}`, `leg_${side}_lower`, [hipX, 6, 1], [hipX - 6, 0, -4], [hipX + 6, 9, 11], 'fur', (h) => {
+          h.sculptGroundedFoot({
+            xHip: hipX,
+            ankleY: 6.5,
+            zAnkle: 1.5,
+            zFoot: 2.8,
+            footH: 2,
+            footRx: 3.5,
+            footRz: 4.6,
+            style: 'claw',
+            footShade: peltShade,
+            soleShade: TONES.charcoalShade,
+            clawShade: boneShade,
+            footMat: 'fur',
+            clawMat: 'ashlar',
+          });
+        });
+      }
+    },
+  });
+
+  if (ctx.scope?.onDispose) {
+    const rawDispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(rawDispose);
+    handle.dispose = () => {
+      cancel?.();
+      rawDispose();
+    };
+  }
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  return buildWerewolfEliteRig(ASSET_ID, ctx);
+}
+
+export function build(id = ASSET_ID, ctx = {}) {
+  if (id && typeof id === 'object') {
+    return buildWerewolfEliteRig(ASSET_ID, id);
+  }
+  return buildWerewolfEliteRig(id || ASSET_ID, ctx);
+}
+
+export function createInstance(ctx = {}) {
+  return buildWerewolfEliteRig(ASSET_ID, ctx);
+}
+
+const BASE_ENTRY = buildHostileBipedEntry({
   id: ASSET_ID,
-  itemId: ASSET_ID,
   packId: PACK_ID,
   name: '满月霜鬃狼王',
   nameEn: 'Full-Moon Frostmane Werewolf Alpha',
   lore: '满月之夜统率深林雪隘狼群的魁梧霜鬃狼王，厚重银黑狼鬃披肩覆满宽阔胸背，旧日锁银镣铐崩断悬于双臂，琥珀金月瞳炽亮，锋利骨甲爪套与粗壮巨尾尽显凶悍。',
   category: 'creature',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
   rigCategory: 'biped',
-  sizeTier: 'large_beast',
-  voxelSizeMeters: VOXEL_SIZE,
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  groundOffsetY: 0,
+  sizeTier: 'large',
+  speciesId: 'werewolf',
+  vs: VS,
   bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  tags: Object.freeze(['creature', 'fauna', 'werewolf', 'elite', 'biped', 'deep_forest', 'hills', 'snow_pass', 'grove']),
-  eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.9, nightGlow: 0.52, moodTint: 'lunar_gold' }),
-  intelligenceTier: 'Medium',
-  emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
-  creatureMeta: Object.freeze({
-    rigCategory: 'biped',
-    eyeProfile: Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.9, nightGlow: 0.52, moodTint: 'lunar_gold' }),
-    intelligenceTier: 'Medium',
-    emergentPrimitives: Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']),
-    sizeTier: 'large',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'werewolf',
-    sockets: CREATURE_SOCKETS,
-    colliders: COLLIDERS,
-    animateStates: Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_pounce', 'roar']),
-  }),
-  creatureFamily: CREATURE_FAMILY,
-  variantMatrix: VARIANT_MATRIX,
-  eyeSockets: EYE_SOCKETS,
+  materialKeys: MATERIAL_KEYS,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  creatureFamily: CREATURE_FAMILY,
+  variantMatrix: VARIANT_MATRIX,
+  socketSpecs: SOCKET_SPECS,
+  colliders: COLLIDERS,
+  intelligenceTier: INTELLIGENCE_TIER,
+  emergentPrimitives: EMERGENT_PRIMITIVES,
+  combatStats: Object.freeze({
+    level: 8,
+    maxHp: 106,
+    ac: 16,
+    speed: 11.0,
+    abilities: Object.freeze({ STR: 20, DEX: 17, CON: 18, INT: 11, WIS: 14, CHA: 13 }),
+    actions: Object.freeze(['attack_pounce', 'attack_bite', 'roar']),
+    xpReward: 490,
+  }),
+  tags: [
+    'creature',
+    'fauna',
+    'werewolf',
+    'elite',
+    'biped',
+    'deep_forest',
+    'hills',
+    'snow_pass',
+    'grove',
+  ],
   buildVisual,
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  ...BASE_ENTRY,
+  itemId: ITEM_ID,
+  voxelSizeMeters: VS,
+  groundOffsetY: 0,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
   build,
   createInstance,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
