@@ -3,7 +3,7 @@
   "blueprintId": "ironthorn_masterplan_v1",
   "cityId": "capital_ironthorn_frostgate",
   "displayName": "Frostgate",
-  "displayNameZh": "霜关城",
+  "displayNameZh": "\u971c\u5173\u57ce",
   "authoringStatus": "authored_full",
   "coordinateSpace": "godot_world_m",
   "proceduralFallbackAllowed": false,
@@ -32,7 +32,7 @@
     {
       "id": "frostgate_south_pass_bastion",
       "name": "North Pass Twin-Turret Portcullis Bastion",
-      "nameZh": "断戟南隘双塔闸门堡",
+      "nameZh": "\u65ad\u621f\u5357\u9698\u53cc\u5854\u95f8\u95e8\u5821",
       "zoneId": "Zone A",
       "tierId": "Tier 0",
       "archetype": "outskirts",
@@ -53,7 +53,7 @@
     {
       "id": "frostgate_supply_street",
       "name": "Heated Armory and Fur Trading Street",
-      "nameZh": "暖炉军械与毛皮商街",
+      "nameZh": "\u6696\u7089\u519b\u68b0\u4e0e\u6bdb\u76ae\u5546\u8857",
       "zoneId": "Zone B",
       "tierId": "Tier 1",
       "archetype": "market",
@@ -74,7 +74,7 @@
     {
       "id": "frostgate_muster_plaza",
       "name": "Basalt Muster Plaza and Beast-Hunt Square",
-      "nameZh": "玄武岩点兵广场",
+      "nameZh": "\u7384\u6b66\u5ca9\u70b9\u5175\u5e7f\u573a",
       "zoneId": "Zone B",
       "tierId": "Tier 1",
       "archetype": "market",
@@ -95,7 +95,7 @@
     {
       "id": "frostgate_hunters_ward",
       "name": "Heavy Timber Hunters Hall and Heated Stables Ward",
-      "nameZh": "重木猎手大厅与暖石马厩区",
+      "nameZh": "\u91cd\u6728\u730e\u624b\u5927\u5385\u4e0e\u6696\u77f3\u9a6c\u53a9\u533a",
       "zoneId": "Zone C",
       "tierId": "Tier 2",
       "archetype": "guild",
@@ -116,7 +116,7 @@
     {
       "id": "frostgate_garrison_barracks",
       "name": "Hotspring Bath Barracks and Signal Watch Ward",
-      "nameZh": "温泉兵营与烽火哨所区",
+      "nameZh": "\u6e29\u6cc9\u5175\u8425\u4e0e\u70fd\u706b\u54e8\u6240\u533a",
       "zoneId": "Zone C",
       "tierId": "Tier 2",
       "archetype": "inner_city",
@@ -137,7 +137,7 @@
     {
       "id": "frostgate_beacon_ridge",
       "name": "Three-Tier Beacon Keep and Rampart Ridge",
-      "nameZh": "三层烽火主塔与高岭城垣",
+      "nameZh": "\u4e09\u5c42\u70fd\u706b\u4e3b\u5854\u4e0e\u9ad8\u5cad\u57ce\u57a3",
       "zoneId": "Zone D",
       "tierId": "Tier 3",
       "archetype": "citadel",
@@ -158,7 +158,7 @@
     {
       "id": "frostgate_magistrate_citadel",
       "name": "Bastion Magistrate Ward High Citadel",
-      "nameZh": "要塞总督府上城主堡",
+      "nameZh": "\u8981\u585e\u603b\u7763\u5e9c\u4e0a\u57ce\u4e3b\u5821",
       "zoneId": "Zone E",
       "tierId": "Tier 3",
       "archetype": "citadel",
@@ -6872,6 +6872,462 @@
         1.2
       ],
       "surfaceZone": "plaza"
+    },
+    {
+      "id": "w6p6_it_mp_cart_w1",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -967.9,
+        208,
+        -5435.5
+      ],
+      "yawDeg": 12,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_stall_w1",
+      "assetId": "c10_rdw_peddler_awning_pack_stall",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "shopfront_display",
+      "surfaceZone": "plaza",
+      "posM": [
+        -964.9,
+        208,
+        -5447.4
+      ],
+      "yawDeg": 85,
+      "footprintM": [
+        1.296,
+        0.656,
+        1.68
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_wood_w1",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -966.5,
+        208,
+        -5441.5
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_crates_w1",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -960.5,
+        208,
+        -5425.0
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_banner_w1",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "civic_banner",
+      "surfaceZone": "plaza",
+      "posM": [
+        -961.5,
+        208,
+        -5453.0
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_lamp_w1",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "streetlamp",
+      "surfaceZone": "plaza",
+      "posM": [
+        -964.0,
+        208,
+        -5444.5
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_cyp_w1",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "foliage",
+      "surfaceZone": "plaza",
+      "posM": [
+        -971.5,
+        208,
+        -5462.5
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_braz_w2",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -960.0,
+        208,
+        -5444.0
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_cart_e1",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -934.5,
+        208,
+        -5438.9
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_stall_e1",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "shopfront_display",
+      "surfaceZone": "plaza",
+      "posM": [
+        -931.9,
+        208,
+        -5447.9
+      ],
+      "yawDeg": -85,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_wood_e1",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -931.9,
+        208,
+        -5440.9
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_casks_e1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -939.5,
+        208,
+        -5425.0
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.056
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_banner_e1",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "civic_banner",
+      "surfaceZone": "plaza",
+      "posM": [
+        -938.5,
+        208,
+        -5453.0
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_lamp_e1",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "streetlamp",
+      "surfaceZone": "plaza",
+      "posM": [
+        -936.0,
+        208,
+        -5444.5
+      ],
+      "yawDeg": -90,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_cyp_e1",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "foliage",
+      "surfaceZone": "plaza",
+      "posM": [
+        -925.3,
+        208,
+        -5463.7
+      ],
+      "yawDeg": -30,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ]
+    },
+    {
+      "id": "w6p6_it_mp_braz_e2",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_muster_plaza",
+      "clusterId": "w6p6_it_mp",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -940.0,
+        208,
+        -5444.0
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_cart_w1",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -961.6,
+        206,
+        -5240.0
+      ],
+      "yawDeg": 18,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_wood_w1",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -962.3,
+        206,
+        -5247.0
+      ],
+      "yawDeg": 10,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_braz_w1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -959.5,
+        206,
+        -5234.0
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_cyp_w1",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "foliage",
+      "surfaceZone": "plaza",
+      "posM": [
+        -971.8,
+        206,
+        -5243.0
+      ],
+      "yawDeg": 20,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_crates_e1",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -937.5,
+        206,
+        -5246.5
+      ],
+      "yawDeg": -12,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_casks_e1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -937.6,
+        206,
+        -5240.4
+      ],
+      "yawDeg": 8,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.056
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_braz_e1",
+      "assetId": "mc_lit_plaza_tripod_iron_brazier",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -940.5,
+        206,
+        -5234.0
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.85,
+        0.825,
+        1.4
+      ]
+    },
+    {
+      "id": "w6p6_it_bg_cyp_e1",
+      "assetId": "c10_alp_snowcap_ironthorn_cypress",
+      "district": "frostgate_south_pass_bastion",
+      "clusterId": "w6p6_it_bg",
+      "propRole": "foliage",
+      "surfaceZone": "plaza",
+      "posM": [
+        -928.2,
+        206,
+        -5243.0
+      ],
+      "yawDeg": -25,
+      "footprintM": [
+        4.55,
+        4.5,
+        5.9
+      ]
     }
   ],
   "masterplan_cameras": [

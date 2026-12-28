@@ -132,6 +132,7 @@ var _pumps := 0
 var _road_material: ShaderMaterial
 var _bridge_masonry_material: StandardMaterial3D = null
 var _bridge_timber_material: StandardMaterial3D = null
+var _town_lantern_material: StandardMaterial3D = null
 var _river_material: ShaderMaterial = null
 var _river_vel_tex: ImageTexture = null
 var _river_height_tex: ImageTexture = null
@@ -184,6 +185,7 @@ func _exit_tree() -> void:
 	_river_height_tex = null
 	_bridge_masonry_material = null
 	_bridge_timber_material = null
+	_town_lantern_material = null
 
 
 func set_capital_masterplans_enabled(enabled: bool) -> void:
@@ -450,6 +452,14 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 		_reserve_lot("%s/%d" % [site.id, lot.sequence], kind, lot)
 	if site.id == "town_caravan_crossing":
 		_expand_trade_frontage(site, lots)
+	if site.kind == "town":
+		lots.append({
+			"town_entrance": true,
+			"site": site,
+			"point": Vector2(site.x, site.z),
+			"yaw": 0.0,
+			"role": "town_entrance",
+		})
 	if has_baked_ecology():
 		var center := Vector2(site.x, site.z)
 		var yaw := -Plan.settlement_axis(center, _sections).angle()
@@ -539,6 +549,8 @@ func pump(allow_blocking: bool = true) -> void:
 		var finished: bool
 		if job.get("masterplan", false):
 			finished = _mount_capital_masterplan(job, group, allow_blocking, started + 1500)
+		elif job.get("town_entrance", false):
+			finished = _build_town_entrance_threshold(job, group, sample_ground)
 		elif job.get("river", false):
 			finished = _stream_river(job, group, sample_ground)
 		elif job.has("route"):
@@ -1754,6 +1766,343 @@ func _ensure_bridge_materials() -> void:
 		_bridge_timber_material.vertex_color_use_as_albedo = true
 		_bridge_timber_material.roughness = 0.84
 		_bridge_timber_material.metallic = 0.0
+	if _town_lantern_material == null:
+		_town_lantern_material = StandardMaterial3D.new()
+		_town_lantern_material.albedo_color = Color(1.0, 0.84, 0.46, 1.0)
+		_town_lantern_material.roughness = 0.24
+		_town_lantern_material.metallic = 0.05
+		_town_lantern_material.emission_enabled = true
+		_town_lantern_material.emission = Color(1.0, 0.72, 0.26, 1.0)
+		_town_lantern_material.emission_energy_multiplier = 1.65
+
+
+func _find_road_frame_at_distance(center: Vector2, dir_hint: Vector2, target_dist_m: float) -> Dictionary:
+	var best_pt: Vector2 = center + dir_hint * target_dist_m
+	var best_tan: Vector2 = dir_hint.normalized()
+	var best_half_w: float = 4.5
+	var best_err: float = INF
+	var target_pt: Vector2 = center + dir_hint.normalized() * target_dist_m
+	for sec: Dictionary in _sections:
+		if bool(sec.get("river", false)):
+			continue
+		var p_close: Vector2 = Geometry2D.get_closest_point_to_segment(target_pt, sec.a, sec.b)
+		var err: float = p_close.distance_to(target_pt)
+		if err < best_err and err < 18.0:
+			best_err = err
+			best_pt = p_close
+			var t_dir: Vector2 = sec.a.direction_to(sec.b)
+			if t_dir.dot(dir_hint) < 0.0:
+				t_dir = -t_dir
+			best_tan = t_dir
+			best_half_w = clampf((sec.side_a.length() + sec.side_b.length()) * 0.5, 3.6, 5.4)
+	return {"point": best_pt, "outward": best_tan, "half_w": best_half_w}
+
+
+## Builds crafted 3D road-to-town entrance thresholds (twin carved stone gate posts
+## with warm hanging lantern brackets, chamfered stone wheel-guard bollards, stepped
+## cobble-to-dirt verge transition paving with worn cart ruts, flared dry-stone wing
+## walls & rustic split-rail approach fences) strictly grounded per-sample and clear
+## of the active postroad carriageway.
+func _build_town_entrance_threshold(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	var site: Dictionary = job.get("site", {}) as Dictionary
+	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+	var axis: Vector2 = Plan.settlement_axis(center, _sections)
+	if axis.length_squared() < 1e-4:
+		axis = Vector2.RIGHT
+	else:
+		axis = axis.normalized()
+
+	var gate_specs: Array[Dictionary] = []
+	for dir_sgn: float in [-1.0, 1.0]:
+		var frame: Dictionary = _find_road_frame_at_distance(center, axis * dir_sgn, 48.0)
+		gate_specs.append(frame)
+
+	# Pre-sample ground at key points so pending terrain chunks retry cleanly with zero partial nodes
+	var ground_cache: Dictionary = {}
+	var sample_y := func(px: float, pz: float) -> float:
+		var k := Vector2i(int(round(px * 4.0)), int(round(pz * 4.0)))
+		if ground_cache.has(k):
+			return float(ground_cache[k])
+		var g: Dictionary = sample_ground.call(px, pz)
+		if bool(g.get("pending", false)):
+			return -INF
+		if not Plan.dry_site(g, 32.0, 0.04):
+			return NAN
+		var hy: float = float(g.get("height_m", NAN))
+		ground_cache[k] = hy
+		return hy
+
+	# Probe center & both gate piers first to guarantee dry, ready ground
+	var ready_gates: Array[Dictionary] = []
+	for gs: Dictionary in gate_specs:
+		var gp: Vector2 = gs["point"] as Vector2
+		var out_d: Vector2 = gs["outward"] as Vector2
+		var right_d := Vector2(-out_d.y, out_d.x)
+		var hw: float = float(gs["half_w"])
+		var cy: float = sample_y.call(gp.x, gp.y)
+		if cy == -INF:
+			return false
+		if not is_finite(cy):
+			continue
+		var ly: float = sample_y.call((gp - right_d * (hw + 1.15)).x, (gp - right_d * (hw + 1.15)).y)
+		var ry: float = sample_y.call((gp + right_d * (hw + 1.15)).x, (gp + right_d * (hw + 1.15)).y)
+		if ly == -INF or ry == -INF:
+			return false
+		if not is_finite(ly) or not is_finite(ry):
+			continue
+		ready_gates.append(gs)
+
+	if ready_gates.is_empty():
+		return true
+
+	_ensure_bridge_materials()
+	var st_stone := SurfaceTool.new()
+	st_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_timber := SurfaceTool.new()
+	st_timber.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_lantern := SurfaceTool.new()
+	st_lantern.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var col_ashlar := Color("a59d8d")
+	var col_ashlar_alt := Color("948c7d")
+	var col_plinth := Color("6e695f")
+	var col_cap := Color("c1b9a8")
+	var col_iron := Color("2d3035")
+	var col_cobble := Color("8d877a")
+	var col_rut := Color("5e5546")
+	var col_verge := Color("776c56")
+	var col_moss := Color("4c6438")
+	var col_wood := Color("6f5236")
+	var col_wood_top := Color("846546")
+
+	var threshold_root := Node3D.new()
+	threshold_root.name = "TownEntranceThreshold"
+	var col_body := StaticBody3D.new()
+	col_body.name = "TownEntranceCollision"
+	threshold_root.add_child(col_body)
+
+	var push_box_col := func(cname: String, ctr: Vector3, yaw_r: float, sz: Vector3) -> void:
+		var cs := CollisionShape3D.new()
+		cs.name = cname
+		var bs := BoxShape3D.new()
+		bs.size = sz
+		cs.shape = bs
+		cs.transform = Transform3D(Basis(Vector3.UP, yaw_r), ctr)
+		col_body.add_child(cs)
+
+	var gi: int = 0
+	for gs: Dictionary in ready_gates:
+		var gp: Vector2 = gs["point"] as Vector2
+		var out_d: Vector2 = gs["outward"] as Vector2 # points OUT toward wilderness
+		var right_d := Vector2(-out_d.y, out_d.x)
+		var hw: float = float(gs["half_w"])
+		var fwd3 := Vector3(out_d.x, 0.0, out_d.y)
+		var right3 := Vector3(right_d.x, 0.0, right_d.y)
+		var yaw_r: float = -out_d.angle()
+
+		# 1. Stepped cobble-to-dirt verge transition paving, threshold sill & twin cart-wheel ruts
+		#    (`u = -10m` inside town -> `u = 0m` gate threshold -> `u = +11m` fading into postroad)
+		for iu: int in range(-5, 6):
+			var u_c: float = float(iu) * 2.0
+			var row_p: Vector2 = gp + out_d * u_c
+			var yc: float = sample_y.call(row_p.x, row_p.y)
+			if yc == -INF:
+				threshold_root.free()
+				return false
+			if not is_finite(yc):
+				continue
+			# Dressed ashlar boundary threshold sill directly between the gate posts (`u == 0`)
+			if iu == 0:
+				for iv: int in range(-4, 5):
+					var vp: Vector2 = row_p + right_d * (float(iv) * 1.05)
+					var vy: float = sample_y.call(vp.x, vp.y)
+					if vy == -INF:
+						threshold_root.free()
+						return false
+					if not is_finite(vy):
+						continue
+					var sc: Color = col_cap if (absi(iv) % 2 == 0) else col_ashlar
+					var p0 := Vector3(vp.x, vy, vp.y) - fwd3 * 0.72
+					var p1 := Vector3(vp.x, vy, vp.y) + fwd3 * 0.72
+					_push_bridge_box(st_stone, p0, p1, right3, 0.50, vy - 0.14, vy + 0.055, col_plinth, sc)
+			# Twin sunken/darkened wagon wheel-rut tracks + cobble shoulder stones tapering outward
+			var fade: float = clampf((u_c + 10.0) / 20.0, 0.0, 1.0)
+			for side_s: float in [-1.0, 1.0]:
+				# Worn cart-wheel rut strips at +-1.40m from centerline
+				var rut_p: Vector2 = row_p + right_d * (side_s * 1.42)
+				var ruy: float = sample_y.call(rut_p.x, rut_p.y)
+				if ruy == -INF:
+					threshold_root.free()
+					return false
+				if is_finite(ruy):
+					var rp0 := Vector3(rut_p.x, ruy, rut_p.y) - fwd3 * 0.96
+					var rp1 := Vector3(rut_p.x, ruy, rut_p.y) + fwd3 * 0.96
+					_push_bridge_box(st_stone, rp0, rp1, right3, 0.34, ruy - 0.10, ruy + 0.032, col_rut, col_rut.lerp(col_verge, fade * 0.45))
+				# Stepped cobble verge kerbstones tapering cleanly into scattered fieldstones toward wilderness
+				if iu <= 2 or ((iu + int(side_s > 0.0)) % 2 == 0):
+					var kerb_v: float = side_s * (hw + 0.25 + fade * 0.35)
+					var kp: Vector2 = row_p + right_d * kerb_v
+					var ky: float = sample_y.call(kp.x, kp.y)
+					if ky == -INF:
+						threshold_root.free()
+						return false
+					if is_finite(ky):
+						var klen: float = lerpf(0.92, 0.48, fade)
+						var kh: float = lerpf(0.16, 0.08, fade)
+						var kp0 := Vector3(kp.x, ky, kp.y) - fwd3 * klen
+						var kp1 := Vector3(kp.x, ky, kp.y) + fwd3 * klen
+						var kcol: Color = col_cobble.lerp(col_verge, fade * 0.55)
+						_push_bridge_box(st_stone, kp0, kp1, right3, 0.32, ky - 0.18, ky + kh, col_plinth, kcol)
+
+		# 2. Left & Right Carved Stone Gate Posts, Wheel-Guard Bollards, Wing Walls & Split-Rail Fences
+		for side_s: float in [-1.0, 1.0]:
+			var post_p2: Vector2 = gp + right_d * (side_s * (hw + 1.15))
+			var py: float = sample_y.call(post_p2.x, post_p2.y)
+			if py == -INF:
+				threshold_root.free()
+				return false
+			if not is_finite(py):
+				continue
+			var p3 := Vector3(post_p2.x, py, post_p2.y)
+
+			# Stepped battered ashlar base plinth + water-table collar
+			_push_bridge_box(st_stone, p3 - fwd3 * 0.80, p3 + fwd3 * 0.80, right3, 0.80, py - 0.55, py + 0.62, col_plinth, col_ashlar_alt)
+			_push_bridge_box(st_stone, p3 - fwd3 * 0.68, p3 + fwd3 * 0.68, right3, 0.68, py + 0.62, py + 0.84, col_ashlar_alt, col_cap)
+			# Coursed stone pier shaft + alternating rusticated quoins + milestone inscription band
+			_push_bridge_box(st_stone, p3 - fwd3 * 0.54, p3 + fwd3 * 0.54, right3, 0.54, py + 0.84, py + 3.12, col_ashlar, col_ashlar)
+			for qy_off: float in [1.15, 1.75, 2.35, 2.85]:
+				_push_bridge_box(st_stone, p3 - fwd3 * 0.60, p3 + fwd3 * 0.60, right3, 0.60, py + qy_off, py + qy_off + 0.24, col_ashlar_alt, col_cap)
+			# Projecting corbelled cornice & stepped pyramidal capstone
+			_push_bridge_box(st_stone, p3 - fwd3 * 0.72, p3 + fwd3 * 0.72, right3, 0.72, py + 3.12, py + 3.34, col_cap.darkened(0.06), col_cap)
+			_push_bridge_box(st_stone, p3 - fwd3 * 0.56, p3 + fwd3 * 0.56, right3, 0.56, py + 3.34, py + 3.54, col_cap, col_cap.lightened(0.05))
+			_push_bridge_box(st_stone, p3 - fwd3 * 0.34, p3 + fwd3 * 0.34, right3, 0.34, py + 3.54, py + 3.72, col_cap, col_cap.lightened(0.08))
+			push_box_col.call("GatePostCol_%d_%d" % [gi, int(side_s > 0.0)], Vector3(post_p2.x, py + 1.80, post_p2.y), yaw_r, Vector3(1.55, 3.60, 1.55))
+
+			# Forged-iron hanging lantern bracket + glowing warm lantern glass core projecting inward over verge!
+			var in_r3: Vector3 = -right3 * side_s
+			var arm_p0: Vector3 = p3 + in_r3 * 0.52
+			var arm_p1: Vector3 = p3 + in_r3 * 1.34
+			_push_bridge_box(st_stone, arm_p0 - fwd3 * 0.08, arm_p0 + fwd3 * 0.08, in_r3, 0.08, py + 2.35, py + 2.95, col_iron, col_iron)
+			_push_bridge_box(st_stone, arm_p0 - fwd3 * 0.06, arm_p0 + fwd3 * 0.06, in_r3, 0.06, py + 2.80, py + 2.92, col_iron, col_iron)
+			# Horizontal iron arm along in_r3
+			_push_bridge_box(st_stone, arm_p0, arm_p1, fwd3, 0.06, py + 2.80, py + 2.92, col_iron, col_iron)
+			# Lantern hood + base cap + glowing amber glass core
+			var lan_c: Vector3 = p3 + in_r3 * 1.20
+			_push_bridge_box(st_stone, lan_c - fwd3 * 0.24, lan_c + fwd3 * 0.24, right3, 0.24, py + 2.68, py + 2.80, col_iron, col_iron)
+			_push_bridge_box(st_stone, lan_c - fwd3 * 0.18, lan_c + fwd3 * 0.18, right3, 0.18, py + 2.22, py + 2.32, col_iron, col_iron)
+			_push_bridge_box(st_lantern, lan_c - fwd3 * 0.15, lan_c + fwd3 * 0.15, right3, 0.15, py + 2.32, py + 2.68, Color(1.0, 0.84, 0.46), Color(1.0, 0.90, 0.56))
+
+			# Twin chamfered stone wheel-guard bollards flanking the gate post along the kerb edge
+			for wg_u: float in [-1.25, 1.25]:
+				var wg_p2: Vector2 = gp + out_d * wg_u + right_d * (side_s * (hw + 0.35))
+				var wy: float = sample_y.call(wg_p2.x, wg_p2.y)
+				if wy == -INF:
+					threshold_root.free()
+					return false
+				if is_finite(wy):
+					var wg3 := Vector3(wg_p2.x, wy, wg_p2.y)
+					_push_bridge_box(st_stone, wg3 - fwd3 * 0.28, wg3 + fwd3 * 0.28, right3, 0.28, wy - 0.25, wy + 0.42, col_plinth, col_ashlar)
+					_push_bridge_box(st_stone, wg3 - fwd3 * 0.20, wg3 + fwd3 * 0.20, right3, 0.20, wy + 0.42, wy + 0.68, col_ashlar, col_cap)
+
+			# Flared low dry-stone wing wall curving outward toward the wilderness (`22 deg` flare)
+			var flare_dir: Vector2 = (right_d * side_s * 0.92 + out_d * 0.39).normalized()
+			var flare_n := Vector2(-flare_dir.y, flare_dir.x)
+			var flare_n3 := Vector3(flare_n.x, 0.0, flare_n.y)
+			var wall_origin: Vector2 = post_p2 + right_d * (side_s * 0.68)
+			var wing_len_m: float = 5.4
+			var wing_segs: int = 3
+			var seg_step: float = wing_len_m / float(wing_segs)
+			for ws: int in range(wing_segs):
+				var wa2: Vector2 = wall_origin + flare_dir * (float(ws) * seg_step)
+				var wb2: Vector2 = wall_origin + flare_dir * (float(ws + 1) * seg_step)
+				var wm2: Vector2 = (wa2 + wb2) * 0.5
+				var wmy: float = sample_y.call(wm2.x, wm2.y)
+				if wmy == -INF:
+					threshold_root.free()
+					return false
+				if not is_finite(wmy):
+					continue
+				var wa3 := Vector3(wa2.x, wmy, wa2.y)
+				var wb3 := Vector3(wb2.x, wmy, wb2.y)
+				var wall_h: float = lerpf(1.12, 0.88, float(ws) / float(wing_segs))
+				_push_bridge_box(st_stone, wa3, wb3, flare_n3, 0.38, wmy - 0.35, wmy + 0.34, col_plinth, col_ashlar_alt)
+				_push_bridge_box(st_stone, wa3, wb3, flare_n3, 0.30, wmy + 0.34, wmy + wall_h, col_ashlar_alt if (ws % 2 == 0) else col_ashlar, col_ashlar)
+				_push_bridge_box(st_stone, wa3, wb3, flare_n3, 0.38, wmy + wall_h, wmy + wall_h + 0.14, col_cap.darkened(0.05), col_cap)
+				if ws == 1:
+					# Subtle stepped moss-tuft cap stone along mid wing wall
+					var mm3 := (wa3 + wb3) * 0.5
+					var fd3 := Vector3(flare_dir.x, 0.0, flare_dir.y)
+					_push_bridge_box(st_stone, mm3 - fd3 * 0.32, mm3 + fd3 * 0.32, flare_n3, 0.24, wmy + wall_h + 0.10, wmy + wall_h + 0.26, col_moss.darkened(0.10), col_moss)
+			# Terminal quoined end pier at outer tip of dry-stone wing wall
+			var end_p2: Vector2 = wall_origin + flare_dir * wing_len_m
+			var ey: float = sample_y.call(end_p2.x, end_p2.y)
+			if ey == -INF:
+				threshold_root.free()
+				return false
+			if is_finite(ey):
+				var ep3 := Vector3(end_p2.x, ey, end_p2.y)
+				var fd3 := Vector3(flare_dir.x, 0.0, flare_dir.y)
+				_push_bridge_box(st_stone, ep3 - fd3 * 0.48, ep3 + fd3 * 0.48, flare_n3, 0.48, ey - 0.40, ey + 1.38, col_ashlar, col_cap)
+				_push_bridge_box(st_stone, ep3 - fd3 * 0.56, ep3 + fd3 * 0.56, flare_n3, 0.56, ey + 1.38, ey + 1.56, col_cap, col_cap.lightened(0.06))
+				var wing_mid2: Vector2 = wall_origin + flare_dir * (wing_len_m * 0.5)
+				push_box_col.call("WingWallCol_%d_%d" % [gi, int(side_s > 0.0)], Vector3(wing_mid2.x, ey + 0.65, wing_mid2.y), -flare_dir.angle(), Vector3(wing_len_m + 0.8, 1.30, 0.85))
+
+				# Rustic timber split-rail approach fence extending 5.2m further into the meadow!
+				var fence_bays: int = 2
+				var bay_l: float = 2.6
+				for fb: int in range(fence_bays):
+					var fa2: Vector2 = end_p2 + flare_dir * (0.45 + float(fb) * bay_l)
+					var fb2: Vector2 = end_p2 + flare_dir * (0.45 + float(fb + 1) * bay_l)
+					var fay: float = sample_y.call(fa2.x, fa2.y)
+					var fby: float = sample_y.call(fb2.x, fb2.y)
+					if fay == -INF or fby == -INF:
+						threshold_root.free()
+						return false
+					if not is_finite(fay) or not is_finite(fby):
+						continue
+					var fmid_y: float = (fay + fby) * 0.5
+					var fa3 := Vector3(fa2.x, fmid_y, fa2.y)
+					var fb3 := Vector3(fb2.x, fmid_y, fb2.y)
+					# Outer fence post
+					_push_bridge_box(st_timber, fb3 - fd3 * 0.11, fb3 + fd3 * 0.11, flare_n3, 0.11, fby - 0.30, fby + 1.18, col_wood, col_wood_top)
+					# Two horizontal chamfered split rails
+					for ry_off: float in [0.46, 0.90]:
+						_push_bridge_box(st_timber, fa3, fb3, flare_n3, 0.07, fmid_y + ry_off, fmid_y + ry_off + 0.12, col_wood, col_wood_top)
+		gi += 1
+
+	st_stone.set_material(_bridge_masonry_material)
+	var stone_mesh: ArrayMesh = st_stone.commit()
+	if stone_mesh != null and stone_mesh.get_surface_count() > 0:
+		var mi_s := MeshInstance3D.new()
+		mi_s.name = "TownEntranceMasonry"
+		mi_s.mesh = stone_mesh
+		mi_s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		threshold_root.add_child(mi_s)
+
+	st_timber.set_material(_bridge_timber_material)
+	var timber_mesh: ArrayMesh = st_timber.commit()
+	if timber_mesh != null and timber_mesh.get_surface_count() > 0:
+		var mi_t := MeshInstance3D.new()
+		mi_t.name = "TownEntranceTimberFences"
+		mi_t.mesh = timber_mesh
+		mi_t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		threshold_root.add_child(mi_t)
+
+	st_lantern.set_material(_town_lantern_material)
+	var lan_mesh: ArrayMesh = st_lantern.commit()
+	if lan_mesh != null and lan_mesh.get_surface_count() > 0:
+		var mi_l := MeshInstance3D.new()
+		mi_l.name = "TownEntranceLanternCores"
+		mi_l.mesh = lan_mesh
+		mi_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		threshold_root.add_child(mi_l)
+
+	group.root.add_child(threshold_root)
+	job.node = threshold_root
+	_visibility(threshold_root)
+	return true
 
 
 func _ensure_river_material() -> ShaderMaterial:

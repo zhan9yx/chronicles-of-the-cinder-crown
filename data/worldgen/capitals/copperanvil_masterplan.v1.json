@@ -3,7 +3,7 @@
   "blueprintId": "copperanvil_masterplan_v1",
   "cityId": "capital_copperanvil_ironvein",
   "displayName": "Ironvein",
-  "displayNameZh": "铁脉城",
+  "displayNameZh": "\u94c1\u8109\u57ce",
   "authoringStatus": "authored_full",
   "coordinateSpace": "godot_world_m",
   "proceduralFallbackAllowed": false,
@@ -32,7 +32,7 @@
     {
       "id": "ironvein_canyon_gate",
       "name": "West Trade Canyon Gate and Granite Twin Causeway",
-      "nameZh": "商道峡谷城门与花岗双堤道",
+      "nameZh": "\u5546\u9053\u5ce1\u8c37\u57ce\u95e8\u4e0e\u82b1\u5c97\u53cc\u5824\u9053",
       "zoneId": "Zone A",
       "tierId": "Tier 0",
       "archetype": "outskirts",
@@ -53,7 +53,7 @@
     {
       "id": "ironvein_blast_forge_street",
       "name": "Blast Foundry Street",
-      "nameZh": "鼓风铸造商业长街",
+      "nameZh": "\u9f13\u98ce\u94f8\u9020\u5546\u4e1a\u957f\u8857",
       "zoneId": "Zone B",
       "tierId": "Tier 1",
       "archetype": "market",
@@ -74,7 +74,7 @@
     {
       "id": "ironvein_assay_foundry_plaza",
       "name": "Redanvil Prime Forge and Veinsilver Assay Square",
-      "nameZh": "红砧主锻炉与银脉验金广场",
+      "nameZh": "\u7ea2\u7827\u4e3b\u953b\u7089\u4e0e\u94f6\u8109\u9a8c\u91d1\u5e7f\u573a",
       "zoneId": "Zone B",
       "tierId": "Tier 1",
       "archetype": "market",
@@ -95,7 +95,7 @@
     {
       "id": "ironvein_deepforge_railworks",
       "name": "Deepforge Railworks and Trip-Hammer Quarter",
-      "nameZh": "深炉轨工与水锤工坊区",
+      "nameZh": "\u6df1\u7089\u8f68\u5de5\u4e0e\u6c34\u9524\u5de5\u574a\u533a",
       "zoneId": "Zone C",
       "tierId": "Tier 2",
       "archetype": "guild",
@@ -116,7 +116,7 @@
     {
       "id": "ironvein_alehall_quarter",
       "name": "Stone Vault Alehall and Greystone Guild Quarter",
-      "nameZh": "石拱麦酒厅与灰石行会台",
+      "nameZh": "\u77f3\u62f1\u9ea6\u9152\u5385\u4e0e\u7070\u77f3\u884c\u4f1a\u53f0",
       "zoneId": "Zone D",
       "tierId": "Tier 2",
       "archetype": "inner_city",
@@ -137,7 +137,7 @@
     {
       "id": "ironvein_mint_armory_terrace",
       "name": "Blast Mint Armory Terrace and Furnace Arch",
-      "nameZh": "鼓风铸币军械台与水轮熔炉拱",
+      "nameZh": "\u9f13\u98ce\u94f8\u5e01\u519b\u68b0\u53f0\u4e0e\u6c34\u8f6e\u7194\u7089\u62f1",
       "zoneId": "Zone D",
       "tierId": "Tier 2",
       "archetype": "guild",
@@ -158,7 +158,7 @@
     {
       "id": "ironvein_clocktower_acropolis",
       "name": "Brass-Gear Clocktower Foundry Acropolis",
-      "nameZh": "黄铜齿轮钟塔铸造上城",
+      "nameZh": "\u9ec4\u94dc\u9f7f\u8f6e\u949f\u5854\u94f8\u9020\u4e0a\u57ce",
       "zoneId": "Zone E",
       "tierId": "Tier 3",
       "archetype": "citadel",
@@ -2944,6 +2944,82 @@
       "facadeBindingLayer": 13,
       "role": "watchtower",
       "stories": 5
+    },
+    {
+      "id": "w6p6_ca_assay_nw_tower",
+      "lotId": "w6p6_lot_ca_1",
+      "assetId": "c9_blp_renewed_stone_watchtower",
+      "district": "ironvein_assay_foundry_plaza",
+      "role": "civic_watchtower",
+      "facadeBindingLayer": 13,
+      "posM": [
+        -4537.5,
+        128,
+        -1754.5
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        8.875,
+        8.5,
+        14.25
+      ]
+    },
+    {
+      "id": "w6p6_ca_forge_s_east_1",
+      "lotId": "w6p6_lot_ca_2",
+      "assetId": "c6_homeland_dwarf_ore_market_stall",
+      "district": "ironvein_blast_forge_street",
+      "role": "market_forge",
+      "facadeBindingLayer": 13,
+      "posM": [
+        -4348.0,
+        128,
+        -1716.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.3126,
+        7.75,
+        8.3125
+      ]
+    },
+    {
+      "id": "w6p6_ca_forge_s_east_2",
+      "lotId": "w6p6_lot_ca_3",
+      "assetId": "c8_str_open_smithy_shed",
+      "district": "ironvein_blast_forge_street",
+      "role": "smithy",
+      "facadeBindingLayer": 13,
+      "posM": [
+        -4330.0,
+        128,
+        -1716.8
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        9.4376,
+        7.375,
+        10.4375
+      ]
+    },
+    {
+      "id": "w6p6_ca_forge_n_east_1",
+      "lotId": "w6p6_lot_ca_4",
+      "assetId": "c6_homeland_dwarf_ore_market_stall",
+      "district": "ironvein_blast_forge_street",
+      "role": "market_forge",
+      "facadeBindingLayer": 13,
+      "posM": [
+        -4346.0,
+        128,
+        -1743.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        9.3126,
+        7.75,
+        8.3125
+      ]
     }
   ],
   "props": [
@@ -6604,6 +6680,633 @@
       ],
       "surfaceZone": "tree_pit",
       "coSeatedWith": "prop_ca_ac_tree_out_e_collar"
+    },
+    {
+      "id": "w6p6_ca_cw_cart_n1",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4153.5,
+        124,
+        -1740.5
+      ],
+      "yawDeg": 75,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ]
+    },
+    {
+      "id": "w6p6_ca_cw_ore_s1",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4153.0,
+        124,
+        -1719.5
+      ],
+      "yawDeg": -80,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_cw_braz_n1",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4158.0,
+        125,
+        -1739.0
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_cw_braz_s1",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4158.0,
+        125,
+        -1721.0
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_cw_crates_n1",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4148.0,
+        124,
+        -1739.5
+      ],
+      "yawDeg": 15,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_cw_casks_s1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4148.0,
+        124,
+        -1720.5
+      ],
+      "yawDeg": -10,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.056
+      ]
+    },
+    {
+      "id": "w6p6_ca_cw_banner_n1",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "civic_banner",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4155.5,
+        124,
+        -1743.5
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_cw_banner_s1",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_canyon_gate",
+      "clusterId": "w6p6_ca_cw",
+      "propRole": "civic_banner",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4155.5,
+        124,
+        -1716.5
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_ore_n1",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4296.0,
+        128,
+        -1739.8
+      ],
+      "yawDeg": 82,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_braz_n1",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4301.5,
+        128,
+        -1739.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_crates_n1",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4309.0,
+        128,
+        -1739.6
+      ],
+      "yawDeg": 5,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_stall_n2",
+      "assetId": "c10_rdw_peddler_awning_pack_stall",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "shopfront_display",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4322.0,
+        128,
+        -1739.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.296,
+        0.656,
+        1.68
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_braz_n2",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4335.0,
+        128,
+        -1739.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_cart_s1",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4306.0,
+        128,
+        -1720.2
+      ],
+      "yawDeg": -86,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_braz_s1",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4296.0,
+        128,
+        -1720.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_casks_s1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4317.0,
+        128,
+        -1720.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.056
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_ore_s2",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4358.0,
+        128,
+        -1720.4
+      ],
+      "yawDeg": -75,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_braz_s2",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4339.0,
+        128,
+        -1720.8
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_banner_n1",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "civic_banner",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4315.5,
+        128,
+        -1739.6
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_fs_banner_s1",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_blast_forge_street",
+      "clusterId": "w6p6_ca_fs",
+      "propRole": "civic_banner",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4322.5,
+        128,
+        -1720.4
+      ],
+      "yawDeg": 180,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_ore_1",
+      "assetId": "c11_veh_dwarven_armored_orecart",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4503.5,
+        128,
+        -1742.5
+      ],
+      "yawDeg": 35,
+      "footprintM": [
+        1.152,
+        2.064,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_crates_1",
+      "assetId": "fnd_edge_rope_bound_crates_pallet",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4506.5,
+        128,
+        -1744.5
+      ],
+      "yawDeg": 12,
+      "footprintM": [
+        1.6,
+        0.95,
+        1.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_casks_1",
+      "assetId": "c10_urb_oak_ale_cask_stack",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4519.0,
+        128,
+        -1744.0
+      ],
+      "yawDeg": -15,
+      "footprintM": [
+        1.36,
+        0.8,
+        1.056
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_awning_1",
+      "assetId": "c10_urb_striped_market_awning",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "shopfront_display",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4524.5,
+        128,
+        -1743.5
+      ],
+      "yawDeg": 25,
+      "footprintM": [
+        1.82,
+        1.18,
+        2.14
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_cart_2",
+      "assetId": "c6_mnt_ironclad_supply_cart",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "vehicle_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4525.5,
+        128,
+        -1737.0
+      ],
+      "yawDeg": 70,
+      "footprintM": [
+        2.07,
+        4.08,
+        1.8
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_braz_1",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4501.0,
+        128,
+        -1739.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_braz_2",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4521.0,
+        128,
+        -1740.0
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_braz_3",
+      "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "gate_brazier",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4522.0,
+        128,
+        -1720.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        0.752,
+        0.752,
+        1.728
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_lamp_1",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "streetlamp",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4502.5,
+        128,
+        -1744.5
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_lamp_2",
+      "assetId": "c10_urb_twinarm_iron_lamppost",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "streetlamp",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4526.0,
+        128,
+        -1724.5
+      ],
+      "yawDeg": 90,
+      "footprintM": [
+        1.425,
+        0.575,
+        3.075
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_banner_1",
+      "assetId": "fnd_edge_guild_banner_planter_pair",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "civic_banner",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4514.5,
+        128,
+        -1744.2
+      ],
+      "yawDeg": 0,
+      "footprintM": [
+        2.1,
+        0.7,
+        2.2
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_fire_1",
+      "assetId": "c10_frm_split_firewood_stack",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "cargo_prop",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4526.5,
+        128,
+        -1741.0
+      ],
+      "yawDeg": 45,
+      "footprintM": [
+        2.25,
+        0.925,
+        1.175
+      ]
+    },
+    {
+      "id": "w6p6_ca_as_stall_2",
+      "assetId": "c10_rdw_peddler_awning_pack_stall",
+      "district": "ironvein_assay_foundry_plaza",
+      "clusterId": "w6p6_ca_as",
+      "propRole": "shopfront_display",
+      "surfaceZone": "plaza",
+      "posM": [
+        -4519.0,
+        128,
+        -1716.0
+      ],
+      "yawDeg": 170,
+      "footprintM": [
+        1.296,
+        0.656,
+        1.68
+      ]
     }
   ],
   "masterplan_cameras": [

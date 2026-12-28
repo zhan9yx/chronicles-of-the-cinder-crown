@@ -283,6 +283,20 @@ static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ec
 		lots.append(_lot("c10_urb_brass_windproof_lamp", -18, 6.9, PI, "lamp"))
 		lots.append(_lot("c10_urb_brass_windproof_lamp", 34, -7.4, 0, "lamp"))
 		lots.append(_lot("c10_run_stone_hand_brazier", 2.8, -7.6, 0, "lamp"))
+		if str(site.get("id", "")) == "town_caravan_crossing":
+			# Crafted road-to-town entrance threshold storytelling (milestones, lantern signposts,
+			# roadside stone lanterns, horse trough, traveler bench — strictly clear of 9m carriageway!)
+			lots.append(_lot("c10_rdw_carved_granite_milestone", -56.0, 7.6, PI * 0.5, "marker"))
+			lots.append(_lot("c10_rdw_fourway_wood_signpost", -54.0, -7.8, PI * 0.5, "marker"))
+			lots.append(_lot("c10_rdw_night_guide_stone_lantern", -40.5, 7.2, PI, "lamp"))
+			lots.append(_lot("c10_rdw_night_guide_stone_lantern", -40.5, -7.2, 0, "lamp"))
+			lots.append(_lot("c10_rdw_roadside_horse_trough", -37.0, -9.2, 0, "farm"))
+			lots.append(_lot("c10_rdw_shaded_traveler_bench", -36.0, 8.8, PI, "stall"))
+			lots.append(_lot("c10_rdw_carved_granite_milestone", 56.0, -7.6, -PI * 0.5, "marker"))
+			lots.append(_lot("c10_rdw_night_guide_stone_lantern", 40.5, -7.2, 0, "lamp"))
+			lots.append(_lot("c10_rdw_night_guide_stone_lantern", 40.5, 7.2, PI, "lamp"))
+			if companions.has("mc_wild_crossroads_notice_board_lamp"):
+				lots.append(_lot("mc_wild_crossroads_notice_board_lamp", 54.0, 8.2, PI, "marker"))
 	if not town:
 		lots.append(_lot(landmark, 0, -65, 0, "civic"))
 		for side: float in [-1.0, 1.0]:

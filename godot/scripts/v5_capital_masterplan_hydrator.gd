@@ -113,6 +113,8 @@ var _facade_binding: RefCounted = null
 var _terrain_shader: Shader = null
 var _surface_materials: Dictionary = {}
 var _water_material: Material = null
+var _wall_lantern_material: Material = null
+var _pending_wall_lanterns: Array[Dictionary] = []
 var _emissive_material_pool: Dictionary = {}
 var _emissive_bindings: Array[Dictionary] = []
 var _mesh_local_bounds_cache: Dictionary = {}
@@ -300,6 +302,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	root_node.set_meta("prop_instancing_enabled", use_prop_instancing)
 	root_node.set_meta("masterplan_bounds_xz", (masterplan.get("masterplanBoundsXZ", []) as Array).duplicate())
 
+	_pending_wall_lanterns.clear()
+
 	# 1. Daylight / Night V5-14 Lighting & Atmosphere Rig (configurable across all 6 weather presets)
 	if with_lighting:
 		var lighting_root := _build_lighting_rig(masterplan, weather_condition, quality_tier, lighting_frame, options)
@@ -341,7 +345,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	var retaining_root := Node3D.new()
 	retaining_root.name = "RetainingWalls"
 	root_node.add_child(retaining_root)
-	var retaining_stats: Dictionary = _build_retaining_walls(masterplan, retaining_root)
+	var retaining_stats: Dictionary = _build_retaining_walls(masterplan, retaining_root, clearance_idx)
+	_mount_batched_wall_lantern_cores(retaining_root, city_id)
 
 	# 7. Hydrate ALL Authored Buildings from REAL Baked `.glb` Files (Zero Fallback!)
 	var buildings_root := Node3D.new()
@@ -520,6 +525,8 @@ func cleanup() -> void:
 	_emissive_material_pool.clear()
 	_emissive_bindings.clear()
 	_water_material = null
+	_wall_lantern_material = null
+	_pending_wall_lanterns.clear()
 	_mesh_local_bounds_cache.clear()
 	if _asset_hydrator != null:
 		_asset_hydrator.call("clear_cache")
@@ -942,7 +949,7 @@ func _apply_emissive_and_surface_weather(scene_root: Node3D, lighting_frame: Dic
 	for rec: Dictionary in _emissive_bindings:
 		var group_kind: String = str(rec.get("group", "lantern"))
 		var base_strength: float = float(rec.get("base_strength", 2.0))
-		var mult: float = lantern_boost if group_kind == "lantern" else maxf(shop_boost, win_boost)
+		var mult: float = maxf(lantern_boost, 0.48) if group_kind == "wall_sconce" else (lantern_boost if group_kind == "lantern" else maxf(shop_boost, win_boost))
 		var mat_obj: Variant = rec.get("material", null)
 		if mat_obj is ShaderMaterial:
 			var shm: ShaderMaterial = mat_obj as ShaderMaterial
@@ -1092,116 +1099,153 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 # ============================================================================
 
 ## Returns biome- and polity-matched retaining/terrace masonry profile for each capital.
-## Keeps Greyharbor (`pilot_port_hydro_megacity`) on its exact legacy baseline (zero regressions).
 func _get_capital_masonry_profile(city_id: String, facade_layer: int) -> Dictionary:
 	if city_id == "capital_ironthorn_frostgate":
 		return {
 			"use_biome_profile": true,
+			"articulate_v6_relief": true,
 			"wall_pri": 16,
 			"wall_sec": 19,
-			"wall_tint": Color(0.55, 0.58, 0.64, 0.24),
+			"wall_tint": Color(0.56, 0.60, 0.66, 0.24),
+			"wall_alt_tint": Color(0.62, 0.66, 0.72, 0.20),
 			"plinth_pri": 16,
 			"plinth_sec": 3,
-			"plinth_tint": Color(0.50, 0.53, 0.58, 0.28),
+			"plinth_tint": Color(0.44, 0.48, 0.54, 0.30),
 			"pilaster_pri": 19,
 			"pilaster_sec": 12,
-			"pilaster_tint": Color(0.64, 0.68, 0.74, 0.18),
+			"pilaster_tint": Color(0.70, 0.74, 0.80, 0.16),
+			"recess_pri": 16,
+			"recess_sec": 12,
+			"recess_tint": Color(0.28, 0.31, 0.36, 0.34),
 			"stringcourse_pri": 12,
 			"stringcourse_sec": 16,
-			"stringcourse_tint": Color(0.74, 0.77, 0.82, 0.16),
+			"stringcourse_tint": Color(0.76, 0.80, 0.86, 0.14),
 			"coping_pri": 12,
 			"coping_sec": 6,
-			"coping_tint": Color(0.93, 0.96, 1.00, 0.12),
+			"coping_tint": Color(0.94, 0.97, 1.00, 0.10),
 			"parapet_wall_pri": 16,
 			"parapet_wall_sec": 19,
-			"parapet_wall_tint": Color(0.58, 0.61, 0.67, 0.20),
+			"parapet_wall_tint": Color(0.58, 0.62, 0.68, 0.20),
 			"parapet_cap_pri": 12,
 			"parapet_cap_sec": 6,
-			"parapet_cap_tint": Color(0.92, 0.95, 0.99, 0.12),
+			"parapet_cap_tint": Color(0.94, 0.97, 1.00, 0.10),
 			"viaduct_pri": 16,
 			"viaduct_sec": 19,
 			"viaduct_tint": Color(0.55, 0.58, 0.64, 0.22),
-			"pier_spacing_m": 11.0,
+			"foliage_tint": Color(0.42, 0.54, 0.46, 0.18),
+			"soil_tint": Color(0.36, 0.34, 0.32, 0.26),
+			"pier_spacing_m": 5.2,
+			"arch_style": "pointed",
+			"has_crenellations": true,
+			"snow_caps": true,
+			"heavy_moss": false,
 			"facade_layer": facade_layer if facade_layer in [1, 2, 7, 8, 11, 15] else 15,
 		}
 	if city_id == "capital_copperanvil_ironvein":
 		return {
 			"use_biome_profile": true,
+			"articulate_v6_relief": true,
 			"wall_pri": 16,
 			"wall_sec": 12,
-			"wall_tint": Color(0.61, 0.58, 0.56, 0.22),
+			"wall_tint": Color(0.58, 0.54, 0.52, 0.24),
+			"wall_alt_tint": Color(0.64, 0.60, 0.56, 0.20),
 			"plinth_pri": 16,
 			"plinth_sec": 11,
-			"plinth_tint": Color(0.53, 0.51, 0.52, 0.26),
+			"plinth_tint": Color(0.44, 0.42, 0.44, 0.28),
 			"pilaster_pri": 19,
 			"pilaster_sec": 12,
-			"pilaster_tint": Color(0.70, 0.66, 0.62, 0.16),
+			"pilaster_tint": Color(0.73, 0.68, 0.62, 0.16),
+			"recess_pri": 16,
+			"recess_sec": 12,
+			"recess_tint": Color(0.26, 0.24, 0.25, 0.36),
 			"stringcourse_pri": 11,
 			"stringcourse_sec": 16,
-			"stringcourse_tint": Color(0.49, 0.48, 0.51, 0.24),
+			"stringcourse_tint": Color(0.46, 0.44, 0.47, 0.24),
 			"coping_pri": 12,
 			"coping_sec": 6,
-			"coping_tint": Color(0.84, 0.78, 0.70, 0.14),
+			"coping_tint": Color(0.86, 0.79, 0.68, 0.14),
 			"parapet_wall_pri": 16,
 			"parapet_wall_sec": 12,
-			"parapet_wall_tint": Color(0.62, 0.59, 0.57, 0.20),
+			"parapet_wall_tint": Color(0.60, 0.57, 0.55, 0.20),
 			"parapet_cap_pri": 12,
 			"parapet_cap_sec": 6,
-			"parapet_cap_tint": Color(0.83, 0.77, 0.69, 0.14),
+			"parapet_cap_tint": Color(0.85, 0.78, 0.68, 0.14),
 			"viaduct_pri": 16,
 			"viaduct_sec": 12,
 			"viaduct_tint": Color(0.60, 0.57, 0.55, 0.22),
-			"pier_spacing_m": 12.0,
+			"foliage_tint": Color(0.46, 0.46, 0.26, 0.22),
+			"soil_tint": Color(0.36, 0.28, 0.22, 0.26),
+			"pier_spacing_m": 5.4,
+			"arch_style": "corbelled",
+			"has_crenellations": true,
+			"snow_caps": false,
+			"heavy_moss": false,
 			"facade_layer": facade_layer if facade_layer in [1, 2, 3, 7, 11, 13] else 13,
 		}
 	if city_id == "capital_emeraldbough_whitebirch":
 		return {
 			"use_biome_profile": true,
+			"articulate_v6_relief": true,
 			"wall_pri": 12,
 			"wall_sec": 8,
-			"wall_tint": Color(0.83, 0.87, 0.79, 0.24),
+			"wall_tint": Color(0.84, 0.88, 0.80, 0.22),
+			"wall_alt_tint": Color(0.89, 0.92, 0.85, 0.18),
 			"plinth_pri": 8,
-			"plinth_sec": 3,
-			"plinth_tint": Color(0.67, 0.74, 0.63, 0.28),
+			"plinth_sec": 0,
+			"plinth_tint": Color(0.58, 0.68, 0.54, 0.28),
 			"pilaster_pri": 13,
 			"pilaster_sec": 12,
-			"pilaster_tint": Color(0.92, 0.94, 0.89, 0.14),
+			"pilaster_tint": Color(0.94, 0.96, 0.91, 0.12),
+			"recess_pri": 8,
+			"recess_sec": 12,
+			"recess_tint": Color(0.46, 0.52, 0.44, 0.30),
 			"stringcourse_pri": 13,
 			"stringcourse_sec": 8,
-			"stringcourse_tint": Color(0.88, 0.91, 0.84, 0.16),
+			"stringcourse_tint": Color(0.90, 0.93, 0.86, 0.14),
 			"coping_pri": 6,
 			"coping_sec": 12,
-			"coping_tint": Color(0.96, 0.97, 0.93, 0.10),
+			"coping_tint": Color(0.97, 0.98, 0.94, 0.10),
 			"parapet_wall_pri": 12,
 			"parapet_wall_sec": 8,
-			"parapet_wall_tint": Color(0.84, 0.88, 0.80, 0.18),
+			"parapet_wall_tint": Color(0.85, 0.89, 0.81, 0.18),
 			"parapet_cap_pri": 6,
 			"parapet_cap_sec": 12,
 			"parapet_cap_tint": Color(0.96, 0.97, 0.93, 0.10),
 			"viaduct_pri": 12,
 			"viaduct_sec": 8,
 			"viaduct_tint": Color(0.82, 0.86, 0.78, 0.22),
-			"pier_spacing_m": 14.0,
+			"foliage_tint": Color(0.24, 0.54, 0.22, 0.14),
+			"soil_tint": Color(0.32, 0.27, 0.18, 0.24),
+			"pier_spacing_m": 5.2,
+			"arch_style": "pointed",
+			"has_crenellations": false,
+			"snow_caps": false,
+			"heavy_moss": true,
 			"facade_layer": facade_layer if facade_layer in [0, 1, 4, 6, 8, 10, 11, 12] else 1,
 		}
 	if city_id == "capital_morningstar_dawncrest":
 		return {
 			"use_biome_profile": true,
+			"articulate_v6_relief": true,
 			"wall_pri": 13,
 			"wall_sec": 12,
-			"wall_tint": Color(0.94, 0.90, 0.82, 0.16),
+			"wall_tint": Color(0.93, 0.89, 0.81, 0.16),
+			"wall_alt_tint": Color(0.97, 0.93, 0.85, 0.14),
 			"plinth_pri": 12,
 			"plinth_sec": 16,
-			"plinth_tint": Color(0.85, 0.81, 0.73, 0.20),
+			"plinth_tint": Color(0.80, 0.76, 0.67, 0.22),
 			"pilaster_pri": 6,
 			"pilaster_sec": 13,
-			"pilaster_tint": Color(0.98, 0.95, 0.88, 0.12),
+			"pilaster_tint": Color(0.99, 0.96, 0.88, 0.10),
+			"recess_pri": 12,
+			"recess_sec": 16,
+			"recess_tint": Color(0.56, 0.51, 0.43, 0.28),
 			"stringcourse_pri": 6,
 			"stringcourse_sec": 12,
-			"stringcourse_tint": Color(0.97, 0.93, 0.85, 0.12),
+			"stringcourse_tint": Color(0.98, 0.94, 0.85, 0.12),
 			"coping_pri": 6,
 			"coping_sec": 12,
-			"coping_tint": Color(1.00, 0.98, 0.92, 0.10),
+			"coping_tint": Color(1.00, 0.98, 0.91, 0.10),
 			"parapet_wall_pri": 13,
 			"parapet_wall_sec": 12,
 			"parapet_wall_tint": Color(0.95, 0.91, 0.83, 0.14),
@@ -1211,13 +1255,51 @@ func _get_capital_masonry_profile(city_id: String, facade_layer: int) -> Diction
 			"viaduct_pri": 13,
 			"viaduct_sec": 12,
 			"viaduct_tint": Color(0.92, 0.88, 0.80, 0.16),
-			"pier_spacing_m": 14.0,
+			"foliage_tint": Color(0.32, 0.52, 0.24, 0.16),
+			"soil_tint": Color(0.38, 0.30, 0.20, 0.24),
+			"pier_spacing_m": 5.4,
+			"arch_style": "semicircular",
+			"has_crenellations": false,
+			"snow_caps": false,
+			"heavy_moss": false,
 			"facade_layer": facade_layer if facade_layer in [0, 4, 7, 9, 10, 12] else 7,
 		}
-	return {"use_biome_profile": false}
+	# Greyharbor (`pilot_port_hydro_megacity`): preserve legacy road/recess contract (`use_biome_profile=false`)
+	# while enabling full Wave 6 voxel-craft limestone retaining-wall & terrace relief (`articulate_v6_relief=true`).
+	return {
+		"use_biome_profile": false,
+		"articulate_v6_relief": true,
+		"wall_pri": 13,
+		"wall_sec": 12,
+		"wall_tint": Color(0.89, 0.86, 0.79, 0.18),
+		"wall_alt_tint": Color(0.94, 0.91, 0.84, 0.14),
+		"plinth_pri": 16,
+		"plinth_sec": 12,
+		"plinth_tint": Color(0.72, 0.70, 0.65, 0.24),
+		"pilaster_pri": 6,
+		"pilaster_sec": 12,
+		"pilaster_tint": Color(0.96, 0.93, 0.86, 0.12),
+		"recess_pri": 12,
+		"recess_sec": 16,
+		"recess_tint": Color(0.42, 0.41, 0.39, 0.28),
+		"stringcourse_pri": 6,
+		"stringcourse_sec": 12,
+		"stringcourse_tint": Color(0.96, 0.94, 0.88, 0.12),
+		"coping_pri": 6,
+		"coping_sec": 12,
+		"coping_tint": Color(0.98, 0.96, 0.90, 0.10),
+		"foliage_tint": Color(0.28, 0.48, 0.22, 0.16),
+		"soil_tint": Color(0.36, 0.29, 0.20, 0.24),
+		"pier_spacing_m": 5.4,
+		"arch_style": "semicircular",
+		"has_crenellations": true,
+		"snow_caps": false,
+		"heavy_moss": true,
+		"facade_layer": facade_layer if facade_layer >= 0 else 11,
+	}
 
 
-func _point_in_road_corridor_xz(px: float, pz: float, roads: Array, extra_margin_m: float = 1.6) -> bool:
+func _point_in_road_corridor_xz(px: float, pz: float, roads: Array, extra_margin_m: float = 1.6, ref_y: float = NAN) -> bool:
 	for r_raw: Variant in roads:
 		if not (r_raw is Dictionary):
 			continue
@@ -1228,8 +1310,10 @@ func _point_in_road_corridor_xz(px: float, pz: float, roads: Array, extra_margin
 			var a_arr: Array = pts[i] as Array
 			var b_arr: Array = pts[i + 1] as Array
 			var ax: float = float(a_arr[0])
+			var ay: float = float(a_arr[1])
 			var az: float = float(a_arr[2])
 			var bx: float = float(b_arr[0])
+			var by: float = float(b_arr[1])
 			var bz: float = float(b_arr[2])
 			var dx: float = bx - ax
 			var dz: float = bz - az
@@ -1237,11 +1321,144 @@ func _point_in_road_corridor_xz(px: float, pz: float, roads: Array, extra_margin
 			var t: float = 0.0
 			if len_sq > 1e-6:
 				t = clampf(((px - ax) * dx + (pz - az) * dz) / len_sq, 0.0, 1.0)
+			if is_finite(ref_y):
+				var ry: float = lerpf(ay, by, t)
+				if absf(ref_y - ry) > 5.0:
+					continue
 			var qx: float = ax + t * dx
 			var qz: float = az + t * dz
 			if Vector2(px - qx, pz - qz).length() < half_w:
 				return true
 	return false
+
+
+func _point_clear_for_wall_parapet(px: float, py: float, pz: float, roads: Array, clearance_idx: Dictionary) -> bool:
+	if _point_in_road_corridor_xz(px, pz, roads, 2.0, py):
+		return false
+	if clearance_idx.is_empty():
+		return true
+	var p2 := Vector2(px, pz)
+	for b_it: Dictionary in (clearance_idx.get("buildings", []) as Array):
+		var bp: Vector3 = b_it["pos"] as Vector3
+		if absf(bp.y - py) > 4.5:
+			continue
+		var br: float = float(b_it.get("r_est", 5.0)) + 0.85
+		if p2.distance_to(Vector2(bp.x, bp.z)) < br:
+			return false
+	for cam_it: Dictionary in (clearance_idx.get("cameras", []) as Array):
+		var eye: Vector3 = cam_it["eye"] as Vector3
+		if absf(eye.y - py) <= 4.0 and p2.distance_to(Vector2(eye.x, eye.z)) < 2.8:
+			return false
+	return true
+
+
+func _collect_face_building_intervals(
+	p0: Vector3,
+	dir_u: Vector3,
+	out_n: Vector3,
+	total_len: float,
+	y_lo: float,
+	y_hi: float,
+	buildings: Array
+) -> Array[Vector2]:
+	var occupied: Array[Vector2] = []
+	for b_raw: Variant in buildings:
+		if not (b_raw is Dictionary):
+			continue
+		var b: Dictionary = b_raw as Dictionary
+		var bp_arr: Array = b.get("posM", [0.0, 0.0, 0.0]) as Array
+		if bp_arr.size() < 3:
+			continue
+		var fp: Array = b.get("footprintM", [8.0, 8.0, 10.0]) as Array
+		var by0: float = float(bp_arr[1])
+		var by1: float = by0 + (float(fp[2]) if fp.size() >= 3 else 10.0)
+		if by1 < y_lo - 0.5 or by0 > y_hi + 0.5:
+			continue
+		var rel := Vector3(float(bp_arr[0]) - p0.x, 0.0, float(bp_arr[2]) - p0.z)
+		var along: float = rel.dot(dir_u)
+		var perp: float = rel.dot(out_n)
+		var rad_xz: float = 0.5 * maxf(float(fp[0]), float(fp[1]))
+		if along >= -rad_xz - 2.0 and along <= total_len + rad_xz + 2.0 and perp >= -rad_xz - 1.5 and perp <= rad_xz + 2.2:
+			occupied.append(Vector2(along - rad_xz - 0.4, along + rad_xz + 0.4))
+	return occupied
+
+
+func _collect_face_abutting_terrace_info(
+	self_name: String,
+	p0: Vector3,
+	dir_u: Vector3,
+	out_n: Vector3,
+	total_len: float,
+	self_y: float,
+	y_bot: float,
+	fallback_vis_base_y: float,
+	all_terrace_rects: Array[Dictionary]
+) -> Dictionary:
+	var blocked: Array[Vector2] = []
+	var lower_intervals: Array[Vector2] = []
+	var has_lower: bool = false
+	var highest_lower_y: float = -INF
+	var base_xz := Vector2(p0.x, p0.z)
+	var u2 := Vector2(dir_u.x, dir_u.z)
+	var n2 := Vector2(out_n.x, out_n.z)
+	for tr: Dictionary in all_terrace_rects:
+		if str(tr.get("name", "")) == self_name:
+			continue
+		var ox0: float = float(tr["x0"])
+		var ox1: float = float(tr["x1"])
+		var oz0: float = float(tr["z0"])
+		var oz1: float = float(tr["z1"])
+		var oy: float = float(tr["y"])
+		var u_lo: float = INF
+		var u_hi: float = -INF
+		var d_lo: float = INF
+		var d_hi: float = -INF
+		for cx: float in [ox0, ox1]:
+			for cz: float in [oz0, oz1]:
+				var rel := Vector2(cx - base_xz.x, cz - base_xz.y)
+				var u_v: float = rel.dot(u2)
+				var d_v: float = rel.dot(n2)
+				u_lo = minf(u_lo, u_v)
+				u_hi = maxf(u_hi, u_v)
+				d_lo = minf(d_lo, d_v)
+				d_hi = maxf(d_hi, d_v)
+		if u_hi <= 0.15 or u_lo >= total_len - 0.15:
+			continue
+		# Other terrace extends into the space immediately in front of this face
+		if d_hi >= 0.45 and d_lo <= 3.5:
+			if oy >= self_y - 0.65:
+				# Same-elevation or higher abutting deck: suppress interior seam parapets & relief!
+				blocked.append(Vector2(u_lo - 1.2, u_hi + 1.2))
+			else:
+				has_lower = true
+				highest_lower_y = maxf(highest_lower_y, oy)
+				lower_intervals.append(Vector2(maxf(0.0, u_lo), minf(total_len, u_hi)))
+	# Compute merged length covered by lower abutting decks so a tiny side terrace
+	# touching only 10% of a canyon cliff does NOT leave the remaining 90% bare!
+	var lower_covered_len: float = 0.0
+	if not lower_intervals.is_empty():
+		lower_intervals.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var cur_lo: float = lower_intervals[0].x
+		var cur_hi: float = lower_intervals[0].y
+		for li: int in range(1, lower_intervals.size()):
+			var iv: Vector2 = lower_intervals[li]
+			if iv.x <= cur_hi + 0.1:
+				cur_hi = maxf(cur_hi, iv.y)
+			else:
+				lower_covered_len += maxf(0.0, cur_hi - cur_lo)
+				cur_lo = iv.x
+				cur_hi = iv.y
+		lower_covered_len += maxf(0.0, cur_hi - cur_lo)
+	var eff_vis_base: float = fallback_vis_base_y
+	if has_lower and is_finite(highest_lower_y) and lower_covered_len >= total_len * 0.55:
+		eff_vis_base = highest_lower_y
+	elif not all_terrace_rects.is_empty():
+		# Outer cliff/canyon drop with no broad lower deck directly in front: articulate full exposed face!
+		eff_vis_base = minf(fallback_vis_base_y, maxf(y_bot, self_y - 14.0))
+	return {
+		"blocked": blocked,
+		"vis_base_y": eff_vis_base,
+	}
 
 
 func _build_district_terraces(
@@ -1259,13 +1476,19 @@ func _build_district_terraces(
 	var roads: Array = masterplan.get("roads", []) as Array
 
 	var min_city_elev: float = INF
+	var distinct_elevs: Array[float] = []
 	for d_raw: Variant in (masterplan.get("districts", []) as Array):
 		if d_raw is Dictionary:
 			var eb: Array = (d_raw as Dictionary).get("elevationBandM", [0.0, 0.0]) as Array
 			if eb.size() >= 1:
-				min_city_elev = minf(min_city_elev, float(eb[0]))
+				var ev: float = float(eb[0])
+				min_city_elev = minf(min_city_elev, ev)
+				if not distinct_elevs.has(ev):
+					distinct_elevs.append(ev)
 	if not is_finite(min_city_elev):
 		min_city_elev = 0.0
+	distinct_elevs.sort()
+	var gh_profile: Dictionary = _get_capital_masonry_profile(city_id, 11)
 
 	# Build a clean lookup of each district's authored metadata
 	var district_meta: Dictionary = {}
@@ -1273,6 +1496,11 @@ func _build_district_terraces(
 		if d_raw is Dictionary:
 			var d: Dictionary = d_raw as Dictionary
 			district_meta[str(d.get("id", ""))] = d
+
+	# Pass 1: Collect all generic district terrace specs so every face knows its
+	# exact same-elevation/lower-elevation abutting neighbors (zero stray interior parapets!).
+	var generic_slabs: Array[Dictionary] = []
+	var all_terrace_rects: Array[Dictionary] = []
 
 	# Group authored content into clean elevation decks per district so every
 	# building, prop, and plaza sits on solid masonry/earth ground with zero void.
@@ -1296,15 +1524,17 @@ func _build_district_terraces(
 				{"tag": "ship_lock_pier", "x0": -540.0, "x1": -484.0, "z0": -152.0, "z1": -104.0, "y": 0.0, "drop": 4.0, "top": 16, "side": 16},
 				{"tag": "east_bastion_headland", "x0": 324.0, "x1": 400.0, "z0": -76.0, "z1": 4.0, "y": 4.0, "drop": 8.0, "top": 16, "side": 3},
 				# Solid bridgehead embankment at north side of harbor supporting bridge & road ascent
-				{"tag": "harbor_north_embankment", "x0": -240.0, "x1": 245.0, "z0": -342.0, "z1": -262.0, "y": 12.0, "drop": 14.0, "top": 16, "side": 12},
+				{"tag": "harbor_north_embankment", "x0": -240.0, "x1": 245.0, "z0": -342.0, "z1": -262.0, "y": 12.0, "vis_base": 2.0, "drop": 14.0, "top": 16, "side": 12, "buttress": true},
 			]
 			for hs: Dictionary in harbor_slabs:
+				var hs_butt: bool = bool(hs.get("buttress", false))
 				var mi_hs := _create_terrace_slab_mesh(
 					"Terrace_%s_%s" % [did, str(hs.tag)],
 					float(hs.x0), float(hs.x1), float(hs.z0), float(hs.z1),
 					float(hs.y) - 0.025, float(hs.drop),
 					int(hs.top), int(hs.side), fac_layer, did,
-					false, {}, [], terrace_depressions, clearance_idx
+					hs_butt, gh_profile if hs_butt else {}, roads, terrace_depressions, clearance_idx,
+					float(hs.get("vis_base", float(hs.y) - float(hs.drop))), buildings
 				)
 				parent.add_child(mi_hs)
 				count += 1
@@ -1395,46 +1625,73 @@ func _build_district_terraces(
 			var drop_m: float = clampf(maxf(DEFAULT_TERRACE_DROP_M, y_top * 0.45), 14.0, 64.0)
 			var side_layer: int = int(profile.get("wall_pri", 12)) if use_profile else (12 if (arch in ["citadel", "inner_city", "market"]) else 3)
 			var eff_fac_layer: int = int(profile.get("facade_layer", fac_layer)) if use_profile else fac_layer
-			var articulate_terrace: bool = use_profile and (float(tb["y"]) > min_city_elev + 1.5)
-			var mi := _create_terrace_slab_mesh(
-				"Terrace_%s_y%d" % [did, int(round(float(tb["y"])))],
-				x0, x1, z0, z1, y_top, drop_m,
-				surf_layer, side_layer, eff_fac_layer, did,
-				articulate_terrace, profile, roads, terrace_depressions, clearance_idx
-			)
-			parent.add_child(mi)
-			count += 1
+			var articulate_terrace: bool = (use_profile or bool(profile.get("articulate_v6_relief", false))) and (float(tb["y"]) > min_city_elev + 1.5)
+			var vis_base_y: float = min_city_elev
+			for dev: float in distinct_elevs:
+				if dev < float(tb["y"]) - 1.5:
+					vis_base_y = dev
+			var slab_name: String = "Terrace_%s_y%d" % [did, int(round(float(tb["y"])))]
+			generic_slabs.append({
+				"name": slab_name,
+				"x0": x0, "x1": x1, "z0": z0, "z1": z1,
+				"y_top": y_top, "drop_m": drop_m,
+				"surf_layer": surf_layer, "side_layer": side_layer, "eff_fac_layer": eff_fac_layer,
+				"did": did, "articulate": articulate_terrace, "profile": profile, "vis_base_y": vis_base_y,
+			})
+			all_terrace_rects.append({"name": slab_name, "x0": x0, "x1": x1, "z0": z0, "z1": z1, "y": float(tb["y"])})
+
+	for gs: Dictionary in generic_slabs:
+		var mi := _create_terrace_slab_mesh(
+			str(gs["name"]),
+			float(gs["x0"]), float(gs["x1"]), float(gs["z0"]), float(gs["z1"]),
+			float(gs["y_top"]), float(gs["drop_m"]),
+			int(gs["surf_layer"]), int(gs["side_layer"]), int(gs["eff_fac_layer"]), str(gs["did"]),
+			bool(gs["articulate"]), gs["profile"] as Dictionary, roads, terrace_depressions, clearance_idx,
+			float(gs["vis_base_y"]), buildings, all_terrace_rects
+		)
+		parent.add_child(mi)
+		count += 1
 
 	# Add Greyharbor's step-aligned multi-tier terraces, articulated bastion cliffs, and
 	# distant Mediterranean hillside amphitheater so all 8 cameras frame cohesive architecture.
 	if city_id == "pilot_port_hydro_megacity":
 		var extra_slabs: Array[Dictionary] = [
-			# Tier 1 Lower City unified apron (Commercial Street + Market Plaza + Grand Stair base)
-			{"name": "Terrace_lower_city_apron", "x0": -138.0, "x1": 248.0, "z0": -524.0, "z1": -340.0, "y": 11.95, "drop": 14.0, "top": 13, "side": 12, "buttress": false},
+			# Tier 1 Lower City unified apron (extended north to z=-592 strictly under Grand Stair corridor so zero grass sliver shows!)
+			{"name": "Terrace_lower_city_apron", "x0": -138.0, "x1": 248.0, "z0": -592.0, "z1": -340.0, "y": 11.95, "vis_base": 2.0, "drop": 14.0, "top": 13, "side": 12, "buttress": false},
 			# Tier 2 West Artisan Guild Terrace (strictly WEST of Grand Stair Spine so Cam 05 sightline is wide open!)
-			{"name": "Terrace_guild_west", "x0": -185.0, "x1": 106.0, "z0": -806.0, "z1": -554.0, "y": 41.94, "drop": 32.0, "top": 8, "side": 12, "buttress": true},
+			{"name": "Terrace_guild_west", "x0": -185.0, "x1": 106.0, "z0": -806.0, "z1": -554.0, "y": 41.94, "vis_base": 12.0, "drop": 32.0, "top": 8, "side": 12, "buttress": true, "parapet": true},
 			# Tier 2 East Retaining Terrace behind `rw_tier1_to_tier2_spine_east`: y=35.94 flush with 12+24=36m cornice!
-			{"name": "Terrace_guild_east_retaining", "x0": 162.0, "x1": 330.0, "z0": -806.0, "z1": -526.0, "y": 35.94, "drop": 25.0, "top": 13, "side": 12, "buttress": false},
+			# Now articulated with 2-tier blind arcades, buttresses, sconces & moss ledges on its exposed West flank right of Cam 05!
+			{"name": "Terrace_guild_east_retaining", "x0": 162.0, "x1": 330.0, "z0": -806.0, "z1": -526.0, "y": 35.94, "vis_base": 12.0, "drop": 25.0, "top": 13, "side": 12, "buttress": true, "parapet": true},
+			# Stepped Mediterranean limestone garden retaining shelves bridging Grand Stair flank to East Retaining Terrace
+			{"name": "Terrace_stair_garden_step_1", "x0": 143.5, "x1": 162.2, "z0": -556.0, "z1": -530.0, "y": 17.80, "vis_base": 12.0, "drop": 7.0, "top": 0, "side": 12, "buttress": true, "parapet": false},
+			{"name": "Terrace_stair_garden_step_2", "x0": 146.5, "x1": 162.2, "z0": -574.0, "z1": -554.0, "y": 24.60, "vis_base": 17.8, "drop": 14.0, "top": 0, "side": 12, "buttress": true, "parapet": false},
+			{"name": "Terrace_stair_garden_step_3", "x0": 149.5, "x1": 162.2, "z0": -588.5, "z1": -572.0, "y": 31.40, "vis_base": 24.6, "drop": 21.0, "top": 0, "side": 12, "buttress": true, "parapet": false},
 			# Tier 2 Upper Spine Overlook Landing (starts at z=-588 where Grand Stair Spine reaches y=44m)
-			{"name": "Terrace_guild_spine_landing", "x0": 104.0, "x1": 205.0, "z0": -806.0, "z1": -588.0, "y": 43.94, "drop": 33.0, "top": 13, "side": 12, "buttress": true},
+			{"name": "Terrace_guild_spine_landing", "x0": 104.0, "x1": 205.0, "z0": -806.0, "z1": -588.0, "y": 43.94, "vis_base": 12.0, "drop": 33.0, "top": 13, "side": 12, "buttress": true, "parapet": true},
 			# Tier 3 Inner Rampart Crescent upper plaza & chancery terrace (y=78m)
-			{"name": "Terrace_rampart_upper_apron", "x0": 90.0, "x1": 360.0, "z0": -1018.0, "z1": -812.0, "y": 77.94, "drop": 36.0, "top": 13, "side": 12, "buttress": true},
+			{"name": "Terrace_rampart_upper_apron", "x0": 90.0, "x1": 360.0, "z0": -1018.0, "z1": -812.0, "y": 77.94, "vis_base": 44.0, "drop": 36.0, "top": 13, "side": 12, "buttress": true, "parapet": true},
 			# Tier 3 NW Crescent Portcullis shelf (y=86m)
-			{"name": "Terrace_rampart_nw_shelf", "x0": 92.0, "x1": 150.0, "z0": -984.0, "z1": -928.0, "y": 85.94, "drop": 10.0, "top": 13, "side": 12, "buttress": false},
+			{"name": "Terrace_rampart_nw_shelf", "x0": 92.0, "x1": 150.0, "z0": -984.0, "z1": -928.0, "y": 85.94, "vis_base": 78.0, "drop": 10.0, "top": 13, "side": 12, "buttress": true, "parapet": false},
 			# Tier 4 Acropolis Crown plateau (y=136m) paved in crisp flagstone/ashlar with perimeter coping
-			{"name": "Terrace_acropolis_crown", "x0": 156.0, "x1": 480.0, "z0": -1255.0, "z1": -1046.0, "y": 135.95, "drop": 60.0, "top": 13, "side": 12, "buttress": true},
+			{"name": "Terrace_acropolis_crown", "x0": 156.0, "x1": 480.0, "z0": -1255.0, "z1": -1046.0, "y": 135.95, "vis_base": 78.0, "drop": 60.0, "top": 13, "side": 12, "buttress": true, "parapet": true},
 			# Tier 4 High Reservoir north shelf (y=148m) integrated cleanly into north ridge
-			{"name": "Terrace_high_reservoir_shelf", "x0": 292.0, "x1": 396.0, "z0": -1340.0, "z1": -1252.0, "y": 147.94, "drop": 16.0, "top": 13, "side": 12, "buttress": true},
+			{"name": "Terrace_high_reservoir_shelf", "x0": 292.0, "x1": 396.0, "z0": -1340.0, "z1": -1252.0, "y": 147.94, "vis_base": 136.0, "drop": 16.0, "top": 13, "side": 12, "buttress": true, "parapet": false},
 			# Tier 4 Eastern Cliffside Keep bastion (y=152m) with articulated stone buttresses & cliff coping
-			{"name": "Terrace_keep_bastion", "x0": 498.0, "x1": 626.0, "z0": -1255.0, "z1": -1120.0, "y": 151.94, "drop": 76.0, "top": 13, "side": 12, "buttress": true},
+			{"name": "Terrace_keep_bastion", "x0": 498.0, "x1": 626.0, "z0": -1255.0, "z1": -1120.0, "y": 151.94, "vis_base": 78.0, "drop": 76.0, "top": 13, "side": 12, "buttress": true, "parapet": true},
 		]
 		for es: Dictionary in extra_slabs:
+			var es_butt: bool = bool(es.get("buttress", false))
+			var es_prof: Dictionary = gh_profile.duplicate(false) if es_butt else {}
+			if es_butt:
+				es_prof["emit_terrace_parapet"] = bool(es.get("parapet", false))
 			var mi_es := _create_terrace_slab_mesh(
 				str(es.name),
 				float(es.x0), float(es.x1), float(es.z0), float(es.z1),
 				float(es.y), float(es.drop),
 				int(es.top), int(es.side), 11, "greyharbor_terraces",
-				bool(es.get("buttress", false)), {}, [], terrace_depressions, clearance_idx
+				es_butt, es_prof, roads, terrace_depressions, clearance_idx,
+				float(es.get("vis_base", float(es.y) - float(es.drop))), buildings
 			)
 			parent.add_child(mi_es)
 			count += 1
@@ -1466,11 +1723,16 @@ func _create_terrace_slab_mesh(
 	masonry_profile: Dictionary = {},
 	roads: Array = [],
 	terrace_depressions: Array[Dictionary] = [],
-	clearance_idx: Dictionary = {}
+	clearance_idx: Dictionary = {},
+	vis_base_y: float = NAN,
+	buildings: Array = [],
+	all_terrace_rects: Array[Dictionary] = []
 ) -> MeshInstance3D:
 	var y_bot: float = y_top - maxf(drop_m, 2.0)
 	var b := V2MeshBuilder.new()
 	var use_profile: bool = bool(masonry_profile.get("use_biome_profile", false))
+	var articulate_v6: bool = bool(masonry_profile.get("articulate_v6_relief", false)) or use_profile
+	var eff_vis_base_y: float = vis_base_y if is_finite(vis_base_y) else y_bot
 
 	# Subdivided top deck with adaptive precision carving strictly under road carriageway/gutters
 	# and recessed plaza ring gutters so real 3D gutters & grates are 100% uncovered!
@@ -1599,50 +1861,82 @@ func _create_terrace_slab_mesh(
 		Vector4(z1, y_bot, float(ZONE_NATURAL), 2.0)
 	)
 
-	# Articulated cornice coping & vertical buttress piers along exposed bastion faces
-	if with_buttress_coping:
-		var coping_col: Color = masonry_profile.get("coping_tint", Color(0.96, 0.94, 0.89, 0.12)) as Color if use_profile else Color(0.96, 0.94, 0.89, 0.12)
-		var coping_pri: int = int(masonry_profile.get("coping_pri", 6)) if use_profile else 6
-		var coping_sec: int = int(masonry_profile.get("coping_sec", 12)) if use_profile else 12
-		var pier_col: Color = masonry_profile.get("pilaster_tint", Color(0.90, 0.88, 0.83, 0.16)) as Color if use_profile else Color(0.90, 0.88, 0.83, 0.16)
-		var pier_pri: int = int(masonry_profile.get("pilaster_pri", 12)) if use_profile else 12
-		var pier_sec: int = int(masonry_profile.get("pilaster_sec", 16)) if use_profile else 16
-		var string_col: Color = masonry_profile.get("stringcourse_tint", coping_col) as Color if use_profile else coping_col
-		var string_pri: int = int(masonry_profile.get("stringcourse_pri", 12)) if use_profile else 12
-		var string_sec: int = int(masonry_profile.get("stringcourse_sec", 16)) if use_profile else 16
-		var pier_step_m: float = float(masonry_profile.get("pier_spacing_m", 18.0)) if use_profile else 18.0
-		var coping_top_h: float = 1.45 if use_profile else 1.85
-
-		# South face cornice band, optional mid-wall tie-course, & rhythmic buttresses (respecting road portal gaps)
+	# Articulated Wave 6 voxel-craft blind-arcade relief, stepped plinths, pilasters,
+	# corbelled cornices, weep holes, wall sconces & planter/moss ledges on exposed terrace faces.
+	if with_buttress_coping and articulate_v6:
+		var emit_parapet: bool = bool(masonry_profile.get("emit_terrace_parapet", use_profile))
+		# South face (+Z), cleanly respecting sloped road portal notches & same-elevation neighbor decks
 		for sp: Vector2 in south_spans:
-			_push_retaining_box(b, Vector3(sp.x, y_top - 1.4, z1), Vector3(sp.y, y_top - 1.4, z1), Vector3(0.0, 0.0, 1.0), 0.0, coping_top_h, 1.6, coping_pri, coping_sec, coping_col)
-			if use_profile and drop_m >= 10.0:
-				var sc_y: float = y_top - minf(6.8, drop_m * 0.45)
-				_push_retaining_box(b, Vector3(sp.x, sc_y, z1), Vector3(sp.y, sc_y, z1), Vector3(0.0, 0.0, 1.0), 0.0, 1.05, 1.2, string_pri, string_sec, string_col)
+			var s_p0 := Vector3(sp.x, eff_vis_base_y, z1)
+			var s_p1 := Vector3(sp.y, eff_vis_base_y, z1)
+			var s_abut: Dictionary = _collect_face_abutting_terrace_info(
+				mesh_name, s_p0, Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), sp.y - sp.x, y_top, y_bot, eff_vis_base_y, all_terrace_rects
+			)
+			var s_base: float = float(s_abut["vis_base_y"])
+			var s_occ: Array[Vector2] = _collect_face_building_intervals(
+				s_p0, Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), sp.y - sp.x, s_base, y_top, buildings
+			)
+			s_occ.append_array(s_abut["blocked"] as Array[Vector2])
+			_emit_articulated_retaining_face(
+				b, s_p0, s_p1, Vector3(0.0, 0.0, 1.0), y_bot, s_base, y_top,
+				masonry_profile, roads, clearance_idx, s_occ, emit_parapet, false
+			)
+		# West face (-X)
+		var w_p0 := Vector3(x0, eff_vis_base_y, z0)
+		var w_p1 := Vector3(x0, eff_vis_base_y, z1)
+		var w_abut: Dictionary = _collect_face_abutting_terrace_info(
+			mesh_name, w_p0, Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0), z1 - z0, y_top, y_bot, eff_vis_base_y, all_terrace_rects
+		)
+		var w_base: float = float(w_abut["vis_base_y"])
+		var w_occ: Array[Vector2] = _collect_face_building_intervals(
+			w_p0, Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0), z1 - z0, w_base, y_top, buildings
+		)
+		w_occ.append_array(w_abut["blocked"] as Array[Vector2])
+		_emit_articulated_retaining_face(
+			b, w_p0, w_p1, Vector3(-1.0, 0.0, 0.0), y_bot, w_base, y_top,
+			masonry_profile, roads, clearance_idx, w_occ, emit_parapet, false
+		)
+		# East face (+X)
+		var e_p0 := Vector3(x1, eff_vis_base_y, z1)
+		var e_p1 := Vector3(x1, eff_vis_base_y, z0)
+		var e_abut: Dictionary = _collect_face_abutting_terrace_info(
+			mesh_name, e_p0, Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, 0.0), z1 - z0, y_top, y_bot, eff_vis_base_y, all_terrace_rects
+		)
+		var e_base: float = float(e_abut["vis_base_y"])
+		var e_occ: Array[Vector2] = _collect_face_building_intervals(
+			e_p0, Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, 0.0), z1 - z0, e_base, y_top, buildings
+		)
+		e_occ.append_array(e_abut["blocked"] as Array[Vector2])
+		_emit_articulated_retaining_face(
+			b, e_p0, e_p1, Vector3(1.0, 0.0, 0.0), y_bot, e_base, y_top,
+			masonry_profile, roads, clearance_idx, e_occ, emit_parapet, false
+		)
+		# North face (-Z) for non-Greyharbor elevated terraces where cameras may inspect from north/sides
+		if use_profile:
+			var n_p0 := Vector3(x1, eff_vis_base_y, z0)
+			var n_p1 := Vector3(x0, eff_vis_base_y, z0)
+			var n_abut: Dictionary = _collect_face_abutting_terrace_info(
+				mesh_name, n_p0, Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), x1 - x0, y_top, y_bot, eff_vis_base_y, all_terrace_rects
+			)
+			var n_base: float = float(n_abut["vis_base_y"])
+			var n_occ: Array[Vector2] = _collect_face_building_intervals(
+				n_p0, Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), x1 - x0, n_base, y_top, buildings
+			)
+			n_occ.append_array(n_abut["blocked"] as Array[Vector2])
+			_emit_articulated_retaining_face(
+				b, n_p0, n_p1, Vector3(0.0, 0.0, -1.0), y_bot, n_base, y_top,
+				masonry_profile, roads, clearance_idx, n_occ, emit_parapet, false
+			)
+	elif with_buttress_coping:
+		var coping_col := Color(0.96, 0.94, 0.89, 0.12)
+		var pier_col := Color(0.90, 0.88, 0.83, 0.16)
+		for sp: Vector2 in south_spans:
+			_push_retaining_box(b, Vector3(sp.x, y_top - 1.4, z1), Vector3(sp.y, y_top - 1.4, z1), Vector3(0.0, 0.0, 1.0), 0.0, 1.85, 1.6, 6, 12, coping_col)
 		var s_span: float = x1 - x0
-		var s_piers: int = clampi(int(floor(s_span / pier_step_m)), 1, 22)
+		var s_piers: int = clampi(int(floor(s_span / 18.0)), 1, 22)
 		for spi: int in range(s_piers + 1):
 			var px: float = lerpf(x0 + 4.0, x1 - 4.0, float(spi) / float(maxi(s_piers, 1)))
-			if use_profile and _point_in_road_corridor_xz(px, z1 + 0.5, roads, 2.2):
-				continue
-			_push_retaining_box(b, Vector3(px - 1.4, y_bot, z1 + 0.45), Vector3(px + 1.4, y_bot, z1 + 0.45), Vector3(0.0, 0.0, 1.0), 0.0, drop_m - 0.5, 2.0, pier_pri, pier_sec, pier_col)
-		# West face cornice band & rhythmic buttresses (for Cliffside Keep & Acropolis)
-		_push_retaining_box(b, Vector3(x0, y_top - 1.4, z0), Vector3(x0, y_top - 1.4, z1), Vector3(-1.0, 0.0, 0.0), 0.0, coping_top_h, 1.6, coping_pri, coping_sec, coping_col)
-		var w_span: float = z1 - z0
-		var w_piers: int = clampi(int(floor(w_span / pier_step_m)), 1, 16)
-		for wpi: int in range(w_piers + 1):
-			var pz: float = lerpf(z0 + 4.0, z1 - 4.0, float(wpi) / float(maxi(w_piers, 1)))
-			if use_profile and _point_in_road_corridor_xz(x0 - 0.45, pz, roads, 2.2):
-				continue
-			_push_retaining_box(b, Vector3(x0 - 0.45, y_bot, pz - 1.4), Vector3(x0 - 0.45, y_bot, pz + 1.4), Vector3(-1.0, 0.0, 0.0), 0.0, drop_m - 0.5, 2.0, pier_pri, pier_sec, pier_col)
-		# East face cornice band & rhythmic buttresses for non-Greyharbor elevated terraces
-		if use_profile:
-			_push_retaining_box(b, Vector3(x1, y_top - 1.4, z1), Vector3(x1, y_top - 1.4, z0), Vector3(1.0, 0.0, 0.0), 0.0, coping_top_h, 1.6, coping_pri, coping_sec, coping_col)
-			for epi: int in range(w_piers + 1):
-				var epz: float = lerpf(z0 + 4.0, z1 - 4.0, float(epi) / float(maxi(w_piers, 1)))
-				if _point_in_road_corridor_xz(x1 + 0.45, epz, roads, 2.2):
-					continue
-				_push_retaining_box(b, Vector3(x1 + 0.45, y_bot, epz + 1.4), Vector3(x1 + 0.45, y_bot, epz - 1.4), Vector3(1.0, 0.0, 0.0), 0.0, drop_m - 0.5, 2.0, pier_pri, pier_sec, pier_col)
+			_push_retaining_box(b, Vector3(px - 1.4, y_bot, z1 + 0.45), Vector3(px + 1.4, y_bot, z1 + 0.45), Vector3(0.0, 0.0, 1.0), 0.0, drop_m - 0.5, 2.0, 12, 16, pier_col)
 
 	var mat := _get_v2_surface_material("terrace", facade_layer)
 	var mesh := _v2_commit_mesh(b, mat)
@@ -1686,7 +1980,10 @@ func _build_greyharbor_hillside_backdrop() -> MeshInstance3D:
 			# Strictly clamp below authored city terrace levels inside the city footprint
 			if wx >= -280.0 and wx <= 520.0 and wz >= -1240.0:
 				var max_city_under: float = 8.5
-				if wz < -1040.0:
+				if wx >= 88.0 and wx <= 186.0 and wz >= -660.0 and wz <= -500.0:
+					# Keep Grand Stair Spine & Mediterranean stepped garden terrace corridor strictly clear
+					max_city_under = 9.5
+				elif wz < -1040.0:
 					max_city_under = 131.0 if wx < 480.0 else 147.0
 				elif wz < -805.0:
 					max_city_under = 73.5
@@ -2148,10 +2445,10 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D, clearance_idx: Dictio
 
 
 # ============================================================================
-# 6. Articulated V5-13 + V5-02 Retaining Walls (Buttresses, Plinth, Cornice)
+# 6. Articulated V5-13 + Wave 6 Voxel-Craft Retaining Walls & Terraces
 # ============================================================================
 
-func _build_retaining_walls(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+func _build_retaining_walls(masterplan: Dictionary, parent: Node3D, clearance_idx: Dictionary = {}) -> Dictionary:
 	var wall_meshes: int = 0
 	var city_id: String = str(masterplan.get("cityId", ""))
 	var walls: Array = masterplan.get("retainingWalls", []) as Array
@@ -2196,13 +2493,13 @@ func _build_retaining_walls(masterplan: Dictionary, parent: Node3D) -> Dictionar
 			var rel := Vector3(bp.x - p0.x, 0.0, bp.z - p0.z)
 			var along: float = rel.dot(dir_u)
 			var perp: float = absf(rel.dot(out_n))
-			if along >= -12.0 and along <= total_len + 12.0 and perp <= 6.0:
+			if along >= -12.0 and along <= total_len + 12.0 and perp <= 6.5:
 				var fp: Array = b.get("footprintM", [16.0, 6.0, 24.0]) as Array
-				var half_w: float = float(fp[0]) * 0.5
+				var half_w: float = float(fp[0]) * 0.5 + 1.8
 				occupied_intervals.append(Vector2(along - half_w, along + half_w))
 
-		# For biome-profiled secondary capitals, detect sloped road crossings through the wall
-		# so stair spines / causeways pass cleanly between flanking portal bastion piers!
+		# Detect sloped road crossings through the wall so stair spines / causeways
+		# pass cleanly between flanking portal bastion piers!
 		var road_gaps: Array[Vector2] = []
 		if use_profile:
 			for r_raw: Variant in roads:
@@ -2242,80 +2539,56 @@ func _build_retaining_walls(masterplan: Dictionary, parent: Node3D) -> Dictionar
 
 		var b := V2MeshBuilder.new()
 		var depth_m: float = 4.6
-		# Keep Greyharbor's 3.4m recess behind GLB arcade modules; for bare biome scarps pull forward
-		# cleanly to align with retaining edge while still sitting behind coping/buttresses.
 		var recess_m: float = 3.4 if (not use_profile or not occupied_intervals.is_empty()) else 1.2
 		var back_offset: Vector3 = -out_n * recess_m
 
-		var plinth_h: float = minf(4.0, height_m * 0.28)
-		var shaft_top: float = maxf(height_m - 1.4, plinth_h + 0.8)
-		var plinth_pri: int = int(profile.get("plinth_pri", 16)) if use_profile else 16
-		var plinth_sec: int = int(profile.get("plinth_sec", 12)) if use_profile else 12
-		var plinth_col: Color = profile.get("plinth_tint", Color(0.84, 0.83, 0.79, 0.22)) as Color if use_profile else Color(0.84, 0.83, 0.79, 0.22)
-		var wall_pri: int = int(profile.get("wall_pri", 12)) if use_profile else 12
-		var wall_sec: int = int(profile.get("wall_sec", 16)) if use_profile else 16
-		var wall_col: Color = profile.get("wall_tint", Color(0.91, 0.89, 0.84, 0.16)) as Color if use_profile else Color(0.91, 0.89, 0.84, 0.16)
-		var string_pri: int = int(profile.get("stringcourse_pri", 12)) if use_profile else 12
-		var string_sec: int = int(profile.get("stringcourse_sec", 16)) if use_profile else 16
-		var string_col: Color = profile.get("stringcourse_tint", wall_col) as Color if use_profile else wall_col
-		var coping_pri: int = int(profile.get("coping_pri", 6)) if use_profile else 6
-		var coping_sec: int = int(profile.get("coping_sec", 12)) if use_profile else 12
-		var coping_col: Color = profile.get("coping_tint", Color(0.97, 0.95, 0.90, 0.12)) as Color if use_profile else Color(0.97, 0.95, 0.90, 0.12)
-		var pier_pri: int = int(profile.get("pilaster_pri", 12)) if use_profile else 12
-		var pier_sec: int = int(profile.get("pilaster_sec", 19)) if use_profile else 19
-		var pier_col: Color = profile.get("pilaster_tint", Color(0.93, 0.91, 0.86, 0.14)) as Color if use_profile else Color(0.93, 0.91, 0.86, 0.14)
-		var pier_spacing: float = float(profile.get("pier_spacing_m", 10.0)) if use_profile else 10.0
+		var plinth_h: float = minf(3.2, height_m * 0.24)
+		var shaft_top: float = maxf(height_m - 1.2, plinth_h + 0.8)
+		var plinth_pri: int = int(profile.get("plinth_pri", 16))
+		var plinth_sec: int = int(profile.get("plinth_sec", 12))
+		var plinth_col: Color = profile.get("plinth_tint", Color(0.76, 0.75, 0.71, 0.24)) as Color
+		var wall_pri: int = int(profile.get("wall_pri", 12))
+		var wall_sec: int = int(profile.get("wall_sec", 16))
+		var wall_col: Color = profile.get("wall_tint", Color(0.89, 0.86, 0.80, 0.18)) as Color
+		var coping_pri: int = int(profile.get("coping_pri", 6))
+		var coping_sec: int = int(profile.get("coping_sec", 12))
+		var coping_col: Color = profile.get("coping_tint", Color(0.97, 0.95, 0.90, 0.12)) as Color
+		var pier_pri: int = int(profile.get("pilaster_pri", 12))
+		var pier_sec: int = int(profile.get("pilaster_sec", 19))
+		var pier_col: Color = profile.get("pilaster_tint", Color(0.93, 0.91, 0.86, 0.14)) as Color
 
 		for sp: Vector2 in wall_spans:
 			var sp_a: Vector3 = p0 + dir_u * sp.x + back_offset
 			var sp_b: Vector3 = p0 + dir_u * sp.y + back_offset
-			# 1. Lower battered stone plinth
-			_push_retaining_box(b, sp_a, sp_b, out_n, 0.0, plinth_h, depth_m + 0.9, plinth_pri, plinth_sec, plinth_col)
-			# 2. Main retaining wall masonry shaft
-			_push_retaining_box(b, sp_a, sp_b, out_n, plinth_h, shaft_top, depth_m, wall_pri, wall_sec, wall_col)
-			# 2b. Mid-wall horizontal ashlar stringcourse / tie-course band for biome capitals
-			if use_profile and height_m >= 7.5:
-				var sc_y0: float = height_m * 0.54
-				_push_retaining_box(b, sp_a, sp_b, out_n, sc_y0, sc_y0 + 0.95, depth_m + 0.55, string_pri, string_sec, string_col)
-			# 3. Protruding dressed-stone cornice cap & parapet coping (snow-dusted on Frostgate)
-			_push_retaining_box(b, sp_a, sp_b, out_n, shaft_top, height_m, depth_m + 1.0, coping_pri, coping_sec, coping_col)
+			# Solid continuous structural backing masonry (plinth + shaft + cap)
+			_push_retaining_box(b, sp_a, sp_b, out_n, -0.35, plinth_h, depth_m + 0.35, plinth_pri, plinth_sec, plinth_col, 0.42, false)
+			_push_retaining_box(b, sp_a, sp_b, out_n, plinth_h, shaft_top, depth_m, wall_pri, wall_sec, wall_col, 0.0, false)
+			_push_retaining_box(b, sp_a, sp_b, out_n, shaft_top, height_m, depth_m + 0.55, coping_pri, coping_sec, coping_col, 0.0, true)
 
-			# 4. Rhythmic vertical ashlar pilasters & stepped buttresses along unoccupied sections
-			var seg_len_sp: float = sp.y - sp.x
-			var num_piers: int = int(floor(seg_len_sp / pier_spacing)) + 1
-			for pi: int in range(num_piers):
-				var s_pos: float = minf(sp.x + float(pi) * pier_spacing + 2.0, sp.y - 2.0)
-				if s_pos < sp.x + 1.0 or s_pos > sp.y - 1.0:
-					continue
-				var inside_occ: bool = false
-				for iv: Vector2 in occupied_intervals:
-					if s_pos >= iv.x - 1.5 and s_pos <= iv.y + 1.5:
-						inside_occ = true
-						break
-				if inside_occ:
-					continue
-				var pier_front_off: Vector3 = (back_offset + out_n * (depth_m * 0.5 + 0.35)) if use_profile else (out_n * 0.3)
-				var pier_a: Vector3 = p0 + dir_u * (s_pos - 1.35) + pier_front_off
-				var pier_b: Vector3 = p0 + dir_u * (s_pos + 1.35) + pier_front_off
-				_push_retaining_box(b, pier_a, pier_b, out_n, 0.0, height_m - 0.7, 2.2 if use_profile else 4.4, pier_pri, pier_sec, pier_col)
-				if use_profile:
-					# Stepped lower buttress footing + snow/stone cap on each pilaster
-					var foot_a: Vector3 = p0 + dir_u * (s_pos - 1.65) + pier_front_off + out_n * 0.35
-					var foot_b: Vector3 = p0 + dir_u * (s_pos + 1.65) + pier_front_off + out_n * 0.35
-					_push_retaining_box(b, foot_a, foot_b, out_n, 0.0, plinth_h + 0.5, 2.4, plinth_pri, plinth_sec, plinth_col)
-					_push_retaining_box(b, pier_a, pier_b, out_n, height_m - 0.7, height_m + 0.15, 2.5, coping_pri, coping_sec, coping_col)
+			# Full Wave 6 voxel-craft blind-arcade facade relief on front face of every unoccupied span!
+			var front_p0: Vector3 = sp_a + out_n * (depth_m * 0.5)
+			var front_p1: Vector3 = sp_b + out_n * (depth_m * 0.5)
+			var shifted_occ: Array[Vector2] = []
+			for iv: Vector2 in occupied_intervals:
+				if iv.y > sp.x + 0.1 and iv.x < sp.y - 0.1:
+					shifted_occ.append(Vector2(iv.x - sp.x, iv.y - sp.x))
+			_emit_articulated_retaining_face(
+				b, front_p0, front_p1, out_n, p0.y - 0.5, p0.y, p0.y + height_m,
+				profile, roads, clearance_idx, shifted_occ, true, true
+			)
 
 		# Heavy twin portal bastion piers flanking any road opening
 		if use_profile:
-			var portal_front_off: Vector3 = back_offset + out_n * (depth_m * 0.5 + 0.55)
+			var portal_front_off: Vector3 = back_offset + out_n * (depth_m * 0.5 + 0.65)
 			for gap: Vector2 in road_gaps:
-				for edge_s: float in [gap.x - 1.8, gap.y + 1.8]:
+				for edge_s: float in [gap.x - 1.9, gap.y + 1.9]:
 					if edge_s < 1.0 or edge_s > total_len - 1.0:
 						continue
-					var pa_port: Vector3 = p0 + dir_u * (edge_s - 1.75) + portal_front_off
-					var pb_port: Vector3 = p0 + dir_u * (edge_s + 1.75) + portal_front_off
-					_push_retaining_box(b, pa_port, pb_port, out_n, 0.0, height_m - 0.4, 3.0, pier_pri, pier_sec, pier_col)
-					_push_retaining_box(b, pa_port, pb_port, out_n, height_m - 0.4, height_m + 0.55, 3.35, coping_pri, coping_sec, coping_col)
+					var pa_port: Vector3 = p0 + dir_u * (edge_s - 1.85) + portal_front_off
+					var pb_port: Vector3 = p0 + dir_u * (edge_s + 1.85) + portal_front_off
+					_push_retaining_box(b, pa_port, pb_port, out_n, -0.25, plinth_h + 0.4, 3.4, plinth_pri, plinth_sec, plinth_col, 0.46, false)
+					_push_retaining_box(b, pa_port, pb_port, out_n, plinth_h + 0.4, height_m - 0.4, 2.9, pier_pri, pier_sec, pier_col, 0.0, false)
+					_push_retaining_box(b, pa_port, pb_port, out_n, height_m - 0.4, height_m + 0.65, 3.45, coping_pri, coping_sec, coping_col, 0.0, true)
 
 		var mat := _get_v2_surface_material("retaining_%s" % rwid, eff_fac_layer)
 		var mesh := _v2_commit_mesh(b, mat)
@@ -2334,6 +2607,502 @@ func _build_retaining_walls(masterplan: Dictionary, parent: Node3D) -> Dictionar
 	return {"wall_meshes": wall_meshes}
 
 
+func _push_wall_relief_box(
+	b: V2MeshBuilder,
+	p0: Vector3,
+	dir_u: Vector3,
+	out_n: Vector3,
+	s0: float,
+	s1: float,
+	d0: float,
+	d1: float,
+	y0: float,
+	y1: float,
+	pri_layer: int,
+	sec_layer: int,
+	tint: Color,
+	wetness: float = 0.0,
+	emit_bottom: bool = true
+) -> void:
+	if s1 <= s0 + 0.015 or d1 <= d0 + 0.015 or y1 <= y0 + 0.015:
+		return
+	var mid_d: float = (d0 + d1) * 0.5
+	var thick: float = d1 - d0
+	var base_xz := Vector3(p0.x, 0.0, p0.z)
+	var pa: Vector3 = base_xz + dir_u * s0 + out_n * mid_d
+	var pb: Vector3 = base_xz + dir_u * s1 + out_n * mid_d
+	_push_retaining_box(b, pa, pb, out_n, y0, y1, thick, pri_layer, sec_layer, tint, wetness, emit_bottom)
+
+
+## Emits Teardown / Shadows-of-Doubt voxel-craft architectural relief onto any exposed
+## retaining-wall or terrace-cliff face: stepped damp-banded ashlar plinth, rhythmic
+## engaged pilasters & battered buttresses (4.8-5.6m), 1-3 stacked tiers of deeply
+## recessed blind arches with stepped voxel voussoirs, proud keystones & dark shadow
+## boxes, projecting stringcourses & corbelled dentil cornices, optional crenellations,
+## iron weep-hole drains with damp streaks, forged-iron wall lantern sconces, and
+## terraced stone planter ledges with cascading voxel moss-ivy tufts.
+func _emit_articulated_retaining_face(
+	b: V2MeshBuilder,
+	p0: Vector3,
+	p1: Vector3,
+	out_n: Vector3,
+	y_bot: float,
+	vis_base_y: float,
+	y_top: float,
+	profile: Dictionary,
+	roads: Array,
+	clearance_idx: Dictionary,
+	occupied_intervals: Array[Vector2],
+	emit_parapet: bool,
+	is_standalone_wall: bool = false
+) -> void:
+	var horiz := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+	var total_len: float = horiz.length()
+	if total_len < 3.2:
+		return
+	var dir_u: Vector3 = horiz / total_len
+	var base_y: float = clampf(vis_base_y, y_bot, y_top - 2.2)
+	var vis_h: float = y_top - base_y
+	if vis_h < 2.2:
+		return
+
+	# Resolve masonry palette & biome character
+	var wall_pri: int = int(profile.get("wall_pri", 13))
+	var wall_sec: int = int(profile.get("wall_sec", 12))
+	var wall_tint: Color = profile.get("wall_tint", Color(0.89, 0.86, 0.79, 0.18)) as Color
+	var wall_alt_tint: Color = profile.get("wall_alt_tint", Color(0.94, 0.91, 0.84, 0.14)) as Color
+	var plinth_pri: int = int(profile.get("plinth_pri", 16))
+	var plinth_sec: int = int(profile.get("plinth_sec", 12))
+	var plinth_tint: Color = profile.get("plinth_tint", Color(0.72, 0.70, 0.65, 0.24)) as Color
+	var pier_pri: int = int(profile.get("pilaster_pri", 6))
+	var pier_sec: int = int(profile.get("pilaster_sec", 12))
+	var pier_tint: Color = profile.get("pilaster_tint", Color(0.95, 0.92, 0.86, 0.12)) as Color
+	var rec_pri: int = int(profile.get("recess_pri", 3))
+	var rec_sec: int = int(profile.get("recess_sec", 12))
+	var rec_tint: Color = profile.get("recess_tint", Color(0.38, 0.36, 0.34, 0.32)) as Color
+	var sc_pri: int = int(profile.get("stringcourse_pri", 6))
+	var sc_sec: int = int(profile.get("stringcourse_sec", 12))
+	var sc_tint: Color = profile.get("stringcourse_tint", Color(0.96, 0.93, 0.87, 0.12)) as Color
+	var cop_pri: int = int(profile.get("coping_pri", 6))
+	var cop_sec: int = int(profile.get("coping_sec", 12))
+	var cop_tint: Color = profile.get("coping_tint", Color(0.98, 0.96, 0.90, 0.10)) as Color
+	var fol_tint: Color = profile.get("foliage_tint", Color(0.28, 0.50, 0.22, 0.16)) as Color
+	var soil_tint: Color = profile.get("soil_tint", Color(0.35, 0.28, 0.20, 0.24)) as Color
+	var iron_tint := Color(0.24, 0.25, 0.28, 0.22)
+	var damp_tint := Color(plinth_tint.r * 0.72, plinth_tint.g * 0.73, plinth_tint.b * 0.74, 0.38)
+	var snow_tint := Color(0.96, 0.98, 1.00, 0.08)
+
+	var pier_spacing: float = clampf(float(profile.get("pier_spacing_m", 5.4)), 4.6, 5.8)
+	var arch_style: String = str(profile.get("arch_style", "semicircular"))
+	var has_crenellations: bool = bool(profile.get("has_crenellations", false))
+	var snow_caps: bool = bool(profile.get("snow_caps", false))
+	var heavy_moss: bool = bool(profile.get("heavy_moss", false))
+
+	# Subtract occupied building intervals from [0, total_len] so zero relief clips GLBs
+	var open_spans: Array[Vector2] = [Vector2(0.0, total_len)]
+	for iv: Vector2 in occupied_intervals:
+		var next_sp: Array[Vector2] = []
+		for sp: Vector2 in open_spans:
+			if iv.y <= sp.x + 0.15 or iv.x >= sp.y - 0.15:
+				next_sp.append(sp)
+			else:
+				if iv.x - sp.x >= 3.2:
+					next_sp.append(Vector2(sp.x, iv.x))
+				if sp.y - iv.y >= 3.2:
+					next_sp.append(Vector2(iv.y, sp.y))
+		open_spans = next_sp
+
+	# Vertical proportions anchored to visible lower datum `base_y`
+	var plinth_bot: float = maxf(y_bot, base_y - 2.6)
+	var plinth_lo_h: float = clampf(vis_h * 0.13, 0.75, 1.85)
+	var plinth_hi_h: float = plinth_lo_h + clampf(vis_h * 0.04, 0.30, 0.48)
+	var cornice_h: float = clampf(vis_h * 0.09, 0.62, 0.96)
+	var body_y0: float = base_y + plinth_hi_h
+	var body_y1: float = y_top - cornice_h
+	var body_h: float = maxf(body_y1 - body_y0, 0.4)
+
+	var num_tiers: int = 1
+	if vis_h >= 21.0:
+		num_tiers = 3
+	elif vis_h >= 11.0:
+		num_tiers = 2
+	elif vis_h < 3.6:
+		num_tiers = 0 # low stepped garden/terrace wall -> recessed ashlar panels + planter ledges
+
+	var pier_w: float = clampf(0.86 + vis_h * 0.012, 0.88, 1.18)
+	var half_pier: float = pier_w * 0.5
+	var base_xz := Vector3(p0.x, 0.0, p0.z)
+
+	for sp: Vector2 in open_spans:
+		var span_len: float = sp.y - sp.x
+		if span_len < 3.2:
+			continue
+		var num_bays: int = clampi(int(round(span_len / pier_spacing)), 1, 64)
+		var bay_w: float = span_len / float(num_bays)
+
+		# 1. Stepped battered ashlar base plinth + weathered rising-damp band + continuous cornice cap
+		# Process bay-by-bay so any bay encroaching on an adjacent road cleanly skips heavy outward plinth
+		for bi: int in range(num_bays):
+			var b_s0: float = sp.x + float(bi) * bay_w
+			var b_s1: float = sp.x + float(bi + 1) * bay_w
+			var b_smid: float = (b_s0 + b_s1) * 0.5
+			var mid_world: Vector3 = base_xz + dir_u * b_smid + out_n * 0.75
+			var base_in_road: bool = _point_in_road_corridor_xz(mid_world.x, mid_world.z, roads, 0.6, base_y)
+			var top_in_road: bool = _point_in_road_corridor_xz(mid_world.x, mid_world.z, roads, 0.6, y_top)
+
+			# Lower & upper stepped base plinth (skip bulky projection if road hugs base)
+			if not base_in_road:
+				_push_wall_relief_box(b, p0, dir_u, out_n, b_s0, b_s1, -0.18, 0.52, plinth_bot, base_y + plinth_lo_h, plinth_pri, plinth_sec, plinth_tint, 0.52, false)
+				_push_wall_relief_box(b, p0, dir_u, out_n, b_s0, b_s1, -0.18, 0.34, base_y + plinth_lo_h, body_y0, sc_pri, sc_sec, plinth_tint.lightened(0.08), 0.26, true)
+
+				# Vertical weep-hole drainage spout + subtle damp runoff streak every 2nd bay (dry masonry!)
+				if (bi % 2) == 0 and vis_h >= 3.8 and bay_w >= 3.4:
+					var wh_y: float = base_y + plinth_lo_h + 0.14
+					_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - 0.24, b_smid + 0.24, 0.26, 0.44, wh_y - 0.08, wh_y + 0.34, sc_pri, sc_sec, sc_tint, 0.35, true)
+					_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - 0.15, b_smid + 0.15, 0.38, 0.48, wh_y, wh_y + 0.24, 11, 16, iron_tint, 0.40, true)
+					_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - 0.22, b_smid + 0.22, 0.50, 0.56, base_y, base_y + plinth_lo_h + 0.04, plinth_pri, 3, damp_tint, 0.68, false)
+
+			# Top 2-step corbelled cornice (dentil brackets + overhanging coping cap + optional snow drift)
+			if not top_in_road:
+				var corbel_y0: float = y_top - cornice_h
+				var cap_y0: float = y_top - cornice_h * 0.46
+				var dentil_n: int = clampi(int(round(bay_w / 1.18)), 3, 6)
+				for di: int in range(dentil_n):
+					var ds: float = lerpf(b_s0 + 0.35, b_s1 - 0.35, (float(di) + 0.5) / float(dentil_n))
+					_push_wall_relief_box(b, p0, dir_u, out_n, ds - 0.20, ds + 0.20, -0.12, 0.68, corbel_y0, cap_y0, sc_pri, sc_sec, sc_tint, 0.0, true)
+				_push_wall_relief_box(b, p0, dir_u, out_n, b_s0, b_s1, -0.22, 0.88, cap_y0, y_top + 0.06, cop_pri, cop_sec, cop_tint, 0.0, true)
+				if snow_caps:
+					_push_wall_relief_box(b, p0, dir_u, out_n, b_s0 + 0.08, b_s1 - 0.08, -0.18, 0.84, y_top + 0.06, y_top + 0.22, 6, 12, snow_tint, 0.0, false)
+
+			# Crenellated merlons OR dressed-stone balustrade parapet strictly where clear of roads/buildings/cameras
+			if emit_parapet and not top_in_road:
+				var para_pt: Vector3 = base_xz + dir_u * b_smid + out_n * 0.15
+				if _point_clear_for_wall_parapet(para_pt.x, y_top, para_pt.z, roads, clearance_idx):
+					if has_crenellations:
+						var m_cnt: int = maxi(1, int(floor(bay_w / 2.6)))
+						var m_step: float = bay_w / float(m_cnt)
+						for mi_idx: int in range(m_cnt):
+							var ms_c: float = b_s0 + (float(mi_idx) + 0.5) * m_step
+							var m_hw: float = minf(0.82, m_step * 0.32)
+							var mp_w: Vector3 = base_xz + dir_u * ms_c + out_n * 0.15
+							if _point_clear_for_wall_parapet(mp_w.x, y_top, mp_w.z, roads, clearance_idx):
+								_push_wall_relief_box(b, p0, dir_u, out_n, ms_c - m_hw, ms_c + m_hw, -0.45, 0.34, y_top + 0.04, y_top + 1.04, wall_pri, wall_sec, wall_alt_tint, 0.0, false)
+								_push_wall_relief_box(b, p0, dir_u, out_n, ms_c - m_hw - 0.08, ms_c + m_hw + 0.08, -0.50, 0.42, y_top + 1.04, y_top + 1.24, cop_pri, cop_sec, snow_tint if snow_caps else cop_tint, 0.0, true)
+					else:
+						# Low dressed-stone balustrade wall with recessed panel & cap
+						_push_wall_relief_box(b, p0, dir_u, out_n, b_s0 + half_pier, b_s1 - half_pier, -0.35, 0.24, y_top + 0.04, y_top + 0.68, wall_pri, wall_sec, wall_alt_tint, 0.0, false)
+						_push_wall_relief_box(b, p0, dir_u, out_n, b_s0 + half_pier - 0.06, b_s1 - half_pier + 0.06, -0.40, 0.32, y_top + 0.68, y_top + 0.84, cop_pri, cop_sec, cop_tint, 0.0, true)
+
+			# 2. Recessed Blind Arches / Relief Niches + Stepped Voxel Voussoirs + Shadow Boxes
+			var open_s0: float = b_s0 + half_pier
+			var open_s1: float = b_s1 - half_pier
+			var open_w: float = open_s1 - open_s0
+			if open_w >= 1.8 and not base_in_road:
+				if num_tiers == 0:
+					# Low stepped garden/terrace wall: recessed ashlar panel + dark backing + planter ledge
+					var p_y0: float = body_y0 + 0.16
+					var p_y1: float = body_y1 - 0.14
+					if p_y1 > p_y0 + 0.6:
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0 + 0.28, open_s1 - 0.28, -0.06, 0.06, p_y0, p_y1, rec_pri, rec_sec, rec_tint, 0.25, false)
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0, open_s0 + 0.30, -0.08, 0.38, body_y0, body_y1, wall_pri, wall_sec, wall_alt_tint, 0.0, false)
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s1 - 0.30, open_s1, -0.08, 0.38, body_y0, body_y1, wall_pri, wall_sec, wall_alt_tint, 0.0, false)
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0, open_s1, -0.08, 0.42, p_y1, body_y1, sc_pri, sc_sec, sc_tint, 0.0, true)
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0, open_s1, -0.08, 0.48, body_y0, p_y0, sc_pri, sc_sec, sc_tint, 0.15, true)
+				else:
+					var tier_h: float = body_h / float(num_tiers)
+					var sc_band_h: float = clampf(tier_h * 0.09, 0.40, 0.56)
+					for ti: int in range(num_tiers):
+						var t_y0: float = body_y0 + float(ti) * tier_h
+						var t_y1: float = body_y0 + float(ti + 1) * tier_h
+						# Mid-tier projecting horizontal stringcourse + shadow drip band
+						var arch_top_lim: float = t_y1
+						if ti < num_tiers - 1:
+							arch_top_lim = t_y1 - sc_band_h
+							_push_wall_relief_box(b, p0, dir_u, out_n, b_s0, b_s1, -0.15, 0.66, arch_top_lim + 0.14, t_y1 + 0.04, sc_pri, sc_sec, sc_tint, 0.0, true)
+							_push_wall_relief_box(b, p0, dir_u, out_n, b_s0, b_s1, -0.15, 0.48, arch_top_lim - 0.04, arch_top_lim + 0.14, plinth_pri, plinth_sec, plinth_tint, 0.0, true)
+
+						var sill_h: float = 0.32
+						var arch_y0: float = t_y0 + sill_h
+						var arch_h: float = arch_top_lim - arch_y0
+						if arch_h < 1.5:
+							continue
+
+						# Proud stone sill ledge along base of blind arch
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0, open_s1, -0.08, 0.54, t_y0, arch_y0, sc_pri, sc_sec, sc_tint, 0.12 if ti == 0 else 0.0, true)
+
+						# Subtle multi-course tonal variation between tiers & alternating bays
+						var spandrel_tint: Color = wall_alt_tint if ((bi + ti) % 2 == 0) else wall_tint
+						var jamb_w: float = clampf(open_w * 0.11, 0.28, 0.46)
+						var clear_s0: float = open_s0 + jamb_w
+						var clear_s1: float = open_s1 - jamb_w
+						var clear_w: float = clear_s1 - clear_s0
+						var arch_head_h: float = clampf(clear_w * (0.48 if arch_style == "pointed" else 0.38), 0.72, arch_h * 0.42)
+						var spring_y: float = arch_top_lim - arch_head_h - 0.36
+						spring_y = maxf(spring_y, arch_y0 + 0.65)
+						var crown_y: float = arch_top_lim - 0.36
+
+						# Deep dark shadow-box recess backing (+0.09m proud of base plane to prevent distant z-shimmer, 0.35m behind reveal!)
+						_push_wall_relief_box(b, p0, dir_u, out_n, clear_s0 - 0.04, clear_s1 + 0.04, -0.04, 0.09, arch_y0, crown_y + 0.05, rec_pri, rec_sec, rec_tint, 0.22 if ti == 0 else 0.08, false)
+
+						# Proud left & right jamb reveals framing the deep shadow recess
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0, clear_s0, -0.08, 0.44, arch_y0, spring_y, wall_pri, wall_sec, spandrel_tint, 0.0, false)
+						_push_wall_relief_box(b, p0, dir_u, out_n, clear_s1, open_s1, -0.08, 0.44, arch_y0, spring_y, wall_pri, wall_sec, spandrel_tint, 0.0, false)
+						# Impost capital blocks where arch springs
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0 - 0.04, clear_s0 + 0.10, -0.08, 0.54, spring_y - 0.22, spring_y + 0.06, sc_pri, sc_sec, sc_tint, 0.0, true)
+						_push_wall_relief_box(b, p0, dir_u, out_n, clear_s1 - 0.10, open_s1 + 0.04, -0.08, 0.54, spring_y - 0.22, spring_y + 0.06, sc_pri, sc_sec, sc_tint, 0.0, true)
+
+						# Stepped Voxel Voussoir Arch Head + Solid Spandrel Fill + Proud Keystone
+						var steps_n: int = 5 if arch_style == "pointed" else (3 if arch_style == "corbelled" else 4)
+						var dy_step: float = (crown_y - spring_y) / float(steps_n)
+						for st: int in range(steps_n):
+							var sy0: float = spring_y + float(st) * dy_step
+							var sy1: float = sy0 + dy_step + 0.02
+							var frac: float = float(st + 1) / float(steps_n + 1)
+							var inset: float = 0.0
+							if arch_style == "pointed":
+								inset = clear_w * 0.46 * pow(frac, 0.85)
+							elif arch_style == "corbelled":
+								inset = clear_w * 0.36 * frac
+							else:
+								# Semicircular stepped chord
+								var sin_v: float = clampf(frac * 0.94, 0.0, 0.96)
+								inset = clear_w * 0.5 * (1.0 - sqrt(maxf(0.04, 1.0 - sin_v * sin_v)))
+							var ls_in: float = clear_s0 + inset
+							var rs_in: float = clear_s1 - inset
+							# Solid spandrel fill behind voussoir shoulders
+							_push_wall_relief_box(b, p0, dir_u, out_n, open_s0, ls_in, -0.08, 0.42, sy0, sy1, wall_pri, wall_sec, spandrel_tint, 0.0, true)
+							_push_wall_relief_box(b, p0, dir_u, out_n, rs_in, open_s1, -0.08, 0.42, sy0, sy1, wall_pri, wall_sec, spandrel_tint, 0.0, true)
+							# Proud dressed-stone voussoir rim block
+							var v_w: float = minf(0.34, maxf(0.18, ls_in - open_s0))
+							_push_wall_relief_box(b, p0, dir_u, out_n, ls_in - v_w, ls_in + 0.04, 0.04, 0.50, sy0, sy1, pier_pri, pier_sec, pier_tint, 0.0, true)
+							_push_wall_relief_box(b, p0, dir_u, out_n, rs_in - 0.04, rs_in + v_w, 0.04, 0.50, sy0, sy1, pier_pri, pier_sec, pier_tint, 0.0, true)
+
+						# Top spandrel lintel header closing arch cleanly up to arch_top_lim
+						_push_wall_relief_box(b, p0, dir_u, out_n, open_s0, open_s1, -0.08, 0.44, crown_y, arch_top_lim, wall_pri, wall_sec, spandrel_tint, 0.0, true)
+						# Proud dressed-stone central keystone (plus riveted iron strap on Ironvein!)
+						var ks_hw: float = clampf(clear_w * 0.11, 0.22, 0.36)
+						_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - ks_hw, b_smid + ks_hw, 0.04, 0.62, crown_y - 0.22, arch_top_lim - 0.02, cop_pri, cop_sec, cop_tint, 0.0, true)
+						if arch_style == "corbelled":
+							# Dwarven forged-iron tie-strap across corbelled lintel
+							_push_wall_relief_box(b, p0, dir_u, out_n, open_s0 + 0.12, open_s1 - 0.12, 0.42, 0.52, crown_y + 0.06, crown_y + 0.24, 11, 16, iron_tint, 0.0, true)
+
+						# Architectural detail inside the recessed shadow box (iron louvre vent OR relief panel)
+						var recess_h: float = spring_y - arch_y0
+						if recess_h >= 1.4 and clear_w >= 1.2:
+							var mid_ry: float = (arch_y0 + spring_y) * 0.5
+							if ((bi + ti) % 2) == 0:
+								# Forged-iron drainage/ventilation grille with vertical mullions
+								var gw: float = minf(clear_w * 0.42, 0.92)
+								var gh: float = minf(recess_h * 0.48, 1.45)
+								_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - gw * 0.5 - 0.10, b_smid + gw * 0.5 + 0.10, 0.08, 0.22, mid_ry - gh * 0.5 - 0.10, mid_ry + gh * 0.5 + 0.10, sc_pri, sc_sec, sc_tint.darkened(0.18), 0.0, true)
+								_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - gw * 0.5, b_smid + gw * 0.5, 0.08, 0.16, mid_ry - gh * 0.5, mid_ry + gh * 0.5, 11, 16, Color(0.14, 0.15, 0.18, 0.30), 0.0, false)
+								for bar_i: int in range(3):
+									var bs: float = lerpf(b_smid - gw * 0.34, b_smid + gw * 0.34, float(bar_i) / 2.0)
+									_push_wall_relief_box(b, p0, dir_u, out_n, bs - 0.05, bs + 0.05, 0.14, 0.24, mid_ry - gh * 0.5, mid_ry + gh * 0.5, 11, 16, iron_tint, 0.0, false)
+							else:
+								# Subtle recessed multi-course ashlar relief band & horizontal rustication lines
+								_push_wall_relief_box(b, p0, dir_u, out_n, clear_s0 + 0.22, clear_s1 - 0.22, 0.08, 0.20, mid_ry - 0.24, mid_ry + 0.24, sc_pri, sc_sec, spandrel_tint.darkened(0.10), 0.0, true)
+
+			# 3. Terraced Stone Planter Ledges & Cascading Voxel Moss/Ivy Tufts
+			var want_planter: bool = ((bi % 2) == 0) if heavy_moss else ((bi % 3) == 1)
+			if want_planter and open_w >= 2.0 and not base_in_road:
+				var pl_w: float = minf(open_w * 0.68, 2.5)
+				var pl_y: float = body_y0 if num_tiers <= 1 else (body_y0 + body_h / float(num_tiers))
+				# Raised stone planter box resting flush on sill/stringcourse + dark loam soil
+				_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - pl_w * 0.5, b_smid + pl_w * 0.5, 0.22, 0.86, pl_y - 0.04, pl_y + 0.42, sc_pri, sc_sec, sc_tint, 0.24, true)
+				_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - pl_w * 0.44, b_smid + pl_w * 0.44, 0.30, 0.78, pl_y + 0.36, pl_y + 0.48, 1, 3, soil_tint, 0.32, false)
+				# Stepped voxel foliage mound + hanging moss-ivy drapes clinging directly to masonry!
+				var bush_h: float = 0.62 if heavy_moss else 0.44
+				_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - pl_w * 0.42, b_smid + pl_w * 0.42, 0.28, 0.88, pl_y + 0.44, pl_y + 0.44 + bush_h, 0, 8, fol_tint, 0.0, true)
+				_push_wall_relief_box(b, p0, dir_u, out_n, b_smid - pl_w * 0.26, b_smid + pl_w * 0.28, 0.34, 0.78, pl_y + 0.44 + bush_h - 0.06, pl_y + 0.44 + bush_h * 1.65, 0, 8, fol_tint.lightened(0.08), 0.0, true)
+				# Cascading ivy tendrils stepping cleanly down over planter lip
+				var tendril_n: int = 3 if heavy_moss else 2
+				for ti_iv: int in range(tendril_n):
+					var ts: float = lerpf(b_smid - pl_w * 0.34, b_smid + pl_w * 0.34, (float(ti_iv) + 0.5) / float(tendril_n))
+					var drop_iv: float = 0.68 + float((bi + ti_iv) % 3) * 0.34
+					_push_wall_relief_box(b, p0, dir_u, out_n, ts - 0.22, ts + 0.22, 0.78, 0.94, pl_y + 0.48 - drop_iv * 0.55, pl_y + 0.52, 0, 8, fol_tint.darkened(0.06), 0.10, true)
+					_push_wall_relief_box(b, p0, dir_u, out_n, ts - 0.14, ts + 0.14, 0.54, 0.84, pl_y + 0.48 - drop_iv, pl_y + 0.52 - drop_iv * 0.45, 0, 8, fol_tint.darkened(0.12), 0.15, true)
+			# Extra cornice moss-ivy drape on heavy_moss capitals (Whitebirch & Greyharbor)
+			if heavy_moss and (bi % 3) == 2 and not top_in_road and vis_h >= 5.0:
+				var dr_s: float = b_smid + (0.35 if (bi % 2) == 0 else -0.35)
+				_push_wall_relief_box(b, p0, dir_u, out_n, dr_s - 0.55, dr_s + 0.55, 0.46, 0.94, y_top - 0.42, y_top + 0.24, 0, 8, fol_tint, 0.0, true)
+				_push_wall_relief_box(b, p0, dir_u, out_n, dr_s - 0.32, dr_s + 0.36, 0.44, 0.76, y_top - 1.35, y_top - 0.32, 0, 8, fol_tint.darkened(0.08), 0.0, true)
+				_push_wall_relief_box(b, p0, dir_u, out_n, dr_s - 0.16, dr_s + 0.18, 0.42, 0.62, y_top - 2.15, y_top - 1.22, 0, 8, fol_tint.darkened(0.14), 0.0, true)
+
+		# 4. Rhythmic Engaged Pilasters, Stepped Buttress Piers, Quoin Blocks & Wall Lantern Sconces
+		for pi: int in range(num_bays + 1):
+			var ps: float = sp.x + float(pi) * bay_w
+			var p_s0: float = maxf(sp.x, ps - half_pier)
+			var p_s1: float = minf(sp.y, ps + half_pier)
+			if p_s1 - p_s0 < 0.35:
+				continue
+			var p_world: Vector3 = base_xz + dir_u * ps + out_n * 0.95
+			if _point_in_road_corridor_xz(p_world.x, p_world.z, roads, 0.85, base_y):
+				continue
+
+			# Battered lower buttress footing + sloped/stepped weather-cap
+			var butt_h: float = clampf(vis_h * 0.28, 1.25, 4.4)
+			var butt_d: float = 1.08 if vis_h >= 6.0 else 0.78
+			_push_wall_relief_box(b, p0, dir_u, out_n, maxf(sp.x, ps - half_pier - 0.22), minf(sp.y, ps + half_pier + 0.22), -0.18, butt_d, plinth_bot, base_y + butt_h, plinth_pri, plinth_sec, plinth_tint, 0.44, false)
+			_push_wall_relief_box(b, p0, dir_u, out_n, maxf(sp.x, ps - half_pier - 0.14), minf(sp.y, ps + half_pier + 0.14), -0.18, butt_d - 0.12, base_y + butt_h, base_y + butt_h + 0.32, cop_pri, cop_sec, cop_tint, 0.18, true)
+
+			# Main engaged pilaster shaft
+			_push_wall_relief_box(b, p0, dir_u, out_n, p_s0, p_s1, -0.18, 0.76, base_y + plinth_lo_h, y_top - cornice_h + 0.06, pier_pri, pier_sec, pier_tint, 0.0, false)
+
+			# Rusticated alternating quoin blocks up tall pilasters
+			if vis_h >= 7.0:
+				var qy: float = base_y + butt_h + 1.4
+				var qi: int = 0
+				while qy < y_top - cornice_h - 1.2:
+					var q_tint: Color = pier_tint.lightened(0.05) if (qi % 2) == 0 else pier_tint.darkened(0.06)
+					_push_wall_relief_box(b, p0, dir_u, out_n, maxf(sp.x, p_s0 - 0.08), minf(sp.y, p_s1 + 0.08), 0.68, 0.86, qy, qy + 0.56, pier_pri, pier_sec, q_tint, 0.0, true)
+					qy += 2.35
+					qi += 1
+
+			# Projecting pilaster capital right beneath cornice + optional pier finial on balustrade walls
+			_push_wall_relief_box(b, p0, dir_u, out_n, maxf(sp.x, p_s0 - 0.16), minf(sp.y, p_s1 + 0.16), -0.18, 0.96, y_top - cornice_h - 0.16, y_top - cornice_h + 0.30, cop_pri, cop_sec, cop_tint, 0.0, true)
+			if emit_parapet and not has_crenellations and not _point_in_road_corridor_xz(p_world.x, p_world.z, roads, 1.0, y_top):
+				var cap_pt: Vector3 = base_xz + dir_u * ps + out_n * 0.15
+				if _point_clear_for_wall_parapet(cap_pt.x, y_top, cap_pt.z, roads, clearance_idx):
+					_push_wall_relief_box(b, p0, dir_u, out_n, p_s0, p_s1, -0.42, 0.40, y_top + 0.04, y_top + 1.02, pier_pri, pier_sec, pier_tint, 0.0, false)
+					_push_wall_relief_box(b, p0, dir_u, out_n, maxf(sp.x, p_s0 - 0.10), minf(sp.y, p_s1 + 0.10), -0.48, 0.48, y_top + 1.02, y_top + 1.22, cop_pri, cop_sec, snow_tint if snow_caps else cop_tint, 0.0, true)
+
+			# Forged-iron wall lantern sconces on alternating pilasters (+ upper tier on tall >=18m walls)
+			if pi > 0 and pi < num_bays and (pi % 2) == 1 and vis_h >= 4.2:
+				var sconce_ys: Array[float] = [base_y + clampf(vis_h * 0.40, 2.9, 4.4)]
+				if vis_h >= 18.0 and (pi % 4) == 1:
+					sconce_ys.append(y_top - 5.2)
+				for sc_y: float in sconce_ys:
+					if sc_y > y_top - cornice_h - 0.9:
+						continue
+					var sc_world: Vector3 = base_xz + dir_u * ps + out_n * 1.25
+					if _point_in_road_corridor_xz(sc_world.x, sc_world.z, roads, 1.4, sc_y):
+						continue
+					# Iron wall backplate + horizontal arm + angled brace + hood + base bowl
+					_push_wall_relief_box(b, p0, dir_u, out_n, ps - 0.16, ps + 0.16, 0.72, 0.84, sc_y - 0.44, sc_y + 0.32, 11, 16, iron_tint, 0.0, true)
+					_push_wall_relief_box(b, p0, dir_u, out_n, ps - 0.07, ps + 0.07, 0.80, 1.38, sc_y + 0.14, sc_y + 0.26, 11, 16, iron_tint, 0.0, true)
+					_push_wall_relief_box(b, p0, dir_u, out_n, ps - 0.06, ps + 0.06, 0.80, 1.12, sc_y - 0.34, sc_y - 0.22, 11, 16, iron_tint, 0.0, true)
+					_push_wall_relief_box(b, p0, dir_u, out_n, ps - 0.24, ps + 0.24, 1.06, 1.54, sc_y + 0.04, sc_y + 0.18, 11, 16, iron_tint, 0.0, true)
+					_push_wall_relief_box(b, p0, dir_u, out_n, ps - 0.18, ps + 0.18, 1.12, 1.48, sc_y - 0.46, sc_y - 0.36, 11, 16, iron_tint, 0.0, true)
+					# Queue warm glowing amber lantern core for batched single-mesh mount
+					var core_center: Vector3 = base_xz + dir_u * ps + out_n * 1.30 + Vector3(0.0, sc_y - 0.16, 0.0)
+					_pending_wall_lanterns.append({
+						"center": core_center,
+						"dir_u": dir_u,
+						"out_n": out_n,
+						"half_u": 0.15,
+						"half_d": 0.15,
+						"half_y": 0.21,
+					})
+
+	# Suppress unused parameter warning when standalone flag is not needed
+	if is_standalone_wall and open_spans.is_empty():
+		return
+
+
+func _get_wall_lantern_material() -> StandardMaterial3D:
+	if _wall_lantern_material != null:
+		return _wall_lantern_material
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.00, 0.82, 0.44, 1.0)
+	mat.roughness = 0.26
+	mat.metallic = 0.05
+	mat.emission_enabled = true
+	mat.emission = Color(1.00, 0.72, 0.26, 1.0)
+	mat.emission_energy_multiplier = 1.45
+	_wall_lantern_material = mat
+	_emissive_bindings.append({
+		"pool_key": "wall_lantern_sconces",
+		"group": "wall_sconce",
+		"base_strength": 2.4,
+		"material": mat,
+	})
+	return mat
+
+
+## Mounts all queued retaining-wall lantern glass cores as ONE batched MeshInstance3D
+## (zero extra V2 completeness overhead, 1 draw call, clean teardown via parent free).
+func _mount_batched_wall_lantern_cores(parent: Node3D, city_id: String) -> int:
+	if _pending_wall_lanterns.is_empty():
+		return 0
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	var push_quad := func(q0: Vector3, q1: Vector3, q2: Vector3, q3: Vector3, n: Vector3) -> void:
+		var bi: int = positions.size()
+		positions.append(q0)
+		positions.append(q1)
+		positions.append(q2)
+		positions.append(q3)
+		normals.append(n)
+		normals.append(n)
+		normals.append(n)
+		normals.append(n)
+		uvs.append(Vector2(0.0, 0.0))
+		uvs.append(Vector2(1.0, 0.0))
+		uvs.append(Vector2(1.0, 1.0))
+		uvs.append(Vector2(0.0, 1.0))
+		if ((q1 - q0).cross(q2 - q0)).dot(n) < 0.0:
+			indices.append(bi)
+			indices.append(bi + 1)
+			indices.append(bi + 2)
+			indices.append(bi)
+			indices.append(bi + 2)
+			indices.append(bi + 3)
+		else:
+			indices.append(bi)
+			indices.append(bi + 2)
+			indices.append(bi + 1)
+			indices.append(bi)
+			indices.append(bi + 3)
+			indices.append(bi + 2)
+
+	for item: Dictionary in _pending_wall_lanterns:
+		var c: Vector3 = item["center"] as Vector3
+		var du: Vector3 = item["dir_u"] as Vector3
+		var dn: Vector3 = item["out_n"] as Vector3
+		var hu: float = float(item.get("half_u", 0.15))
+		var hd: float = float(item.get("half_d", 0.15))
+		var hy: float = float(item.get("half_y", 0.21))
+		var f00: Vector3 = c - du * hu + dn * hd - Vector3(0.0, hy, 0.0)
+		var f10: Vector3 = c + du * hu + dn * hd - Vector3(0.0, hy, 0.0)
+		var f11: Vector3 = c + du * hu + dn * hd + Vector3(0.0, hy, 0.0)
+		var f01: Vector3 = c - du * hu + dn * hd + Vector3(0.0, hy, 0.0)
+		var b00: Vector3 = c - du * hu - dn * hd - Vector3(0.0, hy, 0.0)
+		var b10: Vector3 = c + du * hu - dn * hd - Vector3(0.0, hy, 0.0)
+		var b11: Vector3 = c + du * hu - dn * hd + Vector3(0.0, hy, 0.0)
+		var b01: Vector3 = c - du * hu - dn * hd + Vector3(0.0, hy, 0.0)
+		push_quad.call(f01, f11, f10, f00, dn)
+		push_quad.call(b11, b01, b00, b10, -dn)
+		push_quad.call(b01, f01, f00, b00, -du)
+		push_quad.call(f11, b11, b10, f10, du)
+		push_quad.call(b01, b11, f11, f01, Vector3.UP)
+		push_quad.call(f00, f10, b10, b00, Vector3.DOWN)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _get_wall_lantern_material())
+
+	var mi := MeshInstance3D.new()
+	mi.name = "WallLanternCores_%s" % city_id
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("mesh_source", "masterplan_wall_lantern_cores")
+	mi.set_meta("surface_zone", "fixture")
+	mi.set_meta("owner_id", "masterplan_wall_lanterns:%s" % city_id)
+	parent.add_child(mi)
+	var cnt: int = _pending_wall_lanterns.size()
+	return cnt
+
+
 func _push_retaining_box(
 	b: V2MeshBuilder,
 	p0: Vector3,
@@ -2344,7 +3113,9 @@ func _push_retaining_box(
 	thickness: float,
 	pri_layer: int,
 	sec_layer: int,
-	tint: Color
+	tint: Color,
+	wetness: float = 0.0,
+	emit_bottom: bool = true
 ) -> void:
 	var half_t: float = thickness * 0.5
 	var f00 := p0 + out_n * half_t + Vector3(0.0, y0_off, 0.0)
@@ -2360,27 +3131,42 @@ func _push_retaining_box(
 	var uv2 := Vector2(float(pri_layer), float(sec_layer))
 	var zf: float = float(ZONE_NATURAL)
 	var dir_x: Vector3 = (p1 - p0).normalized()
+	var front_use_z: bool = absf(out_n.x) > absf(out_n.z)
+	var side_use_z: bool = absf(dir_x.x) > absf(dir_x.z)
 
 	# Front face (+out_n)
 	_v2_push_quad(b, f01, f11, f10, f00, out_n, tint, uv2,
-		Vector4(f01.x, f01.y, zf, 0.0), Vector4(f11.x, f11.y, zf, 0.0),
-		Vector4(f10.x, f10.y, zf, 0.0), Vector4(f00.x, f00.y, zf, 0.0))
+		Vector4(f01.z if front_use_z else f01.x, f01.y, zf, 0.0),
+		Vector4(f11.z if front_use_z else f11.x, f11.y, zf, 0.0),
+		Vector4(f10.z if front_use_z else f10.x, f10.y, zf, 0.0),
+		Vector4(f00.z if front_use_z else f00.x, f00.y, zf, 0.0), wetness)
 	# Back face (-out_n)
 	_v2_push_quad(b, b11, b01, b00, b10, -out_n, tint, uv2,
-		Vector4(b11.x, b11.y, zf, 0.0), Vector4(b01.x, b01.y, zf, 0.0),
-		Vector4(b00.x, b00.y, zf, 0.0), Vector4(b10.x, b10.y, zf, 0.0))
+		Vector4(b11.z if front_use_z else b11.x, b11.y, zf, 0.0),
+		Vector4(b01.z if front_use_z else b01.x, b01.y, zf, 0.0),
+		Vector4(b00.z if front_use_z else b00.x, b00.y, zf, 0.0),
+		Vector4(b10.z if front_use_z else b10.x, b10.y, zf, 0.0), wetness)
 	# Top cap (+Y)
 	_v2_push_quad(b, b01, b11, f11, f01, Vector3.UP, tint, uv2,
 		Vector4(b01.x, b01.z, zf, 0.0), Vector4(b11.x, b11.z, zf, 0.0),
-		Vector4(f11.x, f11.z, zf, 0.0), Vector4(f01.x, f01.z, zf, 0.0))
+		Vector4(f11.x, f11.z, zf, 0.0), Vector4(f01.x, f01.z, zf, 0.0), wetness)
+	# Bottom soffit (-Y) so overhanging cornices, corbels & voussoirs stay solid from below
+	if emit_bottom:
+		_v2_push_quad(b, f00, f10, b10, b00, Vector3.DOWN, tint.darkened(0.08), uv2,
+			Vector4(f00.x, f00.z, zf, 0.0), Vector4(f10.x, f10.z, zf, 0.0),
+			Vector4(b10.x, b10.z, zf, 0.0), Vector4(b00.x, b00.z, zf, 0.0), wetness)
 	# Left end (-dir_x)
 	_v2_push_quad(b, b01, f01, f00, b00, -dir_x, tint, uv2,
-		Vector4(b01.z, b01.y, zf, 0.0), Vector4(f01.z, f01.y, zf, 0.0),
-		Vector4(f00.z, f00.y, zf, 0.0), Vector4(b00.z, b00.y, zf, 0.0))
+		Vector4(b01.z if side_use_z else b01.x, b01.y, zf, 0.0),
+		Vector4(f01.z if side_use_z else f01.x, f01.y, zf, 0.0),
+		Vector4(f00.z if side_use_z else f00.x, f00.y, zf, 0.0),
+		Vector4(b00.z if side_use_z else b00.x, b00.y, zf, 0.0), wetness)
 	# Right end (+dir_x)
 	_v2_push_quad(b, f11, b11, b10, f10, dir_x, tint, uv2,
-		Vector4(f11.z, f11.y, zf, 0.0), Vector4(b11.z, b11.y, zf, 0.0),
-		Vector4(b10.z, b10.y, zf, 0.0), Vector4(f10.z, f10.y, zf, 0.0))
+		Vector4(f11.z if side_use_z else f11.x, f11.y, zf, 0.0),
+		Vector4(b11.z if side_use_z else b11.x, b11.y, zf, 0.0),
+		Vector4(b10.z if side_use_z else b10.x, b10.y, zf, 0.0),
+		Vector4(f10.z if side_use_z else f10.x, f10.y, zf, 0.0), wetness)
 
 
 # ============================================================================
@@ -2950,7 +3736,8 @@ static func _v2_push_vert(
 	n: Vector3,
 	col: Color,
 	uv2: Vector2,
-	c2: Vector4
+	c2: Vector4,
+	wetness: float = 0.0
 ) -> int:
 	var vi: int = b.pos.size()
 	b.pos.append(p)
@@ -2959,7 +3746,7 @@ static func _v2_push_vert(
 	b.uv.append(Vector2(2.0, 0.25))
 	b.uv2.append(uv2)
 	b.c0.append(0.0)
-	b.c0.append(0.0)
+	b.c0.append(clampf(wetness, 0.0, 1.0))
 	b.c0.append(0.0)
 	b.c0.append(1.0)
 	b.c1.append(0.0)
@@ -2977,32 +3764,47 @@ static func _v2_push_tri(
 	b: V2MeshBuilder,
 	p0: Vector3, p1: Vector3, p2: Vector3,
 	n: Vector3, col: Color, uv2: Vector2,
-	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4
+	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4,
+	wetness: float = 0.0
 ) -> void:
-	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0)
-	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1)
-	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2)
-	b.idx.append(i0)
-	b.idx.append(i1)
-	b.idx.append(i2)
+	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0, wetness)
+	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1, wetness)
+	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2, wetness)
+	if ((p1 - p0).cross(p2 - p0)).dot(n) > 0.0:
+		b.idx.append(i0)
+		b.idx.append(i2)
+		b.idx.append(i1)
+	else:
+		b.idx.append(i0)
+		b.idx.append(i1)
+		b.idx.append(i2)
 
 
 static func _v2_push_quad(
 	b: V2MeshBuilder,
 	p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3,
 	n: Vector3, col: Color, uv2: Vector2,
-	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4, c2_3: Vector4
+	c2_0: Vector4, c2_1: Vector4, c2_2: Vector4, c2_3: Vector4,
+	wetness: float = 0.0
 ) -> void:
-	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0)
-	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1)
-	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2)
-	var i3: int = _v2_push_vert(b, p3, n, col, uv2, c2_3)
-	b.idx.append(i0)
-	b.idx.append(i1)
-	b.idx.append(i2)
-	b.idx.append(i0)
-	b.idx.append(i2)
-	b.idx.append(i3)
+	var i0: int = _v2_push_vert(b, p0, n, col, uv2, c2_0, wetness)
+	var i1: int = _v2_push_vert(b, p1, n, col, uv2, c2_1, wetness)
+	var i2: int = _v2_push_vert(b, p2, n, col, uv2, c2_2, wetness)
+	var i3: int = _v2_push_vert(b, p3, n, col, uv2, c2_3, wetness)
+	if ((p1 - p0).cross(p2 - p0)).dot(n) > 0.0:
+		b.idx.append(i0)
+		b.idx.append(i2)
+		b.idx.append(i1)
+		b.idx.append(i0)
+		b.idx.append(i3)
+		b.idx.append(i2)
+	else:
+		b.idx.append(i0)
+		b.idx.append(i1)
+		b.idx.append(i2)
+		b.idx.append(i0)
+		b.idx.append(i2)
+		b.idx.append(i3)
 
 
 static func _append_relief_buffer(dst: V2MeshBuilder, src: StreetReliefBuilder.V2ReliefBuffer) -> void:

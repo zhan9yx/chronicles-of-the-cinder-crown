@@ -2103,6 +2103,7 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 
 	var niche_margin: float = 0.26
 	var frame_h: float = maxf(eff_spring_y - (eff_sill_y + sill_h) - 0.20, 0.40)
+	var st_iron: SurfaceTool = ctx["st_iron"] as SurfaceTool
 	if frame_h >= 0.45:
 		for sgn: float in [-1.0, 1.0]:
 			var pil_u: float = sgn * (half_span - niche_margin)
@@ -2116,12 +2117,55 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 				0.72,
 				ctx
 			)
+		# Recessed blind-arch backwall iron vent grille + molded stone architrave bar (flush at -recess_d!)
+		var bay_idx_i: int = int(bay.get("bay_index", 0))
+		if frame_h >= 1.20 and span_w >= 2.20:
+			var g_h: float = minf(frame_h * 0.46, 1.35)
+			var g_w: float = minf(span_w * 0.34, 0.92)
+			var g_y: float = eff_sill_y + sill_h + frame_h * 0.54
+			if (bay_idx_i % 2) == 0:
+				var g_ctr: Vector3 = origin3 + Vector3(0.0, g_y, 0.0) - out3 * (recess_d - 0.025)
+				_append_ashlar_box(
+					st_iron,
+					Transform3D(box_basis, g_ctr),
+					Vector3(0.05, g_h, g_w),
+					Color(0.14, 0.15, 0.17, 1.0),
+					Vector2(10.0, 1.0),
+					0.68,
+					ctx
+				)
+				for bar_i: int in range(3):
+					var bu: float = lerpf(-g_w * 0.32, g_w * 0.32, float(bar_i) / 2.0)
+					var bar_ctr: Vector3 = origin3 + tang3 * bu + Vector3(0.0, g_y, 0.0) - out3 * (recess_d - 0.045)
+					_append_ashlar_box(
+						st_iron,
+						Transform3D(box_basis, bar_ctr),
+						Vector3(0.04, g_h, 0.05),
+						Color(0.22, 0.23, 0.26, 1.0),
+						Vector2(10.0, 1.0),
+						0.78,
+						ctx
+					)
+			else:
+				var med_ctr: Vector3 = origin3 + Vector3(0.0, g_y, 0.0) - out3 * (recess_d - 0.03)
+				_append_ashlar_box(
+					st_trim,
+					Transform3D(box_basis, med_ctr),
+					Vector3(0.05, 0.24, minf(span_w - 0.90, 2.2)),
+					trim_col.darkened(0.10),
+					Vector2(9.0, 0.50),
+					0.74,
+					ctx
+				)
 
 
 static func _build_buttressed_solid_bay(bay: Dictionary, ctx: Dictionary) -> void:
+	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
 	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var trim_col: Color = pal["trim"] as Color
+	var recess_col: Color = pal["recess_back"] as Color
+	var zone_mat_id: float = float(ctx["zone_mat_id"])
 	var mid2: Vector2 = bay["center_xz"] as Vector2
 	var tang2: Vector2 = bay["tangent_xz"] as Vector2
 	var out2: Vector2 = bay["outward_normal_xz"] as Vector2
@@ -2143,10 +2187,19 @@ static func _build_buttressed_solid_bay(bay: Dictionary, ctx: Dictionary) -> voi
 	var out3 := Vector3(out2.x, 0.0, out2.y)
 	var box_basis: Basis = _right_handed_basis(tang3)
 
-	# Rusticated ashlar decorative quoined relief frame on abutment shoulder (never a blank slab!)
+	# Rusticated ashlar quoined relief frame + dark recessed shadow box + proud keystone on abutment shoulder
 	var frame_w: float = maxf(span_w - 0.65, 0.60)
 	var panel_h: float = maxf(h - 0.90, 0.50)
 	var mid_y: float = lo_y + h * 0.5
+	_append_ashlar_box(
+		st_ashlar,
+		Transform3D(box_basis, Vector3(mid2.x, mid_y, mid2.y) + out3 * 0.03),
+		Vector3(0.06, maxf(panel_h - 0.22, 0.30), maxf(frame_w - 0.24, 0.36)),
+		recess_col,
+		Vector2(zone_mat_id, 0.0),
+		0.76,
+		ctx
+	)
 	for sgn: float in [-1.0, 1.0]:
 		var p_ctr: Vector3 = Vector3(mid2.x, mid_y, mid2.y) + tang3 * (sgn * frame_w * 0.5) + out3 * 0.08
 		_append_ashlar_box(
@@ -2169,6 +2222,16 @@ static func _build_buttressed_solid_bay(bay: Dictionary, ctx: Dictionary) -> voi
 			0.98,
 			ctx
 		)
+	# Proud central keystone & projecting sill drip-ledge
+	_append_ashlar_box(
+		st_trim,
+		Transform3D(box_basis, Vector3(mid2.x, mid_y + panel_h * 0.5 + 0.04, mid2.y) + out3 * 0.14),
+		Vector3(0.24, 0.34, clampf(frame_w * 0.22, 0.24, 0.44)),
+		trim_col.lightened(0.06),
+		Vector2(9.0, 0.50),
+		1.0,
+		ctx
+	)
 
 
 static func _build_pilasters(pilasters: Array, ctx: Dictionary) -> int:
@@ -2274,6 +2337,19 @@ static func _build_pilasters(pilasters: Array, ctx: Dictionary) -> int:
 				1.0,
 				ctx
 			)
+		# Forged-iron wall lantern bracket sconce on alternating tall pilasters (strictly clear of openings)
+		var st_iron: SurfaceTool = ctx["st_iron"] as SurfaceTool
+		if (count % 2) == 1 and total_h >= 4.2 and max_hw_clear >= 0.45:
+			var sc_y: float = clampf(base_y + total_h * 0.44, base_y + 2.2, top_y - 1.3)
+			var iron_c := Color(0.18, 0.19, 0.22, 1.0)
+			var bp_ctr: Vector3 = Vector3(p2.x, sc_y, p2.y) + out3 * (proj_m + 0.06)
+			_append_ashlar_box(st_iron, Transform3D(box_basis, bp_ctr), Vector3(0.08, 0.48, 0.20), iron_c, Vector2(10.0, 1.0), 0.92, ctx)
+			var arm_ctr: Vector3 = Vector3(p2.x, sc_y + 0.14, p2.y) + out3 * (proj_m + 0.28)
+			_append_ashlar_box(st_iron, Transform3D(box_basis, arm_ctr), Vector3(0.42, 0.09, 0.09), iron_c, Vector2(10.0, 1.0), 0.92, ctx)
+			var cap_s_ctr: Vector3 = Vector3(p2.x, sc_y + 0.04, p2.y) + out3 * (proj_m + 0.42)
+			_append_ashlar_box(st_iron, Transform3D(box_basis, cap_s_ctr), Vector3(0.28, 0.10, 0.28), iron_c, Vector2(10.0, 1.0), 0.92, ctx)
+			var lan_ctr: Vector3 = Vector3(p2.x, sc_y - 0.14, p2.y) + out3 * (proj_m + 0.42)
+			_append_ashlar_box(st_trim, Transform3D(box_basis, lan_ctr), Vector3(0.20, 0.26, 0.20), Color(0.96, 0.78, 0.42, 1.0), Vector2(9.0, 0.50), 1.0, ctx)
 		count += 1
 	return count
 

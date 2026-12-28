@@ -2841,29 +2841,52 @@ static func _build_v6_waterfront_connectors(
 		_st_push_box_v6(st, Vector3(cx, deck_y - h_q + 0.55, cz), Vector3(w_x + 0.45, 1.10, d_z + 0.45), dark_col)
 		_st_push_box_v6(st, Vector3(cx, deck_y + 0.09, cz), Vector3(w_x + 0.24, 0.18, d_z + 0.24), trim_col)
 		total_tris += 36
-		# Rhythmic seawall buttresses & dry weep scuppers spaced <= 5.2m along all perimeter faces!
+		# Rhythmic seawall buttresses, blind relief niches, corbel brackets & dry weep scuppers spaced <= 5.2m!
 		var nx_b: int = maxi(1, int(ceil(w_x / 5.2)))
 		var nz_b: int = maxi(1, int(ceil(d_z / 5.2)))
-		max_unart_run_m = maxf(max_unart_run_m, maxf(w_x / float(nx_b), d_z / float(nz_b)))
+		var bay_x: float = w_x / float(nx_b)
+		var bay_z: float = d_z / float(nz_b)
+		var recess_col := quay_col.darkened(0.28)
+		var moss_col := Color(0.26, 0.38, 0.22, 1.0)
+		max_unart_run_m = maxf(max_unart_run_m, maxf(bay_x, bay_z))
 		for ix: int in range(nx_b + 1):
 			var bx: float = float(aabb2[0]) + w_x * (float(ix) / float(nx_b))
 			for sz_face: float in [float(aabb2[1]), float(aabb2[3])]:
 				var sgn_z: float = -1.0 if sz_face == float(aabb2[1]) else 1.0
-				_st_push_box_v6(st, Vector3(bx, deck_y - h_q * 0.5, sz_face + sgn_z * 0.36), Vector3(0.72, h_q, 0.72), dark_col)
-				total_tris += 12
+				# Stepped buttress footing + pilaster shaft + coping capital
+				_st_push_box_v6(st, Vector3(bx, deck_y - h_q + 0.65, sz_face + sgn_z * 0.44), Vector3(0.88, 1.30, 0.88), dark_col)
+				_st_push_box_v6(st, Vector3(bx, deck_y - h_q * 0.5, sz_face + sgn_z * 0.34), Vector3(0.72, h_q, 0.68), dark_col.lightened(0.05))
+				_st_push_box_v6(st, Vector3(bx, deck_y - 0.14, sz_face + sgn_z * 0.40), Vector3(0.84, 0.26, 0.80), trim_col)
+				total_tris += 36
 				buttress_count += 1
 				if ix < nx_b:
-					var wx_mid: float = bx + (w_x / float(nx_b)) * 0.5
-					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 1.35, sz_face + sgn_z * 0.12), Vector3(0.28, 0.24, 0.24), drain_col)
-					total_tris += 12
+					var wx_mid: float = bx + bay_x * 0.5
+					var niche_w: float = maxf(bay_x - 1.35, 0.85)
+					# Recessed blind arch shadow box + projecting stone lintel/keystone + dry weep scupper + runoff stain
+					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 1.75, sz_face + sgn_z * 0.04), Vector3(niche_w, 1.65, 0.08), recess_col)
+					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 0.86, sz_face + sgn_z * 0.14), Vector3(niche_w + 0.36, 0.22, 0.28), trim_col)
+					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 0.82, sz_face + sgn_z * 0.19), Vector3(0.36, 0.30, 0.34), trim_col.lightened(0.06))
+					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 2.66, sz_face + sgn_z * 0.12), Vector3(0.32, 0.24, 0.24), drain_col)
+					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 3.22, sz_face + sgn_z * 0.06), Vector3(0.38, 0.90, 0.10), dark_col.darkened(0.12))
+					total_tris += 60
+					if (ix % 2) == 0:
+						_st_push_box_v6(st, Vector3(wx_mid + niche_w * 0.28, deck_y - 0.36, sz_face + sgn_z * 0.16), Vector3(0.55, 0.38, 0.24), moss_col)
+						total_tris += 12
 					weep_hole_count += 1
 		for iz: int in range(1, nz_b):
 			var bz: float = float(aabb2[1]) + d_z * (float(iz) / float(nz_b))
 			for sx_face: float in [float(aabb2[0]), float(aabb2[2])]:
 				var sgn_x: float = -1.0 if sx_face == float(aabb2[0]) else 1.0
-				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.36, deck_y - h_q * 0.5, bz), Vector3(0.72, h_q, 0.72), dark_col)
-				total_tris += 12
+				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.44, deck_y - h_q + 0.65, bz), Vector3(0.88, 1.30, 0.88), dark_col)
+				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.34, deck_y - h_q * 0.5, bz), Vector3(0.68, h_q, 0.72), dark_col.lightened(0.05))
+				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.40, deck_y - 0.14, bz), Vector3(0.80, 0.26, 0.84), trim_col)
+				total_tris += 36
 				buttress_count += 1
+				var bz_mid: float = bz - bay_z * 0.5
+				var niche_wz: float = maxf(bay_z - 1.35, 0.85)
+				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.04, deck_y - 1.75, bz_mid), Vector3(0.08, 1.65, niche_wz), recess_col)
+				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.14, deck_y - 0.86, bz_mid), Vector3(0.28, 0.22, niche_wz + 0.36), trim_col)
+				total_tris += 24
 		kit_sockets.append({
 			"role": "harbor_seawall_buttress",
 			"catalog_id": SeedPlinthBuilder.resolve_v5_kit_catalog_id("harbor_seawall_buttress"),
@@ -2905,6 +2928,24 @@ static func _build_v6_waterfront_connectors(
 		var p_span: float = maxf(w_x, d_z)
 		var p_bays: int = maxi(1, int(ceil(p_span / 5.2)))
 		max_unart_run_m = maxf(max_unart_run_m, p_span / float(p_bays))
+		# Articulated pier buttresses along exposed sides so stone piers never read as bare blocks
+		var pier_along_x: bool = w_x >= d_z
+		for pbi: int in range(p_bays + 1):
+			var pf: float = float(pbi) / float(p_bays)
+			if pier_along_x:
+				var pbx: float = float(aabb2[0]) + w_x * pf
+				for pz_s: float in [float(aabb2[1]), float(aabb2[3])]:
+					var psgn: float = -1.0 if pz_s == float(aabb2[1]) else 1.0
+					_st_push_box_v6(st, Vector3(pbx, deck_y - 1.5, pz_s + psgn * 0.26), Vector3(0.56, 3.0, 0.52), dark_col)
+					_st_push_box_v6(st, Vector3(pbx, deck_y - 0.10, pz_s + psgn * 0.30), Vector3(0.68, 0.20, 0.60), trim_col)
+					total_tris += 24
+			else:
+				var pbz: float = float(aabb2[1]) + d_z * pf
+				for px_s: float in [float(aabb2[0]), float(aabb2[2])]:
+					var psgn: float = -1.0 if px_s == float(aabb2[0]) else 1.0
+					_st_push_box_v6(st, Vector3(px_s + psgn * 0.26, deck_y - 1.5, pbz), Vector3(0.52, 3.0, 0.56), dark_col)
+					_st_push_box_v6(st, Vector3(px_s + psgn * 0.30, deck_y - 0.10, pbz), Vector3(0.60, 0.20, 0.68), trim_col)
+					total_tris += 24
 		buttress_count += p_bays + 1
 		pier_count += 1
 
@@ -2925,6 +2966,21 @@ static func _build_v6_waterfront_connectors(
 		var yaw: float = atan2(p1.z - p0.z, p1.x - p0.x)
 		_st_push_oriented_box_v6(st, Vector3(mid.x, deck_y - 0.625, mid.z), Vector3(span, 1.25, bw), -yaw, bridge_col)
 		total_tris += 12
+		# Articulated bridge stone parapets, molded fascia & rhythmic coping pilasters (soffit_y untouched!)
+		var br_right := Vector3(-sin(yaw), 0.0, cos(yaw))
+		var br_fwd := Vector3(cos(yaw), 0.0, sin(yaw))
+		for bsgn: float in [-1.0, 1.0]:
+			var p_off: Vector3 = br_right * (bsgn * (bw * 0.5 - 0.22))
+			_st_push_oriented_box_v6(st, Vector3(mid.x + p_off.x, deck_y + 0.45, mid.z + p_off.z), Vector3(span, 0.90, 0.42), -yaw, trim_col.darkened(0.06))
+			_st_push_oriented_box_v6(st, Vector3(mid.x + p_off.x, deck_y + 0.96, mid.z + p_off.z), Vector3(span + 0.10, 0.16, 0.54), -yaw, trim_col.lightened(0.04))
+			_st_push_oriented_box_v6(st, Vector3(mid.x + p_off.x, deck_y - 0.16, mid.z + p_off.z), Vector3(span + 0.08, 0.26, 0.56), -yaw, trim_col)
+			total_tris += 36
+			var post_n: int = clampi(int(round(span / 4.8)), 2, 12)
+			for ppi: int in range(post_n + 1):
+				var pf_u: float = (float(ppi) / float(post_n) - 0.5) * (span - 0.6)
+				var post_p: Vector3 = Vector3(mid.x, deck_y + 0.54, mid.z) + br_fwd * pf_u + p_off
+				_st_push_oriented_box_v6(st, post_p, Vector3(0.58, 1.12, 0.62), -yaw, trim_col.lightened(0.05))
+				total_tris += 12
 		var dir2 := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
 		var clr: Dictionary = {
 			"kind": "under_bridge_passage",

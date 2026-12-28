@@ -1175,20 +1175,57 @@ static func build_retaining_wall_run(
 					for bi: int in range(bay_n):
 						var bm: Vector2 = a.lerp(b, (float(bi) + 0.5) / float(bay_n)) + out_n * (outer_face_offset + 0.02)
 						var nh: float = clampf(th_cur * 0.64, 0.85, 2.20)
+						var nw: float = maxf(bay_len - 0.95, 0.80)
+						var ny0: float = t_lo + 0.35
+						# Deeply framed shadow-box blind arch niche + stepped voxel voussoirs + proud keystone
 						append_oriented_box(
 							st_stone,
-							Transform3D(seg_basis, Vector3(bm.x, t_lo + 0.35 + nh * 0.5, bm.y)),
-							Vector3(0.08, nh, maxf(bay_len - 0.95, 0.80)),
+							Transform3D(seg_basis, Vector3(bm.x, ny0 + nh * 0.5, bm.y)),
+							Vector3(0.08, nh, nw),
 							recess_col,
 							Vector2(zone_mat_id, 0.0)
 						)
+						# Left/right jamb cheeks + beveled sill ledge
+						for jsgn: float in [-1.0, 1.0]:
+							var j_xy: Vector2 = bm + dir2 * (jsgn * (nw * 0.5 + 0.09)) + out_n * 0.05
+							append_oriented_box(
+								st_trim,
+								Transform3D(seg_basis, Vector3(j_xy.x, ny0 + nh * 0.5, j_xy.y)),
+								Vector3(0.18, nh + 0.14, 0.18),
+								trim_stone_col.darkened(0.04),
+								Vector2(9.0, 0.50)
+							)
 						append_oriented_box(
 							st_trim,
-							Transform3D(seg_basis, Vector3(bm.x + out_n.x * 0.06, t_lo + 0.35 + nh + 0.10, bm.y + out_n.y * 0.06)),
+							Transform3D(seg_basis, Vector3(bm.x + out_n.x * 0.08, ny0 - 0.07, bm.y + out_n.y * 0.08)),
+							Vector3(0.24, 0.14, nw + 0.38),
+							trim_stone_col,
+							Vector2(9.0, 0.50)
+						)
+						# Stepped voxel arch lintel + proud central keystone
+						append_oriented_box(
+							st_trim,
+							Transform3D(seg_basis, Vector3(bm.x + out_n.x * 0.06, ny0 + nh + 0.09, bm.y + out_n.y * 0.06)),
 							Vector3(0.22, 0.18, maxf(bay_len - 0.65, 1.0)),
 							trim_stone_col,
 							Vector2(9.0, 0.50)
 						)
+						append_oriented_box(
+							st_trim,
+							Transform3D(seg_basis, Vector3(bm.x + out_n.x * 0.10, ny0 + nh + 0.14, bm.y + out_n.y * 0.10)),
+							Vector3(0.28, 0.28, clampf(nw * 0.22, 0.24, 0.42)),
+							trim_stone_col.lightened(0.06),
+							Vector2(9.0, 0.50)
+						)
+						# Alternating forged-iron vent grille inset inside shadow box
+						if (bi % 2) == 0 and nh >= 1.15 and nw >= 1.0:
+							append_oriented_box(
+								st_iron,
+								Transform3D(seg_basis, Vector3(bm.x + out_n.x * 0.045, ny0 + nh * 0.54, bm.y + out_n.y * 0.045)),
+								Vector3(0.05, minf(nh * 0.44, 0.72), minf(nw * 0.42, 0.56)),
+								Color(0.14, 0.15, 0.17, 1.0),
+								Vector2(10.0, 1.0)
+							)
 						niche_count += 1
 						bay_count += 1
 
@@ -1234,6 +1271,26 @@ static func build_retaining_wall_run(
 						moss_col,
 						Vector2(7.0, 0.0)
 					)
+					# Cascading stepped voxel moss-ivy tufts draping cleanly over the outer planter kerb
+					var moss_n: int = clampi(int(floor(seg_len / 3.4)), 1, 8)
+					for mi_t: int in range(moss_n):
+						var mu: float = (float(mi_t) + 0.5) / float(moss_n)
+						var m_xy: Vector2 = a.lerp(b, mu) + out_n * (shelf_outer + 0.02)
+						var m_drop: float = 0.42 + float(mi_t % 3) * 0.20
+						append_oriented_box(
+							st_earth,
+							Transform3D(seg_basis, Vector3(m_xy.x, t_hi + 0.32, m_xy.y)),
+							Vector3(0.36, 0.24, 0.68),
+							moss_col.lightened(0.04),
+							Vector2(7.0, 0.0)
+						)
+						append_oriented_box(
+							st_earth,
+							Transform3D(seg_basis, Vector3(m_xy.x + out_n.x * 0.05, t_hi + 0.26 - m_drop * 0.5, m_xy.y + out_n.y * 0.05)),
+							Vector3(0.18, m_drop, 0.36),
+							moss_col.darkened(0.06),
+							Vector2(7.0, 0.0)
+						)
 					planter_count += 1
 					nav_surfaces.append({
 						"id": "%s_terrace_bench_%02d_t%d" % [run_id, i, ti],
@@ -1330,7 +1387,8 @@ static func build_retaining_wall_run(
 					)
 				buttress_count += 1
 
-			# Recessed masonry relief niches on wall bays >= 2.2m tall
+			# Recessed blind-arch masonry relief niches with stepped voussoirs, keystones, sills,
+			# iron vent grilles & wall lantern sconce brackets on wall bays >= 2.2m tall
 			if wall_h >= 2.2 and seg_len >= 1.5:
 				var arcade_h: float = minf(main_h * 0.72, 2.8)
 				var arcade_lo: float = main_lo + 0.22
@@ -1339,6 +1397,33 @@ static func build_retaining_wall_run(
 					var bpos2: Vector2 = a.lerp(b, t_bay)
 					var face_off: Vector2 = out_n * (thickness_m * 0.5 + 0.07)
 					var hood_xy: Vector2 = bpos2 + face_off
+					var nw_s: float = maxf(bay_len * 0.62, 0.72)
+					var nh_s: float = arcade_h * 0.80
+					var rec_xy: Vector2 = bpos2 + out_n * (thickness_m * 0.5 + 0.02)
+					# Dark shadow-box recess + beveled sill + jamb cheeks + stepped hood + proud keystone
+					append_oriented_box(
+						st_stone,
+						Transform3D(seg_basis, Vector3(rec_xy.x, arcade_lo + nh_s * 0.5, rec_xy.y)),
+						Vector3(0.07, nh_s, nw_s),
+						recess_col,
+						Vector2(zone_mat_id, 0.0)
+					)
+					append_oriented_box(
+						st_trim,
+						Transform3D(seg_basis, Vector3(hood_xy.x, arcade_lo - 0.06, hood_xy.y)),
+						Vector3(0.24, 0.14, bay_len * 0.80),
+						trim_stone_col,
+						Vector2(9.0, 0.50)
+					)
+					for jsgn_s: float in [-1.0, 1.0]:
+						var jpos2: Vector2 = bpos2 + dir2 * (jsgn_s * (nw_s * 0.5 + 0.09)) + out_n * (thickness_m * 0.5 + 0.06)
+						append_oriented_box(
+							st_trim,
+							Transform3D(seg_basis, Vector3(jpos2.x, arcade_lo + nh_s * 0.5, jpos2.y)),
+							Vector3(0.18, nh_s + 0.12, 0.18),
+							trim_stone_col.darkened(0.04),
+							Vector2(9.0, 0.50)
+						)
 					append_oriented_box(
 						st_trim,
 						Transform3D(seg_basis, Vector3(hood_xy.x, arcade_lo + arcade_h + 0.10, hood_xy.y)),
@@ -1346,27 +1431,46 @@ static func build_retaining_wall_run(
 						trim_stone_col,
 						Vector2(9.0, 0.50)
 					)
-					var rec_xy: Vector2 = bpos2 + out_n * (thickness_m * 0.5 + 0.015)
 					append_oriented_box(
-						st_stone,
-						Transform3D(seg_basis, Vector3(rec_xy.x, arcade_lo + arcade_h * 0.45, rec_xy.y)),
-						Vector3(0.06, arcade_h * 0.80, bay_len * 0.62),
-						recess_col,
-						Vector2(zone_mat_id, 0.0)
+						st_trim,
+						Transform3D(seg_basis, Vector3(hood_xy.x + out_n.x * 0.04, arcade_lo + arcade_h + 0.14, hood_xy.y + out_n.y * 0.04)),
+						Vector3(0.30, 0.30, clampf(nw_s * 0.22, 0.22, 0.40)),
+						trim_stone_col.lightened(0.06),
+						Vector2(9.0, 0.50)
 					)
+					if (bi % 2) == 0 and nh_s >= 1.0:
+						append_oriented_box(
+							st_iron,
+							Transform3D(seg_basis, Vector3(rec_xy.x + out_n.x * 0.04, arcade_lo + nh_s * 0.52, rec_xy.y + out_n.y * 0.04)),
+							Vector3(0.05, minf(nh_s * 0.45, 0.72), minf(nw_s * 0.42, 0.56)),
+							Color(0.14, 0.15, 0.17, 1.0),
+							Vector2(10.0, 1.0)
+						)
 					niche_count += 1
 					bay_count += 1
 			else:
 				bay_count += bay_n
 
-			# Projecting beveled stone cornice coping ledge at body_top
+			# Projecting beveled stone cornice coping ledge + rhythmic corbel dentil brackets at body_top
 			append_oriented_box(
 				st_trim,
 				Transform3D(seg_basis, Vector3(mid2.x, body_top + 0.07, mid2.y)),
-				Vector3(thickness_m + 0.22, 0.16, overlap_len + 0.04),
+				Vector3(thickness_m + 0.26, 0.18, overlap_len + 0.04),
 				trim_stone_col,
 				Vector2(9.0, 0.50)
 			)
+			if wall_h >= 2.2 and seg_len >= 1.6:
+				var dent_n: int = clampi(int(round(seg_len / 1.25)), 2, 16)
+				for d_i: int in range(dent_n):
+					var dt: float = (float(d_i) + 0.5) / float(dent_n)
+					var d_xy: Vector2 = a.lerp(b, dt) + out_n * (thickness_m * 0.5 + 0.08)
+					append_oriented_box(
+						st_trim,
+						Transform3D(seg_basis, Vector3(d_xy.x, body_top - 0.10, d_xy.y)),
+						Vector3(0.20, 0.18, 0.22),
+						trim_stone_col.darkened(0.06),
+						Vector2(9.0, 0.50)
+					)
 
 			# Segment collider strictly matching wall footprint (never blocking nearby underpasses!)
 			var col_h: float = maxf(top_mid - base_mid, 0.50)
@@ -2092,23 +2196,47 @@ static func _build_plinth_perimeter_walls(
 								zone_mat_id
 							)
 							stats["pilaster_count"] = int(stats["pilaster_count"]) + 1
-						# Recessed dark stone relieving panel framed under stringcourse on wide tall bays
+						# Framed recessed blind-arch relieving panel with sill, jambs & proud keystone on wide tall bays
 						if sub_len >= 2.2:
 							var rec_h: float = clampf(seg_exposed_h * 0.45, 1.1, 2.4)
 							var rec_y: float = maxf(eff_base_y + 0.65, cap_lo - rec_h - 0.35)
-							var rec_mid2: Vector2 = (sp0 + sp1) * 0.5 + out_n * 0.015
+							var rec_w: float = maxf(sub_len - 0.95, 0.85)
+							var rec_mid2: Vector2 = (sp0 + sp1) * 0.5 + out_n * 0.02
 							append_oriented_box(
 								st_stone,
 								Transform3D(seg_basis, Vector3(rec_mid2.x, rec_y + rec_h * 0.5, rec_mid2.y)),
-								Vector3(0.06, rec_h, maxf(sub_len - 0.95, 0.85)),
-								base_stone_col.darkened(0.24),
+								Vector3(0.07, rec_h, rec_w),
+								base_stone_col.darkened(0.26),
 								Vector2(zone_mat_id, 0.0)
+							)
+							for rj_sgn: float in [-1.0, 1.0]:
+								var rj_xy: Vector2 = rec_mid2 + dir2 * (rj_sgn * (rec_w * 0.5 + 0.08)) + out_n * 0.04
+								append_oriented_box(
+									st_trim,
+									Transform3D(seg_basis, Vector3(rj_xy.x, rec_y + rec_h * 0.5, rj_xy.y)),
+									Vector3(0.16, rec_h + 0.12, 0.16),
+									trim_col.darkened(0.04),
+									Vector2(9.0, 0.50)
+								)
+							append_oriented_box(
+								st_trim,
+								Transform3D(seg_basis, Vector3(rec_mid2.x + out_n.x * 0.05, rec_y - 0.06, rec_mid2.y + out_n.y * 0.05)),
+								Vector3(0.20, 0.14, maxf(sub_len - 0.70, 1.05)),
+								trim_col,
+								Vector2(9.0, 0.50)
 							)
 							append_oriented_box(
 								st_trim,
 								Transform3D(seg_basis, Vector3(rec_mid2.x + out_n.x * 0.05, rec_y + rec_h + 0.10, rec_mid2.y + out_n.y * 0.05)),
 								Vector3(0.18, 0.20, maxf(sub_len - 0.70, 1.05)),
 								trim_col,
+								Vector2(9.0, 0.50)
+							)
+							append_oriented_box(
+								st_trim,
+								Transform3D(seg_basis, Vector3(rec_mid2.x + out_n.x * 0.09, rec_y + rec_h + 0.14, rec_mid2.y + out_n.y * 0.09)),
+								Vector3(0.24, 0.28, clampf(rec_w * 0.22, 0.22, 0.38)),
+								trim_col.lightened(0.06),
 								Vector2(9.0, 0.50)
 							)
 
@@ -3152,20 +3280,36 @@ static func _append_weep_hole(
 	var bbasis: Basis = basis_from_dir_xz(out_n)
 	for sgn: float in [-1.0, 1.0]:
 		var face_pt: Vector2 = wall_ctr_xz + out_n * (sgn * (wall_thick_m * 0.5 + 0.04))
-		# Projecting stone drip-lip sill & recessed dark drain scupper
+		# Projecting stone drip-lip sill, framed side cheeks, recessed iron weep grate,
+		# and dry vertical masonry drainage channel / weathered stain strip below!
 		append_oriented_box(
 			st_trim,
 			Transform3D(bbasis, Vector3(face_pt.x, invert_y - 0.04, face_pt.y)),
-			Vector3(diam_m + 0.16, 0.08, 0.18),
+			Vector3(diam_m + 0.18, 0.09, 0.20),
 			trim_col.darkened(0.08),
+			Vector2(9.0, 0.50)
+		)
+		append_oriented_box(
+			st_trim,
+			Transform3D(bbasis, Vector3(face_pt.x, invert_y + diam_m + 0.04, face_pt.y)),
+			Vector3(diam_m + 0.16, 0.08, 0.14),
+			trim_col.darkened(0.04),
 			Vector2(9.0, 0.50)
 		)
 		append_oriented_box(
 			st_iron,
 			Transform3D(bbasis, Vector3(face_pt.x, invert_y + diam_m * 0.45, face_pt.y)),
-			Vector3(diam_m, diam_m * 0.90, 0.10),
+			Vector3(diam_m, diam_m * 0.90, 0.12),
 			Color(0.07, 0.08, 0.09, 1.0),
 			Vector2(10.0, 1.0)
+		)
+		# Vertical recessed damp-weathering runoff channel below drip lip (zero static water!)
+		append_oriented_box(
+			st_trim,
+			Transform3D(bbasis, Vector3(face_pt.x - out_n.x * (sgn * 0.015), invert_y - 0.34, face_pt.y - out_n.y * (sgn * 0.015))),
+			Vector3(diam_m + 0.08, 0.52, 0.05),
+			trim_col.darkened(0.28),
+			Vector2(9.0, 0.50)
 		)
 
 
