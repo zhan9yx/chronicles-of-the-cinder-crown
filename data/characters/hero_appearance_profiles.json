@@ -6,91 +6,21 @@
   "packIndexPath": "src/content/packs/fauna/hero_avatar_exemplars/index.js",
   "targetRigVersion": "avatar20_face5_v2",
   "targetVoxelSizeMeters": 0.01,
-  "description": "Honest classification of the 4 entries in pack_hero_avatar_exemplars (src/content/packs/fauna/hero_avatar_exemplars/index.js lines 16-19): 1 sculpted head reference exemplar plus 3 stature body reference exemplars (0.88 petite, 1.00 standard, 1.14 stout/tall). They are reference calibration rigs, NOT 4 full interchangeable hero characters.",
+  "description": "Honest classification of the 3 entries in pack_hero_avatar_exemplars (src/content/packs/fauna/hero_avatar_exemplars/index.js): 3 stature body reference exemplars (0.88 petite, 1.00 standard, 1.14 stout/tall). They are reference calibration rigs, NOT 3 full interchangeable hero characters.",
   "classificationSummary": {
-    "totalEntries": 4,
-    "headReferenceCount": 1,
+    "totalEntries": 3,
+    "headReferenceCount": 0,
     "bodyReferenceCount": 3,
     "fullSwappableHeroCount": 0,
     "statureScaleTiers": [0.88, 1.0, 1.14],
-    "honestClassificationNote": "pack_hero_avatar_exemplars contains 1 sculpted head calibration exemplar (hero_head_standard) and 3 stature body reference exemplars (hero_body_petite_088, hero_body_standard_100, hero_body_stout_114). None of the 4 entries is a standalone full interchangeable v2 hero character."
+    "honestClassificationNote": "pack_hero_avatar_exemplars contains 3 stature body reference exemplars (hero_body_petite_088, hero_body_standard_100, hero_body_stout_114). None of the 3 entries is a standalone full interchangeable v2 hero character."
   },
   "exemplarOrder": [
-    "hero_head_standard",
     "hero_body_petite_088",
     "hero_body_standard_100",
     "hero_body_stout_114"
   ],
   "exemplars": {
-    "hero_head_standard": {
-      "exemplarId": "hero_head_standard",
-      "packId": "pack_hero_avatar_exemplars",
-      "modulePath": "src/content/packs/fauna/hero_avatar_exemplars/hero_head_standard.js",
-      "name": "英雄标准精雕头模",
-      "nameEn": "Hero Standard Sculpted Head",
-      "exemplarRole": "head_reference",
-      "isFullSwappableHero": false,
-      "isHeadOnlyExemplar": true,
-      "isBodyReferenceExemplar": false,
-      "voxelSizeMeters": 0.018,
-      "bodyArchetype": "Standard",
-      "statureScaleTier": null,
-      "girthScale": null,
-      "boundsHeightMeters": 0.486,
-      "mappedBuildId": "standard",
-      "mappedArchetype": "standard",
-      "mappedBodyProfilePreset": null,
-      "mappedFacePresetId": "heartland_oval_03",
-      "rigBoneConvention": "underscore_legacy_facial_only",
-      "boneCount": 7,
-      "declaredBones": [
-        "neck",
-        "head",
-        "eyelid_L",
-        "eyelid_R",
-        "brow_L",
-        "brow_R",
-        "jaw"
-      ],
-      "declaredSockets": [],
-      "compatibleAssemblerSockets": [
-        "head.crown",
-        "head.face"
-      ],
-      "compatibleExtensionAnchors": [
-        "head.scalp",
-        "head.beard",
-        "head.ear.L",
-        "head.ear.R",
-        "face.cheek.L",
-        "face.cheek.R"
-      ],
-      "facialExpressions": [
-        "neutral",
-        "smile",
-        "angry",
-        "surprised",
-        "sleep"
-      ],
-      "hasPerBoneGarment": false,
-      "embeddedGarmentId": null,
-      "characterAssemblerCompatibility": {
-        "mode": "reference_head_calibration_only",
-        "directlyMountableAsFullHero": false,
-        "directlyMountableAsModularHead": false,
-        "projectsToCharacterAssembler": false,
-        "mapsToModule": "src/avatar/HeadModule.js",
-        "targetScaleMeters": 0.01,
-        "gaps": [
-          "head_only_bust_no_body_rig",
-          "voxel_scale_0018_vs_0010",
-          "underscore_bone_names_vs_dot_camelCase",
-          "only_5_expressions_vs_17",
-          "no_detached_hair_brow_beard_components",
-          "no_runtime_sockets_exported"
-        ]
-      }
-    },
     "hero_body_petite_088": {
       "exemplarId": "hero_body_petite_088",
       "packId": "pack_hero_avatar_exemplars",

@@ -13357,9 +13357,9 @@
       "godot/tests/headless_m3_wardrobe_7slot.gd",
       "tests/m3-wardrobe-motion.test.js"
     ],
-    "totalEntries": 3092,
-    "reviewedTags": 3092,
-    "creatures": 408,
+    "totalEntries": 3074,
+    "reviewedTags": 3074,
+    "creatures": 391,
     "garments": 287,
     "worldCoverageCheck": "scripts/engineering/check-world-coverage.mjs",
     "worldCoverageStages": [

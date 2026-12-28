@@ -238,7 +238,7 @@ test('bakeCatalogBundle gracefully skips missing fp_first_person_arms_hands and 
 
     // 2. Once fp_first_person_arms_hands.js lands in hero_avatar_exemplars/: auto-detected and baked!
     const realHeadUrl = pathToFileURL(
-      path.join(REPO_ROOT, 'src', 'content', 'packs', 'fauna', 'hero_avatar_exemplars', 'hero_head_standard.js')
+      path.join(REPO_ROOT, 'src', 'content', 'packs', 'fauna', 'hero_avatar_exemplars', 'hero_body_petite_088.js')
     ).href;
     const standalonePath = path.join(mockHeroDir, 'fp_first_person_arms_hands.js');
     fs.writeFileSync(

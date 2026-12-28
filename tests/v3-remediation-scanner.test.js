@@ -117,7 +117,7 @@ test('all 7 categories, visual controls, live expansion/megacity/hero packs and 
   for (const [packId, expectedCount] of [
     ['pack_fauna_creature_families_expansion', 40],
     ['pack_megacity_pilot_kit', 20],
-    ['pack_hero_avatar_exemplars', 4],
+    ['pack_hero_avatar_exemplars', 3],
   ]) {
     const packRows = result.rows.filter((r) => r.packId === packId);
     assert.equal(packRows.length, expectedCount, `${packId} scanned row count`);

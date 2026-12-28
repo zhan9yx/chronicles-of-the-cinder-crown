@@ -348,15 +348,15 @@ test('data/characters/race_appearance_profiles.json cleanly maps all 17 playable
 
 test('hero_appearance_profiles.json & inspectHeroExemplars() honestly distinguish 1 head + 3 bodies with 0 fake hero claims', () => {
   assert.equal(heroAppearanceProfilesData.schemaVersion, 2);
-  assert.equal(HERO_EXEMPLAR_IDS.length, 4);
+  assert.equal(HERO_EXEMPLAR_IDS.length, 3);
 
   const report = inspectHeroExemplars();
   assert.equal(report.packId, 'pack_hero_avatar_exemplars');
-  assert.equal(report.totalExemplars, 4);
-  assert.equal(report.headReferenceCount, 1);
+  assert.equal(report.totalExemplars, 3);
+  assert.equal(report.headReferenceCount, 0);
   assert.equal(report.bodyReferenceCount, 3);
-  assert.equal(report.fullSwappableHeroCount, 0, 'Must NEVER mislabel the 4 exemplars as full swappable heroes');
-  assert.deepEqual([...report.headReferenceIds], ['hero_head_standard']);
+  assert.equal(report.fullSwappableHeroCount, 0, 'Must NEVER mislabel the 3 exemplars as full swappable heroes');
+  assert.deepEqual([...report.headReferenceIds], []);
   assert.deepEqual([...report.bodyReferenceIds], [
     'hero_body_petite_088',
     'hero_body_standard_100',
@@ -367,7 +367,6 @@ test('hero_appearance_profiles.json & inspectHeroExemplars() honestly distinguis
 
   // Exact roles & disk existence
   const expectedRoles = {
-    hero_head_standard: 'head_reference',
     hero_body_petite_088: 'body_reference_petite',
     hero_body_standard_100: 'body_reference_standard',
     hero_body_stout_114: 'body_reference_tall',
@@ -392,11 +391,10 @@ test('hero_appearance_profiles.json & inspectHeroExemplars() honestly distinguis
     }
   }
 
-  // Projecting head_reference as a full playable body must fail honestly
+  // Projecting retired/unknown head exemplar fails cleanly
   const headProj = projectHeroExemplarToRecipe('hero_head_standard');
   assert.equal(headProj.ok, false);
-  assert.equal(headProj.code, 'HEAD_ONLY_EXEMPLAR');
-  assert.equal(headProj.isFullSwappableHero, false);
+  assert.equal(headProj.code, 'UNKNOWN_HERO_EXEMPLAR');
 
   // Projecting all 3 body references produces valid HumanoidBodyCage scales (0.88 / 1.00 / 1.14)
   for (const [id, expectedScale] of [
@@ -592,7 +590,7 @@ test('emitModularityGapInventory() produces exact deterministic non-empty 16-rac
   assert.equal(projectedOnly.filteredGapCount, 11);
 
   // Hero exemplar gaps included
-  assert.equal(invA.heroExemplarGaps.length, 4);
+  assert.equal(invA.heroExemplarGaps.length, 3);
   assert.equal(invA.heroExemplarGaps.every((h) => h.isFullSwappableHero === false && h.gaps.length > 0), true);
 });
 
@@ -702,8 +700,8 @@ test('races_classes & hero_avatar_exemplars packs expose pure-data appearancePro
   const heroPack = heroPackMod.pack;
   assert.equal(heroPack.packId, 'pack_hero_avatar_exemplars');
   assert.equal(heroPack.lazyLoadable, true);
-  assert.equal(heroPack.entries.length, 4);
-  assert.equal(heroPackMod.HERO_EXEMPLAR_CLASSIFICATION.headReferenceCount, 1);
+  assert.equal(heroPack.entries.length, 3);
+  assert.equal(heroPackMod.HERO_EXEMPLAR_CLASSIFICATION.headReferenceCount, 0);
   assert.equal(heroPackMod.HERO_EXEMPLAR_CLASSIFICATION.bodyReferenceCount, 3);
   assert.equal(heroPackMod.HERO_EXEMPLAR_CLASSIFICATION.fullSwappableHeroCount, 0);
 
@@ -722,6 +720,6 @@ test('races_classes & hero_avatar_exemplars packs expose pure-data appearancePro
     if (entry.exemplarRole === 'head_reference') headCount += 1;
     if (entry.modularityStatus.isBodyReferenceExemplar) bodyCount += 1;
   }
-  assert.equal(headCount, 1);
+  assert.equal(headCount, 0);
   assert.equal(bodyCount, 3);
 });

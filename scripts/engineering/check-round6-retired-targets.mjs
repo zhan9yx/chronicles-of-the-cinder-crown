@@ -103,9 +103,9 @@ for (const id of ['c11_wda_hum_winter_thick_scarf', 'c6_rc_scarf_chunky_wool', '
   'c9_sig_shawl_moondew_velvet', 'c4_cw_garment_oilcloth_gear_pocket_coat', 'c7_wzone_fish_tungoil_slicker']) {
   garments.push(await audit(id, garment, { mode: 'wearable' }));
 }
-for (const id of ['hero_head_standard', 'hero_body_petite_088', 'hero_body_standard_100', 'hero_body_stout_114']) {
+for (const id of ['hero_body_petite_088', 'hero_body_standard_100', 'hero_body_stout_114']) {
   calibrators.push(await audit(id, (entry, handle) => {
-    const target = humanoids.standards[id === 'hero_head_standard' ? 'humanoid.head' : 'humanoid.body'];
+    const target = humanoids.standards['humanoid.body'];
     const { voxelSizeMeters } = handle.stats;
     return { category: entry.category, voxelSizeMeters, maxVoxelSizeMeters: target.maxVoxelSizeMeters,
       errors: voxelSizeMeters > 0 && voxelSizeMeters <= target.maxVoxelSizeMeters ? [] : [{

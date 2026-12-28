@@ -1,13 +1,12 @@
 /**
  * @file src/content/packs/fauna/hero_avatar_exemplars/index.js
  * Sculpted Hero Avatar Exemplars Pack (`pack_hero_avatar_exemplars`).
- * Pure zero-Three.js lazy aggregation wrapper exposing the 4 Turn-24 sculpted
- * 0.018 m micro-voxel calibration reference exemplars:
- *   - 1 sculpted head reference (`hero_head_standard`)
- *   - 3 stature body references (`hero_body_petite_088` 0.88 bare,
- *     `hero_body_standard_100` 1.00 with per-bone tunic, and
- *     `hero_body_stout_114` 1.14 with per-bone vanguard armor)
- * These are anatomical calibration exemplars, NOT 4 full swappable heroes.
+ * Pure zero-Three.js lazy aggregation wrapper exposing the 3 Turn-24 sculpted
+ * 0.018 m micro-voxel stature body calibration reference exemplars:
+ *   - `hero_body_petite_088` 0.88 bare,
+ *   - `hero_body_standard_100` 1.00 with per-bone tunic, and
+ *   - `hero_body_stout_114` 1.14 with per-bone vanguard armor
+ * These are anatomical calibration exemplars, NOT 3 full swappable heroes.
  */
 
 import heroAppearanceProfilesData from '../../../../../data/characters/hero_appearance_profiles.json' with { type: 'json' };
@@ -18,7 +17,6 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import * as _headStandardMod from './hero_head_standard.js';
 import * as _bodyPetiteMod from './hero_body_petite_088.js';
 import * as _bodyStandardMod from './hero_body_standard_100.js';
 import * as _bodyStoutMod from './hero_body_stout_114.js';
@@ -60,15 +58,6 @@ export const HERO_EXEMPLAR_CLASSIFICATION = deepFreeze(heroAppearanceProfilesDat
 export const HERO_APPEARANCE_PROFILES = deepFreeze(heroAppearanceProfilesData.exemplars);
 
 const STATIC_EXEMPLAR_META = Object.freeze({
-  hero_head_standard: Object.freeze({
-    bounds: Object.freeze({
-      min: Object.freeze({ x: -0.216, y: 0, z: -0.216 }),
-      max: Object.freeze({ x: 0.216, y: 0.504, z: 0.216 }),
-    }),
-    declaredPrimitives: 8,
-    declaredVertices: 2400,
-    availableActions: Object.freeze(['idle', 'sleep']),
-  }),
   hero_body_petite_088: Object.freeze({
     bounds: Object.freeze({
       min: Object.freeze({ x: -0.189, y: 0, z: -0.117 }),
@@ -307,7 +296,6 @@ function normalizeHeroExemplarEntry(mod) {
 }
 
 const RAW_MODULES = Object.freeze([
-  _headStandardMod,
   _bodyPetiteMod,
   _bodyStandardMod,
   _bodyStoutMod,

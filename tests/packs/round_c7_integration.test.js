@@ -28,7 +28,7 @@ import { ResourceScope } from '../../src/core/ResourceScope.js';
 import { WorldContentRegistry } from '../../src/registry/PolymorphicBaseClasses.js';
 import { createPackRegistry } from '../../src/content/packs/PackRegistry.js';
 import { createPackLoader } from '../../src/content/packs/PackLoader.js';
-import { resolveRaceFacialExpression } from '../../src/content/packs/races_classes/race_facial_expressions/index.js';
+import { resolveRaceFacialExpression } from '../../src/avatar/raceFacialExpressionData.js';
 import {
   LEGACY_WARDROBE_ZONE_INDEX,
   resolveGarmentRigidSoftZones,
@@ -36,7 +36,6 @@ import {
 import { resolveDeepwellStrataForFloor } from '../../src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/index.js';
 
 const EXPECTED_C7_PACK_COUNTS = Object.freeze({
-  pack_c7_race_facial_expressions: 17,
   pack_c7_route_c_soft_cloth_parts: 32,
   pack_c7_legacy_wardrobe_zone_meta: 24,
   pack_c7_water_cascade_weather_recipes: 24,
@@ -58,7 +57,7 @@ test('Round C7 full factory milestone: 60 packs / 1,333 assets load with 0 ID co
   assert.ok(allManifestEntries.length >= 60, 'Manifest must register at least 60 lazy-loadable packs after Round C7');
 
   const c7ManifestEntries = allManifestEntries.filter((e) => e.packId.startsWith('pack_c7_'));
-  assert.equal(c7ManifestEntries.length, 10, 'Round C7 must register 10 brand-new pack_c7_* packs');
+  assert.equal(c7ManifestEntries.length, 9, 'Round C7 must register 9 active pack_c7_* catalog packs (face-mask bust pack retired)');
 
   const seenEntryIds = new Set();
   const seenRecipeIds = new Set();
@@ -121,7 +120,7 @@ test('Round C7 full factory milestone: 60 packs / 1,333 assets load with 0 ID co
     }
   }
 
-  assert.equal(c7Entries, 333, 'Round C7 must contribute 333 new micro-voxel & world-pool assets');
+  assert.equal(c7Entries, 316, 'Round C7 must contribute 316 active micro-voxel & world-pool assets (17 disembodied face-mask busts retired)');
   assert.ok(totalEntries >= 1333, 'Cumulative asset factory must have at least 1,333 total assets');
   assert.equal(coveredBaseClasses.size, POLYMORPHIC_BASE_CLASSES.length);
 

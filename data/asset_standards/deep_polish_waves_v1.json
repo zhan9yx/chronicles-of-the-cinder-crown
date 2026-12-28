@@ -4,7 +4,7 @@
  "policy": "2026-12-24 existing-asset micro-batch deep polish: creature and garment volume expansion paused",
  "generator": "scripts/cloud/generate-deep-polish-waves.mjs",
  "inputs": {
-  "fullCatalogRegistrySha256": "3515a98c405efcb451924e8dc2dc574a4d4a030dfed6d837d1a1e3006e2dc4cc",
+  "fullCatalogRegistrySha256": "dc1583f9fcfe0125976526b9b4a08d8090034fcb57ccd85ace422a32d977ec4c",
   "wardrobeIndexSchema": 1,
   "wardrobeRuntimeSchema": 1,
   "clothVerdictSchema": "cloth_motion_verdicts_v1"
@@ -23,9 +23,9 @@
   "relay": "QA and Builder chain the next wave from this whiteboard without pausing to ask the user"
  },
  "creatures": {
-  "total": 408,
+  "total": 391,
   "categories": {
-   "creature": 214,
+   "creature": 197,
    "fauna": 117,
    "pet": 77
   },
@@ -34,8 +34,8 @@
    "ungulate_core": 22,
    "ungulate_livestock": 30,
    "pachyderm_heavy": 11,
-   "humanoid_fey": 25,
-   "humanoid_other": 59,
+   "humanoid_fey": 20,
+   "humanoid_other": 47,
    "canine": 22,
    "feline": 14,
    "avian": 50,
@@ -48,7 +48,6 @@
   "qualityFloor": [
    "cfam_goblin_camp_scavenger",
    "cfam_goblin_elite_hierarchy",
-   "c7_face_woodland_giant",
    "c2_rc_race_frostspine_goliath"
   ],
   "waves": [
@@ -256,7 +255,7 @@
       "id": "c4_wildlife_donkey",
       "category": "fauna",
       "packId": "pack_fauna_creature_families_wildlife",
-      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_donkey.js",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/fam_donkey.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "ungulate_core",
       "clade": "ungulate",
@@ -502,7 +501,7 @@
       "id": "c4_wildlife_goat",
       "category": "fauna",
       "packId": "pack_fauna_creature_families_wildlife",
-      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_goat.js",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/fam_goat.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "ungulate_livestock",
       "clade": "ungulate",
@@ -546,7 +545,7 @@
       "id": "c8_rnch_gentle_plow_draft_ox",
       "category": "fauna",
       "packId": "pack_c8_ranch_livestock_pets_and_coops",
-      "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_plow_draft_ox.js",
+      "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/ranchLivestockCatalog.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "ungulate_livestock",
       "clade": "ungulate",
@@ -557,7 +556,7 @@
       "id": "c4_wildlife_cattle",
       "category": "fauna",
       "packId": "pack_fauna_creature_families_wildlife",
-      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_cattle.js",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/fam_cattle.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "ungulate_livestock",
       "clade": "ungulate",
@@ -617,15 +616,15 @@
      "head/face/eyes, limb craft and hands; benchmark against goblin and giant quality floor"
     ],
     "priorityGroups": {
-     "humanoid_fey": 24
+     "humanoid_fey": 20
     },
-    "itemCount": 24,
+    "itemCount": 20,
     "items": [
      {
       "id": "c2_rc_race_astral_high_elf",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_astral_high_elf.js",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/elven_ears_parts.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_fey",
       "clade": "humanoid",
@@ -647,29 +646,7 @@
       "id": "c2_rc_race_wood_elf",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_wood_elf.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_fey",
-      "clade": "humanoid",
-      "matchedToken": "elf",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_elf",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_fey",
-      "clade": "humanoid",
-      "matchedToken": "elf",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_half_elf",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/elven_ears_parts.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_fey",
       "clade": "humanoid",
@@ -680,18 +657,7 @@
       "id": "c2_rc_race_underdark_drow",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_underdark_drow.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_fey",
-      "clade": "humanoid",
-      "matchedToken": "drow",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_drow",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/underdark_drow_parts.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_fey",
       "clade": "humanoid",
@@ -812,18 +778,7 @@
       "id": "c2_rc_race_cinder_tiefling",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/modular_parts/tiefling_parts.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_fey",
-      "clade": "humanoid",
-      "matchedToken": "tiefling",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_tiefling",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "sourceFile": "src/content/packs/races_classes/standalone/race_cinder_tiefling.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_fey",
       "clade": "humanoid",
@@ -891,26 +846,13 @@
     "waveId": "CREATURE-DEEP-QA-W04",
     "theme": "Humanoid part 2: goblins, orcs, giants, undead, beastfolk, constructs, apes",
     "focus": [
-     "head/face/eyes, limb craft and hands; benchmark against goblin and giant quality floor",
      "keep goblin/giant quality floor; anatomy, face, limb flexion, no rigid tilt"
     ],
     "priorityGroups": {
-     "humanoid_fey": 1,
-     "humanoid_other": 23
+     "humanoid_other": 24
     },
     "itemCount": 24,
     "items": [
-     {
-      "id": "c7_face_lampborn",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_fey",
-      "clade": "humanoid",
-      "matchedToken": "lampborn",
-      "worldRole": "humanoid"
-     },
      {
       "id": "cfam_goblin_camp_scavenger",
       "category": "creature",
@@ -934,17 +876,6 @@
       "worldRole": "humanoid"
      },
      {
-      "id": "c7_face_woodland_giant",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "giant",
-      "worldRole": "humanoid"
-     },
-     {
       "id": "c2_rc_race_frostspine_goliath",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
@@ -959,18 +890,7 @@
       "id": "c2_rc_race_ironthorn_half_orc",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_ironthorn_half_orc.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "orc",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_half_orc",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/half_orc_parts.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_other",
       "clade": "humanoid",
@@ -1058,7 +978,7 @@
       "id": "c2_rc_race_copperanvil_shield_dwarf",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_copperanvil_shield_dwarf.js",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/dwarven_braid_parts.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_other",
       "clade": "humanoid",
@@ -1069,62 +989,18 @@
       "id": "c2_rc_race_deepforge_gold_dwarf",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_deepforge_gold_dwarf.js",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/dwarven_braid_parts.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_other",
       "clade": "humanoid",
       "matchedToken": "dwarf",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_dwarf",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "dwarf",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_duergar",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "duergar",
       "worldRole": "humanoid"
      },
      {
       "id": "c2_rc_race_clockwork_rock_gnome",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_clockwork_rock_gnome.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "gnome",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_gnome",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "gnome",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_saltcave_gnome",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/gnome_clockwork_parts.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "humanoid_other",
       "clade": "humanoid",
@@ -1143,17 +1019,6 @@
       "worldRole": "humanoid"
      },
      {
-      "id": "c7_face_halfling",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "halfling",
-      "worldRole": "humanoid"
-     },
-     {
       "id": "c2_rc_race_morningstar_human",
       "category": "creature",
       "packId": "pack_c2_races_classes_builds",
@@ -1163,6 +1028,94 @@
       "clade": "humanoid",
       "matchedToken": "human",
       "worldRole": "humanoid"
+     },
+     {
+      "id": "c2_rc_race_steppe_nomad_human",
+      "category": "creature",
+      "packId": "pack_c2_races_classes_builds",
+      "sourceFile": "src/content/packs/races_classes/standalone/race_steppe_nomad_human.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "human",
+      "worldRole": "humanoid"
+     },
+     {
+      "id": "c11_mhb_mon_chillcrest_white_ape",
+      "category": "creature",
+      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastSpecs.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "ape",
+      "worldRole": "monster"
+     },
+     {
+      "id": "c2_mon_boss_sunken_belfry_bronze_colossus",
+      "category": "creature",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "sourceFile": "src/content/packs/monsters/b6_p2_boss_sunken_belfry_bronze_colossus.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "colossus",
+      "worldRole": "boss"
+     },
+     {
+      "id": "c2_mon_colonial_living_plate_armor",
+      "category": "creature",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "sourceFile": "src/content/packs/monsters/b6_p2_colonial_living_plate_armor.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "armor",
+      "worldRole": "monster"
+     },
+     {
+      "id": "c2_mon_golden_belfry_gargoyle_sentry",
+      "category": "creature",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "sourceFile": "src/content/packs/monsters/b6_p2_golden_belfry_gargoyle_sentry.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "gargoyle",
+      "worldRole": "monster"
+     },
+     {
+      "id": "c2_rc_race_ancient_dragonborn",
+      "category": "creature",
+      "packId": "pack_c2_races_classes_builds",
+      "sourceFile": "src/content/packs/races_classes/modular_parts/dragonborn_parts.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "dragonborn",
+      "worldRole": "humanoid"
+     },
+     {
+      "id": "c3_cw_mon_ruin_clockwork_survey_automaton",
+      "category": "creature",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "sourceFile": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3f_ruin_clockwork_survey_automaton.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "automaton",
+      "worldRole": "monster"
+     },
+     {
+      "id": "c4_ca_mon_steam_slag_furnace_golem",
+      "category": "creature",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "sourceFile": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3f_steam_slag_furnace_golem.js",
+      "sourceResolution": "literal_id",
+      "priorityGroup": "humanoid_other",
+      "clade": "humanoid",
+      "matchedToken": "golem",
+      "worldRole": "monster"
      }
     ]
    },
@@ -1249,7 +1202,7 @@
       "id": "c4_wildlife_pig",
       "category": "fauna",
       "packId": "pack_fauna_creature_families_wildlife",
-      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_pig.js",
+      "sourceFile": "src/content/packs/fauna/creature_families_wildlife/fam_pig.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "ungulate_livestock",
       "clade": "ungulate",
@@ -1345,118 +1298,6 @@
       "worldRole": "wildlife"
      },
      {
-      "id": "c2_rc_race_steppe_nomad_human",
-      "category": "creature",
-      "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/standalone/race_steppe_nomad_human.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "human",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_human",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "human",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c11_mhb_mon_chillcrest_white_ape",
-      "category": "creature",
-      "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
-      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "ape",
-      "worldRole": "monster"
-     },
-     {
-      "id": "c2_mon_boss_sunken_belfry_bronze_colossus",
-      "category": "creature",
-      "packId": "pack_c2_monsters_isekai_ecology",
-      "sourceFile": "src/content/packs/monsters/b6_p2_boss_sunken_belfry_bronze_colossus.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "colossus",
-      "worldRole": "boss"
-     },
-     {
-      "id": "c2_mon_colonial_living_plate_armor",
-      "category": "creature",
-      "packId": "pack_c2_monsters_isekai_ecology",
-      "sourceFile": "src/content/packs/monsters/b6_p2_treasure_chest_hermit_mimic.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "armor",
-      "worldRole": "monster"
-     },
-     {
-      "id": "c2_mon_golden_belfry_gargoyle_sentry",
-      "category": "creature",
-      "packId": "pack_c2_monsters_isekai_ecology",
-      "sourceFile": "src/content/packs/monsters/b6_p2_golden_belfry_gargoyle_sentry.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "gargoyle",
-      "worldRole": "monster"
-     },
-     {
-      "id": "c2_rc_race_ancient_dragonborn",
-      "category": "creature",
-      "packId": "pack_c2_races_classes_builds",
-      "sourceFile": "src/content/packs/races_classes/modular_parts/dragonborn_parts.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "dragonborn",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c3_cw_mon_ruin_clockwork_survey_automaton",
-      "category": "creature",
-      "packId": "pack_c3_culture_clockwork_relic_expedition",
-      "sourceFile": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3f_ruin_clockwork_survey_automaton.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "automaton",
-      "worldRole": "monster"
-     },
-     {
-      "id": "c4_ca_mon_steam_slag_furnace_golem",
-      "category": "creature",
-      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
-      "sourceFile": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3f_steam_slag_furnace_golem.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "golem",
-      "worldRole": "monster"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W06",
-    "theme": "Humanoid part 2: goblins, orcs, giants, undead, beastfolk, constructs, apes",
-    "focus": [
-     "keep goblin/giant quality floor; anatomy, face, limb flexion, no rigid tilt"
-    ],
-    "priorityGroups": {
-     "humanoid_other": 24
-    },
-    "itemCount": 24,
-    "items": [
-     {
       "id": "c4_it_mon_rimehide_crag_wendigo_brute",
       "category": "creature",
       "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
@@ -1488,50 +1329,6 @@
       "clade": "humanoid",
       "matchedToken": "ape",
       "worldRole": "monster"
-     },
-     {
-      "id": "c7_face_catfolk",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "catfolk",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_clifferry_folk",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "folk",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_dragonborn",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "dragonborn",
-      "worldRole": "humanoid"
-     },
-     {
-      "id": "c7_face_ridgeborn",
-      "category": "creature",
-      "packId": "pack_c7_race_facial_expressions",
-      "sourceFile": "src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js",
-      "sourceResolution": "literal_id",
-      "priorityGroup": "humanoid_other",
-      "clade": "humanoid",
-      "matchedToken": "ridgeborn",
-      "worldRole": "humanoid"
      },
      {
       "id": "c8_end_obsidian_magmaape",
@@ -1598,7 +1395,22 @@
       "clade": "humanoid",
       "matchedToken": "bandit",
       "worldRole": "humanoid"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W06",
+    "theme": "Humanoid part 2: goblins, orcs, giants, undead, beastfolk, constructs, apes",
+    "focus": [
+     "keep goblin/giant quality floor; anatomy, face, limb flexion, no rigid tilt",
+     "digitigrade paws, knee direction, trot/run gait, species-correct actions (no graze)"
+    ],
+    "priorityGroups": {
+     "humanoid_other": 14,
+     "canine": 10
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "cfam_boarfolk_base",
       "category": "creature",
@@ -1719,22 +1531,7 @@
       "clade": "humanoid",
       "matchedToken": "skeleton",
       "worldRole": "monster"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W07",
-    "theme": "Canines: wolves, hounds, dogs, foxes",
-    "focus": [
-     "keep goblin/giant quality floor; anatomy, face, limb flexion, no rigid tilt",
-     "digitigrade paws, knee direction, trot/run gait, species-correct actions (no graze)"
-    ],
-    "priorityGroups": {
-     "humanoid_other": 3,
-     "canine": 21
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "cfam_werewolf_base",
       "category": "creature",
@@ -1877,7 +1674,22 @@
       "clade": "canine",
       "matchedToken": "hound",
       "worldRole": "companion"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W07",
+    "theme": "Canines: wolves, hounds, dogs, foxes",
+    "focus": [
+     "digitigrade paws, knee direction, trot/run gait, species-correct actions (no graze)",
+     "paw pads, spine flex, prowl/pounce, species-correct actions (no graze)"
+    ],
+    "priorityGroups": {
+     "canine": 12,
+     "feline": 12
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c5_pet_pasture_sheepdog",
       "category": "pet",
@@ -1998,24 +1810,7 @@
       "clade": "canine",
       "matchedToken": "hound",
       "worldRole": "companion"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W08",
-    "theme": "Felines: cats, lions, leopards, panthers",
-    "focus": [
-     "digitigrade paws, knee direction, trot/run gait, species-correct actions (no graze)",
-     "paw pads, spine flex, prowl/pounce, species-correct actions (no graze)",
-     "intertarsal joint direction, wing fold, perch/preen, beak and eyes"
-    ],
-    "priorityGroups": {
-     "canine": 1,
-     "feline": 14,
-     "avian": 9
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "cfam_wolf_grey_pack",
       "category": "fauna",
@@ -2158,7 +1953,22 @@
       "clade": "feline",
       "matchedToken": "cat",
       "worldRole": "companion"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W08",
+    "theme": "Birds, raptors, poultry, griffins",
+    "focus": [
+     "paw pads, spine flex, prowl/pounce, species-correct actions (no graze)",
+     "intertarsal joint direction, wing fold, perch/preen, beak and eyes"
+    ],
+    "priorityGroups": {
+     "feline": 2,
+     "avian": 22
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "cfam_snow_leopard_base",
       "category": "creature",
@@ -2262,7 +2072,7 @@
       "id": "c10_amb_riverbend_white_goose",
       "category": "fauna",
       "packId": "pack_c10_ambient_wildlife_and_critters",
-      "sourceFile": "src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_riverbend_white_goose.js",
+      "sourceFile": "src/content/packs/fauna/ambient_wildlife_and_critters/ambientWildlifeSpecs.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "avian",
       "clade": "avian",
@@ -2279,25 +2089,12 @@
       "clade": "avian",
       "matchedToken": "egret",
       "worldRole": "wildlife"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W09",
-    "theme": "Birds, raptors, poultry, griffins",
-    "focus": [
-     "intertarsal joint direction, wing fold, perch/preen, beak and eyes"
-    ],
-    "priorityGroups": {
-     "avian": 24
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c10_amb_snowfield_ptarmigan",
       "category": "fauna",
       "packId": "pack_c10_ambient_wildlife_and_critters",
-      "sourceFile": "src/content/packs/fauna/ambient_wildlife_and_critters/ambientWildlifeSpecs.js",
+      "sourceFile": "src/content/packs/fauna/ambient_wildlife_and_critters/b6_p2_snowfield_ptarmigan.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "avian",
       "clade": "avian",
@@ -2435,7 +2232,20 @@
       "clade": "avian",
       "matchedToken": "songbird",
       "worldRole": "wildlife"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W09",
+    "theme": "Birds, raptors, poultry, griffins",
+    "focus": [
+     "intertarsal joint direction, wing fold, perch/preen, beak and eyes"
+    ],
+    "priorityGroups": {
+     "avian": 24
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c4_gh_pet_harbor_scarlet_macaw",
       "category": "pet",
@@ -2556,22 +2366,7 @@
       "clade": "avian",
       "matchedToken": "hippogriff",
       "worldRole": "mount"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W10",
-    "theme": "Birds, raptors, poultry, griffins",
-    "focus": [
-     "intertarsal joint direction, wing fold, perch/preen, beak and eyes",
-     "wing membranes, sprawled limbs, tail flow, jaw"
-    ],
-    "priorityGroups": {
-     "avian": 17,
-     "draconic_reptile": 7
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c6_mnt_strider_featherbeast",
       "category": "fauna",
@@ -2714,7 +2509,22 @@
       "clade": "avian",
       "matchedToken": "owl",
       "worldRole": "companion"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W10",
+    "theme": "Dragons, drakes, wyverns, lizards, serpents, turtles",
+    "focus": [
+     "intertarsal joint direction, wing fold, perch/preen, beak and eyes",
+     "wing membranes, sprawled limbs, tail flow, jaw"
+    ],
+    "priorityGroups": {
+     "avian": 4,
+     "draconic_reptile": 20
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c9_pet_redplume_swift_strider",
       "category": "pet",
@@ -2835,20 +2645,7 @@
       "clade": "draconic",
       "matchedToken": "drake",
       "worldRole": "monster"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W11",
-    "theme": "Dragons, drakes, wyverns, lizards, serpents, turtles",
-    "focus": [
-     "wing membranes, sprawled limbs, tail flow, jaw"
-    ],
-    "priorityGroups": {
-     "draconic_reptile": 24
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c11_mhb_mon_venomthorn_crest_lizard",
       "category": "creature",
@@ -2991,7 +2788,20 @@
       "clade": "reptile",
       "matchedToken": "boa",
       "worldRole": "monster"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W11",
+    "theme": "Dragons, drakes, wyverns, lizards, serpents, turtles",
+    "focus": [
+     "wing membranes, sprawled limbs, tail flow, jaw"
+    ],
+    "priorityGroups": {
+     "draconic_reptile": 24
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c6_mhe_venomcrest_salamander",
       "category": "creature",
@@ -3112,22 +2922,7 @@
       "clade": "draconic",
       "matchedToken": "seawyrm",
       "worldRole": "monster"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W12",
-    "theme": "Dragons, drakes, wyverns, lizards, serpents, turtles",
-    "focus": [
-     "wing membranes, sprawled limbs, tail flow, jaw",
-     "leg count and joint chains, no mammal actions"
-    ],
-    "priorityGroups": {
-     "draconic_reptile": 14,
-     "arthropod": 10
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c7_life_greenback_softshell_turtle",
       "category": "fauna",
@@ -3270,7 +3065,24 @@
       "clade": "reptile",
       "matchedToken": "turtle",
       "worldRole": "companion"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W12",
+    "theme": "Spiders, scorpions, mantises, beetles, insects",
+    "focus": [
+     "wing membranes, sprawled limbs, tail flow, jaw",
+     "leg count and joint chains, no mammal actions",
+     "fins and swim cycle, no land gaits for fish, amphibian hop"
+    ],
+    "priorityGroups": {
+     "draconic_reptile": 1,
+     "arthropod": 18,
+     "aquatic_amphibian": 5
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c9_pet_gloomcrystal_cavern_lizard",
       "category": "pet",
@@ -3391,22 +3203,7 @@
       "clade": "arthropod",
       "matchedToken": "scorpion",
       "worldRole": "monster"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W13",
-    "theme": "Fish, sharks, whales, rays, crabs, shrimp, frogs, toads",
-    "focus": [
-     "leg count and joint chains, no mammal actions",
-     "fins and swim cycle, no land gaits for fish, amphibian hop"
-    ],
-    "priorityGroups": {
-     "arthropod": 8,
-     "aquatic_amphibian": 16
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c7_apex_gloomfungus_scythebug",
       "category": "creature",
@@ -3549,7 +3346,20 @@
       "clade": "amphibian",
       "matchedToken": "olm",
       "worldRole": "monster"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W13",
+    "theme": "Fish, sharks, whales, rays, crabs, shrimp, frogs, toads",
+    "focus": [
+     "fins and swim cycle, no land gaits for fish, amphibian hop"
+    ],
+    "priorityGroups": {
+     "aquatic_amphibian": 24
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c11_mhb_mon_sawclaw_reef_giantcrab",
       "category": "creature",
@@ -3576,7 +3386,7 @@
       "id": "c11_mhb_mon_venomsac_bellow_toad",
       "category": "creature",
       "packId": "pack_c11_mh_ecosystem_mid_tier_beasts",
-      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/b6_p2_venomsac_bellow_toad.js",
+      "sourceFile": "src/content/packs/monsters/mh_ecosystem_mid_tier_beasts/midTierBeastSpecs.js",
       "sourceResolution": "literal_id",
       "priorityGroup": "aquatic_amphibian",
       "clade": "amphibian",
@@ -3670,20 +3480,7 @@
       "clade": "crustacean",
       "matchedToken": "crab",
       "worldRole": "wildlife"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W14",
-    "theme": "Fish, sharks, whales, rays, crabs, shrimp, frogs, toads",
-    "focus": [
-     "fins and swim cycle, no land gaits for fish, amphibian hop"
-    ],
-    "priorityGroups": {
-     "aquatic_amphibian": 24
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c6_mhe_abyss_lantern_shark",
       "category": "creature",
@@ -3826,7 +3623,22 @@
       "clade": "aquatic",
       "matchedToken": "flounder",
       "worldRole": "wildlife"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W14",
+    "theme": "Fish, sharks, whales, rays, crabs, shrimp, frogs, toads",
+    "focus": [
+     "fins and swim cycle, no land gaits for fish, amphibian hop",
+     "volume and silhouette, settle/rest, no limb actions"
+    ],
+    "priorityGroups": {
+     "aquatic_amphibian": 23,
+     "amorphous_spirit": 1
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c7_life_glow_coldwater_squid",
       "category": "fauna",
@@ -3947,22 +3759,7 @@
       "clade": "crustacean",
       "matchedToken": "shrimp",
       "worldRole": "wildlife"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W15",
-    "theme": "Fish, sharks, whales, rays, crabs, shrimp, frogs, toads",
-    "focus": [
-     "fins and swim cycle, no land gaits for fish, amphibian hop",
-     "volume and silhouette, settle/rest, no limb actions"
-    ],
-    "priorityGroups": {
-     "aquatic_amphibian": 12,
-     "amorphous_spirit": 12
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c7_life_silverbelly_sea_bass",
       "category": "fauna",
@@ -4105,7 +3902,22 @@
       "clade": "amorphous",
       "matchedToken": "gel",
       "worldRole": "monster"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W15",
+    "theme": "Slimes, elementals, ghosts, mimics, carnivorous plants",
+    "focus": [
+     "volume and silhouette, settle/rest, no limb actions",
+     "anatomy proportions, feet contact, species-correct actions"
+    ],
+    "priorityGroups": {
+     "amorphous_spirit": 12,
+     "remaining": 12
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c2_mon_treasure_chest_hermit_mimic",
       "category": "creature",
@@ -4226,22 +4038,7 @@
       "clade": "amorphous",
       "matchedToken": "plant",
       "worldRole": "monster"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W16",
-    "theme": "Remaining small mammals, mounts, companions and ambient beasts",
-    "focus": [
-     "volume and silhouette, settle/rest, no limb actions",
-     "anatomy proportions, feet contact, species-correct actions"
-    ],
-    "priorityGroups": {
-     "amorphous_spirit": 1,
-     "remaining": 23
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "cfam_slime_mire_gel",
       "category": "creature",
@@ -4384,7 +4181,20 @@
       "clade": "other",
       "matchedToken": null,
       "worldRole": "monster"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W16",
+    "theme": "Remaining small mammals, mounts, companions and ambient beasts",
+    "focus": [
+     "anatomy proportions, feet contact, species-correct actions"
+    ],
+    "priorityGroups": {
+     "remaining": 24
+    },
+    "itemCount": 24,
+    "items": [
      {
       "id": "c11_mhb_mon_twintail_gale_weasel",
       "category": "creature",
@@ -4505,20 +4315,7 @@
       "clade": "small_mammal",
       "matchedToken": "otter",
       "worldRole": "wildlife"
-     }
-    ]
-   },
-   {
-    "waveId": "CREATURE-DEEP-QA-W17",
-    "theme": "Remaining small mammals, mounts, companions and ambient beasts",
-    "focus": [
-     "anatomy proportions, feet contact, species-correct actions"
-    ],
-    "priorityGroups": {
-     "remaining": 24
-    },
-    "itemCount": 24,
-    "items": [
+     },
      {
       "id": "c5_pet_acorn_striped_chipmunk",
       "category": "pet",
@@ -4661,7 +4458,20 @@
       "clade": "small_mammal",
       "matchedToken": "hedgehog",
       "worldRole": "companion"
-     },
+     }
+    ]
+   },
+   {
+    "waveId": "CREATURE-DEEP-QA-W17",
+    "theme": "Remaining small mammals, mounts, companions and ambient beasts",
+    "focus": [
+     "anatomy proportions, feet contact, species-correct actions"
+    ],
+    "priorityGroups": {
+     "remaining": 11
+    },
+    "itemCount": 11,
+    "items": [
      {
       "id": "c8_rnch_snow_white_longtail_ferret",
       "category": "pet",
@@ -9868,7 +9678,7 @@
   ]
  },
  "invariants": {
-  "creatureUnion": 408,
+  "creatureUnion": 391,
   "garmentUnion": 287,
   "duplicates": 0,
   "errors": []

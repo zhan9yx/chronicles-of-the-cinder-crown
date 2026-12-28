@@ -700,6 +700,15 @@ export class RouteCPackAdapter {
     }
 
     const promise = (async () => {
+      if (packId === ROUTE_C_C7_PACK_IDS.RACE_FACIAL_EXPRESSIONS && !this._packLoader) {
+        const { getRuntimeRaceFacialExpressionPack } = await import('../../avatar/raceFacialExpressionData.js');
+        if (this._disposed) {
+          throw new Error(`[RouteCPackAdapter] Adapter disposed while loading "${packId}"`);
+        }
+        const unwrapped = unwrapPackObject(getRuntimeRaceFacialExpressionPack(), packId);
+        this._packCache.set(packId, unwrapped);
+        return unwrapped;
+      }
       const loader = await this._ensurePackLoader();
       const loadedRecord = await loader.loadPack(packId);
       if (this._disposed) {

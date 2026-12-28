@@ -346,7 +346,7 @@ export function generateDeepPolishWaves({ outPath = DEFAULT_OUT, d2ManifestPath 
       categories: countBy(allCreatureItems, 'category'),
       waveCount: creatureWaves.length,
       priorityGroups: countBy(allCreatureItems, 'priorityGroup'),
-      qualityFloor: ['cfam_goblin_camp_scavenger', 'cfam_goblin_elite_hierarchy', 'c7_face_woodland_giant', 'c2_rc_race_frostspine_goliath'],
+      qualityFloor: ['cfam_goblin_camp_scavenger', 'cfam_goblin_elite_hierarchy', 'c2_rc_race_frostspine_goliath'],
       waves: creatureWaves,
     },
     garments: {

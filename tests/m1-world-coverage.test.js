@@ -37,16 +37,16 @@ test('5-stage full-catalog coverage sums exactly to 3,092 across all 11 routes',
   assert.equal(report.ok, true);
   assert.equal(report.complete, false);
   assert.deepEqual(report.errors, []);
-  assert.equal(report.entries.length, 3092);
-  assert.equal(report.stages.total, 3092);
-  assert.equal(report.stages.registered, 3092);
-  assert.equal(report.stages.reviewed, 3092);
-  assert.equal(report.stages.worldPoolPresent, 3092);
-  assert.equal(report.stages.consumptionContractReady, 3092);
-  // In an empty catalog dir: 90 landform_recipe + 149 non-physical + 4 calibration_only = 243
-  assert.equal(report.stages.compiled, 243);
-  assert.equal(report.stages.runtime_resolvable, 243);
-  assert.equal(report.stages.composed_or_consumed, 243);
+  assert.equal(report.entries.length, 3074);
+  assert.equal(report.stages.total, 3074);
+  assert.equal(report.stages.registered, 3074);
+  assert.equal(report.stages.reviewed, 3074);
+  assert.equal(report.stages.worldPoolPresent, 3074);
+  assert.equal(report.stages.consumptionContractReady, 3074);
+  // In an empty catalog dir: 90 landform_recipe + 132 non-physical + 3 calibration_only = 225
+  assert.equal(report.stages.compiled, 225);
+  assert.equal(report.stages.runtime_resolvable, 225);
+  assert.equal(report.stages.composed_or_consumed, 225);
 
   const expectedRoutes = {
     world_glb: 2849,
@@ -56,9 +56,8 @@ test('5-stage full-catalog coverage sums exactly to 3,092 across all 11 routes',
     weather_fx: 18,
     water_weather_fx: 24,
     story_data: 72,
-    avatar_expression: 17,
     wardrobe_ui: 4,
-    calibration_only: 4,
+    calibration_only: 3,
   };
   for (const route of Object.keys(report.byRoute)) {
     assert.ok(VALID_WORLD_BAKE_ROUTES.includes(route), `unexpected route ${route}`);
@@ -70,11 +69,11 @@ test('5-stage full-catalog coverage sums exactly to 3,092 across all 11 routes',
     assert.equal(report.byRoute[route].total, expectedTotal, `route ${route} total mismatch`);
     routeSum += report.byRoute[route].total;
   }
-  assert.equal(routeSum, 3092);
+  assert.equal(routeSum, 3074);
 
   const consumptionSum = Object.values(report.byConsumptionPath).reduce((acc, row) => acc + row.total, 0);
-  assert.equal(consumptionSum, 3092);
-  assert.equal(report.byConsumptionPath.calibration_exempt.total, 4);
+  assert.equal(consumptionSum, 3074);
+  assert.equal(report.byConsumptionPath.calibration_exempt.total, 3);
   assert.equal(report.byConsumptionPath.quality_blocked?.total ?? 0, 0);
   assert.equal(report.byConsumptionPath.armory_equip.total, 190);
   assert.equal(report.byConsumptionPath.wardrobe_runtime.total, 287);
@@ -87,7 +86,7 @@ test('5-stage full-catalog coverage sums exactly to 3,092 across all 11 routes',
 
   // Human summary has no spaced middots or emoji
   const human = formatHumanCoverageSummary(report);
-  assert.ok(human.includes('3092 assets'));
+  assert.ok(human.includes('3074 assets'));
   assert.equal(human.includes(' \u00b7 '), false);
 });
 
@@ -188,9 +187,9 @@ test('incremental --missing --limit 2 bakes real GLBs to temp dir and updates 5-
   // 5-stage coverage reflects the 2 newly compiled + runtime_resolvable + composed_or_consumed assets
   const cov = buildWorldCoverageReport({ registry, catalogDir: outDir });
   assert.equal(cov.ok, true);
-  assert.equal(cov.stages.compiled, 245);
-  assert.equal(cov.stages.runtime_resolvable, 245);
-  assert.equal(cov.stages.composed_or_consumed, 245);
+  assert.equal(cov.stages.compiled, 227);
+  assert.equal(cov.stages.runtime_resolvable, 227);
+  assert.equal(cov.stages.composed_or_consumed, 227);
   assert.equal(cov.byRoute.world_glb.compiled, 2);
   const lantern = cov.entries.find(e => e.assetId === 'pi_item_lantern_small');
   assert.equal(lantern.stages.compiled, true);
@@ -210,7 +209,7 @@ test('broken-route and invalid-path negative tests fail cleanly even without --s
   const badRouteReport = buildWorldCoverageReport({ registry: badRouteRegistry, catalogDir: emptyDir });
   assert.equal(badRouteReport.ok, false);
   assert.ok(badRouteReport.errors.some(err => err.includes('invalid or unmapped route')));
-  assert.equal(badRouteReport.stages.registered, 3091);
+  assert.equal(badRouteReport.stages.registered, 3073);
 
   // CLI --out writes valid deterministic JSON and exits non-zero on broken route
   const badRegistryFile = path.join(emptyDir, 'bad_registry.json');

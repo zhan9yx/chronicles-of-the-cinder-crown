@@ -1,6 +1,6 @@
 /**
- * @file src/content/packs/races_classes/race_facial_expressions/raceFacialSpecs.js
- * Wave 7 Round C7 Agent 1 (`pack_c7_race_facial_expressions`):
+ * @file src/avatar/raceFacialExpressionData.js
+ * Pure-data runtime facial expression parameter library (non-catalog; disembodied showcase busts removed):
  * Anatomical & 8-State Emotional Facial Expression Profiles for All 17 Playable Races,
  * designed for direct consumption by W7-A `FacialExpressionLayer3D`.
  */
@@ -1491,3 +1491,90 @@ export const RACE_EYE_PROFILES = Object.freeze(
   Object.fromEntries(RACE_FACIAL_SPECS.map((s) => [s.id, s.eyeProfile]))
 );
 
+
+
+const RUNTIME_PACK_ID = 'pack_c7_race_facial_expressions';
+
+function normalizeLookupKey(raw) {
+  return String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/-/g, '_');
+}
+
+export const RUNTIME_RACE_FACIAL_ENTRIES = Object.freeze(
+  RACE_FACIAL_SPECS.map((spec) => {
+    const i18nKey = `pack.c7.races_classes.${spec.id}.name`;
+    const i18nLoreKey = `pack.c7.races_classes.${spec.id}.lore`;
+    const facialExpressionMeta = Object.freeze({
+      entryId: spec.id,
+      raceKey: spec.raceKey,
+      lexiconKey: spec.lexiconKey,
+      i18nKey,
+      i18nLoreKey,
+      aliases: spec.aliases,
+      anatomyProfile: spec.anatomyProfile,
+      emotions: spec.emotions,
+    });
+    return Object.freeze({
+      id: spec.id,
+      name: spec.name,
+      nameEn: spec.nameEn,
+      lore: spec.lore,
+      category: 'creature',
+      domain: 'races_classes',
+      baseClass: 'RaceAndSubraceBase',
+      tags: spec.tags,
+      facialExpressionMeta,
+    });
+  })
+);
+
+const _ALIAS_TO_EXPRESSION_META = (() => {
+  const map = new Map();
+  for (const entry of RUNTIME_RACE_FACIAL_ENTRIES) {
+    const meta = entry.facialExpressionMeta;
+    map.set(normalizeLookupKey(entry.id), meta);
+    map.set(normalizeLookupKey(meta.raceKey), meta);
+    map.set(normalizeLookupKey(meta.lexiconKey), meta);
+    for (const alias of meta.aliases) {
+      map.set(normalizeLookupKey(alias), meta);
+    }
+  }
+  return map;
+})();
+
+export function resolveRaceFacialExpression(raceIdOrAlias) {
+  if (typeof raceIdOrAlias !== 'string' || raceIdOrAlias.trim().length === 0) {
+    return null;
+  }
+  const key = normalizeLookupKey(raceIdOrAlias);
+  if (_ALIAS_TO_EXPRESSION_META.has(key)) {
+    return _ALIAS_TO_EXPRESSION_META.get(key);
+  }
+  if (key.startsWith('race.')) {
+    const stripped = key.slice(5);
+    if (_ALIAS_TO_EXPRESSION_META.has(stripped)) {
+      return _ALIAS_TO_EXPRESSION_META.get(stripped);
+    }
+  }
+  return null;
+}
+
+export const RUNTIME_RACE_FACIAL_PACK = Object.freeze({
+  contractVersion: 1,
+  packId: RUNTIME_PACK_ID,
+  packVersion: '1.0.0',
+  domain: 'races_classes',
+  polityIds: NINE_CANONICAL_POLITY_IDS,
+  baseClassesUsed: Object.freeze(['RaceAndSubraceBase']),
+  lazyLoadable: true,
+  entries: RUNTIME_RACE_FACIAL_ENTRIES,
+  resolveRaceFacialExpression,
+  dispose() {},
+});
+
+export function getRuntimeRaceFacialExpressionPack() {
+  return RUNTIME_RACE_FACIAL_PACK;
+}

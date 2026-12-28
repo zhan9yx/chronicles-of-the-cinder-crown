@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import * as PlayerPerspectiveMod from '../src/app/PlayerPerspective.js';
 import { PlayerPerspective } from '../src/app/PlayerPerspective.js';
 import { RENDER_DOMAINS, getObjectRenderDomain, tagRenderDomain } from '../src/engine/hybrid/RenderDomainPolicy.js';
-import { pack as REAL_FACE_PACK } from '../src/content/packs/races_classes/race_facial_expressions/index.js';
+import { RUNTIME_RACE_FACIAL_PACK as REAL_FACE_PACK } from '../src/avatar/raceFacialExpressionData.js';
 import { liveExemplar } from '../src/dev/LiveExemplars.js';
 
 const FACE_PACK_ID = 'pack_c7_race_facial_expressions';

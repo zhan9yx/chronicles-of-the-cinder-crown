@@ -42,14 +42,6 @@
   ],
   "exemplars": [
     {
-      "id": "hero_head_standard",
-      "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_head_standard.js",
-      "kind": "hero_head",
-      "bodyArchetype": "Standard",
-      "voxelSizeMeters": 0.018,
-      "facialExpressions": ["neutral", "smile", "angry", "surprised", "sleep"]
-    },
-    {
       "id": "hero_body_petite_088",
       "file": "src/content/packs/fauna/hero_avatar_exemplars/hero_body_petite_088.js",
       "kind": "hero_body",

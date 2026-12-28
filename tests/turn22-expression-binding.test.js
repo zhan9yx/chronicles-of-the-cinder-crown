@@ -26,7 +26,7 @@ import {
   ROUTE_C_C7_PACK_IDS,
   createRouteCPackAdapter,
 } from '../src/engine/hybrid/RouteCPackAdapter.js';
-import { pack as REAL_FACE_PACK } from '../src/content/packs/races_classes/race_facial_expressions/index.js';
+import { RUNTIME_RACE_FACIAL_PACK as REAL_FACE_PACK } from '../src/avatar/raceFacialExpressionData.js';
 
 const FACE_PACK_ID = ROUTE_C_C7_PACK_IDS.RACE_FACIAL_EXPRESSIONS;
 

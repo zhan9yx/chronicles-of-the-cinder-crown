@@ -174,14 +174,14 @@ test('gallery shortcuts use controlled tags for all enabled packs without mutati
   }
 
   // The character shortcut includes the explicitly tagged calibration prop.
-  const heroHead = sampleItems.find((x) => x.entry.id === 'hero_head_standard');
-  assert.ok(heroHead);
-  assert.equal(classifyTopCategory(heroHead), 'characters');
-  assert.equal(heroHead.worldTags.showcaseGroup, 'prop/calibration');
-  assert.equal(getCleanAssetTag(heroHead), '道具');
-  assert.equal(classifyTopCategory({ ...heroHead, worldTags: null }), null);
-  assert.equal(matchesTopCategory(heroHead, 'characters'), true);
-  assert.equal(matchesTopCategory(heroHead, 'buildings'), false);
+  const heroBody = sampleItems.find((x) => x.entry.id === 'hero_body_standard_100');
+  assert.ok(heroBody);
+  assert.equal(classifyTopCategory(heroBody), 'characters');
+  assert.equal(heroBody.worldTags.showcaseGroup, 'prop/calibration');
+  assert.equal(getCleanAssetTag(heroBody), '道具');
+  assert.equal(classifyTopCategory({ ...heroBody, worldTags: null }), null);
+  assert.equal(matchesTopCategory(heroBody, 'characters'), true);
+  assert.equal(matchesTopCategory(heroBody, 'buildings'), false);
 
   // filterCatalogItems supports topCategory filtering cleanly
   const onlyChars = filterCatalogItems(sampleItems, { topCategory: 'characters' });
@@ -194,42 +194,8 @@ test('gallery shortcuts use controlled tags for all enabled packs without mutati
   assert.equal(resolveGlassToneForPreset('moonlight'), 'dark');
 });
 
-test('Standalone expressionSpec switcher works for hero_head_standard and declarative expressionSpec + eye blink trigger', async () => {
-  // 1. Real hero_head_standard exemplar with handle.setExpression + facialExpressions
-  const heroRec = packSources().find((r) => r.packId === 'pack_hero_avatar_exemplars');
-  assert.ok(heroRec);
-  const heroPack = await readDescriptor(heroRec);
-  const headEntry = heroPack.entries.find((e) => e.id === 'hero_head_standard');
-  assert.ok(headEntry);
-
-  const headHandle = headEntry.buildVisual({ lodLevel: 1 });
-  const headCv = convertHandleToThreeGroup(headHandle, false, 1, headEntry);
-  try {
-    const resolved = resolveAssetExpressionSpec({ entry: headEntry, handle: headHandle });
-    assert.ok(resolved);
-    assert.deepEqual(
-      resolved.choices.map((c) => c.key),
-      ['neutral', 'smile', 'angry', 'surprised', 'sleep']
-    );
-
-    const ctrl = new ExpressionSpecController({ entry: headEntry, handle: headHandle, converted: headCv });
-    assert.equal(ctrl.isSupported(), true);
-    const r1 = ctrl.setExpression('surprised');
-    assert.equal(r1.ok, true);
-    assert.equal(r1.appliedVia, 'handle.setExpression');
-    assert.equal(headHandle.getExpression(), 'surprised');
-    assert.ok(headHandle.joints.jaw.rotation.x > 0.2, 'Surprised must open hero head jaw');
-
-    const r2 = ctrl.setExpression('angry');
-    assert.equal(r2.ok, true);
-    assert.ok(headHandle.joints.brow_L.rotation.z < -0.15, 'Angry must furrow hero head brow');
-    ctrl.dispose();
-  } finally {
-    headCv.dispose();
-    headHandle.dispose?.();
-  }
-
-  // 2. Declarative standalone `expressionSpec` (Skill 22 contract) drives bones and restores rest pose
+test('Standalone expressionSpec switcher works for declarative expressionSpec + eye blink trigger', async () => {
+  // 1. Declarative standalone `expressionSpec` (Skill 22 contract) drives bones and restores rest pose
   const root = new THREE.Group();
   const browL = new THREE.Group();
   browL.name = 'brow_L';

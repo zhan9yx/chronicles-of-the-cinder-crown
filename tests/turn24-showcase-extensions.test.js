@@ -58,7 +58,7 @@ import { AssetMuseumViewer, convertHandleToThreeGroup } from '../src/dev/assetVi
 import { previewTiming } from '../src/dev/MotionPreview.js';
 import { StageActionBarController } from '../src/dev/showcase/StageActionBar.js';
 import { packSources, readDescriptor } from '../src/core/asset_runtime/PackSources.js';
-import { pack as REAL_FACE_PACK } from '../src/content/packs/races_classes/race_facial_expressions/index.js';
+import { RUNTIME_RACE_FACIAL_PACK as REAL_FACE_PACK } from '../src/avatar/raceFacialExpressionData.js';
 import { validateTextHygiene } from '../src/contracts/validators.js';
 import { scanSourceForCopyAndIp } from '../scripts/engineering/check-copy-and-ip.mjs';
 
