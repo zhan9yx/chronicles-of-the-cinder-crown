@@ -175,7 +175,7 @@ function sculptDeckhand({ part }) {
     }, 'skin_living');
     // Nose bridge & weathered cheek shading
     box(0, 93, 6, 0, 95, 7, P.skinBronze, 'skin_living');
-    drawPaintedEyePair(point, { eyeY: 96, eyeZ: 5, spread: 2.5, skinMat: 'skin_living' });
+    drawPaintedEyePair(point, { eyeY: 96, eyeZ: 5, spread: 2.5, skinMat: 'skin_living', eyeMat: 'eye_cornea' });
     // Small gold hoop earring painted on right ear (+X)
     point(5, 94, 1, P.goldBraid(5, 94, 1), 'skin_living');
     point(-5, 94, 1, P.skinBronze(-5, 94, 1), 'skin_living');
@@ -435,7 +435,7 @@ function sculptGunner({ part }) {
       return P.skinBronze(x, y, z);
     }, 'skin_living');
     box(0, 94, 6, 0, 96, 7, P.skinBronze, 'skin_living');
-    drawPaintedEyePair(point, { eyeY: 97, eyeZ: 5, spread: 2.5, skinMat: 'skin_living' });
+    drawPaintedEyePair(point, { eyeY: 97, eyeZ: 5, spread: 2.5, skinMat: 'skin_living', eyeMat: 'eye_cornea' });
 
     // Battered leather tricorn hat with lower flared 3-cornered brim (y = 101..104)
     for (let y = 101; y <= 104; y += 1) {
@@ -686,7 +686,7 @@ function sculptCaptain({ part }) {
     // Diagonal eyepatch strap wrapping across left temple
     box(-5, 100, 1, -2, 100, 5, 0x161418, 'skin_living');
     // Eyepatch over left eye (-X) + piercing right eye (+X)
-    drawPaintedEyePair(point, { eyeY: 99, eyeZ: 5, spread: 2.5, skinMat: 'skin_living', patchLeft: true, patchCol: 0x161418 });
+    drawPaintedEyePair(point, { eyeY: 99, eyeZ: 5, spread: 2.5, skinMat: 'skin_living', eyeMat: 'eye_cornea', patchLeft: true, patchCol: 0x161418 });
 
     // Broad imposing cocked Black Sail tricorn hat (black wool brim, gold braid top trim ONLY!)
     for (let y = 103; y <= 107; y += 1) {
@@ -851,7 +851,7 @@ export const DECKHAND_PACK = createFactionAssetEntry({
     min: Object.freeze({ x: -0.32, y: 0, z: -0.22 }),
     max: Object.freeze({ x: 0.32, y: 1.74, z: 0.22 }),
   }),
-  sharedMaterialKeys: ['fabric', 'fur', 'brass', 'skin_living'],
+  sharedMaterialKeys: ['fabric', 'fur', 'brass', 'skin_living', 'eye_cornea'],
   eyeGlowHex: '#d4a359',
   eyeGlow01: 0.0,
   irisHex: '#6b5838',
@@ -900,7 +900,7 @@ export const GUNNER_PACK = createFactionAssetEntry({
     min: Object.freeze({ x: -0.36, y: 0, z: -0.24 }),
     max: Object.freeze({ x: 0.36, y: 1.82, z: 0.24 }),
   }),
-  sharedMaterialKeys: ['fabric', 'fur', 'brass', 'skin_living'],
+  sharedMaterialKeys: ['fabric', 'fur', 'brass', 'skin_living', 'eye_cornea'],
   eyeGlowHex: '#d4a359',
   eyeGlow01: 0.0,
   irisHex: '#6b5838',
@@ -950,7 +950,7 @@ export const CAPTAIN_PACK = createFactionAssetEntry({
     min: Object.freeze({ x: -0.40, y: 0, z: -0.26 }),
     max: Object.freeze({ x: 0.40, y: 1.91, z: 0.28 }),
   }),
-  sharedMaterialKeys: ['fabric', 'silk', 'brass', 'fur', 'feather', 'iron', 'skin_living'],
+  sharedMaterialKeys: ['fabric', 'silk', 'brass', 'fur', 'feather', 'iron', 'skin_living', 'eye_cornea'],
   eyeGlowHex: '#e6b25c',
   eyeGlow01: 0.12,
   irisHex: '#6b5838',

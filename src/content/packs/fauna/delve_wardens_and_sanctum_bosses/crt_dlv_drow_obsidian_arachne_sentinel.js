@@ -35,7 +35,7 @@ export const BOSS_TIER = 'sanctum_warden';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'forged_metal', 'glass', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'forged_metal', 'glass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'arachnid_construct_guardian',
@@ -427,7 +427,7 @@ export function buildDrowObsidianArachneSentinelVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
         // Secondary flanking outer jewel ocelli (2x2x2 even-bin aligned!)
         placeSymmetricCorneaEyes({
@@ -442,7 +442,7 @@ export function buildDrowObsidianArachneSentinelVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

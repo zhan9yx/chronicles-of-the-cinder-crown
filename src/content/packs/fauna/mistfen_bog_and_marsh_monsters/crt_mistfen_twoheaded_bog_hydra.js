@@ -31,7 +31,7 @@ export const POLITY_ID = 'neutral_mistfen_apothecary_coven';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'foliage', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'foliage', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'draconid_hydra',
@@ -368,11 +368,11 @@ function drawSerpentHead({
       const isGlint = y === eyeY0 + 1 && z === eyeZ0 + 3;
       const col = isGlint ? pal.eyeGlint : isPupil ? pal.eyePupil : pal.eyeIris;
       // Left lateral + front-angled cornea (2 vox thick in X for LOD1 survival!)
-      point(leftX0, y, z, col, 'eye_cornea');
-      point(leftX0 + 1, y, z, col, 'eye_cornea');
+      point(leftX0, y, z, col, 'eye_luminous');
+      point(leftX0 + 1, y, z, col, 'eye_luminous');
       // Right lateral + front-angled cornea (2 vox thick in X for LOD1 survival!)
-      point(rightX0, y, z, col, 'eye_cornea');
-      point(rightX0 + 1, y, z, col, 'eye_cornea');
+      point(rightX0, y, z, col, 'eye_luminous');
+      point(rightX0 + 1, y, z, col, 'eye_luminous');
     }
   }
 }

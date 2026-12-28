@@ -32,7 +32,7 @@ export const POLITY_ID = 'kingdom_greyharbor_south';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['glaze', 'ashlar', 'foliage', 'scale', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['glaze', 'ashlar', 'foliage', 'scale', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'paguroidea_reef_behemoth',
@@ -434,7 +434,7 @@ export function buildCoastalPearlbackReefBehemothVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

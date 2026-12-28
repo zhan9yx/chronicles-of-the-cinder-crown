@@ -46,6 +46,7 @@ const EXPLICIT_MATERIAL_KEYS = Object.freeze([
   'glaze',
   'forged_metal',
   'emissive_rune',
+  'eye_luminous',
 ]);
 const ALLOWED_MATS = new Set(EXPLICIT_MATERIAL_KEYS);
 
@@ -565,7 +566,7 @@ export function buildGlowCarapaceCentipedeVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = s < 0 ? -9 : 7;
       const ex1 = s < 0 ? -7 : 9;
-      box(ex0, 54, 30, ex1, 56, 33, eyeClusterColor, 'emissive_rune');
+      box(ex0, 54, 30, ex1, 56, 33, eyeClusterColor, 'eye_luminous');
     }
     // Central glowing forehead crest rune diamond
     box(-1, 57, 32, 1, 58, 34, () => 0x59f5ff, 'emissive_rune');

@@ -269,8 +269,8 @@ function sculptAcolyte({ part }) {
       box(s * 1, 93, 5, s * 4, 94, 6, (x, y) => {
         if (Math.abs(x) === 2 && y === 94) return P.emberHot(x, y, 6);
         return P.emberCore(x, y, 6);
-      }, 'emissive_rune');
-      point(s * 2, 93, 7, P.emberHot(s * 2, 93, 7), 'emissive_rune');
+      }, 'eye_luminous');
+      point(s * 2, 93, 7, P.emberHot(s * 2, 93, 7), 'eye_luminous');
     }
   }, 'fabric');
 
@@ -514,7 +514,7 @@ function sculptPyromancer({ part }) {
     for (const s of [-1, 1]) {
       box(s * 2, 95, 5, s * 3, 96, 6, (x, y) => (
         Math.abs(x) === 2 && y === 96 ? P.emberHot(x, y, 6) : P.emberCore(x, y, 6)
-      ), 'fabric');
+      ), 'eye_luminous');
       point(s * 2, 94, 5, P.ashChar(s * 2, 94, 5), 'fabric');
     }
 
@@ -851,8 +851,8 @@ function sculptAshZealot({ part }) {
       'iron',
     );
     // Re-stamp blazing T-slit visor explicitly on emissive_rune channel
-    box(-4, 100, 6, 4, 101, 7, P.emberHot, 'emissive_rune');
-    box(-1, 96, 6, 1, 102, 7, P.emberCore, 'emissive_rune');
+    box(-4, 100, 6, 4, 101, 7, P.emberHot, 'eye_luminous');
+    box(-1, 96, 6, 1, 102, 7, P.emberCore, 'eye_luminous');
     // Raised brow keel & central crest blade rising to y = 119
     box(-1, 104, -5, 1, 114, 7, (x, y, z) => (y >= 112 ? P.ironMid(x, y, z) : P.ironDark(x, y, z)), 'iron');
     // Swept forged crown horns flanking the greathelm (reaching y = 120 = 1.920m!)
@@ -967,7 +967,7 @@ export const ACOLYTE_PACK = createFactionAssetEntry({
     min: Object.freeze({ x: -0.32, y: 0, z: -0.24 }),
     max: Object.freeze({ x: 0.32, y: 1.75, z: 0.24 }),
   }),
-  sharedMaterialKeys: ['fabric', 'silk', 'fur', 'iron', 'emissive_rune'],
+  sharedMaterialKeys: ['fabric', 'silk', 'fur', 'iron', 'emissive_rune', 'eye_luminous'],
   eyeGlowHex: '#ff6b1a',
   eyeGlow01: 0.75,
   irisHex: '#ff6b1a',
@@ -1016,7 +1016,7 @@ export const PYROMANCER_PACK = createFactionAssetEntry({
     min: Object.freeze({ x: -0.34, y: 0, z: -0.26 }),
     max: Object.freeze({ x: 0.34, y: 1.83, z: 0.26 }),
   }),
-  sharedMaterialKeys: ['fabric', 'silk', 'brass', 'stone', 'fur', 'emissive_rune'],
+  sharedMaterialKeys: ['fabric', 'silk', 'brass', 'stone', 'fur', 'emissive_rune', 'eye_luminous'],
   eyeGlowHex: '#ffb347',
   eyeGlow01: 0.85,
   irisHex: '#ffb347',
@@ -1066,7 +1066,7 @@ export const ASH_ZEALOT_PACK = createFactionAssetEntry({
     min: Object.freeze({ x: -0.44, y: 0, z: -0.28 }),
     max: Object.freeze({ x: 0.44, y: 1.92, z: 0.28 }),
   }),
-  sharedMaterialKeys: ['stone', 'iron', 'emissive_rune'],
+  sharedMaterialKeys: ['stone', 'iron', 'emissive_rune', 'eye_luminous'],
   eyeGlowHex: '#ff6b1a',
   eyeGlow01: 0.95,
   irisHex: '#ffb347',

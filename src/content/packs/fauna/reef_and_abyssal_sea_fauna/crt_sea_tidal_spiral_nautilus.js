@@ -33,7 +33,7 @@ export const POLITY_ID = 'kingdom_greyharbor_south';
 export const VOXEL_SIZE_METERS = 0.028;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['glaze', 'scale', 'emissive_rune', 'ashlar']);
+const MATERIAL_KEYS = Object.freeze(['glaze', 'scale', 'emissive_rune', 'ashlar', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'nautiloid_crustacean',
@@ -382,7 +382,7 @@ export function buildTidalSpiralNautilusVisual(ctx = {}) {
               if (isFront) return pal.eyeGold;
               return pal.eyeGold;
             },
-            'emissive_rune',
+            'eye_luminous',
             4,
             2,
           );

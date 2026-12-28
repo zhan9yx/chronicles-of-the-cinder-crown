@@ -566,7 +566,7 @@ function _w7b_orig_build(ctx = {}) {
         for (let y = 53; y <= 58; y++) {
           for (let z = 55; z <= 60; z++) {
             const isCore = y >= 54 && y <= 56 && z >= 56 && z <= 59;
-            if (isCore) setMat(x, y, z, EYE_GLOW, 'eye_cornea');
+            if (isCore) setMat(x, y, z, EYE_GLOW, 'eye_luminous');
             else if (y >= 57 || y === 53 || z === 55 || z === 60) setMat(x, y, z, IRON_DARK, 'eyelid_skin');
           }
         }

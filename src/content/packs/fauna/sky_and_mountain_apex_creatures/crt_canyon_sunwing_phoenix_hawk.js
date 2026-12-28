@@ -32,7 +32,7 @@ export const POLITY_ID = 'neutral_steppe_nomad_khanate';
 export const VOXEL_SIZE_METERS = 0.030;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['feather', 'brass', 'scale', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['feather', 'brass', 'scale', 'emissive_rune', 'eye_luminous']);
 const HEAD_PIVOT = Object.freeze([1, 46, 6]);
 
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -505,7 +505,7 @@ export function buildCanyonSunwingPhoenixHawkVisual(ctx = {}) {
           glintHex: pal.eyeGlint,
           socketBackHex: pal.socketBack,
           socketBackMat: 'feather',
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

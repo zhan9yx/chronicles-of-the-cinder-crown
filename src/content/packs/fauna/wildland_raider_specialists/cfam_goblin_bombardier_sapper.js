@@ -64,6 +64,7 @@ const CANONICAL_MATERIALS = new Set([
   'endgrain',
   'eye_cornea',
   'eyelid_skin',
+  'eye_luminous',
   'skin_living',
 ]);
 
@@ -629,7 +630,7 @@ export function buildGoblinBombardierSapperVisual(ctx = {}) {
     // Glowing fiery amber blast-goggle lenses (`emissive_rune`, 2 vox deep for LOD1 survival!)
     for (const s of [-1, 1]) {
       const cx = s * 3.8;
-      box(cx - 2.2, 56.8, 10.8, cx + 2.2, 60.4, 12.6, goggleLens, 'emissive_rune');
+      box(cx - 2.2, 56.8, 10.8, cx + 2.2, 60.4, 12.6, goggleLens, 'eye_luminous');
     }
   }, 'skin_living');
 
@@ -811,7 +812,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['skin_living', 'fur', 'fabric', 'timber', 'iron', 'brass', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'fur', 'fabric', 'timber', 'iron', 'brass', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

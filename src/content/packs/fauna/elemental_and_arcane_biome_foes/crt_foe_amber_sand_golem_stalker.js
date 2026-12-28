@@ -33,7 +33,7 @@ export const BELT_ID = 'arid_frontier';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['ashlar', 'sand', 'brass', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['ashlar', 'sand', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'desert_solar_construct',
@@ -285,7 +285,7 @@ export function buildAmberSandGolemStalkerVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

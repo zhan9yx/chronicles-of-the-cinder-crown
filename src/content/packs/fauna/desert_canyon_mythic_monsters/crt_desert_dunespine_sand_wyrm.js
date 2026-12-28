@@ -30,7 +30,7 @@ export const POLITY_ID = 'neutral_steppe_nomad_khanate';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'brass', 'glaze', 'emissive_rune', 'sand']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'brass', 'glaze', 'emissive_rune', 'sand', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'wyrm_burrower',
@@ -432,11 +432,11 @@ export function buildDesertDunespineSandWyrmVisual(ctx = {}) {
             if (isFront && iy === 1 && ix === (s < 0 ? 1 : 0)) return pal.eyeCore;
             if (isFront || iy === 1) return pal.eyeAmber;
             return pal.eyeRim;
-          }, 'emissive_rune');
+          }, 'eye_luminous');
           stampEvenEye(s < 0 ? -8 : 6, 48, 17, 4, (ix, iy, _iz, isFront) => {
             if (isFront && iy === 1) return pal.eyeCore;
             return pal.eyeAmber;
-          }, 'emissive_rune');
+          }, 'eye_luminous');
         }
         // Central bronze nasal horn ridge
         rod([[0, 49.6, 19.5, 1.6], [0, 51.8, 24.0, 1.3]], pal.bronzeBright, 'brass');

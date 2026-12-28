@@ -693,7 +693,7 @@ function buildAbyssjawLanternwhaleRig(assetId, options = {}) {
             : y === 17 && z === 31
               ? PAL.eyePupil
               : PAL.eyeCyan;
-          draw.point(sx * 11, y, z, col, 'eye_cornea');
+          draw.point(sx * 11, y, z, col, 'eye_luminous');
         }
       }
       for (const y of [20, 21]) {

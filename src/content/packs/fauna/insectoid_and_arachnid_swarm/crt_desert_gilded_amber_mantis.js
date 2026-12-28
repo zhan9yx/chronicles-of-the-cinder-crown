@@ -48,6 +48,7 @@ const EXPLICIT_MATERIAL_KEYS = Object.freeze([
   'brass',
   'glaze',
   'emissive_rune',
+  'eye_luminous',
 ]);
 const ALLOWED_MATS = new Set(EXPLICIT_MATERIAL_KEYS);
 
@@ -574,9 +575,9 @@ export function buildGildedAmberMantisVisual(ctx = {}) {
 
     // Twin HUGE bulbous golden-amber COMPOUND EYES (`emissive_rune`, symmetric & 3+ vox deep!)
     for (const s of [-1, 1]) {
-      ellipsoid(s * 9.5, 53.6, 15.2, 3.0, 3.1, 3.0, amberCompoundEye, 'emissive_rune');
+      ellipsoid(s * 9.5, 53.6, 15.2, 3.0, 3.1, 3.0, amberCompoundEye, 'eye_luminous');
       // Extra symmetric front-corner facet guarantee for LOD1 2x2 pooling
-      box(s < 0 ? -11 : 9, 53, 16, s < 0 ? -9 : 11, 55, 17, amberCompoundEye, 'emissive_rune');
+      box(s < 0 ? -11 : 9, 53, 16, s < 0 ? -9 : 11, 55, 17, amberCompoundEye, 'eye_luminous');
     }
     // Three tiny luminous golden ocelli jewels on forehead crest
     box(-2, 55, 17, -1, 56, 18, () => 0xfff3a8, 'emissive_rune');

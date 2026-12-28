@@ -595,7 +595,7 @@ function _w8aOrig_build(ctx = {}) {
         for (let z = 9; z <= 13; z++) {
           const isCore = Math.abs(x) >= 2 && Math.abs(x) <= 5 && y >= 100 && y <= 101 && z >= 10 && z <= 12;
           if (isCore) {
-            setMat(x, y, z, Math.abs(x) <= 2 ? 0xe8ffff : (Math.abs(x) <= 4 ? PARASITE_CORE : PARASITE_GLOW), 'eye_cornea');
+            setMat(x, y, z, Math.abs(x) <= 2 ? 0xe8ffff : (Math.abs(x) <= 4 ? PARASITE_CORE : PARASITE_GLOW), 'eye_luminous');
           } else if (y >= 102 || y === 99 || Math.abs(x) === 6) {
             setMat(x, y, z, PLATE_DARK, 'eyelid_skin');
           }

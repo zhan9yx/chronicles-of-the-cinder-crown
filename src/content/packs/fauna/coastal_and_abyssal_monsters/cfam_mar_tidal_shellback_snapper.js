@@ -54,6 +54,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -535,7 +536,7 @@ export function buildTidalShellbackSnapperVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = s < 0 ? -7 : 5;
       const ex1 = s < 0 ? -5 : 7;
-      box(ex0, 22, 31, ex1, 23, 33, eyeAmber, 'emissive_rune');
+      box(ex0, 22, 31, ex1, 23, 33, eyeAmber, 'eye_luminous');
     }
   }, 'scale');
 
@@ -671,7 +672,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['stone', 'foliage', 'ashlar', 'scale', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['stone', 'foliage', 'ashlar', 'scale', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

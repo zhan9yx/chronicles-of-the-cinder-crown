@@ -632,7 +632,7 @@ function _w7b_orig_build(ctx = {}) {
           clear(sx * 8, y, z);
           point(sx * 5, y, z, EYE_PUPIL);
           const col = z === 38 ? EYE_PUPIL : (y === 54 && z === 39 ? 0xfff0b8 : EYE_EMBER);
-          point(sx * 6, y, z, col, 'eye_cornea');
+          point(sx * 6, y, z, col, 'eye_luminous');
         }
       }
       for (let z = 37; z <= 39; z += 1) {

@@ -30,7 +30,7 @@ export const POLITY_ID = 'cinder_crown_cult';
 export const VOXEL_SIZE_METERS = 0.033;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['stone', 'iron', 'fabric', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['stone', 'iron', 'fabric', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'cinder_obsidian_knight',
@@ -307,7 +307,7 @@ export function buildCinderObsidianJuggernautVisual(ctx = {}) {
           width: 4,
           height: 2,
           innerGap: 2,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           coreHex: pal.glowCore,
           midHex: pal.glowMid,
           deepHex: pal.glowDeep,

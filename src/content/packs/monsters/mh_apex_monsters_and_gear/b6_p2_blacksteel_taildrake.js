@@ -643,7 +643,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
             clear(s * 9, dy, dz);
             point(s * 7, dy, dz, PAL.eyePupil, 1);
             const col = (dy === 45 && dz === 33) ? PAL.eyeGlint : (dy === 44 && dz === 33) ? PAL.eyePupil : PAL.eyeMolten;
-            point(s * 8, dy, dz, col, 'eye_cornea');
+            point(s * 8, dy, dz, col, 'eye_luminous');
           }
         }
         for (let bz = 30; bz <= 35; bz++) {

@@ -33,7 +33,7 @@ export const POLITY_ID = 'neutral_mistfen_apothecary_coven';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'brass', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'brass', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'crocodilian_apex',
@@ -375,7 +375,7 @@ export function buildReefPlatedCrocodilianVisual(ctx = {}) {
               if (isFront) return pal.eyeAmber;
               return pal.eyeAmber;
             },
-            'emissive_rune',
+            'eye_luminous',
             4,
             2,
           );

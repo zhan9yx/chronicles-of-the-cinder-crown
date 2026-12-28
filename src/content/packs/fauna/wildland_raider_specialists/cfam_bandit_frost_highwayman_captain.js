@@ -546,7 +546,7 @@ export function buildBanditFrostHighwaymanCaptainVisual(ctx = {}) {
       const ex = s * 3;
       box(ex - 1, 77.5, 6.2, ex + 1, 79, 7.8, (x) => (
         Math.abs(x) === 3 ? 0x262e36 : 0xbac7d1
-      ), 'skin_living');
+      ), 'eye_cornea');
     }
 
     // Forged riveted STEEL HALF-VISOR MASK covering nose, cheekbones & jaw (`iron`)
@@ -767,7 +767,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['fur', 'iron', 'fabric', 'brass', 'skin_living']),
+    sharedMaterialKeys: Object.freeze(['fur', 'iron', 'fabric', 'brass', 'skin_living', 'eye_cornea']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

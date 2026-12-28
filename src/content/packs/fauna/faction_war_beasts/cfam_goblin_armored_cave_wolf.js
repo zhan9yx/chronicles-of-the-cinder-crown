@@ -765,10 +765,10 @@ export function buildGoblinArmoredCaveWolfVisual(ctx = {}) {
         const xs = s < 0 ? [-6, -5] : [5, 6];
         for (let y = 43; y <= 44; y += 1) clear(s * 7, y, 41);
         for (const x of xs) {
-          point(x, 43, 40, pal.eyeGlow, 'iron');
-          point(x, 44, 40, Math.abs(x) === 6 ? pal.eyeCore : pal.eyeGlow, 'iron');
-          point(x, 43, 41, Math.abs(x) === 5 ? pal.eyePupil : pal.eyeGlow, 'iron');
-          point(x, 44, 41, pal.eyeGlow, 'iron');
+          point(x, 43, 40, pal.eyeGlow, 'eye_cornea');
+          point(x, 44, 40, Math.abs(x) === 6 ? pal.eyeCore : pal.eyeGlow, 'eye_cornea');
+          point(x, 43, 41, Math.abs(x) === 5 ? pal.eyePupil : pal.eyeGlow, 'eye_cornea');
+          point(x, 44, 41, pal.eyeGlow, 'eye_cornea');
         }
       }
 
@@ -888,7 +888,7 @@ const BUDGET = Object.freeze({
   declaredVertices: 60000,
   maxDrawCalls: 18,
   declaredDrawCalls: 18,
-  sharedMaterialKeys: Object.freeze(['fur', 'fabric', 'iron']),
+  sharedMaterialKeys: Object.freeze(['fur', 'fabric', 'iron', 'eye_cornea']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

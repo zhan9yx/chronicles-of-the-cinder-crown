@@ -31,7 +31,7 @@ export const BIOME_ID = 'whispering_forest';
 export const POLITY_ID = 'concord_emerald_bough';
 const VS = 0.03;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'brass', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'fabric', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'equid_celestial_unicorn',
@@ -510,7 +510,7 @@ export function buildSilverwoodsStarlightUnicornVisual(ctx = {}) {
           symPoint(4, y, 29, pal.coatDark, 'fur');
           symPoint(5, y, 29, pal.coatDark, 'fur');
         }
-        symEyes(4, 54, 30, pal.eyeIris, pal.eyeGlint, pal.eyePupil, 'eye_cornea');
+        symEyes(4, 54, 30, pal.eyeIris, pal.eyeGlint, pal.eyePupil, 'eye_luminous');
       });
 
       // 3. Sweeping silver-cyan celestial braided tail woven with glowing starlight ribbon ('fur', 'emissive_rune', 2 draws)
@@ -625,7 +625,7 @@ export const ASSET_ENTRY = buildMythicMountEntry({
   voxelSizeMeters: VS,
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
-  sharedMaterialKeys: ['fur', 'fabric', 'brass', 'emissive_rune'],
+  sharedMaterialKeys: ['fur', 'fabric', 'brass', 'emissive_rune', 'eye_luminous'],
   declaredPrimitives: 118,
   declaredVertices: 5900,
   declaredDrawCalls: 3,

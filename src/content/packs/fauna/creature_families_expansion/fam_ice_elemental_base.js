@@ -749,9 +749,9 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       box(side * 3, 76, 4, side * 3, 76, 5, iceDeep, 'eyelid_skin');
       // 2-voxel Z depth (z=3..4) keeps front face recessed at z=4 for LOD0 and aligns even gz at z=3 for LOD1
       box(side * 2, 74, 3, side * 3, 75, 4, (x, y, z) => {
-        if (y === 75 && Math.abs(x) === 2) return [coreGlareHex, 'eye_cornea'];
-        return [runeWhite(x, y, z), 'eye_cornea'];
-      }, 'eye_cornea');
+        if (y === 75 && Math.abs(x) === 2) return [coreGlareHex, 'eye_luminous'];
+        return [runeWhite(x, y, z), 'eye_luminous'];
+      }, 'eye_luminous');
     }
 
     // Swept-back glacial crystal crown spires (`translucent_crystal` + glowing `emissive_rune` tips)
@@ -995,7 +995,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     declaredVertices: 44000,
     maxDrawCalls: 24,
     declaredDrawCalls: 21,
-    sharedMaterialKeys: Object.freeze(['snow', 'translucent_crystal', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['snow', 'translucent_crystal', 'emissive_rune', 'eye_luminous', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -56,6 +56,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -610,7 +611,7 @@ export function buildCatacombBoneColossusJuggernautVisual(ctx = {}) {
       for (let ey = 69; ey <= 70; ey += 1) {
         for (let ex = ex0; ex <= ex1; ex += 1) {
           for (let ez = 11; ez <= 13; ez += 1) {
-            point(ex, ey, ez, ceruleanEyeColor(ex, ey), 'emissive_rune');
+            point(ex, ey, ez, ceruleanEyeColor(ex, ey), 'eye_luminous');
           }
         }
       }
@@ -780,7 +781,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7600,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['plaster', 'iron', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['plaster', 'iron', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

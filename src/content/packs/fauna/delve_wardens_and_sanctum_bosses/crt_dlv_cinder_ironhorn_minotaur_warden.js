@@ -35,7 +35,7 @@ export const BOSS_TIER = 'sanctum_warden';
 export const VOXEL_SIZE_METERS = 0.036;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'iron', 'brass', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'iron', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'bovid_labyrinth_warden',
@@ -362,7 +362,7 @@ export function buildCinderIronhornMinotaurWardenVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

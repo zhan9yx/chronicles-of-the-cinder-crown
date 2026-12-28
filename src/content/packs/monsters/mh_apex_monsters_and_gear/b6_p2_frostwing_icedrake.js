@@ -724,7 +724,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw, default
           draw.clear(sx * 6, dy, dz);
           draw.point(sx * 4, dy, dz, PAL.eyePupil, 'scale');
           const col = (dy === 36 && dz === 28) ? PAL.eyeCore : (dy === 35 && dz === 28) ? PAL.eyePupil : PAL.eyeGold;
-          draw.point(sx * 5, dy, dz, col, 'eye_cornea');
+          draw.point(sx * 5, dy, dz, col, 'eye_luminous');
         }
         draw.point(sx * 5, 37, dz, PAL.silverMid(sx * 5, 37, dz), 'eyelid_skin');
         draw.point(sx * 6, 37, dz, PAL.silverMid(sx * 6, 37, dz), 'eyelid_skin');

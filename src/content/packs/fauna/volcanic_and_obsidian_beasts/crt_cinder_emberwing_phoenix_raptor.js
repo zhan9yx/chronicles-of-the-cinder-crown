@@ -29,7 +29,7 @@ export const BIOME_ID = 'cinder_charred_thicket';
 export const POLITY_ID = 'cinder_abyss_cult';
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['feather', 'glaze', 'emissive_rune', 'scale']);
+const MATERIAL_KEYS = Object.freeze(['feather', 'glaze', 'emissive_rune', 'scale', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'avian_phoenix_raptor',
@@ -417,7 +417,7 @@ export function buildCinderEmberwingPhoenixRaptorVisual(ctx = {}) {
         }
 
         // Symmetric even-aligned blazing ember-gold eyes (x in {-6,-5} and {4,5}, y in {46,47}, z in {12,13})
-        symEyes(4, 46, 12, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 1);
+        symEyes(4, 46, 12, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 1);
 
         // Sharp curved blackened obsidian hooked raptor beak with crimson cere (`glaze`)
         sweep(

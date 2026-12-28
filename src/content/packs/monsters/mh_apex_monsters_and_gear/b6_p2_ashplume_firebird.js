@@ -661,7 +661,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw, default
           draw.point(innerX, dy, dz, PAL.eyePupil, 'feather');
           for (const x of xs) {
             draw.clear(x, dy, 30);
-            draw.point(x, dy, dz, PAL.eyeGold, 'eye_cornea');
+            draw.point(x, dy, dz, PAL.eyeGold, 'eye_luminous');
           }
         }
         for (const x of xs) {

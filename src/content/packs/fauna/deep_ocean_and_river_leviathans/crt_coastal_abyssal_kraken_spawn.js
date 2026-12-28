@@ -30,7 +30,7 @@ export const POLITY_ID = 'kingdom_greyharbor_south';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'skin_living', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'skin_living', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'cephalopod_leviathan',
@@ -351,7 +351,7 @@ export function buildCoastalAbyssalKrakenSpawnVisual(ctx = {}) {
               if (isFront) return pal.eyeAmber;
               return pal.eyeRim;
             },
-            'emissive_rune',
+            'eye_luminous',
             4,
             2,
           );

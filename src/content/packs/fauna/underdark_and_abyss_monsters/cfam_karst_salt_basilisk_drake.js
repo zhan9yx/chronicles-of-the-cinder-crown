@@ -63,6 +63,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -545,7 +546,7 @@ export function buildKarstSaltBasiliskDrakeVisual(ctx = {}) {
       const ex0 = s < 0 ? -9 : 6;
       const ex1 = s < 0 ? -6 : 9;
       box(s < 0 ? -8 : 5, 22, 29, s < 0 ? -5 : 8, 25, 32, 0x26241f, 'scale');
-      box(ex0, 22, 31, ex1, 25, 35, (x, y, z) => (y >= 24 && z >= 33 ? 0xfff8b0 : 0xffc61a), 'eye_cornea');
+      box(ex0, 22, 31, ex1, 25, 35, (x, y, z) => (y >= 24 && z >= 33 ? 0xfff8b0 : 0xffc61a), 'eye_luminous');
     }
   }, 'scale');
 
@@ -696,7 +697,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7400,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['scale', 'glaze', 'eye_cornea']),
+    sharedMaterialKeys: Object.freeze(['scale', 'glaze', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

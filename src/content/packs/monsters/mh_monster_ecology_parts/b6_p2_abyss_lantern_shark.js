@@ -500,7 +500,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
             setMat(s < 0 ? -4 : 5, y, z, PALETTE.abyssBlack, 'eyelid_skin');
             for (const x of cxList) {
               const col = (y === 16 && (z === 30 || z === 31)) ? PALETTE.eyeSlit : PALETTE.eyeGlow;
-              setMat(x, y, z, col, 'eye_cornea');
+              setMat(x, y, z, col, 'eye_luminous');
             }
           } else if (y >= 17 || y === 14 || z === 28 || z === 33) {
             for (const x of [s * 5, s * 6]) {

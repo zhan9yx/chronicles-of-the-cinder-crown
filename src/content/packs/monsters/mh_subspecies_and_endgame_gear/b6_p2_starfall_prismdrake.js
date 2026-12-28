@@ -722,7 +722,7 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
           const isPupil = ez === 29;
           const isGlint = ey === 36 && ez === 28;
           const col = isGlint ? 0xffffff : isPupil ? PAL.eyePupil : PAL.eyeGold;
-          draw.point(sx * 5, ey, ez, col, 'eye_cornea');
+          draw.point(sx * 5, ey, ez, col, 'eye_luminous');
         }
       }
       for (let ez = 27; ez <= 30; ez++) {

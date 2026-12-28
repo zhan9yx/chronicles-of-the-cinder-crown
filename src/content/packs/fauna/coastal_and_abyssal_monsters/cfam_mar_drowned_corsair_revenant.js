@@ -54,6 +54,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -568,7 +569,7 @@ export function buildDrownedCorsairRevenantVisual(ctx = {}) {
       clear(ex0, 78.5, 6, ex1, 80.5, 8.5);
       box(ex0, 78, 4.5, ex1, 81.5, 5.5, boneDark, 'ashlar');
       // Blazing spectral sea-foam eyes (2 vox deep for LOD1 survival, non-checkerboard!)
-      box(ex0, 79, 5.8, ex1, 80.5, 7.4, spectralEye, 'emissive_rune');
+      box(ex0, 79, 5.8, ex1, 80.5, 7.4, spectralEye, 'eye_luminous');
     }
 
     // Iconic wide cocked tattered pirate TRICORNE HAT (`fabric`, peaks y = 94 -> 1.88m!)
@@ -800,7 +801,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['fabric', 'ashlar', 'foliage', 'iron', 'fur', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['fabric', 'ashlar', 'foliage', 'iron', 'fur', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

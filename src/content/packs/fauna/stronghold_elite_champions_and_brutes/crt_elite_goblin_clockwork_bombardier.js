@@ -31,7 +31,7 @@ export const POLITY_ID = 'goblin_sapper_guild';
 export const VOXEL_SIZE_METERS = 0.024;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['skin_living', 'brass', 'iron', 'fur', 'ashlar', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['skin_living', 'brass', 'iron', 'fur', 'ashlar', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'goblin_clockwork_sapper',
@@ -307,7 +307,7 @@ export function buildGoblinClockworkBombardierVisual(ctx = {}) {
           width: 4,
           height: 4,
           innerGap: 2,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           coreHex: pal.amberCore,
           midHex: pal.amberMid,
           deepHex: pal.amberDeep,

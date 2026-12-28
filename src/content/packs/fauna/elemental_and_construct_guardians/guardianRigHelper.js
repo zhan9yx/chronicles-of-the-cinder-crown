@@ -41,6 +41,7 @@ export const CANONICAL_MATERIALS = Object.freeze(new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',

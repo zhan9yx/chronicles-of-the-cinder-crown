@@ -452,7 +452,7 @@ function sculptDewBeads(draw) {
 function applyMaterialChannel(node, channelKey) {
   if (!node || !Array.isArray(node.buffers)) return;
   for (const buf of node.buffers) {
-    if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
+    if (buf.materialKey === 'eye_luminous' || buf.materialKey === 'eyelid_skin') continue;
     buf.materialKey = channelKey;
   }
 }
@@ -722,8 +722,8 @@ function carveOptionBEyeSocket(draw, cfg) {
       const isCenter = x === s * ex && y === ey;
       const isGlint = x === s * (ex + 1) && y === ey + 1;
       const col = isGlint ? glintHex : isCenter ? pupilHex : irisHex;
-      draw.point(x, y, zCorneaBack, col, 'eye_cornea');
-      draw.point(x, y, zCorneaFront, col, 'eye_cornea');
+      draw.point(x, y, zCorneaBack, col, 'eye_luminous');
+      draw.point(x, y, zCorneaFront, col, 'eye_luminous');
     }
   }
   // 4. Sculpted brow overhang + lower shutter rim protruding to z = ez (eyelid_skin ID 31, recess = 1.0v)

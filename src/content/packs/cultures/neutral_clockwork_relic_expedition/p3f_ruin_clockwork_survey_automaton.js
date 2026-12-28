@@ -567,7 +567,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
             clearSem(ox, 69 + oy, 11);
             stampSem(ox, 69 + oy, 9, 0x111014, 'forged_metal');
             const isCore = ox === 0 && oy === 0;
-            stampSem(ox, 69 + oy, 10, isCore ? 0xffe89e : 0xffaa2b, 'eye_cornea');
+            stampSem(ox, 69 + oy, 10, isCore ? 0xffe89e : 0xffaa2b, 'eye_luminous');
           }
         }
         for (let ox = -3; ox <= 3; ox++) {

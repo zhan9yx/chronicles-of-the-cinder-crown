@@ -31,7 +31,7 @@ export const BIOME_ID = 'cinder_charred_thicket';
 export const POLITY_ID = 'cinder_abyss_cult';
 const VS = 0.03;
 
-const MATERIAL_KEYS = Object.freeze(['stone', 'forged_metal', 'brass', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['stone', 'forged_metal', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'elemental_cinder_efreeti',
@@ -445,7 +445,7 @@ export function buildCinderLivingEmberDjinnVisual(ctx = {}) {
         // Recessed shadow eye sockets + symmetric even-aligned 2x2x2 blazing amber eyes (clear forward!).
         clearBox(SYM_CX - 5.2, 59, 6, SYM_CX + 5.2, 63, 10);
         box(SYM_CX - 5.2, 59, 4, SYM_CX + 5.2, 63, 5, pal.basaltDeep, 'stone');
-        symEyes(2, 60, 6, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 1);
+        symEyes(2, 60, 6, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 1);
       });
 
       // 3. ARM L (3 dc: stone, forged_metal, emissive_rune) - Heavy muscular arm, bronze bracer & burning fist!

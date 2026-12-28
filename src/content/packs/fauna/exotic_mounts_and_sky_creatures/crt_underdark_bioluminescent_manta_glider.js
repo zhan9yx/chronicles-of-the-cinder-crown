@@ -37,7 +37,7 @@ const ASSET_NAME_EN = 'Underdark Bioluminescent Manta Glider';
 const ASSET_LORE_ZH =
   '游弋于幽暗菌林洞穹的靛绒巨型滑翔蝠鲼，宽阔弧翼布满青紫生物荧光脉斑，口前双卷头鳍如夜兰舒展，细长鞭尾缀着荧亮珠环，静默掠过地底暗河与菌冠之间。';
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'mobulid_manta',
@@ -454,10 +454,10 @@ export function buildUnderdarkBioluminescentMantaGliderVisual(ctx = {}) {
           for (let y = 6; y <= 7; y += 1) {
             for (let z = 15; z <= 16; z += 1) {
               const col = y === 7 && z === 16 ? pal.eyeGlint : (y === 6 && z === 15 ? pal.eyePupil : pal.eyeIris);
-              point(s * 8, y, z, col, 'eye_cornea');
-              point(s * 9, y, z, col, 'eye_cornea');
-              point(s * 10, y, z, col, 'eye_cornea');
-              point(s * 11, y, z, col, 'eye_cornea');
+              point(s * 8, y, z, col, 'eye_luminous');
+              point(s * 9, y, z, col, 'eye_luminous');
+              point(s * 10, y, z, col, 'eye_luminous');
+              point(s * 11, y, z, col, 'eye_luminous');
             }
           }
         }
@@ -571,7 +571,7 @@ export const BUDGET = Object.freeze({
   declaredVertices: 5200,
   maxDrawCalls: 3,
   declaredDrawCalls: 3,
-  sharedMaterialKeys: Object.freeze(['scale', 'emissive_rune', 'eye_cornea']),
+  sharedMaterialKeys: Object.freeze(['scale', 'emissive_rune', 'eye_luminous']),
   instanced: false,
   voxelSizeMeters: VS,
   usesSmoothPrimitives: false,
@@ -593,7 +593,7 @@ export const ICON_RECIPE = Object.freeze({
   tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
   primaryMaterialIds: Object.freeze(['scale']),
   secondaryMaterialIds: Object.freeze(['emissive_rune']),
-  fixedMaterialIds: Object.freeze(['eye_cornea']),
+  fixedMaterialIds: Object.freeze(['eye_luminous']),
 });
 
 function createPolymorphicInstance() {

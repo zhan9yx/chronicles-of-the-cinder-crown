@@ -30,7 +30,7 @@ const ASSET_NAME_EN = 'Underdark Amethyst Cavern Basilisk';
 const ASSET_LORE_ZH =
   '潜伏于幽暗菌洞与卓尔飞地深处的六足重甲洞窟蜥龙王，板岩靛青石甲与巨型领盾如盾墙耸立，背脊丛生切面锐利的紫晶簇群，重尾末梢凝结着灼耀紫光的晶锤。';
 
-const SHARED_MATERIALS = Object.freeze(['stone', 'scale', 'emissive_rune']);
+const SHARED_MATERIALS = Object.freeze(['stone', 'scale', 'emissive_rune', 'eye_luminous']);
 
 // Plated slate-indigo cavern armor, dark violet scales & vivid faceted amethyst crystals
 function slateArmor(x, y, z) {
@@ -334,7 +334,7 @@ export function buildUnderdarkAmethystCavernBasiliskVisual(ctx = {}) {
       const ex0 = s < 0 ? -10 : 7;
       const ex1 = s < 0 ? -7 : 10;
       box(s < 0 ? -10 : 6, 28, 33, s < 0 ? -5 : 10, 30, 37, slateArmor, 'stone');
-      box(ex0, 24, 34, ex1, 27, 38, (x, y, z) => (y === 25 && z >= 36 && (x === -8 || x === 8) ? 0xffe8ff : y === 26 ? 0xaa24ff : 0xd95aff), 'emissive_rune');
+      box(ex0, 24, 34, ex1, 27, 38, (x, y, z) => (y === 25 && z >= 36 && (x === -8 || x === 8) ? 0xffe8ff : y === 26 ? 0xaa24ff : 0xd95aff), 'eye_luminous');
     }
   }, 'stone');
 

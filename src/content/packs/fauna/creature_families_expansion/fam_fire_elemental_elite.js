@@ -621,7 +621,7 @@ function buildFireElementalEliteRig(id = ASSET_ID, ctx = {}) {
           const isBrowCrack = z >= 7 && y === 94 && Math.abs(x) <= 1;
 
           if (isEye) {
-            point(x, y, z, PAL.magmaWhite, 'eye_cornea');
+            point(x, y, z, PAL.magmaWhite, 'eye_luminous');
           } else if (isEyelid) {
             point(x, y, z, shadeObsidian(x, y, z), 'eyelid_skin');
           } else if (isMaw || isBrowCrack || d < 0.6) {

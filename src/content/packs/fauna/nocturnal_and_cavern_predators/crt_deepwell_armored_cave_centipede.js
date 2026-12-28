@@ -29,7 +29,7 @@ export const POLITY_ID = 'commonwealth_copperanvil';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'forged_metal', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'forged_metal', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'chilopoda_cavern_armored',
@@ -393,7 +393,7 @@ export function buildDeepwellArmoredCaveCentipedeVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

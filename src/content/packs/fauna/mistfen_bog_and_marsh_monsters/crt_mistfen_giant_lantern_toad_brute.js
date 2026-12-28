@@ -30,7 +30,7 @@ export const POLITY_ID = 'neutral_mistfen_apothecary_coven';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['skin_living', 'foliage', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['skin_living', 'foliage', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'anuran_titan',
@@ -362,8 +362,8 @@ export function buildMistfenGiantLanternToadBruteVisual(ctx = {}) {
             for (let dx = 0; dx < 4; dx += 1) {
               // Keep outer lateral & front dome glowing amber cornea with crisp horizontal slit!
               if (y === 39 && z === 25 && (dx === 0 || dx === 3)) continue;
-              point(-12 + dx, y, z, col, 'eye_cornea');
-              point(8 + dx, y, z, col, 'eye_cornea');
+              point(-12 + dx, y, z, col, 'eye_luminous');
+              point(8 + dx, y, z, col, 'eye_luminous');
             }
           }
         }

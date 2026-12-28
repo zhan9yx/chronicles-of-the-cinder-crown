@@ -31,7 +31,7 @@ export const BIOME_ID = 'cinder_charred_thicket';
 export const POLITY_ID = 'cinder_abyss_cult';
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'stone', 'glaze', 'forged_metal', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'stone', 'glaze', 'forged_metal', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'caprid_volcanic_behemoth',
@@ -373,7 +373,7 @@ export function buildCinderSlagHornedRamBehemothVisual(ctx = {}) {
 
         // Symmetric even-aligned blazing amber eyes (x in {-6,-5} and {4,5}, y in {38,39}, z in {24,25})
         // Clear of brow shield (y >= 41) & horn coils for crisp LOD0 & LOD1 survival
-        symEyes(4, 38, 24, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 1);
+        symEyes(4, 38, 24, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 1);
       });
 
       // 3. Thick stubby soot-grey wool tail (`fur`, 1 draw)

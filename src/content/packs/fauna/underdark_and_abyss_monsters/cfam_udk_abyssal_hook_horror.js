@@ -64,6 +64,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -493,8 +494,8 @@ export function buildAbyssalHookHorrorVisual(ctx = {}) {
     // Use [-6..-3] and [2..5] or widen symmetrically proud in Z (22..25) so neither side gets culled!
     box(-6, 68, 20, -2, 71, 22, chitinDark, 'scale');
     box(2, 68, 20, 6, 71, 22, chitinDark, 'scale');
-    box(-6, 68, 22, -3, 71, 25, (x, y) => (y >= 70 && x <= -4 && x >= -5 ? 0xfff8c8 : 0xffc633), 'eye_cornea');
-    box(2, 68, 22, 5, 71, 25, (x, y) => (y >= 70 && x >= 3 && x <= 4 ? 0xfff8c8 : 0xffc633), 'eye_cornea');
+    box(-6, 68, 22, -3, 71, 25, (x, y) => (y >= 70 && x <= -4 && x >= -5 ? 0xfff8c8 : 0xffc633), 'eye_luminous');
+    box(2, 68, 22, 5, 71, 25, (x, y) => (y >= 70 && x >= 3 && x <= 4 ? 0xfff8c8 : 0xffc633), 'eye_luminous');
 
     // Razor-sharp curved OBSIDIAN VULTURE BEAK projecting forward to z=36 & hooking down!
     sweep(
@@ -684,7 +685,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 6800,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['scale', 'plaster', 'eye_cornea']),
+    sharedMaterialKeys: Object.freeze(['scale', 'plaster', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

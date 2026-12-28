@@ -52,6 +52,7 @@ const EXPLICIT_MATERIAL_KEYS = Object.freeze([
   'feather',
   'brass',
   'emissive_rune',
+  'eye_luminous',
 ]);
 const ALLOWED_MATS = new Set(EXPLICIT_MATERIAL_KEYS);
 
@@ -554,7 +555,7 @@ export function buildGiantLunarSilkMothVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = s < 0 ? -6 : 4;
       const ex1 = s < 0 ? -4 : 6;
-      box(ex0, 43, 9, ex1, 45, 11, moonEyeGlow, 'emissive_rune');
+      box(ex0, 43, 9, ex1, 45, 11, moonEyeGlow, 'eye_luminous');
     }
 
     // Coiled golden-bronze silk-moth proboscis beneath snout (`brass`)

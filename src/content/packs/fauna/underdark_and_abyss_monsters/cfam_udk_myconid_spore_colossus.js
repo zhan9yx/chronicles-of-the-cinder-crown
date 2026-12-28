@@ -64,6 +64,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -510,7 +511,7 @@ export function buildMyconidSporeColossusVisual(ctx = {}) {
       const ex0 = s < 0 ? -5 : 3;
       const ex1 = s < 0 ? -3 : 5;
       box(s < 0 ? -6 : 2, 72, 14, s < 0 ? -2 : 6, 75, 16, barkDark, 'timber');
-      box(ex0, 73, 15, ex1, 74, 18, (x, y) => (y === 74 && Math.abs(x) === 4 ? 0xf2ffff : 0x56fff0), 'eye_cornea');
+      box(ex0, 73, 15, ex1, 74, 18, (x, y) => (y === 74 && Math.abs(x) === 4 ? 0xf2ffff : 0x56fff0), 'eye_luminous');
     }
 
     // BROAD PLEATED UMBRELLA TOADSTOOL CAP DOME (peaking at y=94 -> 2.35m!)
@@ -724,7 +725,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7800,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'emissive_rune', 'eye_cornea']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

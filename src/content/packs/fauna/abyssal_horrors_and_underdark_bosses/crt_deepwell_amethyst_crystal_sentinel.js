@@ -32,7 +32,7 @@ export const POLITY_ID = 'commonwealth_copperanvil';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['ashlar', 'brass', 'glass', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['ashlar', 'brass', 'glass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'runic_crystal_construct',
@@ -281,7 +281,7 @@ function buildCrystalSentinelVisual(ctx = {}) {
           irisHex: pal.crysMid,
           pupilHex: pal.eyePupil,
           glintHex: pal.crysCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
 
         // Twin amethyst crystal crown horns rising sharply from temples + central crest shard (`emissive_rune`)

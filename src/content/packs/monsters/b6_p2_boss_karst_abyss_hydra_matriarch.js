@@ -604,7 +604,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
               const isCore = Math.abs(x) >= 7 && y >= 69 && y <= 71 && z >= 57 && z <= 59;
               if (isCore) {
                 const col = (Math.abs(x) >= 8 && y === 71 && z === 58) ? PAL.eyeCore : PAL.eyeGlow;
-                setMat(x, y, z, col, 'eye_cornea');
+                setMat(x, y, z, col, 'eye_luminous');
               } else if (y >= 72 || y === 68 || z === 55 || z === 60) {
                 setMat(x, y, z, PAL.eyeRim, 'eyelid_skin');
               }

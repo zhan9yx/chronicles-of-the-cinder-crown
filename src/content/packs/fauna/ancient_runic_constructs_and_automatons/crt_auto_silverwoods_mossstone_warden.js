@@ -36,7 +36,7 @@ export const POLITY_ID = 'concord_emerald_bough';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['stone', 'timber', 'foliage', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['stone', 'timber', 'foliage', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'ancient_mossstone_warden',
@@ -295,7 +295,7 @@ export function buildSilverwoodsMossstoneWardenVisual(ctx = {}) {
           width: 4,
           height: 2,
           innerGap: 2,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           coreHex: pal.glowCore,
           midHex: pal.glowMid,
           deepHex: pal.glowDeep,

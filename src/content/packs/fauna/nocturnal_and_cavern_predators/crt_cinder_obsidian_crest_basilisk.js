@@ -32,7 +32,7 @@ export const POLITY_ID = 'marches_ironthorn';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'ashlar', 'glaze', 'brass', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'ashlar', 'glaze', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'squamata_volcanic_basilisk',
@@ -423,7 +423,7 @@ export function buildCinderObsidianCrestBasiliskVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

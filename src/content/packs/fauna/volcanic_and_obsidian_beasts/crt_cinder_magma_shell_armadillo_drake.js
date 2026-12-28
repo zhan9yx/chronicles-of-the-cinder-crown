@@ -29,7 +29,7 @@ export const BIOME_ID = 'cinder_charred_thicket';
 export const POLITY_ID = 'cinder_abyss_cult';
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['glaze', 'scale', 'iron', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['glaze', 'scale', 'iron', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'ankylosaur_drake',
@@ -365,7 +365,7 @@ export function buildCinderMagmaShellArmadilloDrakeVisual(ctx = {}) {
 
         // Symmetric even-aligned glowing amber eyes (x in {-6,-5} and {4,5}, y in {18,19}, z in {24,25})
         // Positioned clearly below armored brow dome edge (y >= 20)
-        symEyes(4, 18, 24, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 1);
+        symEyes(4, 18, 24, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 1);
       });
 
       // 3. Thick armored ringed tail ending in MASSIVE SPIKED IRON-SLAG MACE CLUB (`glaze` + `iron`)

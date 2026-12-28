@@ -703,7 +703,7 @@ function _w8aOrig_build(ctx = {}) {
       for (let ex = 3; ex <= 6; ex++) {
         for (let ey = 61; ey <= 62; ey++) {
           const isCore = (ex === 4 || ex === 5) && ey === 62;
-          point(sx * ex, ey, 31, isCore ? CORE_WHITE : CORE_BLUE, 'eye_cornea');
+          point(sx * ex, ey, 31, isCore ? CORE_WHITE : CORE_BLUE, 'eye_luminous');
         }
       }
       // Square iron crusher teeth along upper jaw

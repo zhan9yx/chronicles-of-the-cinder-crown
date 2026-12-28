@@ -32,7 +32,7 @@ export const POLITY_ID = 'neutral_astral_monastic_order';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'brass', 'glaze', 'feather', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'brass', 'glaze', 'feather', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'sphinx_mythic',
@@ -456,7 +456,7 @@ export function buildOasisGildedSphinxLionVisual(ctx = {}) {
             if (isFront && iy === 1 && ix === (s < 0 ? 1 : 0)) return pal.gemCore;
             if (isFront && iy === 0 && ix === (s < 0 ? 1 : 0)) return pal.eyePupil;
             return pal.gemMid;
-          }, 'emissive_rune');
+          }, 'eye_luminous');
         }
         // Small regal gilded lion ears peeking through crest
         for (const s of [-1, 1]) {

@@ -826,9 +826,9 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
       // 2-voxel Z depth (z=6..7) preserves LOD0 recess at z=7 and aligns even gz=16 at z=6 across x=sx*2..4 for LOD1
       fillBox(point, sx * 2, 76, 6, sx * 3, 77, 7, (x, y) => [
         y === 77 && Math.abs(x) === 3 ? PAL.eyeWhite : PAL.eyeCore,
-        'eye_cornea',
-      ], 'eye_cornea');
-      fillBox(point, sx * 4, 76, 6, sx * 4, 77, 6, PAL.eyeCore, 'eye_cornea');
+        'eye_luminous',
+      ], 'eye_luminous');
+      fillBox(point, sx * 4, 76, 6, sx * 4, 77, 6, PAL.eyeCore, 'eye_luminous');
     }
 
     // Sculpted crystalline chin/mandible guard integrated into sovereign helm

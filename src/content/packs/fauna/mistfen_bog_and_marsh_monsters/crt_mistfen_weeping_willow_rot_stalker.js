@@ -29,7 +29,7 @@ export const POLITY_ID = 'neutral_mistfen_apothecary_coven';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'emissive_rune', 'soil']);
+const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'emissive_rune', 'soil', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'treant_rot_stalker',
@@ -332,10 +332,10 @@ export function buildMistfenWeepingWillowRotStalkerVisual(ctx = {}) {
         for (let y = 68; y <= 69; y += 1) {
           for (let z = 9; z <= 11; z += 1) {
             const col = z === 11 && y === 69 ? pal.jadeCore : z === 9 ? pal.jadeDeep : pal.jadeMid;
-            point(-4, y, z, col, 'emissive_rune');
-            point(-3, y, z, col, 'emissive_rune');
-            point(2, y, z, col, 'emissive_rune');
-            point(3, y, z, col, 'emissive_rune');
+            point(-4, y, z, col, 'eye_luminous');
+            point(-3, y, z, col, 'eye_luminous');
+            point(2, y, z, col, 'eye_luminous');
+            point(3, y, z, col, 'eye_luminous');
           }
         }
         // Fierce gnarled knotwood brow notch overhanging center slightly without blocking eye cells

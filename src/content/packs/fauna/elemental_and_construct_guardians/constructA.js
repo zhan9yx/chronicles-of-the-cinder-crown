@@ -132,7 +132,7 @@ export const AUTOMATON_VARIANTS = Object.freeze([
 ]);
 
 export function buildBrassClockworkAutomatonVisual(ctx = {}) {
-  const r = createGuardianRigBuilder(AUTOMATON_ID, VS, ['brass', 'iron', 'emissive_rune'], ctx, {
+  const r = createGuardianRigBuilder(AUTOMATON_ID, VS, ['brass', 'iron', 'emissive_rune', 'eye_luminous'], ctx, {
     lodStep: 2,
     motionProfile: AUTOMATON_MOTION_PROFILE,
     motionFit: AUTOMATON_MOTION_FIT,
@@ -261,8 +261,8 @@ export function buildBrassClockworkAutomatonVisual(ctx = {}) {
     // Deep dark recessed visor backing
     box(-6, 64, 5, 6, 68, 8, 0x1a140c, 'brass');
     // Glowing furnace-amber slotted visor eyes (2-vox tall x 2-vox deep, even-aligned!)
-    box(-5, 66, 6, -2, 67, 9, (x, y) => (y === 67 && x === -4 ? 0xfff8c8 : 0xffa824), 'emissive_rune');
-    box(2, 66, 6, 5, 67, 9, (x, y) => (y === 67 && x === 3 ? 0xfff8c8 : 0xffa824), 'emissive_rune');
+    box(-5, 66, 6, -2, 67, 9, (x, y) => (y === 67 && x === -4 ? 0xfff8c8 : 0xffa824), 'eye_luminous');
+    box(2, 66, 6, 5, 67, 9, (x, y) => (y === 67 && x === 3 ? 0xfff8c8 : 0xffa824), 'eye_luminous');
     // Vertical gilded nose-guard bar dividing the slotted visor
     box(-1, 63, 7, 1, 69, 10, brassLit, 'brass');
 
@@ -386,7 +386,7 @@ export const AUTOMATON_ENTRY = buildGuardianEntry({
   tier: 3,
   voxelSizeMeters: VS,
   bounds: AUTOMATON_BOUNDS,
-  sharedMaterialKeys: ['brass', 'iron', 'emissive_rune'],
+  sharedMaterialKeys: ['brass', 'iron', 'emissive_rune', 'eye_luminous'],
   tags: ['fauna', 'creature', 'construct', 'automaton', 'clockwork', 'dwarven', 'biped', AUTOMATON_BIOME, AUTOMATON_POLITY],
   combatStats: {
     level: 8,
@@ -560,7 +560,7 @@ export const TREANT_VARIANTS = Object.freeze([
 ]);
 
 export function buildLivingAmberTreantSentinelVisual(ctx = {}) {
-  const r = createGuardianRigBuilder(TREANT_ID, VS, ['timber', 'foliage', 'emissive_rune'], ctx, {
+  const r = createGuardianRigBuilder(TREANT_ID, VS, ['timber', 'foliage', 'emissive_rune', 'eye_luminous'], ctx, {
     lodStep: 2,
     motionProfile: TREANT_MOTION_PROFILE,
     motionFit: TREANT_MOTION_FIT,
@@ -672,8 +672,8 @@ export function buildLivingAmberTreantSentinelVisual(ctx = {}) {
     // Recessed hollow dark eye-cavities framing amber-emerald eyes
     box(-6, 63, 7, 6, 67, 9, 0x241911, 'timber');
     // Even-aligned glowing amber-emerald guardian eyes (2-vox deep in Z!)
-    box(-5, 64, 8, -2, 65, 11, (x, y) => (y === 65 && x === -4 ? 0xffffcc : 0xf5b832), 'emissive_rune');
-    box(2, 64, 8, 5, 65, 11, (x, y) => (y === 65 && x === 3 ? 0xffffcc : 0xf5b832), 'emissive_rune');
+    box(-5, 64, 8, -2, 65, 11, (x, y) => (y === 65 && x === -4 ? 0xffffcc : 0xf5b832), 'eye_luminous');
+    box(2, 64, 8, 5, 65, 11, (x, y) => (y === 65 && x === 3 ? 0xffffcc : 0xf5b832), 'eye_luminous');
 
     // Dramatic sweeping MOSSY ANTLER-CROWN rising cleanly to y = 84 (~2.52m tall!)
     for (const s of [-1, 1]) {
@@ -817,7 +817,7 @@ export const TREANT_ENTRY = buildGuardianEntry({
   tier: 3,
   voxelSizeMeters: VS,
   bounds: TREANT_BOUNDS,
-  sharedMaterialKeys: ['timber', 'foliage', 'emissive_rune'],
+  sharedMaterialKeys: ['timber', 'foliage', 'emissive_rune', 'eye_luminous'],
   tags: ['fauna', 'creature', 'elemental', 'treant', 'sentinel', 'birch', 'biped', TREANT_BIOME, TREANT_POLITY],
   combatStats: {
     level: 8,

@@ -30,7 +30,7 @@ export const BIOME_ID = 'mistfen_willow_mire';
 export const POLITY_ID = 'neutral_mistfen_apothecary_coven';
 const VS = 0.032;
 
-const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'plaster', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'plaster', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'elemental_fungal_colossus',
@@ -410,7 +410,7 @@ export function buildMireBioluminescentSporeColossusVisual(ctx = {}) {
         // Recessed shadow eye void + symmetric even-aligned 2x2x2 blazing cyan-teal eyes!
         clearBox(SYM_CX - 5.5, 62, 12, SYM_CX + 5.5, 67, 17);
         box(SYM_CX - 5.5, 62, 10, SYM_CX + 5.5, 67, 11, pal.capDeep, 'foliage');
-        symEyes(2, 64, 12, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 1);
+        symEyes(2, 64, 12, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 1);
       });
 
       // 3. ARM L (2 dc: timber, emissive_rune) - Heavy gnarled mycelium club-arm + glowing bracket fungi!

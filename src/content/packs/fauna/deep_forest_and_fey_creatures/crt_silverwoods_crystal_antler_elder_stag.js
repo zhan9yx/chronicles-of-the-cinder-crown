@@ -31,7 +31,7 @@ export const POLITY_ID = 'concord_emerald_bough';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'emissive_rune', 'foliage', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'emissive_rune', 'foliage', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'cervid_spirit',
@@ -470,8 +470,8 @@ export function buildSilverwoodsCrystalAntlerElderStagVisual(ctx = {}) {
           for (let y = 57; y <= 58; y += 1) {
             for (let z = 25; z <= 27; z += 1) {
               const col = y === 58 && z === 27 ? pal.eyeGlint : y === 57 && z === 26 ? pal.eyePupil : pal.eyeIris;
-              point(s * 3, y, z, col, 'eye_cornea');
-              point(s * 4, y, z, col, 'eye_cornea');
+              point(s * 3, y, z, col, 'eye_luminous');
+              point(s * 4, y, z, col, 'eye_luminous');
             }
           }
           // Sweeping branching crystal antler!

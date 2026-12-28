@@ -624,8 +624,8 @@ function sculptSurfaceDetails(draw, pal, variantId = null) {
           : isPupil
             ? pal.eyeDark
             : (dy === 16 ? pal.eyeIrisBright : pal.eyeIris);
-        draw.point(s * dx, dy, 17, eyeCol, 'eye_cornea');
-        draw.point(s * dx, dy, 18, eyeCol, 'eye_cornea');
+        draw.point(s * dx, dy, 17, eyeCol, 'eye_luminous');
+        draw.point(s * dx, dy, 18, eyeCol, 'eye_luminous');
       }
       // Overhanging upper brow rim following the curved dome contour
       draw.point(s * dx, 18, 17, pal.gelRim, 'eyelid_skin');

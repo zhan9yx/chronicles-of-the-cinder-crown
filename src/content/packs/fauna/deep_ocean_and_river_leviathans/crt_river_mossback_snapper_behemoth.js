@@ -32,7 +32,7 @@ export const POLITY_ID = 'neutral_mistfen_apothecary_coven';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['stone', 'scale', 'foliage', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['stone', 'scale', 'foliage', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'chelonian_titan',
@@ -404,7 +404,7 @@ export function buildRiverMossbackSnapperBehemothVisual(ctx = {}) {
               if (isFront) return pal.eyeAmber;
               return pal.eyeRim;
             },
-            'emissive_rune',
+            'eye_luminous',
             2,
             2,
           );
@@ -414,7 +414,7 @@ export function buildRiverMossbackSnapperBehemothVisual(ctx = {}) {
             31,
             3,
             (ix, iy, _iz, isFront) => (isFront && iy === 1 ? pal.eyeCore : pal.eyeAmber),
-            'emissive_rune',
+            'eye_luminous',
             2,
             2,
           );

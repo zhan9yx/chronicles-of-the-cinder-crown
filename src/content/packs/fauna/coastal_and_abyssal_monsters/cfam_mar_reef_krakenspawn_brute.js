@@ -54,6 +54,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -577,7 +578,7 @@ export function buildReefKrakenspawnBruteVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = s < 0 ? -6 : 3;
       const ex1 = s < 0 ? -3 : 6;
-      box(ex0, 68.5, 20, ex1, 70, 21.5, eyeGlowSeaGreen, 'emissive_rune');
+      box(ex0, 68.5, 20, ex1, 70, 21.5, eyeGlowSeaGreen, 'eye_luminous');
       // Subtle bioluminescent side-temple lure spots
       point(s * 8, 70, 14, bioSeaGreen, 'emissive_rune');
       point(s * 8, 71, 14, bioSeaGreen, 'emissive_rune');
@@ -773,7 +774,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['scale', 'ashlar', 'glaze', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['scale', 'ashlar', 'glaze', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

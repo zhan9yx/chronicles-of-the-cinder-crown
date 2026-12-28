@@ -64,6 +64,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -513,7 +514,7 @@ export function buildCrystalGolemSentinelVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = s < 0 ? -5 : 3;
       const ex1 = s < 0 ? -3 : 5;
-      box(ex0, 81, 8, ex1, 82, 11, (x, y) => (y === 82 && Math.abs(x) === 4 ? 0xf5ffff : 0x56ebff), 'eye_cornea');
+      box(ex0, 81, 8, ex1, 82, 11, (x, y) => (y === 82 && Math.abs(x) === 4 ? 0xf5ffff : 0x56ebff), 'eye_luminous');
     }
 
     // Faceted translucent quartz crown horns peaking at y = 96
@@ -644,7 +645,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['stone', 'glass', 'emissive_rune', 'eye_cornea']),
+    sharedMaterialKeys: Object.freeze(['stone', 'glass', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

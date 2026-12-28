@@ -34,7 +34,7 @@ export const POLITY_ID = 'marches_ironthorn';
 export const VOXEL_SIZE_METERS = 0.036;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'feather', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'feather', 'glaze', 'emissive_rune', 'eye_luminous']);
 const HEAD_PIVOT = Object.freeze([1, 50, 10]);
 
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -462,7 +462,7 @@ export function buildCinderAshphoenixSovereignVisual(ctx = {}) {
           socketBackHex: pal.socketBack,
           socketBackMat: 'scale',
           fierceSlit: true,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

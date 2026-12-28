@@ -29,7 +29,7 @@ export const POLITY_ID = 'neutral_mistfen_apothecary_coven';
 export const VOXEL_SIZE_METERS = 0.028;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fabric', 'thatch', 'foliage', 'timber', 'skin_living', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fabric', 'thatch', 'foliage', 'timber', 'skin_living', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'fey_crone_hag',
@@ -430,10 +430,10 @@ export function buildMistfenFenWitchBogHagVisual(ctx = {}) {
         for (let y = 52; y <= 53; y += 1) {
           for (let z = 8; z <= 10; z += 1) {
             const col = z === 10 && y === 53 ? pal.chartreuseCore : z === 8 ? pal.chartreuseDeep : pal.chartreuseBright;
-            point(-4, y, z, col, 'emissive_rune');
-            point(-3, y, z, col, 'emissive_rune');
-            point(2, y, z, col, 'emissive_rune');
-            point(3, y, z, col, 'emissive_rune');
+            point(-4, y, z, col, 'eye_luminous');
+            point(-3, y, z, col, 'eye_luminous');
+            point(2, y, z, col, 'eye_luminous');
+            point(3, y, z, col, 'eye_luminous');
           }
         }
 

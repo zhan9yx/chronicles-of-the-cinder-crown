@@ -641,7 +641,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
           for (let z = 80; z <= 84; z++) {
             const isCore = y >= 90 && y <= 92 && z >= 80 && z <= 84;
             if (isCore) {
-              setMat(x, y, z, PALETTE.eyeMolten, 'eye_cornea');
+              setMat(x, y, z, PALETTE.eyeMolten, 'eye_luminous');
             } else if (ax <= 13 && y === 93) {
               setMat(x, y, z, PALETTE.hideCharcoal, 'eyelid_skin');
             }

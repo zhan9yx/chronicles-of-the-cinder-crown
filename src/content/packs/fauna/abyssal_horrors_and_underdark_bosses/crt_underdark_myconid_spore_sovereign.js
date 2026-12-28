@@ -35,7 +35,7 @@ export const POLITY_ID = 'commonwealth_copperanvil';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'myconid_fungal_monarch',
@@ -301,7 +301,7 @@ function buildMyconidSovereignVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
 
         // Broad tiered royal monarch spore-cap dome (tilted upward toward +Z so gills & eyes glow unmistakably!)

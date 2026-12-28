@@ -34,7 +34,7 @@ export const POLITY_ID = 'concord_emerald_bough';
 export const VOXEL_SIZE_METERS = 0.036;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['timber', 'stone', 'foliage', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['timber', 'stone', 'foliage', 'emissive_rune', 'eye_luminous']);
 const HEAD_PIVOT = Object.freeze([1, 66, 2]);
 
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -364,7 +364,7 @@ export function buildSilverwoodsWorldrootTitanVisual(ctx = {}) {
           socketBackHex: pal.socketBack,
           socketBackMat: 'timber',
           fierceSlit: false,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

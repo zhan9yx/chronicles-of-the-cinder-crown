@@ -64,6 +64,7 @@ const CANONICAL_MATERIALS = new Set([
   'endgrain',
   'eye_cornea',
   'eyelid_skin',
+  'eye_luminous',
   'skin_living',
 ]);
 
@@ -539,7 +540,7 @@ export function buildBoarfolkMudShamanElderVisual(ctx = {}) {
       const ex0 = s < 0 ? -5 : 2;
       const ex1 = s < 0 ? -2 : 5;
       clear(ex0, 72.5, 9.5, ex1, 74.5, 12.2);
-      box(ex0, 72.5, 9.2, ex1, 74.5, 11.4, mysticEye, 'emissive_rune');
+      box(ex0, 72.5, 9.2, ex1, 74.5, 11.4, mysticEye, 'eye_luminous');
     }
 
     // Iconic sun-bleached GIANT TUSKED-BOAR SKULL HEADDRESS crowning elder (`ashlar`, peaks y = 94 -> 1.88m!)
@@ -773,7 +774,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['fabric', 'foliage', 'ashlar', 'emissive_rune', 'skin_living', 'timber', 'fur']),
+    sharedMaterialKeys: Object.freeze(['fabric', 'foliage', 'ashlar', 'emissive_rune', 'skin_living', 'timber', 'fur', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

@@ -38,7 +38,7 @@ export const BOSS_TIER = 'sanctum_warden';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['brass', 'iron', 'scale', 'fabric', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['brass', 'iron', 'scale', 'fabric', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'drowned_reliquary_knight',
@@ -368,7 +368,7 @@ export function buildSunkenBellDrownedReliquaryKnightVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

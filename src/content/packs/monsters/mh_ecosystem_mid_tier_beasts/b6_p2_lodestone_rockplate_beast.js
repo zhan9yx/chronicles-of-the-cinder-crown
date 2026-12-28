@@ -627,9 +627,9 @@ function sculptorWithHeadMat(r) {
           draw.point(s * dx, 18, z, PAL.rockDark, 'eyelid_skin');
         }
       }
-      fillEllipsoid(draw, s * 6.8, 20.0, 25.4, 1.2, 1.2, 1.3, PAL.eyeGlow, 'eye_cornea');
-      draw.point(s * 7, 20, 26, PAL.eyePupil, 'eye_cornea');
-      draw.point(s * 7, 21, 26, PAL.eyeGlint, 'eye_cornea');
+      fillEllipsoid(draw, s * 6.8, 20.0, 25.4, 1.2, 1.2, 1.3, PAL.eyeGlow, 'eye_luminous');
+      draw.point(s * 7, 20, 26, PAL.eyePupil, 'eye_luminous');
+      draw.point(s * 7, 21, 26, PAL.eyeGlint, 'eye_luminous');
       // Heavy crushing upper rock-molars / tusks
       fillCapsule(draw, [s * 3.8, 16.4, 31.4], [s * 4.0, 14.4, 32.0], 0.9, 0.55, PAL.toothRock, 5);
     }

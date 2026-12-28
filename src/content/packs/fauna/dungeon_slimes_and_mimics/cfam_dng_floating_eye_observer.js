@@ -57,6 +57,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -510,7 +511,7 @@ export function buildFloatingEyeObserverVisual(ctx = {}) {
         const d = Math.hypot(x, (y - 36.5) * 1.1);
         if (d <= 5.5) {
           for (let z = 13; z <= 15; z += 1) {
-            point(x, y, z, mainEyeIrisHex(x, y), 'emissive_rune');
+            point(x, y, z, mainEyeIrisHex(x, y), 'eye_luminous');
           }
         }
       }
@@ -663,7 +664,7 @@ export function buildFloatingEyeObserverVisual(ctx = {}) {
           2.6,
           2.2,
           (x, y, z) => tipFn(x, y, z, pTip[0], pTip[1], pTip[2] + 1.1),
-          'emissive_rune'
+          'eye_luminous'
         );
       },
       'scale'
@@ -736,7 +737,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7800,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['stone', 'scale', 'glaze', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['stone', 'scale', 'glaze', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

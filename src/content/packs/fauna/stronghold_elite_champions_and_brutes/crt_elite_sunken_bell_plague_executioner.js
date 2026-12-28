@@ -31,7 +31,7 @@ export const POLITY_ID = 'sunken_bell_scourge';
 export const VOXEL_SIZE_METERS = 0.031;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fabric', 'brass', 'iron', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fabric', 'brass', 'iron', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'sunken_bell_executioner',
@@ -317,7 +317,7 @@ export function buildSunkenBellPlagueExecutionerVisual(ctx = {}) {
           width: 4,
           height: 2,
           innerGap: 2,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           coreHex: pal.tealCore,
           midHex: pal.tealMid,
           deepHex: pal.tealDeep,

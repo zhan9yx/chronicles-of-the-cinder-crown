@@ -32,7 +32,7 @@ export const BELT_ID = 'alpine_highland';
 export const VOXEL_SIZE_METERS = 0.030;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['ice', 'fabric', 'snow', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['ice', 'fabric', 'snow', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'alpine_frost_revenant',
@@ -255,7 +255,7 @@ export function buildAlpineRimeWraithStalkerVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

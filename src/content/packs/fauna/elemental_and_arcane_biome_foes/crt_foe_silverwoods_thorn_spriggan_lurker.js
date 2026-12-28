@@ -33,7 +33,7 @@ export const BELT_ID = 'temperate_frontier';
 export const VOXEL_SIZE_METERS = 0.028;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'endgrain', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'endgrain', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'woodland_thorn_spriggan',
@@ -299,7 +299,7 @@ export function buildSilverwoodsThornSprigganLurkerVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

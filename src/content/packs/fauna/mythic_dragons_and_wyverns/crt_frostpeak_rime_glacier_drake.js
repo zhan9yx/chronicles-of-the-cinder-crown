@@ -30,7 +30,7 @@ const ASSET_NAME_EN = 'Frostpeak Rime Glacier Drake';
 const ASSET_LORE_ZH =
   '蛰伏于高寒雪峰与铁棘边疆绝壁的四足冰川巨龙，淡冰蓝重鳞叠覆肩背，脊柱竖立晶莹琉璃冰刺，胸口嵌有炽亮冰青霜核，宽大锯齿冰晶尾鳍可横扫雪崩。';
 
-const SHARED_MATERIALS = Object.freeze(['scale', 'glaze', 'ice', 'emissive_rune']);
+const SHARED_MATERIALS = Object.freeze(['scale', 'glaze', 'ice', 'emissive_rune', 'eye_luminous']);
 
 // Pale glacial-blue armored scales, fjord-blue belly, translucent-glaze crystals & cyan frost core
 function glacialScale(x, y, z) {
@@ -337,7 +337,7 @@ export function buildFrostpeakRimeGlacierDrakeVisual(ctx = {}) {
       const ex0 = s < 0 ? -9 : 6;
       const ex1 = s < 0 ? -6 : 9;
       box(s < 0 ? -9 : 5, 41, 37, s < 0 ? -5 : 9, 43, 41, glacialScale, 'scale');
-      box(ex0, 38, 38, ex1, 40, 42, (x, y, z) => (y >= 39 && z >= 40 ? 0xf2ffff : 0x2de0ff), 'emissive_rune');
+      box(ex0, 38, 38, ex1, 40, 42, (x, y, z) => (y >= 39 && z >= 40 ? 0xf2ffff : 0x2de0ff), 'eye_luminous');
     }
   }, 'scale');
 

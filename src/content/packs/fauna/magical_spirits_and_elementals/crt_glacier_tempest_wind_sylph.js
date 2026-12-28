@@ -29,7 +29,7 @@ export const ASSET_ID = 'crt_glacier_tempest_wind_sylph';
 export const BIOME_ID = 'alpine_snowpeak';
 const VS = 0.028;
 
-const MATERIAL_KEYS = Object.freeze(['stone', 'snow', 'ice', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['stone', 'snow', 'ice', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'elemental_glacier_sylph',
@@ -484,7 +484,7 @@ export function buildGlacierTempestWindSylphVisual(ctx = {}) {
         // Recessed shadow eye line + symmetric even-aligned 2x2x2 blazing pale-cyan storm eyes!
         clearBox(SYM_CX - 4.8, 60, 5, SYM_CX + 4.8, 64, 9);
         box(SYM_CX - 4.8, 60, 3, SYM_CX + 4.8, 64, 4, pal.iceDeep, 'ice');
-        symEyes(2, 62, 5, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 1);
+        symEyes(2, 62, 5, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 1);
       });
 
       // 3. WING L (2 dc: glaze, emissive_rune)

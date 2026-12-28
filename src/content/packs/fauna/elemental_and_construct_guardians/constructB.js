@@ -142,7 +142,7 @@ export const ICE_GOLEM_VARIANTS = Object.freeze([
 ]);
 
 export function buildGlacialIceGolemVisual(ctx = {}) {
-  const r = createGuardianRigBuilder(ICE_GOLEM_ID, VS, ['glaze', 'ice', 'snow', 'emissive_rune'], ctx, {
+  const r = createGuardianRigBuilder(ICE_GOLEM_ID, VS, ['glaze', 'ice', 'snow', 'emissive_rune', 'eye_luminous'], ctx, {
     lodStep: 2,
     motionProfile: ICE_GOLEM_MOTION_PROFILE,
     motionFit: ICE_GOLEM_MOTION_FIT,
@@ -231,8 +231,8 @@ export function buildGlacialIceGolemVisual(ctx = {}) {
     // Recessed dark glacier eye-channel
     box(-6, 65, 6, 6, 69, 8, frostAbyss, 'glaze');
     // Twin vivid cyan rune eyes (2-vox tall x 2-vox deep, even-aligned!)
-    box(-5, 66, 7, -2, 67, 10, (x, y) => (y === 67 && x === -4 ? 0xffffff : 0x4ff2ff), 'emissive_rune');
-    box(2, 66, 7, 5, 67, 10, (x, y) => (y === 67 && x === 3 ? 0xffffff : 0x4ff2ff), 'emissive_rune');
+    box(-5, 66, 7, -2, 67, 10, (x, y) => (y === 67 && x === -4 ? 0xffffff : 0x4ff2ff), 'eye_luminous');
+    box(2, 66, 7, 5, 67, 10, (x, y) => (y === 67 && x === 3 ? 0xffffff : 0x4ff2ff), 'eye_luminous');
 
     // Sweeping jagged glacier crown-crest rising cleanly to y = 82 (~2.46m tall!)
     prism(0, 72, 1, 0, 81, -4, 2.8, 1.1, frostEdge, 'glaze');
@@ -311,7 +311,7 @@ export const ICE_GOLEM_ENTRY = buildGuardianEntry({
   tier: 3,
   voxelSizeMeters: VS,
   bounds: ICE_GOLEM_BOUNDS,
-  sharedMaterialKeys: ['glaze', 'ice', 'snow', 'emissive_rune'],
+  sharedMaterialKeys: ['glaze', 'ice', 'snow', 'emissive_rune', 'eye_luminous'],
   tags: ['fauna', 'creature', 'elemental', 'golem', 'ice', 'glacial', 'biped', ICE_GOLEM_BIOME, ICE_GOLEM_POLITY],
   combatStats: {
     level: 9,
@@ -461,7 +461,7 @@ export const COLOSSUS_VARIANTS = Object.freeze([
 ]);
 
 export function buildObsidianMagmaColossusVisual(ctx = {}) {
-  const r = createGuardianRigBuilder(COLOSSUS_ID, VS, ['stone', 'ashlar', 'emissive_rune'], ctx, {
+  const r = createGuardianRigBuilder(COLOSSUS_ID, VS, ['stone', 'ashlar', 'emissive_rune', 'eye_luminous'], ctx, {
     lodStep: 2,
     motionProfile: COLOSSUS_MOTION_PROFILE,
     motionFit: COLOSSUS_MOTION_FIT,
@@ -538,8 +538,8 @@ export function buildObsidianMagmaColossusVisual(ctx = {}) {
     box(-5, 61, 5, 5, 64, 10, obsidianFacet, 'ashlar');
     box(-4, 62, 9, 3, 63, 11, emberSeamHex, 'emissive_rune');
     // Twin blazing ember-orange eyes (2-vox tall x 2-vox deep, even-aligned!)
-    box(-5, 66, 7, -2, 67, 10, (x, y) => (y === 67 && x === -4 ? 0xfff8c8 : 0xff8c1a), 'emissive_rune');
-    box(2, 66, 7, 5, 67, 10, (x, y) => (y === 67 && x === 3 ? 0xfff8c8 : 0xff8c1a), 'emissive_rune');
+    box(-5, 66, 7, -2, 67, 10, (x, y) => (y === 67 && x === -4 ? 0xfff8c8 : 0xff8c1a), 'eye_luminous');
+    box(2, 66, 7, 5, 67, 10, (x, y) => (y === 67 && x === 3 ? 0xfff8c8 : 0xff8c1a), 'eye_luminous');
 
     // Dramatic SWEPT OBSIDIAN CROWN-HORN CREST rising to y = 84 (~2.52m tall!)
     for (const s of [-1, 1]) {
@@ -636,7 +636,7 @@ export const COLOSSUS_ENTRY = buildGuardianEntry({
   tier: 4,
   voxelSizeMeters: VS,
   bounds: COLOSSUS_BOUNDS,
-  sharedMaterialKeys: ['stone', 'ashlar', 'emissive_rune'],
+  sharedMaterialKeys: ['stone', 'ashlar', 'emissive_rune', 'eye_luminous'],
   tags: ['fauna', 'creature', 'elemental', 'colossus', 'obsidian', 'volcanic', 'biped', COLOSSUS_BIOME, COLOSSUS_POLITY],
   combatStats: {
     level: 10,

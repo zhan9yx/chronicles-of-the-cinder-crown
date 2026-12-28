@@ -643,10 +643,10 @@ export function buildDrowChitinRidingLizardVisual(ctx = {}) {
         const xs = s < 0 ? [-6, -5] : [5, 6];
         for (let y = 36; y <= 37; y += 1) clear(s * 7, y, 45);
         for (const x of xs) {
-          point(x, 36, 44, pal.cyanGlow, 'emissive_rune');
-          point(x, 37, 44, Math.abs(x) === 6 ? pal.cyanBright : pal.cyanGlow, 'emissive_rune');
-          point(x, 36, 45, Math.abs(x) === 5 ? pal.eyePupil : pal.cyanGlow, 'emissive_rune');
-          point(x, 37, 45, pal.cyanBright, 'emissive_rune');
+          point(x, 36, 44, pal.cyanGlow, 'eye_luminous');
+          point(x, 37, 44, Math.abs(x) === 6 ? pal.cyanBright : pal.cyanGlow, 'eye_luminous');
+          point(x, 36, 45, Math.abs(x) === 5 ? pal.eyePupil : pal.cyanGlow, 'eye_luminous');
+          point(x, 37, 45, pal.cyanBright, 'eye_luminous');
         }
         // Chitin brow ridge swept above eye
         for (let z = 42; z <= 46; z += 1) {
@@ -800,7 +800,7 @@ const BUDGET = Object.freeze({
   declaredVertices: 60000,
   maxDrawCalls: 18,
   declaredDrawCalls: 18,
-  sharedMaterialKeys: Object.freeze(['scale', 'emissive_rune']),
+  sharedMaterialKeys: Object.freeze(['scale', 'emissive_rune', 'eye_luminous']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

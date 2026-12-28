@@ -665,7 +665,7 @@ function _w8aOrig_build(ctx = {}) {
           const isCore = y >= 19 && y <= 20 && z >= 42 && z <= 43;
           if (isCore) {
             setMat(sx * 6, y, z, 0, 0);
-            setMat(sx * 5, y, z, (y === 20 && z === 43) ? EYE_PUPIL : EYE_MOLTEN, 'eye_cornea');
+            setMat(sx * 5, y, z, (y === 20 && z === 43) ? EYE_PUPIL : EYE_MOLTEN, 'eye_luminous');
           } else if (y === 21 || y === 18 || z === 41 || z === 44) {
             setMat(sx * 5, y, z, HIDE_ASH, 'eyelid_skin');
             setMat(sx * 6, y, z, HIDE_ASH, 'eyelid_skin');

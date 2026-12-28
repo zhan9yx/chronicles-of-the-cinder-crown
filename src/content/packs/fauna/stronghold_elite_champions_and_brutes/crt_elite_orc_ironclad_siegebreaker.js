@@ -30,7 +30,7 @@ export const POLITY_ID = 'orc_ironclad_warband';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['skin_living', 'iron', 'ashlar', 'fabric', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['skin_living', 'iron', 'ashlar', 'fabric', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'orc_siege_warlord',
@@ -364,7 +364,7 @@ export function buildOrcIroncladSiegebreakerVisual(ctx = {}) {
           width: 4,
           height: 2,
           innerGap: 2,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           coreHex: pal.amberCore,
           midHex: pal.amberMid,
           deepHex: pal.amberDeep,

@@ -58,6 +58,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -550,7 +551,7 @@ export function buildStoneGargoylePercherVisual(ctx = {}) {
       for (let ey = 52; ey <= 53; ey += 1) {
         for (let ex = ex0; ex <= ex1; ex += 1) {
           for (let ez = 13; ez <= 15; ez += 1) {
-            point(ex, ey, ez, emberEyeColor(ex, ey), 'emissive_rune');
+            point(ex, ey, ez, emberEyeColor(ex, ey), 'eye_luminous');
           }
         }
       }
@@ -833,7 +834,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7800,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['ashlar', 'stone', 'foliage', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['ashlar', 'stone', 'foliage', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

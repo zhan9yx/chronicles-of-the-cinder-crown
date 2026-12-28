@@ -31,7 +31,7 @@ export const BIOME_ID = 'cinder_charred_thicket';
 export const POLITY_ID = 'cinder_crown_cult';
 const VS = 0.031;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'iron', 'fabric', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'iron', 'fabric', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'equid_cinder_nightmare',
@@ -534,7 +534,7 @@ export function buildCinderAshmaneNightmareVisual(ctx = {}) {
           symPoint(4, y, 29, pal.coatDark, 'fur');
           symPoint(5, y, 29, pal.coatDark, 'fur');
         }
-        symEyes(4, 55, 30, pal.eyeIris, pal.eyeGlint, pal.eyePupil, 'eye_cornea');
+        symEyes(4, 55, 30, pal.eyeIris, pal.eyeGlint, pal.eyePupil, 'eye_luminous');
       });
 
       // 3. Scorched obsidian dock + blazing molten-amber flame plume tail ('fur', 'emissive_rune', 2 draws)
@@ -647,7 +647,7 @@ export const ASSET_ENTRY = buildMythicMountEntry({
   voxelSizeMeters: VS,
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
-  sharedMaterialKeys: ['fur', 'iron', 'fabric', 'emissive_rune'],
+  sharedMaterialKeys: ['fur', 'iron', 'fabric', 'emissive_rune', 'eye_luminous'],
   declaredPrimitives: 118,
   declaredVertices: 5900,
   declaredDrawCalls: 3,

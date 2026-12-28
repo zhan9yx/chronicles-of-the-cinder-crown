@@ -770,7 +770,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
               const isPupil = ez === 28;
               const isGlint = ey === 32 && ez === 27;
               const col = isGlint ? PAL.sulfurCore : isPupil ? PAL.eyePupil : PAL.flameGold;
-              point(cfg.cx + es * 5, ey, ez, col, 'eye_cornea');
+              point(cfg.cx + es * 5, ey, ez, col, 'eye_luminous');
             }
           }
           for (let ez = 26; ez <= 29; ez++) {

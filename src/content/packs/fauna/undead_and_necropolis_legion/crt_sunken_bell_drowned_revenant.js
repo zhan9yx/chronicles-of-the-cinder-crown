@@ -58,6 +58,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -559,7 +560,7 @@ export function buildSunkenBellDrownedRevenantVisual(ctx = {}) {
       for (let ey = 71; ey <= 72; ey += 1) {
         for (let ex = ex0; ex <= ex1; ex += 1) {
           for (let ez = 8; ez <= 10; ez += 1) {
-            point(ex, ey, ez, jadeVisorColor(ex, ey), 'emissive_rune');
+            point(ex, ey, ez, jadeVisorColor(ex, ey), 'eye_luminous');
           }
         }
       }
@@ -756,7 +757,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7400,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['brass', 'fabric', 'foliage', 'iron', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['brass', 'fabric', 'foliage', 'iron', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

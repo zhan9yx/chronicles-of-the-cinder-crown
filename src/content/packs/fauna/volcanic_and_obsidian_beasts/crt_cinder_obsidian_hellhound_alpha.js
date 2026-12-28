@@ -31,7 +31,7 @@ export const BIOME_ID = 'cinder_charred_thicket';
 export const POLITY_ID = 'cinder_abyss_cult';
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'glaze', 'stone', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'glaze', 'stone', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'canid_volcanic_alpha',
@@ -429,7 +429,7 @@ export function buildCinderObsidianHellhoundAlphaVisual(ctx = {}) {
         spike([SYM_CX, 43.5, 22.0], [SYM_CX, 50.5, 14.5], 2.2, 1.45, pal.obsEdge, 'glaze');
 
         // Symmetric even-aligned glowing amber eyes shifted forward into z in {26..29} so dead-front LOD0 & LOD1 glare menacingly!
-        symEyes(4, 38, 26, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 2);
+        symEyes(4, 38, 26, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 2);
       });
 
       // 3. Segmented obsidian whip-tail ending in swept jagged ember flame-spear blade

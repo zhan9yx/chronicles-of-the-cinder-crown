@@ -35,7 +35,7 @@ export const POLITY_ID = 'marches_ironthorn';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'ashlar', 'brass', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'ashlar', 'brass', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'draconic_volcanic_salamander',
@@ -387,7 +387,7 @@ function buildSalamanderTyrantVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

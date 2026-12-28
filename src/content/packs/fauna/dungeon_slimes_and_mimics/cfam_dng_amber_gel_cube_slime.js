@@ -57,6 +57,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -500,8 +501,8 @@ export function buildAmberGelCubeSlimeVisual(ctx = {}) {
     // Socket dark backing + eerie faint amber trapped soul-ember glints (2 vox deep!)
     box(-5, 25, 4, -2, 29, 6, boneSocket, 'plaster');
     box(1, 25, 4, 4, 29, 6, boneSocket, 'plaster');
-    box(-4, 26, 5, -3, 28, 6, 0xffe885, 'emissive_rune');
-    box(2, 26, 5, 3, 28, 6, 0xffe885, 'emissive_rune');
+    box(-4, 26, 5, -3, 28, 6, 0xffe885, 'eye_luminous');
+    box(2, 26, 5, 3, 28, 6, 0xffe885, 'eye_luminous');
 
     // Ancient broadsword blade piercing diagonally right through the skull & floating relic cluster!
     // Hilt high-left -> blade plunging down-right out the jaw and chest area (bold steel silhouette!)
@@ -653,7 +654,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7600,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glass', 'emissive_rune', 'plaster', 'iron', 'brass']),
+    sharedMaterialKeys: Object.freeze(['glass', 'emissive_rune', 'plaster', 'iron', 'brass', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

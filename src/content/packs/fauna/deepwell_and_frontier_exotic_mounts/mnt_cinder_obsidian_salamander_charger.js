@@ -32,7 +32,7 @@ export const POLITY_ID = 'cinder_abyss';
 export const BELT_ID = 'volcanic_ashfall';
 const VS = 0.03;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'iron', 'fur', 'brass', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'iron', 'fur', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'drake_volcanic_salamander',
@@ -457,7 +457,7 @@ export function buildCinderObsidianSalamanderChargerVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           glintHex: pal.eyeGlint,
           pupilHex: pal.eyePupil,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 
@@ -578,7 +578,7 @@ export const ASSET_ENTRY = buildFrontierMountEntry({
   voxelSizeMeters: VS,
   bounds: DEFAULT_BOUNDS,
   colliders: COLLIDERS,
-  sharedMaterialKeys: ['scale', 'iron', 'fur', 'brass', 'emissive_rune'],
+  sharedMaterialKeys: ['scale', 'iron', 'fur', 'brass', 'emissive_rune', 'eye_luminous'],
   declaredPrimitives: 118,
   declaredVertices: 5900,
   declaredDrawCalls: 3,

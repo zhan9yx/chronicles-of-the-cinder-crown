@@ -32,7 +32,7 @@ export const POLITY_ID = 'neutral_clockwork_relic_expedition';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['tile', 'glaze', 'brass', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['tile', 'glaze', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'construct_sentinel',
@@ -365,7 +365,7 @@ export function buildCanyonTerracottaTombGuardianVisual(ctx = {}) {
           stampEvenEye(s < 0 ? -4 : 2, 56, 7, 3, (ix, iy, _iz, isFront) => {
             if (isFront && iy === 1 && ix === (s < 0 ? 1 : 0)) return pal.sealCore;
             return isFront ? pal.sealAmber : pal.sealDeep;
-          }, 'emissive_rune');
+          }, 'eye_luminous');
         }
       });
 

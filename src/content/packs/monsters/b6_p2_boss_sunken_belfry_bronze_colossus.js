@@ -522,7 +522,7 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
         for (let z = 16; z <= 21; z++) {
           const isEye = y >= 74 && y <= 75 && z >= 18 && z <= 19 && Math.abs(x) >= 2 && Math.abs(x) <= 5;
           if (isEye) {
-            setMat(x, y, z, Math.abs(x) === 3 || Math.abs(x) === 4 ? PAL.coreHot : PAL.coreGlow, 'eye_cornea');
+            setMat(x, y, z, Math.abs(x) === 3 || Math.abs(x) === 4 ? PAL.coreHot : PAL.coreGlow, 'eye_luminous');
           } else if (z >= 18 && z <= 21 && (y === 76 || y === 73 || Math.abs(x) === 6 || Math.abs(x) <= 1)) {
             setMat(x, y, z, PAL.visorRim, 'eyelid_skin');
           }

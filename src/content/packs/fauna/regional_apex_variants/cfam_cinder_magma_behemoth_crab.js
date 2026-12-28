@@ -59,6 +59,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -547,7 +548,7 @@ export function buildCinderMagmaBehemothCrabVisual(ctx = {}) {
       box(ex0, 26, 22, ex1, 27, 23, (x, y) => {
         if (y === 27 && (x === (s < 0 ? -8 : 8))) return 0xfff3b0;
         return 0xffaa24;
-      }, 'eye_cornea');
+      }, 'eye_luminous');
     }
   }, 'stone');
 
@@ -749,7 +750,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['stone', 'scale', 'emissive_rune', 'eye_cornea']),
+    sharedMaterialKeys: Object.freeze(['stone', 'scale', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

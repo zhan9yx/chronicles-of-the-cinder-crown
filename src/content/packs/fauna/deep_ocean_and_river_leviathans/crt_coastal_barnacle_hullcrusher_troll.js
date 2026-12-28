@@ -33,7 +33,7 @@ export const POLITY_ID = BLACK_SAIL_POLITY_ID;
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['skin_living', 'ashlar', 'foliage', 'iron', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['skin_living', 'ashlar', 'foliage', 'iron', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'sea_troll_giant',
@@ -415,7 +415,7 @@ export function buildCoastalBarnacleHullcrusherTrollVisual(ctx = {}) {
               if (isFront) return pal.jadeMid;
               return pal.jadeDeep;
             },
-            'emissive_rune',
+            'eye_luminous',
             4,
             2,
           );

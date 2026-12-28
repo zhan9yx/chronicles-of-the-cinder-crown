@@ -33,7 +33,7 @@ export const POLITY_ID = 'concord_emerald_bough';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'brass', 'ashlar', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['timber', 'foliage', 'brass', 'ashlar', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'cervidae_primordial_warden',
@@ -517,7 +517,7 @@ export function buildEmeraldAntlerForestWardenVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

@@ -57,6 +57,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -505,7 +506,7 @@ export function buildWraithLanternReaperSpecterVisual(ctx = {}) {
       for (let ey = 62; ey <= 63; ey += 1) {
         for (let ex = ex0; ex <= ex1; ex += 1) {
           for (let ez = 6; ez <= 8; ez += 1) {
-            point(ex, ey, ez, violetCyanEye(ex, ey), 'emissive_rune');
+            point(ex, ey, ez, violetCyanEye(ex, ey), 'eye_luminous');
           }
         }
       }
@@ -686,7 +687,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['fabric', 'silk', 'plaster', 'iron', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['fabric', 'silk', 'plaster', 'iron', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

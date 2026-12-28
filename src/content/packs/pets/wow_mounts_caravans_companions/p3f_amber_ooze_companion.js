@@ -449,7 +449,7 @@ function sculptSurfaceDroplets(draw) {
 function applyMaterialChannel(node, channelKey) {
   if (!node || !Array.isArray(node.buffers)) return;
   for (const buf of node.buffers) {
-    if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
+    if (buf.materialKey === 'eye_luminous' || buf.materialKey === 'eyelid_skin') continue;
     buf.materialKey = channelKey;
   }
 }
@@ -517,8 +517,8 @@ function buildAmberOozeRig(id = ASSET_ID, ctx = {}) {
       }
       for (let bx = 4; bx <= 6; bx++) {
         for (let by = 22; by <= 24; by++) {
-          draw.point(s * bx, by, 14, PAL.eyeDark, 'eye_cornea');
-          draw.point(s * bx, by, 15, bx === 6 && by === 24 ? PAL.bubbleGlint : PAL.eyeDark, 'eye_cornea');
+          draw.point(s * bx, by, 14, PAL.eyeDark, 'eye_luminous');
+          draw.point(s * bx, by, 15, bx === 6 && by === 24 ? PAL.bubbleGlint : PAL.eyeDark, 'eye_luminous');
         }
       }
       for (let bx = 4; bx <= 6; bx++) {

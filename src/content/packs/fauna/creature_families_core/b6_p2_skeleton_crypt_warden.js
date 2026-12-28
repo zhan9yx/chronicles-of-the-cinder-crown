@@ -889,8 +889,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
           clear(s * dx, dy, 9);
           point(s * dx, dy, 4, 0x101014);
           const eyeCore = isBellChanter ? (dy === 102 && dx === 3 ? 0xc8fff8 : 0x48f0d8) : (dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan);
-          point(s * dx, dy, 5, eyeCore, 'eye_cornea');
-          point(s * dx, dy, 6, eyeCore, 'eye_cornea');
+          point(s * dx, dy, 5, eyeCore, 'eye_luminous');
+          point(s * dx, dy, 6, eyeCore, 'eye_luminous');
         }
       }
       // Flush contoured upper & lower orbital rims strictly inside the rounded skull profile

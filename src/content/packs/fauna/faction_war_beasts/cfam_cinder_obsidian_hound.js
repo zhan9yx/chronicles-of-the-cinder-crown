@@ -630,10 +630,10 @@ export function buildCinderObsidianHoundVisual(ctx = {}) {
         const xs = s < 0 ? [-7, -6, -5] : [5, 6, 7];
         for (let y = 42; y <= 43; y += 1) clear(s * 8, y, 42);
         for (const x of xs) {
-          point(x, 42, 41, pal.magmaOrange, 'emissive_rune');
-          point(x, 43, 41, Math.abs(x) >= 6 ? pal.magmaWhite : pal.magmaAmber, 'emissive_rune');
-          point(x, 42, 42, pal.magmaAmber, 'emissive_rune');
-          point(x, 43, 42, Math.abs(x) >= 6 ? pal.magmaWhite : pal.magmaAmber, 'emissive_rune');
+          point(x, 42, 41, pal.magmaOrange, 'eye_luminous');
+          point(x, 43, 41, Math.abs(x) >= 6 ? pal.magmaWhite : pal.magmaAmber, 'eye_luminous');
+          point(x, 42, 42, pal.magmaAmber, 'eye_luminous');
+          point(x, 43, 42, Math.abs(x) >= 6 ? pal.magmaWhite : pal.magmaAmber, 'eye_luminous');
         }
       }
       // Angled heavy volcanic obsidian horn-shards flaring above eyes (rooted cleanly inside brow!)
@@ -765,7 +765,7 @@ const BUDGET = Object.freeze({
   declaredVertices: 66000,
   maxDrawCalls: 18,
   declaredDrawCalls: 18,
-  sharedMaterialKeys: Object.freeze(['stone', 'emissive_rune']),
+  sharedMaterialKeys: Object.freeze(['stone', 'emissive_rune', 'eye_luminous']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

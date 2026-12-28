@@ -36,7 +36,7 @@ export const POLITY_ID = 'neutral_steppe_nomad_khanate';
 export const VOXEL_SIZE_METERS = 0.035;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['ashlar', 'brass', 'glaze', 'feather', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['ashlar', 'brass', 'glaze', 'feather', 'emissive_rune', 'eye_luminous']);
 const HEAD_PIVOT = Object.freeze([1, 46, 12]);
 
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -423,7 +423,7 @@ export function buildSunspireSolarprismSphinxVisual(ctx = {}) {
           socketBackHex: pal.socketBack,
           socketBackMat: 'ashlar',
           fierceSlit: true,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

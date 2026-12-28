@@ -33,7 +33,7 @@ export const POLITY_ID = 'kingdom_greyharbor_south';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'emissive_rune', 'ashlar']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'emissive_rune', 'ashlar', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'pelagic_serpent',
@@ -447,7 +447,7 @@ export function buildCoastalCoralCrestSeaSerpentVisual(ctx = {}) {
               if (isFront) return pal.aquaMid;
               return pal.aquaDeep;
             },
-            'emissive_rune',
+            'eye_luminous',
             4,
             2,
           );

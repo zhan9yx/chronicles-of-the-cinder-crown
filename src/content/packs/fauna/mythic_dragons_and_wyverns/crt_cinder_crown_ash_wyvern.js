@@ -32,7 +32,7 @@ const ASSET_NAME_EN = 'Cinder Crown Ash Wyvern';
 const ASSET_LORE_ZH =
   '盘踞焦烬荒原与深渊裂谷上空的王者飞龙，头顶黑曜石曲角如燃烧王冠，焦黑玄武鳞甲裂缝间透出炽亮琥珀炉火，宽展皮膜双翼遍布灼热火脉，长尾末端生有锯齿骨刃。';
 
-const SHARED_MATERIALS = Object.freeze(['scale', 'fur', 'glaze', 'emissive_rune']);
+const SHARED_MATERIALS = Object.freeze(['scale', 'fur', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 // Volcanic charcoal-basalt, scorched crimson leather, obsidian glaze & fiery amber-orange glow
 function basaltScale(x, y, z) {
@@ -383,7 +383,7 @@ export function buildCinderCrownAshWyvernVisual(ctx = {}) {
       const ex0 = s < 0 ? -8 : 6;
       const ex1 = s < 0 ? -5 : 9;
       box(s < 0 ? -9 : 5, 64, 34, s < 0 ? -4 : 9, 66, 38, basaltScale, 'scale');
-      box(ex0, 61, 35, ex1, 63, 39, (x, y, z) => (y >= 62 && z >= 37 ? 0xfff5a0 : 0xff8c14), 'emissive_rune');
+      box(ex0, 61, 35, ex1, 63, 39, (x, y, z) => (y >= 62 && z >= 37 ? 0xfff5a0 : 0xff8c14), 'eye_luminous');
     }
   }, 'scale');
 

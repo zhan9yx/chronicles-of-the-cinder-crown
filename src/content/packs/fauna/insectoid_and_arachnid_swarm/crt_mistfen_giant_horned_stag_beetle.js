@@ -48,6 +48,7 @@ const EXPLICIT_MATERIAL_KEYS = Object.freeze([
   'forged_metal',
   'brass',
   'emissive_rune',
+  'eye_luminous',
 ]);
 const ALLOWED_MATS = new Set(EXPLICIT_MATERIAL_KEYS);
 
@@ -513,7 +514,7 @@ export function buildMistfenHornedStagBeetleVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = s < 0 ? -11 : 8;
       const ex1 = s < 0 ? -8 : 11;
-      box(ex0, 20, 22, ex1, 22, 25, amberEyeColor, 'emissive_rune');
+      box(ex0, 20, 22, ex1, 22, 25, amberEyeColor, 'eye_luminous');
     }
 
     // Elbowed clubbed bronze-gold stag antennae lowered slightly below eyes (`brass`, 2-vox thick!)

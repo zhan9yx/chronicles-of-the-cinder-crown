@@ -32,7 +32,7 @@ export const POLITY_ID = 'concord_emerald_bough';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'glaze', 'ashlar', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'glaze', 'ashlar', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'felidae_shadow_lynx',
@@ -386,7 +386,7 @@ export function buildMoonlitShadowDireLynxVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

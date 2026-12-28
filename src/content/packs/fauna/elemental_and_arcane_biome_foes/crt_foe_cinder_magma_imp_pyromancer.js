@@ -33,7 +33,7 @@ export const BELT_ID = 'volcanic_frontier';
 export const VOXEL_SIZE_METERS = 0.024;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['stone', 'brass', 'fabric', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['stone', 'brass', 'fabric', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'volcanic_imp_pyromancer',
@@ -290,7 +290,7 @@ export function buildCinderMagmaImpPyromancerVisual(ctx = {}) {
           irisDarkHex: pal.eyeDark,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

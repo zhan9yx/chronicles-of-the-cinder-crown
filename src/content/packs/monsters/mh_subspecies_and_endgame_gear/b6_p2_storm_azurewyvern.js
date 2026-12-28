@@ -697,7 +697,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
           const isPupil = ez === 45;
           const isGlint = ey === 37 && ez === 44;
           const col = isGlint ? PAL.LIGHTNING_GLOW : isPupil ? 0x09090b : PAL.SPAR_GOLD;
-          draw.point(side * 4, ey, ez, col, 'eye_cornea');
+          draw.point(side * 4, ey, ez, col, 'eye_luminous');
         }
       }
       for (let ez = 43; ez <= 46; ez++) {

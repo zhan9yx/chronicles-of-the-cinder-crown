@@ -31,7 +31,7 @@ export const POLITY_ID = 'neutral_steppe_nomad_khanate';
 export const VOXEL_SIZE_METERS = 0.034;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['brass', 'glaze', 'scale', 'forged_metal', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['brass', 'glaze', 'scale', 'forged_metal', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'scarabaeidae_solar_colossus',
@@ -410,7 +410,7 @@ export function buildCanyonSunsteelScarabColossusVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.pupilDark,
           glintHex: pal.eyeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

@@ -610,7 +610,7 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
           const isPupil = ez === 36;
           const isGlint = ey === 41 && ez === 35;
           const col = isPupil ? PAL.eyePupil : isGlint ? PAL.eyeCore : PAL.eyeGold;
-          draw.point(sx * 7, ey, ez, col, 'eye_cornea');
+          draw.point(sx * 7, ey, ez, col, 'eye_luminous');
         }
       }
 

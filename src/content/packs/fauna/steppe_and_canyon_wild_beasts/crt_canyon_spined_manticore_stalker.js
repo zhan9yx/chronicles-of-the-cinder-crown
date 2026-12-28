@@ -31,7 +31,7 @@ export const POLITY_ID = 'neutral_steppe_nomad_khanate';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['fur', 'scale', 'brass', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fur', 'scale', 'brass', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'manticore_chimera',
@@ -546,7 +546,7 @@ export function buildCanyonSpinedManticoreStalkerVisual(ctx = {}) {
           irisHex: pal.amberMid,
           pupilHex: pal.pupilDark,
           glintHex: pal.amberCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
       });
 

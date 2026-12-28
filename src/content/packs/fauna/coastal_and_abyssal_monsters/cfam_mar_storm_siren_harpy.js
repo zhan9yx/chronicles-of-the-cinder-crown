@@ -55,6 +55,7 @@ const CANONICAL_MATERIALS = new Set([
   'scale',
   'glass',
   'emissive_rune',
+  'eye_luminous',
   'foliage',
   'soil',
   'sand',
@@ -516,7 +517,7 @@ export function buildStormSirenHarpyVisual(ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = s < 0 ? -4 : 2;
       const ex1 = s < 0 ? -2 : 4;
-      box(ex0, 62, 5.2, ex1, 63, 6.8, pearlEyeGlow, 'emissive_rune');
+      box(ex0, 62, 5.2, ex1, 63, 6.8, pearlEyeGlow, 'eye_luminous');
     }
   }, 'skin_living');
 
@@ -755,7 +756,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['feather', 'skin_living', 'glaze', 'scale', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['feather', 'skin_living', 'glaze', 'scale', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

@@ -69,6 +69,7 @@ export const CANONICAL_SEMANTIC_MATS = Object.freeze(new Set([
   'eye_cornea',
   'eyelid_skin',
   'skin_living',
+  'eye_luminous',
 ]));
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -505,6 +506,7 @@ export function drawPaintedEyePair(point, {
   irisCol = 0x3b2f28,
   lashCol = 0x1e1918,
   skinMat = 'skin_living',
+  eyeMat = skinMat,
   patchLeft = false,
   patchCol = 0x1a1719,
   patchMat = 'skin_living',
@@ -526,10 +528,10 @@ export function drawPaintedEyePair(point, {
     for (let dz = 0; dz <= 1; dz += 1) {
       const z = eyeZ + dz;
       const sx = side === 'L' ? 1 : -1;
-      point(ex, eyeY, z, glowCol ?? irisCol, skinMat);
-      point(ex + sx, eyeY, z, whiteCol, skinMat);
-      point(ex, eyeY + 1, z, lashCol, skinMat);
-      point(ex + sx, eyeY + 1, z, lashCol, skinMat);
+      point(ex, eyeY, z, glowCol ?? irisCol, eyeMat);
+      point(ex + sx, eyeY, z, whiteCol, eyeMat);
+      point(ex, eyeY + 1, z, lashCol, eyeMat);
+      point(ex + sx, eyeY + 1, z, lashCol, eyeMat);
     }
   }
 }

@@ -30,7 +30,7 @@ export const POLITY_ID = 'neutral_astral_monastic_order';
 export const VOXEL_SIZE_METERS = 0.018;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['feather', 'fur', 'brass', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['feather', 'fur', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const COMPANION_LINK = Object.freeze({
   assetId: ASSET_ID,
@@ -447,7 +447,7 @@ export function buildAstralStarlightGryphletVisual(ctx = {}) {
           glintHex: pal.eyeGlint,
           socketBackHex: 0x1e2852,
           socketBackMat: 'feather',
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

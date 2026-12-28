@@ -768,7 +768,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
               setMat(s * 9, y, z, 0, 0);
               const col = (y === 52 && z === 35) ? PAL.eyeGlint
                 : (y === 51 && z === 36 ? PAL.eyePupil : PAL.eyeAmber);
-              setMat(s * 8, y, z, col, 'eye_cornea');
+              setMat(s * 8, y, z, col, 'eye_luminous');
             } else if (y >= 53 || y === 50 || z === 33 || z >= 37) {
               const lid = y >= 53 ? PAL.graniteLight : PAL.graniteDark;
               setMat(s * 8, y, z, lid, 'eyelid_skin');

@@ -30,7 +30,7 @@ export const POLITY_ID = 'commonwealth_copperanvil';
 export const VOXEL_SIZE_METERS = 0.02;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['brass', 'iron', 'emissive_rune', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['brass', 'iron', 'emissive_rune', 'eye_luminous']);
 
 export const COMPANION_LINK = Object.freeze({
   assetId: ASSET_ID,
@@ -342,7 +342,7 @@ export function buildCopperanvilClockworkBrassHoundPupVisual(ctx = {}) {
           glintHex: pal.eyeGlint,
           socketBackHex: 0x262930,
           socketBackMat: 'iron',
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
       });
 

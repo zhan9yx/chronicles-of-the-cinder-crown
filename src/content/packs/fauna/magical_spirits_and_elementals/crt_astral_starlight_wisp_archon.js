@@ -32,7 +32,7 @@ export const BIOME_ID = 'highland_windswept_larch';
 export const POLITY_ID = 'neutral_astral_monastic_order';
 const VS = 0.028;
 
-const MATERIAL_KEYS = Object.freeze(['fabric', 'silk', 'brass', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['fabric', 'silk', 'brass', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'elemental_astral_archon',
@@ -508,7 +508,7 @@ export function buildAstralStarlightWispArchonVisual(ctx = {}) {
         box(SYM_CX - 5.5, 57, 1, SYM_CX + 5.5, 66, 3, pal.voidAbyss, 'fabric');
 
         // Symmetric even-aligned 2x2x2 blazing cerulean-gold starlight eyes (flush at z = 4..5, 100% clear!).
-        symEyes(2, 62, 4, pal.eyeIris, pal.eyeGlint, 'emissive_rune', 1);
+        symEyes(2, 62, 4, pal.eyeIris, pal.eyeGlint, 'eye_luminous', 1);
       });
 
       // 4. ARM L (3 dc: fabric, silk, brass) - Billowing star-scribe sleeve with gilded bracer & casting hand.

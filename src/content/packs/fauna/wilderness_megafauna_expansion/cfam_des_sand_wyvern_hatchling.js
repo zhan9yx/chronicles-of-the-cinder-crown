@@ -62,6 +62,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -694,13 +695,13 @@ export function buildSandWyvernHatchlingVisual(ctx = {}) {
           for (let ez = 38; ez <= 39; ez += 1) {
             clear(s * 6, ey, ez);
             const col = ey === 51 && ez === 39 ? pal.eyeCore : pal.eyeAmber;
-            point(outerX, ey, ez, col, 'eye_cornea');
-            point(innerX, ey, ez, pal.eyeAmber, 'eye_cornea');
+            point(outerX, ey, ez, col, 'eye_luminous');
+            point(innerX, ey, ez, pal.eyeAmber, 'eye_luminous');
           }
         }
-        point(s * 4, 50, 38, pal.eyeAmber, 'eye_cornea');
-        point(s * 5, 50, 38, pal.eyeAmber, 'eye_cornea');
-        point(s * 4, 51, 38, pal.eyeSlit, 'eye_cornea');
+        point(s * 4, 50, 38, pal.eyeAmber, 'eye_luminous');
+        point(s * 5, 50, 38, pal.eyeAmber, 'eye_luminous');
+        point(s * 4, 51, 38, pal.eyeSlit, 'eye_luminous');
       }
     }
   );
@@ -899,7 +900,7 @@ export const BUDGET = Object.freeze({
   declaredVertices: 5400,
   maxDrawCalls: 3,
   declaredDrawCalls: 3,
-  sharedMaterialKeys: Object.freeze(['scale', 'ashlar', 'glaze', 'eye_cornea']),
+  sharedMaterialKeys: Object.freeze(['scale', 'ashlar', 'glaze', 'eye_luminous']),
   instanced: false,
   voxelSizeMeters: VOXEL_SIZE_METERS,
   usesSmoothPrimitives: false,

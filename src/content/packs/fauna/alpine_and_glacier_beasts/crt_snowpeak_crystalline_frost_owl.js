@@ -29,7 +29,7 @@ export const POLITY_ID = 'marches_ironthorn';
 export const VOXEL_SIZE_METERS = 0.03;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['feather', 'emissive_rune', 'glaze', 'stone', 'snow', 'eye_cornea']);
+const MATERIAL_KEYS = Object.freeze(['feather', 'emissive_rune', 'glaze', 'stone', 'snow', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'avian_strigid_spirit',
@@ -428,7 +428,7 @@ export function buildSnowpeakCrystallineFrostOwlVisual(ctx = {}) {
           irisHex: pal.eyeIris,
           pupilHex: pal.eyePupil,
           glintHex: pal.eyeGlint,
-          mat: 'eye_cornea',
+          mat: 'eye_luminous',
         });
 
         // Fierce hooked obsidian-slate raptor beak (`glaze`, 2+ vox thick!)

@@ -33,7 +33,7 @@ export const POLITY_ID = 'neutral_astral_monastic_order';
 export const VOXEL_SIZE_METERS = 0.035;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['ice', 'stone', 'snow', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['ice', 'stone', 'snow', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'glacial_elder_rune_titan',
@@ -260,7 +260,7 @@ function buildGlacialColossusVisual(ctx = {}) {
           irisHex: pal.runeMid,
           pupilHex: pal.eyePupil,
           glintHex: pal.runeCore,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
         });
 
         // Tall sapphire-ice glacial crown spires rising from helm top (`ice`)

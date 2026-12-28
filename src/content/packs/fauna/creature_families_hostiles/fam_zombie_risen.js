@@ -1060,9 +1060,9 @@ function buildZombieCryptShamblerRig(id, ctx = {}) {
       clear(x0, 98, 11, x1, 99, 16);
       box(x0, 98, 10, x1, 99, 11, EYE_HOLLOW_HEX);
       const eyeHex = isCryptKnight ? SOUL_FLAME_HEX : isPlagueBearer ? PLAGUE_SPORE_HEX : EYE_CLOUD_HEX;
-      box(x0, 98, 12, x1, 99, 13, eyeHex, 'eye_cornea');
+      box(x0, 98, 12, x1, 99, 13, eyeHex, 'eye_luminous');
       if (isCryptKnight || isPlagueBearer) {
-        set(s < 0 ? -3 : 2, 99, 13, isCryptKnight ? SOUL_CORE_HEX : PLAGUE_CORE_HEX, 'eye_cornea');
+        set(s < 0 ? -3 : 2, 99, 13, isCryptKnight ? SOUL_CORE_HEX : PLAGUE_CORE_HEX, 'eye_luminous');
       }
       box(x0, 100, 11, x1, 100, 13, fleshNecrotic, 'eyelid_skin');
       box(x0, 97, 11, x1, 97, 13, fleshNecrotic, 'eyelid_skin');
@@ -1610,7 +1610,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['skin_living', 'fabric', 'forged_metal', 'soil', 'timber', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'fabric', 'forged_metal', 'soil', 'timber', 'emissive_rune', 'eye_luminous', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

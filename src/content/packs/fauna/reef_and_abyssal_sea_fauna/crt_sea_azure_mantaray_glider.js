@@ -32,7 +32,7 @@ export const POLITY_ID = 'kingdom_greyharbor_south';
 export const VOXEL_SIZE_METERS = 0.030;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'emissive_rune', 'sand']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'emissive_rune', 'sand', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'mobulid_glider',
@@ -418,7 +418,7 @@ export function buildAzureMantarayGliderVisual(ctx = {}) {
               if (isOuter) return pal.eyeAmber;
               return pal.eyeRim;
             },
-            'emissive_rune',
+            'eye_luminous',
             2,
             4,
           );
@@ -433,7 +433,7 @@ export function buildAzureMantarayGliderVisual(ctx = {}) {
               if (isFront && iy === 0 && ix === (s < 0 ? 0 : 1)) return pal.eyeAmber;
               return pal.eyeAmber;
             },
-            'emissive_rune',
+            'eye_luminous',
             2,
             2,
           );

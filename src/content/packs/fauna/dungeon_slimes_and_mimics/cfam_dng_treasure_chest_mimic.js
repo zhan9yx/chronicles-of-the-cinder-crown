@@ -65,6 +65,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -651,7 +652,7 @@ export function buildTreasureChestMimicVisual(ctx = {}) {
           for (let ez = 1; ez <= 4; ez += 1) {
             const isPupil = ex === s * 9 && ey >= 32 && ey <= 33;
             const c = isPupil ? 0x1b0b02 : ey === 34 && ex === s * 8 ? 0xfff6b8 : ey >= 33 ? 0xffc633 : 0xe66f0c;
-            point(ex, ey, ez, c, 'eye_cornea');
+            point(ex, ey, ez, c, 'eye_luminous');
           }
         }
       }
@@ -816,7 +817,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['timber', 'iron', 'brass', 'glaze', 'skin_living', 'eye_cornea']),
+    sharedMaterialKeys: Object.freeze(['timber', 'iron', 'brass', 'glaze', 'skin_living', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

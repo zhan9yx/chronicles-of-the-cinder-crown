@@ -61,6 +61,7 @@ const CANONICAL_MATERIALS = new Set([
   'glaze',
   'endgrain',
   'eye_cornea',
+  'eye_luminous',
   'eyelid_skin',
   'skin_living',
 ]);
@@ -536,7 +537,7 @@ export function buildMireLanternBogStalkerVisual(ctx = {}) {
       const ex0 = s < 0 ? -4 : 2;
       const ex1 = s < 0 ? -2 : 4;
       box(ex0, 76, 16, ex1, 78, 18, bogBarkDark, 'timber');
-      box(s < 0 ? -3 : 2, 76, 17, s < 0 ? -2 : 3, 77, 18, (x, y) => (y === 77 ? 0xd2fff6 : 0x52ebd2), 'eye_cornea');
+      box(s < 0 ? -3 : 2, 76, 17, s < 0 ? -2 : 3, 77, 18, (x, y) => (y === 77 ? 0xd2fff6 : 0x52ebd2), 'eye_luminous');
     }
 
     // Soaring branching bleached bone antlers reaching y=98 (2.45m total height!)
@@ -782,7 +783,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['timber', 'plaster', 'foliage', 'emissive_rune', 'eye_cornea']),
+    sharedMaterialKeys: Object.freeze(['timber', 'plaster', 'foliage', 'emissive_rune', 'eye_luminous']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

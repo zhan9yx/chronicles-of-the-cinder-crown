@@ -588,7 +588,7 @@ export function buildOrcWarDrummerHeraldVisual(ctx = {}) {
       clear(ex0, 75, 7.5, ex1, 77, 10);
       box(ex0, 75, 6.8, ex1, 77, 8.8, (x, y) => (
         Math.abs(x) === 4 && y === 76 ? 0xf7a428 : (Math.abs(x) === 3 ? 0x1e1612 : 0xe3dac2)
-      ), 'ashlar');
+      ), 'eye_cornea');
     }
 
     // Prominent curved ivory lower BOAR-ORC TUSKS flanking jaw (`ashlar`)
@@ -794,7 +794,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['skin_living', 'fur', 'timber', 'ashlar', 'fabric', 'iron']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'fur', 'timber', 'ashlar', 'fabric', 'iron', 'eye_cornea']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

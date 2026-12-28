@@ -33,7 +33,7 @@ export const POLITY_ID = 'neutral_clockwork_relic_expedition';
 export const VOXEL_SIZE_METERS = 0.033;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['stone', 'brass', 'iron', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['stone', 'brass', 'iron', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'ancient_sunspire_walker',
@@ -275,7 +275,7 @@ export function buildSunspireBronzeWalkerTurretVisual(ctx = {}) {
         }
         // Central glowing amber-gold ocular lens (even-aligned 2x2 hot core + 6x6 chamfered ring, zFront=15 odd!)
         stampCentralOculus(EYE_Y, EYE_Z_FRONT, 4, {
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           bezelMat: 'brass',
           coreHex: pal.glowCore,
           midHex: pal.glowMid,

@@ -35,7 +35,7 @@ export const POLITY_ID = 'commonwealth_copperanvil';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['scale', 'glaze', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'abyssal_amphibian_drake',
@@ -390,7 +390,7 @@ export function buildAbyssalLanternDrakeVisual(ctx = {}) {
               if (isFront) return pal.cyanGlow;
               return pal.cyanDeep;
             },
-            'emissive_rune',
+            'eye_luminous',
             4,
             2,
           );

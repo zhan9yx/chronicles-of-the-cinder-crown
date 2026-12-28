@@ -34,7 +34,7 @@ export const POLITY_ID = 'neutral_astral_monastic_order';
 export const VOXEL_SIZE_METERS = 0.032;
 const VS = VOXEL_SIZE_METERS;
 
-const MATERIAL_KEYS = Object.freeze(['ashlar', 'brass', 'iron', 'emissive_rune']);
+const MATERIAL_KEYS = Object.freeze(['ashlar', 'brass', 'iron', 'emissive_rune', 'eye_luminous']);
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'ancient_skyruin_automaton',
@@ -287,7 +287,7 @@ export function buildSkyruinStarlightSentinelVisual(ctx = {}) {
           width: 4,
           height: 2,
           innerGap: 2,
-          mat: 'emissive_rune',
+          mat: 'eye_luminous',
           coreHex: pal.glowCore,
           midHex: pal.glowMid,
           deepHex: pal.glowDeep,
